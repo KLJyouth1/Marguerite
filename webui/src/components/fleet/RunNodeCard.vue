@@ -127,7 +127,7 @@ const kindLabel: Record<RunNodeKind, string> = {
 
 .rnc__kind {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--text-dim);
@@ -136,7 +136,7 @@ const kindLabel: Record<RunNodeKind, string> = {
 .rnc__status {
   margin-left: auto;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--rnc-tone);
@@ -163,7 +163,7 @@ const kindLabel: Record<RunNodeKind, string> = {
   margin-top: auto;
   padding-top: var(--sp-2);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 

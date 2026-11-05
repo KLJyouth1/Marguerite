@@ -130,14 +130,18 @@ pub fn sensory_search(params: &Value) -> Value {
 }
 
 /// `memory.short_term.search`：短期记忆全文检索（FTS5 跨会话）。
+///
+/// `agentId` / `sessionKey` 给出时按 bot 归属过滤；都不给 = Legacy（只看旧共享行）。
 pub fn short_term_search(params: &Value) -> Value {
     let query = params.get("query").and_then(Value::as_str).unwrap_or("");
     let limit = params.get("limit").and_then(Value::as_u64).unwrap_or(20) as usize;
     if query.is_empty() {
         return json!({ "items": [] });
     }
+    let owner = crate::bot::owner_from_params(params);
+    let scope = crate::bot::RecallScope::from_owner(owner.as_deref());
     let items: Vec<Value> = match short_term().lock() {
-        Ok(m) => match m.search(query, limit) {
+        Ok(m) => match m.search_scoped(query, limit, scope) {
             Ok(list) => list
                 .iter()
                 .map(|s| {
@@ -157,14 +161,18 @@ pub fn short_term_search(params: &Value) -> Value {
 }
 
 /// `memory.long_term.search`：长期记忆语义检索（向量余弦相似度）。
+///
+/// `agentId` / `sessionKey` 给出时按 bot 归属过滤；都不给 = Legacy（只看旧共享行）。
 pub fn long_term_search(params: &Value) -> Value {
     let query = params.get("query").and_then(Value::as_str).unwrap_or("");
     let limit = params.get("limit").and_then(Value::as_u64).unwrap_or(20) as usize;
     if query.is_empty() {
         return json!({ "items": [] });
     }
+    let owner = crate::bot::owner_from_params(params);
+    let scope = crate::bot::RecallScope::from_owner(owner.as_deref());
     let items: Vec<Value> = match long_term().lock() {
-        Ok(m) => match m.search(query, limit) {
+        Ok(m) => match m.search_scoped(query, limit, scope) {
             Ok(list) => list
                 .iter()
                 .map(|i| {
@@ -210,10 +218,7 @@ pub fn recall_search(params: &Value) -> Value {
 /// 字段名为 camelCase，与仓库既有返回风格一致。
 pub fn synapse_status(_params: &Value) -> Value {
     let graph = crate::memory::synapse::global_graph();
-    let s = graph
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .stats();
+    let s = graph.lock().unwrap_or_else(|e| e.into_inner()).stats();
     let top_edges: Vec<Value> = s
         .top_edges
         .iter()
@@ -252,7 +257,7 @@ pub fn synapse_status(_params: &Value) -> Value {
 /// 2. **计数**：三层条目数 + flyhash 索引条目数；
 /// 3. **健全性**：`indexConsistent` = 索引条目数 == 长时池条目数
 ///    （两者只由 `insert`/`promote`/`trim_pool` 同时改动，不等即漏建/漏删）；
-/// 4. **参数**：每层容量上限、弱证据标注线、截断规则 `(保留比例, 零重合可否单独成立)`、
+/// 4. **参数**：每层容量上限、弱证据标注线、截断规则 `(正证据分位, 零重合可否单独成立)`、
 ///    FLY_DIM/WTA_ROUNDS（`memory.tiered_enabled` 打开后，flyhash 只作索引健全性观测与
 ///    写入侧聚类，**不参与打分**，见 `tiered` 模块头）。
 ///
@@ -264,7 +269,7 @@ pub fn tiered_status(_params: &Value) -> Value {
     };
     let (sensory, short, long, fly) = crate::memory::inject::tier_counts();
     let (max_per_tier, weak_evidence) = crate::memory::inject::tier_limits();
-    let (cutoff_ratio, semantic_alone) = crate::memory::inject::tier_cutoff_rule();
+    let (cutoff_quantile, semantic_alone) = crate::memory::inject::tier_cutoff_rule();
     json!({
         "ok": true,
         "enabled": enabled,
@@ -286,7 +291,7 @@ pub fn tiered_status(_params: &Value) -> Value {
         "maxPerTier": max_per_tier,
         "simThreshold": weak_evidence,
         "weakEvidence": weak_evidence,
-        "cutoffRatio": cutoff_ratio,
+        "cutoffQuantile": cutoff_quantile,
         // 「共享 0 个实词的候选能不能只靠余弦进上下文」——默认后端为 false，
         // 实测依据见 memory::scoring 模块头与 memory::recall_probe 的常驻测量。
         "semanticAloneAllowed": semantic_alone,
@@ -387,10 +392,7 @@ mod tests {
         assert!(!layers.is_empty(), "至少一层");
         for l in layers {
             for key in ["id", "name", "module", "reachable", "rpc", "count"] {
-                assert!(
-                    l.get(key).is_some(),
-                    "层 {l} 缺少前端必需字段 `{key}`"
-                );
+                assert!(l.get(key).is_some(), "层 {l} 缺少前端必需字段 `{key}`");
             }
             assert!(l["id"].as_str().is_some_and(|s| !s.is_empty()), "id 非空");
             assert!(l["reachable"].is_boolean(), "reachable 必须是布尔");
@@ -413,7 +415,10 @@ mod tests {
             "behavior",
             "cross_project",
         ] {
-            assert!(ids.contains(&expected), "缺少层 id `{expected}`（前端标签键会落空）");
+            assert!(
+                ids.contains(&expected),
+                "缺少层 id `{expected}`（前端标签键会落空）"
+            );
         }
     }
 
@@ -431,7 +436,10 @@ mod tests {
             "maxPerTier",
             "simThreshold",
         ] {
-            assert!(v.get(key).is_some(), "memory.tiered.status 缺少字段 `{key}`");
+            assert!(
+                v.get(key).is_some(),
+                "memory.tiered.status 缺少字段 `{key}`"
+            );
         }
         assert_eq!(v["ok"], true);
         for key in ["sensory", "shortTerm", "longTerm"] {
@@ -492,7 +500,10 @@ mod tests {
             "averageWeight",
             "topEdges",
         ] {
-            assert!(v.get(key).is_some(), "memory.synapse.status 缺少字段 `{key}`");
+            assert!(
+                v.get(key).is_some(),
+                "memory.synapse.status 缺少字段 `{key}`"
+            );
         }
         assert_eq!(v["ok"], true);
         let top = v["topEdges"].as_array().expect("topEdges 必须是数组");

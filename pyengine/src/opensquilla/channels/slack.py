@@ -59,6 +59,10 @@ _MENTION_RE = re.compile(r"<@(U[A-Z0-9]+)(?:\|[^>]*)?>")
 # Channel-contract constants pinned by the adapter audit.
 CAPABILITY_TIER = "YELLOW-experimental"
 
+# `text` ships untouched. Slack renders its own mrkdwn dialect, not CommonMark,
+# so the author's `**bold**` / `# heading` markup still arrives as literal text.
+OUTBOUND_TEXT_RENDERING = "verbatim"
+
 # Slack is a DM/group channel; the permission matrix denies admin-only tools.
 DM_SAFETY_TIERS: tuple[str, ...] = ("safe", "confirm")
 

@@ -11,8 +11,8 @@ use std::path::{Path, PathBuf};
 /// 默认拒绝的可执行/可触发扩展名（打开它们等于执行代码）。
 const BLOCKED_EXTENSIONS: &[&str] = &[
     // 可执行/脚本/安装/快捷方式/注册表：打开即可能执行代码。
-    "exe", "bat", "cmd", "com", "scr", "ps1", "vbs", "vbe", "js", "jse", "wsf", "ws", "msi",
-    "lnk", "url", "reg", "hta", "cpl", "scf", "pif", "msc",
+    "exe", "bat", "cmd", "com", "scr", "ps1", "vbs", "vbe", "js", "jse", "wsf", "ws", "msi", "lnk",
+    "url", "reg", "hta", "cpl", "scf", "pif", "msc",
     // 常见脚本宿主（.py 在 Windows 上默认关联 python 执行；.jar 关联 Java）。
     "py", "pyw", "jar",
 ];
@@ -69,7 +69,10 @@ pub fn open_path_checked(
     let canonical = std::fs::canonicalize(raw).map_err(|_| OpenError::NotFound)?;
     if let Some(ext) = canonical.extension().and_then(|e| e.to_str()) {
         let ext = ext.to_ascii_lowercase();
-        if let Some(blocked) = BLOCKED_EXTENSIONS.iter().find(|candidate| **candidate == ext) {
+        if let Some(blocked) = BLOCKED_EXTENSIONS
+            .iter()
+            .find(|candidate| **candidate == ext)
+        {
             return Err(OpenError::ExecutableBlocked(blocked));
         }
     }
@@ -132,7 +135,11 @@ pub fn launch_checked(path: &Path) -> bool {
 
 #[cfg(not(windows))]
 pub fn launch_checked(path: &Path) -> bool {
-    let cmd = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
+    let cmd = if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    };
     std::process::Command::new(cmd)
         .arg(path)
         .stdout(std::process::Stdio::null())
@@ -146,10 +153,8 @@ mod tests {
     use super::*;
 
     fn temp_root(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "marguerite-open-path-{tag}-{}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("marguerite-open-path-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("temp root");
         dir
@@ -165,8 +170,12 @@ mod tests {
     fn allows_a_text_file_inside_a_workspace_root() {
         let root = temp_root("inside");
         let file = write_file(&root, "notes.txt");
-        let resolved = open_path_checked(&file.display().to_string(), std::slice::from_ref(&root), false)
-            .expect("工作区内的 txt 应允许");
+        let resolved = open_path_checked(
+            &file.display().to_string(),
+            std::slice::from_ref(&root),
+            false,
+        )
+        .expect("工作区内的 txt 应允许");
         assert!(resolved.is_absolute());
         let _ = std::fs::remove_dir_all(root);
     }
@@ -176,8 +185,12 @@ mod tests {
         let root = temp_root("root");
         let elsewhere = temp_root("outside");
         let file = write_file(&elsewhere, "notes.txt");
-        let err = open_path_checked(&file.display().to_string(), std::slice::from_ref(&root), false)
-            .expect_err("工作区外必须拒绝");
+        let err = open_path_checked(
+            &file.display().to_string(),
+            std::slice::from_ref(&root),
+            false,
+        )
+        .expect_err("工作区外必须拒绝");
         assert_eq!(err, OpenError::EscapesWorkspace);
         assert_eq!(err.code(), 1403);
         let _ = std::fs::remove_dir_all(root);
@@ -199,8 +212,12 @@ mod tests {
     fn rejects_executables_even_inside_the_workspace() {
         let root = temp_root("exe");
         let file = write_file(&root, "setup.exe");
-        let err = open_path_checked(&file.display().to_string(), std::slice::from_ref(&root), true)
-            .expect_err("可执行扩展名必须拒绝");
+        let err = open_path_checked(
+            &file.display().to_string(),
+            std::slice::from_ref(&root),
+            true,
+        )
+        .expect_err("可执行扩展名必须拒绝");
         assert_eq!(err, OpenError::ExecutableBlocked("exe"));
         let _ = std::fs::remove_dir_all(root);
     }
@@ -215,7 +232,12 @@ mod tests {
         // 所以它不能被当成注入特征（旧实现的全文匹配会误杀）。
         let root = temp_root("meta");
         let file = write_file(&root, "a&b notes.txt");
-        assert!(open_path_checked(&file.display().to_string(), std::slice::from_ref(&root), false).is_ok());
+        assert!(open_path_checked(
+            &file.display().to_string(),
+            std::slice::from_ref(&root),
+            false
+        )
+        .is_ok());
         let _ = std::fs::remove_dir_all(root);
     }
 
@@ -241,8 +263,12 @@ mod tests {
         let root = temp_root("script");
         for name in ["deploy.py", "tool.jar", "page.hta"] {
             let file = write_file(&root, name);
-            let err = open_path_checked(&file.display().to_string(), std::slice::from_ref(&root), true)
-                .expect_err(name);
+            let err = open_path_checked(
+                &file.display().to_string(),
+                std::slice::from_ref(&root),
+                true,
+            )
+            .expect_err(name);
             assert!(
                 matches!(err, OpenError::ExecutableBlocked(_)),
                 "{name}: {err:?}"

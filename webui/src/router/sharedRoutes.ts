@@ -1,5 +1,6 @@
 import type { RouteRecordRaw } from 'vue-router'
 import { detectPlatformId } from '@/platform/capabilities'
+import { resolveBootGate } from '@/components/boot/bootSequence'
 import { readLastRoute } from './lastRoute'
 
 const ChatView = () => import('@/views/ChatView.vue')
@@ -43,6 +44,8 @@ const TacticsView = () => import('@/views/TacticsView.vue')
 const RulesView = () => import('@/views/RulesView.vue')
 const MemoryView = () => import('@/views/MemoryView.vue')
 const ArtifactsView = () => import('@/views/ArtifactsView.vue')
+const ReviewReportView = () => import('@/views/ReviewReportView.vue')
+const MiniappView = () => import('@/views/MiniappView.vue')
 const TeamBoardView = () => import('@/views/TeamBoardView.vue')
 const DeviceTwinStage = () => import('@/components/device-twin/DeviceTwinStage.vue')
 
@@ -65,35 +68,38 @@ export const sharedRoutes: RouteRecordRaw[] = [
   {
     path: '/',
     redirect: () => {
-      // 桌面端：**每次冷启动都播启动动画**（2026-10-22）。
+      // 唯一首启门控（2026-11-02 收口）：`/splash` 与 BootOrchestra 合并成一条。
       //
-      // 理由是"启动动画"与"首访引导"是两种东西：前者每次启动都该出现，
-      // 后者只该出现一次。桌面壳每次启动都会重新加载 `/control/`（即本路由），
-      // 而 WebView 持久化 profile 下 sessionStorage 会跨启动保留 ——
-      // 沿用"只播一次"会让启动动画从第二次启动起就永远消失。
-      // 不阻塞的保证：跳过按钮 + Esc + 6 秒自动进入。
-      if (detectPlatformId() === 'desktop') return '/splash'
-      // Web 端保持"每会话一次"，避免刷新页面就重播。
-      if (!sessionStorage.getItem('marguerite_splash_seen')) {
-        sessionStorage.setItem('marguerite_splash_seen', '1')
-        return '/splash'
-      }
+      // 旧行为有两条互相独立的线：桌面端每次冷启动回 `/splash`（10s 自动进入），
+      // web 端每会话一次；BootOrchestra 又按 profile 播一次。首启会先播 10s
+      // splash 再播 2.5s orchestra，总时长远超 3s，老用户升级后还会被再拦一次。
+      //
+      // 现在只有 `resolveBootGate` 一个判据：
+      //   · 首启一次（localStorage 持久标记，web/桌面同一条线）；
+      //   · 已有 last-route 的老用户直接进入（不额外播放）；
+      //   · 同一 boot 内 splash 已播则 BootOrchestra 不再叠加（见 SplashView /
+      //     BootOrchestra 各自调用 bootSequence 的 per-boot 标记）。
+      if (resolveBootGate(!!readLastRoute()) === 'splash') return '/splash'
       return defaultRootRedirect()
     },
   },
   { path: '/chat',      name: 'chat',      component: ChatView,      meta: { title: 'Chat', group: 'Work', icon: 'chat', nav: 'primary', navOrder: 10, platforms: ['web', 'desktop'], keepAlive: true, viewKey: 'chat' } },
   // Draft state: a clean composer with no session key until the first send.
-  { path: '/chat/new',  name: 'chat-new',  component: ChatView,      meta: { title: 'Chat', group: 'Work', icon: 'chat', platforms: ['web', 'desktop'], keepAlive: true, viewKey: 'chat' } },
+  // 不声明 `meta.group`：草稿路由不是一个「目的地」。此前它带着 group:'Work'
+  // 却没有 nav:'primary'，于是被折叠分组渲染成第二行「新建任务」，与侧栏顶部
+  // 同名同位的 CTA 重复（2026-11-02 A6 信息架构收口）。
+  { path: '/chat/new',  name: 'chat-new',  component: ChatView,      meta: { title: 'Chat', icon: 'chat', platforms: ['web', 'desktop'], keepAlive: true, viewKey: 'chat' } },
   // Task workspace: the delivery-pipeline surface (steps + deliverables +
   // quality gate). It is a first-class Work destination (primary rail) so it is
   // discoverable exactly like /skills, /cron and /usage — a URL-only route was
   // effectively unreachable (no rail row, no push('/task') anywhere). It never
   // becomes the landing page: defaultRootRedirect() still returns /chat.
   { path: '/task',      name: 'task',      component: TaskWorkspaceView, meta: { title: 'Task', titleKey: 'task.title', group: 'Work', icon: 'listChecks', nav: 'primary', navOrder: 35, navLabelKey: 'task.title', platforms: ['web', 'desktop'] } },
-  // Task ledger: still routed (deep links, the Not Found fallback, /approvals)
-  // but off the nav — "New task" owns the top of the sidebar and the recents
-  // list below it covers day-to-day session access.
-  { path: '/sessions',  name: 'sessions',  component: SessionsView,  meta: { title: 'Sessions', titleKey: 'sessions.title', group: 'Work', icon: 'sessions', platforms: ['web', 'desktop'], keepAlive: true } },
+  // Task ledger: 一等 Work 目的地（navOrder 12，紧跟在顶部「新建任务」之后）。
+  // 2026-11-02 A6：此前它只挂在折叠「工作」组里且标签叫「会话」，页面 H1 却是
+  // 「任务」，点进去像换了一个概念。现在它以「任务记录」进入主 rail —— 同一个
+  // 名词贯穿入口、页面标题与空态；同时 Work 组不再产生第二个「新建任务」。
+  { path: '/sessions',  name: 'sessions',  component: SessionsView,  meta: { title: 'Sessions', titleKey: 'sessions.title', group: 'Work', icon: 'sessions', nav: 'primary', navOrder: 12, navLabelKey: 'sessions.title', platforms: ['web', 'desktop'], keepAlive: true } },
   // Status and Usage share the Overview destination. Runtime logs remain a
   // kept-alive diagnostic deep link rather than a peer navigation tab.
   { path: '/overview',  name: 'overview',  component: OverviewHubView, meta: { title: 'Status', titleKey: 'nav.status', icon: 'home', platforms: ['web', 'desktop'], keepAlive: true, viewKey: 'overview-hub' } },
@@ -111,12 +117,14 @@ export const sharedRoutes: RouteRecordRaw[] = [
   { path: '/agents',    name: 'agents',    component: AgentsView,    meta: { title: 'Agents', icon: 'agents', platforms: ['web', 'desktop'], keepAlive: true } },
   // Skills and Channels form one primary destination. /skills remains the
   // rail target while both canonical routes share the same kept-alive hub.
-  { path: '/skills',    name: 'skills',    component: SkillsChannelsHubView, meta: { title: 'Skills', group: 'Work', icon: 'skills', nav: 'primary', navOrder: 40, navLabelKey: 'nav.skillsChannels', platforms: ['web', 'desktop'], keepAlive: true, viewKey: 'skills-channels-hub' } },
+  { path: '/skills',    name: 'skills',    component: SkillsChannelsHubView, meta: { title: 'Skills', group: 'Work', icon: 'skills', nav: 'primary', navOrder: 41, navLabelKey: 'nav.skillsChannels', platforms: ['web', 'desktop'], keepAlive: true, viewKey: 'skills-channels-hub' } },
   { path: '/channels',  name: 'channels',  component: SkillsChannelsHubView, meta: { title: 'Channels', icon: 'channels', platforms: ['web', 'desktop'], keepAlive: true, viewKey: 'skills-channels-hub' } },
   { path: '/cron',      name: 'cron',      component: CronView,      meta: { title: 'Cron', group: 'Work', icon: 'cron', nav: 'primary', navOrder: 50, platforms: ['web', 'desktop'], keepAlive: true } },
   // Editorial surface (read, not operated): the first route to opt into an
   // Axis-B expressive skin. Not in the primary nav — reached by URL / links.
-  { path: '/changelog', name: 'changelog', component: ChangelogView, meta: { title: 'Changelog', group: 'Extras', icon: 'logs', platforms: ['web', 'desktop'], skin: 'out-of-register' } },
+  // 2026-11-02 A6：Extras 组改名为「实验」后只放娱乐/实验功能，更新日志是只读
+  // 编辑面，移到「观测」（与日志/引擎健康同组）。
+  { path: '/changelog', name: 'changelog', component: ChangelogView, meta: { title: 'Changelog', group: 'Observe', icon: 'logs', navOrder: 98, platforms: ['web', 'desktop'], skin: 'out-of-register' } },
   // Readiness/doctor moved inline into Overview; the old deep link stays valid.
   { path: '/health',    redirect: '/overview' },
   // ── 电脑操控（三层架构：屏幕感知/键鼠控制/GUI定位）──
@@ -167,9 +175,21 @@ export const sharedRoutes: RouteRecordRaw[] = [
   // 归入 Observe 观测诊断分组，与 /harness（运行台账）同组互补。
   // 不设 keepAlive：轮询只在视图挂载期间运行，离开路由即卸载并清理定时器。
   { path: '/team-board', name: 'team-board', component: TeamBoardView, meta: { title: 'Team board', titleKey: 'team.board.title', group: 'Observe', icon: 'agents', nav: 'primary', navOrder: 97, navLabelKey: 'team.board.title', platforms: ['web', 'desktop'] } },
+  // ── 编队实验室（前端骨架 · 全 mock）── /control/formation：
+  // 开关 → 确定性编译 → 组织图 → 编排会话 → 预算与缓存，四个面在同一页演示。
+  // 不占主 rail、不设 keepAlive：它是可直接访问的演示深链，数据未接后端。
+  { path: '/formation', name: 'formation', component: () => import('@/features/formation/FormationView.vue'), meta: { title: 'Formation', platforms: ['web', 'desktop'] } },
   // ── 我的文件（产物中心）── 跨会话聚合 artifacts.list { allSessions: true }。
   // 归入 Work 分组：与任务工作区同为「交付物在哪」的视图。
   { path: '/artifacts', name: 'artifacts', component: ArtifactsView, meta: { title: 'My files', titleKey: 'artifacts.title', group: 'Work', icon: 'folder', nav: 'primary', navOrder: 38, navLabelKey: 'artifacts.navLabel', platforms: ['web', 'desktop'], keepAlive: true } },
+  // ── 代码审查报告（线 A 的前端入口）── review.diff / review.applyFix 的唯一消费方。
+  // 归入 Work 分组：与「我的文件」同为「改完之后用」的视图；navOrder 39 紧贴 38。
+  // 不设 keepAlive：报告是按需生成的瞬时结果，离开路由即丢，重进重跑。
+  { path: '/review', name: 'review', component: ReviewReportView, meta: { title: 'Code review', titleKey: 'review.title', group: 'Work', icon: 'listChecks', nav: 'primary', navOrder: 39, navLabelKey: 'review.navLabel', platforms: ['web', 'desktop'] } },
+  // ── 小程序开发（线 B 的前端入口）── miniapp.scaffold / diagnose / fix 的唯一消费方。
+  // 归入 Work 分组：与 /review（改完之后审）同为「一句话 → 交付物」的视图；navOrder 40
+  // 由契约钉版 v2 §2 指定。不设 keepAlive：生成结果是按需产出的瞬时结果，离开路由即丢。
+  { path: '/miniapp', name: 'miniapp', component: MiniappView, meta: { title: 'Mini apps', titleKey: 'miniapp.title', group: 'Work', icon: 'blocks', nav: 'primary', navOrder: 40, navLabelKey: 'miniapp.navLabel', platforms: ['web', 'desktop'] } },
   // ── 用户规则编辑器（rules.list/get/save/delete，Rust-first）──
   // 规则是「每轮都注入的硬约束」，与技能（按需加载的流程）不同。
   // 归入 Settings 系统/能力分组。
@@ -200,8 +220,9 @@ export const sharedRoutes: RouteRecordRaw[] = [
   { path: '/knowledge', name: 'knowledge', component: KnowledgePagesView, meta: { title: 'Knowledge', group: 'Settings', icon: 'knowledge', nav: 'primary', navOrder: 88, platforms: ['web', 'desktop'] } },
   // ── 岛屿工作空间（智能体运行的 3D 可视化）──
   // 建筑语义：主堡=会话运行态、工坊=工具调用、哨所=子代理、仓库=产物、灯塔=路由策略、栈桥=计划进度。
-  // 与 /task 同属 Work 分组（都是「任务怎么在跑」的视图），紧随任务工作区之后。
-  { path: '/island', name: 'island', component: IslandView, meta: { title: 'Island', titleKey: 'island.title', group: 'Work', icon: 'blocks', nav: 'primary', navOrder: 37, navLabelKey: 'island.title', platforms: ['web', 'desktop'], keepAlive: true } },
+  // 2026-11-02 A6：从主 rail 移入「实验」折叠组 —— 它是可选的观察视角，不是
+  // 完成任务必经的一步；核心工作流（任务记录 / 任务工作区 / 我的文件）保持一级可见。
+  { path: '/island', name: 'island', component: IslandView, meta: { title: 'Island', titleKey: 'island.title', group: 'Extras', icon: 'blocks', navOrder: 37, navLabelKey: 'island.title', platforms: ['web', 'desktop'], keepAlive: true } },
   // ── 岛屿开放世界 MVP（空间兼游戏：WASD 漫游 3D 岛 + 真实引擎 RPC 绑定 + 委托/编队/称号/天气）──
   // 娱乐/实验性质，归 Extras 扩展组；与既有 /island（运行事件→建筑可视化）互不干扰。
   { path: '/island-game', name: 'island-game', component: IslandGameView, meta: { title: 'Island Game', titleKey: 'islandGame.title', group: 'Extras', icon: 'play', navLabelKey: 'islandGame.navLabel', platforms: ['web', 'desktop'] } },

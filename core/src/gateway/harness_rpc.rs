@@ -146,7 +146,9 @@ pub fn harness_status() -> Value {
 /// `harness.ledger.status`：真实计数 + 体积 + 成功率 / 耗时分布 / token 汇总
 pub fn harness_ledger_status() -> Value {
     let Some(l) = ledger::global() else {
-        return unavailable("harness 台账不可用（未启用或打开失败），可通过 MARGUERITE_HARNESS_LEDGER=0 显式关闭");
+        return unavailable(
+            "harness 台账不可用（未启用或打开失败），可通过 MARGUERITE_HARNESS_LEDGER=0 显式关闭",
+        );
     };
     match l.status() {
         Ok(st) => json!({

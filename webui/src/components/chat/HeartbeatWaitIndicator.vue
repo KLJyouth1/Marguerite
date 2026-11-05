@@ -87,7 +87,7 @@ const secondsText = computed(() => `${Math.max(0, Math.floor(props.seconds || 0)
   flex: none;
   border-radius: var(--radius-full);
   background: var(--accent);
-  animation: chat-wait-pulse 1.4s var(--ease-standard) infinite;
+  animation: chat-wait-pulse var(--dur-ambient-1400) var(--ease-standard) infinite;
 }
 .chat-wait-indicator[data-suspended='true'] .chat-wait-indicator__pulse {
   background: var(--warn);

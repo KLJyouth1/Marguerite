@@ -338,6 +338,11 @@ impl ModelProfile {
         } else {
             self.tier.caps().context_window
         };
+        // 自定义服务商的超时存在 `custom_providers.json`：LLMConfig 本身不带
+        // provider id，按 Base URL 取回（保存时已强制同一 Base URL 唯一）。
+        let timeout_secs =
+            crate::gateway::custom_providers::transport_for_base_url(&self.base_url)
+                .map_or(60, |transport| transport.timeout_secs.clamp(5, 600));
         LLMConfig {
             provider,
             model: self.model.clone(),
@@ -345,7 +350,7 @@ impl ModelProfile {
             base_url: self.base_url.clone(),
             max_tokens: self.max_tokens,
             temperature: self.temperature,
-            timeout_secs: 60,
+            timeout_secs,
             thinking: crate::model::thinking::ThinkingEffort::Off,
             context_window,
             // 档案自己声明的协议：这是 models.json → LLMClient 的**唯一**传递点，

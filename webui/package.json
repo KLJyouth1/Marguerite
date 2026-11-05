@@ -1,7 +1,7 @@
 {
   "name": "marguerite-webui",
   "private": true,
-  "version": "0.2.19",
+  "version": "0.2.20",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,7 +10,8 @@
     "verify:dist": "node scripts/verify-dist.mjs",
     "verify:release-dist": "node scripts/verify-dist.mjs --forbid-personal-bgm",
     "preview": "vite preview",
-    "check:architecture": "node scripts/check-architecture.mjs && node scripts/check-chat-security.mjs && node scripts/check-webui-colors.mjs && node scripts/check-webui-motion.mjs && node scripts/check-webui-radius.mjs && node scripts/check-theme-contract.mjs && node scripts/check-theme-scope.mjs && node scripts/check-cross-surface-tokens.mjs && node scripts/check-i18n.mjs && node scripts/check-channel-catalog-i18n.mjs && node scripts/check-rpc-contract.mjs && node scripts/check-index-injection-contract.mjs && node scripts/check-splash-media.mjs",
+    "check:architecture": "node scripts/check-architecture.mjs && node scripts/check-chat-security.mjs && node scripts/check-webui-colors.mjs && node scripts/check-webui-motion.mjs && node scripts/check-webui-radius.mjs && node scripts/check-theme-contract.mjs && node scripts/check-theme-scope.mjs && node scripts/check-cross-surface-tokens.mjs && node scripts/check-i18n.mjs && node scripts/check-channel-catalog-i18n.mjs && node scripts/check-rpc-contract.mjs && node scripts/check-index-injection-contract.mjs && node scripts/check-splash-media.mjs && node scripts/check-status-event-kinds.mjs",
+    "check:shell": "playwright test e2e/shell-viewport.spec.ts --project=chromium",
     "check:readme-locales": "node scripts/check-readme-locales.mjs",
     "audit:contrast": "node scripts/audit-contrast.mjs",
     "security:audit": "npm audit --audit-level=moderate",

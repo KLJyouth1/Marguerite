@@ -711,7 +711,7 @@ function onSubmit() {
 
 .clarify-card--plan .clarify-field__name {
   font-family: inherit;
-  font-size: var(--fs-base);
+  font-size: inherit;
 }
 
 .clarify-card--plan .clarify-field__prompt {
@@ -921,7 +921,7 @@ function onSubmit() {
 }
 
 .clarify-outcome.is-busy .clarify-outcome__icon {
-  animation: submit-pulse 1.2s ease-in-out infinite;
+  animation: submit-pulse var(--dur-slow) ease-in-out infinite;
 }
 
 .clarify-outcome__copy {
@@ -977,7 +977,7 @@ function onSubmit() {
   }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 480px) {
   .clarify-card__intro--long {
     max-block-size: min(45vh, 24rem);
     padding: var(--sp-2);
@@ -993,7 +993,7 @@ function onSubmit() {
   }
 }
 
-@media (max-width: 420px) {
+@media (max-width: 480px) {
   .clarify-card--plan .clarify-card__head,
   .clarify-card--plan .clarify-card__body,
   .clarify-card--plan .clarify-card__footer {

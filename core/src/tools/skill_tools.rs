@@ -13,8 +13,12 @@ use anyhow::Result;
 use serde_json::json;
 
 use crate::agent::tool_cycle::ToolResult;
+use crate::codeintel::CodeIntel;
 use crate::mcp::registry::ToolRegistry;
 use crate::security::skill_scan::{log_skill_block, SkillInstallScanner};
+use crate::skills::invocation_policy::{
+    classify, evaluate_reuse, ReuseDecision, ReuseEvidence, ReuseVerdict,
+};
 use crate::skills::loader::SkillLoader;
 
 /// 解析技能目录：相对路径按 进程 cwd → 逐级上溯 → 可执行文件旁(打包 bundled) 顺序探测，
@@ -81,6 +85,35 @@ fn err(message: String, code: &str) -> Result<ToolResult> {
     })
 }
 
+/// 前置检查的清单归属：显式 `workspace` 优先，否则当前目录。
+/// （工具参数是字符串映射，没有会话上下文；缺省值与 `code.reuse.*` RPC 一致。）
+fn reuse_workspace(args: &HashMap<String, String>) -> PathBuf {
+    args.get("workspace")
+        .map(|w| w.trim())
+        .filter(|w| !w.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| std::env::current_dir().ok())
+        .unwrap_or_else(|| PathBuf::from("."))
+}
+
+fn reuse_decision(args: &HashMap<String, String>) -> Option<ReuseDecision> {
+    match args
+        .get("reuse_decision")
+        .map(|s| s.trim().to_ascii_lowercase())
+        .as_deref()
+    {
+        Some("reuse") => Some(ReuseDecision::Reuse),
+        Some("new") => Some(ReuseDecision::New),
+        _ => None,
+    }
+}
+
+fn reuse_user_requested(args: &HashMap<String, String>) -> bool {
+    args.get("reuse_user_request")
+        .map(|s| matches!(s.trim().to_ascii_lowercase().as_str(), "true" | "1" | "yes"))
+        .unwrap_or(false)
+}
+
 /// 注册全部技能相关工具到工具注册表
 pub fn register_skill_tools(registry: &mut ToolRegistry, skills_dir: PathBuf) {
     let dir = Arc::new(skills_dir);
@@ -136,12 +169,20 @@ pub fn register_skill_tools(registry: &mut ToolRegistry, skills_dir: PathBuf) {
         let dir = dir.clone();
         registry.register_local(crate::tools::make_local_tool(
             "use_skill",
-            "调用指定技能：加载技能的专家 prompt 模板并用变量渲染，返回专业指引供你遵循执行。参数: name(必填), 以及模板中用到的变量(如 text/query/language 等，作为额外字符串参数传入)。",
+            "调用指定技能：加载技能的专家 prompt 模板并用变量渲染，返回专业指引供你遵循执行。\
+             参数: name(必填), 以及模板中用到的变量(如 text/query/language 等，作为额外字符串参数传入)。\
+             UI 生成/新建组件类技能必须先调用 reuse_search（或 code.reuse.search）：\
+             查空才允许新建；有命中时须传 reuse_decision=reuse，或 reuse_decision=new + reuse_reason，\
+             且仅当用户明确要求新造时传 reuse_user_request=true。裁决会写入 code.reuse.decisions 审计。",
             json!({"type":"object","properties":{
                 "name":{"type":"string","description":"技能名称，如 commit/fix/explain/refactor"},
                 "text":{"type":"string","description":"技能要处理的文本/内容（多数技能的主输入）"},
                 "query":{"type":"string","description":"查询/问题（部分技能使用）"},
-                "language":{"type":"string","description":"语言（可选）"}
+                "language":{"type":"string","description":"语言（可选）"},
+                "workspace":{"type":"string","description":"工作区根（前置检查检索的清单归属；缺省当前目录）"},
+                "reuse_decision":{"type":"string","description":"复用裁决: reuse(复用已有) | new(新建)"},
+                "reuse_reason":{"type":"string","description":"新建理由（reuse_decision=new 时必填）"},
+                "reuse_user_request":{"type":"string","description":"用户是否明确要求新造: true | false"}
             },"required":["name"]}),
             Arc::new(move |args| {
                 let dir = dir.clone();
@@ -155,6 +196,65 @@ pub fn register_skill_tools(registry: &mut ToolRegistry, skills_dir: PathBuf) {
                         Ok(s) => s,
                         Err(e) => return err(format!("技能 '{name}' 不存在或加载失败: {e}"), "SKILL_NOT_FOUND"),
                     };
+
+                    // 复用前置检查：只对 UI 生成/新建组件类技能生效；其余技能逐字节不变。
+                    let mut gate_note = String::new();
+                    if classify(&skill.name, &skill.description, &skill.intent)
+                        == crate::skills::invocation_policy::SkillClass::UiGeneration
+                    {
+                        let workspace = reuse_workspace(args);
+                        let snapshot = match CodeIntel::reuse_snapshot(&workspace) {
+                            Ok(s) => s,
+                            Err(e) => {
+                                return err(
+                                    format!("复用清单不可用，无法完成前置检查（拒绝跳过）: {e}"),
+                                    "REUSE_CATALOG_UNAVAILABLE",
+                                )
+                            }
+                        };
+                        let evidence = snapshot.latest_search.as_ref().map(|hit| ReuseEvidence {
+                            query: hit.query.clone(),
+                            keywords: hit.keywords.clone(),
+                            hit_count: hit.hit_count,
+                            top_hits: hit.top_hits.clone(),
+                        });
+                        let verdict = evaluate_reuse(
+                            crate::skills::invocation_policy::SkillClass::UiGeneration,
+                            snapshot.entries_total,
+                            evidence.as_ref(),
+                            reuse_decision(args),
+                            args.get("reuse_reason").map(String::as_str),
+                            reuse_user_requested(args),
+                        );
+                        let (decision, exemption, reason) = verdict.audit_fields();
+                        if let Err(e) = CodeIntel::reuse_record_decision(
+                            &workspace,
+                            &skill.name,
+                            decision,
+                            exemption,
+                            &reason,
+                            snapshot.latest_search.as_ref(),
+                        ) {
+                            return err(
+                                format!("复用前置检查无法留痕（拒绝无审计执行）: {e}"),
+                                "REUSE_AUDIT_UNAVAILABLE",
+                            );
+                        }
+                        match verdict {
+                            ReuseVerdict::Blocked { code, message } => return err(message, code),
+                            ReuseVerdict::Allowed {
+                                mode,
+                                exemption,
+                                detail,
+                            } => {
+                                gate_note = format!(
+                                    "【复用前置检查】{detail}（mode={mode}, exemption={exemption}）\n"
+                                );
+                            }
+                            ReuseVerdict::NotRequired => {}
+                        }
+                    }
+
                     // 渲染 prompt_template：{{var}} 替换为 args 中的值
                     let mut rendered = skill.prompt_template.clone();
                     for (k, v) in args {
@@ -162,9 +262,72 @@ pub fn register_skill_tools(registry: &mut ToolRegistry, skills_dir: PathBuf) {
                         rendered = rendered.replace(&placeholder, v);
                     }
                     ok(format!(
-                        "【技能: {} v{}】\n{}\n\n请严格遵循以上技能指引完成任务。",
+                        "{gate_note}【技能: {} v{}】\n{}\n\n请严格遵循以上技能指引完成任务。",
                         skill.name, skill.version, rendered
                     ))
+                })
+            }),
+        ));
+    }
+
+    // reuse_search：复用清单检索（UI 生成类技能的前置条件；检索即审计）
+    {
+        registry.register_local(crate::tools::make_local_tool(
+            "reuse_search",
+            "检索复用清单（Vue 组件名/props/事件、样式 token、Rust 公共函数与 trait、RPC 方法名）。\
+             UI 生成/新建组件类技能的 use_skill 前置条件：先查，查空才允许新建；有命中默认复用。\
+             每次检索都会把关键词与命中结果写入审计。参数: query(必填), kind(可选: component/token/function/trait/rpc), limit(可选), workspace(可选)。",
+            json!({"type":"object","properties":{
+                "query":{"type":"string","description":"检索关键词，如 Button / --bg-surface / load_config / codeintel.search"},
+                "kind":{"type":"string","description":"可选种类过滤: component | token | function | trait | rpc"},
+                "limit":{"type":"integer","description":"返回条数，默认 10，最大 50"},
+                "workspace":{"type":"string","description":"工作区根；缺省当前目录"}
+            },"required":["query"]}),
+            Arc::new(move |args| {
+                Box::pin(async move {
+                    let query = match args.get("query") {
+                        Some(q) if !q.trim().is_empty() => q.trim().to_string(),
+                        _ => return err("reuse_search 需要非空 query".into(), "INVALID_PARAMS"),
+                    };
+                    let kind = args
+                        .get("kind")
+                        .map(|s| s.trim().to_string())
+                        .filter(|s| !s.is_empty());
+                    let limit = args
+                        .get("limit")
+                        .and_then(|v| v.parse::<u64>().ok())
+                        .map(|n| n.clamp(1, 50) as usize)
+                        .unwrap_or(10);
+                    let workspace = reuse_workspace(args);
+                    match CodeIntel::reuse_search(&workspace, &query, kind.as_deref(), limit) {
+                        Ok(items) if items.is_empty() => ok(format!(
+                            "复用清单命中 0 条（关键词 [{query}]，检索已留痕）。确认确无同类实现后可新建；\
+                             use_skill 时按需传 reuse_decision=new。"
+                        )),
+                        Ok(items) => {
+                            let lines: Vec<String> = items
+                                .iter()
+                                .map(|item| {
+                                    format!(
+                                        "- [{}] {} — {}:{} (refs={}) {}",
+                                        item.kind,
+                                        item.name,
+                                        item.path,
+                                        item.line,
+                                        item.refs,
+                                        item.signature
+                                    )
+                                })
+                                .collect();
+                            ok(format!(
+                                "复用清单命中 {} 条（关键词 [{query}]，检索已留痕）。默认复用已有实现；\
+                                 确需新建时 use_skill 须传 reason，且仅用户明确要求时传 reuse_user_request=true：\n{}",
+                                items.len(),
+                                lines.join("\n")
+                            ))
+                        }
+                        Err(e) => err(format!("复用清单检索失败: {e}"), "REUSE_SEARCH_ERROR"),
+                    }
                 })
             }),
         ));
@@ -459,5 +622,209 @@ mod tests {
         let v = crate::security::skill_scan::SkillInstallScanner::new().scan(&content);
         assert!(v.blocked, "含 eval 的 create_skill 内容应被拒绝");
         assert_eq!(v.code(), crate::security::skill_scan::SKILL_MALWARE_BLOCKED);
+    }
+
+    /// 三个真实场景走完整工具链（不是只测策略函数）：
+    /// 没查 → 被拦；查了没命中 → 放行且留痕；查了命中 → 默认要求复用，
+    /// 新建仅「用户明确要求 + 理由」可豁免。非 UI 技能完全不受影响。
+    #[tokio::test]
+    async fn use_skill_reuse_gate_blocks_and_allows_with_audit() {
+        use crate::persistence::config::Config;
+
+        let base = std::env::temp_dir().join(format!(
+            "marguerite_reuse_gate_{}_{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let skills_dir = base.join("skills");
+        let workspace = base.join("workspace");
+        let config_dir = base.join("config");
+        std::fs::create_dir_all(&skills_dir).unwrap();
+        std::fs::create_dir_all(workspace.join("webui/src/components")).unwrap();
+        std::fs::create_dir_all(workspace.join("webui/src/views")).unwrap();
+        std::fs::create_dir_all(&config_dir).unwrap();
+        Config::set_config_dir_override(config_dir.clone());
+
+        std::fs::write(
+            workspace.join("webui/src/components/Button.vue"),
+            "<script setup>defineProps<{ label: string }>()</script>\n<template><button /></template>\n",
+        )
+        .unwrap();
+        std::fs::write(
+            workspace.join("webui/src/views/Home.vue"),
+            "<template><Button label=\"go\" /></template>\n",
+        )
+        .unwrap();
+        std::fs::write(
+            skills_dir.join("new-vue-component.yaml"),
+            "name: new-vue-component\ndescription: 新建 Vue 组件 / UI 页面\nversion: \"1.0.0\"\nauthor: test\nintent:\n  - 新建组件\ntools: []\nprompt_template: |\n  按以下要求新建组件：{{text}}\n",
+        )
+        .unwrap();
+        std::fs::write(
+            skills_dir.join("commit.yaml"),
+            "name: commit\ndescription: 生成规范的 Git 提交信息\nversion: \"1.0.0\"\nauthor: test\nintent:\n  - commit\ntools: []\nprompt_template: |\n  为以下改动生成提交信息：{{text}}\n",
+        )
+        .unwrap();
+
+        let mut registry = ToolRegistry::new();
+        register_skill_tools(&mut registry, skills_dir.clone());
+
+        async fn run_tool(
+            registry: &ToolRegistry,
+            name: &str,
+            args: &[(&str, &str)],
+        ) -> ToolResult {
+            let mut map = HashMap::new();
+            for (k, v) in args {
+                map.insert(k.to_string(), v.to_string());
+            }
+            registry.execute_local_tool(name, &map).await.unwrap()
+        }
+        let ws = workspace.to_str().unwrap();
+
+        // 场景 A：没查 → 必须被真实拦截，且拦截记录可查。
+        let blocked = run_tool(
+            &registry,
+            "use_skill",
+            &[("name", "new-vue-component"), ("workspace", ws), ("text", "做一个按钮")],
+        )
+        .await;
+        println!("REUSE_CASE_A blocked={blocked:?}");
+        match &blocked {
+            ToolResult::Error { message, code } => {
+                assert_eq!(code, "REUSE_SEARCH_REQUIRED", "{message}");
+                assert!(message.contains("reuse_search"), "{message}");
+            }
+            other => panic!("未检索的 UI 技能必须被拦截，实际 {other:?}"),
+        }
+        let audits = CodeIntel::reuse_decisions(&workspace, 5).unwrap();
+        assert_eq!(audits[0].decision, "blocked");
+        assert_eq!(audits[0].skill, "new-vue-component");
+        assert!(audits[0].reason.contains("REUSE_SEARCH_REQUIRED"), "{audits:?}");
+
+        // 场景 B：查了但没命中 → 允许新建，关键词/空结果进审计。
+        let searched = run_tool(
+            &registry,
+            "reuse_search",
+            &[("query", "ZebraWidget"), ("workspace", ws)],
+        )
+        .await;
+        println!("REUSE_CASE_B empty_search={searched:?}");
+        assert!(matches!(searched, ToolResult::Success { .. }), "{searched:?}");
+        let allowed = run_tool(
+            &registry,
+            "use_skill",
+            &[("name", "new-vue-component"), ("workspace", ws), ("text", "做 ZebraWidget")],
+        )
+        .await;
+        println!("REUSE_CASE_B allowed={allowed:?}");
+        match &allowed {
+            ToolResult::Success { data, .. } => {
+                assert!(data.contains("命中 0 条"), "{data}");
+                assert!(data.contains("exemption=search_empty"), "{data}");
+            }
+            other => panic!("空检索后应允许新建，实际 {other:?}"),
+        }
+        let audits = CodeIntel::reuse_decisions(&workspace, 5).unwrap();
+        assert_eq!(audits[0].decision, "new");
+        assert_eq!(audits[0].exemption, "search_empty");
+        assert_eq!(audits[0].query, "ZebraWidget");
+        assert_eq!(audits[0].hit_count, 0);
+
+        // 场景 C：查了且命中 → 不选即拦；复用放行；新建需用户明确要求 + 理由。
+        let searched = run_tool(&registry, "reuse_search", &[("query", "Button"), ("workspace", ws)]).await;
+        println!("REUSE_CASE_C search={searched:?}");
+        assert!(matches!(searched, ToolResult::Success { .. }), "{searched:?}");
+        let undecided = run_tool(
+            &registry,
+            "use_skill",
+            &[("name", "new-vue-component"), ("workspace", ws)],
+        )
+        .await;
+        println!("REUSE_CASE_C undecided={undecided:?}");
+        match &undecided {
+            ToolResult::Error { code, message } => {
+                assert_eq!(code, "REUSE_DECISION_REQUIRED");
+                assert!(message.contains("Button"), "{message}");
+            }
+            other => panic!("有命中却不选复用/新建必须被拦截，实际 {other:?}"),
+        }
+
+        let reused = run_tool(
+            &registry,
+            "use_skill",
+            &[
+                ("name", "new-vue-component"),
+                ("workspace", ws),
+                ("reuse_decision", "reuse"),
+            ],
+        )
+        .await;
+        println!("REUSE_CASE_C reused={reused:?}");
+        match &reused {
+            ToolResult::Success { data, .. } => assert!(data.contains("mode=reuse"), "{data}"),
+            other => panic!("选择复用应放行，实际 {other:?}"),
+        }
+
+        let new_without_user = run_tool(
+            &registry,
+            "use_skill",
+            &[
+                ("name", "new-vue-component"),
+                ("workspace", ws),
+                ("reuse_decision", "new"),
+                ("reuse_reason", "现有 Button 样式不符合新交互"),
+            ],
+        )
+        .await;
+        println!("REUSE_CASE_C new_without_user={new_without_user:?}");
+        match &new_without_user {
+            ToolResult::Error { code, .. } => {
+                assert_eq!(code, "REUSE_NEW_WITHOUT_USER_REQUEST")
+            }
+            other => panic!("无用户授权的新建必须被拦截，实际 {other:?}"),
+        }
+
+        let new_with_user = run_tool(
+            &registry,
+            "use_skill",
+            &[
+                ("name", "new-vue-component"),
+                ("workspace", ws),
+                ("reuse_decision", "new"),
+                ("reuse_reason", "用户明确要求一套全新视觉"),
+                ("reuse_user_request", "true"),
+            ],
+        )
+        .await;
+        println!("REUSE_CASE_C new_with_user={new_with_user:?}");
+        match &new_with_user {
+            ToolResult::Success { data, .. } => {
+                assert!(data.contains("exemption=user_request"), "{data}")
+            }
+            other => panic!("用户明确要求新造应豁免，实际 {other:?}"),
+        }
+        let audits = CodeIntel::reuse_decisions(&workspace, 10).unwrap();
+        assert!(audits
+            .iter()
+            .any(|a| a.decision == "new" && a.exemption == "user_request"
+                && a.reason.contains("全新视觉")));
+        assert!(audits
+            .iter()
+            .any(|a| a.decision == "reuse" && a.hit_count > 0));
+
+        // 非 UI 技能：完全不触发前置检查（不会误伤 commit 这类技能）。
+        let plain = run_tool(&registry, "use_skill", &[("name", "commit"), ("workspace", ws)]).await;
+        match &plain {
+            ToolResult::Success { data, .. } => {
+                assert!(!data.contains("复用前置检查"), "非 UI 技能不应出现前置检查提示: {data}")
+            }
+            other => panic!("非 UI 技能应正常执行，实际 {other:?}"),
+        }
+
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

@@ -75,7 +75,7 @@
         :class="{ 'ld__switch--on': armed }"
         :aria-checked="armed"
         :aria-label="t('chat.line.compose.armSwitchLabel')"
-        :title="t('chat.line.compose.armExplain')"
+        :title="armed ? t('chat.line.compose.armOnTitle') : t('chat.line.compose.armOffTitle')"
         data-testid="line-arm-dock"
         @click="toggleArm"
       >
@@ -247,7 +247,7 @@ function useLegacyGear(): void {
   flex-direction: column;
   gap: var(--sp-1);
   padding: var(--sp-1) 0;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text);
 }
 
@@ -275,7 +275,7 @@ function useLegacyGear(): void {
 }
 
 .ld__title {
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   letter-spacing: 0.02em;
 }
@@ -289,7 +289,7 @@ function useLegacyGear(): void {
 }
 
 .ld__shape {
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
   font-variant-numeric: tabular-nums;
   word-break: break-word;
@@ -302,7 +302,7 @@ function useLegacyGear(): void {
   padding: 1px 7px;
   border: 1px solid var(--hairline);
   border-radius: 999px;
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-variant-numeric: tabular-nums;
 }
 
@@ -335,7 +335,7 @@ function useLegacyGear(): void {
   align-items: center;
   gap: 4px;
   margin: 0;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--danger);
 }
 
@@ -349,7 +349,7 @@ function useLegacyGear(): void {
   color: var(--text);
   cursor: pointer;
   font: inherit;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   padding: 2px 9px;
   transition: border-color var(--dur-fast) var(--ease-standard);
 }
@@ -360,16 +360,19 @@ function useLegacyGear(): void {
 
 .ld__switch {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+  min-width: 0;
   margin-left: auto;
   border: 0;
   background: transparent;
   color: var(--text);
   cursor: pointer;
   font: inherit;
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   padding: 0;
+  text-align: start;
 }
 
 .ld__switch:focus-visible,
@@ -413,8 +416,14 @@ function useLegacyGear(): void {
   transform: translateX(12px);
 }
 
+/* 挂线状态必须整句可读：窄条空间不够时换行，绝不再被外层 flex 裁成半截字。
+   完整说明放在 title 里，短句只负责「当前会不会按产线派单」。 */
 .ld__armState {
+  min-width: 0;
   font-weight: 600;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
 }
 
 .ld__toggle {
@@ -474,7 +483,7 @@ function useLegacyGear(): void {
   min-width: 0;
 }
 
-@media (max-width: 520px) {
+@media (max-width: 640px) {
   .ld__switch {
     margin-left: 0;
   }

@@ -15,10 +15,14 @@
     :title="aria"
     :aria-label="aria"
   >
-    <span class="ctx-meter__used" data-testid="context-meter-used">{{ usedK }}k</span>
+    <span class="ctx-meter__used" data-testid="context-meter-used">
+      <span class="ctx-meter__label">{{ t('chat.contextMeter.usedLabel') }}</span>{{ usedK }}k
+    </span>
     <span class="ctx-meter__sep" aria-hidden="true">/</span>
-    <span class="ctx-meter__window">{{ windowK }}k</span>
-    <span class="ctx-meter__pct">({{ pct }}%)</span>
+    <span class="ctx-meter__window">
+      <span class="ctx-meter__label">{{ t('chat.contextMeter.windowLabel') }}</span>{{ windowK }}k
+    </span>
+    <span class="ctx-meter__pct">({{ pctLabel }})</span>
     <span v-if="toolK !== null" class="ctx-meter__tool" data-testid="context-meter-tool">
       {{ t('chat.contextMeter.tool', { k: toolK }) }}
     </span>
@@ -75,7 +79,19 @@ const pressure = computed<number | null>(() => {
 const visible = computed(() =>
   props.status != null && windowTokens.value > 0 && pressure.value !== null,
 )
-const pct = computed(() => Math.round((pressure.value ?? 0) * 100))
+/**
+ * 百分比必须**向上取整到 0.1%**：向下/四舍五入会把「已用 65 / 55k」显示成 0%，
+ * 让用户误判窗口还很空。任何 >0 的真实占用至少显示 `<0.1%`，绝不显示 0%。
+ * 0 占用才允许显示 0%。
+ */
+const rawPct = computed(() => (pressure.value ?? 0) * 100)
+const pctLabel = computed(() => {
+  if (used.value <= 0) return '0%'
+  const ceiled = Math.ceil(rawPct.value * 10) / 10
+  if (ceiled < 0.1 || rawPct.value < 0.1) return '<0.1%'
+  return `${Number.isInteger(ceiled) ? ceiled.toFixed(0) : ceiled.toFixed(1)}%`
+})
+const ariaPct = computed(() => (used.value <= 0 ? '0%' : pctLabel.value))
 const usedK = computed(() => Math.round(used.value / 100) / 10)
 const windowK = computed(() => Math.round(windowTokens.value / 100) / 10)
 const toolK = computed(() =>
@@ -110,7 +126,7 @@ const windowApprox = computed(() => {
 const aria = computed(() => t('chat.contextMeter.aria', {
   used: usedK.value,
   window: windowK.value,
-  pct: pct.value,
+  pct: ariaPct.value,
   tier: t(`chat.contextMeter.tier.${tier.value}`),
 }))
 </script>
@@ -135,6 +151,13 @@ const aria = computed(() => t('chat.contextMeter.aria', {
 .ctx-meter__used {
   color: var(--text);
   font-weight: 600;
+}
+
+.ctx-meter__label {
+  margin-right: 0.2rem;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  font-weight: 500;
 }
 
 .ctx-meter__sep,
@@ -166,7 +189,7 @@ const aria = computed(() => t('chat.contextMeter.aria', {
   color: var(--danger);
 }
 
-@media (max-width: 720px) {
+@media (max-width: 767.98px) {
   .ctx-meter__tool,
   .ctx-meter__approx {
     display: none;

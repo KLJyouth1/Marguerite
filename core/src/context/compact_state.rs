@@ -98,8 +98,9 @@ pub struct CompactState {
 ///   （**只走 `tools::git` 既有白名单**，不新增动词；`DENIED_FLAGS` 已挡破坏性旗标）；
 /// - `open_files`：`tools::file_change::list_file_changes_for`（内存 + 磁盘历史合并）；
 /// - `snapshot_count`：调用方从 `SessionContext` 传入；
-/// - 其余三栏（`test_status` / `active_plan` / `last_user_confirm` /
-///   `unresolved_questions`）本引擎**没有结构化数据源**，如实留空并点名原因。
+/// - `active_plan`：`plan::active_plan_summary`（计划库已按会话归属）；
+/// - 其余三栏（`test_status` / `last_user_confirm` / `unresolved_questions`）
+///   本引擎**没有结构化数据源**，如实留空并点名原因。
 pub fn collect_for(session: &str, project_path: Option<&str>, snapshot_count: u32) -> CompactState {
     let mut s = CompactState {
         snapshot_count,
@@ -128,9 +129,20 @@ pub fn collect_for(session: &str, project_path: Option<&str>, snapshot_count: u3
         "test_status: 本引擎不记录结构化的测试结果（只有 terminal 的 exitCode，未归属到会话）"
             .to_string(),
     );
-    s.source_gaps.push(
-        "active_plan: 计划库（plans.json）不按会话归属，无法判定「本会话的活动计划」".to_string(),
-    );
+    // 长程计划已按会话归属（`PlanRun.session_id` + `plans/<session>.json`），
+    // 因此「本会话当前活动计划」现在有真实数据源；没有则如实说明「本会话无进行中计划」。
+    match crate::plan::active_plan_summary(session) {
+        Some((plan_id, title, current_step)) => {
+            s.active_plan = Some(ActivePlan {
+                plan_id,
+                title,
+                current_step,
+            });
+        }
+        None => s
+            .source_gaps
+            .push("active_plan: 本会话没有进行中的计划".to_string()),
+    }
     s.source_gaps.push(
         "last_user_confirm: 审批裁决不落持久化账本（只在当次链路内存中），无法导出".to_string(),
     );
@@ -157,7 +169,11 @@ fn collect_git(s: &mut CompactState, dir: &Path) {
             .source_gaps
             .push("branch: 不是 git 仓库，或 git 不可用".to_string()),
     }
-    match runner.run("rev-parse", dir, &["--short".to_string(), "HEAD".to_string()]) {
+    match runner.run(
+        "rev-parse",
+        dir,
+        &["--short".to_string(), "HEAD".to_string()],
+    ) {
         Ok(out) if out.exit_code == 0 && !out.stdout.trim().is_empty() => {
             s.last_commit = Some(out.stdout.trim().to_string());
         }

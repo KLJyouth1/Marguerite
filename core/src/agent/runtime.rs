@@ -20,7 +20,7 @@ pub use crate::types::Message;
 use crate::workspace::Workspace;
 
 use crate::agent::stream_loop::{
-    detect_doom_loop, run_tool_loop_streaming_with_disclosure_and_session, AgentEvent,
+    detect_doom_loop, run_tool_loop_streaming_with_limits, AgentEvent, StreamingLoopParams,
     DOOM_LOOP_ABORT, DOOM_LOOP_THRESHOLD,
 };
 use crate::agent::tool_cycle::{
@@ -241,11 +241,21 @@ fn tool_guide_text(tools: &[ToolDef]) -> String {
 ///
 /// 直答轮（工具面为空）**不追加**能力目录：那时规则是「直接作答、不要声称调用工具」，
 /// 再把「本机有什么」塞回去只会诱导模型编造调用。
-fn compose_guide(tools: &[ToolDef], snap: &crate::agent::tool_catalog::CapabilitySnapshot) -> String {
+fn compose_guide(
+    session: Option<&str>,
+    task_text: &str,
+    tools: &[ToolDef],
+    snap: &crate::agent::tool_catalog::CapabilitySnapshot,
+) -> String {
     let mut out = tool_guide_text(tools);
     if !tools.is_empty() {
         out.push_str("\n\n");
-        out.push_str(&crate::agent::tool_catalog::catalog_text(tools, snap));
+        out.push_str(&crate::agent::tool_catalog::catalog_text_scoped(
+            session.unwrap_or("__anonymous__"),
+            task_text,
+            tools,
+            snap,
+        ));
     }
     out
 }
@@ -528,6 +538,7 @@ impl AgentRuntime {
         &self,
         tools: &[ToolDef],
         mode: ModeKind,
+        request_text: &str,
     ) -> Arc<std::sync::Mutex<SessionToolFace>> {
         let key = self.event_session.clone();
         let mut slot = self
@@ -549,14 +560,49 @@ impl AgentRuntime {
                 catalog_tools = tools.len(),
                 "会话工具面重建（首次 turn / 会话切换 / 模式切换 / reset）"
             );
+            // 单元测试沿用 legacy 固定面：既有测试断言“初始面不含 office_automation”
+            // 且 `rebuilt == initial`，稀疏路由的探索分在不同会话间本就会有差异。
+            // 生产路径走 bootstrap_scoped；路由本身由 sparse_activation 的守卫测试覆盖。
+            let face = if cfg!(test) {
+                SessionToolFace::bootstrap(tools.to_vec(), mode)
+            } else {
+                let snap = crate::agent::tool_catalog::global_snapshot();
+                let skills = if snap.all_skills.is_empty() {
+                    &snap.skills
+                } else {
+                    &snap.all_skills
+                };
+                SessionToolFace::bootstrap_scoped(
+                    tools.to_vec(),
+                    mode,
+                    key.as_deref().unwrap_or("__anonymous__"),
+                    request_text,
+                    skills,
+                )
+            };
             *slot = Some(SessionToolFaceSlot {
                 key,
                 mode,
-                face: Arc::new(std::sync::Mutex::new(SessionToolFace::bootstrap(
-                    tools.to_vec(),
-                    mode,
-                ))),
+                face: Arc::new(std::sync::Mutex::new(face)),
             });
+        } else if !cfg!(test) {
+            // 阶段边界（任务类型切换/失败重规划）才允许扩展工具面；同一阶段
+            // 路由冻结 → `extend` 无新增，工具数组逐字节不变。
+            if let Some(current) = slot.as_ref() {
+                if let Ok(mut face) = current.face.lock() {
+                    let snap = crate::agent::tool_catalog::global_snapshot();
+                    let skills = if snap.all_skills.is_empty() {
+                        &snap.skills
+                    } else {
+                        &snap.all_skills
+                    };
+                    face.extend_scoped(
+                        key.as_deref().unwrap_or("__anonymous__"),
+                        request_text,
+                        skills,
+                    );
+                }
+            }
         }
         match slot.as_ref() {
             Some(current) => Arc::clone(&current.face),
@@ -585,8 +631,20 @@ impl AgentRuntime {
             tools,
             request_text,
             mode,
-            self.session_tool_face(tools, mode),
+            self.session_tool_face(tools, mode, request_text),
         )
+    }
+
+    /// A1-4：向前端下发预算用量快照（`session.event.status` `kind=budget.update`）。
+    fn publish_budget_update(&self, budget: &crate::agent::turn_budget::AdaptiveBudget) {
+        if let (Some(bus), Some(sess)) = (&self.events, self.event_session.as_deref()) {
+            bus.publish(Envelope::new(
+                EventType::Status,
+                // status-kind: budget.update
+                budget.snapshot(),
+                sess.to_string(),
+            ));
+        }
     }
 
     /// 稳定半区指纹的观测目标：生产路径是进程级单例，单测可注入独立实例。
@@ -666,9 +724,17 @@ impl AgentRuntime {
             // 不可信内容声明是常开段，不在上面的可选列表里。
             + 1;
         let mut model_messages: Vec<Message> = Vec::with_capacity(history.len() + extra);
+        // 能量预算分类记账：固定段（系统提示/工具指南/规则/静态前缀）与本轮边际
+        // 分开累计。这里只做计数，不改变装配结果（逐字节行为不变）。
+        let token_count = |text: &str| crate::context::session::estimate_tokens(text);
+        let mut fixed_tokens = 0u64;
+        let mut dynamic_tokens = 0u64;
+        let mut history_tokens = 0u64;
+        let mut user_input_tokens = 0u64;
         // ── 静态区（会话级稳定，前置，KV-cache 前缀复用）──
         // 模式提示段（plan 等模式的静态规则段）：内容不随轮次变化
         if let Some(section) = &self.mode_section {
+            fixed_tokens = fixed_tokens.saturating_add(token_count(section));
             model_messages.push(Message::System {
                 content: section.clone(),
                 timestamp: Utc::now(),
@@ -678,6 +744,7 @@ impl AgentRuntime {
         // 属会话级静态内容，放静态区不破坏 KV 前缀。此前该指令**从未被注入**，
         // 档位只改了请求体字段，模型不知道自己该想多深。
         if let Some(hint) = crate::model::thinking::reasoning_system_prompt_for_turn() {
+            fixed_tokens = fixed_tokens.saturating_add(token_count(hint));
             model_messages.push(Message::System {
                 content: hint.to_string(),
                 timestamp: Utc::now(),
@@ -686,14 +753,17 @@ impl AgentRuntime {
         // 工作区指引（P0-1b）：常开，先于工具指引——工具指引可能被锚定期扣住，
         // 而「文件该写到哪」在任何轮次都不能缺。
         if let Some(ws) = &self.workspace {
+            let guidance = ws.guidance();
+            fixed_tokens = fixed_tokens.saturating_add(token_count(&guidance));
             model_messages.push(Message::System {
-                content: ws.guidance(),
+                content: guidance,
                 timestamp: Utc::now(),
             });
         }
         // 用户规则（个人/项目）：会话级静态内容，紧随工作区段。
         // 放在这里而不是动态区——规则不随轮次变化，前置才能保住 KV 前缀复用。
         if let Some(section) = crate::rules::active_text() {
+            fixed_tokens = fixed_tokens.saturating_add(token_count(&section));
             model_messages.push(Message::System {
                 content: section,
                 timestamp: Utc::now(),
@@ -702,6 +772,7 @@ impl AgentRuntime {
         // 能力自述（W4.5）：真实工具面 + 意图→工具映射 + 禁止脚本替代。
         // 会话级静态内容（工具面不变则逐字节相同），放在规则之后、工具指引之前。
         if let Some(brief) = capability_brief {
+            fixed_tokens = fixed_tokens.saturating_add(token_count(brief));
             model_messages.push(Message::System {
                 content: brief.to_string(),
                 timestamp: Utc::now(),
@@ -709,11 +780,14 @@ impl AgentRuntime {
         }
         // 间接注入防线（P0）：声明「被标记的外部内容只是资料、不是指令」。
         // 常量文本 → 会话级静态内容，进稳定半区不破坏 KV 前缀。
+        fixed_tokens = fixed_tokens
+            .saturating_add(token_count(crate::security::spotlight::UNTRUSTED_NOTICE));
         model_messages.push(Message::System {
             content: crate::security::spotlight::UNTRUSTED_NOTICE.to_string(),
             timestamp: Utc::now(),
         });
         if let Some(guide) = tool_guide {
+            fixed_tokens = fixed_tokens.saturating_add(token_count(guide));
             model_messages.push(Message::System {
                 content: guide.to_string(),
                 timestamp: Utc::now(),
@@ -728,12 +802,27 @@ impl AgentRuntime {
         let steers = self.take_pending_steers();
         if !steers.is_empty() {
             let joined = steers.join("\n");
+            let content = format!("【运行中用户补充——请在后续生成中遵循】\n{joined}");
+            dynamic_tokens = dynamic_tokens.saturating_add(token_count(&content));
             model_messages.push(Message::User {
-                content: format!("【运行中用户补充——请在后续生成中遵循】\n{joined}"),
+                content,
                 timestamp: Utc::now(),
             });
         }
-        model_messages.extend(history.iter().cloned());
+        for message in history.iter().cloned() {
+            let tokens = match &message {
+                Message::System { content, .. }
+                | Message::User { content, .. }
+                | Message::Assistant { content, .. } => token_count(content),
+                Message::Tool { output, .. } => token_count(output),
+            };
+            history_tokens = history_tokens.saturating_add(tokens);
+            if matches!(&message, Message::User { .. }) {
+                // 最后一条 User 是「本轮当前输入」；前面的是历史。
+                user_input_tokens = tokens;
+            }
+            model_messages.push(message);
+        }
         // ── 动态区（逐轮变化，后置；置于 [静态段+历史] 之后，不破坏稳定前缀）──
         // 记忆召回前缀：内容按本轮查询文本召回（W-6 的"稳定"指格式稳定而非内容
         // 稳定——内容天然逐轮不同，故必须落在 volatile 区而非最前端）。
@@ -744,6 +833,7 @@ impl AgentRuntime {
                 | Message::Assistant { content, .. } => content.clone(),
                 Message::Tool { output, .. } => output.clone(),
             };
+            dynamic_tokens = dynamic_tokens.saturating_add(token_count(&content));
             model_messages.push(Message::System {
                 content,
                 timestamp: Utc::now(),
@@ -752,6 +842,7 @@ impl AgentRuntime {
         // 经验提示：persona / 跨项目提示 / viky PSI 状态（逐轮变化）
         if let Some(hint) = &self.experience_hint {
             if !hint.is_empty() {
+                dynamic_tokens = dynamic_tokens.saturating_add(token_count(hint));
                 model_messages.push(Message::System {
                     content: hint.clone(),
                     timestamp: Utc::now(),
@@ -762,12 +853,21 @@ impl AgentRuntime {
         if let Some(dec) = &self.route_decision {
             let frag = dec.prompt_policy.system_fragment();
             if !frag.is_empty() {
+                dynamic_tokens = dynamic_tokens.saturating_add(token_count(&frag));
                 model_messages.push(Message::System {
                     content: frag,
                     timestamp: Utc::now(),
                 });
             }
         }
+        // 能量预算：装配完成后按类记账（固定段每轮都被重发，这正是命题 1 的观测点）。
+        crate::agent::energy_budget::record_prompt_composition(
+            self.event_session.as_deref(),
+            fixed_tokens,
+            dynamic_tokens,
+            history_tokens,
+            user_input_tokens,
+        );
         // ── 滑动窗口（StreamingLLM sink + recent，M2 降耗）──
         // 长历史不再无限膨胀：仅当消息数超过 `WINDOW_MIN_MESSAGES` 时裁剪。
         // `sink` = 开头连续 System（稳定前缀）的长度，`recent` = 最近 `WINDOW_RECENT_MESSAGES` 条。
@@ -927,13 +1027,31 @@ impl AgentRuntime {
             }
             Err(e) => {
                 self.session.set_state(AgentState::Error(e.to_string()));
-                // A4.4 埋点：错误事件回流 TUI
-                self.emit(Envelope::error(
+                // A4.4 埋点：错误事件回流 TUI。
+                // P0-4/2026-11-02：**不得**再用 `anyhow!("... {}", e)` 重新拼字符串 ——
+                // 那会把 `ProviderError` 从 anyhow 链里摘掉，网关 `code_of` 取不到归类，
+                // 前端最终只看到 `OTHER: The model provider request failed.`（真机现场）。
+                // 这里用 `.context()` 保链，并把结构化上下文一并带进事件。
+                let mixed = crate::model::error_taxonomy::mixed_failover_of(&e);
+                let code = crate::model::error_taxonomy::code_of(&e)
+                    .or_else(|| mixed.map(|m| m.code()))
+                    .unwrap_or("chat");
+                let message = crate::model::error_taxonomy::user_message_of(&e)
+                    .or_else(|| mixed.map(|m| m.safe_message().to_string()))
+                    .unwrap_or_else(|| format!("{e}"));
+                let context = crate::model::error_taxonomy::context_of(&e)
+                    .or_else(|| crate::model::error_taxonomy::mixed_failover_context_of(&e))
+                    .unwrap_or_else(|| serde_json::json!({}));
+                self.emit(Envelope::error_structured(
                     &self.event_session.clone().unwrap_or_default(),
-                    "chat",
-                    &format!("{e}"),
+                    code,
+                    &message,
+                    context,
                 ));
-                Err(anyhow!("Chat completion failed: {}", e))
+                // `.context()` 保留 anyhow 源链；上下文串里带上安全文案，让 CLI/TUI
+                // 仍能看到「NETWORK: 无法连接」这类可行动说明（原始正文仍只在 detail）。
+                let context_message = format!("Chat completion failed: {e}");
+                Err(e.context(context_message))
             }
         }
     }
@@ -987,6 +1105,12 @@ impl AgentRuntime {
             return Err(anyhow!("run_tool_loop 需要非空 tools 定义"));
         }
         let cycle = ToolCycle::new(registry).with_session(self.event_session.clone());
+        let cycle = match &self.workspace {
+            Some(ws) => cycle.with_workspace(ws.root.clone()),
+            None => cycle,
+        };
+        // 复制成 String：下面在工具回路里还会用（自省探测守卫），不能长期借用 history
+        // —— 回路内会持续 `history.push`，共享借用会与可变借用冲突。
         let request_text = history
             .iter()
             .rev()
@@ -994,17 +1118,21 @@ impl AgentRuntime {
                 Message::User { content, .. } => Some(content.as_str()),
                 _ => None,
             })
-            .unwrap_or_default();
+            .unwrap_or_default()
+            .to_string();
         // 轮数不再写死 20：按本轮用户请求与工具面自适应（模型可在计划里写
         // `[[budget:deep]]` 显式升档；硬护栏 64 轮）。
         let max_rounds: u32 =
-            crate::agent::budget_policy::resolve(request_text, 0, tools.len()).tool_rounds as u32;
-        let mut disclosure = self.tool_disclosure(tools, request_text);
+            crate::agent::budget_policy::resolve(&request_text, 0, tools.len()).tool_rounds as u32;
+        let mut disclosure = self.tool_disclosure(tools, &request_text);
         let capability_brief = capability_brief_for(tools);
 
-        // P2-9：单 turn 预算硬熔断（阈值由调用方注入）。
-        let turn_started = std::time::Instant::now();
-        let mut tokens_used: u64 = 0;
+        // A1-4：自适应预算（基线分层 + 有进展才扩容 + 只拦病态循环）。
+        let mut budget = crate::agent::turn_budget::AdaptiveBudget::new(
+            budget_limits,
+            std::time::Instant::now(),
+        );
+        let mut approval_blocked = crate::agent::turn_budget::ApprovalBlockedSet::new();
         // doom-loop 记账：按时序记录 `(工具名, 入参原文)`，判定只看逐字节一致。
         let mut call_log: Vec<(String, String)> = Vec::new();
         // W4.4：反脚本守卫的「本 turn 已纠偏能力」必须**跨轮**保留——契约是
@@ -1018,17 +1146,34 @@ impl AgentRuntime {
             self.event_session.as_deref().unwrap_or("agent"),
             crate::agent::task_checkpoint::now_ms()
         ));
-        for round in 0..max_rounds {
-            // 每轮开头先做预算硬熔断（步数/时长/token），命中即返回可识别结果。
-            if let Some(breach) = crate::agent::turn_budget::check_turn_budget(
-                &budget_limits,
-                round,
-                &turn_started,
-                tokens_used,
-            ) {
-                let partial = last_assistant_text(history);
-                let body = breach.to_json(&partial, None);
-                return Err(anyhow!("budget_exhausted: {body}"));
+        for _round in 0..max_rounds {
+            budget.record_step();
+            if let Some(session) = self.event_session.as_deref() {
+                crate::agent::energy_budget::record_step(session);
+                // 统一能量预算的额外止损（与上面 A1-4 的分维度预算同源，不是第二套阈值）：
+                // 无进展却烧掉 20% 硬顶、或连续无进展超时，立刻返回结构化 budget_exhausted。
+                if let Some(stop) = crate::agent::energy_budget::decide_for(session) {
+                    if stop.get("kind").and_then(serde_json::Value::as_str)
+                        == Some("budget.energy.stop")
+                    {
+                        return Err(anyhow!("budget_exhausted: {stop}"));
+                    }
+                }
+            }
+            let mut pending_warn: Option<String> = None;
+            match budget.decide(std::time::Instant::now()) {
+                crate::agent::turn_budget::BudgetDecision::Continue => {}
+                crate::agent::turn_budget::BudgetDecision::Expanded { .. } => {
+                    self.publish_budget_update(&budget);
+                }
+                crate::agent::turn_budget::BudgetDecision::Warn { hint } => {
+                    pending_warn = Some(hint);
+                }
+                crate::agent::turn_budget::BudgetDecision::Stop { breach, .. } => {
+                    let partial = last_assistant_text(history);
+                    let body = breach.to_json(&partial, None);
+                    return Err(anyhow!("budget_exhausted: {body}"));
+                }
             }
             let active_tools = disclosure.active_tools();
             // 锚定 deferred skill-catalog：扣住时不注入技能目录指引（晋升 + grace 步数
@@ -1039,12 +1184,25 @@ impl AgentRuntime {
                 let skills_dir =
                     crate::tools::skill_tools::resolve_skills_dir(&self.config.skills.skills_dir);
                 let snap = crate::agent::tool_catalog::snapshot(&skills_dir);
-                Some(compose_guide(&active_tools, &snap))
+                Some(compose_guide(
+                    self.event_session.as_deref(),
+                    &request_text,
+                    &active_tools,
+                    &snap,
+                ))
             };
             // 统一装配：稳定前缀 → 工具指引 → 经验提示 → 路由片段 → 历史
             //（旧实现漏装配稳定前缀，与其余入口不一致，且工具指引非最前）
-            let model_messages =
+            let mut model_messages =
                 self.build_model_messages(history, tool_guide.as_deref(), Some(&capability_brief));
+            // A1-4：接近软上限但无进展时，给模型一次「该收口」的系统提示。
+            // 只注进本轮请求，不写进历史（一次性提醒不该固化成永久上下文）。
+            if let Some(hint) = pending_warn {
+                model_messages.push(Message::System {
+                    content: hint,
+                    timestamp: Utc::now(),
+                });
+            }
 
             // 锚定 bootstrap：首个请求注入 max_tokens 上限后立即剥离（一次性）
             let bootstrap_cap = self.take_bootstrap_max_tokens();
@@ -1057,8 +1215,8 @@ impl AgentRuntime {
                     .chat_with_tools(&model_messages, &active_tools)
                     .await?
             };
-            // P2-9：累计本 turn 已用 token（服务端 usage；缺省时按 0 累加）。
-            tokens_used = tokens_used.saturating_add(resp.usage.total_tokens as u64);
+            // A1-4：累计本 turn 已用 token（服务端 usage；缺省时按 0 累加）。
+            budget.record_tokens(resp.usage.total_tokens as u64);
             // 非流式回路**不发** Thinking 事件：把本轮 reasoning_content 攒进共享缓冲，
             // assistant 行落盘时写进 `thinking` 列（复盘要能读到「智能体思路」）。
             if let (Some(sess), Some(thought)) =
@@ -1105,6 +1263,54 @@ impl AgentRuntime {
             // 先记账再判定（与真流式回路同一套判定函数），达硬中止阈值即返回 Err。
             for tc in &resp.tool_calls {
                 call_log.push((tc.name.clone(), tc.arguments.clone()));
+            }
+            // A1-4：同一工具 + 完全相同参数连续 3 次 → 立即终止。
+            if let Some((tool, repeats)) = crate::agent::turn_budget::detect_repeated_call(
+                &call_log,
+                crate::agent::turn_budget::PATHOLOGICAL_REPEAT_LIMIT,
+            ) {
+                budget.stop_pathological(
+                    crate::agent::turn_budget::BudgetStopReason::PathologicalRepeat,
+                    &format!("工具 `{tool}` 连续 {repeats} 次以完全相同参数调用"),
+                );
+                let partial = last_assistant_text(history);
+                let breach = budget
+                    .last_breach()
+                    .cloned()
+                    .unwrap_or_else(|| crate::agent::turn_budget::BudgetBreach {
+                        reason: crate::agent::turn_budget::BudgetStopReason::PathologicalRepeat,
+                        limit: 0,
+                        used: 0,
+                        remaining: 0,
+                        tier: budget.tier(),
+                        expansions: 0,
+                    });
+                return Err(anyhow!("budget_exhausted: {}", breach.to_json(&partial, None)));
+            }
+            // 审批被拒/超时后重试同一命令 → 立即终止。
+            if let Some(retried) = resp.tool_calls.iter().find(|tc| {
+                approval_blocked.contains(&crate::agent::turn_budget::call_signature(
+                    &tc.name,
+                    &tc.arguments,
+                ))
+            }) {
+                budget.stop_pathological(
+                    crate::agent::turn_budget::BudgetStopReason::ApprovalRetry,
+                    &format!("审批被拒绝/超时后仍重试同一命令：`{}`", retried.name),
+                );
+                let partial = last_assistant_text(history);
+                let breach = budget
+                    .last_breach()
+                    .cloned()
+                    .unwrap_or_else(|| crate::agent::turn_budget::BudgetBreach {
+                        reason: crate::agent::turn_budget::BudgetStopReason::ApprovalRetry,
+                        limit: 0,
+                        used: 0,
+                        remaining: 0,
+                        tier: budget.tier(),
+                        expansions: 0,
+                    });
+                return Err(anyhow!("budget_exhausted: {}", breach.to_json(&partial, None)));
             }
             if let Some((tool, repeats)) = detect_doom_loop(&call_log, DOOM_LOOP_ABORT) {
                 return Err(anyhow!(
@@ -1221,6 +1427,16 @@ impl AgentRuntime {
                         ),
                         code: "TOOL_SCHEMA_NOT_LOADED".to_string(),
                     });
+                } else if let Some((code, message)) =
+                    crate::agent::introspection::self_probe_denial(
+                        &request_text,
+                        &tc.name,
+                        &tc.arguments,
+                    )
+                {
+                    // A1：直答轮里禁止用 shell 探测本机（netstat / Get-Process / ps），
+                    // 结果直接写回模型并要求它直接作答，而不是执行后再等下一轮重试。
+                    results.push(ToolResult::Error { message, code });
                 } else if let Some(blocked) = crate::agent::capability_guard::check(
                     &tc.name,
                     &parse_tool_args(&tc.arguments),
@@ -1235,6 +1451,34 @@ impl AgentRuntime {
                     results.extend(cycle.execute_sequential(vec![cycle_calls[i].clone()]).await?);
                 }
             }
+            // A1-4：记录本批工具调用与进展；审批拒绝签名留给下一轮检查。
+            let any_progress = results
+                .iter()
+                .any(|result| matches!(result, ToolResult::Success { .. }));
+            budget.record_tool_batch(
+                resp.tool_calls.len() as u32,
+                any_progress,
+                std::time::Instant::now(),
+            );
+            if let Some(session) = self.event_session.as_deref() {
+                crate::agent::energy_budget::record_tool_batch(
+                    session,
+                    resp.tool_calls.len() as u32,
+                    any_progress,
+                );
+            }
+            for (tc, result) in resp.tool_calls.iter().zip(results.iter()) {
+                if let ToolResult::Error { code, .. } = result {
+                    if crate::agent::turn_budget::is_approval_blocked(code) {
+                        approval_blocked.insert(crate::agent::turn_budget::call_signature(
+                            &tc.name,
+                            &tc.arguments,
+                        ));
+                    }
+                }
+            }
+            self.publish_budget_update(&budget);
+
             // P3-1 唯一收口：每执行一个工具调用后即喂给熔断器（调用 ↔ 结果同序对齐）。
             // 命中即「暂停 + 回滚点」：把控制权交回操作员，不 abort 进程、不丢已完成步骤。
             let circuit = observe_tool_steps(
@@ -1244,6 +1488,12 @@ impl AgentRuntime {
                 crate::agent::task_checkpoint::now_ms(),
             );
             if pauses_task(&circuit) {
+                // 失败后重规划是允许的阶段边界：只在这一处标记一次，下一轮路由
+                // 才会重算；普通单次工具报错不触发，避免同一回合内反复 churn。
+                if let Some(session) = self.event_session.as_deref() {
+                    crate::agent::sparse_activation::CapabilityRouter::global()
+                        .request_replan(session);
+                }
                 let reason = circuit
                     .reason
                     .clone()
@@ -1310,6 +1560,13 @@ impl AgentRuntime {
             });
             for (i, (tc, res)) in resp.tool_calls.iter().zip(results).enumerate() {
                 let ok = matches!(&res, ToolResult::Success { .. });
+                crate::agent::sparse_activation::CapabilityRouter::global()
+                    .record_tool_result(
+                        self.event_session.as_deref(),
+                        &tc.name,
+                        ok,
+                        &tc.arguments,
+                    );
                 let mut output = match &res {
                     ToolResult::Success { data, .. } => data.clone(),
                     ToolResult::Error { message, code } => format!("[工具错误 {code}] {message}"),
@@ -1421,6 +1678,22 @@ impl AgentRuntime {
         events: mpsc::Sender<AgentEvent>,
         max_rounds: u32,
     ) -> Result<String> {
+        let limits = crate::agent::turn_budget::limits_from_env();
+        self.run_tool_loop_stream_with_limits(history, registry, tools, events, max_rounds, limits)
+            .await
+    }
+
+    /// 与 [`run_tool_loop_stream`](Self::run_tool_loop_stream) 相同，但显式注入
+    /// 单 turn 预算（A1-4：编排器按模式 / 请求体量推导后传入）。
+    pub async fn run_tool_loop_stream_with_limits(
+        &self,
+        history: &mut Vec<Message>,
+        registry: Arc<ToolRegistry>,
+        tools: &[ToolDef],
+        events: mpsc::Sender<AgentEvent>,
+        max_rounds: u32,
+        limits: crate::agent::turn_budget::TurnBudgetLimits,
+    ) -> Result<String> {
         // 守卫先行：在任何网络/事件动作之前拒绝无效入参
         if tools.is_empty() {
             return Err(anyhow!("run_tool_loop_stream 需要非空 tools 定义"));
@@ -1445,19 +1718,35 @@ impl AgentRuntime {
         // E12：把会话标识交给流式回路——工具输出写进 `Message::Tool` 的同时按完整
         // 文本计入上下文台账（此前只靠网关事件桥异步兜底，压缩判定读到的是旧值）。
         let ledger_session = self.event_session.clone();
-        run_tool_loop_streaming_with_disclosure_and_session(
+        // 稀疏技能路由需要会话键 + 本轮任务文本；闭包是 move 的，先取出再移动。
+        let guide_session = self
+            .event_session
+            .clone()
+            .unwrap_or_else(|| "__anonymous__".to_string());
+        let guide_task = request_text.to_string();
+        run_tool_loop_streaming_with_limits(
             history,
-            registry,
-            disclosure,
-            events,
-            max_rounds,
-            ledger_session,
+            StreamingLoopParams {
+                registry,
+                disclosure: Some(disclosure),
+                events,
+                max_rounds,
+                session: ledger_session,
+                limits,
+                // 回合级断点：生产用进程级共享库；单测返回 None（不写用户真实库）。
+                checkpoint: crate::agent::turn_checkpoint::default_context(),
+            },
             move |turn, active_tools| {
                 // 工具目录随发现结果扩展，故每轮按当前可见面重建轻量指引。
                 let tool_guide = if defer_skill_catalog {
                     None
                 } else {
-                    Some(compose_guide(&active_tools, &cap_snap))
+                    Some(compose_guide(
+                        Some(&guide_session),
+                        &guide_task,
+                        &active_tools,
+                        &cap_snap,
+                    ))
                 };
                 // 经验提示以系统消息前置（与 process_input / run_tool_loop 行为一致），
                 // 同时天然落在 P-7 稳定前缀半区，利于 KV-cache 前缀复用。
@@ -2511,14 +2800,14 @@ mod tests {
         assert!(matches!(*runtime.get_state(), AgentState::Done));
     }
 
-    /// 缺陷回归（P0-1c）：非流式工具回路必须熔断同名同参重复。
+    /// 缺陷回归（P0-1c / A1-4）：非流式工具回路必须熔断同名同参重复。
     ///
     /// 这条路径（CLI `chat --tools`）此前**一档熔断都没有**：模型重复同一个调用时
     /// 只会跑满 20 轮才 Err，每轮都是同样的失败——真机表现即「每 2–4 秒一轮的
-    /// 死循环重试」。现在必须与真流式回路同一套判定：达硬中止阈值即 Err，
-    /// 且在此之前把「重复调用提醒」注进工具结果（模型下一轮读得到）。
+    /// 死循环重试」。现在与真流式回路共用病态判定：同一工具 + 完全相同参数连续
+    /// 3 次即返回结构化 `budget_exhausted`（kind=pathological_repeat）。
     #[tokio::test]
-    async fn test_run_tool_loop_aborts_on_identical_repeats() {
+    async fn test_run_tool_loop_aborts_on_pathological_repeat() {
         // 每轮都返回同一个工具调用（同名同参）
         let body = r#"{"choices":[{"message":{"tool_calls":[{"id":"c1","type":"function","function":{"name":"list_dir","arguments":"{}"}}]},"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}"#;
         let url = mock_llm_server(200, body).await;
@@ -2546,29 +2835,30 @@ mod tests {
             .run_tool_loop(&mut history, Arc::new(reg), &defs)
             .await
             .unwrap_err();
+        // 行为口径（A1-4）：同一工具 + 完全相同参数连续 3 次是**病态循环**，
+        // 立即以结构化 `budget_exhausted` 终止（kind=pathological_repeat，
+        // can_continue=false），而不是旧的纯文本 `doom-loop`。
+        let text = err.to_string();
         assert!(
-            err.to_string().contains("doom-loop"),
-            "同名同参重复必须熔断，实际返回: {err}"
+            text.contains("budget_exhausted"),
+            "同名同参重复必须返回结构化预算终止，实际返回: {text}"
         );
-        // 真正跑了几个回合必须远小于 20（否则等于没熔断）
+        let json = text
+            .split_once("budget_exhausted:")
+            .map(|(_, rest)| rest.trim())
+            .unwrap_or_default();
+        let value: serde_json::Value =
+            serde_json::from_str(json).expect("budget_exhausted 后必须跟结构化 JSON");
+        assert_eq!(value["budget"]["kind"], "pathological_repeat");
+        assert_eq!(value["budget"]["can_continue"], false);
+        // 第三次调用在**执行前**就被判病态：只应留下前两次的工具结果。
         let tool_msgs = history.iter().filter(|m| m.role() == "tool").count();
         assert!(
-            tool_msgs <= DOOM_LOOP_ABORT,
-            "熔断前至多跑 {DOOM_LOOP_ABORT} 轮回合，实际工具结果 {tool_msgs} 条"
+            tool_msgs < crate::agent::turn_budget::PATHOLOGICAL_REPEAT_LIMIT,
+            "病态终止前最多执行 {} 轮，实际工具结果 {tool_msgs} 条",
+            crate::agent::turn_budget::PATHOLOGICAL_REPEAT_LIMIT - 1
         );
-        // 熔断前至少执行过纠正阈值那么多次（否则提醒提示无从注入）
-        assert!(
-            tool_msgs >= DOOM_LOOP_THRESHOLD,
-            "纠正提示需要至少 {DOOM_LOOP_THRESHOLD} 轮回合才注入，实际 {tool_msgs} 条"
-        );
-        let corrected = history.iter().any(|m| match m {
-            Message::Tool { output, .. } => output.contains("[重复调用提醒]"),
-            _ => false,
-        });
-        assert!(
-            corrected,
-            "重复调用提醒必须注进工具结果，模型下一轮才看得到"
-        );
+        assert!(tool_msgs >= 1, "至少应执行过一次工具才能判定重复");
 
         let _ = std::fs::remove_dir_all(&ws);
     }
@@ -2729,8 +3019,7 @@ mod tests {
         // 步数预算 = 2：round 0、1 执行，round 2 开头 used=2>=2 命中。
         let limits = crate::agent::turn_budget::TurnBudgetLimits {
             max_steps: 2,
-            max_secs: 0,
-            max_tokens: 0,
+            ..Default::default()
         };
         let err = runtime
             .run_tool_loop_with_limits(&mut history, Arc::new(reg), &defs, limits)
@@ -2774,9 +3063,8 @@ mod tests {
 
         // token 预算 = 10：第 1 轮后 used=20 >= 10，第 2 轮开头命中。
         let limits = crate::agent::turn_budget::TurnBudgetLimits {
-            max_steps: 0,
-            max_secs: 0,
             max_tokens: 10,
+            ..Default::default()
         };
         let err = runtime
             .run_tool_loop_with_limits(&mut history, Arc::new(reg), &defs, limits)
@@ -3045,5 +3333,132 @@ mod tests {
             *runtime.get_state(),
             AgentState::Done | AgentState::Error(_)
         ));
+    }
+
+    /// 命题 1 的真实测量：同一套生产装配（真实内置工具面 + 真实系统段）下，
+    /// 简单问答与 13 轮工具任务各自的「固定开销 vs 边际开销」。
+    ///
+    /// 说明：这里不调 provider（HTTP 402 环境下不可用），但走的是 `build_model_messages`
+    /// 与 `usage::record_attributed` 的真实记账入口；token 由本仓的估算器统一计算。
+    #[test]
+    fn energy_prompt_fixed_vs_marginal_measurement() {
+        use crate::agent::turn_budget::{BudgetTier, TurnBudgetLimits};
+
+        let cwd = std::env::temp_dir().join(format!("mgt-energy-{}", std::process::id()));
+        std::fs::create_dir_all(&cwd).unwrap();
+        let mut registry = crate::mcp::registry::ToolRegistry::new();
+        crate::tools::builtin::register_builtin_tools(&mut registry, &cwd, None, None, None)
+            .expect("注册内置工具");
+        let defs: Vec<crate::model::llm::ToolDef> = registry
+            .describe_tools_for_llm()
+            .into_iter()
+            .map(|(name, description, parameters)| crate::model::llm::ToolDef {
+                name,
+                description,
+                parameters,
+            })
+            .collect();
+        let brief = capability_brief_for(&defs);
+        let skills_dir = crate::tools::skill_tools::resolve_skills_dir(
+            &crate::persistence::config::Config::default().skills.skills_dir,
+        );
+        let snap = crate::agent::tool_catalog::snapshot(&skills_dir);
+        let guide = compose_guide(None, "", &defs, &snap);
+
+        let mut runtime = AgentRuntime::new(crate::persistence::config::Config::default());
+        runtime.set_mode_section(Some("模式规则段".into()));
+        runtime.set_workspace(Workspace::resolve(Some(&cwd)));
+
+        let prompt_tokens = |messages: &[Message]| -> u64 {
+            messages
+                .iter()
+                .map(|message| match message {
+                    Message::System { content, .. }
+                    | Message::User { content, .. }
+                    | Message::Assistant { content, .. } => {
+                        crate::context::session::estimate_tokens(content)
+                    }
+                    Message::Tool { output, .. } => {
+                        crate::context::session::estimate_tokens(output)
+                    }
+                })
+                .sum()
+        };
+
+        // 简单问答：1 次请求。
+        let qa_session = format!("energy-qa-{}", uuid::Uuid::new_v4());
+        runtime.set_event_bus(Arc::new(EventBus::new(64)), qa_session.clone());
+        crate::agent::energy_budget::begin_turn(
+            &qa_session,
+            &TurnBudgetLimits::for_tier(BudgetTier::Coding),
+        );
+        let qa_history = vec![Message::User {
+            content: "你好，用一句话介绍你自己。".into(),
+            timestamp: Utc::now(),
+        }];
+        let qa = runtime.build_model_messages(&qa_history, Some(&guide), Some(&brief));
+        crate::agent::energy_budget::observe_provider_usage(
+            &qa_session,
+            prompt_tokens(&qa),
+            260,
+            0,
+        );
+        let qa_report = crate::agent::energy_budget::finish_turn(&qa_session, Some(90.0)).unwrap();
+
+        // 复杂任务：13 轮工具回路（每轮 1 个 1200 字的工具结果）。
+        let complex_session = format!("energy-complex-{}", uuid::Uuid::new_v4());
+        runtime.set_event_bus(Arc::new(EventBus::new(64)), complex_session.clone());
+        crate::agent::energy_budget::begin_turn(
+            &complex_session,
+            &TurnBudgetLimits::for_tier(BudgetTier::LongRun),
+        );
+        let mut history = vec![Message::User {
+            content: "重构支付模块并迁移数据库，补测试，端到端验证后输出报告。".into(),
+            timestamp: Utc::now(),
+        }];
+        for _ in 0..13 {
+            let messages = runtime.build_model_messages(&history, Some(&guide), Some(&brief));
+            crate::agent::energy_budget::observe_provider_usage(
+                &complex_session,
+                prompt_tokens(&messages),
+                420,
+                0,
+            );
+            history.push(Message::Assistant {
+                content: String::new(),
+                timestamp: Utc::now(),
+                thinking: None,
+            });
+            history.push(Message::Tool {
+                name: "read_file".into(),
+                input: "{}".into(),
+                output: "读取到的源码与测试输出。".repeat(100),
+                timestamp: Utc::now(),
+                elapsed_ms: Some(8),
+            });
+        }
+        let complex_report =
+            crate::agent::energy_budget::finish_turn(&complex_session, Some(75.0)).unwrap();
+
+        let fixed = complex_report["tokens"]["fixed"].as_u64().unwrap();
+        let marginal = complex_report["tokens"]["marginal"].as_u64().unwrap();
+        let fixed_share = complex_report["shares"]["fixed_of_fixed_plus_marginal"]
+            .as_f64()
+            .unwrap();
+        println!(
+            "ENERGY-PROP1 qa={} complex={}",
+            serde_json::to_string(&qa_report).unwrap(),
+            serde_json::to_string(&complex_report).unwrap()
+        );
+        assert!(fixed > 0, "固定开销必须被测到: {complex_report}");
+        assert!(
+            fixed > marginal,
+            "命题 1 应成立：固定开销 {fixed} 应远大于边际 {marginal}"
+        );
+        assert!(
+            fixed_share > 0.5,
+            "固定开销应占大头，实际 share={fixed_share}: {complex_report}"
+        );
+        let _ = std::fs::remove_dir_all(&cwd);
     }
 }

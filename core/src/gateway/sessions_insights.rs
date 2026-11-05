@@ -93,9 +93,9 @@ fn insights_with(conn: &Connection, params: &Value) -> Value {
 
     // 1) 选出参与复盘的会话（最近更新优先）。
     let sessions: Vec<(String, String, String)> = if let Some(key) = only_session {
-        let mut stmt = match conn.prepare(
-            "SELECT session_id, summary, updated_at FROM sessions WHERE session_id = ?1",
-        ) {
+        let mut stmt = match conn
+            .prepare("SELECT session_id, summary, updated_at FROM sessions WHERE session_id = ?1")
+        {
             Ok(s) => s,
             Err(e) => return err(format!("读取会话失败：{e}"), "SESSION_QUERY_FAILED"),
         };
@@ -177,7 +177,10 @@ fn insights_with(conn: &Connection, params: &Value) -> Value {
                     pending_tools = 0;
                 }
                 "tool" => {
-                    let name = row.tool_name.clone().unwrap_or_else(|| "unknown".to_string());
+                    let name = row
+                        .tool_name
+                        .clone()
+                        .unwrap_or_else(|| "unknown".to_string());
                     pending_tools += 1;
                     roll.tool_calls += 1;
                     totals.tool_calls += 1;
@@ -394,25 +397,73 @@ mod tests {
         let mut mgr = SessionManager::new(&path);
         mgr.init().unwrap();
         // 轮 1：直答
-        mgr.append_message("s1", "user", "你好", "2026-10-24T10:00:00Z", Some("你好")).unwrap();
-        mgr.append_message_with("s1", "assistant", "你好呀", "2026-10-24T10:00:01Z", None, None)
+        mgr.append_message("s1", "user", "你好", "2026-10-24T10:00:00Z", Some("你好"))
             .unwrap();
+        mgr.append_message_with(
+            "s1",
+            "assistant",
+            "你好呀",
+            "2026-10-24T10:00:01Z",
+            None,
+            None,
+        )
+        .unwrap();
         // 轮 2：只有思考
-        mgr.append_message("s1", "user", "解释一下", "2026-10-24T10:00:02Z", None).unwrap();
-        mgr.append_message_with("s1", "assistant", "解释", "2026-10-24T10:00:03Z", None, Some("想了想"))
+        mgr.append_message("s1", "user", "解释一下", "2026-10-24T10:00:02Z", None)
             .unwrap();
+        mgr.append_message_with(
+            "s1",
+            "assistant",
+            "解释",
+            "2026-10-24T10:00:03Z",
+            None,
+            Some("想了想"),
+        )
+        .unwrap();
         // 轮 3：调了工具
-        mgr.append_message("s1", "user", "读文件", "2026-10-24T10:00:04Z", None).unwrap();
-        mgr.append_tool_message("s1", "read_file", "a.txt", "内容", Some(10), Some(true), "2026-10-24T10:00:05Z")
+        mgr.append_message("s1", "user", "读文件", "2026-10-24T10:00:04Z", None)
             .unwrap();
-        mgr.append_message_with("s1", "assistant", "读到了", "2026-10-24T10:00:06Z", None, None)
-            .unwrap();
+        mgr.append_tool_message(
+            "s1",
+            "read_file",
+            "a.txt",
+            "内容",
+            Some(10),
+            Some(true),
+            "2026-10-24T10:00:05Z",
+        )
+        .unwrap();
+        mgr.append_message_with(
+            "s1",
+            "assistant",
+            "读到了",
+            "2026-10-24T10:00:06Z",
+            None,
+            None,
+        )
+        .unwrap();
         // 轮 4：工具 + 思考
-        mgr.append_message("s1", "user", "修一下", "2026-10-24T10:00:07Z", None).unwrap();
-        mgr.append_tool_message("s1", "str_replace_editor", "x", "ok", Some(20), Some(false), "2026-10-24T10:00:08Z")
+        mgr.append_message("s1", "user", "修一下", "2026-10-24T10:00:07Z", None)
             .unwrap();
-        mgr.append_message_with("s1", "assistant", "改好了", "2026-10-24T10:00:09Z", None, Some("定位后替换"))
-            .unwrap();
+        mgr.append_tool_message(
+            "s1",
+            "str_replace_editor",
+            "x",
+            "ok",
+            Some(20),
+            Some(false),
+            "2026-10-24T10:00:08Z",
+        )
+        .unwrap();
+        mgr.append_message_with(
+            "s1",
+            "assistant",
+            "改好了",
+            "2026-10-24T10:00:09Z",
+            None,
+            Some("定位后替换"),
+        )
+        .unwrap();
 
         let conn = Connection::open(&path).unwrap();
         let out = insights_with(&conn, &json!({}));
@@ -435,7 +486,14 @@ mod tests {
         let (dir, path) = temp_db();
         let mut mgr = SessionManager::new(&path);
         mgr.init().unwrap();
-        mgr.append_message("s2", "user", "跑一下", "2026-10-24T10:00:00Z", Some("跑一下")).unwrap();
+        mgr.append_message(
+            "s2",
+            "user",
+            "跑一下",
+            "2026-10-24T10:00:00Z",
+            Some("跑一下"),
+        )
+        .unwrap();
         for (i, ms) in [10u64, 20, 30, 40, 500].iter().enumerate() {
             mgr.append_tool_message(
                 "s2",
@@ -448,8 +506,15 @@ mod tests {
             )
             .unwrap();
         }
-        mgr.append_message_with("s2", "assistant", "完成", "2026-10-24T10:00:09Z", None, None)
-            .unwrap();
+        mgr.append_message_with(
+            "s2",
+            "assistant",
+            "完成",
+            "2026-10-24T10:00:09Z",
+            None,
+            None,
+        )
+        .unwrap();
 
         let conn = Connection::open(&path).unwrap();
         let out = insights_with(&conn, &json!({}));
@@ -467,15 +532,25 @@ mod tests {
         let (dir, path) = temp_db();
         let mut mgr = SessionManager::new(&path);
         mgr.init().unwrap();
-        mgr.append_tool_message("s3", "browser", "open", "done", None, None, "2026-10-24T10:00:00Z")
-            .unwrap();
+        mgr.append_tool_message(
+            "s3",
+            "browser",
+            "open",
+            "done",
+            None,
+            None,
+            "2026-10-24T10:00:00Z",
+        )
+        .unwrap();
         let conn = Connection::open(&path).unwrap();
         let out = insights_with(&conn, &json!({}));
         assert_eq!(out["totals"]["toolFailures"], 0);
         assert_eq!(out["totals"]["toolUnknown"], 1);
         assert_eq!(out["tools"][0]["unknown"], 1);
         let gaps = out["gaps"].as_array().unwrap();
-        assert!(gaps.iter().any(|g| g.as_str().unwrap_or_default().contains("unknown")));
+        assert!(gaps
+            .iter()
+            .any(|g| g.as_str().unwrap_or_default().contains("unknown")));
         let _ = std::fs::remove_dir_all(dir);
     }
 }

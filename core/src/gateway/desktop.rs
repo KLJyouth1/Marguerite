@@ -349,8 +349,14 @@ mod tests {
         let v = desktop_action(&ctx(), &json!({ "kind": "no_such_kind", "params": {} }));
         assert_eq!(code_of(&v), 2402, "实际: {v}");
         let message = v["message"].as_str().unwrap_or_default();
-        assert!(message.contains("UNSUPPORTED_ACTION"), "message 必须带稳定标签: {message}");
-        assert!(message.contains("no_such_kind"), "message 必须指出是哪个动作: {message}");
+        assert!(
+            message.contains("UNSUPPORTED_ACTION"),
+            "message 必须带稳定标签: {message}"
+        );
+        assert!(
+            message.contains("no_such_kind"),
+            "message 必须指出是哪个动作: {message}"
+        );
     }
 
     #[test]
@@ -415,13 +421,37 @@ mod tests {
     fn every_desktop_error_maps_to_a_distinct_documented_code() {
         let cases = [
             (DesktopError::AppUnknown("x".into()), 2401u32, "APP_UNKNOWN"),
-            (DesktopError::UnsupportedAction("x".into()), 2402, "UNSUPPORTED_ACTION"),
-            (DesktopError::ActionDenied("x".into()), 2403, "ACTION_DENIED"),
-            (DesktopError::WindowNotFound("x".into()), 2404, "WINDOW_NOT_FOUND"),
+            (
+                DesktopError::UnsupportedAction("x".into()),
+                2402,
+                "UNSUPPORTED_ACTION",
+            ),
+            (
+                DesktopError::ActionDenied("x".into()),
+                2403,
+                "ACTION_DENIED",
+            ),
+            (
+                DesktopError::WindowNotFound("x".into()),
+                2404,
+                "WINDOW_NOT_FOUND",
+            ),
             (DesktopError::Timeout("x".into()), 2405, "ACTION_TIMEOUT"),
-            (DesktopError::ElementNotFound("x".into()), 2406, "ELEMENT_NOT_FOUND"),
-            (DesktopError::NotRunning("x".into()), 2407, "DESKTOP_NOT_RUNNING"),
-            (DesktopError::ComError("x".into()), 2505, "DESKTOP_COM_ERROR"),
+            (
+                DesktopError::ElementNotFound("x".into()),
+                2406,
+                "ELEMENT_NOT_FOUND",
+            ),
+            (
+                DesktopError::NotRunning("x".into()),
+                2407,
+                "DESKTOP_NOT_RUNNING",
+            ),
+            (
+                DesktopError::ComError("x".into()),
+                2505,
+                "DESKTOP_COM_ERROR",
+            ),
         ];
         for (err, code, tag) in cases {
             let v = desktop_error(&err);
@@ -456,7 +486,10 @@ mod tests {
         if code_of(&w) == 0 {
             assert!(w["data"]["windows"].is_array(), "成功时必须是真实数组: {w}");
         } else {
-            assert!(w["message"].as_str().unwrap_or_default().contains("UNSUPPORTED_ACTION"));
+            assert!(w["message"]
+                .as_str()
+                .unwrap_or_default()
+                .contains("UNSUPPORTED_ACTION"));
         }
 
         let a = desktop_a11y(&json!({ "maxDepth": 2 }));
@@ -516,7 +549,9 @@ mod tests {
                 .trim()
                 .to_string();
             if window.starts_with("missing") {
-                return Err(DesktopError::WindowNotFound(format!("窗口未找到: {window}")));
+                return Err(DesktopError::WindowNotFound(format!(
+                    "窗口未找到: {window}"
+                )));
             }
             self.launches.lock().unwrap().push(window);
             Ok(AppHandle {
@@ -542,14 +577,17 @@ mod tests {
                 action.params.clone(),
                 session.to_string(),
             ));
-            Ok(
-                ActionReceipt::ok(&h.id, &action.kind, json!({ "ref_id": action.params.get("ref_id") }), None)
-                    .with_observation(
-                        Some(json!({ "value": "old" })),
-                        Some(json!({ "value": "new" })),
-                        ObservationEffect::ValueChanged,
-                    ),
+            Ok(ActionReceipt::ok(
+                &h.id,
+                &action.kind,
+                json!({ "ref_id": action.params.get("ref_id") }),
+                None,
             )
+            .with_observation(
+                Some(json!({ "value": "old" })),
+                Some(json!({ "value": "new" })),
+                ObservationEffect::ValueChanged,
+            ))
         }
 
         fn quit(&self, _h: &AppHandle) -> Result<(), DesktopError> {
@@ -626,7 +664,10 @@ mod tests {
         );
         assert_eq!(code_of(&v), 2404, "实际: {v}");
         assert!(
-            v["message"].as_str().unwrap_or_default().starts_with("WINDOW_NOT_FOUND"),
+            v["message"]
+                .as_str()
+                .unwrap_or_default()
+                .starts_with("WINDOW_NOT_FOUND"),
             "message 必须带稳定标签: {v}"
         );
         assert!(driver.last_action().is_none(), "附着失败时不得执行动作");

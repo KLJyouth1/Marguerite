@@ -443,7 +443,7 @@ function goToProviderSettings() {
 .onboarding-overlay {
   position: fixed;
   inset: 0;
-  z-index: 1150;
+  z-index: var(--layer-modal-top);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -573,7 +573,7 @@ function goToProviderSettings() {
   border: 2px solid color-mix(in srgb, var(--text) 16%, transparent);
   border-top-color: var(--accent);
   border-radius: 50%;
-  animation: onboarding-spin 0.6s linear infinite;
+  animation: onboarding-spin var(--dur-ambient-600) linear infinite;
 }
 
 .onboarding-spinner--sm {
@@ -619,7 +619,7 @@ function goToProviderSettings() {
 }
 
 .onboarding-provider-card__env {
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-muted);
   font-family: var(--font-mono, monospace);
 }

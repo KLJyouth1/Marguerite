@@ -70,6 +70,10 @@ log = structlog.get_logger(__name__)
 # Channel-contract constants pinned by the adapter audit.
 CAPABILITY_TIER = "YELLOW-experimental"
 
+# Every text path ships `format=org.matrix.custom.html` plus `formatted_body`
+# rendered by `_render_html` (markdown.markdown), so the markup really renders.
+OUTBOUND_TEXT_RENDERING = "markdown"
+
 # Matrix is a DM/group channel — the permission matrix denies admin-only.
 DM_SAFETY_TIERS: tuple[str, ...] = ("safe", "confirm")
 

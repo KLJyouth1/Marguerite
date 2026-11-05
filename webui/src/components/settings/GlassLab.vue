@@ -106,14 +106,14 @@ function onReset(): void {
 
 .glass-lab__title {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: var(--fs-md);
   font-weight: 600;
   color: var(--text);
 }
 
 .glass-lab__desc {
   margin: 4px 0 0;
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   line-height: 1.6;
   color: var(--text-muted);
   max-width: 62ch;
@@ -121,7 +121,7 @@ function onReset(): void {
 
 .glass-lab__reset {
   flex: 0 0 auto;
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
 }
 
 .glass-lab__scenes {
@@ -132,7 +132,7 @@ function onReset(): void {
 }
 
 .glass-lab__scenes-label {
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   color: var(--text-muted);
   margin-right: 2px;
 }
@@ -142,7 +142,7 @@ function onReset(): void {
   border-radius: var(--radius-pill);
   background: transparent;
   color: var(--text-muted);
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
   padding: 4px 12px;
   cursor: pointer;
   transition: color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard);
@@ -173,7 +173,7 @@ function onReset(): void {
 }
 
 .glass-lab__label {
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   color: var(--text-muted);
   white-space: nowrap;
 }
@@ -184,7 +184,7 @@ function onReset(): void {
 }
 
 .glass-lab__value {
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
   color: var(--text);
   font-variant-numeric: tabular-nums;
   text-align: right;
@@ -197,7 +197,7 @@ function onReset(): void {
 
 .glass-lab__export summary {
   cursor: pointer;
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   color: var(--text-muted);
 }
 
@@ -209,7 +209,7 @@ function onReset(): void {
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
   padding: 12px;
-  font-size: 0.74rem;
+  font-size: var(--fs-2xs);
   line-height: 1.55;
   color: var(--text-muted);
   user-select: text;

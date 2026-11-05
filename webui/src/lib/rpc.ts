@@ -90,6 +90,38 @@ export type RpcEventHandler = {
   bivarianceHack(...args: unknown[]): void;
 }['bivarianceHack'];
 
+/**
+ * 只读的调用观察者：在请求真正发出前拿到 (method, params)。
+ *
+ * 用途：能力包的「按意图选包」需要看到用户这一轮说的话，但聊天发送链路在
+ * ChatView 内部（并发会话正在改，不应侵入）。观察者只做**旁路记录**，
+ * 不得修改 params、不得阻断/重发请求；抛错也只影响自己的回调。
+ */
+export type RpcCallObserver = (
+  method: string,
+  params: Readonly<Record<string, unknown>>,
+) => void;
+
+const rpcCallObservers = new Set<RpcCallObserver>();
+
+export function observeRpcCalls(observer: RpcCallObserver): () => void {
+  rpcCallObservers.add(observer);
+  return () => {
+    rpcCallObservers.delete(observer);
+  };
+}
+
+function notifyRpcCallObservers(method: string, params: Record<string, unknown>): void {
+  if (rpcCallObservers.size === 0) return;
+  for (const observer of rpcCallObservers) {
+    try {
+      observer(method, params);
+    } catch {
+      // 观察者只是旁路；它自己的失败不得影响真实调用。
+    }
+  }
+}
+
 interface PendingRequest {
   resolve: (value: unknown) => void;
   reject: (error: Error) => void;
@@ -237,6 +269,7 @@ export class RpcClient {
     params: Record<string, unknown> = {},
     options: RpcCallOptions = {},
   ): Promise<unknown> {
+    notifyRpcCallObservers(method, params)
     return this._callWithSidecarRetry(method, params, options, 0)
   }
 

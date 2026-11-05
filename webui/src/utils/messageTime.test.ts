@@ -6,6 +6,7 @@ import {
   localizedRelativeTime,
   messageDate,
   relativeTime,
+  sessionListTime,
   sessionRelativeTime,
 } from './messageTime'
 
@@ -115,6 +116,33 @@ describe('sessionRelativeTime (single source for session rows)', () => {
 
   it('clamps a future timestamp to "just now" instead of a negative age', () => {
     expect(sessionRelativeTime(now + 3_600_000, now)).toBe('just now')
+  })
+})
+
+describe('sessionListTime (unified sidebar rule)', () => {
+  it('renders HH:MM for today, a relative label within 7 days, and a date beyond it', () => {
+    const now = new Date()
+    now.setHours(23, 50, 0, 0)
+    const todayEarly = new Date(now)
+    todayEarly.setHours(9, 5, 0, 0)
+
+    const twoDaysAgo = new Date(now)
+    twoDaysAgo.setDate(twoDaysAgo.getDate() - 2)
+    twoDaysAgo.setHours(18, 0, 0, 0)
+
+    const tenDaysAgo = new Date(now)
+    tenDaysAgo.setDate(tenDaysAgo.getDate() - 10)
+    tenDaysAgo.setHours(18, 0, 0, 0)
+
+    expect(sessionListTime(todayEarly.getTime(), now.getTime())).toBe('09:05')
+    expect(sessionListTime(twoDaysAgo.getTime(), now.getTime())).toMatch(/2d ago/)
+    expect(sessionListTime(tenDaysAgo.getTime(), now.getTime())).not.toMatch(/ago/)
+    expect(sessionListTime(tenDaysAgo.getTime(), now.getTime())).toMatch(/\d{4}/)
+  })
+
+  it('is empty for missing or invalid timestamps', () => {
+    expect(sessionListTime(null)).toBe('')
+    expect(sessionListTime('garbage')).toBe('')
   })
 })
 

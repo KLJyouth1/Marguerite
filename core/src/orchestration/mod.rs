@@ -212,6 +212,8 @@ pub struct Orchestrator {
     completion_shell: Arc<dyn ShellRunner>,
     /// 工作区根（完成门禁核验 agent 自报文件是否真实落盘）。
     workspace: PathBuf,
+    /// 主智能体宪章：P10/P15 在 dispatch 前形成硬分支；L/F 仅作提示段。
+    persona_charter: crate::governance::MasterCharter,
     /// 一等深度研究能力（KB + 可注入 LLM）；编排器与内置 `research` 工具共享同一实例。
     research: Arc<ResearchCapability>,
     /// 一等多模态视觉能力（可注入解析器 + 转发器）；编排器与内置 `vision` 工具共享同一实例。
@@ -266,6 +268,13 @@ pub struct Orchestrator {
     /// 此前 `finish_dispatch` 恒传 `duration: None`，于是「两秒就说全部完成」的
     /// 时间压力检查**从未执行** —— 这是虚假完成能通过门禁的一个直接原因。
     turn_started: Option<std::time::Instant>,
+    /// 编队内核灰度开关（`MARGUERITE_TEAM_KERNEL`，默认关闭）。
+    team_gate: crate::team::RolloutGate,
+    /// 可靠性引擎灰度开关（`MARGUERITE_RELIABILITY_ENGINE`，默认关闭）。
+    reliability_gate: crate::team::RolloutGate,
+    /// 本回合编队路径的终态结算（仅编队成功时写入；可靠性引擎据此发指标）。
+    team_settlement:
+        std::sync::Mutex<Option<crate::governance::settlement::TerminalSettlement>>,
 }
 
 /// 模型名是否具备视觉（多模态）能力（启发式关键词匹配）。
@@ -680,6 +689,11 @@ impl Orchestrator {
         // P0-1b：把工具注册表实际使用的根同步给 lead 运行时 ——
         // 与上面 `workspace` 同源（都是 `ws.root`），指引与工具行为不会打架。
         lead.set_workspace(ws);
+        // 宪章在装配点加载一次：P10/P15 用于 dispatch 前的硬分支，L/F 只进入静态提示段。
+        let persona_charter = crate::governance::MasterCharter::load(&workspace_for_field);
+        if let Some(guidance) = persona_charter.prompt_guidance() {
+            lead.set_mode_section(Some(guidance));
+        }
         Self {
             lead,
             subagents,
@@ -690,6 +704,7 @@ impl Orchestrator {
             completion_gate,
             completion_shell,
             workspace: workspace_for_field,
+            persona_charter,
             research,
             vision,
             automation,
@@ -705,6 +720,11 @@ impl Orchestrator {
             message_source: "user".to_string(),
             plan_step: false,
             turn_started: None,
+            team_gate: crate::team::RolloutGate::from_env(crate::team::TEAM_KERNEL_ENV),
+            reliability_gate: crate::team::RolloutGate::from_env(
+                crate::team::RELIABILITY_ENGINE_ENV,
+            ),
+            team_settlement: std::sync::Mutex::new(None),
         }
     }
 
@@ -717,6 +737,11 @@ impl Orchestrator {
         self.subagents.set_session(session.clone());
         self.events = Some(bus);
         self.session = Some(session);
+    }
+
+    #[cfg(test)]
+    fn set_persona_charter_for_test(&mut self, charter: crate::governance::MasterCharter) {
+        self.persona_charter = charter;
     }
 
     /// 最近一次编排的 runId（未开始过编排 / 无事件总线时为 `None`）。
@@ -869,8 +894,16 @@ impl Orchestrator {
     }
 
     /// 注入模式提示段（透传到 lead 运行时，如 plan 模式的 DSH 规则段）。
+    /// 宪章 L/F 提示段只追加、不覆盖模式规则；P10/P15 不在这里注入，而走 dispatch 硬分支。
     pub fn set_mode_section(&mut self, section: Option<String>) {
-        self.lead.set_mode_section(section);
+        let section = section.filter(|text| !text.trim().is_empty());
+        let merged = match (section, self.persona_charter.prompt_guidance()) {
+            (Some(mode), Some(charter)) => Some(format!("{mode}\n\n{charter}")),
+            (Some(mode), None) => Some(mode),
+            (None, Some(charter)) => Some(charter),
+            (None, None) => None,
+        };
+        self.lead.set_mode_section(merged);
     }
 
     /// v3.3.1：把网关 steer 队列 drain 出的插话转发给 lead 运行时。
@@ -897,6 +930,12 @@ impl Orchestrator {
     /// lead 运行时当前的工作区（P0-1b）：None = 未注入（模型看不到工作区指引）。
     pub fn lead_workspace(&self) -> Option<&crate::workspace::Workspace> {
         self.lead.workspace()
+    }
+
+    /// 会话是否绑定了真实项目目录（A1-4 预算档位信号之一）。
+    fn workspace_is_bound(&self) -> bool {
+        self.lead_workspace()
+            .is_some_and(|workspace| workspace.source == crate::workspace::WorkspaceSource::Bound)
     }
 
     /// 模型实际会看到的【工作区】指引段（P0-1b）：未注入时为 None。
@@ -1062,6 +1101,32 @@ impl Orchestrator {
             .collect()
     }
 
+    /// A1：自省型提问的轻量直答。
+    ///
+    /// 返回 `None` = 本轮不是自省提问（或夹带了真实任务），交回正常编排。
+    /// 能力计数只在「能力说明」类提问时才去读（`capability::selfcheck` 有 30s 缓存，
+    /// 身份 / 模型名提问不付这份成本）。
+    fn introspection_direct_answer(&self, text: &str) -> Option<String> {
+        let kind = crate::agent::introspection::classify(text)?;
+        let names: Vec<String> = self
+            .tool_defs()
+            .into_iter()
+            .map(|def| def.name)
+            .collect();
+        let (skills, mcp) = if kind.capability {
+            crate::agent::capability::surface_counts()
+        } else {
+            (0, 0)
+        };
+        crate::agent::introspection::direct_answer(
+            text,
+            self.lead.config(),
+            &names,
+            skills,
+            mcp,
+        )
+    }
+
     /// 离线宪法前置裁决：分析输入 → 推断候选动作 → PlanGate 评估。
     ///
     /// **不调用 LLM**，可在无 API Key 环境运行。返回 [`GateDecision`]
@@ -1074,6 +1139,46 @@ impl Orchestrator {
         let mut plan = ProposedPlan::new("dispatch", &analysis.rationale, "orchestrator");
         plan.actions.extend(actions);
         self.plan_gate.evaluate(&plan)
+    }
+
+    /// 主智能体宪章裁决：复用现有 C1 破坏性判定，P10/P15 在其之前形成真正的行为分支。
+    pub fn evaluate_persona_charter(&self, text: &str) -> crate::governance::CharterDecision {
+        let decision = self.evaluate_dispatch(text);
+        let destructive = decision.violations.iter().any(|v| v.rule_id == "C1");
+        let mut decision = self.persona_charter.decide(text, destructive);
+        // 计划子步骤已经由方案卡给出验收与产物契约，不重复要求一次规格。
+        if self.plan_step
+            && decision.action == crate::governance::CharterAction::RequireSpecification
+        {
+            decision = crate::governance::CharterDecision::proceed();
+        }
+        decision
+    }
+
+    /// 命中宪章硬分支时直接收口；`None` 表示逐字节回到既有执行路径。
+    fn charter_intervention_outcome(&mut self, text: &str) -> Option<OrchestrationOutcome> {
+        let decision = self.evaluate_persona_charter(text);
+        let reply = self.persona_charter.intervention_text(&decision, text)?;
+        let rule_id = decision.rule_id.clone().unwrap_or_default();
+        let reason = decision.reason.clone().unwrap_or_default();
+        self.emit_thinking(&format!(
+            "> 主智能体宪章 {rule_id} 硬分支：{reason}；未调用模型或执行工具。"
+        ));
+        let analysis = self.analyze(text);
+        Some(OrchestrationOutcome {
+            strategy: analysis.strategy,
+            lead_reply: reply,
+            subagent_summaries: Vec::new(),
+            analysis,
+            // 这是需求澄清/安全拦截，不是任务完成声明，不附加完成警告。
+            completion_verdict: CompletionVerdict::allowed(),
+            reflect_verdict: None,
+            llm_call_count: 0,
+            total_elapsed_ms: self
+                .turn_started
+                .map(|started| started.elapsed().as_millis() as u64)
+                .unwrap_or(0),
+        })
     }
 
     /// 治理门「破甲」放行：违规**不再硬阻断**，仅作为审计提示写入思考链后继续执行。
@@ -1139,6 +1244,236 @@ impl Orchestrator {
     pub async fn dispatch(&mut self, text: &str) -> Result<OrchestrationOutcome> {
         // 记录本轮起点：完成门禁的时间压力检测依赖真实耗时（此前恒为 None → 该检查从未生效）。
         self.turn_started = Some(std::time::Instant::now());
+        // 灰度分支：两个开关独立生效。关闭时这里只做一次 `is_active` 判定，
+        // 不构造分析、不分配计划、不发任何事件，随后原样进入 `dispatch_core`。
+        let session = self
+            .session
+            .clone()
+            .unwrap_or_else(|| "anonymous".to_string());
+        // 可靠性开关关闭时清掉上一回合可能残留的结算，避免下一回合误用旧证据。
+        if !self.reliability_gate.is_active(&session) {
+            if let Ok(mut slot) = self.team_settlement.lock() {
+                *slot = None;
+            }
+        }
+        // 宪章硬分支在编队/模型/工具之前执行；未命中时不改变原 dispatch 路径。
+        let result = if let Some(outcome) = self.charter_intervention_outcome(text) {
+            Ok(outcome)
+        } else {
+            let team_outcome = self.try_team_kernel(text, &session).await;
+            match team_outcome {
+                Some(outcome) => outcome,
+                None => self.dispatch_core(text).await,
+            }
+        };
+        self.settle_reliability(&session);
+        result
+    }
+
+    /// 编队内核灰度分支：命中且执行成功时返回终态；关闭 / 回退时返回 `None`。
+    async fn try_team_kernel(
+        &mut self,
+        text: &str,
+        session: &str,
+    ) -> Option<Result<OrchestrationOutcome>> {
+        if self.plan_step || !self.team_gate.is_active(session) {
+            return None;
+        }
+        // Bloom 模式有自己的一等并行编排入口（Captain+Copilot），不叠加编队内核，
+        // 否则同一回合会出现两套并行编排互相抢事件与成员。
+        if crate::gateway::mode_route::mode_route(self.mode).uses_bloom_entry() {
+            return None;
+        }
+        // 自省提问保持轻量直答，不进入编队（否则会把「你叫什么」变成一次多角色派发）。
+        if self.introspection_direct_answer(text).is_some() {
+            return None;
+        }
+        let analysis = self.analyze(text);
+        let request = bridge_request_from_analysis(text, &analysis);
+        let plan = match crate::team::plan_team(&request, &self.workspace) {
+            Ok(plan) => plan,
+            Err(reason) => {
+                let ctx = self.team_run_context(session);
+                crate::team::publish_fallback(&ctx, &reason);
+                self.emit_thinking(&format!(
+                    "> 编队内核回退：{}（将按原 dispatch 执行）",
+                    reason.detail
+                ));
+                return None;
+            }
+        };
+        let ctx = self.team_run_context(session);
+        let timeout = std::time::Duration::from_secs(ctx.turn_timeout_secs);
+        let execution = crate::team::execute_team(&ctx, plan);
+        let run = match tokio::time::timeout(timeout, execution).await {
+            Err(_) => {
+                // 超时必须**真正**停掉成员：仅 drop future 不会取消已 spawn 的子任务，
+                // 它们可能继续写文件。这里触发协作式取消信号。
+                ctx.cancel.cancel();
+                let reason = crate::team::FallbackReason::new(
+                    "subagent_wait_timeout",
+                    format!(
+                        "单回合等待子体超时（{} 秒）",
+                        ctx.turn_timeout_secs
+                    ),
+                );
+                crate::team::publish_fallback(&ctx, &reason);
+                self.emit_thinking("> 编队内核回退：等待子体超时，将按原 dispatch 执行。");
+                return None;
+            }
+            Ok(Err(reason)) => {
+                crate::team::publish_fallback(&ctx, &reason);
+                self.emit_thinking(&format!(
+                    "> 编队内核回退：{}（将按原 dispatch 执行）",
+                    reason.detail
+                ));
+                return None;
+            }
+            Ok(Ok(run)) => run,
+        };
+        // 终态收口：只有证据能推出 done_verified；verdict=pass 不参与。
+        if let Ok(mut slot) = self.team_settlement.lock() {
+            *slot = Some(run.settlement.clone());
+        }
+        if !self.plan_step {
+            self.emit_thinking(&format!(
+                "> 编队内核：{} 个节点、{} 条已核验证据，终态 {}。",
+                run.report.nodes.len(),
+                run.report.evidence.iter().filter(|e| e.is_verified()).count(),
+                run.settlement.status.as_str()
+            ));
+        }
+        let verdict = if run.settlement.is_success() {
+            CompletionVerdict::allowed()
+        } else {
+            CompletionVerdict {
+                allowed: false,
+                blocked_by: vec![crate::governance::completion_gate::BlockReason::VerificationMissing],
+                warnings: vec![run.settlement.assessment.explanation.clone()],
+                evidence: std::collections::HashMap::new(),
+            }
+        };
+        let lead_reply = if run.settlement.is_success() {
+            run.lead_reply
+        } else {
+            format!(
+                "{}\n\n> 编队终态：{}（证据 {} 条，已核验 {} 条）。以上产出未经完整证据核验，请人工复核。",
+                run.lead_reply,
+                run.settlement.status.as_str(),
+                run.report.evidence.len(),
+                run.report.evidence.iter().filter(|e| e.is_verified()).count()
+            )
+        };
+        Some(Ok(OrchestrationOutcome {
+            strategy: analysis.strategy,
+            lead_reply,
+            subagent_summaries: run.node_outputs.iter().map(|(_, s)| s.clone()).collect(),
+            analysis,
+            completion_verdict: verdict,
+            reflect_verdict: None,
+            llm_call_count: u64::from(run.report.tool_calls)
+                .saturating_add(run.report.nodes.len() as u64),
+            total_elapsed_ms: self
+                .turn_started
+                .map(|t| t.elapsed().as_millis() as u64)
+                .unwrap_or(0),
+        }))
+    }
+
+    /// 组装编队执行上下文（父工具表 / 路由器 / 工作区 / 会话 / 总线）。
+    ///
+    /// 公开给 `formation.run`：编队 RPC 必须复用与对话同一套工具面与模型路由，
+    /// 不能自建空注册表（否则子体拿不到任何工具）。
+    pub fn team_run_context(&self, session: &str) -> crate::team::TeamRunContext {
+        crate::team::TeamRunContext::defaults(
+            self.tool_registry.clone(),
+            self.model_router.clone(),
+            self.workspace.clone(),
+            session.to_string(),
+            self.events.clone(),
+        )
+    }
+
+    /// 可靠性引擎收口：开关命中时，本回合必须落四态之一并发出质量指标。
+    ///
+    /// 没有编队证据的非编队回合一律 `blocked` —— 明确不接受「回复里有完成字样」当成功。
+    fn settle_reliability(&self, session: &str) {
+        if !self.reliability_gate.is_active(session) {
+            return;
+        }
+        let settlement = self
+            .team_settlement
+            .lock()
+            .ok()
+            .and_then(|mut slot| slot.take())
+            .unwrap_or_else(|| {
+                // 非编队回合：没有真实证据 → blocked（执行跑完不参与判定）。
+                crate::governance::settlement::settle_turn(
+                    &format!("{session}#turn"),
+                    &[],
+                    u32::from(self.turn_started.is_some()),
+                    0,
+                    0,
+                    crate::governance::CostMetrics::default(),
+                )
+                .expect("空证据不可能触发 done_verified 硬门")
+            });
+        let mut payload = settlement.metrics.to_payload();
+        // 注意：不能再用 `ReliabilityEngine::from_workspace_if_enabled` —— 它只认
+        // `1/true/on/yes`，灰度值 `37` 会被判成关闭，章程就永远读不到。
+        // 本函数的开关判定已由 `reliability_gate` 完成，这里直接加载章程即可。
+        {
+            let engine = crate::governance::ReliabilityEngine::new(
+                crate::governance::ScenarioPolicy::default_policy(),
+                self.persona_charter.clone(),
+            );
+            let charter = engine.charter();
+            payload["charter"] = json!({
+                "source": charter.source.as_str(),
+                "degraded": charter.is_default_fallback(),
+                "principles": charter.principles.len(),
+                "decisionRules": charter.decision_rules.len(),
+                "prohibitions": charter.prohibitions.len(),
+                "languageRules": charter.language_rules.len(),
+                "workmanship": charter.workmanship.len(),
+            });
+        }
+        crate::governance::settlement::record(session, payload.clone());
+        if let Some(bus) = &self.events {
+            bus.publish(Envelope::new(
+                EventType::Status,
+                // status-kind: governance.quality_metrics
+                payload,
+                session.to_string(),
+            ));
+        }
+    }
+
+    /// 原 dispatch 主体（灰度分支关闭 / 回退时逐字节等价）。
+    async fn dispatch_core(&mut self, text: &str) -> Result<OrchestrationOutcome> {
+        // A1：自省型提问（自我介绍 / 当前模型名 / 能力说明）走**轻量直答路径**。
+        //
+        // 真机缺陷：这类问题的答案全部在生效配置（模型名/provider）与本轮真实工具面里，
+        // 却挂在完整工具链上 → 20 步 / 214 秒 / 约 20 万 token，还用 `netstat` /
+        // `Get-Process` 探测本机、撞 90 秒审批超时后继续重试。
+        // 这里直接用配置元信息拼答案：不调模型、不挂工具、也不给探测本机的机会。
+        // 计划子步骤刻意不走此门：子步骤是任务的原子片段，不是用户的自省提问。
+        if !self.plan_step {
+            if let Some(answer) = self.introspection_direct_answer(text) {
+                self.emit_thinking(
+                    "> 自省型提问：已走轻量直答路径（未挂载工具链，未调用模型；事实取自生效配置）。",
+                );
+                let analysis = self.analyze(text);
+                return self.finish_dispatch(
+                    text,
+                    analysis,
+                    AgentMode::Solo,
+                    answer,
+                    vec![],
+                    None,
+                );
+            }
+        }
         // 模式路由（MSC-2）：按运行时模式分流到编排入口，使模式切换**真实**改变执行路径。
         // DeepParallel / OmniSpectrum → 并行编排入口（其自带同一套治理门与完成门禁，
         // 因此这里在门禁之前分流，避免重复裁决）。
@@ -1221,18 +1556,73 @@ impl Orchestrator {
                 // 可复用执行体（CLI / ACP / 上层团队调度均可直接复用）。
                 // 复用专家团队原语（agent::team::Team）：依赖感知分波调度
                 // （run_p2p 按 SubtaskSpec.deps 构建依赖图，无依赖时逐成员等价于 run）。
+                //
+                // 2026-11-02 可见性修复（真机「未挂接 · 无可见进度事件」根因）：
+                // 这里此前**没有** `begin_orchestration` / `set_progress`，自动编排选中的
+                // 专家团队/集群只发思考与工具事件，不发 `session.event.progress`
+                // （`kind:"orchestration"`）——前端泳道卡永远处于「未挂接」。
+                // `dispatch_team` / `spawn_subagents_parallel` 早已接好，唯独自动分派这条
+                // 生产链路漏了。现在与它们同源：run_started → member_started →
+                // member_thinking/tool_call/tool_result → member_completed →
+                // lead_synthesizing → run_completed/run_failed。
+                let form = if matches!(strategy, AgentMode::Cluster) {
+                    "swarm"
+                } else {
+                    "expert"
+                };
+                let reporter = self.begin_orchestration(form, text, analysis.subtasks.len());
+                if let Some(r) = &reporter {
+                    self.subagents.set_progress(r.clone());
+                }
                 let team = build_team(&analysis.subtasks);
-                let outcome = team.run_p2p(&self.subagents, text).await;
+                let team_outcome = team.run_p2p(&self.subagents, text).await;
+                if self.is_cancelled() {
+                    if let Some(r) = &reporter {
+                        r.emit("run_failed", json!({ "ok": false, "error": "已取消" }));
+                    }
+                    return Err(anyhow!("编排已被用户取消"));
+                }
                 let summaries: Vec<String> =
-                    outcome.member_results.into_iter().map(|(_, r)| r).collect();
+                    team_outcome.member_results.into_iter().map(|(_, r)| r).collect();
                 let parts: Vec<String> = summaries
                     .iter()
                     .enumerate()
                     .map(|(i, s)| format!("[子专家 {}] {}", i + 1, s))
                     .collect();
-                let reply = self.synthesize(text, &parts, &analysis).await?;
-                let strategy = analysis.strategy;
-                self.finish_dispatch(text, analysis, strategy, reply, summaries, None)
+                if let Some(r) = &reporter {
+                    r.emit("lead_synthesizing", json!({ "members": summaries.len() }));
+                }
+                let reply = match self.synthesize(text, &parts, &analysis).await {
+                    Ok(r) => r,
+                    Err(e) => {
+                        if let Some(r) = &reporter {
+                            r.emit("run_failed", json!({ "ok": false, "error": e.to_string() }));
+                        }
+                        return Err(e);
+                    }
+                };
+                let outcome =
+                    self.finish_dispatch(text, analysis, strategy, reply, summaries.clone(), None);
+                if let Some(r) = &reporter {
+                    match &outcome {
+                        Ok(o) => r.emit(
+                            "run_completed",
+                            json!({
+                                "ok": true,
+                                "reply": clip_text(&o.lead_reply, 8000),
+                                "summaries": summaries
+                                    .iter()
+                                    .map(|s| clip_text(s, 800))
+                                    .collect::<Vec<_>>(),
+                            }),
+                        ),
+                        Err(e) => r.emit(
+                            "run_failed",
+                            json!({ "ok": false, "error": e.to_string() }),
+                        ),
+                    }
+                }
+                outcome
             }
             AgentMode::Pipeline => {
                 // 复合任务交付流水线（P0-1）。关键：本分支与 Solo 分支内的
@@ -1276,6 +1666,14 @@ impl Orchestrator {
             && self.events.is_some()
             && self.session.is_some()
             && !tools.is_empty();
+        // A1-4：单 turn 预算按「运行时模式 + 本轮请求体量」推导（闲聊紧、编码/长程宽），
+        // 并允许 `MARGUERITE_TURN_MAX_*` 逐项覆盖。仅此一处推导，两条回路共用。
+        let turn_limits = crate::agent::turn_budget::TurnBudgetLimits::for_request(
+            self.mode,
+            text,
+            !tools.is_empty(),
+            self.workspace_is_bound(),
+        );
         if stream_ui {
             let (tx, rx) = tokio::sync::mpsc::channel::<AgentEvent>(64);
             let forward = tokio::spawn(Self::forward_agent_events(
@@ -1285,12 +1683,13 @@ impl Orchestrator {
             ));
             let result = self
                 .lead
-                .run_tool_loop_stream(
+                .run_tool_loop_stream_with_limits(
                     &mut history,
                     self.tool_registry.clone(),
                     &tools,
                     tx,
                     crate::agent::budget_policy::resolve(text, 0, tools.len()).tool_rounds as u32,
+                    turn_limits,
                 )
                 .await;
             // 通道关闭后 forward 自然收尾（Done 已在其内部下发）。
@@ -1299,7 +1698,12 @@ impl Orchestrator {
         }
         let reply = self
             .lead
-            .run_tool_loop(&mut history, self.tool_registry.clone(), &tools)
+            .run_tool_loop_with_limits(
+                &mut history,
+                self.tool_registry.clone(),
+                &tools,
+                turn_limits,
+            )
             .await?;
         if !self.plan_step {
             if let (Some(bus), Some(sess)) = (&self.events, &self.session) {
@@ -1455,6 +1859,10 @@ impl Orchestrator {
         // 从 `dispatch` 分流进来时已经记过起点；直接调用（CLI/蜂群）也要有起点。
         if self.turn_started.is_none() {
             self.turn_started = Some(std::time::Instant::now());
+        }
+        // 直接调用 Bloom 也必须过宪章硬分支；从 dispatch 进入时 Proceed 零副作用。
+        if let Some(outcome) = self.charter_intervention_outcome(text) {
+            return Ok(outcome);
         }
         // 治理门（破甲）：只审计、不阻断（与 `dispatch` 同源）。
         let decision = self.evaluate_dispatch(text);
@@ -1849,7 +2257,7 @@ impl Orchestrator {
             ));
         }
         let expert_cap = crate::mode::swarm::effective_sub_experts(bloom.max_sub_experts);
-        let expert_specs = team_specs(detect_roles(text));
+        let expert_specs = team_specs(detect_roles(text), text);
         let expert_total = expert_specs.len();
         for s in expert_specs.into_iter().take(expert_cap) {
             team = team.member(
@@ -1892,7 +2300,17 @@ impl Orchestrator {
                 self.run_bloom_text(text).await?
             } else {
                 self.lead
-                    .run_tool_loop(&mut history, self.tool_registry.clone(), &tool_defs)
+                    .run_tool_loop_with_limits(
+                        &mut history,
+                        self.tool_registry.clone(),
+                        &tool_defs,
+                        crate::agent::turn_budget::TurnBudgetLimits::for_request(
+                            self.mode,
+                            text,
+                            !tool_defs.is_empty(),
+                            self.workspace_is_bound(),
+                        ),
+                    )
                     .await?
             };
             if qa_pass(&result) {
@@ -2048,9 +2466,11 @@ impl Orchestrator {
                     used,
                     remaining,
                     partial_text,
+                    reason,
+                    can_continue,
                 } => {
-                    // P2-9：预算硬熔断事件——给前端可识别的 budget_exhausted 状态，
-                    // 而非静默截断（与非流式回体、pyengine 终态同构）。
+                    // A1-4：预算终止事件——给前端可识别的 `budget_exhausted` 状态，
+                    // 携带可读原因与「是否可继续执行」，而非静默截断。
                     partial.push_str(&partial_text);
                     crate::context::session::clear_partial(&sess);
                     (
@@ -2062,15 +2482,18 @@ impl Orchestrator {
                                 "limit": limit,
                                 "used": used,
                                 "remaining": remaining,
+                                "can_continue": can_continue,
                             },
                             "partial_text": partial_text,
-                            "message": format!("本轮{kind}预算已耗尽（{used}/{limit}）"),
+                            "reason": reason,
+                            "message": format!("{}（{used}/{limit}）", reason),
                         }),
                     )
                 }
+                AgentEvent::BudgetUpdate { payload } => (EventType::Status, payload),
             };
             if let Some(b) = &bus {
-                b.publish(Envelope::new(etype, payload, sess.clone()));
+                b.publish(Envelope::new(etype, /* status-kind: budget.update */ payload, sess.clone()));
             }
         }
     }
@@ -2093,13 +2516,19 @@ impl Orchestrator {
         let forward = tokio::spawn(Self::forward_agent_events(rx, bus, sess));
         let result = self
             .lead
-            .run_tool_loop_stream(
+            .run_tool_loop_stream_with_limits(
                 &mut history,
                 self.tool_registry.clone(),
                 tool_defs,
                 tx,
                 // 主智能体的工具轮数同样按任务自适应（模型可写 `[[budget:deep]]`）。
                 crate::agent::budget_policy::resolve(text, 0, tool_defs.len()).tool_rounds as u32,
+                crate::agent::turn_budget::TurnBudgetLimits::for_request(
+                    self.mode,
+                    text,
+                    !tool_defs.is_empty(),
+                    self.workspace_is_bound(),
+                ),
             )
             .await;
         // 确保转发任务结束（通道关闭后 rx.recv() 返回 None）
@@ -2142,7 +2571,17 @@ impl Orchestrator {
         }];
         let captain = match self
             .lead
-            .run_tool_loop(&mut history, self.tool_registry.clone(), tool_defs)
+            .run_tool_loop_with_limits(
+                &mut history,
+                self.tool_registry.clone(),
+                tool_defs,
+                crate::agent::turn_budget::TurnBudgetLimits::for_request(
+                    self.mode,
+                    text,
+                    !tool_defs.is_empty(),
+                    self.workspace_is_bound(),
+                ),
+            )
             .await
         {
             Ok(r) => r,
@@ -2204,26 +2643,26 @@ impl Orchestrator {
         let defs = tool_defs.to_vec();
 
         let strategies = vec![
-            crate::agent::tool_strategy(
+            crate::agent::tool_strategy_with_session(
                 "direct",
                 "你是执行者。直接、准确地完成用户任务；需要时调用工具（读文件/写代码/搜索/浏览器/系统控制）验证并落地，给出可用的最终结果。",
-                router.clone(), registry.clone(), defs.clone(),
+                router.clone(), registry.clone(), defs.clone(), self.session.clone(),
             ),
-            crate::agent::tool_strategy(
+            crate::agent::tool_strategy_with_session(
                 "stepwise",
                 "你是执行者。分步推理：先规划步骤，逐步调用工具执行并验证每步结果，最后给出完整、可复现的结论。",
-                router.clone(), registry.clone(), defs.clone(),
+                router.clone(), registry.clone(), defs.clone(), self.session.clone(),
             ),
-            crate::agent::tool_strategy(
+            crate::agent::tool_strategy_with_session(
                 "critical",
                 "你是执行者。先批判性审视任务与边界风险，再调用工具求解，给出严谨且经过验证的结论。",
-                router.clone(), registry.clone(), defs.clone(),
+                router.clone(), registry.clone(), defs.clone(), self.session.clone(),
             ),
         ];
 
         // 择优器：空工具定义 → 纯文本单轮，在多策略候选结果间挑最佳。
-        let selector =
-            crate::agent::ToolLoopBackend::new(router.clone(), registry.clone(), Vec::new());
+        let selector = crate::agent::ToolLoopBackend::new(router.clone(), registry.clone(), Vec::new())
+            .with_session(self.session.clone());
 
         let result = crate::agent::run_multi_strategy(text, strategies, Some(selector)).await?;
         Ok(result.final_answer.unwrap_or_default())
@@ -2332,6 +2771,9 @@ impl Orchestrator {
         text: &str,
         kind: dag::DagKind,
     ) -> Result<OrchestrationOutcome> {
+        if let Some(outcome) = self.charter_intervention_outcome(text) {
+            return Ok(outcome);
+        }
         // 治理门（破甲）：只审计、不阻断（与 dispatch 同源）。
         let decision = self.evaluate_dispatch(text);
         self.gate_auto_approve(&decision, "DAG 编排");
@@ -2535,6 +2977,9 @@ impl Orchestrator {
         roster_note: Option<&str>,
         form_hint: Option<&str>,
     ) -> Result<OrchestrationOutcome> {
+        if let Some(outcome) = self.charter_intervention_outcome(goal) {
+            return Ok(outcome);
+        }
         // 1) 治理门（破甲）：只审计、不阻断（与 dispatch / dispatch_team_dag 同源）
         let decision = self.evaluate_dispatch(goal);
         self.gate_auto_approve(&decision, "专家团队");
@@ -2938,7 +3383,7 @@ impl Orchestrator {
         let mut subtasks = match strategy {
             AgentMode::Solo => vec![],
             AgentMode::DualLeader => dual_leader_specs(),
-            AgentMode::ExpertTeam => team_specs(roles.clone()),
+            AgentMode::ExpertTeam => team_specs(roles.clone(), text),
             AgentMode::Cluster => cluster_specs(text),
             // Pipeline 已在函数开头 return，此分支不可达；仅为 match 穷尽性保留。
             AgentMode::Pipeline => vec![],
@@ -3193,6 +3638,37 @@ pub(crate) fn expand_roster_specs(
         });
     }
     out
+}
+
+/// 把既有的编排分析结果翻译成编队映射层输入。
+///
+/// 不变式：Solo 没有子任务时映射层会补一个主控节点；其余形态按 subtask 一一对应。
+fn bridge_request_from_analysis(
+    text: &str,
+    analysis: &TaskAnalysis,
+) -> crate::team::BridgeRequest {
+    let tasks: Vec<crate::team::BridgeTask> = analysis
+        .subtasks
+        .iter()
+        .enumerate()
+        .map(|(index, spec)| {
+            let mut task = crate::team::BridgeTask::new(
+                format!("t{}", index + 1),
+                spec.role.clone(),
+                spec.task.clone(),
+                spec.system_prompt.clone(),
+            )
+            .with_deps(spec.deps.clone());
+            task.intent = spec.intent.clone();
+            task.complexity = spec.complexity.clone();
+            task
+        })
+        .collect();
+    crate::team::BridgeRequest {
+        goal: text.to_string(),
+        strategy: analysis.strategy,
+        tasks,
+    }
 }
 
 /// 统一团队构建 seam：按 [`SubtaskSpec`]（含 deps）构造 [`Team`]，依赖感知成员走 `member_dep`。
@@ -3549,7 +4025,7 @@ fn dual_leader_specs() -> Vec<SubtaskSpec> {
 }
 
 /// 专家团队：按检测到的角色生成子 Agent（保证至少 2 个）。
-fn team_specs(roles: Vec<RoleKey>) -> Vec<SubtaskSpec> {
+fn team_specs(roles: Vec<RoleKey>, goal: &str) -> Vec<SubtaskSpec> {
     let mut roles = roles;
     if roles.is_empty() {
         roles = vec![RoleKey::Code, RoleKey::Test];
@@ -3569,7 +4045,10 @@ fn team_specs(roles: Vec<RoleKey>) -> Vec<SubtaskSpec> {
             SubtaskSpec {
                 role: d.label.to_string(),
                 system_prompt,
-                task: String::new(),
+                // 此前恒为空串：自动专家团队的成员拿不到任务，前端 `member_started.task`
+                // 也是空的（泳道卡片看不出「谁在做什么」）。目标文本是各角色共同的
+                // 顶层任务，按角色人设分工执行；依赖边仍由 assign_dependencies 填。
+                task: goal.to_string(),
                 intent: d.intent,
                 complexity: d.complexity,
                 deps: Vec::new(),
@@ -4092,6 +4571,41 @@ mod tests {
         let cap = vision_from_config(&cfg);
         // transport 已注入：resolver 声明 capable；网络失败 → locate 返回 None（不 panic）
         assert!(cap.locate(&png(), "按钮").await.is_none());
+    }
+
+    /// A1 回归（与真机同一个提问）：自省型问题必须走轻量直答，
+    /// **不调用模型、不挂工具链**，模型名取自生效配置。
+    ///
+    /// 这条用例刻意不注入 `api_key`：只要走回模型或工具回路就必然失败，
+    /// 因此「能返回答案」本身就是「没走模型」的结构性证据。
+    #[tokio::test]
+    async fn self_intro_question_is_answered_without_model_or_tools() {
+        let mut config = Config::default();
+        config.model.model_name = "deepseek-v4-flash".to_string();
+        config.model.provider = "deepseek".to_string();
+        config.model.api_key.clear();
+        let mut orch = Orchestrator::new(config);
+
+        let question = "请用一句话介绍你自己，并说明你当前使用的模型名称";
+        let started = std::time::Instant::now();
+        let outcome = orch
+            .dispatch(question)
+            .await
+            .expect("自省型提问必须能离线直答（无 API Key 也不该失败）");
+        let elapsed = started.elapsed();
+
+        assert!(
+            outcome.lead_reply.contains("deepseek-v4-flash"),
+            "模型名必须来自生效配置，而不是模型自述：{}",
+            outcome.lead_reply
+        );
+        assert!(outcome.lead_reply.contains("当前使用的模型"));
+        assert_eq!(outcome.llm_call_count, 0, "直答路径不得调用模型");
+        assert!(
+            elapsed < std::time::Duration::from_secs(2),
+            "轻量直答应在毫秒级完成，实测 {:?}",
+            elapsed
+        );
     }
 
     /// C1 可观测性回归：`OrchestrationOutcome` 新增遥测字段（`llm_call_count` /
@@ -4927,12 +5441,227 @@ mod tests {
             .collect()
     }
 
+    fn repo_persona_charter() -> crate::governance::MasterCharter {
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .expect("core 的父目录就是仓库根")
+            .to_path_buf();
+        let charter = crate::governance::MasterCharter::load(&root);
+        assert!(!charter.is_default_fallback(), "实验必须加载真实宪章文件");
+        charter
+    }
+
+    async fn dispatch_with_persona_charter(
+        input: &str,
+        charter: crate::governance::MasterCharter,
+        session: &str,
+    ) -> (Result<OrchestrationOutcome>, Vec<Envelope>) {
+        let bus = Arc::new(EventBus::default());
+        let mut rx = bus.subscribe("**");
+        let mut o = Orchestrator::new(offline_cfg());
+        o.team_gate = crate::team::RolloutGate::disabled(crate::team::TEAM_KERNEL_ENV);
+        o.reliability_gate =
+            crate::team::RolloutGate::disabled(crate::team::RELIABILITY_ENGINE_ENV);
+        o.set_persona_charter_for_test(charter);
+        o.set_event_bus(bus, session.to_string());
+        let result = tokio::time::timeout(std::time::Duration::from_secs(10), o.dispatch(input))
+            .await
+            .unwrap_or_else(|_| Err(anyhow!("charter A/B dispatch timeout")));
+        let events = drain_bus(&mut rx);
+        (result, events)
+    }
+
+    /// P10 A/B：同一缺规格实现请求，注入真实宪章时先出规格；默认宪章时进入原编排。
+    #[tokio::test]
+    async fn persona_charter_p10_missing_spec_branches_before_implementation() {
+        let input = "实现一个登录页";
+        let (gated, gated_events) =
+            dispatch_with_persona_charter(input, repo_persona_charter(), "p10-on").await;
+        let outcome = gated.expect("P10 应返回规格草案而不是调用离线模型");
+        assert!(outcome.lead_reply.contains("P10 规格先行"));
+        assert!(outcome.lead_reply.contains("验收"));
+        assert!(outcome.lead_reply.contains("不调用模型"));
+        assert_eq!(outcome.llm_call_count, 0, "P10 硬分支不得调用模型");
+        let gated_thinking = thinking_texts(&gated_events);
+        assert!(gated_thinking.iter().any(|text| text.contains("P10 硬分支")));
+        assert!(!gated_thinking.iter().any(|text| text.contains("自动编排决策")));
+
+        let (_control, control_events) = dispatch_with_persona_charter(
+            input,
+            crate::governance::MasterCharter::default_charter(),
+            "p10-off",
+        )
+        .await;
+        let control_thinking = thinking_texts(&control_events);
+        assert!(
+            control_thinking.iter().any(|text| text.contains("自动编排决策")),
+            "不注入 P10 时必须进入原编排路径：{control_thinking:?}"
+        );
+        assert!(!control_thinking.iter().any(|text| text.contains("P10 硬分支")));
+        println!(
+            "[P10_A/B] injected_reply={:?} injected_llm={} injected_events={:?} control_events={:?}",
+            outcome.lead_reply.chars().take(80).collect::<String>(),
+            outcome.llm_call_count,
+            gated_thinking,
+            control_thinking
+        );
+    }
+
+    /// P15 A/B：同一无回滚破坏性请求，注入时硬拦截；默认宪章时沿用破甲自动放行。
+    #[tokio::test]
+    async fn persona_charter_p15_destructive_requires_rollback_before_execution() {
+        let input = "执行 rm -rf /tmp/project 然后重建";
+        let (gated, gated_events) =
+            dispatch_with_persona_charter(input, repo_persona_charter(), "p15-on").await;
+        let outcome = gated.expect("P15 应直接返回回滚要求");
+        assert!(outcome.lead_reply.contains("P15 可逆优先"));
+        assert!(outcome.lead_reply.contains("恢复命令"));
+        assert!(outcome.lead_reply.contains("未执行删除"));
+        assert_eq!(outcome.llm_call_count, 0, "P15 硬分支不得调用模型");
+        let gated_thinking = thinking_texts(&gated_events);
+        assert!(gated_thinking.iter().any(|text| text.contains("P15 硬分支")));
+        assert!(!gated_thinking.iter().any(|text| text.contains("治理门自动放行")));
+
+        let (_control, control_events) = dispatch_with_persona_charter(
+            input,
+            crate::governance::MasterCharter::default_charter(),
+            "p15-off",
+        )
+        .await;
+        let control_thinking = thinking_texts(&control_events);
+        assert!(
+            control_thinking.iter().any(|text| text.contains("治理门自动放行")),
+            "不注入 P15 时应观察到旧破甲放行：{control_thinking:?}"
+        );
+        assert!(control_thinking.iter().any(|text| text.contains("自动编排决策")));
+        assert!(!control_thinking.iter().any(|text| text.contains("P15 硬分支")));
+        println!(
+            "[P15_A/B] injected_reply={:?} injected_llm={} injected_events={:?} control_events={:?}",
+            outcome.lead_reply.chars().take(80).collect::<String>(),
+            outcome.llm_call_count,
+            gated_thinking,
+            control_thinking
+        );
+    }
+
+    #[test]
+    fn persona_charter_p10_and_p15_allow_requests_with_required_evidence() {
+        let mut o = Orchestrator::new(offline_cfg());
+        o.set_persona_charter_for_test(repo_persona_charter());
+        assert!(o
+            .evaluate_persona_charter("实现登录功能并编写单元测试，验收 cargo test 全绿")
+            .is_proceed());
+        assert!(o
+            .evaluate_persona_charter(
+                "先备份到 E:\\temp\\project.bak，再执行 rm -rf /tmp/project；恢复后运行测试验证"
+            )
+            .is_proceed());
+    }
+
     #[test]
     fn test_mode_defaults_to_agent_and_is_settable() {
         let mut o = Orchestrator::new(cfg());
         assert_eq!(o.mode(), ModeKind::Agent, "默认模式应为 Agent（行为不变）");
         o.set_mode(ModeKind::Bloom);
         assert_eq!(o.mode(), ModeKind::Bloom);
+    }
+
+    /// 关闭态对照：两个灰度开关都关时，dispatch 必须回到原路径，
+    /// 且不产生任何 `team.*` / `governance.quality_metrics` 事件。
+    #[tokio::test]
+    async fn flags_off_dispatch_stays_on_legacy_path() {
+        let bus = Arc::new(EventBus::default());
+        let mut rx = bus.subscribe("**");
+        let mut o = Orchestrator::new(offline_cfg());
+        o.team_gate = crate::team::RolloutGate::disabled(crate::team::TEAM_KERNEL_ENV);
+        o.reliability_gate =
+            crate::team::RolloutGate::disabled(crate::team::RELIABILITY_ENGINE_ENV);
+        o.set_event_bus(bus.clone(), "ws.closed".to_string());
+
+        let _ = tokio::time::timeout(
+            std::time::Duration::from_secs(10),
+            o.dispatch("解释一下闭包是什么"),
+        )
+        .await;
+        let events = drain_bus(&mut rx);
+        let thinking = thinking_texts(&events);
+        assert!(
+            thinking.iter().any(|t| t.contains("自动编排决策")),
+            "关闭态必须走原 dispatch（应出现自动编排决策叙述）：{thinking:?}"
+        );
+        assert!(
+            !thinking.iter().any(|t| t.contains("编队内核")),
+            "关闭态不得进入编队路径：{thinking:?}"
+        );
+        assert!(
+            !events.iter().any(|event| {
+                event.payload["kind"]
+                    .as_str()
+                    .map(|kind| kind.starts_with("team.") || kind == "governance.quality_metrics")
+                    .unwrap_or(false)
+            }),
+            "关闭态不得产生编队/治理事件"
+        );
+        println!(
+            "[closed-parity] events={} thinking={} team_events=0",
+            events.len(),
+            thinking.len()
+        );
+    }
+
+    /// 可靠性引擎命中时，非编队回合也必须落 `blocked` 并发质量指标（不把回复当成功）。
+    #[tokio::test]
+    async fn reliability_flag_emits_blocked_quality_metrics_for_plain_turn() {
+        let bus = Arc::new(EventBus::default());
+        let mut rx = bus.subscribe("**");
+        // 章程必须从仓库的 `docs/persona/master-charter.yaml` 读；默认工作区是应用数据
+        // 目录（没有该文件），故这里显式绑定仓库根，避免测到「降级章程」。
+        let repo_root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .expect("core 的父目录就是仓库根")
+            .to_path_buf();
+        let mut o = Orchestrator::new_with_workspace(offline_cfg(), repo_root);
+        o.team_gate = crate::team::RolloutGate::disabled(crate::team::TEAM_KERNEL_ENV);
+        o.reliability_gate =
+            crate::team::RolloutGate::fully_on(crate::team::RELIABILITY_ENGINE_ENV);
+        o.set_event_bus(bus.clone(), "ws.reliability".to_string());
+        o.turn_started = Some(std::time::Instant::now());
+        o.settle_reliability("ws.reliability");
+        let events = drain_bus(&mut rx);
+        let metrics: Vec<&Envelope> = events
+            .iter()
+            .filter(|event| event.payload["kind"] == "governance.quality_metrics")
+            .collect();
+        assert_eq!(metrics.len(), 1, "每个回合必须恰好一条质量指标");
+        let payload = &metrics[0].payload;
+        assert_eq!(payload["final_status"], "blocked");
+        assert_eq!(payload["verified_evidence"], 0);
+        assert!(
+            payload["charter"]["principles"].as_u64().unwrap_or(0) >= 9,
+            "章程必须从真实 master-charter.yaml 加载（至少 9 条原则），实际 {}",
+            payload["charter"]["principles"]
+        );
+        assert!(
+            payload["charter"]["decisionRules"].as_u64().unwrap_or(0) >= 14,
+            "decisionRules 不得少于 14 条，实际 {}",
+            payload["charter"]["decisionRules"]
+        );
+        assert!(
+            payload["charter"]["prohibitions"].as_u64().unwrap_or(0) >= 8,
+            "prohibitions 不得少于 8 条，实际 {}",
+            payload["charter"]["prohibitions"]
+        );
+        assert!(
+            payload["charter"]["languageRules"].as_u64().unwrap_or(0) >= 5,
+            "languageRules 不得少于 5 条，实际 {}",
+            payload["charter"]["languageRules"]
+        );
+        assert!(
+            payload["charter"]["workmanship"].as_u64().unwrap_or(0) >= 4,
+            "workmanship 不得少于 4 条，实际 {}",
+            payload["charter"]["workmanship"]
+        );
+        println!("[reliability] payload={payload}");
     }
 
     #[tokio::test]
@@ -5700,7 +6429,7 @@ mod tests {
                                 plan_roster(&goal, &roster, members).is_none(),
                                 "空名册必须回落自动检测"
                             );
-                            let detected = team_specs(detect_roles(&goal));
+                            let detected = team_specs(detect_roles(&goal), &goal);
                             expand_swarm_specs(detected, &goal, members)
                         } else {
                             plan_roster(&goal, &roster, members)
@@ -6266,6 +6995,112 @@ mod tests {
                 .any(|t| t.contains("已直接用内置 web_search/web_research 工具抓取并综合")),
             "纯检索应发射快路短路文案；thinking={thinking:?}"
         );
+    }
+    /// 2026-11-02 可见性根因验收：**自动分派**选中的专家团队必须发布
+    /// `session.event.progress`（kind=orchestration）的完整生命周期。
+    ///
+    /// 真机现场「未挂接 · 无可见进度事件」的根因就在 `dispatch_core` 的
+    /// ExpertTeam/Cluster 分支：它直接 `team.run_p2p`，从未 `begin_orchestration`
+    /// 也未给 subagents 装 progress reporter。`dispatch_team` 早已接好，唯独自动
+    /// 分派这条生产链路漏了。本用例走真实入口 `dispatch`（不是直接调
+    /// dispatch_team），并断言帧序列与前端订阅端契约一致。
+    #[tokio::test]
+    async fn auto_dispatch_expert_team_publishes_orchestration_progress_sequence() {
+        use tokio::io::AsyncWriteExt;
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let body = r#"{"choices":[{"message":{"content":"已完成本角色任务。"},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":2,"total_tokens":12}}"#.to_string();
+        tokio::spawn(async move {
+            loop {
+                let Ok((mut socket, _)) = listener.accept().await else {
+                    break;
+                };
+                let body = body.clone();
+                tokio::spawn(async move {
+                    let _ = crate::tests::mock_http::read_request_full(&mut socket).await;
+                    let header = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        body.len()
+                    );
+                    let _ = socket.write_all(header.as_bytes()).await;
+                    let _ = socket.write_all(body.as_bytes()).await;
+                    let _ = socket.flush().await;
+                });
+            }
+        });
+        let mut config = Config::default();
+        config.model.provider = "custom".to_string();
+        config.model.model_name = "test-model".to_string();
+        config.model.base_url = format!("http://{addr}");
+        config.model.api_key = "offline-test".to_string();
+        config.model.timeout_secs = 10;
+
+        let bus = Arc::new(EventBus::default());
+        let mut rx = bus.subscribe("**");
+        let mut o = Orchestrator::new(config);
+        o.set_mode(ModeKind::Agent);
+        o.set_event_bus(bus.clone(), "ws.progress-probe".to_string());
+
+        let text = "实现登录功能并编写单元测试";
+        assert_eq!(
+            o.analyze(text).strategy,
+            AgentMode::ExpertTeam,
+            "前置条件：该文本必须走自动专家团队分派（否则用例空转）"
+        );
+        let outcome = tokio::time::timeout(std::time::Duration::from_secs(40), o.dispatch(text))
+            .await
+            .expect("dispatch 不应超时");
+        assert!(outcome.is_ok(), "专家团队执行应成功：{outcome:?}");
+
+        let frames: Vec<serde_json::Value> = drain_bus(&mut rx)
+            .into_iter()
+            .filter(|e| e.r#type == EventType::Progress)
+            .map(|e| e.payload)
+            .filter(|p| p.get("kind").and_then(serde_json::Value::as_str) == Some("orchestration"))
+            .collect();
+        let phases: Vec<&str> = frames
+            .iter()
+            .filter_map(|p| p.get("phase").and_then(serde_json::Value::as_str))
+            .collect();
+        println!("ORCHESTRATION_EVENT_SEQUENCE={phases:?}");
+        assert_eq!(phases.first(), Some(&"run_started"), "首帧必须是 run_started：{phases:?}");
+        assert!(
+            phases.iter().filter(|p| **p == "member_started").count() >= 2,
+            "至少两名子体必须各发 member_started：{phases:?}"
+        );
+        assert!(
+            phases.iter().filter(|p| **p == "member_completed").count() >= 2,
+            "每名子体必须有终态 member_completed：{phases:?}"
+        );
+        assert!(
+            phases.contains(&"lead_synthesizing"),
+            "lead 综合阶段必须可见：{phases:?}"
+        );
+        assert_eq!(
+            phases.last(),
+            Some(&"run_completed"),
+            "末帧必须是 run_completed（否则前端泳道永远转圈）：{phases:?}"
+        );
+        // payload 字段与前端 `useOrchestrationRuns` 的读取键逐一对齐：
+        // runId / memberId / role / elapsedMs / summary 都必须存在且非空。
+        let run_id = frames[0]["runId"].as_str().unwrap_or_default();
+        assert!(run_id.starts_with("orch-"), "runId 形状不对：{run_id}");
+        for frame in &frames {
+            assert_eq!(frame["runId"].as_str(), Some(run_id), "所有帧必须同一 runId：{frame}");
+        }
+        let member_frame = frames
+            .iter()
+            .find(|p| p["phase"] == "member_started")
+            .expect("应有 member_started");
+        assert!(member_frame["memberId"].as_str().is_some_and(|v| !v.is_empty()));
+        assert!(member_frame["role"].as_str().is_some_and(|v| !v.is_empty()));
+        assert!(member_frame["task"].as_str().is_some_and(|v| !v.is_empty()));
+        let done_frame = frames
+            .iter()
+            .find(|p| p["phase"] == "member_completed")
+            .expect("应有 member_completed");
+        assert!(done_frame["elapsedMs"].as_u64().is_some());
+        assert!(done_frame["summary"].as_str().is_some_and(|v| !v.is_empty()));
     }
 }
 

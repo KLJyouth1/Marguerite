@@ -182,7 +182,7 @@
       color-mix(in srgb, var(--accent) 18%, transparent) 0%,
       transparent 72%);
   filter: blur(12px) saturate(112%);
-  animation: marguerite-aurora 46s ease-in-out infinite alternate;
+  animation: marguerite-aurora var(--dur-ambient-46000) ease-in-out infinite alternate;
 }
 
 /* 雪脊剪影：玛格丽特补给站脚下的罗莎峰（多边形为原创绘制） */
@@ -371,13 +371,13 @@ html[data-ridge="1"][data-theme="marguerite-night"] body::before {
 }
 
 /* 聊天输入区：比面板更实一点，长句输入时字要稳。
-   选择器必须带上 `#app .chat .chat-composer--floating`：
-   组件内 `.chat-composer--floating .chat-input-panel`（16px 模糊）在 Vite 里
-   注入更晚，`apple-modern.css` 又用 `#app .chat …` 的 id 权重压住底色；
-   只写 `[data-theme] .chat-input-panel` 实测仍是 16px 模糊 + 72% 底色。 */
-[data-theme="marguerite-night"] .chat-input-panel,
-[data-theme="marguerite-night"] #app .chat .chat-composer--floating .chat-input-panel {
-  background: color-mix(in srgb, var(--bg) 60%, transparent);
-  -webkit-backdrop-filter: blur(10px) saturate(120%);
-  backdrop-filter: blur(10px) saturate(120%);
+   Theme only overrides the composer tokens; no #app specificity race. */
+[data-theme="marguerite-night"] .chat {
+  --composer-bg: color-mix(in srgb, var(--bg) 60%, transparent);
+  --composer-bg-focus: var(--composer-bg);
+  --composer-bg-floating: var(--composer-bg);
+  --composer-bg-floating-focus: var(--composer-bg);
+  --composer-bg-docked: var(--composer-bg);
+  --composer-blur: 10px;
+  --composer-saturate: 120%;
 }

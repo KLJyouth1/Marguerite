@@ -1,5 +1,6 @@
 //! 路径安全：将任意（相对/绝对）路径解析到工作区内，拒绝逃逸
 
+use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
@@ -56,6 +57,33 @@ fn path_within(root: &Path, child: &Path) -> bool {
             a == b
         }
     })
+}
+
+/// 组件级包含判定（对外出口，供编队领地校验复用同一实现）。
+///
+/// 不新增第二份 `starts_with` 逻辑：字符串前缀会把 `root=C:\ws` 的兄弟目录
+/// `C:\ws2` 误判为根内，本函数按路径组件比较并抹平 `\\?\` 前缀差异。
+pub fn is_within(root: &Path, child: &Path) -> bool {
+    path_within(root, child)
+}
+
+/// 写类工具的可核验目标路径参数。
+///
+/// 返回 `None` 有两种语义，二者都必须按「无法证明在领地内」拒绝：
+/// - 该工具不接受单一路径参数（`shell_exec` 等命令执行器）；
+/// - 该工具可以一次写多个未知目标（`apply_patch` 的补丁头、`copy_file` 的目标参数）。
+///
+/// 只列**确定只有一个目标**的工具；未知写工具同样返回 `None`，由策略层拒绝。
+pub fn tool_path_arg<'a>(tool: &str, args: &'a HashMap<String, String>) -> Option<&'a str> {
+    let key = match tool {
+        "write_file" | "append_file" | "edit_file" | "str_replace_editor" | "make_dir" => "path",
+        "delete_file" | "delete_file_permanent" | "restore_from_trash" => "path",
+        "file_info" | "read_file" | "list_dir" | "count_lines" => return None,
+        _ => return None,
+    };
+    args.get(key)
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
 }
 
 /// 将相对（或绝对）路径解析到工作区内，拒绝任何逃逸工作区的尝试。

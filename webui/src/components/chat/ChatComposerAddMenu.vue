@@ -248,7 +248,7 @@ onMounted(() => rootRef.value?.focus())
   font-size: var(--fs-xs);
 }
 
-@media (max-width: 520px) {
+@media (max-width: 640px) {
   .composer-add-menu {
     left: -0.5rem;
     width: calc(100vw - 32px);

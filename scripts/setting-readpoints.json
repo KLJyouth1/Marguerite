@@ -1,0 +1,349 @@
+{
+  "schema": 1,
+  "note": "设置页开关 → 真实读取点登记表。wired=引擎读取；ui_only=界面自读的展示偏好；mirror=仅离线镜像展示；not_effective=已标注未生效；deleted=已删除。",
+  "entries": {
+    "naming.enabled": {
+      "status": "wired",
+      "ui": "webui/src/composables/setup/useSetupBehaviorForm.ts",
+      "aliases": ["naming.enabled"],
+      "readpoints": [
+        {"file": "pyengine/src/opensquilla/gateway/rpc_sessions.py", "pattern": "getattr\\(naming_cfg, \"enabled\""}
+      ],
+      "note": "Python 会话标题生成（Rust 侧仅镜像写入）"
+    },
+    "privacy.disable_network_observability": {
+      "status": "wired",
+      "ui": "webui/src/composables/setup/useSetupCatalog.ts",
+      "aliases": ["privacy.disable_network_observability"],
+      "readpoints": [
+        {"file": "pyengine/src/opensquilla/observability/network_policy.py", "pattern": "getattr\\(privacy, \"disable_network_observability\""}
+      ],
+      "note": "Python 网络观测出口策略"
+    },
+    "memory.auto_capture_enabled": {
+      "status": "wired",
+      "ui": "webui/src/composables/setup/useSettingsPromotedForm.ts",
+      "aliases": ["memory.auto_capture_enabled"],
+      "readpoints": [
+        {"file": "core/src/gateway/chat.rs", "pattern": "auto_capture_enabled\\("}
+      ],
+      "note": "Rust 回合外记忆捕获闸门"
+    },
+    "context.compaction.enabled": {
+      "status": "wired",
+      "ui": "",
+      "aliases": ["context.compaction.enabled"],
+      "readpoints": [
+        {"file": "core/src/context/session.rs", "pattern": "compaction\\.enabled"}
+      ],
+      "note": "按上下文窗口比例计算压缩触发点；关闭时回落 legacy 预算 0.85 口径"
+    },
+    "context.compaction.auto": {
+      "status": "wired",
+      "ui": "",
+      "aliases": ["context.compaction.auto"],
+      "readpoints": [
+        {"file": "core/src/context/session.rs", "pattern": "compaction\\.auto"}
+      ],
+      "note": "false = 只提示不自动压缩（手动 context.compact 仍可用）"
+    },
+    "context.handoff.enabled": {
+      "status": "wired",
+      "ui": "",
+      "aliases": ["context.handoff.enabled"],
+      "readpoints": [
+        {"file": "core/src/context/handoff.rs", "pattern": "handoff\\.enabled"}
+      ],
+      "note": "交接包总开关；软阈值产包，硬上界才压缩"
+    },
+    "context.handoff.new_session_inject": {
+      "status": "wired",
+      "ui": "",
+      "aliases": ["context.handoff.new_session_inject"],
+      "readpoints": [
+        {"file": "core/src/context/handoff.rs", "pattern": "handoff\\.new_session_inject"}
+      ],
+      "note": "新会话首轮自动注入最近一份同项目交接包"
+    },
+    "memory.layers.sensory": {
+      "status": "wired",
+      "ui": "webui/src/components/chat/MemoryFloorsPopover.vue",
+      "aliases": ["memory.layers.switches.get", "memory.layers.switches.set"],
+      "readpoints": [
+        {"file": "core/src/gateway/chat.rs", "pattern": "ResolvedLayers::load\\(\\)\\.sensory"}
+      ],
+      "note": "感知层：锁定为必需上下文；真实读取点在 session_history_messages，关闭请求由 switches_set 显式拒绝"
+    },
+    "memory.layers.short_term": {
+      "status": "wired",
+      "ui": "webui/src/components/chat/MemoryFloorsPopover.vue",
+      "aliases": ["memory.layers.switches.get", "memory.layers.switches.set"],
+      "readpoints": [
+        {"file": "core/src/gateway/chat.rs", "pattern": "layers\\.short_term"}
+      ],
+      "note": "短期层：memory_stable_prefix 第二路，关闭时连 FTS 检索都不发起"
+    },
+    "memory.layers.long_term": {
+      "status": "wired",
+      "ui": "webui/src/components/chat/MemoryFloorsPopover.vue",
+      "aliases": ["memory.layers.switches.get", "memory.layers.switches.set"],
+      "readpoints": [
+        {"file": "core/src/gateway/chat.rs", "pattern": "layers\\.long_term"}
+      ],
+      "note": "长期层：memory_stable_prefix 向量召回，关闭时不检索不注入"
+    },
+    "memory.layers.recall": {
+      "status": "wired",
+      "ui": "webui/src/components/chat/MemoryFloorsPopover.vue",
+      "aliases": ["memory.layers.switches.get", "memory.layers.switches.set"],
+      "readpoints": [
+        {"file": "core/src/gateway/chat.rs", "pattern": "layers\\.recall"}
+      ],
+      "note": "召回层：四类持久记忆，关闭时不读 KB 不注入"
+    },
+    "memory.layers.cross_project": {
+      "status": "wired",
+      "ui": "webui/src/components/chat/MemoryFloorsPopover.vue",
+      "aliases": ["memory.layers.switches.get", "memory.layers.switches.set"],
+      "readpoints": [
+        {"file": "core/src/gateway/chat.rs", "pattern": "layers\\.cross_project"},
+        {"file": "core/src/gateway/chat.rs", "pattern": "if !layers\\.cross_project"}
+      ],
+      "note": "跨项目层：两条注入路径（stable prefix 与 merged hint）都必须过闸；后者是本次修掉的假开关"
+    },
+    "memory.layers.behavior": {
+      "status": "wired",
+      "ui": "webui/src/components/chat/MemoryFloorsPopover.vue",
+      "aliases": ["memory.layers.switches.get", "memory.layers.switches.set"],
+      "readpoints": [
+        {"file": "core/src/gateway/chat.rs", "pattern": "layers\\.behavior"},
+        {"file": "core/src/harness/meta.rs", "pattern": "ResolvedLayers::load\\(\\)\\.behavior"}
+      ],
+      "note": "行为层：提示注入与自进化信号抽取两条读取路径都必须过闸"
+    },
+    "memory.tiered_enabled": {
+      "status": "wired",
+      "ui": "webui/src/components/chat/MemoryFloorsPopover.vue",
+      "aliases": ["memory.layers.switches.get", "memory.layers.switches.set"],
+      "readpoints": [
+        {"file": "core/src/gateway/chat.rs", "pattern": "layers\\.tiered"}
+      ],
+      "note": "分层稀疏层（WebUI 楼层 id=tiered）；持久化字段是 memory.tiered_enabled"
+    },
+    "memory.layers.experience": {
+      "status": "wired",
+      "ui": "webui/src/components/chat/MemoryFloorsPopover.vue",
+      "aliases": ["memory.layers.switches.get", "memory.layers.switches.set"],
+      "readpoints": [
+        {"file": "core/src/gateway/chat.rs", "pattern": "layers\\.experience"}
+      ],
+      "note": "经验层：自进化台账，关闭时不查 experience.db 不注入"
+    },
+    "prompt.contract.enabled": {
+      "status": "wired",
+      "ui": "env MARGUERITE_FEATURE_PROMPT_CONTRACT（无 WebUI 控件）",
+      "aliases": ["MARGUERITE_FEATURE_PROMPT_CONTRACT"],
+      "readpoints": [
+        {"file": "core/src/gateway/chat.rs", "pattern": "MARGUERITE_FEATURE_PROMPT_CONTRACT"}
+      ],
+      "note": "M2 五段提示契约灰度开关；chat.rs 每回合真实读取，关闭时逐字节走 legacy"
+    },
+    "capability.sparse_activation.enabled": {
+      "status": "wired",
+      "ui": "env MARGUERITE_FEATURE_SPARSE_ACTIVATION（无 WebUI 控件，默认开启）",
+      "aliases": ["MARGUERITE_FEATURE_SPARSE_ACTIVATION"],
+      "readpoints": [
+        {"file": "core/src/agent/sparse_activation.rs", "pattern": "MARGUERITE_FEATURE_SPARSE_ACTIVATION"},
+        {"file": "core/src/agent/tool_schema.rs", "pattern": "sparse_activation::enabled\\(\\)"}
+      ],
+      "note": "稀疏技能/工具 top-k 路由；默认开启，0/false/off 才回退全量目录"
+    },
+    "prompt.contract.tailBudget": {
+      "status": "wired",
+      "ui": "env MARGUERITE_PROMPT_CONTRACT_TAIL_MAX_TOKENS*（无 WebUI 控件）",
+      "aliases": [
+        "MARGUERITE_PROMPT_CONTRACT_TAIL_MAX_TOKENS",
+        "MARGUERITE_PROMPT_CONTRACT_TAIL_MAX_TOKENS_PLAN",
+        "MARGUERITE_PROMPT_CONTRACT_TAIL_MAX_TOKENS_BLOOM",
+        "MARGUERITE_PROMPT_CONTRACT_TAIL_MAX_TOKENS_SINGLE"
+      ],
+      "readpoints": [
+        {"file": "core/src/gateway/chat.rs", "pattern": "MARGUERITE_PROMPT_CONTRACT_TAIL_MAX_TOKENS"},
+        {"file": "core/src/gateway/chat.rs", "pattern": "fn prompt_tail_budget"}
+      ],
+      "note": "动态切片尾部上限（按 plan/bloom/single 分档）；0/缺省 = 不限，只约束 volatile_tail，稳定四段不受影响"
+    },
+    "memory.dream.enabled": {
+      "status": "wired",
+      "ui": "webui/src/composables/setup/useMemoryLearningSettings.ts",
+      "aliases": ["memory.dream.enabled"],
+      "readpoints": [
+        {"file": "pyengine/src/opensquilla/gateway/boot.py", "pattern": "getattr\\(dream_cfg, \"enabled\""}
+      ],
+      "note": "Python dream 调度启用"
+    },
+    "memory.dream.auto_schedule": {
+      "status": "wired",
+      "ui": "webui/src/composables/setup/useMemoryLearningSettings.ts",
+      "aliases": ["memory.dream.auto_schedule"],
+      "readpoints": [
+        {"file": "pyengine/src/opensquilla/gateway/boot.py", "pattern": "getattr\\(dream_cfg, \"auto_schedule\""}
+      ],
+      "note": "Python dream cron 注册"
+    },
+    "squilla_router.self_learning.enabled": {
+      "status": "wired",
+      "ui": "webui/src/composables/setup/useMemoryLearningSettings.ts",
+      "aliases": ["squilla_router.self_learning.enabled"],
+      "readpoints": [
+        {"file": "pyengine/src/opensquilla/gateway/boot.py", "pattern": "getattr\\(sl_cfg, \"enabled\""}
+      ],
+      "note": "Python 自学习训练触发"
+    },
+    "guard.syntax": {
+      "status": "wired",
+      "ui": "config.yaml / config.patch.safe（无 WebUI 控件）",
+      "readpoints": [
+        {"file": "core/src/guard/mod.rs", "pattern": "if self\\.config\\.syntax"},
+        {"file": "core/src/chain/cli.rs", "pattern": "config\\.guard\\.clone\\(\\)"}
+      ],
+      "note": "语法护栏层；由 ChainExecutor 生产构造点注入"
+    },
+    "guard.semantic": {
+      "status": "wired",
+      "ui": "config.yaml / config.patch.safe（无 WebUI 控件）",
+      "readpoints": [
+        {"file": "core/src/guard/mod.rs", "pattern": "if self\\.config\\.semantic"},
+        {"file": "core/src/chain/cli.rs", "pattern": "config\\.guard\\.clone\\(\\)"}
+      ],
+      "note": "语义护栏层；由 ChainExecutor 生产构造点注入"
+    },
+    "guard.fact": {
+      "status": "wired",
+      "ui": "config.yaml / config.patch.safe（无 WebUI 控件）",
+      "readpoints": [
+        {"file": "core/src/guard/mod.rs", "pattern": "if self\\.config\\.fact"},
+        {"file": "core/src/chain/cli.rs", "pattern": "config\\.guard\\.clone\\(\\)"}
+      ],
+      "note": "事实护栏层；由 ChainExecutor 生产构造点注入"
+    },
+    "guard.contract": {
+      "status": "wired",
+      "ui": "config.yaml / config.patch.safe（无 WebUI 控件）",
+      "readpoints": [
+        {"file": "core/src/guard/mod.rs", "pattern": "if self\\.config\\.contract"},
+        {"file": "core/src/chain/cli.rs", "pattern": "config\\.guard\\.clone\\(\\)"}
+      ],
+      "note": "契约护栏层；由 ChainExecutor 生产构造点注入"
+    },
+    "bloom.parallel_enabled": {
+      "status": "wired",
+      "ui": "webui/src/composables/setup/useSetupEnsembleForm.ts",
+      "aliases": ["enabled"],
+      "readpoints": [
+        {"file": "core/src/gateway/chat.rs", "pattern": "config\\.bloom\\.parallel_enabled"}
+      ],
+      "note": "Rust 对话路径 Bloom 并行入口"
+    },
+    "bloom.selection_mode": {
+      "status": "wired",
+      "ui": "webui/src/composables/setup/useSetupEnsembleForm.ts",
+      "aliases": ["selectionMode"],
+      "readpoints": [
+        {"file": "pyengine/src/opensquilla/engine/runtime.py", "pattern": "getattr\\(ensemble_cfg, \"selection_mode\""}
+      ],
+      "note": "Python 侧车 llm_ensemble 选型；Rust 离线仅为镜像"
+    },
+    "bloom.all_failed_policy": {
+      "status": "wired",
+      "ui": "webui/src/composables/setup/useSetupEnsembleForm.ts",
+      "aliases": ["allFailedPolicy"],
+      "readpoints": [
+        {"file": "pyengine/src/opensquilla/provider/ensemble.py", "pattern": "self\\.all_failed_policy == \"fallback_single\""}
+      ],
+      "note": "Python 侧车全员失败策略；Rust 离线仅为镜像"
+    },
+    "bloom.candidates": {
+      "status": "wired",
+      "ui": "webui/src/composables/setup/useSetupEnsembleForm.ts",
+      "aliases": ["candidates"],
+      "readpoints": [
+        {"file": "pyengine/src/opensquilla/engine/runtime.py", "pattern": "getattr\\(ensemble_cfg, \"candidates\""}
+      ],
+      "note": "Python 侧车候选阵容；Rust 离线仅为镜像"
+    },
+    "plan.auto_decompose": {
+      "status": "wired",
+      "ui": "webui/src/components/settings/SettingsPlanPanel.vue",
+      "aliases": ["plan.auto_decompose"],
+      "readpoints": [
+        {"file": "core/src/plan/runner.rs", "pattern": "config\\.plan\\.auto_decompose"}
+      ],
+      "note": "复杂任务自动拆解闸门"
+    },
+    "plan.require_approval": {
+      "status": "wired",
+      "ui": "webui/src/components/settings/SettingsPlanPanel.vue",
+      "aliases": ["plan.require_approval"],
+      "readpoints": [
+        {"file": "core/src/plan/runner.rs", "pattern": "config\\.plan\\.require_approval"}
+      ],
+      "note": "计划执行前硬审批闸门"
+    },
+    "squilla_router.cross_provider_tiers": {
+      "status": "wired",
+      "ui": "webui/src/composables/setup/useSetupRouterForm.ts",
+      "aliases": ["crossProviderTiers"],
+      "readpoints": [
+        {"file": "pyengine/src/opensquilla/engine/selector_override.py", "pattern": "getattr\\(router_cfg, \"cross_provider_tiers\""}
+      ],
+      "note": "Python 侧车跨供应商分层；由 onboarding.router.configure 写入"
+    },
+    "squilla_router.visual_mode": {
+      "status": "ui_only",
+      "ui": "webui/src/composables/setup/useSetupRouterForm.ts",
+      "aliases": ["squilla_router.visual_mode"],
+      "readpoints": [
+        {"file": "webui/src/composables/setup/useSetupRouterForm.ts", "pattern": "normalizeRouterVisualMode\\(router\\.visual_mode\\)"}
+      ],
+      "note": "纯展示偏好：由设置页自读，无后端行为"
+    },
+    "model_routing.cross_provider_tiers": {
+      "status": "mirror",
+      "note": "Rust 离线镜像；在线由 squilla_router.cross_provider_tiers 真消费"
+    },
+    "team.debate.enabled": {
+      "status": "wired",
+      "ui": "env MARGUERITE_TEAM_DEBATE（无 WebUI 控件）",
+      "aliases": ["MARGUERITE_TEAM_DEBATE"],
+      "readpoints": [
+        {"file": "core/src/team/debate.rs", "pattern": "MARGUERITE_TEAM_DEBATE"}
+      ],
+      "note": "P1-02 编队辩论独立开关；默认关闭，关闭时零额外模型调用；开启后受轮数/token/时限三重硬上界"
+    }
+  },
+  "deleted_symbols": [
+    {"name": "MARGUERITE_FEATURE_COMPACTION_POLICY", "scope": "repo_source", "reason": "compaction_policy 无生产接线，2026-11-02 删除假开关"},
+    {"name": "MARGUERITE_FEATURE_TEMPORAL_FACTS", "scope": "repo_source", "reason": "temporal 无生产接线，2026-11-02 删除假开关"},
+    {"name": "MARGUERITE_FEATURE_L1_L2_PROJECTION", "scope": "repo_source", "reason": "projection 无生产接线，2026-11-02 删除假开关"},
+    {"name": "MARGUERITE_FEATURE_CAPABILITY_MATRIX_ROUTER", "scope": "repo_source", "reason": "capability_matrix 无生产接线，2026-11-02 删除假开关"},
+    {"name": "MARGUERITE_FEATURE_PROMPT_CACHE_AUDIT", "scope": "repo_source", "reason": "prompt_cache_audit 无生产接线，2026-11-02 删除假开关"},
+    {"name": "MARGUERITE_FEATURE_SKILL_INVOCATION_POLICY", "scope": "repo_source", "reason": "invocation_policy 无生产接线，2026-11-02 删除假开关"},
+    {"name": "parse_flag", "scope": "core/src/context/compaction_policy.rs", "reason": "开关解析函数已删；任何测试再引用都会让 lib 测试悬空"},
+    {"name": "parse_flag", "scope": "core/src/memory/temporal.rs", "reason": "过期测试已删：原 L499-L511 只测已删除的开关解析"},
+    {"name": "parse_flag", "scope": "core/src/memory/projection.rs", "reason": "过期测试已删：原 L583-L594 只测已删除的开关解析"},
+    {"name": "parse_flag", "scope": "core/src/model/capability_matrix.rs", "reason": "过期测试已删：原 L1362-L1370 只测已删除的开关解析"},
+    {"name": "parse_flag", "scope": "core/src/model/prompt_contract.rs", "reason": "过期测试已删：原 L1455-L1463 只测已删除的开关解析"},
+    {"name": "parse_flag", "scope": "core/src/model/prompt_cache_audit.rs", "reason": "过期测试已删：只测已删除的开关解析"},
+    {"name": "parse_flag", "scope": "core/src/skills/invocation_policy.rs", "reason": "过期测试已删：只测已删除的开关解析"},
+    {"name": "FEATURE_ENV", "scope": "core/src/context/compaction_policy.rs", "reason": "模块无开关，常量已删"},
+    {"name": "FEATURE_ENV", "scope": "core/src/memory/temporal.rs", "reason": "模块无开关，常量已删"},
+    {"name": "FEATURE_ENV", "scope": "core/src/memory/projection.rs", "reason": "模块无开关，常量已删"},
+    {"name": "FEATURE_ENV", "scope": "core/src/model/capability_matrix.rs", "reason": "模块无开关，常量已删"},
+    {"name": "FEATURE_ENV", "scope": "core/src/model/prompt_cache_audit.rs", "reason": "模块无开关，常量已删"},
+    {"name": "FEATURE_ENV", "scope": "core/src/skills/invocation_policy.rs", "reason": "模块无开关，常量已删"},
+    {"name": "cadence_ms", "scope": "core", "reason": "DreamConfig 字段已删除；旧 config.yaml 键由 serde 忽略"},
+    {"name": "fixed_model", "scope": "core", "reason": "ModelRoutingConfig 字段已删除；固定模型 UI 改走 llm.model"},
+    {"name": "fixedModel", "scope": "core", "reason": "ModelRoutingConfig 的 camelCase 读写面已删除"}
+  ]
+}

@@ -52,7 +52,7 @@
               <span class="doctor-chip">{{ impactLabel(impactValue(finding)) }}</span>
               <span class="doctor-chip doctor-chip--surface">{{ finding.surface || t('sessions.overview.impact.reference') }}</span>
               <span v-if="findingBadges(finding)" class="doctor-chip" :class="findingBadgeClass(finding)">{{ findingBadgeText(finding) }}</span>
-              <button v-if="findingSettingsLink(finding)" type="button" class="doctor-link" @click="openFindingSettings(finding)">{{ t('sessions.overview.openSettings') }}</button>
+              <button v-if="findingSettingsLink(finding)" type="button" class="doctor-link" @click="openFindingSettings(finding)">{{ finding.id === 'tool_ledger' ? t('sessions.overview.viewLedgerEntries') : t('sessions.overview.openSettings') }}</button>
             </div>
             <div class="doctor-finding__title">{{ finding.title || finding.id || t('sessions.overview.findingFallback', { n: fIdx + 1 }) }}</div>
             <div v-if="finding.detail" class="doctor-finding__detail">{{ finding.detail }}</div>
@@ -299,9 +299,9 @@ onMounted(() => void load(false))
 .doctor-finding { background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--sp-4); color: var(--text); }
 .doctor-finding.is-error { border-inline-start: 3px solid var(--danger); }.doctor-finding.is-warn { border-inline-start: 3px solid var(--warn); }.doctor-finding.is-info { border-inline-start: 3px solid var(--accent); }.doctor-finding.is-ok { border-inline-start: 3px solid var(--ok); }
 .doctor-finding__meta { align-items: center; color: var(--text-dim); display: flex; flex-wrap: wrap; gap: 6px; }
-.doctor-chip { border: 1px solid var(--border); border-radius: var(--radius-full); color: var(--text-muted); display: inline-flex; font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; padding: 2px 8px; text-transform: uppercase; }
+.doctor-chip { border: 1px solid var(--border); border-radius: var(--radius-full); color: var(--text-muted); display: inline-flex; font-size: var(--fs-2xs); font-weight: 700; letter-spacing: 0.08em; padding: 2px 8px; text-transform: uppercase; }
 .doctor-chip--surface { color: var(--text-dim); }.doctor-chip--diagnostic { color: var(--warn); }.doctor-chip--repair { color: var(--accent); }.doctor-chip--config { color: var(--danger); }
-.doctor-link { background: none; border: none; color: var(--accent); cursor: pointer; font: inherit; letter-spacing: 0.08em; padding: 2px 0; font-size: 10.5px; font-weight: 700; text-transform: uppercase; }
+.doctor-link { background: none; border: none; color: var(--accent); cursor: pointer; font: inherit; letter-spacing: 0.08em; padding: 2px 0; font-size: var(--fs-2xs); font-weight: 700; text-transform: uppercase; }
 .doctor-link:hover { color: var(--accent-hover); }
 .doctor-finding__title { font-size: var(--fs-lg); font-weight: 700; letter-spacing: 0; margin-top: var(--sp-2); min-width: 0; overflow-wrap: anywhere; }
 .doctor-finding__detail { color: var(--text-muted); line-height: 1.5; margin-top: 4px; min-width: 0; overflow-wrap: anywhere; }
@@ -311,7 +311,7 @@ onMounted(() => void load(false))
 .doctor-finding__more > summary::before { content: "\25B8"; display: inline-block; margin-right: 5px; transition: transform var(--dur-fast); }
 .doctor-finding__more[open] > summary::before { transform: rotate(90deg); }
 .doctor-evidence { column-gap: var(--sp-4); display: flex; flex-wrap: wrap; margin-top: var(--sp-2); min-width: 0; overflow-wrap: anywhere; row-gap: 4px; }
-.doctor-evidence span { color: var(--text-muted); display: inline-flex; font-family: var(--font-mono); font-size: 11px; gap: 6px; line-height: 1.5; max-width: 100%; min-width: 0; overflow-wrap: anywhere; }
+.doctor-evidence span { color: var(--text-muted); display: inline-flex; font-family: var(--font-mono); font-size: var(--fs-2xs); gap: 6px; line-height: 1.5; max-width: 100%; min-width: 0; overflow-wrap: anywhere; }
 .doctor-evidence span b { color: var(--text-dim); font-family: inherit; font-weight: 700; }
-@media (max-width: 720px) { .doctor-settings__header { flex-direction: column; }.doctor-controls { align-items: flex-start; } }
+@media (max-width: 767.98px) { .doctor-settings__header { flex-direction: column; }.doctor-controls { align-items: flex-start; } }
 </style>

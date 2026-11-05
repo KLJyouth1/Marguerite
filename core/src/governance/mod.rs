@@ -4,13 +4,24 @@
 //! 先经宪法裁决，所有重大决策写入防篡改（sha256 链式）决策台账。
 //!
 //! 设计原则：纯逻辑、零外部依赖、可离线裁决；宪法与决策台账均可独立单元测试。
+//!
+//! 另有主智能体可靠性引擎（[`reliability_engine`]）：任务完成契约 + 场景策略矩阵 +
+//! 降级阶梯 + 质量指标。它默认关闭（`MARGUERITE_RELIABILITY_ENGINE`），不接管现有编排回路。
 
 pub mod brief;
 pub mod completion_gate;
 pub mod constitution;
-pub mod decompose;
 pub mod decisions;
+pub mod decompose;
+pub mod degradation_ladder;
+pub mod independent_review;
+pub mod persona_charter;
+pub mod quality_metrics;
+pub mod reliability_engine;
 pub mod review;
+pub mod scenario_policy;
+pub mod settlement;
+pub mod task_contract;
 pub mod verifier;
 pub mod wish;
 
@@ -28,6 +39,35 @@ pub use constitution::{Constitution, Rule, RuleKind, RuleSeverity, Violation};
 pub use decisions::{DecisionLog, DecisionOutcome, DecisionRecord};
 pub use review::{AutoReview, ReviewIssue, ReviewSeverity, ReviewVerdict};
 pub use verifier::{OsShellRunner, Verdict, Verifier, VerifyRun, VerifyRunner, VerifySpec};
+pub use degradation_ladder::{
+    AttemptGuidance, DegradationLadder, DowngradeRecord, FallbackPackage, LadderError, LadderLevel,
+    MAX_SAME_STRATEGY_ATTEMPTS,
+};
+pub use independent_review::{
+    replay_artifacts, run_with_timeout as run_review_with_timeout, settle_with_review,
+    ReviewArtifact, ReviewOutcome, ReviewPacket,
+};
+pub use persona_charter::{
+    CharterAction, CharterDecision, CharterError, CharterItem, CharterSource, DecisionRule,
+    LanguageRule, MasterCharter, CHARTER_RELATIVE_PATH,
+};
+pub use quality_metrics::{CostMetrics, QualityMetrics, QUALITY_METRICS_KIND};
+pub use reliability_engine::{
+    enabled_from_env, flag_enabled, ReliabilityEngine, TaskOutcome, TaskSession,
+    RELIABILITY_ENGINE_ENV,
+};
+pub use scenario_policy::{
+    Condition, PolicyCoverage, PolicyError, ScenarioAction, ScenarioDecision, ScenarioPolicy,
+    ScenarioRule, TaskType,
+};
+pub use settlement::{
+    query as query_events, record as record_event, settle_turn, TerminalContradictionReason,
+    TerminalSettlement, VerifiedTerminal, TURN_ARTIFACT_CRITERION,
+};
+pub use task_contract::{
+    AcceptanceCriterion, CompletionAssessment, CompletionInput, ContractError, CriterionAssessment,
+    EvidenceKind, EvidenceMethod, EvidenceOrigin, EvidenceRecord, Gap, TaskContract, TaskStatus,
+};
 
 use std::fmt;
 

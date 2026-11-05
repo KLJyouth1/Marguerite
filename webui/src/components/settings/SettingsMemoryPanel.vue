@@ -1670,7 +1670,7 @@ onUnmounted(() => {
 }
 
 .memory-import__spinner {
-  animation: memory-import-spin 0.8s linear infinite;
+  animation: memory-import-spin var(--dur-ambient-800) linear infinite;
   border: 2px solid currentColor;
   border-radius: 50%;
   border-top-color: transparent;
@@ -1847,7 +1847,7 @@ onUnmounted(() => {
 .memory-import__diff {
   background: var(--bg);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   line-height: 1.6;
   overflow-x: auto;
   padding: var(--sp-2) 0;
@@ -1902,7 +1902,7 @@ onUnmounted(() => {
 .memory-import__diff-marker {
   color: var(--text-dim);
   font-family: var(--font-sans);
-  font-size: 0.7rem;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   min-width: 4.75rem;
   padding-right: var(--sp-2);
@@ -2097,7 +2097,7 @@ onUnmounted(() => {
   }
 
   .memory-import__spinner {
-    animation-duration: 1.6s; /* motion-allow: spinner cadence under reduced motion */
+    animation-duration: var(--dur-ambient-1600); /* motion-allow: spinner cadence under reduced motion */
   }
 }
 </style>

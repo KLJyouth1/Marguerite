@@ -11,25 +11,30 @@ describe('getWorkNavigationSection', () => {
     // v11 导航锐减：主 rail 保留核心工作流；Gap4 起 /task（交付流水线工作台）晋升为
     // 一等 Work 目的地（navOrder 35，紧邻 /skills），evolve/plugins 归 Work 折叠组，
     // 扑克/游戏/桌宠/壁纸等娱乐功能全部隔离到 Extras 扩展组。
-    // v3 岛屿工作空间：/island（navOrder 37）作为 /task 的可视化孪生视图进入主 rail ——
-    // 两者回答同一个问题（「任务现在怎么在跑」），只是呈现方式不同（流水线 vs 3D 岛屿）。
+    // 2026-11-02 A6：/sessions 以「任务记录」进入主 rail（navOrder 12），不再藏在
+    // 折叠「工作」组里；/island 从主 rail 移入「实验」折叠组（可选观察视角）。
     expect(getWorkNavigationSection().map((item) => item.path)).toEqual([
+      '/sessions',
       '/task',
-      '/island',
       // 「我的文件」（产物中心，navOrder 38）：跨会话聚合产物，与 /task 互补。
       '/artifacts',
+      // 代码审查报告（navOrder 39）：`review.diff` 的唯一前端入口，与产物中心相邻
+      // （二者都在回答「这次改动产出了/改了什么」）。
+      '/review',
+      // 小程序工程生成器（navOrder 40）：`miniapp.scaffold/diagnose/fix` 的页面入口。
+      '/miniapp',
       '/skills',
       '/cron',
       '/usage',
     ])
   })
 
-  it('excludes Chat, the task ledger, and advanced Agent administration', () => {
+  it('excludes Chat, the draft alias, and advanced Agent administration', () => {
     const paths = getWorkNavigationSection().map((item) => item.path)
     expect(paths).not.toContain('/chat')
-    // Sessions stays routed for deep links and the Not Found fallback, but
-    // "New task" leads the sidebar and the recents list covers session access.
-    expect(paths).not.toContain('/sessions')
+    expect(paths).not.toContain('/chat/new')
+    // 任务记录是主 rail 的一等目的地（A6 收口），不再是隐藏深链。
+    expect(paths).toContain('/sessions')
     expect(paths).not.toContain('/agents')
   })
 
@@ -113,11 +118,14 @@ describe('getGroupedNavigation (Task #6 collapsible groups)', () => {
     }
     // Operate also surfaces the standalone tools manager.
     expect(byId.Operate).toContain('/tools')
-    // Extras isolates entertainment features away from the working rail.
-    expect(byId.Extras).toEqual(expect.arrayContaining(['/poker', '/games', '/pet', '/wallpaper']))
+    // Extras isolates entertainment/experimental features away from the working rail.
+    expect(byId.Extras).toEqual(expect.arrayContaining(['/poker', '/games', '/pet', '/wallpaper', '/island']))
     // No duplicate paths across groups (dedup by canonical route).
     const all = groups.flatMap((g) => g.items.map((i) => i.path))
     expect(new Set(all).size).toBe(all.length)
+    // The draft alias and the task ledger are not grouped rows any more.
+    expect(all).not.toContain('/chat/new')
+    expect(all).not.toContain('/sessions')
     // Primary rail items stay out of the groups.
     for (const primary of ['/skills', '/cron', '/usage']) {
       for (const paths of Object.values(byId)) {

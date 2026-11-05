@@ -129,10 +129,19 @@ impl Strategy {
                 let mut scored: Vec<(f64, usize)> = docs
                     .iter()
                     .enumerate()
-                    .map(|(i, d)| (LocalEmbedding::cosine(&qv, &LocalEmbedding::embed(&d.text)), i))
+                    .map(|(i, d)| {
+                        (
+                            LocalEmbedding::cosine(&qv, &LocalEmbedding::embed(&d.text)),
+                            i,
+                        )
+                    })
                     .filter(|(cosine, _)| *cosine >= WEAK_EVIDENCE)
                     .collect();
-                scored.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal).then(a.1.cmp(&b.1)));
+                scored.sort_by(|a, b| {
+                    b.0.partial_cmp(&a.0)
+                        .unwrap_or(std::cmp::Ordering::Equal)
+                        .then(a.1.cmp(&b.1))
+                });
                 scored.into_iter().take(TOP_K).map(|(_, i)| i).collect()
             }
             Strategy::Substr => {
@@ -183,7 +192,11 @@ fn bucket_of(family: &Family, kind: &str) -> Bucket {
         "en"
     };
     // paraphrase2 是第二份改述，与 paraphrase 同类，合并统计（分母太小会让单条查询左右结果）。
-    let kind = if kind.starts_with("paraphrase") { "paraphrase" } else { "lexical" };
+    let kind = if kind.starts_with("paraphrase") {
+        "paraphrase"
+    } else {
+        "lexical"
+    };
     Bucket { lang, kind }
 }
 
@@ -305,11 +318,210 @@ fn build_library(fixture: &Fixture) -> (Vec<Doc>, TieredMemory) {
     let mut m = TieredMemory::new();
     for (fi, fam) in fixture.families.iter().enumerate() {
         for text in &fam.corpus {
-            docs.push(Doc { family: fi, text: text.clone() });
+            docs.push(Doc {
+                family: fi,
+                text: text.clone(),
+            });
             m.insert(MemoryTierVariant::LongTerm, text.clone(), fi.to_string());
         }
     }
     (docs, m)
+}
+
+#[derive(Clone)]
+struct RankedCandidate {
+    doc: usize,
+    rank: f64,
+    overlap: usize,
+    cosine: f64,
+}
+
+fn ranked_candidates(query: &str, docs: &[Doc]) -> Vec<RankedCandidate> {
+    let qw = content_words(query);
+    let qv = LocalEmbedding::embed(query);
+    let mut ranked: Vec<RankedCandidate> = docs
+        .iter()
+        .enumerate()
+        .map(|(doc, d)| {
+            let cosine = LocalEmbedding::cosine(&qv, &LocalEmbedding::embed(&d.text));
+            let overlap = shared_content_words(&qw, &content_words(&d.text));
+            RankedCandidate {
+                doc,
+                rank: scoring::fuse(overlap, scoring::coverage(qw.len(), overlap), cosine),
+                overlap,
+                cosine,
+            }
+        })
+        .collect();
+    ranked.sort_by(|a, b| {
+        scoring::lexical_first(a.overlap, a.rank, b.overlap, b.rank)
+            .then(b.cosine.total_cmp(&a.cosine))
+            .then(a.doc.cmp(&b.doc))
+    });
+    ranked
+}
+
+fn relative_cutoff(ranked: &[RankedCandidate]) -> Option<f64> {
+    let scores: Vec<f64> = ranked.iter().map(|c| c.rank).collect();
+    scoring::cutoff(&scores)
+}
+
+fn ratio_cut(mut ranked: Vec<RankedCandidate>) -> Vec<usize> {
+    let best = ranked.first().map(|c| c.rank).unwrap_or(0.0);
+    ranked.retain(|c| best > 0.0 && c.rank >= best * 0.60);
+    ranked.into_iter().take(TOP_K).map(|c| c.doc).collect()
+}
+
+fn quantile_cut(mut ranked: Vec<RankedCandidate>) -> Vec<usize> {
+    let cutoff = relative_cutoff(&ranked);
+    ranked.retain(|c| cutoff.is_some_and(|line| c.rank >= line));
+    ranked.into_iter().take(TOP_K).map(|c| c.doc).collect()
+}
+
+fn quantile_cut_at(mut ranked: Vec<RankedCandidate>, percentile: usize) -> Vec<usize> {
+    let mut scores: Vec<f64> = ranked.iter().map(|c| c.rank).filter(|r| *r > 0.0).collect();
+    scores.sort_by(f64::total_cmp);
+    let cutoff = if scores.is_empty() {
+        None
+    } else {
+        let rank = (scores.len() * percentile).div_ceil(100).saturating_sub(1);
+        scores.get(rank).copied()
+    };
+    ranked.retain(|c| cutoff.is_some_and(|line| c.rank >= line));
+    ranked.into_iter().take(TOP_K).map(|c| c.doc).collect()
+}
+
+#[derive(Copy, Clone, Default)]
+struct CutMetric {
+    queries: usize,
+    hits: usize,
+    true_positives: usize,
+    relevant: usize,
+    precision_sum: f64,
+    scored: usize,
+}
+
+impl CutMetric {
+    fn add(&mut self, ids: &[usize], docs: &[Doc], family: usize, relevant: usize) {
+        self.queries += 1;
+        let tp = ids.iter().filter(|i| docs[**i].family == family).count();
+        self.hits += usize::from(tp > 0);
+        self.true_positives += tp;
+        self.relevant += relevant;
+        if !ids.is_empty() {
+            self.precision_sum += tp as f64 / ids.len() as f64;
+            self.scored += 1;
+        }
+    }
+
+    fn precision(self) -> f64 {
+        self.precision_sum / self.scored.max(1) as f64
+    }
+
+    fn hit_rate(self) -> f64 {
+        self.hits as f64 / self.queries.max(1) as f64
+    }
+
+    fn recall(self) -> f64 {
+        self.true_positives as f64 / self.relevant.max(1) as f64
+    }
+}
+
+/// D1 的同库同查询对照：生产通路必须逐查询等于 P25，而非只改注释或探针。
+#[test]
+fn d1_quantile_cutoff_measurement_matches_production() {
+    let fixture = load_fixture();
+    let (docs, base) = build_library(&fixture);
+    let mut metrics: std::collections::BTreeMap<Bucket, [CutMetric; 2]> =
+        std::collections::BTreeMap::new();
+    let mut mismatches = Vec::new();
+    let mut sweep: std::collections::BTreeMap<usize, CutMetric> = std::collections::BTreeMap::new();
+    for (family, fam) in fixture.families.iter().enumerate() {
+        for query in &fam.queries {
+            let ranked = ranked_candidates(&query.text, &docs);
+            let ratio = ratio_cut(ranked.clone());
+            let quantile = quantile_cut(ranked.clone());
+            let production = Strategy::Tiered.retrieve(&query.text, &docs, &base);
+            if production != quantile {
+                mismatches.push(format!("{} / {}", fam.id, query.text));
+            }
+            let relevant = TOP_K.min(fam.corpus.len());
+            let bucket = bucket_of(fam, &query.kind);
+            let row = metrics.entry(bucket).or_default();
+            row[0].add(&ratio, &docs, family, relevant);
+            row[1].add(&quantile, &docs, family, relevant);
+            for percentile in [20, 25, 30, 33, 35, 40, 50, 60] {
+                let ids = quantile_cut_at(ranked.clone(), percentile);
+                sweep
+                    .entry(percentile)
+                    .or_default()
+                    .add(&ids, &docs, family, relevant);
+            }
+        }
+    }
+    for (bucket, row) in metrics {
+        eprintln!(
+            "D1_CUTOFF bucket={} ratio_hit@5={:.1}% ratio_recall@5={:.1}% quantile_hit@5={:.1}% quantile_recall@5={:.1}%",
+            bucket.label(),
+            row[0].hit_rate() * 100.0,
+            row[0].recall() * 100.0,
+            row[1].hit_rate() * 100.0,
+            row[1].recall() * 100.0,
+        );
+    }
+    for (percentile, metric) in sweep {
+        eprintln!(
+            "D1_SWEEP q={percentile} hit@5={:.1}% recall@5={:.1}% precision={:.3}",
+            metric.hit_rate() * 100.0,
+            metric.recall() * 100.0,
+            metric.precision(),
+        );
+    }
+    assert!(mismatches.is_empty(), "生产截断不是 P25：{mismatches:?}");
+}
+
+/// 真实语料分布：直接读取随仓库发布的中文 README，不把构造夹具称为线上数据。
+#[test]
+fn d1_real_readme_score_distribution() {
+    let docs: Vec<Doc> = include_str!("../../../README.zh-Hans.md")
+        .split("\n\n")
+        .map(str::trim)
+        .filter(|p| p.chars().count() >= 40)
+        .map(|text| Doc {
+            family: usize::from(text.contains("没有新鲜验证证据")),
+            text: text.to_string(),
+        })
+        .collect();
+    assert!(docs.iter().any(|d| d.family == 1), "真实目标段必须存在");
+    let query = "新鲜验证证据 完成 门禁";
+    let ranked = ranked_candidates(query, &docs);
+    let positive: Vec<f64> = ranked.iter().map(|c| c.rank).filter(|r| *r > 0.0).collect();
+    let cutoff = relative_cutoff(&ranked).expect("真实语料必须产生正证据分布");
+    let ratio = ratio_cut(ranked.clone());
+    let quantile_ids = quantile_cut(ranked.clone());
+    let recall = |ids: &[usize]| ids.iter().filter(|i| docs[**i].family == 1).count();
+    eprintln!(
+        "D1_REAL corpus={} candidates={} positive={} min={:.4} p50={:.4} p60={:.4} p90={:.4} max={:.4} cutoff={:.4}",
+        docs.len(),
+        ranked.len(),
+        positive.len(),
+        quantile(&positive, 0, 1),
+        quantile(&positive, 1, 2),
+        quantile(&positive, 3, 5),
+        quantile(&positive, 9, 10),
+        positive.iter().copied().fold(0.0_f64, f64::max),
+        cutoff,
+    );
+    eprintln!(
+        "D1_REAL_CUTOFF ratio_kept={} ratio_hit={} ratio_recall={} quantile_kept={} quantile_hit={} quantile_recall={}",
+        ratio.len(),
+        usize::from(recall(&ratio) > 0),
+        recall(&ratio),
+        quantile_ids.len(),
+        usize::from(recall(&quantile_ids) > 0),
+        recall(&quantile_ids),
+    );
+    assert!(recall(&quantile_ids) > 0, "P25 不得把真实目标段截掉");
 }
 
 fn measure(fixture: &Fixture) -> Report {
@@ -357,7 +569,10 @@ fn measure(fixture: &Fixture) -> Report {
         }
         totals.push((strategy.label(), total));
     }
-    Report { cells, total: totals }
+    Report {
+        cells,
+        total: totals,
+    }
 }
 
 // ───────────────────────────── 自证 ─────────────────────────────
@@ -370,9 +585,17 @@ fn hard_paraphrases_share_no_content_words_with_their_own_corpus() {
     let mut checked = 0usize;
     let mut overlaps: Vec<usize> = Vec::new();
     for fam in fixture.families.iter().filter(|f| f.hard) {
-        for q in fam.queries.iter().filter(|q| q.kind.starts_with("paraphrase")) {
+        for q in fam
+            .queries
+            .iter()
+            .filter(|q| q.kind.starts_with("paraphrase"))
+        {
             let qw = content_words(&q.text);
-            assert!(!qw.is_empty(), "改述 {:?} 一个实词都没有，夹具本身没意义", q.text);
+            assert!(
+                !qw.is_empty(),
+                "改述 {:?} 一个实词都没有，夹具本身没意义",
+                q.text
+            );
             for line in &fam.corpus {
                 let o = shared_content_words(&qw, &content_words(line));
                 overlaps.push(o);
@@ -411,7 +634,10 @@ fn no_query_is_also_in_the_corpus() {
             }
         }
     }
-    assert!(offenders.is_empty(), "以下查询与语料完全相同：{offenders:?}");
+    assert!(
+        offenders.is_empty(),
+        "以下查询与语料完全相同：{offenders:?}"
+    );
 }
 
 /// 每条 `lexical` 查询必须至少与同族一条语料共享实词 —— 否则该档无从命中，指标是假的。
@@ -433,7 +659,10 @@ fn every_lexical_query_overlaps_its_own_family() {
             }
         }
     }
-    assert!(offenders.is_empty(), "lexical 查询与同族零重合（档位失去意义）：{offenders:?}");
+    assert!(
+        offenders.is_empty(),
+        "lexical 查询与同族零重合（档位失去意义）：{offenders:?}"
+    );
 }
 
 /// 长时池与 flyhash 索引必须一致：检索已不再依赖它，但观测面与 P1 的去重都要靠它。
@@ -530,18 +759,41 @@ fn tiered_misses_vs_loose(fixture: &Fixture) -> Vec<String> {
                     .map(|(i, d)| {
                         let cosine = LocalEmbedding::cosine(&qv, &LocalEmbedding::embed(&d.text));
                         let overlap = shared_content_words(&qw, &content_words(&d.text));
-                        (super::scoring::fuse(overlap, scoring::coverage(qw.len(), overlap), cosine), i, overlap, cosine)
+                        (
+                            super::scoring::fuse(
+                                overlap,
+                                scoring::coverage(qw.len(), overlap),
+                                cosine,
+                            ),
+                            i,
+                            overlap,
+                            cosine,
+                        )
                     })
                     .collect();
                 ranked.sort_by(|a, b| {
-                    scoring::lexical_first(a.2, a.0, b.2, b.0).then(a.1.cmp(&b.1))
+                    scoring::lexical_first(a.2, a.0, b.2, b.0)
+                        .then(b.3.total_cmp(&a.3))
+                        .then(a.1.cmp(&b.1))
                 });
-                let cutoff = super::scoring::cutoff(ranked.first().map(|r| r.0).unwrap_or(0.0));
-                let worst_kept = ranked.iter().filter(|r| r.0 >= cutoff).count();
+                let scores: Vec<f64> = ranked.iter().map(|r| r.0).collect();
+                let cutoff = super::scoring::cutoff(&scores);
+                let worst_kept = ranked
+                    .iter()
+                    .filter(|r| super::scoring::keeps(cutoff, r.0))
+                    .count();
                 let target = ranked
                     .iter()
                     .position(|r| docs[r.1].family == fi)
-                    .map(|p| format!("目标族位次={} rank={:.3} overlap={} cosine={:.3}", p + 1, ranked[p].0, ranked[p].2, ranked[p].3))
+                    .map(|p| {
+                        format!(
+                            "目标族位次={} rank={:.3} overlap={} cosine={:.3}",
+                            p + 1,
+                            ranked[p].0,
+                            ranked[p].2,
+                            ranked[p].3
+                        )
+                    })
                     .unwrap_or_else(|| "目标族不在排序里".to_string());
                 let winners = ranked
                     .iter()
@@ -554,7 +806,7 @@ fn tiered_misses_vs_loose(fixture: &Fixture) -> Vec<String> {
                     fam.id,
                     q.kind,
                     truncate(&q.text, 60),
-                    cutoff,
+                    cutoff.unwrap_or(0.0),
                     worst_kept,
                     winners,
                     target
@@ -1049,8 +1301,8 @@ impl FtsStore {
     fn with_corpus(docs: &[Doc]) -> Self {
         let dir = std::env::temp_dir().join(format!("mgt-fts-probe-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).expect("临时目录必须能建");
-        let mut mem = ShortTermMemory::new(&dir.join("short_term.db"))
-            .with_max_sessions(docs.len() + 16);
+        let mut mem =
+            ShortTermMemory::new(&dir.join("short_term.db")).with_max_sessions(docs.len() + 16);
         mem.init().expect("FTS 夹具库初始化失败");
         for (i, d) in docs.iter().enumerate() {
             mem.store_session(&i.to_string(), &d.text, &[])
@@ -1068,7 +1320,11 @@ impl FtsStore {
             .search_match(expression, TOP_K)
             .expect("检索失败")
             .into_iter()
-            .map(|s| s.session_id.parse::<usize>().expect("session_id 就是 doc 下标"))
+            .map(|s| {
+                s.session_id
+                    .parse::<usize>()
+                    .expect("session_id 就是 doc 下标")
+            })
             .collect()
     }
 }

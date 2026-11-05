@@ -53,6 +53,9 @@ log = structlog.get_logger(__name__)
 # across adapters.
 CAPABILITY_TIER = "YELLOW-experimental"
 
+# Sends `msg_type=0` with the text untouched, so Markdown markers arrive literal.
+OUTBOUND_TEXT_RENDERING = "verbatim"
+
 # QQ official bot is a DM/group channel — the permission matrix denies
 # admin-only.
 DM_SAFETY_TIERS: tuple[str, ...] = ("safe", "confirm")

@@ -84,6 +84,10 @@ _FEISHU_INBOUND_RESOURCE_DEFAULTS: dict[str, tuple[str, str, str, tuple[str, ...
 # Channel-contract constants pinned by the adapter audit.
 CAPABILITY_TIER = "YELLOW-experimental"
 
+# `_normalize_outbound_text` strips heading/bold/inline-code markers, drops code
+# fences, and rewrites links — the formatting is eaten rather than displayed.
+OUTBOUND_TEXT_RENDERING = "rewritten"
+
 # Feishu is a DM/group channel; the permission matrix denies admin-only tools.
 DM_SAFETY_TIERS: tuple[str, ...] = ("safe", "confirm")
 

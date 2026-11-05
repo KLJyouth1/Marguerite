@@ -117,19 +117,19 @@ const targetRow = computed(() => {
   min-width: 0;
 }
 .escalation-card__eyebrow {
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--text-dim);
 }
 .escalation-card__title {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--fs-md);
   font-weight: 600;
   color: var(--text);
 }
 .escalation-card__severity {
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   padding: 2px 8px;
   border-radius: var(--radius-pill);
   border: 1px solid transparent;
@@ -152,7 +152,7 @@ const targetRow = computed(() => {
 .escalation-card__context-row {
   display: flex;
   gap: 8px;
-  font-size: 13px;
+  font-size: var(--fs-xs);
 }
 .escalation-card__context-row dt {
   color: var(--text-dim);
@@ -164,13 +164,13 @@ const targetRow = computed(() => {
 }
 .escalation-card__reason {
   margin: 8px 0 0;
-  font-size: 13px;
+  font-size: var(--fs-xs);
   line-height: 1.5;
   color: var(--text);
 }
 .escalation-card__suggest {
   margin: 8px 0 0;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-dim);
 }
 .escalation-card__actions {

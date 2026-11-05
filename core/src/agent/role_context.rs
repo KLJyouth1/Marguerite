@@ -425,7 +425,7 @@ mod tests {
     /// tiered 开启时，只读召回能落地成带来源标记的块（进程内单例，离线确定性）。
     #[test]
     fn tiered_on_recalls_read_only_block() {
-        let _g = crate::memory::inject::test_guard();
+        let _g = crate::memory::inject::test_guard_blocking();
         crate::memory::inject::reset_for_test();
         let text = "角色上下文只读召回必须把这条带进团队执行";
         assert!(crate::memory::inject::remember(text, "role-context-test"));
@@ -462,7 +462,7 @@ mod tests {
     /// 记忆块受字符预算约束（不得让记忆吃掉子任务上下文）。
     #[test]
     fn memory_block_respects_char_budget() {
-        let _g = crate::memory::inject::test_guard();
+        let _g = crate::memory::inject::test_guard_blocking();
         crate::memory::inject::reset_for_test();
         for i in 0..12 {
             crate::memory::inject::remember(

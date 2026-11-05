@@ -89,6 +89,10 @@ pub struct HarnessConfig {
     pub policy: RoutingPolicy,
     /// 子代理单次运行超时
     pub subagent_timeout: Duration,
+    /// 是否为写类成员开启 git worktree 隔离（默认关闭，关闭时行为不变）。
+    pub worktree_isolation: bool,
+    /// worktree 分支命名空间（不填时自动生成，避免跨会话互踩）。
+    pub worktree_session: Option<String>,
 }
 
 impl Default for HarnessConfig {
@@ -103,6 +107,8 @@ impl Default for HarnessConfig {
             // 这类常规子任务截断成超时；显式配置 `subagent_timeout` 时仍以配置为准。
             subagent_timeout: crate::agent::budget_policy::resolve("[[budget:standard]]", 1, 0)
                 .run_timeout,
+            worktree_isolation: false,
+            worktree_session: None,
         }
     }
 }
@@ -138,6 +144,8 @@ pub struct Harness {
     capabilities: CapabilityRegistry,
     workspace: PathBuf,
     subagent_timeout: Duration,
+    /// worktree 初始化失败原因（`new` 不返回 Result，失败时保持关闭并记录）。
+    worktree_init_error: Option<String>,
 }
 
 impl Harness {
@@ -162,18 +170,46 @@ impl Harness {
         let hooks = Arc::new(HookRunner::new());
         hooks.register_workspace_guard(config.workspace.clone());
 
+        // 按配置开启 worktree 隔离；默认关闭，关闭时不调用 with_worktree，
+        // 行为与改动前逐字节一致。初始化失败（非 git 仓库等）时保持关闭并
+        // 记录原因，不 panic、不假装隔离成功。
+        let mut subagents = IsolatedSubagents::new(
+            manager,
+            config.data_dir.clone(),
+            config.budget_per_subagent,
+        );
+        let mut worktree_init_error = None;
+        if config.worktree_isolation {
+            let session = config
+                .worktree_session
+                .clone()
+                .unwrap_or_else(|| format!("harness-{}", uuid::Uuid::new_v4().simple()));
+            if let Err(err) = subagents
+                .enable_worktree(config.workspace.clone(), &session)
+            {
+                worktree_init_error = Some(err.to_string());
+            }
+        }
+
         Self {
-            subagents: IsolatedSubagents::new(
-                manager,
-                config.data_dir.clone(),
-                config.budget_per_subagent,
-            ),
+            subagents,
             hooks,
             router: HarnessRouter::new(model_router).with_policy(config.policy),
             capabilities: CapabilityRegistry::new(),
             workspace: config.workspace,
             subagent_timeout: config.subagent_timeout,
+            worktree_init_error,
         }
+    }
+
+    /// worktree 初始化失败原因（成功或未启用时为 `None`）。
+    pub fn worktree_init_error(&self) -> Option<&str> {
+        self.worktree_init_error.as_deref()
+    }
+
+    /// 是否真的启用了 worktree 隔离。
+    pub fn worktree_enabled(&self) -> bool {
+        self.subagents.use_worktree()
     }
 
     /// 注册事件总线（子代理 start/end 埋点）
@@ -226,6 +262,22 @@ impl Harness {
         intent: IntentType,
         complexity: Complexity,
     ) -> Result<HarnessRun> {
+        // 默认按任务/角色文本推断写风险；团队层可用
+        // [`Self::run_isolated_with_hazard`] 传入 DagNode.write 的真实值。
+        let write_hazard = infer_write_hazard(task, role);
+        self.run_isolated_with_hazard(task, role, intent, complexity, write_hazard)
+            .await
+    }
+
+    /// 带显式写风险的隔离运行：只有 `write_hazard=true` 的成员才会分配 worktree。
+    pub async fn run_isolated_with_hazard(
+        &self,
+        task: &str,
+        role: &str,
+        intent: IntentType,
+        complexity: Complexity,
+        write_hazard: bool,
+    ) -> Result<HarnessRun> {
         // 1) 前置钩子
         let pre = HookContext::new(HookPhase::PreSubagent, self.workspace.clone())
             .with_tool("subagent")
@@ -268,7 +320,8 @@ impl Harness {
         let spec = IsolatedSpec::new(task, role)
             .with_context(format!("routed_model={model}"))
             .with_routing(intent, complexity)
-            .with_timeout(self.subagent_timeout);
+            .with_timeout(self.subagent_timeout)
+            .with_write_hazard(write_hazard);
         let outcome = match self.subagents.run(spec).await {
             Ok(outcome) => outcome,
             Err(e) => {
@@ -330,8 +383,33 @@ impl std::fmt::Debug for Harness {
             .field("capabilities", &self.capabilities.len())
             .field("policy", &self.router.policy())
             .field("gate_limit", &self.subagents.gate().limit())
+            .field("worktree", &self.subagents.use_worktree())
             .finish()
     }
+}
+
+/// 文本兜底推断：任务/角色含写动词时视为写类成员。
+///
+/// 这是**兜底**，不是唯一事实源：团队层应传 `DagNode.write`（真实 hazard）。
+/// 只读类（枚举 / 统计 / 阅读）不含这些动词，因此不会被分到 worktree。
+fn infer_write_hazard(task: &str, role: &str) -> bool {
+    const MARKERS: &[&str] = &[
+        "实现",
+        "修复",
+        "修改",
+        "写入",
+        "创建",
+        "删除",
+        "编辑",
+        "重构",
+        "迁移",
+        "写文件",
+        "apply_patch",
+        "write_file",
+        "edit_file",
+    ];
+    let text = format!("{task}\n{role}").to_lowercase();
+    MARKERS.iter().any(|marker| text.contains(&marker.to_lowercase()))
 }
 
 #[cfg(test)]
@@ -350,6 +428,8 @@ mod tests {
             budget_per_subagent: 100_000,
             policy: RoutingPolicy::Balanced,
             subagent_timeout: Duration::from_millis(200),
+            worktree_isolation: false,
+            worktree_session: None,
         };
         let h = Harness::new(
             config,

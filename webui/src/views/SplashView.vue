@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, onBeforeUnmount } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useRequest } from '@/composables/useRequest'
 import MargheritaCrest from '@/components/splash/MargheritaCrest.vue'
+import { markSplashRanThisBoot, markSplashSeen } from '@/components/boot/bootSequence'
 
 const router = useRouter()
+const { t } = useI18n()
 
 // Runtime version from the same `status` RPC the overview uses; degrades to a
 // generic tagline when the gateway is unreachable (never a hard-coded version).
@@ -55,12 +58,14 @@ const videoOk = ref(false)
 /**
  * 自动进入的定时器。
  *
- * 2026-10-22 第二轮：原实现固定 6 秒后进；而背景视频是 30 秒，
- * 等于只看到开头 1/5。既然需求是"把这个视频作为启动动画"，
- * 就该给它能被看见的时长（10 秒），同时保留"随时可跳过"。
+ * 2026-11-02 收口：与 BootOrchestra 合并成「一条首启门控」后，总预算被压到
+ * **3 秒**（2.0s 自动进入 + 0.6s 淡出转场 = 2.6s，再给 ChatView 懒加载留 0.4s）。
+ * 旧值 10s 是首启被拦截
+ * 十余秒的主要来源；10s 也就再看不到 30s 背景视频的后段了 —— 取舍是
+ * 「先能用」优先，跳过按钮与点击/Esc 仍然随时可用。
  *
- * 反向也重要：**视频没播出来时不该让用户等 10 秒**。
- * 所以在 onVideoError 里把等待缩短到 2 秒 —— 盯着一片极光等 10 秒是纯损失。
+ * 反向也重要：**视频没播出来时不该让用户干等**。所以在 onVideoError 里把
+ * 等待缩到 1.5s（+0.6s 转场 = 2.1s），盯着极光是纯损失。
  */
 let autoEnterTimer: number | null = null
 /**
@@ -68,13 +73,13 @@ let autoEnterTimer: number | null = null
  *
  * 为什么必须有这个标记（实测到的真缺陷）：`<source>` 的 error 可能在
  * `onMounted` **执行到末尾之前**就触发（浏览器解 source 是异步的，但可能在
- * 同步微任务里就失败）。此时 `onVideoError` 先把定时器缩到 2s，
- * 紧接着 `onMounted` 末尾的 `scheduleAutoEnter(AUTO_ENTER_MS)` 又把它**覆盖回 10s** ——
+ * 同步微任务里就失败）。此时 `onVideoError` 先把定时器缩到 1.5s，
+ * 紧接着 `onMounted` 末尾的 `scheduleAutoEnter(AUTO_ENTER_MS)` 又把它**覆盖回 2.3s** ——
  * 缩短形同虚设。测试 "视频全源失败时缩短自动进入等待" 正是抓这个。
  */
 let autoEnterShrunk = false
-const AUTO_ENTER_MS = 10_000
-const AUTO_ENTER_NO_VIDEO_MS = 2_000
+const AUTO_ENTER_MS = 2_000
+const AUTO_ENTER_NO_VIDEO_MS = 1_500
 
 function scheduleAutoEnter(ms: number) {
   if (autoEnterTimer !== null) clearTimeout(autoEnterTimer)
@@ -168,12 +173,21 @@ function hideSplashChrome() {
 }
 
 onMounted(async () => {
+  // 首启门控记账：本 boot 已播（同一次启动里 BootOrchestra 不再叠加）+
+  // 持久「看过」标记（下一次启动直接进入工作区）。标记在挂载即写，
+  // 即使用户中途关掉应用，也算首启已完成 —— 启动层不值得再拦第二次。
+  markSplashSeen()
+  markSplashRanThisBoot()
+  // 预热目标路由的懒加载块：否则 router.replace('/chat') 要等 ChatView chunk
+  // 下载/transform 完才改 URL，启动页实际停留会从 2.6s 拉长到 4s+（dev 实测）。
+  void import('@/views/ChatView.vue')
   showSplashChrome()
   clockTimer = window.setInterval(tickClock, 1000)
   tickClock()
 
-  // Sequence: logo fade in at 400ms, audio starts at 1200ms, bg fades+blurs 1500-4500ms, input at 3500ms
-  setTimeout(() => { logoOpacity.value = 1 }, 400)
+  // 3s 预算内的紧凑序列：logo 200ms → 音频 700ms → 背景过渡 800ms（1.4s 完成）
+  // → 输入提示 1400ms → 2300ms 自动进入 → 2900ms 完成转场。
+  setTimeout(() => { logoOpacity.value = 1 }, 200)
 
   setTimeout(async () => {
     try {
@@ -202,23 +216,24 @@ onMounted(async () => {
     } catch {
       // Autoplay blocked — silent splash still works
     }
-  }, 1200)
+  }, 700)
 
   // Fallback: even if audio is autoplay-blocked/missing, the frosted-glass aurora
   // still activates with the visual transition so the splash never looks unlit.
   setTimeout(() => {
     frostOn.value = true
-  }, 1500)
+  }, 800)
 
-  // Background transition: 100% -> 70%, blur 0 -> 2px over 3s.
+  // Background transition: 100% -> 70%, blur 0 -> 2px over 1.4s.
   //
   // 2026-10-22：原值是 100% -> 25% + blur 18px。视频换成 bg-v2.mp4 之后，
   // 那组终值会把视频糊成一片几乎看不见的背景（18px 模糊 + 25% 透明度），
   // 与"把视频作为启动动画"的诉求相反。改为轻度过场：视频清晰可见，
   // 中央品牌字仍可读（顶部/底部渐变压暗提供了对比度）。
+  // 2026-11-02：3s 预算下过渡从 3000ms 压到 1400ms（800ms 开始，2.2s 完成）。
   setTimeout(() => {
     const start = performance.now()
-    const dur = 3000
+    const dur = 1400
     const step = (t: number) => {
       const p = Math.min(1, (t - start) / dur)
       bgOpacity.value = 1 - 0.3 * p
@@ -227,12 +242,12 @@ onMounted(async () => {
       if (p < 1) requestAnimationFrame(step)
     }
     requestAnimationFrame(step)
-  }, 1500)
+  }, 800)
 
-  setTimeout(() => { inputOpacity.value = 1 }, 3500)
+  setTimeout(() => { inputOpacity.value = 1 }, 1_400)
 
   // 自动进入（可被 onVideoError 缩短，见 scheduleAutoEnter）。
-  // 若视频已经全源失败（autoEnterShrunk），不要覆盖成默认的 10s。
+  // 若视频已经全源失败（autoEnterShrunk），不要覆盖成默认的 2.3s。
   if (!autoEnterShrunk) scheduleAutoEnter(AUTO_ENTER_MS)
 })
 
@@ -305,10 +320,10 @@ onBeforeUnmount(() => {
       type="button"
       class="splash-skip"
       data-testid="splash-skip"
-      aria-label="跳过启动动画"
+      :aria-label="t('splashPage.skipAria')"
       @click.stop="enter"
     >
-      跳过 SKIP
+      {{ t('splashPage.skipLabel') }}
     </button>
 
     <!-- HUD: top-left -->
@@ -349,9 +364,9 @@ onBeforeUnmount(() => {
     <div class="splash-center" :style="{ opacity: logoOpacity }">
       <MargheritaCrest class="splash-crest" :size="92" />
       <div class="splash-logo">MARGUERITE</div>
-      <div class="splash-tagline">许愿式智能体工作台</div>
+      <div class="splash-tagline">{{ t('splashPage.tagline') }}</div>
       <div class="splash-input" :style="{ opacity: inputOpacity }">
-        ✨ 说点什么...
+        {{ t('splashPage.inputHint') }}
       </div>
     </div>
 
@@ -419,7 +434,7 @@ onBeforeUnmount(() => {
   height: 46vmax;
   border-radius: 50%;
   mix-blend-mode: screen;
-  animation: splash-drift 26s var(--ease-standard) infinite alternate;
+  animation: splash-drift var(--dur-ambient-26000) var(--ease-standard) infinite alternate;
 }
 .aurora-blob--a {
   top: -8%; left: -6%;
@@ -455,7 +470,7 @@ onBeforeUnmount(() => {
     color-mix(in srgb, var(--bloom-accent, var(--accent)) 20%, transparent) 130deg,
     transparent 160deg,
     transparent 360deg);
-  animation: splash-rays-spin 60s linear infinite;
+  animation: splash-rays-spin var(--dur-ambient-60000) linear infinite;
   opacity: 0.7;
 }
 @keyframes splash-rays-spin {
@@ -491,7 +506,7 @@ onBeforeUnmount(() => {
 
 .hud {
   position: absolute;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   letter-spacing: 0.15em;
   color: color-mix(in srgb, var(--text) 70%, transparent);
   text-transform: uppercase;
@@ -503,10 +518,10 @@ onBeforeUnmount(() => {
 .hud-bl { bottom: 28px; left: 32px; }
 .hud-br { bottom: 28px; right: 32px; text-align: right; }
 
-.hud-title { font-size: 13px; font-weight: 600; color: var(--text); letter-spacing: 0.3em; }
-.hud-sub { font-size: 10px; margin-top: 4px; color: color-mix(in srgb, var(--text) 40%, transparent); }
-.hud-time { font-size: 13px; color: var(--text); }
-.hud-bpm { font-size: 10px; margin-top: 4px; color: color-mix(in srgb, var(--accent) 90%, transparent); }
+.hud-title { font-size: var(--fs-xs); font-weight: 600; color: var(--text); letter-spacing: 0.3em; }
+.hud-sub { font-size: var(--fs-2xs); margin-top: 4px; color: color-mix(in srgb, var(--text) 40%, transparent); }
+.hud-time { font-size: var(--fs-xs); color: var(--text); }
+.hud-bpm { font-size: var(--fs-2xs); margin-top: 4px; color: color-mix(in srgb, var(--accent) 90%, transparent); }
 .hud-progress {
   width: 120px; height: 2px; background: color-mix(in srgb, var(--text) 15%, transparent);
   margin-top: 8px; margin-left: auto;
@@ -514,11 +529,11 @@ onBeforeUnmount(() => {
 .hud-progress-bar {
   height: 100%; background: var(--accent); transition: width var(--dur-fast) linear;
 }
-.hud-lr { display: flex; align-items: center; gap: 6px; font-size: 10px; }
+.hud-lr { display: flex; align-items: center; gap: 6px; font-size: var(--fs-2xs); }
 .lr-bar { width: 40px; height: 2px; background: color-mix(in srgb, var(--text) 30%, transparent); }
-.hud-sessions { font-size: 10px; margin-top: 6px; color: color-mix(in srgb, var(--text) 40%, transparent); }
-.hud-dolby { font-size: 10px; color: color-mix(in srgb, var(--text) 40%, transparent); }
-.hud-flight { font-size: 10px; margin-top: 4px; color: color-mix(in srgb, var(--accent) 70%, transparent); }
+.hud-sessions { font-size: var(--fs-2xs); margin-top: 6px; color: color-mix(in srgb, var(--text) 40%, transparent); }
+.hud-dolby { font-size: var(--fs-2xs); color: color-mix(in srgb, var(--text) 40%, transparent); }
+.hud-flight { font-size: var(--fs-2xs); margin-top: 4px; color: color-mix(in srgb, var(--accent) 70%, transparent); }
 
 .splash-center {
   position: absolute;
@@ -558,7 +573,7 @@ onBeforeUnmount(() => {
 }
 
 .splash-logo {
-  font-size: 42px;
+  font-size: 42px; /* 展示例外：启动页 wordmark，不属于 6 级 UI 字阶 */
   font-weight: 200;
   /* 字距从 0.5em 收到 0.34em：monogram 已经在视觉上承担了"标记"的角色，
      文字再拉那么开会显得松散。 */
@@ -573,7 +588,7 @@ onBeforeUnmount(() => {
 
 .splash-tagline {
   margin-top: 14px;
-  font-size: 13px;
+  font-size: var(--fs-xs);
   letter-spacing: 0.4em;
   /* 从 50% 提到 76%：承载层已经保证了背景对比度，副标题不该再靠低透明度"显得高级"，
      那只会让它在视频上更难读。 */
@@ -587,7 +602,7 @@ onBeforeUnmount(() => {
   padding: 14px 40px;
   border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
   border-radius: var(--radius-pill);
-  font-size: 14px;
+  font-size: var(--fs-sm);
   letter-spacing: 0.1em;
   color: color-mix(in srgb, var(--text) 80%, transparent);
   background: color-mix(in srgb, var(--bg-surface) 30%, transparent);
@@ -633,7 +648,7 @@ onBeforeUnmount(() => {
   border-radius: var(--radius-pill);
   color: color-mix(in srgb, var(--text) 62%, transparent);
   font-family: inherit;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   letter-spacing: 0.12em;
   cursor: pointer;
   transition:

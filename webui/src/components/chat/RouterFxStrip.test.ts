@@ -236,21 +236,21 @@ describe('RouterFxStrip ensemble panel', () => {
 
     const button = el.querySelector<HTMLButtonElement>('[data-testid="router-ensemble-toggle"]')
     expect(button).toBeTruthy()
-    expect(el.textContent).toContain('Bloom')
+    expect(el.textContent).toContain('Swarm')
 
     button?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()
 
     const inspector = el.querySelector('[data-testid="router-ensemble-inspector"]')
     expect(inspector).toBeTruthy()
-    expect(inspector?.textContent).toContain('Bloom · AI orchestration Solo Agent')
+    expect(inspector?.textContent).toContain('Swarm · AI orchestration Solo Agent')
     app.unmount()
   })
 
   it('hides the Bloom badge for plain ensemble strips', async () => {
     const { app, el } = await mountStrip(ensembleStrip({}))
 
-    expect(el.textContent).not.toContain('Bloom')
+    expect(el.textContent).not.toContain('Swarm')
     app.unmount()
   })
 

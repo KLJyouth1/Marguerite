@@ -7,6 +7,7 @@
 //! - `registry`：技能注册表，管理技能注册、查找和索引
 
 pub mod engine;
+pub mod invocation_policy;
 pub mod loader;
 pub mod plugin_bridge;
 pub mod registry;

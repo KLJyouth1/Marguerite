@@ -70,10 +70,7 @@ pub(crate) fn resolve_plugins_dir(
         }
     }
     if !exe_dir.as_os_str().is_empty() {
-        let cand = exe_dir
-            .join("resources")
-            .join("plugins")
-            .join("manifests");
+        let cand = exe_dir.join("resources").join("plugins").join("manifests");
         if cand.is_dir() {
             tracing::debug!(
                 source = "exe/resources 安装布局",
@@ -329,7 +326,7 @@ pub(crate) fn harness_catalog_items() -> Vec<Value> {
 /// `market.harness`：deepseek harness 生态浏览目录（27 个上游仓库蒸馏条目）。
 pub(crate) fn market_harness() -> Value {
     let items = harness_catalog_items();
-    json!({ "items": items, "total": items.len(), "hint": "条目来自上游蒸馏表（third_party 27 仓库），导入/落地用 market.import（红线审计）+ market.install（收录）" })
+    json!({ "items": items, "total": items.len(), "hint": "条目来自上游蒸馏表（third_party 27 仓库），导入/落地用 market.import（红线审计）+ market.install（从登记索引真实安装）" })
 }
 
 /// `market.categories`：市场 facet 计数（本地插件/技能 + harness 生态合并视图）。
@@ -403,27 +400,11 @@ pub(crate) fn market_search(params: &Value) -> Value {
     json!({ "items": items, "total": items.len() })
 }
 
-/// `market.install <name>`：清单解析校验 + 收录（运行期注册由网关重启生效，
-/// 诚实回报不做假成功）。
-pub(crate) fn market_install(params: &Value) -> Value {
-    let Some(name) = params.get("name").and_then(Value::as_str) else {
-        return json!({ "success": false, "message": "market.install 需要 name" });
-    };
-    let Some(dir) = plugin_manifest_dir() else {
-        return json!({ "success": false, "message": "插件清单目录不可用" });
-    };
-    let path = dir.join(format!("{name}.plugin.json"));
-    let Ok(text) = std::fs::read_to_string(&path) else {
-        return json!({ "success": false, "message": format!("未找到插件清单 {name}") });
-    };
-    match crate::plugins::manifest::PluginManifest::from_json(&text) {
-        Ok(m) => json!({
-            "success": true,
-            "message": format!("插件 {} v{} 校验通过并已收录（运行期注册随网关重启生效）", m.name, m.version),
-        }),
-        Err(e) => json!({ "success": false, "message": format!("清单解析失败: {e}") }),
-    }
-}
+// `market.install <name>` 的说明见 `crate::gateway::market_install`。
+//
+// 历史缺陷（P1-05）：本函数曾只把清单目录里已有的 `<name>.plugin.json` 读出来解析一遍就
+// 回「已收录」—— 不下载、不校验哈希、不写盘、不写注册表、不启用。现在该 RPC 已改为
+// **异步真实安装链路**（索引 → 下载 → sha256 → 落盘 → 注册 → 启用），实现不再放在本模块。
 
 /// `market.upgrade <name>`：同插件新版本 manifest 原子替换（语义化升序校验）。
 /// 参数: `name`(必填) + `content`(新 manifest JSON) 或 `path`(新 manifest 文件路径)。
@@ -488,7 +469,7 @@ fn upgrade_manifest(name: &str, dir: &std::path::Path, content: &str) -> Value {
 }
 
 /// 语义化版本（主.次.补丁，允许 v 前缀）比较：a > b？
-fn semver_gt(a: &str, b: &str) -> bool {
+pub(crate) fn semver_gt(a: &str, b: &str) -> bool {
     let parse = |v: &str| -> Vec<u64> {
         v.trim()
             .trim_start_matches('v')
@@ -708,22 +689,8 @@ pub(crate) fn market_export(params: &Value) -> Value {
     }
 }
 
-/// `market.install.batch`：批量安装（逐个走 market.install 同款校验），返回逐项结果。
-pub(crate) fn market_install_batch(params: &Value) -> Value {
-    let Some(names) = params.get("names").and_then(Value::as_array) else {
-        return json!({ "ok": false, "error": "market.install.batch 需要 names 数组" });
-    };
-    let mut results = Vec::new();
-    let mut ok_all = true;
-    for n in names.iter().take(64) {
-        let Some(name) = n.as_str() else { continue };
-        let r = market_install(&json!({ "name": name }));
-        let success = r["success"].as_bool().unwrap_or(false);
-        ok_all = ok_all && success;
-        results.push(json!({ "name": name, "success": success, "message": r["message"].as_str().unwrap_or("") }));
-    }
-    json!({ "ok": ok_all, "results": results, "total": results.len() })
-}
+// `market.install.batch` 的说明见 `crate::gateway::market_install`（逐项走同一条
+// 真实下载/校验/落盘/注册链路；同名同版本返回 `ALREADY_INSTALLED` noop）。
 
 #[cfg(test)]
 mod market_plugin_tests {
@@ -989,7 +956,10 @@ mod market_plugin_tests {
         );
         // 空 env / env 指向不存在目录 → 沿用旧语义「忽略覆盖」，继续候选上溯
         // （此处候选全不存在 → None，而不是把不存在路径当成命中）。
-        assert_eq!(resolve_plugins_dir(Some(Path::new("")), &bogus, &bogus), None);
+        assert_eq!(
+            resolve_plugins_dir(Some(Path::new("")), &bogus, &bogus),
+            None
+        );
         assert_eq!(resolve_plugins_dir(Some(&bogus), &bogus, &bogus), None);
 
         std::fs::remove_dir_all(&override_dir).ok();
@@ -1132,9 +1102,7 @@ pub(crate) fn market_sources() -> Value {
                 roots.push(gp.join("third_party").join("external"));
             }
         }
-        None => tracing::warn!(
-            "读取 current_exe 失败：下载源将不含 exe 相对 third_party/external"
-        ),
+        None => tracing::warn!("读取 current_exe 失败：下载源将不含 exe 相对 third_party/external"),
     }
     for root in roots {
         let entries = match std::fs::read_dir(&root) {

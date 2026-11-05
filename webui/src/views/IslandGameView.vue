@@ -349,13 +349,13 @@ watch([snapshot, phase], syncScene)
 }
 .island-game__title {
   margin: 0;
-  font-size: 1.2rem;
+  font-size: var(--fs-lg);
   color: var(--text);
 }
 .island-game__sub {
   margin: 0.15rem 0 0;
   color: var(--text-muted);
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
 }
 .island-game__chips {
   display: flex;
@@ -363,7 +363,7 @@ watch([snapshot, phase], syncScene)
   gap: 0.35rem;
 }
 .chip {
-  font-size: 0.72rem;
+  font-size: var(--fs-2xs);
   padding: 0.15rem 0.5rem;
   border-radius: 999px;
   background: var(--bg-surface);
@@ -399,7 +399,7 @@ watch([snapshot, phase], syncScene)
   left: 0.5rem;
   bottom: 0.4rem;
   margin: 0;
-  font-size: 0.72rem;
+  font-size: var(--fs-2xs);
   color: var(--text);
   background: var(--scrim);
   padding: 0.15rem 0.5rem;
@@ -426,10 +426,10 @@ watch([snapshot, phase], syncScene)
 }
 .panel__title {
   margin: 0.25rem 0 0;
-  font-size: 0.85rem;
+  font-size: var(--fs-xs);
   color: var(--text);
 }
-.panel__line { margin: 0; font-size: 0.78rem; color: var(--text-muted); }
+.panel__line { margin: 0; font-size: var(--fs-xs); color: var(--text-muted); }
 .panel__line--muted { opacity: 0.75; }
 .quest__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
 .quest__item {
@@ -439,10 +439,10 @@ watch([snapshot, phase], syncScene)
 }
 .quest__row { display: flex; justify-content: space-between; align-items: center; gap: 0.4rem; }
 .quest__row--actions { margin-top: 0.3rem; }
-.quest__label { font-size: 0.8rem; color: var(--text); }
-.quest__exp { font-size: 0.72rem; color: var(--text-muted); }
+.quest__label { font-size: var(--fs-xs); color: var(--text); }
+.quest__exp { font-size: var(--fs-2xs); color: var(--text-muted); }
 .btn {
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   padding: 0.25rem 0.6rem;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
@@ -462,7 +462,7 @@ watch([snapshot, phase], syncScene)
   color: var(--text-muted);
   cursor: pointer;
 }
-.worldgen__label { font-size: 0.75rem; color: var(--text-muted); }
+.worldgen__label { font-size: var(--fs-xs); color: var(--text-muted); }
 .worldgen__input {
   width: 100%;
   box-sizing: border-box;
@@ -470,9 +470,9 @@ watch([snapshot, phase], syncScene)
   border: 1px solid var(--border);
   padding: 0.4rem;
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
 }
 .worldgen__actions { display: flex; gap: 0.4rem; }
-.worldgen__name { margin: 0; font-size: 0.78rem; color: var(--text); }
-.worldgen__errors { margin: 0; padding-left: 1rem; color: var(--danger); font-size: 0.72rem; }
+.worldgen__name { margin: 0; font-size: var(--fs-xs); color: var(--text); }
+.worldgen__errors { margin: 0; padding-left: 1rem; color: var(--danger); font-size: var(--fs-2xs); }
 </style>

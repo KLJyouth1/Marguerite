@@ -1,35 +1,58 @@
-import { computed, ref, watch, type Ref } from 'vue'
+import { computed, getCurrentScope, onScopeDispose, ref, watch, type Ref } from 'vue'
 
 import type { ChatMessage, ChatToolCall } from '@/types/chat'
 import type { ArtifactPayload } from '@/types/rpc'
 import type { RsArtifact } from '@/components/chat/RightSidebar.vue'
+import { useShellLayoutStore } from '@/stores/shellLayout'
+import {
+  buildTaskAxis,
+  latestPlanRunFrom,
+  markPlanStepStarted,
+  shouldAdoptTaskAxisRun,
+  type TaskAxisApproval,
+  type TaskAxisNode,
+} from '@/utils/chat/taskAxis'
+import type { PlanRunSnapshot } from '@/types/plans'
+import { normalizePlanRunSnapshot, payloadBelongsToSession } from '@/utils/chat/plans'
+import {
+  normalizeTeamMembers,
+  reduceProgressFrame,
+  type MemberActivityMap,
+  type TeamMember,
+} from '@/composables/useTeamBoard'
 
 /**
  * 右侧侧栏面板状态（从 ChatView 分治迁出）。
  *
- * 承载聊天页右侧边栏的全部面板态：文件变更抽屉、
- * 侧栏开关持久化、任务轴（实时工具调用 + 历史时间线折叠）、文件更改列表、
- * 产物索引（stale/live 追踪 + artifact.updated 防抖重拉）与系统打开回退。
- * 视图侧只负责把 chatStream / 产物索引 / 打开动作等依赖注入进来。
+ * 承载聊天页右侧边栏的全部面板态：文件变更抽屉、侧栏开关持久化、
+ * **任务轴（真实编排状态）**、文件更改列表、产物索引（stale/live 追踪 +
+ * artifact.updated 防抖重拉）与系统打开回退。
+ * 视图侧只负责把产物索引 / 打开动作等依赖注入进来。
+ *
+ * ## 任务轴的数据纪律（P1-01）
+ *
+ * 任务轴只读三条真实来源，绝不从聊天消息投影：
+ *   1. `plans.list`（会话过滤）+ `session.event.plan_run` + `session.event.progress`
+ *      （kind=step_progress）→ 计划运行步骤的状态 / 依赖 / 失败原因；
+ *   2. `team.members` + `session.event.progress`（kind=orchestration）→ 子智能体节点；
+ *   3. `session.event.approval` → 挂起的人工审批节点（approvalId）。
+ * 找不到任何真实节点时视图显示「本次会话没有计划任务」空态——不用消息冒充。
  *
  * 底部用量计量条**不在这里**：它已改成 ChatView 按会话消息里的真实 usage 求和
  * （`utils/chat/sessionUsage.ts`），不再轮询 usage.status / cache.status。
  */
 
-/** 任务轴行（实时工具调用与历史时间线的统一投影） */
-export interface SidebarTask {
+/** 任务轴行 = 真实编排节点（计划步骤 / 子智能体 / 审批） */
+export type SidebarTask = TaskAxisNode
+
+/** 执行流行（Dock 的终端 / 日志切面）：只来自实时工具事件，不读消息正文 */
+export interface SidebarExecution {
   title: string
-  detail?: string
   status: 'running' | 'done' | 'error' | 'pending'
   tools?: string[]
-  duration?: string
-  /** 行类型：右侧栏据此换图标、并把空 title 本地化成「思考 / 执行总结」 */
-  kind?: 'tool' | 'thinking' | 'summary' | 'step'
-  /** 入参（命令行 / 文件路径 / JSON） */
+  kind?: 'tool'
   input?: string
-  /** 出参（命令输出 / 文件内容 / 工具结果） */
   output?: string
-  /** 稳定 key（避免流式追加时整列重排闪烁） */
   id?: string
 }
 
@@ -41,103 +64,10 @@ function clipRunText(value: unknown): string {
   return text.length > RUN_TEXT_LIMIT ? `${text.slice(0, RUN_TEXT_LIMIT)}\n…` : text
 }
 
-export interface SidebarTaskBuildInput {
-  /** 当前轮的真实思考正文（可为空） */
-  thinking: string
-  streamToolCalls: ChatToolCall[]
-  messages: ChatMessage[]
-  streaming: boolean
-}
-
-/**
- * 运行流投影：思考 → 实时工具 → 历史步骤/工具 → 本轮总结。
- *
- * 抽成纯函数是为了能单测「顺序、kind、入参出参、总结抑制」这些契约，
- * 而不必去 mount 整个 ChatView。
- */
-export function buildSidebarTasks(input: SidebarTaskBuildInput): SidebarTask[] {
-  const tasks: SidebarTask[] = []
-  const { thinking, streamToolCalls, messages, streaming } = input
-
-  // 1) 实时思考：后台仍在跑时状态为 running，结束后保留全文供回看
-  if (thinking.trim()) {
-    tasks.push({
-      id: 'thinking:live',
-      kind: 'thinking',
-      title: '',
-      status: streaming ? 'running' : 'done',
-      output: clipRunText(thinking),
-    })
-  }
-
-  // 2) 实时工具调用（in-flight）：这是"命令行正在跑"的直接证据
-  for (const tc of streamToolCalls) {
-    tasks.push({
-      id: `tool:${tc.toolId}`,
-      kind: 'tool',
-      title: tc.displayName || tc.name,
-      status: tc.isRunning ? 'running' : (tc.isError ? 'error' : 'done'),
-      tools: [tc.name],
-      input: clipRunText(tc.inputRaw || tc.inputPreview || ''),
-      output: clipRunText(tc.result || tc.resultPreview || ''),
-    })
-  }
-
-  // 3) 已落库的历史：思考 / 时间线 / 工具调用
-  for (const msg of messages) {
-    if (msg.role !== 'assistant') continue
-    if (msg.reasoning?.text) {
-      tasks.push({
-        id: `thinking:${msg.turnId || msg.ts}`,
-        kind: 'thinking',
-        title: '',
-        status: 'done',
-        output: clipRunText(String(msg.reasoning.text)),
-      })
-    }
-    if (msg.timeline) {
-      for (const seg of msg.timeline) {
-        const s = seg as Record<string, unknown>
-        tasks.push({
-          kind: 'step',
-          title: String(s.label || s.kind || s.text || '步骤'),
-          detail: s.detail ? String(s.detail) : undefined,
-          status: String(s.status || 'done') as SidebarTask['status'],
-          duration: s.duration ? String(s.duration) : undefined,
-        })
-      }
-    }
-    if (msg.tool_calls) {
-      for (const tc of msg.tool_calls) {
-        const toolName = String(tc.name || tc.tool_name || tc.tool || 'tool')
-        tasks.push({
-          kind: 'tool',
-          title: toolName,
-          status: tc.error ? 'error' : (tc.result ? 'done' : 'running'),
-          tools: [toolName],
-          input: clipRunText(tc.input ?? ''),
-          output: clipRunText(tc.error ? tc.error : (tc.result ?? '')),
-        })
-      }
-    }
-  }
-
-  // 4) 本轮总结：最后一条 assistant 正文（流式期间不作为"总结"出现）
-  if (!streaming) {
-    const last = [...messages].reverse().find(m => m.role === 'assistant' && String(m.text || '').trim())
-    if (last) {
-      tasks.push({
-        id: `summary:${last.turnId || last.ts}`,
-        kind: 'summary',
-        title: '',
-        status: 'done',
-        output: clipRunText(String(last.text)),
-      })
-    }
-  }
-
-  return tasks
-}
+/** 侧栏打开时的任务轴轮询间隔：`plans.run.advance` 等手工推进没有事件，靠它对齐。 */
+const TASK_AXIS_POLL_MS = 2000
+/** 编排帧合并窗口（与团队看板同口径）。 */
+const TASK_AXIS_DEBOUNCE_MS = 400
 
 /** 文件更改行（workspace.file_changes.list 归一化） */
 export interface SidebarFileChange {
@@ -161,16 +91,15 @@ type SidebarRpc = {
     params?: Record<string, unknown>,
   ) => Promise<T>
   supportsMethod: (method: string) => boolean
+  on: (event: string, handler: (...args: unknown[]) => void) => () => void
 }
 
 export interface ChatSidebarPanelsDeps {
   rpc: SidebarRpc
   sessionKey: Ref<string>
   messages: Ref<ChatMessage[]>
-  /** 实时编排工具调用流（in-flight 工具调用驱动任务轴 running 态） */
+  /** 实时工具事件流（只喂 Dock 的执行流切面；任务轴不读它） */
   streamToolCalls: Ref<ChatToolCall[]>
-  /** 实时思考正文（session.event.thinking 累积；空串表示本轮没思考） */
-  thinking?: Ref<string>
   /** 产物索引（会话级持久索引，stale 判定的对照面） */
   sessionArtifacts: Ref<ArtifactPayload[]>
   loadSessionArtifacts: () => Promise<unknown>
@@ -199,42 +128,207 @@ export function useChatSidebarPanels(deps: ChatSidebarPanelsDeps) {
   const fileChangesOpen = ref(false)
   const fileChangesVisible = computed(() => rpc.supportsMethod('workspace.file_changes.list'))
 
-  // ── 侧栏开关持久化（跨路由保持，issue #A）──
-  const RIGHT_SIDEBAR_OPEN_KEY = 'marguerite.chat.rightSidebarOpen'
-  const rightSidebarOpen = ref(localStorage.getItem(RIGHT_SIDEBAR_OPEN_KEY) === '1')
-  watch(rightSidebarOpen, (open) => {
-    try { localStorage.setItem(RIGHT_SIDEBAR_OPEN_KEY, open ? '1' : '0') } catch { /* ignore */ }
+  // ── 侧栏开关（M1 起由 shell store 的 right.v1 单一事实源驱动）──
+  // 旧键 `marguerite.chat.rightSidebarOpen` 只在 store 首次 hydrate 时只读回退。
+  // 检查器可见 = rightOpen && 面板类型为 inspector；工作台占用同一右槽时让位。
+  const shellStore = useShellLayoutStore()
+  const rightSidebarOpen = computed<boolean>({
+    get: () => shellStore.rightOpen && shellStore.rightPanel === 'inspector',
+    set: (open: boolean) => {
+      if (open) shellStore.openInspector()
+      else shellStore.setRightOpen(false)
+    },
   })
 
-  // ── 任务轴：实时工具调用流 + 思考正文 + 历史时间线 + 本轮总结 ──
-  // 侧栏这一列是用户"看见智能体在干什么"的唯一常驻入口，所以每行都带
-  // 可展开的入参/出参：命令与输出、文件路径与内容摘录、工具结果、思考正文。
-  //
-  // 思考正文的"锁存"：`thinkingContent` 在 turn 结束时会被清空（用于收起计时器），
-  // 但用户需要在下班之后仍能回看"它刚才想了什么"。这里保留最后一次非空内容，
-  // 切会话时清掉，避免串味。
-  const lastThinking = ref('')
-  watch(
-    () => deps.thinking?.value || '',
-    (text) => {
-      if (text.trim()) lastThinking.value = text
-    },
-  )
-  // 新一轮开始即清空：否则模型这一轮没思考时，面板会拿上一轮的思考冒充本轮。
-  watch(
-    () => deps.isStreaming.value,
-    (running, wasRunning) => {
-      if (running && !wasRunning) lastThinking.value = ''
-    },
-  )
-  watch(() => deps.sessionKey.value, () => { lastThinking.value = '' })
+  // ── 任务轴：真实编排状态（计划运行 / 子智能体 / 待审批）──
+  // 数据只来自 `plans.list` + `team.members` + 三条事件流；**绝不从聊天消息推导**。
+  // 运行中的状态变化由 `session.event.plan_run` / `session.event.progress` 实时驱动，
+  // 面板打开期间再以 2s 轮询兜底（`plans.run.advance` 这类手工推进不发事件）。
+  const taskAxisRun = ref<PlanRunSnapshot | null>(null)
+  const taskAxisMembers = ref<TeamMember[]>([])
+  const taskAxisActivity = ref<MemberActivityMap>({})
+  const taskAxisUpdatedAt = ref<number | null>(null)
+  const taskAxisApprovals = ref<TaskAxisApproval[]>([])
+  const taskAxisError = ref('')
 
-  const sidebarTasks = computed((): SidebarTask[] => buildSidebarTasks({
-    thinking: String(deps.thinking?.value || '').trim() || lastThinking.value,
-    streamToolCalls: streamToolCalls.value,
-    messages: messages.value,
-    streaming: deps.isStreaming.value === true,
+  const sidebarTasks = computed((): SidebarTask[] => buildTaskAxis({
+    planRun: taskAxisRun.value,
+    teamMembers: taskAxisMembers.value,
+    teamActivity: taskAxisActivity.value,
+    teamUpdatedAt: taskAxisUpdatedAt.value,
+    approvals: taskAxisApprovals.value,
   }))
+
+  // Dock 的执行流切面只吃实时工具事件（session.event.tool_call/result），
+  // 与任务轴分开：任务轴讲「编排进行到哪」，执行流讲「命令跑到哪」。
+  const sidebarExecutions = computed((): SidebarExecution[] => streamToolCalls.value.map(tc => ({
+    id: `tool:${tc.toolId}`,
+    kind: 'tool' as const,
+    title: tc.displayName || tc.name,
+    status: tc.isRunning ? 'running' as const : (tc.isError ? 'error' as const : 'done' as const),
+    tools: [tc.name],
+    input: clipRunText(tc.inputRaw || tc.inputPreview || ''),
+    output: clipRunText(tc.result || tc.resultPreview || ''),
+  })))
+
+  async function refreshTaskAxisRun() {
+    if (!rpc.supportsMethod('plans.list')) return
+    // 草稿会话没有 key：此时按会话过滤等于「取全局最近一条」，会把别人的计划搬进来。
+    if (!sessionKey.value) { taskAxisRun.value = null; return }
+    try {
+      const res = await rpc.call<{ runs?: unknown }>('plans.list', { sessionKey: sessionKey.value })
+      const next = latestPlanRunFrom(res)
+      if (next) {
+        if (shouldAdoptTaskAxisRun(next, taskAxisRun.value)) taskAxisRun.value = next
+      } else {
+        taskAxisRun.value = null
+      }
+      taskAxisError.value = ''
+    } catch (error) {
+      // 读取失败如实标注；保留上一份真实快照（它不是编造的，只是可能过期）
+      taskAxisError.value = error instanceof Error ? error.message : String(error)
+    }
+  }
+
+  async function refreshTaskAxisTeam() {
+    if (!rpc.supportsMethod('team.members')) return
+    // 空 key 时空参会话快照会落到「全局最近一次运行」，同样不能显示。
+    if (!sessionKey.value) { taskAxisMembers.value = []; taskAxisUpdatedAt.value = null; return }
+    try {
+      const res = await rpc.call<{ ok?: boolean; members?: unknown; updatedAt?: unknown }>(
+        'team.members',
+        { session: sessionKey.value },
+      )
+      if (res?.ok !== true) {
+        taskAxisMembers.value = []
+        taskAxisUpdatedAt.value = null
+        return
+      }
+      taskAxisMembers.value = normalizeTeamMembers(res.members)
+      taskAxisUpdatedAt.value = typeof res.updatedAt === 'number' ? res.updatedAt : null
+    } catch {
+      // 门控失败不清空：下一轮轮询/事件会再对齐
+    }
+  }
+
+  async function refreshTaskAxis() {
+    await Promise.all([refreshTaskAxisRun(), refreshTaskAxisTeam()])
+  }
+
+  function frameSession(payload: Record<string, unknown>, meta?: unknown): string {
+    const fromPayload = String(payload.session_key || payload.sessionKey || payload.key || '')
+    if (fromPayload) return fromPayload
+    const metaRecord = meta && typeof meta === 'object' ? meta as Record<string, unknown> : null
+    return String(metaRecord?.session || '')
+  }
+
+  function handlePlanRunFrame(payload: unknown) {
+    if (!payloadBelongsToSession(payload, sessionKey.value)) return
+    const run = normalizePlanRunSnapshot(payload)
+    if (!run) return
+    if (!shouldAdoptTaskAxisRun(run, taskAxisRun.value)) return
+    taskAxisRun.value = run
+    taskAxisError.value = ''
+  }
+
+  function handleProgressFrame(payload: unknown, meta?: unknown) {
+    const record = payload && typeof payload === 'object' ? payload as Record<string, unknown> : null
+    if (!record) return
+    const owner = frameSession(record, meta)
+    if (owner && owner !== sessionKey.value) return
+    if (record.kind === 'step_progress') {
+      const stepId = String(record.stepId || '')
+      if (record.phase === 'started') {
+        const next = markPlanStepStarted(taskAxisRun.value, stepId)
+        if (next) taskAxisRun.value = next
+      } else if (record.phase === 'finished') {
+        // 完成态以 `plans.list` 为准（手工推进/重试后快照可能更靠后）
+        scheduleTaskAxisRefresh()
+      }
+      return
+    }
+    if (record.kind !== 'orchestration') return
+    const next = reduceProgressFrame(taskAxisActivity.value, record, Date.now())
+    if (next) taskAxisActivity.value = next
+    scheduleTaskAxisRefresh()
+  }
+
+  function handleApprovalFrame(payload: unknown, meta?: unknown) {
+    const record = payload && typeof payload === 'object' ? payload as Record<string, unknown> : null
+    if (!record) return
+    const id = String(record.approval_id || record.approvalId || record.id || '').trim()
+    if (!id) return
+    const owner = frameSession(record, meta)
+    // 没有会话归属的审批无法确认属于本会话 → 不显示（宁可空态，也不串会话）
+    if (!owner || owner !== sessionKey.value) return
+    const resolved = typeof record.resolution === 'string' || typeof record.approved === 'boolean'
+    if (resolved) {
+      taskAxisApprovals.value = taskAxisApprovals.value.filter(item => item.approvalId !== id)
+      return
+    }
+    const next: TaskAxisApproval = {
+      approvalId: id,
+      toolName: String(record.tool_name || record.toolName || record.tool || ''),
+      command: String(record.command || ''),
+      ...(record.namespace ? { namespace: String(record.namespace) } : {}),
+    }
+    const existing = taskAxisApprovals.value.filter(item => item.approvalId !== id)
+    taskAxisApprovals.value = [...existing, next]
+  }
+
+  let taskAxisDebounceTimer: ReturnType<typeof setTimeout> | null = null
+  function scheduleTaskAxisRefresh() {
+    if (taskAxisDebounceTimer !== null) return
+    taskAxisDebounceTimer = setTimeout(() => {
+      taskAxisDebounceTimer = null
+      void refreshTaskAxis()
+    }, TASK_AXIS_DEBOUNCE_MS)
+  }
+
+  // 会话切换：旧会话的节点必须立刻清空，避免「上一单的任务」冒充本次会话。
+  watch(sessionKey, () => {
+    taskAxisRun.value = null
+    taskAxisMembers.value = []
+    taskAxisActivity.value = {}
+    taskAxisUpdatedAt.value = null
+    taskAxisApprovals.value = []
+    taskAxisError.value = ''
+    void refreshTaskAxis()
+  }, { flush: 'sync' })
+
+  // 面板打开期间轮询兜底；关闭即停（不占后台预算）。
+  let taskAxisPollTimer: ReturnType<typeof setInterval> | null = null
+  watch(rightSidebarOpen, (open) => {
+    if (open) {
+      void refreshTaskAxis()
+      if (taskAxisPollTimer === null) {
+        taskAxisPollTimer = setInterval(() => void refreshTaskAxis(), TASK_AXIS_POLL_MS)
+      }
+      return
+    }
+    if (taskAxisPollTimer !== null) {
+      clearInterval(taskAxisPollTimer)
+      taskAxisPollTimer = null
+    }
+  }, { immediate: true })
+
+  void refreshTaskAxis()
+  const taskAxisUnsubs = [
+    rpc.on('session.event.plan_run', handlePlanRunFrame),
+    rpc.on('session.event.progress', handleProgressFrame),
+    rpc.on('session.event.approval', handleApprovalFrame),
+    rpc.on('exec.approval.requested', handleApprovalFrame),
+    rpc.on('exec.approval.resolved', handleApprovalFrame),
+    rpc.on('plugin.approval.requested', handleApprovalFrame),
+    rpc.on('plugin.approval.resolved', handleApprovalFrame),
+  ]
+  if (getCurrentScope()) {
+    onScopeDispose(() => {
+      taskAxisUnsubs.forEach(unsubscribe => unsubscribe())
+      if (taskAxisPollTimer !== null) clearInterval(taskAxisPollTimer)
+      if (taskAxisDebounceTimer !== null) clearTimeout(taskAxisDebounceTimer)
+    })
+  }
 
   // ── 文件更改列表（侧栏打开时拉取）──
   const sidebarChanges = ref<SidebarFileChange[]>([])
@@ -340,11 +434,20 @@ export function useChatSidebarPanels(deps: ChatSidebarPanelsDeps) {
     staleKeySet.clear()
   }
 
+  /** 任务轴读取失败的如实说明（空串 = 最近一次读取成功） */
+  const taskAxisUnavailable = computed(() => taskAxisError.value)
+  /** 计划运行状态（头部展示「运行中 / 已暂停 / 部分完成」；无运行 = 空串） */
+  const taskAxisRunStatus = computed(() => taskAxisRun.value?.status ?? '')
+
   return {
     fileChangesOpen,
     fileChangesVisible,
     rightSidebarOpen,
     sidebarTasks,
+    sidebarExecutions,
+    taskAxisRunStatus,
+    taskAxisUnavailable,
+    refreshTaskAxis,
     sidebarChanges,
     refreshSidebarChanges,
     onSidebarOpenArtifact,

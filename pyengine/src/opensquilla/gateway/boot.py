@@ -14,6 +14,7 @@ import uuid
 import warnings
 from collections.abc import Callable, Mapping, MutableMapping
 from dataclasses import dataclass, field
+from datetime import datetime
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol, cast
@@ -1943,16 +1944,32 @@ _ASYNCIO_NOISE_CONNECTION_EXCEPTIONS: tuple[type[BaseException], ...] = (
 
 _ASYNCIO_NOISE_FILTER_ATTR = "_opensquilla_asyncio_noise_filter"
 
-# 断开噪声的**节流窗**（秒）：窗内只写第一行，其余只计数不逐条写。
+# 断开噪声的聚合口径。
 #
-# 【为什么逐条写是个缺陷，哪怕只在 DEBUG 下】抑制器的职责就是日志卫生，但实测
-# 它成了它本要消除的东西：一份 391KB 的 debug.log 共 2373 行，其中 **1958 行（82%）**
-# 是同一条 `asyncio client disconnect noise suppressed`（15:15–15:19 每 2–8 秒一条），
-# 把真正有用的行全淹没。浏览器每次刷新/关页都会触发一次，逐条落下必然刷屏。
-# 节流后仍保留「挂断被看见过」的可诊断性（首行 + 下次窗口首行带上次累计次数），
-# 且**单次调用仍恰好写一行** —— `test_benign_noise_is_debug_only_when_debug_is_enabled`
-# 的既有契约不变。
-_ASYNCIO_NOISE_THROTTLE_SECONDS = 60.0
+# 【为什么必须聚合，而不是「每窗一条」】上一版按 60s 窗口写一行「suppressed +
+# carried over」，看起来已经很省，但真机实测它仍然是**每分钟准点一条**：抑制器
+# 的存在感盖过了它压掉的噪音本身，日志页永远刷不完，真 WARN 被埋。用户看到的
+# 21 分钟里 21 条同类行，`carried over` 9–20 —— 说明每分钟仍有 10–21 次挂断，
+# 而**一行汇总都没有解释它们为什么发生**。
+#
+# 新契约：内存里按「分钟窗口 + 原因」聚合，不逐窗写日志。只在两种情况下落一行：
+#   ① 每 10 分钟一条 DEBUG 汇总（总次数 / 每分钟峰值 / 平均 / 原因分布）；
+#   ② 单个完整分钟的挂断数达到阈值（默认 50，可用环境变量覆盖）→ 一条 WARN，
+#      带首次/末次挂断的墙上时间与原因分布。低于阈值不写任何行。
+#
+# 计数与日志级别解耦：即使 INFO/WARNING 档把 DEBUG 汇总过滤掉，计数与阈值
+# 判定仍照常进行 —— 否则「安静」会变成「没看见」。
+_ASYNCIO_NOISE_MINUTE_SECONDS = 60.0
+_ASYNCIO_NOISE_SUMMARY_SECONDS_DEFAULT = 600.0
+_ASYNCIO_NOISE_WARN_PER_MIN_DEFAULT = 50
+_ASYNCIO_NOISE_WARN_ENV = "OPENSQUILLA_ASYNCIO_NOISE_WARN_PER_MIN"
+_ASYNCIO_NOISE_SUMMARY_ENV = "OPENSQUILLA_ASYNCIO_NOISE_SUMMARY_SECONDS"
+
+# 侧车 HTTP keep-alive 空闲超时（秒）。uvicorn 默认 5s，与 Rust 网关的
+# `/api/approvals` 5s 轮询周期撞车：每条连接都在「将被复用」的一刻被服务端
+# 关闭，实测稳定产生 12–15 条新 TCP/分钟，并伴随同量级的 Proactor teardown
+# 噪声。30s 覆盖 5s/15s 两档轮询，连接得以真正复用。
+_SIDECAR_HTTP_KEEPALIVE_SECONDS = 30.0
 
 
 def _is_asyncio_connection_noise(context: Mapping[str, Any]) -> bool:
@@ -1976,47 +1993,219 @@ def _is_asyncio_connection_noise(context: Mapping[str, Any]) -> bool:
     return False
 
 
-def _make_asyncio_connection_noise_handler() -> Callable[[Any, dict[str, Any]], None]:
-    """Build the loop exception handler that silences client-disconnect noise.
+def _asyncio_noise_reason(context: Mapping[str, Any]) -> str:
+    """Stable aggregation key: callback name + exception class/WinError.
 
-    The throttle window lives **in this closure**, not at module level: each
-    built handler owns its own window, so a handler built in one test cannot
-    swallow the first line another test expects to see.
+    Kept short and bounded — the reason set is tiny, so it can live in a dict
+    for a whole window without growing with the event count.
+    """
+    message = str(context.get("message") or "")
+    callback = message
+    marker = "Exception in callback "
+    if marker in message:
+        callback = message.split(marker, 1)[1].split("(", 1)[0].strip()
+    exception = context.get("exception")
+    kind = type(exception).__name__ if isinstance(exception, BaseException) else "unknown"
+    winerror = getattr(exception, "winerror", None)
+    if isinstance(winerror, int):
+        kind = f"{kind}/{winerror}"
+    return f"{callback or 'unknown'} [{kind}]"
+
+
+def _positive_int_from_env(raw: str | None, default: int) -> int:
+    try:
+        value = int((raw or "").strip())
+    except (TypeError, ValueError):
+        return default
+    return value if value > 0 else default
+
+
+def _positive_float_from_env(raw: str | None, default: float) -> float:
+    try:
+        value = float((raw or "").strip())
+    except (TypeError, ValueError):
+        return default
+    return value if value > 0 else default
+
+
+def _format_reason_counts(counts: Mapping[str, int], limit: int = 3) -> str:
+    ordered = sorted(counts.items(), key=lambda item: item[1], reverse=True)[:limit]
+    return ", ".join(f"{reason}={count}" for reason, count in ordered) or "-"
+
+
+def _iso_wall_time(value: float) -> str:
+    return datetime.fromtimestamp(value).isoformat(timespec="seconds")
+
+
+class _DisconnectNoiseAggregator:
+    """Aggregate benign client-disconnect reports without logging every window.
+
+    Each built handler owns one aggregator, so a handler created in a test can
+    never consume another test's first event (the previous closure-based
+    throttle had the same isolation requirement).
     """
 
-    window_start = float("-inf")
-    suppressed = 0
+    def __init__(
+        self,
+        *,
+        clock: Callable[[], float] = time.monotonic,
+        wall_clock: Callable[[], float] = time.time,
+        minute_seconds: float = _ASYNCIO_NOISE_MINUTE_SECONDS,
+        summary_seconds: float = _ASYNCIO_NOISE_SUMMARY_SECONDS_DEFAULT,
+        warn_threshold: int = _ASYNCIO_NOISE_WARN_PER_MIN_DEFAULT,
+    ) -> None:
+        self._clock = clock
+        self._wall_clock = wall_clock
+        self._minute_seconds = max(1.0, float(minute_seconds))
+        self._summary_seconds = max(self._minute_seconds, float(summary_seconds))
+        self._warn_threshold = max(1, int(warn_threshold))
+        now = self._clock()
+        self._minute_start = now
+        self._window_start = now
+        self._minute_counts: dict[str, int] = {}
+        self._minute_first: dict[str, float] = {}
+        self._minute_last: dict[str, float] = {}
+        self._window_total = 0
+        self._window_peak = 0
+        self._window_minutes = 0
+        self._window_reasons: dict[str, int] = {}
+        self._timer: Any = None
 
-    def _handler(loop: Any, context: dict[str, Any]) -> None:
-        nonlocal window_start, suppressed
-        if _is_asyncio_connection_noise(context):
-            # Respect the existing OPENSQUILLA_LOG_LEVEL switch: at WARNING or
-            # ERROR the throttled DEBUG line is invisible anyway, so stay silent.
-            if logging.getLogger(__name__).isEnabledFor(logging.DEBUG):
-                now = time.monotonic()
-                if now - window_start < _ASYNCIO_NOISE_THROTTLE_SECONDS:
-                    suppressed += 1
-                else:
-                    carried, suppressed = suppressed, 0
-                    window_start = now
-                    logger = logging.getLogger(__name__)
-                    if carried:
-                        logger.debug(
-                            "asyncio client disconnect noise suppressed: %s "
-                            "(carried over: %d more in the previous %.0fs)",
-                            context.get("message"),
-                            carried,
-                            _ASYNCIO_NOISE_THROTTLE_SECONDS,
-                        )
-                    else:
-                        logger.debug(
-                            "asyncio client disconnect noise suppressed: %s",
-                            context.get("message"),
-                        )
+    # -- handler entry point ------------------------------------------------
+    def handle(self, loop: Any, context: dict[str, Any]) -> None:
+        if not _is_asyncio_connection_noise(context):
+            loop.default_exception_handler(context)
             return
-        loop.default_exception_handler(context)
+        now = self._clock()
+        self._record(context, now)
+        self._roll(now)
+        self._arm_timer(loop)
 
-    return _handler
+    # -- aggregation --------------------------------------------------------
+    def _record(self, context: Mapping[str, Any], now: float) -> None:
+        reason = _asyncio_noise_reason(context)
+        self._minute_counts[reason] = self._minute_counts.get(reason, 0) + 1
+        wall = self._wall_clock()
+        self._minute_first.setdefault(reason, wall)
+        self._minute_last[reason] = wall
+
+    def _roll(self, now: float) -> None:
+        while now - self._minute_start >= self._minute_seconds:
+            self._finalize_minute()
+            self._minute_start += self._minute_seconds
+        if now - self._window_start >= self._summary_seconds:
+            self._emit_summary(now)
+
+    def _finalize_minute(self) -> None:
+        if not self._minute_counts:
+            return
+        total = sum(self._minute_counts.values())
+        first_wall = min(self._minute_first.values())
+        last_wall = max(self._minute_last.values())
+        self._window_total += total
+        self._window_peak = max(self._window_peak, total)
+        self._window_minutes += 1
+        for reason, count in self._minute_counts.items():
+            self._window_reasons[reason] = self._window_reasons.get(reason, 0) + count
+        if total >= self._warn_threshold:
+            logging.getLogger(__name__).warning(
+                "asyncio client disconnect spike: %d in %.0fs "
+                "(threshold=%d) first=%s last=%s reasons=%s",
+                total,
+                self._minute_seconds,
+                self._warn_threshold,
+                _iso_wall_time(first_wall),
+                _iso_wall_time(last_wall),
+                _format_reason_counts(self._minute_counts),
+            )
+        self._minute_counts.clear()
+        self._minute_first.clear()
+        self._minute_last.clear()
+
+    def _emit_summary(self, now: float) -> None:
+        total = self._window_total
+        peak = self._window_peak
+        minutes = self._window_minutes
+        reasons = dict(self._window_reasons)
+        # 先清状态：即使 DEBUG 被过滤，窗口统计也不能无限增长。
+        self._window_total = 0
+        self._window_peak = 0
+        self._window_minutes = 0
+        self._window_reasons.clear()
+        self._window_start = now
+        if total <= 0:
+            return
+        logger = logging.getLogger(__name__)
+        if not logger.isEnabledFor(logging.DEBUG):
+            return
+        avg = total / max(1, minutes)
+        logger.debug(
+            "asyncio client disconnect summary: suppressed=%d window=%.0fs "
+            "peak_per_min=%d avg_per_min=%.1f active_minutes=%d reasons=%s",
+            total,
+            self._summary_seconds,
+            peak,
+            avg,
+            minutes,
+            _format_reason_counts(reasons),
+        )
+
+    # -- timer: flush a partial/spiking minute even during a quiet tail -----
+    def _arm_timer(self, loop: Any) -> None:
+        if self._timer is not None:
+            return
+        call_later = getattr(loop, "call_later", None)
+        if call_later is None:
+            # Fake loops in tests have no scheduler; callers drive the clock.
+            return
+        now = self._clock()
+        deadlines: list[float] = []
+        if self._minute_counts:
+            deadlines.append(self._minute_start + self._minute_seconds - now)
+        if self._window_total > 0:
+            deadlines.append(self._window_start + self._summary_seconds - now)
+        if not deadlines:
+            return
+        delay = max(0.05, min(deadlines))
+        self._timer = call_later(delay, self._on_timer, loop)
+
+    def _on_timer(self, loop: Any) -> None:
+        self._timer = None
+        self._roll(self._clock())
+        self._arm_timer(loop)
+
+
+def _make_asyncio_connection_noise_handler(
+    *,
+    clock: Callable[[], float] = time.monotonic,
+    wall_clock: Callable[[], float] = time.time,
+    minute_seconds: float = _ASYNCIO_NOISE_MINUTE_SECONDS,
+    summary_seconds: float | None = None,
+    warn_threshold: int | None = None,
+) -> Callable[[Any, dict[str, Any]], None]:
+    """Build the loop exception handler that aggregates client-disconnect noise.
+
+    Thresholds are env-overridable so operators can tighten them without a code
+    change; tests inject the clock and thresholds directly.
+    """
+    if summary_seconds is None:
+        summary_seconds = _positive_float_from_env(
+            os.environ.get(_ASYNCIO_NOISE_SUMMARY_ENV),
+            _ASYNCIO_NOISE_SUMMARY_SECONDS_DEFAULT,
+        )
+    if warn_threshold is None:
+        warn_threshold = _positive_int_from_env(
+            os.environ.get(_ASYNCIO_NOISE_WARN_ENV),
+            _ASYNCIO_NOISE_WARN_PER_MIN_DEFAULT,
+        )
+    aggregator = _DisconnectNoiseAggregator(
+        clock=clock,
+        wall_clock=wall_clock,
+        minute_seconds=minute_seconds,
+        summary_seconds=summary_seconds,
+        warn_threshold=warn_threshold,
+    )
+    return aggregator.handle
 
 
 def _install_asyncio_connection_noise_filter() -> None:
@@ -4772,6 +4961,15 @@ async def start_gateway_server(
             # bearer material. Keep request targets out of uvicorn's access
             # logger; structured gateway events remain available.
             "access_log": False,
+            # HTTP keep-alive must outlive the sidecar's REST poll cadence.
+            #
+            # 真机实测（2026-11-02）：Rust 网关的池化 client 每 5s 拉一次
+            # `/api/approvals`，而 uvicorn 默认 `timeout_keep_alive=5` —— 轮询
+            # 周期与空闲超时相等，连接每次都在「刚好要被复用」时被服务端关闭，
+            # 于是每分钟新建 12–15 条 TCP，每次 teardown 都在 Proactor 上抛
+            # `_call_connection_lost`（WinError 10054），把 WARN 淹没。把空闲
+            # 超时抬到 30s，轮询会复用同一条连接，teardown 只在真正空闲时发生。
+            "timeout_keep_alive": _SIDECAR_HTTP_KEEPALIVE_SECONDS,
         }
         if config.tls.keyfile and config.tls.certfile:
             uvicorn_kwargs["ssl_keyfile"] = config.tls.keyfile

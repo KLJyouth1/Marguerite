@@ -50,7 +50,7 @@ useDialogA11y(rootRef, toRef(props, 'open'), () => emit('close'), { initialFocus
 .tool-sheet-overlay {
   position: fixed;
   inset: 0;
-  z-index: 300;
+  z-index: var(--layer-drawer);
   background: var(--scrim);
   display: flex;
   justify-content: flex-end;
@@ -105,7 +105,7 @@ useDialogA11y(rootRef, toRef(props, 'open'), () => emit('close'), { initialFocus
   padding: var(--sp-3);
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   .tool-sheet {
     width: 100%;
   }

@@ -264,7 +264,7 @@ defineExpose({ launch, blocking, source, args })
 
 .msp__title {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: var(--fs-md);
   font-weight: 600;
   letter-spacing: .01em;
 }
@@ -279,7 +279,7 @@ defineExpose({ launch, blocking, source, args })
 }
 
 .msp__label {
-  font-size: .82rem;
+  font-size: var(--fs-xs);
   color: var(--text-muted);
 }
 
@@ -303,7 +303,7 @@ defineExpose({ launch, blocking, source, args })
   border-radius: var(--radius-control);
   background: transparent;
   color: var(--text-muted);
-  font-size: .82rem;
+  font-size: var(--fs-xs);
   cursor: pointer;
   transition: background var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
 }
@@ -336,7 +336,7 @@ defineExpose({ launch, blocking, source, args })
 }
 
 .msp__option-text {
-  font-size: .84rem;
+  font-size: var(--fs-xs);
 }
 
 .msp__radio {
@@ -361,7 +361,7 @@ defineExpose({ launch, blocking, source, args })
 
 .msp__error {
   margin: 0;
-  font-size: .8rem;
+  font-size: var(--fs-xs);
   color: var(--danger);
 }
 
@@ -378,7 +378,7 @@ defineExpose({ launch, blocking, source, args })
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--bg) 60%, transparent);
   color: var(--text-muted);
-  font-size: .78rem;
+  font-size: var(--fs-xs);
   overflow-wrap: anywhere;
 }
 

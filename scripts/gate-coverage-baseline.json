@@ -1,0 +1,101 @@
+{
+  "_policy": "只允许减少，不允许新增：新增孤儿必须保持红色，不得通过往本文件添加名字让门禁变绿；已接通或不存在的基线条目也会失败。",
+  "orphans": [
+    {
+      "name": "check-design-authority.py",
+      "reason": "设计回归与 strict 收口口径仍由设计线单独运行，暂不进入统一构建前置。",
+      "owner": "design",
+      "since": "2026-11-04"
+    },
+    {
+      "name": "check-disk-budget.py",
+      "reason": "依赖连续磁盘快照；历史不足属于未验证，由磁盘卫生工作流单独执行。",
+      "owner": "disk-hygiene",
+      "since": "2026-11-04"
+    },
+    {
+      "name": "check-doc-claim-contracts.py",
+      "reason": "文档合同仍在独立试运行，尚未批准进入统一门禁。",
+      "owner": "docs",
+      "since": "2026-11-04"
+    },
+    {
+      "name": "check-doc-quality.py",
+      "reason": "需要显式指定受检文档与类型，不是无参数的仓库级检查。",
+      "owner": "docs",
+      "since": "2026-11-04"
+    },
+    {
+      "name": "check-doc-size.py",
+      "reason": "文档体积口径随手册拆分工作线收口后再接入，暂由文档线单跑。",
+      "owner": "docs",
+      "since": "2026-11-04"
+    },
+    {
+      "name": "check-effective-chain.py",
+      "reason": "依赖本机安装目录、构建产物与运行进程，干净 clone 或 CI 无法取证。",
+      "owner": "release",
+      "since": "2026-11-04"
+    },
+    {
+      "name": "check-installed-build.py",
+      "reason": "依赖用户机器已安装版本与注册表状态，不适合作为统一构建前置。",
+      "owner": "release",
+      "since": "2026-11-04"
+    },
+    {
+      "name": "check-lfs-models.py",
+      "reason": "检查特定模型制品包与 LFS 内容，归打包资源卫生流程而非通用闸门。",
+      "owner": "packaging",
+      "since": "2026-11-04"
+    },
+    {
+      "name": "check-pricing-config.py",
+      "reason": "官网价格与活动配置由 pricing/website 工作线单独收口，暂不进入 fast/core/all。",
+      "owner": "website",
+      "since": "2026-11-04"
+    },
+    {
+      "name": "check-pyengine-collection.py",
+      "reason": "全量 collect 会导入门禁故意排除的测试树，脚本自身明确不接入 verify.sh。",
+      "owner": "pyengine",
+      "since": "2026-11-04"
+    },
+    {
+      "name": "check-silent-failures.mjs",
+      "reason": "历史静默失败棘轮仍由前端治理线单独运行，暂不进入统一构建前置。",
+      "owner": "webui",
+      "since": "2026-11-04"
+    },
+    {
+      "name": "check-simple-task-latency.mjs",
+      "reason": "需要真实网关、模型响应与首字时延，属于运行态性能探针。",
+      "owner": "runtime",
+      "since": "2026-11-04"
+    },
+    {
+      "name": "check-website-claims.py",
+      "reason": "脚本明确登记为 CI docs job 专用，刻意不进入 verify.sh --all。",
+      "owner": "website",
+      "since": "2026-11-04"
+    },
+    {
+      "name": "check-website-links.py",
+      "reason": "官网链接检查由 website 独立门禁链收口，暂不进入 fast/core/all。",
+      "owner": "website",
+      "since": "2026-11-04"
+    },
+    {
+      "name": "check-website-prices.py",
+      "reason": "官网价格硬编码检查由 pricing/website 工作线单独收口。",
+      "owner": "website",
+      "since": "2026-11-04"
+    },
+    {
+      "name": "check-website-runtime.cjs",
+      "reason": "需要 Playwright 与真实浏览器，归官网运行态证据链而非便宜前置检查。",
+      "owner": "website",
+      "since": "2026-11-04"
+    }
+  ]
+}

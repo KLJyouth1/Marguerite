@@ -108,9 +108,7 @@ impl<T: McpTransport> McpEndpoint<T> {
     /// [`ToolSpec`]，由外层闸门决策。
     pub async fn call_tool(&self, name: &str, args: Value) -> Result<Value, McpError> {
         if name.is_empty() {
-            return Err(McpError::InvalidArgs(
-                "tool name 不可为空".to_string(),
-            ));
+            return Err(McpError::InvalidArgs("tool name 不可为空".to_string()));
         }
         if !args.is_object() {
             let shape = if args.is_null() {
@@ -170,7 +168,10 @@ mod tests {
         }
 
         async fn call_tool(&self, name: &str, args: Value) -> Result<Value, McpError> {
-            self.calls.lock().unwrap().push((name.to_string(), args.clone()));
+            self.calls
+                .lock()
+                .unwrap()
+                .push((name.to_string(), args.clone()));
             match self.canned.iter().find(|(n, _)| n == name) {
                 Some((_, v)) => Ok(v.clone()),
                 None => Err(McpError::ToolNotFound(name.to_string())),
@@ -203,10 +204,7 @@ mod tests {
 
     #[tokio::test]
     async fn list_tools_passes_through_transport() {
-        let ep = McpEndpoint::new(
-            "stub",
-            StubTransport::new(sample_tools(), vec![]),
-        );
+        let ep = McpEndpoint::new("stub", StubTransport::new(sample_tools(), vec![]));
         let tools = ep.list_tools().await.unwrap();
         assert_eq!(tools.len(), 3);
         assert_eq!(tools[0].name, "read_file");
@@ -222,7 +220,10 @@ mod tests {
             "stub",
             StubTransport::new(
                 sample_tools(),
-                vec![("read_file".to_string(), serde_json::json!({"content": "hi"}))],
+                vec![(
+                    "read_file".to_string(),
+                    serde_json::json!({"content": "hi"}),
+                )],
             ),
         );
         let out = ep
@@ -239,10 +240,7 @@ mod tests {
 
     #[tokio::test]
     async fn call_tool_rejects_empty_name_before_transport() {
-        let ep = McpEndpoint::new(
-            "stub",
-            StubTransport::new(sample_tools(), vec![]),
-        );
+        let ep = McpEndpoint::new("stub", StubTransport::new(sample_tools(), vec![]));
         let err = ep.call_tool("", serde_json::json!({})).await.unwrap_err();
         match err {
             McpError::InvalidArgs(_) => {}
@@ -254,10 +252,7 @@ mod tests {
 
     #[tokio::test]
     async fn call_tool_rejects_non_object_args() {
-        let ep = McpEndpoint::new(
-            "stub",
-            StubTransport::new(sample_tools(), vec![]),
-        );
+        let ep = McpEndpoint::new("stub", StubTransport::new(sample_tools(), vec![]));
         for bad in [
             serde_json::json!(null),
             serde_json::json!([1, 2, 3]),
@@ -277,10 +272,7 @@ mod tests {
 
     #[tokio::test]
     async fn call_tool_unknown_name_propagates_tool_not_found() {
-        let ep = McpEndpoint::new(
-            "stub",
-            StubTransport::new(sample_tools(), vec![]),
-        );
+        let ep = McpEndpoint::new("stub", StubTransport::new(sample_tools(), vec![]));
         let err = ep
             .call_tool("does_not_exist", serde_json::json!({}))
             .await

@@ -129,10 +129,7 @@ impl SecuritySeam {
         if is_dangerous(method) {
             let pending = self
                 .gate
-                .request(method, "{}".to_string(), RiskLevel::High)
-                .ok_or_else(|| {
-                    SecurityError::new(OPS_CONFIRM_BUSY, "another approval is pending")
-                })?;
+                .request(method, "{}".to_string(), RiskLevel::High);
             self.pending
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())

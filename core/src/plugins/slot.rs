@@ -18,6 +18,8 @@
 //!   声明插入的条目能落在确定的相对位置。
 //! - **`disabled`**：被停用的槽位不再出现在 `list()`，且 `invoke()` 显式报错，
 //!   绝不静默可用。
+//! - **注销需声明意图（#72 同族守卫）**：`unregister(name, reason)` 空 `reason`
+//!   直接 `Err` ——静默移除与静默覆盖是同一条红线的两面（可见能力集不得无账可查地缩小）。
 
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
@@ -163,12 +165,28 @@ impl PluginSlot {
         )
     }
 
-    /// 注销槽位
-    pub fn unregister(&mut self, name: &str) -> bool {
+    /// 注销槽位（**#72 同族守卫**：移除必须显式声明意图）。
+    ///
+    /// 静默移除与静默覆盖是同一条红线的两面——都让「可见能力集」无声缩小。
+    /// 与 append-only 注册（[`register`]）同族：
+    /// - `reason` 必须非空：调用方在签名层面声明意图，空 reason 直接 `Err`；
+    /// - 真实移除写 info 日志（对齐 `agent/tool_schema.rs` 的 `face_changed` 归因纪律），
+    ///   排障时能看到「谁、以什么理由撤了哪个槽」。
+    ///
+    /// 返回是否真的移除了（不存在 = `Ok(false)`，不是错误）。
+    pub fn unregister(&mut self, name: &str, reason: &str) -> Result<bool, String> {
+        if reason.trim().is_empty() {
+            return Err(format!(
+                "槽位 `{name}` 注销被拒（#72 单调性守卫）：移除必须携带非空 reason 声明意图，不得静默移除"
+            ));
+        }
         let removed = self.slots.remove(name).is_some() && self.executors.remove(name).is_some();
         // 同步清理停用标记，避免「注销后同名重注册仍是停用态」的残留。
         self.disabled.remove(name);
-        removed
+        if removed {
+            tracing::info!(slot = %name, reason = %reason, "槽位已注销（声明意图的移除）");
+        }
+        Ok(removed)
     }
 
     /// 获取槽位描述
@@ -354,9 +372,25 @@ mod tests {
         let mut slot = PluginSlot::new();
         slot.register_tool("temp", "临时", Value::Null, Arc::new(EchoExecutor))
             .unwrap();
-        assert!(slot.unregister("temp"));
+        assert!(slot.unregister("temp", "会话结束，回收临时槽位").unwrap());
         assert!(!slot.contains("temp"));
-        assert!(!slot.unregister("temp"));
+        // 不存在 → Ok(false)（移除不存在的项不是错误，但同样要求声明意图）。
+        assert!(!slot.unregister("temp", "再次尝试").unwrap());
+    }
+
+    /// #72 同族守卫：空 reason 的注销必须被拒，槽位原样保留（静默移除不是合法操作）。
+    #[test]
+    fn unregister_without_declared_intent_is_rejected() {
+        let mut slot = PluginSlot::new();
+        slot.register_tool("keep", "保留", Value::Null, Arc::new(EchoExecutor))
+            .unwrap();
+        let err = slot
+            .unregister("keep", "   ")
+            .expect_err("空 reason 注销必须返回 Err");
+        assert!(err.contains("keep"), "错误信息须含槽位名，实际: {err}");
+        assert!(err.contains("reason"), "错误信息须说明原因，实际: {err}");
+        assert!(slot.contains("keep"), "注销被拒后槽位必须原样保留");
+        assert!(slot.invoke("keep", &HashMap::new()).is_ok());
     }
 
     #[test]

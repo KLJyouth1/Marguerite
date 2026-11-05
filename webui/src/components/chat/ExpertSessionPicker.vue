@@ -116,7 +116,7 @@ useDocumentEvent('keydown', (event) => {
   cursor: pointer;
   display: inline-flex;
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
   gap: var(--sp-1);
   justify-content: center;
   min-height: 30px;

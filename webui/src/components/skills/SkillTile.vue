@@ -153,7 +153,7 @@ const fallbackIcon = computed<IconName>(() => assignedFallbackIcon(props.name ||
   border: 1px solid color-mix(in srgb, currentColor 9%, transparent);
   border-radius: var(--radius-md);
   display: inline-flex;
-  font-size: 20px;
+  font-size: var(--fs-lg);
   height: 44px;
   justify-content: center;
   width: 44px;
@@ -161,7 +161,7 @@ const fallbackIcon = computed<IconName>(() => assignedFallbackIcon(props.name ||
 .sk-tile__avatar {
   background: var(--bg-surface-2, var(--bg-elevated));
   color: var(--text);
-  font-size: 17px;
+  font-size: var(--fs-md);
   font-weight: 750;
 }
 /* Tinted letter-avatar palette — soft hue background + hue-dominant glyph,
@@ -201,7 +201,7 @@ const fallbackIcon = computed<IconName>(() => assignedFallbackIcon(props.name ||
   border-radius: var(--radius-sm);
   color: var(--text-dim);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   line-height: 18px;
   padding: 0 6px;
 }
@@ -228,7 +228,7 @@ const fallbackIcon = computed<IconName>(() => assignedFallbackIcon(props.name ||
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   line-height: 1.7;
   /* Reserve two lines so every tile is the same taller height, even when a
      description is short. */
@@ -257,7 +257,7 @@ const fallbackIcon = computed<IconName>(() => assignedFallbackIcon(props.name ||
 .sk-tile__add:hover:not(:disabled) { background: var(--accent, var(--bg-elevated)); border-color: var(--border-strong, var(--border)); }
 .sk-tile__add:focus-visible { box-shadow: var(--focus-ring); outline: 0; }
 .sk-tile__add:disabled { cursor: default; opacity: 0.6; }
-.sk-tile__add--done { border-radius: var(--radius-sm); font-size: 11px; width: auto; padding: 0 var(--sp-2); }
+.sk-tile__add--done { border-radius: var(--radius-sm); font-size: var(--fs-2xs); width: auto; padding: 0 var(--sp-2); }
 .sk-tile__spinner { height: 14px; width: 14px; }
 
 .sk-tile--meta {
@@ -280,7 +280,7 @@ const fallbackIcon = computed<IconName>(() => assignedFallbackIcon(props.name ||
   bottom: -4px;
   color: var(--accent);
   display: inline-flex;
-  font-size: 9px;
+  font-size: var(--fs-2xs);
   height: 17px;
   justify-content: center;
   position: absolute;
@@ -312,14 +312,14 @@ const fallbackIcon = computed<IconName>(() => assignedFallbackIcon(props.name ||
 .sk-tile__avatar {
   border: 0;
   border-radius: var(--radius-md);
-  font-size: 15px;
+  font-size: var(--fs-md);
   height: 36px;
   width: 36px;
 }
-.sk-tile__emoji { font-size: 18px; }
+.sk-tile__emoji { font-size: var(--fs-lg); }
 .sk-tile__body { gap: 9px; }
 .sk-tile__name {
-  font-size: 13px;
+  font-size: var(--fs-xs);
   font-weight: 650;
 }
 .sk-tile__desc {
@@ -385,7 +385,7 @@ const fallbackIcon = computed<IconName>(() => assignedFallbackIcon(props.name ||
   height: 28px;
   width: 28px;
 }
-.sk-tile__emoji { font-size: 20px; }
+.sk-tile__emoji { font-size: var(--fs-lg); }
 .sk-tile__avatar--0 { color: var(--accent); }
 .sk-tile__avatar--1 { color: var(--ok); }
 .sk-tile__avatar--2 { color: var(--info); }
@@ -412,7 +412,7 @@ const fallbackIcon = computed<IconName>(() => assignedFallbackIcon(props.name ||
   width: 32px;
 }
 .sk-tile__emoji {
-  font-size: 24px;
+  font-size: var(--fs-xl);
   line-height: 1;
 }
 .sk-tile__avatar svg {
@@ -480,13 +480,13 @@ const fallbackIcon = computed<IconName>(() => assignedFallbackIcon(props.name ||
 }
 .sk-tile__name {
   font-family: inherit;
-  font-size: 13px;
+  font-size: var(--fs-xs);
   font-weight: 650;
   line-height: 20px;
 }
 .sk-tile__desc {
   font-family: inherit;
-  font-size: 13px;
+  font-size: var(--fs-xs);
   line-height: 26px;
   min-height: 52px;
 }

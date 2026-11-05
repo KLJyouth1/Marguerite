@@ -139,10 +139,8 @@ pub(super) fn is_own_gateway(port: u16) -> bool {
 /// 只写系统临时目录下的探针（绝不写真实用户数据目录）。
 pub fn check_data_dir_write(_config: &Config) -> DoctorItem {
     let data_dir = Config::data_dir();
-    let probe_dir = std::env::temp_dir().join(format!(
-        "marguerite-doctor-probe-{}",
-        uuid::Uuid::new_v4()
-    ));
+    let probe_dir =
+        std::env::temp_dir().join(format!("marguerite-doctor-probe-{}", uuid::Uuid::new_v4()));
     // 目录本身可创建 + 可写一个探针文件，即判定可写。
     let ok = write_probe(&probe_dir).is_ok();
     let _ = std::fs::remove_dir_all(&probe_dir);
@@ -203,7 +201,8 @@ pub fn check_resources() -> DoctorItem {
             label: "嵌入资源完整性".to_string(),
             status: Status::Missing,
             detail: format!("缺失资源: {}", missing.join(", ")),
-            fix_hint: "重装 Marguerite，并从官方发布包解压完整资源目录（webui/skills/modes/docs）".to_string(),
+            fix_hint: "重装 Marguerite，并从官方发布包解压完整资源目录（webui/skills/modes/docs）"
+                .to_string(),
         }
     }
 }

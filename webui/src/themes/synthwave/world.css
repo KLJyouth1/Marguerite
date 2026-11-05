@@ -132,7 +132,7 @@
      while the animation actually runs (reduced motion pays nothing). */
   [data-theme="synthwave"] body::after {
     will-change: transform;
-    animation: synthwave-grid 6s linear infinite; /* motion-allow */
+    animation: synthwave-grid var(--dur-ambient-6000) linear infinite; /* motion-allow */
   }
   /* A slow breathing neon bloom: OPACITY on the glow overlay only. */
   [data-theme="synthwave"] .btn--primary::after,

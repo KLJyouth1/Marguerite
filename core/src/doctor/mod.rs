@@ -18,6 +18,7 @@
 //! backend.rs    —— 第 2 项（WSL / Docker）
 //! connectivity.rs —— 第 7 项（模型 API 探活）
 //! router_weights.rs —— 第 8 项（SquillaRouter ML 权重完整性）
+//! orphan_locks.rs —— 第 10 项（#67 孤儿锁判活：按锁内 pid 判存活，只报不清）
 //! ```
 
 pub mod appliance;
@@ -25,6 +26,7 @@ pub mod auth_probe;
 pub mod backend;
 pub mod connectivity;
 pub mod disk;
+pub mod orphan_locks;
 pub mod router_weights;
 
 use serde::Serialize;
@@ -154,8 +156,8 @@ pub fn run_doctor() -> String {
 
 /// 运行完整 doctor 体检，返回 **JSON 字符串**（可被 CLI / RPC 直接输出）。
 ///
-/// 聚合全部 8 项，逐项收集 `{id,label,status,detail,fix_hint}`，最后排序为
-/// `python -> gateway_port -> data_dir -> resources -> disk -> backend -> model_api -> router_weights`。
+/// 聚合全部 11 项，逐项收集 `{id,label,status,detail,fix_hint}`，最后排序为
+/// `python -> gateway_port -> data_dir -> resources -> disk -> backend -> model_api -> router_weights -> tier_caps -> orphan_locks -> tool_ledger`。
 pub fn run_doctor_with_config(config: &Config) -> String {
     run_doctor_with_config_probe(config, connectivity::AuthProbeTier::Off)
 }
@@ -164,10 +166,7 @@ pub fn run_doctor_with_config(config: &Config) -> String {
 ///
 /// ⚠️ 本函数会自建 runtime 并 `block_on`，**不可**在 async 上下文里调用。
 /// 网关 RPC 请改用 [`run_doctor_with_config_probe_async`]。
-pub fn run_doctor_with_config_probe(
-    config: &Config,
-    probe: connectivity::AuthProbeTier,
-) -> String {
+pub fn run_doctor_with_config_probe(config: &Config, probe: connectivity::AuthProbeTier) -> String {
     let config = config.clone();
     match tokio::runtime::Runtime::new() {
         Ok(rt) => rt.block_on(run_doctor_with_config_probe_async(&config, probe)),
@@ -200,11 +199,7 @@ pub async fn run_doctor_with_config_probe_async(
     let status = report_status(&summary);
     let report = DoctorReport {
         version: env!("CARGO_PKG_VERSION").to_string(),
-        platform: format!(
-            "{} ({} bit)",
-            std::env::consts::OS,
-            std::env::consts::ARCH
-        ),
+        platform: format!("{} ({} bit)", std::env::consts::OS, std::env::consts::ARCH),
         generated_at: chrono::Utc::now().to_rfc3339(),
         items,
         summary,
@@ -264,7 +259,10 @@ pub fn check_tier_caps() -> DoctorItem {
         ));
     }
     for (id, tier, why) in &audit.mismatched {
-        hint.push(format!("{id} 声明为 {tier:?} 但不满足准入：{}", why.join("；")));
+        hint.push(format!(
+            "{id} 声明为 {tier:?} 但不满足准入：{}",
+            why.join("；")
+        ));
     }
     degraded_item("tier_caps", "档位能力声明", detail, hint.join(" | "))
 }
@@ -280,7 +278,8 @@ async fn collect_items_async(
     use_cache: bool,
 ) -> Vec<DoctorItem> {
     // 按 PACKAGING.md §6.1 的 8 项顺序逐项收集；每一项都是独立、可亲验的诊断器。
-    let mut items = Vec::with_capacity(8);
+    // （§6.1 是历史基线：9=档位能力声明、10=孤儿锁判活 为后续追加，不在其列。）
+    let mut items = Vec::with_capacity(11);
     let ttl = if use_cache {
         EXPENSIVE_ITEM_TTL
     } else {
@@ -288,7 +287,11 @@ async fn collect_items_async(
     };
 
     // 1. Python 3.12+（昂贵：逐候选 spawn 解释器）
-    items.push(cached_expensive_item("python", ttl, appliance::check_python));
+    items.push(cached_expensive_item(
+        "python",
+        ttl,
+        appliance::check_python,
+    ));
 
     // 2. WSL / Docker 可用性（昂贵：`wsl.exe -l -q` / `docker info`）
     items.push(cached_expensive_item(
@@ -321,14 +324,203 @@ async fn collect_items_async(
     //    接上 M2 的准入校验：否则用户看不到"旗舰档其实未经过能力校验"。
     items.push(check_tier_caps());
 
+    // 10. 孤儿锁判活（#67，昂贵：Windows 判活按锁数 spawn tasklist → 进昂贵项缓存）。
+    //     只读诊断：按锁内 pid 判存活，读不到/无 pid 一律不判死；默认不清理。
+    items.push(cached_expensive_item("orphan_locks", ttl, || {
+        orphan_locks::check_orphan_locks(config)
+    }));
+
+    // 11. 工具副作用账本（廉价：只读 SQLite 元数据；DB 损坏/未知结局如实 DEGRADED）。
+    items.push(check_tool_ledger());
+
+    // 12. bot 归属迁移状态（廉价：只读 PRAGMA；旧库缺列 → DEGRADED，不静默）。
+    items.push(check_bot_scope());
+
     items
+}
+
+/// bot 归属迁移状态：五个台账的 `agent_id` 列是否已就绪（只读，不执行 DDL）。
+///
+/// 为什么进 doctor：迁移是「只增列、旧数据保持 NULL」的数据修复，若某台机器的
+/// 旧库没跑过迁移，记忆/提醒的 bot 隔离会在运行期静默退化成「全共享」——
+/// 这必须在体检里可见，而不是等用户发现串味。
+pub fn check_bot_scope() -> DoctorItem {
+    let report = crate::bot::migration::report();
+    let stores = report["stores"].as_array().cloned().unwrap_or_default();
+    let pending = report["pending"].as_u64().unwrap_or(0);
+    let ready = stores
+        .iter()
+        .filter(|s| s["state"] == "already_present")
+        .count();
+    let missing_db = stores
+        .iter()
+        .filter(|s| s["state"] == "missing_db")
+        .count();
+    let errors = stores.iter().filter(|s| s["state"] == "error").count();
+    let detail = format!(
+        "bot 归属列：已就绪 {ready}/{}，待迁移 {pending}，未建库 {missing_db}，读取错误 {errors}",
+        stores.len()
+    );
+    if pending > 0 || errors > 0 {
+        degraded_item(
+            "bot_scope",
+            "bot 归属迁移",
+            detail,
+            "启动网关（各台账 init 会自动补列）或调用 bot::migration::run_all()；只增列，旧数据保持 NULL".to_string(),
+        )
+    } else {
+        ok_item("bot_scope", "bot 归属迁移", detail)
+    }
+}
+
+/// 工具副作用账本健康：DB 损坏 → DEGRADED（非幂等写 fail-closed）；
+/// `unknown > 0` → DEGRADED（重启遗留/失败结局需要外部核验）。
+pub fn check_tool_ledger() -> DoctorItem {
+    let cfg = crate::tools::reliability::ReliabilityConfig::from_env();
+    check_tool_ledger_at_with_rotation(
+        &crate::tools::reliability::ledger_db_path(),
+        cfg.ledger_archive_max_bytes,
+        cfg.ledger_archive_keep,
+    )
+}
+
+fn check_tool_ledger_at_with_rotation(
+    path: &std::path::Path,
+    archive_max_bytes: u64,
+    archive_keep: usize,
+) -> DoctorItem {
+    match crate::tools::reliability::probe_ledger_db_with_rotation(
+        path,
+        archive_max_bytes,
+        archive_keep,
+    ) {
+        Ok(probe) if !probe.initialized => ok_item(
+            "tool_ledger",
+            "工具副作用账本",
+            format!(
+                "{}（未启用或尚未创建；账本实例数无法判定）；{}",
+                path.display(),
+                ledger_archive_line(&probe.archive)
+            ),
+        ),
+        Ok(probe) if probe.unknown > 0 || probe.started > 0 => degraded_item(
+            "tool_ledger",
+            "工具副作用账本",
+            format!(
+                "{}：{} 行，unknown={} started={}（需外部核验）；{}；{}",
+                path.display(),
+                probe.total,
+                probe.unknown,
+                probe.started,
+                ledger_owner_line(&probe),
+                ledger_archive_line(&probe.archive)
+            ),
+            "核验受影响的写操作并显式 resolve；修复前同参非幂等写会被拒绝".to_string(),
+        ),
+        Ok(probe) => ok_item(
+            "tool_ledger",
+            "工具副作用账本",
+            format!(
+                "{}：{} 行，无未知结局；{}；{}",
+                path.display(),
+                probe.total,
+                ledger_owner_line(&probe),
+                ledger_archive_line(&probe.archive)
+            ),
+        ),
+        Err(e) => {
+            let archive = crate::tools::reliability::probe_archive(
+                path,
+                archive_max_bytes,
+                archive_keep,
+            );
+            degraded_item(
+                "tool_ledger",
+                "工具副作用账本",
+                format!(
+                    "{} 不可用：{e}；账本实例数无法判定（风险：多实例共享时容量/清理不可见）；{}",
+                    path.display(),
+                    ledger_archive_line(&archive)
+                ),
+                "检查目录权限/磁盘；修复或删除损坏的 tool-ledger.db 后重启（非幂等写当前 fail-closed）"
+                    .to_string(),
+            )
+        }
+    }
+}
+
+/// 归档轮转事实文案：大小/阈值、`.1..N` 个数、最旧时间、下一次滚动触发行。
+fn ledger_archive_line(archive: &crate::tools::reliability::ArchiveProbe) -> String {
+    let oldest = archive
+        .oldest_ms
+        .and_then(|ms| chrono::DateTime::<chrono::Utc>::from_timestamp_millis(ms as i64))
+        .map(|dt| dt.format("%Y-%m-%d %H:%M:%S UTC").to_string())
+        .unwrap_or_else(|| "—".to_string());
+    let percent = archive
+        .size_bytes
+        .saturating_mul(100)
+        .checked_div(archive.max_bytes)
+        .map(|value| format!("{}%", value.min(100)))
+        .unwrap_or_else(|| "阈值不可用".to_string());
+    let next = if archive.max_bytes == 0 {
+        "阈值不可用（无法判定滚动点）".to_string()
+    } else if archive.size_bytes >= archive.max_bytes {
+        "已超过阈值，下一次归档写入前滚动".to_string()
+    } else {
+        format!(
+            "按字节再写 {} 触发滚动",
+            human_bytes(archive.max_bytes - archive.size_bytes)
+        )
+    };
+    format!(
+        "归档 {}：{} / {}（{}），现存 .1..N={} 个（保留上限 {}），最旧 {}；{}",
+        archive.path.display(),
+        human_bytes(archive.size_bytes),
+        human_bytes(archive.max_bytes),
+        percent,
+        archive.backups,
+        archive.keep,
+        oldest,
+        next
+    )
+}
+
+fn human_bytes(bytes: u64) -> String {
+    const KB: u64 = 1024;
+    const MB: u64 = 1024 * KB;
+    const GB: u64 = 1024 * MB;
+    if bytes >= GB {
+        format!("{:.1} GB", bytes as f64 / GB as f64)
+    } else if bytes >= MB {
+        format!("{:.1} MB", bytes as f64 / MB as f64)
+    } else if bytes >= KB {
+        format!("{:.1} KB", bytes as f64 / KB as f64)
+    } else {
+        format!("{bytes} B")
+    }
+}
+
+/// 多实例可见性文案：10 分钟心跳估算，不是精确租约。
+fn ledger_owner_line(probe: &crate::tools::reliability::LedgerProbe) -> String {
+    if probe.owners_active == 0 {
+        "账本实例数无法判定（无活跃 owner 心跳）；风险：多实例共享账本时容量/清理可能互相影响"
+            .to_string()
+    } else {
+        format!(
+            "账本实例 {} 活跃 / {} 记录（10 分钟心跳估算，非精确租约）",
+            probe.owners_active, probe.owners_total
+        )
+    }
 }
 
 /// 统计各状态数量。
 fn summarize(items: &[DoctorItem]) -> DoctorSummary {
     let ok = items.iter().filter(|i| i.status == Status::Ok).count();
     let missing = items.iter().filter(|i| i.status == Status::Missing).count();
-    let degraded = items.iter().filter(|i| i.status == Status::Degraded).count();
+    let degraded = items
+        .iter()
+        .filter(|i| i.status == Status::Degraded)
+        .count();
     DoctorSummary {
         total: items.len(),
         ok,

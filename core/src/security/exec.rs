@@ -85,6 +85,9 @@ pub struct ExecRequest<'a> {
     pub timeout: Duration,
     pub shell: ExecShell,
     pub max_output_bytes: usize,
+    /// `Some(names)` 时：先 `env_clear()`，再只注入这些变量（缺失的静默跳过）。
+    /// `None`（默认）= 继承父进程环境，**与改造前完全一致**。
+    pub env_allowlist: Option<Vec<String>>,
 }
 
 impl<'a> ExecRequest<'a> {
@@ -95,6 +98,7 @@ impl<'a> ExecRequest<'a> {
             timeout: DEFAULT_TIMEOUT,
             shell: ExecShell::Default,
             max_output_bytes: DEFAULT_MAX_OUTPUT,
+            env_allowlist: None,
         }
     }
 
@@ -112,6 +116,12 @@ impl<'a> ExecRequest<'a> {
         self.max_output_bytes = bytes.max(1024);
         self
     }
+
+    /// 环境变量白名单（沙箱 provider 用；旧路径不调用它）。
+    pub fn with_env_allowlist(mut self, names: Vec<String>) -> Self {
+        self.env_allowlist = Some(names);
+        self
+    }
 }
 
 /// 在沙箱中执行一条 shell 命令（兼容入口，使用平台默认 shell）。
@@ -125,9 +135,50 @@ pub async fn sandboxed_exec(
 }
 
 /// 按请求执行：护栏 → 构造 shell → 有界读取 → 超时树终止。
+///
+/// 这是**旧路径**。`exec_with_scoped(None)` 与它逐字节一致；provider 打开时
+/// `exec_with_scoped(Some(scope))` 才改走 `sandbox::SandboxProvider`。
 pub async fn exec_with(req: &ExecRequest<'_>, guard: &CommandGuard) -> Result<ExecOutput> {
     guard.check(req.cmd)?;
+    exec_direct(req).await
+}
 
+/// 带作用域的执行入口：`scope=None` = 旧路径；`Some` = 后端执行。
+///
+/// 它与旧路径共用同一份 [`exec_direct`]（护栏、超时、杀进程树、输出截断不复制），
+/// 所以「切换关闭时行为与现状一致」不是口头承诺，而是同一段代码。
+pub async fn exec_with_scoped(
+    req: &ExecRequest<'_>,
+    guard: &CommandGuard,
+    scope: Option<&crate::sandbox::SandboxScope>,
+) -> Result<ExecOutput> {
+    if let Some(scope) = scope {
+        let sandbox_req = crate::sandbox::SandboxExecRequest {
+            command: req.cmd.to_string(),
+            cwd: req.cwd.to_path_buf(),
+            timeout: req.timeout,
+            shell: req.shell.id().to_string(),
+            max_output_bytes: req.max_output_bytes,
+        };
+        // provider 内部先过它自己的 CommandGuard（构造时注入同一实例即可）。
+        let result = scope.provider.exec(&scope.handle, &sandbox_req).await?;
+        return Ok(ExecOutput {
+            stdout: result.stdout,
+            stderr: result.stderr,
+            exit_code: result.exit_code,
+            truncated: result.truncated,
+            duration_ms: result.duration_ms,
+        });
+    }
+    guard.check(req.cmd)?;
+    exec_direct(req).await
+}
+
+/// 受控执行本体（**不含** CommandGuard；由 [`exec_with`] / provider 各自先判定）。
+///
+/// `pub(crate)`：`sandbox::provider::LocalProcessProvider` 复用同一实现，
+/// 不允许再写第二份超时/截断逻辑。
+pub(crate) async fn exec_direct(req: &ExecRequest<'_>) -> Result<ExecOutput> {
     let mut command = build_shell_command(req)?;
     command
         .current_dir(req.cwd)
@@ -135,6 +186,16 @@ pub async fn exec_with(req: &ExecRequest<'_>, guard: &CommandGuard) -> Result<Ex
         .stderr(Stdio::piped())
         .stdin(Stdio::null())
         .kill_on_drop(true);
+    // 环境变量白名单：先清空，再只注入名单内的变量。
+    // `None` 时完全不动环境（旧行为）。
+    if let Some(names) = &req.env_allowlist {
+        let values: Vec<(String, String)> = names
+            .iter()
+            .filter_map(|name| std::env::var(name).ok().map(|v| (name.clone(), v)))
+            .collect();
+        command.env_clear();
+        command.envs(values);
+    }
     #[cfg(windows)]
     {
         command.creation_flags(0x08000000); // CREATE_NO_WINDOW
@@ -631,11 +692,17 @@ mod tests {
         let guard = Arc::new(CommandGuard::new());
         // 用真正会阻塞的命令（5s）配合 300ms 超时，验证强制终止
         let block = if cfg!(windows) {
-            "ping 127.0.0.1 -n 5 >nul"
+            let system_ping = std::path::PathBuf::from(
+                std::env::var("SystemRoot").expect("Windows 测试必须提供 SystemRoot"),
+            )
+            .join("System32")
+            .join("PING.EXE");
+            assert!(system_ping.is_file(), "系统 ping.exe 必须存在");
+            format!("{} -n 5 127.0.0.1", system_ping.display())
         } else {
-            "sleep 5"
+            "sleep 5".to_string()
         };
-        let res = sandboxed_exec(block, &dir, Duration::from_millis(300), &guard).await;
+        let res = sandboxed_exec(&block, &dir, Duration::from_millis(300), &guard).await;
         assert!(res.is_err(), "should time out");
         let msg = res.unwrap_err().to_string();
         assert!(msg.contains("timed out"), "错误应说明超时: {msg}");
@@ -648,6 +715,82 @@ mod tests {
         assert_eq!(ExecShell::from_id("PowerShell"), Some(ExecShell::PowerShell));
         assert_eq!(ExecShell::from_id(""), Some(ExecShell::Default));
         assert_eq!(ExecShell::from_id("klingon"), None);
+    }
+
+    /// 开关对照：关闭（scope=None）与旧 `exec_with` 输出一致；打开后环境白名单
+    /// 与越界路径拒绝才生效。这就是「关闭时行为与现状一致」的可核对证据。
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn provider_switch_off_is_identical_and_on_tightens() {
+        let dir = ws();
+        let sub = dir.join("sub");
+        std::fs::create_dir_all(&sub).unwrap();
+        let outside_name = format!("outside-{}.txt", uuid::Uuid::new_v4());
+        let outside_path = dir.parent().unwrap().join(&outside_name);
+        std::fs::write(&outside_path, "outside-content").unwrap();
+        let guard = Arc::new(CommandGuard::new());
+
+        // ① 关闭态：`exec_with_scoped(None)` 与旧入口输出逐字段一致。
+        let legacy = sandboxed_exec("echo hello", &sub, DEFAULT_TIMEOUT, &guard)
+            .await
+            .unwrap();
+        let off = exec_with_scoped(
+            &ExecRequest::new("echo hello", &sub),
+            &guard,
+            None,
+        )
+        .await
+        .unwrap();
+        assert_eq!(legacy.stdout, off.stdout);
+        assert_eq!(legacy.exit_code, off.exit_code);
+        assert_eq!(legacy.truncated, off.truncated);
+        println!(
+            "OFF_PATH_EQUAL stdout_eq={} exit_eq={} truncated_eq={}",
+            legacy.stdout == off.stdout,
+            legacy.exit_code == off.exit_code,
+            legacy.truncated == off.truncated
+        );
+
+        // ② 打开态：环境白名单让未列名的 USERNAME 消失（旧路径可见）。
+        let scope = crate::sandbox::provider::local_scope(
+            &dir,
+            Vec::new(),
+            crate::sandbox::default_env_allowlist(),
+            guard.clone(),
+        )
+        .await
+        .unwrap();
+        let old_env = sandboxed_exec("set", &sub, DEFAULT_TIMEOUT, &guard)
+            .await
+            .unwrap();
+        let new_env = exec_with_scoped(
+            &ExecRequest::new("set", &sub),
+            &guard,
+            Some(&scope),
+        )
+        .await
+        .unwrap();
+        assert!(
+            old_env.stdout.to_ascii_lowercase().contains("username="),
+            "旧路径应继承 USERNAME"
+        );
+        assert!(
+            !new_env.stdout.to_ascii_lowercase().contains("username="),
+            "provider 打开后 USERNAME 不得再传给子进程"
+        );
+
+        // ③ 打开态：`..` 越界路径在 spawn 前被拒绝（sub\..\.. = ws 的父目录）。
+        let err = exec_with_scoped(
+            &ExecRequest::new(&format!("type ..\\..\\{outside_name}"), &sub),
+            &guard,
+            Some(&scope),
+        )
+        .await
+        .expect_err("provider 打开后必须拒绝 .. 越界路径");
+        assert!(err.to_string().contains("越界"), "{err}");
+
+        let _ = std::fs::remove_file(&outside_path);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[cfg(windows)]

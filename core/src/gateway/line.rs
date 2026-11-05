@@ -31,7 +31,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{json, Value};
 
 use crate::domain::UserMode;
-use crate::events::{Envelope, EventType, EventBus};
+use crate::events::{Envelope, EventBus, EventType};
 use crate::gateway::_helpers::param_str;
 use crate::gateway::methods::GatewayContext;
 use crate::gateway::orchestrate::{self, OrchestrateForm, OrchestrationRequest};
@@ -236,8 +236,9 @@ fn spec_from_params(params: &Value) -> Result<LineSpec, String> {
     if form_key.is_empty() {
         return Err("需要 spec、stages、recipeId 或 form 之一".to_string());
     }
-    let form = line::LegacyForm::from_key(form_key)
-        .ok_or_else(|| format!("form='{form_key}' 非法；合法值: single|subagent|team|expert|swarm"))?;
+    let form = line::LegacyForm::from_key(form_key).ok_or_else(|| {
+        format!("form='{form_key}' 非法；合法值: single|subagent|team|expert|swarm")
+    })?;
     let str_field = |key: &str| -> Vec<String> {
         params
             .get(key)
@@ -445,7 +446,9 @@ fn gate_of(params: &Value) -> Value {
         .unwrap_or(false);
     let spec = match spec_from_params(params) {
         Ok(s) => s,
-        Err(_) => return json!({ "autonomy": "unknown", "decision": "deny", "reason": "规格无法解析，权限门无从判起" }),
+        Err(_) => {
+            return json!({ "autonomy": "unknown", "decision": "deny", "reason": "规格无法解析，权限门无从判起" })
+        }
     };
     gate_value(&spec, user_mode, confirmed)
 }
@@ -567,7 +570,12 @@ fn stage_goal(spec: &LineSpec, index: usize, prev: &str) -> String {
         out.push_str("\n\n【上一阶段产物（只做衔接，不要重做它已完成的取证）】\n");
         out.push_str(carried.trim());
     }
-    if let Some(note) = spec.stages.get(index).map(|s| s.note.trim()).filter(|n| !n.is_empty()) {
+    if let Some(note) = spec
+        .stages
+        .get(index)
+        .map(|s| s.note.trim())
+        .filter(|n| !n.is_empty())
+    {
         out.push_str(&format!("\n\n【本阶段存在的理由】{note}"));
     }
     // 切面必须真的下发，否则它在契约里就是一个装饰字段（"选了没用"那一类缺陷）。
@@ -595,8 +603,16 @@ fn harvest(form: Option<OrchestrateForm>, out: &Value) -> (String, Vec<(String, 
         Some(OrchestrateForm::SubAgent) => {
             if let Some(arr) = out.get("summaries").and_then(Value::as_array) {
                 for s in arr {
-                    let role = s.get("role").and_then(Value::as_str).unwrap_or("成员").to_string();
-                    let text = s.get("summary").and_then(Value::as_str).unwrap_or_default().to_string();
+                    let role = s
+                        .get("role")
+                        .and_then(Value::as_str)
+                        .unwrap_or("成员")
+                        .to_string();
+                    let text = s
+                        .get("summary")
+                        .and_then(Value::as_str)
+                        .unwrap_or_default()
+                        .to_string();
                     members.push((role, text));
                 }
             }
@@ -652,7 +668,13 @@ fn harvest(form: Option<OrchestrateForm>, out: &Value) -> (String, Vec<(String, 
 }
 
 const DISSENT_MARKERS: &[&str] = &[
-    "反对", "不同意", "有异议", "不一致", "存在分歧", "与前述矛盾", "无法确认",
+    "反对",
+    "不同意",
+    "有异议",
+    "不一致",
+    "存在分歧",
+    "与前述矛盾",
+    "无法确认",
 ];
 
 fn claim_kind(text: &str) -> &'static str {
@@ -727,7 +749,11 @@ async fn run_stage(
                 };
                 // 「接力」的定义就是后一棒吃前一棒的产物。此前 transcript 只拼不喂，
                 // 每一棒拿到的都是同一段 goal —— 那并行扇出没区别，形状是假的。
-                let prior: String = transcript.chars().rev().take(CARRY_MAX_CHARS).collect::<Vec<_>>()
+                let prior: String = transcript
+                    .chars()
+                    .rev()
+                    .take(CARRY_MAX_CHARS)
+                    .collect::<Vec<_>>()
                     .into_iter()
                     .rev()
                     .collect();
@@ -793,11 +819,7 @@ async fn run_stage(
             let picks: Vec<String> = if stage.roster.is_empty() {
                 vec!["orchestrator".to_string()]
             } else {
-                stage
-                    .roster
-                    .iter()
-                    .map(|r| role_key_for(r).0)
-                    .collect()
+                stage.roster.iter().map(|r| role_key_for(r).0).collect()
             };
             let req = OrchestrationRequest {
                 message: &goal,
@@ -838,7 +860,10 @@ async fn run_stage(
                 .and_then(Value::as_str)
                 .unwrap_or("unknown")
                 .to_string();
-            let (text, members) = harvest(Some(form_for(stage.pattern).unwrap_or(OrchestrateForm::Team)), &out);
+            let (text, members) = harvest(
+                Some(form_for(stage.pattern).unwrap_or(OrchestrateForm::Team)),
+                &out,
+            );
             publish_frame(
                 &ctx.bus,
                 session,
@@ -894,7 +919,12 @@ pub async fn line_run(ctx: &GatewayContext, params: &Value) -> Result<Value, Rpc
     if verification["valid"] != json!(true) {
         let joined = verification["errors"]
             .as_array()
-            .map(|a| a.iter().filter_map(Value::as_str).collect::<Vec<_>>().join("；"))
+            .map(|a| {
+                a.iter()
+                    .filter_map(Value::as_str)
+                    .collect::<Vec<_>>()
+                    .join("；")
+            })
             .unwrap_or_default();
         return Err(RpcError::new("INVALID_SPEC", joined));
     }
@@ -924,7 +954,9 @@ pub async fn line_run(ctx: &GatewayContext, params: &Value) -> Result<Value, Rpc
         _ => {}
     }
 
-    let session_key = param_str(params, "sessionKey", "sessionKey", "").trim().to_string();
+    let session_key = param_str(params, "sessionKey", "sessionKey", "")
+        .trim()
+        .to_string();
     let session = if session_key.is_empty() {
         format!("ws.{}", uuid::Uuid::new_v4())
     } else {
@@ -1064,7 +1096,9 @@ fn safe_run_id(raw: &str) -> Option<String> {
     let id = raw.trim();
     if id.is_empty()
         || id.len() > 80
-        || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.')
+        || !id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.')
         || id.starts_with('.')
     {
         return None;
@@ -1091,7 +1125,11 @@ fn persist_run(dir: &Path, record: &Value) -> Value {
     if let Err(e) = std::fs::create_dir_all(dir) {
         return json!({ "persisted": false, "error": format!("建目录失败: {e}") });
     }
-    let Some(id) = record.get("runId").and_then(Value::as_str).and_then(safe_run_id) else {
+    let Some(id) = record
+        .get("runId")
+        .and_then(Value::as_str)
+        .and_then(safe_run_id)
+    else {
         return json!({ "persisted": false, "error": "runId 非法" });
     };
     let path = dir.join(format!("{id}.json"));
@@ -1219,13 +1257,14 @@ pub fn line_retro(params: &Value) -> Value {
                     .and_then(Value::as_str)
                     .unwrap_or("stage")
                     .to_string(),
-                elapsed_ms: s.get("elapsedMs").and_then(Value::as_f64).unwrap_or(0.0).max(0.0),
+                elapsed_ms: s
+                    .get("elapsedMs")
+                    .and_then(Value::as_f64)
+                    .unwrap_or(0.0)
+                    .max(0.0),
                 tokens: 0.0,
                 ok: s.get("status").and_then(Value::as_str) == Some("ok"),
-                error_code: s
-                    .get("error")
-                    .and_then(Value::as_str)
-                    .map(str::to_string),
+                error_code: s.get("error").and_then(Value::as_str).map(str::to_string),
             })
             .collect(),
     };
@@ -1268,7 +1307,9 @@ pub fn line_retro(params: &Value) -> Value {
 /// 复盘 → 下次派单的先验回写建议（闭合环的最后一步；给建议而不是自动改判据）。
 fn next_hint(record: &Value, stages: &[Value]) -> String {
     let actual = record["verdict"]["elapsedMsActual"].as_f64().unwrap_or(0.0);
-    let predicted = record["verdict"]["elapsedMsPredicted"].as_f64().unwrap_or(0.0);
+    let predicted = record["verdict"]["elapsedMsPredicted"]
+        .as_f64()
+        .unwrap_or(0.0);
     let failed = stages
         .iter()
         .filter(|s| s.get("status").and_then(Value::as_str) != Some("ok"))
@@ -1276,9 +1317,7 @@ fn next_hint(record: &Value, stages: &[Value]) -> String {
         .collect::<Vec<_>>();
     let mut out = if predicted > 0.0 && actual > 0.0 {
         let gap = (actual - predicted) / predicted * 100.0;
-        format!(
-            "实测 {actual:.0} ms / 预演 p90 {predicted:.0} ms（偏差 {gap:+.0}%）。"
-        )
+        format!("实测 {actual:.0} ms / 预演 p90 {predicted:.0} ms（偏差 {gap:+.0}%）。")
     } else {
         "这次运行没有可比的预演值（阶段未跑完）。".to_string()
     };
@@ -1470,7 +1509,10 @@ mod tests {
         let hive = gate_value(&spec(HIVE), ask, true);
         assert_eq!(hive["decision"], "deny", "{hive}");
         assert!(
-            hive["reason"].as_str().unwrap_or_default().starts_with("阶段 s1"),
+            hive["reason"]
+                .as_str()
+                .unwrap_or_default()
+                .starts_with("阶段 s1"),
             "拒的是哪一段必须点名：{}",
             hive["reason"]
         );
@@ -1487,14 +1529,23 @@ mod tests {
         );
         // 别的形状不吃切面：不该把 swarm 的约束污染到 solo。
         let other = stage_goal(&s, 2, "");
-        assert!(!other.contains("【本阶段切面"), "solo 阶段不该注入切面：{other}");
+        assert!(
+            !other.contains("【本阶段切面"),
+            "solo 阶段不该注入切面：{other}"
+        );
     }
 
     #[test]
     fn claims_are_assertions_with_sources_and_never_self_certified() {
         let members = vec![
-            ("事实核查".to_string(), "登录接口在 core/src/gateway/chat.rs:469".to_string()),
-            ("安全".to_string(), "反对：该改动会让 token 落到日志里".to_string()),
+            (
+                "事实核查".to_string(),
+                "登录接口在 core/src/gateway/chat.rs:469".to_string(),
+            ),
+            (
+                "安全".to_string(),
+                "反对：该改动会让 token 落到日志里".to_string(),
+            ),
         ];
         let claims = claims_for("s2", "team.run", &members);
         assert_eq!(claims.len(), 2);
@@ -1502,14 +1553,19 @@ mod tests {
         assert_eq!(claims[1]["kind"], "risk");
         assert_eq!(claims[1]["dissent"], true);
         for c in &claims {
-            assert_eq!(c["accepted"], Value::Null, "验收结论属于 ledger.verdict，产线不自造");
+            assert_eq!(
+                c["accepted"],
+                Value::Null,
+                "验收结论属于 ledger.verdict，产线不自造"
+            );
             assert_eq!(c["evidence"][0], "team.run");
         }
     }
 
     #[test]
     fn store_is_bounded_and_never_leaves_the_declared_directory() {
-        let dir = std::env::temp_dir().join(format!("marguerite-line-store-{}", uuid::Uuid::new_v4()));
+        let dir =
+            std::env::temp_dir().join(format!("marguerite-line-store-{}", uuid::Uuid::new_v4()));
         for i in 0..(line::LINE_RUN_KEEP + 12) {
             let r = persist_run(&dir, &json!({ "runId": format!("line-{i:04}"), "n": i }));
             assert_eq!(r["persisted"], true, "{r}");
@@ -1530,7 +1586,10 @@ mod tests {
             .filter_map(|p| std::fs::metadata(p).ok())
             .map(|m| m.len())
             .sum();
-        assert!(total <= line::LINE_DIR_BUDGET_BYTES, "目录总量必须有界：{total}");
+        assert!(
+            total <= line::LINE_DIR_BUDGET_BYTES,
+            "目录总量必须有界：{total}"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1539,7 +1598,10 @@ mod tests {
         for bad in ["../x", "..", "a/b", ".hidden", "with space", ""] {
             assert!(safe_run_id(bad).is_none(), "必须拒绝：{bad:?}");
         }
-        assert_eq!(safe_run_id("line-2026-10-30_a").as_deref(), Some("line-2026-10-30_a"));
+        assert_eq!(
+            safe_run_id("line-2026-10-30_a").as_deref(),
+            Some("line-2026-10-30_a")
+        );
         // retro 走同一条闸：非法 id 直接 INVALID_REQUEST，不去拼路径。
         let v = line_retro(&json!({ "runId": "../../etc/passwd" }));
         assert_eq!(v["code"], "INVALID_REQUEST", "{v}");
@@ -1547,7 +1609,8 @@ mod tests {
 
     #[test]
     fn retro_reports_the_prediction_gap_without_inventing_tokens() {
-        let dir = std::env::temp_dir().join(format!("marguerite-line-retro-{}", uuid::Uuid::new_v4()));
+        let dir =
+            std::env::temp_dir().join(format!("marguerite-line-retro-{}", uuid::Uuid::new_v4()));
         let record = json!({
             "runId": "line-retro-1",
             "shape": "蜂群×2 → 主智能体",

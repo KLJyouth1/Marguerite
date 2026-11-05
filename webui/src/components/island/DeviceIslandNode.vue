@@ -75,7 +75,7 @@ const hazardRole = computed<HazardRole>(() => HAZARD_ROLE[props.node.hazardLevel
   padding: 0.125rem 0.5rem;
   border: 1px solid transparent;
   border-radius: var(--radius-pill);
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   line-height: 1.2;
   white-space: nowrap;
 }
@@ -124,7 +124,7 @@ const hazardRole = computed<HazardRole>(() => HAZARD_ROLE[props.node.hazardLevel
   align-items: center;
   gap: 0.375rem;
   color: var(--text-muted);
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   min-width: 0;
 }
 
@@ -149,7 +149,7 @@ const hazardRole = computed<HazardRole>(() => HAZARD_ROLE[props.node.hazardLevel
 .device-node__state {
   flex-shrink: 0;
   color: var(--text-dim);
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   white-space: nowrap;
 }
 

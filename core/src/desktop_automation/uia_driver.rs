@@ -1043,7 +1043,9 @@ mod tests {
         assert_eq!(audit["after"]["value"], "new", "审计必须含真实 after");
         assert_eq!(audit["before"]["enabled"], true);
         assert_eq!(audit["before"]["focused"], true);
-        assert!(audit["before_snapshot"].is_null(), "屏幕快照仍无产出");
+        // 像素轨未启动 → 显式标记，绝不写 `null`（`null` 无法区分「没采」与「采失败」）。
+        assert_eq!(audit["before_snapshot"]["captured"], false);
+        assert_eq!(audit["before_snapshot"]["code"], "not_attempted");
     }
 
     #[test]

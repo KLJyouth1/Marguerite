@@ -180,7 +180,11 @@ mod tests {
         let raw = format!("{}\nend", "x".repeat(60_000));
         let fp = spool(&raw).expect("必须能留底");
         assert_eq!(fp.len(), 32);
-        assert_eq!(retrieve(&fp).as_deref(), Some(raw.as_str()), "取回必须逐字节等于原文");
+        assert_eq!(
+            retrieve(&fp).as_deref(),
+            Some(raw.as_str()),
+            "取回必须逐字节等于原文"
+        );
     }
 
     #[test]
@@ -198,7 +202,10 @@ mod tests {
         assert!(retrieve("../config").is_none());
         assert!(retrieve("").is_none());
         assert!(retrieve(&"a".repeat(65)).is_none());
-        assert!(retrieve(&"A".repeat(32)).is_none(), "大写十六进制也必须拒绝");
+        assert!(
+            retrieve(&"A".repeat(32)).is_none(),
+            "大写十六进制也必须拒绝"
+        );
     }
 
     #[test]

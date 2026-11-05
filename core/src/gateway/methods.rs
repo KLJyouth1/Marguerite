@@ -29,6 +29,7 @@ use crate::gateway::escalation_rpc;
 use crate::gateway::fleet;
 use crate::gateway::harness_rpc;
 use crate::gateway::kb;
+use crate::gateway::line as line_rpc;
 use crate::gateway::llm_profile;
 use crate::gateway::local_models;
 use crate::gateway::long_running;
@@ -39,9 +40,9 @@ use crate::gateway::mode as gateway_mode;
 use crate::gateway::models;
 use crate::gateway::native;
 use crate::gateway::onboarding;
-use crate::gateway::plugins_rpc;
 use crate::gateway::pet as gateway_pet;
 use crate::gateway::plugin_status;
+use crate::gateway::plugins_rpc;
 use crate::gateway::protocol::RpcError;
 use crate::gateway::router as gateway_router;
 use crate::gateway::sandbox;
@@ -53,9 +54,7 @@ use crate::gateway::shipped_gate;
 use crate::gateway::skills;
 use crate::gateway::system;
 use crate::gateway::tactics_rpc;
-use crate::gateway::line as line_rpc;
 use crate::gateway::team;
-use crate::gateway::tools;
 use crate::gateway::update;
 use crate::gateway::vision;
 use crate::gateway::workspace;
@@ -169,6 +168,46 @@ static RUST_OWNED_METHODS: &[&str] = &[
     // 时仍会显式转发侧车（forward-on-miss），那是实现细节，不经过通用代理。
     "chat.clarify",
     "chat.clarify_submit",
+    // 重试真正重新执行失败轮次：语义与 chat.send 的「按 clientRequestId 重放」相反，
+    // 侧车没有对应实现；不登记会被 `chat.` 前缀判成双实现并代理到侧车。
+    "chat.retry",
+    // ── 线 A / 线 C（2026-11-01 增量）────────────────────────────────────
+    // 这批方法由 Rust **独占**：数据源分别是 Rust 进程内的文件变更台账
+    // （`tools::file_change`）与会话运行态（`gateway/chat::running_sessions`），
+    // 侧车没有、也不该有第二份 —— 登记在此是为了让「新增双实现」守卫显式看到
+    // 我们的选择是「同源」而不是「委托」。
+    "review.diff",
+    "review.applyFix",
+    // 会话时间轴 / 范围回退：数据源在 Rust 进程内（sessions.db + 台账 + 事件总线），
+    // 侧车没有第二份；登记为 Rust 独占，避免双实现守卫误判。
+    "sessions.timeline",
+    "sessions.timeline.revert",
+    "taskBall.status",
+    "taskBall.show",
+    "taskBall.hide",
+    "taskBall.focusConversation",
+    "taskBall.createTask",
+    "taskBall.openResult",
+    // M2 五段契约诊断：数据源是 Rust 进程内灰度状态（`gateway::prompt_experiment`），
+    // 侧车没有第二份；登记为 Rust 独占，避免双实现守卫误判。
+    "prompt.contract.report",
+    // 统一能量预算台账：数据源是 Rust 进程内 `agent::energy_budget`，
+    // token/工具/步数/时长与固定、边际、后台分类只此一份。
+    "budget.energy.report",
+    // ── 自定义服务商（多实例）+ 真实连接验证 ─────────────────────────────
+    // 数据源是 Rust 的 `custom_providers.json` / models.json，侧车没有第二份；
+    // `providers.` 命中 Python 代理前缀，必须显式登记为 Rust 独占，否则
+    // check-rpc-contract 会判「新增双实现」，运行时也会被代理到侧车。
+    "providers.custom.list",
+    "providers.custom.upsert",
+    "providers.custom.remove",
+    "providers.custom.setEnabled",
+    "providers.validate",
+    "providers.validate.cancel",
+    // 对话式剪辑：状态与回退都读同一个工作区项目文件；没有 Python 侧实现，
+    // 登记为 Rust 独占以免被通用代理抢答出第二份状态。
+    "media.edit.state",
+    "media.edit.rollback",
 ];
 
 /// Python 优先的方法（读写对称）：双引擎（侧车在线）模式下先代理 Python，
@@ -197,6 +236,12 @@ static PY_FIRST_METHODS: &[&str] = &[
     // 应答形状存在差异（`sectionDetails`/`sections` 等），**需要先做形状对齐与产品
     // 意图确认**，不能简单翻转优先级 —— 见文档 §13。它保持 RUST_FIRST 不变。
     "onboarding.catalog",
+    // 路由 / 融合配置：Python 侧车写的是它真正消费的 `squilla_router.*` /
+    // `llm_ensemble.*`（TOML），Rust 的 `onboarding_*_configure` 只写 YAML 镜像。
+    // 在线时必须让真实现应答，否则「保存成功」而侧车回合永远读到旧值。
+    // 离线自动落回下方 RUST_FIRST 的镜像实现（行为与修复前离线态一致）。
+    "onboarding.router.configure",
+    "onboarding.ensemble.configure",
     "router.selflearning.status",
     "providers.status",
 ];
@@ -208,24 +253,26 @@ static PY_FIRST_METHODS: &[&str] = &[
 /// - `{ "trigger": { "kind": "at", "ts_ms": 1234567890000 } }`
 /// - `{ "trigger": { "kind": "every", "interval_seconds": 3600 } }`
 fn parse_cron_trigger(params: &Value) -> Result<crate::schedule::ReminderTrigger, String> {
-    let trigger = params.get("trigger")
-        .ok_or("missing trigger field")?;
+    let trigger = params.get("trigger").ok_or("missing trigger field")?;
     let kind = trigger.get("kind").and_then(Value::as_str).unwrap_or("");
     match kind {
         "after" => {
-            let seconds = trigger.get("seconds")
+            let seconds = trigger
+                .get("seconds")
                 .and_then(Value::as_u64)
                 .ok_or("missing seconds for after trigger")?;
             Ok(crate::schedule::ReminderTrigger::After { seconds })
         }
         "at" => {
-            let ts_ms = trigger.get("ts_ms")
+            let ts_ms = trigger
+                .get("ts_ms")
                 .and_then(Value::as_i64)
                 .ok_or("missing ts_ms for at trigger")?;
             Ok(crate::schedule::ReminderTrigger::At { ts_ms })
         }
         "every" => {
-            let interval_seconds = trigger.get("interval_seconds")
+            let interval_seconds = trigger
+                .get("interval_seconds")
                 .and_then(Value::as_u64)
                 .ok_or("missing interval_seconds for every trigger")?;
             Ok(crate::schedule::ReminderTrigger::Every { interval_seconds })
@@ -249,18 +296,29 @@ pub struct GatewayContext {
 
 /// 仅异步分派的方法（`dispatch_sync` 与 SUPPORTED_METHODS 子集测试需跳过）
 pub(crate) const ASYNC_ONLY_METHODS: &[&str] = &[
+    // 能力包执行：起 ffmpeg / python 子进程（阻塞 IO，最长 300s），
+    // 同步 dispatch 无阻塞线程池，故只在异步分支（spawn_blocking）实现。
+    "packs.execute",
     "chat.send",
+    // 重试执行体需要后台任务 + 事件流（与 chat.send 同源），只能走异步分派。
+    "chat.retry",
     "chat.abort",
     "skills.install",
     "sandbox.policy.update",
     "context.compact",
     "plans.implement",
+    // 断点续跑会在后台继续打模型（步骤执行），必须走异步分支。
+    "plans.resume",
     // 并行子任务 v19 真执行化：有 LLM Key 时后台有界并发真执行（Orchestrator），
     // 离线回退确定性标记（simulated=true 如实声明）；IO/LLM 均走 async 分支。
     "plans.parallel.run",
     "agents.create",
     "agents.update",
     "agents.delete",
+    // 编队真实执行会等待模型与节点审批，只能异步。
+    "formation.run",
+    // 编队编译与 run 共用同一组参数解析（且不做同步 dispatch 的重复实现）。
+    "formation.compile",
     "mode.switch",
     // 引导服务商连通性探测：真实 HTTP 请求（onboarding_provider_probe，
     // 带 15s 超时），只能由异步 dispatch 提供；dispatch_sync 无网络 I/O 能力，
@@ -320,6 +378,10 @@ pub(crate) const ASYNC_ONLY_METHODS: &[&str] = &[
     "sandbox.terminal.spawn",
     "sandbox.terminal.input",
     "sandbox.terminal.kill",
+    // 工作区快照 / 恢复：tar+zstd 是阻塞 IO，provider 用 spawn_blocking；
+    // 只在异步 dispatch 提供，避免 sync 路径自建 runtime / block_on。
+    "sandbox.snapshot.create",
+    "sandbox.snapshot.restore",
     // 实时 Ollama 枚举 / 部署：真实 HTTP（GET /api/tags，3s 超时），只能由异步
     // dispatch 提供；dispatch_sync 无网络 I/O 能力。deploy 的档案写入/激活走同步路径，
     // 但因前置枚举是 async，整个方法归 async-only。
@@ -341,12 +403,29 @@ pub(crate) const ASYNC_ONLY_METHODS: &[&str] = &[
     // 已删除假成功实现，只经异步代理可达；离线时 NOT_IMPLEMENTED（W2.2/W2.3）。
     "sandbox.resume",
     "skills.deps.install",
+    // 自定义服务商读写 + 真实 HTTP 连接验证：只在异步 dispatch 实现，
+    // sync 路径返回 ASYNC_ONLY（与 onboarding.provider.probe 同款）。
+    "providers.custom.list",
+    "providers.custom.upsert",
+    "providers.custom.remove",
+    "providers.custom.setEnabled",
+    "providers.validate",
+    "providers.validate.cancel",
+    // 对话式剪辑回退：要跑真实 ffmpeg（concat copy / 缺失段重渲），必须
+    // spawn_blocking，放在异步 dispatch；状态查询是纯读盘，留在同步路径。
+    "media.edit.rollback",
+    // 插件市场真实安装（P1-05）：索引拉取 + 工件下载 + sha256 校验都是网络 IO，
+    // 只能由异步 dispatch 提供；sync 路径明确回 ASYNC_ONLY。
+    "market.install",
+    "market.install.batch",
 ];
 
 /// Rust 实现优先的方法：即使命中 Python 前缀，也先走 Rust 实现。
 ///
-/// 融合后 `channels.status / pairings / list` 在 Rust 网关内提供最小台账，
-/// 不再被 `channels.` 前缀代理到（不可用的）Python 侧车。
+/// ⚠️ `channels.status / pairings` **不在此表**：渠道适配器只有 Python 侧车持有，
+/// 列在这里会让 Rust 的空台账桩恒抢答（审计 AUD-02，2026-11-02 运行时实测：
+/// 侧车已连上仍回 `degradedReason: sidecar_unavailable`）。它们改由异步 dispatch
+/// 的「侧车优先、真不可用才回降级台账」分支处理。
 static RUST_FIRST_METHODS: &[&str] = &[
     // 用户规则：文件在本地 config_dir，侧车没有对应实现；走 Rust 才不会「读到 A 改到 B」。
     "rules.list",
@@ -360,9 +439,6 @@ static RUST_FIRST_METHODS: &[&str] = &[
     // config.yaml，用户看到「已开启」但执行时根本没有闸门（静默失效）。
     "config.plan.get",
     "config.plan.set",
-    "channels.status",
-    "channels.pairings",
-    "channels.list",
     "router.decision",
     // 自学习状态（Rust 离线基线：显示 enabled/gate/样本占位；真训练由
     // Python 侧车 + dream cadence 推进；Rust 版本不报 NOT_IMPLEMENTED，
@@ -377,15 +453,12 @@ static RUST_FIRST_METHODS: &[&str] = &[
     "models.profiles.remove",
     // 多模态能力声明（用户勾选/自定义端点/输入输出参数）
     "models.profiles.set_capabilities",
-    // DeepSeek 官方 recipe 渲染（诊断自托管 DeepInfer / 提示词漂移）
     "model.deepseek.render",
-    "model.tokenizer.status",
-    // DeepSeek 原始输出解析（与 render 成对，诊断 / 评测用，不参与对话链路）
     "model.deepseek.parse",
+    "model.tokenizer.status",
     // 本地模型中心（Rust 原生：聚合目录 + 智能推荐 + 部署/启停台账），同样命中 models. 前缀
     "models.local.catalog",
     "models.local.recommend",
-    "models.local.list",
     "models.local.download",
     "models.local.deploy",
     "models.local.start",
@@ -395,7 +468,6 @@ static RUST_FIRST_METHODS: &[&str] = &[
     "models.local.system",
     "models.local.finetune",
     "models.local.finetune.list",
-    "models.local.finetune.status",
     "models.local.finetune.cancel",
     // 实时 Ollama 枚举 / 一键部署：Rust 原生（打 localhost:11434/api/tags + 写 models.json），
     // 命中 models. 前缀时先走 Rust，不被代理到侧车（侧车无此方法会 NOT_IMPLEMENTED）。
@@ -432,6 +504,11 @@ static RUST_FIRST_METHODS: &[&str] = &[
     "sandbox.run_mode.preference.get",
     "sandbox.run_mode.preference.set",
     "sandbox.capability.status",
+    "sandbox.provider.capabilities",
+    // 快照 / 恢复生产入口：命中 sandbox. 前缀时也必须走 Rust（Python 侧车没有
+    // 这套 provider/快照语义），否则前端/CLI 调用会被代理成 NOT_IMPLEMENTED。
+    "sandbox.snapshot.create",
+    "sandbox.snapshot.restore",
     "sandbox.setup.status",
     // 项目树上下文菜单：重命名 / 删除 / 在文件管理器中定位必须走 Rust
     // （Python 侧车没有这些实现，代理过去只会 NOT_IMPLEMENTED）
@@ -477,6 +554,10 @@ static RUST_FIRST_METHODS: &[&str] = &[
     "plans.checklist",
     "plans.run.advance",
     "plans.replan",
+    // 断点续跑：从步骤检查点恢复已中断的 run（plans.implement 会自动复用可续跑 run）
+    "plans.resume",
+    // 回滚到上一修订（不物理删除；当前修订标 superseded）
+    "plans.rollback",
     // 长时任务（Bloom 长续航：心跳 / 检查点 / 暂停 / 续跑）
     "long_running.list",
     "long_running.pause",
@@ -491,7 +572,6 @@ static RUST_FIRST_METHODS: &[&str] = &[
     // P1 补齐：Python 侧车离线时此前 NOT_IMPLEMENTED 的方法（前端模型选择器/
     // MCP 面板空白、无法建删/查会话）。Rust 回退实现与在线路径数据源一致。
     "models.list",
-    "mcp.list",
     "sessions.create",
     "sessions.delete",
     "sessions.get",
@@ -502,8 +582,14 @@ static RUST_FIRST_METHODS: &[&str] = &[
     "sessions.insights",
     // 文件改动 + 可渲染 diff（代码评审视图数据源；侧车无此台账）
     "sessions.fileChanges",
+    // 会话执行时间轴与范围回退：数据源是 sessions.db / 文件台账 / 事件总线，
+    // 侧车没有第二份，且范围回退必须由持有真实 before 正文的进程执行。
+    "sessions.timeline",
+    "sessions.timeline.revert",
     // 团队成员实时动向（团队看板数据源；纯 Rust 编排投影）
     "team.members",
+    // 治理/编队事件台账（纯 Rust 进程内，侧车无此数据）
+    "governance.events",
     // 交付回执：跨 sessions.db / 文件改动台账 / 产物台账 / harness 台账聚合，侧车无实现
     "task.receipt",
     // v3：设置页服务商档案保存/激活/移除（此前 NOT_IMPLEMENTED，
@@ -515,6 +601,7 @@ static RUST_FIRST_METHODS: &[&str] = &[
     // 让设置页 / 渠道编辑器在无 Python 侧车时仍可渲染）
     "onboarding.catalog",
     "onboarding.status",
+    // 在线时由 PY_FIRST 交给侧车真实现；这里保留离线镜像写入（YAML 供 Rust 引擎读）。
     "onboarding.router.configure",
     "onboarding.ensemble.configure",
     "onboarding.provider.probe",
@@ -523,11 +610,12 @@ static RUST_FIRST_METHODS: &[&str] = &[
     // 主智能体能力自检：读的是本进程的真实注册表与编译期内联的人设，
     // 侧车没有对应语义 —— 必须 Rust-first，否则侧车在线时会回 NOT_IMPLEMENTED。
     "agent.selfcheck",
+    // 稀疏激活能力路由（Rust 进程内决策台账；侧车没有对应语义）
+    "capability.router.report",
+    "capability.router.usage",
     // 智能体与专家中心（agents.list / experts.list / mode.spec 真实数据）
     "agents.list",
     "experts.list",
-    // 一句话许愿解析（规则引擎）：口语 → 六要素契约 + 任务 DAG
-    "wish.parse",
     // 产物台账（Epic A）：artifacts.get/register/open_in_system/edit_inline 由 Rust 实现，
     // 不代理 Python 侧车（侧车未实现这些方法，会被误判 NOT_IMPLEMENTED）。
     "artifacts.get",
@@ -663,8 +751,19 @@ pub async fn dispatch(
     params: Value,
 ) -> Result<Value, RpcError> {
     // 运维只读 ops.*：经 transport-neutral adapter 注入 executor，不执行命令。
-    if let Some(result) = crate::gateway::ops_dispatch::dispatch_with_config(method, &params, &ctx.config) {
+    if let Some(result) =
+        crate::gateway::ops_dispatch::dispatch_with_config(method, &params, &ctx.config)
+    {
         return result;
+    }
+    // ── 能力包执行（packs.execute）──
+    // 会起 ffmpeg / python 子进程（最长 300s），必须在阻塞线程池里跑：
+    // 直接在 async dispatch 内执行会卡住同一运行时的其它 WS RPC。
+    if method == "packs.execute" {
+        let params = params.clone();
+        return tokio::task::spawn_blocking(move || crate::gateway::packs::packs_execute(&params))
+            .await
+            .map_err(|err| RpcError::new("PACK_JOIN_FAILED", err.to_string()));
     }
     // 本地模型存在性校验：在**写盘之前**拦下"配了一个 Ollama 里不存在的模型"。
     //
@@ -673,10 +772,7 @@ pub async fn dispatch(
     // 之后怎么都"接不上"。这类"静默假成功"比直接报错更伤人。
     //
     // 只对 Ollama 类 provider 生效；Ollama 不可达时放行（见 precheck_local_model 的三态判据）。
-    if matches!(
-        method,
-        "models.profiles.add" | "models.profiles.set_active"
-    ) {
+    if matches!(method, "models.profiles.add" | "models.profiles.set_active") {
         if let Some(reject) = models::precheck_local_model(method, &params).await {
             return Ok(reject);
         }
@@ -712,7 +808,7 @@ pub async fn dispatch(
         "memory.import.discard" => return Ok(crate::gateway::memory_import::discard(&params)),
         // 会话推理档位（输入框拖动条）：需要 RpcError 语义（非法档位响亮拒绝），
         // 故与 memory.import 一样在同步/异步两处显式分派，实现只在 sessions 模块一份。
-"session.thinking.get" => return crate::gateway::sessions::thinking_get(&params),
+        "session.thinking.get" => return crate::gateway::sessions::thinking_get(&params),
         "session.thinking.set" => return crate::gateway::sessions::thinking_set(&params),
         // P3 单一事实源：能力注册表（capabilities_groups）经 RPC 下发给所有消费
         // 方（对话编排能力面板 / CapabilitiesHubView / 舰队页能力探测），前端不再维护镜像。
@@ -728,6 +824,44 @@ pub async fn dispatch(
                 })
                 .collect::<Vec<_>>();
             return Ok(serde_json::json!({ "ok": true, "groups": groups }));
+        }
+        // 自定义服务商（多实例）+ 真实连接验证：数据源是 Rust 的
+        // `custom_providers.json` 与 models.json；网络验证必须走异步分支。
+        // `providers.` 命中 Python 代理前缀，故这五个方法同时登记进
+        // `RUST_OWNED_METHODS`（禁止代理）与 `ASYNC_ONLY_METHODS`。
+        "providers.custom.list" => return Ok(crate::gateway::custom_providers::custom_list()),
+        "providers.custom.upsert" => {
+            return crate::gateway::custom_providers::custom_upsert(ctx, &params)
+        }
+        "providers.custom.remove" => {
+            return crate::gateway::custom_providers::custom_remove(ctx, &params)
+        }
+        "providers.custom.setEnabled" => {
+            return crate::gateway::custom_providers::custom_set_enabled(ctx, &params)
+        }
+        "providers.validate" => {
+            return Ok(crate::gateway::custom_providers::custom_validate(&params).await)
+        }
+        "providers.validate.cancel" => {
+            let request_id = params
+                .get("requestId")
+                .or_else(|| params.get("request_id"))
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("");
+            return Ok(serde_json::json!({
+                "ok": true,
+                "cancelled": crate::gateway::custom_providers::cancel_validate(request_id),
+            }));
+        }
+        // 对话式剪辑回退：ffmpeg 是阻塞子进程，必须 spawn_blocking；状态查询
+        // 是纯读盘，直接在同步 dispatch_rust 里回答（见其 match 臂）。
+        "media.edit.rollback" => {
+            let payload = params.clone();
+            return tokio::task::spawn_blocking(move || {
+                crate::gateway::media_edit::rollback(&payload)
+            })
+            .await
+            .map_err(|e| RpcError::new("INTERNAL_ERROR", format!("剪辑回退任务失败：{e}")));
         }
         // 会话实时快照 / 延迟水合：Rust 没有可回放的流缓冲，在线时必须由侧车
         // 应答（真实 live_turn 事件 + run_mode_lock 等元数据）；离线时返回
@@ -746,7 +880,9 @@ pub async fn dispatch(
                     ),
                 }
             }
-            return Ok(crate::gateway::sessions::messages_snapshot_degraded(&params));
+            return Ok(crate::gateway::sessions::messages_snapshot_degraded(
+                &params,
+            ));
         }
         "sessions.messages.hydrate" => {
             let rust = crate::gateway::sessions::messages_hydrate_rust(&params);
@@ -795,6 +931,12 @@ pub async fn dispatch(
             mark_agent_active();
             return chat::send(ctx, &params).await;
         }
+        // 重试：真正重新执行失败轮次（复用 chat.send 执行体，但 attempt 递增、
+        // 不落第二条用户消息、不受 chat.send 的 clientRequestId 重放语义影响）。
+        "chat.retry" => {
+            mark_agent_active();
+            return chat::retry(ctx, &params).await;
+        }
         // v3.4 PSI 意识引擎（Aris Brain）：状态/循环/节律/交互情感
         "brain.status" => return Ok(aris_brain::brain_status(&params)),
         "brain.psi_cycle" => return Ok(aris_brain::brain_psi_cycle(&params)),
@@ -814,8 +956,16 @@ pub async fn dispatch(
         "market.remote.search" => {
             return crate::gateway::market_remote::remote_search(&params).await
         }
-        "market.install_url" => {
-            return crate::gateway::market_remote::install_url(&params).await
+        "market.install_url" => return crate::gateway::market_remote::install_url(&params).await,
+        // 真实安装链路（P1-05）：索引解析 → 下载 → 强制 sha256 → 落盘 → 注册 → 启用。
+        // 联网下载必须走 async 分支（同步表里 block_on 会触发 runtime 嵌套 panic）。
+        "market.install" => {
+            let target = crate::gateway::market_install::InstallTarget::from_defaults();
+            return Ok(crate::gateway::market_install::install_by_name(&params, &target).await);
+        }
+        "market.install.batch" => {
+            let target = crate::gateway::market_install::InstallTarget::from_defaults();
+            return Ok(crate::gateway::market_install::install_batch(&params, &target).await);
         }
         // modlens 视觉取证（图片 base64 → 结构化 JSON；无视觉模型降级元数据兜底）
         "modlens.analyze" => return Ok(vision::modlens_analyze(&params).await),
@@ -825,8 +975,17 @@ pub async fn dispatch(
         "context.compact" => {
             let session = params
                 .get("sessionKey")
+                .or_else(|| params.get("session"))
                 .and_then(Value::as_str)
                 .unwrap_or("default");
+            // `mode=deterministic` 供对照实验/离线环境使用：不调 LLM，直接走确定性摘要。
+            // 默认仍走 LLM 优先 + 确定性回退（生产行为不变）。
+            if params.get("mode").and_then(Value::as_str) == Some("deterministic") {
+                return Ok(crate::context::session::context_compact(
+                    session,
+                    Some(&ctx.bus),
+                ));
+            }
             return Ok(
                 crate::context::session::context_compact_async(session, Some(&ctx.bus)).await,
             );
@@ -840,15 +999,21 @@ pub async fn dispatch(
                 .get("session")
                 .or_else(|| params.get("sessionKey"))
                 .and_then(Value::as_str);
-            return Ok(
-                crate::tools::terminal::terminal_spawn_for_session(&params, session).await,
-            );
+            return Ok(crate::tools::terminal::terminal_spawn_for_session(&params, session).await);
         }
         "sandbox.terminal.input" => {
             return Ok(crate::tools::terminal::terminal_input(&params).await);
         }
         "sandbox.terminal.kill" => {
             return Ok(crate::tools::terminal::terminal_kill(&params).await);
+        }
+        // 工作区快照 / 恢复（生产入口）：provider.snapshot / provider.restore
+        // 在此真实调用；不是仅供单测的 API。
+        "sandbox.snapshot.create" => {
+            return Ok(crate::gateway::sandbox::sandbox_snapshot_create(&params).await);
+        }
+        "sandbox.snapshot.restore" => {
+            return Ok(crate::gateway::sandbox::sandbox_snapshot_restore(&params).await);
         }
         // 目录选择器：Rust 本地原生对话框，不走 Python 侧车（其 tkinter 子进程
         // 在 CREATE_NO_WINDOW 下永久挂起 → WS 代理超时，目录选择器无法打开）
@@ -867,6 +1032,8 @@ pub async fn dispatch(
         // 方案实施：既有修订按步骤真实执行（前端「实施计划」按钮）。数据源为
         // Rust 计划系统 plans.json，而非 Python 侧车 plan_revisions 表。
         "plans.implement" => return plans_implement(ctx, &params).await,
+        // 断点续跑：从步骤检查点重新打开运行，并在后台继续逐步执行（一次点击即续跑）。
+        "plans.resume" => return plans_resume_dispatch(ctx, &params).await,
         // 并行子任务（v19 真执行化）：配置 LLM Key 时后台有界并发真执行；
         // 离线回退确定性标记（simulated=true 如实声明，绝不冒充已执行）。
         "plans.parallel.run" => return plans_parallel_run_dispatch(ctx, &params).await,
@@ -887,9 +1054,6 @@ pub async fn dispatch(
         // ── 网关层联网检索（tools.web_search / tools.web_research）：
         //    与 tools.catalog 宣称对齐（此前目录有、方法无 → 前端调用必 NOT_IMPLEMENTED）。
         //    复用 agent 工具层同一套 cn.bing + DDG 搜索实现。
-        "tools.web_search" => return Ok(tools::web_search(&params).await),
-        "tools.web_research" => return Ok(tools::web_research(&params).await),
-        "tools.web_fetch" => return Ok(tools::web_fetch(&params).await),
         // 模型路由模式切换：Rust 原生实现（direct/router/ensemble/bloom）。
         "models.routing.set" => return gateway_mode::models_routing_set(ctx, &params).await,
         "models.routing.get" => return Ok(gateway_mode::models_routing_get(ctx)),
@@ -915,9 +1079,7 @@ pub async fn dispatch(
             };
         }
         // ── 插件原生加载（MCP 子进程）：真启动/停止/列工具/调用 ──
-        "plugins.mcp.start" => {
-            return Ok(crate::gateway::plugins_mcp_rpc::start(&params).await)
-        }
+        "plugins.mcp.start" => return Ok(crate::gateway::plugins_mcp_rpc::start(&params).await),
         "plugins.mcp.stop" => return Ok(crate::gateway::plugins_mcp_rpc::stop(&params).await),
         "plugins.mcp.list" => return Ok(crate::gateway::plugins_mcp_rpc::list()),
         "plugins.mcp.call" => return Ok(crate::gateway::plugins_mcp_rpc::call(&params).await),
@@ -954,7 +1116,8 @@ pub async fn dispatch(
                 Ok(crate::agent::tool_cycle::ToolResult::Success { data, metadata }) => {
                     let mut out = json!({ "ok": true, "data": data });
                     // 透出 grounding 结果（坐标/置信度，字段名与 GuiGrounding 既有返回一致）
-                    if let (Some(x), Some(y)) = (metadata.get("grounding.x"), metadata.get("grounding.y"))
+                    if let (Some(x), Some(y)) =
+                        (metadata.get("grounding.x"), metadata.get("grounding.y"))
                     {
                         let mut grounding = json!({ "x": x, "y": y });
                         if let Some(c) = metadata.get("grounding.confidence") {
@@ -1005,6 +1168,15 @@ pub async fn dispatch(
             // 必须带总线：否则成员 / 工具进度无处发布，对话页泳道永远空白。
             return Ok(team::team_run_with(&params, Some(ctx.bus.clone())).await);
         }
+        // 编队真实执行（execute_team 路径）：同步等待整轮结束，期间可经
+        // /api/approvals 裁决节点审批。必须走异步分支。
+        "formation.run" => {
+            return crate::gateway::formation::run(ctx, &params).await;
+        }
+        // 编队编译（确定性、无模型调用）：与 run 同属编队族，统一走异步分派。
+        "formation.compile" => {
+            return crate::gateway::formation::compile(&params);
+        }
         // 蜂群后台化：注册 long_running 台账后异步执行
         "team.run.background" => {
             return Ok(team::team_run_background_with(&params, Some(ctx.bus.clone())).await);
@@ -1022,8 +1194,8 @@ pub async fn dispatch(
         "line.run" => return crate::gateway::line::line_run(ctx, &params).await,
         // 澄清问卷由 Rust 网关自己服务（见 gateway/clarify.rs）：必须在下方
         // is_python_method 代理之前拦截，否则纯 Rust 模式整条澄清链只剩 NOT_IMPLEMENTED。
-        // `PY_ENGINE_PREFIXES` 的 "chat.clarify" 保留 —— 本地无队列时 clarify.rs 仍转发侧车
-        // （approvals 同款 forward-on-miss），且同步路径（dispatch_sync）口径不变。
+        // 澄清卡的提交口与开卡口都由 Rust 独占；开卡（chat.clarify）的 RPC 面由 clarify.rs
+        // 提供（approvals 同款 forward-on-miss），同步路径（dispatch_sync）口径不变。
         //
         // 写成**显式 match 臂**而不是 match 之后的 `if method == …`：后者功能等价，但
         // `check-rpc-contract.mjs` 是按臂识别的，会把两条声明判成「幽灵」—— 守卫看不见的
@@ -1052,6 +1224,38 @@ pub async fn dispatch(
         }
         return Ok(crate::gateway::approvals::missing_status(method, &params));
     }
+    // 渠道 RPC：**Python 侧车是渠道适配器的唯一持有者**。
+    //
+    // 审计 AUD-02（2026-11-02 运行时实测）：这三条列在 `RUST_FIRST_METHODS` 时，
+    // 侧车明明已连上，Rust 的空台账桩仍然抢答，还回 `degradedReason: sidecar_unavailable`
+    // —— 理由与事实相反，用户以为渠道配置丢了。
+    //
+    // 现在的顺序：侧车在线 → 直接问它（真实现逐实例返回 name/type/status/enabled/
+    // capabilities/diagnostics/bootId）；侧车不可用或调用失败 → 才回 Rust 自描述降级台账，
+    // 且 reason 按**真实原因**生成（见 [`channels_degraded_reason`]）。
+    if matches!(method, "channels.status" | "channels.pairings") {
+        let sidecar = server::py_client();
+        if let Some(c) = sidecar {
+            match py_call_timeout(c, method.to_string(), params.clone()).await {
+                Ok(sidecar) => return Ok(sidecar),
+                Err(err) => {
+                    tracing::warn!(
+                        method,
+                        error = %err.message,
+                        "渠道 RPC 侧车调用失败，回退 Rust 自描述降级台账"
+                    );
+                    return Ok(channels_degraded_with(
+                        method,
+                        &format!(
+                            "sidecar_call_failed: {}（{method} 由 Python 侧车提供，调用失败）",
+                            err.message
+                        ),
+                    ));
+                }
+            }
+        }
+        return Ok(channels_degraded(method));
+    }
     // Python 优先（读写对称）：config.* 全量读写由 Python 侧车提供完整字段。
     // 侧车在线时先代理，保证 config.patch.safe（写）与 config.get（读）同源，
     // 修复设置页开关保存后自动回弹；离线时回退下方 Rust 精简实现 / NOT_IMPLEMENTED。
@@ -1062,6 +1266,13 @@ pub async fn dispatch(
             // Rust 执行侧只认 `config.yaml`。只代理不镜像 = 设置页保存成功、引擎无变化。
             if method == "config.patch" || method == "config.patch.safe" {
                 return mirror_config_write(ctx, py_res, &params);
+            }
+            // 路由 / 融合配置的双写桥：Python 写它真正消费的 `squilla_router.*` /
+            // `llm_ensemble.*`，Rust 镜像 `model_routing.*` / `bloom.*` 供本引擎读。
+            // 只代理不镜像 = Rust 对话路径永远进不了 Bloom（`bloom.parallel_enabled` 未同步）。
+            if method == "onboarding.router.configure" || method == "onboarding.ensemble.configure"
+            {
+                return mirror_onboarding_configure(ctx, py_res, method, &params);
             }
             // R72：`config.get` / `config.effective` **读侧覆盖**。
             //
@@ -1177,20 +1388,36 @@ async fn plans_implement(ctx: &GatewayContext, params: &Value) -> Result<Value, 
             "该方案已有实施任务在进行中",
         ));
     }
+    // 断点续跑：上次崩溃/失败留下的可续跑 run 直接复用（从步骤检查点接着跑），
+    // 不再重复创建一条新 run —— 已完成的步骤不会重复执行副作用。
+    let resumed_run = plan::find_resumable_run(&revision_id, Some(&session_key));
     // 新任务实施：把入口登记为新会话（sessions.list / chat.history 可见）
     if params.get("intent").and_then(Value::as_str) == Some("new_chat") {
         crate::gateway::chat::record_turn_persisted(
             &session_key,
             "user",
             &format!(
-                "【新任务】实施计划「{}」",
-                rev["title"].as_str().unwrap_or("")
+                "【新任务】实施计划「{}」{}",
+                rev["title"].as_str().unwrap_or(""),
+                if resumed_run.is_some() {
+                    "（从上次中断处续跑）"
+                } else {
+                    ""
+                }
             ),
         );
         chat::persist_session(&session_key);
     }
     // 启动运行实例并立即返回（后台执行逐步任务）
-    let started = plan::plans_run(&json!({ "revisionId": revision_id }));
+    let mut resume_info: Option<Value> = None;
+    let started = if let Some(existing) = resumed_run {
+        let resumed =
+            plan::plans_resume(&json!({ "runId": existing.run_id, "sessionKey": session_key }));
+        resume_info = resumed.get("resume").cloned();
+        json!({ "run": resumed["run"].clone() })
+    } else {
+        plan::plans_run(&json!({ "revisionId": revision_id, "sessionKey": session_key }))
+    };
     let run = started.get("run").cloned().unwrap_or_default();
     if run.is_null() {
         return Err(RpcError::new(
@@ -1202,11 +1429,21 @@ async fn plans_implement(ctx: &GatewayContext, params: &Value) -> Result<Value, 
         ));
     }
     // 广播卡片 + 运行事件：新任务实施时前端切换会话后据此渲染（applyPlanRun 依赖 currentPlan）
+    // 续跑的 run 可能已被自动重规划切到子修订：必须用 run 自己的 revisionId 发布/执行，
+    // 否则方案卡显示旧修订而 run 指向新修订，前端 `applyPlanRun` 会丢弃该运行。
+    let execution_revision_id = run
+        .get("planRevisionId")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(revision_id.as_str())
+        .to_string();
+    let publish_rev =
+        plan::get_revision_view(&execution_revision_id).unwrap_or_else(|| rev.clone());
     crate::plan::runner::publish_plan(
         &ctx.bus,
         &session_key,
         EventType::PlanRevision,
-        json!({ "plan_revision": rev.clone() }),
+        json!({ "plan_revision": publish_rev.clone() }),
     );
     crate::plan::runner::publish_plan(
         &ctx.bus,
@@ -1214,11 +1451,17 @@ async fn plans_implement(ctx: &GatewayContext, params: &Value) -> Result<Value, 
         EventType::PlanRun,
         json!({ "plan_run": run.clone() }),
     );
+    // 结构化续跑事件：恢复步数 / 跳过步数 / 起点（前端据此提示「从第 N 步续跑」）。
+    if let Some(info) = resume_info {
+        let mut payload = info;
+        payload["kind"] = json!("plan_resume");
+        crate::plan::runner::publish_plan(&ctx.bus, &session_key, EventType::Progress, payload);
+    }
     let run_id = run["runId"].as_str().unwrap_or("").to_string();
     let bus = ctx.bus.clone();
     let config = ctx.config.clone();
     let sk = session_key.clone();
-    let rid = revision_id;
+    let rid = execution_revision_id;
     tokio::spawn(async move {
         let _ = crate::plan::runner::run_plan_revision_steps(
             config,
@@ -1232,9 +1475,139 @@ async fn plans_implement(ctx: &GatewayContext, params: &Value) -> Result<Value, 
     });
     Ok(json!({
         "sessionKey": session_key,
-        "planRevision": rev,
+        "planRevision": publish_rev,
         "planRun": run,
     }))
+}
+
+/// `plans.resume` 网关入口：从步骤检查点续跑，并**在后台继续执行**。
+///
+/// 与 `plans.implement` 的区别：这里不新建运行、不改修订，只把 `paused` /
+/// `partial` / `failed` 的 run 从最后成功步骤重新打开，然后交给同一执行体。
+/// 一次点击即续跑，不让用户再手动触发第二个动作。
+async fn plans_resume_dispatch(ctx: &GatewayContext, params: &Value) -> Result<Value, RpcError> {
+    let run_id = params
+        .get("runId")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| RpcError::new("INVALID_REQUEST", "runId 不可为空"))?
+        .to_string();
+    let view = plan::plans_resume(params);
+    let run = view.get("run").cloned().unwrap_or(Value::Null);
+    if run.is_null() {
+        return Err(RpcError::new(
+            "PLAN_RUN_NOT_RESUMABLE",
+            view.get("error")
+                .and_then(Value::as_str)
+                .unwrap_or("运行不可续跑"),
+        ));
+    }
+    let session_key = params
+        .get("sessionKey")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .or_else(|| {
+            run.get("sessionId")
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+        })
+        .unwrap_or_else(|| "default".to_string());
+    let revision_id = run
+        .get("planRevisionId")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_string();
+    if let Some(rev) = plan::get_revision_view(&revision_id) {
+        crate::plan::runner::publish_plan(
+            &ctx.bus,
+            &session_key,
+            EventType::PlanRevision,
+            json!({ "plan_revision": rev }),
+        );
+    }
+    crate::plan::runner::publish_plan(
+        &ctx.bus,
+        &session_key,
+        EventType::PlanRun,
+        json!({ "plan_run": run.clone() }),
+    );
+    let resume_info = view.get("resume").cloned();
+    if let Some(info) = resume_info.as_ref() {
+        let mut payload = info.clone();
+        payload["kind"] = json!("plan_resume");
+        crate::plan::runner::publish_plan(&ctx.bus, &session_key, EventType::Progress, payload);
+    }
+    let bus = ctx.bus.clone();
+    let config = ctx.config.clone();
+    let sk = session_key.clone();
+    tokio::spawn(async move {
+        let _ = crate::plan::runner::run_plan_revision_steps(
+            config,
+            revision_id,
+            run_id,
+            sk,
+            bus,
+            String::new(),
+        )
+        .await;
+    });
+    Ok(json!({
+        "sessionKey": session_key,
+        "run": run,
+        "resume": resume_info,
+    }))
+}
+
+/// `plans.rollback` 的同步事件壳：改 store 后广播
+/// `plan_revision`（目标修订恢复 current / 旧修订标 superseded）、`plan_run` 与
+/// 结构化 `kind=plan_rollback` 事件。
+fn plans_rollback_value(ctx: &GatewayContext, params: &Value) -> Value {
+    let res = plan::plans_rollback(params);
+    let Some(run) = res.get("run") else {
+        return res;
+    };
+    let session_key = params
+        .get("sessionKey")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .or_else(|| {
+            run.get("sessionId")
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+        })
+        .unwrap_or_else(|| "default".to_string());
+    crate::plan::runner::publish_plan(
+        &ctx.bus,
+        &session_key,
+        EventType::PlanRun,
+        json!({ "plan_run": run.clone() }),
+    );
+    if let Some(info) = res.get("rollback") {
+        let to_revision_id = info
+            .get("toRevisionId")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string();
+        if let Some(rev) = plan::get_revision_view(&to_revision_id) {
+            crate::plan::runner::publish_plan(
+                &ctx.bus,
+                &session_key,
+                EventType::PlanRevision,
+                json!({ "plan_revision": rev, "rolledBack": true }),
+            );
+        }
+        crate::plan::runner::publish_plan(
+            &ctx.bus,
+            &session_key,
+            EventType::Progress,
+            info.clone(),
+        );
+    }
+    res
 }
 
 /// `plans.parallel.run` 网关入口（v19 真执行化）。
@@ -1327,7 +1700,10 @@ fn overlay_engine_owned_sections(
         return Ok(py);
     };
     // 顶层扁平形态（config.get 可能返回扁平键）
-    obj.insert("model".to_string(), serde_json::to_value(&rust.model).unwrap_or_default());
+    obj.insert(
+        "model".to_string(),
+        serde_json::to_value(&rust.model).unwrap_or_default(),
+    );
     obj.insert(
         "model_routing".to_string(),
         serde_json::to_value(&rust.model_routing).unwrap_or_default(),
@@ -1336,10 +1712,16 @@ fn overlay_engine_owned_sections(
         "modelRouting".to_string(),
         serde_json::to_value(&rust.model_routing).unwrap_or_default(),
     );
-    obj.insert("bloom".to_string(), serde_json::to_value(&rust.bloom).unwrap_or_default());
+    obj.insert(
+        "bloom".to_string(),
+        serde_json::to_value(&rust.bloom).unwrap_or_default(),
+    );
     // 嵌套形态（config.effective 返回 { config: {...} }）
     if let Some(inner) = obj.get_mut("config").and_then(|v| v.as_object_mut()) {
-        inner.insert("model".to_string(), serde_json::to_value(&rust.model).unwrap_or_default());
+        inner.insert(
+            "model".to_string(),
+            serde_json::to_value(&rust.model).unwrap_or_default(),
+        );
         inner.insert(
             "model_routing".to_string(),
             serde_json::to_value(&rust.model_routing).unwrap_or_default(),
@@ -1348,7 +1730,10 @@ fn overlay_engine_owned_sections(
             "modelRouting".to_string(),
             serde_json::to_value(&rust.model_routing).unwrap_or_default(),
         );
-        inner.insert("bloom".to_string(), serde_json::to_value(&rust.bloom).unwrap_or_default());
+        inner.insert(
+            "bloom".to_string(),
+            serde_json::to_value(&rust.bloom).unwrap_or_default(),
+        );
     }
     // 执行侧模型视图同样以 Rust 为准（`llm` / `llm_profiles` / `llm_profile_rows` / 超时）。
     //
@@ -1400,8 +1785,7 @@ fn overlay_onboarding_llm_truth(
     let Some(obj) = py.as_object_mut() else {
         return Ok(py);
     };
-    let (provider, model, _base_url) =
-        crate::model::selector::effective_model_fields(&cfg);
+    let (provider, model, _base_url) = crate::model::selector::effective_model_fields(&cfg);
     let configured = !provider.trim().is_empty() && !model.trim().is_empty();
     let config_on_disk = crate::persistence::config::Config::config_path().exists();
     obj.insert(
@@ -1475,6 +1859,56 @@ fn mirror_config_write(
     }
     if !linked.is_empty() {
         obj.insert("linked".to_string(), json!(linked));
+    }
+    Ok(py)
+}
+
+/// `onboarding.router.configure` / `onboarding.ensemble.configure` 的双写桥。
+///
+/// 在线时 Python 负责它真正消费的 `squilla_router.*` / `llm_ensemble.*`；
+/// Rust 同时把同一份参数镜像到 `model_routing.*` / `bloom.*`，否则：
+/// - 设置页下一轮 `config.get` 读不到 Python 的写入（旧的 RUST_FIRST 恒抢答）；
+/// - Rust 对话路径读不到 `bloom.parallel_enabled`，开了融合也进不了 Bloom。
+///
+/// fail-closed：Python 失败时原样透传错误，不做镜像；镜像失败如实回
+/// `mirrored:false` + `mirrorError`，绝不复述成成功。
+fn mirror_onboarding_configure(
+    ctx: &GatewayContext,
+    py_res: Result<Value, RpcError>,
+    method: &str,
+    params: &Value,
+) -> Result<Value, RpcError> {
+    let mut py = py_res?;
+    // Python 用结构化 `ok:false` 表达业务失败时也不镜像：只镜像真正成功的写入。
+    if py.get("ok").and_then(Value::as_bool) == Some(false) {
+        return Ok(py);
+    }
+    let mirror = if method == "onboarding.router.configure" {
+        onboarding::mirror_router_configure(ctx, params)
+    } else {
+        onboarding::mirror_ensemble_configure(ctx, params)
+    };
+    let mirror_ok = mirror.get("ok").and_then(Value::as_bool).unwrap_or(false);
+    let Some(obj) = py.as_object_mut() else {
+        return Ok(py);
+    };
+    obj.insert("mirrored".to_string(), json!(mirror_ok));
+    if !mirror_ok {
+        obj.insert(
+            "mirrorError".to_string(),
+            mirror
+                .get("error")
+                .cloned()
+                .unwrap_or_else(|| json!("config.yaml 镜像写入失败")),
+        );
+        return Ok(py);
+    }
+    if mirror
+        .get("restart_required")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+    {
+        obj.insert("restartRequired".to_string(), json!(true));
     }
     Ok(py)
 }
@@ -1600,7 +2034,10 @@ fn budget_snapshot_ratio() -> Option<f64> {
 ///
 /// 返回的 `budget_source` 如实标注口径来自哪一侧，避免「改了会话态却看不到变化」
 /// 这类困惑（两侧都存在时展示的是真正生效的那一侧）。
-fn budget_json(s: &crate::model::tier::SessionState, snap: Option<&crate::usage::BudgetSnapshot>) -> Value {
+fn budget_json(
+    s: &crate::model::tier::SessionState,
+    snap: Option<&crate::usage::BudgetSnapshot>,
+) -> Value {
     match snap {
         Some(b) => {
             let budget = s.budget.clone().with_measured_snapshot(
@@ -1633,78 +2070,6 @@ fn budget_json(s: &crate::model::tier::SessionState, snap: Option<&crate::usage:
     }
 }
 
-/// `wish.parse` 的载荷构造（纯函数，便于单测）。
-///
-/// 与 `chat` 里注入的 `wish_contract_hint` **同源**（都调 `WishParser` + `decompose`），
-/// 所以「控制台预览的契约」与「模型实际收到的契约」不可能不一致 —— 这正是历史上
-/// 「UI 说一套、引擎做另一套」的根因形态，这里从源头避免。
-fn wish_parse_payload(params: &Value) -> Value {
-    let text = params
-        .get("text")
-        .and_then(Value::as_str)
-        .unwrap_or_default();
-    let draft = crate::governance::WishParser::parse(text);
-    let dag = crate::governance::decompose(&draft);
-    json!({
-        "is_wish": draft.is_wish,
-        "kind": draft.kind.as_str(),
-        "kind_label": draft.kind.label_zh(),
-        "brief": draft.brief,
-        "assumptions": draft.assumptions,
-        "constraints": draft.constraints,
-        "vague_terms": draft.vague_terms,
-        "unknown_slots": draft.unknown_slots,
-        "prefer_slice_first": draft.prefer_slice_first,
-        "dag": {
-            "nodes": dag.nodes,
-            "needs_slice": dag.needs_slice,
-            "count": dag.len(),
-        },
-        "hint": format!("{}{}", draft.to_hint(), dag.to_hint()),
-    })
-}
-
-#[cfg(test)]
-mod wish_rpc_tests {
-    use super::*;
-
-    #[test]
-    fn wish_parse_payload_returns_contract_and_dag() {
-        let v = wish_parse_payload(&json!({
-            "text": "帮我做个高中化学分子的 3D 网站，要炫酷，不要用占位符"
-        }));
-        assert_eq!(v["is_wish"], true);
-        assert_eq!(v["kind"], "three_d");
-        assert!(v["brief"]["goal"].as_str().unwrap_or("").contains("分子"));
-        // 假设必须明示（前端要能显示「我替你决定了什么」）
-        assert!(!v["assumptions"].as_array().unwrap().is_empty());
-        // 硬约束必须被识别
-        assert!(v["constraints"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|c| c["raw"].as_str().unwrap_or("").contains("占位符")));
-        // DAG 必须带验收标准
-        let nodes = v["dag"]["nodes"].as_array().unwrap();
-        assert!(!nodes.is_empty());
-        assert!(nodes.iter().all(|n| !n["acceptance"]
-            .as_array()
-            .map(|a| a.is_empty())
-            .unwrap_or(true)));
-        // hint 与 chat 注入同源
-        assert!(v["hint"].as_str().unwrap_or("").contains("执行契约"));
-    }
-
-    #[test]
-    fn wish_parse_payload_is_inert_for_chitchat() {
-        let v = wish_parse_payload(&json!({ "text": "你好" }));
-        assert_eq!(v["is_wish"], false);
-        assert_eq!(v["hint"], "");
-        assert_eq!(v["dag"]["count"], 0);
-    }
-}
-
-
 /// Rust 端方法同步实现（Phase 2 状态方法 + Phase 3 空台账占位 + 融合：技能/记忆/渠道）
 /// Python 方法在"没有客户端可转发"时的错误。
 ///
@@ -1722,6 +2087,105 @@ fn py_unavailable(method: &str) -> RpcError {
     }
 }
 
+/// 渠道 RPC 的降级台账（**自描述**：`degraded: true` + 真实 `degradedReason`）。
+///
+/// 形状保持既有字段（`channels` / `pairings` / `boot_id`），前端可无感；
+/// 新增的只有 reason 的语义 —— 它不再把「Rust 只是桩」说成「侧车不可用」。
+fn channels_degraded(method: &str) -> Value {
+    channels_degraded_with(method, &channels_degraded_reason(method))
+}
+
+/// 用**指定原因**构造渠道降级台账（侧车调用失败时由调用方传入真实错误）。
+fn channels_degraded_with(method: &str, reason: &str) -> Value {
+    match method {
+        "channels.status" => json!({
+            "channels": [],
+            "boot_id": uuid::Uuid::new_v4().to_string(),
+            "degraded": true,
+            "degradedReason": reason,
+        }),
+        "channels.pairings" => json!({
+            "pairings": [],
+            "degraded": true,
+            "degradedReason": reason,
+        }),
+        _ => json!({
+            "channels": [],
+            "degraded": true,
+            "degradedReason": reason,
+        }),
+    }
+}
+
+/// 渠道降级的**真实原因**（审计 AUD-02 的核心：reason 不得撒谎）。
+///
+/// - 两条渠道 RPC 都按侧车阶段区分「仍在启动 / 启动失败 / 标记就绪但客户端缺失」。
+fn channels_degraded_reason(method: &str) -> String {
+    match server::sidecar_phase() {
+        server::SidecarPhase::Starting => format!(
+            "sidecar_starting: {method} 依赖 Python 侧车，它仍在启动中（通常 3–10 秒），请稍候重试"
+        ),
+        server::SidecarPhase::Failed => format!(
+            "sidecar_unavailable: {method} 依赖 Python 侧车，但侧车启动/握手失败，当前为纯 Rust 降级模式"
+        ),
+        server::SidecarPhase::Ready => format!(
+            "sidecar_client_missing: {method} 侧车已标记就绪但 WS 客户端未注册（网关可能刚重连，请重试）"
+        ),
+    }
+}
+
+/// 解析并校验 routine 的 bot 归属。
+///
+/// routine 在本 RPC 族里**仅是带 bot 归属的提醒**，`message` 不作为 agent 提示词执行，
+/// 到点不会创建模型回合；真正的 agent_turn 定时任务属于另一套侧车 cron 契约。
+///
+/// - 显式 `agentId` 优先，其次按会话 key `agent:<id>:` 推导；
+/// - 有归属时校验 id 合法性，并拒绝「目标会话已属于另一个 bot」；
+/// - 显式 `agentId` 可把无归属会话绑定给该 bot；仅 key 推导时只对不存在的会话建行，
+///   已存在的旧会话保持 NULL（不硬塞归属）。
+fn cron_owner(params: &Value, session: &str) -> Result<Option<String>, (String, String)> {
+    let explicit = params
+        .get("agentId")
+        .or_else(|| params.get("agent_id"))
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
+    let explicit_owner = explicit.is_some();
+    let Some(owner) = explicit.or_else(|| {
+        crate::bot::agent_id_from_session_key(session).map(str::to_string)
+    }) else {
+        return Ok(None);
+    };
+    crate::bot::workspace::validate_bot_id(&owner)
+        .map_err(|e| ("cron.invalid_agent".to_string(), e))?;
+    let db_path = crate::persistence::config::Config::config_dir().join("sessions.db");
+    let mut manager = crate::persistence::session::SessionManager::new(&db_path);
+    manager
+        .init()
+        .map_err(|e| ("cron.db_error".to_string(), format!("sessions.db 初始化失败: {e}")))?;
+    match manager.agent_id_of(session) {
+        Ok(Some(existing)) if existing != owner => Err((
+            "cron.agent_scope_conflict".to_string(),
+            format!("会话 {session} 已属于 bot {existing}，不能注册 bot {owner} 的 routine"),
+        )),
+        Ok(Some(_)) => Ok(Some(owner)),
+        Ok(None) => {
+            // 显式 agentId = 用户明确把该会话交给这个 bot，允许绑定；
+            // 仅按 key 推导时只对「尚不存在」的会话建行，旧会话保持 NULL（不硬塞归属）。
+            let should_bind =
+                explicit_owner || manager.get_session(session).ok().flatten().is_none();
+            if should_bind {
+                manager.bind_agent(session, &owner).map_err(|e| {
+                    ("cron.db_error".to_string(), format!("绑定 routine 目标会话失败: {e}"))
+                })?;
+            }
+            Ok(Some(owner))
+        }
+        Err(e) => Err(("cron.db_error".to_string(), format!("读取会话归属失败: {e}"))),
+    }
+}
+
 fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
     match method {
         "health" => system::health(ctx),
@@ -1735,6 +2199,10 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         // BUG-6：`system.status` 与 `status` 同义（webui 设置页调用名），此前占位
         "system.status" => system::system_status(ctx),
         "config.get" => gateway_config::config_get(ctx),
+        // M2 五段契约诊断：按会话查最近 N 次组装 / 回退原因。
+        "prompt.contract.report" => crate::gateway::prompt_experiment::report(params),
+        // 统一能量预算：按会话查「本轮固定 / 边际 / 后台开销」与降级、并发数据。
+        "budget.energy.report" => crate::agent::energy_budget::report(params),
         "config.plan.get" => gateway_config::config_plan_get(ctx),
         "config.plan.set" => gateway_config::config_plan_set(ctx, params),
         "config.patch.safe" => gateway_config::config_patch_local(ctx, params),
@@ -1752,7 +2220,7 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         "mode.stage" => gateway_mode::mode_stage(params),
         "mode.swarm.get" => gateway_mode::mode_swarm_get(),
         "mode.swarm.set" => gateway_mode::mode_swarm_set(params),
-        "mode.status" => gateway_mode::mode_get(),
+
         // ── 模型档案（models.json / ModelSelector）：WebUI 可视可切换 ──
         "models.config_path" => models::models_config_path(),
         "models.profiles.list" => models::models_profiles_list(),
@@ -1762,16 +2230,15 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         "models.profiles.remove" => models::models_profiles_remove(params),
         "models.profiles.set_capabilities" => models::models_profiles_set_capabilities(params),
         "model.deepseek.render" => models::deepseek_render_prompt(params),
+        "model.deepseek.parse" => models::deepseek_parse_response(params),
         "model.tokenizer.status" => crate::model::tokenizer::status(),
         // 上一次请求实际发出的思考参数（只读、进程级快照）。前端用它回答
         // 「我切了档位，请求体里到底变了什么」——没有这个口子，档位就只能靠感觉。
         "model.effort.last" => crate::model::llm::last_effort_wire(),
         // DeepSeek 原始输出解析（诊断 / 评测用；不参与正常对话链路）
-        "model.deepseek.parse" => models::deepseek_parse_response(params),
         // ── 本地模型中心（聚合下载源 + 智能推荐 + 一键部署/启停）──
         "models.local.catalog" => local_models::local_catalog_rpc(params),
         "models.local.recommend" => local_models::local_recommend(params),
-        "models.local.list" => local_models::local_list(params),
         "models.local.download" => local_models::local_download(params),
         "models.local.deploy" => local_models::local_deploy(ctx, params),
         "models.local.start" => local_models::local_set_started(params, true),
@@ -1781,7 +2248,6 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         "models.local.system" => local_models::local_system(params),
         "models.local.finetune" => local_models::local_finetune(params),
         "models.local.finetune.list" => local_models::local_finetune_list(params),
-        "models.local.finetune.status" => local_models::local_finetune_status(params),
         "models.local.finetune.cancel" => local_models::local_finetune_cancel(params),
         "models.gate.check" => shipped_gate::gate_check(params),
         // P1 补齐：模型目录 Rust 回退（侧车离线时前端模型选择器不再空白）
@@ -1792,8 +2258,6 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         "mcp.servers.update" => mcp::mcp_servers_update(params),
         "mcp.servers.remove" => mcp::mcp_servers_remove(params),
         "mcp.servers.setEnabled" => mcp::mcp_servers_set_enabled(params),
-        // P1 补齐：MCP 目录 Rust 回退（侧车离线时前端 MCP 面板不再空白）
-        "mcp.list" => mcp::mcp_list(),
         // 内置浏览器能力探测（同步，探测 Chromium 可执行文件）
         "browser.status" => crate::browser::gateway::status(),
         "sandbox.status" => sandbox::sandbox_status(ctx),
@@ -1805,12 +2269,72 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         "sessions.insights" => crate::gateway::sessions_insights::insights(params),
         // 文件改动：把台账正文算成 unified diff（前端做增绿/删红/改黄渲染）
         "sessions.fileChanges" => crate::gateway::session_changes::file_changes(params),
+        // 会话执行时间轴：真实来源聚合 + 后端按时间窗裁剪（范围不是前端过滤）。
+        "sessions.timeline" => {
+            crate::gateway::session_timeline::timeline(params, &ctx.bus)
+        }
+        // 范围回退：只回退时间窗内的文件改动，窗外的改动不进入执行集合。
+        "sessions.timeline.revert" => crate::gateway::session_timeline::revert_range(params),
         // 团队成员动向：ProgressReporter 进度帧的内存投影
         "team.members" => crate::orchestration::member_registry::snapshot(
             params.get("session").and_then(Value::as_str),
         ),
+        // 编队编译（确定性、无模型调用）：与 formation.run 同走异步分派
+        // （`ASYNC_ONLY_METHODS`），同步 dispatch 不再重复实现一份。
+        // 治理/编队事件按会话查询（`team.dispatch.decided` / `governance.quality_metrics`
+        // 等）。数据源是进程内有界台账，不依赖侧车、不读盘。
+        "governance.events" => {
+            let kinds: Vec<String> = match params.get("kinds") {
+                Some(Value::String(single)) => vec![single.clone()],
+                Some(Value::Array(items)) => items
+                    .iter()
+                    .filter_map(|item| item.as_str().map(str::to_string))
+                    .collect(),
+                _ => Vec::new(),
+            };
+            let limit = params.get("limit").and_then(Value::as_u64).unwrap_or(100) as usize;
+            crate::governance::settlement::query(
+                params.get("session").and_then(Value::as_str),
+                &kinds,
+                limit,
+            )
+        }
         // 交付回执：一回合的改动 / 产物 / 验证 / 用量（只读既有台账）
         "task.receipt" => crate::gateway::task_receipt::task_receipt(params),
+        // ── 线 A · 代码审查报告 ────────────────────────────────────────────
+        // 数据源唯一：`sessions.fileChanges`（`core/src/review/mod.rs` 内部复用同一
+        // 函数，绝不另读一遍 git）。`fix_patch` 已在此处先验过 `git apply --check`。
+        "review.diff" => crate::review::review_diff(params),
+        // 逐条修复：applied / skipped / failed 三分；不存在的 id → 整体 NOT_FOUND 且零写盘。
+        "review.applyFix" => crate::review::apply::apply_fixes(params),
+        // ── 线 B · 小程序工程生成器 ──────────────────────────────────────────
+        // 三平台（wechat/douyin/alipay）模板经 include_str! 编译期内嵌，scaffold
+        // 重跑同 root 恒不覆盖（overwritten 恒空）；diagnose/fix 走确定性规则集，
+        // fix 之后同一 root 再 diagnose，issues.len() 必须严格减少（单测钉死）。
+        "miniapp.scaffold" => crate::miniapp::scaffold::scaffold(params),
+        "miniapp.diagnose" => crate::miniapp::diagnose::diagnose(params),
+        "miniapp.fix" => crate::miniapp::diagnose::fix(params),
+        // 线 D：注册表（ctx 用于取 exe 路径与版本）
+        "registry.register" => crate::platform::registry::register(ctx),
+        "registry.status" => crate::platform::registry::status(ctx),
+        "registry.unregister" => crate::platform::registry::unregister(ctx),
+        // ── 线 C · 任务悬浮球 ─────────────────────────────────────────────
+        // 核心侧只出「状态 + 事件」；窗口（label=task-ball / conversation-float）
+        // 在桌面壳 `gui/src-tauri` 里由 `taskBall.*` RPC 触发创建。
+        "taskBall.status" => {
+            // 懒订阅点：任一次 status 调用把「任务终态 → 提醒」的总线订阅装上
+            // （安装点本应在网关 boot 的 `server.rs`，那不属于本工作包的文件集；
+            //  幂等 + 无运行时时静默跳过，见 `task_ball::install_bus_subscription`）。
+            crate::gateway::task_ball::install_bus_subscription(&ctx.bus);
+            crate::gateway::task_ball::status(ctx)
+        }
+        "taskBall.show" => crate::gateway::task_ball::show(params),
+        "taskBall.hide" => crate::gateway::task_ball::hide(params),
+        "taskBall.focusConversation" => crate::gateway::task_ball::focus_conversation(params),
+        // 复用既有 `sessions.create` 链路（同一条落库 + 台账 + 刷新事件），不另写一份。
+        "taskBall.createTask" => crate::gateway::task_ball::create_task(ctx, params),
+        // 直达回执页：把该会话的未读提醒标记已读，再次 status 不再返回。
+        "taskBall.openResult" => crate::gateway::task_ball::open_result(params),
         // 用户规则：本地 Markdown 读写（Python 侧车无实现）
         "rules.list" => crate::rules::rules_list(params),
         "rules.get" => crate::rules::rules_get(params),
@@ -1836,6 +2360,9 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         // 工具面 patch 层（热启停）：补丁写盘后**下一轮**新建的编排器即生效，无需重启。
         "tools.patch.get" => workspace::tools_patch_get(),
         "tools.patch.set" => workspace::tools_patch_set(params),
+        // 工具副作用账本运维面（P1）：查看未核验条目 + 显式 resolve。
+        "tools.ledger.list" => crate::gateway::ledger::ledger_list(params),
+        "tools.ledger.resolve" => crate::gateway::ledger::ledger_resolve(params),
         // 工作区根 / 绑定状态（P0-1b）：未绑定时把「文件会落到哪、怎么绑定」
         // 如实告诉用户，而不是只丢一个泛泛失败。
         "workspace.status" => workspace::workspace_status(params),
@@ -1855,7 +2382,7 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         // ── 一句话许愿解析（R68）──
         // 纯规则、零 LLM：把一句口语翻成六要素契约 + 任务 DAG。
         // 前端可用它在发送前「预览我要干什么」，也可用于诊断「为什么模型理解偏了」。
-        "wish.parse" => wish_parse_payload(params),
+
         // ── 专家团队（行业领军人经验蒸馏的专家档案库 + 用户画像抽取）──
         "experts.list" => team::experts_list(params),
         "agent.profile.analyze" => team::agent_profile_analyze(params),
@@ -1864,6 +2391,9 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         // 存在的理由：用户问「你知道自己能操控浏览器/终端/编辑器吗」「到底有没有
         // 加载我的智能体定义」时，答案必须是可核对的数字，而不是模型的记忆。
         "agent.selfcheck" => crate::agent::capability::selfcheck(params),
+        // 稀疏激活能力路由：按会话查决策 + 30 天使用分布（只读进程内/DB 台账）
+        "capability.router.report" => crate::agent::sparse_activation::rpc_report(params),
+        "capability.router.usage" => crate::agent::sparse_activation::rpc_usage(params),
         // ── 定时任务（cron.*）：连接 schedule 模块真实 CRUD ────────────────
         // R5/R1 修复：此前 cron.list 返回硬编码空数组 { items: [] }（假性完成），
         // schedule 模块有完整 Reminder CRUD 但网关从未调用。
@@ -1875,70 +2405,107 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
             // 时间主字段是 ISO `next_run`（`next_fire_ms` 保留兼容）。
             match crate::schedule::ScheduleStore::open_default() {
                 Ok(store) => {
-                    let items: Vec<Value> = store.all().iter().map(|r| {
-                        let next_run = ms_to_rfc3339(r.next_fire_ms);
-                        let (schedule_kind, schedule_raw) = match &r.trigger {
-                            crate::schedule::ReminderTrigger::After { seconds } => {
-                                ("after", json!(seconds))
-                            }
-                            crate::schedule::ReminderTrigger::At { ts_ms } => ("at", json!(ts_ms)),
-                            crate::schedule::ReminderTrigger::Every { interval_seconds } => {
-                                ("every", json!(interval_seconds))
-                            }
-                        };
-                        json!({
-                            "id": r.id,
-                            "name": r.message,
-                            "enabled": !r.fired,
-                            "session": r.session,
-                            "message": r.message,
-                            "next_run": next_run,
-                            "last_run": if r.fired { next_run.clone() } else { Value::Null },
-                            "lastStatus": if r.fired { json!("ok") } else { Value::Null },
-                            "payloadKind": "reminder",
-                            "payload_kind": "reminder",
-                            "scheduleKind": schedule_kind,
-                            "schedule_kind": schedule_kind,
-                            "scheduleRaw": schedule_raw.to_string(),
-                            "schedule_raw": schedule_raw.to_string(),
-                            "trigger": {
-                                "kind": r.trigger.kind(),
-                                "value": schedule_raw,
-                            },
-                            "created_at_ms": r.created_at_ms,
-                            "next_fire_ms": r.next_fire_ms,
-                            "fired": r.fired,
-                            "source": "rust_schedule_store",
+                    let items: Vec<Value> = store
+                        .all()
+                        .iter()
+                        .map(|r| {
+                            let next_run = ms_to_rfc3339(r.next_fire_ms);
+                            let (schedule_kind, schedule_raw) = match &r.trigger {
+                                crate::schedule::ReminderTrigger::After { seconds } => {
+                                    ("after", json!(seconds))
+                                }
+                                crate::schedule::ReminderTrigger::At { ts_ms } => {
+                                    ("at", json!(ts_ms))
+                                }
+                                crate::schedule::ReminderTrigger::Every { interval_seconds } => {
+                                    ("every", json!(interval_seconds))
+                                }
+                            };
+                            json!({
+                                "id": r.id,
+                                "name": r.message,
+                                "enabled": !r.fired,
+                                "session": r.session,
+                                "message": r.message,
+                                "agentId": r.agent_id,
+                                "agent_id": r.agent_id,
+                                "next_run": next_run,
+                                // 本地时区可读值：存储/传输始终是 UTC epoch，展示按用户真实时区。
+                                "next_run_local": crate::schedule::runner::local_time(r.next_fire_ms),
+                                // 启动补跑语义（UI 可直接展示，不是静默行为）。
+                                "catch_up_policy": crate::schedule::MISSED_CATCH_UP_POLICY,
+                                "last_run": if r.fired { next_run.clone() } else { Value::Null },
+                                "lastStatus": if r.fired { json!("ok") } else { Value::Null },
+                                "payloadKind": "reminder",
+                                "payload_kind": "reminder",
+                                "scheduleKind": schedule_kind,
+                                "schedule_kind": schedule_kind,
+                                "scheduleRaw": schedule_raw.to_string(),
+                                "schedule_raw": schedule_raw.to_string(),
+                                "trigger": {
+                                    "kind": r.trigger.kind(),
+                                    "value": schedule_raw,
+                                },
+                                "created_at_ms": r.created_at_ms,
+                                "next_fire_ms": r.next_fire_ms,
+                                "fired": r.fired,
+                                "source": "rust_schedule_store",
+                            })
                         })
-                    }).collect();
+                        .collect();
                     Value::Array(items)
                 }
-                Err(e) => json!({ "ok": false, "error": { "code": "cron.db_error", "message": e } }),
+                Err(e) => {
+                    json!({ "ok": false, "error": { "code": "cron.db_error", "message": e } })
+                }
             }
         }
         "cron.create" => {
-            let session = params.get("session").and_then(Value::as_str).unwrap_or("default");
+            let session = params
+                .get("session")
+                .and_then(Value::as_str)
+                .unwrap_or("default");
             let message = params.get("message").and_then(Value::as_str).unwrap_or("");
             let trigger = parse_cron_trigger(params);
-            match trigger {
-                Ok(t) => {
-                    match crate::schedule::ScheduleStore::open_default() {
-                        Ok(mut store) => match store.register(session, message, t, now_ms_i64()) {
-                            Ok(reminder) => json!({ "ok": true, "item": {
-                                "id": reminder.id,
-                                "session": reminder.session,
-                                "message": reminder.message,
-                                "trigger": { "kind": reminder.trigger.kind() },
-                                "created_at_ms": reminder.created_at_ms,
-                                "next_fire_ms": reminder.next_fire_ms,
-                                "fired": reminder.fired,
-                            }}),
-                            Err(e) => json!({ "ok": false, "error": { "code": "cron.invalid_rule", "message": e.to_string() } }),
-                        },
-                        Err(e) => json!({ "ok": false, "error": { "code": "cron.db_error", "message": e } }),
-                    }
+            let owner = match cron_owner(params, session) {
+                Ok(owner) => owner,
+                Err((code, message)) => {
+                    return json!({ "ok": false, "error": { "code": code, "message": message } })
                 }
-                Err(msg) => json!({ "ok": false, "error": { "code": "cron.invalid_trigger", "message": msg } }),
+            };
+            match trigger {
+                Ok(t) => match crate::schedule::ScheduleStore::open_default() {
+                    Ok(mut store) => match store.register_for_agent(
+                        session,
+                        message,
+                        t,
+                        now_ms_i64(),
+                        owner.as_deref(),
+                    ) {
+                        Ok(reminder) => json!({ "ok": true, "item": {
+                            "id": reminder.id,
+                            "session": reminder.session,
+                            "message": reminder.message,
+                            "agentId": reminder.agent_id,
+                            "agent_id": reminder.agent_id,
+                            "payloadKind": "reminder",
+                            "payload_kind": "reminder",
+                            "trigger": { "kind": reminder.trigger.kind() },
+                            "created_at_ms": reminder.created_at_ms,
+                            "next_fire_ms": reminder.next_fire_ms,
+                            "fired": reminder.fired,
+                        }}),
+                        Err(e) => {
+                            json!({ "ok": false, "error": { "code": "cron.invalid_rule", "message": e.to_string() } })
+                        }
+                    },
+                    Err(e) => {
+                        json!({ "ok": false, "error": { "code": "cron.db_error", "message": e } })
+                    }
+                },
+                Err(msg) => {
+                    json!({ "ok": false, "error": { "code": "cron.invalid_trigger", "message": msg } })
+                }
             }
         }
         "cron.update" => {
@@ -1947,23 +2514,44 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
             if id.is_empty() {
                 json!({ "ok": false, "error": { "code": "cron.missing_id", "message": "id required" } })
             } else {
-                let session = params.get("session").and_then(Value::as_str).unwrap_or("default");
+                let session = params
+                    .get("session")
+                    .and_then(Value::as_str)
+                    .unwrap_or("default");
                 let message = params.get("message").and_then(Value::as_str).unwrap_or("");
                 let trigger = parse_cron_trigger(params);
+                let owner = match cron_owner(params, session) {
+                    Ok(owner) => owner,
+                    Err((code, message)) => {
+                        return json!({ "ok": false, "error": { "code": code, "message": message } })
+                    }
+                };
                 match trigger {
-                    Ok(t) => {
-                        match crate::schedule::ScheduleStore::open_default() {
-                            Ok(mut store) => {
-                                store.cancel(id);
-                                match store.register(session, message, t, now_ms_i64()) {
-                                    Ok(reminder) => json!({ "ok": true, "item": { "id": reminder.id, "session": reminder.session } }),
-                                    Err(e) => json!({ "ok": false, "error": { "code": "cron.invalid_rule", "message": e.to_string() } }),
+                    Ok(t) => match crate::schedule::ScheduleStore::open_default() {
+                        Ok(mut store) => {
+                            store.cancel(id);
+                            match store.register_for_agent(
+                                session,
+                                message,
+                                t,
+                                now_ms_i64(),
+                                owner.as_deref(),
+                            ) {
+                                Ok(reminder) => {
+                                    json!({ "ok": true, "item": { "id": reminder.id, "session": reminder.session, "agentId": reminder.agent_id, "agent_id": reminder.agent_id } })
+                                }
+                                Err(e) => {
+                                    json!({ "ok": false, "error": { "code": "cron.invalid_rule", "message": e.to_string() } })
                                 }
                             }
-                            Err(e) => json!({ "ok": false, "error": { "code": "cron.db_error", "message": e } }),
                         }
+                        Err(e) => {
+                            json!({ "ok": false, "error": { "code": "cron.db_error", "message": e } })
+                        }
+                    },
+                    Err(msg) => {
+                        json!({ "ok": false, "error": { "code": "cron.invalid_trigger", "message": msg } })
                     }
-                    Err(msg) => json!({ "ok": false, "error": { "code": "cron.invalid_trigger", "message": msg } }),
                 }
             }
         }
@@ -1977,22 +2565,41 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
                         let removed = store.cancel(id);
                         json!({ "ok": removed, "id": id })
                     }
-                    Err(e) => json!({ "ok": false, "error": { "code": "cron.db_error", "message": e } }),
+                    Err(e) => {
+                        json!({ "ok": false, "error": { "code": "cron.db_error", "message": e } })
+                    }
                 }
             }
         }
         "cron.run" => {
             // 手动触发提醒：返回到期提醒（不改变 fired 状态，仅查询）
-            let session = params.get("session").and_then(Value::as_str).unwrap_or("default");
+            let session = params
+                .get("session")
+                .and_then(Value::as_str)
+                .unwrap_or("default");
+            let owner = match cron_owner(params, session) {
+                Ok(owner) => owner,
+                Err((code, message)) => {
+                    return json!({ "ok": false, "error": { "code": code, "message": message } })
+                }
+            };
             match crate::schedule::ScheduleStore::open_default() {
                 Ok(mut store) => {
-                    let due = store.due(session, now_ms_i64());
-                    let items: Vec<Value> = due.iter().map(|r| json!({
-                        "id": r.id, "session": r.session, "message": r.message
-                    })).collect();
+                    let due = store.due_scoped(session, owner.as_deref(), now_ms_i64());
+                    let items: Vec<Value> = due
+                        .iter()
+                        .map(|r| {
+                            json!({
+                                "id": r.id, "session": r.session, "message": r.message,
+                                "agentId": r.agent_id, "agent_id": r.agent_id
+                            })
+                        })
+                        .collect();
                     json!({ "ok": true, "triggered": items })
                 }
-                Err(e) => json!({ "ok": false, "error": { "code": "cron.db_error", "message": e } }),
+                Err(e) => {
+                    json!({ "ok": false, "error": { "code": "cron.db_error", "message": e } })
+                }
             }
         }
         "cron.runs" => {
@@ -2001,11 +2608,13 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
                 Ok(store) => {
                     let fired: Vec<Value> = store.all().iter()
                         .filter(|r| r.fired)
-                        .map(|r| json!({ "id": r.id, "session": r.session, "message": r.message, "fired_at_ms": r.next_fire_ms }))
+                        .map(|r| json!({ "id": r.id, "session": r.session, "message": r.message, "agentId": r.agent_id, "agent_id": r.agent_id, "fired_at_ms": r.next_fire_ms }))
                         .collect();
                     json!({ "items": fired })
                 }
-                Err(e) => json!({ "ok": false, "error": { "code": "cron.db_error", "message": e } }),
+                Err(e) => {
+                    json!({ "ok": false, "error": { "code": "cron.db_error", "message": e } })
+                }
             }
         }
         "cron.subscribe" => {
@@ -2067,9 +2676,7 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         // dispatch_rust 返回 Value；upsert 校验失败时返回 ok:false 结构而非 RpcError，
         // 与 onboarding.provider.configure 的错误语义保持一致。
         "onboarding.llmProfile.upsert" => llm_profile::llm_profile_upsert_value(params),
-        "onboarding.llmProfile.activate" => {
-            llm_profile::llm_profile_activate_value(ctx, params)
-        }
+        "onboarding.llmProfile.activate" => llm_profile::llm_profile_activate_value(ctx, params),
         "onboarding.llmProfile.active.remove" => {
             llm_profile::llm_profile_active_remove(ctx, params)
         }
@@ -2104,7 +2711,10 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
                     .and_then(|v| v.as_str())
                     .filter(|m| !m.is_empty())
                     .map(str::to_string),
-                complex: params.get("complex").and_then(Value::as_bool).unwrap_or(false),
+                complex: params
+                    .get("complex")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
                 latency_slo_ms: params
                     .get("latency_slo_ms")
                     .and_then(Value::as_u64)
@@ -2127,8 +2737,8 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
             })
         }
         "model.tier.set" => {
-            use crate::model::tier::{ModelTier, SessionState};
             use crate::model::thinking::ThinkingEffort;
+            use crate::model::tier::{ModelTier, SessionState};
             let mut s = SessionState::load();
             if let Some(t) = params.get("tier").and_then(|v| v.as_str()) {
                 s.locked_tier = match t.trim() {
@@ -2247,7 +2857,9 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
             };
             let action = match gateway_pet::PetAction::parse(&req.action) {
                 Some(a) => a,
-                None => return json!({ "ok": false, "error": format!("未知 pet action: {}", req.action) }),
+                None => {
+                    return json!({ "ok": false, "error": format!("未知 pet action: {}", req.action) })
+                }
             };
             // 动作 → 情绪映射（单调扩展：允许后续与 workbench::pet 结合推进能量）
             match action {
@@ -2342,6 +2954,9 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         "artifacts.register" => artifacts::artifacts_register(params),
         "artifacts.open_in_system" => artifacts::artifacts_open_in_system(params),
         "artifacts.edit_inline" => artifacts::artifacts_edit_inline(params),
+        // 对话式剪辑：项目状态只读工作区 `.marguerite/media-edit`，与产物台账同源；
+        // 回退（有 ffmpeg）在异步分支，见 ASYNC_ONLY_METHODS。
+        "media.edit.state" => crate::gateway::media_edit::state(params),
         // ── 桌面自动化（Epic C）：Rust 原生实现（不代理 Python 侧车）──
         // ⚠️ W6.5 的 desktop.a11y / desktop.action / desktop.windows **不在这里**：
         // 它们是阻塞 UIA 调用，只在异步 dispatch 注册（spawn_blocking），
@@ -2400,29 +3015,16 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         "memory.inject.last" => crate::gateway::chat::inject_last_snapshot(),
         // 3×3 权限矩阵只读观测面（W-O3：档位 × 工具自主档位的放行/确认/拒绝全表）
         "guard.permission_matrix.status" => crate::guard::permission_matrix::matrix_status(),
-        // ── 渠道（最小台账：Rust 无渠道适配器，返回空台账避免 UI 报错）──
+        // 审批策略矩阵：列出三层规则；带 tool/args/unattended 时返回单次裁决解释。
+        "guard.approval.policy" => crate::guard::approval_policy::policy_status(params),
+        // ── 渠道降级台账（**仅**在侧车真不可用/未实现时由上层分支调用）──
         //
-        // ⚠️ 这三条只在**侧车不可用**时才会命中（`channels.` 在 PY_ENGINE_PREFIXES 里，
-        // 侧车在线时由 Python 的 `rpc_channels.py` 应答）。所以走到这里 == 降级态。
-        // 此前「空台账」与「真的没有任何渠道」在响应上**不可区分** ⇒ 用户会以为
-        // 渠道配置丢了。这里补**自描述字段**（纯增量，不改既有字段，前端可无感）：
-        // `degraded: true` + `degradedReason`，让 UI/排障能一眼看出是离线降级而非真为空。
-        "channels.status" => json!({
-            "channels": [],
-            "boot_id": uuid::Uuid::new_v4().to_string(),
-            "degraded": true,
-            "degradedReason": "sidecar_unavailable: Rust 无渠道适配器，渠道状态由 Python 侧车提供",
-        }),
-        "channels.pairings" => json!({
-            "pairings": [],
-            "degraded": true,
-            "degradedReason": "sidecar_unavailable: 配对信息由 Python 侧车提供",
-        }),
-        "channels.list" => json!({
-            "channels": [],
-            "degraded": true,
-            "degradedReason": "sidecar_unavailable: 渠道清册由 Python 侧车提供",
-        }),
+        // 异步 dispatch 已在最前面按「侧车优先」截获 channels.*（见 [`dispatch`]）；
+        // 这里保留实现是为了：① 同步 dispatch 没有 async 代理能力，仍要给出自描述台账，
+        // 不能退化成 NOT_IMPLEMENTED；② 契约对账脚本仍能看见可达点。
+        // `degradedReason` 一律由 [`channels_degraded_reason`] 按真实原因生成。
+        "channels.status" => channels_degraded("channels.status"),
+        "channels.pairings" => channels_degraded("channels.pairings"),
         // ── 沙箱策略（Rust-first：侧车不可用时确定性可用，对齐 webui SandboxPolicy 契约）──
         "sandbox.policy.get" => policy_store::policy_get(),
         "sandbox.policy.defaults" => policy_store::policy_defaults(),
@@ -2434,6 +3036,7 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
                 .unwrap_or("full"),
         ),
         "sandbox.capability.status" => sandbox::sandbox_capability_status(),
+        "sandbox.provider.capabilities" => sandbox::sandbox_provider_capabilities(params),
         "sandbox.setup.status" => sandbox::sandbox_setup_status(),
         // `sandbox.setup.ensure`：webui 沙箱「进入安全模式」调用。Rust 未内置沙箱
         // 运行时，直接返回 unavailable（与 setup.status 同源）；不代理 Python——
@@ -2456,6 +3059,40 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         // 参数名两种都认：`sessionKey` 是网关惯例，`session` 是前端运行态面板实际发的。
         // 此前只读 `sessionKey` → 前端传 `session` 时静默回落到 "default"，
         // 运行态面板永远显示「上下文占用 0%（0/128k）」（真机截图复现）。
+        "context.handoff" => {
+            let key = params
+                .get("sessionKey")
+                .or_else(|| params.get("session"))
+                .and_then(Value::as_str)
+                .unwrap_or("default");
+            let snapshot_count = crate::context::session::context_status(key)["snapshot_count"]
+                .as_u64()
+                .unwrap_or(0) as u32;
+            match crate::context::handoff::build_and_store(
+                key,
+                crate::context::session::session_project(key).as_deref(),
+                snapshot_count,
+                crate::cache::now_ms(),
+            ) {
+                Ok(pack) => {
+                    let path = crate::context::handoff::pack_path(key);
+                    json!({
+                        "ok": true,
+                        "session": key,
+                        "path": path.display().to_string(),
+                        "goal": pack.goal,
+                        "next_step": pack.next_step,
+                        "failed_attempts": pack.failed_attempts.len(),
+                        "pack": pack,
+                    })
+                }
+                Err(e) => json!({
+                    "ok": false,
+                    "session": key,
+                    "error": e.to_string(),
+                }),
+            }
+        }
         "context.status" => {
             let key = params
                 .get("sessionKey")
@@ -2489,7 +3126,8 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         // ── 任务拆解规划（长难复杂任务自动拆解）──
         "plans.analyze" => plan::plans_analyze(params),
         "plans.create" => plan::plans_create(params),
-        "plans.list" => plan::plans_list(),
+        // 会话归属后，列表按 sessionKey 过滤；无参会话参数时保持旧行为（全部）。
+        "plans.list" => plan::plans_list_for_session(params),
         "plans.run" => plan::plans_run(params),
         "plans.cancel" => plan::plans_cancel(params),
         "plans.revise" => plan::plans_revise(params),
@@ -2521,6 +3159,8 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         "plans.checklist" => plan::plans_checklist(params),
         "plans.run.advance" => plan::plans_run_advance(params),
         "plans.replan" => plan::plans_replan(params),
+        // 回滚：同步改 store 标记（不触发 LLM），事件由 dispatch_rust 统一发布。
+        "plans.rollback" => plans_rollback_value(ctx, params),
         // ── 长时任务（Bloom 长续航：心跳 / 检查点 / 暂停 / 续跑）──
         "long_running.list" => long_running::long_running_list(),
         "long_running.pause" => long_running::long_running_pause(params),
@@ -2573,6 +3213,11 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         "codeintel.index" => crate::codeintel::gateway::index(params),
         "codeintel.search" => crate::codeintel::gateway::search(params),
         "codeintel.symbols" => crate::codeintel::gateway::symbols(params),
+        // ── 复用清单（UI 生成/新建组件类技能的前置检查）──
+        "code.reuse.rebuild" => crate::codeintel::gateway::reuse_rebuild(params),
+        "code.reuse.search" => crate::codeintel::gateway::reuse_search(params),
+        "code.reuse.stats" => crate::codeintel::gateway::reuse_stats(params),
+        "code.reuse.decisions" => crate::codeintel::gateway::reuse_decisions(params),
         // ── 引导目录 / 状态（Rust 离线回退）──
         "onboarding.catalog" => onboarding::onboarding_catalog(),
         "onboarding.status" => onboarding::onboarding_status(ctx),
@@ -2595,12 +3240,10 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         "pages.add" => fleet::pages_add(params),
         "pages.search" => fleet::pages_search(params),
         "market.search" => market::market_search(params),
-        "market.install" => market::market_install(params),
         "market.upgrade" => market::market_upgrade(params),
         "market.audit" => market::market_audit(params),
         "market.import" => market::market_import(params),
         "market.export" => market::market_export(params),
-        "market.install.batch" => market::market_install_batch(params),
         "market.sources" => market::market_sources(),
         // deepseek harness 生态浏览目录 + 分类 facet
         "market.harness" => market::market_harness(),
@@ -2620,7 +3263,9 @@ pub fn dispatch_sync(
     params: &Value,
 ) -> Result<Value, RpcError> {
     // 运维只读 ops.*：同步路径同样经 transport-neutral adapter。
-    if let Some(result) = crate::gateway::ops_dispatch::dispatch_with_config(method, params, &ctx.config) {
+    if let Some(result) =
+        crate::gateway::ops_dispatch::dispatch_with_config(method, params, &ctx.config)
+    {
         return result;
     }
     // 画像导入 8 RPC（闭环 INFO/START/STATUS/CANCEL/RETRY/APPLY/UNDO/DISCARD）
@@ -2628,6 +3273,15 @@ pub fn dispatch_sync(
     match method {
         // 产物列表：同步 Rust 实现（读会话产物目录），同步路径也应可达
         "artifacts.list" => return Ok(artifacts::artifacts_list(params)),
+        // 渠道 RPC：同步路径没有 async 代理能力，回自描述降级台账。
+        // reason 必须说清「是这条路径不能代理」，而不是把锅甩给侧车（AUD-02 的教训）。
+        "channels.status" | "channels.pairings" => {
+            return Ok(channels_degraded_with(
+                method,
+                "sync_path_no_sidecar_proxy: 同步 dispatch 不能 await WS 代理；请改用 WS RPC（异步路径会优先问 Python 侧车）",
+            ))
+        }
+
         "memory.import.info" => return Ok(crate::gateway::memory_import::info(params)),
         "memory.import.status" => {
             return crate::gateway::memory_import::status(params)
@@ -2800,7 +3454,10 @@ mod local_hub_contract_tests {
             .unwrap_or_else(|| panic!("cron.list 必须是数组（前端按数组读）: {value}"));
         for job in items {
             assert!(job.get("next_run").is_some(), "缺少 ISO next_run: {job}");
-            assert!(job.get("scheduleKind").is_some(), "缺少 scheduleKind: {job}");
+            assert!(
+                job.get("scheduleKind").is_some(),
+                "缺少 scheduleKind: {job}"
+            );
             assert_eq!(job["payloadKind"], "reminder");
             assert_eq!(job["source"], "rust_schedule_store");
         }
@@ -2979,7 +3636,11 @@ mod local_hub_contract_tests {
         // usage::record 尚未接通的会话正是这种形状，而它恰是芯片最该亮的时刻。
         let _ = crate::context::session::set_budget(&session, 12_000);
         crate::context::session::record_turn(&session, "user", &"话".repeat(500));
-        let v = dispatch_rust(&c, "usage.status", &json!({ "sessionKey": session.clone() }));
+        let v = dispatch_rust(
+            &c,
+            "usage.status",
+            &json!({ "sessionKey": session.clone() }),
+        );
         let rows = v["sessions"]
             .as_array()
             .unwrap_or_else(|| panic!("路由必须回行数组（前端只会 .find()）: {v}"));
@@ -3031,7 +3692,11 @@ mod local_hub_contract_tests {
             "载荷要回显**生效**阶梯，否则前端只能自备一份阈值表: {v}"
         );
 
-        let usage = dispatch_rust(&c, "usage.status", &json!({ "sessionKey": session.clone() }));
+        let usage = dispatch_rust(
+            &c,
+            "usage.status",
+            &json!({ "sessionKey": session.clone() }),
+        );
         let rows = usage["sessions"]
             .as_array()
             .unwrap_or_else(|| panic!("usage.status 必须回行数组: {usage}"));
@@ -3055,6 +3720,42 @@ mod local_hub_contract_tests {
 #[cfg(test)]
 mod r72_config_overlay_tests {
     use super::*;
+
+    /// 双写桥回归：在线 PY_FIRST 的 `onboarding.ensemble.configure` 必须把
+    /// `enabled` 镜像进 Rust 的 `bloom.parallel_enabled`，否则 Rust 对话路径
+    /// 永远进不了 Bloom（设置页显示开启、引擎行为不变）。
+    #[test]
+    fn ensemble_mirror_wires_rust_parallel_switch() {
+        let dir = std::env::temp_dir().join(format!("marg_ens_mirror_{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::persistence::config::Config::set_config_dir_override(dir.clone());
+        std::fs::write(
+            dir.join("config.yaml"),
+            "bloom:\n  parallel_enabled: false\n",
+        )
+        .unwrap();
+
+        let ctx = GatewayContext {
+            config: crate::persistence::config::Config::load().unwrap(),
+            token: "t".into(),
+            started_at: std::time::Instant::now(),
+            bus: std::sync::Arc::new(crate::events::EventBus::default()),
+        };
+        let out = onboarding::mirror_ensemble_configure(
+            &ctx,
+            &json!({ "enabled": true, "selectionMode": "custom_b5" }),
+        );
+        assert_eq!(out["ok"], true, "镜像写入必须成功: {out}");
+        let saved = crate::persistence::config::Config::load().unwrap();
+        assert!(
+            saved.bloom.parallel_enabled,
+            "enabled 必须镜像进 Rust Bloom 开关"
+        );
+        assert_eq!(saved.bloom.selection_mode, "custom_b5");
+
+        crate::persistence::OVERRIDE_CONFIG_DIR.with(|c| *c.borrow_mut() = None);
+        let _ = std::fs::remove_dir_all(dir);
+    }
 
     /// R72：`config.get` 读侧必须把 **Rust 引擎自有段**（model / model_routing / bloom）
     /// 覆盖回 Python 视图。双源实测：侧车 config.toml 没有这三段 → 设置页
@@ -3101,10 +3802,8 @@ mod r72_config_overlay_tests {
         assert_eq!(out["squilla_router"]["enabled"], true);
 
         // 错误透传：Python 失败绝不能被吞成空成功
-        let err = overlay_engine_owned_sections(
-            &ctx,
-            Err(RpcError::new("PY_DOWN", "sidecar offline")),
-        );
+        let err =
+            overlay_engine_owned_sections(&ctx, Err(RpcError::new("PY_DOWN", "sidecar offline")));
         assert_eq!(err.unwrap_err().code, "PY_DOWN");
 
         crate::persistence::OVERRIDE_CONFIG_DIR.with(|c| *c.borrow_mut() = None);
@@ -3225,7 +3924,10 @@ mod desktop_rpc_contract_tests {
     fn desktop_rpcs_reject_the_sync_path_with_async_only() {
         for &(method, _) in DESKTOP_ASYNC_METHODS {
             let err = dispatch_sync(&ctx(), method, &json!({})).expect_err("sync 路径必须拒绝");
-            assert_eq!(err.code, "ASYNC_ONLY", "{method} 的 sync 拒绝码不对: {err:?}");
+            assert_eq!(
+                err.code, "ASYNC_ONLY",
+                "{method} 的 sync 拒绝码不对: {err:?}"
+            );
         }
     }
 }
@@ -3296,8 +3998,8 @@ mod line_rpc_contract_tests {
             dispatch_rust(&ctx(), "line.run", &json!({})).is_null(),
             "line.run 不得再有同步副本（两处实现必然漂移）"
         );
-        let err = dispatch_sync(&ctx(), "line.run", &json!({}))
-            .expect_err("sync 路径必须拒绝产线派单");
+        let err =
+            dispatch_sync(&ctx(), "line.run", &json!({})).expect_err("sync 路径必须拒绝产线派单");
         assert_eq!(err.code, "ASYNC_ONLY");
     }
 
@@ -3320,6 +4022,380 @@ mod line_rpc_contract_tests {
                 "line.retro"
             ],
             "产线方法面必须与设计文档 §4 逐字对齐"
+        );
+    }
+}
+
+/// 线 A（代码审查）/ 线 C（任务悬浮球）的 RPC 双写守护。
+///
+/// 为什么单列一组：契约要求「`SUPPORTED_METHODS` 声明 + `methods.rs` 显式 match 臂」
+/// 双写，漏任一处都会被 `check-rpc-contract.mjs` 判成幽灵声明（前端入口静默消失）。
+/// 静态守卫只证明「写了」，所以再加一条走 `dispatch_sync` 的**可达性**断言 ——
+/// 声明与可达是两件事，本仓库已有过「宣称支持、调用必失败」的病例。
+#[cfg(test)]
+mod review_taskball_contract_tests {
+    use super::*;
+    use crate::gateway::protocol::SUPPORTED_METHODS;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    /// 本轮新增的方法面：线 A 2 条 + 线 C 6 条 = **8 条**（契约钉版 §2 / §3）。
+    const NEW_METHODS: &[&str] = &[
+        "review.diff",
+        "review.applyFix",
+        "taskBall.status",
+        "taskBall.show",
+        "taskBall.hide",
+        "taskBall.focusConversation",
+        "taskBall.createTask",
+        "taskBall.openResult",
+    ];
+
+    /// 串行闸：`task_ball` 的状态是进程级注册表，用例并行会互相打乱
+    /// （同 `local_hub_contract_tests` 的教训）。
+    fn gate() -> std::sync::MutexGuard<'static, ()> {
+        use std::sync::{Mutex, OnceLock};
+        static G: OnceLock<Mutex<()>> = OnceLock::new();
+        G.get_or_init(|| Mutex::new(()))
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// 隔离上下文：临时配置目录（会话落库 / 台账不写用户库）+ 悬浮球状态复位。
+    fn ctx() -> GatewayContext {
+        static SEQ: AtomicUsize = AtomicUsize::new(0);
+        let dir = std::env::temp_dir().join(format!(
+            "mgt-revball-{}-{}",
+            std::process::id(),
+            SEQ.fetch_add(1, Ordering::Relaxed)
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::create_dir_all(&dir);
+        Config::set_config_dir_override(dir);
+        crate::gateway::task_ball::set_enabled(true);
+        GatewayContext {
+            config: Config::default(),
+            token: "t".into(),
+            started_at: Instant::now(),
+            bus: Arc::new(EventBus::default()),
+        }
+    }
+
+    #[test]
+    fn nine_methods_are_declared_rust_owned_and_have_explicit_arms() {
+        let src = include_str!("methods.rs");
+        assert_eq!(
+            NEW_METHODS.len(),
+            8,
+            "线 A 2 条 + 线 C 6 条 = 8 条（契约钉版）"
+        );
+        for m in NEW_METHODS {
+            assert!(
+                SUPPORTED_METHODS.contains(m),
+                "{m} 未在 SUPPORTED_METHODS 声明（前端 supportsMethod 判 false）"
+            );
+            assert!(
+                RUST_OWNED_METHODS.contains(m),
+                "{m} 未登记 RUST_OWNED_METHODS（会被「新增双实现」守卫拦下）"
+            );
+            // 运行期拼针，避免测试源码里的字面量把断言自己喂绿
+            let arm = format!("\"{m}\" =>");
+            assert!(
+                src.contains(&arm),
+                "{m} 在 dispatch_rust 缺少显式 match 臂（match 之后的 if 不算）"
+            );
+        }
+    }
+
+    #[test]
+    fn all_new_methods_are_reachable_through_dispatch_sync() {
+        let _g = gate();
+        let c = ctx();
+        let session = format!("agent:main:webchat:revball-{}", std::process::id());
+        let cases: Vec<(&str, Value)> = vec![
+            ("review.diff", json!({ "session": session })),
+            (
+                "review.applyFix",
+                json!({ "session": session, "ids": [], "dry_run": true }),
+            ),
+            ("taskBall.status", json!({})),
+            ("taskBall.show", json!({})),
+            ("taskBall.focusConversation", json!({ "session": session })),
+            ("taskBall.openResult", json!({ "session": session })),
+            ("taskBall.hide", json!({})),
+            (
+                "taskBall.createTask",
+                json!({ "title": "契约可达性用例", "prompt": "跑一下" }),
+            ),
+        ];
+        // 窗口类方法的宿主由桌面壳注入；契约用例只验分派可达，装个哑宿主即可
+        crate::gateway::task_ball::install_permissive_host();
+        for (method, params) in cases {
+            let v = dispatch_sync(&c, method, &params)
+                .unwrap_or_else(|e| panic!("{method} 经 dispatch_sync 不可达: {e:?}"));
+            assert!(!v.is_null(), "{method} 返回空载荷（等同未实现）");
+            assert_eq!(v["ok"], true, "{method} 应成功: {v}");
+        }
+    }
+
+    /// 错误入参的错误码必须是契约里那四个之一（`INVALID_REQUEST` / `NOT_FOUND`）。
+    #[test]
+    fn new_methods_use_only_contract_error_codes() {
+        let _g = gate();
+        let c = ctx();
+        let allowed = ["INVALID_REQUEST", "NOT_FOUND", "UNAVAILABLE", "INTERNAL"];
+
+        let bad_title = dispatch_sync(&c, "taskBall.createTask", &json!({ "title": "" })).unwrap();
+        assert_eq!(bad_title["ok"], false, "{bad_title}");
+        assert_eq!(bad_title["code"], "INVALID_REQUEST", "{bad_title}");
+
+        let no_session = dispatch_sync(&c, "review.diff", &json!({})).unwrap();
+        assert_eq!(no_session["ok"], false, "{no_session}");
+        assert_eq!(no_session["code"], "INVALID_REQUEST", "{no_session}");
+
+        let unknown_id = dispatch_sync(
+            &c,
+            "review.applyFix",
+            &json!({ "session": "agent:main:webchat:none", "ids": ["rev-9999"] }),
+        )
+        .unwrap();
+        assert_eq!(unknown_id["ok"], false, "{unknown_id}");
+        assert_eq!(unknown_id["code"], "NOT_FOUND", "{unknown_id}");
+
+        for v in [bad_title, no_session, unknown_id] {
+            let code = v["code"].as_str().unwrap_or_default();
+            assert!(
+                allowed.contains(&code),
+                "错误码 {code} 不在契约允许集内: {v}"
+            );
+        }
+    }
+}
+
+/// 线 B（小程序工程生成器）的 RPC 双写守护 —— 与
+/// [`review_taskball_contract_tests`] 同款写法，但**只管自己那 3 条**：
+/// `SUPPORTED_METHODS` 声明 + `dispatch_rust` 显式 match 臂 + `dispatch_sync` 可达。
+/// 刻意另建常量表，不改既有 8 条断言（两条工作包互不踩脚）。
+#[cfg(test)]
+mod miniapp_contract_tests {
+    use super::*;
+    use crate::gateway::protocol::SUPPORTED_METHODS;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    /// 本工作包（线 B）新增的方法面：3 条（契约钉版 v2 §2）。
+    const MINIAPP_METHODS: &[&str] = &["miniapp.scaffold", "miniapp.diagnose", "miniapp.fix"];
+
+    /// 隔离上下文：临时配置目录（模板落盘 / 台账不写用户库）。
+    fn ctx() -> GatewayContext {
+        static SEQ: AtomicUsize = AtomicUsize::new(0);
+        let dir = std::env::temp_dir().join(format!(
+            "mgt-miniapp-rpc-{}-{}",
+            std::process::id(),
+            SEQ.fetch_add(1, Ordering::Relaxed)
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::create_dir_all(&dir);
+        Config::set_config_dir_override(dir);
+        GatewayContext {
+            config: Config::default(),
+            token: "t".into(),
+            started_at: Instant::now(),
+            bus: Arc::new(EventBus::default()),
+        }
+    }
+
+    fn temp_project_dir(tag: &str) -> std::path::PathBuf {
+        static DIR_SEQ: AtomicUsize = AtomicUsize::new(0);
+        let dir = std::env::temp_dir().join(format!(
+            "mgt-miniapp-rpc-root-{tag}-{}-{}",
+            std::process::id(),
+            DIR_SEQ.fetch_add(1, Ordering::Relaxed)
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        dir
+    }
+
+    #[test]
+    fn miniapp_methods_are_declared_and_have_explicit_arms() {
+        let src = include_str!("methods.rs");
+        assert_eq!(MINIAPP_METHODS.len(), 3, "线 B 3 条（契约钉版 v2 §2）");
+        for m in MINIAPP_METHODS {
+            assert!(
+                SUPPORTED_METHODS.contains(m),
+                "{m} 未在 SUPPORTED_METHODS 声明（前端 supportsMethod 判 false）"
+            );
+            // 运行期拼针，避免测试源码里的字面量把断言自己喂绿
+            let arm = format!("\"{m}\" =>");
+            assert!(
+                src.contains(&arm),
+                "{m} 在 dispatch_rust 缺少显式 match 臂（match 之后的 if 不算）"
+            );
+        }
+    }
+
+    #[test]
+    fn miniapp_methods_are_reachable_through_dispatch_sync() {
+        let c = ctx();
+        // ① 空入参必须被结构化拒绝（INVALID_REQUEST）—— 证明臂真实命中而不是落空
+        let bad = dispatch_sync(&c, "miniapp.scaffold", &json!({}))
+            .unwrap_or_else(|e| panic!("miniapp.scaffold 经 dispatch_sync 不可达: {e:?}"));
+        assert_eq!(bad["ok"], false, "{bad}");
+        assert_eq!(bad["code"], "INVALID_REQUEST", "{bad}");
+
+        // ② 真实生成 → 诊断 → 修复，一条链全部可达且 ok
+        let root = temp_project_dir("chain");
+        let scaffolded = dispatch_sync(
+            &c,
+            "miniapp.scaffold",
+            &json!({
+                "platform": "wechat",
+                "brief": "契约可达性用例",
+                "root": root.to_string_lossy(),
+            }),
+        )
+        .unwrap_or_else(|e| panic!("miniapp.scaffold 经 dispatch_sync 不可达: {e:?}"));
+        assert_eq!(scaffolded["ok"], true, "{scaffolded}");
+        assert!(
+            !scaffolded["files"].as_array().unwrap().is_empty(),
+            "files 必含平台入口三件套: {scaffolded}"
+        );
+        assert!(scaffolded["overwritten"].as_array().unwrap().is_empty());
+
+        let diagnosed = dispatch_sync(
+            &c,
+            "miniapp.diagnose",
+            &json!({ "root": root.to_string_lossy() }),
+        )
+        .unwrap_or_else(|e| panic!("miniapp.diagnose 经 dispatch_sync 不可达: {e:?}"));
+        assert_eq!(diagnosed["ok"], true, "{diagnosed}");
+        assert!(diagnosed["issues"].is_array());
+
+        let fixed = dispatch_sync(
+            &c,
+            "miniapp.fix",
+            &json!({ "root": root.to_string_lossy() }),
+        )
+        .unwrap_or_else(|e| panic!("miniapp.fix 经 dispatch_sync 不可达: {e:?}"));
+        assert_eq!(fixed["ok"], true, "{fixed}");
+        assert!(fixed["fixed"].as_u64().is_some(), "{fixed}");
+        assert!(fixed["remaining"].as_u64().is_some(), "{fixed}");
+    }
+
+    /// 错误入参的错误码必须是契约里那四个之一（`INVALID_REQUEST` / `NOT_FOUND`）。
+    #[test]
+    fn miniapp_methods_use_only_contract_error_codes() {
+        let c = ctx();
+        let allowed = ["INVALID_REQUEST", "NOT_FOUND", "UNAVAILABLE", "INTERNAL"];
+
+        // 空 brief / 非法 platform → INVALID_REQUEST
+        let empty_brief =
+            dispatch_sync(&c, "miniapp.scaffold", &json!({ "platform": "wechat" })).unwrap();
+        assert_eq!(empty_brief["ok"], false, "{empty_brief}");
+        assert_eq!(empty_brief["code"], "INVALID_REQUEST", "{empty_brief}");
+
+        let bad_platform = dispatch_sync(
+            &c,
+            "miniapp.scaffold",
+            &json!({ "platform": "harmonyos", "brief": "x" }),
+        )
+        .unwrap();
+        assert_eq!(bad_platform["code"], "INVALID_REQUEST", "{bad_platform}");
+
+        // diagnose/fix 缺 root → INVALID_REQUEST；root 不存在 → NOT_FOUND
+        let no_root = dispatch_sync(&c, "miniapp.diagnose", &json!({})).unwrap();
+        assert_eq!(no_root["ok"], false, "{no_root}");
+        assert_eq!(no_root["code"], "INVALID_REQUEST", "{no_root}");
+
+        let ghost_root =
+            dispatch_sync(&c, "miniapp.fix", &json!({ "root": "Z:/no/such/dir/mgt" })).unwrap();
+        assert_eq!(ghost_root["ok"], false, "{ghost_root}");
+        assert_eq!(ghost_root["code"], "NOT_FOUND", "{ghost_root}");
+
+        for v in [empty_brief, bad_platform, no_root, ghost_root] {
+            let code = v["code"].as_str().unwrap_or_default();
+            assert!(
+                allowed.contains(&code),
+                "错误码 {code} 不在契约允许集内: {v}"
+            );
+        }
+    }
+}
+
+/// 渠道 RPC 路由契约（审计 AUD-02）：
+///
+/// ① 不再登记进 `RUST_FIRST_METHODS`（登记 = Rust 桩在侧车在线时也抢答）；
+/// ② 异步 dispatch 里侧车优先分支必须**先于** `PY_FIRST` / `is_python_method`；
+/// ③ 桩只在真正不可用时返回，且 reason 不得再声称 `sidecar_unavailable` 来掩盖
+///    「Rust 只是没实现」。
+#[cfg(test)]
+mod channels_routing_contract_tests {
+    use super::*;
+    use crate::gateway::protocol::SUPPORTED_METHODS;
+
+    const CHANNELS_METHODS: &[&str] = &["channels.status", "channels.pairings"];
+
+    fn ctx() -> GatewayContext {
+        GatewayContext {
+            config: Config::default(),
+            token: "t".into(),
+            started_at: Instant::now(),
+            bus: Arc::new(EventBus::default()),
+        }
+    }
+
+    /// 缺陷根因：这三条曾在 RUST_FIRST 里 ⇒ `if !v.is_null()` 直接落地，侧车真实现永不执行。
+    #[test]
+    fn channels_are_not_rust_first_so_the_sidecar_can_answer() {
+        for m in CHANNELS_METHODS {
+            assert!(
+                SUPPORTED_METHODS.contains(m),
+                "{m} 未在 SUPPORTED_METHODS 声明"
+            );
+            assert!(
+                !RUST_FIRST_METHODS.contains(m),
+                "{m} 又回到了 RUST_FIRST_METHODS：侧车在线时桩会再次抢答（AUD-02）"
+            );
+        }
+    }
+
+    /// 异步分派的顺序契约：渠道分支必须在 `PY_FIRST_METHODS` 判定之前。
+    /// 顺序反了等价于「侧车优先」失效，而静态阅读很容易漏掉。
+    #[test]
+    fn channels_forward_branch_precedes_the_python_prefix_proxy() {
+        let src = include_str!("methods.rs");
+        let forward = src
+            .find("\"channels.status\" | \"channels.pairings\"")
+            .expect("异步 dispatch 缺少渠道转发分支");
+        let py_first = src
+            .find("if PY_FIRST_METHODS.contains(&method)")
+            .expect("找不到 PY_FIRST 判定点");
+        assert!(
+            forward < py_first,
+            "渠道转发分支必须排在 PY_FIRST 之前（forward={forward}, py_first={py_first}）"
+        );
+    }
+
+    /// 同步路径没有 async 代理能力：必须回自描述降级台账，而不是 NOT_IMPLEMENTED。
+    #[test]
+    fn channels_sync_path_returns_an_honest_degraded_ledger() {
+        let c = ctx();
+        for m in CHANNELS_METHODS {
+            let v = dispatch_sync(&c, m, &json!({}))
+                .unwrap_or_else(|e| panic!("{m} 的同步路径不可达：{e:?}"));
+            assert_eq!(v["degraded"], true, "{m} 应自描述为降级：{v}");
+            let reason = v["degradedReason"].as_str().unwrap_or_default();
+            assert!(!reason.is_empty(), "{m} 缺少 degradedReason：{v}");
+            assert!(
+                !reason.contains("sidecar_unavailable: Rust 无渠道适配器"),
+                "{m} 的 reason 还在重复 AUD-02 的那句假话：{reason}"
+            );
+        }
+        let status = dispatch_sync(&c, "channels.status", &json!({})).unwrap();
+        assert!(
+            status["degradedReason"]
+                .as_str()
+                .unwrap_or_default()
+                .starts_with("sync_path_no_sidecar_proxy:"),
+            "同步路径必须如实说明「这条路径不能代理」：{status}"
         );
     }
 }

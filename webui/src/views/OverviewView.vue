@@ -149,7 +149,7 @@
                   class="health-settings-link"
                   @click="openFindingSettings(finding)"
                 >
-                  {{ t('sessions.overview.openSettings') }}
+                  {{ finding.id === 'tool_ledger' ? t('sessions.overview.viewLedgerEntries') : t('sessions.overview.openSettings') }}
                 </button>
               </div>
               <div class="health-finding__title">
@@ -1040,7 +1040,7 @@ function gatewayContextUrl(): string {
 
 .ov-status-word {
   font-family: var(--font-display);
-  font-size: 1.5rem;
+  font-size: var(--fs-xl);
   font-weight: 700;
   letter-spacing: -0.01em;
   line-height: 1;
@@ -1119,7 +1119,7 @@ function gatewayContextUrl(): string {
 .ov-readout__kv code {
   color: var(--text-muted);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   white-space: nowrap;
 }
 /* Bare glyph until hovered — a bordered box per copyable value was most of the
@@ -1249,7 +1249,7 @@ function gatewayContextUrl(): string {
   color: var(--text-dim);
   display: flex;
   flex-wrap: wrap;
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   gap: 6px;
   letter-spacing: 0.12em;
@@ -1366,7 +1366,7 @@ function gatewayContextUrl(): string {
   color: var(--text-muted);
   display: inline-flex;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   gap: 6px;
   line-height: 1.5;
   max-width: 100%;
@@ -1386,13 +1386,13 @@ function gatewayContextUrl(): string {
   padding: var(--sp-4);
 }
 
-@media (max-width: 980px) {
+@media (max-width: 1100px) {
   .ov-kpis {
     grid-template-columns: 1fr 1fr;
   }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 767.98px) {
   .health-finding {
     grid-template-columns: 16px minmax(0, 1fr);
     padding: var(--sp-3);

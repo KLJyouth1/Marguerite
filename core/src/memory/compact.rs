@@ -320,6 +320,11 @@ pub fn as_stable_prefix(observations: &[Observation]) -> Option<Message> {
 ///   **短语级（bigram）与长度归一化**信号，用来在词法打平时给出更优排序；启用真实模型后端后此处即真语义。
 ///
 /// query 无实义词、观测为空或 `top_k == 0` 时返回空。
+///
+/// 当前**无生产调用点**：真实链路用的是 `scoring::lexical_first` + `scoring::keeps`
+/// （RRF 与固定权重的混合打分在 `memory/tiered.rs` 那条链上实测过并被否决）。
+/// 因此不许把它写回 `capabilities.rs` 的能力文案 —— `scripts/check-capability-claims.py`
+/// 会因它零引用判红。
 pub fn hybrid_retrieve(observations: &[Observation], query: &str, top_k: usize) -> Vec<MemoryHit> {
     let q_tokens: Vec<String> = tokens_of(query)
         .into_iter()

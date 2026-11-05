@@ -60,6 +60,7 @@ impl Program {
         // 注册默认子命令
         route_table.register("doctor", doctor_handler, "系统诊断");
         route_table.register("model", model_handler, "模型管理");
+        route_table.register("ledger", ledger_handler, "工具副作用账本（list / resolve）");
         route_table.register("mcp", mcp_handler, "MCP 工具管理");
         route_table.register("skills", skills_handler, "技能管理");
         route_table.register("session", session_handler, "会话管理");
@@ -149,8 +150,7 @@ impl Program {
         // 会话入口叠加「用户选择的模型」（`models.json` active 档案）——`model use` 只写
         // `models.json`，而执行侧只认 `config.model.*`，不叠加则切换不生效。此处是 CLI
         // 唯一的加载点，Direct / Subcommand / 交互 TUI 三条下游分支一并继承，避免逐处散落。
-        let config =
-            crate::model::selector::apply_effective_model(&Config::load()?);
+        let config = crate::model::selector::apply_effective_model(&Config::load()?);
 
         // 2.1 按配置初始化嵌入后端（默认 local；backend=model 加载真实模型，失败回退）
         crate::memory::EmbeddingProvider::configure(&config);
@@ -354,9 +354,7 @@ fn needs_offline_echo(config: &Config) -> bool {
 /// 为什么必须有：`SessionState.budget.tokens_used/usd_used` 全仓无人写入（恒 0），
 /// 直接打印会给出「剩余 100%」的假读数，与控制台、TUI 各说一套。
 /// 未配置预算时回退会话态（等价于「不按预算约束」），行为与旧版一致。
-fn measured_budget(
-    state: &crate::model::tier::SessionState,
-) -> crate::model::tier::SessionBudget {
+fn measured_budget(state: &crate::model::tier::SessionState) -> crate::model::tier::SessionBudget {
     match crate::usage::tightest_budget_snapshot() {
         Some(b) => state.budget.clone().with_measured_snapshot(
             b.tokens_cap,
@@ -531,8 +529,12 @@ fn offline_echo_payload_with_hint(
     let mut payload = offline_echo_payload(prompt, analysis, config_path);
     // 提示行随降级原因变化：JSON 契约里的 response/hint 都同步（避免两处文案漂移）。
     payload["hint"] = serde_json::json!(hint);
-    payload["response"] =
-        serde_json::json!(render_offline_echo_with_hint(prompt, analysis, config_path, hint));
+    payload["response"] = serde_json::json!(render_offline_echo_with_hint(
+        prompt,
+        analysis,
+        config_path,
+        hint
+    ));
     payload
 }
 
@@ -566,22 +568,41 @@ fn render_top_help() -> String {
     let _ = writeln!(out, "Marguerite — 终端智能体工作台 (v{CLI_VERSION})");
     let _ = writeln!(out);
     let _ = writeln!(out, "用法:");
-    let _ = writeln!(out, "  marguerite                        启动交互式工作台（默认）");
-    let _ = writeln!(out, "  marguerite -p \"<指令>\"           单指令模式，执行后退出");
-    let _ = writeln!(out, "  marguerite --pipe                从标准输入读取指令并执行后退出");
+    let _ = writeln!(
+        out,
+        "  marguerite                        启动交互式工作台（默认）"
+    );
+    let _ = writeln!(
+        out,
+        "  marguerite -p \"<指令>\"           单指令模式，执行后退出"
+    );
+    let _ = writeln!(
+        out,
+        "  marguerite --pipe                从标准输入读取指令并执行后退出"
+    );
     let _ = writeln!(out, "  marguerite <资源> <动作>          运行子命令");
     let _ = writeln!(out, "  marguerite --help | -h           显示本帮助");
     let _ = writeln!(out, "  marguerite --version | -V        显示版本");
     let _ = writeln!(out);
     let _ = writeln!(out, "资源（子命令）:");
     let _ = writeln!(out, "  doctor    系统诊断与环境自检");
-    let _ = writeln!(out, "  model     模型档案管理（list/current/use/copilot/add/remove/path/tier/budget/ledger）");
+    let _ = writeln!(
+        out,
+        "  model     模型档案管理（list/current/use/copilot/add/remove/path/tier/budget/ledger）"
+    );
+    let _ = writeln!(
+        out,
+        "  ledger    工具副作用账本（ledger list / ledger resolve <key> --as … --reason …）"
+    );
     let _ = writeln!(out, "  mcp       MCP 服务器管理（list）");
     let _ = writeln!(out, "  skills    技能管理（list/install）");
     let _ = writeln!(out, "  session   会话管理（list/delete）");
     let _ = writeln!(out, "  exec      沙箱命令执行（exec -- <命令>）");
     let _ = writeln!(out, "  deploy    一键部署（SSH / 宝塔，--target ...）");
-    let _ = writeln!(out, "  serve     ACP 回环服务（serve --health | serve [--port N]）");
+    let _ = writeln!(
+        out,
+        "  serve     ACP 回环服务（serve --health | serve [--port N]）"
+    );
     let _ = writeln!(
         out,
         "  sandbox   沙箱执行与终端诊断（sandbox exec -- <命令> / workspace / shells / terminal）"
@@ -595,22 +616,34 @@ fn render_top_help() -> String {
         out,
         "  browser   真实浏览器 CDP 操控（browser open <url> [--out <file.png>]）"
     );
-    let _ = writeln!(out, "  chat      对话（chat 进流式 REPL；chat \"问题\" 单发流式）");
+    let _ = writeln!(
+        out,
+        "  chat      对话（chat 进流式 REPL；chat \"问题\" 单发流式）"
+    );
     let _ = writeln!(
         out,
         "  gateway   统一网关（gateway --health | gateway [--port N]，回环 Web 控制台）"
     );
-    let _ = writeln!(out, "  goal      目标循环（goal create/get/update：自治续轮与 blocked 门控）");
+    let _ = writeln!(
+        out,
+        "  goal      目标循环（goal create/get/update：自治续轮与 blocked 门控）"
+    );
     let _ = writeln!(
         out,
         "  capabilities 能力自检（真实落地状态；capabilities [组名] [--json]）"
     );
-    let _ = writeln!(out, "  cache     KV 缓存命中率与可缓存比（cache stats / cache ratio）");
+    let _ = writeln!(
+        out,
+        "  cache     KV 缓存命中率与可缓存比（cache stats / cache ratio）"
+    );
     let _ = writeln!(
         out,
         "  dispatch  无头分发任务到 11 个外部 agent CLI（meta-agent 一体内置，list / run / many）"
     );
-    let _ = writeln!(out, "  games     内置小游戏（games list / games play <id> <动作...>）");
+    let _ = writeln!(
+        out,
+        "  games     内置小游戏（games list / games play <id> <动作...>）"
+    );
     let _ = writeln!(
         out,
         "  export-diagnostics  导出脱敏诊断包（tar；export-diagnostics [--output <路径>] [--json]）"
@@ -620,7 +653,10 @@ fn render_top_help() -> String {
     let _ = writeln!(out, "  marguerite -p \"解释当前目录的 main.rs\"");
     let _ = writeln!(out, "  marguerite model list");
     let _ = writeln!(out, "  marguerite session list");
-    let _ = writeln!(out, "  marguerite deploy --target ssh://user@host --dry-run");
+    let _ = writeln!(
+        out,
+        "  marguerite deploy --target ssh://user@host --dry-run"
+    );
     let _ = writeln!(out);
     let _ = writeln!(out, "说明:");
     let _ = writeln!(
@@ -628,7 +664,10 @@ fn render_top_help() -> String {
         "  - 工作台由编排内核自动决定 Solo / MAX / 团队 / 集群 形态，无需手动选择。"
     );
     let _ = writeln!(out, "  - 未配置模型密钥时不再报错：自动降级为离线回显（本地规则编排判定 + 输入回显，不调用模型，退出码 0）。");
-    let _ = writeln!(out, "  - 设置 MARGUERITE_LEGACY_UI=1 可回退到旧版单栏界面（仅排障）。");
+    let _ = writeln!(
+        out,
+        "  - 设置 MARGUERITE_LEGACY_UI=1 可回退到旧版单栏界面（仅排障）。"
+    );
     out
 }
 
@@ -1036,6 +1075,24 @@ Marguerite team — 专家团队并行 spawn（Team::run 真实执行体）
   marguerite team 为登录功能设计接口契约、实现代码、并编写单元测试
 "
         }
+        "ledger" => {
+            "\
+Marguerite ledger — 工具副作用账本（P1）
+
+用法:
+  marguerite ledger list [--state <started|unknown|completed>] [--session <s>] [--turn <t>] [--limit <n>] [--json]
+  marguerite ledger resolve <idem_key> --as <verified_completed|verified_not_started|abandoned> --reason <text>
+
+说明:
+  账本位于 <config_dir>/tool-ledger.db（SQLite WAL）。
+  started/unknown 不会自动过期；30 天后归档到 <db>.archive.jsonl（按 32MB 滚动，保留 5 个）。
+  resolve 需要二次确认，reason 必填。
+
+示例:
+  marguerite ledger list --state unknown
+  marguerite ledger resolve <idem_key> --as verified_not_started --reason \"人工确认命令未执行\"
+"
+        }
         _ => {
             eprintln!("错误: 未知子命令 '{name}'");
             std::process::exit(2)
@@ -1196,10 +1253,7 @@ fn doctor_handler(args: &Args, config: &Config) -> Result<()> {
     }
 
     let total = checks.len();
-    let passed = checks
-        .iter()
-        .filter(|c| c.state == CheckState::Ok)
-        .count();
+    let passed = checks.iter().filter(|c| c.state == CheckState::Ok).count();
     let failed = checks
         .iter()
         .filter(|c| c.state == CheckState::Fail)
@@ -1631,6 +1685,158 @@ fn build_acp_tool_registry() -> ToolRegistry {
     }
 }
 
+/// ledger — 工具副作用账本运维（list / resolve）
+fn ledger_handler(args: &Args, _config: &Config) -> Result<()> {
+    let action = args.sub_args.first().map(String::as_str).unwrap_or("list");
+    match action {
+        "list" => ledger_list_cli(args),
+        "resolve" => ledger_resolve_cli(args),
+        other => {
+            eprintln!("错误: 未知 ledger 动作 '{other}'（可用 list / resolve）");
+            std::process::exit(2);
+        }
+    }
+}
+
+fn ledger_flag_value(args: &Args, flag: &str) -> Option<String> {
+    args.sub_args
+        .iter()
+        .position(|arg| arg == flag)
+        .and_then(|index| args.sub_args.get(index + 1))
+        .cloned()
+}
+
+fn ledger_truncate(value: &str, max: usize) -> String {
+    if value.chars().count() <= max {
+        value.to_string()
+    } else {
+        let mut truncated: String = value.chars().take(max.saturating_sub(1)).collect();
+        truncated.push('…');
+        truncated
+    }
+}
+
+fn ledger_timestamp(ms: u64) -> String {
+    chrono::DateTime::<chrono::Utc>::from_timestamp_millis(ms as i64)
+        .map(|dt| dt.format("%Y-%m-%d %H:%M:%S").to_string())
+        .unwrap_or_else(|| ms.to_string())
+}
+
+fn ledger_list_cli(args: &Args) -> Result<()> {
+    let filter = crate::tools::reliability::LedgerFilter {
+        session: ledger_flag_value(args, "--session"),
+        turn: ledger_flag_value(args, "--turn"),
+        state: ledger_flag_value(args, "--state"),
+    };
+    let limit = ledger_flag_value(args, "--limit")
+        .and_then(|value| value.parse::<usize>().ok())
+        .unwrap_or(100);
+    let reliability =
+        crate::tools::reliability::open_ledger_for_ops().map_err(|error| anyhow::anyhow!(error))?;
+    let items = reliability
+        .list_ledger_entries(&filter, limit)
+        .map_err(|error| anyhow::anyhow!(error))?;
+    if args.json {
+        let total = items.len();
+        println!(
+            "{}",
+            serde_json::json!({ "ok": true, "items": items, "total": total })
+        );
+        return Ok(());
+    }
+    if items.is_empty() {
+        println!("没有匹配的账本条目。");
+        return Ok(());
+    }
+    println!(
+        "{:<18} {:<16} {:<10} {:>8} {:<20} {:<20} ARTIFACTS",
+        "IDEM_KEY", "TOOL", "STATE", "ATTEMPTS", "CODE", "UPDATED"
+    );
+    for item in items {
+        let key = ledger_truncate(&item.idem_key, 18);
+        let tool = ledger_truncate(&item.tool, 16);
+        let code = item.code.clone().unwrap_or_else(|| "-".to_string());
+        let code = ledger_truncate(&code, 20);
+        let artifacts = ledger_truncate(&item.artifacts.join(","), 40);
+        println!(
+            "{:<18} {:<16} {:<10} {:>8} {:<20} {:<20} {}",
+            key,
+            tool,
+            item.state,
+            item.attempts,
+            code,
+            ledger_timestamp(item.updated_ms),
+            artifacts
+        );
+    }
+    Ok(())
+}
+
+fn ledger_resolve_cli(args: &Args) -> Result<()> {
+    let key = args
+        .sub_args
+        .get(1)
+        .cloned()
+        .filter(|value| !value.starts_with("--"))
+        .ok_or_else(|| {
+            anyhow::anyhow!(
+                "用法: marguerite ledger resolve <idem_key> --as <verified_completed|verified_not_started|abandoned> --reason <text>"
+            )
+        })?;
+    let resolution_raw = ledger_flag_value(args, "--as")
+        .or_else(|| ledger_flag_value(args, "--resolution"))
+        .ok_or_else(|| anyhow::anyhow!("resolve 必须提供 --as <resolution>"))?;
+    let resolution = match resolution_raw.trim() {
+        "verified_completed" => crate::tools::reliability::LedgerResolution::VerifiedCompleted,
+        "verified_not_started" => crate::tools::reliability::LedgerResolution::VerifiedNotStarted,
+        "abandoned" => crate::tools::reliability::LedgerResolution::Abandoned,
+        other => {
+            return Err(anyhow::anyhow!(
+                "非法 --as: {other}（只允许 verified_completed / verified_not_started / abandoned）"
+            ))
+        }
+    };
+    let reason = ledger_flag_value(args, "--reason")
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| anyhow::anyhow!("resolve 必须提供非空 --reason"))?;
+
+    println!(
+        "将把账本条目 {key} 标记为 {}；原因: {reason}",
+        resolution.as_str()
+    );
+    print!("确认执行？[y/N] ");
+    let _ = std::io::Write::flush(&mut std::io::stdout());
+    let mut answer = String::new();
+    std::io::stdin().read_line(&mut answer)?;
+    if !matches!(
+        answer.trim().to_ascii_lowercase().as_str(),
+        "y" | "yes" | "是"
+    ) {
+        println!("已取消。");
+        return Ok(());
+    }
+    let reliability =
+        crate::tools::reliability::open_ledger_for_ops().map_err(|error| anyhow::anyhow!(error))?;
+    reliability
+        .resolve_ledger_entry(&key, resolution, &reason)
+        .map_err(|error| anyhow::anyhow!(error))?;
+    if args.json {
+        println!(
+            "{}",
+            serde_json::json!({
+                "ok": true,
+                "idem_key": key,
+                "resolution": resolution.as_str(),
+                "reason": reason,
+            })
+        );
+    } else {
+        println!("已 resolve：{key} → {}", resolution.as_str());
+    }
+    Ok(())
+}
+
 /// model — 模型管理（Phase H2：注册表 + 即时切换 + 自定义 API 接入）
 ///
 /// 子命令：
@@ -1678,7 +1884,11 @@ fn model_handler(args: &Args, config: &Config) -> Result<()> {
                 cfg.model_routing.candidate_models.len()
             );
             for id in &cfg.model_routing.candidate_models {
-                let star = if *id == sel.registry().active { "*" } else { " " };
+                let star = if *id == sel.registry().active {
+                    "*"
+                } else {
+                    " "
+                };
                 println!("  {} {}", star, id);
             }
             println!("路由模式: {}", cfg.model_routing.mode);
@@ -1738,7 +1948,11 @@ fn model_handler(args: &Args, config: &Config) -> Result<()> {
                 if restored.is_empty() {
                     println!("没有缺失的内置档案（全部在位）");
                 } else {
-                    println!("已恢复 {} 个内置档案: {}", restored.len(), restored.join(", "));
+                    println!(
+                        "已恢复 {} 个内置档案: {}",
+                        restored.len(),
+                        restored.join(", ")
+                    );
                 }
             } else {
                 let p = sel.restore_builtin(arg)?;
@@ -1763,7 +1977,11 @@ fn model_handler(args: &Args, config: &Config) -> Result<()> {
             let mut state = SessionState::load();
             // --effort <x>
             if let Some(pos) = args.sub_args.iter().position(|a| a == "--effort") {
-                let e = args.sub_args.get(pos + 1).map(String::as_str).unwrap_or("normal");
+                let e = args
+                    .sub_args
+                    .get(pos + 1)
+                    .map(String::as_str)
+                    .unwrap_or("normal");
                 state.thinking_effort = ThinkingEffort::from_spec_str(e);
             }
             // 位置参数 = 锁定档位
@@ -1799,7 +2017,11 @@ fn model_handler(args: &Args, config: &Config) -> Result<()> {
                 println!(
                     "  {:<9} {}",
                     tier.as_str(),
-                    if chain.is_empty() { "（未配置）" } else { chain.as_str() }
+                    if chain.is_empty() {
+                        "（未配置）"
+                    } else {
+                        chain.as_str()
+                    }
                 );
             }
             // 「为什么是这一档」——对标竞品 Auto 模式的黑箱：把选档理由逐条打印。
@@ -1886,9 +2108,18 @@ fn model_handler(args: &Args, config: &Config) -> Result<()> {
                     .and_then(|v| v.as_str())
                     .filter(|s| !s.is_empty())
                     .unwrap_or("—");
-                let pin = item.get("prompt_tokens").and_then(|v| v.as_i64()).unwrap_or(0);
-                let pout = item.get("completion_tokens").and_then(|v| v.as_i64()).unwrap_or(0);
-                let tot = item.get("total_tokens").and_then(|v| v.as_i64()).unwrap_or(0);
+                let pin = item
+                    .get("prompt_tokens")
+                    .and_then(|v| v.as_i64())
+                    .unwrap_or(0);
+                let pout = item
+                    .get("completion_tokens")
+                    .and_then(|v| v.as_i64())
+                    .unwrap_or(0);
+                let tot = item
+                    .get("total_tokens")
+                    .and_then(|v| v.as_i64())
+                    .unwrap_or(0);
                 println!(
                     "{:<19}  {:<22}  {:<16}  {:>9}  {:>9}  {:>9}",
                     when, model, run, pin, pout, tot
@@ -1921,7 +2152,9 @@ fn model_handler(args: &Args, config: &Config) -> Result<()> {
                 "已部署本地模型 {} → profile_id={} (activated={})",
                 id,
                 out.get("profile_id").and_then(Value::as_str).unwrap_or(""),
-                out.get("activated").and_then(Value::as_bool).unwrap_or(false)
+                out.get("activated")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false)
             );
             if let Some(count) = out.get("candidate_count").and_then(Value::as_u64) {
                 println!("路由候选数: {count}");
@@ -1958,7 +2191,9 @@ fn model_handler(args: &Args, config: &Config) -> Result<()> {
                     println!(
                         "已部署 Ollama 模型 {tag} → profile_id={} (activated={})",
                         out.get("profile_id").and_then(Value::as_str).unwrap_or(""),
-                        out.get("activated").and_then(Value::as_bool).unwrap_or(false)
+                        out.get("activated")
+                            .and_then(Value::as_bool)
+                            .unwrap_or(false)
                     );
                 }
                 _ => {
@@ -2810,10 +3045,7 @@ fn flag_value(args: &Args, flag: &str) -> Option<String> {
     let mut iter = args.sub_args.iter();
     while let Some(token) = iter.next() {
         if token == flag {
-            return iter
-                .next()
-                .filter(|v| !v.starts_with('-'))
-                .cloned();
+            return iter.next().filter(|v| !v.starts_with('-')).cloned();
         }
     }
     None
@@ -2912,7 +3144,11 @@ fn sandbox_handler(args: &Args, _config: &Config) -> Result<()> {
             println!("门控: Plan 禁写 · Agent 非交互写 fail-closed · Bloom 沙箱白名单");
             let list = crate::terminal::shells::discover();
             if let Some(p) = crate::terminal::shells::default_profile(&list) {
-                println!("交互式终端: 真实 PTY · 默认 shell = {} ({})", p.id(), p.program);
+                println!(
+                    "交互式终端: 真实 PTY · 默认 shell = {} ({})",
+                    p.id(),
+                    p.program
+                );
             } else {
                 println!("交互式终端: 真实 PTY · 但本机未发现可用 shell");
             }
@@ -2922,18 +3158,23 @@ fn sandbox_handler(args: &Args, _config: &Config) -> Result<()> {
         "shells" => {
             let list = crate::terminal::shells::discover();
             let default_id = crate::terminal::shells::default_profile(&list).map(|p| p.id());
-            println!(
-                "本机 shell（默认：{}）",
-                default_id.unwrap_or("无可用")
-            );
+            println!("本机 shell（默认：{}）", default_id.unwrap_or("无可用"));
             for p in &list {
                 let status = if p.available { "可用" } else { "未安装" };
-                println!("  {:<12} {:<28} {}  [{}]", p.id(), p.label(), p.program, status);
+                println!(
+                    "  {:<12} {:<28} {}  [{}]",
+                    p.id(),
+                    p.label(),
+                    p.program,
+                    status
+                );
                 if p.available {
                     println!("      启动参数 {:?} · 来源 {}", p.args, p.source);
                 }
             }
-            println!("\n提示：设置 MARGUERITE_TERMINAL_SHELL=<id> 可改默认；WebUI 终端面板内也可切换。");
+            println!(
+                "\n提示：设置 MARGUERITE_TERMINAL_SHELL=<id> 可改默认；WebUI 终端面板内也可切换。"
+            );
             Ok(())
         }
         // 真实探测：不只读静态清单，真的起一个 PTY 会话再终止（证明 ConPTY/openpty 可用）。
@@ -3955,6 +4196,7 @@ mod tests {
             vec![
                 "doctor",
                 "model",
+                "ledger",
                 "mcp",
                 "skills",
                 "session",
@@ -4326,9 +4568,9 @@ mod tests {
     fn test_program_default() {
         let program = Program::default();
         // 路由数守卫：新增/删除子命令时必须同步这里（S6 加了
-        // `export-diagnostics`，19 → 20）。这一条与 `SUBCOMMANDS`
-        // / `print_top_help` 的同步测试互为交叉检查。
-        assert_eq!(program.route_table().routes().len(), 20);
+        // `export-diagnostics`，19 → 20；账本运维加了 `ledger`，20 → 21）。
+        // 这一条与 `SUBCOMMANDS` / `print_top_help` 的同步测试互为交叉检查。
+        assert_eq!(program.route_table().routes().len(), 21);
     }
 
     #[test]
@@ -4512,12 +4754,24 @@ mod tests {
             text.contains(analysis.intent.task_label()),
             "必须给出意图: {text}"
         );
-        assert!(text.contains("未配置模型密钥"), "必须说明未配置密钥: {text}");
+        assert!(
+            text.contains("未配置模型密钥"),
+            "必须说明未配置密钥: {text}"
+        );
         assert!(text.contains("model add"), "必须给出配置方法: {text}");
-        assert!(text.contains("MARGUERITE_API_KEY"), "必须给出环境变量法: {text}");
-        assert!(text.contains("C:/tmp/config.yaml"), "必须给出配置文件路径: {text}");
+        assert!(
+            text.contains("MARGUERITE_API_KEY"),
+            "必须给出环境变量法: {text}"
+        );
+        assert!(
+            text.contains("C:/tmp/config.yaml"),
+            "必须给出配置文件路径: {text}"
+        );
         // 诚实性：必须显式声明未调用模型，且不出现任何"模型回答"式伪造
-        assert!(text.contains("未调用任何模型"), "必须声明未调用模型: {text}");
+        assert!(
+            text.contains("未调用任何模型"),
+            "必须声明未调用模型: {text}"
+        );
         assert!(!text.contains("回答:"), "不得伪造模型回答: {text}");
     }
 
@@ -4539,7 +4793,10 @@ mod tests {
             !text.contains("未配置模型密钥"),
             "鉴权失败不得谎称未配置密钥: {text}"
         );
-        assert!(text.contains("未调用任何模型"), "必须声明未调用模型: {text}");
+        assert!(
+            text.contains("未调用任何模型"),
+            "必须声明未调用模型: {text}"
+        );
     }
 
     /// P0-1d 护栏（变异自检配套）：表驱动锁死「鉴权失败 → 离线降级」分支条件。
@@ -4604,10 +4861,16 @@ mod tests {
         assert_eq!(payload["offline"], serde_json::json!(true));
         assert_eq!(payload["hint"], serde_json::json!(OFFLINE_ECHO_AUTH_HINT));
         let response = payload["response"].as_str().expect("response 必须是字符串");
-        assert!(response.contains("鉴权失败"), "JSON response 必须如实: {response}");
+        assert!(
+            response.contains("鉴权失败"),
+            "JSON response 必须如实: {response}"
+        );
 
         // 语义③：上游原始正文不得泄漏到用户可见输出（文本与 JSON 均查）。
-        assert!(!text.contains("****gEni"), "文本输出不得回显上游正文: {text}");
+        assert!(
+            !text.contains("****gEni"),
+            "文本输出不得回显上游正文: {text}"
+        );
         let payload_str = payload.to_string();
         assert!(
             !payload_str.contains("****gEni"),

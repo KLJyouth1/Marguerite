@@ -61,13 +61,22 @@ impl ApprovalRegistry {
 
     /// 全部**仍挂起且未超时**的审批本体（供 WebUI `/api/approvals` 快照消费）。
     ///
-    /// 与 [`ApprovalRegistry::pending_ids`] 的区别：这里带出工具名/参数/风险，因为控制台
-    /// 要渲染裁决卡片；且用 `live_pending()` 过滤已超时项 —— 超时即 fail-closed 拒绝，
-    /// 不该继续显示成「待你裁决」。顺序按挂起时间（最早在前），同一快照的前后顺序稳定。
+    /// 与 [`ApprovalRegistry::pending_ids`] 的区别：这里带出工具名/参数/风险/归属，
+    /// 因为控制台要渲染裁决卡片；且用 `live_pendings()` 过滤已超时项 —— 超时即
+    /// fail-closed 拒绝，不该继续显示成「待你裁决」。顺序按挂起时间（最早在前），
+    /// 同一快照的前后顺序稳定。
+    ///
+    /// 多 pending 后同一 gate 会对应多个 id（每个 id 一条槽位）：这里按 **id 去重**，
+    /// 否则同一张卡会在快照里出现多次。
     pub fn pending_snapshots(&self) -> Vec<PendingApproval> {
         let slots = self.slots.lock().unwrap();
-        let mut out: Vec<PendingApproval> =
-            slots.values().filter_map(|gate| gate.live_pending()).collect();
+        let mut by_id: HashMap<String, PendingApproval> = HashMap::new();
+        for gate in slots.values() {
+            for pending in gate.live_pendings() {
+                by_id.entry(pending.id.clone()).or_insert(pending);
+            }
+        }
+        let mut out: Vec<PendingApproval> = by_id.into_values().collect();
         out.sort_by_key(|p| p.created_at);
         out
     }
@@ -145,9 +154,11 @@ mod tests {
 
     fn register_dummy(registry: &ApprovalRegistry) -> (Arc<ApprovalGate>, String) {
         let gate = Arc::new(ApprovalGate::new(Duration::from_secs(60)));
-        let pending = gate
-            .request("fs_delete", "{\"path\":\"x\"}".into(), crate::guard::gateway::RiskLevel::High)
-            .expect("首次挂起应成功");
+        let pending = gate.request(
+            "fs_delete",
+            "{\"path\":\"x\"}".into(),
+            crate::guard::gateway::RiskLevel::High,
+        );
         let id = pending.id.clone();
         registry.register(gate.clone(), &pending);
         (gate, id)
@@ -193,9 +204,11 @@ mod tests {
         let reg = ApprovalRegistry::new();
         // 超时 gate：裁决时门控自身将超时强制为 Timeout（fail-closed）
         let gate = Arc::new(ApprovalGate::new(Duration::from_millis(1)));
-        let pending = gate
-            .request("exec", "{}".into(), crate::guard::gateway::RiskLevel::High)
-            .unwrap();
+        let pending = gate.request(
+            "exec",
+            "{}".into(),
+            crate::guard::gateway::RiskLevel::High,
+        );
         let id = pending.id.clone();
         reg.register(gate.clone(), &pending);
         std::thread::sleep(Duration::from_millis(20));
@@ -213,9 +226,11 @@ mod tests {
     fn resolve_with_unregisters_on_timeout() {
         let reg = ApprovalRegistry::new();
         let gate = Arc::new(ApprovalGate::new(Duration::from_millis(1)));
-        let pending = gate
-            .request("exec", "{}".into(), crate::guard::gateway::RiskLevel::High)
-            .unwrap();
+        let pending = gate.request(
+            "exec",
+            "{}".into(),
+            crate::guard::gateway::RiskLevel::High,
+        );
         let id = pending.id.clone();
         reg.register(gate.clone(), &pending);
         assert_eq!(reg.len(), 1);
@@ -229,6 +244,7 @@ mod tests {
 
     #[test]
     fn registry_is_process_singleton() {
+        let _singleton_guard = crate::tests::test_serialization::lock_blocking();
         let a = global_registry();
         let b = global_registry();
         assert!(std::ptr::eq(a, b));

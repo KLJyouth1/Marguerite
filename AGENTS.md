@@ -107,12 +107,12 @@ NO COMPLETION CLAIMS WITHOUT FRESH VERIFICATION EVIDENCE
 **闸门分层（`scripts/verify.sh`）**
 | 模式 | 范围 | 用途 |
 |---|---|---|
-| `--fast` | core 测试 + clippy(workspace) + webui typecheck | git pre-commit 快闸 |
-| `--core` | core 测试 + core bin 构建 + clippy(core+gui) + 文档漂移 | Rust 栈隔离 |
-| `--webui` | webui typecheck + webui 单测 + **lockfile 自洽** + **依赖审计** | 前端栈隔离 |
-| `--gui` | gui typecheck + lint + 单测 + 构建 + **lockfile 自洽** | 桌面壳 React 栈隔离 |
-| `--pyengine` | Python 侧车 `tests/unit`（按 marker 排除网络/LLM/浏览器/真实终端） | Python 栈隔离 |
-| `--all`（默认） | `--core` + `--webui` + `--gui` + `--pyengine` + `--workbench` + `cargo build --workspace` + clippy(workspace) = **27 项检查** | 日常全量 |
+| `--fast` | core 测试 + clippy(workspace) + webui typecheck + 密钥扫描 | git pre-commit 快闸 |
+| `--core` | core 测试 + core 集成测试 + core bin 构建 + clippy(core+gui) + 文档/CLI 漂移 + RPC 契约对账 + 版本同步 + 密钥 + 文档链接 + **能力声明·机制宣称·台账对账** + README 事实 | Rust 栈隔离 |
+| `--webui` | webui typecheck + webui 单测 + **令牌登记** + **lockfile 自洽** + **依赖审计** | 前端栈隔离 |
+| `--gui` | 桌面壳守卫（`verify:no-frontend`：`gui/src` 不得重现 + `shell:check` + shell 配置对账）+ **lockfile 自洽** | 纯 Tauri 壳，React 前端已归档、不再构建 |
+| `--pyengine` | Python 侧车三层：`tests/unit`（按 marker 排除网络/LLM/浏览器/真实终端）+ `tests/test_gateway` + 契约族 `tests/test_{ci,migrations,sandbox,onboarding,tools,recovery}` | Python 栈隔离 |
+| `--all`（默认） | `--core` + `--webui` + `--gui` + `--pyengine` + `--workbench` + `cargo build --workspace` + clippy(workspace) = **34 项检查**（2026-11-02 新增接线审计 `audit-wiring.py`；2026-11-03 新增断言强度/页面预算/假数据/许可证四守卫与测试基线对账） | 日常全量 |
 | `--clean --all` | 上述 + 先 clean core | **完成声明用此档** |
 | `--release` | `--all` + `cargo tauri build` + 资源卫生（staged/物化两遍）+ **侧车启动冒烟**（`check-sidecar-boot.py`：真启动打包侧车，打 `/health`、`/api/config`、`/ws`） | 发版门禁 |
 
@@ -121,4 +121,12 @@ NO COMPLETION CLAIMS WITHOUT FRESH VERIFICATION EVIDENCE
 **clippy 范围说明**：`--all` / `--fast` 用 `cargo clippy --workspace --all-targets -- -D warnings`（L3 零警告，含 tui）；`--core` 单独运行则用 `-p marguerite-core -p marguerite-gui` 以加速。若 `--workspace` clippy 因 tui 遗留警告变红，那是真实待办，须修复而非绕过；临时排错可用 `--core`。
 
 **证据格式**：闸门输出含每条 `[PASS]/[FAIL]`、耗时、以及测试计数 / 退出码；声称完成时必须附该次运行输出或明确引用本次运行（与 §6 文档漂移门禁同理，把「对账」固化成可重复机械闸门）。
+
+**退出码不得经管道取**：`cmd | tail -30` 报的是 `tail` 的状态，不是 `cmd` 的。本会话因此差点假绿——
+`cargo clippy -p marguerite-core --all-targets` 接 `| tail -30` 后显示「exit code 0」，而 clippy 实际在
+`core/src/tools/computer_use.rs:1533` 因 `unnecessary_cast` 失败。规矩：验证命令一律
+`> /tmp/x.log 2>&1; echo NAME_EXIT=$?`（或 `set -o pipefail`），报告时引用的是这个退出码，不是管道尾部的输出。
+同一族还有一条：Windows 控制台代码页是 cp936，Python 脚本若不 `sys.stdout.reconfigure(encoding="utf-8")`，
+重定向到文件时中文会按 GBK 落盘——门禁的**结论行**是 ASCII 所以仍可读，但失败原因会变成乱码，
+新写的门禁脚本必须自带 UTF-8 重配置（`check-capability-claims.py` 已按此办理）。
 

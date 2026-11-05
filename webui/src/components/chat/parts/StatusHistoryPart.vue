@@ -52,7 +52,7 @@ function gapText(i: number): string {
   align-items: center;
   gap: 0.375rem;
   padding: 0.4375rem 0.625rem;
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   color: var(--text-muted);
   cursor: pointer;
   list-style: none;
@@ -75,7 +75,7 @@ function gapText(i: number): string {
   align-items: center;
   gap: 0.5rem;
   padding: 0.1875rem 0;
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   color: var(--text-muted);
 }
 .status-history__dot {
@@ -90,7 +90,7 @@ function gapText(i: number): string {
   margin-left: auto;
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 0.6875rem;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 </style>

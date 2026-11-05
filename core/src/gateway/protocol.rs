@@ -53,7 +53,6 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     "config.plan.set",
     // P1-6 补登记：已实现但此前未声明，UI supportsMethod 探测不到而功能静默
     "models.list",
-    "mcp.list",
     "sessions.create",
     "sessions.delete",
     // 会话可移植性：导出（json/markdown 分享）与导入（不覆盖既有会话）
@@ -63,9 +62,41 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     "sessions.insights",
     // 文件改动 diff / 团队成员动向：只有 Rust 侧有数据源
     "sessions.fileChanges",
+    // 会话执行时间轴（工具 / 编排 / 审批 / 失败按真实时间排开）与范围回退：
+    // 数据源是 sessions.db + 进程内台账 + 事件总线，侧车没有第二份。
+    "sessions.timeline",
+    "sessions.timeline.revert",
     "team.members",
+    // 治理/编队事件按会话查询（进程内台账；只读）。
+    "governance.events",
     // 交付回执：把一回合的改动 / 产物 / 验证 / 用量合成一条可核验的回执
     "task.receipt",
+    // ── 线 A · 代码审查报告（`core/src/review/**`）────────────────────────
+    // 数据源唯一取 `sessions.fileChanges`（同一份台账），不另读 git。
+    // `review.diff` 出结构化问题（file/line/severity/rule/message/suggestion/fix_patch），
+    // `review.applyFix` 按 applied/skipped/failed 三分回传逐条结果。
+    "review.diff",
+    "review.applyFix",
+    // ── 线 B · 小程序工程生成器（`core/src/miniapp/**`）────────────────────
+    // 三平台模板 `include_str!` 编译期内嵌，scaffold 重跑同 root 恒不覆盖
+    // （overwritten 恒空）；diagnose/fix 为确定性规则集，fix 之后 issues
+    // 必须严格减少（单测钉死）。全部 Rust 独占、不命中 PY_ENGINE_PREFIXES。
+    "miniapp.scaffold",
+    "miniapp.diagnose",
+    "miniapp.fix",
+    // 线 D：系统注册表登记（HKCU 三值；实现 core/src/platform/registry.rs）
+    "registry.register",
+    "registry.status",
+    "registry.unregister",
+    // ── 线 C · 任务悬浮球（`gateway/task_ball.rs`）────────────────────────
+    // 核心侧只出「状态 + 事件」；窗口（label=task-ball / conversation-float）在桌面壳。
+    // `pending` 与 `sessions.list` 的 running 条数同口径，前端不自己算。
+    "taskBall.status",
+    "taskBall.show",
+    "taskBall.hide",
+    "taskBall.focusConversation",
+    "taskBall.createTask",
+    "taskBall.openResult",
     // 用户规则：个人/项目规则的读写（纯本地 Markdown，注入 System 前缀）
     "rules.list",
     "rules.get",
@@ -83,12 +114,11 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     "tools.catalog",
     "tools.patch.get",
     "tools.patch.set",
+    // 工具副作用账本运维面（P1）：O(n) 列表 + 显式核验
+    "tools.ledger.list",
+    "tools.ledger.resolve",
     // 工作区根 / 绑定状态（P0-1b：未绑定时给可执行提示，前端据此展示落点）
     "workspace.status",
-    // 网关层联网检索（与 tools.catalog 宣称对齐：此前目录有、方法无）
-    "tools.web_search",
-    "tools.web_research",
-    "tools.web_fetch",
     // 宝塔面板凭据（baota_login 落盘目标）
     "baota.credentials.set",
     "baota.credentials.get",
@@ -99,19 +129,18 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     "agents.update",
     "agents.delete",
     // 专家团队（行业领军人经验蒸馏档案库）+ 用户画像抽取
-    // 一句话许愿解析（规则引擎，零 LLM）：口语 → 六要素契约 + 任务 DAG
-    "wish.parse",
     "experts.list",
     "agent.profile.analyze",
     // 主智能体能力自检（真实工具/MCP/技能/内置面/人设来源）；前端 supportsMethod 门控它
     "agent.selfcheck",
+    "capability.router.report",
+    "capability.router.usage",
     "cron.list",
     "usage.status",
     "usage.query",
     // 运行时模式（mode.get 只读 / mode.switch 异步切换）
     "mode.get",
     "mode.switch",
-    "mode.status",
     // Bloom 会话（异步）
     // v3.3 运行中插话（对齐 WebUI steer 状态机；无活动轮时 fallback_safe 降级）
     // v3.4 PSI 意识引擎（Aris Brain）
@@ -121,6 +150,8 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     "brain.interact",
     "sessions.steer.v2",
     "chat.send",
+    // 真正重新执行失败轮次（attempt 递增、不新增 user 行）；前端错误卡「重试」入口。
+    "chat.retry",
     "chat.abort",
     // 技能
     "skills.list",
@@ -197,9 +228,12 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     "line.retro",
     // 3×3 权限矩阵只读观测面（W-O3）
     "guard.permission_matrix.status",
+    // 审批策略矩阵（工具 → 参数模式 → 无人值守；可列出规则并解释单次裁决）
+    "guard.approval.policy",
     // 上下文管理 / 压缩（compact 走 async LLM 分支；rollback 恢复预压缩快照）
     "context.status",
     "context.compact",
+    "context.handoff",
     "context.rollback",
     // 任务拆解规划
     "plans.analyze",
@@ -216,6 +250,10 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     "plans.run.advance",
     "plans.replan",
     "plans.parallel.run",
+    // 断点续跑（步骤检查点恢复；`plans.implement` 自动复用可续跑 run）
+    "plans.resume",
+    // 回滚到上一修订（不物理删除；当前修订标 superseded）
+    "plans.rollback",
     // 计划步骤增删改（B4 编辑器：`plan::plans_step_*` 真实实现）
     "plans.step.add",
     "plans.step.remove",
@@ -232,7 +270,6 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     // 渠道
     "channels.status",
     "channels.pairings",
-    "channels.list",
     // 沙箱策略（Rust-first，侧车不可用时确定性可用）
     "sandbox.policy.get",
     "sandbox.policy.defaults",
@@ -240,6 +277,9 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     "sandbox.run_mode.preference.get",
     "sandbox.run_mode.preference.set",
     "sandbox.capability.status",
+    "sandbox.provider.capabilities",
+    "sandbox.snapshot.create",
+    "sandbox.snapshot.restore",
     "sandbox.setup.status",
     // 项目工作区目录浏览 / 选择 / 新建（Rust 本地文件系统实现）
     "sandbox.path.pick",
@@ -250,6 +290,10 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     // AI 智能融合路由
     "router.decision",
     "router.selflearning.status",
+    // M2 五段契约诊断：按会话查最近 N 次组装与安全阀回退原因。
+    "prompt.contract.report",
+    // 统一能量预算：固定 / 历史 / 边际 / 后台分类与降级、并发观测。
+    "budget.energy.report",
     // 项目工作区（新建任务引导打开/创建项目文件夹；会话绑定项目根目录）
     "workspaces.list",
     "workspaces.open",
@@ -273,6 +317,12 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     "artifacts.register",
     "artifacts.open_in_system",
     "artifacts.edit_inline",
+    // 对话式剪辑：聊天内项目状态 / 版本回退（数据源是工作区 project.json + 真实产物）
+    "media.edit.state",
+    "media.edit.rollback",
+    // 能力包执行（统一入口：音频 / 办公文档 / 3D 计划）。执行体在
+    // scripts/packs/run_pack.py，网关只做参数校验、产物校验与台账登记。
+    "packs.execute",
     // Epic C：桌面自动化（Rust 原生：启动 / 动作 / 录制 / 闸门）
     "desktop.list_apps",
     "desktop.launch",
@@ -315,6 +365,11 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     "codeintel.index",
     "codeintel.search",
     "codeintel.symbols",
+    // 复用清单（生成前「先查已有组件」）：重建 / 检索（检索即审计）/ 统计 / 裁决记录
+    "code.reuse.rebuild",
+    "code.reuse.search",
+    "code.reuse.stats",
+    "code.reuse.decisions",
     // 内置浏览器 RPC 直通（browser.*：真实 Chromium/CDP 桥暴露给前端）
     "browser.status",
     "browser.open",
@@ -342,17 +397,16 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     "models.profiles.add",
     "models.profiles.remove",
     "models.profiles.set_capabilities",
+    // DeepSeek 官方 recipe 渲染 / 反向解析（自托管 DeepInfer 诊断；引擎健康页有真实入口）
     "model.deepseek.render",
+    "model.deepseek.parse",
     "model.tokenizer.status",
     // 上一次请求实际发出的思考参数（只读进程级快照）。前端 `supportsMethod` 门控它，
     // 不登记就等于该提示永不显示 —— check-rpc-contract 会拦下这种"写了 UI 没接线"。
     "model.effort.last",
-    // DeepSeek 原始输出解析（render 的反向诊断口）
-    "model.deepseek.parse",
     // 本地模型中心（聚合下载源 + 智能推荐 + 一键部署/启停 + 本地/云路由标记）
     "models.local.catalog",
     "models.local.recommend",
-    "models.local.list",
     "models.local.download",
     "models.local.deploy",
     "models.local.start",
@@ -362,7 +416,6 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     "models.local.system",
     "models.local.finetune",
     "models.local.finetune.list",
-    "models.local.finetune.status",
     "models.local.finetune.cancel",
     // 实时 Ollama 枚举 live tag / 一键部署为 kind=Local 路由档案（可选激活）
     "models.local.ollama",
@@ -530,6 +583,9 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     "team.compositions.remove",
     "team.run",
     "team.run.background",
+    // 编队：确定性编译（同步）与真实 execute_team 执行（异步）。
+    "formation.compile",
+    "formation.run",
     // 对话编排统一入口（P2·E）：chat composer 提交编排 JSON，按 form 分发
     "orchestrate.run",
     // 编排终态对账：每会话最后一条进度帧（前端重连 / 长静默后拉取纠正卡片状态）
@@ -576,12 +632,19 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     "exec.approval.status",
     "plugin.approval.status",
     // 其他缺失方法
-    // `chat.clarify` 与 `chat.clarify_submit` 是成对的：前者开澄清卡（Rust 网关
-    // `gateway/clarify.rs` 服务，纯 Rust 模式也可用），后者提交回答。此前只声明了
-    // submit，`supportsMethod('chat.clarify')` 为 false —— 一处实现、一处声明的半边声明。
+    // 澄清卡的开卡口与回答提交口：两段都在 `gateway/clarify.rs`（纯 Rust 模式可独立工作）。
+    // 开卡口被澄清链测试与 `clarify::dispatch` 直接使用，不得只声明提交口。
     "chat.clarify",
     "chat.clarify_submit",
     "providers.status",
+    // 自定义服务商（多实例）与真实连接验证：Rust 独占实现（见
+    // `gateway/custom_providers.rs`），UI 用 supportsMethod 做入口门控。
+    "providers.custom.list",
+    "providers.custom.upsert",
+    "providers.custom.remove",
+    "providers.custom.setEnabled",
+    "providers.validate",
+    "providers.validate.cancel",
     "sandbox.resume",
     "skills.deps.install",
     // ── P1 契约补齐（20 个已通过 PY_ENGINE_PREFIXES 转发但未声明的方法）──
@@ -662,6 +725,10 @@ pub const SUPPORTED_EVENTS: &[&str] = &[
     "sessions.changed",
     "artifact.updated",
     "desktop.action_done",
+    // 线 C 的「任务结束提醒」**不单独声明事件**：前端已有 `sessions.changed` +
+    // 拉 `taskBall.status` 的闭环，多声明一个发不出的名字只会变成第二个幽灵。
+    // 线 A 的审查完成走 `EventType::ReviewDone` → 线格式 `session.event.` + `review_done`，
+    // 由 `"session.event.*"` 通配覆盖，同样不需要在这里占一行。
     "session.event.*",
 ];
 

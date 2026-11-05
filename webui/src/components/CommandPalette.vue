@@ -71,16 +71,21 @@
             >
               <Icon v-if="item.icon" :name="item.icon" :size="16" class="cmdp-option__icon" />
               <span class="cmdp-option__body">
-                <span class="cmdp-option__label">{{ item.title }}</span>
-                <span v-if="item.subtitle" class="cmdp-option__sub">{{ item.subtitle }}</span>
+                <span class="cmdp-option__label">{{ clipText(item.title, TITLE_MAX) }}</span>
+                <span v-if="item.subtitle" class="cmdp-option__sub">{{ clipText(item.subtitle, SUBTITLE_MAX) }}</span>
                 <!-- eslint-disable-next-line vue/no-v-html — snippet is HTML-escaped in renderSnippet; only <mark> is injected -->
                 <span v-if="item.snippetHtml" class="cmdp-option__snippet" v-html="item.snippetHtml"></span>
               </span>
+              <span class="cmdp-option__tag">{{ typeTag(item) }}</span>
             </button>
           </template>
         </template>
         <p v-if="showSearching" class="cmdp-searching" aria-live="polite">{{ t('shared.cmdp.searching') }}</p>
       </div>
+
+      <footer v-if="flatItems.length > 0" class="cmdp-foot">
+        <span>{{ t('quickOpen.hint') }}</span>
+      </footer>
     </section>
   </div>
   </Transition>
@@ -99,11 +104,14 @@ import { useActiveMode, switchActiveMode } from '@/composables/useActiveMode'
 import { useFreshTaskDraft } from '@/composables/useFreshTaskDraft'
 import { sortWorkspacesByRecent, useProjectWorkspaces } from '@/composables/useProjectWorkspaces'
 import { useToasts } from '@/composables/useToasts'
+import { useShellCopy } from '@/composables/shell/shellCopy'
+import { useCapabilityPacks } from '@/capabilities/packs/store'
 import {
   EXPERT_TEAMS,
   loadStoredOrchestration,
   persistOrchestration,
 } from '@/composables/chat/orchestration'
+import { hasChatCommand, runChatCommand, type ChatCommandId } from '@/composables/chat/useChatCommandRegistry'
 import { requestTaskWorkbenchOpen } from '@/workbench/taskItems'
 import { requestTerminalWorkbenchOpen } from '@/workbench/terminalItems'
 import { requestBrowserWorkbenchOpen } from '@/workbench/browserItems'
@@ -131,7 +139,8 @@ const emit = defineEmits<{
   (e: 'select-session', key: string): void
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const shellCopy = useShellCopy()
 const router = useRouter()
 const rpcStore = useRpcStore()
 const { enabled: bgmEnabled, setEnabled: setBgmEnabled } = useBgm()
@@ -207,6 +216,39 @@ function groupLabel(label: string): string {
   // translation would otherwise put `shared.cmdp.groupModes` on screen). The
   // group id is the stable, human-readable fallback.
   return translated === key ? label : translated
+}
+
+// ---------------------------------------------------------------------------
+// 排版护栏：结果里既有导航短标题，也有用户粘贴的长任务名与整段消息正文。
+// 标题按字符截断（emoji 不拆半），消息摘要先收拢空白再截断，并在截断点
+// 补齐未闭合的高亮标记，避免半个 `>>>` 泄漏成裸文本。
+// ---------------------------------------------------------------------------
+const TITLE_MAX = 64
+const SUBTITLE_MAX = 96
+const SNIPPET_MAX = 100
+
+function clipText(text: string, max: number): string {
+  const chars = Array.from(text || '')
+  return chars.length > max ? `${chars.slice(0, max).join('')}…` : (text || '')
+}
+
+function clipSnippet(raw: string): string {
+  const text = (raw || '').replace(/\s+/g, ' ').trim()
+  if (text.length <= SNIPPET_MAX) return text
+  let cut = text.slice(0, SNIPPET_MAX)
+  const opened = cut.lastIndexOf('>>>')
+  const closed = cut.lastIndexOf('<<<')
+  if (opened > closed) cut += '<<<'
+  return `${cut}…`
+}
+
+// 每行的类型标签：操作 / 任务 / 消息沿用分组文案，其余分组直接显分组名
+// （工作、模型、团队…），让「这是什么结果」在扫读单行时就能分辨。
+function typeTag(item: Command): string {
+  if (item.group === 'Recents' || item.group === 'Conversations') {
+    return t('shared.cmdp.groupConversations')
+  }
+  return groupLabel(item.group)
 }
 
 function navTo(path: string): Run {
@@ -376,7 +418,71 @@ const allCommands = computed<Command[]>(() => {
         requestBrowserWorkbenchOpen('https://example.com')
       },
     },
+    // 能力包：领域能力（3D / 音频 / 办公文档…）的唯一入口。不是路由，
+    // 打开的是对话内的可展开面板，所以不占左栏也不新增页面。
+    {
+      id: 'action:open-packs',
+      title: t('packs.panel.title'),
+      icon: 'boxes',
+      keywords: 'packs capability audio video 3d ppt excel 能力包 音频 三维 幻灯片 表格',
+      group: 'Actions',
+      run: () => {
+        useCapabilityPacks().openPanel({ reason: 'palette' })
+      },
+    },
   )
+
+  // Chat-surface actions: only present while ChatView is mounted (its handlers
+  // are registered there), so the palette never lists a dead command on other
+  // routes. These cover the interactions that otherwise hide behind hover.
+  const chatActions: Array<{
+    id: ChatCommandId
+    titleKey: string
+    icon: IconName
+    keywords: string
+  }> = [
+    {
+      id: 'copy-last-reply',
+      titleKey: 'shared.cmdp.actionChatCopyLast',
+      icon: 'copy',
+      keywords: 'copy last reply answer clipboard 复制 最后 回复 回答',
+    },
+    {
+      id: 'jump-latest',
+      titleKey: 'shared.cmdp.actionChatJumpLatest',
+      icon: 'arrowDown',
+      keywords: 'jump latest bottom scroll 回到 最新 底部 滚动',
+    },
+    {
+      id: 'select-messages',
+      titleKey: 'shared.cmdp.actionChatSelectMessages',
+      icon: 'check',
+      keywords: 'select messages multi batch copy export rerun 多选 消息 批量 导出 重跑',
+    },
+    {
+      id: 'export-markdown',
+      titleKey: 'shared.cmdp.actionChatExport',
+      icon: 'download',
+      keywords: 'export markdown conversation transcript 导出 对话 会话 markdown',
+    },
+    {
+      id: 'focus-composer',
+      titleKey: 'shared.cmdp.actionChatFocusComposer',
+      icon: 'edit',
+      keywords: 'focus composer input write 聚焦 输入框 写作',
+    },
+  ]
+  for (const action of chatActions) {
+    if (!hasChatCommand(action.id)) continue
+    out.push({
+      id: `chat:${action.id}`,
+      title: t(action.titleKey),
+      icon: action.icon,
+      keywords: `${t(action.titleKey)} ${action.keywords}`.toLowerCase(),
+      group: 'Actions',
+      run: () => runChatCommand(action.id),
+    })
+  }
 
   // Modes: switch the runtime mode from anywhere (upgrade-masterplan §6 阶段 D).
   // Reads the shared activeMode so the current mode is always marked; switching
@@ -391,23 +497,26 @@ const allCommands = computed<Command[]>(() => {
   const currentMode = activeModeRef.value?.kind
     ?? activeModeRef.value?.mode
     ?? ''
-  const MODE_COMMANDS: Array<{ kind: string; label: string }> = [
-    { kind: 'plan', label: 'Plan' },
-    { kind: 'agent', label: 'Agent' },
-    { kind: 'ensemble', label: 'Ensemble' },
-    { kind: 'bloom', label: 'Bloom' },
-    { kind: 'omni-transcend', label: 'Omni Transcend' },
-  ]
-  for (const m of MODE_COMMANDS) {
-    const isActive = m.kind === currentMode
+  // 模式名走术语表：`mode.alias.*` 是模式徽标/提示条共用的一套口径。
+  // Ensemble 的中文术语在聊天面已统一为「融合调度」，这里复用 shellCopy
+  // 的同一条中文术语，避免命令面板再出现第二套“多候选融合”。
+  const modeLabel = (kind: string): string => {
+    const zh = String(locale.value || '').toLowerCase().startsWith('zh')
+    if (kind === 'ensemble' && zh) return shellCopy.value.modeLabels.ensemble
+    return t(`mode.alias.${kind}`)
+  }
+  const MODE_COMMANDS = ['plan', 'agent', 'ensemble', 'bloom', 'omni-transcend'] as const
+  for (const kind of MODE_COMMANDS) {
+    const label = modeLabel(kind)
+    const isActive = kind === currentMode
     out.push({
-      id: `mode:${m.kind}`,
-      title: t('shared.cmdp.actionModeSwitch', { mode: m.label }),
+      id: `mode:${kind}`,
+      title: t('shared.cmdp.actionModeSwitch', { mode: label }),
       icon: 'mode',
-      keywords: `mode switch ${m.label} ${m.kind} 模式 切换`.toLowerCase(),
+      keywords: `mode switch ${label} ${kind} 模式 切换`.toLowerCase(),
       group: 'Modes',
       subtitle: isActive ? t('shared.cmdp.modeActive') : undefined,
-      run: () => void switchActiveMode(m.kind),
+      run: () => void switchActiveMode(kind),
     })
   }
 
@@ -815,7 +924,7 @@ const conversationCommands = computed<Command[]>(() => {
       title: hit.title || t('shared.cmdp.untitledChat'),
       keywords: '',
       group: 'Messages',
-      snippetHtml: highlightFtsSnippet(hit.snippet || ''),
+      snippetHtml: highlightFtsSnippet(clipSnippet(hit.snippet || '')),
       run: () => emit('select-session', hit.key),
     })
   })
@@ -976,9 +1085,9 @@ function onBackdrop(e: MouseEvent) {
 .cmdp-backdrop {
   position: fixed;
   inset: 0;
-  /* Modal tier (above the fixed sidebar at 200) so the scrim dims the rail and
-     the palette reads as a true modal — raised above Settings (300). */
-  z-index: 320;
+  /* Modal tier (above the fixed sidebar and Settings) so the scrim dims the
+     rail and the palette reads as a true modal. */
+  z-index: var(--layer-modal-scrim);
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -1171,6 +1280,23 @@ function onBackdrop(e: MouseEvent) {
   white-space: nowrap;
 }
 
+/* Row type tag: a quiet pill on the trailing edge, so a mixed result list
+   answers "command or task or transcript?" without re-reading the group
+   heading scrolled off the top. */
+.cmdp-option__tag {
+  flex-shrink: 0;
+  max-width: 480px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  padding: 0 7px;
+}
+
 /* Conversation result secondary lines: muted, lighter, single-line ellipsis. */
 .cmdp-option__sub,
 .cmdp-option__snippet {
@@ -1196,6 +1322,14 @@ function onBackdrop(e: MouseEvent) {
   font-size: var(--fs-sm);
 }
 
+.cmdp-foot {
+  border-top: 1px solid var(--border);
+  color: var(--text-dim);
+  flex-shrink: 0;
+  font-size: var(--fs-xs);
+  padding: var(--sp-2) var(--sp-3);
+}
+
 
 /* Lark marks the highlighted row with a plain neutral fill — no leading bar, no
    tinted border, no recoloured text. The row is being pointed at, not flagged;
@@ -1208,7 +1342,7 @@ function onBackdrop(e: MouseEvent) {
   color: var(--text-muted);
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   .cmdp-backdrop {
     padding: 8vh 12px 12px;
   }

@@ -491,6 +491,7 @@ impl ModeManager {
                 writable_roots: vec![],
                 network_access: false,
                 exclude_tmpdir: false,
+                deny_write_paths: vec![],
             },
             ModeKind::Ensemble | ModeKind::Bloom | ModeKind::OmniTranscend => {
                 self.bloom_spec().sandbox
@@ -795,14 +796,11 @@ mod tests {
     fn test_m6_switch_cancels_pending_and_fires_callback() {
         let mut mgr = ModeManager::new();
         // 挂起一个审批
-        let p = mgr
-            .approval_gate()
-            .request(
-                "edit_file",
-                "{}".into(),
-                crate::guard::gateway::RiskLevel::Medium,
-            )
-            .unwrap();
+        let p = mgr.approval_gate().request(
+            "edit_file",
+            "{}".into(),
+            crate::guard::gateway::RiskLevel::Medium,
+        );
         assert!(mgr.approval_gate().pending().is_some());
 
         // 注册回调
@@ -851,14 +849,11 @@ mod tests {
     fn test_m9_non_interactive_fail_closed() {
         let mgr = ModeManager::new();
         mgr.approval_gate().set_interactive(false);
-        let p = mgr
-            .approval_gate()
-            .request(
-                "edit_file",
-                "{}".into(),
-                crate::guard::gateway::RiskLevel::Medium,
-            )
-            .unwrap();
+        let p = mgr.approval_gate().request(
+            "edit_file",
+            "{}".into(),
+            crate::guard::gateway::RiskLevel::Medium,
+        );
         assert_eq!(
             mgr.approval_gate().outcome(&p.id),
             crate::guard::gateway::ApprovalOutcome::Denied

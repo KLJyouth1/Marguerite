@@ -172,7 +172,7 @@ onMounted(() => {
   justify-content: space-between;
   gap: 0.5rem;
   margin-bottom: 0.625rem;
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
   color: var(--text);
 }
@@ -245,13 +245,13 @@ onMounted(() => {
 }
 
 .composer-run-mode__option-label {
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
 }
 
 .composer-run-mode__option-desc {
   color: var(--text-muted);
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   line-height: 1.35;
   /* 说明文字允许折行：原先 nowrap + 省略号会把「需要沙箱」之外的限制条件吃掉，
      用户看到的是半句配置说明。 */
@@ -264,11 +264,11 @@ onMounted(() => {
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--warn) 10%, transparent);
   color: var(--text-muted);
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   line-height: 1.4;
 }
 
-@media (max-width: 520px) {
+@media (max-width: 640px) {
   .composer-run-mode {
     left: -2.75rem;
     width: calc(100vw - 32px);

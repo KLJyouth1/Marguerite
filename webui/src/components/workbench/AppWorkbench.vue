@@ -872,7 +872,7 @@ onBeforeUnmount(() => {
   font-size: var(--fs-sm);
 }
 
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .app-workbench__switcher {
     width: min(128px, 35vw);
   }

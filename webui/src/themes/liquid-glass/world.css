@@ -356,17 +356,24 @@
 }
 
 /* ── 6. 对话：输入框玻璃 + 气泡可读性 ─────────────────────────────── */
-[data-theme="liquid-glass"] .chat-input-panel {
-  background:
+[data-theme="liquid-glass"] .chat {
+  --composer-bg:
     linear-gradient(180deg,
       color-mix(in srgb, var(--text) calc(var(--glass-tint) + 6%), transparent) 0%,
       color-mix(in srgb, var(--text) calc(var(--glass-tint) + 2%), transparent) 100%),
     color-mix(in srgb, var(--bg) calc(var(--glass-scrim) + 8%), transparent);
-  border: 1px solid color-mix(in srgb, var(--text) var(--glass-edge), transparent);
-  border-radius: var(--radius-panel);
-  box-shadow:
+  --composer-bg-focus: var(--composer-bg);
+  --composer-bg-floating: var(--composer-bg);
+  --composer-bg-floating-focus: var(--composer-bg);
+  --composer-bg-docked: var(--composer-bg);
+  --composer-border: color-mix(in srgb, var(--text) var(--glass-edge), transparent);
+  --composer-border-focus: var(--composer-border);
+  --composer-radius: var(--radius-panel);
+  --composer-shadow:
     inset 0 1px 0 color-mix(in srgb, var(--text) 34%, transparent),
     0 26px 54px -34px var(--shadow-color);
+  --composer-shadow-focus: var(--composer-shadow);
+  --composer-shadow-floating: var(--composer-shadow);
 }
 
 /* 文字区底板：把字压在"更实的玻璃"上，保证长段落可读（设计基准 58%） */

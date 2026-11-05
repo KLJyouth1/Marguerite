@@ -650,7 +650,25 @@ fn truncate(s: &str, n: usize) -> String {
 }
 
 /// 支持的动作（白名单，fail-closed）
-const ACTIONS: &[&str] = &["probe", "convert", "frames", "thumbnail", "slideshow", "concat"];
+///
+/// `analyze/plan/cut/render/revise/rollback/state` 是「对话式剪辑」的入口（见
+/// [`crate::tools::media_edit`]）：它们不重写 slideshow/concat，而是在同一条
+/// ffmpeg 真桥之上做**多段编排 + 段级重渲 + 版本回退**。
+const ACTIONS: &[&str] = &[
+    "probe",
+    "convert",
+    "frames",
+    "thumbnail",
+    "slideshow",
+    "concat",
+    "analyze",
+    "plan",
+    "cut",
+    "render",
+    "revise",
+    "rollback",
+    "state",
+];
 
 // ===========================================================================
 // 剪辑编排（slideshow / concat）：多素材 → 一个成片
@@ -662,16 +680,11 @@ const ACTIONS: &[&str] = &["probe", "convert", "frames", "thumbnail", "slideshow
 // 这里把它收成两个结构化动作：命令行由本模块拼，输入来自**素材源**（C/D 目录或
 // 显式 `inputs` 列表），产物必须真实落盘才算成功。
 
-// ⚠️ 以下五项属于**已写好但尚未接线**的「图片转视频 / 视频拼接」结构化动作：
-// 参数拼接与清单解析都已实现并有单测，缺的是把它们挂成工具 action 的那一步。
-// 因此 lib 构建里它们暂时是 dead_code —— 用 allow 显式记账，而不是删掉在办工作。
 /// 单次剪辑最多处理的输入数（上限刻意保守：清单过长意味着「把整个目录倒进来」，
 /// 那种请求既慢又几乎一定不是用户要的成片）。
-#[allow(dead_code)]
 const MAX_EDIT_INPUTS: usize = 120;
 
 /// 每张图片默认停留秒数（slideshow）。
-#[allow(dead_code)]
 const DEFAULT_FRAME_DURATION: f64 = 3.0;
 
 /// 清单里的一条：路径 + 可选停留时长。
@@ -681,12 +694,23 @@ pub struct ManifestEntry {
     pub duration: Option<f64>,
 }
 
-/// 清单内的路径写法：统一正斜杠。
+/// 清单内的路径写法：抹掉 Windows verbatim 前缀 + 统一正斜杠。
 ///
 /// Windows 的反斜杠在 ffmpeg concat demuxer 里会被当转义符处理（不同版本行为不一），
 /// 而 `/` 在 Windows 与 Unix 上都被 ffmpeg 接受 —— 归一化比赌版本行为可靠。
+/// `safe_resolve` 的根来自 `canonicalize()`，Windows 上会带 `\\?\` 前缀；
+/// 直接替换反斜杠会得到 `//?/E:/…` 这种看起来像坏掉的路径（清单是给人看的辅助文件，
+/// 不该把内部前缀泄漏给用户）。ffmpeg 对 `E:/…` 与 `//server/share` 均可正常读取。
 pub fn manifest_path_text(p: &Path) -> String {
-    p.to_string_lossy().replace('\\', "/")
+    let raw = p.to_string_lossy();
+    let normalized = if let Some(rest) = raw.strip_prefix(r"\\?\UNC\") {
+        format!(r"\\{rest}")
+    } else if let Some(rest) = raw.strip_prefix(r"\\?\") {
+        rest.to_string()
+    } else {
+        raw.to_string()
+    };
+    normalized.replace('\\', "/")
 }
 
 /// 清单文件名是否可安全写入（**fail-closed**：判不出来就拒）。
@@ -735,7 +759,6 @@ pub fn concat_manifest(entries: &[ManifestEntry], repeat_last: bool) -> Material
 /// 每张图先归一到同一画布（`force_original_aspect_ratio=decrease` + `pad` 居中补边），
 /// 否则 concat demuxer 会因为「相邻两帧分辨率不同」直接失败 —— 而它的报错完全不指向
 /// 「你的图片尺寸不一致」这个真实原因。滤镜表达式**由本函数写死**，不接受外部输入。
-#[allow(dead_code)]
 fn slideshow_args(
     manifest: &Path,
     output: &Path,
@@ -774,7 +797,6 @@ fn slideshow_args(
 ///
 /// 默认 `-c copy`（快、无损，但要求各路素材编码一致）；`reencode=Some(crf)` 时
 /// 强制重编（慢，能容忍混源）—— 两种模式给模型显式选择，而不是让它猜失败原因。
-#[allow(dead_code)]
 fn video_concat_args(manifest: &Path, output: &Path, reencode: Option<u32>) -> Vec<String> {
     let mut a: Vec<String> = vec![
         "-y".into(),
@@ -808,7 +830,6 @@ fn video_concat_args(manifest: &Path, output: &Path, reencode: Option<u32>) -> V
 }
 
 /// 剪辑产物的**清单文件**路径：贴在输出旁边，命名一眼看出是辅助文件。
-#[allow(dead_code)]
 fn manifest_path_for(output: &Path) -> PathBuf {
     let stem = output
         .file_stem()
@@ -898,6 +919,294 @@ impl MediaTool {
         a.push(output.to_string_lossy().into_owned());
         a
     }
+
+    /// 数值参数 → 结构化工具错误（与 `execute` 里的 `num!` 宏同口径）。
+    fn arg_num(args: &HashMap<String, String>, key: &str) -> Result<Option<f64>, ToolResult> {
+        Self::num_arg(args, key).map_err(|message| ToolResult::Error {
+            message,
+            code: "MEDIA_BAD_ARG".into(),
+        })
+    }
+
+    /// 解析多素材列表：优先 JSON 数组（模型传数组时会被压平成 JSON 文本），
+    /// 否则按换行拆分（兼容模型把多行路径塞进单个字符串）。
+    pub(crate) fn parse_inputs(raw: &str) -> Vec<String> {
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            return Vec::new();
+        }
+        if let Ok(serde_json::Value::Array(items)) =
+            serde_json::from_str::<serde_json::Value>(trimmed)
+        {
+            return items
+                .iter()
+                .filter_map(|v| v.as_str())
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+                .collect();
+        }
+        trimmed
+            .lines()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(|s| s.trim_matches('"').trim().to_string())
+            .filter(|s| !s.is_empty())
+            .collect()
+    }
+
+    /// 多素材输入 → 清单条目（**统一收口**：每一条都必须落在工作区内且真实存在）。
+    fn collect_edit_entries(
+        &self,
+        action: &str,
+        args: &HashMap<String, String>,
+    ) -> Result<Vec<ManifestEntry>, ToolResult> {
+        let exts = if action == "slideshow" {
+            MATERIAL_IMAGE_EXTS
+        } else {
+            MATERIAL_VIDEO_EXTS
+        };
+        let listed = Self::parse_inputs(args.get("inputs").map(String::as_str).unwrap_or_default());
+        let mut paths: Vec<PathBuf> = Vec::new();
+        if !listed.is_empty() {
+            for raw in listed {
+                let p = self.workspace.resolve(&raw).map_err(|e| ToolResult::Error {
+                    message: format!("inputs 中的路径无法收口到工作区：{raw}（{e}）"),
+                    code: "MEDIA_BAD_PATH".into(),
+                })?;
+                if !p.is_file() {
+                    return Err(ToolResult::Error {
+                        message: format!("inputs 中的素材不存在或不是文件：{}", p.display()),
+                        code: "MEDIA_INPUT_MISSING".into(),
+                    });
+                }
+                paths.push(p);
+            }
+        } else if let Some(input) = args
+            .get("input")
+            .map(|s| s.trim())
+            .filter(|s| !s.is_empty())
+        {
+            let input = self.workspace.resolve(input).map_err(|e| ToolResult::Error {
+                message: e.to_string(),
+                code: "MEDIA_BAD_PATH".into(),
+            })?;
+            if input.is_dir() {
+                paths = list_material_files(&input, exts);
+                if paths.is_empty() {
+                    return Err(ToolResult::Error {
+                        message: format!(
+                            "目录里没有可用的{}素材：{}（只认扩展名 {}）",
+                            if action == "slideshow" { "图片" } else { "视频" },
+                            input.display(),
+                            exts.join(" / ")
+                        ),
+                        code: "MEDIA_NO_INPUTS".into(),
+                    });
+                }
+            } else if input.is_file() {
+                paths.push(input);
+            } else {
+                return Err(ToolResult::Error {
+                    message: format!("输入不存在：{}", input.display()),
+                    code: "MEDIA_INPUT_MISSING".into(),
+                });
+            }
+        } else {
+            return Err(ToolResult::Error {
+                message: format!(
+                    "{action} 需要 `inputs`（多素材列表）或 `input`（单个素材/素材目录），并且必须给出 `output`"
+                ),
+                code: "MEDIA_INPUT_MISSING".into(),
+            });
+        }
+
+        if paths.len() > MAX_EDIT_INPUTS {
+            return Err(ToolResult::Error {
+                message: format!(
+                    "{action} 一次最多处理 {MAX_EDIT_INPUTS} 个素材，实际 {} 个；请先精简目录或拆分批次",
+                    paths.len()
+                ),
+                code: "MEDIA_TOO_MANY_INPUTS".into(),
+            });
+        }
+        let mut entries = Vec::with_capacity(paths.len());
+        for p in paths {
+            let ext_ok = p
+                .extension()
+                .and_then(|e| e.to_str())
+                .map(|e| exts.iter().any(|x| x.eq_ignore_ascii_case(e)))
+                .unwrap_or(false);
+            if !ext_ok {
+                return Err(ToolResult::Error {
+                    message: format!(
+                        "{action} 不接受这个素材（只认 {}）：{}",
+                        exts.join(" / "),
+                        p.display()
+                    ),
+                    code: "MEDIA_UNSUPPORTED_INPUT".into(),
+                });
+            }
+            entries.push(ManifestEntry {
+                path: p,
+                duration: None,
+            });
+        }
+        Ok(entries)
+    }
+
+    /// `slideshow` / `concat` 的真实执行：写清单 → 跑 ffmpeg → 校验产物落盘。
+    ///
+    /// 为什么必须写清单文件：`concat` demuxer 只认文件，不能把路径列表直接当参数传；
+    /// 清单与产物放在一起（[`manifest_path_for`]），失败时用户能直接看到「到底拼了哪些素材」。
+    fn execute_edit(&self, action: &str, args: &HashMap<String, String>) -> ToolResult {
+        let output = match self.resolve_arg(args, "output") {
+            Ok(p) => p,
+            Err(e) => {
+                return ToolResult::Error {
+                    message: e,
+                    code: "MEDIA_BAD_PATH".into(),
+                }
+            }
+        };
+        let mut entries = match self.collect_edit_entries(action, args) {
+            Ok(v) => v,
+            Err(r) => return r,
+        };
+
+        if action == "slideshow" {
+            let per_image = match Self::arg_num(args, "duration") {
+                Ok(v) => v.unwrap_or(DEFAULT_FRAME_DURATION),
+                Err(r) => return r,
+            };
+            if per_image <= 0.0 {
+                return ToolResult::Error {
+                    message: format!("slideshow 的 duration 必须是正数（秒），实际：{per_image}"),
+                    code: "MEDIA_BAD_ARG".into(),
+                };
+            }
+            for e in &mut entries {
+                e.duration = Some(per_image);
+            }
+        }
+
+        let manifest = manifest_path_for(&output);
+        if let Some(parent) = manifest.parent() {
+            if let Err(e) = std::fs::create_dir_all(parent) {
+                return ToolResult::Error {
+                    message: format!("无法创建清单目录 {}：{e}", parent.display()),
+                    code: "MEDIA_MANIFEST_FAILED".into(),
+                };
+            }
+        }
+        let manifest_text = match concat_manifest(&entries, action == "slideshow") {
+            Ok(t) => t,
+            Err(e) => return e.into_tool_result(),
+        };
+        if let Err(e) = std::fs::write(&manifest, manifest_text) {
+            return ToolResult::Error {
+                message: format!("写 ffmpeg 拼接清单失败 {}：{e}", manifest.display()),
+                code: "MEDIA_MANIFEST_FAILED".into(),
+            };
+        }
+
+        let argv = if action == "slideshow" {
+            let canvas = match (
+                Self::arg_num(args, "width"),
+                Self::arg_num(args, "height"),
+            ) {
+                (Ok(Some(w)), Ok(Some(h))) if w > 0.0 && h > 0.0 => (w as u32, h as u32),
+                (Ok(None), Ok(None)) => (1280, 720),
+                _ => {
+                    return ToolResult::Error {
+                        message: "width 与 height 必须同时给出且为正整数（缺省 1280×720）".into(),
+                        code: "MEDIA_BAD_ARG".into(),
+                    }
+                }
+            };
+            let fps = match Self::arg_num(args, "fps") {
+                Ok(v) => v.unwrap_or(30.0),
+                Err(r) => return r,
+            };
+            if fps <= 0.0 {
+                return ToolResult::Error {
+                    message: format!("slideshow 的 fps 必须是正数，实际：{fps}"),
+                    code: "MEDIA_BAD_ARG".into(),
+                };
+            }
+            let crf = match Self::arg_num(args, "crf") {
+                Ok(v) => v.unwrap_or(23.0).clamp(0.0, 51.0) as u32,
+                Err(r) => return r,
+            };
+            slideshow_args(&manifest, &output, canvas, fps, crf)
+        } else {
+            // concat 默认 `-c copy`；只有显式给 crf 才重编（混源素材需要）。
+            let reencode = match Self::arg_num(args, "crf") {
+                Ok(v) => v.map(|v| v.clamp(0.0, 51.0) as u32),
+                Err(r) => return r,
+            };
+            video_concat_args(&manifest, &output, reencode)
+        };
+
+        let timeout = Duration::from_secs(540);
+        let err_code = if action == "slideshow" {
+            "MEDIA_SLIDESHOW_FAILED"
+        } else {
+            "MEDIA_CONCAT_FAILED"
+        };
+        self.finish_edit_op("ffmpeg", &argv, &output, entries.len(), timeout, err_code)
+    }
+
+    /// 剪辑动作的收尾：与 [`Self::finish_file_op`] 同一口径（产物必须真实非空），
+    /// 额外回报清单路径与输入数，失败时用户能直接定位「拼了哪些素材」。
+    fn finish_edit_op(
+        &self,
+        program: &str,
+        args: &[String],
+        output: &Path,
+        input_count: usize,
+        timeout: Duration,
+        err_code: &str,
+    ) -> ToolResult {
+        // 清单路径是输出的纯函数（见 [`manifest_path_for`]），不再作为参数传递。
+        let manifest = manifest_path_for(output);
+        match self.runner.run(program, args, timeout) {
+            Ok(out) if out.exit_code == 0 => {
+                let size = std::fs::metadata(output).map(|m| m.len()).unwrap_or(0);
+                if size == 0 {
+                    return ToolResult::Error {
+                        message: format!(
+                            "{program} 退出码为 0，但产物为空或不存在：{}（清单：{}）",
+                            output.display(),
+                            manifest.display()
+                        ),
+                        code: "MEDIA_EMPTY_OUTPUT".into(),
+                    };
+                }
+                ToolResult::Success {
+                    data: json!({
+                        "ok": true,
+                        "output": output.to_string_lossy(),
+                        "bytes": size,
+                        "manifest": manifest.to_string_lossy(),
+                        "inputs": input_count,
+                        "action_args": args,
+                    })
+                    .to_string(),
+                    metadata: HashMap::new(),
+                }
+            }
+            Ok(out) => ToolResult::Error {
+                message: format!(
+                    "{program} 失败（exit {}）：{}",
+                    out.exit_code,
+                    tail(&out.stderr, 900)
+                ),
+                code: err_code.into(),
+            },
+            Err(e) => map_runner_err(e),
+        }
+    }
 }
 
 #[async_trait]
@@ -908,7 +1217,11 @@ impl ToolExecutor for MediaTool {
 
     fn description(&self) -> &str {
         "视频/音频/图片的真实处理（ffmpeg）：probe 探测元数据、convert 转码压缩、\
-         frames 抽帧、thumbnail 取封面。路径限工作区内；参数结构化，不接受任意滤镜。"
+         frames 抽帧、thumbnail 取封面；slideshow 把多张图片编成视频、\
+         concat 把多段视频按序拼接。对话式剪辑用 analyze 看素材（时长/分辨率/\
+         镜头切点/音轨，未接入的能力如实标未检测）、plan 出结构化编辑计划、\
+         cut 一句话出成片、revise 按段引用只重渲受影响区间、rollback 回退版本、\
+         state 查项目状态。路径限工作区内；参数结构化，不接受任意滤镜。"
     }
 
     fn input_schema(&self) -> serde_json::Value {
@@ -916,17 +1229,37 @@ impl ToolExecutor for MediaTool {
             "type": "object",
             "properties": {
                 "action": {"type": "string", "enum": ACTIONS},
-                "input": {"type": "string", "description": "工作区内的输入文件"},
-                "output": {"type": "string", "description": "工作区内的输出路径（convert/thumbnail/frames 必填）"},
+                "input": {"type": "string", "description": "工作区内的输入文件；slideshow/concat 也可传一个素材目录（按文件名排序）"},
+                "inputs": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "slideshow/concat 的多素材列表（工作区内路径，按给定顺序）；给了它时 input 可省略"
+                },
+                "output": {"type": "string", "description": "工作区内的输出路径（convert/thumbnail/frames/slideshow/concat 必填）"},
                 "start": {"type": "number", "description": "起始秒（可选）"},
-                "duration": {"type": "number", "description": "时长秒（可选）"},
-                "width": {"type": "integer"},
-                "height": {"type": "integer"},
-                "fps": {"type": "number", "description": "convert 输出帧率 / frames 抽帧频率"},
-                "crf": {"type": "integer", "description": "x264 质量（0-51，越小越清晰，默认 23）"},
-                "count": {"type": "integer", "description": "frames 最多抽多少张（默认 9）"}
+                "duration": {"type": "number", "description": "convert 截取时长；slideshow 每张图停留秒数（默认 3）"},
+                "width": {"type": "integer", "description": "convert 缩放宽；slideshow 画布宽（默认 1280）"},
+                "height": {"type": "integer", "description": "convert 缩放高；slideshow 画布高（默认 720）"},
+                "fps": {"type": "number", "description": "convert 输出帧率 / frames 抽帧频率 / slideshow 输出帧率（默认 30）"},
+                "crf": {"type": "integer", "description": "x264 质量（0-51，越小越清晰；convert 默认 23；concat 给了它才重编，否则 -c copy）"},
+                "count": {"type": "integer", "description": "frames 最多抽多少张（默认 9）"},
+                "intent": {"type": "string", "description": "对话式剪辑：用户原话（如「剪成 60 秒精华」）；cut/plan 会解析目标时长与策略"},
+                "target_duration": {"type": "number", "description": "对话式剪辑：成片目标秒数（优先于 intent 里的解析）"},
+                "subtitles": {"type": "string", "description": "对话式剪辑：可选 SRT 字幕文件路径（工作区内）；不提供则不生成字幕"},
+                "music": {"type": "string", "description": "对话式剪辑：可选配乐曲目路径（工作区内）；不提供则不动原音轨"},
+                "music_volume": {"type": "number", "description": "对话式剪辑：配乐音量 0-1（默认 0.35）"},
+                "mute_original": {"type": "boolean", "description": "对话式剪辑：是否静音原音轨（默认 false）"},
+                "project": {"type": "string", "description": "对话式剪辑：项目 id（render/revise/rollback/state 使用）"},
+                "segment": {"type": "string", "description": "对话式剪辑：要改的段（seg-02 / 序号 2 / 时间码 0:12.5）"},
+                "position": {"type": "integer", "description": "对话式剪辑：把该段移到第 N 位（1 起）"},
+                "speed": {"type": "number", "description": "对话式剪辑：该段播放速度 0.5-2（会改变时长）"},
+                "volume": {"type": "number", "description": "对话式剪辑：该段原音轨音量 0-2"},
+                "material_index": {"type": "integer", "description": "对话式剪辑：把该段换成第 N 份素材（0 起）"},
+                "version": {"type": "integer", "description": "对话式剪辑 rollback：回退到哪个版本"},
+                "compare_full": {"type": "boolean", "description": "对话式剪辑 revise：是否实测整条重渲做耗时对比（默认 true）"},
+                "scene_threshold": {"type": "number", "description": "对话式剪辑 analyze：镜头切点阈值 0.1-0.9（默认 0.35）"}
             },
-            "required": ["action", "input"]
+            "required": ["action"]
         })
     }
 
@@ -958,6 +1291,21 @@ impl ToolExecutor for MediaTool {
                 ),
                 code: "MEDIA_UNSUPPORTED_ACTION".into(),
             });
+        }
+        // 对话式剪辑：分析与渲染共享 slideshow/concat 的执行器与路径收口，
+        // 但多出「编辑计划 / 段级重渲 / 版本」这三层状态（见 media_edit）。
+        if crate::tools::media_edit::EDIT_ACTIONS.contains(&action.as_str()) {
+            return Ok(crate::tools::media_edit::dispatch(
+                &action,
+                args,
+                &self.workspace,
+                self.runner.as_ref(),
+            ));
+        }
+        // 多素材动作（slideshow / concat）不吃单输入：输入解析在 execute_edit 里
+        // 统一收口（inputs 列表 / 素材目录 / 单个素材），且必须产出一个成片。
+        if action == "slideshow" || action == "concat" {
+            return Ok(self.execute_edit(&action, args));
         }
         let input = match self.resolve_arg(args, "input") {
             Ok(p) => p,
@@ -1097,7 +1445,15 @@ impl ToolExecutor for MediaTool {
                 ];
                 self.finish_file_op("ffmpeg", &args_v, &output, timeout, "MEDIA_FRAMES_FAILED")
             }
-            _ => unreachable!("action 已白名单校验"),
+            // 理论上不可达（前面已返回），但**绝不能**用 `unreachable!()`：
+            // 白名单与分派一旦再次漂移，这里必须是可行动的结构化错误，而不是进程 panic。
+            other => Ok(ToolResult::Error {
+                message: format!(
+                    "不支持的 action「{other}」；可用：{}",
+                    ACTIONS.join(" / ")
+                ),
+                code: "MEDIA_UNSUPPORTED_ACTION".into(),
+            }),
         }
     }
 }
@@ -1153,7 +1509,7 @@ impl MediaTool {
 
 /// 执行器错误 → 结构化工具错误（超时与「二进制缺失」必须可区分：
 /// 前者是任务太大，后者是环境没装，处置完全不同）。
-fn map_runner_err(e: anyhow::Error) -> ToolResult {
+pub(crate) fn map_runner_err(e: anyhow::Error) -> ToolResult {
     let msg = e.to_string();
     if msg.starts_with("TIMEOUT:") {
         return ToolResult::Error {
@@ -1411,6 +1767,110 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// 审计 AUD-01 的回归：`slideshow` 曾在白名单里、分派里却是 `unreachable!()`
+    /// （选中即 panic）。这里断言它真的走通分派、写出清单、回传产物。
+    #[tokio::test]
+    async fn slideshow_dispatches_writes_manifest_and_returns_artifact() {
+        let dir = ws("slideshow");
+        std::fs::write(dir.join("one.png"), b"x").unwrap();
+        std::fs::write(dir.join("two.png"), b"x").unwrap();
+        let runner = RecordingRunner::new();
+        let tool = MediaTool::new(dir.clone(), runner.clone());
+
+        let r = tool
+            .execute(&args_of(&[
+                ("action", "slideshow"),
+                ("input", "."),
+                ("output", "show.mp4"),
+                ("duration", "2.5"),
+                ("width", "320"),
+                ("height", "240"),
+            ]))
+            .await
+            .unwrap();
+        let data = r.data().unwrap_or_else(|| panic!("slideshow 应成功：{r:?}"));
+        assert!(data.contains("\"inputs\":2"), "{data}");
+        assert!(data.contains("concat-list.txt"), "{data}");
+        assert!(dir.join("show.mp4").is_file(), "产物应真的落盘");
+
+        let manifest = std::fs::read_to_string(manifest_path_for(&dir.join("show.mp4"))).unwrap();
+        // 两张图各一条 duration + 末尾重复最后一张（否则成片会少最后一张）
+        assert_eq!(manifest.matches("duration 2.5").count(), 2, "{manifest}");
+        assert_eq!(manifest.matches("file '").count(), 3, "{manifest}");
+        // 清单给人看：不得泄漏 canonicalize 的 `\\?\` 前缀（否则写成 `//?/E:/…`）。
+        assert!(!manifest.contains("//?/"), "清单含 verbatim 前缀：{manifest}");
+
+        let calls = runner.calls.lock().unwrap();
+        assert_eq!(calls.len(), 1, "应只起一次 ffmpeg");
+        assert_eq!(calls[0].0, "ffmpeg");
+        let argv = &calls[0].1;
+        assert!(argv.windows(2).any(|w| w[0] == "-f" && w[1] == "concat"));
+        let vf = argv
+            .windows(2)
+            .find(|w| w[0] == "-vf")
+            .map(|w| w[1].as_str())
+            .unwrap_or("");
+        assert!(vf.contains("scale=320:240"), "画布应由参数决定：{vf}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 审计 AUD-01 的另一半：`concat` 也必须接上分派，且默认 `-c copy`。
+    /// `inputs` 以 JSON 数组文本传入（模型传数组时网关就是压平成这样）。
+    #[tokio::test]
+    async fn concat_dispatches_with_json_inputs_and_copies_by_default() {
+        let dir = ws("concat");
+        std::fs::write(dir.join("a.mp4"), b"x").unwrap();
+        std::fs::write(dir.join("b.mp4"), b"x").unwrap();
+        let runner = RecordingRunner::new();
+        let tool = MediaTool::new(dir.clone(), runner.clone());
+
+        let r = tool
+            .execute(&args_of(&[
+                ("action", "concat"),
+                ("inputs", "[\"a.mp4\",\"b.mp4\"]"),
+                ("output", "joined.mp4"),
+            ]))
+            .await
+            .unwrap();
+        let data = r.data().unwrap_or_else(|| panic!("concat 应成功：{r:?}"));
+        assert!(data.contains("\"inputs\":2"), "{data}");
+        assert!(dir.join("joined.mp4").is_file(), "产物应真的落盘");
+
+        let manifest = std::fs::read_to_string(manifest_path_for(&dir.join("joined.mp4"))).unwrap();
+        assert_eq!(manifest.matches("file '").count(), 2, "{manifest}");
+        assert!(!manifest.contains("duration"), "纯视频接片不应有 duration：{manifest}");
+
+        let calls = runner.calls.lock().unwrap();
+        assert_eq!(calls[0].0, "ffmpeg");
+        assert!(
+            calls[0].1.windows(2).any(|w| w[0] == "-c" && w[1] == "copy"),
+            "默认应无损 copy：{:?}",
+            calls[0].1
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// fail-closed：素材类型与动作不匹配时给结构化错误，而不是拼出一条 ffmpeg 必然失败的参数。
+    #[tokio::test]
+    async fn slideshow_rejects_video_material_with_actionable_code() {
+        let dir = ws("slideshow_bad_ext");
+        std::fs::write(dir.join("clip.mp4"), b"x").unwrap();
+        let tool = MediaTool::new(dir.clone(), RecordingRunner::new());
+        let r = tool
+            .execute(&args_of(&[
+                ("action", "slideshow"),
+                ("inputs", "[\"clip.mp4\"]"),
+                ("output", "show.mp4"),
+            ]))
+            .await
+            .unwrap();
+        match r {
+            ToolResult::Error { code, .. } => assert_eq!(code, "MEDIA_UNSUPPORTED_INPUT"),
+            other => panic!("应拒绝视频素材：{other:?}"),
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// 真实 ffmpeg 端到端（默认忽略：CI/他机未必装 ffmpeg）。
     /// 本机实测方式：`cargo test -p marguerite-core --lib -- media::tests --ignored`
     #[tokio::test]
@@ -1468,6 +1928,93 @@ mod tests {
         assert!(thumb.data().is_some(), "封面应成功：{thumb:?}");
         assert!(dir.join("cover.png").is_file());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 真实 ffmpeg 的剪辑端到端（默认忽略：CI/他机未必装 ffmpeg）。
+    ///
+    /// 产物**刻意保留**：交付证据需要可直接打开的真实路径。
+    /// 运行：`cargo test -p marguerite-core --lib real_ffmpeg_slideshow_and_concat_end_to_end -- --ignored --nocapture`
+    #[tokio::test]
+    #[ignore = "需要本机 ffmpeg；用 --ignored 显式运行"]
+    async fn real_ffmpeg_slideshow_and_concat_end_to_end() {
+        let dir = std::env::temp_dir().join(format!("marg_media_edit_e2e_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let gen = |args: &[&str]| {
+            let out = Command::new("ffmpeg")
+                .silent()
+                .args(args)
+                .output()
+                .expect("启动 ffmpeg");
+            assert!(out.status.success(), "生成素材失败：{:?}", out.stderr);
+        };
+        for (name, color) in [("red.png", "red"), ("green.png", "green"), ("blue.png", "blue")] {
+            let src = format!("color=c={color}:s=320x240:d=1");
+            let out = dir.join(name);
+            let out_s = out.to_string_lossy();
+            gen(&[
+                "-y", "-f", "lavfi", "-i", &src, "-frames:v", "1", out_s.as_ref(),
+            ]);
+        }
+        for name in ["a.mp4", "b.mp4"] {
+            let out = dir.join(name);
+            let out_s = out.to_string_lossy();
+            gen(&[
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc=size=320x240:rate=10:duration=1",
+                "-pix_fmt",
+                "yuv420p",
+                out_s.as_ref(),
+            ]);
+        }
+
+        let tool = MediaTool::with_system_runner(dir.clone());
+        let show = tool
+            .execute(&args_of(&[
+                ("action", "slideshow"),
+                ("inputs", "[\"red.png\",\"green.png\",\"blue.png\"]"),
+                ("output", "slideshow.mp4"),
+                ("duration", "1.5"),
+                ("width", "320"),
+                ("height", "240"),
+                ("fps", "15"),
+            ]))
+            .await
+            .unwrap();
+        let show_data = show
+            .data()
+            .unwrap_or_else(|| panic!("slideshow 失败：{show:?}"));
+        println!("SLIDESHOW_OK {show_data}");
+
+        let joined = tool
+            .execute(&args_of(&[
+                ("action", "concat"),
+                ("inputs", "[\"a.mp4\",\"b.mp4\"]"),
+                ("output", "concat.mp4"),
+            ]))
+            .await
+            .unwrap();
+        let joined_data = joined
+            .data()
+            .unwrap_or_else(|| panic!("concat 失败：{joined:?}"));
+        println!("CONCAT_OK {joined_data}");
+
+        let show_path = dir.join("slideshow.mp4");
+        let joined_path = dir.join("concat.mp4");
+        assert!(show_path.is_file(), "slideshow 产物缺失");
+        assert!(joined_path.is_file(), "concat 产物缺失");
+        assert!(std::fs::metadata(&show_path).unwrap().len() > 0);
+        assert!(std::fs::metadata(&joined_path).unwrap().len() > 0);
+        println!("ARTIFACT_SLIDESHOW={}", show_path.display());
+        println!("ARTIFACT_CONCAT={}", joined_path.display());
+        println!(
+            "ARTIFACT_MANIFEST={}",
+            manifest_path_for(&show_path).display()
+        );
     }
 
     /// P2-9 多根：已存在的输入跟随它真实所在的根，新建产物落主根。

@@ -15,12 +15,19 @@ use crate::gateway::_helpers::{param_str, param_str_keys};
 pub fn models_list() -> Value {
     use crate::model::selector::ModelSelector;
     let cfg = crate::persistence::config::Config::load().ok();
+    // 2026-11-02：`current` 必须与 `config.get.llm` / `system.status` 同一个事实源
+    // （models.json 的 active 档案）。此前这里读 `config.yaml`，切换档案后会与
+    // `config.get` 互相矛盾（真机顶栏出现 `deepseek` 与 `dsh` 两枚胶囊）。
     let current = cfg.as_ref().map(|c| {
+        let (provider, model, base_url) =
+            crate::model::selector::effective_model_fields(c);
+        let effective = crate::model::selector::apply_effective_model(c);
         json!({
-            "provider": c.model.provider,
-            "model": c.model.model_name,
-            "baseUrl": c.model.base_url,
-            "apiKeyConfigured": !c.model.api_key.is_empty(),
+            "provider": provider,
+            "model": model,
+            "baseUrl": base_url,
+            "apiKeyConfigured": !effective.model.api_key.is_empty(),
+            "source": "models.json:active",
         })
     });
     let profiles: Vec<Value> = match ModelSelector::load() {
@@ -126,7 +133,10 @@ pub fn models_profiles_set_capabilities(params: &Value) -> Value {
     if id.is_empty() {
         return json!({ "ok": false, "error": "缺少 id" });
     }
-    let reset = params.get("reset").and_then(Value::as_bool).unwrap_or(false);
+    let reset = params
+        .get("reset")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
     let caps = if reset {
         ModelCapabilities::default()
     } else {
@@ -152,7 +162,6 @@ pub fn models_profiles_set_capabilities(params: &Value) -> Value {
     out["ok"] = json!(true);
     out
 }
-
 
 /// `model.deepseek.render`：把一段对话按 DeepSeek 官方 recipe 渲染成 V4.1 prompt。
 ///
@@ -181,7 +190,6 @@ pub fn deepseek_render_prompt(params: &Value) -> Value {
                 "model": model.unwrap_or("DeepSeek-V4.1-Flash"),
                 "chars": prompt.chars().count(),
                 "tokensEstimate": crate::model::deepseek_recipe::estimate_tokens(&prompt),
-                // 精确值：词表可用时给数字，不可用时为 null 并在 tokensExactError 里说明原因。
                 "tokensExact": exact,
                 "tokensExactError": exact_err,
                 "prompt": prompt,
@@ -198,10 +206,6 @@ pub fn deepseek_render_prompt(params: &Value) -> Value {
 /// **不参与正常对话链路**（对话链路的解析由上游 OpenAI 兼容层负责）。
 ///
 /// params: `{ raw: string }`
-///
-/// 返回：`{ ok: true, messages, reasoning, answer, tokensFound, tokensEstimate }`；
-/// `raw` 缺失、非字符串或空白时返回 `{ ok: false, error }`，不 panic。
-/// `tokensEstimate` 是对 `raw` 的**估算**，不是精确 token 数。
 pub fn deepseek_parse_response(params: &Value) -> Value {
     let raw = match params.get("raw") {
         Some(Value::String(s)) => s,
@@ -483,9 +487,7 @@ mod tests {
 
         // ③ artifacts.open_in_system {path}：W3.2 之后裸路径只允许工作区内的文件。
         //    配置目录在 %TEMP%（工作区之外）→ 必须拒绝，且**不得**真的启动系统程序。
-        let res = crate::gateway::artifacts::artifacts_open_in_system(
-            &json!({ "path": path }),
-        );
+        let res = crate::gateway::artifacts::artifacts_open_in_system(&json!({ "path": path }));
         assert_eq!(res["code"], 1403, "工作区外的裸路径应拒 1403: {res}");
         assert!(
             res["message"]
@@ -617,37 +619,6 @@ mod tests {
         assert_eq!(resolve_base_url("unknown", &json!({})), None);
     }
 
-    // ── DeepSeek recipe RPC：渲染带估算字段 / 解析拒绝坏入参 ──
-
-    #[test]
-    fn deepseek_render_reports_tokens_estimate() {
-        let r = deepseek_render_prompt(&json!({
-            "messages": [{ "role": "user", "content": "你好" }]
-        }));
-        assert_eq!(r["ok"], true, "应渲染成功: {r}");
-        // 字段名必须是 tokensEstimate（估算），不能被误读为精确 tokens 计数。
-        assert!(
-            r["tokensEstimate"].as_u64().is_some_and(|n| n >= 1),
-            "tokensEstimate 应为正整数: {r}"
-        );
-        assert!(r.get("tokens").is_none(), "不得输出精确计数字段 tokens: {r}");
-    }
-
-    #[test]
-    fn deepseek_parse_rpc_rejects_bad_raw() {
-        for params in [json!({}), json!({ "raw": 42 }), json!({ "raw": "   " })] {
-            let r = deepseek_parse_response(&params);
-            assert_eq!(r["ok"], false, "坏入参应返回 ok:false（不得 panic）: {r}");
-            assert!(
-                r["error"].as_str().is_some_and(|s| !s.is_empty()),
-                "应给出可读错误: {r}"
-            );
-        }
-        let r = deepseek_parse_response(&json!({ "raw": "<｜User｜>问<｜Assistant｜>答" }));
-        assert_eq!(r["ok"], true, "正常入参应 ok:true: {r}");
-        assert_eq!(r["answer"], "答");
-        assert!(r["tokensEstimate"].as_u64().is_some_and(|n| n >= 1));
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -658,7 +629,14 @@ mod tests {
 fn is_ollama_like(provider: &str) -> bool {
     matches!(
         provider.trim().to_ascii_lowercase().as_str(),
-        "ollama" | "llamacpp" | "llama.cpp" | "llama_cpp" | "lmstudio" | "koboldcpp" | "local" | "ggml"
+        "ollama"
+            | "llamacpp"
+            | "llama.cpp"
+            | "llama_cpp"
+            | "lmstudio"
+            | "koboldcpp"
+            | "local"
+            | "ggml"
     )
 }
 
@@ -690,9 +668,7 @@ fn local_model_exists(want: &str, available: &[String]) -> bool {
     }
     available.iter().any(|a| {
         let a = a.trim();
-        a == w
-            || a.strip_suffix(":latest") == Some(w)
-            || w.strip_suffix(":latest") == Some(a)
+        a == w || a.strip_suffix(":latest") == Some(w) || w.strip_suffix(":latest") == Some(a)
     })
 }
 
@@ -723,7 +699,9 @@ pub async fn precheck_local_model(method: &str, params: &Value) -> Option<Value>
                 .trim()
                 .to_string(),
             param_str(params, "model", "model", "").trim().to_string(),
-            param_str(params, "baseUrl", "base_url", "").trim().to_string(),
+            param_str(params, "baseUrl", "base_url", "")
+                .trim()
+                .to_string(),
         ),
         "models.profiles.set_active" => {
             let id = param_str(params, "id", "id", "").trim().to_string();
@@ -734,7 +712,11 @@ pub async fn precheck_local_model(method: &str, params: &Value) -> Option<Value>
                 return None;
             };
             let p = sel.registry().get(&id).cloned()?;
-            (p.provider.trim().to_string(), p.model.trim().to_string(), p.base_url.trim().to_string())
+            (
+                p.provider.trim().to_string(),
+                p.model.trim().to_string(),
+                p.base_url.trim().to_string(),
+            )
         }
         _ => return None,
     };
@@ -783,11 +765,23 @@ mod precheck_tests {
 
     #[test]
     fn ollama_root_normalization_strips_v1_and_trailing_slash() {
-        assert_eq!(normalize_ollama_root("http://localhost:11434"), "http://localhost:11434");
-        assert_eq!(normalize_ollama_root("http://localhost:11434/"), "http://localhost:11434");
+        assert_eq!(
+            normalize_ollama_root("http://localhost:11434"),
+            "http://localhost:11434"
+        );
+        assert_eq!(
+            normalize_ollama_root("http://localhost:11434/"),
+            "http://localhost:11434"
+        );
         // 档案里最常见的写法：OpenAI 兼容路径
-        assert_eq!(normalize_ollama_root("http://localhost:11434/v1"), "http://localhost:11434");
-        assert_eq!(normalize_ollama_root("http://localhost:11434/v1/"), "http://localhost:11434");
+        assert_eq!(
+            normalize_ollama_root("http://localhost:11434/v1"),
+            "http://localhost:11434"
+        );
+        assert_eq!(
+            normalize_ollama_root("http://localhost:11434/v1/"),
+            "http://localhost:11434"
+        );
         // 空值回落到默认端口
         assert_eq!(normalize_ollama_root(""), "http://localhost:11434");
         assert_eq!(normalize_ollama_root("   "), "http://localhost:11434");

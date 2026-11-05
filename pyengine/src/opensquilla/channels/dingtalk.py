@@ -56,6 +56,11 @@ log = structlog.get_logger(__name__)
 # Channel-contract constants pinned by the adapter audit.
 CAPABILITY_TIER = "YELLOW-experimental"
 
+# Path-dependent: `send()` replies through `ChatbotHandler.reply_text` (markers
+# arrive literal), while `send_streaming()` pushes a `MarkdownCardInstance` that
+# does render them. Declaring `markdown` would lie about the plain reply path.
+OUTBOUND_TEXT_RENDERING = "mixed"
+
 # DingTalk is a DM/group channel — the permission matrix denies admin-only.
 DM_SAFETY_TIERS: tuple[str, ...] = ("safe", "confirm")
 

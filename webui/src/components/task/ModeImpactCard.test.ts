@@ -40,7 +40,7 @@ describe('ModeImpactCard', () => {
     await nextTick()
 
     // 把 modeKindLabel 改回 `normalizeModeKind(props.modeKind)` 时，这一条立刻报 'bloom'。
-    expect(values(el)[0]).toBe('深度打磨')
+    expect(values(el)[0]).toBe('蜂群')
     expect(el.querySelector('.mode-impact__val')?.getAttribute('title')).toBe('bloom')
     // 路由 / 策略是引擎侧的真实值（不是枚举名），照原样展示，缺值用破折号。
     expect(values(el).slice(1)).toEqual(['bloom_ensemble', 'two-stage'])

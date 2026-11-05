@@ -19,6 +19,7 @@ import {
   reconcileRunningHistoryMessages,
   rehomePromotedSteerRows,
 } from '@/utils/chat/historyMerge'
+import { normalizeTurnOrder } from '@/utils/chat/turnOrder'
 import {
   captureVisibleMessageAnchor,
   restoreMessageAnchor,
@@ -809,7 +810,7 @@ export function useChatHistory(options: UseChatHistoryOptions) {
             ? previousTranscript
             : []
         options.messages.value = mergeHistoryMaintenance(
-          transcript,
+          normalizeTurnOrder(transcript),
           [...previousMaintenance, ...maintenanceMessages],
         )
         if (options.messages.value.length === 0) {
@@ -825,12 +826,12 @@ export function useChatHistory(options: UseChatHistoryOptions) {
       const prependFallbackHeight = prependAnchor ? 0 : prependContainer?.scrollHeight ?? 0
       if (params.prepend) {
         const existing = new Set(previousTranscript.map(messageKey))
-        const transcript = interleaveHistoryModelCallSegments(
+        const transcript = normalizeTurnOrder(interleaveHistoryModelCallSegments(
           rehomePromotedSteerRows([
             ...mapped.filter(msg => !existing.has(messageKey(msg))),
             ...previousTranscript,
           ]),
-        )
+        ))
         options.messages.value = mergeHistoryMaintenance(
           transcript,
           [...previousMaintenance, ...maintenanceMessages],
@@ -843,11 +844,11 @@ export function useChatHistory(options: UseChatHistoryOptions) {
         } else {
           nextMessages = refreshedWindow
         }
-        const transcript = interleaveHistoryModelCallSegments(
+        const transcript = normalizeTurnOrder(interleaveHistoryModelCallSegments(
           rehomePromotedSteerRows(
             reconcileClientTerminalNotices(previousTranscript, nextMessages),
           ),
-        )
+        ))
         options.messages.value = mergeHistoryMaintenance(
           transcript,
           [...previousMaintenance, ...maintenanceMessages],

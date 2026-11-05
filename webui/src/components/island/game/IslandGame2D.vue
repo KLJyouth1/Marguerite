@@ -59,12 +59,12 @@ const sky = computed(() => (props.dayPhase === 'night' ? 'var(--bg-elevated)' : 
   max-height: 70%;
 }
 .island2d__label {
-  font-size: 9px;
+  font-size: var(--fs-2xs);
   fill: var(--text);
 }
 .island2d__note {
   margin: 0;
   color: var(--text-muted);
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
 }
 </style>

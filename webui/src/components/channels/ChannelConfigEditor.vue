@@ -351,7 +351,7 @@ function onCancelReplace(name: string) {
 .cfge__row + .cfge__row { margin-top: var(--sp-4); }
 .cfge :deep(.cfge__rail) { align-items: baseline; display: flex; gap: 6px; min-width: 0; padding-top: 6px; }
 .cfge :deep(.cfge__label) { color: var(--text-dim); font-size: var(--fs-sm); font-weight: 500; overflow-wrap: anywhere; }
-.cfge :deep(.cfge__tick) { color: var(--text); flex: none; font-size: 8px; line-height: 1; }
+.cfge :deep(.cfge__tick) { color: var(--text); flex: none; font-size: var(--fs-2xs); line-height: 1; }
 .cfge :deep(.cfge__control) { display: grid; gap: var(--sp-1); min-width: 0; }
 .cfge :deep(.cfge__value),
 .cfge :deep(.cfge__input) {

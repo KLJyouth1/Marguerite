@@ -96,7 +96,16 @@ async function runOp(item: QueueItem, op: 'start' | 'pause' | 'resume' | 'cancel
   error.value = null
   message.value = null
   try {
-    const data = await rpc.call<{ ok: boolean; error?: string }>(`queue.${op}`, { id: item.id })
+    // 显式方法名（不用模板串）：静态契约扫描必须看得见这四个入口；
+    // 旧写法 `queue.${op}` 让审计把它们误判成「仅测试引用」。
+    const method = op === 'start'
+      ? 'queue.start'
+      : op === 'pause'
+        ? 'queue.pause'
+        : op === 'resume'
+          ? 'queue.resume'
+          : 'queue.cancel'
+    const data = await rpc.call<{ ok: boolean; error?: string }>(method, { id: item.id })
     if (data.ok) {
       const key = op === 'start' ? 'doneStart' : op === 'pause' ? 'donePause' : op === 'resume' ? 'doneResume' : 'doneCancel'
       message.value = t(`settings.taskQueue.${key}`, { title: item.title })

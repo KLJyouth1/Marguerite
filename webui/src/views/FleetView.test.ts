@@ -30,6 +30,7 @@ vi.mock('@/stores/rpc', async () => {
   return { useRpcStore: () => store }
 })
 
+import i18n, { loadLocaleMessages } from '@/i18n'
 import FleetView from '@/views/FleetView.vue'
 
 let app: App<Element> | null = null
@@ -50,9 +51,12 @@ const roles = [
 ]
 
 async function mountView() {
+  await loadLocaleMessages('zh-Hans')
+  i18n.global.locale.value = 'zh-Hans'
   const el = document.createElement('div')
   document.body.appendChild(el)
   app = createApp(FleetView)
+  app.use(i18n)
   app.mount(el)
   await nextTick()
   return el
@@ -62,6 +66,7 @@ afterEach(() => {
   app?.unmount()
   app = null
   document.body.innerHTML = ''
+  i18n.global.locale.value = 'en'
   vi.clearAllMocks()
   h.state.value = 'connecting'
 })

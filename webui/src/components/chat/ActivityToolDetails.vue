@@ -128,7 +128,7 @@ function showRawDetails() {
 .activity-tool-details {
   min-width: 0;
   padding: 0.0625rem 0 0.25rem;
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   line-height: 1.45;
 }
 
@@ -232,7 +232,7 @@ function showRawDetails() {
   color: var(--text-muted);
   cursor: pointer;
   font: inherit;
-  font-size: 0.71875rem;
+  font-size: var(--fs-2xs);
   line-height: 1.45;
   /* This button is the only path to the raw viewer for tools that expose no
      safe inline detail, and it sits where the detail text would be. Without a

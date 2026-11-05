@@ -130,7 +130,7 @@ onUnmounted(clearProgress)
 <style scoped>
 .sandbox-setup-overlay {
   position: fixed;
-  z-index: 1200;
+  z-index: var(--layer-modal);
   inset: 0;
   display: grid;
   place-items: center;
@@ -155,7 +155,7 @@ onUnmounted(clearProgress)
 .sandbox-setup-dialog p {
   margin-top: 0.6rem;
   color: var(--text-muted);
-  font-size: 0.82rem;
+  font-size: var(--fs-xs);
   line-height: 1.55;
 }
 

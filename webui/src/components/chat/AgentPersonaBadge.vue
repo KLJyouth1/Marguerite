@@ -63,7 +63,7 @@ function openAgents() {
   border: 1px solid var(--border, color-mix(in srgb, var(--text) 18%, transparent));
   background: color-mix(in srgb, var(--accent) 12%, transparent);
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   line-height: 1.4;
   cursor: pointer;
 }

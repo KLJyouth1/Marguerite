@@ -1,0 +1,147 @@
+{
+  "schema_version": 1,
+  "scope": {
+    "css_files": 38,
+    "vue_style_files": 311,
+    "rust_files": 656,
+    "pyengine_py_files": 1018
+  },
+  "policy": "baseline only ratchets toward the target; worse measurements are never written",
+  "metrics": [
+    {
+      "id": "spacing_token_coverage_pct",
+      "description": "间距声明使用 --sp-* token 的比例",
+      "direction": "higher",
+      "cap": 70.0,
+      "unit": "%",
+      "first_measured": 35.1,
+      "baseline": 35.1
+    },
+    {
+      "id": "font_size_levels",
+      "description": "6 级 UI + 1 个 42px 展示例外 = 7；逐项断言实际字号集合",
+      "direction": "lower",
+      "cap": 7,
+      "unit": "levels",
+      "first_measured": 49,
+      "baseline": 7
+    },
+    {
+      "id": "sub_11px_font_declarations",
+      "description": "font-size < 11px 的声明数（次要文字下限）",
+      "direction": "lower",
+      "cap": 0,
+      "unit": "decls",
+      "first_measured": 306,
+      "baseline": 0
+    },
+    {
+      "id": "font_unresolved_declarations",
+      "description": "无法静态解析的 font-size 声明数（em/clamp/inherit 等）",
+      "direction": "lower",
+      "cap": null,
+      "unit": "decls",
+      "first_measured": 29,
+      "baseline": 29
+    },
+    {
+      "id": "font_scale_families",
+      "description": "并行的字号 token 体系数（--fs-* / --shell-font-*）",
+      "direction": "lower",
+      "cap": 1,
+      "unit": "families",
+      "first_measured": 2,
+      "baseline": 1
+    },
+    {
+      "id": "undefined_font_token_usages",
+      "description": "引用未定义字号 token 的声明数（靠 fallback 续命）",
+      "direction": "lower",
+      "cap": 0,
+      "unit": "decls",
+      "first_measured": 7,
+      "baseline": 0
+    },
+    {
+      "id": "motion_over_limit",
+      "description": "transition/animation 数值 > 400ms 的声明数",
+      "direction": "lower",
+      "cap": 0,
+      "unit": "decls",
+      "first_measured": 90,
+      "baseline": 0
+    },
+    {
+      "id": "important_count",
+      "description": "!important 出现次数",
+      "direction": "lower",
+      "cap": 0,
+      "unit": "occurrences",
+      "first_measured": 90,
+      "baseline": 86
+    },
+    {
+      "id": "breakpoint_distinct",
+      "description": "硬编码 @media/@container 宽度断点的不同取值数",
+      "direction": "lower",
+      "cap": 4,
+      "unit": "values",
+      "first_measured": 20,
+      "baseline": 4
+    },
+    {
+      "id": "modal_overlay_files",
+      "description": "各自定义 .modal-overlay 的文件数",
+      "direction": "lower",
+      "cap": 1,
+      "unit": "files",
+      "first_measured": 7,
+      "baseline": 1
+    },
+    {
+      "id": "patch_history_comments",
+      "description": "「此前/修复前/旧实现」式补丁考古注释行数",
+      "direction": "lower",
+      "cap": null,
+      "unit": "lines",
+      "first_measured": 600,
+      "baseline": 600
+    },
+    {
+      "id": "rust_non_test_let_discard",
+      "description": "非测试 Rust 路径的 let _ = 计数",
+      "direction": "lower",
+      "cap": null,
+      "unit": "occurrences",
+      "first_measured": 555,
+      "baseline": 555
+    },
+    {
+      "id": "rust_non_test_unwrap",
+      "description": "非测试 Rust 路径的 .unwrap() 计数",
+      "direction": "lower",
+      "cap": null,
+      "unit": "occurrences",
+      "first_measured": 87,
+      "baseline": 79
+    },
+    {
+      "id": "python_silent_catch",
+      "description": "pyengine 生产路径静默 except 块数",
+      "direction": "lower",
+      "cap": null,
+      "unit": "blocks",
+      "first_measured": 573,
+      "baseline": 573
+    },
+    {
+      "id": "gateway_hardcoded_timeout_consts",
+      "description": "gateway/team 内硬编码 TIMEOUT 常量数",
+      "direction": "lower",
+      "cap": null,
+      "unit": "consts",
+      "first_measured": 16,
+      "baseline": 16
+    }
+  ]
+}

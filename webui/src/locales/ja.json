@@ -276,18 +276,88 @@
   },
   "petOverlay": {
     "handleTitle": "ドラッグでペットを移動・ダブルクリックでなでる・右クリックでメニュー",
-    "stageAria": "Marguerite デスクトップペット",
+    "stageAria": "Marguerite デスクトップペットウィンドウ",
     "menuTitle": "ペットメニュー",
     "pet": "なでる",
     "feed": "おやつをあげる",
     "openSettings": "設定パネルを開く",
     "switchSkin": "スキンを切り替え",
-    "hide": "オーバーレイを隠す"
+    "hide": "デスクトップペットウィンドウを隠す"
+  },
+  "taskBall": {
+    "title": "タスクボール",
+    "idle": "実行中のタスクはありません",
+    "running": "{count} 件のタスクを実行中",
+    "newTask": "新しいタスク",
+    "openResult": "結果を見る（{count}）",
+    "aria": "タスクボール：{count} 件実行中",
+    "hide": "ボールを隠す",
+    "notify": {
+      "done": "タスク完了",
+      "failed": "タスク失敗"
+    },
+    "form": {
+      "title": "タイトル",
+      "prompt": "一行の依頼",
+      "submit": "タスクを作成",
+      "failed": "タスクを作成できませんでした"
+    },
+    "conversation": {
+      "title": "会話",
+      "empty": "まだメッセージはありません",
+      "loading": "メッセージを読み込み中…",
+      "failed": "送信に失敗しました：{error}",
+      "approvalNeeded": "タスクは承認待ちです"
+    }
+  },
+  "review": {
+    "title": "コードレビュー",
+    "generate": "レポートを生成",
+    "severity": {
+      "error": "エラー",
+      "warn": "警告",
+      "info": "情報"
+    },
+    "applyFix": "修正を適用",
+    "applied": "適用済み",
+    "skipped": "スキップ",
+    "export": "Markdown を書き出す",
+    "navLabel": "コードレビュー",
+    "subtitle": "このタスクの変更点を、問題と適用可能なパッチとして一覧化します",
+    "loading": "レビュー中…",
+    "empty": "この変更に該当するルールはありません。",
+    "failed": "レビュー操作を完了できませんでした。再試行してください。",
+    "picker": {
+      "label": "タスク",
+      "placeholder": "レビューするタスクを選択",
+      "loading": "タスクを読み込み中…"
+    },
+    "state": {
+      "gatewayTitle": "ゲートウェイ未接続",
+      "gatewayBody": "レビューにはローカルゲートウェイが必要です。接続が切断されています。Marguerite が実行中か確認して再試行するか、設定で接続先を確認してください。",
+      "openSettings": "接続設定を開く",
+      "retry": "再試行",
+      "noChangesTitle": "レビューできる変更がありません",
+      "noChangesBody": "タスクが未選択か、選択したタスクがまだファイルを書き込んでいません。レビューはタスクが実際に変更したファイルのみを読みます。まずファイル変更を完了するか、別のタスクに切り替えてください。",
+      "openTasks": "タスク履歴を開く",
+      "noResultTitle": "レビュー結果を取得できません",
+      "noResultBody": "ゲートウェイは接続されていますが、レビューが使用可能なデータを返しませんでした。まず再試行してください。改善しない場合はエンジン健康ページで診断情報を確認してください。",
+      "openEngine": "エンジン健康を表示",
+      "passedTitle": "レビュー合格",
+      "passedBody": "この変更に該当するルールはありません。"
+    },
+    "noFix": "自動パッチなし",
+    "stat": {
+      "files": "ファイル",
+      "additions": "追加",
+      "deletions": "削除",
+      "issues": "問題"
+    }
   },
   "taskOverlay": {
     "aria": "{count} 件のタスクを実行中",
     "idle": "実行中のタスクはありません",
-    "hint": "クリックでフローティングボールを隠す"
+    "hint": "クリックで会話を開く"
   },
   "quickOpen": {
     "title": "クイックオープン",
@@ -317,7 +387,25 @@
     "openHint": "左のツリーからファイルを開いて編集を開始（マルチタブ）",
     "status": "{lines} 行 · {chars} 文字",
     "readFailed": "読み込みに失敗しました",
-    "saveFailed": "保存に失敗しました"
+    "saveFailed": "保存に失敗しました",
+    "reusePlaceholder": "コンポーネント / token / 関数 / RPC のキーワード",
+    "reuseSearch": "再利用を検索",
+    "reuseRebuild": "カタログを再構築",
+    "reuseStats": "{entries} 件 · {components} コンポーネント · {tokens} token · {functions} 関数 · {rpcs} RPC",
+    "reuseEmpty": "「{query}」の再利用候補は 0 件——新規作成は許可され、検索は記録されます。",
+    "reuseRecorded": "{count} 件ヒット——検索は記録されました。",
+    "reuseRebuilt": "カタログを再構築しました：{entries} 件、{ms} ms。",
+    "reuseUnavailable": "再利用カタログを利用できません：{reason}",
+    "reuseRefs": "参照 {count}",
+    "reuseKind": {
+      "label": "種類で絞り込む",
+      "all": "すべて",
+      "component": "コンポーネント",
+      "token": "Token",
+      "function": "関数",
+      "trait": "Trait",
+      "rpc": "RPC"
+    }
   },
   "games": {
     "title": "内蔵ミニゲーム",
@@ -935,7 +1023,7 @@
     "splash": "ようこそ",
     "chat": "タスク",
     "chat-new": "新規タスク",
-    "sessions": "セッション",
+    "sessions": "タスク履歴",
     "agents": "エージェント",
     "channels": "チャンネル",
     "cron": "スケジュール",
@@ -969,13 +1057,13 @@
     "app-control": "アプリ制御",
     "sandbox": "サンドボックス",
     "device-twin": "デバイスツイン",
-    "pet-overlay": "ペットオーバーレイ",
+    "pet-overlay": "デスクトップペットウィンドウ",
     "groupCountHint": "{group} の項目は {count} 件",
     "groupWork": "ワーク",
     "groupOperate": "運用",
     "groupObserve": "観測",
     "groupSettings": "設定",
-    "groupExtras": "エクストラ",
+    "groupExtras": "実験",
     "control-center": "コントロールセンター",
     "ssh-collab": "SSH コラボ",
     "capabilities-hub": "ケイパビリティハブ",
@@ -990,7 +1078,7 @@
     "title": "ページが見つかりません",
     "body": "このアドレスに対応する Marguerite のページはありません。",
     "goToChat": "チャットへ",
-    "sessions": "セッション"
+    "sessions": "タスク履歴"
   },
   "appStatus": {
     "label": "アプリケーションの状態",
@@ -1103,6 +1191,154 @@
     "modeMatrix": "モード：強度 × 作業様式"
   },
   "settings": {
+    "customProviders": {
+      "title": "カスタムプロバイダー",
+      "description": "任意の OpenAI / Anthropic 互換エンドポイントに接続できます。設定はローカルに保存され、保存直後からモデル選択で利用できます。",
+      "badge": "カスタム",
+      "unsupported": "このゲートウェイはカスタムプロバイダー管理（providers.custom.*）を提供していません。",
+      "add": "カスタムプロバイダーを追加",
+      "loadFailed": "カスタムプロバイダーを読み込めませんでした：{error}",
+      "retry": "再試行",
+      "loading": "カスタムプロバイダーを読み込み中…",
+      "active": "現在のモデル",
+      "disabled": "無効",
+      "modelCount": "{count} モデル",
+      "keyConfigured": "キー保存済み",
+      "keyMissing": "キー未設定",
+      "useAsCurrent": "現在のモデルに設定",
+      "useAsCurrentWithName": "{label} を現在のモデルに設定",
+      "editWithName": "{label} を編集",
+      "toggleWithName": "{label} を有効/無効にする",
+      "deleteWithName": "{label} を削除",
+      "disable": "無効にする",
+      "enable": "有効にする",
+      "empty": "カスタムプロバイダーはまだありません。追加すると互換エンドポイントを利用できます。",
+      "addTitle": "カスタムプロバイダーを追加",
+      "editTitle": "カスタムプロバイダーを編集",
+      "dialogDesc": "Base URL と 1 つ以上のモデル ID は必須です。その他は選択したプロトコルの既定値を使います。",
+      "save": "変更を保存",
+      "saveVerified": "変更を保存（検証済み）",
+      "fields": {
+        "label": "表示名",
+        "protocol": "プロトコル",
+        "baseUrl": "Base URL",
+        "models": "モデル ID",
+        "apiKey": "API キー",
+        "headers": "リクエストヘッダー（任意）",
+        "proxy": "プロキシ（任意）",
+        "timeout": "タイムアウト（秒）",
+        "activate": "保存後に現在のモデルに設定"
+      },
+      "placeholders": {
+        "label": "例：社内ゲートウェイ",
+        "baseUrl": "https://example.com/v1（例）",
+        "models": "gpt-4o-mini\ngpt-4o（複数可）",
+        "keepKey": "空欄のまま現在のキーを保持",
+        "apiKey": "sk-…（キーを貼り付け）",
+        "headers": "X-Org: team-a（例）",
+        "proxy": "http://127.0.0.1:7890（例）"
+      },
+      "protocol": {
+        "openai": "OpenAI 互換",
+        "anthropic": "Anthropic 互換",
+        "custom": "カスタム"
+      },
+      "protocolHint": "OpenAI / Anthropic 互換は標準の /chat/completions または /messages を使用し、カスタムは OpenAI 互換として送信します。",
+      "modelsHint": "複数のモデル ID をカンマ区切りまたは改行で追加できます。各 ID は選択可能なモデルプロファイルになります。",
+      "keyHint": "キーは設定ディレクトリの .env 専用スロットにのみ保存され、custom_providers.json や画面には表示されません。",
+      "headersHint": "ヘッダーは custom_providers.json に平文で保存されます。長期利用のシークレットは置かないでください。",
+      "errors": {
+        "baseUrlRequired": "Base URL は必須です。",
+        "baseUrlInvalid": "Base URL が有効な URL ではありません。",
+        "baseUrlScheme": "Base URL は http:// または https:// で始まる必要があります。",
+        "modelsRequired": "少なくとも 1 つのモデル ID が必要です。",
+        "timeoutRange": "タイムアウトは 5〜600 秒の範囲で指定してください。",
+        "headerFormat": "ヘッダー行は Name: Value の形式で指定してください（{line}）。",
+        "headerName": "ヘッダー名が不正です：{name}。",
+        "headerValue": "ヘッダー {name} に改行を含めることはできません。"
+      },
+      "validation": {
+        "running": "実際のエンドポイントへ検証リクエストを送信中…",
+        "validModels": "接続成功 · {latency} ms · 利用可能なモデル {count} 件 · 一致 {model}",
+        "validChat": "最小チャットリクエストで接続成功 · {latency} ms · 一致 {model}",
+        "failed": "検証に失敗しました：{category}",
+        "httpStatus": "HTTP {status}",
+        "elapsed": "{latency} ms",
+        "cancelled": "検証をキャンセルしました。",
+        "cancel": "検証をキャンセル",
+        "action": "接続を検証"
+      },
+      "category": {
+        "auth_invalid": "認証情報が無効",
+        "timeout": "タイムアウト",
+        "rate_limited_or_quota": "レート制限またはクォータ不足",
+        "model_not_found": "モデルが見つからない",
+        "provider_unreachable": "プロバイダーに到達できない",
+        "refused_by_policy": "ポリシーにより拒否",
+        "unknown": "不明なエラー"
+      },
+      "advice": {
+        "check_api_key": "API キーと権限を確認してください。",
+        "check_quota": "アカウントのクォータまたは請求状況を確認してください。",
+        "check_policy": "このエンドポイントまたはキーはポリシーで遮断されています。プロバイダーに連絡してください。",
+        "check_model": "モデル ID を確認してください。このエンドポイントに存在しない可能性があります。",
+        "check_base_url": "Base URL のパスを確認してください（/v1 が必要かなど）。",
+        "retry_later": "プロバイダーが一時的に利用できません。後で再試行してください。",
+        "check_fields": "リクエスト項目と上記のプロバイダー応答を確認してください。",
+        "check_proxy_or_tls": "ネットワーク、プロキシ、TLS 証明書の設定を確認してください。"
+      },
+      "layer": {
+        "validation": "検証レイヤー",
+        "store": "設定書き込みレイヤー",
+        "profiles": "モデルプロファイル書き込みレイヤー",
+        "activation": "有効化・ホットリロードレイヤー"
+      },
+      "toast": {
+        "saved": "カスタムプロバイダーを保存しました。",
+        "savedVerified": "カスタムプロバイダーを保存し、検証も完了しました。",
+        "savedNotActivated": "保存しましたが、現在のモデルへの設定に失敗しました：{error}",
+        "activated": "{label} を現在のモデルに設定しました。",
+        "activateFailed": "モデルを有効化できませんでした：{error}",
+        "deletePreviewFailed": "削除の影響範囲を取得できませんでした：{error}",
+        "deleted": "{label} を削除しました。",
+        "deleteFailed": "削除に失敗しました：{error}",
+        "disabled": "{label} を無効にしました。",
+        "enabled": "{label} を有効にしました。",
+        "toggleFailed": "状態を変更できませんでした：{error}"
+      },
+      "confirm": {
+        "saveTitle": "検証に合格していません。保存しますか？",
+        "saveBody": "現在の設定は検証に失敗しました（{category}）。保存するとこのプロバイダーが使えない可能性があります。",
+        "saveAnyway": "それでも保存",
+        "deleteTitle": "{label} を削除しますか？",
+        "deleteBody": "プロバイダー、そのモデルプロファイル、.env のキースロットを削除します。",
+        "deleteActiveWarn": "現在のモデルです。削除するとすべてのセッションが内蔵のフォールバックモデルに切り替わります。",
+        "routingWarn": "モデルルーティングからも参照されています：{routes}",
+        "deleteAnyway": "それでも削除",
+        "disableTitle": "{label} を無効にしますか？",
+        "disableBody": "モデルプロファイルはモデル選択から消えます。現在のモデルの場合は内蔵モデルにフォールバックします。",
+        "disableAnyway": "それでも無効化"
+      },
+      "pinnedGroupLabel": "カスタム",
+      "pinnedHint": "複数プロバイダー、プロトコル / ヘッダー / プロキシを設定可能",
+      "searchEmpty": "一致する内蔵プロバイダーはありません。カスタムプロバイダーは常に利用できます：",
+      "clearSearch": "検索をクリア"
+    },
+    "byok": {
+      "aria": "BYOK と現在のモデル",
+      "title": "自分のキー（BYOK）と現在のモデル",
+      "description": "キーはローカル設定にのみ保存され、モデルリクエストは選択したプロバイダーへ直接送られます。Marguerite がモデル枠を販売することはありません。",
+      "currentModel": "現在のモデル",
+      "currentKey": "現在のキー",
+      "sourceSaved": "保存済み API キー",
+      "sourceSavedMasked": "保存済み API キー（{masked}）",
+      "sourceEnv": "環境変数 {envKey}",
+      "sourceMissingEnv": "環境変数 {envKey} が見つかりません",
+      "sourceKeyless": "キー不要（ローカル端点）",
+      "sourceNone": "API キー未設定",
+      "configure": "キーを設定 / 変更",
+      "costNote": "費用はプロバイダーが料金を返した場合のみ表示します。価格表がなければ token のみで金額は —、推測はしません。"
+    },
     "materialSource": {
       "title": "素材ソース",
       "optionWeb": "ネットから",
@@ -1346,6 +1582,51 @@
         "cross_project": "プロジェクト横断記憶"
       }
     },
+    "memoryFloors": {
+      "title": "メモリフロア",
+      "subtitle": "記憶 7 層 + 経験 1 層、合計 8 層",
+      "close": "閉じる",
+      "loading": "読み込み中…",
+      "retry": "再試行",
+      "unsupported": "このカーネルはメモリフロアスイッチに対応していません（memory.layers.switches.get）",
+      "loadFailed": "メモリフロアの読み込みに失敗しました",
+      "triggerTitle": "メモリフロア：{count}/{total} 層オン",
+      "triggerLoading": "メモリフロア：読み込み中",
+      "enabled": "オン",
+      "disabled": "オフ",
+      "floorStateAria": "{name}：{state}",
+      "lockedAria": "{name}：必須層のためオフにできません",
+      "lockedBadge": "必須",
+      "lockedFallback": "この層は会話に必須のコンテキストのため、オフにできません",
+      "openAll": "すべてオン",
+      "closeAll": "すべてオフ",
+      "lockedKept": "必須層はオンのままです",
+      "noSwitchable": "切り替え可能な層がありません",
+      "saved": "保存しました",
+      "savedWith": "保存しました（{note}）",
+      "saveFailed": "保存に失敗しました",
+      "hint": "知覚層は現在のセッション履歴であり、会話を続けるために必須のコンテキストのため、オンに固定されています。その他の層をオフにすると検索もプロンプトへの書き込みも行われず、次回の送信から反映されます。",
+      "floorNames": {
+        "sensory": "知覚層",
+        "short_term": "短期層",
+        "long_term": "長期層",
+        "recall": "想起層",
+        "cross_project": "クロスプロジェクト層",
+        "behavior": "行動層",
+        "tiered": "階層スパース層",
+        "experience": "経験層"
+      },
+      "floorDescriptions": {
+        "sensory": "現在のセッション履歴。必須コンテキストのためオンに固定（オフにすると複数ターンの会話が途切れます）",
+        "short_term": "セッション要約（SQLite 全文検索のヒット）",
+        "long_term": "ベクトル長期プール。意味的類似度で想起",
+        "recall": "ユーザー / フィードバック / 自動 / プロジェクトの 4 種類の永続記憶",
+        "cross_project": "他のプロジェクトで蓄積された類似経験",
+        "behavior": "最近実際に実行された操作（ツール呼び出し台帳）",
+        "tiered": "flyhash 近傍の粗順位 + 精順位（memory.tiered_enabled）",
+        "experience": "落とし穴 / 決定 / パターンの蓄積（自己進化台帳）"
+      }
+    },
     "profile": {
       "title": "プロフィール分析",
       "description": "貼り付けた会話履歴から人物像（役割・語調・専門）を決定的に抽出します。",
@@ -1541,8 +1822,8 @@
       "network": {
         "title": "ネットワーク保護",
         "description": "公開ネットワークは既定で許可し、SSRF とメタデータ保護を維持します。",
-        "blockAll": "すべてのネットワークを遮断",
-        "blockAllDescription": "許可ドメインだけを例外にします。",
+        "blockAll": "一部のネットワークアクセスを遮断（Rust フェーズ1）",
+        "blockAllDescription": "有効にすると、接続済みのモデル、プロバイダー検証、直接 Web、メディア、HEAD の各リクエスト経路を遮断します。ブラウザー/CDP、MCP、Python サイドカー、テレメトリー、更新チェックはまだ対象外で、許可ドメインの例外にも対応していません。",
         "allowDomains": "許可ドメイン",
         "denyDomains": "拒否ドメイン"
       },
@@ -1668,7 +1949,8 @@
         "ai": "AI 設定",
         "preferences": "環境設定",
         "capabilities": "機能",
-        "extensions": "Extensions"
+        "extensions": "Extensions",
+        "destinations": "行き先"
       },
       "plugins": "Plugins",
       "agentPresets": "Agent Presets",
@@ -1679,7 +1961,10 @@
       "communityPlugins": "Community Plugins",
       "graph": "Graph",
       "collabSsh": "Collab & SSH",
-      "doctor": "ドクター"
+      "doctor": "ドクター",
+      "workspace": "ワークスペースとツール",
+      "insights": "実行時インサイト",
+      "library": "スキルと資産"
     },
     "ext": {
       "plugins": {
@@ -1690,14 +1975,14 @@
       },
       "agentPresets": {
         "title": "Agent Presets",
-        "desc": "minimal / standard / code / cordis presets with the Bloom anchoring promotion bridge.",
+        "desc": "4 つのプリセット（ミニマル / 標準 / コード / コルディス）とスウォームアンカリング昇格ブリッジ。",
         "hint": "Agent presets select the tool surface and anchoring behavior per session. Preset switching is a mode-level action, not a config edit.",
         "openAgents": "Open Agents"
       },
       "pluginMarket": {
         "title": "Plugin Market",
         "desc": "DeepSeek Harness plugin market: local manifests and skill market.",
-        "hint": "Market items are served by the gateway market.* RPC (16 DSH manifests + skill market).",
+        "hint": "マーケット項目はゲートウェイの market.* RPC が提供します（サードパーティ製プラグイン 16 件 + スキルマーケット）。",
         "loading": "Loading market…",
         "empty": "No market items available.",
         "unavailable": "Market service unavailable (gateway offline?)."
@@ -1715,15 +2000,16 @@
         "openAppearance": "Open Appearance"
       },
       "pet": {
-        "title": "Pet",
-        "desc": "Whale pet: a movable desktop pet with a settings toggle.",
-        "hint": "The pet floats over the page and can be dragged anywhere; its position is remembered.",
-        "toggleLabel": "Enable desktop pet",
-        "overlayLabel": "デスクトップオーバーレイ（常に最前面）",
-        "overlayHint": "デスクトップ右下に独立した最前面ペットウィンドウを作成します。ドラッグ可、ダブルクリックでなでる。",
-        "overlayUnavailable": "デスクトップオーバーレイはデスクトップ版が必要です。",
+        "title": "ペット",
+        "desc": "クジラのペット：ページ内ペット +「デスクトップペットウィンドウ」スイッチ。",
+        "hint": "ページ内ペットは画面上に浮き、どこへでもドラッグできます。位置は記憶されます。",
+        "toggleLabel": "ページ内ペットを表示",
+        "overlayLabel": "デスクトップペットウィンドウ（常に最前面）",
+        "overlayHint": "デスクトップ右下に独立した最前面の「デスクトップペットウィンドウ」を開きます。ドラッグ可、ダブルクリックでなでる。",
+        "overlayPurpose": "用途：メインウィットウを占有せず、ペットをデスクトップ最前面に置きます。ページ内ペットとは別のスイッチです。",
+        "overlayUnavailable": "「デスクトップペットウィンドウ」はデスクトップ版が必要です。",
         "overlayFailed": "開けませんでした：{error}",
-        "openPreview": "Open pet panel",
+        "openPreview": "ペットページを開く",
         "skinTitle": "スキンを選択"
       },
       "communityPlugins": {
@@ -2018,6 +2304,36 @@
       "loadFailed": "コンテンツソースを読み込めませんでした：{error}",
       "saveFailed": "ソースを保存できませんでした：{code}",
       "never": "なし"
+    },
+    "hub": {
+      "workspace": {
+        "title": "ワークスペースとツール",
+        "desc": "以前サイドバーに並んでいた実行ワークスペースをここに集約。カードは既存のワークスペースを開きます（新しいページはありません）。"
+      },
+      "insights": {
+        "title": "実行時インサイト",
+        "desc": "ログ、エンジン健全性、実行台帳、チーム状態。読み取り専用の証拠で、動作は変わりません。"
+      },
+      "library": {
+        "title": "スキルと資産",
+        "desc": "スキル、自動化、レビュー、ルール、実験的な画面。"
+      },
+      "workspaceTag": "ワークスペース",
+      "packs": {
+        "title": "ケイパビリティパック",
+        "desc": "領域能力（3D・音声・オフィス文書）は会話内の展開パネルで実行され、新しいページは作りません。",
+        "open": "パックを開く"
+      },
+      "groups": {
+        "execution": "実行",
+        "models": "モデルとツール",
+        "evidence": "実行証拠",
+        "system": "システム",
+        "skills": "スキルと自動化",
+        "delivery": "納品とレビュー",
+        "knowledge": "知識とルール",
+        "lab": "実験と娯楽"
+      }
     }
   },
   "errorBoundary": {
@@ -2467,6 +2783,7 @@
       "ensembleEmpty": "候補モデルがまだありません。モデルサービスの設定を保存してルーティング階層を生成するか、候補を手動で追加してください。",
       "ensemblePipeline": "仕組み:候補モデルが並行してドラフトを作成し、集約モデルがドラフトを集約して最終回答を生成します。ツールを呼び出せるのは集約モデルのみです。",
       "ensembleFlowDesc": "複数モデルが並行して下書きし、アグリゲーターが 1 つの回答に統合します。呼び出しは増えます。",
+      "ensembleRuntimeNotice": "選択モードと候補の構成は Python サイドカーが実行します。純 Rust のオフラインモードでは並列スイッチのみ有効です。",
       "legacyDynamicNotice": "この設定は廃止された自動アンサンブルモードを使用しています。カスタム編成に変換すると編集を続けられます。",
       "legacyDynamicMigrate": "カスタム編成に変換",
       "schemeLabel": "アンサンブル方式",
@@ -2778,6 +3095,32 @@
       "rbacBoundaryNote": "ロールベースのアクセス制御は誤操作の防止を目的としており、ゲートウェイ設定やプロセス自体を編集できるローカルの攻撃者からは保護しません。"
     },
     "runtime": {
+      "license": {
+        "title": "商用ライセンス",
+        "desc": "entitlement はプライベートマーケットと組織サービスにだけ適用されます。ローカルエンジン、BYOK、公開プラグインマーケットは制限されません。",
+        "channel": "ビルドチャネル",
+        "tier": "ライセンス階層",
+        "expires": "entitlement の有効期限",
+        "supportCommercial": "商用サポート",
+        "supportNotIntegrated": "未接続",
+        "email": "メールアドレス",
+        "password": "パスワード",
+        "inviteCode": "招待コード",
+        "credentialHint": "パスワードと招待コードのどちらか一方だけを入力してください。",
+        "activate": "ライセンスを有効化",
+        "refresh": "entitlement を更新",
+        "logout": "ローカルライセンスを消去",
+        "requestFailed": "ライセンス操作を完了できませんでした。",
+        "commandNotApplicable": "このライセンスコマンドはこのビルドでは利用できません。",
+        "internalUnrestricted": "内部テスト版・制限なし",
+        "state": {
+          "active": "有効",
+          "offline_grace": "オフライン猶予",
+          "restricted": "制限あり",
+          "internal_unrestricted": "内部テスト版・制限なし",
+          "unavailable": "利用不可"
+        }
+      },
       "title": "ランタイム",
       "desc": "デスクトップアプリがローカルゲートウェイを管理し、そこからこの操作 UI を配信します。",
       "statusStarting": "起動中",
@@ -3327,23 +3670,23 @@
     }
   },
   "sessions": {
-    "title": "セッション",
+    "title": "タスク履歴",
     "subtitle": "タスクを開始したり、実行のブロックを解除したり、中断したところから再開したりできます。",
     "refresh": "更新",
     "refreshing": "更新中…",
-    "loading": "セッションを読み込み中…",
+    "loading": "タスクを読み込み中…",
     "unknownAgent": "不明なエージェント",
     "deletedAgent": "削除済みエージェント · {id}",
     "io": {
       "import": "インポート",
-      "importHint": "エクスポートした JSON ファイルからセッションを復元します。同じ ID の既存セッションは上書きしません。",
-      "importDone": "{n} 件のセッションをインポートしました（{skipped} 件スキップ）",
+      "importHint": "エクスポートした JSON ファイルからタスクを復元します。同じ ID の既存タスクは上書きしません。",
+      "importDone": "{n} 件のタスクをインポートしました（{skipped} 件スキップ）",
       "importFailed": "インポートに失敗しました：{error}",
       "exportAll": "すべてエクスポート",
-      "exportAllHint": "すべてのセッションとメッセージを JSON ファイルに書き出します。",
-      "exportDone": "{n} 件のセッションをエクスポートしました",
+      "exportAllHint": "すべてのタスクとメッセージを JSON ファイルに書き出します。",
+      "exportDone": "{n} 件のタスクをエクスポートしました",
       "exportFailed": "エクスポートに失敗しました：{error}",
-      "exportOne": "このセッションをエクスポート",
+      "exportOne": "このタスクをエクスポート",
       "share": "共有",
       "shareHint": "思考とツール呼び出しを含む Markdown を生成し、コピーしてダウンロードします。",
       "shareCopied": "共有テキストをコピーし、.md ファイルをダウンロードしました",
@@ -3352,31 +3695,32 @@
     },
     "msgCount": "{count} 件",
     "error": {
-      "load": "セッションを読み込めませんでした。"
+      "load": "タスクを読み込めませんでした。"
     },
     "empty": {
-      "title": "セッションはまだありません。",
-      "body": "上で最初のタスクを開始してください。エージェントが作業を引き受けるとここにセッションが表示されます。"
+      "title": "タスクはまだありません。",
+      "body": "上で最初のタスクを開始してください。エージェントが作業を引き受けるとここにタスクが表示されます。"
     },
     "noMatches": {
       "title": "一致なし",
-      "body": "現在のフィルターに一致するセッションはありません。",
+      "body": "現在のフィルターに一致するタスクはありません。",
       "clear": "フィルターをクリア"
     },
     "filter": {
-      "ariaLabel": "セッションをフィルター",
+      "ariaLabel": "タスクをフィルター",
       "all": "すべて",
       "chats": "タスク",
       "automations": "自動化",
       "channels": "チャンネル"
     },
     "search": {
-      "placeholder": "セッションを検索…",
-      "ariaLabel": "セッションを検索"
+      "placeholder": "タスクを検索…",
+      "ariaLabel": "タスクを検索"
     },
     "delete": {
-      "title": "セッションを削除",
-      "body": "セッション「{title}」を削除しますか？この操作は取り消せません。\n\nトランスクリプトはディスクにフラッシュされません。バックアップが必要な場合は先に /reset を実行してください。",
+      "title": "タスクを削除",
+      "body": "タスク「{title}」を削除しますか？この操作は取り消せません。\n\nトランスクリプトはディスクにフラッシュされません。バックアップが必要な場合は先に /reset を実行してください。",
+      "failed": "削除に失敗しました：{error}。タスクは残っています。ゲートウェイのログを確認して再試行してください。",
       "confirm": "削除"
     },
     "status": {
@@ -3518,6 +3862,7 @@
       "noFindings": "検出結果はありません。",
       "recoveryRestart": "リカバリには再起動が必要です",
       "openSettings": "設定を開く",
+      "viewLedgerEntries": "未検証エントリを表示",
       "findingDetails": "詳細",
       "findingFallback": "検出結果 {n}",
       "copyCommand": "コマンドをコピー",
@@ -4534,11 +4879,11 @@
     "copyReportDescription": "現在の接続、設定、実行状態を共有します",
     "copySuccess": "準備状況レポートをコピーしました",
     "copyFailed": "準備状況レポートをコピーできませんでした：{error}",
-    "downloadBundle": "機密情報を除去したサポートバンドルをダウンロード",
-    "downloadBundleDescription": "ログ、設定の要約、診断結果が含まれます",
+    "downloadBundle": "診断パッケージをエクスポート",
+    "downloadBundleDescription": "ログ、設定の要約、診断結果が含まれ、報告に使えます",
     "privacySummary": "会話内容はデフォルトで除外され、既知の認証情報は除去されます",
-    "bundleTitle": "機密情報を除去したサポートバンドルをダウンロード",
-    "bundleSubtitle": "Marguerite サポートと共有するための ZIP ファイルを作成します。",
+    "bundleTitle": "診断パッケージをエクスポート",
+    "bundleSubtitle": "Marguerite サポートと共有するためのマスク済み診断パッケージを作成します。",
     "bundleDefaultIncludes": "デフォルトで含まれるもの",
     "bundleReadiness": "準備状況と診断のスナップショット",
     "bundleConfig": "機密情報を除去した設定の要約",
@@ -4579,7 +4924,8 @@
       "downloadCsv": "CSV をダウンロード",
       "export": "エクスポート",
       "refresh": "更新",
-      "refreshing": "更新中…"
+      "refreshing": "更新中…",
+      "refreshed": "使用状況データを更新しました"
     },
     "summary": {
       "totalTokens": "合計トークン数",
@@ -4763,6 +5109,70 @@
     }
   },
   "chat": {
+    "mediaEdit": {
+      "title": "対話型カット",
+      "toggle": "編集パネルを開閉",
+      "version": "v{n}",
+      "segmentCount": "{n} セグメント",
+      "targetLine": "目標 {target} · 実際 {actual} · {canvas} · {fps}fps",
+      "timelineTitle": "タイムライン",
+      "timelineHint": "セグメントをクリックすると入力欄に引用できます",
+      "segmentRef": "素材 {material} · 本編 {from}–{to}",
+      "segmentSource": "ソース {source} · {from}–{to} · {dur}",
+      "referenceSegment": "このセグメントを引用",
+      "planTitle": "編集プラン",
+      "planHint": "ショット境界で決定的に選段。返信で任意の段を修正できます",
+      "materialN": "素材 {n}",
+      "overlayTitle": "字幕と音楽",
+      "subtitleLabel": "字幕",
+      "subtitleSrt": "ユーザー提供 SRT（画面に焼き込み）",
+      "subtitleNone": "未生成（ローカル ASR なし）",
+      "subtitleNoneChip": "字幕なし",
+      "musicLabel": "音楽",
+      "musicUser": "ユーザー指定の曲",
+      "musicNone": "元音声を変更しない",
+      "musicNoneChip": "音楽なし",
+      "audioLabel": "元音声",
+      "audioKeep": "保持",
+      "audioMute": "ミュート",
+      "renderEvidence": "レンダー証拠",
+      "modeFull": "全体レンダー",
+      "modeSegment": "セグメント再レンダー",
+      "modeReuse": "セグメント再利用 + 結合",
+      "actualRender": "今回の実測",
+      "fullControl": "全体再レンダー（実測）",
+      "saved": "短縮",
+      "savedDetail": "{ms}（{pct}）",
+      "outputDuration": "長さ",
+      "outputSize": "サイズ",
+      "sha": "SHA",
+      "changedSegments": "変更 / 再利用",
+      "changedSegmentsValue": "{changed} 段変更 · {reused} 段再利用",
+      "fullControlFailed": "全体再レンダーの対照が失敗（段階の実測値は有効）：{error}",
+      "preview": "成果物ビューアでプレビュー",
+      "noPreview": "成果物索引が未更新のためプレビューできません",
+      "versionsTitle": "バージョン",
+      "versionsHint": "ロールバックは新しい版を作成し、履歴は保持されます",
+      "rollback": "この版へ戻す",
+      "rollingBack": "戻しています…",
+      "rollbackFailed": "ロールバック失敗：{error}",
+      "materialsTitle": "素材分析",
+      "materialsHint": "ffprobe/ffmpeg の実測。能力がない項目は未検出と表示",
+      "audioPresent": "音声 {n} ストリーム",
+      "audioAbsent": "音声トラックなし",
+      "shotsDetected": "ショット切替 {n} 箇所",
+      "shotsUndetected": "ショット切替は未検出",
+      "shotsUndetectedReason": "ffmpeg のシーン検出が利用不可またはタイムアウト。プランは全区間で作成します。",
+      "speechUndetected": "音声：未検出（ローカル ASR なし）",
+      "actionInitial": "初回カット",
+      "actionRevise": "段階修正",
+      "actionRollback": "ロールバック",
+      "actionUnknown": "編集",
+      "degradation": {
+        "speech_detection": "音声認識は利用不可",
+        "auto_music_match": "自動音楽マッチングは利用不可"
+      }
+    },
     "code": "コード",
     "promptCacheKeepalive": {
       "action": "プロンプトキャッシュの維持",
@@ -4839,12 +5249,32 @@
     "placeholder": "メッセージを送信...",
     "placeholderCompact": "メッセージ...",
     "placeholderLanding": "タスクを割り当てるか、何でも質問してください",
+    "composerAffordance": {
+      "commands": "/ コマンド",
+      "context": "{'@'} コンテキスト",
+      "skills": "スキル",
+      "plugins": "プラグイン"
+    },
     "aiDisclaimer": "AI により生成された内容です。参考情報としてご利用いただき、重要な情報はご確認ください。",
     "usage": {
       "ttft": "初回トークン {ms}（クライアント実測）",
       "sessionTokens": "本セッションのトークン {n}",
       "rounds": "ターン数 {n}",
       "cacheHitRate": "プロバイダーキャッシュ命中 {pct}%"
+    },
+    "turnSummary": {
+      "aria": "このターンのまとめ",
+      "title": "今回",
+      "total": "所要時間",
+      "ttft": "初回出力",
+      "firstTool": "最初のツール",
+      "tools": "ツール",
+      "toolCount": "{n} 回",
+      "tokens": "トークン",
+      "cost": "費用",
+      "costHint": "プロバイダーが料金を返した場合のみ表示します。推測はしません。",
+      "directYes": "直接回答",
+      "directNo": "ツールを使用"
     },
     "artifactEditorAria": "成果物の編集とプレビュー",
     "recoveringGeneration": "未完了の生成を検出しました。復元しています…",
@@ -4902,6 +5332,22 @@
     "retryingSessionDescription": "会話履歴を復元しています…",
     "retryingSessionAction": "再読み込み中…",
     "liveConnecting": "リアルタイム更新を復元しています…",
+    "networkRecovery": {
+      "waiting": "ネットワークが切断されました。復旧を待っています",
+      "waitingDescription": "自動で復旧を待っています。コンテキストは保持されています。このターンはキャンセルできます。",
+      "recovered": "ネットワークが復旧しました。自動で再開しています",
+      "recoveredDescription": "チェックポイントから再開し、完了済みのツール呼び出しは再実行しません。",
+      "interruptedTitle": "前回はステップ {round} で中断されました",
+      "interruptedDescription": "コンテキスト保持済み · 中断理由：{reason}",
+      "continue": "続行",
+      "resuming": "再開しています…",
+      "resumeFailed": "再開に失敗しました。チェックポイントとコンテキストは保持されているため、再試行できます。",
+      "cancel": "このターンをキャンセル",
+      "reason": {
+        "execution_interrupted": "ワークベンチが閉じられたか、実行が中断されました",
+        "network_wait_exhausted": "ネットワーク待機が上限を超えました"
+      }
+    },
     "liveUnavailable": "リアルタイム更新を一時的に利用できません",
     "liveUnavailableDescription": "履歴は引き続き表示できます。送信前に再接続してください。",
     "reconnectLive": "再接続",
@@ -4947,7 +5393,9 @@
         "watch": "注意",
         "advise": "高め",
         "compact": "まもなく圧縮"
-      }
+      },
+      "usedLabel": "今回",
+      "windowLabel": "コンテキスト上限"
     },
     "sessionDeliverables": "セッションの成果物",
     "noDeliverables": "成果物はまだありません。",
@@ -5019,7 +5467,9 @@
       "remoteInvalid": "アドレスは ws:// または wss:// で始まる必要があります",
       "remoteStorageFailed": "ブラウザーストレージが利用できず、リモート設定を保存できません",
       "remoteConnectedHint": "リモートゲートウェイ {host} に接続済み",
-      "remoteHintShort": "別の Marguerite ゲートウェイへ直接接続（VPN 不要）"
+      "remoteHintShort": "別の Marguerite ゲートウェイへ直接接続（VPN 不要）",
+      "locationNotConnected": "未接続",
+      "toggleRunMode": "実行モードを切り替え"
     },
     "activityTechnicalDetails": "技術的な詳細",
     "toolResult": "ツールの結果",
@@ -5059,6 +5509,7 @@
       "loading": "読み込み中…",
       "notConnected": "ゲートウェイにまだ接続されていません。しばらくしてから再試行してください。",
       "loadFailed": "納品レシートを読み込めませんでした",
+      "noReceipt": "このターンでは納品レシートが生成されませんでした。",
       "refresh": "更新",
       "verdict": {
         "passed": "検証済み",
@@ -5136,7 +5587,7 @@
       "ensembleViewTrace": "trace を表示",
       "ensembleToggleTrace": "集約ルートの trace を表示",
       "ensembleTraceTitle": "候補 trace",
-      "bloomInspectorTitle": "Bloom · AI オーケストレーション {strategy}",
+      "bloomInspectorTitle": "スウォーム · AI オーケストレーション {strategy}",
       "ensemblePlanMeta": "ensemble plan · pool {count}",
       "ensembleTelemetryPendingMeta": "ensemble plan · telemetry pending",
       "ensembleFallbackNone": "fallback なし",
@@ -5150,7 +5601,13 @@
       "ensembleQuorumSkippedDetail": "候補のしきい値を満たしたため、この候補の待機を終了しました。",
       "ensembleTracePending": "trace 待機中",
       "ensembleTraceUnavailable": "実行完了後に trace を表示できます",
-      "ensembleDetailUnavailable": "{count} 個の候補 · 詳細は利用できません"
+      "ensembleDetailUnavailable": "{count} 個の候補 · 詳細は利用できません",
+      "swarmBadge": "スウォーム",
+      "swarmRouteLabel": "スウォームルート",
+      "aggregatorLabel": "候補統合（アグリゲーター）",
+      "parallelCandidates": "並列候補 ×{count}",
+      "directRoute": "直接ルーティング（単一候補）",
+      "serialRoute": "直列ルーティング"
     },
     "sources": "ソース",
     "activityLabel": "アクティビティ",
@@ -5349,12 +5806,15 @@
         "blocked": "ブロック中",
         "completed": "完了",
         "cancelled": "キャンセル済み",
-        "superseded": "新しいプランに置き換え済み"
+        "superseded": "新しいプランに置き換え済み",
+        "partial": "一部完了",
+        "failed": "実行失敗"
       },
       "stepStatus": {
         "pending": "未実行",
         "in_progress": "実行中",
         "completed": "完了",
+        "failed": "失敗",
         "blocked": "ブロック中",
         "skipped": "スキップ済み"
       },
@@ -5362,6 +5822,14 @@
       "parallel": "並列サブタスク",
       "replanned": "再計画済み",
       "replanDetail": "観察に基づき {steps} ステップに再分解 · 改訂 {revision}",
+      "resumeTitle": "未完了のタスク",
+      "resumeNotice": "ステップ {step}/{total} から再開します。完了済みステップは再実行されません。",
+      "resumeAction": "このタスクを続行",
+      "resuming": "再開中…",
+      "rollbackAction": "前のプランに戻す",
+      "rollingBack": "戻しています…",
+      "rolledBack": "前のプランに戻しました",
+      "rollbackDetail": "改訂 {from} → {to} · 理由：{reason}",
       "eta": "残り約{eta}",
       "elapsed": "{elapsed} 経過",
       "replannedAhead": "先読みでスキップ",
@@ -5470,16 +5938,17 @@
       "thinking": "ディープシンキング",
       "modeShort": {
         "safe": "セーフ",
-        "full": "フル",
+        "full": "完全アクセス",
         "plan": "プラン",
-        "default": "デフォルト",
-        "off": "オフ",
+        "default": "既定協働",
+        "off": "ルーティングOFF",
         "squilla": "ルーター",
         "ensemble": "アンサンブル",
-        "bloom": "研磨",
+        "bloom": "スウォーム",
         "omni": "オムニ"
       },
-      "runModePolicyBlocked": "現在のゲートウェイポリシーではこの実行モードを許可していません。"
+      "runModePolicyBlocked": "現在のゲートウェイポリシーではこの実行モードを許可していません。",
+      "keyHint": "Enter で送信 · Shift+Enter で改行 · Esc で下書きをクリア"
     },
     "pending": {
       "label": "保留中 {count}/{max}",
@@ -5669,7 +6138,7 @@
       "planningNextStep": "次のステップを計画中",
       "readingContext": "コンテキストを読み込み中",
       "waitingForModel": "モデルを待機中",
-      "waitingSerialHint": "{s}秒待機中 · Agent モードではモデル呼び出しが直列です。Bloom に切り替えると並列になります",
+      "waitingSerialHint": "{s} 秒待機中 · エージェントモードではモデル呼び出しが直列です。スウォームモードに切り替えると並列になります",
       "preparingOutput": "出力を準備中",
       "generatingCandidates": "候補を生成中",
       "synthesizingCandidates": "候補を統合中",
@@ -5741,6 +6210,96 @@
       "revertFailed": "{path} を元に戻せませんでした。",
       "revertFailedWithError": "{path} を元に戻せませんでした: {error}",
       "moreFailures": "他に {n} 件失敗しました。"
+    },
+    "turnChangeset": {
+      "label": "変更",
+      "title": "今回の変更 {n} 件",
+      "titleOne": "今回の変更はありません",
+      "empty": "今回のターンではファイルを変更していません",
+      "unscoped": "ターンの時間枠がないため、変更を帰属できません",
+      "degraded": "このバックエンドは変更台帳を提供していません",
+      "error": "今回の変更一覧を読み込めませんでした",
+      "loading": "今回の変更を読み込み中…",
+      "toggle": "今回の変更一覧を表示または非表示",
+      "source": {
+        "file": "ファイル台帳",
+        "artifact": "成果物台帳",
+        "config": "設定差分"
+      },
+      "version": "v{v}",
+      "artifactNoSnapshot": "成果物台帳は結果のみを記録し、ターン前のスナップショットがないため元に戻せません",
+      "revertOne": "このファイルを元に戻す",
+      "confirmOne": "{path} をターン前の状態に戻しますか？",
+      "op": {
+        "move": "移動",
+        "copy": "コピー",
+        "unknown": "不明"
+      }
+    },
+    "timeline": {
+      "title": "実行タイムライン",
+      "toggle": "実行タイムラインを表示または非表示",
+      "count": "{n} 件のイベント",
+      "empty": "このセッションには表示できる実行記録がありません",
+      "degraded": "このバックエンドは実行タイムラインを提供していません",
+      "loadFailed": "実行タイムラインを読み込めませんでした",
+      "loading": "実行記録を読み込み中…",
+      "zoomIn": "拡大",
+      "zoomOut": "縮小",
+      "fit": "幅に合わせる",
+      "selectHint": "タイムライン上でドラッグして時間範囲を選択",
+      "range": "範囲 {from} – {to}",
+      "scopeView": "この範囲だけ表示",
+      "scopeRevert": "この範囲の変更を元に戻す",
+      "scopeRerun": "失敗ノードを再実行",
+      "clear": "範囲をクリア",
+      "reverting": "元に戻しています…",
+      "backendScoped": "バックエンドで絞り込み: 範囲内 {inScope} / セッション全体 {total}（範囲外 {excluded} 件を除外）",
+      "revertEvidence": "範囲の復元: 候補 {candidates} / セッション全体 {total}（範囲外 {excluded} 件を除外）· 復元 {reverted} · 失敗 {failed}",
+      "revertFailed": "範囲の復元に失敗しました: {error}",
+      "revertUnsupported": "バックエンドは範囲復元をサポートしていません",
+      "rerunUnavailable": "バックエンドはノード単位の再実行をサポートしていません: {reason}",
+      "rerunUnavailableShort": "バックエンドはノード単位の再実行をサポートしていません",
+      "selectionPreview": "範囲内イベントのプレビュー（「この範囲だけ表示」でバックエンドが絞り込みます）",
+      "scopedEvents": "バックエンドが返した範囲内イベント",
+      "allEvents": "最近のイベント",
+      "focusedEvent": "選択したイベント",
+      "showing": "{n} 件を表示",
+      "lane": {
+        "tool": "ツール",
+        "orchestration": "編成",
+        "approval": "承認",
+        "failure": "失敗",
+        "change": "変更",
+        "config": "設定"
+      },
+      "kind": {
+        "tool": "ツール",
+        "orchestration": "ノード",
+        "approval": "承認",
+        "failure": "失敗",
+        "change": "変更",
+        "config": "設定",
+        "artifact": "成果物",
+        "step": "ステップ"
+      },
+      "status": {
+        "running": "実行中",
+        "ok": "完了",
+        "error": "失敗",
+        "pending": "承認待ち",
+        "approved": "承認済み",
+        "denied": "拒否済み",
+        "skipped": "スキップ",
+        "unknown": "不明"
+      },
+      "source": {
+        "sessionMessages": "セッションメッセージ",
+        "turnAttempts": "ターン試行",
+        "fileLedger": "ファイル台帳",
+        "artifactLedger": "成果物台帳",
+        "eventBus": "イベントバス"
+      }
     },
     "turnSuggestions": {
       "region": "次のステップ",
@@ -5866,7 +6425,7 @@
       "levelDeep": "深い",
       "levelMax": "最大",
       "hintOff": "推論チェーンを注入しません。最速かつ最安。",
-      "hintNormal": "日常的な質問向けの軽い推論。",
+      "hintNormal": "日常的な Q&A 向けの軽量推論。ステップ数と時間に上限はなく、今回のトークン予算は入力欄右下の「今回 / コンテキスト上限」で確認できます。",
       "hintDeep": "コードや多段タスク向けの深い推論。",
       "hintMax": "難問や長い検証チェーン向けの最大思考。",
       "routingOn": "自動モデルが有効です。タスクごとにモデルを選び、このレベルが思考の深さを決めます。",
@@ -5886,6 +6445,9 @@
       "toolRunning": "ツールの完了を待機中",
       "approvalPending": "承認待ち",
       "ensemble": "アンサンブル進行中"
+    },
+    "budget": {
+      "usage": "ターン予算：{steps}/{stepLimit} ステップ・残り {remainingSteps}・{tokens}/{tokenLimit} トークン・拡張 {expansions}/{maxExpansions}"
     },
     "emptyLead": "エージェント、サブエージェント、ツール、記憶、知識 — ひとつのオーケストラで、トークンを抑え、より良いコードを。",
     "landingHero": {
@@ -5909,6 +6471,13 @@
       "server": "モデルプロバイダーがサーバーエラーを返しました。後で再試行してください。",
       "timeout": "モデルプロバイダーの応答がタイムアウトしました。再試行してください。",
       "other": "モデルプロバイダーへのリクエストに失敗しました。再試行してください。",
+      "budgetExhausted": "このターンの{kind}予算を使い切りました（{used} / {limit}）。ターンを終了しました。予算を増やすかタスクを絞って再試行してください。",
+      "budgetExhaustedGeneric": "このターンの予算を使い切り、ターンを終了しました。予算を増やすかタスクを絞って再試行してください。",
+      "budgetKindSteps": "ステップ数",
+      "budgetKindToolCalls": "ツール呼び出し回数",
+      "budgetKindTime": "時間",
+      "budgetKindTokens": "トークン",
+      "budgetKindTurn": "ターン",
       "planStepFailed": "計画の「{step}」の手順が失敗しました。ログで詳細を確認するか、計画を修正して再試行してください。",
       "planStepFailedGeneric": "計画のいずれかの手順が失敗しました。ログで詳細を確認するか、計画を修正して再試行してください。",
       "planStepArtifactMissing": "計画の「{step}」の手順が、期待されたファイルを生成しませんでした。ログで詳細を確認するか、計画を修正して再試行してください。",
@@ -5936,7 +6505,8 @@
       "viewLogs": "ログを表示",
       "replan": "計画を修正",
       "openSettings": "設定を開く",
-      "retry": "再試行"
+      "retry": "再試行",
+      "continueTurn": "続行"
     },
     "escalation": {
       "title": "確認が必要です",
@@ -5967,6 +6537,13 @@
       "legacyHint": "ゲートウェイが新しいカバレッジ項目を返していないため、旧サーバーキャッシュヒット率を表示しています。",
       "unavailable": "キャッシュ指標を利用できません"
     },
+    "workEvidence": {
+      "steps": "{count} ステップ実行済み",
+      "failures": "{count} 件失敗",
+      "tools": "{count} 個のツールを実行中",
+      "context": "コンテキスト {count}%",
+      "compacting": "コンテキストを圧縮中"
+    },
     "sideChat": {
       "title": "サイドチャット",
       "subtitle": "メインのタスクを離れずに質問できます。",
@@ -5980,6 +6557,9 @@
     },
     "rightSidebar": {
       "tabs": {
+        "context": "コンテキスト",
+        "files": "ファイル",
+        "evidence": "証拠",
         "tasks": "タスク",
         "subagents": "サブエージェント",
         "artifacts": "成果物",
@@ -5987,6 +6567,10 @@
         "tree": "ツリー"
       },
       "tabsLabel": "右パネルのタブ",
+      "more": "その他",
+      "openWorkbench": "ワークベンチで開く",
+      "workbenchEmpty": "ワークベンチで開ける成果物がありません",
+      "contextEmpty": "このタスクのコンテキスト使用量はまだありません。",
       "addTab": "タブを追加",
       "addTabEmpty": "すべてのタブが開いています",
       "closeTab": "{tab} を閉じる",
@@ -5994,12 +6578,19 @@
       "subagentsLive": "{n} 件実行中",
       "subagentFilter": "{key} のみ表示",
       "subagentFilterEmpty": "このセッションには該当サブエージェントの完了記録がありません。",
-      "runInput": "入力",
-      "runOutput": "出力",
-      "runThinking": "思考",
-      "runSummary": "実行サマリー",
-      "runLive": "ライブ",
-      "tasksEmpty": "メッセージを送信すると、タスクのステップがここに表示されます",
+      "planTasksEmpty": "このセッションには計画タスクがありません",
+      "taskResult": "結果",
+      "taskDependsOn": "依存：{deps}",
+      "taskTokenUsage": "{n} トークン",
+      "taskStatus": {
+        "pending": "待機中",
+        "running": "実行中",
+        "done": "完了",
+        "error": "失敗",
+        "blocked": "上流待ち",
+        "skipped": "スキップ済み",
+        "waiting": "承認待ち"
+      },
       "artifactsDiagnostic": "未読み込みの成果物が {count} 件あります",
       "artifactsEmptyLead": "このセッションではまだ成果物が生成されていません",
       "artifactsEmptySub": "タスクを送信すると、Marguerite がドキュメント・表計算・コードを生成します",
@@ -6167,15 +6758,15 @@
         "title": "対話プロダクションライン",
         "armSwitchLabel": "ラインを待機",
         "armExplain": "待機中は「送信」が通常の1ターンではなくこのラインを発注します",
-        "armOn": "待機中 - 送信でこのラインを発注",
-        "armOff": "待機解除 - 送信は通常の対話ターン",
+        "armOn": "ライン派遣",
+        "armOff": "通常チャット",
         "armRefused": "まだ待機できません：{error}",
         "armButBlocked": "待機中ですが、{count} 件が発注をブロックしています",
         "gate": {
-            "allow": "許可",
-            "confirm": "確認要",
-            "deny": "拒否",
-            "unknown": "ゲート未回答"
+          "allow": "許可",
+          "confirm": "確認要",
+          "deny": "拒否",
+          "unknown": "確認待ち"
         },
         "gateStrictest": "判定は全ステージ中最も厳しい段を採用します - {stages} が決めています。",
         "gateStrictestNoStage": "判定は全ステージ中最も厳しい段を採用します。",
@@ -6191,7 +6782,9 @@
         "goalLabel": "今回の目標",
         "goalMissing": "未入力",
         "goalHintDraft": "入力欄の一文です。産線の狙いを変えるにはこの文を書き換えてください。",
-        "goalHintStored": "前回送信した目標を再利用中です。入力欄に一文書けば置き換わります。"
+        "goalHintStored": "前回送信した目標を再利用中です。入力欄に一文書けば置き換わります。",
+        "armOnTitle": "ライン接続済み：送信はこのラインで派遣されます。クリックで解除。",
+        "armOffTitle": "ライン未接続：送信は通常チャットになります。「ラインを接続」で派遣に切り替わります。"
       },
       "run": {
         "title": "ライン実行の受領書",
@@ -6307,7 +6900,55 @@
         "castLabel": "出演",
         "autonomyLabel": "自律度"
       }
-    }
+    },
+    "roles": {
+      "you": "あなた",
+      "assistant": "アシスタント"
+    },
+    "errorCard": {
+      "deliverySaved": "メッセージは保存済みです。今回は応答がありませんでした。再送は不要です。",
+      "deliveryNotSent": "メッセージは送信されていません。下書きは入力欄に残っています。編集して再送できます。",
+      "deliveryUnknown": "このメッセージが保存されたか確認できません。入力欄が空なら再送しないでください。",
+      "technical": "技術的な詳細",
+      "notProvided": "未提供",
+      "requestId": "リクエスト ID",
+      "model": "モデル",
+      "status": "ステータスコード",
+      "time": "時刻",
+      "raw": "元のエラー",
+      "retryNeedsManualResend": "このターンのリクエスト ID はメモリに残っていません（再読み込みの可能性）。本文を入力欄に戻しました。再送すると新しい記録が追加されます。",
+      "kind": {
+        "provider_unreachable": {
+          "title": "モデルサービスに接続できません",
+          "advice": "ネットワーク、Base URL、提供元の状態を確認して再試行してください。別モデルへの切り替えも有効です。"
+        },
+        "timeout": {
+          "title": "モデルサービスの応答がタイムアウトしました",
+          "advice": "まず一度再試行してください。続く場合は軽量なモデルに切り替えるか、ネットワークを確認してください。"
+        },
+        "rate_limited": {
+          "title": "レート制限またはクォータ不足です",
+          "advice": "少し待って再試行してください。クォータを使い切った場合はモデル変更か追加購入が必要です。"
+        },
+        "auth_invalid": {
+          "title": "モデルサービスが認証を拒否しました",
+          "advice": "API Key が正しく、期限切れでないか確認して保存し、再試行してください。"
+        },
+        "refused": {
+          "title": "モデルサービスにリクエストを拒否されました",
+          "advice": "プロンプトを調整するかリクエストを小さくしてください。別モデルの試行も有効です。"
+        },
+        "unknown": {
+          "title": "このターンは失敗しました",
+          "advice": "まず再試行してください。それでも失敗する場合はログを開き、リクエスト ID をサポートに伝えてください。"
+        }
+      }
+    },
+    "quote": "引用",
+    "shareCopySelected": "選択項目をコピー",
+    "shareExportSelected": "選択項目をエクスポート",
+    "shareRerunSelected": "選択項目を再実行",
+    "shareSelectAssistant": "再実行するにはアシスタントの返信を 1 件以上選択してください"
   },
   "shared": {
     "loading": "読み込み中",
@@ -6342,7 +6983,12 @@
       "groupModels": "モデル",
       "groupTeams": "チーム",
       "groupAgents": "エージェント",
-      "groupModes": "モード"
+      "groupModes": "モード",
+      "actionChatCopyLast": "最後の返信をコピー",
+      "actionChatJumpLatest": "最新へ移動",
+      "actionChatSelectMessages": "メッセージを選択",
+      "actionChatExport": "会話をエクスポート",
+      "actionChatFocusComposer": "入力欄にフォーカス"
     },
     "toast": {
       "dismiss": "通知を閉じる"
@@ -6362,7 +7008,7 @@
       "noMatches": "一致なし",
       "noConversations": "タスクがまだありません。",
       "startChat": "タスクを開始",
-      "linkSessions": "セッション",
+      "linkSessions": "タスク履歴",
       "currentTask": "現在のタスク",
       "untitledTask": "無題のタスク",
       "linkOverview": "概要",
@@ -6438,6 +7084,22 @@
       "newChat": {
         "label": "新規チャット",
         "description": "お好みのエージェントで新しいチャットを開始します。既定では無効です — 有効にしてキーを割り当ててください。"
+      },
+      "toggleDock": {
+        "label": "ドックの切り替え",
+        "description": "下部ドックの表示・展開・非表示を切り替えます。"
+      },
+      "toggleInspector": {
+        "label": "インスペクターの切り替え",
+        "description": "右側のインスペクターパネルを開閉します。"
+      },
+      "toggleBottomPanel": {
+        "label": "ボトムパネルを切り替え",
+        "description": "ドック上の大型パネル（タスクフロー / ターミナル / ログ）を開閉します。"
+      },
+      "toggleTopPanel": {
+        "label": "通知を切り替え",
+        "description": "トップバー下の通知・承認・システム状態のドロップダウンを開閉します。"
       }
     },
     "runTrace": {
@@ -6577,7 +7239,10 @@
     "orchestraAria": "Marguerite 起動中",
     "orchestraTagline": "エージェント・サブエージェント・ツール・記憶・知識 — ひとつのオーケストラとして起動します。",
     "enterWorkspace": "ワークスペースへ",
-    "pressEnter": "または Enter"
+    "pressEnter": "または Enter",
+    "continue": "続行",
+    "skip": "スキップ",
+    "keyHint": "Enter / Esc でスキップ"
   },
   "island": {
     "title": "アイランド・ワークスペース",
@@ -6726,13 +7391,13 @@
       "empty": "成果物はまだありません。ファイルが作成されるとすぐにここに表示されます。"
     },
     "review": {
-    "pending": "要レビュー",
-    "approved": "承認済み",
-    "flagged": "差し戻し済み",
-    "approve": "承認",
-    "flag": "差し戻す",
-    "openArtifact": "成果物を開く",
-    "hint": "レビュー判定は手動で行われローカルに保存されます。現時点ではバックエンドのパイプラインは停止しません。"
+      "pending": "要レビュー",
+      "approved": "承認済み",
+      "flagged": "差し戻し済み",
+      "approve": "承認",
+      "flag": "差し戻す",
+      "openArtifact": "成果物を開く",
+      "hint": "レビュー判定は手動で行われローカルに保存されます。現時点ではバックエンドのパイプラインは停止しません。"
     },
     "runStatus": {
       "idle": "待機",
@@ -6804,7 +7469,7 @@
     "setupNeeded": "設定が必要",
     "setupNeededHint": "ゲートウェイは接続済みですが設定未完了です。モデルプロバイダーを設定してください。",
     "gotoTopbarBadge": "モードは上部バーのバッジから切り替えられます",
-    "bloomParallelOff": "スウォーム並列は現在オフです。Bloom モードに切り替えると有効になります。"
+    "bloomParallelOff": "スウォーム並列は現在オフです。スウォームモードに切り替えると有効になります。"
   },
   "mode": {
     "intensityCollapsed": "「{picked}」は「{applied}」として実行されます：相談・計画の列に強度軸はなく、強度は実行列にのみ適用されます。",
@@ -6834,13 +7499,13 @@
       "plan": "セーフ探索",
       "agent": "日常協働",
       "ensemble": "マルチ候補融合",
-      "bloom": "深掘り研磨",
+      "bloom": "スウォーム",
       "omni-transcend": "全知超越"
     },
     "hint": {
       "plan": "読み取り専用の探索 · 先に計画を出し、承認後に実行",
       "agent": "既定モード · 読み取りは自由、書き込みは確認を求める",
-      "ensemble": "複数候補を並列 · MAX 四段階で融合・選抜",
+      "ensemble": "複数候補を並列 · 四段階融合ディスパッチで選抜",
       "bloom": "宣言的な思考深度と検証回数",
       "omni-transcend": "クロスモーダル統合推論 · 複数ソースの証拠を突き合わせ"
     },
@@ -6859,6 +7524,8 @@
     "title": "デバイス 3D ツイン",
     "teaching": "教育用シミュレーション・実測ではありません",
     "demo": "デモデータ・実デバイス未接続",
+    "connected": "実デバイス接続済み · {count} エンティティ",
+    "error": "デバイス読み取り失敗",
     "viewLabel": "ビュー状態",
     "state": {
       "product": "全体",
@@ -6881,7 +7548,7 @@
   },
   "plugins": {
     "title": "プラグイン",
-    "subtitle": "DSH 由来のマニフェスト、ワークベンチ適応状況、ライブ切替。マニフェストの導入・編集・削除と MCP プロセス管理に対応。",
+    "subtitle": "サードパーティ製プラグインのマニフェスト、ワークベンチ適応状況、ライブ切替。導入・編集・削除と MCP プロセス管理に対応。",
     "searchPlaceholder": "プラグインを検索…",
     "refresh": "更新",
     "createSkill": "スキルを作成",
@@ -6954,7 +7621,12 @@
       "reloadedNotice": "{name} を再読み込みしました"
     },
     "market": {
-      "title": "プラグインマーケット（DSH エコシステム + サードパーティ取り込み）",
+      "title": "プラグインマーケット（サードパーティ製プラグイン + 取り込み）",
+      "privateTitle": "プライベートアセット",
+      "privateDesc": "署名済み entitlement で明示的に許可されたアセットだけを返します。公開プラグインマーケットには影響しません。",
+      "privateDownload": "ダウンロード",
+      "privateEmpty": "現在の entitlement で表示できるプライベートアセットはありません。",
+      "privateRequestFailed": "プライベートアセット要求を完了できませんでした。",
       "auditAll": "一括セキュリティ監査",
       "installAll": "すべてのプラグインをインストール",
       "auditFailed": "監査に失敗しました",
@@ -6980,7 +7652,7 @@
       "importFailed": "取り込みに失敗しました：{error}",
       "exportSuccess": "マニフェスト {name} をエクスポートしました（内容は下のテキストボックスに入ったのでコピーして共有できます）",
       "exportFailed": "エクスポートに失敗しました",
-      "batchResult": "一括インストール：{total} 件中 {ok} 件が成功しました（実行時の登録はゲートウェイの再起動後に反映されます）"
+      "batchResult": "今回インストール {installed} 件 · 既存 {already} 件 · 失敗 {failed} 件"
     },
     "harness": {
       "catalogTitle": "DeepSeek Harness エコシステム（上流リポジトリ {count} 件 · 蒸留設計図、market.harness）",
@@ -7051,7 +7723,7 @@
       "colPlugin": "プラグイン",
       "colVersion": "バージョン",
       "colState": "状態",
-      "colAdaptation": "DSH 適応",
+      "colAdaptation": "サードパーティ製プラグイン適応",
       "colMcp": "MCP プロセス",
       "colAction": "操作",
       "adaptationNone": "マッピングなし",
@@ -7062,7 +7734,7 @@
       "detailLoading": "詳細を読み込み中…",
       "detailFailed": "詳細の読み込みに失敗しました: {error}",
       "detailUnsupported": "このデーモンは plugins.detail を提供していません。アプリを再起動してください。",
-      "adaptationTitle": "DSH 適応状況",
+      "adaptationTitle": "サードパーティ製プラグイン適応状況",
       "adaptationRpc": "ネイティブ RPC",
       "adaptationUi": "対応ページ",
       "metaTitle": "マニフェスト",
@@ -7093,12 +7765,12 @@
       "save": "マニフェストを保存",
       "saving": "保存中…",
       "saved": "{name} を保存しました",
-      "urlPlaceholder": "マニフェスト直リンク（https://…/xxx.plugin.json）",
+      "urlPlaceholder": "インデックスに登録されたアーティファクト URL（登録済みソースのみ）",
       "installUrl": "URL からインストール",
       "urlInstalled": "URL からインストールしました",
       "urlFailed": "URL からのインストールに失敗しました",
       "empty": "現在の条件に一致するプラグインはありません。",
-      "boundary": "有効/無効は registry.json を書き換えて DI を再実行します。宣言式プラグインにネイティブ入口はなく、機能は適応パネルに表示されるネイティブ RPC が提供します。"
+      "boundary": "切替は registry.json を実際に書き換え、依存性注入を再実行します。宣言型プラグインにはネイティブ入口がなく、機能は「サードパーティ製プラグイン適応」に列挙されたネイティブ RPC が提供します。"
     }
   },
   "shell": {
@@ -7119,7 +7791,7 @@
       "reason": {
         "noActiveSession": "アクティブなセッションはありません",
         "signalsIncomplete": "ゲートウェイの信号が未準備です",
-        "noToolCalls": "セッションは開始済み、ツール呼び出しはまだありません",
+        "noToolCalls": "タスク実行中、ツール呼び出しはまだありません",
         "toolsRunning": "実行中のツールグループ：{count}",
         "awaitingConfirmation": "確認待ち：{count} 件"
       },
@@ -7187,6 +7859,17 @@
       "journalNotWal": "WAL 未適用",
       "scopeJsonExits": "JSON/追記の書き込み出口のみ、SQLite トランザクションは対象外",
       "note": "書き込み回数はこのプロセスの起動から累計され、再起動でゼロに戻ります。journal モードとディレクトリ使用量は更新のたびにディスクから読んだリアルタイムの値です。"
+    },
+    "diagnostics": {
+      "title": "配線診断（読み取り専用 RPC のライブ値）",
+      "note": "各値は RPC の実際の応答に基づきます。旧ゲートウェイにメソッドがない場合は、数値を捏造せず「未対応」と表示します。",
+      "unsupported": "未対応",
+      "failed": "読み取り失敗",
+      "timeout": "タイムアウト",
+      "timeoutCount": "{count} 件がタイムアウト",
+      "failedCount": "{count} 件が失敗",
+      "showFailures": "失敗した読み取りを表示（{count}）",
+      "timeoutAfter": "{ms}ms 以内に応答なし"
     },
     "sidecarDegradedTitle": "サイドカーの機能低下",
     "sidecarMissing": "不足している依存関係: {modules}",
@@ -7714,6 +8397,8 @@
       "coverageMerged": "統合 {count}",
       "coveragePlugins": "プラグイン参照 {refs}（解決 {resolved}、未解決 {unresolved}）",
       "coverageUnavailable": "統計を取得できません",
+      "pageTitle": "スキルとチャネル",
+      "pageSubtitle": "スキルは組み合わせ可能なエージェント能力です。チャネルは外部メッセージをタスクに接続します。",
       "tabSkills": "スキル",
       "tabTools": "ツールと MCP",
       "tabProposals": "提案",
@@ -7922,6 +8607,29 @@
     "page": {
       "title": "ツール",
       "subtitle": "エージェントが利用できる組み込みツールと MCP ツールの一覧です。個別スイッチは次のターンから適用されます。",
+      "ledger": {
+        "open": "未検証エントリ",
+        "title": "未検証の副作用エントリ",
+        "hint": "started/unknown は外部検証が必要です。解決するまで同一引数の非冪等書き込みは拒否されます（64KB 超または結末不明の結果は再生不可）。",
+        "empty": "未検証のエントリはありません。",
+        "loadFailed": "台帳の読み込みに失敗しました：{error}",
+        "colKey": "冪等キー",
+        "colTool": "ツール",
+        "colState": "状態",
+        "colAttempts": "試行",
+        "colUpdated": "更新",
+        "colActions": "操作",
+        "resolve": "検証",
+        "reasonPlaceholder": "理由（必須）",
+        "resolutionCompleted": "完了を確認",
+        "resolutionNotStarted": "未開始を確認",
+        "resolutionAbandoned": "放棄",
+        "confirm": "検証を確定",
+        "cancel": "キャンセル",
+        "resolved": "{key} を検証済みにしました",
+        "resolveFailed": "検証に失敗しました：{error}",
+        "close": "閉じる"
+      },
       "refresh": "更新",
       "probeMcp": "MCP ツールを探査",
       "probing": "探査中…",
@@ -7987,6 +8695,953 @@
       "now": "たった今",
       "minutes": "{n} 分",
       "hours": "{n} 時間"
+    }
+  },
+  "miniapp": {
+    "navLabel": "ミニアプリ開発",
+    "title": "ミニアプリスタジオ",
+    "subtitle": "一文の要件から実行可能なミニプログラムを生成（WeChat / 抖音 / Alipay）",
+    "brief": "要件（一文）",
+    "platform": "プラットフォーム",
+    "generate": "生成",
+    "loading": "生成中…",
+    "empty": {
+      "title": "まだプロジェクトがありません",
+      "body": "要件を一文書き、プラットフォームを選んで「生成」を押してください。結果はこのページを離れるまで保持されます。"
+    },
+    "briefRequired": "先に一言の要件を入力してください。",
+    "failed": "生成に失敗しました：{error}。ゲートウェイのログを確認し、要件を調整して再試行してください。",
+    "diagnose": "診断",
+    "fix": "自動修正",
+    "fixed": "修正済み",
+    "diagnosing": "診断中…"
+  },
+  "registry": {
+    "title": "システム登録",
+    "subtitle": "コンプライアンス監査のため HKCU にアプリ ID / バージョン / パスを登録します。HKLM や自動起動には書き込みません。",
+    "status": {
+      "registered": "登録済み",
+      "absent": "未登録"
+    },
+    "action": {
+      "register": "登録を書き込む",
+      "unregister": "登録を削除"
+    },
+    "failed": "操作に失敗しました：現在のユーザーで再試行してください。",
+    "installPath": "インストール先",
+    "version": "バージョン"
+  },
+  "updateFlow": {
+    "preflightTitle": "更新条件を確認中",
+    "preflightBody": "ダウンロード前に、バージョン互換性・ローカルゲートウェイ・実行中タスク・ディスク容量・書き込み権限を確認します。",
+    "blockedTitle": "まだ更新できません",
+    "blockedBody": "以下の各項目を満たす必要があります。未通過の項目を修正してから再試行してください。",
+    "checkVersion": "バージョン互換性",
+    "checkGateway": "ローカルゲートウェイ",
+    "checkTasks": "実行中のタスク",
+    "checkDisk": "ディスク容量",
+    "checkWrite": "書き込み権限",
+    "checkSource": "更新ソース",
+    "checkOther": "その他の確認",
+    "checkOk": "通過",
+    "retryCheck": "再確認",
+    "diskTitle": "ディスク空き容量が不足",
+    "diskBody": "インストーラーと前バージョンのバックアップに必要な空き容量が足りません。ディスクを整理するかインストール先を変更して再試行してください。",
+    "permissionTitle": "インストール先に書き込み権限がない",
+    "permissionBody": "Windows がインストール先への書き込みを拒否しました。管理者として Marguerite を実行するか、書き込み可能なフォルダにインストールして再試行してください。",
+    "tasksTitle": "タスクが実行中です",
+    "tasksBody": "更新はアプリを再起動します。実行中のタスクが完了するか、タスク一覧で停止してから再試行してください。",
+    "versionTitle": "この更新は使用できません",
+    "versionBody": "インストーラーが現在のバージョンまたはアーキテクチャと一致しません。リリースページから適切なインストーラーをダウンロードしてください。",
+    "downloadFailedTitle": "ダウンロードが完了しませんでした",
+    "downloadFailedBody": "インストーラーはダウンロードされず、ディスク上のファイルは変更されていません。ネットワークまたはプロキシを確認して再試行してください。",
+    "integrityTitle": "インストーラーの検証に失敗",
+    "integrityBody": "ダウンロードしたパッケージは署名検証に失敗したため、インストールされていません。削除して再ダウンロードしてください。",
+    "installFailedTitle": "インストールが完了しませんでした",
+    "installFailedBody": "インストーラーが失敗を報告しました。再試行するか、保存済みのインストーラーを手動で実行してください。前バージョンは保持され、ロールバックできます。",
+    "rollbackFailedTitle": "ロールバックできません",
+    "rollbackFailedBody": "使用可能な前バージョンのバックアップが見つかりません。リリースページから前バージョンをダウンロードして手動でインストールしてください。",
+    "readyTitle": "インストーラーをダウンロードして検証済み",
+    "readyBody": "「インストールして再起動」を押すとインストーラーが起動します。インストール中はアプリが閉じ、完了後に自動で開きます。",
+    "installerPathLabel": "インストーラーの場所",
+    "installerSizeLabel": "インストーラーのサイズ",
+    "installNow": "インストールして再起動",
+    "revealInstaller": "フォルダーで表示",
+    "installingTitle": "インストーラーを起動中",
+    "installingBody": "インストール中は Marguerite が閉じます。自動で開かない場合は、次回起動時に「前バージョンに戻す」を使ってください。",
+    "recoveryEyebrow": "前回の更新が未完了",
+    "recoveryTitle": "前回の更新は完了しませんでした",
+    "recoveryBody": "現在は {current} で動作しています。対象バージョン {target} はインストールされませんでした。インストーラーはローカルに保存されています。再試行またはロールバックできます。",
+    "recoveryRetry": "インストールを再試行",
+    "recoveryDismiss": "このバージョンを使い続ける",
+    "rollback": "前バージョンに戻す",
+    "rollingBack": "前バージョンに切り替え中",
+    "rollingBackBody": "前バージョンは数秒後に起動します。このウィンドウは閉じます。",
+    "rollbackUnavailable": "前バージョンのバックアップが見つかりません。リリースページから {version} をダウンロードしてください。",
+    "exportDiagnostics": "診断パッケージをエクスポート",
+    "exporting": "エクスポート中…",
+    "exported": "診断パッケージをエクスポートしました：{path}（{size}）",
+    "exportFailed": "診断パッケージのエクスポートに失敗：{error}",
+    "supportHint": "報告時に診断パッケージを添付してください。推奨チャネル：",
+    "statePreserved": "更新でテーマ・レイアウト・タスク記録はリセットされません。",
+    "retry": "再試行",
+    "logPathLabel": "更新ログ"
+  },
+  "gatewayFailure": {
+    "gatewayNotRunningTitle": "ローカルゲートウェイが起動していません",
+    "gatewayNotRunningBody": "ページは開いていますが、それを提供するローカルゲートウェイが動作していないため接続が拒否されました。「ゲートウェイを再起動」でローカルサービスを再起動します。",
+    "restartGateway": "ゲートウェイを再起動",
+    "restartUnavailable": "ゲートウェイの再起動はデスクトップ版でのみ利用できます。",
+    "restartFailed": "ゲートウェイの再起動に失敗：{error}",
+    "handshakeTimeoutTitle": "ゲートウェイは動作中ですが、ハンドシェイクがタイムアウトしました",
+    "handshakeTimeoutBody": "ゲートウェイのプロセスはありますが、WebSocket が 15 秒以内にハンドシェイクを完了しませんでした。起動中か、プロキシ/ファイアウォールがループバック接続を遮断している可能性があります。「再接続」を試してください。",
+    "reconnect": "再接続",
+    "versionMismatchTitle": "画面とゲートウェイのバージョンが一致しません",
+    "versionMismatchBody": "この画面は {expected}、ゲートウェイは {actual} を報告しています。古いプロセスがポートを保持しているか、更新後に再起動されていない可能性があります。再読み込みで通常は復旧します。",
+    "reload": "画面を再読み込み",
+    "networkUnreachableTitle": "ネットワークに到達できません",
+    "networkUnreachableBody": "ローカルネットワークが利用できないか、プロキシ/ファイアウォールがローカルゲートウェイへの接続を遮断しています。ネットワークを復旧してから再試行してください。",
+    "retry": "再試行",
+    "viewLogs": "ログを見る",
+    "openConnectionSettings": "接続設定",
+    "dismiss": "今回の実行では表示しない",
+    "detail": "技術的な詳細"
+  },
+  "supportChannel": {
+    "lastExport": "前回のエクスポート：{time}",
+    "neverExported": "診断パッケージはまだエクスポートされていません",
+    "submitHint": "推奨チャネル：GitHub Issues（診断パッケージを添付）：{url}",
+    "openIssues": "Issues を開く",
+    "contentUnavailable": "デスクトップ版のエクスポートはログとマスク済み設定概要のみで、会話内容は含まれません。"
+  },
+  "appControl": {
+    "title": "アプリ制御",
+    "subtitle": "本アプリの UI をセマンティックに操作：インタラクティブ要素を列挙 → クリック / 入力 / キー送信 / 読み取り。全ルートをワンクリックで巡回。「Computer Use」（ピクセル単位のマウス・キーボード）や「ブラウザ・コックピット」（外部 CDP）と補完関係にあり、この層は DOM を直接操作するため安定して検証できます。",
+    "refreshInventory": "要素一覧を更新",
+    "copyInventory": "一覧 JSON をコピー",
+    "currentRoute": "現在のルート",
+    "interactiveElements": "インタラクティブ要素",
+    "externalEntry": "外部エントリ",
+    "elementList": "要素一覧",
+    "filterPlaceholder": "名前 / ロール / testid で絞り込む",
+    "col": {
+      "role": "ロール",
+      "name": "名前",
+      "status": "状態",
+      "route": "ルート",
+      "result": "結果",
+      "elements": "要素",
+      "issues": "警告 / エラー",
+      "ms": "時間"
+    },
+    "noName": "（名称なし）",
+    "disabled": "無効",
+    "clickable": "クリック可",
+    "details": "詳細",
+    "click": "クリック",
+    "emptyElements": "一致するインタラクティブ要素がありません（ページがまだ読み込み中の可能性があります。右上の更新をクリックしてください）。",
+    "selectedElement": "選択中の要素",
+    "selector": "セレクター",
+    "position": "位置",
+    "currentValue": "現在の値",
+    "read": "読み取る",
+    "fillPlaceholder": "入力する値",
+    "fill": "入力",
+    "emptySelected": "左の一覧から要素を選択すると、クリック / 読み取り / 入力ができます。",
+    "keys": "キー",
+    "keyPlaceholder": "例 Enter / Escape / k",
+    "send": "送信",
+    "fullScan": "全ルート巡回",
+    "routes": "ルート",
+    "scanning": "巡回中 {done}/{total}",
+    "startScan": "巡回を開始",
+    "scanHint": "判定基準：実際のナビゲーション → レンダリング待ち → 「インタラクティブ要素数 / role=alert の文言 / 未捕捉エラー / console.error」を収集。alert またはエラーがあれば失敗。巡回中は一時的にページを切り替え、終了後に自動でこのページへ戻ります。",
+    "passed": "合格",
+    "failed": "失敗",
+    "duration": "所要時間",
+    "copyScan": "結果 JSON をコピー",
+    "failedRoutes": "失敗ルート（{count}）",
+    "unknownReason": "不明な理由",
+    "pass": "合格",
+    "fail": "失敗",
+    "noScanResults": "巡回結果はまだありません。「巡回を開始」をクリックして各ページを回ってください。",
+    "actionLog": "操作ログ",
+    "clear": "クリア",
+    "noActions": "（操作なし）",
+    "log": {
+      "clickSuccess": "クリック成功：{name}",
+      "clickFailed": "クリック失敗：{error}",
+      "readResult": "読み取り {name} = {value}",
+      "readFailed": "読み取り失敗：{error}",
+      "fillSuccess": "入力成功：{name} = {value}",
+      "fillFailed": "入力失敗：{error}",
+      "keysSent": "キー送信：{combo}",
+      "keysFailed": "キー送信失敗：{error}",
+      "copiedElements": "{count} 個の要素をクリップボードにコピーしました",
+      "copyFailed": "コピー失敗：{error}",
+      "copiedScan": "巡回結果（{count} 件）をクリップボードにコピーしました",
+      "scanAdvice": "まず「失敗ルート」一覧を確認してください：{routes}"
+    },
+    "listSeparator": "、"
+  },
+  "brain": {
+    "title": "🧠 Viky · 共有ブレイン",
+    "subtitle": "デジタル生命体の意識エンジン（PSI · 量子認知 · グローバルワークスペース）——LLM は言語皮質であり、PSI ブレインループが先に動きます。",
+    "phiLabel": "自己存在感 Φ",
+    "dominantMood": "主導感情：{mood}",
+    "circadian": "位相リズム：{phase}",
+    "cycleLearn": "サイクル / 学習：{cycles} 回 · {learned} 件",
+    "causalEdges": "因果推論エッジ：{count}",
+    "emotionsTitle": "8 次元リアルタイム感情",
+    "noSnapshotNote": "エンジンのスナップショットがないため、感情次元は表示しません（50% の既定値で埋めません）。",
+    "dim": {
+      "valence": "快適度",
+      "arousal": "覚醒",
+      "curiosity": "好奇心",
+      "confidence": "自信",
+      "connection": "つながり",
+      "growth": "成長",
+      "certainty": "確信",
+      "existence": "存在感"
+    },
+    "assetsTitle": "共有ブレイン · ローカル知識資産",
+    "assetsNote": "共有ブレイン = 完全ローカルのナレッジベース（kb BM25×ベクトルハイブリッド検索）+ 記憶（感覚/短期/長期の 3 層）+ 関係グラフ + コードインテリジェンス索引。すべてのタスクはまず PSI ブレインループを通り、その後 LLM 言語皮質が出力します——ブレインと実行層は分離されています。",
+    "runCycle": "🔄 PSI サイクルを 1 回実行",
+    "refresh": "🔄 状態を更新",
+    "notice": {
+      "offline": "ゲートウェイ未接続のため、ブレイン状態を読み取れません。",
+      "unsupported": "このデプロイでは brain.status が提供されていません（PSI エンジン未搭載）。",
+      "empty": "brain.status は応答しましたが、エンジンのスナップショットを返しませんでした。",
+      "readFailed": "ブレイン状態の読み取りに失敗：{error}"
+    },
+    "asset": {
+      "knowledgePages": "知識ページ",
+      "graphEntities": "グラフエンティティ",
+      "graphRelations": "グラフ関係",
+      "failed": "{count} 件の資産プローブに失敗（該当セルは非表示、0 として数えないでください）"
+    },
+    "cycle": {
+      "decision": "決定：「{chosen}」",
+      "noResult": "PSI サイクルが結果を返しませんでした。",
+      "failed": "実行に失敗：{error}",
+      "input": "共有ブレインパネルからユーザーが手動でトリガーした思考"
+    }
+  },
+  "changelogPage": {
+    "kicker": "Marguerite · フィールドノート",
+    "title": "変更履歴",
+    "lead": "リリースされた内容を、この誌面の編集口調で——これは操作するページではなく読むページなので、コンソールには決して似合わない大判紙面の扱いができます。",
+    "tag": "テーマエンジン · ロールアウト",
+    "coverage": "3 / 4 ステージ",
+    "entry": {
+      "v03": {
+        "title": "プラグイン可能なテーマエンジン",
+        "body": "ライトとダークは階層化されたトークン契約に移行し、表現力豊かなスキンをルートごとに接続できるようになりました。このページが最初の接続例です——コンソール本体は Instrument システムのままです。"
+      },
+      "v02": {
+        "title": "Instrument リデザイン",
+        "body": "階級を表す半径、機械加工された立体感、単一のアクセントカラーが、画一的で丸すぎる外観を置き換えました——これがテーマ層が一般化する土台です。"
+      }
+    }
+  },
+  "fleet": {
+    "title": "モデル・フリート",
+    "subtitle": "マルチロール並列オーケストレーション — Architect / Builder / Reviewer がツール・記憶・検索と同時に動きます。タスクを一文で入力すると、最適な実行パスを自動推薦します。",
+    "refresh": "更新",
+    "roleMeta": "{provider} · 推論 {reasoning} · 並列 {concurrency}",
+    "activatePrompt": "{role} ロールで実行：",
+    "routeTitle": "タスクルーティング",
+    "routePlaceholder": "タスクを説明してください。AI が最適なロールを推薦します…",
+    "routing": "推薦中…",
+    "recommend": "ロールを推薦",
+    "recommended": "推薦ロール: {role}",
+    "loadFailed": "読み込み失敗: {error}",
+    "routeFailed": "ルーティング失敗: {error}",
+    "probing": "プローブ中…",
+    "probeFailed": "プローブ失敗：{error}",
+    "metaProbed": "{method} · 実測",
+    "metaUnprobed": "{method} · 未プローブ",
+    "cap": {
+      "memory": {
+        "title": "長期記憶",
+        "detail": "セッション横断の記憶と選好を蓄積し、召回範囲を制御できます。",
+        "probed": "{layers} 層 · 到達可能 {reachable}"
+      },
+      "retrieval": {
+        "title": "ハイブリッド検索",
+        "detail": "ベクトル + キーワード + グラフ経路。少ないトークンで高い命中率。kb.search / memory.*.search が担います。",
+        "meta": "独立した実行時プローブ端点なし"
+      },
+      "knowledge": {
+        "title": "ナレッジベース",
+        "detail": "構造化された知識ページと関係エッジを、オフィスとコーディングで共有します。",
+        "probed": "{documents} ページ · {chunks} チャンク",
+        "probedWithEngine": "{documents} ページ · {chunks} チャンク · {engine}"
+      },
+      "tools": {
+        "title": "ツールランタイム",
+        "detail": "オフィス、ターミナル、ブラウザ、サンドボックス — 必要に応じてファンアウトし、コンテキストを消費しません。",
+        "probed": "{enabled} 個利用可能",
+        "disabled": " · {disabled} 個無効"
+      }
+    }
+  },
+  "poker": {
+    "title": "テキサス・ホールデム",
+    "hallSubtitle": "ゲームロビー · Token ベット — 多人数テーブル（あなた + AI 席、Token はゲーム内チップ）",
+    "blinds": "ブラインド {sb}/{bb} · {street} · ポット {pot}",
+    "refresh": "更新",
+    "placeholder": {
+      "roomName": "ルーム名",
+      "smallBlind": "スモールブラインド",
+      "bigBlind": "ビッグブラインド"
+    },
+    "creating": "作成中…",
+    "createRoom": "ルームを作成して開始（1 人 + 2 AI）",
+    "board": "コミュニティカード",
+    "toDeal": "配布待ち",
+    "dealer": "ディーラー",
+    "you": "あなた",
+    "hiddenCard": "？",
+    "folded": "フォールド",
+    "allIn": "オールイン",
+    "acting": "アクション中",
+    "committed": "投入済み {amount}",
+    "lastAction": "直前のアクション：{action}",
+    "won": "{player} が {amount} Token を獲得",
+    "nextHand": "次のハンド",
+    "action": {
+      "fold": "フォールド",
+      "check": "チェック",
+      "call": "コール {amount}",
+      "raiseTo": "レイズ ≥{amount}",
+      "raise": "レイズ",
+      "allIn": "オールイン"
+    },
+    "waiting": "{name} のアクションを待機中…",
+    "street": {
+      "preflop": "プリフロップ",
+      "flop": "フロップ",
+      "turn": "ターン",
+      "river": "リバー",
+      "showdown": "ショーダウン"
+    },
+    "default": {
+      "roomName": "ジャスミン・テーブル",
+      "human": "あなた",
+      "bot1": "モス",
+      "bot2": "星黎"
+    },
+    "seat": "席 {seat}",
+    "createFailed": "作成に失敗"
+  },
+  "splashPage": {
+    "skipAria": "スプラッシュアニメーションをスキップ",
+    "skipLabel": "スキップ SKIP",
+    "tagline": "願い駆動のエージェント・ワークスペース",
+    "inputHint": "✨ 何か話してください…"
+  },
+  "sshCollab": {
+    "title": "企業コラボレーション · SSH",
+    "subtitle": "ホスト台帳 + 接続プローブ（デプロイ/ターミナル SSH ツールチェーンを再利用。パスワードは保存せず鍵パスのみ）",
+    "refresh": "更新",
+    "hostListTitle": "ホスト一覧（collab.ssh.list）",
+    "col": {
+      "name": "名前",
+      "host": "アドレス",
+      "userPort": "ユーザー/ポート",
+      "key": "鍵",
+      "actions": "操作"
+    },
+    "defaultAuth": "（デフォルト認証）",
+    "probe": "プローブ",
+    "delete": "削除",
+    "empty": "SSH ホストが未設定です",
+    "addTitle": "ホストを追加",
+    "placeholder": {
+      "name": "名前",
+      "host": "host（例 10.0.0.2）",
+      "user": "user",
+      "port": "port（22）",
+      "key": "鍵パス（任意）",
+      "selectHost": "ホストを選択",
+      "command": "コマンド（例 uptime / df -h / systemctl status）"
+    },
+    "add": "追加",
+    "execTitle": "リモート実行（collab.ssh.exec）",
+    "run": "実行",
+    "exitCode": "終了コード {code}",
+    "success": "成功",
+    "failure": "失敗",
+    "deleteTitle": "SSH ホストを削除",
+    "deleteBody": "ホスト台帳から「{name}」{where} を削除します。削除されるのはローカル台帳の記録のみで、リモートホスト自体は変更されません。",
+    "deleteWhere": "（{user}{'@'}{host}:{port}）",
+    "confirmExecTitle": "リモート実行の確認",
+    "confirmExecBody": "{where} でコマンドを実行します：\n{command}\nコマンドはリモートホストで直接実行されます。",
+    "execWhere": "{name}（{user}{'@'}{host}:{port}）"
+  },
+  "wallpaper": {
+    "title": "スキンセンター · 壁紙",
+    "subtitle": "Web UI プラグイン壁紙：プリセットグラデーションライブラリ / ローカル画像・動画壁紙（静的 + 動的）/ 没入型テーマプレビュー",
+    "clear": "壁紙をクリア",
+    "immersivePreview": "没入型プレビュー",
+    "presetsTitle": "プリセット壁紙ライブラリ（内蔵 6 種：専用ビジュアル 1 種 + テーマトークングラデーション 5 種）",
+    "inUse": "使用中",
+    "localTitle": "ローカル壁紙ライブラリ（この端末の画像 / 動画を選択）",
+    "localHint": "画像は localStorage で永続化できます（≤ 2MB、更新後も保持）。動画とサイズ超過の画像は現在のセッションのみ有効です（ブラウザのセキュリティ制限、偽の永続化はしません）。",
+    "pickImage": "画像を選択（jpg/png/webp/gif）",
+    "pickVideo": "動画を選択（mp4/webm、動く壁紙）",
+    "immersiveTitle": "没入型テーマ",
+    "immersiveHint": "静的壁紙はページ背景を覆います。没入型プレビューは動く壁紙を全画面で表示します（動画ループ + 静止画ストレッチ）。終了するとワークスペースに戻ります。",
+    "applyBackground": "ページ背景として適用",
+    "veilTitle": "パネルベール（テーマ × 壁紙の可読性）",
+    "veilHint": "値を大きくするとコンテンツパネルが不透明になり本文が安定します。小さくすると壁紙が目立ちます。画像壁紙はサンプリング輝度に応じて下限を自動的に引き上げ、本文コントラストを 4.5:1 以上（WCAG AA）に保ちます。",
+    "veilAria": "パネルベール強度",
+    "veilGuard": "コントラストガードにより {alpha}% に引き上げ",
+    "previewAlt": "壁紙プレビュー",
+    "exitImmersive": "任意の場所をクリックして没入型プレビューを終了",
+    "presets": {
+      "marguerite": "Marguerite · 星夜（専用）",
+      "aurora": "オーロラ · 青橙",
+      "dusk": "夕暮れ · 墨彩",
+      "ink": "水墨 · 青灰",
+      "ember": "残り火 · 暖橙",
+      "night": "夜航 · 深青"
+    },
+    "note": {
+      "presetApplied": "プリセット壁紙を適用しました：{label}",
+      "cleared": "壁紙をクリアしました",
+      "imagePickedPersisted": "選択：{file}（{kb} KB）— 永続化済み、更新後も保持",
+      "imagePickedSession": "選択：{file}（{kb} KB）— 2MB 超のため現在のセッションのみ",
+      "imageApplied": "ローカル画像壁紙を適用しました",
+      "videoPicked": "動画を選択（動く壁紙）：{file}（{kb} KB）— 現在のセッションのみ。没入型プレビューでループ再生します",
+      "videoLoaded": "動く壁紙を読み込みました（動画ループ）",
+      "presetRestored": "前回選択したプリセット壁紙を復元しました：{label}",
+      "imageRestored": "前回セッションのローカル画像壁紙を復元しました"
+    }
+  },
+  "controlCenter": {
+    "title": "コントロールセンター",
+    "subtitle": "実行時モード · 推論仕様 · キャッシュヒット · 能力マトリクス · 4 エンドポイント心拍",
+    "refresh": "更新",
+    "beats": {
+      "title": "4 エンドポイント心拍：オンライン=緑 · オフライン/不明=灰、誠実で偽装なし",
+      "itemTitle": "{label}｜{hint}｜{status}",
+      "online": "オンライン",
+      "offline": "未接続"
+    },
+    "endpoint": {
+      "cli": "ターミナル bin に到達可能",
+      "tui": "ratatui ワークベンチ",
+      "gui": "デスクトップシェル",
+      "web": "このコンソール（Vue3）"
+    },
+    "mode": {
+      "cardTitle": "実行時モード（mode.get / mode.switch）",
+      "current": "現在：{mode}",
+      "risk": "リスク：{risk}",
+      "tools": "ツール許可 {allowed} / 禁止 {denied}"
+    },
+    "loadFailed": "読み込み失敗: {error}",
+    "anchor": {
+      "title": "スウォーム三段アンカリング（mode.stage · {source}）",
+      "source": {
+        "session": "セッション実進行",
+        "spec": "仕様由来",
+        "frontend": "フロントエンド導出"
+      },
+      "badge": {
+        "authoritative": "権威値",
+        "derived": "仕様値",
+        "authoritativeTitle": "バックエンドのセッションアンカリング台帳由来（権威）",
+        "derivedTitle": "バックエンド仕様の導出（実行時ではない）"
+      },
+      "disabled": "無効",
+      "disabledNote": "スウォームアンカリングスイッチ（bloom.anchoring_enabled）がオフのため、三段アンカリングは無効です（計画 / エージェント / 複数候補モードではスウォーム仕様を使いません）。"
+    },
+    "stage": {
+      "anchored": "ツールアンカリング · コールドスタート",
+      "ptc": "特権 · 並列オーケストレーション",
+      "full": "専門家検証 · 収束ループ"
+    },
+    "spec": {
+      "cardTitle": "推論仕様（mode.spec · スウォーム仕様）",
+      "thinkingDepth": "宣言された思考深度",
+      "verificationPasses": "宣言された検証回数",
+      "refineRounds": "実行リファイン回数",
+      "verifyRounds": "実行検証回数",
+      "maxLlmCalls": "実行最大 LLM 呼び出し",
+      "reasoningEffortDeclared": "推論レベル（宣言）",
+      "reasoningEffortActual": "推論レベル（実際）",
+      "temperature": "サンプリング温度",
+      "maxSwarmShards": "スウォームシャード上限",
+      "maxSubExperts": "サブ専門家上限",
+      "snapshot": "スナップショット",
+      "autoRetry": "失敗時の自動再試行",
+      "anchoring": "アンカリング・コールドスタート",
+      "budget": "予算 Token",
+      "maxIterations": "最大イテレーション",
+      "maxFixes": "最大修正",
+      "noBloom": "現在のモードにはスウォーム仕様がありません（計画 / エージェント / 複数候補モードはスウォーム仕様を使いません）。"
+    },
+    "on": "オン",
+    "off": "オフ",
+    "cache": {
+      "cardTitle": "3 層セマンティックキャッシュ（cache.status · 直近 10 サンプルの差分）",
+      "exactOnlyTitle": "ツール呼び出し経路は常に ExactOnly：セマンティックヒットはツールを黙って落とすため、正確性のレッドライン（invariant 8）",
+      "exactOnlyWarning": "注意：セマンティック近似ヒットが有効な可能性があります。確認してください",
+      "t2": "T2 セマンティック {state}",
+      "t2On": "オン",
+      "t2Off": "オフ（既定）",
+      "hitRate": "クライアントヒット率（誠実な計測、偽装なし）",
+      "col": {
+        "tier": "層",
+        "hits": "ヒット",
+        "saved": "節約 Token",
+        "delta": "直近 10 回の差分"
+      },
+      "tier": {
+        "total": "合計キャッシュ",
+        "t0": "T0 完全一致",
+        "t1": "T1 正規化",
+        "t2": "T2 セマンティック"
+      },
+      "waiting": "サンプル待ち（{points} 点で傾向を表示）",
+      "entries": "エントリ {count}",
+      "lookups": "検索 {count}",
+      "misses": "ミス {count}"
+    },
+    "caps": {
+      "cardTitle": "Agent 能力マトリクス（plans.capabilities）",
+      "noQuadrants": "plans.capabilities はまだ quadrants（4 象限）を実装していません。以下は旧 5 セル統計（互換）です。",
+      "total": "総能力",
+      "real": "実際に利用可能",
+      "partial": "一部利用可能",
+      "implemented": "実装済み",
+      "narrative": "ナラティブ",
+      "narrativeNote": "ナラティブ能力 {count} 件：{ids}"
+    },
+    "quad": {
+      "plan": "Plan · 計画",
+      "planSub": "分解 / チェックリスト / 再計画",
+      "execute": "Execute · 実行",
+      "executeSub": "サンドボックス / ターミナル / ブラウザ",
+      "observe": "Observe · 観測",
+      "observeSub": "イベント / ログ / 心拍",
+      "operate": "Operate · 運用",
+      "operateSub": "デプロイ / リリース / SSH"
+    }
+  },
+  "expertCenter": {
+    "title": "エージェント＆専門家センター",
+    "subtitle": "プリセットエージェント / 専門家ライブラリ（業界経験の蒸留）/ モード別スウォーム仕様 — サブエージェントのファンアウト、ツール許可リスト、記憶検索を一つのオーケストレーション面に。",
+    "refresh": "更新",
+    "mainAgent": {
+      "kicker": "メインエージェント · Main Agent",
+      "tools": "ツール {count}",
+      "skills": "スキル {count}",
+      "model": "モデル {model}",
+      "defaultRoute": "既定ルーティング",
+      "disabled": "無効（ペルソナは注入されません）",
+      "enabled": "有効",
+      "startChat": "チャットを開始",
+      "hidePersona": "ペルソナを閉じる",
+      "showPersona": "ペルソナを表示",
+      "manageAgents": "エージェント管理",
+      "loading": "メインエージェントを読み込み中…",
+      "missingTitle": "メインエージェントが見つかりません（id: main）",
+      "missingBody": "ゲートウェイのエージェント一覧に main がありません。既定セッション（agent:main:webchat:*）は引き続き会話できますが、ペルソナは注入されません。「エージェント管理」ページで組み込みエージェントが無効化されていないか、一覧の読み込みに失敗していないか確認してください。",
+      "reload": "再読み込み"
+    },
+    "persona": {
+      "title": "メインエージェント・ペルソナ（system prompt · 読み取り専用）",
+      "empty": "（このエージェントにはペルソナが設定されていません）",
+      "note": "ペルソナは組み込み台帳 agent/personas/senior-dev-engineer.md に由来し、セッションキー agent:main:* でシステムプロンプトに注入されます。組み込みエージェントはここでは編集できません。カスタマイズするには「エージェント管理」で「カスタム」を使い、コピーしてから編集してください。"
+    },
+    "mode": {
+      "title": "モードとスウォーム（mode.spec）",
+      "current": "現在のモード：{mode}",
+      "risk": "リスクレベル {risk}",
+      "allowlist": "ツール許可リスト {allowed} / 拒否リスト {denied}",
+      "shards": "スウォームシャード上限（最大数）{count}",
+      "subExperts": "サブ専門家上限 {count}",
+      "depth": "推論深度 {count}",
+      "verification": "検証回数 {count}",
+      "effort": "思考強度 {effort}",
+      "snapshot": "スナップショット・セーフティネット {state}",
+      "budget": "自律ループ予算 {budget} token / {iterations} ラウンド",
+      "note": "スウォーム数の上限は組み込みモード仕様（bloom.yaml / omni_transcend.yaml）で決まります。エージェント、エージェントチーム、専門家チームはスウォーム / 全知超験モードでこの上限まで並列起動できます。",
+      "missingNote": "モード仕様を取得できません（mode.spec の失敗またはゲートウェイ未準備）——このカードは推測値を一切表示しません。"
+    },
+    "swarm": {
+      "title": "スウォーム制御 · 数量上限設定（mode.swarm.get / set）",
+      "shardsLabel": "スウォームシャード上限（0 = 組み込み既定、ハード上限 {cap}）",
+      "subExpertsLabel": "サブ専門家上限（0 = 組み込み既定、ハード上限 {cap}）",
+      "save": "上限を保存",
+      "reset": "組み込み既定に戻す",
+      "effectiveShards": "有効シャード上限 {count}",
+      "effectiveSubExperts": "有効サブ専門家上限 {count}",
+      "configured": "設定済み {shards} / {subExperts}",
+      "builtinDefault": "組み込み既定",
+      "note": "エージェント / チーム / 専門家はスウォーム起動時にこの上限でファンアウトします（orchestration run_bloom_swarm がリアルタイムに読み取り）。data_dir/swarm_config.json に永続化され、再起動後も保持されます。",
+      "missingNote": "上限を取得できません（mode.swarm.get の失敗またはゲートウェイ未準備）——ここでは推測値を表示せず、「不明」を「組み込み既定 11 / 5」に見せかけることはしません。",
+      "retry": "再試行",
+      "incomplete": "mode.swarm.get の応答が不完全です",
+      "incompleteSet": "mode.swarm.set の応答が不完全です",
+      "resetTitle": "組み込み既定に戻す",
+      "resetBody": "スウォームシャード上限とサブ専門家上限を 0（組み込み既定値）に戻し、直ちに swarm_config.json に保存します。以降のスウォームファンアウト数はこれに従います。",
+      "resetPrimary": "復元して保存",
+      "saveFailedText": "保存に失敗：{reason}。現在表示しているのは前回正常に読み込んだ設定です。ゲートウェイを確認して再試行してください。",
+      "saveToast": "スウォーム上限の保存に失敗：{reason}。ゲートウェイ接続を確認して再試行してください。"
+    },
+    "team": {
+      "title": "チーム / スウォームをワンクリック起動（team.run · 実際の並列 spawn）",
+      "goalPlaceholder": "目標の説明（例：ログイン機能の API 契約を設計し、コードを実装し、単体テストを書く）",
+      "running": "チーム実行中…",
+      "launch": "専門家チームを起動",
+      "note": "自動ロール検出 → 専門家メンバーを並列起動 → リードが統合。API Key 未設定の場合、メンバーは実際に起動しますがモデル呼び出しは失敗します（正直に報告）。スウォーム（二重リード）はスウォーム / 全知超験モードのタスク分析時に自動でファンアウトします。上限は「スウォーム制御」カードを参照。",
+      "strategy": "戦略 {strategy} · メンバー出力 {members} セクション",
+      "error": "チーム実行に失敗"
+    },
+    "background": {
+      "title": "スウォームのバックグラウンド化（team.run.background · long_running 台帳）",
+      "goalPlaceholder": "バックグラウンドスウォームの目標…（taskId を即時返し、実行はブロックしません）",
+      "launch": "バックグラウンドスウォームを起動",
+      "task": "タスク {id}",
+      "status": "状態 {status}",
+      "retries": "再試行 {count}/{max}",
+      "checkpoints": "チェックポイント {count}",
+      "note": "バックグラウンドスウォームは long_running 台帳に登録されます（15 秒心拍 / チェックポイント / 完了状態）。エンジンヘルスページの「タスク実行品質」カードにも表示されます。lead の統合とメンバー出力はチェックポイントに書き込まれます。",
+      "started": "バックグラウンドスウォームを起動しました",
+      "startFailed": "起動に失敗",
+      "pollFailed": "バックグラウンドタスクの状態更新に失敗：{reason}（タスクは実行中で、後で自動的に再試行されます）"
+    },
+    "comp": {
+      "title": "専門家チームの永続コンポジション（team.compositions.*）",
+      "namePlaceholder": "コンポジション名",
+      "goalPlaceholder": "目標の説明",
+      "membersPlaceholder": "メンバー一覧（1 行ごと：ロール：概要）\nアーキテクチャ設計：API 契約\n実装：コアロジック",
+      "save": "コンポジションを保存",
+      "load": "読み込む",
+      "rerun": "バックグラウンドで再実行",
+      "delete": "削除",
+      "empty": "保存済みのコンポジションはありません——上のフォームに入力して保存してください。再実行時はメンバー一覧をチーム構成として目標に注入します（ロール検出に参加）。",
+      "deleteTitle": "チームコンポジションを削除",
+      "deleteBody": "保存済みのチームコンポジション「{name}」を削除します。目標とメンバー一覧も一緒に削除され、この操作は取り消せません。",
+      "retryLoad": "再読み込み",
+      "listFailed": "team.compositions.list が失敗しました",
+      "saveFailed": "team.compositions.save が失敗しました",
+      "removeFailed": "team.compositions.remove が失敗しました",
+      "needName": "保存する前にチームコンポジション名を入力してください。",
+      "saveErrorPrefix": "保存失敗：{reason}",
+      "saveToast": "チームコンポジションの保存に失敗：{reason}。ゲートウェイ接続またはバックエンドログを確認して再試行してください。",
+      "removeErrorPrefix": "削除失敗：{reason}",
+      "removeToast": "チームコンポジション「{name}」の削除に失敗：{reason}。後で再試行するか、バックエンドログを確認してください。"
+    },
+    "behavior": {
+      "title": "ユーザー行動の蒸留 → メインエージェントに適応",
+      "events": "行動イベント {count}",
+      "turns": "会話ターン {count}",
+      "topTools": "ツール Top：",
+      "missing": "行動サマリーを取得できません（memory.behavior.summary の失敗またはゲートウェイ未準備）——0 値の偽装は表示しません。",
+      "profile": "ユーザープロファイル：{role} · {tone}",
+      "expertise": "専門分野：{expertise}",
+      "sources": "{count} 件のコンテキストから",
+      "injected": "メインエージェントに注入済み",
+      "notInjected": "未注入（サンプル不足）",
+      "note": "各会話ターンは record_behavior で記録されます（B3 行動キャプチャ、memory.behavior.summary が集約）。プロファイルはユーザーのプロファイルであり、agent.profile.auto が直近のコンテキストから確定的に抽出します（トークン消費なし）。信頼度が高い場合（ロールが中立でなく、サンプル ≥ {minSources} 件）、1 行のソフトプロンプトをメインエージェントに注入して用語の深さと例を調整します。それ以外は注入しません——推測しない方が誤解を招くより良いからです。",
+      "profileFailedText": "ユーザープロファイルの読み取りに失敗（agent.profile.auto）：{reason}。"
+    },
+    "agents": {
+      "title": "プリセットエージェント（agents.list、組み込みが先）",
+      "builtin": "組み込み",
+      "main": "メインエージェント",
+      "disabled": "無効",
+      "noDescription": "（説明なし）",
+      "defaultModel": "（既定モデルルーティング）",
+      "emptyNote": "ゲートウェイが空のエージェント一覧を返しました——組み込みエージェントは初回起動時に seed_builtins() が data_dir/agents.json に書き込みます。空の場合は台帳が未初期化か読み取り失敗です。「エージェント管理」ページで更新して確認してください。"
+    },
+    "experts": {
+      "title": "専門家グループ / プリセット専門家ライブラリ（experts.list · チャットで {'@'} 参照可能）",
+      "note": "チャット欄に {'@'} を入力すると、下の専門家やプリセットエージェントから選択して参照できます。ここの「チャットで参照」は {'@'}名前 をクリップボードにコピーするので、入力欄に貼り付けてください（参照はメッセージ本文の注記であり、送信ペイロードを書き換えません）。",
+      "cite": "チャットで {'@'} 参照",
+      "expertise": "専門分野：{list}",
+      "skills": "専用スキル：{list}",
+      "playbook": "プレイブック {count} ステップ",
+      "emptyNote": "ゲートウェイが空の専門家ライブラリを返しました（experts.list は正常だがリストが 0）——agent::expertise の組み込み専門家ライブラリが空になっていないか確認してください。上に赤いエラーも表示されている場合は、ゲートウェイが未準備です。"
+    },
+    "eco": {
+      "title": "エージェントチーム / 専門家チーム / スウォーム / サードパーティ・エコシステム",
+      "agents": "エージェントチーム：core/agent/team.rs は Team/Mailbox/依存トポロジを提供済み（実際のコア能力）。チーム編成 UI は段階的に接続中です（正直な状態）。",
+      "swarm": "スウォーム：スウォーム / 全知超験モードには二重リードのスウォームが組み込まれています。上限は上の「モードとスウォーム」カードを参照（max_swarm_shards）。",
+      "parallel": "3 種類の並列調整（エージェント / チーム / 専門家）：dispatch ファンアウト + subagent trellis イベント駆動（core/orchestration は接続済み）。",
+      "thirdParty": "サードパーティの専門家と専門家チーム：market.import でサードパーティのプラグイン一覧をインポート可能。専門家プロファイルは experts.list で表示されます（蒸留プリセット）。"
+    },
+    "cite": {
+      "copied": "「{ref}」をコピーしました——チャット入力欄に貼り付けて参照してください",
+      "manual": "参照表記：「{ref}」——チャット入力欄に貼り付けてください"
+    },
+    "loadFailed": "読み込み失敗: {error}",
+    "listSeparator": "、",
+    "memberSep": "：",
+    "memberListSep": "；",
+    "rerunGoalPrefix": "チーム構成：{roster}。目標：",
+    "rerunGoalOnly": "目標：",
+    "reason": "理由：{reason}。"
+  },
+  "petView": {
+    "subtitle": "（mood 駆動アニメーション）",
+    "overlay": {
+      "unsupportedTitle": "この環境では「デスクトップペットウィンドウ」は利用できません（デスクトップ版が必要）",
+      "hide": "ペットウィンドウを隠す",
+      "show": "ペットウィンドウを表示",
+      "note": "「デスクトップペットウィンドウ」は独立した常時最前面ウィンドウです（タスクバー外、ドラッグ可能、ダブルクリックで撫でる）。ページ内ペットは「設定 → ペット」で個別に切り替えます。",
+      "lastError": " 前回の操作に失敗：{error}",
+      "unknownError": "不明なエラー"
+    },
+    "refresh": "更新",
+    "render": {
+      "aria": "レンダーモードと視点",
+      "modeAria": "レンダーモード",
+      "svg": "2.5D ベクター",
+      "3d": "3D 立体",
+      "3dTitleOk": "真の 3D：正面 / 45° / 真横 / 背面を切り替え可能",
+      "3dTitleUnsupported": "この環境では WebGL を利用できません",
+      "viewsAria": "視点",
+      "autoRotate": "自動回転",
+      "webglHint": "この環境では WebGL を利用できないため、2.5D ベクター描画にフォールバックしました（キャラクターは完全で、3D 視点のみありません）。"
+    },
+    "view": {
+      "front": "正面",
+      "threeQuarter": "側面 45°",
+      "side": "真横",
+      "back": "背面"
+    },
+    "stats": {
+      "energyAffection": "エネルギー {energy}/100 · 好感度 {affection}",
+      "tasks": "✅ タスク {count}",
+      "tools": "🔧 ツール {count}",
+      "observed": "📖 観測 {tokens} tok"
+    },
+    "mind": {
+      "hint": "あなたのストリーミング出力とツール呼び出しをすべて見ています。タスク完了時はお祝いして経験値を獲得し、長く交流がないと丸くなって昼寝します。"
+    },
+    "psi": {
+      "title": "🧠 Viky · PSI 意識エンジン",
+      "meta": "位相リズム：{circadian} · 主導感情：{dominant}",
+      "loading": "エンジン状態を読み込み中…",
+      "dim": {
+        "valence": "快適度",
+        "arousal": "覚醒",
+        "curiosity": "好奇心",
+        "confidence": "自信",
+        "connection": "つながり",
+        "growth": "成長",
+        "certainty": "確信",
+        "existence": "存在感"
+      },
+      "hint": "ペットは Viky の具現化レイヤーです。8 次元の感情がリアルタイムで表情を駆動し、実際のエンジン状態のみを読み取ります。",
+      "off": "PSI 意識エンジン（brain.status）が未接続のため、ペットはローカル感情にフォールバックします。"
+    },
+    "actions": {
+      "pet": "なでる",
+      "feed": "おやつをあげる"
+    },
+    "hint": "エネルギーは 10 秒ごとに 1 自然減少し、20 未満でぼんやり状態になります。交流でエネルギーが回復し、好感度が上がります。",
+    "skins": {
+      "title": "スキンを選択"
+    },
+    "skin": {
+      "cat": {
+        "name": "茶トラの見習い",
+        "desc": "三毛猫 · 定番のかわいいモデル"
+      },
+      "blue": {
+        "name": "デイジーの精霊",
+        "desc": "デイジーの精霊 · 花嫁の少女"
+      },
+      "pink": {
+        "name": "桜の精霊",
+        "desc": "桜の精霊 · 花びらの姫"
+      },
+      "purple": {
+        "name": "ラベンダーの精霊",
+        "desc": "ラベンダーの精霊 · 紫霧の少女"
+      },
+      "green": {
+        "name": "四つ葉の精霊",
+        "desc": "四つ葉の精霊 · 幸運の少女"
+      },
+      "generic": "{kind} スキン",
+      "princess": {
+        "name": "マルグリット姫 · 星夜",
+        "desc": "銀紫の長髪 · デイジーの花冠 · アクアマリン · 星夜のきらめき"
+      }
+    },
+    "mood": {
+      "normal": "目を細めて日向ぼっこ",
+      "happy": "嬉しそうに尾を振る",
+      "sleepy": "丸くなって寝る",
+      "working": "集中パトロール",
+      "excited": "ぴょんぴょん跳ねる",
+      "sad": "しょんぼり",
+      "celebrate": "お祝い！",
+      "thinking": "頬杖をついて考える",
+      "laughing": "笑っている",
+      "attentive": "じっと見ている",
+      "curious": "好奇心いっぱいに見回す",
+      "alert": "耳を立てる"
+    },
+    "error": {
+      "contractGuard": "[契約ガード] pet.list のスキン数 {actual} ≠ 期待値 {expected}。カタログは表示し、ドリフトを記録しました。",
+      "skinLoad": "スキンカタログの読み込みに失敗（オフライン代替を使用中）：{error}",
+      "setSkin": "スキンの切り替えに失敗",
+      "action": "アクション {action} に失敗",
+      "renderFallback": "3D canvas の異常により 2.5D ベクターに戻しました：{reason}",
+      "renderInit": "3D レンダリングの初期化に失敗し、2.5D ベクターに戻しました：{error}"
+    }
+  },
+  "events": {
+    "desktopActionDone": "デスクトップ操作が完了しました：{action}",
+    "reviewDone": "コードレビューが完了しました：{count} 件の問題"
+  },
+  "packs": {
+    "panel": {
+      "title": "ケイパビリティパック",
+      "subtitle": "意図から選択し、セッション単位で固定。結果は会話内に表示されます。",
+      "listLabel": "パック一覧",
+      "actionsLabel": "アクション",
+      "why": "このパックを選んだ理由",
+      "kept": "前のターンの選択を維持",
+      "previous": "置換元：{pack}",
+      "confidence": "信頼度：{value}%",
+      "run": "実行",
+      "running": "実行中…",
+      "failed": "実行に失敗",
+      "degraded": "縮退運転：{reason}",
+      "declaredHint": "宣言のみ — 未接続の項目は以下。",
+      "playAudio": "音声を再生",
+      "audioFailed": "音声データを読み込めませんでした。"
+    },
+    "status": {
+      "wired": "接続済み",
+      "declared": "宣言のみ"
+    },
+    "reason": {
+      "session-start": "セッション開始時に選択",
+      "intent-change": "タスク種別が変化",
+      "manual": "手動で選択",
+      "settings-entry": "設定から開いた"
+    },
+    "field": {
+      "source": "元ファイル（ワークスペースパス）",
+      "format": "形式",
+      "prompt": "プロンプト",
+      "size": "サイズ"
+    },
+    "threeD": {
+      "name": "3D とガウシアンスプラット",
+      "desc": "3D アセットの生成・閲覧・書き出し。ローカルエンジンが無い場合はパラメータと計画、外部ツールブリッジのみを返し、レンダリングを装いません。",
+      "action": {
+        "plan": "パラメータと計画",
+        "export": "書き出し"
+      },
+      "field": {
+        "targetFaces": "目標面数",
+        "format": "書き出し形式",
+        "engine": "エンジン"
+      },
+      "degraded": "ローカル 3D／スプラットエンジンが無いため、パラメータ・計画・外部ブリッジのみを返しました。"
+    },
+    "audio": {
+      "name": "音声の編集と生成",
+      "desc": "ffmpeg で分割・結合・ノイズ除去、ローカル SAPI で音声合成。実ファイルを生成し、会話内で再生できます。",
+      "action": {
+        "trim": "分割",
+        "concat": "結合",
+        "denoise": "ノイズ除去",
+        "generate": "生成"
+      },
+      "field": {
+        "sources": "元ファイル（カンマ区切り）",
+        "start": "開始（秒）",
+        "duration": "長さ（秒）",
+        "text": "読み上げるテキスト"
+      },
+      "degraded": "ffmpeg（またはローカル音声バックエンド）が利用できません。"
+    },
+    "office": {
+      "name": "PPT と Excel",
+      "desc": "アウトラインや表から実際の .pptx/.xlsx を生成し、会話内でプレビューします。",
+      "action": {
+        "pptx": "スライド",
+        "xlsx": "表"
+      },
+      "field": {
+        "content": "内容（アウトライン／行）",
+        "title": "タイトル"
+      },
+      "degraded": "python-pptx / openpyxl が利用できません。"
+    },
+    "image": {
+      "name": "画像デザイン",
+      "desc": "ポスター、ロゴ、カバー。画像プロバイダ経路が接続されるまで宣言のみ。",
+      "action": {
+        "design": "デザイン"
+      },
+      "degraded": "画像生成プロバイダが未接続です。",
+      "blocker": {
+        "provider": "モデルプロファイルに画像出力の宣言が必要。",
+        "executor": "packs.execute に画像分岐がありません。"
+      }
+    },
+    "database": {
+      "name": "データベース設計",
+      "desc": "Schema/DDL/ER 設計。実 DB コネクタが接続されるまで宣言のみ。",
+      "action": {
+        "schema": "Schema"
+      },
+      "field": {
+        "engine": "エンジン",
+        "content": "要件"
+      },
+      "degraded": "データベースコネクタが未接続です。",
+      "blocker": {
+        "driver": "postgres/mysql/sqlite の実ドライバが未接続。",
+        "rollback": "マイグレーションのロールバックと影 DB 検証が無い。"
+      }
+    },
+    "backend": {
+      "name": "バックエンド開発",
+      "desc": "サービスの足場とエンドポイント。宣言のみ。",
+      "action": {
+        "scaffold": "足場生成"
+      },
+      "field": {
+        "stack": "技術スタック",
+        "content": "要件"
+      },
+      "degraded": "バックエンドのテンプレートが未接続です。",
+      "blocker": {
+        "template": "オフラインでビルドできるテンプレート集が無い。",
+        "recovery": "ポート競合／依存取得失敗の復旧が無い。"
+      }
+    },
+    "frontend": {
+      "name": "フロントエンド開発",
+      "desc": "ページとコンポーネント。宣言のみ。",
+      "action": {
+        "page": "ページ"
+      },
+      "field": {
+        "framework": "フレームワーク",
+        "content": "要件"
+      },
+      "degraded": "フロントエンドのテンプレートが未接続です。",
+      "blocker": {
+        "template": "足場テンプレートと依存キャッシュが無い。",
+        "visual": "視覚検収（スクリーンショット基準）が未接続。"
+      }
     }
   }
 }

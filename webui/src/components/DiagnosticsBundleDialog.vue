@@ -1,16 +1,14 @@
 <template>
-  <Teleport to="body">
-    <Transition name="modal">
-      <div v-if="open" class="modal-overlay" @click="!busy && emit('close')">
-        <section
-          ref="modalRef"
-          class="modal"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="diagnostics-bundle-title"
-          aria-describedby="diagnostics-bundle-description"
-          @click.stop
-        >
+  <ModalShell :open="open" layer="modal-top" padded @overlay="!busy && emit('close')">
+    <section
+      ref="modalRef"
+      class="modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="diagnostics-bundle-title"
+      aria-describedby="diagnostics-bundle-description"
+      @click.stop
+    >
           <header class="modal__header">
             <span class="modal__title-icon" aria-hidden="true">
               <Icon name="download" :size="19" />
@@ -56,13 +54,16 @@
               </span>
             </div>
 
-            <label class="bundle-dialog__option">
+            <label v-if="supportsContent" class="bundle-dialog__option">
               <input v-model="includeContent" type="checkbox" :disabled="busy" />
               <span>
                 <strong>{{ t('monitorSupport.bundleIncludeContentTitle') }}</strong>
                 <small>{{ t('monitorSupport.bundleIncludeContentBody') }}</small>
               </span>
             </label>
+            <p v-else class="bundle-dialog__desktop-scope" role="note">
+              {{ t('supportChannel.contentUnavailable') }}
+            </p>
 
             <div class="bundle-dialog__privacy" role="note">
               <Icon name="shield" :size="17" aria-hidden="true" />
@@ -82,20 +83,24 @@
               {{ t('monitorSupport.bundleConfirm') }}
             </button>
           </footer>
-        </section>
-      </div>
-    </Transition>
-  </Teleport>
+    </section>
+  </ModalShell>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
+import ModalShell from '@/components/ModalShell.vue'
 import { useDialogA11y } from '@/composables/useDialogA11y'
 
-const props = withDefaults(defineProps<{ open: boolean; busy?: boolean }>(), {
+const props = withDefaults(defineProps<{
+  open: boolean
+  busy?: boolean
+  supportsContent?: boolean
+}>(), {
   busy: false,
+  supportsContent: true,
 })
 const emit = defineEmits<{
   (event: 'close'): void
@@ -120,20 +125,6 @@ useDialogA11y(modalRef, isOpen, () => emit('close'), { initialFocus: cancelBtn }
 </script>
 
 <style scoped>
-.modal-overlay {
-  align-items: center;
-  background: var(--scrim);
-  bottom: 0;
-  display: flex;
-  justify-content: center;
-  left: 0;
-  padding: var(--sp-4);
-  position: fixed;
-  right: 0;
-  top: 0;
-  z-index: 1109; /* Layer: modal-dialog */
-}
-
 .modal {
   background: var(--bg-surface);
   border: 1px solid var(--border);
@@ -279,6 +270,16 @@ useDialogA11y(modalRef, isOpen, () => emit('close'), { initialFocus: cancelBtn }
   padding: var(--sp-3);
 }
 
+.bundle-dialog__desktop-scope {
+  border: 1px dashed color-mix(in srgb, var(--border) 70%, transparent);
+  border-radius: var(--radius-md);
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  margin: 0;
+  padding: var(--sp-3);
+}
+
 .bundle-dialog__option input {
   margin-top: 2px;
 }
@@ -341,21 +342,7 @@ useDialogA11y(modalRef, isOpen, () => emit('close'), { initialFocus: cancelBtn }
   padding: var(--sp-3) var(--sp-5);
 }
 
-.modal-enter-active,
-.modal-leave-active {
-  transition: opacity var(--dur-base);
-}
-
-.modal-enter-from,
-.modal-leave-to {
-  opacity: 0;
-}
-
-@media (max-width: 560px) {
-  .modal-overlay {
-    padding: var(--sp-3);
-  }
-
+@media (max-width: 640px) {
   .modal__header,
   .modal__body,
   .modal__footer {

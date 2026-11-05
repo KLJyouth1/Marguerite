@@ -445,7 +445,7 @@ defineExpose({ focusAction, closeMenu })
 .chat-header__title {
   color: var(--text);
   flex: 1 1 auto;
-  font-size: 0.9375rem;
+  font-size: var(--fs-md);
   font-weight: 500;
   line-height: 1.3;
   margin: 0;
@@ -512,7 +512,7 @@ defineExpose({ focusAction, closeMenu })
   cursor: pointer;
   display: inline-flex;
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
   gap: var(--sp-1);
   justify-content: center;
   min-height: 30px;
@@ -615,7 +615,7 @@ defineExpose({ focusAction, closeMenu })
   flex-basis: 0;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   .chat-header__copy,
   .chat-header__action {
     min-height: 44px;

@@ -75,6 +75,7 @@ function createHarness(options: {
   const loadCurrentSessionUsage = vi.fn(options.loadCurrentSessionUsage ?? (() => {}))
   const refreshRunModePreference = vi.fn(options.refreshRunModePreference ?? (() => {}))
   const restoreSteerIntoComposer = vi.fn(options.restoreSteerIntoComposer ?? (() => {}))
+  const loadHistory = vi.fn()
   const scope = effectScope()
   const api = scope.run(() => useChatRpcEventHandlers({
     sessionKey,
@@ -116,7 +117,7 @@ function createHarness(options: {
     saveWidgetState: vi.fn(),
     subscribeSession,
     onSessionSubscribed,
-    loadHistory: vi.fn(),
+    loadHistory,
     handleSessionConnectionState,
     loadCurrentSessionUsage,
     refreshRunModePreference,
@@ -142,9 +143,76 @@ function createHarness(options: {
     loadCurrentSessionUsage,
     refreshRunModePreference,
     restoreSteerIntoComposer,
+    loadHistory,
     stop: () => scope.stop(),
   }
 }
+
+describe('useChatRpcEventHandlers approval lifecycle (A1)', () => {
+  it('sets approval_pending on the request frame and clears it on an expired resolution', () => {
+    const { api, applySessionRunState, messages, stop } = createHarness()
+    try {
+      api.handlers.onAny('session.event.approval', {
+        session_key: 'agent:main:test',
+        approval_id: 'ap-1',
+        tool_name: 'shell_exec',
+        command: 'netstat -ano',
+      })
+      expect(applySessionRunState).toHaveBeenLastCalledWith(
+        expect.objectContaining({ run_status: 'approval_pending' }),
+      )
+
+      // 90 秒后 fail-closed：后端补发裁决帧，前端必须立刻离开审批态并给出可见结果。
+      api.handlers.onAny('session.event.approval', {
+        session_key: 'agent:main:test',
+        approval_id: 'ap-1',
+        tool_name: 'shell_exec',
+        resolution: 'expired',
+        approved: false,
+      })
+      expect(applySessionRunState).toHaveBeenLastCalledWith(
+        expect.objectContaining({ run_status: 'running' }),
+      )
+      expect(
+        messages.value.some(message => message.role === 'system'),
+      ).toBe(true)
+    } finally {
+      stop()
+    }
+  })
+})
+
+describe('useChatRpcEventHandlers schedule delivery', () => {
+  it.each(['schedule.due', 'schedule.missed'])('reloads persisted %s for the visible session', kind => {
+    const { api, loadHistory, stop } = createHarness()
+    try {
+      api.handlers.onAny('session.event.status', {
+        kind,
+        persisted: true,
+        reminder: { session: 'agent:main:test', message: '喝水' },
+      }, { session: 'agent:main:test' })
+      expect(loadHistory).toHaveBeenCalledOnce()
+    } finally {
+      stop()
+    }
+  })
+
+  it('does not reload for an unpersisted or different-session reminder', () => {
+    const { api, loadHistory, stop } = createHarness()
+    try {
+      for (const [persisted, session] of [[false, 'agent:main:test'], [true, 'agent:main:other']]) {
+        api.handlers.onAny('session.event.status', {
+          kind: 'schedule.due',
+          persisted,
+          reminder: { session, message: '喝水' },
+        }, { session })
+      }
+      expect(loadHistory).not.toHaveBeenCalled()
+    } finally {
+      stop()
+    }
+  })
+})
 
 describe('useChatRpcEventHandlers live snapshot restoration', () => {
   it('does not replace live task state for a recents-only session change', () => {

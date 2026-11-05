@@ -60,10 +60,7 @@ const TOOL_GROUPS: &[(&str, &[&str])] = &[
             "git",
         ],
     ),
-    (
-        "执行与终端",
-        &["shell_exec", "code_exec", "terminal"],
-    ),
+    ("执行与终端", &["shell_exec", "code_exec", "terminal"]),
     (
         "浏览器与网络",
         &[
@@ -129,7 +126,7 @@ const TOOL_GROUPS: &[(&str, &[&str])] = &[
     ),
     (
         "技能与发现",
-        &["list_skills", "use_skill", "create_skill", "discover_tools"],
+        &["list_skills", "use_skill", "reuse_search", "create_skill", "discover_tools"],
     ),
 ];
 
@@ -183,20 +180,38 @@ const BUILTIN_SURFACES: &[(&str, &str)] = &[
 /// 名称必须与 [`BUILTIN_SURFACES`] 逐项一致（有回归测试咬合），只是把长段描述压成
 /// 一句话 + 工具名，让紧凑目录不牺牲「有哪些面」这条核心信息。无直接工具的面留空串。
 const BUILTIN_SURFACES_COMPACT: &[(&str, &str, &str)] = &[
-    ("内置浏览器（浏览器驾驶舱）", "真实 Chromium 会话：导航/点击/输入/截图", "browser"),
-    ("终端（真 PTY）", "pwsh/cmd/bash 交互会话；短命令用 shell_exec", "terminal、shell_exec"),
-    ("编辑器工作台", "用户可实时查看与手改的面板", "write_file、edit_file、apply_patch"),
+    (
+        "内置浏览器（浏览器驾驶舱）",
+        "真实 Chromium 会话：导航/点击/输入/截图",
+        "browser",
+    ),
+    (
+        "终端（真 PTY）",
+        "pwsh/cmd/bash 交互会话；短命令用 shell_exec",
+        "terminal、shell_exec",
+    ),
+    (
+        "编辑器工作台",
+        "用户可实时查看与手改的面板",
+        "write_file、edit_file、apply_patch",
+    ),
     ("产物中心", "交付产物自动登记并校验落盘", ""),
     ("团队看板", "子代理/成员进度实时状态", ""),
     ("TUI 与 CLI", "同引擎命令行形态，工具面相同", ""),
-    ("桌面窗口（GUI）", "Tauri 窗口；优先 RPC/工具，坐标点击兜底", "computer_use"),
+    (
+        "桌面窗口（GUI）",
+        "Tauri 窗口；优先 RPC/工具，坐标点击兜底",
+        "computer_use",
+    ),
 ];
 
 /// 能力快照：会话级稳定的那部分（技能索引）。
 #[derive(Debug, Clone, Default)]
 pub struct CapabilitySnapshot {
-    /// 技能索引（Level-1：name + description 摘要）
+    /// 技能索引（Level-1：name + description 摘要，**截断到提示上限**）
     pub skills: Vec<(String, String)>,
+    /// 全量技能索引（路由候选；可能远大于 `skills`）
+    pub all_skills: Vec<(String, String)>,
     /// 扫描到的技能总数（去重后）
     pub skill_total: usize,
     /// 是否因上限被截断（诚实标注）
@@ -288,9 +303,11 @@ fn scan_skills(skills_dir: &Path) -> CapabilitySnapshot {
     // 名字排序：提示文本字节级稳定，否则整段前缀缓存每轮失效。
     items.sort_by(|a, b| a.0.cmp(&b.0));
     let truncated = items.len() > MAX_SKILLS_IN_PROMPT;
+    let all_skills = items.clone();
     items.truncate(MAX_SKILLS_IN_PROMPT);
     CapabilitySnapshot {
         skills: items,
+        all_skills,
         skill_total: total,
         skill_truncated: truncated,
     }
@@ -330,6 +347,33 @@ fn grouped(tools: &[ToolDef]) -> Vec<(&'static str, Vec<&str>)> {
 ///
 /// 只在**非直答轮**注入（直答轮工具面为空，见 `tool_guide_text` 的空面分支）。
 pub fn catalog_text(tools: &[ToolDef], snap: &CapabilitySnapshot) -> String {
+    let mut out = catalog_head(tools);
+    out.push_str(&legacy_skill_section(snap));
+    out.push_str(&catalog_tail());
+    out
+}
+
+/// 路由版能力目录：技能索引只列“常驻核心 + 本轮 top-k”，其余能力如实标注未展开。
+///
+/// 会话级稳定：同一会话内任务类别不变时，`sparse_activation` 复用上一次决策，
+/// 因此这段文本在多轮工具回路里逐字节相同（KV 前缀不会因为换一批技能说明而失效）。
+pub fn catalog_text_scoped(
+    session: &str,
+    task_text: &str,
+    tools: &[ToolDef],
+    snap: &CapabilitySnapshot,
+) -> String {
+    // 逃生阀必须真实生效：关闭时回到 legacy 全量目录，而不是“界面关了引擎还路由”。
+    if !crate::agent::sparse_activation::enabled() {
+        return catalog_text(tools, snap);
+    }
+    let mut out = catalog_head(tools);
+    out.push_str(&routed_skill_section(session, task_text, tools, snap));
+    out.push_str(&catalog_tail());
+    out
+}
+
+fn catalog_head(tools: &[ToolDef]) -> String {
     let mut out = String::with_capacity(2048);
     out.push_str("## 本机可用能力与选择规则（会话级，稳定）\n\n");
 
@@ -348,8 +392,11 @@ pub fn catalog_text(tools: &[ToolDef], snap: &CapabilitySnapshot) -> String {
             out.push_str(&format!("- **{group}**：{}\n", names.join("、")));
         }
     }
+    out
+}
 
-    // ── C. 技能索引 ──
+fn legacy_skill_section(snap: &CapabilitySnapshot) -> String {
+    let mut out = String::new();
     out.push_str("\n### C. 技能索引（Level-1 元数据；命中后用 `use_skill` 加载正文）\n");
     if snap.skills.is_empty() {
         out.push_str("- 当前未发现技能（技能目录为空或不可读）。需要时用 `list_skills` 确认，不要编造技能名。\n");
@@ -368,7 +415,96 @@ pub fn catalog_text(tools: &[ToolDef], snap: &CapabilitySnapshot) -> String {
             ));
         }
     }
+    out
+}
 
+fn routed_skill_section(
+    session: &str,
+    task_text: &str,
+    tools: &[ToolDef],
+    snap: &CapabilitySnapshot,
+) -> String {
+    let all = if snap.all_skills.is_empty() {
+        &snap.skills
+    } else {
+        &snap.all_skills
+    };
+    let mut out = String::new();
+    out.push_str("\n### C. 技能索引（Level-1 元数据；命中后用 `use_skill` 加载正文）\n");
+    if all.is_empty() {
+        out.push_str("- 当前未发现技能（技能目录为空或不可读）。需要时用 `list_skills` 确认，不要编造技能名。\n");
+        return out;
+    }
+
+    let candidates: Vec<crate::agent::sparse_activation::Candidate> = all
+        .iter()
+        .map(|(name, desc)| crate::agent::sparse_activation::Candidate::skill(name, desc))
+        .collect();
+    // 单决策读取：工具面开场已经跑过 `route_mixed`，这里只读同一份冻结决策，
+    // 不再用 `session#tools` 或第二次 route 重算。
+    let selected_names: std::collections::BTreeSet<String> =
+        match crate::agent::sparse_activation::CapabilityRouter::global()
+            .activation(session, task_text)
+        {
+            Some(activation) => activation.selected_skills.into_iter().collect(),
+            None => {
+                // 独立调用（例如只有技能目录、没有工具面）时补一次混合决策。
+                let tool_candidates: Vec<crate::agent::sparse_activation::Candidate> = tools
+                    .iter()
+                    .map(|tool| {
+                        crate::agent::sparse_activation::Candidate::tool(
+                            &tool.name,
+                            &tool.description,
+                        )
+                    })
+                    .collect();
+                let activation = crate::agent::sparse_activation::CapabilityRouter::global()
+                    .route_mixed(
+                        session,
+                        task_text,
+                        &tool_candidates,
+                        &candidates,
+                        crate::agent::sparse_activation::TOP_K_TOOLS,
+                        crate::agent::sparse_activation::TOP_K_SKILLS,
+                    );
+                activation.selected_skills.into_iter().collect()
+            }
+        };
+    let mut selected: std::collections::BTreeSet<&str> = all
+        .iter()
+        .filter(|entry| selected_names.contains(&entry.0))
+        .map(|entry| entry.0.as_str())
+        .collect();
+    // 防御性兜底：即使路由实现出错，安全/审批/可靠性类技能也必须出现。
+    for (name, desc) in all {
+        if crate::agent::sparse_activation::is_core_skill(name, desc) {
+            selected.insert(name.as_str());
+        }
+    }
+
+    for (name, desc) in all {
+        if !selected.contains(name.as_str()) {
+            continue;
+        }
+        if desc.is_empty() {
+            out.push_str(&format!("- `{name}`\n"));
+        } else {
+            out.push_str(&format!("- `{name}` — {desc}\n"));
+        }
+    }
+    if selected.is_empty() {
+        out.push_str("- 本轮未命中额外技能；核心执行/检索技能仍可用。\n");
+    }
+    out.push_str(&format!(
+        "- （本轮按相关性唤醒 {} / {} 个技能；会话级选择稳定，不逐轮重算；其余用 `search_skills` 或 `list_skills` 按需查看）\n",
+        selected.len(),
+        all.len()
+    ));
+    out
+}
+
+fn catalog_tail() -> String {
+    let mut out = String::new();
     // ── D. MCP ──
     out.push_str("\n### D. MCP 远端工具\n");
     out.push_str(
@@ -382,7 +518,7 @@ pub fn catalog_text(tools: &[ToolDef], snap: &CapabilitySnapshot) -> String {
     out.push_str(
         "1. **能用内置表面就不用坐标点击**：写文件/跑命令/开网页走对应工具，`computer_use` 只做兜底。\n\
          2. **技能优先于临场发明**：索引里已有技能覆盖该任务时（命名与描述命中），先 `use_skill` 加载再动手；\
-         没有匹配才自己写流程。\n\
+         没有匹配才自己写流程。索引未展开时用 `search_skills` 按关键词查找。\n\
          3. **MCP 优先于手写等价实现**：需要外部系统（GitHub、Notion、数据库等）且已连接对应 MCP 时用它。\n\
          4. **一次性命令用 `shell_exec`，交互式会话用终端**；不要为了「显得在做事」开一堆终端。\n\
          5. **静态度/观点/改写/讲解 → 直接回答**，不调工具；实时事实（天气/股价/最新文档）→ 联网检索一次即可。\n\
@@ -426,7 +562,12 @@ pub fn compact_catalog_text(tools: &[ToolDef], snap: &CapabilitySnapshot) -> Str
         }
     }
     if !snap.skills.is_empty() {
-        let names: Vec<&str> = snap.skills.iter().take(12).map(|(n, _)| n.as_str()).collect();
+        let names: Vec<&str> = snap
+            .skills
+            .iter()
+            .take(12)
+            .map(|(n, _)| n.as_str())
+            .collect();
         out.push_str(&format!("- 技能（前 12 个）：{}\n", names.join("、")));
     }
     out.push_str(
@@ -452,10 +593,20 @@ mod tests {
     fn catalog_describes_builtin_surfaces_even_with_no_tools() {
         let text = catalog_text(&[], &CapabilitySnapshot::default());
         // 用户抱怨的核心：内置浏览器/终端/编辑器/CLI/TUI 必须被写进提示
-        for needle in ["内置浏览器", "终端（真 PTY）", "编辑器工作台", "TUI", "CLI", "桌面窗口"] {
+        for needle in [
+            "内置浏览器",
+            "终端（真 PTY）",
+            "编辑器工作台",
+            "TUI",
+            "CLI",
+            "桌面窗口",
+        ] {
             assert!(text.contains(needle), "能力目录缺少「{needle}」：\n{text}");
         }
-        assert!(text.contains("本轮没有暴露任何工具"), "空工具面必须显式说明");
+        assert!(
+            text.contains("本轮没有暴露任何工具"),
+            "空工具面必须显式说明"
+        );
     }
 
     #[test]
@@ -471,7 +622,8 @@ mod tests {
         assert!(text.contains("**执行与终端**：shell_exec"), "{text}");
         assert!(text.contains("**浏览器与网络**：browser"), "{text}");
         assert!(
-            text.contains("其他（含 MCP 远端工具）\"") || text.contains("其他（含 MCP 远端工具）**：gh__create_issue"),
+            text.contains("其他（含 MCP 远端工具）\"")
+                || text.contains("其他（含 MCP 远端工具）**：gh__create_issue"),
             "未登记工具必须落进 MCP/其他桶：{text}"
         );
     }
@@ -483,6 +635,7 @@ mod tests {
                 ("alpha".to_string(), "做 A 类事".to_string()),
                 ("beta".to_string(), String::new()),
             ],
+            all_skills: Vec::new(),
             skill_total: 120,
             skill_truncated: true,
         };
@@ -503,6 +656,7 @@ mod tests {
         ];
         let snap = CapabilitySnapshot {
             skills: vec![("s1".to_string(), "d".to_string())],
+            all_skills: Vec::new(),
             skill_total: 1,
             skill_truncated: false,
         };
@@ -514,7 +668,10 @@ mod tests {
             full.len(),
             compact.len()
         );
-        assert!(compact.contains("内置浏览器"), "紧凑版也要说明内置表面是真实能力");
+        assert!(
+            compact.contains("内置浏览器"),
+            "紧凑版也要说明内置表面是真实能力"
+        );
         assert!(compact.contains("use_skill"));
     }
 
@@ -531,7 +688,10 @@ mod tests {
             "TUI 与 CLI",
             "桌面窗口（GUI）",
         ] {
-            assert!(text.contains(needle), "紧凑目录缺少内置面「{needle}」：\n{text}");
+            assert!(
+                text.contains(needle),
+                "紧凑目录缺少内置面「{needle}」：\n{text}"
+            );
         }
         // 每名要带对应工具名（compact 的本意：一句话 + 工具名）。
         assert!(text.contains("（工具：browser）"), "{text}");
@@ -546,7 +706,10 @@ mod tests {
     #[test]
     fn compact_surface_table_names_match_full_surface_table() {
         let full: Vec<&str> = BUILTIN_SURFACES.iter().map(|(n, _)| *n).collect();
-        let compact: Vec<&str> = BUILTIN_SURFACES_COMPACT.iter().map(|(n, _, _)| *n).collect();
+        let compact: Vec<&str> = BUILTIN_SURFACES_COMPACT
+            .iter()
+            .map(|(n, _, _)| *n)
+            .collect();
         assert_eq!(full, compact, "两张表面表的名称与顺序必须逐项一致");
     }
 

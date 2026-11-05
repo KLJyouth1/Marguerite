@@ -560,7 +560,7 @@ function resetLabel(capabilityId: CapabilityId): string {
 .setup-capabilities__intro {
   margin: 0 0 4px;
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--fs-xs);
   line-height: 1.55;
 }
 
@@ -600,7 +600,7 @@ function resetLabel(capabilityId: CapabilityId): string {
 
 .capability-card__title {
   overflow: hidden;
-  font-size: 15px;
+  font-size: var(--fs-md);
   font-weight: 650;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -620,7 +620,7 @@ function resetLabel(capabilityId: CapabilityId): string {
 .capability-card__static-summary {
   overflow: hidden;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   font-weight: 400;
   line-height: 1.4;
   text-overflow: ellipsis;
@@ -652,7 +652,7 @@ function resetLabel(capabilityId: CapabilityId): string {
 .capability-card__description {
   margin: 14px 0 4px;
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--fs-xs);
   line-height: 1.5;
 }
 
@@ -663,14 +663,14 @@ function resetLabel(capabilityId: CapabilityId): string {
   border-radius: var(--radius-md);
   background: var(--bg-elevated);
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   line-height: 1.45;
 }
 
 .capability-card__field-error {
   margin: 7px 0 0;
   color: var(--warn);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   line-height: 1.4;
   text-align: right;
 }
@@ -691,7 +691,7 @@ function resetLabel(capabilityId: CapabilityId): string {
   flex-direction: column;
   gap: 4px;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   line-height: 1.45;
 }
 
@@ -704,7 +704,7 @@ function resetLabel(capabilityId: CapabilityId): string {
 
 .capability-card__recommendation-title-row strong {
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--fs-xs);
 }
 
 .capability-card__recommendation-actions {
@@ -767,7 +767,7 @@ function resetLabel(capabilityId: CapabilityId): string {
 .capability-card__credential-copy strong {
   overflow: hidden;
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   line-height: 1.35;
   text-overflow: ellipsis;
@@ -776,7 +776,7 @@ function resetLabel(capabilityId: CapabilityId): string {
 
 .capability-card__credential-copy span {
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   line-height: 1.4;
 }
 
@@ -786,7 +786,7 @@ function resetLabel(capabilityId: CapabilityId): string {
   color: var(--accent);
   background: transparent;
   font: inherit;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
@@ -813,7 +813,7 @@ function resetLabel(capabilityId: CapabilityId): string {
   border-radius: var(--radius-md);
   background: var(--bg-elevated);
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--fs-xs);
 }
 
 .capability-card__builtin {

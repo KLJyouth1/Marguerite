@@ -20,6 +20,7 @@
         <input v-model="query" :placeholder="t('knowledgePages.search.placeholder')" @keyup.enter="doSearch" />
         <button :disabled="!query.trim()" @click="doSearch">{{ t('knowledgePages.search.submit') }}</button>
       </div>
+      <p v-if="searchError" class="err" role="alert">{{ searchError }}</p>
       <ul v-if="searched">
         <li v-for="p in results" :key="p.id">
           <strong>{{ p.title }}</strong> <span class="score">[{{ (p.score ?? 0).toFixed(2) }}]</span>
@@ -36,6 +37,7 @@
         <button :disabled="!hybridQuery.trim() || hybridBusy" @click="doHybridSearch">{{ t('knowledgePages.hybrid.submit') }}</button>
       </div>
       <p v-if="hybridEngine" class="kb-sub">{{ t('knowledgePages.hybrid.engine', { engine: hybridEngine }) }}</p>
+      <p v-if="hybridError" class="err" role="alert">{{ hybridError }}</p>
       <ul v-if="hybridSearched">
         <li v-for="(p, i) in hybridResults" :key="i">
           <strong>{{ p.title }}</strong> <span class="score">{{ t('knowledgePages.hybrid.scores', { bm25: p.bm25_score.toFixed(2), vector: p.vector_score.toFixed(2), fused: p.fused_score.toFixed(2) }) }}</span>
@@ -124,6 +126,7 @@
 
     <section class="kb-card">
       <h2>{{ t('knowledgePages.all.title', { count: pages.length }) }}</h2>
+      <p v-if="pagesError" class="err" role="alert">{{ pagesError }}</p>
       <ul>
         <li v-for="p in pages" :key="p.id">
           <strong>{{ p.title }}</strong>
@@ -155,7 +158,9 @@ interface PageInfo {
 
 const rpc = useRpcStore()
 const pages = ref<PageInfo[]>([])
+const pagesError = ref('')
 const results = ref<PageInfo[]>([])
+const searchError = ref('')
 const searched = ref(false)
 const notice = ref('')
 const noticeOK = ref(true)
@@ -163,12 +168,19 @@ const saving = ref(false)
 const query = ref('')
 const form = reactive({ title: '', tags: '', content: '' })
 
+function readableError(e: unknown): string {
+  return e instanceof Error ? e.message : String(e)
+}
+
 async function load(): Promise<void> {
+  pagesError.value = ''
   try {
     const d = await rpc.call<{ pages: PageInfo[] }>('pages.list', {})
     pages.value = d.pages || []
-  } catch {
+  } catch (e) {
+    // 读取失败不能渲染成“知识库为空”：异常态与空态必须分开。
     pages.value = []
+    pagesError.value = `${t('knowledgePages.callFailed')} ${readableError(e)}`
   }
 }
 
@@ -178,6 +190,7 @@ const hybridBusy = ref(false)
 const hybridResults = ref<HybridHit[]>([])
 const hybridSearched = ref(false)
 const hybridEngine = ref('')
+const hybridError = ref('')
 
 /* ── 知识库质量报告 / 文档列表 / 从文件导入 ─────────────────────────── */
 
@@ -277,8 +290,8 @@ async function loadKb(): Promise<void> {
         hash: str(d.hash),
       }
     })
-  } catch {
-    kbError.value = t('kb.quality.failed')
+  } catch (e) {
+    kbError.value = `${t('kb.quality.failed')} ${readableError(e)}`
   }
 }
 
@@ -291,8 +304,8 @@ async function deleteDoc(doc: KbDoc): Promise<void> {
       return
     }
     await loadKb()
-  } catch {
-    kbError.value = t('kb.quality.failed')
+  } catch (e) {
+    kbError.value = `${t('kb.quality.failed')} ${readableError(e)}`
   }
 }
 
@@ -317,9 +330,9 @@ async function importFile(): Promise<void> {
       : t('kb.quality.imported', { id: str(res.doc_id) })
     importPath.value = ''
     await loadKb()
-  } catch {
+  } catch (e) {
     importOK.value = false
-    importNotice.value = t('kb.quality.importFailed')
+    importNotice.value = `${t('kb.quality.importFailed')} ${readableError(e)}`
   } finally {
     importing.value = false
   }
@@ -328,12 +341,17 @@ async function importFile(): Promise<void> {
 async function doHybridSearch() {
   if (!hybridQuery.value.trim()) return
   hybridBusy.value = true
+  hybridError.value = ''
   try {
     const r = await rpc.call<{ engine: string; items: HybridHit[] }>('kb.search.hybrid', { query: hybridQuery.value.trim(), topK: 5 })
     hybridResults.value = r.items ?? []
     hybridEngine.value = r.engine ?? ''
     hybridSearched.value = true
-  } catch { hybridResults.value = [] } finally { hybridBusy.value = false }
+  } catch (e) {
+    hybridResults.value = []
+    hybridSearched.value = true
+    hybridError.value = `${t('knowledgePages.callFailed')} ${readableError(e)}`
+  } finally { hybridBusy.value = false }
 }
 
 onMounted(() => {
@@ -369,21 +387,23 @@ async function addPage(): Promise<void> {
 
 async function doSearch(): Promise<void> {
   searched.value = true
+  searchError.value = ''
   try {
     const d = await rpc.call<{ pages: PageInfo[] }>('pages.search', { q: query.value, topK: 10 })
     results.value = d.pages || []
-  } catch {
+  } catch (e) {
     results.value = []
+    searchError.value = `${t('knowledgePages.callFailed')} ${readableError(e)}`
   }
 }
 </script>
 
 <style scoped>
 .knowledge-view { padding: 16px 20px 48px; max-width: 860px; }
-.kb-head h1 { margin: 0 0 4px; font-size: 22px; font-weight: 650; }
-.kb-sub { margin: 0 0 16px; opacity: 0.75; font-size: 13px; }
+.kb-head h1 { margin: 0 0 4px; font-size: var(--fs-lg); font-weight: 650; }
+.kb-sub { margin: 0 0 16px; opacity: 0.75; font-size: var(--fs-xs); }
 .kb-card { background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); padding: 14px 16px; margin-bottom: 14px; }
-.kb-card h2 { margin: 0 0 10px; font-size: 15px; font-weight: 600; }
+.kb-card h2 { margin: 0 0 10px; font-size: var(--fs-md); font-weight: 600; }
 input, textarea { width: 100%; box-sizing: border-box; margin: 4px 0 8px; padding: 7px 10px; border-radius: var(--radius-sm); border: 1px solid var(--hairline); background: var(--bg); color: var(--text); font: inherit; }
 button { padding: 7px 14px; border-radius: var(--radius-sm); border: 1px solid var(--hairline); background: transparent; color: inherit; cursor: pointer; }
 button:disabled { opacity: 0.45; cursor: default; }
@@ -391,19 +411,19 @@ button:disabled { opacity: 0.45; cursor: default; }
 .row input { flex: 1; }
 ul { margin: 8px 0 0; padding-left: 18px; }
 li { margin: 6px 0; }
-pre { background: color-mix(in srgb, var(--bg) 80%, var(--card)); border: 1px solid var(--hairline); border-radius: var(--radius-sm); padding: 8px 10px; white-space: pre-wrap; margin: 4px 0 0; font-size: 12px; }
+pre { background: color-mix(in srgb, var(--bg) 80%, var(--card)); border: 1px solid var(--hairline); border-radius: var(--radius-sm); padding: 8px 10px; white-space: pre-wrap; margin: 4px 0 0; font-size: var(--fs-xs); }
 .score { opacity: 0.7; margin-left: 6px; }
-.tags, .meta { opacity: 0.65; margin-left: 8px; font-size: 12px; }
+.tags, .meta { opacity: 0.65; margin-left: 8px; font-size: var(--fs-xs); }
 .ok { color: var(--accent); }
 .err { color: var(--danger); }
 .kb-quality { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 .kb-quality__stat { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 84px; padding: 6px 10px; border: 1px solid var(--hairline); border-radius: var(--radius-md); background: var(--bg); }
-.kb-quality__num { font-family: var(--font-mono, monospace); font-size: 14px; font-weight: 650; color: var(--text); }
-.kb-quality__label { font-size: 11px; color: var(--text-dim); }
+.kb-quality__num { font-family: var(--font-mono, monospace); font-size: var(--fs-sm); font-weight: 650; color: var(--text); }
+.kb-quality__label { font-size: var(--fs-2xs); color: var(--text-dim); }
 .kb-quality__path { word-break: break-all; }
 .kb-import { margin-top: 8px; }
 .kb-docs { list-style: none; padding: 0; margin: 10px 0 0; }
 .kb-docs li { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); margin: 4px 0; }
-.kb-hash { font-family: var(--font-mono, monospace); font-size: 11px; color: var(--text-dim); }
-.kb-del { margin-left: auto; padding: 2px 8px; font-size: 11px; }
+.kb-hash { font-family: var(--font-mono, monospace); font-size: var(--fs-2xs); color: var(--text-dim); }
+.kb-del { margin-left: auto; padding: 2px 8px; font-size: var(--fs-2xs); }
 </style>

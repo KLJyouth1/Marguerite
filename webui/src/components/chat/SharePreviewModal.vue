@@ -191,7 +191,7 @@ onUnmounted(() => {
 .share-modal-overlay {
   position: fixed;
   inset: 0;
-  z-index: 300;
+  z-index: var(--layer-modal);
   background: var(--scrim);
   display: flex;
   align-items: center;
@@ -289,7 +289,7 @@ onUnmounted(() => {
   border-radius: var(--radius-full);
   border: 2px solid color-mix(in srgb, var(--accent) 28%, transparent);
   border-top-color: var(--accent);
-  animation: shareModalSpin 0.7s linear infinite;
+  animation: shareModalSpin var(--dur-ambient-700) linear infinite;
 }
 
 @keyframes shareModalSpin {
@@ -359,7 +359,7 @@ onUnmounted(() => {
   gap: var(--sp-2);
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   .share-modal-overlay {
     padding: 0;
   }

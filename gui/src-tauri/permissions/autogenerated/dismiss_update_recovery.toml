@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-dismiss-update-recovery"
+description = "Enables the dismiss_update_recovery command without any pre-configured scope."
+commands.allow = ["dismiss_update_recovery"]
+
+[[permission]]
+identifier = "deny-dismiss-update-recovery"
+description = "Denies the dismiss_update_recovery command without any pre-configured scope."
+commands.deny = ["dismiss_update_recovery"]

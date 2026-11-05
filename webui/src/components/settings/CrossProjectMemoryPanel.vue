@@ -548,7 +548,7 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   gap: 0;
   line-height: 1.6;
   padding: var(--sp-2) 0;
@@ -690,7 +690,7 @@ onMounted(() => {
 }
 
 .cross-memory__spinner {
-  animation: cross-memory-spin 0.8s linear infinite;
+  animation: cross-memory-spin var(--dur-ambient-800) linear infinite;
   border: 2px solid currentColor;
   border-radius: 50%;
   border-top-color: transparent;

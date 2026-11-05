@@ -488,6 +488,7 @@ mod tests {
             total_tokens: p + c,
             cache_read_input_tokens: 0,
             cache_creation_input_tokens: 0,
+            cache_reported: false,
         };
         // 直接写 SQL（绕过 ledger.record 的 SystemTime::now()），否则测试时间
         // 无法模拟。

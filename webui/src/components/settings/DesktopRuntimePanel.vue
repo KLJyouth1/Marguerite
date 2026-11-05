@@ -3,6 +3,7 @@ import { computed, onMounted, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
 import GatewayStatusBlock from '@/components/settings/GatewayStatusBlock.vue'
+import LicensePanel from '@/components/settings/LicensePanel.vue'
 import SettingsUpdatePanel from '@/components/settings/SettingsUpdatePanel.vue'
 import {
   usePlatform,
@@ -366,6 +367,7 @@ onMounted(() => {
       </div>
     </div>
 
+    <LicensePanel />
     <SettingsUpdatePanel />
   </section>
 </template>

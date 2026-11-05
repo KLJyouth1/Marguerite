@@ -3,6 +3,24 @@
 //! Python 侧车不可用时，`sandbox.policy.get / defaults / update` 由 Rust 网关
 //! 直接提供默认策略并落盘到 `data_dir/sandbox-policy.json`，避免 NOT_IMPLEMENTED
 //! 与侧车代理阻塞 WS 事件循环。
+//!
+//! # 与执行链的关系（2026-11 改造）
+//!
+//! 改造前这里只存 JSON、只被 `sandbox.policy.get` 读给 `SandboxSettingsPanel.vue` 显示，
+//! **没有任何执行路径消费** `network.blockAllNetwork` / `files.customDenyWritePaths`
+//! ——界面开关是装饰。改造后：
+//!
+//! - [`to_typed`] 把持久化 JSON 反序列化成**同一个**
+//!   [`crate::sandbox::policy::SandboxPolicy`] + [`SandboxTightening`]（单一真相）；
+//! - [`from_typed`] 反向写回，同时保留 webui 可见字段，使「界面」与「执行」不会各说各话；
+//! - [`SandboxPolicyStore::effective_with_mode`] 产出 [`EffectiveSandboxPolicy`]，由
+//!   `security::exec_policy::install_from_store` 安装进执行链，
+//!   `security::exec.rs::exec_with` 在 spawn **之前**按它判定实际边界。
+//!
+//! 诚实标注：新增的 `execution` 段是给 Rust 执行层读的；webui 不认识它，
+//! 若前端 `sandbox.policy.update` 把它整块替换掉，[`to_typed`] 会退回
+//! 「档位 = workspace-write + 界面开关」这一等价的保守形态（见其文档与单测），
+//! 不会静默放宽边界。
 
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
@@ -10,9 +28,13 @@ use std::sync::{Mutex, OnceLock};
 use serde_json::{json, Value};
 
 use crate::persistence::config::Config;
+use crate::sandbox::policy::{SandboxPolicy, SandboxTightening};
 
 /// 策略版本冲突错误码（webui `currentPolicyFromConflict` 依赖）
 pub const POLICY_VERSION_CONFLICT: &str = "POLICY_VERSION_CONFLICT";
+
+/// 执行层专用段落键（webui 忽略未知键；`to_typed` 优先读它）。
+pub const EXECUTION_SECTION: &str = "execution";
 
 /// 默认策略（对齐 webui `SandboxPolicy` 契约）
 fn default_policy() -> Value {
@@ -41,6 +63,170 @@ fn default_policy() -> Value {
             "gitBash": true,
         },
     })
+}
+
+/// 被 `runtimes` 段管理的解释器/工具链名（与 webui `runtimes` 键一一对应）。
+const MANAGED_RUNTIMES: &[(&str, &str)] = &[
+    ("python", "python"),
+    ("node", "node"),
+    ("gitBash", "gitbash"),
+];
+
+/// 持久化 JSON → **同一个** `SandboxPolicy` + 收紧项（消灭两套真相）。
+///
+/// 读取优先级：
+/// 1. `execution.policy`（由 [`from_typed`] 写出的 serde 形态）——最忠实；
+/// 2. 缺失/解析失败 → `workspace-write` 档位（不猜测、不放宽）；
+/// 3. 界面开关段（`network` / `files` / `commands` / `runtimes`）**始终**并入收紧项，
+///    所以即使 `execution` 段整块丢失，`blockAllNetwork` 与 `customDenyWritePaths`
+///    仍然生效。
+pub fn to_typed(policy: &Value) -> (SandboxPolicy, SandboxTightening) {
+    let exec = policy.get(EXECUTION_SECTION);
+
+    let tier = exec
+        .and_then(|e| e.get("policy"))
+        .and_then(|p| serde_json::from_value::<SandboxPolicy>(p.clone()).ok())
+        .unwrap_or_default();
+
+    let extra_writable_roots = exec
+        .and_then(|e| e.get("extraWritableRoots"))
+        .and_then(Value::as_array)
+        .map(|arr| to_pathbufs(arr))
+        .unwrap_or_default();
+
+    let block_all_network = policy
+        .pointer("/network/blockAllNetwork")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+
+    let deny_write_paths = policy
+        .pointer("/files/customDenyWritePaths")
+        .and_then(Value::as_array)
+        .map(|arr| to_pathbufs(arr))
+        .unwrap_or_default();
+
+    let require_approval_prefixes = policy
+        .pointer("/commands/requireApprovalPrefixes")
+        .and_then(Value::as_array)
+        .map(|arr| {
+            arr.iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+
+    let runtimes_enabled = policy
+        .pointer("/runtimes/enabled")
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
+    let mut disabled_runtimes: Vec<String> = Vec::new();
+    if !runtimes_enabled {
+        disabled_runtimes = MANAGED_RUNTIMES
+            .iter()
+            .map(|(_, id)| id.to_string())
+            .collect();
+    } else {
+        for (key, id) in MANAGED_RUNTIMES {
+            let on = policy
+                .pointer(&format!("/runtimes/{key}"))
+                .and_then(Value::as_bool)
+                .unwrap_or(true);
+            if !on {
+                disabled_runtimes.push((*id).to_string());
+            }
+        }
+    }
+
+    (
+        tier,
+        SandboxTightening {
+            block_all_network,
+            deny_write_paths,
+            extra_writable_roots,
+            require_approval_prefixes,
+            disabled_runtimes,
+        },
+    )
+}
+
+/// `SandboxPolicy` + 收紧项 → 持久化 JSON（保留 base 的 webui 可见结构）。
+///
+/// `base` 为 `None` 时以 `default_policy()` 为底。返回体**同时**写
+/// `execution.policy`（Rust 执行层的忠实形态）与界面字段（`blockAllNetwork` /
+/// `customDenyWritePaths` / `requireApprovalPrefixes` / `runtimes.*`），
+/// 二者由同一处代码产生，不可能各说各话。
+pub fn from_typed(tier: &SandboxPolicy, tight: &SandboxTightening, base: Option<&Value>) -> Value {
+    let mut out = base.cloned().unwrap_or_else(default_policy);
+    if !out.is_object() {
+        out = default_policy();
+    }
+    let obj = out.as_object_mut().expect("object");
+    obj.entry("schemaVersion").or_insert_with(|| json!(2));
+
+    let set_section = |root: &mut Value, path: [&str; 2], value: Value| {
+        let obj = root.as_object_mut().expect("object");
+        let section = obj.entry(path[0]).or_insert_with(|| json!({}));
+        if !section.is_object() {
+            *section = json!({});
+        }
+        section
+            .as_object_mut()
+            .expect("object")
+            .insert(path[1].to_string(), value);
+    };
+
+    set_section(
+        &mut out,
+        ["network", "blockAllNetwork"],
+        json!(tight.block_all_network),
+    );
+    set_section(
+        &mut out,
+        ["files", "customDenyWritePaths"],
+        json!(from_pathbufs(&tight.deny_write_paths)),
+    );
+    set_section(
+        &mut out,
+        ["commands", "requireApprovalPrefixes"],
+        json!(tight.require_approval_prefixes),
+    );
+    // runtimes：`enabled` 关掉即全关；否则逐项写
+    let all_off = ["python", "node", "gitbash"].iter().all(|r| {
+        tight
+            .disabled_runtimes
+            .iter()
+            .any(|d| d.trim().to_ascii_lowercase() == *r)
+    });
+    set_section(&mut out, ["runtimes", "enabled"], json!(!all_off));
+    for (key, id) in MANAGED_RUNTIMES {
+        let disabled = tight
+            .disabled_runtimes
+            .iter()
+            .any(|d| d.trim().to_ascii_lowercase() == *id);
+        set_section(&mut out, ["runtimes", key], json!(!disabled));
+    }
+
+    out[EXECUTION_SECTION] = json!({
+        "policy": serde_json::to_value(tier).unwrap_or(Value::Null),
+        "extraWritableRoots": json!(from_pathbufs(&tight.extra_writable_roots)),
+    });
+    out
+}
+
+fn to_pathbufs(arr: &[Value]) -> Vec<PathBuf> {
+    arr.iter()
+        .filter_map(Value::as_str)
+        .filter(|s| !s.trim().is_empty())
+        .map(PathBuf::from)
+        .collect()
+}
+
+fn from_pathbufs(paths: &[PathBuf]) -> Vec<String> {
+    paths
+        .iter()
+        .map(|p| p.to_string_lossy().into_owned())
+        .collect()
 }
 
 /// Windows 常见敏感路径（写入需审批），对齐 Python `builtin_deny_write_paths`

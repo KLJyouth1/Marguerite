@@ -476,14 +476,14 @@ const verdictModelsText = computed(() => {
 
 .setup-provider-credential__title {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--fs-sm);
   line-height: 1.4;
 }
 
 .setup-provider-credential__source {
   margin: 4px 0 0;
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--fs-xs);
   line-height: 1.4;
 }
 
@@ -662,7 +662,7 @@ const verdictModelsText = computed(() => {
 .setup-provider-credential__error {
   margin: 0;
   color: var(--danger);
-  font-size: 13px;
+  font-size: var(--fs-xs);
   line-height: 1.4;
 }
 
@@ -673,10 +673,10 @@ const verdictModelsText = computed(() => {
 .setup-provider-credential__summary {
   cursor: pointer;
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--fs-xs);
 }
 
-@media (max-width: 520px) {
+@media (max-width: 640px) {
   .setup-provider-credential__head {
     align-items: flex-start;
     gap: var(--sp-2);

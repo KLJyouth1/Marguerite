@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use rusqlite::Connection;
+use serde::Serialize;
 use serde_json::{json, Value};
 
 use crate::events::{global_bus, Envelope};
@@ -52,6 +53,9 @@ static LEDGER: OnceLock<Arc<UsageLedger>> = OnceLock::new();
 // 当前会话（chat turn 内经 task-local 注入，供记录归会话）。
 tokio::task_local! {
     pub static SESSION: String;
+    /// 节点级计量覆盖：编队子体把它设成「会话#节点」，只影响用量归因，
+    /// 不改变产物归因所用的 [`SESSION`]。`record` 优先读它。
+    pub static METER_SESSION: String;
     /// Optional run context. Missing context is preserved as NULL, never fabricated.
     pub static RUN_ID: String;
 }
@@ -1012,10 +1016,16 @@ pub fn init() {
 /// 空会话（真机：`usage_events.session=''`，按会话统计全错）。生产者必须在
 /// spawn **之前**把归属取出来带走。
 pub fn current_session() -> Option<String> {
-    SESSION
+    METER_SESSION
         .try_with(|s| s.clone())
         .ok()
         .filter(|s| !s.trim().is_empty())
+        .or_else(|| {
+            SESSION
+                .try_with(|s| s.clone())
+                .ok()
+                .filter(|s| !s.trim().is_empty())
+        })
 }
 
 /// 当前 turn 的 run 归因（同上，用于跨 `tokio::spawn` 携带）。
@@ -1028,12 +1038,83 @@ pub fn current_run() -> Option<String> {
 
 /// 记录一次 LLM 调用用量。台账未初始化或无真实用量时为 no-op，绝不阻塞调用方。
 pub fn record(model: &str, usage: &TokenUsage) {
-    let session = SESSION.try_with(|s| s.clone()).unwrap_or_default();
+    // 编队节点把计量归到「会话#节点」；其余路径与历史完全一致。
+    let session = current_session().unwrap_or_default();
     let run_id = RUN_ID
         .try_with(|r| r.clone())
         .ok()
         .filter(|r| !r.trim().is_empty());
     record_attributed(run_id.as_deref(), &session, model, usage);
+}
+
+/// 单个计量会话的真实用量（编队节点级成本卡的唯一数据源）。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionUsage {
+    /// 归属该会话的调用次数。
+    pub events: u64,
+    /// 输入 token。
+    pub prompt_tokens: u64,
+    /// 输出 token。
+    pub completion_tokens: u64,
+    /// 总 token（provider 口径）。
+    pub total_tokens: u64,
+    /// 命中缓存的输入 token。
+    pub cache_read_tokens: u64,
+}
+
+/// 查询某个计量会话的累计用量。
+///
+/// `None` = 台账未初始化，或该会话没有任何真实调用记录 —— 调用方必须显示
+/// 「无数据」，不能用 0 冒充「没有消耗」。
+pub fn session_usage(session: &str) -> Option<SessionUsage> {
+    if session.trim().is_empty() {
+        return None;
+    }
+    let ledger = LEDGER.get()?;
+    let conn = ledger.conn_ref().lock().ok()?;
+    let mut stmt = conn
+        .prepare(
+            "SELECT COUNT(*),
+                    COALESCE(SUM(prompt_tokens), 0),
+                    COALESCE(SUM(completion_tokens), 0),
+                    COALESCE(SUM(total_tokens), 0),
+                    COALESCE(SUM(cache_read_tokens), 0)
+             FROM usage_events WHERE session = ?1",
+        )
+        .ok()?;
+    let row = stmt
+        .query_row([session], |row| {
+            Ok((
+                row.get::<_, i64>(0)?.max(0) as u64,
+                row.get::<_, i64>(1)?.max(0) as u64,
+                row.get::<_, i64>(2)?.max(0) as u64,
+                row.get::<_, i64>(3)?.max(0) as u64,
+                row.get::<_, i64>(4)?.max(0) as u64,
+            ))
+        })
+        .ok()?;
+    if row.0 == 0 {
+        return None;
+    }
+    Some(SessionUsage {
+        events: row.0,
+        prompt_tokens: row.1,
+        completion_tokens: row.2,
+        total_tokens: row.3,
+        cache_read_tokens: row.4,
+    })
+}
+
+/// provider 真正报告了缓存字段的调用次数（进程级单调计数）。
+///
+/// 只用于判断「本回合是否有真实缓存字段」；不替代台账，也不参与计费。
+static CACHE_REPORTED_EVENTS: std::sync::atomic::AtomicU64 =
+    std::sync::atomic::AtomicU64::new(0);
+
+/// 读取 [`CACHE_REPORTED_EVENTS`] 的当前值（回合前后做差）。
+pub fn cache_reported_event_count() -> u64 {
+    CACHE_REPORTED_EVENTS.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 /// Provider 适配器的归因记录入口。缺失 run 上下文时传 `None`，不会伪造 run_id。
@@ -1047,6 +1128,21 @@ pub fn record_attributed(
     if usage.total_tokens == 0 && usage.prompt_tokens == 0 && usage.completion_tokens == 0 {
         return;
     }
+    if usage.cache_reported {
+        CACHE_REPORTED_EVENTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
+    // 上下文压力表的真实用量下界：provider 返回的 total_tokens 比启发式估算更接近
+    // 真实窗口占用（含系统提示/工具 schema/消息框架）。只接受更大值，压缩后归零。
+    // 这一步放在台账记录之前：即使 usage 台账未初始化，压力读数也应更新。
+    crate::context::session::note_provider_tokens(session, usage.total_tokens as u64);
+    // 统一能量预算：provider 的真实 prompt/completion/cache 用量按回合归集。
+    // 未开始回合（CLI/TUI/后台未归因调用）时是 no-op，不会凭空造账。
+    crate::agent::energy_budget::observe_provider_usage(
+        session,
+        usage.prompt_tokens as u64,
+        usage.completion_tokens as u64,
+        usage.cache_read_input_tokens as u64,
+    );
     if let Some(ledger) = LEDGER.get() {
         if let Err(e) = ledger.record_attributed(run_id, session, model, usage) {
             tracing::warn!(err = %e, "用量台账记录失败");
@@ -1597,6 +1693,7 @@ mod tests {
             total_tokens: p + c,
             cache_read_input_tokens: 0,
             cache_creation_input_tokens: 0,
+            cache_reported: false,
         }
     }
 
@@ -1929,6 +2026,7 @@ mod tests {
             total_tokens: 11,
             cache_read_input_tokens: 5,
             cache_creation_input_tokens: 0,
+            cache_reported: true,
         };
         ledger
             .record_attributed(Some("run-1"), "session-1", "model-a", &usage)
@@ -1953,6 +2051,7 @@ mod tests {
             total_tokens: 11,
             cache_read_input_tokens: 5,
             cache_creation_input_tokens: 0,
+            cache_reported: true,
         };
         ledger.record("session-legacy", "model-a", &usage).unwrap();
         let item = ledger.query(1).unwrap()["items"][0].clone();

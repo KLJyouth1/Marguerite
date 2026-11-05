@@ -21,7 +21,7 @@
 | GPU 显存 8GB | whisper-large-v3 | CUDA / Metal 加速 |
 
 ### 启用步骤（用户自行下载）
-1. 下载模型到 `$1marguerite/models/whisper/`（或任意目录）
+1. 下载模型到 `~/.marguerite/models/whisper/`（或任意目录）
 2. 配置 `config.yaml` 的 `runtime.asr.engine`（后续版本提供）
 3. `marguerite doctor` 应显示 `audio_runtime` 状态为 `ready`
 

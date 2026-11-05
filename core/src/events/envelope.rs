@@ -46,14 +46,10 @@ pub enum EventType {
     ToolCall,
     /// 工具返回结果
     ToolResult,
-    /// 计划/链结构
-    Plan,
     /// 审批请求/结果
     Approval,
     /// 进度播报
     Progress,
-    /// 记忆台账引用
-    MemoryRef,
     /// 错误
     Error,
     /// 完成
@@ -94,6 +90,13 @@ pub enum EventType {
     MemoryRecall,
     /// 回合保活心跳（Rust 引擎侧；对齐 Web UI `session.event.run_heartbeat`）
     RunHeartbeat,
+    /// 代码审查完成（`review.diff` 成功；线 A）
+    ///
+    /// 为什么必须做成变体而不是像初版那样只往 `Status` 载荷里塞 `event:"review.done"`：
+    /// `SessionEvent` 序列化的是信封、`EventType` 只序列化自己的 `evt` 段，所以
+    /// 「在 payload 里写个名字」对外**根本发不出去** —— 客户端等的是
+    /// `session.event.review_done`，实际收到的永远是 `session.event.status`。
+    ReviewDone,
 }
 
 impl EventType {
@@ -103,10 +106,8 @@ impl EventType {
             EventType::Thinking => "thinking",
             EventType::ToolCall => "tool_call",
             EventType::ToolResult => "tool_result",
-            EventType::Plan => "plan",
             EventType::Approval => "approval",
             EventType::Progress => "progress",
-            EventType::MemoryRef => "memory_ref",
             EventType::Error => "error",
             EventType::Done => "done",
             EventType::Status => "status",
@@ -125,7 +126,44 @@ impl EventType {
             EventType::Escalation => "escalation",
             EventType::MemoryRecall => "memory_recall",
             EventType::RunHeartbeat => "run_heartbeat",
+            EventType::ReviewDone => "review_done",
         }
+    }
+
+    /// 由线格式（`as_str` 的输出）反查变体。
+    ///
+    /// 存在的唯一理由：让「变体 / 字符串」两侧的漂移有一个**会红的**回归点。
+    /// 曾经的 bug 是 `SUPPORTED_EVENTS` 里声明了 `review.done`，而枚举里根本没有对应
+    /// 变体 —— 声明与实现各写各的，谁都没报错。加了这个解析函数，配一条
+    /// `as_str → from_wire` 的往返单测，同类漂移就再也过不了编译期之外的检查。
+    pub fn from_wire(s: &str) -> Option<Self> {
+        Some(match s {
+            "thinking" => EventType::Thinking,
+            "tool_call" => EventType::ToolCall,
+            "tool_result" => EventType::ToolResult,
+            "approval" => EventType::Approval,
+            "progress" => EventType::Progress,
+            "error" => EventType::Error,
+            "done" => EventType::Done,
+            "status" => EventType::Status,
+            "router_decision" => EventType::RouterDecision,
+            "compaction" => EventType::Compaction,
+            "plan_revision" => EventType::PlanRevision,
+            "plan_run" => EventType::PlanRun,
+            "ensemble_progress" => EventType::EnsembleProgress,
+            "text_delta" => EventType::TextDelta,
+            "step_start" => EventType::StepStart,
+            "step_finish" => EventType::StepFinish,
+            "usage" => EventType::Usage,
+            "sessions_changed" => EventType::SessionsChanged,
+            "artifact_updated" => EventType::ArtifactUpdated,
+            "desktop_action_done" => EventType::DesktopActionDone,
+            "escalation" => EventType::Escalation,
+            "memory_recall" => EventType::MemoryRecall,
+            "run_heartbeat" => EventType::RunHeartbeat,
+            "review_done" => EventType::ReviewDone,
+            _ => return None,
+        })
     }
 }
 
@@ -673,10 +711,8 @@ mod tests {
             (EventType::Thinking, "thinking"),
             (EventType::ToolCall, "tool_call"),
             (EventType::ToolResult, "tool_result"),
-            (EventType::Plan, "plan"),
             (EventType::Approval, "approval"),
             (EventType::Progress, "progress"),
-            (EventType::MemoryRef, "memory_ref"),
             (EventType::Error, "error"),
             (EventType::Done, "done"),
             (EventType::Status, "status"),
@@ -694,10 +730,19 @@ mod tests {
             (EventType::DesktopActionDone, "desktop_action_done"),
             (EventType::MemoryRecall, "memory_recall"),
             (EventType::RunHeartbeat, "run_heartbeat"),
+            (EventType::ReviewDone, "review_done"),
         ];
         for (ty, name) in all {
             assert_eq!(ty.as_str(), name);
             assert_eq!(serde_json::to_string(&ty).unwrap(), format!("\"{name}\""));
+            // 往返：字符串 → 变体必须回来同一个。这条是「声明与实现漂移」的红线 ——
+            // 初版 `SUPPORTED_EVENTS` 里写了 `review.done`，而枚举里没有对应变体，
+            // 两侧各写各的谁都没报错；有了 from_wire，同类漏写会在这里红。
+            assert_eq!(EventType::from_wire(name), Some(ty), "{name} 无法反查回变体");
+        }
+        // 反向：不在表里的名字必须解析失败（否则 from_wire 变成万能匹配，测试就失去意义）
+        for ghost in ["review.done", "taskBall.notify", "session.event.review_done", ""] {
+            assert_eq!(EventType::from_wire(ghost), None, "{ghost} 不该被接受");
         }
     }
 
@@ -713,7 +758,7 @@ mod tests {
     #[test]
     fn test_roundtrip_with_nested_payload() {
         let env = Envelope::new(
-            EventType::Plan,
+            EventType::PlanRevision,
             json!({
                 "steps": [
                     { "id": "s1", "tool": "read_file" },

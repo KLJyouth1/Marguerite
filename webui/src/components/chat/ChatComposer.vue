@@ -7,6 +7,7 @@
       'chat-composer--collapsed': collapsed,
       'chat-composer--floating': floating,
       'chat-composer--docked': !floating,
+      'chat-composer--mobile-more': mobileMoreOpen,
     }"
   >
     <div class="chat-composer-inner">
@@ -94,11 +95,53 @@
           :project-roots="projectRoots"
           :can-attach-project-roots="canAttachProjectRoots && Boolean(projectWorkspace)"
           :git="workspaceGit"
+          :run-mode-label="runModeChipLabel"
+          :run-mode-locked="runModeLocked"
+          :run-mode-lock-message="runModeLockMessage"
           @choose-project="emit('chooseProject')"
           @close-project="emit('closeProject')"
           @add-project-root="projectRootsOpen = true"
           @remove-project-root="emit('removeProjectRoot', $event)"
-        />
+          @toggle-run-mode="toggleRunModeChip"
+        >
+          <template #model>
+            <slot name="context-model" />
+          </template>
+        </ChatComposerContextBar>
+
+        <!-- 空输入时的可发现性教学 chip：/ 命令、@ 上下文、技能、插件。 -->
+        <div v-if="showAffordanceChips" class="chat-collapse-region">
+          <div class="chat-composer-affordance">
+            <button
+              type="button"
+              class="chat-affordance-chip"
+              data-testid="composer-affordance-commands"
+              @mousedown.prevent
+              @click="emit('openCommands')"
+            >{{ t('chat.composerAffordance.commands') }}</button>
+            <button
+              type="button"
+              class="chat-affordance-chip"
+              data-testid="composer-affordance-context"
+              @mousedown.prevent
+              @click="emit('openFileTree')"
+            >{{ t('chat.composerAffordance.context') }}</button>
+            <button
+              type="button"
+              class="chat-affordance-chip"
+              data-testid="composer-affordance-skills"
+              @mousedown.prevent
+              @click="emit('openSkills')"
+            >{{ t('chat.composerAffordance.skills') }}</button>
+            <button
+              type="button"
+              class="chat-affordance-chip"
+              data-testid="composer-affordance-plugins"
+              @mousedown.prevent
+              @click="emit('openPlugins')"
+            >{{ t('chat.composerAffordance.plugins') }}</button>
+          </div>
+        </div>
         <div class="chat-input-wrap">
           <textarea
             ref="textareaEl"
@@ -129,6 +172,49 @@
         <div class="chat-collapse-region chat-collapse-region--footer">
           <div class="chat-input-footer">
           <div class="chat-input-actions chat-input-actions--left">
+            <!-- <480px 抽屉：默认只留输入框 + 发送键，附件 / @上下文 / 语音收进「更多」。 -->
+            <button
+              type="button"
+              class="btn btn--icon btn--ghost chat-mobile-quick"
+              data-testid="composer-mobile-attach"
+              v-tip="t('chat.attachFiles')"
+              :aria-label="t('chat.attachFiles')"
+              @click="fileInputEl?.click()"
+            >
+              <Icon name="paperclip" :size="17" />
+            </button>
+            <button
+              type="button"
+              class="btn btn--icon btn--ghost chat-mobile-quick"
+              data-testid="composer-mobile-context"
+              v-tip="t('chat.composerAffordance.context')"
+              :aria-label="t('chat.composerAffordance.context')"
+              @click="emit('openFileTree')"
+            >
+              <span class="chat-mobile-quick__at" aria-hidden="true">@</span>
+            </button>
+            <button
+              type="button"
+              class="btn btn--icon btn--ghost chat-mobile-quick"
+              :class="{ 'is-active': voiceRecording, 'chat-mic--needs-setup': !voiceReady }"
+              data-testid="composer-mobile-voice"
+              v-tip="voiceReady ? t('chat.recordVoice') : t('chat.voiceUnavailableHint')"
+              :aria-label="voiceReady ? t('chat.recordVoice') : t('chat.voiceUnavailableHint')"
+              :disabled="voiceBusy"
+              @click="triggerVoice"
+            >
+              <Icon name="microphone" :size="17" />
+            </button>
+            <button
+              type="button"
+              class="btn btn--icon btn--ghost chat-mobile-quick"
+              data-testid="composer-mobile-workbench"
+              v-tip="t('workbench.title')"
+              :aria-label="t('workbench.title')"
+              @click="emit('openFileTree')"
+            >
+              <Icon name="listTree" :size="17" />
+            </button>
             <ChatComposerPresets
               v-if="showPresets"
               :run-mode-locked="runModeLocked"
@@ -144,7 +230,7 @@
               <button
                 class="btn btn--icon btn--ghost chat-plus-btn"
                 :class="{ 'is-active': addMenuOpen }"
-                :title="t('chat.add')"
+                v-tip="{ text: t('chat.add'), placement: 'top' }"
                 :aria-label="t('chat.add')"
                 aria-haspopup="menu"
                 :aria-expanded="addMenuOpen ? 'true' : 'false'"
@@ -172,7 +258,7 @@
               v-if="codingModeEnabled"
               type="button"
               class="chat-coding-mode-chip"
-              :title="t('chat.codingMode.disableLabel')"
+              v-tip="t('chat.codingMode.disableLabel')"
               :aria-label="t('chat.codingMode.disableLabel')"
               :aria-busy="codingModeSettingsBusy ? 'true' : 'false'"
               :disabled="codingModeSettingsBusy"
@@ -215,7 +301,7 @@
                 type="button"
                 class="btn btn--icon btn--ghost chat-orch-btn"
                 :class="{ 'is-active': orchestration?.form === 'subagent' }"
-                :title="t('chat.orchestration.btnAssign')"
+                v-tip="t('chat.orchestration.btnAssign')"
                 :aria-label="t('chat.orchestration.btnAssign')"
                 aria-haspopup="dialog"
                 :aria-expanded="agentPanelOpen ? 'true' : 'false'"
@@ -241,7 +327,7 @@
                 type="button"
                 class="btn btn--icon btn--ghost chat-orch-btn"
                 :class="{ 'is-active': orchestration?.form === 'team' || orchestration?.form === 'expert' }"
-                :title="t('chat.orchestration.btnTeam')"
+                v-tip="t('chat.orchestration.btnTeam')"
                 :aria-label="t('chat.orchestration.btnTeam')"
                 aria-haspopup="dialog"
                 :aria-expanded="teamPanelOpen ? 'true' : 'false'"
@@ -263,7 +349,7 @@
                 type="button"
                 class="btn btn--icon btn--ghost chat-orch-btn"
                 :class="{ 'is-active': orchestration?.swarmOn === true }"
-                :title="t('chat.orchestration.btnSwarm')"
+                v-tip="t('chat.orchestration.btnSwarm')"
                 :aria-label="t('chat.orchestration.btnSwarm')"
                 aria-haspopup="dialog"
                 :aria-expanded="swarmPanelOpen ? 'true' : 'false'"
@@ -286,7 +372,7 @@
                 type="button"
                 class="btn btn--icon btn--ghost chat-orch-btn"
                 :class="{ 'is-active': orchestration?.modeKey && orchestration.modeKey !== 'standard_doit' }"
-                :title="t('chat.orchestration.capabilitiesTitle')"
+                v-tip="t('chat.orchestration.capabilitiesTitle')"
                 :aria-label="t('chat.orchestration.capabilitiesTitle')"
                 aria-haspopup="dialog"
                 :aria-expanded="modePanelOpen ? 'true' : 'false'"
@@ -307,7 +393,7 @@
               <button
                 class="btn btn--icon btn--ghost chat-more-actions-btn"
                 :class="{ 'is-active': moreActionsOpen }"
-                :title="t('chrome.more')"
+                v-tip="t('chrome.more')"
                 :aria-label="t('chrome.more')"
                 aria-haspopup="menu"
                 :aria-expanded="moreActionsOpen ? 'true' : 'false'"
@@ -321,11 +407,23 @@
                 role="menu"
                 :aria-label="t('chrome.more')"
               >
+                <!-- ≤820px 右侧浮条隐藏后，composer 的「更多」是工作台的第二入口。
+                     桌面保留右边缘浮条，这里用 CSS 收起来避免重复。 -->
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="chat-more-actions-menu__workbench"
+                  data-testid="composer-workbench-entry"
+                  @click="openWorkbenchFromMore"
+                >
+                  <Icon name="listTree" :size="16" />
+                  <span>{{ t('workbench.title') }}</span>
+                </button>
                 <button
                   type="button"
                   role="menuitem"
                   :class="{ 'is-active': voiceRecording, 'chat-mic--needs-setup': !voiceReady }"
-                  :title="voiceReady ? t('chat.recordVoice') : t('chat.voiceUnavailableHint')"
+                  v-tip="voiceReady ? t('chat.recordVoice') : t('chat.voiceUnavailableHint')"
                   :aria-label="voiceReady ? t('chat.recordVoice') : t('chat.voiceUnavailableHint')"
                   :disabled="voiceBusy"
                   @click="triggerVoice"
@@ -336,6 +434,7 @@
                 <button
                   type="button"
                   role="menuitem"
+                  v-tip="t('chat.exportMarkdown')"
                   :aria-label="t('chat.exportMarkdown')"
                   @click="exportConversation"
                 >
@@ -347,7 +446,7 @@
                   type="button"
                   role="menuitem"
                   data-testid="chat-composer-action-keepalive"
-                  :title="promptCacheKeepaliveSessionReady
+                  v-tip="promptCacheKeepaliveSessionReady
                     ? t('chat.promptCacheKeepalive.action')
                     : t('chat.promptCacheKeepalive.unavailableHint')"
                   :aria-label="promptCacheKeepaliveAriaLabel"
@@ -375,12 +474,23 @@
           </div>
           <ChatContextMeter :status="contextStatus ?? null" />
           <div class="chat-input-actions chat-input-actions--right">
+            <button
+              type="button"
+              class="btn btn--icon btn--ghost chat-mobile-more-btn"
+              :class="{ 'is-active': mobileMoreOpen }"
+              :aria-label="t('chrome.more')"
+              :aria-expanded="mobileMoreOpen ? 'true' : 'false'"
+              data-testid="composer-mobile-more"
+              @click="mobileMoreOpen = !mobileMoreOpen"
+            >
+              <Icon name="moreHorizontal" :size="18" />
+            </button>
             <Transition name="composer-ctl" mode="out-in">
               <button
                 v-if="canStop"
                 key="stop"
                 class="btn btn--icon btn--danger chat-send-btn"
-                :title="stopTargetsPlanRun
+                v-tip="stopTargetsPlanRun
                   ? t('chat.planRun.stopExecutionEsc')
                   : t('chat.stopResponseEsc')"
                 :aria-label="stopTargetsPlanRun
@@ -395,7 +505,7 @@
                 key="send"
                 class="btn btn--icon btn--primary chat-send-btn"
                 :class="{ 'is-ready': hasSendContent && !sendBlockedMessage && !inputDisabled }"
-                :title="sendBlockedMessage || sendButtonTitle"
+                v-tip="sendBlockedMessage || sendButtonTitle"
                 :aria-label="replanActive ? t('chat.plan.reviseSend') : t('chat.send')"
                 :aria-describedby="sendBlockedMessage ? 'chat-composer-send-status' : undefined"
                 :disabled="Boolean(sendBlockedMessage) || inputDisabled"
@@ -405,6 +515,10 @@
               </button>
             </Transition>
           </div>
+          <!-- 键位语义只在该输入面板获得焦点时出现：不抢焦点，也不在阅读时占位。 -->
+          <p class="chat-composer-keyhint" aria-hidden="true">
+            {{ t('chat.composer.keyHint') }}
+          </p>
           </div>
         </div>
       </div>
@@ -449,6 +563,7 @@ import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
 import type { IconName } from '@/utils/icons'
 import ChatComposerAddMenu from '@/components/chat/ChatComposerAddMenu.vue'
+import { vTip } from '@/directives/tip'
 import ChatModelPicker from '@/components/chat/ChatModelPicker.vue'
 import MemoryFloorsPopover from '@/components/chat/MemoryFloorsPopover.vue'
 import ChatComposerPresets from '@/components/chat/ChatComposerPresets.vue'
@@ -477,7 +592,7 @@ import type { Attachment } from '@/types/chat'
 import type { ProjectWorkspaceItem } from '@/types/rpc'
 import type { EffortLevel } from '@/types/effort'
 import type { ModelRoutingMode } from '@/types/modelRouting'
-import type { SandboxRunMode, SandboxSetupState } from '@/types/sandbox'
+import { normalizeSandboxRunMode, type SandboxRunMode, type SandboxSetupState } from '@/types/sandbox'
 import type { CollaborationMode } from '@/types/plans'
 import type { PromptCacheKeepaliveStatus } from '@/types/promptCacheKeepalive'
 import type { WorkspaceGitSummary } from '@/composables/sessions/useWorkspaceStatus'
@@ -725,6 +840,29 @@ const contextRefs = useContextRefs()
 function removeRef(kind: string, id: string) {
   removeContextRef(kind, id)
 }
+/** 空输入且可交互时才提示「/ 命令」「@ 上下文」等入口（与 + 菜单同源）。 */
+const showAffordanceChips = computed(() =>
+  inputText.value.trim() === ''
+  && !props.inputDisabled
+  && !props.isStreaming,
+)
+
+/* 上下文条上的运行模式胶囊：显示当前模式，点击切到另一种允许模式。
+   与底部 RunModePanel 共用同一个 emit，不产生第二套写入路径。 */
+const runModeChipLabel = computed(() => {
+  if (!props.allowedRunModes?.length) return ''
+  return normalizeSandboxRunMode(props.runMode) === 'safe'
+    ? t('chat.composer.runModeSafe')
+    : t('chat.composer.runModeFull')
+})
+
+function toggleRunModeChip() {
+  if (props.runModeLocked) return
+  const current = normalizeSandboxRunMode(props.runMode)
+  const next: SandboxRunMode = current === 'safe' ? 'full' : 'safe'
+  if (!props.allowedRunModes.includes(next)) return
+  emit('setRunMode', next)
+}
 const promptCacheKeepaliveStatusText = computed(() => {
   const status = props.promptCacheKeepaliveStatus
   if (!status || status.state === 'off') return ''
@@ -754,6 +892,11 @@ function dismissRouterNewBadge() {
 }
 const addMenuAnchorEl = ref<HTMLElement | null>(null)
 const moreActionsAnchorEl = ref<HTMLElement | null>(null)
+/** <480px 的「更多」抽屉：默认收起，只保留输入框与发送键。 */
+const mobileMoreOpen = ref(false)
+watch(() => props.collapsed, (collapsed) => {
+  if (collapsed) mobileMoreOpen.value = false
+})
 
 const anyPopoverOpen = computed(() => activePopover.value !== null)
 
@@ -847,6 +990,12 @@ function toggleMoreActions() {
   ) {
     emit('refreshPromptCacheKeepalive')
   }
+}
+
+/** ≤820px：右侧浮条隐藏，从「更多」打开工作台（文件树标签）。 */
+function openWorkbenchFromMore() {
+  closeAllPopovers()
+  emit('openFileTree')
 }
 
 /** 点同一个控件开/关；点另一个控件直接抢占（单槽状态的语义）。 */
@@ -1263,7 +1412,7 @@ defineExpose<ChatComposerExpose>({
   background: var(--bg-elevated);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
 }
 
 .attachment-chip--busy {
@@ -1302,7 +1451,7 @@ defineExpose<ChatComposerExpose>({
   border: 2px solid var(--text-muted);
   border-top-color: transparent;
   border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+  animation: spin var(--dur-ambient-800) linear infinite;
 }
 
 .attachment-chip__name {
@@ -1316,7 +1465,7 @@ defineExpose<ChatComposerExpose>({
 
 .attachment-chip__meta {
   color: var(--text-dim);
-  font-size: 0.6875rem;
+  font-size: var(--fs-2xs);
   min-width: 0;
   max-width: 150px;
   overflow: hidden;
@@ -1336,7 +1485,7 @@ defineExpose<ChatComposerExpose>({
   border: none;
   cursor: pointer;
   color: var(--text-muted);
-  font-size: 0.875rem;
+  font-size: var(--fs-sm);
 }
 
 .attachment-action:hover {
@@ -1346,32 +1495,42 @@ defineExpose<ChatComposerExpose>({
 .chat-input-panel {
   display: flex;
   flex-direction: column;
-  min-height: 128px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-modal);
-  background: var(--bg-surface);
-  box-shadow: var(--shadow-xs);
+  min-height: var(--composer-min-height);
+  border: 1px solid var(--composer-border);
+  border-radius: var(--composer-radius);
+  background: var(--composer-bg);
+  box-shadow: var(--composer-shadow);
   position: relative;
+}
+
+.chat-input-panel:focus-within {
+  background: var(--composer-bg-focus);
+  border-color: var(--composer-border-focus);
+  box-shadow: var(--composer-shadow-focus);
 }
 
 /* Glass is opt-in. ChatComposer is also reused outside ChatView, where an
    opaque panel remains the compatibility-safe default. */
 .chat-composer--floating .chat-input-panel {
-  background: color-mix(in srgb, var(--bg-surface) 72%, transparent);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-  backdrop-filter: blur(16px) saturate(140%);
-  box-shadow: var(--shadow-lg);
+  background: var(--composer-bg-floating);
+  -webkit-backdrop-filter: blur(var(--composer-blur)) saturate(var(--composer-saturate));
+  backdrop-filter: blur(var(--composer-blur)) saturate(var(--composer-saturate));
+  box-shadow: var(--composer-shadow-floating);
+}
+
+.chat-composer--floating .chat-input-panel:focus-within {
+  background: var(--composer-bg-floating-focus);
 }
 
 @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
   .chat-composer--floating .chat-input-panel {
-    background: var(--bg-surface);
+    background: var(--composer-bg-docked);
   }
 }
 
 @media (prefers-reduced-transparency: reduce) {
   .chat-composer--floating .chat-input-panel {
-    background: var(--bg-surface);
+    background: var(--composer-bg-docked);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
@@ -1445,12 +1604,12 @@ defineExpose<ChatComposerExpose>({
 }
 
 /* Floating-composer toggle off (docked layout): the panel is a solid surface
-   — no glass to read the transcript through. !important beats apple-modern's
-   `#app .chat .chat-input-panel:focus-within` id-scoped surface. */
+   — no glass to read the transcript through. Theme authority is the token,
+   not an !important race against apple-modern. */
 .chat-composer--docked .chat-input-panel {
-  background: var(--bg-surface) !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
+  background: var(--composer-bg-docked);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 /* A one-row grid animates to zero without imposing an arbitrary max-height on
@@ -1530,15 +1689,65 @@ defineExpose<ChatComposerExpose>({
   align-items: center;
 }
 
+/* 工具条按**固有宽度**换行，而不是写死某个断点：1024 档面板 711px、右侧簇与
+   左侧控件合计约 785px，靠隐藏会让「更多」以外的入口消失；换行后每个控件
+   仍可见、可点。右侧簇在换行后靠右（margin-left:auto），读起来是第二排而不是
+   掉到最左边。 */
 .chat-input-footer {
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 0.75rem;
+  row-gap: 0.25rem;
   padding: 0.25rem 0.625rem 0.625rem;
 }
 
 .chat-input-actions {
+  flex-wrap: wrap;
   gap: 0.25rem;
   min-width: 0;
+}
+
+/* 键位说明：只在输入面板获得焦点时出现，避免常驻噪声；移动端没有物理键盘。
+   绝对定位而不是 flex 子项：它一旦参与宽度分配，会把左侧控件簇挤成竖排。 */
+.chat-composer-keyhint {
+  position: absolute;
+  left: 50%;
+  bottom: var(--sp-1);
+  z-index: var(--layer-aux);
+  margin: 0;
+  padding-inline: var(--sp-2);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--bg-surface) 92%, transparent);
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(-50%);
+  transition: opacity var(--dur-fast) var(--ease-standard);
+}
+
+.chat-input-panel:focus-within .chat-composer-keyhint {
+  opacity: 1;
+}
+
+@media (hover: none), (max-width: 640px) {
+  .chat-composer-keyhint {
+    display: none;
+  }
+}
+
+.chat-input-actions--left {
+  /* basis 0：让右簇（发送键）留在第一行最右，而不是被左簇的固有宽度整行挤到
+     第三行；左簇自己再按内部宽度换行。 */
+  flex: 1 1 0;
+}
+
+.chat-input-actions--right {
+  flex: 0 0 auto;
+  margin-left: auto;
 }
 
 .chat-settings-anchor {
@@ -1591,6 +1800,19 @@ defineExpose<ChatComposerExpose>({
   opacity: var(--state-disabled-opacity);
 }
 
+/* 工作台入口只在 ≤820px（右边缘浮条隐藏）时出现；桌面保留原浮条。 */
+.chat-more-actions-menu button.chat-more-actions-menu__workbench {
+  display: none;
+}
+
+@media (max-width: 767.98px) {
+  .chat-more-actions-menu button.chat-more-actions-menu__workbench {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    border-radius: var(--radius-control) var(--radius-control) 0 0;
+  }
+}
+
 .chat-more-actions-menu__copy,
 .chat-more-actions-menu__copy small {
   display: block;
@@ -1639,6 +1861,45 @@ defineExpose<ChatComposerExpose>({
   position: relative;
 }
 
+.chat-composer-affordance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.75rem 1rem 0;
+}
+
+.chat-composer--new-landing .chat-composer-affordance {
+  padding: 1rem 1.5rem 0;
+}
+
+.chat-affordance-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.chat-affordance-chip:hover,
+.chat-affordance-chip:focus-visible {
+  outline: 0;
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--border));
+  background: var(--bg-elevated);
+  color: var(--text);
+}
+
+.chat-affordance-chip:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
 .chat-textarea {
   width: 100%;
   min-height: 68px;
@@ -1648,7 +1909,7 @@ defineExpose<ChatComposerExpose>({
   border-radius: 0;
   background: transparent;
   color: var(--text);
-  font-size: 0.9375rem;
+  font-size: var(--fs-md);
   line-height: 1.5;
   resize: none;
   outline: none;
@@ -1658,7 +1919,7 @@ defineExpose<ChatComposerExpose>({
 .chat-composer--new-landing .chat-textarea {
   min-height: 108px;
   padding: 1.25rem 1.5rem 0.5rem;
-  font-size: 1rem;
+  font-size: var(--fs-md);
 }
 
 .chat-textarea:focus {
@@ -1714,7 +1975,7 @@ defineExpose<ChatComposerExpose>({
   border-radius: 999px;
   background: var(--accent);
   color: var(--bg-surface);
-  font-size: 8px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   line-height: 1.25;
   letter-spacing: 0.04em;
@@ -1936,9 +2197,14 @@ defineExpose<ChatComposerExpose>({
   }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   .chat-composer {
     padding: 0.5rem 0.75rem;
+  }
+
+  /* 工具条换行后，右侧簇（含发送键）仍贴右，而不是落到下一行的最左端。 */
+  .chat-input-actions--right {
+    margin-left: auto;
   }
 
   .chat-composer--floating {
@@ -1947,6 +2213,84 @@ defineExpose<ChatComposerExpose>({
 
   .chat-composer--floating.chat-composer--collapsed {
     padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+.chat-mobile-more-btn,
+.chat-mobile-quick {
+  display: none;
+}
+
+/* 手机（<480px）：面板默认只留输入框 + 发送键（右下），其余控件收进「更多」。
+   平板及以上完全沿用原布局，不受这条断点影响。 */
+@media (max-width: 767.98px) {
+  .chat-composer {
+    padding: 0.5rem 0.625rem calc(0.5rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .chat-input-panel,
+  .chat-composer--new-landing .chat-input-panel {
+    min-height: 0;
+  }
+
+  /* 空输入教学 chip 与 + 菜单重复，手机上让位给输入框；入口仍在「更多」抽屉。 */
+  .chat-composer-affordance {
+    display: none;
+  }
+
+  .chat-textarea,
+  .chat-composer--new-landing .chat-textarea {
+    min-height: 56px;
+    max-height: 132px;
+  }
+
+  .chat-input-footer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 6px;
+    padding: 0.25rem 0.5rem 0.5rem;
+  }
+
+  .chat-input-actions--left {
+    display: none;
+    grid-column: 1 / -1;
+    grid-row: 1;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .chat-composer--mobile-more .chat-input-actions--left {
+    display: flex;
+  }
+
+  .chat-input-footer :deep(.ctx-meter) {
+    display: none;
+  }
+
+  /* 发送键固定在右下：右簇永远落在最后一行、最右列。 */
+  .chat-input-actions--right {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
+    align-self: end;
+    gap: 6px;
+  }
+
+  .chat-mobile-more-btn,
+  .chat-mobile-quick {
+    display: inline-flex;
+  }
+
+  .chat-mobile-more-btn.is-active {
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    color: var(--accent);
+  }
+
+  .chat-mobile-quick__at {
+    font-family: var(--font-mono);
+    font-size: var(--fs-md);
+    line-height: 1;
   }
 }
 

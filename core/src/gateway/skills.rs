@@ -36,14 +36,18 @@ fn skill_view_with_origin(
     include_content: bool,
 ) -> Value {
     let file_path = match &s.source {
-        crate::skills::registry::SkillSource::Local { path } => {
-            Some(path.display().to_string())
-        }
+        crate::skills::registry::SkillSource::Local { path } => Some(path.display().to_string()),
         _ => None,
     };
     let kind = file_path
         .as_deref()
-        .map(|p| if p.ends_with("SKILL.md") { "skill_md" } else { "yaml" })
+        .map(|p| {
+            if p.ends_with("SKILL.md") {
+                "skill_md"
+            } else {
+                "yaml"
+            }
+        })
         .unwrap_or("plugin_ref");
     let mut view = json!({
         "name": s.name,
@@ -78,7 +82,13 @@ fn skill_view_with_origin(
 /// 技能目录 + 插件清单声明的技能（目录优先，插件不覆盖同名真实实现）。
 ///
 /// 返回 `(合并后的技能, 技能名 → 插件名, 桥接报告)`。
-fn merged_skills(ctx: &GatewayContext) -> (Vec<crate::skills::registry::Skill>, HashMap<String, String>, BridgeReport) {
+fn merged_skills(
+    ctx: &GatewayContext,
+) -> (
+    Vec<crate::skills::registry::Skill>,
+    HashMap<String, String>,
+    BridgeReport,
+) {
     let loader = SkillLoader::new(&skills_dir(ctx));
     // 索引扫描：列表/选择只需要元数据 + 正文摘要，完整正文留给 `use_skill` 按需加载。
     let base = match loader.scan_index() {
@@ -311,7 +321,9 @@ pub fn skills_set_enabled(ctx: &GatewayContext, params: &Value) -> Value {
             "path": outcome.path.map(|p| p.display().to_string()),
             "appliesTo": "next_load",
         }),
-        Err(e) => json!({ "ok": false, "name": name, "message": format!("{e}"), "code": "SKILL_TOGGLE_FAILED" }),
+        Err(e) => {
+            json!({ "ok": false, "name": name, "message": format!("{e}"), "code": "SKILL_TOGGLE_FAILED" })
+        }
     }
 }
 
@@ -409,16 +421,12 @@ pub fn skills_create(ctx: &GatewayContext, params: &Value) -> Value {
     // 名称安全化：用户可用中文/空格展示名，落盘 stem 折成 `[A-Za-z0-9_-]`
     let safe_name = match crate::skills::loader::slugify_skill_name(name) {
         Ok(n) => n,
-        Err(e) => {
-            return json!({ "success": false, "message": format!("技能名不合法: {e}") })
-        }
+        Err(e) => return json!({ "success": false, "message": format!("技能名不合法: {e}") }),
     };
     let loader = SkillLoader::new(&skills_dir(ctx));
     let path = match loader.try_skill_path(&safe_name) {
         Ok(p) => p,
-        Err(e) => {
-            return json!({ "success": false, "message": format!("非法技能名: {e}") })
-        }
+        Err(e) => return json!({ "success": false, "message": format!("非法技能名: {e}") }),
     };
     if path.exists() {
         return json!({ "success": false, "message": format!("技能 '{safe_name}' 已存在") });
@@ -572,12 +580,13 @@ mod tests {
         assert_eq!(v["success"], true, "创建应成功: {v}");
         let content = std::fs::read_to_string(dir.join("My-Skill.yaml")).unwrap();
         let parsed: serde_yaml::Value = serde_yaml::from_str(&content).unwrap();
-        assert_eq!(parsed["version"].as_str().unwrap(), "1.0.0", "不能注入 version");
+        assert_eq!(
+            parsed["version"].as_str().unwrap(),
+            "1.0.0",
+            "不能注入 version"
+        );
         assert_eq!(parsed["intent"][0].as_str().unwrap(), "a: b");
-        assert!(parsed["description"]
-            .as_str()
-            .unwrap()
-            .contains("无害描述"));
+        assert!(parsed["description"].as_str().unwrap().contains("无害描述"));
 
         let _ = std::fs::remove_dir_all(&base);
     }

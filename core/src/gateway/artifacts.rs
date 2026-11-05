@@ -146,8 +146,11 @@ pub fn artifacts_open_in_system(params: &Value) -> Value {
         return rpc_err(1401, "缺少 artifact id 或 path");
     };
     let explicit = params.get("projectPath").and_then(Value::as_str);
-    let roots = crate::workspace::resolve_for_session(explicit).roots().to_vec();
-    let canonical = match crate::gateway::open_path::open_path_checked(&target, &roots, registered) {
+    let roots = crate::workspace::resolve_for_session(explicit)
+        .roots()
+        .to_vec();
+    let canonical = match crate::gateway::open_path::open_path_checked(&target, &roots, registered)
+    {
         Ok(path) => path,
         Err(err) => return rpc_err(err.code(), &err.message()),
     };
@@ -331,10 +334,7 @@ pub async fn artifact_download(
 /// 请求里的会话键（与 pyengine `session_key.request_session_key` 同优先级：
 /// 品牌名头 → 旧名头 → 查询参数）。头优先是刻意的 —— URL 里的凭据会进日志与 Referer，
 /// 查询参数只为兼容不能设请求头的调用方保留。
-fn requested_session_key(
-    headers: &axum::http::HeaderMap,
-    uri: &axum::http::Uri,
-) -> Option<String> {
+fn requested_session_key(headers: &axum::http::HeaderMap, uri: &axum::http::Uri) -> Option<String> {
     for name in ["x-marguerite-session-key", "x-opensquilla-session-key"] {
         if let Some(value) = headers.get(name).and_then(|v| v.to_str().ok()) {
             let trimmed = value.trim();
@@ -473,4 +473,3 @@ mod rest_tests {
         assert_eq!(ascii_filename(""), "artifact");
     }
 }
-

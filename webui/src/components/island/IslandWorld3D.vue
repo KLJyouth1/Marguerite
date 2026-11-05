@@ -364,7 +364,7 @@ const focusedProp = computed<FocusedProp | null>(() => hud.value.focus)
   position: absolute;
   bottom: 8px;
   left: 12px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
   background: var(--scrim);
   padding: 4px 8px;
@@ -377,7 +377,7 @@ const focusedProp = computed<FocusedProp | null>(() => hud.value.focus)
 
 .world3d__note {
   margin-top: 8px;
-  font-size: 13px;
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
 }
 
@@ -389,7 +389,7 @@ const focusedProp = computed<FocusedProp | null>(() => hud.value.focus)
 
 .tiers__title {
   margin: 0 0 8px 0;
-  font-size: 14px;
+  font-size: var(--fs-sm);
   font-weight: 600;
 }
 
@@ -427,7 +427,7 @@ const focusedProp = computed<FocusedProp | null>(() => hud.value.focus)
 
 .npc__title {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--fs-sm);
   font-weight: 600;
 }
 
@@ -449,12 +449,12 @@ const focusedProp = computed<FocusedProp | null>(() => hud.value.focus)
 
 .npc__line {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-xs);
 }
 
 .npc__disclaimer {
   margin-top: 4px;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 </style>

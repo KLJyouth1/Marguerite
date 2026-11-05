@@ -44,11 +44,7 @@ const VECTOR_FORMAT_KEY: &str = "vector_format";
 /// 把口径写进库本身，是让它可被检测的唯一办法。
 fn vector_format_stamp() -> String {
     let provider = EmbeddingProvider::global();
-    format!(
-        "{}:{}",
-        provider.name(),
-        lexical::TOKENIZER_VERSION
-    )
+    format!("{}:{}", provider.name(), lexical::TOKENIZER_VERSION)
 }
 
 /// 记忆条目
@@ -60,8 +56,10 @@ pub struct MemoryItem {
     pub meta: String,
     /// 时间戳
     pub timestamp: String,
-    /// 综合分 = `max(实词覆盖率, 余弦)`，见 [`scoring`]
+    /// 综合分 = 实词覆盖率；余弦只在同分时参与排序，见 [`scoring`]
     pub score: f64,
+    /// 余弦精排分（只做同覆盖率 tie-break）
+    pub cosine: f64,
     /// 与查询共享的实词个数（词面证据）
     pub keyword_overlap: usize,
     /// 两路证据都弱：注入时应标注为候选而非事实
@@ -140,16 +138,18 @@ fn hash_to(s: &str, seed: u64) -> usize {
 fn sort_items(items: &mut [MemoryItem]) {
     items.sort_by(|a, b| {
         scoring::lexical_first(a.keyword_overlap, a.score, b.keyword_overlap, b.score)
+            .then(b.cosine.total_cmp(&a.cosine))
             .then(a.timestamp.cmp(&b.timestamp))
             .then(a.content.cmp(&b.content))
     });
 }
 
 /// 截断（规则见 [`scoring`]）：本次查询拿不出词面证据时一条都不给，
-/// 否则只保留「不比最好的那条差 40%」的命中，然后取前 `limit` 条。
+/// 否则保留本轮正证据 P25 分位线以上的命中，然后取前 `limit` 条。
 fn keep_by_relative_score(items: &mut Vec<MemoryItem>, limit: usize) {
-    let best = items.first().map(|i| i.score).unwrap_or(0.0);
-    items.retain(|i| scoring::keeps(best, i.score));
+    let scores: Vec<f64> = items.iter().map(|i| i.score).collect();
+    let cutoff = scoring::cutoff(&scores);
+    items.retain(|i| scoring::keeps(cutoff, i.score));
     items.truncate(limit);
 }
 
@@ -174,6 +174,8 @@ struct IndexRow {
     /// 词面那一路证据需要它；不在每次检索里重算 —— 检索是全表扫描，
     /// 逐查询重新分词会把 O(库大小) 的常数再乘一遍。
     words: Vec<String>,
+    /// bot 归属（NULL = 无 bot 的旧数据/共享数据）。
+    agent_id: Option<String>,
 }
 
 impl LongTermMemory {
@@ -202,6 +204,18 @@ impl LongTermMemory {
                 key TEXT PRIMARY KEY,
                 value TEXT NOT NULL
             );",
+        )?;
+        // 归属迁移（2026-11-03）：只增列，NULL = 无 bot 的旧记忆。幂等。
+        crate::bot::migration::ensure_column(
+            &db,
+            "marguerite_ltm_gw.db",
+            "long_term_memory",
+            "agent_id",
+            "TEXT",
+        )
+        .map_err(|e| anyhow::anyhow!(e))?;
+        db.execute_batch(
+            "CREATE INDEX IF NOT EXISTS idx_ltm_agent ON long_term_memory(agent_id);",
         )?;
         self.db = Some(db);
         // 口径戳记：分词/嵌入后端变化后，**同维度**的旧向量无法靠「维度不符」发现，
@@ -252,6 +266,20 @@ impl LongTermMemory {
 
     /// 存储一条记忆（自动嵌入向量，使用当前注入的嵌入后端）
     pub fn store(&mut self, content: &str, meta: &str) -> Result<()> {
+        self.store_scoped(content, meta, None)
+    }
+
+    /// 存储一条**归属到某个 bot** 的记忆（`agent_id=None` = 旧共享语义）。
+    ///
+    /// 与 [`Self::store`] 的唯一区别是写入归属列；检索侧由
+    /// [`crate::bot::RecallScope`] 决定可见范围。
+    pub fn store_scoped(
+        &mut self,
+        content: &str,
+        meta: &str,
+        agent_id: Option<&str>,
+    ) -> Result<()> {
+        let agent_id = agent_id.map(str::trim).filter(|s| !s.is_empty());
         let db = self.db()?;
         let vec = EmbeddingProvider::global().embed(content);
         let vector = vec
@@ -261,8 +289,8 @@ impl LongTermMemory {
             .join(",");
         let now = Utc::now().to_rfc3339();
         db.execute(
-            "INSERT INTO long_term_memory (content, meta, vector, timestamp) VALUES (?1, ?2, ?3, ?4)",
-            rusqlite::params![content, meta, vector, now],
+            "INSERT INTO long_term_memory (content, meta, vector, timestamp, agent_id) VALUES (?1, ?2, ?3, ?4, ?5)",
+            rusqlite::params![content, meta, vector, now, agent_id],
         )?;
         // 索引已加载时增量追加（复用刚算出的向量，零额外开销）；
         // 未加载则无需动作：下次 search 看到 data_version 未变时会走全量加载路径
@@ -275,6 +303,7 @@ impl LongTermMemory {
                     timestamp: now,
                     words: content_words(content),
                     vec,
+                    agent_id: agent_id.map(str::to_string),
                 });
             }
         }
@@ -282,13 +311,24 @@ impl LongTermMemory {
     }
 
     /// 语义检索：幅度按 [`scoring::fuse`]（零词面重合在默认后端下直接记 0），次序按
-    /// [`scoring::lexical_first`]（词面档在前），再按 [`scoring::keeps`] 相对截断丢弃
+    /// [`scoring::lexical_first`]（词面档在前），再按正证据 P25 分位截断丢弃
     /// （规则见 [`scoring`]）。
     ///
     /// ⚠️ 旧实现是「余弦 ≥ 0.35 的绝对门」。这一路是**默认开启**的 prompt 注入路，
     /// 所以绝对门的饿死效应直接对用户可见：实测中文改写档最佳余弦中位数 0.346
     /// 恰好压在门下 —— 那一整档什么都不注入，看起来就像「记忆功能不存在」。
     pub fn search(&self, query: &str, limit: usize) -> Result<Vec<MemoryItem>> {
+        self.search_scoped(query, limit, crate::bot::RecallScope::Legacy)
+    }
+
+    /// 按 bot 归属检索：`Legacy` 只召回 `agent_id IS NULL`（迁移前全部行），
+    /// `Bot(id)` 召回 `NULL + 本 bot`，**永不命中其他 bot 的行**。
+    pub fn search_scoped(
+        &self,
+        query: &str,
+        limit: usize,
+        scope: crate::bot::RecallScope<'_>,
+    ) -> Result<Vec<MemoryItem>> {
         let provider = EmbeddingProvider::global();
         let qvec = provider.embed(query);
         let query_words = content_words(query);
@@ -316,15 +356,24 @@ impl LongTermMemory {
 
         let mut scored: Vec<MemoryItem> = Vec::with_capacity(rows.len());
         for row in rows {
+            // bot 归属过滤：不属于当前作用域的行连打分都不做（避免日志里的假命中）。
+            if !scope.includes(row.agent_id.as_deref()) {
+                continue;
+            }
             // 维度不符的旧向量（如切换模型后端前写入）在加载时已跳过
             let cosine = provider.cosine(&qvec, &row.vec);
             let overlap = shared_content_words(&query_words, &row.words);
-            let score = scoring::fuse(overlap, scoring::coverage(query_words.len(), overlap), cosine);
+            let score = scoring::fuse(
+                overlap,
+                scoring::coverage(query_words.len(), overlap),
+                cosine,
+            );
             scored.push(MemoryItem {
                 content: row.content.clone(),
                 meta: row.meta.clone(),
                 timestamp: row.timestamp.clone(),
                 score,
+                cosine,
                 keyword_overlap: overlap,
                 weak: scoring::is_weak(score),
             });
@@ -346,14 +395,16 @@ impl LongTermMemory {
     fn load_index_rows(&self) -> Result<(Vec<IndexRow>, usize)> {
         let db = self.db()?;
         let dim = EmbeddingProvider::global().dim();
-        let mut stmt =
-            db.prepare("SELECT content, meta, vector, timestamp FROM long_term_memory ORDER BY id")?;
+        let mut stmt = db.prepare(
+            "SELECT content, meta, vector, timestamp, agent_id FROM long_term_memory ORDER BY id",
+        )?;
         let iter = stmt.query_map([], |row| {
             Ok((
                 row.get::<_, String>(0)?,
                 row.get::<_, String>(1)?,
                 row.get::<_, String>(2)?,
                 row.get::<_, String>(3)?,
+                row.get::<_, Option<String>>(4)?,
             ))
         })?;
         let mut rows = Vec::new();
@@ -374,6 +425,7 @@ impl LongTermMemory {
                 meta: item.1,
                 timestamp: item.3,
                 vec,
+                agent_id: item.4,
             });
         }
         Ok((rows, skipped))
@@ -442,6 +494,20 @@ impl LongTermMemory {
     /// 调用方按需周期调用（如每 N 条消息后）。已存在的完全相同内容会跳过
     /// （去重），避免重复调用导致长期记忆膨胀。
     pub fn consolidate(&mut self, sensory: &SensoryMemory) -> Result<usize> {
+        self.consolidate_in_scope(sensory, None)
+    }
+
+    /// 按 bot 归属沉淀：写入 `agent_id`，去重也只在同一作用域内进行。
+    ///
+    /// 关键点：去重必须走 **[`Self::search_scoped`]**。若用无作用域检索，
+    /// bot A 已写入的同一条内容会因为在 `Legacy` 视角下不可见而被重复写入。
+    pub fn consolidate_in_scope(
+        &mut self,
+        sensory: &SensoryMemory,
+        agent_id: Option<&str>,
+    ) -> Result<usize> {
+        let agent_id = agent_id.map(str::trim).filter(|s| !s.is_empty());
+        let scope = crate::bot::RecallScope::from_owner(agent_id);
         let messages = sensory.get_all_messages();
         let mut stored = 0;
         for msg in messages {
@@ -451,13 +517,13 @@ impl LongTermMemory {
             }
             // 去重：相同内容已存在则跳过（consolidate 会被周期调用）
             let dup = self
-                .search(&content, 1)
+                .search_scoped(&content, 1, scope)
                 .map(|hits| hits.iter().any(|h| h.content == content))
                 .unwrap_or(false);
             if dup {
                 continue;
             }
-            self.store(&content, "consolidated")?;
+            self.store_scoped(&content, "consolidated", agent_id)?;
             stored += 1;
         }
         Ok(stored)
@@ -520,6 +586,7 @@ impl HierarchicalMemory {
                     // 0.4 是历史占位常量，不是测出来的相关性 —— 如实标成弱证据，
                     // 别让降级结果冒充一个有分数的语义命中。
                     score: 0.4,
+                    cosine: 0.0,
                     keyword_overlap: 0,
                     weak: true,
                 });
@@ -649,7 +716,10 @@ mod tests {
                 r.get::<_, String>(0)
             })
             .unwrap();
-        assert_eq!(dim_now.split(',').count(), EmbeddingProvider::global().dim());
+        assert_eq!(
+            dim_now.split(',').count(),
+            EmbeddingProvider::global().dim()
+        );
         let _ = std::fs::remove_file(&path);
     }
 
@@ -720,6 +790,109 @@ mod tests {
             hits.iter().any(|h| h.content.contains("并发索引缓存")),
             "其他实例的写入应经 data_version 失效检测后可见"
         );
+        let _ = std::fs::remove_file(&path);
+    }
+
+    /// 交叉命中必须为 0（正反两个方向），同时旧共享数据对两者都保留。
+    #[test]
+    fn scoped_search_never_crosses_bots() {
+        let path = temp_db("bot_scope");
+        let _ = std::fs::remove_file(&path);
+        let mut mem = LongTermMemory::new(&path);
+        mem.init().unwrap();
+        mem.store_scoped("alpha 旧共享记忆：无 bot 归属", "legacy", None)
+            .unwrap();
+        mem.store_scoped("alpha 是 bot-a 的私有记忆", "a", Some("bot-a"))
+            .unwrap();
+        mem.store_scoped("alpha 是 bot-b 的私有记忆", "b", Some("bot-b"))
+            .unwrap();
+
+        let a_hits = mem
+            .search_scoped("alpha", 10, crate::bot::RecallScope::Bot("bot-a"))
+            .unwrap();
+        let b_hits = mem
+            .search_scoped("alpha", 10, crate::bot::RecallScope::Bot("bot-b"))
+            .unwrap();
+        let legacy = mem.search("alpha", 10).unwrap();
+        println!(
+            "CROSS_HIT long_term A_HITS={:?} B_HITS={:?} LEGACY_HITS={:?}",
+            a_hits
+                .iter()
+                .map(|h| h.content.as_str())
+                .collect::<Vec<_>>(),
+            b_hits
+                .iter()
+                .map(|h| h.content.as_str())
+                .collect::<Vec<_>>(),
+            legacy
+                .iter()
+                .map(|h| h.content.as_str())
+                .collect::<Vec<_>>()
+        );
+        assert!(
+            !a_hits.iter().any(|h| h.content.contains("bot-b")),
+            "bot A 的检索命中了 bot B 的文档：{a_hits:?}"
+        );
+        assert!(
+            a_hits.iter().any(|h| h.content.contains("bot-a")),
+            "bot A 必须能召回自己的记忆"
+        );
+        assert!(
+            a_hits.iter().any(|h| h.content.contains("旧共享")),
+            "NULL 旧数据必须继续对 bot 可见"
+        );
+
+        assert!(
+            !b_hits.iter().any(|h| h.content.contains("bot-a")),
+            "bot B 的检索命中了 bot A 的文档：{b_hits:?}"
+        );
+        assert!(b_hits.iter().any(|h| h.content.contains("bot-b")));
+
+        // 旧会话（Legacy）检索结果 = 迁移前的行集合：只有 NULL 那条。
+        assert_eq!(
+            legacy.len(),
+            1,
+            "无 bot 上下文的检索必须只看旧共享行: {legacy:?}"
+        );
+        assert!(legacy[0].content.contains("旧共享"));
+
+        let _ = std::fs::remove_file(&path);
+    }
+
+    /// 重启后各 bot 的条目仍在，且数量正确（SQLite 落盘 + 归属列往返）。
+    #[test]
+    fn scoped_rows_survive_reopen_with_correct_counts() {
+        let path = temp_db("bot_reopen");
+        let _ = std::fs::remove_file(&path);
+        {
+            let mut mem = LongTermMemory::new(&path);
+            mem.init().unwrap();
+            mem.store_scoped("bot-a 记忆一", "a", Some("bot-a"))
+                .unwrap();
+            mem.store_scoped("bot-a 记忆二", "a", Some("bot-a"))
+                .unwrap();
+            mem.store_scoped("bot-b 记忆一", "b", Some("bot-b"))
+                .unwrap();
+        }
+        let mut reopened = LongTermMemory::new(&path);
+        reopened.init().unwrap();
+        assert_eq!(reopened.count().unwrap(), 3, "总行数必须保持 3");
+        let a = reopened
+            .search_scoped("记忆", 10, crate::bot::RecallScope::Bot("bot-a"))
+            .unwrap();
+        let a_own = a.iter().filter(|h| h.meta == "a").count();
+        assert_eq!(a_own, 2, "bot-a 自己的两条必须在: {a:?}");
+        let b = reopened
+            .search_scoped("记忆", 10, crate::bot::RecallScope::Bot("bot-b"))
+            .unwrap();
+        println!(
+            "MEMORY_REOPEN long_term total={} a_own={} b_own={}",
+            reopened.count().unwrap(),
+            a_own,
+            b.iter().filter(|h| h.meta == "b").count()
+        );
+        assert_eq!(b.iter().filter(|h| h.meta == "b").count(), 1);
+        assert!(b.iter().all(|h| !h.content.contains("bot-a")));
         let _ = std::fs::remove_file(&path);
     }
 }

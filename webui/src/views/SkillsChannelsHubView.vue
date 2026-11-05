@@ -3,6 +3,8 @@
     :tabs="TABS"
     ariaLabelKey="nav.skillsChannels"
     :keep-alive-max="2"
+    title-key="skills.hub.pageTitle"
+    subtitle-key="skills.hub.pageSubtitle"
     mobile-equal-tabs
   />
 </template>

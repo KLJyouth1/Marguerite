@@ -342,9 +342,7 @@ describe('ChatComposer popovers', () => {
       runModeLocked: true,
       runModeLockMessage: lockMessage,
     })
-    const chip = el.querySelector<HTMLButtonElement>(
-      'button[aria-label="Run mode & routing"]',
-    )
+    const chip = el.querySelector<HTMLButtonElement>('.run-mode-panel__chip')
     const tooltip = el.querySelector<HTMLElement>('[role="tooltip"]')
 
     expect(chip?.disabled).toBe(false)

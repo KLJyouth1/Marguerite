@@ -17,11 +17,15 @@ const bannedPatterns = [
     message: 'Electron preload access must stay behind src/platform/.',
   },
 ]
+// Word-boundary match: `activeProfile` is the stale platform global, but a
+// legitimate field named `activeProfileId` is not it. Substring matching
+// produced a false positive and would push contributors to rename correct
+// domain fields instead of removing the stale API.
 const stalePlatformPatterns = [
-  'activeProfile',
-  'cloudUrl',
-  'getDesktopRpcConnection',
-  'desktop:rpc-connection',
+  /\bactiveProfile\b/,
+  /\bcloudUrl\b/,
+  /\bgetDesktopRpcConnection\b/,
+  /desktop:rpc-connection/,
 ]
 
 // live-turn fold fence: the append-only turn log and its pure reducer are an internal
@@ -57,8 +61,8 @@ for (const file of walkFiles(srcRoot, /\.(ts|vue)$/, { skipFile: isTestFile })) 
     }
   }
   for (const pattern of stalePlatformPatterns) {
-    if (body.includes(pattern)) {
-      failures.push(`${rel}: stale desktop/cloud platform pattern found: "${pattern}".`)
+    if (pattern.test(body)) {
+      failures.push(`${rel}: stale desktop/cloud platform pattern found: "${pattern.source}".`)
     }
   }
   if (!isUnderChatComposables(rel) && !isChatView(rel)) {

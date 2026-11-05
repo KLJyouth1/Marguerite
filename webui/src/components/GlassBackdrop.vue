@@ -63,7 +63,7 @@ import { glassScene } from '@/composables/useGlassScene'
      0.85 时透上来只剩一层灰雾。 */
   opacity: 1;
   will-change: transform;
-  animation: glass-drift-a 96s cubic-bezier(0.42, 0, 0.58, 1) infinite;
+  animation: glass-drift-a var(--dur-ambient-96000) cubic-bezier(0.42, 0, 0.58, 1) infinite;
 }
 
 .glass-blob--1 {
@@ -78,7 +78,7 @@ import { glassScene } from '@/composables/useGlassScene'
   height: 56vh;
   right: -14vw;
   top: 2vh;
-  animation: glass-drift-b 118s cubic-bezier(0.42, 0, 0.58, 1) infinite;
+  animation: glass-drift-b var(--dur-ambient-118000) cubic-bezier(0.42, 0, 0.58, 1) infinite;
   animation-delay: -22s;
 }
 
@@ -87,7 +87,7 @@ import { glassScene } from '@/composables/useGlassScene'
   height: 58vh;
   left: 10vw;
   bottom: -22vh;
-  animation: glass-drift-c 132s cubic-bezier(0.42, 0, 0.58, 1) infinite;
+  animation: glass-drift-c var(--dur-ambient-132000) cubic-bezier(0.42, 0, 0.58, 1) infinite;
   animation-delay: -48s;
 }
 
@@ -97,7 +97,7 @@ import { glassScene } from '@/composables/useGlassScene'
   right: 4vw;
   bottom: -8vh;
   filter: blur(84px);
-  animation: glass-drift-a 108s cubic-bezier(0.42, 0, 0.58, 1) infinite;
+  animation: glass-drift-a var(--dur-ambient-108000) cubic-bezier(0.42, 0, 0.58, 1) infinite;
   animation-delay: -64s;
 }
 
@@ -108,7 +108,7 @@ import { glassScene } from '@/composables/useGlassScene'
   top: 20vh;
   filter: blur(96px);
   opacity: 0.5;
-  animation: glass-drift-b 142s cubic-bezier(0.42, 0, 0.58, 1) infinite;
+  animation: glass-drift-b var(--dur-ambient-142000) cubic-bezier(0.42, 0, 0.58, 1) infinite;
   animation-delay: -12s;
 }
 

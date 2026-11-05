@@ -409,7 +409,7 @@ defineExpose({
   position: fixed;
   inset-block: 0;
   left: var(--sidebar-width);
-  z-index: 205;
+  z-index: var(--layer-drawer-menu);
   width: 10px;
   padding: 0;
   border: 0;

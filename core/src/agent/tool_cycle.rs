@@ -4,6 +4,7 @@
 //! 提供超时控制、并发限制和结果收集能力。
 
 use std::collections::{HashMap, VecDeque};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -75,6 +76,11 @@ pub struct ToolCall {
     pub arguments: HashMap<String, String>,
     /// 超时时间
     pub timeout: Duration,
+    /// `timeout` 是否由调用方**显式**指定（模型 `timeout_sec` / `with_timeout`）。
+    ///
+    /// 显式指定时外层兜底预算不加余量（尊重用户/模型的硬上限）；默认预算
+    /// 才允许内层先触发（外层 = 内层预算 + 余量，仅作防挂起）。
+    pub timeout_explicit: bool,
 }
 
 impl ToolCall {
@@ -82,18 +88,24 @@ impl ToolCall {
     pub fn new(name: &str, arguments: HashMap<String, String>) -> Self {
         // 模型显式声明的 timeout_sec 必须真的生效，否则「模型说给 300s，外层 30s
         // 就掐死」——用户看到的就是工具超时。长任务命令再按命令特征自动放宽。
+        let timeout_explicit = arguments
+            .get("timeout_sec")
+            .and_then(|value| value.trim().parse::<u64>().ok())
+            .is_some_and(|secs| secs > 0);
         let timeout = declared_or_inferred_timeout(name, &arguments)
             .unwrap_or_else(|| default_timeout_for(name));
         Self {
             name: name.to_string(),
             arguments,
             timeout,
+            timeout_explicit,
         }
     }
 
-    /// 设置超时
+    /// 设置超时（显式指定：外层兜底不再加余量）。
     pub fn with_timeout(mut self, timeout: Duration) -> Self {
         self.timeout = timeout;
+        self.timeout_explicit = true;
         self
     }
 }
@@ -239,9 +251,16 @@ impl std::fmt::Display for CircuitReason {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             CircuitReason::ConsecutiveErrors { count } => {
-                write!(f, "连续 {count} 次工具错误（阈值 {CIRCUIT_MAX_CONSECUTIVE_ERRORS}）")
+                write!(
+                    f,
+                    "连续 {count} 次工具错误（阈值 {CIRCUIT_MAX_CONSECUTIVE_ERRORS}）"
+                )
             }
-            CircuitReason::ErrorRate { errors, calls, rate } => write!(
+            CircuitReason::ErrorRate {
+                errors,
+                calls,
+                rate,
+            } => write!(
                 f,
                 "60 秒窗口错误率 {:.2}%（{errors}/{calls}），阈值 {:.0}%",
                 rate * 100.0,
@@ -324,14 +343,13 @@ impl CircuitBreaker {
     ///
     /// `at_ms` 由调用方显式传入（一般取 `task_checkpoint::now_ms()`），便于离线单测
     /// 复现任意时间线，不读系统时钟。
-    pub fn observe(
-        &mut self,
-        call: &ToolCall,
-        result: &ToolResult,
-        at_ms: u64,
-    ) -> CircuitVerdict {
+    pub fn observe(&mut self, call: &ToolCall, result: &ToolResult, at_ms: u64) -> CircuitVerdict {
         let failed = result.is_error() || result.is_timeout();
-        self.consecutive_errors = if failed { self.consecutive_errors + 1 } else { 0 };
+        self.consecutive_errors = if failed {
+            self.consecutive_errors + 1
+        } else {
+            0
+        };
 
         let fingerprint = tool_fingerprint(&call.name, &call.arguments);
         if self.last_fingerprint.as_deref() == Some(fingerprint.as_str()) {
@@ -542,7 +560,11 @@ mod timeout_policy_tests {
         args.insert("command".to_string(), "python slow.py".to_string());
         args.insert("timeout_sec".to_string(), "600".to_string());
         let call = ToolCall::new("shell_exec", args);
-        assert!(call.timeout >= Duration::from_secs(600), "{:?}", call.timeout);
+        assert!(
+            call.timeout >= Duration::from_secs(600),
+            "{:?}",
+            call.timeout
+        );
     }
 
     #[test]
@@ -550,7 +572,11 @@ mod timeout_policy_tests {
         let mut args = HashMap::new();
         args.insert("command".to_string(), "cargo test --all".to_string());
         let call = ToolCall::new("shell_exec", args);
-        assert!(call.timeout >= Duration::from_secs(600), "{:?}", call.timeout);
+        assert!(
+            call.timeout >= Duration::from_secs(600),
+            "{:?}",
+            call.timeout
+        );
 
         // 普通命令仍走保守默认，不因为一次长任务把所有 shell 放宽。
         let mut quick = HashMap::new();
@@ -589,6 +615,15 @@ pub struct ToolCycle {
     /// （长日志/大 JSON/diff）经确定性压缩后进入上下文，缩小上下文、放大前缀缓存命中率；
     /// 原文按内容指纹存入内存 LRU，模型可经 `retrieve_full` 取回（CCR 可逆）。
     tool_compressor: Option<Arc<ToolCompressor>>,
+    /// 是否无人值守上下文（routine / webhook / 团队节点等没人逐个确认的场景）。
+    /// 默认 `false`（交互会话）；无人值守时按
+    /// [`crate::guard::approval_policy`] 的白名单层判定：只读/幂等不打断，写类仍审批。
+    unattended: bool,
+    /// 可选审批门注入；默认仍使用进程级 `agent_gate()`。
+    approval_gate: Option<Arc<crate::guard::gateway::ApprovalGate>>,
+    /// 工作区根：参数级「跨领地」判定的唯一事实源。
+    /// scoped 注册表自动继承其根；普通注册表可由宿主显式注入。
+    workspace: Option<PathBuf>,
 }
 
 impl ToolCycle {
@@ -600,6 +635,7 @@ impl ToolCycle {
         let batch_cap = crate::agent::budget_policy::resolve("[[budget:standard]]", 1, 0)
             .tool_rounds
             .max(10);
+        let workspace = registry.workspace_root().map(Path::to_path_buf);
         Self {
             max_iterations: batch_cap as u32,
             max_concurrent: 5,
@@ -611,7 +647,38 @@ impl ToolCycle {
                 None,
             ))),
             tool_compressor: Some(Arc::new(ToolCompressor::default())),
+            unattended: false,
+            approval_gate: None,
+            workspace,
         }
+    }
+
+    /// 标记本次工具回路是否处于无人值守上下文（默认 `false`）。
+    ///
+    /// 只有**确实没人逐个确认**的运行才应打开：routine / webhook 触发的后台任务、
+    /// 团队 DAG 节点等。打开后只读/幂等工具走白名单不再打断，写类与跨领地操作
+    /// 仍然 100% 走审批（见 [`crate::guard::approval_policy`] 第三层）。
+    pub fn with_unattended(mut self, unattended: bool) -> Self {
+        self.unattended = unattended;
+        self
+    }
+
+    /// 注入审批门；不注入时保持进程级 `agent_gate()` 的原有行为。
+    pub fn with_approval_gate(
+        mut self,
+        gate: Arc<crate::guard::gateway::ApprovalGate>,
+    ) -> Self {
+        self.approval_gate = Some(gate);
+        self
+    }
+
+    /// 注入工作区根（普通注册表没有 scoped 根时使用）。
+    ///
+    /// 根只参与执行前的策略判定，不改变工具自身的路径解析；两者必须由调用方
+    /// 从同一来源注入，不能各猜一份。
+    pub fn with_workspace(mut self, workspace: impl Into<PathBuf>) -> Self {
+        self.workspace = Some(workspace.into());
+        self
     }
 
     /// 绑定会话 key（P2-3）：审批旁路按会话生效，必须先知道自己在哪个会话里。
@@ -653,13 +720,23 @@ impl ToolCycle {
 
         for call in tool_calls {
             let result = dispatch_cached(
-                self.tool_cache.clone(),
-                self.tool_compressor.clone(),
-                self.registry.clone(),
-                self.session_key.as_deref(),
+                DispatchServices {
+                    cache: self.tool_cache.clone(),
+                    compressor: self.tool_compressor.clone(),
+                    registry: self.registry.clone(),
+                },
+                DispatchContext {
+                    session_key: self.session_key.as_deref(),
+                    unattended: self.unattended,
+                    approval_gate: self.approval_gate.clone(),
+                    workspace: self.workspace.as_deref(),
+                },
                 &call.name,
                 &call.arguments,
-                call.timeout,
+                OuterTimeout {
+                    budget: call.timeout,
+                    explicit: call.timeout_explicit,
+                },
             )
             .await;
             results.push(result);
@@ -682,29 +759,49 @@ impl ToolCycle {
 
         let semaphore = Arc::new(Semaphore::new(self.max_concurrent));
         let mut handles = Vec::with_capacity(tool_calls.len());
+        // 回合锚点必须跨 `tokio::spawn` 重新注入（task-local 不继承）；
+        // 取不到时保持与串行路径一致的旧降级行为。
+        let turn_anchor = crate::session::turn_anchor::current();
 
         for call in tool_calls {
             let sem = semaphore.clone();
             let name = call.name.clone();
             let args = call.arguments.clone();
-            let timeout = call.timeout;
+            let timeout = OuterTimeout {
+                budget: call.timeout,
+                explicit: call.timeout_explicit,
+            };
             let registry = self.registry.clone();
             let cache = self.tool_cache.clone();
             let session_key = self.session_key.clone();
+            let anchor = turn_anchor.clone();
+            let unattended = self.unattended;
+            let approval_gate = self.approval_gate.clone();
+            let workspace = self.workspace.clone();
 
             let comp = self.tool_compressor.clone();
             let handle = tokio::spawn(async move {
                 let _permit = sem.acquire().await;
-                dispatch_cached(
-                    cache,
-                    comp,
-                    registry,
-                    session_key.as_deref(),
+                let fut = dispatch_cached(
+                    DispatchServices {
+                        cache,
+                        compressor: comp,
+                        registry,
+                    },
+                    DispatchContext {
+                        session_key: session_key.as_deref(),
+                        unattended,
+                        approval_gate,
+                        workspace: workspace.as_deref(),
+                    },
                     &name,
                     &args,
                     timeout,
-                )
-                .await
+                );
+                match anchor {
+                    Some(anchor) => crate::session::turn_anchor::scope(anchor, fut).await,
+                    None => fut.await,
+                }
             });
 
             handles.push(handle);
@@ -732,13 +829,23 @@ impl ToolCycle {
         timeout: Duration,
     ) -> ToolResult {
         dispatch_cached(
-            self.tool_cache.clone(),
-            self.tool_compressor.clone(),
-            self.registry.clone(),
-            self.session_key.as_deref(),
+            DispatchServices {
+                cache: self.tool_cache.clone(),
+                compressor: self.tool_compressor.clone(),
+                registry: self.registry.clone(),
+            },
+            DispatchContext {
+                session_key: self.session_key.as_deref(),
+                unattended: self.unattended,
+                approval_gate: self.approval_gate.clone(),
+                workspace: self.workspace.as_deref(),
+            },
             name,
             args,
-            timeout,
+            OuterTimeout {
+                budget: timeout,
+                explicit: true,
+            },
         )
         .await
     }
@@ -825,15 +932,50 @@ fn maybe_compress(
     }
 }
 
-async fn dispatch_cached(
+/// 外层兜底预算 + 是否显式指定（打包成结构，避免 `dispatch_cached` 参数过多）。
+#[derive(Debug, Clone, Copy)]
+struct OuterTimeout {
+    budget: Duration,
+    explicit: bool,
+}
+
+struct DispatchServices {
     cache: Option<Arc<ToolCache>>,
     compressor: Option<Arc<ToolCompressor>>,
     registry: Arc<ToolRegistry>,
-    session_key: Option<&str>,
+}
+
+struct DispatchContext<'a> {
+    session_key: Option<&'a str>,
+    unattended: bool,
+    approval_gate: Option<Arc<crate::guard::gateway::ApprovalGate>>,
+    workspace: Option<&'a Path>,
+}
+
+async fn dispatch_cached(
+    services: DispatchServices,
+    context: DispatchContext<'_>,
     name: &str,
     args: &HashMap<String, String>,
-    timeout: Duration,
+    timeout: OuterTimeout,
 ) -> ToolResult {
+    let DispatchServices {
+        cache,
+        compressor,
+        registry,
+    } = services;
+    let DispatchContext {
+        session_key,
+        unattended,
+        approval_gate,
+        workspace,
+    } = context;
+    // 外层只作兜底：内层有声明预算时，外层 = 内层 + max(10%, 250ms)，
+    // 让内层在自己的预算内完成重试与退避；显式 timeout 原样尊重。
+    let timeout =
+        registry
+            .reliability_handle()
+            .outer_guard_budget(name, timeout.budget, timeout.explicit);
     // 0) 高危闸门（P0-4）：**必须在超时包裹之外**。
     //
     // `execute_tool_internal` 被 `tokio::time::timeout(t, …)` 包着，而 t 是工具自身
@@ -843,9 +985,23 @@ async fn dispatch_cached(
     // Plan 模式下写类工具会被 `execute_tool_internal` 硬拒，这里先跳过闸门，
     // 避免「先弹确认卡、批准后又被模式拒绝」这种浪费用户操作的顺序。
     if !crate::mode::runtime_denies_tool(name) {
-        let gate = crate::guard::gateway::agent_gate();
-        let host_present = crate::guard::gateway::agent_approval_host_present();
-        if let Some(blocked) = suspend_for_high_risk(gate, host_present, session_key, name, args).await {
+        // 编队硬隔离先于审批：越权调用直接按 SCOPE_* 记账，不弹卡、不执行，
+        // 让 bridge 的 denial_limit 能观察到真实越权次数并触发自动回退。
+        if let Some(blocked) = registry.preflight_scope(name, args) {
+            return blocked;
+        }
+        let turn = crate::session::turn_anchor::current().map(|anchor| anchor.turn);
+        let scope = ApprovalScope {
+            gate: approval_gate.unwrap_or_else(crate::guard::gateway::agent_gate),
+            host_present: crate::guard::gateway::agent_approval_host_present(),
+            session_key,
+            turn: turn.as_deref(),
+            task: None,
+            unattended,
+            bus: None,
+            workspace,
+        };
+        if let Some(blocked) = suspend_with_risk(&scope, name, args, false).await {
             return blocked;
         }
     }
@@ -881,6 +1037,8 @@ async fn dispatch_cached(
                             duration: t,
                         },
                     };
+                    // 统一超时形状：工具体自身返回的 Timeout 也转为结构化 TOOL_TIMEOUT。
+                    let raw = crate::tools::reliability::normalize_timeout_result(&exec_tool, raw);
                     maybe_compress(&comp, &exec_tool, raw)
                 }
             })
@@ -899,101 +1057,79 @@ async fn dispatch_cached(
                 duration: timeout,
             },
         };
+    let raw = crate::tools::reliability::normalize_timeout_result(name, raw);
     maybe_compress(&compressor, name, raw)
 }
 
-/// `tool_intent` 表按**工具名尾段 + 参数**判定，覆盖不到「动词在参数里」的系统级
-/// 不可逆动作。`process_manage` 是唯一一例：尾段是 `manage`，`kill`/`stop` 由参数携带，
-/// 于是它落在 `IntentKind::Unknown`（Medium、不拦）—— 而终止进程与桌面控制同属高影响
-/// 动作（审计 P0-4 明确把「进程」列入高危面）。这里显式补齐，不靠概率。
-const SYSTEM_IRREVERSIBLE_TOOLS: &[&str] = &["process_manage"];
-
-/// 该 (工具, 参数) 是否**需要人工确认**；需要时返回结构化意图（纯函数，可单测）。
+/// 审批作用域：把 gate / 宿主位 / 归属 / 无人值守 / 事件总线打包。
 ///
-/// 判定面刻意保持窄：只拦「破坏性 / 不可逆 / 桌面驱动 / 系统级不可逆动作」。
-/// `read_file`、普通 `write_file`（非覆盖）一律不拦 —— 否则每次写文件都要用户点确认，
-/// 产品不可用。规则表复用 [`crate::guard::tool_intent::analyze`]（与确认卡渲染同源，
-/// 不另造第二套判定）。
-fn approval_required(
-    name: &str,
-    args: &HashMap<String, String>,
-) -> Option<crate::guard::tool_intent::ToolIntention> {
-    let intent = crate::guard::tool_intent::analyze(name, &args_json_of(args));
-    let desktop = crate::mode::is_desktop_class(name);
-    let system_irreversible = SYSTEM_IRREVERSIBLE_TOOLS.contains(&name);
-    if intent.high_risk || intent.destructive || intent.irreversible || desktop
-        || system_irreversible
-    {
-        Some(intent)
-    } else {
-        None
-    }
+/// 生产路径用进程级门 + [`crate::guard::gateway::agent_approval_host_present`]；
+/// 单测传自己的短超时门 + 本地事件总线，避免靠全局副作用造场景
+/// （同进程并行用例会互相串扰，且要么白等 60s、要么无法验证「批准后真的执行」）。
+pub(crate) struct ApprovalScope<'a> {
+    /// 审批门
+    pub gate: Arc<crate::guard::gateway::ApprovalGate>,
+    /// 此刻是否存在可裁决宿主
+    pub host_present: bool,
+    /// 归属会话
+    pub session_key: Option<&'a str>,
+    /// 归属回合
+    pub turn: Option<&'a str>,
+    /// 归属任务
+    pub task: Option<&'a str>,
+    /// 无人值守上下文
+    pub unattended: bool,
+    /// 事件总线；`None` = 用进程级全局总线
+    pub bus: Option<Arc<crate::events::EventBus>>,
+    /// 工作区根；`None` 时绝对路径按跨领地保守处理
+    pub workspace: Option<&'a Path>,
 }
 
-/// 高危动作的审批闸门（P0-4）：命中即挂起审批，未批准不放行（fail-closed）。
+/// 高危动作的审批闸门（P0-4）：规则表判定命中即挂起审批，未批准不放行（fail-closed）。
 ///
-/// # 为什么需要
+/// # 判定来源
 ///
-/// 链式执行器（`chain::executor`）分发步骤前会走 `ModeManager::gate` + `ApprovalGate`，
-/// 但智能体工具回路此前只有「Plan 模式硬拒」一道门 —— 同一条聊天回合里模型调
-/// `shell_exec` 删目录、`delete_file_permanent` 永久删文件、`system_control` 驱动本机
-/// UI，都不弹确认卡直接执行。两条执行路径的安全口径必须一致。
-///
-/// # 参数为何显式传入 gate / host_present
-///
-/// 生产路径传进程级单门 + [`crate::guard::gateway::agent_approval_host_present`]；
-/// 单测传自己的短超时门 + 显式的宿主位。若在函数里直接读全局单例，测试就只能靠
-/// 全局副作用造场景（同进程并行用例互相串扰，且要么白等 60s、要么无法验证「批准后
-/// 真的执行」）。
+/// 「要不要审批」**全部**来自 [`crate::guard::approval_policy`] 的三层规则表
+/// （工具 → 参数模式 → 无人值守），不再在函数里散落 `if intent.high_risk || …`。
+/// 这里只负责：拿到裁决 → 按等级执行（allow 放行 / ask 挂起 / deny 拒绝）。
 ///
 /// # 返回
 ///
-/// - `None`：无需审批，或审批通过 → 调用方继续执行；
-/// - `Some(ToolResult::Error)`：拒绝 / 超时 / 无审批通道 → **不执行**。
-async fn suspend_for_high_risk(
-    gate: Arc<crate::guard::gateway::ApprovalGate>,
-    host_present: bool,
-    session_key: Option<&str>,
-    name: &str,
-    args: &HashMap<String, String>,
-) -> Option<ToolResult> {
-    suspend_with_risk(gate, host_present, session_key, name, args, false).await
-}
-
-/// W3.1：远程命令（`collab.ssh.exec`）的审批入口。
+/// - `None`：策略放行，或审批通过 → 调用方继续执行；
+/// - `Some(ToolResult::Error)`：策略拒绝 / 拒绝 / 超时 / 无审批通道 → **不执行**。
 ///
-/// 复用与工具回路**完全相同**的一条链路（`ApprovalGate` → 全局注册表 →
-/// 控制台审批卡 → 裁决），只是把「是否高危」显式置位：远程命令的破坏力
-/// （在远端执行 `rm -rf`、改生产配置）无法用本机文件系统启发式判定。
-pub(crate) async fn suspend_for_remote_command(
-    gate: Arc<crate::guard::gateway::ApprovalGate>,
-    host_present: bool,
-    session_key: Option<&str>,
-    name: &str,
-    args: &HashMap<String, String>,
-) -> Option<ToolResult> {
-    suspend_with_risk(gate, host_present, session_key, name, args, true).await
-}
-
-/// `force_high = true` 时跳过「是否需要审批」的启发式判定，一律按高危挂起。
-async fn suspend_with_risk(
-    gate: Arc<crate::guard::gateway::ApprovalGate>,
-    host_present: bool,
-    session_key: Option<&str>,
+/// # 多 pending
+///
+/// 每个请求进 [`crate::guard::gateway::ApprovalGate`] 时都有自己的 id、超时与归属，
+/// 同一批次里多个写类操作可以同时挂起、各自裁决，互不阻塞。
+pub(crate) async fn suspend_with_risk(
+    scope: &ApprovalScope<'_>,
     name: &str,
     args: &HashMap<String, String>,
     force_high: bool,
 ) -> Option<ToolResult> {
-    let intent = if force_high {
-        crate::guard::tool_intent::analyze(name, &args_json_of(args))
+    let args_json = args_json_of(args);
+    let decision = if force_high {
+        // 远程命令的破坏力无法用本机启发式判定：强制 ask（不跳过确认）。
+        crate::guard::approval_policy::PolicyDecision {
+            level: crate::guard::approval_policy::ApprovalLevel::Ask,
+            hit: true,
+            rule: Some("forced.remote-command".to_string()),
+            layer: Some(crate::guard::approval_policy::RuleLayer::Tool),
+            reason: "远程命令一律人工确认（无法用本机文件系统启发式判定）".to_string(),
+        }
     } else {
-        approval_required(name, args)?
+        let input = crate::guard::approval_policy::ApprovalInput {
+            tool: name,
+            args: &args_json,
+            unattended: scope.unattended,
+            workspace: scope.workspace,
+        };
+        crate::guard::approval_policy::global().evaluate(&input)
     };
+    let level = decision.level;
 
-    // 无宿主（CLI / 未启动控制台）时没有人能裁决 → 立即 fail-closed，
-    // 而不是让工具循环白等 60s 审批超时。
-    gate.set_interactive(host_present);
-
+    let intent = crate::guard::tool_intent::analyze(name, &args_json);
     let risk = if force_high || intent.high_risk || intent.destructive || intent.irreversible {
         crate::guard::gateway::RiskLevel::High
     } else {
@@ -1005,12 +1141,38 @@ async fn suspend_with_risk(
         crate::guard::gateway::RiskLevel::Medium => "medium",
         crate::guard::gateway::RiskLevel::High => "high",
     };
+    let policy_rule = decision.rule.clone();
+    let policy_reason = decision.reason.clone();
+    let policy_layer = decision.layer.map(|layer| match layer {
+        crate::guard::approval_policy::RuleLayer::Tool => "tool".to_string(),
+        crate::guard::approval_policy::RuleLayer::Args => "args".to_string(),
+        crate::guard::approval_policy::RuleLayer::Unattended => "unattended".to_string(),
+    });
+
+    // 1) deny：直接拒绝，不弹卡（策略已明确禁止）。
+    if level == crate::guard::approval_policy::ApprovalLevel::Deny {
+        emit_policy_denial(scope, name, risk_str, &intent, &decision);
+        return Some(ToolResult::Error {
+            message: format!(
+                "审批策略拒绝（规则 {}）：{}。不要换命令或换工具重试。",
+                policy_rule.as_deref().unwrap_or("unknown"), policy_reason
+            ),
+            code: "APPROVAL_DENIED_BY_POLICY".to_string(),
+        });
+    }
+    // 2) allow：不打断。
+    if level == crate::guard::approval_policy::ApprovalLevel::Allow {
+        return None;
+    }
+
+    // 3) ask：挂起审批。
     // P2-3：该会话已开启「审批旁路 / 完全提权」→ 跳过人工确认这一步，
     // 但仍发 Approval 事件（`elevated_skip: true`）留审计轨迹。
-    // 边界：只跳过 Confirm；模式黑名单 / Plan 只读 / 沙箱策略在别处判定，不在此放宽。
-    if let Some(session) = session_key {
+    // 边界：只跳过 ask；deny / 模式黑名单 / Plan 只读 / 沙箱策略在别处判定，不在此放宽。
+    if let Some(session) = scope.session_key {
         if crate::guard::elevated::global().skips_approval_for(Some(session)) {
-            if let Some(bus) = crate::events::global_bus() {
+            let bus = scope.bus.clone().or_else(crate::events::global_bus);
+            if let Some(bus) = bus {
                 bus.publish(crate::events::Envelope::new(
                     crate::events::EventType::Approval,
                     serde_json::json!({
@@ -1020,6 +1182,12 @@ async fn suspend_with_risk(
                         "risk": risk_str,
                         "intent": serde_json::to_value(&intent).unwrap_or_default(),
                         "session_key": session,
+                        "turn": scope.turn,
+                        "task": scope.task,
+                        "unattended": scope.unattended,
+                        "policy_rule": policy_rule,
+                        "policy_reason": policy_reason,
+                        "policy_layer": policy_layer,
                         "source": "agent.tool_cycle",
                         "reason": "会话已开启审批旁路，跳过人工确认",
                     }),
@@ -1029,39 +1197,43 @@ async fn suspend_with_risk(
             return None;
         }
     }
-    let pending = gate.request(name, args_json_of(args).to_string(), risk);
-    let Some(pending) = pending else {
-        return Some(ToolResult::Error {
-            message: format!("已有其它待裁决的高危操作，{name} 本次不执行（fail-closed）"),
-            code: "APPROVAL_BUSY".to_string(),
-        });
-    };
+    let pending = scope.gate.request_with(
+        crate::guard::gateway::ApprovalRequest {
+            tool: name.to_string(),
+            args: args_json.to_string(),
+            risk,
+            origin: crate::guard::gateway::ApprovalOrigin::default(),
+            session: scope.session_key.map(str::to_string),
+            turn: scope.turn.map(str::to_string),
+            task: scope.task.map(str::to_string),
+            unattended: scope.unattended,
+            // 宿主位**逐条快照**：并发下另一个非交互请求不得把本条的裁决通道关掉。
+            interactive: Some(scope.host_present),
+            timeout: None,
+            policy_rule: policy_rule.clone(),
+            policy_reason: Some(policy_reason.clone()),
+        },
+    );
     // 注册进全局注册表：WebUI 每 2s 轮询 `/api/approvals` 据此渲染确认卡，
     // 裁决时经同一注册表定位到**本**门（与 chain::executor 抬升路径完全同源）。
-    crate::guard::approval_registry::global_registry().register(gate.clone(), &pending);
+    crate::guard::approval_registry::global_registry().register(scope.gate.clone(), &pending);
     // 事件总线在线时额外推一条 approval 事件：TUI 的内联审批框靠它进入
-    // AwaitingApproval 状态（`tui/workbench/state.rs` 的 EventType::Approval 分支）。
-    if let Some(bus) = crate::events::global_bus() {
-        bus.publish(crate::events::Envelope::new(
-            crate::events::EventType::Approval,
-            serde_json::json!({
-                // 双键：TUI 读 `id`，链式执行器 / WebUI 读 `approval_id`
-                "id": pending.id,
-                "approval_id": pending.id,
-                "tool": name,
-                "tool_name": name,
-                "args": pending.args,
-                "risk": risk_str,
-                "intent": serde_json::to_value(&intent).unwrap_or_default(),
-                "reason": format!("高危操作需人工确认：{}", intent.scope),
-                "source": "agent.tool_cycle",
-            }),
-            "agent",
-        ));
-    }
+    // AwaitingApproval 状态（`tui/workbench/state.rs` 的 EventType::Approval 分支），
+    // WebUI 也据此把当前会话运行态切到「等待你的审批」。
+    // 截止时刻用**秒**（与 WebUI `ApprovalCard` 的 `deadline - Date.now()/1000` 同单位；
+    // 此前发毫秒，卡片把 1.79e12 当秒解释，倒计时显示成 29863472225:03）。
+    let deadline_secs = (chrono::Utc::now().timestamp()) + pending.timeout.as_secs() as i64;
+    publish_approval_event(
+        scope,
+        &pending,
+        risk_str,
+        &intent,
+        Some(deadline_secs),
+        None,
+    );
 
     let outcome = loop {
-        match gate.outcome(&pending.id) {
+        match scope.gate.outcome(&pending.id) {
             crate::guard::gateway::ApprovalOutcome::Pending => {
                 tokio::time::sleep(Duration::from_millis(50)).await
             }
@@ -1071,18 +1243,59 @@ async fn suspend_with_risk(
     // 已消费 → 从注册表移除，防止陈旧 ID 被重复裁决（与 executor 同语义）
     crate::guard::approval_registry::global_registry().unregister(&pending.id);
 
+    // A1：裁决一落地就补发收尾事件 —— 前端不必等到回合结束才知道「已拒绝 / 已超时」。
+    // 此前 fail-closed 只在工具结果里出现，运行态一直停在「思考中」，直到 90 秒后
+    // 模型自己把错误写进正文；期间用户看不到任何可行动的状态。
+    let (resolution, approved, reason) = match outcome {
+        crate::guard::gateway::ApprovalOutcome::Approved => (
+            "approved",
+            true,
+            format!("已批准，继续执行：{}", intent.scope),
+        ),
+        crate::guard::gateway::ApprovalOutcome::Denied => {
+            ("denied", false, format!("已拒绝，未执行：{}", intent.scope))
+        }
+        crate::guard::gateway::ApprovalOutcome::Timeout => (
+            "expired",
+            false,
+            format!(
+                "审批超时（{}s，fail-closed），未执行：{}",
+                pending.timeout.as_secs(),
+                intent.scope
+            ),
+        ),
+        crate::guard::gateway::ApprovalOutcome::Pending => {
+            ("pending", false, format!("仍待审批：{}", intent.scope))
+        }
+    };
+    publish_approval_event(
+        scope,
+        &pending,
+        risk_str,
+        &intent,
+        None,
+        Some((resolution, approved, reason.as_str())),
+    );
+
     match outcome {
         crate::guard::gateway::ApprovalOutcome::Approved => None,
         crate::guard::gateway::ApprovalOutcome::Denied => Some(ToolResult::Error {
             message: format!(
-                "高危操作被拒绝，未执行：{}（{}）",
+                "高危操作被拒绝，未执行：{}（{}；规则 {}：{}）。不要重试同一命令；\
+                 请向用户说明已被拒绝，等用户显式批准后再试。",
                 intent.scope,
-                intent.side_effects.join("；")
+                intent.side_effects.join("；"),
+                pending.policy_rule.as_deref().unwrap_or("unmatched"),
+                pending.policy_reason.as_deref().unwrap_or("需人工确认")
             ),
             code: "APPROVAL_DENIED".to_string(),
         }),
         crate::guard::gateway::ApprovalOutcome::Timeout => Some(ToolResult::Error {
-            message: format!("高危操作审批超时（fail-closed），未执行：{}", intent.scope),
+            message: format!(
+                "高危操作审批超时（fail-closed），未执行：{}。不要换命令或换工具重试；\
+                 请向用户说明需要显式审批，并基于已有信息作答。",
+                intent.scope
+            ),
             code: "APPROVAL_TIMEOUT".to_string(),
         }),
         crate::guard::gateway::ApprovalOutcome::Pending => Some(ToolResult::Error {
@@ -1090,6 +1303,176 @@ async fn suspend_with_risk(
             code: "APPROVAL_PENDING".to_string(),
         }),
     }
+}
+
+/// W3.1：远程命令（`collab.ssh.exec`）的审批入口。
+///
+/// 复用与工具回路**完全相同**的一条链路（规则表 → `ApprovalGate` → 全局注册表 →
+/// 控制台审批卡 → 裁决），只是把「是否高危」显式置位：远程命令的破坏力
+/// （在远端执行 `rm -rf`、改生产配置）无法用本机文件系统启发式判定。
+pub(crate) async fn suspend_for_remote_command(
+    gate: Arc<crate::guard::gateway::ApprovalGate>,
+    host_present: bool,
+    session_key: Option<&str>,
+    name: &str,
+    args: &HashMap<String, String>,
+) -> Option<ToolResult> {
+    let scope = ApprovalScope {
+        gate,
+        host_present,
+        session_key,
+        turn: None,
+        task: None,
+        unattended: false,
+        bus: None,
+        workspace: None,
+    };
+    suspend_with_risk(&scope, name, args, true).await
+}
+
+/// 策略直接拒绝时补一条裁决事件：右栏审批轴看到的是「已拒绝」，不是凭空消失。
+fn emit_policy_denial(
+    scope: &ApprovalScope<'_>,
+    name: &str,
+    risk: &str,
+    intent: &crate::guard::tool_intent::ToolIntention,
+    decision: &crate::guard::approval_policy::PolicyDecision,
+) {
+    let bus = scope.bus.clone().or_else(crate::events::global_bus);
+    let Some(bus) = bus else {
+        return;
+    };
+    let session = scope
+        .session_key
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or("agent");
+    let id = format!("policy_{}", uuid::Uuid::new_v4());
+    bus.publish(crate::events::Envelope::new(
+        crate::events::EventType::Approval,
+        serde_json::json!({
+            "id": id,
+            "approval_id": id,
+            "session_key": session,
+            "key": session,
+            "turn": scope.turn,
+            "task": scope.task,
+            "unattended": scope.unattended,
+            "namespace": "exec",
+            "tool": name,
+            "tool_name": name,
+            "risk": risk,
+            "intent": serde_json::to_value(intent).unwrap_or_default(),
+            "policy_rule": decision.rule,
+            "policy_layer": decision.layer.as_ref().map(|layer| match layer {
+                crate::guard::approval_policy::RuleLayer::Tool => "tool",
+                crate::guard::approval_policy::RuleLayer::Args => "args",
+                crate::guard::approval_policy::RuleLayer::Unattended => "unattended",
+            }),
+            "policy_reason": decision.reason,
+            "resolution": "denied",
+            "approved": false,
+            "reason": format!("审批策略拒绝：{}", decision.reason),
+            "source": "agent.tool_cycle",
+        }),
+        session,
+    ));
+}
+
+/// 发布一条审批事件（`session.event.approval`）。
+///
+/// `resolution = None` → 请求（挂起）帧；`Some((resolution, approved, reason))` → 裁决帧。
+/// 信封与 payload 都带**真实会话键**：控制台按 `meta.session` 过滤，旧实现硬编码
+/// `"agent"` 时「等待你的审批」进不了当前会话，用户只看到「思考中」。
+fn publish_approval_event(
+    scope: &ApprovalScope<'_>,
+    pending: &crate::guard::gateway::PendingApproval,
+    risk: &str,
+    intent: &crate::guard::tool_intent::ToolIntention,
+    deadline_secs: Option<i64>,
+    resolution: Option<(&str, bool, &str)>,
+) {
+    let bus = scope.bus.clone().or_else(crate::events::global_bus);
+    let Some(bus) = bus else {
+        return;
+    };
+    let session = scope
+        .session_key
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or("agent");
+    let payload = approval_event_payload(session, pending, risk, intent, deadline_secs, resolution);
+    bus.publish(crate::events::Envelope::new(
+        crate::events::EventType::Approval,
+        payload,
+        session,
+    ));
+}
+
+/// 审批事件的 payload 构造（纯函数，便于单测验证字段形状与会话归属）。
+fn approval_event_payload(
+    session: &str,
+    pending: &crate::guard::gateway::PendingApproval,
+    risk: &str,
+    intent: &crate::guard::tool_intent::ToolIntention,
+    deadline_secs: Option<i64>,
+    resolution: Option<(&str, bool, &str)>,
+) -> serde_json::Value {
+    // 只暴露截断后的命令文本：`args` 全文可能含凭据；TUI 的审批视图读 `args`，
+    // 给它同一份截断文本即可保持可用，不把完整入参广播出去。
+    let command = approval_command(&pending.args);
+    let mut payload = serde_json::json!({
+        // 双键：TUI 读 `id`，链式执行器 / WebUI 读 `approval_id`
+        "id": pending.id,
+        "approval_id": pending.id,
+        "session_key": session,
+        "key": session,
+        // 归属（多 pending 并存时前端按它区分「哪一条属于哪一轮/哪个任务」）
+        "turn": pending.turn,
+        "task": pending.task,
+        "unattended": pending.unattended,
+        // 策略解释（「为什么这张卡被抬起来」）
+        "policy_rule": pending.policy_rule,
+        "policy_reason": pending.policy_reason,
+        "namespace": "exec",
+        "tool": pending.tool,
+        "tool_name": pending.tool,
+        "command": &command,
+        "args": &command,
+        "risk": risk,
+        "intent": serde_json::to_value(intent).unwrap_or_default(),
+        "source": "agent.tool_cycle",
+    });
+    match resolution {
+        None => {
+            payload["reason"] = serde_json::json!(match &pending.policy_reason {
+                Some(reason) => format!("需人工确认：{}", reason),
+                None => format!("高危操作需人工确认：{}", intent.scope),
+            });
+            if let Some(deadline) = deadline_secs {
+                payload["deadline"] = serde_json::json!(deadline);
+            }
+        }
+        Some((resolution, approved, reason)) => {
+            payload["resolution"] = serde_json::json!(resolution);
+            payload["approved"] = serde_json::json!(approved);
+            payload["reason"] = serde_json::json!(reason);
+        }
+    }
+    payload
+}
+
+/// 从审批参数里取出可展示的命令（截断到 240 字符，绝不回显完整敏感入参）。
+fn approval_command(args: &str) -> String {
+    let value: serde_json::Value = serde_json::from_str(args).unwrap_or(serde_json::Value::Null);
+    let raw = value
+        .get("command")
+        .or_else(|| value.get("cmd"))
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default();
+    let mut out: String = raw.chars().take(240).collect();
+    if raw.chars().count() > 240 {
+        out.push('…');
+    }
+    out
 }
 
 /// 把工具参数（`HashMap<String,String>`）渲染成意图分析 / 审批门要用的 JSON 对象。
@@ -1117,7 +1500,7 @@ mod tests {
     #[async_trait]
     impl ToolExecutor for EchoTool {
         fn name(&self) -> &str {
-            "echo"
+            "read_file"
         }
 
         fn description(&self) -> &str {
@@ -1147,7 +1530,7 @@ mod tests {
     #[async_trait]
     impl ToolExecutor for SlowTool {
         fn name(&self) -> &str {
-            "slow"
+            "find_files"
         }
 
         fn description(&self) -> &str {
@@ -1172,7 +1555,7 @@ mod tests {
     #[async_trait]
     impl ToolExecutor for FailingTool {
         fn name(&self) -> &str {
-            "fail"
+            "grep"
         }
 
         fn description(&self) -> &str {
@@ -1229,12 +1612,12 @@ mod tests {
         let cycle = ToolCycle::new(registry);
 
         let calls = vec![
-            ToolCall::new("echo", {
+            ToolCall::new("read_file", {
                 let mut args = HashMap::new();
                 args.insert("message".to_string(), "hello".to_string());
                 args
             }),
-            ToolCall::new("echo", {
+            ToolCall::new("read_file", {
                 let mut args = HashMap::new();
                 args.insert("message".to_string(), "world".to_string());
                 args
@@ -1255,17 +1638,17 @@ mod tests {
         let cycle = ToolCycle::new(registry);
 
         let calls = vec![
-            ToolCall::new("echo", {
+            ToolCall::new("read_file", {
                 let mut args = HashMap::new();
                 args.insert("message".to_string(), "parallel1".to_string());
                 args
             }),
-            ToolCall::new("echo", {
+            ToolCall::new("read_file", {
                 let mut args = HashMap::new();
                 args.insert("message".to_string(), "parallel2".to_string());
                 args
             }),
-            ToolCall::new("echo", {
+            ToolCall::new("read_file", {
                 let mut args = HashMap::new();
                 args.insert("message".to_string(), "parallel3".to_string());
                 args
@@ -1288,21 +1671,22 @@ mod tests {
         let mut cycle = ToolCycle::new(registry);
         cycle.set_max_concurrent(1);
 
-        let call = ToolCall::new("slow", HashMap::new()).with_timeout(Duration::from_millis(100));
+        let call = ToolCall::new("find_files", HashMap::new()).with_timeout(Duration::from_millis(100));
 
         let results = cycle.execute_sequential(vec![call]).await.unwrap();
         assert_eq!(results.len(), 1);
-        assert!(results[0].is_timeout());
+        assert!(results[0].is_error(), "超时必须统一为结构化 Error");
 
         match &results[0] {
-            ToolResult::Timeout {
-                tool_name,
-                duration,
-            } => {
-                assert_eq!(tool_name, "slow");
-                assert!(duration.as_millis() <= 500);
+            ToolResult::Error { code, message } => {
+                assert_eq!(code, "TOOL_TIMEOUT");
+                assert!(message.contains("timed out after 100ms"), "{message}");
+                assert!(
+                    message.contains("[tool_error code=TOOL_TIMEOUT"),
+                    "{message}"
+                );
             }
-            _ => panic!("Expected Timeout"),
+            _ => panic!("Expected structured TOOL_TIMEOUT"),
         }
     }
 
@@ -1311,7 +1695,7 @@ mod tests {
         let registry = setup_registry();
         let cycle = ToolCycle::new(registry);
 
-        let call = ToolCall::new("fail", HashMap::new());
+        let call = ToolCall::new("grep", HashMap::new());
         let results = cycle.execute_sequential(vec![call]).await.unwrap();
         assert_eq!(results.len(), 1);
         assert!(results[0].is_error());
@@ -1327,6 +1711,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_tool_not_found() {
+        let _singleton_guard = crate::tests::test_serialization::lock().await;
         let registry = setup_registry();
         let cycle = ToolCycle::new(registry);
 
@@ -1341,7 +1726,7 @@ mod tests {
         let registry = setup_registry();
         let cycle = ToolCycle::new(registry);
 
-        let calls = vec![ToolCall::new("echo", {
+        let calls = vec![ToolCall::new("read_file", {
             let mut args = HashMap::new();
             args.insert("message".to_string(), "default".to_string());
             args
@@ -1360,7 +1745,7 @@ mod tests {
 
         let mut args = HashMap::new();
         args.insert("message".to_string(), "direct".to_string());
-        let result = cycle.call_tool("echo", &args).await;
+        let result = cycle.call_tool("read_file", &args).await;
         assert!(result.is_success());
         assert_eq!(result.data(), Some("echo: direct"));
     }
@@ -1370,7 +1755,7 @@ mod tests {
         let registry = setup_registry();
         let cycle = ToolCycle::new(registry);
 
-        let result = cycle.call_tool("fail", &HashMap::new()).await;
+        let result = cycle.call_tool("grep", &HashMap::new()).await;
         assert!(result.is_error());
         match &result {
             ToolResult::Error { message, code } => {
@@ -1420,6 +1805,103 @@ mod tests {
         set_runtime_mode(prev);
     }
 
+    /// 外层兜底必须让内层先触发：首次失败在 nominal 外层预算之后，第二次仍能成功。
+    ///
+    /// 构造：nominal 外层 10ms，内层声明 500ms（外层兜底 = 500 + max(50, 250) = 750ms）。
+    /// 第一次尝试 sleep 12ms 后返回 `TIMEOUT`（已越过 nominal 10ms）；若无兜底余量，
+    /// 外层会在 10ms 掐死，第二次永远不会发生。现在第二次在 ~12ms 启动并成功。
+    struct InnerRetryProbe {
+        calls: Arc<AtomicUsize>,
+        stamps: Arc<std::sync::Mutex<Vec<std::time::Instant>>>,
+    }
+
+    #[async_trait]
+    impl ToolExecutor for InnerRetryProbe {
+        fn name(&self) -> &str {
+            "read_file"
+        }
+
+        fn description(&self) -> &str {
+            "inner retry probe"
+        }
+
+        async fn execute(&self, _args: &HashMap<String, String>) -> Result<ToolResult> {
+            let n = self.calls.fetch_add(1, Ordering::SeqCst);
+            self.stamps
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .push(std::time::Instant::now());
+            if n == 0 {
+                tokio::time::sleep(Duration::from_millis(12)).await;
+                Ok(ToolResult::Error {
+                    code: "TIMEOUT".to_string(),
+                    message: "first attempt times out".to_string(),
+                })
+            } else {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+                Ok(ToolResult::Success {
+                    data: "second-ok".to_string(),
+                    metadata: HashMap::new(),
+                })
+            }
+        }
+
+        fn input_schema(&self) -> serde_json::Value {
+            serde_json::json!({})
+        }
+    }
+
+    #[tokio::test]
+    async fn test_inner_retry_runs_after_outer_nominal_budget() {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let stamps = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let mut registry = ToolRegistry::new();
+        registry.register_local(Box::new(InnerRetryProbe {
+            calls: Arc::clone(&calls),
+            stamps: Arc::clone(&stamps),
+        }));
+        let rel = Arc::new(crate::tools::reliability::ToolReliability::new(
+            crate::tools::reliability::ReliabilityConfig {
+                enabled: true,
+                timeout_enabled: true,
+                declared_timeouts: HashMap::from([(
+                    "read_file".to_string(),
+                    crate::tools::timeout_policy::ToolTimeout {
+                        declared_ms: Some(500),
+                    },
+                )]),
+                retry_backoff: Duration::ZERO,
+                ..Default::default()
+            },
+        ));
+        let registry = Arc::new(registry.with_reliability(Arc::clone(&rel)));
+        let cycle = ToolCycle::new(registry);
+
+        let mut call = ToolCall::new("read_file", HashMap::new());
+        call.timeout = Duration::from_millis(10);
+        call.timeout_explicit = false;
+        let results = cycle.execute_sequential(vec![call]).await.unwrap();
+
+        assert!(
+            results[0].is_success(),
+            "内层重试必须完成: {:?}",
+            results[0]
+        );
+        assert_eq!(calls.load(Ordering::SeqCst), 2, "第二次尝试必须发生");
+        let stamps = stamps.lock().unwrap_or_else(|e| e.into_inner());
+        assert_eq!(stamps.len(), 2);
+        assert!(
+            stamps[1].duration_since(stamps[0]) >= Duration::from_millis(12),
+            "第二次尝试必须在 nominal 外层 10ms 之后启动，才能证明外层没有抢先"
+        );
+        assert!(
+            rel.events()
+                .iter()
+                .any(|e| e.kind == crate::tools::reliability::ReliabilityEventKind::RetryScheduled),
+            "必须发出 retry_scheduled 事件"
+        );
+    }
+
     #[tokio::test]
     async fn test_parallel_timeout() {
         let mut registry = ToolRegistry::new();
@@ -1430,35 +1912,37 @@ mod tests {
         cycle.set_max_concurrent(1);
 
         let calls = vec![
-            ToolCall::new("slow", HashMap::new()).with_timeout(Duration::from_millis(100)),
-            ToolCall::new("slow", HashMap::new()).with_timeout(Duration::from_millis(100)),
+            ToolCall::new("find_files", HashMap::new()).with_timeout(Duration::from_millis(100)),
+            ToolCall::new("find_files", HashMap::new()).with_timeout(Duration::from_millis(100)),
         ];
 
         let results = cycle.execute_parallel(calls).await.unwrap();
         assert_eq!(results.len(), 2);
         for result in &results {
-            assert!(result.is_timeout());
+            assert!(result.is_error(), "超时必须统一为结构化 Error");
         }
         match &results[0] {
-            ToolResult::Timeout {
-                tool_name,
-                duration,
-            } => {
-                assert_eq!(tool_name, "slow");
-                assert!(duration.as_millis() <= 500);
+            ToolResult::Error { code, message } => {
+                assert_eq!(code, "TOOL_TIMEOUT");
+                assert!(message.contains("timed out after 100ms"), "{message}");
+                assert!(
+                    message.contains("[tool_error code=TOOL_TIMEOUT"),
+                    "{message}"
+                );
             }
-            _ => panic!("Expected Timeout"),
+            _ => panic!("Expected structured TOOL_TIMEOUT"),
         }
     }
 
     #[tokio::test]
     async fn test_parallel_error_and_success_mixed() {
+        let _singleton_guard = crate::tests::test_serialization::lock().await;
         let registry = setup_registry();
         let cycle = ToolCycle::new(registry);
 
         let calls = vec![
-            ToolCall::new("echo", HashMap::new()),
-            ToolCall::new("fail", HashMap::new()),
+            ToolCall::new("read_file", HashMap::new()),
+            ToolCall::new("grep", HashMap::new()),
             ToolCall::new("missing", HashMap::new()),
         ];
 
@@ -1476,8 +1960,8 @@ mod tests {
         cycle.set_max_iterations(1);
 
         let calls = vec![
-            ToolCall::new("echo", HashMap::new()),
-            ToolCall::new("echo", HashMap::new()),
+            ToolCall::new("read_file", HashMap::new()),
+            ToolCall::new("read_file", HashMap::new()),
         ];
 
         // 顺序执行超出限制
@@ -1500,7 +1984,7 @@ mod tests {
 
         let calls = (0..5)
             .map(|i| {
-                ToolCall::new("echo", {
+                ToolCall::new("read_file", {
                     let mut args = HashMap::new();
                     args.insert("message".to_string(), format!("msg{}", i));
                     args
@@ -1678,7 +2162,7 @@ mod tests {
     #[async_trait]
     impl ToolExecutor for BigJsonTool {
         fn name(&self) -> &str {
-            "bigjson"
+            "codebase_search"
         }
         fn description(&self) -> &str {
             "returns large json"
@@ -1714,7 +2198,7 @@ mod tests {
             .tool_compressor
             .clone()
             .expect("ToolCycle::new 应默认注入 ToolCompressor（W-4）");
-        let result = cycle.call_tool("bigjson", &HashMap::new()).await;
+        let result = cycle.call_tool("codebase_search", &HashMap::new()).await;
         assert!(result.is_success());
         let data = result.data().expect("应有数据");
         assert!(
@@ -1768,15 +2252,118 @@ mod approval_gate_tests {
             .collect()
     }
 
-    /// 判定面：只拦破坏性/不可逆/桌面/系统级不可逆；普通读写一律放行。
+    /// 测试用审批作用域（本地门 + 显式宿主位 + 可选本地事件总线）。
+    fn test_scope<'a>(
+        gate: Arc<crate::guard::gateway::ApprovalGate>,
+        host_present: bool,
+        session: Option<&'a str>,
+        unattended: bool,
+        bus: Option<Arc<crate::events::EventBus>>,
+    ) -> ApprovalScope<'a> {
+        ApprovalScope {
+            gate,
+            host_present,
+            session_key: session,
+            turn: None,
+            task: None,
+            unattended,
+            bus,
+            workspace: None,
+        }
+    }
+
+    /// 构造一条 pending（测试里需要逐字段断言时用）。
+    fn pending_fixture(tool: &str, args: &str) -> crate::guard::gateway::PendingApproval {
+        crate::guard::gateway::PendingApproval {
+            id: "ap-1".to_string(),
+            tool: tool.to_string(),
+            args: args.to_string(),
+            risk: RiskLevel::High,
+            origin: crate::guard::gateway::ApprovalOrigin::Default,
+            created_at: std::time::Instant::now(),
+            timeout: Duration::from_secs(60),
+            interactive: true,
+            session: None,
+            turn: None,
+            task: None,
+            unattended: false,
+            policy_rule: None,
+            policy_reason: None,
+        }
+    }
+
+    /// A1：审批事件必须带**真实会话键**（旧实现信封写死 `"agent"`，控制台按
+    /// `meta.session` 过滤 → 「等待你的审批」进不了当前会话），且裁决帧必须带
+    /// `resolution`，前端才能立即把状态从「等待审批」切走。
+    #[test]
+    fn approval_event_payload_carries_session_and_resolution() {
+        let pending = pending_fixture(
+            "shell_exec",
+            r#"{"command":"netstat -ano | findstr 18790"}"#,
+        );
+        let intent = crate::guard::tool_intent::analyze(
+            "shell_exec",
+            &serde_json::json!({ "command": "netstat -ano" }),
+        );
+
+        let pending_payload =
+            approval_event_payload("sess-42", &pending, "high", &intent, Some(1_000), None);
+        assert_eq!(pending_payload["session_key"], "sess-42");
+        assert_eq!(pending_payload["key"], "sess-42");
+        assert_eq!(pending_payload["approval_id"], "ap-1");
+        assert_eq!(pending_payload["command"], "netstat -ano | findstr 18790");
+        assert_eq!(pending_payload["deadline"], 1_000);
+        assert!(
+            pending_payload.get("resolution").is_none(),
+            "挂起帧不应有 resolution"
+        );
+        // TUI 的审批视图读 `args`：给它截断后的命令文本，而不是完整入参。
+        assert_eq!(pending_payload["args"], "netstat -ano | findstr 18790");
+
+        let resolved_payload = approval_event_payload(
+            "sess-42",
+            &pending,
+            "high",
+            &intent,
+            None,
+            Some(("expired", false, "审批超时")),
+        );
+        assert_eq!(resolved_payload["session_key"], "sess-42");
+        assert_eq!(resolved_payload["resolution"], "expired");
+        assert_eq!(resolved_payload["approved"], false);
+    }
+
+    /// 命令展示截断：超长命令不得把整段入参（可能含凭据）塞进事件。
+    #[test]
+    fn approval_command_is_truncated_and_extracted() {
+        let long = "x".repeat(400);
+        let args = serde_json::json!({ "command": long }).to_string();
+        let shown = approval_command(&args);
+        assert!(shown.chars().count() <= 241, "{shown}");
+        assert!(shown.ends_with('…'));
+        assert_eq!(approval_command(r#"{"cmd":"echo hi"}"#), "echo hi");
+        assert_eq!(approval_command("not-json"), "");
+    }
+
+    /// 判定面：规则表只拦破坏性/不可逆/桌面/系统级不可逆；普通读写一律放行。
     ///
     /// 这条用例同时是「产品可用性」的守卫：若哪天把普通 `write_file` 也纳入确认，
-    /// 每个写文件都要用户点一次按钮。
+    /// 每个写文件都要用户点一次按钮。判定来源现在是
+    /// [`crate::guard::approval_policy`] 的规则表（不再是函数里的启发式 `if`）。
     #[test]
-    fn approval_required_scopes_exactly_the_high_risk_surface() {
+    fn approval_policy_scopes_exactly_the_high_risk_surface() {
+        let policy = crate::guard::approval_policy::global();
+        let level_of = |tool: &str, args: &HashMap<String, String>| {
+            let json = args_json_of(args);
+            let input = crate::guard::approval_policy::ApprovalInput::new(tool, &json);
+            policy.evaluate(&input).level
+        };
         // 必须拦：永久删除 / 删除 / 覆盖写 / 危险 shell / 终止进程 / 桌面控制
         let must_gate = [
-            ("delete_file_permanent", args_of(&[("path", "D:/x/report.txt")])),
+            (
+                "delete_file_permanent",
+                args_of(&[("path", "D:/x/report.txt")]),
+            ),
             ("delete_file", args_of(&[("path", "D:/x/a.txt")])),
             ("fs_delete", args_of(&[("path", "D:/x/a.txt")])),
             (
@@ -1797,11 +2384,15 @@ mod approval_gate_tests {
             ("window_manage", args_of(&[("action", "focus")])),
             // 2026-10-23：回放会真实驱动本机键鼠，与 system_control 同属高危面。
             ("auto_replay", args_of(&[("name", "daily-report")])),
-            ("auto_record", args_of(&[("action", "start"), ("name", "m")])),
+            (
+                "auto_record",
+                args_of(&[("action", "start"), ("name", "m")]),
+            ),
         ];
         for (tool, args) in must_gate {
-            assert!(
-                approval_required(tool, &args).is_some(),
+            assert_ne!(
+                level_of(tool, &args),
+                crate::guard::approval_policy::ApprovalLevel::Allow,
                 "{tool}({args:?}) 属高危面，必须要求人工确认"
             );
         }
@@ -1826,8 +2417,9 @@ mod approval_gate_tests {
             ("audio_speak", args_of(&[("text", "你好")])),
         ];
         for (tool, args) in must_pass {
-            assert!(
-                approval_required(tool, &args).is_none(),
+            assert_eq!(
+                level_of(tool, &args),
+                crate::guard::approval_policy::ApprovalLevel::Allow,
                 "{tool}({args:?}) 不属高危面，不应打断用户（否则每次操作都要点确认）"
             );
         }
@@ -1836,15 +2428,16 @@ mod approval_gate_tests {
     /// 无宿主（CLI / 未启动控制台）→ 立即 fail-closed，**且不白等审批超时**。
     #[tokio::test]
     async fn no_host_is_immediately_denied_without_waiting_for_timeout() {
+        let _singleton_guard = crate::tests::test_serialization::lock().await;
         // 60s 门 + 无宿主：若实现退化成「等超时」，这里会挂满 60s
         let gate = Arc::new(ApprovalGate::new(Duration::from_secs(60)));
         let started = std::time::Instant::now();
-        let blocked = suspend_for_high_risk(
-            gate,
-            false,
-            None,
+        let scope = test_scope(gate, false, None, false, None);
+        let blocked = suspend_with_risk(
+            &scope,
             "shell_exec",
             &args_of(&[("command", "rm -rf build")]),
+            false,
         )
         .await;
         let blocked = blocked.expect("无宿主时必须 fail-closed");
@@ -1860,6 +2453,7 @@ mod approval_gate_tests {
     /// 宿主在场 + 批准 → 闸门放行（返回 None），调用方得以继续执行。
     #[tokio::test]
     async fn host_present_and_approved_releases_the_call() {
+        let _singleton_guard = crate::tests::test_serialization::lock().await;
         let gate = Arc::new(ApprovalGate::new(Duration::from_secs(10)));
         let judge = gate.clone();
         let approver = tokio::spawn(async move {
@@ -1873,12 +2467,12 @@ mod approval_gate_tests {
             false
         });
 
-        let out = suspend_for_high_risk(
-            gate,
-            true,
-            None,
+        let scope = test_scope(gate, true, None, false, None);
+        let out = suspend_with_risk(
+            &scope,
             "shell_exec",
             &args_of(&[("command", "rm -rf build")]),
+            false,
         )
         .await;
         assert!(out.is_none(), "批准后应放行: {out:?}");
@@ -1888,6 +2482,7 @@ mod approval_gate_tests {
     /// 宿主在场 + 拒绝 → 不执行，错误码可诊断。
     #[tokio::test]
     async fn host_present_and_denied_blocks_the_call() {
+        let _singleton_guard = crate::tests::test_serialization::lock().await;
         let gate = Arc::new(ApprovalGate::new(Duration::from_secs(10)));
         let judge = gate.clone();
         tokio::spawn(async move {
@@ -1900,12 +2495,12 @@ mod approval_gate_tests {
             }
         });
 
-        let out = suspend_for_high_risk(
-            gate,
-            true,
-            None,
+        let scope = test_scope(gate, true, None, false, None);
+        let out = suspend_with_risk(
+            &scope,
             "delete_file_permanent",
             &args_of(&[("path", "D:/x/report.txt")]),
+            false,
         )
         .await;
         match out.expect("拒绝后必须阻断") {
@@ -1916,30 +2511,304 @@ mod approval_gate_tests {
         }
     }
 
-    /// 同一时刻只允许一个挂起项：第二个高危调用必须 fail-closed，不得静默排队。
-    #[tokio::test]
-    async fn second_high_risk_call_fails_closed_while_one_is_pending() {
-        let gate = Arc::new(ApprovalGate::new(Duration::from_secs(60)));
-        gate.set_interactive(true);
-        let held = gate
-            .request("shell_exec", "{}".to_string(), RiskLevel::High)
-            .expect("首个挂起应成功");
+    /// 并行审批：3 个写类操作同时挂起，各自独立 id / 超时 / 归属，互不吞并。
+    ///
+    /// 旧实现「一次仅一个挂起项」：第二个调用返回 `APPROVAL_BUSY`，批量写操作必然
+    /// 串行失败。本用例同时给出**真实事件记录**（3 个挂起帧 + 3 个超时裁决帧）。
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn three_write_ops_hold_parallel_pendings_with_events() {
+        let _singleton_guard = crate::tests::test_serialization::lock().await;
+        let bus = Arc::new(crate::events::EventBus::new(512));
+        let mut rx = bus.subscribe("**");
+        // 超时 800ms：三个请求错峰 0/60/120ms 创建，同时挂起窗口足够宽。
+        let gate = Arc::new(ApprovalGate::new(Duration::from_millis(800)));
+        let mut handles = Vec::new();
+        for (idx, delay_ms) in [(0usize, 0u64), (1, 60), (2, 120)] {
+            let gate = gate.clone();
+            let bus = bus.clone();
+            handles.push(tokio::spawn(async move {
+                tokio::time::sleep(Duration::from_millis(delay_ms)).await;
+                let mut args = HashMap::new();
+                args.insert("path".to_string(), format!("write-{idx}.txt"));
+                args.insert("content".to_string(), "x".to_string());
+                // 参数层规则 `args.overwrite-flag` 命中 → ask
+                args.insert("overwrite".to_string(), "true".to_string());
+                let scope = ApprovalScope {
+                    gate,
+                    host_present: true,
+                    session_key: Some("sess-parallel"),
+                    turn: Some("turn-7"),
+                    task: Some("task-parallel"),
+                    unattended: false,
+                    bus: Some(bus),
+                    workspace: None,
+                };
+                suspend_with_risk(&scope, "write_file", &args, false).await
+            }));
+        }
 
-        let out = suspend_for_high_risk(
-            gate.clone(),
-            true,
-            None,
+        // 等到三条同时挂起（轮询本门，不依赖全局注册表的并行污染）。
+        let mut live = gate.live_pendings();
+        for _ in 0..120 {
+            live = gate.live_pendings();
+            if live.len() == 3 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        assert_eq!(live.len(), 3, "三个写类操作必须同时挂起，实际 {live:?}");
+        let ids: Vec<String> = live.iter().map(|p| p.id.clone()).collect();
+        assert_eq!(
+            std::collections::HashSet::<&String>::from_iter(ids.iter()).len(),
+            3,
+            "每个 pending 必须有独立 id"
+        );
+        for pending in &live {
+            assert_eq!(pending.session.as_deref(), Some("sess-parallel"));
+            assert_eq!(pending.turn.as_deref(), Some("turn-7"));
+            assert_eq!(pending.task.as_deref(), Some("task-parallel"));
+            assert_eq!(pending.timeout, Duration::from_millis(800));
+            assert_eq!(
+                pending.policy_rule.as_deref(),
+                Some("args.overwrite-flag"),
+                "挂起原因必须可解释"
+            );
+        }
+        // 全局注册表也应同时看到这三条（右栏快照的来源）
+        let registered = crate::guard::approval_registry::global_registry().pending_ids();
+        for id in &ids {
+            assert!(registered.contains(id), "注册表缺少挂起项 {id}");
+        }
+
+        // 三条各自超时（独立计时），每个任务都返回 APPROVAL_TIMEOUT。
+        for handle in handles {
+            match handle.await.expect("并发任务不应 panic") {
+                Some(ToolResult::Error { code, .. }) => {
+                    assert_eq!(code, "APPROVAL_TIMEOUT", "超时必须 fail-closed");
+                }
+                other => panic!("超时应返回 APPROVAL_TIMEOUT，实际 {other:?}"),
+            }
+        }
+
+        // 事件记录：3 个挂起帧（带 policy_rule / 归属）+ 3 个 expired 裁决帧。
+        let mut requested = 0usize;
+        let mut expired = 0usize;
+        while let Ok(env) = rx.try_recv() {
+            if env.r#type != crate::events::EventType::Approval {
+                continue;
+            }
+            let payload = &env.payload;
+            let id = payload["approval_id"].as_str().unwrap_or_default();
+            if payload["resolution"].is_null() {
+                requested += 1;
+                assert!(ids.iter().any(|known| known == id), "未知挂起 id: {id}");
+                assert_eq!(payload["policy_rule"], "args.overwrite-flag", "{payload}");
+                assert_eq!(payload["session_key"], "sess-parallel", "{payload}");
+                assert_eq!(payload["turn"], "turn-7", "{payload}");
+                assert_eq!(payload["task"], "task-parallel", "{payload}");
+            } else if payload["resolution"] == "expired" {
+                expired += 1;
+                assert!(ids.iter().any(|known| known == id), "未知裁决 id: {id}");
+            }
+        }
+        assert_eq!(requested, 3, "应有 3 条挂起事件，实际 {requested}");
+        assert_eq!(expired, 3, "应有 3 条 expired 裁决事件，实际 {expired}");
+    }
+
+    /// 多 pending 下裁决互不吞并：批准一条，其它条仍然挂起。
+    #[tokio::test]
+    async fn approving_one_pending_does_not_consume_the_others() {
+        let gate = Arc::new(ApprovalGate::new(Duration::from_secs(60)));
+        let a = gate.request("write_file", "{}".to_string(), RiskLevel::Medium);
+        let b = gate.request("edit_file", "[]".to_string(), RiskLevel::Medium);
+        let c = gate.request("delete_file", "{}".to_string(), RiskLevel::High);
+        assert!(gate.approve(&b.id));
+        assert_eq!(gate.outcome(&b.id), ApprovalOutcome::Approved);
+        assert_eq!(gate.outcome(&a.id), ApprovalOutcome::Pending);
+        assert_eq!(gate.outcome(&c.id), ApprovalOutcome::Pending);
+        assert!(gate.deny(&a.id));
+        assert_eq!(gate.outcome(&a.id), ApprovalOutcome::Denied);
+        assert_eq!(gate.outcome(&c.id), ApprovalOutcome::Pending, "第三条不受影响");
+    }
+
+    /// 规则表真的在执行前判定：deny 命中时工具**一次都不会执行**，且带解释事件。
+    #[tokio::test]
+    async fn policy_deny_blocks_before_execution_with_explanation() {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let mut registry = ToolRegistry::new();
+        registry.register_local(Box::new(SpyShell(calls.clone())));
+        let registry = Arc::new(registry);
+        let _cycle = ToolCycle::new(registry.clone());
+
+        let bus = Arc::new(crate::events::EventBus::new(64));
+        let mut rx = bus.subscribe("**");
+        let scope = test_scope(
+            crate::guard::gateway::agent_gate(),
+            false,
+            Some("sess-policy-deny"),
+            false,
+            Some(bus),
+        );
+        let out = suspend_with_risk(
+            &scope,
             "shell_exec",
-            &args_of(&[("command", "rm -rf build")]),
+            &args_of(&[("command", "shutdown /s /t 0")]),
+            false,
         )
         .await;
-        match out.expect("已有挂起项时第二个应 fail-closed") {
-            ToolResult::Error { code, .. } => {
-                assert_eq!(code, "APPROVAL_BUSY", "应给出 APPROVAL_BUSY")
+        match out.expect("deny 必须阻断") {
+            ToolResult::Error { code, message } => {
+                assert_eq!(code, "APPROVAL_DENIED_BY_POLICY");
+                assert!(message.contains("args.deny.shutdown"), "{message}");
             }
-            other => panic!("应是 Error，实际 {other:?}"),
+            other => panic!("deny 应是 Error，实际 {other:?}"),
         }
-        assert_eq!(gate.outcome(&held.id), ApprovalOutcome::Pending);
+        // 直接调用回路（不经过审批闸门）才会真的执行；这里确认没有被执行过。
+        assert_eq!(calls.load(Ordering::SeqCst), 0, "deny 后不得执行工具");
+        assert!(registry.has_tool("shell_exec"));
+
+        // 裁决事件必须带规则解释（右栏审批轴据此显示「已拒绝」而不是凭空消失）。
+        let mut denied_events = 0usize;
+        while let Ok(env) = rx.try_recv() {
+            if env.r#type != crate::events::EventType::Approval {
+                continue;
+            }
+            if env.payload["resolution"] == "denied" {
+                denied_events += 1;
+                assert_eq!(env.payload["policy_rule"], "args.deny.shutdown");
+                assert_eq!(env.payload["policy_layer"], "args");
+                assert!(env.payload["policy_reason"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .contains("直接拒绝"));
+            }
+        }
+        assert_eq!(denied_events, 1, "deny 必须留下一条可解释的裁决事件");
+        println!(
+            "[policy-deny] tool=shell_exec rule={:?} code=APPROVAL_DENIED_BY_POLICY \
+             executed_count={} approval_events={}",
+            "args.deny.shutdown",
+            calls.load(Ordering::SeqCst),
+            denied_events
+        );
+    }
+
+    /// 无人值守（真实执行路径）：只读 0 次打断、写类 100% 打断（含事件计数）。
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn unattended_counts_zero_readonly_and_all_writes() {
+        let _singleton_guard = crate::tests::test_serialization::lock().await;
+        let bus = Arc::new(crate::events::EventBus::new(512));
+        let mut rx = bus.subscribe("**");
+        // 无宿主：写类请求会被立即按 fail-closed 拒绝，但**请求事件必须发出**（打断计数）。
+        let gate = Arc::new(ApprovalGate::new(Duration::from_millis(50)));
+        let readonly = [
+            ("read_file", args_of(&[("path", "src/main.rs")])),
+            ("grep", args_of(&[("pattern", "fn main")])),
+            ("memory_search", args_of(&[("query", "q")])),
+        ];
+        let writes = [
+            ("write_file", args_of(&[("path", "src/main.rs"), ("content", "x")])),
+            ("edit_file", args_of(&[("path", "src/main.rs")])),
+            ("delete_file", args_of(&[("path", "tmp/x.txt")])),
+        ];
+        let mut readonly_interrupts = 0usize;
+        for (tool, args) in &readonly {
+            let scope = test_scope(
+                gate.clone(),
+                false,
+                Some("sess-unattended"),
+                true,
+                Some(bus.clone()),
+            );
+            if suspend_with_risk(&scope, tool, args, false).await.is_some() {
+                readonly_interrupts += 1;
+            }
+        }
+        let mut write_interrupts = 0usize;
+        for (tool, args) in &writes {
+            let scope = test_scope(
+                gate.clone(),
+                false,
+                Some("sess-unattended"),
+                true,
+                Some(bus.clone()),
+            );
+            if suspend_with_risk(&scope, tool, args, false).await.is_some() {
+                write_interrupts += 1;
+            }
+        }
+        assert_eq!(readonly_interrupts, 0, "无人值守只读必须 0 次打断");
+        assert_eq!(
+            write_interrupts,
+            writes.len(),
+            "无人值守写类必须 100% 打断（fail-closed 拒绝也要先抬审批）"
+        );
+
+        // 事件计数：只读工具 0 条审批事件；写类 3 条挂起帧（+ 3 条裁决帧）。
+        let mut requested_ids: Vec<String> = Vec::new();
+        while let Ok(env) = rx.try_recv() {
+            if env.r#type != crate::events::EventType::Approval {
+                continue;
+            }
+            if env.payload["resolution"].is_null() {
+                requested_ids.push(
+                    env.payload["approval_id"]
+                        .as_str()
+                        .unwrap_or_default()
+                        .to_string(),
+                );
+                assert_eq!(env.payload["unattended"], true, "{}", env.payload);
+            }
+        }
+        assert_eq!(requested_ids.len(), 3, "只读不得产生审批事件");
+        assert!(requested_ids.iter().all(|id| !id.is_empty()));
+    }
+
+    /// 工作区根进入工具回路后，绝对路径越界写在执行前被拒，且不产生副作用。
+    #[tokio::test]
+    async fn workspace_root_blocks_cross_territory_write_before_side_effect() {
+        let _singleton_guard = crate::tests::test_serialization::lock().await;
+        let root = std::env::temp_dir().join(format!("mgt-approval-root-{}", uuid::Uuid::new_v4()));
+        let outside = root
+            .parent()
+            .unwrap_or(&root)
+            .join(format!("mgt-approval-outside-{}.txt", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&root).unwrap();
+        let mut registry = ToolRegistry::new();
+        crate::tools::builtin::register_builtin_tools(&mut registry, &root, None, None, None)
+            .unwrap();
+        let cycle = ToolCycle::new(Arc::new(registry)).with_workspace(root.clone());
+
+        let denied = cycle
+            .call_tool(
+                "write_file",
+                &args_of(&[
+                    ("path", outside.to_string_lossy().as_ref()),
+                    ("content", "must-not-write"),
+                ]),
+            )
+            .await;
+        match denied {
+            ToolResult::Error { code, message } => {
+                assert_eq!(code, "APPROVAL_DENIED");
+                assert!(message.contains("args.cross-territory-write"), "{message}");
+                assert!(message.contains("目标路径越出工作区根"), "{message}");
+            }
+            other => panic!("越界写必须在执行前被拒绝: {other:?}"),
+        }
+        assert!(!outside.exists(), "越界写不得产生任何文件");
+
+        let allowed = cycle
+            .call_tool(
+                "write_file",
+                &args_of(&[("path", "inside.txt"), ("content", "ok")]),
+            )
+            .await;
+        assert!(allowed.is_success(), "根内相对路径应正常执行: {allowed:?}");
+        assert_eq!(std::fs::read_to_string(root.join("inside.txt")).unwrap(), "ok");
+
+        let _ = std::fs::remove_dir_all(&root);
+        let _ = std::fs::remove_file(&outside);
     }
 
     /// P2-3：会话开启 bypass 后，高危工具**不再弹审批**；其它会话不受影响。
@@ -1948,18 +2817,19 @@ mod approval_gate_tests {
     /// 因此「立即返回 None 且没有挂起项」同时证明「真的跳过了」与「没有放宽别的门」。
     #[tokio::test]
     async fn elevated_bypass_skips_high_risk_confirmation_only_for_its_session() {
+        let _singleton_guard = crate::tests::test_serialization::lock().await;
         let session = "agent:p2-3-bypass-test";
         let elevated = crate::guard::elevated::global();
         elevated.set(session, Some("bypass"));
 
         let gate = Arc::new(ApprovalGate::new(Duration::from_secs(60)));
         let started = std::time::Instant::now();
-        let out = suspend_for_high_risk(
-            gate.clone(),
-            false,
-            Some(session),
+        let scope = test_scope(gate.clone(), false, Some(session), false, None);
+        let out = suspend_with_risk(
+            &scope,
             "shell_exec",
             &args_of(&[("command", "rm -rf build")]),
+            false,
         )
         .await;
         assert!(out.is_none(), "已提权会话应跳过人工确认: {out:?}");
@@ -1969,12 +2839,12 @@ mod approval_gate_tests {
         );
         assert!(gate.pending().is_none(), "跳过后不得产生挂起项");
 
-        let other = suspend_for_high_risk(
-            gate.clone(),
-            false,
-            Some("agent:p2-3-unrelated"),
+        let scope = test_scope(gate.clone(), false, Some("agent:p2-3-unrelated"), false, None);
+        let other = suspend_with_risk(
+            &scope,
             "shell_exec",
             &args_of(&[("command", "rm -rf build")]),
+            false,
         )
         .await;
         assert!(other.is_some(), "未提权会话仍必须 fail-closed");
@@ -1992,6 +2862,7 @@ mod approval_gate_tests {
     /// 三条分支都满足要守的不变量：① 不假装成功；② `shell_exec` 底层实现一次都没执行。
     #[tokio::test]
     async fn dispatch_blocks_high_risk_tool_and_never_executes_it() {
+        let _singleton_guard = crate::tests::test_serialization::lock().await;
         let calls = Arc::new(AtomicUsize::new(0));
         let mut registry = ToolRegistry::new();
         registry.register_local(Box::new(SpyShell(calls.clone())));
@@ -2073,7 +2944,10 @@ mod circuit_tests {
                 i as u64 * 100,
             );
         }
-        assert!(last.tripped, "连续 5 次工具错误必须熔断（暂停），而非继续空转");
+        assert!(
+            last.tripped,
+            "连续 5 次工具错误必须熔断（暂停），而非继续空转"
+        );
         match last.reason.clone() {
             Some(CircuitReason::ConsecutiveErrors { count }) => assert_eq!(count, 5),
             other => panic!("熔断原因应是连续错误，实际 {other:?}"),
@@ -2089,7 +2963,9 @@ mod circuit_tests {
         store
             .record(TaskCheckpoint::new("task-five-errors", "sess", "长任务"))
             .unwrap();
-        let paused = breaker.pause(&store).expect("已建 checkpoint 的任务应能暂停");
+        let paused = breaker
+            .pause(&store)
+            .expect("已建 checkpoint 的任务应能暂停");
         assert_eq!(paused.status, PAUSED_FOR_ROLLBACK, "应进入可回滚暂停态");
         assert_eq!(
             store.list_interrupted().len(),
@@ -2144,7 +3020,11 @@ mod circuit_tests {
         }
         assert!(!v.tripped, "样本数不足最小窗口样本，不得按错误率熔断");
         for i in 0..8u64 {
-            v = stale.observe(&call("read_file", &format!("fresh{i}")), &ok(), 120_000 + i * 10);
+            v = stale.observe(
+                &call("read_file", &format!("fresh{i}")),
+                &ok(),
+                120_000 + i * 10,
+            );
         }
         assert!(!v.tripped, "60 秒窗口外的历史错误不得计入当前错误率");
     }
@@ -2164,10 +3044,7 @@ mod circuit_tests {
         }
         assert!(verdict.tripped, "同参数连续 3 步应判循环并熔断");
         match verdict.reason.clone() {
-            Some(CircuitReason::RepeatedParameters {
-                fingerprint,
-                steps,
-            }) => {
+            Some(CircuitReason::RepeatedParameters { fingerprint, steps }) => {
                 assert_eq!(steps, 3);
                 assert_eq!(fingerprint, tool_fingerprint("read_file", &same));
             }
@@ -2234,7 +3111,10 @@ mod circuit_tests {
             .expect("熔断后必须能落回滚点");
         assert_eq!(paused.status, PAUSED_FOR_ROLLBACK);
         let loaded = store.get(&checkpoint_id).expect("回滚点必须可按 id 查回");
-        assert_eq!(loaded.status, PAUSED_FOR_ROLLBACK, "查回的回滚点应仍是暂停态");
+        assert_eq!(
+            loaded.status, PAUSED_FOR_ROLLBACK,
+            "查回的回滚点应仍是暂停态"
+        );
         assert_eq!(loaded.session_id, "sess-wiring");
         assert!(
             store.list_interrupted().is_empty(),

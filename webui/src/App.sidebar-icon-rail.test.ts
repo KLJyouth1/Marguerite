@@ -29,10 +29,21 @@ describe('App sidebar icon-rail contract', () => {
   it('binds the rail class and main offset only while docked', () => {
     expect(appSource).toContain("'sidebar--icons': iconRailActive")
     expect(appSource).toContain("'main--sidebar-icons': iconRailActive")
-    // Docked-only: drawer mode keeps the full column.
+    // Docked-only: drawer mode keeps the full column. Two sources:
+    // ① persisted preference; ② narrow-viewport auto collapse (per-window,
+    //    with a manual opt-out so the user can expand it again).
     expect(appSource).toMatch(
-      /const iconRailActive = computed\(\s*\(\) => appStore\.sidebarIconRail && appStore\.sidebarOpen && !isSidebarDrawer\.value,/,
+      /const iconRailActive = computed\(\s*\(\) => \(appStore\.sidebarIconRail \|\| autoIconRail\.value\)\s*&& appStore\.sidebarOpen\s*&& !isSidebarDrawer\.value,/,
     )
+    expect(appSource).toContain('const autoIconRailOptOut = ref(false)')
+    expect(appSource).toContain('const AUTO_ICON_RAIL_MAX_WIDTH = 1100')
+  })
+
+  it('keeps the narrow auto-collapse per-window instead of writing it to storage', () => {
+    // 自动折叠只改本次窗口的 computed；不得调用 setSidebarIconRail(true) 把
+    // 一次 1024px 的窗口永久写进 localStorage。
+    expect(appSource).toContain('function toggleIconRail()')
+    expect(appSource).not.toMatch(/autoIconRail\.value\s*=\s*true/)
   })
 
   it('hides the conversations surface in icon-rail mode', () => {
@@ -46,25 +57,19 @@ describe('App sidebar icon-rail contract', () => {
     )
   })
 
-  it('renders group anchors with a flyout and an active state', () => {
-    expect(appSource).toContain('class="sidebar-icon-anchor"')
-    expect(appSource).toContain('class="sidebar-icon-flyout"')
-    expect(appSource).toContain('function isGroupNavActive(')
-    // Section ids map to fixed glyphs (NavGroupId in router/nav.ts).
-    expect(appSource).toContain("Work: 'listChecks'")
-    expect(appSource).toContain("Observe: 'eye'")
+  it('collapses to the same five permanent entries — no group flyout any more', () => {
+    // 2026-11-03 左栏收敛：图标栏不再有「分组锚点 + 飞出菜单」，
+    // 常驻入口就是 primaryRail 的三条路由（外加新建任务与设置）。
+    expect(appSource).toContain('v-for="item in primaryRail"')
+    expect(appSource).not.toContain('class="sidebar-icon-anchor"')
+    expect(appSource).not.toContain('function isGroupNavActive(')
+    expect(appSource).not.toContain('GROUP_ICONS')
   })
 
   it('styles the rail with tokens and offsets the main pane', () => {
     expect(baseCss).toContain('.sidebar--icons {')
-    expect(baseCss).toContain('.sidebar-icon-flyout {')
     expect(baseCss).toContain('.main.main--sidebar-icons.docked {')
     // The strip width and the main offset must stay in sync.
     expect(baseCss).toContain('width: 64px;')
-  })
-
-  it('respects reduced motion in the flyout', () => {
-    const reduced = baseCss.slice(baseCss.indexOf('prefers-reduced-motion: reduce'))
-    expect(reduced).toContain('.sidebar-icon-flyout')
   })
 })

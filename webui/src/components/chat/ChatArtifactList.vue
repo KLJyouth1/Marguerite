@@ -448,7 +448,7 @@ onUnmounted(() => {
     var(--bg) 70%
   );
   background-size: 220% 100%;
-  animation: mediaSkeleton 1.4s ease-in-out infinite;
+  animation: mediaSkeleton var(--dur-ambient-1400) ease-in-out infinite;
 }
 
 .msg-media-card__progress {

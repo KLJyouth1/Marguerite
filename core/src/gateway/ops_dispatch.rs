@@ -26,12 +26,23 @@ pub fn dispatch_with_executor<E: OpsExecutor + ?Sized>(
     params: &Value,
     executor: &E,
 ) -> Option<Result<Value, RpcError>> {
-    let operation = METHODS.iter().find(|(name, _)| *name == method).map(|(_, op)| *op);
+    let operation = METHODS
+        .iter()
+        .find(|(name, _)| *name == method)
+        .map(|(_, op)| *op);
     let operation = match operation {
         Some(operation) => operation,
         None if method.starts_with("ops.") => {
             let requested = method.trim_start_matches("ops.");
-            let error = if ["delete_file", "write_file", "execute", "restart", "shutdown"].contains(&requested) {
+            let error = if [
+                "delete_file",
+                "write_file",
+                "execute",
+                "restart",
+                "shutdown",
+            ]
+            .contains(&requested)
+            {
                 OpsError::forbidden_write()
             } else {
                 OpsError::invalid("unknown operation")
@@ -45,7 +56,12 @@ pub fn dispatch_with_executor<E: OpsExecutor + ?Sized>(
         Ok(request) => request,
         Err(error) => return Some(Err(to_rpc_error(error))),
     };
-    Some(executor.execute(&request).map(serialize_response).map_err(to_rpc_error))
+    Some(
+        executor
+            .execute(&request)
+            .map(serialize_response)
+            .map_err(to_rpc_error),
+    )
 }
 
 /// Dispatch with the default no-side-effect executor. Production wiring can
@@ -75,7 +91,10 @@ pub fn dispatch_with_config(
     params: &Value,
     config: &crate::persistence::config::Config,
 ) -> Option<Result<Value, RpcError>> {
-    let operation = METHODS.iter().find(|(name, _)| *name == method).map(|(_, op)| *op);
+    let operation = METHODS
+        .iter()
+        .find(|(name, _)| *name == method)
+        .map(|(_, op)| *op);
     if operation.is_none() && !method.starts_with("ops.") {
         return None;
     }
@@ -84,7 +103,10 @@ pub fn dispatch_with_config(
 
     // `list_hosts` needs no transport; report the configured registry.
     if operation == Some("list_hosts") {
-        let executor = crate::ops::SshOpsExecutor::with_hosts(crate::ops::build_system_transport(&default_target()), hosts);
+        let executor = crate::ops::SshOpsExecutor::with_hosts(
+            crate::ops::build_system_transport(&default_target()),
+            hosts,
+        );
         return dispatch_with_executor(method, params, &executor);
     }
 
@@ -126,7 +148,9 @@ fn request_from_params(operation: &str, params: &Value) -> Result<ReadOnlyReques
         // The operation is selected by the authenticated gateway method, not
         // by user input, so a conflicting field is rejected rather than used.
         if key == "operation" {
-            return Err(OpsError::invalid("operation is controlled by gateway method"));
+            return Err(OpsError::invalid(
+                "operation is controlled by gateway method",
+            ));
         }
         input.insert(key.clone(), value.clone());
     }
@@ -241,7 +265,11 @@ mod tests {
             "ops.inspect_process",
         ] {
             let error = dispatch_sync(&context, method, &serde_json::json!({})).unwrap_err();
-            assert!(error.code.starts_with("OPS_"), "unexpected code for {method}: {}", error.code);
+            assert!(
+                error.code.starts_with("OPS_"),
+                "unexpected code for {method}: {}",
+                error.code
+            );
             assert!(!error.message.contains("credential_ref"));
         }
     }
@@ -281,7 +309,10 @@ mod tests {
                 .expect("ops method should be selected")
                 .expect("executor should succeed");
             assert_eq!(result["kind"], "Status");
-            assert_eq!(executor.seen.lock().unwrap()[0].operation, method.trim_start_matches("ops."));
+            assert_eq!(
+                executor.seen.lock().unwrap()[0].operation,
+                method.trim_start_matches("ops.")
+            );
         }
     }
 
@@ -323,7 +354,12 @@ mod tests {
     fn credential_ref_is_not_exposed_and_executor_codes_survive() {
         let executor = RecordingExecutor {
             seen: Mutex::new(Vec::new()),
-            response: Ok(OpsResponse::Hosts(vec![HostRef::new("h1", "host", "secret-ref").unwrap()])),
+            response: Ok(OpsResponse::Hosts(vec![HostRef::new(
+                "h1",
+                "host",
+                "secret-ref",
+            )
+            .unwrap()])),
         };
         let result = dispatch_with_executor("ops.list_hosts", &serde_json::json!({}), &executor)
             .unwrap()

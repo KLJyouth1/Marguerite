@@ -86,16 +86,22 @@ jobs:
       - name: README claims vs verify.sh
         run: python3 scripts/check-readme-claims.py
 
-      # The landing page prints 23 hard numbers (code lines, guards, RPC
-      # declarations, test baselines). check-readme-claims.py only compares the
-      # two READMEs against each other, so nothing checked the site at all --
-      # and the first run of this one found six drifted figures, including a
-      # cited directory (`core/src/provider`) that does not exist. The count in
-      # this comment is itself reconciled by the script, so adding a claim here
-      # without updating the docs fails the build.
+      # The landing page now prints three evidence claims instead of a feature
+      # number wall: prompt-stack tokens, memory hit@5, and the disclosed hard-
+      # paraphrase failure. Reconcile each structured claim with its dated source
+      # record and pin the displayed version to core/Cargo.toml.
       # Exit 2 means "could not measure", which is never treated as a pass.
       - name: Website claims vs the shipping file set
         run: python3 scripts/check-website-claims.py
+
+      # The capability registry is what the TUI and the desktop GUI render as
+      # "what Marguerite can do". Its prose names functions; a function that exists
+      # but has no production caller is a promise the product does not keep. This
+      # step counts references instead of trusting `pub`; the script runs its own
+      # mask-layer fixtures first on every invocation, so a broken mask cannot
+      # silently report live functions as dead.
+      - name: Capability claims vs call sites
+        run: python3 scripts/check-capability-claims.py
 
   # ---------------------------------------------------------------------------
   # 2. Rust: unit tests, workspace build, clippy at -D warnings.
@@ -227,6 +233,14 @@ jobs:
 
       - name: Unit tests
         run: npm run test:unit
+
+      # Ratchet guard for "caught but neither surfaced nor reported" patterns.
+      # Existing debt is recorded in scripts/silent-failures-baseline.json; only
+      # NEW silent catches fail the job. Runs from the repository root because the
+      # scanner reads webui/src and the repo-level baseline.
+      - name: Silent-failure guard (new code only)
+        working-directory: ${{ github.workspace }}
+        run: node scripts/check-silent-failures.mjs
 
       # Keeps the README translations in lockstep with the app's locale list and
       # the pinned Node minimum. Reads webui/.node-version + src/i18n/index.ts and

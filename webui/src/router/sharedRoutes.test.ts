@@ -104,7 +104,7 @@ describe('route hubs', () => {
     expect(titles).toEqual(['Status', 'Usage', 'Logs'])
   })
 
-  it('uses the localized task title for the sessions ledger', async () => {
+  it('uses the localized task-history title for the sessions ledger', async () => {
     await loadLocaleMessages('zh-Hans')
     i18n.global.locale.value = 'zh-Hans'
     const sessions = routeAt('/sessions')
@@ -113,6 +113,6 @@ describe('route hubs', () => {
     expect(routeTitle({
       name: sessions.name,
       meta: sessions.meta,
-    } as unknown as RouteLocationNormalized)).toBe('任务')
+    } as unknown as RouteLocationNormalized)).toBe('任务记录')
   })
 })

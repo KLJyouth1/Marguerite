@@ -49,7 +49,12 @@ function mount(options: MountOptions = {}) {
   const pinia = createPinia()
   setActivePinia(pinia)
 
-  const handlers = new Map<string, (payload: unknown, meta?: unknown) => void>()
+  // 真实 RpcClient 对同一事件维护一个 Set（lib/rpc.ts: `_listeners`），允许
+  // 多个监听器并存。侧面板恰好注册了**两个** `session.event.approval` 监听：
+  // useSideChatSession（写 pendingApproval，供回退卡）与 useChatApprovals
+  // （写内联审批帧）。若这里用 Map<string, handler> 单值覆盖，先注册的侧会话
+  // 监听会被后注册的审批监听挤掉 —— 回退卡永远不出现，这不是产品时序缺陷。
+  const handlers = new Map<string, Set<(payload: unknown, meta?: unknown) => void>>()
   const calls: Array<[string, Record<string, unknown> | undefined]> = []
   const call = vi.fn(async (method: string, params?: Record<string, unknown>) => {
     calls.push([method, params])
@@ -66,8 +71,17 @@ function mount(options: MountOptions = {}) {
   ;(rpc as unknown as {
     on: (event: string, handler: (payload: unknown, meta?: unknown) => void) => () => void
   }).on = (event, handler) => {
-    handlers.set(event, handler)
-    return () => { handlers.delete(event) }
+    let bucket = handlers.get(event)
+    if (!bucket) {
+      bucket = new Set()
+      handlers.set(event, bucket)
+    }
+    bucket.add(handler)
+    return () => { bucket!.delete(handler) }
+  }
+  /** 按真实 RPC 的广播语义，把事件派发给该事件的全部监听器。 */
+  function emit(event: string, payload: unknown, meta?: unknown) {
+    for (const handler of handlers.get(event) ?? []) handler(payload, meta)
   }
 
   const fetchMock = vi.fn(async (_input: unknown, init?: RequestInit) => ({
@@ -87,7 +101,7 @@ function mount(options: MountOptions = {}) {
   app.use(i18n)
   app.mount(el)
 
-  return { el, app, call, calls, handlers, fetchMock }
+  return { el, app, call, calls, emit, fetchMock }
 }
 
 function composer(el: HTMLElement): HTMLTextAreaElement {
@@ -167,16 +181,16 @@ describe('SideChatPanel · 空态与发送', () => {
   })
 
   it('shows streamed text from the side key and settles on done', async () => {
-    const { el, handlers } = mount()
+    const { el, emit } = mount()
     await flush()
     await typeAndEnter(el, 'go')
 
-    handlers.get('session.event.text_delta')?.({ text: 'partial' }, { session: SIDE_KEY })
+    emit('session.event.text_delta', { text: 'partial' }, { session: SIDE_KEY })
     await nextTick()
     expect(el.querySelector('[data-testid="side-chat-streaming"]')).toBeTruthy()
     expect(el.querySelector('.sc__msg--assistant')?.textContent).toContain('partial')
 
-    handlers.get('session.event.done')?.({}, { session: SIDE_KEY })
+    emit('session.event.done', {}, { session: SIDE_KEY })
     await nextTick()
     expect(el.querySelector('[data-testid="side-chat-streaming"]')).toBeNull()
     expect(el.querySelector('[data-testid="side-chat-stop"]')).toBeNull()
@@ -199,7 +213,7 @@ describe('SideChatPanel · 空态与发送', () => {
 
 describe('SideChatPanel · 上下文附件', () => {
   it('attaches the main conversation once and then shows it as attached', async () => {
-    const { el, calls, handlers } = mount()
+    const { el, calls, emit } = mount()
     await flush()
 
     const chip = el.querySelector<HTMLButtonElement>('[data-testid="side-chat-context"]')!
@@ -211,7 +225,7 @@ describe('SideChatPanel · 上下文附件', () => {
     expect(sendParams(calls)!.contextRefs).toEqual([{ kind: 'session', id: MAIN_KEY }])
     expect(chip.textContent).toContain('Main conversation context attached')
 
-    handlers.get('session.event.done')?.({}, { session: SIDE_KEY })
+    emit('session.event.done', {}, { session: SIDE_KEY })
     await nextTick()
     await typeAndEnter(el, 'without context')
     const allSends = calls.filter(call => call[0] === 'chat.send')
@@ -283,10 +297,11 @@ describe('SideChatPanel · 审批', () => {
   })
 
   it('shows a resolvable fallback card when session.event.approval arrives before the snapshot', async () => {
-    const { el, handlers, fetchMock } = mount()
+    const { el, emit, fetchMock } = mount()
     await flush()
 
-    handlers.get('session.event.approval')?.(
+    emit(
+      'session.event.approval',
       { approval_id: 'ap-frame', namespace: 'exec', command: 'ls -la' },
       { session: SIDE_KEY },
     )
@@ -309,10 +324,11 @@ describe('SideChatPanel · 审批', () => {
   })
 
   it('never surfaces a main-session approval frame', async () => {
-    const { el, handlers } = mount()
+    const { el, emit } = mount()
     await flush()
 
-    handlers.get('session.event.approval')?.(
+    emit(
+      'session.event.approval',
       { approval_id: 'ap-main', namespace: 'exec', command: 'rm -rf build' },
       { session: MAIN_KEY },
     )

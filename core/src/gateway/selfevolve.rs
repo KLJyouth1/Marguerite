@@ -178,12 +178,19 @@ fn sweep(params: &Value) -> Result<Value, RpcError> {
 /// 基线/候选必须由调用方在沙箱里真跑出来（本函数不臆造评分）；缺基线 → 拒绝，
 /// 而不是拿默认值凑一个「看起来通过了」的裁决。
 fn cycle(params: &Value) -> Result<Value, RpcError> {
-    let baseline = parse_outcome(params.get("baseline"))
-        .ok_or_else(|| RpcError::new("INVALID_PARAMS", "baseline 缺失或字段不全（需 passed/total/tokens/ms）"))?;
+    let baseline = parse_outcome(params.get("baseline")).ok_or_else(|| {
+        RpcError::new(
+            "INVALID_PARAMS",
+            "baseline 缺失或字段不全（需 passed/total/tokens/ms）",
+        )
+    })?;
     let candidate = match params.get("candidate") {
         None | Some(Value::Null) => None,
         Some(v) => Some(parse_outcome(Some(v)).ok_or_else(|| {
-            RpcError::new("INVALID_PARAMS", "candidate 字段不全（需 passed/total/tokens/ms）")
+            RpcError::new(
+                "INVALID_PARAMS",
+                "candidate 字段不全（需 passed/total/tokens/ms）",
+            )
         })?),
     };
     let signals = meta::observe_recent(window(params));
@@ -210,7 +217,10 @@ fn parse_outcome(v: Option<&Value>) -> Option<EvalOutcome> {
 /// `selfevolve.approve`：人工批准待审提案
 fn approve(params: &Value) -> Result<Value, RpcError> {
     let version = required_version(params)?;
-    let note = params.get("note").and_then(Value::as_str).map(str::to_string);
+    let note = params
+        .get("note")
+        .and_then(Value::as_str)
+        .map(str::to_string);
     let mut agent = agent();
     let snap = agent
         .approve(version, note)
@@ -287,8 +297,10 @@ mod tests {
     #[test]
     fn outcome_parsing_requires_all_fields() {
         assert!(parse_outcome(Some(&json!({ "passed": 1, "total": 2 }))).is_none());
-        let ok = parse_outcome(Some(&json!({ "passed": 1, "total": 2, "tokens": 3, "ms": 4 })))
-            .expect("四字段齐全应可解析");
+        let ok = parse_outcome(Some(
+            &json!({ "passed": 1, "total": 2, "tokens": 3, "ms": 4 }),
+        ))
+        .expect("四字段齐全应可解析");
         assert_eq!((ok.passed, ok.total, ok.tokens, ok.ms), (1, 2, 3, 4));
         assert!(parse_outcome(None).is_none());
     }
@@ -317,7 +329,10 @@ mod tests {
     #[test]
     fn promote_requires_an_explicit_stage() {
         // 缺 stage / 非法 stage → 拒绝；不允许「默认推到最远」这种危险猜测
-        for bad in [json!({ "version": 1 }), json!({ "version": 1, "stage": "live!" })] {
+        for bad in [
+            json!({ "version": 1 }),
+            json!({ "version": 1, "stage": "live!" }),
+        ] {
             let e = dispatch("selfevolve.promote", &bad).unwrap_err();
             assert_eq!(e.code, "INVALID_PARAMS", "入参 {bad} 应被拒绝");
         }

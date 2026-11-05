@@ -74,7 +74,7 @@ const profilesTooltip = computed(() =>
   border-radius: var(--radius-pill);
   background: transparent;
   color: var(--text-dim);
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   line-height: 1.5;
   text-decoration: none;
   transition:
@@ -125,7 +125,7 @@ const profilesTooltip = computed(() =>
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--accent) 16%, transparent);
   color: var(--accent);
-  font-size: 0.6875rem;
+  font-size: var(--fs-2xs);
   line-height: 1.25rem;
   text-align: center;
   font-variant-numeric: tabular-nums;

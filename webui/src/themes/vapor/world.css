@@ -151,13 +151,13 @@
      while the animations actually run (reduced motion pays nothing). */
   [data-theme="vapor"]::before {
     will-change: transform;
-    animation: vapor-grid 5.2s linear infinite; /* motion-allow */
+    animation: vapor-grid var(--dur-ambient-5200) linear infinite; /* motion-allow */
   }
 
   /* Aurora breathes and drifts on a long, gentle cycle. */
   [data-theme="vapor"]::after {
     will-change: transform, opacity;
-    animation: vapor-aurora 24s var(--ease-standard) infinite; /* motion-allow */
+    animation: vapor-aurora var(--dur-ambient-24000) var(--ease-standard) infinite; /* motion-allow */
   }
 
   /* Chrome sheen sweeps across each heading, then rests off-screen for a beat. */
@@ -165,7 +165,7 @@
   [data-theme="vapor"] h2::after,
   [data-theme="vapor"] .control-stage__title::after,
   [data-theme="vapor"] .view-title::after {
-    animation: vapor-sheen 6s var(--ease-standard) infinite; /* motion-allow */
+    animation: vapor-sheen var(--dur-ambient-6000) var(--ease-standard) infinite; /* motion-allow */
   }
 }
 

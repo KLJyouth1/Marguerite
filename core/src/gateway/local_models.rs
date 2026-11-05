@@ -578,8 +578,8 @@ fn resolve_gpu(smi_name: Option<String>, display_name: Option<String>) -> GpuPro
 
 /// 探测 GPU：加速器（nvidia-smi / rocm-smi）优先，未命中时再枚举系统显卡名兜底。
 fn detect_gpu() -> GpuProbe {
-    let smi = probe_gpu("nvidia-smi", &["--query-gpu=name", "--format=csv,noheader"])
-        .or_else(probe_rocm);
+    let smi =
+        probe_gpu("nvidia-smi", &["--query-gpu=name", "--format=csv,noheader"]).or_else(probe_rocm);
     let display = if smi.is_none() {
         detect_display_adapter()
     } else {
@@ -589,7 +589,11 @@ fn detect_gpu() -> GpuProbe {
 }
 
 fn probe_gpu(exe: &str, args: &[&str]) -> Option<String> {
-    let out = std::process::Command::new(exe).silent().args(args).output().ok()?;
+    let out = std::process::Command::new(exe)
+        .silent()
+        .args(args)
+        .output()
+        .ok()?;
     if out.status.success() {
         let line = String::from_utf8_lossy(&out.stdout)
             .lines()
@@ -716,10 +720,9 @@ fn detect_display_adapter() -> Option<String> {
                 return Some(name);
             }
         }
-        if let Some(raw) = run_probe_with_timeout(
-            "wmic",
-            &["path", "win32_VideoController", "get", "name"],
-        ) {
+        if let Some(raw) =
+            run_probe_with_timeout("wmic", &["path", "win32_VideoController", "get", "name"])
+        {
             if let Some(name) = parse_video_controller_names(&raw) {
                 return Some(name);
             }
@@ -910,7 +913,10 @@ fn spawn_finetune(
     let exe = parts
         .next()
         .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidInput, "空训练命令"))?;
-    let child = std::process::Command::new(exe).silent().args(parts).spawn()?;
+    let child = std::process::Command::new(exe)
+        .silent()
+        .args(parts)
+        .spawn()?;
     Ok(child.id() as i64)
 }
 
@@ -1022,12 +1028,6 @@ pub fn local_recommend(params: &Value) -> Value {
     let mut r = recommend_models(intent, ram, gpu, &os);
     r["ok"] = json!(true); // 与本文件其它 RPC 一致，携带 ok 标记
     r
-}
-
-/// `models.local.list`：已纳入管理的本地模型台账。
-pub fn local_list(_params: &Value) -> Value {
-    let store = LocalModelStore::load();
-    json!({ "ok": true, "managed": store.managed_json() })
 }
 
 /// `models.local.download`：一键下载意图（Ollama 可用则真拉取；否则如实给官方命令/URL）。
@@ -1423,8 +1423,7 @@ fn parse_ollama_tags(body: &Value) -> Vec<Value> {
                 .unwrap_or("");
             let size_bytes = m.get("size").and_then(Value::as_u64).unwrap_or(0);
             // GiB（1024^3），保留 2 位小数，与 `ollama list` 的 SIZE 列口径一致。
-            let size_gb =
-                ((size_bytes as f64 / 1_073_741_824.0) * 100.0).round() / 100.0;
+            let size_gb = ((size_bytes as f64 / 1_073_741_824.0) * 100.0).round() / 100.0;
             json!({
                 "name": m.get("name").and_then(Value::as_str).unwrap_or(""),
                 "model": m.get("model").and_then(Value::as_str).unwrap_or(""),
@@ -1527,7 +1526,10 @@ pub async fn local_ollama_deploy(
         .filter(|s| !s.is_empty())
         .map(String::from)
         .unwrap_or_else(|| format!("Ollama · {model}"));
-    let activate = params.get("activate").and_then(Value::as_bool).unwrap_or(false);
+    let activate = params
+        .get("activate")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
 
     match upsert_ollama_profile(ctx, model, &root, activate, label) {
         Ok(v) => v,
@@ -1746,20 +1748,6 @@ pub fn local_finetune_list(_params: &Value) -> Value {
     json!({ "ok": true, "jobs": jobs })
 }
 
-/// `models.local.finetune.status`：单个微调任务状态。
-pub fn local_finetune_status(params: &Value) -> Value {
-    let id = params
-        .get("id")
-        .and_then(Value::as_str)
-        .unwrap_or("")
-        .to_string();
-    let store = LocalFinetuneStore::load();
-    match store.jobs.get(&id) {
-        Some(j) => json!({ "ok": true, "job": job_to_json(j) }),
-        None => json!({ "ok": false, "error": "无此微调任务", "code": "finetune.unknown" }),
-    }
-}
-
 /// `models.local.finetune.cancel`：取消微调任务（已派发的子进程尽力 kill）。
 pub fn local_finetune_cancel(params: &Value) -> Value {
     let id = params
@@ -1915,7 +1903,10 @@ mod tests {
         assert_eq!(v["ok"], true, "{v}");
         // 闭环核心：部署默认即激活，并返回候选计数
         assert_eq!(v["activated"], true, "部署默认应激活: {v}");
-        assert!(v["candidate_count"].as_u64().unwrap_or(0) >= 1, "候选应 ≥1: {v}");
+        assert!(
+            v["candidate_count"].as_u64().unwrap_or(0) >= 1,
+            "候选应 ≥1: {v}"
+        );
 
         // 执行侧真相源 1：models.json 的 active 必须是新本地档案
         let sel = crate::model::selector::ModelSelector::load().unwrap();
@@ -1952,13 +1943,11 @@ mod tests {
             .as_str()
             .is_some_and(|s| s.contains("ollama pull")));
 
-        let lst = local_list(&Value::Null);
+        let managed = LocalModelStore::load().managed_json();
         assert!(
-            lst["managed"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .any(|m| m["id"] == "qwen3-4b"),
+            // `managed_json` 现在直接返回 `Vec<Value>`（不是单个 `Value`）；
+            // 在 `Vec` 上调 `as_array()` 会命中 slice 的 const-generic 方法。
+            managed.iter().any(|m| m["id"] == "qwen3-4b"),
             "下载意图应写入台账"
         );
     }
@@ -1996,7 +1985,8 @@ mod tests {
     #[test]
     fn rocm_product_skips_banner_and_header() {
         // 真机巡检缺口：首行是分隔线/表头时不能当型号
-        let raw = "======================= ROCm System Management Interface =======================\n\
+        let raw =
+            "======================= ROCm System Management Interface =======================\n\
                    GPU[0] : Card series:\n\
                    GPU[0] : Card series: AMD Radeon RX 7900 XTX\n\
                    ======================= End of ROCm SMI Log =======================";
@@ -2126,8 +2116,9 @@ mod tests {
 
         let c = local_finetune_cancel(&json!({ "id": job_id }));
         assert_eq!(c["ok"], true);
-        let st = local_finetune_status(&json!({ "id": job_id }));
-        assert_eq!(st["job"]["status"], "cancelled");
+        let store = LocalFinetuneStore::load();
+        let job = store.jobs.get(&job_id).expect("微调任务应仍在台账中");
+        assert_eq!(job.status, "cancelled");
     }
 
     #[test]

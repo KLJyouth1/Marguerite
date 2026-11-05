@@ -41,7 +41,8 @@ pub fn probe_auth(config: &Config, timeout: Duration) -> AuthProbeOutcome {
     // 不静默、也不 panic：直接给出可判定的结论，把契约违约暴露给调用方。
     if tokio::runtime::Handle::try_current().is_ok() {
         return AuthProbeOutcome::Indeterminate {
-            reason: "probe_auth 同步外壳被误用于 async 上下文（应改用 probe_auth_async）".to_string(),
+            reason: "probe_auth 同步外壳被误用于 async 上下文（应改用 probe_auth_async）"
+                .to_string(),
         };
     }
     let rt = match tokio::runtime::Runtime::new() {

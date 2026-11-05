@@ -131,7 +131,7 @@ describe('appStore locale state', () => {
     expect(document.documentElement.getAttribute('dir')).toBe('ltr')
     expect(i18n.global.locale.value).toBe('zh-Hans')
     // the lazily-loaded chunk is now resolvable
-    expect(i18n.global.t('nav.sessions')).toBe('会话')
+    expect(i18n.global.t('nav.sessions')).toBe('任务记录')
   })
 
   it('syncs an explicit language selection to the Gateway channel-notice locale', async () => {

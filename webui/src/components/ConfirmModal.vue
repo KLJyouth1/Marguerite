@@ -1,34 +1,30 @@
 <template>
-  <Teleport to="body">
-    <Transition name="modal">
-      <div v-if="confirmState" class="modal-overlay" @click="onCancel">
-        <div
-          ref="modalRef"
-          class="modal"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="confirm-modal-title"
-          aria-describedby="confirm-modal-description"
-          @click.stop
-        >
-          <h3 id="confirm-modal-title" class="modal__title">{{ confirmState.title }}</h3>
-          <div class="modal__body">
-            <p id="confirm-modal-description">{{ confirmState.body }}</p>
-          </div>
-          <div class="modal__footer">
-            <button ref="cancelBtn" type="button" class="btn btn--ghost" @click.stop="onCancel">{{ t('common.cancel') }}</button>
-            <button
-              type="button"
-              :class="['btn', 'modal__primary', confirmState.primaryClass]"
-              @click.stop="onConfirm"
-            >
-              {{ confirmState.primaryLabel }}
-            </button>
-          </div>
-        </div>
+  <ModalShell :open="isOpen" layer="modal-top" @overlay="onCancel">
+    <div
+      ref="modalRef"
+      class="modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="confirm-modal-title"
+      aria-describedby="confirm-modal-description"
+      @click.stop
+    >
+      <h3 id="confirm-modal-title" class="modal__title">{{ confirmState?.title }}</h3>
+      <div class="modal__body">
+        <p id="confirm-modal-description">{{ confirmState?.body }}</p>
       </div>
-    </Transition>
-  </Teleport>
+      <div class="modal__footer">
+        <button ref="cancelBtn" type="button" class="btn btn--ghost" @click.stop="onCancel">{{ t('common.cancel') }}</button>
+        <button
+          type="button"
+          :class="['btn', 'modal__primary', confirmState?.primaryClass]"
+          @click.stop="onConfirm"
+        >
+          {{ confirmState?.primaryLabel }}
+        </button>
+      </div>
+    </div>
+  </ModalShell>
 </template>
 
 <script setup lang="ts">
@@ -36,6 +32,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useConfirm } from '@/composables/useConfirm'
 import { useDialogA11y } from '@/composables/useDialogA11y'
+import ModalShell from '@/components/ModalShell.vue'
 
 const { t } = useI18n()
 const { confirmState, resolveConfirm } = useConfirm()
@@ -60,19 +57,6 @@ useDialogA11y(modalRef, isOpen, onCancel, { initialFocus: cancelBtn })
 </script>
 
 <style scoped>
-.modal-overlay {
-  align-items: center;
-  background: var(--scrim);
-  bottom: 0;
-  display: flex;
-  justify-content: center;
-  left: 0;
-  position: fixed;
-  right: 0;
-  top: 0;
-  z-index: 1110; /* Layer: modal-dialog */
-}
-
 .modal {
   background: var(--bg-surface);
   border: 1px solid var(--border);
@@ -112,13 +96,4 @@ useDialogA11y(modalRef, isOpen, onCancel, { initialFocus: cancelBtn })
   opacity: 1;
 }
 
-.modal-enter-active,
-.modal-leave-active {
-  transition: opacity var(--dur-base);
-}
-
-.modal-enter-from,
-.modal-leave-to {
-  opacity: 0;
-}
 </style>

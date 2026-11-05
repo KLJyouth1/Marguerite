@@ -81,6 +81,11 @@ _MESSAGE_CALLBACK_COMMANDS = frozenset({_APP_CMD_CALLBACK, _APP_CMD_LEGACY_CALLB
 # Channel-contract constants pinned by the adapter audit.
 CAPABILITY_TIER = "YELLOW-experimental"
 
+# Path-dependent: the websocket reply branch posts `msgtype: markdown`, but
+# `_build_send_payload` builds `msgtype: text` for the API path — the same
+# markup renders on one route and arrives literal on the other.
+OUTBOUND_TEXT_RENDERING = "mixed"
+
 DM_SAFETY_TIERS: tuple[str, ...] = ("safe", "confirm")
 
 RETRYABLE_ERROR_CLASSES: tuple[str, ...] = (

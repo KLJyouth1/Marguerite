@@ -124,6 +124,13 @@ def artifact_delivery_publish_target_key(
 
     if not isinstance(raw_target, str) or not raw_target:
         return None
+    if "\x00" in raw_target:
+        # ``resolve(strict=False)`` tolerates an embedded NUL on Windows, while
+        # ``publish_artifact``'s ``resolve(strict=True)`` rejects it there
+        # (OSError) and on POSIX (ValueError): a NUL path has no accepted
+        # identity on either platform, so reject it here rather than relying on
+        # the OS raising, which would make the key host-dependent.
+        return None
     try:
         raw_path = Path(raw_target)
         if workspace_dir is None:

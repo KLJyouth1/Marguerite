@@ -73,8 +73,7 @@ static PLAN_CONFIG_WARNED: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
 #[cfg(test)]
-static PLAN_CONFIG_LOADS: std::sync::atomic::AtomicUsize =
-    std::sync::atomic::AtomicUsize::new(0);
+static PLAN_CONFIG_LOADS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 fn cached_plan_config() -> Option<&'static Config> {
     use std::sync::atomic::Ordering;
@@ -301,15 +300,20 @@ pub fn step_target_paths(title: &str) -> Vec<String> {
     ];
     static RE: OnceLock<regex::Regex> = OnceLock::new();
     let re = RE.get_or_init(|| {
-        regex::Regex::new(r"[A-Za-z0-9_./\\-]+\.[A-Za-z0-9]{1,6}").expect("步骤产物路径正则应可编译")
+        regex::Regex::new(r"[A-Za-z0-9_./\\-]+\.[A-Za-z0-9]{1,6}")
+            .expect("步骤产物路径正则应可编译")
     });
     let mut out: Vec<String> = Vec::new();
     for m in re.find_iter(title) {
         let tok = m.as_str();
-        let Some(ext) = std::path::Path::new(tok).extension().and_then(|e| e.to_str()) else {
+        let Some(ext) = std::path::Path::new(tok)
+            .extension()
+            .and_then(|e| e.to_str())
+        else {
             continue;
         };
-        if ARTIFACT_EXT.contains(&ext.to_ascii_lowercase().as_str()) && !out.iter().any(|p| p == tok)
+        if ARTIFACT_EXT.contains(&ext.to_ascii_lowercase().as_str())
+            && !out.iter().any(|p| p == tok)
         {
             out.push(tok.to_string());
         }
@@ -327,6 +331,8 @@ fn stopped_reason_text(reason: &str) -> &'static str {
         "paused" => "目标已被暂停，计划随之停止。恢复目标后可继续。",
         "blocked" => "目标已被标记为阻塞，计划随之停止。",
         "complete" => "目标已完成，计划随之停止。",
+        "partial" => "计划部分完成：失败/阻塞的分支已保留，其余分支的结论仍可交付。",
+        "failed" => "计划执行失败：没有可交付的完成步骤。",
         "not_armed" => "目标当前未激活（重开后需重新激活目标），计划未继续执行。",
         "stale_revision" => "目标已被其他操作修改，为避免冲突计划已停止。",
         "max_goal_rounds" => "已达目标轮次上限，计划已停止。",
@@ -422,7 +428,9 @@ impl LedgerTap {
                             );
                         }
                         // 复盘证据：计划路径不经过网关私总线桥，工具行只能在这里落盘。
-                        let Some(evidence) = persist_body.or(body) else { continue };
+                        let Some(evidence) = persist_body.or(body) else {
+                            continue;
+                        };
                         let input = call_id
                             .and_then(|id| pending_inputs.remove(id))
                             .or_else(|| pending_inputs.remove(tool))
@@ -431,15 +439,12 @@ impl LedgerTap {
                             .get("elapsed_ms")
                             .or_else(|| payload.get("elapsedMs"))
                             .and_then(|v| v.as_u64());
-                        let ok = payload
-                            .get("ok")
-                            .and_then(|v| v.as_bool())
-                            .or_else(|| {
-                                payload
-                                    .get("is_error")
-                                    .and_then(|v| v.as_bool())
-                                    .map(|is_err| !is_err)
-                            });
+                        let ok = payload.get("ok").and_then(|v| v.as_bool()).or_else(|| {
+                            payload
+                                .get("is_error")
+                                .and_then(|v| v.as_bool())
+                                .map(|is_err| !is_err)
+                        });
                         crate::persistence::session::append_tool_activity(
                             &sess, call_id, tool, &input, &evidence, elapsed_ms, ok,
                         );
@@ -456,6 +461,185 @@ impl Drop for LedgerTap {
     fn drop(&mut self) {
         self.0.abort();
     }
+}
+
+/// 状态字符串是否已落终态（runner 的循环出口）。
+fn is_terminal_status(status: &str) -> bool {
+    matches!(
+        status,
+        "completed" | "cancelled" | "superseded" | "partial" | "failed"
+    )
+}
+
+/// 当前 run 的累计 token（`usage.task_cost` 的 `total_tokens`；无台账时如实返回 0）。
+fn run_tokens(run_id: &str) -> u64 {
+    crate::usage::task_cost(&json!({ "runId": run_id }))
+        .get("total_tokens")
+        .and_then(Value::as_u64)
+        .unwrap_or(0)
+}
+
+/// 步骤「同类」判定：优先取角色徽标 `[HTML]` / `[检索]`，否则取标题首个词。
+///
+/// 用于「同类步骤连续失败」触发条件——同一角色的步骤反复失败说明该分支的
+/// 策略/工具选择有问题，继续硬跑只会重复烧额度。
+fn step_kind(title: &str) -> String {
+    let t = title.trim();
+    if let Some(rest) = t.strip_prefix('[') {
+        if let Some((kind, _)) = rest.split_once(']') {
+            let kind = kind.trim();
+            if !kind.is_empty() {
+                return kind.to_string();
+            }
+        }
+    }
+    t.split_whitespace().next().unwrap_or("").to_string()
+}
+
+/// 尾部连续同类失败的次数。
+fn same_kind_streak(kinds: &[String]) -> usize {
+    let Some(last) = kinds.last() else {
+        return 0;
+    };
+    kinds.iter().rev().take_while(|k| *k == last).count()
+}
+
+/// 写一条步骤检查点（产物路径取步骤标题里声明的交付物）。
+#[allow(clippy::too_many_arguments)]
+fn checkpoint_step(
+    run_id: &str,
+    session: &str,
+    step_id: &str,
+    title: &str,
+    status: &str,
+    elapsed_ms: u64,
+    tokens: u64,
+    token_scope: &str,
+    error: Option<&str>,
+) {
+    let artifacts = step_target_paths(title);
+    plan::checkpoint::record_step(&plan::checkpoint::StepCheckpoint {
+        run_id,
+        session_id: session,
+        step_id,
+        status,
+        artifacts: &artifacts,
+        elapsed_ms,
+        tokens,
+        token_scope,
+        error,
+    });
+}
+
+/// 自动重规划 + 结构化 `plan_replan` 事件（原因码 / 旧计划 diff / 保留步数）。
+fn try_auto_replan(
+    bus: &Arc<EventBus>,
+    session: &str,
+    run_id: &str,
+    reason_code: &str,
+    detail: &str,
+    prompt: &str,
+) -> Option<plan::AutoReplanReport> {
+    let report = plan::auto_replan_run(run_id, reason_code, detail, prompt)?;
+    publish_plan(
+        bus,
+        session,
+        EventType::Progress,
+        json!({
+            "kind": "plan_replan",
+            "reasonCode": report.reason_code,
+            "runId": report.run_id,
+            "previousRevisionId": report.previous_revision_id,
+            "revisionId": report.revision_id,
+            "planId": report.plan_id,
+            "stepsChanged": report.steps_changed,
+            "carriedOverSteps": report.carried_over_steps,
+            "removedSteps": report.removed_steps,
+            "skippedSteps": report.carried_over_steps,
+            "diff": report.diff,
+        }),
+    );
+    if let Some(run) = plan::plans_checklist(&json!({ "runId": run_id })).get("run") {
+        publish_plan(
+            bus,
+            session,
+            EventType::PlanRun,
+            json!({ "plan_run": run.clone() }),
+        );
+    }
+    // 新修订同步给方案卡：界面需要看到「重规划后的计划」，而不是只有一条进度事件。
+    if let Some(rev) = plan::get_revision_view(&report.revision_id) {
+        publish_plan(
+            bus,
+            session,
+            EventType::PlanRevision,
+            json!({
+                "plan_revision": rev,
+                "replanned": true,
+                "reasonCode": report.reason_code,
+                "previousRevisionId": report.previous_revision_id,
+            }),
+        );
+    }
+    Some(report)
+}
+
+/// 结构化 `plan_resume` 事件（恢复步数 / 跳过步数 / 起点）。
+fn publish_resume_event(bus: &Arc<EventBus>, session: &str, report: &plan::RunResumeReport) {
+    publish_plan(
+        bus,
+        session,
+        EventType::Progress,
+        json!({
+            "kind": "plan_resume",
+            "reasonCode": "checkpoint_recovery",
+            "runId": report.run.run_id,
+            "wasInterrupted": report.was_interrupted,
+            "reopenedStepId": report.reopened_step,
+            "resumedFromStepId": report.resumed_from_step,
+            "restoredSteps": report.restored_steps,
+            "skippedSteps": report.skipped_steps,
+            "remainingSteps": report.remaining_steps,
+            "orphanedSteps": report.orphaned_steps,
+        }),
+    );
+}
+
+/// 失败后的统一收口：写检查点 + 发布运行快照 + 判断是否还有旁支可跑。
+///
+/// 返回 `true` 表示整条 run 已落终态（`partial` / `failed`），调用方应跳出循环。
+fn record_step_failure(
+    bus: &Arc<EventBus>,
+    session: &str,
+    run_id: &str,
+    sid: &str,
+    title: &str,
+    elapsed_ms: u64,
+    reason: &str,
+) -> bool {
+    checkpoint_step(
+        run_id,
+        session,
+        sid,
+        title,
+        "failed",
+        elapsed_ms,
+        0,
+        "step",
+        Some(reason),
+    );
+    let Some(report) = plan::fail_step_run(run_id, sid, reason) else {
+        return true;
+    };
+    if let Some(run) = plan::plans_checklist(&json!({ "runId": run_id })).get("run") {
+        publish_plan(
+            bus,
+            session,
+            EventType::PlanRun,
+            json!({ "plan_run": run.clone() }),
+        );
+    }
+    is_terminal_status(&report.run.status.to_string())
 }
 
 pub async fn run_autonomous(
@@ -491,8 +675,8 @@ pub async fn run_autonomous(
     let ckpt_every = config.plan.checkpoint_interval_steps.max(1);
     let heartbeat_s = config.plan.heartbeat_interval_s.max(5);
 
-    // 1) 自动拆解 + 落库修订
-    let created = plan::plans_create(&json!({ "prompt": prompt }));
+    // 1) 自动拆解 + 落库修订（会话归属随首条事件一起落库）
+    let created = plan::plans_create(&json!({ "prompt": prompt, "session": session }));
     let Some(rev) = created.get("revision") else {
         let why = created
             .get("error")
@@ -520,22 +704,58 @@ pub async fn run_autonomous(
     // 复用既有裁决面（`approval_registry` + 控制台 2s 轮询的 `/api/approvals`）：
     // 控制台的审批卡片因此**无需任何新 UI** 就能裁决计划审批；TUI 靠 Approval 事件。
     if config.plan.require_approval {
+        let plan_args = json!({
+            "revisionId": rev["revisionId"],
+            "steps": rev["steps"].as_array().map(|a| a.len()).unwrap_or_default(),
+            "maxSteps": max_steps,
+        });
+        let policy = crate::guard::approval_policy::global().evaluate(
+            &crate::guard::approval_policy::ApprovalInput {
+                tool: "plan.run",
+                args: &plan_args,
+                unattended: false,
+                workspace: Some(workspace.as_path()),
+            },
+        );
+        if policy.level == crate::guard::approval_policy::ApprovalLevel::Deny {
+            let why = format!(
+                "APPROVAL_DENIED_BY_POLICY: {}（规则 {}）",
+                policy.reason,
+                policy.rule.as_deref().unwrap_or("unmatched")
+            );
+            publish_plan(
+                &bus,
+                &session,
+                EventType::Error,
+                json!({ "message": why, "code": "PLAN_APPROVAL_DENIED_BY_POLICY" }),
+            );
+            return Err(anyhow::anyhow!(why));
+        }
+        // `Allow` 时无需挂起；`Ask` 才进入下方真实审批轨道。
+        if policy.level == crate::guard::approval_policy::ApprovalLevel::Ask {
         let mut plan_approval = plan::approval::PlanApproval::new();
         plan_approval.submit()?;
         let gate = Arc::new(crate::guard::gateway::ApprovalGate::default());
         let reason = format!(
             "计划已拆解为 {} 步（最大自主执行 {} 步），需你确认后才开始执行",
-            rev["steps"]
-                .as_array()
-                .map(|a| a.len())
-                .unwrap_or_default(),
+            rev["steps"].as_array().map(|a| a.len()).unwrap_or_default(),
             max_steps
         );
-        let Some(pending) = gate.request("plan.run", rev.to_string(), RiskLevel::High) else {
-            return Err(anyhow::anyhow!(
-                "已有其它待裁决的审批，计划未执行（fail-closed）：{reason}"
-            ));
-        };
+        // 多 pending：审批门可同时挂起多条（计划审批不再与其它挂起项互斥）。
+        let pending = gate.request_with(crate::guard::gateway::ApprovalRequest {
+            tool: "plan.run".to_string(),
+            args: rev.to_string(),
+            risk: RiskLevel::High,
+            origin: crate::guard::gateway::ApprovalOrigin::default(),
+            session: Some(session.clone()),
+            turn: None,
+            task: Some(rev["revisionId"].as_str().unwrap_or_default().to_string()),
+            unattended: false,
+            interactive: None,
+            timeout: None,
+            policy_rule: policy.rule.clone(),
+            policy_reason: Some(policy.reason.clone()),
+        });
         crate::guard::approval_registry::global_registry().register(gate.clone(), &pending);
         publish_plan(
             &bus,
@@ -548,6 +768,8 @@ pub async fn run_autonomous(
                 "tool_name": "plan.run",
                 "risk": "high",
                 "reason": reason,
+                "policy_rule": policy.rule,
+                "policy_reason": policy.reason,
                 "session_key": session,
                 "key": session,
                 "args": rev.to_string(),
@@ -605,11 +827,12 @@ pub async fn run_autonomous(
                 ));
             }
         }
+        }
     }
 
     // 2) 启动运行实例
     let revision_id = rev["revisionId"].as_str().unwrap_or("").to_string();
-    let started = plan::plans_run(&json!({ "revisionId": revision_id }));
+    let started = plan::plans_run(&json!({ "revisionId": revision_id, "session": session }));
     let Some(run) = started.get("run") else {
         return Err(anyhow::anyhow!(
             "计划运行启动失败：{}",
@@ -639,9 +862,13 @@ pub async fn run_autonomous(
     let _ledger_tap = LedgerTap::spawn(&bus, &session);
 
     let mut lead_replies: Vec<String> = Vec::new();
-    let mut completed_steps = 0usize;
+    // 预算按**整条 run**计：续跑时已完成步骤也要算进去，否则 resume 会额外多跑 max_steps。
+    let mut completed_steps = plan::completed_step_count(&run_id);
     let mut stopped_reason = "completed";
     let mut failed_step: Option<String> = None;
+    // 「同类步骤连续失败」触发自动重规划（阈值复用 team::stop 的重复上限）。
+    let mut failure_kinds: Vec<String> = Vec::new();
+    let mut budget_replanned = false;
     // Goal 状态机是可选护栏：无 armed goal 时保持既有 plan runner 行为。
     // 有目标时每次 dispatch 前都必须先以 race-fenced revision 预留一轮。
     let mut goal_guard = GoalRunnerGuard::from_global();
@@ -668,6 +895,25 @@ pub async fn run_autonomous(
                 // C3：取消侧必须沿事件总线广播 PlanRun 终态，使 Web/GUI 状态流闭环。
                 cancel_and_broadcast(&bus, &session, &run_id);
                 break;
+            }
+        }
+        // 「预算接近上限」触发一次自动重规划（硬停之前给计划一次收缩/重排的机会）。
+        let done_steps = plan::completed_step_count(&run_id);
+        if !budget_replanned && plan::budget_near_limit(done_steps, max_steps) {
+            budget_replanned = true;
+            let detail = format!("已完成 {done_steps}/{max_steps} 步，预算接近上限");
+            if try_auto_replan(
+                &bus,
+                &session,
+                &run_id,
+                "budget_near_limit",
+                &detail,
+                &prompt,
+            )
+            .is_some()
+            {
+                completed_steps = plan::completed_step_count(&run_id);
+                continue;
             }
         }
         completed_steps += 1;
@@ -748,6 +994,9 @@ pub async fn run_autonomous(
         // 计划闭环（对应「任务执行效果垃圾」的真实根因——无界挂起）。
         let mut last_err: Option<anyhow::Error> = None;
         let mut step_outcome = None;
+        let step_started_at = std::time::Instant::now();
+        // 步骤 token 增量：本步 dispatch 前后的 run 累计差（无台账时如实为 0）。
+        let tokens_before = run_tokens(&run_id);
         let step_budget = plan_step_budget(&prompt);
         let step_retries = plan_step_retries(&prompt);
         let step_deadline =
@@ -832,15 +1081,27 @@ pub async fn run_autonomous(
                         "plan_step_artifact_missing",
                         &msg,
                     );
+                    // 触发条件 ①：预期产物缺失 → 先尝试自动重规划（记录原因码 + 旧计划 diff）。
+                    if try_auto_replan(&bus, &session, &run_id, "artifact_missing", &msg, &prompt)
+                        .is_some()
+                    {
+                        completed_steps = plan::completed_step_count(&run_id);
+                        continue;
+                    }
                     // R65/B1：错误正文改为「稳定码 + 结构化上下文」，人话化文案由前端
                     // 按码本地化（内部术语只留在 `msg` 的日志/行为记录里）。
-                    bus.publish(plan_step_artifact_missing_error(&session, &sid, &title, &missing));
+                    bus.publish(plan_step_artifact_missing_error(
+                        &session, &sid, &title, &missing,
+                    ));
                     failed_step = Some(format!("{sid} {title}"));
-                    stopped_reason = "failed";
-                    // 关键：不调用 advance（不把该步标记 completed），并以取消广播把
-                    // in_progress 步骤如实置为 blocked，清单勾选随步骤状态同步为未勾选。
-                    cancel_and_broadcast(&bus, &session, &run_id);
-                    break;
+                    let step_ms = step_elapsed_hist.last().copied().unwrap_or(0);
+                    failure_kinds.push(step_kind(&title));
+                    if record_step_failure(&bus, &session, &run_id, &sid, &title, step_ms, &msg) {
+                        stopped_reason = "failed";
+                        break;
+                    }
+                    // 单步失败只阻塞下游，无关旁支继续执行。
+                    continue;
                 }
                 lead_replies.push(reply.clone());
                 crate::gateway::chat::record_turn_persisted(&session, "assistant", &reply);
@@ -848,6 +1109,21 @@ pub async fn run_autonomous(
                     &session,
                     "plan_step_done",
                     &format!("{sid} {title}"),
+                );
+                failure_kinds.clear();
+                // 步骤级检查点（先落盘再推进）：崩溃发生在 advance 之前也能从本步续跑。
+                let step_ms = step_elapsed_hist.last().copied().unwrap_or(0);
+                let step_tokens = run_tokens(&run_id).saturating_sub(tokens_before);
+                checkpoint_step(
+                    &run_id,
+                    &session,
+                    &sid,
+                    &title,
+                    "completed",
+                    step_ms,
+                    step_tokens,
+                    "step",
+                    None,
                 );
                 // 心跳 + 检查点（每 ckpt_every 步）
                 let mut g = long_running::global()
@@ -896,7 +1172,7 @@ pub async fn run_autonomous(
                         EventType::PlanRun,
                         json!({ "plan_run": r.clone() }),
                     );
-                    if r["status"].as_str() == Some("completed") {
+                    if r["status"].as_str().is_some_and(is_terminal_status) {
                         break;
                     }
                 }
@@ -904,7 +1180,6 @@ pub async fn run_autonomous(
             None => {
                 let e = last_err.unwrap_or_else(|| anyhow::anyhow!("步骤执行失败"));
                 failed_step = Some(format!("{sid} {title}"));
-                stopped_reason = "failed";
                 let msg = format!("计划子步骤 {sid} 执行失败：{e}");
                 tracing::warn!(session = %session, run_id = %run_id, err = %e, "计划步骤失败");
                 crate::memory::behavior::record_behavior(&session, "plan_step_failed", &msg);
@@ -922,16 +1197,44 @@ pub async fn run_autonomous(
                         json!({
                             "runId": run_id,
                             "stepId": sid,
-                            "completedSteps": completed_steps.saturating_sub(1),
+                            "completedSteps": plan::completed_step_count(&run_id),
                             "maxSteps": max_steps,
                             "failedStep": format!("{sid} {title}"),
                         }),
                     );
                 }
-                // 失败即终止本轮运行（重试已耗尽），已完成步骤结论保留回传
-                // C3 状态监控：失败终止也广播 PlanRun 终态，避免多端悬挂 running。
-                cancel_and_broadcast(&bus, &session, &run_id);
-                break;
+                failure_kinds.push(step_kind(&title));
+                // 触发条件 ②：同类步骤连续失败（阈值复用 team::stop 的重复上限）。
+                let repeated =
+                    same_kind_streak(&failure_kinds) >= crate::team::stop::DEFAULT_REPEAT_LIMIT;
+                if repeated {
+                    let detail = format!(
+                        "同类步骤（{}) 连续失败 {} 次：{msg}",
+                        step_kind(&title),
+                        same_kind_streak(&failure_kinds)
+                    );
+                    if try_auto_replan(
+                        &bus,
+                        &session,
+                        &run_id,
+                        "repeated_step_failure",
+                        &detail,
+                        &prompt,
+                    )
+                    .is_some()
+                    {
+                        completed_steps = plan::completed_step_count(&run_id);
+                        failure_kinds.clear();
+                        continue;
+                    }
+                }
+                // 失败隔离：只阻塞下游，无关旁支继续跑；整条 run 是否收口由 store 裁决。
+                let step_ms = step_started_at.elapsed().as_millis() as u64;
+                if record_step_failure(&bus, &session, &run_id, &sid, &title, step_ms, &msg) {
+                    stopped_reason = "failed";
+                    break;
+                }
+                continue;
             }
         }
     }
@@ -948,22 +1251,38 @@ pub async fn run_autonomous(
         let _ = g.complete(&lrt_id);
         long_running::task_view(g.get(&lrt_id).expect("长时任务应存在"))
     };
-    if stopped_reason != "failed" {
-        if let Some(r) = plan::plans_checklist(&json!({ "runId": run_id })).get("run") {
-            publish_plan(
-                &bus,
-                &session,
-                EventType::PlanRun,
-                json!({ "plan_run": r.clone() }),
-            );
-        }
+    // 运行终态以 store 的真实状态为准：`partial` / `failed` 不能被循环里的临时
+    // `stopped_reason` 覆盖成 `completed`。
+    plan::settle_run(&run_id);
+    match plan::run_status(&run_id).as_deref() {
+        Some("partial") => stopped_reason = "partial",
+        Some("failed") if stopped_reason != "max_steps" => stopped_reason = "failed",
+        Some("running") if stopped_reason == "completed" => stopped_reason = "failed",
+        _ => {}
     }
+    plan::checkpoint::finalize(
+        &run_id,
+        match stopped_reason {
+            "completed" => "succeeded",
+            "partial" => "partial",
+            "failed" => "failed",
+            _ => "cancelled",
+        },
+    );
+    if let Some(r) = plan::plans_checklist(&json!({ "runId": run_id })).get("run") {
+        publish_plan(
+            &bus,
+            &session,
+            EventType::PlanRun,
+            json!({ "plan_run": r.clone() }),
+        );
+    }
+    let completed_now = plan::completed_step_count(&run_id);
     let mut lead_reply = if lead_replies.is_empty() {
         format!("计划执行结束：{}", stopped_reason_text(stopped_reason))
-    } else if stopped_reason == "failed" {
+    } else if matches!(stopped_reason, "failed" | "partial") {
         format!(
-            "已完成 {} 个步骤，{} 失败后停止。已完成结论如下：\n\n{}",
-            completed_steps.saturating_sub(1),
+            "已完成 {completed_now} 个步骤，{} 失败/阻塞后停止；其余分支结论如下：\n\n{}",
             failed_step.unwrap_or_default(),
             lead_replies.join("\n\n")
         )
@@ -980,7 +1299,14 @@ pub async fn run_autonomous(
         // 这是「4 秒显示已完成却无交付物」的核心修复——此前此处硬编码 `artifacts: &[]`。
         let required = required_artifacts_for(&prompt);
         let required_refs: Vec<&str> = required.iter().map(String::as_str).collect();
-        let mut verdict = gate.evaluate(&prompt, &lead_reply, &required_refs, &workspace, &shell, None);
+        let mut verdict = gate.evaluate(
+            &prompt,
+            &lead_reply,
+            &required_refs,
+            &workspace,
+            &shell,
+            None,
+        );
         // ── 硬约束对账（R68）──
         // 用户说「不要用占位符 / 不要省略任何条目 / 不要缩写号」时，这些要求此前只作为
         // 提示词文本存在 —— 模型遵守与否**没人核对**，正是 R64 里「产物全是占位符」的根因。
@@ -988,7 +1314,8 @@ pub async fn run_autonomous(
         // 然后**只查产物文件**（不查聊天正文：正文里常复述「不要占位符」，查正文必误报）。
         // 没有可读产物时如实说明「未能对账」，不假装已核对。
         if verdict.allowed {
-            let (violations, checked_files) = check_hard_constraints(&prompt, &required, &workspace);
+            let (violations, checked_files) =
+                check_hard_constraints(&prompt, &required, &workspace);
             if !violations.is_empty() {
                 verdict.allowed = false;
                 verdict
@@ -1000,9 +1327,10 @@ pub async fn run_autonomous(
                         v.raw, v.detail
                     ));
                 }
-            } else if checked_files == 0 && !crate::governance::WishParser::parse(&prompt)
-                .constraints
-                .is_empty()
+            } else if checked_files == 0
+                && !crate::governance::WishParser::parse(&prompt)
+                    .constraints
+                    .is_empty()
             {
                 verdict.warnings.push(
                     "硬约束已登记，但没有可读的文本产物可供对账（二进制/未声明产物），\
@@ -1015,7 +1343,8 @@ pub async fn run_autonomous(
         // 「结果是否真的满足任务」。未启用 / 无 key / 调用失败 → 完全不影响本裁决。
         if verdict.allowed {
             if let Some(v) =
-                crate::governance::verifier::verify_completion_if_enabled(&prompt, &lead_reply).await
+                crate::governance::verifier::verify_completion_if_enabled(&prompt, &lead_reply)
+                    .await
             {
                 if !v.satisfied {
                     verdict.allowed = false;
@@ -1162,10 +1491,20 @@ pub async fn run_plan_revision_steps(
         g.register(&prompt, heartbeat_s)
     };
 
+    // 断点续跑：先把步骤检查点里的完成项并回运行，再决定从哪一步开始。
+    let resume = plan::resume_run_from_checkpoint(&run_id);
+    if let Some(report) = resume.as_ref() {
+        if report.was_interrupted || report.restored_steps > 0 {
+            publish_resume_event(&bus, &session, report);
+        }
+    }
     let mut lead_replies: Vec<String> = Vec::new();
-    let mut completed_steps = 0usize;
+    // 预算按整条 run 计（已完成步骤也算）。
+    let mut completed_steps = plan::completed_step_count(&run_id);
     let mut stopped_reason = "completed";
     let mut failed_step: Option<String> = None;
+    let mut failure_kinds: Vec<String> = Vec::new();
+    let mut budget_replanned = false;
     let mut goal_guard = GoalRunnerGuard::from_global();
 
     while let Some((sid, step_title)) = current_step(&run_id) {
@@ -1176,6 +1515,24 @@ pub async fn run_plan_revision_steps(
                 tracing::info!(session = %session, run_id = %run_id,
                     reason = stopped_reason, "自治目标终态护栏停止计划修订执行");
                 break;
+            }
+        }
+        let done_steps = plan::completed_step_count(&run_id);
+        if !budget_replanned && plan::budget_near_limit(done_steps, max_steps) {
+            budget_replanned = true;
+            let detail = format!("已完成 {done_steps}/{max_steps} 步，预算接近上限");
+            if try_auto_replan(
+                &bus,
+                &session,
+                &run_id,
+                "budget_near_limit",
+                &detail,
+                &prompt,
+            )
+            .is_some()
+            {
+                completed_steps = plan::completed_step_count(&run_id);
+                continue;
             }
         }
         completed_steps += 1;
@@ -1206,6 +1563,8 @@ pub async fn run_plan_revision_steps(
             orch.set_experience_hint(experience_hint.clone());
         }
         // M3-D2 成本归因：dispatch 期间挂 RUN_ID task-local，按 run 归因用量。
+        let step_started_at = std::time::Instant::now();
+        let tokens_before = run_tokens(&run_id);
         let dispatch_outcome = with_step_scope(&session, &run_id, orch.dispatch(&step_task)).await;
         match dispatch_outcome {
             Ok(outcome) => {
@@ -1216,6 +1575,21 @@ pub async fn run_plan_revision_steps(
                     &session,
                     "plan_step_done",
                     &format!("{sid} {step_title}"),
+                );
+                failure_kinds.clear();
+                // 步骤级检查点（先落盘再推进）。
+                let step_ms = step_started_at.elapsed().as_millis() as u64;
+                let step_tokens = run_tokens(&run_id).saturating_sub(tokens_before);
+                checkpoint_step(
+                    &run_id,
+                    &session,
+                    &sid,
+                    &step_title,
+                    "completed",
+                    step_ms,
+                    step_tokens,
+                    "step",
+                    None,
                 );
                 // 心跳 + 检查点（每 ckpt_every 步）
                 let mut g = long_running::global()
@@ -1245,23 +1619,50 @@ pub async fn run_plan_revision_steps(
                         EventType::PlanRun,
                         json!({ "plan_run": r.clone() }),
                     );
-                    if r["status"].as_str() == Some("completed") {
+                    if r["status"].as_str().is_some_and(is_terminal_status) {
                         break;
                     }
                 }
             }
             Err(e) => {
                 failed_step = Some(format!("{sid} {step_title}"));
-                stopped_reason = "failed";
                 let msg = format!("计划子步骤 {sid} 执行失败：{e}");
                 tracing::warn!(session = %session, run_id = %run_id, err = %e, "计划步骤失败");
                 crate::memory::behavior::record_behavior(&session, "plan_step_failed", &msg);
                 // R65/B1：稳定码 + 结构化上下文（同上一处；内部术语只留在日志）。
                 bus.publish(plan_step_failed_error(&session, &sid, &step_title, &e));
-                // 失败即终止本轮运行（不静默重试），已完成步骤结论保留回传
-                // C3 状态监控：失败终止也广播 PlanRun 终态，避免多端悬挂 running。
-                cancel_and_broadcast(&bus, &session, &run_id);
-                break;
+                failure_kinds.push(step_kind(&step_title));
+                // 触发条件 ②：同类步骤连续失败 → 自动重规划。
+                let repeated =
+                    same_kind_streak(&failure_kinds) >= crate::team::stop::DEFAULT_REPEAT_LIMIT;
+                if repeated {
+                    let detail = format!(
+                        "同类步骤（{}）连续失败 {} 次：{msg}",
+                        step_kind(&step_title),
+                        same_kind_streak(&failure_kinds)
+                    );
+                    if try_auto_replan(
+                        &bus,
+                        &session,
+                        &run_id,
+                        "repeated_step_failure",
+                        &detail,
+                        &prompt,
+                    )
+                    .is_some()
+                    {
+                        completed_steps = plan::completed_step_count(&run_id);
+                        failure_kinds.clear();
+                        continue;
+                    }
+                }
+                // 失败隔离：只阻塞下游，无关旁支继续跑；整条 run 是否收口由 store 裁决。
+                let step_ms = step_started_at.elapsed().as_millis() as u64;
+                if record_step_failure(&bus, &session, &run_id, &sid, &step_title, step_ms, &msg) {
+                    stopped_reason = "failed";
+                    break;
+                }
+                continue;
             }
         }
     }
@@ -1273,22 +1674,37 @@ pub async fn run_plan_revision_steps(
     let _ = g.heartbeat(&lrt_id);
     let _ = g.complete(&lrt_id);
     drop(g);
-    if stopped_reason != "failed" {
-        if let Some(r) = plan::plans_checklist(&json!({ "runId": run_id })).get("run") {
-            publish_plan(
-                &bus,
-                &session,
-                EventType::PlanRun,
-                json!({ "plan_run": r.clone() }),
-            );
-        }
+    // 以运行快照的真实终态为准（partial / failed 不能被临时 stopped_reason 覆盖）。
+    plan::settle_run(&run_id);
+    match plan::run_status(&run_id).as_deref() {
+        Some("partial") => stopped_reason = "partial",
+        Some("failed") if stopped_reason != "max_steps" => stopped_reason = "failed",
+        Some("running") if stopped_reason == "completed" => stopped_reason = "failed",
+        _ => {}
     }
+    plan::checkpoint::finalize(
+        &run_id,
+        match stopped_reason {
+            "completed" => "succeeded",
+            "partial" => "partial",
+            "failed" => "failed",
+            _ => "cancelled",
+        },
+    );
+    if let Some(r) = plan::plans_checklist(&json!({ "runId": run_id })).get("run") {
+        publish_plan(
+            &bus,
+            &session,
+            EventType::PlanRun,
+            json!({ "plan_run": r.clone() }),
+        );
+    }
+    let completed_now = plan::completed_step_count(&run_id);
     let lead_reply = if lead_replies.is_empty() {
         format!("计划执行结束：{}", stopped_reason_text(stopped_reason))
-    } else if stopped_reason == "failed" {
+    } else if matches!(stopped_reason, "failed" | "partial") {
         format!(
-            "已完成 {} 个步骤，{} 失败后停止。已完成结论如下：\n\n{}",
-            completed_steps.saturating_sub(1),
+            "已完成 {completed_now} 个步骤，{} 失败/阻塞后停止；其余分支结论如下：\n\n{}",
             failed_step.unwrap_or_default(),
             lead_replies.join("\n\n")
         )
@@ -1536,6 +1952,18 @@ pub async fn run_plan_steps_parallel(
                 );
                 step_elapsed_hist.push(elapsed_ms);
                 steps_done += 1;
+                // 并行步骤检查点：并发下无法精确拆分单步 token，如实标 `run_total` 口径。
+                checkpoint_step(
+                    &run_id,
+                    &session,
+                    &sid,
+                    &step_title,
+                    if ok { "completed" } else { "failed" },
+                    elapsed_ms,
+                    run_tokens(&run_id),
+                    "run_total",
+                    if ok { None } else { Some(summary.as_str()) },
+                );
                 // C3 状态监控：并行批也发布**真实**进度/耗时/ETA（与串行同一事件契约，
                 // 前端 PlanRunRibbon 无需分叉）。ETA 由已完成步骤实测耗时均值推算，
                 // 无样本时为 0 → 前端降级为纯进度条，绝不虚报。
@@ -1591,6 +2019,16 @@ pub async fn run_plan_steps_parallel(
     }
     // 回填终态 + 广播（失败步骤不阻断聚合收口）
     if let Some(run) = plan::parallel_apply(&run_id, &results) {
+        let final_status = run.status.to_string();
+        plan::checkpoint::finalize(
+            &run_id,
+            match final_status.as_str() {
+                "completed" => "succeeded",
+                "partial" => "partial",
+                "failed" => "failed",
+                _ => "cancelled",
+            },
+        );
         publish_plan(
             &bus,
             &session,
@@ -1713,6 +2151,31 @@ mod tests {
     use super::*;
     use crate::events::EventBus;
 
+    /// 「同类步骤」判定：角色徽标优先，否则首个词；用于连续失败重规划触发。
+    #[test]
+    fn step_kind_prefers_role_badge_then_first_word() {
+        assert_eq!(step_kind("[HTML] 生成网页"), "HTML");
+        assert_eq!(step_kind("[检索] 搜索新闻"), "检索");
+        assert_eq!(step_kind("  修复构建错误 "), "修复构建错误");
+        assert_eq!(step_kind(""), "");
+    }
+
+    /// 连续同类失败只统计尾部：中间出现成功（kinds 被清空）后不再累计。
+    #[test]
+    fn same_kind_streak_counts_only_tail() {
+        assert_eq!(same_kind_streak(&[]), 0);
+        assert_eq!(same_kind_streak(&["HTML".into(), "HTML".into()]), 2);
+        assert_eq!(
+            same_kind_streak(&["HTML".into(), "检索".into(), "检索".into()]),
+            2
+        );
+        assert_eq!(
+            same_kind_streak(&["HTML".into(), "HTML".into(), "检索".into()]),
+            1
+        );
+        // 阈值复用 team::stop 的 DEFAULT_REPEAT_LIMIT（见 run_autonomous 调用点）。
+    }
+
     // ── R65/B1 守卫：计划失败的结构化错误帧 ──────────────────────────────────
     // 变异自检锚点：把 `plan_step_failed_error` 的正文退回内部串（如
     // `计划子步骤 {sid} 执行失败：{e}`）→ 本用例红；或把它退回 `Envelope::error`
@@ -1721,12 +2184,10 @@ mod tests {
     /// 内层已归类 → 沿用 provider 码；正文不含任何内部术语；上下文齐全。
     #[test]
     fn b1_plan_step_failed_error_is_classified_and_term_free() {
-        let err = anyhow::Error::new(
-            crate::model::error_taxonomy::ProviderError::from_status(
-                401,
-                "AUTH_FAILED: The model provider rejected the API key (HTTP 401)",
-            ),
-        );
+        let err = anyhow::Error::new(crate::model::error_taxonomy::ProviderError::from_status(
+            401,
+            "AUTH_FAILED: The model provider rejected the API key (HTTP 401)",
+        ));
         let env = plan_step_failed_error("sess", "step-1", "理解需求与约束", &err);
 
         assert_eq!(env.r#type, EventType::Error);
@@ -1791,7 +2252,10 @@ mod tests {
         );
 
         let env2 = plan_completion_blocked_error("sess");
-        assert_eq!(env2.payload["code"].as_str(), Some("PLAN_COMPLETION_BLOCKED"));
+        assert_eq!(
+            env2.payload["code"].as_str(),
+            Some("PLAN_COMPLETION_BLOCKED")
+        );
         assert_eq!(env2.payload["source"].as_str(), Some("plan_runner"));
         assert_eq!(
             env2.payload["message"].as_str(),
@@ -1823,6 +2287,7 @@ mod tests {
         let reasons = [
             "completed",
             "failed",
+            "partial",
             "max_steps",
             "unknown_reason",
             GoalStopReason::MissingGoal.as_str(),
@@ -1868,10 +2333,7 @@ mod tests {
             t0.elapsed().as_millis()
         );
         assert_eq!(env.r#type, EventType::PlanRun);
-        assert_eq!(
-            env.payload["plan_run"]["status"].as_str(),
-            Some("running")
-        );
+        assert_eq!(env.payload["plan_run"]["status"].as_str(), Some("running"));
     }
 
     /// A 组剩余项回归：plan 路径的工具开销必须计入上下文令牌台账。
@@ -1935,13 +2397,10 @@ mod tests {
             .expect("应产出运行实例")
             .to_string();
         // 消费掉 run 启动时可能混入 bus 的事件，仅统计取消广播这一跳。
-        while tokio::time::timeout(
-            std::time::Duration::from_millis(50),
-            rx.recv(),
-        )
-        .await
-        .map(|o| o.is_some())
-        .unwrap_or(false)
+        while tokio::time::timeout(std::time::Duration::from_millis(50), rx.recv())
+            .await
+            .map(|o| o.is_some())
+            .unwrap_or(false)
         {}
         let t0 = std::time::Instant::now();
         cancel_and_broadcast(&bus, "sess", &run_id);
@@ -2128,6 +2587,7 @@ mod tests {
         /// 拒绝：**绝不**进入第 2 步（启动运行实例），并如实给出错误帧与错误码。
         #[tokio::test]
         async fn rejected_plan_never_starts_a_run() {
+            let _singleton_guard = crate::tests::test_serialization::lock().await;
             let bus = Arc::new(EventBus::default());
             let mut rx = bus.subscribe("**");
             let judge = tokio::spawn(judge_plan_approval(false));
@@ -2163,21 +2623,29 @@ mod tests {
                 kinds.iter().map(|(t, _)| *t).collect::<Vec<_>>()
             );
             assert!(
-                kinds.iter().any(|(t, p)| *t == EventType::PlanRevision
-                    && p["plan_approval"] == "rejected",
+                kinds.iter().any(
+                    |(t, p)| *t == EventType::PlanRevision && p["plan_approval"] == "rejected",
                 ),
                 "必须发布 rejected 结论（前端据此把卡片标成已拒绝）: {kinds:?}"
             );
             assert!(
-                kinds.iter().any(|(t, p)| *t == EventType::Error
-                    && p["code"] == "PLAN_APPROVAL_REJECTED"),
+                kinds
+                    .iter()
+                    .any(|(t, p)| *t == EventType::Error && p["code"] == "PLAN_APPROVAL_REJECTED"),
                 "必须发带稳定错误码的错误帧: {kinds:?}"
+            );
+            assert!(
+                kinds.iter().any(
+                    |(t, p)| *t == EventType::Approval && p["policy_rule"] == "tool.ask.plan.run"
+                ),
+                "计划审批必须来自统一规则表，而不是另一条硬编码分支: {kinds:?}"
             );
         }
 
         /// 批准：闸门放行后**必须**进入第 2 步（启动运行实例）。
         #[tokio::test]
         async fn approved_plan_starts_the_run() {
+            let _singleton_guard = crate::tests::test_serialization::lock().await;
             let bus = Arc::new(EventBus::default());
             let mut rx = bus.subscribe("**");
             let judge = tokio::spawn(judge_plan_approval(true));
@@ -2226,16 +2694,16 @@ mod tests {
     #[test]
     fn retryable_error_classification_is_honest() {
         // 瞬时错误可重试（无 provider 归类时按 Unknown 放行）
-        assert!(is_retryable_step_error(&anyhow::anyhow!("连接超时 timeout")));
+        assert!(is_retryable_step_error(&anyhow::anyhow!(
+            "连接超时 timeout"
+        )));
         assert!(is_retryable_step_error(&anyhow::anyhow!("502 Bad Gateway")));
         assert!(is_retryable_step_error(&anyhow::anyhow!(
             "Chat completion failed: 网络错误"
         )));
         // 确定性裁决不可重试（重试无意义且烧额度）
         assert!(
-            !is_retryable_step_error(&anyhow::anyhow!(
-                "治理门裁决未通过（违反：C1），需人工放行"
-            )),
+            !is_retryable_step_error(&anyhow::anyhow!("治理门裁决未通过（违反：C1），需人工放行")),
             "治理门拦截不可重试"
         );
         assert!(!is_retryable_step_error(&anyhow::anyhow!(
@@ -2255,12 +2723,10 @@ mod tests {
     /// 会把最外层 context 里的「治理门」当成确定性裁决，误判不可重试。
     #[test]
     fn transient_error_mentioning_governance_gate_is_retryable() {
-        let transient = anyhow::Error::new(
-            crate::model::error_taxonomy::ProviderError::new(
-                crate::model::error_taxonomy::ProviderErrorClass::Network,
-                "raw transport failure",
-            ),
-        )
+        let transient = anyhow::Error::new(crate::model::error_taxonomy::ProviderError::new(
+            crate::model::error_taxonomy::ProviderErrorClass::Network,
+            "raw transport failure",
+        ))
         .context("讨论「治理门」设计时网络中断（timeout）");
         assert!(transient.to_string().contains("治理门"));
         assert!(
@@ -2501,7 +2967,10 @@ mod tests {
         assert_eq!(step_target_paths(t2), vec!["presentation.pptx".to_string()]);
         // 无产物路径的步骤（理解需求 / 检索）不施加约束
         assert!(step_target_paths("理解需求与约束").is_empty());
-        assert!(step_target_paths("[检索] 围绕「今天的AI新闻」进行联网检索，汇总可信来源与要点。").is_empty());
+        assert!(
+            step_target_paths("[检索] 围绕「今天的AI新闻」进行联网检索，汇总可信来源与要点。")
+                .is_empty()
+        );
         // 版本号类 token（无已知扩展名）不误当产物
         assert!(step_target_paths("升级到 v2.0 并兼容 1.5").is_empty());
     }
@@ -2525,9 +2994,9 @@ mod tests {
             "必需产物缺失时不得放行（这正是「4 秒已完成却无交付物」的修复）"
         );
         assert!(
-            missing.blocked_by.contains(
-                &crate::governance::completion_gate::BlockReason::MissingArtifact
-            ),
+            missing
+                .blocked_by
+                .contains(&crate::governance::completion_gate::BlockReason::MissingArtifact),
             "应以 MissingArtifact 阻断，实际 {:?}",
             missing.blocked_by
         );
@@ -2536,7 +3005,11 @@ mod tests {
         std::fs::write(ws.join("output.html"), "<html>news</html>").unwrap();
         std::fs::write(ws.join("presentation.pptx"), minimal_pptx_bytes()).unwrap();
         let ok = gate.evaluate(prompt, reply, &refs, &ws, &shell, None);
-        assert!(ok.allowed, "必需产物全部落盘且非空应放行：{:?}", ok.warnings);
+        assert!(
+            ok.allowed,
+            "必需产物全部落盘且非空应放行：{:?}",
+            ok.warnings
+        );
         let _ = std::fs::remove_dir_all(&ws);
     }
 
@@ -2557,7 +3030,8 @@ mod tests {
         // 落盘后不再算缺失 → 步骤可判完成
         std::fs::write(ws.join("output.html"), "<html>x</html>").unwrap();
         assert!(
-            gate.verify_required_artifacts(&["output.html"], &ws).all_ok(),
+            gate.verify_required_artifacts(&["output.html"], &ws)
+                .all_ok(),
             "产物落盘后步骤级核验应通过"
         );
         let _ = std::fs::remove_dir_all(&ws);

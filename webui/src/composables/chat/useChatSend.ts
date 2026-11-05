@@ -37,7 +37,9 @@ import {
   type SendableAttachment,
 } from '@/utils/chat/attachments'
 import { localizedChatErrorMessage } from '@/utils/chat/errors'
+import { errorDetailFromPayload } from '@/utils/chat/providerFailure'
 import { rehomePromotedSteerRows } from '@/utils/chat/historyMerge'
+import { normalizeTurnOrder } from '@/utils/chat/turnOrder'
 import { uniqueProjectRootIds } from '@/composables/chat/useChatProjectRoots'
 import { isControlInput } from '@/utils/chat/inputSemantics'
 import { createClientMessageId, createClientRequestId } from '@/utils/chat/messageIdentity'
@@ -142,6 +144,11 @@ interface DispatchSendOptions {
   composerSnapshot?: ComposerSnapshot
   cancelIfComposerChanged?: boolean
   retryAttempt?: SendAttempt | null
+  /**
+   * 显式重试：即使输入框已空/草稿不再逐字匹配，也强制复用原 SendAttempt
+   * （同一 clientRequestId + clientMessageId），由网关的幂等键阻断第二次落库。
+   */
+  forceRetryAttempt?: boolean
   rememberRetryableAttempt?: (attempt: SendAttempt) => void
 }
 
@@ -405,6 +412,11 @@ export interface UseChatSendOptions {
   acceptPendingWorkspaceBinding?: (workspaceId: string | null) => void
   materializeDraftSession?: (sessionKey: string) => void
   aborted: Ref<boolean>
+  /**
+   * 新一轮真实发送开始（beginFreshStream）。用于「本轮小结」重新起算，
+   * 只观测，不改变发送语义。
+   */
+  onTurnStarted?: () => void
   // Task id rendered by the live stream; a fresh turn binds it from the
   // chat.send response so a prior task's late events can't leak in (issue #344).
   activeStreamTaskId: Ref<string>
@@ -474,6 +486,15 @@ export function useChatSend(options: UseChatSendOptions) {
   let activeResponseHandoff: ResponseHandoffGate | null = null
   let activeProjectPreflightToken: symbol | null = null
   let recoveredAttempt: SendAttempt | null = null
+  /**
+   * 会话 → 最近一次真实发送的 SendAttempt。
+   *
+   * 重试按钮必须复用**同一份** clientRequestId / clientMessageId：网关按
+   * clientRequestId 做幂等重放，第二次携带相同标识不会追加第二条用户消息
+   * （真机证据：agent:main:webchat:eyze303v 的 4392978 / 4392979 两行相同「你好」，
+   * 分别 12:11:03 与 12:13:18，正是重试走了新请求标识造成的重复落库）。
+   */
+  const lastAttemptBySession = new Map<string, SendAttempt>()
   const hiddenDispatchInFlight = new Map<string, Promise<HiddenControlDispatchResult>>()
   const renderedHiddenControls = new Set<string>()
 
@@ -632,6 +653,7 @@ export function useChatSend(options: UseChatSendOptions) {
     activeFreshSendToken = token
     options.activeStreamTaskId.value = PENDING_STREAM_TASK_ID
     options.activeStreamSessionKey.value = requestSessionKey
+    options.onTurnStarted?.()
     options.stream.startStreaming()
     options.stream.showThinkingIndicator()
     return token
@@ -813,6 +835,8 @@ export function useChatSend(options: UseChatSendOptions) {
           taskId: turnId,
         }
       }
+      // 用户行现在同时有 turnId/clientId；把同回合的错误归位。
+      options.messages.value = normalizeTurnOrder(options.messages.value)
     }
   }
 
@@ -853,6 +877,7 @@ export function useChatSend(options: UseChatSendOptions) {
     response: ChatSendResponse,
     freshSendToken: FreshSendToken | null,
     optionsForResponse: { finishFreshStream: boolean },
+    turnClientId = '',
   ): boolean {
     const status = terminalResponseStatus(response)
     if (!status) return false
@@ -870,14 +895,23 @@ export function useChatSend(options: UseChatSendOptions) {
     }
     if (status !== 'succeeded') {
       const code = terminalReplayErrorCode(response, status)
+      const terminalTurnId = String(response?.task_id || response?.taskId || '').trim()
+      const terminalClientId = String(
+        response?.client_message_id || response?.clientMessageId || '',
+      ).trim()
       options.messages.value.push({
         role: 'error',
         // R65/B1：终态响应若带结构化上下文（step_id / step_title），按码本地化时插值。
         text: localizedChatErrorMessage(code, terminalReplayMessage(response, status), response),
         errorCode: code,
         terminalNotice: true,
+        ...(terminalTurnId ? { turnId: terminalTurnId } : {}),
+        ...(terminalClientId || turnClientId
+          ? { turnClientId: terminalClientId || turnClientId }
+          : {}),
         ts: new Date().toISOString(),
       })
+      options.messages.value = normalizeTurnOrder(options.messages.value)
     }
     options.scheduleHistorySync()
     if (finalizedFreshStream) {
@@ -1197,6 +1231,25 @@ export function useChatSend(options: UseChatSendOptions) {
       restoreSteerMessage(attempt)
       return 'not_sent'
     }
+  }
+
+  /**
+   * 错误卡「重试」的发送侧实现：复用失败轮次的 clientRequestId / clientMessageId，
+   * 不推第二条乐观气泡，也不让网关再追加一条用户消息（幂等重放）。
+   * 返回 `'not_sent'` 表示当前会话没有可复用的真实发送记录（例如刷新后），
+   * 由调用方明确告知用户，而不是静默重发出一条重复消息。
+   */
+  async function retryLastSend(): Promise<ChatSendOutcome> {
+    const key = options.sessionKey.value
+    const attempt = key ? lastAttemptBySession.get(key) : null
+    if (!attempt) return 'not_sent'
+    return dispatchSend(attempt.text, {
+      composerText: attempt.composerText,
+      queueMode: attempt.queueMode,
+      retryAttempt: attempt,
+      forceRetryAttempt: true,
+      preserveComposer: false,
+    })
   }
 
   async function onSend(invocation: {
@@ -1543,7 +1596,11 @@ export function useChatSend(options: UseChatSendOptions) {
         && retryCandidate.queueMode === sendOpts.queueMode
       ),
     )
-    const retryAttempt = isRecoveredRetry ? retryCandidate : null
+    const retryAttempt = (
+      sendOpts.forceRetryAttempt === true && retryCandidate
+        ? retryCandidate
+        : isRecoveredRetry ? retryCandidate : null
+    )
     const sendAttachmentIds = new Set(
       (retryAttempt?.attachments || initialSendableAttachments)
         .map(attachment => attachment.local_id),
@@ -1657,9 +1714,13 @@ export function useChatSend(options: UseChatSendOptions) {
         clientId: clientMessageId,
         ...(displayAttachments.length > 0 ? { attachments: displayAttachments } : {}),
       })
+      // 离线补发 / 重试可能已经先落了同一回合的错误行：用户行要回到它前面。
+      options.messages.value = normalizeTurnOrder(options.messages.value)
       options.autoScroll.value = true
       options.scrollToBottom()
     }
+    // 无论新建还是幂等回放，都记住这一份请求标识，供错误卡「重试」复用。
+    lastAttemptBySession.set(requestSessionKey, attempt)
     if (!preserveComposer) {
       recoveredAttempt = null
       const composerTextBeforeSend = options.inputText.value
@@ -1786,7 +1847,7 @@ export function useChatSend(options: UseChatSendOptions) {
       ) {
         handleTerminalResponse(res, freshSendToken, {
           finishFreshStream: !wasStreaming,
-        })
+        }, attempt.clientMessageId)
         // A terminal task response (including first-attempt activation failure)
         // may have no future live event. Fresh turns close their spinner;
         // steer responses only surface the result without ending the older run.
@@ -1866,8 +1927,12 @@ export function useChatSend(options: UseChatSendOptions) {
           role: 'error',
           text: sendFailureMessage(err),
           errorCode: errorCode(err),
+          // 发送侧失败没有 turn_id：用乐观用户行的 clientId 关联同一回合，
+          // 保证「用户 → 错误」恒定，哪怕历史合并先看到错误。
+          turnClientId: attempt.clientMessageId,
           ts: new Date().toISOString(),
         })
+        options.messages.value = normalizeTurnOrder(options.messages.value)
         return 'accepted'
       }
       if (acceptedError && options.sessionKey.value === requestSessionKey) {
@@ -1896,12 +1961,22 @@ export function useChatSend(options: UseChatSendOptions) {
         options.stream.endStreaming()
       }
       rememberRetryableAttempt(true)
+      const delivery = acceptedError ? 'saved' as const : 'not_sent' as const
       options.messages.value.push({
         role: 'error',
         text: sendFailureMessage(err),
         errorCode: errorCode(err),
+        // 发送失败 ≠ 消息已保存：正反馈「未发送」才能阻止用户重复发送。
+        // 请求标识用本轮客户端请求 id（真实值），不伪造 provider request id。
+        errorDetail: errorDetailFromPayload(
+          { request_id: attempt.clientRequestId },
+          errorMessage(err),
+          delivery,
+        ),
+        turnClientId: attempt.clientMessageId,
         ts: new Date().toISOString(),
       })
+      options.messages.value = normalizeTurnOrder(options.messages.value)
       return acceptedError ? 'accepted' : 'retryable_failure'
     } finally {
       finishResponseHandoff(responseHandoff)
@@ -2181,6 +2256,7 @@ export function useChatSend(options: UseChatSendOptions) {
         ts: now,
         clientId: clientMessageId,
       })
+      options.messages.value = normalizeTurnOrder(options.messages.value)
       options.autoScroll.value = true
       options.scrollToBottom()
     }
@@ -2296,7 +2372,7 @@ export function useChatSend(options: UseChatSendOptions) {
         && responseIsCurrent
         && options.sessionKey.value === terminalSessionKey
       ) {
-        handleTerminalResponse(res, freshSendToken, { finishFreshStream: !wasStreaming })
+        handleTerminalResponse(res, freshSendToken, { finishFreshStream: !wasStreaming }, clientMessageId)
         // See dispatchSend: a terminal response has no future lifecycle event.
       }
       return hiddenDispatchResult(
@@ -2360,8 +2436,10 @@ export function useChatSend(options: UseChatSendOptions) {
           role: 'error',
           text: sendFailureMessage(err),
           errorCode: errorCode(err),
+          turnClientId: clientMessageId,
           ts: new Date().toISOString(),
         })
+        options.messages.value = normalizeTurnOrder(options.messages.value)
         return hiddenDispatchResult(
           'accepted',
           'accepted',
@@ -2427,8 +2505,10 @@ export function useChatSend(options: UseChatSendOptions) {
         role: 'error',
         text: sendFailureMessage(err),
         errorCode: errorCode(err),
+        turnClientId: clientMessageId,
         ts: new Date().toISOString(),
       })
+      options.messages.value = normalizeTurnOrder(options.messages.value)
       return hiddenDispatchResult(
         accepted === false ? 'rejected' : 'unknown',
         accepted === false ? 'send_rejected' : 'response_unknown',
@@ -2562,6 +2642,7 @@ export function useChatSend(options: UseChatSendOptions) {
 
   return {
     onSend,
+    retryLastSend,
     onStop,
     sendQueuedSteer,
     sendQueuedFollowup,

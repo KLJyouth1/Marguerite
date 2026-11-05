@@ -102,7 +102,7 @@
 @media (prefers-reduced-motion: no-preference) {
   [data-theme="miami"] body::before {
     will-change: transform;
-    animation: miami-aurora-drift 32s ease-in-out infinite; /* motion-allow */
+    animation: miami-aurora-drift var(--dur-ambient-32000) ease-in-out infinite; /* motion-allow */
   }
 
   [data-theme="miami"] h1,
@@ -115,7 +115,7 @@
   [data-theme="miami"] .btn--primary::after,
   [data-theme="miami"] .conn-pill::after,
   [data-theme="miami"] .sidebar-new-session::after {
-    animation: miami-sheen 9s linear infinite; /* motion-allow */
+    animation: miami-sheen var(--dur-ambient-9000) linear infinite; /* motion-allow */
   }
 }
 

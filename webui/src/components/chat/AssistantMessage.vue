@@ -24,6 +24,17 @@
       <Icon v-if="shareSelected" name="check" :size="13" />
     </button>
     <div class="msg-ai-main">
+      <!-- 角色标识：分组首条才出现；助手固定左对齐 + 品牌色头像，与右侧用户气泡
+           形成「对齐 / 头像 / 标签」三项稳定区分。 -->
+      <div v-if="message.showHeader && !message.stopNotice" class="msg-role-head">
+        <span class="msg-role-avatar" aria-hidden="true">
+          <Icon name="sparkles" :size="13" />
+        </span>
+        <span class="msg-role-name">{{ t('chat.roles.assistant') }}</span>
+        <time v-if="timeIso" class="msg-role-time" :datetime="timeIso" :title="timeFull">{{ timeRel || timeAbs }}</time>
+        <!-- 模型 / token 以小号元信息跟在角色行，不打断正文；完整明细仍在信息按钮里。 -->
+        <span v-if="compactMeta" class="msg-role-meta" :title="compactMeta">{{ compactMeta }}</span>
+      </div>
       <TurnOutcomeStatus
         v-if="
           showTurnOutcome
@@ -166,6 +177,19 @@
         :events="computerUseEvents"
       />
 
+      <!-- 本轮小结：耗时 / 首字 / 首个工具 / 工具次数 / token / 费用 / 是否直答。
+           计时只来自本轮真实事件流；取不到的历史轮次显示 `—`。 -->
+      <TurnSummaryCard
+        v-if="showTurnSummaryCard"
+        :metrics="message.turnMetrics"
+        :fallback="turnSummaryFallback"
+        :session-key="sessionKey || ''"
+        :since="turnStartedAt ?? null"
+        :until="message.ts ?? null"
+        @stats="$emit('turnChangeStats', $event)"
+        @reverted="$emit('turnChangesReverted', $event)"
+      />
+
       <div
         class="msg-ai-ending"
         :class="{ 'msg-ai-ending--done': showDoneBlock }"
@@ -299,6 +323,16 @@
           </button>
           <span class="msg-copy-live" aria-live="polite">{{ copyLiveText }}</span>
           <button
+            type="button"
+            class="msg-action"
+            data-testid="quote-message-action"
+            :title="t('chat.quote')"
+            :aria-label="t('chat.quote')"
+            @click="$emit('quote', message)"
+          >
+            <Icon name="quote" :size="12" />
+          </button>
+          <button
             v-if="showFullMessageAction"
             type="button"
             class="msg-action"
@@ -391,6 +425,8 @@ import ReasoningPart from '@/components/chat/parts/ReasoningPart.vue'
 import StatusHistoryPart from '@/components/chat/parts/StatusHistoryPart.vue'
 import TextPart from '@/components/chat/parts/TextPart.vue'
 import TurnOutcomeStatus from '@/components/chat/TurnOutcomeStatus.vue'
+import TurnSummaryCard from '@/features/turn-summary/TurnSummaryCard.vue'
+import type { TurnSummaryFallback } from '@/features/turn-summary/turnMetrics'
 import { useChatRouteFeedback } from '@/composables/chat/useChatRouteFeedback'
 import { useCopyFeedback } from '@/composables/chat/useCopyFeedback'
 import { useRelativeNow } from '@/composables/useRelativeNow'
@@ -417,7 +453,7 @@ import {
   readAssistantActivityDuration,
   writeAssistantActivityDuration,
 } from '@/utils/chat/activityDisclosureState'
-import { absoluteTime, fullTime, isoTime, relativeTime } from '@/utils/messageTime'
+import { absoluteTime, fullTime, isoTime, sessionListTime } from '@/utils/messageTime'
 import {
   turnOutcomeDurationSeconds,
   turnOutcomePresentation,
@@ -448,6 +484,8 @@ const props = defineProps<{
   planActionPending?: PlanCardAction | null
   planActionsDisabled?: boolean
   showTurnOutcome?: boolean
+  /** 仅本会话最后一条 assistant 渲染「本轮小结」，避免历史轮次刷屏。 */
+  showTurnSummary?: boolean
   /** 本回合起始时间（一般为配对的用户消息时间戳），交付回执据此裁剪证据窗口 */
   turnStartedAt?: string | number | null
 }>()
@@ -461,6 +499,7 @@ const emit = defineEmits<{
   toggleToolItem: [renderKey: string]
   showToolResult: [content: string, title: string, context?: ToolResultContext]
   showFullMessage: [message: ChatRenderedMessage]
+  quote: [message: ChatRenderedMessage]
   fork: []
   resolveInterrupt: [id: string, decision: 'allow-once' | 'allow-always' | 'deny']
   extendInterrupt: [id: string]
@@ -471,6 +510,8 @@ const emit = defineEmits<{
   planReplan: [target: PlanCardActionTarget]
   /** D-05/T08：复用上次计划（target.revisionId = 复用候选 revision）。 */
   planReuseLast: [target: PlanCardActionTarget]
+  turnChangeStats: [payload: { files: number, canRevert: boolean }]
+  turnChangesReverted: [count: number]
 }>()
 
 // Absolute label is static; only the relative label subscribes to the shared
@@ -499,7 +540,7 @@ function onFeedbackClick(rating: 'up' | 'down') {
 const now = useRelativeNow()
 const timeIso = computed(() => isoTime(props.message.ts))
 const timeAbs = computed(() => absoluteTime(props.message.ts))
-const timeRel = computed(() => relativeTime(props.message.ts, now.value))
+const timeRel = computed(() => sessionListTime(props.message.ts, now.value))
 const timeFull = computed(() => fullTime(props.message.ts))
 
 // Reasoning still comes from the normalized parts surface. The visible answer
@@ -541,6 +582,24 @@ const hasPlan = computed(() => planParts.value.length > 0)
 // for OFF-mode turns and reloaded threads, which carry no snapshot.
 const statusHistory = computed(() => props.message.statusHistory ?? [])
 const outcomePresentation = computed(() => turnOutcomePresentation(props.message.turnOutcome))
+
+// 历史轮次拿不到计时（事件流已结束），只保留能从 usage / 工具列表确证的事实；
+// 其余字段由 TurnSummaryCard 显示 `—`，不补默认值。
+const turnSummaryFallback = computed<TurnSummaryFallback>(() => {
+  const meta = props.message.meta
+  return {
+    toolCalls: props.message.toolCalls ? props.message.toolCalls.length : null,
+    inputTokens: meta?.hasTokens ? meta.input : null,
+    outputTokens: meta?.hasTokens ? meta.output : null,
+    // messageMeta 把缺失的 cost_usd 归零；0 无法与「免费」区分，历史行一律按
+    // 未回传处理，避免把未知金额渲染成 $0。
+    costUsd: meta && meta.costUsd > 0 ? meta.costUsd : null,
+    model: meta?.modelShort || meta?.model || '',
+  }
+})
+const showTurnSummaryCard = computed(() =>
+  props.showTurnSummary === true && !props.message.stopNotice,
+)
 
 function epochMilliseconds(value: string | number | null | undefined): number {
   if (value == null) return 0
@@ -680,6 +739,18 @@ const hasMetaDetails = computed(() => {
     || meta.reasoningTokens > 0
     || meta.ensemble
   )
+})
+
+/** 角色行上的紧凑元信息：模型 + 上下行 token。完整费用/缓存/推理明细仍在信息弹层。 */
+const compactMeta = computed(() => {
+  const meta = props.message.meta
+  if (!meta) return ''
+  const parts: string[] = []
+  if (meta.modelShort) parts.push(meta.modelShort)
+  if (meta.hasTokens) {
+    parts.push(`↑${props.fmtTok(meta.input)} ↓${props.fmtTok(meta.output)}`)
+  }
+  return parts.join(' · ')
 })
 
 const ensembleSummary = computed(() => {
@@ -1068,7 +1139,7 @@ function ensembleRole(role: string, label: string): string {
   width: 100%;
   max-width: var(--chat-col-start, var(--chat-col, min(calc(100% - 48px), 980px)));
   margin-inline: var(--chat-gutter, 24px) auto;
-  padding: 0.5rem 0;
+  padding: var(--chat-row-pad-top, 0.5rem) 0 0.5rem;
   align-items: flex-start;
   text-align: start;
 }
@@ -1145,6 +1216,40 @@ function ensembleRole(role: string, label: string): string {
   padding-top: 0.0625rem;
 }
 
+/* 角色标签：分组首条才出现（头像 + 名字 + 时间）。 */
+.msg-role-head {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  margin-bottom: 0.25rem;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+}
+
+.msg-role-name {
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.msg-role-time {
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.msg-role-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: 0 0 auto;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--accent) 14%, var(--bg-surface));
+  color: var(--accent);
+}
+
 .assistant-answer--separated {
   margin-top: 0;
   padding-top: 0.75rem;
@@ -1182,7 +1287,7 @@ function ensembleRole(role: string, label: string): string {
 
 .msg-ai--stop-notice :deep(.msg-ai-text) {
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
   line-height: 1.35;
   color: inherit;
 }
@@ -1273,7 +1378,7 @@ function ensembleRole(role: string, label: string): string {
   cursor: pointer;
   color: var(--text-dim);
   border-radius: var(--radius-sm);
-  font-size: 0.6875rem;
+  font-size: var(--fs-2xs);
 }
 
 .msg-action:hover {
@@ -1442,7 +1547,7 @@ function ensembleRole(role: string, label: string): string {
   font-variant-numeric: tabular-nums;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   .msg-ai-footer {
     min-width: 0;
   }

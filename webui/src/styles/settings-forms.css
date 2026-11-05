@@ -80,7 +80,7 @@
 .setup-tier-table__row.is-head {
   border-bottom-color: var(--border);
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -149,7 +149,7 @@
 
 .setup-ensemble-table__row.is-head {
   background: var(--bg-elevated);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   text-transform: uppercase;
 }
@@ -204,7 +204,7 @@
 }
 
 /* Responsive */
-@media (max-width: 760px) {
+@media (max-width: 767.98px) {
   /* Don't clip the tier table: shrinking the fixed columns cut MODEL / THINKING /
      IMAGE off the right edge with no way to reach them. Keep desktop column sizes
      and let the table scroll horizontally instead. */

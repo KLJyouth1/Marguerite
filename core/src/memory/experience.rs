@@ -73,6 +73,8 @@ pub struct Experience {
     pub status: String,
     /// 会话键（可选，便于按会话追溯来源）
     pub session_key: String,
+    /// bot 归属（NULL = 无 bot 的旧数据/共享数据）
+    pub agent_id: Option<String>,
 }
 
 /// 写入经验时携带的治理元数据（来源 / 主体 / 置信度 / 状态）。
@@ -124,6 +126,13 @@ impl ExperienceMeta {
     }
 }
 
+/// 经验文档的幂等签名与 bot 归属。
+#[derive(Debug, Clone, Copy)]
+pub struct ExperienceScope<'a> {
+    pub signature: &'a str,
+    pub agent_id: Option<&'a str>,
+}
+
 /// 经验台账（SQLite 持久化，语义检索）
 pub struct ExperienceLedger {
     db_path: PathBuf,
@@ -150,6 +159,7 @@ struct ExpIndexRow {
     confidence: f64,
     status: String,
     session_key: String,
+    agent_id: Option<String>,
     vec: Vec<f64>,
 }
 
@@ -186,6 +196,18 @@ impl ExperienceLedger {
             CREATE INDEX IF NOT EXISTS idx_exp_sig ON experience_ledger(signature);",
         )?;
         Self::migrate_governance_columns(&db)?;
+        // 归属迁移（2026-11-03）：只增列，NULL = 无 bot 的旧经验文档。幂等。
+        crate::bot::migration::ensure_column(
+            &db,
+            "marguerite_experience.db",
+            "experience_ledger",
+            "agent_id",
+            "TEXT",
+        )
+        .map_err(|e| anyhow::anyhow!(e))?;
+        db.execute_batch(
+            "CREATE INDEX IF NOT EXISTS idx_exp_agent ON experience_ledger(agent_id);",
+        )?;
         self.db = Some(db);
         Ok(())
     }
@@ -255,7 +277,39 @@ impl ExperienceLedger {
         signature: &str,
         meta: &ExperienceMeta,
     ) -> Result<i64> {
+        self.record_meta_scoped(
+            kind,
+            title,
+            body,
+            tags,
+            meta,
+            ExperienceScope {
+                signature,
+                agent_id: None,
+            },
+        )
+    }
+
+    /// 记录一条**归属到某个 bot** 的记忆文档。
+    ///
+    /// 唯一键从「全局 signature」收紧为「**(agent_id, signature)**」：同名/同内容的
+    /// 文档在不同 bot 下各自独立，互不覆盖（`agent_id=None` 仍是旧的全局语义）。
+    pub fn record_meta_scoped(
+        &mut self,
+        kind: ExperienceKind,
+        title: &str,
+        body: &str,
+        tags: &[String],
+        meta: &ExperienceMeta,
+        scope: ExperienceScope<'_>,
+    ) -> Result<i64> {
+        let ExperienceScope {
+            signature,
+            agent_id,
+        } = scope;
         let meta = meta.clone().normalized();
+        let agent_id = agent_id.map(str::trim).filter(|s| !s.is_empty());
+        let agent_key = agent_id.unwrap_or("");
         let db = self.db()?;
         let vec = EmbeddingProvider::global().embed(&format!("{title} {body}"));
         let vector = vec
@@ -266,16 +320,18 @@ impl ExperienceLedger {
         let now = Utc::now().to_rfc3339();
         let tags_str = tags.join(",");
 
-        // 幂等：signature 相同则更新
+        // 幂等：同一归属下的相同 signature 则更新（不同 bot 的相同 signature 各自独立）。
         if !signature.is_empty() {
             if let Ok(existing) = db.query_row(
-                "SELECT id FROM experience_ledger WHERE signature = ?1 LIMIT 1",
-                rusqlite::params![signature],
+                "SELECT id FROM experience_ledger
+                 WHERE signature = ?1 AND COALESCE(agent_id, '') = ?2 LIMIT 1",
+                rusqlite::params![signature, agent_key],
                 |r| r.get::<_, i64>(0),
             ) {
                 db.execute(
                     "UPDATE experience_ledger SET kind=?1, title=?2, body=?3, tags=?4, vector=?5, created_at=?6,
-                        source=?7, actor=?8, confidence=?9, status=?10, session_key=?11, deleted_at=NULL WHERE id=?12",
+                        source=?7, actor=?8, confidence=?9, status=?10, session_key=?11, agent_id=?12, deleted_at=NULL
+                     WHERE id=?13",
                     rusqlite::params![
                         kind.as_str(),
                         title,
@@ -288,6 +344,7 @@ impl ExperienceLedger {
                         meta.confidence,
                         meta.status,
                         meta.session_key,
+                        agent_id,
                         existing
                     ],
                 )?;
@@ -305,6 +362,7 @@ impl ExperienceLedger {
                             row.confidence = meta.confidence;
                             row.status = meta.status.clone();
                             row.session_key = meta.session_key.clone();
+                            row.agent_id = agent_id.map(str::to_string);
                             row.vec = vec;
                         }
                     }
@@ -314,8 +372,8 @@ impl ExperienceLedger {
         }
 
         db.execute(
-            "INSERT INTO experience_ledger (kind, title, body, tags, signature, vector, validated, created_at, source, actor, confidence, status, session_key)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, ?7, ?8, ?9, ?10, ?11, ?12)",
+            "INSERT INTO experience_ledger (kind, title, body, tags, signature, vector, validated, created_at, source, actor, confidence, status, session_key, agent_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
             rusqlite::params![
                 kind.as_str(),
                 title,
@@ -328,7 +386,8 @@ impl ExperienceLedger {
                 meta.actor,
                 meta.confidence,
                 meta.status,
-                meta.session_key
+                meta.session_key,
+                agent_id
             ],
         )?;
         let id = db.last_insert_rowid();
@@ -354,6 +413,7 @@ impl ExperienceLedger {
                     confidence: meta.confidence,
                     status: meta.status.clone(),
                     session_key: meta.session_key.clone(),
+                    agent_id: agent_id.map(str::to_string),
                     vec,
                 });
             }
@@ -400,8 +460,19 @@ impl ExperienceLedger {
         Ok(removed)
     }
 
-    /// 语义检索（低于阈值视为无相关）
+    /// 语义检索（低于阈值视为无相关；无 bot 上下文只看旧共享行）
     pub fn search(&self, query: &str, limit: usize) -> Result<Vec<Experience>> {
+        self.search_scoped(query, limit, crate::bot::RecallScope::Legacy)
+    }
+
+    /// 按 bot 归属检索：`Legacy` 只返回 `agent_id IS NULL` 的旧文档；
+    /// `Bot(id)` 返回 `NULL + 本 bot`，**绝不命中其他 bot 的文档**。
+    pub fn search_scoped(
+        &self,
+        query: &str,
+        limit: usize,
+        scope: crate::bot::RecallScope<'_>,
+    ) -> Result<Vec<Experience>> {
         const SIM_THRESHOLD: f64 = 0.25;
         let provider = EmbeddingProvider::global();
         let qvec = provider.embed(query);
@@ -421,6 +492,10 @@ impl ExperienceLedger {
 
         let mut scored = Vec::new();
         for row in rows {
+            // bot 归属过滤：不属于当前作用域的行连打分都不做。
+            if !scope.includes(row.agent_id.as_deref()) {
+                continue;
+            }
             let score = provider.cosine(&qvec, &row.vec);
             if score >= SIM_THRESHOLD {
                 scored.push((
@@ -443,6 +518,7 @@ impl ExperienceLedger {
                         confidence: row.confidence,
                         status: row.status.clone(),
                         session_key: row.session_key.clone(),
+                        agent_id: row.agent_id.clone(),
                     },
                 ));
             }
@@ -464,7 +540,7 @@ impl ExperienceLedger {
         let dim = EmbeddingProvider::global().dim();
         let mut stmt = db.prepare(
             "SELECT id, kind, title, body, tags, vector, signature, validated, created_at,
-                    source, actor, confidence, status, session_key
+                    source, actor, confidence, status, session_key, agent_id
              FROM experience_ledger WHERE deleted_at IS NULL",
         )?;
         let iter = stmt.query_map([], |row| {
@@ -488,6 +564,10 @@ impl ExperienceLedger {
                         .get::<_, Option<String>>(12)?
                         .unwrap_or_else(|| "draft".to_string()),
                     session_key: row.get::<_, Option<String>>(13)?.unwrap_or_default(),
+                    agent_id: row
+                        .get::<_, Option<String>>(14)?
+                        .map(|s| s.trim().to_string())
+                        .filter(|s| !s.is_empty()),
                     vec: Vec::new(),
                 },
                 raw_vec,
@@ -517,7 +597,10 @@ impl ExperienceLedger {
              FROM experience_ledger WHERE kind = ?1 AND deleted_at IS NULL
              ORDER BY created_at DESC LIMIT ?2"
         ))?;
-        let rows = stmt.query_map(rusqlite::params![kind.as_str(), limit as i64], row_to_experience)?;
+        let rows = stmt.query_map(
+            rusqlite::params![kind.as_str(), limit as i64],
+            row_to_experience,
+        )?;
         Ok(rows.filter_map(|r| r.ok()).collect())
     }
 
@@ -675,7 +758,7 @@ impl ExperienceLedger {
 
 /// 管理面查询列（顺序必须与 [`row_to_experience`] 的下标一致）。
 const EXPERIENCE_COLUMNS: &str =
-    "id, kind, title, body, tags, signature, validated, created_at, source, actor, confidence, status, session_key";
+    "id, kind, title, body, tags, signature, validated, created_at, source, actor, confidence, status, session_key, agent_id";
 
 /// 统一行映射：治理列用 `Option` 读取，兼容迁移前遗留的 NULL 值。
 fn row_to_experience(row: &rusqlite::Row<'_>) -> rusqlite::Result<Experience> {
@@ -702,6 +785,10 @@ fn row_to_experience(row: &rusqlite::Row<'_>) -> rusqlite::Result<Experience> {
             .get::<_, Option<String>>(11)?
             .unwrap_or_else(|| "draft".to_string()),
         session_key: row.get::<_, Option<String>>(12)?.unwrap_or_default(),
+        agent_id: row
+            .get::<_, Option<String>>(13)?
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty()),
     })
 }
 
@@ -982,10 +1069,7 @@ mod tests {
             "最新条目不得被裁剪"
         );
         let all = l.list_recent(MAX_EXPERIENCE_ROWS + 100).unwrap();
-        assert!(
-            all.iter().all(|e| e.title != "p0"),
-            "最旧条目应被裁剪"
-        );
+        assert!(all.iter().all(|e| e.title != "p0"), "最旧条目应被裁剪");
         let _ = std::fs::remove_file(&p);
     }
 
@@ -1075,7 +1159,10 @@ mod tests {
             .unwrap();
         assert!(l.set_validated(id, true).unwrap());
         assert!(l.get(id).unwrap().unwrap().validated);
-        assert!(!l.set_validated(id + 9999, true).unwrap(), "未知 id 不得谎称成功");
+        assert!(
+            !l.set_validated(id + 9999, true).unwrap(),
+            "未知 id 不得谎称成功"
+        );
 
         let (deleted, missing) = l.delete_ids(&[id, id + 9999]).unwrap();
         assert_eq!(deleted, 1);
@@ -1102,7 +1189,10 @@ mod tests {
         let deleted_at = l.soft_delete(id).unwrap().expect("首次软删应成功");
         assert!(!deleted_at.is_empty());
         assert!(l.soft_delete(id).unwrap().is_none(), "重复软删不得谎称成功");
-        assert!(l.search("软删探针", 5).unwrap().is_empty(), "软删后检索不到");
+        assert!(
+            l.search("软删探针", 5).unwrap().is_empty(),
+            "软删后检索不到"
+        );
         assert!(l.list_recent(10).unwrap().is_empty(), "软删后列表不返回");
         assert!(l.list_entries(None, None, 10, 0).unwrap().is_empty());
         assert_eq!(l.count().unwrap(), 0);
@@ -1183,6 +1273,203 @@ mod tests {
             all.iter().any(|e| e.id == keep),
             "已验证条目不应被裁剪: {} 条",
             all.len()
+        );
+        let _ = std::fs::remove_file(&p);
+    }
+
+    /// 同名文档在不同 bot 下各自独立：唯一键 = (agent_id, signature)，互不覆盖。
+    #[test]
+    fn same_named_documents_are_independent_per_bot() {
+        let (mut l, p) = temp_ledger("bot_docs");
+        let meta = ExperienceMeta::default();
+        let id_a = l
+            .record_meta_scoped(
+                ExperienceKind::Pattern,
+                "同名文档",
+                "同一份内容：bot-a 的版本",
+                &[],
+                &meta,
+                ExperienceScope {
+                    signature: "sig:same",
+                    agent_id: Some("bot-a"),
+                },
+            )
+            .unwrap();
+        let id_b = l
+            .record_meta_scoped(
+                ExperienceKind::Pattern,
+                "同名文档",
+                "同一份内容：bot-b 的版本",
+                &[],
+                &meta,
+                ExperienceScope {
+                    signature: "sig:same",
+                    agent_id: Some("bot-b"),
+                },
+            )
+            .unwrap();
+        assert_ne!(id_a, id_b, "不同 bot 不得共享同一行");
+        assert_eq!(l.count().unwrap(), 2, "同名文档应各存一份");
+
+        // 同一 bot 同签名 → 更新而不是新增。
+        let id_a2 = l
+            .record_meta_scoped(
+                ExperienceKind::Pattern,
+                "同名文档",
+                "同一份内容：bot-a 的修订版",
+                &[],
+                &meta,
+                ExperienceScope {
+                    signature: "sig:same",
+                    agent_id: Some("bot-a"),
+                },
+            )
+            .unwrap();
+        assert_eq!(id_a, id_a2);
+        assert_eq!(l.count().unwrap(), 2, "同一归属下的重复写入必须幂等");
+
+        let a = l
+            .search_scoped("同一份内容", 10, crate::bot::RecallScope::Bot("bot-a"))
+            .unwrap();
+        let b = l
+            .search_scoped("同一份内容", 10, crate::bot::RecallScope::Bot("bot-b"))
+            .unwrap();
+        let legacy = l.search("同一份内容", 10).unwrap();
+        println!(
+            "CROSS_HIT experience A={:?} B={:?} LEGACY_COUNT={}",
+            a.iter()
+                .map(|e| (e.title.as_str(), e.agent_id.as_deref()))
+                .collect::<Vec<_>>(),
+            b.iter()
+                .map(|e| (e.title.as_str(), e.agent_id.as_deref()))
+                .collect::<Vec<_>>(),
+            legacy.len()
+        );
+        assert!(
+            a.iter().all(|e| e.agent_id.as_deref() == Some("bot-a")),
+            "bot-a 检索混入了别人的文档: {a:?}"
+        );
+        assert!(a.iter().any(|e| e.title == "同名文档"));
+        assert!(
+            b.iter().all(|e| e.agent_id.as_deref() == Some("bot-b")),
+            "bot-b 检索混入了别人的文档: {b:?}"
+        );
+
+        // 旧上下文（Legacy）看不到任何 bot 文档。
+        assert!(
+            legacy.is_empty(),
+            "无 bot 的旧上下文不得看到 bot 私有文档"
+        );
+
+        let _ = std::fs::remove_file(&p);
+    }
+
+    /// 旧共享文档（agent_id=NULL）在两种上下文都可见；迁移后行数与检索不变。
+    #[test]
+    fn legacy_shared_documents_stay_visible_after_migration() {
+        let (mut l, p) = temp_ledger("bot_legacy_docs");
+        let id = l
+            .record(
+                ExperienceKind::Decision,
+                "旧共享决策",
+                "旧共享决策正文：无 bot 归属",
+                &[],
+                "sig:legacy-shared",
+            )
+            .unwrap();
+        assert_eq!(l.get(id).unwrap().unwrap().agent_id, None);
+        assert!(!l.search("旧共享决策", 10).unwrap().is_empty());
+        assert!(!l
+            .search_scoped("旧共享决策", 10, crate::bot::RecallScope::Bot("bot-a"))
+            .unwrap()
+            .is_empty());
+        assert!(!l
+            .search_scoped("旧共享决策", 10, crate::bot::RecallScope::Bot("bot-b"))
+            .unwrap()
+            .is_empty());
+        let _ = std::fs::remove_file(&p);
+    }
+
+    /// 重启后每个 bot 的文档仍在、数量正确。
+    #[test]
+    fn bot_documents_survive_reopen() {
+        let p = std::env::temp_dir().join(format!(
+            "mgt_exp_bot_reopen_{}_{}.db",
+            std::process::id(),
+            uuid::Uuid::new_v4()
+        ));
+        let meta = ExperienceMeta::default();
+        {
+            let mut l = ExperienceLedger::new(&p);
+            l.init().unwrap();
+            l.record_meta_scoped(
+                ExperienceKind::Pattern,
+                "A 文档一",
+                "bot-a 记忆一",
+                &[],
+                &meta,
+                ExperienceScope {
+                    signature: "sig:a1",
+                    agent_id: Some("bot-a"),
+                },
+            )
+            .unwrap();
+            l.record_meta_scoped(
+                ExperienceKind::Pattern,
+                "A 文档二",
+                "bot-a 记忆二",
+                &[],
+                &meta,
+                ExperienceScope {
+                    signature: "sig:a2",
+                    agent_id: Some("bot-a"),
+                },
+            )
+            .unwrap();
+            l.record_meta_scoped(
+                ExperienceKind::Pattern,
+                "B 文档一",
+                "bot-b 记忆一",
+                &[],
+                &meta,
+                ExperienceScope {
+                    signature: "sig:b1",
+                    agent_id: Some("bot-b"),
+                },
+            )
+            .unwrap();
+        }
+        let mut reopened = ExperienceLedger::new(&p);
+        reopened.init().unwrap();
+        assert_eq!(reopened.count().unwrap(), 3, "重启后总行数必须保持 3");
+        let a = reopened
+            .search_scoped("bot-a 记忆", 10, crate::bot::RecallScope::Bot("bot-a"))
+            .unwrap();
+        assert_eq!(
+            a.iter()
+                .filter(|e| e.agent_id.as_deref() == Some("bot-a"))
+                .count(),
+            2,
+            "bot-a 的两条文档必须在: {a:?}"
+        );
+        let b = reopened
+            .search_scoped("bot-b 记忆", 10, crate::bot::RecallScope::Bot("bot-b"))
+            .unwrap();
+        println!(
+            "MEMORY_REOPEN experience total={} a_own={} b_own={}",
+            reopened.count().unwrap(),
+            a.iter()
+                .filter(|e| e.agent_id.as_deref() == Some("bot-a"))
+                .count(),
+            b.iter()
+                .filter(|e| e.agent_id.as_deref() == Some("bot-b"))
+                .count()
+        );
+        assert_eq!(
+            b.iter()
+                .filter(|e| e.agent_id.as_deref() == Some("bot-b"))
+                .count(),
+            1
         );
         let _ = std::fs::remove_file(&p);
     }

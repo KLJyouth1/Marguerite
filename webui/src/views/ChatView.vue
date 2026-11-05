@@ -1,14 +1,19 @@
 <template>
   <div
-    class="chat"
+    ref="chatRootRef"
+    class="chat chat-surface-v2"
+    data-chat-surface="v2"
     :style="chatRootStyle"
+    :data-right-panel-placement="rightPanelPlacement"
     :class="{
       'chat--new-landing': isNewChatLanding,
       'chat--meta-setup': Boolean(setupState),
       'chat--drag-over': threadDragOver,
       'chat--plan-questionnaire-open': Boolean(dockedPlanQuestionnaire),
       'chat--composer-floating': composerFxEnabled && !isNewChatLanding,
-      'chat--composer-collapsed': composerCollapsed && composerFxEnabled && !isNewChatLanding,
+      'chat--composer-collapsed': composerCollapsedForUi,
+      'chat--error-card-reading': errorCardReading,
+      'chat--error-card-minimal': errorCardReadingMinimal,
       'chat--panel-resizing': rightPanelResizing,
     }"
     @dragenter="onChatDragEnter"
@@ -32,9 +37,6 @@
 
     <!-- Chat owns the actions; App owns their stable, in-flow shell position. -->
     <Teleport to="#app-route-header">
-      <!-- P3 全域打通：当前模型指示（读 config.get，订阅 models.changed）。
-           放在标题之后、动作之前——用户扫一眼就知道这条消息会发给谁。 -->
-      <ChatModelIndicator v-if="!isNewChatLanding" class="chat-header__model" />
       <!-- 上下文压力：网关 usage.status 的 contextStatus 越过阈值才出现（见组件注释） -->
       <ChatContextPressureChip
         v-if="!isNewChatLanding && contextWarning"
@@ -72,6 +74,34 @@
         :actions="commandDeckActions"
         @activate="onCommandDeckActivate"
       />
+      <!-- 工作证据条：把本视图已有的计数（步数 / 失败 / 在跑工具组 / 上下文压力 /
+           压缩中）如实摊开；零信号时组件自身不渲染，不新增 RPC。 -->
+      <WorkEvidenceStrip
+        :step-count="liveActivityStepCount"
+        :failure-count="liveActivityFailureCount"
+        :active-tool-count="activeTaskGroups.size"
+        :phase="workPhase.kind"
+        :context-alert="contextWarning ? String(contextWarning.pct) : ''"
+        :compacting="compactInFlight"
+      />
+      <!-- A1-4：本轮自适应预算（已用 / 剩余）。有进展会自动扩容，
+           接近软上限时只做警示，不在此处终止。 -->
+      <div
+        v-if="liveTurnBudget"
+        class="chat-turn-budget"
+        :class="{ 'chat-turn-budget--warn': liveTurnBudgetNearLimit }"
+        data-testid="chat-turn-budget"
+      >
+        {{ t('chat.budget.usage', {
+          steps: liveTurnBudget.steps_used,
+          stepLimit: liveTurnBudget.steps_limit,
+          remainingSteps: liveTurnBudget.remaining_steps,
+          tokens: liveTurnBudget.tokens_used,
+          tokenLimit: liveTurnBudget.tokens_limit,
+          expansions: liveTurnBudget.expansions,
+          maxExpansions: liveTurnBudget.max_expansions,
+        }) }}
+      </div>
       <!-- Share-mode banner stays pinned above the scrolling thread. -->
       <div
         v-if="shareMode"
@@ -84,6 +114,38 @@
       >
         <span class="chat-share-banner__hint">{{ t('chat.shareBannerHint') }}</span>
         <span class="chat-share-banner__count" role="status" aria-live="polite">{{ t('chat.shareSelectedCount', { count: selectedShareCount }) }}</span>
+        <!-- 多选不只是「导出图片」：同一批选中消息可以直接复制、导出 Markdown、
+             以最后一条助手回复为锚重跑。三个入口都走既有真实动作。 -->
+        <button
+          type="button"
+          class="chat-share-btn"
+          :disabled="selectedShareCount === 0"
+          :title="t('chat.shareCopySelected')"
+          @click="void copySelectedMessages()"
+        >
+          <Icon name="copy" :size="14" />
+          <span>{{ t('chat.shareCopySelected') }}</span>
+        </button>
+        <button
+          type="button"
+          class="chat-share-btn"
+          :disabled="selectedShareCount === 0"
+          :title="t('chat.shareExportSelected')"
+          @click="exportSelectedMessages"
+        >
+          <Icon name="fileText" :size="14" />
+          <span>{{ t('chat.shareExportSelected') }}</span>
+        </button>
+        <button
+          type="button"
+          class="chat-share-btn"
+          :disabled="selectedShareCount === 0 || isStreaming"
+          :title="t('chat.shareRerunSelected')"
+          @click="rerunSelectedTurn"
+        >
+          <Icon name="refresh" :size="14" />
+          <span>{{ t('chat.shareRerunSelected') }}</span>
+        </button>
         <button
           type="button"
           class="chat-share-btn chat-share-btn--save"
@@ -166,7 +228,18 @@
           v-if="!forkTransition && showConfirmedEmptySession"
           class="chat-empty"
         >
-          {{ t('chat.noMessagesYet') }}
+          <!-- 空白会话不该只有一行「暂无消息。」：它和落地页是同一个用户状态
+               （「我还什么都没发」），只是入口路径不同（直接 /chat vs /chat/new）。
+               复用落地页的推荐 chips 与最近项目入口，否则新用户第一眼看到的是
+               一大片空白 + 一句占位文案，这正是「半成品」观感的来源。 -->
+          <p class="chat-empty__lead">{{ t('chat.noMessagesYet') }}</p>
+          <EmptyStateChips
+            :key="`empty-${landingAgentId}`"
+            :agent-id="landingAgentId"
+            :agent-name="landingAgentName"
+            :disabled="landingSuggestionsDisabled"
+            @pick="applyLandingSuggestion"
+          />
         </div>
         <HistoryLoadSentinel
           v-if="!isNewChatLanding && !forkTransition"
@@ -212,6 +285,7 @@
           :fork-busy="forkInFlight"
           :plan-action-pending="planCardPendingAction"
           :plan-actions-disabled="planActionsDisabled"
+          :last-assistant-index="lastAssistantIndex"
           :is-streaming="isStreaming"
           :can-replan="failedTurnReplanTarget !== null"
           @fork-conversation="forkConversation"
@@ -238,11 +312,35 @@
           @plan-reuse-last="reuseLastPlan"
           @focus-subagent="openSubagentInSidebar"
           @show-full-message="showFullMessage"
+          @quote-message="quoteMessage"
+          @turn-change-stats="turnChangeStats = $event"
+          @turn-changes-reverted="focusComposer"
         >
           <template #router-strip="{ message: msg }">
             <RouterFxStrip v-if="shouldRenderRouterStrip(msg)" :message="msg" />
           </template>
         </ChatMessageList>
+
+        <!-- 对话式剪辑：剪辑会话就长在聊天里，不新开页面/路由。
+             计划、时间线、版本、渲染耗时与 SHA 全部来自 `media.edit.state`；
+             点某一段只会把「引用这段」写回输入框，改法仍由用户在对话里说。 -->
+        <MediaEditPanel
+          v-if="!isNewChatLanding && !shareMode && !forkTransition"
+          :session-key="sessionKey"
+          :project-path="activeWorkspace?.path || ''"
+          :refresh-token="lastTurnChangeSince ?? ''"
+          :artifacts="sessionArtifacts"
+          @open-artifact="openArtifact"
+          @reference="handleMediaEditReference"
+        />
+
+        <!-- 会话执行时间轴：工具 / 编排 / 审批 / 失败按真实时间排开；
+             框选范围后的「只看该段 / 回退该段」由后端按时间窗裁剪执行集合。 -->
+        <SessionTimelinePanel
+          v-if="!isNewChatLanding && !shareMode && !forkTransition"
+          :session-key="sessionKey"
+          :refresh-token="lastTurnChangeSince ?? ''"
+        />
 
         <!-- 编排执行时间线：蜂群 / 团队 / 子智能体的成员与工具过程实时可见。
              【2026-10-23 位置修复】原先渲染在输入框上方（PendingQueue 之后），
@@ -291,6 +389,13 @@
           <span v-if="compactStatus.detail" class="chat-compaction-event__detail">
             {{ compactStatus.detail }}
           </span>
+          <!-- 压缩后的撤销：context.rollback 此前只有后端与测试。 -->
+          <button
+            v-if="!compactStatus.isBusy && compactStatus.tone !== 'err' && sessionKey"
+            type="button"
+            class="chat-compaction-event__undo"
+            @click="requestContextRollback"
+          >context.rollback</button>
         </div>
 
         <PlanCard
@@ -344,6 +449,12 @@
              rows, answer tokens) is not read out mutation-by-mutation. -->
         <div v-if="isStreaming && streamBubble && answerRevealOpen" class="msg-ai" data-history-role="assistant">
           <div class="msg-ai-main">
+            <div class="msg-role-head" aria-hidden="false">
+              <span class="msg-role-avatar" aria-hidden="true">
+                <Icon name="sparkles" :size="13" />
+              </span>
+              <span class="msg-role-name">{{ t('chat.roles.assistant') }}</span>
+            </div>
             <ActivityDisclosure
               default-open
               :lifecycle="liveAnswerPart ? 'answering' : 'working'"
@@ -500,7 +611,7 @@
           :can-revert="turnChangeStats.canRevert"
           @view="fileChangesOpen = true"
           @run-tests="prefillComposerFromTurnSuggestion(t('chat.turnSuggestions.runPrompt'))"
-          @revert="turnChangeSummaryRef?.requestRevert()"
+          @revert="requestTurnRevert"
         />
         <ConversationMinimap
           v-if="!isNewChatLanding && !shareMode && !forkTransition"
@@ -540,10 +651,14 @@
         <PlanRunRibbon
           :run="executionDockRun"
           :cancel-busy="planActionPending === 'cancel-run'"
+          :resume-busy="planActionPending === 'resume-run'"
+          :rollback-busy="planActionPending === 'rollback-run'"
           :disabled="planModeBusy || planActionPending !== null"
           :step-kind="chatPlans.activeStepKind.value"
           :timing="chatPlans.runTiming.value"
           @cancel="cancelActivePlanRun"
+          @resume="resumePlanRun"
+          @rollback="rollbackPlanRun"
           @focus-return="focusComposerAfterPlanRun"
         />
       </div>
@@ -622,19 +737,6 @@
       />
     </div>
 
-    <!-- 本回合文件改动：把「改了几个文件、多少行」和「全部保留 / 全部撤销」
-         收在输入框正上方，省掉一次打开抽屉再逐条裁决。 -->
-    <TurnChangeSummary
-      ref="turnChangeSummaryRef"
-      v-if="lastTurnChangeSince !== null"
-      :key="String(lastTurnChangeSince)"
-      :session-key="sessionKey"
-      :since="lastTurnChangeSince"
-      @view="fileChangesOpen = true"
-      @reverted="focusComposer"
-      @stats="turnChangeStats = $event"
-    />
-
     <!-- 对话产线装配台：贴在输入框正上方，折叠态是一行的"形状 + 闸门"状态条，
          展开才是一整套装配台（形状轨 / 预演 / 名册 / 判据）。放在队列与编排状态
          之后、输入框之前，是因为它决定的不是"这一条消息长什么样"，而是"这一条
@@ -702,10 +804,10 @@
       :prompt-cache-keepalive-available="promptCacheKeepaliveAvailable"
       :prompt-cache-keepalive-session-ready="promptCacheKeepaliveSessionReady"
       :prompt-cache-keepalive-status="promptCacheKeepaliveStatus"
-      :collapsed="composerCollapsed && composerFxEnabled && !isNewChatLanding"
+      :collapsed="composerCollapsedForUi"
       :floating="composerFxEnabled && !isNewChatLanding"
       :show-presets="true"
-      @expand="expandComposer"
+      @expand="onComposerUserExpand"
       @composition-change="composing = $event"
       @beforeinput="onTextareaBeforeInput"
       @file-change="onFileInputChange"
@@ -733,12 +835,18 @@
       @remove-project-root="projectRoots.removeExtraId"
       @open-commands="openComposerCommands"
       @open-artifacts="focusSidebarTab('artifacts')"
-      @open-file-tree="focusSidebarTab('tree')"
+      @open-file-tree="focusSidebarTab('files')"
       @open-skills="void router.push('/skills')"
       @open-plugins="void router.push('/plugins')"
       @open-prompt-cache-keepalive="promptCacheKeepaliveOpen = true"
       @refresh-prompt-cache-keepalive="void refreshPromptCacheKeepaliveStatus()"
-    />
+    >
+      <!-- 模型从顶栏移入上下文条：与工作区 / 运行模式同排，回答「发给谁、写到哪、
+           用什么权限」三个发送前前提，且全应用仍只有这一处模型真源。 -->
+      <template #context-model>
+        <ChatModelIndicator class="chat-context-model" />
+      </template>
+    </ChatComposer>
     <!-- Usage telemetry: small-print footnote rendered BELOW the composer's
          "内容由 AI 生成" disclaimer, so runtime stats never compete with input.
          数据来自网关每轮真实下发的 `session.event.usage`（token 与缓存命中都在
@@ -778,6 +886,38 @@
     />
     </div>
 
+    <!-- 底栏停靠区（M1 接入）：三态高度由 shellDockPlan 计算，内容槽用真实
+         本会话任务流（不是占位假数据）；完整终端/日志在后续里程碑接入。 -->
+    <DockHost
+      class="chat-dock-host"
+      :mode="shellStore.dockMode"
+      :tab="shellStore.dockTab"
+      :container-width="shellViewportWidth"
+      :container-height="shellViewportHeight"
+      :topbar-height="dockTopbarHeight"
+      :pull-up-open="shellStore.bottomSheetOpen"
+      :pull-up-shortcut-hint="bottomSheetShortcutHint || undefined"
+      :pull-up-aria-keyshortcuts="bottomSheetAriaShortcut || undefined"
+      @update:mode="shellStore.setDockMode"
+      @update:tab="shellStore.setDockTab"
+      @open-pull-up="openBottomSheetFromDock"
+    >
+      <DockTaskFeed :tasks="sidebarExecutions" :mode="shellStore.dockTab" />
+    </DockHost>
+
+    <!-- 上拉大面板：底边贴住底栏上沿，遮罩只盖对话区；内容复用同一份
+         `sidebarExecutions`，所以面板里看到的是真实执行流而不是第二套假数据。 -->
+    <BottomSheetHost
+      :open="shellStore.bottomSheetOpen"
+      :dock-height="chatDockHeight"
+      :tab="shellStore.dockTab"
+      :shortcut-hint="bottomSheetShortcutHint || undefined"
+      @close="closeBottomSheetFromSheet"
+      @update:tab="shellStore.setDockTab"
+    >
+      <DockTaskFeed :tasks="sidebarExecutions" :mode="shellStore.dockTab" />
+    </BottomSheetHost>
+
     <ToolResultModal
       :open="toolResultModal.open"
       :title="toolResultModal.title"
@@ -808,13 +948,19 @@
 
     <RightSidebar
       :open="rightSidebarOpen"
+      :modal="rightPanelPlacement === 'overlay'"
       :focus-tab="sidebarFocus.tab"
       :focus-seq="sidebarFocus.seq"
       :focus-subagent-key="sidebarSubagentFocus"
       :tasks="sidebarTasks"
+      :tasks-error="taskAxisUnavailable"
+      :run-status="taskAxisRunStatus"
       :subagents="sidebarSubagents"
       :artifacts="sessionArtifacts"
       :changes="sidebarChanges"
+      :context-status="contextStatus"
+      :workbench-available="inspectorWorkbenchAvailable"
+      :toggle-visible="!workbenchActive"
       :root-path="activeWorkspace?.path"
       :session-key="sessionKey"
       :diagnostics="sidebarDiagnostics"
@@ -827,6 +973,7 @@
       @open-artifact-system="onSidebarOpenArtifactSystem"
       @retry-artifacts="reloadSidebarArtifacts"
       @compose="focusComposer"
+      @open-workbench="openInspectorWorkbench"
     />
 
     <!-- Epic A 内联编辑 / 预览覆盖层：从产物列表"在应用内编辑/预览"进入 -->
@@ -895,6 +1042,7 @@ import { useChatFontScale } from '@/composables/useChatFontScale'
 import { useAppStore } from '@/stores/app'
 import { useSandboxSetupStore } from '@/stores/sandboxSetup'
 import { useWorkbenchStore } from '@/workbench/store'
+import { useShellLayoutStore } from '@/stores/shellLayout'
 import { usePlatform } from '@/platform'
 import ApprovalCard from '@/components/chat/ApprovalCard.vue'
 import ActivityDisclosure from '@/components/chat/ActivityDisclosure.vue'
@@ -907,10 +1055,21 @@ import ChatModelIndicator from '@/components/chat/ChatModelIndicator.vue'
 import ChatContextPressureChip from '@/components/chat/ChatContextPressureChip.vue'
 import ModeHintBar from '@/components/ModeHintBar.vue'
 import CommandDeck from '@/components/shell/CommandDeck.vue'
+import DockHost from '@/components/shell/DockHost.vue'
+import DockTaskFeed from '@/components/shell/DockTaskFeed.vue'
+import BottomSheetHost from '@/components/shell/BottomSheetHost.vue'
+import { shellDockPlan, shellTopbarHeight, shellTopbarTier } from '@/composables/shell/shellLayout'
+import { bindingToAriaKeyshortcuts } from '@/composables/shell/shellShortcuts'
+import { useShortcutsStore } from '@/stores/shortcuts'
+import { formatBinding } from '@/utils/keychord'
+import { isMacPlatform } from '@/utils/browser'
+import WorkEvidenceStrip from '@/components/chat/WorkEvidenceStrip.vue'
 import PromptCacheKeepaliveDialog from '@/components/chat/PromptCacheKeepaliveDialog.vue'
 import DeliverablesDrawer from '@/components/chat/DeliverablesDrawer.vue'
 import FileChangesDrawer from '@/components/chat/FileChangesDrawer.vue'
-import TurnChangeSummary from '@/components/chat/TurnChangeSummary.vue'
+import SessionTimelinePanel from '@/features/turn-changeset/SessionTimelinePanel.vue'
+import MediaEditPanel from '@/features/media-edit/MediaEditPanel.vue'
+import { requestTurnRevert } from '@/features/turn-changeset/turnRevertBus'
 import TurnSuggestions from '@/components/chat/TurnSuggestions.vue'
 import RightSidebar from '@/components/chat/RightSidebar.vue'
 import ArtifactInlineEditor from '@/components/chat/ArtifactInlineEditor.vue'
@@ -970,8 +1129,9 @@ import { useChatDraftPersistence } from '@/composables/chat/useChatDraftPersiste
 import { useChatElevatedMode, isApprovalBypassMode } from '@/composables/chat/useChatElevatedMode'
 import { useChatFeatureToggles } from '@/composables/chat/useChatFeatureToggles'
 import { useChatHistory } from '@/composables/chat/useChatHistory'
-import { useChatMarkdownExport } from '@/composables/chat/useChatMarkdownExport'
+import { buildChatMarkdown, useChatMarkdownExport } from '@/composables/chat/useChatMarkdownExport'
 import { useChatMessageActions } from '@/composables/chat/useChatMessageActions'
+import { registerChatCommands } from '@/composables/chat/useChatCommandRegistry'
 import {
   createChatMetaDraftRecovery,
   listServerMetaDrafts,
@@ -1034,11 +1194,16 @@ import { useChatStream } from '@/composables/chat/useChatStream'
 import { useComposerFloatingPreference } from '@/composables/useComposerFloatingPreference'
 import { useChatTextRendering } from '@/composables/chat/useChatTextRendering'
 import { useChatUsageWidget } from '@/composables/chat/useChatUsageWidget'
+import { createTurnMetricsRecorder } from '@/features/turn-summary/turnMetrics'
 import { useWorkPhase } from '@/composables/shell/useWorkPhase'
 import { useSessionArtifacts } from '@/composables/chat/useSessionArtifacts'
 import { useArtifactActions } from '@/composables/chat/useArtifactActions'
 import { useChatSidebarPanels } from '@/composables/chat/useChatSidebarPanels'
 import { usePanelResize } from '@/composables/usePanelResize'
+import {
+  chatSidePanelPlacement,
+  chatSidePanelReserve,
+} from '@/composables/chat/chatColumnLayout'
 import { useVoiceInput } from '@/composables/chat/useVoiceInput'
 import { useDocumentEvent } from '@/composables/useDocumentEvent'
 import { hasOpenDialogLayer } from '@/composables/useDialogA11y'
@@ -1141,9 +1306,13 @@ import {
   STOPPED_STREAM_TASK_ID,
   isCurrentSessionPayload as payloadIsCurrentSession,
 } from '@/utils/chat/streamEvents'
-import { copyTextWithFallback, shareCopyImageSupported } from '@/utils/browser'
+import { copyTextWithFallback, downloadText, shareCopyImageSupported } from '@/utils/browser'
 import { waitingSerialHint } from '@/utils/chat/waitingHint'
 import { localSessionResetDetail, LOCAL_SESSION_RESET_EVENT } from '@/utils/sessionSync'
+import {
+  CHAT_WORKBENCH_OPEN_EVENT,
+  type ChatWorkbenchOpenDetail,
+} from '@/composables/chat/chatWorkbenchEntry'
 import { useCopyFeedback } from '@/composables/chat/useCopyFeedback'
 import { recordSessionNavigationDiag } from '@/utils/chat/sessionNavigationDiag'
 import {
@@ -1156,9 +1325,10 @@ import {
   hasSendableModelInputImageAttachment,
   isSendableAttachment,
 } from '@/utils/chat/attachments'
-import { isShareableChatMessage } from '@/utils/chat/messageIdentity'
+import { chatMessageKey, isShareableChatMessage } from '@/utils/chat/messageIdentity'
 import { agentIdFromSessionKey } from '@/utils/chat/sessionKeys'
 import { shouldDisableLandingSuggestions } from '@/utils/chat/landingSuggestions'
+import { errorCardNeedsReadingDock } from '@/utils/chat/errorCardClearance'
 import { isLastTurnSuccessful, resolveLastTurnStartTs } from '@/utils/chat/lastTurnStart'
 import { subagentPanelEntries } from '@/utils/chat/subagent'
 import { handoffPlanQuestionnaireWheel } from '@/utils/chat/planQuestionnaireWheel'
@@ -1273,6 +1443,22 @@ let releaseOptionalRpcAdmission: (() => void) | null =
 let optionalRpcAdmissionGeneration = 0
 const appStore = useAppStore()
 const workbenchStore = useWorkbenchStore()
+const shellStore = useShellLayoutStore()
+// 停靠区高度保护用**外壳视口**（不是聊天列宽）：1024 视口下左侧栏 260 时
+// 聊天列只有 764，但内容最小高仍按桌面 480 判定，不能被误判成手机档。
+const shellViewportWidth = ref(typeof window === 'undefined' ? 0 : window.innerWidth)
+const shellViewportHeight = ref(typeof window === 'undefined' ? 0 : window.innerHeight)
+function syncShellViewport() {
+  if (typeof window === 'undefined') return
+  shellViewportWidth.value = window.innerWidth
+  shellViewportHeight.value = window.innerHeight
+}
+const dockTopbarHeight = computed(() => {
+  const width = shellViewportWidth.value
+  if (width <= 768) return shellTopbarHeight(shellTopbarTier(width))
+  const leftTrack = !appStore.sidebarOpen ? 0 : appStore.sidebarIconRail ? 64 : 260
+  return shellTopbarHeight(shellTopbarTier(Math.max(0, width - leftTrack)))
+})
 const artifactImageLightbox = useArtifactImageLightbox()
 const platform = usePlatform()
 // 对话页字号：只作用于本视图根节点（`.chat`），页内 rem 字号随之按比例级联。
@@ -1369,6 +1555,14 @@ let composerScrollIntentTimer: number | null = null
 // transcript and collapses to a single line while scrolling up.
 const { enabled: composerFxEnabled } = useComposerFloatingPreference()
 
+/* 错误卡阅读态：展开技术细节后的错误卡可能比「composer 上方阅读区」还高，
+   仅靠 padding-bottom 无法让它完整露出。这里在错误卡是最后一条且贴近
+   live edge 时，把浮动 composer 收敛为单行输入条；仍放不下时再隐去
+   LineDock / 用量条等非必要状态条（见 chat-view.css 的 minimal 规则）。 */
+const errorCardReading = ref(false)
+const errorCardReadingMinimal = ref(false)
+const errorCardReadingSuppressed = ref(false)
+
 /* ── State ─────────────────────────────────────────────────────────── */
 
 
@@ -1383,10 +1577,15 @@ function clearPendingComposerScrollIntent() {
 function resetComposerRetraction() {
   clearPendingComposerScrollIntent()
   composerCollapsed.value = composerRetraction.reset()
+  errorCardReading.value = false
+  errorCardReadingMinimal.value = false
+  errorCardReadingSuppressed.value = false
 }
 
 function expandComposer() {
   clearPendingComposerScrollIntent()
+  errorCardReading.value = false
+  errorCardReadingMinimal.value = false
   composerCollapsed.value = composerRetraction.expand(threadRef.value?.scrollTop ?? null)
 }
 
@@ -1643,6 +1842,10 @@ const {
   appendInterruptFrame,
   ensureInterruptBubble,
 } = chatStream
+// ── 本轮小结：发送 → 首字 / 首个工具 / done 的真实时间轴 ──
+// 与上面「首 token」条不同：这里从事件流取 thinking/text_delta 的**第一帧**，
+// 并同时记录工具次数与 usage 帧的真实 token/计价；取不到就保持 null。
+const turnMetricsRecorder = createTurnMetricsRecorder()
 // ── 首 token（客户端实测：发送 → 首个可见输出；含网关排队/编排开销）──
 const ttftStartMs = ref(0)
 const lastTtftMs = ref<number | null>(null)
@@ -1813,6 +2016,17 @@ function applyHandoffNotice(fileName: string): void {
   appendComposerText(t('chat.handoff.insertText', { file: `handoff/${file}` }))
 }
 
+/**
+ * 对话式剪辑的「引用这一段」：只把段的时间码写回输入框，发送仍由人决定。
+ * 这不是自动执行 —— 用户随后补一句「把这段再收紧/换素材」，下一轮才真正重渲。
+ */
+function handleMediaEditReference(text: string): void {
+  const value = String(text || '').trim()
+  if (!value) return
+  appendComposerText(value)
+  focusComposer()
+}
+
 function openHandoffInEditor(fullPath: string): void {
   const path = String(fullPath || '').trim()
   if (!path) return
@@ -1887,10 +2101,32 @@ async function requestManualCompact() {
     await rpc.call<{ compacted?: boolean; mode?: string }>('context.compact', {
       sessionKey: sessionKey.value,
     })
-  } catch {
+  } catch (e) {
     chatCompaction.setCompactInFlight(false)
+    // 用户点了“压缩上下文”就必须知道没成功：否则按钮闪一下就恢复，像什么都没发生。
+    pushToast(
+      `上下文压缩失败：${e instanceof Error ? e.message : String(e)}。请稍后重试；当前对话未受影响。`,
+      { tone: 'danger' },
+    )
   } finally {
     compactInFlight.value = false
+  }
+}
+
+/** `context.rollback`：回滚到最近一次预压缩快照（`/compact undo`）。 */
+async function requestContextRollback() {
+  if (!sessionKey.value) return
+  try {
+    const res = await rpc.call<{ ok?: boolean; restored?: boolean; error?: string }>('context.rollback', {
+      sessionKey: sessionKey.value,
+    })
+    if (res?.error) {
+      pushToast(`上下文回滚失败：${res.error}`, { tone: 'danger' })
+      return
+    }
+    pushToast('已回滚到最近一次预压缩快照，请重新加载对话查看结果。', { tone: 'ok' })
+  } catch (e) {
+    pushToast(`上下文回滚失败：${e instanceof Error ? e.message : String(e)}`, { tone: 'danger' })
   }
 }
 
@@ -2127,6 +2363,20 @@ const chatRenderedMessages = useChatRenderedMessages({
   isSubagentCompletionMessage,
 })
 const { renderedMessages, routerDecisionCells } = chatRenderedMessages
+
+/**
+ * 「本轮小结」只挂在最后一条 assistant 上；若它之后还有用户/错误/系统行，
+ * 说明这一轮尚未收口或已经失败，不把上一轮的旧小结留在屏上。
+ */
+const lastAssistantIndex = computed(() => {
+  const list = forkTransition.value?.previewMessages || renderedMessages.value
+  for (let i = list.length - 1; i >= 0; i -= 1) {
+    const displayRole = list[i]?.displayRole
+    if (displayRole === 'assistant') return i
+    if (displayRole === 'user' || displayRole === 'error' || displayRole === 'system') return -1
+  }
+  return -1
+})
 
 /**
  * Pre-decision router-strip placeholder. It holds the strip's slot for the short
@@ -2766,13 +3016,17 @@ const {
  *   我的产物 / 工作区文件 → 打开右侧栏对应标签；
  *   技能 / 插件 → 进入对应管理页，可真实启停。
  */
-const sidebarFocus = ref<{ tab: 'tasks' | 'subagents' | 'artifacts' | 'changes' | 'tree'; seq: number }>({
-  tab: 'tasks',
+type ChatSidebarTab = 'context' | 'files' | 'changes' | 'evidence' | 'subagents' | 'artifacts'
+
+const sidebarFocus = ref<{ tab: ChatSidebarTab; seq: number }>({
+  tab: 'context',
   seq: 0,
 })
 const sidebarSubagentFocus = ref('')
 
-function focusSidebarTab(tab: 'tasks' | 'subagents' | 'artifacts' | 'changes' | 'tree') {
+function focusSidebarTab(tab: ChatSidebarTab) {
+  // 同一右槽单面板：先收起工作台，再打开检查器，避免两列同时存在。
+  if (workbenchStore.expanded) workbenchStore.setExpanded(false)
   sidebarFocus.value = { tab, seq: sidebarFocus.value.seq + 1 }
   rightSidebarOpen.value = true
 }
@@ -2988,6 +3242,7 @@ const chatSend = useChatSend({
   activeStreamSessionKey,
   autoScroll,
   stream: chatStream,
+  onTurnStarted: () => turnMetricsRecorder.begin(),
   canStop: () => canStop.value,
   normalizeElevatedMode,
   adoptResponseSession: async (key, ownerRequestId) => {
@@ -3366,6 +3621,30 @@ function handlePlanQuestionnaireWheel(event: WheelEvent) {
   handoffPlanQuestionnaireWheel(event, threadRef.value)
 }
 
+// A1-4：自适应预算用量快照（`session.event.status` kind=budget.update）。
+// 只做观测展示；终止动作由错误卡上的「继续执行 / 重试」承担。
+interface LiveTurnBudget {
+  steps_used: number
+  steps_limit: number
+  tool_calls_used: number
+  tool_calls_limit: number
+  tokens_used: number
+  tokens_limit: number
+  remaining_steps: number
+  remaining_tokens: number
+  expansions: number
+  max_expansions: number
+  tier?: string
+}
+const liveTurnBudget = ref<LiveTurnBudget | null>(null)
+const liveTurnBudgetNearLimit = computed(() => {
+  const budget = liveTurnBudget.value
+  if (!budget) return false
+  const stepRatio = budget.steps_limit > 0 ? budget.steps_used / budget.steps_limit : 0
+  const tokenRatio = budget.tokens_limit > 0 ? budget.tokens_used / budget.tokens_limit : 0
+  return stepRatio >= 0.8 || tokenRatio >= 0.8
+})
+
 const rpcEventHandlers = useChatRpcEventHandlers({
   sessionKey,
   currentEpoch,
@@ -3406,6 +3685,15 @@ const rpcEventHandlers = useChatRpcEventHandlers({
     handleSessionConnectionState(state, !isDraftRoute()),
   loadCurrentSessionUsage,
   refreshRunModePreference: refreshPostBootstrapMetadata,
+  applyBudgetUpdate: payload => {
+    liveTurnBudget.value = payload as unknown as LiveTurnBudget
+  },
+  turnMetrics: {
+    noteFirstOutput: () => turnMetricsRecorder.noteFirstOutput(),
+    noteToolUse: toolId => turnMetricsRecorder.noteToolUse(toolId),
+    noteUsage: sample => turnMetricsRecorder.noteUsage(sample),
+    finish: message => turnMetricsRecorder.finish(message),
+  },
 })
 bindActiveStreamTask = rpcEventHandlers.bindActiveStreamTask
 restoreLiveTurnSnapshot = rpcEventHandlers.restoreLiveTurnSnapshot
@@ -3413,6 +3701,7 @@ const {
   streamThinkingText,
   streamThinkingElapsedText,
   attachTurnReasoning,
+  attachTurnMetrics,
 } = rpcEventHandlers
 
 // live-turn shadow parity: in DEV/SHADOW, re-check the fold against the legacy
@@ -3700,7 +3989,12 @@ const metaRuns = useMetaRuns({
 
 // History syncs replace the messages array; rows carry reasoning text but
 // not the measured thinking duration — re-attach this session's records.
-watch(messages, () => attachTurnReasoning())
+watch(messages, () => {
+  attachTurnReasoning()
+  // 历史同步会把 messages 换成服务端行；本轮小结的计时只在本进程可测，
+  // 按回答文本重新绑定，避免「刚测到就跳成 —」。
+  attachTurnMetrics()
+})
 
 // ── P2·E 编排状态：ChatComposer 四按钮收集 → ChatView 提交 orchestrate.run ──
 // 初值取本地持久化的上次选择（形态/蜂群/子智能体/团队/能力），
@@ -4150,6 +4444,12 @@ let chatViewDisposed = false
 let composerDockResizeObserver: ResizeObserver | null = null
 let composerDockPinFrame: number | null = null
 let lastComposerDockHeight = -1
+let expandedComposerDockHeight = 0
+let errorCardResizeObserver: ResizeObserver | null = null
+let observedErrorCard: HTMLElement | null = null
+let errorCardMeasureFrame: number | null = null
+let lastErrorCardId = ''
+const ERROR_CARD_NEAR_BOTTOM_PX = 160
 
 /* ── Computed ──────────────────────────────────────────────────────── */
 
@@ -4166,6 +4466,163 @@ const isNewChatLanding = computed(() => {
 })
 
 watch(isNewChatLanding, resetComposerRetraction, { flush: 'sync' })
+
+/* ── 错误卡阅读态 ─────────────────────────────────────────────────────
+   目标：错误卡（尤其是展开技术细节后的长卡）必须完整落在浮动 composer
+   上方，而不是被 composer 盖住下半截。做法不是再加大 padding（padding
+   只能把卡片底边推过 composer 顶边，推不出卡片自身高度），而是：
+   1) 错误卡是最后一条且读者贴近 live edge 时，把 composer 收起为单行；
+   2) 收起后仍容不下卡片高度，再隐去 LineDock / 用量条 / 回到最新按钮；
+   3) thread 的底部预留始终跟随 dock 的实测高度（--composer-dock-h）。
+   用户点输入框/主动展开时解除阅读态，避免“想打字却被强制收起”。 */
+const composerCollapsedForUi = computed(() => (
+  (composerCollapsed.value || errorCardReading.value)
+  && composerFxEnabled.value
+  && !isNewChatLanding.value
+))
+
+function onComposerUserExpand() {
+  // 只有「阅读态正在接管 composer」时才需要抑制：用户在阅读态里主动展开
+  // 输入框，说明他要打字而不是继续读卡。普通发送前点输入框不应把抑制标志
+  // 一直挂住，否则失败卡刚出现时会被它挡住阅读态。
+  if (errorCardReading.value) errorCardReadingSuppressed.value = true
+  expandComposer()
+}
+
+function clearErrorCardReading() {
+  errorCardReading.value = false
+  errorCardReadingMinimal.value = false
+}
+
+function observeErrorCard() {
+  const cards = threadRef.value?.querySelectorAll<HTMLElement>('.msg-error-card')
+  const card = cards && cards.length > 0 ? cards[cards.length - 1] : null
+  if (card === observedErrorCard) return
+  errorCardResizeObserver?.disconnect()
+  errorCardResizeObserver = null
+  observedErrorCard = card
+  if (card && typeof ResizeObserver !== 'undefined') {
+    // 展开/收起 <details> 只改卡片高度，不触发消息数组变化；用卡片自身的
+    // ResizeObserver 保证阅读态跟着长高/变矮。
+    errorCardResizeObserver = new ResizeObserver(() => scheduleErrorCardMeasure())
+    errorCardResizeObserver.observe(card)
+  }
+}
+
+function measureErrorCardReading() {
+  const thread = threadRef.value
+  const dock = composerRef.value?.composerElement()?.parentElement ?? null
+
+  if (!composerFxEnabled.value || isNewChatLanding.value) {
+    errorCardReadingSuppressed.value = false
+    clearErrorCardReading()
+    return
+  }
+  if (
+    errorCardReadingSuppressed.value
+    || !thread
+    || !dock
+    || slashOpen.value
+    || !(composerRef.value?.canCollapse() ?? true)
+  ) {
+    clearErrorCardReading()
+    return
+  }
+
+  const threadRect = thread.getBoundingClientRect()
+  // 失败消息后面可能还跟着一条用户气泡（发送侧顺序），所以不能假设错误卡
+  // 是「最后一条 rendered message」。取当前滚进视口的最下面一张错误卡：
+  // 读者正在看哪张卡，就为哪张卡让出空间。
+  const cards = [...thread.querySelectorAll<HTMLElement>('.msg-error-card')]
+  const visibleCards = cards.filter(candidate => {
+    const rect = candidate.getBoundingClientRect()
+    return rect.bottom > threadRect.top + 1 && rect.top < threadRect.bottom - 1
+  })
+  const card = visibleCards[visibleCards.length - 1] ?? null
+  if (!card) {
+    clearErrorCardReading()
+    return
+  }
+
+  const cardRect = card.getBoundingClientRect()
+  const cardHeight = cardRect.height
+  const threadHeight = thread.clientHeight
+  const currentDockHeight = dock.getBoundingClientRect().height
+  // 一旦进入阅读态，dock 本身会变矮；用展开态的缓存高度做判定，避免
+  // 「收起→容得下→展开→又容不下」的振荡。
+  const expandedDockHeight = expandedComposerDockHeight || currentDockHeight
+  // 展开态 composer 的顶边会落在哪里：卡片底边越过它，就说明卡片正被
+  // composer 盖住（或即将被盖住）。
+  const expandedDockTop = threadRect.bottom - expandedDockHeight
+  if (cardRect.bottom <= expandedDockTop + 1) {
+    clearErrorCardReading()
+    return
+  }
+  if (!errorCardNeedsReadingDock({
+    threadViewportHeight: threadHeight,
+    dockHeight: expandedDockHeight,
+    cardHeight,
+  })) {
+    clearErrorCardReading()
+    return
+  }
+
+  errorCardReading.value = true
+  if (errorCardReadingMinimal.value) return
+  // 第一次判定时 composer 尚未收起：先只收起，等 ResizeObserver 报告
+  // 收起后的实际高度，再决定是否还需要隐藏非必要状态条。
+  if (currentDockHeight < expandedDockHeight - 1) {
+    errorCardReadingMinimal.value = errorCardNeedsReadingDock({
+      threadViewportHeight: threadHeight,
+      dockHeight: currentDockHeight,
+      cardHeight,
+    })
+  }
+}
+
+function scheduleErrorCardMeasure() {
+  if (errorCardMeasureFrame !== null) return
+  if (typeof window.requestAnimationFrame !== 'function') {
+    measureErrorCardReading()
+    return
+  }
+  errorCardMeasureFrame = window.requestAnimationFrame(() => {
+    errorCardMeasureFrame = null
+    measureErrorCardReading()
+  })
+}
+
+function onErrorCardViewportResize() {
+  // 视口变化后「展开态高度」缓存失效：先退出阅读态，让 dock 重新展开并由
+  // ResizeObserver 测量新高度，再决定是否重新收起。
+  expandedComposerDockHeight = 0
+  errorCardReadingSuppressed.value = false
+  clearErrorCardReading()
+  scheduleErrorCardMeasure()
+}
+
+watch(renderedMessages, () => {
+  // 失败消息后面可能还跟着用户气泡，所以按「最新一张错误卡」而不是
+  // 「最后一条消息」来判断是否是新一次失败。
+  let latestErrorId = ''
+  for (let i = renderedMessages.value.length - 1; i >= 0; i--) {
+    if (renderedMessages.value[i].displayRole === 'error') {
+      latestErrorId = renderedMessages.value[i].id ?? ''
+      break
+    }
+  }
+  if (latestErrorId && latestErrorId !== lastErrorCardId) {
+    // 新一次失败重新接管阅读态，不继承上一次用户主动展开的抑制。
+    lastErrorCardId = latestErrorId
+    errorCardReadingSuppressed.value = false
+  } else if (!latestErrorId) {
+    lastErrorCardId = ''
+  }
+  void nextTick(() => {
+    observeErrorCard()
+    measureErrorCardReading()
+  })
+}, { flush: 'post' })
 
 /**
  * 本回合文件改动汇总的时间窗左界：最近一条助手消息之前的用户消息时间戳。
@@ -4202,8 +4659,6 @@ watch(showTurnSuggestions, async (visible) => {
   await nextTick()
   scrollToBottom()
 })
-
-const turnChangeSummaryRef = ref<{ requestRevert: () => void } | null>(null)
 
 /* ── 指挥台（CommandDeck）：工作相位 + 下一步动作 ──────────────────────
    相位只由**已有**信号推导（是否有活动会话 / 在跑的工具任务组 / 待确认事项），
@@ -4505,6 +4960,8 @@ const {
   beginPlanRevision,
   cancelPlanRevision,
   cancelActivePlanRun,
+  resumePlanRun,
+  rollbackPlanRun,
   focusComposerAfterPlanRun,
   onComposerStop,
   setCollaborationMode,
@@ -4566,6 +5023,76 @@ const { exportMarkdown } = chatMarkdownExport
 
 const shareableMessageCount = computed(() => renderedMessages.value.filter(isShareableChatMessage).length)
 const selectedShareCount = computed(() => selectedShareMessageIds.value.size)
+const selectedShareMessages = computed(() =>
+  renderedMessages.value.filter((message, index) =>
+    isShareableChatMessage(message) && selectedShareMessageIds.value.has(chatMessageKey(message, index)),
+  ),
+)
+
+/** 引用一条消息：把摘录作为 Markdown 引用块追加进输入框，发送权仍归用户。 */
+function quoteMessage(message: ChatRenderedMessage) {
+  const text = (message.text || '').trim()
+  if (!text) return
+  const excerpt = text.length > 1200 ? `${text.slice(0, 1200)}…` : text
+  const quoted = excerpt.split('\n').map(line => `> ${line}`).join('\n')
+  prefillComposerFromTurnSuggestion(`${quoted}\n\n`)
+}
+
+/** 批量复制：逐条保留角色与时间，正文按原样拼接。 */
+async function copySelectedMessages() {
+  const messages = selectedShareMessages.value
+  if (!messages.length) return
+  const body = messages
+    .map(message => {
+      const role = message.roleLabel || message.displayRole || message.role
+      const stamp = message.timeStr ? ` · ${message.timeStr}` : ''
+      return `${role}${stamp}\n${message.text || ''}`.trim()
+    })
+    .join('\n\n')
+  try {
+    await copyTextWithFallback(body)
+    pushToast(t('chat.copied'), { tone: 'ok' })
+  } catch {
+    pushToast(t('chat.toast.copyFailed'), { tone: 'danger' })
+  }
+}
+
+/** 批量导出：复用会话 Markdown 构建器，只把选中的消息写进文件。 */
+function exportSelectedMessages() {
+  const messages = selectedShareMessages.value
+  if (!messages.length) return
+  const markdown = buildChatMarkdown({
+    title: currentChatTitle.value,
+    exportedAt: new Date().toISOString(),
+    messages,
+    aiGeneratedLabel: aiGeneratedLabel.value,
+  })
+  downloadText(
+    `Marguerite-chat-selected-${new Date().toISOString().slice(0, 10)}.md`,
+    'text/markdown;charset=utf-8',
+    markdown,
+  )
+}
+
+/** 批量重跑：以选中的最后一条助手消息为锚，走既有 regenerate 路径。 */
+function rerunSelectedTurn() {
+  const anchor = [...selectedShareMessages.value]
+    .reverse()
+    .find(message => message.displayRole === 'assistant')
+  if (!anchor) {
+    pushToast(t('chat.shareSelectAssistant'), { tone: 'info' })
+    return
+  }
+  endShareMode()
+  regenerateMessage(anchor)
+}
+
+function copyLastAssistantReply() {
+  const last = [...renderedMessages.value]
+    .reverse()
+    .find(message => message.displayRole === 'assistant' && !message.stopNotice)
+  if (last) void copyMessage(last)
+}
 
 /* ── Helpers ───────────────────────────────────────────────────────── */
 
@@ -4593,12 +5120,19 @@ function openAuthSettings() {
   router.push('/settings/provider').catch(() => {})
 }
 
-function retryAuthFailure() {
+async function retryAuthFailure() {
+  // 发送侧幂等：优先复用失败轮次的 clientRequestId / clientMessageId，由网关
+  // 幂等键阻断第二条用户消息落库（不再用「把文本塞回输入框再发一次」的方式）。
+  const outcome = await chatSend.retryLastSend()
+  if (outcome !== 'not_sent') return
+  // 没有可复用的实时请求（例如刷新后）：不静默重发，避免制造重复历史；
+  // 明确把原文放回输入框并告知用户「再发会新增一条记录」。
   const lastUser = [...messages.value].reverse().find((m) => m.role === 'user')
   const text = (lastUser?.text ?? '').trim()
   if (!text) return
   inputText.value = text
-  void onComposerSend()
+  autoResizeTextarea()
+  pushToast(t('chat.errorCard.retryNeedsManualResend'), { tone: 'warn', duration: 7000 })
 }
 
 /**
@@ -4658,6 +5192,16 @@ const {
   readAuthToken,
 })
 
+/* 命令面板的会话内动作：只有 ChatView 挂载时才注册，离开聊天路由即注销，
+   避免面板里出现「点了没反应」的死命令。 */
+registerChatCommands({
+  'focus-composer': focusComposer,
+  'jump-latest': () => jumpToLatest(),
+  'select-messages': startShareMode,
+  'export-markdown': exportMarkdown,
+  'copy-last-reply': copyLastAssistantReply,
+})
+
 // ── 右侧侧栏面板（计量条 / 文件更改 / 任务轴 / 产物追踪，分治迁出）──
 // 依赖产物索引与打开动作，装配在两者就绪之后；模板引用名与迁移前一致。
 const sidebarPanels = useChatSidebarPanels({
@@ -4665,8 +5209,6 @@ const sidebarPanels = useChatSidebarPanels({
   sessionKey,
   messages,
   streamToolCalls: chatStream.streamToolCalls,
-  // 右侧「运行」面板要能看见"思考及内容"，不能只有一行 "Thinking…" 计时
-  thinking: chatStream.thinkingContent,
   sessionArtifacts,
   loadSessionArtifacts,
   isStreaming,
@@ -4679,6 +5221,9 @@ const {
   fileChangesVisible,
   rightSidebarOpen,
   sidebarTasks,
+  sidebarExecutions,
+  taskAxisRunStatus,
+  taskAxisUnavailable,
   sidebarChanges,
   onSidebarOpenArtifact,
   onSidebarOpenArtifactSystem,
@@ -4690,14 +5235,135 @@ const {
   liveKeys,
 } = sidebarPanels
 const sidebarSubagents = computed(() => subagentPanelEntries(renderedMessages.value))
-// 右侧面板打开时，会话列向左让位（而不是被浮层盖住）：宽度与 RightSidebar
-// 共享同一份 usePanelResize 状态；拖动分割线时会话列同步收缩。
-// 让位宽度 = 面板宽度 + 工作台占位（面板右缘贴在工作台左侧）。
+// 右侧面板打开时，会话列是否向左让位。
+//
+// 判据刻意**不看视口断点**：`.content--chat` 的宽度已经扣掉了 docked 侧栏与
+// 工作台占位，而面板宽度又是用户可拖的（280..55vw）。所以这里实测容器宽度，
+// 与面板当前宽度一起交给 `chatSidePanelPlacement`：扣掉面板后仍有 ≥560px 才
+// 并排（`--right-panel-w` = 面板宽）；否则聊天列保住整宽，面板改覆盖式抽屉
+// （`--right-panel-w` = 0，RightSidebar 自身仍是 fixed 浮层）。
+// 1024×768 + 文件树面板实测只剩 ~430px，正是这条规则要拦下的挤压。
 const { width: rightPanelWidth, resizing: rightPanelResizing } = usePanelResize()
+const chatRootRef = ref<HTMLElement | null>(null)
+const chatFrameWidth = ref(0)
+let chatFrameObserver: ResizeObserver | null = null
+
+function measureChatFrameWidth() {
+  const root = chatRootRef.value
+  const parent = root?.parentElement
+  if (!root || !parent) return
+  const style = getComputedStyle(parent)
+  const inner = parent.clientWidth
+    - (Number.parseFloat(style.paddingLeft) || 0)
+    - (Number.parseFloat(style.paddingRight) || 0)
+  chatFrameWidth.value = Math.max(0, inner)
+}
+
+const rightPanelPlacement = computed(() => chatSidePanelPlacement(
+  chatFrameWidth.value,
+  rightPanelWidth.value,
+))
+const rightPanelReserve = computed(() => (
+  rightSidebarOpen.value
+    ? chatSidePanelReserve(chatFrameWidth.value, rightPanelWidth.value)
+    : 0
+))
+
+/** 检查器头部的「工作台」入口：有可打开的产物或已有工作台项才可用。 */
+const inspectorWorkbenchAvailable = computed(() => (
+  workbenchEnabled.value
+  && (workbenchStore.activeItem !== null || sessionArtifacts.value.length > 0)
+))
+const workbenchActive = computed(() =>
+  workbenchStore.expanded && workbenchStore.activeItem !== null)
+
+/** 检查器 → 宽工作台升级：同一右槽，先打开首个产物，再切换面板类型。 */
+function openInspectorWorkbench() {
+  if (!inspectorWorkbenchAvailable.value) return
+  if (!workbenchStore.activeItem) {
+    const artifact = sessionArtifacts.value[0]
+    if (!artifact) return
+    const opened = workbenchStore.openItem(createArtifactPreviewWorkbenchItem({
+      artifact,
+      navigationArtifacts: sessionArtifacts.value,
+      nativeHtml: false,
+      sessionKey: sessionKey.value,
+    }))
+    if (!opened) return
+  } else if (!workbenchStore.expanded) {
+    workbenchStore.setExpanded(true)
+  }
+  shellStore.upgradeToWorkbench()
+}
+
+// 同一右槽单面板：工作台一打开，检查器让位；工作台关闭后回落到原标签/宽度。
+// 只有「检查器原本打开」时才升级，避免从其他入口打开工作台后凭空弹出检查器。
+watch(
+  workbenchActive,
+  (open) => {
+    if (open) {
+      if (shellStore.rightOpen && shellStore.rightPanel === 'inspector') {
+        shellStore.upgradeToWorkbench()
+      }
+      return
+    }
+    if (shellStore.rightOpen && shellStore.rightPanel === 'workbench') {
+      shellStore.collapseWorkbench()
+    }
+  },
+)
+const chatDockPlan = computed(() => shellDockPlan({
+  containerWidth: shellViewportWidth.value,
+  containerHeight: shellViewportHeight.value,
+  topbarHeight: dockTopbarHeight.value,
+  mode: shellStore.dockMode,
+}))
+const chatDockHeight = computed(() => chatDockPlan.value.height)
+
+/* 上拉面板的快捷键提示/ARIA 跟随用户改键，不写死 Ctrl+Shift+J。
+   打开/关闭都只改 store；焦点归还统一回到底栏可见入口（若入口不存在，
+   例如路由切换中，则保持当前焦点不动）。 */
+const shortcutsStore = useShortcutsStore()
+const shellMac = isMacPlatform()
+const bottomSheetBinding = computed(() => shortcutsStore.effectiveBinding('toggle-bottom-panel'))
+const bottomSheetShortcutHint = computed(() => formatBinding(bottomSheetBinding.value, shellMac))
+const bottomSheetAriaShortcut = computed(() => bindingToAriaKeyshortcuts(bottomSheetBinding.value, shellMac))
+
+function openBottomSheetFromDock() {
+  shellStore.openBottomSheet()
+}
+
+function closeBottomSheetFromSheet() {
+  shellStore.closeBottomSheet()
+  // 两级延后：nextTick 让 v-if 移除与 inert 解除完成，setTimeout(0) 再避开
+  // 浏览器对“被移除的关闭按钮”做的默认 focus 重置。
+  void nextTick(() => {
+    window.setTimeout(() => {
+      document.querySelector<HTMLElement>('[data-testid="dock-pullup"]')?.focus()
+    }, 0)
+  })
+}
 const chatRootStyle = computed(() => ({
   fontSize: chatFontPx.value,
-  '--right-panel-w': rightSidebarOpen.value ? `${rightPanelWidth.value}px` : '0px',
+  '--right-panel-w': `${rightPanelReserve.value}px`,
+  // 悬浮输入框是 absolute bottom:0；有底栏时把它抬起，避免盖住停靠区头部。
+  '--chat-dock-h': `${chatDockHeight.value}px`,
 }) as Record<string, string>)
+onMounted(() => {
+  measureChatFrameWidth()
+  syncShellViewport()
+  window.addEventListener('resize', syncShellViewport)
+  if (typeof ResizeObserver === 'undefined') return
+  const parent = chatRootRef.value?.parentElement
+  if (!parent) return
+  chatFrameObserver = new ResizeObserver(measureChatFrameWidth)
+  chatFrameObserver.observe(parent)
+})
+onUnmounted(() => {
+  chatFrameObserver?.disconnect()
+  chatFrameObserver = null
+  window.removeEventListener('resize', syncShellViewport)
+})
 // 晚绑回填：RPC 订阅接线先持占位，此处立即接管真实处理器。
 onArtifactUpdated = sidebarPanels.onArtifactUpdated
 // 双轨打开（系统程序优先，缺实现时由侧栏面板回退 Gateway 启动器/应用内预览）
@@ -4792,6 +5458,7 @@ function onThreadScroll() {
   if (!el) return
   const gap = el.scrollHeight - el.scrollTop - el.clientHeight
   historyNavigationScrollLock.updateFromScroll(gap)
+  if (gap > ERROR_CARD_NEAR_BOTTOM_PX) errorCardReadingSuppressed.value = false
   if (isNewChatLanding.value || !composerFxEnabled.value) {
     resetComposerRetraction()
     return
@@ -4805,6 +5472,7 @@ function onThreadScroll() {
     navigationLocked: historyNavigationScrollLock.locked,
   })
   if (composerCollapsed.value !== wasCollapsed) clearPendingComposerScrollIntent()
+  scheduleErrorCardMeasure()
 }
 
 function onThreadWheel(event: WheelEvent) {
@@ -4844,6 +5512,7 @@ function syncComposerRetractionFromThread() {
     canCollapse: !slashOpen.value && (composerRef.value?.canCollapse() ?? true),
     navigationLocked: false,
   })
+  scheduleErrorCardMeasure()
 }
 
 function onHistoryNavigate() {
@@ -5011,6 +5680,35 @@ onMounted(async () => {
   window.addEventListener(LOCAL_SESSION_RESET_EVENT, onLocalSessionReset)
   unsubs.push(() => window.removeEventListener(LOCAL_SESSION_RESET_EVENT, onLocalSessionReset))
 
+  // ≤820px 右侧浮条隐藏后，顶栏溢出菜单与 composer「更多」都经这个事件打开
+  // 右侧工作台；落点仍是 focusSidebarTab（打开面板 + 切到文件树），不分叉。
+  const onChatWorkbenchOpen = (event: Event) => {
+    const tab = (event as CustomEvent<ChatWorkbenchOpenDetail>).detail?.tab
+    if (
+      tab === 'context'
+      || tab === 'files'
+      || tab === 'changes'
+      || tab === 'evidence'
+      || tab === 'subagents'
+      || tab === 'artifacts'
+    ) {
+      focusSidebarTab(tab)
+      return
+    }
+    // 旧事件值（tree / tasks）→ 新主标签，避免旧入口打开空白面板。
+    if (tab === 'tree') {
+      focusSidebarTab('files')
+      return
+    }
+    if (tab === 'tasks') {
+      focusSidebarTab('evidence')
+      return
+    }
+    focusSidebarTab('files')
+  }
+  window.addEventListener(CHAT_WORKBENCH_OPEN_EVENT, onChatWorkbenchOpen)
+  unsubs.push(() => window.removeEventListener(CHAT_WORKBENCH_OPEN_EVENT, onChatWorkbenchOpen))
+
   // Register event handlers before sessions.messages.subscribe can replay
   // buffered events, then start the two critical phases before any optional
   // config, usage, slash-command, or project-list RPC can enter the Gateway's
@@ -5133,9 +5831,16 @@ onMounted(async () => {
   if (composerDock && typeof ResizeObserver !== 'undefined') {
     const publishComposerDockHeight = () => {
       const height = Math.ceil(composerDock.getBoundingClientRect().height)
-      if (height === lastComposerDockHeight) return
+      // 阅读态会把 dock 收起；这里只在「自然展开态」缓存高度，供
+      // measureErrorCardReading 判断展开态是否本来就放得下错误卡。
+      if (!composerCollapsedForUi.value && height > 0) expandedComposerDockHeight = height
+      if (height === lastComposerDockHeight) {
+        scheduleErrorCardMeasure()
+        return
+      }
       lastComposerDockHeight = height
       threadRef.value?.style.setProperty('--composer-dock-h', `${height}px`)
+      scheduleErrorCardMeasure()
       if (autoScroll.value && composerDockPinFrame === null) {
         composerDockPinFrame = requestAnimationFrame(() => {
           composerDockPinFrame = null
@@ -5148,6 +5853,9 @@ onMounted(async () => {
     composerDockResizeObserver.observe(composerDock)
     publishComposerDockHeight()
   }
+  observeErrorCard()
+  measureErrorCardReading()
+  window.addEventListener('resize', onErrorCardViewportResize)
 
   // Focus textarea on desktop
   if (isDesktopViewport.value) {
@@ -5204,6 +5912,8 @@ onMounted(async () => {
 onUnmounted(() => {
   chatViewActive = false
   chatViewDisposed = true
+  // 上拉面板是 per-view 的；路由离开时收起，避免下次进入聊天页凭空弹出。
+  shellStore.closeBottomSheet()
   forkTransitionLifetime.dispose()
   forkTransition.value = null
   durableRecoveryGeneration += 1
@@ -5238,6 +5948,16 @@ onUnmounted(() => {
     cancelAnimationFrame(composerDockPinFrame)
     composerDockPinFrame = null
   }
+  if (errorCardResizeObserver) {
+    errorCardResizeObserver.disconnect()
+    errorCardResizeObserver = null
+  }
+  observedErrorCard = null
+  if (errorCardMeasureFrame !== null) {
+    cancelAnimationFrame(errorCardMeasureFrame)
+    errorCardMeasureFrame = null
+  }
+  window.removeEventListener('resize', onErrorCardViewportResize)
   clearPendingComposerScrollIntent()
   threadRef.value?.style.removeProperty('--composer-dock-h')
   // Drop any live share-preview object URL so the blob can be reclaimed.
@@ -5413,13 +6133,21 @@ watch(
 <style scoped src="../styles/chat-view.css"></style>
 
 <style scoped>
-/* 右侧面板打开 → 会话列向左平滑收缩（面板是 fixed 浮层，用 margin 让它真正让位，
-   而不是被盖住）。宽度变量由 usePanelResize 提供；拖动分割线时关掉过渡，
-   否则会话列会「追」着指针慢半拍。
+/* 右侧面板打开且可用宽度足够（扣掉面板仍有 ≥560px）→ 会话列向左平滑收缩
+   （面板是 fixed 浮层，用 margin 让它真正让位，而不是被盖住）。宽度不够时
+   ChatView 把 `--right-panel-w` 置 0，面板改为覆盖式抽屉，聊天列保住整宽。
+   ⚠️ 这里**不再叠加** `--workbench-inset-right`：工作台 split 模式下它已经是
+   `.app-workspace` 的 flex 子项，`.content` 的宽度早已扣掉它；再乘一次会让
+   1440 下 chat 宽变 1px（2026-11-02 实测）。overlay 模式下该变量为 0。
+   拖动分割线时关掉过渡，否则会话列会「追」着指针慢半拍。
    用户开了「减少动态效果」→ 直接瞬移，不做收缩动画。 */
 .chat {
-  margin-right: calc(var(--right-panel-w, 0px) + var(--workbench-inset-right, 0px));
+  margin-right: var(--right-panel-w, 0px);
   transition: margin-right var(--dur-base, 200ms) var(--ease-standard);
+}
+/* 底栏展开/收起时，悬浮输入框随之上移，始终停在停靠区上方而不是压住它。 */
+.chat.chat--composer-floating .chat-composer-dock {
+  bottom: var(--chat-dock-h, 0px);
 }
 .chat--panel-resizing { transition: none; }
 @media (prefers-reduced-motion: reduce) {
@@ -5454,7 +6182,7 @@ watch(
 .aie-overlay {
   position: fixed;
   inset: 0;
-  z-index: 120;
+  z-index: var(--layer-modal);
   display: flex;
   align-items: center;
   justify-content: center;

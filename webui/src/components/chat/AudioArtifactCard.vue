@@ -123,7 +123,7 @@ const primaryActionLabel = computed(() =>
 .msg-audio-card__name {
   overflow: hidden;
   color: var(--text);
-  font-size: 0.9375rem;
+  font-size: var(--fs-md);
   font-weight: 500;
   line-height: 1.35;
   text-overflow: ellipsis;

@@ -7,11 +7,19 @@
       :class="[
         `is-${behavior}`,
         `mood-${mood}`,
-        { 'is-dragging': dragging, 'is-petted': petted, 'is-image': skin.kind === 'image', 'is-flipped': flipped },
+        {
+          'is-dragging': dragging,
+          'is-petted': petted,
+          'is-image': skin.kind === 'image',
+          'is-flipped': flipped,
+          'is-occluded': overlayOpen,
+          'is-parked': parked,
+        },
       ]"
       :style="petStyle"
       role="img"
       :aria-label="label"
+      :aria-hidden="overlayOpen || parked ? 'true' : undefined"
       @pointerdown="onPointerDown"
       @pointerup="onPointerUp"
       @pointercancel="onPointerUp"
@@ -42,6 +50,27 @@
         </div>
       </div>
 
+      <!-- 编排脉冲：只由真实 `session.event.progress` 帧聚合；无信号整块不渲染 -->
+      <button
+        v-if="pulseChip"
+        type="button"
+        class="pet-pulse"
+        :title="pulseChip"
+        @pointerdown.stop
+        @click.stop="toggleCapabilityCard"
+      >{{ pulseChip }}</button>
+
+      <!-- 能力卡：悬停 1.2s 或点击脉冲条展开；取不到的指标显示「—」 -->
+      <PetCapabilityCard
+        v-if="showCapabilityCard"
+        :layout="cardLayout"
+        :summary="pulseSummary"
+        :offset-top="cardSideTop - pos.y"
+        @close="closeCapabilityCard"
+        @enter="onCardEnter"
+        @leave="onCardLeave"
+      />
+
       <!-- 粒子层 -->
       <div class="pet-particles">
         <span v-for="(p, i) in particles" :key="i" class="pet-particle" :style="p.style">{{ p.emoji }}</span>
@@ -53,7 +82,13 @@
         v-if="skin.kind === 'canvas' || skin.kind === 'model'"
         ref="petSceneEl"
         class="desktop-pet__3d"
-        :class="{ 'is-3d': sceneReady && pet3d, 'is-2d': sceneReady && !pet3d, 'is-focused': focused }"
+        :class="{
+          'is-3d': sceneReady && pet3d,
+          'is-2d': sceneReady && !pet3d && !cssFallback,
+          'is-css': sceneReady && cssFallback,
+          'is-loading': !sceneReady,
+          'is-focused': focused,
+        }"
         @pointerenter="onStageEnter"
         @pointerleave="onStageLeave"
       ></div>
@@ -75,6 +110,7 @@
         <button @click="triggerAction('sleep')">💤 睡觉</button>
         <button @click="triggerAction('walk')">🚶 散步</button>
         <button class="pet-menu__psi" @click="togglePsiPanel">🧠 PSI 状态</button>
+        <button class="pet-menu__psi" @click="toggleCapabilityFromMenu">{{ capabilityMenuLabel }}</button>
       </div>
     </div>
   </Teleport>
@@ -82,6 +118,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 // 渲染器工厂：优先真三维（three 动态加载），不可用/失败才回退 2.5D 矢量
 import { createPetRenderer, type PetRenderer } from './petRenderer'
 import type { PetMood3D } from './petContract'
@@ -103,9 +140,25 @@ import {
 import { usePetRpc } from '@/rpc/petContract'
 // v3 诚实渲染：运行时能力探测（无 WebGL → CSS 2.5D 降级，绝不假装 3D）
 import { detectPetRuntime, renderTierOf, type PetRuntimeInfo } from './detectPetRuntime'
+// 显示偏好唯一真源：移动端缺省关闭，设置里手动开启后以显式值为准
+import { PET_ENABLED_KEY, readPetEnabled } from './petPreference'
+// 让位判定：抽屉/弹窗/全屏层打开时隐藏；列表/KPI/表格/输入框上方不常驻
+import { hasBlockingOverlay, petOverlapsContent, type RectLike } from './petOcclusion'
 // 智慧中枢：RPC 事件 → 情绪/唤醒/经验（与既有行为机正交叠加）
 import { getPetBrain } from './petBrain'
 import { useRpcStore } from '@/stores/rpc'
+import { useAppStore } from '@/stores/app'
+// 编排脉冲（真实进度帧 → 跑/等/败计数）与能力卡（读不到就显示「—」）
+import PetCapabilityCard from './PetCapabilityCard.vue'
+import { choosePetCardLayout } from './petCardPlacement'
+import {
+  emptyPetPulse,
+  prunePetPulse,
+  pulseChipText,
+  reducePetPulse,
+  summarizePetPulse,
+  type PetPulseState,
+} from './petPulse'
 // PSI 解包纯函数（含类型），便于单测守护；与 aris_brain `brain.status` 真实载荷对齐
 import { unpackPsiBrain, type PsiSnapshot } from './petPsi'
 // ── 运行时档位（WebGL/硬件信号仅决定特效预算；SVG 无 WebGL 也完整渲染）──
@@ -206,7 +259,6 @@ function togglePsiPanel(): void {
 }
 
 
-const ENABLED_KEY = 'pet.desktopEnabled'
 const POSITION_KEY = 'pet.desktop.position'
 
 // 桌宠舞台尺寸（与 CSS `--pet-w/--pet-h` 同源；默认位置、拖动/散步边界都用它）。
@@ -223,17 +275,56 @@ const PET_BOTTOM_RESERVE = 80
 // floating-composer 因此超时）。用户仍可手动拖回去。
 const PET_RIGHT_RESERVE = 220
 
-// 缺省开启：只有用户**显式关过**（写入 'false'）才不显示。
-// 旧实现把「从未设置」当成关闭 —— 新用户在任何页面都看不到桌宠，
-// 这就是「桌宠不显示」的根因之一（设置里的开关也因此长期显示为关）。
-function readPetEnabled(): boolean {
-  return localStorage.getItem(ENABLED_KEY) !== 'false'
-}
-
+// 缺省开启（移动端缺省关闭，可手动开启）；只有显式关过（'false'）才算关闭。
+// 判据集中在 petPreference.ts，设置面板与这里共用，避免「开关显示开、桌宠不出现」。
 const enabled = ref(readPetEnabled())
+// 启动即隐藏，等 DOM 量完安全区再决定是否露出，避免首帧压住列表/KPI。
+const parked = ref(true)
+const overlayOpen = ref(true)
 const pos = ref(readPosition())
 const dragging = ref(false)
 const petted = ref(false)
+
+// ── 编排脉冲 / 能力卡（只读真实信号；无信号不渲染） ──
+// 数据源：`session.event.progress` 中 kind=orchestration 的帧 + app store 的待审批数。
+const appStore = useAppStore()
+const pulse = ref<PetPulseState>(emptyPetPulse())
+const viewport = ref({ w: window.innerWidth, h: window.innerHeight })
+const pulseSummary = computed(() => summarizePetPulse(pulse.value, appStore.approvalCount))
+const pulseChip = computed(() => pulseChipText(pulseSummary.value))
+const capabilityHover = ref(false)
+const capabilityPinned = ref(false)
+const cardLayout = computed(() => {
+  // 卡片同样不得压住顶栏 / 侧栏：把 A3 的安全区边界作为摆放约束。
+  const box = petSafeBox()
+  return choosePetCardLayout({
+    petX: pos.value.x,
+    petY: pos.value.y,
+    petW: PET_W,
+    petH: PET_H,
+    viewW: viewport.value.w,
+    viewH: viewport.value.h,
+    cardW: 248,
+    // 与 PetCapabilityCard 的 max-height 同步：按最坏高度预留，避免卡片向上
+    // 生长后才压到顶栏。
+    cardH: 340,
+    safeTop: box.minY,
+    safeLeft: box.minX,
+  })
+})
+// 左/右侧展开时把卡片顶边夹到输入框上方：桌宠可以贴边，卡片不能压输入框。
+const cardSideTop = computed(() => {
+  const composer = document.querySelector('.chat-composer')?.getBoundingClientRect()
+  const box = petSafeBox()
+  const limit = composer && composer.height > 0
+    ? composer.top - 8 - 340
+    : viewport.value.h - 8 - 340
+  return Math.max(box.minY, Math.min(pos.value.y, limit))
+})
+const showCapabilityCard = computed(
+  () => (capabilityHover.value || capabilityPinned.value)
+    && cardLayout.value.placement !== 'none',
+)
 const petEl = ref<HTMLElement | null>(null)
 const petSceneEl = ref<HTMLElement | null>(null)
 const skin = ref<PetSkin>(getCurrentSkin())
@@ -317,6 +408,8 @@ const mood = ref<Mood>('normal')
 const flipped = ref(false)
 const bubble = ref('')
 const menuOpen = ref(false)
+/** 菜单文案放脚本里：模板硬编码 CJK 受 check-i18n baseline 约束。 */
+const capabilityMenuLabel = '📊 能力卡'
 const particles = ref<{ emoji: string; style: Record<string, string> }[]>([])
 
 // 渲染器实例（三维 / 2.5D 同接口，见 petRenderer.ts）
@@ -325,24 +418,61 @@ let petScene: PetRenderer | null = null
 const pet3d = ref(false)
 /** 渲染器是否已就绪：未就绪时既不打 `is-2d` 也不打 `is-3d`，避免加载期闪一次 2.5D 光晕 */
 const sceneReady = ref(false)
+/** 连 2.5D 矢量都创建失败时的纯 CSS 兜底形态 */
+const cssFallback = ref(false)
 
 interface Point { x: number; y: number }
 
+/**
+ * 桌宠安全区：**不得压住左侧导航栏与顶部标题栏**。
+ *
+ * 为什么必须从真实 DOM 量：导航支持折叠成图标栏（64px）与展开（≈280px），
+ * 主题/窗口宽度也不同；写死一个左预留值，在另一种形态下仍会盖住按钮。
+ * 用户在运行时实测：桌宠停在侧栏上时，`展开侧边栏` / `会话操作` / `运行时模式`
+ * 等按钮的 hover 全部被它拦截（它拿不到 click，用户以为按钮坏了）。
+ *
+ * 量不到（DOM 尚未挂载）时退回 8px，挂载后 `reclampIntoView()` 再按真实边界夹紧。
+ */
+function petSafeBox(): { minX: number; minY: number; maxX: number; maxY: number } {
+  const sidebarRight = document.querySelector('.sidebar')?.getBoundingClientRect().right ?? 0
+  const topbarBottom = document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0
+  // 输入框是**高频点击区**（发送 / 附件 / 编排按钮都在它的下半区）：桌宠的默认落点
+  // 与拖拽边界都必须停在它上方，否则会盖住发送按钮（运行时截图实测：168×186 的
+  // 桌宠正好压在输入框右端）。
+  const composer = document.querySelector('.chat-composer')?.getBoundingClientRect()
+  let maxY = window.innerHeight - PET_H - PET_BOTTOM_RESERVE
+  if (composer && composer.height > 0) {
+    maxY = Math.min(maxY, Math.round(composer.top) - PET_H - 8)
+  }
+  // 移动端右侧没有「跳到最新」胶囊，220px 预留会把桌宠挤到左缘；改为小边距。
+  const rightReserve = window.innerWidth <= 768 ? 12 : PET_RIGHT_RESERVE
+  return {
+    minX: Math.max(8, Math.round(sidebarRight) + 8),
+    minY: Math.max(8, Math.round(topbarBottom) + 8),
+    maxX: Math.max(8, window.innerWidth - PET_W - rightReserve),
+    maxY: Math.max(8, maxY),
+  }
+}
+
 function readPosition(): Point {
+  const box = petSafeBox()
   try {
     const raw = localStorage.getItem(POSITION_KEY)
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<Point>
       if (typeof parsed.x === 'number' && typeof parsed.y === 'number') {
-        // 旧版本可能把桌宠落在状态栏上方（y 越界），恢复时按新边界重新夹紧
+        // 旧版本可能把桌宠落在状态栏上方（y 越界）或侧栏上（x 越界），恢复时重新夹紧
         return {
-          x: clamp(parsed.x, 8, Math.max(8, window.innerWidth - PET_W - 8)),
-          y: clamp(parsed.y, 8, Math.max(8, window.innerHeight - PET_H - PET_BOTTOM_RESERVE)),
+          x: clamp(parsed.x, box.minX, box.maxX),
+          y: clamp(parsed.y, box.minY, box.maxY),
         }
       }
     }
   } catch { /* fall through */ }
-  return { x: window.innerWidth - PET_W - PET_RIGHT_RESERVE, y: window.innerHeight - PET_H - PET_BOTTOM_RESERVE }
+  // 缺省落点：内容区右下角（输入框**上方**，由 `petSafeBox` 的 composer 排除保证）。
+  // 不放右上角：/usage、/task 等页面的右上角是 Export / Refresh 等真实控件，
+  // 168×186 的桌宠会压住它们（运行时截图实测）。
+  return { x: box.maxX, y: box.maxY }
 }
 
 const petStyle = computed(() => ({
@@ -350,9 +480,9 @@ const petStyle = computed(() => ({
   top: `${pos.value.y}px`,
   '--pet-w': `${PET_W}px`,
   '--pet-h': `${PET_H}px`,
-  // 走路/工作时用 CSS transition 平滑移动
+  // 走路/工作时用 CSS transition 平滑移动（1.2s = --dur-slow，走令牌不写死）
   transition: behavior.value === 'walk' || behavior.value === 'work'
-    ? 'left 1.2s var(--ease-in-out), top 1.2s var(--ease-in-out)'
+    ? 'left var(--dur-slow) var(--ease-in-out), top var(--dur-slow) var(--ease-in-out)'
     : 'none',
 }))
 
@@ -372,19 +502,114 @@ let dragVel = { vx: 0, vy: 0 } // 拖拽速度 px/s（松手惯性初速）
 let lastSample: { x: number; y: number; t: number } | null = null
 let inertiaRaf = 0
 
-/** 可视区内可停留的合法边界（含 8px 边距） */
+/** 可视区内可停留的合法边界（避开左侧导航与顶部标题栏，见 [`petSafeBox`]） */
 function petBounds() {
-  return {
-    minX: 8,
-    minY: 8,
-    maxX: Math.max(8, window.innerWidth - PET_W - 8),
-    maxY: Math.max(8, window.innerHeight - PET_H - PET_BOTTOM_RESERVE),
-  }
+  return petSafeBox()
 }
 
 /** 持久化落定位置（保持既有「可移动桌宠」行为） */
 function persistPosition(): void {
   localStorage.setItem(POSITION_KEY, JSON.stringify(pos.value))
+}
+
+/** 按当前真实安全区把桌宠夹回可视区（侧栏折叠/展开、窗口缩放后也适用） */
+function reclampIntoView(): void {
+  const b = petBounds()
+  const x = clamp(pos.value.x, b.minX, b.maxX)
+  const y = clamp(pos.value.y, b.minY, b.maxY)
+  if (x !== pos.value.x || y !== pos.value.y) {
+    pos.value = { x, y }
+    persistPosition()
+  }
+}
+
+// ── 让位：抽屉/弹窗/全屏层 + 内容保护区 ─────────────────────────────
+const router = useRouter()
+let overlayObserver: MutationObserver | null = null
+let overlayRefreshTimer: ReturnType<typeof setTimeout> | null = null
+let parkingTimer: ReturnType<typeof setTimeout> | null = null
+let stopRouteWatch: (() => void) | null = null
+// 上下文丢失后回退 2.5D 时避免并发重建两次
+let vectorFallbackInProgress = false
+
+function petClientRect(): RectLike {
+  return {
+    left: pos.value.x,
+    top: pos.value.y,
+    right: pos.value.x + PET_W,
+    bottom: pos.value.y + PET_H,
+  }
+}
+
+/** 抽屉/弹窗/全屏层打开 → 桌宠隐藏（既不能画在其上，也不能继续吃指针）。 */
+function refreshOverlayState(): void {
+  overlayOpen.value = hasBlockingOverlay()
+  if (overlayOpen.value) closeCapabilityCard()
+  if (!overlayOpen.value) scheduleParkingEvaluation()
+}
+
+function scheduleOverlayRefresh(): void {
+  if (overlayRefreshTimer) return
+  overlayRefreshTimer = setTimeout(() => {
+    overlayRefreshTimer = null
+    refreshOverlayState()
+  }, 200)
+}
+
+/** 列表/KPI/表格/输入框与桌宠相交 → 本页不常驻，直接隐藏而不是压住内容。 */
+function evaluateParking(): void {
+  if (dragging.value) return
+  parked.value = petOverlapsContent(petClientRect())
+  if (parked.value) closeCapabilityCard()
+}
+
+function scheduleParkingEvaluation(): void {
+  if (parkingTimer) return
+  parkingTimer = setTimeout(() => {
+    parkingTimer = null
+    evaluateParking()
+  }, 150)
+}
+
+function onViewportChange(): void {
+  viewport.value = { w: window.innerWidth, h: window.innerHeight }
+  reclampIntoView()
+  scheduleOverlayRefresh()
+  scheduleParkingEvaluation()
+}
+
+let composerObserver: ResizeObserver | null = null
+let composerWatchTimer: ReturnType<typeof setInterval> | null = null
+
+/**
+ * 输入框是**后挂载**的（冷启动 splash 之后 ChatView 才出现），而桌宠在 App 挂载时
+ * 就已经算过一次位置 —— 那时 `.chat-composer` 还不存在，安全区会退回「整屏」，
+ * 桌宠于是落在输入框右端（运行时截图实测：正好压住发送按钮的邻位）。
+ * 这里在输入框出现后补一次夹取，并跟随它的高度变化（折叠/浮动模式）。
+ */
+function watchComposerLayout(): void {
+  const attach = (): boolean => {
+    const el = document.querySelector('.chat-composer')
+    if (!el) return false
+    composerObserver = new ResizeObserver(() => {
+      if (dragging.value) return
+      reclampIntoView()
+      scheduleParkingEvaluation()
+    })
+    composerObserver.observe(el)
+    reclampIntoView()
+    scheduleParkingEvaluation()
+    return true
+  }
+  if (attach()) return
+  let tries = 0
+  composerWatchTimer = setInterval(() => {
+    tries += 1
+    if (attach() || tries > 30) {
+      if (composerWatchTimer) clearInterval(composerWatchTimer)
+      composerWatchTimer = null
+    }
+  }, 500)
 }
 
 // ── 拖拽（含松手惯性滑行）──
@@ -593,10 +818,11 @@ function triggerAction(b: Behavior) {
 
 // ── 自主行为 ──
 function walkToRandom() {
-  // 自主散步不进入右侧控制区（跳到最新/发送按钮），否则用户点按钮时会被桌宠拦住。
-  const wanderMaxX = Math.max(8, window.innerWidth - PET_W - PET_RIGHT_RESERVE)
-  const targetX = clamp(pos.value.x + (Math.random() - 0.5) * 300, 8, wanderMaxX)
-  const targetY = clamp(pos.value.y + (Math.random() - 0.3) * 100, 8, window.innerHeight - PET_H - PET_BOTTOM_RESERVE)
+  // 自主散步只在**安全区**内移动：不进入左侧导航 / 顶部标题栏 / 右侧控制区 /
+  // 底部状态栏，否则用户点按钮时会被桌宠拦住（运行时实测过）。
+  const b = petBounds()
+  const targetX = clamp(pos.value.x + (Math.random() - 0.5) * 300, b.minX, b.maxX)
+  const targetY = clamp(pos.value.y + (Math.random() - 0.3) * 100, b.minY, b.maxY)
   flipped.value = targetX < pos.value.x
   behavior.value = 'walk'
   mood.value = 'normal'
@@ -714,12 +940,88 @@ function enterWork(): void {
   armWorkTtl()
 }
 
+// ── 编排脉冲 → 姿态（多路并行时进入工作态；失败/待批给出短反馈）──
+// 与本地会话任务（`pet-task` 事件）正交：只有在本机完全没有任务时，
+// 才会在脉冲清空后退出工作态，避免把用户正在看的回合误收尾。
+let orchestrationWork = false
+let localTaskWorking = false
+let lastFailedMembers = 0
+
+function applyOrchestrationPulse(): void {
+  const summary = pulseSummary.value
+  const busy = summary.runningMembers > 0 || summary.runningRuns > 0
+  if (busy) {
+    if (behavior.value === 'idle' || orchestrationWork) {
+      orchestrationWork = true
+      mood.value = 'working'
+      behavior.value = 'work'
+      bubble.value = '💭'
+      if (idleTimer) clearTimeout(idleTimer)
+      armWorkTtl()
+    }
+  } else if (orchestrationWork) {
+    orchestrationWork = false
+    if (!localTaskWorking && behavior.value === 'work') {
+      clearWorkTtl()
+      behavior.value = 'idle'
+      mood.value = 'normal'
+      bubble.value = ''
+      scheduleIdleBehavior()
+    }
+  }
+  // 新的失败成员（不是历史失败）→ 3s 低落；正在执行/打盹时不抢状态。
+  if (summary.failedMembers > lastFailedMembers
+    && !busy
+    && behavior.value !== 'work'
+    && behavior.value !== 'sleep') {
+    mood.value = 'sad'
+    behavior.value = 'sad'
+    bubble.value = '⚠️'
+    if (behaviorTimer) clearTimeout(behaviorTimer)
+    behaviorTimer = setTimeout(() => {
+      if (behavior.value === 'sad') {
+        behavior.value = 'idle'
+        mood.value = 'normal'
+        bubble.value = ''
+        scheduleIdleBehavior()
+      }
+    }, 3000)
+  }
+  lastFailedMembers = summary.failedMembers
+}
+
+function onOrchestrationProgress(payload: unknown): void {
+  const next = reducePetPulse(pulse.value, payload, Date.now())
+  if (next === pulse.value) return
+  pulse.value = next
+  applyOrchestrationPulse()
+}
+
+/** 待审批数上升 → 托腮提醒 5s；只对新出现的审批提醒，不重复打扰。 */
+watch(() => appStore.approvalCount, (count, previous) => {
+  if (count <= Math.max(0, previous) || count <= 0) return
+  if (behavior.value === 'work' || behavior.value === 'sleep' || behavior.value === 'dance') return
+  mood.value = 'normal'
+  behavior.value = 'think'
+  bubble.value = `⏳ ${count} 待批`
+  if (behaviorTimer) clearTimeout(behaviorTimer)
+  behaviorTimer = setTimeout(() => {
+    if (behavior.value === 'think') {
+      behavior.value = 'idle'
+      bubble.value = ''
+      scheduleIdleBehavior()
+    }
+  }, 5000)
+})
+
 // ── 任务事件 ──
 function onTaskEvent(e: Event) {
   const detail = (e as CustomEvent).detail as { state: string }
   if (detail.state === 'working') {
+    localTaskWorking = true
     enterWork()
   } else if (detail.state === 'done') {
+    localTaskWorking = false
     clearWorkTtl()
     mood.value = 'excited'
     behavior.value = 'celebrate'
@@ -735,6 +1037,7 @@ function onTaskEvent(e: Event) {
       scheduleIdleBehavior()
     }, 3500)
   } else if (detail.state === 'cancelled') {
+    localTaskWorking = false
     clearWorkTtl()
     mood.value = 'sad'
     behavior.value = 'sad'
@@ -768,8 +1071,9 @@ function onToolEvent(e: Event) {
 
 // ── 存储/皮肤事件 ──
 function onStorage(event: StorageEvent) {
-  if (event.key === ENABLED_KEY) {
+  if (event.key === PET_ENABLED_KEY) {
     enabled.value = readPetEnabled()
+    if (enabled.value) void nextTick(() => { reclampIntoView(); evaluateParking() })
   }
   if (event.key === 'pet.skin') {
     skin.value = getCurrentSkin()
@@ -788,13 +1092,28 @@ function onSkinChanged(e: Event) {
 // 而 3D 场景（`pet3d/Pet3DScene`）只在 PetView 里用 —— 同一个皮肤在两处长得不一样。
 // 现在统一走 `createPetRenderer`：页内桌宠与桌面悬浮窗都先试三维。
 let sceneToken = 0
-async function initPetScene(): Promise<void> {
+
+/** WebGL 上下文丢失/首帧渲染失败：丢弃三维，明确回退 2.5D 矢量并留日志。 */
+function fallbackToVector(reason: string): void {
+  if (vectorFallbackInProgress || !petSceneEl.value) return
+  vectorFallbackInProgress = true
+  // 立刻撤掉三维画布的可见性，避免上下文丢失后残留一帧色块。
+  sceneReady.value = false
+  pet3d.value = false
+  console.warn('[PetRenderer] 三维不可用（上下文丢失/渲染失败），已回退 2.5D 矢量:', reason)
+  void initPetScene(false).finally(() => {
+    vectorFallbackInProgress = false
+  })
+}
+
+async function initPetScene(prefer3d = true): Promise<void> {
   // 静态立绘（当前列表已全模型化）不需要场景
   if (skin.value.kind === 'image') {
     petScene?.dispose()
     petScene = null
     pet3d.value = false
     sceneReady.value = false
+    cssFallback.value = false
     return
   }
   const token = ++sceneToken
@@ -805,6 +1124,7 @@ async function initPetScene(): Promise<void> {
   petScene = null
   pet3d.value = false
   sceneReady.value = false
+  cssFallback.value = false
   const accentHex = skin.value.accent.startsWith('#')
     ? parseInt(skin.value.accent.slice(1), 16)
     : 0x9ec5e8
@@ -816,6 +1136,14 @@ async function initPetScene(): Promise<void> {
       accent: accentHex,
       spec,
       quality: renderTierOf(runtime.value.quality),
+      prefer3d,
+      // 首帧真正画完才露出画布，避免「未就绪的不透明色块」闪过
+      onFirstFrame: () => {
+        if (token === sceneToken) sceneReady.value = true
+      },
+      onContextLost: (reason) => {
+        if (token === sceneToken) fallbackToVector(reason)
+      },
     })
     // 异步（three 动态 import + 建模）期间可能已换皮肤/被卸载：丢弃过期构建
     if (token !== sceneToken) {
@@ -824,20 +1152,22 @@ async function initPetScene(): Promise<void> {
     }
     petScene = result.renderer
     pet3d.value = result.kind === '3d'
-    sceneReady.value = true
-    if (result.fallbackReason) {
-      console.warn('[Pet3D] 三维不可用，已回退 2.5D 矢量:', result.fallbackReason)
+    // 矢量渲染器在构造完成时即已可绘制；三维等 onFirstFrame 再置位。
+    if (result.kind === 'svg') sceneReady.value = true
+    if (prefer3d && result.fallbackReason) {
+      console.warn('[PetRenderer] 三维不可用，已回退 2.5D 矢量:', result.fallbackReason)
     }
     petScene.setMood(mood.value as PetMood3D)
     petScene.setFacing(flipped.value ? -1 : 1)
     // 重建后补上当前悬停态（光标可能一直停在它身上，换皮肤不应丢失聚焦）
     petScene.setHover(focused.value ? 1 : 0)
   } catch (e) {
-    // 构造失败（如环境缺 document）→ 置空并由模板如实标注，不假装已渲染
-    console.warn('[PetRenderer] 创建失败:', e)
+    // 连矢量都建不起来（如环境缺 document）→ 用纯 CSS 形态兜底，不留空白/色块
+    console.warn('[PetRenderer] 2.5D 矢量创建失败，使用纯 CSS 兜底形态:', e)
     petScene = null
     pet3d.value = false
-    sceneReady.value = false
+    sceneReady.value = true
+    cssFallback.value = true
   }
 }
 
@@ -855,31 +1185,152 @@ function onMouseMove(e: MouseEvent) {
 
 // ── 悬停聚焦（光标停在它身上 → 局部注视 + 镜头轻微推近）──
 const focused = ref(false)
+let cardOpenTimer: ReturnType<typeof setTimeout> | null = null
+let cardCloseTimer: ReturnType<typeof setTimeout> | null = null
+
+function clearCardTimers(): void {
+  if (cardOpenTimer) {
+    clearTimeout(cardOpenTimer)
+    cardOpenTimer = null
+  }
+  if (cardCloseTimer) {
+    clearTimeout(cardCloseTimer)
+    cardCloseTimer = null
+  }
+}
+
+/** 悬停 1.2s 才展开：避免抚摸/拖拽时手一滑就弹出面板。 */
+function scheduleCapabilityOpen(): void {
+  clearCardTimers()
+  if (parked.value || overlayOpen.value) return
+  cardOpenTimer = setTimeout(() => {
+    cardOpenTimer = null
+    if (!parked.value && !overlayOpen.value && cardLayout.value.placement !== 'none') {
+      capabilityHover.value = true
+    }
+  }, 1200)
+}
+
+/** 离开桌宠或卡片后 900ms 再收，给指针从宠物移到卡片的时间。 */
+function scheduleCapabilityClose(): void {
+  if (cardCloseTimer) clearTimeout(cardCloseTimer)
+  cardCloseTimer = setTimeout(() => {
+    cardCloseTimer = null
+    if (!capabilityPinned.value) capabilityHover.value = false
+  }, 900)
+}
+
+function onCardEnter(): void {
+  clearCardTimers()
+  capabilityHover.value = true
+}
+
+function onCardLeave(): void {
+  if (!capabilityPinned.value) scheduleCapabilityClose()
+}
+
+function closeCapabilityCard(): void {
+  clearCardTimers()
+  capabilityHover.value = false
+  capabilityPinned.value = false
+}
+
+/** 点击脉冲条：已展开 → 收起；未展开 → 钉住（不随指针离开消失）。 */
+function toggleCapabilityCard(): void {
+  if (capabilityPinned.value || capabilityHover.value) {
+    closeCapabilityCard()
+    return
+  }
+  if (cardLayout.value.placement === 'none') {
+    bubble.value = '🪟 空间不足'
+    setTimeout(() => {
+      if (bubble.value === '🪟 空间不足') bubble.value = ''
+    }, 2000)
+    return
+  }
+  capabilityPinned.value = true
+}
+
+function toggleCapabilityFromMenu(): void {
+  menuOpen.value = false
+  toggleCapabilityCard()
+}
+
+function onGlobalKeydown(e: KeyboardEvent): void {
+  if (e.key === 'Escape' && (capabilityHover.value || capabilityPinned.value)) {
+    closeCapabilityCard()
+  }
+}
+
 function onStageEnter() {
   focused.value = true
   petScene?.setHover(1)
+  scheduleCapabilityOpen()
 }
+
 function onStageLeave() {
   focused.value = false
   petScene?.setHover(0)
+  clearCardTimers()
+  if (capabilityHover.value) scheduleCapabilityClose()
 }
 
 // ── mood / behavior 变化同步到 3D ──
 watch(mood, (m) => { petScene?.setMood(m as PetMood3D) })
 watch(flipped, (f) => { petScene?.setFacing(f ? -1 : 1) })
+// 位置变化（拖拽/散步/惯性）后重新评估内容保护区；拖动过程中不打断手势。
+watch(pos, () => { if (!dragging.value) scheduleParkingEvaluation() })
 
 onMounted(() => {
+  // DOM 挂载后按真实侧栏/标题栏边界把历史位置夹回安全区（旧存档可能停在侧栏上，
+  // 会拦截侧栏按钮的 hover/click）。
+  void nextTick(() => {
+    reclampIntoView()
+    refreshOverlayState()
+    evaluateParking()
+  })
   window.addEventListener('storage', onStorage)
   window.addEventListener('pet-skin-changed', onSkinChanged)
   window.addEventListener('pet-task', onTaskEvent)
   window.addEventListener('pet-tool', onToolEvent)
   window.addEventListener('mousemove', onMouseMove)
+  window.addEventListener('keydown', onGlobalKeydown)
+  // 窗口缩放 / 导航折叠展开后，安全区会变：夹回可视区，别让桌宠盖住侧栏按钮。
+  window.addEventListener('resize', onViewportChange)
+  // 页面滚动会移动列表/KPI/表格：重新判定内容避让（捕获阶段，passive）。
+  window.addEventListener('scroll', scheduleParkingEvaluation, { capture: true, passive: true })
+  watchComposerLayout()
+  // 路由切换后内容保护区完全不同：重算位置与避让。
+  stopRouteWatch = router.afterEach(() => {
+    void nextTick(() => {
+      reclampIntoView()
+      refreshOverlayState()
+      evaluateParking()
+    })
+  })
+  // 抽屉/弹窗由各视图 v-if 动态挂载：监听 body 的增删与类名变化，统一让位。
+  if (typeof MutationObserver !== 'undefined') {
+    overlayObserver = new MutationObserver(scheduleOverlayRefresh)
+    overlayObserver.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['class', 'style', 'hidden', 'aria-hidden'],
+    })
+  }
   initPetScene()
   scheduleIdleBehavior()
   mountBrain()
   // 后端联动：启动拉取真实好感度/心情（失败静默），并周期刷新以反映衰减
   void syncStatus()
-  statusTimer = setInterval(() => { void syncStatus() }, 15000)
+  statusTimer = setInterval(() => {
+    void syncStatus()
+    const pruned = prunePetPulse(pulse.value, Date.now())
+    if (pruned !== pulse.value) {
+      pulse.value = pruned
+      applyOrchestrationPulse()
+    }
+  }, 15000)
 })
 
 // ── 智慧中枢接线（正交增量）：RPC 总线事件喂养大脑，成长系统持久化 ──
@@ -926,6 +1377,8 @@ function mountBrain(): void {
   on('session.event.task_group.done', 'done')
   on('session.event.plan_delta', 'plan')
   on('task.queued', 'queued')
+  // 编排进度帧 → 桌宠的「跑 / 待批 / 败」计数（与泳道卡同一数据源）
+  try { unsubs.push(rpc.on('session.event.progress', onOrchestrationProgress)) } catch { /* rpc 未就绪时跳过 */ }
   // PSI 意识引擎接入：订阅 psi_broadcast 实时事件 + 轮询兜底
   try {
     unsubs.push(rpc.on('psi_broadcast', onPsiBroadcast))
@@ -990,6 +1443,21 @@ onUnmounted(() => {
   window.removeEventListener('pet-task', onTaskEvent)
   window.removeEventListener('pet-tool', onToolEvent)
   window.removeEventListener('mousemove', onMouseMove)
+  window.removeEventListener('keydown', onGlobalKeydown)
+  window.removeEventListener('resize', onViewportChange)
+  window.removeEventListener('scroll', scheduleParkingEvaluation, true)
+  stopRouteWatch?.()
+  stopRouteWatch = null
+  overlayObserver?.disconnect()
+  overlayObserver = null
+  if (overlayRefreshTimer) clearTimeout(overlayRefreshTimer)
+  overlayRefreshTimer = null
+  if (parkingTimer) clearTimeout(parkingTimer)
+  parkingTimer = null
+  composerObserver?.disconnect()
+  composerObserver = null
+  if (composerWatchTimer) clearInterval(composerWatchTimer)
+  composerWatchTimer = null
   document.removeEventListener('pointermove', onPointerMove)
   cancelInertia()
   unmountNow()
@@ -998,6 +1466,7 @@ onUnmounted(() => {
   if (behaviorTimer) clearTimeout(behaviorTimer)
   if (idleTimer) clearTimeout(idleTimer)
   if (particleTimer) clearTimeout(particleTimer)
+  clearCardTimers()
   petScene?.dispose()
   petScene = null
 })
@@ -1012,26 +1481,86 @@ onUnmounted(() => {
   position: fixed;
   touch-action: none;
   user-select: none;
-  z-index: 801;
+  /* 桌宠属于 pet 层：高于工作台侧板，低于抽屉/侧栏与弹窗 */
+  z-index: var(--layer-pet);
   will-change: transform, left, top;
   perspective: 600px;
 }
 
 .desktop-pet.is-dragging { cursor: grabbing; }
 
+/* 抽屉/弹窗/全屏层打开（is-occluded）或落点会压住列表/KPI/表格/输入框
+   （is-parked）时隐藏：既不再绘制，也不拦截指针。 */
+.desktop-pet.is-occluded,
+.desktop-pet.is-parked {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 /* 3D 容器 */
 .desktop-pet__3d {
   width: var(--pet-w, 168px);
   height: var(--pet-h, 186px);
   position: relative;
+  background: transparent;
   filter: drop-shadow(0 6px 12px color-mix(in srgb, var(--text) 25%, transparent));
 }
 
-/* 真三维画布：拖拽/点击手势归外层（拖桌宠、点它互动），
+/* 画布在首帧真正画完之前保持完全透明：Three 的 WebGL 缓冲若在
+   未完成清屏/着色前被合成，会呈现为不透明色块（运行时截图实测）。
+   由 DesktopPet 的 onFirstFrame → is-3d 才允许显示。 */
+.desktop-pet__3d :deep(canvas) {
+  background: transparent !important;
+  background-color: transparent !important;
+  opacity: 0;
+}
+/* 画布可见后，拖拽/点击手势归外层（拖桌宠、点它互动），
    画布自身只负责渲染 —— 否则一次拖动会同时转动模型和挪动桌宠。
    视线跟随仍由 window 级 mousemove → lookAt 驱动，不依赖 canvas 事件。 */
 .desktop-pet__3d.is-3d :deep(canvas) {
+  background: transparent !important;
+  background-color: transparent !important;
+  opacity: 1;
   pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease-standard);
+}
+
+/* 未就绪前的加载态：一层半透明的宠物剪影脉冲，而不是不透明色块。 */
+.desktop-pet__3d.is-loading::after {
+  content: '';
+  position: absolute;
+  inset: 22% 24% 10%;
+  border-radius: 46% 46% 42% 42%;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  animation: pet-loading-pulse var(--dur-ambient-1600) var(--ease-in-out) infinite; /* 美术节奏，不参与主题动效 */
+}
+@keyframes pet-loading-pulse {
+  0%, 100% { opacity: 0.35; transform: scale(0.98); }
+  50% { opacity: 0.65; transform: scale(1.01); }
+}
+
+/* 纯 CSS 兜底形态（三维 + 矢量都不可用）：无外部资源、无 WebGL 依赖。 */
+.desktop-pet__3d.is-css::before {
+  content: '';
+  position: absolute;
+  inset: 16% 18% 8%;
+  border-radius: 50% 50% 44% 44%;
+  background:
+    radial-gradient(circle at 34% 44%, var(--text) 0 4%, transparent 5%),
+    radial-gradient(circle at 66% 44%, var(--text) 0 4%, transparent 5%),
+    radial-gradient(ellipse at 50% 34%, color-mix(in srgb, var(--accent) 55%, transparent), color-mix(in srgb, var(--accent) 20%, transparent) 62%, transparent 72%);
+  opacity: 0.9;
+}
+.desktop-pet__3d.is-css::after {
+  content: '';
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  bottom: 8%;
+  height: 8%;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--text) 18%, transparent);
 }
 
 /* 三维场景自带落地阴影；再叠一层 CSS drop-shadow 会让画布每帧多一次
@@ -1044,7 +1573,7 @@ onUnmounted(() => {
 .desktop-pet__3d.is-2d {
   background:
     radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%);
-  animation: pet2dBreathe 2.8s var(--ease-in-out) infinite;
+  animation: pet2dBreathe var(--dur-ambient-2800) var(--ease-in-out) infinite; /* 美术节奏，不参与主题动效 */
 }
 @keyframes pet2dBreathe {
   0%, 100% { transform: scaleY(1) scaleX(1); }
@@ -1077,21 +1606,53 @@ onUnmounted(() => {
   border-radius: var(--radius-lg);
 }
 
-/* ── 情绪气泡 ── */
+/* ── 编排脉冲条（只显示非零计数；无信号时节点不存在） ── */
+.pet-pulse {
+  background: color-mix(in srgb, var(--bg-surface) 92%, transparent);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  bottom: 0;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: var(--fs-2xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  max-width: calc(var(--pet-w, 168px) - 8px);
+  overflow: hidden;
+  padding: 1px 7px;
+  position: absolute;
+  right: 4px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  z-index: var(--layer-pet-menu);
+}
+
+.pet-pulse:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  color: var(--text);
+}
+
+/* ── 情绪气泡 ──
+   绝对定位在舞台上方：气泡出现/消失不得改变桌宠容器的实际高度，
+   否则底部会向下长出一截、正好压住输入框（真实截图实测 186 → 217px）。 */
 .pet-bubble {
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: 50%;
+  transform: translateX(-50%);
   background: var(--bg-surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  font-size: 16px;
-  margin-bottom: 2px;
+  font-size: var(--fs-md);
   padding: 1px 7px;
+  white-space: nowrap;
   animation: bubble-pop var(--dur-enter) var(--ease-out);
 }
 
 @keyframes bubble-pop {
-  0% { transform: scale(0); opacity: 0; }
-  70% { transform: scale(1.15); }
-  100% { transform: scale(1); opacity: 1; }
+  0% { transform: translateX(-50%) scale(0); opacity: 0; }
+  70% { transform: translateX(-50%) scale(1.15); }
+  100% { transform: translateX(-50%) scale(1); opacity: 1; }
 }
 
 /* ── 粒子 ── */
@@ -1104,8 +1665,8 @@ onUnmounted(() => {
 .pet-particle {
   position: absolute;
   bottom: 60%;
-  font-size: 14px;
-  animation: particle-float 1.5s var(--ease-out) forwards; /* motion-allow: particle cadence */
+  font-size: var(--fs-sm);
+  animation: particle-float var(--dur-ambient-1500) var(--ease-out) forwards; /* motion-allow: particle cadence; 美术节奏，不参与主题动效 */
   pointer-events: none;
 }
 @keyframes particle-float {
@@ -1128,7 +1689,7 @@ onUnmounted(() => {
   box-shadow: 0 4px 16px color-mix(in srgb, var(--text) 15%, transparent);
   padding: 4px;
   margin-bottom: 6px;
-  z-index: 401;
+  z-index: var(--layer-pet-menu);
   min-width: 90px;
 }
 .pet-menu button {
@@ -1136,7 +1697,7 @@ onUnmounted(() => {
   border: none;
   border-radius: var(--radius-xs);
   cursor: pointer;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   padding: 5px 10px;
   text-align: left;
   white-space: nowrap;
@@ -1148,14 +1709,14 @@ onUnmounted(() => {
 
 /* ── 图片皮肤的 3D 透视动画（3D 桌宠由 Three.js 自行渲染动画，不应用 CSS 关键帧） ── */
 .is-idle .desktop-pet__img {
-  animation: pet-bob 3.2s var(--ease-in-out) infinite;
+  animation: pet-bob var(--dur-ambient-3200) var(--ease-in-out) infinite; /* 美术节奏，不参与主题动效 */
 }
 @keyframes pet-bob {
   0%, 100% { transform: translateY(0) rotateY(0deg); }
   50% { transform: translateY(-6px) rotateY(8deg); }
 }
 .is-idle.is-flipped .desktop-pet__img {
-  animation: pet-bob-flip 3.2s var(--ease-in-out) infinite;
+  animation: pet-bob-flip var(--dur-ambient-3200) var(--ease-in-out) infinite; /* 美术节奏，不参与主题动效 */
 }
 @keyframes pet-bob-flip {
   0%, 100% { transform: translateY(0) rotateY(180deg); }
@@ -1163,14 +1724,14 @@ onUnmounted(() => {
 }
 
 .is-walk .desktop-pet__img {
-  animation: pet-walk 0.4s var(--ease-in-out) infinite;
+  animation: pet-walk 0.4s var(--ease-in-out) infinite; /* 美术节奏，不参与主题动效 */
 }
 @keyframes pet-walk {
   0%, 100% { transform: translateY(0) rotateY(0deg) rotateZ(-3deg); }
   50% { transform: translateY(-5px) rotateY(15deg) rotateZ(3deg); }
 }
 .is-walk.is-flipped .desktop-pet__img {
-  animation: pet-walk-flip 0.4s var(--ease-in-out) infinite;
+  animation: pet-walk-flip 0.4s var(--ease-in-out) infinite; /* 美术节奏，不参与主题动效 */
 }
 @keyframes pet-walk-flip {
   0%, 100% { transform: translateY(0) rotateY(180deg) rotateZ(-3deg); }
@@ -1178,7 +1739,7 @@ onUnmounted(() => {
 }
 
 .is-spin .desktop-pet__img {
-  animation: pet-spin-3d 1.1s linear infinite;
+  animation: pet-spin-3d var(--dur-ambient-1100) linear infinite; /* 美术节奏，不参与主题动效 */
 }
 @keyframes pet-spin-3d {
   0% { transform: rotateY(0deg); }
@@ -1186,7 +1747,7 @@ onUnmounted(() => {
 }
 
 .is-dance .desktop-pet__img {
-  animation: pet-dance-3d 0.5s var(--ease-in-out) infinite;
+  animation: pet-dance-3d var(--dur-ambient-500) var(--ease-in-out) infinite; /* 美术节奏，不参与主题动效 */
 }
 @keyframes pet-dance-3d {
   0%, 100% { transform: translateY(0) rotateY(-15deg) rotateZ(-8deg) scale(1); }
@@ -1196,7 +1757,7 @@ onUnmounted(() => {
 }
 
 .is-excited .desktop-pet__img {
-  animation: pet-excited-3d 0.35s var(--ease-in-out) infinite;
+  animation: pet-excited-3d 0.35s var(--ease-in-out) infinite; /* 美术节奏，不参与主题动效 */
 }
 @keyframes pet-excited-3d {
   0%, 100% { transform: translateY(0) rotateY(0deg) scale(1); }
@@ -1204,7 +1765,7 @@ onUnmounted(() => {
 }
 
 .is-sleep .desktop-pet__img {
-  animation: pet-sleep 2.8s var(--ease-in-out) infinite;
+  animation: pet-sleep var(--dur-ambient-2800) var(--ease-in-out) infinite; /* 美术节奏，不参与主题动效 */
   opacity: 0.85;
 }
 @keyframes pet-sleep {
@@ -1213,7 +1774,7 @@ onUnmounted(() => {
 }
 
 .is-work .desktop-pet__img {
-  animation: pet-work-3d 1.8s var(--ease-in-out) infinite;
+  animation: pet-work-3d var(--dur-pulse) var(--ease-in-out) infinite; /* 工作循环：与 --dur-pulse（1.8s）同义 */
 }
 @keyframes pet-work-3d {
   0%, 100% { transform: translateY(0) rotateY(-5deg) rotateZ(-2deg); }
@@ -1221,7 +1782,7 @@ onUnmounted(() => {
 }
 
 .is-think .desktop-pet__img {
-  animation: pet-think-3d 2s var(--ease-in-out) infinite;
+  animation: pet-think-3d var(--dur-ambient-2000) var(--ease-in-out) infinite; /* 美术节奏，不参与主题动效 */
 }
 @keyframes pet-think-3d {
   0%, 100% { transform: rotateY(-8deg) rotateZ(-3deg) translateY(0); }
@@ -1229,7 +1790,7 @@ onUnmounted(() => {
 }
 
 .is-sad .desktop-pet__img {
-  animation: pet-sad 2s var(--ease-in-out) infinite;
+  animation: pet-sad var(--dur-ambient-2000) var(--ease-in-out) infinite; /* 美术节奏，不参与主题动效 */
   opacity: 0.7;
 }
 @keyframes pet-sad {
@@ -1238,7 +1799,7 @@ onUnmounted(() => {
 }
 
 .is-celebrate .desktop-pet__img {
-  animation: pet-celebrate-3d 0.6s var(--ease-in-out) infinite;
+  animation: pet-celebrate-3d var(--dur-ambient-600) var(--ease-in-out) infinite; /* 美术节奏，不参与主题动效 */
 }
 @keyframes pet-celebrate-3d {
   0% { transform: translateY(0) scale(1) rotateY(0deg); }
@@ -1258,6 +1819,8 @@ onUnmounted(() => {
 
 /* ── PSI 意识气泡 ── */
 .pet-bubble--psi {
+  /* 与普通情绪气泡同时出现时向上错开，避免绝对定位后互相覆盖 */
+  bottom: calc(100% + 34px);
   border-color: color-mix(in srgb, var(--accent) 60%, transparent);
   color: var(--accent);
   font-weight: 600;
@@ -1277,8 +1840,8 @@ onUnmounted(() => {
   box-shadow: 0 8px 28px color-mix(in srgb, var(--text) 20%, transparent);
   padding: 10px 12px;
   margin-bottom: 8px;
-  z-index: 402;
-  font-size: 11px;
+  z-index: var(--layer-pet-menu);
+  font-size: var(--fs-2xs);
   color: var(--text);
 }
 .psi-panel__head {
@@ -1286,7 +1849,7 @@ onUnmounted(() => {
   align-items: center;
   justify-content: space-between;
   font-weight: 700;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   margin-bottom: 2px;
 }
 .psi-panel__phi {
@@ -1296,7 +1859,7 @@ onUnmounted(() => {
 .psi-panel__phase {
   color: var(--text-dim);
   margin-bottom: 8px;
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
 }
 .psi-panel__bars {
   display: flex;

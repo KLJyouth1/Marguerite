@@ -6,6 +6,11 @@
          形状下命中，失配时回落到居中）。 -->
     <div
       class="chat-turn-row"
+      :class="{
+        'chat-turn-row--group-start': message.showHeader,
+        'chat-turn-row--group-cont': !message.showHeader
+          && (message.displayRole === 'user' || message.displayRole === 'assistant'),
+      }"
       :data-chat-turn-row="chatMessageKey(message, index)"
     >
       <slot
@@ -30,6 +35,8 @@
         :is-streaming="isStreaming"
         @edit="$emit('editMessage', $event)"
         @toggle-share="$emit('toggleShareMessage', $event)"
+        @quote="$emit('quoteMessage', $event)"
+        @show-full-message="$emit('showFullMessage', $event)"
       />
       <CompactionEvent
         v-else-if="message.displayRole === 'maintenance' && message.maintenance?.kind === 'context_compaction'"
@@ -60,6 +67,7 @@
         :plan-action-pending="planActionPending"
         :plan-actions-disabled="planActionsDisabled"
         :show-turn-outcome="isTurnTip(index)"
+        :show-turn-summary="index === lastAssistantIndex"
         :turn-started-at="turnStartTs(index)"
         @fork="$emit('forkConversation', forkThroughTurnId(index))"
         @regenerate="$emit('regenerateMessage', $event)"
@@ -77,7 +85,10 @@
         @plan-implement-new="$emit('planImplementNew', $event)"
         @plan-replan="$emit('planReplan', $event)"
         @plan-reuse-last="$emit('planReuseLast', $event)"
+        @quote="$emit('quoteMessage', $event)"
         @show-full-message="$emit('showFullMessage', $event)"
+        @turn-change-stats="$emit('turnChangeStats', $event)"
+        @turn-changes-reverted="$emit('turnChangesReverted', $event)"
       />
       <SystemMessage
         v-else
@@ -113,6 +124,8 @@ import { chatMessageKey } from '@/utils/chat/messageIdentity'
 
 const props = defineProps<{
   messages: ChatRenderedMessage[]
+  /** 本轮小结只挂在最后一条 assistant 上，历史轮次保持简短。 */
+  lastAssistantIndex?: number
   shareMode: boolean
   selectedMessageIds: Set<string>
   stripTimePrefix: (text: string) => string
@@ -148,6 +161,7 @@ defineEmits<{
   toggleToolItem: [renderKey: string]
   showToolResult: [content: string, title: string, context?: ToolResultContext]
   showFullMessage: [message: ChatRenderedMessage]
+  quoteMessage: [message: ChatRenderedMessage]
   forkConversation: [throughTurnId?: string]
   resolveInterrupt: [id: string, decision: 'allow-once' | 'allow-always' | 'deny']
   extendInterrupt: [id: string]
@@ -165,6 +179,9 @@ defineEmits<{
   planReplan: [target: PlanCardActionTarget]
   /** D-05/T08：复用上次计划。 */
   planReuseLast: [target: PlanCardActionTarget]
+  /** 本回合变更清单的统计（驱动「下一步建议」的可回退信号）。 */
+  turnChangeStats: [payload: { files: number, canRevert: boolean }]
+  turnChangesReverted: [count: number]
 }>()
 
 // Legacy transcripts can only use the whole-conversation fallback at the
@@ -240,5 +257,16 @@ function turnStartTs(index: number): string | number | null {
   flex-direction: column;
   width: 100%;
   min-width: 0;
+}
+
+/* 连续同角色分组：组内后续消息收紧上间距，让「头像/标签只在首条出现」的分组
+   读成一段连续发言，而不是一串互不相干的独立气泡。间距只作用于本行容器，
+   不改变子组件自己的阅读列/对齐规则。 */
+.chat-turn-row--group-cont {
+  --chat-row-pad-top: 0.125rem;
+}
+
+.chat-turn-row--group-start {
+  --chat-row-pad-top: 0.625rem;
 }
 </style>

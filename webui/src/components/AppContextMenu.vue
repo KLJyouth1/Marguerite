@@ -154,7 +154,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .ctx-menu {
   position: fixed;
-  z-index: 4000;
+  z-index: var(--layer-context-menu);
   min-width: 180px;
   padding: 0.25rem;
   display: flex;

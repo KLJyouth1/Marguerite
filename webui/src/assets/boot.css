@@ -12,7 +12,7 @@
 #mq-boot {
   position: fixed;
   inset: 0;
-  z-index: 2147483000;
+  z-index: var(--layer-boot);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -134,7 +134,7 @@ html[data-boot='off'] #mq-boot {
 
 .mq-boot-node__label {
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: var(--fs-2xs);
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: color-mix(in srgb, var(--text) 55%, transparent);
@@ -192,7 +192,7 @@ html[data-boot='off'] #mq-boot {
 
 .mq-boot-tagline {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   letter-spacing: 0.28em;
   text-transform: uppercase;
   color: color-mix(in srgb, var(--text) 48%, transparent);
@@ -232,7 +232,7 @@ html[data-boot='off'] #mq-boot {
   flex-direction: column;
   gap: 4px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   letter-spacing: 0.04em;
   color: color-mix(in srgb, var(--text) 42%, transparent);
   max-width: min(42ch, 46vw);

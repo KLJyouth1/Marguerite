@@ -73,12 +73,38 @@ fn path_str(path: &Path) -> String {
     path.to_string_lossy().into_owned()
 }
 
-/// 一个普通文件条目：`present` 与 `bytes` 各自如实。
-fn file_entry(path: &Path) -> Value {
-    match file_bytes(path) {
-        Some(bytes) => json!({ "present": true, "bytes": bytes, "path": path_str(path) }),
-        None => json!({ "present": false, "bytes": Value::Null, "path": path_str(path) }),
+/// 计划库条目：2026-11-02 起按会话落到 `plans/` 目录（一会话一 JSON）。
+///
+/// 旧版单一 `plans.json` 仍在首次迁移前存在，因此在 `plans/` 不存在时回落读它；
+/// `layout` 区分两种形态，避免面板把「目录还没建」误报成「计划库没了」。
+fn plans_entry(data: &Path) -> Value {
+    let dir = data.join("plans");
+    if let Some((files, bytes)) = dir_usage(&dir) {
+        return json!({
+            "present": true,
+            "files": files,
+            "bytes": bytes,
+            "path": path_str(&dir),
+            "layout": "per_session",
+        });
     }
+    let legacy = data.join("plans.json");
+    if let Some(bytes) = file_bytes(&legacy) {
+        return json!({
+            "present": true,
+            "files": 1,
+            "bytes": bytes,
+            "path": path_str(&legacy),
+            "layout": "legacy_single_file",
+        });
+    }
+    json!({
+        "present": false,
+        "files": 0,
+        "bytes": Value::Null,
+        "path": path_str(&dir),
+        "layout": "per_session",
+    })
 }
 
 /// 同一个库的附属文件（WAL 模式下 `-wal` 才是「还没合并下去的写入量」）。
@@ -211,7 +237,7 @@ fn report_at(data: &Path, sidecar_dir: &Path) -> Value {
             "budget_bytes": crate::context::session::CONTEXT_DIR_BUDGET_BYTES,
             "partial_flush_interval_ms": crate::context::session::PARTIAL_FLUSH_INTERVAL_MS,
         },
-        "plans": file_entry(&data.join("plans.json")),
+        "plans": plans_entry(data),
         "decision_log": decision_log_entry(data),
         "tool_spool": {
             "present": spool.is_some(),

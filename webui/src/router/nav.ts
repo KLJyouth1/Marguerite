@@ -115,6 +115,42 @@ export function getNavigationItems(slot: NavigationSlot): NavigationItem[] {
     }))
 }
 
+/**
+ * 左栏常驻入口（信息架构收敛，2026-11-03）。
+ *
+ * 常驻入口只回答四个问题：「从哪开始」「上次做到哪」「这次交付什么」「系统怎么配」。
+ * 其余所有目的地（编辑器/终端/浏览器驾驶舱/日志/引擎健康/技能/定时/插件/实验玩具…）
+ * 不再直接占用左栏，改由 **设置分区**（设置 → 工作区 / 运行观测 / 资源库）与
+ * **命令面板/对话内能力包** 承载 —— 路由本身一个都不删，深链全部保留。
+ *
+ * 计数口径：新建任务按钮 + 3 条路由行 + 设置 = 5。守卫见
+ * `webui/src/router/primaryRail.test.ts`（超过即红）。
+ */
+export const PRIMARY_RAIL_PATHS = ['/sessions', '/task', '/artifacts'] as const
+
+/** 左栏常驻入口上限（含「新建任务」与「设置」两个非路由入口）。 */
+export const PRIMARY_SIDEBAR_ENTRY_LIMIT = 5
+
+export function getPrimaryRail(): NavigationItem[] {
+  const byPath = new Map(
+    getNavigationItems('primary').map(item => [item.path, item]),
+  )
+  return PRIMARY_RAIL_PATHS
+    .map(path => byPath.get(path))
+    .filter((item): item is NavigationItem => Boolean(item))
+}
+
+/**
+ * 按路径取「导航标签」（与左栏/命令面板同一个解析器）。
+ *
+ * 设置分区里的目的地卡片用它取名字，避免再抄一份英文标题、也避免新加几十个
+ * 只被一处引用的 i18n key。找不到路由时回退到路径本身（不会渲染空白行）。
+ */
+export function getNavLabelForPath(path: string): string {
+  const route = navRoutes.find(item => item.path === path)
+  return route ? navTitle(route) : path
+}
+
 // The flat, always-visible destinations shared by the desktop rail, mobile
 // drawer, and command palette. Chat is excluded because the dedicated New-chat
 // action owns that destination.

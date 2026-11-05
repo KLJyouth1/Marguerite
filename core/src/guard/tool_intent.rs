@@ -322,8 +322,12 @@ fn batch_marker(args: &serde_json::Value) -> Option<usize> {
     None
 }
 
-/// 命令参数命令串是否含破坏性 token
-fn command_is_destructive(command: &str) -> bool {
+/// 命令参数命令串是否含破坏性 token。
+///
+/// `pub` 供 [`crate::guard::approval_policy`] 的 `args.destructive-command` 规则复用
+/// **同一份词表**——两处各自维护一份 token 列表必然漂移（一处加了 `--purge`、另一处
+/// 没加，就会出现「意图判定说高危、策略表说放行」的分裂）。
+pub fn command_is_destructive(command: &str) -> bool {
     let low = command.to_lowercase();
     HIGH_RISK_COMMAND_TOKENS
         .iter()

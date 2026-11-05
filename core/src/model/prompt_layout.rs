@@ -151,7 +151,7 @@ impl PromptLayout {
     }
 }
 
-fn fingerprint(value: &str) -> String {
+pub(crate) fn fingerprint(value: &str) -> String {
     // FNV-1a avoids a randomized process hash and requires no dependency.
     let mut hash: u64 = 0xcbf29ce484222325;
     for byte in value.as_bytes() {

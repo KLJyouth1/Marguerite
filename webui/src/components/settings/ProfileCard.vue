@@ -177,7 +177,7 @@ async function analyze() {
   justify-content: flex-end;
 }
 .profile-card__spinner {
-  animation: profile-spin 0.8s linear infinite;
+  animation: profile-spin var(--dur-ambient-800) linear infinite;
   border: 2px solid currentColor;
   border-radius: 50%;
   border-top-color: transparent;
@@ -233,7 +233,7 @@ async function analyze() {
 }
 @media (prefers-reduced-motion: reduce) {
   .profile-card__spinner {
-    animation-duration: 1.6s; /* motion-allow: spinner cadence under reduced motion */
+    animation-duration: var(--dur-ambient-1600); /* motion-allow: spinner cadence under reduced motion */
   }
 }
 </style>

@@ -179,6 +179,18 @@
         >
           {{ aborting ? t('sessions.inspect.aborting') : t('sessions.inspect.abortRun') }}
         </button>
+        <button
+          type="button"
+          class="btn btn--ghost"
+          :disabled="Boolean(lifecycleBusy)"
+          @click="resumeSession"
+        >sessions.resume</button>
+        <button
+          type="button"
+          class="btn btn--ghost"
+          :disabled="Boolean(lifecycleBusy)"
+          @click="replaySession"
+        >sessions.replay</button>
       </footer>
     </aside>
   </div>
@@ -262,6 +274,38 @@ const {
 const { renderMarkdown, stripDirectiveTags, stripTimePrefix } = useChatTextRendering()
 const { pushToast } = useToasts()
 const { confirm } = useConfirm()
+const rpc = useRpcStore()
+const lifecycleBusy = ref('')
+
+/**
+ * 会话可继续性动作：`sessions.resume`（恢复消息帧 + 压缩交接）与
+ * `sessions.replay`（只读回放）。这两条 RPC 此前只有后端与测试，抽屉里没有入口。
+ */
+async function resumeSession() {
+  const item = props.item
+  if (!item || lifecycleBusy.value) return
+  lifecycleBusy.value = 'sessions.resume'
+  try {
+    const data = await rpc.call<{ frameCount?: number; resumable?: boolean; notes?: string[] }>(
+      'sessions.resume', { key: item.key },
+    )
+    pushToast(`sessions.resume: ${data?.frameCount ?? 0} 帧 · resumable=${String(data?.resumable ?? false)}`, { tone: 'ok' })
+  } catch (e) {
+    pushToast(`sessions.resume 失败：${e instanceof Error ? e.message : String(e)}`, { tone: 'danger' })
+  } finally { lifecycleBusy.value = '' }
+}
+
+async function replaySession() {
+  const item = props.item
+  if (!item || lifecycleBusy.value) return
+  lifecycleBusy.value = 'sessions.replay'
+  try {
+    const data = await rpc.call<{ frameCount?: number; readOnly?: boolean }>('sessions.replay', { key: item.key })
+    pushToast(`sessions.replay: ${data?.frameCount ?? 0} 帧（只读=${String(data?.readOnly ?? true)}）`, { tone: 'ok' })
+  } catch (e) {
+    pushToast(`sessions.replay 失败：${e instanceof Error ? e.message : String(e)}`, { tone: 'danger' })
+  } finally { lifecycleBusy.value = '' }
+}
 const rt = useRunTrace()
 
 function transcriptToolStateScope(rowId: string): string {
@@ -633,7 +677,7 @@ onUnmounted(() => {
   inset: 0;
   justify-content: flex-end;
   position: fixed;
-  z-index: 300;
+  z-index: var(--layer-drawer);
 }
 
 .inspect-drawer {

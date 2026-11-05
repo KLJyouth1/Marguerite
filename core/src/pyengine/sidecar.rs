@@ -1790,28 +1790,44 @@ async fn check_health(cfg: &SidecarConfig, wait: Duration) -> bool {
     // 非 /api/health（那是 Rust 网关自己的端点）。
     let url = format!("http://127.0.0.1:{}{}", cfg.port, ready_probe_path());
     timeout(wait, async {
-        match reqwest::Client::builder()
-            // 客户端超时必须与调用方给的上限一致：固定 2s 会让「长超时复核」
-            // 形同虚设（外层给 10s，内层 2s 先断，永远区分不出「忙」）。
-            .timeout(wait)
-            // 回环健康探测绝不能被系统代理接管：代理会替回环目标回 502（本机实测
-            // `ProxyServer=127.0.0.1:7890` 的 clash），于是「侧车已经起来了」被读成
-            // 「健康检查失败」→ 整台机器静默降级成纯 Rust 模式（能力子集）。
-            .no_proxy()
-            .build()
-        {
-            Ok(c) => match c.get(&url).send().await {
-                // 「有回答」本身即存活证据：侧车限流曾对 /health 回 **429**（实测 21/90 次），
-                // 旧判定 `is_success()` 会把限流读成「引擎已死」→ 杀掉健康引擎。
-                // 只有 5xx（应用真的坏了）与传输失败才算不健康。
-                Ok(resp) => health_status_is_alive(resp.status().as_u16()),
-                Err(_) => false,
-            },
+        // 逐请求超时（而非 client 级）让「长超时复核」保持有效：固定 2s
+        // client 会让外层 10s 复核形同虚设。
+        match health_probe_client().get(&url).timeout(wait).send().await {
+            // 「有回答」本身即存活证据：侧车限流曾对 /health 回 **429**（实测 21/90 次），
+            // 旧判定 `is_success()` 会把限流读成「引擎已死」→ 杀掉健康引擎。
+            // 只有 5xx（应用真的坏了）与传输失败才算不健康。
+            Ok(resp) => health_status_is_alive(resp.status().as_u16()),
             Err(_) => false,
         }
     })
     .await
     .unwrap_or(false)
+}
+
+/// 探活复用的 HTTP 客户端（进程级单例）。
+///
+/// 为什么必须复用：supervisor 每 2s 探一次 `/ready`。旧实现每次
+/// `reqwest::Client::builder()` 都新建一个 client，也等于新建一条 TCP ——
+/// 侧车 uvicorn 的空闲 keep-alive 只有 5s，连接来不及复用就被丢弃。真机
+/// 采样（2026-11-02）显示 `marguerite-gui.exe` 因此每分钟向侧车建立
+/// 12–15 条短连接，Proactor 上每次 teardown 都记一条断连噪音。复用同一
+/// client 后连接池跨探活保活，稳态只保留一条回环连接。
+///
+/// `.no_proxy()` 绝不能丢：系统代理会替回环目标回 502（本机实测
+/// `ProxyServer=127.0.0.1:7890` 的 clash），于是「侧车已经起来了」被读成
+/// 「健康检查失败」→ 整台机器静默降级成纯 Rust 模式（能力子集）。
+fn health_probe_client() -> &'static reqwest::Client {
+    static C: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
+    C.get_or_init(|| {
+        reqwest::Client::builder()
+            .no_proxy()
+            // 侧车重启会换随机端口；旧端口的空闲连接必须有上限，否则每次
+            // 重启都会在池里留下一条永不回收的连接。
+            .pool_idle_timeout(Duration::from_secs(60))
+            .pool_max_idle_per_host(1)
+            .build()
+            .unwrap_or_else(|_| reqwest::Client::new())
+    })
 }
 
 async fn wait_healthy(cfg: &SidecarConfig, total: Duration) -> Result<()> {

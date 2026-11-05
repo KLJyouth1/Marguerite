@@ -256,7 +256,7 @@ onMounted(load)
   gap: 16px;
   align-items: start;
 }
-@media (max-width: 900px) {
+@media (max-width: 1100px) {
   .rules-grid {
     grid-template-columns: 1fr;
   }

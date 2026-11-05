@@ -98,6 +98,10 @@ const usageSnapshot = ref<UsageSnapshot | null>(null)
 const taskTitles = ref<Map<string, string>>(new Map())
 const usageLoading = ref(false)
 const usageError = ref<string | null>(null)
+// 首帧 `usageLoading` 尚未置位（onActivated 在首屏渲染之后才跑），只有
+// snapshot 本身能证明"数据已到"——KPI 据此决定渲染数值还是骨架，
+// 避免冷加载时先闪一帧 0 / $0.0000。
+const usageReady = computed(() => usageSnapshot.value !== null)
 const heatmapPoints = ref<UsageDailyPoint[]>([])
 const heatmapState = ref<'idle' | 'loading' | 'ready' | 'error'>('idle')
 const sessions = computed<SessionRow[]>(() => usageSnapshot.value?.sessions || [])
@@ -712,6 +716,7 @@ function download(filename: string, mime: string, content: string) {
     lastStatus,
     usageLoading,
     usageError,
+    usageReady,
     expandedSessions,
     tableColumns,
     sortableCols,

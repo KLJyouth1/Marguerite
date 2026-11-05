@@ -107,16 +107,16 @@ function credentialSummary(spec: ChannelEditorSpec): string {
 }
 .ctg__card:hover, .ctg__card:focus-visible { background: var(--bg-elevated); border-color: var(--border-strong, var(--border)); }
 .ctg__card:focus-visible { box-shadow: var(--focus-ring); outline: 0; }
-.ctg__card :deep(.brand-mark) { font-size: 16px; height: 40px; width: 40px; }
+.ctg__card :deep(.brand-mark) { font-size: var(--fs-md); height: 40px; width: 40px; }
 .ctg__name { color: var(--text); font-size: var(--fs-sm); font-weight: 600; line-height: 1.25; }
-.ctg__cred { color: var(--text-dim); font-size: 11px; line-height: 1.4; min-width: 0; overflow-wrap: anywhere; }
+.ctg__cred { color: var(--text-dim); font-size: var(--fs-2xs); line-height: 1.4; min-width: 0; overflow-wrap: anywhere; }
 .ctg__skeleton { background: var(--bg-surface-2); border-radius: var(--radius-md); display: block; min-height: 108px; }
 .ctg__error { align-items: center; color: var(--danger); display: flex; flex-wrap: wrap; font-size: var(--fs-sm); gap: var(--sp-2); justify-content: space-between; margin: 0; }
 
-@media (max-width: 768px) {
+@media (max-width: 480px) {
   .ctg__grid { grid-template-columns: repeat(2, 1fr); }
 }
-@media (max-width: 400px) {
+@media (max-width: 480px) {
   .ctg__grid { grid-template-columns: 1fr; }
 }
 </style>

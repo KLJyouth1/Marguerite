@@ -38,6 +38,10 @@ interface AstNode {
   type: number
   tag: string
   children?: AstNode[]
+  /** v-if nodes (type 9) carry branches; each branch is type 10. */
+  branches?: AstNode[]
+  condition?: { content?: string }
+  loc?: { source?: string }
 }
 
 /** Depth-first search for the first `<header>` in the template AST. */
@@ -51,38 +55,92 @@ function findTag(node: AstNode, tag: string): AstNode | null {
 }
 
 /**
- * Direct element children of the topbar `<header>`, in document order.
- *
- * Element-type nodes only (NODE_ELEMENT === 1). A `v-if`-gated element such as
- * the drag region compiles to a COMPOUND_EXPRESSION wrapper rather than a bare
- * element node, so it is deliberately not counted here — it is taken out of the
- * grid flow by CSS instead, and the two dedicated assertions below cover it.
+ * `v-if`-gated elements compile to a type-9 IF node whose element lives in a
+ * type-10 branch, so a pure `node.type === 1` filter silently drops them. That
+ * was how the ModeBadge gate (`v-if="!isCompactTopbar"`) disappeared from the
+ * child list. Expand the branch so the non-compact structure stays asserted.
  */
+function nodeTags(node: AstNode): string[] {
+  if (node.type === 1) return [node.tag]
+  if (node.type === 9) {
+    return (node.branches ?? []).flatMap(branch => (branch.children ?? []).flatMap(nodeTags))
+  }
+  return []
+}
+
+function allTags(node: AstNode): string[] {
+  const out = node.type === 1 ? [node.tag] : []
+  for (const child of node.children ?? []) out.push(...allTags(child))
+  if (node.type === 9) {
+    for (const branch of node.branches ?? []) out.push(...allTags(branch))
+  }
+  return out
+}
+
 function topbarChildren(): string[] {
   const header = findTag(ast as unknown as AstNode, 'header')
   if (!header) throw new Error('no <header> in App.vue template')
-  return (header.children ?? []).filter(node => node.type === 1).map(node => node.tag)
+  return (header.children ?? [])
+    .filter(node =>
+      node.type === 1
+      // The absolutely-positioned drag region is also a v-if node and must stay
+      // out of the grid-participant list (CSS keeps it out of flow).
+      || (node.type === 9 && !/topbar-drag-region/.test(node.loc?.source ?? '')),
+    )
+    .flatMap(nodeTags)
+}
+
+/** Find a v-if node anywhere under `root` whose branch condition matches. */
+function findIfByCondition(root: AstNode, condition: string): AstNode | null {
+  if (root.type === 9 && (root.branches ?? []).some(branch => branch.condition?.content === condition)) {
+    return root
+  }
+  for (const child of root.children ?? []) {
+    const hit = findIfByCondition(child, condition)
+    if (hit) return hit
+  }
+  for (const branch of root.branches ?? []) {
+    for (const child of branch.children ?? []) {
+      const hit = findIfByCondition(child, condition)
+      if (hit) return hit
+    }
+  }
+  return null
 }
 
 const scopedCss = descriptor.styles[0]?.content ?? ''
+const baseCss = readFileSync(resolve(process.cwd(), 'src/assets/base.css'), 'utf8')
 
 describe('topbar structure', () => {
-  it('exposes the four grid participants in declared column order', () => {
+  it('exposes the four non-compact grid participants in declared column order', () => {
     // `.topbar--chat` declares `auto minmax(0,1fr) auto auto` — four columns for
-    // four participants. A fifth grid-participating child makes `.topbar-right`
-    // auto-place onto an implicit second row, which is what pushed the window
-    // controls out of the bar on `/chat`.
+    // four participants in the non-compact branch. A fifth grid-participating
+    // child makes `.topbar-right` auto-place onto an implicit second row, which
+    // is what pushed the window controls out of the bar on `/chat`.
     //
-    // Five element children exist; the fifth is the absolutely positioned
-    // TitleBarControls, which takes no grid cell. Grid participants:
+    // Compact (≤820) intentionally drops the standalone ModeBadge from the grid
+    // and renders it inside the overflow menu instead, so that branch has three
+    // participants; the fourth column simply collapses there.
     const children = topbarChildren()
     expect(children).toContain('TitleBarControls')
     expect(children.filter(tag => tag !== 'TitleBarControls')).toEqual([
       'div',      // .topbar-left
       'div',      // #app-route-header (Chat teleport target)
-      'ModeBadge',
+      'ModeBadge', // non-compact only; compact copy lives in the overflow menu
       'div',      // .topbar-right (app cluster)
     ])
+  })
+
+  it('gates the standalone ModeBadge to the non-compact branch', () => {
+    expect(template).toMatch(/<ModeBadge\s+v-if="!isCompactTopbar"\s*\/>/)
+  })
+
+  it('renders the ModeBadge inside the compact topbar overflow menu', () => {
+    const header = findTag(ast as unknown as AstNode, 'header')
+    expect(header).not.toBeNull()
+    const compactBranch = findIfByCondition(header!, '_ctx.isCompactTopbar')
+    expect(compactBranch, 'compact topbar branch must exist').toBeTruthy()
+    expect(allTags(compactBranch!)).toContain('ModeBadge')
   })
 
   it('marks the desktop-shell class so the app cluster can reserve room', () => {
@@ -107,5 +165,18 @@ describe('topbar structure', () => {
     )
     expect(controlsCss).toMatch(/\.title-bar-controls\s*\{[^}]*position:\s*absolute/)
     expect(controlsCss).toMatch(/\.title-bar-controls\s*\{[^}]*z-index:\s*21/)
+  })
+
+  it('exposes the 52/48/40 topbar tiers and drives chat height from the shell variable', () => {
+    expect(baseCss).toMatch(/\.topbar--full\s*\{\s*--shell-topbar-h:\s*52px/)
+    expect(baseCss).toMatch(/\.topbar--compact\s*\{\s*--shell-topbar-h:\s*48px/)
+    expect(baseCss).toMatch(/\.topbar--ultra\s*\{\s*--shell-topbar-h:\s*40px/)
+    expect(baseCss).toMatch(/\.topbar--chat\s*\{[^}]*height:\s*var\(--shell-topbar-h, 52px\)/)
+  })
+
+  it('stacks the topbar and its menus on layer tokens (no bare 20/60)', () => {
+    expect(baseCss).toMatch(/\.topbar\s*\{[^}]*z-index:\s*var\(--layer-aux\)/)
+    expect(baseCss).not.toMatch(/z-index:\s*20\s*;/)
+    expect(baseCss).not.toMatch(/z-index:\s*60\s*;/)
   })
 })

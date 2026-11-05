@@ -158,18 +158,11 @@ impl PluginRuntime {
     }
 
     /// 不补建声明式清单的构造（测试隔离用：避免读到本机真实 `resources/plugins`）。
-    pub fn open_without_seed<P: AsRef<Path>, R: AsRef<Path>>(
-        root: P,
-        registry_path: R,
-    ) -> Self {
+    pub fn open_without_seed<P: AsRef<Path>, R: AsRef<Path>>(root: P, registry_path: R) -> Self {
         Self::open_inner(root, registry_path, false)
     }
 
-    fn open_inner<P: AsRef<Path>, R: AsRef<Path>>(
-        root: P,
-        registry_path: R,
-        seed: bool,
-    ) -> Self {
+    fn open_inner<P: AsRef<Path>, R: AsRef<Path>>(root: P, registry_path: R, seed: bool) -> Self {
         let root = root.as_ref().to_path_buf();
         let registry_path = registry_path.as_ref().to_path_buf();
         let mut loader = PluginLoader::create(&root);
@@ -274,34 +267,30 @@ impl PluginRuntime {
                 Some(rel) if !declarative => dir.join(rel),
                 _ => PathBuf::new(),
             };
-            self.loader.registry.upsert(crate::plugins::di::PluginRegistryEntry {
-                name,
-                version: m.version,
-                entry,
-                enabled: true,
-                depends_on: m.dependencies,
-                source: "manifest".to_string(),
-                declarative,
-            });
+            self.loader
+                .registry
+                .upsert(crate::plugins::di::PluginRegistryEntry {
+                    name,
+                    version: m.version,
+                    entry,
+                    enabled: true,
+                    depends_on: m.dependencies,
+                    source: "manifest".to_string(),
+                    declarative,
+                });
         }
         dropped.sort();
         dropped
     }
 
     fn reload_all_internal(&mut self) -> anyhow::Result<Vec<String>> {
-        let order = self
-            .loader
-            .reload_all(&mut self.di, &mut self.container)?;
+        let order = self.loader.reload_all(&mut self.di, &mut self.container)?;
         self.last_order = order.clone();
         Ok(order)
     }
 
     /// 热启用/停用：改写注册表 → 落盘 → 整体重跑 DI。失败回滚。
-    pub fn set_enabled(
-        &mut self,
-        name: &str,
-        enabled: bool,
-    ) -> Result<ToggleOutcome, ToggleError> {
+    pub fn set_enabled(&mut self, name: &str, enabled: bool) -> Result<ToggleOutcome, ToggleError> {
         let name = name.trim();
         if name.is_empty() {
             return Err(ToggleError::NotFound(String::new()));
@@ -386,6 +375,47 @@ impl PluginRuntime {
         })
     }
 
+    /// 市场安装提交：把已落盘目录的条目写入持久注册表并重跑 DI（失败回滚）。
+    ///
+    /// 与 [`Self::set_enabled`] 的区别：这里接受**新条目**（市场新装），而 set_enabled
+    /// 只切已存在条目。落盘失败 / 重载失败都恢复旧条目，绝不留下"界面显示启用、
+    /// 重启即丢"的半状态。
+    pub fn register_installed(
+        &mut self,
+        entry: crate::plugins::di::PluginRegistryEntry,
+    ) -> Result<Vec<String>, String> {
+        let previous = self.loader.registry.entries.get(&entry.name).cloned();
+        let name = entry.name.clone();
+        self.loader.registry.upsert(entry);
+        if let Err(e) = self.loader.save_registry_file(&self.registry_path) {
+            self.restore_registry_entry(&name, previous);
+            return Err(format!("写入插件注册表失败：{e}"));
+        }
+        match self.reload_all_internal() {
+            Ok(order) => Ok(order),
+            Err(e) => {
+                self.restore_registry_entry(&name, previous);
+                let _ = self.loader.save_registry_file(&self.registry_path);
+                let _ = self.reload_all_internal();
+                Err(format!("注册后重新加载失败：{e}"))
+            }
+        }
+    }
+
+    /// 恢复/移除一个注册表条目（回滚辅助，尽力而为但不掩盖原始错误）。
+    fn restore_registry_entry(
+        &mut self,
+        name: &str,
+        previous: Option<crate::plugins::di::PluginRegistryEntry>,
+    ) {
+        match previous {
+            Some(entry) => self.loader.registry.upsert(entry),
+            None => {
+                self.loader.registry.entries.remove(name);
+            }
+        }
+    }
+
     /// 删除插件：清单文件 + 注册表条目，并重跑 DI。
     ///
     /// 顺序与回滚：
@@ -436,7 +466,12 @@ impl PluginRuntime {
         let previous_entry = self.loader.registry.entries.remove(name);
         let removed_registry = previous_entry.is_some();
         if let Err(e) = self.loader.save_registry_file(&self.registry_path) {
-            self.restore_removed(name, manifest_path.as_deref(), &manifest_raw, previous_entry);
+            self.restore_removed(
+                name,
+                manifest_path.as_deref(),
+                &manifest_raw,
+                previous_entry,
+            );
             return Err(RemoveError::Persist(e.to_string()));
         }
 
@@ -448,7 +483,12 @@ impl PluginRuntime {
                 order,
             }),
             Err(e) => {
-                self.restore_removed(name, manifest_path.as_deref(), &manifest_raw, previous_entry);
+                self.restore_removed(
+                    name,
+                    manifest_path.as_deref(),
+                    &manifest_raw,
+                    previous_entry,
+                );
                 let _ = self.loader.save_registry_file(&self.registry_path);
                 let _ = self.reload_all_internal();
                 Err(RemoveError::Load(e.to_string()))
@@ -474,10 +514,7 @@ impl PluginRuntime {
 
     /// 统一覆盖率（只读）：注册表 + managed + manifests + patches + 红线。
     pub fn coverage(&self) -> Value {
-        self.coverage_for(
-            plugin_manifest_dir().as_deref(),
-            patches_dir().as_deref(),
-        )
+        self.coverage_for(plugin_manifest_dir().as_deref(), patches_dir().as_deref())
     }
 
     /// 可注入目录的覆盖率实现（供测试；不读取全局路径）。
@@ -485,11 +522,7 @@ impl PluginRuntime {
         let managed = scan_managed(&self.root.join("managed"));
         let (manifests, skipped) = scan_manifests(manifests_dir);
         let registry = &self.loader.registry;
-        let suspects: HashSet<String> = self
-            .loader
-            .context_leak_suspects()
-            .into_iter()
-            .collect();
+        let suspects: HashSet<String> = self.loader.context_leak_suspects().into_iter().collect();
 
         let mut recs: BTreeMap<String, Rec> = BTreeMap::new();
         for e in registry.entries.values() {
@@ -599,7 +632,9 @@ impl PluginRuntime {
                     "error": e.to_string(),
                 }),
             },
-            None => json!({ "total": Value::Null, "dir": Value::Null, "error": "patches 目录未解析到" }),
+            None => {
+                json!({ "total": Value::Null, "dir": Value::Null, "error": "patches 目录未解析到" })
+            }
         };
 
         json!({
@@ -688,10 +723,7 @@ fn scan_managed(dir: &Path) -> ManagedScan {
             continue;
         }
         scan.total += 1;
-        let is_symlink = entry
-            .file_type()
-            .map(|ft| ft.is_symlink())
-            .unwrap_or(false);
+        let is_symlink = entry.file_type().map(|ft| ft.is_symlink()).unwrap_or(false);
         if is_symlink {
             scan.symlinks += 1;
             if std::fs::read_link(entry.path()).is_err() {
@@ -712,7 +744,9 @@ fn scan_manifests(dir: Option<&Path>) -> (Vec<PluginManifest>, Vec<Value>) {
     let Ok(rd) = std::fs::read_dir(dir) else {
         return (
             Vec::new(),
-            vec![json!({ "path": dir.display().to_string(), "reason": "manifests-dir-unreadable" })],
+            vec![
+                json!({ "path": dir.display().to_string(), "reason": "manifests-dir-unreadable" }),
+            ],
         );
     };
     let mut out = Vec::new();
@@ -836,12 +870,14 @@ mod tests {
 
         let out = rt.set_enabled("alpha", false).unwrap();
         assert!(!out.order.contains(&"alpha".to_string()));
-        assert!(!PluginRegistryFile::load(&registry)
-            .unwrap()
-            .entries
-            .get("alpha")
-            .unwrap()
-            .enabled);
+        assert!(
+            !PluginRegistryFile::load(&registry)
+                .unwrap()
+                .entries
+                .get("alpha")
+                .unwrap()
+                .enabled
+        );
         std::fs::remove_dir_all(root).ok();
     }
 
@@ -877,10 +913,7 @@ mod tests {
     fn reload_unknown_is_not_found() {
         let (root, registry) = temp_root("reload");
         let mut rt = PluginRuntime::open_without_seed(&root, &registry);
-        assert_eq!(
-            rt.reload("ghost").unwrap_err().code(),
-            "PLUGIN_NOT_FOUND"
-        );
+        assert_eq!(rt.reload("ghost").unwrap_err().code(), "PLUGIN_NOT_FOUND");
         std::fs::remove_dir_all(root).ok();
     }
 
@@ -958,7 +991,10 @@ mod tests {
 
         let mut rt = PluginRuntime::open_without_seed(&root, &registry);
         let dropped = rt.seed_from_dir(Some(&manifests));
-        assert!(dropped.is_empty(), "依赖齐全时不应丢弃任何条目: {dropped:?}");
+        assert!(
+            dropped.is_empty(),
+            "依赖齐全时不应丢弃任何条目: {dropped:?}"
+        );
         assert!(rt
             .loader
             .registry
@@ -1038,7 +1074,10 @@ mod tests {
 
         let err = rt.remove("core", Some(&manifests)).unwrap_err();
         assert_eq!(err.code(), "PLUGIN_IN_USE");
-        assert!(manifests.join("core.plugin.json").exists(), "被依赖时不得删除");
+        assert!(
+            manifests.join("core.plugin.json").exists(),
+            "被依赖时不得删除"
+        );
         std::fs::remove_dir_all(root).ok();
     }
 

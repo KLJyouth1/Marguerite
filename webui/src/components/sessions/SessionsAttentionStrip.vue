@@ -134,11 +134,11 @@ const isIdle = computed(() => props.approvalsCount === 0 && activeCount.value ==
 }
 
 .hub-attention__tile.is-blocked {
-  animation: hub-attention-glow 2s ease-in-out infinite;
+  animation: hub-attention-glow var(--dur-ambient-2000) ease-in-out infinite;
 }
 
 .hub-attention__tile.is-active {
-  animation: hub-attention-pulse 2s ease-in-out infinite;
+  animation: hub-attention-pulse var(--dur-ambient-2000) ease-in-out infinite;
 }
 
 @keyframes hub-attention-glow {
@@ -157,7 +157,7 @@ const isIdle = computed(() => props.approvalsCount === 0 && activeCount.value ==
   display: inline-block;
   height: 8px;
   width: 8px;
-  animation: pulse 1.5s ease-in-out infinite;
+  animation: pulse var(--dur-ambient-1500) ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

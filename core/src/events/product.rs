@@ -69,7 +69,10 @@ pub const PRODUCT_EVENTS: [&str; 12] = [
 /// kind → 事件信封类型（前端消费的事件类型段）
 pub fn envelope_type(kind: &str) -> EventType {
     match kind {
-        PLAN_CONFIRMED => EventType::Plan,
+        // 计划确认只保留审计日志 + 通用状态帧：计划的可见进度已由
+        // `PlanRevision` / `PlanRun` 两条事件表达，再发一条 `plan` 只会让
+        // 界面把同一事实画两遍（G2「发了没人听」的根因）。`plan` 线名已删除。
+        PLAN_CONFIRMED => EventType::Status,
         TOOL_CALL => EventType::ToolCall,
         TASK_COMPLETED => EventType::Done,
         TASK_FAILED => EventType::Error,
@@ -183,7 +186,7 @@ pub fn emit(kind: &str, session: &str, fields: Value) {
         }
     }
     if let Some(bus) = crate::events::global_bus() {
-        bus.publish(Envelope::new(envelope_type(kind), payload.clone(), session));
+        bus.publish(Envelope::new(envelope_type(kind), /* status-kind: none */ payload.clone(), session));
     }
     let _ = append_audit(kind, session, &payload);
 }

@@ -118,6 +118,16 @@ export function useChatRunModeController(
     void chatPlans.cancelRun()
   }
 
+  /** 「继续本次任务」：从步骤检查点续跑（一次点击，不额外再点第二个入口）。 */
+  function resumePlanRun() {
+    void chatPlans.resumeRun()
+  }
+
+  /** 「回滚到上一版计划」：不删修订，当前修订标 superseded。 */
+  function rollbackPlanRun() {
+    void chatPlans.rollbackRun()
+  }
+
   function focusComposerAfterPlanRun() {
     composerRef.value?.focusTextarea()
   }
@@ -235,6 +245,8 @@ export function useChatRunModeController(
     beginPlanRevision,
     cancelPlanRevision,
     cancelActivePlanRun,
+    resumePlanRun,
+    rollbackPlanRun,
     focusComposerAfterPlanRun,
     onComposerStop,
     setCollaborationMode,

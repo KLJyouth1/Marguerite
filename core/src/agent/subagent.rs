@@ -221,6 +221,9 @@ pub struct SubAgentManager {
     /// 为空 → 产物记到默认会话，「本次会话产物列表」永远为空
     /// （真机告警：`record_artifact: 无可用 SESSION，回退到…默认会话`）。
     session: Option<String>,
+    /// 节点级用量归因键（编队使用）。只覆盖 `usage` 台账的归属，
+    /// 不改变产物归因使用的 [`Self::session`]。
+    meter_session: Option<String>,
     /// 编排进度上报器（P2·E 可见性）：Some 时把成员与工具过程回流到调用方会话。
     /// 用 `RwLock` 包一层是为了让 [`Self::set_progress`] 接收 `&self`：编排器与
     /// 团队共享同一个管理器实例，注册都发生在 `&self` 方法里（此前 `&mut self`
@@ -237,6 +240,9 @@ pub struct SubAgentManager {
     /// 没有上限时，几十个组合会串行叠加成分钟级（实测 356s），把单测拖成「假死」。
     /// 生产路径不设置它，因此行为逐字节不变。
     timeout_cap: Option<std::time::Duration>,
+    /// 是否无人值守执行（由编队 run 的生产入口注入）。
+    /// 只影响工具审批策略：只读白名单放行，写类仍审批。
+    unattended: bool,
 }
 
 impl SubAgentManager {
@@ -260,10 +266,52 @@ impl SubAgentManager {
             concurrency_gate,
             concurrency_limit,
             session: None,
+            meter_session: None,
             progress: Arc::new(std::sync::RwLock::new(None)),
             cancel: Arc::new(std::sync::RwLock::new(None)),
             timeout_cap: None,
+            unattended: false,
         }
+    }
+
+    /// 派生一个绑定到 `root` 的子代理管理器（worktree 隔离用）。
+    ///
+    /// 工具面换成 [`ToolRegistry::scoped`] 视图：写类工具只允许落在 `root` 内，
+    /// 这样 worktree 路径不只是「写进提示词」，而是真正成为工具执行根。
+    /// 配置 / 路由 / 事件 / 会话 / 取消 / 进度全部继承当前管理器，避免行为漂移。
+    pub fn scoped_to_root(&self, root: std::path::PathBuf) -> Self {
+        let allowed: Vec<String> = self
+            .tool_registry
+            .describe_tools_for_llm()
+            .into_iter()
+            .map(|(name, _, _)| name)
+            .collect();
+        let policy = Arc::new(crate::mcp::registry::ToolAccessPolicy::new(
+            allowed,
+            false,
+            Some(root.clone()),
+        ));
+        let scoped = Arc::new(ToolRegistry::scoped(
+            self.tool_registry.clone(),
+            policy,
+            root,
+        ));
+        let mut manager = Self::new(self.config.clone(), scoped, self.model_router.clone());
+        manager.events = self.events.clone();
+        manager.session = self.session.clone();
+        manager.meter_session = self.meter_session.clone();
+        manager.progress = self.progress.clone();
+        manager.cancel = self.cancel.clone();
+        manager.timeout_cap = self.timeout_cap;
+        manager.unattended = self.unattended;
+        manager
+    }
+
+    /// 标记本子代理组是否无人值守执行。
+    ///
+    /// 由真实编队 run（有 run id）注入；普通交互式子代理保持 `false`。
+    pub fn set_unattended(&mut self, unattended: bool) {
+        self.unattended = unattended;
     }
 
     /// 设置单成员执行超时上限（只用于测试；`None` 时行为不变）。
@@ -272,15 +320,24 @@ impl SubAgentManager {
         self
     }
 
-    /// 按本次团队 / 蜂群规模抬升并发上限（**只升不降**）。
+    /// 按本次团队 / 蜂群规模对齐执行闸门，但**不超过并发预算**。
     ///
-    /// 用户口径：不应对蜂群、团队、专家的数量设上限。`max_concurrent` 原本是
-    /// 子代理的默认并发闸门（默认 5），团队一次派 8 人时后 3 人会排队，看板上
-    /// 只看到 5 个成员在跑（真机实测）。这里按「本波成员数」抬升闸门；单次临时
-    /// 子代理的默认并发不受影响。
+    /// 成员数量不设上限（可以派 20 人），同时执行数受
+    /// `MARGUERITE_TEAM_MAX_CONCURRENT`（默认沿用 `MARGUERITE_SUBAGENT_MAX_CONCURRENT`）
+    /// 约束：其余成员排队等待信号量，上下文与工具面保留在会话里（保持「温」）。
+    /// 历史缺陷：此前这里把闸门直接抬到成员数，等于「全员同时跑」，与省电模型相反。
     pub fn ensure_concurrency(&self, n: usize) {
         use std::sync::atomic::Ordering;
-        let want = n.max(1);
+        // 成员数量不设上限，但**同时执行数**必须有上限：这是「同一时刻只开一小部分」
+        // 的落点。`MARGUERITE_TEAM_MAX_CONCURRENT` 可显式抬高执行闸门，默认沿用
+        // `MARGUERITE_SUBAGENT_MAX_CONCURRENT`（5）。其余成员排队（上下文保留在
+        // 会话工具面/历史里，不丢弃）。
+        let ceiling = std::env::var("MARGUERITE_TEAM_MAX_CONCURRENT")
+            .ok()
+            .and_then(|v| v.trim().parse::<usize>().ok())
+            .unwrap_or(self.config.max_concurrent)
+            .max(1);
+        let want = n.max(1).min(ceiling);
         let mut cur = self.concurrency_limit.load(Ordering::SeqCst);
         while cur < want {
             match self
@@ -302,6 +359,11 @@ impl SubAgentManager {
     /// （不做任何作用域包裹），保证向后兼容。
     pub fn set_session(&mut self, session: String) {
         self.session = Some(session);
+    }
+
+    /// 登记节点级计量键（仅影响 `usage` 台账归属；产物仍记在 `set_session` 的会话）。
+    pub fn set_meter_session(&mut self, session: String) {
+        self.meter_session = Some(session);
     }
 
     /// 注册事件总线（A4 事件流埋点接口）
@@ -393,9 +455,12 @@ impl SubAgentManager {
         let agent_id_clone = agent_id.clone();
         // P5：把调用方会话带进 spawn（task-local 不跨任务继承）
         let session_for_task = self.session.clone();
+        let meter_for_task = self.meter_session.clone();
         // 思考档位同理：`TURN_EFFORT` 是 task-local，spawn 后子代理会退回“自适应档”，
         // 表现为“用户拖到 max，子代理/团队仍然不深思”。在父任务里取值，进子任务再 scope。
         let inherited_effort = crate::model::thinking::current_turn_effort();
+        let metric_session = session_for_task.clone().unwrap_or_default();
+        let queued_at = std::time::Instant::now();
         tokio::spawn(async move {
             // 并发闸门：限制同时运行的子代理数量（修复 SubAgentConfig.max_concurrent 此前未生效）
             let _permit = concurrency_gate
@@ -403,6 +468,12 @@ impl SubAgentManager {
                 .acquire_owned()
                 .await
                 .expect("并发闸门信号量已被关闭");
+            // 排队时长与并发峰值：命题 2 的真实观测点（排队 ≠ 失败，上下文不丢）。
+            crate::agent::energy_budget::observe_queue_wait(
+                &metric_session,
+                queued_at.elapsed().as_millis() as u64,
+            );
+            let _active = crate::agent::energy_budget::concurrency_enter(&metric_session);
 
             // 更新状态为 Running
             {
@@ -414,13 +485,28 @@ impl SubAgentManager {
 
             // 执行任务
             let result = tokio::time::timeout(timeout, async {
-                let fut =
-                    execute_subagent_task(&task_str, &context_str, &model_router, &tool_registry);
+                // 作用域用独立的克隆：`fut` 借用了 `session_for_task` 的 `&str`，
+                // 若把同一变量 move 进下面的 async 块会与借用冲突（E0505）。
+                let session_for_scope = session_for_task.clone();
+                let meter_for_scope = meter_for_task.clone();
+                let fut = execute_subagent_task(
+                    &task_str,
+                    &context_str,
+                    &model_router,
+                    &tool_registry,
+                    session_for_task.as_deref(),
+                );
                 // 内层：会话作用域（产物归因）；外层：思考档位作用域（与主智能体同档）
                 let session_scoped = async move {
-                    match &session_for_task {
-                        Some(s) => crate::usage::SESSION.scope(s.clone(), fut).await,
-                        None => fut.await,
+                    let scoped = async move {
+                        match session_for_scope {
+                            Some(s) => crate::usage::SESSION.scope(s, fut).await,
+                            None => fut.await,
+                        }
+                    };
+                    match meter_for_scope {
+                        Some(m) => crate::usage::METER_SESSION.scope(m, scoped).await,
+                        None => scoped.await,
                     }
                 };
                 match inherited_effort {
@@ -545,6 +631,7 @@ impl SubAgentManager {
         let agent_id_clone = agent_id.clone();
         // P5：把调用方会话带进 spawn（task-local 不跨任务继承）
         let session_for_task = self.session.clone();
+        let meter_for_task = self.meter_session.clone();
         // 思考档位同理：`TURN_EFFORT` 是 task-local，spawn 后子代理会退回“自适应档”，
         // 表现为“用户拖到 max，子代理/团队仍然不深思”。在父任务里取值，进子任务再 scope。
         let inherited_effort = crate::model::thinking::current_turn_effort();
@@ -556,12 +643,15 @@ impl SubAgentManager {
             .unwrap_or_else(|e| e.into_inner())
             .clone()
             .map(|r| r.for_member(&agent_id, &role_label(role_prompt)));
+        let unattended = self.unattended;
         // 「停止」按钮的取消信号：读锁不能跨进 spawned task，提前克隆出来。
         let cancel_signal = self
             .cancel
             .read()
             .unwrap_or_else(|e| e.into_inner())
             .clone();
+        let metric_session = session_for_task.clone().unwrap_or_default();
+        let queued_at = std::time::Instant::now();
         tokio::spawn(async move {
             // 并发闸门：限制同时运行的子代理数量（修复 SubAgentConfig.max_concurrent 此前未生效）
             let _permit = concurrency_gate
@@ -569,6 +659,11 @@ impl SubAgentManager {
                 .acquire_owned()
                 .await
                 .expect("并发闸门信号量已被关闭");
+            crate::agent::energy_budget::observe_queue_wait(
+                &metric_session,
+                queued_at.elapsed().as_millis() as u64,
+            );
+            let _active = crate::agent::energy_budget::concurrency_enter(&metric_session);
 
             {
                 let mut agents = agents.lock().await;
@@ -590,6 +685,9 @@ impl SubAgentManager {
             let result = {
                 let exec = async {
                     tokio::time::timeout(timeout, async {
+                        // 作用域用独立克隆，避免与 `fut` 的借用冲突（同 spawn 路径）。
+                        let session_for_scope = session_for_task.clone();
+                        let meter_for_scope = meter_for_task.clone();
                         let fut = execute_subagent_task_spec(
                             &task_str,
                             &context_str,
@@ -599,12 +697,20 @@ impl SubAgentManager {
                             &model_router,
                             &tool_registry,
                             member_progress.clone(),
+                            session_for_task.as_deref(),
+                            unattended,
                         );
                         // 内层：会话作用域（产物归因）；外层：思考档位作用域
                         let session_scoped = async move {
-                            match &session_for_task {
-                                Some(s) => crate::usage::SESSION.scope(s.clone(), fut).await,
-                                None => fut.await,
+                            let scoped = async move {
+                                match session_for_scope {
+                                    Some(s) => crate::usage::SESSION.scope(s, fut).await,
+                                    None => fut.await,
+                                }
+                            };
+                            match meter_for_scope {
+                                Some(m) => crate::usage::METER_SESSION.scope(m, scoped).await,
+                                None => scoped.await,
                             }
                         };
                         match inherited_effort {
@@ -911,6 +1017,7 @@ async fn execute_subagent_task(
     context: &str,
     model_router: &ModelRouter,
     tool_registry: &Arc<ToolRegistry>,
+    session: Option<&str>,
 ) -> Result<String> {
     // 构建系统消息
     let system_msg = Message::System {
@@ -952,7 +1059,7 @@ async fn execute_subagent_task(
         let response = model_router
             .chat(&messages)
             .await
-            .map_err(|e| anyhow!("SubAgent execution failed: {}", e))?;
+            .map_err(|e| e.context("SubAgent execution failed"))?;
         return Ok(response.content);
     }
 
@@ -974,14 +1081,16 @@ async fn execute_subagent_task(
     }
     // 工具执行失败不再以 `?` 中断整个子专家——把错误作为 tool 结果回灌，让模型自我纠正；
     // 轮数由任务体量解析（模型可在计划里写 `[[budget:complex]]` 升档）。
-    let cycle = ToolCycle::new(tool_registry.clone());
+    // A1-4：把调用方会话交给工具回路，审批事件才能按真实会话下发。
+    let cycle = ToolCycle::new(tool_registry.clone())
+        .with_session(session.map(str::to_string));
     let mut last_content = String::new();
     let rounds = crate::agent::budget_policy::resolve(task, 1, tool_defs.len()).tool_rounds;
     for _ in 0..rounds {
         let active_tools = disclosure.active_tools();
         let response = match model_router.chat_with_tools(&messages, &active_tools).await {
             Ok(r) => r,
-            Err(e) => return Err(anyhow!("SubAgent 模型调用失败: {e}")),
+            Err(e) => return Err(e.context("SubAgent 模型调用失败")),
         };
         if !response.content.is_empty() {
             last_content = response.content.clone();
@@ -1090,6 +1199,8 @@ async fn execute_subagent_task_spec(
     model_router: &ModelRouter,
     tool_registry: &Arc<ToolRegistry>,
     progress: Option<ProgressReporter>,
+    session: Option<&str>,
+    unattended: bool,
 ) -> Result<String> {
     let system_msg = Message::System {
         content: format!(
@@ -1130,7 +1241,7 @@ async fn execute_subagent_task_spec(
         let response = model_router
             .chat_for(&intent, complexity, &messages)
             .await
-            .map_err(|e| anyhow!("SubAgent execution failed: {}", e))?;
+            .map_err(|e| e.context("SubAgent execution failed"))?;
         // 无工具路径同样回流思考：否则纯推理型子专家在卡片里只剩一句结论。
         emit_member_thinking(&progress, 0, response.thinking.as_deref().unwrap_or(""));
         return Ok(response.content);
@@ -1154,14 +1265,18 @@ async fn execute_subagent_task_spec(
     }
     // 工具执行失败不再以 `?` 中断整个子专家——把错误作为 tool 结果回灌，让模型自我纠正；
     // 轮数由任务体量解析（模型可在计划里写 `[[budget:complex]]` 升档）。
-    let cycle = ToolCycle::new(tool_registry.clone());
+    // A1-4：把调用方会话交给工具回路，审批事件才能按真实会话下发。
+    // 编队 run 经 `set_unattended` 传入生产无人值守上下文；普通子代理为 false。
+    let cycle = ToolCycle::new(tool_registry.clone())
+        .with_session(session.map(str::to_string))
+        .with_unattended(unattended);
     let mut last_content = String::new();
     let rounds = crate::agent::budget_policy::resolve(task, 1, tool_defs.len()).tool_rounds;
     for round in 0..rounds {
         let active_tools = disclosure.active_tools();
         let response = match model_router.chat_with_tools(&messages, &active_tools).await {
             Ok(r) => r,
-            Err(e) => return Err(anyhow!("SubAgent 模型调用失败: {e}")),
+            Err(e) => return Err(e.context("SubAgent 模型调用失败")),
         };
         // 思考必须先于工具行回流：用户看到的顺序应与模型真实顺序一致
         // （先想，再决定调哪个工具），而不是工具跑完才补一段思考。
@@ -1491,7 +1606,7 @@ mod tests {
         );
 
         let out =
-            execute_subagent_task("读取一个不存在的文件", "ctx", &model_router, &registry).await;
+            execute_subagent_task("读取一个不存在的文件", "ctx", &model_router, &registry, None).await;
         assert!(out.is_ok(), "工具回路应返回结果而非报错: {out:?}");
 
         let reqs = captured.lock().unwrap();
@@ -1835,5 +1950,121 @@ mod tests {
         assert!(parse_tool_args("not-json").is_empty());
         assert!(parse_tool_args("[1,2,3]").is_empty());
         assert!(parse_tool_args("null").is_empty());
+    }
+
+    /// 命题 2 的真实测量：12 个成员、并发闸门 3。
+    ///
+    /// 期望：峰值活跃 = 3（不是 12），其余 9 个排队且最终完成；
+    /// 排队时长与峰值写进 `budget.energy.report`。这正是「同一时刻只开一小部分，
+    /// 其余排队但保持温（会话与工具面不丢）」的可核对证据。
+    #[tokio::test]
+    async fn concurrency_gate_queues_extra_members_and_reports_peak() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use tokio::io::AsyncWriteExt;
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let served = Arc::new(AtomicUsize::new(0));
+        let served_for_task = served.clone();
+        tokio::spawn(async move {
+            loop {
+                let Ok((mut socket, _)) = listener.accept().await else {
+                    continue;
+                };
+                let _ = crate::tests::mock_http::read_request_full(&mut socket).await;
+                // 模拟真实模型延迟，让排队可被观测（否则全部瞬间完成，峰值测不到）。
+                tokio::time::sleep(std::time::Duration::from_millis(40)).await;
+                served_for_task.fetch_add(1, Ordering::SeqCst);
+                let body = r#"{"choices":[{"message":{"content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":5,"total_tokens":15}}"#;
+                let header = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    body.len()
+                );
+                let _ = socket.write_all(header.as_bytes()).await;
+                let _ = socket.write_all(body.as_bytes()).await;
+                let _ = socket.flush().await;
+            }
+        });
+
+        let mut config = Config::default();
+        config.model.provider = "custom".to_string();
+        config.model.api_key = "offline-test".to_string();
+        config.model.base_url = format!("http://{addr}");
+        let router = Arc::new(ModelRouter::new(&config));
+        let registry = Arc::new(ToolRegistry::new());
+        let mut manager = SubAgentManager::new(
+            SubAgentConfig {
+                max_concurrent: 3,
+                default_timeout: Duration::from_secs(20),
+                model: None,
+            },
+            registry,
+            router,
+        );
+        let session = format!("energy-concurrency-{}", Uuid::new_v4());
+        manager.set_session(session.clone());
+        crate::agent::energy_budget::begin_turn(
+            &session,
+            &crate::agent::turn_budget::TurnBudgetLimits::for_tier(
+                crate::agent::turn_budget::BudgetTier::Coding,
+            ),
+        );
+        // 团队一次派 12 人：成员数不设上限，但执行闸门必须停在 3。
+        manager.ensure_concurrency(12);
+        use std::sync::atomic::Ordering as AtomicOrdering;
+        assert_eq!(
+            manager.concurrency_limit.load(AtomicOrdering::SeqCst),
+            3,
+            "成员数不得把执行并发抬到 12"
+        );
+
+        for i in 0..12 {
+            manager
+                .spawn_with_spec(
+                    &format!("成员任务 {i}"),
+                    "共享上下文",
+                    "通用执行者",
+                    crate::model::router::IntentType::Chat,
+                    crate::model::router::Complexity::Simple,
+                )
+                .await
+                .expect("spawn 应成功");
+        }
+        let statuses = tokio::time::timeout(Duration::from_secs(20), manager.wait_all())
+            .await
+            .expect("12 个成员应在超时内完成")
+            .expect("wait_all 不应报错");
+        assert_eq!(statuses.len(), 12, "所有成员都必须完成（排队不是丢弃）");
+        assert!(
+            statuses
+                .iter()
+                .filter(|(_, s)| matches!(s, SubAgentStatus::Completed { .. }))
+                .count()
+                >= 10,
+            "排队成员应正常完成: {statuses:?}"
+        );
+        assert_eq!(served.load(Ordering::SeqCst), 12, "每个成员一次真实请求");
+
+        let report = crate::agent::energy_budget::report(
+            &serde_json::json!({ "sessionKey": &session }),
+        );
+        println!("CONCURRENCY_EXPERIMENT {report}");
+        assert_eq!(
+            report["concurrency"]["peak"].as_u64(),
+            Some(3),
+            "并发峰值必须等于闸门 3: {report}"
+        );
+        assert!(
+            report["concurrency"]["queued_total"].as_u64().unwrap_or(0) >= 9,
+            "至少 9 个成员经历过排队: {report}"
+        );
+        assert!(
+            report["concurrency"]["queue_wait_max_ms"]
+                .as_u64()
+                .unwrap_or(0)
+                > 0,
+            "排队时长必须被真实测到: {report}"
+        );
+        crate::agent::energy_budget::finish_turn(&session, Some(80.0));
     }
 }

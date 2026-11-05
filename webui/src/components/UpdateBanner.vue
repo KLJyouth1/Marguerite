@@ -252,7 +252,7 @@ function dismiss() {
   position: fixed;
   right: var(--sp-4);
   bottom: var(--sp-4);
-  z-index: 950;
+  z-index: var(--layer-toast);
   display: flex;
   align-items: flex-start;
   gap: var(--sp-2);
@@ -345,7 +345,7 @@ function dismiss() {
   }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   .update-banner {
     left: var(--sp-4);
     max-width: none;

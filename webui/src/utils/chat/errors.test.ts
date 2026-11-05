@@ -6,6 +6,7 @@ import i18n, { loadLocaleMessages } from '@/i18n'
 import {
   API_KEY_MISSING,
   AUTH_FAILED,
+  BUDGET_EXHAUSTED,
   NETWORK,
   OTHER,
   PLAN_COMPLETION_BLOCKED,
@@ -108,6 +109,33 @@ describe('localizedChatErrorMessage — plan failures (R65/B1)', () => {
     expect(localizedChatErrorMessage(PLAN_STEP_ARTIFACT_MISSING, 'raw')).toBe(
       i18n.global.t('chat.errors.planStepArtifactMissingGeneric'),
     )
+  })
+})
+
+describe('localizedChatErrorMessage — turn budget (A1)', () => {
+  it('renders the exhausted budget kind/used/limit from the structured payload', () => {
+    i18n.global.locale.value = 'zh-Hans'
+    const msg = localizedChatErrorMessage(BUDGET_EXHAUSTED, 'raw json', {
+      budget: { kind: 'tool_calls', used: 60, limit: 60 },
+    })
+    expect(msg).not.toBe('raw json')
+    expect(msg).toContain('工具调用次数')
+    expect(msg).toContain('60')
+    expect(msg).toBe(
+      i18n.global.t('chat.errors.budgetExhausted', {
+        kind: i18n.global.t('chat.errors.budgetKindToolCalls'),
+        used: '60',
+        limit: '60',
+      }),
+    )
+  })
+
+  it('falls back to a generic sentence when the payload has no structured budget', () => {
+    i18n.global.locale.value = 'en'
+    expect(localizedChatErrorMessage(BUDGET_EXHAUSTED, 'raw json')).toBe(
+      i18n.global.t('chat.errors.budgetExhaustedGeneric'),
+    )
+    expect(localizedChatErrorMessage(BUDGET_EXHAUSTED, 'raw json')).not.toBe('raw json')
   })
 })
 

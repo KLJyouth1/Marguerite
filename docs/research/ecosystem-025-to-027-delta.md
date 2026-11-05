@@ -3,7 +3,7 @@
 Scope: `@linxin666/dsh-liangshen` and `@linxin666/dsh-web-ui-all`, analyzed from
 npm-published tarballs (expanded and SHA256-compared) against the locally
 installed reference copies under
-`C:\Users\Administrator\.dsh\profiles\web\node_modules\@linxin666\`.
+`<dsh-profiles>/web/node_modules/@linxin666/`.
 
 Method: `npm pack` of 0.2.5 / 0.2.6 / 0.2.7, `tar -xzf` expansion, per-file
 SHA256 comparison, plus `npm view` metadata. All preset/cordis payload files
@@ -247,7 +247,7 @@ existing fusion state in `docs/dsh-fusion-v2-2026-08-21.md`):
    editable live in the settings UI and re-run the mount `refresh()` on change,
    with a graceful fallback to the composition entry when the settings service is
    absent. The Rust equivalent maps to the existing mode-config override path
-   (`$1marguerite/modes/*.yaml` / `ModeSpec`): bind a plugin's enable/announce
+   (`~/.marguerite/modes/*.yaml` / `ModeSpec`): bind a plugin's enable/announce
    flags to a live, reloadable source with an idempotent, disposer-clean
    `refresh()` — clear the old section before re-registering — and fall back to
    the static spec when the settings surface is absent. Optional; not a blocking

@@ -13,10 +13,14 @@ async def inject_platform_hint(ctx: TurnContext) -> TurnContext:
         ctx.metadata["inject_platform_hint__applied"] = False
         return ctx
 
-    from opensquilla.channels.registry import markdown_render_hint_for
+    from opensquilla.channels.registry import channel_type_for_name, markdown_render_hint_for
 
-    channel_kind = str(ctx.metadata.get("channel_kind") or "").strip().lower()
-    hint = markdown_render_hint_for(channel_kind)
+    kind = str(ctx.metadata.get("channel_kind") or "").strip().lower()
+    # ``channel_kind`` holds the configured channel *name*, so resolve it to the
+    # registry *type* before consulting the table; a value that is already a type
+    # slug (cli / web / subagent / cron) falls through to the direct lookup.
+    channel_type = channel_type_for_name(ctx.config, kind) or kind
+    hint = markdown_render_hint_for(channel_type)
     if not hint:
         ctx.metadata["inject_platform_hint__applied"] = False
         return ctx
@@ -28,5 +32,6 @@ async def inject_platform_hint(ctx: TurnContext) -> TurnContext:
 
     block = f"## Channel Rendering\n\n{hint}"
     ctx.system_prompt = (base, f"{suffix}\n\n{block}" if suffix else block)
-    ctx.metadata["platform_markdown_hint"] = channel_kind
+    ctx.metadata["platform_markdown_hint"] = channel_type
+    ctx.metadata["inject_platform_hint__applied"] = True
     return ctx

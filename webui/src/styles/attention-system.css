@@ -27,7 +27,7 @@
   position: fixed;
   left: var(--sp-4);
   bottom: var(--sp-4);
-  z-index: 55;
+  z-index: var(--layer-aux);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -41,7 +41,7 @@
 }
 
 /* Narrow viewports: clear the mobile tab bar. */
-@media (max-width: 720px) {
+@media (max-width: 767.98px) {
   .attn-rail {
     bottom: calc(var(--mobile-tabbar-h) + var(--sp-3));
     left: var(--sp-3);

@@ -583,6 +583,13 @@ function credentialLabel(candidate: EnsembleCandidateView): string {
         class="control-section setup-model-strategy__detail setup-model-strategy__ensemble"
         data-testid="ensemble-panel"
       >
+        <!-- 诚实边界：候选阵容由 Python 侧车执行；纯 Rust 离线模式只消费并行开关。 -->
+        <p
+          class="setup-model-strategy__notice"
+          data-testid="ensemble-runtime-notice"
+        >
+          {{ t('setup.modelStrategy.ensembleRuntimeNotice') }}
+        </p>
         <div
           v-if="ensembleScheme === 'legacy'"
           class="setup-model-strategy__notice setup-model-strategy__notice--legacy"
@@ -1606,7 +1613,7 @@ function credentialLabel(candidate: EnsembleCandidateView): string {
   min-width: 0;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 767.98px) {
   .setup-model-strategy__candidate-add {
     grid-template-columns: 1fr;
   }
@@ -1681,7 +1688,7 @@ function credentialLabel(candidate: EnsembleCandidateView): string {
   background: var(--accent);
   border-radius: var(--radius-full);
   color: var(--accent-foreground);
-  font-size: 0.6875rem;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   padding: 1px var(--sp-2);
 }
@@ -1876,7 +1883,7 @@ function credentialLabel(candidate: EnsembleCandidateView): string {
   margin: 0;
 }
 
-@media (max-width: 680px) {
+@media (max-width: 767.98px) {
   .setup-model-strategy__fixed-model-row.control-row--stack {
     align-items: stretch;
     flex-direction: column;
@@ -2267,7 +2274,7 @@ function credentialLabel(candidate: EnsembleCandidateView): string {
   outline-offset: 2px;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 767.98px) {
   .setup-model-strategy__cards {
     grid-template-columns: 1fr;
   }

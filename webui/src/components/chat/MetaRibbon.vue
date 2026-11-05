@@ -165,7 +165,7 @@ function onActionClick(action: string, stepId: string | null) {
   border-radius: var(--radius-full);
   background: color-mix(in srgb, var(--bg-base, var(--bg)) 76%, var(--text-dim) 8%);
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   line-height: 1;
 }

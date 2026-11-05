@@ -188,7 +188,9 @@ impl SynapseGraph {
             let mut hop1: Vec<(&str, f64)> = scores.iter().map(|(k, v)| (*k, *v)).collect();
             hop1.sort_by(|x, y| x.0.cmp(y.0));
             for (n, base) in hop1 {
-                let Some(nbrs) = self.adj.get(n) else { continue };
+                let Some(nbrs) = self.adj.get(n) else {
+                    continue;
+                };
                 let mut ns: Vec<(&String, &f64)> = nbrs.iter().collect();
                 ns.sort_by(|x, y| x.0.cmp(y.0));
                 let base_norm = (base / MAX_WEIGHT).min(1.0);
@@ -209,7 +211,11 @@ impl SynapseGraph {
             .map(|(k, v)| {
                 (
                     k.to_string(),
-                    if max > 0.0 { (v / max).clamp(0.0, 1.0) } else { 0.0 },
+                    if max > 0.0 {
+                        (v / max).clamp(0.0, 1.0)
+                    } else {
+                        0.0
+                    },
                 )
             })
             .collect();
@@ -544,7 +550,10 @@ mod tests {
         let pruned = g.decay(0.5);
         assert_eq!(pruned, 0, "0.5 仍高于阈值");
         let after = g.stats().average_weight;
-        assert!((after - before * 0.5).abs() < 1e-6, "权重应减半: {before} → {after}");
+        assert!(
+            (after - before * 0.5).abs() < 1e-6,
+            "权重应减半: {before} → {after}"
+        );
         // 再衰减多次 → 低于阈值被剪枝
         let mut total_pruned = 0usize;
         for _ in 0..10 {

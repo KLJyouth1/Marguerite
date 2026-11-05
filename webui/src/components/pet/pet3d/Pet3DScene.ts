@@ -32,12 +32,17 @@ import {
   normalizeAzimuth,
   type Pet3DView,
 } from './views'
+import { checkCanvasBacking, isOpaqueDarkBlock, type CanvasPixelSample } from './canvasHealth'
 
 export interface Pet3DOptions {
   container: HTMLElement
   spec: PetModelSpec
   accent?: number
   quality?: PetRenderTier
+  /** 首帧渲染完成（宿主据此才显示画布） */
+  onFirstFrame?: () => void
+  /** 上下文丢失 / 画布健康检查失败（宿主据此立即隐藏 canvas 并回退 2.5D 矢量） */
+  onContextLost?: (reason: string) => void
 }
 
 interface Burst {
@@ -59,6 +64,7 @@ export class Pet3DScene {
   private readonly container: HTMLElement
   private readonly spec: PetModelSpec
   private readonly renderer: THREE.WebGLRenderer
+  private readonly gl: WebGLRenderingContext | WebGL2RenderingContext
   private readonly scene: THREE.Scene
   private readonly camera: THREE.PerspectiveCamera
   private readonly parts: Pet3DParts
@@ -66,6 +72,17 @@ export class Pet3DScene {
   private readonly rimLight: THREE.PointLight
   private readonly resizeObserver: ResizeObserver | null = null
   private readonly onWindowResize: (() => void) | null = null
+  private readonly onFirstFrame: (() => void) | null
+  private readonly onContextLost: ((reason: string) => void) | null
+  private readonly handleContextLost: (e: Event) => void
+  private firstFrameDone = false
+  /** canvas 健康看门狗：事件可能在高负载下丢失，不能只依赖 webglcontextlost */
+  private healthTimer: number | null = null
+  private healthFrameCount = 0
+  private lastHealthFrameCount = -1
+  private healthStallCount = 0
+  private lastPixelProbeAt = 0
+  private degraded = false
 
   private mood: PetMood3D = 'normal'
   private hoverTarget = 0
@@ -116,19 +133,35 @@ export class Pet3DScene {
   constructor(opts: Pet3DOptions) {
     this.container = opts.container
     this.spec = opts.spec
+    this.onFirstFrame = opts.onFirstFrame ?? null
+    this.onContextLost = opts.onContextLost ?? null
     this.rand = mulberry32(hashString(this.spec.id))
 
     const width = Math.max(1, this.container.clientWidth || 640)
     const height = Math.max(1, this.container.clientHeight || 380)
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' })
+    // 桌宠只有 168×186：用 low-power，避免「核显合成 + 独显 WebGL」跨适配器共享纹理。
+    // 真机为 Intel Iris Xe + NVIDIA RTX 3050 Ti；高负载下高功耗偏好更容易触发合成面退化。
+    // preserveDrawingBuffer：像素看门狗必须能读到「刚刚合成的那一帧」；
+    // 默认 false 时 compositor 消费后会清空 buffer（实测 readPixels 四角全 0）。
+    // 代价只是一张 168×186 的缓冲拷贝，对桌宠可以接受。
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      powerPreference: 'low-power',
+      preserveDrawingBuffer: true,
+    })
     this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1))
     this.renderer.setSize(width, height, false)
     this.renderer.setClearColor(0x000000, 0)
+    this.gl = this.renderer.getContext()
     const canvas = this.renderer.domElement
     canvas.className = 'pet-3d-canvas'
     canvas.style.width = '100%'
     canvas.style.height = '100%'
     canvas.style.display = 'block'
+    // 硬保证：canvas 任何时候都不能带不透明深色背景（原生层/主题层都不得覆盖）
+    canvas.style.setProperty('background', 'transparent', 'important')
+    canvas.style.setProperty('background-color', 'transparent', 'important')
     canvas.setAttribute('role', 'img')
     canvas.setAttribute('aria-label', `${this.spec.label}（3D 可旋转）`)
 
@@ -186,6 +219,13 @@ export class Pet3DScene {
     canvas.addEventListener('pointerup', this.onPointerUp)
     canvas.addEventListener('pointerleave', this.onPointerLeave)
     canvas.addEventListener('wheel', this.onWheel, { passive: false })
+    // 上下文丢失（GPU 重置/驱动崩溃）时交给宿主回退；preventDefault 允许浏览器恢复，
+    // 但恢复后的画面不可信，宿主会直接换 2.5D 矢量。
+    this.handleContextLost = (e: Event) => {
+      e.preventDefault()
+      this.onContextLost?.('webgl-context-lost')
+    }
+    canvas.addEventListener('webglcontextlost', this.handleContextLost, false)
 
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => this.resize())
@@ -198,6 +238,8 @@ export class Pet3DScene {
     this.t0 = performance.now() / 1000
     this.lastMs = performance.now()
     this.tick()
+    // 事件可能被高负载/合成器吞掉：独立看门狗轮询上下文、buffer 尺寸与帧心跳。
+    this.healthTimer = window.setInterval(() => this.checkHealth(), 1000)
   }
 
   /* ── 公开 API（与 PetSvg 同名） ───────────────────────────────────── */
@@ -340,7 +382,7 @@ export class Pet3DScene {
   /* ── 渲染循环 ───────────────────────────────────────────────────── */
 
   private tick = (): void => {
-    if (this.disposed) return
+    if (this.disposed || this.degraded) return
     this.raf = requestAnimationFrame(this.tick)
     const nowMs = performance.now()
     const dt = Math.min(0.05, (nowMs - this.lastMs) / 1000)
@@ -352,6 +394,135 @@ export class Pet3DScene {
     this.applyPose(t, nowMs, dt)
     this.updateBursts(nowMs)
     this.renderer.render(this.scene, this.camera)
+    this.healthFrameCount += 1
+    // 每帧只做一次 isContextLost（很便宜）：事件没送达时，下一帧就能抓住
+    if (this.gl.isContextLost()) {
+      this.failHealth('webgl-context-lost（轮询 isContextLost：事件未送达）')
+      return
+    }
+    if (!this.firstFrameDone) {
+      this.firstFrameDone = true
+      this.onFirstFrame?.()
+    }
+    // 首帧之后仍可能整块变深红（smoke/11、13）：每 2s 做一次四角像素体检。
+    // preserveDrawingBuffer 保证读得到「刚渲染的那一帧」；启动前 5s 跳过，避开建模长帧。
+    this.probeOpaqueDarkFrame(nowMs)
+  }
+
+  /** 1s 看门狗：上下文、buffer 尺寸、帧心跳。 */
+  private checkHealth(): void {
+    if (this.disposed || this.degraded) return
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+    const canvas = this.renderer.domElement
+    // 抽屉/弹窗遮挡时宿主会隐藏桌宠；这不是异常，不降级
+    const style = getComputedStyle(this.container)
+    if (style.visibility === 'hidden' || style.display === 'none') {
+      this.healthStallCount = 0
+      this.lastHealthFrameCount = this.healthFrameCount
+      return
+    }
+
+    if (this.gl.isContextLost()) {
+      this.failHealth('webgl-context-lost（轮询 isContextLost：事件未送达）')
+      return
+    }
+    const glError = this.gl.getError()
+    if (glError === 0x9242 /* CONTEXT_LOST_WEBGL */) {
+      this.failHealth('webgl-context-lost（gl.getError=0x9242）')
+      return
+    }
+
+    const backing = checkCanvasBacking(
+      canvas.clientWidth,
+      canvas.clientHeight,
+      Math.min(2, window.devicePixelRatio || 1),
+      this.gl.drawingBufferWidth,
+      this.gl.drawingBufferHeight,
+    )
+    if (!backing.ok) {
+      this.failHealth(`canvas-surface-degraded：${backing.reason}`)
+      return
+    }
+
+    // 帧心跳：可见状态下连续 2 个周期没有新帧 → 渲染循环停滞/合成面被抢占
+    if (this.firstFrameDone) {
+      if (this.healthFrameCount === this.lastHealthFrameCount) this.healthStallCount += 1
+      else this.healthStallCount = 0
+      this.lastHealthFrameCount = this.healthFrameCount
+      if (this.healthStallCount >= 2) {
+        this.failHealth('render-loop-stalled：2s 无新帧（高负载/合成面被抢占）')
+      }
+    }
+  }
+
+  /**
+   * 每 2s 采样 drawing buffer 顶行：整行都是不透明深色就立即降级。
+   *
+   * 只回读一行而不是四角四次：readPixels 会触发 GPU stall（Chromium 会打
+   * "GPU stall due to ReadPixels"），一次回读足够覆盖整块色块，且不误伤正常桌宠
+   * （正常 3D 桌宠顶行是透明的；宠物耳朵/头再高也会留出边距）。
+   */
+  private probeOpaqueDarkFrame(nowMs: number): void {
+    if (!this.firstFrameDone || this.degraded) return
+    // 启动期 three 动态 import + 建模本来就有长帧；跳过前 5s，避免无意义的 GPU 回读
+    if (nowMs - this.t0 * 1000 < 5000) return
+    if (nowMs - this.lastPixelProbeAt < 2000) return
+    this.lastPixelProbeAt = nowMs
+    const w = this.gl.drawingBufferWidth
+    const h = this.gl.drawingBufferHeight
+    if (w < 8 || h < 8) return
+    const row = new Uint8Array(w * 4)
+    try {
+      // WebGL 原点在左下：y=h-1 是画布顶行
+      this.gl.readPixels(0, h - 1, w, 1, this.gl.RGBA, this.gl.UNSIGNED_BYTE, row)
+    } catch {
+      return
+    }
+    const samples: CanvasPixelSample[] = []
+    // 隔 4 个像素取一个，约 42 个采样点；整行色块必然全部命中
+    for (let x = 1; x < w; x += 4) {
+      const i = x * 4
+      samples.push({
+        r: row[i] ?? 0,
+        g: row[i + 1] ?? 0,
+        b: row[i + 2] ?? 0,
+        a: row[i + 3] ?? 0,
+      })
+    }
+    if (samples.length >= 8 && isOpaqueDarkBlock(samples, 8)) {
+      const first = samples[0] ?? { r: 0, g: 0, b: 0, a: 0 }
+      this.failHealth(
+        `opaque-dark-canvas：顶行 rgba(${first.r},${first.g},${first.b},${first.a})`,
+      )
+    }
+  }
+
+  /**
+   * 立即隐藏 canvas 并请求 2.5D 回退。**不是**等下一次首帧：
+   * 先把原生画布层抽掉，宿主再 replaceChildren 挂 SVG。
+   */
+  private failHealth(reason: string): void {
+    if (this.disposed || this.degraded) return
+    this.degraded = true
+    if (this.healthTimer !== null) {
+      window.clearInterval(this.healthTimer)
+      this.healthTimer = null
+    }
+    const canvas = this.renderer.domElement
+    canvas.style.setProperty('visibility', 'hidden', 'important')
+    canvas.style.setProperty('opacity', '0', 'important')
+    canvas.style.setProperty('background', 'transparent', 'important')
+    canvas.style.setProperty('background-color', 'transparent', 'important')
+    this.container.dataset.pet3d = 'degraded'
+    this.container.dataset.pet3dFallback = reason
+    // eslint-disable-next-line no-console
+    console.warn('[Pet3DScene] canvas 异常，已立即隐藏并回退 2.5D:', {
+      reason,
+      css: `${canvas.clientWidth}×${canvas.clientHeight}`,
+      buffer: `${this.gl.drawingBufferWidth}×${this.gl.drawingBufferHeight}`,
+      contextLost: this.gl.isContextLost(),
+    })
+    this.onContextLost?.(reason)
   }
 
   private applyView(dt: number): void {
@@ -658,6 +829,10 @@ export class Pet3DScene {
   dispose(): void {
     if (this.disposed) return
     this.disposed = true
+    if (this.healthTimer !== null) {
+      window.clearInterval(this.healthTimer)
+      this.healthTimer = null
+    }
     cancelAnimationFrame(this.raf)
     const canvas = this.renderer.domElement
     canvas.removeEventListener('pointerdown', this.onPointerDown)
@@ -665,6 +840,7 @@ export class Pet3DScene {
     canvas.removeEventListener('pointerup', this.onPointerUp)
     canvas.removeEventListener('pointerleave', this.onPointerLeave)
     canvas.removeEventListener('wheel', this.onWheel)
+    canvas.removeEventListener('webglcontextlost', this.handleContextLost)
     this.resizeObserver?.disconnect()
     if (this.onWindowResize) window.removeEventListener('resize', this.onWindowResize)
     for (const b of this.bursts) this.disposeBurst(b)
@@ -675,6 +851,7 @@ export class Pet3DScene {
     canvas.parentElement?.removeChild(canvas)
     delete this.container.dataset.pet3d
     delete this.container.dataset.pet3dView
+    delete this.container.dataset.pet3dFallback
   }
 }
 

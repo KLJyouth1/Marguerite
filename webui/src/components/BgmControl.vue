@@ -413,7 +413,7 @@ useDocumentEvent('keydown', (e) => {
 }
 .bgm-seek__time {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   min-width: 34px;
   text-align: center;
   font-variant-numeric: tabular-nums;

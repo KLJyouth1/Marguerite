@@ -36,7 +36,10 @@ pub fn trust_grant(params: &Value) -> Value {
     if tool.is_empty() {
         return json!({ "error": "tool 不可为空" });
     }
-    let mode = params.get("mode").and_then(Value::as_str).map(|s| s.to_string());
+    let mode = params
+        .get("mode")
+        .and_then(Value::as_str)
+        .map(|s| s.to_string());
     let session = params
         .get("session")
         .and_then(Value::as_str)

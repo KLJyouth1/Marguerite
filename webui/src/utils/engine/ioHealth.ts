@@ -19,6 +19,9 @@ export interface IoFileEntry {
   present?: boolean
   bytes?: number | null
   path?: string
+  /** `plans/` 目录形态（按会话一文件） */
+  files?: number
+  layout?: string
 }
 
 export interface IoDbEntry {
@@ -128,10 +131,11 @@ export function ioRows(io: IoHealth | null | undefined, t: Translate): IoRow[] {
   const context = dirValue(io.context_ledger, t)
   rows.push({ id: 'context', name: 'context/', value: context.value, warn: context.warn })
   const plans = io.plans
+  const plansFiles = typeof plans?.files === 'number' ? ` · ${plans.files}` : ''
   rows.push({
     id: 'plans',
-    name: 'plans.json',
-    value: plans?.present === true ? formatBytes(plans.bytes ?? null) : absentText(t),
+    name: plans?.layout === 'legacy_single_file' ? 'plans.json' : 'plans/',
+    value: plans?.present === true ? `${formatBytes(plans.bytes ?? null)}${plansFiles}` : absentText(t),
   })
   const log = io.decision_log
   if (log && log.present === true) {

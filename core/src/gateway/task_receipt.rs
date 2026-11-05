@@ -37,7 +37,13 @@ const MAX_CHECKS: usize = 50;
 const MAX_COMMAND_CHARS: usize = 160;
 
 /// 具备「可执行验证」语义的工具：只有这些工具跑的东西才算机器验证。
-const VERIFY_TOOLS: &[&str] = &["shell_exec", "shell", "code_exec", "run_command", "terminal"];
+const VERIFY_TOOLS: &[&str] = &[
+    "shell_exec",
+    "shell",
+    "code_exec",
+    "run_command",
+    "terminal",
+];
 
 /// 验证意图关键词（对工具入参做大小写不敏感匹配）。
 ///
@@ -569,11 +575,27 @@ mod tests {
         let mut mgr = SessionManager::new(&path);
         mgr.init().unwrap();
         let sk = format!("rcpt-unverified-{}", uuid::Uuid::new_v4());
-        mgr.append_message(&sk, "user", "改一下", "2026-10-25T10:00:00Z", None).unwrap();
-        mgr.append_tool_message(&sk, "read_file", "a.txt", "ok", Some(12), Some(true), "2026-10-25T10:00:01Z")
+        mgr.append_message(&sk, "user", "改一下", "2026-10-25T10:00:00Z", None)
             .unwrap();
-        mgr.append_message_with(&sk, "assistant", "改好了", "2026-10-25T10:00:02Z", None, None)
-            .unwrap();
+        mgr.append_tool_message(
+            &sk,
+            "read_file",
+            "a.txt",
+            "ok",
+            Some(12),
+            Some(true),
+            "2026-10-25T10:00:01Z",
+        )
+        .unwrap();
+        mgr.append_message_with(
+            &sk,
+            "assistant",
+            "改好了",
+            "2026-10-25T10:00:02Z",
+            None,
+            None,
+        )
+        .unwrap();
 
         let conn = Connection::open(&path).unwrap();
         let out = receipt_with(Some(&conn), &sk, &Window::default(), 50);
@@ -593,11 +615,27 @@ mod tests {
         let mut mgr = SessionManager::new(&path);
         mgr.init().unwrap();
         let ok_sk = format!("rcpt-pass-{}", uuid::Uuid::new_v4());
-        mgr.append_tool_message(&ok_sk, "shell_exec", "cargo test", "ok", Some(900), Some(true), "2026-10-25T10:00:00Z")
-            .unwrap();
+        mgr.append_tool_message(
+            &ok_sk,
+            "shell_exec",
+            "cargo test",
+            "ok",
+            Some(900),
+            Some(true),
+            "2026-10-25T10:00:00Z",
+        )
+        .unwrap();
         let fail_sk = format!("rcpt-fail-{}", uuid::Uuid::new_v4());
-        mgr.append_tool_message(&fail_sk, "shell_exec", "cargo test", "boom", Some(900), Some(false), "2026-10-25T10:00:00Z")
-            .unwrap();
+        mgr.append_tool_message(
+            &fail_sk,
+            "shell_exec",
+            "cargo test",
+            "boom",
+            Some(900),
+            Some(false),
+            "2026-10-25T10:00:00Z",
+        )
+        .unwrap();
 
         let conn = Connection::open(&path).unwrap();
         let pass = receipt_with(Some(&conn), &ok_sk, &Window::default(), 50);
@@ -616,8 +654,16 @@ mod tests {
         let mut mgr = SessionManager::new(&path);
         mgr.init().unwrap();
         let sk = format!("rcpt-nonverify-{}", uuid::Uuid::new_v4());
-        mgr.append_tool_message(&sk, "shell_exec", "dir", "files", Some(5), Some(true), "2026-10-25T10:00:00Z")
-            .unwrap();
+        mgr.append_tool_message(
+            &sk,
+            "shell_exec",
+            "dir",
+            "files",
+            Some(5),
+            Some(true),
+            "2026-10-25T10:00:00Z",
+        )
+        .unwrap();
         let conn = Connection::open(&path).unwrap();
         let out = receipt_with(Some(&conn), &sk, &Window::default(), 50);
         assert_eq!(out["verification"]["status"], "unverified");
@@ -631,10 +677,26 @@ mod tests {
         let mut mgr = SessionManager::new(&path);
         mgr.init().unwrap();
         let sk = format!("rcpt-window-{}", uuid::Uuid::new_v4());
-        mgr.append_tool_message(&sk, "shell_exec", "cargo test", "ok", Some(900), Some(true), "2026-10-25T09:00:00Z")
-            .unwrap();
-        mgr.append_tool_message(&sk, "shell_exec", "dir", "x", Some(5), Some(true), "2026-10-25T11:00:00Z")
-            .unwrap();
+        mgr.append_tool_message(
+            &sk,
+            "shell_exec",
+            "cargo test",
+            "ok",
+            Some(900),
+            Some(true),
+            "2026-10-25T09:00:00Z",
+        )
+        .unwrap();
+        mgr.append_tool_message(
+            &sk,
+            "shell_exec",
+            "dir",
+            "x",
+            Some(5),
+            Some(true),
+            "2026-10-25T11:00:00Z",
+        )
+        .unwrap();
         let conn = Connection::open(&path).unwrap();
         let window = Window {
             since: parse_bound(Some(&json!("2026-10-25T10:00:00Z"))),
@@ -654,9 +716,24 @@ mod tests {
         let mut mgr = SessionManager::new(&path);
         mgr.init().unwrap();
         let sk = format!("rcpt-changes-{}", uuid::Uuid::new_v4());
-        mgr.append_message(&sk, "user", "写文件", "2026-10-25T10:00:00Z", None).unwrap();
-        crate::tools::file_change::record_file_change_for(&sk, "mine.txt", "create", "", "hi", "write_file");
-        crate::tools::file_change::record_file_change_for("someone-else", "theirs.txt", "create", "", "hi", "write_file");
+        mgr.append_message(&sk, "user", "写文件", "2026-10-25T10:00:00Z", None)
+            .unwrap();
+        crate::tools::file_change::record_file_change_for(
+            &sk,
+            "mine.txt",
+            "create",
+            "",
+            "hi",
+            "write_file",
+        );
+        crate::tools::file_change::record_file_change_for(
+            "someone-else",
+            "theirs.txt",
+            "create",
+            "",
+            "hi",
+            "write_file",
+        );
 
         let conn = Connection::open(&path).unwrap();
         let out = receipt_with(Some(&conn), &sk, &Window::default(), 50);
@@ -667,7 +744,10 @@ mod tests {
             .map(|c| c["path"].as_str().unwrap_or_default())
             .collect();
         assert!(paths.contains(&"mine.txt"), "{paths:?}");
-        assert!(!paths.contains(&"theirs.txt"), "其它会话的改动不得混入: {paths:?}");
+        assert!(
+            !paths.contains(&"theirs.txt"),
+            "其它会话的改动不得混入: {paths:?}"
+        );
         let _ = std::fs::remove_dir_all(dir);
     }
 

@@ -10,16 +10,14 @@
 <template>
   <div class="brain-view">
     <header class="brain-head">
-      <h1 class="brain-title">🧠 Viky · 共享大脑</h1>
-      <p class="brain-sub">
-        数字生命体意识引擎（PSI · 量子认知 · 全局工作空间）——LLM 是语言皮层，PSI 大脑循环先行。
-      </p>
+      <h1 class="brain-title">{{ t('brain.title') }}</h1>
+      <p class="brain-sub">{{ t('brain.subtitle') }}</p>
     </header>
 
     <!-- Φ 存在感横幅 -->
     <section class="brain-hero" :class="`brain-hero--${moodClass}`">
       <div class="brain-hero__phi">
-        <div class="brain-hero__phi-label">自我存在感 Φ</div>
+        <div class="brain-hero__phi-label">{{ t('brain.phiLabel') }}</div>
         <!-- 无快照时不留 0.000 假读数：那会被读成「Φ 真的是 0」 -->
         <div class="brain-hero__phi-val">{{ hasSnapshot ? phi.toFixed(3) : '—' }}</div>
         <div class="brain-hero__phi-track">
@@ -29,13 +27,13 @@
       <div class="brain-hero__meta">
         <div class="brain-hero__mood">
           <span class="brain-hero__mood-dot" :class="`mood-dot--${moodClass}`" />
-          主导情绪：{{ hasSnapshot ? dominantMood : '—' }}
+          {{ t('brain.dominantMood', { mood: hasSnapshot ? dominantMood : '—' }) }}
         </div>
-        <div class="brain-hero__stat">相位节律：{{ hasSnapshot ? circadian : '—' }}</div>
+        <div class="brain-hero__stat">{{ t('brain.circadian', { phase: hasSnapshot ? circadian : '—' }) }}</div>
         <div class="brain-hero__stat">
-          循环 / 学习：{{ hasSnapshot ? `${cycleCount} 次 · ${learnedCount} 条` : '—' }}
+          {{ t('brain.cycleLearn', { cycles: hasSnapshot ? cycleCount : '—', learned: hasSnapshot ? learnedCount : '—' }) }}
         </div>
-        <div class="brain-hero__stat">因果推理边：{{ hasSnapshot ? causalEdges : '—' }}</div>
+        <div class="brain-hero__stat">{{ t('brain.causalEdges', { count: hasSnapshot ? causalEdges : '—' }) }}</div>
       </div>
     </section>
 
@@ -43,11 +41,11 @@
 
     <!-- 八维情感 -->
     <section class="brain-card">
-      <h2 class="brain-card__title">八维实时情感</h2>
-      <p v-if="!hasSnapshot" class="brain-assets-note">无引擎快照，情感维度不展示（而非按 50% 默认值填充）。</p>
+      <h2 class="brain-card__title">{{ t('brain.emotionsTitle') }}</h2>
+      <p v-if="!hasSnapshot" class="brain-assets-note">{{ t('brain.noSnapshotNote') }}</p>
       <div v-else class="brain-bars">
         <div v-for="d in dims" :key="d.key" class="brain-bar">
-          <span class="brain-bar__label">{{ d.emoji }} {{ d.label }}</span>
+          <span class="brain-bar__label">{{ d.emoji }} {{ t(d.labelKey) }}</span>
           <div class="brain-bar__track">
             <div class="brain-bar__fill" :style="{ width: `${Math.round(d.value * 100)}%` }" />
           </div>
@@ -58,23 +56,25 @@
 
     <!-- 共享大脑 · 本地资产 -->
     <section class="brain-card">
-      <h2 class="brain-card__title">共享大脑 · 本地知识资产</h2>
+      <h2 class="brain-card__title">{{ t('brain.assetsTitle') }}</h2>
       <div class="brain-assets">
         <div class="brain-asset" v-for="a in assets" :key="a.label">
           <div class="brain-asset__num">{{ a.count }}</div>
           <div class="brain-asset__label">{{ a.label }}</div>
         </div>
       </div>
-      <p class="brain-assets-note">
-        共享大脑 = 全本地知识库（kb BM25×向量混合检索）+ 记忆（感官/短时/长时三级）+ 关系图谱 + 代码智能索引。
-        所有任务先经过 PSI 大脑循环，再由 LLM 语言皮层输出——大脑与执行层分离。
-      </p>
+      <p class="brain-assets-note">{{ t('brain.assetsNote') }}</p>
     </section>
 
     <!-- 操作 -->
     <section class="brain-card brain-actions">
-      <button class="brain-btn" :disabled="cycleBusy" @click="runPsiCycle">🔄 触发一次 PSI 循环</button>
-      <button class="brain-btn" @click="refresh">🔄 刷新状态</button>
+      <button class="brain-btn" :disabled="cycleBusy" @click="runPsiCycle">{{ t('brain.runCycle') }}</button>
+      <button class="brain-btn" @click="refresh">{{ t('brain.refresh') }}</button>
+      <!-- 节律与交互情感：两条 RPC 此前只有后端与测试，界面上没有入口。 -->
+      <button class="brain-btn" :disabled="cycleBusy" @click="setCircadian('day')">brain.set_circadian · day</button>
+      <button class="brain-btn" :disabled="cycleBusy" @click="setCircadian('night')">brain.set_circadian · night</button>
+      <button class="brain-btn" :disabled="cycleBusy" @click="interact(true)">brain.interact · positive</button>
+      <button class="brain-btn" :disabled="cycleBusy" @click="interact(false)">brain.interact · negative</button>
       <span v-if="cycleNotice" class="brain-notice">{{ cycleNotice }}</span>
     </section>
   </div>
@@ -82,6 +82,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRpcStore } from '@/stores/rpc'
 
 interface BrainSnapshot {
@@ -96,20 +97,21 @@ interface BrainSnapshot {
 }
 
 const rpc = useRpcStore()
+const { t } = useI18n()
 const brain = ref<BrainSnapshot | null>(null)
 const cycleBusy = ref(false)
 const cycleNotice = ref('')
 let timer: ReturnType<typeof setInterval> | null = null
 
-const DIMS: { key: string; label: string; emoji: string }[] = [
-  { key: 'valence', label: '愉悦', emoji: '😊' },
-  { key: 'arousal', label: '唤醒', emoji: '⚡' },
-  { key: 'curiosity', label: '好奇', emoji: '🔍' },
-  { key: 'confidence', label: '自信', emoji: '💪' },
-  { key: 'connection', label: '连接', emoji: '💞' },
-  { key: 'growth', label: '成长', emoji: '🌱' },
-  { key: 'certainty', label: '确定感', emoji: '🧭' },
-  { key: 'existence', label: '存在感', emoji: '✨' },
+const DIMS: { key: string; labelKey: string; emoji: string }[] = [
+  { key: 'valence', labelKey: 'brain.dim.valence', emoji: '😊' },
+  { key: 'arousal', labelKey: 'brain.dim.arousal', emoji: '⚡' },
+  { key: 'curiosity', labelKey: 'brain.dim.curiosity', emoji: '🔍' },
+  { key: 'confidence', labelKey: 'brain.dim.confidence', emoji: '💪' },
+  { key: 'connection', labelKey: 'brain.dim.connection', emoji: '💞' },
+  { key: 'growth', labelKey: 'brain.dim.growth', emoji: '🌱' },
+  { key: 'certainty', labelKey: 'brain.dim.certainty', emoji: '🧭' },
+  { key: 'existence', labelKey: 'brain.dim.existence', emoji: '✨' },
 ]
 
 const phi = computed(() => {
@@ -147,10 +149,10 @@ async function refresh(): Promise<void> {
   statusNotice.value = ''
   if (rpc.state !== 'connected') {
     // 未连接时不再静默：否则面板会拿默认值（Φ=0.000、情感 50%）当真实读数展示。
-    statusNotice.value = '网关未连接，暂无法读取大脑状态'
+    statusNotice.value = t('brain.notice.offline')
     hasSnapshot.value = false
   } else if (!rpc.supportsMethod('brain.status')) {
-    statusNotice.value = '本部署未提供 brain.status（PSI 引擎未装入）'
+    statusNotice.value = t('brain.notice.unsupported')
     hasSnapshot.value = false
   } else {
     try {
@@ -158,12 +160,14 @@ async function refresh(): Promise<void> {
       brain.value = res?.brain ?? null
       hasSnapshot.value = brain.value !== null
       if (!hasSnapshot.value) {
-        statusNotice.value = 'brain.status 已响应但未返回引擎快照'
+        statusNotice.value = t('brain.notice.empty')
       }
     } catch (e) {
       // 此前这里是静默 catch：引擎报错时面板照旧显示 0 值/50% 默认态，
       // 而文件头又写着「绝无模拟」——自相矛盾。现在如实报错。
-      statusNotice.value = `读取大脑状态失败：${e instanceof Error ? e.message : String(e)}`
+      statusNotice.value = t('brain.notice.readFailed', {
+        error: e instanceof Error ? e.message : String(e),
+      })
       hasSnapshot.value = false
     }
   }
@@ -176,21 +180,49 @@ async function loadAssets(): Promise<void> {
   try {
     if (rpc.supportsMethod('pages.list')) {
       const p = await rpc.call<{ pages?: unknown[] }>('pages.list', {})
-      next.push({ label: '知识页', count: p?.pages?.length ?? 0 })
+      next.push({ label: t('brain.asset.knowledgePages'), count: p?.pages?.length ?? 0 })
     }
   } catch { failed += 1 }
   try {
     if (rpc.supportsMethod('kb.graph.view')) {
       const g = await rpc.call<{ entity_count?: number; edge_count?: number }>('kb.graph.view', {})
-      next.push({ label: '图谱实体', count: g?.entity_count ?? 0 })
-      next.push({ label: '图谱关系', count: g?.edge_count ?? 0 })
+      next.push({ label: t('brain.asset.graphEntities'), count: g?.entity_count ?? 0 })
+      next.push({ label: t('brain.asset.graphRelations'), count: g?.edge_count ?? 0 })
     }
   } catch { failed += 1 }
   assets.value = next
   if (failed > 0) {
     // 静默失败的后果是「资产面板少几格，用户以为是 0」→ 如实标注探测失败项数。
-    const note = `有 ${failed} 项资产探测失败（对应格子不展示，勿当 0 计数）`
+    const note = t('brain.asset.failed', { count: failed })
     statusNotice.value = statusNotice.value ? `${statusNotice.value}；${note}` : note
+  }
+}
+
+async function setCircadian(phase: 'day' | 'night'): Promise<void> {
+  cycleBusy.value = true
+  cycleNotice.value = ''
+  try {
+    const res = await rpc.call<{ ok?: boolean; circadian?: string }>('brain.set_circadian', { phase })
+    cycleNotice.value = res?.ok ? `brain.set_circadian: ${res.circadian ?? phase}` : 'brain.set_circadian: 无结果'
+  } catch (e) {
+    cycleNotice.value = `brain.set_circadian 失败：${e instanceof Error ? e.message : String(e)}`
+  } finally {
+    cycleBusy.value = false
+    await refresh()
+  }
+}
+
+async function interact(positive: boolean): Promise<void> {
+  cycleBusy.value = true
+  cycleNotice.value = ''
+  try {
+    const res = await rpc.call<{ ok?: boolean }>('brain.interact', { positive })
+    cycleNotice.value = res?.ok ? `brain.interact: ${positive ? 'positive' : 'negative'}` : 'brain.interact: 无结果'
+  } catch (e) {
+    cycleNotice.value = `brain.interact 失败：${e instanceof Error ? e.message : String(e)}`
+  } finally {
+    cycleBusy.value = false
+    await refresh()
   }
 }
 
@@ -200,13 +232,13 @@ async function runPsiCycle(): Promise<void> {
   try {
     const res = await rpc.call<{ ok?: boolean; chosen?: string; reason?: Record<string, unknown> }>(
       'brain.psi_cycle',
-      { input: '用户在共享大脑面板主动触发的一次思考' },
+      { input: t('brain.cycle.input') },
     )
     cycleNotice.value = res?.ok
-      ? `决策：「${res.chosen ?? '—'}」`
-      : 'PSI 循环未返回结果'
+      ? t('brain.cycle.decision', { chosen: res.chosen ?? '—' })
+      : t('brain.cycle.noResult')
   } catch (e) {
-    cycleNotice.value = `触发失败：${String(e)}`
+    cycleNotice.value = t('brain.cycle.failed', { error: String(e) })
   } finally {
     cycleBusy.value = false
     await refresh()
@@ -236,12 +268,12 @@ onUnmounted(() => {
   margin-bottom: 2px;
 }
 .brain-title {
-  font-size: 22px;
+  font-size: var(--fs-lg);
   margin: 0 0 4px;
 }
 .brain-sub {
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--fs-xs);
   margin: 0;
 }
 
@@ -259,12 +291,12 @@ onUnmounted(() => {
   width: 180px;
 }
 .brain-hero__phi-label {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-muted);
   margin-bottom: 4px;
 }
 .brain-hero__phi-val {
-  font-size: 34px;
+  font-size: var(--fs-xl);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   color: var(--accent);
@@ -288,7 +320,7 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  font-size: 13px;
+  font-size: var(--fs-xs);
 }
 .brain-hero__mood {
   display: flex;
@@ -314,7 +346,7 @@ onUnmounted(() => {
   background: var(--bg-surface);
 }
 .brain-card__title {
-  font-size: 15px;
+  font-size: var(--fs-md);
   font-weight: 700;
   margin: 0 0 12px;
 }
@@ -328,7 +360,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: var(--fs-xs);
 }
 .brain-bar__label {
   width: 88px;
@@ -367,18 +399,18 @@ onUnmounted(() => {
   text-align: center;
 }
 .brain-asset__num {
-  font-size: 26px;
+  font-size: var(--fs-xl);
   font-weight: 800;
   color: var(--accent);
 }
 .brain-asset__label {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-muted);
   margin-top: 2px;
 }
 .brain-assets-note {
   margin-top: 12px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-muted);
   line-height: 1.6;
 }
@@ -396,7 +428,7 @@ onUnmounted(() => {
   background: color-mix(in srgb, var(--accent) 12%, var(--bg-surface));
   color: var(--text);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   cursor: pointer;
   transition: background var(--dur-fast) var(--ease-standard);
@@ -409,7 +441,7 @@ onUnmounted(() => {
   cursor: not-allowed;
 }
 .brain-notice {
-  font-size: 12.5px;
+  font-size: var(--fs-xs);
   color: var(--accent);
 }
 /* 状态/探测失败提示：用警示色，避免和「操作成功」提示（accent）混淆 */

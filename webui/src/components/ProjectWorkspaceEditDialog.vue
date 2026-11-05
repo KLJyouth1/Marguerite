@@ -1,14 +1,13 @@
 <template>
-  <Teleport to="body">
-    <div v-if="open" class="modal-overlay" @click="emit('close')">
-      <section
-        ref="dialogRef"
-        class="modal project-edit"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="project-workspace-edit-title"
-        @click.stop
-      >
+  <ModalShell :open="open" layout="grid" :transition="false" @overlay="emit('close')">
+    <section
+      ref="dialogRef"
+      class="modal project-edit"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="project-workspace-edit-title"
+      @click.stop
+    >
         <h3 id="project-workspace-edit-title">{{ t('workspaces.editProject') }}</h3>
         <label>
           <span>{{ t('workspaces.projectName') }}</span>
@@ -21,15 +20,15 @@
         <footer>
           <button class="btn btn--ghost" @click="emit('close')">{{ t('common.cancel') }}</button>
           <button class="btn btn--primary" :disabled="!name.trim()" @click="save">{{ t('common.save') }}</button>
-        </footer>
-      </section>
-    </div>
-  </Teleport>
+      </footer>
+    </section>
+  </ModalShell>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import ModalShell from '@/components/ModalShell.vue'
 import { useDialogA11y } from '@/composables/useDialogA11y'
 
 const props = defineProps<{ open: boolean; initialName: string; path: string }>()
@@ -57,14 +56,6 @@ useDialogA11y(dialogRef, computed(() => props.open), () => emit('close'), {
 </script>
 
 <style scoped>
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 1107; /* Layer: modal-dialog */
-  display: grid;
-  place-items: center;
-  background: var(--scrim);
-}
 .project-edit {
   width: min(92vw, 440px);
   padding: var(--sp-5);

@@ -16,7 +16,7 @@
   - `ctx.config.squilla_router.self_learning` → `ctx.config.squilla_router.enabled`。
   - `ctx.config.memory.dream` → `ctx.config.dream`。
   - `Config::data_dir` 关联函数（原误作字段 `.data_dir`）→ `Config::data_dir()`。
-  - `DreamConfig` 补 `cadence_ms` 字段（JSON 契约依赖）。
+  - `DreamConfig` 的 `cadence_ms` 字段已于 2026-11-02 删除：全仓零读取，属「写了没人读」的死配置。
 - 清理未使用导入告警（PathBuf / PROTOCOL_VERSION / whitelist / `_ctx`）。
 
 ## 验证

@@ -497,7 +497,7 @@ function shortTask(text: string, max = 90): string {
   border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
   background: color-mix(in srgb, var(--accent) 8%, transparent);
   color: var(--accent);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   letter-spacing: .04em;
 }
 .orch-run__goal {
@@ -522,7 +522,7 @@ function shortTask(text: string, max = 90): string {
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--accent) 12%, transparent);
   color: var(--accent);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   white-space: nowrap;
 }
 .orch-run--completed .orch-run__status {
@@ -540,7 +540,7 @@ function shortTask(text: string, max = 90): string {
 .orch-run__elapsed {
   flex-shrink: 0;
   color: var(--text-muted);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-variant-numeric: tabular-nums;
 }
 .orch-run__toggle {
@@ -579,7 +579,7 @@ function shortTask(text: string, max = 90): string {
   min-width: 30px;
   text-align: right;
   color: var(--text-muted);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-variant-numeric: tabular-nums;
 }
 
@@ -589,7 +589,7 @@ function shortTask(text: string, max = 90): string {
   flex-wrap: wrap;
   gap: 4px;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
 }
 .orch-run__meta-fail { color: var(--warn); }
 
@@ -601,7 +601,7 @@ function shortTask(text: string, max = 90): string {
   margin: 0;
   /* 小字号必须用 muted：dim 在深色主题下只有约 4.2:1，低于 WCAG AA 的 4.5:1。 */
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   letter-spacing: .06em;
   text-transform: uppercase;
 }
@@ -622,7 +622,7 @@ function shortTask(text: string, max = 90): string {
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--bg-surface-2) 55%, transparent);
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   text-align: left;
   cursor: pointer;
   transition:
@@ -643,7 +643,7 @@ function shortTask(text: string, max = 90): string {
 }
 .orch-agent--ok::before { background: var(--ok, var(--accent)); }
 .orch-agent--error::before { background: var(--danger); }
-.orch-agent--running::before { animation: orch-bar 1.4s ease-in-out infinite; }
+.orch-agent--running::before { animation: orch-bar var(--dur-ambient-1400) ease-in-out infinite; }
 .orch-agent:hover {
   background: var(--bg-hover);
   border-color: color-mix(in srgb, var(--accent) 45%, var(--hairline));
@@ -663,21 +663,21 @@ function shortTask(text: string, max = 90): string {
 }
 .orch-agent--ok .orch-agent__dot { background: var(--ok, var(--accent)); }
 .orch-agent--error .orch-agent__dot { background: var(--danger); }
-.orch-agent--running .orch-agent__dot { animation: orch-pulse 1.2s ease-in-out infinite; }
+.orch-agent--running .orch-agent__dot { animation: orch-pulse var(--dur-slow) ease-in-out infinite; }
 .orch-agent__role {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--text);
-  font-size: 12.5px;
+  font-size: var(--fs-xs);
   font-weight: 600;
 }
 .orch-agent__time {
   margin-left: auto;
   flex-shrink: 0;
   color: var(--text-muted);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-variant-numeric: tabular-nums;
 }
 .orch-agent__task {
@@ -690,7 +690,7 @@ function shortTask(text: string, max = 90): string {
   /* 任务摘要用 muted 而不是 dim：深色主题下 dim 与卡片底几乎同亮度，
      截图里任务那行读不出来（对比度不足），而它正是「分工」的核心信息。 */
   color: var(--text-muted);
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   line-height: 1.5;
 }
 .orch-agent__foot {
@@ -700,7 +700,7 @@ function shortTask(text: string, max = 90): string {
   margin-top: 1px;
   padding-left: 2px;
   color: var(--text-muted);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
 }
 .orch-agent__state { margin-left: auto; }
 .orch-agent--ok .orch-agent__state { color: var(--ok, var(--accent)); }
@@ -716,7 +716,7 @@ function shortTask(text: string, max = 90): string {
   border: 1px dashed color-mix(in srgb, var(--text-dim) 28%, transparent);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--bg-surface-2) 35%, transparent);
-  animation: orch-pulse 1.4s ease-in-out infinite;
+  animation: orch-pulse var(--dur-ambient-1400) ease-in-out infinite;
 }
 @keyframes orch-bar { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
 
@@ -748,7 +748,7 @@ function shortTask(text: string, max = 90): string {
   border-radius: var(--radius-pill);
   background: transparent;
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   cursor: pointer;
 }
 .orch-detail__back:hover { color: var(--accent); border-color: var(--accent); }
@@ -759,7 +759,7 @@ function shortTask(text: string, max = 90): string {
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 .orch-detail__state { flex-shrink: 0; color: var(--text-muted); }
 .orch-detail__state[data-state='ok'] { color: var(--ok, var(--accent)); }
@@ -778,13 +778,13 @@ function shortTask(text: string, max = 90): string {
   align-items: baseline;
   gap: 6px;
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   letter-spacing: .06em;
   text-transform: uppercase;
 }
 .orch-detail__count {
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   letter-spacing: 0;
   text-transform: none;
 }
@@ -809,7 +809,7 @@ function shortTask(text: string, max = 90): string {
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--bg) 40%, transparent);
 }
-.orch-detail__empty { margin: 0; color: var(--text-muted); font-size: 11px; }
+.orch-detail__empty { margin: 0; color: var(--text-muted); font-size: var(--fs-2xs); }
 .orch-detail__out {
   margin: 0;
   max-height: 260px;
@@ -849,7 +849,7 @@ function shortTask(text: string, max = 90): string {
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--accent) 8%, transparent);
   color: var(--accent);
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
 }
 .orch-run__pulse {
   flex-shrink: 0;
@@ -857,7 +857,7 @@ function shortTask(text: string, max = 90): string {
   height: 6px;
   border-radius: 50%;
   background: var(--accent);
-  animation: orch-pulse 1.2s ease-in-out infinite;
+  animation: orch-pulse var(--dur-slow) ease-in-out infinite;
 }
 @keyframes orch-pulse { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
 .orch-run__error {
@@ -867,7 +867,7 @@ function shortTask(text: string, max = 90): string {
   background: color-mix(in srgb, var(--danger) 10%, transparent);
   color: var(--danger);
   white-space: pre-wrap;
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   line-height: 1.55;
 }
 .orch-run__reply { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--hairline); }
@@ -954,7 +954,7 @@ function shortTask(text: string, max = 90): string {
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--accent) 6%, transparent);
   color: var(--accent);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   cursor: pointer;
 }
 .orch-run__reply-toggle:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
@@ -979,7 +979,7 @@ function shortTask(text: string, max = 90): string {
 .orch-run__reply-body :deep(table:last-child) { margin-bottom: 0; }
 
 /* 窄屏（手机 / 侧栏收起）：分工网格改单列，避免 2 列时每个代理卡只剩两三个字。 */
-@media (max-width: 560px) {
+@media (max-width: 640px) {
   .orch-run { padding: 10px 11px; }
   .orch-roster__grid { grid-template-columns: 1fr; }
   .orch-run__goal { font-size: var(--fs-xs); }

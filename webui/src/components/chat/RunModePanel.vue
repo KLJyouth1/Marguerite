@@ -4,7 +4,7 @@
       type="button"
       class="btn btn--icon btn--ghost run-mode-panel__chip"
       :class="{ 'is-active': open }"
-      :title="t('chat.composer.runModePanel')"
+      :title="`${t('chat.composer.runModePanel')}：${summaryLabel}`"
       :aria-label="t('chat.composer.runModePanel')"
       aria-haspopup="dialog"
       :aria-expanded="open ? 'true' : 'false'"
@@ -204,8 +204,13 @@ const routingShort = computed(() => {
   }
   return t(`chat.composer.modeShort.${map[props.modelRoutingMode]}`)
 })
+/**
+ * 三枚状态「完全访问 · 默认协作 · 路由关」：以前直接拼成「完全默认入」式的
+ * 连写（盾牌图标旁读不出三个独立维度），现在用中点分隔 + 完整中文名：
+ * 第一段是运行权限，第二段是协作模式，第三段是模型路由。
+ */
 const summaryLabel = computed(
-  () => `${sandboxShort.value}·${collaborationShort.value}·${routingShort.value}`,
+  () => `${sandboxShort.value} · ${collaborationShort.value} · ${routingShort.value}`,
 )
 
 const planOptions = computed(() => [
@@ -346,7 +351,7 @@ onBeforeUnmount(() => {
   border-radius: var(--radius-full);
   background: color-mix(in srgb, var(--accent) 18%, transparent);
   color: var(--accent);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 800;
   letter-spacing: 0.02em;
   text-transform: uppercase;
@@ -430,7 +435,7 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
   color: var(--text);
 }
@@ -459,7 +464,7 @@ onBeforeUnmount(() => {
 }
 
 .run-mode-panel__section-title {
-  font-size: 0.6875rem;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -568,11 +573,11 @@ onBeforeUnmount(() => {
 }
 
 .run-mode-panel__plan-label {
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
 }
 
-@media (max-width: 520px) {
+@media (max-width: 640px) {
   .run-mode-panel__popover {
     left: -2.75rem;
     width: calc(100vw - 32px);

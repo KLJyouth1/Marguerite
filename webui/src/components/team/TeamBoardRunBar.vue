@@ -110,7 +110,7 @@ const updatedText = computed(() => {
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sm);
   background: var(--card);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 

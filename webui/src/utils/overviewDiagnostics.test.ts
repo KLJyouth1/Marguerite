@@ -173,6 +173,14 @@ describe('settingsLinkForFinding', () => {
     expect(settingsLinkForFinding({ surface: 'memory_embedding' })).toEqual({ path: '/settings/capabilities' })
   })
 
+  it('routes the tool ledger finding to the tools page with the unresolved filter', () => {
+    expect(settingsLinkForFinding({ id: 'tool_ledger' }))
+      .toEqual({ path: '/tools', query: { ledger: 'unresolved' } })
+    // 匹配必须在 surface 之前：Rust doctor item 没有 surface 字段。
+    expect(settingsLinkForFinding({ id: 'tool_ledger', surface: 'provider' }))
+      .toEqual({ path: '/tools', query: { ledger: 'unresolved' } })
+  })
+
   it('never maps optional migration findings into Overview actions', () => {
     const migration = { surface: 'migration' }
     expect(settingsLinkForFinding(migration, {

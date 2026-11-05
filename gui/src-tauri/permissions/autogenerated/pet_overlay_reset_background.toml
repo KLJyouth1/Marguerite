@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-pet-overlay-reset-background"
+description = "Enables the pet_overlay_reset_background command without any pre-configured scope."
+commands.allow = ["pet_overlay_reset_background"]
+
+[[permission]]
+identifier = "deny-pet-overlay-reset-background"
+description = "Denies the pet_overlay_reset_background command without any pre-configured scope."
+commands.deny = ["pet_overlay_reset_background"]

@@ -92,7 +92,9 @@ pub async fn check_model_api_async(config: &Config, probe: AuthProbeTier) -> Doc
             label: "模型 API 连通".to_string(),
             status: Status::Degraded,
             detail: format!("provider={provider} 未配置 base_url（已降级）"),
-            fix_hint: "在 config.yaml 的 model.base_url 或环境变量 MARGUERITE_BASE_URL 配置 API 地址".to_string(),
+            fix_hint:
+                "在 config.yaml 的 model.base_url 或环境变量 MARGUERITE_BASE_URL 配置 API 地址"
+                    .to_string(),
         };
     }
 

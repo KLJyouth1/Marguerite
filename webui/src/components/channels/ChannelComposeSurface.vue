@@ -202,7 +202,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.chc { inset: 0; position: fixed; z-index: 50; }
+.chc { inset: 0; position: fixed; z-index: var(--layer-modal); }
 .chc__scrim { background: color-mix(in srgb, var(--bg) 60%, transparent); inset: 0; overscroll-behavior: contain; position: fixed; }
 .chc__surface {
   background: var(--bg-surface);
@@ -249,7 +249,7 @@ onBeforeUnmount(() => {
   .chc-swap-enter-active, .chc-swap-leave-active { transition: none; }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   /* Full-width sheet above the mobile tab bar, mirroring the aside overlay. */
   .chc__surface {
     bottom: calc(var(--mobile-tabbar-h, 56px) + env(safe-area-inset-bottom, 0px) + 12px);

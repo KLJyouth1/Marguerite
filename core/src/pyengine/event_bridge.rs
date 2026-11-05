@@ -89,7 +89,7 @@ async fn run(mut rx: broadcast::Receiver<Value>, bus: EventBus) -> Result<()> {
                 let seq = frame.get("seq").and_then(Value::as_u64).unwrap_or_default();
                 let payload = frame.get("payload").cloned().unwrap_or(Value::Null);
                 let (session, payload) = enrich_payload(event, &meta, payload, seq);
-                let env = Envelope::new(EventType::Status, payload, format!("pyengine.{session}"));
+                let env = Envelope::new(EventType::Status, /* status-kind: none */ payload, format!("pyengine.{session}"));
                 bus.publish(env);
             }
             Err(broadcast::error::RecvError::Lagged(n)) => {

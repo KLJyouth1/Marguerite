@@ -323,7 +323,7 @@ function sourceTrustLabel(source: SourcePart): string {
   border-radius: var(--radius-full);
   background: var(--bg-surface);
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
   color: var(--text-muted);
   cursor: pointer;
   transition: background var(--transition), border-color var(--transition);
@@ -347,7 +347,7 @@ function sourceTrustLabel(source: SourcePart): string {
 .sources-row__count {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 0.6875rem;
+  font-size: var(--fs-2xs);
   line-height: 1.3;
   padding: 0.0625rem 0.375rem;
   border-radius: var(--radius-full);
@@ -383,7 +383,7 @@ function sourceTrustLabel(source: SourcePart): string {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.5625rem;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   color: var(--text-muted);
   line-height: 1;
@@ -414,7 +414,7 @@ function sourceTrustLabel(source: SourcePart): string {
 
 .sources-row__item--pulse {
   border-radius: var(--radius-sm);
-  animation: sourcePulse 1.2s ease; /* motion-allow: long one-shot attention pulse, outside the transition scale */
+  animation: sourcePulse var(--dur-slow) ease; /* motion-allow: long one-shot attention pulse, outside the transition scale */
 }
 
 @keyframes sourcePulse {
@@ -435,7 +435,7 @@ function sourceTrustLabel(source: SourcePart): string {
   border-radius: var(--radius-sm);
   text-decoration: none;
   color: var(--text);
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
   line-height: 1.4;
 }
 
@@ -452,7 +452,7 @@ function sourceTrustLabel(source: SourcePart): string {
   flex-shrink: 0;
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 0.625rem;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
   min-width: 1.25rem;
   text-align: right;
@@ -470,7 +470,7 @@ function sourceTrustLabel(source: SourcePart): string {
   padding: 0.0625rem 0.375rem;
   border-radius: var(--radius-full);
   font-family: var(--font-mono);
-  font-size: 0.625rem;
+  font-size: var(--fs-2xs);
   line-height: 1.3;
   color: var(--text-dim);
   border: 1px solid var(--border);
@@ -493,11 +493,11 @@ function sourceTrustLabel(source: SourcePart): string {
   margin-left: auto;
   flex-shrink: 0;
   font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   .sources-row__toggle {
     min-height: 2.75rem;
     padding: 0.375rem 0.625rem;

@@ -1,0 +1,52 @@
+{
+  "_note": "存量弱化债务基线（不是批准豁免）。只许减少：修好一条后同步收紧 count。新增违规走 assertion-weakening-allowlist.json（需 reason + approved_by）。",
+  "base_ref": "origin/master",
+  "captured_at": "2026-11-03",
+  "entries": [
+    {
+      "path": "core/src/gateway/chat.rs",
+      "metric": "ignored",
+      "count": 1
+    },
+    {
+      "path": "core/src/gateway/models.rs",
+      "metric": "assertions",
+      "count": 8
+    },
+    {
+      "path": "core/src/gateway/models.rs",
+      "metric": "cases",
+      "count": 2
+    },
+    {
+      "path": "core/src/tools/media.rs",
+      "metric": "ignored",
+      "count": 1
+    },
+    {
+      "path": "webui/src/components/chat/RightSidebar.test.ts",
+      "metric": "weak_assertion",
+      "count": 5
+    },
+    {
+      "path": "webui/src/components/shell/topbarStructure.test.ts",
+      "metric": "weak_assertion",
+      "count": 1
+    },
+    {
+      "path": "webui/src/composables/chat/useChatSidebarPanels.buildSidebarTasks.test.ts",
+      "metric": "assertions",
+      "count": 17
+    },
+    {
+      "path": "webui/src/composables/chat/useChatSidebarPanels.buildSidebarTasks.test.ts",
+      "metric": "cases",
+      "count": 7
+    },
+    {
+      "path": "webui/src/views/ExpertCenterView.test.ts",
+      "metric": "weak_assertion",
+      "count": 3
+    }
+  ]
+}

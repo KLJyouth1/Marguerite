@@ -47,8 +47,7 @@ pub const DEFAULT_LADDER: [f64; 3] = [0.60, 0.75, 0.85];
 /// 等值阶梯（`[0.6, 0.6, 0.6]`）看着无害，实际让中间两档**永远不可达** ——
 /// 用户配了四档却只看到两档，那比直接报错难查得多。
 pub fn sanitize_ladder(l: [f64; 3]) -> [f64; 3] {
-    let ok =
-        l.iter().all(|v| v.is_finite() && *v > 0.0 && *v <= 1.0) && l[0] < l[1] && l[1] < l[2];
+    let ok = l.iter().all(|v| v.is_finite() && *v > 0.0 && *v <= 1.0) && l[0] < l[1] && l[1] < l[2];
     if ok {
         l
     } else {
@@ -128,11 +127,41 @@ pub fn context_status_from_readings(
     compaction_count: u32,
     ladder: [f64; 3],
 ) -> Option<Value> {
-    if used_tokens == 0 {
+    context_status_from_readings_with_provider(
+        session,
+        used_tokens,
+        overhead_tokens,
+        budget,
+        context_window,
+        compaction_count,
+        ladder,
+        0,
+    )
+}
+
+/// 同 [`context_status_from_readings`]，并纳入 provider 返回的**真实用量下界**。
+///
+/// 为什么需要 `provider_tokens`：台账 `used_tokens` 是启发式估算且不含系统提示 /
+/// 工具 schema / 消息框架。真机同一会话估算 1.5K、provider `prompt_tokens` 已 23K，
+/// 芯片却显示「65 / 65.5k (0%)」——用户完全看不到真实窗口压力，自动压缩也显得
+/// 「无缘无故」。真实用量已知时，它至少与估算取大，并如实标注 `tokenSource`。
+#[allow(clippy::too_many_arguments)]
+pub fn context_status_from_readings_with_provider(
+    session: &str,
+    used_tokens: u64,
+    overhead_tokens: u64,
+    budget: u64,
+    context_window: u64,
+    compaction_count: u32,
+    ladder: [f64; 3],
+    provider_tokens: u64,
+) -> Option<Value> {
+    let effective_used = used_tokens.max(provider_tokens);
+    if effective_used == 0 {
         return None;
     }
     let (pressure, window, window_source) =
-        window_pressure(used_tokens, budget, context_window)?;
+        window_pressure(effective_used, budget, context_window)?;
     // `int(window * 0.85)`：Python 的 int() 与 Rust 的 `as u64` 都是**截断**，
     // 两边必须同为截断，否则同一个 4001/4000 窗口会在两个引擎上给出不同阈值。
     let threshold = ((window as f64) * WARNING_RATIO) as u64;
@@ -141,9 +170,13 @@ pub fn context_status_from_readings(
     let ladder = sanitize_ladder(ladder);
     // 两种拼写**共用同一个绑定**：`json!` 里同键写两遍会静默保留后者，
     // 各写一次字面量就等于给 camel/snake 两份口径留出漂移空间。
-    let token_source = "session_context_tokens";
+    let token_source = if provider_tokens > used_tokens {
+        "provider_usage"
+    } else {
+        "session_context_tokens"
+    };
     Some(json!({
-        "contextTokens": used_tokens,
+        "contextTokens": effective_used,
         "contextWindowTokens": window,
         "thresholdTokens": threshold,
         "pressure": pressure,
@@ -153,17 +186,19 @@ pub fn context_status_from_readings(
         "compactionCount": compaction_count,
         "tokenSource": token_source,
         "windowSource": window_source,
-        "context_tokens": used_tokens,
+        "context_tokens": effective_used,
         "context_window_tokens": window,
         "threshold_tokens": threshold,
         "warning_ratio": WARNING_RATIO,
         "compaction_count": compaction_count,
         "token_source": token_source,
         "window_source": window_source,
+        // provider 返回的真实用量（0 = 尚未观测到）。前端可选择展示「真实 / 估算」。
+        "providerTokens": provider_tokens,
         // 以下三键是 Rust 侧**附加**的（侧车没有，前端按可选处理）：
         // 分项来自台账里两个真实计数，不是猜出来的 —— 芯片要能拆出
         // 「聊天 vs 工具」才有行动价值（工具输出才是该截流的那一半）。
-        "chatTokens": used_tokens.saturating_sub(overhead_tokens),
+        "chatTokens": effective_used.saturating_sub(overhead_tokens),
         "toolTokens": overhead_tokens,
         "session": session,
     }))
@@ -192,11 +227,24 @@ pub fn context_status_payload(session: &str, ladder: [f64; 3]) -> Option<Value> 
         .get("context_window")
         .and_then(Value::as_u64)
         .unwrap_or(0);
+    let provider_tokens = st
+        .get("provider_tokens")
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
     let count = st
         .get("compaction_count")
         .and_then(Value::as_u64)
         .unwrap_or(0) as u32;
-    context_status_from_readings(session, used, overhead, budget, window, count, ladder)
+    context_status_from_readings_with_provider(
+        session,
+        used,
+        overhead,
+        budget,
+        window,
+        count,
+        ladder,
+        provider_tokens,
+    )
 }
 
 /// 给 `context.status` 视图补 `tier` / `ladder`，与芯片**同一个分母**（窗口压力）。
@@ -209,13 +257,10 @@ pub fn context_status_payload(session: &str, ladder: [f64; 3]) -> Option<Value> 
 /// 小窗口的预算口径系统性偏低，同一个会话就会在两个 RPC 里显示两档。
 pub fn attach_tier(view: &mut Value, ladder: [f64; 3]) {
     let reading = |key: &str| view.get(key).and_then(Value::as_u64).unwrap_or(0);
-    let pressure = window_pressure(
-        reading("used_tokens"),
-        reading("budget"),
-        reading("context_window"),
-    )
-    .map(|(p, _, _)| p)
-    .unwrap_or(0.0);
+    let used = reading("used_tokens").max(reading("provider_tokens"));
+    let pressure = window_pressure(used, reading("budget"), reading("context_window"))
+        .map(|(p, _, _)| p)
+        .unwrap_or(0.0);
     let ladder = sanitize_ladder(ladder);
     if let Some(map) = view.as_object_mut() {
         map.insert("tier".into(), json!(tier_for(pressure, ladder).as_str()));
@@ -230,8 +275,7 @@ mod tests {
     /// pyengine 的 `_context_status` 返回了哪些顶层键 —— 从**真实源码**解析，
     /// 不抄清单（抄来的清单会和代码一起过期，那是「恒绿守卫」的配方）。
     fn pyengine_context_status_keys() -> std::collections::BTreeSet<String> {
-        const SRC: &str =
-            include_str!("../../../pyengine/src/opensquilla/gateway/rpc_usage.py");
+        const SRC: &str = include_str!("../../../pyengine/src/opensquilla/gateway/rpc_usage.py");
         let start = SRC
             .find("async def _context_status(")
             .expect("pyengine 里找不到 _context_status");
@@ -258,6 +302,59 @@ mod tests {
                     .map(|(key, _)| key.to_string())
             })
             .collect()
+    }
+
+    /// 真机「65 / 65.5k (0%)」根因：台账只按可见文本估算，provider 真实用量被忽略。
+    /// 有真实用量时，读数必须取大并如实标注来源；没有时退回估算（不伪造）。
+    #[test]
+    fn provider_usage_raises_the_reading_and_names_its_source() {
+        let estimated = context_status_from_readings(
+            "s-provider",
+            1546, // 台账估算（可见聊天 + 工具文本）
+            545,
+            49152,
+            65536,
+            0,
+            DEFAULT_LADDER,
+        )
+        .expect("估算值非零时必须产出载荷");
+        assert_eq!(estimated["contextTokens"], 1546);
+        assert_eq!(estimated["tokenSource"], "session_context_tokens");
+        assert_eq!(estimated["providerTokens"], 0);
+
+        let with_provider = context_status_from_readings_with_provider(
+            "s-provider",
+            1546,
+            545,
+            49152,
+            65536,
+            0,
+            DEFAULT_LADDER,
+            24_000, // provider 返回的 prompt+completion
+        )
+        .expect("真实用量非零时必须产出载荷");
+        assert_eq!(
+            with_provider["contextTokens"], 24_000,
+            "真实用量必须覆盖过低的估算值：{with_provider}"
+        );
+        assert_eq!(with_provider["tokenSource"], "provider_usage");
+        assert_eq!(with_provider["providerTokens"], 24_000);
+        let p = with_provider["pressure"].as_f64().unwrap();
+        assert!((p - 0.366211).abs() < 1e-5, "24000/65536 的压力不对：{p}");
+        // 真实用量小于估算时，保留估算（不把更大的已知上下文往下改）。
+        let smaller = context_status_from_readings_with_provider(
+            "s-provider",
+            1546,
+            545,
+            49152,
+            65536,
+            0,
+            DEFAULT_LADDER,
+            900,
+        )
+        .unwrap();
+        assert_eq!(smaller["contextTokens"], 1546);
+        assert_eq!(smaller["tokenSource"], "session_context_tokens");
     }
 
     #[test]
@@ -317,7 +414,8 @@ mod tests {
             context_status_from_readings("s", 100, 0, 4000, 8000, 0, DEFAULT_LADDER).unwrap();
         assert_eq!(real["windowSource"], "config");
         assert_eq!(real["contextWindowTokens"], 8000);
-        let fallback = context_status_from_readings("s", 100, 0, 4000, 0, 0, DEFAULT_LADDER).unwrap();
+        let fallback =
+            context_status_from_readings("s", 100, 0, 4000, 0, 0, DEFAULT_LADDER).unwrap();
         assert_eq!(fallback["windowSource"], "budget_fallback");
         assert_eq!(fallback["contextWindowTokens"], 4000);
     }
@@ -340,7 +438,10 @@ mod tests {
         // 侧车写的是 `int(window * 0.85)`（截断）与 `round(pressure, 6)`。
         // 4001 * 0.85 = 3400.85 → 3400；四舍五入会得 3401，两个引擎就此分歧。
         let v = context_status_from_readings("s", 1, 0, 0, 4001, 0, DEFAULT_LADDER).unwrap();
-        assert_eq!(v["thresholdTokens"], 3400, "阈值必须截断取整，与 int() 同口径");
+        assert_eq!(
+            v["thresholdTokens"], 3400,
+            "阈值必须截断取整，与 int() 同口径"
+        );
         // 1/3 = 0.333333… → 6 位小数
         let v = context_status_from_readings("s", 1, 0, 0, 3, 0, DEFAULT_LADDER).unwrap();
         assert_eq!(v["pressure"], 0.333333);
@@ -360,7 +461,8 @@ mod tests {
             6000
         );
         // 开销**大于**总量（两条路径重复记账）时夹到 0，不给出负的聊天 token
-        let v = context_status_from_readings("s", 100, 500, 8000, 10_000, 0, DEFAULT_LADDER).unwrap();
+        let v =
+            context_status_from_readings("s", 100, 500, 8000, 10_000, 0, DEFAULT_LADDER).unwrap();
         assert_eq!(v["chatTokens"], 0);
     }
 
@@ -382,7 +484,10 @@ mod tests {
         // 回落默认阶梯，并让调用方拿到的档位仍是单调的。
         for bad in [[0.9, 0.5, 0.3], [0.6, 0.6, 0.6], [f64::NAN, 0.7, 0.8]] {
             let t = tier_for(0.7, sanitize_ladder(bad));
-            assert!(matches!(t, Tier::Watch | Tier::Advise), "坏阶梯应回落默认：{t:?}");
+            assert!(
+                matches!(t, Tier::Watch | Tier::Advise),
+                "坏阶梯应回落默认：{t:?}"
+            );
         }
     }
 
@@ -416,13 +521,19 @@ mod tests {
             "ratio": 0.1875,
         });
         attach_tier(&mut view, DEFAULT_LADDER);
-        assert_eq!(view["tier"], "watch", "6000/10000=0.60 → watch（按 ratio 0.1875 会错判 normal）：{view}");
+        assert_eq!(
+            view["tier"], "watch",
+            "6000/10000=0.60 → watch（按 ratio 0.1875 会错判 normal）：{view}"
+        );
         assert_eq!(view["ladder"], json!(DEFAULT_LADDER.to_vec()));
 
         // 台账从没记过窗口（升级前的旧会话）：退到预算，档位仍与载荷同一个算法
         let mut legacy = json!({ "used_tokens": 6000u64, "budget": 8000u64 });
         attach_tier(&mut legacy, [0.5, 0.6, 0.9]);
-        assert_eq!(legacy["tier"], "advise", "6000/8000=0.75 → advise：{legacy}");
+        assert_eq!(
+            legacy["tier"], "advise",
+            "6000/8000=0.75 → advise：{legacy}"
+        );
         assert_eq!(legacy["ladder"], json!([0.5, 0.6, 0.9]));
 
         // 全新会话（一个 token 都没用）也要有档位，而且是 normal 而不是缺席

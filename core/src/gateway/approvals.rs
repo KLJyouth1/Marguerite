@@ -162,8 +162,7 @@ fn count_pending_in_queue(path: &std::path::Path) -> Option<u64> {
     }
     let conn = rusqlite::Connection::open_with_flags(
         path,
-        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY
-            | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
+        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
     )
     .ok()?;
     let count: i64 = conn
@@ -333,7 +332,6 @@ fn merge_pending(local: Vec<Value>, remote: &[Value]) -> Vec<Value> {
     merged
 }
 
-
 /// 挂起审批 → WebUI 快照条目。
 ///
 /// 只映射 UI 明确定义过的字段（`ApprovalsSnapshotItem`），且**只映射真实存在的信息**：
@@ -361,6 +359,14 @@ fn pending_item(p: &PendingApproval) -> Value {
         // 解析不出来时也不能原样透传：`raw` 走同一套脱敏
         "args": args.unwrap_or_else(|| json!({ "raw": redact::scrub_text(&p.args) })),
         "destructive": p.risk == RiskLevel::High,
+        // 归属：右栏审批轴据此把卡片挂到正确会话/回合/任务（多 pending 并存必需）。
+        "sessionKey": p.session,
+        "turn": p.turn,
+        "task": p.task,
+        "unattended": p.unattended,
+        // 可解释：命中的规则 id 与解释（前端按未知字段忽略，不新增 UI）。
+        "policyRule": p.policy_rule,
+        "policyReason": p.policy_reason.as_deref().map(redact::scrub_text),
     })
 }
 
@@ -490,7 +496,10 @@ pub(crate) fn origin_allowed(origin: Option<&str>, request_host: Option<&str>) -
     let Some(origin_authority) = origin.strip_prefix("http://") else {
         return false; // 本网关只有明文回环 http，https/其它 scheme 一律不同源
     };
-    if origin_authority.contains('/') || origin_authority.contains('?') || origin_authority.contains('#') {
+    if origin_authority.contains('/')
+        || origin_authority.contains('?')
+        || origin_authority.contains('#')
+    {
         return false; // 带路径/查询/片段的不是合法的浏览器 Origin
     }
     let Some((origin_host, origin_port)) = split_authority(origin_authority) else {
@@ -649,9 +658,7 @@ mod tests {
         let gate = std::sync::Arc::new(crate::guard::gateway::ApprovalGate::new(
             Duration::from_secs(60),
         ));
-        let pending = gate
-            .request("fs_delete", "{\"path\":\"x\"}".into(), RiskLevel::High)
-            .expect("首次挂起应成功");
+        let pending = gate.request("fs_delete", "{\"path\":\"x\"}".into(), RiskLevel::High);
         reg.register(gate, &pending);
 
         let status = registry_status(&reg, "exec.approval.status", &json!({ "id": pending.id }))
@@ -662,10 +669,15 @@ mod tests {
         assert_eq!(status["pending"], true, "{status}");
         assert_eq!(status["resolved"], false, "{status}");
         assert_eq!(status["resolutionInProgress"], false, "{status}");
-        assert!(status["deadline"].is_null(), "没有墙上时钟截止时间就不要编：{status}");
+        assert!(
+            status["deadline"].is_null(),
+            "没有墙上时钟截止时间就不要编：{status}"
+        );
 
         // 不在本进程 / 空 id / 缺 id / 跨命名空间 → None（交给调用方转发侧车）
-        assert!(registry_status(&reg, "exec.approval.status", &json!({ "id": "ap_missing" })).is_none());
+        assert!(
+            registry_status(&reg, "exec.approval.status", &json!({ "id": "ap_missing" })).is_none()
+        );
         assert!(registry_status(&reg, "exec.approval.status", &json!({ "id": "  " })).is_none());
         assert!(registry_status(&reg, "exec.approval.status", &json!({})).is_none());
         assert!(
@@ -681,12 +693,12 @@ mod tests {
         let gate = std::sync::Arc::new(crate::guard::gateway::ApprovalGate::new(
             Duration::from_millis(1),
         ));
-        let pending = gate
-            .request("exec", "{}".into(), RiskLevel::High)
-            .expect("首次挂起应成功");
+        let pending = gate.request("exec", "{}".into(), RiskLevel::High);
         reg.register(gate, &pending);
         std::thread::sleep(Duration::from_millis(20));
-        assert!(registry_status(&reg, "exec.approval.status", &json!({ "id": pending.id })).is_none());
+        assert!(
+            registry_status(&reg, "exec.approval.status", &json!({ "id": pending.id })).is_none()
+        );
     }
 
     /// 缺省结果与 pyengine `approval_lookup_status_rpc_payload` 的 missing 分支逐字段同形。
@@ -713,13 +725,12 @@ mod tests {
     /// `unavailable`，重连恢复时仍挂起的卡片自己折叠，用户再也点不了「允许」。
     #[tokio::test]
     async fn dispatch_answers_status_for_rust_raised_approval() {
-        use crate::guard::gateway::ApprovalGate;
+        let _singleton_guard = crate::tests::test_serialization::lock().await;
         use crate::gateway::methods;
+        use crate::guard::gateway::ApprovalGate;
 
         let gate = std::sync::Arc::new(ApprovalGate::new(Duration::from_secs(60)));
-        let pending = gate
-            .request("fs_delete", "{\"path\":\"x\"}".into(), RiskLevel::High)
-            .expect("首次挂起应成功");
+        let pending = gate.request("fs_delete", "{\"path\":\"x\"}".into(), RiskLevel::High);
         global_registry().register(gate, &pending);
 
         let ctx = methods::GatewayContext {
@@ -736,14 +747,19 @@ mod tests {
         assert_eq!(status["namespace"], "exec", "{status}");
 
         // 两侧都无 → 如实回缺省，而不是 NOT_IMPLEMENTED
-        let unknown = methods::dispatch(&ctx, "exec.approval.status", json!({ "id": "ap_missing-x" }))
-            .await
-            .expect("两侧皆无时必须如实回缺省");
+        let unknown = methods::dispatch(
+            &ctx,
+            "exec.approval.status",
+            json!({ "id": "ap_missing-x" }),
+        )
+        .await
+        .expect("两侧皆无时必须如实回缺省");
         assert_eq!(unknown["found"], false, "{unknown}");
         // plugin 命名空间不得越界作答
-        let foreign = methods::dispatch(&ctx, "plugin.approval.status", json!({ "id": pending.id }))
-            .await
-            .expect("plugin 状态查询不得报 NOT_IMPLEMENTED");
+        let foreign =
+            methods::dispatch(&ctx, "plugin.approval.status", json!({ "id": pending.id }))
+                .await
+                .expect("plugin 状态查询不得报 NOT_IMPLEMENTED");
         assert_eq!(foreign["found"], false, "{foreign}");
         assert_eq!(foreign["namespace"], "plugin", "{foreign}");
 
@@ -759,6 +775,14 @@ mod tests {
             risk: RiskLevel::High,
             origin: Default::default(),
             created_at: std::time::Instant::now(),
+            timeout: Duration::from_secs(60),
+            interactive: true,
+            session: Some("sess-1".to_string()),
+            turn: Some("turn-2".to_string()),
+            task: Some("task-3".to_string()),
+            unattended: false,
+            policy_rule: Some("args.destructive-command".to_string()),
+            policy_reason: Some("命令串含破坏性 token".to_string()),
         };
         let item = pending_item(&p);
         assert_eq!(item["id"], "ap_test");
@@ -767,8 +791,13 @@ mod tests {
         assert_eq!(item["command"], "rm -rf build");
         assert_eq!(item["args"]["command"], "rm -rf build");
         assert_eq!(item["destructive"], true);
+        // 归属与解释来自真实 pending 字段（不是编造）。
+        assert_eq!(item["sessionKey"], "sess-1");
+        assert_eq!(item["turn"], "turn-2");
+        assert_eq!(item["task"], "task-3");
+        assert_eq!(item["policyRule"], "args.destructive-command");
+        assert_eq!(item["policyReason"], "命令串含破坏性 token");
         // 没把握的字段不许凭空出现（UI 会照单渲染）
-        assert!(item.get("sessionKey").is_none());
         assert!(item.get("warning").is_none());
         assert!(item.get("backupState").is_none());
     }
@@ -795,15 +824,38 @@ mod tests {
             risk: RiskLevel::High,
             origin: Default::default(),
             created_at: std::time::Instant::now(),
+            timeout: Duration::from_secs(60),
+            interactive: true,
+            session: Some("sess-leak".to_string()),
+            turn: None,
+            task: None,
+            unattended: false,
+            policy_rule: Some("args.destructive-command".to_string()),
+            policy_reason: Some("命令串含破坏性 token".to_string()),
         };
         let item = pending_item(&p);
         let serialized = item.to_string();
 
-        assert!(!serialized.contains("sk-live"), "Authorization 明文泄漏: {serialized}");
-        assert!(!serialized.contains("SHOULD-NOT-ESCAPE"), "敏感键未抹: {serialized}");
-        assert!(!serialized.contains("plain-opaque-token-value"), "驼峰敏感键未抹: {serialized}");
-        assert!(!serialized.contains("hunter2"), "嵌套敏感键未抹: {serialized}");
-        assert!(!serialized.contains("internal reviewer"), "review 元数据不应进展示面");
+        assert!(
+            !serialized.contains("sk-live"),
+            "Authorization 明文泄漏: {serialized}"
+        );
+        assert!(
+            !serialized.contains("SHOULD-NOT-ESCAPE"),
+            "敏感键未抹: {serialized}"
+        );
+        assert!(
+            !serialized.contains("plain-opaque-token-value"),
+            "驼峰敏感键未抹: {serialized}"
+        );
+        assert!(
+            !serialized.contains("hunter2"),
+            "嵌套敏感键未抹: {serialized}"
+        );
+        assert!(
+            !serialized.contains("internal reviewer"),
+            "review 元数据不应进展示面"
+        );
         assert!(!serialized.contains("9f2c"), "复核指纹不应进展示面");
 
         // 展示需要的非敏感内容必须原样保留（否则卡片退化成空白）
@@ -822,6 +874,14 @@ mod tests {
             risk: RiskLevel::Low,
             origin: Default::default(),
             created_at: std::time::Instant::now(),
+            timeout: Duration::from_secs(60),
+            interactive: true,
+            session: None,
+            turn: None,
+            task: None,
+            unattended: false,
+            policy_rule: None,
+            policy_reason: None,
         };
         let item = pending_item(&p);
         let raw = item["args"]["raw"].as_str().unwrap_or("");
@@ -841,7 +901,11 @@ mod tests {
             .iter()
             .filter_map(|v| v.get("id").and_then(Value::as_str))
             .collect();
-        assert_eq!(ids, vec!["ap_1", "83cad65fa891"], "两侧都要在，且同 id 不得重复");
+        assert_eq!(
+            ids,
+            vec!["ap_1", "83cad65fa891"],
+            "两侧都要在，且同 id 不得重复"
+        );
     }
 
     /// 侧车不可用时：转发失败 → 回本进程的 404（不能假装成功，也不能把界面挂住）。
@@ -861,7 +925,9 @@ mod tests {
             rate_limit_enabled: false,
         };
         assert!(
-            forward_resolve(&state, &Bytes::from_static(b"{}")).await.is_none(),
+            forward_resolve(&state, &Bytes::from_static(b"{}"))
+                .await
+                .is_none(),
             "侧车不在线时必须回 None，由调用方给 404"
         );
         assert!(sidecar_snapshot(&state).await.is_none());

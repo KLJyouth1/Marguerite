@@ -13,6 +13,7 @@
  */
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { vTip } from '@/directives/tip'
 
 interface TauriWindowHandle {
   minimize?: () => Promise<void> | void
@@ -125,7 +126,7 @@ if (typeof window !== 'undefined' && isTauri) {
       type="button"
       class="title-bar-controls__button"
       :aria-label="labels.minimize"
-      :title="labels.minimize"
+      v-tip="labels.minimize"
       data-testid="titlebar-minimize"
       @click="minimize"
     >
@@ -137,8 +138,9 @@ if (typeof window !== 'undefined' && isTauri) {
       type="button"
       class="title-bar-controls__button"
       :aria-label="maximized ? labels.restore : labels.maximize"
-      :title="maximized ? labels.restore : labels.maximize"
+      v-tip="maximized ? labels.restore : labels.maximize"
       data-testid="titlebar-maximize"
+      data-tone="neutral"
       @click="toggleMaximize"
     >
       <svg viewBox="0 0 12 12" aria-hidden="true" focusable="false">
@@ -149,7 +151,7 @@ if (typeof window !== 'undefined' && isTauri) {
       type="button"
       class="title-bar-controls__button title-bar-controls__button--danger"
       :aria-label="labels.close"
-      :title="labels.close"
+      v-tip="labels.close"
       data-testid="titlebar-close"
       @click="close"
     >
@@ -188,7 +190,8 @@ if (typeof window !== 'undefined' && isTauri) {
 .title-bar-controls__button {
   display: inline-flex;
   width: 34px;
-  height: 26px;
+  /* 28px 点击目标下限；最大化/最小化/关闭一律中性色，不继承强调色。 */
+  height: 28px;
   align-items: center;
   justify-content: center;
   padding: 0;

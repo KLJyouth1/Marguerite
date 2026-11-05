@@ -15,6 +15,7 @@
 //! （方法名 / 入参 / 出参见 [`brief::build_brief`]、[`scope::load_state`] 等文档注释）。
 
 pub mod brief;
+pub mod companion;
 pub mod profile;
 pub mod projection;
 pub mod scope;

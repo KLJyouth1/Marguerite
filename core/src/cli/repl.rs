@@ -528,29 +528,28 @@ pub fn handle_slash(
                 crate::schedule::execute_slash(store.session_id(), input)
             );
         }
+        "/usage" => {
+            // 与网关 usage.query / usage.daily 同源：终端与控制台读的是同一个台账
+            println!(
+                "{}",
+                crate::schedule::execute_slash(store.session_id(), input)
+            );
+        }
         "/games" => {
-            if arg.is_empty() || arg == "list" || arg == "ls" {
-                let games = crate::games::catalog();
-                println!("已实装小游戏（{}）：", games.len());
-                for g in games {
-                    println!("  {:<10} {:<16}（{}）", g.id, g.name, g.controls);
-                }
-                println!("玩法：/games play <id> <动作...>（如 /games play tictactoe 0 3 1 4 2）");
-                println!("提示：TUI 工作台 Mini Games 面板亦可进入。");
-            } else if let Some(rest) = arg.strip_prefix("play ") {
-                let mut parts = rest.split_whitespace();
-                if let Some(id) = parts.next() {
-                    let moves: Vec<&str> = parts.collect();
-                    match crate::games::run_game(id, &moves) {
-                        Ok(out) => println!("{out}"),
-                        Err(e) => println!("玩法错误：{e}"),
-                    }
-                } else {
-                    println!("用法：/games play <id> <动作...>");
-                }
-            } else {
-                println!("用法：/games [list] 或 /games play <id> <动作...>");
-            }
+            // 交给斜杠命令统一执行面，REPL 不再自己调一次引擎——两处各拼一份文本，
+            // 迟早会有一处忘了透传 <动作...>（这条链此前正是这么坏的）。
+            println!(
+                "{}",
+                crate::schedule::execute_slash(store.session_id(), input)
+            );
+        }
+        "/pet" => {
+            // #89：桌宠在终端里也有助理的一面。读的是与网关 pet.* / 气泡同一份台账，
+            // 不在 REPL 另拼一套文案。
+            println!(
+                "{}",
+                crate::schedule::execute_slash(store.session_id(), input)
+            );
         }
         "/pages" => {
             let mut parts = arg.splitn(2, char::is_whitespace);
@@ -635,7 +634,8 @@ fn print_help() {
          /sessions  列出最近会话\n  \
          /load <id> 切换到指定会话（支持短 id 前缀）\n  \
          /schedule  会话级提醒（list / after / at / every / cancel）\n  \
-         /games     列出已实装小游戏（2048 / 井字棋 / 贪吃蛇）\n  \
+         /games     小游戏目录与对局（list / play <id> <动作...>）\n  \
+         /usage     用量台账（day / week / month / balance / heatmap）\n  \
          /pages     本地知识页管理（list / add / show / search / rm）\n  \
          /model     显示当前模型路由说明\n  \
          /exit      退出 REPL（或按 Ctrl-D）"
@@ -854,6 +854,36 @@ mod tests {
             handle_slash("/games play nope 0", &mut store, &mut history),
             SlashOutcome::Continue
         );
+    }
+
+    /// #89：`/pet` 在终端里不再是一条解析得到、执行不到的命令。
+    /// 全部走隔离临时目录 —— 互动会写 `pet_state.json`，不注入就会落到共享 temp 文件名上。
+    #[test]
+    fn test_slash_pet_family_executes_without_panic() {
+        let dir = std::env::temp_dir().join(format!("repl_pet_{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::persistence::config::Config::set_config_dir_override(dir.clone());
+
+        let db = temp_db();
+        let (mut store, _) = ReplStore::open_at(&db, None, false);
+        let mut history: Vec<Message> = Vec::new();
+        for line in [
+            "/pet",
+            "/pet pet",
+            "/pet feed",
+            "/pet companion",
+            "/pet nudge",
+            "/pet auto off",
+            "/pet auto on",
+            "/pet hug",
+        ] {
+            assert_eq!(
+                handle_slash(line, &mut store, &mut history),
+                SlashOutcome::Continue,
+                "{line} 应被执行面接住（含错误也要回文本，不能 panic）"
+            );
+        }
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

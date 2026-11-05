@@ -133,4 +133,16 @@ const branchLabel = computed(() => {
     animation: none;
   }
 }
+
+/* 手机（<480px）：落地页竖向空间紧张，收紧标题与底部留白，
+   保证 composer 与底部 tabbar 不重叠（375×812 实测曾差 2–6px）。 */
+@media (max-width: 480px) {
+  .landing-hero {
+    margin-bottom: 0;
+  }
+
+  .landing-hero__title {
+    margin-top: 0;
+  }
+}
 </style>

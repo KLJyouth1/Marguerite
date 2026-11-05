@@ -223,7 +223,7 @@ const planRows = computed<PlanRow[]>(() => {
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sm);
   background: var(--card);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text);
 }
 
@@ -240,25 +240,25 @@ const planRows = computed<PlanRow[]>(() => {
 }
 
 .pf__title {
-  font-size: 12.5px;
+  font-size: var(--fs-xs);
 }
 
 .pf__shape {
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
   font-variant-numeric: tabular-nums;
 }
 
 .pf__spin {
   margin-left: auto;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 
 .pf__table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
 }
 
 .pf__table th,
@@ -285,7 +285,7 @@ const planRows = computed<PlanRow[]>(() => {
 
 .pf__gated {
   color: var(--text-dim);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   border: 1px solid var(--hairline);
   border-radius: 999px;
   padding: 0 5px;
@@ -299,7 +299,7 @@ const planRows = computed<PlanRow[]>(() => {
   gap: 6px;
   margin: 0;
   color: var(--text-dim);
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
 }
 
 .pf__vs {
@@ -333,13 +333,13 @@ const planRows = computed<PlanRow[]>(() => {
 }
 
 .pf__planHead {
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   color: var(--text);
 }
 
 .pf__planHint {
   margin: 0;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 
@@ -363,7 +363,7 @@ const planRows = computed<PlanRow[]>(() => {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 6px;
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
 }
 
 .pf__planStage {
@@ -371,14 +371,14 @@ const planRows = computed<PlanRow[]>(() => {
 }
 
 .pf__planBackend {
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text);
   word-break: break-all;
 }
 
 .pf__planCast,
 .pf__planAutonomy {
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 
@@ -389,7 +389,7 @@ const planRows = computed<PlanRow[]>(() => {
 .pf__planNote {
   padding-left: 8px;
   border-left: 2px solid var(--hairline);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 
@@ -410,7 +410,7 @@ const planRows = computed<PlanRow[]>(() => {
 }
 
 .pf__unknowns code {
-  font-size: 11px;
+  font-size: var(--fs-2xs);
 }
 
 .pf__kill li {
@@ -455,6 +455,6 @@ const planRows = computed<PlanRow[]>(() => {
 
 .pf__gateReason {
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
 }
 </style>

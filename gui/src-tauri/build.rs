@@ -15,6 +15,27 @@ fn main() {
         println!("cargo:rerun-if-changed=../../webui/dist");
     }
 
+    // 能力包 runner 必须落到安装目录的 scripts/packs，命中 packs.rs 现有的
+    // current_exe()/scripts/packs/run_pack.py 候选，无需改动核心执行逻辑。
+    let pack_runner_src = std::path::Path::new("../../scripts/packs/run_pack.py");
+    let pack_runner_dst = std::path::Path::new("scripts/packs/run_pack.py");
+    let mut pack_runner_failures = Vec::new();
+    if !pack_runner_src.is_file() {
+        pack_runner_failures.push(format!("源文件缺失: {}", pack_runner_src.display()));
+    } else if let Some(parent) = pack_runner_dst.parent() {
+        if let Err(e) = std::fs::create_dir_all(parent) {
+            pack_runner_failures.push(format!("建目录 {}: {e}", parent.display()));
+        } else if let Err(e) = copy_file_settled(pack_runner_src, pack_runner_dst) {
+            pack_runner_failures.push(format!(
+                "{} -> {}: {e}",
+                pack_runner_src.display(),
+                pack_runner_dst.display()
+            ));
+        }
+    }
+    ensure_synced("能力包 runner scripts/packs/run_pack.py", &pack_runner_failures);
+    println!("cargo:rerun-if-changed=../../scripts/packs/run_pack.py");
+
     // 复制技能树（marguerite/skills）到 src-tauri/skills，使 bundle.resources 的
     // `skills` 能匹配（tauri-build 的 glob 不支持 `../` 相对段）。
     // R72 修正：原策略「仅当目标缺失才复制」导致源目录后续新增的技能
@@ -336,10 +357,35 @@ fn main() {
             "pet_overlay_hide",
             "pet_overlay_show",
             "pet_overlay_toggle",
+            "pet_overlay_reset_background",
             "task_overlay_move",
             "task_overlay_hide",
             "autostart_status",
             "autostart_set",
+            // 更新链路（P0-08）：release 构建下，主窗口（http://localhost:18790）
+            // 的 invoke 必须逐条出现在 App ACL 清单里，否则会被
+            // `Command ... not allowed by ACL` 拒绝。debug 构建不校验，
+            // 所以只测 dev 的会话看不到这类“安装版静默失效”。
+            "check_for_updates",
+            "update_preflight",
+            "download_update",
+            "install_downloaded_update",
+            "update_recovery_state",
+            "rollback_update",
+            "dismiss_update_recovery",
+            "restart_app",
+            "reveal_path",
+            "export_diagnostics_bundle",
+            "diagnostics_export_status",
+            "app_version_info",
+            "launch_downloader",
+            "open_url",
+            "license_status",
+            "license_activate",
+            "license_refresh",
+            "license_logout",
+            "license_assets_list",
+            "license_asset_download",
         ])),
     )
     .expect("tauri-build 失败（含 ACL 权限生成与 capabilities 校验）")

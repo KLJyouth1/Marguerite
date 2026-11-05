@@ -8,6 +8,7 @@
 //! 三者构成「KB 2.0」质量闭环：去噪 → 索引 → 图谱增强 → 审计。
 
 pub mod denoiser;
+pub mod fusion;
 pub mod gateway;
 pub mod graph;
 pub mod hybrid;

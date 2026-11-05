@@ -5,7 +5,7 @@
 //! |---|---|
 //! | `/modlens <mode> [path]`  `modlens` |
 //! | `/usage [day|week|month|balance|heatmap]`  `usage` |
-//! | `/pet [pet|feed|status]`  `pet` |
+//! | `/pet [pet|feed|status|companion|nudge|auto on\|off]`  `pet` |
 //! | `/games list` 或 `/games play <id>`  `games` |
 //! | `/market list|search <kw>|install <name>|upgrade <name>`  `market` |
 //! | `/router set <plan|execute|weak>` 或 `/router query` 或 `/router auto <task>`  `router` |
@@ -101,13 +101,25 @@ pub enum PetAction {
     Feed,
     #[default]
     Status,
+    /// 陪伴视图：情绪档 + 有出处的事实（#89 桌宠 ⇄ 助理桥）。
+    Companion,
+    /// 现在就问一次「该搭什么话」，不受自动搭话开关影响。
+    Nudge,
+    /// 打开 / 关闭自动主动搭话。
+    Auto(bool),
 }
 
 /// `/games` 子命令
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum GamesCmd {
     List,
-    Play { game_id: String },
+    /// `moves` 是 `<动作...>` 尾参：井字棋落子（`0 3 1 4 2`）/ 2048 与贪吃蛇方向
+    /// （`left up`）。此前解析层把它丢掉，`/games play 2048 left up` 到了事件负载里
+    /// 只剩 game_id——执行器无从执行，参数就等于没被输入。
+    Play {
+        game_id: String,
+        moves: Vec<String>,
+    },
 }
 
 /// `/market` 子命令
@@ -302,10 +314,34 @@ fn parse_pet(args: &[&str]) -> Result<DshSlashPayload, SlashParseError> {
         "" | "status" | "info" => PetAction::Status,
         "pet" | "head" | "touch" => PetAction::Pet,
         "feed" | "fish" | "eat" => PetAction::Feed,
+        "companion" | "mood" | "feel" => PetAction::Companion,
+        "nudge" | "say" => PetAction::Nudge,
+        "auto" | "autoon" | "autooff" => {
+            // `/pet auto` 单独出现时不猜方向：这是持久开关，猜错就是替用户悄悄改了行为。
+            // 明确写法三种：`/pet auto on|off`、`/pet autoon`、`/pet autooff`。
+            let flag = match (args.first().copied(), args.get(1).copied()) {
+                (Some("autoon"), None) => true,
+                (Some("autooff"), None) => false,
+                (Some("auto"), Some("on" | "true" | "1")) => true,
+                (Some("auto"), Some("off" | "false" | "0")) => false,
+                (Some("auto"), Some(other)) => {
+                    return Err(SlashParseError::InvalidSubcommand(
+                        other.to_string(),
+                        "on|off".to_string(),
+                    ))
+                }
+                _ => {
+                    return Err(SlashParseError::MissingArg(
+                        "/pet auto 需要 on|off（这是持久开关，不替你猜）".to_string(),
+                    ))
+                }
+            };
+            PetAction::Auto(flag)
+        }
         other => {
             return Err(SlashParseError::InvalidSubcommand(
                 other.to_string(),
-                "pet|feed|status".to_string(),
+                "pet|feed|status|companion|nudge|auto on|off".to_string(),
             ))
         }
     };
@@ -327,7 +363,13 @@ fn parse_games(args: &[&str]) -> Result<DshSlashPayload, SlashParseError> {
                     )
                 })?
                 .to_string();
-            GamesCmd::Play { game_id: id }
+            let moves: Vec<String> = args
+                .iter()
+                .skip(2)
+                .filter(|s| !s.is_empty())
+                .map(|s| s.to_string())
+                .collect();
+            GamesCmd::Play { game_id: id, moves }
         }
         other => {
             return Err(SlashParseError::InvalidSubcommand(
@@ -567,7 +609,7 @@ pub fn publish_dslash_event(bus: &EventBus, cmd: &DshSlashCommand, session: &str
             "raw": cmd.raw,
         }
     });
-    let env = Envelope::new(EventType::Status, payload, session);
+    let env = Envelope::new(EventType::Status, /* status-kind: slash.command */ payload, session);
     bus.publish(env.clone());
     env
 }
@@ -612,6 +654,29 @@ mod tests {
         let c = parse_dslash("/pet feed").unwrap();
         assert_eq!(c.payload, DshSlashPayload::Pet(PetAction::Feed));
 
+        // #89 助理桥的三条新子命令
+        let c = parse_dslash("/pet companion").unwrap();
+        assert_eq!(c.payload, DshSlashPayload::Pet(PetAction::Companion));
+        let c = parse_dslash("/pet mood").unwrap();
+        assert_eq!(c.payload, DshSlashPayload::Pet(PetAction::Companion));
+        let c = parse_dslash("/pet nudge").unwrap();
+        assert_eq!(c.payload, DshSlashPayload::Pet(PetAction::Nudge));
+        let c = parse_dslash("/pet auto on").unwrap();
+        assert_eq!(c.payload, DshSlashPayload::Pet(PetAction::Auto(true)));
+        let c = parse_dslash("/pet auto off").unwrap();
+        assert_eq!(c.payload, DshSlashPayload::Pet(PetAction::Auto(false)));
+        let c = parse_dslash("/pet autooff").unwrap();
+        assert_eq!(c.payload, DshSlashPayload::Pet(PetAction::Auto(false)));
+        // 裸 `/pet auto` 必须报错而不是猜一个方向（持久开关猜错 = 悄悄改了用户行为）
+        assert!(matches!(
+            parse_dslash("/pet auto").unwrap_err(),
+            SlashParseError::MissingArg(_)
+        ));
+        assert_eq!(
+            parse_dslash("/pet auto sideways").unwrap_err(),
+            SlashParseError::InvalidSubcommand("sideways".into(), "on|off".into())
+        );
+
         // games
         let c = parse_dslash("/games list").unwrap();
         assert_eq!(c.payload, DshSlashPayload::Games(GamesCmd::List));
@@ -619,7 +684,23 @@ mod tests {
         assert_eq!(
             c.payload,
             DshSlashPayload::Games(GamesCmd::Play {
-                game_id: "snake".into()
+                game_id: "snake".into(),
+                moves: vec![]
+            })
+        );
+        // 尾参必须进负载：/games play 的动作串此前被解析层丢弃，执行器拿不到
+        let c = parse_dslash("/games play tictactoe 0 3 1 4 2").unwrap();
+        assert_eq!(
+            c.payload,
+            DshSlashPayload::Games(GamesCmd::Play {
+                game_id: "tictactoe".into(),
+                moves: vec![
+                    "0".into(),
+                    "3".into(),
+                    "1".into(),
+                    "4".into(),
+                    "2".into()
+                ]
             })
         );
 

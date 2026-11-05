@@ -89,6 +89,28 @@ export const PET_SKINS: PetSkin[] = [
 
 const SKIN_KEY = 'pet.skin'
 
+/**
+ * 离线兜底配色：**按皮肤 id 查表**，禁止再按数组位置/三元链推断。
+ *
+ * 2026-11-02 真 bug：`PetView.vue` 的离线兜底用一条三元链，`princess` 排在最后，
+ * 于是拿到了 `green` 的 `#34D399` —— 公主和四叶草精灵在皮肤卡上撞色。
+ * 这里把「id → 兜底色」固化成唯一映射；未知 id 才回退。
+ */
+const OFFLINE_ACCENT_FALLBACK = '#34D399'
+const OFFLINE_ACCENTS: Record<string, string> = {
+  cat: '#F59E0B',
+  blue: '#60A5FA',
+  pink: '#F472B6',
+  purple: '#A78BFA',
+  green: '#34D399',
+  // 必须与 PET_SKINS 里 princess 的主题色一致（#7fe3d4），不能落到 green。
+  princess: '#7fe3d4',
+}
+
+export function offlineSkinAccent(id: string): string {
+  return OFFLINE_ACCENTS[id] ?? OFFLINE_ACCENT_FALLBACK
+}
+
 export function getCurrentSkin(): PetSkin {
   const saved = localStorage.getItem(SKIN_KEY)
   return PET_SKINS.find((s) => s.id === saved) ?? PET_SKINS[0]

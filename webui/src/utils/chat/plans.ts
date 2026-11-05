@@ -7,6 +7,7 @@ import type {
   PlanReplanMode,
   PlanRevisionSnapshot,
   PlanRevisionStep,
+  PlanRollbackInfo,
   PlanRunChecklistItem,
   PlanRunCost,
   PlanRunSnapshot,
@@ -78,12 +79,16 @@ const RUN_STATUSES = new Set<PlanRunStatus>([
   'completed',
   'cancelled',
   'superseded',
+  'partial',
+  'failed',
 ])
 
 const STEP_STATUSES = new Set<PlanRunStepStatus>([
   'pending',
   'in_progress',
   'completed',
+  // core `fail_step` 的真实失败态；此前不在白名单里，失败步骤会被整条丢弃
+  'failed',
   'blocked',
   'skipped',
 ])
@@ -96,11 +101,16 @@ function normalizeRunStep(value: unknown): PlanRunStepSnapshot | null {
   const rawStatus = stringField(source, 'status', 'state')
   if (!stepId || !title || !STEP_STATUSES.has(rawStatus as PlanRunStepStatus)) return null
   const reason = stringField(source, 'reason')
+  const result = stringField(source, 'result', 'summary')
+  const deps = stringList(source.deps)
   return {
     stepId,
     title,
     status: rawStatus as PlanRunStepStatus,
     ...(reason ? { reason } : {}),
+    ...(source.carriedOver === true || source.carried_over === true ? { carriedOver: true } : {}),
+    ...(result ? { result } : {}),
+    ...(deps.length ? { deps } : {}),
   }
 }
 
@@ -172,6 +182,7 @@ function normalizeReplanInfo(value: unknown): PlanReplanInfo | undefined {
   const mode = normalizeReplanMode(stringField(source, 'mode'))
   const skippedStepIds = stringList(source.skippedStepIds ?? source.skipped_step_ids)
   const bestMatch = normalizeLookaheadHit(source.bestMatch ?? source.best_match)
+  const rollbackRevisionId = stringField(source, 'rollbackRevisionId', 'rollback_revision_id')
   return {
     revisionId,
     planId,
@@ -183,6 +194,34 @@ function normalizeReplanInfo(value: unknown): PlanReplanInfo | undefined {
     ...(mode ? { mode } : {}),
     ...(skippedStepIds.length ? { skippedStepIds } : {}),
     ...(bestMatch ? { bestMatch } : {}),
+    ...(rollbackRevisionId ? { rollbackRevisionId } : {}),
+    ...(stringField(source, 'reasonCode', 'reason_code')
+      ? { reasonCode: stringField(source, 'reasonCode', 'reason_code') }
+      : {}),
+    ...(stringField(source, 'reasonDetail', 'reason_detail')
+      ? { reasonDetail: stringField(source, 'reasonDetail', 'reason_detail') }
+      : {}),
+  }
+}
+
+/** 回滚记录：无 from/to 视为坏数据丢弃，不做半截渲染。 */
+function normalizeRollbackInfo(value: unknown): PlanRollbackInfo | undefined {
+  const source = record(value)
+  if (!source) return undefined
+  const fromRevisionId = stringField(source, 'fromRevisionId', 'from_revision_id')
+  const toRevisionId = stringField(source, 'toRevisionId', 'to_revision_id')
+  if (!fromRevisionId || !toRevisionId) return undefined
+  const stepsChanged = numberField(source, 'stepsChanged', 'steps_changed')
+  const carriedOverSteps = numberField(source, 'carriedOverSteps', 'carried_over_steps')
+  const createdAt = numberField(source, 'createdAt', 'created_at')
+  return {
+    runId: stringField(source, 'runId', 'run_id'),
+    fromRevisionId,
+    toRevisionId,
+    reason: stringField(source, 'reason') || 'user_requested',
+    ...(stepsChanged !== undefined ? { stepsChanged } : {}),
+    ...(carriedOverSteps !== undefined ? { carriedOverSteps } : {}),
+    ...(createdAt !== undefined ? { createdAt } : {}),
   }
 }
 
@@ -280,6 +319,7 @@ export function normalizePlanRevisionSnapshot(
   // A5：编排形态机器键 + 决策理由（纯增、向后兼容；旧修订无此二字段）。
   const strategy = stringField(source, 'strategy')
   const rationale = stringField(source, 'rationale')
+  const sessionId = stringField(source, 'sessionId', 'session_id')
   return {
     revisionId,
     planId,
@@ -290,6 +330,12 @@ export function normalizePlanRevisionSnapshot(
     steps: stepsRaw.flatMap(step => normalizePlanStep(step) ?? []),
     ...(strategy ? { strategy } : {}),
     ...(rationale ? { rationale } : {}),
+    ...(sessionId ? { sessionId } : {}),
+    ...(source.legacySession === true || source.legacy_session === true ? { legacySession: true } : {}),
+    ...(source.superseded === true ? { superseded: true } : {}),
+    ...(stringField(source, 'supersededBy', 'superseded_by')
+      ? { supersededBy: stringField(source, 'supersededBy', 'superseded_by') }
+      : {}),
     current: explicitCurrent ?? (Boolean(currentRevisionId) && revisionId === currentRevisionId),
     ...(createdAt !== undefined ? { createdAt } : {}),
   }
@@ -330,10 +376,15 @@ export function normalizePlanRunSnapshot(value: unknown): PlanRunSnapshot | null
   const checklist = normalizeRunChecklist(source.checklist)
   const parallelBatch = normalizeParallelBatch(source.parallelBatch ?? source.parallel_batch)
   const replan = normalizeReplanInfo(source.replan)
+  const rollback = normalizeRollbackInfo(source.rollback)
   const cost = normalizeRunCost(source.cost)
+  const sessionId = stringField(source, 'sessionId', 'session_id')
+  const replanCount = numberField(source, 'replanCount', 'replan_count')
   return {
     runId,
     planRevisionId,
+    ...(sessionId ? { sessionId } : {}),
+    ...(source.legacySession === true || source.legacy_session === true ? { legacySession: true } : {}),
     status: rawStatus as PlanRunStatus,
     ...(currentStepId ? { currentStepId } : {}),
     ...(stateRevision !== undefined ? { stateRevision } : {}),
@@ -350,6 +401,8 @@ export function normalizePlanRunSnapshot(value: unknown): PlanRunSnapshot | null
     ...(checklist.length ? { checklist } : {}),
     ...(parallelBatch ? { parallelBatch } : {}),
     ...(replan ? { replan } : {}),
+    ...(rollback ? { rollback } : {}),
+    ...(replanCount !== undefined ? { replanCount } : {}),
     ...(cost ? { cost } : {}),
   }
 }

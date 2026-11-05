@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, nextTick, reactive } from 'vue'
+import { createPinia, setActivePinia } from 'pinia'
 import i18n from '@/i18n'
 import zhHans from '@/locales/zh-Hans.json'
 import SetupProviderPanel from './SetupProviderPanel.vue'
@@ -156,6 +157,9 @@ function testButton(el: HTMLElement): HTMLButtonElement | null {
 }
 
 beforeEach(() => {
+  // 设置页内的自定义服务商子面板依赖 Pinia（RPC store）；本文件单独挂载
+  // SetupProviderPanel 时必须提供活动实例，否则整个面板挂载即抛错。
+  setActivePinia(createPinia())
   i18n.global.locale.value = 'en'
   // The context-window keys land in the locale JSONs via the i18n merge step;
   // inject them here so assertions exercise interpolation, not raw key names.
@@ -637,7 +641,9 @@ describe('SetupProviderPanel — configured provider management', () => {
     expect(document.body.querySelector('[role="dialog"]')).toBeTruthy()
     expect(document.body.querySelector('[data-testid="provider-catalog-picker"]')).toBeTruthy()
     expect(document.body.querySelector('input[name="setup_provider_search"]')).toBeTruthy()
+    // 置顶的「自定义」条目独立于搜索过滤结果，按内置厂商断言的用例需把它排除。
     const options = Array.from(document.body.querySelectorAll<HTMLButtonElement>('.provider-picker__option'))
+      .filter(option => !option.classList.contains('provider-picker__option--custom'))
     expect(options.map(option => option.textContent)).toEqual([expect.stringContaining('Google Gemini')])
 
     options[0]?.click()
@@ -1312,6 +1318,7 @@ describe('SetupProviderPanel — configured provider management', () => {
     const initial = Array.from(document.body.querySelectorAll<HTMLElement>('.provider-picker__option'))
       .map(option => option.textContent)
     expect(initial).toEqual([
+      expect.stringContaining('Custom providers'),
       expect.stringContaining('TokenRhythm'),
       expect.stringContaining('DeepSeek'),
       expect.stringContaining('Gemini'),
@@ -1329,7 +1336,8 @@ describe('SetupProviderPanel — configured provider management', () => {
     search.value = 'custom'
     search.dispatchEvent(new Event('input', { bubbles: true }))
     await nextTick()
-    const result = document.body.querySelector<HTMLButtonElement>('.provider-picker__option')!
+    const result = Array.from(document.body.querySelectorAll<HTMLButtonElement>('.provider-picker__option'))
+      .find(option => !option.classList.contains('provider-picker__option--custom'))!
     expect(result.textContent).toContain('Custom endpoint')
     result.click()
     expect(onAddProvider).toHaveBeenCalledWith('custom')
@@ -1355,8 +1363,10 @@ describe('SetupProviderPanel — configured provider management', () => {
     await nextTick()
 
     const options = Array.from(document.body.querySelectorAll<HTMLButtonElement>('.provider-picker__option'))
-    expect(options).toHaveLength(3)
-    expect(options.every(option => option.tabIndex === -1)).toBe(true)
+    // 置顶的「自定义」条目是普通可 Tab 按钮（不在 listbox 的 roving tabindex 里）。
+    expect(options).toHaveLength(4)
+    expect(options.filter(option => !option.classList.contains('provider-picker__option--custom'))
+      .every(option => option.tabIndex === -1)).toBe(true)
     const search = document.body.querySelector<HTMLInputElement>('input[name="setup_provider_search"]')!
     // Wait for the catalog's scheduled focus before driving ArrowDown. Under a
     // loaded full-suite worker, dispatching first lets the delayed focus handler

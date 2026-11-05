@@ -10,7 +10,7 @@
 
 | # | 决策 | 现状 | 我的建议 | 影响 |
 |---|------|------|----------|------|
-| **D1** | **GUI 目标形态** | 历史锁定决策：「放弃 Web 端，双原生前端（ratatui TUI / egui 桌面）」；但 `D:/Downloads/pages` 是 **5 个 HTML 设计稿**（工作台/任务列表与项目工作区/可视化代码生成/子代理蜂群/工具调用与市场中心），天然是 Web 形态 | **推荐 A：原生 egui 桌面 + 增强 ratatui TUI**，把 pages/ 当作**视觉规范参考**而非直接复用 HTML；GUI 与 CLI 共用 `core` crate | 若选 B（WebView/Tauri 包 HTML）则推翻历史锁定决策，需你明确拍板 |
+| **D1** | **GUI 目标形态** | 历史锁定决策：「放弃 Web 端，双原生前端（ratatui TUI / egui 桌面）」；但 `<design-pages>/` 是 **5 个 HTML 设计稿**（工作台/任务列表与项目工作区/可视化代码生成/子代理蜂群/工具调用与市场中心），天然是 Web 形态 | **推荐 A：原生 egui 桌面 + 增强 ratatui TUI**，把 pages/ 当作**视觉规范参考**而非直接复用 HTML；GUI 与 CLI 共用 `core` crate | 若选 B（WebView/Tauri 包 HTML）则推翻历史锁定决策，需你明确拍板 |
 | **D2** | **Codex CLI 基线映射** | 外部目录无字面 `codex-cli`；最贴近的 OSS CLI agent 是 `opencode`（bun/TS，活跃维护的 Claude/Codex 替代）与 `claude-code-source`（Claude Code OSS，含 `KAIROS_ARCHITECTURE.md`） | 以 **`opencode` 为主基线**（会话循环/工具派发/配置自导出/流式/provider 抽象），`claude-code-source` 为次基线（context 窗口/plan mode/streaming 协议） | 二者皆 TS，仅吸收**架构**不移植代码 |
 | **D3** | **禁止直接搬运** | 历史铁律：「禁止直接搬运 GUI_Agent 代码」 | 全程遵守：取架构/模式/数据结构，按本项目 `core/src/*` 分层与命名重写 | 影响所有 Phase C 融合项 |
 | **D4** | **执行顺序** | 你要求「先方案→逐步实施，每阶段可验证」 | 按 A→B→C→D→E 推进；每阶段结束可 `cargo test` + 冒烟验证 | — |
@@ -129,7 +129,7 @@
 - **验证**：
   - `cargo test -p marguerite-core --lib` → **958 passed / 0 failed / 2 ignored**（基线 937→958，净 +21 测试：argv 5 + repl 15 + `/save` 回归 1，零回退）。
   - 冒烟（NO_COLOR）：`chat --help`(exit 0)、REPL 斜杠序列（/help /sessions /load /save /clear /history 各路径 exit 0)、`chat --resume ghost-id-9999`（未知 id 优雅回退，stderr 提示 + exit 0）。
-  - 存储同源已机械证明：`repl.rs` 与 `program.rs` 均用 `Config::config_dir().join("sessions.db")`；`session list` 可管理 REPL 落盘会话（DB 位于 `$1marguerite/sessions.db`）。
+  - 存储同源已机械证明：`repl.rs` 与 `program.rs` 均用 `Config::config_dir().join("sessions.db")`；`session list` 可管理 REPL 落盘会话（DB 位于 `~/.marguerite/sessions.db`）。
   - 漂移脚本 `check-doc-cli-drift.py` 扫描 12 路由，exit 0 无漂移。
 - **Phase B-P1 第二部分 / Phase C-1 ✅（2026-08-07）**：LLM function calling + REPL 工具回路已落地（即原「待续」项 + Phase C function calling 基座）：
   1. `model/llm.rs`：新增 `ToolDef`/`ToolCall` 类型；`build_body`/`build_stream_request_body` 统一委托 `build_body(messages, stream, tools)`，非空 `tools` 注入 OpenAI function 格式 `tools`；`parse_chat_response` 解析 `tool_calls`；`parse_stream_chunk` 按 `index` 累积流式 `tool_calls`（`RawToolCallDelta`/`RawFunctionDelta` 嵌套 `function`，与 OpenAI 一致），流末 `[DONE]` 一次给出 `finish_reason:"tool_calls"`；新增 `chat_complete_with_tools` / `chat_stream_with_tools`。

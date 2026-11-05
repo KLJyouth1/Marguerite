@@ -1,0 +1,18 @@
+{
+  "identifier": "com.marguerite.workbench.conversation-float",
+  "description": "居中对话浮窗：只读对话与发送消息（走 WS RPC），自身可被系统关闭按钮/标题栏关闭；不置顶、可缩放",
+  "windows": [
+    "conversation-float"
+  ],
+  "permissions": [
+    "core:default",
+    "core:window:allow-close",
+    "core:window:allow-start-dragging"
+  ],
+  "remote": {
+    "urls": [
+      "http://localhost:*/*",
+      "http://127.0.0.1:*/*"
+    ]
+  }
+}

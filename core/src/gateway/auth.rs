@@ -81,7 +81,10 @@ pub fn token_from_request(
         .and_then(|v| v.to_str().ok())
     {
         let raw = raw.trim();
-        if let Some(t) = raw.strip_prefix("Bearer ").or_else(|| raw.strip_prefix("bearer ")) {
+        if let Some(t) = raw
+            .strip_prefix("Bearer ")
+            .or_else(|| raw.strip_prefix("bearer "))
+        {
             let t = t.trim();
             if !t.is_empty() {
                 return Some(t.to_string());

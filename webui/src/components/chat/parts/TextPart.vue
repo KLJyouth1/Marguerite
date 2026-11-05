@@ -284,7 +284,7 @@ watch(() => props.live, (live) => {
 
 <style scoped>
 .msg-ai-text {
-  font-size: 0.875rem;
+  font-size: var(--fs-sm);
   line-height: 1.6;
   color: var(--text);
   word-break: break-word;
@@ -300,7 +300,7 @@ watch(() => props.live, (live) => {
   padding: 0.0625rem 0.25rem;
   border-radius: var(--radius-sm);
   font-family: var(--font-mono);
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
   color: var(--text-muted);
 }
 .msg-ai-text :deep(pre) {
@@ -347,7 +347,7 @@ watch(() => props.live, (live) => {
   background: transparent;
   color: var(--text-muted);
   font: inherit;
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   cursor: pointer;
   transition: color var(--transition), background var(--transition);
 }
@@ -369,7 +369,7 @@ watch(() => props.live, (live) => {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: var(--fs-2xs);
 }
 
 .msg-ai-text :deep(.code-block-chevron) {
@@ -391,7 +391,7 @@ watch(() => props.live, (live) => {
   background: transparent;
   color: var(--text-muted);
   font: inherit;
-  font-size: 0.6875rem;
+  font-size: var(--fs-2xs);
   cursor: pointer;
   transition: color var(--transition), background var(--transition);
 }
@@ -443,7 +443,7 @@ watch(() => props.live, (live) => {
 
 .msg-ai-citation-warning {
   margin: 0.25rem 0 0.5rem;
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   line-height: 1.4;
   color: var(--text-muted);
 }
@@ -458,7 +458,7 @@ watch(() => props.live, (live) => {
   margin: 0 0.0625rem;
   font: inherit;
   font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: var(--fs-2xs);
   line-height: 1.2;
   vertical-align: baseline;
   color: var(--text-muted);

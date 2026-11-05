@@ -11,7 +11,15 @@ import { bindingsEqual, type Binding } from '@/utils/keychord'
 // Persistence mirrors the theme preference: a browser-local localStorage value,
 // applied instantly, never part of the settings dirty bar.
 
-export type ShortcutId = 'command-palette' | 'quick-open' | 'new-chat' | 'toggle-sidebar'
+export type ShortcutId =
+  | 'command-palette'
+  | 'quick-open'
+  | 'new-chat'
+  | 'toggle-sidebar'
+  | 'toggle-dock'
+  | 'toggle-inspector'
+  | 'toggle-bottom-panel'
+  | 'toggle-top-panel'
 
 export interface ShortcutDef {
   id: ShortcutId
@@ -37,6 +45,38 @@ export const SHORTCUT_DEFS: readonly ShortcutDef[] = [
     get label() { return i18n.global.t('shared.shortcuts.toggleSidebar.label') },
     get description() { return i18n.global.t('shared.shortcuts.toggleSidebar.description') },
     defaultBinding: { primary: true, key: 'b' },
+    defaultEnabled: true,
+  },
+  {
+    // 底栏三态循环（hidden → compact → expanded），输入框内不拦截。
+    id: 'toggle-dock',
+    get label() { return i18n.global.t('shared.shortcuts.toggleDock.label') },
+    get description() { return i18n.global.t('shared.shortcuts.toggleDock.description') },
+    defaultBinding: { primary: true, key: 'j' },
+    defaultEnabled: true,
+  },
+  {
+    // 右槽检查器开关；宽度不足时由 chatColumnLayout 自动落到模态。
+    id: 'toggle-inspector',
+    get label() { return i18n.global.t('shared.shortcuts.toggleInspector.label') },
+    get description() { return i18n.global.t('shared.shortcuts.toggleInspector.description') },
+    defaultBinding: { primary: true, shift: true, key: 'e' },
+    defaultEnabled: true,
+  },
+  {
+    // 底部上拉大面板：Ctrl+J 仍保留底栏三态循环，避免同键双语义。
+    id: 'toggle-bottom-panel',
+    get label() { return i18n.global.t('shared.shortcuts.toggleBottomPanel.label') },
+    get description() { return i18n.global.t('shared.shortcuts.toggleBottomPanel.description') },
+    defaultBinding: { primary: true, shift: true, key: 'j' },
+    defaultEnabled: true,
+  },
+  {
+    // 顶部下拉通知/状态：非模态，Esc 关闭并归还焦点。
+    id: 'toggle-top-panel',
+    get label() { return i18n.global.t('shared.shortcuts.toggleTopPanel.label') },
+    get description() { return i18n.global.t('shared.shortcuts.toggleTopPanel.description') },
+    defaultBinding: { primary: true, shift: true, key: 'n' },
     defaultEnabled: true,
   },
   {

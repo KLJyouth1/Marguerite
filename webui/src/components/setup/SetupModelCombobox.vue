@@ -871,7 +871,7 @@ function onKeydown(event: KeyboardEvent) {
   flex-shrink: 0;
 }
 
-@media (max-width: 520px) {
+@media (max-width: 640px) {
   .setup-model-combobox__metric-label {
     display: none;
   }

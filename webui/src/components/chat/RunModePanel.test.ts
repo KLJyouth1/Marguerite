@@ -50,7 +50,7 @@ function mountPanel(props: PanelProps = {}) {
 }
 
 function chip(el: HTMLElement): HTMLButtonElement {
-  const btn = el.querySelector<HTMLButtonElement>('button[aria-label="Run mode & routing"]')
+  const btn = el.querySelector<HTMLButtonElement>('.run-mode-panel__chip')
   expect(btn).toBeTruthy()
   return btn!
 }
@@ -64,7 +64,7 @@ describe('RunModePanel', () => {
       modelRoutingMode: 'omni_agent',
     })
     const label = chip(el).querySelector('.run-mode-panel__chip-label')?.textContent
-    expect(label).toBe('Safe·Default·Omni')
+    expect(label).toBe('Safe · Default collaboration · Omni')
     app.unmount()
     el.remove()
   })

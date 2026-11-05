@@ -25,7 +25,27 @@
     "allow-pet-overlay-show",
     "allow-pet-overlay-toggle",
     "allow-autostart-status",
-    "allow-autostart-set"
+    "allow-autostart-set",
+    "allow-check-for-updates",
+    "allow-update-preflight",
+    "allow-download-update",
+    "allow-install-downloaded-update",
+    "allow-update-recovery-state",
+    "allow-rollback-update",
+    "allow-dismiss-update-recovery",
+    "allow-restart-app",
+    "allow-reveal-path",
+    "allow-export-diagnostics-bundle",
+    "allow-diagnostics-export-status",
+    "allow-app-version-info",
+    "allow-launch-downloader",
+    "allow-open-url",
+    "allow-license-status",
+    "allow-license-activate",
+    "allow-license-refresh",
+    "allow-license-logout",
+    "allow-license-assets-list",
+    "allow-license-asset-download"
   ],
   "remote": {
     "urls": [

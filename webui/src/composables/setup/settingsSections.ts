@@ -57,6 +57,12 @@ export const SETTINGS_SECTIONS = [
   { id: 'communityPlugins', label: 'Community Plugins', icon: 'boxes', client: true, desktopOnly: false, group: 'extensions' },
   { id: 'graph', label: 'Graph', icon: 'gitBranch', client: true, desktopOnly: false, group: 'extensions' },
   { id: 'collabSsh', label: 'Collab & SSH', icon: 'collab', client: true, desktopOnly: false, group: 'extensions' },
+  // --- 目的地分区（2026-11-03 信息架构收敛）---
+  // 左栏只保留 5 个常驻入口；从侧栏撤下的全部目的地按用途收进这三个设置分区。
+  // 全部 client 型：它们是既有路由的入口卡片，不参与 readiness / dirty 栏。
+  { id: 'workspace', label: 'Workspace & Tools', icon: 'boxes', client: true, desktopOnly: false, group: 'destinations' },
+  { id: 'insights', label: 'Runtime Insights', icon: 'gauge', client: true, desktopOnly: false, group: 'destinations' },
+  { id: 'library', label: 'Skills & Assets', icon: 'folder', client: true, desktopOnly: false, group: 'destinations' },
 ] as const
 
 // Data maintenance is a nested Advanced destination rather than a first-level

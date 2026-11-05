@@ -35,7 +35,11 @@ pub fn check_disk_free() -> DoctorItem {
             id: "disk".to_string(),
             label: "磁盘余量".to_string(),
             status: Status::Missing,
-            detail: format!("盘 {} 可用 {} (<=2 GiB)", disk_root, human_bytes(free_bytes)),
+            detail: format!(
+                "盘 {} 可用 {} (<=2 GiB)",
+                disk_root,
+                human_bytes(free_bytes)
+            ),
             fix_hint: format!(
                 "磁盘已满/不足。请清理 {} 所在盘，或把数据目录迁移到余量更大的盘",
                 data_dir.display()
@@ -126,12 +130,20 @@ fn parse_first_free_bytes(text: &str) -> Option<u64> {
 
 /// 去除空行后的行切片（保持原顺序）。
 fn non_empty_lines(text: &str) -> Vec<&str> {
-    text.lines().map(str::trim).filter(|l| !l.is_empty()).collect()
+    text.lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect()
 }
 
 /// Unix: `df -k <root>` 解析第 4 列（可用 KB）。
 fn unix_disk_free(root: &str) -> Option<u64> {
-    let out = Command::new("df").silent().arg("-k").arg(root).output().ok()?;
+    let out = Command::new("df")
+        .silent()
+        .arg("-k")
+        .arg(root)
+        .output()
+        .ok()?;
     let text = String::from_utf8_lossy(&out.stdout).into_owned();
     for (i, line) in text.lines().enumerate() {
         if i == 0 {
@@ -195,7 +207,11 @@ mod tests {
     /// 关键回归：GBK 乱码下标签不可读，位置式回退仍须给出**真实**余量（而非 0）。
     #[test]
     fn parses_free_bytes_even_when_labels_are_mojibake() {
-        assert_eq!(parse_by_label(GBK_MOJIBAKE), None, "乱码下标签匹配本就不该命中");
+        assert_eq!(
+            parse_by_label(GBK_MOJIBAKE),
+            None,
+            "乱码下标签匹配本就不该命中"
+        );
         assert_eq!(
             parse_fsutil_free_bytes(GBK_MOJIBAKE),
             Some(19_258_982_400),

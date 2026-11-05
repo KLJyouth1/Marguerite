@@ -627,7 +627,7 @@ onBeforeUnmount(() => {
   margin-left: 4px;
   overflow: hidden;
   color: var(--text-dim);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -647,7 +647,7 @@ onBeforeUnmount(() => {
   padding: 3px 6px;
   color: var(--text-muted);
   cursor: default;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   white-space: nowrap;
   outline: none;
 }
@@ -659,20 +659,20 @@ onBeforeUnmount(() => {
 .fx__kind.is-dir { color: var(--accent); }
 .fx__name { overflow: hidden; text-overflow: ellipsis; }
 .fx__spinner { margin-left: auto; color: var(--text-dim); }
-.fx__empty { padding: 12px; color: var(--text-dim); font-size: 11.5px; }
-.fx__error { margin: 8px; color: var(--danger); font-size: 11.5px; line-height: 1.5; }
-.fx__hint { margin: 8px; color: var(--text-dim); font-size: 11.5px; }
+.fx__empty { padding: 12px; color: var(--text-dim); font-size: var(--fs-2xs); }
+.fx__error { margin: 8px; color: var(--danger); font-size: var(--fs-2xs); line-height: 1.5; }
+.fx__hint { margin: 8px; color: var(--text-dim); font-size: var(--fs-2xs); }
 .fx__foot {
   margin: 0;
   padding: 4px 8px;
   border-top: 1px solid var(--border);
   color: var(--text-dim);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
 }
 
 .fx-menu {
   position: fixed;
-  z-index: 1300;
+  z-index: var(--layer-context-menu);
   width: 196px;
   padding: 5px;
   border: 1px solid var(--border);
@@ -692,7 +692,7 @@ onBeforeUnmount(() => {
   color: var(--text);
   cursor: pointer;
   font: inherit;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   text-align: left;
 }
 .fx-menu__item:hover { background: var(--bg-hover); }
@@ -701,7 +701,7 @@ onBeforeUnmount(() => {
 
 .fx-dialog__backdrop {
   position: fixed;
-  z-index: 1400;
+  z-index: var(--layer-modal);
   inset: 0;
   display: grid;
   place-items: center;
@@ -717,8 +717,8 @@ onBeforeUnmount(() => {
   background: var(--bg-elevated, var(--bg-surface));
   box-shadow: var(--shadow-lg);
 }
-.fx-dialog__title { margin: 0; color: var(--text); font-size: 13px; font-weight: 600; }
-.fx-dialog__label { color: var(--text-dim); font-size: 11px; }
+.fx-dialog__title { margin: 0; color: var(--text); font-size: var(--fs-xs); font-weight: 600; }
+.fx-dialog__label { color: var(--text-dim); font-size: var(--fs-2xs); }
 .fx-dialog__input {
   width: 100%;
   padding: 6px 8px;
@@ -727,8 +727,8 @@ onBeforeUnmount(() => {
   background: var(--bg);
   color: var(--text);
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--fs-xs);
 }
-.fx-dialog__error { margin: 0; color: var(--danger); font-size: 11.5px; }
+.fx-dialog__error { margin: 0; color: var(--danger); font-size: var(--fs-2xs); }
 .fx-dialog__actions { display: flex; justify-content: flex-end; gap: 6px; }
 </style>

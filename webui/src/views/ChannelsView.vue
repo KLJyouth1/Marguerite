@@ -1727,7 +1727,9 @@ async function toggleChannel(ch: Channel): Promise<void> {
   await withAction(ch, 'toggle', async () => {
     const enabling = ch.enabled === false
     try {
-      const res = await rpc.call<{ changed?: boolean; restartRequired?: boolean; liveApply?: Record<string, string> | null }>(`onboarding.channel.${enabling ? 'enable' : 'disable'}`, { name: channelKey(ch) })
+      // 显式方法名（不用模板串）：静态契约扫描必须看得见这两个入口。
+      const method = enabling ? 'onboarding.channel.enable' : 'onboarding.channel.disable'
+      const res = await rpc.call<{ changed?: boolean; restartRequired?: boolean; liveApply?: Record<string, string> | null }>(method, { name: channelKey(ch) })
       if (res?.changed !== false && res?.restartRequired !== false) pendingRestart.record(channelKey(ch), enabling ? 'enable' : 'disable')
       if (enabling && res?.liveApply?.[channelKey(ch)] === 'failed') {
         pushToast(t('setup.toast.channelStartFailed'), { tone: 'danger' })
@@ -1751,8 +1753,9 @@ async function copyBotId(id: string) {
   try {
     await navigator.clipboard.writeText(id)
     pushToast(t('console.channels.detail.botIdCopied'), { tone: 'ok' })
-  } catch {
-    /* clipboard unavailable: the title still exposes the full id */
+  } catch (e) {
+    // 复制失败也要可见：提示文本仍可手动选中，但不能假装已复制。
+    pushToast(`复制失败：${e instanceof Error ? e.message : String(e)}。可手动选中 Bot ID 复制。`, { tone: 'danger' })
   }
 }
 
@@ -1806,7 +1809,7 @@ function probeResultDetail(ch: Channel): string {
 /* Tier 1 (0 configured channels): the inline platform gallery IS the page. */
 .ch-gallery-home { display: flex; flex-direction: column; gap: var(--sp-3); }
 .ch-gallery-home__lead { color: var(--text-dim); font-size: var(--fs-sm); margin: 0; }
-.is-spinning { animation: ch-spin 0.9s linear infinite; }
+.is-spinning { animation: ch-spin var(--dur-ambient-900) linear infinite; }
 @keyframes ch-spin { to { transform: rotate(360deg); } }
 
 /* ===== home: the fleet front page (folio + ledger + enroll) ===== */
@@ -1990,14 +1993,14 @@ function probeResultDetail(ch: Channel): string {
 @media (prefers-reduced-motion: reduce) { .chb-enroll__chip { transition: none; } }
 
 /* Reflow keyed to CONTENT width (container query), not viewport. */
-@container chb-home (max-width: 640px) {
+@container chb-home (max-width: 480px) {
   .chb-story__head { grid-template-columns: minmax(0, 1fr); }
   .chb-story__actions { flex-wrap: wrap; grid-row: 2; margin-top: var(--sp-2); }
   .chb-story__ledger { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .chb-figure { border-inline-start: 0; border-top: 1px solid var(--border); padding-block: var(--sp-2); padding-inline: 0; }
   .chb-figure:first-child { border-top: 0; }
 }
-@container chb-home (max-width: 460px) {
+@container chb-home (max-width: 480px) {
   .chb-story__ledger { grid-template-columns: minmax(0, 1fr); }
   .chb-story.is-lead .chb-story__name { font-size: var(--fs-lg); }
   .chb-folio__lede { font-size: var(--fs-md); }
@@ -2011,7 +2014,7 @@ function probeResultDetail(ch: Channel): string {
 .chd__crumb-sep { color: var(--text-dim); }
 .chd__crumb-name { color: var(--text); font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chd__head { align-items: center; border-bottom: 1px solid var(--border-strong, var(--border)); display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--sp-4); padding-bottom: var(--sp-4); }
-.chd__head :deep(.brand-mark) { font-size: 18px; height: 44px; width: 44px; }
+.chd__head :deep(.brand-mark) { font-size: var(--fs-lg); height: 44px; width: 44px; }
 .chd__title { display: grid; gap: 4px; min-width: 0; }
 .chd__title h2 { font-size: var(--fs-xl); line-height: 1.2; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chd__factsline { align-items: center; color: var(--text-muted); display: flex; flex-wrap: wrap; font-size: var(--fs-sm); gap: 4px var(--sp-2); margin: 0; }
@@ -2052,8 +2055,8 @@ function probeResultDetail(ch: Channel): string {
 
 /* Unsaved-draft dot on the Configuration sidenav item: typographic, not
    chromatic. */
-.ch-tab-dirty { color: var(--text); display: inline-block; font-size: 8px; line-height: 1; }
-.ch-tab-badge { background: color-mix(in srgb, var(--warn) 20%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border)); border-radius: var(--radius-full); color: var(--warn); font-size: 10px; font-weight: 700; padding: 0 6px; }
+.ch-tab-dirty { color: var(--text); display: inline-block; font-size: var(--fs-2xs); line-height: 1; }
+.ch-tab-badge { background: color-mix(in srgb, var(--warn) 20%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border)); border-radius: var(--radius-full); color: var(--warn); font-size: var(--fs-2xs); font-weight: 700; padding: 0 6px; }
 
 /* ===== panels shared by the drill-in sections ===== */
 .ch-panel, .ch-alert { background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; }
@@ -2075,12 +2078,12 @@ function probeResultDetail(ch: Channel): string {
 .ch-facts dl > div { align-items: baseline; border-top: 1px solid var(--border); display: flex; gap: var(--sp-3); justify-content: space-between; padding: 11px 14px; }
 .ch-facts dl > div:first-child { border-top: 0; }
 .ch-facts dt { color: var(--text-dim); font-size: var(--fs-sm); }
-.ch-facts dd { font-family: var(--font-mono); font-size: 11px; margin: 0; max-width: 64%; overflow-wrap: anywhere; text-align: right; }
+.ch-facts dd { font-family: var(--font-mono); font-size: var(--fs-2xs); margin: 0; max-width: 64%; overflow-wrap: anywhere; text-align: right; }
 .ch-metrics { display: grid; grid-template-columns: repeat(2, 1fr); }
 .ch-metrics > div { border-right: 1px solid var(--border); border-top: 1px solid var(--border); display: grid; gap: 4px; padding: 14px; }
 .ch-metrics > div:nth-child(even) { border-right: 0; }
 .ch-metrics strong { font-family: var(--font-mono); font-size: var(--fs-lg); }
-.ch-metrics span { color: var(--text-dim); font-size: 11px; }
+.ch-metrics span { color: var(--text-dim); font-size: var(--fs-2xs); }
 .ch-metrics > div.is-warn strong { color: var(--warn); }
 .ch-tech { background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 0 var(--sp-2) var(--sp-2); }
 .ch-tech > summary { align-items: center; color: var(--text-muted); cursor: pointer; display: flex; font-size: var(--fs-sm); gap: var(--sp-2); padding: 10px 6px; }
@@ -2092,8 +2095,8 @@ function probeResultDetail(ch: Channel): string {
 .ch-capability > svg.is-muted { color: var(--text-dim); }
 .ch-capability div { display: grid; gap: 2px; }
 .ch-capability strong { font-size: var(--fs-sm); }
-.ch-capability span:not(.ch-proof) { color: var(--text-dim); font-size: 11px; }
-.ch-maturity, .ch-proof { border: 1px solid var(--border); border-radius: var(--radius-full); color: var(--text-muted); display: inline-flex; font-size: 10px; font-weight: 700; letter-spacing: .03em; padding: 3px 8px; text-transform: uppercase; white-space: nowrap; }
+.ch-capability span:not(.ch-proof) { color: var(--text-dim); font-size: var(--fs-2xs); }
+.ch-maturity, .ch-proof { border: 1px solid var(--border); border-radius: var(--radius-full); color: var(--text-muted); display: inline-flex; font-size: var(--fs-2xs); font-weight: 700; letter-spacing: .03em; padding: 3px 8px; text-transform: uppercase; white-space: nowrap; }
 .ch-maturity.is-stable, .ch-proof.is-effective { border-color: color-mix(in srgb, var(--ok) 45%, var(--border)); color: var(--ok); }
 .ch-proof.is-config { border-color: color-mix(in srgb, var(--warn) 45%, var(--border)); color: var(--warn); }
 .ch-proof.is-declared { color: var(--text-dim); }
@@ -2110,7 +2113,7 @@ function probeResultDetail(ch: Channel): string {
   .ceb-slide-enter-active, .ceb-slide-leave-active { transition: none; }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1100px) {
   .chd__cols { grid-template-columns: minmax(0, 1fr); }
   /* The section nav stays pinned under the floating topbar while the page
      scrolls, so jumping between sections never requires scrolling back up. */
@@ -2121,7 +2124,7 @@ function probeResultDetail(ch: Channel): string {
 
 /* 768px matches the app's mobile breakpoint (the bottom tab bar appears
    there). */
-@media (max-width: 768px) {
+@media (max-width: 1100px) {
   .ch-stage__header { align-items: stretch; flex-direction: column; }
   .ch-stage__actions { justify-content: stretch; }
   .ch-stage__actions .btn { flex: 1; }

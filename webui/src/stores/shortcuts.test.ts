@@ -37,12 +37,16 @@ describe('useShortcutsStore defaults', () => {
     setActivePinia(createPinia())
   })
 
-  it('seeds Codex-style sidebar and palette shortcuts while keeping new-chat disabled', () => {
+  it('seeds sidebar / dock / inspector / palette shortcuts while keeping new-chat disabled', () => {
     const s = useShortcutsStore()
     expect(s.states['toggle-sidebar'].enabled).toBe(true)
+    expect(s.states['toggle-dock'].enabled).toBe(true)
+    expect(s.states['toggle-inspector'].enabled).toBe(true)
     expect(s.states['command-palette'].enabled).toBe(true)
     expect(s.states['new-chat'].enabled).toBe(false)
     expect(s.effectiveBinding('toggle-sidebar')).toEqual({ primary: true, key: 'b' })
+    expect(s.effectiveBinding('toggle-dock')).toEqual({ primary: true, key: 'j' })
+    expect(s.effectiveBinding('toggle-inspector')).toEqual({ primary: true, shift: true, key: 'e' })
     expect(s.effectiveBinding('command-palette')).toEqual({ primary: true, key: 'k' })
     // Disabled → no effective binding even though a default chord is stored.
     expect(s.effectiveBinding('new-chat')).toBeNull()
@@ -91,6 +95,11 @@ describe('useShortcutsStore hydration + mutation', () => {
     // The palette owns Ctrl/⌘+K; binding new-chat to the same chord conflicts.
     expect(s.findConflict({ primary: true, key: 'k' }, 'new-chat')).toBe('command-palette')
     expect(s.findConflict({ primary: true, key: 'b' }, 'command-palette')).toBe('toggle-sidebar')
+    // M1 新增的两个 shell 快捷键也参与冲突检测。
+    expect(s.findConflict({ primary: true, key: 'j' }, 'new-chat')).toBe('toggle-dock')
+    expect(s.findConflict({ primary: true, shift: true, key: 'e' }, 'toggle-dock'))
+      .toBe('toggle-inspector')
+    expect(s.findConflict({ primary: true, key: 'j' }, 'toggle-dock')).toBeNull()
     // A free chord has no conflict.
     expect(s.findConflict({ primary: true, alt: true, key: 'k' }, 'new-chat')).toBeNull()
   })

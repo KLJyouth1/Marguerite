@@ -26,8 +26,8 @@ use crate::events::{Envelope, EventBus, EventType};
 use crate::gateway::methods::GatewayContext;
 use crate::gateway::protocol::RpcError;
 use crate::memory::{
-    cross_project::recall_stable_prefix, ExperienceLedger, HierarchicalMemory, LongTermMemory,
-    SelfEvolution, SensoryMemory, ShortTermMemory,
+    cross_project::recall_stable_prefix, layers::ResolvedLayers, ExperienceLedger,
+    HierarchicalMemory, LongTermMemory, SelfEvolution, SensoryMemory, ShortTermMemory,
 };
 use crate::persistence::config::Config;
 use crate::router::RouteDecision;
@@ -176,7 +176,10 @@ impl SessionAnchors {
     /// 读取指定会话（空串 = 最近一次活跃会话）的当前锚定阶段；无台账 → None（由调用方按规格推导）。
     fn stage_of(&self, session: &str) -> Option<crate::mode::anchoring::AnchorStage> {
         let key = if session.is_empty() {
-            self.recent.lock().unwrap_or_else(|e| e.into_inner()).clone()
+            self.recent
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .clone()
         } else {
             session.to_string()
         };
@@ -195,10 +198,7 @@ pub(crate) fn session_anchor_stage(session: &str) -> Option<crate::mode::anchori
 
 /// 测试种子：向台账写入指定阶段的会话锚定态（mode.stage 权威路径的单测数据源）。
 #[cfg(test)]
-pub(crate) fn test_seed_anchor_stage(
-    session: &str,
-    stage: crate::mode::anchoring::AnchorStage,
-) {
+pub(crate) fn test_seed_anchor_stage(session: &str, stage: crate::mode::anchoring::AnchorStage) {
     use crate::mode::anchoring::AnchorState;
     let mut a = AnchorState::new();
     match stage {
@@ -259,44 +259,6 @@ fn persist_gateway_cache() {
     }
 }
 
-/// 网关级提醒台账（DSH schedule v7，进程级缓存）；打开失败退内存模式
-/// （离线可运行：绝不因提醒台账不可写而阻断对话）。
-fn schedule_store() -> Arc<Mutex<crate::schedule::ScheduleStore>> {
-    static S: OnceLock<Arc<Mutex<crate::schedule::ScheduleStore>>> = OnceLock::new();
-    S.get_or_init(|| {
-        let store = crate::schedule::ScheduleStore::open_default().unwrap_or_else(|e| {
-            tracing::warn!("[schedule] 台账打开失败，退内存模式: {e}");
-            crate::schedule::ScheduleStore::open(None).expect("内存提醒库必可用")
-        });
-        Arc::new(Mutex::new(store))
-    })
-    .clone()
-}
-
-/// DSH schedule 会话级提醒（v7）：每轮对话结束后触发到期提醒——
-/// `schedule.due` Status 事件（前端可渲染），after/at 一次性置 fired、
-/// every 由台账自动锚点重挂载（不补跑）。
-fn emit_due_schedule_reminders(session: &str, bus: &EventBus) {
-    let due = match schedule_store().lock() {
-        Ok(mut store) => store.due(session, chrono::Utc::now().timestamp_millis()),
-        Err(_) => return,
-    };
-    for r in due {
-        bus.publish(Envelope::new(
-            EventType::Status,
-            json!({
-                "kind": "schedule.due",
-                "reminder": {
-                    "id": r.id,
-                    "message": r.message,
-                    "trigger": r.trigger.kind(),
-                }
-            }),
-            session,
-        ));
-    }
-}
-
 /// 网关级会话投影库（DSH 融合 v8 消费方接线）：`<data_dir>/session-projections.db`；
 /// 打开失败退内存（离线可运行）。
 fn gateway_projection_store() -> Arc<Mutex<crate::projection::ProjectionStore>> {
@@ -350,7 +312,7 @@ fn emit_projection_snapshot(session: &str, bus: &EventBus) {
         Err(_) => None,
     };
     if let Some(payload) = snapshot {
-        bus.publish(Envelope::new(EventType::Status, payload, session));
+        bus.publish(Envelope::new(EventType::Status, /* status-kind: projection.snapshot */ payload, session));
     }
 }
 
@@ -377,8 +339,9 @@ fn parse_effort_param(raw: &str) -> Option<crate::model::thinking::ThinkingEffor
 /// 为什么不用「每次读磁盘」：测试进程里磁盘配置会被仓库 `.env`/全局目录污染
 /// （实测 `Config::load()` 读到真实密钥，mock 服务器测试直接改打真实端点）。
 /// 快照只由「保存动作」显式更新，写读同源、可测可控。
-pub(crate) fn effective_config_cell()
--> &'static std::sync::RwLock<std::collections::HashMap<std::path::PathBuf, crate::persistence::config::Config>> {
+pub(crate) fn effective_config_cell() -> &'static std::sync::RwLock<
+    std::collections::HashMap<std::path::PathBuf, crate::persistence::config::Config>,
+> {
     static CELL: std::sync::OnceLock<
         std::sync::RwLock<
             std::collections::HashMap<std::path::PathBuf, crate::persistence::config::Config>,
@@ -474,8 +437,7 @@ pub async fn send(ctx: &GatewayContext, params: &Value) -> Result<Value, RpcErro
     // 不更新 → 保存后新供应商要**重启才生效**。现在：快照 cell 在保存时被更新
     // （见 onboarding_provider_configure），未播种时回退 ctx.config —— 测试与
     // 既有注入语义完全不受影响。`models.json` active 档案仍在此幂等叠加。
-    let mut config = effective_config()
-        .unwrap_or_else(|| ctx.config.clone());
+    let mut config = effective_config().unwrap_or_else(|| ctx.config.clone());
     config = crate::model::selector::apply_effective_model(&config);
     let message = params
         .get("message")
@@ -502,6 +464,15 @@ pub async fn send(ctx: &GatewayContext, params: &Value) -> Result<Value, RpcErro
         .get("clientMessageId")
         .and_then(Value::as_str)
         .map(str::to_string);
+    // 内部参数：`chat.retry` 用同一个函数重跑失败轮次。**不**对外暴露为 chat.send 的
+    // 用户参数（避免前端误用把普通发送变成重试）；只由 `chat.retry` 注入。
+    let retry_attempt = params
+        .get("_retryAttempt")
+        .and_then(Value::as_u64)
+        .filter(|n| *n >= 2)
+        .map(|n| n as u32);
+    let is_retry = retry_attempt.is_some();
+    let attempt = retry_attempt.unwrap_or(1);
 
     // MSI P0 缺陷修复：API Key 缺失时前置拦截，返回结构化错误码引导配置。
     // 旧行为：空 key 时 chat.send 照常 accepted → 引擎调 LLM 收 401 原始错误 →
@@ -539,26 +510,26 @@ pub async fn send(ctx: &GatewayContext, params: &Value) -> Result<Value, RpcErro
             _ => None,
         };
     let session_prefs = crate::session::thinking_prefs::load(&session_key);
-    let effort_override: Option<crate::model::thinking::ThinkingEffort> = if let Some(e) = effort_param
-    {
-        // 会话级设定：变更即持久化（同档位不重复写历史变更，仅请求记录）
-        if session_prefs.as_ref().map(|p| p.effort) != Some(e) {
-            if let Err(err) = crate::session::thinking_prefs::set_effort(
-                &session_key,
-                e,
-                crate::session::thinking_prefs::EffortSource::Session,
-                "chat.send effort",
-            ) {
-                tracing::warn!("persist session effort failed: {}", err);
+    let effort_override: Option<crate::model::thinking::ThinkingEffort> =
+        if let Some(e) = effort_param {
+            // 会话级设定：变更即持久化（同档位不重复写历史变更，仅请求记录）
+            if session_prefs.as_ref().map(|p| p.effort) != Some(e) {
+                if let Err(err) = crate::session::thinking_prefs::set_effort(
+                    &session_key,
+                    e,
+                    crate::session::thinking_prefs::EffortSource::Session,
+                    "chat.send effort",
+                ) {
+                    tracing::warn!("persist session effort failed: {}", err);
+                }
             }
-        }
-        Some(e)
-    } else if thinking_override {
-        // 既有语义：thinking=true 强制本轮 Deep（瞬态，不落盘）
-        Some(crate::model::thinking::ThinkingEffort::Deep)
-    } else {
-        session_prefs.as_ref().map(|p| p.effort)
-    };
+            Some(e)
+        } else if thinking_override {
+            // 既有语义：thinking=true 强制本轮 Deep（瞬态，不落盘）
+            Some(crate::model::thinking::ThinkingEffort::Deep)
+        } else {
+            session_prefs.as_ref().map(|p| p.effort)
+        };
 
     // v3.4 PSI 大脑循环（架构铁律：全部任务指令先过 PSI 再交 LLM）：
     // 激发→演化→干涉→测量→学习，产出认知决策与八维情感更新；
@@ -586,43 +557,156 @@ pub async fn send(ctx: &GatewayContext, params: &Value) -> Result<Value, RpcErro
     }
 
     let reg = runtimes();
-    // 幂等重放：同一 clientRequestId 返回先前已接受的 turn（不重复执行）
-    if let Some(crid) = &client_request_id {
-        if let Some(rec) = reg
-            .recent
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .get(crid)
-            .cloned()
-        {
+    // 重试身份：优先 clientRequestId，其次 clientMessageId，最后退化为消息内容哈希。
+    // 同一身份 + 同一 attempt 就是「同一次尝试」，双击/并发只能占用一次。
+    let retry_identity = client_request_id
+        .clone()
+        .or_else(|| client_message_id.clone())
+        .unwrap_or_else(|| format!("text:{:016x}", crate::cache::hash_text(&message)));
+    let retry_key = format!("retry:{}:{}:{}", session_key, retry_identity, attempt);
+    // 幂等重放：普通发送按 clientRequestId / (会话, clientMessageId) 返回先前 turn；
+    // 重试按「身份 + attempt」返回**当前这次尝试**的 task（不重跑已占用的 attempt）。
+    if !is_retry {
+        let replay_keys: Vec<String> = [
+            client_request_id.clone(),
+            client_message_id
+                .as_ref()
+                .map(|id| format!("msg:{}:{}", session_key, id)),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        if !replay_keys.is_empty() {
+            let recent = reg.recent.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(rec) = replay_keys.iter().find_map(|key| recent.get(key)).cloned() {
+                return Ok(send_response(
+                    &rec.session_key,
+                    &rec.task_id,
+                    client_message_id.as_deref(),
+                    true,
+                    Some(1),
+                ));
+            }
+        }
+    }
+
+    let task_id = format!("turn-{}", Uuid::new_v4());
+    if is_retry {
+        // check + insert 必须在**同一次锁**里完成：两次并发重试各自「先查没有、
+        // 再插入」会在中间穿插，导致两次真实执行。
+        let mut recent = reg.recent.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(rec) = recent.get(&retry_key).cloned() {
             return Ok(send_response(
                 &rec.session_key,
                 &rec.task_id,
                 client_message_id.as_deref(),
                 true,
+                Some(attempt),
             ));
         }
-    }
-
-    let task_id = format!("turn-{}", Uuid::new_v4());
-    // 先登记幂等键再 spawn，防丢响应重试（同 crid 并发）重复执行
-    if let Some(crid) = &client_request_id {
-        reg.recent
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .entry(crid.clone())
-            .or_insert(RecentSend {
+        recent.insert(
+            retry_key,
+            RecentSend {
                 session_key: session_key.clone(),
                 task_id: task_id.clone(),
-            });
+            },
+        );
+        drop(recent);
         reg.cap_recent();
+    } else {
+        // 先登记普通发送的幂等键再 spawn，防丢响应重试（同 key 并发）重复执行。
+        let replay_keys: Vec<String> = [
+            client_request_id.clone(),
+            client_message_id
+                .as_ref()
+                .map(|id| format!("msg:{}:{}", session_key, id)),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        if !replay_keys.is_empty() {
+            let mut recent = reg.recent.lock().unwrap_or_else(|e| e.into_inner());
+            for key in &replay_keys {
+                recent.entry(key.clone()).or_insert(RecentSend {
+                    session_key: session_key.clone(),
+                    task_id: task_id.clone(),
+                });
+            }
+            drop(recent);
+            reg.cap_recent();
+        }
     }
     // 上下文台账：用户输入无论引擎成败都属于会话上下文（引擎失败也会被记录）
     // F1：先清上一轮可能残留的流式 partial_text，避免跨轮串扰
     crate::context::session::clear_partial(&session_key);
-    crate::gateway::chat::record_turn_persisted(&session_key, "user", &message);
-    // B3 行为捕获：用户消息观察（observation）
-    crate::memory::behavior::record_behavior(&session_key, "user_message", &message);
+    // 工具回合锚点（P0）：序号 = 已落盘用户消息数。先记 before、落盘、再记 after，
+    // 只有 after == before + 1 才证明本轮用户消息真的写进去了；DB 写失败时保持 None，
+    // 让工具层走旧的会话级降级（绝不拿旧序号冒充本轮）。
+    // 已知限制（2026-11-02）：锚点依赖 sessions.db 落盘；失败时工具层 turn=None，
+    // 非幂等写的 Completed 命中按新回合重跑（保守安全，不是静默复用）。
+    let turn_seq_before = user_turn_count(&session_key);
+    // 发送侧重试去重（真机现场：失败后点「重试」→ 同一句「你好」落库两条）。
+    // 判据：DB 最后一行就是内容完全相同的 user，且其后没有 assistant/tool 行
+    // （上一轮失败留下的未回答消息）。此时不追加第二条，直接重跑该轮 ——
+    // 模型上下文里那条用户消息本来就在。已有回复后的重复发送不在此列。
+    // `chat.retry` 天然属于这一类（is_retry → 不写用户行）。
+    let retry_dedupe = is_retry || last_message_is_unanswered_user(&session_key, &message);
+    if !is_retry {
+        if retry_dedupe {
+            tracing::info!(
+                session = %session_key,
+                client_message_id = client_message_id.as_deref().unwrap_or("-"),
+                "检测到对失败轮次的重试（末条用户消息未被回答），跳过重复落盘"
+            );
+        } else {
+            record_turn_persisted_with_client_id(
+                &session_key,
+                "user",
+                &message,
+                client_message_id.as_deref(),
+            );
+        }
+    }
+    // 重试复用上一轮的持久化序号（那条用户消息已经计数过）。
+    let turn_seq = if retry_dedupe {
+        turn_seq_before
+    } else {
+        match (turn_seq_before, user_turn_count(&session_key)) {
+            (Some(before), Some(after)) if after == before + 1 => Some(after),
+            _ => None,
+        }
+    };
+    // B3 行为捕获：用户消息观察（observation）。重试不重复记一次「用户发了新消息」。
+    if !retry_dedupe {
+        crate::memory::behavior::record_behavior(&session_key, "user_message", &message);
+    }
+    // 最终 attempt 序号：显式重试用 `_retryAttempt`；普通发送若被识别为失败轮次重试，
+    // 也递增（同一请求重放不产生第二条，但尝试记录必须如实 +1）。
+    let final_attempt = if is_retry {
+        attempt
+    } else if retry_dedupe {
+        latest_turn_attempt(&session_key)
+            .map(|a| a.attempt.saturating_add(1))
+            .unwrap_or(2)
+            .max(2)
+    } else {
+        1
+    };
+    // 每次尝试独立落一条审计记录（时间 / 结果 / 错误分类 / request_id）。
+    {
+        let manager = session_db();
+        let manager = manager.lock().unwrap_or_else(|e| e.into_inner());
+        let started = chrono::Utc::now().to_rfc3339();
+        if let Err(e) = manager.begin_turn_attempt(
+            &session_key,
+            client_request_id.as_deref(),
+            final_attempt,
+            &task_id,
+            &started,
+        ) {
+            tracing::warn!(err = %e, session = %session_key, "回合尝试登记失败（忽略）");
+        }
+    }
     // 项目工作区绑定：chat.send 可携带 workspaceId（单根）或 workspaceIds（多根，
     // P2-9）。多根仅落数据层/解析层；工具侧仍按主根运行。
     let workspace_ids: Vec<String> = params
@@ -650,6 +734,23 @@ pub async fn send(ctx: &GatewayContext, params: &Value) -> Result<Value, RpcErro
             bind_session_workspaces(&session_key, &[path]);
         }
     }
+    // 同一会话已有回合在跑时先拒绝：否则会把**正在运行**那一轮的能
+    // 量台账覆盖掉（下面的 begin_turn 是「重置本会话台账」语义）。
+    if is_session_running(&session_key) {
+        return Err(RpcError::new(
+            "SESSION_BUSY",
+            "该会话正在生成回复，请等待完成或先中止本轮",
+        ));
+    }
+    // 统一能量预算：回合开始（真实接线点）。放在首次 persist_session 之前，
+    // 这样本轮触发的记忆沉淀等后台活动也能落到独立配额里，而不是逃逸记账。
+    let energy_limits = crate::agent::turn_budget::TurnBudgetLimits::for_request(
+        crate::mode::runtime_mode(),
+        &message,
+        true,
+        !workspace_ids.is_empty(),
+    );
+    crate::agent::energy_budget::begin_turn(&session_key, &energy_limits);
     // 立即落盘：用户消息已记入台账，先在 sessions.db 占位（整轮完成后再覆盖为
     // 完整快照）。防止本轮中途失败/应用关闭导致「有对话但会话列表查不到」。
     persist_session(&session_key);
@@ -695,6 +796,16 @@ pub async fn send(ctx: &GatewayContext, params: &Value) -> Result<Value, RpcErro
     )
     .unwrap_or(message);
     let handle = tokio::spawn(async move {
+        // 稳定回合锚点：只在持久化序号可证明时注入；缺失时 only 记日志并走旧降级。
+        let turn_anchor = turn_seq.and_then(|seq| {
+            crate::session::turn_anchor::TurnAnchor::from_persisted_count(&sk, seq)
+        });
+        if turn_anchor.is_none() {
+            tracing::warn!(
+                session = %sk,
+                "缺少持久化回合序号：工具幂等键降级为会话级（保守行为，不伪造 turn）"
+            );
+        }
         // 用量归会话：task-local 在 turn 内生效，跨 await 安全，并行会话互不串扰
         let sk_usage = sk.clone();
         let sk_inner = sk.clone();
@@ -722,68 +833,184 @@ pub async fn send(ctx: &GatewayContext, params: &Value) -> Result<Value, RpcErro
                 Arc::clone(&hb_stop),
             )),
         };
-        crate::usage::SESSION
-            .scope(sk_usage, async move {
-                match run_turn(
-                    config,
-                    message,
-                    sk_inner.clone(),
-                    tid.clone(),
-                    bus.clone(),
-                    TurnOptions {
-                        thinking_override,
-                        effort_override,
-                        dispatch,
-                    },
-                )
-                .await
-                {
-                    Ok(outcome) => {
-                        // 融合路由决策：发布 router_decision（对齐 Web UI `session.event.router_decision`）
+        let turn_fut = crate::usage::SESSION.scope(sk_usage, async move {
+            match run_turn(
+                config,
+                message,
+                sk_inner.clone(),
+                tid.clone(),
+                bus.clone(),
+                TurnOptions {
+                    thinking_override,
+                    effort_override,
+                    dispatch,
+                },
+            )
+            .await
+            {
+                Ok(outcome) => {
+                    // 融合路由决策：发布 router_decision（对齐 Web UI `session.event.router_decision`）
+                    bus.publish(Envelope::new(
+                        EventType::RouterDecision,
+                        router_decision_payload(
+                            &outcome,
+                            &model_name,
+                            &sk_inner,
+                            &tid,
+                            &route_decision,
+                        ),
+                        sk_inner.as_str(),
+                    ));
+                    // 富终端收据（Web UI 据此渲染最终答案并结束本轮）；
+                    // 终态 reason 由完成门禁裁决决定：未放行 → partial（绝不谎报 completed）。
+                    bus.publish(Envelope::new(
+                        EventType::Done,
+                        done_payload(&outcome, &sk_inner, &tid, final_attempt),
+                        sk_inner.as_str(),
+                    ));
+                    // 统一能量预算：回合收口（质量探针 + 固定/边际/后台分类快照）。
+                    let quality =
+                        crate::agent::energy_budget::quality_probe(&outcome.lead_reply);
+                    if let Some(report) =
+                        crate::agent::energy_budget::finish_turn(&sk_inner, Some(quality.score))
+                    {
                         bus.publish(Envelope::new(
-                            EventType::RouterDecision,
-                            router_decision_payload(
-                                &outcome,
-                                &model_name,
-                                &sk_inner,
-                                &tid,
-                                &route_decision,
-                            ),
+                            EventType::Status,
+                            json!({
+                                "kind": "budget.energy",
+                                "session_key": &sk_inner,
+                                "key": &sk_inner,
+                                "task_id": &tid,
+                                "report": report,
+                            }),
                             sk_inner.as_str(),
                         ));
-                        // 富终端收据（Web UI 据此渲染最终答案并结束本轮）；
-                        // 终态 reason 由完成门禁裁决决定：未放行 → partial（绝不谎报 completed）。
-                        bus.publish(Envelope::new(
-                            EventType::Done,
-                            done_payload(&outcome, &sk_inner, &tid),
-                            sk_inner.as_str(),
-                        ));
-                        // 运行态变更：turn 结束（正常完成）→ 前端把该会话标记回 idle。
-                        bus.publish(Envelope::sessions_changed(&sk_inner, "idle", "turn_end"));
-                        // P2-11：turn 正常完成 → checkpoint 置 succeeded（best-effort）。
-                        if let Ok(store) = crate::agent::task_checkpoint::default_store() {
-                            let _ = store.finalize(&tid, "succeeded");
+                    }
+                    // 运行态变更：turn 结束（正常完成）→ 前端把该会话标记回 idle。
+                    bus.publish(Envelope::sessions_changed(&sk_inner, "idle", "turn_end"));
+                    // 回合尝试收口：成功（供 `chat.retry` 计算下一次 attempt / 审计查询）。
+                    {
+                        let manager = session_db();
+                        let manager = manager.lock().unwrap_or_else(|e| e.into_inner());
+                        let now = chrono::Utc::now().to_rfc3339();
+                        if let Err(e) = manager.finish_turn_attempt(
+                            &tid,
+                            "succeeded",
+                            None,
+                            None,
+                            None,
+                            &now,
+                        ) {
+                            tracing::warn!(err = %e, task_id = %tid, "回合尝试收口失败（忽略）");
                         }
                     }
-                    Err(e) => {
-                        // Orchestrator 失败即发布 Error 事件（Web UI 依 `.error` 终止本轮）。
-                        // P0-1/P0-4：若失败可归类（如全部候选 401/403 → AUTH_FAILED），
-                        // 携带稳定错误码 + 中性安全文案；原始上游正文只留在日志里，
-                        // 不作为主文案回显给用户（前端按 code 本地化 + 给出「前往设置」引导）。
-                        let code = crate::model::error_taxonomy::code_of(&e).unwrap_or("orchestrator");
-                        let message = crate::model::error_taxonomy::user_message_of(&e)
-                            .unwrap_or_else(|| format!("{e}"));
-                        bus.publish(Envelope::error(sk_inner.as_str(), code, &message));
-                        // 运行态变更：turn 结束（失败）→ 前端把该会话标记回 error/idle。
-                        bus.publish(Envelope::sessions_changed(&sk_inner, "error", "turn_end"));
-                        // P2-11：turn 失败 → checkpoint 置 failed（best-effort，仍可被重放）。
-                        if let Ok(store) = crate::agent::task_checkpoint::default_store() {
-                            let _ = store.finalize(&tid, "failed");
-                        }
+                    // P2-11：turn 正常完成 → checkpoint 置 succeeded（best-effort）。
+                    if let Ok(store) = crate::agent::task_checkpoint::default_store() {
+                        let _ = store.finalize(&tid, "succeeded");
                     }
                 }
-            })
-            .await;
+                Err(e) => {
+                    // Orchestrator 失败即发布 Error 事件（Web UI 依 `.error` 终止本轮）。
+                    // P0-1/P0-4：若失败可归类（如全部候选 401/403 → AUTH_FAILED），
+                    // 携带稳定错误码 + 中性安全文案；原始上游正文只留在日志里，
+                    // 不作为主文案回显给用户（前端按 code 本地化 + 给出「前往设置」引导）。
+                    // A1：预算耗尽优先于 provider 归类 —— 否则 `budget_exhausted`
+                    // 会被归到 `orchestrator`，前端拿不到稳定码，只能显示内部 JSON。
+                    let code = crate::agent::turn_budget::budget_code_of(&e)
+                        .or_else(|| {
+                            crate::model::error_taxonomy::mixed_failover_of(&e)
+                                .map(|m| m.code())
+                        })
+                        .or_else(|| crate::model::error_taxonomy::code_of(&e))
+                        .unwrap_or("orchestrator");
+                    let message = crate::agent::turn_budget::budget_message_of(&e)
+                        .or_else(|| {
+                            crate::model::error_taxonomy::mixed_failover_of(&e)
+                                .map(|m| m.safe_message().to_string())
+                        })
+                        .or_else(|| crate::model::error_taxonomy::user_message_of(&e))
+                        .unwrap_or_else(|| format!("{e}"));
+                    // 2026-11-02：provider 归类错误必须带可核对的上下文（模型 / provider /
+                    // HTTP 状态 / provider 错误码 / request_id / 发生时间 / 语义类别）。
+                    // 前端可只读展示；服务端日志与错误帧用同一个 request_id 对账。
+                    let mut context = crate::model::error_taxonomy::context_of(&e)
+                        .or_else(|| crate::model::error_taxonomy::mixed_failover_context_of(&e))
+                        .unwrap_or_else(|| serde_json::json!({}));
+                    // 失败卡需要显示「第 N 次尝试失败」，并把这次尝试的 task 对齐到审计记录。
+                    if let Some(obj) = context.as_object_mut() {
+                        obj.insert("attempt".to_string(), serde_json::json!(final_attempt));
+                        obj.insert("task_id".to_string(), serde_json::json!(&tid));
+                    }
+                    let error_class = crate::model::error_taxonomy::semantic_class_of(&e)
+                        .or_else(|| crate::model::error_taxonomy::mixed_failover_of(&e).map(|m| m.semantic_class()))
+                        .unwrap_or("-");
+                    let request_id = context
+                        .get("request_id")
+                        .and_then(serde_json::Value::as_str)
+                        .map(str::to_string);
+                    tracing::warn!(
+                        code,
+                        error_class,
+                        attempt = final_attempt,
+                        request_id = request_id.as_deref().unwrap_or("-"),
+                        model = context.get("model").and_then(serde_json::Value::as_str).unwrap_or("-"),
+                        provider = context.get("provider").and_then(serde_json::Value::as_str).unwrap_or("-"),
+                        http_status = context.get("http_status").and_then(serde_json::Value::as_u64).unwrap_or(0),
+                        provider_code = context.get("provider_code").and_then(serde_json::Value::as_str).unwrap_or("-"),
+                        session = %sk_inner,
+                        "turn failed with classified error"
+                    );
+                    bus.publish(Envelope::error_structured(
+                        sk_inner.as_str(),
+                        code,
+                        &message,
+                        context,
+                    ));
+                    // 回合尝试收口：失败（错误码 / 语义类别 / provider request_id 全落库）。
+                    {
+                        let manager = session_db();
+                        let manager = manager.lock().unwrap_or_else(|e| e.into_inner());
+                        let now = chrono::Utc::now().to_rfc3339();
+                        if let Err(e) = manager.finish_turn_attempt(
+                            &tid,
+                            "failed",
+                            Some(code),
+                            Some(error_class),
+                            request_id.as_deref(),
+                            &now,
+                        ) {
+                            tracing::warn!(err = %e, task_id = %tid, "回合尝试收口失败（忽略）");
+                        }
+                    }
+                    // 统一能量预算：失败回合也要收口（质量分为 None，如实标 null）。
+                    if let Some(report) =
+                        crate::agent::energy_budget::finish_turn(&sk_inner, None)
+                    {
+                        bus.publish(Envelope::new(
+                            EventType::Status,
+                            json!({
+                                "kind": "budget.energy",
+                                "session_key": &sk_inner,
+                                "key": &sk_inner,
+                                "task_id": &tid,
+                                "report": report,
+                            }),
+                            sk_inner.as_str(),
+                        ));
+                    }
+                    // 运行态变更：turn 结束（失败）→ 前端把该会话标记回 error/idle。
+                    bus.publish(Envelope::sessions_changed(&sk_inner, "error", "turn_end"));
+                    // P2-11：turn 失败 → checkpoint 置 failed（best-effort，仍可被重放）。
+                    if let Ok(store) = crate::agent::task_checkpoint::default_store() {
+                        let _ = store.finalize(&tid, "failed");
+                    }
+                }
+            }
+        });
+        match turn_anchor {
+            Some(anchor) => crate::session::turn_anchor::scope(anchor, turn_fut).await,
+            None => turn_fut.await,
+        }
         runtimes()
             .tasks
             .lock()
@@ -824,7 +1051,118 @@ pub async fn send(ctx: &GatewayContext, params: &Value) -> Result<Value, RpcErro
         &task_id,
         client_message_id.as_deref(),
         false,
+        Some(final_attempt),
     ))
+}
+
+/// `chat.retry`：重跑**上一条失败的**用户消息（真正重新请求 provider）。
+///
+/// 若该回合（`turn-<n>`）存在 `turn-checkpoints.db` 里的未完成断点，工具回路会在
+/// 同一回合锚点下**从断点续跑**：恢复转录、只补未完成的工具调用，已发生的外写
+/// 按同源幂等键判定为 unknown 而不重放——不是「整轮从头再来」。
+///
+/// 为什么单独一个方法而不是复用 `chat.send`：
+/// - `chat.send` 的幂等语义是「同一 clientRequestId 返回上次已接受的 turn」——这正是
+///   假重试的根因：provider 失败后重放 `chat.send` 只会拿回同一个失败 task；
+/// - 重试需要「同一用户消息、新的 attempt」：不新增 user 行、attempt 递增、错误卡带
+///   `第 N 次尝试失败`。把 attempt 语义塞进 chat.send 会让普通发送也背上一层
+///   "可能重跑"的歧义，故独立方法，内部仍复用同一执行体（`send` + `_retryAttempt`）。
+///
+/// 参数：`sessionKey`（必填）、`attempt`（可选，失败卡上的尝试序号；缺省按库内最新
+/// 尝试 +1）、`clientRequestId` / `thinking` / `effort` / `dispatch` 可选透传。
+pub async fn retry(ctx: &GatewayContext, params: &Value) -> Result<Value, RpcError> {
+    let session_key = params
+        .get("sessionKey")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| RpcError::new("INVALID_REQUEST", "chat.retry 的 sessionKey 不可为空"))?
+        .to_string();
+    // 重试的对象**只能**是库里最后一条未被回答的用户消息：绝不接受前端用重试
+    // 接口注入新文本（否则 retry 会变成一条绕过乐观气泡的隐身发送）。
+    let (message, client_message_id) = {
+        let manager = session_db();
+        let manager = manager.lock().unwrap_or_else(|e| e.into_inner());
+        manager
+            .last_unanswered_user_message(&session_key)
+            .map_err(|e| RpcError::new("RETRY_DB_FAILED", format!("读取待重试消息失败: {e}")))?
+    }
+    .ok_or_else(|| {
+        RpcError::new(
+            "NO_RETRYABLE_TURN",
+            "当前会话没有可重试的失败轮次（最后一条消息已有回复或不存在）",
+        )
+    })?;
+
+    // 已有一次重试正在真实运行：双击/并发直接回同一个 task，不启动第二次。
+    let latest = latest_turn_attempt(&session_key);
+    let supplied_attempt = params
+        .get("attempt")
+        .and_then(Value::as_u64)
+        .filter(|n| *n >= 1)
+        .map(|n| n as u32);
+    let next_attempt = match &latest {
+        Some(a) if a.status == "running" && is_session_running(&session_key) => {
+            tracing::info!(
+                session = %session_key,
+                attempt = a.attempt,
+                task_id = %a.task_id,
+                "chat.retry 命中正在运行的尝试，返回同一 task（并发幂等）"
+            );
+            return Ok(send_response(
+                &session_key,
+                &a.task_id,
+                client_message_id.as_deref(),
+                true,
+                Some(a.attempt),
+            ));
+        }
+        Some(a) if a.status == "running" => {
+            // 进程重启/任务被 kill 后遗留的 running 行：如实收口为失败，允许新尝试。
+            let manager = session_db();
+            let manager = manager.lock().unwrap_or_else(|e| e.into_inner());
+            let now = chrono::Utc::now().to_rfc3339();
+            let _ = manager.finish_turn_attempt(
+                &a.task_id,
+                "failed",
+                Some("STALE_RUNNING"),
+                Some("unknown"),
+                None,
+                &now,
+            );
+            supplied_attempt
+                .map(|s| s.max(a.attempt).saturating_add(1))
+                .unwrap_or_else(|| a.attempt.saturating_add(1))
+                .max(2)
+        }
+        Some(a) => supplied_attempt
+            .map(|s| s.max(a.attempt).saturating_add(1))
+            .unwrap_or_else(|| a.attempt.saturating_add(1))
+            .max(2),
+        None => supplied_attempt
+            .map(|s| s.saturating_add(1))
+            .unwrap_or(2)
+            .max(2),
+    };
+
+    let mut retry_params = params.clone();
+    let obj = retry_params
+        .as_object_mut()
+        .ok_or_else(|| RpcError::new("INVALID_REQUEST", "chat.retry 参数必须是 JSON 对象"))?;
+    obj.insert("message".to_string(), json!(message));
+    obj.insert("sessionKey".to_string(), json!(session_key));
+    if let Some(cmid) = client_message_id {
+        obj.insert("clientMessageId".to_string(), json!(cmid));
+    }
+    obj.insert("_retryAttempt".to_string(), json!(next_attempt));
+    // 重试不是「新用户消息」：显式标记，便于日志与后续审计字段扩展。
+    obj.insert("_retry".to_string(), json!(true));
+    tracing::info!(
+        session = %session_key,
+        attempt = next_attempt,
+        client_request_id = params.get("clientRequestId").and_then(serde_json::Value::as_str).unwrap_or("-"),
+        "chat.retry：真正重新执行失败轮次"
+    );
+    send(ctx, &retry_params).await
 }
 
 /// 为会话登记运行句柄；已有**未结束**的轮次时拒绝（返回 Err 携带新句柄，由调用方中止）。
@@ -836,10 +1174,7 @@ fn register_running_task(
     session: &str,
     handle: tokio::task::JoinHandle<()>,
 ) -> Result<(), tokio::task::JoinHandle<()>> {
-    let mut g = runtimes()
-        .tasks
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
+    let mut g = runtimes().tasks.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(existing) = g.get(session) {
         if !existing.is_finished() {
             return Err(handle);
@@ -921,7 +1256,8 @@ pub async fn abort(ctx: &GatewayContext, params: &Value) -> Result<Value, RpcErr
     // 运行态收据：被 abort 的任务不会走到 run_turn 的 turn_end 分支，
     // 少这一帧 `sessions.changed` 时列表/运行页会永远停在 running。
     if had_running_task || cancelled_runs > 0 {
-        ctx.bus.publish(Envelope::sessions_changed(session_key, "idle", "turn_end"));
+        ctx.bus
+            .publish(Envelope::sessions_changed(session_key, "idle", "turn_end"));
     }
     // B3 行为捕获：中止观察（observation）
     crate::memory::behavior::record_behavior(session_key, "aborted", "chat.abort");
@@ -1134,10 +1470,8 @@ fn memory_stack() -> Option<Arc<Mutex<HierarchicalMemory>>> {
             else {
                 return None;
             };
-            let mut short_term =
-                ShortTermMemory::new(&data_dir.join("marguerite_short_term.db")).with_max_sessions(
-                    crate::memory::short_term::max_sessions_from_config(),
-                );
+            let mut short_term = ShortTermMemory::new(&data_dir.join("marguerite_short_term.db"))
+                .with_max_sessions(crate::memory::short_term::max_sessions_from_config());
             if short_term.init().is_err() {
                 return None;
             }
@@ -1178,6 +1512,18 @@ fn remember_if_auto_capture(text: &str, session: &str, enabled: bool) -> bool {
     crate::memory::inject::remember(text, session)
 }
 
+/// 会话的 bot 归属：显式登记优先，其次按 `agent:<id>:` 键推导（只读，不写库）。
+///
+/// 两者都没有 = 无 bot 的旧会话：记忆按 Legacy 作用域处理，检索结果与迁移前一致。
+fn session_owner(session: &str) -> Option<String> {
+    let stored = session_db()
+        .lock()
+        .ok()
+        .and_then(|m| m.agent_id_of(session).ok())
+        .flatten();
+    crate::bot::session_agent_id(session, stored.as_deref())
+}
+
 /// 沉淀本会话上下文到三层记忆（best-effort，任何失败仅记录日志）。
 ///
 /// 感知层累积当前对话消息 → 长期语义提升 + 短期 FTS 同步 → 清空感知防重复。
@@ -1185,6 +1531,8 @@ fn consolidate_runtime_memory(session: &str) {
     let Some(stack) = memory_stack() else {
         return;
     };
+    // 归属在进入写入前解析一次（后续长期/短期两路共用，避免重复读库）。
+    let owner = session_owner(session);
     let mut guard = match stack.lock() {
         Ok(g) => g,
         Err(e) => e.into_inner(),
@@ -1196,6 +1544,33 @@ fn consolidate_runtime_memory(session: &str) {
         .cloned()
         .collect();
     if all.is_empty() {
+        return;
+    }
+    // 后台活动独立记账：记忆沉淀是「看起来没在回答」的工作，不能算进用户回合。
+    // 超出后台自己的配额时**推迟**本次沉淀，而不是偷偷从回合预算里扣。
+    let background_tokens: u64 = all
+        .iter()
+        .map(|message| match message {
+            crate::types::Message::User { content, .. }
+            | crate::types::Message::Assistant { content, .. }
+            | crate::types::Message::System { content, .. } => {
+                crate::context::session::estimate_tokens(content)
+            }
+            crate::types::Message::Tool { output, .. } => {
+                crate::context::session::estimate_tokens(output)
+            }
+        })
+        .sum();
+    if !crate::agent::energy_budget::record_background(
+        session,
+        "memory_consolidation",
+        background_tokens,
+    ) {
+        tracing::info!(
+            session = %session,
+            tokens = background_tokens,
+            "后台记忆沉淀超出独立配额，已推迟到下一回合（不计入用户回合成本）"
+        );
         return;
     }
     let summary = all
@@ -1213,17 +1588,32 @@ fn consolidate_runtime_memory(session: &str) {
     for m in &all {
         let _ = scratch.add_message(m.clone());
     }
-    if let Err(e) = guard.long_term.consolidate(&scratch) {
+    if let Err(e) = guard
+        .long_term
+        .consolidate_in_scope(&scratch, owner.as_deref())
+    {
         tracing::warn!(err = %e, session = %session, "长期记忆沉淀失败");
     }
-    if let Err(e) = guard.short_term.store_session(session, &summary, &all) {
+    if let Err(e) = guard.short_term.store_session_scoped(
+        session,
+        &summary,
+        &all,
+        owner.as_deref(),
+    ) {
         tracing::warn!(err = %e, session = %session, "短期记忆同步失败");
     }
     let _ = guard.sensory.clear();
 }
 
 /// 跨项目记忆自动注入：检索本机各项目记忆，产出系统提示片段（无命中/无记忆库返回空串）。
-fn cross_project_hint(text: &str, session: &str) -> String {
+///
+/// **楼层开关在这里是硬闸门**：此前这条路径直接调召回，不看 `memory.layers.cross_project`，
+/// 于是用户在设置里关掉跨项目层后，计划路径与 M2 新组装路径仍会检索并把它写进 prompt
+/// —— 典型的"界面能关、实际不生效"。关闭时必须返回空串，且**不发起检索**。
+fn cross_project_hint(text: &str, session: &str, layers: &ResolvedLayers) -> String {
+    if !layers.cross_project {
+        return String::new();
+    }
     crate::memory::cross_project::cross_project_recall_hint(text, 4, session)
 }
 
@@ -1276,7 +1666,13 @@ fn agent_persona_section(session: &str, model: &str, cwd: &str) -> String {
 /// `agent_personality_hint`：后者还含用户画像段（任何会话都可能非空），
 /// 拿它当判据会在有画像缓存时把 viky 对**所有**会话静默关掉（默认人格失效）。
 /// 非智能体会话（CLI/TUI 直连等）行为不变。
-fn merged_turn_hint(text: &str, session: &str, model: &str, cwd: &str) -> String {
+fn merged_turn_hint(
+    text: &str,
+    session: &str,
+    model: &str,
+    cwd: &str,
+    layers: &ResolvedLayers,
+) -> String {
     // 【2026-10-29 · D9 第一步：先能归因，再谈优化】
     //
     // 真机审计实测首 token **11–14s**，但没人知道这十几秒里「本机准备」占多少、
@@ -1287,7 +1683,7 @@ fn merged_turn_hint(text: &str, session: &str, model: &str, cwd: &str) -> String
     // debug 档则每次都记，排障时开 `RUST_LOG=debug` 即可拿到全量。
     // 这条日志是 D9 判断"该不该并行化召回"的唯一依据 —— 没有它就不要动编排。
     let t0 = std::time::Instant::now();
-    let cp = cross_project_hint(text, session);
+    let cp = cross_project_hint(text, session, layers);
     let t_recall = t0.elapsed();
 
     let t1 = std::time::Instant::now();
@@ -1360,8 +1756,12 @@ fn join_hint(base: String, extra: &str) -> String {
 ///   放在 persona 之后、用户消息之前，属于易变半区）。
 /// - 没有 dispatch（旧客户端 / 纯 CLI）→ 返回空串，行为完全不变。
 fn dispatch_brief_hint(dispatch: Option<&Value>) -> String {
-    let Some(v) = dispatch else { return String::new() };
-    let Some(obj) = v.as_object() else { return String::new() };
+    let Some(v) = dispatch else {
+        return String::new();
+    };
+    let Some(obj) = v.as_object() else {
+        return String::new();
+    };
     let text_of = |key: &str| -> Option<String> {
         obj.get(key)
             .and_then(Value::as_str)
@@ -1575,8 +1975,7 @@ fn trim_memory_layers(
 }
 
 fn last_inject_slot() -> &'static std::sync::Mutex<Option<Value>> {
-    static SLOT: std::sync::OnceLock<std::sync::Mutex<Option<Value>>> =
-        std::sync::OnceLock::new();
+    static SLOT: std::sync::OnceLock<std::sync::Mutex<Option<Value>>> = std::sync::OnceLock::new();
     SLOT.get_or_init(|| std::sync::Mutex::new(None))
 }
 
@@ -1609,7 +2008,16 @@ pub(crate) fn inject_last_snapshot() -> Value {
 /// 直接阻塞 tokio worker（与「禁止同步 TcpStream 阻塞 worker」同类的坑）；
 /// 现在整体挪到阻塞池，内部再以 `thread::scope` 四路并行，结果按固定顺序拼装
 /// 保证前缀内容确定（稳定前缀 = KV-cache 键的一部分，顺序必须确定）。
-async fn memory_stable_prefix(text: &str, session: &str) -> Option<Message> {
+/// 已持有楼层快照时的入口：同一回合内让「检索」与「提示组装」共用**同一份**开关快照。
+///
+/// 为什么需要显式传入：`Config::set_config_dir_override` 是 thread_local，而召回跑在
+/// `spawn_blocking` 上；在闭包里再读会读不到测试的目录覆盖（实测开关恒 false，
+/// 功能"永远不生效"）。所以在**进入阻塞闭包之前**解析一次，按值搬进去。
+async fn memory_stable_prefix_with_layers(
+    text: &str,
+    session: &str,
+    layers: ResolvedLayers,
+) -> Option<Message> {
     let text = text.to_string();
     let session = session.to_string();
     // ⚠️ 开关必须在**进入 spawn_blocking 之前**读：`Config::set_config_dir_override` 是
@@ -1619,14 +2027,29 @@ async fn memory_stable_prefix(text: &str, session: &str) -> Option<Message> {
     //
     // 记忆楼层（2026-10-23）：8 个楼层的生效值在这里一次性解析。关掉的层
     // **连检索都不发起** —— 查了不用既浪费 IO，又会在日志里留下"假命中"。
-    let layers = crate::memory::layers::ResolvedLayers::load();
     let tiered_on = layers.tiered;
     // 自动捕获总开关同样在进入 blocking 闭包前读取（thread_local 配置覆盖只在当前线程可见）。
     // 关闭时 tiered 只召回、不 remember —— 召回是读，自动写入才是被禁的那一类。
     let auto_capture = auto_capture_enabled();
+    // 交接包自动接续（**只在新会话首轮**）：台账里只有当前这一条用户消息、且项目一致时，
+    // 把最近一份交接包作为稳定前缀的一部分注入。已有历史的会话不注入，避免每轮重复。
+    // 必须在进入 blocking 闭包前读：`context_entries` 取台账锁，配置读取也只在当前线程可见。
+    let handoff_block = if crate::context::handoff::new_session_inject_enabled()
+        && crate::context::session::context_entries(&session).len() <= 1
+    {
+        crate::context::handoff::latest_block_for_project(
+            resolve_session_project(&session).as_deref(),
+        )
+    } else {
+        None
+    };
     // 快照里要写会话 key，但 `session` 会被 move 进阻塞闭包：先留一份标签。
     let session_label = session.clone();
+    // bot 归属同样必须在进入 blocking 闭包前解析（读 sessions.db + thread_local 配置）。
+    let agent_owner = session_owner(&session);
     let parts = tokio::task::spawn_blocking(move || {
+        // 记忆检索作用域：NULL 旧数据共享可见；其他 bot 的行一律不可见。
+        let agent_scope = crate::bot::RecallScope::from_owner(agent_owner.as_deref());
         // ── P2·B 分层稀疏记忆（第六路，默认关闭）────────────────────────────
         // 本模块不自建会话存储，靠「本轮写入、下轮可召回」形成闭环，零磁盘副作用。
         // 开关关闭时整段跳过，前五路行为逐字节不变（零回归）。
@@ -1675,14 +2098,16 @@ async fn memory_stable_prefix(text: &str, session: &str) -> Option<Message> {
                         Err(e) => e.into_inner(),
                     };
                     if lt_on {
-                        if let Ok(hits) = guard.long_term.search(text_ref, 4) {
+                        if let Ok(hits) = guard.long_term.search_scoped(text_ref, 4, agent_scope) {
                             for h in hits {
                                 parts.push(format!("[长期记忆] {}", h.content));
                             }
                         }
                     }
                     if st_on {
-                        if let Ok(summaries) = guard.short_term.search(text_ref, 4) {
+                        if let Ok(summaries) =
+                            guard.short_term.search_scoped(text_ref, 4, agent_scope)
+                        {
                             for s in summaries {
                                 parts.push(format!("[短期记忆·{}] {}", s.session_id, s.summary));
                             }
@@ -1727,7 +2152,7 @@ async fn memory_stable_prefix(text: &str, session: &str) -> Option<Message> {
                 if let Ok(exps) = ledger
                     .lock()
                     .unwrap_or_else(|e| e.into_inner())
-                    .search(text_ref, 3)
+                    .search_scoped(text_ref, 3, agent_scope)
                 {
                     for e in exps {
                         let body: String = e.body.chars().take(200).collect();
@@ -1799,12 +2224,17 @@ async fn memory_stable_prefix(text: &str, session: &str) -> Option<Message> {
         "at_ms": crate::cache::now_ms(),
     }));
 
-    if kept.is_empty() {
+    if kept.is_empty() && handoff_block.is_none() {
         return None;
     }
+    let mut blocks: Vec<String> = Vec::new();
+    if let Some(h) = handoff_block {
+        blocks.push(h);
+    }
+    blocks.extend(kept);
     Some(Message::System {
         // 边界声明 + 内容：不加声明时召回片段会被当成当前任务的一部分。
-        content: format!("{}\n{}", MEMORY_INJECT_PREAMBLE, kept.join("\n\n")),
+        content: format!("{}\n{}", MEMORY_INJECT_PREAMBLE, blocks.join("\n\n")),
         timestamp: chrono::Utc::now(),
     })
 }
@@ -2144,7 +2574,8 @@ fn write_project_progress(session: &str, reply: &str, turn_started_at: i64) {
     if let Err(e) = crate::context::project_docs::ensure_memory_skeleton(&roots) {
         tracing::warn!(err = %e, session = %session, "项目记忆骨架创建失败（不影响回合结果）");
     }
-    if let Err(e) = crate::context::project_docs::append_progress(&roots, session, agent, &summary) {
+    if let Err(e) = crate::context::project_docs::append_progress(&roots, session, agent, &summary)
+    {
         tracing::warn!(err = %e, session = %session, "项目进度文档写回失败（不影响回合结果）");
     }
 }
@@ -2163,6 +2594,12 @@ fn session_db() -> &'static Mutex<crate::persistence::session::SessionManager> {
     })
 }
 
+/// 已落盘的用户消息数（稳定回合序号；DB 不可用时返回 `None`，调用方降级）。
+fn user_turn_count(session: &str) -> Option<usize> {
+    let manager = session_db().lock().unwrap_or_else(|e| e.into_inner());
+    manager.user_message_count(session).ok()
+}
+
 /// 记录一轮对话：台账（模型上下文）+ **逐条追加**进 sessions.db（用户可见历史）。
 ///
 /// R70 之前只有台账，收尾时把台账**整段重写**进 DB ——
@@ -2172,9 +2609,44 @@ fn session_db() -> &'static Mutex<crate::persistence::session::SessionManager> {
 ///
 /// 时间戳取台账最后一条的 `at_ms`，保证 DB 与台账逐字对齐（误差 ≤ 一次调用的间隔）。
 pub(crate) fn record_turn_persisted(session: &str, role: &str, text: &str) {
+    let _ = record_turn_persisted_with_client_id(session, role, text, None);
+}
+
+/// 与 [`record_turn_persisted`] 相同，但用户消息可携带**客户端消息 id**。
+///
+/// 返回 `false` 表示同 `(session, client_message_id)` 已落盘过，本次被幂等跳过
+/// （既不重复写 DB，也不重复记进模型上下文台账）。这是「同一请求重放不产生第二条」
+/// 的结构性保证：丢响应重试 / 网关重启后重放都命不中第二行。
+pub(crate) fn record_turn_persisted_with_client_id(
+    session: &str,
+    role: &str,
+    text: &str,
+    client_message_id: Option<&str>,
+) -> bool {
+    let client_message_id = client_message_id.map(str::trim).filter(|s| !s.is_empty());
+    // 幂等预检在拿台账锁之前完成（锁顺序：sessions.db → context ledger，
+    // 与其它路径相反的顺序才是死锁风险）。
+    if let Some(cmid) = client_message_id {
+        let manager = session_db();
+        let manager = manager.lock().unwrap_or_else(|e| e.into_inner());
+        match manager.has_client_message(session, cmid) {
+            Ok(true) => {
+                tracing::info!(
+                    session = %session,
+                    client_message_id = %cmid,
+                    "同一 client_message_id 已落盘，跳过重复的用户消息（发送侧幂等）"
+                );
+                return false;
+            }
+            Ok(false) => {}
+            Err(e) => {
+                tracing::warn!(err = %e, session = %session, "幂等预检失败，继续按首次写入处理");
+            }
+        }
+    }
     crate::context::session::record_turn(session, role, text);
-    let ts_ms = crate::context::session::last_entry_at_ms(session)
-        .unwrap_or_else(crate::cache::now_ms);
+    let ts_ms =
+        crate::context::session::last_entry_at_ms(session).unwrap_or_else(crate::cache::now_ms);
     let ts = chrono::DateTime::<chrono::Utc>::from_timestamp_millis(ts_ms as i64)
         .unwrap_or_else(chrono::Utc::now)
         .to_rfc3339();
@@ -2192,16 +2664,39 @@ pub(crate) fn record_turn_persisted(session: &str, role: &str, text: &str) {
     };
     let manager = session_db();
     let manager = manager.lock().unwrap_or_else(|e| e.into_inner());
-    if let Err(e) = manager.append_message_with(
+    match manager.append_message_with_client_id(
         session,
         role,
         text,
         &ts,
         seed.as_deref(),
         thinking.as_deref(),
+        client_message_id,
     ) {
-        tracing::warn!(err = %e, session = %session, "会话消息追加落盘失败（忽略，不影响本轮）");
+        Ok(inserted) => inserted,
+        Err(e) => {
+            tracing::warn!(err = %e, session = %session, "会话消息追加落盘失败（忽略，不影响本轮）");
+            false
+        }
     }
+}
+
+/// 该会话最后一条落盘消息是否就是这句**未被回答**的用户消息（重试去重判据）。
+pub(crate) fn last_message_is_unanswered_user(session: &str, text: &str) -> bool {
+    let manager = session_db();
+    let manager = manager.lock().unwrap_or_else(|e| e.into_inner());
+    manager
+        .last_message_is_unanswered_user(session, text)
+        .unwrap_or(false)
+}
+
+/// 会话最近一次回合尝试（用于 attempt 序号与「是否已有尝试在跑」判定）。
+pub(crate) fn latest_turn_attempt(
+    session: &str,
+) -> Option<crate::persistence::session::TurnAttempt> {
+    let manager = session_db();
+    let manager = manager.lock().unwrap_or_else(|e| e.into_inner());
+    manager.latest_turn_attempt(session).ok().flatten()
 }
 
 /// 单轮思考缓冲已下沉到 persistence 层：非流式主路径（`agent::runtime`）不发
@@ -2265,15 +2760,12 @@ pub(crate) fn record_tool_persisted(session: &str, payload: &Value) {
         .or_else(|| payload.get("elapsedMs"))
         .and_then(Value::as_u64);
     // 成功/失败信号：编排直发 `ok`，引擎侧发 `is_error`；两者都没有则留 NULL（未知）。
-    let ok = payload
-        .get("ok")
-        .and_then(Value::as_bool)
-        .or_else(|| {
-            payload
-                .get("is_error")
-                .and_then(Value::as_bool)
-                .map(|is_err| !is_err)
-        });
+    let ok = payload.get("ok").and_then(Value::as_bool).or_else(|| {
+        payload
+            .get("is_error")
+            .and_then(Value::as_bool)
+            .map(|is_err| !is_err)
+    });
     // 落盘走进程级共用入口（按 call_id 幂等，与计划路径共用同一张表）。
     crate::persistence::session::append_tool_activity(
         session,
@@ -2383,7 +2875,11 @@ fn tool_call_context_text(payload: &Value) -> Option<String> {
     }
     let args = payload.get("args")?;
     let joined = match args.as_array() {
-        Some(a) => a.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(","),
+        Some(a) => a
+            .iter()
+            .filter_map(Value::as_str)
+            .collect::<Vec<_>>()
+            .join(","),
         None => args.to_string(),
     };
     if joined.trim().is_empty() {
@@ -2476,6 +2972,224 @@ struct TurnOptions {
     dispatch: Option<Value>,
 }
 
+// ── M2：五段提示契约接线（flag 关闭时逐字节走 legacy）─────────────────────
+//
+// 【静态前缀边界（后续缓存计量 / 拉长前缀改造必读）】
+// - 固定静态内容：下面四个常量（Role / Constraints / OutputContract / Acceptance）。
+//   它们必须逐字节稳定，**不得**拼时间戳、会话 ID、随机数或任何逐轮变化内容。
+// - 会话级固定开销（也在 history 之前，同属可缓存前缀，但**不计入** stable_tokens）：
+//   `mode_prompt_section()` 与 `agent/runtime.rs::build_model_messages` 里的
+//   thinking hint / workspace / rules / capability brief / UNTRUSTED_NOTICE / tool guide。
+//   这些由 runtime 负责，不在本文件；改前缀长度时要连它们一起算。
+// - 动态尾部：`push_prompt_slice(...)` 的切片（memory / project_docs / dispatch /
+//   persona / ...）与用户输入。它们只进 `volatile_tail` / `Message::User`，
+//   **绝不能**回到稳定前缀。
+// - token 口径：`stable_tokens` 是 `estimate_tokens` 的结构估算（CJK 1.6/字），
+//   不是 provider 真实 token；真实值只在 `TokenUsage.prompt_tokens` /
+//   `cache_read_input_tokens` 里。报告里两种口径必须分开标注。
+// - 实测（2026-11-03，deepseek-flash）：四段静态前缀真实 122 token（估算 284），
+//   整请求 216 token 时命中 0；provider 按 128-token 块缓存。拉长前缀时不要
+//   拿 284 当真实 token，也不要为凑长度塞无意义文本。
+
+/// 五段契约的静态段。它们是**会话级常量**，不得拼接任何逐轮变化内容。
+pub(crate) const PROMPT_CONTRACT_ROLE: &str =
+    "你是 Marguerite 的执行智能体：先规划、再执行、用证据交付。";
+pub(crate) const PROMPT_CONTRACT_CONSTRAINTS: &str =
+    "不得伪造执行结果；遇到策略拒绝只能改写合规子任务、请用户澄清或如实上报；不得自行放宽验收条件；工具不可用时必须说明，不得臆测。";
+pub(crate) const PROMPT_CONTRACT_OUTPUT: &str =
+    "先给结论，再列改动与证据；关键结论必须附命令输出或文件位置；未核验项必须标 unverified。";
+pub(crate) const PROMPT_CONTRACT_ACCEPTANCE: &str =
+    "每条验收点必须有证据；命令输出带退出码；测试结果带通过数与失败数。";
+/// 只约束**提示前缀切片**的预算；完整上下文预算仍由 context 模块负责。
+const PROMPT_CONTRACT_TOKEN_BUDGET: u64 = 4096;
+
+// ── 动态尾部预算（按会话类型，0/缺省 = 不限）─────────────────────────────
+//
+// 实测口径（2026-11-03 deepseek-flash，128-token 块 + 31 token 模板开销）：
+//   整请求命中率 ≈ S_cached / (31 + S + T)，S_cached 约为 S 的整块部分。
+//   目标 90% 的配比（S=稳定前缀真实 token，T=动态尾部真实 token）：
+//     S ≈ 1280 → T ≤ ~115
+//     S ≈ 1400 → T ≤ ~130
+//     S ≈ 3600 → T ≤ ~370
+//   S < 256 → 命中 0（连一个可缓存块都不够）。
+// 因此默认 0（不限）保持旧行为；要冲 90% 必须同时看 S 和 T，不能只拉长 S。
+const TAIL_MAX_ENV: &str = "MARGUERITE_PROMPT_CONTRACT_TAIL_MAX_TOKENS";
+const TAIL_MAX_PLAN_ENV: &str = "MARGUERITE_PROMPT_CONTRACT_TAIL_MAX_TOKENS_PLAN";
+const TAIL_MAX_BLOOM_ENV: &str = "MARGUERITE_PROMPT_CONTRACT_TAIL_MAX_TOKENS_BLOOM";
+const TAIL_MAX_SINGLE_ENV: &str = "MARGUERITE_PROMPT_CONTRACT_TAIL_MAX_TOKENS_SINGLE";
+
+/// 读取尾部预算：会话类型专属值优先，其次全局值；0/缺省 = 不限。
+/// 只约束动态切片（`volatile_tail`），稳定四段不受影响。
+fn prompt_tail_budget(kind: &str) -> Option<u64> {
+    let specific = match kind {
+        "plan" => TAIL_MAX_PLAN_ENV,
+        "bloom" => TAIL_MAX_BLOOM_ENV,
+        _ => TAIL_MAX_SINGLE_ENV,
+    };
+    for name in [specific, TAIL_MAX_ENV] {
+        if let Ok(raw) = std::env::var(name) {
+            if let Ok(value) = raw.trim().parse::<u64>() {
+                // 显式 0 = 不限；正数 = 上限。
+                return (value > 0).then_some(value);
+            }
+        }
+    }
+    None
+}
+
+/// M2 开关的真实读取点（`scripts/setting-readpoints.json` 的 wired 证据）。
+fn prompt_contract_enabled() -> bool {
+    std::env::var("MARGUERITE_FEATURE_PROMPT_CONTRACT")
+        .map(|v| matches!(v.trim(), "1") || v.trim().eq_ignore_ascii_case("true"))
+        .unwrap_or(false)
+}
+
+fn prompt_system_message(content: &str) -> Message {
+    Message::System {
+        content: content.to_string(),
+        timestamp: chrono::Utc::now(),
+    }
+}
+
+fn message_content(message: &Option<Message>) -> Option<&str> {
+    message.as_ref().map(|m| match m {
+        Message::System { content, .. } => content.as_str(),
+        Message::User { content, .. } | Message::Assistant { content, .. } => content.as_str(),
+        Message::Tool { output, .. } => output.as_str(),
+    })
+}
+
+fn push_prompt_slice(
+    slices: &mut Vec<crate::model::prompt_contract::ContextSlice>,
+    id: &str,
+    source: crate::model::prompt_contract::SliceSource,
+    priority: crate::model::prompt_contract::SlicePriority,
+    content: &str,
+) {
+    if !content.trim().is_empty() {
+        slices.push(crate::model::prompt_contract::ContextSlice::new(
+            id, source, priority, content,
+        ));
+    }
+}
+
+/// 用**静态五段 + 动态切片**渲染一次；user_input 留空：
+/// 真正的用户消息是引擎里的 `Message::User`，不能复制进模板。
+fn render_prompt_assembly(
+    slices: Vec<crate::model::prompt_contract::ContextSlice>,
+    tail_budget: Option<u64>,
+) -> crate::model::prompt_contract::PromptAssembly {
+    // 统一能量预算的降级档位真实作用点：预算收紧时按档位缩减切片额度
+    // （Full 100% / Lean 70% / Minimal 45%）；预算恢复后同一函数自动回到 100%。
+    let session = crate::usage::current_session().unwrap_or_default();
+    let token_budget =
+        crate::agent::energy_budget::prompt_token_budget(&session, PROMPT_CONTRACT_TOKEN_BUDGET);
+    let mut contract = crate::model::prompt_contract::PromptContract {
+        role: PROMPT_CONTRACT_ROLE.to_string(),
+        constraints: PROMPT_CONTRACT_CONSTRAINTS.to_string(),
+        output_contract: PROMPT_CONTRACT_OUTPUT.to_string(),
+        acceptance: PROMPT_CONTRACT_ACCEPTANCE.to_string(),
+        slices,
+        user_input: String::new(),
+        toggles: Default::default(),
+        token_budget,
+    };
+    if let Some(cap) = tail_budget {
+        // 尾部上限 = 只约束动态切片；稳定四段必须完整保留。
+        // 先空跑一次拿到稳定段的估算 token（与真实 render 同一套估算）。
+        let stable = crate::model::prompt_contract::PromptContract {
+            slices: Vec::new(),
+            ..contract.clone()
+        }
+        .render()
+        .report
+        .budget
+        .stable_section_tokens;
+        let capped_total = stable.saturating_add(cap);
+        contract.token_budget = if contract.token_budget == 0 {
+            capped_total
+        } else {
+            contract.token_budget.min(capped_total)
+        };
+    }
+    contract.render()
+}
+
+/// 渲染 + 四个安全阀评估；返回 `None` 表示本回合当场回退 legacy。
+///
+/// `kind` 决定读取哪一档尾部预算（`plan` / `bloom` / `single`）。
+fn run_prompt_experiment(
+    session: &str,
+    slices: Vec<crate::model::prompt_contract::ContextSlice>,
+    kind: &str,
+) -> Option<crate::model::prompt_contract::PromptAssembly> {
+    let started = std::time::Instant::now();
+    let mut assembly = render_prompt_assembly(slices, prompt_tail_budget(kind));
+    // 用户输入不复制进模板：它由引擎作为 `Message::User` 留在消息末尾。
+    // 这条结构性动作必须显式记入 `prefix_operations`（库内 render 只记切片搬移）。
+    if !assembly
+        .report
+        .prefix_operations
+        .contains(&crate::model::prompt_contract::PrefixOperation::UserInputMovedToTail)
+    {
+        assembly
+            .report
+            .prefix_operations
+            .push(crate::model::prompt_contract::PrefixOperation::UserInputMovedToTail);
+    }
+    let elapsed_ms = started.elapsed().as_millis() as u64;
+    let verdict = crate::gateway::prompt_experiment::evaluate(
+        session,
+        &assembly,
+        elapsed_ms,
+        crate::gateway::prompt_experiment::now_ms(),
+    );
+    if verdict.fallback.is_some() {
+        None
+    } else {
+        Some(assembly)
+    }
+}
+
+fn mode_prompt_section() -> String {
+    crate::mode::ModeManager::new()
+        .spec(crate::mode::runtime_mode())
+        .prompt_section
+        .clone()
+        .unwrap_or_default()
+}
+
+/// 统一注入形状：静态段 / 动态提示 / 动态前缀（保存内容而非 Message，便于比较）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct PromptInjection {
+    static_section: Option<String>,
+    dynamic_hint: String,
+    stable_prefix: Option<String>,
+    used_new: bool,
+}
+
+/// flag 关闭或安全阀回退时**原样**返回 legacy；只有真正走新组装才替换。
+fn select_prompt_injection(
+    flag_on: bool,
+    assembly: Option<&crate::model::prompt_contract::PromptAssembly>,
+    legacy: PromptInjection,
+) -> PromptInjection {
+    if !flag_on {
+        return legacy;
+    }
+    match assembly {
+        Some(assembly) => PromptInjection {
+            static_section: (!assembly.stable_prefix.is_empty())
+                .then(|| assembly.stable_prefix.clone()),
+            dynamic_hint: String::new(),
+            stable_prefix: (!assembly.volatile_tail.is_empty())
+                .then(|| assembly.volatile_tail.clone()),
+            used_new: true,
+        },
+        None => legacy,
+    }
+}
+
 /// 运行一轮：引擎在私总线上执行，事件经桥回流网关总线
 ///
 /// 桥只订阅 `{session}.*`（子代理按 agent_id 分 session，天然隔离），
@@ -2493,8 +3207,85 @@ async fn run_turn(
     //（真机实测：chat.send 带 effort=deep，实际发出仍是 off）。
     let effort = options.effort_override;
     crate::model::thinking::TURN_EFFORT
-        .scope(effort, run_turn_inner(config, text, session, task_id, bus, options))
+        .scope(
+            effort,
+            run_turn_inner(config, text, session, task_id, bus, options),
+        )
         .await
+}
+
+/// 回合级真实 provider 用量采集：`Drop` 时读取 `usage_events` 台账增量，
+/// 写入 `prompt.contract.report`（与结构估算分开存）。
+///
+/// 只统计**本会话**的台账增量；子体/其它会话的用量不计入，报告里用
+/// `provider_events` 标注调用次数。provider 未返回缓存字段时
+/// `cache_hit_tokens` / `cache_miss_tokens` 保持 `None`，不伪造 0%。
+struct TurnUsageGuard {
+    session: String,
+    model: String,
+    before: crate::usage::SessionUsage,
+    cache_events_before: u64,
+    seq_before: Option<u64>,
+}
+
+impl TurnUsageGuard {
+    fn start(session: &str, model: &str) -> Self {
+        Self {
+            session: session.to_string(),
+            model: model.to_string(),
+            before: crate::usage::session_usage(session).unwrap_or_default(),
+            cache_events_before: crate::usage::cache_reported_event_count(),
+            seq_before: crate::gateway::prompt_experiment::last_seq(session),
+        }
+    }
+}
+
+impl Drop for TurnUsageGuard {
+    fn drop(&mut self) {
+        let Some(after) = crate::usage::session_usage(&self.session) else {
+            return;
+        };
+        let events = after.events.saturating_sub(self.before.events);
+        if events == 0 {
+            return;
+        }
+        let prompt_tokens = after
+            .prompt_tokens
+            .saturating_sub(self.before.prompt_tokens);
+        let completion_tokens = after
+            .completion_tokens
+            .saturating_sub(self.before.completion_tokens);
+        let total_tokens = after.total_tokens.saturating_sub(self.before.total_tokens);
+        let cache_read_tokens = after
+            .cache_read_tokens
+            .saturating_sub(self.before.cache_read_tokens);
+        // 只有本回合有 provider **真的返回**缓存字段时才写 hit/miss；否则保持 null。
+        let cache_fields_reported =
+            crate::usage::cache_reported_event_count() > self.cache_events_before;
+        let seq_after = crate::gateway::prompt_experiment::last_seq(&self.session);
+        let assembly_seq = if seq_after != self.seq_before {
+            seq_after
+        } else {
+            None
+        };
+        crate::gateway::prompt_experiment::note_turn_usage(
+            &self.session,
+            crate::gateway::prompt_experiment::ProviderUsageRecord {
+                source: "provider".to_string(),
+                at_ms: crate::gateway::prompt_experiment::now_ms(),
+                assembly_seq,
+                model: self.model.clone(),
+                prompt_tokens,
+                completion_tokens,
+                total_tokens,
+                cache_hit_tokens: cache_fields_reported.then_some(cache_read_tokens),
+                cache_miss_tokens: cache_fields_reported
+                    .then(|| prompt_tokens.saturating_sub(cache_read_tokens)),
+                cache_fields_reported,
+                provider_events: events,
+            },
+        );
+    }
 }
 
 async fn run_turn_inner(
@@ -2505,7 +3296,11 @@ async fn run_turn_inner(
     bus: Arc<EventBus>,
     options: TurnOptions,
 ) -> anyhow::Result<crate::orchestration::OrchestrationOutcome> {
-    let TurnOptions { thinking_override, effort_override, dispatch } = options;
+    let TurnOptions {
+        thinking_override,
+        effort_override,
+        dispatch,
+    } = options;
     // 本轮起点：项目进度写回用它过滤「本轮」文件改动，避免把上一轮的改动算进来。
     let turn_started_at = chrono::Utc::now().timestamp();
     // 生效模型：把用户经 `model use` / 控制台 `llmProfile.activate` 的选择
@@ -2513,6 +3308,8 @@ async fn run_turn_inner(
     // 于是切换模型后本回合仍走旧 provider/model（「切了没生效」）。
     // `models.json` 不存在时原样返回（未选过档案的机器行为完全不变）。
     let config = crate::model::selector::apply_effective_model(&config);
+    // 真实用量口径：回合结束后用台账增量写 `prompt.contract.report`；结构估算另存。
+    let _usage_guard = TurnUsageGuard::start(&session, &config.model.model_name);
     // 上下文预算跟随生效模型的真实窗口：固定 128K 会让 1M 窗口的模型在 ~109K
     // 就被有损压缩（长任务越聊越差），小窗口模型又压得太晚（撞 provider 400）。
     if let Ok(selector) = crate::model::selector::ModelSelector::load() {
@@ -2588,7 +3385,11 @@ async fn run_turn_inner(
                 record_tool_persisted(&gw_session, &env.payload);
             }
             let routed = with_identity(env, &gw_session, &gw_task);
-            tracing::debug!("BRIDGE-PUBLISH {:?} route={}", routed.r#type, routed.route_key());
+            tracing::debug!(
+                "BRIDGE-PUBLISH {:?} route={}",
+                routed.r#type,
+                routed.route_key()
+            );
             gw_bus.publish(routed);
         }
     });
@@ -2620,16 +3421,70 @@ async fn run_turn_inner(
     // 强制项目记忆 / 进度：本轮开始前读取主根（+ 附加根）下的两个文档。
     // 放在动态段（与调度简报同级），**不进** KV 稳定前缀；同一轮内容字节稳定。
     let project_docs_block = project_docs_hint(&session);
+    // M2：flag 在这里真实读取；关闭时 plan=Disabled，下面所有分支都不走新组装。
+    let prompt_contract_flag = prompt_contract_enabled();
+    let prompt_plan = crate::gateway::prompt_experiment::plan(
+        &session,
+        prompt_contract_flag,
+        crate::gateway::prompt_experiment::now_ms(),
+    );
     // 简单/中等任务保持原单轮路径（行为完全向后兼容）。
     if crate::plan::runner::should_auto_decompose(&config, &text) {
         tracing::info!(session = %session, "复杂任务：进入计划驱动长执行（自动拆解 + 分步执行）");
-        let plan_hint = join_hint(
-            join_hint(
-                merged_turn_hint(&text, &session, &persona_model, &persona_cwd),
-                &dispatch_hint,
-            ),
+        // 楼层快照在**当前线程**解析一次：计划路径的 legacy hint 与记忆召回必须看同一份开关。
+        let layers = ResolvedLayers::load();
+        let merged_hint = merged_turn_hint(&text, &session, &persona_model, &persona_cwd, &layers);
+        let legacy_plan_hint = join_hint(
+            join_hint(merged_hint.clone(), &dispatch_hint),
             &project_docs_block,
         );
+        let mut prefix_pin: Option<crate::context::prefix_guard::PrefixPin> = None;
+        let plan_hint = if prompt_plan.use_new() {
+            let memory_prefix =
+                memory_stable_prefix_with_layers(&text, &session, layers.clone()).await;
+            let memory = message_content(&memory_prefix);
+            prefix_pin = memory.map(crate::context::prefix_guard::PrefixPin::new);
+            let mut slices = Vec::new();
+            push_prompt_slice(
+                &mut slices,
+                "merged_hints",
+                crate::model::prompt_contract::SliceSource::Other,
+                crate::model::prompt_contract::SlicePriority::Normal,
+                &merged_hint,
+            );
+            push_prompt_slice(
+                &mut slices,
+                "dispatch",
+                crate::model::prompt_contract::SliceSource::Other,
+                crate::model::prompt_contract::SlicePriority::High,
+                &dispatch_hint,
+            );
+            push_prompt_slice(
+                &mut slices,
+                "project_docs",
+                crate::model::prompt_contract::SliceSource::FileSnippet,
+                crate::model::prompt_contract::SlicePriority::High,
+                &project_docs_block,
+            );
+            if let Some(memory) = memory {
+                push_prompt_slice(
+                    &mut slices,
+                    "memory",
+                    crate::model::prompt_contract::SliceSource::Memory,
+                    // 记忆召回承载跨轮承诺：预算放不下时宁可回退 legacy，也不静默丢弃。
+                    crate::model::prompt_contract::SlicePriority::Required,
+                    memory,
+                );
+            }
+            match run_prompt_experiment(&session, slices, "plan") {
+                Some(assembly) => {
+                    join_hint(assembly.stable_prefix.clone(), &assembly.volatile_tail)
+                }
+                None => legacy_plan_hint,
+            }
+        } else {
+            legacy_plan_hint
+        };
         let outcome = crate::plan::runner::run_autonomous(
             config.clone(),
             text.clone(),
@@ -2668,14 +3523,17 @@ async fn run_turn_inner(
         // 上下文台账：记录 assistant 回复（user 输入已在 send 接受时记账）
         record_turn_persisted(&session, "assistant", &lead_reply);
         crate::memory::behavior::record_behavior(&session, "assistant_reply", &lead_reply);
-        let needs_compact = crate::context::session::context_status(&session)
-            .get("alert")
-            .and_then(|v| v.as_str())
-            == Some("compact_required");
-        if needs_compact {
-            crate::context::session::context_compact(&session, Some(&bus));
-        }
-        emit_due_schedule_reminders(&session, &bus);
+        let boundary =
+            crate::context::session::turn_boundary(&session, Some(&bus), prefix_pin.as_ref());
+        tracing::info!(
+            session = %session,
+            action = boundary["action"].as_str().unwrap_or("none"),
+            reason = boundary["reason"].as_str().unwrap_or(""),
+            prefix_unchanged = boundary["prefix_unchanged"].as_bool().unwrap_or(true),
+            "回合边界：交接优先"
+        );
+        // 定时提醒由独立调度器（`schedule::runner`）统一触发，回合末不再扫提醒：
+        // 触发不能以「用户发了消息」为前提（没有对话时提醒也必须到点出现）。
         emit_projection_snapshot(&session, &bus);
         persist_gateway_cache();
         persist_session(&session);
@@ -2737,25 +3595,110 @@ async fn run_turn_inner(
         orch.set_message_source("user");
         // Track A：路由决策（思考预算 + prompt 策略）注入 lead 运行时
         orch.set_route_decision(route_decision.clone());
-        // 调度简报（用户选的模式/智能体/蜂群/团队/能力）：Bloom / 全谱入口走编排器，
-        // 不吃下面单轮路径的 `persona_and_wish_hint`，必须单独挂在 mode_section 上 ——
-        // 否则「先出调度计划再执行」在标准·执行（Bloom）档位下完全不生效。
-        // 项目记忆 / 进度同样挂在这里：Bloom 入口不吃单轮路径的 persona hint，
-        // 不显式注入就完全看不到「已完成的进度与约定」。
-        let bloom_section = join_hint(dispatch_hint.clone(), &project_docs_block);
-        if !bloom_section.is_empty() {
-            orch.set_mode_section(Some(bloom_section));
+        // 调度简报 / 项目记忆：legacy 挂 mode_section；新组装把它们作为动态切片放尾部。
+        // 楼层快照在本线程解析一次：记忆召回与跨项目切片必须看同一份开关。
+        let layers = ResolvedLayers::load();
+        let memory_prefix = memory_stable_prefix_with_layers(&text, &session, layers.clone()).await;
+        let memory_text = message_content(&memory_prefix);
+        let prefix_pin = memory_text.map(crate::context::prefix_guard::PrefixPin::new);
+        // 先算 persona（与旧路径同序），再用 deferred 决定是否注入/切片。
+        let persona = agent_personality_hint(&session, &persona_model, &persona_cwd);
+        let persona_allowed = session_anchor.deferred_allows("agent-instructions");
+        let legacy_persona = if persona_allowed {
+            persona.clone()
+        } else {
+            String::new()
+        };
+        let legacy_bloom_section = join_hint(dispatch_hint.clone(), &project_docs_block);
+        let legacy = PromptInjection {
+            static_section: (!legacy_bloom_section.is_empty()).then_some(legacy_bloom_section),
+            dynamic_hint: legacy_persona,
+            stable_prefix: memory_text.map(str::to_string),
+            used_new: false,
+        };
+        let experiment_assembly = if prompt_plan.use_new() {
+            let mut slices = Vec::new();
+            if persona_allowed {
+                push_prompt_slice(
+                    &mut slices,
+                    "persona",
+                    crate::model::prompt_contract::SliceSource::Other,
+                    crate::model::prompt_contract::SlicePriority::Normal,
+                    &persona,
+                );
+            }
+            let cp = cross_project_hint(&text, &session, &layers);
+            push_prompt_slice(
+                &mut slices,
+                "cross_project",
+                crate::model::prompt_contract::SliceSource::Retrieval,
+                crate::model::prompt_contract::SlicePriority::High,
+                &cp,
+            );
+            let wish = wish_contract_hint(&text);
+            push_prompt_slice(
+                &mut slices,
+                "wish_contract",
+                crate::model::prompt_contract::SliceSource::Other,
+                crate::model::prompt_contract::SlicePriority::Normal,
+                &wish,
+            );
+            if agent_persona_section(&session, &persona_model, &persona_cwd).is_empty() {
+                let viky = viky_persona_hint();
+                push_prompt_slice(
+                    &mut slices,
+                    "viky_persona",
+                    crate::model::prompt_contract::SliceSource::Other,
+                    crate::model::prompt_contract::SlicePriority::Normal,
+                    &viky,
+                );
+            }
+            push_prompt_slice(
+                &mut slices,
+                "dispatch",
+                crate::model::prompt_contract::SliceSource::Other,
+                crate::model::prompt_contract::SlicePriority::High,
+                &dispatch_hint,
+            );
+            push_prompt_slice(
+                &mut slices,
+                "project_docs",
+                crate::model::prompt_contract::SliceSource::FileSnippet,
+                crate::model::prompt_contract::SlicePriority::High,
+                &project_docs_block,
+            );
+            if let Some(memory) = memory_text {
+                push_prompt_slice(
+                    &mut slices,
+                    "memory",
+                    crate::model::prompt_contract::SliceSource::Memory,
+                    // 记忆召回承载跨轮承诺：预算放不下时宁可回退 legacy，也不静默丢弃。
+                    crate::model::prompt_contract::SlicePriority::Required,
+                    memory,
+                );
+            }
+            run_prompt_experiment(&session, slices, "bloom")
+        } else {
+            None
+        };
+        let injection =
+            select_prompt_injection(prompt_contract_flag, experiment_assembly.as_ref(), legacy);
+        if let Some(section) = injection
+            .static_section
+            .as_deref()
+            .filter(|s| !s.is_empty())
+        {
+            orch.set_mode_section(Some(section.to_string()));
         }
-        // 跨会话记忆召回（W-6）：长期 + 短期 + 跨项目记忆合并为稳定前缀 System 消息，
-        // 落进 lead 上下文最前端 + 智能体人设（经验提示）拆分注入，避免记忆被重复塞入。
-        if let Some(prefix) = memory_stable_prefix(&text, &session).await {
+        if injection.used_new {
+            if let Some(prefix) = injection.stable_prefix.as_deref().filter(|s| !s.is_empty()) {
+                orch.set_stable_prefix(prompt_system_message(prefix));
+            }
+        } else if let Some(prefix) = memory_prefix {
             orch.set_stable_prefix(prefix);
         }
-        // 智能体人设（agent-instructions，deferred 延迟注入）：锚定期与晋升后
-        // grace 步内扣住，越过才注入（对齐梁神 deferredSources + deferredGraceSteps）
-        let persona = agent_personality_hint(&session, &persona_model, &persona_cwd);
-        if !persona.is_empty() && session_anchor.deferred_allows("agent-instructions") {
-            orch.set_experience_hint(persona);
+        if !injection.dynamic_hint.is_empty() {
+            orch.set_experience_hint(injection.dynamic_hint);
         }
         // 重启后上下文恢复：把本会话历史消息灌入 lead，避免每轮从零开始
         orch.load_history(session_history_messages(&session, &text));
@@ -2785,10 +3728,16 @@ async fn run_turn_inner(
         // 上下文台账：记录 assistant 回复并自动压缩
         record_turn_persisted(&session, "assistant", &lead_reply);
         crate::memory::behavior::record_behavior(&session, "assistant_reply", &lead_reply);
-        if crate::context::session::context_status(&session)["alert"] == "compact_required" {
-            crate::context::session::context_compact(&session, Some(&bus));
-        }
-        emit_due_schedule_reminders(&session, &bus);
+        let boundary =
+            crate::context::session::turn_boundary(&session, Some(&bus), prefix_pin.as_ref());
+        tracing::info!(
+            session = %session,
+            action = boundary["action"].as_str().unwrap_or("none"),
+            reason = boundary["reason"].as_str().unwrap_or(""),
+            prefix_unchanged = boundary["prefix_unchanged"].as_bool().unwrap_or(true),
+            "回合边界：交接优先（Bloom）"
+        );
+        // 定时提醒归独立调度器（见计划路径同处注释）。
         emit_projection_snapshot(&session, &bus);
         persist_gateway_cache();
         persist_session(&session);
@@ -2800,21 +3749,86 @@ async fn run_turn_inner(
         });
     }
 
-    let engine = RealEngine::from_config(config)
-        .with_evolution(build_evolution())
-        // 人设 + 许愿契约。R68 修：此前这里只注入人设，**漏掉了 `merged_turn_hint`**，
-        // 于是「没触发自动拆解的简单许愿」在单轮路径上拿不到六要素契约与硬约束 ——
-        // 同一句话走计划路径有契约、走单轮路径没有，正是最难查的那类不一致。
-        // 2026-10-24：调度简报（用户选的模式/智能体/蜂群/团队/能力）也在这里注入，
-        // 要求主智能体先出「调度计划」再执行。
-        .with_cross_project_hint(join_hint(
-            join_hint(
-                persona_and_wish_hint(&session, &persona_model, &persona_cwd, &text),
-                &dispatch_hint,
-            ),
+    // 人设 + 许愿契约 + 调度简报 + 项目文档：legacy 走 cross_project_hint；
+    // 新组装把它们作为动态切片放尾部。先算 legacy hint 再取记忆，保持 flag 关闭时
+    // 与既有调用的顺序/副作用完全一致。
+    let legacy_cross_hint = join_hint(
+        join_hint(
+            persona_and_wish_hint(&session, &persona_model, &persona_cwd, &text),
+            &dispatch_hint,
+        ),
+        &project_docs_block,
+    );
+    // 楼层快照：单轮路径的 legacy 提示与记忆召回必须看同一份开关。
+    let layers = ResolvedLayers::load();
+    let memory_prefix = memory_stable_prefix_with_layers(&text, &session, layers.clone()).await;
+    let memory_text = message_content(&memory_prefix);
+    let prefix_pin = memory_text.map(crate::context::prefix_guard::PrefixPin::new);
+    let legacy = PromptInjection {
+        static_section: None,
+        dynamic_hint: legacy_cross_hint,
+        stable_prefix: memory_text.map(str::to_string),
+        used_new: false,
+    };
+    let experiment_assembly = if prompt_plan.use_new() {
+        let merged = merged_turn_hint(&text, &session, &persona_model, &persona_cwd, &layers);
+        let mut slices = Vec::new();
+        push_prompt_slice(
+            &mut slices,
+            "merged_hints",
+            crate::model::prompt_contract::SliceSource::Other,
+            crate::model::prompt_contract::SlicePriority::Normal,
+            &merged,
+        );
+        push_prompt_slice(
+            &mut slices,
+            "dispatch",
+            crate::model::prompt_contract::SliceSource::Other,
+            crate::model::prompt_contract::SlicePriority::High,
+            &dispatch_hint,
+        );
+        push_prompt_slice(
+            &mut slices,
+            "project_docs",
+            crate::model::prompt_contract::SliceSource::FileSnippet,
+            crate::model::prompt_contract::SlicePriority::High,
             &project_docs_block,
-        ))
-        .with_stable_prefix(memory_stable_prefix(&text, &session).await)
+        );
+        if let Some(memory) = memory_text {
+            push_prompt_slice(
+                &mut slices,
+                "memory",
+                crate::model::prompt_contract::SliceSource::Memory,
+                // 记忆召回承载跨轮承诺：预算放不下时宁可回退 legacy，也不静默丢弃。
+                crate::model::prompt_contract::SlicePriority::Required,
+                memory,
+            );
+        }
+        run_prompt_experiment(&session, slices, "single")
+    } else {
+        None
+    };
+    let injection =
+        select_prompt_injection(prompt_contract_flag, experiment_assembly.as_ref(), legacy);
+    let mut engine = RealEngine::from_config(config).with_evolution(build_evolution());
+    if injection.used_new {
+        let combined = join_hint(
+            mode_prompt_section(),
+            injection.static_section.as_deref().unwrap_or(""),
+        );
+        if !combined.is_empty() {
+            engine = engine.with_mode_section(Some(combined));
+        }
+        engine = engine.with_cross_project_hint(String::new());
+        if let Some(prefix) = injection.stable_prefix.as_deref().filter(|s| !s.is_empty()) {
+            engine = engine.with_stable_prefix(Some(prompt_system_message(prefix)));
+        }
+    } else {
+        engine = engine
+            .with_cross_project_hint(injection.dynamic_hint)
+            .with_stable_prefix(memory_prefix);
+    }
+    let engine = engine
         .with_workspace(resolve_session_project(&session).map(std::path::PathBuf::from))
         // 多根（P2-9）：文件域工具可跨根读写检索；主根仍是首个
         .with_workspaces(Some(
@@ -2870,10 +3884,16 @@ async fn run_turn_inner(
         "assistant_reply",
         &final_outcome.lead_reply,
     );
-    if crate::context::session::context_status(&session)["alert"] == "compact_required" {
-        crate::context::session::context_compact(&session, Some(&bus));
-    }
-    emit_due_schedule_reminders(&session, &bus);
+    let boundary =
+        crate::context::session::turn_boundary(&session, Some(&bus), prefix_pin.as_ref());
+    tracing::info!(
+        session = %session,
+        action = boundary["action"].as_str().unwrap_or("none"),
+        reason = boundary["reason"].as_str().unwrap_or(""),
+        prefix_unchanged = boundary["prefix_unchanged"].as_bool().unwrap_or(true),
+        "回合边界：交接优先（单轮）"
+    );
+    // 定时提醒归独立调度器（`schedule::runner`），这里不再按回合触发。
     emit_projection_snapshot(&session, &bus);
     persist_gateway_cache();
     persist_session(&session);
@@ -3003,9 +4023,14 @@ fn done_payload(
     outcome: &crate::orchestration::OrchestrationOutcome,
     session: &str,
     task_id: &str,
+    attempt: u32,
 ) -> Value {
     let verdict = &outcome.completion_verdict;
-    let reason = if verdict.allowed { "completed" } else { "partial" };
+    let reason = if verdict.allowed {
+        "completed"
+    } else {
+        "partial"
+    };
     let blocked: Vec<String> = verdict
         .blocked_by
         .iter()
@@ -3029,6 +4054,7 @@ fn done_payload(
         "key": session,
         "task_id": task_id,
         "turn_id": task_id,
+        "attempt": attempt,
     })
 }
 
@@ -3038,6 +4064,7 @@ fn send_response(
     task_id: &str,
     client_message_id: Option<&str>,
     replayed: bool,
+    attempt: Option<u32>,
 ) -> Value {
     let mut v = json!({
         "sessionKey": session_key,
@@ -3047,6 +4074,7 @@ fn send_response(
         "message_id": task_id,
         "accepted": true,
         "replayed": replayed,
+        "attempt": attempt.unwrap_or(1),
     });
     if let Some(cmid) = client_message_id {
         v["client_message_id"] = json!(cmid);
@@ -3059,6 +4087,163 @@ fn send_response(
 mod tests {
     use super::*;
 
+    /// 测试用的"全开"楼层快照：不读盘，避免用例受本机真实配置影响。
+    fn all_on_layers() -> ResolvedLayers {
+        ResolvedLayers {
+            sensory: true,
+            short_term: true,
+            long_term: true,
+            recall: true,
+            cross_project: true,
+            behavior: true,
+            tiered: true,
+            experience: true,
+        }
+    }
+
+    fn prompt_contract_test_assembly() -> crate::model::prompt_contract::PromptAssembly {
+        let contract = crate::model::prompt_contract::PromptContract {
+            role: "role".to_string(),
+            constraints: "constraints".to_string(),
+            output_contract: "output-contract".to_string(),
+            acceptance: "acceptance".to_string(),
+            slices: vec![crate::model::prompt_contract::ContextSlice::new(
+                "memory",
+                crate::model::prompt_contract::SliceSource::Memory,
+                crate::model::prompt_contract::SlicePriority::High,
+                "memory-slice",
+            )],
+            user_input: String::new(),
+            toggles: Default::default(),
+            token_budget: 1000,
+        };
+        contract.render()
+    }
+
+    #[test]
+    fn prompt_contract_flag_off_keeps_legacy_injection_byte_identical() {
+        let legacy = PromptInjection {
+            static_section: Some("mode-section".to_string()),
+            dynamic_hint: "legacy dynamic hint".to_string(),
+            stable_prefix: Some("legacy stable prefix".to_string()),
+            used_new: false,
+        };
+        let assembly = prompt_contract_test_assembly();
+        let selected = select_prompt_injection(false, Some(&assembly), legacy.clone());
+        // 关闭态：首段、动态提示、稳定前缀逐字节等于 legacy，且不会误用 assembly。
+        assert_eq!(selected, legacy);
+        assert_eq!(
+            selected.static_section.as_deref().map(str::len),
+            legacy.static_section.as_deref().map(str::len)
+        );
+        assert_eq!(
+            selected.static_section.as_deref(),
+            legacy.static_section.as_deref()
+        );
+    }
+
+    #[test]
+    fn prompt_contract_flag_on_uses_assembly_static_prefix_and_tail() {
+        let legacy = PromptInjection {
+            static_section: Some("mode-section".to_string()),
+            dynamic_hint: "legacy dynamic hint".to_string(),
+            stable_prefix: Some("legacy stable prefix".to_string()),
+            used_new: false,
+        };
+        let assembly = prompt_contract_test_assembly();
+        let selected = select_prompt_injection(true, Some(&assembly), legacy);
+        assert!(selected.used_new);
+        assert_eq!(
+            selected.static_section.as_deref(),
+            Some(assembly.stable_prefix.as_str())
+        );
+        assert_eq!(
+            selected.stable_prefix.as_deref(),
+            Some(assembly.volatile_tail.as_str())
+        );
+        assert!(selected.dynamic_hint.is_empty(), "动态切片只走尾部");
+    }
+
+    #[test]
+    fn prompt_contract_safety_fallback_uses_legacy_injection() {
+        let legacy = PromptInjection {
+            static_section: Some("mode-section".to_string()),
+            dynamic_hint: "legacy dynamic hint".to_string(),
+            stable_prefix: Some("legacy stable prefix".to_string()),
+            used_new: false,
+        };
+        // 安全阀命中时调用方传 assembly=None：必须原样回退 legacy。
+        let selected = select_prompt_injection(true, None, legacy.clone());
+        assert_eq!(selected, legacy);
+        assert!(!selected.used_new);
+    }
+
+    #[test]
+    fn prompt_contract_tail_budget_caps_dynamic_slices() {
+        use crate::model::prompt_contract::{ContextSlice, SlicePriority, SliceSource};
+        let slices = vec![ContextSlice::new(
+            "big",
+            SliceSource::Retrieval,
+            SlicePriority::Low,
+            "这是一条很长的动态切片。".repeat(120),
+        )];
+        let uncapped = render_prompt_assembly(slices.clone(), None);
+        let capped = render_prompt_assembly(slices, Some(10));
+        assert!(
+            capped.report.budget.slice_used_tokens <= 10,
+            "尾部上限必须只约束切片，实际 {}",
+            capped.report.budget.slice_used_tokens
+        );
+        assert!(
+            capped.report.budget.token_budget < uncapped.report.budget.token_budget,
+            "设上限后有效总预算应更小"
+        );
+        assert_eq!(
+            capped.report.budget.stable_section_tokens,
+            uncapped.report.budget.stable_section_tokens,
+            "稳定四段不得被尾部上限裁剪"
+        );
+    }
+
+    #[test]
+    fn prompt_contract_structural_reuse_uses_production_static_sections() {
+        use crate::model::prompt_contract::{
+            CacheImpact, ContextSlice, SegmentScope, SlicePriority, SliceSource,
+        };
+        let a = render_prompt_assembly(vec![ContextSlice::new(
+            "retrieval-a",
+            SliceSource::Retrieval,
+            SlicePriority::High,
+            "第一轮检索：项目使用 Rust workspace。",
+        )], None);
+        let b = render_prompt_assembly(vec![ContextSlice::new(
+            "retrieval-b",
+            SliceSource::Retrieval,
+            SlicePriority::High,
+            "第二轮检索：完全不同的检索结果，稳定前缀不应变化。",
+        )], None);
+        assert_eq!(a.stable_prefix, b.stable_prefix);
+        assert_eq!(a.stable_fingerprint, b.stable_fingerprint);
+        let diff = a.diff(&b);
+        assert_eq!(
+            diff.first_divergence_scope,
+            Some(SegmentScope::Section(
+                crate::model::prompt_contract::SectionKind::ContextSlices
+            ))
+        );
+        assert_eq!(diff.lost_stable_tokens, 0);
+        assert_eq!(diff.cache_impact, CacheImpact::Positive);
+        println!(
+            "M2-STRUCT {{\"stable_tokens\":{},\"cacheable_prefix_tokens\":{},\"used_tokens\":{},\"reusable_stable_tokens\":{},\"lost_stable_tokens\":{},\"audit_verdict\":\"{}\"}}",
+            a.report.budget.stable_section_tokens,
+            a.report.budget.cacheable_prefix_tokens,
+            a.report.budget.used_tokens,
+            diff.reusable_stable_tokens,
+            diff.lost_stable_tokens,
+            diff.audit_verdict,
+        );
+    }
+
     // ── P2·B 第六路召回：开关两方向（V1/V2）────────────────────────────────
     //
     // 这两条用例是「tiered_enabled」这个开关的**契约**：
@@ -3070,7 +4255,13 @@ mod tests {
     /// **必须复用 `memory::inject::test_guard()`**：tiered 单例在两处被测试触碰
     /// （本模块 + `memory::inject`），各自 `OnceLock<Mutex>` 等于两把锁保护一个对象
     /// —— 实测混跑时会互相清库，出现"单跑绿、混跑红"。
-    fn phase_b_memory_guard() -> std::sync::MutexGuard<'static, ()> {
+    #[track_caller]
+    fn phase_b_memory_guard() -> crate::memory::inject::TestGuard {
+        crate::memory::inject::test_guard_blocking()
+    }
+
+    #[track_caller]
+    fn phase_b_memory_guard_async() -> impl std::future::Future<Output = crate::memory::inject::TestGuard> {
         crate::memory::inject::test_guard()
     }
 
@@ -3083,29 +4274,49 @@ mod tests {
         ));
         let _ = std::fs::create_dir_all(&dir);
         Config::set_config_dir_override(dir.clone());
+        crate::memory::inject::set_persistent_path_for_test(Some(
+            dir.join("memory_tiered.sqlite"),
+        ));
         let mut cfg = Config::default();
         cfg.memory.tiered_enabled = tiered_enabled;
+        // 关闭自动捕获：前缀守卫用例会两次装配同一 query；自动捕获会把第一次的 query
+        // 写进 tiered，第二次装配就多一条 `[分层记忆]`（那是记忆写入，不是压缩改写）。
+        cfg.memory.auto_capture_enabled = false;
         cfg.save().expect("写入配置");
         dir
     }
 
+    fn cleanup_memory_config(dir: &std::path::Path) {
+        crate::memory::inject::set_persistent_path_for_test(None);
+        crate::memory::inject::reset_for_test();
+        for attempt in 1..=3 {
+            match std::fs::remove_dir_all(dir) {
+                Ok(()) => return,
+                Err(error) if attempt < 3 => {
+                    eprintln!("CHAT_CLEANUP_RETRY attempt={attempt} error={error}");
+                    std::thread::sleep(std::time::Duration::from_millis(25));
+                }
+                Err(error) => {
+                    eprintln!("CHAT_CLEANUP_WARNING path={} error={error}", dir.display());
+                }
+            }
+        }
+    }
+
     #[tokio::test]
     // 这个 guard 必须跨 await 持有：它串行化的正是「注入全局记忆 → 读稳定前缀」
-    // 这段异步过程本身。clippy 的 await_holding_lock 是启发式——
-    // `std::sync::MutexGuard` 是 `!Send`，持有它的 future 无法被迁移到别的线程，
-    // 因此不存在跨线程死锁路径；而 `#[tokio::test]` 每个用例独占一个运行时，
-    // 同线程内也没有第二个任务会去抢这把锁。
-    #[allow(clippy::await_holding_lock)]
+    // 这段异步过程本身；Tokio 异步锁让等待中的其他测试让出 worker。
     async fn tiered_memory_off_keeps_prefix_byte_identical_to_baseline() {
-        let _g = phase_b_memory_guard();
+        let _g = phase_b_memory_guard_async().await;
         let dir = isolated_memory_config(false);
         crate::memory::inject::reset_for_test();
         // 先写入一条**高度相关**的记忆：若开关失效，它一定会被召回并出现在前缀里
         crate::memory::inject::remember("关闭开关时这条分层记忆绝对不允许出现在上下文里", "s1");
 
-        let prefix = memory_stable_prefix(
+        let prefix = memory_stable_prefix_with_layers(
             "关闭开关时这条分层记忆绝对不允许出现在上下文里",
             "phase-b.off",
+            ResolvedLayers::load(),
         )
         .await;
         if let Some(Message::System { content, .. }) = prefix {
@@ -3115,24 +4326,86 @@ mod tests {
             );
             assert!(!content.contains("[分层记忆]"), "{content}");
         }
-        let _ = std::fs::remove_dir_all(&dir);
+        cleanup_memory_config(&dir);
+    }
+
+    /// 守卫：压缩**不得改写稳定前缀**（前缀 SHA 前后必须逐字节一致）。
+    ///
+    /// 这不是「只断言压缩没被调用」：先装配真实稳定前缀（含分层记忆命中），
+    /// 冻结 SHA；再对同一会话执行压缩；然后用同一 query/开关重新装配并比对 SHA。
+    /// 若未来有人让压缩顺手改写记忆库/楼层/前缀，这条会红。
+    #[tokio::test]
+    async fn compaction_does_not_change_stable_prefix_sha() {
+        let _g = phase_b_memory_guard_async().await;
+        let dir = isolated_memory_config(true);
+        crate::memory::inject::reset_for_test();
+        let session = format!("prefix-guard-{}", uuid::Uuid::new_v4());
+        let memory_text = "稳定前缀守卫：发布前必须跑 verify.sh 全量门禁";
+        assert!(
+            crate::memory::inject::remember(memory_text, &session),
+            "夹具记忆必须真实写入同一个隔离后端"
+        );
+        for i in 0..30 {
+            crate::context::session::record_turn(
+                &session,
+                "user",
+                &format!("第 {i} 轮：继续检查发布流程，只回复 OK"),
+            );
+        }
+        let query = "发布前必须跑什么门禁";
+        let before = memory_stable_prefix_with_layers(query, &session, ResolvedLayers::load())
+            .await;
+        let before_text = message_content(&before).unwrap_or_default();
+        assert!(
+            before_text.contains("[分层记忆]"),
+            "夹具前提：前缀里必须真的有记忆命中: {before_text}"
+        );
+        assert!(
+            before_text.contains(memory_text),
+            "送模型的 System 前缀必须包含刚写入的那条原文: {before_text}"
+        );
+        let injected_line = before_text
+            .lines()
+            .find(|line| line.contains(memory_text))
+            .expect("分层记忆原文行必须存在");
+        let original = injected_line
+            .split("] ")
+            .nth(1)
+            .expect("来源前缀后必须是记忆原文")
+            .trim_start_matches("(弱相关) ");
+        let first40: String = original.chars().take(40).collect();
+        eprintln!("CHAT_COMPACTION_INJECTED first40={first40}");
+        let pin_before = crate::context::prefix_guard::PrefixPin::new(before_text);
+
+        crate::context::session::context_compact(&session, None);
+
+        let after = memory_stable_prefix_with_layers(query, &session, ResolvedLayers::load())
+            .await;
+        let after_text = message_content(&after).unwrap_or_default();
+        let pin_after = crate::context::prefix_guard::PrefixPin::new(after_text);
+        crate::context::prefix_guard::assert_unchanged(&pin_before, &pin_after)
+            .unwrap_or_else(|e| panic!("压缩改写了稳定前缀：{e}"));
+
+        crate::context::session::remove_session(&session);
+        cleanup_memory_config(&dir);
     }
 
     #[tokio::test]
     // 同上：串行化的是整段异步注入过程，guard 必须跨 await 持有。
-    #[allow(clippy::await_holding_lock)]
     async fn tiered_memory_on_injects_recalled_block() {
-        let _g = phase_b_memory_guard();
+        let _g = phase_b_memory_guard_async().await;
         let dir = isolated_memory_config(true);
         crate::memory::inject::reset_for_test();
-        crate::memory::inject::remember(
-            "开启开关后这条分层记忆必须能被召回并注入上下文",
-            "s1",
+        let memory_text = "开启开关后这条分层记忆必须能被召回并注入上下文";
+        assert!(
+            crate::memory::inject::remember(memory_text, "s1"),
+            "夹具记忆必须真实写入同一个隔离后端"
         );
 
-        let prefix = memory_stable_prefix(
-            "开启开关后这条分层记忆必须能被召回并注入上下文",
+        let prefix = memory_stable_prefix_with_layers(
+            memory_text,
             "phase-b.on",
+            ResolvedLayers::load(),
         )
         .await;
         let content = match prefix {
@@ -3147,7 +4420,333 @@ mod tests {
             content.contains("[分层记忆]"),
             "每条命中要带来源标记: {content}"
         );
-        let _ = std::fs::remove_dir_all(&dir);
+        assert!(
+            content.contains(memory_text),
+            "System 前缀必须包含刚写入的目标原文: {content}"
+        );
+        let injected_line = content
+            .lines()
+            .find(|line| line.contains(memory_text))
+            .expect("目标分层记忆原文行必须存在");
+        let original = injected_line
+            .split("] ")
+            .nth(1)
+            .expect("来源前缀后必须是记忆原文")
+            .trim_start_matches("(弱相关) ");
+        let first40: String = original.chars().take(40).collect();
+        eprintln!("CHAT_TIERED_INJECTED first40={first40}");
+        cleanup_memory_config(&dir);
+    }
+
+    /// 跨项目注入必须受 `memory.layers.cross_project` 约束。
+    ///
+    /// 这条只测"关掉时零输出"；真实数据对照见 `layers_evidence_*`（其中还包含
+    /// **旧的无闸门调用**，用来证明缺陷确实存在过）。
+    #[test]
+    fn cross_project_hint_respects_layer_switch() {
+        let mut layers = all_on_layers();
+        layers.cross_project = false;
+        assert!(
+            cross_project_hint("任意查询", "s", &layers).is_empty(),
+            "跨项目层关闭时不得产出任何提示片段"
+        );
+        // 开启时仍走原召回函数：这一路的行为逐字节不变。
+        assert_eq!(
+            cross_project_hint("任意查询", "s", &all_on_layers()),
+            crate::memory::cross_project::cross_project_recall_hint("任意查询", 4, "s")
+        );
+    }
+
+    /// 证据采集：**真实数据**下"全开 / 逐层关闭"的召回条目数与提示段落差异。
+    ///
+    /// 不是断言用例：它把生产函数 `memory_stable_prefix` / `merged_turn_hint` 的输出
+    /// 落成 JSON（`MQ_LAYERS_EVIDENCE_OUT`），供人工核对。必须单线程单测运行：
+    /// 它临时改写 `USERPROFILE` / `MARGUERITE_DATA_DIR`（跨项目记忆与数据目录都是
+    /// 进程级环境），并行会污染其它用例。
+    ///
+    /// 跑法：
+    /// `MQ_LAYERS_EVIDENCE_OUT=<path> cargo test -p marguerite-core --lib layers_evidence -- --ignored --test-threads=1`
+    #[tokio::test]
+    #[ignore = "证据采集：隔离 USERPROFILE/MARGUERITE_DATA_DIR，必须单线程运行"]
+    async fn layers_evidence_all_on_vs_each_floor_off() {
+        use crate::memory::recall::{KbBackedMemory, MemoryBackend, MemoryCategory};
+
+        fn hash(s: &str) -> String {
+            let mut h: u64 = 0xcbf29ce484222325;
+            for b in s.as_bytes() {
+                h ^= *b as u64;
+                h = h.wrapping_mul(0x100000001b3);
+            }
+            format!("{h:016x}")
+        }
+        fn content_of(prefix: &Option<Message>) -> String {
+            match prefix {
+                Some(Message::System { content, .. }) => content.clone(),
+                _ => String::new(),
+            }
+        }
+        fn layers_report(snap: &Value) -> Value {
+            json!({
+                "hits": snap["hits"],
+                "kept": snap["kept"],
+                "tokens": snap["tokens"],
+                "trimmed": snap["trimmed"],
+                "layers": snap["layers"],
+            })
+        }
+        async fn snapshot(query: &str) -> (String, Value) {
+            let prefix =
+                memory_stable_prefix_with_layers(query, "ev-session", ResolvedLayers::load()).await;
+            let content = content_of(&prefix);
+            (content, inject_last_snapshot())
+        }
+
+        let _g = phase_b_memory_guard_async().await;
+        let root = std::env::temp_dir().join(format!(
+            "mq-layers-evidence-{}-{}",
+            std::process::id(),
+            uuid::Uuid::new_v4()
+        ));
+        let config_dir = root.join("config");
+        let data_dir = root.join("data");
+        let home = root.join("home");
+        for d in [&config_dir, &data_dir, &home] {
+            std::fs::create_dir_all(d).expect("建临时目录");
+        }
+        let old_userprofile = std::env::var_os("USERPROFILE");
+        let old_data_dir = std::env::var_os("MARGUERITE_DATA_DIR");
+        std::env::set_var("USERPROFILE", &home);
+        std::env::set_var("MARGUERITE_DATA_DIR", &data_dir);
+        Config::set_config_dir_override(config_dir.clone());
+
+        let query = "记忆楼层证据：增量编译 cargo clean 库级错误 隔离网关 配置 关闭开关 检索 注入 全量验证 不得写进提示";
+
+        // 跨项目层：真实 Markdown 记忆文件（生产检索根 = USERPROFILE/.trae-cn/memory/projects）
+        let proj = home
+            .join(".trae-cn")
+            .join("memory")
+            .join("projects")
+            .join("probe");
+        std::fs::create_dir_all(&proj).expect("建跨项目记忆目录");
+        std::fs::write(
+            proj.join("project_memory.md"),
+            "# 验证经验\n- 记忆楼层证据：增量编译不掩盖库级错误，必须先 cargo clean -p marguerite-core 再全量验证\n",
+        )
+        .expect("写跨项目记忆");
+
+        // 基准配置：全开（tiered 也开），确保每一层都有可召回的真实数据。
+        let mut base = Config::default();
+        base.memory.layers = crate::memory::layers::LayerSwitches {
+            sensory: true,
+            short_term: true,
+            long_term: true,
+            recall: true,
+            cross_project: true,
+            behavior: true,
+            experience: true,
+        };
+        base.memory.tiered_enabled = true;
+        base.save().expect("写基准配置");
+
+        // 播种：每条数据都带唯一可识别的正文，便于在提示里逐个定位。
+        crate::context::session::record_turn(
+            "ev-session",
+            "user",
+            "上一轮用户：请确认记忆楼层开关是否真的生效",
+        );
+        crate::context::session::record_turn(
+            "ev-session",
+            "assistant",
+            "上一轮助手：已确认主链路按开关裁剪检索与注入",
+        );
+        crate::memory::behavior::record_behavior(
+            "ev-session",
+            "tool_call",
+            "shell_exec(cargo clean -p marguerite-core)",
+        );
+        crate::memory::inject::reset_for_test();
+        crate::memory::inject::remember(
+            "分层记忆证据：关闭分层稀疏层后这条不得被召回也不得进入提示",
+            "ev",
+        );
+        {
+            let stack = memory_stack().expect("记忆栈初始化");
+            let mut g = stack.lock().unwrap_or_else(|e| e.into_inner());
+            g.long_term
+                .store(
+                    "长期记忆证据：隔离网关必须设置 MARGUERITE_CONFIG_DIR 避免写真实用户配置",
+                    "probe",
+                )
+                .expect("写长期记忆");
+            let msgs = vec![Message::User {
+                content: "短期记忆原文".to_string(),
+                timestamp: chrono::Utc::now(),
+            }];
+            g.short_term
+                .store_session(
+                    "ev-old",
+                    "短期记忆证据：记忆楼层开关关闭后不得检索也不得注入",
+                    &msgs,
+                )
+                .expect("写短期记忆");
+        }
+        {
+            let kb = KbBackedMemory::with_persistence(&data_dir.join("memory"));
+            kb.remember(
+                MemoryCategory::User,
+                "evidence",
+                "召回记忆证据：用户关掉的记忆层不得写进提示词",
+            )
+            .expect("写召回记忆");
+        }
+        {
+            let mut ledger = ExperienceLedger::new(&data_dir.join("memory").join("experience.db"));
+            ledger.init().expect("初始化经验台账");
+            ledger
+                .record(
+                    crate::memory::experience::ExperienceKind::Pitfall,
+                    "经验记忆证据：假开关比没有开关更危险",
+                    "关闭层必须连检索都不发起，不能查了不用",
+                    &["layers-evidence".to_string()],
+                    "layers-evidence",
+                )
+                .expect("写经验");
+        }
+
+        // 全开
+        let (all_on_content, all_on_snap) = snapshot(query).await;
+        let mut report = serde_json::Map::new();
+        report.insert("query".into(), json!(query));
+        report.insert(
+            "all_on".into(),
+            json!({
+                "prefix_chars": all_on_content.chars().count(),
+                "prefix_hash": hash(&all_on_content),
+                "snapshot": layers_report(&all_on_snap),
+                "contains": markers(&all_on_content),
+                "segments": segment_counts(&all_on_content),
+            }),
+        );
+
+        // 逐层关闭：每轮都从基准配置出发，只关一个开关。
+        for floor in [
+            "short_term",
+            "long_term",
+            "recall",
+            "cross_project",
+            "behavior",
+            "tiered",
+            "experience",
+        ] {
+            let mut cfg = base.clone();
+            match floor {
+                "short_term" => cfg.memory.layers.short_term = false,
+                "long_term" => cfg.memory.layers.long_term = false,
+                "recall" => cfg.memory.layers.recall = false,
+                "cross_project" => cfg.memory.layers.cross_project = false,
+                "behavior" => cfg.memory.layers.behavior = false,
+                "tiered" => cfg.memory.tiered_enabled = false,
+                "experience" => cfg.memory.layers.experience = false,
+                _ => unreachable!(),
+            }
+            cfg.save().expect("写关闭态配置");
+            let (content, snap) = snapshot(query).await;
+            report.insert(
+                floor.into(),
+                json!({
+                    "prefix_chars": content.chars().count(),
+                    "prefix_hash": hash(&content),
+                    "snapshot": layers_report(&snap),
+                    "contains": markers(&content),
+                    "segments": segment_counts(&content),
+                }),
+            );
+        }
+
+        // 感知层：锁定后即使配置写 false，历史消息仍必须存在（证据：不是"偷偷保留"，是 UI 声明为必需）。
+        let mut cfg = base.clone();
+        cfg.memory.layers.sensory = false;
+        cfg.save().expect("写 sensory=false 配置");
+        let resolved = ResolvedLayers::from_config(&Config::load().expect("读回配置"));
+        let history = session_history_messages("ev-session", query);
+        report.insert(
+            "sensory_locked".into(),
+            json!({
+                "config_sensory": false,
+                "resolved_sensory": resolved.sensory,
+                "history_messages": history.len(),
+                "lock_reason": crate::memory::layers::lock_reason("sensory"),
+            }),
+        );
+
+        // 跨项目：旧的无闸门调用（= 修复前的行为）vs 新的闸门调用（= 修复后）。
+        let off = ResolvedLayers {
+            cross_project: false,
+            ..all_on_layers()
+        };
+        let ungated =
+            crate::memory::cross_project::cross_project_recall_hint(query, 4, "ev-session");
+        let gated = cross_project_hint(query, "ev-session", &off);
+        report.insert(
+            "cross_project_ab".into(),
+            json!({
+                "seed_marker_in_ungated_old_path": ungated.contains("增量编译不掩盖库级错误"),
+                "ungated_old_path_chars": ungated.chars().count(),
+                "ungated_old_path": ungated,
+                "gated_new_path_chars": gated.chars().count(),
+                "gated_new_path": gated,
+            }),
+        );
+
+        let out = std::env::var("MQ_LAYERS_EVIDENCE_OUT")
+            .unwrap_or_else(|_| root.join("evidence.json").display().to_string());
+        if let Some(parent) = std::path::Path::new(&out).parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        std::fs::write(
+            &out,
+            serde_json::to_string_pretty(&Value::Object(report)).expect("序列化证据"),
+        )
+        .expect("写证据 JSON");
+        println!("LAYERS_EVIDENCE -> {out}");
+
+        // 还原进程级环境与线程局部覆盖，别把污染留给下一个用例。
+        match old_userprofile {
+            Some(v) => std::env::set_var("USERPROFILE", v),
+            None => std::env::remove_var("USERPROFILE"),
+        }
+        match old_data_dir {
+            Some(v) => std::env::set_var("MARGUERITE_DATA_DIR", v),
+            None => std::env::remove_var("MARGUERITE_DATA_DIR"),
+        }
+        crate::persistence::OVERRIDE_CONFIG_DIR.with(|c| *c.borrow_mut() = None);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// 证据里用到的逐层标记：出现 = 该层真的进了提示。
+    fn markers(content: &str) -> Value {
+        json!({
+            "short_term": content.contains("[短期记忆·"),
+            "long_term": content.contains("[长期记忆]"),
+            "recall": content.contains("[召回记忆·"),
+            "cross_project": content.contains("增量编译不掩盖库级错误"),
+            "behavior": content.contains("[行为记忆·"),
+            "tiered": content.contains("[分层记忆]"),
+            "experience": content.contains("[经验记忆·"),
+        })
+    }
+
+    /// 提示里每层的**条数**（与 `contains` 互补：布尔只说有没有，条数说召回了几条）。
+    fn segment_counts(content: &str) -> Value {
+        json!({
+            "short_term": content.matches("[短期记忆·").count(),
+            "long_term": content.matches("[长期记忆]").count(),
+            "recall": content.matches("[召回记忆·").count(),
+            "cross_project": content.matches("增量编译不掩盖库级错误").count(),
+            "behavior": content.matches("[行为记忆·").count(),
+            "tiered": content.matches("[分层记忆]").count(),
+            "experience": content.matches("[经验记忆·").count(),
+        })
     }
 
     use std::time::Duration;
@@ -3217,7 +4816,7 @@ mod tests {
             "D:/proj/main".to_string(),
             "D:/proj/extra".to_string(),
             " D:/proj/main ".to_string(), // 去空白后与首项重复 → 丢弃
-            "   ".to_string(),             // 空串 → 丢弃
+            "   ".to_string(),            // 空串 → 丢弃
         ];
         let stored = {
             let mut g = session_workspaces().lock().unwrap();
@@ -3252,7 +4851,13 @@ mod tests {
     fn merged_turn_hint_suppresses_viky_when_agent_persona_present() {
         // viky 人格层的独有标记（记忆命中不可能含该串，故可作稳定判据）
         const VIKY_MARK: &str = "运行在 PSI 意识引擎之上的数字生命体";
-        let agent_session = merged_turn_hint("帮我看下这个 bug", "agent:main:webchat:default", "m", "/tmp");
+        let agent_session = merged_turn_hint(
+            "帮我看下这个 bug",
+            "agent:main:webchat:default",
+            "m",
+            "/tmp",
+            &all_on_layers(),
+        );
         assert!(
             agent_session.contains("严工"),
             "agent 会话应注入主智能体（严工）人设；实际片段: {}",
@@ -3262,7 +4867,7 @@ mod tests {
             !agent_session.contains(VIKY_MARK),
             "有智能体人设时不得叠加 viky 默认人格（两个人设会互相打架）"
         );
-        let plain_session = merged_turn_hint("你好", "cli:direct", "m", "/tmp");
+        let plain_session = merged_turn_hint("你好", "cli:direct", "m", "/tmp", &all_on_layers());
         assert!(
             plain_session.contains(VIKY_MARK),
             "无智能体会话应保留 viky 默认人格（原设计意图）"
@@ -3375,10 +4980,7 @@ mod tests {
                                 hint.contains("缺的角色由你自己或现有成员顶上"),
                                 "组合缺兜底分工说明: {brief}"
                             );
-                            assert!(
-                                hint.contains("任务必须照常完成"),
-                                "组合缺完成义务: {brief}"
-                            );
+                            assert!(hint.contains("任务必须照常完成"), "组合缺完成义务: {brief}");
                             assert!(
                                 !hint.contains("只能使用上面列出的能力"),
                                 "旧的限制句回归（会导致拒做）: {brief}"
@@ -3400,6 +5002,7 @@ mod tests {
             "agent:main:webchat:default",
             "m",
             "/tmp",
+            &all_on_layers(),
         );
         for needle in [
             "执行契约",
@@ -3416,7 +5019,13 @@ mod tests {
         assert!(wish.contains("不要原样反问"));
 
         // 闲聊：不得注入契约（否则每句「你好」都带一大段结构化提示）
-        let chat = merged_turn_hint("你好呀", "agent:main:webchat:default", "m", "/tmp");
+        let chat = merged_turn_hint(
+            "你好呀",
+            "agent:main:webchat:default",
+            "m",
+            "/tmp",
+            &all_on_layers(),
+        );
         assert!(
             !chat.contains("执行契约"),
             "闲聊不得注入执行契约：{}",
@@ -3429,6 +5038,7 @@ mod tests {
             "agent:main:webchat:default",
             "m",
             "/tmp",
+            &all_on_layers(),
         );
         assert!(!q.contains("执行契约"), "提问不得被当成任务");
     }
@@ -3530,7 +5140,11 @@ mod tests {
             }
         }
         let body = &src[body_start..=end];
-        for banned in ["save_snapshot", "DELETE FROM session_messages", "clear_messages"] {
+        for banned in [
+            "save_snapshot",
+            "DELETE FROM session_messages",
+            "clear_messages",
+        ] {
             assert!(
                 !body.contains(banned),
                 "persist_session 不得整段重写消息（命中「{banned}」）。\
@@ -3618,7 +5232,8 @@ mod tests {
             ("long_short", vec!["长期记忆片段".repeat(200)]),
             ("recall", vec!["召回记忆片段".repeat(20)]),
         ];
-        let (kept, report, used) = super::trim_memory_layers(layers, super::MEMORY_INJECT_TOKEN_BUDGET);
+        let (kept, report, used) =
+            super::trim_memory_layers(layers, super::MEMORY_INJECT_TOKEN_BUDGET);
         assert!(used <= super::MEMORY_INJECT_TOKEN_BUDGET);
         assert_eq!(report[0], ("cross_project", 1, 1));
         // 单条超预算的那一层整条被裁，但不影响后续小条目继续填充剩余预算
@@ -3713,7 +5328,10 @@ mod tests {
             composed.contains(".marguerite/project-memory.md"),
             "注入串必须显式点名文件路径: {composed}"
         );
-        assert!(composed.contains("约定：网关只监听 127.0.0.1。"), "{composed}");
+        assert!(
+            composed.contains("约定：网关只监听 127.0.0.1。"),
+            "{composed}"
+        );
         assert!(composed.contains("以项目记忆为准"), "{composed}");
         assert!(
             !composed.contains(r"\.marguerite"),
@@ -3771,9 +5389,7 @@ mod tests {
             "task-1",
             &route,
         );
-        let persona = payload
-            .get("persona")
-            .expect("专家会话应带 persona 键");
+        let persona = payload.get("persona").expect("专家会话应带 persona 键");
         assert_eq!(persona["agent_id"], "code-engineer");
         assert_eq!(persona["agentId"], "code-engineer");
         assert_eq!(persona["is_builtin"], true);
@@ -3864,6 +5480,91 @@ mod tests {
             }
         });
         format!("http://{addr}")
+    }
+
+    /// 按顺序返回给定响应的 mock（用完后重复最后一条）。
+    ///
+    /// `chat_complete` 内部对 5xx 会自行重试（默认 3 次）；`chat.retry` 的真实重跑
+    /// 需要「前 3 次 500、之后 200」的序列才能把「假重试」证伪。
+    async fn mock_llm_server_sequence(responses: Vec<(u16, String)>) -> String {
+        use tokio::io::AsyncWriteExt;
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let responses = Arc::new(std::sync::Mutex::new(responses));
+        tokio::spawn(async move {
+            loop {
+                let Ok((mut socket, _)) = listener.accept().await else {
+                    break;
+                };
+                let responses = responses.clone();
+                tokio::spawn(async move {
+                    let mut buf: Vec<u8> = Vec::new();
+                    while crate::tests::mock_http::read_request_keepalive(&mut socket, &mut buf)
+                        .await
+                        .is_some()
+                    {
+                        let (status, body) = {
+                            let mut guard = responses.lock().unwrap_or_else(|e| e.into_inner());
+                            if guard.is_empty() {
+                                (500, "{}".to_string())
+                            } else {
+                                guard.remove(0)
+                            }
+                        };
+                        let reason = if status >= 500 { "Server Error" } else { "OK" };
+                        let header = format!(
+                            "HTTP/1.1 {status} {reason}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n",
+                            body.len()
+                        );
+                        let _ = socket.write_all(header.as_bytes()).await;
+                        let _ = socket.write_all(body.as_bytes()).await;
+                        let _ = socket.flush().await;
+                    }
+                });
+            }
+        });
+        format!("http://{addr}")
+    }
+
+    /// 逐帧读取总线事件，直到匹配谓词或超时；返回匹配到的信封。
+    async fn wait_for_event(
+        rx: &mut tokio::sync::mpsc::Receiver<Envelope>,
+        timeout_secs: u64,
+        mut predicate: impl FnMut(&Envelope) -> bool,
+    ) -> Option<Envelope> {
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(timeout_secs);
+        loop {
+            let left = deadline.saturating_duration_since(tokio::time::Instant::now());
+            if left.is_zero() {
+                return None;
+            }
+            match tokio::time::timeout(left, rx.recv()).await {
+                Ok(Some(env)) if predicate(&env) => return Some(env),
+                Ok(Some(_)) => continue,
+                Ok(None) => return None,
+                Err(_) => return None,
+            }
+        }
+    }
+
+    /// 等到会话最近一次尝试从 running 收口（failed/succeeded）；超时 panic。
+    async fn wait_for_attempt_terminal(
+        session: &str,
+        timeout_secs: u64,
+    ) -> crate::persistence::session::TurnAttempt {
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(timeout_secs);
+        loop {
+            if let Some(a) = latest_turn_attempt(session) {
+                if a.status != "running" {
+                    return a;
+                }
+            }
+            assert!(
+                tokio::time::Instant::now() < deadline,
+                "等待回合尝试收口超时（session={session}）"
+            );
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
     }
 
     /// 简易 mock LLM HTTP 服务器：持续响应（复杂任务分步执行需要多次调用）。
@@ -4119,6 +5820,385 @@ mod tests {
         assert_eq!(second["replayed"], true);
     }
 
+    /// 2026-11-02 根因验收（重复「你好」）：同一 `clientMessageId` 重放（**换新的
+    /// `clientRequestId`**，模拟丢响应重试）不得产生第二条用户行。
+    /// 此前只认 clientRequestId，重试换了 id 就落库两条 —— 正是真机截图里的重复消息。
+    #[tokio::test]
+    async fn test_send_replay_by_client_message_id_does_not_persist_twice() {
+        clear_gateway_caches();
+        let url = mock_llm_server(
+            200,
+            r#"{"choices":[{"message":{"content":"你好呀"},"finish_reason":"stop"}],"usage":{"total_tokens":4}}"#,
+        )
+        .await;
+        let (mut ctx, _bus) = ctx_with_bus();
+        ctx.config.model.api_key = "test-key".to_string();
+        ctx.config.model.base_url = url.to_string();
+        let session = format!("ws.replay-msg-{}", uuid::Uuid::new_v4());
+
+        let first = send(
+            &ctx,
+            &json!({
+                "message": "你好",
+                "sessionKey": session,
+                "clientMessageId": "cmid-same",
+                "clientRequestId": "crid-first",
+            }),
+        )
+        .await
+        .expect("首次发送应接受");
+        let second = send(
+            &ctx,
+            &json!({
+                "message": "你好",
+                "sessionKey": session,
+                "clientMessageId": "cmid-same",
+                // 丢响应重试会换新的 request id —— 幂等不能只押在它上面。
+                "clientRequestId": "crid-second",
+            }),
+        )
+        .await
+        .expect("同一 clientMessageId 重放应命中幂等");
+        assert_eq!(
+            second["task_id"], first["task_id"],
+            "同一消息重放必须返回既有 turn，而不是再跑一轮"
+        );
+        assert_eq!(second["replayed"], true);
+        let count = session_db()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .user_message_count(&session)
+            .expect("sessions.db 应可读");
+        assert_eq!(
+            count, 1,
+            "同一 clientMessageId 只允许一条用户消息，实际 {count}"
+        );
+    }
+
+    /// 2026-11-02 根因验收（失败后点「重试」）：前端重试会生成**新的**
+    /// `clientMessageId`，因此 DB 幂等键拦不住。发送侧必须识别「末条用户消息
+    /// 未被回答」并把它当作重跑同一轮，而不是再落一条一模一样的用户消息。
+    #[tokio::test]
+    async fn test_retry_of_failed_turn_does_not_persist_second_user_row() {
+        clear_gateway_caches();
+        let url = mock_llm_server(
+            200,
+            r#"{"choices":[{"message":{"content":"收到"},"finish_reason":"stop"}],"usage":{"total_tokens":4}}"#,
+        )
+        .await;
+        let (mut ctx, _bus) = ctx_with_bus();
+        ctx.config.model.api_key = "test-key".to_string();
+        ctx.config.model.base_url = url.to_string();
+        let session = format!("ws.retry-dedupe-{}", uuid::Uuid::new_v4());
+
+        // 第一轮失败后的真实 DB 状态：只有一条未被回答的 user 行。
+        record_turn_persisted(&session, "user", "你好");
+        assert_eq!(user_turn_count(&session), Some(1));
+        assert!(
+            last_message_is_unanswered_user(&session, "你好"),
+            "前置状态必须是「末条 user 未被回答」"
+        );
+
+        // 前端「重试」：同文案、新 clientMessageId / 新 clientRequestId。
+        let resp = send(
+            &ctx,
+            &json!({
+                "message": "你好",
+                "sessionKey": session,
+                "clientMessageId": "cmid-retry",
+                "clientRequestId": "crid-retry",
+            }),
+        )
+        .await
+        .expect("重试应被接受");
+        assert_eq!(resp["accepted"], true);
+        let count = session_db()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .user_message_count(&session)
+            .expect("sessions.db 应可读");
+        assert_eq!(
+            count, 1,
+            "失败轮次的重试不得再落一条用户消息（真机重复「你好」的根因），实际 {count}"
+        );
+    }
+
+    /// 2026-11-02 `chat.retry` 真实验收：
+    /// mock provider 第 1 次（组）返回不可重试的 400、人工重试后返回 200 →
+    /// assistant 消息出现、DB user 行仍为 1、attempt=2、错误卡 payload 带 attempt=1。
+    #[tokio::test]
+    async fn test_chat_retry_reruns_provider_and_keeps_one_user_row() {
+        clear_gateway_caches();
+        let fail_body = r#"{"error":{"message":"upstream exploded"}}"#.to_string();
+        let ok_body = r#"{"choices":[{"message":{"content":"重试成功"},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":4,"total_tokens":14}}"#.to_string();
+        // 人工 chat.retry 的前提是首轮已经失败：400 明确不进入 5xx 网络恢复路径。
+        let url = mock_llm_server_sequence(vec![
+            (400, fail_body.clone()),
+            (200, ok_body.clone()),
+            (200, ok_body.clone()),
+            (200, ok_body.clone()),
+            (200, ok_body.clone()),
+        ])
+        .await;
+        let (mut ctx, bus) = ctx_with_bus();
+        ctx.config.model.api_key = "test-key".to_string();
+        ctx.config.model.base_url = url;
+        ctx.config.model.timeout_secs = 8;
+        let session = format!("ws.chat-retry-{}", uuid::Uuid::new_v4());
+        let mut rx = bus.subscribe("**");
+
+        let first = send(
+            &ctx,
+            &json!({
+                "message": "你好",
+                "sessionKey": session,
+                "clientMessageId": "cmid-retry",
+                "clientRequestId": "crid-retry",
+            }),
+        )
+        .await
+        .expect("首次发送应接受");
+        let error = wait_for_event(&mut rx, 20, |env| {
+            env.r#type == EventType::Error && env.payload["attempt"] == 1
+        })
+        .await
+        .expect("首轮应发布带 attempt=1 的 Error");
+        let failed_attempt = wait_for_attempt_terminal(&session, 20).await;
+        assert_eq!(failed_attempt.status, "failed", "首轮尝试必须收口为失败");
+        // 断开 mock 的旧连接池，避免测到 Windows loopback 的复用已关闭 socket 竞态。
+        crate::model::llm::clear_shared_client_cache_for_test();
+        assert_eq!(
+            error.payload["attempt"], 1,
+            "首轮错误必须是第 1 次尝试：{}",
+            error.payload
+        );
+        assert_eq!(
+            error.payload["code"].as_str(),
+            Some("OTHER"),
+            "400 应归类为不可重试的 OTHER：{}",
+            error.payload
+        );
+        assert_eq!(
+            error.payload["error_class"].as_str(),
+            Some("unknown"),
+            "400 的语义类别应为 unknown：{}",
+            error.payload
+        );
+        assert!(
+            error.payload["request_id"]
+                .as_str()
+                .is_some_and(|s| s.starts_with("req-")),
+            "错误卡必须带 provider request_id：{}",
+            error.payload
+        );
+
+        let retried = retry(
+            &ctx,
+            &json!({
+                "sessionKey": session,
+                "attempt": 1,
+                "clientRequestId": "crid-retry",
+            }),
+        )
+        .await
+        .expect("chat.retry 应接受");
+        assert_eq!(retried["accepted"], true);
+        assert_eq!(retried["attempt"], 2, "重试必须是第 2 次尝试：{retried}");
+        assert_ne!(
+            retried["task_id"], first["task_id"],
+            "重试必须产生新的 task，而不是重放失败 task：{retried}"
+        );
+
+        let done = wait_for_event(&mut rx, 20, |env| env.r#type == EventType::Done)
+            .await
+            .expect("重试应发布 Done");
+        assert_eq!(
+            done.payload["attempt"], 2,
+            "Done 必须带 attempt=2：{}",
+            done.payload
+        );
+        assert_eq!(done.payload["text_snapshot"], "重试成功");
+
+        // DB 事实：user 行仍只有 1 条；assistant 行由重试成功写入。
+        let (user_rows, assistant_rows) = {
+            let manager = session_db();
+            let manager = manager.lock().unwrap_or_else(|e| e.into_inner());
+            let messages = manager.restore_session(&session).expect("会话应可读");
+            let users = messages.iter().filter(|m| m.role() == "user").count();
+            let assistants = messages.iter().filter(|m| m.role() == "assistant").count();
+            (users, assistants)
+        };
+        assert_eq!(user_rows, 1, "重试不得新增第二条用户消息，实际 {user_rows}");
+        assert_eq!(
+            assistant_rows, 1,
+            "重试成功后必须落一条 assistant 消息，实际 {assistant_rows}"
+        );
+
+        // 尝试审计：两条记录（1 失败 / 2 成功），错误分类与 request_id 可核对。
+        let attempts = {
+            let manager = session_db();
+            let manager = manager.lock().unwrap_or_else(|e| e.into_inner());
+            manager.turn_attempts(&session).expect("attempts 应可读")
+        };
+        assert_eq!(attempts.len(), 2, "每次尝试都必须有独立记录：{attempts:?}");
+        assert_eq!(attempts[0].attempt, 1);
+        assert_eq!(attempts[0].status, "failed");
+        assert_eq!(attempts[0].error_code.as_deref(), Some("OTHER"));
+        assert_eq!(attempts[0].error_class.as_deref(), Some("unknown"));
+        assert!(
+            attempts[0]
+                .request_id
+                .as_deref()
+                .is_some_and(|s| s.starts_with("req-")),
+            "失败尝试必须记录 provider request_id：{attempts:?}"
+        );
+        assert!(attempts[0].finished_at.is_some());
+        assert_eq!(attempts[1].attempt, 2);
+        assert_eq!(attempts[1].status, "succeeded");
+        assert!(attempts[1].error_code.is_none());
+    }
+
+    /// 5xx 是生产定义的瞬时故障：先进入 waiting_network，再由同一 attempt
+    /// 自动续跑成功；不得为人工 chat.retry 伪造一次失败尝试。
+    #[tokio::test]
+    async fn test_server_error_auto_recovers_in_same_attempt() {
+        clear_gateway_caches();
+        let fail_body = r#"{"error":{"message":"upstream exploded"}}"#.to_string();
+        let ok_body = r#"{"choices":[{"message":{"content":"自动恢复成功"},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":4,"total_tokens":14}}"#.to_string();
+        let url = mock_llm_server_sequence(vec![
+            (500, fail_body),
+            (200, ok_body.clone()),
+            (200, ok_body),
+        ])
+        .await;
+        let (mut ctx, bus) = ctx_with_bus();
+        ctx.config.model.api_key = "test-key".to_string();
+        ctx.config.model.base_url = url;
+        ctx.config.model.timeout_secs = 8;
+        let session = format!("ws.chat-auto-recovery-{}", uuid::Uuid::new_v4());
+        let mut rx = bus.subscribe("**");
+
+        send(
+            &ctx,
+            &json!({
+                "message": "你好",
+                "sessionKey": session,
+                "clientMessageId": "cmid-auto-recovery",
+                "clientRequestId": "crid-auto-recovery",
+            }),
+        )
+        .await
+        .expect("首次发送应接受");
+        wait_for_event(&mut rx, 20, |env| {
+            env.r#type == EventType::Status && env.payload["phase"] == "waiting_network"
+        })
+        .await
+        .expect("5xx 必须先进入等待网络恢复，而不是直接失败");
+        let done = wait_for_event(&mut rx, 20, |env| env.r#type == EventType::Done)
+            .await
+            .expect("同一 attempt 应在 500 后自动续跑到 Done");
+        assert_eq!(done.payload["attempt"], 1);
+        assert_eq!(done.payload["text_snapshot"], "自动恢复成功");
+
+        let attempts = {
+            let manager = session_db();
+            let manager = manager.lock().unwrap_or_else(|e| e.into_inner());
+            manager.turn_attempts(&session).expect("attempts 应可读")
+        };
+        assert_eq!(attempts.len(), 1, "自动恢复不得新增人工 attempt：{attempts:?}");
+        assert_eq!(attempts[0].status, "succeeded");
+        assert!(attempts[0].error_code.is_none());
+        let user_count = {
+            let manager = session_db();
+            let manager = manager.lock().unwrap_or_else(|e| e.into_inner());
+            manager.user_message_count(&session).unwrap_or(0)
+        };
+        assert_eq!(user_count, 1);
+    }
+
+    /// 并发双击重试：同一 attempt 的两个 `chat.retry` 只启动一次执行。
+    /// 第二次必须返回同一 task（replayed），attempts 表只多一条。
+    #[tokio::test]
+    async fn test_chat_retry_concurrent_duplicate_executes_once() {
+        clear_gateway_caches();
+        let fail_body = r#"{"error":{"message":"upstream exploded"}}"#.to_string();
+        // usage 三字段必填：`parse_chat_response` 的 `Usage` 结构要求
+        // prompt/completion/total 同时存在，只给 total 会被判为「正文不可解析」
+        // 并误报成 NETWORK（真机 provider 不会省略这两个字段）。
+        let ok_body = r#"{"choices":[{"message":{"content":"成功"},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":4,"total_tokens":14}}"#.to_string();
+        // 并发双击验收的是人工 chat.retry：首轮用 400，避免 5xx 自动恢复抢先完成。
+        let url = mock_llm_server_sequence(vec![
+            (400, fail_body.clone()),
+            (200, ok_body.clone()),
+            (200, ok_body.clone()),
+            (200, ok_body.clone()),
+            (200, ok_body.clone()),
+        ])
+        .await;
+        let (mut ctx, bus) = ctx_with_bus();
+        ctx.config.model.api_key = "test-key".to_string();
+        ctx.config.model.base_url = url;
+        ctx.config.model.timeout_secs = 8;
+        let session = format!("ws.chat-retry-double-{}", uuid::Uuid::new_v4());
+        let mut rx = bus.subscribe("**");
+
+        send(
+            &ctx,
+            &json!({
+                "message": "你好",
+                "sessionKey": session,
+                "clientMessageId": "cmid-double",
+                "clientRequestId": "crid-double",
+            }),
+        )
+        .await
+        .expect("首次发送应接受");
+        wait_for_event(&mut rx, 20, |env| env.r#type == EventType::Error)
+            .await
+            .expect("首轮应失败");
+        // 等尝试记录收口（否则并发重试会把 running 当成「已在跑」直接返回旧 task）。
+        let failed_attempt = wait_for_attempt_terminal(&session, 20).await;
+        assert_eq!(failed_attempt.status, "failed");
+        crate::model::llm::clear_shared_client_cache_for_test();
+
+        // 两个并发重试（模拟双击）：同 attempt=1。
+        let retry_params = json!({ "sessionKey": session, "attempt": 1 });
+        let (a, b) = tokio::join!(retry(&ctx, &retry_params), retry(&ctx, &retry_params));
+        let a = a.expect("第一次重试应接受");
+        let b = b.expect("第二次重试应幂等返回");
+        assert_eq!(
+            a["task_id"], b["task_id"],
+            "并发双击必须返回同一 task：a={a}, b={b}"
+        );
+        assert_eq!(b["replayed"], true, "第二次必须标记 replayed：{b}");
+        assert_eq!(a["attempt"], 2);
+        let done = wait_for_event(&mut rx, 20, |env| env.r#type == EventType::Done)
+            .await
+            .expect("重试应发布 Done");
+        assert_eq!(
+            done.payload["attempt"], 2,
+            "并发双击的唯一一次重试必须以 attempt=2 收尾：{}",
+            done.payload
+        );
+
+        let attempts = {
+            let manager = session_db();
+            let manager = manager.lock().unwrap_or_else(|e| e.into_inner());
+            manager.turn_attempts(&session).expect("attempts 应可读")
+        };
+        assert_eq!(
+            attempts.len(),
+            2,
+            "并发双击只能两条尝试记录（1 失败 + 1 重试），不得产生第三次执行：{attempts:?}"
+        );
+        let user_count = {
+            let manager = session_db();
+            let manager = manager.lock().unwrap_or_else(|e| e.into_inner());
+            manager.user_message_count(&session).unwrap_or(0)
+        };
+        assert_eq!(user_count, 1, "双击重试不得新增用户行");
+    }
+
     #[tokio::test]
     async fn test_abort_is_idempotent_and_publishes_aborted_done() {
         let (ctx, bus) = ctx_with_bus();
@@ -4225,10 +6305,14 @@ mod tests {
             runs.iter().any(|r| {
                 matches!(
                     r["status"].as_str(),
-                    Some("running" | "completed" | "cancelled" | "blocked")
+                    // 这里只验证「计划运行记录存在」，**不以成功终态为前提**：
+                    // 步骤失败/被阻塞时运行会落 `partial` / `failed`（plan::settle_run_status
+                    // 的 2026-11-02 真实终态口径），但运行记录仍然必须存在。
+                    Some("running" | "completed" | "cancelled" | "blocked" | "partial" | "failed")
                 )
             }),
-            "应存在计划运行记录"
+            "应存在计划运行记录（含 partial/failed：步骤失败也必须有运行记录，\
+             不能因为没有跑成功就当计划从未启动）"
         );
         // 长时任务登记（心跳/检查点调度器）
         let lrt = crate::automation::long_running::global()

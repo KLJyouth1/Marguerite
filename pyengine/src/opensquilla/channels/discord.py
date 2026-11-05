@@ -75,6 +75,10 @@ GATEWAY_INTENTS = (
 # Channel-contract constants pinned by the adapter audit.
 CAPABILITY_TIER = "YELLOW-experimental"
 
+# Message content is handed to Discord untouched and Discord renders CommonMark
+# (headings, bold/italic, code, quotes) client-side.
+OUTBOUND_TEXT_RENDERING = "markdown"
+
 # Discord is a DM/group channel; the permission matrix denies admin-only tools.
 DM_SAFETY_TIERS: tuple[str, ...] = ("safe", "confirm")
 

@@ -226,11 +226,11 @@ const hasCombobox = computed(() => props.rows.some(row => hasLiveCatalog(row)))
 
 .setup-tier-table__provider-warning {
   color: var(--danger);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   line-height: 1.2;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 767.98px) {
   .setup-tier-table--without-provider .setup-tier-table__row {
     min-width: 460px;
   }

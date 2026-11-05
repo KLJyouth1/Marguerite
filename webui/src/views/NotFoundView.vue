@@ -53,7 +53,7 @@ function go(path: string) {
 .not-found__code {
   color: var(--accent);
   font-family: var(--font-mono);
-  font-size: var(--fs-2xl);
+  font-size: var(--fs-xl);
   font-weight: 700;
 }
 

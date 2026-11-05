@@ -106,9 +106,11 @@ mod tests {
         for i in 0..routes.len() {
             for j in (i + 1)..routes.len() {
                 assert_ne!(
-                    routes[i], routes[j],
+                    routes[i],
+                    routes[j],
                     "模式 {:?} 与 {:?} 映射到同一路由",
-                    ModeKind::ALL[i], ModeKind::ALL[j]
+                    ModeKind::ALL[i],
+                    ModeKind::ALL[j]
                 );
             }
         }
@@ -117,10 +119,7 @@ mod tests {
         assert_eq!(mode_route(ModeKind::Agent), ModeRoute::Direct);
         assert_eq!(mode_route(ModeKind::Ensemble), ModeRoute::MultiCandidate);
         assert_eq!(mode_route(ModeKind::Bloom), ModeRoute::DeepParallel);
-        assert_eq!(
-            mode_route(ModeKind::OmniTranscend),
-            ModeRoute::OmniSpectrum
-        );
+        assert_eq!(mode_route(ModeKind::OmniTranscend), ModeRoute::OmniSpectrum);
     }
 
     #[test]

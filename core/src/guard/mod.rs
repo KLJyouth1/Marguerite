@@ -6,6 +6,7 @@
 //! 3. 事实检查（本地知识库 + MCP 查询）
 //! 4. 代码契约（@pre/@post/@invariant 验证）
 
+pub mod approval_policy;
 pub mod approval_registry;
 pub mod contract;
 pub mod device_perms;
@@ -126,6 +127,12 @@ pub struct GuardConfig {
     /// 0 = 使用默认 60s。此前硬编码 60s，长审批流（用户离开工位）常被误拒。
     #[serde(default)]
     pub approval_timeout_secs: u64,
+    /// 无人值守只读白名单（默认开启）。
+    ///
+    /// 开启时：只读/幂等工具在无人值守上下文里不打断，写类与跨领地操作仍 100% 审批；
+    /// 关闭后：无人值守场景一律 ask（`guard.approval.policy` RPC 可查询当前值）。
+    #[serde(default = "default_true")]
+    pub unattended_allowlist: bool,
 }
 
 fn default_true() -> bool {
@@ -140,6 +147,7 @@ impl Default for GuardConfig {
             fact: true,
             contract: true,
             approval_timeout_secs: 0, // 0 = ApprovalGate 内部默认 60s
+            unattended_allowlist: true,
         }
     }
 }

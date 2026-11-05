@@ -230,6 +230,37 @@
                   {{ replanInfo.prompt }}
                 </p>
                 <p class="plan-run__replan-detail">{{ replanDetailLabel }}</p>
+                <div v-if="rollbackAvailable" class="plan-run__rollback-row">
+                  <button
+                    type="button"
+                    class="plan-run__rollback"
+                    :disabled="rollbackBusy || disabled"
+                    data-test="plan-rollback-entry"
+                    @click.stop="emit('rollback')"
+                  >
+                    {{ rollbackBusy
+                      ? t('chat.planRun.rollingBack')
+                      : t('chat.planRun.rollbackAction') }}
+                  </button>
+                </div>
+              </section>
+              <!-- 回滚记录：回滚后 replan 已清空，事实单独展示（不删历史修订） -->
+              <section
+                v-if="rollbackInfo"
+                class="plan-run__b4"
+                :aria-label="t('chat.planRun.rolledBack')"
+              >
+                <header class="plan-run__b4-head">
+                  <Icon name="refresh" :size="14" aria-hidden="true" />
+                  <span class="plan-run__b4-title">{{ t('chat.planRun.rolledBack') }}</span>
+                </header>
+                <p class="plan-run__replan-detail">
+                  {{ t('chat.planRun.rollbackDetail', {
+                    from: rollbackInfo.fromRevisionId,
+                    to: rollbackInfo.toRevisionId,
+                    reason: rollbackInfo.reason,
+                  }) }}
+                </p>
               </section>
               <div v-if="statusReason" class="plan-run__popover-reason">
                 {{ statusReason }}
@@ -248,6 +279,27 @@
               </div>
             </div>
           </Transition>
+        </div>
+        <!-- 未完成工作必须一眼可见：paused run 在摘要下方常驻「继续本次任务」 -->
+        <div
+          v-if="showResumeEntry"
+          class="plan-run__resume"
+          data-test="plan-resume-entry"
+        >
+          <span class="plan-run__resume-copy">
+            <span class="plan-run__resume-title">{{ t('chat.planRun.resumeTitle') }}</span>
+            <span class="plan-run__resume-note">{{ resumeNotice }}</span>
+          </span>
+          <button
+            type="button"
+            class="plan-run__resume-btn"
+            :disabled="resumeBusy || disabled"
+            @click.stop="emit('resume')"
+          >
+            {{ resumeBusy
+              ? t('chat.planRun.resuming')
+              : t('chat.planRun.resumeAction') }}
+          </button>
         </div>
         <span
           class="plan-run__sr-only"
@@ -301,6 +353,10 @@ const props = withDefaults(defineProps<{
   run: PlanRunSnapshot
   defaultOpen?: boolean
   cancelBusy?: boolean
+  /** 「继续本次任务」按钮进行中 */
+  resumeBusy?: boolean
+  /** 「回滚到上一版计划」按钮进行中 */
+  rollbackBusy?: boolean
   disabled?: boolean
   /** v3.3：当前步骤任务类型徽章（编码/文档/对话…，空串不显示） */
   stepKind?: string
@@ -309,11 +365,15 @@ const props = withDefaults(defineProps<{
 }>(), {
   defaultOpen: false,
   cancelBusy: false,
+  resumeBusy: false,
+  rollbackBusy: false,
   disabled: false,
 })
 
 const emit = defineEmits<{
   cancel: []
+  resume: []
+  rollback: []
   focusReturn: []
 }>()
 
@@ -357,6 +417,8 @@ const inspectableStatuses = new Set<PlanRunStatus>([
   'running',
   'paused',
   'blocked',
+  'partial',
+  'failed',
 ])
 const hasInspectableSteps = computed(() =>
   hasSteps.value && inspectableStatuses.has(props.run.status),
@@ -386,7 +448,8 @@ const statusReason = computed(() => {
   if (props.run.status === 'paused' || props.run.status === 'blocked') {
     return safeRunReason(props.run.pauseReason || props.run.terminalReason)
   }
-  if (props.run.status === 'cancelled' || props.run.status === 'superseded') {
+  if (props.run.status === 'cancelled' || props.run.status === 'superseded'
+    || props.run.status === 'partial' || props.run.status === 'failed') {
     return safeRunReason(props.run.terminalReason || props.run.pauseReason)
   }
   return ''
@@ -408,6 +471,8 @@ const terminalRunStatuses = new Set<PlanRunStatus>([
   'completed',
   'cancelled',
   'superseded',
+  'partial',
+  'failed',
 ])
 
 watch(
@@ -656,6 +721,8 @@ const staticTodoStatus = computed<PlanRunStepStatus>(() => {
     completed: 'completed',
     cancelled: 'skipped',
     superseded: 'skipped',
+    partial: 'blocked',
+    failed: 'blocked',
   }
   return props.run.status === 'running' ? 'in_progress' : statuses[props.run.status]
 })
@@ -679,6 +746,16 @@ const checkedChecklistCount = computed(() =>
 const parallelBatch = computed<PlanParallelBatch | null>(() => props.run.parallelBatch ?? null)
 const replanInfo = computed<PlanReplanInfo | null>(() => props.run.replan ?? null)
 const hasReplan = computed(() => replanInfo.value !== null)
+/** 回滚入口：只在自动重规划保留了旧修订时出现（手动 replan 不写 rollbackRevisionId）。 */
+const rollbackAvailable = computed(() => Boolean(replanInfo.value?.rollbackRevisionId))
+const rollbackInfo = computed(() => props.run.rollback ?? null)
+
+/** paused 的 run 在摘要下方直接给「继续本次任务」，不埋在悬浮 popover 里。 */
+const showResumeEntry = computed(() => props.run.status === 'paused')
+const resumeNotice = computed(() => String(t('chat.planRun.resumeNotice', {
+  step: currentOrdinal.value,
+  total: props.run.steps.length,
+})))
 /** 前瞻跳步（观测命中后续步骤）与「重新拆解」是两种截然不同的判定，文案必须分开。 */
 const isReplanAdvance = computed(() => replanInfo.value?.mode === 'advance')
 const replanTitleLabel = computed(() => String(t(
@@ -721,6 +798,70 @@ const replanDetailLabel = computed(() => {
   width: 100%;
   max-width: calc(100vw - 24px);
   align-items: center;
+}
+
+.plan-run__resume {
+  display: flex;
+  grid-row: 2;
+  grid-column: 1 / -1;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 10px;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg-surface));
+  color: var(--text);
+}
+
+.plan-run__resume-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.plan-run__resume-title {
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+
+.plan-run__resume-note {
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.plan-run__resume-btn {
+  flex: none;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--accent-foreground);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--fs-sm);
+}
+
+.plan-run__resume-btn:hover:not(:disabled),
+.plan-run__resume-btn:focus-visible {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  outline: none;
+}
+
+.plan-run__resume-btn:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.plan-run__resume-btn:disabled {
+  opacity: var(--state-disabled-opacity);
+  cursor: not-allowed;
 }
 
 .plan-run__disclosure {
@@ -1077,7 +1218,7 @@ const replanDetailLabel = computed(() => {
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--warn) 16%, transparent);
   color: var(--warn);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   letter-spacing: 0.02em;
 }
@@ -1242,6 +1383,40 @@ const replanDetailLabel = computed(() => {
   cursor: not-allowed;
 }
 
+.plan-run__rollback-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 6px;
+}
+
+.plan-run__rollback {
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--fs-xs);
+}
+
+.plan-run__rollback:hover:not(:disabled),
+.plan-run__rollback:focus-visible {
+  background: var(--bg-hover);
+  color: var(--text);
+  outline: none;
+}
+
+.plan-run__rollback:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.plan-run__rollback:disabled {
+  opacity: var(--state-disabled-opacity);
+  cursor: not-allowed;
+}
+
 .plan-run-popover-enter-active {
   transition:
     opacity var(--dur-base) var(--ease-out),
@@ -1299,8 +1474,15 @@ const replanDetailLabel = computed(() => {
 
   .plan-run__summary,
   .plan-run__static,
-  .plan-run__end {
+  .plan-run__end,
+  .plan-run__resume-btn,
+  .plan-run__rollback {
     min-height: 44px;
+  }
+
+  .plan-run__resume {
+    flex-direction: column;
+    align-items: stretch;
   }
 
   .plan-run__popover {

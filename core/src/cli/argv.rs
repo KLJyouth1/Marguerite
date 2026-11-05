@@ -88,6 +88,7 @@ impl Default for Args {
 pub const SUBCOMMANDS: &[&str] = &[
     "doctor",
     "model",
+    "ledger",
     "mcp",
     "skills",
     "session",
@@ -139,6 +140,12 @@ const SUBCOMMAND_FLAGS_WITH_VALUE: &[&str] = &[
     "--tokens",
     "--usd",
     "--limit",
+    // ledger list/resolve 的旗标（handler 自行解析；解析器必须透传）
+    "--state",
+    "--session",
+    "--turn",
+    "--as",
+    "--reason",
 ];
 
 /// 子命令后置旗标（布尔）：无值，仅透传给 handler。
@@ -594,12 +601,30 @@ mod tests {
     fn test_model_tier_budget_ledger_flags_pass_through() {
         // 回归：这些旗标此前不在白名单，argv 层直接报「未知选项」，
         // 导致 `model tier --effort` / `model budget --tokens` / `model ledger --limit` 全部不可用。
-        let t = parse_args_with(&["marguerite", "model", "tier", "flagship", "--effort", "deep"]);
+        let t = parse_args_with(&[
+            "marguerite",
+            "model",
+            "tier",
+            "flagship",
+            "--effort",
+            "deep",
+        ]);
         assert_eq!(t.sub_args, vec!["tier", "flagship", "--effort", "deep"]);
         assert!(t.unknown_flags.is_empty());
 
-        let b = parse_args_with(&["marguerite", "model", "budget", "--tokens", "1000", "--usd", "2.5"]);
-        assert_eq!(b.sub_args, vec!["budget", "--tokens", "1000", "--usd", "2.5"]);
+        let b = parse_args_with(&[
+            "marguerite",
+            "model",
+            "budget",
+            "--tokens",
+            "1000",
+            "--usd",
+            "2.5",
+        ]);
+        assert_eq!(
+            b.sub_args,
+            vec!["budget", "--tokens", "1000", "--usd", "2.5"]
+        );
         assert!(b.unknown_flags.is_empty());
 
         let l = parse_args_with(&["marguerite", "model", "ledger", "--limit", "5"]);
@@ -610,13 +635,61 @@ mod tests {
         let d = parse_args_with(&["marguerite", "model", "deploy", "qwen3.8-27b", "--activate"]);
         assert_eq!(d.sub_args, vec!["deploy", "qwen3.8-27b", "--activate"]);
         assert!(d.unknown_flags.is_empty());
-        let o = parse_args_with(&["marguerite", "model", "ollama", "deploy", "qwen3:8b", "--activate"]);
-        assert_eq!(o.sub_args, vec!["ollama", "deploy", "qwen3:8b", "--activate"]);
+        let o = parse_args_with(&[
+            "marguerite",
+            "model",
+            "ollama",
+            "deploy",
+            "qwen3:8b",
+            "--activate",
+        ]);
+        assert_eq!(
+            o.sub_args,
+            vec!["ollama", "deploy", "qwen3:8b", "--activate"]
+        );
         assert!(o.unknown_flags.is_empty());
         // 不带 --activate 时只透传位置参数
         let dn = parse_args_with(&["marguerite", "model", "deploy", "qwen3.8-27b"]);
         assert_eq!(dn.sub_args, vec!["deploy", "qwen3.8-27b"]);
         assert!(dn.unknown_flags.is_empty());
+    }
+
+    #[test]
+    fn test_ledger_subcommand_flags_pass_through() {
+        let l = parse_args_with(&[
+            "marguerite",
+            "ledger",
+            "list",
+            "--state",
+            "unknown",
+            "--session",
+            "s1",
+            "--limit",
+            "5",
+            "--json",
+        ]);
+        assert_eq!(
+            l.sub_args,
+            vec!["list", "--state", "unknown", "--session", "s1", "--limit", "5"]
+        );
+        assert!(l.json, "--json 必须被顶层消费");
+        assert!(l.unknown_flags.is_empty());
+
+        let r = parse_args_with(&[
+            "marguerite",
+            "ledger",
+            "resolve",
+            "abc",
+            "--as",
+            "abandoned",
+            "--reason",
+            "人工确认",
+        ]);
+        assert_eq!(
+            r.sub_args,
+            vec!["resolve", "abc", "--as", "abandoned", "--reason", "人工确认"]
+        );
+        assert!(r.unknown_flags.is_empty());
     }
 
     #[test]

@@ -345,6 +345,12 @@
       "description": "Permission identifier",
       "oneOf": [
         {
+          "description": "Enables the app_version_info command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-app-version-info",
+          "markdownDescription": "Enables the app_version_info command without any pre-configured scope."
+        },
+        {
           "description": "Enables the autostart_set command without any pre-configured scope.",
           "type": "string",
           "const": "allow-autostart-set",
@@ -357,10 +363,64 @@
           "markdownDescription": "Enables the autostart_status command without any pre-configured scope."
         },
         {
+          "description": "Enables the check_for_updates command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-check-for-updates",
+          "markdownDescription": "Enables the check_for_updates command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the conversation_float_show command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-conversation-float-show",
+          "markdownDescription": "Enables the conversation_float_show command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the diagnostics_export_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-diagnostics-export-status",
+          "markdownDescription": "Enables the diagnostics_export_status command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the dismiss_update_recovery command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-dismiss-update-recovery",
+          "markdownDescription": "Enables the dismiss_update_recovery command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the download_update command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-download-update",
+          "markdownDescription": "Enables the download_update command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the export_diagnostics_bundle command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-export-diagnostics-bundle",
+          "markdownDescription": "Enables the export_diagnostics_bundle command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the install_downloaded_update command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-install-downloaded-update",
+          "markdownDescription": "Enables the install_downloaded_update command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the launch_downloader command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-launch-downloader",
+          "markdownDescription": "Enables the launch_downloader command without any pre-configured scope."
+        },
+        {
           "description": "Enables the notify_turn_ended command without any pre-configured scope.",
           "type": "string",
           "const": "allow-notify-turn-ended",
           "markdownDescription": "Enables the notify_turn_ended command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the open_url command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-open-url",
+          "markdownDescription": "Enables the open_url command without any pre-configured scope."
         },
         {
           "description": "Enables the pet_overlay_hide command without any pre-configured scope.",
@@ -375,6 +435,12 @@
           "markdownDescription": "Enables the pet_overlay_move command without any pre-configured scope."
         },
         {
+          "description": "Enables the pet_overlay_reset_background command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-pet-overlay-reset-background",
+          "markdownDescription": "Enables the pet_overlay_reset_background command without any pre-configured scope."
+        },
+        {
           "description": "Enables the pet_overlay_show command without any pre-configured scope.",
           "type": "string",
           "const": "allow-pet-overlay-show",
@@ -385,6 +451,24 @@
           "type": "string",
           "const": "allow-pet-overlay-toggle",
           "markdownDescription": "Enables the pet_overlay_toggle command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the restart_app command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-restart-app",
+          "markdownDescription": "Enables the restart_app command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the reveal_path command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-reveal-path",
+          "markdownDescription": "Enables the reveal_path command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the rollback_update command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-rollback-update",
+          "markdownDescription": "Enables the rollback_update command without any pre-configured scope."
         },
         {
           "description": "Enables the sidecar_log_dir command without any pre-configured scope.",
@@ -411,6 +495,18 @@
           "markdownDescription": "Enables the sidecar_stop command without any pre-configured scope."
         },
         {
+          "description": "Enables the task_ball_hide command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-task-ball-hide",
+          "markdownDescription": "Enables the task_ball_hide command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the task_ball_show command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-task-ball-show",
+          "markdownDescription": "Enables the task_ball_show command without any pre-configured scope."
+        },
+        {
           "description": "Enables the task_overlay_hide command without any pre-configured scope.",
           "type": "string",
           "const": "allow-task-overlay-hide",
@@ -421,6 +517,24 @@
           "type": "string",
           "const": "allow-task-overlay-move",
           "markdownDescription": "Enables the task_overlay_move command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the update_preflight command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-update-preflight",
+          "markdownDescription": "Enables the update_preflight command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the update_recovery_state command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-update-recovery-state",
+          "markdownDescription": "Enables the update_recovery_state command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the app_version_info command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-app-version-info",
+          "markdownDescription": "Denies the app_version_info command without any pre-configured scope."
         },
         {
           "description": "Denies the autostart_set command without any pre-configured scope.",
@@ -435,10 +549,64 @@
           "markdownDescription": "Denies the autostart_status command without any pre-configured scope."
         },
         {
+          "description": "Denies the check_for_updates command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-check-for-updates",
+          "markdownDescription": "Denies the check_for_updates command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the conversation_float_show command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-conversation-float-show",
+          "markdownDescription": "Denies the conversation_float_show command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the diagnostics_export_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-diagnostics-export-status",
+          "markdownDescription": "Denies the diagnostics_export_status command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the dismiss_update_recovery command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-dismiss-update-recovery",
+          "markdownDescription": "Denies the dismiss_update_recovery command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the download_update command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-download-update",
+          "markdownDescription": "Denies the download_update command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the export_diagnostics_bundle command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-export-diagnostics-bundle",
+          "markdownDescription": "Denies the export_diagnostics_bundle command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the install_downloaded_update command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-install-downloaded-update",
+          "markdownDescription": "Denies the install_downloaded_update command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the launch_downloader command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-launch-downloader",
+          "markdownDescription": "Denies the launch_downloader command without any pre-configured scope."
+        },
+        {
           "description": "Denies the notify_turn_ended command without any pre-configured scope.",
           "type": "string",
           "const": "deny-notify-turn-ended",
           "markdownDescription": "Denies the notify_turn_ended command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the open_url command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-open-url",
+          "markdownDescription": "Denies the open_url command without any pre-configured scope."
         },
         {
           "description": "Denies the pet_overlay_hide command without any pre-configured scope.",
@@ -453,6 +621,12 @@
           "markdownDescription": "Denies the pet_overlay_move command without any pre-configured scope."
         },
         {
+          "description": "Denies the pet_overlay_reset_background command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-pet-overlay-reset-background",
+          "markdownDescription": "Denies the pet_overlay_reset_background command without any pre-configured scope."
+        },
+        {
           "description": "Denies the pet_overlay_show command without any pre-configured scope.",
           "type": "string",
           "const": "deny-pet-overlay-show",
@@ -463,6 +637,24 @@
           "type": "string",
           "const": "deny-pet-overlay-toggle",
           "markdownDescription": "Denies the pet_overlay_toggle command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the restart_app command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-restart-app",
+          "markdownDescription": "Denies the restart_app command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the reveal_path command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-reveal-path",
+          "markdownDescription": "Denies the reveal_path command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the rollback_update command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-rollback-update",
+          "markdownDescription": "Denies the rollback_update command without any pre-configured scope."
         },
         {
           "description": "Denies the sidecar_log_dir command without any pre-configured scope.",
@@ -489,6 +681,18 @@
           "markdownDescription": "Denies the sidecar_stop command without any pre-configured scope."
         },
         {
+          "description": "Denies the task_ball_hide command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-task-ball-hide",
+          "markdownDescription": "Denies the task_ball_hide command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the task_ball_show command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-task-ball-show",
+          "markdownDescription": "Denies the task_ball_show command without any pre-configured scope."
+        },
+        {
           "description": "Denies the task_overlay_hide command without any pre-configured scope.",
           "type": "string",
           "const": "deny-task-overlay-hide",
@@ -499,6 +703,18 @@
           "type": "string",
           "const": "deny-task-overlay-move",
           "markdownDescription": "Denies the task_overlay_move command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the update_preflight command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-update-preflight",
+          "markdownDescription": "Denies the update_preflight command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the update_recovery_state command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-update-recovery-state",
+          "markdownDescription": "Denies the update_recovery_state command without any pre-configured scope."
         },
         {
           "description": "Default core plugins set.\n#### This default permission set includes:\n\n- `core:path:default`\n- `core:event:default`\n- `core:window:default`\n- `core:webview:default`\n- `core:app:default`\n- `core:image:default`\n- `core:resources:default`\n- `core:menu:default`\n- `core:tray:default`",

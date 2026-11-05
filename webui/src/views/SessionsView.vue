@@ -195,6 +195,8 @@ interface AgentsListResponse {
 }
 
 interface DeleteResponse {
+  ok?: boolean
+  error?: string
   deleted?: string[]
   errors?: unknown[]
 }
@@ -630,12 +632,22 @@ async function removeSession(item: SessionItem) {
   try {
     result = await rpc.call<DeleteResponse>('sessions.delete', { keys: [item.key] })
   } catch (err) {
-    console.warn('Delete failed: ' + (err instanceof Error ? err.message : String(err)))
+    // 删除失败必须让用户看见：此前只 console.warn，按钮点完像“已经删了”。
+    pushToast(t('sessions.delete.failed', { error: ioError(err) }), { tone: 'danger' })
+    void loadSessions()
+    return
+  }
+  if (result?.ok === false) {
+    pushToast(t('sessions.delete.failed', { error: result.error || 'sessions.delete returned ok:false' }), { tone: 'danger' })
+    void loadSessions()
     return
   }
   const deleted = new Set(result?.deleted || [])
   if (!deleted.has(item.key)) {
-    console.warn('Delete failed: session was not reported deleted', result?.errors)
+    const detail = result?.errors?.length
+      ? JSON.stringify(result.errors)
+      : '后端未报告该会话已删除'
+    pushToast(t('sessions.delete.failed', { error: detail }), { tone: 'danger' })
     void loadSessions()
     return
   }
@@ -814,7 +826,7 @@ onUnmounted(teardownLive)
 }
 
 
-@media (max-width: 760px) {
+@media (max-width: 767.98px) {
   .sessions-stage {
     padding-bottom: var(--sp-6);
   }

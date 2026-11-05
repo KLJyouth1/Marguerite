@@ -156,10 +156,7 @@ mod tests {
             "session.event.task_group.done",
             "session.event.task_group.failed",
         ] {
-            let frame = envelope_to_frame(
-                &pyengine_envelope(json!(name), "pyengine.s1"),
-                1,
-            );
+            let frame = envelope_to_frame(&pyengine_envelope(json!(name), "pyengine.s1"), 1);
             assert_eq!(frame["event"], name, "{name} 必须原样透传");
         }
     }
@@ -176,15 +173,8 @@ mod tests {
     /// 侧车真实发射的顶层事件必须原样到达前端（此前被拍平成 status）。
     #[test]
     fn pyengine_top_level_task_and_epoch_events_are_forwarded() {
-        for name in [
-            "task.queued",
-            "task.running",
-            "session.epoch_changed",
-        ] {
-            let frame = envelope_to_frame(
-                &pyengine_envelope(json!(name), "pyengine.s1"),
-                1,
-            );
+        for name in ["task.queued", "task.running", "session.epoch_changed"] {
+            let frame = envelope_to_frame(&pyengine_envelope(json!(name), "pyengine.s1"), 1);
             assert_eq!(frame["event"], name, "{name} 必须原样透传");
         }
     }
@@ -202,10 +192,7 @@ mod tests {
             "artifact.updated",
             "",
         ] {
-            let frame = envelope_to_frame(
-                &pyengine_envelope(json!(bad), "pyengine.s1"),
-                1,
-            );
+            let frame = envelope_to_frame(&pyengine_envelope(json!(bad), "pyengine.s1"), 1);
             assert_eq!(frame["event"], "session.event.status", "{bad:?} 必须被拒绝");
         }
     }

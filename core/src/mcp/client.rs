@@ -180,6 +180,18 @@ impl McpClient {
         self.stdio.is_some()
     }
 
+    /// 连接端点标识（#72 单调性守卫的**去重依据**，与展示用 [`label`] 刻意不同）。
+    ///
+    /// `label` 会为面板归一（`…/mcp` → "mcp"），不能拿来判重；判重必须用**全量端点**：
+    /// HTTP 用完整 URL（不同端口/路径 = 不同服务器），stdio 用 command + args
+    /// （同命令同参数 = 同一服务器的重复接入；参数不同 = 不同服务器）。
+    pub fn endpoint_identity(&self) -> String {
+        match &self.stdio {
+            Some(spec) => format!("stdio:{} {}", spec.command, spec.args.join(" ")),
+            None => format!("http:{}", self.server_url),
+        }
+    }
+
     /// 服务器展示名（供工具目录标注 MCP 来源）。
     ///
     /// 优先取 URL 最后一段路径（如 `…/mcp` → "mcp"）；纯 host:port 形式则

@@ -137,7 +137,8 @@ pub fn truncate_for_context(tool: &str, output: &str) -> String {
         Some(fp) => format!("原文全文可用 tool_output_retrieve(\"{fp}\") 取回"),
         None => "原文留底不可用（超过留底上限或磁盘不可写）".to_string(),
     };
-    let truncated = middle_truncate_with_hint(output, DEFAULT_HEAD_CHARS, DEFAULT_TAIL_CHARS, &hint);
+    let truncated =
+        middle_truncate_with_hint(output, DEFAULT_HEAD_CHARS, DEFAULT_TAIL_CHARS, &hint);
     tracing::info!(
         tool = %tool,
         omitted_chars = omitted,
@@ -161,7 +162,9 @@ mod tests {
 
     #[test]
     fn keeps_head_and_tail_and_reports_omitted_count() {
-        let text: String = (0..100).map(|i| char::from(b'a' + (i % 26) as u8)).collect();
+        let text: String = (0..100)
+            .map(|i| char::from(b'a' + (i % 26) as u8))
+            .collect();
         let out = middle_truncate(&text, 10, 10);
         assert!(out.was_truncated());
         assert_eq!(out.omitted_chars, Some(80));

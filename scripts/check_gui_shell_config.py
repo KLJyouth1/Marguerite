@@ -15,14 +15,16 @@
 这个事实在仓库里没有任何自动化守卫，只靠 AGENTS.md 的一段注释提醒。
 注释会被忽略，守卫不会。
 
-# 本脚本断言的四条不变量
+# 本脚本断言的七条不变量
 
 1. 主窗口 `url` 指向网关 `/control/`，或指向 `splash.html` 且 `lib.rs` 具备
    「就绪后 navigate 到 /control/」的完整链路（2026-10-23 起的真实启动流程）；
 2. `frontendDist` 是 `webui/dist`（唯一前端产物来源）；
 3. `bundle.resources` 只声明 webui 的资源，**不声明** `gui/dist`；
 4. `beforeDevCommand` 不再启动一个已不存在的前端 dev server；
-5. `gui/src` 目录不存在（前端已归档，见 docs/prd/2026-10-21-gui-react-retire.md）。
+5. `gui/src` 目录不存在（前端已归档，见 docs/prd/2026-10-21-gui-react-retire.md）；
+6. splash 页的「跳过」入口必须首帧可见（不得延迟到 N 秒才显示）；
+7. splash 的品牌额外停留上限不超过 1.2s，且禁止恢复 2026-10-29 的 6–30s 随机纯等待。
 
 退出码：0 = 全部成立；1 = 有不变量被破坏（逐条打印原因）。
 `--self-check`：用合成夹具验证判定函数本身（不依赖当前工作区），0 = 自检通过。
@@ -31,16 +33,49 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CONF = ROOT / "gui" / "src-tauri" / "tauri.conf.json"
 LIB_RS = ROOT / "gui" / "src-tauri" / "src" / "lib.rs"
+SPLASH_PAGE = ROOT / "webui" / "public" / "splash.html"
 
 # 网关托管前端的位置。桌面端是"壳 + 网关托管"架构，不是"壳 + 本地 dist"。
 GATEWAY_CONTROL_PATH = "/control/"
 SPLASH_URL = "splash.html"
+
+# 「品牌额外停留」的硬上限。2026-11-03 撤销 6–30s 随机等待时定的预算：
+# 实测真实初始化只要 0.6–1.1s，任何为观感追加的停留都不得超过这个数。
+SPLASH_MAX_DWELL_BUDGET_MS = 1_200
+
+# 2026-10-29（43158daa4）曾引入的随机纯等待特征；禁止回潮。
+LEGACY_SPLASH_TOKENS = ("MIN_SPLASH_MS", "MAX_SPLASH_MS", "splash_target_ms")
+
+
+def _rust_u64(lib_src: str, const_name: str) -> int | None:
+    """读取 `const NAME: u64 = 1_200;` 的数值（允许下划线分隔）。"""
+    match = re.search(rf"const\s+{const_name}\s*:\s*u64\s*=\s*(\d[\d_]*)", lib_src)
+    if not match:
+        return None
+    return int(match.group(1).replace("_", ""))
+
+
+def _splash_branch(lib_src: str) -> str | None:
+    """截出「已就绪 → 导航主窗口」这一段，用来锁住分支内不得再 sleep。
+
+    只认第一次出现的就绪判定之后、第一次取 main 窗口之前；找不到返回 None（交给
+    其它不变量判断，避免本函数在合成夹具上假红）。
+    """
+    marker = "if matches!(last, ControlProbe::Ready) {"
+    start = lib_src.find(marker)
+    if start < 0:
+        return None
+    end = lib_src.find('get_webview_window("main")', start)
+    if end < 0:
+        return None
+    return lib_src[start:end]
 
 
 def check_main_window_url(url: str, lib_src: str) -> list[str]:
@@ -58,8 +93,28 @@ def check_main_window_url(url: str, lib_src: str) -> list[str]:
             failures.append("splash 启动模式要求 lib.rs 在就绪后调用 win.navigate(...)")
         if GATEWAY_CONTROL_PATH not in lib_src:
             failures.append("lib.rs 的 control_url() 必须指向 /control/")
-        if "MIN_SPLASH_MS" not in lib_src:
-            failures.append("splash 启动模式要求声明 MIN_SPLASH_MS（首帧动画最短展示时长）")
+        legacy = [token for token in LEGACY_SPLASH_TOKENS if token in lib_src]
+        if legacy:
+            failures.append(
+                "splash 启动模式禁止恢复 6–30s 随机/最短停留（2026-11-03 已撤销）："
+                + "、".join(legacy)
+                + "\n     → 就绪信号到达即导航；如需品牌停留，只允许 <= "
+                + f"{SPLASH_MAX_DWELL_BUDGET_MS}ms 的人工停留"
+            )
+        branch = _splash_branch(lib_src)
+        if branch is not None and "thread::sleep" in branch:
+            failures.append(
+                "splash 就绪分支里不得 sleep —— 就绪即导航，人工停留必须为 0ms"
+                "（品牌停留上限只作为常量预算，不得用等待消费它）"
+            )
+        dwell = _rust_u64(lib_src, "SPLASH_MAX_DWELL_MS")
+        if dwell is None:
+            failures.append("splash 启动模式要求声明 SPLASH_MAX_DWELL_MS（品牌额外停留硬上限）")
+        elif dwell > SPLASH_MAX_DWELL_BUDGET_MS:
+            failures.append(
+                f"SPLASH_MAX_DWELL_MS={dwell}ms 超过 {SPLASH_MAX_DWELL_BUDGET_MS}ms 上限 "
+                "（启动层不得用秒数换观感）"
+            )
         return failures
     if ":1420" in url or "localhost:1420" in url:
         return [
@@ -69,6 +124,23 @@ def check_main_window_url(url: str, lib_src: str) -> list[str]:
         f"主窗口 url 必须是 {GATEWAY_CONTROL_PATH!r} 或 {SPLASH_URL!r}，实际 {url!r}"
         "\n     → 桌面端是「壳 + 网关托管 webui」；改成加载本地 dist 会让运行时拿不到网关能力"
     ]
+
+
+def check_splash_page(html: str) -> list[str]:
+    """splash 页自身的不变量：跳过入口首帧可用，且没有「养鱼式」延迟显示。
+
+    纯函数，便于用合成夹具自检。
+    """
+    failures: list[str] = []
+    if 'id="enter"' not in html:
+        failures.append('splash.html 缺少跳过入口（id="enter"）')
+    if "@media (prefers-reduced-motion: reduce)" in html and ".panel { animation: none; }" not in html:
+        failures.append("splash.html 的淡入必须在 prefers-reduced-motion 下关闭")
+    if re.search(r"\.enter\s*\{[^}]*display\s*:\s*none", html, re.S):
+        failures.append("跳过入口不得默认 display:none —— 它必须首帧即可点击")
+    if "classList.add('show')" in html or re.search(r"sec\s*>=\s*8", html):
+        failures.append("跳过入口不得延迟到 8s 才显示（首帧即可点击，不必等动画结束）")
+    return failures
 
 
 def main() -> int:
@@ -131,10 +203,17 @@ def main() -> int:
             "\n     → 前端只在 webui/（Vue）维护，源码归档在 docs/legacy/gui-react-2026-10-21/"
         )
 
+    # 7. splash 页：跳过入口首帧可用（不得延迟显示 / 不得用秒数换观感）
+    if not SPLASH_PAGE.exists():
+        failures.append(f"找不到 {SPLASH_PAGE.relative_to(ROOT)}（splash 入口无法校验）")
+    else:
+        failures.extend(check_splash_page(SPLASH_PAGE.read_text(encoding="utf-8")))
+
     print("=== gui 壳架构不变量 ===")
     print(f"  主窗口 url      : {windows[0].get('url') if windows else '(缺失)'}")
     print(f"  frontendDist    : {build.get('frontendDist')}")
     print(f"  bundle.resources: {len(resource_keys)} 项")
+    print(f"  splash 停留上限 : {SPLASH_MAX_DWELL_BUDGET_MS}ms")
     print()
 
     if failures:
@@ -145,6 +224,7 @@ def main() -> int:
         return 1
 
     print("[PASS] 主窗口经网关加载 webui，frontendDist = webui/dist，gui/src 不存在。")
+    print("[PASS] splash 跳过入口首帧可见；品牌额外停留上限 <= 1200ms，无 6–30s 随机等待。")
     print("闸门通过：单一前端架构成立。")
     return 0
 
@@ -153,7 +233,7 @@ def self_check() -> int:
     """用合成夹具验证判定函数（不读当前工作区，防止守卫与实现一起腐烂）。"""
     good_lib = """
 fn control_url() -> String { format!("http://localhost:18790/control/") }
-const MIN_SPLASH_MS: u64 = 6000;
+const SPLASH_MAX_DWELL_MS: u64 = 1_200;
 fn go(win: &Window) { let _ = win.navigate(control_url()); }
 """
     cases: list[tuple[str, str, str, int]] = [
@@ -162,10 +242,45 @@ fn go(win: &Window) { let _ = win.navigate(control_url()); }
         ("splash 缺 control_url", SPLASH_URL, good_lib.replace("fn control_url()", "fn other()"), 1),
         ("splash 缺 navigate", SPLASH_URL, good_lib.replace("win.navigate(", "win.doSomething("), 1),
         ("splash 缺 /control/", SPLASH_URL, good_lib.replace("/control/", "/app/"), 1),
-        ("splash 缺 MIN_SPLASH_MS", SPLASH_URL, good_lib.replace("MIN_SPLASH_MS", "MIN_MS"), 1),
+        ("splash 缺停留上限常量", SPLASH_URL, good_lib.replace("SPLASH_MAX_DWELL_MS", "SPLASH_MS"), 1),
+        ("splash 停留上限超预算", SPLASH_URL, good_lib.replace("1_200", "6_000"), 1),
+        (
+            "splash 随机等待回潮",
+            SPLASH_URL,
+            good_lib.replace(
+                "fn control_url()",
+                "const MIN_SPLASH_MS: u64 = 6_000;\nfn control_url()",
+            ),
+            1,
+        ),
+        (
+            "splash 就绪分支 sleep 回潮",
+            SPLASH_URL,
+            good_lib
+            + """
+fn branch(last: ControlProbe, handle: Handle) {
+    if matches!(last, ControlProbe::Ready) {
+        std::thread::sleep(std::time::Duration::from_millis(1500));
+        let _win = handle.get_webview_window("main");
+    }
+}
+""",
+            1,
+        ),
         ("本地 dist 模式", "index.html", good_lib, 1),
         ("Vite dev 端口", "http://localhost:1420", good_lib, 1),
     ]
+
+    good_page = (
+        '<a class="enter" id="enter" href="http://localhost:18790/control/">跳过动画，进入控制台</a>'
+        '<style>.enter { display: inline-block; }</style>'
+    )
+    page_cases: list[tuple[str, str, int]] = [
+        ("splash 页首帧可跳过", good_page, 0),
+        ("splash 页跳过入口被隐藏", good_page.replace("display: inline-block", "display: none"), 1),
+        ("splash 页跳过入口延迟 8s", good_page + "<script>if (sec >= 8) x();</script>", 1),
+    ]
+
     failed = 0
     for name, url, lib_src, expected in cases:
         got = len(check_main_window_url(url, lib_src))
@@ -173,14 +288,29 @@ fn go(win: &Window) { let _ = win.navigate(control_url()); }
         print(f"[{'PASS' if ok else 'FAIL'}] self-check: {name}（预期{'通过' if expected == 0 else '拒绝'}，实际失败项 {got}）")
         if not ok:
             failed += 1
+    for name, html, expected in page_cases:
+        got = len(check_splash_page(html))
+        ok = (got == 0) if expected == 0 else (got > 0)
+        print(f"[{'PASS' if ok else 'FAIL'}] self-check: {name}（预期{'通过' if expected == 0 else '拒绝'}，实际失败项 {got}）")
+        if not ok:
+            failed += 1
+
+    total = len(cases) + len(page_cases)
     if failed:
-        print(f"\n自检失败：{failed}/{len(cases)} 条夹具不符合预期。")
+        print(f"\n自检失败：{failed}/{total} 条夹具不符合预期。")
         return 1
-    print(f"\n自检通过：{len(cases)}/{len(cases)} 条夹具均符合预期。")
+    print(f"\n自检通过：{total}/{total} 条夹具均符合预期。")
     return 0
 
 
 if __name__ == "__main__":
+    # 结论行是 ASCII 的 [PASS]/[FAIL]，失败原因却是中文：Windows 控制台代码页 cp936 会把
+    # 重定向到文件的原因写成乱码（AGENTS.md §4）。先固定 UTF-8，再分派。
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+    except (OSError, ValueError):
+        pass
     if "--self-check" in sys.argv[1:]:
         sys.exit(self_check())
     sys.exit(main())

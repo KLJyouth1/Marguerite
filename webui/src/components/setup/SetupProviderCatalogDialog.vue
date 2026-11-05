@@ -14,6 +14,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   close: [restoreFocus?: boolean]
   select: [providerId: string]
+  selectCustom: []
 }>()
 const { t, locale } = useI18n()
 const pickerRef = ref<HTMLElement | null>(null)
@@ -196,6 +197,22 @@ watch(() => props.open, open => {
       role="listbox"
       :aria-label="t('setup.provider.providerResults')"
     >
+      <section class="provider-picker__group provider-picker__group--pinned" role="presentation">
+        <p class="provider-picker__group-label">{{ t('settings.customProviders.pinnedGroupLabel') }}</p>
+        <button
+          id="setup-provider-catalog-option-custom"
+          type="button"
+          class="provider-picker__option provider-picker__option--custom"
+          data-testid="provider-custom-option"
+          @click="emit('selectCustom')"
+        >
+          <span class="provider-picker__option-copy">
+            <strong>{{ t('settings.customProviders.title') }}</strong>
+            <code>{{ t('settings.customProviders.pinnedHint') }}</code>
+          </span>
+          <span class="control-pill custom-providers__badge">{{ t('settings.customProviders.badge') }}</span>
+        </button>
+      </section>
       <section v-if="recommendedProviders.length" class="provider-picker__group" role="presentation">
         <p class="provider-picker__group-label">{{ t('setup.provider.recommendedProviders') }}</p>
         <div
@@ -254,7 +271,13 @@ watch(() => props.open, open => {
           </span>
         </button>
       </section>
-      <p v-if="filtered.length === 0" class="provider-picker__empty">{{ t('setup.provider.noProviderMatches') }}</p>
+      <p v-if="filtered.length === 0 && query" class="provider-picker__empty">
+        {{ t('settings.customProviders.searchEmpty') }}
+        <button type="button" class="btn btn--ghost" @click="query = ''">
+          {{ t('settings.customProviders.clearSearch') }}
+        </button>
+      </p>
+      <p v-else-if="filtered.length === 0" class="provider-picker__empty">{{ t('setup.provider.noProviderMatches') }}</p>
     </div>
   </section>
 </template>
@@ -446,12 +469,30 @@ watch(() => props.open, open => {
   color: var(--text);
 }
 .provider-picker__empty {
+  align-items: center;
   color: var(--text-muted);
+  display: flex;
+  flex-wrap: wrap;
   font-size: var(--fs-sm);
+  gap: var(--sp-2);
+  justify-content: center;
   margin: var(--sp-3);
   text-align: center;
 }
-@container provider-panel (max-width: 560px) {
+.provider-picker__group--pinned {
+  border-bottom: 1px dashed var(--border);
+  padding-bottom: var(--sp-2);
+}
+.provider-picker__option--custom {
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 22%, var(--border));
+}
+.provider-picker__option--custom .custom-providers__badge {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 34%, transparent);
+  color: var(--accent-deep);
+}
+@container provider-panel (max-width: 640px) {
   .provider-picker__option { align-items: center; gap: var(--sp-2); }
   .provider-picker__option--with-offer { padding-right: clamp(136px, 46%, 172px); }
   .provider-picker__results-head { align-items: flex-start; flex-direction: column; gap: var(--sp-1); }

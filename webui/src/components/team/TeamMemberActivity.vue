@@ -158,7 +158,7 @@ const durationText = computed(() => {
   margin: 0;
   padding-top: 8px;
   border-top: 1px solid var(--hairline);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
 }
 
 .member-activity__row {
@@ -236,7 +236,7 @@ const durationText = computed(() => {
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--info) 12%, var(--card));
   color: var(--text);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
 }
 
 .member-activity__note--error {

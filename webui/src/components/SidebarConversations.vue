@@ -46,7 +46,7 @@ import Icon from './Icon.vue'
 import { useConfirm } from '@/composables/useConfirm'
 import { useDocumentEvent } from '@/composables/useDocumentEvent'
 import { shouldShowAgentFilterBadge } from '@/utils/sidebarConversations'
-import { sessionRelativeTime } from '@/utils/messageTime'
+import { sessionListTime } from '@/utils/messageTime'
 
 const props = withDefaults(defineProps<{
   sections: SidebarSection[]
@@ -139,43 +139,48 @@ function needsDistinctMeta(row: SidebarConversationItem): boolean {
   return (sessionTitleCounts.value.get(title) ?? 0) > 1
 }
 
-function formatClockTime(ts: number | undefined): string {
-  if (!ts) return ''
-  const d = new Date(Number(ts))
-  const hh = String(d.getHours()).padStart(2, '0')
-  const mm = String(d.getMinutes()).padStart(2, '0')
-  return `${hh}:${mm}`
-}
-
-function sameLocalDay(a: Date, b: Date): boolean {
-  return a.getFullYear() === b.getFullYear()
-    && a.getMonth() === b.getMonth()
-    && a.getDate() === b.getDate()
-}
-
 /**
- * A8「真实区分信息」的最小收敛（A2 复核修正）：**当天**用真实时刻 HH:MM，用于区分
- * 两条同名/极短标题的会话；**跨天**则退回与其余会话行一致的绝对日期——裸时刻一旦
- * 脱离当天上下文（如三天前的 `01:28`）会被误读成「今天」，反而制造歧义。
+ * 会话行时间统一规则（2026-11-02）：
+ *   · 今天 → HH:MM
+ *   · 7 天内 → 相对时长
+ *   · 更早 → 日期
+ *
+ * 以前同一屏混着「20:13 / 20 分钟前 / 2026/10/27」三套：短标题走裸时刻、
+ * 长标题走闲置时长、跨天走日期。现在无论标题长短、无论是否重名，都只走
+ * `sessionListTime` 这一把尺子，横向比较新旧不再靠猜。
  */
-function distinctTimeText(ts: number | undefined, now = Date.now()): string {
+function rowClock(ts: number | undefined, now = Date.now()): string {
   if (!ts) return ''
   const d = new Date(Number(ts))
   if (Number.isNaN(d.getTime())) return ''
-  return sameLocalDay(d, new Date(now)) ? formatClockTime(ts) : sessionRelativeTime(ts, now)
+  return sessionListTime(ts, now)
 }
 
-/** 行内 meta：可辨识标题用模糊空闲时长；极短/重名改用真实时刻（当天）或绝对日期。 */
+/**
+ * 闲置锚点：优先用服务端算好的 `idleSeconds` 反推「最后活跃时刻」；
+ * 旧网关没下发时回退 `updatedAt`（诚实降级，不伪造）。
+ */
+function idleAnchorMs(row: SidebarConversationItem): number | undefined {
+  if (row.idleSeconds != null && Number.isFinite(row.idleSeconds) && row.idleSeconds >= 0) {
+    return Date.now() - row.idleSeconds * 1000
+  }
+  return row.updatedAt
+}
+
+/**
+ * 行内 meta：统一走 `rowClock`（今天 HH:MM / 7 天内相对 / 更早日期）。
+ * 锚点优先服务端 `idleSeconds`（按最后一条消息时间算）；旧网关省略时回退
+ * `updatedAt`，绝不把「排序用的更新时间」伪装成「闲置时长」。
+ */
 function rowMetaLabel(row: SidebarConversationItem): string {
-  return needsDistinctMeta(row)
-    ? distinctTimeText(row.updatedAt)
-    : sessionRelativeTime(row.updatedAt)
+  const anchor = idleAnchorMs(row) ?? row.updatedAt
+  return anchor ? rowClock(anchor) : ''
 }
 
-/** `title` 兜底提示：完整标题；极短/重名时附带真实时刻/日期，避免两条同名无从区分。 */
+/** 悬停/读屏兜底：完整标题；极短/重名时附带同一把尺子的时间，避免两条同名无从区分。 */
 function rowTitleHint(row: SidebarConversationItem): string {
   if (!needsDistinctMeta(row)) return row.title
-  const clock = distinctTimeText(row.updatedAt)
+  const clock = rowClock(row.updatedAt)
   return clock ? `${row.title} · ${clock}` : row.title
 }
 
@@ -1107,9 +1112,9 @@ function onSelectRow(row: SidebarConversationItem) {
                 <span class="sidebar-run-text">{{ t('shared.sidebar.taskRunning') }}</span>
               </span>
               <span
-                v-else-if="row.updatedAt"
+                v-else-if="row.idleSeconds != null || row.updatedAt"
                 class="sidebar-idle-time"
-                :title="formatIdleTitle(row.updatedAt)"
+                :title="formatIdleTitle(idleAnchorMs(row))"
               >{{ rowMetaLabel(row) }}</span>
               <Icon
                 v-if="row.pinned"

@@ -919,7 +919,7 @@ onBeforeUnmount(() => {
 
 /* This is the hard safety floor only. JavaScript owns the 1120px enter / 1104px
    exit hysteresis; using the enter value here would defeat that hysteresis. */
-@container chat-thread-shell (max-width: 1104px) {
+@container chat-thread-shell (max-width: 1100px) {
   .conversation-minimap {
     display: none;
   }

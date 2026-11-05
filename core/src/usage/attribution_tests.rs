@@ -58,6 +58,7 @@ fn attribution_can_be_created_from_existing_token_usage() {
         total_tokens: 13,
         cache_read_input_tokens: 0,
         cache_creation_input_tokens: 0,
+        cache_reported: false,
     };
     let value = UsageAttribution::from_token_usage("run", "session", "model", &usage)
         .expect("existing usage maps to attribution");

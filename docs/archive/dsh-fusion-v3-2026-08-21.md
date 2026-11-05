@@ -57,7 +57,7 @@
 
 - 不移植 liangshen「压缩后回退受控阶段（compactionTools）」（红线 #2：工具面单调扩展）。
 - 锚定首块门控输入为**用户文本**而非模型首块流（编排器单轮闭环、无流钩子）；已在注释记录为已知简化。
-- `bootstrap_max_tokens` 内置默认 `~`（None 不设限）；梁神 1024 作为 manifest 参考参数登记，用户可在 `$1marguerite/modes/bloom.yaml` 显式开启。
+- `bootstrap_max_tokens` 内置默认 `~`（None 不设限）；梁神 1024 作为 manifest 参考参数登记，用户可在 `~/.marguerite/modes/bloom.yaml` 显式开启。
 
 ### 4.4 数据层同步
 
@@ -87,4 +87,4 @@
 - 生态 delta 逐包证据：`docs/research/ecosystem-025-to-027-delta.md`
 - v1/v2 融合：`docs/dsh-integration-v1.md`、`docs/dsh-fusion-v2-2026-08-21.md`
 - 上游仓库：https://github.com/deepseek-ai/deepseek-harness（tag dsh-v0.1.1-rc.1）
-- 梁神预设参照：`C:\Users\Administrator\.dsh\profiles\web\node_modules\@linxin666\dsh-liangshen`（0.2.6，与 0.2.7 锚定引擎字节一致）
+- 梁神预设参照：`<dsh-profiles>/web/node_modules/@linxin666/dsh-liangshen`（0.2.6，与 0.2.7 锚定引擎字节一致）

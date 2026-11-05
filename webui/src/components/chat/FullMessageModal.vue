@@ -120,7 +120,7 @@ async function copy() {
   overflow-x: auto;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   .full-message__scroll {
     padding: var(--sp-3);
   }

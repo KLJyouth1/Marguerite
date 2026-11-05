@@ -310,6 +310,50 @@ function statusLabel(status: string): string {
   return status
 }
 
+/* ── 经验台账：memory.list / memory.save ─────────────────────── */
+const recentTitle = ref('')
+const recentBody = ref('')
+const recentNotice = ref('')
+const recentLoading = ref(false)
+const recentSaving = ref(false)
+
+async function loadRecent() {
+  if (recentLoading.value) return
+  recentLoading.value = true
+  recentNotice.value = ''
+  try {
+    const data = objectValue(await rpc.call('memory.list', { limit: 20 }))
+    const items = Array.isArray(data.items) ? data.items : []
+    const titles = items.slice(0, 3).map((entry) => {
+      const row = objectValue(entry)
+      return textValue(row.title) || textValue(row.kind) || '—'
+    })
+    recentNotice.value = `memory.list: ${items.length} 条${titles.length ? ` · ${titles.join(' / ')}` : ''}`
+  } catch (e) {
+    recentNotice.value = `memory.list 失败：${e instanceof Error ? e.message : String(e)}`
+  } finally { recentLoading.value = false }
+}
+
+async function saveMemory() {
+  const title = recentTitle.value.trim()
+  const body = recentBody.value.trim()
+  if (!title || !body || recentSaving.value) return
+  recentSaving.value = true
+  recentNotice.value = ''
+  try {
+    const data = objectValue(await rpc.call('memory.save', { title, body, kind: 'pitfall', source: 'user' }))
+    if (data.saved === false || data.ok === false) {
+      recentNotice.value = `memory.save 失败：${textValue(data.message) || '未保存'}`
+    } else {
+      recentNotice.value = `memory.save: 已写入（${textValue(data.id) || 'ok'}）`
+      recentTitle.value = ''
+      recentBody.value = ''
+    }
+  } catch (e) {
+    recentNotice.value = `memory.save 失败：${e instanceof Error ? e.message : String(e)}`
+  } finally { recentSaving.value = false }
+}
+
 async function loadEntries() {
   if (entriesLoading.value) return
   if (!rpc.supportsMethod(ENTRIES_METHOD)) {
@@ -411,6 +455,22 @@ onMounted(() => {
     </p>
 
     <template v-else>
+      <!-- 经验台账：memory.list 读最近条目、memory.save 显式写入一条。
+           这两条 RPC 此前只有后端与测试，记忆页看不到也写不进。 -->
+      <section class="memory-recent" data-testid="memory-recent">
+        <header class="memory-inject__head">
+          <h4 class="memory-inject__title">memory.list / memory.save</h4>
+          <button type="button" class="memory-inject__refresh" :disabled="recentLoading" @click="loadRecent">
+            <Icon name="refresh" :size="13" /><span>memory.list</span>
+          </button>
+        </header>
+        <div class="memory-recent__row">
+          <input v-model="recentTitle" class="memory-recent__input" type="text" placeholder="title" aria-label="memory.save title" />
+          <input v-model="recentBody" class="memory-recent__input" type="text" placeholder="body" aria-label="memory.save body" />
+          <button type="button" class="btn btn--sm btn--ghost" :disabled="recentSaving || !recentTitle.trim() || !recentBody.trim()" @click="saveMemory">memory.save</button>
+        </div>
+        <p v-if="recentNotice" class="memory-inject__notice" role="status">{{ recentNotice }}</p>
+      </section>
       <!-- 上一轮真实注入：让「记忆有没有起作用」可自查，而不是凭感觉 -->
       <section class="memory-inject" data-testid="memory-inject-last">
         <header class="memory-inject__head">
@@ -830,6 +890,9 @@ onMounted(() => {
   border-radius: var(--radius-lg);
   background: color-mix(in srgb, var(--bg-surface) 92%, var(--bg-surface-2));
 }
+.memory-recent { display: grid; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-surface); }
+.memory-recent__row { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.memory-recent__input { flex: 1 1 180px; min-height: 36px; padding: 0 var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-elevated); color: var(--text); }
 .memory-inject__head {
   display: flex;
   align-items: center;

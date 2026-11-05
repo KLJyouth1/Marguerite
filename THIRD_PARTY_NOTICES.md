@@ -84,9 +84,18 @@ replacing a font, keep its license file with the new asset.
 tooling are used to build and test the product; they are not redistributed in
 installation artifacts.
 
-Rust crates are pinned in `Cargo.lock`. Their license metadata is
-machine-readable via `cargo metadata`; a consolidated Rust notice file is not
-generated yet (tracked as a P3 item in the remediation plan).
+Resolved dependency inventories are generated without global tools and checked
+mechanically with `python scripts/generate-third-party-inventory.py --stack all --check`:
+
+- [`licenses/rust.json`](licenses/rust.json) — `Cargo.lock` + offline `cargo metadata`.
+- [`licenses/webui.json`](licenses/webui.json) — every direct and transitive entry in
+  `webui/package-lock.json`, including dev/optional markers.
+- [`licenses/pyengine.json`](licenses/pyengine.json) — the actual package metadata in
+  the installer-only CPython runtime, constrained by
+  `scripts/pyengine-runtime-requirements.txt`; it never reads the global Python env.
+
+Entries whose authoritative metadata has no determinable license are listed separately
+in each file's `unknown_licenses` array as `UNKNOWN`; they are not treated as permissive.
 
 ## 4. MIT License text
 

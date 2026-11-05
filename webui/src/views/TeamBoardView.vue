@@ -40,6 +40,13 @@
     <!-- 不可读原因就地展示：门控关闭 / 读取失败都不静默，但都不编造成员 -->
     <div v-if="note" class="team-board__note">{{ note }}</div>
 
+    <!-- 治理事件：governance.events 此前只有后端与测试，看板看不到编队裁决/质量指标。 -->
+    <section class="team-board__gov" data-testid="team-board-governance">
+      <input v-model="govSession" class="team-board__gov-input" type="text" placeholder="session (optional)" aria-label="governance.events session" />
+      <button class="btn btn--sm btn--ghost" :disabled="govBusy" @click="loadGovernance">governance.events</button>
+      <span v-if="govNotice" class="team-board__gov-note">{{ govNotice }}</span>
+    </section>
+
     <!-- 运行条：这几张卡属于哪一次编排 + 这份读数有多可信（dropped / fromDisk / note） -->
     <TeamBoardRunBar
       v-if="members.length"
@@ -109,6 +116,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
+import { useRpcStore } from '@/stores/rpc'
 import TeamMemberCard from '@/components/team/TeamMemberCard.vue'
 import TeamBoardRunBar from '@/components/team/TeamBoardRunBar.vue'
 import {
@@ -127,6 +135,7 @@ import {
 } from '@/utils/teamBoardKanban'
 
 const { t } = useI18n()
+const rpc = useRpcStore()
 const { members, supported, loading, error, updatedAt, run, activity, refresh } = useTeamBoard()
 
 /**
@@ -134,6 +143,26 @@ const { members, supported, loading, error, updatedAt, run, activity, refresh } 
  * 读侧坏值自愈回 grid（teamBoardKanban.loadTeamBoardViewMode）。
  */
 const viewMode = ref<TeamBoardViewMode>(loadTeamBoardViewMode())
+
+/* ── 治理事件（governance.events）──────────────────────────────── */
+const govSession = ref('')
+const govBusy = ref(false)
+const govNotice = ref('')
+
+async function loadGovernance() {
+  if (govBusy.value) return
+  govBusy.value = true
+  govNotice.value = ''
+  try {
+    const params: Record<string, unknown> = { limit: 40 }
+    if (govSession.value.trim()) params.session = govSession.value.trim()
+    const data = await rpc.call<{ count?: number; events?: Array<{ kind?: string }> }>('governance.events', params)
+    const kinds = (data.events ?? []).slice(0, 5).map(e => String(e.kind ?? '')).filter(Boolean)
+    govNotice.value = `governance.events: ${data.count ?? (data.events?.length ?? 0)} 条${kinds.length ? ` · ${kinds.join(' / ')}` : ''}`
+  } catch (e) {
+    govNotice.value = `governance.events 失败：${e instanceof Error ? e.message : String(e)}`
+  } finally { govBusy.value = false }
+}
 
 function setViewMode(mode: TeamBoardViewMode): void {
   viewMode.value = mode
@@ -197,12 +226,15 @@ const teamMemberCount = computed(() => members.value.filter((member) => !isLeadR
   margin: 0 auto;
 }
 
+.team-board__gov { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-3); }
+.team-board__gov-input { flex: 1 1 220px; min-height: 36px; padding: 0 var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-elevated); color: var(--text); }
+.team-board__gov-note { color: var(--text-muted); font-size: var(--fs-xs); }
 .team-board__note {
   margin-top: 14px;
   padding: 8px 10px;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sm);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-dim);
 }
 
@@ -256,7 +288,7 @@ const teamMemberCount = computed(() => members.value.filter((member) => !isLeadR
 }
 
 .team-board__col-title {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--text-dim);
   overflow: hidden;
@@ -271,7 +303,7 @@ const teamMemberCount = computed(() => members.value.filter((member) => !isLeadR
   border-radius: 999px;
   background: color-mix(in srgb, var(--text-dim) 14%, var(--card));
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
@@ -287,7 +319,7 @@ const teamMemberCount = computed(() => members.value.filter((member) => !isLeadR
   border: 1px dashed var(--hairline);
   border-radius: var(--radius-sm);
   color: var(--text-dim);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   text-align: center;
 }
 
@@ -297,13 +329,13 @@ const teamMemberCount = computed(() => members.value.filter((member) => !isLeadR
   border: 1px dashed var(--hairline);
   border-radius: var(--radius-card);
   color: var(--text-dim);
-  font-size: 13px;
+  font-size: var(--fs-xs);
   text-align: center;
 }
 
 .team-board__empty-note {
   margin-top: 8px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-dim);
   overflow-wrap: anywhere;
 }

@@ -58,7 +58,9 @@ Scan scope
     liquid-glass and provenance specs). Verified 2026-11-01: those four hold 13
     markdown files and zero `marguerite <verb>` invocations between them, so
     Tier 1 had nothing to check. They are excluded because they are *not* the
-    CLI contract's home, not because they are red.
+    CLI contract's home, not because they are red. `persona/` (2026-11-02) is the
+    same category: a distilled user charter + loader-interface draft, with zero
+    `marguerite <verb>` invocations across its three files.
   * any *other* `docs/<sub>/` directory is an ERROR, never a silent skip: a new
     subdirectory must be classified in SCANNED_SUBDIRS or EXCLUDED_SUBDIRS.
     The 19-vs-20 drift survived because the old glob simply never reached the
@@ -122,6 +124,16 @@ EXCLUDED_SUBDIRS = {
     "product",
     "qa",
     "design",
+    # `docs/audit/` holds dated audit records + machine-readable findings
+    # (e.g. 2026-11-02-deep-audit.md, audit-findings.json). Point-in-time
+    # evidence, not the CLI contract's home.
+    "audit",
+    # `docs/persona/` holds the distilled user charter (`master-charter.yaml`),
+    # the dated user-mind-model research record, and the persona-charter loader
+    # interface draft. Verified 2026-11-02: the three files contain zero
+    # `marguerite <verb>` invocations, so Tier 1 has nothing to check; they are
+    # point-in-time personalization working documents, not the CLI contract's home.
+    "persona",
 }
 
 #: `NAME` chars: lowercase, digits, `_`, and `-` (for `export-diagnostics`).

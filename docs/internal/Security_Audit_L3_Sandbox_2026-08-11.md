@@ -115,7 +115,7 @@ ACP 接口 `m_permissions_list`（`serve/acp/session.rs:333-334`）声明 `{"id"
 |--------|------|------|
 | 凭据来源 `BAOTA_PANEL_URL / USERNAME / PASSWORD / SECRET_KEY` | line 68-71 | 环境变量，`unwrap_or_default()` 缺省空串 |
 | `ensure_login()` | line 134-151 | 纯 Rust 无法稳定复刻面板签名 → **返回 Err**；需 `baota_bridge cli.py login` 生成 state 或配置 `BAOTA_COOKIE_JSON` |
-| 网关 token 落盘 | `gateway/auth.rs` | token 存 `$1marguerite/gateway-token` |
+| 网关 token 落盘 | `gateway/auth.rs` | token 存 `~/.marguerite/gateway-token` |
 
 **结论**：凭据基线合理（环境变量 + 不落盘明文文件），但面板登录态强依赖外部 bridge——纯 core 当前无法独立登录（设计取舍，可接受，见 F-06）。
 

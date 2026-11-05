@@ -266,7 +266,15 @@ impl RealEngine {
         let extract_cfg = llm_config_for_extraction(&config);
         // 自动捕获总开关：关闭后禁止「每轮自动抽取写入」。
         // 显式 `memory.save` / 工具 `memory_save` 不受影响（显式意图优先）。
-        let auto_capture = config.memory.auto_capture_enabled;
+        //
+        // A1-4 成本护栏：这是一次**回合外**的真实模型调用（用户看不到、也不在
+        // 本回合 token 里），真实密钥下属于隐性成本。三道闸：
+        // 1) 配置 `memory.auto_capture_enabled`（既有）；
+        // 2) env `MARGUERITE_SELF_EVOLUTION=off|0|false` 可全局关闭；
+        // 3) 自省型直答（自我介绍 / 模型名 / 能力说明）没有可复用经验，直接跳过。
+        let auto_capture = config.memory.auto_capture_enabled
+            && self_evolution_enabled()
+            && crate::agent::introspection::classify(&text).is_none();
         // 自进化：执行前召回相关经验，注入系统提示
         let hint = recall_hint(&evolution, &text);
         // 跨项目记忆：与自进化经验合并注入（同一系统提示片段）
@@ -347,8 +355,9 @@ impl RealEngine {
         // 「任务已经做完，界面还一直显示思考中」，并且答完之后仍持续有网络动作。
         if let Some(evo) = evolution.filter(|_| auto_capture) {
             let reply = outcome.lead_reply.clone();
+            let extraction_session = session.clone();
             tokio::spawn(async move {
-                extract_experiences(evo, extract_cfg, text, reply).await;
+                extract_experiences(evo, extract_cfg, extraction_session, text, reply).await;
             });
         }
         Ok(outcome)
@@ -445,12 +454,45 @@ fn recall_hint(evolution: &Option<Arc<Mutex<SelfEvolution>>>, text: &str) -> Str
     s
 }
 
+/// A1-4：回合外自进化抽取的成本开关（默认开；`off/0/false/no` 关闭）。
+///
+/// 与 `memory.auto_capture_enabled` 是「与」关系：任一关闭即不发起回合外调用。
+fn self_evolution_enabled() -> bool {
+    match std::env::var("MARGUERITE_SELF_EVOLUTION") {
+        Ok(value) => !matches!(
+            value.trim().to_ascii_lowercase().as_str(),
+            "off" | "0" | "false" | "no"
+        ),
+        Err(_) => true,
+    }
+}
+
+/// 抽取输入上限：这段文本会整段进入一次额外模型调用，长回合（几十万字符的
+/// 工具输出 / 长报告）会把它放大成隐性成本。截断到首尾各 1500 字符，保留
+/// 开头意图与结尾结论，足够抽取「踩坑 / 决策 / 解法」。
+const MAX_EXTRACT_INPUT_CHARS: usize = 3000;
+
+/// 按字符数截断（保留前 1500 与后 1500），中间以省略号连接。
+fn clip_for_extraction(text: &str) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    if chars.len() <= MAX_EXTRACT_INPUT_CHARS {
+        return text.to_string();
+    }
+    let head: String = chars.iter().take(1500).collect();
+    let tail: String = chars
+        .iter()
+        .skip(chars.len().saturating_sub(1500))
+        .collect();
+    format!("{head}\n…（中间省略 {} 字符）…\n{tail}", chars.len() - 3000)
+}
+
 /// 自主抽取经验并写入台账（best-effort：任何错误仅记录日志，不影响本轮对话）。
 ///
 /// 无 API Key 直接跳过；LLM 输出非 JSON 或解析失败则跳过。
 async fn extract_experiences(
     evolution: Arc<Mutex<SelfEvolution>>,
     cfg: LLMConfig,
+    session: String,
     user: String,
     assistant: String,
 ) {
@@ -458,18 +500,36 @@ async fn extract_experiences(
         return; // 无 API Key，跳过抽取
     }
     let client = LLMClient::new(cfg);
+    let sys_text = "你是 Marguerite 的经验抽取器。阅读一段「用户请求 + 助手回复」，抽取其中可复用的经验。\
+        只输出严格 JSON 数组，元素形如：\
+        {\"kind\":\"pitfall|decision|pattern\",\"title\":\"简短标题\",\"body\":\"根因/修法/影响（中文，≤120字）\",\"tags\":[\"关键词\"]}。\
+        仅抽取明确的踩坑、决策或解法；若无有价值经验则输出 []。不要输出任何解释性文字，只输出 JSON。"
+        .to_string();
+    let user_text = format!(
+        "用户请求：{}\n\n助手回复：{}",
+        clip_for_extraction(&user),
+        clip_for_extraction(&assistant)
+    );
     let sys = Message::System {
-        content: "你是 Marguerite 的经验抽取器。阅读一段「用户请求 + 助手回复」，抽取其中可复用的经验。\
-            只输出严格 JSON 数组，元素形如：\
-            {\"kind\":\"pitfall|decision|pattern\",\"title\":\"简短标题\",\"body\":\"根因/修法/影响（中文，≤120字）\",\"tags\":[\"关键词\"]}。\
-            仅抽取明确的踩坑、决策或解法；若无有价值经验则输出 []。不要输出任何解释性文字，只输出 JSON。"
-            .to_string(),
+        content: sys_text.clone(),
         timestamp: Utc::now(),
     };
     let usr = Message::User {
-        content: format!("用户请求：{user}\n\n助手回复：{assistant}"),
+        content: user_text.clone(),
         timestamp: Utc::now(),
     };
+    // 后台活动独立记账：经验蒸馏不在用户回合里，必须先过自己的配额。
+    // 超配额时**跳过本次蒸馏**（下回合再做），而不是从用户回合预算里扣。
+    let estimated_tokens = crate::context::session::estimate_tokens(&sys_text)
+        + crate::context::session::estimate_tokens(&user_text);
+    if !crate::agent::energy_budget::record_background(
+        &session,
+        "experience_distill",
+        estimated_tokens,
+    ) {
+        eprintln!("[self-evolution] 后台经验蒸馏超出独立配额，已推迟");
+        return;
+    }
     let resp = match client.chat_complete(&[sys, usr]).await {
         Ok(r) => r,
         Err(e) => {
@@ -1334,6 +1394,20 @@ mod tests {
     fn test_recall_hint_empty_without_evolution() {
         // 无经验台账句柄时返回空串（不阻塞对话）
         assert!(recall_hint(&None, "任何输入").is_empty());
+    }
+
+    /// A1-4：回合外抽取输入必须有界（长回合不得把几十万字符塞进额外模型调用）。
+    #[test]
+    fn extraction_input_is_clipped() {
+        let short = "短文本";
+        assert_eq!(clip_for_extraction(short), short);
+
+        let long = "开".repeat(5000) + "尾";
+        let clipped = clip_for_extraction(&long);
+        assert!(clipped.chars().count() <= MAX_EXTRACT_INPUT_CHARS + 40, "{clipped}");
+        assert!(clipped.starts_with('开'));
+        assert!(clipped.ends_with('尾'), "必须保留结尾结论：{clipped}");
+        assert!(clipped.contains("中间省略"), "{clipped}");
     }
 
     #[test]

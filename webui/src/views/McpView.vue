@@ -217,6 +217,14 @@
         </tbody>
       </table>
       <div v-else-if="!pluginsError" class="mcp-note">{{ t('mcp.page.noPluginMcp') }}</div>
+      <!-- 插件 MCP 工具调用：plugins.mcp.call 此前只有后端与测试。 -->
+      <div class="mcp-call">
+        <input v-model="pluginCallName" class="mcp-call__input" type="text" placeholder="plugin name" aria-label="plugins.mcp.call name" />
+        <input v-model="pluginCallTool" class="mcp-call__input" type="text" placeholder="tool" aria-label="plugins.mcp.call tool" />
+        <input v-model="pluginCallArgs" class="mcp-call__input" type="text" placeholder='arguments JSON ({"k":"v"})' aria-label="plugins.mcp.call arguments" />
+        <button class="btn btn--sm btn--ghost" :disabled="pluginBusy || !pluginCallName.trim() || !pluginCallTool.trim()" @click="callPluginTool">plugins.mcp.call</button>
+      </div>
+      <div v-if="pluginCallResult" class="mcp-note">{{ pluginCallResult }}</div>
     </section>
 
     <!-- ④ 工具清单 -->
@@ -710,6 +718,31 @@ async function stopPlugin(name: string) {
   }
 }
 
+/* ── 插件 MCP 工具调用（plugins.mcp.call）────────────────────── */
+const pluginCallName = ref('')
+const pluginCallTool = ref('')
+const pluginCallArgs = ref('{}')
+const pluginCallResult = ref('')
+
+async function callPluginTool() {
+  const name = pluginCallName.value.trim()
+  const tool = pluginCallTool.value.trim()
+  if (!name || !tool || pluginBusy.value) return
+  pluginBusy.value = true
+  pluginCallResult.value = ''
+  try {
+    let args: Record<string, unknown> = {}
+    try { args = JSON.parse(pluginCallArgs.value || '{}') as Record<string, unknown> } catch {
+      pluginCallResult.value = 'plugins.mcp.call: arguments 不是合法 JSON'
+      return
+    }
+    const res = await rpc.call<Record<string, unknown>>('plugins.mcp.call', { name, tool, arguments: args })
+    pluginCallResult.value = `plugins.mcp.call: ${JSON.stringify(res).slice(0, 300)}`
+  } catch (e) {
+    pluginCallResult.value = `plugins.mcp.call 失败：${e instanceof Error ? e.message : String(e)}`
+  } finally { pluginBusy.value = false }
+}
+
 async function loadAll() {
   busy.value = true
   try {
@@ -733,7 +766,7 @@ onMounted(() => {
   border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent);
   background: color-mix(in srgb, var(--danger) 10%, var(--card));
   color: var(--danger);
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 .mcp-card {
   margin-top: 16px;
@@ -749,10 +782,10 @@ onMounted(() => {
   gap: 10px;
   flex-wrap: wrap;
 }
-.mcp-card__title { font-size: 14px; font-weight: 700; color: var(--text); }
-.mcp-note { margin-top: 8px; font-size: 12px; color: var(--text-dim); word-break: break-word; }
+.mcp-card__title { font-size: var(--fs-sm); font-weight: 700; color: var(--text); }
+.mcp-note { margin-top: 8px; font-size: var(--fs-xs); color: var(--text-dim); word-break: break-word; }
 .mcp-note--err { color: var(--danger); }
-.mcp-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12px; }
+.mcp-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: var(--fs-xs); }
 .mcp-table th,
 .mcp-table td {
   text-align: left;
@@ -761,8 +794,8 @@ onMounted(() => {
   vertical-align: top;
 }
 .mcp-table th { color: var(--text-dim); font-weight: 600; }
-.mcp-code { font-family: var(--font-mono, monospace); font-size: 11px; color: var(--text); word-break: break-all; }
-.mcp-env { font-family: var(--font-mono, monospace); font-size: 11px; color: var(--text-muted); word-break: break-all; }
+.mcp-code { font-family: var(--font-mono, monospace); font-size: var(--fs-2xs); color: var(--text); word-break: break-all; }
+.mcp-env { font-family: var(--font-mono, monospace); font-size: var(--fs-2xs); color: var(--text-muted); word-break: break-all; }
 .mcp-dim { color: var(--text-dim); }
 .mcp-kind {
   display: inline-block;
@@ -771,7 +804,7 @@ onMounted(() => {
   border-radius: var(--radius-pill);
   background: var(--bg-hover);
   color: var(--text-dim);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
 }
 .mcp-badge {
   display: inline-block;
@@ -780,7 +813,7 @@ onMounted(() => {
   border: 1px solid var(--hairline);
   background: var(--bg-hover);
   color: var(--text-dim);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   white-space: nowrap;
 }
 .mcp-badge--ok {
@@ -793,12 +826,14 @@ onMounted(() => {
   background: color-mix(in srgb, var(--danger) 12%, var(--card));
   color: var(--danger);
 }
+.mcp-call { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); }
+.mcp-call__input { flex: 1 1 180px; min-height: 34px; padding: 0 var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-elevated); color: var(--text); }
 .mcp-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .mcp-danger { color: var(--danger); }
 .mcp-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
-.mcp-field { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--text-dim); }
+.mcp-field { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-2xs); color: var(--text-dim); }
 .mcp-field--full { grid-column: 1 / -1; }
-.mcp-field__hint { color: var(--text-dim); font-size: 10px; line-height: 1.5; }
+.mcp-field__hint { color: var(--text-dim); font-size: var(--fs-2xs); line-height: 1.5; }
 .mcp-input,
 .mcp-textarea {
   padding: 7px 10px;
@@ -806,7 +841,7 @@ onMounted(() => {
   border: 1px solid var(--hairline);
   background: var(--bg);
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   outline: none;
 }
 .mcp-input:focus,
@@ -824,7 +859,7 @@ onMounted(() => {
   grid-column: 1 / -1;
   padding: 8px 12px;
   border-radius: var(--radius-sm);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   background: color-mix(in srgb, var(--ok) 10%, var(--card));
   color: var(--ok);
 }
@@ -833,23 +868,23 @@ onMounted(() => {
   color: var(--danger);
 }
 .mcp-tools { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--hairline); }
-.mcp-tools__head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+.mcp-tools__head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--fs-xs); }
 .mcp-tools__list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.mcp-tools__row { display: flex; gap: 10px; align-items: baseline; font-size: 12px; }
-.mcp-tools__desc { color: var(--text-muted); font-size: 11px; word-break: break-word; }
-@media (max-width: 760px) {
+.mcp-tools__row { display: flex; gap: 10px; align-items: baseline; font-size: var(--fs-xs); }
+.mcp-tools__desc { color: var(--text-muted); font-size: var(--fs-2xs); word-break: break-word; }
+@media (max-width: 767.98px) {
   .mcp-form { grid-template-columns: minmax(0, 1fr); }
   .mcp-stage { padding: 18px 14px; }
 }
 .mcp-toolbar { align-items: center; display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
 .mcp-search { align-items: center; background: var(--bg); border: 1px solid var(--hairline); border-radius: var(--radius-md); display: flex; gap: 8px; min-width: 260px; padding: 7px 11px; }
-.mcp-search input { background: transparent; border: 0; color: var(--text); font-family: inherit; font-size: 13px; outline: none; width: 100%; }
+.mcp-search input { background: transparent; border: 0; color: var(--text); font-family: inherit; font-size: var(--fs-xs); outline: none; width: 100%; }
 .mcp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.mcp-chip { background: var(--bg); border: 1px solid var(--hairline); border-radius: var(--radius-pill); color: var(--text-dim); cursor: pointer; font: inherit; font-size: 12px; padding: 5px 12px; }
+.mcp-chip { background: var(--bg); border: 1px solid var(--hairline); border-radius: var(--radius-pill); color: var(--text-dim); cursor: pointer; font: inherit; font-size: var(--fs-xs); padding: 5px 12px; }
 .mcp-chip:hover { color: var(--text); }
 .mcp-chip.is-active { background: color-mix(in srgb, var(--accent) 12%, var(--card)); border-color: var(--accent); color: var(--accent); }
-.mcp-count { color: var(--text-dim); font-size: 11px; }
-@media (max-width: 760px) {
+.mcp-count { color: var(--text-dim); font-size: var(--fs-2xs); }
+@media (max-width: 767.98px) {
   .mcp-search { flex: 1 1 100%; }
 }
 </style>

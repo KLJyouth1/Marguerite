@@ -11,6 +11,8 @@ export const SERVER = 'SERVER'
 export const TIMEOUT = 'TIMEOUT'
 /** 其它未归类 provider 失败（core `ProviderErrorClass::Other`）。 */
 export const OTHER = 'OTHER'
+/** 单回合预算耗尽（core `agent::turn_budget`，A1）。 */
+export const BUDGET_EXHAUSTED = 'budget_exhausted'
 
 /** 计划子步骤执行失败（core `error_taxonomy::PLAN_STEP_FAILED`，R65/B1）。 */
 export const PLAN_STEP_FAILED = 'PLAN_STEP_FAILED'
@@ -49,6 +51,33 @@ function stepLabel(context: ChatErrorContext): string {
   return contextField(context, 'step_title') || contextField(context, 'step_id')
 }
 
+/** 读取结构化预算字段（`payload.budget.{kind,used,limit}`）。 */
+function budgetField(context: ChatErrorContext, key: string): string {
+  if (!context || typeof context !== 'object') return ''
+  const budget = (context as Record<string, unknown>).budget
+  if (!budget || typeof budget !== 'object') return ''
+  const value = (budget as Record<string, unknown>)[key]
+  return typeof value === 'number' && Number.isFinite(value) ? String(value) : ''
+}
+
+/** 读取结构化预算的类别字符串（`payload.budget.kind`）。 */
+function budgetKindField(context: ChatErrorContext): string {
+  if (!context || typeof context !== 'object') return ''
+  const budget = (context as Record<string, unknown>).budget
+  if (!budget || typeof budget !== 'object') return ''
+  const value = (budget as Record<string, unknown>).kind
+  return typeof value === 'string' ? value : ''
+}
+
+/** 预算类别 → 本地化标签键。未知类别如实回退到「回合」。 */
+function budgetKindLabel(kind: string): string {
+  if (kind === 'steps') return i18n.global.t('chat.errors.budgetKindSteps')
+  if (kind === 'tool_calls') return i18n.global.t('chat.errors.budgetKindToolCalls')
+  if (kind === 'time') return i18n.global.t('chat.errors.budgetKindTime')
+  if (kind === 'tokens') return i18n.global.t('chat.errors.budgetKindTokens')
+  return i18n.global.t('chat.errors.budgetKindTurn')
+}
+
 /** Preserve server-authored text for unknown failures, but give stable
  * error codes an actionable message in the active UI locale. */
 export function localizedChatErrorMessage(
@@ -74,6 +103,21 @@ export function localizedChatErrorMessage(
     return i18n.global.t('chat.errors.timeout')
   if (code === OTHER)
     return i18n.global.t('chat.errors.other')
+  // A1：单回合预算耗尽——把结构化 budget 里的类别/用量/上限带进文案，
+  // 用户能直接看出是哪条预算到顶，而不是只看到「出错了」。
+  if (code === BUDGET_EXHAUSTED) {
+    const kind = budgetKindField(context)
+    const used = budgetField(context, 'used')
+    const limit = budgetField(context, 'limit')
+    if (used && limit) {
+      return i18n.global.t('chat.errors.budgetExhausted', {
+        kind: budgetKindLabel(kind),
+        used,
+        limit,
+      })
+    }
+    return i18n.global.t('chat.errors.budgetExhaustedGeneric')
+  }
   // R65/B1：计划执行失败的稳定码——按码本地化，用结构化上下文插值步骤信息，
   // 不再回显后端内部术语（`计划子步骤 step-2 执行失败：…`）。
   if (code === PLAN_STEP_FAILED) {

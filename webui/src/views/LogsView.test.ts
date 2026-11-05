@@ -444,6 +444,69 @@ describe('LogsView repeat collapsing', () => {
     expect(errorChipCount(el)).toBe('1')
   })
 
+  it('folds disconnect-noise lines whose carried-over count changes', async () => {
+    const base =
+      'asyncio client disconnect noise suppressed: Exception in callback ' +
+      '_ProactorBasePipeTransport._call_connection_lost(None)'
+    rpcMocks.call.mockImplementation(async (method: string) => {
+      if (method === 'logs.status') return normalStatus()
+      if (method === 'logs.tail') {
+        return {
+          lines: [
+            { level: 'DEBUG', message: base, timestamp: '2026-11-02 19:49:48,276' },
+            { level: 'INFO', message: 'gateway ready', timestamp: '2026-11-02 19:50:00,000' },
+            {
+              level: 'DEBUG',
+              message: `${base} (carried over: 12 more in the previous 60s)`,
+              timestamp: '2026-11-02 19:50:50,748',
+            },
+            {
+              level: 'DEBUG',
+              message: `${base} (carried over: 14 more in the previous 60s)`,
+              timestamp: '2026-11-02 19:51:53,887',
+            },
+          ],
+          cursor: 4,
+        }
+      }
+      throw new Error(`unexpected RPC method: ${method}`)
+    })
+
+    const { el } = await mountLogs()
+
+    // One folded noise row + the INFO line, even though the noise lines are
+    // non-consecutive and their volatile suffix differs.
+    expect(lineRows(el)).toHaveLength(2)
+    expect(repeatBadges(el)).toEqual(['×3'])
+  })
+
+  it('does not fold a DEBUG summary into a WARN spike', async () => {
+    rpcMocks.call.mockImplementation(async (method: string) => {
+      if (method === 'logs.status') return normalStatus()
+      if (method === 'logs.tail') {
+        return {
+          lines: [
+            {
+              level: 'DEBUG',
+              message: 'asyncio client disconnect summary: suppressed=30 window=600s',
+            },
+            {
+              level: 'WARN',
+              message: 'asyncio client disconnect spike: 60 in 60s (threshold=50)',
+            },
+          ],
+          cursor: 2,
+        }
+      }
+      throw new Error(`unexpected RPC method: ${method}`)
+    })
+
+    const { el } = await mountLogs()
+
+    expect(lineRows(el)).toHaveLength(2)
+    expect(repeatBadges(el)).toEqual([])
+  })
+
   it('keeps a collapsed repeat findable through the message filter', async () => {
     rpcMocks.call.mockImplementation(async (method: string) => {
       if (method === 'logs.status') return normalStatus()

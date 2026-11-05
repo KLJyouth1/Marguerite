@@ -75,7 +75,7 @@ defineEmits<{
   border-radius: var(--radius-full);
   background: var(--warn);
   flex-shrink: 0;
-  animation: stall-notice-pulse 1.6s var(--ease-standard) infinite;
+  animation: stall-notice-pulse var(--dur-ambient-1600) var(--ease-standard) infinite;
 }
 
 .stall-notice__text {
@@ -138,7 +138,7 @@ defineEmits<{
   55% { box-shadow: 0 0 0 5px transparent; }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   .stall-notice__actions {
     width: 100%;
   }

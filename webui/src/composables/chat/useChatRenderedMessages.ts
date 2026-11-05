@@ -363,6 +363,7 @@ export function useChatRenderedMessages(options: UseChatRenderedMessagesOptions)
         inputDispositionRevision: msg.inputDispositionRevision,
         maintenance: msg.maintenance,
         turnOutcome: msg.turnOutcome,
+        turnMetrics: msg.turnMetrics,
         hasAttachments: !!msg.attachments?.length,
         attachments: msg.attachments,
         // submit_plan is a transport/control detail. Once a typed immutable
@@ -380,6 +381,8 @@ export function useChatRenderedMessages(options: UseChatRenderedMessagesOptions)
         provenanceSourceTool: msg.provenanceSourceTool,
         stopNotice: msg.stopNotice,
         errorCode: msg.errorCode,
+        errorDetail: msg.errorDetail,
+        budgetCanContinue: msg.budgetCanContinue,
       }
       // Additive: derive discriminated parts from the finished rendered
       // object so they cannot drift from the fields the components read. Only

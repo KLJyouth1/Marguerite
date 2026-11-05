@@ -219,16 +219,16 @@ mod approval_guard_tests {
     }
 
     /// W3.1：远程命令在批准之前**绝不 spawn ssh**。
-    /// 单元测试环境没有审批宿主：要么直接 fail-closed（APPROVAL_BUSY），
-    /// 要么走 10ms 短门超时（APPROVAL_TIMEOUT，见 `agent_gate()` 的 cfg(test) 分支）。
+    /// 单元测试环境没有审批宿主：非交互 pending 立即 fail-closed（APPROVAL_DENIED），
+    /// 或走 10ms 短门超时（APPROVAL_TIMEOUT，见 `agent_gate()` 的 cfg(test) 分支）。
     #[tokio::test]
     async fn remote_exec_is_blocked_before_ssh_spawn_without_approval() {
+        let _singleton_guard = crate::tests::test_serialization::lock().await;
         let out = exec_ssh_entry(&fake_entry(), "echo should-not-run", &json!({})).await;
         assert_eq!(out["ok"], false, "{out}");
         let code = out["code"].as_str().unwrap_or("");
         assert!(
-            ["APPROVAL_BUSY", "APPROVAL_TIMEOUT", "APPROVAL_DENIED", "APPROVAL_PENDING"]
-                .contains(&code),
+            ["APPROVAL_TIMEOUT", "APPROVAL_DENIED", "APPROVAL_PENDING"].contains(&code),
             "必须由审批分支拒绝，实际: {out}"
         );
         // 批准前不得执行：没有 ssh 的 stdout/exitCode，也没有「命令执行超时」文案。

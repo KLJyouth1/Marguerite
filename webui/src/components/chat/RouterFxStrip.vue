@@ -25,7 +25,7 @@
       >
         <span :class="['router-fx-ensemble__dot', { done: isEnsembleDone, pending: !hasEnsembleModels }]" aria-hidden="true"></span>
         <span class="router-fx-ensemble__label" role="status" aria-live="polite">
-          <span v-if="isBloomPanel" class="router-fx-ensemble__bloom" aria-hidden="true">Bloom</span>
+          <span v-if="isBloomPanel" class="router-fx-ensemble__bloom" aria-hidden="true">{{ t('chat.routerFx.swarmBadge') }}</span>
           {{ ensembleStatusLabel }}
         </span>
         <span class="router-fx-ensemble__badge" :title="routeBadge.label">
@@ -262,19 +262,19 @@ const routeBadge = computed<RouteBadge>(() => {
     : ''
 
   if (isBloomPanel.value) {
-    return { icon: 'sparkles', tokens, label: 'Bloom 路由' }
+    return { icon: 'sparkles', tokens, label: t('chat.routerFx.swarmRouteLabel') }
   }
   if (hasAggregator.value) {
-    return { icon: 'gitMerge', tokens, label: '候选融合（聚合器）' }
+    return { icon: 'gitMerge', tokens, label: t('chat.routerFx.aggregatorLabel') }
   }
   const realCount = gridCells.value.filter(c => c.kind === 'real').length
   if (realCount > 1) {
-    return { icon: 'boxes', tokens, label: `并行候选 ×${realCount}` }
+    return { icon: 'boxes', tokens, label: t('chat.routerFx.parallelCandidates', { count: realCount }) }
   }
   if (realCount === 1) {
-    return { icon: 'zap', tokens, label: '直接路由（单候选）' }
+    return { icon: 'zap', tokens, label: t('chat.routerFx.directRoute') }
   }
-  return { icon: 'gitBranch', tokens, label: '串行路由' }
+  return { icon: 'gitBranch', tokens, label: t('chat.routerFx.serialRoute') }
 })
 
 const allMembersTerminal = computed(() =>
@@ -563,7 +563,7 @@ function ensembleModelElapsed(model: ChatEnsembleMetaModel): string {
   padding: 2px 0 0;
   color: var(--router-muted);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.44em;
@@ -573,7 +573,7 @@ function ensembleModelElapsed(model: ChatEnsembleMetaModel): string {
 @media (max-width: 480px) {
   .router-fx-header {
     gap: 8px;
-    font-size: 10px;
+    font-size: var(--fs-2xs);
     letter-spacing: 0.18em;
   }
 
@@ -588,7 +588,7 @@ function ensembleModelElapsed(model: ChatEnsembleMetaModel): string {
 
 .router-fx-header .glyph {
   color: var(--router-accent);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   letter-spacing: 0;
 }
 
@@ -619,7 +619,7 @@ function ensembleModelElapsed(model: ChatEnsembleMetaModel): string {
   border-radius: var(--radius-sm);
   color: var(--router-text);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   letter-spacing: 0.01em;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -706,7 +706,7 @@ function ensembleModelElapsed(model: ChatEnsembleMetaModel): string {
   border-radius: 50%;
   background: var(--router-accent);
   box-shadow: 0 0 11px color-mix(in srgb, var(--router-accent) 72%, transparent);
-  animation: router-fx-ensemble-beat 1.55s var(--ease-out) infinite;
+  animation: router-fx-ensemble-beat var(--dur-ambient-1550) var(--ease-out) infinite;
 }
 
 .router-fx-ensemble__dot.pending {
@@ -727,7 +727,7 @@ function ensembleModelElapsed(model: ChatEnsembleMetaModel): string {
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--router-text);
-  font-size: 12.5px;
+  font-size: var(--fs-xs);
   font-weight: 650;
   white-space: nowrap;
 }
@@ -742,7 +742,7 @@ function ensembleModelElapsed(model: ChatEnsembleMetaModel): string {
   background: color-mix(in srgb, var(--bloom-accent) 10%, transparent);
   color: var(--bloom-accent);
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   letter-spacing: 0.16em;
   line-height: 1.35;
@@ -753,7 +753,7 @@ function ensembleModelElapsed(model: ChatEnsembleMetaModel): string {
 .router-fx-ensemble__meta {
   flex: 0 0 auto;
   color: var(--router-muted);
-  font-size: 12.5px;
+  font-size: var(--fs-xs);
   font-weight: 400;
   white-space: nowrap;
 }
@@ -769,7 +769,7 @@ function ensembleModelElapsed(model: ChatEnsembleMetaModel): string {
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--accent) 10%, transparent);
   color: var(--accent);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
 }
 .router-fx-route-badge .router-fx-route-tokens,
 .router-fx-ensemble__badge .router-fx-route-tokens {
@@ -779,7 +779,7 @@ function ensembleModelElapsed(model: ChatEnsembleMetaModel): string {
   align-items: center;
   gap: 3px;
   font-family: var(--font-mono, monospace);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
@@ -799,7 +799,7 @@ function ensembleModelElapsed(model: ChatEnsembleMetaModel): string {
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--accent) 10%, transparent);
   color: var(--accent);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
 }
 
 .router-fx-ensemble__scan {
@@ -810,7 +810,7 @@ function ensembleModelElapsed(model: ChatEnsembleMetaModel): string {
   height: 1px;
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--router-accent) 20%, transparent), var(--router-accent), color-mix(in srgb, var(--router-accent) 18%, transparent), transparent);
   transform-origin: center;
-  animation: router-fx-ensemble-sweep 2.8s var(--ease-out) infinite;
+  animation: router-fx-ensemble-sweep var(--dur-ambient-2800) var(--ease-out) infinite;
 }
 
 .router-fx-inspector {
@@ -850,7 +850,7 @@ function ensembleModelElapsed(model: ChatEnsembleMetaModel): string {
 
 .router-fx-inspector__title {
   color: var(--router-text);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   font-weight: 700;
 }
 
@@ -858,7 +858,7 @@ function ensembleModelElapsed(model: ChatEnsembleMetaModel): string {
 .router-fx-inspector__foot {
   color: var(--router-muted);
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: var(--fs-2xs);
   text-transform: uppercase;
 }
 
@@ -879,7 +879,7 @@ function ensembleModelElapsed(model: ChatEnsembleMetaModel): string {
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--router-bg) 64%, transparent);
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: var(--fs-2xs);
 }
 
 .router-fx-inspector__role {
@@ -936,7 +936,7 @@ function ensembleModelElapsed(model: ChatEnsembleMetaModel): string {
   border: 1.4px solid color-mix(in srgb, var(--router-accent) 32%, transparent);
   border-top-color: var(--router-accent);
   border-radius: 50%;
-  animation: router-fx-inspector-spin 0.8s linear infinite;
+  animation: router-fx-inspector-spin var(--dur-ambient-800) linear infinite;
 }
 
 @keyframes router-fx-inspector-spin {
@@ -1160,7 +1160,7 @@ function ensembleModelElapsed(model: ChatEnsembleMetaModel): string {
   background: color-mix(in srgb, var(--router-muted) 16%, transparent);
   color: var(--router-muted);
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: var(--fs-2xs);
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
@@ -1249,12 +1249,12 @@ function ensembleModelElapsed(model: ChatEnsembleMetaModel): string {
   }
 
   .router-fx-cell {
-    font-size: 10px;
+    font-size: var(--fs-2xs);
     padding: 0 5px;
   }
 
   .router-fx-header {
-    font-size: 9.5px;
+    font-size: var(--fs-2xs);
     letter-spacing: 0.36em;
   }
 

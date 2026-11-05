@@ -3,6 +3,10 @@
 //! Shell exec + HTML parsing + web_fetch + http_request
 
 use super::*;
+// 临时构建解阻（2026-11-03）：并发会话新增的 docker 后端分支调用了
+// `SandboxProvider::capabilities()`，但该 trait 未在本模块导入，core 无法编译。
+// 仅补一行导入，不改任何逻辑；待该会话收口后由其决定是否保留。
+use crate::sandbox::SandboxProvider;
 
 /// 同一 (shell, 命令) 连续失败到这个次数就熔断，不再原样执行。
 ///
@@ -156,7 +160,47 @@ pub(crate) fn shell_exec_tool(
                     .with_timeout(timeout)
                     .with_shell(shell)
                     .with_max_output(max_output);
-                match exec_with(&req, &guard).await {
+                // ── 后端切换（默认 off = 逐字节旧行为）──
+                // `MARGUERITE_SANDBOX_PROVIDER=local-process` 时走 `SandboxProvider`
+                // （cwd 限制 / env 白名单 / 越界路径拒绝），`docker` 明确报 unsupported。
+                let (backend, warning) = crate::sandbox::provider::configured_backend();
+                if let Some(w) = warning {
+                    warn!(warning = %w, "沙箱后端配置告警");
+                }
+                let exec_result = match backend {
+                    crate::sandbox::provider::ConfiguredBackend::Off => {
+                        exec_with(&req, &guard).await
+                    }
+                    crate::sandbox::provider::ConfiguredBackend::Local => {
+                        let primary = ws.primary().to_path_buf();
+                        let extra: Vec<PathBuf> = ws
+                            .all()
+                            .iter()
+                            .filter(|p| **p != primary)
+                            .cloned()
+                            .collect();
+                        match crate::sandbox::provider::local_scope(
+                            &primary,
+                            extra,
+                            crate::sandbox::default_env_allowlist(),
+                            guard.clone(),
+                        )
+                        .await
+                        {
+                            Ok(scope) => exec_with_scoped(&req, &guard, Some(&scope)).await,
+                            Err(e) => Err(e),
+                        }
+                    }
+                    crate::sandbox::provider::ConfiguredBackend::Docker => {
+                        let caps = crate::sandbox::docker::DockerSandboxProvider::new()
+                            .capabilities();
+                        return err(
+                            format!("沙箱后端 docker 不可用（unsupported）：{}", caps.reason),
+                            "SANDBOX_UNSUPPORTED",
+                        );
+                    }
+                };
+                match exec_result {
                     Ok(o) => {
                         record_shell_outcome(streak_key, o.exit_code);
                         let after = snapshot_all_roots(&ws);
@@ -369,6 +413,9 @@ pub(crate) fn web_fetch_tool(ssrf: Arc<SsrfGuard>) -> Box<dyn ToolExecutor> {
                 if let Err(e) = ssrf.check(url) {
                     return err(format!("ssrf guard: {}", e), "SSRF_BLOCKED");
                 }
+                if let Err(blocked) = crate::sandbox::policy_store::egress_guard::check() {
+                    return err(blocked.message().to_string(), blocked.code());
+                }
                 let max: usize = args.get("max_chars").and_then(|m| m.parse().ok()).unwrap_or(8000);
                 let resp = match guarded_http_client(&ssrf).get(url).send().await {
                     Ok(r) => r,
@@ -405,6 +452,9 @@ pub(crate) fn http_request_tool(ssrf: Arc<SsrfGuard>) -> Box<dyn ToolExecutor> {
                 let url = args.get("url").ok_or_else(|| anyhow!("missing 'url'"))?;
                 if let Err(e) = ssrf.check(url) {
                     return err(format!("ssrf guard: {}", e), "SSRF_BLOCKED");
+                }
+                if let Err(blocked) = crate::sandbox::policy_store::egress_guard::check() {
+                    return err(blocked.message().to_string(), blocked.code());
                 }
                 let client = guarded_http_client(&ssrf);
                 let mut req = client.request(
@@ -445,4 +495,93 @@ pub(crate) struct BrowserEntry {
 
 pub(crate) const BROWSER_SESSION_TTL: Duration = Duration::from_secs(600);
 pub(crate) const BROWSER_SESSION_MAX: usize = 8;
+
+#[cfg(test)]
+mod egress_tests {
+    use super::*;
+    use crate::tests::mock_http::{CountingHttpServer, EgressPolicyGuard};
+
+    struct ProxyEnv {
+        saved: [(&'static str, Option<std::ffi::OsString>); 4],
+    }
+
+    impl ProxyEnv {
+        fn new(port: u16) -> Self {
+            let names = ["HTTP_PROXY", "http_proxy", "NO_PROXY", "no_proxy"];
+            let saved = names.map(|name| (name, std::env::var_os(name)));
+            let proxy = format!("http://127.0.0.1:{port}");
+            std::env::set_var("HTTP_PROXY", &proxy);
+            std::env::set_var("http_proxy", &proxy);
+            std::env::remove_var("NO_PROXY");
+            std::env::remove_var("no_proxy");
+            Self { saved }
+        }
+    }
+
+    impl Drop for ProxyEnv {
+        fn drop(&mut self) {
+            for (name, value) in &self.saved {
+                if let Some(value) = value {
+                    std::env::set_var(name, value);
+                } else {
+                    std::env::remove_var(name);
+                }
+            }
+        }
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn egress_web_real_http_418_200_and_zero_when_blocked() {
+        let policy = EgressPolicyGuard::new(false);
+        let server = CountingHttpServer::start(418, "outbound-proof", "text/plain").await;
+        let _proxy = ProxyEnv::new(server.addr().port());
+        let tool = http_request_tool(Arc::new(SsrfGuard::new()));
+        let args = std::collections::HashMap::from([
+            ("method".to_string(), "GET".to_string()),
+            (
+                "url".to_string(),
+                format!("http://93.184.216.34:{}/web", server.addr().port()),
+            ),
+        ]);
+
+        let before = tool.execute(&args).await.unwrap();
+        println!(
+            "EGRESS_WEB BEFORE hits={} requests={:?} result={:?}",
+            server.hits(),
+            server.request_lines(),
+            before
+        );
+        assert!(server.hits() > 0, "修前 Web 请求必须真实到达计数服务器");
+        assert!(format!("{before:?}").contains("outbound-proof"));
+
+        server.set_response(200, "web-ok", "text/plain");
+        let before_ok = server.hits();
+        let off = tool.execute(&args).await.unwrap();
+        assert!(format!("{off:?}").contains("web-ok"), "{off:?}");
+        assert!(server.hits() > before_ok);
+        println!(
+            "EGRESS_WEB OFF_OK hits={} requests={:?} result={:?}",
+            server.hits(),
+            server.request_lines(),
+            off
+        );
+
+        policy.set(true);
+        server.set_response(418, "outbound-proof", "text/plain");
+        let before_blocked = server.hits();
+        let blocked = tool.execute(&args).await.unwrap();
+        println!(
+            "EGRESS_WEB BLOCKED hits_before={} hits_after={} requests={:?} result={:?}",
+            before_blocked,
+            server.hits(),
+            server.request_lines(),
+            blocked
+        );
+        match blocked {
+            ToolResult::Error { code, .. } => assert_eq!(code, "SANDBOX_NETWORK_BLOCKED"),
+            other => panic!("开启后 Web 必须返回策略错误：{other:?}"),
+        }
+        assert_eq!(server.hits(), before_blocked, "开启后 Web 不得发请求");
+    }
+}
 

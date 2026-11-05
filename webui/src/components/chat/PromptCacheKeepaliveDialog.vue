@@ -338,7 +338,7 @@ useDialogA11y(dialogRef, computed(() => props.open), close, {
   justify-content: center;
   padding: var(--sp-4);
   position: fixed;
-  z-index: 1111; /* Layer: modal-dialog */
+  z-index: var(--layer-modal-top); /* Layer: modal-dialog */
 }
 
 .keepalive-dialog {
@@ -473,7 +473,7 @@ useDialogA11y(dialogRef, computed(() => props.open), close, {
 .modal-enter-active, .modal-leave-active { transition: opacity var(--dur-base); }
 .modal-enter-from, .modal-leave-to { opacity: 0; }
 
-@media (max-width: 560px) {
+@media (max-width: 640px) {
   .keepalive-dialog__timing { grid-template-columns: 1fr; }
 }
 </style>

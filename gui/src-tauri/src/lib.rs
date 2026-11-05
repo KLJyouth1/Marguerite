@@ -7,6 +7,8 @@
 
 use std::sync::{Arc, Mutex};
 
+pub mod licensing;
+
 use marguerite_core::domain::capabilities::{
     self, Capability, CapabilityGroup, CapabilityMaturity,
 };
@@ -595,8 +597,95 @@ struct PetOverlayOp {
     label: String,
 }
 
+/// QA 故障注入（仅在显式设置环境变量时启用，正常启动不注入任何脚本）：
+/// - `MARGUERITE_PET_OVERLAY_QA=no-webgl`：禁用 canvas 的 WebGL 上下文，验证 2.5D 矢量回退；
+/// - `MARGUERITE_PET_OVERLAY_QA=lose-context`：2.5s 后调用 `WEBGL_lose_context`，验证上下文丢失回退；
+/// - `MARGUERITE_PET_OVERLAY_QA=preempt-context`：高负载抢占回归——屏蔽 canvas 的
+///   `webglcontextlost` 事件送达，再用 20 个额外 WebGL 上下文触发浏览器丢弃最早上下文，
+///   验证「事件没送达时」看门狗仍能立即隐藏 canvas 并回退 2.5D。
+///
+/// 这是为了在真实 Tauri 悬浮窗里做可复现的降级验证——普通浏览器实验证明不了
+/// 壳内 WebView2 的渲染路径。环境变量未设置时返回 None，生产行为不受影响。
+fn pet_overlay_qa_script() -> Option<String> {
+    match std::env::var("MARGUERITE_PET_OVERLAY_QA").ok().as_deref() {
+        Some("no-webgl") => Some(
+            r#"
+            (() => {
+              const orig = HTMLCanvasElement.prototype.getContext;
+              HTMLCanvasElement.prototype.getContext = function(type, ...args) {
+                if (String(type).toLowerCase().includes('webgl')) return null;
+                return orig.call(this, type, ...args);
+              };
+              console.warn('[pet-overlay][qa] WebGL disabled by shell init script');
+            })();
+            "#
+            .to_string(),
+        ),
+        Some("lose-context") => Some(
+            r#"
+            (() => {
+              window.addEventListener('load', () => {
+                setTimeout(() => {
+                  const canvas = document.querySelector('canvas');
+                  const gl = canvas && (canvas.getContext('webgl2') || canvas.getContext('webgl'));
+                  const ext = gl && gl.getExtension('WEBGL_lose_context');
+                  if (ext) {
+                    ext.loseContext();
+                    console.warn('[pet-overlay][qa] WEBGL_lose_context.loseContext() called');
+                  } else {
+                    console.warn('[pet-overlay][qa] no live WebGL context to lose');
+                  }
+                }, 2500);
+              });
+            })();
+            "#
+            .to_string(),
+        ),
+        Some("preempt-context") => Some(
+            r#"
+            (() => {
+              // 现场色块出现时没有 webglcontextlost：先把事件送达掐掉，再制造上下文抢占。
+              const origAdd = EventTarget.prototype.addEventListener;
+              EventTarget.prototype.addEventListener = function(type, listener, options) {
+                if (String(type).toLowerCase() === 'webglcontextlost' && this instanceof HTMLCanvasElement) {
+                  console.warn('[pet-overlay][qa] webglcontextlost listener suppressed for canvas');
+                  return;
+                }
+                return origAdd.call(this, type, listener, options);
+              };
+              window.addEventListener('load', () => {
+                setTimeout(() => {
+                  for (let i = 0; i < 20; i += 1) {
+                    const c = document.createElement('canvas');
+                    c.width = 512;
+                    c.height = 512;
+                    c.style.cssText = 'position:fixed;left:-10000px;top:0;width:512px;height:512px';
+                    document.body.appendChild(c);
+                    const gl = c.getContext('webgl');
+                    if (gl) {
+                      gl.clearColor(0.1, 0.02, 0.05, 1);
+                      gl.clear(gl.COLOR_BUFFER_BIT);
+                    }
+                  }
+                  console.warn('[pet-overlay][qa] context pressure applied: 20 extra WebGL contexts');
+                }, 3000);
+              });
+            })();
+            "#
+            .to_string(),
+        ),
+        _ => None,
+    }
+}
+
+/// 桌宠悬浮窗创建 / 显示。
+///
+/// **必须是 async 命令**：Tauri 在 Windows 上用同步命令/事件处理器创建 webview 会
+/// 死锁（tauri::WebviewWindowBuilder 的 Known issues）。实机现象正是「窗口出现了、
+/// 但 WebView2 没挂上，整窗纯白」：`on_navigation` 不触发，`build()` 后的日志也不
+/// 打印。改成 async 命令后，建窗在异步运行时线程上执行，事件循环不被阻塞。
 #[tauri::command]
-fn pet_overlay_show(app: tauri::AppHandle) -> Result<PetOverlayOp, String> {
+async fn pet_overlay_show(app: tauri::AppHandle) -> Result<PetOverlayOp, String> {
     use tauri::Manager;
     use tauri::WebviewWindowBuilder;
 
@@ -622,7 +711,24 @@ fn pet_overlay_show(app: tauri::AppHandle) -> Result<PetOverlayOp, String> {
     let (x, y) = pet_overlay_default_position(work, PET_OVERLAY_W, PET_OVERLAY_H);
 
     // 窗口创建后由 Tauri 按 label 管理生命周期，无需本地持有句柄（前缀 _ 避免 unused 告警）
-    let _win = WebviewWindowBuilder::new(&app, PET_OVERLAY_LABEL, tauri::WebviewUrl::External(pet_overlay_url().parse().map_err(|e| format!("非法桌宠 URL: {e}"))?))
+    let target = pet_overlay_url();
+    eprintln!("[pet-overlay] build external webview label={PET_OVERLAY_LABEL} url={target}");
+    let mut builder = WebviewWindowBuilder::new(&app, PET_OVERLAY_LABEL, tauri::WebviewUrl::External(target.parse().map_err(|e| format!("非法桌宠 URL: {e}"))?));
+    if let Some(script) = pet_overlay_qa_script() {
+        eprintln!("[pet-overlay] QA fault injection script enabled");
+        builder = builder.initialization_script(script);
+    }
+    let _win = builder
+        // 诊断「纯白」：分别记录导航请求与页面加载 Started/Finished。
+        // 若 on_navigation 不出现，说明 external URL 根本没发起导航；若出现但
+        // 没有 Finished，说明导航被 WebView2/CSP 拦截或渲染进程崩溃。
+        .on_navigation(|url| {
+            eprintln!("[pet-overlay] on_navigation -> {url}");
+            true
+        })
+        .on_page_load(|_win, payload| {
+            eprintln!("[pet-overlay] on_page_load {:?} url={}", payload.event(), payload.url());
+        })
         .title("Marguerite Pet")
         .inner_size(PET_OVERLAY_W, PET_OVERLAY_H)
         .position(x, y)
@@ -634,10 +740,39 @@ fn pet_overlay_show(app: tauri::AppHandle) -> Result<PetOverlayOp, String> {
         .build()
         .map_err(|e| format!("桌宠悬浮窗创建失败: {e}"))?;
 
+    eprintln!(
+        "[pet-overlay] build ok label={} visible={:?}",
+        _win.label(),
+        _win.is_visible()
+    );
+
     // Win11 需要再显式 set_ignore_cursor_events(false) 才能穿透透明区域，此处保持默认
     // （让用户能右键菜单、拖拽标题区）。
 
     Ok(PetOverlayOp { created: true, label: PET_OVERLAY_LABEL.into() })
+}
+
+/// 桌宠悬浮窗：WebGL 上下文丢失并回退到 2.5D 后，重新把 WebView2 控制器背景色设为全透明。
+///
+/// 为什么需要它：`webglcontextlost` 之后 WebView2 的合成面会退化成不透明黑底，
+/// 页面 CSS 的 `background: transparent` 管不到原生控制器 —— 只有壳能重设
+/// `DefaultBackgroundColor`。前端在 `fallbackToVector` 完成后调用本命令。
+#[tauri::command]
+fn pet_overlay_reset_background(app: tauri::AppHandle) -> Result<(), String> {
+    use tauri::Manager;
+    eprintln!("[pet-overlay] reset background requested");
+    if let Some(win) = app.get_webview_window(PET_OVERLAY_LABEL) {
+        match win.set_background_color(Some(tauri::webview::Color(0, 0, 0, 0))) {
+            Ok(()) => eprintln!("[pet-overlay] background reset to transparent (0,0,0,0)"),
+            Err(e) => {
+                eprintln!("[pet-overlay] background reset failed: {e}");
+                return Err(format!("桌宠悬浮窗恢复透明底失败: {e}"));
+            }
+        }
+    } else {
+        eprintln!("[pet-overlay] reset background: window missing");
+    }
+    Ok(())
 }
 
 /// 隐藏桌宠悬浮窗（存在则 hide，不存在静默跳过，保持幂等）。
@@ -652,14 +787,14 @@ fn pet_overlay_hide(app: tauri::AppHandle) -> Result<(), String> {
 
 /// 切换显示/隐藏（托盘右键菜单快捷入口）。
 #[tauri::command]
-fn pet_overlay_toggle(app: tauri::AppHandle) -> Result<PetOverlayOp, String> {
+async fn pet_overlay_toggle(app: tauri::AppHandle) -> Result<PetOverlayOp, String> {
     use tauri::Manager;
     match app.get_webview_window(PET_OVERLAY_LABEL) {
         Some(win) if win.is_visible().unwrap_or(false) => {
             let _ = win.hide();
             Ok(PetOverlayOp { created: false, label: PET_OVERLAY_LABEL.into() })
         }
-        _ => pet_overlay_show(app),
+        _ => pet_overlay_show(app).await,
     }
 }
 
@@ -703,16 +838,30 @@ fn task_overlay_default_position(
     }
 }
 
-/// 创建 / 显示任务悬浮球（幂等：已存在则 show + 置前）。
-#[tauri::command]
-fn task_overlay_show(app: tauri::AppHandle) -> Result<(), String> {
+/// `task_overlay_show` 的返回：`created` 是**真的新建了窗口**（复用既有窗口一律 false）。
+///
+/// 这个值必须如实回答，因为它会一路传回 core 的 `taskBall.show` —— 网关自己看不见窗口，
+/// 若这里"乐观"给个 true，PRD C1 的 `{created:true}` 断言会在没有球的机器上全绿，
+/// 正是我们这轮要消灭的假成功。
+#[derive(serde::Serialize)]
+struct TaskOverlayOp {
+    created: bool,
+    label: String,
+}
+
+/// 创建任务悬浮球窗口（同步实现，供 async 命令与 core 的 `TaskBallHost` 复用）。
+///
+/// 注意：**不要把这个函数直接暴露成同步 Tauri 命令** —— Windows 上同步命令建
+/// WebView2 会死锁（与 pet-overlay 同因）。命令层必须走 async；trait 调用方在
+/// 网关线程上，允许直接调用本函数。
+fn task_overlay_create(app: tauri::AppHandle) -> Result<TaskOverlayOp, String> {
     use tauri::Manager;
     use tauri::WebviewWindowBuilder;
 
     if let Some(win) = app.get_webview_window(TASK_OVERLAY_LABEL) {
         let _ = win.show();
         let _ = win.set_always_on_top(true);
-        return Ok(());
+        return Ok(TaskOverlayOp { created: false, label: TASK_OVERLAY_LABEL.into() });
     }
 
     let work = match app.primary_monitor() {
@@ -741,10 +890,19 @@ fn task_overlay_show(app: tauri::AppHandle) -> Result<(), String> {
         .build()
         .map_err(|e| format!("任务悬浮球创建失败: {e}"))?;
 
-    Ok(())
+    Ok(TaskOverlayOp { created: true, label: TASK_OVERLAY_LABEL.into() })
+}
+
+/// 创建 / 显示任务悬浮球（幂等：已存在则 show + 置前）。
+#[tauri::command]
+async fn task_overlay_show(app: tauri::AppHandle) -> Result<TaskOverlayOp, String> {
+    task_overlay_create(app)
 }
 
 /// 隐藏任务悬浮球（存在则 hide，不存在静默跳过，保持幂等）。
+///
+/// 只 hide 不 destroy：destroy 会让下一次 `show` 重建 webview，等于每次隐藏都
+/// 丢掉一次网络握手 —— 浮球是全应用里最频繁显隐的窗口。
 #[tauri::command]
 fn task_overlay_hide(app: tauri::AppHandle) -> Result<(), String> {
     use tauri::Manager;
@@ -756,14 +914,14 @@ fn task_overlay_hide(app: tauri::AppHandle) -> Result<(), String> {
 
 /// 切换显示/隐藏（托盘菜单快捷入口）。
 #[tauri::command]
-fn task_overlay_toggle(app: tauri::AppHandle) -> Result<(), String> {
+async fn task_overlay_toggle(app: tauri::AppHandle) -> Result<(), String> {
     use tauri::Manager;
     match app.get_webview_window(TASK_OVERLAY_LABEL) {
         Some(win) if win.is_visible().unwrap_or(false) => {
             let _ = win.hide();
             Ok(())
         }
-        _ => task_overlay_show(app),
+        _ => task_overlay_show(app).await.map(|_| ()),
     }
 }
 
@@ -775,6 +933,242 @@ fn task_overlay_move(app: tauri::AppHandle, x: f64, y: f64) -> Result<(), String
         let _ = win.set_position(tauri::LogicalPosition { x, y });
     }
     Ok(())
+}
+
+// ───────────── WP-C：任务悬浮球（沿用既有 task-overlay）+ 居中对话浮窗（conversation-float）─────────────
+//
+// 分工（这条分工决定了下面每个函数的形状，别改）：
+//   · 网关（core）建不了 Tauri 窗口 —— 它没有 Tauri 上下文。所以「窗口是否真的出现」
+//     这件事只能由壳回答：core 的 `taskBall.show/hide/focusConversation` 通过
+//     `task_ball::TaskBallHost` trait 回调进来，`created` 是**这里**算出来的真实值。
+//   · 前端**不许**用 `window.__TAURI__.core.invoke`（PRD 约束 5：桌面能力必须走
+//     gateway RPC）。webview 只说 `rpc.call('taskBall.show')`，链路由 core → trait → 这里。
+//
+// 为什么复用既有 `task-overlay` 而不是新建 `task-ball`：
+//   仓里已经有 `TASK_OVERLAY_LABEL = "task-overlay"`（120×120 / 透明 / 置顶 / 不进任务栏）
+//   与 `task_overlay_show/hide/toggle/move` 四命令，再复制一套就是**第三个同构窗口**，
+//   两个球会同时出现在右下角。本轮只把这条既有链路接通，不新增 label。
+//
+// 唯一的「新窗口」是 `conversation-float`：居中、有边框、可缩放、**不置顶**
+// （置顶会在用户别处写代码时永久遮挡，与「不打断当前应用」的产品意图相反）。
+//
+// 硬约束：
+//   · 端口一律取 `marguerite_core::gateway::DEFAULT_PORT`（单一事实源），不硬编码；
+//   · 两个 show 都必须幂等：已存在则 show(+focus) 复用，**不重建**（重建会丢掉已渲染
+//     的对话、滚动位置与运行中的回合）。
+
+const CONVERSATION_FLOAT_LABEL: &str = "conversation-float";
+/// 浮窗尺寸上限：再大就成了「另一个主窗口」。
+const CONVERSATION_FLOAT_MAX_W: f64 = 720.0;
+const CONVERSATION_FLOAT_MAX_H: f64 = 560.0;
+/// 居中时两侧合计留白（左右/上下各 48px），让浮窗永远不贴边。
+const CONVERSATION_FLOAT_INSET: f64 = 96.0;
+/// 浮窗尺寸下限：再小放不下「消息区 + 输入框」。
+const CONVERSATION_FLOAT_MIN_W: f64 = 360.0;
+const CONVERSATION_FLOAT_MIN_H: f64 = 280.0;
+
+/// 对话浮窗 URL；`session` 非空时带上 `?session=<key>`，浮窗据此直接进该会话。
+fn conversation_float_url(session: &str) -> String {
+    let base = format!("http://localhost:{DEFAULT_PORT}/control/conversation-float");
+    let key = session.trim();
+    if key.is_empty() {
+        base
+    } else {
+        format!("{base}?session={}", encode_query_value(key))
+    }
+}
+
+/// 最小的查询参数编码：只转义会破坏 URL 结构的字节。
+///
+/// 刻意**保留 `:`**：会话键形如 `agent:main:webchat:ui-abc`，冒号在查询串里合法，
+/// 编码成 `%3A` 只会让人工排查日志时多一次解码。
+fn encode_query_value(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    for byte in value.bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' | b':' => {
+                out.push(byte as char);
+            }
+            _ => out.push_str(&format!("%{byte:02X}")),
+        }
+    }
+    out
+}
+
+/// 对话浮窗缺省几何：工作区居中，尺寸随工作区收缩但有上下限。
+///
+/// 返回 `(x, y, w, h)`；无显示器信息时按 1280×800 的假想工作区居中
+/// （与 `task_overlay_default_position` 一致：宁可给出可预期的常量，也不返回零矩形）。
+fn conversation_float_geometry(workarea: Option<(f64, f64, f64, f64)>) -> (f64, f64, f64, f64) {
+    let (x, y, ww, wh) = workarea.unwrap_or((0.0, 0.0, 1280.0, 800.0));
+    // `.min(ww)` 兜住「工作区比下限还小」的极端情况：此时宁可贴边，也不要溢出屏幕。
+    let w = (ww - CONVERSATION_FLOAT_INSET)
+        .clamp(CONVERSATION_FLOAT_MIN_W, CONVERSATION_FLOAT_MAX_W)
+        .min(ww);
+    let h = (wh - CONVERSATION_FLOAT_INSET)
+        .clamp(CONVERSATION_FLOAT_MIN_H, CONVERSATION_FLOAT_MAX_H)
+        .min(wh);
+    (x + (ww - w) / 2.0, y + (wh - h) / 2.0, w, h)
+}
+
+/// 主显示器工作区（避开任务栏）；拿不到显示器时返回 `None`，由缺省位置兜底。
+fn primary_workarea(app: &tauri::AppHandle) -> Option<(f64, f64, f64, f64)> {
+    match app.primary_monitor() {
+        Ok(Some(monitor)) => {
+            let area = monitor.work_area();
+            Some((
+                area.position.x as f64,
+                area.position.y as f64,
+                area.size.width as f64,
+                area.size.height as f64,
+            ))
+        }
+        _ => None,
+    }
+}
+
+/// `conversation_float_show` 的返回：复用与新建都会 `focused=true`
+/// （命令的语义就是「把浮窗端到用户面前」，没聚焦等于没完成）。
+#[derive(serde::Serialize)]
+struct ConversationFloatOp {
+    created: bool,
+    focused: bool,
+    label: String,
+}
+
+/// 创建 / 唤起对话浮窗的同步实现（命令层走 async；trait 调用方在网关线程上直接调用）。
+fn conversation_float_create(
+    app: tauri::AppHandle,
+    session: Option<String>,
+) -> Result<ConversationFloatOp, String> {
+    use tauri::Manager;
+    use tauri::WebviewWindowBuilder;
+
+    let key = session.unwrap_or_default().trim().to_string();
+
+    if let Some(win) = app.get_webview_window(CONVERSATION_FLOAT_LABEL) {
+        let _ = win.show();
+        let _ = win.unminimize();
+        let _ = win.set_focus();
+        if !key.is_empty() {
+            if let Ok(url) = conversation_float_url(&key).parse() {
+                // 导航失败不影响「窗口已端到用户面前」这件事，故不把错误往上抛。
+                let _ = win.navigate(url);
+            }
+        }
+        return Ok(ConversationFloatOp {
+            created: false,
+            focused: true,
+            label: CONVERSATION_FLOAT_LABEL.into(),
+        });
+    }
+
+    let (x, y, w, h) = conversation_float_geometry(primary_workarea(&app));
+
+    let _win = WebviewWindowBuilder::new(
+        &app,
+        CONVERSATION_FLOAT_LABEL,
+        tauri::WebviewUrl::External(
+            conversation_float_url(&key)
+                .parse()
+                .map_err(|e| format!("非法对话浮窗 URL: {e}"))?,
+        ),
+    )
+    .title("Marguerite Conversation")
+    .inner_size(w, h)
+    .min_inner_size(CONVERSATION_FLOAT_MIN_W, CONVERSATION_FLOAT_MIN_H)
+    .position(x, y)
+    .decorations(true)
+    .resizable(true)
+    .always_on_top(false)
+    .skip_taskbar(false)
+    .visible(true)
+    .build()
+    .map_err(|e| format!("对话浮窗创建失败: {e}"))?;
+
+    Ok(ConversationFloatOp {
+        created: true,
+        focused: true,
+        label: CONVERSATION_FLOAT_LABEL.into(),
+    })
+}
+
+/// 唤起居中的对话浮窗（已存在则 show + 聚焦复用，不重建）。
+///
+/// **不是给 webview 调的**：`capabilities/*` 里没有给这条命令授权（ACL 会拒），
+/// 唯一调用方是 `TauriTaskBallHost`（core 的 `taskBall.focusConversation` 回调进来）。
+/// 前端只发 RPC，这条链路是 core → trait → 这里。
+///
+/// `session` 可选：缺省表示「没有指定会话」，浮窗自己展示新建任务表单；
+/// 指定时若已有窗口但指向另一个会话，则**原地导航**（复用同一窗口）。
+/// 命令层必须是 async：Windows 上同步命令建 WebView2 会死锁。
+#[tauri::command]
+async fn conversation_float_show(
+    app: tauri::AppHandle,
+    session: Option<String>,
+) -> Result<ConversationFloatOp, String> {
+    conversation_float_create(app, session)
+}
+
+// ───────────── WP-C：TaskBallHost 的壳侧实现（把 core 的 RPC 接到真窗口）─────────────
+//
+// 这一层存在的唯一理由：网关（core）跑在同一个进程里，但 `WebviewWindowBuilder` 是壳的
+// API，core 不依赖 tauri 也不该依赖。于是 core 把「建窗」抽成 `TaskBallHost` trait，
+// 启动时由这里注入实现 —— 既保住「桌面能力走 gateway RPC」这条约束，又不用把 tauri
+// 拖进 core 的依赖图。
+//
+// 正确性要求（比编译通过重要）：
+//   · `show()` 返回的 created 必须是**真的新建了窗口**。core 会把它原样回给
+//     `taskBall.show` 的调用方，PRD C1 的 `{created:true}` 断言就建立在这个值上；
+//     这里若"乐观"给 true，会在没有球的机器上全绿 —— 正是这轮要消灭的假成功。
+//   · 创建失败一律 `Err(String)`（core 转成 `ok:false` + 错误码），**不许** `Ok(false)` 蒙过去。
+struct TauriTaskBallHost {
+    app: tauri::AppHandle,
+}
+
+impl TauriTaskBallHost {
+    fn new(app: tauri::AppHandle) -> Self {
+        Self { app }
+    }
+}
+
+impl marguerite_core::gateway::task_ball::TaskBallHost for TauriTaskBallHost {
+    fn show(&self) -> Result<bool, String> {
+        // 复用既有 task-overlay 窗口（label 不新增第二个球），created 由壳如实回答。
+        // 这里在主线程之外（core 网关线程）调用同步创建实现；命令层则走 async。
+        task_overlay_create(self.app.clone()).map(|op| op.created)
+    }
+
+    fn hide(&self) -> Result<bool, String> {
+        use tauri::Manager;
+        // `existed` 必须在 hide **之前**取：契约要的是「窗口本来在不在」，
+        // 不是「这次调用有没有成功」（后者恒真，等于没信息）。
+        let existed = self.app.get_webview_window(TASK_OVERLAY_LABEL).is_some();
+        task_overlay_hide(self.app.clone())?;
+        Ok(existed)
+    }
+
+    fn focus_conversation(&self, session: Option<&str>) -> Result<bool, String> {
+        let key = session.unwrap_or_default().trim().to_string();
+        // 已存在则 show + 聚焦复用并回 created=false（重建会丢掉正在跑的对话）。
+        // 聚焦在命令内部完成（show → unminimize → set_focus），这里不重复做。
+        Ok(conversation_float_create(
+            self.app.clone(),
+            if key.is_empty() { None } else { Some(key) },
+        )?
+        .created)
+    }
+
+    fn visible(&self) -> (bool, bool) {
+        use tauri::Manager;
+        let visible_of = |label: &str| {
+            self.app
+                .get_webview_window(label)
+                .map(|win| win.is_visible().unwrap_or(true))
+                .unwrap_or(false)
+        };
+        (visible_of(TASK_OVERLAY_LABEL), visible_of(CONVERSATION_FLOAT_LABEL))
+    }
 }
 
 /// 经验视图（序列化给前端）
@@ -1848,7 +2242,8 @@ fn parse_trigger(kind: &str, value: i64) -> Result<marguerite_core::schedule::Re
 /// 刻意用 `std::time` 而不是引入 `chrono`：gui crate 没有 chrono 依赖，
 /// 为一个时间戳加依赖不值得。时钟回拨时返回 0（而非 panic），
 /// `ScheduleStore::register` 会据此报 `NotFuture`，错误可见。
-fn now_ms() -> i64 {
+/// 命名与更新模块的 `now_ms() -> u64` 区分：cron 的 `ScheduleStore` 契约是 i64 毫秒。
+fn cron_now_ms() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as i64)
@@ -1865,7 +2260,7 @@ fn cron_create(
 ) -> Result<serde_json::Value, String> {
     let trigger = parse_trigger(&kind, value)?;
     let mut store = marguerite_core::schedule::ScheduleStore::open_default()?;
-    let now = now_ms();
+    let now = cron_now_ms();
     let r = store
         .register(&session, &message, trigger, now)
         .map_err(|e| format!("{e:?}"))?;
@@ -2379,6 +2774,1273 @@ fn restart_app(app: tauri::AppHandle) -> Result<(), String> {
     app.restart();
 }
 
+// ───────────── 更新可靠性：前置自检 / 可执行失败 / 回滚 / 诊断导出 ─────────────
+//
+// 用户反馈（2026-11-02）：更新卡在安装阶段、关掉安装程序后进不去软件。
+// 原实现只有一个「下载并安装」薄命令，失败时只回一行 `download/install: ...`，
+// 前端也没有安装包路径、日志、回滚入口。这里把更新拆成
+//
+//   自检 → 下载到本机 → 安装 → 下次启动恢复
+//
+// 四段，每段都留下可执行证据。安装阶段在 Windows 上会退出当前进程
+// （tauri-plugin-updater 的既有语义），所以「安装失败」由下次启动的
+// `update_recovery_state` 读取 pending 标记后告诉用户，而不是静默消失。
+
+/// 更新至少需要的可用磁盘空间（1 GiB）。安装包 + 解压 + 旧版本 exe 备份。
+const UPDATE_MIN_FREE_BYTES: u64 = 1_073_741_824;
+
+/// 更新清单检查的总超时：清单只有几百字节，20 秒足够。
+/// 超时按「渠道不可达」处理，绝不无限挂起。
+const UPDATE_CHECK_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(20);
+
+/// 安装包下载的总时长上限（含流式 body）。10 分钟覆盖约 100 MB 在 170 KB/s 的慢网。
+/// 超时即干净失败（不落盘、不写 pending），绝不无限占用用户机器。
+const UPDATE_DOWNLOAD_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10 * 60);
+
+/// 用户状态文件（相对 `Config::config_dir()`）：更新前后按「缺什么补什么」恢复。
+const UPDATE_USER_STATE_FILES: &[&str] = &[
+    "config.yaml",
+    "models.json",
+    "sessions.db",
+    "sessions.db-wal",
+    "sessions.db-shm",
+];
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+fn updates_dir() -> std::path::PathBuf {
+    Config::data_dir().join("updates")
+}
+
+fn pending_update_path() -> std::path::PathBuf {
+    updates_dir().join("pending-update.json")
+}
+
+fn last_update_path() -> std::path::PathBuf {
+    updates_dir().join("last-update.json")
+}
+
+fn update_log_path() -> std::path::PathBuf {
+    updates_dir().join("last-update.log")
+}
+
+fn rollback_dir(version: &str) -> std::path::PathBuf {
+    updates_dir().join("rollback").join(version)
+}
+
+fn append_update_log(line: &str) {
+    let path = update_log_path();
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    use std::io::Write;
+    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+        let _ = writeln!(file, "[{}] {}", now_ms(), line);
+    }
+}
+
+fn human_bytes(bytes: u64) -> String {
+    const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
+    let mut value = bytes as f64;
+    let mut unit = 0usize;
+    while value >= 1024.0 && unit + 1 < UNITS.len() {
+        value /= 1024.0;
+        unit += 1;
+    }
+    if unit == 0 {
+        format!("{bytes} B")
+    } else {
+        format!("{value:.1} {}", UNITS[unit])
+    }
+}
+
+/// 解析 `0.2.20` 形态的版本号。解析失败返回 `None`（不猜）。
+fn parse_version(text: &str) -> Option<(u64, u64, u64)> {
+    let core = text.trim().trim_start_matches('v');
+    let core = core.split(['-', '+']).next().unwrap_or(core);
+    let mut parts = core.split('.');
+    let major = parts.next()?.parse::<u64>().ok()?;
+    let minor = parts.next()?.parse::<u64>().ok()?;
+    let patch = parts.next().unwrap_or("0").parse::<u64>().ok()?;
+    Some((major, minor, patch))
+}
+
+fn version_is_newer(target: &str, current: &str) -> bool {
+    match (parse_version(target), parse_version(current)) {
+        (Some(t), Some(c)) => t > c,
+        _ => false,
+    }
+}
+
+fn version_target_matches_arch(target: &str) -> bool {
+    let target = target.to_ascii_lowercase();
+    if target.is_empty() {
+        return true;
+    }
+    let arch = std::env::consts::ARCH.to_ascii_lowercase();
+    let wanted = match arch.as_str() {
+        "x86_64" => ["x86_64", "x64"].as_slice(),
+        "aarch64" => ["aarch64", "arm64"].as_slice(),
+        "x86" => ["i686", "x86"].as_slice(),
+        _ => return true,
+    };
+    wanted.iter().any(|needle| target.contains(needle))
+}
+
+#[cfg(windows)]
+#[allow(non_snake_case)]
+fn disk_free_bytes(path: &std::path::Path) -> Option<u64> {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetDiskFreeSpaceExW(
+            lpDirectoryName: *const u16,
+            lpFreeBytesAvailableToCaller: *mut u64,
+            lpTotalNumberOfBytes: *mut u64,
+            lpTotalNumberOfFreeBytes: *mut u64,
+        ) -> i32;
+    }
+    use std::os::windows::ffi::OsStrExt;
+
+    let mut probe = path.to_path_buf();
+    while !probe.exists() {
+        if !probe.pop() {
+            break;
+        }
+    }
+    let wide: Vec<u16> = probe
+        .as_os_str()
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
+    let mut free_to_caller = 0u64;
+    let mut total = 0u64;
+    let mut total_free = 0u64;
+    let ok = unsafe {
+        GetDiskFreeSpaceExW(
+            wide.as_ptr(),
+            &mut free_to_caller,
+            &mut total,
+            &mut total_free,
+        )
+    };
+    (ok != 0).then_some(free_to_caller)
+}
+
+#[cfg(not(windows))]
+fn disk_free_bytes(_path: &std::path::Path) -> Option<u64> {
+    None
+}
+
+/// 写权限探针：真实创建并删除一个临时文件，而不是只看 `metadata().permissions()`。
+fn write_probe(dir: &std::path::Path) -> Result<(), String> {
+    std::fs::create_dir_all(dir).map_err(|e| format!("创建目录失败: {e}"))?;
+    let probe = dir.join(format!(
+        ".marguerite-update-probe-{}-{}",
+        std::process::id(),
+        now_ms()
+    ));
+    std::fs::write(&probe, b"probe").map_err(|e| format!("写入失败: {e}"))?;
+    let _ = std::fs::remove_file(&probe);
+    Ok(())
+}
+
+fn current_install_dir() -> std::path::PathBuf {
+    std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(std::path::Path::to_path_buf))
+        .unwrap_or_else(Config::data_dir)
+}
+
+/// 读本地网关 `/api/health` 的版本。读不到返回 `None`（不猜）。
+fn gateway_health_version() -> Option<String> {
+    let raw = fetch_health_probe(std::time::Duration::from_millis(1500))?;
+    let body = raw.split("\r\n\r\n").nth(1)?;
+    let value: serde_json::Value = serde_json::from_str(body).ok()?;
+    value
+        .get("version")
+        .and_then(|v| v.as_str())
+        .map(|v| v.to_string())
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+struct UpdatePreflightCheck {
+    id: String,
+    ok: bool,
+    detail: String,
+}
+
+impl UpdatePreflightCheck {
+    fn new(id: &str, ok: bool, detail: impl Into<String>) -> Self {
+        Self {
+            id: id.to_string(),
+            ok,
+            detail: detail.into(),
+        }
+    }
+}
+
+/// 更新前自检的纯逻辑入口（输入已采集好的事实，便于单测）。
+// 参数刻意保持「一个事实一个入参」：这个纯函数是三种失败路径（磁盘 / 写权限 /
+// 任务）的唯一测试缝，拆成结构体只会多一层样板，不增加可读性。
+#[allow(clippy::too_many_arguments)]
+fn build_preflight_checks(
+    current: &str,
+    target: Option<&str>,
+    target_platform: &str,
+    install_dir: &std::path::Path,
+    data_dir: &std::path::Path,
+    free_bytes: Option<u64>,
+    gateway_version: Option<&str>,
+    running_tasks: usize,
+    install_write: Result<(), String>,
+    data_write: Result<(), String>,
+) -> Vec<UpdatePreflightCheck> {
+    let mut checks = Vec::new();
+
+    let (version_ok, version_detail) = match target {
+        Some(target) => {
+            let newer = version_is_newer(target, current);
+            let arch = version_target_matches_arch(target_platform);
+            if !newer {
+                (
+                    false,
+                    format!("目标版本 {target} 不比当前版本 {current} 新，已拒绝安装"),
+                )
+            } else if !arch {
+                (
+                    false,
+                    format!(
+                        "安装包平台 {target_platform} 与当前系统架构 {} 不匹配",
+                        std::env::consts::ARCH
+                    ),
+                )
+            } else {
+                (true, format!("{current} → {target}"))
+            }
+        }
+        None => (true, format!("已是最新版本（{current}）")),
+    };
+    checks.push(UpdatePreflightCheck::new(
+        "version",
+        version_ok,
+        version_detail,
+    ));
+
+    let gateway_ok = matches!(gateway_version, Some(v) if v == current);
+    let gateway_detail = match gateway_version {
+        Some(v) if v == current => format!("网关版本一致（{v}）"),
+        Some(v) => format!("网关版本 {v} 与桌面端 {current} 不一致，请先退出旧网关进程"),
+        None => "本地网关 1.5 秒内没有响应，无法确认任务状态".to_string(),
+    };
+    checks.push(UpdatePreflightCheck::new(
+        "gateway",
+        gateway_ok,
+        gateway_detail,
+    ));
+
+    checks.push(UpdatePreflightCheck::new(
+        "tasks",
+        running_tasks == 0,
+        if running_tasks == 0 {
+            "没有进行中的任务".to_string()
+        } else {
+            format!("有 {running_tasks} 个任务正在运行；更新会重启应用，请先等任务完成或停止它们")
+        },
+    ));
+
+    let (disk_ok, disk_detail) = match free_bytes {
+        Some(free) if free >= UPDATE_MIN_FREE_BYTES => (
+            true,
+            format!(
+                "可用 {}（需要 {}）",
+                human_bytes(free),
+                human_bytes(UPDATE_MIN_FREE_BYTES)
+            ),
+        ),
+        Some(free) => (
+            false,
+            format!(
+                "可用 {}，至少需要 {}",
+                human_bytes(free),
+                human_bytes(UPDATE_MIN_FREE_BYTES)
+            ),
+        ),
+        None => (
+            false,
+            format!(
+                "无法读取 {} 的磁盘可用空间；请手动确认至少 {} 可用后重试",
+                install_dir.display(),
+                human_bytes(UPDATE_MIN_FREE_BYTES)
+            ),
+        ),
+    };
+    checks.push(UpdatePreflightCheck::new("disk", disk_ok, disk_detail));
+
+    let mut write_errors: Vec<String> = Vec::new();
+    if let Err(e) = install_write {
+        write_errors.push(format!("安装目录 {}: {e}", install_dir.display()));
+    }
+    if let Err(e) = data_write {
+        write_errors.push(format!("数据目录 {}: {e}", data_dir.display()));
+    }
+    checks.push(UpdatePreflightCheck::new(
+        "write",
+        write_errors.is_empty(),
+        if write_errors.is_empty() {
+            "安装目录与数据目录均可写".to_string()
+        } else {
+            write_errors.join("；")
+        },
+    ));
+
+    checks
+}
+
+fn preflight_value(
+    current: &str,
+    available: bool,
+    latest: Option<&str>,
+    checks: &[UpdatePreflightCheck],
+) -> serde_json::Value {
+    let blocking: Vec<&str> = checks
+        .iter()
+        .filter(|c| !c.ok)
+        .map(|c| c.id.as_str())
+        .collect();
+    serde_json::json!({
+        "ok": blocking.is_empty(),
+        "available": available,
+        "currentVersion": current,
+        "latestVersion": latest,
+        "checks": checks,
+        "blocking": blocking,
+        "checkedAtMs": now_ms(),
+    })
+}
+
+/// 更新前自检：版本兼容、网关版本、进行中任务、磁盘空间、写权限。
+/// 不满足时返回 `ok:false` 与逐项 `checks`，前端据此告诉用户「缺什么」。
+#[tauri::command]
+async fn update_preflight(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let current = env!("CARGO_PKG_VERSION").to_string();
+    let install_dir = current_install_dir();
+    let data_dir = Config::data_dir();
+
+    let updater = app
+        .updater_builder()
+        .timeout(UPDATE_CHECK_TIMEOUT)
+        .build()
+        .map_err(|e| format!("updater init: {e}"))?;
+    let found = match updater.check().await {
+        Ok(found) => found,
+        Err(e) => {
+            let code = classify_updater_error(&e.to_string());
+            let checks = if code == "invalid_manifest" {
+                vec![UpdatePreflightCheck::new(
+                    "version",
+                    false,
+                    format!("更新清单的版本号无法解析，已拒绝下载：{e}"),
+                )]
+            } else {
+                vec![UpdatePreflightCheck::new(
+                    "source",
+                    false,
+                    format!(
+                        "无法读取更新清单（网络或代理问题，{} 秒内未完成）：{e}",
+                        UPDATE_CHECK_TIMEOUT.as_secs()
+                    ),
+                )]
+            };
+            append_update_log(&format!("preflight check failed code={code}: {e}"));
+            return Ok(preflight_value(&current, false, None, &checks));
+        }
+    };
+
+    let Some(update) = found else {
+        let checks = vec![UpdatePreflightCheck::new(
+            "version",
+            true,
+            format!("已是最新版本（{current}）"),
+        )];
+        return Ok(preflight_value(&current, false, None, &checks));
+    };
+
+    let target = update.version.clone();
+    let target_platform = update.target.clone();
+    let free = disk_free_bytes(&install_dir);
+    let install_write = write_probe(&install_dir);
+    let data_write = write_probe(&data_dir);
+    let gateway_version = gateway_health_version();
+    let running_tasks = marguerite_core::gateway::chat::running_sessions().len();
+
+    let mut checks = build_preflight_checks(
+        &current,
+        Some(&target),
+        &target_platform,
+        &install_dir,
+        &data_dir,
+        free,
+        gateway_version.as_deref(),
+        running_tasks,
+        install_write,
+        data_write,
+    );
+    // 签名只能在拿到安装包字节后校验（minisign 覆盖的是文件内容）；
+    // 下载前至少拒绝「清单根本没带签名」的更新，避免白下载一轮。
+    let signature_present = !update.signature.trim().is_empty();
+    checks.push(UpdatePreflightCheck::new(
+        "signature",
+        signature_present,
+        if signature_present {
+            "清单已携带签名；下载完成后、落盘前会校验签名与版本".to_string()
+        } else {
+            "更新清单缺少签名，已拒绝下载（无法证明安装包来自发布者）".to_string()
+        },
+    ));
+    Ok(preflight_value(&current, true, Some(&target), &checks))
+}
+
+fn classify_updater_error(message: &str) -> &'static str {
+    let lower = message.to_ascii_lowercase();
+    if lower.contains("signature") || lower.contains("verify") || lower.contains("checksum") {
+        "integrity_failed"
+    } else if lower.contains("denied")
+        || lower.contains("permission")
+        || lower.contains("os error 5")
+        || lower.contains("access is denied")
+    {
+        "install_permission"
+    } else if lower.contains("timed out") || lower.contains("timeout") {
+        "download_timeout"
+    } else if lower.contains("semver")
+        || (lower.contains("version") && lower.contains("invalid value"))
+        || (lower.contains("version") && lower.contains("expected"))
+        || (lower.contains("version") && lower.contains("parse"))
+    {
+        // 清单里的版本号不是合法 semver（例如 `nightly` / `1.2`）。
+        // 这属于「清单内容坏了」，不是网络问题，必须给出不同的结论。
+        "invalid_manifest"
+    } else if lower.contains("status: 404")
+        || lower.contains("status: 403")
+        || lower.contains("network")
+        || lower.contains("connect")
+        || lower.contains("dns")
+    {
+        "source_unreachable"
+    } else {
+        "download_failed"
+    }
+}
+
+/// 下载更新到本机固定路径（不触发安装）。失败时返回 `ok:false` + 可执行下一步；
+/// 成功时返回真实落盘路径，供安装失败后手动重试。
+#[tauri::command]
+async fn download_update(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let updater = app
+        .updater_builder()
+        .timeout(UPDATE_DOWNLOAD_TIMEOUT)
+        .build()
+        .map_err(|e| format!("updater init: {e}"))?;
+    let update = match updater.check().await {
+        Ok(Some(update)) => update,
+        Ok(None) => {
+            return Ok(serde_json::json!({
+                "ok": false,
+                "code": "no_update",
+                "phase": "download",
+                "error": "没有可用更新",
+            }))
+        }
+        Err(e) => {
+            let code = classify_updater_error(&e.to_string());
+            append_update_log(&format!("check failed: {e}"));
+            return Ok(serde_json::json!({
+                "ok": false,
+                "code": code,
+                "phase": "download",
+                "error": e.to_string(),
+                "logPath": update_log_path().display().to_string(),
+            }));
+        }
+    };
+
+    let version = update.version.clone();
+    let target = update.target.clone();
+    let safe_target = target.replace(['/', '\\', ':'], "_");
+    let path = updates_dir()
+        .join("downloads")
+        .join(format!("Marguerite_{version}_{safe_target}-setup.exe"));
+    if let Some(parent) = path.parent() {
+        if let Err(e) = std::fs::create_dir_all(parent) {
+            return Ok(serde_json::json!({
+                "ok": false,
+                "code": "disk_write_failed",
+                "phase": "download",
+                "error": format!("创建下载目录失败: {e}"),
+                "logPath": update_log_path().display().to_string(),
+            }));
+        }
+    }
+
+    append_update_log(&format!(
+        "download start version={version} target={target} dest={}",
+        path.display()
+    ));
+    let app_for_progress = app.clone();
+    let bytes = match update
+        .download(
+            move |chunk: usize, total: Option<u64>| {
+                let _ = app_for_progress.emit(
+                    "update://download-progress",
+                    serde_json::json!({ "chunk": chunk, "total": total }),
+                );
+            },
+            || {},
+        )
+        .await
+    {
+        Ok(bytes) => bytes,
+        Err(e) => {
+            let code = classify_updater_error(&e.to_string());
+            append_update_log(&format!("download failed: {e}"));
+            return Ok(serde_json::json!({
+                "ok": false,
+                "code": code,
+                "phase": "download",
+                "error": e.to_string(),
+                "installerPath": path.display().to_string(),
+                "logPath": update_log_path().display().to_string(),
+            }));
+        }
+    };
+
+    if let Err(e) = write_installer_atomic(&path, &bytes) {
+        append_update_log(&format!("save installer failed: {e}"));
+        return Ok(serde_json::json!({
+            "ok": false,
+            "code": "disk_write_failed",
+            "phase": "download",
+            "error": format!("安装包保存失败: {e}"),
+            "installerPath": path.display().to_string(),
+            "logPath": update_log_path().display().to_string(),
+        }));
+    }
+
+    append_update_log(&format!(
+        "download ok version={version} bytes={} path={}",
+        bytes.len(),
+        path.display()
+    ));
+
+    let marker = serde_json::json!({
+        "schema": 1,
+        "phase": "downloaded",
+        "previousVersion": env!("CARGO_PKG_VERSION"),
+        "targetVersion": version,
+        "installerPath": path.display().to_string(),
+        "installerBytes": bytes.len() as u64,
+        "signature": update.signature,
+        "createdAtMs": now_ms(),
+    });
+    // pending 标记写失败时不能假装下载成功：否则界面显示“已就绪”，
+    // 下次启动却读不到状态（下载完成但 pending 丢失）。删除刚落的安装包，
+    // 让失败回到干净状态，用户重试一次即可。
+    if let Err(e) = write_pending_marker(&marker) {
+        let _ = std::fs::remove_file(&path);
+        append_update_log(&format!("pending marker write failed: {e}"));
+        return Ok(serde_json::json!({
+            "ok": false,
+            "code": "state_write_failed",
+            "phase": "download",
+            "error": format!("安装包已下载，但更新状态写入失败，已清理安装包：{e}"),
+            "installerPath": path.display().to_string(),
+            "logPath": update_log_path().display().to_string(),
+        }));
+    }
+
+    Ok(serde_json::json!({
+        "ok": true,
+        "version": version,
+        "path": path.display().to_string(),
+        "bytes": bytes.len() as u64,
+        "logPath": update_log_path().display().to_string(),
+    }))
+}
+
+/// 备份用户状态：只在目标缺失时恢复，绝不覆盖用户更新后的新改动。
+fn backup_user_state(dest_dir: &std::path::Path) -> Vec<String> {
+    let mut copied = Vec::new();
+    let _ = std::fs::create_dir_all(dest_dir);
+    for name in UPDATE_USER_STATE_FILES {
+        let src = Config::config_dir().join(name);
+        if !src.is_file() {
+            continue;
+        }
+        let dst = dest_dir.join(name);
+        if std::fs::copy(&src, &dst).is_ok() {
+            copied.push((*name).to_string());
+        }
+    }
+    copied
+}
+
+fn restore_missing_user_state(backup_dir: &std::path::Path) -> Vec<String> {
+    let mut restored = Vec::new();
+    for name in UPDATE_USER_STATE_FILES {
+        let src = backup_dir.join(name);
+        if !src.is_file() {
+            continue;
+        }
+        let dst = Config::config_dir().join(name);
+        if dst.exists() {
+            continue;
+        }
+        if std::fs::copy(&src, &dst).is_ok() {
+            restored.push((*name).to_string());
+        }
+    }
+    restored
+}
+
+fn read_pending_marker() -> Option<serde_json::Value> {
+    let raw = std::fs::read_to_string(pending_update_path()).ok()?;
+    serde_json::from_str(&raw).ok()
+}
+
+/// 原子写 pending 标记：先写 `.json.tmp`，再 rename。
+///
+/// 为什么不能 `let _ = std::fs::write(...)`：标记是「下载完成 / 正在安装」的唯一
+/// 持久证据。写失败被吞掉后，界面仍显示“已下载”，而下次启动读不到 pending，
+/// 用户看到的是「更新包没了、也没提示」——这正是 pending 状态丢失。
+fn write_pending_marker(marker: &serde_json::Value) -> Result<(), String> {
+    let dir = updates_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| format!("创建更新目录失败: {e}"))?;
+    let text = serde_json::to_string_pretty(marker)
+        .map_err(|e| format!("序列化更新状态失败: {e}"))?;
+    let target = pending_update_path();
+    let tmp = target.with_extension("json.tmp");
+    std::fs::write(&tmp, text).map_err(|e| format!("写入更新状态失败: {e}"))?;
+    std::fs::rename(&tmp, &target).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        format!("替换更新状态失败: {e}")
+    })
+}
+
+/// 原子写安装包：先写 `.part`，校验字节数后再 rename 到最终路径。
+///
+/// 直接 `std::fs::write(最终路径)` 在进程被杀/断电时会留下**半个安装包**，
+/// 而文件名看起来和完整包一模一样。`.part` 后缀让半包在文件系统层面就可识别，
+/// 且只有校验通过的完整字节才会出现在最终路径上。
+fn write_installer_atomic(target: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
+    let tmp = target.with_extension("part");
+    if let Some(parent) = target.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| format!("创建下载目录失败: {e}"))?;
+    }
+    let _ = std::fs::remove_file(&tmp);
+    std::fs::write(&tmp, bytes).map_err(|e| format!("写入安装包失败: {e}"))?;
+    let written = std::fs::metadata(&tmp)
+        .map(|m| m.len())
+        .map_err(|e| format!("读取安装包大小失败: {e}"))?;
+    if written != bytes.len() as u64 {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(format!(
+            "安装包写入不完整：期望 {} 字节，实际 {written} 字节",
+            bytes.len()
+        ));
+    }
+    std::fs::rename(&tmp, target).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        format!("安装包落盘失败: {e}")
+    })
+}
+
+fn backup_previous_exe(previous: &str, install_dir: &std::path::Path) -> (Option<String>, Option<String>) {
+    let Ok(exe) = std::env::current_exe() else {
+        return (None, None);
+    };
+    let dir = rollback_dir(previous);
+    if std::fs::create_dir_all(&dir).is_err() {
+        return (None, None);
+    }
+    let name = exe
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_else(|| "marguerite-gui.exe".to_string());
+    let backup = dir.join(&name);
+    let backup_ok = std::fs::copy(&exe, &backup).is_ok();
+    // 同目录副本：即使安装包只替换主 exe，也能带着既有 resources 直接启动。
+    let alt = install_dir.join(format!("previous-{name}"));
+    let alt_ok = std::fs::copy(&exe, &alt).is_ok();
+    (
+        backup_ok.then(|| backup.display().to_string()),
+        alt_ok.then(|| alt.display().to_string()),
+    )
+}
+
+/// 安装已下载的更新。Windows 上安装成功后进程会退出，因此这里在调用安装前
+/// 先落盘 pending 标记、旧版本 exe 与用户状态备份；下次启动由
+/// `update_recovery_state` 判定「成功」还是「失败并可回滚」。
+#[tauri::command]
+async fn install_downloaded_update(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
+    use tauri_plugin_updater::UpdaterExt;
+
+    let Some(marker) = read_pending_marker() else {
+        return Ok(serde_json::json!({
+            "ok": false,
+            "code": "no_download",
+            "phase": "install",
+            "error": "没有已下载的安装包，请先下载",
+        }));
+    };
+    let installer_path = marker
+        .get("installerPath")
+        .and_then(|v| v.as_str())
+        .unwrap_or_default()
+        .to_string();
+    if installer_path.is_empty() || !std::path::Path::new(&installer_path).is_file() {
+        return Ok(serde_json::json!({
+            "ok": false,
+            "code": "installer_missing",
+            "phase": "install",
+            "error": format!("安装包不存在：{installer_path}"),
+            "installerPath": installer_path,
+            "logPath": update_log_path().display().to_string(),
+        }));
+    }
+    let bytes = match std::fs::read(&installer_path) {
+        Ok(bytes) => bytes,
+        Err(e) => {
+            return Ok(serde_json::json!({
+                "ok": false,
+                "code": "installer_unreadable",
+                "phase": "install",
+                "error": format!("读取安装包失败: {e}"),
+                "installerPath": installer_path,
+                "logPath": update_log_path().display().to_string(),
+            }));
+        }
+    };
+    // 半包/截断包必须在联网复查之前就被识破：真实字节数写进了 pending 标记，
+    // 对不上即拒绝，不把半包当完整包去验签或安装。
+    if let Some(expected) = marker.get("installerBytes").and_then(|v| v.as_u64()) {
+        if expected != bytes.len() as u64 {
+            append_update_log(&format!(
+                "installer size mismatch expected={expected} actual={}",
+                bytes.len()
+            ));
+            return Ok(serde_json::json!({
+                "ok": false,
+                "code": "installer_corrupt",
+                "phase": "install",
+                "error": format!(
+                    "安装包不完整：记录 {} 字节，实际 {} 字节，请重新下载",
+                    expected,
+                    bytes.len()
+                ),
+                "installerPath": installer_path,
+                "logPath": update_log_path().display().to_string(),
+            }));
+        }
+    }
+
+    let updater = app
+        .updater_builder()
+        .timeout(UPDATE_CHECK_TIMEOUT)
+        .build()
+        .map_err(|e| format!("updater init: {e}"))?;
+    let update = match updater.check().await {
+        Ok(Some(update)) => update,
+        Ok(None) => {
+            return Ok(serde_json::json!({
+                "ok": false,
+                "code": "source_unreachable",
+                "phase": "install",
+                "error": "更新源当前不可达；安装包已保存在本机，可手动运行",
+                "installerPath": installer_path,
+                "logPath": update_log_path().display().to_string(),
+            }));
+        }
+        Err(e) => {
+            return Ok(serde_json::json!({
+                "ok": false,
+                "code": classify_updater_error(&e.to_string()),
+                "phase": "install",
+                "error": e.to_string(),
+                "installerPath": installer_path,
+                "logPath": update_log_path().display().to_string(),
+            }));
+        }
+    };
+    if update.version != marker.get("targetVersion").and_then(|v| v.as_str()).unwrap_or_default() {
+        return Ok(serde_json::json!({
+            "ok": false,
+            "code": "version_mismatch",
+            "phase": "install",
+            "error": "远端版本与已下载安装包不一致，请重新下载",
+            "installerPath": installer_path,
+            "logPath": update_log_path().display().to_string(),
+        }));
+    }
+    if let Err(e) = update.verify(&bytes) {
+        append_update_log(&format!("installer verify failed: {e}"));
+        return Ok(serde_json::json!({
+            "ok": false,
+            "code": "integrity_failed",
+            "phase": "install",
+            "error": format!("安装包签名校验失败: {e}"),
+            "installerPath": installer_path,
+            "logPath": update_log_path().display().to_string(),
+        }));
+    }
+
+    // 安装前再跑一次自检：下载可能耗时几分钟，任务/磁盘/权限都可能变化。
+    let current = env!("CARGO_PKG_VERSION").to_string();
+    let install_dir = current_install_dir();
+    let data_dir = Config::data_dir();
+    let checks = build_preflight_checks(
+        &current,
+        Some(&update.version),
+        &update.target,
+        &install_dir,
+        &data_dir,
+        disk_free_bytes(&install_dir),
+        gateway_health_version().as_deref(),
+        marguerite_core::gateway::chat::running_sessions().len(),
+        write_probe(&install_dir),
+        write_probe(&data_dir),
+    );
+    if checks.iter().any(|c| !c.ok) {
+        let blocking: Vec<&str> = checks
+            .iter()
+            .filter(|c| !c.ok)
+            .map(|c| c.id.as_str())
+            .collect();
+        append_update_log(&format!("preflight blocked before install: {blocking:?}"));
+        return Ok(serde_json::json!({
+            "ok": false,
+            "code": if blocking.contains(&"write") { "install_permission" } else if blocking.contains(&"disk") { "disk_insufficient" } else if blocking.contains(&"tasks") { "active_tasks" } else { "preflight_blocked" },
+            "phase": "install",
+            "error": "更新前自检未通过",
+            "checks": checks,
+            "blocking": blocking,
+            "installerPath": installer_path,
+            "logPath": update_log_path().display().to_string(),
+        }));
+    }
+
+    let previous = current.clone();
+    let (backup_exe, backup_exe_alt) = backup_previous_exe(&previous, &install_dir);
+    let user_state_dir = rollback_dir(&previous).join("user-state");
+    let preserved = backup_user_state(&user_state_dir);
+
+    let mut install_marker = marker.clone();
+    install_marker["phase"] = serde_json::json!("installing");
+    install_marker["previousVersion"] = serde_json::json!(previous);
+    install_marker["targetVersion"] = serde_json::json!(update.version);
+    install_marker["installerPath"] = serde_json::json!(installer_path);
+    install_marker["backupExe"] = serde_json::json!(backup_exe);
+    install_marker["backupExeAlt"] = serde_json::json!(backup_exe_alt);
+    install_marker["userStateBackupDir"] = serde_json::json!(user_state_dir.display().to_string());
+    install_marker["userStatePreserved"] = serde_json::json!(preserved);
+    install_marker["installingAtMs"] = serde_json::json!(now_ms());
+    // 没有恢复标记就启动安装 = 安装失败后无法判断该回滚到哪一版。
+    // 因此标记写失败必须中止安装，而不是继续赌一次。
+    if let Err(e) = write_pending_marker(&install_marker) {
+        append_update_log(&format!("install aborted: marker write failed: {e}"));
+        return Ok(serde_json::json!({
+            "ok": false,
+            "code": "state_write_failed",
+            "phase": "install",
+            "error": format!("无法写入更新恢复状态，已中止安装：{e}"),
+            "installerPath": installer_path,
+            "logPath": update_log_path().display().to_string(),
+        }));
+    }
+    append_update_log(&format!(
+        "install start previous={previous} target={} backup={backup_exe:?} state={preserved:?}",
+        update.version
+    ));
+
+    match update.install(&bytes) {
+        Ok(()) => {
+            install_marker["phase"] = serde_json::json!("installed");
+            let marker_written = write_pending_marker(&install_marker).is_ok();
+            if !marker_written {
+                append_update_log("install ok but phase=installed marker write failed");
+            }
+            append_update_log("install returned ok (non-Windows: restart required)");
+            Ok(serde_json::json!({
+                "ok": true,
+                "phase": "installed",
+                "version": update.version,
+                "installerPath": installer_path,
+                "logPath": update_log_path().display().to_string(),
+                "userStatePreserved": preserved,
+                "stateWarning": if marker_written { serde_json::Value::Null } else { serde_json::json!("重启状态标记写入失败；若重启后未识别新版本，请手动重启一次") },
+            }))
+        }
+        Err(e) => {
+            let code = classify_updater_error(&e.to_string());
+            install_marker["phase"] = serde_json::json!("install_failed");
+            install_marker["failureCode"] = serde_json::json!(code);
+            install_marker["failureMessage"] = serde_json::json!(e.to_string());
+            install_marker["failedAtMs"] = serde_json::json!(now_ms());
+            let marker_written = write_pending_marker(&install_marker).is_ok();
+            if !marker_written {
+                append_update_log("install failed and failure marker write also failed");
+            }
+            append_update_log(&format!("install failed code={code}: {e}"));
+            Ok(serde_json::json!({
+                "ok": false,
+                "code": code,
+                "phase": "install",
+                "error": e.to_string(),
+                "installerPath": installer_path,
+                "logPath": update_log_path().display().to_string(),
+                "rollbackAvailable": backup_exe.is_some() || backup_exe_alt.is_some(),
+                "userStatePreserved": preserved,
+                "stateWarning": if marker_written { serde_json::Value::Null } else { serde_json::json!("安装失败状态未能写入；请保留本机安装包并手动重试") },
+            }))
+        }
+    }
+}
+
+/// 启动时恢复上一次更新的结果：成功则清理标记并补齐缺失的用户状态；
+/// 未成功则返回可重试 / 可回滚 / 可导诊断的恢复信息。
+#[tauri::command]
+fn update_recovery_state() -> serde_json::Value {
+    let Some(marker) = read_pending_marker() else {
+        return serde_json::json!({ "pending": false, "completed": false });
+    };
+    let previous = marker.get("previousVersion").and_then(|v| v.as_str()).unwrap_or("");
+    let target = marker.get("targetVersion").and_then(|v| v.as_str()).unwrap_or("");
+    let current = env!("CARGO_PKG_VERSION");
+    let restored = marker
+        .get("userStateBackupDir")
+        .and_then(|v| v.as_str())
+        .map(std::path::Path::new)
+        .map(restore_missing_user_state)
+        .unwrap_or_default();
+
+    let backup_exe = marker
+        .get("backupExe")
+        .and_then(|v| v.as_str())
+        .filter(|p| std::path::Path::new(p).is_file());
+    let backup_exe_alt = marker
+        .get("backupExeAlt")
+        .and_then(|v| v.as_str())
+        .filter(|p| std::path::Path::new(p).is_file());
+
+    if current == target {
+        let mut completed = marker.clone();
+        completed["phase"] = serde_json::json!("completed");
+        completed["completedAtMs"] = serde_json::json!(now_ms());
+        let _ = std::fs::write(
+            last_update_path(),
+            serde_json::to_string_pretty(&completed).unwrap_or_else(|_| "{}".to_string()),
+        );
+        let _ = std::fs::remove_file(pending_update_path());
+        append_update_log(&format!("recovery: target {target} is running; update completed"));
+        return serde_json::json!({
+            "pending": false,
+            "completed": true,
+            "previousVersion": previous,
+            "targetVersion": target,
+            "currentVersion": current,
+            "restored": restored,
+        });
+    }
+
+    serde_json::json!({
+        "pending": true,
+        "completed": false,
+        "phase": marker.get("phase").and_then(|v| v.as_str()).unwrap_or("unknown"),
+        "previousVersion": previous,
+        "targetVersion": target,
+        "currentVersion": current,
+        "installerPath": marker.get("installerPath").and_then(|v| v.as_str()).unwrap_or(""),
+        "failureCode": marker.get("failureCode").and_then(|v| v.as_str()).unwrap_or(""),
+        "failureMessage": marker.get("failureMessage").and_then(|v| v.as_str()).unwrap_or(""),
+        "rollbackAvailable": backup_exe.is_some() || backup_exe_alt.is_some(),
+        "backupExe": backup_exe.or(backup_exe_alt).unwrap_or(""),
+        "restored": restored,
+        "logPath": update_log_path().display().to_string(),
+    })
+}
+
+/// 把 pending 标记归档到 last-update.json（附处置结果），并删除 pending。
+///
+/// 归档失败时不删 pending：宁可下次再提示一次，也不能让更新状态凭空消失。
+fn archive_pending_marker(marker: &serde_json::Value, disposition: &str) -> Result<(), String> {
+    let mut archived = marker.clone();
+    archived["disposition"] = serde_json::json!(disposition);
+    archived["archivedAtMs"] = serde_json::json!(now_ms());
+    std::fs::create_dir_all(updates_dir()).map_err(|e| format!("创建更新目录失败: {e}"))?;
+    let text = serde_json::to_string_pretty(&archived)
+        .map_err(|e| format!("序列化归档状态失败: {e}"))?;
+    let target = last_update_path();
+    let tmp = target.with_extension("json.tmp");
+    std::fs::write(&tmp, text).map_err(|e| format!("写入归档状态失败: {e}"))?;
+    std::fs::rename(&tmp, &target).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        format!("替换归档状态失败: {e}")
+    })?;
+    std::fs::remove_file(pending_update_path()).map_err(|e| format!("清理 pending 标记失败: {e}"))
+}
+
+/// 回滚到上一版本：优先用安装目录内的副本（带 resources），其次数据目录备份。
+/// 启动旧进程后当前进程退出；「至少保证进得去软件」。
+#[tauri::command]
+fn rollback_update(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
+    let Some(marker) = read_pending_marker() else {
+        return Ok(serde_json::json!({
+            "ok": false,
+            "code": "rollback_unavailable",
+            "error": "没有上一版本的更新记录",
+        }));
+    };
+    let restored = marker
+        .get("userStateBackupDir")
+        .and_then(|v| v.as_str())
+        .map(std::path::Path::new)
+        .map(restore_missing_user_state)
+        .unwrap_or_default();
+
+    let mut searched = Vec::new();
+    let mut chosen: Option<std::path::PathBuf> = None;
+    for key in ["backupExeAlt", "backupExe"] {
+        if let Some(path) = marker.get(key).and_then(|v| v.as_str()) {
+            let candidate = std::path::PathBuf::from(path);
+            searched.push(candidate.display().to_string());
+            if candidate.is_file() {
+                chosen = Some(candidate);
+                break;
+            }
+        }
+    }
+    let Some(backup) = chosen else {
+        return Ok(serde_json::json!({
+            "ok": false,
+            "code": "rollback_unavailable",
+            "error": "上一版本的备份文件不存在",
+            "previousVersion": marker.get("previousVersion").and_then(|v| v.as_str()).unwrap_or(""),
+            "installerPath": marker.get("installerPath").and_then(|v| v.as_str()).unwrap_or(""),
+            "searched": searched,
+            "restored": restored,
+        }));
+    };
+
+    append_update_log(&format!("rollback: launching {}", backup.display()));
+
+    #[cfg(windows)]
+    {
+        // 先退出当前进程，再启动旧 exe；单实例插件不会把旧进程当成「第二个实例」。
+        let path = backup.display().to_string();
+        let command = format!(
+            "ping -n 3 127.0.0.1 > nul & start \"\" \"{}\"",
+            path.replace('"', "\"\"")
+        );
+        std::process::Command::new("cmd")
+            .args(["/C", &command])
+            .spawn()
+            .map_err(|e| format!("启动上一版本失败: {e}"))?;
+        // 回滚成功即处置完毕：归档 pending 并标记 rolled_back。
+        // 否则旧版本每次启动都会看到同一条“更新失败”，永远提示回滚。
+        let archived = archive_pending_marker(&marker, "rolled_back");
+        append_update_log(&format!("rollback archived pending: {archived:?}"));
+        app.exit(0);
+        Ok(serde_json::json!({ "ok": true, "path": backup.display().to_string(), "restored": restored, "archived": archived.is_ok() }))
+    }
+    #[cfg(not(windows))]
+    {
+        std::process::Command::new(&backup)
+            .spawn()
+            .map_err(|e| format!("启动上一版本失败: {e}"))?;
+        let archived = archive_pending_marker(&marker, "rolled_back");
+        append_update_log(&format!("rollback archived pending: {archived:?}"));
+        app.exit(0);
+        Ok(serde_json::json!({ "ok": true, "path": backup.display().to_string(), "restored": restored, "archived": archived.is_ok() }))
+    }
+}
+
+/// 用户选择「先继续用当前版本」：把 pending 标记归档，避免每次启动都弹恢复。
+#[tauri::command]
+fn dismiss_update_recovery() -> serde_json::Value {
+    if let Some(marker) = read_pending_marker() {
+        match archive_pending_marker(&marker, "dismissed") {
+            Ok(()) => append_update_log("recovery dismissed by user"),
+            Err(e) => {
+                append_update_log(&format!("dismiss archive failed: {e}"));
+                return serde_json::json!({ "ok": false, "error": e });
+            }
+        }
+    }
+    serde_json::json!({ "ok": true })
+}
+
+/// 仅 debug 构建可用的更新链路探针入口（供 `examples/update_probe.rs` 复跑四条失败路径）。
+///
+/// 刻意不注册进 `invoke_handler`、不暴露给前端：它只是让真实命令能在无 WebView 的
+/// 探针进程里被执行，走的仍是上面同一批函数与同一份 tauri.conf 更新配置。
+/// release 构建不编译本函数。
+#[cfg(debug_assertions)]
+#[doc(hidden)]
+pub async fn update_probe_dispatch(app: tauri::AppHandle, action: &str) -> serde_json::Value {
+    let value = match action {
+        "check" => check_for_updates(app).await,
+        "preflight" => update_preflight(app).await,
+        "download" => download_update(app).await,
+        "install" => install_downloaded_update(app).await,
+        "recovery" => Ok(update_recovery_state()),
+        "rollback" => rollback_update(app),
+        "dismiss" => Ok(dismiss_update_recovery()),
+        other => {
+            return serde_json::json!({
+                "ok": false,
+                "code": "unknown_action",
+                "error": format!("未知探针动作：{other}"),
+            })
+        }
+    };
+    match value {
+        Ok(v) => v,
+        Err(e) => serde_json::json!({ "ok": false, "code": "probe_error", "error": e }),
+    }
+}
+
+/// 在资源管理器里定位文件（安装包 / 日志 / 诊断包）。
+#[tauri::command]
+fn reveal_path(path: String) -> Result<(), String> {
+    let target = std::path::PathBuf::from(&path);
+    if !target.exists() {
+        return Err(format!("路径不存在: {path}"));
+    }
+    #[cfg(windows)]
+    {
+        let arg = if target.is_dir() {
+            format!("\"{}\"", target.display())
+        } else {
+            format!("/select,\"{}\"", target.display())
+        };
+        std::process::Command::new("explorer")
+            .arg(arg)
+            .spawn()
+            .map_err(|e| format!("打开资源管理器失败: {e}"))?;
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        let dir = if target.is_dir() {
+            target.clone()
+        } else {
+            target.parent().map(std::path::Path::to_path_buf).unwrap_or(target.clone())
+        };
+        std::process::Command::new("xdg-open")
+            .arg(dir)
+            .spawn()
+            .map_err(|e| format!("打开文件管理器失败: {e}"))?;
+        Ok(())
+    }
+}
+
+fn diagnostics_dir() -> std::path::PathBuf {
+    Config::data_dir().join("diagnostics")
+}
+
+fn last_export_path() -> std::path::PathBuf {
+    diagnostics_dir().join("last-export.json")
+}
+
+/// 一键导出脱敏诊断包（tar，未压缩）：复用 core 的唯一收集/脱敏实现，
+/// 因此 `.env`、`desktop-credential.json`、`*-raw.jsonl` 等硬排除项不会进包，
+/// `api_key` / `token` / `password` 等文本值统一替换为 `[redacted]`。
+#[tauri::command]
+fn export_diagnostics_bundle() -> serde_json::Value {
+    use marguerite_core::observability::bundle::{export_bundle, BundleOptions};
+    let dir = diagnostics_dir();
+    if let Err(e) = std::fs::create_dir_all(&dir) {
+        return serde_json::json!({
+            "ok": false,
+            "code": "export_failed",
+            "error": format!("创建诊断目录失败: {e}"),
+        });
+    }
+    let dest = dir.join(format!("Marguerite-diagnostics-{}.tar", now_ms()));
+    match export_bundle(&dest, &BundleOptions::default()) {
+        Ok(manifest) => {
+            let bytes = std::fs::metadata(&dest).map(|m| m.len()).unwrap_or(0);
+            let record = serde_json::json!({
+                "ok": true,
+                "path": manifest.path,
+                "bytes": bytes,
+                "exportedAtMs": now_ms(),
+                "entries": manifest.entries,
+                "excluded": manifest.excluded,
+                "collectionErrors": manifest.collection_errors,
+                "truncations": manifest.truncations,
+            });
+            let _ = std::fs::write(
+                last_export_path(),
+                serde_json::to_string_pretty(&record).unwrap_or_else(|_| "{}".to_string()),
+            );
+            record
+        }
+        Err(e) => {
+            let record = serde_json::json!({
+                "ok": false,
+                "code": "export_failed",
+                "error": format!("{e:#}"),
+                "exportedAtMs": now_ms(),
+            });
+            let _ = std::fs::write(
+                last_export_path(),
+                serde_json::to_string_pretty(&record).unwrap_or_else(|_| "{}".to_string()),
+            );
+            record
+        }
+    }
+}
+
+/// 上次诊断包导出的时间与产物摘要，供「支持与诊断」菜单显示。
+#[tauri::command]
+fn diagnostics_export_status() -> serde_json::Value {
+    let raw = std::fs::read_to_string(last_export_path()).ok();
+    match raw.and_then(|r| serde_json::from_str::<serde_json::Value>(&r).ok()) {
+        Some(record) => {
+            let ok = record.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
+            let mut out = record;
+            // 失败记录也要可读（错误原因），但不能冒充「上次导出成功」。
+            out["hasExport"] = serde_json::json!(ok);
+            out
+        }
+        None => serde_json::json!({
+            "hasExport": false,
+            "ok": false,
+            "supportUrl": "https://github.com/KLJyouth1/Marguerite/issues",
+        }),
+    }
+}
+
+/// 壳侧版本信息：用于「界面版本 vs 网关版本」四类错误里的版本不匹配判定。
+#[tauri::command]
+fn app_version_info() -> serde_json::Value {
+    serde_json::json!({
+        "currentVersion": env!("CARGO_PKG_VERSION"),
+        "gatewayVersion": gateway_health_version(),
+        "os": std::env::consts::OS,
+        "arch": std::env::consts::ARCH,
+        "supportUrl": "https://github.com/KLJyouth1/Marguerite/issues",
+        "buildChannel": licensing::BUILD_CHANNEL,
+    })
+}
+
 #[derive(serde::Serialize)]
 struct FleetRoleView {
     role_id: String,
@@ -2565,13 +4227,21 @@ fn build_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
             "show" => show_window(app.clone()),
             "hide" => hide_window(app.clone()),
             "pet_toggle" => {
-                let _ = pet_overlay_toggle(app.clone());
+                // 托盘事件在同步上下文里；建 webview 必须离开事件循环（见 pet_overlay_show 的 async 注释）。
+                let handle = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    let _ = pet_overlay_toggle(handle).await;
+                });
             }
             "pet_hide" => {
                 let _ = pet_overlay_hide(app.clone());
             }
             "task_toggle" => {
-                let _ = task_overlay_toggle(app.clone());
+                // 任务悬浮球同样由 async 命令建 WebView；托盘同步上下文必须 spawn。
+                let handle = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    let _ = task_overlay_toggle(handle).await;
+                });
             }
             "task_hide" => {
                 let _ = task_overlay_hide(app.clone());
@@ -3453,6 +5123,13 @@ pub fn run() {
                     match GatewayState::new(config, webui_dir) {
                         Ok(state) => {
                             let state = std::sync::Arc::new(state);
+                            // WP-C：注入「建窗」宿主 —— 必须早于 `gateway::run`，
+                            // 否则第一批 `taskBall.*` 会拿到 HOST_UNAVAILABLE。
+                            // 没注入时 core 如实回 HOST_UNAVAILABLE（CLI/TUI 就该如此），
+                            // 而不是假装 created:true —— 这正是本轮要消灭的假成功。
+                            marguerite_core::gateway::task_ball::install_host(
+                                std::sync::Arc::new(TauriTaskBallHost::new(gw_app.clone())),
+                            );
                             if let Err(e) = gateway::run(state, DEFAULT_PORT).await {
                                 // 走到这里说明：启动前的探测判定「端口空闲」，但真正 bind 时
                                 // 已被别的进程抢走（竞态）。如实报「端口冲突」，不再断言
@@ -3526,43 +5203,34 @@ pub fn run() {
                     // 但 splash 自己不探测网关（CSP 的 connect-src 不含回环地址），
                     // 所以"就绪 → 进控制台"这一步只能由 Rust 完成。
                     // 旧实现只打日志不导航 —— 实测会永远停在启动动画上。
-                    // 【2026-10-23】启动动画至少展示 MIN_SPLASH_MS 再跳转。
                     //
-                    // 热启动时网关 1–2s 就绪，动画会"一闪而过"——观感像闪屏，用户
-                    // 根本看不清品牌素材（用户口径：启动界面和视频放久一点）。
-                    // 冷启动本来就 >6s，这段不会额外增加等待。
+                    // 【2026-11-03 · 撤销 2026-10-29 的「6–30s 随机纯等待」】
                     //
-                    // 【2026-10-29 · 用户口径再反转：6–30s 随机纯等待】
+                    // 来历（git blame 43158daa4，2026-10-29，release 0.2.18）：
+                    //   · 2026-10-23 已把「首帧空白」修掉 —— 就绪探测移进后台线程，
+                    //     setup 立刻返回，窗口先渲染本地 splash.html；所以 6–30s
+                    //     从来不是掩盖白屏的补丁，而是当时的显式产品决策
+                    //     （注释原文：品牌素材要露够、随机区间让观感不同，
+                    //     并明确要求「不要事后把它当缺陷修掉」）。
+                    //   · 2026-11-03 口径反转：可用性优先，启动层不得拿秒数换观感。
+                    //     实测这段随机等待把「进程 → 可点」拉到 16.5s / 29.2s，
+                    //     而真实初始化只要 0.6–1.1s。
                     //
-                    // 用户明确要求：**启动动画保持 6s–30s 随机时间，纯等待**。
-                    // 所以不再按"热启动越快越好"优化首帧（上一版 1500ms 就是那么来的）——
-                    // 这里是有意的产品决策：品牌素材要露够，随机区间让每次启动的观感
-                    // 不像是"卡在同一个秒数"。**这段就是纯等待，不要事后把它当缺陷修掉。**
-                    //
-                    // 熵源用系统时间的纳秒低位：需求是"每次不一样"，不是密码学随机；
-                    // 为此引 `rand` 只会让 gui 的依赖面变大，不值。
-                    // 目标值必须打日志：将来有人疑惑"为什么启动慢"，日志要能直接回答。
-                    const MIN_SPLASH_MS: u64 = 6_000;
-                    const MAX_SPLASH_MS: u64 = 30_000;
-                    let entropy = std::time::SystemTime::now()
-                        .duration_since(std::time::UNIX_EPOCH)
-                        .map(|d| d.subsec_nanos() as u64)
-                        .unwrap_or(0);
-                    let splash_target_ms =
-                        MIN_SPLASH_MS + entropy % (MAX_SPLASH_MS - MIN_SPLASH_MS + 1);
+                    // 现状：就绪信号（GET /control/ → HTTP 200）一到**立即导航**，
+                    // 人工停留固定为 0ms，不再等任何「满额」；品牌观感由 splash.html
+                    // 的淡入 + 真实初始化时间承担。
+                    // 1.2s 是「为观感额外停留」的硬上限（当前实现取 0，即不使用），
+                    // 由 scripts/check_gui_shell_config.py 静态守卫，防止再次回潮。
+                    const SPLASH_MAX_DWELL_MS: u64 = 1_200;
                     let shown = splash_started.elapsed().as_millis() as u64;
-                    if shown < splash_target_ms {
+                    eprintln!(
+                        "[splash] 就绪即退场：已展示 {shown}ms，人工停留 0ms（品牌停留上限 {SPLASH_MAX_DWELL_MS}ms）"
+                    );
+                    if shown > SPLASH_MAX_DWELL_MS {
+                        // 超出上限的只能是**真实初始化**（解压/杀软扫描等），
+                        // 不计入人工等待；如实打出来，避免被误解成动画拖慢。
                         eprintln!(
-                            "[splash] 本次动画目标 {splash_target_ms}ms（6–30s 随机区间），已展示 {shown}ms"
-                        );
-                        std::thread::sleep(std::time::Duration::from_millis(
-                            splash_target_ms - shown,
-                        ));
-                    } else {
-                        // 冷启动本身就超过目标时长：如实说明"没有额外等待"，
-                        // 否则日志会让人以为是动画拖慢了启动。
-                        eprintln!(
-                            "[splash] 冷启动已耗时 {shown}ms ≥ 目标 {splash_target_ms}ms，无额外等待"
+                            "[splash] 真实初始化耗时 {shown}ms > 品牌停留上限 {SPLASH_MAX_DWELL_MS}ms，未追加任何人工等待"
                         );
                     }
                     if let Some(win) = handle.get_webview_window("main") {
@@ -3597,6 +5265,7 @@ pub fn run() {
             Ok(())
         })
         .manage(Arc::new(AppState::new()))
+        .manage(licensing::LicenseManager::new())
         .invoke_handler(tauri::generate_handler![
             guard_check,
             // 开机自启动（HKCU Run 键，零依赖；见文件上方说明与安装器同步要求）
@@ -3615,11 +5284,16 @@ pub fn run() {
             pet_overlay_hide,
             pet_overlay_toggle,
             pet_overlay_move,
+            pet_overlay_reset_background,
             // P0-4：任务悬浮球（与桌宠同构的独立命令组）
             task_overlay_show,
             task_overlay_hide,
             task_overlay_toggle,
             task_overlay_move,
+            // WP-C：居中对话浮窗（conversation-float）。
+            // 注意：这条**故意不给 capability** —— webview 不许 invoke 它，
+            // 唯一入口是 core 的 `taskBall.focusConversation` → `TaskBallHost` → 这里。
+            conversation_float_show,
             record_experience,
             search_experience,
             model_list,
@@ -3683,7 +5357,24 @@ pub fn run() {
             // 自动更新（Tauri updater）
             check_for_updates,
             download_and_install_update,
-            restart_app
+            restart_app,
+            // 更新可靠性：自检 / 分段下载 / 安装 / 恢复 / 回滚 / 诊断导出
+            update_preflight,
+            download_update,
+            install_downloaded_update,
+            update_recovery_state,
+            rollback_update,
+            dismiss_update_recovery,
+            reveal_path,
+            export_diagnostics_bundle,
+            diagnostics_export_status,
+            app_version_info,
+            licensing::license_status,
+            licensing::license_activate,
+            licensing::license_refresh,
+            licensing::license_logout,
+            licensing::license_assets_list,
+            licensing::license_asset_download
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
@@ -3708,7 +5399,7 @@ mod close_to_tray_tests {
     #[test]
     fn overlay_windows_still_close_for_real() {
         // 浮窗必须能真关掉：拦下来会变成"关不掉的浮窗"，比多一个退出入口更恼人
-        for label in ["pet-overlay", "task-overlay", "", "splash"] {
+        for label in ["pet-overlay", "task-overlay", "conversation-float", "", "splash"] {
             assert!(
                 !should_hide_instead_of_close(label),
                 "{label} 不应被拦截"
@@ -3752,6 +5443,44 @@ mod pet_overlay_tests {
         assert_eq!(PET_OVERLAY_LABEL, "pet-overlay");
         const { assert!(PET_OVERLAY_W > 0.0 && PET_OVERLAY_H > 0.0) };
     }
+
+    #[test]
+    fn creation_commands_stay_async_to_avoid_windows_webview_deadlock() {
+        // 回归锁：Tauri 在 Windows 上要求异步命令创建 webview（同步命令会死锁，
+        // 实机表现为「窗口出现但 WebView2 没挂上、整窗纯白」）。
+        // 如果未来有人把 async 去掉，测试会立即失败，而不是等到发版才在真机上复现。
+        let source = include_str!("lib.rs");
+        // 按行首匹配，避免测试自身的字符串字面量把断言“自证”成通过。
+        for name in [
+            "pet_overlay_show",
+            "pet_overlay_toggle",
+            "task_overlay_show",
+            "task_overlay_toggle",
+            "conversation_float_show",
+        ] {
+            let needle = format!("async fn {name}(");
+            assert!(
+                source
+                    .lines()
+                    .any(|line| line.trim_start().starts_with(&needle)),
+                "{name} 必须是 async 命令：Windows 同步命令创建 WebView2 会死锁"
+            );
+        }
+    }
+
+    #[test]
+    fn qa_preempt_context_mode_is_wired() {
+        // 回归用例：高负载抢占上下文，并掐掉 webglcontextlost 事件送达。
+        // 文字拆开拼，避免测试自身的字面量把断言“自证”成通过。
+        let source = include_str!("lib.rs");
+        let mode = format!("{}{}", "preempt", "-context");
+        assert!(source.contains(&mode), "QA 注入缺少 {mode} 模式");
+        let suppressed = format!("{}{}", "webglcontextlost listener ", "suppressed for canvas");
+        assert!(
+            source.contains(&suppressed),
+            "preempt-context 必须屏蔽事件送达，验证看门狗路径"
+        );
+    }
 }
 
 /// P0-4：任务悬浮球纯逻辑单测（与 pet_overlay_tests 同构）。
@@ -3788,6 +5517,93 @@ mod task_overlay_tests {
         );
         assert_eq!(TASK_OVERLAY_LABEL, "task-overlay");
         assert_eq!((TASK_OVERLAY_W, TASK_OVERLAY_H), (120.0, 120.0));
+    }
+}
+
+/// WP-C：居中对话浮窗（conversation-float）的纯逻辑单测。
+///
+/// 窗口本体（WebviewWindowBuilder）无法在无头 CI 里断言，因此把**决策**抽成纯函数：
+/// 居中几何、URL 拼装。命令本体由 `cargo check` 编译门禁 + `cargo tauri dev` 冒烟
+/// 清单保证（与 `pet_overlay_tests` / `task_overlay_tests` 的分工一致）。
+#[cfg(test)]
+mod conversation_float_tests {
+    use super::*;
+
+    #[test]
+    fn float_is_centered_and_capped() {
+        let (x, y, w, h) = conversation_float_geometry(Some((0.0, 0.0, 1920.0, 1040.0)));
+        assert_eq!((w, h), (CONVERSATION_FLOAT_MAX_W, CONVERSATION_FLOAT_MAX_H));
+        // 居中：左右、上下留白相等
+        assert_eq!(x, (1920.0 - w) / 2.0);
+        assert_eq!(y, (1040.0 - h) / 2.0);
+    }
+
+    #[test]
+    fn float_shrinks_with_the_workarea_but_keeps_its_bounds() {
+        // 700×500 工作区：两侧各让 48px，尺寸仍落在上下限之间（不被上限截断）
+        let (x, y, w, h) = conversation_float_geometry(Some((0.0, 0.0, 700.0, 500.0)));
+        assert_eq!((w, h), (700.0 - CONVERSATION_FLOAT_INSET, 500.0 - CONVERSATION_FLOAT_INSET));
+        assert_eq!((x, y), ((700.0 - w) / 2.0, (500.0 - h) / 2.0));
+
+        // 极小工作区（如 400×300）：夹到下限，但绝不超出屏幕
+        let (x, _y, w, h) = conversation_float_geometry(Some((0.0, 0.0, 400.0, 300.0)));
+        assert!((CONVERSATION_FLOAT_MIN_W..=400.0).contains(&w));
+        assert!((CONVERSATION_FLOAT_MIN_H..=300.0).contains(&h));
+        assert!(x >= 0.0 && x + w <= 400.0);
+    }
+
+    #[test]
+    fn float_offsets_from_a_non_zero_workarea_origin() {
+        // 副屏 / 左侧竖屏：工作区原点不在 (0,0) 时仍居中于该工作区
+        let (x, y, w, h) = conversation_float_geometry(Some((80.0, 40.0, 1000.0, 800.0)));
+        assert_eq!(x, 80.0 + (1000.0 - w) / 2.0);
+        assert_eq!(y, 40.0 + (800.0 - h) / 2.0);
+    }
+
+    #[test]
+    fn float_falls_back_without_monitor() {
+        let (x, y, w, h) = conversation_float_geometry(None);
+        assert_eq!((w, h), (CONVERSATION_FLOAT_MAX_W, CONVERSATION_FLOAT_MAX_H));
+        assert_eq!((x, y), (280.0, 120.0));
+    }
+
+    #[test]
+    fn float_url_omits_the_session_query_when_absent() {
+        let url = conversation_float_url("   ");
+        assert_eq!(
+            url,
+            format!("http://localhost:{DEFAULT_PORT}/control/conversation-float"),
+            "没有会话时不该留下空的 ?session="
+        );
+    }
+
+    #[test]
+    fn float_url_keeps_session_keys_readable() {
+        let url = conversation_float_url("agent:main:webchat:ui-abc123");
+        assert_eq!(
+            url,
+            format!(
+                "http://localhost:{DEFAULT_PORT}/control/conversation-float?session=agent:main:webchat:ui-abc123"
+            ),
+            "冒号在查询串里合法，保留它便于人工排查"
+        );
+    }
+
+    #[test]
+    fn float_url_escapes_structural_characters() {
+        // `&` / `#` / 空格必须转义，否则会话键会把 URL 撕成两半
+        let url = conversation_float_url("a b&c#d");
+        assert!(url.ends_with("?session=a%20b%26c%23d"), "got: {url}");
+    }
+
+    #[test]
+    fn float_label_and_size_band_are_sane() {
+        assert_eq!(CONVERSATION_FLOAT_LABEL, "conversation-float");
+        // 上下限倒置会让 `f64::clamp` 直接 panic（运行时才炸），故在编译期钉住。
+        const { assert!(CONVERSATION_FLOAT_MIN_W < CONVERSATION_FLOAT_MAX_W) };
+        const { assert!(CONVERSATION_FLOAT_MIN_H < CONVERSATION_FLOAT_MAX_H) };
+        // 与任务悬浮球同源：两者都走 `/control/<label>`，端口同一事实源
+        assert_eq!(TASK_OVERLAY_LABEL, "task-overlay");
     }
 }
 
@@ -3942,5 +5758,177 @@ mod gateway_readiness_tests {
                 version: "unknown".to_string()
             }
         );
+    }
+}
+
+#[cfg(test)]
+mod update_reliability_tests {
+    use super::*;
+
+    #[test]
+    fn compares_versions_without_assuming_patch_parts() {
+        assert_eq!(parse_version("0.2.20"), Some((0, 2, 20)));
+        assert_eq!(parse_version("v0.2.21-beta.1"), Some((0, 2, 21)));
+        assert_eq!(parse_version("0.2"), Some((0, 2, 0)));
+        assert_eq!(parse_version("not-a-version"), None);
+        assert!(version_is_newer("0.2.21", "0.2.20"));
+        assert!(!version_is_newer("0.2.20", "0.2.20"));
+        assert!(!version_is_newer("0.2.19", "0.2.20"));
+    }
+
+    #[test]
+    fn rejects_an_installer_built_for_another_arch() {
+        let current = std::env::consts::ARCH;
+        assert!(version_target_matches_arch(&format!("windows-{current}")));
+        let other = if current == "x86_64" { "aarch64" } else { "x86_64" };
+        assert!(!version_target_matches_arch(&format!("windows-{other}")));
+        // 缺 target 字段（老清单）不阻断，交给签名校验兜底。
+        assert!(version_target_matches_arch(""));
+    }
+
+    #[test]
+    fn preflight_blocks_insufficient_disk_and_names_the_shortfall() {
+        let checks = build_preflight_checks(
+            "0.2.20",
+            Some("0.2.21"),
+            &format!("windows-{}", std::env::consts::ARCH),
+            std::path::Path::new("C:/Marguerite"),
+            std::path::Path::new("C:/Users/me/AppData/Local/Marguerite"),
+            Some(64 * 1024 * 1024),
+            Some("0.2.20"),
+            0,
+            Ok(()),
+            Ok(()),
+        );
+        let disk = checks.iter().find(|c| c.id == "disk").expect("disk check");
+        assert!(!disk.ok, "64MB 必须判定为不足: {disk:?}");
+        assert!(disk.detail.contains("64.0 MB"), "须给出实际可用量: {}", disk.detail);
+        assert!(disk.detail.contains("1.0 GB"), "须给出所需量: {}", disk.detail);
+        assert!(checks.iter().all(|c| c.id != "write" || c.ok));
+    }
+
+    #[test]
+    fn preflight_blocks_unwritable_install_dir_with_the_path() {
+        let checks = build_preflight_checks(
+            "0.2.20",
+            Some("0.2.21"),
+            &format!("windows-{}", std::env::consts::ARCH),
+            std::path::Path::new("C:/Program Files/Marguerite"),
+            std::path::Path::new("C:/Users/me/AppData/Local/Marguerite"),
+            Some(4 * 1024 * 1024 * 1024),
+            Some("0.2.20"),
+            0,
+            Err("写入失败: Access is denied. (os error 5)".to_string()),
+            Ok(()),
+        );
+        let write = checks.iter().find(|c| c.id == "write").expect("write check");
+        assert!(!write.ok, "{write:?}");
+        assert!(
+            write.detail.contains("C:/Program Files/Marguerite"),
+            "须告诉用户哪个目录不可写: {}",
+            write.detail
+        );
+    }
+
+    #[test]
+    fn preflight_blocks_when_tasks_are_running_or_gateway_is_absent() {
+        let checks = build_preflight_checks(
+            "0.2.20",
+            Some("0.2.21"),
+            &format!("windows-{}", std::env::consts::ARCH),
+            std::path::Path::new("C:/Marguerite"),
+            std::path::Path::new("C:/Users/me/AppData/Local/Marguerite"),
+            Some(4 * 1024 * 1024 * 1024),
+            None,
+            2,
+            Ok(()),
+            Ok(()),
+        );
+        let tasks = checks.iter().find(|c| c.id == "tasks").expect("tasks check");
+        assert!(!tasks.ok);
+        assert!(tasks.detail.contains('2'), "须给出任务数: {}", tasks.detail);
+        let gateway = checks.iter().find(|c| c.id == "gateway").expect("gateway check");
+        assert!(!gateway.ok, "网关无响应必须阻断，不能盲装: {gateway:?}");
+    }
+
+    #[test]
+    fn updater_errors_map_to_actionable_codes() {
+        assert_eq!(
+            classify_updater_error("Access is denied. (os error 5)"),
+            "install_permission"
+        );
+        assert_eq!(
+            classify_updater_error("Download request failed with status: 404"),
+            "source_unreachable"
+        );
+        assert_eq!(
+            classify_updater_error("signature verification failed"),
+            "integrity_failed"
+        );
+        assert_eq!(classify_updater_error("timed out"), "download_timeout");
+        assert_eq!(classify_updater_error("unexpected"), "download_failed");
+    }
+
+    #[test]
+    fn invalid_manifest_version_is_not_reported_as_network_failure() {
+        // tauri-plugin-updater 用 serde 解析 semver，错误原文形如：
+        // invalid value: string "nightly", expected a valid semver version
+        assert_eq!(
+            classify_updater_error(
+                "invalid value: string \"nightly\", expected a valid semver version"
+            ),
+            "invalid_manifest"
+        );
+        assert_eq!(
+            classify_updater_error("failed to parse version 1.2"),
+            "invalid_manifest"
+        );
+        // 版本不一致是本产品自己的结论，不能被误分类成清单损坏。
+        assert_eq!(classify_updater_error("version mismatch"), "download_failed");
+    }
+
+    #[test]
+    fn installer_write_is_atomic_and_never_leaves_a_half_final_file() {
+        let dir = std::env::temp_dir().join(format!(
+            "marguerite-update-atomic-{}-{}",
+            std::process::id(),
+            now_ms()
+        ));
+        std::fs::create_dir_all(&dir).expect("创建临时目录");
+        let target = dir.join("pkg.exe");
+
+        write_installer_atomic(&target, b"complete-bytes").expect("原子写入");
+        assert_eq!(std::fs::read(&target).unwrap(), b"complete-bytes");
+        assert!(
+            !dir.join("pkg.part").exists(),
+            "成功落盘后不得留下 .part 半包"
+        );
+
+        // 再次写入应覆盖旧文件，且不产生半包。
+        write_installer_atomic(&target, b"new-bytes").expect("覆盖写入");
+        assert_eq!(std::fs::read(&target).unwrap(), b"new-bytes");
+        assert!(!dir.join("pkg.part").exists());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn human_bytes_keeps_units_readable() {
+        assert_eq!(human_bytes(0), "0 B");
+        assert_eq!(human_bytes(1024), "1.0 KB");
+        assert_eq!(human_bytes(64 * 1024 * 1024), "64.0 MB");
+        assert_eq!(human_bytes(UPDATE_MIN_FREE_BYTES), "1.0 GB");
+    }
+
+    #[test]
+    fn preflight_value_lists_blocking_ids_only_when_failed() {
+        let checks = vec![
+            UpdatePreflightCheck::new("disk", false, "磁盘不足"),
+            UpdatePreflightCheck::new("write", true, "可写"),
+        ];
+        let value = preflight_value("0.2.20", true, Some("0.2.21"), &checks);
+        assert_eq!(value["ok"], serde_json::json!(false));
+        assert_eq!(value["blocking"], serde_json::json!(["disk"]));
+        assert_eq!(value["latestVersion"], serde_json::json!("0.2.21"));
     }
 }

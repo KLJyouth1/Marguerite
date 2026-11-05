@@ -64,6 +64,11 @@ export function mergeLiveOnlyFields(prev: ChatMessage, server: ChatMessage): Cha
   // message id. Per-turn render keys use it to avoid remounting live surfaces
   // during the first authoritative history replacement.
   if (!server.clientId && prev.clientId) merged.clientId = prev.clientId
+  // The server does not persist a causal turn id for every failed turn. Keep
+  // the optimistic correlation so `normalizeTurnOrder` can still place the
+  // error after its own user row instead of the previous turn's.
+  if (!server.turnId && prev.turnId) merged.turnId = prev.turnId
+  if (!server.turnClientId && prev.turnClientId) merged.turnClientId = prev.turnClientId
 
   // reasoning: server wins if it measured seconds; else keep the live seconds.
   const serverSeconds = prev.role === 'assistant' ? server.reasoning?.seconds ?? 0 : 0
@@ -179,9 +184,22 @@ export function reconcileHistoryMessages(prev: ChatMessage[], incoming: ChatMess
     const signature = `${message.role}\u0000${message.text}`
     incomingSignatureCounts.set(signature, (incomingSignatureCounts.get(signature) ?? 0) + 1)
   }
-  return incoming.map(server => {
+  return incoming.map((server, incomingIndex) => {
     const prior = server.messageId ? prevById.get(server.messageId) : undefined
     if (prior) return mergeLiveOnlyFields(prior, server)
+
+    // The server row may arrive before chat.send has bound the optimistic
+    // message id. For user rows, match by role/text occurrence so the local
+    // clientId/turnId survives the first authoritative replacement; without it
+    // the failed turn's error can only be attached by timestamp/nearest-user.
+    if (server.role === 'user' && server.restoredFromHistory === true) {
+      const occurrence = userOccurrenceByText(incoming, incomingIndex)
+      const candidateIndex = findUserByTextOccurrence(prev, server, occurrence)
+      const candidate = candidateIndex >= 0 ? prev[candidateIndex] : undefined
+      if (candidate && candidate.restoredFromHistory !== true) {
+        return mergeLiveOnlyFields(candidate, server)
+      }
+    }
 
     // The terminal stream row is optimistic and does not yet know the durable
     // message id. Graft only on a unique exact role/text match, which avoids
@@ -406,18 +424,48 @@ export function reconcileClientTerminalNotices(
     const notice = prev[i]
     if (!notice?.terminalNotice || notice.role !== 'error') continue
 
-    const priorUserIndex = (() => {
-      for (let j = i - 1; j >= 0; j--) {
-        if (prev[j]?.role === 'user') return j
-      }
-      return -1
-    })()
-    if (priorUserIndex < 0) continue
-    const userIndex = findIncomingUserForPreviousNotice(prev, merged, priorUserIndex)
-    if (userIndex < 0) continue
+    const noticeTurnId = String(notice.turnId || '').trim()
+    const noticeClientId = String(notice.turnClientId || '').trim()
+    let userIndex = -1
+    if (noticeTurnId) {
+      userIndex = merged.findIndex(message => (
+        message.role === 'user'
+        && String(message.turnId || '').trim() === noticeTurnId
+      ))
+    } else if (noticeClientId) {
+      userIndex = merged.findIndex(message => (
+        message.role === 'user'
+        && String(message.clientId || '').trim() === noticeClientId
+      ))
+    }
 
-    let turnEnd = userIndex + 1
-    while (turnEnd < merged.length && merged[turnEnd]?.role !== 'user') turnEnd++
+    // 有回合归属但这一窗历史还没带回该回合的用户行：保留错误行，
+    // 但绝不挂到上一轮用户后面（那正是「先看到失败、后看到自己说了什么」
+    // 的根因）。下一次同步带回用户行后会按 turnId 归位。
+    if (userIndex < 0 && (noticeTurnId || noticeClientId)) {
+      const alreadyDurable = noticeTurnId
+        ? merged.some(message => (
+            message.role === 'error'
+            && String(message.turnId || '').trim() === noticeTurnId
+          ))
+        : false
+      if (!alreadyDurable) merged.push(notice)
+      continue
+    }
+
+    if (userIndex < 0) {
+      const priorUserIndex = (() => {
+        for (let j = i - 1; j >= 0; j--) {
+          if (prev[j]?.role === 'user') return j
+        }
+        return -1
+      })()
+      if (priorUserIndex < 0) continue
+      userIndex = findIncomingUserForPreviousNotice(prev, merged, priorUserIndex)
+      if (userIndex < 0) continue
+    }
+
+    const turnEnd = turnEndIndex(merged, userIndex)
     const durableErrorExists = merged
       .slice(userIndex + 1, turnEnd)
       .some(message => message.role === 'error')

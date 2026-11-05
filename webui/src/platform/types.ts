@@ -373,6 +373,53 @@ export interface PlatformOnboardingApi {
   cancel?: () => Promise<unknown>
 }
 
+export interface LicenseErrorPayload {
+  code: string
+  message: string
+  upgradeRequired?: boolean
+  upgradeEntry?: string
+}
+
+export type LicenseBuildChannel = 'public' | 'internal'
+
+export interface AppVersionInfo {
+  currentVersion?: string
+  gatewayVersion?: string | null
+  buildChannel: LicenseBuildChannel
+}
+
+export interface LicenseStatus {
+  buildChannel: LicenseBuildChannel
+  state: 'active' | 'offline_grace' | 'restricted' | 'internal_unrestricted' | 'unavailable'
+  features: string[]
+  kid?: string | null
+  tier?: string | null
+  exp?: number | null
+  supportCommercial: 'not_integrated'
+  lastError?: LicenseErrorPayload | null
+}
+
+export interface LicenseActivatePayload {
+  email: string
+  password?: string
+  inviteCode?: string
+}
+
+export interface LicenseDownloadResult {
+  id: string
+  contentBase64: string
+}
+
+export interface PlatformLicenseApi {
+  getBuildChannel?(): Promise<LicenseBuildChannel>
+  getStatus(): Promise<LicenseStatus>
+  activate?(payload: LicenseActivatePayload): Promise<LicenseStatus>
+  refresh?(): Promise<LicenseStatus>
+  logout?(): Promise<LicenseStatus>
+  assetsList?(): Promise<unknown>
+  assetDownload?(assetId: string): Promise<LicenseDownloadResult>
+}
+
 export interface PlatformUpdatesApi {
   getState(): Promise<DesktopUpdateState>
   check(): Promise<DesktopUpdateState>
@@ -396,6 +443,7 @@ export interface Platform {
   files: PlatformFilesApi
   workbench: PlatformWorkbenchApi
   updates: PlatformUpdatesApi
+  license: PlatformLicenseApi
   /**
    * The host OS locale (BCP-47), used only to seed the initial UI language on
    * first run. Desktop reads it from Electron's app.getLocale(); web returns

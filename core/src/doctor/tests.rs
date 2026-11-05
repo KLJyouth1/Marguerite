@@ -11,14 +11,14 @@ fn report_version_matches_pkg() {
     assert_eq!(v["version"].as_str(), Some(env!("CARGO_PKG_VERSION")));
 }
 
-/// 聚合报告必须 9 项齐全、字段完整。
+/// 聚合报告必须 11 项齐全、字段完整。
 #[test]
-fn report_has_all_nine_items_and_fields() {
+fn report_has_all_eleven_items_and_fields() {
     let json = run_doctor_with_config(&Config::default());
     let v: serde_json::Value = serde_json::from_str(&json).expect("JSON 可解析");
     let items = v["items"].as_array().expect("items 数组");
-    // 9 项齐全
-    assert_eq!(items.len(), 9);
+    // 11 项齐全
+    assert_eq!(items.len(), 11);
     let ids: Vec<&str> = items.iter().map(|i| i["id"].as_str().unwrap()).collect();
     assert!(ids.contains(&"python"));
     assert!(ids.contains(&"gateway_port"));
@@ -29,6 +29,8 @@ fn report_has_all_nine_items_and_fields() {
     assert!(ids.contains(&"model_api"));
     assert!(ids.contains(&"router_weights"));
     assert!(ids.contains(&"tier_caps"));
+    assert!(ids.contains(&"orphan_locks"), "ids: {ids:?}");
+    assert!(ids.contains(&"tool_ledger"), "ids: {ids:?}");
     // 字段齐全
     for it in items {
         assert!(it.get("id").is_some());
@@ -43,7 +45,7 @@ fn report_has_all_nine_items_and_fields() {
         );
     }
     // 汇总统计
-    assert_eq!(v["summary"]["total"].as_u64(), Some(9));
+    assert_eq!(v["summary"]["total"].as_u64(), Some(11));
     // 版本字段 + 时间戳
     assert!(v["generated_at"].is_string());
 }
@@ -235,10 +237,7 @@ fn own_gateway_probe_recognizes_only_our_health_body() {
     );
 
     // 无人监听 → 连不上 → 必须判 false（探测失败不得等价于「是自己」）。
-    assert!(
-        !appliance::is_own_gateway(1),
-        "连不上时不得认领为自身网关"
-    );
+    assert!(!appliance::is_own_gateway(1), "连不上时不得认领为自身网关");
 }
 
 /* ── P0-1 鉴权探测档位 ───────────────────────────────────────────────── */
@@ -297,19 +296,31 @@ fn keyed_config(base_url: String) -> Config {
 #[test]
 fn probe_auth_maps_http_status_to_outcome() {
     assert_eq!(
-        probe_auth(&keyed_config(spawn_status_mock(200)), std::time::Duration::from_secs(5)),
+        probe_auth(
+            &keyed_config(spawn_status_mock(200)),
+            std::time::Duration::from_secs(5)
+        ),
         AuthProbeOutcome::Valid
     );
     assert_eq!(
-        probe_auth(&keyed_config(spawn_status_mock(401)), std::time::Duration::from_secs(5)),
+        probe_auth(
+            &keyed_config(spawn_status_mock(401)),
+            std::time::Duration::from_secs(5)
+        ),
         AuthProbeOutcome::Rejected { status: 401 }
     );
     assert_eq!(
-        probe_auth(&keyed_config(spawn_status_mock(403)), std::time::Duration::from_secs(5)),
+        probe_auth(
+            &keyed_config(spawn_status_mock(403)),
+            std::time::Duration::from_secs(5)
+        ),
         AuthProbeOutcome::Rejected { status: 403 }
     );
     assert!(matches!(
-        probe_auth(&keyed_config(spawn_status_mock(500)), std::time::Duration::from_secs(5)),
+        probe_auth(
+            &keyed_config(spawn_status_mock(500)),
+            std::time::Duration::from_secs(5)
+        ),
         AuthProbeOutcome::Indeterminate { .. }
     ));
 
@@ -321,7 +332,10 @@ fn probe_auth_maps_http_status_to_outcome() {
         AuthProbeOutcome::Skipped { .. }
     ));
     assert!(matches!(
-        probe_auth(&keyed_config(String::new()), std::time::Duration::from_secs(1)),
+        probe_auth(
+            &keyed_config(String::new()),
+            std::time::Duration::from_secs(1)
+        ),
         AuthProbeOutcome::Skipped { .. }
     ));
 }
@@ -342,8 +356,16 @@ async fn check_model_api_probe_on_rejects_bad_key_without_leaking_it() {
         "应给出密钥被拒结论: {}",
         item.detail
     );
-    assert!(!item.detail.contains("sk-live-fixture"), "不得泄密钥: {}", item.detail);
-    assert!(!item.fix_hint.contains("sk-live-fixture"), "不得泄密钥: {}", item.fix_hint);
+    assert!(
+        !item.detail.contains("sk-live-fixture"),
+        "不得泄密钥: {}",
+        item.detail
+    );
+    assert!(
+        !item.fix_hint.contains("sk-live-fixture"),
+        "不得泄密钥: {}",
+        item.fix_hint
+    );
     assert!(!item.fix_hint.is_empty(), "被拒时必须给出修复指引");
 }
 
@@ -356,13 +378,94 @@ async fn check_model_api_probe_on_valid_key_is_ok() {
     assert!(item.detail.contains("密钥有效"), "detail: {}", item.detail);
 }
 
-/// probe=Off（默认）保持离线契约：不发起真实请求，9 项报告契约不变。
+/// probe=Off（默认）保持离线契约：不发起真实请求，11 项报告契约不变。
 #[test]
-fn report_default_probe_off_keeps_nine_items() {
+fn report_default_probe_off_keeps_eleven_items() {
     let json = run_doctor_with_config(&Config::default());
     let v: serde_json::Value = serde_json::from_str(&json).expect("JSON 可解析");
-    // 9 项：新增 tier_caps（档位能力声明审计）
-    assert_eq!(v["items"].as_array().expect("items").len(), 9);
+    // 11 项：tier_caps + orphan_locks + tool_ledger（副作用账本）
+    assert_eq!(v["items"].as_array().expect("items").len(), 11);
+}
+
+/// 账本 DB 损坏时 doctor 必须 DEGRADED（非幂等写 fail-closed 的可见出口）。
+#[test]
+fn tool_ledger_corrupt_db_is_degraded() {
+    let path = std::env::temp_dir().join(format!(
+        "marguerite-doctor-ledger-{}.db",
+        std::process::id()
+    ));
+    std::fs::write(&path, b"this is not a sqlite database").unwrap();
+    let cfg = crate::tools::reliability::ReliabilityConfig::default();
+    let item = check_tool_ledger_at_with_rotation(
+        &path,
+        cfg.ledger_archive_max_bytes,
+        cfg.ledger_archive_keep,
+    );
+    assert_eq!(item.status, Status::Degraded, "detail: {}", item.detail);
+    assert!(item.detail.contains("不可用"), "detail: {}", item.detail);
+    let _ = std::fs::remove_file(&path);
+}
+
+/// 归档轮转状态必须来自账本侧文件事实；越过阈值后 doctor 文案里的数字随之变化。
+#[test]
+fn tool_ledger_archive_line_reports_size_backups_and_threshold_change() {
+    let dir = std::env::temp_dir().join(format!(
+        "marguerite-doctor-archive-{}-{}",
+        std::process::id(),
+        crate::cache::now_ms()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    let db = dir.join("tool-ledger.db");
+    let archive = db.with_extension("archive.jsonl");
+    std::fs::write(&archive, vec![b'a'; 100]).unwrap();
+
+    let item = check_tool_ledger_at_with_rotation(&db, 256, 3);
+    assert!(
+        item.detail.contains("100 B / 256 B"),
+        "detail: {}",
+        item.detail
+    );
+    assert!(
+        item.detail.contains("现存 .1..N=0 个（保留上限 3）"),
+        "detail: {}",
+        item.detail
+    );
+    assert!(
+        item.detail.contains("按字节再写 156 B 触发滚动"),
+        "detail: {}",
+        item.detail
+    );
+
+    // 造一份旧备份：个数与最旧时间必须出现在 doctor 文案里。
+    let backup = std::path::PathBuf::from(format!("{}.1", archive.display()));
+    std::fs::write(&backup, b"old").unwrap();
+    let with_backup = check_tool_ledger_at_with_rotation(&db, 256, 3);
+    assert!(
+        with_backup.detail.contains("现存 .1..N=1 个"),
+        "detail: {}",
+        with_backup.detail
+    );
+    assert!(
+        !with_backup.detail.contains("最旧 —"),
+        "有旧份时最旧时间不得为空: {}",
+        with_backup.detail
+    );
+
+    // 写入超过阈值：大小与“触发滚动”文案变化（doctor 只读事实，不做前端估算）。
+    std::fs::write(&archive, vec![b'a'; 400]).unwrap();
+    let over = check_tool_ledger_at_with_rotation(&db, 256, 3);
+    assert!(
+        over.detail.contains("400 B / 256 B"),
+        "detail: {}",
+        over.detail
+    );
+    assert!(
+        over.detail.contains("已超过阈值，下一次归档写入前滚动"),
+        "detail: {}",
+        over.detail
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// 同源护栏：CLI `auth_probe_check` 与 `doctor::connectivity` 都经 `probe_auth`
@@ -386,7 +489,10 @@ fn probe_auth_is_the_single_source_for_both_entry_points() {
     let cfg_for_async = config.clone();
     let outcome_async = std::thread::spawn(move || {
         let rt = tokio::runtime::Runtime::new().expect("runtime");
-        rt.block_on(probe_auth_async(&cfg_for_async, std::time::Duration::from_secs(5)))
+        rt.block_on(probe_auth_async(
+            &cfg_for_async,
+            std::time::Duration::from_secs(5),
+        ))
     })
     .join()
     .expect("async 探测线程不得 panic");
@@ -414,7 +520,8 @@ async fn doctor_status_rpc_probe_param_flows_to_model_api_item() {
         bus: std::sync::Arc::new(crate::events::EventBus::default()),
     };
     let off = crate::gateway::system::doctor_status(&ctx, &serde_json::json!({})).await;
-    let on = crate::gateway::system::doctor_status(&ctx, &serde_json::json!({ "probe": true })).await;
+    let on =
+        crate::gateway::system::doctor_status(&ctx, &serde_json::json!({ "probe": true })).await;
     let on_deep =
         crate::gateway::system::doctor_status(&ctx, &serde_json::json!({ "deep": true })).await;
 
@@ -440,13 +547,17 @@ async fn doctor_status_rpc_probe_param_flows_to_model_api_item() {
         on_item["detail"]
     );
     assert!(
-        on_item["detail"].as_str().unwrap_or("").contains("密钥被拒"),
+        on_item["detail"]
+            .as_str()
+            .unwrap_or("")
+            .contains("密钥被拒"),
         "probe=on 应给出密钥被拒结论: {}",
         on_item["detail"]
     );
     // 既有 WebUI 的 `deep` 参数与 `probe` 同义（诊断面板 Deep check 按钮）。
     assert_eq!(
-        model_item(&on_deep)["status"], "DEGRADED",
+        model_item(&on_deep)["status"],
+        "DEGRADED",
         "deep=true 必须与 probe=true 同义"
     );
     assert!(
@@ -536,4 +647,3 @@ async fn check_model_api_still_requires_key_for_cloud_providers() {
     assert_eq!(item.status, Status::Degraded, "{}", item.detail);
     assert!(item.detail.contains("未配置密钥"), "{}", item.detail);
 }
-

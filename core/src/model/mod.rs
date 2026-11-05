@@ -6,10 +6,12 @@
 pub mod bloom_failover;
 pub mod byok;
 pub mod cap;
+pub mod capability_matrix;
 pub mod deepseek_recipe;
 pub mod dual;
 pub mod ensemble;
 pub mod error_taxonomy;
+pub mod failure_policy;
 pub mod ensemble_deep;
 pub mod fleet;
 pub mod llm;
@@ -19,6 +21,8 @@ pub mod tokenizer;
 pub mod omni_execution;
 pub mod persona;
 pub mod prefetch;
+pub mod prompt_cache_audit;
+pub mod prompt_contract;
 pub mod prompt_layout;
 pub mod provider_protocol;
 pub mod routing_contract;
@@ -38,7 +42,11 @@ pub use cap::{
     ResolvedRoleRoute, RoleCapRouter, RoleRequirements,
 };
 pub use dual::{DualModelCoordinator, ExecutionReport, Plan, PlanStep, StepStatus};
-pub use error_taxonomy::{code_of, provider_error_of, user_message_of, ProviderError, ProviderErrorClass};
+pub use error_taxonomy::{
+    code_of, context_of, mixed_failover_context_of, mixed_failover_of, provider_code_from_body,
+    provider_error_of, semantic_class_of, user_message_of, MixedFailoverError, ProviderError,
+    ProviderErrorClass, FAILOVER_MIXED,
+};
 pub use ensemble::{BloomOrchestrator, BloomResult, ChatBackend};
 pub use ensemble_deep::{run_deep, DeepReasoning, DeepResult};
 pub use fleet::{

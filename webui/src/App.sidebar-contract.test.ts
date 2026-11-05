@@ -81,12 +81,13 @@ describe('App sidebar chrome contract', () => {
   })
 
   it('collapses the lab group by default and isolates entertainment toys there', () => {
-    // 实验室（Extras）默认折叠：德州扑克 / 游戏 / 鲸鱼娘(桌宠) / 视觉取证相关入口不占主屏。
+    // 实验室（Extras，界面文案「实验」）默认折叠：德州扑克 / 游戏 / 鲸鱼娘(桌宠) /
+    // 壁纸 / 岛屿（可选观察视角）不占主屏；核心工作流仍是一级入口。
     expect(DEFAULT_COLLAPSED).toContain('Extras')
     const lab = getGroupedNavigation().find((group) => group.category === 'lab')
     expect(lab).toBeDefined()
     const labPaths = lab!.items.map((item) => item.path)
-    for (const toy of ['/poker', '/games', '/pet', '/wallpaper']) {
+    for (const toy of ['/poker', '/games', '/pet', '/wallpaper', '/island']) {
       expect(labPaths).toContain(toy)
     }
   })

@@ -344,14 +344,14 @@ function rowAccessibleName(verb: 'inspect' | 'delete', entry: SessionLedgerEntry
   background: color-mix(in srgb, var(--accent) 12%, transparent);
   border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
   color: var(--accent);
-  animation: pulse 1.5s ease-in-out infinite;
+  animation: pulse var(--dur-ambient-1500) ease-in-out infinite;
 }
 
 .hub-row__status--needs-input {
   background: color-mix(in srgb, var(--warn) 14%, transparent);
   border-color: color-mix(in srgb, var(--warn) 50%, var(--border));
   color: var(--warn);
-  animation: hub-row-glow 2s ease-in-out infinite;
+  animation: hub-row-glow var(--dur-ambient-2000) ease-in-out infinite;
 }
 
 @keyframes hub-row-glow {
@@ -422,7 +422,7 @@ function rowAccessibleName(verb: 'inspect' | 'delete', entry: SessionLedgerEntry
   outline: none;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 767.98px) {
   .hub-row__agent {
     display: none;
   }
@@ -435,13 +435,13 @@ function rowAccessibleName(verb: 'inspect' | 'delete', entry: SessionLedgerEntry
 /* Phone widths: the badge + meta + delete columns crush the title to a couple
    of characters; drop the secondary time line and slim the badge so the row's
    identity stays readable. */
-@media (max-width: 760px) {
+@media (max-width: 767.98px) {
   .hub-row__trace {
     display: none;
   }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 767.98px) {
   .hub-row__time {
     display: none;
   }

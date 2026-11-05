@@ -15,6 +15,22 @@ fn rfc3339_to_ms(s: &str) -> i64 {
         .unwrap_or(0)
 }
 
+/// 闲置时长（秒）：以最后一条消息的活动时间为起点，运行中的会话恒 0。
+///
+/// 定义写死在这里，避免前后端各自解释：
+/// - `last_active_ms` = 最后一条消息的时间戳（无消息时回退会话 `updated_at`）；
+/// - 不在运行时 `idleSeconds = max(0, (now - last_active_ms) / 1000)`；
+/// - 运行中恒 0（UI 优先显示「运行中」，不显示闲置）。
+///
+/// `updatedAt` 仍保留为「最后更新时间」，但不再承担「闲置」语义：它会被标题/
+/// 元数据刷新推高，用它算闲置会把「刚改过标题的老会话」显示成「刚刚活跃」。
+fn idle_seconds_since(last_active_ms: i64, now_ms: i64, is_running: bool) -> i64 {
+    if is_running || last_active_ms <= 0 {
+        return 0;
+    }
+    ((now_ms - last_active_ms).max(0)) / 1000
+}
+
 /// 从会话 key 推导列表元数据 `(sessionKind, surface, conversationKind)`。
 ///
 /// 此前 `sessions.list` 对每一行都硬编码 `chat` / `web` / `main`：CLI 与 TUI
@@ -119,6 +135,11 @@ pub fn sessions_list(_ctx: &GatewayContext, params: &Value) -> Value {
     let running: std::collections::HashSet<String> = crate::gateway::chat::running_sessions()
         .into_iter()
         .collect();
+    // 闲置判定统一用**最后一条消息**的时间，而不是 `sessions.updated_at`：后者
+    // 会被标题/项目归属等元数据刷新推高，拿它算闲置会把老会话显示成刚活跃。
+    let now_ms = chrono::Utc::now().timestamp_millis();
+    let last_message_times = manager.init().ok().and_then(|_| manager.last_message_times().ok())
+        .unwrap_or_default();
     if let Ok(sessions) = manager.init().and_then(|_| manager.list_all_sessions()) {
         for s in sessions {
             // 列表是**产品会话索引**：只收有明确 surface 归属、且真的有消息的会话。
@@ -140,8 +161,17 @@ pub fn sessions_list(_ctx: &GatewayContext, params: &Value) -> Value {
             } else {
                 db_paths
             };
-            let project_path = s.project_path.clone().or_else(|| project_paths.first().cloned());
+            let project_path = s
+                .project_path
+                .clone()
+                .or_else(|| project_paths.first().cloned());
             let is_running = running.contains(&s.session_id);
+            let last_active_ms = last_message_times
+                .get(&s.session_id)
+                .map(|ts| rfc3339_to_ms(ts))
+                .filter(|ms| *ms > 0)
+                .unwrap_or_else(|| rfc3339_to_ms(&s.updated_at));
+            let idle_seconds = idle_seconds_since(last_active_ms, now_ms, is_running);
             let (session_kind, surface, conversation_kind) = session_list_meta(&s.session_id);
             let effective_agent_id =
                 crate::agent::store::agent_id_from_session(&s.session_id).unwrap_or("main");
@@ -159,6 +189,10 @@ pub fn sessions_list(_ctx: &GatewayContext, params: &Value) -> Value {
                     "effectiveAgentId": effective_agent_id,
                     "messageCount": s.message_count,
                     "updatedAt": rfc3339_to_ms(&s.updated_at),
+                    // 最后活跃 = 最后一条消息时间；idleSeconds 由服务端算好，
+                    // 前端不再用 updatedAt 冒充「闲置」。
+                    "lastActiveAt": last_active_ms,
+                    "idleSeconds": idle_seconds,
                     "createdAt": rfc3339_to_ms(&s.created_at),
                     "status": if is_running { "running" } else { "idle" },
                     "runStatus": if is_running { "running" } else { "idle" },
@@ -190,6 +224,9 @@ pub fn sessions_list(_ctx: &GatewayContext, params: &Value) -> Value {
         } else {
             cs.project_paths.clone()
         };
+        // 台账的 `updated_ms` 就是最后一次会话活动（消息写入时刷新），可直接作为
+        // 闲置计时起点；与 DB 分支同一口径。
+        let idle_seconds = idle_seconds_since(cs.updated_ms as i64, now_ms, is_running);
         let (session_kind, surface, conversation_kind) = session_list_meta(&cs.session);
         let effective_agent_id =
             crate::agent::store::agent_id_from_session(&cs.session).unwrap_or("main");
@@ -207,6 +244,8 @@ pub fn sessions_list(_ctx: &GatewayContext, params: &Value) -> Value {
                 "effectiveAgentId": effective_agent_id,
                 "messageCount": cs.message_count,
                 "updatedAt": cs.updated_ms,
+                "lastActiveAt": cs.updated_ms as i64,
+                "idleSeconds": idle_seconds,
                 "createdAt": cs.updated_ms,
                 "status": if is_running { "running" } else { "idle" },
                 "runStatus": if is_running { "running" } else { "idle" },
@@ -260,14 +299,16 @@ fn paginate_history(
     let total = rows.len();
     let upper = match before {
         Some(HistoryCursor::Index(n)) => n.min(total),
-        Some(HistoryCursor::Timestamp(t)) => rows
-            .iter()
-            .position(|(_, ts, _)| *ts >= t)
-            .unwrap_or(total),
+        Some(HistoryCursor::Timestamp(t)) => {
+            rows.iter().position(|(_, ts, _)| *ts >= t).unwrap_or(total)
+        }
         None => total,
     };
     let start = upper.saturating_sub(limit);
-    let page: Vec<Value> = rows[start..upper].iter().map(|(_, _, v)| v.clone()).collect();
+    let page: Vec<Value> = rows[start..upper]
+        .iter()
+        .map(|(_, _, v)| v.clone())
+        .collect();
     let has_more = start > 0;
     if page.is_empty() {
         return (page, false, Value::Null, Value::Null);
@@ -430,7 +471,10 @@ pub fn chat_history(_ctx: &GatewayContext, params: &Value) -> Value {
                 messages.get(cursor),
                 Some(crate::types::Message::Assistant { .. })
             ) {
-                tool_calls_by_row.entry(cursor).or_default().append(&mut calls);
+                tool_calls_by_row
+                    .entry(cursor)
+                    .or_default()
+                    .append(&mut calls);
                 cursor += 1;
             } else {
                 synthetic_rows.insert(run_start, (first_ts, calls));
@@ -500,7 +544,11 @@ pub fn chat_history(_ctx: &GatewayContext, params: &Value) -> Value {
         }
     } else {
         for (idx, e) in entries.iter().enumerate() {
-            let role = if e.role == "user" { "user" } else { "assistant" };
+            let role = if e.role == "user" {
+                "user"
+            } else {
+                "assistant"
+            };
             let row = json!({
                 "role": role,
                 "text": e.text,
@@ -658,35 +706,72 @@ pub fn sessions_create(ctx: &GatewayContext, params: &Value) -> Value {
 /// （甚至在压缩快照里继续占空间）。同时停掉本进程内的运行句柄：正在跑的任务
 /// 结束后会重新 `save_snapshot`，等于删除后又写回一条。
 pub fn sessions_delete(ctx: &GatewayContext, params: &Value) -> Value {
-    let key = params
+    // 前端与 pyengine CLI 都按 `{ "keys": [...] }` 调用；旧 Rust 实现只读单数
+    // `key`，于是每次删除都回 “缺少 key”，而前端此前只 console.warn —— 用户
+    // 看到的是“点了没反应”。这里同时接受批量和单数形态，并把 `deleted` 统一
+    // 返回为**数组**（前端用 `new Set(deleted)` 判定成功）。
+    let keys = delete_keys(params);
+    if keys.is_empty() {
+        return json!({ "ok": false, "error": "缺少 key 或 keys" });
+    }
+
+    let db_path = Config::config_dir().join("sessions.db");
+    let mut deleted: Vec<String> = Vec::new();
+    let mut errors: Vec<Value> = Vec::new();
+    let mut any_stopped = false;
+    let mut any_cancelled = false;
+    let mut any_ledger_removed = false;
+
+    for key in keys {
+        any_stopped |= crate::gateway::chat::stop_running_task(&key);
+        any_cancelled |= crate::orchestration::cancel::cancel_session(&key) > 0;
+        any_ledger_removed |= crate::context::session::remove_session(&key);
+        let mut manager = SessionManager::new(&db_path);
+        match manager.init().and_then(|_| manager.delete_session(&key)) {
+            Ok(()) => deleted.push(key),
+            Err(e) => errors.push(json!({
+                "key": key,
+                "error": format!("删除失败: {e}"),
+            })),
+        }
+    }
+
+    if !deleted.is_empty() {
+        publish_sessions_changed(ctx, "deleted");
+    }
+    json!({
+        "ok": errors.is_empty(),
+        "deleted": deleted,
+        "errors": errors,
+        "stopped_running": any_stopped,
+        "orchestration_cancelled": any_cancelled,
+        "ledger_removed": any_ledger_removed,
+    })
+}
+
+/// 解析删除目标：优先批量 `keys`，其次单数 `key` / `sessionKey` / `id`。
+fn delete_keys(params: &Value) -> Vec<String> {
+    if let Some(arr) = params.get("keys").and_then(Value::as_array) {
+        let keys: Vec<String> = arr
+            .iter()
+            .filter_map(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+            .collect();
+        if !keys.is_empty() {
+            return keys;
+        }
+    }
+    params
         .get("key")
         .or_else(|| params.get("sessionKey"))
         .or_else(|| params.get("id"))
         .and_then(Value::as_str)
         .map(str::trim)
         .filter(|s| !s.is_empty())
-        .unwrap_or_default();
-    if key.is_empty() {
-        return json!({ "ok": false, "error": "缺少 key" });
-    }
-    let stopped = crate::gateway::chat::stop_running_task(key);
-    let cancelled_runs = crate::orchestration::cancel::cancel_session(key);
-    let ledger_removed = crate::context::session::remove_session(key);
-    let db_path = Config::config_dir().join("sessions.db");
-    let mut manager = SessionManager::new(&db_path);
-    match manager.init().and_then(|_| manager.delete_session(key)) {
-        Ok(()) => {
-            publish_sessions_changed(ctx, "deleted");
-            json!({
-                "ok": true,
-                "deleted": key,
-                "stopped_running": stopped,
-                "orchestration_cancelled": cancelled_runs,
-                "ledger_removed": ledger_removed,
-            })
-        }
-        Err(e) => json!({ "ok": false, "error": format!("删除失败: {e}") }),
-    }
+        .map(|s| vec![s.to_string()])
+        .unwrap_or_default()
 }
 
 /// `sessions.get`：读取单个会话元信息（DB 优先，回退台账摘要）。
@@ -935,7 +1020,10 @@ pub fn sessions_patch(_ctx: &GatewayContext, params: &Value) -> Value {
         .or_else(|| params.get("key"))
         .and_then(Value::as_str)
         .unwrap_or_default();
-    let title = params.get("title").or_else(|| params.get("summary")).and_then(Value::as_str);
+    let title = params
+        .get("title")
+        .or_else(|| params.get("summary"))
+        .and_then(Value::as_str);
     if key.is_empty() {
         return json!({ "ok": false, "error": "缺少 session key" });
     }
@@ -953,12 +1041,12 @@ pub fn sessions_patch(_ctx: &GatewayContext, params: &Value) -> Value {
     let effort_key = params
         .get("reasoningEffort")
         .or_else(|| params.get("reasoning_effort"));
-    let ctx_key = params.get("contextWindow").or_else(|| params.get("context_window"));
+    let ctx_key = params
+        .get("contextWindow")
+        .or_else(|| params.get("context_window"));
     if effort_key.is_some() || ctx_key.is_some() {
         // 读现有值，仅覆盖本次显式出现的字段（避免另一个字段被误清空）。
-        let (cur_effort, cur_ctx) = manager
-            .get_reasoning_settings(key)
-            .unwrap_or((None, None));
+        let (cur_effort, cur_ctx) = manager.get_reasoning_settings(key).unwrap_or((None, None));
         let effort: Option<String> = match effort_key {
             Some(Value::Null) => None,
             Some(v) => v
@@ -1006,9 +1094,12 @@ pub fn sessions_patch(_ctx: &GatewayContext, params: &Value) -> Value {
             match effort.as_deref() {
                 Some(raw) => match ThinkingEffort::from_key(raw) {
                     Some(e) => {
-                        if let Err(err) =
-                            thinking_prefs::set_effort(key, e, EffortSource::Session, "sessions.patch")
-                        {
+                        if let Err(err) = thinking_prefs::set_effort(
+                            key,
+                            e,
+                            EffortSource::Session,
+                            "sessions.patch",
+                        ) {
                             tracing::warn!("sessions.patch 写穿思考档位失败: {}", err);
                         }
                     }
@@ -1065,7 +1156,12 @@ pub fn sessions_preview(_ctx: &GatewayContext, params: &Value) -> Value {
                         crate::types::Message::User { content, .. } => content.clone(),
                         crate::types::Message::Assistant { content, .. } => content.clone(),
                         crate::types::Message::System { content, .. } => content.clone(),
-                        crate::types::Message::Tool { name, input, output, .. } => {
+                        crate::types::Message::Tool {
+                            name,
+                            input,
+                            output,
+                            ..
+                        } => {
                             format!("{}: {} → {}", name, input, output)
                         }
                     };
@@ -1170,7 +1266,10 @@ pub fn session_project_paths(key: &str) -> Vec<String> {
 /// `hydration_complete: false` 让前端继续走一次 `hydrate`（在线时由侧车补齐
 /// run_mode_lock / 待输入等字段）。**不再**声称本次订阅已完成全部水合。
 pub fn messages_subscribe(params: &Value) -> Value {
-    let key = params.get("key").and_then(Value::as_str).unwrap_or_default();
+    let key = params
+        .get("key")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
     json!({
         "key": key,
         "subscribed": true,
@@ -1186,7 +1285,10 @@ pub fn messages_subscribe(params: &Value) -> Value {
 
 /// `sessions.messages.snapshot` 的离线诚实版：空事件 + degraded（绝不冒充完整快照）。
 pub fn messages_snapshot_degraded(params: &Value) -> Value {
-    let key = params.get("key").and_then(Value::as_str).unwrap_or_default();
+    let key = params
+        .get("key")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
     json!({
         "key": key,
         "task_id": Value::Null,
@@ -1199,7 +1301,10 @@ pub fn messages_snapshot_degraded(params: &Value) -> Value {
 
 /// `sessions.messages.hydrate` 的 Rust 子集：真实项目根 + 明确声明缺失字段。
 pub fn messages_hydrate_rust(params: &Value) -> Value {
-    let key = params.get("key").and_then(Value::as_str).unwrap_or_default();
+    let key = params
+        .get("key")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
     json!({
         "key": key,
         "projectPaths": session_project_paths(key),
@@ -1264,7 +1369,10 @@ mod hydration_shape_tests {
         );
         assert_eq!(value["current_stream_seq"], 0);
         assert_eq!(value["degraded"], true);
-        assert!(value["degradedReason"].as_str().unwrap_or("").contains("rust"));
+        assert!(value["degradedReason"]
+            .as_str()
+            .unwrap_or("")
+            .contains("rust"));
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -1281,7 +1389,10 @@ mod hydration_shape_tests {
         let dir = isolated_config_dir("hydrate");
         let value = messages_hydrate_rust(&json!({ "key": "agent:main:webchat:shape" }));
         assert_eq!(value["hydration_complete"], true);
-        let deferred = value["deferred_fields"].as_array().cloned().unwrap_or_default();
+        let deferred = value["deferred_fields"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
         assert!(deferred.iter().any(|field| field == "run_mode_lock"));
         assert_eq!(value["degraded"], true);
         let _ = std::fs::remove_dir_all(dir);
@@ -1414,7 +1525,13 @@ mod hydration_shape_tests {
         manager.init().expect("init");
         // 正常一回合：user → tool → tool → assistant（工具卡属于后面的回复）
         manager
-            .append_message(key, "user", "看看目录", "2026-10-26T10:00:00Z", Some("看看目录"))
+            .append_message(
+                key,
+                "user",
+                "看看目录",
+                "2026-10-26T10:00:00Z",
+                Some("看看目录"),
+            )
             .expect("user");
         manager
             .append_tool_message(
@@ -1439,7 +1556,13 @@ mod hydration_shape_tests {
             )
             .expect("tool 2");
         manager
-            .append_message(key, "assistant", "目录里只有 a.txt", "2026-10-26T10:00:03Z", None)
+            .append_message(
+                key,
+                "assistant",
+                "目录里只有 a.txt",
+                "2026-10-26T10:00:03Z",
+                None,
+            )
             .expect("assistant");
         // 悬挂工具：回合被打断，后面没有 assistant 行
         manager
@@ -1464,9 +1587,15 @@ mod hydration_shape_tests {
             messages.iter().all(|m| m["role"] != "tool"),
             "工具行不得再作为独立消息下发（会被渲染成系统气泡）：{messages:?}"
         );
-        assert_eq!(value["total"], 4, "折叠后的条数才是用户看到的条数：{messages:?}");
         assert_eq!(
-            messages.iter().map(|m| m["role"].clone()).collect::<Vec<_>>(),
+            value["total"], 4,
+            "折叠后的条数才是用户看到的条数：{messages:?}"
+        );
+        assert_eq!(
+            messages
+                .iter()
+                .map(|m| m["role"].clone())
+                .collect::<Vec<_>>(),
             vec!["user", "assistant", "user", "assistant"],
             "{messages:?}"
         );
@@ -1486,7 +1615,10 @@ mod hydration_shape_tests {
         let dangling = &messages[3];
         assert_eq!(dangling["message_id"], "hist-5");
         assert_eq!(dangling["text"], "");
-        let dangling_calls = dangling["tool_calls"].as_array().cloned().unwrap_or_default();
+        let dangling_calls = dangling["tool_calls"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
         assert_eq!(dangling_calls.len(), 1);
         assert_eq!(dangling_calls[0]["name"], "shell_exec");
         assert_eq!(dangling_calls[0]["result"], "b.txt");
@@ -1511,7 +1643,13 @@ mod hydration_shape_tests {
             "web.legacy",
         ] {
             manager
-                .append_message(key, "user", "问一句", "2026-10-27T10:00:00Z", Some("问一句"))
+                .append_message(
+                    key,
+                    "user",
+                    "问一句",
+                    "2026-10-27T10:00:00Z",
+                    Some("问一句"),
+                )
                 .expect("append");
         }
 
@@ -1537,8 +1675,14 @@ mod hydration_shape_tests {
         assert_eq!(cli["conversationKind"], "internal");
 
         let legacy = row("web.legacy");
-        assert_eq!(legacy["effectiveAgentId"], "main", "`web.<id>` 旧形态归属 main");
-        assert_eq!(legacy["sessionKind"], "chat", "`web.<id>` 是 sessions.create 的旧形态");
+        assert_eq!(
+            legacy["effectiveAgentId"], "main",
+            "`web.<id>` 旧形态归属 main"
+        );
+        assert_eq!(
+            legacy["sessionKind"], "chat",
+            "`web.<id>` 是 sessions.create 的旧形态"
+        );
         assert_eq!(legacy["surface"], "web");
 
         // 探针裸键不再伪装成 chat/web（它们不会进入列表，这里直接钉 meta）。
@@ -1602,7 +1746,13 @@ mod hydration_shape_tests {
             "sess-fully-bogus",
         ] {
             manager
-                .append_message(key, "user", "问一句", "2026-10-27T10:00:00Z", Some("问一句"))
+                .append_message(
+                    key,
+                    "user",
+                    "问一句",
+                    "2026-10-27T10:00:00Z",
+                    Some("问一句"),
+                )
                 .expect("append");
         }
         // 零消息占位行（sessions.create 空快照 / touch_session 的既有产物）
@@ -1651,7 +1801,10 @@ mod hydration_shape_tests {
 
         // 过滤只是「不把探针当产品会话」，历史仍在、按 key 可读。
         let history = chat_history(&ctx, &json!({ "sessionKey": "ws.probe-key" }));
-        assert_eq!(history["total"], 1, "探针会话历史按 key 仍可读：{history:?}");
+        assert_eq!(
+            history["total"], 1,
+            "探针会话历史按 key 仍可读：{history:?}"
+        );
 
         let _ = std::fs::remove_dir_all(dir);
     }
@@ -1740,6 +1893,30 @@ mod hydration_shape_tests {
         );
         let _ = std::fs::remove_dir_all(dir);
     }
+
+    /// 前端发送的是 `{ "keys": [...] }`，而旧实现只认单数 `key`；契约错位会让
+    /// 每次删除都被判失败。本用例钉住批量形态与 `deleted` 数组返回。
+    #[test]
+    fn delete_accepts_batch_keys_and_returns_deleted_array() {
+        let dir = isolated_config_dir("delete-batch");
+        let ctx = test_ctx();
+        let k1 = "web.delete-batch-1";
+        let k2 = "web.delete-batch-2";
+        let mut manager = SessionManager::new(&dir.join("sessions.db"));
+        manager.init().expect("init");
+        manager.save_snapshot(k1, "idle", &[], 0).expect("建会话1");
+        manager.save_snapshot(k2, "idle", &[], 0).expect("建会话2");
+
+        let res = sessions_delete(&ctx, &json!({ "keys": [k1, k2] }));
+        assert_eq!(res["ok"], true, "批量删除应成功: {res}");
+        let deleted = res["deleted"].as_array().expect("deleted 必须是数组");
+        assert_eq!(deleted.len(), 2, "deleted={deleted:?}");
+        assert!(deleted.iter().any(|v| v.as_str() == Some(k1)));
+        assert!(deleted.iter().any(|v| v.as_str() == Some(k2)));
+        assert_eq!(res["errors"].as_array().map(Vec::len), Some(0));
+
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }
 
 #[cfg(test)]
@@ -1748,7 +1925,13 @@ mod history_pagination_tests {
 
     fn rows(n: usize) -> Vec<(usize, i64, Value)> {
         (0..n)
-            .map(|i| (i, 1_700_000_000_000 + i as i64, json!({ "id": format!("hist-{i}") })))
+            .map(|i| {
+                (
+                    i,
+                    1_700_000_000_000 + i as i64,
+                    json!({ "id": format!("hist-{i}") }),
+                )
+            })
             .collect()
     }
 
@@ -1815,8 +1998,7 @@ mod history_pagination_tests {
         let all = rows(10);
         // 传时间戳（第 5 条的 ts）→ 返回它之前的全部
         let ts = all[5].1;
-        let (page, has_more, _, _) =
-            paginate_history(&all, 50, Some(HistoryCursor::Timestamp(ts)));
+        let (page, has_more, _, _) = paginate_history(&all, 50, Some(HistoryCursor::Timestamp(ts)));
         assert_eq!(page.len(), 5);
         assert_eq!(page[4]["id"], "hist-4");
         assert!(!has_more);
@@ -1835,5 +2017,18 @@ mod history_pagination_tests {
     fn limit_is_clamped_by_caller_but_helper_handles_any_value() {
         let (page, _, _, _) = paginate_history(&rows(3), 100, None);
         assert_eq!(page.len(), 3, "limit 大于总量时返回全部，不 panic");
+    }
+
+    #[test]
+    fn idle_seconds_counts_from_last_message_not_updated_at() {
+        let now = 1_700_000_000_000_i64;
+        // 最后一条消息 90 秒前 → 闲置 90 秒（与 updatedAt 无关）。
+        assert_eq!(idle_seconds_since(now - 90_000, now, false), 90);
+        // 运行中的会话不显示闲置：恒 0。
+        assert_eq!(idle_seconds_since(now - 90_000, now, true), 0);
+        // 无消息（last_active=0）→ 0，避免把 1970 年当成活跃时间。
+        assert_eq!(idle_seconds_since(0, now, false), 0);
+        // 客户端/服务端时钟回拨：未来时间夹到 0，绝不出现负闲置。
+        assert_eq!(idle_seconds_since(now + 5_000, now, false), 0);
     }
 }

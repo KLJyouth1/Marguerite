@@ -120,7 +120,7 @@ describe('ChatComposer voice-input gate', () => {
     )
 
     expect(stop).toBeTruthy()
-    expect(stop?.getAttribute('title'))
+    expect(stop?.dataset.tip)
       .toBe(i18n.global.t('chat.planRun.stopExecutionEsc'))
     stop?.click()
     await nextTick()
@@ -153,7 +153,7 @@ describe('ChatComposer voice-input gate', () => {
     expect(btn?.disabled).toBe(false)
     expect(btn?.classList.contains('chat-mic--needs-setup')).toBe(true)
     expect(btn?.getAttribute('aria-label')).toBe(i18n.global.t('chat.voiceUnavailableHint'))
-    expect(btn?.getAttribute('title')).toBe(i18n.global.t('chat.voiceUnavailableHint'))
+    expect(btn?.dataset.tip).toBe(i18n.global.t('chat.voiceUnavailableHint'))
     btn?.click()
     await nextTick()
     expect(onVoiceSetup).toHaveBeenCalledTimes(1)

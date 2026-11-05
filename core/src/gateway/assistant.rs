@@ -389,7 +389,10 @@ mod tests {
         assert_eq!(value["success"], false);
         assert_eq!(value["code"], "ASSISTANT_SCOPE_NO_WORKSPACE");
         assert!(
-            value["message"].as_str().unwrap_or("").contains("workspace"),
+            value["message"]
+                .as_str()
+                .unwrap_or("")
+                .contains("workspace"),
             "错误信息应点明缺 workspace: {value:?}"
         );
         assert_eq!(
@@ -407,9 +410,16 @@ mod tests {
         std::fs::create_dir_all(&ws).expect("创建项目目录");
         let ws_text = ws.to_string_lossy().to_string();
 
-        let set = scope_set(&test_ctx(), &json!({ "scope": "project", "workspace": ws_text }));
+        let set = scope_set(
+            &test_ctx(),
+            &json!({ "scope": "project", "workspace": ws_text }),
+        );
         assert_eq!(set["scope"], "project");
-        assert_eq!(set["workspace"], json!(ws_text), "成功回包应与 scope.get 同形状");
+        assert_eq!(
+            set["workspace"],
+            json!(ws_text),
+            "成功回包应与 scope.get 同形状"
+        );
         assert!(!set["since"].as_str().unwrap_or("").is_empty());
 
         let got = scope_get(&test_ctx(), &json!({}));
@@ -466,7 +476,11 @@ mod tests {
 
         let listed = prefs_list(&ctx, &json!({}));
         let listed_items = listed["pinned"].as_array().cloned().unwrap_or_default();
-        assert_eq!(listed_items.len(), 1, "pin 之后 list 必须能看到：{listed:?}");
+        assert_eq!(
+            listed_items.len(),
+            1,
+            "pin 之后 list 必须能看到：{listed:?}"
+        );
         assert_eq!(listed_items[0]["text"], "所有文档用中文");
         let _ = std::fs::remove_dir_all(dir);
     }
@@ -481,7 +495,9 @@ mod tests {
             assert_eq!(value["code"], "ASSISTANT_PIN_EMPTY");
         }
         assert_eq!(
-            prefs_list(&ctx, &json!({}))["pinned"].as_array().map(Vec::len),
+            prefs_list(&ctx, &json!({}))["pinned"]
+                .as_array()
+                .map(Vec::len),
             Some(0),
             "被拒的 pin 不得落盘"
         );
@@ -512,7 +528,9 @@ mod tests {
         assert_eq!(value["success"], true);
         assert_eq!(value["pinned"].as_array().map(Vec::len), Some(0));
         assert_eq!(
-            prefs_list(&ctx, &json!({}))["pinned"].as_array().map(Vec::len),
+            prefs_list(&ctx, &json!({}))["pinned"]
+                .as_array()
+                .map(Vec::len),
             Some(0),
             "unpin 必须真的落盘"
         );
@@ -612,7 +630,10 @@ mod tests {
 
         let missing =
             sessions_fork_through_turn(&ctx, &json!({ "key": child, "throughTurnId": "turn-9" }));
-        assert_eq!(missing["code"], "TURN_NOT_FOUND", "未知 turn 不得伪成功：{missing:?}");
+        assert_eq!(
+            missing["code"], "TURN_NOT_FOUND",
+            "未知 turn 不得伪成功：{missing:?}"
+        );
         assert_eq!(missing["key"], Value::Null);
 
         // 契约里的 turnId 别名同样收
@@ -655,7 +676,11 @@ mod tests {
             &ctx,
             &json!({ "key": parent, "forkPoint": 1, "title": "分支标题" }),
         );
-        assert_eq!(forked["success"], Value::Null, "成功分支不应带 success:false");
+        assert_eq!(
+            forked["success"],
+            Value::Null,
+            "成功分支不应带 success:false"
+        );
         assert_eq!(forked["forkPoint"], 1);
         assert_eq!(forked["forkMode"], "prefix");
         assert_eq!(forked["title"], "分支标题");
@@ -684,7 +709,8 @@ mod tests {
     fn facts_delete_removes_fact_end_to_end() {
         let dir = isolated_dir("facts-delete");
         let text = "记住：不要在提交里写 emoji";
-        let outcome = crate::memory::writeback::remember_fact("app", text, "test", 1_700_000_000_000);
+        let outcome =
+            crate::memory::writeback::remember_fact("app", text, "test", 1_700_000_000_000);
         assert!(outcome.written, "前置：事实必须写进去：{outcome:?}");
         let id = crate::memory::writeback::active_records()
             .into_iter()
@@ -720,7 +746,12 @@ mod tests {
     #[test]
     fn facts_delete_accepts_bare_numeric_id() {
         let dir = isolated_dir("facts-delete-num");
-        crate::memory::writeback::remember_fact("app", "记住：数字 id 的事实", "test", 1_700_000_000_000);
+        crate::memory::writeback::remember_fact(
+            "app",
+            "记住：数字 id 的事实",
+            "test",
+            1_700_000_000_000,
+        );
         let id = crate::memory::writeback::active_records()[0].id;
         for raw in [json!(id), json!(id.to_string())] {
             let out = facts_delete(&test_ctx(), &json!({ "id": raw }));

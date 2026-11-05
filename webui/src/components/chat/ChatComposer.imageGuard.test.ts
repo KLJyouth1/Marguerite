@@ -59,8 +59,9 @@ describe('ChatComposer image-send guard', () => {
     expect(status?.getAttribute('aria-live')).toBe('polite')
     expect(status?.getAttribute('aria-atomic')).toBe('true')
     expect(textarea?.getAttribute('aria-describedby')).toBe(status?.id)
-    expect(send?.getAttribute('aria-describedby')).toBe(status?.id)
-    expect(send?.title).toBe(message)
+    // v-tip 会把自己的 tooltip id 追加到 aria-describedby，所以这里断言「包含」而不是「等于」。
+    expect(send?.getAttribute('aria-describedby')?.split(/\s+/)).toContain(status?.id)
+    expect(send?.dataset.tip).toBe(message)
     expect(send?.disabled).toBe(true)
     send?.click()
     expect(onSend).not.toHaveBeenCalled()

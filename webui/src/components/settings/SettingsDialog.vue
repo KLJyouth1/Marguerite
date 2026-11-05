@@ -65,7 +65,9 @@
               <span class="settings-rail__label">{{ t('settings.rail.' + s.id) }}</span>
               <span v-if="sectionDirty(s.id)" class="settings-rail__dirty" aria-hidden="true"></span>
               <span v-if="!s.client && s.id === 'connection'" class="settings-rail__dot" :class="sectionStatus(s.id).tone" aria-hidden="true"></span>
-              <span v-else-if="!s.client && sectionStatus(s.id).tone === 'is-warn'" class="settings-rail__warn" aria-hidden="true">!</span>
+              <span v-else-if="!s.client && sectionStatus(s.id).tone === 'is-warn'" class="settings-rail__warn" aria-hidden="true">
+                <Icon name="alertTriangle" :size="12" />
+              </span>
             </button>
           </template>
         </nav>
@@ -147,8 +149,11 @@
             <span>{{ t('shared.loading') }}</span>
           </div>
           <template v-else>
-            <SetupProviderPanel
-              v-if="section === 'provider'"
+            <template v-if="section === 'provider'">
+              <!-- BYOK 明示：当前用的是哪个模型、哪把 key（掩码/环境变量），
+                   并给出一条直达已配置服务商的入口。 -->
+              <ByokStatusCard />
+              <SetupProviderPanel
               :panel="providerPanel"
               :preset="presetPanel"
               :dirty="providerDraftDirty"
@@ -171,7 +176,8 @@
               @probe-configured-provider="probeConfiguredProvider"
               @activate-provider="activateProvider"
               @update-image-generation-opt-in="setProviderImageGenerationOptIn"
-            />
+              />
+            </template>
             <SetupBehaviorPanel
               v-else-if="section === 'behavior'"
               :panel="behaviorPanel"
@@ -242,6 +248,11 @@
               v-else-if="isExtensionSection(section)"
               :section-id="section"
             />
+            <!-- 目的地分区：左栏收敛后，撤下的入口在这里按用途真实可达。 -->
+            <SettingsHubPanel
+              v-else-if="isDestinationSection(section)"
+              :section-id="section"
+            />
           </template>
           </fieldset>
         </div>
@@ -299,6 +310,7 @@ import Icon from '@/components/Icon.vue'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
 import SetupBehaviorPanel from '@/components/setup/SetupBehaviorPanel.vue'
 import SetupConnectionPanel from '@/components/settings/SetupConnectionPanel.vue'
+import ByokStatusCard from '@/features/cost-visibility/ByokStatusCard.vue'
 import SetupProviderPanel from '@/components/setup/SetupProviderPanel.vue'
 import SetupModelStrategyPanel from '@/components/setup/SetupModelStrategyPanel.vue'
 import SetupCapabilitiesPanel from '@/components/setup/SetupCapabilitiesPanel.vue'
@@ -320,6 +332,8 @@ import SettingsDoctorPanel from '@/components/settings/SettingsDoctorPanel.vue'
 import DesktopRuntimePanel from '@/components/settings/DesktopRuntimePanel.vue'
 import DataMigrationPanel from '@/components/settings/DataMigrationPanel.vue'
 import SettingsExtensionsPanel from '@/components/settings/SettingsExtensionsPanel.vue'
+import SettingsHubPanel from '@/components/settings/SettingsHubPanel.vue'
+import type { DestinationSectionId } from '@/components/settings/settingsDestinations'
 import TrustCalibrationPanel from '@/components/settings/TrustCalibrationPanel.vue'
 import TaskQueuePanel from '@/components/settings/TaskQueuePanel.vue'
 import UpdateSourcePanel from '@/components/settings/UpdateSourcePanel.vue'
@@ -347,6 +361,12 @@ const EXTENSION_SECTION_IDS = new Set([
 ])
 function isExtensionSection(id: string): boolean {
   return EXTENSION_SECTION_IDS.has(id)
+}
+
+// 目的地分区（workspace / insights / library）：左栏收敛后撤下入口的归属地。
+const DESTINATION_SECTION_IDS = new Set<string>(['workspace', 'insights', 'library'])
+function isDestinationSection(id: string): id is DestinationSectionId {
+  return DESTINATION_SECTION_IDS.has(id)
 }
 
 const {
@@ -869,10 +889,10 @@ onUnmounted(() => {
   padding: var(--sp-6);
   position: fixed;
   /* Layer: modal-dialog. Must stay above the globally mounted desktop pet
-     (DesktopPet z-index 801): at the old 300 the pet danced over the modal and
-     swallowed clicks on Save/Discard (e2e settings-modal.spec.ts reproduced it
-     27 times). Guarded by settings-layering.contract.test.ts. */
-  z-index: 1100;
+     (token --layer-pet): at the old numeric 300 the pet danced over the modal
+     and swallowed clicks on Save/Discard (e2e settings-modal.spec.ts reproduced
+     it 27 times). Guarded by settings-layering.contract.test.ts. */
+  z-index: var(--layer-modal);
 }
 
 .settings-modal {
@@ -1104,17 +1124,11 @@ onUnmounted(() => {
 
 .settings-rail__warn {
   align-items: center;
-  background: var(--warn-fill);
-  clip-path: polygon(50% 0, 100% 100%, 0 100%);
-  color: var(--bg);
+  color: var(--warn);
   display: inline-flex;
   flex-shrink: 0;
-  font-size: 7px;
-  font-weight: 700;
-  height: 11px;
+  height: 12px;
   justify-content: center;
-  line-height: 1;
-  padding-top: 3px;
   width: 12px;
 }
 
@@ -1133,7 +1147,7 @@ onUnmounted(() => {
 .settings-rail__group {
   border-top: 1px solid var(--hairline);
   color: var(--text-dim);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   letter-spacing: 0.08em;
   margin: var(--sp-3) 0 var(--sp-1);
@@ -1233,7 +1247,7 @@ onUnmounted(() => {
 }
 
 /* Mobile: full screen, horizontal section chips */
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   .settings-overlay {
     padding: 0;
   }

@@ -36,7 +36,7 @@ pub const TOOL_SCHEMA_BUDGET_FRACTION: usize = 4;
 ///
 /// W4.3：从 12 提到 18，并**只**放固定高频面（不再按本轮请求词预热）——
 /// 工具面逐轮变化会破坏 KV 前缀，也让模型无法形成稳定的「我有哪些工具」心智模型。
-const MAX_INITIAL_TOOLS: usize = 19;
+const MAX_INITIAL_TOOLS: usize = 20;
 
 /// 固定高频面（W4.3）：按「用户最常要求、最能减少脚本」排序。
 ///
@@ -57,6 +57,9 @@ pub const FIXED_FACE: &[&str] = &[
     "kb_search",
     "list_skills",
     "use_skill",
+    // 复用前置检查的检索入口：必须在首轮可见，否则被 use_skill 拦下后
+    // 模型看不到可用的补救工具（只能靠 discover_tools 二次发现）。
+    "reuse_search",
     "desktop_launch",
     "desktop_attach",
     "desktop_action",
@@ -120,6 +123,112 @@ impl SessionToolFace {
         face
     }
 
+    /// 稀疏激活版新会话工具面：常驻核心 + 本轮 top-k，其余按需发现。
+    ///
+    /// 只在会话开场调用一次（`AgentRuntime` 的会话槽位负责冻结），因此工具数组
+    /// 不会逐轮变化。核心工具在 [`crate::agent::sparse_activation::CORE_TOOL_NAMES`]
+    /// 里，永远先于 top-k 进入可见面；但硬预算安全阀仍可剔除超大 schema
+    /// （“核心不可被 top-k 挤掉”不等于“核心永不受预算约束”）。
+    pub fn bootstrap_scoped(
+        available: Vec<ToolDef>,
+        mode: ModeKind,
+        session: &str,
+        task_text: &str,
+        skills: &[(String, String)],
+    ) -> Self {
+        use crate::agent::sparse_activation::{
+            Candidate, CORE_TOOL_NAMES, TOP_K_SKILLS, TOP_K_TOOLS,
+        };
+
+        if !crate::agent::sparse_activation::enabled() {
+            return Self::bootstrap(available, mode);
+        }
+        let mut face = Self {
+            available: normalize_available(available, mode),
+            visible: HashSet::new(),
+            discovery_enabled: false,
+        };
+        face.discovery_enabled = face.catalog_needs_discovery();
+        if !face.discovery_enabled {
+            // 窄目录不值得引入发现器：全量暴露与 legacy 行为一致。
+            face.visible = face
+                .available
+                .iter()
+                .map(|tool| tool.name.clone())
+                .collect();
+            return face;
+        }
+
+        let tool_candidates: Vec<Candidate> = face
+            .available
+            .iter()
+            .map(|tool| Candidate::tool(&tool.name, &tool.description))
+            .collect();
+        let skill_candidates: Vec<Candidate> = skills
+            .iter()
+            .map(|(name, desc)| Candidate::skill(name, desc))
+            .collect();
+        // 单决策：同一次 route_mixed 同时给出工具与技能；技能目录后续只读
+        // `CapabilityRouter::activation`，不再跑 `session#tools` 第二次 route。
+        let activation = crate::agent::sparse_activation::CapabilityRouter::global().route_mixed(
+            session,
+            task_text,
+            &tool_candidates,
+            &skill_candidates,
+            TOP_K_TOOLS,
+            TOP_K_SKILLS,
+        );
+        for name in &activation.selected_tools {
+            if face.available.iter().any(|tool| &tool.name == name) {
+                face.visible.insert(name.clone());
+            }
+        }
+        // 防御性兜底：即使路由实现出错，核心工具也必须可见。
+        for name in CORE_TOOL_NAMES.iter().copied() {
+            if face.available.iter().any(|tool| tool.name == name) {
+                face.visible.insert(name.to_string());
+            }
+        }
+        face.fit_budget();
+        face
+    }
+
+    /// 会话内阶段边界（任务类型切换/失败重规划）时，按路由结果**只增不减**地
+    /// 补充本轮相关工具。
+    ///
+    /// 路由在会话内冻结，所以同一阶段不会反复扩展；真正扩展只发生在阶段边界，
+    /// 与“工具数组只增不减”的 W4.2 契约一致（不撤回已暴露的工具）。
+    pub fn extend_scoped(
+        &mut self,
+        session: &str,
+        task_text: &str,
+        skills: &[(String, String)],
+    ) {
+        use crate::agent::sparse_activation::{Candidate, TOP_K_SKILLS, TOP_K_TOOLS};
+
+        if !self.discovery_enabled || !crate::agent::sparse_activation::enabled() {
+            return;
+        }
+        let tool_candidates: Vec<Candidate> = self
+            .available
+            .iter()
+            .map(|tool| Candidate::tool(&tool.name, &tool.description))
+            .collect();
+        let skill_candidates: Vec<Candidate> = skills
+            .iter()
+            .map(|(name, desc)| Candidate::skill(name, desc))
+            .collect();
+        let activation = crate::agent::sparse_activation::CapabilityRouter::global().route_mixed(
+            session,
+            task_text,
+            &tool_candidates,
+            &skill_candidates,
+            TOP_K_TOOLS,
+            TOP_K_SKILLS,
+        );
+        self.extend(&activation.selected_tools);
+    }
+
     /// 当前模型可见的工具定义（按工具名排序，确定性；含轻量发现工具）。
     pub fn active_tools(&self) -> Vec<ToolDef> {
         let mut tools: Vec<ToolDef> = self
@@ -167,8 +276,7 @@ impl SessionToolFace {
 
     /// 当前工具面是否包含某个真实工具（不含发现工具）。
     pub fn exposes(&self, tool_name: &str) -> bool {
-        self.visible.contains(tool_name)
-            && self.available.iter().any(|tool| tool.name == tool_name)
+        self.visible.contains(tool_name) && self.available.iter().any(|tool| tool.name == tool_name)
     }
 
     /// 调用是否命中内部发现器（不是恰巧同名的 MCP/本地工具）。
@@ -201,9 +309,8 @@ impl SessionToolFace {
         let before = self.visible.clone();
         self.available = normalize_available(available, mode);
         self.discovery_enabled = self.catalog_needs_discovery();
-        self.visible.retain(|name| {
-            self.available.iter().any(|tool| &tool.name == name)
-        });
+        self.visible
+            .retain(|name| self.available.iter().any(|tool| &tool.name == name));
         if !self.discovery_enabled {
             // 目录缩到阈值以下：全量暴露（仍是「只增不减」方向）。
             self.visible = self
@@ -212,7 +319,12 @@ impl SessionToolFace {
                 .map(|tool| tool.name.clone())
                 .collect();
         } else if previously_discovery {
-            for name in FIXED_FACE.iter().copied() {
+            // 稀疏激活后只补核心工具；已可见的可选工具由 `visible.retain` 保留，
+            // 不再一次性把整个固定面（20 个）重新塞回来。
+            for name in crate::agent::sparse_activation::CORE_TOOL_NAMES
+                .iter()
+                .copied()
+            {
                 if self.available.iter().any(|tool| tool.name == name) {
                     self.visible.insert(name.to_string());
                 }
@@ -259,6 +371,8 @@ impl SessionToolFace {
                 return;
             }
             // 确定性剔除：schema 最大的工具优先（同尺寸按名字倒序），保证同目录同结果。
+            // 注意：硬预算守卫优先于“核心常驻”——单个 140KB 的 schema 不得把首轮撑爆；
+            // 核心不可被 **top-k** 挤掉，但可以被这个安全阀移除（既有回归锁已钉死）。
             let mut ranked: Vec<(usize, String)> = self
                 .visible
                 .iter()
@@ -311,22 +425,112 @@ const DIRECT_ANSWER_MAX_CHARS: usize = 40;
 
 /// 寒暄 / 主观评价 / 身份类措辞：这类请求没有可执行的外部动作。
 const CHAT_PATTERNS: &[&str] = &[
-    "你好", "您好", "hi", "hello", "在吗", "谢谢", "感谢", "辛苦了",
-    "你是谁", "你叫什么", "你多大", "你能做什么", "你会什么",
-    "你觉得", "你认为", "你看", "好看", "漂亮", "可爱", "喜不喜欢",
-    "开心", "难过", "累了吗", "晚安", "早安", "早上好", "下午好", "晚上好",
-    "怎么样", "好不好", "行不行", "可以吗", "是不是",
+    "你好",
+    "您好",
+    "hi",
+    "hello",
+    "在吗",
+    "谢谢",
+    "感谢",
+    "辛苦了",
+    "你是谁",
+    "你叫什么",
+    "你多大",
+    "你能做什么",
+    "你会什么",
+    "你觉得",
+    "你认为",
+    "你看",
+    "好看",
+    "漂亮",
+    "可爱",
+    "喜不喜欢",
+    "开心",
+    "难过",
+    "累了吗",
+    "晚安",
+    "早安",
+    "早上好",
+    "下午好",
+    "晚上好",
+    "怎么样",
+    "好不好",
+    "行不行",
+    "可以吗",
+    "是不是",
 ];
 
 /// 动作 / 产物 / 实时信息词：命中任意一个都**不允许**走直答（宁多给工具）。
 const ACTION_HINTS: &[&str] = &[
-    "查", "搜", "检索", "查找", "找一下", "导航", "打开", "运行", "执行", "创建", "新建",
-    "生成", "写", "改", "修", "重构", "构建", "编译", "部署", "安装", "下载", "上传",
-    "读取", "文件", "目录", "代码", "仓库", "项目", "报错", "错误", "异常", "测试", "日志",
-    "网页", "网站", "浏览器", "截图", "表格", "文档", "ppt", "幻灯片", "excel", "word",
-    "pdf", "天气", "气温", "下雨", "降雨", "预报", "新闻", "最新", "实时", "汇率", "股价",
-    "价格", "邮件", "日程", "提醒", "翻译", "画", "设计", "做一个", "帮我做", "建模",
-    "视频", "音频", "mcp", "技能", "工具",
+    "查",
+    "搜",
+    "检索",
+    "查找",
+    "找一下",
+    "导航",
+    "打开",
+    "运行",
+    "执行",
+    "创建",
+    "新建",
+    "生成",
+    "写",
+    "改",
+    "修",
+    "重构",
+    "构建",
+    "编译",
+    "部署",
+    "安装",
+    "下载",
+    "上传",
+    "读取",
+    "文件",
+    "目录",
+    "代码",
+    "仓库",
+    "项目",
+    "报错",
+    "错误",
+    "异常",
+    "测试",
+    "日志",
+    "网页",
+    "网站",
+    "浏览器",
+    "截图",
+    "表格",
+    "文档",
+    "ppt",
+    "幻灯片",
+    "excel",
+    "word",
+    "pdf",
+    "天气",
+    "气温",
+    "下雨",
+    "降雨",
+    "预报",
+    "新闻",
+    "最新",
+    "实时",
+    "汇率",
+    "股价",
+    "价格",
+    "邮件",
+    "日程",
+    "提醒",
+    "翻译",
+    "画",
+    "设计",
+    "做一个",
+    "帮我做",
+    "建模",
+    "视频",
+    "音频",
+    "mcp",
+    "技能",
+    "工具",
 ];
 
 /// 判定这轮请求是否可以**按直答处理**。
@@ -540,7 +744,6 @@ impl ToolDisclosure {
     }
 }
 
-
 /// 构造发现工具的 schema；仅作 function calling 描述，不执行外部动作。
 pub fn discover_tool_def() -> ToolDef {
     ToolDef {
@@ -711,11 +914,25 @@ fn relevance_score(query: &str, name: &str, description: &str) -> u8 {
         // 本地生视频（2026-10-24）：三种渲染路径各自有明确的口语说法，
         // 避免「动画」这种泛词把用户导到需要云端模型的 video_generate。
         (
-            &["代码动画", "代码视频", "打字动画", "敲代码", "程序员浪漫", "代码生视频"][..],
+            &[
+                "代码动画",
+                "代码视频",
+                "打字动画",
+                "敲代码",
+                "程序员浪漫",
+                "代码生视频",
+            ][..],
             &["code_video", "代码打字"][..],
         ),
         (
-            &["网页视频", "html 视频", "css 动画", "动效视频", "数据动效", "网页动效"][..],
+            &[
+                "网页视频",
+                "html 视频",
+                "css 动画",
+                "动效视频",
+                "数据动效",
+                "网页动效",
+            ][..],
             &["web_video", "网页逐帧"][..],
         ),
         (
@@ -830,7 +1047,10 @@ mod tests {
             .map(|tool| tool.name)
             .collect();
         for required in FIXED_FACE {
-            assert!(names.iter().any(|name| name == required), "固定面缺少 {required}");
+            assert!(
+                names.iter().any(|name| name == required),
+                "固定面缺少 {required}"
+            );
         }
         // 六个能力族（文件/浏览器/记忆/知识/技能/桌面/脚本）必须首轮可见。
         for family in [
@@ -843,7 +1063,10 @@ mod tests {
             "computer_use",
             "shell_exec",
         ] {
-            assert!(names.iter().any(|name| name == family), "能力族缺失：{family}");
+            assert!(
+                names.iter().any(|name| name == family),
+                "能力族缺失：{family}"
+            );
         }
         // 故意不按请求词裁剪：同一工具面在不同请求下逐字节一致。
         let other = ToolDisclosure::new(&tools, "帮我点一下记事本", ModeKind::Agent);
@@ -956,14 +1179,21 @@ mod tests {
             tools.clone(),
             ModeKind::Agent,
         )));
-        let requests = ["你好", "你觉得这个方案怎么样", "谢谢！", "在吗", "今天天气不错"];
+        let requests = [
+            "你好",
+            "你觉得这个方案怎么样",
+            "谢谢！",
+            "在吗",
+            "今天天气不错",
+        ];
         let first = names(
             &ToolDisclosure::with_face(&tools, requests[0], ModeKind::Agent, Arc::clone(&face))
                 .active_tools(),
         );
         assert!(!first.is_empty());
         for request in &requests[1..] {
-            let turn = ToolDisclosure::with_face(&tools, request, ModeKind::Agent, Arc::clone(&face));
+            let turn =
+                ToolDisclosure::with_face(&tools, request, ModeKind::Agent, Arc::clone(&face));
             assert_eq!(
                 names(&turn.active_tools()),
                 first,
@@ -998,12 +1228,14 @@ mod tests {
         );
 
         // 下一轮复用同一会话面：数组不变（只追加、不回退）。
-        let next = ToolDisclosure::with_face(&tools, "换个话题", ModeKind::Agent, Arc::clone(&face));
+        let next =
+            ToolDisclosure::with_face(&tools, "换个话题", ModeKind::Agent, Arc::clone(&face));
         assert_eq!(names(&next.active_tools()), after);
         assert_eq!(next.metrics().initially_exposed_tools, after.len() - 1);
 
         // 再次发现同一查询：没有新工具可加，数组逐字节不变。
-        let mut again = ToolDisclosure::with_face(&tools, "继续", ModeKind::Agent, Arc::clone(&face));
+        let mut again =
+            ToolDisclosure::with_face(&tools, "继续", ModeKind::Agent, Arc::clone(&face));
         let text = again.discover("web");
         assert!(text.contains("未找到"), "{text}");
         assert_eq!(names(&again.active_tools()), after);
@@ -1012,7 +1244,8 @@ mod tests {
     #[test]
     fn session_face_bootstrap_is_order_independent_and_mode_filtered() {
         let mut tools = wide_catalog();
-        let first = names(&SessionToolFace::bootstrap(tools.clone(), ModeKind::Agent).active_tools());
+        let first =
+            names(&SessionToolFace::bootstrap(tools.clone(), ModeKind::Agent).active_tools());
         tools.reverse();
         let second = names(&SessionToolFace::bootstrap(tools, ModeKind::Agent).active_tools());
         assert_eq!(first, second, "工具面不得依赖目录输入顺序");
@@ -1041,10 +1274,7 @@ mod tests {
         // W4.2：直答判定不再裁剪工具数组（只作为观测/尾部提示输入）。
         let tools = wide_tools();
         let direct = ToolDisclosure::new(&tools, "你觉得今天桂林好看吗", ModeKind::Agent);
-        assert!(
-            direct.metrics().direct_answer,
-            "主观评价短句应判定为直答"
-        );
+        assert!(direct.metrics().direct_answer, "主观评价短句应判定为直答");
         let task = ToolDisclosure::new(&tools, "帮我重构这个模块", ModeKind::Agent);
         assert!(!task.metrics().direct_answer);
         assert_eq!(
@@ -1058,8 +1288,7 @@ mod tests {
     #[test]
     fn realtime_weather_question_keeps_the_full_surface() {
         let tools = wide_tools();
-        let disclosure =
-            ToolDisclosure::new(&tools, "你觉得桂林明天会不会下雨", ModeKind::Agent);
+        let disclosure = ToolDisclosure::new(&tools, "你觉得桂林明天会不会下雨", ModeKind::Agent);
         assert!(!disclosure.metrics().direct_answer, "实时天气不得走直答");
         assert!(!disclosure.active_tools().is_empty());
     }
@@ -1087,5 +1316,57 @@ mod tests {
         assert!(is_direct_answer_request("你好"));
         assert!(is_direct_answer_request("谢谢！"));
         assert!(!is_direct_answer_request(""));
+    }
+
+    #[test]
+    fn scoped_fifteen_tools_have_stable_hash_for_three_rounds() {
+        use sha2::{Digest, Sha256};
+
+        fn hash_names(items: &[String]) -> String {
+            let mut hasher = Sha256::new();
+            for name in items {
+                hasher.update(name.as_bytes());
+                hasher.update(b"\n");
+            }
+            format!("{:x}", hasher.finalize())
+        }
+
+        let task = "重构登录模块并添加单元测试";
+        let mut tools = vec![
+            tool("read_file", "读取登录模块源码"),
+            tool("write_file", "写入登录模块文件"),
+            tool("str_replace_editor", "重构登录模块并替换内容"),
+            tool("list_dir", "列出登录模块目录"),
+            tool("shell_exec", "运行登录模块单元测试"),
+            tool("list_skills", "列出测试技能"),
+            tool("search_skills", "检索重构测试技能"),
+            tool("use_skill", "加载单元测试技能"),
+            tool("apply_patch", "给登录模块应用重构补丁"),
+            tool("grep", "搜索登录模块的单元测试"),
+            tool("code_exec", "执行登录模块单元测试代码"),
+            tool("codebase_search", "搜索登录模块代码库"),
+            tool("find_files", "查找登录模块相关文件"),
+            tool("git", "登录模块版本控制"),
+        ];
+        tools.extend((0..12).map(|i| tool(&format!("noise_{i}"), "无关专用工具")));
+        let skills: Vec<(String, String)> = Vec::new();
+        let mut face = SessionToolFace::bootstrap_scoped(
+            tools.clone(),
+            ModeKind::Agent,
+            "test-hash-15",
+            task,
+            &skills,
+        );
+        let first_names = names(&face.active_tools());
+        assert_eq!(first_names.len(), 15, "首轮必须是 8 核心 + 6 top-k + 1 发现器");
+        let first_hash = hash_names(&first_names);
+
+        for round in 2..=3 {
+            face.extend_scoped("test-hash-15", task, &skills);
+            let names_now = names(&face.active_tools());
+            assert_eq!(names_now, first_names, "第 {round} 轮工具集发生变化");
+            assert_eq!(hash_names(&names_now), first_hash, "第 {round} 轮 hash 抖动");
+        }
+        println!("tool_hash_15={first_hash}");
     }
 }

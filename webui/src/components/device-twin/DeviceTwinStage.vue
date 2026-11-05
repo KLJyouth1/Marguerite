@@ -6,6 +6,8 @@
       <div class="twin-badges">
         <span class="badge badge-warn">{{ t('deviceTwin.teaching', '教学模拟 · 非实测') }}</span>
         <span v-if="!configured" class="badge badge-info">{{ t('deviceTwin.demo', '演示数据 · 未连接真实设备') }}</span>
+        <span v-else class="badge badge-ok">{{ t('deviceTwin.connected', { count: deviceCount }) }}</span>
+        <span v-if="deviceError" class="badge badge-warn" :title="deviceError">{{ t('deviceTwin.error', '设备读取失败') }}</span>
       </div>
     </header>
 
@@ -24,6 +26,14 @@
         {{ t(`deviceTwin.state.${s}`, stateLabelFallback(s)) }}
       </button>
     </nav>
+
+    <!-- 真实设备服务调用：devices.call 此前只有后端与测试，孪生页没有入口。 -->
+    <div class="twin-device-call" data-testid="device-call">
+      <input v-model="deviceEntity" class="twin-device-call__input" type="text" placeholder="entity_id" aria-label="devices.call entity_id" />
+      <input v-model="deviceAction" class="twin-device-call__input" type="text" placeholder="action" aria-label="devices.call action" />
+      <button class="nav-btn" type="button" :disabled="deviceCallBusy || !deviceEntity.trim() || !deviceAction.trim()" @click="callDevice">devices.call</button>
+      <span v-if="deviceCallResult" class="twin-device-call__note">{{ deviceCallResult }}</span>
+    </div>
 
     <div class="twin-body">
       <!-- 画布区：3D 或 2D 降级 -->
@@ -94,7 +104,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onBeforeUnmount, ref, shallowRef } from 'vue'
+import { onMounted, onBeforeUnmount, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { VIEW_STATES, createViewStateMachine, type DeviceViewState, type ViewStateSnapshot } from './model/ViewStateMachine'
 import { createKinematicsController, type KinematicsState } from './model/KinematicsController'
@@ -104,14 +114,57 @@ import type { PartMetadata } from './model/PartNode'
 import { FRIDGE_ROOT } from './devices/fridge/FridgeModel'
 import { detectWebGL } from '../pet/detectPetRuntime'
 import { DeviceTwinScene, type TwinQuality } from './scene/DeviceTwinScene'
+import { useRpcStore } from '@/stores/rpc'
 
-const props = defineProps<{
-  /** 是否已连接真实设备 RPC（false = 演示模式） */
+interface DeviceListReply {
   configured?: boolean
-}>()
+  entity_count?: number
+  entities?: unknown[]
+  error?: string
+}
 
 const { t } = useI18n()
-const configured = computed(() => Boolean(props.configured))
+const rpc = useRpcStore()
+// 真实设备连接状态来自 `devices.list`：未配置 HA 时后端诚实回 configured:false，
+// 页面不再依赖一个永远传不进来的 prop。
+const configured = ref(false)
+const deviceCount = ref(0)
+const deviceError = ref('')
+
+async function loadDeviceConnection(): Promise<void> {
+  try {
+    await rpc.waitForConnection()
+    const res = await rpc.call<DeviceListReply>('devices.list')
+    configured.value = res?.configured === true
+    deviceCount.value = Number(res?.entity_count ?? res?.entities?.length ?? 0)
+    deviceError.value = typeof res?.error === 'string' ? res.error : ''
+  } catch {
+    // 网关不支持 / 未连接：保持演示态，不伪造「已连接」
+    configured.value = false
+    deviceCount.value = 0
+    deviceError.value = ''
+  }
+}
+
+/* ── 真实设备服务调用（devices.call）────────────────────────── */
+const deviceEntity = ref('')
+const deviceAction = ref('')
+const deviceCallBusy = ref(false)
+const deviceCallResult = ref('')
+
+async function callDevice(): Promise<void> {
+  const entityId = deviceEntity.value.trim()
+  const action = deviceAction.value.trim()
+  if (!entityId || !action || deviceCallBusy.value) return
+  deviceCallBusy.value = true
+  deviceCallResult.value = ''
+  try {
+    const data = await rpc.call<Record<string, unknown>>('devices.call', { entity_id: entityId, action })
+    deviceCallResult.value = `devices.call: ${JSON.stringify(data).slice(0, 220)}`
+  } catch (e) {
+    deviceCallResult.value = `devices.call 失败：${e instanceof Error ? e.message : String(e)}`
+  } finally { deviceCallBusy.value = false }
+}
 
 // ── 状态机 ──
 const vsm = createViewStateMachine()
@@ -231,6 +284,7 @@ onMounted(() => {
   mountScene()
   lastTime = performance.now()
   rafId = requestAnimationFrame(frame)
+  void loadDeviceConnection()
 })
 
 onBeforeUnmount(() => {
@@ -280,6 +334,10 @@ onBeforeUnmount(() => {
   background: var(--info-fill);
   color: var(--info);
 }
+.badge-ok {
+  background: var(--ok-fill);
+  color: var(--ok);
+}
 
 .twin-nav {
   display: flex;
@@ -306,6 +364,9 @@ onBeforeUnmount(() => {
 }
 .nav-btn:disabled { opacity: var(--state-disabled-opacity); cursor: not-allowed; }
 
+.twin-device-call { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-3); }
+.twin-device-call__input { flex: 1 1 180px; min-height: 34px; padding: 0 var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-elevated); color: var(--text); }
+.twin-device-call__note { color: var(--text-muted); font-size: var(--fs-xs); }
 .twin-body {
   display: grid;
   grid-template-columns: 1fr 280px;

@@ -9,7 +9,7 @@
 .deliv-overlay {
   position: fixed;
   inset: 0;
-  z-index: 280;
+  z-index: var(--layer-drawer);
   display: flex;
   justify-content: flex-end;
   background: var(--scrim);
@@ -153,7 +153,7 @@
     var(--bg-surface) 70%
   );
   background-size: 220% 100%;
-  animation: delivSkeleton 1.4s ease-in-out infinite;
+  animation: delivSkeleton var(--dur-ambient-1400) ease-in-out infinite;
 }
 
 @keyframes delivSkeleton {
@@ -186,7 +186,7 @@
 .deliv-preview {
   position: fixed;
   inset: 0;
-  z-index: 310;
+  z-index: var(--layer-modal);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -367,7 +367,7 @@
     var(--bg-hover) 70%
   );
   background-size: 220% 100%;
-  animation: delivSkeleton 1.4s ease-in-out infinite;
+  animation: delivSkeleton var(--dur-ambient-1400) ease-in-out infinite;
 }
 
 .deliv-preview__file {
@@ -413,7 +413,7 @@
   border-top: 1px solid var(--border);
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   .deliv-drawer {
     width: 100vw;
   }

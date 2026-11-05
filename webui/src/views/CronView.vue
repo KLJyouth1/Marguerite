@@ -621,7 +621,7 @@ async function deleteJob(job: CronJob) {
   justify-content: center;
   padding: 28px;
   position: fixed;
-  z-index: 1104; /* Layer: modal-dialog */
+  z-index: var(--layer-modal); /* Layer: modal-dialog */
 }
 
 .automation-overview-modal__panel {
@@ -656,7 +656,7 @@ async function deleteJob(job: CronJob) {
 }
 
 .automation-template-modal__head h2 {
-  font-size: 1.125rem;
+  font-size: var(--fs-lg);
   margin: 0;
 }
 
@@ -736,7 +736,7 @@ async function deleteJob(job: CronJob) {
 
 .stat-total {
   color: var(--text-muted);
-  font-size: 0.875rem;
+  font-size: var(--fs-sm);
   font-weight: 500;
 }
 
@@ -747,7 +747,7 @@ async function deleteJob(job: CronJob) {
   border-radius: 0;
   display: inline-flex;
   font-family: var(--font-mono);
-  font-size: 1.25rem;
+  font-size: var(--fs-lg);
   font-weight: 700;
   padding: 0;
 }
@@ -837,13 +837,13 @@ async function deleteJob(job: CronJob) {
 }
 
 .cron-summary .control-stat__value {
-  font-size: 1.8rem;
+  font-size: var(--fs-xl);
   letter-spacing: -0.035em;
 }
 
 .cron-summary .control-stat__value--mono {
   font-family: var(--font-display);
-  font-size: 1.8rem;
+  font-size: var(--fs-xl);
 }
 
 .cron-summary .control-stat__hint {
@@ -857,23 +857,23 @@ async function deleteJob(job: CronJob) {
 }
 .automation-overview-modal__panel .automation-template-modal__head h2 {
   font-family: inherit;
-  font-size: 18px;
+  font-size: var(--fs-lg);
   font-weight: 700;
   line-height: 26px;
 }
 .automation-overview-modal__panel .automation-template-modal__head p {
   font-family: inherit;
-  font-size: 13px;
+  font-size: var(--fs-xs);
   line-height: 20px;
 }
 .automation-overview-modal__panel .automation-templates__eyebrow {
   font-family: inherit;
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   line-height: 16px;
 }
 .automation-overview-modal__panel .cron-summary .control-stat__label {
   font-family: inherit;
-  font-size: 13px;
+  font-size: var(--fs-xs);
   font-weight: 500;
   line-height: 20px;
   margin-bottom: 6px;
@@ -884,19 +884,19 @@ async function deleteJob(job: CronJob) {
 .automation-overview-modal__panel .cron-summary .control-stat__value,
 .automation-overview-modal__panel .cron-summary .control-stat__value--mono {
   font-family: inherit;
-  font-size: 24px;
+  font-size: var(--fs-xl);
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 32px;
 }
 .automation-overview-modal__panel .cron-summary .stat-total {
   font-family: inherit;
-  font-size: 13px;
+  font-size: var(--fs-xs);
   line-height: 20px;
 }
 .automation-overview-modal__panel .cron-summary .control-stat__hint {
   font-family: inherit;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   line-height: 18px;
   margin-top: 4px;
 }
@@ -974,7 +974,7 @@ async function deleteJob(job: CronJob) {
 
 .automation-section-head h2 {
   color: var(--text);
-  font-size: 1rem;
+  font-size: var(--fs-md);
   font-weight: 700;
   letter-spacing: -0.015em;
   margin: 0;
@@ -1009,7 +1009,7 @@ async function deleteJob(job: CronJob) {
 
 .automation-templates__eyebrow {
   color: var(--accent);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 750;
   letter-spacing: 0.14em;
   margin-bottom: 7px;
@@ -1017,7 +1017,7 @@ async function deleteJob(job: CronJob) {
 
 .automation-templates__title {
   color: var(--text);
-  font-size: 1.125rem;
+  font-size: var(--fs-lg);
   font-weight: 700;
   letter-spacing: -0.02em;
   margin: 0;
@@ -1112,7 +1112,7 @@ async function deleteJob(job: CronJob) {
 
 .automation-template__meta {
   color: var(--template-tone);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   letter-spacing: 0.04em;
   margin-bottom: 5px;
@@ -1128,7 +1128,7 @@ async function deleteJob(job: CronJob) {
 .automation-template__description {
   color: var(--text-muted);
   display: -webkit-box;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   line-height: 1.55;
   margin-top: 5px;
   overflow: hidden;
@@ -1141,7 +1141,7 @@ async function deleteJob(job: CronJob) {
   color: var(--text-dim);
   display: inline-flex;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   gap: 5px;
   margin-top: auto;
   padding-top: 10px;
@@ -1195,7 +1195,7 @@ async function deleteJob(job: CronJob) {
   align-items: center;
   color: var(--text-muted);
   display: inline-flex;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   gap: 6px;
 }
 
@@ -1238,7 +1238,7 @@ async function deleteJob(job: CronJob) {
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-md);
   display: none;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   left: 50%;
   padding: 6px 10px;
   position: absolute;
@@ -1254,7 +1254,7 @@ async function deleteJob(job: CronJob) {
 
 .cron-horizon__marker-tip strong {
   display: block;
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 
 .cron-horizon__marker-tip em {
@@ -1286,7 +1286,7 @@ async function deleteJob(job: CronJob) {
 .cron-horizon__tick-label {
   color: var(--text-dim);
   display: block;
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   margin-top: 2px;
   text-align: center;
 }
@@ -1312,7 +1312,7 @@ async function deleteJob(job: CronJob) {
   align-items: center;
   color: var(--text-muted);
   display: inline-flex;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   gap: 6px;
   min-width: 0;
   overflow: hidden;
@@ -1324,7 +1324,7 @@ async function deleteJob(job: CronJob) {
   color: var(--accent);
   flex: 0 0 auto;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   font-weight: 650;
 }
 
@@ -1364,7 +1364,7 @@ async function deleteJob(job: CronJob) {
 }
 
 .cron-card.is-imminent {
-  animation: cron-pulse 2s infinite;
+  animation: cron-pulse var(--dur-ambient-2000) infinite;
 }
 
 @keyframes cron-pulse {
@@ -1411,7 +1411,7 @@ async function deleteJob(job: CronJob) {
 
 .cron-pill {
   border-radius: var(--radius-sm);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   letter-spacing: 0.04em;
   margin-left: auto;
@@ -1443,7 +1443,7 @@ async function deleteJob(job: CronJob) {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   padding: 2px 8px;
 }
 
@@ -1473,7 +1473,7 @@ async function deleteJob(job: CronJob) {
 
 .cron-card__meta dt {
   color: var(--text-dim);
-  font-size: 13px;
+  font-size: var(--fs-xs);
   font-weight: 650;
   line-height: 1.25;
 }
@@ -1494,7 +1494,7 @@ async function deleteJob(job: CronJob) {
 
 .cron-card__abs {
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
 }
 
 .cron-card__message {
@@ -1524,7 +1524,7 @@ async function deleteJob(job: CronJob) {
   display: inline-flex;
   gap: 4px;
   padding: 4px 8px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 
 .cron-iconbtn:hover {
@@ -1575,7 +1575,7 @@ async function deleteJob(job: CronJob) {
 
 .cron-table th {
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -1640,7 +1640,7 @@ async function deleteJob(job: CronJob) {
   background: color-mix(in srgb, var(--bg-elevated) 62%, transparent);
   border-bottom-color: color-mix(in srgb, var(--border) 78%, transparent);
   color: var(--text-dim);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   letter-spacing: 0.08em;
 }
 
@@ -1698,7 +1698,7 @@ async function deleteJob(job: CronJob) {
   align-items: center;
   color: var(--text-muted);
   display: inline-flex;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   gap: 7px;
   white-space: nowrap;
 }
@@ -1718,7 +1718,7 @@ async function deleteJob(job: CronJob) {
 .cron-table__time {
   color: var(--text-muted);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   white-space: nowrap;
 }
 
@@ -1748,7 +1748,7 @@ async function deleteJob(job: CronJob) {
 /* Status */
 .status {
   border-radius: var(--radius-sm);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   padding: 2px 8px;
   text-transform: uppercase;
@@ -1859,12 +1859,12 @@ async function deleteJob(job: CronJob) {
 }
 
 .cron-empty__ring {
-  animation: cron-spin 60s linear infinite;
+  animation: cron-spin var(--dur-ambient-60000) linear infinite;
   transform-origin: center;
 }
 
 .cron-empty__hand {
-  animation: cron-spin 12s linear infinite;
+  animation: cron-spin var(--dur-ambient-12000) linear infinite;
   transform-origin: 60px 60px;
 }
 
@@ -1899,7 +1899,7 @@ async function deleteJob(job: CronJob) {
 
 .cron-empty__hints-label {
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -1928,7 +1928,7 @@ async function deleteJob(job: CronJob) {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   padding: 2px 8px;
   white-space: nowrap;
 }
@@ -1946,7 +1946,7 @@ async function deleteJob(job: CronJob) {
   justify-content: center;
   padding: 24px;
   position: fixed;
-  z-index: 1000; /* Layer: view-drawer */
+  z-index: var(--layer-drawer); /* Layer: view-drawer */
 }
 
 .cron-panel__scrim {
@@ -1996,7 +1996,7 @@ async function deleteJob(job: CronJob) {
 .cron-panel__eyebrow {
   color: var(--text-dim);
   display: block;
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -2089,7 +2089,7 @@ async function deleteJob(job: CronJob) {
 
 .cron-field__hint {
   color: var(--text-dim);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   line-height: 1.5;
 }
 
@@ -2117,7 +2117,7 @@ async function deleteJob(job: CronJob) {
 
 .cron-explain__hint {
   color: var(--text-dim);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   margin-top: 4px;
 }
 
@@ -2136,13 +2136,13 @@ async function deleteJob(job: CronJob) {
 
 .cron-explain__num {
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   min-width: 18px;
 }
 
 .cron-explain__abs {
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
 }
 
 /* Presets */
@@ -2156,7 +2156,7 @@ async function deleteJob(job: CronJob) {
 
 .cron-presets__label {
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
 }
 
 .cron-preset {
@@ -2165,7 +2165,7 @@ async function deleteJob(job: CronJob) {
   border-radius: var(--radius-sm);
   color: var(--text-muted);
   cursor: pointer;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   padding: 2px 8px;
 }
 
@@ -2215,55 +2215,13 @@ async function deleteJob(job: CronJob) {
 
 /* Spinner */
 .cron-spinner {
-  animation: cron-spin 1s linear infinite;
+  animation: cron-spin var(--dur-ambient-1000) linear infinite;
   border: 2px solid var(--border);
   border-radius: 50%;
   border-top-color: var(--accent);
   display: inline-block;
   height: 14px;
   width: 14px;
-}
-
-/* Modal */
-.modal-overlay {
-  align-items: center;
-  background: var(--scrim);
-  bottom: 0;
-  display: flex;
-  justify-content: center;
-  left: 0;
-  position: fixed;
-  right: 0;
-  top: 0;
-  z-index: 1105; /* Layer: modal-dialog */
-}
-
-.modal {
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  max-width: 420px;
-  padding: var(--sp-5);
-  width: 90%;
-}
-
-.modal__title {
-  font-size: var(--fs-md);
-  font-weight: 600;
-  margin: 0 0 var(--sp-3);
-}
-
-.modal__body {
-  color: var(--text-muted);
-  font-size: var(--fs-sm);
-  line-height: 1.5;
-  margin-bottom: var(--sp-4);
-}
-
-.modal__footer {
-  display: flex;
-  gap: var(--sp-3);
-  justify-content: flex-end;
 }
 
 @media (max-width: 640px) {
@@ -2304,7 +2262,7 @@ async function deleteJob(job: CronJob) {
 }
 
 /* Responsive */
-@media (max-width: 980px) {
+@media (max-width: 1100px) {
   .automation-template-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -2318,7 +2276,7 @@ async function deleteJob(job: CronJob) {
   }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 767.98px) {
   .cron-toolbar {
     align-items: stretch;
   }
@@ -2472,13 +2430,13 @@ async function deleteJob(job: CronJob) {
 
 .control-segmented__btn {
   display: inline-flex;
-  font-size: 13px;
+  font-size: var(--fs-xs);
   justify-content: center;
 }
 
 .cron-table--tasks th {
   font-family: var(--font-sans);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   letter-spacing: 0.02em;
   line-height: 1.4;
@@ -2491,7 +2449,7 @@ async function deleteJob(job: CronJob) {
 .cron-table__time,
 .cron-table__next {
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: var(--fs-xs);
   line-height: 20px;
 }
 
@@ -2505,7 +2463,7 @@ async function deleteJob(job: CronJob) {
 
 .cron-card__name {
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: var(--fs-xs);
   font-weight: 650;
   line-height: 20px;
 }
@@ -2513,7 +2471,7 @@ async function deleteJob(job: CronJob) {
 .cron-card__schedule-text,
 .cron-card__next {
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: var(--fs-xs);
   font-weight: 400;
   line-height: 20px;
 }
@@ -2531,7 +2489,7 @@ async function deleteJob(job: CronJob) {
 .control-segmented,
 .control-segmented__btn {
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: var(--fs-xs);
   line-height: 20px;
 }
 .cron-bulkbar .btn,

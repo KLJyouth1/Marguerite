@@ -255,7 +255,7 @@
 ### 2.5 凭据加密存储设计
 
 ```
-$1marguerite/
+~/.marguerite/
   vault.enc                    ← AES-256-GCM 加密的凭据保险库
     master_key_hash            ← PBKDF2(用户口令, salt, 600_000 iters)
     encrypted_data             ← AES-256-GCM(plaintext, nonce, aad)

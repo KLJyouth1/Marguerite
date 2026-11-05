@@ -366,7 +366,7 @@ function add(): void {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 
@@ -380,7 +380,7 @@ function add(): void {
   border-radius: 999px;
   background: color-mix(in srgb, var(--card) 80%, transparent);
   color: var(--text);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   padding: 3px 9px;
   cursor: pointer;
 }
@@ -435,7 +435,7 @@ function add(): void {
 }
 
 .rail__ord {
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   color: var(--text-dim);
   font-variant-numeric: tabular-nums;
@@ -458,7 +458,7 @@ function add(): void {
   width: 20px;
   height: 20px;
   line-height: 1;
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 
 .rail__op:hover:not(:disabled) {
@@ -486,7 +486,7 @@ function add(): void {
   background: transparent;
   color: var(--text-dim);
   cursor: pointer;
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   padding: 2px 6px;
 }
 
@@ -504,7 +504,7 @@ function add(): void {
   border-radius: var(--radius-xs);
   background: transparent;
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
 }
 
@@ -515,7 +515,7 @@ function add(): void {
 }
 
 .rail__fieldLabel {
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 
@@ -539,7 +539,7 @@ function add(): void {
   background: transparent;
   color: var(--text);
   cursor: pointer;
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   padding: 5px 7px;
   text-align: left;
 }
@@ -558,7 +558,7 @@ function add(): void {
 .rail__castCount {
   margin-left: auto;
   font-variant-numeric: tabular-nums;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 
@@ -566,7 +566,7 @@ function add(): void {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 
@@ -575,14 +575,14 @@ function add(): void {
   border-radius: var(--radius-xs);
   background: transparent;
   color: var(--text);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   padding: 4px 6px;
 }
 
 .rail__errors {
   margin: 0;
   padding-left: 14px;
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   color: var(--danger);
 }
 
@@ -596,7 +596,7 @@ function add(): void {
 
 .rail__link em {
   font-style: normal;
-  font-size: 9.5px;
+  font-size: var(--fs-2xs);
   letter-spacing: 0.02em;
 }
 
@@ -617,7 +617,7 @@ function add(): void {
   background: transparent;
   color: var(--text);
   cursor: pointer;
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   padding: 4px 10px;
 }
 
@@ -628,13 +628,13 @@ function add(): void {
 
 .rail__shapeText {
   margin-left: auto;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
   font-variant-numeric: tabular-nums;
 }
 
 .rail__empty {
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 </style>

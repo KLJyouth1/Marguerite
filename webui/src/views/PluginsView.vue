@@ -289,15 +289,52 @@
       </div>
       <div v-if="marketError" class="market__note market__note--err">{{ marketError }}</div>
 
-      <!-- 远程插件源（DSH 开源生态）：① 清单直链安装 ② 远程索引检索。
-           本地清单只能装"已经躺在磁盘上"的插件；这两条把生态里的仓库直接接进来。 -->
+      <section v-if="privateMarketVisible" class="market__private" data-testid="private-asset-market">
+        <div class="market__head">
+          <div>
+            <div class="market__sub">{{ t('plugins.market.privateTitle') }}</div>
+            <p class="market__note">{{ t('plugins.market.privateDesc') }}</p>
+          </div>
+          <button class="btn btn--sm btn--ghost" :disabled="privateMarketBusy" @click="loadPrivateMarket">
+            {{ t('plugins.refresh') }}
+          </button>
+        </div>
+        <div v-if="privateMarketError" class="market__note market__note--err" data-testid="private-asset-error">
+          {{ privateMarketError }}
+        </div>
+        <div v-for="asset in privateAssets" :key="asset.id" class="market__row">
+          <code>{{ asset.name }}</code>
+          <span class="market__kind">{{ asset.visibility }}</span>
+          <span class="market__desc">{{ asset.description || asset.id }}</span>
+          <button class="btn btn--sm btn--primary" :disabled="privateMarketBusy" @click="downloadPrivate(asset)">
+            {{ t('plugins.market.privateDownload') }}
+          </button>
+        </div>
+        <div v-if="!privateMarketBusy && !privateMarketError && !privateAssets.length" class="market__note">
+          {{ t('plugins.market.privateEmpty') }}
+        </div>
+      </section>
+
+      <!-- 本地市场检索 / 分面 / 升级：三条 RPC 此前只有后端与测试。 -->
+      <div class="market__remote">
+        <input v-model="marketQuery" class="plugins-search-input" type="text" placeholder="q (name/description)" aria-label="market.search" @keydown.enter="searchLocalMarket" >
+        <button class="btn btn--sm btn--ghost" :disabled="busy" @click="searchLocalMarket">market.search</button>
+        <button class="btn btn--sm btn--ghost" :disabled="busy" @click="loadMarketCategories">market.categories</button>
+        <input v-model="upgradeName" class="plugins-search-input" type="text" placeholder="upgrade name" aria-label="market.upgrade name" >
+        <input v-model="upgradePath" class="plugins-search-input" type="text" placeholder="new manifest path" aria-label="market.upgrade path" >
+        <button class="btn btn--sm btn--ghost" :disabled="busy || !upgradeName.trim() || !upgradePath.trim()" @click="upgradeMarket">market.upgrade</button>
+      </div>
+      <div v-if="marketFacets" class="market__note" data-testid="market-facets">{{ marketFacets }}</div>
+
+      <!-- 远程插件源（DSH 开源生态）：① 按索引登记地址安装 ② 远程索引检索。
+           安装源必须先在已登记索引里出现并带 sha256；任意 URL 直拉会被后端拒绝。 -->
       <div class="market__remote">
         <div class="plugins-search">
           <input
             v-model="remoteUrl"
             type="url"
-            placeholder="清单直链（https://…/xxx.plugin.json）"
-            aria-label="远程插件清单直链"
+            placeholder="索引中登记的工件地址（http(s)://…）"
+            aria-label="远程插件工件地址"
             data-testid="plugin-remote-url"
             @keydown.enter="installFromUrl"
           >
@@ -317,7 +354,7 @@
           <span class="market__desc">{{ r.description }}</span>
           <button
             class="btn btn--sm btn--primary"
-            :disabled="busy || !r.manifest_url"
+            :disabled="busy || !remoteArtifactUrl(r)"
             @click="installRemote(r)"
           >安装</button>
         </div>
@@ -514,7 +551,7 @@
     </Teleport>
 
     <Teleport to="body">
-      <!-- 新建 / 编辑清单：JSON 直填或远程清单直链；复用 market.import / market.install_url -->
+      <!-- 新建 / 编辑清单：JSON 直填或按索引登记地址安装；复用 market.import / market.install_url -->
       <div v-if="editorOpen" class="manage-dialog-scrim" @click.self="closeEditor">
         <section class="manage-dialog" role="dialog" aria-modal="true" aria-labelledby="plugin-editor-title">
           <header class="manage-dialog__head">
@@ -561,9 +598,16 @@ import EmptyState from '@/components/EmptyState.vue'
 import { useRpcStore } from '@/stores/rpc'
 import { useConfirm } from '@/composables/useConfirm'
 import { openViewPanel } from '@/components/workbench/AppWorkbench.vue'
+import { usePlatform } from '@/platform'
+import {
+  downloadPrivateAsset,
+  readPrivateAssets,
+  type LicenseMarketAsset,
+} from '@/services/licenseMarket'
 
 const { t } = useI18n()
 const rpc = useRpcStore()
+const platform = usePlatform()
 
 interface Plugin { name: string; description: string; group: string; tier: string; maturity: string; }
 
@@ -804,9 +848,13 @@ async function refreshDetail() {
   try {
     if (rpc.supportsMethod('plugins.detail')) {
       detail.value = await rpc.call<PluginDetail>('plugins.detail', { name })
+      detailError.value = ''
     }
-  } catch {
-    // 详情刷新失败不覆盖已有内容；下一次打开会重新拉取。
+  } catch (e) {
+    // 刷新失败不覆盖已有详情，但必须告诉用户“这次刷新没成功”。
+    detailError.value = t('plugins.manage.detailFailed', {
+      error: e instanceof Error ? e.message : String(e),
+    })
   }
 }
 
@@ -1119,6 +1167,45 @@ function verdictLabel(v: string): string {
   return v
 }
 
+/* ── 本地市场检索 / 分面 / 升级 ─────────────────────────────── */
+const marketQuery = ref('')
+const marketFacets = ref('')
+const upgradeName = ref('')
+const upgradePath = ref('')
+
+async function searchLocalMarket() {
+  marketError.value = ''
+  try {
+    await rpc.waitForConnection()
+    const r = await rpc.call<{ items: MarketItem[]; total: number }>('market.search', { q: marketQuery.value.trim() })
+    marketItems.value = r.items ?? []
+    marketError.value = `market.search: ${r.total ?? marketItems.value.length} 项`
+  } catch (e) { marketError.value = e instanceof Error ? e.message : String(e) }
+}
+
+async function loadMarketCategories() {
+  marketError.value = ''
+  try {
+    await rpc.waitForConnection()
+    const r = await rpc.call<Record<string, unknown>>('market.categories', {})
+    marketFacets.value = `market.categories: ${JSON.stringify(r).slice(0, 240)}`
+  } catch (e) { marketError.value = e instanceof Error ? e.message : String(e) }
+}
+
+async function upgradeMarket() {
+  marketError.value = ''
+  busy.value = true
+  try {
+    await rpc.waitForConnection()
+    const r = await rpc.call<{ success?: boolean; message?: string }>('market.upgrade', {
+      name: upgradeName.value.trim(),
+      path: upgradePath.value.trim(),
+    })
+    marketError.value = `market.upgrade: ${r.message ?? (r.success ? 'ok' : 'failed')}`
+  } catch (e) { marketError.value = e instanceof Error ? e.message : String(e) }
+  finally { busy.value = false }
+}
+
 async function refreshMarket() {
   marketError.value = ''
   try {
@@ -1206,9 +1293,14 @@ async function batchInstall() {
   const names = marketItems.value.filter(m => m.kind === 'plugin').map(m => m.name)
   if (!names.length) { busy.value = false; return }
   try {
-    const r = await rpc.call<{ ok: boolean; results: Array<{ name: string; success: boolean; message: string }>; total: number }>('market.install.batch', { names })
-    const okCount = (r.results ?? []).filter(x => x.success).length
-    batchResult.value = t('plugins.market.batchResult', { ok: okCount, total: r.results?.length ?? 0 })
+    const r = await rpc.call<{ ok: boolean; results: Array<{ name: string; success: boolean; code?: string; message: string }>; total: number }>('market.install.batch', { names })
+    const results = r.results ?? []
+    // 区分「本次真装上了」与「同名同版本已存在」：把 noop 计入"成功"会重演
+    // 「看着装了其实没装」的假象，故按后端 code 分开计数。
+    const installed = results.filter(x => x.code === 'INSTALLED').length
+    const already = results.filter(x => x.code === 'ALREADY_INSTALLED').length
+    const failed = results.length - installed - already
+    batchResult.value = t('plugins.market.batchResult', { installed, already, failed })
   } catch (e) { batchResult.value = e instanceof Error ? e.message : String(e) } finally { busy.value = false }
 }
 
@@ -1218,12 +1310,18 @@ interface RemoteItem {
   version?: string
   description?: string
   manifest_url?: string
+  artifact?: { url?: string; sha256?: string; format?: string; size?: number }
 }
 const remoteUrl = ref('')
 const remoteStatus = ref('')
 const remoteItems = ref<RemoteItem[]>([])
 
-/// 清单直链安装：后端会下载 → 校验 → 原子落盘，并把"重启生效"如实回传。
+/// 索引条目的工件地址：新形状 `artifact.url`，兼容旧形状 `manifest_url`。
+function remoteArtifactUrl(item: RemoteItem): string {
+  return (item.artifact?.url || item.manifest_url || '').trim()
+}
+
+/// 按索引登记地址安装：后端从已登记索引解析 → 下载 → 强制 sha256 → 落盘 → 注册 → 启用。
 async function installFromUrl() {
   const url = remoteUrl.value.trim()
   if (!url || busy.value) return
@@ -1267,9 +1365,83 @@ async function searchRemote() {
 }
 
 async function installRemote(item: RemoteItem) {
-  if (!item.manifest_url) return
-  remoteUrl.value = item.manifest_url
+  const url = remoteArtifactUrl(item)
+  if (!url) return
+  remoteUrl.value = url
   await installFromUrl()
+}
+
+// ── 服务端私有资产：与公开 market.* 并列，但授权判断先于任何资产请求。 ──
+const privateMarketVisible = ref(false)
+const privateMarketBusy = ref(false)
+const privateMarketError = ref('')
+const privateAssets = ref<LicenseMarketAsset[]>([])
+
+function privateMarketErrorText(cause: unknown): string {
+  let code = 'ASSET_REQUEST_FAILED'
+  let message = t('plugins.market.privateRequestFailed')
+  if (cause && typeof cause === 'object') {
+    const raw = cause as { code?: unknown; message?: unknown }
+    if (typeof raw.code === 'string' && raw.code.trim()) code = raw.code
+    if (typeof raw.message === 'string' && raw.message.trim()) message = raw.message
+  } else if (typeof cause === 'string' && cause.trim()) {
+    message = cause
+  }
+  return `${code}: ${message}`
+}
+
+async function loadPrivateMarket() {
+  privateMarketError.value = ''
+  if (!platform.license.assetsList) {
+    privateMarketVisible.value = false
+    privateAssets.value = []
+    return
+  }
+  privateMarketBusy.value = true
+  try {
+    const status = await platform.license.getStatus()
+    privateMarketVisible.value = status.buildChannel === 'public'
+    if (!privateMarketVisible.value) {
+      privateAssets.value = []
+      return
+    }
+    privateAssets.value = await readPrivateAssets()
+  } catch (cause) {
+    privateAssets.value = []
+    privateMarketError.value = privateMarketErrorText(cause)
+  } finally {
+    privateMarketBusy.value = false
+  }
+}
+
+function savePrivateDownload(asset: LicenseMarketAsset, contentBase64: string) {
+  const normalized = contentBase64.replace(/-/g, '+').replace(/_/g, '/')
+  const padded = normalized + '='.repeat((4 - normalized.length % 4) % 4)
+  const decoded = atob(padded)
+  const bytes = new Uint8Array(decoded.length)
+  for (let index = 0; index < decoded.length; index += 1) bytes[index] = decoded.charCodeAt(index)
+  const url = URL.createObjectURL(new Blob([bytes.buffer as ArrayBuffer], { type: 'application/zip' }))
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = asset.filename || `${asset.id}.zip`
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+  URL.revokeObjectURL(url)
+}
+
+async function downloadPrivate(asset: LicenseMarketAsset) {
+  if (privateMarketBusy.value) return
+  privateMarketBusy.value = true
+  privateMarketError.value = ''
+  try {
+    const result = await downloadPrivateAsset(asset)
+    savePrivateDownload(asset, result.contentBase64)
+  } catch (cause) {
+    privateMarketError.value = privateMarketErrorText(cause)
+  } finally {
+    privateMarketBusy.value = false
+  }
 }
 
 // 统一加载：进入页面即拉取 list / status / coverage / sources / market / harness，
@@ -1282,6 +1454,7 @@ async function loadAll() {
     refreshMarket(),
     refreshHarness(),
     refreshSources(),
+    loadPrivateMarket(),
   ])
 }
 onMounted(loadAll)
@@ -1313,7 +1486,7 @@ watch(
   border-bottom: 2px solid transparent;
   background: transparent;
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   cursor: pointer;
   font-family: inherit;
@@ -1325,158 +1498,161 @@ watch(
 .market__remote { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }
 .market__remote .plugins-search { flex: 1 1 280px; }
 .market__remote .plugins-search input { width: 100%; }
-.plugins-error { margin: 16px 0; padding: 10px 14px; background: color-mix(in srgb, var(--danger) 10%, var(--card)); border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent); border-radius: var(--radius-sm); color: var(--danger); font-size: 12px; }
+.plugins-error { margin: 16px 0; padding: 10px 14px; background: color-mix(in srgb, var(--danger) 10%, var(--card)); border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent); border-radius: var(--radius-sm); color: var(--danger); font-size: var(--fs-xs); }
 .plugins-search { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: var(--radius-sm); border: 1px solid var(--hairline); background: var(--bg); }
-.plugins-search input { border: none; background: transparent; color: var(--text); font-size: 12px; outline: none; width: 180px; }
+.plugins-search input { border: none; background: transparent; color: var(--text); font-size: var(--fs-xs); outline: none; width: 180px; }
 .plugins-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; margin-top: 20px; }
 .plugin-card { background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); padding: 12px 14px; }
 .plugin-card__header { display: flex; justify-content: space-between; align-items: center; }
-.plugin-card__name { font-family: var(--font-mono, monospace); font-size: 12px; font-weight: 600; }
-.plugin-card__maturity { font-size: 9px; font-weight: 700; padding: 2px 7px; border-radius: var(--radius-pill); }
+.plugin-card__name { font-family: var(--font-mono, monospace); font-size: var(--fs-xs); font-weight: 600; }
+.plugin-card__maturity { font-size: var(--fs-2xs); font-weight: 700; padding: 2px 7px; border-radius: var(--radius-pill); }
 .maturity--real { background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); }
 .maturity--partial { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
 .maturity--narrative { background: color-mix(in srgb, var(--text-dim) 12%, transparent); color: var(--text-dim); }
-.plugin-card__desc { font-size: 11px; color: var(--text-muted); margin: 6px 0; line-height: 1.5; }
-.plugin-card__meta { display: flex; gap: 8px; font-size: 10px; color: var(--text-dim); }
+.plugin-card__desc { font-size: var(--fs-2xs); color: var(--text-muted); margin: 6px 0; line-height: 1.5; }
+.plugin-card__meta { display: flex; gap: 8px; font-size: var(--fs-2xs); color: var(--text-dim); }
 .plugin-card__group { padding: 1px 6px; background: var(--bg-hover); border-radius: var(--radius-sm); }
 .skill-create { margin-top: 20px; background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); padding: 16px; }
-.skill-create__title { font-size: 14px; font-weight: 600; margin: 0 0 12px; }
+.skill-create__title { font-size: var(--fs-sm); font-weight: 600; margin: 0 0 12px; }
 .skill-create__form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.skill-field { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--text-dim); }
+.skill-field { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-2xs); color: var(--text-dim); }
 .skill-field--full { grid-column: 1 / -1; }
-.skill-input { padding: 7px 10px; border-radius: var(--radius-sm); border: 1px solid var(--hairline); background: var(--bg); color: var(--text); font-size: 12px; outline: none; }
+.skill-input { padding: 7px 10px; border-radius: var(--radius-sm); border: 1px solid var(--hairline); background: var(--bg); color: var(--text); font-size: var(--fs-xs); outline: none; }
 .skill-input:focus { border-color: var(--accent); }
-.skill-textarea { padding: 8px 10px; border-radius: var(--radius-sm); border: 1px solid var(--hairline); background: var(--bg); color: var(--text); font-size: 12px; outline: none; resize: vertical; font-family: var(--font-mono, monospace); }
+.skill-textarea { padding: 8px 10px; border-radius: var(--radius-sm); border: 1px solid var(--hairline); background: var(--bg); color: var(--text); font-size: var(--fs-xs); outline: none; resize: vertical; font-family: var(--font-mono, monospace); }
 .skill-textarea:focus { border-color: var(--accent); }
 .skill-create__actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
-.skill-create__result { grid-column: 1 / -1; font-size: 12px; padding: 8px 12px; border-radius: var(--radius-sm); }
+.skill-create__result { grid-column: 1 / -1; font-size: var(--fs-xs); padding: 8px 12px; border-radius: var(--radius-sm); }
 .skill-create__result:not(.is-error) { background: color-mix(in srgb, var(--ok) 10%, var(--card)); color: var(--ok); }
 .skill-create__result.is-error { background: color-mix(in srgb, var(--danger) 10%, var(--card)); color: var(--danger); }
 .market { margin-top: 18px; padding: 16px; background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); }
 .market__head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-.market__title { font-size: 14px; font-weight: 700; }
-.market__note { margin-top: 8px; font-size: 12px; color: var(--accent); word-break: break-all; }
+.market__title { font-size: var(--fs-sm); font-weight: 700; }
+.market__note { margin-top: 8px; font-size: var(--fs-xs); color: var(--accent); word-break: break-all; }
 .market__note--err { color: var(--danger); }
 .market__audit { margin-top: 12px; overflow: auto; }
-.market__table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.market__table { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); }
 .market__table th, .market__table td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--hairline); }
-.market__verdict { padding: 2px 8px; border-radius: 999px; font-size: 11px; }
+.market__verdict { padding: 2px 8px; border-radius: 999px; font-size: var(--fs-2xs); }
 .market__verdict[data-v="clean"] { color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, var(--card)); }
 .market__verdict[data-v="warn"] { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, var(--card)); }
 .market__verdict[data-v="broken"] { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, var(--card)); }
-.market__finding { display: inline-block; margin: 2px 6px 2px 0; padding: 2px 7px; border-radius: 999px; background: var(--bg-hover); border: 1px solid var(--hairline); font-size: 11px; }
+.market__finding { display: inline-block; margin: 2px 6px 2px 0; padding: 2px 7px; border-radius: 999px; background: var(--bg-hover); border: 1px solid var(--hairline); font-size: var(--fs-2xs); }
 .market__finding--ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
 .market__catalog { margin-top: 14px; }
-.market__sub { font-size: 11px; font-weight: 600; color: var(--text-dim); margin-bottom: 8px; }
+.market__private { border-bottom: 1px solid var(--hairline); margin-bottom: 14px; padding-bottom: 14px; }
+.market__private .market__head { align-items: flex-start; }
+.market__private .market__head .market__sub { margin-bottom: 0; }
+.market__sub { font-size: var(--fs-2xs); font-weight: 600; color: var(--text-dim); margin-bottom: 8px; }
 .market__row { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--hairline); }
-.market__row code { font-family: var(--font-mono); font-size: 12px; }
-.market__kind { font-size: 10px; padding: 2px 7px; border-radius: 999px; background: var(--bg-hover); color: var(--text-dim); }
-.market__mode { font-size: 10px; padding: 2px 7px; border-radius: 999px; background: var(--bg-hover); border: 1px solid var(--warn); color: var(--warn); white-space: nowrap; }
-.market__desc { flex: 1; min-width: 0; font-size: 11px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.market__row code { font-family: var(--font-mono); font-size: var(--fs-xs); }
+.market__kind { font-size: var(--fs-2xs); padding: 2px 7px; border-radius: 999px; background: var(--bg-hover); color: var(--text-dim); }
+.market__mode { font-size: var(--fs-2xs); padding: 2px 7px; border-radius: 999px; background: var(--bg-hover); border: 1px solid var(--warn); color: var(--warn); white-space: nowrap; }
+.market__desc { flex: 1; min-width: 0; font-size: var(--fs-2xs); color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .market__link { color: var(--accent); text-decoration: none; }
 .market__sources { margin-top: 14px; }
 .market__form { margin-top: 14px; border-top: 1px solid var(--hairline); padding-top: 10px; }
-.market__textarea { width: 100%; min-height: 72px; padding: 8px 10px; border-radius: var(--radius-sm); border: 1px solid var(--hairline); background: var(--bg); color: var(--text); font-size: 11px; resize: vertical; font-family: var(--font-mono, monospace); }
+.market__textarea { width: 100%; min-height: 72px; padding: 8px 10px; border-radius: var(--radius-sm); border: 1px solid var(--hairline); background: var(--bg); color: var(--text); font-size: var(--fs-2xs); resize: vertical; font-family: var(--font-mono, monospace); }
 .market__form-row { display: flex; gap: 10px; align-items: center; margin-top: 8px; }
-.market__ack { font-size: 11px; color: var(--text-dim); display: flex; gap: 5px; align-items: center; }
+.market__ack { font-size: var(--fs-2xs); color: var(--text-dim); display: flex; gap: 5px; align-items: center; }
 .market__tabs { display: flex; gap: 6px; margin-top: 14px; flex-wrap: wrap; }
-.market__tab { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--hairline); background: var(--bg); color: var(--text-dim); font-size: 12px; cursor: pointer; transition: all var(--dur-fast) var(--ease-standard); }
+.market__tab { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--hairline); background: var(--bg); color: var(--text-dim); font-size: var(--fs-xs); cursor: pointer; transition: all var(--dur-fast) var(--ease-standard); }
 .market__tab:hover { color: var(--text); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
 .market__tab.is-active { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--card)); }
-.market__tab-count { font-size: 10px; padding: 1px 6px; border-radius: 999px; background: var(--bg-hover); color: var(--text-dim); }
+.market__tab-count { font-size: var(--fs-2xs); padding: 1px 6px; border-radius: 999px; background: var(--bg-hover); color: var(--text-dim); }
 .market__harness { margin-top: 16px; border-top: 1px dashed var(--hairline); padding-top: 14px; }
 .market__harness-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
 .harness-card { background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
 .harness-card--aligned { border-color: color-mix(in srgb, var(--accent) 40%, transparent); background: color-mix(in srgb, var(--accent) 6%, var(--card)); }
 .harness-card__head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.harness-card__name { font-family: var(--font-mono, monospace); font-size: 12px; font-weight: 600; }
-.harness-card__eco { font-size: 9px; font-weight: 700; padding: 2px 7px; border-radius: var(--radius-pill); white-space: nowrap; }
+.harness-card__name { font-family: var(--font-mono, monospace); font-size: var(--fs-xs); font-weight: 600; }
+.harness-card__eco { font-size: var(--fs-2xs); font-weight: 700; padding: 2px 7px; border-radius: var(--radius-pill); white-space: nowrap; }
 .eco--harness { background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); }
 .eco--computer_use { background: color-mix(in srgb, var(--text-dim) 18%, transparent); color: var(--text-dim); }
-.harness-card__desc { font-size: 11px; color: var(--text-muted); margin: 0; line-height: 1.5; }
+.harness-card__desc { font-size: var(--fs-2xs); color: var(--text-muted); margin: 0; line-height: 1.5; }
 .harness-card__tags { display: flex; flex-wrap: wrap; gap: 4px; }
-.harness-card__tag { font-size: 10px; padding: 1px 6px; border-radius: var(--radius-sm); background: var(--bg-hover); border: 1px solid var(--hairline); color: var(--text-dim); font-family: var(--font-mono, monospace); }
+.harness-card__tag { font-size: var(--fs-2xs); padding: 1px 6px; border-radius: var(--radius-sm); background: var(--bg-hover); border: 1px solid var(--hairline); color: var(--text-dim); font-family: var(--font-mono, monospace); }
 .harness-card__distill { display: flex; flex-direction: column; gap: 3px; padding: 6px 8px; background: var(--bg); border-radius: var(--radius-sm); border: 1px solid var(--hairline); }
-.harness-card__distill-label { font-size: 9px; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: .04em; }
-.harness-card__distill code { font-family: var(--font-mono, monospace); font-size: 10px; color: var(--text-muted); word-break: break-all; }
-.harness-card__aligned { font-size: 10px; font-weight: 600; color: var(--accent); padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 12%, transparent); align-self: flex-start; }
+.harness-card__distill-label { font-size: var(--fs-2xs); font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: .04em; }
+.harness-card__distill code { font-family: var(--font-mono, monospace); font-size: var(--fs-2xs); color: var(--text-muted); word-break: break-all; }
+.harness-card__aligned { font-size: var(--fs-2xs); font-weight: 600; color: var(--accent); padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 12%, transparent); align-self: flex-start; }
 /* ── 插件管理（独立页）────────────────────────────────────────────── */
 .manage { margin-top: 16px; }
 .manage__head-actions { align-items: center; display: flex; gap: 8px; }
 .manage__stats { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.manage__stat { align-items: baseline; background: var(--bg-elevated); border: 1px solid var(--hairline); border-radius: var(--radius-pill); color: var(--text-muted); display: inline-flex; font-size: 11px; gap: 6px; padding: 4px 11px; }
-.manage__stat b { color: var(--text); font-family: var(--font-mono); font-size: 13px; }
+.manage__stat { align-items: baseline; background: var(--bg-elevated); border: 1px solid var(--hairline); border-radius: var(--radius-pill); color: var(--text-muted); display: inline-flex; font-size: var(--fs-2xs); gap: 6px; padding: 4px 11px; }
+.manage__stat b { color: var(--text); font-family: var(--font-mono); font-size: var(--fs-xs); }
 .manage__stat--ok b { color: var(--ok); }
 .manage__stat--warn b { color: var(--warn); }
 .manage__toolbar { align-items: center; display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
 .manage__search { flex: 1 1 260px; }
 .manage__search input { width: 100%; }
 .manage__chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.manage__chip { background: var(--bg); border: 1px solid var(--hairline); border-radius: var(--radius-pill); color: var(--text-dim); cursor: pointer; font: inherit; font-size: 12px; padding: 5px 12px; transition: border-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard); }
+.manage__chip { background: var(--bg); border: 1px solid var(--hairline); border-radius: var(--radius-pill); color: var(--text-dim); cursor: pointer; font: inherit; font-size: var(--fs-xs); padding: 5px 12px; transition: border-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard); }
 .manage__chip:hover { color: var(--text); }
 .manage__chip.is-active { background: color-mix(in srgb, var(--accent) 12%, var(--card)); border-color: var(--accent); color: var(--accent); }
 .manage__table { margin-top: 10px; }
 .manage__table td { vertical-align: top; }
 .manage__row--off { background: color-mix(in srgb, var(--warn) 6%, transparent); }
-.manage__name { font-family: var(--font-mono); font-size: 12px; }
-.manage__desc { color: var(--text-muted); font-size: 11px; line-height: 1.5; margin: 3px 0 5px; max-width: 460px; }
-.manage__adapt { border: 1px solid var(--hairline); border-radius: var(--radius-pill); font-size: 10px; padding: 2px 8px; white-space: nowrap; }
+.manage__name { font-family: var(--font-mono); font-size: var(--fs-xs); }
+.manage__desc { color: var(--text-muted); font-size: var(--fs-2xs); line-height: 1.5; margin: 3px 0 5px; max-width: 460px; }
+.manage__adapt { border: 1px solid var(--hairline); border-radius: var(--radius-pill); font-size: var(--fs-2xs); padding: 2px 8px; white-space: nowrap; }
 .manage__adapt--native { border-color: color-mix(in srgb, var(--ok) 45%, var(--border)); color: var(--ok); }
 .manage__adapt--partial { border-color: color-mix(in srgb, var(--warn) 45%, var(--border)); color: var(--warn); }
 .manage__adapt--declarative { border-color: color-mix(in srgb, var(--danger) 40%, var(--border)); color: var(--danger); }
 .manage__adapt--none { color: var(--text-dim); }
 .manage__actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .manage__danger { color: var(--danger); }
-.manage__kicker { color: var(--accent); font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.18em; margin: 0 0 4px; text-transform: uppercase; }
+.manage__kicker { color: var(--accent); font-family: var(--font-mono); font-size: var(--fs-2xs); letter-spacing: 0.18em; margin: 0 0 4px; text-transform: uppercase; }
 
 /* 详情抽屉 */
-.manage-drawer-scrim { align-items: stretch; background: var(--scrim); display: flex; inset: 0; justify-content: flex-end; position: fixed; z-index: 1100; }
+.manage-drawer-scrim { align-items: stretch; background: var(--scrim); display: flex; inset: 0; justify-content: flex-end; position: fixed; z-index: var(--layer-drawer); }
 .manage-drawer { background: var(--bg-surface); border-left: 1px solid var(--hairline); box-shadow: var(--elev-3); display: flex; flex-direction: column; max-width: 640px; width: min(94vw, 640px); }
 .manage-drawer__head { align-items: flex-start; border-bottom: 1px solid var(--hairline); display: flex; gap: 12px; justify-content: space-between; padding: 18px 20px; }
-.manage-drawer__head h2 { font-family: var(--font-mono); font-size: 16px; margin: 0; overflow-wrap: anywhere; }
-.manage-drawer__path { color: var(--text-dim); font-family: var(--font-mono); font-size: 10px; margin: 4px 0 0; overflow-wrap: anywhere; }
+.manage-drawer__head h2 { font-family: var(--font-mono); font-size: var(--fs-md); margin: 0; overflow-wrap: anywhere; }
+.manage-drawer__path { color: var(--text-dim); font-family: var(--font-mono); font-size: var(--fs-2xs); margin: 4px 0 0; overflow-wrap: anywhere; }
 .manage-iconbtn { background: transparent; border: 1px solid var(--hairline); border-radius: var(--radius-control); color: var(--text-muted); cursor: pointer; display: inline-flex; padding: 6px; }
 .manage-iconbtn:hover { color: var(--text); }
 .manage-drawer__body { display: flex; flex: 1; flex-direction: column; gap: 16px; overflow: auto; padding: 18px 20px; }
 .manage-drawer__actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .manage-drawer__section { border-top: 1px solid var(--hairline); display: flex; flex-direction: column; gap: 8px; padding-top: 14px; }
-.manage-drawer__section h3 { color: var(--text-dim); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; margin: 0; text-transform: uppercase; }
+.manage-drawer__section h3 { color: var(--text-dim); font-size: var(--fs-2xs); font-weight: 700; letter-spacing: 0.06em; margin: 0; text-transform: uppercase; }
 .manage-drawer__section-head { align-items: center; display: flex; justify-content: space-between; }
 .manage-adapt-card { background: var(--bg); border: 1px solid var(--hairline); border-radius: var(--radius-md); display: flex; flex-direction: column; gap: 10px; padding: 12px; }
 .manage-adapt-card--native { border-color: color-mix(in srgb, var(--ok) 35%, var(--hairline)); }
 .manage-adapt-card--partial { border-color: color-mix(in srgb, var(--warn) 35%, var(--hairline)); }
 .manage-adapt-card__head { align-items: flex-start; display: flex; flex-direction: column; gap: 6px; }
-.manage-adapt-card__note { color: var(--text-muted); font-size: 12px; line-height: 1.6; }
+.manage-adapt-card__note { color: var(--text-muted); font-size: var(--fs-xs); line-height: 1.6; }
 .manage-adapt-card__grid { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.manage-adapt-card__label { color: var(--text-dim); display: block; font-size: 10px; letter-spacing: 0.05em; margin-bottom: 5px; text-transform: uppercase; }
+.manage-adapt-card__label { color: var(--text-dim); display: block; font-size: var(--fs-2xs); letter-spacing: 0.05em; margin-bottom: 5px; text-transform: uppercase; }
 .manage-adapt-card__chips { display: flex; flex-wrap: wrap; gap: 5px; }
-.manage-chip { background: var(--bg-hover); border: 1px solid var(--hairline); border-radius: var(--radius-sm); color: var(--text-muted); font-family: var(--font-mono); font-size: 10px; padding: 2px 6px; }
+.manage-chip { background: var(--bg-hover); border: 1px solid var(--hairline); border-radius: var(--radius-sm); color: var(--text-muted); font-family: var(--font-mono); font-size: var(--fs-2xs); padding: 2px 6px; }
 .manage-chip--link { color: var(--accent); text-decoration: none; }
 .manage-chip--link:hover { border-color: var(--accent); }
 .manage-meta { display: grid; gap: 8px; margin: 0; }
 .manage-meta > div { display: grid; gap: 10px; grid-template-columns: 130px minmax(0, 1fr); }
-.manage-meta dt { color: var(--text-dim); font-size: 11px; text-transform: uppercase; }
-.manage-meta dd { color: var(--text); font-size: 12px; margin: 0; overflow-wrap: anywhere; }
+.manage-meta dt { color: var(--text-dim); font-size: var(--fs-2xs); text-transform: uppercase; }
+.manage-meta dd { color: var(--text); font-size: var(--fs-xs); margin: 0; overflow-wrap: anywhere; }
 .manage-diagnostics { display: flex; flex-direction: column; gap: 6px; list-style: none; margin: 0; padding: 0; }
-.manage-diagnostics li { align-items: baseline; display: flex; gap: 8px; font-size: 12px; }
-.manage-diagnostics code { color: var(--warn); font-family: var(--font-mono); font-size: 10px; white-space: nowrap; }
+.manage-diagnostics li { align-items: baseline; display: flex; gap: 8px; font-size: var(--fs-xs); }
+.manage-diagnostics code { color: var(--warn); font-family: var(--font-mono); font-size: var(--fs-2xs); white-space: nowrap; }
 .manage-diagnostics span { color: var(--text-muted); }
-.manage-manifest { background: var(--bg); border: 1px solid var(--hairline); border-radius: var(--radius-md); color: var(--text-muted); font-family: var(--font-mono); font-size: 11px; line-height: 1.6; margin: 0; max-height: 340px; overflow: auto; padding: 10px 12px; white-space: pre-wrap; word-break: break-word; }
+.manage-manifest { background: var(--bg); border: 1px solid var(--hairline); border-radius: var(--radius-md); color: var(--text-muted); font-family: var(--font-mono); font-size: var(--fs-2xs); line-height: 1.6; margin: 0; max-height: 340px; overflow: auto; padding: 10px 12px; white-space: pre-wrap; word-break: break-word; }
 
 /* 清单编辑器 */
-.manage-dialog-scrim { align-items: center; background: var(--scrim); display: flex; inset: 0; justify-content: center; padding: 24px; position: fixed; z-index: 1101; }
+.manage-dialog-scrim { align-items: center; background: var(--scrim); display: flex; inset: 0; justify-content: center; padding: 24px; position: fixed; z-index: var(--layer-modal); }
 .manage-dialog { background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--elev-3); display: flex; flex-direction: column; max-height: 88vh; max-width: 760px; width: 100%; }
 .manage-dialog__head { align-items: flex-start; border-bottom: 1px solid var(--hairline); display: flex; gap: 12px; justify-content: space-between; padding: 18px 20px; }
-.manage-dialog__head h2 { font-size: 16px; margin: 0; }
+.manage-dialog__head h2 { font-size: var(--fs-md); margin: 0; }
 .manage-dialog__body { display: flex; flex-direction: column; gap: 12px; overflow: auto; padding: 16px 20px; }
 .manage-dialog__foot { border-top: 1px solid var(--hairline); display: flex; gap: 8px; justify-content: flex-end; padding: 12px 20px; }
-.manage-field { display: flex; flex-direction: column; gap: 6px; font-size: 11px; color: var(--text-dim); }
-.manage-textarea, .manage-input { background: var(--bg); border: 1px solid var(--hairline); border-radius: var(--radius-sm); color: var(--text); font-family: var(--font-mono); font-size: 12px; outline: none; padding: 8px 10px; }
+.manage-field { display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-2xs); color: var(--text-dim); }
+.manage-textarea, .manage-input { background: var(--bg); border: 1px solid var(--hairline); border-radius: var(--radius-sm); color: var(--text); font-family: var(--font-mono); font-size: var(--fs-xs); outline: none; padding: 8px 10px; }
 .manage-textarea { resize: vertical; }
 .manage-textarea:focus, .manage-input:focus { border-color: var(--accent); }
 .manage-dialog__row { align-items: center; display: flex; gap: 8px; }
 .manage-dialog__row .manage-input { flex: 1; font-family: inherit; }
-@media (max-width: 760px) {
+@media (max-width: 767.98px) {
   .manage-adapt-card__grid { grid-template-columns: minmax(0, 1fr); }
   .manage-dialog-scrim { align-items: flex-end; padding: 0; }
   .manage-dialog { border-bottom-left-radius: 0; border-bottom-right-radius: 0; max-height: 92vh; }

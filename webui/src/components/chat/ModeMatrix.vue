@@ -160,12 +160,12 @@ async function pick(key: string) {
   font-weight: 500;
 }
 .mode-matrix__cell-desc {
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   color: var(--text-muted);
 }
 .mode-matrix__error {
   grid-column: 1 / -1;
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   line-height: 1.5;
   color: var(--danger);
   margin: 2px 0 0;

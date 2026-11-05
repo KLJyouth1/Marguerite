@@ -1,16 +1,19 @@
 //! 远程插件源：把插件市场从「只看本地清单」扩展到**可对接 DSH 开源生态**。
 //!
-//! # 背景（2026-10-23）
+//! # 背景（2026-10-23，2026-11-03 收口）
 //!
 //! 此前 `market.*` 只认 `plugin_manifest_dir()` 里的本地 `*.plugin.json`：
 //! `market.install` 甚至只做「解析一遍就回成功」，既不下载也不落盘。
-//! 用户要的是「能装到 dsh 生态里的插件」，所以补两条真实通路：
+//! 2026-11-03 的真实安装链路已落在 [`crate::gateway::market_install`]：
+//! **索引解析 → 下载 → 强制 sha256 → 落盘 → 注册 → 启用**。
+//!
+//! 本模块保留两条**发现/路由**臂：
 //!
 //! - `market.remote.search`：拉一个**插件索引 JSON**（可配置 URL），按键词过滤；
-//! - `market.install_url`：给一个**清单直链**（例如 GitHub raw 的
-//!   `xxx.plugin.json`），下载 → 校验 → 原子落盘到本地清单目录。
+//! - `market.install_url`：按索引里登记的工件地址安装（**不再接受任意 URL 直拉**），
+//!   实际下载/校验/落盘/注册由 `market_install` 执行。
 //!
-//! # 为什么用「索引 URL + 清单直链」而不是写死某个商店
+//! # 为什么用「索引 URL」而不是写死某个商店
 //!
 //! 生态里的插件分发方式并不统一（GitHub raw / npm / 自建 registry 都有）。
 //! 写死一个域名，等于把"能不能装"绑死在别人的部署上；而**索引 JSON 是任何
@@ -18,20 +21,22 @@
 //!
 //! ```json
 //! { "plugins": [ { "name": "dsh-modlens", "version": "0.2.0",
-//!                  "description": "…", "manifest_url": "https://…/dsh-modlens.plugin.json" } ] }
+//!                  "description": "…",
+//!                  "artifact": { "url": "https://…/dsh-modlens.tar",
+//!                                "sha256": "…", "format": "tar", "size": 1234 } } ] }
 //! ```
 //!
 //! 也接受 `{ "items": [...] }` 与裸数组两种形状（不同 registry 的常见写法）。
 //!
 //! # 安全边界
 //!
-//! - 出站走 [`SsrfGuard`]：拒绝回环 / 内网 / 云元数据地址（防止清单把用户引到内网）；
-//! - 响应体上限 512 KiB、超时 20s（清单是元数据，不该是大文件）；
-//! - 清单里的 `entry` 若为绝对路径或含 `..` → **拒绝安装**：远程清单不能指向
-//!   本机任意可执行文件（那是"装个清单就能执行任意程序"的洞）；
-//! - 落盘用 tmp+rename 原子替换，失败不会留下半份清单。
+//! - 出站走 [`SsrfGuard`]：拒绝回环 / 内网 / 云元数据地址（防止索引把用户引到内网）；
+//!   自建离线镜像需显式设置 `MARGUERITE_PLUGIN_ALLOW_LOCAL_SOURCE=1`；
+//! - 索引响应体上限 512 KiB、超时 20s（清单是元数据，不该是大文件）；
+//! - 工件体积/类型白名单、`entry` 不得绝对路径/含 `..`、不执行插件脚本 —— 见
+//!   [`crate::gateway::market_install`] 的模块文档。
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Duration;
 
 use serde_json::{json, Value};
@@ -62,7 +67,10 @@ async fn fetch_text(url: &str) -> Result<String, String> {
     if !resp.status().is_success() {
         return Err(format!("上游返回 HTTP {}", resp.status().as_u16()));
     }
-    let bytes = resp.bytes().await.map_err(|e| format!("读取响应失败: {e}"))?;
+    let bytes = resp
+        .bytes()
+        .await
+        .map_err(|e| format!("读取响应失败: {e}"))?;
     if bytes.len() > MAX_INDEX_BYTES {
         return Err(format!(
             "响应 {} 字节超过 {} 上限（清单/索引不该这么大）",
@@ -87,7 +95,7 @@ pub fn registry_url() -> String {
 }
 
 /// 从索引 JSON 里取出条目数组（容忍 `plugins` / `items` / 裸数组）。
-fn index_entries(v: &Value) -> Vec<Value> {
+pub(crate) fn index_entries(v: &Value) -> Vec<Value> {
     if let Some(arr) = v.as_array() {
         return arr.clone();
     }
@@ -99,13 +107,8 @@ fn index_entries(v: &Value) -> Vec<Value> {
     Vec::new()
 }
 
-/// 本地清单目录（与 `market.*` 的本地安装同源）。
-fn manifest_dir() -> Option<PathBuf> {
-    crate::gateway::market::plugin_manifest_dir()
-}
-
 /// 校验清单里的 `entry` 不得指向本机任意位置。
-fn entry_is_contained(manifest_json: &Value) -> Result<(), String> {
+pub(crate) fn entry_is_contained(manifest_json: &Value) -> Result<(), String> {
     let Some(entry) = manifest_json.get("entry").and_then(Value::as_str) else {
         return Ok(());
     };
@@ -119,23 +122,12 @@ fn entry_is_contained(manifest_json: &Value) -> Result<(), String> {
     if p.is_absolute() || e.starts_with('/') || e.starts_with('\\') {
         return Err(format!("清单 entry 不得为绝对路径: {e}"));
     }
-    if p.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
+    if p.components()
+        .any(|c| matches!(c, std::path::Component::ParentDir))
+    {
         return Err(format!("清单 entry 不得包含 `..`: {e}"));
     }
     Ok(())
-}
-
-/// 原子写入清单（tmp + rename）。返回最终路径。
-fn write_manifest(dir: &Path, name: &str, content: &str) -> Result<PathBuf, String> {
-    std::fs::create_dir_all(dir).map_err(|e| format!("创建清单目录失败: {e}"))?;
-    let target = dir.join(format!("{name}.plugin.json"));
-    let tmp = dir.join(format!(".{name}.{}.tmp", std::process::id()));
-    std::fs::write(&tmp, content).map_err(|e| format!("写入临时清单失败: {e}"))?;
-    std::fs::rename(&tmp, &target).map_err(|e| {
-        let _ = std::fs::remove_file(&tmp);
-        format!("替换清单失败: {e}")
-    })?;
-    Ok(target)
 }
 
 /// `market.remote.search`：从远程索引里按键词检索。
@@ -187,7 +179,11 @@ pub async fn remote_search(params: &Value) -> Result<Value, RpcError> {
         .into_iter()
         .filter(|it| {
             q.is_empty()
-                || it["name"].as_str().unwrap_or("").to_lowercase().contains(&q)
+                || it["name"]
+                    .as_str()
+                    .unwrap_or("")
+                    .to_lowercase()
+                    .contains(&q)
                 || it["description"]
                     .as_str()
                     .unwrap_or("")
@@ -210,79 +206,14 @@ pub async fn remote_search(params: &Value) -> Result<Value, RpcError> {
     }))
 }
 
-/// `market.install_url`：按清单直链安装插件。
+/// `market.install_url`：按**索引里登记的工件地址**安装。
 ///
-/// params: `{ url: string }`（也可以是索引里某条的 `manifest_url`）。
+/// params: `{ url: string }`。任意 URL 直拉一律拒绝（`SOURCE_NOT_REGISTERED`）：
+/// 下载源必须先在已登记索引里出现，且带 `sha256`。真正的下载/校验/落盘/注册/启用
+/// 由 [`crate::gateway::market_install`] 执行（本函数只做路由，保持 RPC 名不变）。
 pub async fn install_url(params: &Value) -> Result<Value, RpcError> {
-    let url = params
-        .get("url")
-        .or_else(|| params.get("manifestUrl"))
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .unwrap_or_default()
-        .to_string();
-    if url.is_empty() {
-        return Ok(json!({ "success": false, "message": "缺少 url（清单直链）" }));
-    }
-    let text = match fetch_text(&url).await {
-        Ok(t) => t,
-        Err(e) => {
-            return Ok(json!({
-                "success": false,
-                "code": "MANIFEST_FETCH_FAILED",
-                "message": format!("清单下载失败: {e}"),
-            }))
-        }
-    };
-    let raw: Value = match serde_json::from_str(&text) {
-        Ok(v) => v,
-        Err(e) => {
-            return Ok(json!({
-                "success": false,
-                "code": "MANIFEST_BAD_JSON",
-                "message": format!("清单不是合法 JSON: {e}"),
-            }))
-        }
-    };
-    if let Err(e) = entry_is_contained(&raw) {
-        return Ok(json!({
-            "success": false,
-            "code": "MANIFEST_UNSAFE",
-            "message": e,
-        }));
-    }
-    let manifest = match crate::plugins::manifest::PluginManifest::from_json(&text) {
-        Ok(m) => m,
-        Err(e) => {
-            return Ok(json!({
-                "success": false,
-                "code": "MANIFEST_INVALID",
-                "message": format!("清单校验失败: {e}"),
-            }))
-        }
-    };
-    let Some(dir) = manifest_dir() else {
-        return Ok(json!({
-            "success": false,
-            "message": "插件清单目录不可用（请检查应用数据目录权限）",
-        }));
-    };
-    match write_manifest(&dir, &manifest.name, &text) {
-        Ok(path) => Ok(json!({
-            "success": true,
-            "name": manifest.name,
-            "version": manifest.version,
-            "path": path.display().to_string(),
-            "source": url,
-            // 诚实边界：manifest 落盘 ≠ 已加载。运行期注册在网关重启时读取清单目录。
-            "message": format!(
-                "插件 {} v{} 已安装到本地清单目录；重启应用后生效",
-                manifest.name, manifest.version
-            ),
-            "restartRequired": true,
-        })),
-        Err(e) => Ok(json!({ "success": false, "message": e })),
-    }
+    let target = crate::gateway::market_install::InstallTarget::from_defaults();
+    Ok(crate::gateway::market_install::install_by_url(params, &target).await)
 }
 
 #[cfg(test)]
@@ -327,7 +258,12 @@ mod tests {
     fn ssrf_guard_blocks_loopback_manifest_urls() {
         let guard = crate::security::SsrfGuard::new();
         assert!(guard.check("http://127.0.0.1/x.plugin.json").is_err());
-        assert!(guard.check("http://169.254.169.254/latest/meta-data").is_err());
-        assert!(guard.check("https://raw.githubusercontent.com/deepseek-ai/x/main/p.plugin.json").is_ok());
+        assert!(guard
+            .check("http://169.254.169.254/latest/meta-data")
+            .is_err());
+        // 正向对照用公网 IP 字面量：单测不依赖 DNS（离线/受限网络下不得假红）。
+        assert!(guard
+            .check("https://93.184.216.34/deepseek-ai/x/main/p.plugin.json")
+            .is_ok());
     }
 }

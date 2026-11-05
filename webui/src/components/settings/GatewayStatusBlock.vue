@@ -32,7 +32,7 @@ defineProps<{
 
 .gateway-status-block__value {
   color: var(--text);
-  font-size: 1.15rem;
+  font-size: var(--fs-lg);
   font-weight: 780;
 }
 
