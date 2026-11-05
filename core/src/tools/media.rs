@@ -581,6 +581,7 @@ impl MaterialFetcher for HttpMaterialFetcher {
             .map_err(|e| format!("构造 HTTP 客户端失败: {e}"))?;
         // 初始 URL 再判一次：调用方可能来自单测注入的假 fetcher，这道防线不能只靠上游。
         ssrf.check(url).map_err(|e| format!("SSRF_BLOCKED: {e}"))?;
+        crate::sandbox::policy_store::egress_guard::check().map_err(|e| e.to_string())?;
         let resp = client
             .get(url)
             .send()
@@ -846,6 +847,9 @@ pub struct MediaTool {
 }
 
 impl MediaTool {
+    const MEDIA_SLOW_OP_SECS: u64 = 540;
+    const MEDIA_PROBE_SECS: u64 = 30;
+
     pub fn new(workspace: impl Into<RootSet>, runner: Arc<dyn MediaRunner>) -> Self {
         let workspace: RootSet = workspace.into();
         Self { workspace, runner }
@@ -1148,7 +1152,7 @@ impl MediaTool {
             video_concat_args(&manifest, &output, reencode)
         };
 
-        let timeout = Duration::from_secs(540);
+        let timeout = Duration::from_secs(Self::MEDIA_SLOW_OP_SECS);
         let err_code = if action == "slideshow" {
             "MEDIA_SLIDESHOW_FAILED"
         } else {
@@ -1325,9 +1329,9 @@ impl ToolExecutor for MediaTool {
 
         // 超时：探测快、转码慢；外层工具超时另由 default_timeout_for 放宽到 10 分钟。
         let timeout = if action == "probe" {
-            Duration::from_secs(30)
+            Duration::from_secs(Self::MEDIA_PROBE_SECS)
         } else {
-            Duration::from_secs(540)
+            Duration::from_secs(Self::MEDIA_SLOW_OP_SECS)
         };
 
         match action.as_str() {

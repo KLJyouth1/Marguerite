@@ -79,8 +79,12 @@ pub mod security_seam;
 pub mod selfevolve;
 pub mod server;
 pub mod session_changes;
+pub(crate) mod session_read;
+pub(crate) mod session_search;
 pub mod session_timeline;
 pub mod sessions;
+#[cfg(test)]
+mod session_load_bench;
 pub mod sessions_insights;
 pub mod sessions_portability;
 pub mod shipped_gate;

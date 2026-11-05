@@ -38,6 +38,14 @@ from .types import (
 
 logger = structlog.get_logger(__name__)
 
+
+class MemoryReadOnlyError(RuntimeError):
+    """记忆索引存在兼容风险，连接已切到 SQLite query_only。"""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(f"MEMORY_READ_ONLY: {reason}")
+
+
 _JIEBA_WARNED = False
 _CJK_RUN_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]+")
 
@@ -197,10 +205,20 @@ class LongTermMemoryStore:
         self._fts_available = False
         self._db: aiosqlite.Connection | None = None
         self._dirty = False
+        self._read_only_reason: str | None = None
         self._embedding_usage: dict[str, Any] = _zero_embedding_usage(self._provider)
+
+    @property
+    def read_only(self) -> bool:
+        return self._read_only_reason is not None
+
+    def _assert_writable(self) -> None:
+        if self._read_only_reason is not None:
+            raise MemoryReadOnlyError(self._read_only_reason)
 
     async def initialize(self) -> None:
         """Open DB, ensure schema, probe vector extension."""
+        self._assert_writable()
         self._db = await aiosqlite.connect(self._db_path)
         await self._db.execute("PRAGMA busy_timeout = 5000")
         await self._db.execute("PRAGMA journal_mode = WAL")
@@ -254,7 +272,8 @@ class LongTermMemoryStore:
         ) + count
 
     async def _check_meta_and_reindex(self) -> None:
-        """Compare stored MemoryIndexMeta with current config. Clear stale index on mismatch."""
+        """Compare metadata; mismatch preserves the index and closes all writes."""
+        self._assert_writable()
         assert self._db is not None
 
         current_meta = MemoryIndexMeta(
@@ -281,17 +300,14 @@ class LongTermMemoryStore:
                 old_model=stored_meta.model,
                 new_model=current_meta.model,
             )
-            # Clear all indexed data so next file sync rebuilds from disk.
-            await self._db.execute("DELETE FROM chunks_fts")
-            await self._db.execute("DELETE FROM chunks")
-            await self._db.execute("DELETE FROM files")
-            if self._vec_available:
-                try:
-                    await self._db.execute("DROP TABLE IF EXISTS chunks_vec")
-                except Exception:
-                    pass
-            self._dirty = True
-            logger.info("meta_reindex_cleared", reason="config_change")
+            self._read_only_reason = (
+                "provider 或分块元数据已变化；保留原始索引，禁止清空、重建和写回"
+            )
+            await self._db.rollback()
+            # 数据库层失败关闭：即使调用方之后直接执行 SQL，也拿不到写能力。
+            await self._db.execute("PRAGMA query_only=ON")
+            logger.warning("memory_read_only", reason="config_change")
+            raise MemoryReadOnlyError(self._read_only_reason)
 
         # Always write current meta
         await self._db.execute(
@@ -647,6 +663,9 @@ class LongTermMemoryStore:
 
     async def _embed_query_cached(self, query: str) -> list[float]:
         """Embed a search query with the same rebuildable cache used for chunks."""
+        if self.read_only:
+            # 查询可继续，但不得为了填充缓存而写库。
+            return await self._provider.embed_query(query)
         if self._query_embedding_cache_mode not in {"on", "shadow"}:
             return await self._provider.embed_query(query)
 
@@ -674,6 +693,7 @@ class LongTermMemoryStore:
         chunk_overlap: int = 50,
     ) -> int:
         """Index a file into memory. Returns number of chunks created."""
+        self._assert_writable()
         assert self._db is not None
 
         raw = content.encode()
@@ -819,6 +839,7 @@ class LongTermMemoryStore:
         return len(chunk_records)
 
     async def remove_file(self, path: str) -> None:
+        self._assert_writable()
         assert self._db is not None
         await self._db.execute("BEGIN IMMEDIATE")
         try:
@@ -846,6 +867,7 @@ class LongTermMemoryStore:
         Sync managers are responsible for re-indexing canonical Markdown
         memory sources and derived session sources after this call.
         """
+        self._assert_writable()
         assert self._db is not None
         if self._vec_available:
             try:
@@ -885,8 +907,12 @@ class LongTermMemoryStore:
             "vec_available": self._vec_available,
             "fts_available": self._fts_available,
             "source_counts": source_counts,
+            "read_only": self.read_only,
         }
-        if error is not None:
+        if self._read_only_reason is not None:
+            status["error_code"] = "MEMORY_READ_ONLY"
+            status["error"] = self._read_only_reason
+        elif error is not None:
             status["error"] = error
         return status
 

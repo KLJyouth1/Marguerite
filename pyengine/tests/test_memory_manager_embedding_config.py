@@ -671,7 +671,7 @@ class _FakeEmbeddingProvider:
 
 
 @pytest.mark.asyncio
-async def test_memory_provider_fingerprint_change_drops_old_vec_table() -> None:
+async def test_memory_provider_fingerprint_change_preserves_old_vec_table_read_only() -> None:
     store = LongTermMemoryStore(
         ":memory:",
         embedding_provider=_FakeEmbeddingProvider(fingerprint="fp-new"),
@@ -697,18 +697,20 @@ async def test_memory_provider_fingerprint_change_drops_old_vec_table() -> None:
         await store._db.execute("CREATE TABLE chunks_vec(id TEXT PRIMARY KEY)")  # type: ignore[union-attr]
         await store._db.commit()  # type: ignore[union-attr]
 
-        await store._check_meta_and_reindex()
+        with pytest.raises(RuntimeError, match="MEMORY_READ_ONLY"):
+            await store._check_meta_and_reindex()
+        assert store.read_only
 
         async with store._db.execute(  # type: ignore[union-attr]
             "SELECT name FROM sqlite_master WHERE name='chunks_vec'"
         ) as cur:
-            assert await cur.fetchone() is None
+            assert await cur.fetchone() is not None
     finally:
         await store._db.close()  # type: ignore[union-attr]
 
 
 @pytest.mark.asyncio
-async def test_memory_provider_or_model_change_drops_old_vec_table() -> None:
+async def test_memory_provider_or_model_change_preserves_old_vec_table_read_only() -> None:
     store = LongTermMemoryStore(
         ":memory:",
         embedding_provider=_FakeEmbeddingProvider(),
@@ -733,18 +735,20 @@ async def test_memory_provider_or_model_change_drops_old_vec_table() -> None:
         await store._db.execute("CREATE TABLE chunks_vec(id TEXT PRIMARY KEY)")  # type: ignore[union-attr]
         await store._db.commit()  # type: ignore[union-attr]
 
-        await store._check_meta_and_reindex()
+        with pytest.raises(RuntimeError, match="MEMORY_READ_ONLY"):
+            await store._check_meta_and_reindex()
+        assert store.read_only
 
         async with store._db.execute(  # type: ignore[union-attr]
             "SELECT name FROM sqlite_master WHERE name='chunks_vec'"
         ) as cur:
-            assert await cur.fetchone() is None
+            assert await cur.fetchone() is not None
     finally:
         await store._db.close()  # type: ignore[union-attr]
 
 
 @pytest.mark.asyncio
-async def test_memory_vector_dimension_change_drops_old_vec_table() -> None:
+async def test_memory_vector_dimension_change_preserves_old_vec_table_read_only() -> None:
     store = LongTermMemoryStore(
         ":memory:",
         embedding_provider=_FakeEmbeddingProvider(fingerprint="fp", dims=768),
@@ -770,12 +774,14 @@ async def test_memory_vector_dimension_change_drops_old_vec_table() -> None:
         await store._db.execute("CREATE TABLE chunks_vec(id TEXT PRIMARY KEY)")  # type: ignore[union-attr]
         await store._db.commit()  # type: ignore[union-attr]
 
-        await store._check_meta_and_reindex()
+        with pytest.raises(RuntimeError, match="MEMORY_READ_ONLY"):
+            await store._check_meta_and_reindex()
+        assert store.read_only
 
         async with store._db.execute(  # type: ignore[union-attr]
             "SELECT name FROM sqlite_master WHERE name='chunks_vec'"
         ) as cur:
-            assert await cur.fetchone() is None
+            assert await cur.fetchone() is not None
     finally:
         await store._db.close()  # type: ignore[union-attr]
 
@@ -850,7 +856,7 @@ async def test_rebuild_preserves_embedding_cache_rows() -> None:
 
 
 @pytest.mark.asyncio
-async def test_fts_only_reindex_after_provider_change_restores_lexical_search() -> None:
+async def test_provider_change_read_only_preserves_lexical_search() -> None:
     store = LongTermMemoryStore(
         ":memory:",
         embedding_provider=NullEmbeddingProvider(),
@@ -883,12 +889,15 @@ async def test_fts_only_reindex_after_provider_change_restores_lexical_search() 
         )
         await store._db.commit()  # type: ignore[union-attr]
 
-        await store._check_meta_and_reindex()
+        with pytest.raises(RuntimeError, match="MEMORY_READ_ONLY"):
+            await store._check_meta_and_reindex()
+        assert store.read_only
 
-        await store.index_file(
-            "MEMORY.md",
-            "alpha memory survives provider changes",
-        )
+        with pytest.raises(RuntimeError, match="MEMORY_READ_ONLY"):
+            await store.index_file(
+                "MEMORY.md",
+                "alpha memory survives provider changes",
+            )
         results, mode = await store.search("alpha memory", max_results=3)
 
         assert mode.value == "fts-only"

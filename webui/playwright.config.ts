@@ -57,7 +57,7 @@ export default defineConfig({
   // ceiling stays tight at 10 s below, so a slow assertion is still caught.
   timeout: 60_000,
   expect: { timeout: 10_000 },
-  reporter: 'list',
+  reporter: [['./e2e/three-state-reporter.mjs']],
   use: {
     baseURL,
     storageState: bootOrchestraSeen,

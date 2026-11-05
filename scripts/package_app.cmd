@@ -9,7 +9,7 @@ REM Marguerite ����˴���ű���Windows / MSI + NSIS��
 REM
 REM ������˵�������������ļ�����os error 5 / Permission denied����background
 REM cargo �����ᾲĬʧ�ܻ���־��������˱��ű���
-REM   1) ʹ�ø���� CARGO_TARGET_DIR��E:\cargo-target\marguerite-package����������Ĭ�� target
+REM   1) ʹ�ø���� CARGO_TARGET_DIR��D:\cargo-target\marguerite-package����������Ĭ�� target
 REM      Ŀ¼�����ļ���ͻ��
 REM   2) ÿ�ι���ǰ��ո�Ŀ¼����֤�ɾ���
 REM   3) ɾ���������֤Ŀ¼ȷʵ�����ڣ�����ɲ�������°���
@@ -35,8 +35,11 @@ set "TAURI_DIR=%REPO_ROOT%\gui\src-tauri"
 REM ǰ��Դ��� = �ֿ�� webui/��Vue Web ����̨���û�ָ���� UI����
 set "WEBUI_SRC=%REPO_ROOT%\webui\dist"
 set "WEBUI_DST=%TAURI_DIR%\webui\dist"
-if not defined MARGUERITE_PACKAGE_TARGET set "MARGUERITE_PACKAGE_TARGET=E:\cargo-target\marguerite-package"
-set "TARGET_DIR=%MARGUERITE_PACKAGE_TARGET%-%MARGUERITE_CHANNEL%"
+if defined MARGUERITE_PACKAGE_TARGET if not defined CARGO_TARGET_DIR set "CARGO_TARGET_DIR=%MARGUERITE_PACKAGE_TARGET%-%MARGUERITE_CHANNEL%"
+call "%~dp0build-target.cmd" "marguerite-package-%MARGUERITE_CHANNEL%"
+if errorlevel 1 exit /b 1
+if not defined CARGO_TARGET_DIR exit /b 1
+set "TARGET_DIR=%CARGO_TARGET_DIR%"
 
 REM ---- 1. ���빹��Ŀ¼������ļ�����----
 REM ��2026-10-22 �ޡ�ԭʵ�� `rmdir /s /q "%TARGET_DIR%" 2>nul` ��ɾ��ʧ��**��Ĭ�̵�**��
@@ -150,7 +153,7 @@ if exist "%PKG_WEBUI%" (
 echo [pkg] ��ʼ cargo tauri build��target=%TARGET_DIR%��offline=%OFFLINE%��
 cd /d "%TAURI_DIR%" || exit /b 1
 set "CARGO_TARGET_DIR=%TARGET_DIR%"
-cargo tauri build %OFFLINE% --no-default-features --features %MARGUERITE_CHANNEL%
+cargo tauri build %OFFLINE% -- --no-default-features --features %MARGUERITE_CHANNEL%
 if errorlevel 1 (
     echo [pkg][����] ����ʧ�ܣ�����Ϸ���־��
     exit /b 1

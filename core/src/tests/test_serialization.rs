@@ -3,9 +3,13 @@
 //! 审批注册表、全局事件总线、tiered 记忆/配置覆盖会跨测试共享状态。
 //! 这些测试可以并行调度，但不能并行执行临界区；生产代码与生产锁不受影响。
 
+use std::ffi::{OsStr, OsString};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex as StdMutex, OnceLock};
 
 static PROCESS_SINGLETON_TEST_LOCK: OnceLock<tokio::sync::Mutex<()>> = OnceLock::new();
+static TEMP_PATH_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 static LAST_OWNER: OnceLock<StdMutex<Option<&'static std::panic::Location<'static>>>> =
     OnceLock::new();
 
@@ -56,4 +60,62 @@ pub(crate) fn lock_blocking() -> tokio::sync::MutexGuard<'static, ()> {
     let guard = process_lock().blocking_lock();
     audit_acquire(caller);
     guard
+}
+
+/// 每个调用都返回独立路径：pid + 纳秒 + 进程内原子序号，绝不复用固定测试文件。
+pub(crate) fn unique_temp_path(tag: &str) -> PathBuf {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("system clock must be after Unix epoch")
+        .as_nanos();
+    let sequence = TEMP_PATH_SEQUENCE.fetch_add(1, Ordering::Relaxed);
+    std::env::temp_dir().join(format!(
+        "marguerite-test-{tag}-{}-{nanos}-{sequence}",
+        std::process::id()
+    ))
+}
+
+/// 单个进程环境变量的 RAII 恢复 guard；持闸测试 panic 时也恢复进入前的值。
+pub(crate) struct EnvVarGuard {
+    key: &'static str,
+    previous: Option<OsString>,
+}
+
+impl EnvVarGuard {
+    pub(crate) fn set(key: &'static str, value: impl AsRef<OsStr>) -> Self {
+        let previous = std::env::var_os(key);
+        std::env::set_var(key, value);
+        Self { key, previous }
+    }
+
+    pub(crate) fn remove(key: &'static str) -> Self {
+        let previous = std::env::var_os(key);
+        std::env::remove_var(key);
+        Self { key, previous }
+    }
+}
+
+impl Drop for EnvVarGuard {
+    fn drop(&mut self) {
+        if let Some(previous) = &self.previous {
+            std::env::set_var(self.key, previous);
+        } else {
+            std::env::remove_var(self.key);
+        }
+    }
+}
+
+/// 测试中的嵌套 git 只由 `current_dir` 选择仓库，不继承外层 hook 的仓库覆盖。
+pub(crate) fn sanitize_git_command(command: &mut std::process::Command) {
+    for key in [
+        "GIT_DIR",
+        "GIT_INDEX_FILE",
+        "GIT_WORK_TREE",
+        "GIT_COMMON_DIR",
+        "GIT_OBJECT_DIRECTORY",
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        "GIT_PREFIX",
+    ] {
+        command.env_remove(key);
+    }
 }
