@@ -11,6 +11,83 @@
 
 ## [Unreleased]
 
+**2026-11-02 · 对话页与侧栏可见质量修复（运行时截图取证）**
+
+- **修复（P0，真缺陷）** 桌宠会压住界面控件：它在侧栏/顶栏/输入框上方时，`展开侧边栏`、
+  `会话操作`、`运行时模式`、`Export/Refresh`、发送按钮的 hover/click 会被它拦截，
+  用户看到的是「按钮坏了」。现在安全区从**真实 DOM** 量（侧栏右缘、顶栏下缘、
+  `.chat-composer` 上缘），默认落点在输入框上方的右下角；输入框是后挂载的，
+  桌宠在它出现前算不到边界，因此补了「出现后夹取 + ResizeObserver 跟随」，
+  窗口缩放也会重新夹紧。`webui/src/components/pet/DesktopPet.vue`。
+- **修复** 空白会话只有一行「暂无消息。」，一大片空白没有任何入口。空会话与落地页
+  本是同一个用户状态（只是入口路径不同），现在复用落地页的推荐 chips 与最近项目：
+  `webui/src/views/ChatView.vue` + `styles/chat-view.css`（`.chat-empty__lead`）。
+- **修复（真缺陷）** `/review` 首屏崩溃：`review.diff` 在「没有会话」等失败场景返回
+  `{ok:false, code, error}` 而非抛异常，视图却把它当成功塞进 `report`，
+  模板读 `report.stats.files_changed` 直接抛 `Cannot read properties of undefined`，
+  整页落入「Something went wrong」。现在显式校验响应形状并给出人话失败态；
+  `webui/src/views/ReviewReportView.vue`。
+- **修复** `/review` 与 `/miniapp` 的主操作按钮是 `btn--ghost`，视觉上像页签而不是动作；
+  改为 `btn--primary`。
+- **验证** `npm run test:unit` **5142 passed / 0 failed（525 files）**；
+  `npm run typecheck`（13 道守卫 + vue-tsc）exit 0；`npm run build` 产物校验通过；
+  运行时截图确认：桌宠位于输入框上方且不遮挡发送按钮、空会话显示引导 chips、
+  审查页失败态可读且不再崩溃。
+
+**2026-11-01 · 并发写者半落地改造的收口（编译 · 测试 · 门禁）**
+
+- **修复（真缺陷）** `review` 线的补丁生成会「按当前文件第 N 行」无条件删行：工作区已漂移时
+  `dbg-println` 依旧产出补丁，`git apply --check` 也能过（它删掉的是**别的**代码）。
+  现在只在该行确实含 `dbg!(`/`println!(` 时才给删除动作；生成失败留 `notes`；
+  可机械改写的规则却没有补丁时，apply 回 `patch-not-appliable`（与 `no-fix-patch` 区分）。
+- **修复** `doctor::orphan_locks::extract_pid` 把**裸整数 pid** 误判为「解析不出 pid」：
+  `serde_json` 会把 `"12345"` 解析成 `Number`，旧代码在 JSON 分支里 `get("pid")` 拿不到就早退。
+  改为只认 JSON **对象**，裸整数走原路径。两条孤儿锁验收用例由红转绿。
+- **修复** 并发写者落地后的编译/测试断点：`pixel_evidence.rs` 的 `for _ 0..` 缺 `in`、
+  `recorder.rs` 测试模块缺 `Arc/AtomicUsize/Ordering/Frame/PixelStatus` 导入、
+  `kb/hybrid.rs` 的两条测试夹具（多路 RRF 前提要求原查询与目标**零 token 重叠**；
+  同文档双 chunk 的词频必须不同才能证「原始分各自归属」）、`LegacyResult` 补 `Debug`、
+  `sandbox/policy_store.rs` 的 `map(to_pathbufs)` 签名/未用导入/`unwrap_or_else`、
+  `mode/mod.rs` 补 `deny_write_paths`、`sandbox/policy.rs` 去多余 `mut`。
+- **修复** `doctor.status` 报告契约 9 项 → **10 项**（新增 `orphan_locks`），与 CLI `--json` 同源。
+- **新增** 插件适配登记：`dsh-code-review`（`review.diff` / `review.applyFix`，页面 `/chat`）与
+  `dsh-miniapp`（`miniapp.scaffold/diagnose/fix`，页面 `/miniapp`）——清单与真实 RPC 逐条对齐。
+- **修复** webui 导航守卫跟上新路由：`/review`（navOrder 39）、`/miniapp`（navOrder 40）。
+- **修复** SSRF 单测不再依赖 DNS：正向对照改用公网 IP 字面量（离线/受限网络下不得假红）；
+  生产判定逻辑未改。
+- **验证** `verify.sh --clean --all` 的逐项结果与剩余环境边界见本轮收口输出（28 项：
+  核心 4720 / 控制台 5142（525 files）/ e2e 97 passed ≥ 基线 96 / RPC 489 条幽灵声明 0 条）。
+
+**2026-11-01 · 剩余改造收口：输入区可发现性 + 审阅批量接受 + e2e 稳定性**
+
+- **新增** 输入区教学 chips（`ChatComposer.vue`）：空输入时显示 4 枚可点击入口（`/ 命令`、`@ 上下文`、`技能`、`插件`），
+  复用既有 `openCommands` / `openFileTree` / `openSkills` / `openPlugins` 事件，`mousedown.prevent` 保住焦点；
+  六份 locale 新增 `chat.composerAffordance.*`，6 条测试。
+- **新增** 审阅抽屉「接受 · N」批量按钮（`FileChangesDrawer.vue` + `FileChangeCard.vue` 的可选受控 `accepted` prop）：
+  串行复用 `acceptChange(change)`，任一失败即停止、已成功状态保留，4 条测试。
+  **诚实边界**：后端只有 `list` / `revert`，没有 accept RPC；批量接受与单文件接受一样是**本地确认**，不新增/伪造 RPC，
+  `git commit/push` 闭环仍缺，不做一键直推。
+- **加固** `webui/playwright.config.ts`：本地 `retries: 1`、`timeout: 60_000`、`expect.timeout: 10_000`，
+  只覆盖 `browser.newContext` 的上下文建立超时；断言强度不变。
+- **验证** webui 全量单测 **5117 passed / 0 failed（522 files）**；`npm run typecheck` 全守卫通过。
+
+**2026-11-01 · 竞品界面实地观察 → 统一悬停提示层 + 工作证据条**
+
+- **调研** 用电脑操作实拍 Trae Agent / Qoder / WorkBuddy / Codex 四端桌面界面（含悬停帧）：
+  Trae 右侧图标栏约 420ms 弹出深色药丸（实测「文件」「任务」）；Qoder 审阅栏悬停出现「收起全部文件变更」，对话里逐条留证据；
+  WorkBuddy 以「运行命令 / 推送成功 / 已消耗 31.66」串起执行链，输入区提示「/ 快速唤起技能」；Codex 用一句问句占满空态。
+  结论写入 `docs/design/2026-11-01-hover-affordance-and-evidence.md`（截图原件在 `artifacts/`，不随仓库发布）。
+- **新增** 统一悬停提示层 `v-tip`（`webui/src/directives/tip.ts` + `composables/ui/tipPlacement.ts`）：
+  420ms 悬停出现、键盘 `focusin` 立即出现，Escape/滚动/移开立即消失；单例 `div.app-tip` 不建组件、不改 `App.vue` 结构；
+  位置按可用空间翻转并夹取；动效只碰 `opacity/translateY(2px)`，`prefers-reduced-motion` 去位移；无障碍走 `aria-describedby` + `data-tip`。
+  已覆盖 ChatComposer 10 个图标按钮、侧栏底部 2 个、桌面标题栏 3 个，替换原生 `title`（12 条单测）。
+- **新增** 工作证据条（`composables/chat/useWorkEvidence.ts` + `components/chat/WorkEvidenceStrip.vue`）：
+  在 CommandDeck 下显示步骤数 / 失败数 / 在跑工具组 / 上下文告警 / 压缩中，**零信号整行不渲染**，
+  只用既有信号、不新增 RPC；失败才 danger、告警才 warn；只有压缩状态带 `aria-live`（10 条单测）。
+- **验证** `npm run typecheck`（13 道守卫）exit 0；全量 webui 单测 **5107 passed / 0 failed（520 files）**；
+  `check-i18n` CJK 基线 380 无增长；`check-webui-motion` exit 0。权威门禁 `verify.sh --clean --all` 见本轮收口输出。
+- **同步** README×2 与官网的控制台单测基线（5,085 → **5,107**）、官网代码台账（前端 356,744 行 / 1,285 文件等）。
+
 **2026-10-31 · R-02 可撤销性闭环 + 简报事实恒空的真缺陷**
 
 - **修复（真缺陷，不是新功能）** `assistant.brief.get` 的 `facts` 在生产路径上**恒为空**：
@@ -700,7 +777,7 @@ Version v0.1.5 · Build 2026-08-23
   - 补 5 Rust 测试：env 四态（off/on/unset/auto）+ 语义开启下近似 prompt 命中且 ExactOnly 不被污染（诚实性）。
   - 既有 `shared_exact_semantic_off_by_default` 测试改用 `.with_semantic_enabled(true)` 锁定，避免依赖进程 env（并行竞态）。
 - **不变量**：缓存命中率仍诚实计量（不冒充 100%）；语义近似仅在 `TierPolicy::Full` 且显式开启时参与，工具路径 `ExactOnly` 永不被污染。
-- **验证（待全量回归确认）**：semantic 模块 20 passed；全量 `cargo test -p marguerite-core --lib`（target-dir D:/tp_build_fresh1）基线 2177 不回退。
+- **验证（待全量回归确认）**：semantic 模块 20 passed；全量 `cargo test -p marguerite-core --lib`（target-dir `<build-target>`）基线 2177 不回退。
 
 ## v30 · 2026-08-23 — 阶段 D：模式能力→UI 实时映射
 - **新增 `ModeHintBar.vue`**：模式→UI 映射的单一来源（5 真实模式 plan/agent/ensemble/bloom/omni_transcend 的标签+能力提示），订阅共享 `useActiveMode`，切换即时变。

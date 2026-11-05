@@ -70,7 +70,7 @@ async function copyCommand(command: string): Promise<void> {
   color: var(--text-muted);
   display: inline-flex;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   gap: 4px;
   max-width: 100%;
   min-width: 0;
@@ -92,7 +92,7 @@ async function copyCommand(command: string): Promise<void> {
 }
 .prb__dismiss:hover { background: var(--bg-surface-2); color: var(--text); }
 .prb__command { margin-left: auto; }
-@media (max-width: 760px) {
+@media (max-width: 767.98px) {
   .prb__command { margin-left: 0; width: 100%; }
 }
 </style>

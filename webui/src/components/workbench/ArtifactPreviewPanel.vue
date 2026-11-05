@@ -544,7 +544,7 @@ defineExpose({
 }
 
 .artifact-preview__loading-line::after {
-  animation: artifact-preview-loading 1.4s ease-in-out infinite;
+  animation: artifact-preview-loading var(--dur-ambient-1400) ease-in-out infinite;
   background: var(--accent);
   content: '';
   inset: 0;
@@ -673,7 +673,7 @@ defineExpose({
   }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .artifact-preview__toolbar {
     min-height: 50px;
     padding-inline: 10px;

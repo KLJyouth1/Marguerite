@@ -163,6 +163,7 @@ fn routing_resolves_models_consistently() {
 /// 断言工具被执行、结果可取、mock 应答轮次正确。
 #[tokio::test]
 async fn joint_call_routes_spawns_and_executes_tool() {
+    let _singleton_guard = crate::tests::test_serialization::lock().await;
     // 清除全局缓存，防止先行测试填充 SEMANTIC_LAYER 后 HIT 跳过 mock LLM 调用
     if let Some(layer) = crate::cache::semantic_layer() {
         layer.clear();
@@ -177,6 +178,32 @@ async fn joint_call_routes_spawns_and_executes_tool() {
         calls: tool_calls.clone(),
     }));
     let registry = Arc::new(registry);
+
+    // 未登记工具默认 Ask：建立真实审批宿主，只批准本用例的 probe，
+    // 不把默认 fail-closed 改成 Allow，也不依赖其它测试遗留的全局状态。
+    crate::events::set_global_bus(Arc::new(crate::events::EventBus::default()));
+    let judge = tokio::spawn(async {
+        for _ in 0..500 {
+            let pending = crate::guard::approval_registry::global_registry()
+                .pending_snapshots()
+                .into_iter()
+                .find(|p| p.tool == "probe");
+            if let Some(p) = pending {
+                let result = crate::guard::approval_registry::global_registry()
+                    .decide(&p.id, true);
+                if matches!(
+                    result,
+                    crate::guard::approval_registry::DecisionResult::Decided(
+                        crate::guard::gateway::ApprovalOutcome::Approved
+                    )
+                ) {
+                    return true;
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        false
+    });
 
     let manager = SubAgentManager::new(
         SubAgentConfig::default(),
@@ -201,6 +228,10 @@ async fn joint_call_routes_spawns_and_executes_tool() {
         .expect("子代理未在期限内完成")
         .expect("wait_all 应成功");
     assert_eq!(statuses.len(), 1, "应只有一个子代理");
+    assert!(
+        judge.await.expect("审批宿主任务不得 panic"),
+        "未知 probe 必须经真实审批宿主批准一次"
+    );
 
     // 断言 2：子代理完成后 result 可取（真实闭环产出）
     let result = manager.get_result(&id).await.expect("子代理结果应可取");

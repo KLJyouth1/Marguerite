@@ -1,18 +1,18 @@
 <template>
-  <Teleport to="body">
-    <div
-      v-if="open && enabled && (multi || (phase !== 'closed' && phase !== 'native-picking'))"
-      class="modal-overlay"
-      @click="closeDialog"
+  <ModalShell
+    :open="open && enabled && (multi || (phase !== 'closed' && phase !== 'native-picking'))"
+    layout="grid"
+    :transition="false"
+    @overlay="closeDialog"
+  >
+    <section
+      ref="dialogRef"
+      class="modal project-picker"
+      role="dialog"
+      aria-modal="true"
+      :aria-label="dialogTitle"
+      @click.stop
     >
-      <section
-        ref="dialogRef"
-        class="modal project-picker"
-        role="dialog"
-        aria-modal="true"
-        :aria-label="dialogTitle"
-        @click.stop
-      >
         <header class="project-picker__header">
           <h3>{{ dialogTitle }}</h3>
           <button
@@ -307,15 +307,15 @@
             </button>
           </footer>
         </template>
-      </section>
-    </div>
-  </Teleport>
+    </section>
+  </ModalShell>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
+import ModalShell from '@/components/ModalShell.vue'
 import { useDialogA11y } from '@/composables/useDialogA11y'
 import {
   normalizeWorkspace,
@@ -799,14 +799,6 @@ useDialogA11y(
 </script>
 
 <style scoped>
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 1106; /* Layer: modal-dialog */
-  display: grid;
-  place-items: center;
-  background: var(--scrim);
-}
 .project-picker {
   width: min(92vw, 620px);
   max-height: min(78vh, 620px);
@@ -1002,7 +994,7 @@ useDialogA11y(
   box-shadow: 0 3px 10px color-mix(in srgb, var(--accent) 20%, transparent);
 }
 
-@media (max-width: 560px) {
+@media (max-width: 640px) {
   .project-picker__path {
     grid-template-columns: minmax(0, 1fr) auto;
   }

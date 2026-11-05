@@ -35,6 +35,7 @@
         />
       </label>
       <p class="ext-hint">{{ petOverlaySupported ? t('settings.ext.pet.overlayHint') : t('settings.ext.pet.overlayUnavailable') }}</p>
+      <p class="ext-hint ext-hint--purpose">{{ t('settings.ext.pet.overlayPurpose') }}</p>
       <p v-if="petOverlayError" class="ext-hint ext-hint--warn">{{ t('settings.ext.pet.overlayFailed', { error: petOverlayError }) }}</p>
 
       <h4 class="ext-subtitle">{{ t('settings.ext.pet.skinTitle') }}</h4>
@@ -121,6 +122,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRpcStore } from '@/stores/rpc'
 import { PET_SKINS, getCurrentSkin, setCurrentSkin } from '@/components/pet/skins'
+import { readPetEnabled, writePetEnabled } from '@/components/pet/petPreference'
 import {
   petOverlayAvailable,
   petOverlayPreferred,
@@ -131,11 +133,9 @@ const props = defineProps<{ sectionId: string }>()
 const { t } = useI18n()
 const rpc = useRpcStore()
 
-const PET_ENABLED_KEY = 'pet.desktopEnabled'
-
-// 与 DesktopPet 同一判据：缺省开启，只有显式关过（'false'）才算关。
-// 两处若判据不一致，开关会显示「开」而桌宠不出现（或反之）——用户看到的就是坏掉。
-const petEnabled = ref(localStorage.getItem(PET_ENABLED_KEY) !== 'false')
+// 与 DesktopPet 同一判据（petPreference.ts）：桌面缺省开、移动端缺省关，
+// 只有显式关过（'false'）才算关；移动端用户可在这里手动开启。
+const petEnabled = ref(readPetEnabled())
 const petSkins = PET_SKINS
 const currentPetSkin = ref(getCurrentSkin().id)
 // 桌面悬浮窗：能力与状态都取真实值（Web 端置灰，不假装可用）
@@ -151,8 +151,7 @@ async function persistPetOverlay() {
   }
 }
 function persistPetEnabled() {
-  localStorage.setItem(PET_ENABLED_KEY, String(petEnabled.value))
-  window.dispatchEvent(new StorageEvent('storage', { key: PET_ENABLED_KEY }))
+  writePetEnabled(petEnabled.value)
 }
 function selectPetSkin(id: string) {
   setCurrentSkin(id)
@@ -253,8 +252,8 @@ onMounted(loadMarket)
 .pet-skin-opt.is-active { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 15%, transparent); }
 .pet-skin-opt__preview { width: 50px; height: 56px; display: flex; align-items: center; justify-content: center; border-radius: var(--radius-xs); overflow: hidden; }
 .pet-skin-opt__preview img { max-width: 100%; max-height: 100%; object-fit: contain; }
-.pet-skin-opt__emoji { font-size: 28px; }
-.pet-skin-opt__name { font-size: 11px; color: var(--text); text-align: center; }
+.pet-skin-opt__emoji { font-size: var(--fs-xl); }
+.pet-skin-opt__name { font-size: var(--fs-2xs); color: var(--text); text-align: center; }
 .ext-cmdrow { align-items: center; background: color-mix(in srgb, var(--text) 6%, transparent); border-radius: var(--radius-sm); display: flex; gap: var(--sp-2); justify-content: space-between; padding: 8px 10px; }
 .ext-cmd { font-family: var(--font-mono, monospace); font-size: var(--fs-xs); word-break: break-all; }
 .ext-security { color: var(--text-muted); display: flex; flex-direction: column; font-size: var(--fs-xs); gap: 4px; margin: 0; padding-left: 16px; }

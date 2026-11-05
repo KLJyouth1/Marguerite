@@ -57,11 +57,13 @@ import Icon from '@/components/Icon.vue'
 import type { FileChangePayload } from '@/types/rpc'
 import { diffLines as computeDiffLines, diffStats } from '@/utils/chat/fileDiff'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   change: FileChangePayload
   /** 回滚进行中：禁用「拒绝」按钮，避免重复提交。 */
   rejecting?: boolean
-}>()
+  /** 由外层（抽屉「接受全部」）控制的已接受状态；不传时沿用卡片本地状态。 */
+  accepted?: boolean
+}>(), { accepted: undefined })
 
 const emit = defineEmits<{
   accept: [change: FileChangePayload]
@@ -71,7 +73,8 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 const expanded = ref(false)
-const accepted = ref(false)
+const locallyAccepted = ref(false)
+const accepted = computed(() => props.accepted ?? locallyAccepted.value)
 
 const diffLines = computed(() => computeDiffLines(props.change.before, props.change.after))
 
@@ -99,7 +102,7 @@ function lineMark(type: 'ctx' | 'del' | 'add'): string {
 
 function accept() {
   if (accepted.value) return
-  accepted.value = true
+  locallyAccepted.value = true
   emit('accept', props.change)
 }
 </script>
@@ -135,7 +138,7 @@ function accept() {
   flex: 0 0 auto;
   width: 12px;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
 }
 
 .file-change-card__badge {
@@ -143,7 +146,7 @@ function accept() {
   padding: 1px 6px;
   border-radius: var(--radius-sm);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -171,14 +174,14 @@ function accept() {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 
 .file-change-card__meta {
   flex: 0 0 auto;
   color: var(--text-muted);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   font-variant-numeric: tabular-nums;
 }
 
@@ -190,7 +193,7 @@ function accept() {
   border-top: 1px solid var(--border);
   background: var(--bg);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   line-height: 1.5;
 }
 
@@ -230,7 +233,7 @@ function accept() {
   padding: 8px 10px;
   color: var(--text-muted);
   font-family: var(--font-sans);
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 
 .file-change-card__actions {
@@ -250,7 +253,7 @@ function accept() {
   border-radius: var(--radius-sm);
   background: var(--bg-surface);
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   cursor: pointer;
 }
 

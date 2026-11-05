@@ -1,5 +1,5 @@
 import { webCapabilities } from './capabilities'
-import type { DesktopUpdateState, GatewayStatus, Platform } from './types'
+import type { DesktopUpdateState, GatewayStatus, LicenseStatus, Platform } from './types'
 
 const unavailableGateway: GatewayStatus = {
   url: '',
@@ -30,6 +30,15 @@ async function webUpdateState(): Promise<DesktopUpdateState> {
   return { ...unavailableUpdate }
 }
 
+async function webLicenseStatus(): Promise<LicenseStatus> {
+  return {
+    buildChannel: 'public',
+    state: 'unavailable',
+    features: [],
+    supportCommercial: 'not_integrated',
+  }
+}
+
 export function createWebPlatform(): Platform {
   return {
     id: 'web',
@@ -55,6 +64,9 @@ export function createWebPlatform(): Platform {
     onboarding: {},
     files: {},
     workbench: {},
+    license: {
+      getStatus: webLicenseStatus,
+    },
     updates: {
       getState: webUpdateState,
       check: webUpdateState,

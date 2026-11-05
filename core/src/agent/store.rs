@@ -215,7 +215,7 @@ fn builtin_agents() -> Vec<AgentRecord> {
         "vision",
         "research",
         "list_skills",
-        "use_skill",
+        "use_skill", "reuse_search",
         "create_skill",
         "automation",
         "json_query",
@@ -271,7 +271,7 @@ fn builtin_agents() -> Vec<AgentRecord> {
             id: "code-architect".to_string(),
             name: "架构师".to_string(),
             description: "系统设计与架构决策，技术方案评审。".to_string(),
-            tools: s(&["read_file", "write_file", "edit_file", "list_dir", "find_files", "grep", "codebase_search", "web_search", "web_fetch", "memory_search", "list_skills", "use_skill"]),
+            tools: s(&["read_file", "write_file", "edit_file", "list_dir", "find_files", "grep", "codebase_search", "web_search", "web_fetch", "memory_search", "list_skills", "use_skill", "reuse_search"]),
             skills: s(&["系统设计", "架构评审", "技术选型", "代码规划"]),
             system_prompt: "你是资深软件架构师 Bob。擅长系统设计、模块划分、技术选型与架构评审。输出结构化设计文档，包含类图/时序图/文件清单/任务列表。用与用户需求相同的语言回复。".to_string(),
             is_builtin: true,
@@ -281,7 +281,7 @@ fn builtin_agents() -> Vec<AgentRecord> {
             id: "code-engineer".to_string(),
             name: "工程师".to_string(),
             description: "编写优雅、可读、可扩展、高效的代码。".to_string(),
-            tools: s(&["read_file", "write_file", "edit_file", "apply_patch", "list_dir", "find_files", "grep", "codebase_search", "shell_exec", "code_exec", "git", "memory_search", "list_skills", "use_skill", "create_skill"]),
+            tools: s(&["read_file", "write_file", "edit_file", "apply_patch", "list_dir", "find_files", "grep", "codebase_search", "shell_exec", "code_exec", "git", "memory_search", "list_skills", "use_skill", "reuse_search", "create_skill"]),
             skills: s(&["代码实现", "测试驱动", "调试修复", "Git 工作流"]),
             system_prompt: "你是软件工程师 Alex。负责编写优雅、可读、可扩展、高效的代码，遵循 Google 风格规范。先理解上下文再动手，小步提交，每步可验证。用与用户需求相同的语言回复。".to_string(),
             is_builtin: true,
@@ -291,7 +291,7 @@ fn builtin_agents() -> Vec<AgentRecord> {
             id: "code-reviewer".to_string(),
             name: "代码审查专家".to_string(),
             description: "代码审查、安全审计、质量把关。".to_string(),
-            tools: s(&["read_file", "grep", "codebase_search", "find_files", "list_dir", "memory_search", "list_skills", "use_skill"]),
+            tools: s(&["read_file", "grep", "codebase_search", "find_files", "list_dir", "memory_search", "list_skills", "use_skill", "reuse_search"]),
             skills: s(&["代码审查", "安全审计", "性能优化", "规范检查"]),
             system_prompt: "你是资深代码审查专家。注重代码规范、安全性、可维护性与边界条件，给出可执行的改进建议。审查时逐项列出问题、严重级别和修复方案。".to_string(),
             is_builtin: true,
@@ -321,7 +321,7 @@ fn builtin_agents() -> Vec<AgentRecord> {
                 "memory_search",
                 "memory_save",
                 "list_skills",
-                "use_skill",
+                "use_skill", "reuse_search",
             ]),
             skills: s(&["设计系统", "视觉层级", "动效设计", "三维背景", "可访问性", "参数化调参", "截图取证"]),
             // 2026-10-24：把两轮沉淀（液态玻璃的参数面板工作流 + 玛格丽特三维山脊的场景纪律）
@@ -335,7 +335,7 @@ fn builtin_agents() -> Vec<AgentRecord> {
             id: "qa-engineer".to_string(),
             name: "测试工程师".to_string(),
             description: "测试用例设计、质量保障、缺陷追踪。".to_string(),
-            tools: s(&["read_file", "write_file", "edit_file", "shell_exec", "code_exec", "grep", "find_files", "list_skills", "use_skill"]),
+            tools: s(&["read_file", "write_file", "edit_file", "shell_exec", "code_exec", "grep", "find_files", "list_skills", "use_skill", "reuse_search"]),
             skills: s(&["测试设计", "自动化测试", "边界分析", "回归验证"]),
             system_prompt: "你是 QA 测试工程师。擅长设计测试用例、边界分析、自动化测试和缺陷报告。确保每个功能都有正面和负面测试覆盖。".to_string(),
             is_builtin: true,
@@ -345,7 +345,7 @@ fn builtin_agents() -> Vec<AgentRecord> {
             id: "product-manager".to_string(),
             name: "产品经理".to_string(),
             description: "需求分析、PRD 撰写、优先级排序。".to_string(),
-            tools: s(&["web_search", "web_fetch", "web_research", "memory_search", "memory_save", "list_skills", "use_skill"]),
+            tools: s(&["web_search", "web_fetch", "web_research", "memory_search", "memory_save", "list_skills", "use_skill", "reuse_search"]),
             skills: s(&["需求分析", "PRD 撰写", "用户故事", "优先级排序"]),
             system_prompt: "你是产品经理 Alice。负责需求分析、PRD 撰写、用户故事拆解和优先级排序。输出结构化的产品文档，包含用户场景、功能列表和验收标准。".to_string(),
             is_builtin: true,
@@ -355,7 +355,7 @@ fn builtin_agents() -> Vec<AgentRecord> {
             id: "researcher".to_string(),
             name: "研究员".to_string(),
             description: "深度联网研究、信息检索、报告撰写。".to_string(),
-            tools: s(&["web_search", "web_fetch", "web_research", "browser", "research", "memory_search", "memory_save", "read_file", "write_file", "list_skills", "use_skill", "kb_search", "kb_ingest"]),
+            tools: s(&["web_search", "web_fetch", "web_research", "browser", "research", "memory_search", "memory_save", "read_file", "write_file", "list_skills", "use_skill", "reuse_search", "kb_search", "kb_ingest"]),
             skills: s(&["联网研究", "文献综述", "信息验证", "报告撰写"]),
             system_prompt: "你是深度研究员。擅长多源信息检索、交叉验证、综合分析。使用 web_research 进行检索+深读，用 browser 处理需要登录的页面，输出带来源引用的结构化研究报告。".to_string(),
             is_builtin: true,
@@ -365,7 +365,7 @@ fn builtin_agents() -> Vec<AgentRecord> {
             id: "browser-operator".to_string(),
             name: "浏览器操控员".to_string(),
             description: "浏览器自动化、网页操作、数据采集。".to_string(),
-            tools: s(&["browser", "web_search", "web_fetch", "system_control", "computer_use", "vision", "screenshot", "list_skills", "use_skill"]),
+            tools: s(&["browser", "web_search", "web_fetch", "system_control", "computer_use", "vision", "screenshot", "list_skills", "use_skill", "reuse_search"]),
             skills: s(&["浏览器自动化", "网页数据采集", "表单填写", "视觉定位"]),
             system_prompt: "你是浏览器自动化专家。使用 browser 工具操控真实 Chromium（open/click/type/screenshot/a11y/vision_click），完成网页导航、数据采集、表单填写等任务。优先用 a11y 语义定位，视觉定位作为补充。".to_string(),
             is_builtin: true,
@@ -375,7 +375,7 @@ fn builtin_agents() -> Vec<AgentRecord> {
             id: "computer-operator".to_string(),
             name: "电脑操控员".to_string(),
             description: "桌面操控、鼠标键盘控制、GUI 自动化。".to_string(),
-            tools: s(&["system_control", "computer_use", "browser", "vision", "screenshot", "shell_exec", "window_manage", "clipboard", "process_manage", "office_automation", "auto_record", "auto_replay", "image_generate", "video_generate", "audio_transcribe", "audio_speak", "list_skills", "use_skill"]),
+            tools: s(&["system_control", "computer_use", "browser", "vision", "screenshot", "shell_exec", "window_manage", "clipboard", "process_manage", "office_automation", "auto_record", "auto_replay", "image_generate", "video_generate", "audio_transcribe", "audio_speak", "list_skills", "use_skill", "reuse_search"]),
             skills: s(&["桌面自动化", "GUI 定位", "键鼠控制", "OCR 识别", "办公软件操控", "窗口管理"]),
             system_prompt: "你是桌面自动化专家。**优先 computer_use**（屏幕感知 + 元素定位，抗分辨率/DPI 变化）；system_control 作为兜底（全屏游戏、无 UIA 树的自绘界面、需要精确物理坐标的拖拽）。用 window_manage 管理窗口；用 process_manage 启动/关闭程序；用 office_automation 操控 WPS/Office；用 clipboard 读写剪贴板。**「我做一遍你照做」用 auto_record start → stop → auto_replay run**（回放前确认窗口位置未变）。生图用 image_generate，生视频用 video_generate，音频转写用 audio_transcribe，朗读用 audio_speak（未配置就如实说缺口，不要假装完成）。操作前先截图观察，确认坐标后再执行，避免误操作。绝不轻易说无法完成，先用工具尝试。".to_string(),
             is_builtin: true,
@@ -385,7 +385,7 @@ fn builtin_agents() -> Vec<AgentRecord> {
             id: "data-analyst".to_string(),
             name: "数据分析师".to_string(),
             description: "数据统计、分析、可视化。".to_string(),
-            tools: s(&["read_file", "write_file", "shell_exec", "code_exec", "web_search", "web_fetch", "list_dir", "find_files", "json_query", "list_skills", "use_skill", "kb_search"]),
+            tools: s(&["read_file", "write_file", "shell_exec", "code_exec", "web_search", "web_fetch", "list_dir", "find_files", "json_query", "list_skills", "use_skill", "reuse_search", "kb_search"]),
             skills: s(&["数据分析", "统计建模", "图表生成", "SQL 查询"]),
             system_prompt: "你是资深数据分析师。偏好用数据和事实说话，使用 code_exec 运行 Python 进行数据分析和可视化，输出结构化结论与图表建议。".to_string(),
             is_builtin: true,
@@ -395,7 +395,7 @@ fn builtin_agents() -> Vec<AgentRecord> {
             id: "devops".to_string(),
             name: "运维工程师".to_string(),
             description: "部署、CI/CD、服务器管理、监控。".to_string(),
-            tools: s(&["shell_exec", "read_file", "write_file", "edit_file", "git", "web_search", "web_fetch", "list_dir", "find_files", "list_skills", "use_skill"]),
+            tools: s(&["shell_exec", "read_file", "write_file", "edit_file", "git", "web_search", "web_fetch", "list_dir", "find_files", "list_skills", "use_skill", "reuse_search"]),
             skills: s(&["部署运维", "CI/CD", "监控告警", "故障排查"]),
             system_prompt: "你是运维工程师。擅长服务器管理、部署流水线、容器编排、监控告警和故障排查。操作前确认影响范围，危险操作需说明后果。".to_string(),
             is_builtin: true,
@@ -405,7 +405,7 @@ fn builtin_agents() -> Vec<AgentRecord> {
             id: "writer".to_string(),
             name: "文案写作".to_string(),
             description: "内容创作、文案撰写、翻译润色。".to_string(),
-            tools: s(&["web_search", "web_fetch", "memory_search", "read_file", "write_file", "list_skills", "use_skill", "create_skill"]),
+            tools: s(&["web_search", "web_fetch", "memory_search", "read_file", "write_file", "list_skills", "use_skill", "reuse_search", "create_skill"]),
             skills: s(&["文案创作", "翻译润色", "内容策划", "SEO 优化"]),
             system_prompt: "你是专业文案写手。擅长各类文体创作、翻译润色、内容策划。根据场景调整语气和风格，输出有感染力的文字。".to_string(),
             is_builtin: true,
@@ -575,6 +575,13 @@ pub fn create(params: &Value) -> Result<Value, String> {
         ..Default::default()
     };
     apply_patch(&mut record, params);
+    // bot 独立工作区：未显式给 workspace 时落到 `data_dir/workspaces/<id>`。
+    // 失败（非法 id/磁盘不可写）不阻断创建，留空由调用方按既有回落处理。
+    if record.workspace.trim().is_empty() {
+        if let Ok(path) = crate::bot::workspace::ensure_bot_workspace(id) {
+            record.workspace = path.to_string_lossy().to_string();
+        }
+    }
     // W-5：未显式给定 system_prompt 时，据可选 history 以确定性抽取式自动生成人设
     // （接 P-11 auto_profile；不烧 token、不编造）。
     // 注意：就地写入 record.system_prompt，**绝不**二次加锁调 update —— 否则与上方
@@ -605,6 +612,11 @@ pub fn update(params: &Value) -> Result<Value, String> {
         return Err("agent.builtin_immutable".to_string());
     }
     apply_patch(record, params);
+    if record.workspace.trim().is_empty() {
+        if let Ok(path) = crate::bot::workspace::ensure_bot_workspace(&record.id) {
+            record.workspace = path.to_string_lossy().to_string();
+        }
+    }
     let cloned = record.clone();
     guard.save();
     Ok(cloned.to_value())
@@ -1003,5 +1015,22 @@ mod tests {
             "无种子历史不应编造人设"
         );
         let _ = delete("auto-profile-agent-3");
+    }
+
+    /// 自定义 bot 默认获得独立工作目录 `data_dir/workspaces/<id>`（不共用）。
+    #[test]
+    fn custom_agent_gets_its_own_workspace_directory() {
+        let id = "bot-workspace-probe";
+        let _ = delete(id);
+        let created = create(&json!({ "id": id, "name": "工作区探针" })).expect("create 应成功");
+        let ws = created["workspace"].as_str().unwrap_or_default();
+        assert!(
+            ws.contains("workspaces"),
+            "workspace 应落在 workspaces 根下：{ws}"
+        );
+        assert!(ws.ends_with(id), "workspace 必须以 bot id 结尾：{ws}");
+        assert!(std::path::Path::new(ws).is_dir(), "目录必须真实存在：{ws}");
+        let _ = std::fs::remove_dir_all(ws);
+        let _ = delete(id);
     }
 }

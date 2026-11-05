@@ -142,7 +142,7 @@ function requestRetry() {
 }
 
 .chat-session-recovery-status__spinner {
-  animation: chat-session-recovery-spin 0.8s linear infinite;
+  animation: chat-session-recovery-spin var(--dur-ambient-800) linear infinite;
   border: 2px solid var(--border-strong);
   border-radius: 50%;
   border-top-color: var(--text-muted);
@@ -166,7 +166,7 @@ function requestRetry() {
   to { transform: rotate(360deg); }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .chat-session-recovery-status {
     align-items: flex-start;
     border-radius: var(--radius-lg);

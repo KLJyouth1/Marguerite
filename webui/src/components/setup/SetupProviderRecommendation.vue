@@ -225,7 +225,7 @@ const stepKeys = computed(() => [
   border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
 }
 
-@media (max-width: 720px) {
+@media (max-width: 767.98px) {
   .setup-provider-recommendation__steps {
     grid-template-columns: 1fr;
   }

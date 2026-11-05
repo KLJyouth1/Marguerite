@@ -8,11 +8,17 @@ A terminal-first, local-first agent workbench — CLI, TUI, Tauri desktop and a
 loopback web console all driving the same engine, the same sessions and the same
 memory. No account, no cloud relay, no telemetry.
 
+**A desktop agent that can prove what it actually did.**
+
+- **Verified:** commit-consistency and README guards, plus the pure-cmd Chinese-path packaging fixture.
+- **Not verified:** the full clean 34-check gate, a refreshed core baseline, and a real installer build.
+- **Known red in latest local runs:** core tests (38 failures), clippy (32 errors), wiring audit (9 items), webui (55 failures), silent-failure guard (15 items).
+
 [![CI](https://github.com/KLJyouth1/Marguerite/actions/workflows/ci.yml/badge.svg)](https://github.com/KLJyouth1/Marguerite/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Rust 1.95+](https://img.shields.io/badge/rust-1.95%2B-blue.svg)](rust-toolchain.toml)
 [![Node 22.12+](https://img.shields.io/badge/node-22.12%2B-green.svg)](webui/.node-version)
-[![Tests](https://img.shields.io/badge/core%20tests-4508%20passing-brightgreen.svg)](#-quality-gates)
+[![Tests](https://img.shields.io/badge/core%20tests-4720%20passing%20%28last%20green%202026--11--01%29-lightgrey.svg)](#-quality-gates)
 [![Web UI: loopback only](https://img.shields.io/badge/web%20UI-loopback%20only-critical.svg)](#-security-model)
 [![Self-improvement: gated](https://img.shields.io/badge/self--improvement-gated%20%C2%B7%20never%20auto--shipped-blueviolet.svg)](#-recursive-self-improvement)
 
@@ -311,7 +317,7 @@ that reports each capability as fully implemented, partial, or narrative-only:
 
 ```bash
 ./target/debug/marguerite-core capabilities
-# 97 total | 96 implemented (85 real + 11 partial) | 1 narrative-only
+# 97 total | 94 implemented (79 real + 15 partial) | 3 narrative-only
 ```
 
 The parts worth your attention:
@@ -373,20 +379,30 @@ bash scripts/verify.sh --clean --all  # same, after clearing incremental caches
 bash scripts/verify.sh --fast         # pre-commit: tests + clippy + typecheck
 bash scripts/verify.sh --pyengine     # Python sidecar only (tests/unit + tests/test_gateway + the contract family, no network, no LLM)
 bash scripts/verify.sh --workbench    # workbench sub-project only (71 offline tests + version sync)
+bash scripts/verify.sh --website      # public website evidence + six negative fixtures
 bash scripts/verify.sh --release      # adds the Tauri release bundle
 ```
 
-Current baseline — the full gate dispatches 27 checks, and the last complete run that
-recorded **27/27** was on 2026-10-31; every number in the table below comes from that run. Every layer
+Current baseline — the full gate dispatches **34 checks** (the wiring audit
+`audit-wiring.py` joined on 2026-11-02; four static-governance guards — assertion
+strength, page budget, placeholder data, license headers — and the test-baseline
+reconciler joined on 2026-11-03).
+The last complete clean run measured **28/28** on 2026-11-01 (exit 0, no `[SKIP]`).
+Checks 29–34 were added later and have not had a full clean rerun; check 29
+(`audit-wiring.py`) currently fails. The core row remains the 2026-11-01 measurement
+because the latest core attempt stops at `context/compaction.rs` E0308 before running tests. The table below contains layer baselines,
+not a claim that all 34 checks currently pass. The original public website was restored byte-for-byte;
+its new authority gate is temporarily detached from `--all` and CI until the original
+passes it, while the optional `--website` mode retains the failure baseline. Every layer
 below runs in CI (`.github/workflows/ci.yml`) except the web e2e layer, which is
 **local-gate-only for now**: CI would need a Playwright browser cache and a
 Rust-built gateway in the same job (tracked as follow-up, not silently claimed).
 
 | Gate | Result |
 |---|---|
-| `cargo test -p marguerite-core --lib` | 4566 passed / 0 failed / 25 ignored |
+| `cargo test -p marguerite-core --lib` | 4720 passed / 0 failed / 25 ignored |
 | core integration tests (`core/tests/{e2e,plugin_manifest_gate,plugin_patch_gate,tui_model_panel}`) | offline and deterministic; `third_party_integration` is `[SKIP]` when `third_party/` is absent (a skip is never counted as a pass) |
-| `webui` unit tests (Vitest) | 5085 passed / 0 failed (516 files) |
+| `webui` unit tests (Vitest) | 5505 passed / 55 failed (575 files), measured 2026-11-03; 52 timeouts and 3 assertion failures |
 | `pyengine` unit tests (pytest, `tests/unit`) | 823 passed / 0 failed / 7 skipped |
 | `pyengine` gateway contracts (pytest, `tests/test_gateway`) | 2956 passed / 0 failed / 11 skipped |
 | `pyengine` contract family (pytest, `tests/test_{ci,migrations,sandbox,onboarding,tools,recovery}`) | 4387 passed / 0 failed / 390 skipped |
@@ -400,7 +416,9 @@ Rust-built gateway in the same job (tracked as follow-up, not silently claimed).
 | i18n | 6 locales at full parity (6297 keys each), plus a source-vs-dictionary check so a key no locale defines cannot ship |
 | `scripts/check-secrets.py` | no real-looking API key in any file that would ship — a fixture must label itself (`sk-fake-…`) or it fails |
 | `scripts/check-doc-links.py` | every relative link in this project's own docs resolves (vendored skill packs are out of scope) |
-| `scripts/check-readme-claims.py` | the English and Chinese READMEs agree on every hard fact, and the gate total they print is the number of checks `verify.sh --all` actually dispatches |
+| `scripts/check-capability-claims.py` | the capability registry (`core/src/domain/capabilities.rs`, what the TUI and the desktop GUI render) may only name a function that is actually on a chain: a symbol defined in this tree with zero production call sites — no `use` re-export, no comment, no `#[cfg(test)]` body counted — fails; a clause that asserts a mechanism (a hook, auto-injection, something 「供渲染消费」, a second signature check, an upstream version pin) without naming a countable symbol fails too, and so does a DSH fusion ledger whose self-declared row counts no longer match the rows under it. Runs its own 19 fixtures (7 mask-layer + 6 ledger + 6 mechanism) before every audit |
+| `scripts/check-readme-claims.py` | the English and Chinese READMEs agree on every hard fact, and every N/N all-green claim has a same-date exit-0 measurement record |
+| `scripts/check-test-baselines.py` | core/webui counts in both READMEs and `docs/agents/02-build-and-test.md`, plus the dispatched gate count here and in `AGENTS.md`, match the same run's test summaries |
 | `scripts/check-batch-parse.py` | every tracked `.cmd`/`.bat` is dry-run through `cmd.exe` with its commands neutered to `echo`; a UTF-8-without-BOM Chinese script gets its lines split mid-character into phantom commands (measured: 71 stderr lines from `package_full.cmd`), so the packaging scripts ship as GBK + CRLF and this proves the parser agrees |
 | `scripts/check-website-claims.py` | the landing page's 23 printed numbers (code lines, architecture guards, RPC declarations, CLI routes, test baselines, BPM) are re-measured from the shipping file set, every path it cites exists, and it links no source repository — runs in CI, not in `verify.sh`, so the gate total above stays the dispatched count |
 | `workbench` backend tests (pytest) | 71 offline tests — this sub-project ships, so it is gated like the rest |
@@ -470,7 +488,7 @@ Marguerite is **pre-1.0 and moving fast**. Honest notes:
 
 - Version numbers across the four front ends are now pinned to `core/Cargo.toml`
   and enforced by `scripts/check-version-sync.py` in CI. The engine version is
-  authoritative (`marguerite-core --version`; currently `0.2.19`).
+  authoritative (`marguerite-core --version`; currently `0.2.20`).
 - The desktop app expects the web console bundle next to it. Run it from a packaged
   installer or from the repository — a bare copied `.exe` cannot serve a console it
   does not have. Since this round it no longer fails silently in that case: the
@@ -482,7 +500,7 @@ Marguerite is **pre-1.0 and moving fast**. Honest notes:
   its own Python backend (`engine` · `api` · `cli` · `llmlab` · `ttc` · `agentloop`),
   its own React SPA served by FastAPI on `:8011`, its own packaging pipeline, and
   **its own version line** (`workbench/VERSION`, currently `1.1.0` — independent of the
-  engine's `0.2.19`). It bridges the core store through `core_bridge`, in the same spirit
+  engine's `0.2.20`). It bridges the core store through `core_bridge`, in the same spirit
   as `pyengine/`; the Rust binaries do not import it. Its 71 offline tests and its
   version gate had never been run by any gate until this round, even though the
   sub-project ships — `verify.sh --workbench` now covers both.

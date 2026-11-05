@@ -32,6 +32,12 @@
       </div>
     </section>
 
+    <!-- 主智能体能力自检：agent.selfcheck 此前只有后端与测试，能力中心看不到结果。 -->
+    <section class="hub-selfcheck" data-testid="hub-selfcheck">
+      <button class="btn btn--sm btn--ghost" :disabled="selfcheckBusy" @click="runSelfcheck">agent.selfcheck</button>
+      <span v-if="selfcheckNotice" class="hub-selfcheck__notice">{{ selfcheckNotice }}</span>
+    </section>
+
     <!-- P3 打通：能力注册表（capabilities.groups 单一事实源）——与对话编排面板 /
          舰队页探测 / 权限矩阵共享；点击组卡片展开该组能力明细。 -->
     <section v-if="registry" class="hub-registry" aria-label="capability registry">
@@ -124,6 +130,22 @@ interface CapabilityGroupRow {
 const registry = ref<CapabilityGroupRow[] | null>(null)
 const registryFailed = ref(false)
 const expandedGroup = ref<string | null>(null)
+const selfcheckBusy = ref(false)
+const selfcheckNotice = ref('')
+
+async function runSelfcheck() {
+  if (selfcheckBusy.value) return
+  selfcheckBusy.value = true
+  selfcheckNotice.value = ''
+  try {
+    const data = await rpc.call<Record<string, unknown>>('agent.selfcheck', {})
+    const tools = Array.isArray(data.tools) ? data.tools.length : null
+    const skills = Array.isArray(data.skills) ? data.skills.length : null
+    selfcheckNotice.value = `agent.selfcheck: ok=${String(data.ok ?? '—')}${tools != null ? ` · tools=${tools}` : ''}${skills != null ? ` · skills=${skills}` : ''}`
+  } catch (e) {
+    selfcheckNotice.value = `agent.selfcheck 失败：${e instanceof Error ? e.message : String(e)}`
+  } finally { selfcheckBusy.value = false }
+}
 
 function toggleGroup(id: string) {
   expandedGroup.value = expandedGroup.value === id ? null : id
@@ -187,12 +209,14 @@ onMounted(load)
 .hub-kicker {
   margin: 0 0 4px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--accent);
 }
 
+.hub-selfcheck { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.hub-selfcheck__notice { color: var(--text-muted); font-size: var(--fs-xs); }
 .hub-meter {
   display: flex;
   flex-direction: column;
@@ -222,7 +246,7 @@ onMounted(load)
   padding: 4px 10px;
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--text) 8%, var(--card));
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 
 .hub-pill--accent { color: var(--accent); }
@@ -241,8 +265,8 @@ onMounted(load)
   margin-bottom: 10px;
 }
 
-.hub-registry__head b { font-family: var(--font-display); font-size: 14px; }
-.hub-registry__head span { font-size: 11px; color: var(--text-dim); line-height: 1.5; }
+.hub-registry__head b { font-family: var(--font-display); font-size: var(--fs-sm); }
+.hub-registry__head span { font-size: var(--fs-2xs); color: var(--text-dim); line-height: 1.5; }
 
 .hub-registry__grid {
   display: grid;
@@ -282,8 +306,8 @@ onMounted(load)
   gap: 10px;
 }
 
-.hub-reg-group__row b { font-size: 13px; }
-.hub-reg-group__meta { font-size: 11px; color: var(--text-dim); white-space: nowrap; }
+.hub-reg-group__row b { font-size: var(--fs-xs); }
+.hub-reg-group__meta { font-size: var(--fs-2xs); color: var(--text-dim); white-space: nowrap; }
 
 .hub-reg-group__items {
   display: flex;
@@ -298,11 +322,11 @@ onMounted(load)
   padding: 3px 8px;
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--text) 7%, transparent);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
 }
 
 .hub-reg-cap b { font-weight: 600; color: var(--text); }
-.hub-reg-cap i { font-style: normal; font-size: 10px; color: var(--text-dim); }
+.hub-reg-cap i { font-style: normal; font-size: var(--fs-2xs); color: var(--text-dim); }
 
 .hub-reg-cap--real { border: 1px solid color-mix(in srgb, var(--ok) 35%, transparent); }
 .hub-reg-cap--partial { border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent); }
@@ -314,7 +338,7 @@ onMounted(load)
   border: 1px dashed var(--hairline);
   border-radius: var(--radius-sm);
   color: var(--text-dim);
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 
 .hub-grid {
@@ -357,13 +381,13 @@ onMounted(load)
   min-width: 0;
 }
 
-.hub-card__body b { font-family: var(--font-display); font-size: 14px; }
-.hub-card__body span { font-size: 11px; color: var(--text-dim); line-height: 1.45; }
-.hub-card__body i { font-style: normal; font-size: 11px; color: var(--accent); }
+.hub-card__body b { font-family: var(--font-display); font-size: var(--fs-sm); }
+.hub-card__body span { font-size: var(--fs-2xs); color: var(--text-dim); line-height: 1.45; }
+.hub-card__body i { font-style: normal; font-size: var(--fs-2xs); color: var(--accent); }
 
 .hub-card__arrow {
   color: var(--text-dim);
-  font-size: 14px;
+  font-size: var(--fs-sm);
   transition: transform var(--dur-fast) var(--ease-spring), color var(--dur-fast) var(--ease-standard);
 }
 

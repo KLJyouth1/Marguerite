@@ -21,6 +21,10 @@
     <p v-if="capabilityIsolationNote" class="sandbox-settings__note" data-testid="sandbox-capability-note">
       {{ capabilityIsolationNote }}
     </p>
+    <!-- 后端能力如实展示：local-process 不是隔离边界；docker 缺失/未实现显示 unsupported + 原因 -->
+    <p v-if="providerBackendNote" class="sandbox-settings__note" data-testid="sandbox-provider-note">
+      {{ providerBackendNote }}
+    </p>
 
     <div v-if="loading" class="sandbox-settings__state" role="status">
       {{ t('shared.loading') }}
@@ -338,6 +342,22 @@ const capabilityIsolationNote = computed(() => {
     return t('settings.sandbox.policyAndBrowserReady')
   }
   return ''
+})
+/** 后端能力原文：`local-process: supported · isolated=false · docker: unsupported — 原因`。
+ *  不翻译 reason（后端已是用户语言）；不把 local-process 渲染成「已启用隔离」。 */
+const providerBackendNote = computed(() => {
+  const list = capability.value?.providers
+  if (!list?.length) return ''
+  const execution = capability.value?.executionBackend
+    ? `execution=${capability.value.executionBackend} · `
+    : ''
+  return execution + list
+    .map((p) => {
+      const isolation = p.isolated ? '' : ' · isolated=false'
+      const reason = p.status === 'unsupported' && p.reason ? ` — ${p.reason}` : ''
+      return `${p.backend}: ${p.status}${isolation}${reason}`
+    })
+    .join(' · ')
 })
 const {
   loading,
@@ -729,7 +749,7 @@ onMounted(() => void loadBrowserStatus())
 .sandbox-detail {
   margin-top: 0.3rem;
   color: var(--text-muted);
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
   line-height: 1.45;
 }
 
@@ -757,7 +777,7 @@ onMounted(() => void loadBrowserStatus())
   border: 1px solid var(--border);
   border-radius: var(--radius-full);
   color: var(--text-muted);
-  font-size: 0.7rem;
+  font-size: var(--fs-2xs);
 }
 
 .sandbox-settings__status.is-ready {
@@ -768,7 +788,7 @@ onMounted(() => void loadBrowserStatus())
 .sandbox-setup-result {
   padding: 0 0.2rem;
   color: var(--text-muted);
-  font-size: 0.76rem;
+  font-size: var(--fs-xs);
   line-height: 1.45;
 }
 
@@ -806,7 +826,7 @@ onMounted(() => void loadBrowserStatus())
   margin-top: 0.25rem;
   overflow: hidden;
   color: var(--text-muted);
-  font-size: 0.76rem;
+  font-size: var(--fs-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -832,7 +852,7 @@ onMounted(() => void loadBrowserStatus())
   color: var(--text-muted);
   cursor: pointer;
   font: inherit;
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
 }
 
@@ -895,7 +915,7 @@ onMounted(() => void loadBrowserStatus())
 .sandbox-advanced-row small {
   overflow: hidden;
   color: var(--text-muted);
-  font-size: 0.73rem;
+  font-size: var(--fs-2xs);
   font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -918,7 +938,7 @@ onMounted(() => void loadBrowserStatus())
 
 .sandbox-list__chevron {
   color: var(--text-muted);
-  font-size: 1.45rem;
+  font-size: var(--fs-xl);
   font-weight: 300;
 }
 
@@ -946,7 +966,7 @@ onMounted(() => void loadBrowserStatus())
   margin-top: 0.25rem;
   overflow: hidden;
   color: var(--text-muted);
-  font-size: 0.74rem;
+  font-size: var(--fs-2xs);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -967,11 +987,11 @@ onMounted(() => void loadBrowserStatus())
   color: var(--accent);
   cursor: pointer;
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
 }
 
 .sandbox-back span {
-  font-size: 1.55rem;
+  font-size: var(--fs-xl);
   line-height: 1;
 }
 
@@ -987,7 +1007,7 @@ onMounted(() => void loadBrowserStatus())
 .sandbox-advanced-status p {
   margin-top: 0.2rem;
   color: var(--text-muted);
-  font-size: 0.74rem;
+  font-size: var(--fs-2xs);
 }
 
 .sandbox-card {
@@ -1018,7 +1038,7 @@ onMounted(() => void loadBrowserStatus())
   min-width: 0;
   overflow-wrap: anywhere;
   color: var(--text);
-  font-size: 0.74rem;
+  font-size: var(--fs-2xs);
 }
 
 .sandbox-rule > code,
@@ -1098,7 +1118,7 @@ onMounted(() => void loadBrowserStatus())
   border-inline-start: 3px solid var(--warn);
   background: color-mix(in srgb, var(--warn) 8%, transparent);
   color: var(--text-muted);
-  font-size: 0.76rem;
+  font-size: var(--fs-xs);
   line-height: 1.45;
 }
 
@@ -1118,7 +1138,7 @@ onMounted(() => void loadBrowserStatus())
 
 .sandbox-lan-rules p {
   color: var(--text-muted);
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
 }
 
 .sandbox-lan-rules strong {
@@ -1152,7 +1172,7 @@ onMounted(() => void loadBrowserStatus())
   color: var(--text-muted);
 }
 
-@media (max-width: 720px) {
+@media (max-width: 767.98px) {
   .sandbox-settings__header,
   .sandbox-card__head,
   .sandbox-option {

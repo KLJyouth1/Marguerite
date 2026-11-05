@@ -240,6 +240,7 @@
             <div class="drawer__footer">
               <template v-if="drawerMode === 'view'">
                 <button class="btn btn--ghost" @click="requestCloseDrawer">{{ t('common.close') }}</button>
+                <button class="btn btn--ghost" :disabled="agentGetBusy" @click="refreshAgentFromGateway">agents.get</button>
                 <button v-if="drawerIsBuiltin" class="btn btn--primary" @click="customizeFromBuiltin(drawerAgentId)">
                   <Icon name="plus" :size="16" />
                   <span>{{ t('console.agents.customize') }}&hellip;</span>
@@ -259,29 +260,25 @@
     </Teleport>
 
     <!-- Confirm modal -->
-    <Teleport to="body">
-      <Transition name="modal">
-        <div v-if="confirmOpen" class="modal-overlay" @click="cancelConfirm">
-          <div
-            ref="confirmRef"
-            class="modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="agents-confirm-title"
-            @click.stop
-          >
-            <h3 id="agents-confirm-title" class="modal__title">{{ confirmTitle }}</h3>
-            <div class="modal__body">
-              <p>{{ confirmBody }}</p>
-            </div>
-            <div class="modal__footer">
-              <button :class="['btn', confirmPrimaryClass]" @click="onConfirmPrimary">{{ confirmPrimaryLabel }}</button>
-              <button ref="confirmCancelBtn" class="btn btn--ghost" @click="cancelConfirm">{{ t('common.cancel') }}</button>
-            </div>
-          </div>
+    <ModalShell :open="confirmOpen" @overlay="cancelConfirm">
+      <div
+        ref="confirmRef"
+        class="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="agents-confirm-title"
+        @click.stop
+      >
+        <h3 id="agents-confirm-title" class="modal__title">{{ confirmTitle }}</h3>
+        <div class="modal__body">
+          <p>{{ confirmBody }}</p>
         </div>
-      </Transition>
-    </Teleport>
+        <div class="modal__footer">
+          <button :class="['btn', confirmPrimaryClass]" @click="onConfirmPrimary">{{ confirmPrimaryLabel }}</button>
+          <button ref="confirmCancelBtn" class="btn btn--ghost" @click="cancelConfirm">{{ t('common.cancel') }}</button>
+        </div>
+      </div>
+    </ModalShell>
   </div>
 </template>
 
@@ -293,6 +290,7 @@ import { useRpcStore } from '@/stores/rpc'
 import Icon from '@/components/Icon.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
+import ModalShell from '@/components/ModalShell.vue'
 import { useAgentsData } from '@/composables/agents/useAgentsData'
 import { isAgentBuiltin, useAgentDrawer } from '@/composables/agents/useAgentDrawer'
 import { useDialogA11y } from '@/composables/useDialogA11y'
@@ -345,6 +343,21 @@ const {
 } = useAgentDrawer(agents, confirmDiscard)
 
 useDialogA11y(drawerRef, drawerOpen, () => { void requestCloseDrawer() })
+
+/** `agents.get`：按 id 重读单个智能体（抽屉里的详情刷新口，此前只有后端与测试）。 */
+const agentGetBusy = ref(false)
+async function refreshAgentFromGateway() {
+  const id = drawerAgentId.value
+  if (!id || agentGetBusy.value) return
+  agentGetBusy.value = true
+  try {
+    const data = await rpc.call<Record<string, unknown>>('agents.get', { id })
+    const agent = (data.agent && typeof data.agent === 'object' ? data.agent : data) as Record<string, unknown>
+    pushToast(`agents.get: ${String(agent.name ?? agent.id ?? id)} · ${String(agent.description ?? '')}`.slice(0, 160), { tone: 'ok' })
+  } catch (e) {
+    pushToast(`agents.get 失败：${e instanceof Error ? e.message : String(e)}`, { tone: 'danger' })
+  } finally { agentGetBusy.value = false }
+}
 useDialogA11y(confirmRef, confirmOpen, cancelConfirm, { initialFocus: confirmCancelBtn })
 
 // ---------------------------------------------------------------------------
@@ -685,7 +698,7 @@ function rpcErrorCode(err: unknown): string {
   display: inline-flex;
   gap: 4px;
   padding: 4px 8px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 
 .ag-iconbtn:hover {
@@ -750,7 +763,7 @@ function rpcErrorCode(err: unknown): string {
 
 .ag-chips-label {
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   margin-right: 4px;
   text-transform: uppercase;
@@ -762,7 +775,7 @@ function rpcErrorCode(err: unknown): string {
   border-radius: var(--radius-sm);
   color: var(--text-muted);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   padding: 2px 8px;
 }
 
@@ -776,7 +789,7 @@ function rpcErrorCode(err: unknown): string {
   border-radius: var(--radius-sm);
   color: var(--text-muted);
   display: inline-flex;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   letter-spacing: 0.04em;
   padding: 3px 8px;
@@ -819,7 +832,7 @@ function rpcErrorCode(err: unknown): string {
   position: fixed;
   right: 0;
   top: 0;
-  z-index: 1000; /* Layer: view-drawer */
+  z-index: var(--layer-drawer); /* Layer: view-drawer */
 }
 
 .drawer {
@@ -953,19 +966,6 @@ function rpcErrorCode(err: unknown): string {
 }
 
 /* Modal */
-.modal-overlay {
-  align-items: center;
-  background: var(--scrim);
-  bottom: 0;
-  display: flex;
-  justify-content: center;
-  left: 0;
-  position: fixed;
-  right: 0;
-  top: 0;
-  z-index: 1100; /* Layer: modal-dialog */
-}
-
 .modal {
   background: var(--bg-surface);
   border: 1px solid var(--border);
@@ -1005,23 +1005,13 @@ function rpcErrorCode(err: unknown): string {
   opacity: 0;
 }
 
-.modal-enter-active,
-.modal-leave-active {
-  transition: opacity var(--dur-base);
-}
-
-.modal-enter-from,
-.modal-leave-to {
-  opacity: 0;
-}
-
-@media (max-width: 980px) {
+@media (max-width: 1100px) {
   .stat-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 767.98px) {
   .ag-stage__header {
     align-items: stretch;
     flex-direction: column;

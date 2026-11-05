@@ -294,7 +294,10 @@ pub fn build_router(state: Arc<GatewayState>) -> Router {
         // 必须**明确**回 JSON，不能落进 SPA 静态回退（否则前端 JSON.parse 抛错、失败被静默吞掉）。
         // 用 any() 覆盖所有方法；上面按方法注册的具体端点（如 /api/health、/api/approvals*、
         // /api/v1/artifacts/{id}）在 axum 里优先匹配，仍由 Rust 直接服务。
-        .route("/api/{*path}", any(crate::gateway::sidecar_proxy::api_proxy))
+        .route(
+            "/api/{*path}",
+            any(crate::gateway::sidecar_proxy::api_proxy),
+        )
         // axum 通配符 `{*path}` 不匹配空路径，根路径单独注册
         .route("/control", get(control_root))
         .route("/control/", get(control_root))
@@ -331,6 +334,10 @@ pub async fn run(state: Arc<GatewayState>, port: u16) -> anyhow::Result<()> {
     // 必须在任何 ApprovalGate 构造前执行——ModeManager/ChainExecutor 均在
     // 首次 chat.send 时才惰性建门。
     crate::mode::set_approval_timeout_secs(state.config.guard.approval_timeout_secs);
+    // 无人值守只读白名单注入（默认开启；`false` 时无人值守场景一律 ask）。
+    crate::guard::approval_policy::set_unattended_allowlist(
+        state.config.guard.unattended_allowlist,
+    );
     // 侧车在后台异步启动（不阻塞网关 HTTP/WS 服务；失败自动降级纯 Rust 模式）。
     // 之前用 timeout(3s) 在 detect 阶段就被取消导致 channels.* 恒不可用，现改为
     // 常驻后台任务，Python 3.12+ 探测与启动完成后自动注册 py_client() 供方法代理。
@@ -352,6 +359,36 @@ pub async fn run(state: Arc<GatewayState>, port: u16) -> anyhow::Result<()> {
     // 用量台账在网关启动时立即初始化（不等首次 chat.send），
     // 否则用量页在首次对话前查 usage.status 会拿到全零。
     crate::usage::init();
+
+    // 独立调度器（不依赖对话）：启动即补跑停机期间错过的提醒，此后常驻扫描。
+    // 触发面与 chat 完全解耦——此前只在每轮对话结束后触发，没有对话时定时任务是死的。
+    tokio::spawn(crate::schedule::runner::spawn_default(state.bus.clone()));
+
+    // 回合级断点启动诊断：告诉用户「有几轮可续跑」，而不是静默丢弃。
+    // 真正的续跑发生在同一回合重试时（`turn-<n>` 键相同），这里不自动重放。
+    if let Ok(store) = crate::agent::turn_checkpoint::TurnCheckpointStore::open_default() {
+        let running = store.list_running();
+        if !running.is_empty() {
+            tracing::warn!(
+                target: "marguerite.turn_checkpoint",
+                count = running.len(),
+                "发现未完成回合断点：同一回合重试时将从断点续跑（已发生副作用不重放）"
+            );
+        }
+    }
+
+    // 工具失败防线：启动即初始化账本（仅开关开启时）。
+    // 目的：①登记本实例 owner（doctor 能显示「N 个实例共享同一账本」，10min 心跳估算）；
+    // ②启动维护把**其他进程**遗留的 Started 提升为 unknown（事件 ledger_restart_promoted）。
+    // 开关关闭时不打开/不创建账本（默认关闭纪律）；doctor 会如实报「无法判定」并说明风险。
+    let reliability = crate::tools::reliability::global();
+    if reliability.config().enabled {
+        tracing::info!(
+            target: "marguerite.tool_reliability",
+            path = %crate::tools::reliability::ledger_db_path().display(),
+            "工具副作用账本已在网关启动时初始化（owner 心跳已登记）"
+        );
+    }
 
     // KB 启动自检：索引里的文件来源记录 vs 磁盘现状，漂移则写重建标记（不自动重建）。
     // 后台任务 + 2s 超时：自检只是增强，超时即放弃并告警，绝不阻塞启动。
@@ -474,7 +511,11 @@ async fn ws_handler(
             "WS 握手被拒绝：Origin 不在白名单（默认白名单 + gateway.origin_allowlist 配置扩展）"
         );
         // 审计只记 Origin 字符串（非敏感），便于追溯恶意页面来源。
-        audit_ws_rejection("ws.handshake", origin.unwrap_or("(no-origin)"), "origin_not_allowed");
+        audit_ws_rejection(
+            "ws.handshake",
+            origin.unwrap_or("(no-origin)"),
+            "origin_not_allowed",
+        );
         return (
             StatusCode::FORBIDDEN,
             axum::Json(serde_json::json!({
@@ -1040,9 +1081,7 @@ fn request_accept_language(headers: &HeaderMap) -> Option<&str> {
 /// 非 UTF-8 / 非法头按「没给」处理：让请求退回完整 200 响应，
 /// 而不是因为一个畸形头就 416 —— 播放器能播总比报错好。
 fn request_range(headers: &HeaderMap) -> Option<&str> {
-    headers
-        .get(header::RANGE)
-        .and_then(|v| v.to_str().ok())
+    headers.get(header::RANGE).and_then(|v| v.to_str().ok())
 }
 
 /// 宽松百分号解码（只处理合法 `%XX`；非法序列原样保留）。
@@ -1114,11 +1153,7 @@ fn audit_ws_rejection(method: &str, target: &str, reason: &str) {
     match crate::audit_store::AuditStore::open_default() {
         Ok(store) => {
             if let Err(e) = store.append(crate::audit_store::AuditRecord::new(
-                ts,
-                "gateway",
-                method,
-                target,
-                reason,
+                ts, "gateway", method, target, reason,
             )) {
                 tracing::warn!(err = %e, "安全审计落盘失败（拒绝仍生效）");
             }
@@ -1581,7 +1616,10 @@ async fn api_rate_limit_layer(
 ) -> Response {
     if state.rate_limit_enabled && rate_limit_applies(req.uri().path()) {
         if let Err(err) = state.rate_limiter.check("loopback") {
-            return (StatusCode::TOO_MANY_REQUESTS, axum::Json(err.json_rpc_error()))
+            return (
+                StatusCode::TOO_MANY_REQUESTS,
+                axum::Json(err.json_rpc_error()),
+            )
                 .into_response();
         }
     }
@@ -1738,7 +1776,9 @@ mod tests {
         assert!(decoded_has_traversal(r"/control/static\..\secret"));
         assert!(decoded_has_traversal("/control/static/%2e%2e/secret"));
         assert!(!decoded_has_traversal("/control/assets/app.js"));
-        assert!(!decoded_has_traversal("/control/static/island3d/code_crystal.glb"));
+        assert!(!decoded_has_traversal(
+            "/control/static/island3d/code_crystal.glb"
+        ));
     }
 
     #[test]
@@ -1836,10 +1876,20 @@ mod tests {
 
         // 未带 token 的代理调用必须 401（否则本机进程可借侧车通道零凭据操作）
         let unauth = http_request(addr, "POST", "/api/no-such-endpoint", Some("{}")).await;
-        assert!(unauth.starts_with("HTTP/1.1 401"), "代理无 token 应 401: {unauth}");
+        assert!(
+            unauth.starts_with("HTTP/1.1 401"),
+            "代理无 token 应 401: {unauth}"
+        );
 
         // POST 到未实现端点 -> 501 且响应体是 JSON（不是 HTML）
-        let raw = http_request_auth(addr, "POST", "/api/no-such-endpoint", Some("{}"), "api-probe-token").await;
+        let raw = http_request_auth(
+            addr,
+            "POST",
+            "/api/no-such-endpoint",
+            Some("{}"),
+            "api-probe-token",
+        )
+        .await;
         assert!(raw.starts_with("HTTP/1.1 501"), "应为 501，实际: {raw}");
         assert!(
             raw.contains("\"error\":\"not_implemented\""),
@@ -1851,13 +1901,17 @@ mod tests {
         );
         // Content-Type 必须是 JSON，客户端才会用 JSON.parse 而不是当页面处理
         assert!(
-            raw.to_ascii_lowercase().contains("content-type: application/json"),
+            raw.to_ascii_lowercase()
+                .contains("content-type: application/json"),
             "Content-Type 应为 application/json: {raw}"
         );
 
         // /api/health 仍然 200 JSON（通配路由不得遮蔽更具体的注册）
         let health = http_request(addr, "GET", "/api/health", None).await;
-        assert!(health.starts_with("HTTP/1.1 200"), "health 应 200: {health}");
+        assert!(
+            health.starts_with("HTTP/1.1 200"),
+            "health 应 200: {health}"
+        );
         assert!(health.contains("\"status\":\"ok\""), "health 体: {health}");
     }
 
@@ -1893,23 +1947,53 @@ mod tests {
 
         // 无 token → 401（写接口必须 fail-closed）
         let unauth = http_request(addr, "POST", "/api/elevated-mode", Some(&bypass_body)).await;
-        assert!(unauth.starts_with("HTTP/1.1 401"), "匿名写请求应 401: {unauth}");
+        assert!(
+            unauth.starts_with("HTTP/1.1 401"),
+            "匿名写请求应 401: {unauth}"
+        );
         assert!(
             !crate::guard::elevated::global().skips_approval_for(Some(session)),
             "被拒绝的请求不能改变提权台账"
         );
 
         // 缺 sessionKey → 400
-        let missing = http_request_auth(addr, "POST", "/api/elevated-mode", Some("{}"), "api-probe-token").await;
-        assert!(missing.starts_with("HTTP/1.1 400"), "缺 sessionKey 应 400: {missing}");
+        let missing = http_request_auth(
+            addr,
+            "POST",
+            "/api/elevated-mode",
+            Some("{}"),
+            "api-probe-token",
+        )
+        .await;
+        assert!(
+            missing.starts_with("HTTP/1.1 400"),
+            "缺 sessionKey 应 400: {missing}"
+        );
 
         // 非法 mode → 400（不能静默当成 off/bypass）
         let bogus = r#"{"sessionKey":"agent:p2-3-rest-test","mode":"yolo"}"#;
-        let bogus_resp = http_request_auth(addr, "POST", "/api/elevated-mode", Some(bogus), "api-probe-token").await;
-        assert!(bogus_resp.starts_with("HTTP/1.1 400"), "非法 mode 应 400: {bogus_resp}");
+        let bogus_resp = http_request_auth(
+            addr,
+            "POST",
+            "/api/elevated-mode",
+            Some(bogus),
+            "api-probe-token",
+        )
+        .await;
+        assert!(
+            bogus_resp.starts_with("HTTP/1.1 400"),
+            "非法 mode 应 400: {bogus_resp}"
+        );
 
         // bypass → 200，并且台账真的记下（执行链据此跳过 Confirm）
-        let ok = http_request_auth(addr, "POST", "/api/elevated-mode", Some(&bypass_body), "api-probe-token").await;
+        let ok = http_request_auth(
+            addr,
+            "POST",
+            "/api/elevated-mode",
+            Some(&bypass_body),
+            "api-probe-token",
+        )
+        .await;
         assert!(ok.starts_with("HTTP/1.1 200"), "合法请求应 200: {ok}");
         assert!(ok.contains("\"mode\":\"bypass\""), "响应应回显模式: {ok}");
         assert!(
@@ -1919,7 +2003,14 @@ mod tests {
 
         // off → 200 且清除
         let off_body = format!(r#"{{"sessionKey":"{session}","mode":"off"}}"#);
-        let off = http_request_auth(addr, "POST", "/api/elevated-mode", Some(&off_body), "api-probe-token").await;
+        let off = http_request_auth(
+            addr,
+            "POST",
+            "/api/elevated-mode",
+            Some(&off_body),
+            "api-probe-token",
+        )
+        .await;
         assert!(off.starts_with("HTTP/1.1 200"), "关闭提权应 200: {off}");
         assert!(off.contains("\"mode\":\"off\""), "关闭响应: {off}");
         assert!(
@@ -1952,7 +2043,10 @@ mod tests {
         ] {
             assert!(is_control_ui_request(path, &get), "GET {path} 应下发安全头");
         }
-        assert!(is_control_ui_request("/control/", &head), "HEAD 与 GET 同权");
+        assert!(
+            is_control_ui_request("/control/", &head),
+            "HEAD 与 GET 同权"
+        );
 
         // 控制面 → 否
         for path in [
@@ -1965,13 +2059,19 @@ mod tests {
             "/ready",
             "/readyz",
         ] {
-            assert!(!is_control_ui_request(path, &get), "GET {path} 不得下发安全头");
+            assert!(
+                !is_control_ui_request(path, &get),
+                "GET {path} 不得下发安全头"
+            );
         }
 
         // 非控制台路径 / 写方法 → 否
         assert!(!is_control_ui_request("/", &get), "根路径不是控制台文档");
         assert!(!is_control_ui_request("/favicon.ico", &get));
-        assert!(!is_control_ui_request("/controling", &get), "前缀必须按段匹配");
+        assert!(
+            !is_control_ui_request("/controling", &get),
+            "前缀必须按段匹配"
+        );
         assert!(!is_control_ui_request("/control/", &post), "写方法不下发");
     }
 
@@ -1992,10 +2092,16 @@ mod tests {
             assert!(raw.starts_with("HTTP/1.1 200"), "{path} 应 200: {raw}");
             let lower = raw.to_ascii_lowercase();
             assert!(
-                lower.contains(&format!("content-security-policy: {}", CONTROL_UI_CSP.to_ascii_lowercase())),
+                lower.contains(&format!(
+                    "content-security-policy: {}",
+                    CONTROL_UI_CSP.to_ascii_lowercase()
+                )),
                 "{path} 缺 CSP 或值不符: {raw}"
             );
-            assert!(lower.contains("x-frame-options: deny"), "{path} 缺 X-Frame-Options: {raw}");
+            assert!(
+                lower.contains("x-frame-options: deny"),
+                "{path} 缺 X-Frame-Options: {raw}"
+            );
             assert!(
                 lower.contains("x-content-type-options: nosniff"),
                 "{path} 缺 nosniff: {raw}"
@@ -2008,9 +2114,14 @@ mod tests {
 
         // 控制面：不得带上 UI 的安全头
         let health = http_request(addr, "GET", "/api/health", None).await;
-        assert!(health.starts_with("HTTP/1.1 200"), "health 应 200: {health}");
         assert!(
-            !health.to_ascii_lowercase().contains("content-security-policy"),
+            health.starts_with("HTTP/1.1 200"),
+            "health 应 200: {health}"
+        );
+        assert!(
+            !health
+                .to_ascii_lowercase()
+                .contains("content-security-policy"),
             "控制面响应不该带 CSP: {health}"
         );
     }
@@ -2092,6 +2203,7 @@ mod tests {
     /// 于是「允许」按钮永远打不通，链式执行器只能等审批超时按 fail-closed 失败。
     #[tokio::test]
     async fn test_approvals_rest_lists_and_resolves_pending() {
+        let _singleton_guard = crate::tests::test_serialization::lock().await;
         use crate::guard::approval_registry::global_registry;
         use crate::guard::gateway::{ApprovalGate, RiskLevel};
         use std::sync::Arc;
@@ -2108,8 +2220,14 @@ mod tests {
 
         // 未带 token 必须 401（Phase 0：审批 REST 不再接受本机无凭据调用）
         let unauth = http_request(addr, "GET", "/api/approvals", None).await;
-        assert!(unauth.starts_with("HTTP/1.1 401"), "无 token 应 401: {unauth}");
-        assert!(!unauth.contains("\"id\":\"ap_"), "未授权不得泄露挂起项: {unauth}");
+        assert!(
+            unauth.starts_with("HTTP/1.1 401"),
+            "无 token 应 401: {unauth}"
+        );
+        assert!(
+            !unauth.contains("\"id\":\"ap_"),
+            "未授权不得泄露挂起项: {unauth}"
+        );
 
         // 基线：必须 200 且是结构化的 `{pending: [...]}`（此前是 501）。
         //
@@ -2125,14 +2243,19 @@ mod tests {
 
         // 注册一个真实挂起审批（与 chain/executor.rs 抬升路径同一注册表）
         let gate = Arc::new(ApprovalGate::new(Duration::from_secs(60)));
-        let pending = gate
-            .request("shell", r#"{"command":"rm -rf build"}"#.to_string(), RiskLevel::High)
-            .expect("挂起审批");
+        let pending = gate.request(
+            "shell",
+            r#"{"command":"rm -rf build"}"#.to_string(),
+            RiskLevel::High,
+        );
         global_registry().register(gate.clone(), &pending);
 
         let listed = http_request_auth(addr, "GET", "/api/approvals", None, "e2e-test-token").await;
         assert!(listed.starts_with("HTTP/1.1 200"), "{listed}");
-        assert!(listed.contains(&format!("\"id\":\"{}\"", pending.id)), "{listed}");
+        assert!(
+            listed.contains(&format!("\"id\":\"{}\"", pending.id)),
+            "{listed}"
+        );
         assert!(listed.contains("\"toolName\":\"shell\""), "{listed}");
         assert!(listed.contains("\"destructive\":true"), "{listed}");
         assert!(listed.contains("rm -rf build"), "{listed}");
@@ -2179,7 +2302,14 @@ mod tests {
             axum::serve(listener, build_router(state)).await.unwrap();
         });
 
-        let no_id = http_request_auth(addr, "POST", "/api/approvals/resolve", Some("{}"), "e2e-test-token").await;
+        let no_id = http_request_auth(
+            addr,
+            "POST",
+            "/api/approvals/resolve",
+            Some("{}"),
+            "e2e-test-token",
+        )
+        .await;
         assert!(no_id.starts_with("HTTP/1.1 400"), "{no_id}");
         assert!(no_id.contains("id is required"), "{no_id}");
 
@@ -2192,9 +2322,19 @@ mod tests {
         )
         .await;
         assert!(unknown.starts_with("HTTP/1.1 404"), "{unknown}");
-        assert!(unknown.contains("approval is missing or does not match"), "{unknown}");
+        assert!(
+            unknown.contains("approval is missing or does not match"),
+            "{unknown}"
+        );
 
-        let bad_json = http_request_auth(addr, "POST", "/api/approvals/resolve", Some("{oops"), "e2e-test-token").await;
+        let bad_json = http_request_auth(
+            addr,
+            "POST",
+            "/api/approvals/resolve",
+            Some("{oops"),
+            "e2e-test-token",
+        )
+        .await;
         assert!(bad_json.starts_with("HTTP/1.1 400"), "{bad_json}");
     }
 
@@ -2226,17 +2366,24 @@ mod tests {
             artifact_path.to_str().unwrap(),
             "created",
         );
-        let entry = crate::tools::file_change::list_artifacts("agent:main:webchat:artifact-test", None, 10)
-            .0
-            .into_iter()
-            .find(|a| a.path == artifact_path.to_str().unwrap())
-            .expect("产物已登记");
+        let entry =
+            crate::tools::file_change::list_artifacts("agent:main:webchat:artifact-test", None, 10)
+                .0
+                .into_iter()
+                .find(|a| a.path == artifact_path.to_str().unwrap())
+                .expect("产物已登记");
         let encoded = urlencoding(&entry.id);
 
         // 未带 token 必须 401（产物字节不允许本机无凭据读取）
         let unauth = http_request(addr, "GET", &format!("/api/v1/artifacts/{encoded}"), None).await;
-        assert!(unauth.starts_with("HTTP/1.1 401"), "无 token 应 401: {unauth}");
-        assert!(!unauth.contains("artifact payload"), "401 绝不能回文件本体: {unauth}");
+        assert!(
+            unauth.starts_with("HTTP/1.1 401"),
+            "无 token 应 401: {unauth}"
+        );
+        assert!(
+            !unauth.contains("artifact payload"),
+            "401 绝不能回文件本体: {unauth}"
+        );
 
         // 会话归属：缺键 / 错键一律 404（与 pyengine `_session_id_for_download` 同契约），
         // 且绝不能回文件本体 —— 知道 id 不足以跨会话读取。
@@ -2248,8 +2395,14 @@ mod tests {
             "e2e-test-token",
         )
         .await;
-        assert!(no_session.starts_with("HTTP/1.1 404"), "缺会话键应 404: {no_session}");
-        assert!(!no_session.contains("artifact payload"), "404 绝不能回文件本体: {no_session}");
+        assert!(
+            no_session.starts_with("HTTP/1.1 404"),
+            "缺会话键应 404: {no_session}"
+        );
+        assert!(
+            !no_session.contains("artifact payload"),
+            "404 绝不能回文件本体: {no_session}"
+        );
 
         let wrong_session = http_request_auth_with(
             addr,
@@ -2257,11 +2410,20 @@ mod tests {
             &format!("/api/v1/artifacts/{encoded}"),
             None,
             "e2e-test-token",
-            &[("x-Marguerite-session-key", "agent:main:webchat:someone-else")],
+            &[(
+                "x-Marguerite-session-key",
+                "agent:main:webchat:someone-else",
+            )],
         )
         .await;
-        assert!(wrong_session.starts_with("HTTP/1.1 404"), "错会话键应 404: {wrong_session}");
-        assert!(!wrong_session.contains("artifact payload"), "跨会话绝不能回文件本体: {wrong_session}");
+        assert!(
+            wrong_session.starts_with("HTTP/1.1 404"),
+            "错会话键应 404: {wrong_session}"
+        );
+        assert!(
+            !wrong_session.contains("artifact payload"),
+            "跨会话绝不能回文件本体: {wrong_session}"
+        );
 
         let served = http_request_auth_with(
             addr,
@@ -2269,11 +2431,20 @@ mod tests {
             &format!("/api/v1/artifacts/{encoded}"),
             None,
             "e2e-test-token",
-            &[("x-Marguerite-session-key", "agent:main:webchat:artifact-test")],
+            &[(
+                "x-Marguerite-session-key",
+                "agent:main:webchat:artifact-test",
+            )],
         )
         .await;
-        assert!(served.starts_with("HTTP/1.1 200"), "已登记产物应 200: {served}");
-        assert!(served.contains("artifact payload"), "应回文件本体: {served}");
+        assert!(
+            served.starts_with("HTTP/1.1 200"),
+            "已登记产物应 200: {served}"
+        );
+        assert!(
+            served.contains("artifact payload"),
+            "应回文件本体: {served}"
+        );
 
         // 查询参数是给不能设请求头的调用方的兼容通道（pyengine 同款优先级）
         let via_query = http_request_auth(
@@ -2286,8 +2457,14 @@ mod tests {
             "e2e-test-token",
         )
         .await;
-        assert!(via_query.starts_with("HTTP/1.1 200"), "查询参数会话键应 200: {via_query}");
-        assert!(via_query.contains("artifact payload"), "应回文件本体: {via_query}");
+        assert!(
+            via_query.starts_with("HTTP/1.1 200"),
+            "查询参数会话键应 200: {via_query}"
+        );
+        assert!(
+            via_query.contains("artifact payload"),
+            "应回文件本体: {via_query}"
+        );
         assert!(
             served.to_ascii_lowercase().contains("content-length: 16"),
             "应给出真实长度（前端据此拦超大文本）: {served}"
@@ -2299,12 +2476,32 @@ mod tests {
 
         // 关键否定面：同目录下的**未登记**文件不能靠猜 id 读到（否则就是任意文件读取）
         let unregistered = urlencoding(&format!("artifact:any:{}", secret_path.display()));
-        let guess = http_request_auth(addr, "GET", &format!("/api/v1/artifacts/{unregistered}"), None, "e2e-test-token").await;
-        assert!(guess.starts_with("HTTP/1.1 404"), "未登记路径必须 404: {guess}");
-        assert!(!guess.contains("top secret"), "绝不能回未登记文件的内容: {guess}");
+        let guess = http_request_auth(
+            addr,
+            "GET",
+            &format!("/api/v1/artifacts/{unregistered}"),
+            None,
+            "e2e-test-token",
+        )
+        .await;
+        assert!(
+            guess.starts_with("HTTP/1.1 404"),
+            "未登记路径必须 404: {guess}"
+        );
+        assert!(
+            !guess.contains("top secret"),
+            "绝不能回未登记文件的内容: {guess}"
+        );
 
         // 不存在的 id → 404（不是 501、不是 500）
-        let missing = http_request_auth(addr, "GET", "/api/v1/artifacts/artifact:nope:nope", None, "e2e-test-token").await;
+        let missing = http_request_auth(
+            addr,
+            "GET",
+            "/api/v1/artifacts/artifact:nope:nope",
+            None,
+            "e2e-test-token",
+        )
+        .await;
         assert!(missing.starts_with("HTTP/1.1 404"), "{missing}");
 
         let _ = std::fs::remove_dir_all(&dir);
@@ -2626,7 +2823,10 @@ mod tests {
                 got_slow = true;
             }
         }
-        assert!(got_pong, "慢方法在途时未收到 pong —— WS 事件循环被 dispatch 阻塞");
+        assert!(
+            got_pong,
+            "慢方法在途时未收到 pong —— WS 事件循环被 dispatch 阻塞"
+        );
 
         // 3) 同一条连接上的普通请求也必须能立即拿到响应。
         //    注意：慢请求的 res 可能在任何时刻到达（甚至在 step 2 的等待里），
@@ -2970,7 +3170,10 @@ mod tests {
         );
         assert!(index.contains(r#"data-base-path="/control""#));
         // 未带 Accept-Language + 配置为基线 en → 首屏 en（不再硬编码 zh-Hans）
-        assert!(index.contains(r#"data-locale="en""#), "index 应注入 en: {index}");
+        assert!(
+            index.contains(r#"data-locale="en""#),
+            "index 应注入 en: {index}"
+        );
 
         // SPA fallback（未知路由回退 index）
         let fallback = read_http("/control/chat").await;
@@ -3102,12 +3305,20 @@ mod tests {
         assert!(base_at < out.find("./mark.svg").unwrap(), "{out}");
         assert!(base_at < out.find("./assets/index.js").unwrap(), "{out}");
         // 幂等：已注入过不再重复插入
-        assert_eq!(inject_base_href(&out, CONTROL_BASE_PATH).matches("<base").count(), 1);
+        assert_eq!(
+            inject_base_href(&out, CONTROL_BASE_PATH)
+                .matches("<base")
+                .count(),
+            1
+        );
         // 已有显式 <base> → 尊重构建方决策，原样返回
         let explicit = r#"<html><head><base href="/x/" /></head><body></body></html>"#;
         assert_eq!(inject_base_href(explicit, CONTROL_BASE_PATH), explicit);
         // 无 <head> 的片段 → 原样返回（不猜）
-        assert_eq!(inject_base_href("<div>x</div>", CONTROL_BASE_PATH), "<div>x</div>");
+        assert_eq!(
+            inject_base_href("<div>x</div>", CONTROL_BASE_PATH),
+            "<div>x</div>"
+        );
     }
 
     /// 真 HTTP 层：**深链**（≥2 段的 SPA 路径）回退的 index.html 必须带 `<base href="/control/">`
@@ -3142,10 +3353,8 @@ mod tests {
     /// （网关活着 ≠ 控制台可用，这正是就绪判定必须看 `/control/` 的原因）。
     #[tokio::test]
     async fn e2e_control_missing_webui_returns_diagnostic_page_not_blank_404() {
-        let missing = std::env::temp_dir().join(format!(
-            "marguerite-gw-missing-{}",
-            uuid::Uuid::new_v4()
-        ));
+        let missing =
+            std::env::temp_dir().join(format!("marguerite-gw-missing-{}", uuid::Uuid::new_v4()));
         assert!(!missing.exists(), "前置：产物目录不存在");
         let (addr, _state) = spawn_gateway_with(|s| s.webui_dir = missing.clone()).await;
 

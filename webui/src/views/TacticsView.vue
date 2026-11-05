@@ -530,14 +530,14 @@ onMounted(() => {
 }
 
 .tactics-card__title {
-  font-size: 14px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--text);
 }
 
 .tactics-card__subtitle {
   margin: 14px 0 6px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   letter-spacing: 0.02em;
   color: var(--text-dim);
@@ -545,7 +545,7 @@ onMounted(() => {
 
 .tactics-hint {
   margin: 4px 0 6px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-dim);
 }
 
@@ -553,7 +553,7 @@ onMounted(() => {
   padding: 8px 10px;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sm);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-dim);
 }
 
@@ -565,7 +565,7 @@ onMounted(() => {
   width: 100%;
   border-collapse: collapse;
   margin-top: 6px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 
 .tactics-table th,
@@ -592,7 +592,7 @@ onMounted(() => {
 
 .tactics-mono {
   font-family: var(--font-mono, monospace);
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
 }
 
 .tactics-dim {
@@ -607,7 +607,7 @@ onMounted(() => {
   border-radius: var(--radius-sm);
   background: var(--bg);
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 
 .tactics-input--num {
@@ -630,14 +630,14 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-dim);
 }
 
 .tactics-issues {
   margin: 10px 0 0;
   padding-left: 18px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--accent);
 }
 
@@ -647,7 +647,7 @@ onMounted(() => {
   padding: 1px 7px;
   border-radius: 999px;
   border: 1px solid var(--hairline);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 
@@ -674,14 +674,14 @@ onMounted(() => {
 }
 
 .tactics-verdict__headline {
-  font-size: 14px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--text);
 }
 
 .tactics-verdict__reason {
   margin-top: 4px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-dim);
 }
 
@@ -700,7 +700,7 @@ onMounted(() => {
   display: flex;
   gap: 8px;
   align-items: baseline;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-dim);
 }
 
@@ -715,7 +715,7 @@ onMounted(() => {
   gap: 6px;
   margin: 6px 0 0;
   padding-left: 18px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 
 .tactics-why-not li {
@@ -744,7 +744,7 @@ onMounted(() => {
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sm);
   padding: 10px 12px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 
 .tactics-premortem__head {
@@ -808,7 +808,7 @@ onMounted(() => {
 .tactics-empty {
   padding: 26px;
   text-align: center;
-  font-size: 13px;
+  font-size: var(--fs-xs);
   color: var(--text-dim);
   border: 1px dashed var(--hairline);
   border-radius: var(--radius-sm);

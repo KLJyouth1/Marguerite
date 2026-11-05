@@ -88,8 +88,7 @@ impl ConfirmLoopback {
         }
         let pending = self
             .gate
-            .request(method, params.to_string(), RiskLevel::High)
-            .ok_or_else(|| RpcError::new("OPS_CONFIRM_BUSY", "已有挂起审批，先处理再发起新请求"))?;
+            .request(method, params.to_string(), RiskLevel::High);
         self.publish_confirm_required(method, &pending.id);
         Err(RpcError::new(
             "OPS_CONFIRM_REQUIRED",
@@ -290,7 +289,6 @@ async fn rate_limit_exceeded_returns_json_rpc_error() {
     assert!(limiter.dispatch(&ctx, "artifacts.list", &params).is_ok());
 }
 
-
 // ─────────────────────────────────────────────────────────────────────────────
 // 会话推理等级（`session.thinking.*`）—— 输入框推理等级拖动条的服务端真源
 // ─────────────────────────────────────────────────────────────────────────────
@@ -324,7 +322,10 @@ fn session_thinking_get_set_roundtrip_and_rejects_unknown_effort() {
 
     let read_back = dispatch_sync(&ctx, "session.thinking.get", &json!({ "sessionKey": key }))
         .expect("get 应可调用");
-    assert_eq!(read_back["effort"], "deep", "落盘后必须读回同一档位: {read_back}");
+    assert_eq!(
+        read_back["effort"], "deep",
+        "落盘后必须读回同一档位: {read_back}"
+    );
 
     // 别名 + 大小写/空白宽容（与 chat.send 的 effort 解析同源）
     let alias = dispatch_sync(

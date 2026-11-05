@@ -101,7 +101,9 @@ fn walk(root: &Path, query: &str, limit: usize) -> (Vec<Hit>, Vec<Hit>) {
                 if SKIP_DIRS.contains(&name.as_str()) {
                     continue;
                 }
-                if (needle.is_empty() || name.to_lowercase().contains(&needle)) && dirs.len() < limit {
+                if (needle.is_empty() || name.to_lowercase().contains(&needle))
+                    && dirs.len() < limit
+                {
                     dirs.push((name.clone(), path.clone()));
                 }
                 queue.push((path, depth + 1));
@@ -227,10 +229,9 @@ fn recent_sessions(needle: &str, limit: usize) -> Vec<(String, String, String)> 
     if !path.is_file() {
         return Vec::new();
     }
-    let Ok(conn) = rusqlite::Connection::open_with_flags(
-        path,
-        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
-    ) else {
+    let Ok(conn) =
+        rusqlite::Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+    else {
         return Vec::new();
     };
     let Ok(mut stmt) = conn.prepare(
@@ -257,20 +258,15 @@ fn recent_sessions(needle: &str, limit: usize) -> Vec<(String, String, String)> 
 /// 读历史会话片段：摘要 + 最近 6 条消息（各截断）。
 fn session_snippet(key: &str) -> Option<String> {
     let path = Config::config_dir().join("sessions.db");
-    let conn = rusqlite::Connection::open_with_flags(
-        path,
-        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
-    )
-    .ok()?;
+    let conn =
+        rusqlite::Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .ok()?;
     let mut stmt = conn
         .prepare("SELECT role, content FROM session_messages WHERE session_id = ?1 ORDER BY id DESC LIMIT 6")
         .ok()?;
     let rows = stmt
         .query_map([key], |row| {
-            Ok((
-                row.get::<_, String>(0)?,
-                row.get::<_, String>(1)?,
-            ))
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
         })
         .ok()?;
     let mut lines: Vec<String> = rows
@@ -353,8 +349,9 @@ pub fn render_for_turn(session: &str, refs: Option<&Value>, text: &str) -> Optio
             }),
             // 技能不进引用材料：技能由 use_skill 工具在需要时加载，
             // 在这里再贴一份描述只会重复占用上下文。
-            "session" => session_snippet(id)
-                .map(|body| format!("### 历史会话：{id}\n```\n{body}\n```")),
+            "session" => {
+                session_snippet(id).map(|body| format!("### 历史会话：{id}\n```\n{body}\n```"))
+            }
             _ => None,
         };
         let Some(block) = rendered else {

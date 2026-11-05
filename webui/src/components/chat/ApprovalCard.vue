@@ -806,7 +806,7 @@ function emitDeny() {
   box-shadow: none;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   /* 不再写 `.approval-card { width: calc(100% - 24px) }`：窄屏留边已经由
      chat-view.css 的 `--chat-gutter` 媒体查询退回 24px，这里再减一次会让
      右边缘贴到容器边界（24 + (100% − 24) = 100%）。 */

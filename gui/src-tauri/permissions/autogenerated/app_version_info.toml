@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-version-info"
+description = "Enables the app_version_info command without any pre-configured scope."
+commands.allow = ["app_version_info"]
+
+[[permission]]
+identifier = "deny-app-version-info"
+description = "Denies the app_version_info command without any pre-configured scope."
+commands.deny = ["app_version_info"]

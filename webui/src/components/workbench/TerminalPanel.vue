@@ -364,7 +364,7 @@ onBeforeUnmount(() => {
   padding: var(--sp-3);
   background: var(--bg-surface);
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: var(--font-size-sm, 13px);
+  font-size: var(--fs-xs);
 }
 
 .terminal-panel__status {
@@ -372,7 +372,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: var(--sp-2);
   color: var(--text-dim);
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 
 .terminal-panel__state { flex: 0 0 auto; }
@@ -386,7 +386,7 @@ onBeforeUnmount(() => {
 
 .terminal-panel__shell-label {
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
 }
 
 .terminal-panel__select {
@@ -397,7 +397,7 @@ onBeforeUnmount(() => {
   background: var(--bg);
   color: var(--text);
   font: inherit;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
 }
 
 .terminal-panel__roots {
@@ -406,7 +406,7 @@ onBeforeUnmount(() => {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   white-space: nowrap;
   cursor: help;
 }
@@ -416,7 +416,7 @@ onBeforeUnmount(() => {
   flex: 1;
   overflow: hidden;
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -472,7 +472,7 @@ onBeforeUnmount(() => {
 .terminal-panel__lost {
   margin: 0;
   color: var(--warn);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
 }
 
 .terminal-panel__output {

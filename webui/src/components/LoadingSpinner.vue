@@ -17,7 +17,7 @@ const { t } = useI18n()
   border: 2px solid var(--border-strong);
   border-top-color: var(--accent);
   border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+  animation: spin var(--dur-ambient-800) linear infinite;
 }
 
 @keyframes spin {
@@ -28,7 +28,7 @@ const { t } = useI18n()
 
 @media (prefers-reduced-motion: reduce) {
   .loading-spinner {
-    animation-duration: 1.6s; /* motion-allow: spinner cadence (gentler under reduced motion) */
+    animation-duration: var(--dur-ambient-1600); /* motion-allow: spinner cadence (gentler under reduced motion) */
   }
 }
 </style>

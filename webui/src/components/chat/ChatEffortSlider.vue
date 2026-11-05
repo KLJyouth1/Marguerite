@@ -427,7 +427,7 @@ onBeforeUnmount(() => {
   );
   opacity: 0.55;
   mix-blend-mode: screen;
-  animation: effort-laser 2.6s linear infinite;
+  animation: effort-laser var(--dur-ambient-2600) linear infinite;
 }
 /* 扫描高光：每轮从左掠过一次，制造「能量在流动」 */
 .effort-track__fill::before {
@@ -443,7 +443,7 @@ onBeforeUnmount(() => {
     transparent 100%
   );
   transform: translateX(-100%);
-  animation: effort-sheen 3.8s linear infinite;
+  animation: effort-sheen var(--dur-ambient-3800) linear infinite;
 }
 .effort-track.is-dragging .effort-track__fill {
   transition: none;
@@ -526,7 +526,7 @@ onBeforeUnmount(() => {
 }
 /* 极限档：核心轻微呼吸，提示「这条轨已经拉满」 */
 .effort-track.is-max .effort-track__thumb-core {
-  animation: effort-core-pulse 2.2s linear infinite;
+  animation: effort-core-pulse var(--dur-ambient-2200) linear infinite;
 }
 
 @keyframes effort-laser {

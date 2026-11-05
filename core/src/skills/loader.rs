@@ -1061,9 +1061,16 @@ prompt_template: "模板: {{text}}"
     // ── 目录型技能（SKILL.md）扫描 ─────────────────────────────────────────
 
     fn temp_root(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("marguerite_loader_{tag}_{}", Uuid::new_v4()));
+        let dir = temp_dir(tag);
         fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    /// 固定名的临时目录会被**另一个并发跑同一份测试的进程**删掉/抢占
+    /// （Windows 下表现为 `create_dir_all` 成功后读回 `None`、或收尾 `remove_dir_all(...).unwrap()` 炸），
+    /// 与产品无关，纯粹是夹具撞名。名字里带 UUID，每次运行各拿各的目录。
+    fn temp_dir(tag: &str) -> PathBuf {
+        std::env::temp_dir().join(format!("marguerite_test_{tag}_{}", Uuid::new_v4()))
     }
 
     fn write_skill_md(root: &Path, rel_dir: &str, name: &str, body: &str) -> PathBuf {
@@ -1280,7 +1287,7 @@ prompt_template: "模板: {{text}}"
 
     #[test]
     fn test_load_single_skill() {
-        let dir = std::env::temp_dir().join("marguerite_test_loader_single");
+        let dir = temp_dir("loader_single");
         fs::create_dir_all(&dir).unwrap();
         create_test_skill_yaml(&dir, "test_skill");
 
@@ -1295,14 +1302,14 @@ prompt_template: "模板: {{text}}"
 
     #[test]
     fn test_load_nonexistent() {
-        let dir = std::env::temp_dir().join("marguerite_test_loader_nonexistent");
+        let dir = temp_dir("loader_nonexistent");
         let loader = SkillLoader::new(&dir);
         assert!(loader.load("nonexistent").is_err());
     }
 
     #[test]
     fn test_load_all() {
-        let dir = std::env::temp_dir().join("marguerite_test_loader_all");
+        let dir = temp_dir("loader_all");
         fs::create_dir_all(&dir).unwrap();
         create_test_skill_yaml(&dir, "skill_a");
         create_test_skill_yaml(&dir, "skill_b");
@@ -1320,7 +1327,7 @@ prompt_template: "模板: {{text}}"
 
     #[test]
     fn test_load_all_empty_dir() {
-        let dir = std::env::temp_dir().join("marguerite_test_loader_empty");
+        let dir = temp_dir("loader_empty");
         fs::create_dir_all(&dir).unwrap();
 
         let loader = SkillLoader::new(&dir);
@@ -1332,7 +1339,7 @@ prompt_template: "模板: {{text}}"
 
     #[test]
     fn test_load_all_nonexistent_dir() {
-        let dir = std::env::temp_dir().join("marguerite_test_loader_nodir");
+        let dir = temp_dir("loader_nodir");
         let loader = SkillLoader::new(&dir);
         let skills = loader.load_all().unwrap();
         assert!(skills.is_empty());
@@ -1379,7 +1386,7 @@ prompt_template: "模板: {{text}}"
     /// 远程安装时，远端 YAML 里的恶意 `name` 绝不能导致越界落盘。
     #[test]
     fn install_yaml_rejects_traversal_name_and_writes_nothing() {
-        let base = std::env::temp_dir().join("marguerite_test_install_traversal");
+        let base = temp_dir("install_traversal");
         let dir = base.join("skills");
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(&dir).unwrap();
@@ -1418,7 +1425,7 @@ prompt_template: "模板: {{text}}"
 
     #[test]
     fn test_verify_signature_builtin() {
-        let dir = std::env::temp_dir().join("marguerite_test_verify");
+        let dir = temp_dir("verify");
         let loader = SkillLoader::new(&dir);
 
         let skill = Skill {
@@ -1440,7 +1447,7 @@ prompt_template: "模板: {{text}}"
 
     #[test]
     fn test_verify_signature_local() {
-        let dir = std::env::temp_dir().join("marguerite_test_verify_local");
+        let dir = temp_dir("verify_local");
         fs::create_dir_all(&dir).unwrap();
         let yaml_path = create_test_skill_yaml(&dir, "local_skill");
 
@@ -1478,7 +1485,7 @@ prompt_template: "模板: {{text}}"
 
     #[test]
     fn test_verify_signature_remote() {
-        let dir = std::env::temp_dir().join("marguerite_test_verify_remote");
+        let dir = temp_dir("verify_remote");
         let loader = SkillLoader::new(&dir);
 
         let skill = Skill {
@@ -1511,7 +1518,7 @@ prompt_template: "模板: {{text}}"
 
     #[test]
     fn test_load_from_url() {
-        let dir = std::env::temp_dir().join("marguerite_test_url");
+        let dir = temp_dir("url");
         let loader = SkillLoader::new(&dir);
 
         let skill = loader
@@ -1547,7 +1554,7 @@ prompt_template: "模板: {{text}}"
 
     #[tokio::test]
     async fn test_download_and_register_success() {
-        let dir = std::env::temp_dir().join("marguerite_test_download");
+        let dir = temp_dir("download");
         let _ = std::fs::remove_dir_all(&dir);
         let yaml = r#"name: remote_skill
 description: "远程技能测试"
@@ -1570,7 +1577,7 @@ prompt_template: "模板: {{text}}"
 
     #[tokio::test]
     async fn test_download_and_register_http_error() {
-        let dir = std::env::temp_dir().join("marguerite_test_download_err");
+        let dir = temp_dir("download_err");
         let url = mock_http_server(404, "not found").await;
         let loader = SkillLoader::new(&dir);
         assert!(loader.download_and_register(&url).await.is_err());
@@ -1578,7 +1585,7 @@ prompt_template: "模板: {{text}}"
 
     #[tokio::test]
     async fn test_download_and_register_invalid_yaml() {
-        let dir = std::env::temp_dir().join("marguerite_test_download_bad");
+        let dir = temp_dir("download_bad");
         let url = mock_http_server(200, "not: [valid: yaml").await;
         let loader = SkillLoader::new(&dir);
         assert!(loader.download_and_register(&url).await.is_err());
@@ -1587,7 +1594,7 @@ prompt_template: "模板: {{text}}"
     /// 技能安装前恶意扫描：内嵌 eval 的 YAML 应被拒绝，且绝不能落盘。
     #[test]
     fn install_yaml_blocks_malicious_skill_and_writes_nothing() {
-        let dir = std::env::temp_dir().join("marguerite_test_install_malicious");
+        let dir = temp_dir("install_malicious");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let loader = SkillLoader::new(&dir);
@@ -1610,7 +1617,7 @@ prompt_template: "模板: {{text}}"
     /// 良性技能 YAML 应正常安装并落盘。
     #[test]
     fn install_yaml_allows_benign_skill() {
-        let dir = std::env::temp_dir().join("marguerite_test_install_benign");
+        let dir = temp_dir("install_benign");
         let _ = std::fs::remove_dir_all(&dir);
         let loader = SkillLoader::new(&dir);
 
@@ -1632,7 +1639,7 @@ prompt_template: "模板: {{text}}"
     /// `load()` → `load_from_path` 应在解析前扫描并拒绝。
     #[test]
     fn load_rejects_malicious_skill_on_path() {
-        let dir = std::env::temp_dir().join("marguerite_test_load_malicious");
+        let dir = temp_dir("load_malicious");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         // 直接写盘，绕过 install_yaml 的落盘前扫描（模拟本地导入 / 落盘后被篡改）

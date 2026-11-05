@@ -164,36 +164,23 @@ impl ContentModeration {
                 };
             }
             // 审批门 args 只写脱敏规则 ID，绝不携带凭证/违规原文
-            let mask = flags
-                .iter()
-                .map(|f| f.rule())
-                .collect::<Vec<_>>()
-                .join(",");
+            let mask = flags.iter().map(|f| f.rule()).collect::<Vec<_>>().join(",");
             let approval = gate.request_with_origin(
                 "content.release",
                 format!("{{\"flags\":\"{mask}\"}}"),
                 RiskLevel::High,
                 ApprovalOrigin::Inferred,
             );
-            match approval {
-                Some(p) => ModerationVerdict {
-                    allow: false,
-                    flags: flags.clone(),
-                    risk,
-                    approval_id: Some(p.id),
-                    reason: format!(
-                        "输出命中高危合规标记 {} 项（{}），已进入审批门等待人工裁决",
-                        flags.len(),
-                        mask
-                    ),
-                },
-                None => ModerationVerdict {
-                    allow: false,
-                    flags: flags.clone(),
-                    risk,
-                    approval_id: None,
-                    reason: "输出命中高危合规标记且审批门忙（已有挂起审批），已阻断".to_string(),
-                },
+            ModerationVerdict {
+                allow: false,
+                flags: flags.clone(),
+                risk,
+                approval_id: Some(approval.id),
+                reason: format!(
+                    "输出命中高危合规标记 {} 项（{}），已进入审批门等待人工裁决",
+                    flags.len(),
+                    mask
+                ),
             }
         } else {
             // 中低危（如疑似违规词语但未达高危）仅标记，放行但记录
@@ -255,12 +242,12 @@ fn detect_credential_leak(text: &str) -> bool {
     let prefixes: &[&str] = &[
         "sk-",
         "sk_",
-        "AKIA",           // AWS Access Key
-        "ghp_",           // GitHub PAT
+        "AKIA", // AWS Access Key
+        "ghp_", // GitHub PAT
         "gho_",
-        "xoxb-",          // Slack Bot
+        "xoxb-", // Slack Bot
         "xoxp-",
-        "AIza",           // Google API
+        "AIza", // Google API
         "-----BEGIN",
     ];
     for line in text.lines() {
@@ -373,7 +360,10 @@ mod tests {
         let gate = ApprovalGate::new(Duration::from_secs(60));
         let modr = ContentModeration::new();
         // 输出内容里出现 OpenAI 风格密钥
-        let text = format!("found key:\nsk-{}\nplease use it", "A1B2C3D4E5F6G7H8I9J0K1L2M3");
+        let text = format!(
+            "found key:\nsk-{}\nplease use it",
+            "A1B2C3D4E5F6G7H8I9J0K1L2M3"
+        );
         let v = modr.review_output(&gate, &text);
         assert!(!v.allow, "泄露凭证的内容应被拦截");
         assert!(
@@ -416,7 +406,8 @@ mod tests {
     fn pem_private_key_blocked() {
         let gate = ApprovalGate::new(Duration::from_secs(60));
         let modr = ContentModeration::new();
-        let text = "-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA...\n-----END RSA PRIVATE KEY-----";
+        let text =
+            "-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA...\n-----END RSA PRIVATE KEY-----";
         let v = modr.review_output(&gate, text);
         assert!(!v.allow);
         assert!(v.flags.contains(&ContentFlag::CredentialLeak));
@@ -483,7 +474,12 @@ mod tests {
         assert!(!modr.auto_release_allowed("channel:content", "omni", "s1"));
         {
             let mut g = store.lock().unwrap_or_else(|e| e.into_inner());
-            g.grant(crate::guard::trust::TrustLevel::High, "channel:content", Some("omni".to_string()), "s1");
+            g.grant(
+                crate::guard::trust::TrustLevel::High,
+                "channel:content",
+                Some("omni".to_string()),
+                "s1",
+            );
         }
         assert!(modr.auto_release_allowed("channel:content", "omni", "s1"));
         // 未签发工具仍被拒

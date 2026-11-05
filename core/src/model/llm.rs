@@ -286,6 +286,12 @@ pub struct TokenUsage {
     /// 服务端前缀缓存写入 token（首次为该前缀建立缓存时计费的部分）。
     #[serde(default)]
     pub cache_creation_input_tokens: u32,
+    /// provider 是否**真的返回了**缓存命中字段。
+    ///
+    /// 与 `cache_read_input_tokens == 0` 不同：前者是「字段缺失 → 无法判断」，
+    /// 后者是「字段存在且命中为 0」。报告里必须区分，不能把缺失当成 0% 命中。
+    #[serde(default)]
+    pub cache_reported: bool,
 }
 
 /// 工具定义（发送给 LLM 的 function calling 描述，OpenAI 兼容格式）
@@ -463,37 +469,153 @@ fn is_retryable_error(status: Option<u16>) -> bool {
 /// 上游原始响应正文（如 `Your api key: ****gEni is invalid`）只进
 /// [`ProviderError::detail`]（并写入日志供诊断），**不**作为用户可见文案；
 /// 用户文案由 `ProviderError` 的中性 `safe_message` 提供，前端再按错误码本地化。
-fn provider_http_error(status: u16, error_text: String) -> anyhow::Error {
-    let class = crate::model::error_taxonomy::ProviderErrorClass::from_status(status);
+///
+/// 2026-11-02 加固：日志与错误对象同时携带 `model` / `provider` / `http_status` /
+/// `provider_code` / `request_id` —— 排障不再靠翻 raw body 猜。
+fn provider_http_error(
+    status: u16,
+    error_text: String,
+    model: &str,
+    provider: &str,
+    request_id: &str,
+) -> anyhow::Error {
+    let err = crate::model::error_taxonomy::ProviderError::from_http_response(status, error_text)
+        .with_request_context(model, provider)
+        .with_request_id(request_id);
     // 原始正文仅入日志（warn 级），便于排障；不进入返回错误的 Display。
     tracing::warn!(
         status,
-        class = class.code(),
-        detail = %error_text,
+        code = err.code(),
+        error_class = err.semantic_class(),
+        provider_code = err.provider_code().unwrap_or("-"),
+        model = %model,
+        provider = %provider,
+        request_id = %request_id,
+        detail = %err.detail(),
         "model provider request failed"
     );
-    anyhow::Error::new(crate::model::error_taxonomy::ProviderError::from_status(
-        status, error_text,
-    ))
+    anyhow::Error::new(err)
 }
 
 /// 归类构造网络层失败（连接失败 / 超时 / 中途断开，无 HTTP 状态码）。
-fn provider_network_error(detail: String) -> anyhow::Error {
-    tracing::warn!(class = "NETWORK", detail = %detail, "model provider network failure");
-    anyhow::Error::new(crate::model::error_taxonomy::ProviderError::new(
+fn provider_network_error(
+    detail: String,
+    model: &str,
+    provider: &str,
+    request_id: &str,
+) -> anyhow::Error {
+    let err = crate::model::error_taxonomy::ProviderError::new(
         crate::model::error_taxonomy::ProviderErrorClass::Network,
         detail,
-    ))
+    )
+    .with_request_context(model, provider)
+    .with_request_id(request_id);
+    tracing::warn!(
+        code = err.code(),
+        error_class = err.semantic_class(),
+        model = %model,
+        provider = %provider,
+        request_id = %request_id,
+        detail = %err.detail(),
+        "model provider network failure"
+    );
+    anyhow::Error::new(err)
 }
 
 /// 归类构造**超时**失败（区别于普通网络失败，给出稳定的 `TIMEOUT` 码，
 /// 前端可本地化为「请求超时」而非笼统的网络错误）。
-fn provider_timeout_error(detail: String) -> anyhow::Error {
-    tracing::warn!(class = "TIMEOUT", detail = %detail, "model provider request timed out");
-    anyhow::Error::new(crate::model::error_taxonomy::ProviderError::new(
+fn provider_timeout_error(
+    detail: String,
+    model: &str,
+    provider: &str,
+    request_id: &str,
+) -> anyhow::Error {
+    let err = crate::model::error_taxonomy::ProviderError::new(
         crate::model::error_taxonomy::ProviderErrorClass::Timeout,
         detail,
-    ))
+    )
+    .with_request_context(model, provider)
+    .with_request_id(request_id);
+    tracing::warn!(
+        code = err.code(),
+        error_class = err.semantic_class(),
+        model = %model,
+        provider = %provider,
+        request_id = %request_id,
+        detail = %err.detail(),
+        "model provider request timed out"
+    );
+    anyhow::Error::new(err)
+}
+
+/// 归类构造**响应解析/解码**失败（HTTP 已成功但正文不可用）。
+///
+/// 这类错误此前是裸 `anyhow!("response parse error: …")`：没有稳定码、没有关联 id，
+/// 到网关只能退化成 `orchestrator`。归到 `Other`（语义 `unknown`）但保留完整上下文。
+fn provider_transport_error(
+    detail: String,
+    model: &str,
+    provider: &str,
+    request_id: &str,
+) -> anyhow::Error {
+    let err = crate::model::error_taxonomy::ProviderError::new(
+        crate::model::error_taxonomy::ProviderErrorClass::Other,
+        detail,
+    )
+    .with_request_context(model, provider)
+    .with_request_id(request_id);
+    tracing::warn!(
+        code = err.code(),
+        error_class = err.semantic_class(),
+        model = %model,
+        provider = %provider,
+        request_id = %request_id,
+        detail = %err.detail(),
+        "model provider response could not be decoded"
+    );
+    anyhow::Error::new(err)
+}
+
+/// provider 标识（用于错误上下文与日志）：协议家族 + 自定义端点主机。
+///
+/// 为什么从 `LLMProvider` 推导而不是另存一份：`LLMConfig` 只有协议枚举，
+/// 多存一个字符串就多一个会与真实请求协议漂移的事实源。
+fn provider_label(config: &LLMConfig) -> String {
+    match &config.provider {
+        LLMProvider::OpenAI => "openai".to_string(),
+        LLMProvider::DeepSeek => "deepseek".to_string(),
+        LLMProvider::Anthropic => "anthropic".to_string(),
+        LLMProvider::AnthropicCompatible => "anthropic_compatible".to_string(),
+        LLMProvider::Custom { base_url } => {
+            // `custom` 是协议兜底，不是可核对的 provider 名；能取到 host 时用 host。
+            let host = base_url
+                .split("://")
+                .nth(1)
+                .unwrap_or(base_url)
+                .split('/')
+                .next()
+                .unwrap_or_default()
+                .trim();
+            if host.is_empty() {
+                "custom".to_string()
+            } else {
+                format!("custom:{host}")
+            }
+        }
+    }
+}
+
+/// 给本次 HTTP 尝试带上关联 id：provider 侧若回显同名头，两边日志即可对账。
+fn headers_with_request_id(
+    headers: &reqwest::header::HeaderMap,
+    request_id: &str,
+) -> reqwest::header::HeaderMap {
+    let mut out = headers.clone();
+    if let Ok(value) = reqwest::header::HeaderValue::from_str(request_id) {
+        out.insert("x-request-id", value.clone());
+        out.insert("x-marguerite-request-id", value);
+    }
+    out
 }
 
 /// LLM 客户端
@@ -518,6 +640,19 @@ fn shared_client_cache() -> &'static RwLock<HashMap<String, reqwest::Client>> {
     CACHE.get_or_init(|| RwLock::new(HashMap::new()))
 }
 
+/// 测试辅助：清空进程级连接池，强制下一次请求新建连接。
+///
+/// 为什么需要：mock 服务器按响应后关闭连接时，Windows loopback 上复用已关闭
+/// socket 会偶发 `NETWORK`。真实用户重试间隔通常很长（旧连接已被池淘汰），
+/// 但并发测试在同一毫秒内重试，必须在用例里显式断开旧池，否则测到的是
+/// 连接池竞态而不是重试语义。
+#[cfg(test)]
+pub(crate) fn clear_shared_client_cache_for_test() {
+    if let Ok(mut guard) = shared_client_cache().write() {
+        guard.clear();
+    }
+}
+
 /// 建立 TCP 连接的上限（秒）。与「整包耗时」解耦：远端后端偶发慢握手时，
 /// 不再被整包超时一并判死。
 const CONNECT_TIMEOUT_SECS: u64 = 10;
@@ -534,13 +669,24 @@ fn build_shared_client(config: &LLMConfig) -> reqwest::Client {
     // 原注释给出的理由「对本地/同源后端可接受」不成立 —— 主后端是**远端**
     // `https://api.deepseek.com`。
     let key = format!("{}|{}", config.base_url, config.timeout_secs);
+    // 自定义服务商的代理 / 超时存放在 `custom_providers.json`，按 Base URL 取回。
+    // 保存时同一 Base URL 被强制唯一，因此这里不会把另一家的代理套用到本家。
+    let custom_transport =
+        crate::gateway::custom_providers::transport_for_base_url(&config.base_url);
+    let effective_timeout = custom_transport
+        .as_ref()
+        .map_or(config.timeout_secs, |transport| transport.timeout_secs);
+    let proxy = custom_transport
+        .as_ref()
+        .map(|transport| transport.proxy.clone())
+        .unwrap_or_default();
     let cache = shared_client_cache();
     if let Some(c) = cache.read().ok().and_then(|g| g.get(&key).cloned()) {
         probe_log!("[PROBE-cache] HIT base={}", key);
         return c;
     }
     probe_log!("[PROBE-cache] MISS base={}", key);
-    let built = reqwest::Client::builder()
+    let mut builder = reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(CONNECT_TIMEOUT_SECS))
         // 用 **读空闲**上限（每次成功读到数据即重置），而不是整包总超时。
         //
@@ -550,9 +696,16 @@ fn build_shared_client(config: &LLMConfig) -> reqwest::Client {
         // （实测最高频失败，142 次 plan_step_failed 的主因；且重试 3 次同样撞墙）。
         // `read_timeout` 只在**真正卡住**（N 秒内一个字节都没来）时才判死，
         // 既救回长推理，又不放松对僵死连接的兜底。
-        .read_timeout(Duration::from_secs(config.timeout_secs))
-        .build()
-        .unwrap_or_default();
+        .read_timeout(Duration::from_secs(effective_timeout));
+    if !proxy.trim().is_empty() {
+        match reqwest::Proxy::all(proxy.trim()) {
+            Ok(configured) => builder = builder.proxy(configured),
+            // 代理串已在保存/验证时校验；这里仅在文件被手改坏时降级并留下可诊断日志，
+            // 绝不把「代理没生效」伪装成成功而不留痕。
+            Err(err) => tracing::warn!(proxy = %proxy, error = %err, "自定义服务商代理无效，按直连发送"),
+        }
+    }
+    let built = builder.build().unwrap_or_default();
     if let Ok(mut g) = cache.write() {
         g.entry(key).or_insert_with(|| built.clone());
     }
@@ -692,26 +845,41 @@ impl LLMClient {
     /// 构建请求头
     fn headers(&self) -> reqwest::header::HeaderMap {
         let mut headers = reqwest::header::HeaderMap::new();
+        let custom_transport =
+            crate::gateway::custom_providers::transport_for_base_url(&self.config.base_url);
+        // 用户显式配置了鉴权头时不得再自动叠加默认鉴权：验证阶段按同一条规则
+        // 跳过默认鉴权，运行时必须一致，否则会出现「验证通过、对话 401」。
+        let custom_has_auth = custom_transport.as_ref().is_some_and(|transport| {
+            transport.headers.keys().any(|name| {
+                name.eq_ignore_ascii_case("authorization") || name.eq_ignore_ascii_case("x-api-key")
+            })
+        });
         if self.is_anthropic() {
             // 同一套 Anthropic Messages 协议，鉴权头按服务商分两种：
             // 官方与腾讯 TokenHub 用 `x-api-key`；MiniMax / Kimi 等兼容网关用 Bearer。
             match self.config.provider.anthropic_auth() {
                 AnthropicAuth::XApiKey => {
-                    if let Ok(v) = self.config.api_key.parse() {
-                        headers.insert("x-api-key", v);
+                    if !self.config.api_key.is_empty() && !custom_has_auth {
+                        if let Ok(v) = self.config.api_key.parse() {
+                            headers.insert("x-api-key", v);
+                        }
                     }
                 }
                 AnthropicAuth::Bearer => {
-                    headers.insert(
-                        reqwest::header::AUTHORIZATION,
-                        format!("Bearer {}", self.config.api_key).parse().unwrap(),
-                    );
+                    if !self.config.api_key.is_empty() && !custom_has_auth {
+                        headers.insert(
+                            reqwest::header::AUTHORIZATION,
+                            format!("Bearer {}", self.config.api_key).parse().unwrap(),
+                        );
+                    }
                 }
             }
             if let Ok(v) = "2023-06-01".parse() {
                 headers.insert("anthropic-version", v);
             }
-        } else {
+        } else if !self.config.api_key.is_empty() && !custom_has_auth {
+            // 本地/免密钥端点不能带一个空的 `Authorization: Bearer `：
+            // 验证阶段按「无密钥 = 不发鉴权头」放行，运行时必须保持同一语义。
             headers.insert(
                 reqwest::header::AUTHORIZATION,
                 format!("Bearer {}", self.config.api_key).parse().unwrap(),
@@ -721,6 +889,21 @@ impl LLMClient {
             reqwest::header::CONTENT_TYPE,
             "application/json".parse().unwrap(),
         );
+        // 自定义服务商的请求头（`custom_providers.json` 的 headers）。放在鉴权之后，
+        // 允许用户用显式的 Authorization / x-api-key 覆盖默认鉴权头。
+        if let Some(transport) = custom_transport {
+            for (name, value) in transport.headers {
+                let Ok(name) = reqwest::header::HeaderName::from_bytes(name.as_bytes()) else {
+                    tracing::warn!(header = %name, "自定义请求头名称非法，已跳过");
+                    continue;
+                };
+                let Ok(value) = reqwest::header::HeaderValue::from_str(&value) else {
+                    tracing::warn!(header = %name, "自定义请求头值非法，已跳过");
+                    continue;
+                };
+                headers.insert(name, value);
+            }
+        }
         headers
     }
 
@@ -1307,6 +1490,9 @@ impl LLMClient {
 
         let mut last_error = None;
         let attempts = max_retries();
+        // 每次尝试一个关联 id（随请求头发给 provider，并写进错误上下文/日志）。
+        let model_name = self.config.model.clone();
+        let provider_name = provider_label(&self.config);
         for attempt in 0..attempts {
             if attempt > 0 {
                 let delay = BASE_DELAY_MS * 2u64.pow(attempt - 1);
@@ -1314,11 +1500,12 @@ impl LLMClient {
             }
 
             let t0 = std::time::Instant::now();
+            let request_id = crate::model::error_taxonomy::new_request_id();
             probe_log!("[PROBE-cc] attempt={} url={} send start", attempt, url);
             let response = self
                 .client
                 .post(&url)
-                .headers(headers.clone())
+                .headers(headers_with_request_id(&headers, &request_id))
                 .json(&body)
                 .send()
                 .await;
@@ -1340,15 +1527,24 @@ impl LLMClient {
                         let body_text = match resp.text().await {
                             Ok(t) => t,
                             Err(e) => {
-                                last_error =
-                                    Some(anyhow!("response decode error ({}): {}", status, e));
+                                last_error = Some(provider_transport_error(
+                                    format!("response decode error ({}): {e}", status),
+                                    &model_name,
+                                    &provider_name,
+                                    &request_id,
+                                ));
                                 continue;
                             }
                         };
                         let parsed = match self.parse_response(body_text) {
                             Ok(p) => p,
                             Err(e) => {
-                                last_error = Some(anyhow!("response parse error: {e}"));
+                                last_error = Some(provider_transport_error(
+                                    format!("response parse error: {e}"),
+                                    &model_name,
+                                    &provider_name,
+                                    &request_id,
+                                ));
                                 continue;
                             }
                         };
@@ -1364,7 +1560,13 @@ impl LLMClient {
                         return Ok(parsed);
                     } else if is_retryable_error(Some(status)) {
                         let error_text = resp.text().await.unwrap_or_default();
-                        last_error = Some(provider_http_error(status, error_text));
+                        last_error = Some(provider_http_error(
+                            status,
+                            error_text,
+                            &model_name,
+                            &provider_name,
+                            &request_id,
+                        ));
                         continue;
                     } else if status == 404
                         && !self.is_anthropic()
@@ -1381,22 +1583,37 @@ impl LLMClient {
                         let fb_client = LLMClient::new(fb);
                         return match Box::pin(fb_client.chat_complete(messages)).await {
                             Ok(r) => Ok(r),
-                            Err(e) => Err(anyhow!(
-                                "API error (404 模型不存在) 且 deepseek-v4-pro 回退失败: {}",
-                                e
+                            Err(e) => Err(e.context(
+                                "API error (404 模型不存在) 且 deepseek-v4-pro 回退失败",
                             )),
                         };
                     } else {
                         let error_text = resp.text().await.unwrap_or_default();
-                        return Err(provider_http_error(status, error_text));
+                        return Err(provider_http_error(
+                            status,
+                            error_text,
+                            &model_name,
+                            &provider_name,
+                            &request_id,
+                        ));
                     }
                 }
                 Err(e) => {
                     if e.is_timeout() && is_retryable_error(None) {
-                        last_error = Some(provider_timeout_error(format!("Request timeout: {e}")));
+                        last_error = Some(provider_timeout_error(
+                            format!("Request timeout: {e}"),
+                            &model_name,
+                            &provider_name,
+                            &request_id,
+                        ));
                         continue;
                     }
-                    return Err(provider_network_error(format!("Request failed: {e}")));
+                    return Err(provider_network_error(
+                        format!("Request failed: {e}"),
+                        &model_name,
+                        &provider_name,
+                        &request_id,
+                    ));
                 }
             }
         }
@@ -1565,6 +1782,7 @@ impl LLMClient {
                     total_tokens: hit.completion_tokens,
                     cache_read_input_tokens: 0,
                     cache_creation_input_tokens: 0,
+                    cache_reported: false,
                 },
                 tool_calls: vec![],
             });
@@ -1599,6 +1817,7 @@ impl LLMClient {
                 total_tokens: hit.completion_tokens,
                 cache_read_input_tokens: 0,
                 cache_creation_input_tokens: 0,
+                cache_reported: false,
             },
             tool_calls: vec![],
         }
@@ -1647,6 +1866,7 @@ impl LLMClient {
 
         let client = self.client.clone();
         let model = self.config.model.clone();
+        let provider_name = provider_label(&self.config);
         let anthropic = self.is_anthropic();
         // Responses 的流事件名与 Chat 完全不同，必须走独立解析器。
         let responses = matches!(
@@ -1660,11 +1880,23 @@ impl LLMClient {
         let usage_run = crate::usage::current_run();
 
         tokio::spawn(async move {
-            let response = match client.post(&url).headers(headers).json(&body).send().await {
+            let request_id = crate::model::error_taxonomy::new_request_id();
+            let response = match client
+                .post(&url)
+                .headers(headers_with_request_id(&headers, &request_id))
+                .json(&body)
+                .send()
+                .await
+            {
                 Ok(resp) => resp,
                 Err(e) => {
                     let _ = tx
-                        .send(Err(provider_network_error(format!("Stream request failed: {e}"))))
+                        .send(Err(provider_network_error(
+                            format!("Stream request failed: {e}"),
+                            &model,
+                            &provider_name,
+                            &request_id,
+                        )))
                         .await;
                     return;
                 }
@@ -1674,7 +1906,13 @@ impl LLMClient {
                 let status = response.status().as_u16();
                 let error_text = response.text().await.unwrap_or_default();
                 let _ = tx
-                    .send(Err(provider_http_error(status, error_text)))
+                    .send(Err(provider_http_error(
+                        status,
+                        error_text,
+                        &model,
+                        &provider_name,
+                        &request_id,
+                    )))
                     .await;
                 return;
             }
@@ -1800,7 +2038,12 @@ impl LLMClient {
                     }
                     Err(e) => {
                         let _ = tx
-                            .send(Err(provider_network_error(format!("Stream read error: {e}"))))
+                            .send(Err(provider_network_error(
+                                format!("Stream read error: {e}"),
+                                &model,
+                                &provider_name,
+                                &request_id,
+                            )))
                             .await;
                         return;
                     }
@@ -1841,6 +2084,8 @@ impl LLMClient {
 
         let mut last_error = None;
         let attempts = max_retries();
+        let model_name = self.config.model.clone();
+        let provider_name = provider_label(&self.config);
         for attempt in 0..attempts {
             if attempt > 0 {
                 let delay = BASE_DELAY_MS * 2u64.pow(attempt - 1);
@@ -1848,11 +2093,12 @@ impl LLMClient {
             }
 
             let t0 = std::time::Instant::now();
+            let request_id = crate::model::error_taxonomy::new_request_id();
             probe_log!("[PROBE-cc] attempt={} url={} send start", attempt, url);
             let response = self
                 .client
                 .post(&url)
-                .headers(headers.clone())
+                .headers(headers_with_request_id(&headers, &request_id))
                 .json(&body)
                 .send()
                 .await;
@@ -1871,15 +2117,24 @@ impl LLMClient {
                         let body_text = match resp.text().await {
                             Ok(t) => t,
                             Err(e) => {
-                                last_error =
-                                    Some(anyhow!("response decode error ({}): {}", status, e));
+                                last_error = Some(provider_transport_error(
+                                    format!("response decode error ({}): {e}", status),
+                                    &model_name,
+                                    &provider_name,
+                                    &request_id,
+                                ));
                                 continue;
                             }
                         };
                         let parsed = match self.parse_response(body_text) {
                             Ok(p) => p,
                             Err(e) => {
-                                last_error = Some(anyhow!("response parse error: {e}"));
+                                last_error = Some(provider_transport_error(
+                                    format!("response parse error: {e}"),
+                                    &model_name,
+                                    &provider_name,
+                                    &request_id,
+                                ));
                                 continue;
                             }
                         };
@@ -1895,19 +2150,41 @@ impl LLMClient {
                         return Ok(parsed);
                     } else if is_retryable_error(Some(status)) {
                         let error_text = resp.text().await.unwrap_or_default();
-                        last_error = Some(provider_http_error(status, error_text));
+                        last_error = Some(provider_http_error(
+                            status,
+                            error_text,
+                            &model_name,
+                            &provider_name,
+                            &request_id,
+                        ));
                         continue;
                     } else {
                         let error_text = resp.text().await.unwrap_or_default();
-                        return Err(provider_http_error(status, error_text));
+                        return Err(provider_http_error(
+                            status,
+                            error_text,
+                            &model_name,
+                            &provider_name,
+                            &request_id,
+                        ));
                     }
                 }
                 Err(e) => {
                     if e.is_timeout() && is_retryable_error(None) {
-                        last_error = Some(provider_timeout_error(format!("Request timeout: {e}")));
+                        last_error = Some(provider_timeout_error(
+                            format!("Request timeout: {e}"),
+                            &model_name,
+                            &provider_name,
+                            &request_id,
+                        ));
                         continue;
                     }
-                    return Err(provider_network_error(format!("Request failed: {e}")));
+                    return Err(provider_network_error(
+                        format!("Request failed: {e}"),
+                        &model_name,
+                        &provider_name,
+                        &request_id,
+                    ));
                 }
             }
         }
@@ -1931,6 +2208,7 @@ impl LLMClient {
         let (tx, rx) = mpsc::channel(64);
         let client = self.client.clone();
         let model = self.config.model.clone();
+        let provider_name = provider_label(&self.config);
         let anthropic = self.is_anthropic();
         // Responses 的流事件名与 Chat 完全不同，必须走独立解析器。
         let responses = matches!(
@@ -1944,11 +2222,23 @@ impl LLMClient {
         let usage_run = crate::usage::current_run();
 
         tokio::spawn(async move {
-            let response = match client.post(&url).headers(headers).json(&body).send().await {
+            let request_id = crate::model::error_taxonomy::new_request_id();
+            let response = match client
+                .post(&url)
+                .headers(headers_with_request_id(&headers, &request_id))
+                .json(&body)
+                .send()
+                .await
+            {
                 Ok(resp) => resp,
                 Err(e) => {
                     let _ = tx
-                        .send(Err(provider_network_error(format!("Stream request failed: {e}"))))
+                        .send(Err(provider_network_error(
+                            format!("Stream request failed: {e}"),
+                            &model,
+                            &provider_name,
+                            &request_id,
+                        )))
                         .await;
                     return;
                 }
@@ -1958,7 +2248,13 @@ impl LLMClient {
                 let status = response.status().as_u16();
                 let error_text = response.text().await.unwrap_or_default();
                 let _ = tx
-                    .send(Err(provider_http_error(status, error_text)))
+                    .send(Err(provider_http_error(
+                        status,
+                        error_text,
+                        &model,
+                        &provider_name,
+                        &request_id,
+                    )))
                     .await;
                 return;
             }
@@ -2116,7 +2412,12 @@ impl LLMClient {
                     }
                     Err(e) => {
                         let _ = tx
-                            .send(Err(provider_network_error(format!("Stream read error: {e}"))))
+                            .send(Err(provider_network_error(
+                                format!("Stream read error: {e}"),
+                                &model,
+                                &provider_name,
+                                &request_id,
+                            )))
                             .await;
                         return;
                     }
@@ -2211,9 +2512,14 @@ impl LLMClient {
                     }
                     Err(e) => {
                         let _ = tx
-                            .send(Err(provider_network_error(format!(
-                                "Response was neither SSE nor a parseable completion body: {e}"
-                            ))))
+                            .send(Err(provider_network_error(
+                                format!(
+                                    "Response was neither SSE nor a parseable completion body: {e}"
+                                ),
+                                &model,
+                                &provider_name,
+                                &request_id,
+                            )))
                             .await;
                     }
                 }
@@ -2481,6 +2787,9 @@ fn parse_anthropic_response(response_text: String, model: &str) -> Result<LLMRes
             total_tokens: u.input_tokens + u.output_tokens,
             cache_read_input_tokens: u.cache_read,
             cache_creation_input_tokens: u.cache_creation,
+            // Anthropic 的缓存字段缺失时解析为 0；只有非零才视为「已报告」，
+            // 避免把「没返回」冒充成 0 命中。
+            cache_reported: u.cache_read > 0 || u.cache_creation > 0,
         }
     });
 
@@ -2542,11 +2851,11 @@ fn parse_chat_response(response_text: String, model: &str) -> Result<LLMResponse
         #[serde(rename = "total_tokens")]
         total_tokens: u32,
         #[serde(rename = "cache_read_input_tokens", default)]
-        cache_read_input_tokens: u32,
+        cache_read_input_tokens: Option<u32>,
         #[serde(rename = "cache_creation_input_tokens", default)]
-        cache_creation_input_tokens: u32,
+        cache_creation_input_tokens: Option<u32>,
         #[serde(rename = "prompt_cache_hit_tokens", default)]
-        prompt_cache_hit_tokens: u32,
+        prompt_cache_hit_tokens: Option<u32>,
         #[serde(rename = "prompt_tokens_details", default)]
         prompt_tokens_details: Option<PromptTokensDetails>,
     }
@@ -2581,11 +2890,15 @@ fn parse_chat_response(response_text: String, model: &str) -> Result<LLMResponse
             // （DeepSeek 文档："Same as prompt_cache_hit_tokens"），必须归一而非相加，
             // 否则命中量翻倍 → 覆盖率恒被 clamp 到 100%（假 100%）。
             let cache_read = normalize_cache_read([
-                Some(u.cache_read_input_tokens),
-                Some(u.prompt_cache_hit_tokens),
-                u.prompt_tokens_details.map(|d| d.cached_tokens),
+                u.cache_read_input_tokens,
+                u.prompt_cache_hit_tokens,
+                u.prompt_tokens_details.as_ref().map(|d| d.cached_tokens),
             ]);
-            let cache_creation = u.cache_creation_input_tokens;
+            // 字段存在（即使是 0）才算 provider 真的报告了缓存数据；缺失必须留 null。
+            let cache_reported = u.cache_read_input_tokens.is_some()
+                || u.prompt_cache_hit_tokens.is_some()
+                || u.prompt_tokens_details.is_some();
+            let cache_creation = u.cache_creation_input_tokens.unwrap_or(0);
             crate::cache::report_prefix_cache_usage(
                 crate::cache::total_input_tokens(
                     u.prompt_tokens as u64,
@@ -2603,6 +2916,7 @@ fn parse_chat_response(response_text: String, model: &str) -> Result<LLMResponse
                 total_tokens: u.total_tokens,
                 cache_read_input_tokens: cache_read,
                 cache_creation_input_tokens: cache_creation,
+                cache_reported,
             }
         }),
         tool_calls,
@@ -2716,12 +3030,14 @@ fn responses_usage_to_token_usage(u: &serde_json::Value) -> Option<TokenUsage> {
         .pointer("/input_tokens_details/cached_tokens")
         .and_then(|v| v.as_u64())
         .unwrap_or(0) as u32;
+    let cache_reported = u.pointer("/input_tokens_details/cached_tokens").is_some();
     Some(TokenUsage {
         prompt_tokens: prompt,
         completion_tokens: completion,
         total_tokens: total,
         cache_read_input_tokens: cache_read,
         cache_creation_input_tokens: 0,
+        cache_reported,
     })
 }
 
@@ -3031,6 +3347,8 @@ impl AnthropicStreamState {
             total_tokens: self.usage.input_tokens + self.usage.output_tokens,
             cache_read_input_tokens: self.usage.cache_read_input_tokens,
             cache_creation_input_tokens: self.usage.cache_creation_input_tokens,
+            cache_reported: self.usage.cache_read_input_tokens > 0
+                || self.usage.cache_creation_input_tokens > 0,
         })
     }
 }
@@ -3286,12 +3604,16 @@ fn stream_usage_to_token_usage(u: &StreamUsage) -> Option<TokenUsage> {
         u.prompt_cache_hit_tokens,
         u.prompt_tokens_details.as_ref().map(|d| d.cached_tokens),
     ]);
+    let cache_reported = u.cache_read_input_tokens.is_some()
+        || u.prompt_cache_hit_tokens.is_some()
+        || u.prompt_tokens_details.is_some();
     let usage = TokenUsage {
         prompt_tokens: u.prompt_tokens.unwrap_or(0),
         completion_tokens: u.completion_tokens.unwrap_or(0),
         total_tokens: u.total_tokens.unwrap_or(0),
         cache_read_input_tokens: cache_read,
         cache_creation_input_tokens: 0,
+        cache_reported,
     };
     (usage.total_tokens > 0 || usage.prompt_tokens > 0 || usage.completion_tokens > 0)
         .then_some(usage)
@@ -3723,6 +4045,7 @@ mod tests {
             "total_tokens":15,"prompt_cache_hit_tokens":4}}"#;
         let u = parse_stream_chunk(deepseek, "m").unwrap().usage.unwrap();
         assert_eq!(u.cache_read_input_tokens, 4);
+        assert!(u.cache_reported, "字段存在即视为已上报");
 
         let openai = r#"{"choices":[],"usage":{"prompt_tokens":10,"completion_tokens":5,
             "total_tokens":15,"cache_read_input_tokens":6,
@@ -3731,6 +4054,29 @@ mod tests {
         // 两个字段是同一量的别名，不是两笔命中：修复前 `6 + 2 = 8` 把命中量算多了，
         // 这会让 `cache_read` 超过 `prompt_tokens`、覆盖率被 clamp 成 100%。
         assert_eq!(u2.cache_read_input_tokens, 6);
+        assert!(u2.cache_reported, "字段存在即视为已上报");
+    }
+
+    /// 缓存标记必须来自 provider 返回：缺失 → `false`；字段存在但命中 0 → `true`。
+    #[test]
+    fn cache_reported_only_when_provider_returns_field() {
+        let without = r#"{"choices":[{"message":{"content":"ok"},"finish_reason":"stop"}],
+            "usage":{"prompt_tokens":10,"completion_tokens":2,"total_tokens":12}}"#;
+        let resp = parse_chat_response(without.to_string(), "m").unwrap();
+        assert!(
+            !resp.usage.cache_reported,
+            "provider 没返回缓存字段时不得声称已上报"
+        );
+
+        let with_zero = r#"{"choices":[{"message":{"content":"ok"},"finish_reason":"stop"}],
+            "usage":{"prompt_tokens":10,"completion_tokens":2,"total_tokens":12,
+            "prompt_cache_hit_tokens":0}}"#;
+        let resp2 = parse_chat_response(with_zero.to_string(), "m").unwrap();
+        assert!(
+            resp2.usage.cache_reported,
+            "字段存在但命中为 0 时仍应标记为已上报"
+        );
+        assert_eq!(resp2.usage.cache_read_input_tokens, 0);
     }
 
     /// 真实 DeepSeek 形态：`prompt_cache_hit_tokens` 与
@@ -4799,6 +5145,62 @@ mod tests {
         let client = LLMClient::new(config);
         let err = client.chat_complete(&user_msg("ping")).await.unwrap_err();
         assert!(err.to_string().contains("400"));
+    }
+
+    /// 2026-11-02 根因验收：provider 返回 402 + `insufficient_quota` 时，
+    /// 错误必须携带**完整可核对上下文**（模型/provider/HTTP 状态/provider 码/request_id），
+    /// 且 request_id 真的随 `x-request-id` 头发出去了（服务端日志可按同一 id 对账）。
+    #[tokio::test]
+    async fn http_402_quota_error_carries_context_and_request_id_header() {
+        let err_body = r#"{"error":{"code":"insufficient_quota","type":"insufficient_quota","message":"quota exhausted"}}"#;
+        let captured = Arc::new(std::sync::Mutex::new(None::<String>));
+        let url = capturing_mock_llm_server(402, err_body, captured.clone()).await;
+        let config = LLMConfig {
+            provider: LLMProvider::Custom {
+                base_url: url.clone(),
+            },
+            model: "deepseek-v4-flash".to_string(),
+            base_url: url,
+            api_key: "k".to_string(),
+            timeout_secs: 5,
+            ..Default::default()
+        };
+        let client = LLMClient::new(config);
+        let err = client.chat_complete(&user_msg("ping")).await.unwrap_err();
+        let provider_err = crate::model::error_taxonomy::provider_error_of(&err)
+            .expect("402 必须带结构化 ProviderError（不得退化成裸 anyhow）");
+        assert_eq!(
+            provider_err.class(),
+            crate::model::error_taxonomy::ProviderErrorClass::Quota,
+            "402 + insufficient_quota 必须归额度，而不是 OTHER"
+        );
+        assert_eq!(provider_err.code(), "QUOTA_EXCEEDED");
+        assert_eq!(provider_err.semantic_class(), "rate_limited_or_quota");
+        assert_eq!(provider_err.http_status(), Some(402));
+        assert_eq!(provider_err.provider_code(), Some("insufficient_quota"));
+        assert_eq!(provider_err.model(), "deepseek-v4-flash");
+        assert!(
+            provider_err.provider().starts_with("custom:"),
+            "provider 标识必须能核对到实际端点：{}",
+            provider_err.provider()
+        );
+        assert!(
+            !provider_err.to_string().contains("insufficient_quota"),
+            "provider 错误码不得成为用户可见文案"
+        );
+        // 关联 id 必须真的发出：mock 捕获的原始请求头里能按同一 id 找到。
+        let raw = captured
+            .lock()
+            .unwrap()
+            .clone()
+            .expect("mock 应捕获到一次真实请求");
+        assert!(
+            raw.to_ascii_lowercase()
+                .contains(&format!("x-request-id: {}", provider_err.request_id()).to_ascii_lowercase()),
+            "request_id 未随请求头贯通：request_id={} 请求头里找不到（前 200 字节：{}）",
+            provider_err.request_id(),
+            raw.chars().take(200).collect::<String>()
+        );
     }
 
     #[tokio::test]

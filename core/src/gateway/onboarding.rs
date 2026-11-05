@@ -408,8 +408,13 @@ fn llm_profile_status() -> Value {
         .iter()
         .filter(|p| !(p.builtin && p.api_key.is_empty() && p.id != active_id))
         .map(|p| {
-            let (resolved, source) =
-                byok::resolve_api_key_with_source(&p.id, &p.provider, &p.api_key, &p.api_key_env, None);
+            let (resolved, source) = byok::resolve_api_key_with_source(
+                &p.id,
+                &p.provider,
+                &p.api_key,
+                &p.api_key_env,
+                None,
+            );
             // 【2026-10-23 修复：本地/回环端点免密钥 ⇒ 就绪】
             //
             // 原判据是「解析出非空密钥」，于是所有 Ollama / LM Studio 档案都回
@@ -505,21 +510,11 @@ pub(crate) fn onboarding_status(ctx: &GatewayContext) -> Value {
     } else if llm_configured {
         use crate::model::byok;
         let (_, source) = match Config::active_profile_identity() {
-            Some((id, provider, declared)) => byok::resolve_api_key_with_source(
-                &id,
-                &provider,
-                "",
-                &declared,
-                None,
-            ),
+            Some((id, provider, declared)) => {
+                byok::resolve_api_key_with_source(&id, &provider, "", &declared, None)
+            }
             // 无档案：只有全局槽可能提供密钥，归属标记按配置 provider 校验。
-            None => byok::resolve_api_key_with_source(
-                "",
-                &live.model.provider,
-                "",
-                "",
-                None,
-            ),
+            None => byok::resolve_api_key_with_source("", &live.model.provider, "", "", None),
         };
         if source == "explicit" || source == "stored" {
             ("explicit", String::new())
@@ -594,8 +589,22 @@ pub(crate) fn onboarding_status(ctx: &GatewayContext) -> Value {
     })
 }
 
-/// `onboarding.router.configure`：保存模型路由配置。
+/// `onboarding.router.configure`：**离线回退**保存模型路由镜像配置。
+///
+/// 在线时本方法走 PY_FIRST，由 Python 侧车写入并即时生效其 `squilla_router.*`
+/// 真配置。这里的 Rust 分支只写 `model_routing.*` 镜像，供无侧车时
+/// `config.get` 回读；`defaultTier` / `tiers` 在纯 Rust 离线模式下没有执行器，
+/// 因此不做假装存储（保持 UI 的离线基线）。
 pub(crate) fn onboarding_router_configure(ctx: &GatewayContext, params: &Value) -> Value {
+    router_configure_value(ctx, params, true)
+}
+
+/// 在线 PY_FIRST 路径的 Rust 镜像写入（不打印「离线」告警）。
+pub(crate) fn mirror_router_configure(ctx: &GatewayContext, params: &Value) -> Value {
+    router_configure_value(ctx, params, false)
+}
+
+fn router_configure_value(ctx: &GatewayContext, params: &Value, offline: bool) -> Value {
     let mut cfg = Config::load().unwrap_or_else(|_| ctx.config.clone());
     if let Some(mode) = params.get("mode").and_then(Value::as_str) {
         cfg.model_routing.mode = match mode {
@@ -613,13 +622,15 @@ pub(crate) fn onboarding_router_configure(ctx: &GatewayContext, params: &Value) 
             .filter_map(|v| v.as_str().map(|s| s.to_string()))
             .collect();
     }
-    if let Some(fixed) = params.get("fixedModel").and_then(Value::as_str) {
-        cfg.model_routing.fixed_model = fixed.to_string();
-    }
     if let Some(v) = params.get("crossProviderTiers").and_then(Value::as_bool) {
         cfg.model_routing.cross_provider_tiers = v;
     }
-match cfg.save() {
+    if offline && (params.get("defaultTier").is_some() || params.get("tiers").is_some()) {
+        tracing::warn!(
+            "onboarding.router.configure 侧车离线：defaultTier/tiers 无 Rust 执行器，未保存"
+        );
+    }
+    match cfg.save() {
         Ok(()) => {
             // R72+：保存即生效 —— 更新进程级生效配置快照，ModelRouter / chat.send
             // 下一轮即用新路由模式，无需重启（与 onboarding_provider_configure 一致）。
@@ -636,20 +647,47 @@ match cfg.save() {
     }
 }
 
-/// `onboarding.ensemble.configure`：保存 Bloom 集成配置。
+/// `onboarding.ensemble.configure`：**离线回退**写 Bloom 镜像配置。
+///
+/// 在线时本方法走 PY_FIRST，由 Python 侧车写入它真正消费的 `llm_ensemble.*`；
+/// 只有侧车不可用时才落到这里。Rust 引擎只读 `bloom.parallel_enabled`，
+/// `selection_mode` / `all_failed_policy` / `candidates` 是给侧车回合用的镜像值，
+/// 在纯 Rust 离线模式下**不参与任何决策**（保存后会记一条 warn，绝不假装生效）。
 pub(crate) fn onboarding_ensemble_configure(ctx: &GatewayContext, params: &Value) -> Value {
-    let mut cfg = ctx.config.clone();
+    ensemble_configure_value(ctx, params, true)
+}
+
+/// 在线 PY_FIRST 路径的 Rust 镜像写入：保证 `bloom.parallel_enabled` 与
+/// Python 的 `llm_ensemble.enabled` 同步，Rust 对话路径才能真的进入 Bloom。
+pub(crate) fn mirror_ensemble_configure(ctx: &GatewayContext, params: &Value) -> Value {
+    ensemble_configure_value(ctx, params, false)
+}
+
+fn ensemble_configure_value(ctx: &GatewayContext, params: &Value, offline: bool) -> Value {
+    // 读盘而不是用启动快照：设置页可能已改过其它段，镜像只应更新 Bloom 字段，
+    // 不能把整个旧快照写回去。
+    let mut cfg = Config::load().unwrap_or_else(|_| ctx.config.clone());
+    let mut mirror_only = Vec::new();
     if let Some(v) = params.get("enabled").and_then(Value::as_bool) {
         cfg.bloom.parallel_enabled = v;
     }
     if let Some(v) = params.get("selectionMode").and_then(Value::as_str) {
         cfg.bloom.selection_mode = v.to_string();
+        mirror_only.push("selectionMode");
     }
     if let Some(v) = params.get("allFailedPolicy").and_then(Value::as_str) {
         cfg.bloom.all_failed_policy = v.to_string();
+        mirror_only.push("allFailedPolicy");
     }
     if let Some(candidates) = params.get("candidates") {
         cfg.bloom.candidates = candidates.clone();
+        mirror_only.push("candidates");
+    }
+    if offline && !mirror_only.is_empty() {
+        tracing::warn!(
+            fields = ?mirror_only,
+            "onboarding.ensemble.configure 侧车离线时只写镜像；Rust 引擎仅消费 bloom.parallel_enabled"
+        );
     }
     match cfg.save() {
         Ok(()) => {
@@ -668,10 +706,21 @@ pub(crate) fn onboarding_ensemble_configure(ctx: &GatewayContext, params: &Value
 /// 收到 apiKey 时经 [`Config::write_env_key_for`] 转写 `.env`（凭证护栏，YAML 不落钥）。
 pub(crate) fn onboarding_provider_configure(ctx: &GatewayContext, params: &Value) -> Value {
     // 空负载保持原语义（响亮拒绝，不做无意义的「重存一遍」）。
-    let touches_model = ["provider", "providerId", "model", "modelName", "model_name",
-        "baseUrl", "base_url", "apiKey", "api_key", "apiKeyEnv", "api_key_env"]
-        .iter()
-        .any(|k| params.get(*k).is_some());
+    let touches_model = [
+        "provider",
+        "providerId",
+        "model",
+        "modelName",
+        "model_name",
+        "baseUrl",
+        "base_url",
+        "apiKey",
+        "api_key",
+        "apiKeyEnv",
+        "api_key_env",
+    ]
+    .iter()
+    .any(|k| params.get(*k).is_some());
     if !touches_model {
         return json!({ "ok": false, "error": "没有需要保存的字段" });
     }
@@ -731,9 +780,8 @@ pub(crate) fn probe_target(
     let provider = crate::model::provider_protocol::provider_for_id(provider_id, base_url);
     let is_anthropic = provider.speaks_anthropic_messages();
     let wire = match wire_api_raw.map(str::trim).filter(|s| !s.is_empty()) {
-        Some(raw) => WireApi::from_key(raw).ok_or_else(|| {
-            format!("未知 wire_api: {raw}（可选：chat / responses）")
-        })?,
+        Some(raw) => WireApi::from_key(raw)
+            .ok_or_else(|| format!("未知 wire_api: {raw}（可选：chat / responses）"))?,
         None => WireApi::Chat,
     };
     crate::model::wire::validate(
@@ -825,13 +873,12 @@ pub(crate) async fn onboarding_provider_probe(params: &Value) -> Value {
     // R72：**本地/回环端点豁免密钥**。Ollama / LM Studio 等本地推理服务不需要
     // API Key，原先一刀切「密钥不能为空」让用户永远无法添加本地模型
     // （用户口径「本地模型和 Ollama 都就绪了但手动添加无法连接」）。
-    let is_local = provider.eq_ignore_ascii_case("ollama")
-        || {
-            let lower = base_url.to_lowercase();
-            ["localhost", "127.0.0.1", "[::1]", "0.0.0.0"]
-                .iter()
-                .any(|h| lower.contains(h))
-        };
+    let is_local = provider.eq_ignore_ascii_case("ollama") || {
+        let lower = base_url.to_lowercase();
+        ["localhost", "127.0.0.1", "[::1]", "0.0.0.0"]
+            .iter()
+            .any(|h| lower.contains(h))
+    };
     if api_key.is_empty() && !is_local {
         return json!({ "ok": false, "error": "API 密钥不能为空" });
     }
@@ -930,7 +977,10 @@ mod tests {
             .filter(|l| !l.trim_start().starts_with("//"))
             .collect::<Vec<_>>()
             .join("\n");
-        assert!(window.contains("\"configPath\""), "必须返回 configPath 字段");
+        assert!(
+            window.contains("\"configPath\""),
+            "必须返回 configPath 字段"
+        );
 
         assert!(
             window.contains("Config::config_path()"),
@@ -947,7 +997,10 @@ mod tests {
             .filter(|l| !l.trim_start().starts_with("//"))
             .collect::<Vec<_>>()
             .join("\n");
-        assert!(pwindow.contains("Config::data_dir()"), "扫描窗口必须能覆盖到赋值处");
+        assert!(
+            pwindow.contains("Config::data_dir()"),
+            "扫描窗口必须能覆盖到赋值处"
+        );
     }
     /// 就绪判定：本地/回环端点**不需要密钥**也必须算「已配置」。
     ///
@@ -957,17 +1010,29 @@ mod tests {
     fn llm_readiness_exempts_local_endpoints_and_still_gates_cloud() {
         use super::llm_readiness;
         // 本地：免密钥即就绪，来源如实标 local
-        assert_eq!(llm_readiness("ollama", "http://127.0.0.1:11434", ""), (true, "local"));
-        assert_eq!(llm_readiness("custom", "http://localhost:1234/v1", ""), (true, "local"));
+        assert_eq!(
+            llm_readiness("ollama", "http://127.0.0.1:11434", ""),
+            (true, "local")
+        );
+        assert_eq!(
+            llm_readiness("custom", "http://localhost:1234/v1", ""),
+            (true, "local")
+        );
         // 云端：无密钥即未就绪
-        assert_eq!(llm_readiness("deepseek", "https://api.deepseek.com", ""), (false, "none"));
+        assert_eq!(
+            llm_readiness("deepseek", "https://api.deepseek.com", ""),
+            (false, "none")
+        );
         // 有密钥：不论端点一律就绪，来源 config
         assert_eq!(
             llm_readiness("deepseek", "https://api.deepseek.com", "sk-x"),
             (true, "config")
         );
         // 本地即使配了密钥，也按 config 口径（用户显式给了凭据，不要覆盖他的认知）
-        assert_eq!(llm_readiness("ollama", "http://127.0.0.1:11434", "sk-x"), (true, "config"));
+        assert_eq!(
+            llm_readiness("ollama", "http://127.0.0.1:11434", "sk-x"),
+            (true, "config")
+        );
     }
 
     /// 自定义端点目录必须**真的能用**：这是「本地/云端 API 自定义选项缺失」
@@ -985,7 +1050,9 @@ mod tests {
         use serde_json::Value;
 
         let catalog = onboarding_catalog();
-        let providers = catalog["providers"].as_array().expect("providers 必须是数组");
+        let providers = catalog["providers"]
+            .as_array()
+            .expect("providers 必须是数组");
         let find = |id: &str| {
             providers
                 .iter()
@@ -1004,8 +1071,16 @@ mod tests {
         // ① Anthropic 兼容自定义端点存在，且 protocol 由 provider id 决定（无需再选）
         let ca = find("custom_anthropic");
         assert_eq!(ca["requiresApiKey"], false, "自定义端点不得强制要求密钥");
-        assert_eq!(field_required(ca, "base_url"), Some(true), "base_url 必须必填");
-        assert_eq!(field_required(ca, "api_key"), Some(false), "api_key 必须可选");
+        assert_eq!(
+            field_required(ca, "base_url"),
+            Some(true),
+            "base_url 必须必填"
+        );
+        assert_eq!(
+            field_required(ca, "api_key"),
+            Some(false),
+            "api_key 必须可选"
+        );
         assert!(
             crate::model::provider_protocol::is_anthropic_family("custom_anthropic"),
             "custom_anthropic 必须落进 Anthropic Messages 协议族"
@@ -1071,7 +1146,10 @@ mod tests {
             );
             checked += 1;
         }
-        assert!(checked >= 10, "目录条目过少（{checked}），这条守卫已失去意义");
+        assert!(
+            checked >= 10,
+            "目录条目过少（{checked}），这条守卫已失去意义"
+        );
     }
 
     /// 「测试连接」必须按端点的**真实协议**发请求。
@@ -1090,38 +1168,77 @@ mod tests {
         assert_eq!(t.body["max_tokens"], 5);
 
         // 已带 /v1 的 base 不得拼出 /v1/v1（Ollama、OpenRouter 的老坑）
-        let t = probe_target("custom", "http://127.0.0.1:11434/v1/", "", "qwen3:8b", Some("chat"))
-            .unwrap();
+        let t = probe_target(
+            "custom",
+            "http://127.0.0.1:11434/v1/",
+            "",
+            "qwen3:8b",
+            Some("chat"),
+        )
+        .unwrap();
         assert_eq!(t.url, "http://127.0.0.1:11434/v1/chat/completions");
         assert_eq!(t.auth, ProbeAuth::None, "本地端点不得硬塞 Bearer local");
 
         // Anthropic 官方：/v1/messages + x-api-key
-        let t = probe_target("anthropic", "https://api.anthropic.com", "sk-ant", "claude-sonnet-4-20250514", None)
-            .unwrap();
+        let t = probe_target(
+            "anthropic",
+            "https://api.anthropic.com",
+            "sk-ant",
+            "claude-sonnet-4-20250514",
+            None,
+        )
+        .unwrap();
         assert_eq!(t.url, "https://api.anthropic.com/v1/messages");
         assert_eq!(t.auth, ProbeAuth::XApiKey("sk-ant".into()));
         assert_eq!(t.body["max_tokens"], 5, "Anthropic 的 max_tokens 是必填");
 
         // Anthropic 兼容网关（Bearer 风格）：协议同 /messages，密钥头不同
-        let t = probe_target("custom_anthropic", "https://gw.example.com/v1", "sk-b", "claude-3-7-sonnet", None)
-            .unwrap();
+        let t = probe_target(
+            "custom_anthropic",
+            "https://gw.example.com/v1",
+            "sk-b",
+            "claude-3-7-sonnet",
+            None,
+        )
+        .unwrap();
         assert_eq!(t.url, "https://gw.example.com/v1/messages");
         assert_eq!(t.auth, ProbeAuth::Bearer("sk-b".into()));
 
         // Responses：/v1/responses + max_output_tokens，且不带 chat 的 messages
-        let t = probe_target("custom", "https://gw.example.com", "sk-c", "gpt-4o", Some("responses"))
-            .unwrap();
+        let t = probe_target(
+            "custom",
+            "https://gw.example.com",
+            "sk-c",
+            "gpt-4o",
+            Some("responses"),
+        )
+        .unwrap();
         assert_eq!(t.url, "https://gw.example.com/v1/responses");
         assert_eq!(t.body["max_output_tokens"], 5);
-        assert!(t.body.get("messages").is_none(), "Responses 用 input，不用 messages");
+        assert!(
+            t.body.get("messages").is_none(),
+            "Responses 用 input，不用 messages"
+        );
         assert_eq!(t.body["input"], "hi");
 
         // 不兼容组合与拼写错误都要响亮失败，而不是偷偷按 chat 探
-        assert!(probe_target("anthropic", "https://api.anthropic.com", "k", "m", Some("responses"))
-            .unwrap_err()
-            .contains("anthropic"));
-        assert!(probe_target("openai", "https://api.openai.com", "k", "m", Some("respones"))
-            .unwrap_err()
-            .contains("respones"));
+        assert!(probe_target(
+            "anthropic",
+            "https://api.anthropic.com",
+            "k",
+            "m",
+            Some("responses")
+        )
+        .unwrap_err()
+        .contains("anthropic"));
+        assert!(probe_target(
+            "openai",
+            "https://api.openai.com",
+            "k",
+            "m",
+            Some("respones")
+        )
+        .unwrap_err()
+        .contains("respones"));
     }
 }

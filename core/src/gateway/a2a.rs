@@ -149,7 +149,11 @@ mod tests {
         assert_eq!(env.kind, A2aKind::Task);
         assert_eq!(env.payload, json!({"goal": "ping"}));
         // ts 在 [before, after] 区间内（含边界）。
-        assert!(env.ts >= before && env.ts <= after, "ts={} not in [{before},{after}]", env.ts);
+        assert!(
+            env.ts >= before && env.ts <= after,
+            "ts={} not in [{before},{after}]",
+            env.ts
+        );
     }
 
     #[test]
@@ -193,7 +197,10 @@ mod tests {
     #[test]
     fn kind_serializes_to_snake_case() {
         assert_eq!(serde_json::to_string(&A2aKind::Task).unwrap(), "\"task\"");
-        assert_eq!(serde_json::to_string(&A2aKind::Result).unwrap(), "\"result\"");
+        assert_eq!(
+            serde_json::to_string(&A2aKind::Result).unwrap(),
+            "\"result\""
+        );
         assert_eq!(serde_json::to_string(&A2aKind::Ping).unwrap(), "\"ping\"");
         assert_eq!(A2aKind::Event.as_str(), "event");
     }

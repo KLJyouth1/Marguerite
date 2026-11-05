@@ -2,8 +2,10 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRpcStore } from '@/stores/rpc'
+import { useToasts } from '@/composables/useToasts'
 
 const { t } = useI18n()
+const { pushToast } = useToasts()
 
 // Gateway connection editor. This is the one Settings section that must work
 // while the gateway is NOT connected — it is exactly how you point the UI at a
@@ -63,11 +65,44 @@ const statusReason = computed(() => {
   return t('setup.connection.reasonDisconnected')
 })
 
-function connect() {
+// 点击「重新连接」后必须能看到过程与结果：busy 态锁住按钮并显示转圈，
+// 连接成功/失败各给一条 toast。`rpc.connect` 只负责发起握手，真正的结果
+// 以 waitForConnection 的落点 + isConnected 为准。
+const CONNECTION_TIMEOUT_MS = 8_000
+const reconnecting = ref(false)
+const reconnectFromConnected = ref(false)
+
+const actionLabel = computed(() => {
+  if (reconnecting.value) {
+    return reconnectFromConnected.value
+      ? t('setup.connection.reconnect')
+      : t('setup.connection.connect')
+  }
+  return statusState.value === 'connected'
+    ? t('setup.connection.reconnect')
+    : t('setup.connection.connect')
+})
+
+async function connect() {
+  if (reconnecting.value) return
   const url = wsUrl.value.trim()
   const token = wsToken.value.trim()
-  rpc.disconnect()
-  void rpc.connect(url, token || undefined)
+  reconnecting.value = true
+  reconnectFromConnected.value = statusState.value === 'connected'
+  try {
+    rpc.disconnect()
+    await rpc.connect(url, token || undefined)
+    await rpc.waitForConnection(CONNECTION_TIMEOUT_MS)
+    if (!rpc.isConnected) {
+      throw new Error(rpc.error || t('setup.connection.reasonDisconnected'))
+    }
+    pushToast(`${t('setup.connection.connected')} · ${t('setup.connection.reasonConnected')}`, { tone: 'ok' })
+  } catch (error) {
+    const detail = rpc.error || (error instanceof Error ? error.message : String(error))
+    pushToast(t('setup.connection.reasonFailed', { error: detail }), { tone: 'danger' })
+  } finally {
+    reconnecting.value = false
+  }
 }
 
 function disconnect() {
@@ -127,8 +162,15 @@ function disconnect() {
     </p>
 
     <div class="conn-actions">
-      <button type="button" class="btn btn--primary" @click="connect">
-        {{ statusState === 'connected' ? t('setup.connection.reconnect') : t('setup.connection.connect') }}
+      <button
+        type="button"
+        class="btn btn--primary conn-reconnect"
+        :disabled="reconnecting"
+        :aria-busy="reconnecting ? 'true' : undefined"
+        @click="connect"
+      >
+        <span v-if="reconnecting" class="conn-spinner" aria-hidden="true" />
+        {{ actionLabel }}
       </button>
       <button type="button" class="btn" @click="disconnect">{{ t('setup.connection.disconnect') }}</button>
     </div>
@@ -165,7 +207,7 @@ function disconnect() {
 .conn-status__pill {
   border-radius: var(--radius-full);
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   letter-spacing: 0.08em;
   padding: 3px 10px;
@@ -214,5 +256,30 @@ function disconnect() {
   display: flex;
   gap: var(--sp-2);
   margin-top: var(--sp-4);
+}
+
+.conn-reconnect {
+  align-items: center;
+  display: inline-flex;
+  gap: var(--sp-2);
+}
+
+.conn-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid color-mix(in srgb, var(--bg-surface) 45%, transparent);
+  border-top-color: var(--bg-surface);
+  border-radius: var(--radius-full);
+  animation: conn-spin var(--dur-pulse) linear infinite;
+}
+
+@keyframes conn-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .conn-spinner {
+    animation-duration: calc(var(--dur-pulse) * 2);
+  }
 }
 </style>

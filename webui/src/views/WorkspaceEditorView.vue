@@ -83,6 +83,62 @@
         </template>
       </section>
     </div>
+
+    <!-- 代码索引：codeintel.index/search/symbols 此前只有后端与测试，编辑器是自然落点。 -->
+    <section class="editor-codeintel" data-testid="editor-codeintel">
+      <div class="editor-codeintel__head">
+        <code>codeintel.index / codeintel.search / codeintel.symbols</code>
+      </div>
+      <div class="editor-codeintel__row">
+        <input v-model="codeQuery" class="editor-codeintel__input" type="text" placeholder="query" aria-label="codeintel.search" />
+        <button class="btn btn--sm btn--ghost" :disabled="Boolean(codeBusy)" @click="codeIntelOp('codeintel.index')">codeintel.index</button>
+        <button class="btn btn--sm btn--ghost" :disabled="Boolean(codeBusy) || !codeQuery.trim()" @click="codeIntelOp('codeintel.search')">codeintel.search</button>
+        <button class="btn btn--sm btn--ghost" :disabled="Boolean(codeBusy) || !codeQuery.trim()" @click="codeIntelOp('codeintel.symbols')">codeintel.symbols</button>
+      </div>
+      <pre v-if="codeResult" class="editor-codeintel__result">{{ codeResult }}</pre>
+
+      <!-- 复用清单：同一区块内的结果展示（不新开视图）。生成前先查已有组件/token/函数/RPC。 -->
+      <div class="editor-reuse" data-testid="editor-reuse">
+        <div class="editor-reuse__head">
+          <code>code.reuse.search</code>
+          <span v-if="reuseStatsText" class="editor-reuse__stats">{{ reuseStatsText }}</span>
+        </div>
+        <div class="editor-codeintel__row">
+          <input
+            v-model="reuseQuery"
+            class="editor-codeintel__input"
+            type="text"
+            :placeholder="t('workspaceEditor.reusePlaceholder')"
+            :aria-label="t('workspaceEditor.reuseSearch')"
+            @keydown.enter="reuseSearch"
+          />
+          <select v-model="reuseKind" class="editor-reuse__select" :aria-label="t('workspaceEditor.reuseKind.label')">
+            <option value="">{{ t('workspaceEditor.reuseKind.all') }}</option>
+            <option value="component">{{ t('workspaceEditor.reuseKind.component') }}</option>
+            <option value="token">{{ t('workspaceEditor.reuseKind.token') }}</option>
+            <option value="function">{{ t('workspaceEditor.reuseKind.function') }}</option>
+            <option value="trait">{{ t('workspaceEditor.reuseKind.trait') }}</option>
+            <option value="rpc">{{ t('workspaceEditor.reuseKind.rpc') }}</option>
+          </select>
+          <button class="btn btn--sm btn--primary" :disabled="Boolean(reuseBusy) || !reuseQuery.trim()" @click="reuseSearch">
+            {{ t('workspaceEditor.reuseSearch') }}
+          </button>
+          <button class="btn btn--sm btn--ghost" :disabled="Boolean(reuseBusy)" @click="rebuildReuse">
+            {{ t('workspaceEditor.reuseRebuild') }}
+          </button>
+        </div>
+        <div v-if="reuseMessage" class="editor-reuse__message">{{ reuseMessage }}</div>
+        <ul v-if="reuseEntries.length" class="editor-reuse__list">
+          <li v-for="item in reuseEntries" :key="`${item.kind}:${item.path}:${item.name}`" class="editor-reuse__item">
+            <span class="editor-reuse__kind">{{ item.kind }}</span>
+            <span class="editor-reuse__name">{{ item.name }}</span>
+            <span class="editor-reuse__path">{{ item.path }}:{{ item.line }}</span>
+            <span class="editor-reuse__refs">{{ t('workspaceEditor.reuseRefs', { count: item.refs }) }}</span>
+            <span v-if="item.signature" class="editor-reuse__sig">{{ item.signature }}</span>
+          </li>
+        </ul>
+      </div>
+    </section>
   </div>
 </template>
 
@@ -115,6 +171,111 @@ const treeStack = ref<string[]>([])
 const treeLoading = ref(false)
 const tabs = ref<EditorTab[]>([])
 const activePath = ref('')
+
+/* ── 代码索引（codeintel）────────────────────────────────────────
+ * 索引器已有 RPC 面，但界面既看不到状态也没有检索入口。这里直接对当前工作区
+ * 触发增量索引 / 混合检索 / 符号查询，结果原样回显。 */
+const codeQuery = ref('')
+const codeBusy = ref('')
+const codeResult = ref('')
+
+async function codeIntelOp(method: 'codeintel.index' | 'codeintel.search' | 'codeintel.symbols') {
+  if (codeBusy.value) return
+  codeBusy.value = method
+  codeResult.value = ''
+  const workspace = treeRoot.value || treePath.value
+  const params: Record<string, unknown> = workspace ? { workspace } : {}
+  if (method !== 'codeintel.index') params.query = codeQuery.value.trim()
+  try {
+    const data = await rpc.call<Record<string, unknown>>(method, params)
+    codeResult.value = `${method}: ${JSON.stringify(data).slice(0, 400)}`
+  } catch (e) {
+    codeResult.value = `${method} 失败：${e instanceof Error ? e.message : String(e)}`
+  } finally { codeBusy.value = '' }
+}
+
+/* ── 复用清单（code.reuse.*）─────────────────────────────────────
+ * 与 codeintel 同区块展示：不新增视图。检索即审计，查空才允许新建。 */
+interface ReuseEntry {
+  path: string
+  name: string
+  kind: string
+  signature: string
+  refs: number
+  mtime: number
+  line: number
+}
+interface ReuseStatsResult {
+  entriesTotal: number
+  byKind?: Record<string, number>
+}
+const reuseQuery = ref('')
+const reuseKind = ref('')
+const reuseBusy = ref('')
+const reuseEntries = ref<ReuseEntry[]>([])
+const reuseStats = ref<ReuseStatsResult | null>(null)
+const reuseMessage = ref('')
+
+const reuseStatsText = computed(() => {
+  const stats = reuseStats.value
+  if (!stats) return ''
+  const byKind = stats.byKind ?? {}
+  return t('workspaceEditor.reuseStats', {
+    entries: stats.entriesTotal,
+    components: byKind.component ?? 0,
+    tokens: byKind.token ?? 0,
+    functions: (byKind.function ?? 0) + (byKind.trait ?? 0),
+    rpcs: byKind.rpc ?? 0,
+  })
+})
+
+function reuseWorkspaceParams(): Record<string, unknown> {
+  const workspace = treeRoot.value || treePath.value
+  return workspace ? { workspace } : {}
+}
+
+async function loadReuseStats() {
+  try {
+    const data = await rpc.call<{ ok: boolean; stats?: ReuseStatsResult; error?: string }>('code.reuse.stats', reuseWorkspaceParams())
+    if (data.ok && data.stats) reuseStats.value = data.stats
+  } catch (e) {
+    reuseMessage.value = t('workspaceEditor.reuseUnavailable', { reason: e instanceof Error ? e.message : String(e) })
+  }
+}
+
+async function reuseSearch() {
+  if (reuseBusy.value || !reuseQuery.value.trim()) return
+  reuseBusy.value = 'search'
+  reuseEntries.value = []
+  reuseMessage.value = ''
+  const params: Record<string, unknown> = { ...reuseWorkspaceParams(), query: reuseQuery.value.trim(), limit: 20 }
+  if (reuseKind.value) params.kind = reuseKind.value
+  try {
+    const data = await rpc.call<{ items: ReuseEntry[]; count: number; error?: string }>('code.reuse.search', params)
+    reuseEntries.value = data.items ?? []
+    reuseMessage.value = data.count > 0
+      ? t('workspaceEditor.reuseRecorded', { count: data.count })
+      : t('workspaceEditor.reuseEmpty', { query: reuseQuery.value.trim() })
+  } catch (e) {
+    reuseMessage.value = t('workspaceEditor.reuseUnavailable', { reason: e instanceof Error ? e.message : String(e) })
+  } finally { reuseBusy.value = '' }
+}
+
+async function rebuildReuse() {
+  if (reuseBusy.value) return
+  reuseBusy.value = 'rebuild'
+  try {
+    const data = await rpc.call<{ ok: boolean; report?: { entriesTotal: number; elapsedMs: number }; error?: string }>('code.reuse.rebuild', reuseWorkspaceParams())
+    if (data.ok && data.report) {
+      reuseMessage.value = t('workspaceEditor.reuseRebuilt', { entries: data.report.entriesTotal, ms: data.report.elapsedMs })
+      await loadReuseStats()
+    } else {
+      reuseMessage.value = t('workspaceEditor.reuseUnavailable', { reason: data.error ?? 'unknown' })
+    }
+  } catch (e) {
+    reuseMessage.value = t('workspaceEditor.reuseUnavailable', { reason: e instanceof Error ? e.message : String(e) })
+  } finally { reuseBusy.value = '' }
+}
 
 const activeTab = computed(() => tabs.value.find(t => t.path === activePath.value))
 const activeContent = computed({
@@ -279,6 +440,7 @@ onMounted(async () => {
   if (await openPathFromQuery(route.query.path, route.query.root)) return
 
   void loadTree(treeRoot.value)
+  void loadReuseStats()
 })
 </script>
 
@@ -287,27 +449,43 @@ onMounted(async () => {
 .editor-layout { display: grid; grid-template-columns: 280px 1fr; gap: 14px; margin-top: 16px; align-items: start; }
 .editor-tree { background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); padding: 10px; max-height: 74vh; overflow: auto; }
 .editor-tree__toolbar { display: flex; gap: 8px; align-items: center; padding-bottom: 8px; border-bottom: 1px solid var(--hairline); }
-.editor-tree__path { font-size: 11px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.editor-tree__path { font-size: var(--fs-2xs); color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .editor-tree__list { list-style: none; margin: 8px 0 0; padding: 0; }
-.editor-tree__row { display: flex; gap: 6px; align-items: center; width: 100%; padding: 5px 6px; background: transparent; border: 0; border-radius: var(--radius-sm); color: var(--text); font-size: 12px; text-align: left; cursor: pointer; }
+.editor-tree__row { display: flex; gap: 6px; align-items: center; width: 100%; padding: 5px 6px; background: transparent; border: 0; border-radius: var(--radius-sm); color: var(--text); font-size: var(--fs-xs); text-align: left; cursor: pointer; }
 .editor-tree__row:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
 .editor-tree__row--file { font-family: var(--font-mono); }
-.editor-open-dot { margin-left: auto; color: var(--accent); font-size: 10px; }
+.editor-open-dot { margin-left: auto; color: var(--accent); font-size: var(--fs-2xs); }
 .editor-main { background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); min-height: 70vh; display: flex; flex-direction: column; }
 .editor-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 10px 0; border-bottom: 1px solid var(--hairline); }
-.editor-tab { display: inline-flex; gap: 6px; align-items: center; padding: 6px 10px; background: color-mix(in srgb, var(--text) 6%, var(--card)); border: 1px solid var(--hairline); border-bottom: 0; border-radius: var(--radius-sm) var(--radius-sm) 0 0; color: var(--text); font-size: 12px; cursor: pointer; }
+.editor-tab { display: inline-flex; gap: 6px; align-items: center; padding: 6px 10px; background: color-mix(in srgb, var(--text) 6%, var(--card)); border: 1px solid var(--hairline); border-bottom: 0; border-radius: var(--radius-sm) var(--radius-sm) 0 0; color: var(--text); font-size: var(--fs-xs); cursor: pointer; }
 .editor-tab--active { background: var(--bg); border-color: var(--accent); }
 .editor-tab--dirty::after { content: '•'; color: var(--accent); }
 .editor-tab__close { color: var(--text-dim); padding: 0 2px; }
-.editor-area { flex: 1; min-height: 60vh; padding: 14px; background: var(--bg); color: var(--text); border: 0; font-family: var(--font-mono); font-size: 13px; line-height: 1.55; resize: none; outline: none; }
+.editor-area { flex: 1; min-height: 60vh; padding: 14px; background: var(--bg); color: var(--text); border: 0; font-family: var(--font-mono); font-size: var(--fs-xs); line-height: 1.55; resize: none; outline: none; }
 
 /* ── 专注模式：折叠标题块，内容面吃满视口（操作钮保留）── */
 .editor-stage--focus .control-stage__title-block { display: none; }
+.editor-codeintel { display: grid; gap: var(--sp-2); margin-top: var(--sp-4); padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-surface); }
+.editor-codeintel__head { color: var(--text-muted); font-size: var(--fs-xs); }
+.editor-codeintel__row { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.editor-codeintel__input { flex: 1 1 220px; min-height: 36px; padding: 0 var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-elevated); color: var(--text); }
+.editor-codeintel__result { margin: 0; max-height: 160px; overflow: auto; white-space: pre-wrap; word-break: break-word; color: var(--text-muted); font-size: var(--fs-xs); }
+.editor-reuse { display: grid; gap: var(--sp-2); padding-top: var(--sp-3); border-top: 1px solid var(--hairline); }
+.editor-reuse__head { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: baseline; justify-content: space-between; color: var(--text-muted); font-size: var(--fs-xs); }
+.editor-reuse__stats { color: var(--text-dim); }
+.editor-reuse__select { min-height: 36px; padding: 0 var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-elevated); color: var(--text); }
+.editor-reuse__message { color: var(--text-muted); font-size: var(--fs-xs); }
+.editor-reuse__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 220px; overflow: auto; }
+.editor-reuse__item { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: baseline; padding: 4px 6px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--text) 4%, transparent); font-size: var(--fs-xs); }
+.editor-reuse__kind { color: var(--accent); font-family: var(--font-mono); }
+.editor-reuse__name { color: var(--text); font-family: var(--font-mono); }
+.editor-reuse__path, .editor-reuse__refs { color: var(--text-dim); }
+.editor-reuse__sig { flex: 1 1 100%; color: var(--text-muted); overflow-wrap: anywhere; }
 .editor-stage--focus .editor-tree { max-height: calc(100vh - 200px); }
 .editor-stage--focus .editor-main { min-height: calc(100vh - 200px); }
 .editor-stage--focus .editor-area { min-height: calc(100vh - 250px); }
-.editor-status { display: flex; gap: 12px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--hairline); font-size: 11px; color: var(--text-dim); }
+.editor-status { display: flex; gap: 12px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--hairline); font-size: var(--fs-2xs); color: var(--text-dim); }
 .editor-status span:first-child { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.editor-empty { padding: 24px; color: var(--text-dim); font-size: 13px; text-align: center; }
+.editor-empty { padding: 24px; color: var(--text-dim); font-size: var(--fs-xs); text-align: center; }
 .editor-empty--big { display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center; min-height: 50vh; }
 </style>

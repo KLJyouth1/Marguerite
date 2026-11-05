@@ -157,7 +157,7 @@
             <span
               v-if="repeatCount(line) > 1"
               class="lg-line__rep"
-              :title="`${repeatCount(line)} consecutive identical entries`"
+              :title="repeatTitle(line)"
             >×{{ repeatCount(line) }}</span>
           </div>
         </div>
@@ -237,8 +237,13 @@ interface LogLine {
   message: string
   ts?: string | number | null
   raw?: string
-  /** Number of consecutive identical lines collapsed into this row. */
+  /** Number of entries collapsed into this row (identical or same noise family). */
   count?: number
+  /**
+   * Stable family key for foldable gateway noise. Rows with the same key are
+   * merged across polls even when their volatile suffix changed.
+   */
+  noiseKey?: string
 }
 
 interface LogTailResponse {
@@ -518,17 +523,61 @@ watch(autoFollow, (val) => {
 // Repeat-collapse factors. A gateway that loses its client every few seconds
 // replays the identical "ConnectionResetError: [WinError 10054]" block forever;
 // without this the ERROR chip reads 100 while hiding every real problem.
-// Only *consecutive* rows with the same level and message collapse, so a
-// repeated line separated by other output still appears as its own entry.
+// Identical rows collapse only when consecutive; gateway disconnect-noise
+// families (see `NOISE_FAMILIES`) additionally fold across polls.
 function repeatCount(line: LogLine): number {
   return line.count ?? 1
+}
+
+function repeatTitle(line: LogLine): string {
+  const count = repeatCount(line)
+  return line.noiseKey
+    ? `${count} similar gateway noise entries folded`
+    : `${count} consecutive identical entries`
 }
 
 // Append one entry, folding it into the previous row when they are identical.
 // The buffer cap below slices by collapsed row, which is what the window and
 // the level chips both read, so the two can never disagree.
+//
+// Gateway disconnect noise gets a second folding rule: the legacy suppressor
+// emitted one line per minute whose only difference was `(carried over: N …)`,
+// so consecutive-only equality never merged it and the stream still scrolled
+// forever. Entries that share a noise family (and level) fold into the most
+// recent matching row anywhere in the buffer; the first occurrence's text and
+// timestamp stay put so the row remains chronologically anchored, and the ×N
+// badge carries the growth.
+const NOISE_FAMILIES: ReadonlyArray<{ key: string; pattern: RegExp }> = [
+  {
+    key: 'client-disconnect',
+    pattern: /asyncio client disconnect (?:noise suppressed|summary|spike)/i,
+  },
+]
+
+function noiseKeyOf(line: LogLine): string | undefined {
+  const family = NOISE_FAMILIES.find(item => item.pattern.test(line.message))
+  return family ? `${family.key}:${line.level}` : undefined
+}
+
+function findLastNoiseRow(buffer: LogLine[], key: string): LogLine | undefined {
+  for (let index = buffer.length - 1; index >= 0; index -= 1) {
+    if (buffer[index].noiseKey === key) return buffer[index]
+  }
+  return undefined
+}
+
 function pushLine(line: LogLine): void {
   const buffer = allLines.value
+  const noiseKey = noiseKeyOf(line)
+  if (noiseKey) {
+    const folded = findLastNoiseRow(buffer, noiseKey)
+    if (folded) {
+      folded.count = repeatCount(folded) + 1
+      return
+    }
+    buffer.push({ ...line, count: 1, noiseKey })
+    return
+  }
   const last = buffer[buffer.length - 1]
   if (last && last.level === line.level && last.message === line.message) {
     last.count = repeatCount(last) + 1
@@ -810,7 +859,7 @@ function escRegex(s: string): string {
 
 .lg-toolbar__label {
   color: var(--text-dim);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -835,7 +884,7 @@ function escRegex(s: string): string {
   color: var(--text-muted);
   cursor: pointer;
   display: inline-flex;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   gap: 5px;
   letter-spacing: 0.04em;
@@ -882,7 +931,7 @@ function escRegex(s: string): string {
   border-top: 1px solid var(--border);
   color: var(--text-dim);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   padding: var(--sp-2) var(--sp-4);
   text-align: right;
 }
@@ -945,7 +994,7 @@ function escRegex(s: string): string {
 .lg-display {
   flex: 1;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   line-height: 1.6;
   max-height: 60vh;
   overflow: auto;
@@ -1017,7 +1066,7 @@ function escRegex(s: string): string {
 }
 
 .lg-spinner {
-  animation: lg-spin 1s linear infinite;
+  animation: lg-spin var(--dur-ambient-1000) linear infinite;
   border: 2px solid var(--border);
   border-radius: var(--radius-full);
   border-top-color: var(--accent);
@@ -1055,7 +1104,7 @@ function escRegex(s: string): string {
 .lg-line__ts {
   color: var(--text-dim);
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   width: 160px;
 }
 
@@ -1066,7 +1115,7 @@ function escRegex(s: string): string {
 .lg-line__lvl {
   border-radius: var(--radius-sm);
   flex-shrink: 0;
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   letter-spacing: 0.06em;
   min-width: 52px;
@@ -1097,7 +1146,7 @@ function escRegex(s: string): string {
   color: var(--text-dim);
   cursor: help;
   flex-shrink: 0;
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-variant-numeric: tabular-nums;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -1131,9 +1180,9 @@ function escRegex(s: string): string {
   inset: 0;
   justify-content: flex-end;
   position: fixed;
-  /* Layer: view-drawer. The detail panel is a full-height drawer: at 300 the
-     desktop pet (801) floated over it and stole clicks. */
-  z-index: 1000;
+  /* Layer: view-drawer. The detail panel is a full-height drawer; the desktop
+     pet sits below this token, so it can no longer float over and steal clicks. */
+  z-index: var(--layer-drawer);
 }
 
 .lg-detail {
@@ -1197,13 +1246,13 @@ function escRegex(s: string): string {
   }
 }
 
-@media (max-width: 980px) {
+@media (max-width: 1100px) {
   .stat-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 767.98px) {
   .lg-stage .control-stage__header {
     flex-direction: column;
   }

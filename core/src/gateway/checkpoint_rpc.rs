@@ -71,7 +71,9 @@ pub fn checkpoint_replay(params: &Value) -> Value {
         }
     };
     match store.mark_for_replay(task_id) {
-        Some(cp) => json!({ "ok": true, "checkpoint": view(&cp), "replay_semantics": "reset_and_reissue" }),
+        Some(cp) => {
+            json!({ "ok": true, "checkpoint": view(&cp), "replay_semantics": "reset_and_reissue" })
+        }
         None => json!({ "ok": false, "error": "checkpoint 不存在" }),
     }
 }

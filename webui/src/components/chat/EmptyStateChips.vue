@@ -11,19 +11,26 @@
     </ul>
     <div
       v-if="!suppressed"
-      class="empty-state__chips"
-      role="group"
-      :aria-label="t('chat.suggestedTasks')"
-      :aria-disabled="disabled || undefined"
+      class="empty-state__chips-shell"
+      :data-more="chipsMore ? '1' : undefined"
     >
-      <button
-        v-for="chip in chips"
-        :key="chip.label"
-        type="button"
-        class="empty-state__chip"
-        :disabled="disabled"
-        @click="emit('pick', chip.prompt)"
-      >{{ chip.label }}</button>
+      <div
+        ref="chipsEl"
+        class="empty-state__chips"
+        role="group"
+        :aria-label="t('chat.suggestedTasks')"
+        :aria-disabled="disabled || undefined"
+        @scroll.passive="updateChipScroll"
+      >
+        <button
+          v-for="chip in chips"
+          :key="chip.label"
+          type="button"
+          class="empty-state__chip"
+          :disabled="disabled"
+          @click="emit('pick', chip.prompt)"
+        >{{ chip.label }}</button>
+      </div>
     </div>
     <!-- W8.4: reopen a recent project straight from the landing page. Data and
          action reuse the shared project-workspace store (`workspaces.list` +
@@ -49,7 +56,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, getCurrentInstance, onMounted, ref, watch } from 'vue'
+import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRpcCall } from '@/composables/useRpc'
 import { useRpcStore } from '@/stores/rpc'
@@ -171,8 +178,35 @@ function selectRecentWorkspace(workspace: { id: string; name: string; path: stri
   void workspaceApi.select(workspace)
 }
 
+// 横向滚动提示：只有「真的溢出且还没滑到末尾」时才显示右侧渐隐，
+// 避免最后一枚 chip 在已经滑到底时仍被误读成「还有更多」。
+const chipsEl = ref<HTMLElement | null>(null)
+const chipsMore = ref(false)
+let chipsObserver: ResizeObserver | null = null
+
+function updateChipScroll() {
+  const el = chipsEl.value
+  if (!el) {
+    chipsMore.value = false
+    return
+  }
+  const overflowing = el.scrollWidth > el.clientWidth + 2
+  const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 2
+  chipsMore.value = overflowing && !atEnd
+}
+
 onMounted(() => {
   if (workspaceApi) void workspaceApi.load()
+  if (typeof ResizeObserver !== 'undefined' && chipsEl.value) {
+    chipsObserver = new ResizeObserver(updateChipScroll)
+    chipsObserver.observe(chipsEl.value)
+  }
+  updateChipScroll()
+})
+
+onBeforeUnmount(() => {
+  chipsObserver?.disconnect()
+  chipsObserver = null
 })
 
 interface SuggestionChip {
@@ -245,6 +279,11 @@ const chips = computed(() => {
   if (derived.length < 3) derived.push(ordinaryChip(t('chat.chips.planWeek')))
   return derived.slice(0, 4)
 })
+
+// 文案/能力表变化会换 chip 数量，滚动位置与是否溢出都要重算。
+watch(() => chips.value.length, () => {
+  void nextTick(updateChipScroll)
+})
 </script>
 
 <style scoped>
@@ -291,7 +330,7 @@ const chips = computed(() => {
   gap: 6px;
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   letter-spacing: 0.04em;
   color: var(--text-muted);
   animation: empty-state-greeting-reveal calc(var(--dur-base) * 2.5) var(--ease-out) both;
@@ -331,7 +370,7 @@ const chips = computed(() => {
   border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border));
   background: color-mix(in srgb, var(--accent) 6%, transparent);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--text-muted);
@@ -367,6 +406,19 @@ const chips = computed(() => {
   min-height: 2.25rem;
 }
 
+/* 横向滚动时右侧渐隐：滚动条被隐藏后，第二枚 chip 看起来像被裁掉；
+   只有真实溢出且未到末尾才出现，滑到底即消失。 */
+.empty-state__chips-shell {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.empty-state__chips-shell[data-more='1'] .empty-state__chips {
+  -webkit-mask-image: linear-gradient(to right, black calc(100% - 36px), transparent);
+  mask-image: linear-gradient(to right, black calc(100% - 36px), transparent);
+}
+
 .empty-state__chip {
   display: inline-flex;
   align-items: center;
@@ -376,7 +428,7 @@ const chips = computed(() => {
   border-radius: var(--radius-full);
   background: var(--bg-elevated);
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
   color: var(--text-muted);
   cursor: pointer;
   transition: background var(--transition), border-color var(--transition), color var(--transition);
@@ -417,7 +469,7 @@ const chips = computed(() => {
 
 .empty-state__recent-label {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--text-dim);
@@ -435,7 +487,7 @@ const chips = computed(() => {
   border-radius: var(--radius-full);
   background: transparent;
   font: inherit;
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   color: var(--text-muted);
   cursor: pointer;
   transition: background var(--transition), border-color var(--transition), color var(--transition);
@@ -457,13 +509,52 @@ const chips = computed(() => {
   box-shadow: var(--focus-ring);
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   .empty-state__chip {
     min-height: 2.75rem;
   }
 
   .empty-state__chips {
     min-height: 2.75rem;
+  }
+}
+
+/* 手机（<480px）：建议 chip 横向滚动，而不是折行后被容器裁掉。
+   桌面/平板保持换行居中，不受这条断点影响。 */
+@media (max-width: 767.98px) {
+  .empty-state {
+    max-width: 100%;
+    gap: var(--sp-1);
+  }
+
+  /* 手机上优先保证「问候语 + 建议 chip」在首屏可见：自我介绍、引导句与
+     装饰性轨道让位（它们不是操作入口，桌面/平板仍完整显示）。 */
+  .empty-state__agent,
+  .empty-state__lead,
+  .empty-state__constellation {
+    display: none;
+  }
+
+  .empty-state__chips {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+  }
+
+  .empty-state__chips::-webkit-scrollbar {
+    display: none;
+  }
+
+  .empty-state__chip {
+    flex: 0 0 auto;
+    white-space: nowrap;
   }
 }
 

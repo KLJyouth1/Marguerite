@@ -453,7 +453,7 @@ onBeforeUnmount(() => {
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--warn) 16%, transparent);
   color: var(--warn);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
 }
 
 .pet-editor__hint,
@@ -515,7 +515,7 @@ onBeforeUnmount(() => {
   overflow: auto;
   padding: 8px 0 40px;
   font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
-  font-size: 12.5px;
+  font-size: var(--fs-xs);
   line-height: 1.55;
 }
 
@@ -552,7 +552,7 @@ onBeforeUnmount(() => {
   padding: 4px 12px;
   border-top: 1px solid var(--border);
   color: var(--text-dim);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   white-space: nowrap;
   overflow: hidden;
 }

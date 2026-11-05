@@ -346,7 +346,7 @@ onMounted(() => { void load() })
 .receipt__verdict {
   padding: 1px 7px;
   border-radius: var(--radius-pill);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   background: var(--bg-hover);
   color: var(--text-muted);
 }
@@ -379,7 +379,7 @@ onMounted(() => { void load() })
 .receipt__label {
   margin: 0 0 4px;
   color: var(--text-dim);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   letter-spacing: 0.02em;
   text-transform: uppercase;
@@ -429,7 +429,7 @@ onMounted(() => { void load() })
   flex: 0 0 auto;
   padding: 0 5px;
   border-radius: var(--radius-sm);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   background: var(--bg-hover);
   color: var(--text-muted);
 }
@@ -480,7 +480,7 @@ onMounted(() => { void load() })
   color: var(--text-muted);
   cursor: pointer;
   font: inherit;
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
 }
 
 .receipt__refresh:hover:not(:disabled) { background: var(--bg-hover); color: var(--text); }

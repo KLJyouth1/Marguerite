@@ -142,8 +142,12 @@ fn capability_preview_path(path: &str) -> bool {
 /// `/api/{*path}` 的处理器：侧车在线 → 转发；离线 → 501（既有契约）。
 pub(crate) async fn api_proxy(State(state): State<Arc<GatewayState>>, req: Request) -> Response {
     if !origin_allowed(
-        req.headers().get(header::ORIGIN).and_then(|v| v.to_str().ok()),
-        req.headers().get(header::HOST).and_then(|v| v.to_str().ok()),
+        req.headers()
+            .get(header::ORIGIN)
+            .and_then(|v| v.to_str().ok()),
+        req.headers()
+            .get(header::HOST)
+            .and_then(|v| v.to_str().ok()),
     ) {
         return forbidden_origin();
     }
@@ -151,11 +155,7 @@ pub(crate) async fn api_proxy(State(state): State<Arc<GatewayState>>, req: Reque
     // 本机任意进程可借这条通道零凭据驱动侧车全部 REST（上传/配置/诊断…）。
     // 与 WS、审批、产物下载使用同一 token 口径。
     if !capability_preview_path(req.uri().path())
-        && !crate::gateway::auth::rest_authorized(
-            req.headers(),
-            Some(req.uri()),
-            &state.token,
-        )
+        && !crate::gateway::auth::rest_authorized(req.headers(), Some(req.uri()), &state.token)
     {
         return (
             axum::http::StatusCode::UNAUTHORIZED,
@@ -204,14 +204,7 @@ fn sidecar_base() -> Option<String> {
 /// P0-3：按请求形态套分档超时（[`proxy_timeout_tier`] + `json_timeout`/`stream_timeout`）——普通 JSON 30s，
 /// 流式 / 大文件白名单 5 分钟；超时与「连不上」同契约回 502 sidecar_unreachable。
 pub(crate) async fn forward(base: &str, token: &str, req: Request) -> Response {
-    forward_inner(
-        base,
-        token,
-        req,
-        PROXY_JSON_TIMEOUT,
-        PROXY_STREAM_TIMEOUT,
-    )
-    .await
+    forward_inner(base, token, req, PROXY_JSON_TIMEOUT, PROXY_STREAM_TIMEOUT).await
 }
 
 /// P0-3：可注入时长的内部实现（生产 [`forward`] 传默认档；测试传小档，
@@ -250,7 +243,11 @@ pub(crate) async fn forward_inner(
         Err(err) => {
             let reason = if err.is_timeout() {
                 // 区分于连接拒绝：UI 排障时「等超时」与「连不上」是两种现场。
-                format!("请求侧车超时（{}s）：{}", timeout.as_secs(), error_chain(&err))
+                format!(
+                    "请求侧车超时（{}s）：{}",
+                    timeout.as_secs(),
+                    error_chain(&err)
+                )
             } else {
                 error_chain(&err)
             };
@@ -448,7 +445,9 @@ mod tests {
                 .and_then(|v| v.to_str().ok())
                 .unwrap_or("<none>")
                 .to_string();
-            let bytes = axum::body::to_bytes(body, usize::MAX).await.unwrap_or_default();
+            let bytes = axum::body::to_bytes(body, usize::MAX)
+                .await
+                .unwrap_or_default();
             let body_len = bytes.len();
             Response::builder()
                 .status(StatusCode::CREATED)
@@ -549,7 +548,10 @@ mod tests {
             "客户端凭据绝不能漏给侧车"
         );
         assert_eq!(headers.get("x-echo-cookie").unwrap(), "lease=abc");
-        assert_eq!(headers.get("x-echo-host").unwrap().to_str().unwrap(), addr.to_string());
+        assert_eq!(
+            headers.get("x-echo-host").unwrap().to_str().unwrap(),
+            addr.to_string()
+        );
         assert!(
             headers.get("keep-alive").is_none(),
             "逐跳响应头不得转发给调用方"
@@ -583,7 +585,9 @@ mod tests {
     #[tokio::test]
     async fn forward_reports_unreachable_sidecar_as_502() {
         // 先占一个端口再释放，得到一个「几乎必然没人监听」的地址（连接被拒）
-        let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+            .await
+            .unwrap();
         let addr = listener.local_addr().unwrap();
         drop(listener);
 
@@ -616,10 +620,7 @@ mod tests {
             proxy_timeout_tier("/api/config", Some("application/json")),
             Json
         ));
-        assert!(matches!(
-            proxy_timeout_tier("/api/sessions", None),
-            Json
-        ));
+        assert!(matches!(proxy_timeout_tier("/api/sessions", None), Json));
         // 字节流白名单路径：长档
         for p in [
             "/api/v1/files/upload",
@@ -774,13 +775,13 @@ mod tests {
                 addr,
                 method,
                 path,
-                &[(
-                    "Authorization",
-                    "Bearer proxy-probe-token",
-                )],
+                &[("Authorization", "Bearer proxy-probe-token")],
             )
             .await;
-            assert!(raw.starts_with("HTTP/1.1 501"), "{method} {path} 应 501: {raw}");
+            assert!(
+                raw.starts_with("HTTP/1.1 501"),
+                "{method} {path} 应 501: {raw}"
+            );
             assert!(
                 raw.contains("\"error\":\"not_implemented\""),
                 "{method} {path} 载荷应为 not_implemented: {raw}"
@@ -811,7 +812,10 @@ mod tests {
             ("GET", "/api/v1/diagnostics/bundle"),
         ] {
             let raw = raw_http(addr, method, path, "").await;
-            assert!(raw.starts_with("HTTP/1.1 401"), "{method} {path} 应 401: {raw}");
+            assert!(
+                raw.starts_with("HTTP/1.1 401"),
+                "{method} {path} 应 401: {raw}"
+            );
             assert!(raw.contains("UNAUTHORIZED"), "载荷应含错误码: {raw}");
         }
 
@@ -877,12 +881,7 @@ mod tests {
         assert!(raw.contains("FORBIDDEN_ORIGIN"), "载荷应含错误码: {raw}");
     }
 
-    async fn raw_http(
-        addr: std::net::SocketAddr,
-        method: &str,
-        path: &str,
-        _body: &str,
-    ) -> String {
+    async fn raw_http(addr: std::net::SocketAddr, method: &str, path: &str, _body: &str) -> String {
         raw_http_with_headers(addr, method, path, &[]).await
     }
 

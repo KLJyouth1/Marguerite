@@ -114,6 +114,33 @@ async function sweep() {
   } finally { busy.value = false }
 }
 
+/* ── 完整一轮（selfevolve.cycle）──────────────────────────────── */
+const cycleBaselineJson = ref('')
+const cycleCandidateJson = ref('')
+
+async function runCycle() {
+  error.value = ''; message.value = ''; busy.value = true
+  try {
+    let baseline: unknown
+    try { baseline = JSON.parse(cycleBaselineJson.value) } catch {
+      error.value = 'selfevolve.cycle: baseline 不是合法 JSON'
+      return
+    }
+    const params: Record<string, unknown> = { baseline }
+    if (cycleCandidateJson.value.trim()) {
+      try { params.candidate = JSON.parse(cycleCandidateJson.value) } catch {
+        error.value = 'selfevolve.cycle: candidate 不是合法 JSON'
+        return
+      }
+    }
+    const res = await rpc.call<Record<string, unknown>>('selfevolve.cycle', params)
+    message.value = `selfevolve.cycle: ${JSON.stringify(res).slice(0, 240)}`
+    await loadMeta()
+  } catch (e) {
+    error.value = `selfevolve.cycle 失败：${e instanceof Error ? e.message : String(e)}`
+  } finally { busy.value = false }
+}
+
 /** 仅分析（只读预演）：不写台账，可安全反复点 */
 async function analyze() {
   error.value = ''; message.value = ''; busy.value = true
@@ -194,6 +221,15 @@ onMounted(refresh)
         <button v-if="active && (active.stage === 'canary' || active.stage === 'live')"
                 class="btn btn--ghost btn--danger" :disabled="busy" @click="rollback">
           {{ t('evolve.rollbackVersion', { version: active.version }) }}
+        </button>
+      </div>
+      <!-- 完整一轮：必须提供真实回放的 baseline（candidate 可选）。缺参数会被后端拒绝，
+           界面如实显示拒绝原因，不拿默认值凑「看起来通过」。 -->
+      <div class="meta-actions meta-actions--cycle">
+        <input v-model="cycleBaselineJson" class="fleet-input" type="text" placeholder='baseline JSON {"passed":0,"total":0,"tokens":0,"ms":0}' aria-label="selfevolve.cycle baseline" />
+        <input v-model="cycleCandidateJson" class="fleet-input" type="text" placeholder="candidate JSON (optional)" aria-label="selfevolve.cycle candidate" />
+        <button class="btn btn--ghost" :disabled="busy || !rpc.isConnected || !cycleBaselineJson.trim()" @click="runCycle">
+          selfevolve.cycle
         </button>
       </div>
       <i18n-t keypath="evolve.metaHint" tag="p" class="meta-hint">
@@ -341,12 +377,12 @@ onMounted(refresh)
 
 <style scoped>
 .evolve-stage { padding: 24px 28px; max-width: 900px; margin: 0 auto; }
-.evolve-error { margin: 16px 0; padding: 10px 14px; background: color-mix(in srgb, var(--danger) 10%, var(--card)); border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent); border-radius: var(--radius-sm); color: var(--danger); font-size: 12px; }
-.evolve-note { margin: 16px 0; padding: 10px 14px; background: color-mix(in srgb, var(--ok) 8%, var(--card)); border: 1px solid color-mix(in srgb, var(--ok) 25%, transparent); border-radius: var(--radius-sm); color: var(--text); font-size: 12px; }
+.evolve-error { margin: 16px 0; padding: 10px 14px; background: color-mix(in srgb, var(--danger) 10%, var(--card)); border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent); border-radius: var(--radius-sm); color: var(--danger); font-size: var(--fs-xs); }
+.evolve-note { margin: 16px 0; padding: 10px 14px; background: color-mix(in srgb, var(--ok) 8%, var(--card)); border: 1px solid color-mix(in srgb, var(--ok) 25%, transparent); border-radius: var(--radius-sm); color: var(--text); font-size: var(--fs-xs); }
 .evolve-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 20px 0; }
 .evolve-stat { background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); padding: 16px; text-align: center; }
-.evolve-stat__label { font-size: 11px; color: var(--text-dim); }
-.evolve-stat__value { font-size: 28px; font-weight: 700; margin-top: 4px; }
+.evolve-stat__label { font-size: var(--fs-2xs); color: var(--text-dim); }
+.evolve-stat__value { font-size: var(--fs-xl); font-weight: 700; margin-top: 4px; }
 .evolve-stat__value--ok { color: var(--ok); }
 .evolve-timeline { position: relative; padding-left: 24px; }
 .evolve-timeline::before { content: ''; position: absolute; left: 7px; top: 0; bottom: 0; width: 2px; background: var(--hairline); }
@@ -355,47 +391,47 @@ onMounted(refresh)
 .evolve-record__dot.is-accepted { background: var(--ok); }
 .evolve-record__body { background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); padding: 12px 14px; }
 .evolve-record__header { display: flex; align-items: center; gap: 10px; }
-.evolve-record__round { font-weight: 600; font-size: 13px; }
-.evolve-record__badge { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: var(--radius-pill); }
+.evolve-record__round { font-weight: 600; font-size: var(--fs-xs); }
+.evolve-record__badge { font-size: var(--fs-2xs); font-weight: 700; padding: 2px 8px; border-radius: var(--radius-pill); }
 .badge--ok { background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); }
 .badge--no { background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); }
-.evolve-record__time { margin-left: auto; font-size: 10px; color: var(--text-dim); }
-.evolve-record__diagnosis { font-size: 12px; color: var(--text-muted); margin: 6px 0; line-height: 1.5; }
-.evolve-record__scores { display: flex; gap: 16px; font-size: 11px; color: var(--text-dim); }
+.evolve-record__time { margin-left: auto; font-size: var(--fs-2xs); color: var(--text-dim); }
+.evolve-record__diagnosis { font-size: var(--fs-xs); color: var(--text-muted); margin: 6px 0; line-height: 1.5; }
+.evolve-record__scores { display: flex; gap: 16px; font-size: var(--fs-2xs); color: var(--text-dim); }
 .evolve-record__rejection { color: var(--danger); }
-.evolve-empty { text-align: center; padding: 40px; color: var(--text-dim); font-size: 13px; }
+.evolve-empty { text-align: center; padding: 40px; color: var(--text-dim); font-size: var(--fs-xs); }
 
 /* ── 元智能体面板 ── */
 .meta-card { background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); padding: 16px 18px; margin-top: 18px; }
 .meta-card__head { display: flex; align-items: center; gap: 10px; }
-.meta-card__title { font-size: 14px; font-weight: 700; }
-.meta-pill { font-size: 10px; font-weight: 700; padding: 3px 10px; border-radius: var(--radius-pill); }
+.meta-card__title { font-size: var(--fs-sm); font-weight: 700; }
+.meta-pill { font-size: var(--fs-2xs); font-weight: 700; padding: 3px 10px; border-radius: var(--radius-pill); }
 .meta-pill--safe { background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); }
 .meta-pill--warn { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
 .meta-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 14px; margin: 14px 0 0; }
-.meta-grid dt { font-size: 10px; color: var(--text-dim); }
-.meta-grid dd { margin: 2px 0 0; font-size: 13px; font-weight: 600; }
+.meta-grid dt { font-size: var(--fs-2xs); color: var(--text-dim); }
+.meta-grid dd { margin: 2px 0 0; font-size: var(--fs-xs); font-weight: 600; }
 .meta-actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
-.meta-hint { font-size: 11px; color: var(--text-dim); margin: 12px 0 0; line-height: 1.6; }
-.meta-hint code { font-size: 10px; }
+.meta-hint { font-size: var(--fs-2xs); color: var(--text-dim); margin: 12px 0 0; line-height: 1.6; }
+.meta-hint code { font-size: var(--fs-2xs); }
 .btn--danger { color: var(--danger); }
 .meta-section { margin-top: 22px; }
-.meta-section__title { font-size: 13px; font-weight: 700; margin: 0 0 10px; }
+.meta-section__title { font-size: var(--fs-xs); font-weight: 700; margin: 0 0 10px; }
 .meta-row { background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); padding: 12px 14px; margin-bottom: 10px; }
 .meta-row--tight { padding: 10px 12px; }
 .meta-row__head { display: flex; align-items: center; gap: 8px; }
-.meta-row__ver { font-weight: 700; font-size: 13px; }
-.meta-row__badge { font-size: 10px; padding: 2px 8px; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--text-dim) 12%, transparent); color: var(--text-muted); }
+.meta-row__ver { font-weight: 700; font-size: var(--fs-xs); }
+.meta-row__badge { font-size: var(--fs-2xs); padding: 2px 8px; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--text-dim) 12%, transparent); color: var(--text-muted); }
 .meta-row__badge--risk { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); }
-.meta-row__time { margin-left: auto; font-size: 10px; color: var(--text-dim); }
-.meta-row__text { font-size: 12px; color: var(--text); margin: 8px 0; line-height: 1.55; }
+.meta-row__time { margin-left: auto; font-size: var(--fs-2xs); color: var(--text-dim); }
+.meta-row__text { font-size: var(--fs-xs); color: var(--text); margin: 8px 0; line-height: 1.55; }
 .meta-row__foot { display: flex; align-items: center; gap: 12px; }
-.meta-row__dim { font-size: 11px; color: var(--text-dim); }
+.meta-row__dim { font-size: var(--fs-2xs); color: var(--text-dim); }
 .meta-row__btns { margin-left: auto; display: flex; gap: 8px; }
 .sig-list { list-style: none; margin: 0; padding: 0; }
-.sig-item { display: flex; align-items: baseline; gap: 8px; padding: 7px 10px; border-bottom: 1px solid var(--hairline); font-size: 11px; }
+.sig-item { display: flex; align-items: baseline; gap: 8px; padding: 7px 10px; border-bottom: 1px solid var(--hairline); font-size: var(--fs-2xs); }
 .sig-item:last-child { border-bottom: none; }
 .sig-kind { flex: 0 0 auto; font-weight: 700; color: var(--text-muted); }
-.sig-tool { flex: 0 0 auto; color: var(--text-dim); font-family: var(--font-mono, monospace); font-size: 10px; }
+.sig-tool { flex: 0 0 auto; color: var(--text-dim); font-family: var(--font-mono, monospace); font-size: var(--fs-2xs); }
 .sig-detail { flex: 1 1 auto; color: var(--text-muted); word-break: break-word; }
 </style>

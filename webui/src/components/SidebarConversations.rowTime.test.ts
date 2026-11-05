@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, nextTick, type App } from 'vue'
 import { createI18n } from 'vue-i18n'
 import SidebarConversations from './SidebarConversations.vue'
-import { sessionRelativeTime } from '@/utils/messageTime'
+import { sessionListTime } from '@/utils/messageTime'
 import type { SidebarSection, SidebarSectionRow } from '@/composables/useSessions'
 
 vi.mock('@/composables/useConfirm', () => ({
@@ -18,7 +18,7 @@ const mountedApps: App<Element>[] = []
 
 // Title length 2 (<= AMBIGUOUS_TITLE_MAX) => needsDistinctMeta() is always true,
 // which is exactly the A8 path that switches to a real timestamp.
-function ambiguousRow(key: string, updatedAt: number): SidebarSectionRow {
+function ambiguousRow(key: string, updatedAt: number, idleSeconds?: number | null): SidebarSectionRow {
   return {
     rowKind: 'session',
     key,
@@ -31,8 +31,14 @@ function ambiguousRow(key: string, updatedAt: number): SidebarSectionRow {
     runLabel: 'Idle',
     taskAttention: 'none',
     updatedAt,
+    idleSeconds,
     hasContractGaps: false,
   }
+}
+
+/** 长标题不需要「真实时刻」区分，走正常的闲置时长显示。 */
+function stableRow(key: string, updatedAt: number, idleSeconds?: number | null): SidebarSectionRow {
+  return { ...ambiguousRow(key, updatedAt, idleSeconds), title: 'a readable task title' }
 }
 
 function i18n() {
@@ -112,8 +118,8 @@ afterEach(() => {
   localStorage.clear()
 })
 
-describe('SidebarConversations ambiguous-row time (A2/A8)', () => {
-  it('uses a bare HH:MM only for same-day rows; falls back to the absolute date past 24h', async () => {
+describe('SidebarConversations row time (unified rule)', () => {
+  it('uses HH:MM for today and a relative label (not a bare clock) within 7 days', async () => {
     const today = new Date()
     today.setHours(1, 28, 0, 0)
     const sameDayTs = today.getTime()
@@ -131,9 +137,26 @@ describe('SidebarConversations ambiguous-row time (A2/A8)', () => {
     // Same day -> real clock time, used to tell two same-titled rows apart.
     expect(metaFor(host, 'agent:main:webchat:today')).toBe('01:28')
 
-    // Older than 24h -> never a bare clock; must match the shared session-row label.
+    // Within 7 days -> relative label; never a bare clock (which would read as today).
     const olderMeta = metaFor(host, 'agent:main:webchat:older')
     expect(olderMeta, '跨天不得再是裸 HH:MM').not.toMatch(/^\d{1,2}:\d{2}$/)
-    expect(olderMeta).toBe(sessionRelativeTime(olderTs))
+    expect(olderMeta).toBe(sessionListTime(olderTs))
+  })
+
+  it('renders idle duration from idleSeconds, never from updatedAt', async () => {
+    const now = Date.now()
+    // updatedAt = 刚刚（会把「闲置」显示成 0 分钟）；真实闲置 = 1 小时。
+    const { host } = await mountSidebar([
+      stableRow('agent:main:webchat:idle', now, 3600),
+    ])
+    expect(metaFor(host, 'agent:main:webchat:idle')).toBe(sessionListTime(now - 3600_000))
+  })
+
+  it('falls back to updatedAt only when a legacy gateway omits idleSeconds', async () => {
+    const twoHoursAgo = Date.now() - 2 * 3600_000
+    const { host } = await mountSidebar([
+      stableRow('agent:main:webchat:legacy', twoHoursAgo, null),
+    ])
+    expect(metaFor(host, 'agent:main:webchat:legacy')).toBe(sessionListTime(twoHoursAgo))
   })
 })

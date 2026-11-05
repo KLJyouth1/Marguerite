@@ -349,7 +349,7 @@ function requestRetry(): void {
   gap: var(--sp-3);
   overflow-y: auto;
   width: 100%;
-  font-size: 12.5px;
+  font-size: var(--fs-xs);
   color: var(--text);
 }
 
@@ -361,11 +361,11 @@ function requestRetry(): void {
 }
 
 .why__title {
-  font-size: 13px;
+  font-size: var(--fs-xs);
 }
 
 .why__runId {
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
   font-family: var(--font-mono);
   max-width: 420px;
@@ -376,7 +376,7 @@ function requestRetry(): void {
 
 .why__state {
   margin: 0;
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 
@@ -390,7 +390,7 @@ function requestRetry(): void {
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--danger) 10%, var(--card));
   color: var(--danger);
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
 }
 
 .why__meta {
@@ -398,7 +398,7 @@ function requestRetry(): void {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 
@@ -407,7 +407,7 @@ function requestRetry(): void {
   border-radius: 999px;
   border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--hairline));
   color: var(--warn);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
 }
 
 .why__section {
@@ -424,21 +424,21 @@ function requestRetry(): void {
 
 .why__sectionTitle {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   font-weight: 600;
 }
 
 .why__sectionNote,
 .why__footnote {
   margin: 0;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
   line-height: 1.4;
 }
 
 .why__subtitle {
   margin: 4px 0 0;
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   color: var(--text-dim);
 }
@@ -503,7 +503,7 @@ function requestRetry(): void {
 }
 
 .why__step {
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
   font-variant-numeric: tabular-nums;
 }
@@ -512,7 +512,7 @@ function requestRetry(): void {
   padding: 0 6px;
   border-radius: 999px;
   border: 1px solid var(--hairline);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 
@@ -536,13 +536,13 @@ function requestRetry(): void {
 
 .why__question {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-dim);
 }
 
 .why__answer {
   margin: 0;
-  font-size: 12.5px;
+  font-size: var(--fs-xs);
   line-height: 1.5;
   white-space: pre-wrap;
   word-break: break-word;
@@ -553,7 +553,7 @@ function requestRetry(): void {
   align-items: baseline;
   gap: 5px;
   margin: 0;
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
 }
 
 .why__citeLabel {
@@ -578,7 +578,7 @@ function requestRetry(): void {
   margin: 0;
   padding: 6px 9px;
   border-radius: var(--radius-xs);
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
   background: var(--bg-surface);
 }
@@ -606,12 +606,12 @@ function requestRetry(): void {
 }
 
 .why__cellLabel {
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 
 .why__cellValue {
-  font-size: 12.5px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -619,7 +619,7 @@ function requestRetry(): void {
 .why__table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
 }
 
 .why__table th,
@@ -632,7 +632,7 @@ function requestRetry(): void {
 .why__table th {
   color: var(--text-dim);
   font-weight: 500;
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
 }
 
 .why__numCol {
@@ -655,7 +655,7 @@ function requestRetry(): void {
 
 .why__mono {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
 }
 
 .why__gaps {
@@ -672,7 +672,7 @@ function requestRetry(): void {
   gap: 6px;
   align-items: baseline;
   color: var(--text-dim);
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
 }
 
 .why__next {
@@ -683,7 +683,7 @@ function requestRetry(): void {
 
 .why__nextText {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   line-height: 1.5;
   white-space: pre-wrap;
   word-break: break-word;
@@ -705,7 +705,7 @@ function requestRetry(): void {
   border-radius: 999px;
   background: transparent;
   color: var(--text);
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   cursor: pointer;
   transition: color var(--dur-fast) var(--ease-standard),
     border-color var(--dur-fast) var(--ease-standard);
@@ -732,7 +732,7 @@ function requestRetry(): void {
   }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   .why__link--d1,
   .why__link--d2,
   .why__link--d3,

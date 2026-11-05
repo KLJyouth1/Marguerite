@@ -37,7 +37,7 @@ function verdictLabel(v: GateFinding['verdict']): string {
   margin-top: 10px;
   padding: 10px 12px;
   border-radius: var(--radius-sm);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   background: color-mix(in srgb, var(--card) 60%, transparent);
   border: 1px solid var(--hairline);
 }
@@ -58,7 +58,7 @@ function verdictLabel(v: GateFinding['verdict']): string {
   flex-shrink: 0;
   padding: 0 6px;
   border-radius: var(--radius-xs);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
 }
 .gate-report__list li.v-pass .gate-report__v { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }

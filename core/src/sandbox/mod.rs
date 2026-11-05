@@ -5,9 +5,13 @@
 //! 借鉴 NexusStar sandbox-cli；执行层可注入（便于测试超时/大输出）。
 
 pub mod audit;
+pub mod docker;
+pub mod path_guard;
 pub mod policy;
 pub mod policy_store;
+pub mod provider;
 pub mod rpc;
+pub mod snapshot;
 pub mod whitelist;
 
 use std::path::{Path, PathBuf};
@@ -17,10 +21,38 @@ use std::time::{Duration, Instant};
 
 use anyhow::Result;
 use async_trait::async_trait;
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::mode::ModeKind;
 use whitelist::{basename, classify_full, has_inline_payload, CommandClass};
+
+/// 本地进程后端标识（不是容器/虚拟机隔离）。
+pub const BACKEND_LOCAL_PROCESS: &str = "local-process";
+/// Docker 容器后端标识（本轮仅探测，不实现执行）。
+pub const BACKEND_DOCKER: &str = "docker";
+
+/// 默认不参与快照的目录名（按本仓库实测：`target*` / `node_modules` / `.git` 占绝对多数）。
+///
+/// `target` 另有前缀规则（`target-verify-orch` / `target-ours` 等同族构建目录）；
+/// 具体匹配见 [`snapshot::is_excluded_dir`]。
+pub const DEFAULT_SNAPSHOT_EXCLUDES: &[&str] = &[
+    "node_modules",
+    "target",
+    ".git",
+    ".hg",
+    ".svn",
+    "dist",
+    "build",
+    ".next",
+    ".cache",
+    "__pycache__",
+    ".venv",
+    "venv",
+    ".marguerite",
+    ".marguerite-sidegit",
+    ".marguerite-sandbox",
+];
 
 /// 资源限制
 #[derive(Debug, Clone, Copy)]
@@ -312,10 +344,8 @@ fn mode_gate(mode: ModeKind, interactive: &AtomicBool) -> Result<(), String> {
 /// 路径比较，符号链接/不存在路径可能绕过前缀判定；而 cwd 不存在时命令本就
 /// 无法执行，拒绝不会损失合法能力。
 fn validate_cwd(cwd: &Path, workspace: &Path) -> bool {
-    let (Ok(cwd_c), Ok(ws_c)) = (
-        std::fs::canonicalize(cwd),
-        std::fs::canonicalize(workspace),
-    ) else {
+    let (Ok(cwd_c), Ok(ws_c)) = (std::fs::canonicalize(cwd), std::fs::canonicalize(workspace))
+    else {
         return false;
     };
     cwd_c.starts_with(&ws_c)
@@ -333,6 +363,272 @@ fn cap(bytes: &[u8], max: usize) -> (String, bool) {
     } else {
         (String::from_utf8_lossy(&bytes[..max]).into_owned(), true)
     }
+}
+
+// ───────────────────────────────────────────────────────────────────────────
+// 可替换沙箱后端（SandboxProvider）
+//
+// 设计依据：`docs/research/2026-11-03-mausbot-rakazo.md` §3.3。
+// 关键纪律：**能力必须诚实**——没有后端、没有隔离、 Docker 缺失，都要返回
+// `supported=false` / `status="unsupported"` 并带真实原因，绝不把「只有策略层」
+// 渲染成「已启用隔离」。
+// ───────────────────────────────────────────────────────────────────────────
+
+/// 后端能力报告（`sandbox.provider.capabilities` RPC 直接序列化它）。
+///
+/// 字段语义刻意分开：
+/// - `supported`：**此刻能否真正承担执行**（Docker 缺失 = false）；
+/// - `isolated`：是否提供宿主机之外的隔离边界（本地进程后端恒 false）；
+/// - `detected`：外部运行时是否被探测到（Docker 存在但后端未实现时 true / supported false）。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct SandboxCapabilities {
+    /// `local-process` / `docker`
+    pub backend: String,
+    /// 此刻是否可真正执行（不是「声明有」）
+    pub supported: bool,
+    /// 是否有宿主机之外的隔离边界
+    pub isolated: bool,
+    /// 外部运行时探测结果（本地后端恒 true）
+    pub detected: bool,
+    /// 能否执行命令
+    pub execution: bool,
+    /// 能否导出工作区快照
+    pub snapshot: bool,
+    /// 能否从快照恢复
+    pub restore: bool,
+    /// 图形桌面 / PTY / 持久 home / 接管（本轮本地后端全 false）
+    pub graphical: bool,
+    pub pty: bool,
+    pub persistent_home: bool,
+    pub takeover: bool,
+    /// 机器可读状态：`supported` / `unsupported`
+    pub status: String,
+    /// 人话原因（`unsupported` 时必填，不得为空）
+    pub reason: String,
+    /// 平台标识
+    pub platform: String,
+}
+
+impl SandboxCapabilities {
+    /// 统一收敛 status：`supported` 是唯一真相，不允许两侧自相矛盾。
+    pub fn finalize(mut self) -> Self {
+        self.status = if self.supported {
+            "supported".to_string()
+        } else {
+            "unsupported".to_string()
+        };
+        if !self.supported && self.reason.trim().is_empty() {
+            self.reason = "后端未提供原因（按 unsupported 处理）".to_string();
+        }
+        self
+    }
+}
+
+/// 后端开通规格
+#[derive(Debug, Clone)]
+pub struct SandboxSpec {
+    /// 主工作区根（必须存在）
+    pub workspace: PathBuf,
+    /// 额外允许根（多根会话）
+    pub extra_roots: Vec<PathBuf>,
+    /// 环境变量白名单（只有名单中的变量会传给子进程）
+    pub env_allowlist: Vec<String>,
+    /// 默认超时
+    pub timeout: Duration,
+    /// 默认输出上限（stdout / stderr 各自）
+    pub max_output_bytes: usize,
+}
+
+impl Default for SandboxSpec {
+    fn default() -> Self {
+        Self {
+            workspace: PathBuf::new(),
+            extra_roots: Vec::new(),
+            env_allowlist: default_env_allowlist(),
+            timeout: crate::security::exec::DEFAULT_TIMEOUT,
+            max_output_bytes: crate::security::exec::DEFAULT_MAX_OUTPUT,
+        }
+    }
+}
+
+/// 默认环境变量白名单：够让 cmd/PowerShell/构建工具找到系统路径，但**不传**
+/// API key、令牌、用户私有变量。
+pub fn default_env_allowlist() -> Vec<String> {
+    [
+        "PATH",
+        "PATHEXT",
+        "SystemRoot",
+        "SystemDrive",
+        "WINDIR",
+        "COMSPEC",
+        "TEMP",
+        "TMP",
+        "HOME",
+        "USERPROFILE",
+        "APPDATA",
+        "LOCALAPPDATA",
+        "NUMBER_OF_PROCESSORS",
+        "PSModulePath",
+        "LANG",
+        "LC_ALL",
+        "TERM",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect()
+}
+
+/// 已开通的后端句柄（工作区 + 允许根 + 句柄 id）。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SandboxHandle {
+    pub id: String,
+    pub backend: String,
+    pub workspace: PathBuf,
+    pub roots: Vec<PathBuf>,
+    /// 生效的环境变量白名单（来自 `SandboxSpec`，执行时以此为准）
+    pub env_allowlist: Vec<String>,
+}
+
+/// 一次执行请求（与 `security::exec` 的解耦形状：shell 用 id 字符串传递）。
+#[derive(Debug, Clone)]
+pub struct SandboxExecRequest {
+    pub command: String,
+    /// 绝对路径或相对 `handle.workspace` 的路径；越界即拒绝
+    pub cwd: PathBuf,
+    pub timeout: Duration,
+    /// `default|cmd|powershell|pwsh|bash|sh`
+    pub shell: String,
+    pub max_output_bytes: usize,
+}
+
+impl SandboxExecRequest {
+    pub fn new(command: impl Into<String>, cwd: impl Into<PathBuf>) -> Self {
+        Self {
+            command: command.into(),
+            cwd: cwd.into(),
+            timeout: crate::security::exec::DEFAULT_TIMEOUT,
+            shell: "default".to_string(),
+            max_output_bytes: crate::security::exec::DEFAULT_MAX_OUTPUT,
+        }
+    }
+}
+
+/// 执行结果（`decision` 与 `security::SandboxResult` 同词表：allow/timeout/error）
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SandboxExecResult {
+    pub decision: String,
+    pub stdout: String,
+    pub stderr: String,
+    pub exit_code: i32,
+    pub truncated: bool,
+    pub duration_ms: u64,
+}
+
+/// 快照选项
+#[derive(Debug, Clone)]
+pub struct SnapshotOptions {
+    /// 快照落盘目录（`<id>.tar.zst` + `<id>.manifest.json`）
+    pub dest_dir: PathBuf,
+    /// 不打包的目录名（默认 [`DEFAULT_SNAPSHOT_EXCLUDES`]）
+    pub excludes: Vec<String>,
+    /// 源文件总量上限（超限即中止，避免悄悄吞掉半张快照）
+    pub max_total_bytes: u64,
+}
+
+impl Default for SnapshotOptions {
+    fn default() -> Self {
+        Self {
+            dest_dir: PathBuf::new(),
+            excludes: DEFAULT_SNAPSHOT_EXCLUDES
+                .iter()
+                .map(|s| s.to_string())
+                .collect(),
+            max_total_bytes: 4 * 1024 * 1024 * 1024,
+        }
+    }
+}
+
+/// 快照结果（含内容哈希与归档哈希）
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SnapshotInfo {
+    pub id: String,
+    pub backend: String,
+    pub archive_path: String,
+    pub manifest_path: String,
+    /// `.tar.zst` 字节数
+    pub archive_bytes: u64,
+    /// 源文件总字节数（未压缩）
+    pub total_bytes: u64,
+    pub files: u64,
+    /// 归档文件 sha256
+    pub archive_sha256: String,
+    /// 逐文件内容哈希的聚合哈希（path\0sha256 排序后）
+    pub content_hash: String,
+    pub created_at: String,
+    pub duration_ms: u64,
+    pub excluded: Vec<String>,
+}
+
+/// 恢复报告：校验结果必须可核对，不能只说「恢复成功」。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RestoreReport {
+    pub files_restored: u64,
+    pub bytes_restored: u64,
+    pub verified_files: u64,
+    /// 任何与清单 sha256 不一致的文件（空 = 全一致）
+    pub mismatches: Vec<String>,
+    pub archive_sha256_verified: bool,
+    pub duration_ms: u64,
+}
+
+/// 可替换沙箱后端。
+///
+/// 实现约束：
+/// - `capabilities` 必须是**实测/探测结果**，不是愿望清单；
+/// - 不支持的操作用 `Err` 明确拒绝，不得静默成功；
+/// - `snapshot` 必须记录逐文件 sha256，`restore` 必须校验。
+#[async_trait]
+pub trait SandboxProvider: Send + Sync {
+    /// 后端标识（`local-process` / `docker`）
+    fn kind(&self) -> &'static str;
+
+    /// 能力报告（诚实：不支持要带原因）
+    fn capabilities(&self) -> SandboxCapabilities;
+
+    /// 开通后端（本地后端 = 校验工作区并生成句柄；Docker = 当前返回 unsupported）
+    async fn provision(&self, spec: &SandboxSpec) -> Result<SandboxHandle>;
+
+    /// 执行命令（工作目录限制 + 环境白名单 + 超时杀进程树 + 输出截断 + 越界路径拒绝）
+    async fn exec(
+        &self,
+        handle: &SandboxHandle,
+        req: &SandboxExecRequest,
+    ) -> Result<SandboxExecResult>;
+
+    /// 导出工作区快照（tar + zstd + 逐文件 sha256）
+    async fn snapshot(
+        &self,
+        handle: &SandboxHandle,
+        options: &SnapshotOptions,
+    ) -> Result<SnapshotInfo>;
+
+    /// 从快照恢复并逐文件校验 sha256
+    async fn restore(&self, handle: &SandboxHandle, source: &Path) -> Result<RestoreReport>;
+
+    /// 销毁后端资源（本地后端无守护资源，等价 no-op；不得删除用户快照）
+    async fn destroy(&self, handle: &SandboxHandle) -> Result<()>;
+}
+
+/// 执行入口到后端的绑定（`security::exec::exec_with_scoped` 消费）。
+#[derive(Clone)]
+pub struct SandboxScope {
+    pub provider: Arc<dyn SandboxProvider>,
+    pub handle: SandboxHandle,
 }
 
 #[cfg(test)]

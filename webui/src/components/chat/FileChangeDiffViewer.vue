@@ -364,7 +364,7 @@ onMounted(() => {
   background: var(--bg-hover);
   color: var(--text-muted);
   font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: var(--fs-2xs);
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
@@ -436,7 +436,7 @@ onMounted(() => {
   border-radius: var(--radius-sm);
   background: var(--bg-hover);
   color: var(--text-muted);
-  font-size: 0.625rem;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   letter-spacing: 0.02em;
 }
@@ -463,7 +463,7 @@ onMounted(() => {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   color: var(--text);
 }
 
@@ -472,7 +472,7 @@ onMounted(() => {
   display: inline-flex;
   gap: 0.25rem;
   font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: var(--fs-2xs);
   font-variant-numeric: tabular-nums;
 }
 
@@ -510,7 +510,7 @@ onMounted(() => {
   border-top: 1px solid var(--hairline);
   background: var(--bg);
   font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: var(--fs-2xs);
   line-height: 1.5;
 }
 

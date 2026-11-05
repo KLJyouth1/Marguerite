@@ -192,7 +192,11 @@ pub fn append_progress(
     let summary = single_line(summary);
     let line = format!(
         "- [{when}] {}/{agent}：{summary}\n",
-        if session.is_empty() { "unknown" } else { &session }
+        if session.is_empty() {
+            "unknown"
+        } else {
+            &session
+        }
     );
     let mut out = String::new();
     if created {
@@ -239,13 +243,24 @@ mod tests {
         let root = temp_root("primary");
         let extra = temp_root("extra");
         fs::create_dir_all(root.join(".marguerite")).unwrap();
-        fs::write(root.join(".marguerite").join(MEMORY_FILE), "约定：只监听回环。").unwrap();
+        fs::write(
+            root.join(".marguerite").join(MEMORY_FILE),
+            "约定：只监听回环。",
+        )
+        .unwrap();
         fs::write(root.join(".marguerite").join(PROGRESS_FILE), "- 已完成 A\n").unwrap();
         fs::create_dir_all(extra.join(".marguerite")).unwrap();
-        fs::write(extra.join(".marguerite").join(MEMORY_FILE), "附加根约定：使用 Rust。").unwrap();
+        fs::write(
+            extra.join(".marguerite").join(MEMORY_FILE),
+            "附加根约定：使用 Rust。",
+        )
+        .unwrap();
 
         let block = read_block(&[root.clone(), extra.clone()]).expect("应有注入块");
-        assert!(block.contains("### .marguerite/project-memory.md"), "{block}");
+        assert!(
+            block.contains("### .marguerite/project-memory.md"),
+            "{block}"
+        );
         assert!(block.contains("### .marguerite/progress.md"), "{block}");
         assert!(block.contains("约定：只监听回环。"), "{block}");
         assert!(block.contains("- 已完成 A"), "{block}");
@@ -284,7 +299,13 @@ mod tests {
         let root = base.join("project");
         fs::create_dir_all(&root).unwrap();
         assert!(!root.join(".marguerite").exists());
-        append_progress(std::slice::from_ref(&root), "sess-1", "main", "第一行\n第二行").unwrap();
+        append_progress(
+            std::slice::from_ref(&root),
+            "sess-1",
+            "main",
+            "第一行\n第二行",
+        )
+        .unwrap();
         let text = fs::read_to_string(root.join(".marguerite").join(PROGRESS_FILE)).unwrap();
         assert!(text.starts_with("# 项目进度"), "新文件应写表头: {text}");
         assert!(text.contains("- ["), "格式应为列表项: {text}");
@@ -298,7 +319,11 @@ mod tests {
         // 再追加一条：只增不改
         append_progress(std::slice::from_ref(&root), "sess-1", "main", "第二条").unwrap();
         let text = fs::read_to_string(root.join(".marguerite").join(PROGRESS_FILE)).unwrap();
-        assert_eq!(text.lines().filter(|l| l.starts_with("- [")).count(), 2, "{text}");
+        assert_eq!(
+            text.lines().filter(|l| l.starts_with("- [")).count(),
+            2,
+            "{text}"
+        );
         let _ = fs::remove_dir_all(&base);
     }
 
@@ -334,9 +359,18 @@ mod tests {
         assert!(old.len() as u64 > MAX_PROGRESS_BYTES);
         fs::write(dir.join(PROGRESS_FILE), &old).unwrap();
 
-        append_progress(std::slice::from_ref(&root), "sess-2", "agent-1", "裁剪后的新记录").unwrap();
+        append_progress(
+            std::slice::from_ref(&root),
+            "sess-2",
+            "agent-1",
+            "裁剪后的新记录",
+        )
+        .unwrap();
         let fresh = fs::read_to_string(dir.join(PROGRESS_FILE)).unwrap();
-        assert!(fresh.len() as u64 <= MAX_PROGRESS_BYTES, "裁剪后必须回到阈值内");
+        assert!(
+            fresh.len() as u64 <= MAX_PROGRESS_BYTES,
+            "裁剪后必须回到阈值内"
+        );
         assert!(fresh.contains("裁剪后的新记录"), "{fresh}");
         assert!(fresh.contains("old line 299"), "最近的行必须保留");
         assert!(!fresh.contains("old line 0 "), "最旧的行应被裁掉");
@@ -360,9 +394,7 @@ mod tests {
             "{files:?}"
         );
         assert!(
-            files
-                .iter()
-                .any(|f| f.ends_with("progress.md (truncated)")),
+            files.iter().any(|f| f.ends_with("progress.md (truncated)")),
             "被截断的文件必须标注: {files:?}"
         );
         let _ = fs::remove_dir_all(&root);

@@ -3,23 +3,34 @@
  * Post-mount boot orchestra — continues the CSS splash with a live
  * constellation of agents / subagents / tools. Only runs when splash tier is
  * `full`, once per browser profile (localStorage). Under reduced motion it still
- * honours the 10s floor but renders a frozen (animation-free) frame.
+ * honours the min window but renders a frozen (animation-free) frame.
  * Choosing Full again in Appearance clears the seen flag so this can replay.
+ *
+ * 首启可用性（2026-11-02）：这一层是**非模态**的 —— 只有「跳过 / 继续」两个按钮
+ * 接收点击，其余区域 pointer-events: none，动画播放期间下方工作台照常可点。
+ * 两个按钮都立即可用（不等网关就绪），最长 BOOT_ORCHESTRA_MAX_MS 自动淡出，
+ * 因此不存在「全屏层挡住首屏」的情况。两个按钮都执行同样的「立即进入」，
+ * 区别只在语义侧重（跳过开场 / 继续进入），不承诺额外副作用。
  */
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { useGatewayReadiness } from '@/composables/useGatewayReadiness'
 import {
   BOOT_LOG,
   BOOT_NODES,
+  BOOT_ORCHESTRA_EXIT_MS,
   BOOT_ORCHESTRA_MAX_MS,
   BOOT_ORCHESTRA_MIN_MS,
   BOOT_ORCHESTRA_SEEN_KEY,
+  splashRanThisBoot,
 } from './bootSequence'
 
 const { t } = useI18n()
 const appStore = useAppStore()
+// 初始导航的落点决定本层是否该出现（`/` → `/splash` 时不能叠加）。
+const router = useRouter()
 // 就绪信号来自 App.vue 提供的唯一 readiness 实例（inject），不新建第二个 RPC 轮询。
 const gateway = useGatewayReadiness()
 
@@ -75,15 +86,31 @@ function dismiss(): void {
   markSeen()
   exiting.value = true
   detachKey()
-  const exitMs = reducedMotion() ? 80 : 420
+  const exitMs = reducedMotion() ? 80 : BOOT_ORCHESTRA_EXIT_MS
   timers.push(window.setTimeout(() => {
     visible.value = false
     exiting.value = false
   }, exitMs))
 }
 
+/** 当前是否停在路由级启动页（`/splash`）。挂载顺序可能先于 SplashView 的
+ *  onMounted，因此不能只靠模块标记；URL 是同一帧就能读到的最强事实。 */
+function onSplashRoute(): boolean {
+  try {
+    return window.location.pathname.replace(/\/+$/, '').endsWith('/splash')
+  } catch {
+    return false
+  }
+}
+
 function startSequence(): void {
   if (appStore.bootAnimation !== 'full' || hasSeen()) return
+  // 路由级 splash 正在放映时不叠加（首启总预算 ≤3s，叠两层必然超）。
+  if (onSplashRoute()) return
+  // 首启门控合并（2026-11-02 收口）：同一次启动里 `/splash` 已经播过就不再叠加
+  // 这一层，否则 2.3s splash + 2.5s orchestra 会突破「首启 ≤3s」的预算。
+  // 下一个 boot（模块状态随页面加载重置）若用户清过 seen 标记，orchestra 仍可单独重播。
+  if (splashRanThisBoot()) return
   if (visible.value) return
 
   clearTimers()
@@ -92,7 +119,7 @@ function startSequence(): void {
   stopReadyWatch = null
   visible.value = true
   exiting.value = false
-  // 减少动效时不再整块跳过：仍展示满 10s，但画面静止（CSS `.is-static`）。
+  // 减少动效时不再整块跳过：仍展示满最短窗口，但画面静止（CSS `.is-static`）。
   staticMode.value = reducedMotion()
   minElapsed.value = false
   gatewayReady.value = gateway.isReady.value
@@ -117,12 +144,12 @@ function startSequence(): void {
     if (gatewayReady.value) dismiss()
   }, BOOT_ORCHESTRA_MIN_MS))
 
-  // 最长展示窗口：30s 仍未就绪 → 强制进入，并留下可观测原因。
+  // 最长展示窗口：到点无条件淡出（层本身不拦点击，只留下可观测原因）。
   timers.push(window.setTimeout(() => {
     if (!visible.value || exiting.value) return
     console.warn(
-      `[BootOrchestra] hard cap ${BOOT_ORCHESTRA_MAX_MS}ms reached before gateway readiness ` +
-      `(readiness=${gateway.readiness.value}); forcing entry.`,
+      `[BootOrchestra] auto-dismiss at ${BOOT_ORCHESTRA_MAX_MS}ms before gateway readiness ` +
+      `(readiness=${gateway.readiness.value}); entering workspace anyway.`,
     )
     dismiss()
   }, BOOT_ORCHESTRA_MAX_MS))
@@ -138,13 +165,26 @@ function startSequence(): void {
   )
 
   onKey = (e: KeyboardEvent) => {
+    // 非模态层：用户可能已经在下方输入框里打字，Enter 不能再被这里抢走，
+    // 否则「跳过开场」会和「发送消息」同时发生。Esc 仍可关闭本层。
+    const target = e.target as HTMLElement | null
+    const editable =
+      !!target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+    if (editable && e.key === 'Enter') return
     if (e.key === 'Enter' || e.key === 'Escape') dismiss()
   }
   window.addEventListener('keydown', onKey)
 }
 
 onMounted(() => {
-  startSequence()
+  // App 挂载时 URL 可能还是 `/control/`，首个 redirect 尚未落定；等 router ready
+  // 再决定，才能看到真实落点（`/splash` 时 onSplashRoute 会拦下本层）。
+  // 没有 router 的隔离挂载（单测）直接开始，保持原有「挂载即可用」契约。
+  if (!router || typeof router.isReady !== 'function') {
+    startSequence()
+    return
+  }
+  void router.isReady().catch(() => {}).then(() => startSequence())
 })
 
 watch(
@@ -176,9 +216,8 @@ function nodeStyle(angle: number, radius: number): Record<string, string> {
       class="boot-orch"
       :class="{ 'is-exiting': exiting, 'is-static': staticMode }"
       role="dialog"
-      aria-modal="true"
+      data-testid="boot-orch"
       :aria-label="t('boot.orchestraAria')"
-      @click.self="dismiss"
     >
       <div class="boot-orch__field" aria-hidden="true">
         <div class="boot-orch__ring" />
@@ -202,15 +241,26 @@ function nodeStyle(angle: number, radius: number): Record<string, string> {
         <div class="boot-orch__bar" aria-hidden="true">
           <span :class="{ 'is-done': ready }" />
         </div>
-        <button
-          v-if="ready"
-          type="button"
-          class="boot-orch__enter"
-          @click="dismiss"
-        >
-          {{ t('boot.enterWorkspace') }}
-        </button>
-        <p v-if="ready" class="boot-orch__hint">{{ t('boot.pressEnter') }}</p>
+        <!-- 控件从挂载起就在（不等网关就绪）：1s 内即可见、可点，非模态。 -->
+        <div class="boot-orch__actions">
+          <button
+            type="button"
+            class="boot-orch__enter"
+            data-testid="boot-orch-continue"
+            @click="dismiss"
+          >
+            {{ t('boot.continue') }}
+          </button>
+          <button
+            type="button"
+            class="boot-orch__skip"
+            data-testid="boot-orch-skip"
+            @click="dismiss"
+          >
+            {{ t('boot.skip') }}
+          </button>
+        </div>
+        <p class="boot-orch__hint">{{ t('boot.keyHint') }}</p>
       </div>
 
       <ul class="boot-orch__log" aria-hidden="true">
@@ -226,7 +276,7 @@ function nodeStyle(angle: number, radius: number): Record<string, string> {
 .boot-orch {
   position: fixed;
   inset: 0;
-  z-index: 2147482000;
+  z-index: var(--layer-boot);
   display: grid;
   place-items: center;
   overflow: hidden;
@@ -235,7 +285,9 @@ function nodeStyle(angle: number, radius: number): Record<string, string> {
     var(--bg);
   color: var(--text);
   animation: boot-orch-in var(--dur-enter) var(--ease-out) both;
-  cursor: pointer;
+  /* 非模态：整层不接收指针事件，只有 __actions 里的按钮重新打开。
+     这样播放期间下方工作台照常可点，层不再是首屏路障。 */
+  pointer-events: none;
 }
 
 .boot-orch.is-exiting {
@@ -257,6 +309,7 @@ function nodeStyle(angle: number, radius: number): Record<string, string> {
 }
 .boot-orch.is-static .boot-orch__node,
 .boot-orch.is-static .boot-orch__enter,
+.boot-orch.is-static .boot-orch__skip,
 .boot-orch.is-static .boot-orch__bar > span {
   transition: none;
 }
@@ -278,6 +331,7 @@ function nodeStyle(angle: number, radius: number): Record<string, string> {
   }
   .boot-orch .boot-orch__node,
   .boot-orch .boot-orch__enter,
+  .boot-orch .boot-orch__skip,
   .boot-orch .boot-orch__bar > span {
     transition: none;
   }
@@ -346,7 +400,7 @@ function nodeStyle(angle: number, radius: number): Record<string, string> {
 
 .boot-orch__label {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--text);
@@ -354,7 +408,7 @@ function nodeStyle(angle: number, radius: number): Record<string, string> {
 }
 
 .boot-orch__detail {
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
   white-space: nowrap;
 }
@@ -410,9 +464,16 @@ function nodeStyle(angle: number, radius: number): Record<string, string> {
   animation: none;
 }
 
-.boot-orch__enter {
-  pointer-events: auto;
+/* 非模态层的唯一可点区域：容器接管指针事件，两个按钮从挂载起即可用。 */
+.boot-orch__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
   margin-top: var(--sp-3);
+  pointer-events: auto;
+}
+
+.boot-orch__enter {
   min-height: 36px;
   padding: 0 var(--sp-5);
   border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
@@ -420,7 +481,7 @@ function nodeStyle(angle: number, radius: number): Record<string, string> {
   background: color-mix(in srgb, var(--accent) 12%, transparent);
   color: var(--accent);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   letter-spacing: 0.22em;
   text-transform: uppercase;
   cursor: pointer;
@@ -434,10 +495,29 @@ function nodeStyle(angle: number, radius: number): Record<string, string> {
   transform: scale(1.03);
 }
 
+.boot-orch__skip {
+  min-height: 36px;
+  padding: 0 var(--sp-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-standard);
+}
+
+.boot-orch__skip:hover {
+  color: var(--text);
+}
+
 .boot-orch__hint {
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   letter-spacing: 0.12em;
   color: var(--text-dim);
 }
@@ -452,7 +532,7 @@ function nodeStyle(angle: number, radius: number): Record<string, string> {
   flex-direction: column;
   gap: 4px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   color: color-mix(in srgb, var(--text) 45%, transparent);
   pointer-events: none;
 }
@@ -496,7 +576,7 @@ function nodeStyle(angle: number, radius: number): Record<string, string> {
   to { opacity: 1; transform: translateX(0); }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 767.98px) {
   .boot-orch__log,
   .boot-orch__detail {
     display: none;

@@ -726,10 +726,10 @@ export function useChatApprovals(options: UseChatApprovalsOptions) {
   ): Promise<ApprovalStatusPayload | null> {
     if (statusRpcUnavailable || !id) return null
     try {
-      const payload = await rpc.call<ApprovalStatusPayload>(
-        `${namespace || 'exec'}.approval.status`,
-        { id },
-      )
+      // 显式方法名（不用模板串）：审批恢复同时覆盖 exec / plugin 两个命名空间，
+      // 静态契约扫描必须分别看得见两个入口（此前只被测试引用）。
+      const method = namespace === 'plugin' ? 'plugin.approval.status' : 'exec.approval.status'
+      const payload = await rpc.call<ApprovalStatusPayload>(method, { id })
       applyApprovalStatus(id, payload || { found: false }, generation)
       return payload || { found: false }
     } catch (error) {
@@ -998,10 +998,37 @@ export function useChatApprovals(options: UseChatApprovalsOptions) {
     })()
   }
 
+  /**
+   * Rust 核心网关的审批推送实际走 `session.event.approval`（见
+   * `core/src/gateway/approvals.rs` 与 `agent/tool_cycle.rs::publish_approval_event`），
+   * 而本 composable 原先只订阅 `exec|plugin.approval.*`，于是主对话页**永远收不到
+   * 审批卡片**——真机实测：事件流里 pending/expired 都在、会话键也对，界面却只显示
+   * 「思考中」。这里把同一份 payload（字段同构，裁决帧多 `resolution`/`approved`）
+   * 接进现有渲染管线，挂起帧复用 `handleApprovalRequested`，裁决帧落到
+   * `interruptState`，卡片才会折叠成「已过期/已拒绝」。
+   */
+  function handleSessionApprovalEvent(payload: ApprovalPushPayload) {
+    const id = String(payload.approval_id || payload.approvalId || '').trim()
+    if (!id) return
+    const record = payload as Record<string, unknown>
+    const rawSession = String(record.session_key || record.sessionKey || record.key || '')
+    if (sessionKey.value && rawSession && rawSession !== sessionKey.value) return
+    const hasResolution = typeof payload.resolution === 'string' || typeof payload.approved === 'boolean'
+    if (hasResolution) {
+      if (!interruptState.value.get(id)?.resolution) {
+        setInterruptState(id, { resolution: resolutionFromPayload(payload), busy: false })
+        setApprovalBusy(id, false)
+      }
+      return
+    }
+    handleApprovalRequested(payload)
+  }
+
   /** Register stream listeners; returns the unsubscribe function. */
   function subscribe(): () => void {
     const unsubs = [
       rpc.on('session.event.tool_result', handleToolResult as RpcEventHandler),
+      rpc.on('session.event.approval', handleSessionApprovalEvent as RpcEventHandler),
       rpc.on('exec.approval.requested', handleApprovalRequested as RpcEventHandler),
       rpc.on('exec.approval.updated', handleApprovalUpdated as RpcEventHandler),
       rpc.on('exec.approval.resolved', handleApprovalResolved as RpcEventHandler),

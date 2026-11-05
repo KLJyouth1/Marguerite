@@ -16,13 +16,13 @@ from opensquilla.engine.steps.reasoning_hint_observer import observe_reasoning_h
 async def test_prompt_cache_records_dynamic_and_dual_track_fields() -> None:
     ctx = TurnContext(
         message="hi",
-        session_key="agent:main:whatsapp:direct:u1",
+        session_key="agent:main:qq:direct:u1",
         config=SimpleNamespace(prompt_cache=SimpleNamespace(effective_mode="auto")),
         provider=SimpleNamespace(provider_name="openai"),
         model="gpt-5.5",
         tool_defs=[],
         system_prompt=("base", "dynamic"),
-        metadata={"platform_markdown_hint": "whatsapp"},
+        metadata={"platform_markdown_hint": "qq"},
     )
 
     ctx = await apply_prompt_cache(ctx)
@@ -41,13 +41,13 @@ async def test_prompt_cache_records_dynamic_and_dual_track_fields() -> None:
 async def test_platform_hint_appends_plain_text_channel_guidance_to_dynamic_suffix() -> None:
     ctx = TurnContext(
         message="hi",
-        session_key="agent:main:whatsapp:direct:u1",
+        session_key="agent:main:qq:direct:u1",
         config=SimpleNamespace(prompt=SimpleNamespace(platform_hint_enabled=True)),
         provider=None,
         model="gpt-5.5",
         tool_defs=[],
         system_prompt=("base", "existing"),
-        metadata={"channel_kind": "whatsapp"},
+        metadata={"channel_kind": "qq"},
     )
 
     ctx = await inject_platform_hint(ctx)
@@ -56,7 +56,7 @@ async def test_platform_hint_appends_plain_text_channel_guidance_to_dynamic_suff
     assert ctx.system_prompt[0] == "base"
     assert "existing" in ctx.system_prompt[1]
     assert "Reply in plain text" in ctx.system_prompt[1]
-    assert ctx.metadata["platform_markdown_hint"] == "whatsapp"
+    assert ctx.metadata["platform_markdown_hint"] == "qq"
 
 
 @pytest.mark.asyncio

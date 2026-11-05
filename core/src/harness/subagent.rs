@@ -28,7 +28,7 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use uuid::Uuid;
 
 use crate::agent::subagent::{SubAgentManager, SubAgentStatus};
-use crate::agent::worktree::{WorktreeHandle, WorktreeManager};
+use crate::agent::worktree::{MergeReport, WorktreeHandle, WorktreeManager};
 use crate::context::budget::{BudgetAlert, TokenBudget, TokenBudgetError};
 use crate::context::paging::{PagingEngine, PagingOptions};
 use crate::context::session::estimate_tokens;
@@ -280,6 +280,8 @@ pub struct IsolatedSpec {
     pub complexity: Complexity,
     /// 单次运行超时
     pub timeout: Duration,
+    /// 是否可能写文件（写类成员才分配 worktree；读类成员共享主工作树）。
+    pub write_hazard: bool,
 }
 
 impl IsolatedSpec {
@@ -296,7 +298,14 @@ impl IsolatedSpec {
             intent: IntentType::General,
             complexity: Complexity::Medium,
             timeout,
+            write_hazard: false,
         }
+    }
+
+    /// 标记该成员是否可能写文件（写类成员才建 worktree）。
+    pub fn with_write_hazard(mut self, write_hazard: bool) -> Self {
+        self.write_hazard = write_hazard;
+        self
     }
 
     /// 设置全局上下文
@@ -319,6 +328,17 @@ impl IsolatedSpec {
     }
 }
 
+/// 一次 worktree 隔离运行的回流结果。
+#[derive(Debug, Clone)]
+pub struct WorktreeRun {
+    /// 工作树目录。
+    pub path: PathBuf,
+    /// 工作树分支。
+    pub branch: String,
+    /// 显式回流报告（合并 / 冲突 / 丢弃）。
+    pub merge: MergeReport,
+}
+
 /// 一次隔离运行的结果
 #[derive(Debug, Clone)]
 pub struct IsolatedOutcome {
@@ -338,6 +358,10 @@ pub struct IsolatedOutcome {
     pub compacted: bool,
     /// 该子代理的转录文件路径
     pub transcript_path: PathBuf,
+    /// worktree 隔离详情（未启用 / 读类成员 / 超上限时为 `None`）。
+    pub worktree: Option<WorktreeRun>,
+    /// 未建树/未回流的结构化原因（便于审计，不静默丢弃）。
+    pub worktree_skipped_reason: Option<String>,
 }
 
 /// 隔离子代理运行时
@@ -359,6 +383,10 @@ pub struct IsolatedSubagents {
     use_worktree: bool,
     /// worktree 管理器（`use_worktree=true` 时才创建；绑定主仓库根）
     worktrees: Option<WorktreeManager>,
+    /// 同时存在的 worktree 上限（保守值，默认 4）。
+    worktree_limit: usize,
+    /// worktree 并发许可（上限即 `worktree_limit`）。
+    worktree_slots: Option<Arc<Semaphore>>,
 }
 
 impl IsolatedSubagents {
@@ -381,6 +409,8 @@ impl IsolatedSubagents {
             events: None,
             use_worktree: false,
             worktrees: None,
+            worktree_limit: 0,
+            worktree_slots: None,
         }
     }
 
@@ -392,11 +422,35 @@ impl IsolatedSubagents {
     ///
     /// 默认关闭（向后兼容）：不调用本方法时行为与既有完全一致。
     pub fn with_worktree(mut self, repo: impl Into<PathBuf>, session_id: &str) -> Result<Self> {
+        self.enable_worktree(repo, session_id)?;
+        Ok(self)
+    }
+
+    /// 就地为当前运行时开启 worktree 隔离（失败时不改变既有配置）。
+    pub fn enable_worktree(
+        &mut self,
+        repo: impl Into<PathBuf>,
+        session_id: &str,
+    ) -> Result<()> {
         let mgr = WorktreeManager::new(repo.into(), session_id)
             .context("worktree 隔离初始化失败（仓库须为 git 工作区）")?;
         self.worktrees = Some(mgr);
         self.use_worktree = true;
-        Ok(self)
+        // 保守上限：默认 4 棵并存。依据见模块文档：本仓工作树含 third_party，
+        // 单棵树实测约 300 MB 量级，4 棵 ≈ 1.2 GB；再高会与构建缓存抢盘。
+        // 可用 MARGUERITE_WORKTREE_LIMIT 覆盖，上限硬夹在 1..=8。
+        self.worktree_limit = std::env::var("MARGUERITE_WORKTREE_LIMIT")
+            .ok()
+            .and_then(|value| value.trim().parse::<usize>().ok())
+            .unwrap_or(4)
+            .clamp(1, 8);
+        self.worktree_slots = Some(Arc::new(Semaphore::new(self.worktree_limit)));
+        Ok(())
+    }
+
+    /// 当前配置的 worktree 并发上限。
+    pub fn worktree_limit(&self) -> usize {
+        self.worktree_limit
     }
 
     /// 是否启用了 worktree 隔离
@@ -499,26 +553,40 @@ impl IsolatedSubagents {
 
         // 1) 可选：为本子代理分配独立 git worktree（隔离工作区）
         //
-        // alloc 是阻塞 git 调用，卸载到 spawn_blocking；句柄随 run 结束 Drop
-        // 自动清理（失败路径同样自动收尾，见 WorktreeManager::alloc）。
-        let worktree: Option<WorktreeHandle> = if self.use_worktree {
-            let mgr = self
-                .worktrees
+        // 只有「可能写文件」的成员才建树；读类成员共享主工作树，不复制目录。
+        // 上限由 worktree_slots 控制：拿不到许可时不建树并记录结构化原因，
+        // 绝不假装隔离成功。
+        let mut worktree_skipped_reason: Option<String> = None;
+        let mut worktree: Option<(WorktreeHandle, OwnedSemaphorePermit)> = None;
+        if self.use_worktree && spec.write_hazard {
+            let slot = self
+                .worktree_slots
                 .as_ref()
-                .ok_or_else(|| anyhow!("worktree 已启用但管理器缺失（内部不一致）"))?;
-            let name = format!("task-{}", Uuid::new_v4().simple());
-            let mgr2 = mgr.clone();
-            Some(
-                tokio::task::spawn_blocking(move || mgr2.alloc(&name))
-                    .await
-                    .map_err(|e| anyhow!("worktree 分配任务异常：{e}"))??,
-            )
-        } else {
-            None
-        };
+                .and_then(|slots| slots.clone().try_acquire_owned().ok());
+            match slot {
+                Some(permit) => {
+                    let mgr = self
+                        .worktrees
+                        .as_ref()
+                        .ok_or_else(|| anyhow!("worktree 已启用但管理器缺失（内部不一致）"))?;
+                    let name = format!("task-{}", Uuid::new_v4().simple());
+                    let mgr2 = mgr.clone();
+                    let handle = tokio::task::spawn_blocking(move || mgr2.alloc(&name))
+                        .await
+                        .map_err(|e| anyhow!("worktree 分配任务异常：{e}"))??;
+                    worktree = Some((handle, permit));
+                }
+                None => {
+                    worktree_skipped_reason = Some(format!(
+                        "worktree_limit_reached(limit={})",
+                        self.worktree_limit
+                    ));
+                }
+            }
+        }
 
         // 2) 预算核算：入参过大先压缩上下文（worktree 路径并入 context）
-        let raw_context = if let Some(wt) = &worktree {
+        let raw_context = if let Some((wt, _)) = &worktree {
             format!(
                 "{}\n\n[worktree] 你的独立工作树（cwd）：{}\n分支：{}",
                 spec.context,
@@ -550,9 +618,16 @@ impl IsolatedSubagents {
         // 3) 并发闸门：无许可则在此背压等待
         let _permit = self.gate.acquire().await;
 
-        // 4) 委托既有 manager 执行（角色 + 意图 + 复杂度路由）
-        let subagent_id = self
-            .manager
+        // 4) 委托执行：写类成员用「工具根 = worktree」的派生管理器，
+        // 因此写路径真正落在隔离树里，而不是只把路径写进提示词。
+        let scoped_manager = worktree
+            .as_ref()
+            .map(|(wt, _)| self.manager.scoped_to_root(wt.path.clone()));
+        let manager: &SubAgentManager = match &scoped_manager {
+            Some(manager) => manager,
+            None => self.manager.as_ref(),
+        };
+        let subagent_id = manager
             .spawn_spec_with_timeout(
                 &spec.task,
                 &context,
@@ -569,7 +644,7 @@ impl IsolatedSubagents {
             .append_turn(&subagent_id, "prompt", &prompt, prompt_tokens)?;
 
         // 4) 等待终态
-        let status = self.wait_for(&subagent_id, spec.timeout).await;
+        let status = Self::wait_for(manager, &subagent_id, spec.timeout).await;
         let (ok, output) = match status {
             Some(SubAgentStatus::Completed { result }) => (true, result),
             Some(SubAgentStatus::Failed { error }) => (false, error),
@@ -578,6 +653,45 @@ impl IsolatedSubagents {
             Some(other) => (false, format!("子代理未落终态：{other:?}")),
             None => (false, "子代理状态丢失".to_string()),
         };
+
+        // 4.5) 显式回流：把 worktree 改动按「未改直接采用 / 双方都改三方合并 /
+        // 冲突写可查副本」策略合并回主工作树。合并异常时保留整棵树（disarm），
+        // 不静默丢弃任何人的改动。
+        let mut worktree_run: Option<WorktreeRun> = None;
+        if let Some((handle, _slot)) = &mut worktree {
+            let mgr = self
+                .worktrees
+                .as_ref()
+                .ok_or_else(|| anyhow!("worktree 已启用但管理器缺失（内部不一致）"))?
+                .clone();
+            let handle_for_merge = handle.clone();
+            let main_root = mgr.base_repo().to_path_buf();
+            let merged = tokio::task::spawn_blocking(move || {
+                mgr.merge_back(&handle_for_merge, &main_root)
+            })
+            .await;
+            match merged {
+                Ok(Ok(report)) => {
+                    worktree_run = Some(WorktreeRun {
+                        path: handle.path.clone(),
+                        branch: handle.branch.clone(),
+                        merge: report,
+                    });
+                }
+                Ok(Err(err)) => {
+                    handle.disarm();
+                    worktree_skipped_reason =
+                        Some(format!("merge_error: {err}; worktree_kept={}", handle.path.display()));
+                }
+                Err(join) => {
+                    handle.disarm();
+                    worktree_skipped_reason = Some(format!(
+                        "merge_join_error: {join}; worktree_kept={}",
+                        handle.path.display()
+                    ));
+                }
+            }
+        }
 
         // 5) 输出记账 + 转录
         let output_tokens = budget.record_text(&output)?;
@@ -601,6 +715,8 @@ impl IsolatedSubagents {
             output_tokens,
             alert,
             compacted,
+            worktree: worktree_run,
+            worktree_skipped_reason,
         })
         // `_permit` 在此处 drop，释放闸门许可
     }
@@ -609,10 +725,14 @@ impl IsolatedSubagents {
     ///
     /// manager 的完成广播端未对外暴露，故以轮询实现；等待窗口为
     /// `timeout` 加一段宽限，避免恰好卡在 manager 自身超时边界上。
-    async fn wait_for(&self, subagent_id: &str, timeout: Duration) -> Option<SubAgentStatus> {
+    async fn wait_for(
+        manager: &SubAgentManager,
+        subagent_id: &str,
+        timeout: Duration,
+    ) -> Option<SubAgentStatus> {
         let deadline = Instant::now() + timeout + Duration::from_secs(2);
         loop {
-            let status = self.manager.get_status(subagent_id).await;
+            let status = manager.get_status(subagent_id).await;
             match &status {
                 Some(SubAgentStatus::Completed { .. })
                 | Some(SubAgentStatus::Failed { .. })
@@ -909,7 +1029,109 @@ mod tests {
         // 许可归还：运行结束后闸门恢复满额
         assert_eq!(runtime.gate().available(), 2, "运行结束应归还许可");
 
+        // 默认关闭：不建树、不复制目录（与改动前行为一致）。
+        assert!(outcome.worktree.is_none());
+        assert!(outcome.worktree_skipped_reason.is_none());
+        assert!(!dir.join(".marguerite").join("worktrees").exists());
+
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn temp_git_repo(tag: &str) -> Option<PathBuf> {
+        let dir = std::env::temp_dir().join(format!("marguerite_wt_{tag}_{}", Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).ok()?;
+        let run = |args: &[&str]| {
+            let mut cmd = std::process::Command::new("git");
+            cmd.args(args)
+                .current_dir(&dir)
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status()
+                .ok()
+                .map(|s| s.success())
+                .unwrap_or(false)
+        };
+        if !run(&["--version"]) {
+            let _ = std::fs::remove_dir_all(&dir);
+            return None;
+        }
+        run(&["init"]);
+        run(&["config", "user.email", "harness@example.com"]);
+        run(&["config", "user.name", "harness"]);
+        std::fs::write(dir.join("README.md"), "# temp\n").ok()?;
+        run(&["add", "README.md"]);
+        if !run(&["commit", "-m", "init"]) {
+            let _ = std::fs::remove_dir_all(&dir);
+            return None;
+        }
+        Some(std::fs::canonicalize(&dir).unwrap_or(dir))
+    }
+
+    #[tokio::test]
+    async fn test_worktree_only_for_write_hazard_members() {
+        let Some(repo) = temp_git_repo("hazard") else {
+            return;
+        };
+        let data = temp_data_dir("hazard-data");
+        let mgr = manager(2, Duration::from_millis(200));
+        let runtime = IsolatedSubagents::new(mgr, &data, 100_000)
+            .with_worktree(repo.clone(), "sess")
+            .expect("临时仓库应可作为 worktree 基");
+        assert!(runtime.use_worktree());
+        assert!(
+            (1..=8).contains(&runtime.worktree_limit()),
+            "保守上限应在 1..=8：{}",
+            runtime.worktree_limit()
+        );
+
+        // 读类成员：即使 worktree 开启也不建树。
+        let read_spec = IsolatedSpec::new("枚举仓库目录", "你是代码分析专家")
+            .with_timeout(Duration::from_millis(200));
+        let read_outcome = runtime.run(read_spec).await.expect("隔离运行不应报错");
+        assert!(
+            read_outcome.worktree.is_none(),
+            "读类成员不得建树：{:?}",
+            read_outcome.worktree
+        );
+
+        // 关闭态对照：同一读类任务在 worktree 关闭时输出必须一致，且无任何树。
+        let disabled_data = temp_data_dir("hazard-disabled");
+        let disabled = IsolatedSubagents::new(
+            manager(1, Duration::from_millis(200)),
+            &disabled_data,
+            100_000,
+        );
+        let disabled_outcome = disabled
+            .run(IsolatedSpec::new("枚举仓库目录", "你是代码分析专家")
+                .with_timeout(Duration::from_millis(200)))
+            .await
+            .expect("隔离运行不应报错");
+        assert!(!disabled.use_worktree());
+        assert!(disabled_outcome.worktree.is_none());
+        assert_eq!(
+            read_outcome.output, disabled_outcome.output,
+            "关闭态与读类成员的输出必须一致"
+        );
+        let _ = std::fs::remove_dir_all(&disabled_data);
+
+        // 写类成员：建树 + 显式回流（离线模型没有产物，回流报告为空）。
+        let write_spec = IsolatedSpec::new("修复 src/lib.rs", "你是编码专家")
+            .with_write_hazard(true)
+            .with_timeout(Duration::from_millis(200));
+        let write_outcome = runtime.run(write_spec).await.expect("隔离运行不应报错");
+        let worktree = write_outcome
+            .worktree
+            .as_ref()
+            .expect("写类成员必须建树");
+        assert!(worktree.path.starts_with(repo.join(".marguerite").join("worktrees")));
+        assert!(worktree.merge.conflicts.is_empty());
+        assert!(
+            write_outcome.worktree_skipped_reason.is_none(),
+            "正常回流不应有跳过原因"
+        );
+
+        let _ = std::fs::remove_dir_all(&repo);
+        let _ = std::fs::remove_dir_all(&data);
     }
 
     #[tokio::test]

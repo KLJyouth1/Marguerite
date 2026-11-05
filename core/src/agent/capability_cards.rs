@@ -141,7 +141,7 @@ pub fn cards() -> &'static [CapabilityCard] {
         CapabilityCard {
             id: "skill",
             family: CapabilityFamily::Skill,
-            tools: &["search_skills", "list_skills", "use_skill"],
+            tools: &["search_skills", "list_skills", "use_skill", "reuse_search"],
             entries: &[],
             triggers: &["技能", "流程", "方法", "怎么做", "最佳实践"],
             prerequisites: &["技能目录"],

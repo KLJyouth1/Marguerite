@@ -397,6 +397,10 @@ function mergeExternalIndexes(paths) {
         continue
       }
       const manifestUrl = typeof raw.manifest_url === 'string' ? raw.manifest_url.trim() : ''
+      // 真实安装要求 sha256（P1-05）：只有 URL 没有哈希的条目仍然"仅可发现"，
+      // 不能标成 installable，否则 UI 会给出一个必然被后端拒绝的安装按钮。
+      const sha256 = typeof raw.sha256 === 'string' ? raw.sha256.trim().toLowerCase() : ''
+      const installable = Boolean(manifestUrl && sha256)
       out.push({
         kind: 'external',
         source: 'external',
@@ -405,11 +409,18 @@ function mergeExternalIndexes(paths) {
         description: String(raw.description || ''),
         author: String(raw.author || ''),
         runtime: 'unknown',
-        installable: Boolean(manifestUrl),
-        compat: manifestUrl ? 'manifest-installable' : 'index-only',
-        reason: manifestUrl ? '有 manifest_url，可走 market.install_url' : '无 manifest_url，仅可发现',
-        trust: 'unverified',
+        installable,
+        compat: installable
+          ? 'digest-verified-installable'
+          : (manifestUrl ? 'index-only-missing-digest' : 'index-only'),
+        reason: installable
+          ? '有 manifest_url + sha256，可走 market.install_url（强制哈希校验）'
+          : (manifestUrl
+              ? '有 manifest_url 但缺 sha256，后端拒绝安装（DIGEST_MISSING）'
+              : '无 manifest_url，仅可发现'),
+        trust: sha256 ? 'digest-pinned' : 'unverified',
         manifest_url: manifestUrl || null,
+        sha256: sha256 || null,
         origin_index: relative(ROOT, p),
       })
     }

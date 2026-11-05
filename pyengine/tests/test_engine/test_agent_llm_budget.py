@@ -4751,7 +4751,10 @@ async def test_agent_turn_cost_budget_stops_retry_after_ensemble_error_receipt(
     assert calls == [("m1", "p1")]
 
 
-def test_with_model_usage_cost_fields_prices_unbilled_cache_reads_cache_aware() -> None:
+def test_with_model_usage_cost_fields_prices_unbilled_cache_reads_cache_aware(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("OPENSQUILLA_OPENROUTER_LIVE_PRICING", "0")
     from opensquilla.engine import agent as agent_module
 
     blind_row = {

@@ -411,7 +411,7 @@ function onAction(action: 'continue' | 'defaults' | 'dismiss') {
   padding: 1px 6px;
   color: var(--danger);
   background: color-mix(in srgb, var(--danger) 8%, var(--bg-surface));
-  font-size: 0.68rem;
+  font-size: var(--fs-2xs);
   font-weight: 650;
 }
 

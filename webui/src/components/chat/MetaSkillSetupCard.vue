@@ -804,7 +804,7 @@ function formatBytes(value: number): string {
   font-size: var(--fs-xs);
 }
 
-@media (max-width: 560px) {
+@media (max-width: 640px) {
   .meta-setup-card {
     max-height: calc(100dvh - 6rem);
   }

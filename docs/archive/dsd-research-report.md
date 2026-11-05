@@ -50,7 +50,7 @@ Marguerite 侧已读代码（用于适用性锚定）：
 | #59（merged 2026-08-17） | Fix intermittent Windows Harness workspace crash | Windows 下 Harness 工作区间歇性崩溃 | **高**：进程崩溃恢复。Marguerite `pyengine/sidecar.rs` 侧车有类似崩溃风险，应加心跳 + 自动重启 + crash 上报（对齐 core-optimization-top10 的健壮性精神）。 |
 | #63（merged 2026-08-17） | allow Windows drive-root installation | 允许装在 Windows 盘符根目录 | **低**：纯路径处理，Marguerite 安装器可规避（用 `%LOCALAPPDATA%`）。 |
 | #61（merged 2026-08-17） | market-installer: ensure bundled Node/pnpm runtimes used | 插件安装必须走捆绑的 Node/pnpm 运行时 | **中**：Marguerite 的 skills/plugins 远程安装同理——必须用自带运行时，避免宿主环境 Node 版本不一致。对齐 `skills/loader.rs` 的签名校验思路。 |
-| #34（merged 2026-08-15） | Preserve desktop data across upgrades | 升级不丢用户数据（数据放在安装目录外） | **高**：Marguerite 桌面端打包应保证 `~/.marguerite` 配置/会话在覆盖安装后保留（当前 `persistence/config.rs` 已读 `$1marguerite/config.yaml`，需在打包层保证不被清掉）。 |
+| #34（merged 2026-08-15） | Preserve desktop data across upgrades | 升级不丢用户数据（数据放在安装目录外） | **高**：Marguerite 桌面端打包应保证 `~/.marguerite` 配置/会话在覆盖安装后保留（当前 `persistence/config.rs` 已读 `~/.marguerite/config.yaml`，需在打包层保证不被清掉）。 |
 | #45 / #47 | LAN mobile remote / qrcode for lan-mobile-bridge | 局域网手机遥控 + 二维码 | **可选**：Marguerite webui 已可通过 WS 网关远程访问，可加二维码快速配对。 |
 
 ### 3.2 Typert RPC：白名单式远程调用 + request-id 关联 + 取消（来自 deepseek-harness）

@@ -175,7 +175,7 @@ onUnmounted(() => {
 
 .health-steps__heading {
   color: var(--text-dim);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -204,7 +204,7 @@ onUnmounted(() => {
   color: var(--text-muted);
   display: inline-flex;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   height: 24px;
   justify-content: center;
   width: 24px;
@@ -227,7 +227,7 @@ onUnmounted(() => {
   border-radius: var(--radius-sm);
   color: var(--text);
   display: inline-block;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   max-width: 100%;
   overflow-wrap: anywhere;
   padding: 3px 7px;
@@ -245,7 +245,7 @@ onUnmounted(() => {
 
 .health-step__detail {
   display: block;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   margin-top: 2px;
 }
 
@@ -296,7 +296,7 @@ onUnmounted(() => {
 
 .cli-fold__hint {
   color: var(--text-dim);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   margin: 6px 0 8px;
 }
 

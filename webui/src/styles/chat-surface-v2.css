@@ -1,0 +1,527 @@
+/*
+ * chat-surface-v2.css — 对话画布的视觉与交互层（2026-11-03）
+ * ---------------------------------------------------------------------------
+ * 为什么单独一层：ChatView / AssistantMessage / UserMessage 的 scoped 样式
+ * 已经在维护「阅读列不居中」等硬约束，错误卡逻辑另有并发改动。这里只做
+ * **增量设计层**：间距/字号阶梯、版式、元信息、动效、四档视口与新增交互外观。
+ *
+ * 纪律：
+ *   1. 颜色 / 圆角 / 动效全部走 foundation.css 与 themes 的 token，不写裸值；
+ *   2. 应用级浮层只用 layers.css 的 --layer-*（组件内部局部堆叠不在此列）；
+ *   3. 选择器一律带 `.chat.chat-surface-v2`，保证高于各组件 scoped 规则，
+ *      同时不污染其它页面；
+ *   4. 不改变阅读列口径：列宽上限仍由 chat-view.css 的 --chat-col-start 决定，
+ *      这里只收窄**正文行宽**（--chat-measure），让长行回到 60–75 字符。
+ *
+ * 设计方向：Editorial Blocks（编辑区块）。用户消息是左起的「任务简报」，
+ * 助手回复按 过程 → 结论 → 证据 → 元信息 四段组织；正文保持 66–68ch 的
+ * 阅读行宽，过程与工件用独立卡片头表达，而不是把所有东西挤成一条时间线。
+ */
+
+.chat.chat-surface-v2 {
+  /* 间距阶梯：4 / 8 / 12 / 16 / 24 —— 组间、组内、块内各取一级，不出现
+     0.375rem 这类无法归级的孤立数值。 */
+  --chat-space-1: 4px;
+  --chat-space-2: 8px;
+  --chat-space-3: 12px;
+  --chat-space-4: 16px;
+  --chat-space-5: 24px;
+
+  /* 三级字号：内容 / 元信息 / 标题。内容 15px 行高 1.72（中文正文仍按
+     platform CJK fallback 渲染），元信息 13px，标题 19px。 */
+  --chat-content-leading: 1.72;
+
+  /* 正文行宽上限：68ch ≈ 60–75 字符可读区间（IBM Plex Sans 15px 实测
+     ≈ 66 字符）。卡片 / 工件不受此限，仍可用满阅读列。 */
+  --chat-measure: 68ch;
+  --chat-transcript-bottom: 72px;
+  /* 右槽两枚浮条（展开 / 新增面板）固定在右下角；产线条必须让出这段宽度，
+     否则 1440 档会压住 LineDock 尾部（shell-viewport.spec 已钉住）。 */
+  --chat-right-rail-reserve: 56px;
+}
+
+/* ── 节奏：组间 16px、组内 4px、块内 12px ───────────────────────────── */
+
+.chat.chat-surface-v2 .chat-thread {
+  gap: 0;
+  padding-block: var(--chat-space-3) var(--chat-transcript-bottom);
+  scroll-padding-block: var(--chat-space-5) var(--chat-transcript-bottom);
+  /* 虚拟行替换后由 useDynamicWindow/scrollAnchor 负责像素锚点；Chrome 原生
+     scroll anchoring 会把 scrollToIndex 的目标位置抢回旧消息。 */
+  overflow-anchor: none;
+}
+
+.chat.chat-surface-v2 .chat-turn-row--group-start {
+  --chat-row-pad-top: var(--chat-space-4);
+}
+
+.chat.chat-surface-v2 .chat-turn-row--group-cont {
+  --chat-row-pad-top: var(--chat-space-1);
+}
+
+.chat.chat-surface-v2 .msg-ai,
+.chat.chat-surface-v2 .msg-user {
+  padding-block: var(--chat-space-2);
+}
+
+.chat.chat-surface-v2 .msg-ai-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--chat-space-3);
+}
+
+.chat.chat-surface-v2 .msg-ai-ending:empty {
+  display: none;
+}
+
+/* ── 版式：用户消息 = 任务简报（左起，不再与助手气泡对撞）──────────── */
+
+.chat.chat-surface-v2 .msg-user,
+.chat.chat-surface-v2 .msg-user-stack {
+  align-items: flex-start;
+}
+
+.chat.chat-surface-v2 .msg-role-head--user {
+  justify-content: flex-start;
+}
+
+.chat.chat-surface-v2 .msg-user-bubble {
+  max-width: min(100%, 66ch);
+  padding: var(--chat-space-3) var(--chat-space-4);
+  border: 1px solid var(--msg-obj-border);
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--msg-bubble) 76%, var(--bg-surface));
+  box-shadow: inset 2px 0 0 0 color-mix(in srgb, var(--accent) 52%, transparent);
+  font-size: var(--fs-md);
+  line-height: 1.65;
+  text-align: start;
+}
+
+.chat.chat-surface-v2 .msg-user-actions {
+  justify-content: flex-start;
+}
+
+/* ── 版式：助手回复 = 正文 measure + 独立过程/证据块 ─────────────────── */
+
+.chat.chat-surface-v2 .msg-ai-text {
+  max-width: var(--chat-measure);
+  margin-bottom: 0;
+  font-size: var(--fs-md);
+  line-height: var(--chat-content-leading);
+}
+
+.chat.chat-surface-v2 .msg-ai-text p {
+  margin: var(--chat-space-2) 0;
+}
+
+.chat.chat-surface-v2 .assistant-answer--separated,
+.chat.chat-surface-v2 .live-answer {
+  margin-top: 0;
+  padding-top: var(--chat-space-4);
+  border-top: 1px solid var(--hairline);
+}
+
+/* 过程块：可折叠的执行时间线不再是一串裸文本行，而是一张低对比卡片。 */
+.chat.chat-surface-v2 .assistant-activity {
+  padding: var(--chat-space-2) var(--chat-space-3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--bg-elevated) 58%, var(--bg-surface));
+}
+
+.chat.chat-surface-v2 .assistant-activity__live-head,
+.chat.chat-surface-v2 .assistant-activity__summary {
+  padding: var(--chat-space-1) var(--chat-space-1);
+}
+
+/* 证据块 / 工件：独立卡片头（类型 + 名称 + 操作），与正文分开。 */
+.chat.chat-surface-v2 .msg-media-card {
+  overflow: hidden;
+  border: 1px solid var(--msg-obj-border);
+  border-radius: var(--radius-card);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-xs);
+}
+
+.chat.chat-surface-v2 .msg-media-card__cap {
+  padding: var(--chat-space-2) var(--chat-space-3);
+  background: var(--bg-elevated);
+  border-top: 1px solid var(--hairline);
+}
+
+.chat.chat-surface-v2 .msg-artifact-chip {
+  border-radius: var(--radius-card);
+  border-color: var(--msg-obj-border);
+  background: var(--bg-surface);
+}
+
+.chat.chat-surface-v2 .msg-ai-text .code-block-frame {
+  margin: var(--chat-space-3) 0;
+  border: 1px solid var(--msg-obj-border);
+  border-radius: var(--radius-card);
+  background: var(--bg-elevated);
+}
+
+.chat.chat-surface-v2 .msg-ai-text .code-block-header {
+  min-height: 2rem;
+  padding: var(--chat-space-1) var(--chat-space-2);
+  border-bottom: 1px solid var(--hairline);
+  background: color-mix(in srgb, var(--bg-elevated) 82%, var(--bg-surface));
+}
+
+/* ── 元信息：角色行里的小号读数；悬停工具条不挤占阅读 ───────────────── */
+
+.chat.chat-surface-v2 .msg-role-head {
+  margin-bottom: var(--chat-space-1);
+  font-size: var(--fs-xs);
+}
+
+.chat.chat-surface-v2 .msg-role-avatar {
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: var(--radius-control);
+}
+
+.chat.chat-surface-v2 .msg-role-meta {
+  min-width: 0;
+  overflow: hidden;
+  padding-inline-start: var(--chat-space-2);
+  border-inline-start: 1px solid var(--hairline);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat.chat-surface-v2 .msg-ai-footer {
+  margin-top: 0;
+  gap: var(--chat-space-2);
+  min-height: 1.75rem;
+}
+
+.chat.chat-surface-v2 .msg-ai-actions,
+.chat.chat-surface-v2 .msg-user-actions {
+  position: absolute;
+  inset-inline-end: 0;
+  bottom: 0;
+  z-index: var(--layer-aux);
+  display: flex;
+  align-items: center;
+  gap: var(--chat-space-1);
+  padding: var(--chat-space-1) var(--chat-space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-sm);
+  opacity: 0;
+  transform: translateY(var(--chat-space-1));
+  pointer-events: none;
+  transition:
+    opacity var(--dur-fast) var(--ease-standard),
+    transform var(--dur-fast) var(--ease-standard);
+}
+
+.chat.chat-surface-v2 .msg-ai:hover .msg-ai-actions,
+.chat.chat-surface-v2 .msg-ai:focus-within .msg-ai-actions,
+.chat.chat-surface-v2 .msg-user:hover .msg-user-actions,
+.chat.chat-surface-v2 .msg-user:focus-within .msg-user-actions {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.chat.chat-surface-v2 .msg-action {
+  min-width: 1.75rem;
+  min-height: 1.75rem;
+  padding: var(--chat-space-1);
+  border-radius: var(--radius-control);
+}
+
+.chat.chat-surface-v2 .msg-time {
+  margin-inline-start: var(--chat-space-1);
+  font-size: var(--fs-xs);
+}
+
+/* ── 动效：入场 / 流式 / 工具执行都控制在 200ms 量级，不做弹跳与装饰循环 ── */
+
+@keyframes chat-v2-block-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--chat-space-1));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.chat.chat-surface-v2 .chat-turn-row:last-child .msg-ai,
+.chat.chat-surface-v2 .chat-turn-row:last-child .msg-user {
+  animation: chat-v2-block-in var(--dur-base) var(--ease-out) both;
+}
+
+/* 流式光标的 1s 无限闪烁改为静态竖线：内容到达本身就是「正在生成」的信号，
+   计时器在阶段行里继续走，不再额外制造一条循环节奏。 */
+.chat.chat-surface-v2 .stream-caret {
+  width: 2px;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  animation: none;
+  opacity: 1;
+}
+
+/* 运行态圆点不再 pulsing：保留静态强调色 + 一次性入场，避免第二个循环。 */
+.chat.chat-surface-v2 .stream-activity-dot,
+.chat.chat-surface-v2 .assistant-activity__live-dot.is-active {
+  animation: none;
+}
+
+.chat.chat-surface-v2 .assistant-activity__live-dot.is-active {
+  background: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+/* 工具执行从「运行中 → 完成」用边框与颜色过渡表达，不播放循环 shimmer。 */
+.chat.chat-surface-v2 .tool-row,
+.chat.chat-surface-v2 .assistant-activity__live-head {
+  transition:
+    border-color var(--dur-base) var(--ease-standard),
+    background var(--dur-base) var(--ease-standard);
+}
+
+/* ── 加载 / 空态 / 失败态：各自有明确的视觉语言，而不是灰色文字 ─────── */
+
+.chat.chat-surface-v2 .chat-session-recovery-status {
+  width: 100%;
+  max-width: var(--chat-col-start, var(--chat-col));
+  margin-inline: var(--chat-gutter, 24px) auto;
+  padding: var(--chat-space-3) var(--chat-space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-xs);
+}
+
+.chat.chat-surface-v2 .chat-session-recovery-status--history-error,
+.chat.chat-surface-v2 .chat-session-recovery-status--live-degraded {
+  border-color: color-mix(in srgb, var(--danger) 52%, var(--border));
+  background: color-mix(in srgb, var(--danger) 7%, var(--bg-surface));
+  box-shadow: inset 2px 0 0 0 var(--danger);
+}
+
+.chat.chat-surface-v2 .chat-empty {
+  width: 100%;
+  max-width: var(--chat-col-start, var(--chat-col));
+  margin-inline: var(--chat-gutter, 24px) auto;
+  padding: var(--chat-space-5);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--bg-elevated) 48%, var(--bg-surface));
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  text-align: start;
+}
+
+.chat.chat-surface-v2 .chat-empty__lead {
+  margin: 0 0 var(--chat-space-3);
+  color: var(--text);
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.chat.chat-surface-v2 .chat-compaction-event--failed {
+  border-color: color-mix(in srgb, var(--danger) 52%, var(--border));
+  box-shadow: inset 2px 0 0 0 var(--danger);
+}
+
+/* ── 输入区：dock 不再盖住正文；上下文条常驻但不抢焦点 ───────────────── */
+
+/* V2 刻意改为「预留输入带」：浮动玻璃面板会把最后几条消息压在下面，正是
+   本次用户点名的空间问题。原始规则由 ChatView 的 scoped 样式以 (0,7,0) 命中，
+   这里必须用 !important 才能稳定压过它（局部、可审查，不是全局重置）。 */
+.chat.chat-surface-v2.chat--composer-floating .chat-composer-dock {
+  position: relative !important;
+  inset: auto !important;
+  z-index: var(--layer-aux);
+  width: 100%;
+}
+
+.chat.chat-surface-v2.chat--composer-floating .chat-thread {
+  padding-bottom: var(--chat-transcript-bottom) !important;
+}
+
+.chat.chat-surface-v2 .chat-composer {
+  padding-block: var(--chat-space-2) var(--chat-space-4);
+}
+
+/* 产线条（LineDock）让出右槽浮条宽度，避免 1440 档「新增面板」浮条压在它尾部。 */
+.chat.chat-surface-v2 .chat-composer-dock > .ld {
+  margin-inline-end: var(--chat-right-rail-reserve);
+}
+
+.chat.chat-surface-v2 .chat-composer--floating {
+  padding: var(--chat-space-2) 1.5rem var(--chat-space-4);
+  background: var(--bg-surface);
+}
+
+.chat.chat-surface-v2 {
+  --composer-min-height: 6.5rem;
+  --composer-border: var(--border);
+  --composer-radius: var(--radius-card);
+  --composer-shadow: var(--shadow-sm);
+}
+
+/* 底部工具条只收起「运行模式」的文字摘要（保留图标入口，点开仍是完整面板）：
+   234px 的长胶囊是左侧控件簇换行的直接原因；摘要收进上下文条后，
+   控件回到一行，输入面板少 72px。模型选择器仍在底部保留直接切换能力。 */
+.chat.chat-surface-v2 .chat-input-footer .run-mode-panel__chip-label,
+.chat.chat-surface-v2 .chat-input-footer .run-mode-panel__new {
+  display: none;
+}
+
+.chat.chat-surface-v2 .chat-context-model.model-indicator {
+  max-width: 18rem;
+  background: var(--bg-surface);
+}
+
+/* 上下文计量在输入条里只保留读数本身（4.8k / 49.2k (9.8%)）：
+   去掉三个重复标签后宽度从 374px 收到 ~150px，右侧簇不再把左侧控件挤成两行。
+   完整说明仍在 title / aria-label 里。 */
+.chat.chat-surface-v2 .ctx-meter {
+  max-width: 12rem;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.chat.chat-surface-v2 .ctx-meter .ctx-meter__label,
+.chat.chat-surface-v2 .ctx-meter .ctx-meter__tool,
+.chat.chat-surface-v2 .ctx-meter .ctx-meter__approx {
+  display: none;
+}
+
+/* 已有会话里不再展示入门教学 chip：空输入时那是噪声，不是可发现性；
+   新会话落地页仍保留（选择器只排除 landing）。 */
+.chat.chat-surface-v2:not(.chat--new-landing) .chat-composer-affordance {
+  display: none;
+}
+
+/* 「回到最新」不再贴住最后一条消息：给它一条独立的底部停靠带。 */
+.chat.chat-surface-v2 .chat-jump-latest {
+  right: var(--chat-gutter-end, 24px);
+  bottom: calc(100% + var(--chat-space-2));
+  z-index: var(--layer-aux);
+  min-height: 2rem;
+  padding: var(--chat-space-1) var(--chat-space-3);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-md);
+}
+
+/* ── 四档视口：只做布局取舍，不靠压缩字号硬塞 ───────────────────────── */
+
+/* 1440×900 及以上：正文 68ch，元信息行完整显示。 */
+
+/* 1280×600 / 1024×550：高度是瓶颈。收紧组间留白、收起次要工具，
+   字号与阅读行宽保持不变。 */
+@media (max-height: 640px) {
+  .chat.chat-surface-v2 {
+    --chat-transcript-bottom: 56px;
+  }
+
+  .chat.chat-surface-v2 .chat-turn-row--group-start {
+    --chat-row-pad-top: var(--chat-space-3);
+  }
+
+  .chat.chat-surface-v2 {
+    --composer-min-height: 5rem;
+  }
+
+  /* 低高度先隐藏「非输入」的三块：产线状态条、用量脚注、AI 免责声明。
+     它们是阅读辅助，不是输入必需；隐藏而不是缩字号。 */
+  .chat.chat-surface-v2 .chat-composer-dock > .ld,
+  .chat.chat-surface-v2 .chat-usage-strip--foot,
+  .chat.chat-surface-v2 .chat-ai-disclaimer,
+  .chat.chat-surface-v2 .mode-hint-bar,
+  .chat.chat-surface-v2 .cmd-deck {
+    display: none;
+  }
+
+  .chat.chat-surface-v2 .chat-input-actions--left .composer-mode-picker,
+  .chat.chat-surface-v2 .chat-input-actions--left .mfloors,
+  .chat.chat-surface-v2 .chat-input-actions--left .effort-picker {
+    display: none;
+  }
+
+  .chat.chat-surface-v2 .chat-composer {
+    padding-block: var(--chat-space-1) var(--chat-space-2);
+  }
+}
+
+/* ≤900px：过程卡与证据卡仍占满阅读列，正文 measure 不再额外收窄。 */
+@media (max-width: 1100px) {
+  .chat.chat-surface-v2 {
+    --chat-measure: 100%;
+  }
+}
+
+/* ≤768px：单列移动版式。用户简报铺满可用宽度，元信息行让位给正文。 */
+@media (max-width: 767.98px) {
+  .chat.chat-surface-v2 .msg-role-meta {
+    display: none;
+  }
+
+  .chat.chat-surface-v2 .msg-user-bubble {
+    max-width: 100%;
+  }
+
+  .chat.chat-surface-v2 .msg-ai-text {
+    line-height: 1.7;
+  }
+
+  .chat.chat-surface-v2 .chat-empty {
+    margin-inline: var(--chat-gutter, 24px) 0;
+    padding: var(--chat-space-4);
+  }
+
+  /* 手机上输入区只保留输入必需项：产线条与用量脚注让位给正文。 */
+  .chat.chat-surface-v2 .chat-composer-dock > .ld,
+  .chat.chat-surface-v2 .chat-usage-strip--foot {
+    display: none;
+  }
+}
+
+/* 触屏没有 hover：工具条常驻并回到文档流，避免浮层压住正文。 */
+@media (hover: none) {
+  .chat.chat-surface-v2 .msg-ai-actions,
+  .chat.chat-surface-v2 .msg-user-actions {
+    position: static;
+    justify-content: flex-start;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+
+  .chat.chat-surface-v2 .msg-ai-footer {
+    flex-wrap: wrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat.chat-surface-v2 .chat-turn-row:last-child .msg-ai,
+  .chat.chat-surface-v2 .chat-turn-row:last-child .msg-user {
+    animation: none;
+  }
+
+  .chat.chat-surface-v2 .msg-ai-actions,
+  .chat.chat-surface-v2 .msg-user-actions,
+  .chat.chat-surface-v2 .tool-row,
+  .chat.chat-surface-v2 .assistant-activity__live-head {
+    transition: none;
+  }
+}

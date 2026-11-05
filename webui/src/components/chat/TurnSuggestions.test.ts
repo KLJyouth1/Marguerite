@@ -61,7 +61,7 @@ describe('TurnSuggestions', () => {
 
     const labels = [...el.querySelectorAll<HTMLButtonElement>('.turn-suggestions__chip')]
       .map(button => button.textContent?.trim())
-    expect(labels).toEqual(['查看 diff', '运行测试', '撤销本次改动'])
+    expect(labels).toEqual(['查看差异', '运行测试', '撤销本次改动'])
     app.unmount()
   })
 })

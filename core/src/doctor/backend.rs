@@ -80,7 +80,13 @@ fn probe_docker() -> Option<String> {
     let version = text
         .lines()
         .find(|l| l.trim().starts_with("Server Version:"))
-        .map(|l| l.split(':').nth(1).map(str::trim).unwrap_or_default().to_string())
+        .map(|l| {
+            l.split(':')
+                .nth(1)
+                .map(str::trim)
+                .unwrap_or_default()
+                .to_string()
+        })
         .unwrap_or_else(|| "available".to_string());
     if version.is_empty() {
         Some("available".to_string())

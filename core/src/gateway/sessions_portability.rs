@@ -45,7 +45,6 @@ fn has_column(conn: &Connection, table: &str, column: &str) -> bool {
     names.iter().any(|n| n == column)
 }
 
-
 fn err(msg: impl Into<String>, code: &str) -> Value {
     json!({ "ok": false, "error": msg.into(), "code": code })
 }
@@ -130,7 +129,9 @@ fn markdown_for(s: &SessionRow, msgs: &[MsgRow]) -> String {
     out.push_str(&format!("# {}\n\n", s.summary.trim()));
     out.push_str(&format!(
         "> 会话 `{}` · {} 条消息 · 更新于 {}\n\n",
-        s.session_id, msgs.len(), s.updated_at
+        s.session_id,
+        msgs.len(),
+        s.updated_at
     ));
     for m in msgs {
         let who = match m.role.as_str() {
@@ -377,7 +378,10 @@ pub fn import(params: &Value) -> Value {
         Some(v @ Value::Object(_)) => v.clone(),
         _ => return err("缺少 payload（导出 JSON 对象或字符串）", "INVALID_REQUEST"),
     };
-    let version = payload.get("schemaVersion").and_then(Value::as_u64).unwrap_or(0);
+    let version = payload
+        .get("schemaVersion")
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
     if version == 0 || version > SCHEMA_VERSION as u64 {
         return err(
             format!("不支持的导出版本 {version}（当前支持 ≤ {SCHEMA_VERSION}）"),
@@ -543,7 +547,10 @@ mod tests {
     #[test]
     fn import_rejects_bad_payload_shapes() {
         assert_eq!(import(&json!({}))["code"], "INVALID_REQUEST");
-        assert_eq!(import(&json!({ "payload": "{not json" }))["code"], "INVALID_PAYLOAD");
+        assert_eq!(
+            import(&json!({ "payload": "{not json" }))["code"],
+            "INVALID_PAYLOAD"
+        );
         assert_eq!(
             import(&json!({ "payload": { "schemaVersion": 99, "sessions": [] } }))["code"],
             "UNSUPPORTED_SCHEMA"
@@ -621,7 +628,10 @@ mod tests {
         };
         assert_eq!(row_projects(&s), vec!["D:/only".to_string()]);
         s.project_paths = Some(r#"["D:/a","D:/b"]"#.into());
-        assert_eq!(row_projects(&s), vec!["D:/a".to_string(), "D:/b".to_string()]);
+        assert_eq!(
+            row_projects(&s),
+            vec!["D:/a".to_string(), "D:/b".to_string()]
+        );
         s.project_paths = Some("not-json".into());
         assert_eq!(row_projects(&s), vec!["D:/only".to_string()]);
     }

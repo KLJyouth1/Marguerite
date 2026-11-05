@@ -43,32 +43,6 @@ pub fn mcp_servers_list() -> Value {
     }
 }
 
-/// `mcp.list`：Rust 离线回退——MCP 服务器目录（含工具计数占位）。
-///
-/// 此前该方法仅由 Python 侧车提供，侧车离线时返回 NOT_IMPLEMENTED，
-/// 前端 MCP 面板空白。现在回退 Rust 实现：数据源与 `mcp.servers.list`
-/// 同一 config.yaml；`tools` 字段如实置空（真实工具目录需 probe，
-/// 由 `mcp.servers.probe` 异步提供，不做假数据）。
-pub fn mcp_list() -> Value {
-    let mut servers = match mcp_servers_list() {
-        v if v["ok"].as_bool().unwrap_or(false) => v["servers"].clone(),
-        _ => json!([]),
-    };
-    if let Some(arr) = servers.as_array_mut() {
-        for s in arr.iter_mut() {
-            s["status"] = json!("configured");
-            s["tools"] = json!([]);
-            s["toolCount"] = json!(0);
-        }
-    }
-    json!({
-        "ok": true,
-        "source": "rust",
-        "servers": servers,
-        "note": "工具目录需经 mcp.servers.probe 探测获取",
-    })
-}
-
 /// 读取可选字符串参数：键缺省时返回 `None`（用于区分「不修改」与「清空」）。
 fn optional_str<'a>(params: &'a Value, camel: &str, snake: &str) -> Option<&'a str> {
     params
@@ -297,9 +271,9 @@ pub async fn mcp_servers_probe(params: &Value) -> Result<Value, RpcError> {
         .ok_or_else(|| {
             RpcError::new("MCP_SERVER_NOT_FOUND", format!("MCP 服务器不存在: {name}"))
         })?;
-    let tools = connect_and_list_tools(srv).await.map_err(|e| {
-        RpcError::new("MCP_PROBE_FAILED", format!("探测 {name} 失败：{e}"))
-    })?;
+    let tools = connect_and_list_tools(srv)
+        .await
+        .map_err(|e| RpcError::new("MCP_PROBE_FAILED", format!("探测 {name} 失败：{e}")))?;
     Ok(json!({
         "ok": true,
         "server": name,
@@ -335,9 +309,7 @@ pub fn aggregate_tool_list(results: &[ServerToolProbe], age_ms: u64, cached: boo
             continue;
         }
         for t in &r.tools {
-            by_name
-                .entry(t.clone())
-                .or_insert_with(|| r.server.clone());
+            by_name.entry(t.clone()).or_insert_with(|| r.server.clone());
         }
     }
     let tools: Vec<Value> = by_name
@@ -438,10 +410,9 @@ pub async fn mcp_tools_list(cached_only: bool) -> Result<Value, RpcError> {
     let cached = {
         let g = tools_cache().lock().unwrap_or_else(|e| e.into_inner());
         g.get_at(now, ttl).map(|v| {
-            let age = g
-                .at
-                .map(|at| now.duration_since(at).as_millis() as u64)
-                .unwrap_or(0);
+            let age =
+                g.at.map(|at| now.duration_since(at).as_millis() as u64)
+                    .unwrap_or(0);
             (v, age)
         })
     };
@@ -611,7 +582,10 @@ mod tool_list_tests {
     fn cache_honours_ttl_and_reports_age() {
         let mut c = ToolsCache::default();
         let t0 = Instant::now();
-        assert!(c.get_at(t0, Duration::from_secs(60)).is_none(), "未探测过应无缓存");
+        assert!(
+            c.get_at(t0, Duration::from_secs(60)).is_none(),
+            "未探测过应无缓存"
+        );
 
         c.put_at(t0, json!({ "total": 2 }));
         assert_eq!(c.get_at(t0, Duration::from_secs(60)).unwrap()["total"], 2);
@@ -661,10 +635,11 @@ mod tool_list_tests {
 
     #[test]
     fn stale_view_returns_stale_cache_marked_stale() {
-        let v = stale_view(Some(json!({ "total": 3, "tools": [{ "name": "x", "server": "s" }] })));
+        let v = stale_view(Some(
+            json!({ "total": 3, "tools": [{ "name": "x", "server": "s" }] }),
+        ));
         assert_eq!(v["total"], 3, "陈旧缓存仍然有用，不该丢弃");
         assert_eq!(v["stale"], true, "须如实标注是陈旧数据");
         assert!(v["ageMs"].is_null(), "陈旧数据不得报一个假的年龄");
     }
 }
-

@@ -127,7 +127,7 @@ const version = __APP_VERSION__
 
 /* Small windows: the shell already gives up to the mobile tab bar; a 24px
    footer would push the composer below the fold. */
-@media (max-width: 900px), (max-height: 600px) {
+@media (max-width: 1100px), (max-height: 600px) {
   .app-status-bar {
     display: none;
   }

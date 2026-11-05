@@ -845,14 +845,25 @@ pub(crate) async fn try_failover_chain<'cand, T>(
     // 记录每级失败：模型名 + 已归类错误的安全文案 + 归类（用于「全候选同类失败」判定）。
     let mut attempts: Vec<(String, String, Option<ProviderErrorClass>)> =
         Vec::with_capacity(candidates.len());
+    // 同时保留**原始归类对象**：全部候选同类失败时，把 model/provider/http_status/
+    // provider_code/request_id/occurred_at 原样带到最终错误里，而不是只剩一个 class。
+    let mut classified: Vec<Option<crate::model::error_taxonomy::ProviderError>> =
+        Vec::with_capacity(candidates.len());
     for c in candidates {
         match runner(c).await {
             Ok(response) => return Ok(response),
             Err(e) => {
-                let class = crate::model::error_taxonomy::provider_error_of(&e).map(|p| p.class());
+                let provider = crate::model::error_taxonomy::provider_error_of(&e).cloned();
+                let class = provider.as_ref().map(|p| p.class());
                 // `e.to_string()`：对 ProviderError 只含 `code: safe_message`（**不含**上游正文），
                 // 故即便走下方通用兜底分支也不会把 provider 原始正文回显给用户。
-                attempt_errors_capture(&mut attempts, c.config.model.clone(), e.to_string(), class);
+                // detail 里额外带 request_id（仅日志/诊断），多候选失败时可按 id 逐条对账。
+                let err_text = match &provider {
+                    Some(p) => format!("{e} [request_id={}]", p.request_id()),
+                    None => e.to_string(),
+                };
+                attempt_errors_capture(&mut attempts, c.config.model.clone(), err_text, class);
+                classified.push(provider);
             }
         }
     }
@@ -865,14 +876,37 @@ pub(crate) async fn try_failover_chain<'cand, T>(
     // P0-1：若**全部候选**因同一类别失败（如全部 401/403 鉴权失败、全部 429 限流），
     // 返回该稳定错误码，而非把它降级成一坨泛化文案——前端据此给出可操作的本地化引导。
     if let Some(class) = common_failure_class(&attempts) {
+        let original = classified.iter().flatten().find(|p| p.class() == class);
         tracing::warn!(
-            class = class.code(),
+            code = class.code(),
+            error_class = class.semantic_class(),
+            request_id = original.map(|p| p.request_id()).unwrap_or("-"),
             candidates = attempts.len(),
             detail = %detail,
             "all failover candidates failed with the same class"
         );
+        let err = match original {
+            Some(p) => p.clone().with_detail(detail),
+            None => crate::model::error_taxonomy::ProviderError::new(class, detail),
+        };
+        return Err(anyhow::Error::new(err));
+    }
+
+    // 候选间归类不一致（例如主候选 401、备用候选 503）：**不**挑一个类别冒充全局
+    // 原因（那会让用户去修一把没问题的 key），但也**不**丢成裸 `anyhow`。返回独立的
+    // `FailoverError`：`code_of` 仍为 None（既有契约不变），网关据此发
+    // `FAILOVER_MIXED` + attempts 结构化上下文。
+    let classified_attempts: Vec<crate::model::error_taxonomy::ProviderError> =
+        classified.into_iter().flatten().collect();
+    if !classified_attempts.is_empty() {
+        tracing::warn!(
+            attempts = classified_attempts.len(),
+            candidates = attempts.len(),
+            detail = %detail,
+            "failover candidates failed with mixed classes; reporting FAILOVER_MIXED with per-candidate context"
+        );
         return Err(anyhow::Error::new(
-            crate::model::error_taxonomy::ProviderError::new(class, detail),
+            crate::model::error_taxonomy::MixedFailoverError::new(classified_attempts, detail),
         ));
     }
 

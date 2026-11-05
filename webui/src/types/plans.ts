@@ -34,6 +34,14 @@ export interface PlanRevisionSnapshot {
   rationale?: string
   /** D-05/T08：复用候选（仅在同需求指纹命中上次成功计划时出现）。 */
   reuseCandidate?: PlanReuseCandidate
+  /** 计划归属会话（旧数据迁移后为 `legacy`） */
+  sessionId?: string
+  /** 是否由旧计划库迁移而来（会话归属未知） */
+  legacySession?: boolean
+  /** 是否已被后续修订取代（回滚时当前修订会标 true，历史不删除） */
+  superseded?: boolean
+  /** 取代它的修订 id */
+  supersededBy?: string
   current: boolean
   createdAt?: number
 }
@@ -53,19 +61,32 @@ export type PlanRunStatus =
   | 'completed'
   | 'cancelled'
   | 'superseded'
+  /** 至少一步完成、同时存在失败/被阻塞下游（半成品可交付） */
+  | 'partial'
+  /** 没有任何步骤完成 */
+  | 'failed'
 
 export type PlanRunStepStatus =
   | 'pending'
   | 'in_progress'
   | 'completed'
+  /** core `fail_step` 写入的真实失败态（下游闭包另标 `blocked`） */
+  | 'failed'
   | 'blocked'
   | 'skipped'
 
+/** 计划运行步骤快照（`carriedOver` = 该步在重规划后被保留完成状态，不会重复执行） */
 export interface PlanRunStepSnapshot {
   stepId: string
   title: string
   status: PlanRunStepStatus
   reason?: string
+  /** 重规划后从旧计划结算过来的已完成步骤 */
+  carriedOver?: boolean
+  /** 该步的结论（重规划保留时一并带过来） */
+  result?: string
+  /** 前置步骤 id（失败隔离据此判定下游阻塞） */
+  deps?: string[]
 }
 
 /** v3.3：步骤开始进度事件（Rust runner `step_progress`，Progress 主题） */
@@ -161,6 +182,23 @@ export interface PlanReplanInfo {
   skippedStepIds?: string[]
   /** 前瞻命中步（`advance` 时即跳步目标） */
   bestMatch?: PlanReplanLookaheadHit
+  /** 自动重规划保留的旧修订 id（`plans.rollback` 的回滚目标） */
+  rollbackRevisionId?: string
+  /** 重规划触发原因码（artifact_missing / repeated_step_failure / budget_near_limit） */
+  reasonCode?: string
+  /** 触发原因的人话说明 */
+  reasonDetail?: string
+}
+
+/** 回滚记录（`plans.rollback` 成功后写入 run.rollback） */
+export interface PlanRollbackInfo {
+  runId: string
+  fromRevisionId: string
+  toRevisionId: string
+  reason: string
+  stepsChanged?: number
+  carriedOverSteps?: number
+  createdAt?: number
 }
 
 /** 运行代价模型（core `estimate_cost`：实测样本；无样本时 avg/eta 为 null） */
@@ -176,6 +214,10 @@ export interface PlanRunCost {
 export interface PlanRunSnapshot {
   runId: string
   planRevisionId: string
+  /** 本条运行归属会话（旧数据迁移后为 `legacy`） */
+  sessionId?: string
+  /** 是否由旧计划库迁移而来（会话归属未知） */
+  legacySession?: boolean
   status: PlanRunStatus
   currentStepId?: string
   stateRevision?: number
@@ -196,6 +238,10 @@ export interface PlanRunSnapshot {
   parallelBatch?: PlanParallelBatch
   /** 最近重规划 diff（B4） */
   replan?: PlanReplanInfo
+  /** 最近一次回滚记录（回滚后 replan 清空，事实保留在这里） */
+  rollback?: PlanRollbackInfo
+  /** 已自动重规划次数（封顶后不再生成新修订） */
+  replanCount?: number
   /** 剩余代价模型（实测样本；事件流缺位时前端据此兜底显示 ETA） */
   cost?: PlanRunCost
 }

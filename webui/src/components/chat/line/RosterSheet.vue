@@ -152,7 +152,7 @@ function clearCast(): void {
   gap: var(--sp-3);
   overflow-y: auto;
   width: 100%;
-  font-size: 12.5px;
+  font-size: var(--fs-xs);
   color: var(--text);
 }
 
@@ -163,7 +163,7 @@ function clearCast(): void {
 }
 
 .cast__kind {
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 
@@ -208,19 +208,19 @@ function clearCast(): void {
 
 .cast__id {
   grid-area: id;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 
 .cast__roles {
   grid-area: roles;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 
 .cast__flag {
   grid-area: id;
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   color: var(--warn);
 }
 
@@ -229,7 +229,7 @@ function clearCast(): void {
   padding: 8px 10px;
   border: 1px dashed var(--hairline);
   border-radius: var(--radius-sm);
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 
@@ -246,7 +246,7 @@ function clearCast(): void {
   background: transparent;
   color: var(--text);
   cursor: pointer;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   padding: 5px 12px;
 }
 

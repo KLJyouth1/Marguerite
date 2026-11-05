@@ -71,6 +71,49 @@ describe('ChatContextMeter', () => {
       ?.classList.contains('ctx-meter--compact')).toBe(true)
   })
 
+  it('ceils a non-zero share to 0.1% and never rounds it down to 0%', async () => {
+    const el = mount({
+      contextTokens: 65,
+      contextWindowTokens: 55_000,
+      tier: 'normal',
+    })
+    await nextTick()
+    const meter = el.querySelector('[data-testid="context-meter"]')
+    // 65 / 55k = 0.118% → 向上取整到 0.1% 粒度 = 0.2%，绝不能是 0%。
+    expect(meter?.textContent).toContain('0.2%')
+    expect(meter?.textContent).not.toContain('(0%)')
+  })
+
+  it('ceils a fractional share upward (0.04% → 0.1%, 12.34% → 12.4%)', async () => {
+    const tiny = mount({
+      contextTokens: 22,
+      contextWindowTokens: 55_000,
+      tier: 'normal',
+    })
+    await nextTick()
+    expect(tiny.querySelector('[data-testid="context-meter"]')?.textContent).toContain('<0.1%')
+
+    const el = mount({
+      contextTokens: 12_340,
+      contextWindowTokens: 100_000,
+      tier: 'normal',
+    })
+    await nextTick()
+    expect(el.querySelector('[data-testid="context-meter"]')?.textContent).toContain('12.4%')
+  })
+
+  it('labels the numerator and denominator explicitly', async () => {
+    const el = mount({
+      contextTokens: 10_000,
+      contextWindowTokens: 100_000,
+      tier: 'normal',
+    })
+    await nextTick()
+    const text = el.querySelector('[data-testid="context-meter"]')?.textContent ?? ''
+    expect(text).toContain(i18n.global.t('chat.contextMeter.usedLabel'))
+    expect(text).toContain(i18n.global.t('chat.contextMeter.windowLabel'))
+  })
+
   it('labels an approximate window instead of presenting it as the real one', async () => {
     const el = mount({
       contextTokens: 500,

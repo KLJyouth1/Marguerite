@@ -191,7 +191,7 @@ function onSelfLearningChange(on: boolean) { void ml.setSelfLearning(on) }
   background: var(--bg-surface);
   border-bottom: 1px solid var(--border);
   color: var(--text-dim);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   letter-spacing: 0.1em;
   padding: 8px 14px 6px;
@@ -211,7 +211,7 @@ function onSelfLearningChange(on: boolean) { void ml.setSelfLearning(on) }
   border: 1px solid var(--border);
   border-radius: var(--radius-full);
   color: var(--text-dim);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 500;
   letter-spacing: 0.02em;
   margin-left: var(--sp-1);
@@ -279,7 +279,7 @@ function onSelfLearningChange(on: boolean) { void ml.setSelfLearning(on) }
 .ml-status__side,
 .ml-status__aside {
   color: var(--text-dim);
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
 }
 
 .ml-dot {
@@ -340,7 +340,7 @@ function onSelfLearningChange(on: boolean) { void ml.setSelfLearning(on) }
   border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
   border-radius: var(--radius-full);
   color: var(--accent);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   letter-spacing: 0.03em;
   margin-left: var(--sp-1);

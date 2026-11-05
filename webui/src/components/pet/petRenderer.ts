@@ -46,6 +46,10 @@ export interface CreatePetRendererOptions {
   prefer3d?: boolean
   /** 三维初始视角，缺省 `front`（桌面桌宠不该一上来就侧着） */
   view?: Pet3DView
+  /** 首帧真正绘制完成时回调（宿主据此才显示画布，避免未就绪的不透明色块） */
+  onFirstFrame?: () => void
+  /** WebGL 上下文丢失时回调（宿主据此回退 2.5D 矢量） */
+  onContextLost?: (reason: string) => void
 }
 
 export interface PetRendererResult {
@@ -61,12 +65,15 @@ export async function createPetRenderer(
   const svg = (): PetSvg => {
     // 容器里可能残留失败的三维 canvas：清掉再挂 SVG，避免两层叠在一起
     opts.container.replaceChildren()
-    return new PetSvg({
+    const renderer = new PetSvg({
       container: opts.container,
       accent: opts.accent,
       spec: opts.spec,
       quality: opts.quality,
     })
+    // 矢量渲染在构造完成时已可绘制，直接通知宿主露出。
+    opts.onFirstFrame?.()
+    return renderer
   }
 
   if (opts.prefer3d !== false && isWebGLAvailable()) {
@@ -77,6 +84,8 @@ export async function createPetRenderer(
         accent: opts.accent,
         spec: opts.spec,
         quality: opts.quality,
+        onFirstFrame: opts.onFirstFrame,
+        onContextLost: opts.onContextLost,
       })
       scene.setView(opts.view ?? 'front')
       return { renderer: scene, kind: '3d' }
@@ -88,5 +97,5 @@ export async function createPetRenderer(
       }
     }
   }
-  return { renderer: svg(), kind: 'svg' }
+  return { renderer: svg(), kind: 'svg', fallbackReason: 'webgl-unavailable' }
 }

@@ -78,12 +78,18 @@ fn registry() -> &'static Mutex<HashMap<String, SessionClarify>> {
 /// 取注册表锁：中毒时取内值继续 —— 澄清队列是纯内存状态，宁可带着未完成的
 /// 队列继续服务，也不能让一次 panic 把整条 RPC 面变成永久 panic。
 fn lock_registry() -> std::sync::MutexGuard<'static, HashMap<String, SessionClarify>> {
-    registry().lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    registry()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 /// `chat.clarify` / `chat.clarify_submit` 的模块入口（由 `methods::dispatch` 在
 /// 大 match 之后、侧车代理之前拦截分派 —— 见 methods.rs 注册点注释）。
-pub(crate) async fn dispatch(ctx: &GatewayContext, method: &str, params: &Value) -> Result<Value, RpcError> {
+pub(crate) async fn dispatch(
+    ctx: &GatewayContext,
+    method: &str,
+    params: &Value,
+) -> Result<Value, RpcError> {
     match method {
         "chat.clarify" => clarify_open(ctx, params).await,
         "chat.clarify_submit" => clarify_submit(ctx, params).await,
@@ -99,7 +105,8 @@ pub(crate) async fn dispatch(ctx: &GatewayContext, method: &str, params: &Value)
 ///   否则如实报 `CLARIFY_NO_QUESTIONNAIRE`（不伪造一张空问卷冒充成功）。
 async fn clarify_open(ctx: &GatewayContext, params: &Value) -> Result<Value, RpcError> {
     let key = crate::gateway::methods::session_key_param(params)?;
-    let team_id = crate::gateway::_helpers::param_str_keys(params, &["teamId", "team_id", "team"], "");
+    let team_id =
+        crate::gateway::_helpers::param_str_keys(params, &["teamId", "team_id", "team"], "");
     let local = {
         let mut reg = lock_registry();
         // 用 contains_key 判存在，而不是 `if let Some(entry)=reg.get_mut(..) … else reg.insert(..)`
@@ -153,7 +160,15 @@ fn publish_stage_and_summary(
     rid: &str,
     batch: Vec<Question>,
 ) -> Result<Value, RpcError> {
-    emit_paused(ctx, key, &entry.run_id, rid, entry.stage, entry.intro, &batch);
+    emit_paused(
+        ctx,
+        key,
+        &entry.run_id,
+        rid,
+        entry.stage,
+        entry.intro,
+        &batch,
+    );
     Ok(json!({
         "ok": true,
         "session_key": key,
@@ -217,13 +232,21 @@ fn submit_locked(
         }
     }
     let Some(fields) = params.get("fields").and_then(Value::as_object) else {
-        return Some(Err(RpcError::new("INVALID_REQUEST", "fields 必须是 {name: value} 对象")));
+        return Some(Err(RpcError::new(
+            "INVALID_REQUEST",
+            "fields 必须是 {name: value} 对象",
+        )));
     };
     let mut recorded = Vec::new();
     let mut ignored: Vec<String> = Vec::new();
     for (name, value) in fields {
         // 只回填当前仍挂起的问题；未知 id / 已回答 / 空白值都进 ignored，不静默吞
-        let pending = entry.queue.pending().iter().find(|q| q.id == *name).cloned();
+        let pending = entry
+            .queue
+            .pending()
+            .iter()
+            .find(|q| q.id == *name)
+            .cloned();
         match pending {
             Some(q) => match classify_answer(&q, value) {
                 Some(ans) => {
@@ -274,7 +297,15 @@ fn submit_locked(
     entry.stage += 1;
     let next_rid = entry.request_id();
     let next_fields: Vec<String> = next.iter().map(|q| q.id.clone()).collect();
-    emit_paused(ctx, key, &run_id, &next_rid, entry.stage, entry.intro, &next);
+    emit_paused(
+        ctx,
+        key,
+        &run_id,
+        &next_rid,
+        entry.stage,
+        entry.intro,
+        &next,
+    );
     Some(Ok(json!({
         "ok": true,
         "session_key": key,
@@ -320,9 +351,14 @@ fn value_strings(value: &Value) -> Vec<String> {
     };
     let raw: Vec<String> = match value {
         Value::Array(items) => items.iter().filter_map(one).collect(),
-        other => one(other).map(|s| vec![s]).unwrap_or_else(|| vec![other.to_string()]),
+        other => one(other)
+            .map(|s| vec![s])
+            .unwrap_or_else(|| vec![other.to_string()]),
     };
-    raw.into_iter().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect()
+    raw.into_iter()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect()
 }
 
 /// 回执里如实回显分类结果（与 classify_answer 同一口径；调用方据此核对，
@@ -348,7 +384,11 @@ fn field_json(q: &Question) -> Value {
     obj.insert("prompt".into(), json!(q.question));
     obj.insert(
         "type".into(),
-        json!(if q.options.is_empty() { "string" } else { "choice" }),
+        json!(if q.options.is_empty() {
+            "string"
+        } else {
+            "choice"
+        }),
     );
     obj.insert("required".into(), json!(true));
     if !q.options.is_empty() {
@@ -365,7 +405,11 @@ fn field_json(q: &Question) -> Value {
         );
         obj.insert(
             "choices".into(),
-            json!(q.options.iter().map(|o| o.label.clone()).collect::<Vec<_>>()),
+            json!(q
+                .options
+                .iter()
+                .map(|o| o.label.clone())
+                .collect::<Vec<_>>()),
         );
     }
     if q.allow_other {
@@ -384,7 +428,15 @@ fn field_json(q: &Question) -> Value {
 ///
 /// `session_key` 与 `key` 都要写 —— 前端的会话过滤读
 /// `payload.key || payload.session_key || payload.sessionKey`（streamEvents.ts）。
-fn emit_paused(ctx: &GatewayContext, key: &str, run_id: &str, request_id: &str, stage: u32, intro: &str, fields: &[Question]) {
+fn emit_paused(
+    ctx: &GatewayContext,
+    key: &str,
+    run_id: &str,
+    request_id: &str,
+    stage: u32,
+    intro: &str,
+    fields: &[Question],
+) {
     let payload = json!({
         "session_key": key,
         "key": key,
@@ -428,11 +480,14 @@ fn publish_tool_result(bus: &Arc<EventBus>, key: &str, payload: Value) {
 /// 把请求原样转发给侧车；`None` = 侧车不可用（离线/超时），调用方据此给明确错误。
 async fn forward_to_sidecar(method: &str, params: &Value) -> Option<Result<Value, RpcError>> {
     let client = server::py_client()?;
-    let res = tokio::time::timeout(SIDECAR_FORWARD_TIMEOUT, client.call(method, params.clone())).await;
+    let res =
+        tokio::time::timeout(SIDECAR_FORWARD_TIMEOUT, client.call(method, params.clone())).await;
     Some(match res {
         Ok(inner) => inner,
-        Err(_) => Err(RpcError::internal(&format!("Python 侧车响应超时（{method}）"))
-            .with_retryable(true, Some(800))),
+        Err(_) => Err(
+            RpcError::internal(&format!("Python 侧车响应超时（{method}）"))
+                .with_retryable(true, Some(800)),
+        ),
     })
 }
 
@@ -447,6 +502,15 @@ mod clarify_chain_tests {
     use crate::gateway::methods;
     use crate::persistence::config::Config;
     use std::time::Instant;
+
+    /// 测试走真实网关分派（含 methods.rs 的拦截注册点），与生产调用同一条路径。
+    async fn dispatch(
+        ctx: &GatewayContext,
+        method: &str,
+        params: Value,
+    ) -> Result<Value, RpcError> {
+        methods::dispatch(ctx, method, params).await
+    }
 
     fn test_ctx() -> (GatewayContext, Arc<EventBus>) {
         let bus = Arc::new(EventBus::default());
@@ -479,9 +543,13 @@ mod clarify_chain_tests {
         let (ctx, bus) = test_ctx();
         let key = unique_key("open");
         let since = Instant::now();
-        let res = methods::dispatch(&ctx, "chat.clarify", json!({ "sessionKey": key, "teamId": "deck_craft" }))
-            .await
-            .expect("chat.clarify 必须已被 Rust 网关服务（纯 Rust 模式）");
+        let res = dispatch(
+            &ctx,
+            "chat.clarify",
+            json!({ "sessionKey": key, "teamId": "deck_craft" }),
+        )
+        .await
+        .expect("chat.clarify 必须已被 Rust 网关服务（纯 Rust 模式）");
         assert_eq!(res["ok"], true);
         assert_eq!(res["fields"][0], "deck_form", "第一阶段只出分支 gate");
         assert_eq!(res["pending_count"], 5);
@@ -489,19 +557,31 @@ mod clarify_chain_tests {
         assert!(rid.ends_with("-s1"), "阶段 request_id 必须可派生: {rid}");
 
         let events = clarify_results(&bus, since);
-        let paused = events.iter().find(|r| r["paused"] == json!(true)).expect("应发布挂起载荷");
+        let paused = events
+            .iter()
+            .find(|r| r["paused"] == json!(true))
+            .expect("应发布挂起载荷");
         assert_eq!(paused["kind"], "user_input");
         assert_eq!(paused["request_id"], rid);
         let schema = &paused["clarify_schema"];
         let fields = schema["fields"].as_array().unwrap();
         assert_eq!(fields[0]["name"], "deck_form");
         assert_eq!(fields[0]["type"], "choice");
-        assert_eq!(fields[0]["allow_other"], true, "C 分支（其他自填）入口必须在字段上");
+        assert_eq!(
+            fields[0]["allow_other"], true,
+            "C 分支（其他自填）入口必须在字段上"
+        );
         assert_eq!(fields[0]["options"].as_array().unwrap().len(), 2);
-        assert!(schema.get("presentation").is_none(), "不得携带 plan_questionnaire_v1（会拖进计划向导语义）");
+        assert!(
+            schema.get("presentation").is_none(),
+            "不得携带 plan_questionnaire_v1（会拖进计划向导语义）"
+        );
         // 会话过滤键：前端读 payload.key / session_key
         let envelopes = bus.history(since);
-        let ev = envelopes.iter().find(|e| e.r#type == EventType::ToolResult).unwrap();
+        let ev = envelopes
+            .iter()
+            .find(|e| e.r#type == EventType::ToolResult)
+            .unwrap();
         assert_eq!(ev.payload["session_key"], key);
         assert_eq!(ev.payload["key"], key);
         assert_eq!(ev.session, key);
@@ -512,12 +592,16 @@ mod clarify_chain_tests {
         let (ctx, bus) = test_ctx();
         let key = unique_key("branch-a");
         let since = Instant::now();
-        let opened = methods::dispatch(&ctx, "chat.clarify", json!({ "sessionKey": key, "teamId": "deck_craft" }))
-            .await
-            .unwrap();
+        let opened = dispatch(
+            &ctx,
+            "chat.clarify",
+            json!({ "sessionKey": key, "teamId": "deck_craft" }),
+        )
+        .await
+        .unwrap();
         let rid1 = opened["request_id"].as_str().unwrap().to_string();
 
-        let after_form = methods::dispatch(
+        let after_form = dispatch(
             &ctx,
             "chat.clarify_submit",
             json!({
@@ -535,12 +619,21 @@ mod clarify_chain_tests {
             .iter()
             .map(|v| v.as_str().unwrap())
             .collect();
-        assert!(next_fields.contains(&"deck_software"), "A 分支必须追问软件: {next_fields:?}");
-        assert!(next_fields.contains(&"deck_membership"), "A 分支必须追问会员可用性: {next_fields:?}");
+        assert!(
+            next_fields.contains(&"deck_software"),
+            "A 分支必须追问软件: {next_fields:?}"
+        );
+        assert!(
+            next_fields.contains(&"deck_membership"),
+            "A 分支必须追问会员可用性: {next_fields:?}"
+        );
         let rid2 = after_form["next_request_id"].as_str().unwrap().to_string();
-        assert_ne!(rid2, rid1, "阶段推进必须换新 request_id（前端靠它重置卡片）");
+        assert_ne!(
+            rid2, rid1,
+            "阶段推进必须换新 request_id（前端靠它重置卡片）"
+        );
 
-        let done = methods::dispatch(
+        let done = dispatch(
             &ctx,
             "chat.clarify_submit",
             json!({
@@ -565,16 +658,29 @@ mod clarify_chain_tests {
             .find(|r| r["id"] == "deck_membership")
             .unwrap();
         assert_eq!(membership["selected"].as_array().unwrap()[0], "无法确定");
-        let image = recorded.iter().find(|r| r["id"] == "deck_image_source").unwrap();
+        let image = recorded
+            .iter()
+            .find(|r| r["id"] == "deck_image_source")
+            .unwrap();
         assert!(image["selected"].as_array().unwrap().is_empty());
         assert_eq!(image["custom"], "我自己供图，路径 D:\\pics");
 
         // 事件面：两次挂起 + 两次 answered 终态，顺序与阶段号一致
         let events = clarify_results(&bus, since);
-        let paused: Vec<&Value> = events.iter().filter(|r| r["paused"] == json!(true)).collect();
-        let answered: Vec<&Value> = events.iter().filter(|r| r["paused"] == json!(false)).collect();
+        let paused: Vec<&Value> = events
+            .iter()
+            .filter(|r| r["paused"] == json!(true))
+            .collect();
+        let answered: Vec<&Value> = events
+            .iter()
+            .filter(|r| r["paused"] == json!(false))
+            .collect();
         assert_eq!(paused.len(), 2, "阶段 1 + 阶段 2 各一条挂起载荷");
-        assert_eq!(answered.len(), 2, "两次提交各一条 answered 终态（前端据此折叠卡片）");
+        assert_eq!(
+            answered.len(),
+            2,
+            "两次提交各一条 answered 终态（前端据此折叠卡片）"
+        );
         assert_eq!(answered[0]["request_id"], rid1);
         assert_eq!(answered[1]["request_id"], rid2);
         assert_eq!(answered[0]["status"], "answered");
@@ -584,11 +690,15 @@ mod clarify_chain_tests {
     async fn script_branch_never_asks_computer_questions_and_still_completes() {
         let (ctx, _bus) = test_ctx();
         let key = unique_key("branch-b");
-        let opened = methods::dispatch(&ctx, "chat.clarify", json!({ "sessionKey": key, "teamId": "deck_craft" }))
-            .await
-            .unwrap();
+        let opened = dispatch(
+            &ctx,
+            "chat.clarify",
+            json!({ "sessionKey": key, "teamId": "deck_craft" }),
+        )
+        .await
+        .unwrap();
         let rid1 = opened["request_id"].as_str().unwrap().to_string();
-        let after = methods::dispatch(
+        let after = dispatch(
             &ctx,
             "chat.clarify_submit",
             json!({ "sessionKey": key, "request_id": rid1, "fields": { "deck_form": "脚本生成" } }),
@@ -601,11 +711,17 @@ mod clarify_chain_tests {
             .iter()
             .map(|v| v.as_str().unwrap())
             .collect();
-        assert!(!next_fields.contains(&"deck_software"), "B 分支不得追问软件");
-        assert!(!next_fields.contains(&"deck_membership"), "B 分支不得追问会员");
+        assert!(
+            !next_fields.contains(&"deck_software"),
+            "B 分支不得追问软件"
+        );
+        assert!(
+            !next_fields.contains(&"deck_membership"),
+            "B 分支不得追问会员"
+        );
         assert_eq!(next_fields, vec!["deck_outline", "deck_image_source"]);
         let rid2 = after["next_request_id"].as_str().unwrap().to_string();
-        let done = methods::dispatch(
+        let done = dispatch(
             &ctx,
             "chat.clarify_submit",
             json!({
@@ -625,11 +741,15 @@ mod clarify_chain_tests {
         // 但「gate 已答」的大纲/图源仍要确认。
         let (ctx, _bus) = test_ctx();
         let key = unique_key("branch-c");
-        let opened = methods::dispatch(&ctx, "chat.clarify", json!({ "sessionKey": key, "teamId": "deck_craft" }))
-            .await
-            .unwrap();
+        let opened = dispatch(
+            &ctx,
+            "chat.clarify",
+            json!({ "sessionKey": key, "teamId": "deck_craft" }),
+        )
+        .await
+        .unwrap();
         let rid1 = opened["request_id"].as_str().unwrap().to_string();
-        let after = methods::dispatch(
+        let after = dispatch(
             &ctx,
             "chat.clarify_submit",
             json!({
@@ -655,7 +775,7 @@ mod clarify_chain_tests {
         let key = unique_key("honest");
         let since = Instant::now();
         // 未开启的队列 + 侧车不在线 → 如实报错，不发任何假事件
-        let err = methods::dispatch(
+        let err = dispatch(
             &ctx,
             "chat.clarify_submit",
             json!({ "sessionKey": key, "fields": { "deck_form": "操控电脑" } }),
@@ -665,7 +785,7 @@ mod clarify_chain_tests {
         assert_eq!(err.code, "CLARIFY_REQUEST_NOT_FOUND");
         assert!(bus.history(since).is_empty(), "失败提交不得发布任何事件");
 
-        let err2 = methods::dispatch(
+        let err2 = dispatch(
             &ctx,
             "chat.clarify",
             json!({ "sessionKey": unique_key("nope"), "teamId": "no_such_team" }),
@@ -675,7 +795,7 @@ mod clarify_chain_tests {
         assert_eq!(err2.code, "CLARIFY_NO_QUESTIONNAIRE");
 
         // 缺 sessionKey → 响亮拒绝（复用 session_key_param 的口径）
-        let err3 = methods::dispatch(&ctx, "chat.clarify", json!({ "teamId": "deck_craft" }))
+        let err3 = dispatch(&ctx, "chat.clarify", json!({ "teamId": "deck_craft" }))
             .await
             .expect_err("空会话键必须拒绝");
         assert_eq!(err3.code, "INVALID_REQUEST");
@@ -685,11 +805,15 @@ mod clarify_chain_tests {
     async fn stale_request_id_after_advance_is_not_locally_accepted() {
         let (ctx, _bus) = test_ctx();
         let key = unique_key("stale");
-        let opened = methods::dispatch(&ctx, "chat.clarify", json!({ "sessionKey": key, "teamId": "deck_craft" }))
-            .await
-            .unwrap();
+        let opened = dispatch(
+            &ctx,
+            "chat.clarify",
+            json!({ "sessionKey": key, "teamId": "deck_craft" }),
+        )
+        .await
+        .unwrap();
         let rid1 = opened["request_id"].as_str().unwrap().to_string();
-        methods::dispatch(
+        dispatch(
             &ctx,
             "chat.clarify_submit",
             json!({ "sessionKey": key, "request_id": rid1, "fields": { "deck_form": "脚本生成" } }),
@@ -697,7 +821,7 @@ mod clarify_chain_tests {
         .await
         .unwrap();
         // 再拿旧 rid 提交 → 本地不再命中 → 侧车缺席 → NOT_FOUND（不能把重复提交记成新答案）
-        let err = methods::dispatch(
+        let err = dispatch(
             &ctx,
             "chat.clarify_submit",
             json!({ "sessionKey": key, "request_id": rid1, "fields": { "deck_form": "操控电脑" } }),

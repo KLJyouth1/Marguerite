@@ -24,9 +24,19 @@ function ruleBody(css: string, selector: string): string {
   return match ? match[1] : ''
 }
 
-function zIndex(css: string, selector: string): number {
-  const raw = ruleBody(css, selector).match(/z-index\s*:\s*(\d+)/)?.[1] ?? ''
+// z-index 现在统一引用 styles/layers.css 的 token；测试解析 token 的实际数值，
+// 既守住「显式层级」，也防止浮层绕过 token 写死数字。
+const layersCss = loadCss('../../styles/layers.css')
+
+function layerValue(name: string): number {
+  const raw = layersCss.match(new RegExp(`--layer-${name}\\s*:\\s*(\\d+)`))?.[1] ?? ''
   return raw ? Number(raw) : Number.NaN
+}
+
+function zIndex(css: string, selector: string): number {
+  const match = ruleBody(css, selector).match(/z-index\s*:\s*(?:var\(--layer-([a-z-]+)\)|(\d+))/)
+  if (!match) return Number.NaN
+  return match[2] ? Number(match[2]) : layerValue(match[1])
 }
 
 const petCss = loadCss('../pet/DesktopPet.vue')
@@ -44,9 +54,10 @@ describe('app overlay layering contract', () => {
     const overlayZ = zIndex(settingsCss, '.settings-overlay')
     expect(Number.isNaN(overlayZ), '.settings-overlay needs an explicit z-index').toBe(false)
     expect(overlayZ).toBeGreaterThan(petZ)
-    // Shared modal band (ConfirmModal 1110, view modals 1100+); anything below
-    // the view drawers would also fall under toasts and lose its modality.
-    expect(overlayZ).toBeGreaterThanOrEqual(1000)
+    // Shared modal band (ConfirmModal uses modal-top, view modals use modal);
+    // anything below the view drawers would also fall under toasts and lose
+    // its modality.
+    expect(overlayZ).toBeGreaterThanOrEqual(layerValue('modal'))
   })
 
   it('renders the log detail drawer above the desktop pet', () => {

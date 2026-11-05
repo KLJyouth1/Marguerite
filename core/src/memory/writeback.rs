@@ -195,7 +195,10 @@ fn build_key(source: &str, text: &str) -> String {
 /// 文本里是否出现显式「要求记住」的口径词（返回命中的那个词，供原因文案用）。
 fn explicit_cue(text: &str) -> Option<&'static str> {
     let lower = text.to_lowercase();
-    EXPLICIT_CUES.iter().copied().find(|cue| lower.contains(cue))
+    EXPLICIT_CUES
+        .iter()
+        .copied()
+        .find(|cue| lower.contains(cue))
 }
 
 /// 是否含**可复用**的具体标记：数字、路径分隔符、`::`、`=`、URL、反引号标识符。
@@ -485,7 +488,10 @@ mod tests {
         let dir = isolated_dir("drop");
         let path = store_path();
         let outcome = remember_fact("proj-a", "嗯", "tiered", 1_000);
-        assert_eq!(outcome.verdict, "drop", "两个字的闲聊属于噪声档: {outcome:?}");
+        assert_eq!(
+            outcome.verdict, "drop",
+            "两个字的闲聊属于噪声档: {outcome:?}"
+        );
         assert!(!outcome.written, "被挡下的条目不得声称写入");
         assert!(outcome.superseded.is_none());
         assert!(outcome.reason.contains("不落盘"), "{}", outcome.reason);
@@ -683,8 +689,18 @@ mod tests {
     #[test]
     fn forget_fact_keeps_other_records_intact() {
         let dir = isolated_dir("forget_keep");
-        remember_fact("app", "记住第一条：用 Rust 写核心", "test", 1_700_000_000_000);
-        remember_fact("app", "记住第二条：前端只用 Vue3 控制台", "test", 1_700_000_001_000);
+        remember_fact(
+            "app",
+            "记住第一条：用 Rust 写核心",
+            "test",
+            1_700_000_000_000,
+        );
+        remember_fact(
+            "app",
+            "记住第二条：前端只用 Vue3 控制台",
+            "test",
+            1_700_000_001_000,
+        );
         let all = active_records();
         assert!(all.len() >= 2, "前置：两条都应落盘，实际 {all:?}");
         let victim = all[0].id;
@@ -693,7 +709,9 @@ mod tests {
         assert_eq!(forget_fact(victim), Ok(true));
         let after = active_records();
         assert!(
-            after.iter().any(|r| r.id == survivor.id && r.text == survivor.text),
+            after
+                .iter()
+                .any(|r| r.id == survivor.id && r.text == survivor.text),
             "删除一条不得连带删掉其它记录"
         );
         assert!(after.iter().all(|r| r.id != victim));

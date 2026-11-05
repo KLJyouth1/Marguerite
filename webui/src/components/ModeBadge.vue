@@ -222,7 +222,7 @@ onUnmounted(() => {
   border: 1px solid var(--border);
   background: var(--bg-elevated);
   color: var(--text);
-  font-size: 12.5px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   cursor: pointer;
   transition: background var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard);
@@ -254,7 +254,7 @@ onUnmounted(() => {
   margin: 0 0 0 6px;
   max-width: 220px;
   color: var(--danger);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   line-height: 1.2;
 }
 .mode-badge__error-text {
@@ -287,8 +287,8 @@ onUnmounted(() => {
   border-bottom: 1px solid var(--border);
   margin-bottom: 4px;
 }
-.mode-menu__title { font-size: 12px; font-weight: 700; }
-.mode-menu__current { font-size: 11px; color: var(--text-dim); }
+.mode-menu__title { font-size: var(--fs-xs); font-weight: 700; }
+.mode-menu__current { font-size: var(--fs-2xs); color: var(--text-dim); }
 .mode-menu__grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -321,9 +321,9 @@ onUnmounted(() => {
   flex: none;
 }
 .mode-menu__item-main { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.mode-menu__item-label { font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.mode-menu__item-label { font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; }
 .mode-menu__item-hint {
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -340,7 +340,7 @@ onUnmounted(() => {
   background: transparent;
   color: var(--text-dim);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   cursor: pointer;
   margin-top: 4px;
 }

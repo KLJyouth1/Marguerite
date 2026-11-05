@@ -162,6 +162,37 @@
         }}</pre>
       </div>
     </section>
+
+    <!-- 桌面自动化（UIA）：9 条 desktop.* RPC 此前只有后端与测试，界面零入口。
+         这是「电脑操控」页的自然落点：列应用 / 启动 / 附着 / 窗口 / 控件树 /
+         动作 / 审计快照 / 急停 / 总开关。 -->
+    <section class="cu-desktop" data-testid="cu-desktop">
+      <h2 class="cu-panel__title">desktop.* (UIA)</h2>
+      <div class="cu-desktop__grid">
+        <input v-model="deskAppKind" class="cu-input" placeholder="app_kind (e.g. generic)" aria-label="desktop.launch" />
+        <input v-model="deskWindow" class="cu-input" placeholder="window (optional)" aria-label="desktop.attach" />
+        <input v-model="deskActionKind" class="cu-input" placeholder="action kind" aria-label="desktop.action" />
+        <input v-model="deskParams" class="cu-input" placeholder='params JSON (e.g. {"text":"hi"})' aria-label="desktop.action params" />
+        <input v-model="deskSession" class="cu-input" placeholder="session_key (snapshots)" aria-label="desktop.snapshots" />
+      </div>
+      <label class="cu-toggle">
+        <input v-model="deskApproved" type="checkbox" />
+        <span>approved=true (second confirmation)</span>
+      </label>
+      <div class="cu-desktop__actions">
+        <button class="btn btn--sm btn--ghost" :disabled="Boolean(deskBusy)" @click="desktopOp('desktop.list_apps')">desktop.list_apps</button>
+        <button class="btn btn--sm btn--ghost" :disabled="Boolean(deskBusy) || !deskAppKind.trim()" @click="desktopOp('desktop.launch')">desktop.launch</button>
+        <button class="btn btn--sm btn--ghost" :disabled="Boolean(deskBusy)" @click="desktopOp('desktop.attach')">desktop.attach</button>
+        <button class="btn btn--sm btn--ghost" :disabled="Boolean(deskBusy)" @click="desktopOp('desktop.windows')">desktop.windows</button>
+        <button class="btn btn--sm btn--ghost" :disabled="Boolean(deskBusy)" @click="desktopOp('desktop.a11y')">desktop.a11y</button>
+        <button class="btn btn--sm btn--ghost" :disabled="Boolean(deskBusy) || !deskActionKind.trim()" @click="desktopOp('desktop.action')">desktop.action</button>
+        <button class="btn btn--sm btn--ghost" :disabled="Boolean(deskBusy)" @click="desktopOp('desktop.snapshots')">desktop.snapshots</button>
+        <button class="btn btn--sm btn--ghost" :disabled="Boolean(deskBusy)" @click="desktopOp('desktop.stop')">desktop.stop</button>
+        <button class="btn btn--sm btn--ghost" :disabled="Boolean(deskBusy)" @click="desktopOp('desktop.automation.set', true)">automation.set · on</button>
+        <button class="btn btn--sm btn--ghost" :disabled="Boolean(deskBusy)" @click="desktopOp('desktop.automation.set', false)">automation.set · off</button>
+      </div>
+      <pre v-if="deskResult" class="cu-output">{{ deskResult }}</pre>
+    </section>
   </div>
 </template>
 
@@ -192,6 +223,46 @@ const { t } = useI18n()
 const rpc = useRpcStore()
 
 const actionGroupLabelId = 'cu-action-group-label'
+
+/* ── 桌面自动化（UIA）────────────────────────────────────────── */
+const deskAppKind = ref('')
+const deskWindow = ref('')
+const deskActionKind = ref('')
+const deskParams = ref('{}')
+const deskSession = ref('')
+const deskApproved = ref(false)
+const deskBusy = ref('')
+const deskResult = ref('')
+
+type DesktopOp =
+  | 'desktop.list_apps' | 'desktop.launch' | 'desktop.attach' | 'desktop.windows'
+  | 'desktop.a11y' | 'desktop.action' | 'desktop.snapshots' | 'desktop.stop'
+  | 'desktop.automation.set'
+
+async function desktopOp(method: DesktopOp, enabled?: boolean): Promise<void> {
+  if (deskBusy.value) return
+  deskBusy.value = method
+  deskResult.value = ''
+  try {
+    const params: Record<string, unknown> = {}
+    if (method === 'desktop.launch') params.app_kind = deskAppKind.value.trim()
+    if (method === 'desktop.attach' || method === 'desktop.a11y') {
+      if (deskWindow.value.trim()) params.window = deskWindow.value.trim()
+    }
+    if (method === 'desktop.action') {
+      params.kind = deskActionKind.value.trim()
+      if (deskWindow.value.trim()) params.window = deskWindow.value.trim()
+      try { params.params = JSON.parse(deskParams.value || '{}') } catch { params.params = {} }
+      params.approved = deskApproved.value
+    }
+    if (method === 'desktop.snapshots' && deskSession.value.trim()) params.session_key = deskSession.value.trim()
+    if (method === 'desktop.automation.set') params.enabled = enabled !== false
+    const data = await rpc.call<Record<string, unknown>>(method, params)
+    deskResult.value = `${method}: ${JSON.stringify(data).slice(0, 400)}`
+  } catch (e) {
+    deskResult.value = `${method} 失败：${e instanceof Error ? e.message : String(e)}`
+  } finally { deskBusy.value = '' }
+}
 
 /**
  * Action ids mirror the `computer_use.action` contract on the gateway; labels
@@ -332,7 +403,7 @@ async function execute() {
   grid-column: 1 / -1;
 }
 .cu-panel__title {
-  font-size: 13px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   margin: 0 0 12px;
   color: var(--text-dim);
@@ -352,7 +423,7 @@ async function execute() {
   border: 1px solid var(--hairline);
   background: transparent;
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   line-height: 1.3;
   text-align: center;
   cursor: pointer;
@@ -391,7 +462,7 @@ async function execute() {
   gap: 8px;
 }
 .cu-param-row__label {
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
   min-width: 70px;
 }
@@ -403,7 +474,7 @@ async function execute() {
   border: 1px solid var(--hairline);
   background: var(--bg);
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   outline: none;
   transition: border-color var(--dur-fast);
 }
@@ -414,12 +485,15 @@ async function execute() {
   margin-top: 8px;
   justify-content: center;
 }
+.cu-desktop { display: grid; gap: var(--sp-2); margin-top: var(--sp-4); padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-surface); }
+.cu-desktop__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--sp-2); }
+.cu-desktop__actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .cu-output {
   margin: 0;
   padding: 12px;
   background: var(--bg);
   border-radius: var(--radius-sm);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   font-family: var(--font-mono, monospace);
   color: var(--text);
   white-space: pre-wrap;
@@ -441,26 +515,26 @@ async function execute() {
   gap: 8px;
 }
 .cu-grounding__title {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--text);
 }
 .cu-grounding__badge {
   padding: 1px 6px;
   border-radius: var(--radius-sm);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   color: var(--warn);
   border: 1px solid var(--warn);
 }
 .cu-grounding__coords {
   margin-top: 6px;
   font-family: var(--font-mono, monospace);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text);
 }
 .cu-grounding__target {
   margin-top: 4px;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 .cu-hint {
@@ -468,7 +542,7 @@ async function execute() {
   padding: 8px 10px;
   border: 1px solid var(--warn);
   border-radius: var(--radius-sm);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--warn);
 }
 /* 参数行可纵向堆叠（描述输入较长，横排会挤压） */
@@ -485,12 +559,12 @@ async function execute() {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
   cursor: pointer;
 }
 
-@media (max-width: 860px) {
+@media (max-width: 1100px) {
   .cu-grid {
     grid-template-columns: 1fr;
   }

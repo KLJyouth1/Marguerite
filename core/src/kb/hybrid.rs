@@ -1,36 +1,60 @@
-//! 混合检索：BM25 + 向量嵌入 + Reciprocal Rank Fusion (RRF)
+//! 混合检索：BM25 + 向量嵌入 + Reciprocal Rank Fusion（任意路数）
 //!
 //! 参考 混合检索引擎 的 SQLite+FTS5 混合检索与 外部参考 的多通道检索：
 //! - BM25 擅长精确关键词匹配（零依赖，已有）
 //! - 向量嵌入擅长语义相似（需要 embedding provider，可插拔）
-//! - RRF 融合两路排名，无需调参分数归一化
+//! - RRF 融合各路排名，无需调参分数归一化
 //!
 //! 当 embedding provider 不可用时，自动降级为纯 BM25。
+//!
+//! **路数是数据不是代码**：[`HybridRetriever::retrieve`] 只是
+//! [`HybridRetriever::retrieve_multi`] 在「单条查询」时的特例 —— 一条查询出两条路
+//! （`bm25` / `vector`），交给 [`crate::kb::fusion::fuse`]。查询改写（见
+//! [`crate::kb::query_rewrite`]）产出 2–3 个形态后，同一个入口自然变成
+//! `2 × 形态数` 条路，不需要另一套融合代码。
 
 use std::collections::HashMap;
 
+use crate::kb::fusion::{self, Route, RRF_K};
 use crate::kb::store::KnowledgeBase;
 use crate::memory::embedding::Embedding;
 
-/// RRF 默认 k 参数（标准值 60，来自 Cormack et al. 2009）
-const RRF_K: f64 = 60.0;
+/// 第 0 条查询（原查询）的两条路标签。**名称是契约的一部分**：
+/// `bm25_rank` / `vector_rank` 只描述这两条路，改写形态走
+/// [`HybridResult::contributions`]，因此单查询时的每个字段与旧实现逐字节同义。
+const BM25_ROUTE: &str = "bm25";
+const VECTOR_ROUTE: &str = "vector";
 
-/// 混合检索结果（含两路分数与融合分）
+/// 混合检索结果（含各路分数与融合分）
 #[derive(Debug, Clone)]
 pub struct HybridResult {
     pub doc_id: String,
     pub title: String,
     pub chunk: String,
-    /// BM25 排名（1-based，0 = 未进入 BM25 top-k）
+    /// 原查询的 BM25 排名（1-based，0 = 未进入该路 top-k）
     pub bm25_rank: usize,
-    /// 向量排名（1-based，0 = 未进入向量 top-k）
+    /// 原查询的向量排名（1-based，0 = 未进入该路 top-k）
     pub vector_rank: usize,
-    /// RRF 融合分数
+    /// RRF 融合分数（所有路累加；标度约 `[0, 路数/61]`，**只可排序，不可当相关性**，
+    /// 绝对判据见 [`crate::kb::relevance`]）
     pub fused_score: f64,
-    /// BM25 原始分
+    /// 原查询 BM25 路的原始分
     pub bm25_score: f64,
-    /// 向量余弦相似度
+    /// 原查询向量路的余弦相似度
     pub vector_score: f64,
+    /// 每条命中在**所有路**里的名次（路标签 → 1-based 名次，含原查询那两条）。
+    /// 多路召回的唯一可见证据：排障时用它回答「这次命中是原查询给的，还是改写给的」。
+    pub contributions: Vec<(String, usize)>,
+}
+
+/// 多路召回的回包（结果 + 如实的路线台账）
+#[derive(Debug, Clone)]
+pub struct MultiRecall {
+    pub results: Vec<HybridResult>,
+    /// 实际参与融合的路标签（顺序 = 融合输入顺序）
+    pub routes: Vec<String>,
+    /// 实际参与召回的查询（第 0 条恒为原查询）
+    pub queries: Vec<String>,
 }
 
 /// 混合检索器
@@ -40,9 +64,9 @@ pub struct HybridRetriever {
     embedder: Option<std::sync::Arc<dyn Embedding>>,
     /// 文档块的嵌入缓存（chunk_index → embedding）
     embeddings: Vec<Vec<f64>>,
-    /// BM25 权重
+    /// BM25 路权重（对**每个**查询的 BM25 路生效）
     bm25_weight: f64,
-    /// 向量权重
+    /// 向量路权重（对**每个**查询的向量路生效）
     vector_weight: f64,
 }
 
@@ -86,6 +110,11 @@ impl HybridRetriever {
         &mut self.kb
     }
 
+    /// 嵌入后端引用（网关据此如实上报后端名，判断语义路是否真承载语义）
+    pub fn embedder(&self) -> Option<&std::sync::Arc<dyn Embedding>> {
+        self.embedder.as_ref()
+    }
+
     /// 添加文档并为其生成嵌入（如果有 embedder）
     pub fn add_document(&mut self, title: &str, text: &str) {
         let old_count = self.kb.chunk_count();
@@ -113,118 +142,135 @@ impl HybridRetriever {
         }
     }
 
-    /// 混合检索：BM25 + 向量 + RRF 融合
+    /// 混合检索：BM25 + 向量 + RRF 融合（单查询 ⇒ 恰两路）。
+    ///
+    /// 语义与旧实现一致；实现改为委托 [`Self::retrieve_multi`]，两路只是它的特例。
     pub fn retrieve(&self, query: &str, top_k: usize) -> Vec<HybridResult> {
-        // 1. BM25 检索
-        let bm25_results = self.kb.retrieve(query, top_k);
-        let bm25_ranked: HashMap<String, (usize, f64)> = bm25_results
-            .iter()
-            .enumerate()
-            .map(|(i, r)| (r.doc_id.clone(), (i + 1, r.score)))
-            .collect();
+        self.retrieve_multi(&[query.to_string()], top_k).results
+    }
 
-        // 2. 向量检索（如果有 embedder）
-        let vector_ranked: HashMap<String, (usize, f64)> = if let Some(embedder) = &self.embedder {
-            let query_emb = embedder.embed(query);
-            let mut scored: Vec<(usize, f64)> = self
-                .embeddings
-                .iter()
-                .enumerate()
-                .filter(|(_, e)| !e.is_empty() && e.len() == query_emb.len())
-                .map(|(i, e)| (i, cosine_sim_f64(&query_emb, e)))
-                .collect();
-            scored.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
-            scored
-                .into_iter()
-                .take(top_k)
-                .enumerate()
-                .map(|(rank, (chunk_idx, score))| (format!("chunk-{chunk_idx}"), (rank + 1, score)))
-                .collect()
-        } else {
-            HashMap::new()
-        };
-
-        // 3. RRF 融合
+    /// 多查询多路召回：每条查询各出「BM25 路 +（有嵌入后端时）向量路」，
+    /// 全部喂进 [`fusion::fuse`]。
+    ///
+    /// 口径约定（务必与旧实现兼容，故写死在这里）：
+    /// - `queries[0]` 必须是**原查询**：`bm25_rank`/`bm25_score`/`vector_rank`/
+    ///   `vector_score` 四个字段只读原查询那两条路（标签 [`BM25_ROUTE`]/[`VECTOR_ROUTE`]），
+    ///   改写形态只经 `fused_score` 与 `contributions` 生效。旧调用方（GUI / webui）
+    ///   读的正是这四个字段，所以它们看到的语义**没有变**。
+    /// - 名次是各路自身顺序的 1-based 下标；`0` 表示未进入该路。
+    /// - 截断发生在融合**之后**（与旧实现同序同位）。
+    pub fn retrieve_multi(&self, queries: &[String], top_k: usize) -> MultiRecall {
         let chunks = self.kb.chunk_texts();
-        let mut fused: Vec<HybridResult> = Vec::new();
-        // 已并入 fused 的 chunk 索引：避免「BM25 已覆盖的 chunk」在向量回路里再被追加一次
-        // （两个回路此前用不同口径的 key —— BM25 用 doc_id、向量用 chunk-N —— 永远判不重，
-        // 于是每个向量 chunk 都成重复行）。
-        let mut seen_chunks: std::collections::HashSet<usize> = std::collections::HashSet::new();
+        let mut routes: Vec<Route> = Vec::new();
+        // chunk 索引 → (doc_id, title)：只从**有文档元信息**的路（BM25 路）填充。
+        // 向量独有的候选历史上就没有元信息，旧实现给它 `chunk-N` 当 doc_id、空 title；
+        // 这里原样保留该口径（不顺手改契约）。
+        let mut meta: HashMap<usize, (String, String)> = HashMap::new();
 
-        // BM25 结果
-        for r in &bm25_results {
-            let (bm25_rank, bm25_score) = bm25_ranked.get(&r.doc_id).copied().unwrap_or((0, 0.0));
-            // 找到该 BM25 命中**自己**对应的 chunk 索引，再取其对应的向量排名。
-            // 历史缺陷：这里抓「第一个任意 `chunk-*` 条目」的排名赋给所有 BM25 命中 ——
-            // 向量排名与命中无关，且完全取决于 HashMap 的迭代顺序（结果不确定）。
-            let chunk_idx = chunks.iter().position(|c| c == &r.chunk);
-            if let Some(idx) = chunk_idx {
-                seen_chunks.insert(idx);
-            }
-            let (vector_rank, vector_score) = chunk_idx
-                .and_then(|idx| vector_ranked.get(&format!("chunk-{idx}")))
-                .copied()
-                .unwrap_or((0, 0.0));
-            let fused_score = self.rrf_score(bm25_rank, vector_rank);
-            fused.push(HybridResult {
-                doc_id: r.doc_id.clone(),
-                title: r.title.clone(),
-                chunk: r.chunk.clone(),
-                bm25_rank,
-                vector_rank,
-                fused_score,
-                bm25_score,
-                vector_score,
-            });
-        }
+        for (i, query) in queries.iter().enumerate() {
+            let suffix = if i == 0 {
+                String::new()
+            } else {
+                format!("#{i}")
+            };
 
-        // 向量结果中 BM25 未覆盖的
-        for (key, (vrank, vscore)) in &vector_ranked {
-            let Some(idx_str) = key.strip_prefix("chunk-") else {
-                continue;
-            };
-            let Ok(idx) = idx_str.parse::<usize>() else {
-                continue;
-            };
-            if seen_chunks.contains(&idx) {
-                continue;
+            // ① BM25 路
+            // 同一个 chunk 索引在一路里只能占一个名次：两篇文档的正文字节完全相同时，
+            // `chunks.iter().position(...)` 会把它们都映射到同一个索引，不去重就会让
+            // 该索引在同一路上被累加两次（名次 1 + 名次 2 的分都加上）——那是虚增。
+            let mut bm25_hits: Vec<(usize, f64)> = Vec::new();
+            let mut taken: std::collections::HashSet<usize> = std::collections::HashSet::new();
+            for r in self.kb.retrieve(query, top_k) {
+                if let Some(idx) = chunks.iter().position(|c| c == &r.chunk) {
+                    meta.entry(idx)
+                        .or_insert_with(|| (r.doc_id.clone(), r.title.clone()));
+                    if taken.insert(idx) {
+                        bm25_hits.push((idx, r.score));
+                    }
+                }
             }
-            if let Some(chunk) = chunks.get(idx) {
-                let fused_score = self.rrf_score(0, *vrank);
-                fused.push(HybridResult {
-                    doc_id: key.clone(),
-                    title: String::new(),
-                    chunk: chunk.clone(),
-                    bm25_rank: 0,
-                    vector_rank: *vrank,
-                    fused_score,
-                    bm25_score: 0.0,
-                    vector_score: *vscore,
-                });
+            routes.push(
+                Route::new(format!("{BM25_ROUTE}{suffix}"), bm25_hits)
+                    .with_weight(self.bm25_weight),
+            );
+
+            // ② 向量路（无嵌入后端时整条路不存在 —— 与旧实现「空 HashMap」等价）
+            if let Some(embedder) = &self.embedder {
+                let query_emb = embedder.embed(query);
+                let mut scored: Vec<(usize, f64)> = self
+                    .embeddings
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, e)| !e.is_empty() && e.len() == query_emb.len())
+                    .map(|(i, e)| (i, cosine_sim_f64(&query_emb, e)))
+                    .collect();
+                scored.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+                let vector_hits: Vec<(usize, f64)> = scored.into_iter().take(top_k).collect();
+                routes.push(
+                    Route::new(format!("{VECTOR_ROUTE}{suffix}"), vector_hits)
+                        .with_weight(self.vector_weight),
+                );
             }
         }
 
-        fused.sort_by(|a, b| {
-            b.fused_score
-                .partial_cmp(&a.fused_score)
-                .unwrap_or(std::cmp::Ordering::Equal)
-        });
-        fused.truncate(top_k);
-        fused
+        let fused = fusion::fuse(&routes, RRF_K);
+        let mut results: Vec<HybridResult> = fused
+            .into_iter()
+            .take(top_k)
+            .map(|hit| {
+                let (bm25_rank, bm25_score) = contribution_of(&hit.contributions, BM25_ROUTE);
+                let (vector_rank, vector_score) = contribution_of(&hit.contributions, VECTOR_ROUTE);
+                let (doc_id, title) = meta
+                    .get(&hit.idx)
+                    .cloned()
+                    .unwrap_or_else(|| (format!("chunk-{}", hit.idx), String::new()));
+                HybridResult {
+                    doc_id,
+                    title,
+                    chunk: chunks.get(hit.idx).cloned().unwrap_or_default(),
+                    bm25_rank,
+                    vector_rank,
+                    fused_score: hit.score,
+                    bm25_score,
+                    vector_score,
+                    contributions: hit
+                        .contributions
+                        .into_iter()
+                        .map(|c| (c.label, c.rank))
+                        .collect(),
+                }
+            })
+            .collect();
+        // `fuse` 已按分数稳定降序；`take(top_k)` 不破坏次序。这里不再排序，
+        // 以免把「同分靠插入顺序」的旧口径改成「同分靠 doc_id」。
+        results.shrink_to_fit();
+        MultiRecall {
+            results,
+            routes: routes.iter().map(|r| r.label.clone()).collect(),
+            queries: queries.to_vec(),
+        }
     }
 
-    /// RRF 分数：weight / (k + rank)，rank=0 表示该路未命中
-    fn rrf_score(&self, bm25_rank: usize, vector_rank: usize) -> f64 {
-        let mut score = 0.0;
-        if bm25_rank > 0 {
-            score += self.bm25_weight / (RRF_K + bm25_rank as f64);
-        }
-        if vector_rank > 0 {
-            score += self.vector_weight / (RRF_K + vector_rank as f64);
-        }
-        score
+    /// RRF 分数：`weight / (k + rank)`，rank=0 表示该路未命中。
+    ///
+    /// 两路的便利封装，委托 [`fusion::rrf_score`]（逐项等价，见
+    /// `fusion::tests::generic_rrf_is_bit_identical_to_the_legacy_two_route_formula`）。
+    pub fn rrf_score(&self, bm25_rank: usize, vector_rank: usize) -> f64 {
+        fusion::rrf_score(
+            &[(self.bm25_weight, bm25_rank), (self.vector_weight, vector_rank)],
+            RRF_K,
+        )
     }
+}
+
+/// 取出某条命中的**指定路**名次与原始分；未进该路 → `(0, 0.0)`（与旧实现的
+/// `unwrap_or((0, 0.0))` 同义）。
+fn contribution_of(contributions: &[fusion::Contribution], label: &str) -> (usize, f64) {
+    contributions
+        .iter()
+        .find(|c| c.label == label)
+        .map(|c| (c.rank, c.raw))
+        .unwrap_or((0, 0.0))
 }
 
 /// 余弦相似度（f64）
@@ -249,6 +295,269 @@ fn cosine_sim_f64(a: &[f64], b: &[f64]) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 旧（两路写死）实现的**参照副本**：逐行照搬改造前的 `retrieve`，只用来给回归
+    /// 用例当对照。它不进生产代码路径，删掉它等于删掉这条回归判据。
+    mod legacy {
+        use super::*;
+        use std::collections::{HashMap as Map, HashSet};
+
+        #[derive(Debug)]
+        pub struct LegacyResult {
+            pub doc_id: String,
+            pub title: String,
+            pub chunk: String,
+            pub bm25_rank: usize,
+            pub vector_rank: usize,
+            pub fused_score: f64,
+            pub bm25_score: f64,
+            pub vector_score: f64,
+        }
+
+        /// 改造前的算法原文（BM25 用 doc_id 建名次表 + 向量用 `chunk-N` 建名次表）。
+        pub fn retrieve(retriever: &HybridRetriever, query: &str, top_k: usize) -> Vec<LegacyResult> {
+            let bm25_results = retriever.kb.retrieve(query, top_k);
+            let bm25_ranked: Map<String, (usize, f64)> = bm25_results
+                .iter()
+                .enumerate()
+                .map(|(i, r)| (r.doc_id.clone(), (i + 1, r.score)))
+                .collect();
+
+            let vector_ranked: Map<String, (usize, f64)> =
+                if let Some(embedder) = retriever.embedder.as_ref() {
+                    let query_emb = embedder.embed(query);
+                    let mut scored: Vec<(usize, f64)> = retriever
+                        .embeddings
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, e)| !e.is_empty() && e.len() == query_emb.len())
+                        .map(|(i, e)| (i, cosine_sim_f64(&query_emb, e)))
+                        .collect();
+                    scored.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+                    scored
+                        .into_iter()
+                        .take(top_k)
+                        .enumerate()
+                        .map(|(rank, (chunk_idx, score))| {
+                            (format!("chunk-{chunk_idx}"), (rank + 1, score))
+                        })
+                        .collect()
+                } else {
+                    Map::new()
+                };
+
+            let chunks = retriever.kb.chunk_texts();
+            let mut fused: Vec<LegacyResult> = Vec::new();
+            let mut seen_chunks: HashSet<usize> = HashSet::new();
+
+            for r in &bm25_results {
+                let (bm25_rank, bm25_score) =
+                    bm25_ranked.get(&r.doc_id).copied().unwrap_or((0, 0.0));
+                let chunk_idx = chunks.iter().position(|c| c == &r.chunk);
+                if let Some(idx) = chunk_idx {
+                    seen_chunks.insert(idx);
+                }
+                let (vector_rank, vector_score) = chunk_idx
+                    .and_then(|idx| vector_ranked.get(&format!("chunk-{idx}")))
+                    .copied()
+                    .unwrap_or((0, 0.0));
+                let fused_score = retriever.rrf_score(bm25_rank, vector_rank);
+                fused.push(LegacyResult {
+                    doc_id: r.doc_id.clone(),
+                    title: r.title.clone(),
+                    chunk: r.chunk.clone(),
+                    bm25_rank,
+                    vector_rank,
+                    fused_score,
+                    bm25_score,
+                    vector_score,
+                });
+            }
+
+            for (key, (vrank, vscore)) in &vector_ranked {
+                let Some(idx_str) = key.strip_prefix("chunk-") else {
+                    continue;
+                };
+                let Ok(idx) = idx_str.parse::<usize>() else {
+                    continue;
+                };
+                if seen_chunks.contains(&idx) {
+                    continue;
+                }
+                if let Some(chunk) = chunks.get(idx) {
+                    let fused_score = retriever.rrf_score(0, *vrank);
+                    fused.push(LegacyResult {
+                        doc_id: key.clone(),
+                        title: String::new(),
+                        chunk: chunk.clone(),
+                        bm25_rank: 0,
+                        vector_rank: *vrank,
+                        fused_score,
+                        bm25_score: 0.0,
+                        vector_score: *vscore,
+                    });
+                }
+            }
+
+            fused.sort_by(|a, b| b.fused_score.partial_cmp(&a.fused_score).unwrap_or(std::cmp::Ordering::Equal));
+            fused.truncate(top_k);
+            fused
+        }
+    }
+
+    /// 假嵌入器（2 维、已归一化）：含 `needle` → [1,0]，否则 → [0,1]。
+    struct FakeEmbed {
+        needle: &'static str,
+    }
+    impl FakeEmbed {
+        fn new(needle: &'static str) -> Self {
+            Self { needle }
+        }
+    }
+    impl Embedding for FakeEmbed {
+        fn embed(&self, text: &str) -> Vec<f64> {
+            if text.contains(self.needle) {
+                vec![1.0, 0.0]
+            } else {
+                vec![0.0, 1.0]
+            }
+        }
+        fn dim(&self) -> usize {
+            2
+        }
+        fn name(&self) -> &'static str {
+            "fake-hash"
+        }
+    }
+
+    fn cosine_fixture_kb() -> KnowledgeBase {
+        let mut kb = KnowledgeBase::new();
+        kb.add_document("A", "alpha alpha alpha");
+        kb.add_document("B", "beta beta beta");
+        kb
+    }
+
+    /// **回归断言（任务要求）**：`queries.len() == 1`（即 N=2 路）时，新的通用融合必须
+    /// 与改造前的两路实现**逐结果一致** —— 条数、次序、doc_id、两个名次、两个原始分、
+    /// 融合分（逐位浮点）全部相同。
+    ///
+    /// 覆盖 4 种语料形状 × 多种 top_k：无嵌入后端（只有 BM25 一路）、有嵌入后端但查询
+    /// 零命中、两路都有命中且部分重叠、只走向量能命中的查询。
+    #[test]
+    fn two_way_fusion_is_result_for_result_identical_to_the_legacy_implementation() {
+        let cases_no_embedder = ["alpha", "beta", "alpha beta", "gamma"];
+        for query in cases_no_embedder {
+            let retriever = HybridRetriever::new(cosine_fixture_kb());
+            for top_k in [1usize, 2, 3, 10] {
+                let legacy = legacy::retrieve(&retriever, query, top_k);
+                let now = retriever.retrieve(query, top_k);
+                assert_eq!(
+                    now.len(),
+                    legacy.len(),
+                    "查询 {query:?} top_k={top_k} 条数变了: {now:?} vs {legacy:?}"
+                );
+                for (n, l) in now.iter().zip(&legacy) {
+                    assert_eq!(n.doc_id, l.doc_id, "doc_id 口径变了: {query:?} {top_k}");
+                    assert_eq!(n.title, l.title);
+                    assert_eq!(n.chunk, l.chunk);
+                    assert_eq!(n.bm25_rank, l.bm25_rank, "bm25 名次: {query:?} {top_k}");
+                    assert_eq!(n.vector_rank, l.vector_rank, "向量名次: {query:?} {top_k}");
+                    assert_eq!(n.bm25_score.to_bits(), l.bm25_score.to_bits());
+                    assert_eq!(n.vector_score.to_bits(), l.vector_score.to_bits());
+                    assert_eq!(
+                        n.fused_score.to_bits(),
+                        l.fused_score.to_bits(),
+                        "融合分变了（排序语义被动过）: {query:?} top_k={top_k}"
+                    );
+                }
+            }
+        }
+
+        let cases_with_embedder = ["alpha beta", "alpha", "beta", "gamma", "alpha gamma"];
+        for query in cases_with_embedder {
+            let mut retriever = HybridRetriever::with_embedder(
+                cosine_fixture_kb(),
+                std::sync::Arc::new(FakeEmbed::new("alpha")),
+            );
+            retriever.reindex_embeddings();
+            for top_k in [1usize, 2, 3, 10] {
+                let legacy = legacy::retrieve(&retriever, query, top_k);
+                let now = retriever.retrieve(query, top_k);
+                assert_eq!(now.len(), legacy.len(), "{query:?} top_k={top_k}");
+                for (n, l) in now.iter().zip(&legacy) {
+                    assert_eq!(n.doc_id, l.doc_id, "{query:?} {top_k} 的 doc_id 口径变了");
+                    assert_eq!(n.bm25_rank, l.bm25_rank);
+                    assert_eq!(n.vector_rank, l.vector_rank);
+                    assert_eq!(n.bm25_score.to_bits(), l.bm25_score.to_bits());
+                    assert_eq!(n.vector_score.to_bits(), l.vector_score.to_bits());
+                    assert_eq!(n.fused_score.to_bits(), l.fused_score.to_bits());
+                }
+            }
+        }
+    }
+
+    /// 同上一件事，但从「分数式」而不是「整个算法」的角度钉：单查询时
+    /// `fused_score` 必须严格等于两路旧式之和。
+    #[test]
+    fn single_query_fused_score_is_the_sum_of_the_two_legacy_terms() {
+        let mut retriever = HybridRetriever::with_embedder(
+            cosine_fixture_kb(),
+            std::sync::Arc::new(FakeEmbed::new("alpha")),
+        );
+        retriever.reindex_embeddings();
+        for hit in retriever.retrieve("alpha beta", 10) {
+            let expected = retriever.rrf_score(hit.bm25_rank, hit.vector_rank);
+            assert_eq!(hit.fused_score.to_bits(), expected.to_bits(), "{hit:?}");
+        }
+    }
+
+    /// 多路（>2）确实能被表达 —— 这是本次改造的目的：第三、第四条路来自查询形态，
+    /// 而 `bm25_rank`/`vector_rank` 的口径**不变**（仍只读原查询那两条路）。
+    #[test]
+    fn extra_query_routes_move_the_fused_score_without_redefining_the_legacy_fields() {
+        let mut kb = KnowledgeBase::new();
+        kb.add_document("target", "kx7 只在改写形态里出现的那个记号");
+        // 两条干扰文档：让原查询的向量路（查询→[0,1]）把 top_k 占满，
+        // 目标（[1,0]）才挤不进去 —— 这样 `vector_rank=0` 才是**真的没进榜**，
+        // 而不是「进了榜但恰好没分」。
+        kb.add_document("distract-a", "别的记号 与查询无关的一段中文");
+        kb.add_document("distract-b", "另一段完全无关的说明文字");
+
+        let mut retriever =
+            HybridRetriever::with_embedder(kb, std::sync::Arc::new(FakeEmbed::new("kx7")));
+        retriever.reindex_embeddings();
+
+        // 原查询刻意与目标**零 token 重叠**：CJK 走单字 + 双字切分，
+        // 若写成「为什么没有 kx9 这个东西」，单字「个」与目标里的「那个」同字，
+        // BM25 就会命中，前提不成立。换成「为什么没有 kx9 呢」才是真的召不到。
+        let raw = "为什么没有 kx9 呢".to_string();
+        let variant = "kx7 记号 是什么".to_string();
+        let single = retriever.retrieve(&raw, 2);
+        assert!(
+            single.iter().all(|h| !h.chunk.contains("kx7")),
+            "夹具前提：原查询自己召不到目标: {single:?}"
+        );
+
+        let multi = retriever.retrieve_multi(&[raw.clone(), variant], 2);
+        assert_eq!(multi.routes.len(), 4, "两条查询 × 两路: {:?}", multi.routes);
+        assert_eq!(multi.queries.len(), 2);
+        let target = multi
+            .results
+            .iter()
+            .find(|h| h.chunk.contains("kx7"))
+            .expect("改写形态应把目标召回");
+        // 原查询那两路里没有它 → 两个 legacy 字段仍是 0（口径未被改写污染），
+        // 但改写那两条路给了它名次并进了 fused_score。
+        assert_eq!(target.bm25_rank, 0, "bm25_rank 只描述原查询的路");
+        assert_eq!(target.vector_rank, 0, "vector_rank 只描述原查询的路");
+        assert!(target.fused_score > 0.0, "融合分应体现改写那两路的贡献");
+        let labels: Vec<&str> = target.contributions.iter().map(|(l, _)| l.as_str()).collect();
+        assert!(
+            labels.contains(&"bm25#1"),
+            "贡献台账应列出变体路: {labels:?}"
+        );
+        assert_eq!(target.title, "target", "文档元信息应随 BM25 变体路带回来");
+    }
 
     #[test]
     fn test_cosine_sim() {
@@ -312,25 +621,10 @@ mod tests {
     /// `doc_id` 口径判重（与 `chunk-N` 永不相等）→ 每个向量 chunk 都成重复行。
     #[test]
     fn fusion_uses_each_hits_own_vector_rank_without_duplicates() {
-        // 假嵌入器：含 "alpha" → [1,0]，否则 → [0,1]（已 L2 归一化）。
-        struct FakeEmbed;
-        impl Embedding for FakeEmbed {
-            fn embed(&self, text: &str) -> Vec<f64> {
-                if text.contains("alpha") {
-                    vec![1.0, 0.0]
-                } else {
-                    vec![0.0, 1.0]
-                }
-            }
-            fn dim(&self) -> usize {
-                2
-            }
-        }
-
         let mut kb = KnowledgeBase::new();
         kb.add_document("A", "alpha alpha alpha");
         kb.add_document("B", "beta beta beta");
-        let mut r = HybridRetriever::with_embedder(kb, std::sync::Arc::new(FakeEmbed));
+        let mut r = HybridRetriever::with_embedder(kb, std::sync::Arc::new(FakeEmbed::new("alpha")));
         r.reindex_embeddings();
 
         // query 同时含 alpha 与 beta → BM25 命中 A、B；向量只与 A 的 chunk 相似。
@@ -352,5 +646,38 @@ mod tests {
         let before = chunks.len();
         chunks.dedup();
         assert_eq!(chunks.len(), before, "结果不得包含重复 chunk：{results:?}");
+    }
+
+    /// **有意的偏离（不是「偷偷改」）**：旧实现的 BM25 名次表按 `doc_id` 建键，
+    /// 一篇文档的两个 chunk 同时进 top-k 时，后写的那条覆盖前一条，于是两个 chunk
+    /// 拿到**同一个** BM25 名次与同一个原始分。新实现按 chunk 建键，各用自己的名次。
+    ///
+    /// 这一条与上一条回归用例并不矛盾：上面钉的是「同一文档只有一个 chunk 进榜」这一
+    /// 常见形状逐结果一致；这里是唯一被修掉的位置，因为它不是排序风格而是名次表口径
+    /// 错误（同分覆盖 → 名次取决于返回顺序，且原始分被张冠李戴）。修掉它，
+    /// `relevance::grade` 才能按 chunk 得到可解释的覆盖率。
+    #[test]
+    fn two_chunks_of_one_document_get_their_own_bm25_rank() {
+        let mut kb = KnowledgeBase::new();
+        // 两段（空行分段）都含同一个高频词 qmarker，都会进 BM25 top-k；
+        // 第一段出现两次、第二段一次 —— **词频不同**，两段的原始分才可能不同
+        // （若两段词频与长度都相同，BM25 分数按定义就是同一个数，测不出归属）。
+        let body = "共享记号 qmarker 的第一段说明，再补一个 qmarker。\n\n共享记号 qmarker 的第二段说明。";
+        kb.add_document("dual", body);
+        kb.add_document("other", "完全无关的另一段。");
+
+        let retriever = HybridRetriever::new(kb);
+        let hits = retriever.retrieve("共享记号 qmarker", 5);
+        let mine: Vec<&HybridResult> = hits.iter().filter(|h| h.doc_id == "doc_0").collect();
+        assert_eq!(mine.len(), 2, "同一篇文档的两个 chunk 都应在榜: {hits:?}");
+        assert_ne!(
+            mine[0].bm25_rank, mine[1].bm25_rank,
+            "两个 chunk 不得共用同一个 BM25 名次（旧实现的同分覆盖）"
+        );
+        assert_ne!(
+            mine[0].bm25_score.to_bits(),
+            mine[1].bm25_score.to_bits(),
+            "原始分应各自归属自己的 chunk"
+        );
     }
 }

@@ -171,7 +171,7 @@ function openArtifact(artifact: ArtifactPayload) {
   flex: 0 0 auto;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .artifact-collection {
     padding-inline: 10px;
   }

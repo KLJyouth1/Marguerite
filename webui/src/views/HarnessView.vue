@@ -242,6 +242,7 @@
               <Icon :name="copied ? 'check' : 'copy'" :size="14" />
               <span>{{ copied ? t('harness.detail.copied') : t('harness.detail.copy') }}</span>
             </button>
+            <span v-if="copyError" class="harness-note harness-note--warn" role="alert">{{ copyError }}</span>
           </div>
           <div v-if="replay && replay.ok && replay.deterministic" class="harness-note">
             {{ t('harness.note.replayDeterministic', { count: replay.itemCount }) }}
@@ -385,6 +386,7 @@ const selectedRunId = ref('')
 const sessionFilter = ref('')
 const limit = ref<number>(25)
 const copied = ref(false)
+const copyError = ref('')
 const skippedOpen = ref(false)
 const insights = ref<InsightsPayload | null>(null)
 const insightsError = ref('')
@@ -491,6 +493,7 @@ function resetReplay(): void {
   replay.value = null
   replayError.value = ''
   copied.value = false
+  copyError.value = ''
 }
 
 function selectRunRow(runId: string): void {
@@ -580,12 +583,14 @@ async function runReplay(): Promise<void> {
 
 async function copyDigest(): Promise<void> {
   if (!digest.value) return
+  copyError.value = ''
   try {
     await copyTextWithFallback(digest.value)
     copied.value = true
     window.setTimeout(() => { copied.value = false }, 2_000)
-  } catch {
+  } catch (e) {
     copied.value = false
+    copyError.value = `复制失败：${e instanceof Error ? e.message : String(e)}。请手动选中摘要复制。`
   }
 }
 
@@ -596,43 +601,43 @@ onMounted(loadAll)
 .harness-stage { padding: 24px 28px; max-width: 1100px; margin: 0 auto; }
 .harness-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 16px; }
 .harness-kpi { padding: 12px; background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); }
-.harness-kpi__label { font-size: 11px; color: var(--text-dim); }
-.harness-kpi__value { margin-top: 4px; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.harness-kpi__label { font-size: var(--fs-2xs); color: var(--text-dim); }
+.harness-kpi__value { margin-top: 4px; font-size: var(--fs-lg); font-weight: 600; font-variant-numeric: tabular-nums; }
 .harness-card { margin-top: 16px; padding: 14px; background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); }
 .harness-card__head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
-.harness-card__title { font-size: 13px; font-weight: 600; }
-.harness-card__subtitle { margin-top: 12px; font-size: 12px; font-weight: 600; color: var(--text-dim); }
+.harness-card__title { font-size: var(--fs-xs); font-weight: 600; }
+.harness-card__subtitle { margin-top: 12px; font-size: var(--fs-xs); font-weight: 600; color: var(--text-dim); }
 .harness-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.harness-control { display: inline-flex; gap: 6px; align-items: center; font-size: 11px; color: var(--text-dim); }
-.harness-select { padding: 5px 8px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-size: 12px; }
-.harness-note { margin-top: 8px; font-size: 12px; color: var(--text-dim); }
+.harness-control { display: inline-flex; gap: 6px; align-items: center; font-size: var(--fs-2xs); color: var(--text-dim); }
+.harness-select { padding: 5px 8px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-size: var(--fs-xs); }
+.harness-note { margin-top: 8px; font-size: var(--fs-xs); color: var(--text-dim); }
 .harness-note--warn { padding: 8px 10px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); }
-.harness-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 10px; }
+.harness-table { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); margin-top: 10px; }
 .harness-table th, .harness-table td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--hairline); vertical-align: top; }
 .harness-row { cursor: pointer; }
 .harness-row:hover { background: var(--bg-hover); }
 .harness-row--active { background: color-mix(in srgb, var(--accent) 8%, var(--card)); }
 .harness-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.harness-mono { font-family: var(--font-mono); font-size: 11px; word-break: break-all; }
-.harness-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+.harness-mono { font-family: var(--font-mono); font-size: var(--fs-2xs); word-break: break-all; }
+.harness-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: var(--fs-2xs); font-weight: 600; }
 .harness-badge--ok { background: color-mix(in srgb, var(--ok) 14%, var(--card)); color: var(--ok); }
 .harness-badge--failed { background: color-mix(in srgb, var(--danger) 14%, var(--card)); color: var(--danger); }
 .harness-badge--running { background: color-mix(in srgb, var(--accent) 14%, var(--card)); color: var(--accent); }
 .harness-badge--cancelled { background: color-mix(in srgb, var(--text) 8%, var(--card)); color: var(--text-dim); }
 .harness-badge--other { background: color-mix(in srgb, var(--text) 8%, var(--card)); color: var(--text-dim); }
-.harness-error-code { margin-left: 6px; font-family: var(--font-mono); font-size: 11px; color: var(--danger); }
-.harness-meta { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 10px; font-size: 12px; }
+.harness-error-code { margin-left: 6px; font-family: var(--font-mono); font-size: var(--fs-2xs); color: var(--danger); }
+.harness-meta { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 10px; font-size: var(--fs-xs); }
 .harness-meta__item { display: inline-flex; gap: 6px; align-items: center; color: var(--text); }
 .harness-meta__item b { font-weight: 600; color: var(--text-dim); }
 .harness-replay { margin-top: 4px; }
 .harness-replay__row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
-.harness-digest { padding: 6px 9px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--bg); font-family: var(--font-mono); font-size: 11px; word-break: break-all; }
+.harness-digest { padding: 6px 9px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--bg); font-family: var(--font-mono); font-size: var(--fs-2xs); word-break: break-all; }
 .harness-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.harness-pill { padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--text) 8%, var(--card)); font-size: 12px; }
+.harness-pill { padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--text) 8%, var(--card)); font-size: var(--fs-xs); }
 .harness-skipped { margin-top: 10px; }
 .harness-skipped__list { margin: 8px 0 0; padding: 0; list-style: none; }
-.harness-skipped__row { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; padding: 5px 0; border-bottom: 1px solid var(--hairline); font-size: 12px; }
+.harness-skipped__row { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; padding: 5px 0; border-bottom: 1px solid var(--hairline); font-size: var(--fs-xs); }
 .harness-skipped__reason { color: var(--text-dim); }
 .harness-gaps { margin: 12px 0 0; padding: 0; list-style: none; }
-.harness-gaps__row { padding: 5px 0; border-bottom: 1px solid var(--hairline); font-size: 12px; color: var(--text-dim); }
+.harness-gaps__row { padding: 5px 0; border-bottom: 1px solid var(--hairline); font-size: var(--fs-xs); color: var(--text-dim); }
 </style>

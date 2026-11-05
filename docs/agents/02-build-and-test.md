@@ -8,6 +8,7 @@ cargo test -p marguerite-core --lib                     # 单元测试
 cargo build --workspace                                 # L1 构建门禁
 cargo clippy --workspace --all-targets                  # L3 零 warning
 python3 scripts/check-doc-cli-drift.py                 # 文档/代码 CLI 漂移门禁
+python3 scripts/check-capability-claims.py             # 能力文案↔调用点 + 机制宣称 + DSH 台账算术（每次先跑 19 个 fixture）
 ```
 
 Web UI 门禁（`webui/` 下执行）：
@@ -15,13 +16,13 @@ Web UI 门禁（`webui/` 下执行）：
 ```bash
 npm run check:architecture   # 13 项守卫（architecture/chat-security/colors/motion/radius/theme-contract/theme-scope/cross-surface-tokens/i18n/channel-catalog-i18n/rpc-contract/index-injection/splash-media）
 npm run typecheck            # check:architecture + vue-tsc --noEmit
-npm run test:unit            # Vitest 单测（当前 4902 passed / 0 failed / 496 files，2026-10-29 全量闸门复测）
+npm run test:unit            # Vitest 单测（当前 5505 passed / 55 failed / 575 files，2026-11-03 本机重跑；52 条超时、3 条断言失败）
 npm run build                # typecheck + vite build + 产物校验（dist/）
 ```
 
 > **统一闸门（推荐）**：上述命令已收口为 `bash scripts/verify.sh`（分层：`--core` / `--webui` / `--gui` / `--pyengine` / `--workbench` / `--all` / `--release` / `--fast`）。任何「完成」声明前运行 `bash scripts/verify.sh --clean --all`（发版加 `--release`），全绿方可声称。详见 §8。
 
-- **测试基线（全部为 2026-10-31 `verify.sh --clean --all` 全绿（26/26，exit 0，汇总无 `[SKIP]`）的实测口径）**：`marguerite-core` lib **4566 passed + 0 failed + 25 ignored**（64.98s）；`webui` **5085 passed + 0 failed（516 files）**（此前 5015/508、4902/496、4259/24 等口径均已过期）；`pyengine` 三层 —— `tests/unit` **823 passed / 0 failed / 7 skipped**（13s）、`tests/test_gateway` **2956 passed / 0 failed / 11 skipped**（180s）、**契约族** `tests/test_{ci,migrations,sandbox,onboarding,tools,recovery}` **4446 passed / 0 failed / 390 skipped**（294s，拆开为 `test_ci` 35+1s / `test_migrations` 59 / `test_sandbox` 1746+349s / `test_onboarding` 956+8s / `test_tools` **1205**+23s / `test_recovery` **445**+9s）；web e2e 本轮 **PASS**（棘轮基线 96，`webui/test-results/.last-run.json` = `status: passed`；确切通过数落在被 `tail -80` 截掉的输出里，未作新证据引用）。⚠️ 任何改动后不得回退；若基线变化，同步更新本文件 §2 与 `README.md`／`README.zh-Hans.md` 的「Quality gates」表（`scripts/check-readme-claims.py` 会比对中英两份的硬事实与闸门总数，但**不会**核对数字是否与现实一致 —— 所以「过期基线」只能靠人复测）。门禁运行前若 shell 带 `NO_COLOR=1` 需先移除（否则 2 个既有主题测试走单色回退失败，非代码缺陷）—— ⚠️ **2026-10-27 又踩一次**：给验证命令「顺手」加上 `NO_COLOR=1`，跑出 `4143 passed / 2 failed` 的**假红**，`env -u NO_COLOR` 重跑即 `4162 / 0 failed`；这两条失败从来不是缺陷。
+- **测试基线（webui 当前值来自 2026-11-03 本机重跑且 55 failed 为真实红态；core 当前工作树编译受阻，4720/0/25 仍为 2026-11-01 值。历史全绿记录：2026-11-01 `verify.sh --clean --all` 全绿（当时 28/28，exit 0，汇总无 `[SKIP]`）的实测口径；2026-11-02 新增第 29 项接线审计、2026-11-03 新增第 30–33 项静态治理守卫（断言强度/页面预算/假数据/许可证）与第 34 项测试基线对账后尚未重跑全量，故不把「34/34」写成已实测）**：`marguerite-core` lib **4720 passed + 0 failed + 25 ignored**；`webui` **5505 passed + 55 failed（575 files）**（此前 5085/516、5015/508、4902/496、4259/24 等口径均已过期）；`pyengine` 三层 —— `tests/unit` **823 passed / 0 failed / 7 skipped**（13s）、`tests/test_gateway` **2956 passed / 0 failed / 11 skipped**（180s）、**契约族** `tests/test_{ci,migrations,sandbox,onboarding,tools,recovery}` **4446 passed / 0 failed / 390 skipped**（294s，拆开为 `test_ci` 35+1s / `test_migrations` 59 / `test_sandbox` 1746+349s / `test_onboarding` 956+8s / `test_tools` **1205**+23s / `test_recovery` **445**+9s）；web e2e 本轮 **97 passed ≥ 棘轮基线 96**（`webui/test-results/.last-run.json` = `status: passed`；18 个 spec 文件仍在待修复清单，不计入基线）。⚠️ 任何改动后不得回退；若基线变化，同步更新本文件 §2 与 `README.md`／`README.zh-Hans.md` 的「Quality gates」表（`scripts/check-test-baselines.py` 会把四份文档的 core/webui 数字与 AGENTS/README 的闸门项数同当次实测对账；`scripts/check-readme-claims.py` 另核对中英硬事实）。门禁运行前若 shell 带 `NO_COLOR=1` 需先移除（否则 2 个既有主题测试走单色回退失败，非代码缺陷）—— ⚠️ **2026-10-27 又踩一次**：给验证命令「顺手」加上 `NO_COLOR=1`，跑出 `4143 passed / 2 failed` 的**假红**，`env -u NO_COLOR` 重跑即 `4162 / 0 failed`；这两条失败从来不是缺陷。
 - **Python 侧车（`pyengine/`）的门禁与两条必修配置**：`verify.sh --pyengine` 跑三层 —— `tests/unit`（按 `pyproject.toml` 的 marker 排除需要真实外部世界的用例：网络 / 模型 API / Playwright / 真实终端）、`tests/test_gateway`（无此类 marker，整层全跑）与**契约族**（`tests/test_ci` / `test_migrations` / `test_sandbox` / `test_onboarding` / `test_tools` / `test_recovery`，R60 新增，见本节 R60 条目）。`tests/unit` 这一层有两个**载荷性**配置，删掉任何一个都会让整套 Python 测试看起来「大面积损坏」：
   1. `pyproject.toml` 的 `[tool.pytest.ini_options] pythonpath = ["src"]` —— 包是 src-layout（`src/opensquilla`），没有这一行时从源码树裸跑 `pytest` **根本 import 不到 `opensquilla`**。实测差值：**1553 tests collected / 1146 errors → 20539 / 22 errors**。
   2. `tests/__init__.py` —— 多处用例跨文件 import（`from tests.unit...mport FakeOpenTuiBridge`）。默认 `prepend` 导入模式只把用例自身目录塞进 `sys.path`，`tests.*` 不是可导入包 → `ModuleNotFoundError: No module named 'tests.<x>'`。实测：**20539/22 → 20588/21**，并让一个硬失败转绿。

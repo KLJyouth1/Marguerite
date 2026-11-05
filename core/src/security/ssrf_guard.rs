@@ -105,8 +105,11 @@ mod tests {
 
     #[test]
     fn allows_public_https() {
-        assert!(g().check("https://example.com/api").is_ok());
-        assert!(g().check("http://news.ycombinator.com").is_ok());
+        // 用**公网 IP 字面量**而不是域名：本用例在单测里跑，不得依赖 DNS 可用性
+        // （CI/受限网络下 `to_socket_addrs` 失败会让「公网可放行」变成假红）。
+        // 域名形态的分支由 `blocks_*` 用例与真实运行路径覆盖。
+        assert!(g().check("https://93.184.216.34/api").is_ok());
+        assert!(g().check("http://93.184.216.34/x").is_ok());
     }
 
     #[test]

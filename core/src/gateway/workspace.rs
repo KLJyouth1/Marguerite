@@ -35,9 +35,8 @@ fn workspace_file_root(params: &Value) -> PathBuf {
 /// 绝对路径前缀校验、以及「根内软链指向根外」的存在性感知 canonicalize ——
 /// 手写判定容易漏掉其中一项（旧写入实现正是用 `&&` 串了两个半判定）。
 fn resolve_workspace_file(root: &std::path::Path, raw: &str) -> Result<PathBuf, String> {
-    crate::tools::fs_path::safe_resolve(root, raw).map_err(|e| {
-        format!("路径超出工作区（根 {}）：{e}", root.display())
-    })
+    crate::tools::fs_path::safe_resolve(root, raw)
+        .map_err(|e| format!("路径超出工作区（根 {}）：{e}", root.display()))
 }
 
 /// `workspace.file.read`：读取工作区文本文件。
@@ -295,7 +294,9 @@ fn default_workspace() -> PathBuf {
 ///
 /// 只读、无副作用。
 pub fn workspace_status(params: &Value) -> Value {
-    let raw = param_str(params, "path", "projectPath", "").trim().to_string();
+    let raw = param_str(params, "path", "projectPath", "")
+        .trim()
+        .to_string();
     let explicit = (!raw.is_empty()).then_some(raw.as_str());
     crate::workspace::resolve_for_session(explicit).status_json()
 }
@@ -310,11 +311,11 @@ fn tools_catalog_with(
     workspace: &std::path::Path,
 ) -> Value {
     let mut reg = ToolRegistry::new();
-    let catalog: Vec<ToolInfo> =
-        match register_builtin_tools(&mut reg, workspace, None, None, None) {
-            Ok(()) => reg.catalog(),
-            Err(_) => Vec::new(),
-        };
+    let catalog: Vec<ToolInfo> = match register_builtin_tools(&mut reg, workspace, None, None, None)
+    {
+        Ok(()) => reg.catalog(),
+        Err(_) => Vec::new(),
+    };
     json!({
         "items": catalog.iter().map(|t| json!({
             "name": t.name,
@@ -538,7 +539,9 @@ mod file_access_tests {
             })));
             assert_eq!(w["ok"], json!(false), "{evil} 必须被拒绝: {w}");
             assert!(
-                w["error"].as_str().is_some_and(|e| e.contains("路径超出工作区")),
+                w["error"]
+                    .as_str()
+                    .is_some_and(|e| e.contains("路径超出工作区")),
                 "拒绝理由必须可诊断: {w}"
             );
         }
@@ -591,7 +594,8 @@ mod file_access_tests {
         let clash = workspace_file_rename(&f.params(json!({ "path": "c.md", "newName": "b.md" })));
         assert_eq!(clash["ok"], json!(false), "不得静默覆盖: {clash}");
 
-        let escape = workspace_file_rename(&f.params(json!({ "path": "c.md", "newName": "../x.md" })));
+        let escape =
+            workspace_file_rename(&f.params(json!({ "path": "c.md", "newName": "../x.md" })));
         assert_eq!(escape["ok"], json!(false), "带路径的名字必须拒绝: {escape}");
         assert!(!f.base.join("x.md").exists());
     }
@@ -604,7 +608,11 @@ mod file_access_tests {
         std::fs::write(f.root.join("dir/inner.md"), "x").unwrap();
 
         let refuse = workspace_file_delete(&f.params(json!({ "path": "dir" })));
-        assert_eq!(refuse["ok"], json!(false), "非空目录必须要求 recursive: {refuse}");
+        assert_eq!(
+            refuse["ok"],
+            json!(false),
+            "非空目录必须要求 recursive: {refuse}"
+        );
         assert!(f.root.join("dir/inner.md").exists());
 
         let forced = workspace_file_delete(&f.params(json!({ "path": "dir", "recursive": true })));
@@ -688,10 +696,7 @@ mod patch_rpc_tests {
         assert!(!root.is_empty(), "必须给出工作区根，用户才知道文件落到哪");
         assert_eq!(v["bound"], json!(false), "未传 path 不得谎称已绑定");
         let g = v["guidance"].as_str().unwrap_or_default();
-        assert!(
-            g.contains("不要猜测"),
-            "未绑定时必须给出可执行动作：{g}"
-        );
+        assert!(g.contains("不要猜测"), "未绑定时必须给出可执行动作：{g}");
         assert!(g.contains(root), "指引必须与回传的根一致：{g}");
     }
 
@@ -716,7 +721,8 @@ mod patch_rpc_tests {
         assert_eq!(v["bound"], json!(false));
         assert_eq!(v["source"], json!("missing"));
         assert_eq!(
-            v["root"], json!(ghost.to_string_lossy()),
+            v["root"],
+            json!(ghost.to_string_lossy()),
             "目录不存在也必须如实回传用户指定的根——工具正是按它跑的"
         );
     }
@@ -736,7 +742,11 @@ mod patch_rpc_tests {
     #[test]
     fn patch_set_reflects_in_catalog_and_keeps_disabled_tool_listed() {
         let f = Fixture::new("catalog");
-        let set = tools_patch_set_at(&json!({ "disabled": ["shell_exec"] }), &f.path, &f.workspace);
+        let set = tools_patch_set_at(
+            &json!({ "disabled": ["shell_exec"] }),
+            &f.path,
+            &f.workspace,
+        );
         assert_eq!(set["ok"], true);
         assert_eq!(set["appliesTo"], "next_turn");
         assert_eq!(set["inactive"], json!([]));
@@ -784,7 +794,11 @@ mod patch_rpc_tests {
     fn patch_get_reports_corruption_instead_of_pretending_healthy() {
         let f = Fixture::new("corrupt");
         assert_eq!(
-            tools_patch_set_at(&json!({ "disabled": ["shell_exec"] }), &f.path, &f.workspace)["ok"],
+            tools_patch_set_at(
+                &json!({ "disabled": ["shell_exec"] }),
+                &f.path,
+                &f.workspace
+            )["ok"],
             true
         );
         std::fs::write(&f.path, "{ broken").unwrap();
@@ -807,13 +821,25 @@ mod patch_rpc_tests {
             .filter_map(|t| t["name"].as_str().map(str::to_string))
             .collect();
 
-        for real in ["read_file", "write_file", "shell_exec", "web_search", "system_control"] {
+        for real in [
+            "read_file",
+            "write_file",
+            "shell_exec",
+            "web_search",
+            "system_control",
+        ] {
             assert!(
                 names.iter().any(|n| n == real),
                 "真实工具 {real} 必须出现在目录里，实际：{names:?}"
             );
         }
-        for fake in ["file_read", "file_write", "terminal_exec", "kb_search", "plans_create"] {
+        for fake in [
+            "file_read",
+            "file_write",
+            "terminal_exec",
+            "kb_search",
+            "plans_create",
+        ] {
             assert!(
                 !names.iter().any(|n| n == fake),
                 "编造的工具名 {fake} 不得再出现在目录里"
@@ -830,6 +856,3 @@ mod patch_rpc_tests {
         );
     }
 }
-
-
-

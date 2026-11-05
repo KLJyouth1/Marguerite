@@ -516,7 +516,7 @@ onBeforeUnmount(() => {
 
 .workbench-host--overlay {
   position: fixed;
-  z-index: 220;
+  z-index: var(--layer-workbench);
   inset:
     var(--workbench-container-top)
     var(--workbench-container-end)
@@ -528,7 +528,7 @@ onBeforeUnmount(() => {
 
 .workbench-host--mobile-dialog {
   position: fixed;
-  z-index: 500;
+  z-index: var(--layer-workbench);
   inset: 0;
   width: 100%;
   height: 100dvh;

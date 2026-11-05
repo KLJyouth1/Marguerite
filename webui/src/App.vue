@@ -70,13 +70,15 @@
              disabled (Settings → Keyboard), so it never advertises a dead key. -->
         <kbd v-if="newChatHint" class="sidebar-kbd" aria-hidden="true">{{ newChatHint }}</kbd>
       </button>
-      <!-- Overview / Skills & Channels / Cron, single-sourced from route
-           metadata so the rail, mobile drawer, and palette never drift. -->
+      <!-- 左栏常驻入口（≤5）：任务记录 / 任务工作区 / 我的文件，其余目的地
+           全部收进「设置 → 工作区 · 运行观测 · 资源库」分区与命令面板（⌘K），
+           路由与深链一个不删。守卫：router/primaryRail.test.ts。 -->
       <router-link
-        v-for="item in workNav"
+        v-for="item in primaryRail"
         :key="item.path"
         :to="item.path"
         class="sidebar-fn-item"
+        :data-nav-entry="item.path"
         :class="{ 'is-active': isPrimaryNavActive(item.path) }"
         :aria-current="isPrimaryNavActive(item.path) ? 'page' : undefined"
         @click="handleNavClick"
@@ -86,100 +88,8 @@
       </router-link>
     </div>
 
-    <!-- Collapsible capability groups (Task #6): deep-link destinations that
-         were previously unreachable from the rail are now bucketed into
-         Work / Operate / Observe / Settings sections. Each section collapses
-         independently; the active route stays visible even when collapsed. -->
-    <div
-      v-for="section in groupedNav"
-      :key="section.id"
-      class="sidebar-group"
-      :data-group="section.id"
-    >
-      <!-- Icon-rail mode: the group header becomes a centered icon anchor that
-           opens a hover/click flyout with the section's items. The anchor is
-           marked active whenever any item in the group matches the current
-           route, so a collapsed group never hides the active destination. -->
-      <div v-if="iconRailActive" class="sidebar-icon-anchor">
-        <button
-          type="button"
-          class="sidebar-fn-item sidebar-icon-anchor__btn"
-          :class="{ 'is-active': isGroupNavActive(section) }"
-          :aria-expanded="openIconGroupId === section.id"
-          :aria-label="section.title"
-          @click="toggleIconGroupFlyout(section.id)"
-          @mouseenter="openIconGroupId = section.id"
-          @mouseleave="onIconAnchorLeave(section.id)"
-          @focus="openIconGroupId = section.id"
-        >
-          <Icon :name="GROUP_ICONS[section.id] ?? 'boxes'" :size="16" />
-        </button>
-        <div
-          v-if="openIconGroupId === section.id"
-          class="sidebar-icon-flyout"
-          role="menu"
-          :aria-label="section.title"
-          @mouseenter="openIconGroupId = section.id"
-          @mouseleave="onIconAnchorLeave(section.id)"
-        >
-          <router-link
-            v-for="item in section.items"
-            :key="item.path"
-            :to="item.path"
-            class="sidebar-fn-item sidebar-fn-item--flyout"
-            :class="{ 'is-active': isPrimaryNavActive(item.path) }"
-            :aria-current="isPrimaryNavActive(item.path) ? 'page' : undefined"
-            @click="handleNavClick(); closeIconGroupFlyout()"
-          >
-            <Icon :name="item.icon" :size="16" />
-            <span class="sidebar-fn-label">{{ item.title }}</span>
-          </router-link>
-        </div>
-      </div>
-      <template v-else>
-      <button
-        type="button"
-        class="sidebar-group__header"
-        :aria-expanded="!collapsedGroups.has(section.id)"
-        @click="toggleGroup(section.id)"
-      >
-        <Icon
-          name="chevronRight"
-          :size="14"
-          class="sidebar-group__chevron"
-          :class="{ 'is-collapsed': collapsedGroups.has(section.id) }"
-        />
-        <span class="sidebar-group__title">{{ section.title }}</span>
-        <span
-          v-if="section.items.length > 0"
-          class="sidebar-group__count"
-          :title="t('nav.groupCountHint', { count: section.items.length, group: section.title })"
-        >{{ section.items.length }}</span>
-      </button>
-      <div v-show="!collapsedGroups.has(section.id)" class="sidebar-group__items">
-        <template v-for="item in section.items" :key="item.path">
-          <!-- 鲸鱼娘（/pet）保留原导航语义，只是把入口行换成紧凑桌宠卡片；
-               卡片本身不含 3D 舞台，全局 DesktopPet 仍是唯一的 WebGL 宿主。 -->
-          <SidebarPetModule
-            v-if="item.path === '/pet'"
-            :active="isPrimaryNavActive(item.path)"
-            @navigate="handleNavClick"
-          />
-          <router-link
-            v-else
-            :to="item.path"
-            class="sidebar-fn-item sidebar-fn-item--nested"
-            :class="{ 'is-active': isPrimaryNavActive(item.path) }"
-            :aria-current="isPrimaryNavActive(item.path) ? 'page' : undefined"
-            @click="handleNavClick"
-          >
-            <Icon :name="item.icon" :size="16" />
-            <span class="sidebar-fn-label">{{ item.title }}</span>
-          </router-link>
-        </template>
-      </div>
-      </template>
-    </div>
+    <!-- 其余目的地不再占用左栏：会话区顶部的搜索行 + ⌘K 命令面板提供全量检索
+         与直达（同一个 openCommandPalette 入口，不新增第二个搜索按钮）。 -->
     <!-- Shell extension seam (append-only; renders nothing while empty). -->
     <SlotHost slot="sidebar.nav" />
     </div><!-- /.sidebar-nav -->
@@ -224,17 +134,19 @@
         class="sidebar-fn-item"
         data-icon="icon-rail"
         :aria-label="t('chrome.iconRail')"
-        :title="t('chrome.iconRail')"
-        :aria-pressed="appStore.sidebarIconRail"
-        @click="appStore.toggleSidebarIconRail()"
+        v-tip="t('chrome.iconRail')"
+        :aria-pressed="iconRailActive"
+        @click="toggleIconRail"
       >
-        <Icon :name="appStore.sidebarIconRail ? 'panel-left-open' : 'panel-left-close'" :size="16" />
+        <Icon :name="iconRailActive ? 'panel-left-open' : 'panel-left-close'" :size="16" />
         <span class="sidebar-fn-label">{{ t('chrome.iconRail') }}</span>
       </button>
       <button
         type="button"
         class="sidebar-fn-item"
         data-icon="settings"
+        data-entry-scope="global"
+        v-tip="t('chrome.settings')"
         @click="openSettings"
       >
         <Icon name="settings" :size="16" />
@@ -281,6 +193,9 @@
     @select-session="onPaletteSelectSession"
   />
 
+  <!-- 能力包面板：领域能力只在对话面出现（不是页面/路由）。 -->
+  <CapabilityPackPanel />
+
   <!-- Ctrl/⌘+P quick-open: modal file search over the project bound to the
        current task. Opening a hit lands in the editor via ?path=. -->
   <FileQuickOpen
@@ -295,6 +210,7 @@
     id="app-main"
     class="main"
     :inert="appStore.sidebarOpen && isSidebarDrawer"
+    :style="{ '--shell-topbar-h': `${topbarHeight}px` }"
     :class="{
       docked: appStore.sidebarOpen,
       'main--sidebar-drawer': isSidebarDrawer,
@@ -306,11 +222,16 @@
     }"
   >
     <header
+      ref="topbarRef"
       class="topbar"
-      :class="{
-        'topbar--chat': isChatRoute,
-        'topbar--desktop-shell': isDesktopShell,
-      }"
+      :inert="shellStore.bottomSheetOpen || undefined"
+      :class="[
+        `topbar--${topbarTier}`,
+        {
+          'topbar--chat': isChatRoute,
+          'topbar--desktop-shell': isDesktopShell,
+        },
+      ]"
     >
       <div class="topbar-left">
         <!-- Sidebar toggle — visible when sidebar is collapsed -->
@@ -370,20 +291,45 @@
         data-tauri-drag-region
         aria-hidden="true"
       />
-      <!-- 全局模式徽标：实时显示当前运行时模式，点击进智能中枢切换 -->
-      <ModeBadge />
+      <!-- 全局模式徽标：实时显示当前运行时模式，点击进智能中枢切换。
+           ≤820px 收进顶栏溢出菜单：它与工作台入口、语言/主题共用同一个触发器，
+           让路由动作（模型指示）拿到完整的一行宽度。 -->
+      <ModeBadge v-if="!isCompactTopbar" />
       <div
         ref="topbarRightRef"
         class="topbar-right"
         :class="{ 'topbar-right--attention': appStore.approvalCount > 0 }"
       >
+        <TopbarStatusBand
+          :connection="gatewayReadiness"
+          :model="topbarModelLabel"
+          :running-count="topbarRunningTaskCount"
+          :approval-count="topbarApprovalCount"
+          :container-width="effectiveTopbarWidth"
+          :show-model="!isChatRoute"
+          embedded
+          @open-connection="openConnectionSettings"
+          @open-model="onTopbarOpenModel"
+          @filter-running="onTopbarFilterRunning"
+          @open-approvals="openBlockedApprovalSession"
+          @open-status="onTopbarStatusSummary"
+        />
+        <!-- 顶部下拉的可见入口：通知 / 审批 / 系统状态。独立于状态带，
+             保证 full/compact/ultra 三档都有同一个可操作目标。 -->
         <button
-          v-if="appStore.approvalCount > 0"
-          class="approval-inline"
-          @click="openBlockedApprovalSession"
-          :title="t('chrome.openBlockedSession')"
+          ref="topSheetTriggerRef"
+          type="button"
+          class="btn btn--icon btn--ghost topbar-notify"
+          :aria-label="shellCopy.sheet.topTrigger"
+          :aria-expanded="shellStore.topSheetOpen ? 'true' : 'false'"
+          aria-controls="shell-top-drop-panel"
+          :aria-keyshortcuts="topSheetAriaShortcut"
+          :title="topSheetTitle"
+          data-testid="topbar-dropdown-trigger"
+          @click="toggleTopSheet"
         >
-          {{ t('chrome.approvalRequired') }}
+          <Icon name="listChecks" :size="17" />
+          <span v-if="topSheetBadge > 0" class="topbar-notify__badge">{{ topSheetBadge }}</span>
         </button>
         <!-- P2-4：侧车离线时它的挂起审批没有推送也没有卡片，只存在于侧车落盘
              队列里。这里用黄色提示条如实说明「有 N 条待同步」，不混进红色审批
@@ -397,28 +343,13 @@
         >
           {{ t('chrome.sidecarOfflineApprovals', { count: appStore.sidecarOfflineApprovals }) }}
         </button>
-        <button
-          v-if="webConfigEnabled"
-          type="button"
-          class="conn-pill conn-pill--link"
-          :class="gatewayReadiness"
-          :title="t('chrome.connectionTitle', { state: connectionStateLabel })"
-          :aria-label="t('chrome.manageConnection')"
-          @click="openConnectionSettings"
-        >{{ connectionStateLabel }}</button>
-        <span
-          v-else
-          class="conn-pill"
-          :class="gatewayReadiness"
-          :title="t('chrome.connectionTitle', { state: connectionStateLabel })"
-          :aria-label="t('chrome.connectionTitle', { state: connectionStateLabel })"
-        >{{ connectionStateLabel }}</span>
         <DesktopUpdateIndicator />
         <!-- Opt-in (Settings → Appearance or the command palette); off by
              default so the topbar stays music-free until asked for. -->
-        <BgmControl v-if="bgmEnabled" />
-        <LanguageSwitcher />
+        <BgmControl v-if="bgmEnabled && !isCompactTopbar" />
+        <LanguageSwitcher v-if="!isCompactTopbar" />
         <ThemeMenu
+          v-if="!isCompactTopbar"
           ref="themeMenuRef"
           v-model:open="themeMenuOpen"
           :theme="appStore.theme"
@@ -426,6 +357,66 @@
           @pick-theme="onThemePick"
           @open-more-themes="onOpenMoreThemes"
         />
+        <!-- <480px：语言/主题/音乐收进溢出菜单，顶栏只留连接态与这个触发器。 -->
+        <div v-if="isCompactTopbar" ref="topbarOverflowRef" class="topbar-overflow">
+          <button
+            type="button"
+            class="btn btn--icon btn--ghost topbar-overflow__trigger"
+            :aria-label="t('chrome.more')"
+            :aria-expanded="topbarOverflowOpen ? 'true' : 'false'"
+            aria-haspopup="menu"
+            data-testid="topbar-overflow-trigger"
+            @click="topbarOverflowOpen = !topbarOverflowOpen"
+          >
+            <Icon name="moreHorizontal" :size="18" />
+          </button>
+          <div
+            v-if="topbarOverflowOpen"
+            class="topbar-overflow__menu"
+            role="menu"
+            :aria-label="t('chrome.more')"
+          >
+            <button
+              v-if="isChatRoute"
+              type="button"
+              class="topbar-overflow__item"
+              role="menuitem"
+              data-testid="topbar-workbench-entry"
+              @click="openChatWorkbenchFromTopbar"
+            >
+              <Icon name="listTree" :size="16" aria-hidden="true" />
+              <span>{{ t('workbench.title') }}</span>
+            </button>
+            <!-- ≤820 右边缘「新增面板」浮条隐藏后，同一套 WorkbenchAddMenu
+                 以整行入口收进溢出菜单；动作仍走既有的 request* 事件，
+                 不另建打开逻辑。 -->
+            <WorkbenchAddMenu
+              v-if="isChatRoute"
+              variant="menu"
+              @terminal="onAddTerminalPanel"
+              @browser="onAddBrowserPanel"
+              @editor="onAddEditorPanel"
+              @runtime="onAddRuntimePanel"
+            />
+            <div class="topbar-overflow__row">
+              <span class="topbar-overflow__row-label">{{ t('chrome.modeMenu') }}</span>
+              <ModeBadge />
+            </div>
+            <LanguageSwitcher />
+            <div class="topbar-overflow__row">
+              <span class="topbar-overflow__row-label">{{ t('chrome.theme') }}</span>
+              <ThemeMenu
+                ref="themeMenuRef"
+                v-model:open="themeMenuOpen"
+                :theme="appStore.theme"
+                :resolved-theme="appStore.resolvedTheme"
+                @pick-theme="onThemePick"
+                @open-more-themes="onOpenMoreThemes"
+              />
+            </div>
+            <BgmControl v-if="bgmEnabled" />
+          </div>
+        </div>
         <!-- Shell extension seam (append-only; renders nothing while empty). -->
         <SlotHost slot="topbar.actions" />
       </div>
@@ -436,7 +427,28 @@
            route and at every viewport width. -->
       <TitleBarControls />
     </header>
+
+    <!-- 顶部下拉：通知 / 审批 / 系统状态。非模态，不压顶栏/底栏/右槽；
+         打开时关闭底部上拉与右槽（互斥见 stores/shellLayout.ts）。 -->
+    <TopDropPanel
+      :open="shellStore.topSheetOpen"
+      :connection="gatewayReadiness"
+      :model="topbarModelLabel"
+      :running-count="topbarRunningTaskCount"
+      :approval-count="topbarApprovalCount"
+      :sidecar-offline-approvals="appStore.sidecarOfflineApprovals"
+      :project="statusProject.label"
+      :branch="statusBranch || ''"
+      :approvals="appStore.pendingApprovals"
+      :shortcut-hint="topSheetHint"
+      @close="closeTopSheet"
+      @open-approval="onTopSheetOpenApproval"
+      @open-sessions="onTopSheetOpenSessions"
+      @open-connection="onTopSheetOpenConnection"
+    />
+
     <div
+      ref="workspaceRef"
       class="app-workspace"
       :style="{ '--workbench-inset-right': `${workbenchInsetRight}px` }"
     >
@@ -449,6 +461,7 @@
       >
         <!-- S5: 宿主（Python 侧车）退出证据条。放在内容区第一个子节点 → 占位下推，
              不覆盖任何面板；App.vue 持有唯一实例（provide/inject），跨路由存活。 -->
+        <GatewayFailureBanner class="app-gateway-failure" />
         <HostExitCard class="app-host-exit" />
         <AppRouterView />
       </main>
@@ -463,10 +476,11 @@
       <!-- 鲸鱼娘桌面桌宠（可拖拽；设置 → 宠物 开关）。
            悬浮窗路由自身不挂页内桌宠：那里已有独立的 3D 舞台，
            再挂一个（被 CSS 藏成 0×0）会白开第二个 WebGL 上下文与动画循环。 -->
-      <DesktopPet v-if="!isPetOverlayRoute" />
+      <DesktopPet v-if="!isShelllessRoute" />
     </div>
     <AppStatusBar
-      v-if="!isPetOverlayRoute"
+      v-if="!isShelllessRoute"
+      :inert="shellStore.bottomSheetOpen || undefined"
       :project="statusProject.label"
       :project-path="statusProject.path"
       :mode="t('appStatus.localMode')"
@@ -544,6 +558,7 @@ import { getPlatform } from '@/platform'
 import { useAppStore, type ThemeMode, type PendingApproval } from './stores/app'
 import { useRpcStore } from './stores/rpc'
 import { useWorkbenchStore } from '@/workbench/store'
+import { requestChatWorkbenchOpen } from '@/composables/chat/chatWorkbenchEntry'
 import { workbenchEffectiveWidth, workbenchLayoutMode } from '@/workbench/layout'
 import { readAuthToken } from '@/views/chat/read-auth-token'
 import { staticAssetUrl } from '@/utils/staticAsset'
@@ -568,6 +583,7 @@ import {
   type SidebarSectionRow,
 } from './composables/useSessions'
 import Icon from './components/Icon.vue'
+import { vTip } from '@/directives/tip'
 import AppRouterView from './components/AppRouterView.vue'
 import MobileTabBar from './components/MobileTabBar.vue'
 import ThemeMenu from './components/ThemeMenu.vue'
@@ -584,15 +600,22 @@ import DesktopUpdateIndicator from './components/DesktopUpdateIndicator.vue'
 import SidebarConversations from './components/SidebarConversations.vue'
 import SidebarSetupBanner from './components/SidebarSetupBanner.vue'
 import HostExitCard from './components/HostExitCard.vue'
+import GatewayFailureBanner from './components/GatewayFailureBanner.vue'
 import SlotHost from './shell/slots/SlotHost.vue'
 import SidebarResizer from './components/SidebarResizer.vue'
 import CommandPalette from './components/CommandPalette.vue'
+import CapabilityPackPanel from '@/capabilities/packs/PackPanel.vue'
 import FileQuickOpen from './components/FileQuickOpen.vue'
 import LanguageSwitcher from './components/LanguageSwitcher.vue'
 import BgmControl from './components/BgmControl.vue'
 import AmbienceLayer from './components/AmbienceLayer.vue'
 import ArtifactImageLightbox from './components/chat/ArtifactImageLightbox.vue'
 import AppWorkbench from './components/workbench/AppWorkbench.vue'
+import WorkbenchAddMenu from './components/workbench/WorkbenchAddMenu.vue'
+import { requestTerminalWorkbenchOpen } from '@/workbench/terminalItems'
+import { requestBrowserWorkbenchOpen } from '@/workbench/browserItems'
+import { requestEditorWorkbenchOpen } from '@/workbench/editorItems'
+import { requestRuntimeWorkbenchOpen } from '@/workbench/runtimeItems'
 import TitleBarControls from './components/shell/TitleBarControls.vue'
 import { useBgm } from './composables/useBgm'
 import { useSidebarLayout } from './composables/useSidebarLayout'
@@ -605,7 +628,6 @@ import { useToasts } from './composables/useToasts'
 import { readStoredSessionKeys } from './utils/sidebarStorage'
 import PaperGrain from '@/components/ink/PaperGrain.vue'
 import DesktopPet from '@/components/pet/DesktopPet.vue'
-import SidebarPetModule from '@/components/pet/SidebarPetModule.vue'
 import { useConfirm } from './composables/useConfirm'
 import { useProjectWorkspaces } from './composables/useProjectWorkspaces'
 import { useFreshTaskDraft } from './composables/useFreshTaskDraft'
@@ -618,6 +640,13 @@ import { installSessionNavigationDiagConsole, recordSessionNavigationDiag } from
 import type { RpcEventHandler } from '@/lib/rpc'
 import { isMacPlatform } from './utils/browser'
 import { useShortcutsStore } from './stores/shortcuts'
+import { useShellLayoutStore } from './stores/shellLayout'
+import { useShellShortcuts, bindingToAriaKeyshortcuts } from '@/composables/shell/shellShortcuts'
+import { shellTopbarHeight, shellTopbarTier } from '@/composables/shell/shellLayout'
+import { useShellCopy } from '@/composables/shell/shellCopy'
+import TopbarStatusBand from '@/components/shell/TopbarStatusBand.vue'
+import TopDropPanel from '@/components/shell/TopDropPanel.vue'
+import { useLlmProfiles } from '@/composables/useLlmProfiles'
 import { bindingMatches, formatBinding } from './utils/keychord'
 import { SIDEBAR_MIN_WIDTH, type SidebarWidthPreference } from './utils/sidebarLayout'
 import {
@@ -648,18 +677,33 @@ const workbenchStore = useWorkbenchStore()
  * 右侧栏与它的折叠按钮据此左移，二者各占其位。
  */
 const layoutViewportWidth = ref(typeof window === 'undefined' ? 0 : window.innerWidth)
+// 工作台自身与 WorkbenchHost 共用同一个判据：WorkbenchHost 测的是它父级
+// `.app-workspace` 的宽度，而 docked 侧栏会把 `.main` 推窄。此前这里用
+// `window.innerWidth` 判 split，1024 下会出现「侧栏 260 + 工作台 512」的
+// 幽灵占位（工作台实际已是 overlay），把会话列凭空压窄。实测工作区宽度后，
+// 两处得到同一个数。
+const workspaceRef = ref<HTMLElement | null>(null)
+const workspaceWidth = ref(0)
+let workspaceObserver: ResizeObserver | null = null
 const workbenchInsetRight = computed(() => {
   if (!workbenchStore.expanded || !workbenchStore.activeItem) return 0
-  const mode = workbenchLayoutMode({ availableWidth: layoutViewportWidth.value })
+  const available = workspaceWidth.value > 0 ? workspaceWidth.value : layoutViewportWidth.value
+  const mode = workbenchLayoutMode({ availableWidth: available })
   if (mode !== 'split') return 0
   return workbenchEffectiveWidth(
     workbenchStore.widthPreference,
     mode,
-    layoutViewportWidth.value,
+    available,
   )
 })
+function measureWorkspaceWidth() {
+  const el = workspaceRef.value
+  if (!el) return
+  if (el.clientWidth > 0) workspaceWidth.value = el.clientWidth
+}
 function syncLayoutViewport() {
   layoutViewportWidth.value = window.innerWidth
+  measureWorkspaceWidth()
 }
 // 星夜天空画布只服务 `marguerite-night`；用 resolvedTheme 而不是 theme，
 // 这样 'system' 落到 light/dark 时不会误挂载。
@@ -680,6 +724,18 @@ function detectWebGL(): boolean {
 // 液态玻璃背景层只服务 `liquid-glass`；同样用 resolvedTheme，避免 system 误挂载。
 const glassActive = computed(() => appStore.resolvedTheme === 'liquid-glass')
 const shortcutsStore = useShortcutsStore()
+const shellStore = useShellLayoutStore()
+const shellCopy = useShellCopy()
+const topSheetTriggerRef = ref<HTMLButtonElement | null>(null)
+const topSheetBinding = computed(() => shortcutsStore.effectiveBinding('toggle-top-panel'))
+const topSheetHint = computed(() => formatBinding(topSheetBinding.value, isMac))
+const topSheetAriaShortcut = computed(() => bindingToAriaKeyshortcuts(topSheetBinding.value, isMac))
+const topSheetBadge = computed(() => appStore.approvalCount + appStore.sidecarOfflineApprovals)
+const topSheetTitle = computed(() => (
+  topSheetHint.value
+    ? `${shellCopy.value.sheet.topTrigger} (${topSheetHint.value})`
+    : shellCopy.value.sheet.topTrigger
+))
 const artifactImageLightbox = provideArtifactImageLightbox()
 const { t } = useI18n()
 const $route = useRoute()
@@ -688,18 +744,26 @@ const $route = useRoute()
 // 真机缺陷（2026-10-23）：该窗口宽度落入移动断点，顶栏与底部 tabbar 会盖在宠物上。
 // 用 `<html data-surface="pet-overlay">` 作为单一开关，样式集中在 base.css，
 // 避免在 App.vue 十几处外壳节点上逐个加 v-if（漏一个就是一块残影）。
-const isPetOverlayRoute = computed(() => $route.meta?.viewKey === 'pet-overlay')
-// P0-4：任务悬浮球是同一类无壳窗口，复用同一 data-surface 开关隐藏外壳。
+// P0-4 / WP-C：任务悬浮球与居中对话浮窗是同一类无壳窗口，复用同一 data-surface
+// 开关隐藏外壳（样式集中在 base.css 的 `html:is([data-surface=…])` 规则）。
+// 名单是**封闭集合**：新增无壳窗口必须同时改这里与 base.css，漏一处就是一块残影。
+const SHELLLESS_SURFACES = new Set<unknown>([
+  'pet-overlay',
+  'task-overlay',
+  'conversation-float',
+])
 const overlaySurface = computed(() => {
   const viewKey = $route.meta?.viewKey
-  return viewKey === 'pet-overlay' || viewKey === 'task-overlay' ? String(viewKey) : ''
+  return SHELLLESS_SURFACES.has(viewKey) ? String(viewKey) : ''
 })
+/** 当前路由是否是无壳窗口（状态栏等外壳节点据此隐藏）。 */
+const isShelllessRoute = computed(() => overlaySurface.value !== '')
 watch(
   overlaySurface,
   (surface) => {
     const html = document.documentElement
     if (surface) html.dataset.surface = surface
-    else if (html.dataset.surface === 'pet-overlay' || html.dataset.surface === 'task-overlay') {
+    else if (html.dataset.surface && SHELLLESS_SURFACES.has(html.dataset.surface)) {
       delete html.dataset.surface
     }
   },
@@ -713,13 +777,44 @@ type SidebarResizerHandle = { cancel: () => boolean }
 const sidebarResizerRef = ref<SidebarResizerHandle | null>(null)
 
 const {
+  viewportWidth,
   mode: sidebarLayoutMode,
   dynamicMax: sidebarDynamicMaximum,
   effectiveWidth: sidebarEffectiveWidth,
 } = useSidebarLayout()
 const isSidebarDrawer = computed(() => sidebarLayoutMode.value === 'drawer')
 const isSidebarResizable = computed(() => sidebarLayoutMode.value === 'resizable')
+// 顶栏档位必须用**顶栏容器宽**判定（1024 视口 + 260 左栏时顶栏只有 764），
+// 不能看 viewportWidth；测量前用「视口 − 左栏生效宽」作为保守回退。
+const topbarRef = ref<HTMLElement | null>(null)
+const topbarContainerWidth = ref(0)
+const effectiveTopbarWidth = computed(() => (
+  topbarContainerWidth.value > 0
+    ? topbarContainerWidth.value
+    : Math.max(0, viewportWidth.value - (appStore.sidebarOpen ? sidebarEffectiveWidth.value : 0))
+))
+const topbarTier = computed(() => shellTopbarTier(effectiveTopbarWidth.value))
+const topbarHeight = computed(() => shellTopbarHeight(topbarTier.value))
+/** ≤compact：顶栏语言/主题/音乐与工作台入口收进溢出菜单。 */
+const isCompactTopbar = computed(() => topbarTier.value !== 'full')
 const sidebarResizeActive = ref(false)
+
+function measureTopbarWidth() {
+  const element = topbarRef.value
+  if (!element) return
+  const measured = element.clientWidth || element.getBoundingClientRect().width || 0
+  if (measured > 0) topbarContainerWidth.value = measured
+}
+let topbarObserver: ResizeObserver | null = null
+function observeTopbarWidth() {
+  if (typeof ResizeObserver === 'undefined') return
+  const element = topbarRef.value
+  if (!element) return
+  measureTopbarWidth()
+  topbarObserver?.disconnect()
+  topbarObserver = new ResizeObserver(measureTopbarWidth)
+  topbarObserver.observe(element)
+}
 
 function setSidebarCssWidth(width: number) {
   if (!Number.isFinite(width)) return
@@ -795,7 +890,26 @@ void whenI18nReady().then(() => { applyRouteDocumentTitle() })
 const { allSessions, sessionListError, isLoading, loadSessions, applySessionRunStatus, forgetSessions } = useSessions(
   optionalSessionRpcCallOptions,
 )
-const { bottomRoutes, workNav, groupedNav, collapsedGroups, toggleGroup } = useNavigation()
+// 顶栏状态带的数据源：模型走 useLlmProfiles（config.get + models.changed），
+// 运行中任务按 sessions 列表真实 runStatus 计数；读不到模型时显示「—」。
+const { active: activeLlmProfile } = useLlmProfiles()
+const topbarModelLabel = computed(() => {
+  const model = String(activeLlmProfile.value.model || '').trim()
+  if (!model) return null
+  const provider = String(activeLlmProfile.value.provider || '').trim()
+  return provider ? `${model} · ${provider}` : model
+})
+const topbarRunningTaskCount = computed<number | null>(() => {
+  // 连接断开 / 列表读取失败时，0 是假事实；交给状态带显示「—」。
+  if (!rpcStore.isConnected || sessionListError.value) return null
+  return allSessions.value.filter(item => item.runStatus === 'running').length
+})
+// 断连时 onApprovalConnectionState 会把 pendingApprovals 清空（见下方审批订阅），
+// 所以那时的 0 是「未知」而不是「没有待审批」；同样交给状态带显示「—」。
+const topbarApprovalCount = computed<number | null>(() => (
+  rpcStore.isConnected ? appStore.approvalCount : null
+))
+const { bottomRoutes, primaryRail } = useNavigation()
 // Axis-B: the active expressive skin for the routed content area (meta.skin).
 const { skinId, variants } = useSurfaceSkin()
 const { pushToast } = useToasts()
@@ -840,6 +954,33 @@ interface AppCronRunFinishedPayload {
 }
 
 let unsubscribeCronFinished: (() => void) | null = null
+let unsubscribeDesktopActionDone: (() => void) | null = null
+let unsubscribeReviewDone: (() => void) | null = null
+
+/**
+ * 桌面动作完成的全局回执：网关真的发 `desktop.action_done`，此前 webui 零订阅，
+ * 等于「做了但用户看不到」。这里用一条轻量 toast 呈现动作名与成败，不新增页面。
+ */
+function handleDesktopActionDone(payload: unknown) {
+  if (!payload || typeof payload !== 'object') return
+  const row = payload as Record<string, unknown>
+  const action = String(row.action || row.method || '').trim()
+  if (!action) return
+  pushToast(t('events.desktopActionDone', { action }), { tone: 'ok' })
+}
+
+/**
+ * 代码审查完成的全局回执：`session.event.review_done` 由 `review::publish_review_done`
+ * 真实发布，但此前 webui 不订阅。按问题数给出不同语气，避免「审查完了没人告诉用户」。
+ */
+function handleReviewDone(payload: unknown) {
+  if (!payload || typeof payload !== 'object') return
+  const row = payload as Record<string, unknown>
+  const stats = row.stats && typeof row.stats === 'object' ? row.stats as Record<string, unknown> : null
+  const raw = stats?.issues ?? row.issues
+  const count = Number.isFinite(Number(raw)) ? Number(raw) : 0
+  pushToast(t('events.reviewDone', { count }), { tone: count > 0 ? 'warn' : 'ok' })
+}
 
 function handleCronRunFinished(payload: unknown) {
   if (!payload || typeof payload !== 'object') return
@@ -903,12 +1044,122 @@ const sidebarToggleAriaShortcut = computed(() => {
 
 const themeMenuOpen = ref(false)
 const themeMenuRef = ref<InstanceType<typeof ThemeMenu> | null>(null)
+const topbarOverflowOpen = ref(false)
+const topbarOverflowRef = ref<HTMLElement | null>(null)
+
+// Leaving the phone breakpoint unmounts the menu; close its state so returning
+// does not re-open a popover the user never asked for.
+watch(isCompactTopbar, (compact) => {
+  if (!compact) topbarOverflowOpen.value = false
+})
 
 // "More themes…": the full theme list lives in Settings → Appearance. Close the
 // menu and deep-link straight to that section.
 function onOpenMoreThemes() {
   handleNavClick()
   router.push('/settings/appearance')
+}
+
+/** ≤820px 右侧浮条隐藏后，顶栏溢出菜单是工作台的常驻入口。 */
+function openChatWorkbenchFromTopbar() {
+  topbarOverflowOpen.value = false
+  requestChatWorkbenchOpen('files')
+}
+
+/** 顶栏状态带：模型 → 设置·模型；运行中任务 → 任务记录；审批 → 被阻断任务。 */
+function onTopbarOpenModel() {
+  void router.push('/settings/provider')
+}
+
+function onTopbarFilterRunning() {
+  topbarOverflowOpen.value = false
+  void router.push('/sessions')
+}
+
+function onTopbarStatusSummary() {
+  if (appStore.approvalCount > 0) openBlockedApprovalSession()
+  else onTopbarFilterRunning()
+}
+
+/* ── 顶部下拉 / 底部上拉（M2） ─────────────────────────────────────── */
+
+function focusDockPullUp() {
+  void nextTick(() => {
+    document.querySelector<HTMLElement>('[data-testid="dock-pullup"]')?.focus()
+  })
+}
+
+/** 顶部通知/状态下拉：非模态；关闭后焦点回到顶栏触发按钮。 */
+function toggleTopSheet() {
+  if (shellStore.topSheetOpen) closeTopSheet()
+  else shellStore.openTopSheet()
+}
+
+function closeTopSheet() {
+  shellStore.closeTopSheet()
+  void nextTick(() => topSheetTriggerRef.value?.focus())
+}
+
+function onTopSheetOpenApproval(approval: PendingApproval) {
+  closeTopSheet()
+  appStore.requestApprovalFocus(approval)
+  switchToSession(approval.sessionKey, 'approval.topSheet')
+}
+
+function onTopSheetOpenSessions() {
+  closeTopSheet()
+  void router.push('/sessions')
+}
+
+function onTopSheetOpenConnection() {
+  closeTopSheet()
+  openConnectionSettings()
+}
+
+/**
+ * Ctrl+Shift+J：底部上拉大面板。
+ *
+ * 与 Ctrl+J 的底栏三态严格分开：Ctrl+J 仍是 hidden→compact→expanded→hidden；
+ * 本快捷键只开/关大面板。大面板只在聊天页挂载，其他路由先切到 /chat 再开。
+ * 关闭后焦点回到底栏「上拉」按钮（若刚切路由尚未挂载则跳过）。
+ */
+function onShellToggleBottomPanel() {
+  if (shellStore.bottomSheetOpen) {
+    shellStore.closeBottomSheet()
+    focusDockPullUp()
+    return
+  }
+  if (!isChatRoute.value) void router.push('/chat')
+  shellStore.openBottomSheet()
+}
+
+// 顶部下拉是全局浮层；路由变化时收起，避免跨页残留。
+watch(() => $route.fullPath, () => {
+  if (shellStore.topSheetOpen) shellStore.closeTopSheet()
+})
+
+function workbenchPanelScope(): string {
+  return currentSessionKey.value || 'app'
+}
+
+function onAddTerminalPanel() {
+  topbarOverflowOpen.value = false
+  requestTerminalWorkbenchOpen(workbenchPanelScope())
+}
+
+function onAddBrowserPanel(url: string) {
+  topbarOverflowOpen.value = false
+  requestBrowserWorkbenchOpen(url)
+}
+
+function onAddEditorPanel(path: string) {
+  topbarOverflowOpen.value = false
+  requestEditorWorkbenchOpen({ scopeId: workbenchPanelScope(), path })
+}
+
+function onAddRuntimePanel() {
+  topbarOverflowOpen.value = false
+  requestRuntimeWorkbenchOpen(workbenchPanelScope())
 }
 
 function onThemePick(mode: ThemeMode) {
@@ -1316,44 +1567,40 @@ function handleNavClick() {
 }
 
 // ── Icon-rail mode ────────────────────────────────────────────────────────
-// Narrow icon-only sidebar. Docked-only (drawer mode keeps the full column)
-// and driven by the persisted `appStore.sidebarIconRail` preference.
+// Narrow icon-only sidebar. Docked-only (drawer mode keeps the full column).
+// 两个来源：① 用户持久化的 `appStore.sidebarIconRail`；② 窄视口自动折叠。
+// 自动折叠是 per-window 状态，不写 localStorage —— 用户把窗口拉宽后仍应回到
+// 自己保存的偏好，而不是被一次 1024px 的窗口永久改成图标栏。
+const AUTO_ICON_RAIL_MAX_WIDTH = 1100
+const autoIconRailOptOut = ref(false)
+const autoIconRail = computed(() => (
+  !appStore.sidebarIconRail
+  && appStore.sidebarOpen
+  && !isSidebarDrawer.value
+  && viewportWidth.value > 0
+  && viewportWidth.value <= AUTO_ICON_RAIL_MAX_WIDTH
+  && !autoIconRailOptOut.value
+))
 const iconRailActive = computed(
-  () => appStore.sidebarIconRail && appStore.sidebarOpen && !isSidebarDrawer.value,
+  () => (appStore.sidebarIconRail || autoIconRail.value)
+    && appStore.sidebarOpen
+    && !isSidebarDrawer.value,
 )
 
-/** Group anchors in icon-rail mode: one flyout open at a time. */
-const openIconGroupId = ref<string | null>(null)
-
-function toggleIconGroupFlyout(id: string) {
-  openIconGroupId.value = openIconGroupId.value === id ? null : id
+/** 手动展开窄视口的自动图标栏：记一次本窗 override，直到窗口变宽再重置。 */
+function toggleIconRail() {
+  // 自动折叠生效时，用户点这一下就是要「展开」：只关自动折叠，不再把持久化
+  // 偏好翻成 true（否则 auto 退出、appStore 又变 true，视觉上毫无变化）。
+  if (autoIconRail.value) {
+    autoIconRailOptOut.value = true
+    return
+  }
+  appStore.toggleSidebarIconRail()
 }
 
-function closeIconGroupFlyout() {
-  openIconGroupId.value = null
-}
-
-/** Leave only when the mouse isn't moving onto the flyout of the same group. */
-function onIconAnchorLeave(id: string) {
-  if (openIconGroupId.value === id) openIconGroupId.value = null
-}
-
-/**
- * Section anchors carry no per-group metadata in the route table, so the
- * glyphs are mapped here (ids come from NavGroupId in router/nav.ts).
- */
-const GROUP_ICONS = {
-  Work: 'listChecks',
-  Operate: 'boxes',
-  Observe: 'eye',
-  Settings: 'settings',
-  Extras: 'sparkles',
-} as const
-
-/** A group anchor reads active when any of its items matches the route. */
-function isGroupNavActive(section: { items: Array<{ path: string }> }): boolean {
-  return section.items.some(item => isPrimaryNavActive(item.path))
-}
+watch(viewportWidth, width => {
+  if (width > AUTO_ICON_RAIL_MAX_WIDTH) autoIconRailOptOut.value = false
+})
 
 function openSidebarDrawer() {
   if (appStore.sidebarOpen) return
@@ -1919,6 +2166,29 @@ watch(
   },
 )
 
+/**
+ * Ctrl/⌘+Shift+E：右槽检查器开关。若当前是宽工作台，先收起工作台再回落检查器；
+ * 不在聊天页时先进入聊天页再打开（右槽由 ChatView 承载）。
+ */
+function onShellToggleInspector() {
+  // 工作台开着时先收工作台，保证同一右槽只留一个面板。
+  if (workbenchStore.expanded && workbenchStore.activeItem) {
+    workbenchStore.setExpanded(false)
+    shellStore.openInspector()
+    return
+  }
+  if (shellStore.rightPanel === 'workbench') {
+    shellStore.openInspector()
+    return
+  }
+  if (!isChatRoute.value) {
+    void router.push('/chat')
+    shellStore.openInspector()
+    return
+  }
+  shellStore.toggleRight()
+}
+
 function handleKeydown(e: KeyboardEvent) {
   // Chord bindings carry the primary modifier as Cmd on Apple platforms and Ctrl
   // elsewhere — and require the other modifier to be absent — so we never match
@@ -1929,22 +2199,12 @@ function handleKeydown(e: KeyboardEvent) {
   // lets the shortcut fire from inside the composer textarea, where the cursor
   // usually sits.
   //
-  // Configurable chord shortcuts, consulted from the shortcuts store so the
-  // Keyboard settings section is the single source of truth. effectiveBinding
-  // returns null for a disabled shortcut, so bindingMatches skips it. New chat
-  // is checked first because the palette's no-shift binding would otherwise also
-  // match a Shift+K press under a looser guard. preventDefault still runs before
-  // the settingsOverlay guard so the browser never sees the chord.
+  // Ctrl+B / Ctrl+J / Ctrl+Shift+E now live in `useShellShortcuts` (input-aware,
+  // with conflict detection). This handler keeps only the chords whose legacy
+  // semantics differ: palette / quick-open / new-chat may fire from the composer.
   const paletteBinding = shortcutsStore.effectiveBinding('command-palette')
   const quickOpenBinding = shortcutsStore.effectiveBinding('quick-open')
   const newChatBinding = shortcutsStore.effectiveBinding('new-chat')
-  const toggleSidebarBinding = shortcutsStore.effectiveBinding('toggle-sidebar')
-  if (bindingMatches(e, toggleSidebarBinding, isMac)) {
-    e.preventDefault()
-    if (e.repeat || settingsOverlayOpen.value) return
-    toggleDock('shortcut')
-    return
-  }
   if (bindingMatches(e, newChatBinding, isMac)) {
     e.preventDefault()
     if (settingsOverlayOpen.value) return
@@ -1974,6 +2234,11 @@ function handleKeydown(e: KeyboardEvent) {
   // run later and are NOT covered by this guard; their collision with the
   // sidebar-Escape branch is ruled out by the mobile-only gate below instead.
   if (e.defaultPrevented) return
+
+  if (e.key === 'Escape' && topbarOverflowOpen.value) {
+    topbarOverflowOpen.value = false
+    return
+  }
 
   if (e.key === 'Escape' && themeMenuOpen.value) {
     themeMenuOpen.value = false
@@ -2153,10 +2418,41 @@ watch(() => appStore.approvalCount, count => {
 
 useDocumentEvent('keydown', handleKeydown)
 
+// Shell chords (Ctrl/⌘+B / J / Shift+E): input-aware and conflict-checked.
+// Command palette stays in handleKeydown because it intentionally fires from
+// inside the composer (legacy behaviour), so we disable the composable's copy.
+useShellShortcuts(
+  {
+    toggleLeft: () => toggleDock('shortcut'),
+    toggleDock: () => shellStore.cycleDock(),
+    toggleInspector: onShellToggleInspector,
+    toggleBottomPanel: onShellToggleBottomPanel,
+    toggleTopPanel: toggleTopSheet,
+    openCommandPalette: () => { commandPaletteOpen.value = !commandPaletteOpen.value },
+  },
+  {
+    includeCommandPalette: false,
+    guard: () => !settingsOverlayOpen.value,
+  },
+)
+
+// Phone topbar overflow: a tap anywhere outside the trigger/menu closes it.
+useDocumentEvent('click', (e) => {
+  if (!topbarOverflowOpen.value) return
+  if (e.target instanceof Node && topbarOverflowRef.value?.contains(e.target)) return
+  topbarOverflowOpen.value = false
+})
+
 onMounted(() => {
   appAutomaticRpcMounted = true
-  // 工作台与右侧栏的宽度联动依赖视口宽度：跟随窗口变化重新计算 inset。
+  // 工作台与右侧栏的宽度联动改用实测工作区宽度：侧栏 dock/收起会改变
+  // `.app-workspace` 的宽度，但不会触发 window resize，必须用 ResizeObserver。
   window.addEventListener('resize', syncLayoutViewport)
+  measureWorkspaceWidth()
+  if (typeof ResizeObserver !== 'undefined' && workspaceRef.value) {
+    workspaceObserver = new ResizeObserver(measureWorkspaceWidth)
+    workspaceObserver.observe(workspaceRef.value)
+  }
   // WebGL 探测放在挂载后：不 import three（那是几百 KB），只用一次性的原生上下文探测
   webglOk.value = detectWebGL()
   // 环境音：读取持久化偏好；开启过的话等第一次用户手势再启动（浏览器自动播放策略）
@@ -2168,8 +2464,9 @@ onMounted(() => {
   // 看不到已选壁纸（真机）。这里在应用挂载时统一还原一次。
   restoreStoredWallpaper()
   // 桌面桌宠悬浮窗：上次开过就在启动后恢复（幂等）。
-  // 必须排除 /pet-overlay 自身 —— 悬浮窗加载的也是本应用，否则会自我唤醒。
-  if (!isPetOverlayRoute.value) void restorePetOverlayPreference()
+  // 必须排除**所有无壳浮窗**自身（pet-overlay / task-overlay / conversation-float）
+  // —— 它们加载的也是本应用，否则每个浮窗启动时都会各自再唤醒一个桌宠窗口，越开越多。
+  if (!isShelllessRoute.value) void restorePetOverlayPreference()
   window.visualViewport?.addEventListener('resize', syncMobileKeyboard)
   window.addEventListener(LOCAL_SESSIONS_DELETED_EVENT, handleLocalSessionsDeleted)
   window.addEventListener(LOCAL_SESSION_RESET_EVENT, handleLocalSessionReset)
@@ -2182,6 +2479,9 @@ onMounted(() => {
   // Keep the approval badge/count live app-wide, not just on the Approvals page.
   subscribeApprovals()
   unsubscribeCronFinished = rpcStore.on('cron.run.finished', handleCronRunFinished)
+  // 推送面收口（G2）：两条「真发了但没人订阅」的事件在这里补上真实消费者。
+  unsubscribeDesktopActionDone = rpcStore.on('desktop.action_done', handleDesktopActionDone as RpcEventHandler)
+  unsubscribeReviewDone = rpcStore.on('session.event.review_done', handleReviewDone as RpcEventHandler)
   // Global runtime-mode subscription (upgrade-masterplan §5): a mode switch in
   // ControlCenter now propagates to the top bar / sidebar / open views instantly.
   initActiveMode()
@@ -2191,6 +2491,8 @@ onMounted(() => {
   // Publish the topbar app cluster's live width as --topbar-right-reserve
   // (see publishTopbarRightReserve).
   void nextTick(observeTopbarRight)
+  // 顶栏档位按自身容器宽实时判定（左栏 dock/隐藏都会改变它）。
+  void nextTick(observeTopbarWidth)
   // 每 30 秒刷新会话列表，更新运行状态和闲置时间（后台标签页不刷，见上）
   sessionStatusTimer = window.setInterval(() => {
     if (document.visibilityState !== 'visible') return
@@ -2202,6 +2504,10 @@ onUnmounted(() => {
   removeInternalLinkGuard()
   appAutomaticRpcMounted = false
   window.removeEventListener('resize', syncLayoutViewport)
+  workspaceObserver?.disconnect()
+  workspaceObserver = null
+  topbarObserver?.disconnect()
+  topbarObserver = null
   sidebarRefreshPending = false
   window.removeEventListener(LOCAL_SESSIONS_DELETED_EVENT, handleLocalSessionsDeleted)
   window.removeEventListener(LOCAL_SESSION_RESET_EVENT, handleLocalSessionReset)
@@ -2214,6 +2520,10 @@ onUnmounted(() => {
   unsubscribeApprovals()
   unsubscribeCronFinished?.()
   unsubscribeCronFinished = null
+  unsubscribeDesktopActionDone?.()
+  unsubscribeDesktopActionDone = null
+  unsubscribeReviewDone?.()
+  unsubscribeReviewDone = null
   disposeActiveMode()
   void rpcStore.call('cron.unsubscribe', {}).catch(() => undefined)
   if (titleDebounce) {
@@ -2237,6 +2547,30 @@ onUnmounted(() => {
    scoped attribute lands on them and a plain descendant selector matches. */
 .topbar--desktop-shell .topbar-right {
   padding-inline-end: 110px;
+}
+
+/* 顶部下拉的常驻入口：任何档位都在同一个小按钮上，计数用 badge 叠加，
+   不参与状态带的优先级折叠。 */
+.topbar-notify {
+  flex: 0 0 auto;
+  position: relative;
+}
+
+.topbar-notify__badge {
+  align-items: center;
+  background: var(--danger);
+  border-radius: var(--radius-pill);
+  color: var(--bg);
+  display: inline-flex;
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  height: 16px;
+  justify-content: center;
+  min-width: 48px;
+  padding: 0 var(--sp-1);
+  position: absolute;
+  right: -3px;
+  top: -3px;
 }
 
 /* Custom title-bar drag region (Tauri shell only).
@@ -2284,7 +2618,7 @@ onUnmounted(() => {
   background: transparent;
   color: var(--text-dim);
   font: inherit;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -2307,7 +2641,7 @@ onUnmounted(() => {
   text-align: left;
 }
 .sidebar-group__count {
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 500;
   opacity: 0.6;
 }
@@ -2319,7 +2653,7 @@ onUnmounted(() => {
 }
 .sidebar-fn-item--nested {
   padding-left: 26px;
-  font-size: 13px;
+  font-size: var(--fs-xs);
 }
 
 .app-workspace {
@@ -2365,6 +2699,27 @@ onUnmounted(() => {
   /* `.content` 自带 sp-4 内边距：这里只补下间距，避免横向缩进叠加。 */
   margin: 0 0 var(--sp-3);
   max-width: 56rem;
+}
+
+/* 网关四类故障横幅：与 host-exit 同为内容区顶部的 in-flow 提示条，
+   不抢聊天输入区的布局高度。 */
+.app-gateway-failure {
+  flex: 0 0 auto;
+  margin: 0 0 var(--sp-2);
+  max-width: 56rem;
+}
+
+.content--chat > .app-gateway-failure {
+  position: absolute;
+  top: var(--sp-2);
+  left: 50%;
+  z-index: 5;
+  width: min(56rem, calc(100% - (2 * var(--sp-4))));
+  transform: translateX(-50%);
+}
+
+.content--chat > .app-gateway-failure + .app-host-exit {
+  top: 5.5rem;
 }
 
 /* 聊天路由例外：`.chat` 是 `height:100%` 的纵向 flex，任何 in-flow 兄弟都会把

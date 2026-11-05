@@ -320,7 +320,7 @@ function onBackdrop(e: MouseEvent) {
   inset: 0;
   /* Modal tier, matching the command palette: above the fixed sidebar and the
      settings overlay so the scrim dims every shell surface. */
-  z-index: 320;
+  z-index: var(--layer-modal-scrim);
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -529,7 +529,7 @@ function onBackdrop(e: MouseEvent) {
   }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   .quick-open-backdrop {
     padding: 8vh 12px 12px;
   }

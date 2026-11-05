@@ -100,7 +100,7 @@ function approvalLabel(approval: ComputerUseApproval): string {
   background: var(--bg-hover);
   color: var(--text-muted);
   font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: var(--fs-2xs);
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
@@ -148,7 +148,7 @@ function approvalLabel(approval: ComputerUseApproval): string {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: var(--fs-2xs);
   color: var(--text-muted);
 }
 
@@ -167,7 +167,7 @@ function approvalLabel(approval: ComputerUseApproval): string {
   border-radius: var(--radius-sm);
   background: var(--bg-hover);
   color: var(--text-muted);
-  font-size: 0.625rem;
+  font-size: var(--fs-2xs);
   font-weight: 600;
 }
 

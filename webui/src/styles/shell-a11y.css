@@ -1,0 +1,387 @@
+/*
+ * 外壳层可读性与点击目标下限（2026-11-02 · 1024×550 真机回归）。
+ *
+ * 现场问题：
+ *   · 侧栏 / 状态条 / 右槽浮条里仍有大量 9.5–11px 文本；
+ *   · 20–26px 的图标按钮低于 28px 点击目标；
+ *   · 背景整幅插画上的提示条没有局部 scrim，文字对比度随画面明暗漂移。
+ *
+ * 本文件只做「外壳层」的下限收敛：字号、点击热区、局部 scrim、滚动条内缩。
+ * 不接管业务组件自己的排版变量，也不写任何裸 z-index（层级一律走 layers.css）。
+ * chat-view.css 属于并行会话，这里不覆盖它的任何规则；只在全局作用域下补
+ * 外壳组件与背景氛围层。
+ */
+
+:root {
+  /* 可读下限：正文 ≥12px，次要说明 ≥11px（WCAG 1.4.4 / 1.4.12 的工程化取值）。 */
+  /* 点击目标下限：桌面 28px；粗指针（触控）32px。 */
+  --shell-hit-min: 28px;
+  --shell-hit-touch: 32px;
+  /* 右槽浮条统一宽度：竖排 12px 文字需要 44px 才不压字。 */
+  --shell-rail-width: 44px;
+}
+
+/* ── 1. 字号下限 ──────────────────────────────────────────────────────
+   只覆盖外壳区域里**显式写死**在 10–11px 的叶子文本；业务正文不动。 */
+
+/* 侧栏：分组标题、计数、时间戳、项目行 */
+#app .sidebar-group__title,
+#app .sidebar-project-disclosure,
+#app .sidebar-idle-time,
+#app .sidebar-fn-label {
+  font-size: var(--fs-xs);
+}
+
+#app .sidebar-group__count {
+  font-size: var(--fs-2xs);
+}
+
+/* 分组标题 12px：浅色主题下 --text-dim 只有 4.14:1，抬到 --text-muted。 */
+#app .sidebar-group__title {
+  color: var(--text-muted);
+}
+
+/* 顶栏模型指示：name/provider 是 12px 正文，浅色主题下 --text-dim 与
+   --bg-surface 只有 4.29:1；抬到 --text-muted（实测 6.27:1）。 */
+#app .model-indicator__name,
+#app .model-indicator__provider {
+  color: var(--text-muted);
+}
+
+/* 顶栏状态带与底栏 */
+#app .status-band,
+#app .status-band__chip,
+#app .dock-host__hint,
+#app .dock-host__notice,
+#app .dock-host__label,
+#app .dock-host__tab,
+#app .dock-feed__row,
+#app .dock-feed__empty {
+  font-size: var(--fs-xs);
+}
+
+/* 右槽浮条：竖排标签是主操作名，必须按正文处理 */
+#app .rs-toggle__label,
+#app .wam__rail-label {
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.25;
+  letter-spacing: 0.06em;
+}
+
+/* 新增面板浮条与展开面板同宽同高：英文竖排 "Add panel" 在 86px 高、12px 字
+   下需要约 96px（图标 18 + 最长列 5 字 × 12 + 间距），86px 会把 "panel" 切掉。
+   104px 与 rs-toggle 对齐，550 高窗口下仍完整落在底栏上方。 */
+#app .wam--rail .wam__trigger {
+  width: var(--shell-rail-width);
+  height: 104px;
+}
+
+/* 指挥台与产线状态条 */
+#app .cmd-deck,
+#app .cmd-deck__action,
+#app .ld__title,
+#app .ld__shape,
+#app .ld__armState,
+#app .ld__gate {
+  font-size: var(--fs-xs);
+}
+
+/* 设置入口收敛：侧栏「设置」是全局主入口（data-entry-scope=global），
+   指挥台的「打开设置」是当前会话的次级入口（只直达连接/模型/运行模式）。
+   次级入口保持幽灵态，不与该场景的主动作抢视觉。 */
+#app .cmd-deck__action[data-entry-scope='session'] {
+  border-style: dashed;
+  color: var(--text-muted);
+}
+
+/* 背景插画上的模式提示条：安静态也要有可读底 */
+#app .mode-hint-bar {
+  font-size: var(--fs-xs);
+}
+
+/* ── 顶栏路由动作：窄容器按优先级折叠 ────────────────────────────────
+   1024 实测聊天页标题栏右侧动作总宽 530px，而可用内容宽只有 ~500px：
+   「New expert session」的 114px 文字把 Share / 复制 / 压缩三个按钮挤到
+   顶栏状态带下面（Share 被裁成 "Share C"）。这两个入口都带 aria-label，
+   窄容器收成图标后仍可点、可读屏；分享文字标签直接隐藏。
+   1280 起恢复文字，不改变桌面宽屏语义。 */
+/* 右槽浮条统一锚定在「底栏上方 32px」的右下角，而不是视口垂直中线：
+   LineDock 永远在底栏上方约 284px，中线浮条在 1024 会压住它、在 1440 会压住
+   它的底边。底栏上方 64px 起、向上叠 104px 两枚，三档实测都在 LineDock 与
+   底栏之间。 */
+#app .rs-toggle {
+  top: auto;
+  bottom: calc(var(--shell-dock-bottom, 32px) + 32px);
+  transform: none;
+}
+
+#app .wam--rail {
+  top: auto;
+  bottom: calc(var(--shell-dock-bottom, 32px) + 32px + 104px + 12px);
+}
+
+/* 底栏展开时，浮条跟着抬到展开高度之上，避免被 200px 底栏盖住。 */
+#app:has(.dock-host--expanded) .rs-toggle {
+  bottom: calc(200px + 32px);
+}
+
+#app:has(.dock-host--expanded) .wam--rail {
+  bottom: calc(200px + 32px + 104px + 12px);
+}
+
+@media (max-width: 1100px) {
+  /* 窄容器收成单个入口：保留「展开面板」；「新增面板」不再浮出，
+     统一走顶栏「更多」菜单里已经存在的同一入口（App.vue 已接线）。 */
+  #app .wam--rail {
+    display: none;
+  }
+
+  #app .chat-header .chat-share-btn__label {
+    display: none;
+  }
+
+  #app .chat-header .chat-share-btn {
+    width: 30px;
+    min-width: 0;
+    padding-inline: 0;
+    justify-content: center;
+  }
+
+  #app .chat-header .expert-picker__label {
+    display: none;
+  }
+
+  #app .chat-header .expert-picker__trigger {
+    width: 30px;
+    min-width: 0;
+    padding-inline: 0;
+    gap: 0;
+    justify-content: center;
+  }
+}
+
+/* 聊天标题栏在顶栏里的宽度：它和模型指示是同一个 flex 轨道的两个孩子。
+   默认 `flex: 0 0 auto; width: 100%` 会按整条轨道宽（737）排版，从模型 chip
+   之后（x=334）一路溢出到 x=1071，把 Share / 复制 / 压缩压到顶栏状态带下面。
+   `flex: 1 1 0` 让它只吃「模型 chip 之后的剩余宽」，并去掉重复预留的
+   `--topbar-right-reserve`（状态带在轨道外，不需要标题栏再让一次）。 */
+#app #app-route-header > .chat-header {
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto;
+  padding-right: var(--sp-3);
+}
+
+/* 用量脚注、编排滚动条：次要说明，不低于 11px */
+#app .chat-usage-strip,
+#app .orch-status__item {
+  font-size: var(--fs-2xs);
+}
+
+/* ── 2. 点击热区 ──────────────────────────────────────────────────────
+   视觉尺寸可以保持紧凑，但热区必须够大：
+     ① 能改布局的按钮直接给 min-height；
+     ② 20px 的侧栏行内按钮用透明 ::after 向外扩 4px（不改变行高）。 */
+
+#app .status-band__chip {
+  height: var(--shell-hit-min);
+}
+
+#app .cmd-deck__action,
+#app .ld__toggle,
+#app .ld__gear,
+#app .ld__switch,
+#app .wam__item,
+#app .rs-tabs__add-menu button {
+  min-height: var(--shell-hit-min);
+}
+
+/* 分割按钮的尾部 caret 曾只有 16px 宽；热区抬到 28px，不改变图标居中对齐。 */
+#app .topbar .bgm-caret {
+  min-width: var(--shell-hit-min);
+}
+
+/* 右槽面板内的次级图标按钮 / 关闭标签按钮：视觉尺寸也抬到 28px。 */
+#app .rs-tab__close,
+#app .rs-artifact__btn {
+  width: var(--shell-hit-min);
+  height: var(--shell-hit-min);
+}
+
+#app .sidebar-group__header {
+  min-height: var(--shell-hit-min);
+}
+
+#app .sidebar-row-menu-btn,
+#app .sidebar-project-create-btn,
+#app .sidebar-project-info,
+#app .sidebar-project-action {
+  position: relative;
+}
+
+#app .sidebar-row-menu-btn::after,
+#app .sidebar-project-create-btn::after,
+#app .sidebar-project-info::after,
+#app .sidebar-project-action::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+
+/* 触控优先设备：外壳按钮统一抬到 32px 热区。 */
+@media (pointer: coarse) {
+  #app .status-band__chip,
+  #app .cmd-deck__action,
+  #app .ld__toggle,
+  #app .ld__gear,
+  #app .dock-host__toggle,
+  #app .dock-host__close,
+  #app .rs-icon-btn {
+    min-height: var(--shell-hit-touch);
+    min-width: var(--shell-hit-touch);
+  }
+
+  /* 侧栏 20px 行内按钮在触屏上扩到 32px 热区（视觉尺寸不变，避免撑高行）。 */
+  #app .sidebar-row-menu-btn::after,
+  #app .sidebar-project-create-btn::after,
+  #app .sidebar-project-info::after,
+  #app .sidebar-project-action::after {
+    inset: -6px;
+  }
+}
+
+/* ── 3. 外层滚动条收进内边距 ──────────────────────────────────────────
+   侧栏自身 overflow-y:auto；滚动条不再贴窗口最左缘画成游离细线，
+   而是留 3px 透明边，让轨道落在栏内。 */
+#app .sidebar {
+  scrollbar-gutter: stable;
+}
+
+#app .sidebar::-webkit-scrollbar {
+  width: 10px;
+}
+
+#app .sidebar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+#app .sidebar::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--text-dim) 55%, transparent);
+  background-clip: padding-box;
+  border: 3px solid transparent;
+  border-radius: var(--radius-pill);
+}
+
+#app .sidebar::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--text-muted) 70%, transparent);
+  background-clip: padding-box;
+}
+
+/* 图标轨只有 64px：不再为滚动条预留 10px（否则内容区只剩 54px，行内按钮
+   会被裁成一条）。图标轨自身不显示滚动条，滚轮/键盘仍可滚动。 */
+#app .sidebar--icons {
+  scrollbar-gutter: auto;
+}
+
+#app .sidebar--icons::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+/* ── 4. 背景插画 scrim ────────────────────────────────────────────────
+   全幅插画的上下缘与四角压暗，中心主体（岛屿/桌宠）保持清晰：
+   · 顶部 0–22% 压暗，保证顶栏下方标题与提示条对比度；
+   · 底部 0–28% 压暗，保证底栏 / composer 上沿文字可读；
+   · 四角径向渐晕，避免亮云直接顶到文字。 */
+#app .amb-bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: var(--layer-content);
+  pointer-events: none;
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--scrim) 42%, transparent) 0%,
+      transparent 24%
+    ),
+    linear-gradient(
+      0deg,
+      color-mix(in srgb, var(--scrim) 48%, transparent) 0%,
+      transparent 30%
+    ),
+    radial-gradient(
+      ellipse at 50% 46%,
+      transparent 34%,
+      color-mix(in srgb, var(--scrim) 34%, transparent) 100%
+    );
+}
+
+/* 背景安全区规则（实现位于 MargueriteRidge.vue 的 .marguerite-ridge__safety）：
+   右侧浮条 / 底栏 / 悬浮 composer 的落点区域内，背景里任何暖色木质结构都
+   不得读成「可操作面板」：
+     · 局部 scrim 不透明度 78%→52%；
+     · 背景亮度 ≤ 原值 0.50（实测 0.154 → 0.057）；
+     · 暖色像素占比 ≤5%（实测 44.6% → 0%）；
+     · 尺寸 min(440px,45vw) × min(320px,42vh)，只覆盖右下角安全区，
+       不覆盖中心岛体与任何前景控件。
+   验收方法：同一页面同一坐标下，隐藏/显示 `.marguerite-ridge__safety`
+   做 A/B 像素统计；该层位于 .marguerite-ridge（z-index:-1）内，永远在前景之下。 */
+
+/* 插画上的安静提示条：局部毛玻璃底，不再让灰字直接压在云层上。 */
+#app .mode-hint-bar:not(.mode-hint-bar--attention) {
+  width: fit-content;
+  max-width: min(100%, 60rem);
+  padding: 4px 10px;
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--bg-surface) 72%, transparent);
+  color: var(--text-muted);
+  backdrop-filter: blur(8px);
+}
+
+/* ── 5. 右槽浮条：短窗口不压底栏、不裁字 ──────────────────────────────
+   默认在视口垂直中线；窗口高度不足 460px 时改为右上角横排图标按钮，
+   保留 aria-label 与 tooltip，不再让竖排文字被窗口下沿切掉。 */
+@media (max-height: 460px) {
+  #app .rs-toggle {
+    top: calc(var(--shell-topbar-h, 48px) + 8px);
+    bottom: auto;
+    right: env(safe-area-inset-right, 0);
+    width: var(--shell-rail-width);
+    height: 44px;
+    transform: none;
+    border-right: 1px solid var(--border);
+    border-radius: var(--radius-md);
+  }
+
+  #app .wam--rail {
+    top: calc(var(--shell-topbar-h, 48px) + 8px);
+    right: calc(var(--shell-rail-width) + 8px);
+    width: var(--shell-rail-width);
+    height: 44px;
+  }
+
+  #app .wam--rail .wam__trigger {
+    width: var(--shell-rail-width);
+    height: 44px;
+    border-right: 1px solid var(--border);
+    border-radius: var(--radius-md);
+  }
+
+  #app .rs-toggle__label,
+  #app .wam__rail-label {
+    display: none;
+  }
+}
+
+/* 高对比偏好：把次要文字抬到正文色，保证 4.5:1。 */
+@media (prefers-contrast: more) {
+  #app .sidebar-idle-time,
+  #app .sidebar-group__count,
+  #app .chat-usage-strip,
+  #app .dock-host__hint {
+    color: var(--text-muted);
+  }
+}

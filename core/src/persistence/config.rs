@@ -390,18 +390,22 @@ impl GatewayConfig {
 }
 
 /// Bloom 并行编排配置（webui 模型策略/对话路由可见；默认关闭，零行为变化）
+///
+/// 消费边界（诚实标注）：`parallel_enabled` 由 Rust 对话路径读取；
+/// `selection_mode` / `all_failed_policy` / `candidates` 由 Python 侧车的
+/// `llm_ensemble.*` 真实现消费（本段是离线镜像，纯 Rust 离线模式不参与决策）。
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct BloomConfig {
     /// 是否启用 Captain+Copilot 双模型并行推理（对话路径走 BloomOrchestrator）
     #[serde(default)]
     pub parallel_enabled: bool,
-    /// 候选模型选择策略
+    /// 候选模型选择策略（由 Python 侧车消费；Rust 仅作离线镜像）
     #[serde(default)]
     pub selection_mode: String,
-    /// 全部候选失败时的策略
+    /// 全部候选失败时的策略（由 Python 侧车消费；Rust 仅作离线镜像）
     #[serde(default = "default_all_failed_policy")]
     pub all_failed_policy: String,
-    /// 集成候选模型配置
+    /// 集成候选模型配置（由 Python 侧车消费；Rust 仅作离线镜像）
     #[serde(default)]
     pub candidates: serde_json::Value,
 }
@@ -421,8 +425,6 @@ pub struct DreamConfig {
     pub enabled: bool,
     #[serde(default)]
     pub auto_schedule: bool,
-    #[serde(default)]
-    pub cadence_ms: u64,
 }
 
 /// 路由自学习配置（设置页 › 高级 › 记忆与自学习组）
@@ -470,10 +472,8 @@ pub struct ModelRoutingConfig {
     /// 候选模型列表（多模型融合/智能路由）
     #[serde(default)]
     pub candidate_models: Vec<String>,
-    /// 固定模型（mode=disabled 时使用）
-    #[serde(default)]
-    pub fixed_model: String,
-    /// 跨供应商分层路由
+    /// 跨供应商分层路由（Python 侧车消费 `squilla_router.cross_provider_tiers`；
+    /// 本字段是 Rust 侧离线镜像，供 `config.get` 回读）
     #[serde(default)]
     pub cross_provider_tiers: bool,
 }
@@ -488,7 +488,6 @@ impl Default for ModelRoutingConfig {
             mode: default_routing_mode(),
             fusion_model: String::new(),
             candidate_models: Vec::new(),
-            fixed_model: String::new(),
             cross_provider_tiers: false,
         }
     }
@@ -524,10 +523,92 @@ pub struct ContextConfig {
     /// 截断版换回全文（prompt 前缀全变、缓存全废），那正是最难排查的那种回归。
     #[serde(default = "default_entry_truncation")]
     pub entry_truncation: bool,
+    /// 按窗口比例计算的压缩策略（`context.compaction.*`）。
+    #[serde(default)]
+    pub compaction: CompactionConfig,
+    /// 交接包策略（`context.handoff.*`）。交接优先：能产出有效交接包时，
+    /// 在软阈值只产包不压缩；只有继续硬撑到硬阈值才压缩。
+    #[serde(default)]
+    pub handoff: HandoffConfig,
 }
 
-fn default_context_ladder() -> [f64; 3] {
-    crate::context::pressure::DEFAULT_LADDER
+/// 压缩策略配置：**没有固定 token 数**，触发点由窗口 × 比例 + 输出预留/余量算出。
+///
+/// 历史教训：固定 250K 这类硬数会直接扼杀 1M 窗口的长上下文模型（还没到一半就压）。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CompactionConfig {
+    /// 是否启用按窗口比例的压缩策略。关闭时回落 legacy（预算 × 0.85）。
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    /// 是否允许自动压缩（false = 只允许手动 `context.compact`）。
+    #[serde(default = "default_true")]
+    pub auto: bool,
+    /// 触发比例 `(0, 1]`；触发点还会被「窗口 − 输出预留 − 余量」压住。
+    #[serde(default = "default_compaction_threshold_ratio")]
+    pub threshold_ratio: f64,
+    /// 输出预留之外的额外余量（token）。小窗口必须显式调低，否则解析会拒绝。
+    #[serde(default = "default_compaction_headroom_tokens")]
+    pub headroom_tokens: u64,
+    /// 压缩后逐字保留的近期预算比例 `(0, 1]`。
+    #[serde(default = "default_compaction_retain_ratio")]
+    pub retain_ratio: f64,
+    /// 本次请求的输出预留（token）。默认 8192，不随窗口放大。
+    #[serde(default = "default_compaction_output_reserve")]
+    pub output_reserve_tokens: u64,
+}
+
+fn default_compaction_threshold_ratio() -> f64 {
+    0.80
+}
+fn default_compaction_headroom_tokens() -> u64 {
+    8_192
+}
+fn default_compaction_retain_ratio() -> f64 {
+    0.16
+}
+fn default_compaction_output_reserve() -> u64 {
+    8_192
+}
+
+impl Default for CompactionConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            auto: true,
+            threshold_ratio: default_compaction_threshold_ratio(),
+            headroom_tokens: default_compaction_headroom_tokens(),
+            retain_ratio: default_compaction_retain_ratio(),
+            output_reserve_tokens: default_compaction_output_reserve(),
+        }
+    }
+}
+
+/// 交接包配置。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct HandoffConfig {
+    /// 是否启用交接包（默认 true；关闭时行为与引入前一致）。
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    /// 新会话是否自动注入最近一份交接包（仅当会话尚无历史且项目一致）。
+    #[serde(default = "default_true")]
+    pub new_session_inject: bool,
+    /// 软阈值：压力达到「窗口 × ratio」就产交接包（默认 0.60）。
+    #[serde(default = "default_handoff_ratio")]
+    pub ratio: f64,
+}
+
+fn default_handoff_ratio() -> f64 {
+    0.60
+}
+
+impl Default for HandoffConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            new_session_inject: true,
+            ratio: default_handoff_ratio(),
+        }
+    }
 }
 
 /// 见 `ContextConfig::entry_truncation` 的说明：缺键 = 开（保持现网行为）。
@@ -535,11 +616,19 @@ fn default_entry_truncation() -> bool {
     true
 }
 
+/// `context.ladder` 缺键时的默认三档阶梯；与压力分级共用同一常量，
+/// 避免"配置默认"和"运行时默认"两份漂移。
+fn default_context_ladder() -> [f64; 3] {
+    crate::context::pressure::DEFAULT_LADDER
+}
+
 impl Default for ContextConfig {
     fn default() -> Self {
         Self {
             ladder: default_context_ladder(),
             entry_truncation: default_entry_truncation(),
+            compaction: CompactionConfig::default(),
+            handoff: HandoffConfig::default(),
         }
     }
 }
@@ -622,10 +711,7 @@ pub struct PluginsConfig {
 /// 解析配置目录（纯函数，便于单测；顺序：`MARGUERITE_CONFIG_DIR` > 用户主目录）。
 ///
 /// 空串视为未设置（Windows 上传空变量很常见，不能因此把配置目录解析成当前目录）。
-fn resolve_config_dir(
-    env_override: Option<std::ffi::OsString>,
-    home: Option<PathBuf>,
-) -> PathBuf {
+fn resolve_config_dir(env_override: Option<std::ffi::OsString>, home: Option<PathBuf>) -> PathBuf {
     if let Some(dir) = env_override.filter(|v| !v.is_empty()) {
         return PathBuf::from(dir);
     }
@@ -638,14 +724,12 @@ fn resolve_config_dir(
 /// 与 [`resolve_config_dir`] 同构：空串视为未设置。两者必须**成对**覆盖 ——
 /// 只隔离 `config_dir()` 会漏掉所有走 `data_dir()` 的运行时数据
 /// （`audit.db` / `credentials.json` / `gateway-token` / cache / `sidecar.json`）。
-fn resolve_data_dir(
-    env_override: Option<std::ffi::OsString>,
-    base: Option<PathBuf>,
-) -> PathBuf {
+fn resolve_data_dir(env_override: Option<std::ffi::OsString>, base: Option<PathBuf>) -> PathBuf {
     if let Some(dir) = env_override.filter(|v| !v.is_empty()) {
         return PathBuf::from(dir);
     }
-    base.unwrap_or_else(|| PathBuf::from(".")).join("Marguerite")
+    base.unwrap_or_else(|| PathBuf::from("."))
+        .join("Marguerite")
 }
 
 impl Config {
@@ -659,10 +743,7 @@ impl Config {
         // **不认 USERPROFILE/HOME**。仅改 HOME 起「隔离网关」时它会照样读写真实
         // ~/.marguerite/config.yaml，既污染用户配置、又与生产 daemon 争抢同一份文件
         // （正是并发写丢更新的现场）。隔离测试/多实例部署必须用这个变量隔离。
-        resolve_config_dir(
-            std::env::var_os("MARGUERITE_CONFIG_DIR"),
-            dirs::home_dir(),
-        )
+        resolve_config_dir(std::env::var_os("MARGUERITE_CONFIG_DIR"), dirs::home_dir())
     }
 
     /// 覆盖配置根目录（测试辅助）。线程局部、可重复覆盖：每个用例线程注入各自的
@@ -738,7 +819,16 @@ impl Config {
 
         // 1) 收集 .env 文件中的覆盖（手动解析 KEY=VALUE，忽略注释与空行）
         let mut dotenv: HashMap<String, String> = HashMap::new();
-        for candidate in [PathBuf::from(".env"), Self::config_dir().join(".env")] {
+        // 注入了配置目录覆盖（测试隔离 / 多实例）时**不读工作区 `.env`**：那份文件属于
+        // 开发机真实凭据，会让「不得借用密钥」的用例读到 sk-… 而假红（实测
+        // `model::selector` 两条 copilot 用例）。生产路径没有覆盖，候选顺序不变。
+        let isolated = crate::persistence::OVERRIDE_CONFIG_DIR.with(|c| c.borrow().is_some());
+        let candidates: Vec<PathBuf> = if isolated {
+            vec![Self::config_dir().join(".env")]
+        } else {
+            vec![PathBuf::from(".env"), Self::config_dir().join(".env")]
+        };
+        for candidate in candidates {
             if let Ok(content) = std::fs::read_to_string(&candidate) {
                 for line in content.lines() {
                     let line = line.trim();
@@ -805,10 +895,8 @@ impl Config {
                         Some(v) => Some(v),
                         // active 档案与配置 provider 不一致时，不拿全局密钥「凑数」：
                         // 宁可留空让请求明确失败，也不能把别家的钥匙发出去。
-                        None
-                            if global_allowed
-                                && active_provider
-                                    .eq_ignore_ascii_case(self.model.provider.trim()) =>
+                        None if global_allowed
+                            && active_provider.eq_ignore_ascii_case(self.model.provider.trim()) =>
                         {
                             resolve("MARGUERITE_API_KEY")
                         }
@@ -924,7 +1012,15 @@ impl Config {
     /// 就会出现「load 时读到 A 值、resolve 时读到 B 值」的分裂真相。
     pub fn read_env_vars() -> std::collections::HashMap<String, String> {
         let mut map = std::collections::HashMap::new();
-        for candidate in [PathBuf::from(".env"), Self::config_dir().join(".env")] {
+        // 与 `apply_env_overrides` 同一隔离口径：注入了配置目录覆盖（测试/多实例）时
+        // 不读工作区 `.env`，否则开发机真实密钥会漏进「不得借用密钥」的断言。
+        let isolated = crate::persistence::OVERRIDE_CONFIG_DIR.with(|c| c.borrow().is_some());
+        let candidates: Vec<PathBuf> = if isolated {
+            vec![Self::config_dir().join(".env")]
+        } else {
+            vec![PathBuf::from(".env"), Self::config_dir().join(".env")]
+        };
+        for candidate in candidates {
             let Ok(content) = std::fs::read_to_string(&candidate) else {
                 continue;
             };
@@ -1103,8 +1199,7 @@ mod tests {
 
     #[test]
     fn a_ladder_written_backwards_does_not_take_effect() {
-        let cfg: Config =
-            serde_json::from_str(r#"{"context":{"ladder":[0.9,0.5,0.3]}}"#).unwrap();
+        let cfg: Config = serde_json::from_str(r#"{"context":{"ladder":[0.9,0.5,0.3]}}"#).unwrap();
         assert_eq!(
             crate::context::pressure::sanitize_ladder(cfg.context.ladder),
             crate::context::pressure::DEFAULT_LADDER
@@ -1135,7 +1230,10 @@ mod tests {
         );
         // 空串按未设置处理：否则配置目录会被解析成当前工作目录（配置静默丢失）
         assert_eq!(
-            resolve_config_dir(Some(OsString::new()), Some(PathBuf::from("C:\\Users\\real"))),
+            resolve_config_dir(
+                Some(OsString::new()),
+                Some(PathBuf::from("C:\\Users\\real"))
+            ),
             PathBuf::from("C:\\Users\\real").join(".marguerite")
         );
         // 主目录不可得时的兜底：相对当前目录，不 panic
@@ -1400,9 +1498,15 @@ mod tests {
         )
         .unwrap();
 
-        assert!(Config::remove_env_key_from(&env_path), "首次移除应如实返回 true");
+        assert!(
+            Config::remove_env_key_from(&env_path),
+            "首次移除应如实返回 true"
+        );
         let content = fs::read_to_string(&env_path).unwrap();
-        assert!(!content.contains("MARGUERITE_API_KEY"), "密钥行必须删除: {content}");
+        assert!(
+            !content.contains("MARGUERITE_API_KEY"),
+            "密钥行必须删除: {content}"
+        );
         assert!(
             content.contains("MARGUERITE_MODEL=deepseek-v4-flash"),
             "其他键必须保留: {content}"
@@ -1433,7 +1537,10 @@ mod tests {
 
         assert!(Config::write_env_key_to(&env_path, "").is_none());
         let content = fs::read_to_string(&env_path).unwrap();
-        assert!(content.contains("MARGUERITE_API_KEY=sk-keep-me"), "{content}");
+        assert!(
+            content.contains("MARGUERITE_API_KEY=sk-keep-me"),
+            "{content}"
+        );
 
         let _ = fs::remove_dir_all(&tmp_dir);
     }

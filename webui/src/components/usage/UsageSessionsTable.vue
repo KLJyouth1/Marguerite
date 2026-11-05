@@ -35,7 +35,7 @@
           </template>
           <template v-for="row in sortedRows" :key="rowKey(row.raw)">
             <tr>
-              <td :data-label="t('usageLogs.columns.session')">
+              <td :data-label="t('usageLogs.columns.session')" class="usage-session-cell">
                 <a
                   v-if="row.sessionKey"
                   href="#"
@@ -46,26 +46,26 @@
                 >{{ row.sessionLabel }}</a>
                 <span v-else>{{ row.sessionLabel }}</span>
               </td>
-              <td data-label="Modified" class="usage-mono usage-dim">{{ row.modified }}</td>
-              <td data-label="Input" class="usage-mono">{{ row.inputTokens != null ? row.inputTokens.toLocaleString() : '-' }}</td>
-              <td data-label="Output" class="usage-mono">{{ row.outputTokens != null ? row.outputTokens.toLocaleString() : '-' }}</td>
-              <td data-label="Cache R" class="usage-mono usage-dim">{{ row.cacheReadTokens != null ? row.cacheReadTokens.toLocaleString() : '-' }}</td>
+              <td :data-label="t('usageLogs.columns.modified')" class="usage-mono usage-dim">{{ row.modified }}</td>
+              <td :data-label="t('usageLogs.columns.input')" class="usage-mono">{{ row.inputTokens != null ? row.inputTokens.toLocaleString() : '-' }}</td>
+              <td :data-label="t('usageLogs.columns.output')" class="usage-mono">{{ row.outputTokens != null ? row.outputTokens.toLocaleString() : '-' }}</td>
+              <td :data-label="t('usageLogs.columns.cacheRead')" class="usage-mono usage-dim">{{ row.cacheReadTokens != null ? row.cacheReadTokens.toLocaleString() : '-' }}</td>
               <!-- 会话级命中率：cache_read / (prompt_tokens + cache_read)，与汇总区同公式 -->
               <td
                 :data-label="t('usageLogs.columns.cacheHitRate')"
                 class="usage-mono usage-dim"
                 :title="t('usageLogs.cache.hitRateFormula')"
               >{{ row.cacheHitRate != null ? `${row.cacheHitRate}%` : '-' }}</td>
-              <td data-label="Cache W" class="usage-mono usage-dim">{{ row.cacheWriteTokens != null ? row.cacheWriteTokens.toLocaleString() : '-' }}</td>
-              <td data-label="Cost" class="usage-mono usage-cost">{{ fmtCost(row.cost, { source: row.raw }) }}</td>
-              <td data-label="Source">
+              <td :data-label="t('usageLogs.columns.cacheWrite')" class="usage-mono usage-dim">{{ row.cacheWriteTokens != null ? row.cacheWriteTokens.toLocaleString() : '-' }}</td>
+              <td :data-label="t('usageLogs.columns.cost')" class="usage-mono usage-cost">{{ fmtCost(row.cost, { source: row.raw }) }}</td>
+              <td :data-label="t('usageLogs.columns.source')">
                 <span
                   class="usage-source"
                   :class="costSourceClasses(row.raw)"
                   :title="costSourceTooltip(row.raw)"
                 >{{ costSourceLabel(row.raw) }}</span>
               </td>
-              <td data-label="Model">
+              <td :data-label="t('usageLogs.columns.model')">
                 <button
                   v-if="row.hasModelBreakdown"
                   class="usage-model-toggle"

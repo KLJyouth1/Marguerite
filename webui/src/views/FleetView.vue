@@ -3,15 +3,12 @@
     <header class="control-stage__header">
       <div class="control-stage__title-block">
         <p class="fleet-kicker">Model Fleet</p>
-        <h1 class="control-stage__title">模型舰队</h1>
-        <p class="control-stage__subtitle">
-          多角色并行编排 — Architect / Builder / Reviewer 与工具、记忆、检索同场呼吸。
-          任务一句话，自动推荐最合适的执行路径。
-        </p>
+        <h1 class="control-stage__title">{{ t('fleet.title') }}</h1>
+        <p class="control-stage__subtitle">{{ t('fleet.subtitle') }}</p>
       </div>
       <div class="control-stage__actions">
         <button class="btn btn--ghost" @click="loadFleet">
-          <Icon name="refresh" :size="16" /><span>刷新</span>
+          <Icon name="refresh" :size="16" /><span>{{ t('fleet.refresh') }}</span>
         </button>
       </div>
     </header>
@@ -50,9 +47,9 @@
         status="idle"
         :subtitle="r.model"
         :detail="r.system_prompt"
-        :meta="`${r.provider} · 推理 ${r.reasoning} · 并发 ${r.max_concurrency}`"
+        :meta="t('fleet.roleMeta', { provider: r.provider, reasoning: r.reasoning, concurrency: r.max_concurrency })"
         :index="i"
-        @activate="task = `用 ${r.label || r.role_id} 角色执行：`; route()"
+        @activate="task = t('fleet.activatePrompt', { role: r.label || r.role_id }); route()"
       />
       <RunNodeCard
         v-for="(cap, i) in capabilityNodes"
@@ -68,23 +65,30 @@
     </section>
 
     <section class="fleet-route">
-      <h2 class="fleet-section-title">任务路由推荐</h2>
+      <h2 class="fleet-section-title">{{ t('fleet.routeTitle') }}</h2>
       <div class="fleet-route__form">
         <input
           v-model="task"
           class="fleet-input"
-          placeholder="描述任务，AI 将推荐最合适的角色…"
+          :placeholder="t('fleet.routePlaceholder')"
           @keydown.enter="route"
         />
         <button class="btn btn--primary" :disabled="!task.trim() || routing" @click="route">
-          <Icon name="sparkles" :size="16" /><span>{{ routing ? '推荐中…' : '推荐角色' }}</span>
+          <Icon name="sparkles" :size="16" /><span>{{ routing ? t('fleet.routing') : t('fleet.recommend') }}</span>
+        </button>
+        <button class="btn btn--ghost" type="button" :disabled="!task.trim() || routing" @click="previewRouterDecision">
+          router.decision
         </button>
       </div>
       <div v-if="recommendation" class="fleet-recommendation">
         <Icon name="check" :size="16" />
-        <span>推荐角色: <b>{{ recommendation.label || recommendation.role_id }}</b></span>
+        <span>{{ t('fleet.recommended', { role: recommendation.label || recommendation.role_id }) }}</span>
         <span class="fleet-recommendation__model">{{ recommendation.model }}</span>
         <span class="fleet-recommendation__source">{{ recommendation.source }}</span>
+      </div>
+      <div v-if="routerDecision" class="fleet-recommendation">
+        <Icon name="mode" :size="16" />
+        <span>router.decision: {{ routerDecision }}</span>
       </div>
     </section>
   </div>
@@ -92,12 +96,14 @@
 
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
 import RunNodeCard from '@/components/fleet/RunNodeCard.vue'
 import type { RunNodeKind, RunNodeStatus } from '@/components/fleet/runNodeTypes'
 import { useRpcStore } from '@/stores/rpc'
 
 const rpc = useRpcStore()
+const { t } = useI18n()
 
 interface Role {
   role_id: string; label: string; kind: string; provider: string; model: string;
@@ -108,6 +114,22 @@ const roles = ref<Role[]>([])
 const task = ref('')
 const routing = ref(false)
 const recommendation = ref<(Role & { source: string }) | null>(null)
+const routerDecision = ref('')
+
+/** `router.decision`：融合路由的确定性预演（此前只有后端与测试，舰队页零入口）。 */
+async function previewRouterDecision() {
+  const query = task.value.trim()
+  if (!query || routing.value) return
+  routing.value = true
+  routerDecision.value = ''
+  try {
+    const res = await rpc.call<Record<string, unknown>>('router.decision', { query })
+    const form = res.form ?? res.mode ?? res.decision ?? res
+    routerDecision.value = typeof form === 'string' ? form : JSON.stringify(form).slice(0, 180)
+  } catch (e) {
+    routerDecision.value = `失败：${e instanceof Error ? e.message : String(e)}`
+  } finally { routing.value = false }
+}
 const error = ref('')
 const loading = ref(false)
 let loadedOnce = false
@@ -132,38 +154,38 @@ interface CapabilityNode {
 const capabilityNodes = ref<CapabilityNode[]>([
   {
     id: 'mem',
-    title: '长期记忆',
+    title: t('fleet.cap.memory.title'),
     kind: 'memory',
     status: 'idle',
-    subtitle: '探测中…',
-    detail: '跨会话记忆与偏好沉淀，召回边界可控。',
+    subtitle: t('fleet.probing'),
+    detail: t('fleet.cap.memory.detail'),
     meta: 'memory.layers.status',
   },
   {
     id: 'retr',
-    title: '混合检索',
+    title: t('fleet.cap.retrieval.title'),
     kind: 'retrieval',
     status: 'idle',
-    subtitle: '向量 + 关键词 + 图谱路径',
-    detail: '少 token、高命中；由 kb.search / memory.*.search 承载。',
-    meta: '无独立运行时探测端点',
+    subtitle: t('fleet.cap.retrieval.detail'),
+    detail: t('fleet.cap.retrieval.detail'),
+    meta: t('fleet.cap.retrieval.meta'),
   },
   {
     id: 'kb',
-    title: '知识库',
+    title: t('fleet.cap.knowledge.title'),
     kind: 'knowledge',
     status: 'idle',
-    subtitle: '探测中…',
-    detail: '结构化知识页与关系边，办公与编码共用一盘棋。',
+    subtitle: t('fleet.probing'),
+    detail: t('fleet.cap.knowledge.detail'),
     meta: 'kb.status',
   },
   {
     id: 'tools',
-    title: '工具运行时',
+    title: t('fleet.cap.tools.title'),
     kind: 'tool',
     status: 'idle',
-    subtitle: '探测中…',
-    detail: '办公、终端、浏览器、沙箱 — 按需扇出，不烧上下文。',
+    subtitle: t('fleet.probing'),
+    detail: t('fleet.cap.tools.detail'),
     meta: 'tools.catalog',
   },
 ])
@@ -191,14 +213,14 @@ async function probeCapabilities() {
     const reachable = layers.filter((l) => l.reachable === true).length
     patchCapability('mem', {
       status: layers.length > 0 && reachable === layers.length ? 'ok' : 'warn',
-      subtitle: `${layers.length} 层 · 可达 ${reachable}`,
-      meta: 'memory.layers.status · 实测',
+      subtitle: t('fleet.cap.memory.probed', { layers: layers.length, reachable }),
+      meta: t('fleet.metaProbed', { method: 'memory.layers.status' }),
     })
   } catch (e) {
     patchCapability('mem', {
       status: 'warn',
-      subtitle: `探测失败：${errText(e)}`,
-      meta: 'memory.layers.status · 未探测',
+      subtitle: t('fleet.probeFailed', { error: errText(e) }),
+      meta: t('fleet.metaUnprobed', { method: 'memory.layers.status' }),
     })
   }
 
@@ -210,14 +232,18 @@ async function probeCapabilities() {
     const docs = Number(res.documents || 0)
     patchCapability('kb', {
       status: docs > 0 ? 'ok' : 'idle',
-      subtitle: `${docs} 篇 · ${Number(res.chunks || 0)} 分块${res.engine ? ` · ${res.engine}` : ''}`,
-      meta: 'kb.status · 实测',
+      subtitle: res.engine
+        ? t('fleet.cap.knowledge.probedWithEngine', {
+          documents: docs, chunks: Number(res.chunks || 0), engine: res.engine,
+        })
+        : t('fleet.cap.knowledge.probed', { documents: docs, chunks: Number(res.chunks || 0) }),
+      meta: t('fleet.metaProbed', { method: 'kb.status' }),
     })
   } catch (e) {
     patchCapability('kb', {
       status: 'warn',
-      subtitle: `探测失败：${errText(e)}`,
-      meta: 'kb.status · 未探测',
+      subtitle: t('fleet.probeFailed', { error: errText(e) }),
+      meta: t('fleet.metaUnprobed', { method: 'kb.status' }),
     })
   }
 
@@ -228,14 +254,16 @@ async function probeCapabilities() {
     const disabled = items.length - enabled
     patchCapability('tools', {
       status: enabled > 0 ? 'ok' : 'warn',
-      subtitle: `${enabled} 个可用${disabled > 0 ? ` · ${disabled} 个已停用` : ''}`,
-      meta: 'tools.catalog · 实测',
+      subtitle: disabled > 0
+        ? t('fleet.cap.tools.probed', { enabled }) + t('fleet.cap.tools.disabled', { disabled })
+        : t('fleet.cap.tools.probed', { enabled }),
+      meta: t('fleet.metaProbed', { method: 'tools.catalog' }),
     })
   } catch (e) {
     patchCapability('tools', {
       status: 'warn',
-      subtitle: `探测失败：${errText(e)}`,
-      meta: 'tools.catalog · 未探测',
+      subtitle: t('fleet.probeFailed', { error: errText(e) }),
+      meta: t('fleet.metaUnprobed', { method: 'tools.catalog' }),
     })
   }
 }
@@ -249,7 +277,7 @@ async function loadFleet() {
     roles.value = res.roles || []
     loadedOnce = true
   } catch (e) {
-    error.value = `加载失败: ${errText(e)}`
+    error.value = t('fleet.loadFailed', { error: errText(e) })
   } finally {
     loading.value = false
   }
@@ -271,7 +299,7 @@ async function route() {
     const res = await rpc.call<Role & { source: string; error?: string }>('fleet.route', { task: task.value.trim() })
     if (res.error) { error.value = res.error } else { recommendation.value = res; error.value = '' }
   } catch (e) {
-    error.value = `路由失败: ${e instanceof Error ? e.message : String(e)}`
+    error.value = t('fleet.routeFailed', { error: e instanceof Error ? e.message : String(e) })
   } finally {
     routing.value = false
   }
@@ -303,7 +331,7 @@ onUnmounted(() => {
 .fleet-kicker {
   margin: 0 0 4px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--accent);
@@ -366,7 +394,7 @@ onUnmounted(() => {
   border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent);
   border-radius: var(--radius-sm);
   color: var(--danger);
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 
 .fleet-grid {
@@ -410,7 +438,7 @@ onUnmounted(() => {
 }
 
 .fleet-section-title {
-  font-size: 13px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   margin: 0 0 12px;
   color: var(--text-dim);
@@ -425,7 +453,7 @@ onUnmounted(() => {
   border: 1px solid var(--hairline);
   background: var(--bg);
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--fs-xs);
   outline: none;
 }
 
@@ -440,7 +468,7 @@ onUnmounted(() => {
   background: color-mix(in srgb, var(--ok) 8%, var(--card));
   border: 1px solid color-mix(in srgb, var(--ok) 25%, transparent);
   border-radius: var(--radius-sm);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--ok);
 }
 
@@ -451,7 +479,7 @@ onUnmounted(() => {
 
 .fleet-recommendation__source {
   margin-left: auto;
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 

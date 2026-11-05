@@ -151,7 +151,7 @@ fn publish_usage_accumulated(
             "session_total_tokens": agg_total,
         }
     });
-    bus.publish(Envelope::new(EventType::Status, payload, session));
+    bus.publish(Envelope::new(EventType::Status, /* status-kind: usage.accumulated */ payload, session));
 }
 
 /// 安装 Usage 记账钩子（PostToolCall）。

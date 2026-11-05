@@ -101,7 +101,7 @@ watch(() => props.basePath, (base) => { void detect(base) }, { immediate: true }
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 .handoff-notice__actions { display: flex; gap: var(--sp-1); flex-shrink: 0; }

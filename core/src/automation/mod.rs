@@ -10,6 +10,7 @@ pub mod cron;
 pub mod host_board;
 pub mod ledger;
 pub mod long_running;
+pub mod report;
 pub mod task_queue;
 
 use std::collections::HashMap;
@@ -105,6 +106,25 @@ pub struct TriggerResult {
     pub run: Option<RunRecord>,
     /// 错误信息（解析/执行异常）
     pub error: Option<String>,
+}
+
+/// 一次作业执行的结果（状态 + 结果 + 可读错误码/原因）。
+struct JobRunOutcome {
+    status: RunStatus,
+    result: Option<String>,
+    error_code: Option<String>,
+    error: Option<String>,
+}
+
+impl JobRunOutcome {
+    fn failed(code: &str, message: String) -> Self {
+        Self {
+            status: RunStatus::Failed,
+            result: Some(message.clone()),
+            error_code: Some(code.to_string()),
+            error: Some(format!("{code}: {message}")),
+        }
+    }
 }
 
 /// 自动化管理器
@@ -252,12 +272,29 @@ impl AutomationManager {
             }
             if due {
                 match self.run(&id) {
-                    Ok(rec) => out.push(TriggerResult {
-                        id,
-                        triggered: true,
-                        run: Some(rec),
-                        error: None,
-                    }),
+                    Ok(rec) => {
+                        // 执行失败/未实现不能被 TriggerResult 吞成 error: None ——
+                        // 调度侧必须能看见“这次触发了但没成功”。
+                        let error = match rec.status {
+                            RunStatus::Failed | RunStatus::NotImplemented | RunStatus::Timeout => {
+                                Some(
+                                    rec.error
+                                        .clone()
+                                        .or_else(|| rec.result.clone())
+                                        .unwrap_or_else(|| {
+                                            format!("运行结束状态 {} 无错误详情", rec.status.as_str())
+                                        }),
+                                )
+                            }
+                            _ => None,
+                        };
+                        out.push(TriggerResult {
+                            id,
+                            triggered: true,
+                            run: Some(rec),
+                            error,
+                        })
+                    }
                     Err(e) => out.push(TriggerResult {
                         id,
                         triggered: true,
@@ -281,9 +318,11 @@ impl AutomationManager {
             (a.cron_expr.clone(), a.name.clone(), a.job.clone())
         };
 
-        // 确保台账存在
+        // 确保台账存在，并读取磁盘上的历史记录。
+        // 历史缺陷：这里只构造空台账，从不 load —— 每次重启后 memory.md 都被本次
+        // 运行覆盖，历史「占位完成」记录既无法审计也无法自动标注为无效。
         if !self.ledgers.contains_key(id) {
-            let ledger = match &self.ledger_root {
+            let mut ledger = match &self.ledger_root {
                 Some(root) => {
                     let dir = root.join(id);
                     std::fs::create_dir_all(&dir).map_err(|e| {
@@ -293,6 +332,11 @@ impl AutomationManager {
                 }
                 None => AutomationLedger::new(id)?,
             };
+            // load 会在识别到历史占位记录时就地改写并回写磁盘；读失败不阻断本次运行，
+            // 但必须留日志，避免“历史被静默覆盖”看起来像从未存在过。
+            if let Err(e) = ledger.load() {
+                tracing::warn!(automation = %id, error = %e, "自动化台账历史读取失败，本次运行将重新开始记录");
+            }
             self.ledgers.insert(id.to_string(), ledger);
         }
 
@@ -302,25 +346,96 @@ impl AutomationManager {
             ledger.record_start()
         };
 
-        // 真实执行：Audit 委托 audit::run_audit（F4 修复，取代占位返回）；
-        // Report / Distill / Custom 仍为占位（不在本轮 10 维审计范围内）。
-        let (status, result) = match &job {
-            JobKind::Audit => {
-                let base = std::env::current_dir().unwrap_or_default();
-                let (s, r) = audit::run_audit(id, &base);
-                (s, Some(r))
+        // 真实执行：Audit 委托 audit::run_audit；Report 生成真实报告文件；
+        // Distill / Custom 当前不具备安全的执行条件，一律返回 not_implemented，
+        // 绝不写“占位完成”到用户可见产物，也绝不报 Success。
+        let outcome = match &job {
+            JobKind::Audit => match std::env::current_dir() {
+                Ok(base) => {
+                    let (s, r) = audit::run_audit(id, &base);
+                    JobRunOutcome {
+                        status: s,
+                        result: Some(r),
+                        error_code: None,
+                        error: None,
+                    }
+                }
+                Err(e) => JobRunOutcome::failed(
+                    "audit_failed",
+                    format!("无法定位当前工作目录，审计未执行: {e}"),
+                ),
+            },
+            JobKind::Report => {
+                let out_dir = self
+                    .ledgers
+                    .get(id)
+                    .and_then(|l| l.memory_path().parent().map(|p| p.to_path_buf()));
+                let base_dir = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+                match out_dir {
+                    Some(out_dir) => {
+                        match report::generate_report(id, &name, &base_dir, &out_dir, &self.ledgers)
+                        {
+                            Ok(out) => JobRunOutcome {
+                                status: RunStatus::Success,
+                                result: Some(out.summary),
+                                error_code: None,
+                                error: None,
+                            },
+                            Err(e) => JobRunOutcome::failed(
+                                "report_failed",
+                                format!("报告生成失败（未产生任何产物）: {e}"),
+                            ),
+                        }
+                    }
+                    None => JobRunOutcome::failed(
+                        "report_failed",
+                        "报告生成失败：无法定位该自动化的台账目录".to_string(),
+                    ),
+                }
             }
-            JobKind::Report => (RunStatus::Success, Some("报告生成占位完成".to_string())),
-            JobKind::Distill => (RunStatus::Success, Some("记忆蒸馏占位完成".to_string())),
-            JobKind::Custom { command } => (
-                RunStatus::Success,
-                Some(format!("自定义命令占位执行: {command}")),
-            ),
+            JobKind::Distill => JobRunOutcome {
+                status: RunStatus::NotImplemented,
+                result: Some("记忆蒸馏未执行（not_implemented）".to_string()),
+                error_code: Some("not_implemented".to_string()),
+                error: Some(
+                    "not_implemented: 记忆蒸馏需要 LLM 语义压缩与记忆写入通道，当前同步调度器不持有模型句柄。下一步：在会话内使用 memory 工具，或把该任务改为 agent_turn 定时任务。"
+                        .to_string(),
+                ),
+            },
+            JobKind::Custom { command } => JobRunOutcome {
+                status: RunStatus::NotImplemented,
+                result: Some(format!("自定义命令未执行（not_implemented）: {command}")),
+                error_code: Some("not_implemented".to_string()),
+                error: Some(
+                    "not_implemented: 自定义命令需要审批/沙箱运行器，当前调度器没有审批上下文；为避免无审批执行任意命令已拒绝。下一步：改用 cron 的 agent_turn 任务，或在终端手动执行。"
+                        .to_string(),
+                ),
+            },
         };
+
+        if matches!(
+            outcome.status,
+            RunStatus::Failed | RunStatus::NotImplemented | RunStatus::Timeout
+        ) {
+            // 后台调度没有“按钮”可点：失败至少要有日志与台账状态位，
+            // 不能只写进内存后随进程消失。
+            tracing::warn!(
+                automation = %id,
+                status = outcome.status.as_str(),
+                error_code = outcome.error_code.as_deref().unwrap_or("-"),
+                "自动化运行未成功"
+            );
+        }
 
         {
             let ledger = self.ledgers.get_mut(id).unwrap();
-            ledger.record_finish(&rec.run_id, status, result.as_deref());
+            ledger.record_finish_with_error(
+                &rec.run_id,
+                outcome.status,
+                outcome.result.as_deref(),
+                outcome.error_code.as_deref(),
+                outcome.error.as_deref(),
+            );
             ledger.append_note(&rec.run_id, &format!("触发：{}（{}）", name, job.name()));
             ledger.save()?;
         }
@@ -343,7 +458,9 @@ impl AutomationManager {
                 r#type: format!("automation.finished.{id}"),
                 payload: serde_json::json!({
                     "run_id": rec.run_id,
-                    "status": status.as_str(),
+                    "status": outcome.status.as_str(),
+                    "error_code": outcome.error_code,
+                    "error": outcome.error,
                 }),
                 ts: Utc::now(),
             });
@@ -483,7 +600,7 @@ mod tests {
     }
 
     #[test]
-    fn custom_job_placeholder() {
+    fn custom_job_returns_not_implemented_instead_of_fake_success() {
         let (mut mgr, root) = mgr_with_temp_ledger("c1");
         let a = Automation::new(
             "c1",
@@ -496,7 +613,97 @@ mod tests {
         .unwrap();
         mgr.register(a).unwrap();
         let rec = mgr.run("c1").unwrap();
-        assert!(rec.result.unwrap().contains("echo hi"));
+        assert_eq!(rec.status, RunStatus::NotImplemented);
+        assert_eq!(rec.error_code.as_deref(), Some("not_implemented"));
+        assert!(rec.error.as_deref().unwrap_or("").contains("not_implemented"));
+        // 结果里只出现命令原文用于诊断，不再出现“占位执行/占位完成”。
+        let result = rec.result.unwrap_or_default();
+        assert!(result.contains("echo hi"));
+        assert!(!result.contains("占位"));
+        let text = std::fs::read_to_string(root.join("c1/memory.md")).unwrap();
+        assert!(text.contains("NOT_IMPLEMENTED"));
+        assert!(text.contains("error_code: not_implemented"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn distill_job_returns_not_implemented() {
+        let (mut mgr, root) = mgr_with_temp_ledger("d1");
+        let a = Automation::new("d1", "d1", "0 * * * *", JobKind::Distill).unwrap();
+        mgr.register(a).unwrap();
+        let rec = mgr.run("d1").unwrap();
+        assert_eq!(rec.status, RunStatus::NotImplemented);
+        assert_eq!(rec.error_code.as_deref(), Some("not_implemented"));
+        assert!(!rec.result.as_deref().unwrap_or("").contains("占位完成"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn report_job_generates_a_real_file_and_reports_success() {
+        let (mut mgr, root) = mgr_with_temp_ledger("r1");
+        let a = Automation::new("r1", "报告自动化", "0 * * * *", JobKind::Report).unwrap();
+        mgr.register(a).unwrap();
+        let rec = mgr.run("r1").unwrap();
+        assert_eq!(rec.status, RunStatus::Success);
+        let result = rec.result.unwrap_or_default();
+        assert!(result.contains("报告已生成"), "result={result}");
+        assert!(result.contains("reports"), "result 应含产物路径: {result}");
+        // 产物真实落盘且非空
+        let reports = root.join("r1").join("reports");
+        let files: Vec<_> = std::fs::read_dir(&reports)
+            .unwrap()
+            .flatten()
+            .map(|e| e.path())
+            .collect();
+        assert_eq!(files.len(), 1, "应生成一份报告");
+        let text = std::fs::read_to_string(&files[0]).unwrap();
+        assert!(text.contains("# Marguerite 自动化运行报告"));
+        assert!(!text.is_empty());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn tick_surfaces_failed_run_instead_of_silent_success() {
+        let (mut mgr, root) = mgr_with_temp_ledger("t1");
+        let mut a = Automation::new("t1", "t1", "0 * * * *", JobKind::Distill).unwrap();
+        a.last_run = Some(Utc.with_ymd_and_hms(2026, 1, 1, 8, 0, 0).single().unwrap());
+        mgr.register(a).unwrap();
+        let now = Utc.with_ymd_and_hms(2026, 1, 1, 10, 0, 0).single().unwrap();
+        let results = mgr.tick_at(now);
+        assert_eq!(results.len(), 1);
+        assert!(results[0].triggered);
+        assert!(results[0].error.is_some(), "未实现必须冒泡到 TriggerResult");
+        assert!(results[0]
+            .error
+            .as_deref()
+            .unwrap_or("")
+            .contains("not_implemented"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn run_preserves_history_and_invalidates_legacy_placeholders() {
+        let (mut mgr, root) = mgr_with_temp_ledger("hist");
+        mgr.register(auto("h1", "0 * * * *")).unwrap();
+        // 先手工写一份旧版占位台账（模拟历史遗留）
+        let dir = root.join("h1");
+        std::fs::create_dir_all(&dir).unwrap();
+        let memory = dir.join("memory.md");
+        std::fs::write(
+            &memory,
+            "# automations memory\n\n```json\n[{\"run_id\":\"legacy-1\",\"started_at\":\"2026-01-01T00:00:00Z\",\"finished_at\":\"2026-01-01T00:00:01Z\",\"status\":\"Success\",\"result\":\"报告生成占位完成\",\"error\":null,\"notes\":[]}]\n```\n",
+        )
+        .unwrap();
+        // 第一次 run 会 load 旧台账 → 自动标注无效 → 再追加本次真实记录
+        let rec = mgr.run("h1").unwrap();
+        let ledger = mgr.ledgers.get("h1").unwrap();
+        let legacy = ledger.get("legacy-1").expect("历史记录应被保留");
+        assert!(legacy.invalid, "历史占位记录应被标注无效");
+        assert_eq!(legacy.error_code.as_deref(), Some("not_implemented"));
+        assert_eq!(rec.status, RunStatus::Failed, "未知审计维度应真实失败");
+        let text = std::fs::read_to_string(&memory).unwrap();
+        assert!(text.contains("legacy-1"));
+        assert!(text.contains("INVALID"));
         let _ = std::fs::remove_dir_all(&root);
     }
 

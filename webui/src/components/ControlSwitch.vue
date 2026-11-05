@@ -124,13 +124,13 @@ function onEnter(event: KeyboardEvent) {
 
 .control-switch-row__text strong {
   display: block;
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
 }
 
 .control-switch-row__text small {
   color: var(--text-muted);
   display: block;
-  font-size: 0.6875rem;
+  font-size: var(--fs-2xs);
   margin-top: 1px;
 }
 </style>

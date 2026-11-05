@@ -25,6 +25,8 @@ pub enum RunStatus {
     Failed,
     /// 超时
     Timeout,
+    /// 未实现（诚实返回，绝不冒充 Success）
+    NotImplemented,
 }
 
 impl RunStatus {
@@ -36,6 +38,7 @@ impl RunStatus {
             RunStatus::Warning => "WARN",
             RunStatus::Failed => "FAILED",
             RunStatus::Timeout => "TIMEOUT",
+            RunStatus::NotImplemented => "NOT_IMPLEMENTED",
         }
     }
 }
@@ -55,6 +58,15 @@ pub struct RunRecord {
     pub result: Option<String>,
     /// 错误信息
     pub error: Option<String>,
+    /// 机器可读错误码（如 `not_implemented`；无错误时为 None）
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error_code: Option<String>,
+    /// 是否为无效的历史占位记录（加载旧台账时自动识别并标注）
+    #[serde(default)]
+    pub invalid: bool,
+    /// 无效原因（`invalid == true` 时必填）
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub invalid_reason: Option<String>,
     /// 跨维度议题 / 发现
     pub notes: Vec<String>,
 }
@@ -112,6 +124,9 @@ impl AutomationLedger {
             status: RunStatus::Running,
             result: None,
             error: None,
+            error_code: None,
+            invalid: false,
+            invalid_reason: None,
             notes: Vec::new(),
         };
         self.runs.push(rec.clone());
@@ -120,11 +135,29 @@ impl AutomationLedger {
 
     /// 结束一次运行（设置状态与结果）
     pub fn record_finish(&mut self, run_id: &str, status: RunStatus, result: Option<&str>) {
+        self.record_finish_with_error(run_id, status, result, None, None);
+    }
+
+    /// 结束一次运行，并记录机器可读错误码与人类可读原因。
+    ///
+    /// `not_implemented`、真实执行失败等都必须走这里，确保台账里既有状态也有原因。
+    pub fn record_finish_with_error(
+        &mut self,
+        run_id: &str,
+        status: RunStatus,
+        result: Option<&str>,
+        error_code: Option<&str>,
+        error: Option<&str>,
+    ) {
         if let Some(r) = self.runs.iter_mut().find(|r| r.run_id == run_id) {
             r.finished_at = Some(Utc::now());
             r.status = status;
             if let Some(res) = result {
                 r.result = Some(res.to_string());
+            }
+            r.error_code = error_code.map(str::to_string);
+            if let Some(err) = error {
+                r.error = Some(err.to_string());
             }
         }
     }
@@ -145,7 +178,40 @@ impl AutomationLedger {
         let text = std::fs::read_to_string(&self.memory_path)
             .map_err(|e| anyhow::anyhow!("读取记忆文件失败 {}: {e}", self.memory_path.display()))?;
         self.runs = parse_runs_from_md(&text).unwrap_or_default();
+        // 历史「占位完成」记录必须被识别为无效：它们从未执行真实工作，却曾以
+        // Success 留在用户可见的 memory.md 里。加载时就地改写为 FAILED + 原因，
+        // 并回写磁盘，避免下一次打开时又看到一条假成功。
+        if self.mark_legacy_placeholders_invalid() {
+            if let Err(e) = self.save() {
+                // 标注已在内存生效；回写失败至少留日志，下一次 save 会再尝试。
+                tracing::warn!(path = %self.memory_path.display(), error = %e, "历史占位记录已标注为无效，但回写台账失败");
+            }
+        }
         Ok(())
+    }
+
+    /// 识别并标注历史占位记录；返回是否有记录被改写。
+    pub fn mark_legacy_placeholders_invalid(&mut self) -> bool {
+        let mut changed = false;
+        for r in &mut self.runs {
+            if r.invalid || !r.result.as_deref().is_some_and(is_placeholder_result) {
+                continue;
+            }
+            r.invalid = true;
+            r.status = RunStatus::Failed;
+            r.error_code = Some("not_implemented".to_string());
+            r.invalid_reason =
+                Some("历史占位记录：结果字符串命中占位标记，未执行真实工作".to_string());
+            r.error = Some(
+                "not_implemented: 历史占位记录未执行真实工作，已标注为无效；请重新运行该自动化"
+                    .to_string(),
+            );
+            r.notes.push(
+                "已标注为无效（本次加载时自动识别；此前记录的 Success 不可采信）".to_string(),
+            );
+            changed = true;
+        }
+        changed
     }
 
     /// 持久化到磁盘
@@ -164,19 +230,36 @@ impl AutomationLedger {
                 .unwrap_or_else(|| "-".to_string())
         ));
         content.push_str("\n## 轮次记录\n\n");
+        let invalid_count = self.runs.iter().filter(|r| r.invalid).count();
+        if invalid_count > 0 {
+            content.push_str(&format!(
+                "> 无效记录: {invalid_count} 条（历史占位记录，未执行真实工作，不可采信）\n\n"
+            ));
+        }
         for r in &self.runs {
+            let status_label = if r.invalid {
+                format!("{} · INVALID", r.status.as_str())
+            } else {
+                r.status.as_str().to_string()
+            };
             content.push_str(&format!(
                 "### Run {} ({}) — {}\n",
                 &r.run_id[..8.min(r.run_id.len())],
                 r.started_at.to_rfc3339(),
-                r.status.as_str()
+                status_label
             ));
             content.push_str(&format!(
                 "- result: {}\n",
                 r.result.as_deref().unwrap_or("-")
             ));
+            if let Some(code) = &r.error_code {
+                content.push_str(&format!("- error_code: {code}\n"));
+            }
             if let Some(e) = &r.error {
                 content.push_str(&format!("- error: {e}\n"));
+            }
+            if let Some(reason) = &r.invalid_reason {
+                content.push_str(&format!("- invalid_reason: {reason}\n"));
             }
             if !r.notes.is_empty() {
                 content.push_str("- notes:\n");
@@ -198,6 +281,22 @@ impl AutomationLedger {
             .map_err(|e| anyhow::anyhow!("写入记忆文件失败 {}: {e}", self.memory_path.display()))?;
         Ok(())
     }
+}
+
+/// 历史占位结果标记。命中即证明该次运行没有执行真实工作。
+const LEGACY_PLACEHOLDER_MARKERS: &[&str] = &[
+    "占位完成",
+    "占位执行",
+    "审计维度占位执行完成",
+    "placeholder complete",
+    "placeholder executed",
+];
+
+/// 结果字符串是否来自历史占位实现。
+fn is_placeholder_result(result: &str) -> bool {
+    LEGACY_PLACEHOLDER_MARKERS
+        .iter()
+        .any(|m| result.contains(m))
 }
 
 /// 从 memory.md 中提取结构化运行记录（解析 ```json 代码块）
@@ -266,6 +365,50 @@ mod tests {
         let mut ledger = temp_ledger("missing");
         ledger.load().unwrap();
         assert!(ledger.runs().is_empty());
+        let _ = std::fs::remove_dir_all(ledger.memory_path().parent().unwrap());
+    }
+
+    /// 历史「占位完成」记录：加载时必须被识别、改成 FAILED、带 not_implemented 原因，
+    /// 并回写磁盘（用户可见的 memory.md 里不能再以 Success 出现）。
+    #[test]
+    fn legacy_placeholder_records_are_marked_invalid_on_load() {
+        let mut ledger = temp_ledger("legacy_placeholder");
+        let rec = ledger.record_start();
+        let rid = rec.run_id.clone();
+        ledger.record_finish(&rid, RunStatus::Success, Some("报告生成占位完成"));
+        ledger.save().unwrap();
+
+        let mut loaded = AutomationLedger::from_path(ledger.memory_path().clone());
+        loaded.load().unwrap();
+        let r = loaded.get(&rid).unwrap();
+        assert!(r.invalid, "历史占位记录必须标记为无效");
+        assert_eq!(r.status, RunStatus::Failed, "无效记录不得保持 Success");
+        assert_eq!(r.error_code.as_deref(), Some("not_implemented"));
+        assert!(r.error.as_deref().unwrap_or("").contains("not_implemented"));
+        assert!(r.invalid_reason.is_some());
+
+        // 回写生效：磁盘文本里出现 INVALID 与 error_code，而不是假 Success。
+        let text = std::fs::read_to_string(ledger.memory_path()).unwrap();
+        assert!(text.contains("INVALID"), "memory.md 应显式标注无效");
+        assert!(text.contains("error_code: not_implemented"));
+
+        let _ = std::fs::remove_dir_all(ledger.memory_path().parent().unwrap());
+    }
+
+    /// 真实结果即使包含“占位”二字（如零占位门禁的审计报告）也不得被误判：
+    /// 只有命中历史占位短语（“占位完成/占位执行”）才算无效。
+    #[test]
+    fn real_result_is_not_marked_invalid() {
+        let mut ledger = temp_ledger("real_result");
+        let rec = ledger.record_start();
+        let rid = rec.run_id.clone();
+        ledger.record_finish(
+            &rid,
+            RunStatus::Success,
+            Some("零占位门禁通过：扫描 554 个 .rs 文件，未发现代码级占位符"),
+        );
+        assert!(!ledger.mark_legacy_placeholders_invalid());
+        assert!(!ledger.get(&rid).unwrap().invalid);
         let _ = std::fs::remove_dir_all(ledger.memory_path().parent().unwrap());
     }
 }

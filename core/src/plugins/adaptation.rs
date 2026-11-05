@@ -238,6 +238,20 @@ const ADAPTATIONS: &[Adaptation] = &[
         note: "Ralph 子代理循环已移植为内部工作流；无 workflow.* 公共 RPC",
     },
     Adaptation {
+        plugin: "dsh-miniapp",
+        status: AdaptationStatus::Native,
+        rpc: &["miniapp.scaffold", "miniapp.diagnose", "miniapp.fix"],
+        ui: &["/miniapp", "/chat"],
+        note: "一句话生成微信/抖音/支付宝小程序工程 + 确定性诊断与机械修复（页面 `/miniapp`，斜杠命令 `/miniapp`）",
+    },
+    Adaptation {
+        plugin: "dsh-code-review",
+        status: AdaptationStatus::Native,
+        rpc: &["review.diff", "review.applyFix"],
+        ui: &["/chat"],
+        note: "按会话文件改动跑确定性规则集出结构化问题；补丁先验 `git apply --check`，失败降级为 skipped",
+    },
+    Adaptation {
         plugin: "echo-mcp",
         status: AdaptationStatus::Native,
         rpc: &[
@@ -327,17 +341,26 @@ mod tests {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../webui/src/router/sharedRoutes.ts");
         let Ok(src) = std::fs::read_to_string(&path) else {
-            return; // 只装 core 的构建环境没有 webui：不误报
+            // 只装 core 的构建环境没有 webui：不误报，但也**不能报成通过**——
+            // 静默 `return` 会让「这条守卫存在」被读成「路由都核对过了」（AGENTS.md §8：跳过 ≠ 通过）。
+            eprintln!(
+                "[未验证] every_mapped_ui_route_exists：读不到 {}，本环境没有 webui 源码",
+                path.display()
+            );
+            return;
         };
+        let mut checked = 0usize;
         let mut missing = Vec::new();
         for a in ADAPTATIONS {
             for ui in a.ui {
+                checked += 1;
                 let needle = format!("path: '{ui}'");
                 if !src.contains(&needle) {
                     missing.push(format!("{} → {ui}", a.plugin));
                 }
             }
         }
+        assert!(checked > 0, "适配表一条 UI 路由都没有，这条守卫在核什么？");
         assert!(missing.is_empty(), "适配映射指向不存在的页面路由: {missing:?}");
     }
 
@@ -360,20 +383,32 @@ mod tests {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../plugins/manifests");
         let Ok(rd) = std::fs::read_dir(&dir) else {
-            return; // 打包环境下清单可能不随源码存在：不误报
+            // 同上一条守卫：读不到就**明说是没验证**，而不是 `return` 后与真通过共享同一条 `[PASS]`。
+            eprintln!(
+                "[未验证] covers_all_bundled_dsh_manifests：读不到 {}，本环境没有随源码的插件清单",
+                dir.display()
+            );
+            return;
         };
+        let mut checked = 0usize;
         for entry in rd.flatten() {
             let name = entry.file_name().to_string_lossy().to_string();
             if !name.ends_with(".plugin.json") {
                 continue;
             }
             let text = std::fs::read_to_string(entry.path()).unwrap_or_default();
-            let Ok(value) = serde_json::from_str::<Value>(&text) else { continue };
-            let Some(plugin) = value.get("name").and_then(Value::as_str) else { continue };
+            let Ok(value) = serde_json::from_str::<Value>(&text) else {
+                panic!("插件清单 {name} 不是合法 JSON——它会被装载流程静默跳过");
+            };
+            let Some(plugin) = value.get("name").and_then(Value::as_str) else {
+                panic!("插件清单 {name} 缺 `name` 字段——适配映射无法按名核对");
+            };
+            checked += 1;
             assert!(
                 for_plugin(plugin).is_some(),
                 "插件 `{plugin}` 未登记适配映射（插件页会显示为「仅声明」）"
             );
         }
+        assert!(checked > 0, "{}/ 下没有任何 .plugin.json，这条守卫在核什么？", dir.display());
     }
 }

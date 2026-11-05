@@ -157,6 +157,8 @@ pub struct ChainExecutor {
     agents: Arc<SubAgentManager>,
     mode: Arc<ModeManager>,
     guards: Arc<GuardGateway>,
+    /// 护栏配置快照（与 `guards` / `repair` 同源，供接线自检读取）
+    guard_config: crate::guard::GuardConfig,
     repair: RepairLoop,
     max_concurrent: usize,
     backoff: Box<dyn Fn(u32) -> Duration + Send + Sync>,
@@ -174,6 +176,9 @@ pub struct ChainExecutor {
 
 impl ChainExecutor {
     /// 创建执行器（内置默认护栏与修复循环，最多 2 轮）
+    ///
+    /// 默认护栏全开；生产入口应改用 [`Self::new_with_guard`]，
+    /// 让 `config.guard` 的四道开关真正进入执行路径（否则设置页开关只是装饰）。
     pub fn new(
         tools: Arc<ToolRegistry>,
         skills: Arc<SkillEngine>,
@@ -181,14 +186,37 @@ impl ChainExecutor {
         mode: Arc<ModeManager>,
         events: Option<Arc<EventBus>>,
     ) -> Self {
+        Self::new_with_guard(
+            tools,
+            skills,
+            agents,
+            mode,
+            events,
+            crate::guard::GuardConfig::default(),
+        )
+    }
+
+    /// 创建执行器，并把 `GuardConfig` 注入执行路径与修复循环。
+    ///
+    /// 语法 / 语义 / 事实 / 契约四道开关由 `config.yaml` 的 `guard.*` 决定：
+    /// 关闭哪一层，`guards.check()` 与 `repair.repair()` 就真的跳过哪一层。
+    pub fn new_with_guard(
+        tools: Arc<ToolRegistry>,
+        skills: Arc<SkillEngine>,
+        agents: Arc<SubAgentManager>,
+        mode: Arc<ModeManager>,
+        events: Option<Arc<EventBus>>,
+        guard: crate::guard::GuardConfig,
+    ) -> Self {
         Self {
             tools,
             skills,
             agents,
             mode,
-            guards: Arc::new(GuardGateway::new(Default::default())),
+            guards: Arc::new(GuardGateway::new(guard.clone())),
+            guard_config: guard.clone(),
             repair: RepairLoop::new(
-                GuardGateway::new(Default::default()),
+                GuardGateway::new(guard),
                 RepairConfig {
                     use_llm: false,
                     ..Default::default()
@@ -201,6 +229,11 @@ impl ChainExecutor {
             safety_net: None,
             persona: None,
         }
+    }
+
+    /// 当前执行器使用的护栏配置（供接线回归测试读取）。
+    pub fn guard_config(&self) -> crate::guard::GuardConfig {
+        self.guard_config.clone()
     }
 
     /// 启用 Bloom 快照安全网（YOLO：执行前快照，链失败自动回退）
@@ -446,7 +479,7 @@ impl ChainExecutor {
             let step = &p.step;
 
             // 1) 审批门控（P2-3：会话提权可跳过 Confirm，但绝不改写 Deny）
-            let decision = match self.approval_decision(step) {
+            let decision = match self.approval_decision(step, &p.params) {
                 GateDecision::Confirm { reason }
                     if crate::guard::elevated::global().skips_approval_for(Some(session)) =>
                 {
@@ -522,17 +555,8 @@ impl ChainExecutor {
                     };
                     // v3.3：审批挂起时发布 approval 事件（WebUI ApprovalCard 据此渲染
                     // 批准/拒绝卡片；此前审批只在链内部轮询，前端永远看不到）。
+                    // 多 pending：同一门可同时挂起多条步骤审批，不再有「已有挂起」忙分支。
                     let pending = gate.request(&step.target, args, risk);
-                    let Some(pending) = pending else {
-                        let exec = StepExec::failed(&step.step_id, "已有挂起审批".to_string(), 0);
-                        self.emit(Envelope::tool_result(
-                            session,
-                            &step.target,
-                            false,
-                            "已有其他审批待处理",
-                        ));
-                        return (vec![exec], true);
-                    };
                     // M2-C1：把挂起审批注册进全局注册表，GUI/WebUI 裁决桥（approve/deny 命令）
                     // 通过 approval_id 定位所属 gate 并裁决，无需各自复制门控状态。
                     crate::guard::approval_registry::global_registry()
@@ -566,7 +590,7 @@ impl ChainExecutor {
                     crate::guard::approval_registry::global_registry().unregister(&pending.id);
                     let msg = match msg {
                         ApprovalOutcome::Approved => None,
-                        ApprovalOutcome::Denied => Some("审批被拒绝".to_string()),
+                        ApprovalOutcome::Denied => Some(format!("审批被拒绝: {reason}")),
                         ApprovalOutcome::Timeout => Some("审批超时".to_string()),
                         ApprovalOutcome::Pending => Some(format!("审批未通过: {reason}")),
                     };
@@ -654,18 +678,56 @@ impl ChainExecutor {
         })
     }
 
-    /// 审批决策：步骤显式标记需要审批 → 强制确认；否则按模式门控
-    fn approval_decision(&self, step: &ChainStep) -> GateDecision {
-        let d = self.mode.gate(&step.target);
-        if step.requires_approval {
-            match d {
-                GateDecision::Allow => GateDecision::Confirm {
-                    reason: format!("步骤 {} 标记需要审批", step.step_id),
-                },
-                other => other,
+    /// 审批决策：模式门控与统一规则表取**更严格**的一方。
+    ///
+    /// 规则表在此接收真实步骤参数（不是只看工具名），所以 `write*|edit*|append*`
+    /// 的参数层规则与 deny 规则都在 `dispatch` 之前生效。`step.requires_approval`
+    /// 继续把 Allow 提升为 Confirm；任何 Allow 都不会覆盖更严格的 Deny/Confirm。
+    fn approval_decision(&self, step: &ChainStep, params: &serde_json::Value) -> GateDecision {
+        let mode_decision = {
+            let d = self.mode.gate(&step.target);
+            if step.requires_approval {
+                match d {
+                    GateDecision::Allow => GateDecision::Confirm {
+                        reason: format!("步骤 {} 标记需要审批", step.step_id),
+                    },
+                    other => other,
+                }
+            } else {
+                d
             }
-        } else {
-            d
+        };
+        let input = crate::guard::approval_policy::ApprovalInput {
+            tool: &step.target,
+            args: params,
+            unattended: false,
+            workspace: None,
+        };
+        // 规则表裁决的是工具调用；技能/专家/护栏步骤沿用原模式门控，
+        // 不把技能名误当成「未登记工具」而默认 ask。
+        if step.step_type != ChainStepType::Tool {
+            return mode_decision;
+        }
+        let policy = crate::guard::approval_policy::global().evaluate(&input);
+        match policy.level {
+            crate::guard::approval_policy::ApprovalLevel::Deny => GateDecision::Deny {
+                reason: format!(
+                    "APPROVAL_DENIED_BY_POLICY: {}（规则 {}）",
+                    policy.reason,
+                    policy.rule.as_deref().unwrap_or("unmatched")
+                ),
+            },
+            crate::guard::approval_policy::ApprovalLevel::Ask => match mode_decision {
+                GateDecision::Deny { reason } => GateDecision::Deny { reason },
+                _ => GateDecision::Confirm {
+                    reason: format!(
+                        "{}（规则 {}）",
+                        policy.reason,
+                        policy.rule.as_deref().unwrap_or("unmatched-default-ask")
+                    ),
+                },
+            },
+            crate::guard::approval_policy::ApprovalLevel::Allow => mode_decision,
         }
     }
 
@@ -913,13 +975,11 @@ mod tests {
     use crate::skills::registry::{Skill, SkillRegistry, SkillSource};
 
     // ---------- 全局审批注册表串行化 ----------
-    // `global_registry()` 为进程级单例；C1 集成测试并行执行时会互相污染
-    // `pending_ids()` 断言（A 测试 unregister 后，B 测试的挂起审批可能尚未消费，
-    // 导致 A 断言非空）。参照 `automation::long_running::tests::lock_tests()`
-    // 模式，持静态锁将 C1 审批测试串行化。
-    static C1_REGISTRY_LOCK: Mutex<()> = Mutex::new(());
-    fn c1_registry_lock() -> std::sync::MutexGuard<'static, ()> {
-        C1_REGISTRY_LOCK.lock().unwrap()
+    // 审批、事件总线与 tiered 记忆共用同一把进程级测试闸；取锁容忍 panic 毒化，
+    // 避免一个失败用例把后续 C1 测试全部级联打红。
+    #[track_caller]
+    fn c1_registry_lock() -> impl std::future::Future<Output = tokio::sync::MutexGuard<'static, ()>> {
+        crate::tests::test_serialization::lock()
     }
 
     // ---------- 测试工具 ----------
@@ -1154,6 +1214,7 @@ mod tests {
 
     #[tokio::test]
     async fn c1_search_and_commit_succeed() {
+        let _c1_guard = c1_registry_lock().await;
         let state = Arc::new(MockState::default());
         let read = MockTool::new("read_file", "diff line", &state);
         let search = MockTool::new("search_code", "match", &state);
@@ -1171,8 +1232,24 @@ mod tests {
         )
         .unwrap();
         let mut ctx = ChainContext::new(p.context.clone());
+        // search_code 未命中全局只读白名单；提供审批宿主，避免夹具停在 60 秒超时。
+        let gate = fx.executor.mode.approval_gate().clone();
+        let approver = tokio::spawn(async move {
+            tokio::time::timeout(Duration::from_secs(5), async move {
+                loop {
+                    if let Some(pending) = gate.pending() {
+                        assert!(gate.approve(&pending.id), "夹具应能批准挂起搜索");
+                        break;
+                    }
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            })
+            .await
+            .expect("search_code 应在 5 秒内发起审批");
+        });
         let out = fx.executor.execute(p, &mut ctx).await.unwrap();
-        assert!(out.succeeded());
+        approver.await.unwrap();
+        assert!(out.succeeded(), "search 链应成功: {:?}", out.steps);
         assert_eq!(fx.state.arg("query"), "foo");
         assert_eq!(fx.state.arg("path"), "src");
 
@@ -1180,7 +1257,7 @@ mod tests {
             ChainPlan::from_template("c1c", "commit", params_map(&[("file", "diff.txt")])).unwrap();
         let mut ctx = ChainContext::new(p.context.clone());
         let out = fx.executor.execute(p, &mut ctx).await.unwrap();
-        assert!(out.succeeded());
+        assert!(out.succeeded(), "commit 链应成功: {:?}", out.steps);
     }
 
     // ---------- C1b：技能步骤透传人设（关闭 C 类待办） ----------
@@ -1216,8 +1293,8 @@ mod tests {
     async fn c2_failure_falls_back() {
         let state = Arc::new(MockState::default());
         state.failures.store(2, Ordering::SeqCst); // 前 2 次失败
-        let flaky = MockTool::new("flaky", "n/a", &state);
-        let good = MockTool::new("good", "recovered", &state);
+        let flaky = MockTool::new("read_file", "n/a", &state);
+        let good = MockTool::new("codebase_search", "recovered", &state);
         let fx = build(
             &state,
             vec![Box::new(flaky), Box::new(good)],
@@ -1226,8 +1303,8 @@ mod tests {
         );
         // max_retries=1：第 1 次失败 → 重试（第 2 次失败）→ fallback
         let step = with_fallback(
-            tool_step("s1", "flaky", HashMap::new()),
-            tool_step("s2", "good", HashMap::new()),
+            tool_step("s1", "read_file", HashMap::new()),
+            tool_step("s2", "codebase_search", HashMap::new()),
         );
         let mut p = plan(vec![step], vec![]);
         p.steps[0].max_retries = 1;
@@ -1245,9 +1322,9 @@ mod tests {
     async fn c2_retry_then_success() {
         let state = Arc::new(MockState::default());
         state.failures.store(1, Ordering::SeqCst); // 仅第 1 次失败
-        let flaky = MockTool::new("flaky", "ok", &state);
+        let flaky = MockTool::new("read_file", "ok", &state);
         let fx = build(&state, vec![Box::new(flaky)], vec![], bloom_mode());
-        let mut p = plan(vec![tool_step("s1", "flaky", HashMap::new())], vec![]);
+        let mut p = plan(vec![tool_step("s1", "read_file", HashMap::new())], vec![]);
         p.steps[0].max_retries = 1;
         let mut ctx = ChainContext::new(p.context.clone());
         let out = fx.executor.execute(p, &mut ctx).await.unwrap();
@@ -1260,6 +1337,7 @@ mod tests {
 
     #[tokio::test]
     async fn c3_approval_denied_stops_chain() {
+        let _c1_guard = c1_registry_lock().await;
         let state = Arc::new(MockState::default());
         let read = MockTool::new("read_file", "ok", &state);
         let fx = build(&state, vec![Box::new(read)], vec![], agent_mode());
@@ -1284,6 +1362,7 @@ mod tests {
 
     #[tokio::test]
     async fn c3_approval_approved_continues() {
+        let _c1_guard = c1_registry_lock().await;
         let state = Arc::new(MockState::default());
         let edit = MockTool::new("edit_file", "written", &state);
         let fx = build(&state, vec![Box::new(edit)], vec![], agent_mode());
@@ -1315,12 +1394,12 @@ mod tests {
     #[tokio::test]
     async fn c4_parallel_group_respects_max_concurrent() {
         let state = Arc::new(MockState::default());
-        let mut t = MockTool::new("slow", "done", &state);
+        let mut t = MockTool::new("find_files", "done", &state);
         t.delay_ms = 120;
         let mut fx = build(&state, vec![Box::new(t)], vec![], bloom_mode());
         fx.executor.set_max_concurrent(2);
         let steps: Vec<ChainStep> = (0..4)
-            .map(|i| tool_step(&format!("s{i}"), "slow", HashMap::new()))
+            .map(|i| tool_step(&format!("s{i}"), "find_files", HashMap::new()))
             .collect();
         let mut p = plan(steps, vec![]);
         p.execution_mode = ExecutionMode::Parallel;
@@ -1337,7 +1416,7 @@ mod tests {
     async fn c5_step_output_interpolation() {
         let state = Arc::new(MockState::default());
         let read = MockTool::new("read_file", "hello", &state);
-        let echo = MockTool::new("echo", "echoed", &state);
+        let echo = MockTool::new("codebase_search", "echoed", &state);
         let fx = build(
             &state,
             vec![Box::new(read), Box::new(echo)],
@@ -1347,7 +1426,7 @@ mod tests {
         let s1 = tool_step("s1", "read_file", params_map(&[("path", "$file")]));
         let s2 = tool_step(
             "s2",
-            "echo",
+            "codebase_search",
             params_map(&[("input", "{{s1.output}}"), ("ref", "$file")]),
         );
         let mut ctx = ChainContext::new(params_map(&[("file", "a.rs")]));
@@ -1367,13 +1446,51 @@ mod tests {
 
     // ---------- C6：护栏汇总 → 自动修复 ----------
 
+    /// 接线回归：`config.guard` 的四道开关必须真正进入执行器，
+    /// 而不是生产构造点写死 `Default::default()`。
+    #[test]
+    fn c6_guard_config_from_settings_is_injected() {
+        let tools = Arc::new(ToolRegistry::new());
+        let skills = Arc::new(SkillEngine::new(
+            Arc::new(SkillRegistry::new()),
+            Arc::clone(&tools),
+        ));
+        let router = Arc::new(ModelRouter::new(&Config::default()));
+        let agents = Arc::new(SubAgentManager::new(
+            Default::default(),
+            Arc::clone(&tools),
+            router,
+        ));
+        let cfg = crate::guard::GuardConfig {
+            syntax: false,
+            semantic: true,
+            fact: false,
+            contract: true,
+            approval_timeout_secs: 0,
+            unattended_allowlist: true,
+        };
+        let executor = ChainExecutor::new_with_guard(
+            tools,
+            skills,
+            agents,
+            Arc::new(ModeManager::new()),
+            None,
+            cfg,
+        );
+        let got = executor.guard_config();
+        assert!(!got.syntax, "guard.syntax=false 必须进入执行器");
+        assert!(got.semantic, "guard.semantic=true 必须进入执行器");
+        assert!(!got.fact, "guard.fact=false 必须进入执行器");
+        assert!(got.contract, "guard.contract=true 必须进入执行器");
+    }
+
     #[tokio::test]
     async fn c6_guard_report_and_repair() {
         let state = Arc::new(MockState::default());
         // 返回缺右括号的 JS 代码 → 链后修复
-        let bad = MockTool::new("gen", "function foo() {\n  return 1;\n", &state);
+        let bad = MockTool::new("read_file", "function foo() {\n  return 1;\n", &state);
         let fx = build(&state, vec![Box::new(bad)], vec![], bloom_mode());
-        let mut s1 = tool_step("s1", "gen", HashMap::new());
+        let mut s1 = tool_step("s1", "read_file", HashMap::new());
         s1.guard = true;
         let mut ctx = ChainContext::default();
         let out = fx
@@ -1393,9 +1510,9 @@ mod tests {
     #[tokio::test]
     async fn c6_clean_guard_no_repair() {
         let state = Arc::new(MockState::default());
-        let good = MockTool::new("gen", "const x = 1;\n", &state);
+        let good = MockTool::new("read_file", "const x = 1;\n", &state);
         let fx = build(&state, vec![Box::new(good)], vec![], bloom_mode());
-        let mut s1 = tool_step("s1", "gen", HashMap::new());
+        let mut s1 = tool_step("s1", "read_file", HashMap::new());
         s1.guard = true;
         let mut ctx = ChainContext::default();
         let out = fx
@@ -1411,6 +1528,7 @@ mod tests {
 
     #[tokio::test]
     async fn c7_fatal_error_skips_rest() {
+        let _c1_guard = c1_registry_lock().await;
         let state = Arc::new(MockState::default());
         let read = MockTool::new("read_file", "ok", &state);
         let fx = build(&state, vec![Box::new(read)], vec![], agent_mode());
@@ -1517,12 +1635,12 @@ mod tests {
     async fn c8_chain_publishes_failure_events() {
         let state = Arc::new(MockState::default());
         state.failures.store(5, Ordering::SeqCst); // 始终失败，无 fallback
-        let bad = MockTool::new("flaky", "n/a", &state);
+        let bad = MockTool::new("read_file", "n/a", &state);
         let mut fx = build(&state, vec![Box::new(bad)], vec![], bloom_mode());
         let bus = Arc::new(EventBus::default());
         fx.executor.set_event_bus(Arc::clone(&bus));
 
-        let mut p = plan(vec![tool_step("s1", "flaky", HashMap::new())], vec![]);
+        let mut p = plan(vec![tool_step("s1", "read_file", HashMap::new())], vec![]);
         p.steps[0].max_retries = 0;
         let since = std::time::Instant::now();
         let mut ctx = ChainContext::default();
@@ -1554,7 +1672,7 @@ mod tests {
     #[async_trait]
     impl crate::mcp::registry::ToolExecutor for FileWritingTool {
         fn name(&self) -> &str {
-            "file_writer"
+            "write_file"
         }
         fn description(&self) -> &str {
             "write file then fail"
@@ -1586,7 +1704,7 @@ mod tests {
         let mut fx = build(&state, vec![Box::new(writer)], vec![], bloom_mode());
         fx.executor.enable_safety_net(&ws, "sess-safe", 2).unwrap();
 
-        let p = plan(vec![tool_step("s1", "file_writer", HashMap::new())], vec![]);
+        let p = plan(vec![tool_step("s1", "write_file", HashMap::new())], vec![]);
         let mut ctx = ChainContext::default();
         let out = fx.executor.execute(p, &mut ctx).await.unwrap();
         assert!(!out.succeeded(), "写入并报错的工具应使链失败");
@@ -1602,6 +1720,7 @@ mod tests {
 
     #[tokio::test]
     async fn c9_safety_net_inactive_in_agent_mode() {
+        let _c1_guard = c1_registry_lock().await;
         let tmp =
             std::env::temp_dir().join(format!("marguerite-safetynet-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&tmp).unwrap();
@@ -1616,10 +1735,28 @@ mod tests {
         let mut fx = build(&state, vec![Box::new(writer)], vec![], agent_mode());
         fx.executor.enable_safety_net(&ws, "sess-safe2", 2).unwrap();
 
-        let p = plan(vec![tool_step("s1", "file_writer", HashMap::new())], vec![]);
+        // Agent 模式的写工具需要先过审批；夹具提供交互宿主，确保工具真的执行，
+        // 否则文件保持 base 只能证明「审批拦住了写入」，证明不了「安全网未回退」。
+        let gate = fx.executor.mode.approval_gate().clone();
+        let approver = tokio::spawn(async move {
+            tokio::time::timeout(Duration::from_secs(5), async move {
+                loop {
+                    if let Some(pending) = gate.pending() {
+                        assert!(gate.approve(&pending.id), "夹具应能批准挂起写入");
+                        break;
+                    }
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            })
+            .await
+            .expect("写工具应在 5 秒内发起审批");
+        });
+
+        let p = plan(vec![tool_step("s1", "write_file", HashMap::new())], vec![]);
         let mut ctx = ChainContext::default();
         let out = fx.executor.execute(p, &mut ctx).await.unwrap();
-        assert!(!out.succeeded());
+        approver.await.unwrap();
+        assert!(!out.succeeded(), "写入后报错应使链失败: {:?}", out.steps);
         // 非 Bloom 模式不启用快照回退 → 文件保持被改写状态
         assert_eq!(
             std::fs::read_to_string(ws.join("a.txt")).unwrap(),
@@ -1634,10 +1771,9 @@ mod tests {
     /// Approval 事件携带结构化 intent（kind=delete / high_risk / 副作用）。
     // C1 测试串行化锁需贯穿整个 async 测试体（防 global_registry 并行污染），
     // 锁仅用于测试隔离、不保护真实业务数据，可安全跨 await。
-    #[allow(clippy::await_holding_lock)]
     #[tokio::test]
     async fn m2_c1_high_risk_approval_emits_intent_and_registers() {
-        let _c1_guard = c1_registry_lock();
+        let _c1_guard = c1_registry_lock().await;
         let state = Arc::new(MockState::default());
         let del = MockTool::new("delete_file", "ok", &state);
         let mut fx = build(&state, vec![Box::new(del)], vec![], bloom_mode());
@@ -1742,10 +1878,9 @@ mod tests {
     ///
     /// 这里不复用「直接 `gate.approve()`」的旁路：后台任务走**真实 HTTP** 拉快照拿到
     /// approval_id，再 POST `/api/approvals/resolve`，最终断言步骤真的执行成功。
-    #[allow(clippy::await_holding_lock)]
     #[tokio::test]
     async fn approval_survives_console_rest_round_trip() {
-        let _c1_guard = c1_registry_lock();
+        let _c1_guard = c1_registry_lock().await;
         let state = Arc::new(MockState::default());
         let del = MockTool::new("delete_file", "ok", &state);
         let fx = build(&state, vec![Box::new(del)], vec![], bloom_mode());
@@ -1826,10 +1961,9 @@ mod tests {
 
     /// 高风险步骤被拒绝 → 链中止且不执行工具、不留注册表残留。
     // C1 测试串行化锁需贯穿整个 async 测试体（防 global_registry 并行污染）。
-    #[allow(clippy::await_holding_lock)]
     #[tokio::test]
     async fn m2_c1_high_risk_denied_stops_chain() {
-        let _c1_guard = c1_registry_lock();
+        let _c1_guard = c1_registry_lock().await;
         let state = Arc::new(MockState::default());
         let del = MockTool::new("delete_file", "ok", &state);
         let mut fx = build(&state, vec![Box::new(del)], vec![], bloom_mode());
@@ -1866,5 +2000,90 @@ mod tests {
             .map(|e| e.r#type)
             .collect();
         assert!(types.contains(&EventType::Approval), "应发布审批事件");
+    }
+
+    /// 统一策略的 deny 等级在链分发前生效，而不是只存在于规则表 RPC。
+    #[tokio::test]
+    async fn policy_deny_stops_chain_before_tool_execution() {
+        let state = Arc::new(MockState::default());
+        let shell = MockTool::new("shell_exec", "ok", &state);
+        let fx = build(&state, vec![Box::new(shell)], vec![], agent_mode());
+        let step = tool_step(
+            "s1",
+            "shell_exec",
+            params_map(&[("command", "shutdown /s /t 0")]),
+        );
+        let out = fx
+            .executor
+            .execute(plan(vec![step], vec![]), &mut ChainContext::default())
+            .await
+            .unwrap();
+        assert!(!out.succeeded());
+        assert_eq!(state.calls(), 0, "deny 命中后工具一次都不得执行");
+        let error = out.steps[0].error.as_deref().unwrap_or_default();
+        assert!(error.contains("APPROVAL_DENIED_BY_POLICY"), "{error}");
+        assert!(error.contains("args.deny.shutdown"), "{error}");
+    }
+
+    /// `|` 分隔的参数模式在真实链执行路径命中，不是只过 `glob_match` 单测。
+    #[tokio::test]
+    async fn alternated_arg_patterns_gate_real_chain_steps() {
+        let _c1_guard = c1_registry_lock().await;
+        for tool in ["write_file", "edit_file", "append_file"] {
+            // 同一工具、同一写路径的对照：未命中参数升级规则时真实执行一次；
+            // 下方命中 `overwrite=true` 后仍必须保持零执行。
+            let allow_state = Arc::new(MockState::default());
+            let allow_mock = MockTool::new(tool, "ok", &allow_state);
+            // Agent 档对普通写本来就要求确认；allow 基线必须使用 Bloom 的
+            // auto_approve，才能把“策略 Allow”与“模式 Confirm”分开。
+            let allow_fx = build(&allow_state, vec![Box::new(allow_mock)], vec![], bloom_mode());
+            let allow_step = tool_step("allow", tool, params_map(&[("path", "inside.txt")]));
+            let allowed = allow_fx
+                .executor
+                .execute(plan(vec![allow_step], vec![]), &mut ChainContext::default())
+                .await
+                .unwrap();
+            assert!(
+                allowed.succeeded(),
+                "{tool} 未命中升级规则时应放行：{:?}",
+                allowed.steps[0].error
+            );
+            assert_eq!(allow_state.calls(), 1, "{tool} allow 基线必须真实执行");
+
+            let state = Arc::new(MockState::default());
+            let mock = MockTool::new(tool, "ok", &state);
+            let fx = build(&state, vec![Box::new(mock)], vec![], bloom_mode());
+            fx.executor.mode.approval_gate().set_interactive(false);
+            let step = ChainStep {
+                step_id: "s1".to_string(),
+                step_type: ChainStepType::Tool,
+                target: tool.to_string(),
+                params: HashMap::from([
+                    ("path".to_string(), serde_json::json!("inside.txt")),
+                    ("overwrite".to_string(), serde_json::json!(true)),
+                ]),
+                max_retries: 0,
+                timeout_sec: 5,
+                fallback: None,
+                requires_approval: false,
+                guard: false,
+            };
+            let out = fx
+                .executor
+                .execute(plan(vec![step], vec![]), &mut ChainContext::default())
+                .await
+                .unwrap();
+            assert!(!out.succeeded(), "{tool} 命中参数规则后不得放行");
+            assert_eq!(state.calls(), 0, "{tool} 被拦后不得执行");
+            let error = out.steps[0].error.as_deref().unwrap_or_default();
+            assert!(error.contains("args.overwrite-flag"), "{tool}: {error}");
+            println!(
+                "CHAIN_GLOB tool={} allow=Succeeded deny_error={:?} allow_calls={} deny_calls={}",
+                tool,
+                error,
+                allow_state.calls(),
+                state.calls()
+            );
+        }
     }
 }

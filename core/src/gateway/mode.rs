@@ -305,7 +305,7 @@ pub(crate) async fn models_routing_set(
     }
     // R72+：保存即生效 —— 发布进程级生效快照，运行引擎下一轮即用新路由模式，无需重启
     // （与 `onboarding_router_configure` 一致；此前此处只落盘不发布，模式切换可能不即时生效）。
-crate::gateway::chat::publish_effective_config(cfg.clone());
+    crate::gateway::chat::publish_effective_config(cfg.clone());
     // P3 打通：路由模式保存广播 models.changed，前端 useChatFeatureToggles 改订
     // models.changed（此前订阅的 models.routing.changed 在后端从未发布，是死订阅）。
     crate::events::product::emit(
@@ -347,8 +347,15 @@ mod tests {
         assert_eq!(ums.len(), 9, "3×3 应有 9 档");
         let keys: Vec<&str> = ums.iter().map(|u| u["key"].as_str().unwrap()).collect();
         for expect in [
-            "minimal_ask", "minimal_plan", "minimal_doit", "standard_ask", "standard_plan",
-            "standard_doit", "extreme_ask", "extreme_plan", "extreme_doit",
+            "minimal_ask",
+            "minimal_plan",
+            "minimal_doit",
+            "standard_ask",
+            "standard_plan",
+            "standard_doit",
+            "extreme_ask",
+            "extreme_plan",
+            "extreme_doit",
         ] {
             assert!(keys.contains(&expect), "缺少用户模式键 {expect}");
             assert!(v["userMode"]["key"].is_string() && v["userMode"]["intensity"].is_string());

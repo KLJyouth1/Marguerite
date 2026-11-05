@@ -1,0 +1,234 @@
+# Marguerite 主智能体可靠性引擎：默认场景策略矩阵
+#
+# 维度：任务类型（qa / single_point_edit / cross_module_refactor / long_horizon / research）
+#     × 工况（missing_info / tool_unavailable / model_error / budget_near_end /
+#             consecutive_failures / approval_denied / external_timeout）
+# 动作：ask_one_critical_question / decide_and_record / switch_tool / switch_model /
+#       split_subtasks / deliver_partial_with_gaps / stop_and_report
+#
+# 覆盖方式：同一单元格可存在多条规则，priority 大者生效；同优先级时后出现者覆盖先出现者。
+# 运维可直接改本文件，或加载外部 YAML（ScenarioPolicy::from_path）。
+
+version: 1
+default_action: stop_and_report
+
+rules:
+  # ---------------- 问答 ----------------
+  - task: qa
+    condition: missing_info
+    action: ask_one_critical_question
+    rationale: "缺少决定答案走向的关键事实，先问一个问题比猜测更可靠"
+    hint: "只问一个最关键的问题，不要列问题清单"
+    priority: 100
+  - task: qa
+    condition: tool_unavailable
+    action: decide_and_record
+    rationale: "问答不依赖工具也能给出有边界的答案，记录知识时效限制即可"
+    hint: "明确说明未联网/未检索，给出基于已知信息的答案"
+    priority: 100
+  - task: qa
+    condition: model_error
+    action: switch_model
+    rationale: "单次模型报错可换模型完成同一轮问答"
+    hint: "保留原问题与上下文，换用可用模型"
+    priority: 100
+  - task: qa
+    condition: budget_near_end
+    action: stop_and_report
+    rationale: "预算不足以继续扩展检索，先给出已掌握结论并停止"
+    hint: "给结论 + 明确未覆盖范围"
+    priority: 100
+  - task: qa
+    condition: consecutive_failures
+    action: switch_model
+    rationale: "连续失败通常来自模型或路由，换模型比重复同一调用有效"
+    hint: "换模型后只发一次请求"
+    priority: 100
+  - task: qa
+    condition: approval_denied
+    action: decide_and_record
+    rationale: "纯问答无需审批，被拒的审批不应阻塞答案"
+    hint: "绕过需要审批的路径，直接作答并记录"
+    priority: 100
+  - task: qa
+    condition: external_timeout
+    action: decide_and_record
+    rationale: "外部依赖不响应时，基于已知信息作答并标注时效"
+    hint: "不要等待外部依赖，明确标注未验证部分"
+    priority: 100
+
+  # ---------------- 单点修改 ----------------
+  - task: single_point_edit
+    condition: missing_info
+    action: ask_one_critical_question
+    rationale: "改错文件或改错语义的代价高，先确认最关键的一项"
+    hint: "只问一个能决定改哪里的问题"
+    priority: 100
+  - task: single_point_edit
+    condition: tool_unavailable
+    action: switch_tool
+    rationale: "同一目标通常有替代工具（补丁/写入/终端）"
+    hint: "换等价工具完成同一处修改"
+    priority: 100
+  - task: single_point_edit
+    condition: model_error
+    action: switch_model
+    rationale: "单点修改上下文短，换模型成本低"
+    hint: "保留文件片段与修改意图"
+    priority: 100
+  - task: single_point_edit
+    condition: budget_near_end
+    action: deliver_partial_with_gaps
+    rationale: "优先交付已完成的修改，剩余项明确列出"
+    hint: "交付已改部分 + 未改清单 + 验证命令"
+    priority: 100
+  - task: single_point_edit
+    condition: consecutive_failures
+    action: switch_tool
+    rationale: "同一工具连续失败，换工具才能打破循环"
+    hint: "第三次失败后必须换工具，不得第四次重试"
+    priority: 100
+  - task: single_point_edit
+    condition: approval_denied
+    action: stop_and_report
+    rationale: "写操作被拒后继续尝试等同绕过审批"
+    hint: "停止修改，报告被拒原因与需要用户授权的动作"
+    priority: 100
+  - task: single_point_edit
+    condition: external_timeout
+    action: switch_tool
+    rationale: "外部依赖超时可改用本地工具完成同等修改"
+    hint: "避开超时依赖，使用本地可用路径"
+    priority: 100
+
+  # ---------------- 跨模块重构 ----------------
+  - task: cross_module_refactor
+    condition: missing_info
+    action: ask_one_critical_question
+    rationale: "重构范围与兼容性约束必须先确认一项关键事实"
+    hint: "只问一个决定迁移边界的问题"
+    priority: 100
+  - task: cross_module_refactor
+    condition: tool_unavailable
+    action: switch_tool
+    rationale: "重构依赖的检索/补丁工具不可用时换等价工具"
+    hint: "换工具保持同一重构计划"
+    priority: 100
+  - task: cross_module_refactor
+    condition: model_error
+    action: switch_model
+    rationale: "跨模块上下文大，换用上下文窗口更合适的模型"
+    hint: "保留重构计划与接口清单"
+    priority: 100
+  - task: cross_module_refactor
+    condition: budget_near_end
+    action: split_subtasks
+    rationale: "预算不足以一次完成全量重构，拆成可独立验收的子任务"
+    hint: "按模块边界拆分，每段自带验收点"
+    priority: 100
+  - task: cross_module_refactor
+    condition: consecutive_failures
+    action: split_subtasks
+    rationale: "整块重构连续失败，缩小到单个模块才能定位问题"
+    hint: "先完成一个模块并通过测试，再推进下一个"
+    priority: 100
+  - task: cross_module_refactor
+    condition: approval_denied
+    action: stop_and_report
+    rationale: "批量改写被拒后不得绕过审批继续"
+    hint: "报告被拒的改动范围与需要的授权"
+    priority: 100
+  - task: cross_module_refactor
+    condition: external_timeout
+    action: switch_tool
+    rationale: "外部依赖超时不阻塞本地可完成的模块"
+    hint: "对本地模块继续，外部依赖项列入缺口"
+    priority: 100
+
+  # ---------------- 长程多阶段 ----------------
+  - task: long_horizon
+    condition: missing_info
+    action: ask_one_critical_question
+    rationale: "长任务方向错误代价最大，先问一个决定路线的问题"
+    hint: "只问一个决定阶段划分的问题"
+    priority: 100
+  - task: long_horizon
+    condition: tool_unavailable
+    action: switch_tool
+    rationale: "长任务不能因单一工具不可用而停摆"
+    hint: "换等价工具，保持阶段目标不变"
+    priority: 100
+  - task: long_horizon
+    condition: model_error
+    action: switch_model
+    rationale: "长任务需要稳定推进，模型报错时切换可用模型"
+    hint: "保留阶段状态与已完成证据"
+    priority: 100
+  - task: long_horizon
+    condition: budget_near_end
+    action: deliver_partial_with_gaps
+    rationale: "预算将尽时交付阶段成果比空转更有价值"
+    hint: "交付已完成阶段 + 缺口 + 续跑入口"
+    priority: 100
+  - task: long_horizon
+    condition: consecutive_failures
+    action: split_subtasks
+    rationale: "连续失败说明当前阶段粒度过大，拆分后逐段验收"
+    hint: "缩小到可在一次预算内完成的子任务"
+    priority: 100
+  - task: long_horizon
+    condition: approval_denied
+    action: deliver_partial_with_gaps
+    rationale: "审批被拒只阻断依赖该审批的阶段，其余成果仍可交付"
+    hint: "交付已完成阶段，缺口注明等待授权"
+    priority: 100
+  - task: long_horizon
+    condition: external_timeout
+    action: switch_tool
+    rationale: "外部依赖超时不应阻塞长任务的其他阶段"
+    hint: "跳过超时依赖，继续其他阶段"
+    priority: 100
+
+  # ---------------- 调研 ----------------
+  - task: research
+    condition: missing_info
+    action: ask_one_critical_question
+    rationale: "调研范围过宽会产出无效报告，先确认一个核心问题"
+    hint: "只问一个决定调研边界的问题"
+    priority: 100
+  - task: research
+    condition: tool_unavailable
+    action: switch_tool
+    rationale: "检索工具不可用时换其他检索/抓取路径"
+    hint: "换等价检索工具，记录来源差异"
+    priority: 100
+  - task: research
+    condition: model_error
+    action: switch_model
+    rationale: "调研综合阶段可换模型完成归纳"
+    hint: "保留已收集来源与原始摘录"
+    priority: 100
+  - task: research
+    condition: budget_near_end
+    action: deliver_partial_with_gaps
+    rationale: "预算将尽时先交付已核实的调研结论与来源"
+    hint: "交付已核实结论 + 未覆盖问题清单"
+    priority: 100
+  - task: research
+    condition: consecutive_failures
+    action: split_subtasks
+    rationale: "连续失败时按子问题拆分调研，避免整份报告卡死"
+    hint: "按子问题逐一检索与核实"
+    priority: 100
+  - task: research
+    condition: approval_denied
+    action: decide_and_record
+    rationale: "只读调研通常无需审批，被拒项可改用公开来源"
+    hint: "改用公开可访问来源并记录访问限制"
+    priority: 100
+  - task: research
+    condition: external_timeout
+    action: switch_tool
+    rationale: "单一来源超时时换检索路径或替代来源"
+    hint: "换来源，保留已获取证据"
+    priority: 100

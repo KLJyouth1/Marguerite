@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "claims": [
+    {
+      "id": "ARCHITECTURE_ROUTE_COUNT",
+      "kind": "cli_route_count",
+      "document": "docs/architecture.md",
+      "pattern": "(\\d+)\\s*路由"
+    },
+    {
+      "id": "VERSION_SYNC_VERIFY_CORE_ALL",
+      "kind": "verify_wiring",
+      "document": "docs/agents/02-build-and-test.md",
+      "quote": "已接入 `verify.sh`",
+      "script": "scripts/check-version-sync.py",
+      "function": "check_version_sync",
+      "modes": ["core", "all"]
+    },
+    {
+      "id": "VERSION_SYNC_CI_DOCS",
+      "kind": "ci_wiring",
+      "document": "docs/agents/06-doc-cli-drift.md",
+      "quote": "run: python3 scripts/check-version-sync.py",
+      "script": "scripts/check-version-sync.py",
+      "job": "docs"
+    },
+    {
+      "id": "DOC_CLI_DRIFT_CI_DOCS",
+      "kind": "ci_wiring",
+      "document": "docs/agents/06-doc-cli-drift.md",
+      "quote": "run: python3 scripts/check-doc-cli-drift.py",
+      "script": "scripts/check-doc-cli-drift.py",
+      "job": "docs"
+    },
+    {
+      "id": "CAPABILITY_CLAIMS_VERIFY_CORE_ALL",
+      "kind": "verify_wiring",
+      "document": "docs/agents/06-doc-cli-drift.md",
+      "quote": "`scripts/verify.sh` 的 `--core` + `--all`",
+      "script": "scripts/check-capability-claims.py",
+      "function": "check_capability_claims",
+      "modes": ["core", "all"]
+    },
+    {
+      "id": "CAPABILITY_CLAIMS_CI_DOCS",
+      "kind": "ci_wiring",
+      "document": "docs/agents/06-doc-cli-drift.md",
+      "quote": "已接进** CI `docs` job",
+      "script": "scripts/check-capability-claims.py",
+      "job": "docs"
+    },
+    {
+      "id": "WEBSITE_CLAIMS_CI_DOCS",
+      "kind": "ci_wiring",
+      "document": "docs/agents/gotchas/06-frontend-and-doc-claims.md",
+      "quote": "已接入 CI `docs` job",
+      "script": "scripts/check-website-claims.py",
+      "job": "docs"
+    },
+    {
+      "id": "WEBUI_SECURITY_AUDIT_VERIFY_WEBUI_ALL",
+      "kind": "npm_script_wiring",
+      "document": "docs/agents/gotchas/05-release-hygiene-and-delivery.md",
+      "quote": "`security:audit`",
+      "package": "webui",
+      "npm_script": "security:audit",
+      "function": "check_dependency_audit",
+      "modes": ["webui", "all"]
+    },
+    {
+      "id": "WEBUI_LOCKFILE_VERIFY_WEBUI_ALL",
+      "kind": "npm_script_wiring",
+      "document": "docs/agents/gotchas/05-release-hygiene-and-delivery.md",
+      "quote": "`deps:lockfile-sync`",
+      "package": "webui",
+      "npm_script": "deps:lockfile-sync",
+      "function": "check_webui_lockfile_sync",
+      "modes": ["webui", "all"]
+    },
+    {
+      "id": "GUI_LOCKFILE_VERIFY_GUI_ALL",
+      "kind": "npm_script_wiring",
+      "document": "docs/agents/gotchas/05-release-hygiene-and-delivery.md",
+      "quote": "`deps:lockfile-sync`",
+      "package": "gui",
+      "npm_script": "deps:lockfile-sync",
+      "function": "check_gui_lockfile_sync",
+      "modes": ["gui", "all"]
+    }
+  ]
+}

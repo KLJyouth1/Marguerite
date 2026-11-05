@@ -275,19 +275,89 @@
     "callFailed": "调用失败（需网关支持 pages.*）"
   },
   "petOverlay": {
-    "handleTitle": "拖拽移动桌宠 · 双击抚摸 · 右键菜单",
-    "stageAria": "Marguerite 桌面桌宠",
-    "menuTitle": "桌宠菜单",
+    "handleTitle": "拖拽移动宠物 · 双击抚摸 · 右键菜单",
+    "stageAria": "Marguerite 桌面宠物窗口",
+    "menuTitle": "宠物菜单",
     "pet": "顺毛抚摸",
     "feed": "投喂猫条",
     "openSettings": "打开设置面板",
     "switchSkin": "切换皮肤",
-    "hide": "隐藏悬浮窗"
+    "hide": "隐藏桌面宠物窗口"
+  },
+  "taskBall": {
+    "title": "任务悬浮球",
+    "idle": "暂无运行中的任务",
+    "running": "{count} 个任务运行中",
+    "newTask": "新建任务",
+    "openResult": "查看结果（{count}）",
+    "aria": "任务悬浮球：{count} 个运行中",
+    "hide": "隐藏浮球",
+    "notify": {
+      "done": "任务已完成",
+      "failed": "任务失败"
+    },
+    "form": {
+      "title": "标题",
+      "prompt": "一句话需求",
+      "submit": "创建任务",
+      "failed": "任务创建失败"
+    },
+    "conversation": {
+      "title": "对话",
+      "empty": "还没有消息",
+      "loading": "正在加载消息…",
+      "failed": "发送失败：{error}",
+      "approvalNeeded": "任务正在等待你审批"
+    }
+  },
+  "review": {
+    "title": "代码审查",
+    "generate": "生成报告",
+    "severity": {
+      "error": "错误",
+      "warn": "警告",
+      "info": "提示"
+    },
+    "applyFix": "一键修复",
+    "applied": "已修复",
+    "skipped": "已跳过",
+    "export": "导出 Markdown",
+    "navLabel": "代码审查",
+    "subtitle": "当前任务的改动，逐条给出问题与可应用的补丁",
+    "loading": "审查中…",
+    "empty": "这份改动没有命中任何规则。",
+    "failed": "审查操作没能完成，请重试。",
+    "picker": {
+      "label": "任务",
+      "placeholder": "选择要审查的任务",
+      "loading": "正在加载任务…"
+    },
+    "state": {
+      "gatewayTitle": "网关未连接",
+      "gatewayBody": "审查依赖本地网关。当前连接已断开；请确认 Marguerite 正在运行，然后重试，或到设置页检查连接地址。",
+      "openSettings": "打开连接设置",
+      "retry": "重试",
+      "noChangesTitle": "没有可审查的改动",
+      "noChangesBody": "尚未选择任务，或该任务还没有写入文件。审查只读取任务真实改动的文件；先完成一次文件修改，或换一个任务。",
+      "openTasks": "打开任务记录",
+      "noResultTitle": "没有拿到审查结果",
+      "noResultBody": "网关已连接，但审查没有返回可用数据。可以直接重试；若持续失败，请到引擎健康页查看诊断信息。",
+      "openEngine": "查看引擎健康",
+      "passedTitle": "审查通过",
+      "passedBody": "这份改动没有命中任何规则。"
+    },
+    "noFix": "无自动补丁",
+    "stat": {
+      "files": "文件",
+      "additions": "新增行",
+      "deletions": "删除行",
+      "issues": "问题"
+    }
   },
   "taskOverlay": {
     "aria": "{count} 个任务运行中",
     "idle": "暂无运行中的任务",
-    "hint": "点击隐藏悬浮球"
+    "hint": "点击打开对话浮窗"
   },
   "quickOpen": {
     "title": "快速打开",
@@ -317,7 +387,25 @@
     "openHint": "从左侧文件树打开文件开始编辑（多标签）",
     "status": "{lines} 行 · {chars} 字符",
     "readFailed": "读取失败",
-    "saveFailed": "保存失败"
+    "saveFailed": "保存失败",
+    "reusePlaceholder": "组件 / token / 函数 / RPC 关键词",
+    "reuseSearch": "检索复用",
+    "reuseRebuild": "重建清单",
+    "reuseStats": "{entries} 条 · {components} 组件 · {tokens} token · {functions} 函数 · {rpcs} RPC",
+    "reuseEmpty": "「{query}」未命中复用清单——允许新建，检索已留痕。",
+    "reuseRecorded": "命中 {count} 条——检索已留痕。",
+    "reuseRebuilt": "清单已重建：{entries} 条，用时 {ms} ms。",
+    "reuseUnavailable": "复用清单不可用：{reason}",
+    "reuseRefs": "引用 {count}",
+    "reuseKind": {
+      "label": "按种类筛选",
+      "all": "全部种类",
+      "component": "组件",
+      "token": "设计令牌",
+      "function": "函数",
+      "trait": "特征",
+      "rpc": "RPC 方法"
+    }
   },
   "games": {
     "title": "内置小游戏",
@@ -935,7 +1023,7 @@
     "splash": "欢迎",
     "chat": "任务",
     "chat-new": "新建任务",
-    "sessions": "会话",
+    "sessions": "任务记录",
     "agents": "智能体",
     "channels": "渠道",
     "cron": "定时任务",
@@ -969,13 +1057,13 @@
     "app-control": "应用自控",
     "sandbox": "沙箱",
     "device-twin": "设备孪生",
-    "pet-overlay": "桌宠浮层",
+    "pet-overlay": "桌面宠物窗口",
     "groupCountHint": "{group} 组共 {count} 个入口",
     "groupWork": "工作",
     "groupOperate": "运营",
     "groupObserve": "观测",
     "groupSettings": "设置",
-    "groupExtras": "扩展",
+    "groupExtras": "实验",
     "control-center": "智能中枢",
     "ssh-collab": "SSH 协同",
     "capabilities-hub": "能力中心",
@@ -990,7 +1078,7 @@
     "title": "页面未找到",
     "body": "此地址不对应任何 Marguerite 页面。",
     "goToChat": "前往对话",
-    "sessions": "会话"
+    "sessions": "任务记录"
   },
   "appStatus": {
     "label": "应用状态",
@@ -1103,6 +1191,154 @@
     "modeMatrix": "模式：强度档 × 工作态"
   },
   "settings": {
+    "customProviders": {
+      "title": "自定义服务商",
+      "description": "接入任意 OpenAI / Anthropic 兼容端点。配置保存在本地，保存后立即可在模型选择器中使用。",
+      "badge": "自定义",
+      "unsupported": "当前网关未提供自定义服务商能力（providers.custom.*）。",
+      "add": "新增自定义服务商",
+      "loadFailed": "自定义服务商加载失败：{error}",
+      "retry": "重试",
+      "loading": "正在加载自定义服务商…",
+      "active": "当前模型",
+      "disabled": "已停用",
+      "modelCount": "{count} 个模型",
+      "keyConfigured": "密钥已保存",
+      "keyMissing": "未配置密钥",
+      "useAsCurrent": "设为当前模型",
+      "useAsCurrentWithName": "将 {label} 设为当前模型",
+      "editWithName": "编辑 {label}",
+      "toggleWithName": "启用或停用 {label}",
+      "deleteWithName": "删除 {label}",
+      "disable": "停用",
+      "enable": "启用",
+      "empty": "还没有自定义服务商。新增一个即可接入任意兼容端点。",
+      "addTitle": "新增自定义服务商",
+      "editTitle": "编辑自定义服务商",
+      "dialogDesc": "Base URL 与至少一个模型 ID 必填，其余字段按所选协议给出默认值。",
+      "save": "保存更改",
+      "saveVerified": "保存更改（已验证）",
+      "fields": {
+        "label": "显示名称",
+        "protocol": "协议类型",
+        "baseUrl": "基础地址（Base URL）",
+        "models": "模型 ID",
+        "apiKey": "API Key",
+        "headers": "请求头（可选）",
+        "proxy": "代理（可选）",
+        "timeout": "超时（秒）",
+        "activate": "保存后设为当前模型"
+      },
+      "placeholders": {
+        "label": "例如：公司网关",
+        "baseUrl": "https://example.com/v1（示例）",
+        "models": "gpt-4o-mini\ngpt-4o（可多个）",
+        "keepKey": "留空保持当前密钥",
+        "apiKey": "sk-…（粘贴密钥）",
+        "headers": "X-Org: team-a（示例）",
+        "proxy": "http://127.0.0.1:7890（示例）"
+      },
+      "protocol": {
+        "openai": "OpenAI 兼容",
+        "anthropic": "Anthropic 兼容",
+        "custom": "自定义"
+      },
+      "protocolHint": "OpenAI / Anthropic 兼容使用标准 /chat/completions 或 /messages；自定义按 OpenAI 兼容发送。",
+      "modelsHint": "可逗号或逐行添加多个模型 ID；每个 ID 会生成一条可直接选择的模型档案。",
+      "keyHint": "密钥只写入配置目录的 .env 分槽，不会出现在 custom_providers.json 或界面回显中。",
+      "headersHint": "请求头会以明文保存在 custom_providers.json，请勿在其中放置长期密钥。",
+      "errors": {
+        "baseUrlRequired": "Base URL 不能为空。",
+        "baseUrlInvalid": "Base URL 不是合法 URL。",
+        "baseUrlScheme": "Base URL 必须以 http:// 或 https:// 开头。",
+        "modelsRequired": "至少需要一个模型 ID。",
+        "timeoutRange": "超时必须在 5 到 600 秒之间。",
+        "headerFormat": "请求头行格式应为 Name: Value（{line}）。",
+        "headerName": "请求头名称非法：{name}。",
+        "headerValue": "请求头 {name} 不能包含换行。"
+      },
+      "validation": {
+        "running": "正在对真实端点发起验证…",
+        "validModels": "连接成功 · {latency} ms · {count} 个可用模型 · 命中 {model}",
+        "validChat": "通过一次最小对话请求连接成功 · {latency} ms · 命中 {model}",
+        "failed": "验证失败：{category}",
+        "httpStatus": "状态码 HTTP {status}",
+        "elapsed": "耗时 {latency} 毫秒",
+        "cancelled": "已取消验证。",
+        "cancel": "取消验证",
+        "action": "验证连接"
+      },
+      "category": {
+        "auth_invalid": "密钥无效",
+        "timeout": "超时",
+        "rate_limited_or_quota": "限流或额度不足",
+        "model_not_found": "模型不存在",
+        "provider_unreachable": "服务商不可达",
+        "refused_by_policy": "被策略拒绝",
+        "unknown": "未知错误"
+      },
+      "advice": {
+        "check_api_key": "检查 API Key 及其权限。",
+        "check_quota": "检查账户额度或计费状态。",
+        "check_policy": "该端点或密钥被策略拦截，请联系服务商。",
+        "check_model": "检查模型 ID，该端点可能没有这个模型。",
+        "check_base_url": "检查 Base URL 路径（例如是否需要 /v1）。",
+        "retry_later": "服务商暂时不可用，请稍后重试。",
+        "check_fields": "检查请求字段与上方服务商返回内容。",
+        "check_proxy_or_tls": "检查网络、代理与 TLS 证书设置。"
+      },
+      "layer": {
+        "validation": "校验层",
+        "store": "写配置层",
+        "profiles": "写模型档案层",
+        "activation": "激活与热加载层"
+      },
+      "toast": {
+        "saved": "自定义服务商已保存。",
+        "savedVerified": "自定义服务商已保存并验证通过。",
+        "savedNotActivated": "已保存，但设为当前模型失败：{error}",
+        "activated": "{label} 已设为当前模型。",
+        "activateFailed": "设为当前模型失败：{error}",
+        "deletePreviewFailed": "无法读取删除影响面：{error}",
+        "deleted": "已删除 {label}。",
+        "deleteFailed": "删除失败：{error}",
+        "disabled": "已停用 {label}。",
+        "enabled": "已启用 {label}。",
+        "toggleFailed": "切换状态失败：{error}"
+      },
+      "confirm": {
+        "saveTitle": "当前配置验证未通过，仍要保存吗？",
+        "saveBody": "当前配置验证失败（{category}）。保存后该服务商可能不可用。",
+        "saveAnyway": "仍要保存",
+        "deleteTitle": "删除 {label}？",
+        "deleteBody": "将同时移除该服务商、其模型档案与 .env 密钥分槽。",
+        "deleteActiveWarn": "它正作为当前模型使用。删除后所有会话会切换到内置回退模型。",
+        "routingWarn": "它还被模型路由引用：{routes}",
+        "deleteAnyway": "仍要删除",
+        "disableTitle": "停用 {label}？",
+        "disableBody": "它的模型档案会从模型选择器消失。若它是当前模型，会话将回退到内置模型。",
+        "disableAnyway": "仍要停用"
+      },
+      "pinnedGroupLabel": "自定义",
+      "pinnedHint": "多服务商并存，协议 / 请求头 / 代理可配",
+      "searchEmpty": "没有匹配的内置厂商。自定义服务商始终可用：",
+      "clearSearch": "清空搜索"
+    },
+    "byok": {
+      "aria": "自带 Key 与当前模型",
+      "title": "自带 Key（BYOK）与当前模型",
+      "description": "密钥只保存在本机配置，模型请求直连你选择的服务商；Marguerite 不托管、不转售模型额度。",
+      "currentModel": "当前模型",
+      "currentKey": "当前 Key",
+      "sourceSaved": "已保存的 API Key",
+      "sourceSavedMasked": "已保存的 API Key（{masked}）",
+      "sourceEnv": "环境变量 {envKey}",
+      "sourceMissingEnv": "环境变量 {envKey} 不可见",
+      "sourceKeyless": "无需密钥（本地端点）",
+      "sourceNone": "尚未配置 API Key",
+      "configure": "配置 / 更换 Key",
+      "costNote": "费用只在服务商回传计价时显示；没有价目表就只显示 token，金额为 —，不做估算。"
+    },
     "materialSource": {
       "title": "素材来源",
       "optionWeb": "来自网络",
@@ -1346,6 +1582,51 @@
         "cross_project": "跨项目记忆"
       }
     },
+    "memoryFloors": {
+      "title": "记忆楼层",
+      "subtitle": "7 层记忆 + 经验，共 8 层",
+      "close": "关闭",
+      "loading": "加载中…",
+      "retry": "重试",
+      "unsupported": "当前内核不支持记忆楼层开关（memory.layers.switches.get）",
+      "loadFailed": "读取记忆楼层失败",
+      "triggerTitle": "记忆楼层：{count}/{total} 层开启",
+      "triggerLoading": "记忆楼层：读取中",
+      "enabled": "已开启",
+      "disabled": "已关闭",
+      "floorStateAria": "{name}：{state}",
+      "lockedAria": "{name}：必需层，不可关闭",
+      "lockedBadge": "必需",
+      "lockedFallback": "该层为会话必需上下文，不可关闭",
+      "openAll": "全开",
+      "closeAll": "全关",
+      "lockedKept": "必需层保持开启",
+      "noSwitchable": "没有可切换的楼层",
+      "saved": "已保存",
+      "savedWith": "已保存（{note}）",
+      "saveFailed": "保存失败",
+      "hint": "感知层是当前会话的历史消息，属于继续对话的必需上下文，已锁定为不可关闭；其余层关掉后连检索都不会发起，也不会写进 prompt，下一次发送即刻生效。",
+      "floorNames": {
+        "sensory": "感知层",
+        "short_term": "短期层",
+        "long_term": "长期层",
+        "recall": "召回层",
+        "cross_project": "跨项目层",
+        "behavior": "行为层",
+        "tiered": "分层稀疏层",
+        "experience": "经验层"
+      },
+      "floorDescriptions": {
+        "sensory": "当前会话的历史消息；必需上下文，锁定开启（关闭会让多轮对话断线）",
+        "short_term": "会话摘要（SQLite 全文检索命中）",
+        "long_term": "向量长时池，按语义相似度召回",
+        "recall": "用户画像 / 反馈 / 自动 / 项目四类持久记忆",
+        "cross_project": "其他项目里沉淀过的同类经验",
+        "behavior": "最近真实执行过的动作（工具调用台账）",
+        "tiered": "flyhash 近邻粗排 + 精排（原 memory.tiered_enabled）",
+        "experience": "踩坑 / 决策 / 模式沉淀（自进化台账）"
+      }
+    },
     "profile": {
       "title": "画像分析",
       "description": "从粘贴的对话历史中确定性抽取画像（角色、语气、专长）。",
@@ -1541,8 +1822,8 @@
       "network": {
         "title": "网络安全",
         "description": "默认允许公网访问，同时保留本机元数据与 SSRF 等基础防护。",
-        "blockAll": "阻断所有网络访问",
-        "blockAllDescription": "开启后仅把允许域名作为例外放行。",
+        "blockAll": "部分网络访问拦截（Rust 第一期）",
+        "blockAllDescription": "开启后拦截已接入的模型、服务商校验、直接 Web、媒体与 HEAD 请求；浏览器/CDP、MCP、Python 侧车、遥测和更新检查暂未覆盖，且暂不支持允许域名例外。",
         "allowDomains": "允许域名",
         "denyDomains": "拒绝域名"
       },
@@ -1668,7 +1949,8 @@
         "ai": "AI 配置",
         "preferences": "偏好设置",
         "capabilities": "能力",
-        "extensions": "扩展"
+        "extensions": "扩展",
+        "destinations": "去处"
       },
       "plugins": "插件",
       "agentPresets": "Agent 预设",
@@ -1679,7 +1961,10 @@
       "communityPlugins": "社区插件",
       "graph": "关系图谱",
       "collabSsh": "企业协同与 SSH",
-      "doctor": "医生"
+      "doctor": "医生",
+      "workspace": "工作区与工具",
+      "insights": "运行观测",
+      "library": "资源库"
     },
     "ext": {
       "plugins": {
@@ -1690,14 +1975,14 @@
       },
       "agentPresets": {
         "title": "Agent 预设",
-        "desc": "minimal / standard / code / cordis 四档预设 + Bloom 锚定晋升桥接。",
+        "desc": "四档预设（极简 / 标准 / 代码 / 协作）+ 蜂群锚定晋升桥接。",
         "hint": "Agent 预设决定每个会话的工具面与锚定行为；切换属于模式级动作而非配置编辑。",
         "openAgents": "打开 Agents"
       },
       "pluginMarket": {
         "title": "插件市场",
         "desc": "DeepSeek Harness 插件市场：本地清单 + 技能市场。",
-        "hint": "市场条目由网关 market.* RPC 提供（16 份 DSH 清单 + 技能市场）。",
+        "hint": "市场条目由网关 market.* RPC 提供（16 份第三方插件清单 + 技能市场）。",
         "loading": "加载市场…",
         "empty": "市场暂无条目。",
         "unavailable": "市场服务不可用（网关离线？）。"
@@ -1716,14 +2001,15 @@
       },
       "pet": {
         "title": "宠物",
-        "desc": "鲸鱼娘：可移动桌面桌宠 + 设置开关。",
-        "hint": "桌宠悬浮在页面上方，可拖到任意位置；位置会被记住。",
-        "toggleLabel": "开启桌面桌宠",
-        "overlayLabel": "桌面悬浮窗（置顶）",
-        "overlayHint": "在桌面右下角创建独立置顶桌宠窗，可拖拽、双击抚摸；关闭后窗口隐藏。",
-        "overlayUnavailable": "当前环境不支持桌面悬浮窗（需要桌面版）。",
+        "desc": "鲸鱼娘：页面内宠物 +「桌面宠物窗口」开关。",
+        "hint": "页面内宠物浮在界面上方，可拖到任意位置；位置会被记住。",
+        "toggleLabel": "显示页面内宠物",
+        "overlayLabel": "桌面宠物窗口（置顶）",
+        "overlayHint": "在桌面右下角打开独立的置顶「桌面宠物窗口」，可拖拽、双击抚摸；关闭后窗口隐藏。",
+        "overlayPurpose": "用途：把宠物放到桌面最上层，不占用主窗口；它和页面内宠物是两个独立开关，同一个入口不再用别的叫法。",
+        "overlayUnavailable": "当前环境不支持「桌面宠物窗口」（需要桌面版）。",
         "overlayFailed": "打开失败：{error}",
-        "openPreview": "打开宠物面板",
+        "openPreview": "打开宠物页",
         "skinTitle": "选择皮肤"
       },
       "communityPlugins": {
@@ -2018,6 +2304,36 @@
       "loadFailed": "读取内容源失败：{error}",
       "saveFailed": "保存内容源失败：{code}",
       "never": "从未"
+    },
+    "hub": {
+      "workspace": {
+        "title": "工作区与工具",
+        "desc": "原先挤在左栏的执行工作台全部收在这里。卡片点进去仍是原来的工作区，没有新页面。"
+      },
+      "insights": {
+        "title": "运行观测",
+        "desc": "日志、引擎健康、运行台账与团队状态。只读证据，行为不变。"
+      },
+      "library": {
+        "title": "资源与交付",
+        "desc": "技能、自动化、审查、规则与实验性界面。"
+      },
+      "workspaceTag": "工作区",
+      "packs": {
+        "title": "能力包",
+        "desc": "领域能力（3D、音频、办公文档）在对话内以可展开面板运行，不新增页面。",
+        "open": "打开能力包"
+      },
+      "groups": {
+        "execution": "执行",
+        "models": "模型与工具",
+        "evidence": "运行证据",
+        "system": "系统",
+        "skills": "技能与自动化",
+        "delivery": "交付与审查",
+        "knowledge": "知识与规则",
+        "lab": "实验与娱乐"
+      }
     }
   },
   "errorBoundary": {
@@ -2467,6 +2783,7 @@
       "ensembleEmpty": "暂无候选模型。请保存模型服务设置以生成模型分层，或手动添加候选模型。",
       "ensemblePipeline": "工作方式：提案模型并行起草，融合模型汇总草稿并产出最终回答；只有融合模型可以调用工具。",
       "ensembleFlowDesc": "多个模型并行起草,融合模型合成最终回答;调用次数更多。",
+      "ensembleRuntimeNotice": "选型策略与候选阵容由 Python 侧车执行；纯 Rust 离线模式下只有「并行编排」开关生效。",
       "legacyDynamicNotice": "当前配置使用已下线的自动融合模式,转换为自定义阵容后可在此继续编辑。",
       "legacyDynamicMigrate": "转换为自定义阵容",
       "schemeLabel": "融合方案",
@@ -2778,6 +3095,32 @@
       "rbacBoundaryNote": "角色访问控制用于防止误操作，但无法防御可修改网关配置或进程本身的本地恶意用户。"
     },
     "runtime": {
+      "license": {
+        "title": "商业授权",
+        "desc": "授权只作用于私有市场与组织服务；本地内核、BYOK 和公开插件市场保持不受限。",
+        "channel": "构建通道",
+        "tier": "授权档位",
+        "expires": "凭证到期时间",
+        "supportCommercial": "商业支持",
+        "supportNotIntegrated": "未接入",
+        "email": "邮箱",
+        "password": "密码",
+        "inviteCode": "邀请码",
+        "credentialHint": "密码与邀请码必须且只能填写一项。",
+        "activate": "激活授权",
+        "refresh": "刷新授权",
+        "logout": "清除本地授权",
+        "requestFailed": "授权操作未能完成。",
+        "commandNotApplicable": "当前构建不包含此授权命令。",
+        "internalUnrestricted": "内测版，不受限",
+        "state": {
+          "active": "已授权",
+          "offline_grace": "离线宽限",
+          "restricted": "受限",
+          "internal_unrestricted": "内测版，不受限",
+          "unavailable": "不可用"
+        }
+      },
       "title": "运行时",
       "desc": "桌面应用拥有本地网关，并由它提供此控制界面。",
       "statusStarting": "启动中",
@@ -3327,7 +3670,7 @@
     }
   },
   "sessions": {
-    "title": "任务",
+    "title": "任务记录",
     "subtitle": "开始一项任务、解除运行阻塞，或继续之前的工作。",
     "refresh": "刷新",
     "refreshing": "正在刷新…",
@@ -3336,14 +3679,14 @@
     "deletedAgent": "已删除的智能体 · {id}",
     "io": {
       "import": "导入",
-      "importHint": "从导出的 JSON 文件恢复会话；不会覆盖同 ID 的既有会话。",
-      "importDone": "已导入 {n} 个会话（跳过 {skipped} 个）",
+      "importHint": "从导出的 JSON 文件恢复任务；不会覆盖同 ID 的既有任务。",
+      "importDone": "已导入 {n} 个任务（跳过 {skipped} 个）",
       "importFailed": "导入失败：{error}",
       "exportAll": "导出全部",
-      "exportAllHint": "把全部会话与消息导出为 JSON 文件。",
-      "exportDone": "已导出 {n} 个会话",
+      "exportAllHint": "把全部任务与消息导出为 JSON 文件。",
+      "exportDone": "已导出 {n} 个任务",
       "exportFailed": "导出失败：{error}",
-      "exportOne": "导出该会话",
+      "exportOne": "导出该任务",
       "share": "分享",
       "shareHint": "生成含思考与工具调用的 Markdown，复制到剪贴板并下载。",
       "shareCopied": "分享内容已复制，并已下载 .md 文件",
@@ -3377,7 +3720,8 @@
     "delete": {
       "title": "删除任务",
       "body": "删除任务“{title}”？此操作无法撤销。\n\n记录不会写入磁盘；如需备份请先使用 /reset。",
-      "confirm": "删除"
+      "confirm": "删除",
+      "failed": "删除失败：{error}。任务仍保留；请检查网关日志后重试。"
     },
     "status": {
       "needsInput": "需要输入",
@@ -3439,21 +3783,21 @@
       "forkTooltip": "分叉自更早的任务，此前的消息被复制到这里。",
       "subagent": "子智能体",
       "subagentWithParent": "子智能体 · {parent}",
-      "session": "会话",
-      "subagentSession": "子智能体会话",
-      "forkedSession": "分叉会话",
+      "session": "任务",
+      "subagentSession": "子智能体任务",
+      "forkedSession": "分叉任务",
       "a11y": {
         "inspect": "查看{kind}：{title}",
         "delete": "删除{kind}：{title}"
       }
     },
     "inspect": {
-      "dialogLabel": "会话详情：{title}",
+      "dialogLabel": "任务详情：{title}",
       "subagentOf": "{title} 的子智能体",
-      "copyKey": "复制会话 ID",
-      "keyCopied": "会话 ID 已复制",
+      "copyKey": "复制任务 ID",
+      "keyCopied": "任务 ID 已复制",
       "copied": "已复制",
-      "copyKeyFailed": "无法复制会话 ID。",
+      "copyKeyFailed": "无法复制任务 ID。",
       "updated": "更新于 {time}",
       "transcriptPreview": "记录预览",
       "transcriptError": "无法加载记录。",
@@ -3487,15 +3831,15 @@
       "contextLabel": "上下文长度",
       "contextPlaceholder": "继承",
       "inheritHint": "留空（或上下文长度填 0）= 继承全局模型配置",
-      "saveDone": "会话推理设置已保存。",
-      "saveFailed": "保存会话推理设置失败。"
+      "saveDone": "任务推理设置已保存。",
+      "saveFailed": "保存任务推理设置失败。"
     },
     "overview": {
       "title": "状态",
       "subtitle": "就绪情况、用量与运行健康状态。",
       "totalTokens": "总 token 数",
-      "totalSessions": "会话总数",
-      "totalSessionsTitle": "所有状态的会话总数",
+      "totalSessions": "任务总数",
+      "totalSessionsTitle": "所有状态的任务总数",
       "viewAll": "查看全部 →",
       "provider": "服务商",
       "manageAgents": "管理智能体 →",
@@ -3518,6 +3862,7 @@
       "noFindings": "未返回任何发现项。",
       "recoveryRestart": "恢复需要重启",
       "openSettings": "打开设置",
+      "viewLedgerEntries": "查看未核验条目",
       "findingDetails": "详情",
       "findingFallback": "发现项 {n}",
       "copyCommand": "复制命令",
@@ -4534,11 +4879,11 @@
     "copyReportDescription": "用于快速排查当前连接、配置与运行状态",
     "copySuccess": "当前就绪报告已复制",
     "copyFailed": "复制就绪报告失败：{error}",
-    "downloadBundle": "下载脱敏支持包",
-    "downloadBundleDescription": "包含日志、配置摘要与诊断结果，可提交给支持人员",
+    "downloadBundle": "导出诊断包",
+    "downloadBundleDescription": "包含日志、配置摘要与诊断结果，便于提交报障",
     "privacySummary": "默认不包含会话正文，已知凭据字段会脱敏",
-    "bundleTitle": "下载脱敏支持包",
-    "bundleSubtitle": "创建可与 Marguerite 支持人员分享的 ZIP 文件。",
+    "bundleTitle": "导出诊断包",
+    "bundleSubtitle": "生成一份可与 Marguerite 支持人员分享的脱敏诊断包。",
     "bundleDefaultIncludes": "默认包含",
     "bundleReadiness": "就绪与诊断快照",
     "bundleConfig": "脱敏后的配置摘要",
@@ -4579,7 +4924,8 @@
       "downloadCsv": "下载 CSV",
       "export": "导出",
       "refresh": "刷新",
-      "refreshing": "刷新中…"
+      "refreshing": "刷新中…",
+      "refreshed": "用量数据已刷新"
     },
     "summary": {
       "totalTokens": "Token 总数",
@@ -4763,13 +5109,77 @@
     }
   },
   "chat": {
+    "mediaEdit": {
+      "title": "对话式剪辑",
+      "toggle": "展开或收起剪辑面板",
+      "version": "第 {n} 版",
+      "segmentCount": "{n} 段",
+      "targetLine": "目标 {target} · 实际 {actual} · {canvas} · {fps}fps",
+      "timelineTitle": "时间线",
+      "timelineHint": "点一段可把它引用到输入框",
+      "segmentRef": "素材 {material} · 成片 {from}–{to}",
+      "segmentSource": "源 {source} · {from}–{to} · {dur}",
+      "referenceSegment": "引用这一段",
+      "planTitle": "编辑计划",
+      "planHint": "按镜头边界确定性选段；回复一句话即可改任意一段",
+      "materialN": "素材 {n}",
+      "overlayTitle": "字幕与配乐",
+      "subtitleLabel": "字幕",
+      "subtitleSrt": "用户提供 SRT（烧录进画面）",
+      "subtitleNone": "未生成（本地无 ASR）",
+      "subtitleNoneChip": "无字幕",
+      "musicLabel": "配乐",
+      "musicUser": "用户指定曲目",
+      "musicNone": "不动原音轨",
+      "musicNoneChip": "无配乐",
+      "audioLabel": "原音轨",
+      "audioKeep": "保留",
+      "audioMute": "静音",
+      "renderEvidence": "渲染证据",
+      "modeFull": "全量渲染",
+      "modeSegment": "段级重渲",
+      "modeReuse": "复用分段 + 拼接",
+      "actualRender": "本次实际耗时",
+      "fullControl": "整条重渲（实测）",
+      "saved": "省下",
+      "savedDetail": "{ms}（{pct}）",
+      "outputDuration": "时长",
+      "outputSize": "大小",
+      "sha": "哈希",
+      "changedSegments": "变更 / 复用",
+      "changedSegmentsValue": "改 {changed} 段 · 复用 {reused} 段",
+      "fullControlFailed": "整条重渲对照失败（段级耗时仍是真实值）：{error}",
+      "preview": "在工件预览区打开",
+      "noPreview": "产物索引尚未刷新，暂不能预览",
+      "versionsTitle": "版本",
+      "versionsHint": "回退会新建一个版本，历史保留",
+      "rollback": "回退到此版",
+      "rollingBack": "回退中…",
+      "rollbackFailed": "回退失败：{error}",
+      "materialsTitle": "素材分析",
+      "materialsHint": "由 ffprobe/ffmpeg 实测；没有能力的维度标未检测",
+      "audioPresent": "{n} 路音轨",
+      "audioAbsent": "无音轨",
+      "shotsDetected": "{n} 个镜头切点",
+      "shotsUndetected": "镜头切点未检测",
+      "shotsUndetectedReason": "ffmpeg 场景检测不可用或超时；计划按整段取用。",
+      "speechUndetected": "语音：未检测（本地无 ASR）",
+      "actionInitial": "首次成片",
+      "actionRevise": "段级修改",
+      "actionRollback": "回退",
+      "actionUnknown": "编辑",
+      "degradation": {
+        "speech_detection": "语音识别不可用",
+        "auto_music_match": "自动配乐匹配不可用"
+      }
+    },
     "code": "代码",
     "promptCacheKeepalive": {
       "action": "提示词缓存保活",
       "title": "提示词缓存保活",
       "description": "在限定的空闲时间内，保活供应商已处理的稳定提示词前缀。",
       "enable": "为当前会话开启",
-      "enableHint": "仅当前会话；保存后生效，Gateway 重启后关闭。",
+      "enableHint": "仅当前会话；保存后生效，网关重启后关闭。",
       "enabledToast": "已开启；发送下一条成功消息后开始保活。",
       "disabledToast": "已关闭提示词缓存保活。",
       "unavailableHint": "发送首条消息后可设置",
@@ -4782,10 +5192,10 @@
       "idleTimeoutInvalid": "空闲保活时长必须长于约 {minutes} 分钟的探测间隔。",
       "planTitle": "保活计划",
       "planSummary": "约每 {interval} 分钟一次 · 最多约 {count} 次 · {duration} 分钟后暂停。",
-      "costWarning": "真实供应商请求可能产生 token 费用；不会进入对话或执行工具。",
+      "costWarning": "真实供应商请求可能产生令牌费用；不会进入对话或执行工具。",
       "statusLabel": "状态",
       "targetLabel": "供应商 / 模型",
-      "lastHitLabel": "上次缓存命中 token",
+      "lastHitLabel": "上次缓存命中令牌",
       "autoPauseLabel": "自动暂停",
       "states": {
         "off": "已关闭",
@@ -4796,7 +5206,7 @@
         "stopped": "未命中或出错后已停止"
       },
       "cacheHits": "缓存命中",
-      "cacheHitsHint": "上一次请求命中缓存的 token 数"
+      "cacheHitsHint": "上一次请求命中缓存的令牌数"
     },
     "send": "发送",
     "modelIndicator": {
@@ -4839,12 +5249,32 @@
     "placeholder": "发送消息……",
     "placeholderCompact": "消息……",
     "placeholderLanding": "分配任务或提出任何问题",
+    "composerAffordance": {
+      "commands": "/ 命令",
+      "context": "{'@'} 上下文",
+      "skills": "技能",
+      "plugins": "插件"
+    },
     "aiDisclaimer": "内容由 AI 生成，仅供参考，请核实重要信息。",
     "usage": {
-      "ttft": "首 token {ms}（客户端实测）",
-      "sessionTokens": "本会话 token {n}",
+      "ttft": "首个令牌 {ms}（客户端实测）",
+      "sessionTokens": "本会话令牌 {n}",
       "rounds": "轮次 {n}",
       "cacheHitRate": "服务商缓存命中 {pct}%"
+    },
+    "turnSummary": {
+      "aria": "本轮小结",
+      "title": "本轮",
+      "total": "耗时",
+      "ttft": "首字",
+      "firstTool": "首个工具",
+      "tools": "工具",
+      "toolCount": "{n} 次",
+      "tokens": "Token",
+      "cost": "费用",
+      "costHint": "仅在服务商回传计价时显示；不回传就显示 —，不做估算。",
+      "directYes": "直接作答",
+      "directNo": "调用了工具"
     },
     "artifactEditorAria": "产物编辑与预览",
     "recoveringGeneration": "检测到未完成的生成，正在恢复…",
@@ -4902,6 +5332,22 @@
     "retryingSessionDescription": "正在恢复会话历史…",
     "retryingSessionAction": "重新加载中…",
     "liveConnecting": "正在恢复实时更新…",
+    "networkRecovery": {
+      "waiting": "网络中断，等待恢复",
+      "waitingDescription": "正在自动等待网络恢复；已保留上下文，可取消本轮。",
+      "recovered": "网络已恢复，正在自动续跑",
+      "recoveredDescription": "已从断点继续，已完成的工具调用不会重放。",
+      "interruptedTitle": "上次在第 {round} 步中断",
+      "interruptedDescription": "已保留上下文 · 中断原因：{reason}",
+      "continue": "继续",
+      "resuming": "正在续跑…",
+      "resumeFailed": "续跑失败，断点与上下文仍保留，请重试。",
+      "cancel": "取消本轮",
+      "reason": {
+        "execution_interrupted": "工作台已关闭或执行被中断",
+        "network_wait_exhausted": "网络等待超过上限"
+      }
+    },
     "liveUnavailable": "实时更新暂不可用",
     "liveUnavailableDescription": "历史消息仍可查看。请重新连接后再发送。",
     "reconnectLive": "重新连接",
@@ -4913,7 +5359,7 @@
     "copied": "已复制",
     "copy": "复制",
     "copySessionKey": "复制会话 ID",
-    "sessionActions": "会话操作",
+    "sessionActions": "任务操作",
     "compactContext": "压缩上下文（LLM 语义摘要）",
     "share": "分享",
     "shareSendFirst": "先发送一条消息才能分享",
@@ -4937,7 +5383,7 @@
     "deliverables": "产物",
     "deliverablesCount": "产物（{count}）",
     "contextPressure": "上下文 {pct}%",
-    "contextPressureTitle": "上下文窗口 {used}k / {window}k tokens — 接近压缩阈值",
+    "contextPressureTitle": "上下文窗口 {used}k / {window}k 令牌 — 接近压缩阈值",
     "contextMeter": {
       "tool": "工具 {k}k",
       "windowApprox": "窗口为估算值",
@@ -4947,9 +5393,11 @@
         "watch": "留意",
         "advise": "偏高",
         "compact": "即将压缩"
-      }
+      },
+      "usedLabel": "本轮",
+      "windowLabel": "上下文上限"
     },
-    "sessionDeliverables": "会话产物",
+    "sessionDeliverables": "任务产物",
     "noDeliverables": "暂无产物。",
     "openArtifact": "打开 {title}，{subtitle}",
     "openTitle": "打开 {title}",
@@ -5019,7 +5467,9 @@
       "remoteInvalid": "地址必须以 ws:// 或 wss:// 开头",
       "remoteStorageFailed": "浏览器存储不可用，无法保存远程配置",
       "remoteConnectedHint": "已连接远程网关 {host}",
-      "remoteHintShort": "直连另一台 Marguerite 网关（不需要第三方 VPN）"
+      "remoteHintShort": "直连另一台 Marguerite 网关（不需要第三方 VPN）",
+      "locationNotConnected": "未接入",
+      "toggleRunMode": "切换运行模式"
     },
     "activityTechnicalDetails": "技术细节",
     "toolResult": "工具结果",
@@ -5059,6 +5509,7 @@
       "loading": "读取中…",
       "notConnected": "网关尚未连接，请稍后再试。",
       "loadFailed": "无法读取交付回执",
+      "noReceipt": "本次未生成回执。",
       "refresh": "刷新",
       "verdict": {
         "passed": "已验证",
@@ -5081,8 +5532,8 @@
       "artifacts": "产出了什么（{n}）",
       "missingOnDisk": "磁盘上已不存在",
       "budget": "花了多少",
-      "budgetUnavailable": "用量台账不可用，本回合的 token 消耗无法归因。",
-      "tokens": "输入 {in} / 输出 {out} tokens",
+      "budgetUnavailable": "用量台账不可用，本回合的 令牌 消耗无法归因。",
+      "tokens": "输入 {in} / 输出 {out} 令牌",
       "unattested": "未证实项",
       "kind": {
         "create": "新建",
@@ -5094,7 +5545,7 @@
         "changes_without_verification": "改动了 {n} 个文件，但没有运行任何验证命令。",
         "artifact_missing_on_disk": "{n} 个已登记的产物在磁盘上已不存在。",
         "tool_result_unknown": "{n} 条工具结果缺少成功/失败标记（旧数据）。",
-        "usage_ledger_unavailable": "用量台账不可用，token 成本无法归因。",
+        "usage_ledger_unavailable": "用量台账不可用，令牌 成本无法归因。",
         "session_db_unavailable": "会话数据库无法打开，工具历史缺失。",
         "history_unreadable": "无法读取会话消息。",
         "no_deliverables": "本回合没有文件改动、产物或工具调用（纯对话）。"
@@ -5129,20 +5580,20 @@
     "routerFx": {
       "selectedModel": "路由已选择 {model}",
       "ensembleSelecting": "AI 智能融合路由 · 正在选择候选",
-      "ensembleHandedOff": "AI 智能融合路由 · 已交给 Agent",
+      "ensembleHandedOff": "AI 智能融合路由 · 已交给智能体",
       "ensembleRunning": "AI 智能融合路由 · 正在融合 {count} 个候选",
       "ensembleDone": "已融合 {count} 个候选",
       "ensembleMode": "融合",
       "ensembleViewTrace": "查看",
       "ensembleToggleTrace": "查看融合路由详情",
       "ensembleTraceTitle": "候选详情",
-      "bloomInspectorTitle": "Bloom · AI 编排 {strategy}",
+      "bloomInspectorTitle": "蜂群 · AI 编排 {strategy}",
       "ensemblePlanMeta": "融合方案 · 候选池 {count}",
-      "ensembleTelemetryPendingMeta": "融合方案 · telemetry 待更新",
+      "ensembleTelemetryPendingMeta": "融合方案 · 遥测待更新",
       "ensembleFallbackNone": "未使用降级",
-      "ensembleFallbackUsed": "已使用 fallback",
+      "ensembleFallbackUsed": "已使用降级方案",
       "ensembleFallbackReason": "降级 · {reason}",
-      "ensembleRouterPoolHidden": "普通 router 池已隐藏",
+      "ensembleRouterPoolHidden": "普通路由池已隐藏",
       "ensembleTokens": "{count} 令牌",
       "ensembleUsed": "已使用",
       "ensembleFailed": "失败",
@@ -5150,7 +5601,13 @@
       "ensembleQuorumSkippedDetail": "候选阈值已满足，因此取消等待该候选。",
       "ensembleTracePending": "详情待更新",
       "ensembleTraceUnavailable": "运行完成后可查看详情",
-      "ensembleDetailUnavailable": "{count} 个候选 · 明细不可用"
+      "ensembleDetailUnavailable": "{count} 个候选 · 明细不可用",
+      "swarmBadge": "蜂群",
+      "swarmRouteLabel": "蜂群路由",
+      "aggregatorLabel": "候选融合（汇总）",
+      "parallelCandidates": "并行候选 ×{count}",
+      "directRoute": "直接路由（单候选）",
+      "serialRoute": "串行路由"
     },
     "sources": "来源",
     "activityLabel": "活动",
@@ -5321,7 +5778,7 @@
       "rationaleLabel": "决策理由",
       "revisionFull": "版本 {id}（完整标识）",
       "strategy": {
-        "solo": "单 Agent",
+        "solo": "单智能体",
         "dual-leader": "双领队",
         "expert-team": "专家团队",
         "cluster": "集群",
@@ -5331,7 +5788,7 @@
     "planRun": {
       "title": "方案执行",
       "running": "正在执行方案",
-      "progress": "进度 · Step {current}/{total}",
+      "progress": "进度 · 第 {current}/{total} 步",
       "finishing": "正在收尾 · {completed}/{total}",
       "regionRunning": "正在执行方案，第 {current} 步，共 {total} 步",
       "regionFinishing": "方案步骤已全部完成，共 {total} 步，正在收尾",
@@ -5349,12 +5806,15 @@
         "blocked": "受阻",
         "completed": "已完成",
         "cancelled": "已取消",
-        "superseded": "已由新方案替代"
+        "superseded": "已由新方案替代",
+        "partial": "部分完成",
+        "failed": "执行失败"
       },
       "stepStatus": {
         "pending": "待执行",
         "in_progress": "执行中",
         "completed": "已完成",
+        "failed": "失败",
         "blocked": "受阻",
         "skipped": "已跳过"
       },
@@ -5362,6 +5822,14 @@
       "parallel": "并行子任务",
       "replanned": "已重新规划",
       "replanDetail": "基于观测重新拆解为 {steps} 步 · 新修订 {revision}",
+      "resumeTitle": "未完成任务",
+      "resumeNotice": "将从第 {step}/{total} 步继续，已完成步骤不再执行。",
+      "resumeAction": "继续本次任务",
+      "resuming": "正在继续…",
+      "rollbackAction": "回滚到上一版计划",
+      "rollingBack": "正在回滚…",
+      "rolledBack": "已回滚到上一版计划",
+      "rollbackDetail": "修订 {from} → {to} · 原因：{reason}",
       "eta": "约剩 {eta}",
       "elapsed": "已用 {elapsed}",
       "replannedAhead": "已前瞻跳步",
@@ -5371,14 +5839,14 @@
       "parallelStepRetries": "重试 {count} 次"
     },
     "planMode": {
-      "label": "Plan 模式",
-      "readOnly": "Agent 只调研并生成方案，不修改文件。",
+      "label": "计划模式",
+      "readOnly": "智能体只调研并生成方案，不修改文件。",
       "nextTurn": "将在下一轮生效",
       "updating": "正在更新…",
-      "turnOff": "关闭 Plan 模式",
-      "turnOn": "开启 Plan 模式",
-      "placeholder": "说明希望 Agent 调研并规划的任务",
-      "commandDescription": "为当前任务启动 Plan 模式"
+      "turnOff": "关闭计划模式",
+      "turnOn": "开启计划模式",
+      "placeholder": "说明希望智能体调研并规划的任务",
+      "commandDescription": "为当前任务启动计划模式"
     },
     "clarify": {
       "needsInput": "智能体需要输入",
@@ -5415,14 +5883,14 @@
       "insertText": "请先阅读工作区交接单 handoff/{file}，按其承接指引继续任务；不要重做已完成步骤，产出继续落盘工作区并登记产物。"
     },
     "codingMode": {
-      "enabled": "Coding mode 已为所有聊天开启。",
-      "disabled": "Coding mode 已关闭。",
+      "enabled": "编码模式已为所有聊天开启。",
+      "disabled": "编码模式已关闭。",
       "usage": "使用 /coding 切换，或使用 /coding on、/coding off、/coding status。",
-      "updateFailed": "无法更新 Coding mode。",
-      "commandEnable": "开启 Coding mode。",
-      "commandDisable": "关闭 Coding mode。",
-      "activeLabel": "Coding 已开启",
-      "disableLabel": "关闭 Coding mode"
+      "updateFailed": "无法更新编码模式。",
+      "commandEnable": "开启编码模式。",
+      "commandDisable": "关闭编码模式。",
+      "activeLabel": "编码模式已开启",
+      "disableLabel": "关闭编码模式"
     },
     "composer": {
       "projectRoots": {
@@ -5442,7 +5910,7 @@
       "routerAnimationOn": "路由动画已开启",
       "routerAnimationOff": "路由动画已关闭",
       "modelRouting": "模型路由",
-      "ensembleImageUnsupported": "Ensemble 暂不支持图片输入，请切换到单模型路由后重试。",
+      "ensembleImageUnsupported": "融合路由暂不支持图片输入，请切换到单模型路由后重试。",
       "routingUpdateImageBlocked": "模型路由正在更新，请稍候再发送图片。",
       "modelRoutingOff": "关",
       "modelRoutingOffDesc": "每轮都发送到当前选定模型。",
@@ -5466,20 +5934,21 @@
       "approvalBypass": "审批确认",
       "approvalBypassOn": "已跳过确认",
       "approvalBypassOff": "需要确认",
-      "approvalBypassDesc": "开启后，本会话的高危工具调用不再弹出确认卡；模式黑名单、Plan 只读与沙箱策略不受影响，每次跳过仍会记入审计事件。",
+      "approvalBypassDesc": "开启后，本会话的高危工具调用不再弹出确认卡；模式黑名单、计划只读与沙箱策略不受影响，每次跳过仍会记入审计事件。",
       "thinking": "深度思考",
       "modeShort": {
         "safe": "安全",
-        "full": "完全",
+        "full": "完全访问",
         "plan": "计划",
-        "default": "默认",
-        "off": "关",
+        "default": "默认协作",
+        "off": "路由关",
         "squilla": "路由",
         "ensemble": "融合",
-        "bloom": "打磨",
+        "bloom": "蜂群",
         "omni": "全谱"
       },
-      "runModePolicyBlocked": "当前网关策略不允许该运行模式。"
+      "runModePolicyBlocked": "当前网关策略不允许该运行模式。",
+      "keyHint": "Enter 发送 · Shift+Enter 换行 · Esc 清空草稿"
     },
     "pending": {
       "label": "待发送 {count}/{max}",
@@ -5669,7 +6138,7 @@
       "planningNextStep": "规划下一步",
       "readingContext": "读取上下文",
       "waitingForModel": "等待模型",
-      "waitingSerialHint": "已等 {s}s · 模型调用为串行（默认 Agent 模式），切换 Bloom 可并行",
+      "waitingSerialHint": "已等 {s}s · 模型调用为串行（默认智能体模式），切换到蜂群模式可并行",
       "preparingOutput": "准备输出",
       "generatingCandidates": "正在生成候选",
       "synthesizingCandidates": "正在融合候选",
@@ -5742,10 +6211,100 @@
       "revertFailedWithError": "撤销 {path} 失败：{error}",
       "moreFailures": "另有 {n} 个失败。"
     },
+    "turnChangeset": {
+      "label": "变更",
+      "title": "本轮变更 {n} 项",
+      "titleOne": "本轮未修改任何文件",
+      "empty": "本轮未修改任何文件",
+      "unscoped": "缺少回合时间窗，无法把改动归属到本轮",
+      "degraded": "当前后端没有提供变更台账",
+      "error": "本回合变更清单加载失败",
+      "loading": "正在加载本回合变更…",
+      "toggle": "展开或收起本回合变更清单",
+      "source": {
+        "file": "文件台账",
+        "artifact": "工件台账",
+        "config": "配置差异"
+      },
+      "version": "版本 {v}",
+      "artifactNoSnapshot": "工件台账只记录结果，没有回合前快照，无法回退",
+      "revertOne": "回退这个文件",
+      "confirmOne": "把 {path} 回退到回合前的状态？",
+      "op": {
+        "move": "移动",
+        "copy": "复制",
+        "unknown": "未知"
+      }
+    },
+    "timeline": {
+      "title": "执行时间线",
+      "toggle": "展开或收起执行时间线",
+      "count": "{n} 个事件",
+      "empty": "本会话没有可展示的执行记录",
+      "degraded": "当前后端不支持执行时间线",
+      "loadFailed": "执行时间线加载失败",
+      "loading": "正在加载执行记录…",
+      "zoomIn": "放大时间轴",
+      "zoomOut": "缩小时间轴",
+      "fit": "适应宽度",
+      "selectHint": "在时间轴上拖选一段时间范围",
+      "range": "范围 {from} – {to}",
+      "scopeView": "只看该段",
+      "scopeRevert": "回退该段改动",
+      "scopeRerun": "重跑失败节点",
+      "clear": "清除范围",
+      "reverting": "正在回退…",
+      "backendScoped": "后端裁剪：范围内 {inScope} / 全会话 {total}（范围外排除 {excluded}）",
+      "revertEvidence": "范围回退：候选 {candidates} / 全会话 {total}（范围外排除 {excluded}）· 已回退 {reverted} · 失败 {failed}",
+      "revertFailed": "该段回退失败：{error}",
+      "revertUnsupported": "后端不支持范围回退",
+      "rerunUnavailable": "后端不支持按节点重跑：{reason}",
+      "rerunUnavailableShort": "后端不支持按节点重跑",
+      "selectionPreview": "段内事件预览（点击「只看该段」后由后端裁剪）",
+      "scopedEvents": "后端返回的段内事件",
+      "allEvents": "最近事件",
+      "focusedEvent": "选中的事件",
+      "showing": "显示 {n} 条",
+      "lane": {
+        "tool": "工具",
+        "orchestration": "编排",
+        "approval": "审批",
+        "failure": "失败",
+        "change": "变更",
+        "config": "配置"
+      },
+      "kind": {
+        "tool": "工具",
+        "orchestration": "节点",
+        "approval": "审批",
+        "failure": "失败",
+        "change": "变更",
+        "config": "配置",
+        "artifact": "工件",
+        "step": "步骤"
+      },
+      "status": {
+        "running": "进行中",
+        "ok": "完成",
+        "error": "失败",
+        "pending": "待审批",
+        "approved": "已批准",
+        "denied": "已拒绝",
+        "skipped": "已跳过",
+        "unknown": "未知"
+      },
+      "source": {
+        "sessionMessages": "会话消息",
+        "turnAttempts": "回合尝试",
+        "fileLedger": "文件台账",
+        "artifactLedger": "工件台账",
+        "eventBus": "事件总线"
+      }
+    },
     "turnSuggestions": {
       "region": "下一步建议",
       "lead": "下一步",
-      "view": "查看 diff",
+      "view": "查看差异",
       "runTests": "运行测试",
       "revert": "撤销本次改动",
       "runPrompt": "运行项目的测试套件，并修复本轮改动引入的失败。"
@@ -5866,7 +6425,7 @@
       "levelDeep": "深度",
       "levelMax": "极限",
       "hintOff": "不注入推理链，最快也最省。",
-      "hintNormal": "轻量推理，适合日常问答。",
+      "hintNormal": "轻量推理，适合日常问答；不限制步数与时长，本轮 令牌预算见输入框右下角的「本轮 / 上下文上限」。",
       "hintDeep": "深度推理，适合代码与多步任务。",
       "hintMax": "极限思考，适合难题与长链路验证。",
       "routingOn": "自动模型已开启：路由按任务选模型，本档位决定它想多深。",
@@ -5887,7 +6446,10 @@
       "approvalPending": "等待你的审批",
       "ensemble": "多候选融合进行中"
     },
-    "emptyLead": "智能体、子代理、工具、记忆与知识库 — 同一编排，更省 token，代码更高质量。",
+    "budget": {
+      "usage": "本轮预算：{steps}/{stepLimit} 步 · 剩余 {remainingSteps} 步 · {令牌}/{tokenLimit} 词元 · 扩容 {expansions}/{maxExpansions}"
+    },
+    "emptyLead": "智能体、子代理、工具、记忆与知识库 — 同一编排，更省令牌，代码更高质量。",
     "landingHero": {
       "title": "说说你想把什么做完。",
       "subtitle": "项目、分支与模型都写进这一轮对话。",
@@ -5909,6 +6471,13 @@
       "server": "上游模型服务返回服务器错误，请稍后重试。",
       "timeout": "上游模型服务响应超时，请重试。",
       "other": "请求上游模型服务失败，请重试。",
+      "budgetExhausted": "本轮{kind}预算已耗尽（已用 {used} / 上限 {limit}），已终止本轮。可调大预算或缩小任务范围后重试。",
+      "budgetExhaustedGeneric": "本轮回合预算已耗尽，已终止本轮。可调大预算或缩小任务范围后重试。",
+      "budgetKindSteps": "步数",
+      "budgetKindToolCalls": "工具调用次数",
+      "budgetKindTime": "时长",
+      "budgetKindTokens": "词元",
+      "budgetKindTurn": "回合",
       "planStepFailed": "计划的「{step}」这一步执行失败。可查看日志了解详情，或调整方案后重试。",
       "planStepFailedGeneric": "计划中的某一步执行失败。可查看日志了解详情，或调整方案后重试。",
       "planStepArtifactMissing": "计划的「{step}」这一步没有产出预期的文件。可查看日志了解详情，或调整方案后重试。",
@@ -5919,7 +6488,7 @@
       "hostExitedGeneric": "宿主进程意外退出。",
       "hostExitCodeLabel": "退出码",
       "hostExitUptimeLabel": "存活时长",
-      "hostExitStderrLabel": "错误输出（stderr）"
+      "hostExitStderrLabel": "错误输出（标准错误流）"
     },
     "hostExit": {
       "restartUnavailable": "当前形态无法重启宿主进程：请在桌面应用中重试，或重新打开应用。",
@@ -5936,7 +6505,8 @@
       "viewLogs": "查看日志",
       "replan": "改计划",
       "openSettings": "前往设置",
-      "retry": "重试"
+      "retry": "重试",
+      "continueTurn": "继续执行"
     },
     "escalation": {
       "title": "需要您确认",
@@ -5957,7 +6527,7 @@
     "expand": "展开",
     "cacheStrip": {
       "coverage": "服务端前缀覆盖",
-      "coverageHint": "缓存读取 token ÷ 供应商总输入 token。",
+      "coverageHint": "缓存读取令牌 ÷ 供应商总输入令牌。",
       "requestHitRate": "合格请求命中率",
       "requestHitRateHint": "发生缓存读取的请求 ÷ 合格请求。",
       "clientHitRate": "本地前缀命中",
@@ -5966,6 +6536,13 @@
       "legacyBadge": "旧口径",
       "legacyHint": "网关未上报新的覆盖字段，此处为旧的服务端缓存命中率。",
       "unavailable": "缓存指标不可用"
+    },
+    "workEvidence": {
+      "steps": "已执行 {count} 步",
+      "failures": "{count} 步失败",
+      "tools": "{count} 个工具运行中",
+      "context": "上下文 {count}%",
+      "compacting": "正在压缩上下文"
     },
     "sideChat": {
       "title": "侧边对话",
@@ -5980,6 +6557,9 @@
     },
     "rightSidebar": {
       "tabs": {
+        "context": "上下文",
+        "files": "文件",
+        "evidence": "证据",
         "tasks": "任务",
         "subagents": "子智能体",
         "artifacts": "产物",
@@ -5987,6 +6567,10 @@
         "tree": "树"
       },
       "tabsLabel": "右栏标签",
+      "more": "更多",
+      "openWorkbench": "在工作台打开",
+      "workbenchEmpty": "暂无可打开到工作台的产物",
+      "contextEmpty": "尚无本任务的上下文用量数据。",
       "addTab": "添加标签",
       "addTabEmpty": "所有标签都已打开",
       "closeTab": "关闭{tab}",
@@ -5994,12 +6578,19 @@
       "subagentsLive": "{n} 个运行中",
       "subagentFilter": "仅看 {key}",
       "subagentFilterEmpty": "本会话没有该子智能体的完成记录。",
-      "runInput": "入参",
-      "runOutput": "输出",
-      "runThinking": "思考",
-      "runSummary": "执行总结",
-      "runLive": "实时",
-      "tasksEmpty": "发送消息后，任务步骤将实时显示在这里",
+      "planTasksEmpty": "本次会话没有计划任务",
+      "taskResult": "结果",
+      "taskDependsOn": "依赖：{deps}",
+      "taskTokenUsage": "{n} 令牌",
+      "taskStatus": {
+        "pending": "待执行",
+        "running": "进行中",
+        "done": "已完成",
+        "error": "失败",
+        "blocked": "等待上游",
+        "skipped": "已跳过",
+        "waiting": "等待审批"
+      },
       "artifactsDiagnostic": "检测到 {count} 个未载入产物",
       "artifactsEmptyLead": "本次会话还没有生成产物",
       "artifactsEmptySub": "发送任务，让 Marguerite 为你产出文档、表格或代码",
@@ -6117,9 +6708,9 @@
       "maxFailProbability": "最大失败概率",
       "useDefault": "使用默认值（{value}）",
       "maxFailLead": "按阶段推算的失败率；超过该值即拒绝派单。",
-      "budgetTokens": "Token 预算",
+      "budgetTokens": "令牌预算",
       "deadlineMs": "截止时间（毫秒）",
-      "thresholdNote": "留空表示不设这条检查（不等于 0）。Token：{tokens} · 截止：{deadline}",
+      "thresholdNote": "留空表示不设这条检查（不等于 0）。令牌：{令牌} · 截止：{deadline}",
       "thresholdOff": "未设",
       "preflightTitle": "预演",
       "preflightRunning": "推演中…",
@@ -6147,7 +6738,7 @@
       },
       "send": {
         "confirmTitle": "派单这条产线？",
-        "confirmBody": "{stages} 个串行阶段 —— 预演 p90 {p90}，成功率 {success}。确认之前不会消耗任何 Token。",
+        "confirmBody": "{stages} 个串行阶段 —— 预演 p90 {p90}，成功率 {success}。确认之前不会消耗任何 令牌。",
         "confirmPrimary": "派单",
         "degraded": "这一轮按普通对话发出去了 —— 产线没有派单：{reason}",
         "degradedNoMethod": "网关没有暴露产线方法",
@@ -6167,15 +6758,15 @@
         "title": "对话产线",
         "armSwitchLabel": "挂上产线",
         "armExplain": "挂上后，「发送」派的是这条产线，而不是普通的一轮对话",
-        "armOn": "已挂线 —— 发送即派单",
-        "armOff": "未挂线 —— 发送只是普通对话",
+        "armOn": "按产线发送",
+        "armOff": "普通对话",
         "armRefused": "还不能挂线：{error}",
         "armButBlocked": "已挂线，但仍有 {count} 项阻塞派单",
         "gate": {
-            "allow": "放行",
-            "confirm": "需确认",
-            "deny": "拒绝",
-            "unknown": "闸门未答复"
+          "allow": "放行",
+          "confirm": "需确认",
+          "deny": "拒绝",
+          "unknown": "待确认"
         },
         "gateStrictest": "结论取所有阶段里最严的一档 —— 由 {stages} 决定。",
         "gateStrictestNoStage": "结论取所有阶段里最严的一档。",
@@ -6191,7 +6782,9 @@
         "goalLabel": "本轮目标",
         "goalMissing": "未填",
         "goalHintDraft": "就是输入框里那句话 —— 想改产线瞄准什么，改这句话。",
-        "goalHintStored": "沿用上一次派出去的目标 —— 在输入框写一句话就换掉。"
+        "goalHintStored": "沿用上一次派出去的目标 —— 在输入框写一句话就换掉。",
+        "armOnTitle": "已挂线：发送会按这条产线派单。点击可取消挂线。",
+        "armOffTitle": "未挂线：当前发送只走普通对话。点击「挂上产线」后，发送才会按产线派单。"
       },
       "run": {
         "title": "产线运行回执",
@@ -6223,8 +6816,8 @@
         "elapsedDelta": "实测与预演偏差",
         "elapsedDeltaHintOk": "整条线跑完了，两个数字才可比。",
         "elapsedDeltaHintShort": "阶段失败会提前停线，实测本来就偏短 —— 这不是赢了。",
-        "tokensPredicted": "Token（预演 p90）",
-        "tokensHint": "只是预测 —— 产线运行不计量 Token。",
+        "tokensPredicted": "令牌（预演 p90）",
+        "tokensHint": "只是预测 —— 产线运行不计量 令牌。",
         "successRatePredicted": "成功率（预演）",
         "successHint": "{stages} 个串行阶段相乘，不是取平均。",
         "costPredicted": "费用（预演 p90）",
@@ -6276,13 +6869,13 @@
         "deltasColTactic": "战术",
         "deltasColSuccess": "成功率（预演）",
         "deltasColTime": "P50 耗时（预演）",
-        "deltasColTokens": "P90 Token（预演）",
-        "deltasNote": "与台账记录的耗时相比的偏差；这里的 Token 一律不是实测。",
+        "deltasColTokens": "P90 令牌（预演）",
+        "deltasNote": "与台账记录的耗时相比的偏差；这里的 令牌 一律不是实测。",
         "itemsTitle": "逐阶段台账",
         "itemsColStage": "阶段",
         "itemsColElapsed": "耗时",
         "itemsColStatus": "状态",
-        "itemsTokensGap": "这条记录里没有 Token 字段，不是零。",
+        "itemsTokensGap": "这条记录里没有 令牌 字段，不是零。",
         "gapsTitle": "证据没有覆盖的部分",
         "gapNoReason": "没记下原因",
         "gapsNone": "记录带齐了复演需要的每个字段。",
@@ -6307,7 +6900,55 @@
         "castLabel": "出演",
         "autonomyLabel": "自主度"
       }
-    }
+    },
+    "roles": {
+      "you": "你",
+      "assistant": "助手"
+    },
+    "errorCard": {
+      "deliverySaved": "你的消息已保存，本轮未得到回复，无需重复发送。",
+      "deliveryNotSent": "你的消息未发送，草稿仍在输入框中，可直接修改后重发。",
+      "deliveryUnknown": "无法确认这条消息是否已保存；若输入框已清空，请勿重复发送。",
+      "technical": "技术细节",
+      "notProvided": "未提供",
+      "requestId": "请求标识",
+      "model": "模型",
+      "status": "状态码",
+      "time": "时间",
+      "raw": "原始错误",
+      "retryNeedsManualResend": "该轮请求标识已不在内存中（可能刷新过），已把原文放回输入框；再次发送会新增一条记录。",
+      "kind": {
+        "provider_unreachable": {
+          "title": "无法连接模型服务",
+          "advice": "检查网络、Base URL 或服务商状态后重试；也可以先换一个模型。"
+        },
+        "timeout": {
+          "title": "模型服务响应超时",
+          "advice": "先重试一次；若持续超时，换用更轻量的模型或检查网络。"
+        },
+        "rate_limited": {
+          "title": "请求被限流或额度不足",
+          "advice": "等待片刻再重试；若额度已用完，请更换模型或补充额度。"
+        },
+        "auth_invalid": {
+          "title": "模型服务拒绝了鉴权",
+          "advice": "检查 API Key 是否正确、是否过期，保存后重试。"
+        },
+        "refused": {
+          "title": "请求被模型服务拒绝",
+          "advice": "调整提示内容或缩小请求规模；也可以换一个模型再试。"
+        },
+        "unknown": {
+          "title": "本轮执行失败",
+          "advice": "先重试；仍然失败请查看日志，并把请求标识反馈给支持。"
+        }
+      }
+    },
+    "quote": "引用",
+    "shareCopySelected": "复制所选",
+    "shareExportSelected": "导出所选",
+    "shareRerunSelected": "重跑所选",
+    "shareSelectAssistant": "请选择至少一条助手回复后再重跑"
   },
   "shared": {
     "loading": "加载中",
@@ -6342,7 +6983,12 @@
       "groupModels": "模型",
       "groupTeams": "团队",
       "groupAgents": "智能体",
-      "groupModes": "模式"
+      "groupModes": "模式",
+      "actionChatCopyLast": "复制最后一条回复",
+      "actionChatJumpLatest": "回到最新",
+      "actionChatSelectMessages": "选择消息",
+      "actionChatExport": "导出对话",
+      "actionChatFocusComposer": "聚焦输入框"
     },
     "toast": {
       "dismiss": "关闭通知"
@@ -6362,7 +7008,7 @@
       "noMatches": "无匹配项",
       "noConversations": "暂无任务。",
       "startChat": "开始任务",
-      "linkSessions": "会话",
+      "linkSessions": "任务记录",
       "currentTask": "当前任务",
       "untitledTask": "未命名任务",
       "linkOverview": "概览",
@@ -6399,17 +7045,17 @@
       "bulkDeleteDone": "已删除 {count} 个任务",
       "bulkDeletePartial": "{count} 个任务删除失败",
       "bulkDeleteFailed": "删除已选任务失败",
-      "deleteSessionDone": "会话已删除",
-      "deleteSessionFailed": "删除会话失败",
+      "deleteSessionDone": "任务已删除",
+      "deleteSessionFailed": "删除任务失败",
       "resetConversation": "清空对话",
       "resetSessionTitle": "清空对话",
       "resetSessionBody": "清空任务“{title}”的对话？将删除 {count} 条消息，会话设置与产出的文件保留。此操作无法撤销。",
       "resetSessionBodyNoCount": "清空任务“{title}”的对话？将删除本任务的消息，会话设置与产出的文件保留。此操作无法撤销。",
       "resetSessionConfirm": "清空",
-      "resetSessionDone": "会话已清空",
-      "resetSessionFailed": "清空会话失败",
-      "renameSessionDone": "会话已重命名",
-      "renameSessionFailed": "重命名会话失败",
+      "resetSessionDone": "任务已清空",
+      "resetSessionFailed": "清空任务失败",
+      "renameSessionDone": "任务已重命名",
+      "renameSessionFailed": "重命名任务失败",
       "showMore": "显示更多（还有 {count} 条）",
       "showLess": "收起"
     },
@@ -6438,6 +7084,22 @@
       "newChat": {
         "label": "新建会话",
         "description": "针对你偏好的智能体开始新会话。默认禁用——启用后即可绑定按键。"
+      },
+      "toggleDock": {
+        "label": "切换底栏",
+        "description": "显示、展开或隐藏底部停靠区。"
+      },
+      "toggleInspector": {
+        "label": "切换检查器",
+        "description": "打开或关闭右侧检查器面板。"
+      },
+      "toggleBottomPanel": {
+        "label": "切换底部上拉面板",
+        "description": "打开或关闭底栏上方的大面板（任务流 / 终端 / 日志）。"
+      },
+      "toggleTopPanel": {
+        "label": "切换顶部通知",
+        "description": "打开或关闭顶栏下方的通知、审批与系统状态下拉。"
       }
     },
     "runTrace": {
@@ -6577,7 +7239,10 @@
     "orchestraAria": "Marguerite 正在启动",
     "orchestraTagline": "智能体、子代理、工具、记忆与知识库 — 同一编排面苏醒。",
     "enterWorkspace": "进入工作台",
-    "pressEnter": "或按 Enter"
+    "pressEnter": "或按 Enter",
+    "continue": "继续",
+    "skip": "跳过",
+    "keyHint": "Enter / Esc 跳过"
   },
   "island": {
     "title": "岛屿工作台",
@@ -6726,13 +7391,13 @@
       "empty": "暂无交付物。文件生成后会立即显示在这里。"
     },
     "review": {
-    "pending": "待审查",
-    "approved": "已通过",
-    "flagged": "已打回",
-    "approve": "通过",
-    "flag": "打回",
-    "openArtifact": "打开产物",
-    "hint": "审查结论由人工给出并保存在本地；当前不会暂停后端流水线。"
+      "pending": "待审查",
+      "approved": "已通过",
+      "flagged": "已打回",
+      "approve": "通过",
+      "flag": "打回",
+      "openArtifact": "打开产物",
+      "hint": "审查结论由人工给出并保存在本地；当前不会暂停后端流水线。"
     },
     "runStatus": {
       "idle": "空闲",
@@ -6804,7 +7469,7 @@
     "setupNeeded": "需要配置",
     "setupNeededHint": "网关已连接但未完成配置。请设置模型提供商以开始对话。",
     "gotoTopbarBadge": "顶栏徽标可切换模式",
-    "bloomParallelOff": "蜂群并行当前关闭。切换到 Bloom 模式即可启用。"
+    "bloomParallelOff": "蜂群并行当前关闭。切换到蜂群模式即可启用。"
   },
   "mode": {
     "intensityCollapsed": "「{picked}」按「{applied}」执行：咨询 / 方案两列不含强度档，强度只在执行列生效。",
@@ -6834,13 +7499,13 @@
       "plan": "安全探索",
       "agent": "日常协作",
       "ensemble": "多候选融合",
-      "bloom": "深度打磨",
+      "bloom": "蜂群",
       "omni-transcend": "全知超验"
     },
     "hint": {
       "plan": "只读探索 · 先出书面计划，审批后才执行",
       "agent": "默认模式 · 只读自由，写操作请求确认",
-      "ensemble": "多候选并行 · MAX 四阶段融合择优",
+      "ensemble": "多候选并行 · 四阶段融合调度择优",
       "bloom": "声明式思考深度与验证遍数",
       "omni-transcend": "跨模态综合推理 · 多源证据交叉验证"
     },
@@ -6859,6 +7524,8 @@
     "title": "设备 3D 数字孪生",
     "teaching": "教学模拟 · 非实测",
     "demo": "演示数据 · 未连接真实设备",
+    "connected": "已连接真实设备 · {count} 个实体",
+    "error": "设备读取失败",
     "viewLabel": "视图状态",
     "state": {
       "product": "整机",
@@ -6881,7 +7548,7 @@
   },
   "plugins": {
     "title": "插件",
-    "subtitle": "DSH 二创清单、本工作台适配状态与实时启停；支持清单导入、编辑、删除与 MCP 进程管理。",
+    "subtitle": "第三方插件清单、本工作台适配状态与实时启停；支持清单导入、编辑、删除与 MCP 进程管理。",
     "searchPlaceholder": "搜索插件…",
     "refresh": "刷新",
     "createSkill": "创建技能",
@@ -6954,7 +7621,12 @@
       "reloadedNotice": "已重载 {name}"
     },
     "market": {
-      "title": "插件市场（DSH 生态 + 第三方导入）",
+      "title": "插件市场（第三方插件生态 + 导入）",
+      "privateTitle": "私有资产",
+      "privateDesc": "只返回签名 entitlement 明确授权的资产；公开插件市场不受影响。",
+      "privateDownload": "下载",
+      "privateEmpty": "当前授权下没有可显示的私有资产。",
+      "privateRequestFailed": "私有资产请求未能完成。",
       "auditAll": "批量安全审计",
       "installAll": "批量安装全部插件",
       "auditFailed": "审计失败",
@@ -6980,7 +7652,7 @@
       "importFailed": "导入失败：{error}",
       "exportSuccess": "已导出清单 {name}（内容已填入下方文本框，可复制分享）",
       "exportFailed": "导出失败",
-      "batchResult": "批量安装 {ok}/{total} 成功（运行期注册随网关重启生效）"
+      "batchResult": "本次安装 {installed} 项 · 已存在 {already} 项 · 失败 {failed} 项"
     },
     "harness": {
       "catalogTitle": "DeepSeek Harness 生态（{count} 个上游仓库 · 蒸馏蓝图，market.harness）",
@@ -7051,7 +7723,7 @@
       "colPlugin": "插件",
       "colVersion": "版本",
       "colState": "状态",
-      "colAdaptation": "DSH 适配",
+      "colAdaptation": "第三方插件适配",
       "colMcp": "MCP 进程",
       "colAction": "操作",
       "adaptationNone": "未登记映射",
@@ -7062,7 +7734,7 @@
       "detailLoading": "正在加载插件详情…",
       "detailFailed": "加载详情失败：{error}",
       "detailUnsupported": "当前守护进程未提供 plugins.detail；请重启应用以加载新的网关。",
-      "adaptationTitle": "DSH 适配情况",
+      "adaptationTitle": "第三方插件适配情况",
       "adaptationRpc": "可直接调用的原生 RPC",
       "adaptationUi": "对应页面",
       "metaTitle": "清单信息",
@@ -7093,12 +7765,12 @@
       "save": "保存清单",
       "saving": "保存中…",
       "saved": "已保存 {name}",
-      "urlPlaceholder": "清单直链（https://…/xxx.plugin.json）",
+      "urlPlaceholder": "索引中登记的工件地址（仅接受已登记来源）",
       "installUrl": "从链接安装",
       "urlInstalled": "已从链接安装",
       "urlFailed": "链接安装失败",
       "empty": "当前筛选条件下没有插件。",
-      "boundary": "启停会真实改写 registry.json 并重跑 DI。声明式插件没有原生入口，其功能由「DSH 适配」面板列出的原生 RPC 提供。"
+      "boundary": "启停会真实改写 registry.json 并重跑依赖注入。声明式插件没有原生入口，其功能由「第三方插件适配」面板列出的原生 RPC 提供。"
     }
   },
   "shell": {
@@ -7117,9 +7789,9 @@
         "review": "复核"
       },
       "reason": {
-        "noActiveSession": "没有活动会话",
+        "noActiveSession": "没有活动任务",
         "signalsIncomplete": "网关信号尚未就绪",
-        "noToolCalls": "会话已打开，暂无工具调用",
+        "noToolCalls": "任务进行中，暂无工具调用",
         "toolsRunning": "进行中的工具组：{count}",
         "awaitingConfirmation": "待你确认的事项：{count}"
       },
@@ -7187,6 +7859,17 @@
       "journalNotWal": "WAL 未生效",
       "scopeJsonExits": "仅计 JSON/追加写出口，不含 SQLite 事务",
       "note": "写次数自本进程启动起累计，重启后归零；journal 模式与目录占用是每次刷新时从磁盘读到的实时值。"
+    },
+    "diagnostics": {
+      "title": "接线诊断（只读 RPC 实时读数）",
+      "note": "这些读数直接来自各 RPC 的真实返回；旧网关缺少某个方法时按「不支持」如实标注，不伪造数字。",
+      "unsupported": "不支持",
+      "failed": "读取失败",
+      "timeout": "超时",
+      "timeoutCount": "{count} 项超时",
+      "failedCount": "{count} 项失败",
+      "showFailures": "查看 {count} 项失败明细",
+      "timeoutAfter": "超过 {ms}ms 未返回"
     },
     "sidecarDegradedTitle": "侧车能力降级",
     "sidecarMissing": "缺少依赖：{modules}",
@@ -7397,7 +8080,7 @@
   "artifacts": {
     "navLabel": "我的文件",
     "title": "我的文件",
-    "subtitle": "跨会话汇总 Agent 产出的文件。只展示产物台账登记过的条目；磁盘上已不存在的会被标记。",
+    "subtitle": "跨任务汇总 Agent 产出的文件。只展示产物台账登记过的条目；磁盘上已不存在的会被标记。",
     "refresh": "刷新",
     "empty": "还没有产物。Agent 生成文件后会出现在这里。",
     "open": "打开",
@@ -7440,7 +8123,7 @@
     "subtitle": "真实运行证据：运行数、条目、成功率、P95 耗时、Token 总量与技能覆盖",
     "refresh": "刷新",
     "limit": "条数",
-    "allSessions": "全部会话",
+    "allSessions": "全部任务",
     "kpi": {
       "runs": "运行数",
       "items": "条目数",
@@ -7454,7 +8137,7 @@
       "empty": "暂无运行记录",
       "unavailable": "运行台账不可用",
       "runId": "运行",
-      "session": "会话",
+      "session": "任务",
       "target": "目标",
       "started": "开始时间",
       "status": "状态",
@@ -7500,9 +8183,9 @@
     },
     "insights": {
       "title": "任务复盘",
-      "window": "最近会话",
+      "window": "最近任务",
       "unavailable": "复盘数据不可用",
-      "sessions": "会话 {count}",
+      "sessions": "任务 {count}",
       "turns": "回复轮次 {count}",
       "toolCalls": "工具调用 {count}",
       "toolFailures": "工具失败 {count}",
@@ -7523,9 +8206,9 @@
       "failures": "失败",
       "unknown": "未知",
       "avg": "平均耗时",
-      "sessionsTitle": "会话表现",
-      "noSessions": "所选范围内没有会话",
-      "session": "会话",
+      "sessionsTitle": "任务表现",
+      "noSessions": "所选范围内没有任务",
+      "session": "任务",
       "messages": "消息",
       "toolCallsShort": "工具",
       "thinkingChars": "思考字数",
@@ -7690,7 +8373,7 @@
   "team": {
     "board": {
       "title": "团队看板",
-      "empty": "当前会话没有团队任务",
+      "empty": "当前任务没有团队任务",
       "refresh": "刷新",
       "toolCalls": "次工具调用",
       "lastActivity": "最近活动",
@@ -7714,6 +8397,8 @@
       "coverageMerged": "合并 {count}",
       "coveragePlugins": "插件引用 {refs}（已解析 {resolved}，未解析 {unresolved}）",
       "coverageUnavailable": "统计数据不可用",
+      "pageTitle": "技能与渠道",
+      "pageSubtitle": "技能是可组合的智能体能力；渠道把外部消息接入任务。",
       "tabSkills": "技能",
       "tabTools": "工具与 MCP",
       "tabProposals": "提案",
@@ -7922,6 +8607,29 @@
     "page": {
       "title": "工具",
       "subtitle": "列出智能体可用的全部内置工具与 MCP 工具，逐项开关会在下一轮生效。",
+      "ledger": {
+        "open": "未核验条目",
+        "title": "未核验副作用条目",
+        "hint": "started/unknown 需外部核验；核验前同参非幂等写会被拒绝（结果 >64KB 或结局未知时不可重放）。",
+        "empty": "没有未核验条目。",
+        "loadFailed": "账本加载失败：{error}",
+        "colKey": "幂等键",
+        "colTool": "工具",
+        "colState": "状态",
+        "colAttempts": "尝试",
+        "colUpdated": "更新时间",
+        "colActions": "操作",
+        "resolve": "核验",
+        "reasonPlaceholder": "原因（必填）",
+        "resolutionCompleted": "确认已完成",
+        "resolutionNotStarted": "确认未开始",
+        "resolutionAbandoned": "放弃",
+        "confirm": "确认核验",
+        "cancel": "取消",
+        "resolved": "已核验 {key}",
+        "resolveFailed": "核验失败：{error}",
+        "close": "关闭"
+      },
       "refresh": "刷新",
       "probeMcp": "探测 MCP 工具",
       "probing": "探测中…",
@@ -7987,6 +8695,953 @@
       "now": "刚刚",
       "minutes": "{n} 分钟",
       "hours": "{n} 小时"
+    }
+  },
+  "miniapp": {
+    "navLabel": "小程序开发",
+    "title": "小程序开发",
+    "subtitle": "一句话需求生成可运行的小程序工程（微信 / 抖音 / 支付宝）",
+    "brief": "一句话需求",
+    "platform": "平台",
+    "generate": "生成工程",
+    "loading": "生成中…",
+    "empty": {
+      "title": "还没有生成工程",
+      "body": "写一句需求、选好平台，然后点「生成工程」。结果只保留到离开本页。"
+    },
+    "briefRequired": "请先填写一句话需求。",
+    "failed": "生成失败：{error}。请检查网关日志后调整需求重试。",
+    "diagnose": "诊断",
+    "fix": "自动修复",
+    "fixed": "已修复",
+    "diagnosing": "诊断中…"
+  },
+  "registry": {
+    "title": "系统登记",
+    "subtitle": "在注册表 HKCU 下登记应用标识 / 版本 / 路径，便于合规盘点；不写 HKLM、不加自启。",
+    "status": {
+      "registered": "已登记",
+      "absent": "未登记"
+    },
+    "action": {
+      "register": "写入登记",
+      "unregister": "清除登记"
+    },
+    "failed": "操作失败：请以当前用户身份重试。",
+    "installPath": "安装路径",
+    "version": "版本"
+  },
+  "updateFlow": {
+    "preflightTitle": "正在检查更新条件",
+    "preflightBody": "下载前先检查版本兼容、本地网关、进行中的任务、磁盘空间与写入权限。",
+    "blockedTitle": "还不能更新：先处理下面这些",
+    "blockedBody": "下面每一项都是更新前必须满足的条件；处理完未通过项后再点重试。",
+    "checkVersion": "版本兼容",
+    "checkGateway": "本地网关",
+    "checkTasks": "进行中的任务",
+    "checkDisk": "磁盘空间",
+    "checkWrite": "写入权限",
+    "checkSource": "更新源",
+    "checkOther": "其他检查",
+    "checkOk": "通过",
+    "retryCheck": "重新检查",
+    "diskTitle": "磁盘可用空间不足",
+    "diskBody": "安装包和上一版本备份需要更多可用空间。请清理磁盘或更换安装位置后重试。",
+    "permissionTitle": "安装目录没有写入权限",
+    "permissionBody": "Windows 拒绝写入安装目录。请以管理员身份运行 Marguerite，或把程序安装到有写权限的目录后重试。",
+    "tasksTitle": "还有任务正在运行",
+    "tasksBody": "更新会重启应用。请等运行中的任务完成，或在任务列表里停止它们后再重试。",
+    "versionTitle": "这个更新当前不能用",
+    "versionBody": "安装包与当前版本或本机架构不匹配。请到发布页下载对应版本的手动安装包。",
+    "downloadFailedTitle": "下载没有完成",
+    "downloadFailedBody": "安装包没有下载成功，磁盘上的文件没有被改动。检查网络或代理后可以重试。",
+    "integrityTitle": "安装包没有通过校验",
+    "integrityBody": "下载的安装包没有通过签名校验，因此没有安装。请删除后重新下载。",
+    "installFailedTitle": "安装没有完成",
+    "installFailedBody": "安装程序报告失败。你可以重试，或用保存到本机的安装包手动安装；上一版本已保留，可以回滚。",
+    "rollbackFailedTitle": "回滚不可用",
+    "rollbackFailedBody": "没有找到可用的上一版本备份。请到发布页下载上一版本并手动安装。",
+    "readyTitle": "安装包已下载并通过校验",
+    "readyBody": "点「立即安装并重启」会启动安装程序；安装期间应用会关闭，完成后会自动打开。",
+    "installerPathLabel": "安装包位置",
+    "installerSizeLabel": "安装包大小",
+    "installNow": "立即安装并重启",
+    "revealInstaller": "打开所在文件夹",
+    "installingTitle": "正在启动安装程序",
+    "installingBody": "安装期间 Marguerite 会关闭。如果没有自动打开，下次启动时可以用「回滚到上一版本」。",
+    "recoveryEyebrow": "上次更新未完成",
+    "recoveryTitle": "上次更新没有完成",
+    "recoveryBody": "你现在仍在运行 {current}；目标版本 {target} 没有安装成功。安装包已保存在本机，可以重试或回滚。",
+    "recoveryRetry": "重试安装",
+    "recoveryDismiss": "先继续用这个版本",
+    "rollback": "回滚到上一版本",
+    "rollingBack": "正在切回上一版本",
+    "rollingBackBody": "上一版本会在几秒内启动，这个窗口即将关闭。",
+    "rollbackUnavailable": "没有找到上一版本的备份。请到发布页下载 {version} 安装包。",
+    "exportDiagnostics": "导出诊断包",
+    "exporting": "正在导出…",
+    "exported": "诊断包已导出：{path}（{size}）",
+    "exportFailed": "诊断包导出失败：{error}",
+    "supportHint": "报障时请附上诊断包，建议提交渠道：",
+    "statePreserved": "更新不会重置你的主题、布局和任务记录。",
+    "retry": "重试",
+    "logPathLabel": "更新日志"
+  },
+  "gatewayFailure": {
+    "gatewayNotRunningTitle": "本地网关没有启动",
+    "gatewayNotRunningBody": "页面已经打开，但为它提供服务的本地网关没有在运行，所以连接被拒绝。点「重启网关」会重新拉起本地服务。",
+    "restartGateway": "重启网关",
+    "restartUnavailable": "重启网关只在桌面版可用。",
+    "restartFailed": "重启网关失败：{error}",
+    "handshakeTimeoutTitle": "网关在，但握手超时",
+    "handshakeTimeoutBody": "网关进程存在，但 WebSocket 在 15 秒内没有完成握手。通常是启动尚未完成，或代理/防火墙拦了回环连接。点「重新连接」再试一次。",
+    "reconnect": "重新连接",
+    "versionMismatchTitle": "界面与网关版本不一致",
+    "versionMismatchBody": "当前界面版本是 {expected}，网关报告 {actual}。可能是旧版进程还占着端口，或更新后没有重启。重新加载界面通常可恢复；仍不一致请先退出旧进程。",
+    "reload": "重新加载界面",
+    "networkUnreachableTitle": "网络不可达",
+    "networkUnreachableBody": "本机网络当前不可用，或连接被代理/防火墙拦截，无法到达本地网关。恢复网络后点「重试」。",
+    "retry": "重试",
+    "viewLogs": "查看日志",
+    "openConnectionSettings": "连接设置",
+    "dismiss": "本次运行不再提示",
+    "detail": "技术细节"
+  },
+  "supportChannel": {
+    "lastExport": "上次导出：{time}",
+    "neverExported": "尚未导出过诊断包",
+    "submitHint": "建议提交到 GitHub Issues（附上诊断包）：{url}",
+    "openIssues": "打开 Issues",
+    "contentUnavailable": "桌面端导出只包含日志与脱敏配置摘要，不包含对话内容。"
+  },
+  "appControl": {
+    "title": "应用自控",
+    "subtitle": "语义化驱动本应用界面：枚举可交互元素 → 点击 / 填写 / 按键 / 读取；一键巡检全部路由。与「电脑操控」（像素级键鼠）和「浏览器驾驶舱」（外部 CDP）互补，这一层直接操作 DOM，稳定可断言。",
+    "refreshInventory": "刷新元素清单",
+    "copyInventory": "复制清单 JSON",
+    "currentRoute": "当前路由",
+    "interactiveElements": "可交互元素",
+    "externalEntry": "外部入口",
+    "elementList": "元素清单",
+    "filterPlaceholder": "按名称 / 角色 / testid 过滤",
+    "col": {
+      "role": "角色",
+      "name": "名称",
+      "status": "状态",
+      "route": "路由",
+      "result": "结果",
+      "elements": "元素",
+      "issues": "告警 / 错误",
+      "ms": "耗时"
+    },
+    "noName": "（无名称）",
+    "disabled": "禁用",
+    "clickable": "可点",
+    "details": "详情",
+    "click": "点击",
+    "emptyElements": "没有匹配的可交互元素（页面可能还在加载，点右上角刷新）",
+    "selectedElement": "选中元素",
+    "selector": "选择器",
+    "position": "位置",
+    "currentValue": "当前值",
+    "read": "读取",
+    "fillPlaceholder": "要填入的值",
+    "fill": "填入",
+    "emptySelected": "在左侧清单里选一个元素，即可点击 / 读取 / 填入。",
+    "keys": "按键",
+    "keyPlaceholder": "如 Enter / Escape / k",
+    "send": "发送",
+    "fullScan": "全路由巡检",
+    "routes": "路由",
+    "scanning": "巡检中 {done}/{total}",
+    "startScan": "开始巡检",
+    "scanHint": "判据：真实导航 → 等待渲染 → 采集「可交互元素数 / role=alert 文案 / 未捕获错误 / console.error」。有 alert 或错误即判失败。巡检会短暂切页，结束后自动回到本页。",
+    "passed": "通过",
+    "failed": "失败",
+    "duration": "耗时",
+    "copyScan": "复制结果 JSON",
+    "failedRoutes": "失败路由（{count}）",
+    "unknownReason": "未知原因",
+    "pass": "通过",
+    "fail": "失败",
+    "noScanResults": "还没有巡检结果。点「开始巡检」逐页走一遍。",
+    "actionLog": "操作日志",
+    "clear": "清空",
+    "noActions": "（暂无操作）",
+    "log": {
+      "clickSuccess": "点击成功：{name}",
+      "clickFailed": "点击失败：{error}",
+      "readResult": "读取 {name} = {value}",
+      "readFailed": "读取失败：{error}",
+      "fillSuccess": "填入成功：{name} = {value}",
+      "fillFailed": "填入失败：{error}",
+      "keysSent": "按键已发送：{combo}",
+      "keysFailed": "按键失败：{error}",
+      "copiedElements": "已复制 {count} 个元素到剪贴板",
+      "copyFailed": "复制失败：{error}",
+      "copiedScan": "已复制巡检结果（{count} 条）到剪贴板",
+      "scanAdvice": "建议先看「失败路由」列表：{routes}"
+    },
+    "listSeparator": "、"
+  },
+  "brain": {
+    "title": "🧠 Viky · 共享大脑",
+    "subtitle": "数字生命体意识引擎（PSI · 量子认知 · 全局工作空间）——LLM 是语言皮层，PSI 大脑循环先行。",
+    "phiLabel": "自我存在感 Φ",
+    "dominantMood": "主导情绪：{mood}",
+    "circadian": "相位节律：{phase}",
+    "cycleLearn": "循环 / 学习：{cycles} 次 · {learned} 条",
+    "causalEdges": "因果推理边：{count}",
+    "emotionsTitle": "八维实时情感",
+    "noSnapshotNote": "无引擎快照，情感维度不展示（而非按 50% 默认值填充）。",
+    "dim": {
+      "valence": "愉悦",
+      "arousal": "唤醒",
+      "curiosity": "好奇",
+      "confidence": "自信",
+      "connection": "连接",
+      "growth": "成长",
+      "certainty": "确定感",
+      "existence": "存在感"
+    },
+    "assetsTitle": "共享大脑 · 本地知识资产",
+    "assetsNote": "共享大脑 = 全本地知识库（kb BM25×向量混合检索）+ 记忆（感官/短时/长时三级）+ 关系图谱 + 代码智能索引。所有任务先经过 PSI 大脑循环，再由 LLM 语言皮层输出——大脑与执行层分离。",
+    "runCycle": "🔄 触发一次 PSI 循环",
+    "refresh": "🔄 刷新状态",
+    "notice": {
+      "offline": "网关未连接，暂无法读取大脑状态",
+      "unsupported": "本部署未提供 brain.status（PSI 引擎未装入）",
+      "empty": "brain.status 已响应但未返回引擎快照",
+      "readFailed": "读取大脑状态失败：{error}"
+    },
+    "asset": {
+      "knowledgePages": "知识页",
+      "graphEntities": "图谱实体",
+      "graphRelations": "图谱关系",
+      "failed": "有 {count} 项资产探测失败（对应格子不展示，勿当 0 计数）"
+    },
+    "cycle": {
+      "decision": "决策：「{chosen}」",
+      "noResult": "PSI 循环未返回结果",
+      "failed": "触发失败：{error}",
+      "input": "用户在共享大脑面板主动触发的一次思考"
+    }
+  },
+  "changelogPage": {
+    "kicker": "Marguerite · 现场手记",
+    "title": "更新日志",
+    "lead": "已发布的内容，以本刊的编辑口吻呈现——这是一页用来阅读、而非操作的页面，所以它可以承载控制台永远不该有的报纸式排版。",
+    "tag": "主题引擎 · 分阶段推进",
+    "coverage": "3 / 4 阶段",
+    "entry": {
+      "v03": {
+        "title": "可插拔的主题引擎",
+        "body": "明暗主题迁移到分层令牌契约，表现型皮肤可以按路由接入。本页是第一个接入的页面——控制台本身仍停留在 Instrument 体系。"
+      },
+      "v02": {
+        "title": "Instrument 重塑",
+        "body": "以圆角表达层级、机加工式投影与单一强调色，取代了千篇一律的过度圆角外观——这正是主题层如今得以通用的基础。"
+      }
+    }
+  },
+  "fleet": {
+    "title": "模型舰队",
+    "subtitle": "多角色并行编排 — Architect / Builder / Reviewer 与工具、记忆、检索同场呼吸。任务一句话，自动推荐最合适的执行路径。",
+    "refresh": "刷新",
+    "roleMeta": "{provider} · 推理 {reasoning} · 并发 {concurrency}",
+    "activatePrompt": "用 {role} 角色执行：",
+    "routeTitle": "任务路由推荐",
+    "routePlaceholder": "描述任务，AI 将推荐最合适的角色…",
+    "routing": "推荐中…",
+    "recommend": "推荐角色",
+    "recommended": "推荐角色: {role}",
+    "loadFailed": "加载失败: {error}",
+    "routeFailed": "路由失败: {error}",
+    "probing": "探测中…",
+    "probeFailed": "探测失败：{error}",
+    "metaProbed": "{method} · 实测",
+    "metaUnprobed": "{method} · 未探测",
+    "cap": {
+      "memory": {
+        "title": "长期记忆",
+        "detail": "跨会话记忆与偏好沉淀，召回边界可控。",
+        "probed": "{layers} 层 · 可达 {reachable}"
+      },
+      "retrieval": {
+        "title": "混合检索",
+        "detail": "向量 + 关键词 + 图谱路径；少 token、高命中；由 kb.search / memory.*.search 承载。",
+        "meta": "无独立运行时探测端点"
+      },
+      "knowledge": {
+        "title": "知识库",
+        "detail": "结构化知识页与关系边，办公与编码共用一盘棋。",
+        "probed": "{documents} 篇 · {chunks} 分块",
+        "probedWithEngine": "{documents} 篇 · {chunks} 分块 · {engine}"
+      },
+      "tools": {
+        "title": "工具运行时",
+        "detail": "办公、终端、浏览器、沙箱 — 按需扇出，不烧上下文。",
+        "probed": "{enabled} 个可用",
+        "disabled": " · {disabled} 个已停用"
+      }
+    }
+  },
+  "poker": {
+    "title": "德州扑克",
+    "hallSubtitle": "游戏大厅 · 赌 Token — 多人同桌对战（你 + AI 座位，Token 为局内筹码）",
+    "blinds": "盲注 {sb}/{bb} · {street} · 底池 {pot}",
+    "refresh": "刷新",
+    "placeholder": {
+      "roomName": "房间名",
+      "smallBlind": "小盲",
+      "bigBlind": "大盲"
+    },
+    "creating": "创建中…",
+    "createRoom": "创建房间并开局（1 人 + 2 AI）",
+    "board": "公共牌",
+    "toDeal": "待发",
+    "dealer": "庄",
+    "you": "你",
+    "hiddenCard": "？",
+    "folded": "弃牌",
+    "allIn": "全下",
+    "acting": "行动中",
+    "committed": "已投入 {amount}",
+    "lastAction": "最近动作：{action}",
+    "won": "{player} 赢得 {amount} Token",
+    "nextHand": "下一局",
+    "action": {
+      "fold": "弃牌",
+      "check": "过牌",
+      "call": "跟注 {amount}",
+      "raiseTo": "加注到 ≥{amount}",
+      "raise": "加注",
+      "allIn": "全下"
+    },
+    "waiting": "等待 {name} 行动…",
+    "street": {
+      "preflop": "翻前",
+      "flop": "翻牌",
+      "turn": "转牌",
+      "river": "河牌",
+      "showdown": "摊牌"
+    },
+    "default": {
+      "roomName": "茉莉牌局",
+      "human": "你",
+      "bot1": "莫斯",
+      "bot2": "星黎"
+    },
+    "seat": "座位{seat}",
+    "createFailed": "创建失败"
+  },
+  "splashPage": {
+    "skipAria": "跳过启动动画",
+    "skipLabel": "跳过 SKIP",
+    "tagline": "许愿式智能体工作台",
+    "inputHint": "✨ 说点什么..."
+  },
+  "sshCollab": {
+    "title": "企业协同 · SSH",
+    "subtitle": "主机台账 + 连接探测（复用部署/终端 SSH 工具链；不存密码，仅存密钥路径）",
+    "refresh": "刷新",
+    "hostListTitle": "主机列表（collab.ssh.list）",
+    "col": {
+      "name": "名称",
+      "host": "地址",
+      "userPort": "用户/端口",
+      "key": "密钥",
+      "actions": "动作"
+    },
+    "defaultAuth": "（默认认证）",
+    "probe": "探测",
+    "delete": "删除",
+    "empty": "未配置 SSH 主机",
+    "addTitle": "新增主机",
+    "placeholder": {
+      "name": "名称",
+      "host": "host（如 10.0.0.2）",
+      "user": "用户名",
+      "port": "port（22）",
+      "key": "密钥路径（可选）",
+      "selectHost": "选择主机",
+      "command": "命令（如 uptime / df -h / systemctl status）"
+    },
+    "add": "新增",
+    "execTitle": "远程执行（collab.ssh.exec）",
+    "run": "执行",
+    "exitCode": "退出码 {code}",
+    "success": "成功",
+    "failure": "失败",
+    "deleteTitle": "删除 SSH 主机",
+    "deleteBody": "将从主机台账删除「{name}」{where}。仅移除本地台账记录，不会改动远端主机本身。",
+    "deleteWhere": "（{user}{'@'}{host}:{port}）",
+    "confirmExecTitle": "确认远程执行",
+    "confirmExecBody": "将在 {where} 上执行命令：\n{command}\n命令会直接在远端主机运行。",
+    "execWhere": "{name}（{user}{'@'}{host}:{port}）"
+  },
+  "wallpaper": {
+    "title": "皮肤中心 · 壁纸",
+    "subtitle": "Web UI 插件式壁纸：预设渐变库 / 本地图片与视频壁纸（静态 + 动态）/ 沉浸式主题预览",
+    "clear": "清除壁纸",
+    "immersivePreview": "沉浸式预览",
+    "presetsTitle": "预设壁纸库（内置 6 款：1 款专属影像 + 5 款主题令牌渐变）",
+    "inUse": "使用中",
+    "localTitle": "本地壁纸库（选择本机图片 / 视频）",
+    "localHint": "图片可经 localStorage 持久化（≤ 2MB，刷新后保留）；视频与超限图片仅当前会话生效（浏览器安全限制，不做假持久化）。",
+    "pickImage": "选择图片（jpg/png/webp/gif）",
+    "pickVideo": "选择视频（mp4/webm，动态壁纸）",
+    "immersiveTitle": "沉浸式主题",
+    "immersiveHint": "静态壁纸铺满页面背景；沉浸式预览以全屏遮罩展示动态壁纸（视频循环 + 静态图拉伸）。退出即恢复工作界面。",
+    "applyBackground": "应用为页面背景",
+    "veilTitle": "面板遮罩（主题 × 壁纸可读性）",
+    "veilHint": "数值越大，内容面板越不透明、正文越稳；越小壁纸越明显。图片壁纸会按采样亮度自动抬升下限，保证正文对比度不低于 4.5:1（WCAG AA）。",
+    "veilAria": "面板遮罩强度",
+    "veilGuard": "已按对比度守卫抬到 {alpha}%",
+    "previewAlt": "壁纸预览",
+    "exitImmersive": "点击任意处退出沉浸预览",
+    "presets": {
+      "marguerite": "玛格丽特 · 星夜（专属）",
+      "aurora": "极光 · 蓝橙",
+      "dusk": "黄昏 · 墨彩",
+      "ink": "水墨 · 青灰",
+      "ember": "余烬 · 暖橙",
+      "night": "夜航 · 深蓝"
+    },
+    "note": {
+      "presetApplied": "已应用预设壁纸：{label}",
+      "cleared": "壁纸已清除",
+      "imagePickedPersisted": "已选：{file}（{kb} KB）— 已持久化，刷新后保留",
+      "imagePickedSession": "已选：{file}（{kb} KB）— 超过 2MB，仅当前会话生效",
+      "imageApplied": "已应用本地图片壁纸",
+      "videoPicked": "已选视频（动态壁纸）：{file}（{kb} KB）— 仅当前会话生效，点击「沉浸式预览」循环播放",
+      "videoLoaded": "已加载动态壁纸（视频循环）",
+      "presetRestored": "已恢复上次选择的预设壁纸：{label}",
+      "imageRestored": "已恢复上次会话的本地图片壁纸"
+    }
+  },
+  "controlCenter": {
+    "title": "智能中枢",
+    "subtitle": "运行时模式 · 推理规格 · 缓存命中 · 能力矩阵 · 4 端心跳",
+    "refresh": "刷新",
+    "beats": {
+      "title": "4 端心跳：在线=绿 · 离线/未知=灰，诚实不造假",
+      "itemTitle": "{label}｜{hint}｜{status}",
+      "online": "在线",
+      "offline": "未连接"
+    },
+    "endpoint": {
+      "cli": "终端 bin 可达",
+      "tui": "ratatui 工作台",
+      "gui": "桌面端",
+      "web": "本控制台 (Vue3)"
+    },
+    "mode": {
+      "cardTitle": "运行时模式（mode.get / mode.switch）",
+      "current": "当前：{mode}",
+      "risk": "风险：{risk}",
+      "tools": "工具许可 {allowed} / 禁用 {denied}"
+    },
+    "loadFailed": "加载失败: {error}",
+    "anchor": {
+      "title": "蜂群三段锚定（mode.stage · {source}）",
+      "source": {
+        "session": "会话真实推进",
+        "spec": "规格推导",
+        "frontend": "前端推导"
+      },
+      "badge": {
+        "authoritative": "权威值",
+        "derived": "规格值",
+        "authoritativeTitle": "来自后端会话锚定台账（权威）",
+        "derivedTitle": "来自后端规格推导（非运行时）"
+      },
+      "disabled": "未启用",
+      "disabledNote": "当前蜂群锚定开关（bloom.anchoring_enabled）为关闭，三段锚定未启用（计划 / 智能体 / 多候选模式不启用蜂群规格）。"
+    },
+    "stage": {
+      "anchored": "工具锚定 · 冷启动",
+      "ptc": "特权 · 并行编排",
+      "full": "专家验证 · 收敛闭环"
+    },
+    "spec": {
+      "cardTitle": "推理规格（mode.spec · 蜂群规格）",
+      "thinkingDepth": "声明思考深度",
+      "verificationPasses": "声明验证遍数",
+      "refineRounds": "执行打磨轮数",
+      "verifyRounds": "执行验证轮数",
+      "maxLlmCalls": "执行最大 LLM 调用",
+      "reasoningEffortDeclared": "推理档位（声明）",
+      "reasoningEffortActual": "推理档位（实际）",
+      "temperature": "采样温度",
+      "maxSwarmShards": "蜂群分片上限",
+      "maxSubExperts": "子专家上限",
+      "snapshot": "快照",
+      "autoRetry": "失败自动重试",
+      "anchoring": "锚定冷启动",
+      "budget": "预算 Token",
+      "maxIterations": "最大迭代",
+      "maxFixes": "最大修复",
+      "noBloom": "当前模式无蜂群规格（如计划 / 智能体 / 多候选模式不启用蜂群规格）。"
+    },
+    "on": "开",
+    "off": "关",
+    "cache": {
+      "cardTitle": "三层语义缓存（cache.status · 最近 10 次采样增量折线）",
+      "exactOnlyTitle": "工具调用路径永远走 ExactOnly：语义命中会静默丢弃工具，正确性红线（invariant 8）",
+      "exactOnlyWarning": "注意：语义近似命中可能开启，请核对",
+      "t2": "T2 语义 {state}",
+      "t2On": "开",
+      "t2Off": "关（默认）",
+      "hitRate": "客户端命中率（诚实计量，非冒充）",
+      "col": {
+        "tier": "层级",
+        "hits": "命中",
+        "saved": "节省 Token",
+        "delta": "最近 10 次增量"
+      },
+      "tier": {
+        "total": "总缓存",
+        "t0": "T0 精确",
+        "t1": "T1 规范化",
+        "t2": "T2 语义"
+      },
+      "waiting": "待采样（{points} 点后可见趋势）",
+      "entries": "条目 {count}",
+      "lookups": "查询 {count}",
+      "misses": "未命中 {count}"
+    },
+    "caps": {
+      "cardTitle": "Agent 能力矩阵（plans.capabilities）",
+      "noQuadrants": "plans.capabilities 暂未实现 quadrants（4 象限），以下展示旧 5 格统计（兼容）。",
+      "total": "总能力",
+      "real": "真实可用",
+      "partial": "部分可用",
+      "implemented": "已实现",
+      "narrative": "叙事型",
+      "narrativeNote": "叙事型能力 {count} 项：{ids}"
+    },
+    "quad": {
+      "plan": "Plan · 规划",
+      "planSub": "拆解 / 清单 / 重规划",
+      "execute": "Execute · 执行",
+      "executeSub": "沙箱 / 终端 / 浏览器",
+      "observe": "Observe · 观察",
+      "observeSub": "事件 / 日志 / 心跳",
+      "operate": "Operate · 运维",
+      "operateSub": "部署 / 发布 / SSH"
+    }
+  },
+  "expertCenter": {
+    "title": "智能体与专家中心",
+    "subtitle": "预设智能体 / 专家库（蒸馏行业经验）/ 模式蜂群规格 — 子代理扇出、工具白名单与记忆检索同一编排面。",
+    "refresh": "刷新",
+    "mainAgent": {
+      "kicker": "主智能体 · Main Agent",
+      "tools": "工具 {count}",
+      "skills": "技能 {count}",
+      "model": "模型 {model}",
+      "defaultRoute": "默认路由",
+      "disabled": "已停用（人格不注入）",
+      "enabled": "已启用",
+      "startChat": "开始对话",
+      "hidePersona": "收起人设",
+      "showPersona": "查看人设",
+      "manageAgents": "智能体管理",
+      "loading": "正在读取主智能体…",
+      "missingTitle": "未找到主智能体（id: main）",
+      "missingBody": "网关返回的智能体清单里没有 main。默认会话（agent:main:webchat:*）仍可对话，但不会注入任何人设。请到「智能体管理」页确认内置智能体是否被停用或清单读取失败。",
+      "reload": "重新读取"
+    },
+    "persona": {
+      "title": "主智能体人设（system prompt · 只读）",
+      "empty": "（该智能体未设置人设）",
+      "note": "人设来自内置台账 agent/personas/senior-dev-engineer.md，随会话键 agent:main:* 注入系统提示。内置智能体不可在此编辑；如需定制，到「智能体管理」用「自定义」复制一份再改。"
+    },
+    "mode": {
+      "title": "模式与蜂群（mode.spec）",
+      "current": "当前模式：{mode}",
+      "risk": "风险等级 {risk}",
+      "allowlist": "工具白名单 {allowed} / 黑名单 {denied}",
+      "shards": "蜂群分片上限（数量上限）{count}",
+      "subExperts": "子专家上限 {count}",
+      "depth": "推理深度 {count}",
+      "verification": "验证轮数 {count}",
+      "effort": "思考强度 {effort}",
+      "snapshot": "快照安全网 {state}",
+      "budget": "自主闭环预算 {budget} token / {iterations} 轮",
+      "note": "蜂群数量上限由内置模式规格（bloom.yaml / omni_transcend.yaml）决定；智能体、智能体团队、专家团队在蜂群 / 全知超验模式下均可按此上限启动蜂群并行攻坚。",
+      "missingNote": "模式规格未读取到（mode.spec 失败或网关未就绪）——本卡不渲染任何猜测值。"
+    },
+    "swarm": {
+      "title": "蜂群控制 · 数量上限设置（mode.swarm.get / set）",
+      "shardsLabel": "蜂群分片上限（0 = 内置默认；硬上限 {cap}）",
+      "subExpertsLabel": "子专家上限（0 = 内置默认；硬上限 {cap}）",
+      "save": "保存上限",
+      "reset": "恢复内置默认",
+      "effectiveShards": "生效分片上限 {count}",
+      "effectiveSubExperts": "生效子专家上限 {count}",
+      "configured": "已配置 {shards} / {subExperts}",
+      "builtinDefault": "内置默认",
+      "note": "智能体 / 团队 / 专家启动蜂群时按此上限扇出（orchestration run_bloom_swarm 实时读取）；持久化 data_dir/swarm_config.json，重启不丢。",
+      "missingNote": "上限未读取到（mode.swarm.get 失败或网关未就绪）——此处不显示任何猜测值，避免把「未知」伪装成「内置默认 11 / 5」。",
+      "retry": "重试",
+      "incomplete": "mode.swarm.get 返回不完整",
+      "incompleteSet": "mode.swarm.set 返回不完整",
+      "resetTitle": "恢复内置默认",
+      "resetBody": "将把蜂群分片上限与子专家上限写回 0（即使用内置默认值），并立即保存到 swarm_config.json；后续蜂群扇出的数量上限随之变化。",
+      "resetPrimary": "恢复并保存",
+      "saveFailedText": "保存失败：{reason}。当前显示的是上一次成功读取的配置，请检查网关后重试。",
+      "saveToast": "蜂群上限保存失败：{reason}。请检查网关连接后重试。"
+    },
+    "team": {
+      "title": "团队 / 蜂群一键启动（team.run · 真实并行 spawn）",
+      "goalPlaceholder": "目标描述（如：为登录功能设计接口契约、实现代码、编写单测）",
+      "running": "团队执行中…",
+      "launch": "启动专家团队",
+      "note": "自动角色检测 → 专家成员并行启动 → 领队综合。未配置 API Key 时成员真实启动但模型调用失败（如实回报）。蜂群（双领队）在蜂群 / 全知超验模式任务分析时自动扇出，数量上限见「蜂群控制」卡。",
+      "strategy": "策略 {strategy} · 成员产出 {members} 段",
+      "error": "团队执行失败"
+    },
+    "background": {
+      "title": "蜂群后台化（team.run.background · long_running 台账）",
+      "goalPlaceholder": "后台蜂群目标…（立即返回 taskId，执行不阻塞）",
+      "launch": "启动后台蜂群",
+      "task": "任务 {id}",
+      "status": "状态 {status}",
+      "retries": "重试 {count}/{max}",
+      "checkpoints": "检查点 {count}",
+      "note": "后台蜂群注册进 long_running 台账（心跳 15s / 检查点 / 完成态），引擎健康页「任务执行质量」卡同步可见；lead 综合与成员产出写入检查点。",
+      "started": "后台蜂群已启动",
+      "startFailed": "启动失败",
+      "pollFailed": "后台任务状态刷新失败：{reason}（任务仍在执行，稍后自动重试）"
+    },
+    "comp": {
+      "title": "专家团队持久化组合（team.compositions.*）",
+      "namePlaceholder": "组合名",
+      "goalPlaceholder": "目标描述",
+      "membersPlaceholder": "成员清单（每行：角色：简述）\n架构设计：接口契约\n编码实现：核心逻辑",
+      "save": "保存组合",
+      "load": "载入",
+      "rerun": "后台重跑",
+      "delete": "删除",
+      "empty": "暂无已保存组合 —— 填写上方表单保存；重跑会把成员清单作为团队构成注入目标（参与角色检测）。",
+      "deleteTitle": "删除团队组合",
+      "deleteBody": "将删除已保存的团队组合「{name}」，其目标与成员清单会一并移除，此操作不可撤销。",
+      "retryLoad": "重试读取",
+      "listFailed": "team.compositions.list 返回失败",
+      "saveFailed": "team.compositions.save 返回失败",
+      "removeFailed": "team.compositions.remove 返回失败",
+      "needName": "请先填写团队组合名称再保存。",
+      "saveErrorPrefix": "保存失败：{reason}",
+      "saveToast": "团队组合保存失败：{reason}。请检查网关连接或后端日志后重试。",
+      "removeErrorPrefix": "删除失败：{reason}",
+      "removeToast": "删除团队组合「{name}」失败：{reason}。请稍后重试，或检查后端日志。"
+    },
+    "behavior": {
+      "title": "用户行为蒸馏 → 适配主智能体",
+      "events": "行为事件 {count}",
+      "turns": "对话轮次 {count}",
+      "topTools": "工具 Top：",
+      "missing": "行为汇总未读取到（memory.behavior.summary 失败或网关未就绪）——不显示任何 0 值假象。",
+      "profile": "用户画像：{role} · {tone}",
+      "expertise": "专长：{expertise}",
+      "sources": "来源 {count} 条上下文",
+      "injected": "已注入主智能体",
+      "notInjected": "未注入（样本不足）",
+      "note": "每轮对话经 record_behavior 落账（B3 行为捕获，memory.behavior.summary 聚合）；画像是用户的画像，由 agent.profile.auto 从最近上下文确定性抽取（不烧 token）。命中高置信度（角色非中性且样本 ≥ {minSources} 条）时，以一行软提示注入主智能体用于调整术语深度与举例；否则不注入——宁可不猜，也不误导。",
+      "profileFailedText": "用户画像读取失败（agent.profile.auto）：{reason}。"
+    },
+    "agents": {
+      "title": "预设智能体（agents.list，内置在前）",
+      "builtin": "内置",
+      "main": "主智能体",
+      "disabled": "停用",
+      "noDescription": "（无描述）",
+      "defaultModel": "（默认模型路由）",
+      "emptyNote": "网关返回的智能体清单为空 —— 内置智能体由 seed_builtins() 在首次启动时写入 data_dir/agents.json，为空说明台账未初始化或读取失败。可到「智能体管理」页刷新查看。"
+    },
+    "experts": {
+      "title": "专家团 / 预设专家库（experts.list · 可在对话框 {'@'} 引用）",
+      "note": "在对话框输入 {'@'} 即可从下方专家与预设智能体中选取引用；此处「在对话框引用」会复制 {'@'}名称 到剪贴板，粘贴进输入框即可（引用为消息文本标注，不改写发送负载）。",
+      "cite": "在对话框引用 {'@'}",
+      "expertise": "专长：{list}",
+      "skills": "专属技能：{list}",
+      "playbook": "剧本 {count} 步",
+      "emptyNote": "网关返回的专家库为空（experts.list 正常但列表为 0）—— 检查 agent::expertise 的内置专家库是否被裁空；若同时伴随上方红色错误，则属于网关未就绪。"
+    },
+    "eco": {
+      "title": "智能体团队 / 专家团队 / 蜂群 / 第三方生态",
+      "agents": "智能体团队：core/agent/team.rs 已提供 Team/Mailbox/依赖拓扑（真实核心能力）；团队编排 UI 逐步接线（诚实状态）。",
+      "swarm": "蜂群：蜂群 / 全知超验模式内建双领队蜂群，数量上限见上「模式与蜂群」卡（max_swarm_shards）。",
+      "parallel": "三种并行协调（智能体 / 团队 / 专家）：dispatch 扇出 + subagent trellis 事件驱动（core/orchestration 已接线）。",
+      "thirdParty": "第三方专家与专家团队：market.import 可导入第三方插件清单；专家档案经 experts.list 展示（蒸馏式预设）。"
+    },
+    "cite": {
+      "copied": "已复制「{ref}」——粘贴进对话框输入框即可引用",
+      "manual": "引用写法：「{ref}」——在对话框输入框粘贴即可"
+    },
+    "loadFailed": "加载失败: {error}",
+    "listSeparator": "、",
+    "memberSep": "：",
+    "memberListSep": "；",
+    "rerunGoalPrefix": "团队构成：{roster}。目标：",
+    "rerunGoalOnly": "目标：",
+    "reason": "原因：{reason}。"
+  },
+  "petView": {
+    "subtitle": "（mood 驱动动画）",
+    "overlay": {
+      "unsupportedTitle": "当前环境不支持「桌面宠物窗口」（需桌面版）",
+      "hide": "隐藏桌面宠物窗口",
+      "show": "显示桌面宠物窗口",
+      "note": "「桌面宠物窗口」是独立的置顶窗口（任务栏外、可拖拽、双击抚摸）；页面内宠物在 设置 → 宠物 中单独开关。",
+      "lastError": " 上次操作失败：{error}",
+      "unknownError": "未知错误"
+    },
+    "refresh": "刷新",
+    "render": {
+      "aria": "渲染模式与视角",
+      "modeAria": "渲染模式",
+      "svg": "2.5D 矢量",
+      "3d": "3D 立体",
+      "3dTitleOk": "真三维：可切正面 / 45° / 正侧 / 背面",
+      "3dTitleUnsupported": "当前环境不支持 WebGL",
+      "viewsAria": "视角",
+      "autoRotate": "自动旋转",
+      "webglHint": "当前环境不支持 WebGL，已回退 2.5D 矢量渲染（形象完整，仅无 3D 视角）。"
+    },
+    "view": {
+      "front": "正面",
+      "threeQuarter": "侧面 45°",
+      "side": "正侧面",
+      "back": "背面"
+    },
+    "stats": {
+      "energyAffection": "能量 {energy}/100 · 好感度 {affection}",
+      "tasks": "✅ 任务 {count}",
+      "tools": "🔧 工具 {count}",
+      "observed": "📖 观察 {tokens} tok"
+    },
+    "mind": {
+      "hint": "它注视着你的每一次流式输出与工具调用：任务完成会庆祝攒经验，久未互动就蜷起来打盹。"
+    },
+    "psi": {
+      "title": "🧠 Viky · PSI 意识引擎",
+      "meta": "相位节律：{circadian} · 主导情绪：{dominant}",
+      "loading": "正在读取引擎状态…",
+      "dim": {
+        "valence": "愉悦",
+        "arousal": "唤醒",
+        "curiosity": "好奇",
+        "confidence": "自信",
+        "connection": "连接",
+        "growth": "成长",
+        "certainty": "确定感",
+        "existence": "存在感"
+      },
+      "hint": "桌宠是 Viky 的具身表现层：八维情感实时驱动其表情，全程只读真实引擎状态。",
+      "off": "PSI 意识引擎（brain.status）未连接，桌宠回退到本地情绪。"
+    },
+    "actions": {
+      "pet": "顺毛抚摸",
+      "feed": "投喂猫条"
+    },
+    "hint": "能量每 10 秒自然衰减 1；低于 20 进入朦胧态。互动回能并提升好感度。",
+    "skins": {
+      "title": "选择皮肤"
+    },
+    "skin": {
+      "cat": {
+        "name": "橘猫小工",
+        "desc": "三花猫 · 经典可爱款"
+      },
+      "blue": {
+        "name": "雏菊精灵",
+        "desc": "雏菊精灵 · 花嫁少女"
+      },
+      "pink": {
+        "name": "樱花精灵",
+        "desc": "樱花精灵 · 花瓣公主"
+      },
+      "purple": {
+        "name": "薰衣草精灵",
+        "desc": "薰衣草精灵 · 紫雾少女"
+      },
+      "green": {
+        "name": "四叶草精灵",
+        "desc": "四叶草精灵 · 幸运少女"
+      },
+      "generic": "{kind} 皮肤",
+      "princess": {
+        "name": "玛格丽特公主 · 星夜",
+        "desc": "银紫长发 · 雏菊花冠 · 海蓝宝石 · 星夜微光"
+      }
+    },
+    "mood": {
+      "normal": "眯眼晒太阳",
+      "happy": "开心摇尾",
+      "sleepy": "蜷成一团",
+      "working": "专注巡逻",
+      "excited": "蹦蹦跳跳",
+      "sad": "垂头丧气",
+      "celebrate": "开箱庆祝！",
+      "thinking": "托腮沉思",
+      "laughing": "被逗乐了",
+      "attentive": "目不转睛",
+      "curious": "好奇张望",
+      "alert": "耳朵竖起"
+    },
+    "error": {
+      "contractGuard": "[契约守卫] pet.list 皮肤数 {actual} ≠ 期望 {expected}，仍以目录显示，已记录漂移。",
+      "skinLoad": "皮肤目录加载失败（已离线兜底）：{error}",
+      "setSkin": "切换皮肤失败",
+      "action": "动作 {action} 失败",
+      "renderFallback": "3D canvas 异常，已回退 2.5D 矢量：{reason}",
+      "renderInit": "3D 渲染初始化失败，已回退 2.5D 矢量：{error}"
+    }
+  },
+  "events": {
+    "desktopActionDone": "桌面动作已完成：{action}",
+    "reviewDone": "代码审查已完成：{count} 个问题"
+  },
+  "packs": {
+    "panel": {
+      "title": "能力包",
+      "subtitle": "按意图选包、会话级粘住；结果直接渲染在对话里。",
+      "listLabel": "能力包列表",
+      "actionsLabel": "动作",
+      "why": "为什么选这个包",
+      "kept": "沿用上一轮的选择",
+      "previous": "替换自：{pack}",
+      "confidence": "置信度：{value}%",
+      "run": "执行",
+      "running": "执行中…",
+      "failed": "执行失败",
+      "degraded": "已降级：{reason}",
+      "declaredHint": "仅声明：待接线清单见下方。",
+      "playAudio": "播放音频",
+      "audioFailed": "音频读取失败。"
+    },
+    "status": {
+      "wired": "已接线",
+      "declared": "仅声明"
+    },
+    "reason": {
+      "session-start": "会话开始时选定",
+      "intent-change": "任务类型变化",
+      "manual": "手动选择",
+      "settings-entry": "从设置打开"
+    },
+    "field": {
+      "source": "源文件（工作区路径）",
+      "format": "格式",
+      "prompt": "提示词",
+      "size": "尺寸"
+    },
+    "threeD": {
+      "name": "3D 与高斯泼溅",
+      "desc": "生成/查看/导出 3D 资产。本机无引擎时只返回参数、计划与外部工具桥，绝不假装渲染。",
+      "action": {
+        "plan": "参数与计划",
+        "export": "导出"
+      },
+      "field": {
+        "targetFaces": "目标面数",
+        "format": "导出格式",
+        "engine": "引擎"
+      },
+      "degraded": "本机无 3D/泼溅引擎：本次只给参数、计划与外部工具桥。"
+    },
+    "audio": {
+      "name": "音频剪辑与生成",
+      "desc": "用 ffmpeg 切分、拼接、降噪；用本机 SAPI 生成语音。产出真实文件，可在对话内播放。",
+      "action": {
+        "trim": "切分",
+        "concat": "拼接",
+        "denoise": "降噪",
+        "generate": "生成"
+      },
+      "field": {
+        "sources": "源文件（逗号分隔）",
+        "start": "起始（秒）",
+        "duration": "时长（秒）",
+        "text": "要朗读的文字"
+      },
+      "degraded": "ffmpeg（或本机语音后端）不可用。"
+    },
+    "office": {
+      "name": "PPT 与 Excel",
+      "desc": "按大纲或数据生成真实 .pptx/.xlsx，并在对话内预览。",
+      "action": {
+        "pptx": "幻灯片",
+        "xlsx": "表格"
+      },
+      "field": {
+        "content": "内容（大纲 / 行列）",
+        "title": "标题"
+      },
+      "degraded": "python-pptx / openpyxl 不可用。"
+    },
+    "image": {
+      "name": "图像设计",
+      "desc": "海报、logo、封面。图像 provider 路由接通前仅声明。",
+      "action": {
+        "design": "设计"
+      },
+      "degraded": "图像生成 provider 未接线。",
+      "blocker": {
+        "provider": "模型档案需声明图像输出能力。",
+        "executor": "packs.execute 尚无图像分支。"
+      }
+    },
+    "database": {
+      "name": "数据库设计与开发",
+      "desc": "Schema/DDL/ER 设计。真实数据库连接器接通前仅声明。",
+      "action": {
+        "schema": "表结构"
+      },
+      "field": {
+        "engine": "引擎",
+        "content": "需求"
+      },
+      "degraded": "数据库连接器未接线。",
+      "blocker": {
+        "driver": "未接 postgres/mysql/sqlite 真实驱动。",
+        "rollback": "缺迁移回滚与影子库校验。"
+      }
+    },
+    "backend": {
+      "name": "后端开发",
+      "desc": "服务脚手架与接口。仅声明。",
+      "action": {
+        "scaffold": "脚手架"
+      },
+      "field": {
+        "stack": "技术栈",
+        "content": "需求"
+      },
+      "degraded": "后端脚手架模板未接线。",
+      "blocker": {
+        "template": "缺可离线编译的项目模板集。",
+        "recovery": "缺端口占用/依赖下载失败的恢复策略。"
+      }
+    },
+    "frontend": {
+      "name": "前端开发",
+      "desc": "页面与组件。仅声明。",
+      "action": {
+        "page": "页面"
+      },
+      "field": {
+        "framework": "框架",
+        "content": "需求"
+      },
+      "degraded": "前端脚手架模板未接线。",
+      "blocker": {
+        "template": "缺脚手架模板与依赖缓存。",
+        "visual": "视觉验收（截图基线）未接入。"
+      }
     }
   }
 }

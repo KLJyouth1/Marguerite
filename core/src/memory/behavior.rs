@@ -480,7 +480,10 @@ mod tests {
     #[test]
     fn describe_tool_result_success_uses_summary() {
         let p = json!({ "tool": "shell_exec", "ok": true, "summary": "exit 0" });
-        assert_eq!(describe_tool_result("shell_exec", true, &p), "shell_exec -> exit 0");
+        assert_eq!(
+            describe_tool_result("shell_exec", true, &p),
+            "shell_exec -> exit 0"
+        );
     }
 
     /// **核心回归**：失败时必须保留真实原因 —— 这正是旧实现丢掉的东西。
@@ -525,6 +528,9 @@ mod tests {
     #[test]
     fn describe_tool_result_never_invents_reason() {
         let empty = json!({ "ok": false });
-        assert_eq!(describe_tool_result("shell_exec", false, &empty), "shell_exec -> FAILED");
+        assert_eq!(
+            describe_tool_result("shell_exec", false, &empty),
+            "shell_exec -> FAILED"
+        );
     }
 }

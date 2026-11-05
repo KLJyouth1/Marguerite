@@ -171,7 +171,7 @@ docs/dsh-fusion-v2-2026-08-21.md + docs/dsh-integration-v1.md（v2 指引行）
 | dsh-llm-mock-server | tests mock_llm_server | 已融合 | ? |
 | dsh-loader-smoke | — | 缺口(CI 专用) | ? |
 | dsh-session | session/ + persistence/session.rs 事件日志 | 已融合 | Event-sourced session store for the DeepSeek Harness |
-| dsh-settings | persistence/config.rs + $1marguerite/config.yaml | 已融合 | Abstract user-settings seam (ctx.settings) for the DeepSeek  |
+| dsh-settings | persistence/config.rs + ~/.marguerite/config.yaml | 已融合 | Abstract user-settings seam (ctx.settings) for the DeepSeek  |
 | dsh-subagent | agent/subagent.rs 注册表 | 已融合 | Abstract subagent seam (ctx.subagents): named-provider regis |
 | dsh-system-prompt | router/persona.rs + stable_prefix 装配 | 已融合 | System prompt assembly registry for the DeepSeek Harness |
 | dsh-tools | tools/ 注册表 + mcp/registry | 已融合 | Tool registry and execution pipeline for the DeepSeek Harnes |

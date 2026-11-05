@@ -226,7 +226,7 @@ const resolvedSummaryLabel = computed(() => {
   color: color-mix(in srgb, var(--text) 90%, transparent);
   cursor: pointer;
   font: inherit;
-  font-size: 0.875rem;
+  font-size: var(--fs-sm);
   line-height: 1.5;
   text-align: left;
 }
@@ -249,7 +249,7 @@ const resolvedSummaryLabel = computed(() => {
 }
 
 .assistant-activity__live-dot.is-active {
-  animation: assistant-activity-pulse 2.3s var(--ease-standard) infinite;
+  animation: assistant-activity-pulse var(--dur-ambient-2300) var(--ease-standard) infinite;
 }
 
 .assistant-activity__live-dot.is-stale {
@@ -270,14 +270,14 @@ const resolvedSummaryLabel = computed(() => {
 .assistant-activity__live-elapsed {
   flex: 0 0 auto;
   color: var(--text-muted);
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
 }
 
 .assistant-activity__live-step {
   flex: 0 0 auto;
   color: var(--text-muted);
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
 }
 
@@ -300,7 +300,7 @@ const resolvedSummaryLabel = computed(() => {
   color: var(--text-muted);
   cursor: pointer;
   font: inherit;
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   line-height: 1.4;
   text-align: left;
   transition: color var(--dur-fast) var(--ease-standard);
@@ -391,7 +391,7 @@ const resolvedSummaryLabel = computed(() => {
 
 .assistant-activity__detail {
   color: var(--text-muted);
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   line-height: 1.5;
 }
 

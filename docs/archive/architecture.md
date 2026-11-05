@@ -97,7 +97,7 @@ marguerite/
 
 ### 10. 持久化（`persistence/`）
 
-- `config.rs` — 配置管理：读取 `$1marguerite/config.yaml`，不存在时用默认模板初始化。
+- `config.rs` — 配置管理：读取 `~/.marguerite/config.yaml`，不存在时用默认模板初始化。
 - `session.rs` — 会话快照保存 / 恢复、列表管理。
 - `task_queue.rs` — 持久化任务队列：SQLite，优先级排序、失败重试（最多 2 次）、状态跟踪、后台 worker。
 
@@ -137,7 +137,7 @@ Agent 运行时 (agent/) ── 工具循环 → MCP 工具 / 技能
 
 ## 配置
 
-默认模板见 [config.yaml](../../config.yaml)，首次运行复制到 `$1marguerite/config.yaml`：
+默认模板见 [config.yaml](../../config.yaml)，首次运行复制到 `~/.marguerite/config.yaml`：
 
 | 配置项 | 说明 |
 | --- | --- |

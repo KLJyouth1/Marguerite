@@ -105,7 +105,7 @@ onBeforeUnmount(() => {
 .amb-bg {
   position: fixed;
   inset: 0;
-  z-index: 0;
+  z-index: var(--layer-content);
   overflow: hidden;
   pointer-events: none;
 }
@@ -218,7 +218,7 @@ onBeforeUnmount(() => {
 .amb-scrim {
   position: fixed;
   inset: 0;
-  z-index: 9999;
+  z-index: var(--layer-aux);
   pointer-events: none;
   background: color-mix(in srgb, var(--bg-surface) 0%, transparent);
   backdrop-filter: blur(0px);

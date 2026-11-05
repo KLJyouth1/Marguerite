@@ -283,6 +283,11 @@ export function settingsLinkForFinding(
   finding: DiagnosticFindingLike | undefined | null,
   _context?: FindingSettingsContext,
 ): FindingSettingsLink | null {
+  // 工具副作用账本（doctor 的 Rust item id `tool_ledger`）：运维可操作入口是
+  // 工具页的「未核验条目」面板，带筛选进入，不另做新页面。
+  if (String(finding?.id || '') === 'tool_ledger') {
+    return { path: '/tools', query: { ledger: 'unresolved' } }
+  }
   const surface = String(finding?.surface || '')
   if (surface === 'provider') {
     const providerId = finding?.evidence?.providerId

@@ -1,6 +1,6 @@
 [package]
 name = "marguerite-core"
-version = "0.2.19"
+version = "0.2.20"
 edition = "2021"
 description = "Marguerite CLI Workbench - Core Engine"
 
@@ -133,7 +133,18 @@ windows = { version = "0.62.1", features = [
     "Win32_UI_Shell",
 ] }
 
+# WP-D（线 D）：Windows 注册表登记（registry.register/status/unregister）。
+# 仅生产 WinregWriter 使用（只写 HKCU\Software\Marguerite 三值，绝不 HKLM / Run）；
+# 非 Windows 不编译；单测全部走内存 mock，不碰真注册表。
+winreg = "0.55"
+
 [features]
+# 外部工具适配器（默认关闭，可单独启用 / 单独回退）：
+# `external-detectorscope` = DetectorScope（Apache-2.0）文本检测适配器；
+# `external-code2video` = Code2Video（MIT）讲解视频生成器适配器。
+# 两者都只经 pip 装进独立 venv，不新增本项目依赖，也不默认进工具注册表。
+external-detectorscope = []
+external-code2video = []
 # 测试工具导出：让 desktop / tui 等下游 crate 在集成测试里复用 RecordingGitRunner 等。
 test-utils = []
 # 真实语义嵌入后端：编入 fastembed + OrtEmbedding，config.embeddings.backend=model 时生效。

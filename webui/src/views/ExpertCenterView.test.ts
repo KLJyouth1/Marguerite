@@ -38,6 +38,10 @@ const push = vi.hoisted(() => vi.fn())
 vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }))
 
 import ExpertCenterView from '@/views/ExpertCenterView.vue'
+import i18n, { loadLocaleMessages } from '@/i18n'
+import { useToasts } from '@/composables/useToasts'
+
+const { toasts } = useToasts()
 
 let app: App<Element> | null = null
 
@@ -77,9 +81,12 @@ function mockRpcData() {
 }
 
 async function mountView() {
+  await loadLocaleMessages('zh-Hans')
+  i18n.global.locale.value = 'zh-Hans'
   const el = document.createElement('div')
   document.body.appendChild(el)
   app = createApp(ExpertCenterView)
+  app.use(i18n)
   app.mount(el)
   await nextTick()
   return el
@@ -89,6 +96,8 @@ afterEach(() => {
   app?.unmount()
   app = null
   document.body.innerHTML = ''
+  i18n.global.locale.value = 'en'
+  toasts.value = []
   vi.clearAllMocks()
   h.state.value = 'connecting'
 })
@@ -125,6 +134,44 @@ describe('ExpertCenterView connection timing', () => {
     expect(el.textContent).toContain('加载失败')
     expect(el.textContent).toContain('boom')
     expect(el.textContent).not.toContain('not connected')
+  })
+})
+
+describe('ExpertCenterView 组合保存失败', () => {
+  it('保存失败时显示内联错误与 danger toast，不静默', async () => {
+    h.state.value = 'connected'
+    mockRpcData()
+    const base = h.call.getMockImplementation() as
+      | ((method: string, params?: unknown) => unknown)
+      | undefined
+    expect(base).toBeTruthy()
+    h.call.mockImplementation(async (method: string, params?: unknown) => {
+      if (method === 'team.compositions.save') throw new Error('disk full')
+      return base!(method, params)
+    })
+
+    const el = await mountView()
+    await flush()
+    await flush()
+
+    const nameInput = el.querySelector<HTMLInputElement>('[data-testid="expert-comp-name"]')!
+    nameInput.value = '组合 A'
+    nameInput.dispatchEvent(new Event('input'))
+    await nextTick()
+
+    const saveBtn = nameInput.closest('.expert-form')?.querySelector<HTMLButtonElement>('button.btn--primary')
+    expect(saveBtn).toBeTruthy()
+    saveBtn!.click()
+    await flush()
+    await flush()
+
+    // 内联错误（用户视线所在）与 toast（跨页面可见）都必须出现。
+    // 断言只锚定可读原因，不锚定某个语言的错误前缀（文案由 i18n 决定）。
+    const inlineError = el.querySelector('[role="alert"]')
+    expect(inlineError?.textContent).toContain('disk full')
+    const toast = toasts.value.find(t => t.message.includes('disk full'))
+    expect(toast).toBeTruthy()
+    expect(toast?.tone).toBe('danger')
   })
 })
 

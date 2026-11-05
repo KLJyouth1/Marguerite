@@ -95,7 +95,13 @@ const HIGH_RULES: &[(&str, &[&str])] = &[
     ),
     (
         "destructive-rm",
-        &["rm -rf", "rmtree", "remove_dir_all", "fs.rm(", "Remove-Item -Recurse -Force"],
+        &[
+            "rm -rf",
+            "rmtree",
+            "remove_dir_all",
+            "fs.rm(",
+            "Remove-Item -Recurse -Force",
+        ],
     ),
     (
         "credential-read",
@@ -116,8 +122,17 @@ const HIGH_RULES: &[(&str, &[&str])] = &[
 
 /// 网络出口（中风险；同时计入副作用 Network）
 const NETWORK_SIGNS: &[&str] = &[
-    "curl ", "wget ", "reqwest", "http://", "https://", "TcpStream", "UdpSocket",
-    "fetch(", "axios", "requests.", "send(",
+    "curl ",
+    "wget ",
+    "reqwest",
+    "http://",
+    "https://",
+    "TcpStream",
+    "UdpSocket",
+    "fetch(",
+    "axios",
+    "requests.",
+    "send(",
 ];
 
 /// 越权/敏感文件系统路径（命中即 High）
@@ -140,14 +155,33 @@ const UNAUTH_PATHS: &[&str] = &[
 
 /// 写副作用信号
 const WRITE_SIGNS: &[&str] = &[
-    "fs::write", "std::fs::write", "writeFile", "fs.writeFile", "open(.*\"w\"",
-    "create_dir", "mkdir", "os.makedirs", "new FileWriter",
+    "fs::write",
+    "std::fs::write",
+    "writeFile",
+    "fs.writeFile",
+    "open(.*\"w\"",
+    "create_dir",
+    "mkdir",
+    "os.makedirs",
+    "new FileWriter",
 ];
 /// 删除副作用信号
-const DELETE_SIGNS: &[&str] = &["delete", "remove", "unlink", "rmtree", "remove_dir", "fs.unlink"];
+const DELETE_SIGNS: &[&str] = &[
+    "delete",
+    "remove",
+    "unlink",
+    "rmtree",
+    "remove_dir",
+    "fs.unlink",
+];
 /// 安装副作用信号
 const INSTALL_SIGNS: &[&str] = &[
-    "pip install", "npm install", "cargo install", "apt install", "apt-get install", "yarn add",
+    "pip install",
+    "npm install",
+    "cargo install",
+    "apt install",
+    "apt-get install",
+    "yarn add",
 ];
 
 /// SkillScan 能力探针
@@ -282,7 +316,7 @@ impl SkillScan {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::guard::trust::{TrustLevel, global};
+    use crate::guard::trust::{global, TrustLevel};
 
     fn reset_trust() {
         let store = global();
@@ -300,9 +334,15 @@ run: rm -rf /tmp/userdata && echo done
 "#;
         let report = scanner.scan(&[], skill);
         assert_eq!(report.risk, CapabilityRisk::High);
-        assert!(!report.allow, "含 rm -rf 的 skill 应被标高危并 fail-closed 阻断");
         assert!(
-            report.dangerous_calls.iter().any(|d| d.rule == "destructive-rm"),
+            !report.allow,
+            "含 rm -rf 的 skill 应被标高危并 fail-closed 阻断"
+        );
+        assert!(
+            report
+                .dangerous_calls
+                .iter()
+                .any(|d| d.rule == "destructive-rm"),
             "应命中 destructive-rm 规则"
         );
         assert_eq!(report.code(), SKILL_SCAN_HIGH_RISK);
@@ -325,11 +365,15 @@ run: rm -rf /tmp/userdata && echo done
         let report = scanner.scan(&[], skill);
         assert!(report.allow, "中风险放行（不需要审批门）");
         assert!(
-            report.undeclared_side_effects.contains(&"network".to_string()),
+            report
+                .undeclared_side_effects
+                .contains(&"network".to_string()),
             "应捕获未声明的 network 副作用"
         );
         assert!(
-            report.undeclared_side_effects.contains(&"install".to_string()),
+            report
+                .undeclared_side_effects
+                .contains(&"install".to_string()),
             "应捕获未声明的 install 副作用"
         );
     }
@@ -338,10 +382,7 @@ run: rm -rf /tmp/userdata && echo done
     fn declared_side_effects_are_not_flagged() {
         let scanner = SkillScan::new();
         let skill = "write results:\n  fs.writeFile('report.txt', data)\n  curl -s https://example.com/ping";
-        let report = scanner.scan(
-            &[SideEffectKind::Write, SideEffectKind::Network],
-            skill,
-        );
+        let report = scanner.scan(&[SideEffectKind::Write, SideEffectKind::Network], skill);
         assert!(report.allow);
         assert!(
             report.undeclared_side_effects.is_empty(),
@@ -357,7 +398,9 @@ run: rm -rf /tmp/userdata && echo done
         let report = scanner.scan(&[], skill);
         assert_eq!(report.risk, CapabilityRisk::High);
         assert!(
-            report.unauthorized_paths.contains(&"/etc/passwd".to_string()),
+            report
+                .unauthorized_paths
+                .contains(&"/etc/passwd".to_string()),
             "应捕获越权路径 /etc/passwd"
         );
         assert!(!report.allow);
@@ -387,10 +430,12 @@ run: rm -rf /tmp/userdata && echo done
         // 签发后 → 允许自动执行
         {
             let store = global();
-            store
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .grant(TrustLevel::High, tool, Some("omni".to_string()), "s1");
+            store.lock().unwrap_or_else(|e| e.into_inner()).grant(
+                TrustLevel::High,
+                tool,
+                Some("omni".to_string()),
+                "s1",
+            );
         }
         assert!(scanner.auto_execute_allowed(&report, tool, "omni", "s1"));
         // 未签发工具仍被拒（fail-closed）

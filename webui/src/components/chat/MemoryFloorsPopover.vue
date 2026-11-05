@@ -4,8 +4,8 @@
       type="button"
       class="btn btn--icon btn--ghost mfloors__chip"
       :class="{ 'is-active': open }"
-      :title="loadedOnce ? `记忆楼层：${enabledCount}/${total} 层开启` : '记忆楼层：读取中'"
-      :aria-label="loadedOnce ? `记忆楼层：${enabledCount}/${total} 层开启` : '记忆楼层：读取中'"
+      :title="loadedOnce ? t('settings.memoryFloors.triggerTitle', { count: enabledCount, total }) : t('settings.memoryFloors.triggerLoading')"
+      :aria-label="loadedOnce ? t('settings.memoryFloors.triggerTitle', { count: enabledCount, total }) : t('settings.memoryFloors.triggerLoading')"
       aria-haspopup="dialog"
       :aria-expanded="open ? 'true' : 'false'"
       data-testid="memory-floors-trigger"
@@ -19,29 +19,29 @@
       v-if="open"
       class="mfloors__popover"
       role="dialog"
-      aria-label="记忆楼层"
+      :aria-label="t('settings.memoryFloors.title')"
       data-testid="memory-floors-panel"
       @keydown.esc.stop="close"
     >
       <header class="mfloors__head">
         <div>
-          <strong>记忆楼层</strong>
-          <small>7 层记忆 + 经验，共 8 层</small>
+          <strong>{{ t('settings.memoryFloors.title') }}</strong>
+          <small>{{ t('settings.memoryFloors.subtitle') }}</small>
         </div>
         <button
           type="button"
           class="mfloors__close"
-          aria-label="关闭"
+          :aria-label="t('settings.memoryFloors.close')"
           @click="close"
         >
           <Icon name="x" :size="14" />
         </button>
       </header>
 
-      <p v-if="loading" class="mfloors__state">加载中…</p>
+      <p v-if="loading" class="mfloors__state">{{ t('settings.memoryFloors.loading') }}</p>
       <p v-else-if="error" class="mfloors__state mfloors__state--error" role="alert">
         {{ error }}
-        <button type="button" class="btn" @click="void load()">重试</button>
+        <button type="button" class="btn" @click="void load()">{{ t('settings.memoryFloors.retry') }}</button>
       </p>
 
       <!-- 楼层从下往上叠：第 1 层在最底，经验层在最顶。
@@ -52,21 +52,30 @@
           :key="f.id"
           type="button"
           class="mfloor"
-          :class="{ 'is-on': f.enabled }"
+          :class="{ 'is-on': f.enabled, 'is-locked': f.locked }"
           :style="{ '--floor-index': String(f.floor) }"
           role="switch"
           :aria-checked="f.enabled ? 'true' : 'false'"
-          :aria-label="`${f.name}：${f.enabled ? '已开启' : '已关闭'}`"
-          :title="f.description"
-          :disabled="saving"
+          :aria-label="f.locked
+            ? t('settings.memoryFloors.lockedAria', { name: floorName(f) })
+            : t('settings.memoryFloors.floorStateAria', {
+              name: floorName(f),
+              state: f.enabled ? t('settings.memoryFloors.enabled') : t('settings.memoryFloors.disabled'),
+            })"
+          :title="f.locked ? t('settings.memoryFloors.lockedFallback') : floorDescription(f)"
+          :disabled="saving || f.locked"
           :data-testid="`memory-floor-${f.id}`"
           :data-enabled="f.enabled ? 'true' : 'false'"
+          :data-locked="f.locked ? 'true' : 'false'"
           @click="void toggle(f)"
         >
           <span class="mfloor__no" aria-hidden="true">{{ f.floor }}</span>
           <span class="mfloor__body">
-            <span class="mfloor__name">{{ f.name }}</span>
-            <span class="mfloor__desc">{{ f.description }}</span>
+            <span class="mfloor__name">
+              {{ floorName(f) }}
+              <span v-if="f.locked" class="mfloor__lock">{{ t('settings.memoryFloors.lockedBadge') }}</span>
+            </span>
+            <span class="mfloor__desc">{{ floorDescription(f) }}</span>
           </span>
           <span class="mfloor__dot" aria-hidden="true" />
         </button>
@@ -74,15 +83,15 @@
 
       <footer class="mfloors__foot">
         <button type="button" class="mfloors__all" :disabled="saving || loading" @click="void setAll(true)">
-          全开
+          {{ t('settings.memoryFloors.openAll') }}
         </button>
         <button type="button" class="mfloors__all" :disabled="saving || loading" @click="void setAll(false)">
-          全关
+          {{ t('settings.memoryFloors.closeAll') }}
         </button>
         <span class="mfloors__status" role="status" data-testid="memory-floors-status">{{ status }}</span>
       </footer>
       <p class="mfloors__hint">
-        关掉的层连检索都不会发起，也不会写进 prompt；下一次发送即刻生效。
+        {{ t('settings.memoryFloors.hint') }}
       </p>
     </section>
   </div>
@@ -90,6 +99,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
 import { useRpcStore } from '@/stores/rpc'
 
@@ -100,6 +110,8 @@ interface Floor {
   description: string
   backend: string
   enabled: boolean
+  /** 必需层：后端锁定，前端必须禁用开关（不是显示为关闭却仍生效）。 */
+  locked?: boolean
 }
 
 interface FloorsPayload {
@@ -110,6 +122,16 @@ interface FloorsPayload {
 }
 
 const rpc = useRpcStore()
+const { t } = useI18n()
+
+/// 楼层名/说明走 locale（后端 `floor_meta` 的中文只作为 API 元数据，不再直接上屏）。
+function floorName(f: Floor): string {
+  return t(`settings.memoryFloors.floorNames.${f.id}`)
+}
+
+function floorDescription(f: Floor): string {
+  return t(`settings.memoryFloors.floorDescriptions.${f.id}`)
+}
 
 const open = ref(false)
 const loading = ref(false)
@@ -181,12 +203,12 @@ async function load(): Promise<void> {
   error.value = ''
   try {
     if (rpc.methods.length > 0 && !rpc.supportsMethod('memory.layers.switches.get')) {
-      error.value = '当前内核不支持记忆楼层开关（memory.layers.switches.get）'
+      error.value = t('settings.memoryFloors.unsupported')
       return
     }
     const res = await rpc.call<FloorsPayload>('memory.layers.switches.get')
     if (res?.ok === false || !res?.layers) {
-      error.value = res?.error || '读取记忆楼层失败'
+      error.value = res?.error || t('settings.memoryFloors.loadFailed')
       return
     }
     floors.value = res.layers
@@ -204,14 +226,26 @@ async function load(): Promise<void> {
 /// 为什么必须回滚：写配置可能失败（文件锁/只读），不回滚就是"界面说关了、实际还开着"，
 /// 而记忆是否注入几乎无法从界面上验证 —— 这种假状态最难排查。
 async function toggle(f: Floor): Promise<void> {
+  // 必需层由后端锁定：按钮已禁用，这里再守一道，防止键盘/程序化触发绕过 disabled。
+  if (f.locked) {
+    status.value = t('settings.memoryFloors.lockedFallback')
+    return
+  }
   const next = !f.enabled
   f.enabled = next
   await persist({ [f.id]: next }, () => { f.enabled = !next })
 }
 
 async function setAll(value: boolean): Promise<void> {
-  const snapshot = floors.value.map(f => ({ id: f.id, enabled: f.enabled }))
-  floors.value = floors.value.map(f => ({ ...f, enabled: value }))
+  // 锁定层不参与"全开/全关"：全关时它们保持开启，并把理由显示出来——不能静默忽略。
+  const targets = floors.value.filter(f => !f.locked)
+  if (!targets.length) {
+    status.value = t('settings.memoryFloors.noSwitchable')
+    return
+  }
+  const snapshot = targets.map(f => ({ id: f.id, enabled: f.enabled }))
+  targets.forEach((f) => { f.enabled = value })
+  const lockedNote = value ? '' : (floors.value.some(f => f.locked) ? t('settings.memoryFloors.lockedKept') : '')
   await persist(
     Object.fromEntries(snapshot.map(s => [s.id, value])),
     () => {
@@ -220,10 +254,15 @@ async function setAll(value: boolean): Promise<void> {
         if (hit) hit.enabled = s.enabled
       }
     },
+    lockedNote,
   )
 }
 
-async function persist(patch: Record<string, boolean>, rollback: () => void): Promise<void> {
+async function persist(
+  patch: Record<string, boolean>,
+  rollback: () => void,
+  suffix = '',
+): Promise<void> {
   saving.value = true
   status.value = ''
   try {
@@ -233,11 +272,13 @@ async function persist(patch: Record<string, boolean>, rollback: () => void): Pr
     )
     if (res?.ok === false) {
       rollback()
-      status.value = res.error || '保存失败'
+      status.value = res.error || t('settings.memoryFloors.saveFailed')
       return
     }
     if (res?.layers) floors.value = res.layers
-    status.value = '已保存'
+    status.value = suffix
+      ? t('settings.memoryFloors.savedWith', { note: suffix })
+      : t('settings.memoryFloors.saved')
   } catch (e) {
     rollback()
     status.value = e instanceof Error ? e.message : String(e)
@@ -384,6 +425,25 @@ async function persist(patch: Record<string, boolean>, rollback: () => void): Pr
 
 .mfloor:disabled {
   cursor: default;
+}
+
+/* 必需层：视觉上明确"锁定"，不是普通关闭态。 */
+.mfloor.is-locked {
+  opacity: 1;
+  cursor: default;
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--border));
+}
+
+.mfloor__lock {
+  margin-inline-start: 4px;
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--text);
+  font-size: var(--fs-2xs);
+  font-weight: 500;
+  vertical-align: 1px;
 }
 
 .mfloor__no {

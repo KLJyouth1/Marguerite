@@ -39,11 +39,11 @@ const EN_STOPWORDS: &[&str] = &[
     "by", "with", "without", "from", "into", "over", "under", "not", "no", "nor", "so", "than",
     "then", "there", "here", "they", "them", "their", "we", "you", "your", "he", "she", "his",
     "her", "i", "me", "my", "our", "us", "one", "two", "every", "each", "all", "any", "some",
-    "such", "only", "just", "very", "more", "most", "other", "when", "where", "why", "how",
-    "what", "which", "who", "whom", "whose", "do", "does", "did", "doing", "have", "has", "had",
-    "having", "would", "could", "should", "may", "might", "must", "shall", "can", "will", "need",
-    "before", "after", "during", "while", "since", "until", "because", "though", "although",
-    "once", "twice", "again", "never", "always", "often", "seldom", "few", "many", "much", "lot",
+    "such", "only", "just", "very", "more", "most", "other", "when", "where", "why", "how", "what",
+    "which", "who", "whom", "whose", "do", "does", "did", "doing", "have", "has", "had", "having",
+    "would", "could", "should", "may", "might", "must", "shall", "can", "will", "need", "before",
+    "after", "during", "while", "since", "until", "because", "though", "although", "once", "twice",
+    "again", "never", "always", "often", "seldom", "few", "many", "much", "lot",
 ];
 
 /// 中日韩功能字（单字粒度；双字组合一律视为实词，因为「状态」「卡片」正是检索目标）。
@@ -102,7 +102,10 @@ pub fn latin_bigrams(text: &str) -> Vec<String> {
         .filter(|w| !w.is_empty())
         .map(|w| w.to_lowercase())
         .collect();
-    words.windows(2).map(|w| format!("{} {}", w[0], w[1])).collect()
+    words
+        .windows(2)
+        .map(|w| format!("{} {}", w[0], w[1]))
+        .collect()
 }
 
 /// 实词集合（去重、去停用词、去纯数字、去单拉丁字母）。
@@ -135,7 +138,10 @@ pub fn content_words(text: &str) -> Vec<String> {
 /// 共享实词数（路 A 的相关性度量：朴素、可解释，实测打赢了单通道余弦）。
 pub fn shared_content_words(query_words: &[String], doc_words: &[String]) -> usize {
     let doc: HashSet<&str> = doc_words.iter().map(|s| s.as_str()).collect();
-    query_words.iter().filter(|q| doc.contains(q.as_str())).count()
+    query_words
+        .iter()
+        .filter(|q| doc.contains(q.as_str()))
+        .count()
 }
 
 #[cfg(test)]
@@ -144,7 +150,10 @@ mod tests {
 
     #[test]
     fn latin_words_are_lowercased_and_split_on_punctuation() {
-        assert_eq!(tokens("X-Forwarded-For line"), ["x", "forwarded", "for", "line"]);
+        assert_eq!(
+            tokens("X-Forwarded-For line"),
+            ["x", "forwarded", "for", "line"]
+        );
     }
 
     #[test]
@@ -169,7 +178,10 @@ mod tests {
     fn mixed_text_does_not_pair_a_word_with_a_han_char() {
         // 旧实现：[REST, 路, 径] → windows 产出 "REST 路" 这种永不复现的桶
         assert!(latin_bigrams("REST 路径").is_empty());
-        assert_eq!(latin_bigrams("call the API"), ["call the", "the api"].to_vec());
+        assert_eq!(
+            latin_bigrams("call the API"),
+            ["call the", "the api"].to_vec()
+        );
     }
 
     /// `Vec<String>` 的 `contains` 要的是 `&String`，写 `"route"` 编译不过；

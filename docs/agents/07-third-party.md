@@ -70,3 +70,17 @@ python third_party/validate_integration.py   # 0 = 无不变式违例；1 = 有�
 - **P1**：扩展 `PluginManifest`（dependencies / 能力级 model）；自演化闭环（`harness/distill.rs` + `automation/cron.rs`）；fleet 模型路由（`multi_strategy.rs`）；P2P 团队（`agent/team.rs`）。
 - **P2**：memory + distill 自动蒸馏；`tool_cycle` + `stream_loop` 的 DAG 并发 + 断点续跑；`events` + `bus` + tui/workbench 结构化 model↔UI 协议。
 
+### 7.5 FFmpeg 与 jschardet 的许可边界
+
+**FFmpeg（页面声明为 GPL-2.0-or-later）**
+- 外部进程调用不免除 GPL 分发义务；是否独立进程与是否分发二进制是两个问题。
+- `core/src/tools/media.rs` 只组装参数并调用外部 `ffmpeg` / `ffprobe`，不得把上游源码复制或静态链接进 core。
+- 安装包若携带 `resources/bin/ffmpeg*`，必须同时记录实际二进制的版本、buildconf、许可证文本与对应源码获取方式。
+- 缺少上述证据时不得宣称合规完成；打包门禁应失败，而不是以“用户也可能自己装了 FFmpeg”放行。
+
+**jschardet（LGPL-2.1-or-later）**
+- 只借“解码策略独立于业务解析”的设计，不移植其检测算法或源码。
+- Windows 控制台输出坚持 `core/src/security/exec.rs` 的严格 UTF-8 → OS OEM 代码页 → lossy 兜底顺序。
+- OEM 解码必须使用 `GetOEMCP` + `MultiByteToWideChar`；其他读取点复用这一策略，不另造通用编码猜测器。
+- 无法确定的编码必须显式保留降级结果，不能把猜测成功的字符集当成确定事实。
+

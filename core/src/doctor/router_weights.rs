@@ -77,8 +77,7 @@ pub(crate) fn scan_manifest(bundle: &Path) -> ManifestScan {
         }
         // 与 py 侧同口径拒绝绝对路径与 `..`（清单本身不可信时不给它逃逸的机会）。
         if Path::new(rel).is_absolute() || rel.split(['/', '\\']).any(|c| c == "..") {
-            scan.problems
-                .push(format!("{rel}: invalid manifest path"));
+            scan.problems.push(format!("{rel}: invalid manifest path"));
             continue;
         }
 
@@ -128,7 +127,12 @@ pub(crate) fn inspect(bundle: Option<&Path>) -> DoctorItem {
     const LABEL: &str = "路由权重完整性";
 
     let Some(bundle) = bundle else {
-        return degraded_item(ID, LABEL, "未定位到 pyengine 源码树".to_string(), PYENGINE_FIX_HINT.to_string());
+        return degraded_item(
+            ID,
+            LABEL,
+            "未定位到 pyengine 源码树".to_string(),
+            PYENGINE_FIX_HINT.to_string(),
+        );
     };
 
     if !bundle.is_dir() {
@@ -198,10 +202,8 @@ mod tests {
     use crate::doctor::Status;
 
     fn temp_dir(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "mgt_router_weights_{tag}_{}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("mgt_router_weights_{tag}_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("建临时目录");
         dir
@@ -249,7 +251,8 @@ mod tests {
     #[test]
     fn pointer_wins_over_size_mismatch() {
         let bundle = temp_dir("pointer_first");
-        let pointer = b"version https://git-lfs.github.com/spec/v1\noid sha256:abc\nsize 39684725\n";
+        let pointer =
+            b"version https://git-lfs.github.com/spec/v1\noid sha256:abc\nsize 39684725\n";
         write_bundle(&bundle, &[("lgbm_main.bin", pointer)]);
 
         let scan = scan_manifest(&bundle);
@@ -268,9 +271,17 @@ mod tests {
         let item = inspect(Some(&bundle));
         assert_eq!(item.id, "router_weights");
         assert_eq!(item.status, Status::Degraded, "detail: {}", item.detail);
-        assert!(item.detail.contains("Git LFS 指针"), "detail: {}", item.detail);
+        assert!(
+            item.detail.contains("Git LFS 指针"),
+            "detail: {}",
+            item.detail
+        );
         assert!(!item.fix_hint.is_empty(), "降级必须给修复动作");
-        assert!(item.fix_hint.contains("git lfs pull"), "hint: {}", item.fix_hint);
+        assert!(
+            item.fix_hint.contains("git lfs pull"),
+            "hint: {}",
+            item.fix_hint
+        );
         let _ = std::fs::remove_dir_all(&bundle);
     }
 
@@ -310,7 +321,11 @@ mod tests {
 
         let item = inspect(Some(&bundle));
         assert_eq!(item.status, Status::Degraded);
-        assert!(item.detail.contains("与清单不符"), "detail: {}", item.detail);
+        assert!(
+            item.detail.contains("与清单不符"),
+            "detail: {}",
+            item.detail
+        );
         let _ = std::fs::remove_dir_all(&bundle);
     }
 
@@ -322,11 +337,19 @@ mod tests {
 
         let by_dir = inspect(Some(&ghost));
         assert_eq!(by_dir.status, Status::Degraded);
-        assert!(by_dir.detail.contains("不存在"), "detail: {}", by_dir.detail);
+        assert!(
+            by_dir.detail.contains("不存在"),
+            "detail: {}",
+            by_dir.detail
+        );
 
         let by_none = inspect(None);
         assert_eq!(by_none.status, Status::Degraded);
-        assert!(by_none.detail.contains("pyengine"), "detail: {}", by_none.detail);
+        assert!(
+            by_none.detail.contains("pyengine"),
+            "detail: {}",
+            by_none.detail
+        );
         assert!(!by_none.fix_hint.is_empty());
     }
 
@@ -372,7 +395,10 @@ mod tests {
 
         let scan = scan_manifest(&bundle);
         assert_eq!(scan.problems.len(), 2, "{:?}", scan.problems);
-        assert!(scan.problems.iter().all(|p| p.contains("invalid manifest path")));
+        assert!(scan
+            .problems
+            .iter()
+            .all(|p| p.contains("invalid manifest path")));
         assert!(scan.checked == 0);
         let _ = std::fs::remove_dir_all(&bundle);
     }
@@ -398,7 +424,11 @@ mod tests {
                 "detail: {}",
                 item.detail
             );
-            assert!(item.detail.contains(&scan.pointers[0]), "detail: {}", item.detail);
+            assert!(
+                item.detail.contains(&scan.pointers[0]),
+                "detail: {}",
+                item.detail
+            );
         } else if scan.problems.is_empty() && bundle.is_dir() {
             assert_eq!(item.status, Status::Ok, "detail: {}", item.detail);
         }

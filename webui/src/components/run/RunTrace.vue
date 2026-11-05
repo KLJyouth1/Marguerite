@@ -1272,7 +1272,7 @@ function fmtTok(n?: number | null): string {
 
 <style scoped>
 .msg-ai-text {
-  font-size: 0.875rem;
+  font-size: var(--fs-sm);
   line-height: 1.6;
   color: var(--text);
   word-break: break-word;
@@ -1288,7 +1288,7 @@ function fmtTok(n?: number | null): string {
   padding: 0.0625rem 0.25rem;
   border-radius: var(--radius-sm);
   font-family: var(--font-mono);
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
   color: var(--text-muted);
 }
 .msg-ai-text :deep(pre) {
@@ -1445,7 +1445,7 @@ function fmtTok(n?: number | null): string {
   border: 0;
   background: transparent;
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
   color: var(--text-muted);
   cursor: pointer;
   text-align: left;
@@ -1523,7 +1523,7 @@ function fmtTok(n?: number | null): string {
 }
 
 .tool-row__label {
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
   font-weight: 500;
   color: var(--text);
   line-height: 1.4;
@@ -1531,7 +1531,7 @@ function fmtTok(n?: number | null): string {
 }
 
 .tool-row__label--member {
-  font-size: 0.765625rem;
+  font-size: var(--fs-xs);
   color: var(--text-muted);
   max-width: 14rem;
   overflow: hidden;
@@ -1545,7 +1545,7 @@ function fmtTok(n?: number | null): string {
   border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--border));
   border-radius: var(--radius-sm);
   color: var(--accent);
-  font-size: 0.625rem;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   letter-spacing: 0.06em;
   line-height: 1.2;
@@ -1558,7 +1558,7 @@ function fmtTok(n?: number | null): string {
   background: transparent;
   border: 0;
   color: color-mix(in srgb, var(--text) 52%, transparent);
-  font-size: 0.6875rem;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   letter-spacing: 0.03em;
   padding: 0;
@@ -1574,7 +1574,7 @@ function fmtTok(n?: number | null): string {
   min-width: 0;
   flex: 1;
   color: var(--text-dim);
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
   line-height: 1.4;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1591,7 +1591,7 @@ function fmtTok(n?: number | null): string {
 }
 
 .tool-row__status {
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
   color: var(--text-dim);
   white-space: nowrap;
 }
@@ -1599,7 +1599,7 @@ function fmtTok(n?: number | null): string {
 .tool-row__elapsed {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 0.6875rem;
+  font-size: var(--fs-2xs);
   line-height: 1.3;
   padding: 0.0625rem 0.375rem;
   border-radius: var(--radius-full);
@@ -1623,7 +1623,7 @@ function fmtTok(n?: number | null): string {
 
 .step-count {
   flex-shrink: 0;
-  font-size: 0.6875rem;
+  font-size: var(--fs-2xs);
   line-height: 1.3;
   padding: 0.0625rem 0.375rem;
   border-radius: var(--radius-full);
@@ -1668,7 +1668,7 @@ function fmtTok(n?: number | null): string {
 .run-trace__summary .control-stat__value {
   align-items: center;
   display: flex;
-  font-size: 0.9375rem;
+  font-size: var(--fs-md);
   gap: 0.375rem;
 }
 
@@ -1707,7 +1707,7 @@ function fmtTok(n?: number | null): string {
   display: inline-block;
   height: 1em;
   width: 70%;
-  animation: run-trace-shimmer 1.4s ease-in-out infinite;
+  animation: run-trace-shimmer var(--dur-ambient-1400) ease-in-out infinite;
 }
 
 @keyframes run-trace-shimmer {
@@ -1794,7 +1794,7 @@ function fmtTok(n?: number | null): string {
 
 .tool-timeline--activity .tool-row__label {
   color: var(--text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
 }
 
 .tool-timeline--activity .tool-row__arg,
@@ -1918,7 +1918,7 @@ function fmtTok(n?: number | null): string {
 .tool-timeline--activity .msg-ai-text {
   margin: 0.125rem 0 0.25rem 1.625rem;
   color: var(--text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
   line-height: 1.55;
 }
 
@@ -2056,7 +2056,7 @@ function fmtTok(n?: number | null): string {
 }
 
 .tool-row-section__label {
-  font-size: 0.6875rem;
+  font-size: var(--fs-2xs);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--text-dim);
@@ -2069,7 +2069,7 @@ function fmtTok(n?: number | null): string {
 
 .tool-row-section__pre {
   font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: var(--fs-2xs);
   color: var(--text);
   white-space: pre-wrap;
   word-break: break-word;
@@ -2087,14 +2087,14 @@ function fmtTok(n?: number | null): string {
 .tool-row-section__compact-meta {
   color: var(--text-dim);
   font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: var(--fs-2xs);
   line-height: 1.35;
 }
 
 .tool-row-section__compact-snippet {
   color: var(--text-muted);
   font-family: var(--font-mono);
-  font-size: 0.71875rem;
+  font-size: var(--fs-2xs);
   line-height: 1.45;
   min-width: 0;
   overflow: hidden;
@@ -2110,7 +2110,7 @@ function fmtTok(n?: number | null): string {
   background: transparent;
   color: var(--accent);
   font: inherit;
-  font-size: 0.6875rem;
+  font-size: var(--fs-2xs);
   cursor: pointer;
 }
 

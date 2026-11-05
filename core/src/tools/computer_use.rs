@@ -1530,7 +1530,7 @@ mod patch_grounding_tests {
     fn assert_crop_matches_source(cropped: &[u8], src: &[u8], w: u32, bpp: usize, p: &Patch) {
         let (cw, ch, buf) = decode_png(cropped);
         assert_eq!((cw, ch), (p.width(), p.height()), "裁剪尺寸必须等于 patch 尺寸");
-        assert_eq!(buf.len(), (cw * ch as u32 * bpp as u32) as usize, "字节数必须等于尺寸×bpp");
+        assert_eq!(buf.len(), (cw * ch * bpp as u32) as usize, "字节数必须等于尺寸×bpp");
         for y in 0..ch {
             for x in 0..cw {
                 let src_x = p.x0 + x;
@@ -2380,7 +2380,7 @@ fn register_desktop_app_tools(registry: &mut ToolRegistry) -> Result<()> {
          toggle / select / expand / collapse / scroll / focus / wait（state=exists|enabled|focused|value_non_empty, timeout_ms）/ window_activate（title 或 hwnd）。\
          回执含 ok / before / after / verified / effect（value_changed|node_removed|state_changed|no_observable_change）。\
          wps_ppt 支持 generate_presentation，例如：\
-         {\"kind\":\"generate_presentation\",\"params\":{\"outline\":{\"slides\":[{\"title\":\"周一\",\"bullets\":[\"晨会\",\"需求评审\"]}]},\"output_path\":\"C:/Users/Administrator/Desktop/weekly-plan.pptx\"}}。\
+         {\"kind\":\"generate_presentation\",\"params\":{\"outline\":{\"slides\":[{\"title\":\"周一\",\"bullets\":[\"晨会\",\"需求评审\"]}]},\"output_path\":\"./artifacts/weekly-plan.pptx\"}}。\
          可选 approved（敏感动作需 \"true\"）、session_key（审计会话键）。",
         json!({
             "type": "object",

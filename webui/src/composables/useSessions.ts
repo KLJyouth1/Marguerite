@@ -68,6 +68,11 @@ export interface SessionItem {
   runLabel: string
   messageCount: number | null
   updatedAt: number
+  /**
+   * 真实闲置时长（秒），由 `sessions.list` 按**最后一条消息**时间算好。
+   * null/undefined = 旧网关未下发；UI 才回退 `updatedAt`。运行中会话恒 0。
+   */
+  idleSeconds?: number | null
   interactive: boolean
   /** Client-only draft that has not been materialized by its first send yet. */
   provisional?: boolean
@@ -376,6 +381,8 @@ export function normalizeSessionItem(item: unknown): SessionItem | null {
   const reasoningEffortRaw = textValue(raw.reasoningEffort) || textValue(raw.reasoning_effort)
   const reasoningEffort = reasoningEffortRaw ? reasoningEffortRaw : null
   const contextWindow = numberValue(raw.contextWindow) ?? numberValue(raw.context_window)
+  // 闲置时长只认服务端显式下发；缺省 null（旧网关）→ UI 回退 updatedAt。
+  const idleSeconds = numberValue(raw.idleSeconds) ?? numberValue(raw.idle_seconds)
   // P2-9 多根：后端 projectPaths 优先（去重保序）；缺省回退单值 workspace
   const projectPaths = Array.from(new Set(
     (Array.isArray(raw.projectPaths) ? raw.projectPaths : [])
@@ -406,6 +413,7 @@ export function normalizeSessionItem(item: unknown): SessionItem | null {
     runLabel: runStatusLabelText(runStatus, raw),
     messageCount,
     updatedAt,
+    idleSeconds,
     interactive: raw.interactive === true,
     forkedFromParent: raw.forkedFromParent === true || raw.forked_from_parent === true,
     parentSessionKey: String(raw.parentSessionKey || raw.parent_session_key || ''),
@@ -506,6 +514,8 @@ export interface SidebarSectionRow {
   runLabel: string
   taskAttention: SessionTaskAttention
   updatedAt: number
+  /** 真实闲置秒数（服务端算）；undefined/null = 回退 updatedAt 显示。 */
+  idleSeconds?: number | null
   hasContractGaps: boolean
   workspace?: string
   workspaceId?: string
@@ -605,6 +615,7 @@ export function arrangeSidebarSections(
     runLabel: item.runLabel,
     taskAttention: ['queued', 'running'].includes(item.runStatus) ? 'running' : 'none',
     updatedAt: item.updatedAt || 0,
+    idleSeconds: item.idleSeconds,
     hasContractGaps: item.contractGaps.length > 0,
     workspace: item.workspace,
     workspaceId: item.workspaceId,

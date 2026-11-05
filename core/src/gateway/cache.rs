@@ -166,10 +166,7 @@ pub fn cache_status() -> Value {
 ///
 /// 字段名与量纲对齐前端 `useMemoryLearningSettings.ts` 的 `SelfLearningStatus`。
 pub fn router_selflearning_status(ctx: &GatewayContext) -> Value {
-    selflearning_status_for(
-        &ctx.config,
-        crate::gateway::server::py_client().is_some(),
-    )
+    selflearning_status_for(&ctx.config, crate::gateway::server::py_client().is_some())
 }
 
 /// `router.selflearning.status` 的纯函数核心：只依赖配置与「侧车是否可达」这一个事实，
@@ -292,7 +289,10 @@ mod tests {
         let drift_by_scope = v["stable_prefix_drift_by_scope"]
             .as_object()
             .expect("stable_prefix_drift_by_scope 必须是 scope → 计数 的对象");
-        let summed: u64 = drift_by_scope.values().map(|n| n.as_u64().unwrap_or(0)).sum();
+        let summed: u64 = drift_by_scope
+            .values()
+            .map(|n| n.as_u64().unwrap_or(0))
+            .sum();
         assert_eq!(
             v["stable_prefix_drift"].as_u64().unwrap(),
             summed,
@@ -405,12 +405,14 @@ mod tests {
             (v["server_cache_hit_rate"].as_f64().unwrap() - coverage).abs() < 1e-6,
             "server_cache_hit_rate 必须是 coverage 的别名"
         );
+        assert!((v["server_cache_coverage_pct"].as_f64().unwrap() - coverage).abs() < 1e-6);
         assert!(
-            (v["server_cache_coverage_pct"].as_f64().unwrap() - coverage).abs() < 1e-6
-        );
-        assert!(
-            (v["server_cache_write_adjusted_hit_rate_pct"].as_f64().unwrap() - write_adjusted)
-                .abs() < 1e-6
+            (v["server_cache_write_adjusted_hit_rate_pct"]
+                .as_f64()
+                .unwrap()
+                - write_adjusted)
+                .abs()
+                < 1e-6
         );
         assert_eq!(
             v["server_total_input_tokens"].as_u64().unwrap(),
@@ -434,7 +436,7 @@ mod tests {
     /// 所需的字段与**正确类型**（`samples`/`gate` 是对象或 null，绝不是数字）。
     ///
     /// 旧实现返回 `samples: 0`，前端读 `status.samples?.total` 恒为 undefined；
-    /// `dream.cadence_ms` 也不是前端读的 `autoSchedule`。
+    /// `dream.autoSchedule` 才是前端读的字段（`cadence_ms` 已删除：全仓零读取）。
     #[test]
     fn selflearning_status_satisfies_frontend_contract() {
         let config = crate::persistence::config::Config::default();
@@ -456,7 +458,10 @@ mod tests {
         }
 
         assert!(v["enabled"].is_boolean(), "enabled 必须是布尔");
-        assert!(v["captureEnabled"].is_boolean(), "captureEnabled 必须是布尔");
+        assert!(
+            v["captureEnabled"].is_boolean(),
+            "captureEnabled 必须是布尔"
+        );
         assert!(
             v["trainingReachable"].is_boolean(),
             "trainingReachable 必须是布尔"
@@ -492,10 +497,15 @@ mod tests {
             "无侧车时必须 trainingReachable=false（旧实现硬编码 true，是不实声明）"
         );
         assert_eq!(offline["captureEnabled"], false, "无侧车时不可能捕获样本");
-        assert!(offline["samples"].is_null(), "无侧车时 samples 必须是 null 而非 0");
+        assert!(
+            offline["samples"].is_null(),
+            "无侧车时 samples 必须是 null 而非 0"
+        );
         assert!(offline["gate"].is_null(), "无侧车时 gate 必须是 null");
         assert!(
-            offline["error"].as_str().is_some_and(|s| s.contains("sidecar")),
+            offline["error"]
+                .as_str()
+                .is_some_and(|s| s.contains("sidecar")),
             "无侧车时应给出可诊断的 error 说明"
         );
 
@@ -509,7 +519,10 @@ mod tests {
     #[test]
     fn cache_status_exposes_prefetch_and_tool_path_real_counters() {
         let v = cache_status();
-        assert!(v["prefetch"].get("warmups").is_some(), "缺 prefetch.warmups");
+        assert!(
+            v["prefetch"].get("warmups").is_some(),
+            "缺 prefetch.warmups"
+        );
         assert!(
             v["prefetch"].get("dedup_skips").is_some(),
             "缺 prefetch.dedup_skips"

@@ -139,3 +139,45 @@ export function sessionRelativeTime(
   // bucketed "Nd ago", which drifts the older it gets).
   return date.toLocaleDateString(String(i18n.global.locale.value))
 }
+
+/**
+ * 会话列表的「什么时候」标签 —— 单一规则，不再按标题长短切换三套格式：
+ *   · 今天（本地自然日）→ `HH:MM`，同一屏里所有今天的行读同一个刻度；
+ *   · 7 天内（含昨天）→ 相对时长（`sessions.relTime.*`，随界面语言）；
+ *   · 更早 → 本地短日期（年月日，随界面语言）。
+ *
+ * 之前同一屏混着 `20:13` / `20 分钟前` / `2026/10/27` 三种写法（短标题走
+ * distinct meta、长标题走闲置时长、跨天走日期），用户无法横向比较新旧；
+ * 规则收敛到这一处后，任何会话行（含极短/重名）都走同一刻度。
+ */
+export function sessionListTime(
+  ts: string | number | null | undefined,
+  now: number = Date.now(),
+): string {
+  const date = messageDate(ts)
+  if (!date) return ''
+  const nowDate = new Date(now)
+  const diffMs = Math.max(0, now - date.getTime())
+  const t = i18n.global.t
+  // 今天：真实时刻。未来时间（时钟偏差）也落 HH:MM，不显示负数。
+  if (
+    date.getFullYear() === nowDate.getFullYear()
+    && date.getMonth() === nowDate.getMonth()
+    && date.getDate() === nowDate.getDate()
+  ) {
+    const hh = String(date.getHours()).padStart(2, '0')
+    const mm = String(date.getMinutes()).padStart(2, '0')
+    return `${hh}:${mm}`
+  }
+  const diffSec = Math.floor(diffMs / 1000)
+  // 7 天内：相对时长，按天粒度封顶（不出现「0 天前」）。
+  if (diffSec < 7 * 86400) {
+    if (diffSec < 60) return t('sessions.relTime.seconds', { n: Math.max(1, diffSec) })
+    const diffMin = Math.floor(diffSec / 60)
+    if (diffMin < 60) return t('sessions.relTime.minutes', { n: diffMin })
+    const diffHour = Math.floor(diffMin / 60)
+    if (diffHour < 24) return t('sessions.relTime.hours', { n: diffHour })
+    return t('sessions.relTime.days', { n: Math.max(1, Math.floor(diffHour / 24)) })
+  }
+  return date.toLocaleDateString(String(i18n.global.locale.value))
+}

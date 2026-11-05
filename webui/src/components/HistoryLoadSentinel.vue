@@ -203,7 +203,7 @@ onBeforeUnmount(disconnect)
 }
 
 .history-load-sentinel__spinner {
-  animation: history-load-spin 0.8s linear infinite;
+  animation: history-load-spin var(--dur-ambient-800) linear infinite;
   border: 2px solid var(--border-strong);
   border-radius: 50%;
   border-top-color: var(--text-muted);
@@ -249,7 +249,7 @@ onBeforeUnmount(disconnect)
 
 @media (prefers-reduced-motion: reduce) {
   .history-load-sentinel__spinner {
-    animation-duration: 1.6s; /* motion-allow: gentler loading cadence */
+    animation-duration: var(--dur-ambient-1600); /* motion-allow: gentler loading cadence */
   }
 
   .history-load-feedback-enter-active,

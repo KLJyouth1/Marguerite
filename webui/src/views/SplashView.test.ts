@@ -30,6 +30,7 @@ vi.mock('@/composables/useRequest', () => ({
   useRequest: () => ({ data: { value: null } }),
 }))
 
+import i18n from '@/i18n'
 import SplashView from '@/views/SplashView.vue'
 
 const mounted: App[] = []
@@ -38,6 +39,7 @@ function mountSplash(): HTMLElement {
   const el = document.createElement('div')
   document.body.appendChild(el)
   const app = createApp(SplashView)
+  app.use(i18n)
   app.mount(el)
   mounted.push(app)
   return el
@@ -105,17 +107,17 @@ describe('SplashView — 背景视频', () => {
   it('视频全源失败时缩短自动进入等待（不让人盯着极光干等）', async () => {
     const el = mountSplash()
     await fire(el.querySelector('video'), 'error')
-    // 缩短到 2s 触发 enter()，enter 内部还有 600ms 淡出 → 需要 >2600ms
+    // 缩短到 1.5s 触发 enter()，enter 内部还有 600ms 淡出 → 2.1s 完成
     vi.advanceTimersByTime(2_800)
     expect(replaceMock).toHaveBeenCalledWith('/chat')
   })
 
-  it('视频正常时不提前进入（默认 10s）', async () => {
+  it('首启总预算 ≤3s：2.0s 自动进入 + 0.6s 转场（不是旧的 10s）', async () => {
     const el = mountSplash()
     await fire(el.querySelector('video'), 'loadeddata')
-    vi.advanceTimersByTime(3_000)
+    vi.advanceTimersByTime(1_900)
     expect(replaceMock).not.toHaveBeenCalled()
-    vi.advanceTimersByTime(8_000) // 累计 11s > 10s
+    vi.advanceTimersByTime(800) // 累计 2.7s：enter 已触发且 600ms 转场完成
     expect(replaceMock).toHaveBeenCalledWith('/chat')
   })
 })

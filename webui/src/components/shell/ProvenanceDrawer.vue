@@ -240,7 +240,7 @@ import { useProvenance } from '@/composables/shell/useProvenance'
 const { t, te } = useI18n()
 
 // 与 <style> 里的 media query 同一判据；<900px 不渲染（移动端没有抽屉身位）。
-const narrow = useMediaQuery('(max-width: 899.98px)')
+const narrow = useMediaQuery('(max-width: 1100px)')
 const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
 
 const { state, model, error, deleting, loadProvenance, deleteFact } = useProvenance()
@@ -370,16 +370,15 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-/* 右侧非模态抽屉：宽 360px，贴 top/bottom/right。z-index 60 低于既有 modal
-   （1100+）但高于内容（App 的 5 / 95 分层之外的可视区），且不与左下角
-   Attention Shelf（z-index 55）抢位置。
+/* 右侧非模态抽屉：宽 360px，贴 top/bottom/right。层级走 --layer-drawer：
+   高于工作台与桌宠，低于弹窗；不与左下角 Attention Shelf（--layer-aux）抢位置。
    动效只用 transform + opacity，时长/缓动全部走 foundation.css 的 token。 */
 .prov-drawer {
   position: fixed;
   top: 0;
   right: 0;
   bottom: 0;
-  z-index: 60;
+  z-index: var(--layer-drawer);
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
@@ -683,7 +682,7 @@ onBeforeUnmount(() => {
 }
 
 /* <900px 不渲染；这里再兜一层，防止 SSR/首帧时 media query 未就绪。 */
-@media (max-width: 899.98px) {
+@media (max-width: 1100px) {
   .prov-drawer {
     display: none;
   }

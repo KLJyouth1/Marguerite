@@ -299,7 +299,7 @@ function toolBatchSummary(batchItems: ChatStreamTimelineItem[]): string {
   gap: 0.625rem;
   padding: 0.25rem 0.125rem;
   color: color-mix(in srgb, var(--text) 62%, transparent);
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
   line-height: 1.45;
 }
 
@@ -339,7 +339,7 @@ function toolBatchSummary(batchItems: ChatStreamTimelineItem[]): string {
   border-color: var(--accent);
   border-right-color: transparent;
   background: transparent;
-  animation: compactionActivitySpin 0.9s linear infinite;
+  animation: compactionActivitySpin var(--dur-ambient-900) linear infinite;
 }
 
 .assistant-activity-status__row--failed {
@@ -349,7 +349,7 @@ function toolBatchSummary(batchItems: ChatStreamTimelineItem[]): string {
 .assistant-activity-status__detail {
   margin-left: auto;
   color: color-mix(in srgb, var(--text) 48%, transparent);
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
 }
 
 @keyframes compactionActivitySpin {
@@ -389,7 +389,7 @@ function toolBatchSummary(batchItems: ChatStreamTimelineItem[]): string {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
 }
 
 .assistant-activity-tool-batch__chevron {

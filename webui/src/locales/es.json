@@ -276,18 +276,88 @@
   },
   "petOverlay": {
     "handleTitle": "Arrastra para mover · doble clic para acariciar · clic derecho para el menú",
-    "stageAria": "Mascota de escritorio Marguerite",
+    "stageAria": "Ventana de mascota de escritorio Marguerite",
     "menuTitle": "Menú de la mascota",
     "pet": "Acariciar",
     "feed": "Dar una golosina",
     "openSettings": "Abrir ajustes",
     "switchSkin": "Cambiar piel",
-    "hide": "Ocultar ventana"
+    "hide": "Ocultar ventana de mascota de escritorio"
+  },
+  "taskBall": {
+    "title": "Bola de tareas",
+    "idle": "No hay tareas en ejecución",
+    "running": "{count} tareas en ejecución",
+    "newTask": "Nueva tarea",
+    "openResult": "Resultados ({count})",
+    "aria": "Bola de tareas: {count} en ejecución",
+    "hide": "Ocultar la bola",
+    "notify": {
+      "done": "Tarea completada",
+      "failed": "Tarea fallida"
+    },
+    "form": {
+      "title": "Título",
+      "prompt": "Petición en una línea",
+      "submit": "Crear tarea",
+      "failed": "No se pudo crear la tarea"
+    },
+    "conversation": {
+      "title": "Conversación",
+      "empty": "Aún no hay mensajes",
+      "loading": "Cargando mensajes…",
+      "failed": "Error al enviar: {error}",
+      "approvalNeeded": "La tarea espera tu aprobación"
+    }
+  },
+  "review": {
+    "title": "Revisión de código",
+    "generate": "Generar informe",
+    "severity": {
+      "error": "Error",
+      "warn": "Aviso",
+      "info": "Información"
+    },
+    "applyFix": "Aplicar correcciones",
+    "applied": "Aplicado",
+    "skipped": "Omitido",
+    "export": "Exportar Markdown",
+    "navLabel": "Revisión de código",
+    "subtitle": "Problemas y parches aplicables para los cambios de esta tarea",
+    "loading": "Revisando…",
+    "empty": "Ninguna regla coincidió con estos cambios.",
+    "failed": "La acción de revisión no terminó. Inténtalo de nuevo.",
+    "picker": {
+      "label": "Tarea",
+      "placeholder": "Elige una tarea para revisar",
+      "loading": "Cargando tareas…"
+    },
+    "state": {
+      "gatewayTitle": "Gateway no conectado",
+      "gatewayBody": "La revisión depende del gateway local. La conexión se ha cortado; confirma que Marguerite está en ejecución, vuelve a intentarlo o revisa la dirección de conexión en Ajustes.",
+      "openSettings": "Abrir ajustes de conexión",
+      "retry": "Reintentar",
+      "noChangesTitle": "No hay nada que revisar",
+      "noChangesBody": "No se ha seleccionado ninguna tarea, o la tarea elegida aún no ha escrito archivos. La revisión solo lee archivos realmente modificados; haz primero un cambio de archivo o cambia de tarea.",
+      "openTasks": "Abrir historial de tareas",
+      "noResultTitle": "Sin resultado de revisión",
+      "noResultBody": "El gateway está conectado, pero la revisión no devolvió datos utilizables. Vuelve a intentarlo; si falla de forma persistente, consulta el diagnóstico en la página Salud del motor.",
+      "openEngine": "Salud del motor",
+      "passedTitle": "Revisión superada",
+      "passedBody": "Ninguna regla coincidió con estos cambios."
+    },
+    "noFix": "Sin parche automático",
+    "stat": {
+      "files": "Archivos",
+      "additions": "Añadidas",
+      "deletions": "Eliminadas",
+      "issues": "Problemas"
+    }
   },
   "taskOverlay": {
     "aria": "{count} tareas en ejecución",
     "idle": "No hay tareas en ejecución",
-    "hint": "Haz clic para ocultar la esfera flotante"
+    "hint": "Haz clic para abrir la conversación"
   },
   "quickOpen": {
     "title": "Apertura rápida",
@@ -317,7 +387,25 @@
     "openHint": "Abre un archivo desde el árbol de la izquierda para empezar a editar (varias pestañas)",
     "status": "{lines} líneas · {chars} caracteres",
     "readFailed": "La lectura falló",
-    "saveFailed": "El guardado falló"
+    "saveFailed": "El guardado falló",
+    "reusePlaceholder": "Palabra clave de componente / token / función / RPC",
+    "reuseSearch": "Buscar reutilización",
+    "reuseRebuild": "Reconstruir catálogo",
+    "reuseStats": "{entries} entradas · {components} componentes · {tokens} tokens · {functions} funciones · {rpcs} RPC",
+    "reuseEmpty": "Sin resultados de reutilización para «{query}» — se permite crear y la búsqueda queda registrada.",
+    "reuseRecorded": "{count} resultado(s) de reutilización — búsqueda registrada.",
+    "reuseRebuilt": "Catálogo reconstruido: {entries} entradas en {ms} ms.",
+    "reuseUnavailable": "Catálogo de reutilización no disponible: {reason}",
+    "reuseRefs": "refs {count}",
+    "reuseKind": {
+      "label": "Filtrar por tipo",
+      "all": "Todos los tipos",
+      "component": "Componente",
+      "token": "Token",
+      "function": "Función",
+      "trait": "Trait",
+      "rpc": "RPC"
+    }
   },
   "games": {
     "title": "Minijuegos integrados",
@@ -935,7 +1023,7 @@
     "splash": "Bienvenida",
     "chat": "Tarea",
     "chat-new": "Nueva tarea",
-    "sessions": "Sesiones",
+    "sessions": "Historial de tareas",
     "agents": "Agentes",
     "channels": "Canales",
     "cron": "Cron",
@@ -969,13 +1057,13 @@
     "app-control": "Control de la app",
     "sandbox": "Sandbox",
     "device-twin": "Gemelo de dispositivo",
-    "pet-overlay": "Superposición de mascota",
+    "pet-overlay": "Ventana de mascota de escritorio",
     "groupCountHint": "{count} destinos en {group}",
     "groupWork": "Trabajo",
     "groupOperate": "Operación",
     "groupObserve": "Observación",
     "groupSettings": "Ajustes",
-    "groupExtras": "Extras",
+    "groupExtras": "Laboratorio",
     "control-center": "Centro de control",
     "ssh-collab": "Colaboración SSH",
     "capabilities-hub": "Centro de capacidades",
@@ -990,7 +1078,7 @@
     "title": "Página no encontrada",
     "body": "Esta dirección no corresponde a ninguna página de Marguerite.",
     "goToChat": "Ir al chat",
-    "sessions": "Sesiones"
+    "sessions": "Historial de tareas"
   },
   "appStatus": {
     "label": "Estado de la aplicación",
@@ -1103,6 +1191,154 @@
     "modeMatrix": "Modo: intensidad × estilo de trabajo"
   },
   "settings": {
+    "customProviders": {
+      "title": "Proveedores personalizados",
+      "description": "Conecta cualquier endpoint compatible con OpenAI o Anthropic. La configuración permanece local y se puede usar en el selector de modelos nada más guardar.",
+      "badge": "Personalizado",
+      "unsupported": "Esta pasarela no expone la gestión de proveedores personalizados (providers.custom.*).",
+      "add": "Añadir proveedor personalizado",
+      "loadFailed": "No se pudieron cargar los proveedores personalizados: {error}",
+      "retry": "Reintentar",
+      "loading": "Cargando proveedores personalizados…",
+      "active": "Modelo actual",
+      "disabled": "Desactivado",
+      "modelCount": "{count} modelo(s)",
+      "keyConfigured": "Clave guardada",
+      "keyMissing": "Sin clave",
+      "useAsCurrent": "Usar como modelo actual",
+      "useAsCurrentWithName": "Usar {label} como modelo actual",
+      "editWithName": "Editar {label}",
+      "toggleWithName": "Activar o desactivar {label}",
+      "deleteWithName": "Eliminar {label}",
+      "disable": "Desactivar",
+      "enable": "Activar",
+      "empty": "Aún no hay proveedores personalizados. Añade uno para usar cualquier endpoint compatible.",
+      "addTitle": "Añadir proveedor personalizado",
+      "editTitle": "Editar proveedor personalizado",
+      "dialogDesc": "La URL base y al menos un ID de modelo son obligatorios. Los demás campos siguen el protocolo seleccionado.",
+      "save": "Guardar cambios",
+      "saveVerified": "Guardar cambios (verificado)",
+      "fields": {
+        "label": "Nombre visible",
+        "protocol": "Protocolo",
+        "baseUrl": "URL base",
+        "models": "IDs de modelo",
+        "apiKey": "Clave API",
+        "headers": "Cabeceras de solicitud (opcional)",
+        "proxy": "Proxy (opcional)",
+        "timeout": "Tiempo de espera (segundos)",
+        "activate": "Usar como modelo actual después de guardar"
+      },
+      "placeholders": {
+        "label": "p. ej. Pasarela de empresa",
+        "baseUrl": "https://example.com/v1 (ejemplo)",
+        "models": "gpt-4o-mini\ngpt-4o (varios posibles)",
+        "keepKey": "Déjalo vacío para conservar la clave actual",
+        "apiKey": "sk-… (pega la clave)",
+        "headers": "X-Org: team-a (ejemplo)",
+        "proxy": "http://127.0.0.1:7890 (ejemplo)"
+      },
+      "protocol": {
+        "openai": "Compatible con OpenAI",
+        "anthropic": "Compatible con Anthropic",
+        "custom": "Personalizado"
+      },
+      "protocolHint": "Los protocolos compatibles con OpenAI / Anthropic usan /chat/completions o /messages; el modo personalizado se envía como compatible con OpenAI.",
+      "modelsHint": "Añade varios IDs de modelo separados por comas o saltos de línea. Cada ID se convierte en un perfil de modelo seleccionable.",
+      "keyHint": "La clave solo se escribe en la ranura .env del directorio de configuración; nunca aparece en custom_providers.json ni en la interfaz.",
+      "headersHint": "Las cabeceras se guardan en texto plano en custom_providers.json; no coloques allí secretos de larga duración.",
+      "errors": {
+        "baseUrlRequired": "La URL base es obligatoria.",
+        "baseUrlInvalid": "La URL base no es una URL válida.",
+        "baseUrlScheme": "La URL base debe empezar por http:// o https://.",
+        "modelsRequired": "Se requiere al menos un ID de modelo.",
+        "timeoutRange": "El tiempo de espera debe estar entre 5 y 600 segundos.",
+        "headerFormat": "Las líneas de cabecera deben tener el formato Nombre: Valor ({line}).",
+        "headerName": "Nombre de cabecera no válido: {name}.",
+        "headerValue": "La cabecera {name} no debe contener saltos de línea."
+      },
+      "validation": {
+        "running": "Validando contra el endpoint real…",
+        "validModels": "Conectado · {latency} ms · {count} modelo(s) disponibles · coincidencia {model}",
+        "validChat": "Conectado mediante una solicitud de chat mínima · {latency} ms · coincidencia {model}",
+        "failed": "La validación falló: {category}",
+        "httpStatus": "HTTP {status}",
+        "elapsed": "{latency} ms",
+        "cancelled": "Validación cancelada.",
+        "cancel": "Cancelar validación",
+        "action": "Validar conexión"
+      },
+      "category": {
+        "auth_invalid": "credenciales no válidas",
+        "timeout": "tiempo agotado",
+        "rate_limited_or_quota": "límite de frecuencia o cuota agotada",
+        "model_not_found": "modelo no encontrado",
+        "provider_unreachable": "proveedor inaccesible",
+        "refused_by_policy": "rechazado por política",
+        "unknown": "error desconocido"
+      },
+      "advice": {
+        "check_api_key": "Comprueba la clave API y sus permisos.",
+        "check_quota": "Comprueba la cuota o el estado de facturación de la cuenta.",
+        "check_policy": "Este endpoint o clave está bloqueado por política; contacta con el proveedor.",
+        "check_model": "Comprueba el ID del modelo; puede que no exista en este endpoint.",
+        "check_base_url": "Comprueba la ruta de la URL base (por ejemplo, si necesita /v1).",
+        "retry_later": "El proveedor no está disponible temporalmente; inténtalo más tarde.",
+        "check_fields": "Comprueba los campos de la solicitud y la respuesta del proveedor arriba.",
+        "check_proxy_or_tls": "Comprueba la red, el proxy y el certificado TLS."
+      },
+      "layer": {
+        "validation": "Validación",
+        "store": "Escritura de configuración",
+        "profiles": "Escritura de perfiles de modelo",
+        "activation": "Activación del modelo"
+      },
+      "toast": {
+        "saved": "Proveedor personalizado guardado.",
+        "savedVerified": "Proveedor personalizado guardado y verificado.",
+        "savedNotActivated": "Guardado, pero no se pudo convertir en el modelo actual: {error}",
+        "activated": "{label} ahora es el modelo actual.",
+        "activateFailed": "No se pudo activar el modelo: {error}",
+        "deletePreviewFailed": "No se pudo inspeccionar el impacto del borrado: {error}",
+        "deleted": "{label} eliminado.",
+        "deleteFailed": "Error al eliminar: {error}",
+        "disabled": "{label} desactivado.",
+        "enabled": "{label} activado.",
+        "toggleFailed": "No se pudo cambiar el estado: {error}"
+      },
+      "confirm": {
+        "saveTitle": "La validación no ha pasado. ¿Guardar de todos modos?",
+        "saveBody": "La configuración actual falló la validación ({category}). Guardarla puede dejar este proveedor inservible.",
+        "saveAnyway": "Guardar de todos modos",
+        "deleteTitle": "¿Eliminar {label}?",
+        "deleteBody": "Esto elimina el proveedor, sus perfiles de modelo y su ranura de clave .env.",
+        "deleteActiveWarn": "Es el modelo actual. Eliminarlo cambiará todas las sesiones a un modelo integrado de respaldo.",
+        "routingWarn": "También está referenciado por el enrutamiento de modelos: {routes}",
+        "deleteAnyway": "Eliminar de todos modos",
+        "disableTitle": "¿Desactivar {label}?",
+        "disableBody": "Sus perfiles de modelo desaparecerán del selector. Si es el modelo actual, las sesiones usarán un modelo integrado.",
+        "disableAnyway": "Desactivar de todos modos"
+      },
+      "pinnedGroupLabel": "Personalizado",
+      "pinnedHint": "Varios proveedores, protocolo / cabeceras / proxy configurables",
+      "searchEmpty": "Ningún proveedor integrado coincide. Los proveedores personalizados siempre están disponibles:",
+      "clearSearch": "Borrar búsqueda"
+    },
+    "byok": {
+      "aria": "BYOK y modelo actual",
+      "title": "Tu clave (BYOK) y el modelo actual",
+      "description": "Las claves se guardan solo en tu configuración local y las peticiones van directas al proveedor que elijas. Marguerite no aloja ni revende cuota de modelos.",
+      "currentModel": "Modelo actual",
+      "currentKey": "Clave actual",
+      "sourceSaved": "Clave API guardada",
+      "sourceSavedMasked": "Clave API guardada ({masked})",
+      "sourceEnv": "Variable de entorno {envKey}",
+      "sourceMissingEnv": "Variable de entorno {envKey} no visible",
+      "sourceKeyless": "Sin clave (punto local)",
+      "sourceNone": "Aún no hay clave API configurada",
+      "configure": "Configurar / cambiar clave",
+      "costNote": "El coste solo aparece si el proveedor informa un precio. Sin tabla de precios solo se muestran tokens y el importe queda —; no se estima."
+    },
     "materialSource": {
       "title": "Fuente de material",
       "optionWeb": "Desde la web",
@@ -1346,6 +1582,51 @@
         "cross_project": "Entre proyectos"
       }
     },
+    "memoryFloors": {
+      "title": "Niveles de memoria",
+      "subtitle": "7 capas de memoria + experiencia, 8 en total",
+      "close": "Cerrar",
+      "loading": "Cargando…",
+      "retry": "Reintentar",
+      "unsupported": "Este núcleo no admite los interruptores de niveles de memoria (memory.layers.switches.get).",
+      "loadFailed": "No se pudieron leer los niveles de memoria.",
+      "triggerTitle": "Niveles de memoria: {count}/{total} activados",
+      "triggerLoading": "Niveles de memoria: cargando",
+      "enabled": "activado",
+      "disabled": "desactivado",
+      "floorStateAria": "{name}: {state}",
+      "lockedAria": "{name}: capa obligatoria, no se puede desactivar",
+      "lockedBadge": "Obligatoria",
+      "lockedFallback": "Esta capa es contexto obligatorio de la sesión y no se puede desactivar",
+      "openAll": "Activar todo",
+      "closeAll": "Desactivar todo",
+      "lockedKept": "La capa obligatoria permanece activada",
+      "noSwitchable": "No hay niveles conmutables",
+      "saved": "Guardado",
+      "savedWith": "Guardado ({note})",
+      "saveFailed": "Error al guardar",
+      "hint": "La capa sensorial es el historial de la sesión actual y es contexto obligatorio para continuar la conversación, por lo que está bloqueada. Las demás capas, al desactivarse, no se buscarán ni se escribirán en el prompt; el cambio surte efecto en el próximo envío.",
+      "floorNames": {
+        "sensory": "Sensorial",
+        "short_term": "Corto plazo",
+        "long_term": "Largo plazo",
+        "recall": "Recuperación",
+        "cross_project": "Entre proyectos",
+        "behavior": "Comportamiento",
+        "tiered": "Disperso jerárquico",
+        "experience": "Experiencia"
+      },
+      "floorDescriptions": {
+        "sensory": "Historial de la sesión actual; contexto obligatorio, bloqueado (desactivarlo rompería conversaciones de varios turnos)",
+        "short_term": "Resúmenes de sesión (coincidencias de texto completo SQLite)",
+        "long_term": "Grupo vectorial de largo plazo, recuperado por similitud semántica",
+        "recall": "Cuatro categorías persistentes: usuario / retroalimentación / automático / proyecto",
+        "cross_project": "Experiencias similares acumuladas en otros proyectos",
+        "behavior": "Acciones recientes realmente ejecutadas (registro de llamadas a herramientas)",
+        "tiered": "Ranking grueso y fino por vecinos flyhash (memory.tiered_enabled)",
+        "experience": "Trampas / decisiones / patrones (registro de autoevolución)"
+      }
+    },
     "profile": {
       "title": "Análisis de perfil",
       "description": "Extrae una persona determinista (rol, tono, experiencia) del historial pegado.",
@@ -1541,8 +1822,8 @@
       "network": {
         "title": "Seguridad de red",
         "description": "La red pública se permite por defecto y se mantienen las protecciones SSRF y de metadatos.",
-        "blockAll": "Bloquear toda la red",
-        "blockAllDescription": "Los dominios permitidos siguen siendo excepciones.",
+        "blockAll": "Bloqueo parcial del acceso a la red (Rust, primera fase)",
+        "blockAllDescription": "Al activarlo, bloquea las rutas de solicitudes conectadas de modelos, validación de proveedores, Web directa, medios y HEAD. Navegador/CDP, MCP, el sidecar de Python, la telemetría y las comprobaciones de actualización aún no están cubiertos; las excepciones de dominios permitidos tampoco son compatibles.",
         "allowDomains": "Dominios permitidos",
         "denyDomains": "Dominios rechazados"
       },
@@ -1668,7 +1949,8 @@
         "ai": "Configuración de IA",
         "preferences": "Preferencias",
         "capabilities": "Capacidades",
-        "extensions": "Extensions"
+        "extensions": "Extensions",
+        "destinations": "Destinos"
       },
       "plugins": "Plugins",
       "agentPresets": "Agent Presets",
@@ -1679,7 +1961,10 @@
       "communityPlugins": "Community Plugins",
       "graph": "Graph",
       "collabSsh": "Collab & SSH",
-      "doctor": "Doctor"
+      "doctor": "Doctor",
+      "workspace": "Espacio de trabajo y herramientas",
+      "insights": "Análisis de ejecución",
+      "library": "Habilidades y activos"
     },
     "ext": {
       "plugins": {
@@ -1690,14 +1975,14 @@
       },
       "agentPresets": {
         "title": "Agent Presets",
-        "desc": "minimal / standard / code / cordis presets with the Bloom anchoring promotion bridge.",
+        "desc": "Cuatro preajustes (mínimo / estándar / código / cordis) y el puente de anclaje de enjambre.",
         "hint": "Agent presets select the tool surface and anchoring behavior per session. Preset switching is a mode-level action, not a config edit.",
         "openAgents": "Open Agents"
       },
       "pluginMarket": {
         "title": "Plugin Market",
         "desc": "DeepSeek Harness plugin market: local manifests and skill market.",
-        "hint": "Market items are served by the gateway market.* RPC (16 DSH manifests + skill market).",
+        "hint": "El mercado lo sirve el RPC market.* de la puerta de enlace (16 manifiestos de plugins de terceros + mercado de habilidades).",
         "loading": "Loading market…",
         "empty": "No market items available.",
         "unavailable": "Market service unavailable (gateway offline?)."
@@ -1715,15 +2000,16 @@
         "openAppearance": "Open Appearance"
       },
       "pet": {
-        "title": "Pet",
-        "desc": "Whale pet: a movable desktop pet with a settings toggle.",
-        "hint": "The pet floats over the page and can be dragged anywhere; its position is remembered.",
-        "toggleLabel": "Enable desktop pet",
-        "overlayLabel": "Superposición de escritorio (siempre visible)",
-        "overlayHint": "Crea una ventana de mascota independiente y siempre visible en la esquina inferior derecha del escritorio. Se puede arrastrar; doble clic para acariciar.",
-        "overlayUnavailable": "La superposición de escritorio requiere la aplicación de escritorio.",
+        "title": "Mascota",
+        "desc": "Mascota ballena: mascota en la página + interruptor « Ventana de mascota de escritorio ».",
+        "hint": "La mascota en la página flota sobre la interfaz y se puede arrastrar a cualquier sitio; su posición se recuerda.",
+        "toggleLabel": "Mostrar mascota en la página",
+        "overlayLabel": "Ventana de mascota de escritorio (siempre visible)",
+        "overlayHint": "Abre una « Ventana de mascota de escritorio » independiente y siempre visible en la esquina inferior derecha del escritorio. Se puede arrastrar; doble clic para acariciar.",
+        "overlayPurpose": "Uso: coloca la mascota sobre el escritorio sin ocupar la ventana principal. Es un interruptor independiente de la mascota en la página.",
+        "overlayUnavailable": "« Ventana de mascota de escritorio » requiere la aplicación de escritorio.",
         "overlayFailed": "No se pudo abrir: {error}",
-        "openPreview": "Open pet panel",
+        "openPreview": "Abrir página de la mascota",
         "skinTitle": "Elegir un tema"
       },
       "communityPlugins": {
@@ -2018,6 +2304,36 @@
       "loadFailed": "No se pudo cargar el origen de contenido: {error}",
       "saveFailed": "No se pudo guardar el origen: {code}",
       "never": "Nunca"
+    },
+    "hub": {
+      "workspace": {
+        "title": "Espacio de trabajo y herramientas",
+        "desc": "Todos los espacios que antes ocupaban la barra lateral. Las tarjetas abren el espacio real, sin páginas nuevas."
+      },
+      "insights": {
+        "title": "Análisis de ejecución",
+        "desc": "Registros, salud del motor, libros de ejecución y estado del equipo. Evidencia de solo lectura, sin cambios."
+      },
+      "library": {
+        "title": "Habilidades y activos",
+        "desc": "Habilidades, automatización, revisión, reglas y superficies experimentales."
+      },
+      "workspaceTag": "Espacio",
+      "packs": {
+        "title": "Paquetes de capacidades",
+        "desc": "Las capacidades de dominio (3D, audio, ofimática) se ejecutan en un panel desplegable dentro de la conversación, sin página nueva.",
+        "open": "Abrir paquetes"
+      },
+      "groups": {
+        "execution": "Ejecución",
+        "models": "Modelos y herramientas",
+        "evidence": "Evidencia",
+        "system": "Sistema",
+        "skills": "Habilidades y automatización",
+        "delivery": "Entrega y revisión",
+        "knowledge": "Conocimiento y reglas",
+        "lab": "Laboratorio y ocio"
+      }
     }
   },
   "errorBoundary": {
@@ -2467,6 +2783,7 @@
       "ensembleEmpty": "Aún no hay modelos candidatos. Guarda la configuración del servicio de modelos para generar niveles de enrutamiento, o agrega candidatos manualmente.",
       "ensemblePipeline": "Cómo funciona: los modelos proponentes redactan en paralelo y el agregador fusiona los borradores en la respuesta final. Solo el agregador puede invocar herramientas.",
       "ensembleFlowDesc": "Varios modelos redactan en paralelo y un agregador las combina en una respuesta. Usa más llamadas.",
+      "ensembleRuntimeNotice": "El modo de selección y la alineación de candidatos los ejecuta el sidecar de Python; en modo offline solo Rust solo actúa el interruptor paralelo.",
       "legacyDynamicNotice": "Esta configuración usa el modo de ensamble automático retirado. Conviértela en una alineación personalizada para seguir editándola.",
       "legacyDynamicMigrate": "Convertir en alineación personalizada",
       "schemeLabel": "Esquema de ensamble",
@@ -2778,6 +3095,32 @@
       "rbacBoundaryNote": "El control de acceso basado en roles protege contra operaciones accidentales, no contra un atacante local que pueda editar la configuración de la puerta de enlace o el propio proceso."
     },
     "runtime": {
+      "license": {
+        "title": "Licencia comercial",
+        "desc": "El entitlement solo se aplica al mercado privado y a los servicios de organización. El motor local, BYOK y el mercado público de plugins siguen sin restricciones.",
+        "channel": "Canal de compilación",
+        "tier": "Nivel de licencia",
+        "expires": "Caducidad del entitlement",
+        "supportCommercial": "Soporte comercial",
+        "supportNotIntegrated": "No integrado",
+        "email": "Correo electrónico",
+        "password": "Contraseña",
+        "inviteCode": "Código de invitación",
+        "credentialHint": "Introduce exactamente una credencial: contraseña o código de invitación.",
+        "activate": "Activar licencia",
+        "refresh": "Actualizar entitlement",
+        "logout": "Borrar licencia local",
+        "requestFailed": "No se pudo completar la operación de licencia.",
+        "commandNotApplicable": "Este comando de licencia no está disponible en esta compilación.",
+        "internalUnrestricted": "Versión interna, sin restricciones",
+        "state": {
+          "active": "Activa",
+          "offline_grace": "Periodo de gracia sin conexión",
+          "restricted": "Restringida",
+          "internal_unrestricted": "Versión interna, sin restricciones",
+          "unavailable": "No disponible"
+        }
+      },
       "title": "Tiempo de ejecución",
       "desc": "La aplicación de escritorio es propietaria de la puerta de enlace local y sirve esta interfaz de control desde ella.",
       "statusStarting": "Iniciando",
@@ -3327,23 +3670,23 @@
     }
   },
   "sessions": {
-    "title": "Sesiones",
+    "title": "Historial de tareas",
     "subtitle": "Inicia una tarea, desbloquea una ejecución o retoma donde lo dejaste.",
     "refresh": "Actualizar",
     "refreshing": "Actualizando…",
-    "loading": "Cargando sesiones…",
+    "loading": "Cargando tareas…",
     "unknownAgent": "Agente desconocido",
     "deletedAgent": "Agente eliminado · {id}",
     "io": {
       "import": "Importar",
-      "importHint": "Restaurar sesiones desde un archivo JSON exportado; las sesiones existentes con el mismo ID no se sobrescriben.",
-      "importDone": "{n} sesiones importadas ({skipped} omitidas)",
+      "importHint": "Restaurar tareas desde un archivo JSON exportado; las tareas existentes con el mismo ID no se sobrescriben.",
+      "importDone": "{n} tareas importadas ({skipped} omitidas)",
       "importFailed": "Error al importar: {error}",
       "exportAll": "Exportar todo",
-      "exportAllHint": "Exportar todas las sesiones y sus mensajes a un archivo JSON.",
-      "exportDone": "{n} sesiones exportadas",
+      "exportAllHint": "Exportar todas las tareas y sus mensajes a un archivo JSON.",
+      "exportDone": "{n} tareas exportadas",
       "exportFailed": "Error al exportar: {error}",
-      "exportOne": "Exportar esta sesión",
+      "exportOne": "Exportar esta tarea",
       "share": "Compartir",
       "shareHint": "Generar Markdown incluyendo el razonamiento y las llamadas a herramientas, copiarlo y descargarlo.",
       "shareCopied": "Texto compartido copiado y archivo .md descargado",
@@ -3352,32 +3695,33 @@
     },
     "msgCount": "{count} msj.",
     "error": {
-      "load": "No se pudieron cargar las sesiones."
+      "load": "No se pudieron cargar las tareas."
     },
     "empty": {
-      "title": "Aún no hay sesiones.",
-      "body": "Inicia tu primera tarea arriba; las sesiones aparecen aquí a medida que los agentes asumen el trabajo."
+      "title": "Aún no hay tareas.",
+      "body": "Inicia tu primera tarea arriba; las tareas aparecen aquí a medida que los agentes asumen el trabajo."
     },
     "noMatches": {
       "title": "Sin coincidencias",
-      "body": "Ninguna sesión coincide con el filtro actual.",
+      "body": "Ninguna tarea coincide con el filtro actual.",
       "clear": "Borrar filtros"
     },
     "filter": {
-      "ariaLabel": "Filtrar sesiones",
+      "ariaLabel": "Filtrar tareas",
       "all": "Todas",
       "chats": "Tareas",
       "automations": "Automatizaciones",
       "channels": "Canales"
     },
     "search": {
-      "placeholder": "Buscar sesiones…",
-      "ariaLabel": "Buscar sesiones"
+      "placeholder": "Buscar tareas…",
+      "ariaLabel": "Buscar tareas"
     },
     "delete": {
-      "title": "Eliminar sesión",
-      "body": "¿Eliminar la sesión «{title}»? Esto no se puede deshacer.\n\nLa transcripción no se volcará al disco; usa /reset primero si quieres una copia de seguridad.",
-      "confirm": "Eliminar"
+      "title": "Eliminar tarea",
+      "body": "¿Eliminar la tarea «{title}»? Esto no se puede deshacer.\n\nLa transcripción no se volcará al disco; usa /reset primero si quieres una copia de seguridad.",
+      "confirm": "Eliminar",
+      "failed": "Error al eliminar: {error}. La tarea sigue presente; revisa los registros del gateway e inténtalo de nuevo."
     },
     "status": {
       "needsInput": "Requiere entrada",
@@ -3518,6 +3862,7 @@
       "noFindings": "No se devolvieron hallazgos.",
       "recoveryRestart": "La recuperación requiere reiniciar",
       "openSettings": "Abrir ajustes",
+      "viewLedgerEntries": "Ver entradas sin verificar",
       "findingDetails": "Detalles",
       "findingFallback": "Hallazgo {n}",
       "copyCommand": "Copiar comando",
@@ -4534,11 +4879,11 @@
     "copyReportDescription": "Compartir el estado actual de conexión, configuración y ejecución",
     "copySuccess": "Informe de disponibilidad copiado",
     "copyFailed": "No se pudo copiar el informe de disponibilidad: {error}",
-    "downloadBundle": "Descargar paquete de soporte con datos confidenciales ocultos",
-    "downloadBundleDescription": "Incluye registros, un resumen de configuración y resultados del diagnóstico",
+    "downloadBundle": "Exportar paquete de diagnóstico",
+    "downloadBundleDescription": "Incluye registros, un resumen de configuración y resultados del diagnóstico para tu informe",
     "privacySummary": "El contenido de las conversaciones se excluye de forma predeterminada y se ocultan las credenciales conocidas",
-    "bundleTitle": "Descargar paquete de soporte con datos confidenciales ocultos",
-    "bundleSubtitle": "Crea un archivo ZIP para compartir con el soporte de Marguerite.",
+    "bundleTitle": "Exportar paquete de diagnóstico",
+    "bundleSubtitle": "Crea un paquete de diagnóstico enmascarado para compartir con el soporte de Marguerite.",
     "bundleDefaultIncludes": "Incluido de forma predeterminada",
     "bundleReadiness": "Instantánea de disponibilidad y diagnóstico",
     "bundleConfig": "Resumen de configuración con datos confidenciales ocultos",
@@ -4579,7 +4924,8 @@
       "downloadCsv": "Descargar CSV",
       "export": "Exportar",
       "refresh": "Actualizar",
-      "refreshing": "Actualizando…"
+      "refreshing": "Actualizando…",
+      "refreshed": "Datos de uso actualizados"
     },
     "summary": {
       "totalTokens": "Total de tokens",
@@ -4763,6 +5109,70 @@
     }
   },
   "chat": {
+    "mediaEdit": {
+      "title": "Edición conversacional",
+      "toggle": "Expandir o contraer el panel de edición",
+      "version": "v{n}",
+      "segmentCount": "{n} segmentos",
+      "targetLine": "Objetivo {target} · real {actual} · {canvas} · {fps}fps",
+      "timelineTitle": "Línea de tiempo",
+      "timelineHint": "Haz clic en un segmento para citarlo en el campo de entrada",
+      "segmentRef": "M{material} · {from}–{to} en el montaje",
+      "segmentSource": "Fuente {source} · {from}–{to} · {dur}",
+      "referenceSegment": "Citar este segmento",
+      "planTitle": "Plan de edición",
+      "planHint": "Selección determinista por planos; responde para modificar cualquier segmento",
+      "materialN": "Material {n}",
+      "overlayTitle": "Subtítulos y música",
+      "subtitleLabel": "Subtítulos",
+      "subtitleSrt": "SRT aportado por el usuario (incrustado)",
+      "subtitleNone": "No generado (sin ASR local)",
+      "subtitleNoneChip": "Sin subtítulos",
+      "musicLabel": "Música",
+      "musicUser": "Pista elegida por el usuario",
+      "musicNone": "Audio original sin cambios",
+      "musicNoneChip": "Sin música",
+      "audioLabel": "Audio original",
+      "audioKeep": "Conservado",
+      "audioMute": "Silenciado",
+      "renderEvidence": "Evidencia de render",
+      "modeFull": "Render completo",
+      "modeSegment": "Re-render por segmento",
+      "modeReuse": "Segmentos reutilizados + concatenación",
+      "actualRender": "Esta versión",
+      "fullControl": "Re-render completo (medido)",
+      "saved": "Ahorrado",
+      "savedDetail": "{ms} ({pct})",
+      "outputDuration": "Duración",
+      "outputSize": "Tamaño",
+      "sha": "SHA",
+      "changedSegments": "Modificados / reutilizados",
+      "changedSegmentsValue": "{changed} modificados · {reused} reutilizados",
+      "fullControlFailed": "Falló el render completo de control (los tiempos por segmento siguen siendo reales): {error}",
+      "preview": "Abrir en el visor de artefactos",
+      "noPreview": "El índice de artefactos aún no se actualizó; vista previa no disponible",
+      "versionsTitle": "Versiones",
+      "versionsHint": "Revertir crea una nueva versión; el historial se conserva",
+      "rollback": "Volver a esta versión",
+      "rollingBack": "Revirtiendo…",
+      "rollbackFailed": "Error al revertir: {error}",
+      "materialsTitle": "Análisis de materiales",
+      "materialsHint": "Medido con ffprobe/ffmpeg; las capacidades ausentes se marcan como no detectadas",
+      "audioPresent": "{n} pista(s) de audio",
+      "audioAbsent": "Sin pista de audio",
+      "shotsDetected": "{n} cortes de plano",
+      "shotsUndetected": "Cortes de plano no detectados",
+      "shotsUndetectedReason": "La detección de escenas de ffmpeg no estuvo disponible o agotó el tiempo; el plan usa rangos completos.",
+      "speechUndetected": "Voz: no detectada (sin ASR local)",
+      "actionInitial": "Montaje inicial",
+      "actionRevise": "Revisión de segmento",
+      "actionRollback": "Revertir",
+      "actionUnknown": "Edición",
+      "degradation": {
+        "speech_detection": "Reconocimiento de voz no disponible",
+        "auto_music_match": "Coincidencia musical automática no disponible"
+      }
+    },
     "code": "Código",
     "promptCacheKeepalive": {
       "action": "Mantener caché del prompt",
@@ -4839,12 +5249,32 @@
     "placeholder": "Envía un mensaje...",
     "placeholderCompact": "Mensaje...",
     "placeholderLanding": "Asigna una tarea o pregunta lo que quieras",
+    "composerAffordance": {
+      "commands": "/ Comandos",
+      "context": "{'@'} Contexto",
+      "skills": "Habilidades",
+      "plugins": "Plugins"
+    },
     "aiDisclaimer": "Contenido generado por IA, solo como referencia. Verifica la información importante.",
     "usage": {
       "ttft": "Primer token {ms} (medido en el cliente)",
       "sessionTokens": "Tokens de la sesión {n}",
       "rounds": "Turnos {n}",
       "cacheHitRate": "Aciertos de caché del proveedor {pct} %"
+    },
+    "turnSummary": {
+      "aria": "Resumen de este turno",
+      "title": "Este turno",
+      "total": "Duración",
+      "ttft": "Primera salida",
+      "firstTool": "Primera herramienta",
+      "tools": "Herramientas",
+      "toolCount": "{n} llamada(s)",
+      "tokens": "Tokens",
+      "cost": "Coste",
+      "costHint": "Solo se muestra si el proveedor informó un precio. No se estima.",
+      "directYes": "Respuesta directa",
+      "directNo": "Usó herramientas"
     },
     "artifactEditorAria": "Edición y vista previa del entregable",
     "recoveringGeneration": "Se detectó una generación sin terminar — recuperando…",
@@ -4902,6 +5332,22 @@
     "retryingSessionDescription": "Restaurando el historial de la conversación…",
     "retryingSessionAction": "Volviendo a cargar…",
     "liveConnecting": "Restaurando las actualizaciones en tiempo real…",
+    "networkRecovery": {
+      "waiting": "Red interrumpida; esperando recuperación",
+      "waitingDescription": "La red se comprueba automáticamente. El contexto se conserva; puedes cancelar este turno.",
+      "recovered": "Red recuperada; reanudación automática",
+      "recoveredDescription": "Continúa desde el punto de control sin repetir las llamadas de herramientas completadas.",
+      "interruptedTitle": "La ejecución anterior se interrumpió en el paso {round}",
+      "interruptedDescription": "Contexto conservado · Motivo: {reason}",
+      "continue": "Continuar",
+      "resuming": "Reanudando…",
+      "resumeFailed": "No se pudo reanudar. El punto de control y el contexto se conservan; inténtalo de nuevo.",
+      "cancel": "Cancelar turno",
+      "reason": {
+        "execution_interrupted": "El workbench se cerró o la ejecución se interrumpió",
+        "network_wait_exhausted": "La espera de red superó el límite"
+      }
+    },
     "liveUnavailable": "Las actualizaciones en tiempo real no están disponibles temporalmente",
     "liveUnavailableDescription": "El historial sigue disponible. Vuelve a conectarte antes de enviar.",
     "reconnectLive": "Volver a conectar",
@@ -4947,7 +5393,9 @@
         "watch": "vigilar",
         "advise": "cerca del límite",
         "compact": "compresión inminente"
-      }
+      },
+      "usedLabel": "Este turno",
+      "windowLabel": "Límite de contexto"
     },
     "sessionDeliverables": "Entregables de la sesión",
     "noDeliverables": "Aún no hay entregables.",
@@ -5019,7 +5467,9 @@
       "remoteInvalid": "La dirección debe empezar por ws:// o wss://",
       "remoteStorageFailed": "El almacenamiento del navegador no está disponible; no se puede guardar la configuración remota",
       "remoteConnectedHint": "Conectado a la puerta de enlace remota {host}",
-      "remoteHintShort": "Conéctate directamente a otra puerta de enlace Marguerite (sin VPN)"
+      "remoteHintShort": "Conéctate directamente a otra puerta de enlace Marguerite (sin VPN)",
+      "locationNotConnected": "No conectado",
+      "toggleRunMode": "Cambiar modo de ejecución"
     },
     "activityTechnicalDetails": "Detalles técnicos",
     "toolResult": "Resultado de la herramienta",
@@ -5059,6 +5509,7 @@
       "loading": "Leyendo…",
       "notConnected": "La puerta de enlace aún no está conectada. Inténtalo de nuevo en un momento.",
       "loadFailed": "No se pudo leer el recibo de entrega",
+      "noReceipt": "No se generó un recibo para este turno.",
       "refresh": "Actualizar",
       "verdict": {
         "passed": "Verificado",
@@ -5136,7 +5587,7 @@
       "ensembleViewTrace": "ver traza",
       "ensembleToggleTrace": "Mostrar traza del enrutamiento agregado",
       "ensembleTraceTitle": "Traza de candidatos",
-      "bloomInspectorTitle": "Bloom · Orquestación IA {strategy}",
+      "bloomInspectorTitle": "Enjambre · orquestación IA {strategy}",
       "ensemblePlanMeta": "plan de conjunto · pool {count}",
       "ensembleTelemetryPendingMeta": "plan de conjunto · telemetría pendiente",
       "ensembleFallbackNone": "sin fallback",
@@ -5150,7 +5601,13 @@
       "ensembleQuorumSkippedDetail": "El umbral de candidatos ya se había alcanzado, por lo que se canceló la espera de este candidato.",
       "ensembleTracePending": "traza pendiente",
       "ensembleTraceUnavailable": "traza disponible cuando finalice la ejecución",
-      "ensembleDetailUnavailable": "{count} candidatos · detalle no disponible"
+      "ensembleDetailUnavailable": "{count} candidatos · detalle no disponible",
+      "swarmBadge": "Enjambre",
+      "swarmRouteLabel": "Ruta de enjambre",
+      "aggregatorLabel": "Fusión de candidatos (agregador)",
+      "parallelCandidates": "Candidatos en paralelo ×{count}",
+      "directRoute": "Enrutamiento directo (un candidato)",
+      "serialRoute": "Enrutamiento en serie"
     },
     "sources": "Fuentes",
     "activityLabel": "Actividad",
@@ -5349,12 +5806,15 @@
         "blocked": "Bloqueado",
         "completed": "Completado",
         "cancelled": "Cancelado",
-        "superseded": "Sustituido por un plan más reciente"
+        "superseded": "Sustituido por un plan más reciente",
+        "partial": "Completado parcialmente",
+        "failed": "Fallido"
       },
       "stepStatus": {
         "pending": "Pendiente",
         "in_progress": "En curso",
         "completed": "Completado",
+        "failed": "Fallido",
         "blocked": "Bloqueado",
         "skipped": "Omitido"
       },
@@ -5362,6 +5822,14 @@
       "parallel": "Subtareas paralelas",
       "replanned": "Plan replanteado",
       "replanDetail": "Redescompuesto en {steps} pasos según la observación · revisión {revision}",
+      "resumeTitle": "Tarea sin terminar",
+      "resumeNotice": "Se reanudará en el paso {step}/{total}; los pasos completados no se ejecutarán de nuevo.",
+      "resumeAction": "Continuar esta tarea",
+      "resuming": "Reanudando…",
+      "rollbackAction": "Volver al plan anterior",
+      "rollingBack": "Volviendo…",
+      "rolledBack": "Se ha vuelto al plan anterior",
+      "rollbackDetail": "Revisión {from} → {to} · motivo: {reason}",
       "eta": "~{eta} restante",
       "elapsed": "{elapsed} transcurrido",
       "replannedAhead": "Pasos omitidos",
@@ -5470,16 +5938,17 @@
       "thinking": "Razonamiento profundo",
       "modeShort": {
         "safe": "Seguro",
-        "full": "Completo",
+        "full": "Acceso completo",
         "plan": "Plan",
-        "default": "Predeterminado",
-        "off": "Desactivado",
+        "default": "Colaboración predeterminada",
+        "off": "Enrutamiento desactivado",
         "squilla": "Enrutador",
         "ensemble": "Ensamble",
-        "bloom": "Pulido",
+        "bloom": "Enjambre",
         "omni": "Omni"
       },
-      "runModePolicyBlocked": "La política actual del gateway no permite este modo de ejecución."
+      "runModePolicyBlocked": "La política actual del gateway no permite este modo de ejecución.",
+      "keyHint": "Enter para enviar · Mayús+Enter para nueva línea · Esc borra el borrador"
     },
     "pending": {
       "label": "Pendientes {count}/{max}",
@@ -5669,7 +6138,7 @@
       "planningNextStep": "Planificando el siguiente paso",
       "readingContext": "Leyendo el contexto",
       "waitingForModel": "Esperando al modelo",
-      "waitingSerialHint": "Esperando {s}s · en modo Agent las llamadas al modelo son secuenciales; cambia a Bloom para paralelizar",
+      "waitingSerialHint": "Esperando {s}s · en modo agente las llamadas al modelo son secuenciales; cambia a modo enjambre para paralelizar",
       "preparingOutput": "Preparando la salida",
       "generatingCandidates": "Generando candidatos",
       "synthesizingCandidates": "Sintetizando candidatos",
@@ -5741,6 +6210,96 @@
       "revertFailed": "No se pudo revertir {path}.",
       "revertFailedWithError": "No se pudo revertir {path}: {error}",
       "moreFailures": "Y {n} más."
+    },
+    "turnChangeset": {
+      "label": "Cambios",
+      "title": "Este turno cambió {n} elementos",
+      "titleOne": "Este turno no cambió nada",
+      "empty": "No se modificó ningún archivo en este turno",
+      "unscoped": "Falta la ventana temporal del turno; los cambios no se pueden atribuir",
+      "degraded": "Este backend no expone un registro de cambios",
+      "error": "No se pudo cargar la lista de cambios de este turno",
+      "loading": "Cargando los cambios de este turno…",
+      "toggle": "Mostrar u ocultar la lista de cambios de este turno",
+      "source": {
+        "file": "registro de archivos",
+        "artifact": "registro de artefactos",
+        "config": "diff de configuración"
+      },
+      "version": "v{v}",
+      "artifactNoSnapshot": "El registro de artefactos solo guarda el resultado; sin instantánea previa al turno, no se puede revertir",
+      "revertOne": "Revertir este archivo",
+      "confirmOne": "¿Revertir {path} a su estado anterior al turno?",
+      "op": {
+        "move": "Mover",
+        "copy": "Copiar",
+        "unknown": "Desconocido"
+      }
+    },
+    "timeline": {
+      "title": "Línea de tiempo de ejecución",
+      "toggle": "Mostrar u ocultar la línea de tiempo de ejecución",
+      "count": "{n} eventos",
+      "empty": "Esta sesión no tiene registros de ejecución que mostrar",
+      "degraded": "Este backend no expone una línea de tiempo de ejecución",
+      "loadFailed": "No se pudo cargar la línea de tiempo de ejecución",
+      "loading": "Cargando registros de ejecución…",
+      "zoomIn": "Acercar",
+      "zoomOut": "Alejar",
+      "fit": "Ajustar al ancho",
+      "selectHint": "Arrastra sobre la línea de tiempo para seleccionar un rango",
+      "range": "Rango {from} – {to}",
+      "scopeView": "Ver solo este rango",
+      "scopeRevert": "Revertir cambios de este rango",
+      "scopeRerun": "Reejecutar nodos fallidos",
+      "clear": "Borrar rango",
+      "reverting": "Revirtiendo…",
+      "backendScoped": "Filtrado por el backend: {inScope} en el rango / {total} en la sesión ({excluded} excluidos)",
+      "revertEvidence": "Reversión por rango: {candidates} candidatos / {total} en la sesión ({excluded} excluidos) · revertidos {reverted} · fallidos {failed}",
+      "revertFailed": "Falló la reversión por rango: {error}",
+      "revertUnsupported": "el backend no admite reversión por rango",
+      "rerunUnavailable": "El backend no puede reejecutar nodos individuales: {reason}",
+      "rerunUnavailableShort": "El backend no puede reejecutar nodos individuales",
+      "selectionPreview": "Vista previa de eventos del rango (haz clic en «Ver solo este rango» para que el backend filtre)",
+      "scopedEvents": "Eventos devueltos por el backend para este rango",
+      "allEvents": "Eventos recientes",
+      "focusedEvent": "Evento seleccionado",
+      "showing": "Mostrando {n}",
+      "lane": {
+        "tool": "Herramientas",
+        "orchestration": "Orquestación",
+        "approval": "Aprobaciones",
+        "failure": "Fallos",
+        "change": "Cambios",
+        "config": "Configuración"
+      },
+      "kind": {
+        "tool": "Herramienta",
+        "orchestration": "Nodo",
+        "approval": "Aprobación",
+        "failure": "Fallo",
+        "change": "Cambio",
+        "config": "Configuración",
+        "artifact": "Artefacto",
+        "step": "Paso"
+      },
+      "status": {
+        "running": "En curso",
+        "ok": "Completado",
+        "error": "Fallido",
+        "pending": "Pendiente de aprobación",
+        "approved": "Aprobado",
+        "denied": "Denegado",
+        "skipped": "Omitido",
+        "unknown": "Desconocido"
+      },
+      "source": {
+        "sessionMessages": "mensajes de sesión",
+        "turnAttempts": "intentos de turno",
+        "fileLedger": "registro de archivos",
+        "artifactLedger": "registro de artefactos",
+        "eventBus": "bus de eventos"
+      }
     },
     "turnSuggestions": {
       "region": "Siguientes pasos",
@@ -5866,7 +6425,7 @@
       "levelDeep": "Profundo",
       "levelMax": "Máximo",
       "hintOff": "Sin cadena de razonamiento: lo más rápido y económico.",
-      "hintNormal": "Razonamiento ligero para preguntas cotidianas.",
+      "hintNormal": "Razonamiento ligero para preguntas cotidianas; el número de pasos y la duración no tienen límite — el presupuesto de tokens del turno es el medidor «Este turno / Límite de contexto» abajo a la derecha del compositor.",
       "hintDeep": "Razonamiento profundo para código y tareas de varios pasos.",
       "hintMax": "Pensamiento máximo para problemas difíciles y cadenas largas de verificación.",
       "routingOn": "El modelo automático está activo: el enrutado elige el modelo según la tarea y este nivel fija la profundidad.",
@@ -5886,6 +6445,9 @@
       "toolRunning": "Esperando a que termine una herramienta",
       "approvalPending": "Esperando tu aprobación",
       "ensemble": "Ensamble en curso"
+    },
+    "budget": {
+      "usage": "Presupuesto del turno: {steps}/{stepLimit} pasos · {remainingSteps} restantes · {tokens}/{tokenLimit} tokens · ampliaciones {expansions}/{maxExpansions}"
     },
     "emptyLead": "Agentes, subagentes, herramientas, memoria y conocimiento — una orquesta, menos tokens, código más limpio.",
     "landingHero": {
@@ -5909,6 +6471,13 @@
       "server": "El proveedor del modelo devolvió un error del servidor. Reinténtalo más tarde.",
       "timeout": "El proveedor del modelo no respondió a tiempo (tiempo de espera agotado). Reinténtalo.",
       "other": "La solicitud al proveedor del modelo falló. Reinténtalo.",
+      "budgetExhausted": "Este turno agotó su presupuesto de {kind} ({used} de {limit}) y se detuvo. Aumenta el presupuesto o reduce la tarea y vuelve a intentarlo.",
+      "budgetExhaustedGeneric": "Este turno agotó su presupuesto y se detuvo. Aumenta el presupuesto o reduce la tarea y vuelve a intentarlo.",
+      "budgetKindSteps": "pasos",
+      "budgetKindToolCalls": "llamadas a herramientas",
+      "budgetKindTime": "tiempo",
+      "budgetKindTokens": "Tokens",
+      "budgetKindTurn": "turno",
       "planStepFailed": "El paso «{step}» del plan falló. Consulta los registros para más detalles, o revisa el plan y vuelve a intentarlo.",
       "planStepFailedGeneric": "Un paso del plan falló. Consulta los registros para más detalles, o revisa el plan y vuelve a intentarlo.",
       "planStepArtifactMissing": "El paso «{step}» del plan terminó sin generar el archivo esperado. Consulta los registros para más detalles, o revisa el plan y vuelve a intentarlo.",
@@ -5936,7 +6505,8 @@
       "viewLogs": "Ver registros",
       "replan": "Revisar plan",
       "openSettings": "Abrir ajustes",
-      "retry": "Reintentar"
+      "retry": "Reintentar",
+      "continueTurn": "Continuar"
     },
     "escalation": {
       "title": "Necesita su confirmación",
@@ -5967,6 +6537,13 @@
       "legacyHint": "La puerta de enlace no informa los nuevos campos de cobertura; esta es la tasa de acierto anterior.",
       "unavailable": "Métricas de caché no disponibles"
     },
+    "workEvidence": {
+      "steps": "{count} pasos",
+      "failures": "{count} fallos",
+      "tools": "{count} herramientas activas",
+      "context": "contexto {count} %",
+      "compacting": "Comprimiendo contexto"
+    },
     "sideChat": {
       "title": "Chat lateral",
       "subtitle": "Pregunta junto a la tarea principal sin cambiar de sesión.",
@@ -5980,6 +6557,9 @@
     },
     "rightSidebar": {
       "tabs": {
+        "context": "Contexto",
+        "files": "Archivos",
+        "evidence": "Evidencias",
         "tasks": "Tareas",
         "subagents": "Subagentes",
         "artifacts": "Artefactos",
@@ -5987,6 +6567,10 @@
         "tree": "Árbol"
       },
       "tabsLabel": "Pestañas del panel derecho",
+      "more": "Más",
+      "openWorkbench": "Abrir en el workbench",
+      "workbenchEmpty": "Aún no hay artefactos disponibles para el workbench",
+      "contextEmpty": "Aún no se ha informado uso de contexto para esta tarea.",
       "addTab": "Añadir pestaña",
       "addTabEmpty": "Todas las pestañas están abiertas",
       "closeTab": "Cerrar {tab}",
@@ -5994,12 +6578,19 @@
       "subagentsLive": "{n} en ejecución",
       "subagentFilter": "Solo {key}",
       "subagentFilterEmpty": "No hay registro de finalización para este subagente en esta sesión.",
-      "runInput": "Entrada",
-      "runOutput": "Salida",
-      "runThinking": "Razonamiento",
-      "runSummary": "Resumen de ejecución",
-      "runLive": "En vivo",
-      "tasksEmpty": "Los pasos de la tarea aparecerán aquí mientras se ejecuta.",
+      "planTasksEmpty": "Esta sesión no tiene tareas planificadas",
+      "taskResult": "Resultado",
+      "taskDependsOn": "Depende de: {deps}",
+      "taskTokenUsage": "{n} tokens",
+      "taskStatus": {
+        "pending": "Pendiente",
+        "running": "En curso",
+        "done": "Completado",
+        "error": "Fallido",
+        "blocked": "Esperando al origen",
+        "skipped": "Omitido",
+        "waiting": "Esperando aprobación"
+      },
       "artifactsDiagnostic": "Se detectaron {count} artefactos sin cargar",
       "artifactsEmptyLead": "Aún no se han generado artefactos en esta sesión",
       "artifactsEmptySub": "Envía una tarea y Marguerite generará documentos, hojas de cálculo o código",
@@ -6167,15 +6758,15 @@
         "title": "Línea de producción de conversación",
         "armSwitchLabel": "Armar la línea",
         "armExplain": "Armada, «enviar» despacha esta línea en lugar de un turno simple",
-        "armOn": "Armada - enviar despacha esta línea",
-        "armOff": "Sin armar - enviar inicia un turno simple",
+        "armOn": "Despacho de línea",
+        "armOff": "Chat normal",
         "armRefused": "Aún no se puede armar: {error}",
         "armButBlocked": "Armada, pero {count} puntos bloquean el despacho",
         "gate": {
-            "allow": "Permitido",
-            "confirm": "Confirmar",
-            "deny": "Denegado",
-            "unknown": "Puerta sin respuesta"
+          "allow": "Permitido",
+          "confirm": "Confirmar",
+          "deny": "Denegado",
+          "unknown": "Pendiente"
         },
         "gateStrictest": "El veredicto es el más estricto de todas las etapas - {stages} lo determina.",
         "gateStrictestNoStage": "El veredicto es el más estricto de todas las etapas.",
@@ -6191,7 +6782,9 @@
         "goalLabel": "Objetivo de este turno",
         "goalMissing": "sin definir",
         "goalHintDraft": "Es la frase del cuadro de mensaje: cámbiala para cambiar el objetivo de la línea.",
-        "goalHintStored": "Reutiliza el objetivo enviado la última vez: escribe una frase en el cuadro para sustituirlo."
+        "goalHintStored": "Reutiliza el objetivo enviado la última vez: escribe una frase en el cuadro para sustituirlo.",
+        "armOnTitle": "Línea armada: Enviar despacha esta línea. Haz clic para desactivarla.",
+        "armOffTitle": "Línea desactivada: Enviar inicia un turno de chat normal. Actívala para despachar la línea."
       },
       "run": {
         "title": "Acuse de la línea",
@@ -6307,7 +6900,55 @@
         "castLabel": "Reparto",
         "autonomyLabel": "Autonomía"
       }
-    }
+    },
+    "roles": {
+      "you": "Tú",
+      "assistant": "Asistente"
+    },
+    "errorCard": {
+      "deliverySaved": "Tu mensaje está guardado. Este turno no obtuvo respuesta; no hace falta reenviarlo.",
+      "deliveryNotSent": "Tu mensaje no se envió. El borrador sigue en el compositor; edítalo y reenvíalo cuando quieras.",
+      "deliveryUnknown": "No se puede confirmar si este mensaje se guardó. Si el compositor está vacío, no lo reenvíes.",
+      "technical": "Detalles técnicos",
+      "notProvided": "No proporcionado",
+      "requestId": "ID de solicitud",
+      "model": "Modelo",
+      "status": "Código de estado",
+      "time": "Hora",
+      "raw": "Error original",
+      "retryNeedsManualResend": "El ID de solicitud de este turno ya no está en memoria (puede que la página se haya recargado). El texto volvió al compositor; reenviarlo añadirá un registro nuevo.",
+      "kind": {
+        "provider_unreachable": {
+          "title": "No se puede conectar con el proveedor del modelo",
+          "advice": "Revisa la red, la URL base o el estado del proveedor y reintenta; también puedes cambiar de modelo."
+        },
+        "timeout": {
+          "title": "El proveedor del modelo agotó el tiempo de espera",
+          "advice": "Reintenta una vez; si persiste, cambia a un modelo más ligero o revisa la red."
+        },
+        "rate_limited": {
+          "title": "Límite de solicitudes o cuota agotada",
+          "advice": "Espera un momento y reintenta; si la cuota se agotó, cambia de modelo o recarga."
+        },
+        "auth_invalid": {
+          "title": "El proveedor rechazó la clave de API",
+          "advice": "Comprueba que la clave sea correcta y no esté caducada, guárdala y reintenta."
+        },
+        "refused": {
+          "title": "El proveedor rechazó la solicitud",
+          "advice": "Ajusta el mensaje o reduce el tamaño de la solicitud; también puedes probar otro modelo."
+        },
+        "unknown": {
+          "title": "Este turno falló",
+          "advice": "Reintenta primero; si sigue fallando, abre los registros y comparte el ID de solicitud con soporte."
+        }
+      }
+    },
+    "quote": "Citar",
+    "shareCopySelected": "Copiar selección",
+    "shareExportSelected": "Exportar selección",
+    "shareRerunSelected": "Volver a ejecutar selección",
+    "shareSelectAssistant": "Selecciona al menos una respuesta del asistente para volver a ejecutar"
   },
   "shared": {
     "loading": "Cargando",
@@ -6342,7 +6983,12 @@
       "groupModels": "Modelos",
       "groupTeams": "Equipos",
       "groupAgents": "Agentes",
-      "groupModes": "Modos"
+      "groupModes": "Modos",
+      "actionChatCopyLast": "Copiar la última respuesta",
+      "actionChatJumpLatest": "Ir a lo más reciente",
+      "actionChatSelectMessages": "Seleccionar mensajes",
+      "actionChatExport": "Exportar conversación",
+      "actionChatFocusComposer": "Enfocar el compositor"
     },
     "toast": {
       "dismiss": "Descartar notificación"
@@ -6362,7 +7008,7 @@
       "noMatches": "Sin coincidencias",
       "noConversations": "Aún no hay tareas.",
       "startChat": "Iniciar una tarea",
-      "linkSessions": "Sesiones",
+      "linkSessions": "Historial de tareas",
       "currentTask": "Tarea actual",
       "untitledTask": "Tarea sin título",
       "linkOverview": "Resumen",
@@ -6438,6 +7084,22 @@
       "newChat": {
         "label": "Nuevo chat",
         "description": "Inicia un nuevo chat con tu agente preferido. Desactivado por defecto; actívalo para asignarle una tecla."
+      },
+      "toggleDock": {
+        "label": "Alternar acoplado",
+        "description": "Mostrar, expandir u ocultar el panel inferior acoplado."
+      },
+      "toggleInspector": {
+        "label": "Alternar inspector",
+        "description": "Abrir o cerrar el panel de inspección de la derecha."
+      },
+      "toggleBottomPanel": {
+        "label": "Alternar panel inferior",
+        "description": "Abrir o cerrar el panel grande sobre el dock (tareas / terminal / registros)."
+      },
+      "toggleTopPanel": {
+        "label": "Alternar notificaciones",
+        "description": "Abrir o cerrar el desplegable de notificaciones, aprobaciones y estado del sistema."
       }
     },
     "runTrace": {
@@ -6577,7 +7239,10 @@
     "orchestraAria": "Marguerite arrancando",
     "orchestraTagline": "Agentes, subagentes, herramientas, memoria y conocimiento — una orquesta despertando.",
     "enterWorkspace": "Entrar al espacio de trabajo",
-    "pressEnter": "o pulsa Enter"
+    "pressEnter": "o pulsa Enter",
+    "continue": "Continuar",
+    "skip": "Omitir",
+    "keyHint": "Enter / Esc para omitir"
   },
   "island": {
     "title": "Espacio de la isla",
@@ -6726,13 +7391,13 @@
       "empty": "Aún no hay entregables. Los archivos generados aparecen aquí en cuanto se escriben."
     },
     "review": {
-    "pending": "Por revisar",
-    "approved": "Aprobado",
-    "flagged": "Devuelto",
-    "approve": "Aprobar",
-    "flag": "Devolver",
-    "openArtifact": "Abrir artefacto",
-    "hint": "Los veredictos de revisión se dan manualmente y se guardan localmente; todavía no pausan el pipeline del backend."
+      "pending": "Por revisar",
+      "approved": "Aprobado",
+      "flagged": "Devuelto",
+      "approve": "Aprobar",
+      "flag": "Devolver",
+      "openArtifact": "Abrir artefacto",
+      "hint": "Los veredictos de revisión se dan manualmente y se guardan localmente; todavía no pausan el pipeline del backend."
     },
     "runStatus": {
       "idle": "Inactivo",
@@ -6804,7 +7469,7 @@
     "setupNeeded": "Configuración necesaria",
     "setupNeededHint": "Pasarela conectada pero sin configurar. Configura un proveedor de modelos para chatear.",
     "gotoTopbarBadge": "Cambia de modo desde la insignia de la barra superior",
-    "bloomParallelOff": "El paralelismo de enjambre está desactivado. Cambia al modo Bloom para activarlo."
+    "bloomParallelOff": "El paralelismo de enjambre está desactivado. Cambia al modo enjambre para activarlo."
   },
   "mode": {
     "intensityCollapsed": "«{picked}» se ejecuta como «{applied}»: las columnas Consultar y Planificar no tienen eje de intensidad; solo se aplica a Ejecutar.",
@@ -6834,13 +7499,13 @@
       "plan": "Exploración segura",
       "agent": "Colaboración diaria",
       "ensemble": "Fusión multicandidata",
-      "bloom": "Pulido profundo",
+      "bloom": "Enjambre",
       "omni-transcend": "Omnisciencia"
     },
     "hint": {
       "plan": "Exploración de solo lectura · primero un plan, ejecutar tras aprobación",
       "agent": "Modo predeterminado · lectura libre, escritura con confirmación",
-      "ensemble": "Candidatos en paralelo · fusión MAX en cuatro fases",
+      "ensemble": "Candidatos en paralelo · despacho de fusión en cuatro fases",
       "bloom": "Profundidad de pensamiento y rondas de verificación declarativas",
       "omni-transcend": "Síntesis multimodal · contraste de pruebas de varias fuentes"
     },
@@ -6859,6 +7524,8 @@
     "title": "Gemelo 3D del dispositivo",
     "teaching": "Simulación didáctica · no medido",
     "demo": "Demo · sin dispositivo real conectado",
+    "connected": "Dispositivo real conectado · {count} entidades",
+    "error": "Error al leer el dispositivo",
     "viewLabel": "Estados de vista",
     "state": {
       "product": "Conjunto",
@@ -6881,7 +7548,7 @@
   },
   "plugins": {
     "title": "Complementos",
-    "subtitle": "Manifiestos de DSH, estado de adaptación y conmutadores en vivo. Importa, edita y elimina manifiestos y gestiona procesos MCP.",
+    "subtitle": "Manifiestos de plugins de terceros, estado de adaptación y conmutadores en vivo. Importa, edita, elimina y gestiona procesos MCP.",
     "searchPlaceholder": "Buscar complementos…",
     "refresh": "Actualizar",
     "createSkill": "Crear habilidad",
@@ -6954,7 +7621,12 @@
       "reloadedNotice": "{name} recargado"
     },
     "market": {
-      "title": "Mercado de complementos (ecosistema DSH + importaciones de terceros)",
+      "title": "Mercado de plugins (ecosistema de terceros + importaciones)",
+      "privateTitle": "Recursos privados",
+      "privateDesc": "Solo se devuelven los recursos cubiertos explícitamente por el entitlement firmado. El mercado público de plugins no se ve afectado.",
+      "privateDownload": "Descargar",
+      "privateEmpty": "No hay recursos privados disponibles para este entitlement.",
+      "privateRequestFailed": "No se pudo completar la solicitud del recurso privado.",
       "auditAll": "Auditar todo",
       "installAll": "Instalar todos los complementos",
       "auditFailed": "La auditoría falló",
@@ -6980,7 +7652,7 @@
       "importFailed": "La importación falló: {error}",
       "exportSuccess": "Manifiesto {name} exportado (el contenido se colocó en el cuadro de abajo, listo para copiar y compartir)",
       "exportFailed": "La exportación falló",
-      "batchResult": "Instalación por lotes: {ok} de {total} con éxito (el registro en tiempo de ejecución se aplica tras reiniciar la puerta de enlace)"
+      "batchResult": "Instalados {installed} · ya presentes {already} · fallidos {failed}"
     },
     "harness": {
       "catalogTitle": "Ecosistema DeepSeek Harness ({count} repositorios upstream · plano de destilación, market.harness)",
@@ -7051,7 +7723,7 @@
       "colPlugin": "Complemento",
       "colVersion": "Versión",
       "colState": "Estado",
-      "colAdaptation": "Adaptación DSH",
+      "colAdaptation": "Adaptación de plugins de terceros",
       "colMcp": "Proceso MCP",
       "colAction": "Acciones",
       "adaptationNone": "Sin mapeo",
@@ -7062,7 +7734,7 @@
       "detailLoading": "Cargando detalles…",
       "detailFailed": "No se pudieron cargar los detalles: {error}",
       "detailUnsupported": "Este demonio no expone plugins.detail; reinicia la aplicación.",
-      "adaptationTitle": "Adaptación DSH",
+      "adaptationTitle": "Estado de adaptación de plugins de terceros",
       "adaptationRpc": "RPC nativos",
       "adaptationUi": "Páginas nativas",
       "metaTitle": "Manifiesto",
@@ -7093,12 +7765,12 @@
       "save": "Guardar manifiesto",
       "saving": "Guardando…",
       "saved": "{name} guardado",
-      "urlPlaceholder": "URL del manifiesto (https://…/xxx.plugin.json)",
+      "urlPlaceholder": "URL del artefacto registrada en el índice (solo fuentes registradas)",
       "installUrl": "Instalar desde URL",
       "urlInstalled": "Instalado desde URL",
       "urlFailed": "Error al instalar desde URL",
       "empty": "Ningún complemento coincide con el filtro.",
-      "boundary": "Activar/desactivar reescribe registry.json y recarga DI. Los complementos declarativos no tienen entrada nativa; sus funciones se ofrecen mediante los RPC nativos listados."
+      "boundary": "Los conmutadores reescriben registry.json y vuelven a ejecutar la inyección de dependencias. Los plugins declarativos no tienen entrada nativa; sus funciones las aportan los RPC nativos de «Adaptación de plugins de terceros»."
     }
   },
   "shell": {
@@ -7119,7 +7791,7 @@
       "reason": {
         "noActiveSession": "Sin sesión activa",
         "signalsIncomplete": "Señales de la puerta de enlace aún no disponibles",
-        "noToolCalls": "Sesión abierta, aún sin llamadas de herramienta",
+        "noToolCalls": "Tarea en curso, aún sin llamadas de herramienta",
         "toolsRunning": "Grupos de herramientas en curso: {count}",
         "awaitingConfirmation": "Pendientes de tu decisión: {count}"
       },
@@ -7187,6 +7859,17 @@
       "journalNotWal": "WAL no aplicado",
       "scopeJsonExits": "cuenta solo las salidas JSON/apendar; transacciones SQLite excluidas",
       "note": "El recuento de escrituras se acumula desde que arrancó este proceso y vuelve a cero al reiniciar; el modo de diario y los tamaños de directorio se leen en vivo del disco en cada actualización."
+    },
+    "diagnostics": {
+      "title": "Diagnóstico de cableado (lecturas en vivo por RPC de solo lectura)",
+      "note": "Cada lectura proviene de la respuesta real del RPC; si un gateway antiguo no tiene el método, se marca como no compatible en lugar de inventar una cifra.",
+      "unsupported": "No compatible",
+      "failed": "Error de lectura",
+      "timeout": "Tiempo agotado",
+      "timeoutCount": "{count} con tiempo agotado",
+      "failedCount": "{count} con error",
+      "showFailures": "Mostrar lecturas con error ({count})",
+      "timeoutAfter": "Sin respuesta en {ms} ms"
     },
     "sidecarDegradedTitle": "Capacidades del sidecar degradadas",
     "sidecarMissing": "Dependencias faltantes: {modules}",
@@ -7714,6 +8397,8 @@
       "coverageMerged": "{count} combinadas",
       "coveragePlugins": "Refs. de plugins: {refs} (resueltas {resolved}, sin resolver {unresolved})",
       "coverageUnavailable": "Estadísticas no disponibles",
+      "pageTitle": "Habilidades y canales",
+      "pageSubtitle": "Capacidades de agente combinables y canales que conectan mensajes externos con tareas.",
       "tabSkills": "Habilidades",
       "tabTools": "Herramientas y MCP",
       "tabProposals": "Propuestas",
@@ -7922,6 +8607,29 @@
     "page": {
       "title": "Herramientas",
       "subtitle": "Todas las herramientas nativas y MCP disponibles para el agente, con interruptores que se aplican en el siguiente turno.",
+      "ledger": {
+        "open": "Entradas sin verificar",
+        "title": "Entradas de efectos secundarios sin verificar",
+        "hint": "Las entradas started/unknown requieren verificación externa. Las escrituras no idempotentes con los mismos argumentos se rechazan hasta resolverlas (resultado > 64 KB o desenlace desconocido = no reproducible).",
+        "empty": "No hay entradas sin verificar.",
+        "loadFailed": "No se pudo cargar el registro: {error}",
+        "colKey": "Clave de idempotencia",
+        "colTool": "Herramienta",
+        "colState": "Estado",
+        "colAttempts": "Intentos",
+        "colUpdated": "Actualizado",
+        "colActions": "Acciones",
+        "resolve": "Verificar",
+        "reasonPlaceholder": "Motivo (obligatorio)",
+        "resolutionCompleted": "Ejecución confirmada",
+        "resolutionNotStarted": "No iniciado confirmado",
+        "resolutionAbandoned": "Abandonado",
+        "confirm": "Confirmar",
+        "cancel": "Cancelar",
+        "resolved": "{key} verificada",
+        "resolveFailed": "Error al verificar: {error}",
+        "close": "Cerrar"
+      },
       "refresh": "Actualizar",
       "probeMcp": "Sondear herramientas MCP",
       "probing": "Sondeando…",
@@ -7987,6 +8695,953 @@
       "now": "ahora mismo",
       "minutes": "{n} min",
       "hours": "{n} h"
+    }
+  },
+  "miniapp": {
+    "navLabel": "Miniaplicaciones",
+    "title": "Estudio de miniapps",
+    "subtitle": "De un requisito de una línea a una miniapp ejecutable (WeChat / Douyin / Alipay)",
+    "brief": "Requisito (una línea)",
+    "platform": "Plataforma",
+    "generate": "Generar",
+    "loading": "Generando…",
+    "empty": {
+      "title": "Aún no hay proyecto",
+      "body": "Escribe un requisito de una línea, elige una plataforma y pulsa Generar. El resultado solo permanece hasta que salgas de esta página."
+    },
+    "briefRequired": "Escribe primero una descripción de una línea.",
+    "failed": "Error al generar: {error}. Revisa los registros del gateway, reformula la descripción e inténtalo de nuevo.",
+    "diagnose": "Diagnosticar",
+    "fix": "Corrección automática",
+    "fixed": "Corregido",
+    "diagnosing": "Diagnosticando…"
+  },
+  "registry": {
+    "title": "Registro del sistema",
+    "subtitle": "Registrar id / versión / ruta de la app bajo HKCU para auditorías; nunca HKLM, nunca autoarranque.",
+    "status": {
+      "registered": "Registrado",
+      "absent": "No registrado"
+    },
+    "action": {
+      "register": "Escribir registro",
+      "unregister": "Eliminar registro"
+    },
+    "failed": "La operación falló: reintenta como usuario actual.",
+    "installPath": "Ruta de instalación",
+    "version": "Versión"
+  },
+  "updateFlow": {
+    "preflightTitle": "Comprobando condiciones de actualización",
+    "preflightBody": "Antes de descargar: compatibilidad de versión, pasarela local, tareas en curso, espacio en disco y permiso de escritura.",
+    "blockedTitle": "La actualización aún no puede empezar",
+    "blockedBody": "Todos los elementos siguientes deben cumplirse. Corrige los fallidos y vuelve a intentarlo.",
+    "checkVersion": "Compatibilidad de versión",
+    "checkGateway": "Pasarela local",
+    "checkTasks": "Tareas en curso",
+    "checkDisk": "Espacio en disco",
+    "checkWrite": "Permiso de escritura",
+    "checkSource": "Origen de actualización",
+    "checkOther": "Otra comprobación",
+    "checkOk": "Correcto",
+    "retryCheck": "Volver a comprobar",
+    "diskTitle": "Espacio en disco insuficiente",
+    "diskBody": "El instalador y la copia de la versión anterior necesitan más espacio libre. Libera espacio o cambia la ubicación de instalación y vuelve a intentarlo.",
+    "permissionTitle": "Sin permiso de escritura en la carpeta de instalación",
+    "permissionBody": "Windows denegó la escritura en la carpeta de instalación. Ejecuta Marguerite como administrador o instálala en una carpeta con permiso de escritura, y vuelve a intentarlo.",
+    "tasksTitle": "Aún hay tareas en ejecución",
+    "tasksBody": "La actualización reinicia la aplicación. Espera a que terminen las tareas en curso o deténlas en la lista y vuelve a intentarlo.",
+    "versionTitle": "Esta actualización no es compatible",
+    "versionBody": "El paquete no coincide con esta versión o con la arquitectura del sistema. Descarga el instalador correcto desde la página de publicación.",
+    "downloadFailedTitle": "La descarga no terminó",
+    "downloadFailedBody": "El instalador no se descargó; nada en el disco cambió. Comprueba la red o el proxy y vuelve a intentarlo.",
+    "integrityTitle": "Falló la verificación del instalador",
+    "integrityBody": "El paquete descargado no superó la verificación de firma y no se instaló. Bórralo y vuelve a descargarlo.",
+    "installFailedTitle": "La instalación no terminó",
+    "installFailedBody": "El instalador informó de un fallo. Vuelve a intentarlo o ejecuta manualmente el instalador guardado. La versión anterior se conserva y se puede restaurar.",
+    "rollbackFailedTitle": "Reversión no disponible",
+    "rollbackFailedBody": "No se encontró una copia utilizable de la versión anterior. Descarga la versión anterior desde la página de publicación e instálala manualmente.",
+    "readyTitle": "Instalador descargado y verificado",
+    "readyBody": "Haz clic en «Instalar y reiniciar» para lanzar el instalador. La aplicación se cierra durante la instalación y se reabre al terminar.",
+    "installerPathLabel": "Ruta del instalador",
+    "installerSizeLabel": "Tamaño del instalador",
+    "installNow": "Instalar y reiniciar",
+    "revealInstaller": "Mostrar en la carpeta",
+    "installingTitle": "Iniciando el instalador",
+    "installingBody": "Marguerite se cerrará durante la instalación. Si no se reabre, usa «Volver a la versión anterior» en el próximo inicio.",
+    "recoveryEyebrow": "Actualización anterior incompleta",
+    "recoveryTitle": "La última actualización no terminó",
+    "recoveryBody": "Sigues ejecutando {current}. La versión objetivo {target} no se instaló. El instalador está guardado localmente; puedes reintentar o revertir.",
+    "recoveryRetry": "Reintentar instalación",
+    "recoveryDismiss": "Seguir usando esta versión",
+    "rollback": "Volver a la versión anterior",
+    "rollingBack": "Volviendo a la versión anterior",
+    "rollingBackBody": "La versión anterior se iniciará en unos segundos. Esta ventana se cerrará.",
+    "rollbackUnavailable": "No se encontró copia de la versión anterior. Descarga {version} desde la página de publicación.",
+    "exportDiagnostics": "Exportar diagnósticos",
+    "exporting": "Exportando…",
+    "exported": "Diagnósticos exportados: {path} ({size})",
+    "exportFailed": "Falló la exportación de diagnósticos: {error}",
+    "supportHint": "Adjunta el paquete de diagnósticos al reportar. Canal sugerido:",
+    "statePreserved": "La actualización no restablece tu tema, diseño ni registros de tareas.",
+    "retry": "Reintentar",
+    "logPathLabel": "Registro de actualización"
+  },
+  "gatewayFailure": {
+    "gatewayNotRunningTitle": "La pasarela local no está iniciada",
+    "gatewayNotRunningBody": "La página está abierta, pero la pasarela local que la sirve no está en ejecución, por lo que se rechazó la conexión. «Reiniciar pasarela» vuelve a iniciar el servicio local.",
+    "restartGateway": "Reiniciar pasarela",
+    "restartUnavailable": "Reiniciar la pasarela solo está disponible en la app de escritorio.",
+    "restartFailed": "No se pudo reiniciar la pasarela: {error}",
+    "handshakeTimeoutTitle": "La pasarela está activa, pero el handshake expiró",
+    "handshakeTimeoutBody": "El proceso de la pasarela existe, pero el WebSocket no completó el handshake en 15 segundos. Puede que el inicio siga en curso, o que un proxy/firewall bloquee la conexión local. Prueba «Reconectar».",
+    "reconnect": "Reconectar",
+    "versionMismatchTitle": "Las versiones de la interfaz y la pasarela no coinciden",
+    "versionMismatchBody": "Esta interfaz es {expected}, pero la pasarela informa {actual}. Puede que un proceso antiguo siga ocupando el puerto, o que la app no se reiniciara tras actualizar. Recargar la interfaz suele bastar; si no, cierra el proceso antiguo.",
+    "reload": "Recargar interfaz",
+    "networkUnreachableTitle": "Red inalcanzable",
+    "networkUnreachableBody": "La red local no está disponible, o un proxy/firewall bloquea la conexión a la pasarela local. Restaura la red y vuelve a intentarlo.",
+    "retry": "Reintentar",
+    "viewLogs": "Ver registros",
+    "openConnectionSettings": "Ajustes de conexión",
+    "dismiss": "No mostrar de nuevo en esta sesión",
+    "detail": "Detalle técnico"
+  },
+  "supportChannel": {
+    "lastExport": "Última exportación: {time}",
+    "neverExported": "Aún no se ha exportado ningún paquete de diagnósticos",
+    "submitHint": "Canal sugerido: GitHub Issues (adjunta el paquete de diagnósticos): {url}",
+    "openIssues": "Abrir Issues",
+    "contentUnavailable": "La exportación de escritorio solo incluye registros y un resumen de configuración enmascarado; no incluye el contenido de las conversaciones."
+  },
+  "appControl": {
+    "title": "Control de la aplicación",
+    "subtitle": "Controla la interfaz de esta aplicación de forma semántica: enumera elementos interactivos → clic / rellenar / pulsar / leer; recorre todas las rutas con un clic. Complementa «Computer Use» (ratón y teclado a nivel de píxel) y «Browser Cockpit» (CDP externo): esta capa opera directamente el DOM, de forma estable y verificable.",
+    "refreshInventory": "Actualizar inventario de elementos",
+    "copyInventory": "Copiar inventario JSON",
+    "currentRoute": "Ruta actual",
+    "interactiveElements": "Elementos interactivos",
+    "externalEntry": "Entrada externa",
+    "elementList": "Inventario de elementos",
+    "filterPlaceholder": "Filtrar por nombre / rol / testid",
+    "col": {
+      "role": "Rol",
+      "name": "Nombre",
+      "status": "Estado",
+      "route": "Ruta",
+      "result": "Resultado",
+      "elements": "Elementos",
+      "issues": "Alertas / errores",
+      "ms": "Tiempo"
+    },
+    "noName": "(sin nombre)",
+    "disabled": "Deshabilitado",
+    "clickable": "Clicable",
+    "details": "Detalles",
+    "click": "Clic",
+    "emptyElements": "No hay elementos interactivos coincidentes (puede que la página aún esté cargando; haz clic en Actualizar arriba a la derecha).",
+    "selectedElement": "Elemento seleccionado",
+    "selector": "Selector",
+    "position": "Posición",
+    "currentValue": "Valor actual",
+    "read": "Leer",
+    "fillPlaceholder": "Valor a rellenar",
+    "fill": "Rellenar",
+    "emptySelected": "Selecciona un elemento de la lista de la izquierda para hacer clic / leer / rellenar.",
+    "keys": "Teclas",
+    "keyPlaceholder": "p. ej. Enter / Escape / k",
+    "send": "Enviar",
+    "fullScan": "Barrido completo de rutas",
+    "routes": "Rutas",
+    "scanning": "Explorando {done}/{total}",
+    "startScan": "Iniciar barrido",
+    "scanHint": "Criterios: navegación real → esperar el renderizado → recopilar «número de elementos interactivos / texto role=alert / errores no capturados / console.error». Cualquier alerta o error hace fallar la ruta. El barrido cambia brevemente de página y luego vuelve aquí automáticamente.",
+    "passed": "Correctas",
+    "failed": "Fallidas",
+    "duration": "Duración",
+    "copyScan": "Copiar resultado JSON",
+    "failedRoutes": "Rutas fallidas ({count})",
+    "unknownReason": "motivo desconocido",
+    "pass": "Correcto",
+    "fail": "Fallo",
+    "noScanResults": "Aún no hay resultados del barrido. Haz clic en «Iniciar barrido» para recorrer cada página.",
+    "actionLog": "Registro de acciones",
+    "clear": "Vaciar",
+    "noActions": "(sin acciones)",
+    "log": {
+      "clickSuccess": "Clic correcto: {name}",
+      "clickFailed": "Error de clic: {error}",
+      "readResult": "Leído {name} = {value}",
+      "readFailed": "Error de lectura: {error}",
+      "fillSuccess": "Rellenado correcto: {name} = {value}",
+      "fillFailed": "Error al rellenar: {error}",
+      "keysSent": "Tecla enviada: {combo}",
+      "keysFailed": "Error de tecla: {error}",
+      "copiedElements": "{count} elementos copiados al portapapeles",
+      "copyFailed": "Error de copia: {error}",
+      "copiedScan": "{count} resultados del barrido copiados al portapapeles",
+      "scanAdvice": "Revisa primero la lista «Rutas fallidas»: {routes}"
+    },
+    "listSeparator": ", "
+  },
+  "brain": {
+    "title": "🧠 Viky · Cerebro compartido",
+    "subtitle": "Motor de conciencia de vida digital (PSI · cognición cuántica · espacio de trabajo global): el LLM es el córtex lingüístico; el bucle PSI va primero.",
+    "phiLabel": "Presencia de sí Φ",
+    "dominantMood": "Estado dominante: {mood}",
+    "circadian": "Ritmo de fase: {phase}",
+    "cycleLearn": "Ciclos / aprendido: {cycles} · {learned}",
+    "causalEdges": "Aristas causales: {count}",
+    "emotionsTitle": "Emoción en vivo de ocho dimensiones",
+    "noSnapshotNote": "Sin instantánea del motor, las dimensiones emocionales se ocultan (no se rellenan con un 50% por defecto).",
+    "dim": {
+      "valence": "Valencia",
+      "arousal": "Activación",
+      "curiosity": "Curiosidad",
+      "confidence": "Confianza",
+      "connection": "Conexión",
+      "growth": "Crecimiento",
+      "certainty": "Certeza",
+      "existence": "Existencia"
+    },
+    "assetsTitle": "Cerebro compartido · activos de conocimiento locales",
+    "assetsNote": "Cerebro compartido = base de conocimiento totalmente local (kb BM25 × recuperación vectorial híbrida) + memoria (tres niveles: sensorial/corto plazo/largo plazo) + grafo de relaciones + índice de inteligencia de código. Cada tarea pasa primero por el bucle PSI y luego responde el córtex lingüístico LLM: cerebro y ejecución permanecen separados.",
+    "runCycle": "🔄 Activar un ciclo PSI",
+    "refresh": "🔄 Actualizar estado",
+    "notice": {
+      "offline": "Pasarela no conectada; el estado del cerebro no está disponible.",
+      "unsupported": "brain.status no está disponible en este despliegue (motor PSI no instalado).",
+      "empty": "brain.status respondió pero no devolvió ninguna instantánea del motor.",
+      "readFailed": "Error al leer el estado del cerebro: {error}"
+    },
+    "asset": {
+      "knowledgePages": "Páginas de conocimiento",
+      "graphEntities": "Entidades del grafo",
+      "graphRelations": "Relaciones del grafo",
+      "failed": "{count} sondas de activos fallaron (sus celdas se ocultan, no se cuentan como 0)"
+    },
+    "cycle": {
+      "decision": "Decisión: «{chosen}»",
+      "noResult": "El ciclo PSI no devolvió ningún resultado.",
+      "failed": "Error al activar: {error}",
+      "input": "Un pensamiento activado manualmente desde el panel del cerebro compartido"
+    }
+  },
+  "changelogPage": {
+    "kicker": "Marguerite · Notas de campo",
+    "title": "Registro de cambios",
+    "lead": "Lo que se ha entregado, con la voz editorial de la casa: una página para leer, no para operar, así que puede permitirse el tratamiento de periódico que la consola nunca debería tener.",
+    "tag": "Motor de temas · despliegue",
+    "coverage": "3 / 4 etapas",
+    "entry": {
+      "v03": {
+        "title": "Un motor de temas conectable",
+        "body": "Los temas claro y oscuro pasaron a un contrato de tokens por capas, y los skins expresivos ya pueden conectarse por ruta. Esta página es la primera en adoptarlo; la consola sigue en el sistema Instrument."
+      },
+      "v02": {
+        "title": "Rediseño Instrument",
+        "body": "El radio como rango, una elevación mecanizada y un único acento reemplazaron el aspecto uniforme y demasiado redondeado: la base que ahora generaliza la capa de temas."
+      }
+    }
+  },
+  "fleet": {
+    "title": "Flota de modelos",
+    "subtitle": "Orquestación paralela multirrol — Architect / Builder / Reviewer trabajan junto con herramientas, memoria y recuperación. Describe una tarea y se recomienda automáticamente la mejor ruta de ejecución.",
+    "refresh": "Actualizar",
+    "roleMeta": "{provider} · razonamiento {reasoning} · concurrencia {concurrency}",
+    "activatePrompt": "Ejecutar como {role}: ",
+    "routeTitle": "Enrutamiento de tareas",
+    "routePlaceholder": "Describe la tarea; la IA recomendará el rol más adecuado…",
+    "routing": "Recomendando…",
+    "recommend": "Recomendar rol",
+    "recommended": "Rol recomendado: {role}",
+    "loadFailed": "Error de carga: {error}",
+    "routeFailed": "Error de enrutamiento: {error}",
+    "probing": "Sondeando…",
+    "probeFailed": "Error de sondeo: {error}",
+    "metaProbed": "{method} · medido",
+    "metaUnprobed": "{method} · no sondeado",
+    "cap": {
+      "memory": {
+        "title": "Memoria a largo plazo",
+        "detail": "Memoria entre sesiones y preferencias persistidas, con límites de recuperación controlables.",
+        "probed": "{layers} capas · {reachable} accesibles"
+      },
+      "retrieval": {
+        "title": "Recuperación híbrida",
+        "detail": "Vector + palabra clave + rutas de grafo; menos tokens y mayor tasa de acierto; respaldado por kb.search / memory.*.search.",
+        "meta": "sin endpoint de sondeo en tiempo de ejecución"
+      },
+      "knowledge": {
+        "title": "Base de conocimiento",
+        "detail": "Páginas de conocimiento estructuradas y relaciones compartidas por el trabajo de oficina y de código.",
+        "probed": "{documents} páginas · {chunks} fragmentos",
+        "probedWithEngine": "{documents} páginas · {chunks} fragmentos · {engine}"
+      },
+      "tools": {
+        "title": "Runtime de herramientas",
+        "detail": "Oficina, terminal, navegador, sandbox — distribuidos bajo demanda sin consumir contexto.",
+        "probed": "{enabled} disponibles",
+        "disabled": " · {disabled} desactivados"
+      }
+    }
+  },
+  "poker": {
+    "title": "Texas Hold'em",
+    "hallSubtitle": "Lobby de juego · apuesta en Tokens — mesa multijugador (tú + asientos IA, los Tokens son fichas del juego)",
+    "blinds": "Ciegas {sb}/{bb} · {street} · Bote {pot}",
+    "refresh": "Actualizar",
+    "placeholder": {
+      "roomName": "Nombre de la sala",
+      "smallBlind": "Ciega pequeña",
+      "bigBlind": "Ciega grande"
+    },
+    "creating": "Creando…",
+    "createRoom": "Crear sala e iniciar (1 jugador + 2 IA)",
+    "board": "Cartas comunitarias",
+    "toDeal": "Por repartir",
+    "dealer": "crupier",
+    "you": "tú",
+    "hiddenCard": "?",
+    "folded": "Retirado",
+    "allIn": "All-in",
+    "acting": "En acción",
+    "committed": "Comprometido {amount}",
+    "lastAction": "Última acción: {action}",
+    "won": "{player} gana {amount} Tokens",
+    "nextHand": "Siguiente mano",
+    "action": {
+      "fold": "Retirarse",
+      "check": "Pasar",
+      "call": "Igualar {amount}",
+      "raiseTo": "Subir a ≥{amount}",
+      "raise": "Subir",
+      "allIn": "All-in"
+    },
+    "waiting": "Esperando a {name}…",
+    "street": {
+      "preflop": "Preflop",
+      "flop": "Flop",
+      "turn": "Turn",
+      "river": "River",
+      "showdown": "Showdown"
+    },
+    "default": {
+      "roomName": "Mesa Jazmín",
+      "human": "Tú",
+      "bot1": "Moss",
+      "bot2": "Xingli"
+    },
+    "seat": "Asiento {seat}",
+    "createFailed": "Error al crear"
+  },
+  "splashPage": {
+    "skipAria": "Omitir la animación de inicio",
+    "skipLabel": "OMITIR SKIP",
+    "tagline": "Espacio de trabajo de agentes guiado por deseos",
+    "inputHint": "✨ Di algo…"
+  },
+  "sshCollab": {
+    "title": "Colaboración empresarial · SSH",
+    "subtitle": "Registro de hosts + sondeo de conectividad (reutiliza la cadena SSH de despliegue/terminal; sin contraseñas, solo rutas de clave)",
+    "refresh": "Actualizar",
+    "hostListTitle": "Lista de hosts (collab.ssh.list)",
+    "col": {
+      "name": "Nombre",
+      "host": "Dirección",
+      "userPort": "Usuario / puerto",
+      "key": "Clave",
+      "actions": "Acciones"
+    },
+    "defaultAuth": "(autenticación predeterminada)",
+    "probe": "Probar",
+    "delete": "Eliminar",
+    "empty": "No hay hosts SSH configurados",
+    "addTitle": "Añadir host",
+    "placeholder": {
+      "name": "Nombre",
+      "host": "host (p. ej. 10.0.0.2)",
+      "user": "usuario",
+      "port": "puerto (22)",
+      "key": "Ruta de clave (opcional)",
+      "selectHost": "Seleccionar host",
+      "command": "Comando (p. ej. uptime / df -h / systemctl status)"
+    },
+    "add": "Añadir",
+    "execTitle": "Ejecución remota (collab.ssh.exec)",
+    "run": "Ejecutar",
+    "exitCode": "Código de salida {code}",
+    "success": "Éxito",
+    "failure": "Error",
+    "deleteTitle": "Eliminar host SSH",
+    "deleteBody": "Eliminar «{name}» {where} del registro de hosts. Solo se elimina el registro local; el host remoto no se modifica.",
+    "deleteWhere": "({user}{'@'}{host}:{port})",
+    "confirmExecTitle": "Confirmar ejecución remota",
+    "confirmExecBody": "Ejecutar el comando en {where}:\n{command}\nEl comando se ejecuta directamente en el host remoto.",
+    "execWhere": "{name} ({user}{'@'}{host}:{port})"
+  },
+  "wallpaper": {
+    "title": "Centro de estilos · Fondo de pantalla",
+    "subtitle": "Fondos de pantalla plugin de la interfaz web: biblioteca de degradados predefinidos / imágenes y vídeos locales (estáticos + animados) / vista previa inmersiva del tema",
+    "clear": "Borrar fondo",
+    "immersivePreview": "Vista previa inmersiva",
+    "presetsTitle": "Biblioteca de fondos predefinidos (6 integrados: 1 visual exclusivo + 5 degradados de tokens del tema)",
+    "inUse": "En uso",
+    "localTitle": "Biblioteca local (elige imágenes / vídeos de este dispositivo)",
+    "localHint": "Las imágenes pueden persistir mediante localStorage (≤ 2 MB, se conservan al recargar); los vídeos y las imágenes demasiado grandes solo duran la sesión actual (límites de seguridad del navegador, sin persistencia falsa).",
+    "pickImage": "Elegir imagen (jpg/png/webp/gif)",
+    "pickVideo": "Elegir vídeo (mp4/webm, fondo animado)",
+    "immersiveTitle": "Tema inmersivo",
+    "immersiveHint": "El fondo estático cubre el fondo de la página; la vista previa inmersiva muestra fondos animados a pantalla completa (vídeo en bucle + imagen estirada). Al salir se restaura el espacio de trabajo.",
+    "applyBackground": "Aplicar como fondo de página",
+    "veilTitle": "Velo de paneles (legibilidad tema × fondo)",
+    "veilHint": "Valores más altos hacen los paneles más opacos y el texto más estable; valores más bajos muestran más el fondo. Los fondos de imagen elevan automáticamente el mínimo según la luminancia muestreada, manteniendo el contraste del texto al menos 4,5:1 (WCAG AA).",
+    "veilAria": "Intensidad del velo de paneles",
+    "veilGuard": "Elevado a {alpha}% por la protección de contraste",
+    "previewAlt": "Vista previa del fondo",
+    "exitImmersive": "Haz clic en cualquier lugar para salir de la vista inmersiva",
+    "presets": {
+      "marguerite": "Marguerite · Noche estrellada (exclusivo)",
+      "aurora": "Aurora · azul naranja",
+      "dusk": "Atardecer · tinta",
+      "ink": "Tinta · gris azulado",
+      "ember": "Brasa · naranja cálido",
+      "night": "Vuelo nocturno · azul profundo"
+    },
+    "note": {
+      "presetApplied": "Fondo predefinido aplicado: {label}",
+      "cleared": "Fondo borrado",
+      "imagePickedPersisted": "Seleccionado: {file} ({kb} KB) — persistido, se conserva al recargar",
+      "imagePickedSession": "Seleccionado: {file} ({kb} KB) — supera 2 MB, solo esta sesión",
+      "imageApplied": "Fondo de imagen local aplicado",
+      "videoPicked": "Vídeo seleccionado (fondo animado): {file} ({kb} KB) — solo esta sesión; haz clic en «Vista previa inmersiva» para reproducirlo en bucle",
+      "videoLoaded": "Fondo animado cargado (vídeo en bucle)",
+      "presetRestored": "Restaurado el último fondo predefinido: {label}",
+      "imageRestored": "Restaurado el fondo de imagen local de la última sesión"
+    }
+  },
+  "controlCenter": {
+    "title": "Centro de control",
+    "subtitle": "Modo de ejecución · especificación de razonamiento · aciertos de caché · matriz de capacidades · latido de 4 endpoints",
+    "refresh": "Actualizar",
+    "beats": {
+      "title": "Latido de 4 endpoints: en línea = verde · sin conexión/desconocido = gris, honesto, nunca falsificado",
+      "itemTitle": "{label} · {hint} · {status}",
+      "online": "en línea",
+      "offline": "sin conexión"
+    },
+    "endpoint": {
+      "cli": "bin de terminal accesible",
+      "tui": "banco de trabajo ratatui",
+      "gui": "carcasa de escritorio",
+      "web": "esta consola (Vue3)"
+    },
+    "mode": {
+      "cardTitle": "Modo de ejecución (mode.get / mode.switch)",
+      "current": "Actual: {mode}",
+      "risk": "Riesgo: {risk}",
+      "tools": "Herramientas permitidas {allowed} / denegadas {denied}"
+    },
+    "loadFailed": "Error de carga: {error}",
+    "anchor": {
+      "title": "Anclaje de enjambre en tres etapas (mode.stage · {source})",
+      "source": {
+        "session": "avance real de sesión",
+        "spec": "derivado de especificación",
+        "frontend": "respaldo del frontend"
+      },
+      "badge": {
+        "authoritative": "autoritativo",
+        "derived": "valor de especificación",
+        "authoritativeTitle": "Del registro de anclaje de sesión del backend (autoritativo)",
+        "derivedTitle": "Derivado de la especificación del backend (no en ejecución)"
+      },
+      "disabled": "deshabilitado",
+      "disabledNote": "El interruptor de anclaje de enjambre (bloom.anchoring_enabled) está apagado; el anclaje en tres etapas está desactivado (los modos Plan/Agente/Ensemble no usan especificaciones de enjambre)."
+    },
+    "stage": {
+      "anchored": "Anclaje de herramientas · inicio en frío",
+      "ptc": "Privilegiado · orquestación paralela",
+      "full": "Verificación experta · bucle de convergencia"
+    },
+    "spec": {
+      "cardTitle": "Especificación de razonamiento (mode.spec · especificación de enjambre)",
+      "thinkingDepth": "Profundidad de pensamiento declarada",
+      "verificationPasses": "Pasadas de verificación declaradas",
+      "refineRounds": "Rondas efectivas de refinamiento",
+      "verifyRounds": "Rondas efectivas de verificación",
+      "maxLlmCalls": "Llamadas LLM máximas efectivas",
+      "reasoningEffortDeclared": "Nivel de razonamiento (declarado)",
+      "reasoningEffortActual": "Nivel de razonamiento (real)",
+      "temperature": "Temperatura de muestreo",
+      "maxSwarmShards": "Límite de fragmentos de enjambre",
+      "maxSubExperts": "Límite de subexpertos",
+      "snapshot": "Instantánea",
+      "autoRetry": "Reintento automático en caso de fallo",
+      "anchoring": "Inicio en frío del anclaje",
+      "budget": "Presupuesto de tokens",
+      "maxIterations": "Iteraciones máximas",
+      "maxFixes": "Correcciones máximas",
+      "noBloom": "El modo actual no tiene especificación de enjambre (Plan/Agente/Ensemble no usan especificaciones de enjambre)."
+    },
+    "on": "Activado",
+    "off": "Desactivado",
+    "cache": {
+      "cardTitle": "Caché semántica de tres niveles (cache.status · deltas de las últimas 10 muestras)",
+      "exactOnlyTitle": "Las rutas de llamadas a herramientas siempre usan ExactOnly: un acierto semántico descartaría la herramienta en silencio — línea roja de corrección (invariante 8)",
+      "exactOnlyWarning": "Nota: la coincidencia semántica aproximada puede estar activada; verifícalo",
+      "t2": "T2 semántica {state}",
+      "t2On": "activada",
+      "t2Off": "desactivada (predeterminado)",
+      "hitRate": "Tasa de aciertos del cliente (medición honesta, no falsificada)",
+      "col": {
+        "tier": "Nivel",
+        "hits": "Aciertos",
+        "saved": "Tokens ahorrados",
+        "delta": "Últimos 10 deltas"
+      },
+      "tier": {
+        "total": "Caché total",
+        "t0": "T0 exacta",
+        "t1": "T1 normalizada",
+        "t2": "T2 semántica"
+      },
+      "waiting": "Esperando muestras ({points} puntos para ver una tendencia)",
+      "entries": "Entradas {count}",
+      "lookups": "Consultas {count}",
+      "misses": "Fallos {count}"
+    },
+    "caps": {
+      "cardTitle": "Matriz de capacidades del agente (plans.capabilities)",
+      "noQuadrants": "plans.capabilities aún no implementa cuadrantes (4 cuadrantes); abajo se muestran las antiguas estadísticas de 5 celdas (compatibles).",
+      "total": "Total",
+      "real": "Realmente disponible",
+      "partial": "Parcialmente disponible",
+      "implemented": "Implementado",
+      "narrative": "Narrativo",
+      "narrativeNote": "Capacidades narrativas: {count} — {ids}"
+    },
+    "quad": {
+      "plan": "Plan · Planificación",
+      "planSub": "descomponer / lista / replanificar",
+      "execute": "Execute · Ejecución",
+      "executeSub": "sandbox / terminal / navegador",
+      "observe": "Observe · Observación",
+      "observeSub": "eventos / registros / latido",
+      "operate": "Operate · Operaciones",
+      "operateSub": "despliegue / publicación / SSH"
+    }
+  },
+  "expertCenter": {
+    "title": "Centro de agentes y expertos",
+    "subtitle": "Agentes predefinidos / biblioteca de expertos (experiencia sectorial destilada) / especificaciones de enjambre por modo: distribución de subagentes, listas de herramientas permitidas y recuperación de memoria en una sola superficie de orquestación.",
+    "refresh": "Actualizar",
+    "mainAgent": {
+      "kicker": "Agente principal · Main Agent",
+      "tools": "Herramientas {count}",
+      "skills": "Habilidades {count}",
+      "model": "Modelo {model}",
+      "defaultRoute": "enrutamiento predeterminado",
+      "disabled": "Deshabilitado (persona no inyectada)",
+      "enabled": "Habilitado",
+      "startChat": "Iniciar chat",
+      "hidePersona": "Ocultar persona",
+      "showPersona": "Ver persona",
+      "manageAgents": "Gestionar agentes",
+      "loading": "Cargando el agente principal…",
+      "missingTitle": "Agente principal no encontrado (id: main)",
+      "missingBody": "La lista de agentes de la pasarela no contiene main. Las sesiones predeterminadas (agent:main:webchat:*) pueden seguir chateando, pero no se inyecta ninguna persona. Comprueba en la página Gestionar agentes si el agente integrado está deshabilitado o si la lista no se pudo cargar.",
+      "reload": "Recargar"
+    },
+    "persona": {
+      "title": "Persona del agente principal (system prompt · solo lectura)",
+      "empty": "(este agente no tiene persona definida)",
+      "note": "La persona proviene del registro integrado agent/personas/senior-dev-engineer.md y se inyecta en el system prompt con la clave de sesión agent:main:*. Los agentes integrados no se pueden editar aquí; para personalizar, usa «Personalizado» en la página Gestionar agentes para copiar uno y editarlo."
+    },
+    "mode": {
+      "title": "Modo y enjambre (mode.spec)",
+      "current": "Modo actual: {mode}",
+      "risk": "Nivel de riesgo {risk}",
+      "allowlist": "Lista permitida {allowed} / lista denegada {denied}",
+      "shards": "Límite de fragmentos de enjambre (número máximo) {count}",
+      "subExperts": "Límite de subexpertos {count}",
+      "depth": "Profundidad de razonamiento {count}",
+      "verification": "Pasadas de verificación {count}",
+      "effort": "Intensidad de pensamiento {effort}",
+      "snapshot": "Red de seguridad de instantáneas {state}",
+      "budget": "Presupuesto de bucle autónomo {budget} tokens / {iterations} rondas",
+      "note": "El límite de enjambre lo fijan las especificaciones integradas (bloom.yaml / omni_transcend.yaml); agentes, equipos de agentes y equipos de expertos pueden lanzar enjambres en paralelo en los modos enjambre / OmniTranscend hasta ese límite.",
+      "missingNote": "Especificación de modo no disponible (fallo de mode.spec o pasarela no lista): esta tarjeta no muestra valores conjeturados."
+    },
+    "swarm": {
+      "title": "Control de enjambre · límites de cantidad (mode.swarm.get / set)",
+      "shardsLabel": "Límite de fragmentos de enjambre (0 = predeterminado integrado; límite duro {cap})",
+      "subExpertsLabel": "Límite de subexpertos (0 = predeterminado integrado; límite duro {cap})",
+      "save": "Guardar límites",
+      "reset": "Restaurar valores integrados",
+      "effectiveShards": "Límite efectivo de fragmentos {count}",
+      "effectiveSubExperts": "Límite efectivo de subexpertos {count}",
+      "configured": "Configurado {shards} / {subExperts}",
+      "builtinDefault": "predeterminado integrado",
+      "note": "Agentes / equipos / expertos se distribuyen bajo este límite al lanzar un enjambre (leído en vivo por orchestration run_bloom_swarm); se persiste en data_dir/swarm_config.json y sobrevive a reinicios.",
+      "missingNote": "Límites no disponibles (fallo de mode.swarm.get o pasarela no lista): aquí no se muestran valores conjeturados, para que «desconocido» nunca se disfrace de «predeterminado integrado 11 / 5».",
+      "retry": "Reintentar",
+      "incomplete": "mode.swarm.get devolvió un payload incompleto",
+      "incompleteSet": "mode.swarm.set devolvió un payload incompleto",
+      "resetTitle": "Restaurar valores integrados",
+      "resetBody": "Vuelve a escribir el límite de fragmentos de enjambre y de subexpertos a 0 (valores integrados) y lo guarda de inmediato en swarm_config.json; las siguientes distribuciones de enjambre lo siguen.",
+      "resetPrimary": "Restaurar y guardar",
+      "saveFailedText": "Error al guardar: {reason}. Se sigue mostrando la última configuración cargada correctamente; revisa la pasarela y vuelve a intentarlo.",
+      "saveToast": "Error al guardar los límites del enjambre: {reason}. Revisa la conexión con la pasarela y vuelve a intentarlo."
+    },
+    "team": {
+      "title": "Lanzamiento de equipo / enjambre en un clic (team.run · spawn paralelo real)",
+      "goalPlaceholder": "Descripción del objetivo (p. ej. diseñar el contrato de API de inicio de sesión, implementar el código, escribir pruebas unitarias)",
+      "running": "Equipo en ejecución…",
+      "launch": "Lanzar equipo de expertos",
+      "note": "Detección automática de roles → los miembros expertos se inician en paralelo → el líder sintetiza. Sin clave de API, los miembros arrancan de verdad pero las llamadas al modelo fallan (se informa con honestidad). Los enjambres (doble líder) se despliegan durante el análisis en los modos enjambre / OmniTranscend; consulta la tarjeta «Control de enjambre».",
+      "strategy": "Estrategia {strategy} · {members} sección(es) de salida de miembros",
+      "error": "Error de ejecución del equipo"
+    },
+    "background": {
+      "title": "Enjambre en segundo plano (team.run.background · registro long_running)",
+      "goalPlaceholder": "Objetivo del enjambre en segundo plano… (devuelve un taskId de inmediato; la ejecución no bloquea)",
+      "launch": "Iniciar enjambre en segundo plano",
+      "task": "Tarea {id}",
+      "status": "Estado {status}",
+      "retries": "Reintentos {count}/{max}",
+      "checkpoints": "Puntos de control {count}",
+      "note": "Los enjambres en segundo plano se registran en el registro long_running (latido de 15 s / puntos de control / estado terminal); la tarjeta «Calidad de ejecución de tareas» de la página de salud del motor también los ve. La síntesis del lead y la salida de los miembros se escriben en los puntos de control.",
+      "started": "Enjambre en segundo plano iniciado",
+      "startFailed": "Error al iniciar",
+      "pollFailed": "Error al actualizar el estado de la tarea en segundo plano: {reason} (la tarea sigue en ejecución y se reintentará automáticamente más tarde)"
+    },
+    "comp": {
+      "title": "Composiciones persistentes de equipos de expertos (team.compositions.*)",
+      "namePlaceholder": "Nombre de la composición",
+      "goalPlaceholder": "Descripción del objetivo",
+      "membersPlaceholder": "Lista de miembros (una por línea: rol: descripción)\nArquitectura: contrato de API\nImplementación: lógica central",
+      "save": "Guardar composición",
+      "load": "Cargar",
+      "rerun": "Reejecutar en segundo plano",
+      "delete": "Eliminar",
+      "empty": "Aún no hay composiciones guardadas; completa el formulario de arriba para guardar una. La reejecución inyecta la lista de miembros como composición del equipo en el objetivo (participa en la detección de roles).",
+      "deleteTitle": "Eliminar composición de equipo",
+      "deleteBody": "Elimina la composición de equipo guardada «{name}»; su objetivo y lista de miembros también se eliminan. Esta acción no se puede deshacer.",
+      "retryLoad": "Reintentar",
+      "listFailed": "team.compositions.list falló",
+      "saveFailed": "team.compositions.save falló",
+      "removeFailed": "team.compositions.remove falló",
+      "needName": "Introduce un nombre de composición de equipo antes de guardar.",
+      "saveErrorPrefix": "Error al guardar: {reason}",
+      "saveToast": "Error al guardar la composición de equipo: {reason}. Revisa la conexión con la pasarela o los registros del backend y vuelve a intentarlo.",
+      "removeErrorPrefix": "Error al eliminar: {reason}",
+      "removeToast": "Error al eliminar la composición de equipo «{name}»: {reason}. Reinténtalo más tarde o revisa los registros del backend."
+    },
+    "behavior": {
+      "title": "Destilación del comportamiento del usuario → adaptar el agente principal",
+      "events": "Eventos de comportamiento {count}",
+      "turns": "Turnos de conversación {count}",
+      "topTools": "Herramientas principales:",
+      "missing": "Resumen de comportamiento no disponible (fallo de memory.behavior.summary o pasarela no lista): no se muestran ceros falsos.",
+      "profile": "Perfil de usuario: {role} · {tone}",
+      "expertise": "Experiencia: {expertise}",
+      "sources": "De {count} entradas de contexto",
+      "injected": "Inyectado en el agente principal",
+      "notInjected": "No inyectado (muestras insuficientes)",
+      "note": "Cada turno de chat se registra mediante record_behavior (captura de comportamiento B3, agregada por memory.behavior.summary). El perfil es el del usuario, extraído de forma determinista por agent.profile.auto del contexto reciente (sin consumir tokens). Cuando la confianza es alta (rol no neutral y muestras ≥ {minSources}), se inyecta una línea de indicación suave en el agente principal para ajustar la profundidad terminológica y los ejemplos; de lo contrario no se inyecta: mejor no adivinar que inducir a error.",
+      "profileFailedText": "Error al leer el perfil de usuario (agent.profile.auto): {reason}."
+    },
+    "agents": {
+      "title": "Agentes predefinidos (agents.list, integrados primero)",
+      "builtin": "Integrado",
+      "main": "Agente principal",
+      "disabled": "Deshabilitado",
+      "noDescription": "(sin descripción)",
+      "defaultModel": "(enrutamiento de modelo predeterminado)",
+      "emptyNote": "La pasarela devolvió una lista de agentes vacía; los agentes integrados los escribe seed_builtins() en data_dir/agents.json al primer inicio, por lo que una lista vacía significa que el registro no se inicializó o no se pudo leer. Actualiza la página Gestionar agentes para comprobarlo."
+    },
+    "experts": {
+      "title": "Grupo de expertos / biblioteca de expertos predefinidos (experts.list · referencia con {'@'} en el chat)",
+      "note": "Escribe {'@'} en el cuadro de chat para elegir y referenciar un experto o agente predefinido de abajo; «Referenciar en el chat» copia {'@'}nombre al portapapeles, pégalo en el compositor (la referencia es una anotación del texto del mensaje y no reescribe el payload de envío).",
+      "cite": "Referenciar en el chat {'@'}",
+      "expertise": "Experiencia: {list}",
+      "skills": "Habilidades dedicadas: {list}",
+      "playbook": "Playbook {count} pasos",
+      "emptyNote": "La pasarela devolvió una biblioteca de expertos vacía (experts.list funciona pero la lista es 0); comprueba si la biblioteca de expertos integrada en agent::expertise se ha vaciado; si también aparece el error rojo de arriba, la pasarela no está lista."
+    },
+    "eco": {
+      "title": "Equipos de agentes / equipos de expertos / enjambres / ecosistema de terceros",
+      "agents": "Equipos de agentes: core/agent/team.rs ya ofrece Team/Mailbox/topología de dependencias (capacidad real del núcleo); la UI de orquestación de equipos se está cableando (estado honesto).",
+      "swarm": "Enjambres: los modos enjambre / OmniTranscend incluyen enjambres de doble líder; consulta la tarjeta «Modo y enjambre» arriba (max_swarm_shards).",
+      "parallel": "Tres tipos de coordinación paralela (agentes / equipos / expertos): fan-out de dispatch + trellis de subagentes basado en eventos (core/orchestration ya cableado).",
+      "thirdParty": "Expertos y equipos de expertos de terceros: market.import puede importar manifiestos de plugins de terceros; los perfiles de expertos se muestran mediante experts.list (preajustes destilados)."
+    },
+    "cite": {
+      "copied": "«{ref}» copiado; pégalo en el compositor del chat para referenciarlo",
+      "manual": "Sintaxis de referencia: «{ref}»; pégalo en el compositor del chat"
+    },
+    "loadFailed": "Error de carga: {error}",
+    "listSeparator": ", ",
+    "memberSep": ": ",
+    "memberListSep": "; ",
+    "rerunGoalPrefix": "Composición del equipo: {roster}. Objetivo: ",
+    "rerunGoalOnly": "Objetivo: ",
+    "reason": "Motivo: {reason}."
+  },
+  "petView": {
+    "subtitle": "(animación impulsada por el estado de ánimo)",
+    "overlay": {
+      "unsupportedTitle": "La ventana de mascota de escritorio no está disponible aquí (se requiere edición de escritorio)",
+      "hide": "Ocultar ventana de mascota",
+      "show": "Mostrar ventana de mascota",
+      "note": "La ventana de mascota de escritorio es una ventana independiente siempre visible (fuera de la barra de tareas, se puede arrastrar, doble clic para acariciar); la mascota de la página tiene su propio interruptor en Ajustes → Mascota.",
+      "lastError": " La última acción falló: {error}",
+      "unknownError": "error desconocido"
+    },
+    "refresh": "Actualizar",
+    "render": {
+      "aria": "Modo de renderizado y vista",
+      "modeAria": "Modo de renderizado",
+      "svg": "Vector 2.5D",
+      "3d": "3D",
+      "3dTitleOk": "3D real: cambia frente / 45° / perfil / espalda",
+      "3dTitleUnsupported": "WebGL no está disponible en este entorno",
+      "viewsAria": "Vista",
+      "autoRotate": "Rotación automática",
+      "webglHint": "WebGL no está disponible aquí; el renderizado vuelve a vector 2.5D (el personaje sigue completo, solo faltan las vistas 3D)."
+    },
+    "view": {
+      "front": "Frente",
+      "threeQuarter": "Perfil 45°",
+      "side": "Perfil",
+      "back": "Espalda"
+    },
+    "stats": {
+      "energyAffection": "Energía {energy}/100 · Afecto {affection}",
+      "tasks": "✅ Tareas {count}",
+      "tools": "🔧 Herramientas {count}",
+      "observed": "📖 Observado {tokens} tok"
+    },
+    "mind": {
+      "hint": "Observa cada salida en streaming y cada llamada de herramienta: las tareas completadas se celebran y ganan experiencia; tras un largo periodo sin interacción, se acurruca para dormir."
+    },
+    "psi": {
+      "title": "🧠 Viky · Motor de conciencia PSI",
+      "meta": "Ritmo de fase: {circadian} · Estado dominante: {dominant}",
+      "loading": "Leyendo el estado del motor…",
+      "dim": {
+        "valence": "Valencia",
+        "arousal": "Activación",
+        "curiosity": "Curiosidad",
+        "confidence": "Confianza",
+        "connection": "Conexión",
+        "growth": "Crecimiento",
+        "certainty": "Certeza",
+        "existence": "Existencia"
+      },
+      "hint": "La mascota es la capa corpórea de Viky: ocho dimensiones emocionales impulsan sus expresiones en tiempo real, leyendo solo el estado real del motor.",
+      "off": "El motor de conciencia PSI (brain.status) no está conectado; la mascota vuelve a estados de ánimo locales."
+    },
+    "actions": {
+      "pet": "Acariciar",
+      "feed": "Dar una golosina"
+    },
+    "hint": "La energía decae 1 cada 10 segundos; por debajo de 20 entra en estado somnoliento. Interactuar restaura energía y aumenta el afecto.",
+    "skins": {
+      "title": "Elegir un skin"
+    },
+    "skin": {
+      "cat": {
+        "name": "Aprendiz gato naranja",
+        "desc": "Gato calicó · estilo clásico adorable"
+      },
+      "blue": {
+        "name": "Espíritu margarita",
+        "desc": "Espíritu margarita · doncella novia"
+      },
+      "pink": {
+        "name": "Espíritu sakura",
+        "desc": "Espíritu sakura · princesa de pétalos"
+      },
+      "purple": {
+        "name": "Espíritu lavanda",
+        "desc": "Espíritu lavanda · doncella de niebla violeta"
+      },
+      "green": {
+        "name": "Espíritu trébol",
+        "desc": "Espíritu trébol · doncella afortunada"
+      },
+      "generic": "skin {kind}",
+      "princess": {
+        "name": "Princesa Margarita · Noche estrellada",
+        "desc": "Cabello lila plateado · corona de margaritas · aguamarina · brillo estrellado"
+      }
+    },
+    "mood": {
+      "normal": "Tomando sol",
+      "happy": "Mueve la cola feliz",
+      "sleepy": "Acurrucado",
+      "working": "De patrulla",
+      "excited": "Saltando",
+      "sad": "Cabizbajo",
+      "celebrate": "¡Celebrando!",
+      "thinking": "Pensativo",
+      "laughing": "Divertido",
+      "attentive": "Mirando atento",
+      "curious": "Mirando curioso",
+      "alert": "Orejas erguidas"
+    },
+    "error": {
+      "contractGuard": "[guarda de contrato] pet.list devolvió {actual} skins ≠ {expected} esperados; se muestra el catálogo igualmente y se registra la deriva.",
+      "skinLoad": "Error al cargar el catálogo de skins (respaldo sin conexión activo): {error}",
+      "setSkin": "Error al cambiar de skin",
+      "action": "Error en la acción {action}",
+      "renderFallback": "Error de canvas 3D; se volvió a vector 2.5D: {reason}",
+      "renderInit": "Error al inicializar el renderizado 3D; se volvió a vector 2.5D: {error}"
+    }
+  },
+  "events": {
+    "desktopActionDone": "Acción de escritorio completada: {action}",
+    "reviewDone": "Revisión de código finalizada: {count} problema(s)"
+  },
+  "packs": {
+    "panel": {
+      "title": "Paquetes de capacidades",
+      "subtitle": "Elegidos por intención y fijados por sesión. Los resultados se muestran en la conversación.",
+      "listLabel": "Paquetes",
+      "actionsLabel": "Acciones",
+      "why": "Por qué este paquete",
+      "kept": "mantenido del turno anterior",
+      "previous": "Reemplazó: {pack}",
+      "confidence": "Confianza: {value} %",
+      "run": "Ejecutar",
+      "running": "Ejecutando…",
+      "failed": "La ejecución falló",
+      "degraded": "Degradado: {reason}",
+      "declaredHint": "Solo declarado: bloqueos abajo.",
+      "playAudio": "Reproducir audio",
+      "audioFailed": "No se pudo cargar el audio."
+    },
+    "status": {
+      "wired": "Conectado",
+      "declared": "Declarado"
+    },
+    "reason": {
+      "session-start": "Elegido al inicio de la sesión",
+      "intent-change": "Cambió el tipo de tarea",
+      "manual": "Elegido manualmente",
+      "settings-entry": "Abierto desde ajustes"
+    },
+    "field": {
+      "source": "Archivo origen (ruta del espacio)",
+      "format": "Formato",
+      "prompt": "Indicación",
+      "size": "Tamaño"
+    },
+    "threeD": {
+      "name": "3D y Gaussian splatting",
+      "desc": "Generar/inspeccionar/exportar activos 3D. Sin motor local devuelve parámetros + plan + puente de herramientas externas, nunca un render falso.",
+      "action": {
+        "plan": "Parámetros y plan",
+        "export": "Exportar"
+      },
+      "field": {
+        "targetFaces": "Caras objetivo",
+        "format": "Formato de exportación",
+        "engine": "Motor"
+      },
+      "degraded": "No hay motor 3D/splat local: esta ejecución devuelve parámetros, plan y puente externo."
+    },
+    "audio": {
+      "name": "Edición y generación de audio",
+      "desc": "Cortar, concatenar y reducir ruido con ffmpeg; voz con SAPI local. Archivos reales, reproducibles en el chat.",
+      "action": {
+        "trim": "Cortar",
+        "concat": "Concatenar",
+        "denoise": "Reducir ruido",
+        "generate": "Generar"
+      },
+      "field": {
+        "sources": "Archivos origen (separados por comas)",
+        "start": "Inicio (segundos)",
+        "duration": "Duración (segundos)",
+        "text": "Texto a leer"
+      },
+      "degraded": "ffmpeg (o el backend de voz local) no está disponible."
+    },
+    "office": {
+      "name": "PPT y Excel",
+      "desc": "Archivos .pptx/.xlsx reales desde un esquema o una tabla, con vista previa en el chat.",
+      "action": {
+        "pptx": "Diapositivas",
+        "xlsx": "Hoja"
+      },
+      "field": {
+        "content": "Contenido (esquema / filas)",
+        "title": "Título"
+      },
+      "degraded": "python-pptx / openpyxl no están disponibles."
+    },
+    "image": {
+      "name": "Diseño de imagen",
+      "desc": "Carteles, logos, portadas. Solo declarado hasta conectar un proveedor de imágenes.",
+      "action": {
+        "design": "Diseñar"
+      },
+      "degraded": "El proveedor de imágenes no está conectado.",
+      "blocker": {
+        "provider": "El perfil del modelo debe declarar salida de imagen.",
+        "executor": "packs.execute aún no tiene rama de imagen."
+      }
+    },
+    "database": {
+      "name": "Diseño de bases de datos",
+      "desc": "Diseño de esquema/DDL/ER. Solo declarado hasta conectar un conector real.",
+      "action": {
+        "schema": "Esquema"
+      },
+      "field": {
+        "engine": "Motor",
+        "content": "Requisitos"
+      },
+      "degraded": "El conector de base de datos no está conectado.",
+      "blocker": {
+        "driver": "Sin driver real de postgres/mysql/sqlite.",
+        "rollback": "Sin reversión de migraciones ni validación en base espejo."
+      }
+    },
+    "backend": {
+      "name": "Desarrollo backend",
+      "desc": "Andamiaje de servicios y endpoints. Solo declarado.",
+      "action": {
+        "scaffold": "Andamiaje"
+      },
+      "field": {
+        "stack": "Stack",
+        "content": "Requisitos"
+      },
+      "degraded": "Las plantillas de backend no están conectadas.",
+      "blocker": {
+        "template": "Sin conjunto de plantillas compilables sin conexión.",
+        "recovery": "Sin recuperación ante conflictos de puerto o descargas fallidas."
+      }
+    },
+    "frontend": {
+      "name": "Desarrollo frontend",
+      "desc": "Páginas y componentes. Solo declarado.",
+      "action": {
+        "page": "Página"
+      },
+      "field": {
+        "framework": "Framework",
+        "content": "Requisitos"
+      },
+      "degraded": "Las plantillas de frontend no están conectadas.",
+      "blocker": {
+        "template": "Sin plantillas ni caché de dependencias.",
+        "visual": "Aceptación visual (capturas de referencia) no conectada."
+      }
     }
   }
 }

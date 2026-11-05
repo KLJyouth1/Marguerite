@@ -338,13 +338,23 @@ mod tests {
 
     #[test]
     fn skin_catalog_size_equals_six() {
-        assert_eq!(SKIN_CATALOG.len(), 6, "皮肤目录必须是猫 + 5 精灵（含玛格丽特公主）");
+        assert_eq!(
+            SKIN_CATALOG.len(),
+            6,
+            "皮肤目录必须是猫 + 5 精灵（含玛格丽特公主）"
+        );
     }
 
     #[test]
     fn kind_is_consistent_with_skin_id() {
         assert_eq!(PetSkinId::Cat.kind(), PetKind::Beast);
-        for s in [PetSkinId::Blue, PetSkinId::Pink, PetSkinId::Purple, PetSkinId::Green, PetSkinId::Princess] {
+        for s in [
+            PetSkinId::Blue,
+            PetSkinId::Pink,
+            PetSkinId::Purple,
+            PetSkinId::Green,
+            PetSkinId::Princess,
+        ] {
             assert_eq!(s.kind(), PetKind::Humanoid, "精灵 {:?} 必须为人型", s);
         }
     }
@@ -355,7 +365,11 @@ mod tests {
             let id = PetSkinId::parse(s.as_str());
             assert_eq!(id, *s, "{s:?} parse 往返失败");
         }
-        assert_eq!(PetSkinId::parse("unknown"), PetSkinId::Cat, "未知皮肤回退到 Cat");
+        assert_eq!(
+            PetSkinId::parse("unknown"),
+            PetSkinId::Cat,
+            "未知皮肤回退到 Cat"
+        );
     }
 
     #[test]
@@ -382,7 +396,14 @@ mod tests {
 
     #[test]
     fn mood_roundtrip_parse() {
-        for m in [PetMood::Normal, PetMood::Happy, PetMood::Sleepy, PetMood::Working, PetMood::Excited, PetMood::Sad] {
+        for m in [
+            PetMood::Normal,
+            PetMood::Happy,
+            PetMood::Sleepy,
+            PetMood::Working,
+            PetMood::Excited,
+            PetMood::Sad,
+        ] {
             assert_eq!(PetMood::parse(m.as_str()), m);
         }
         assert_eq!(PetMood::parse("nonsense"), PetMood::Normal);

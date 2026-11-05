@@ -76,6 +76,27 @@
     </section>
 
     <p class="terminal-note">{{ t('terminal.note') }}</p>
+
+    <!-- 跨平台终端后端：探测/指定执行/自动选择。此前三条 RPC 只有后端与测试。 -->
+    <section class="terminal-backends" data-testid="terminal-backends">
+      <div class="terminal-backends__head">
+        <code>terminal.backends.status / terminal.backend.exec / terminal.backend.auto</code>
+        <button class="btn btn--sm btn--ghost" :disabled="Boolean(backendBusy)" @click="refreshTerminalStatus">sandbox.terminal.status</button>
+      </div>
+      <form class="terminal-backends__row" @submit.prevent="runBackend(false)">
+        <input
+          v-model="backendCommand"
+          class="terminal-input"
+          type="text"
+          placeholder="cmd"
+          aria-label="terminal.backend.exec"
+          :disabled="Boolean(backendBusy)"
+        />
+        <button class="btn btn--sm btn--ghost" type="submit" :disabled="Boolean(backendBusy) || !backendCommand.trim()">terminal.backend.exec</button>
+        <button class="btn btn--sm btn--ghost" type="button" :disabled="Boolean(backendBusy) || !backendCommand.trim()" @click="runBackend(true)">terminal.backend.auto</button>
+      </form>
+      <pre v-if="backendResult" class="terminal-backends__result">{{ backendResult }}</pre>
+    </section>
   </div>
 </template>
 
@@ -285,6 +306,42 @@ function startPolling(): void {
   pollTimer = window.setInterval(() => { void poll() }, 250)
 }
 
+/* ── 跨平台终端后端（WSL / Docker / Native）─────────────────────
+ * 这三条 RPC 此前在界面上零入口：用户不知道自己的终端跑在哪种后端上，
+ * 也无法在 Windows 上主动用 WSL/Docker 执行一条命令。 */
+const backendCommand = ref('')
+const backendBusy = ref('')
+const backendResult = ref('')
+
+async function runBackend(auto: boolean): Promise<void> {
+  const cmd = backendCommand.value.trim()
+  if (!cmd || backendBusy.value) return
+  backendBusy.value = auto ? 'terminal.backend.auto' : 'terminal.backend.exec'
+  backendResult.value = ''
+  try {
+    const method = auto ? 'terminal.backend.auto' : 'terminal.backend.exec'
+    const data = await rpc.call<Record<string, unknown>>(method, {
+      cmd,
+      ...(cwd.value ? { cwd: cwd.value } : {}),
+    })
+    backendResult.value = `${method}: ${JSON.stringify(data).slice(0, 300)}`
+  } catch (e) {
+    backendResult.value = `执行失败：${e instanceof Error ? e.message : String(e)}`
+  } finally { backendBusy.value = '' }
+}
+
+async function refreshTerminalStatus(): Promise<void> {
+  if (!terminalId || backendBusy.value) return
+  backendBusy.value = 'sandbox.terminal.status'
+  backendResult.value = ''
+  try {
+    const data = await rpc.call<Record<string, unknown>>('sandbox.terminal.status', { terminalId })
+    backendResult.value = `sandbox.terminal.status: ${JSON.stringify(data).slice(0, 300)}`
+  } catch (e) {
+    backendResult.value = `读取失败：${e instanceof Error ? e.message : String(e)}`
+  } finally { backendBusy.value = '' }
+}
+
 async function spawn(): Promise<void> {
   busy.value = true
   error.value = ''
@@ -382,8 +439,9 @@ async function interrupt(): Promise<void> {
   if (!terminalId || !running.value) return
   try {
     await rpc.call('sandbox.terminal.key', { terminalId, sequence: 'ctrl-c' })
-  } catch {
-    // 中断失败不破坏会话
+  } catch (e) {
+    // 中断失败不破坏会话，但用户按了 Ctrl-C 必须知道它没生效。
+    error.value = `中断失败：${e instanceof Error ? e.message : String(e)}。终端仍在运行，可重试或直接终止。`
   }
 }
 
@@ -435,16 +493,16 @@ onUnmounted(() => {
 
 <style scoped>
 .terminal-stage { padding: 24px 28px; max-width: 1080px; margin: 0 auto; }
-.terminal-badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: color-mix(in srgb, var(--text) 8%, var(--card)); font-size: 12px; color: var(--text-dim); }
+.terminal-badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: color-mix(in srgb, var(--text) 8%, var(--card)); font-size: var(--fs-xs); color: var(--text-dim); }
 .terminal-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-dim); }
 .terminal-badge.is-running .terminal-dot { background: var(--accent); }
-.terminal-warning { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; padding: 8px 12px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--warn) 12%, transparent); color: var(--warn); font-size: 12px; }
+.terminal-warning { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; padding: 8px 12px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--warn) 12%, transparent); color: var(--warn); font-size: var(--fs-xs); }
 .terminal-shell { background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); overflow: hidden; }
-.terminal-shell__head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--hairline); font-size: 12px; color: var(--text-dim); }
+.terminal-shell__head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--hairline); font-size: var(--fs-xs); color: var(--text-dim); }
 .terminal-shell__head code { font-family: var(--font-mono); }
-.terminal-shell__roots { flex: 0 0 auto; padding: 0 8px; border: 1px solid var(--hairline); border-radius: 999px; font-size: 11px; color: var(--text-dim); cursor: help; white-space: nowrap; }
-.terminal-shell__shell { font-size: 11px; color: var(--accent); }
-.terminal-shell__hint { font-size: 11px; }
+.terminal-shell__roots { flex: 0 0 auto; padding: 0 8px; border: 1px solid var(--hairline); border-radius: 999px; font-size: var(--fs-2xs); color: var(--text-dim); cursor: help; white-space: nowrap; }
+.terminal-shell__shell { font-size: var(--fs-2xs); color: var(--accent); }
+.terminal-shell__hint { font-size: var(--fs-2xs); }
 /* 输出区随视口生长：旧实现固定 320px/60vh，高窗下方全是死留白（拥挤感的
    反面——浪费）。高度 = 视口减去标题头/输入行/脚注的实测开销，再夹住上下
    界；专注模式隐藏标题头后，同式给出更大的偏移。 */
@@ -455,7 +513,7 @@ onUnmounted(() => {
   padding: 14px 12px;
   background: var(--bg);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   line-height: 1.6;
   white-space: pre-wrap;
   word-break: break-all;
@@ -463,9 +521,14 @@ onUnmounted(() => {
 }
 .terminal-stage--focus .control-stage__header { display: none; }
 .terminal-stage--focus .terminal-output { height: clamp(280px, calc(100vh - 200px), 1800px); }
-.terminal-lost { margin: 0; padding: 4px 12px; font-size: 11px; color: var(--warn); border-top: 1px solid var(--hairline); }
+.terminal-lost { margin: 0; padding: 4px 12px; font-size: var(--fs-2xs); color: var(--warn); border-top: 1px solid var(--hairline); }
 .terminal-input-row { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--hairline); }
 .terminal-prompt { font-family: var(--font-mono); color: var(--accent); font-weight: 700; }
-.terminal-input { flex: 1; padding: 9px 12px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-family: var(--font-mono); font-size: 12px; }
-.terminal-note { margin: 12px 0 0; font-size: 12px; color: var(--text-dim); }
+.terminal-input { flex: 1; padding: 9px 12px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-family: var(--font-mono); font-size: var(--fs-xs); }
+.terminal-backends { display: grid; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-surface); }
+.terminal-backends__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); color: var(--text-muted); font-size: var(--fs-xs); }
+.terminal-backends__row { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.terminal-backends__row .terminal-input { flex: 1 1 220px; }
+.terminal-backends__result { margin: 0; max-height: 140px; overflow: auto; white-space: pre-wrap; word-break: break-word; color: var(--text-muted); font-size: var(--fs-xs); }
+.terminal-note { margin: 12px 0 0; font-size: var(--fs-xs); color: var(--text-dim); }
 </style>

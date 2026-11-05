@@ -152,11 +152,7 @@ impl SparseVector {
             return;
         }
         let mut order: Vec<usize> = (0..FLY_DIM).filter(|&i| self.counts[i] > 0).collect();
-        order.sort_by(|&a, &b| {
-            self.counts[b]
-                .cmp(&self.counts[a])
-                .then_with(|| a.cmp(&b))
-        });
+        order.sort_by(|&a, &b| self.counts[b].cmp(&self.counts[a]).then_with(|| a.cmp(&b)));
         let keep: std::collections::HashSet<usize> = order.into_iter().take(k).collect();
         for (i, c) in self.counts.iter_mut().enumerate() {
             if !keep.contains(&i) {
@@ -355,7 +351,11 @@ impl FlyHashIndex {
                 score: e.fingerprint.similarity(&fp),
             })
             .collect();
-        hits.sort_by(|a, b| b.score.partial_cmp(&a.score).unwrap_or(std::cmp::Ordering::Equal));
+        hits.sort_by(|a, b| {
+            b.score
+                .partial_cmp(&a.score)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
         hits.truncate(k);
         hits
     }
@@ -378,7 +378,14 @@ mod tests {
 
     fn unrelated_corpus(n: usize) -> Vec<String> {
         (0..n)
-            .map(|i| format!("sensor reading channel {} reports voltage level {} and temperature {}", i, i * 7 % 13, i * 3 + 20))
+            .map(|i| {
+                format!(
+                    "sensor reading channel {} reports voltage level {} and temperature {}",
+                    i,
+                    i * 7 % 13,
+                    i * 3 + 20
+                )
+            })
             .collect()
     }
 
@@ -400,8 +407,16 @@ mod tests {
         let text = "the quick brown fox jumps over the lazy dog and the agile cat chases the mouse";
         let vec = project(text, 7);
         // 稀疏度接近 5%（允许 2%~10% 波动，由 token 去重决定）
-        assert!(vec.sparsity() + 1e-9 >= 0.02, "sparsity too low: {}", vec.sparsity());
-        assert!(vec.sparsity() - 1e-9 <= 0.10, "sparsity too high: {}", vec.sparsity());
+        assert!(
+            vec.sparsity() + 1e-9 >= 0.02,
+            "sparsity too low: {}",
+            vec.sparsity()
+        );
+        assert!(
+            vec.sparsity() - 1e-9 <= 0.10,
+            "sparsity too high: {}",
+            vec.sparsity()
+        );
         // 确有一定量激活维度
         assert!(vec.activated() > 0);
     }
@@ -430,7 +445,11 @@ mod tests {
         assert!(!hits.is_empty());
         // 命中项里同族靠前
         let top = &hits[0];
-        assert!(top.key.starts_with('a'), "top hit should be family A, got {}", top.key);
+        assert!(
+            top.key.starts_with('a'),
+            "top hit should be family A, got {}",
+            top.key
+        );
         // 同族分数超过异族最低分（同族更近）
         let a_min = hits
             .iter()
@@ -463,11 +482,11 @@ mod tests {
         }
         let query = "the quick fox leaps over the lazy dog tonight";
         let hits = idx.query(query, 10);
-        let recalled = hits
-            .iter()
-            .filter(|h| h.key.starts_with("family"))
-            .count();
-        assert!(recalled >= 1, "expected >=1 family recall in top-10, got {recalled}");
+        let recalled = hits.iter().filter(|h| h.key.starts_with("family")).count();
+        assert!(
+            recalled >= 1,
+            "expected >=1 family recall in top-10, got {recalled}"
+        );
         // 精度：top-5 内不允许无关项挤占同族（同族应至少占 1 席）
         let top5_family = hits
             .iter()

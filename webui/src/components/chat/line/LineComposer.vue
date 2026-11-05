@@ -328,12 +328,12 @@ function writeStage(next: LineStage): void {
   flex-direction: column;
   gap: var(--sp-2);
   padding: var(--sp-2) 0;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text);
 }
 
 .lc--gone {
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 
@@ -361,7 +361,7 @@ function writeStage(next: LineStage): void {
   color: var(--text);
   cursor: pointer;
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--fs-xs);
   padding: 0;
   text-align: left;
 }
@@ -419,7 +419,7 @@ function writeStage(next: LineStage): void {
 }
 
 .lc__shape {
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
   font-variant-numeric: tabular-nums;
   word-break: break-word;
@@ -434,7 +434,7 @@ function writeStage(next: LineStage): void {
   padding: 1px 8px;
   border: 1px dashed var(--hairline);
   border-radius: 999px;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
   cursor: help;
 }
@@ -466,7 +466,7 @@ function writeStage(next: LineStage): void {
   padding: 2px 8px;
   border: 1px solid var(--hairline);
   border-radius: 999px;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   font-variant-numeric: tabular-nums;
 }
 
@@ -497,7 +497,7 @@ function writeStage(next: LineStage): void {
   align-items: flex-start;
   gap: 5px;
   margin: 0;
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   color: var(--danger);
 }
 
@@ -535,7 +535,7 @@ function writeStage(next: LineStage): void {
   padding: 6px 9px;
   border: 1px dashed color-mix(in srgb, var(--warn) 45%, var(--hairline));
   border-radius: var(--radius-sm);
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   color: var(--warn);
 }
 
@@ -547,17 +547,17 @@ function writeStage(next: LineStage): void {
 }
 
 .lc__pfTitle {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   font-weight: 600;
 }
 
 .lc__spin {
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--accent);
 }
 
 .lc__idle {
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 
@@ -571,7 +571,7 @@ function writeStage(next: LineStage): void {
   background: transparent;
   color: var(--text);
   cursor: pointer;
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   padding: 3px 10px;
   transition: border-color var(--dur-fast) var(--ease-standard);
 }
@@ -590,7 +590,7 @@ function writeStage(next: LineStage): void {
   align-items: center;
   gap: 6px;
   margin: 0;
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 
@@ -612,7 +612,7 @@ function writeStage(next: LineStage): void {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   color: var(--danger);
 }
 
@@ -624,7 +624,7 @@ function writeStage(next: LineStage): void {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   color: var(--warn);
 }
@@ -635,7 +635,7 @@ function writeStage(next: LineStage): void {
   display: flex;
   flex-direction: column;
   gap: 3px;
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   color: var(--text);
 }
 
@@ -652,7 +652,7 @@ function writeStage(next: LineStage): void {
   border-left: 3px solid var(--danger);
   border-radius: var(--radius-xs);
   background: color-mix(in srgb, var(--danger) 10%, var(--card));
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
 }
 
 .lc__failLabel {
@@ -666,7 +666,7 @@ function writeStage(next: LineStage): void {
   word-break: break-word;
 }
 
-@media (max-width: 520px) {
+@media (max-width: 640px) {
   .lc__gate,
   .lc__refresh {
     margin-left: 0;

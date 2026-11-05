@@ -136,11 +136,11 @@
   }
   /* Slow heat rising up the viewport. */
   [data-theme="ember"] body::before {
-    animation: ember-rise 26s linear infinite; /* motion-allow */
+    animation: ember-rise var(--dur-ambient-26000) linear infinite; /* motion-allow */
   }
   /* Sparse specks rise faster and further. */
   [data-theme="ember"] body::after {
-    animation: ember-drift 34s linear infinite; /* motion-allow */
+    animation: ember-drift var(--dur-ambient-34000) linear infinite; /* motion-allow */
   }
   /* Ember flicker: a low, slow, irregular breathe well above seizure territory
      -- doubled period so every opacity step is >=~1s apart. */

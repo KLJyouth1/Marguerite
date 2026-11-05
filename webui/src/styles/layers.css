@@ -1,0 +1,60 @@
+/*
+ * Marguerite 应用级层级 token（唯一真源）
+ * ---------------------------------------------------------------------------
+ * 分层顺序（数值从低到高）：
+ *
+ *   内容 content            0
+ *   辅助轨 aux            100   提示条 / 状态条 / 底部 tab / 气氛层
+ *   工作台侧板 workbench  400   工作台 overlay 面板与移动端工作台对话框
+ *   桌宠 pet              600   全局页内桌宠（DesktopPet）
+ *   抽屉/侧栏 drawer     700+  遮罩 700 / 面板 710 / 抽屉内浮出菜单 720
+ *   弹窗 modal           800+  遮罩 800 / 对话框 810 / 置顶确认层 840
+ *   通知/右键/悬停提示   860-880
+ *   全屏 Boot            2147483000
+ *
+ * 引用方式：
+ *   1. CSS：z-index: var(--layer-pet);
+ *   2. TS/内联样式：import { LAYER } from '@/styles/layers' → style="{ zIndex: LAYER.pet }"
+ *      （LAYER 的值就是 `var(--layer-*)` 字符串，不是数字）
+ *
+ * 约定：浮层只引用 token，禁止再写数字。组件内部的局部堆叠（例如卡片里两个
+ * 伪元素）不属于应用级浮层，仍可保留局部数值——它们只在自身 stacking context 内生效。
+ */
+
+:root {
+  /* 内容与辅助轨 */
+  --layer-content: 0;
+  --layer-aux: 100;
+
+  /* 工作台侧板（AppWorkbench overlay / 移动端工作台对话框） */
+  --layer-workbench: 400;
+
+  /* 页内桌宠：高于工作台，低于抽屉/侧栏，所以抽屉打开时不会画在抽屉之上 */
+  --layer-pet: 600;
+  /* 桌宠自身的右键菜单/PSI 面板（只在桌宠 stacking context 内比较） */
+  --layer-pet-menu: 610;
+
+  /* 抽屉 / 侧栏：遮罩在面板之下。
+     A4 的「模态抽屉 + 汉堡遮罩」直接这样用：
+       汉堡遮罩 z-index: var(--layer-drawer-scrim);
+       抽屉面板 z-index: var(--layer-drawer);
+       抽屉内部浮出菜单 z-index: var(--layer-drawer-menu);
+     三者同属抽屉层，低于弹窗（--layer-modal），高于桌宠（--layer-pet）。 */
+  --layer-drawer-scrim: 700;
+  --layer-drawer: 710;
+  /* 侧栏图标轨的浮出菜单、侧栏提示等：高于面板，但同属抽屉层 */
+  --layer-drawer-menu: 720;
+
+  /* 弹窗：遮罩 → 对话框 → 置顶确认/诊断 */
+  --layer-modal-scrim: 800;
+  --layer-modal: 810;
+  --layer-modal-top: 840;
+
+  /* 通知、右键菜单、悬停提示 */
+  --layer-toast: 860;
+  --layer-context-menu: 870;
+  --layer-tip: 880;
+
+  /* 全屏 Boot（静态首屏 #mq-boot 与 BootOrchestra 共用同一档） */
+  --layer-boot: 2147483000;
+}

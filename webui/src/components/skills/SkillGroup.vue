@@ -89,7 +89,7 @@ const emit = defineEmits<{
   gap: 12px;
   grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
 }
-@media (max-width: 820px) {
+@media (max-width: 1100px) {
   .sk-tile-grid { grid-template-columns: 1fr; }
 }
 
@@ -98,7 +98,7 @@ const emit = defineEmits<{
   gap: 16px;
   grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
 }
-@media (max-width: 900px) {
+@media (max-width: 1100px) {
   .sk-tile-grid { grid-template-columns: 1fr; }
 }
 

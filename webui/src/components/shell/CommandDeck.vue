@@ -26,6 +26,7 @@
         type="button"
         class="cmd-deck__action"
         :data-action="action.id"
+        :data-entry-scope="action.id === 'open-settings' ? 'session' : undefined"
         :aria-keyshortcuts="ACTIVATION_KEYS"
         @click="emit('activate', action.id)"
         @keydown.enter.prevent="emit('activate', action.id)"
@@ -212,10 +213,38 @@ const reasonText = computed(() =>
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 767.98px) {
   .cmd-deck__reason {
     flex-basis: 100%;
     order: 3;
+  }
+}
+
+/* 手机（<480px）：指挥台压成单行（相位 + 原因 + 动作），原因省略号截断，
+   把垂直空间还给 hero —— 否则两条状态带会把问候语挤出视口。 */
+@media (max-width: 767.98px) {
+  .cmd-deck {
+    flex-wrap: nowrap;
+    padding: 6px 10px;
+    gap: 6px;
+  }
+
+  .cmd-deck__reason {
+    flex: 1 1 auto;
+    flex-basis: auto;
+    order: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .cmd-deck__actions {
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+  }
+
+  .cmd-deck__action-hint {
+    display: none;
   }
 }
 </style>

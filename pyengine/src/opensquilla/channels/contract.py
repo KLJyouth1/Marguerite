@@ -42,6 +42,24 @@ ALLOWED_CAPABILITY_TIERS: frozenset[str] = frozenset(
     }
 )
 
+#: How an adapter ships the model's text, declared on the module as
+#: ``OUTBOUND_TEXT_RENDERING``. This is the single source of truth behind the
+#: engine's "reply in plain text" channel hint: the prompt layer must not guess
+#: from the channel *name*, and a boolean cannot express the difference between
+#: "markup arrives as literal characters" and "markup is silently eaten".
+#:
+#:   ``verbatim``  — payload carries the author's characters unchanged, so
+#:                   CommonMark markers reach the reader as literal text.
+#:   ``rewritten`` — the adapter transforms markup first (markers deleted, links
+#:                   restructured); formatting is lost without any literal trace.
+#:   ``markdown``  — the channel renders the markup, so no instruction is owed.
+#:   ``mixed``     — different send paths disagree (a streaming card renders
+#:                   while the plain reply path ships literal characters), so no
+#:                   single answer is honest and the safe default is plain text.
+ALLOWED_OUTBOUND_TEXT_RENDERINGS: frozenset[str] = frozenset(
+    {"verbatim", "rewritten", "markdown", "mixed"}
+)
+
 #: ``DM_SAFETY_TIERS`` values that are valid for DM/group adapters.
 ALLOWED_DM_SAFETY_TIERS: frozenset[str] = frozenset({"safe", "confirm"})
 
@@ -713,6 +731,23 @@ def assert_capability_tier(module: ModuleType) -> None:
         )
 
 
+def assert_outbound_text_rendering(module: ModuleType) -> None:
+    """``OUTBOUND_TEXT_RENDERING`` must be declared, with an allowed value.
+
+    No default on purpose: an adapter that never states how it ships text is a
+    channel the prompt layer cannot advise the model about, and guessing either
+    way eventually tells the model to drop formatting the channel does render
+    (or to keep formatting the channel eats). Uses ``raise`` so the invariant
+    survives ``python -O`` like its siblings.
+    """
+    rendering = getattr(module, "OUTBOUND_TEXT_RENDERING", None)
+    if rendering not in ALLOWED_OUTBOUND_TEXT_RENDERINGS:
+        raise ValueError(
+            f"{module.__name__}.OUTBOUND_TEXT_RENDERING={rendering!r} must be one of "
+            f"{sorted(ALLOWED_OUTBOUND_TEXT_RENDERINGS)}"
+        )
+
+
 def assert_dm_safety_tiers(module: ModuleType) -> None:
     """DM/group adapters must declare a non-empty safety-tier tuple without admin-only.
 
@@ -761,6 +796,7 @@ def run_channel_contract(module: ModuleType) -> None:
     assertions (routing-key shape, mention parsing) below the call site.
     """
     assert_capability_tier(module)
+    assert_outbound_text_rendering(module)
     assert_dm_safety_tiers(module)
     assert_error_class_taxonomy(module)
 
@@ -768,6 +804,7 @@ def run_channel_contract(module: ModuleType) -> None:
 __all__ = [
     "ALLOWED_CAPABILITY_TIERS",
     "ALLOWED_DM_SAFETY_TIERS",
+    "ALLOWED_OUTBOUND_TEXT_RENDERINGS",
     "ALL_ERROR_CLASSES",
     "UNCLASSIFIED_ERROR_CLASS",
     "classify_channel_send_error",

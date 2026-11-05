@@ -139,7 +139,7 @@ onMounted(() => {
   justify-content: space-between;
   gap: 0.5rem;
   margin-bottom: 0.625rem;
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
   color: var(--text);
 }
@@ -357,17 +357,17 @@ onMounted(() => {
 }
 
 .composer-model-routing__option-label {
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
 }
 
 .composer-model-routing__option-desc {
   color: var(--text-muted);
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   line-height: 1.35;
 }
 
-@media (max-width: 520px) {
+@media (max-width: 640px) {
   .composer-model-routing {
     left: -2.75rem;
     width: calc(100vw - 32px);

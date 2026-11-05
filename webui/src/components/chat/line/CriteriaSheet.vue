@@ -172,7 +172,7 @@ function removeClause(index: number): void {
   gap: var(--sp-4);
   overflow-y: auto;
   width: 100%;
-  font-size: 12.5px;
+  font-size: var(--fs-xs);
   color: var(--text);
 }
 
@@ -183,7 +183,7 @@ function removeClause(index: number): void {
 }
 
 .crit__hint {
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 
@@ -195,14 +195,14 @@ function removeClause(index: number): void {
 
 .crit__title {
   margin: 0;
-  font-size: 12.5px;
+  font-size: var(--fs-xs);
   font-weight: 600;
 }
 
 .crit__sub,
 .crit__explain {
   margin: 0;
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 
@@ -222,7 +222,7 @@ function removeClause(index: number): void {
 }
 
 .crit__clauseNo {
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
   font-variant-numeric: tabular-nums;
   width: 16px;
@@ -235,7 +235,7 @@ function removeClause(index: number): void {
   border-radius: var(--radius-xs);
   background: transparent;
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   padding: 5px 7px;
 }
 
@@ -267,7 +267,7 @@ function removeClause(index: number): void {
   background: transparent;
   color: var(--text);
   cursor: pointer;
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   padding: 4px 10px;
 }
 
@@ -294,7 +294,7 @@ function removeClause(index: number): void {
 }
 
 .crit__default {
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
   cursor: pointer;
   text-decoration: underline dotted;
@@ -310,7 +310,7 @@ function removeClause(index: number): void {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 </style>

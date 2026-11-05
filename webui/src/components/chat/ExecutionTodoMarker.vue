@@ -69,7 +69,7 @@ defineProps<{
 }
 
 .execution-todo-marker__glyph {
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   font-weight: 750;
 }
 

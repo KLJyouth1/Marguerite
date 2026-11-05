@@ -63,17 +63,35 @@ const EXPERT_ROSTERS: &[(&str, &[(&str, &str)])] = &[
     (
         "deck_craft",
         &[
-            ("文档", "内容策略与叙事结构：明确受众、主线与每页主张，给出页面大纲与讲稿要点。"),
-            ("架构设计", "演示结构与信息层级：把大纲落成页序、每页版式与图表类型。"),
-            ("重构优化", "视觉与版式统一：检查配色、字号、留白与图表一致性，列出修改清单。"),
+            (
+                "文档",
+                "内容策略与叙事结构：明确受众、主线与每页主张，给出页面大纲与讲稿要点。",
+            ),
+            (
+                "架构设计",
+                "演示结构与信息层级：把大纲落成页序、每页版式与图表类型。",
+            ),
+            (
+                "重构优化",
+                "视觉与版式统一：检查配色、字号、留白与图表一致性，列出修改清单。",
+            ),
         ],
     ),
     (
         "fullstack_craft",
         &[
-            ("架构设计", "方案与接口设计：模块边界、数据模型、接口契约与失败路径。"),
-            ("编码实现", "前后端实现：给出可直接合并的代码改动与文件清单。"),
-            ("测试验证", "测试与验收：覆盖主路径、边界与回归，给出可复现命令。"),
+            (
+                "架构设计",
+                "方案与接口设计：模块边界、数据模型、接口契约与失败路径。",
+            ),
+            (
+                "编码实现",
+                "前后端实现：给出可直接合并的代码改动与文件清单。",
+            ),
+            (
+                "测试验证",
+                "测试与验收：覆盖主路径、边界与回归，给出可复现命令。",
+            ),
             ("安全", "安全审计：鉴权、注入、越权、密钥与依赖风险评估。"),
         ],
     ),
@@ -81,7 +99,10 @@ const EXPERT_ROSTERS: &[(&str, &[(&str, &str)])] = &[
         "strategy_council",
         &[
             ("调研", "市场与竞争事实：规模、玩家、政策与可核证数据。"),
-            ("架构设计", "战略路径与取舍：给出 2-3 条路线及各自代价与前提。"),
+            (
+                "架构设计",
+                "战略路径与取舍：给出 2-3 条路线及各自代价与前提。",
+            ),
             ("文档", "决策备忘录：结论、证据、风险与下一步负责人。"),
         ],
     ),
@@ -114,7 +135,10 @@ const EXPERT_ROSTERS: &[(&str, &[(&str, &str)])] = &[
     (
         "game_forge",
         &[
-            ("架构设计", "玩法与系统设计：核心循环、数值与经济、关卡节奏。"),
+            (
+                "架构设计",
+                "玩法与系统设计：核心循环、数值与经济、关卡节奏。",
+            ),
             ("编码实现", "原型实现：可运行的最小玩法闭环与资产清单。"),
             ("测试验证", "可玩性验证：操作、反馈、难度曲线与崩溃路径。"),
             ("重构优化", "性能与手感：帧率、输入延迟与资源体积优化项。"),
@@ -134,26 +158,56 @@ const EXPERT_ROSTERS: &[(&str, &[(&str, &str)])] = &[
     (
         "trae_fullstack_delivery",
         &[
-            ("前端架构", "组件边界与数据流：目录结构、状态归属、懒加载与性能预算。"),
-            ("后端架构", "接口契约与数据层：请求/响应/错误码、表结构与失败路径。"),
-            ("API 测试", "契约与边界：有效/无效/边界三类输入、错误码一致性、可复现命令。"),
-            ("DevOps", "发布与回滚：流水线阶段、灰度策略、监控阈值与运行手册。"),
+            (
+                "前端架构",
+                "组件边界与数据流：目录结构、状态归属、懒加载与性能预算。",
+            ),
+            (
+                "后端架构",
+                "接口契约与数据层：请求/响应/错误码、表结构与失败路径。",
+            ),
+            (
+                "API 测试",
+                "契约与边界：有效/无效/边界三类输入、错误码一致性、可复现命令。",
+            ),
+            (
+                "DevOps",
+                "发布与回滚：流水线阶段、灰度策略、监控阈值与运行手册。",
+            ),
         ],
     ),
     (
         "trae_design_to_code",
         &[
-            ("UI 设计", "组件与状态：变体/状态矩阵、设计 token、窄屏折叠与可访问性。"),
-            ("前端架构", "实现结构：token 落地、组件分层、响应式与交互状态。"),
-            ("性能优化", "前后对比：首屏与交互延迟基准、瓶颈定位、优化验证数据。"),
+            (
+                "UI 设计",
+                "组件与状态：变体/状态矩阵、设计 token、窄屏折叠与可访问性。",
+            ),
+            (
+                "前端架构",
+                "实现结构：token 落地、组件分层、响应式与交互状态。",
+            ),
+            (
+                "性能优化",
+                "前后对比：首屏与交互延迟基准、瓶颈定位、优化验证数据。",
+            ),
         ],
     ),
     (
         "trae_ai_feature",
         &[
-            ("AI 集成", "模型接入与编排：提示/工具最小集、评测集与通过门槛、成本与延迟。"),
-            ("后端架构", "服务侧落地：调用链、限流重试、缓存与失败降级路径。"),
-            ("合规审查", "数据与条款：收集类别、留存期限、第三方共享与风险分级。"),
+            (
+                "AI 集成",
+                "模型接入与编排：提示/工具最小集、评测集与通过门槛、成本与延迟。",
+            ),
+            (
+                "后端架构",
+                "服务侧落地：调用链、限流重试、缓存与失败降级路径。",
+            ),
+            (
+                "合规审查",
+                "数据与条款：收集类别、留存期限、第三方共享与风险分级。",
+            ),
         ],
     ),
 ];
@@ -257,7 +311,10 @@ pub fn image_source_question() -> crate::mode::ask::Question {
         options: vec![
             choice("网络获取图片", "联网检索/获取图片，需要出网且注意素材授权"),
             choice("自动生成图片", "由程序生成图表/示意，不外网取图"),
-            choice("指定目录图片", "使用本机目录中的现有图片；请在「其他」补充目录路径"),
+            choice(
+                "指定目录图片",
+                "使用本机目录中的现有图片；请在「其他」补充目录路径",
+            ),
         ],
         multi_select: false,
         allow_other: true,
@@ -285,7 +342,9 @@ pub fn outline_confirmation_question() -> crate::mode::ask::Question {
 ///
 /// 返回 `(导语, 问题集)`；问题集带分支依赖，由 clarify.rs 装载进
 /// [`crate::mode::ask::QuestionQueue`] 并按批派发卡。
-pub fn kickoff_questionnaire_for(team_id: &str) -> Option<(&'static str, Vec<crate::mode::ask::Question>)> {
+pub fn kickoff_questionnaire_for(
+    team_id: &str,
+) -> Option<(&'static str, Vec<crate::mode::ask::Question>)> {
     match team_id {
         "deck_craft" => Some((DECK_CRAFT_KICKOFF_INTRO, deck_craft_kickoff_questions())),
         _ => None,
@@ -310,7 +369,10 @@ fn deck_craft_kickoff_questions() -> Vec<crate::mode::ask::Question> {
             question: "这份 PPT 希望怎样生成？".into(),
             options: vec![
                 choice("操控电脑", "真实驱动本机安装的演示软件（如 WPS）生成页面"),
-                choice("脚本生成", "由脚本/程序直接产出大纲与 PPT 结构，不驱动本机软件"),
+                choice(
+                    "脚本生成",
+                    "由脚本/程序直接产出大纲与 PPT 结构，不驱动本机软件",
+                ),
             ],
             multi_select: false,
             // C 分支：自由描述生成方式（自定义答案不会解锁 A 分支专属追问，见 ready_batch 口径）
@@ -510,8 +572,7 @@ fn write_team_progress(session: &str, members: usize, ok: bool) {
         "团队/蜂群收尾：{members} 名成员，{}",
         if ok { "成功" } else { "失败" }
     );
-    if let Err(e) =
-        crate::context::project_docs::append_progress(&roots, session, "main", &summary)
+    if let Err(e) = crate::context::project_docs::append_progress(&roots, session, "main", &summary)
     {
         tracing::warn!(err = %e, session = %session, "团队进度写回失败（不影响回合结果）");
     }
@@ -555,17 +616,14 @@ pub async fn team_run_with(params: &Value, bus: Option<Arc<EventBus>>) -> Value 
     // 硬护栏仍是 2 小时，防止无界挂死），`MARGUERITE_TEAM_RUN_TIMEOUT_SECS` 可覆盖。
     let planned_members = roster.len().max(members);
     let run_timeout = crate::agent::budget_policy::team_run_timeout(goal, planned_members);
-    let outcome = tokio::time::timeout(
-        run_timeout,
-        async {
-            if roster.is_empty() {
-                orch.dispatch_team_sized(goal, members).await
-            } else {
-                orch.dispatch_team_with_roster(goal, &roster, members, form_hint)
-                    .await
-            }
-        },
-    )
+    let outcome = tokio::time::timeout(run_timeout, async {
+        if roster.is_empty() {
+            orch.dispatch_team_sized(goal, members).await
+        } else {
+            orch.dispatch_team_with_roster(goal, &roster, members, form_hint)
+                .await
+        }
+    })
     .await;
     // 收尾写回项目进度（同步团队路径）：成员数 + 是否成功。
     let (team_ok, team_members) = match &outcome {
@@ -632,10 +690,7 @@ pub async fn team_run_background(params: &Value) -> Value {
 /// 1. `Orchestrator` 必须 `set_event_bus`，否则子代理进度无处发布；
 /// 2. 终态必须 `record_turn_persisted`，否则回复只存在于台账，用户刷新对话就看不到；
 /// 3. `sessionKey` 必须由调用方传入，缺省才回退到临时 `ws.*`。
-pub async fn team_run_background_with(
-    params: &Value,
-    bus: Option<Arc<EventBus>>,
-) -> Value {
+pub async fn team_run_background_with(params: &Value, bus: Option<Arc<EventBus>>) -> Value {
     let goal = param_str(params, "goal", "goal", "");
     if goal.trim().is_empty() {
         return json!({ "ok": false, "error": "team.run.background 需要 goal" });
@@ -655,10 +710,8 @@ pub async fn team_run_background_with(
     };
     // 整轮看门狗用 `budget_policy::team_run_timeout`：按成员数分波放大
     // （env 可覆盖、有硬护栏），不再统一写死 1 小时。
-    let run_timeout = crate::agent::budget_policy::team_run_timeout(
-        &goal,
-        roster_for_task.len().max(members),
-    );
+    let run_timeout =
+        crate::agent::budget_policy::team_run_timeout(&goal, roster_for_task.len().max(members));
     // 台账登记是同步 SQLite 写（行数多时是毫秒级磁盘 IO），放到 blocking 线程池：
     // RPC dispatch 只有 2 个 worker（网关 slow runtime），请求路径上任何同步磁盘 IO
     // 都会把在线请求一起拖住，用户侧表现为「发送后没有任何反应」。
@@ -683,9 +736,8 @@ pub async fn team_run_background_with(
     let tid = task_id.clone();
     // 心跳循环：任务存续期每 15s 打点（complete/fail 后 heartbeat 返回 Err → 自动退出）
     tokio::spawn(async move {
-        let mut tick = tokio::time::interval(std::time::Duration::from_secs(
-            SWARM_HEARTBEAT_TICK_S,
-        ));
+        let mut tick =
+            tokio::time::interval(std::time::Duration::from_secs(SWARM_HEARTBEAT_TICK_S));
         loop {
             tick.tick().await;
             let mut reg = crate::automation::long_running::global()
@@ -711,22 +763,19 @@ pub async fn team_run_background_with(
             orch.set_event_bus(bus, session_for_task.clone());
         }
         // 整轮预算已在登记台账时算好（按成员数分波放大），这里直接复用。
-        let result = tokio::time::timeout(
-            run_timeout,
-            async {
-                if roster_for_task.is_empty() {
-                    orch.dispatch_team_sized(&goal2, members).await
-                } else {
-                    orch.dispatch_team_with_roster(
-                        &goal2,
-                        &roster_for_task,
-                        members,
-                        &form_hint_for_task,
-                    )
-                    .await
-                }
-            },
-        )
+        let result = tokio::time::timeout(run_timeout, async {
+            if roster_for_task.is_empty() {
+                orch.dispatch_team_sized(&goal2, members).await
+            } else {
+                orch.dispatch_team_with_roster(
+                    &goal2,
+                    &roster_for_task,
+                    members,
+                    &form_hint_for_task,
+                )
+                .await
+            }
+        })
         .await;
 
         // 收尾写回项目进度（后台蜂群路径）：成员数 + 是否成功。
@@ -860,7 +909,9 @@ fn latest_orchestration_run_id(bus: &EventBus, session: &str) -> Option<String> 
     let cutoff = chrono::Utc::now() - chrono::Duration::hours(6);
     bus.history_all()
         .into_iter()
-        .filter(|env| env.ts >= cutoff && env.r#type == EventType::Progress && env.session == session)
+        .filter(|env| {
+            env.ts >= cutoff && env.r#type == EventType::Progress && env.session == session
+        })
         .filter_map(|env| {
             let obj = env.payload.as_object()?;
             if obj.get("kind")?.as_str()? != "orchestration" {
@@ -1012,17 +1063,23 @@ mod kickoff_questionnaire_tests {
     #[test]
     fn deck_craft_questionnaire_has_the_product_shape() {
         let (intro, qs) = kickoff_questionnaire_for("deck_craft").expect("deck_craft 应有开工问卷");
-        assert!(intro.contains("未探测"), "导语必须如实声明会员探测未接线: {intro}");
+        assert!(
+            intro.contains("未探测"),
+            "导语必须如实声明会员探测未接线: {intro}"
+        );
         assert_eq!(
             ids(&qs),
-            vec!["deck_form", "deck_software", "deck_membership", "deck_outline", "deck_image_source"]
+            vec![
+                "deck_form",
+                "deck_software",
+                "deck_membership",
+                "deck_outline",
+                "deck_image_source"
+            ]
         );
         let form = &qs[0];
         assert!(form.allow_other, "C 分支（其他自填）靠 allow_other 表达");
-        assert_eq!(
-            form.depends_on, None,
-            "gate 本身必须无条件就绪"
-        );
+        assert_eq!(form.depends_on, None, "gate 本身必须无条件就绪");
         // 分支表达：软件与会员追问仅在「操控电脑」后出现
         use crate::mode::ask::QuestionDependency;
         assert_eq!(
@@ -1032,15 +1089,24 @@ mod kickoff_questionnaire_tests {
                 answer: Some("操控电脑".into())
             })
         );
-        assert_eq!(qs[2].depends_on.as_ref().map(|d| d.question.as_str()), Some("deck_form"));
+        assert_eq!(
+            qs[2].depends_on.as_ref().map(|d| d.question.as_str()),
+            Some("deck_form")
+        );
         // 大纲与图片来源：两条分支都要确认（gate 已答即就绪，不限选项）
         assert_eq!(
             qs[3].depends_on,
-            Some(QuestionDependency { question: "deck_form".into(), answer: None })
+            Some(QuestionDependency {
+                question: "deck_form".into(),
+                answer: None
+            })
         );
         assert_eq!(
             qs[4].depends_on,
-            Some(QuestionDependency { question: "deck_form".into(), answer: None })
+            Some(QuestionDependency {
+                question: "deck_form".into(),
+                answer: None
+            })
         );
         // 图片来源 = 三选项 + 其他自填（第四路），与产品口径一致
         let labels: Vec<&str> = qs[4].options.iter().map(|o| o.label.as_str()).collect();
@@ -1069,7 +1135,12 @@ mod kickoff_questionnaire_tests {
         let stage2 = ids(&queue.ready_batch());
         assert_eq!(
             stage2,
-            vec!["deck_software", "deck_membership", "deck_outline", "deck_image_source"],
+            vec![
+                "deck_software",
+                "deck_membership",
+                "deck_outline",
+                "deck_image_source"
+            ],
             "A 分支追问软件与会员，且仍要确认大纲/图源"
         );
     }

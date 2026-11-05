@@ -19,6 +19,17 @@
     >
       <Icon v-if="shareSelected" name="check" :size="13" />
     </button>
+    <!-- 角色标识：只有连续同角色分组的第一条才渲染，避免每条消息重复一个头像。
+         用户气泡仍靠右（align-items: flex-end），与助手的左侧阅读列形成稳定区分。 -->
+    <div v-if="message.showHeader" class="msg-role-head msg-role-head--user">
+      <span class="msg-role-head__meta">
+        <span class="msg-role-name">{{ t('chat.roles.you') }}</span>
+        <time v-if="timeIso" class="msg-role-time" :datetime="timeIso" :title="timeFull">{{ timeRel || timeAbs }}</time>
+      </span>
+      <span class="msg-role-avatar" aria-hidden="true">
+        <Icon name="user" :size="13" />
+      </span>
+    </div>
     <!-- The container grammar: attachments are standalone objects stacked
          above the text bubble, never packed inside it — text gets a filled
          bubble, images render as bordered bare media, files as icon chips. -->
@@ -110,6 +121,27 @@
       <button
         type="button"
         class="msg-action"
+        data-testid="quote-message-action"
+        :title="t('chat.quote')"
+        :aria-label="t('chat.quote')"
+        @click="$emit('quote', message)"
+      >
+        <Icon name="quote" :size="12" />
+      </button>
+      <button
+        v-if="isLongText"
+        type="button"
+        class="msg-action"
+        data-testid="raw-message-action"
+        :title="t('chat.fullMessage.open')"
+        :aria-label="t('chat.fullMessage.open')"
+        @click="$emit('showFullMessage', message)"
+      >
+        <Icon name="expand" :size="12" />
+      </button>
+      <button
+        type="button"
+        class="msg-action"
         :class="{ 'msg-action--disabled': isStreaming }"
         :title="isStreaming ? t('chat.pending.editWhileStreaming') : t('chat.edit')"
         :aria-label="isStreaming ? t('chat.pending.editWhileStreaming') : t('chat.edit')"
@@ -136,7 +168,7 @@ import { useCopyFeedback } from '@/composables/chat/useCopyFeedback'
 import { useRelativeNow } from '@/composables/useRelativeNow'
 import type { ChatRenderedMessage, DisplayAttachment } from '@/types/chat'
 import { isImageDisplayAttachment } from '@/utils/chat/attachments'
-import { absoluteTime, fullTime, isoTime, relativeTime } from '@/utils/messageTime'
+import { absoluteTime, fullTime, isoTime, sessionListTime } from '@/utils/messageTime'
 
 const { t } = useI18n()
 
@@ -155,6 +187,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   edit: [message: ChatRenderedMessage]
   toggleShare: [messageId: string]
+  quote: [message: ChatRenderedMessage]
+  showFullMessage: [message: ChatRenderedMessage]
 }>()
 
 const { copyState, copyIconName, copyTitle, copyLiveText, onCopyClick } = useCopyFeedback(
@@ -166,7 +200,7 @@ const { copyState, copyIconName, copyTitle, copyLiveText, onCopyClick } = useCop
 const now = useRelativeNow()
 const timeIso = computed(() => isoTime(props.message.ts))
 const timeAbs = computed(() => absoluteTime(props.message.ts))
-const timeRel = computed(() => relativeTime(props.message.ts, now.value))
+const timeRel = computed(() => sessionListTime(props.message.ts, now.value))
 const timeFull = computed(() => fullTime(props.message.ts))
 
 // Long pastes must not blow out the transcript. Clamp the bubble to a fixed
@@ -302,7 +336,7 @@ function attachmentMeta(attachment: DisplayAttachment): string {
   width: 100%;
   max-width: var(--chat-col-start, var(--chat-col, min(calc(100% - 48px), 980px)));
   margin-inline: var(--chat-gutter, 24px) auto;
-  padding: 0.5rem 0;
+  padding: var(--chat-row-pad-top, 0.5rem) 0 0.5rem;
   text-align: start;
 }
 
@@ -310,6 +344,52 @@ function attachmentMeta(attachment: DisplayAttachment): string {
   outline: 2px solid var(--accent);
   outline-offset: 0.25rem;
   border-radius: var(--radius-md);
+}
+
+/* 角色标签：分组首条才出现（头像 + 名字 + 时间），后续同角色消息只贴气泡。 */
+.msg-role-head {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  align-self: stretch;
+  min-width: 0;
+  margin-bottom: 0.125rem;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+}
+
+.msg-role-head--user {
+  justify-content: flex-end;
+}
+
+.msg-role-head__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.msg-role-name {
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.msg-role-time {
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.msg-role-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: 0 0 auto;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--text) 8%, var(--bg-surface));
+  color: var(--text-muted);
 }
 
 .msg-user--share-mode {
@@ -455,7 +535,7 @@ function attachmentMeta(attachment: DisplayAttachment): string {
   color: var(--text);
   padding: 0.5625rem 0.875rem;
   border-radius: var(--radius-panel);
-  font-size: 0.875rem;
+  font-size: var(--fs-sm);
   line-height: 1.5;
   max-width: 82%;
   white-space: pre-wrap;
@@ -542,7 +622,7 @@ function attachmentMeta(attachment: DisplayAttachment): string {
   cursor: pointer;
   color: var(--text-dim);
   border-radius: var(--radius-sm);
-  font-size: 0.6875rem;
+  font-size: var(--fs-2xs);
 }
 
 .msg-action:hover {
@@ -655,7 +735,7 @@ function attachmentMeta(attachment: DisplayAttachment): string {
   background: var(--bg-surface);
   color: inherit;
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
   text-align: left;
   cursor: pointer;
 }
@@ -700,7 +780,7 @@ function attachmentMeta(attachment: DisplayAttachment): string {
 
 .msg-file-chip__meta {
   font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: var(--fs-2xs);
   font-weight: 500;
   letter-spacing: 0.06em;
   color: var(--text-dim);

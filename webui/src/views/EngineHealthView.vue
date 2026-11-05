@@ -35,6 +35,86 @@
       <div v-if="narrative.length" class="engine-note">{{ t('engineHealth.planned', { list: narrative.join(' / ') }) }}</div>
     </section>
 
+    <!-- 接线诊断：只读状态 RPC 的真实读数（此前这些方法只剩后端与测试，界面零入口）。 -->
+    <section v-if="diagnostics.length" class="engine-card" data-testid="engine-diagnostics">
+      <div class="engine-card__title">
+        {{ t('engineHealth.diagnostics.title') }}
+        <span class="engine-pill">{{ diagnosticSummary.ok }}/{{ diagnosticSummary.total }}</span>
+        <span v-if="diagnosticSummary.timedOut" class="engine-pill engine-pill--dim">
+          {{ t('engineHealth.diagnostics.timeoutCount', { count: diagnosticSummary.timedOut }) }}
+        </span>
+        <span v-if="diagnosticSummary.failed" class="engine-pill engine-pill--dim">
+          {{ t('engineHealth.diagnostics.failedCount', { count: diagnosticSummary.failed }) }}
+        </span>
+      </div>
+      <table class="engine-table">
+        <tbody>
+          <tr v-for="d in diagnostics" :key="d.method">
+            <td><code class="engine-code">{{ d.method }}</code></td>
+            <td :class="d.ok ? 'engine-io' : 'engine-io engine-io--warn'">{{ d.value }}</td>
+          </tr>
+        </tbody>
+      </table>
+      <details v-if="diagnosticFailures.length" class="engine-note" data-testid="engine-diagnostic-failures">
+        <summary>{{ t('engineHealth.diagnostics.showFailures', { count: diagnosticFailures.length }) }}</summary>
+        <ul>
+          <li v-for="d in diagnosticFailures" :key="d.method">
+            <code class="engine-code">{{ d.method }}</code> — {{ d.reason }} ({{ d.elapsedMs }}ms)
+          </li>
+        </ul>
+      </details>
+      <div class="engine-note">{{ t('engineHealth.diagnostics.note') }}</div>
+    </section>
+
+    <!-- DeepSeek recipe 诊断：render 看发出去的 prompt，parse 看收回来的原始输出。 -->
+    <section class="engine-card" data-testid="engine-deepseek-recipe">
+      <div class="engine-card__title">model.deepseek.render / model.deepseek.parse</div>
+      <textarea v-model="deepseekMessages" class="engine-input" rows="3" placeholder='messages JSON: [{"role":"user","content":"hi"}]' aria-label="model.deepseek.render messages"></textarea>
+      <div class="engine-actions">
+        <button class="btn btn--sm btn--ghost" :disabled="deepseekBusy" @click="deepseekOp('render')">model.deepseek.render</button>
+      </div>
+      <textarea v-model="deepseekRaw" class="engine-input" rows="2" placeholder="raw model output" aria-label="model.deepseek.parse raw"></textarea>
+      <div class="engine-actions">
+        <button class="btn btn--sm btn--ghost" :disabled="deepseekBusy || !deepseekRaw.trim()" @click="deepseekOp('parse')">model.deepseek.parse</button>
+      </div>
+      <pre v-if="deepseekResult" class="engine-note">{{ deepseekResult }}</pre>
+    </section>
+
+    <!-- 会话预算（进程级 SessionState）：get/set 此前只有后端与测试。 -->
+    <section class="engine-card" data-testid="engine-session-budget">
+      <div class="engine-card__title">session.budget.get / session.budget.set</div>
+      <div class="engine-form__row">
+        <input v-model.number="budgetTokensCap" class="engine-input" type="number" placeholder="tokens_cap" aria-label="session.budget tokens_cap" />
+        <input v-model.number="budgetUsdCap" class="engine-input" type="number" placeholder="usd_cap" aria-label="session.budget usd_cap" />
+        <button class="btn btn--sm btn--ghost" :disabled="budgetBusy" @click="sessionBudgetOp('get')">session.budget.get</button>
+        <button class="btn btn--sm btn--ghost" :disabled="budgetBusy" @click="sessionBudgetOp('set')">session.budget.set</button>
+      </div>
+      <pre v-if="budgetResult" class="engine-note">{{ budgetResult }}</pre>
+    </section>
+
+    <!-- 系统注册表登记（HKCU）：register/unregister 此前只有后端与测试。 -->
+    <section class="engine-card" data-testid="engine-registry">
+      <div class="engine-card__title">registry.*</div>
+      <div class="engine-actions">
+        <button class="btn btn--sm btn--ghost" :disabled="registryBusy" @click="registryOp('registry.register')">registry.register</button>
+        <button class="btn btn--sm btn--ghost" :disabled="registryBusy" @click="registryOp('registry.unregister')">registry.unregister</button>
+        <button class="btn btn--sm btn--ghost" :disabled="registryBusy" @click="registryOp('registry.status')">registry.status</button>
+      </div>
+      <pre v-if="registryResult" class="engine-note">{{ registryResult }}</pre>
+    </section>
+
+    <!-- 提示词契约诊断：按会话查最近 N 次组装与安全阀回退原因。 -->
+    <section class="engine-card" data-testid="engine-prompt-contract">
+      <div class="engine-card__title">prompt.contract.report</div>
+      <div class="engine-form__row">
+        <input v-model="contractSession" class="engine-input" type="text" placeholder="sessionKey" aria-label="prompt.contract.report session" />
+        <button class="btn btn--sm btn--ghost" :disabled="contractBusy || !contractSession.trim()" @click="loadContractReport">
+          prompt.contract.report
+        </button>
+      </div>
+      <pre v-if="contractReport" class="engine-note">{{ contractReport }}</pre>
+    </section>
+
     <!-- 写入量自观测（W7）。这一轮「少写盘」的收益没有功能症状——撤掉照样跑得对，
          于是会在下次重构里悄悄流失，所以唯一守住它的办法是把读数摆在界面上。
          读数缺失（旧网关不带 io 段）时整块不渲染，不摆一片「—」冒充有数据。 -->
@@ -348,6 +428,229 @@ const sidecar = ref<SidecarHealth | null>(null)
 // 写入量自观测结论（`health.io`）。同样按可选处理：取不到 = 整块不渲染。
 const io = ref<IoHealth | null>(null)
 
+/**
+ * 接线诊断：把「有实现但界面零入口」的只读状态 RPC 集中到引擎健康页。
+ *
+ * 这不是装饰性占位：每一项都真的调用对应 RPC，失败/旧网关缺方法时如实标注。
+ * 这些能力此前只有后端与测试，用户在任何界面都看不到；EngineHealthView 是
+ * 它们的自然落点（引擎状态总览），不新增页面。
+ */
+interface DiagnosticReading {
+  method: string
+  ok: boolean
+  value: string
+  /** 失败原因（超时 / RPC 报错 / 不支持）；成功项为 undefined。 */
+  reason?: string
+  /** true = 本条是单调用超时，不是网关返回错误。 */
+  timedOut?: boolean
+  elapsedMs?: number
+}
+
+const DIAGNOSTIC_METHODS = [
+  'memory.synapse.status',
+  'memory.tiered.status',
+  'codeintel.status',
+  'model.tokenizer.status',
+  'terminal.backends.status',
+  'guard.permission_matrix.status',
+  'registry.status',
+  'host.metrics',
+  'harness.status',
+  'tasks.checkpoint.list',
+  'plans.list',
+  'devices.status',
+] as const
+
+const diagnostics = ref<DiagnosticReading[]>([])
+const contractSession = ref('')
+const contractBusy = ref(false)
+const contractReport = ref('')
+const registryBusy = ref(false)
+const registryResult = ref('')
+const deepseekMessages = ref('[{"role":"user","content":"hi"}]')
+const deepseekRaw = ref('')
+const deepseekBusy = ref(false)
+const deepseekResult = ref('')
+
+async function deepseekOp(op: 'render' | 'parse') {
+  if (deepseekBusy.value) return
+  deepseekBusy.value = true
+  deepseekResult.value = ''
+  try {
+    if (op === 'render') {
+      let messages: unknown
+      try { messages = JSON.parse(deepseekMessages.value) } catch {
+        deepseekResult.value = 'messages 不是合法 JSON'
+        return
+      }
+      const data = await rpc.call<Record<string, unknown>>('model.deepseek.render', { messages })
+      deepseekResult.value = `model.deepseek.render: ${JSON.stringify(data).slice(0, 400)}`
+    } else {
+      const data = await rpc.call<Record<string, unknown>>('model.deepseek.parse', { raw: deepseekRaw.value })
+      deepseekResult.value = `model.deepseek.parse: ${JSON.stringify(data).slice(0, 400)}`
+    }
+  } catch (e) {
+    deepseekResult.value = `model.deepseek.${op} 失败：${e instanceof Error ? e.message : String(e)}`
+  } finally { deepseekBusy.value = false }
+}
+
+const budgetTokensCap = ref<number | ''>('')
+const budgetUsdCap = ref<number | ''>('')
+const budgetBusy = ref(false)
+const budgetResult = ref('')
+
+async function sessionBudgetOp(op: 'get' | 'set') {
+  if (budgetBusy.value) return
+  budgetBusy.value = true
+  budgetResult.value = ''
+  try {
+    const params: Record<string, unknown> = {}
+    if (op === 'set') {
+      if (budgetTokensCap.value !== '' && Number.isFinite(Number(budgetTokensCap.value))) {
+        params.tokens_cap = Number(budgetTokensCap.value)
+      }
+      if (budgetUsdCap.value !== '' && Number.isFinite(Number(budgetUsdCap.value))) {
+        params.usd_cap = Number(budgetUsdCap.value)
+      }
+    }
+    const method = op === 'get' ? 'session.budget.get' : 'session.budget.set'
+    const data = await rpc.call<Record<string, unknown>>(method, params)
+    budgetResult.value = `${method}: ${JSON.stringify(data).slice(0, 300)}`
+  } catch (e) {
+    budgetResult.value = `session.budget.${op} 失败：${e instanceof Error ? e.message : String(e)}`
+  } finally { budgetBusy.value = false }
+}
+
+async function registryOp(method: 'registry.register' | 'registry.unregister' | 'registry.status') {
+  if (registryBusy.value) return
+  registryBusy.value = true
+  registryResult.value = ''
+  try {
+    const data = await rpc.call<Record<string, unknown>>(method, {})
+    registryResult.value = `${method}: ${JSON.stringify(data).slice(0, 300)}`
+  } catch (e) {
+    registryResult.value = `${method} 失败：${e instanceof Error ? e.message : String(e)}`
+  } finally { registryBusy.value = false }
+}
+
+async function loadContractReport() {
+  const session = contractSession.value.trim()
+  if (!session || contractBusy.value) return
+  contractBusy.value = true
+  contractReport.value = ''
+  try {
+    const data = await rpc.call<Record<string, unknown>>('prompt.contract.report', { session, limit: 10 })
+    contractReport.value = JSON.stringify(data).slice(0, 600)
+  } catch (e) {
+    contractReport.value = `prompt.contract.report 失败：${e instanceof Error ? e.message : String(e)}`
+  } finally { contractBusy.value = false }
+}
+
+/** 只展示可读的少量关键字段；没有已知键时退回截断 JSON，不铺满整屏。 */
+function formatDiagnosticValue(value: unknown): string {
+  if (value == null) return '—'
+  if (Array.isArray(value)) return `${value.length} 项`
+  if (typeof value !== 'object') return String(value)
+  const outer = value as Record<string, unknown>
+  const body = outer.data && typeof outer.data === 'object' && !Array.isArray(outer.data)
+    ? outer.data as Record<string, unknown>
+    : outer
+  const keys = ['ok', 'status', 'count', 'total', 'items', 'tasks', 'plans', 'checkpoints',
+    'files', 'symbols', 'nodes', 'edges', 'rss', 'entity_count', 'indexed', 'registered',
+    'degraded', 'problems', 'indexConsistent', 'configured', 'transport', 'airgap']
+  const parts: string[] = []
+  for (const key of keys) {
+    if (!(key in body)) continue
+    const raw = body[key]
+    parts.push(`${key}=${Array.isArray(raw) ? raw.length : String(raw)}`)
+  }
+  if (parts.length) return parts.slice(0, 6).join(' · ')
+  return JSON.stringify(body).slice(0, 160)
+}
+
+/**
+ * 单调用超时：默认 3s；`?diagTimeout=<ms>` 或 localStorage
+ * `marguerite-diagnostics-timeout-ms` 可覆盖（排障与验收用）。
+ *
+ * 为什么要逐条超时：12 个只读方法此前用 `Promise.all` 全等待 —— 只要有一个
+ * 方法不返回（慢查询 / 侧车卡住），整张诊断卡就永远空白，用户看到的是
+ * 「诊断一直转圈」。单条超时 + `allSettled` 让 11 条成功读数照常渲染，
+ * 超时项单独标注。
+ */
+const DIAGNOSTIC_TIMEOUT_DEFAULT_MS = 3000
+
+function diagnosticTimeoutMs(): number {
+  const q = new URLSearchParams(window.location.search).get('diagTimeout')
+  const stored = localStorage.getItem('marguerite-diagnostics-timeout-ms')
+  const n = Number(q ?? stored ?? '')
+  return Number.isFinite(n) && n >= 50 ? n : DIAGNOSTIC_TIMEOUT_DEFAULT_MS
+}
+
+class DiagnosticTimeoutError extends Error {
+  constructor(method: string) {
+    super(`diagnostic timeout: ${method}`)
+  }
+}
+
+function withDiagnosticTimeout<T>(pending: Promise<T>, method: string, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new DiagnosticTimeoutError(method)), ms)
+  })
+  return Promise.race([pending, timeout]).finally(() => {
+    if (timer) clearTimeout(timer)
+  })
+}
+
+async function loadDiagnostics() {
+  const timeoutMs = diagnosticTimeoutMs()
+  const settled = await Promise.allSettled(
+    DIAGNOSTIC_METHODS.map(async (method): Promise<DiagnosticReading> => {
+      if (!rpc.supportsMethod(method)) {
+        const reason = t('engineHealth.diagnostics.unsupported')
+        return { method, ok: false, value: reason, reason, elapsedMs: 0 }
+      }
+      const started = performance.now()
+      try {
+        const data = await withDiagnosticTimeout(rpc.call(method, {}), method, timeoutMs)
+        return {
+          method,
+          ok: true,
+          value: formatDiagnosticValue(data),
+          elapsedMs: Math.round(performance.now() - started),
+        }
+      } catch (e) {
+        const elapsedMs = Math.round(performance.now() - started)
+        const timedOut = e instanceof DiagnosticTimeoutError
+        const reason = timedOut
+          ? t('engineHealth.diagnostics.timeoutAfter', { ms: timeoutMs })
+          : (e instanceof Error ? e.message : String(e))
+        return { method, ok: false, value: reason, reason, timedOut, elapsedMs }
+      }
+    }),
+  )
+  diagnostics.value = settled.map((r, i) =>
+    r.status === 'fulfilled'
+      ? r.value
+      : {
+          method: DIAGNOSTIC_METHODS[i],
+          ok: false,
+          value: String(r.reason),
+          reason: String(r.reason),
+          elapsedMs: 0,
+        },
+  )
+}
+
+const diagnosticSummary = computed(() => {
+  const total = diagnostics.value.length
+  const ok = diagnostics.value.filter((d) => d.ok).length
+  const timedOut = diagnostics.value.filter((d) => d.timedOut).length
+  return { total, ok, timedOut, failed: total - ok - timedOut }
+})
+
+const diagnosticFailures = computed(() => diagnostics.value.filter((d) => !d.ok))
+
 // 文案逻辑抽到 `utils/engine/sidecarHealth` / `utils/engine/ioHealth`（纯函数、有单测）：
 // 视图只负责"要不要渲染"，不负责"怎么说清影响 / 怎么把读数排成行"。
 // `params` 转 `never`：vue-i18n 的 `t` 是按 messages schema 推导的重载签名，
@@ -384,6 +687,8 @@ async function loadAll() {
     if (mc) mcp.value = mc
     if (lr) longTasks.value = Array.isArray(lr.tasks) ? lr.tasks : []
     if (hl) { sidecar.value = hl.sidecar ?? null; io.value = hl.io ?? null }
+    // 诊断读数独立加载：任一方法失败不应把整页标成「加载失败」。
+    void loadDiagnostics()
   } catch (e) {
     error.value = `${t('engineHealth.loadFailed')}: ${e instanceof Error ? e.message : String(e)}`
   } finally {
@@ -520,7 +825,7 @@ onMounted(loadAll)
 
 <style scoped>
 .engine-stage { padding: 24px 28px; max-width: 1100px; margin: 0 auto; }
-.engine-error { margin: 16px 0; padding: 10px 14px; background: color-mix(in srgb, var(--danger) 10%, var(--card)); border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent); border-radius: var(--radius-sm); color: var(--danger); font-size: 12px; }
+.engine-error { margin: 16px 0; padding: 10px 14px; background: color-mix(in srgb, var(--danger) 10%, var(--card)); border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent); border-radius: var(--radius-sm); color: var(--danger); font-size: var(--fs-xs); }
 .engine-card { margin-top: 16px; padding: 14px; background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); }
 /* 降级不是错误：用 warn 色描边而不是 danger 底色，避免与真正的加载失败混淆。 */
 .engine-card--warn {
@@ -528,34 +833,34 @@ onMounted(loadAll)
   background: color-mix(in srgb, var(--warn) 6%, var(--card));
 }
 .engine-card--warn .engine-card__title { color: var(--warn); }
-.engine-card__title { font-size: 13px; font-weight: 600; margin-bottom: 10px; }
+.engine-card__title { font-size: var(--fs-xs); font-weight: 600; margin-bottom: 10px; }
 .engine-pills { display: flex; flex-wrap: wrap; gap: 8px; }
-.engine-pill { padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--text) 8%, var(--card)); font-size: 12px; }
+.engine-pill { padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--text) 8%, var(--card)); font-size: var(--fs-xs); }
 .engine-pill--accent { color: var(--accent); }
 .engine-pill--dim { color: var(--text-dim); }
-.engine-note { margin-top: 8px; font-size: 12px; color: var(--text-dim); }
-.engine-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.engine-note { margin-top: 8px; font-size: var(--fs-xs); color: var(--text-dim); }
+.engine-table { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); }
 .engine-table th, .engine-table td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--hairline); }
-.engine-code { display: block; font-family: var(--font-mono); font-size: 11px; color: var(--text-dim); }
+.engine-code { display: block; font-family: var(--font-mono); font-size: var(--fs-2xs); color: var(--text-dim); }
 /* 写入量读数：等宽便于纵向对比，warn 只上色不加底色（与「降级不是错误」同一口径）。 */
-.engine-io { font-family: var(--font-mono); font-size: 11px; color: var(--text-dim); }
+.engine-io { font-family: var(--font-mono); font-size: var(--fs-2xs); color: var(--text-dim); }
 .engine-io--warn { color: var(--warn); font-weight: 600; }
 .engine-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .engine-actions--footer { margin-top: 12px; }
 .runtime-row { border-top: 1px solid var(--hairline); padding: 10px 0; }
 .runtime-row__head { display: flex; gap: 10px; align-items: center; }
-.runtime-badge { padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 12%, var(--card)); color: var(--accent); font-size: 11px; }
-.runtime-engine { font-size: 12px; color: var(--text-dim); }
-.runtime-download { margin: 6px 0 4px; font-size: 12px; word-break: break-all; }
+.runtime-badge { padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 12%, var(--card)); color: var(--accent); font-size: var(--fs-2xs); }
+.runtime-engine { font-size: var(--fs-xs); color: var(--text-dim); }
+.runtime-download { margin: 6px 0 4px; font-size: var(--fs-xs); word-break: break-all; }
 .runtime-link { color: var(--accent); text-decoration: none; }
-.runtime-note { margin: 0; font-size: 12px; color: var(--text-dim); }
+.runtime-note { margin: 0; font-size: var(--fs-xs); color: var(--text-dim); }
 .engine-form { margin-top: 12px; border-top: 1px solid var(--hairline); padding-top: 10px; }
-.engine-form__title { font-size: 12px; font-weight: 600; margin-bottom: 8px; }
+.engine-form__title { font-size: var(--fs-xs); font-weight: 600; margin-bottom: 8px; }
 .engine-form__row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.engine-form__checks { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-top: 8px; font-size: 12px; color: var(--text-dim); }
+.engine-form__checks { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-top: 8px; font-size: var(--fs-xs); color: var(--text-dim); }
 .engine-check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .engine-check input { width: 14px; height: 14px; accent-color: var(--accent); }
-.engine-input { flex: 1; min-width: 140px; padding: 7px 9px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-size: 12px; }
+.engine-input { flex: 1; min-width: 140px; padding: 7px 9px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-size: var(--fs-xs); }
 .engine-input--sm { flex: 1 1 240px; min-width: 200px; }
 .engine-pills--score { margin-top: 8px; }
 </style>

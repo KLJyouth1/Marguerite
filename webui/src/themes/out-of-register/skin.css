@@ -88,7 +88,7 @@
 /* Editorial typography */
 [data-skin="out-of-register"] .oor-kicker {
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: var(--fs-xs);
   letter-spacing: .28em;
   text-transform: uppercase;
   color: var(--text-dim);
@@ -106,7 +106,7 @@
 [data-skin="out-of-register"] .oor-lead {
   font-family: var(--font-display);
   font-weight: 300;
-  font-size: 1.35rem;
+  font-size: var(--fs-lg);
   line-height: 1.35;
 }
 
@@ -149,7 +149,7 @@
 }
 [data-skin="out-of-register"] .oor-tag {
   font-family: var(--font-sans);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   letter-spacing: .1em;
   text-transform: uppercase;
   color: var(--accent);

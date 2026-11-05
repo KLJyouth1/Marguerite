@@ -1,5 +1,15 @@
 <template>
   <div class="route-hub" :class="{ 'route-hub--mobile-equal': mobileEqualTabs }">
+    <!-- Optional page identity: hubs whose hosted views hide their own title
+         block (see the `control-stage__title-block` rule below) must still show
+         an H1. /skills passes these props so it matches /tools' page header
+         instead of presenting only a tab strip. -->
+    <header v-if="titleKey" class="route-hub__head">
+      <div class="route-hub__title-block">
+        <h1 class="route-hub__title">{{ t(titleKey) }}</h1>
+        <p v-if="subtitleKey" class="route-hub__subtitle">{{ t(subtitleKey) }}</p>
+      </div>
+    </header>
     <div class="route-hub__bar">
       <nav class="route-hub__tabs" :aria-label="t(ariaLabelKey)">
         <RouterLink
@@ -51,6 +61,10 @@ const props = defineProps<{
   ariaLabelKey: string
   keepAliveMax: number
   mobileEqualTabs?: boolean
+  /** When set, renders a hub-level H1 above the tab strip. */
+  titleKey?: string
+  /** Optional one-line description under the hub H1. */
+  subtitleKey?: string
 }>()
 
 const route = useRoute()
@@ -85,6 +99,39 @@ function isActive(path: string): boolean {
   flex-direction: column;
   gap: var(--sp-4);
   position: relative;
+}
+
+.route-hub__head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.route-hub__title-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.route-hub__title {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.25;
+}
+
+.route-hub__subtitle {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  max-width: 768px;
 }
 
 .route-hub__bar {
@@ -158,7 +205,7 @@ function isActive(path: string): boolean {
   justify-content: flex-end;
 }
 
-@media (min-width: 769px) {
+@media (min-width: 1100px) {
   .route-hub {
     padding-top: calc(36px + var(--sp-2));
   }
@@ -184,7 +231,7 @@ function isActive(path: string): boolean {
   }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   .route-hub__bar {
     align-items: center;
   }

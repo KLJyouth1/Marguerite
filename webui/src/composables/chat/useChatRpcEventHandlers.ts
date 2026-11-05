@@ -4,6 +4,7 @@ import type {
   ChatPendingItem,
   ChatRunStatus,
   ChatRunStatusSource,
+  ChatTurnMetrics,
   ChatUsagePayload,
 } from '@/types/chat'
 import type {
@@ -53,7 +54,50 @@ import {
   taskTerminalStatus as eventTaskTerminalStatus,
 } from '@/utils/chat/streamEvents'
 import { localizedChatErrorMessage } from '@/utils/chat/errors'
+import { errorDetailFromPayload } from '@/utils/chat/providerFailure'
 import { rehomePromotedSteerRows } from '@/utils/chat/historyMerge'
+import { normalizeTurnOrder } from '@/utils/chat/turnOrder'
+import i18n from '@/i18n'
+
+// `session.event.status` 的唯一前端消费白名单。
+// 专用业务 kind 在下方走各自 handler；其余登记项明确作为诊断事件消费。
+// webui/scripts/check-status-event-kinds.mjs 与 Rust 生产点做双向集合对账。
+export const SESSION_STATUS_KIND_WHITELIST = new Set<string>([
+  'aborted_before_dispatch',
+  'budget.energy',
+  'budget.update',
+  'collab.member_joined',
+  'collab.message',
+  'governance.quality_metrics',
+  'handoff_ready',
+  'handoff_required',
+  'idempotency_hit',
+  'mode.changed',
+  'outcome_unknown',
+  'policy_refusal_suppressed',
+  'projection.snapshot',
+  'psi_broadcast',
+  'retry_scheduled',
+  'schedule.due',
+  'schedule.missed',
+  'slash.command',
+  'steer_accepted',
+  'steers_applied',
+  'team.budget.changed',
+  'team.debate.decided',
+  'team.dispatch.decided',
+  'team.dispatch.fallback',
+  'team.formation.created',
+  'team.node.completed',
+  'team.node.dispatched',
+  'team.node.failed',
+  'team.scope.denied',
+  'team.stop.triggered',
+  'team.verdict.issued',
+  'tool_timeout',
+  'usage.accumulated',
+  'workspace.changed',
+])
 
 export interface ChatUsageAccumulator {
   input: number
@@ -150,6 +194,23 @@ export interface UseChatRpcEventHandlersOptions {
   handleSessionConnectionState?: (state: string) => SessionBootstrapRun | undefined
   loadCurrentSessionUsage: () => void
   refreshRunModePreference?: () => void | Promise<void>
+  /** A1-4：预算用量快照（`session.event.status` `kind=budget.update`）。 */
+  applyBudgetUpdate?: (payload: SessionEventPayload) => void
+  /**
+   * 「本轮小结」指标钩子：只观测现有事件流，不参与回合状态机。
+   * 所有方法可选 —— 未接线的调用方保持零开销。
+   */
+  turnMetrics?: {
+    noteFirstOutput?: () => void
+    noteToolUse?: (toolId?: string) => void
+    noteUsage?: (sample: {
+      inputTokens?: number
+      outputTokens?: number
+      costUsd?: number | null
+      model?: string
+    }) => void
+    finish?: (message: ChatMessage | null) => ChatTurnMetrics | null
+  }
   /**
    * Called on `artifact.updated` (SPEC §5) so the owner can resync its artifact
    * index. Optional: the base handler stays inert when a call site does not care,
@@ -280,11 +341,18 @@ function doneTextSnapshot(
 // never by timestamp proximity, which mis-bound reasoning to a
 // neighbouring turn whenever a turn ran longer than the gap after it.
 const REASONING_LOG_LIMIT = 20
+const TURN_METRICS_LOG_LIMIT = 20
 
 interface TurnReasoningRecord {
   sessionKey: string
   text: string
   seconds: number
+  messageText: string
+}
+
+interface TurnMetricsRecord {
+  sessionKey: string
+  metrics: ChatTurnMetrics
   messageText: string
 }
 
@@ -306,6 +374,7 @@ export function useChatRpcEventHandlers(options: UseChatRpcEventHandlersOptions)
   // Live thinking deltas for the current turn (session.event.thinking).
   const streamThinking = ref<LiveThinking | null>(null)
   const turnReasoningLog: TurnReasoningRecord[] = []
+  const turnMetricsLog: TurnMetricsRecord[] = []
   const pendingTerminalEvents = new Map<string, BufferedTerminalEvent>()
   const pendingStreamEvents = new Map<string, BufferedPendingStreamEvent[]>()
   const settledTaskIds = new Set<string>()
@@ -699,6 +768,37 @@ export function useChatRpcEventHandlers(options: UseChatRpcEventHandlersOptions)
     attachTurnReasoning()
   }
 
+  /**
+   * History sync replaces the messages array with durable rows that have no
+   * client-side timings. Re-bind this session's measured snapshots strictly by
+   * answer text, newest first, never by timestamp proximity. Idempotent.
+   */
+  function attachTurnMetrics() {
+    if (turnMetricsLog.length === 0) return
+    const list = messages.value
+    const claimed = new Set<ChatMessage>()
+    for (let r = turnMetricsLog.length - 1; r >= 0; r--) {
+      const record = turnMetricsLog[r]
+      if (record.sessionKey !== sessionKey.value) continue
+      for (let i = list.length - 1; i >= 0; i--) {
+        const msg = list[i]
+        if (msg.role !== 'assistant' || claimed.has(msg) || msg.turnMetrics) continue
+        if (record.messageText === '' || msg.text.trim() !== record.messageText) continue
+        claimed.add(msg)
+        msg.turnMetrics = record.metrics
+        break
+      }
+    }
+  }
+
+  function recordTurnMetrics(metrics: ChatTurnMetrics, messageText: string) {
+    turnMetricsLog.push({ sessionKey: sessionKey.value, metrics, messageText })
+    if (turnMetricsLog.length > TURN_METRICS_LOG_LIMIT) {
+      turnMetricsLog.splice(0, turnMetricsLog.length - TURN_METRICS_LOG_LIMIT)
+    }
+    attachTurnMetrics()
+  }
+
   function doneUsagePayload(donePayload: ChatDoneUsagePayload): ChatUsagePayload | undefined {
     const raw = (donePayload.usage || donePayload || {}) as Record<string, unknown>
     if (!raw || typeof raw !== 'object') return undefined
@@ -722,6 +822,7 @@ export function useChatRpcEventHandlers(options: UseChatRpcEventHandlersOptions)
   watch(sessionKey, () => {
     streamThinking.value = null
     turnReasoningLog.length = 0
+    turnMetricsLog.length = 0
     pendingTerminalEvents.clear()
     pendingStreamEvents.clear()
     settledTaskIds.clear()
@@ -862,6 +963,7 @@ export function useChatRpcEventHandlers(options: UseChatRpcEventHandlersOptions)
     if (!acceptStreamSeq(payload)) return
     stream.resetStreamIdleTimer()
     options.markEnsembleHandoff()
+    if (typeof payload.text === 'string' && payload.text) options.turnMetrics?.noteFirstOutput?.()
     const presentation = payload.presentation
     if (presentation === 'intermediate' || presentation === 'answer') {
       stream.appendDelta(payload.text || '', presentation)
@@ -879,6 +981,9 @@ export function useChatRpcEventHandlers(options: UseChatRpcEventHandlersOptions)
     if (!acceptStreamSeq(payload)) return
     stream.resetStreamIdleTimer()
     options.markEnsembleHandoff()
+    options.turnMetrics?.noteToolUse?.(
+      String(payload.tool_use_id || payload.toolUseId || payload.toolId || payload.id || payload.tool_id || ''),
+    )
     // payload.approval 是后端引擎（PermissionMatrix）的**真实裁决**
     // （approved / pending / denied）；原样交给 stream，缺失即不渲染徽章。
     stream.appendToolCall(payload)
@@ -1391,6 +1496,9 @@ export function useChatRpcEventHandlers(options: UseChatRpcEventHandlersOptions)
     options.handleRouterControlReplay()
   }
 
+  // A1：审批裁决帧只提示一次（挂起/裁决可能重复到达，重复会刷屏）。
+  const resolvedApprovalNotices = new Set<string>()
+
   function handleRpcAny(
     rawEvent: string,
     rawPayload: unknown,
@@ -1406,6 +1514,29 @@ export function useChatRpcEventHandlers(options: UseChatRpcEventHandlersOptions)
       (typeof rawEvent === 'string' && rawEvent.includes('approval') && isCurrentSessionPayload(payloadObj))
     ) {
       if (!isCurrentSessionPayload(payloadObj)) return
+      // A1：同一事件类型有两种帧 —— 挂起（无 resolution）与裁决（带 resolution /
+      // approved）。裁决帧必须**清掉**「等待你的审批」并给出可见结果，否则审批在
+      // 90 秒后 fail-closed、界面仍停在审批态，用户以为还能点。
+      const payloadRecord = payloadObj as Record<string, unknown>
+      const resolution = typeof payloadRecord.resolution === 'string' ? payloadRecord.resolution : ''
+      const approved = typeof payloadRecord.approved === 'boolean' ? payloadRecord.approved : undefined
+      if (resolution || approved !== undefined) {
+        options.applySessionRunState({
+          run_status: stream.isStreaming.value ? 'running' : 'idle',
+          last_task: { ...(payloadObj || {}), status: resolution === 'expired' ? 'expired' : 'succeeded' },
+        })
+        const approvalId = String(payloadRecord.approval_id || payloadRecord.id || payloadRecord.approvalId || '')
+        const rejected = resolution === 'expired' || resolution === 'denied' || approved === false
+        if (rejected && approvalId && !resolvedApprovalNotices.has(approvalId)) {
+          resolvedApprovalNotices.add(approvalId)
+          messages.value.push({
+            role: 'system',
+            text: i18n.global.t(resolution === 'expired' ? 'chat.approval.outcomeExpired' : 'chat.approval.outcomeDenied'),
+            ts: new Date().toISOString(),
+          })
+        }
+        return
+      }
       options.applySessionRunState({
         run_status: 'approval_pending',
         active_task: { ...(payloadObj || {}), status: 'approval_pending' },
@@ -1460,6 +1591,7 @@ export function useChatRpcEventHandlers(options: UseChatRpcEventHandlersOptions)
       const thinkingText = (payload as SessionEventPayload).text
       if (typeof thinkingText !== 'string' || !thinkingText) return
       stream.resetStreamIdleTimer()
+      options.turnMetrics?.noteFirstOutput?.()
       appendThinkingDelta(thinkingText, payload)
       return
     }
@@ -1469,6 +1601,26 @@ export function useChatRpcEventHandlers(options: UseChatRpcEventHandlersOptions)
     // - steers_applied：turn 结束时插话已并入回复 → 标记「已应用」并提示查看结论
     if (event === 'session.event.status') {
       const kind = String((payload as Record<string, unknown>)?.kind || '')
+      if (kind && !SESSION_STATUS_KIND_WHITELIST.has(kind)) {
+        console.warn('[chat] unregistered session.event.status kind', kind)
+        return
+      }
+      if (kind === 'schedule.due' || kind === 'schedule.missed') {
+        const statusPayload = payload as Record<string, unknown>
+        const reminder = statusPayload.reminder as Record<string, unknown> | undefined
+        const reminderSession = String(reminder?.session || frameSessionKey(payload, meta) || '')
+        // 消息本体已由调度器追加进 sessions.db；这里只刷新当前会话的既有历史流，
+        // 不把事件再渲染一次（否则会与 system 消息重复）。
+        if (statusPayload.persisted !== true || !reminderSession || reminderSession !== sessionKey.value) return
+        options.loadHistory?.()
+        return
+      }
+      // A1-4：自适应预算用量快照（每轮 / 扩容后下发）。这是纯观测帧，
+      // 不改变回合终态，交给视图更新「已用 / 剩余」。
+      if (kind === 'budget.update') {
+        options.applyBudgetUpdate?.(payload)
+        return
+      }
       if (kind === 'steer_accepted' || kind === 'steers_applied') {
         const clientMessageId = String(
           (payload as Record<string, unknown>)?.client_message_id || '',
@@ -1480,6 +1632,11 @@ export function useChatRpcEventHandlers(options: UseChatRpcEventHandlersOptions)
           target.inputDisposition = kind === 'steer_accepted' ? 'steering' : 'applied'
         }
         stream.resetStreamIdleTimer()
+        return
+      }
+      if (kind) {
+        // 已登记的遥测/内部状态也必须走一个明确的消费出口，不能从 handler 尾部静默漏掉。
+        console.debug('[chat] diagnostic session.event.status', kind)
         return
       }
     }
@@ -1512,6 +1669,14 @@ export function useChatRpcEventHandlers(options: UseChatRpcEventHandlersOptions)
         usageAccum.value.cacheRead += cached
       }
       if (typeof u.model === 'string' && u.model) usageModel.value = u.model
+      options.turnMetrics?.noteUsage?.({
+        inputTokens: input,
+        outputTokens: output,
+        costUsd: typeof u.cost_usd === 'number'
+          ? u.cost_usd
+          : typeof u.costUsd === 'number' ? u.costUsd : null,
+        model: typeof u.model === 'string' ? u.model : '',
+      })
       return
     }
 
@@ -1582,6 +1747,14 @@ export function useChatRpcEventHandlers(options: UseChatRpcEventHandlersOptions)
         completedAssistant.reasoning = { text: reasoningText, seconds: reasoningSeconds }
         recordTurnReasoning(reasoningText, reasoningSeconds, completedAssistant.text.trim())
       }
+      // 完成快照在历史同步替换 messages 之前挂到该条 assistant 上；
+      // 中止轮不写快照（只清空采集器），避免把半程耗时当成整轮结论。
+      const turnMetrics = options.turnMetrics?.finish?.(
+        payload?.reason === 'aborted' ? null : completedAssistant,
+      ) ?? null
+      if (turnMetrics && completedAssistant && payload?.reason !== 'aborted') {
+        recordTurnMetrics(turnMetrics, completedAssistant.text.trim())
+      }
       options.scheduleHistorySync()
 
       if (payload?.reason === 'aborted') {
@@ -1606,15 +1779,63 @@ export function useChatRpcEventHandlers(options: UseChatRpcEventHandlersOptions)
       const rawErrorCode = (payload as { code?: unknown })?.code
       const errorCode = typeof rawErrorCode === 'string' ? rawErrorCode : undefined
       const serverMessage = eventSessionErrorMessage(payload)
-      messages.value.push({
+      const budget = (payload as Record<string, unknown>)?.budget
+      const budgetCanContinue =
+        budget && typeof budget === 'object'
+          ? (budget as Record<string, unknown>).can_continue !== false
+          : undefined
+      const rawTurnId = (payload as Record<string, unknown>)?.turn_id
+        ?? (payload as Record<string, unknown>)?.turnId
+        ?? (payload as Record<string, unknown>)?.task_id
+        ?? (payload as Record<string, unknown>)?.taskId
+      const errorTurnId = typeof rawTurnId === 'string' ? rawTurnId.trim() : ''
+      const nextError: ChatMessage = {
         role: 'error',
         // R65/B1：结构化错误帧（如计划步骤失败）携带 step_id / step_title，
         // 按码本地化时用其插值，避免回显后端内部术语。
         text: localizedChatErrorMessage(errorCode, serverMessage, payload ?? {}),
         errorCode,
+        // 错误帧到达时用户消息已在网关落盘（chat.send 先记台账再执行），
+        // 因此错误卡必须明确告诉用户「已保存、无需重复发送」。
+        errorDetail: errorDetailFromPayload(payload, serverMessage, 'saved'),
+        budgetCanContinue,
         terminalNotice: true,
+        ...(errorTurnId ? { turnId: errorTurnId } : {}),
         ts: new Date().toISOString(),
-      })
+      }
+      // 网关会把同一次失败发成两帧（一帧带 turn_id、一帧只有 code/message）。
+      // 第二帧若另起一条 error，会因没有回合键在历史合并时挂到上一轮用户
+      // 后面 —— 表现为「先看到失败、后看到自己说了什么」。这里把 10 秒内
+      // 同 code 的 terminal error 合并成一条，保留带 turn_id 的那份归属。
+      const duplicateIndex = (() => {
+        const now = Date.now()
+        for (
+          let index = messages.value.length - 1;
+          index >= Math.max(0, messages.value.length - 4);
+          index--
+        ) {
+          const candidate = messages.value[index]
+          if (!candidate || candidate.role !== 'error' || !candidate.terminalNotice) continue
+          if (errorCode && candidate.errorCode && candidate.errorCode !== errorCode) continue
+          const candidateTs = Date.parse(String(candidate.ts || ''))
+          if (Number.isFinite(candidateTs) && now - candidateTs > 10_000) continue
+          return index
+        }
+        return -1
+      })()
+      if (duplicateIndex >= 0) {
+        const existing = messages.value[duplicateIndex]
+        messages.value[duplicateIndex] = {
+          ...existing,
+          ...nextError,
+          ...(!errorTurnId && existing.turnId ? { turnId: existing.turnId } : {}),
+        }
+      } else {
+        messages.value.push(nextError)
+      }
+      // 同一回合恒定「用户 → 错误」：错误帧可能先于历史同步到达，按
+      // turnId 归位；不依赖帧时间戳（错误帧的本地 ts 往往早于用户行）。
+      messages.value = normalizeTurnOrder(messages.value)
       options.scheduleHistorySync()
       if (activeTaskGroups.value.size > 0) {
         options.applySessionRunState(activeTaskGroupRunState(payload))
@@ -1800,5 +2021,6 @@ export function useChatRpcEventHandlers(options: UseChatRpcEventHandlersOptions)
     streamThinkingText,
     streamThinkingElapsedText,
     attachTurnReasoning,
+    attachTurnMetrics,
   }
 }

@@ -2,9 +2,15 @@ export const WORKBENCH_WIDTH_STORAGE_KEY = 'marguerite.workbench.width.v1'
 export const WORKBENCH_WIDTH_VERSION = 1
 export const WORKBENCH_DEFAULT_WIDTH = 520
 export const WORKBENCH_MIN_WIDTH = 360
-export const WORKBENCH_CHAT_MIN_WIDTH = 480
+/** 桌面端聊天列下限：dock 并排时不得把会话列压到这条线以下。 */
+export const WORKBENCH_CHAT_MIN_WIDTH = 560
+/** `.content--chat` 在聊天列左侧的固定内边距（`--sp-1` = 4px），并排时需扣除。 */
+export const WORKBENCH_CHAT_FRAME_INSET = 4
 export const WORKBENCH_MAX_VIEWPORT_RATIO = 0.7
-export const WORKBENCH_SPLIT_MIN_WIDTH = 960
+/** 并排所需的最小可用宽度 = 工作台最小宽 + 聊天列下限 + 内容区留边（推导值，不是断点）。 */
+export const WORKBENCH_SPLIT_MIN_WIDTH = WORKBENCH_MIN_WIDTH
+  + WORKBENCH_CHAT_MIN_WIDTH
+  + WORKBENCH_CHAT_FRAME_INSET
 export const WORKBENCH_MOBILE_MAX_WIDTH = 720
 
 export type WorkbenchLayoutMode = 'split' | 'overlay' | 'mobile-dialog'
@@ -97,7 +103,7 @@ export function workbenchDynamicMax(availableWidth: number): number {
     WORKBENCH_MIN_WIDTH,
     Math.min(
       width * WORKBENCH_MAX_VIEWPORT_RATIO,
-      width - WORKBENCH_CHAT_MIN_WIDTH,
+      width - WORKBENCH_CHAT_MIN_WIDTH - WORKBENCH_CHAT_FRAME_INSET,
     ),
   ))
 }

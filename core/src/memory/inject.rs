@@ -18,28 +18,77 @@
 //! # 为什么写入放在召回之前（同一轮内）
 //!
 //! 没有独立的"记忆写入"时机：会话历史由 `session_history` 管理，本模块不想再复制一份
-//! 存储。取最小闭环——每轮把当前用户消息 `remember` 进 tiered（进程内、有容量上限），
-//! 下一轮即可被检索到。这样跨轮有效、零磁盘副作用、且容量上限天然限制内存增长。
+//! 会话存储。每轮把当前用户消息 `remember` 进 tiered；生产经 `tiered_store` 立即落 SQLite，
+//! 未显式隔离目录的单测才使用纯内存，避免测试写入真实用户数据。
 
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
 use crate::memory::tiered::{MemoryTierVariant, TieredMemory};
-
-/// 每层容量上限。
-///
-/// 定 512 的理由：tiered 里每条记忆都是**短文本片段**（一轮用户消息/一条经验），
-/// 512 条约几百 KB 量级；再大就该上磁盘（那是 `long_term` 向量库的职责，不该由本层承担）。
-const MAX_PER_TIER: usize = 512;
-
-/// 单次召回最多注入的条数（与既有五路的 top-K 量级对齐，避免抢占比重大）。
-const RECALL_TOP_K: usize = 3;
-
-/// 注入内容的字符预算：超过即逐条截断追加，防止一段记忆吃掉整个上下文预算。
-const INJECT_CHAR_BUDGET: usize = 1_200;
+use crate::memory::tiered_store::{TieredStore, MAX_PER_TIER};
 
 fn cell() -> &'static Mutex<TieredMemory> {
     static CELL: OnceLock<Mutex<TieredMemory>> = OnceLock::new();
     CELL.get_or_init(|| Mutex::new(TieredMemory::with_capacity(MAX_PER_TIER)))
+}
+
+struct PersistentSlot {
+    path: PathBuf,
+    store: TieredStore,
+}
+
+fn persistent_cell() -> &'static Mutex<Option<PersistentSlot>> {
+    static CELL: OnceLock<Mutex<Option<PersistentSlot>>> = OnceLock::new();
+    CELL.get_or_init(|| Mutex::new(None))
+}
+
+/// chat 的 `spawn_blocking` 召回线程读不到线程局部 Config 覆盖；测试显式共享同一隔离库。
+#[cfg(test)]
+fn test_persistent_path() -> &'static Mutex<Option<PathBuf>> {
+    static PATH: OnceLock<Mutex<Option<PathBuf>>> = OnceLock::new();
+    PATH.get_or_init(|| Mutex::new(None))
+}
+
+#[cfg(test)]
+pub(crate) fn set_persistent_path_for_test(path: Option<PathBuf>) {
+    let mut guard = test_persistent_path()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    *guard = path;
+}
+
+/// 生产总是落盘；单测只有显式注入隔离配置目录时才允许建 SQLite 文件。
+fn persistent_path() -> Option<PathBuf> {
+    #[cfg(test)]
+    {
+        if let Some(path) = test_persistent_path()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+        {
+            return Some(path);
+        }
+        crate::persistence::config::Config::current_config_dir_override()
+            .map(|dir| dir.join("memory_tiered.sqlite"))
+    }
+    #[cfg(not(test))]
+    {
+        Some(crate::persistence::config::Config::config_dir().join("memory_tiered.sqlite"))
+    }
+}
+
+fn lock_persistent(
+    path: &Path,
+) -> anyhow::Result<std::sync::MutexGuard<'static, Option<PersistentSlot>>> {
+    let mut guard = persistent_cell().lock().unwrap_or_else(|e| e.into_inner());
+    let needs_open = guard.as_ref().is_none_or(|slot| slot.path != path);
+    if needs_open {
+        *guard = Some(PersistentSlot {
+            path: path.to_path_buf(),
+            store: TieredStore::open(path)?,
+        });
+    }
+    Ok(guard)
 }
 
 /// 测试用：串行化**所有**触碰 tiered 单例的用例。
@@ -48,19 +97,44 @@ fn cell() -> &'static Mutex<TieredMemory> {
 /// 两把不同的锁保护同一个单例 —— 并行跑时必然互相清库（实测：单跑绿、混跑红）。
 /// 锁与被保护对象必须同源，这是同一个原则的延伸。
 #[cfg(test)]
-pub(crate) fn test_guard() -> std::sync::MutexGuard<'static, ()> {
-    static L: OnceLock<Mutex<()>> = OnceLock::new();
-    L.get_or_init(|| Mutex::new(()))
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
+pub(crate) struct TestGuard {
+    _guard: tokio::sync::MutexGuard<'static, ()>,
+}
+
+#[cfg(test)]
+impl Drop for TestGuard {
+    fn drop(&mut self) {
+        // 出口隔离：绝不在 acquire 清库；测试结束后仍有异步写入会被下一轮审计捕获。
+        reset_for_test();
+    }
+}
+
+#[cfg(test)]
+#[track_caller]
+pub(crate) fn test_guard() -> impl std::future::Future<Output = TestGuard> {
+    let guard = crate::tests::test_serialization::lock();
+    async move {
+        TestGuard {
+            _guard: guard.await,
+        }
+    }
+}
+
+#[cfg(test)]
+#[track_caller]
+pub(crate) fn test_guard_blocking() -> TestGuard {
+    TestGuard {
+        _guard: crate::tests::test_serialization::lock_blocking(),
+    }
 }
 
 /// 测试用：清空进程级库（避免用例相互污染）。
 #[cfg(test)]
 pub(crate) fn reset_for_test() {
-    if let Ok(mut g) = cell().lock() {
-        *g = TieredMemory::with_capacity(MAX_PER_TIER);
-    }
+    let mut g = cell().lock().unwrap_or_else(|e| e.into_inner());
+    *g = TieredMemory::with_capacity(MAX_PER_TIER);
+    let mut persistent = persistent_cell().lock().unwrap_or_else(|e| e.into_inner());
+    *persistent = None;
 }
 
 /// 把一段文本写入分层记忆（幂等：完全相同的文本不重复入库）。
@@ -70,7 +144,7 @@ pub(crate) fn reset_for_test() {
 ///
 /// # 写回闸门（本函数是全仓**唯一**的自动写入入口）
 ///
-/// 入 tiered 之前先过一次 [`crate::memory::writeback::remember_fact`]：它按
+/// tiered 写入成功后同时经过 [`crate::memory::writeback::remember_fact`]：它按
 /// [`crate::memory::promote`] 的阈值决定这条文本值不值得**落盘**、落跨项目层还是
 /// 项目局部层。`Drop` 时不产生任何磁盘记录（闸门有牙），但进程内的 tiered 缓存
 /// 行为保持不变 —— 那是**临时**层，与「值得长期记住」是两件事，不该被同一道闸门
@@ -84,20 +158,37 @@ pub fn remember(text: &str, meta: &str) -> bool {
     if t.chars().count() < 8 {
         return false;
     }
-    let mut g = match cell().lock() {
-        Ok(g) => g,
-        Err(e) => e.into_inner(),
+    let inserted = if let Some(path) = persistent_path() {
+        let mut guard = match lock_persistent(&path) {
+            Ok(guard) => guard,
+            Err(error) => {
+                tracing::warn!(%error, path = %path.display(), "分层记忆库打开失败");
+                return false;
+            }
+        };
+        let Some(slot) = guard.as_mut() else {
+            tracing::warn!(path = %path.display(), "分层记忆库打开后状态为空");
+            return false;
+        };
+        match slot.store.remember(t, meta) {
+            Ok(outcome) => outcome.inserted,
+            Err(error) => {
+                tracing::warn!(%error, path = %path.display(), "分层记忆写入失败");
+                return false;
+            }
+        }
+    } else {
+        let mut g = match cell().lock() {
+            Ok(g) => g,
+            Err(e) => e.into_inner(),
+        };
+        g.remember_long_term(t, meta).inserted
     };
-    // 去重：同一条消息重复投递（重试、回放）不应占多个槽位
-    if g.recall(MemoryTierVariant::LongTerm, t, 1)
-        .iter()
-        .any(|h| h.entry.text == t)
-    {
+    if !inserted {
         return false;
     }
     // 写回闸门：只有真正过闸的文本才会在磁盘上留下事实记录。
     let _ = crate::memory::writeback::remember_fact(meta, t, "tiered", crate::cache::now_ms());
-    g.insert(MemoryTierVariant::LongTerm, t, meta);
     true
 }
 
@@ -106,6 +197,32 @@ pub fn remember(text: &str, meta: &str) -> bool {
 /// 供 `memory.tiered.status` RPC 观测「分层稀疏记忆到底在用没用、索引是否健全」。
 /// **不加任何写入能力**：本层是进程内单例，外部只应观测，不应绕过 chat 链路灌数据。
 pub fn tier_counts() -> (usize, usize, usize, usize) {
+    if let Some(path) = persistent_path() {
+        return match lock_persistent(&path) {
+            Ok(mut guard) => match guard.as_mut() {
+                Some(slot) => match slot.store.snapshot() {
+                    Ok(g) => (
+                        g.len(MemoryTierVariant::Sensory),
+                        g.len(MemoryTierVariant::ShortTerm),
+                        g.len(MemoryTierVariant::LongTerm),
+                        g.fly_len(),
+                    ),
+                    Err(error) => {
+                        tracing::warn!(%error, path = %path.display(), "分层记忆计数前刷新失败");
+                        (0, 0, 0, 0)
+                    }
+                },
+                None => {
+                    tracing::warn!(path = %path.display(), "分层记忆计数时状态为空");
+                    (0, 0, 0, 0)
+                }
+            },
+            Err(error) => {
+                tracing::warn!(%error, path = %path.display(), "分层记忆计数前打开失败");
+                (0, 0, 0, 0)
+            }
+        };
+    }
     let g = cell().lock().unwrap_or_else(|e| e.into_inner());
     (
         g.len(MemoryTierVariant::Sensory),
@@ -120,30 +237,102 @@ pub fn tier_counts() -> (usize, usize, usize, usize) {
 /// 第二个量的历史名字叫「余弦门控阈值」—— 语义已变（见 `tiered` 模块头）：它不再决定
 /// 丢弃，只决定注入行是否带 `(弱相关)`。真正的丢弃规则是相对截断，见 [`tier_cutoff_rule`]。
 pub fn tier_limits() -> (usize, f64) {
+    if let Some(path) = persistent_path() {
+        return match lock_persistent(&path) {
+            Ok(guard) => match guard.as_ref() {
+                Some(slot) => {
+                    let g = slot.store.memory();
+                    (g.max_per_tier(), g.weak_evidence())
+                }
+                None => (MAX_PER_TIER, crate::memory::scoring::WEAK_EVIDENCE),
+            },
+            Err(error) => {
+                tracing::warn!(%error, path = %path.display(), "分层记忆配置读取前打开失败");
+                (MAX_PER_TIER, crate::memory::scoring::WEAK_EVIDENCE)
+            }
+        };
+    }
     let g = cell().lock().unwrap_or_else(|e| e.into_inner());
     (g.max_per_tier(), g.weak_evidence())
 }
 
-/// 只读截断规则：`(相对保留比例, 零重合可否单独成立)`。
+/// 只读截断规则：`(正证据分位 P, 零重合可否单独成立)`。
 ///
-/// 注入与否实际由这两项决定：前者是「不比最好的那条差多少」，后者在默认后端下
-/// 恒为 `false`（词面共享 0 个实词的候选一律不给，见 `scoring::LOCAL_HASH_IS_SEMANTIC`）。
+/// 后者在默认后端下恒为 `false`（词面共享 0 个实词的候选一律不给，
+/// 见 `scoring::LOCAL_HASH_IS_SEMANTIC`）。
 pub fn tier_cutoff_rule() -> (f64, bool) {
+    if let Some(path) = persistent_path() {
+        return match lock_persistent(&path) {
+            Ok(guard) => match guard.as_ref() {
+                Some(slot) => slot.store.memory().cutoff_rule(),
+                None => (
+                    crate::memory::scoring::RELATIVE_KEEP_QUANTILE,
+                    crate::memory::scoring::LOCAL_HASH_IS_SEMANTIC,
+                ),
+            },
+            Err(error) => {
+                tracing::warn!(%error, path = %path.display(), "分层记忆截断规则读取前打开失败");
+                (
+                    crate::memory::scoring::RELATIVE_KEEP_QUANTILE,
+                    crate::memory::scoring::LOCAL_HASH_IS_SEMANTIC,
+                )
+            }
+        };
+    }
     let g = cell().lock().unwrap_or_else(|e| e.into_inner());
     g.cutoff_rule()
 }
 
-/// 召回：词面证据优先（零词面重合的候选在默认后端下不单独成立），档内按幅度排序后
-/// 相对截断，返回可拼进 prompt 的若干行（规则见 `crate::memory::scoring`）。
+/// 召回：按开关选择「意图路由计划」或「历史预算」，再交给 [`recall_with_plan`]。
 ///
-/// 返回 `None` 表示无命中（**不返回空 Vec**：调用方据此完全跳过注入，
-/// 避免在 prompt 里留下一个空标题段）。
+/// 开关关闭（默认）时与引入意图路由前逐字节等价：top_k = 3、字符预算 = 1200。
+/// 开关打开时由 `memory::retrieval_intent::plan` 决定取多少、取哪几层。
 pub fn recall(query: &str) -> Option<Vec<String>> {
-    let mut g = match cell().lock() {
-        Ok(g) => g,
-        Err(e) => e.into_inner(),
+    let plan = if crate::memory::retrieval_intent::feature_enabled() {
+        crate::memory::retrieval_intent::plan(query)
+    } else {
+        crate::memory::retrieval_intent::RetrievalPlan::legacy()
     };
-    let hits = g.progressive_retrieve(query, RECALL_TOP_K);
+    recall_with_plan(query, &plan)
+}
+
+/// 按显式计划召回（可单测、无环境变量依赖）。
+///
+/// `plan.top_k == 0` 或预算为 0 时**不检索**（不是「查了不用」——那既浪费 IO，
+/// 又会在日志里留下假命中）。
+pub fn recall_with_plan(
+    query: &str,
+    plan: &crate::memory::retrieval_intent::RetrievalPlan,
+) -> Option<Vec<String>> {
+    if plan.top_k == 0 || plan.char_budget == 0 {
+        return None;
+    }
+    let hits = if let Some(path) = persistent_path() {
+        let mut guard = match lock_persistent(&path) {
+            Ok(guard) => guard,
+            Err(error) => {
+                tracing::warn!(%error, path = %path.display(), "分层记忆召回前打开失败");
+                return None;
+            }
+        };
+        let Some(slot) = guard.as_mut() else {
+            tracing::warn!(path = %path.display(), "分层记忆召回时状态为空");
+            return None;
+        };
+        match slot.store.recall(query, plan.top_k) {
+            Ok(hits) => hits,
+            Err(error) => {
+                tracing::warn!(%error, path = %path.display(), "分层记忆召回前刷新失败");
+                return None;
+            }
+        }
+    } else {
+        let mut g = match cell().lock() {
+            Ok(g) => g,
+            Err(e) => e.into_inner(),
+        };
+        g.progressive_retrieve(query, plan.top_k)
+    };
     if hits.is_empty() {
         return None;
     }
@@ -155,7 +344,7 @@ pub fn recall(query: &str) -> Option<Vec<String>> {
         let tag = if h.weak { "(弱相关) " } else { "" };
         let line = format!("[分层记忆] {}{}", tag, h.entry.text.trim());
         let cost = line.chars().count();
-        if used + cost > INJECT_CHAR_BUDGET {
+        if used + cost > plan.char_budget {
             break;
         }
         used += cost;
@@ -170,7 +359,9 @@ pub fn recall(query: &str) -> Option<Vec<String>> {
 
 /// 组装成一段可直接塞进 System 消息的文本（带标题与来源标识）。
 pub fn render(lines: &[String]) -> String {
-    let mut s = String::from("## 相关分层记忆（关键词/语义两路证据，仅作参考；标 `(弱相关)` 的是候选不是事实）\n");
+    let mut s = String::from(
+        "## 相关分层记忆（关键词/语义两路证据，仅作参考；标 `(弱相关)` 的是候选不是事实）\n",
+    );
     for l in lines {
         s.push_str("- ");
         s.push_str(l);
@@ -185,8 +376,9 @@ mod tests {
 
     /// 用例必须串行：单例是进程级的，并行会互相看到对方的条目。
     /// 统一走 `test_guard()`，与 `gateway::chat` 的 tiered 用例共用**同一把锁**。
-    fn lock() -> std::sync::MutexGuard<'static, ()> {
-        test_guard()
+    #[track_caller]
+    fn lock() -> TestGuard {
+        test_guard_blocking()
     }
 
     #[test]
@@ -199,6 +391,27 @@ mod tests {
             got.iter().any(|l| l.contains("先激活再发布快照")),
             "应召回刚写入的条目: {got:?}"
         );
+    }
+
+    /// D7 生产接线：清空进程单例相当于重新启动，之后必须从 SQLite 恢复。
+    #[test]
+    fn inject_memory_survives_a_singleton_reset_through_sqlite() {
+        let _g = lock();
+        let dir = std::env::temp_dir().join(format!(
+            "mgt-inject-reopen-{}-{}",
+            std::process::id(),
+            uuid::Uuid::new_v4()
+        ));
+        std::fs::create_dir_all(&dir).expect("建隔离配置目录");
+        crate::persistence::config::Config::set_config_dir_override(dir.clone());
+        reset_for_test();
+        let text = "tiered memory must survive a process restart through sqlite";
+        assert!(remember(text, "restart-test"));
+        reset_for_test();
+        let lines = recall("tiered memory process restart sqlite").expect("重启后应从磁盘召回");
+        assert!(lines.iter().any(|line| line.contains(text)), "{lines:?}");
+        reset_for_test();
+        std::fs::remove_dir_all(&dir).expect("清理隔离配置目录");
     }
 
     #[test]
@@ -233,7 +446,8 @@ mod tests {
         std::fs::create_dir_all(&dir).expect("建临时目录");
         crate::persistence::config::Config::set_config_dir_override(dir.clone());
 
-        let text = "记住：团队约定发布前必须先跑 verify.sh --clean --all（脚本在 /scripts/verify.sh）";
+        let text =
+            "记住：团队约定发布前必须先跑 verify.sh --clean --all（脚本在 /scripts/verify.sh）";
         assert!(remember(text, "agent:main:webchat:1"));
         let facts = crate::memory::writeback::active_records();
         let hit = facts
@@ -260,7 +474,10 @@ mod tests {
             Some(lines) => {
                 // 允许把唯一一条当近邻返回（库太小），但**必须**只返回一条，
                 // 不能把整个库都倒进上下文
-                assert!(lines.len() <= RECALL_TOP_K, "不得超召回上限: {lines:?}");
+                assert!(
+                    lines.len() <= crate::memory::retrieval_intent::LEGACY_TOP_K,
+                    "不得超召回上限: {lines:?}"
+                );
             }
         }
     }
@@ -296,6 +513,44 @@ mod tests {
         }
         let lines = recall("验证注入预算是否生效").expect("应命中");
         let total: usize = lines.iter().map(|l| l.chars().count()).sum();
-        assert!(total <= INJECT_CHAR_BUDGET, "注入总长 {total} 超过预算 {INJECT_CHAR_BUDGET}");
+        assert!(
+            total <= crate::memory::retrieval_intent::LEGACY_CHAR_BUDGET,
+            "注入总长 {total} 超过预算"
+        );
+    }
+
+    /// 接线守卫：意图计划说「不取记忆」时，即使库里有命中也不得检索/注入。
+    ///
+    /// 这条用例直接调用 `recall_with_plan`，不修改进程环境变量（并行测试安全）。
+    #[test]
+    fn chat_plan_returns_none_even_when_library_has_items() {
+        let _g = lock();
+        reset_for_test();
+        remember("以后都用中文回复我，这条记忆不应该在闲聊轮被注入", "s1");
+        let plan = crate::memory::retrieval_intent::RetrievalPlan::none("test: chat");
+        assert!(
+            recall_with_plan("以后都用中文回复我", &plan).is_none(),
+            "闲聊计划必须完全不取记忆"
+        );
+    }
+
+    /// 接线守卫：计划可以显式放宽预算，且注入行数不超过计划上限。
+    #[test]
+    fn explicit_plan_controls_top_k_and_budget() {
+        let _g = lock();
+        reset_for_test();
+        for i in 0..6 {
+            remember(
+                &format!("第{i}条预算测试记忆：这条文本用于验证显式计划是否真的控制条数与字符预算"),
+                "s1",
+            );
+        }
+        let mut plan = crate::memory::retrieval_intent::RetrievalPlan::legacy();
+        plan.top_k = 5;
+        plan.char_budget = 2_000;
+        let lines = recall_with_plan("显式计划 预算 测试", &plan).expect("应命中");
+        assert!(lines.len() <= 5, "不得超过计划 top_k: {lines:?}");
+        let total: usize = lines.iter().map(|l| l.chars().count()).sum();
+        assert!(total <= 2_000, "不得超过计划预算: {total}");
     }
 }

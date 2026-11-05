@@ -10,10 +10,13 @@ import { migrateLegacyStorageKeys } from './utils/storageMigration'
 import { installAppControl } from './utils/appControl'
 import { installAttentionLayer } from './components/ui/registerAttentionLayer'
 import { installProvenanceDrawer } from './components/shell/registerProvenance'
+import { installTipLayer, vTip } from './directives/tip'
 import { useAppStore } from './stores/app'
 import { useRpcStore } from './stores/rpc'
 import { startBootWatchdog } from './shell/boot/watchdog'
 import 'katex/dist/katex.min.css'
+// 应用级层级 token（z-index 唯一真源）：必须先于各样式表定义。
+import './styles/layers.css'
 import './assets/base.css'
 import './assets/boot.css' // boot splash: first-paint → mount handoff
 import './themes/tokens' // eagerly bundles every value theme's token block
@@ -22,7 +25,11 @@ import './styles/route-fx.css'
 import './styles/chat-markdown.css'
 import './styles/ink-typeset.css' // Track F: ink/CLReq typography layer (ink theme only)
 import './styles/chat-shared.css'
+// 对话画布设计层（间距/字号/版式/动效/四档视口）：只作用于 .chat.chat-surface-v2。
+import './styles/chat-surface-v2.css'
 import './styles/apple-modern.css'
+// 外壳可读性下限：字号 / 点击热区 / 背景 scrim（不接管业务组件排版）。
+import './styles/shell-a11y.css'
 // 注意力系统：货架的布局 + 因果动效语态（tokens 全走 foundation.css）。
 import './styles/attention-system.css'
 
@@ -45,6 +52,11 @@ installAppControl(router)
 installAttentionLayer()
 // 记忆溯源抽屉：同一个 shell.overlay 插槽，独立的 append-only 贡献（幂等）。
 installProvenanceDrawer()
+
+// 统一悬停提示层：把原生 `title=`（~1s、不可样式化、键盘不可达）换成 420ms 的
+// 深色药丸。单例节点 + 全局指令，两者都幂等（HMR 重跑不会重复挂载）。
+installTipLayer()
+app.directive('tip', vTip)
 
 const appStore = useAppStore()
 appStore.initTheme()

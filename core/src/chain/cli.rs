@@ -80,7 +80,14 @@ pub async fn run_direct_chain(
     let mut mode = ModeManager::new();
     // CLI 单指令 = 一次性授权语义 → bloom（写操作不再逐条审批）
     let _ = mode.switch(ModeKind::Bloom);
-    let mut executor = ChainExecutor::new(tools, skills, agents, Arc::new(mode), None);
+    let mut executor = ChainExecutor::new_with_guard(
+        tools,
+        skills,
+        agents,
+        Arc::new(mode),
+        None,
+        config.guard.clone(),
+    );
 
     // 生产人设接线（关闭 F7 C 类待办根）：CLI 显式 --agent <id> 时，从该智能体台账取人设，
     // 注入技能执行（自定义性格 + 技能组合在调用链中真实生效，而非仅聊天层）。
@@ -179,17 +186,26 @@ mod tests {
 
     #[tokio::test]
     async fn test_run_direct_chain_explain_succeeds() {
-        let tmp = temp_file(
-            "marguerite_chain_cli_test.rs",
-            "fn main() { println!(\"hi\"); }\n",
+        // 夹具必须留在当前工作区并使用相对路径：绝对临时路径会命中跨领地审批，
+        // 没有交互宿主时 s1 超时，根本走不到 s2。
+        let file_name = format!(
+            "marguerite_chain_cli_test_{}.rs",
+            uuid::Uuid::new_v4().simple()
         );
+        let tmp = std::env::current_dir().unwrap().join(&file_name);
+        std::fs::write(&tmp, "fn main() { println!(\"hi\"); }\n").unwrap();
         let config = Config::default();
-        let out = run_direct_chain(&config, "解释这段代码的含义", Some(&tmp), None)
-            .await
-            .expect("explain 意图应有链输出");
+        let out = run_direct_chain(
+            &config,
+            "解释这段代码的含义",
+            Some(std::path::Path::new(&file_name)),
+            None,
+        )
+        .await
+        .expect("explain 意图应有链输出");
         assert!(out.contains("调用链"));
         assert!(out.contains("s1"));
-        assert!(out.contains("s2"));
+        assert!(out.contains("✓ s2"), "第二步必须真实执行成功: {out}");
         assert!(!out.contains("✗"), "explain 链应全部成功: {out}");
         let _ = std::fs::remove_file(&tmp);
     }
@@ -205,6 +221,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_run_direct_chain_search() {
+        let _singleton_guard = crate::tests::test_serialization::lock().await;
         let tmp = temp_file("marguerite_chain_cli_search.rs", "fn find_target() {}\n");
         let config = Config::default();
         let out = run_direct_chain(&config, "搜索 find_target 在哪里", Some(&tmp), None)
@@ -227,11 +244,23 @@ mod tests {
             "system_prompt": "F7B_PROBE_PERSONA_你以量子视角审视代码",
         }));
 
-        let tmp = temp_file("marguerite_chain_cli_persona.rs", "fn find_target() {}\n");
+        // 与 explain 夹具同理：使用工作区内唯一相对路径，避免绝对临时路径
+        // 命中 args.cross-territory-write 后在无宿主环境里等待审批超时。
+        let file_name = format!(
+            "marguerite_chain_cli_persona_{}.rs",
+            uuid::Uuid::new_v4().simple()
+        );
+        let tmp = std::env::current_dir().unwrap().join(&file_name);
+        std::fs::write(&tmp, "fn find_target() {}\n").unwrap();
         let config = Config::default();
-        let out = run_direct_chain(&config, "解释这段代码", Some(&tmp), Some(probe_id))
-            .await
-            .expect("explain 意图应有链输出");
+        let out = run_direct_chain(
+            &config,
+            "解释这段代码",
+            Some(std::path::Path::new(&file_name)),
+            Some(probe_id),
+        )
+        .await
+        .expect("explain 意图应有链输出");
         let _ = agent_store::delete(probe_id);
         assert!(
             out.contains("F7B_PROBE_PERSONA_"),

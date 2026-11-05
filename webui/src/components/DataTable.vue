@@ -212,7 +212,7 @@ const sortedRows = computed(() => {
     var(--bg-hover) 75%
   );
   background-size: 200% 100%;
-  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+  animation: skeleton-shimmer var(--dur-ambient-1400) ease-in-out infinite;
 }
 
 @keyframes skeleton-shimmer {

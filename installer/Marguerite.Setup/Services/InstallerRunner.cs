@@ -64,9 +64,9 @@ namespace MargueriteSetup
     /// </summary>
     public sealed class InstallerRunner : IDisposable
     {
-        public const string ExpectedVersion = "0.2.19";
+        public const string ExpectedVersion = "0.2.20";
 
-        public const string ExpectedSha256 = "ba16614c837d2a6050d11cb947ef070f34ccf2790262559dd2f74ef1641a73b9";
+        public const string ExpectedSha256 = "9d5690fb7a9e70fd78031343766e204475ac78dc8fd5a60efae1c91995c659f7";
 
         // ESTIMATEDSIZE 只是进度条上的估算（NSIS 生成脚本里的 ESTIMATEDSIZE），
         // 与真实安装体积允许有出入；真正的完整性校验走 ExpectedSha256。

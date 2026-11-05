@@ -355,7 +355,7 @@ const speedOptions = [0.5, 1, 2, 4]
   font-size: var(--fs-xs);
 }
 
-@media (max-width: 720px) {
+@media (max-width: 767.98px) {
   .sb-field--grow input[type='range'] { width: 110px; }
 }
 </style>

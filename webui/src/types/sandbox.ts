@@ -29,6 +29,28 @@ export function normalizeSandboxRunMode(value: unknown, fallback: SandboxRunMode
   return fallback
 }
 
+export interface SandboxProviderReport {
+  backend: string
+  /** 此刻能否真正执行（Docker 缺失 = false） */
+  supported: boolean
+  /** 是否有宿主机之外的隔离边界（local-process 恒 false） */
+  isolated: boolean
+  /** 外部运行时是否被探测到 */
+  detected: boolean
+  execution: boolean
+  snapshot: boolean
+  restore: boolean
+  graphical: boolean
+  pty: boolean
+  persistentHome: boolean
+  takeover: boolean
+  /** 机器可读状态：supported / unsupported */
+  status: 'supported' | 'unsupported'
+  /** unsupported 时的真实原因 */
+  reason: string
+  platform: string
+}
+
 export interface SandboxCapabilityReport {
   available: boolean
   backend: string
@@ -41,6 +63,11 @@ export interface SandboxCapabilityReport {
   restartRequired: boolean
   probeVersion: number
   capabilities: string[]
+  /** 可替换后端的能力报告（local-process / docker），如实显示 unsupported */
+  providers?: SandboxProviderReport[]
+  /** 真实生效的执行入口：legacy（默认）/ local-process / docker-unsupported */
+  executionBackend?: string
+  executionBackendWarning?: string | null
 }
 
 export interface SandboxFilePolicy {

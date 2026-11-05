@@ -201,3 +201,46 @@ Web 端仅由回环网关（127.0.0.1）托管，不开放公网。四端共享�
   先构建 `target/debug/marguerite-core.exe` 并 `gateway --port <N>` 启动回环网关（托管 `webui/dist` + `pet.*` RPC），
   再 `OPENSQUILLA_WEBUI_BASE_URL=http://127.0.0.1:<N> npx playwright test e2e/pet.spec.ts`。
 
+## 回合预算与桌面端重建
+
+- **自适应预算**：基线与配置项、扩容与病态止损规则见 [`docs/turn-budget.md`](turn-budget.md)。
+  核心约束：不再用固定步数/固定 token 掐断推进中的任务；只在同一工具同参 3 次、连续空转、
+  审批被拒后重试同一命令、连续 5 分钟无状态变化时止损。
+- **桌面端重建与替换**：`npm run build`（webui）→ `cargo build -p marguerite-gui`（debug）
+  或 `--release` → 备份 `%LOCALAPPDATA%\Marguerite\marguerite-gui.exe` 与 `webui\dist` →
+  覆盖替换。完整可复制命令见 [`docs/turn-budget.md`](turn-budget.md) §8。
+  **只改源码不替换安装目录** = 用户重启后仍跑旧二进制（历史反复踩过的坑）。
+
+## 运行时可靠性：独立调度与回合断点
+
+### 定时提醒：不再依赖对话
+
+- **独立调度器**：网关启动即起 `core/src/schedule/runner.rs` 常驻循环（`gateway/server.rs` 接入），
+  默认 30s 上限轮询 + 「睡到最近到期点」，因此不发起任何对话也会触发。
+  间隔可用 `MARGUERITE_SCHEDULE_TICK_MS` 覆盖（50ms–1h）。
+- **启动补跑语义：补一次，不补全部**。进程停机期间错过的提醒，启动时每项合并为**一条**
+  `schedule.missed` 事件（`missed=true`，`catch_up_policy="once"`）；`every` 直接推进到最近一个
+  未来锚点，不枚举积压。选择理由：不补会让 9:00 的提醒永久消失；补全部会在长停机后刷屏。
+  事件与日志都带 `due_at` / `fired_at` / `late_ms` / 本地时区渲染，不静默。
+- **幂等落库**：每个到期点生成 `delivery_key = {reminder_id}@{原 next_fire_ms}`，与
+  `schedule_runs.delivery_key` 主键一起在事务内写入；状态推进用
+  `WHERE fired=0 AND next_fire_ms=旧值` 的 CAS。重复扫描 / 多连接 / 重启后重扫都只投递一次，
+  **不是进程内去重**。
+- **时区**：存储与传输始终是 UTC epoch；`cron.list` 同时给 `next_run`（RFC3339）与
+  `next_run_local`（本机时区可读值）；`at` 按 RFC3339 的显式偏移解析。
+- `chat.send` 回合末不再触发提醒（触发不能以「用户发了消息」为前提）。
+
+### 聊天回合断点续跑
+
+- **落盘时机**：`agent/stream_loop.rs` 在每轮模型请求前、每个工具调用执行前落
+  `turn_checkpoints`（`<config_dir>/turn-checkpoints.db`），内容包含：
+  已确定的转录、待执行调用批次（全部调用 + 已完成结果 + 下一个下标）、本轮 thinking、
+  以及每次外写的副作用序号（幂等键与 `tools::reliability` **同源**）。
+- **恢复**：同一 `session + turn-<n>` 重试时（`chat.retry`）自动接管断点，跳过已完成的轮次与调用，
+  从 pending 调用继续，不整轮重来。
+- **不重放副作用**：非幂等写在恢复时先查现有工具账本；只有明确 `completed` 才允许走账本缓存
+  复用路径（不会真派发），否则产出 `TOOL_OUTCOME_UNKNOWN` 并写明「请先核验外部状态」。
+- **stale fence**：每行断点带单调 `fence`；写入是 `WHERE fence=自己持有值 AND status='running'` 的
+  CAS。恢复/接管会抬高 fence，旧 writer 的迟到写入返回 `StaleFence` 并被拒，不会覆盖新状态。
+- 断点写入失败只告警，不阻断对话；没有稳定回合锚点时宁可不落断点，也不伪造键。
+

@@ -20,6 +20,10 @@ pub fn health(ctx: &GatewayContext) -> Value {
     let sidecar = crate::pyengine::sidecar::preflight_report()
         .map(|r| r.to_json())
         .unwrap_or(Value::Null);
+    // 密钥是否已配置必须按**生效档案**判断（与 `config.get.llm` 同源），
+    // 否则切换 provider 后 health 仍按启动快照报「已配置 / 未配置」，又是一处双源。
+    let cfg = Config::load().unwrap_or_else(|_| ctx.config.clone());
+    let effective = crate::model::selector::apply_effective_model(&cfg);
     json!({
         "status": "ok",
         "engine": "rust",
@@ -27,7 +31,7 @@ pub fn health(ctx: &GatewayContext) -> Value {
         "version": env!("CARGO_PKG_VERSION"),
         "uptime_ms": ctx.started_at.elapsed().as_millis(),
         "data_dir": Config::data_dir().to_string_lossy(),
-        "api_key_configured": !ctx.config.model.api_key.is_empty(),
+        "api_key_configured": !effective.model.api_key.is_empty(),
         "sidecar": sidecar,
         // W7：写入量自观测。放在 health 而不是心跳上 —— 它要开三个只读库连接
         // 回读 journal 模式，秒级轮询它本身就是新的噪声。
@@ -37,13 +41,25 @@ pub fn health(ctx: &GatewayContext) -> Value {
 }
 
 /// `status`：系统状态摘要。
+///
+/// 2026-11-02：`provider` / `model` 必须与 `config.get.llm` **同一个事实源**
+/// （`models.json` 的 active 档案），不能再用网关启动时的 `ctx.config` 快照。
+/// 真机现场：顶栏出现过「deepseek-v4-flash · deepseek」与「deepseek-v4-flash · dsh」
+/// 两枚互相矛盾的胶囊 —— 一个读 `config.get`（active 档案），一个读启动快照
+/// （`config.yaml` / 旧档案）。这里统一到 `effective_model_fields`。
 pub fn system_status(ctx: &GatewayContext) -> Value {
+    // 读磁盘最新配置（切换模型后立即可见），读不到时回退启动快照。
+    let cfg = Config::load().unwrap_or_else(|_| ctx.config.clone());
+    let (provider, model_name, base_url) = crate::model::selector::effective_model_fields(&cfg);
     json!({
         "status": "ok",
         "version": env!("CARGO_PKG_VERSION"),
         "uptime_ms": ctx.started_at.elapsed().as_millis(),
-        "provider": &ctx.config.model.provider,
-        "model": &ctx.config.model.model_name,
+        "provider": provider,
+        "model": model_name,
+        "base_url": base_url,
+        // 让前端/诊断能说清「这个值从哪来」，而不是再猜第二个来源。
+        "model_source": "models.json:active",
         "engine": "rust",
     })
 }
@@ -51,11 +67,12 @@ pub fn system_status(ctx: &GatewayContext) -> Value {
 /// `doctor.status`：诊断报告。
 ///
 /// 复用 [`crate::doctor::run_doctor_with_config`]（与 CLI `marguerite doctor --json`
-/// **同源**），返回完整 9 项检查 + summary + 报告级状态。此前的 3 项简化版
+/// **同源**），返回完整 10 项检查 + summary + 报告级状态。此前的 3 项简化版
 /// （config/loopback/model）与 CLI 的报告互不互通，属契约漂移（R5），
-/// 会造成 WebUI 拿到的诊断信息远少于 CLI。现统一到完整的 9 项报告契约。
-/// （第 9 项 `tier_caps` 是后加的：核验各档案的档位能力声明是否被证伪，
-/// 见 `crate::doctor::check_tier_caps`；本文件此前写死「8 项」是陈旧描述。）
+/// 会造成 WebUI 拿到的诊断信息远少于 CLI。现统一到完整的报告契约。
+/// （第 9 项 `tier_caps`：核验各档案的档位能力声明是否被证伪，见
+/// `crate::doctor::check_tier_caps`；第 10 项 `orphan_locks`：按锁内 pid 判活，
+/// 见 `crate::doctor::orphan_locks`。）
 ///
 /// P0-1：可选 `params.probe`（默认 false）。`probe = true` 时第 7 项（model_api）
 /// 在 TCP 可达后发起一次真实 `GET /models` 校验密钥真伪（401 → 密钥被拒），
@@ -139,7 +156,8 @@ pub fn host_exit_evidence() -> Value {
     //
     // `observed` 缺省为 `false`（老记录无此字段），所以历史记录仍走旧判据，
     // 不会被误当成新的观测结果。
-    let evidence = evidence.filter(|ev| ev.observed || ev.code.is_some() || !ev.stderr_tail.is_empty());
+    let evidence =
+        evidence.filter(|ev| ev.observed || ev.code.is_some() || !ev.stderr_tail.is_empty());
     let sidecar = crate::gateway::server::py_sidecar();
     json!({
         "exited": evidence.is_some(),
@@ -190,10 +208,8 @@ mod host_exit_tests {
     fn host_exit_evidence_reports_no_record_without_erroring() {
         // 记录路径指向一个刻意不存在的临时文件；并清掉内存槽里可能由
         // 同进程其它用例留下的证据。
-        let dir = std::env::temp_dir().join(format!(
-            "marguerite-host-exit-test-{}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("marguerite-host-exit-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("创建临时目录");
         crate::pyengine::sidecar::set_record_path_override(dir.join("absent-sidecar.json"));
@@ -201,7 +217,8 @@ mod host_exit_tests {
 
         let value = host_exit_evidence();
         assert_eq!(
-            value["exited"], json!(false),
+            value["exited"],
+            json!(false),
             "从未退出过时exited 必须是 false"
         );
         assert!(
@@ -259,28 +276,41 @@ mod tests {
         }
     }
 
-    /// RPC `doctor.status` 必须与 CLI `--json` 同源（复用 run_doctor 的完整 9 项报告），
+    /// RPC `doctor.status` 必须与 CLI `--json` 同源（复用 run_doctor 的完整 10 项报告），
     /// 而不是另一套 3 项简化版——否则 WebUI 拿到的诊断信息远少于 CLI。
     ///
     /// 用 `#[tokio::test]`：这正是生产路径的语境（跑在 runtime 上 await），
     /// 若探针内部再 `block_on` 就会 panic，因此本测试同时是嵌套 runtime 的护栏。
     #[tokio::test]
-    async fn doctor_status_returns_full_nine_item_report() {
+    async fn doctor_status_returns_full_eleven_item_report() {
         let value = doctor_status(&ctx(), &json!({})).await;
         let items = value
             .get("items")
             .and_then(Value::as_array)
             .expect("doctor.status must carry an items array");
-        assert_eq!(items.len(), 9, "doctor.status must report 9 items like CLI --json");
+        assert_eq!(
+            items.len(),
+            11,
+            "doctor.status must report 11 items like CLI --json"
+        );
         // 每项都带 id/label/status/detail/fix_hint
         for item in items {
             for field in ["id", "label", "status", "detail", "fix_hint"] {
-                assert!(item.get(field).is_some(), "item missing field {field}: {item}");
+                assert!(
+                    item.get(field).is_some(),
+                    "item missing field {field}: {item}"
+                );
             }
         }
         // 含有 summary 与报告级 status
-        assert!(value.get("summary").is_some(), "doctor.status must carry summary");
-        assert!(value.get("version").is_some(), "doctor.status must carry version");
+        assert!(
+            value.get("summary").is_some(),
+            "doctor.status must carry summary"
+        );
+        assert!(
+            value.get("version").is_some(),
+            "doctor.status must carry version"
+        );
         // 顶层 status 只允许 OK / MISSING / DEGRADED
         let top = value.get("status").and_then(Value::as_str).unwrap_or("");
         assert!(
@@ -301,9 +331,88 @@ mod tests {
         c.config.model.api_key = "sk-super-secret".into();
         let value = doctor_status(&c, &json!({})).await;
         let s = value.to_string();
-        assert!(!s.contains("sk-super-secret"), "doctor.status leaked api key: {s}");
-        assert!(!s.contains("api_key"), "doctor.status must not expose api_key field: {s}");
+        assert!(
+            !s.contains("sk-super-secret"),
+            "doctor.status leaked api key: {s}"
+        );
+        assert!(
+            !s.contains("api_key"),
+            "doctor.status must not expose api_key field: {s}"
+        );
         // status 字段不允许硬编码 key
         assert!(value.get("status").and_then(Value::as_str).is_some());
+    }
+
+    /// 2026-11-02 根因验收（provider 双源）：真机顶栏同时出现
+    /// 「deepseek-v4-flash · deepseek」与「deepseek-v4-flash · dsh」。
+    /// 前者读 `config.get`（models.json active），后者读启动快照（config.yaml）。
+    /// 三处 RPC 必须给出**同一个 provider**，否则同一模型有两个标识。
+    ///
+    /// `dsh` 不是 provider：它是 DeepSeek Harness 插件命名空间（`dsh.*` 能力族）。
+    /// 它出现在 provider 位，只可能是 config.yaml / 旧档案里的陈旧值。
+    #[test]
+    fn status_and_config_get_share_one_provider_source() {
+        use std::time::Instant;
+        let dir = std::env::temp_dir().join(format!(
+            "mgt-single-source-{}-{}",
+            std::process::id(),
+            uuid::Uuid::new_v4()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        Config::set_config_dir_override(dir.clone());
+
+        // 旧/错配置：config.yaml 声称 provider=dsh（启动快照会读它）。
+        let mut stale = Config::default();
+        stale.model.provider = "dsh".to_string();
+        stale.model.model_name = "deepseek-v4-flash".to_string();
+        stale.model.base_url = "https://api.deepseek.com".to_string();
+        stale.save().expect("写入陈旧 config.yaml");
+
+        // 唯一事实源：models.json active 档案是 deepseek。
+        let models = json!({
+            "active": "deepseek-primary",
+            "profiles": {
+                "deepseek-primary": {
+                    "id": "deepseek-primary",
+                    "label": "deepseek",
+                    "provider": "deepseek",
+                    "base_url": "https://api.deepseek.com",
+                    "model": "deepseek-v4-flash"
+                }
+            }
+        });
+        std::fs::write(
+            dir.join("models.json"),
+            serde_json::to_vec_pretty(&models).unwrap(),
+        )
+        .unwrap();
+
+        let gateway_ctx = GatewayContext {
+            config: stale,
+            token: "test".into(),
+            started_at: Instant::now(),
+            bus: Arc::new(EventBus::default()),
+        };
+
+        let status = system_status(&gateway_ctx);
+        let cfg = crate::gateway::config::config_get(&gateway_ctx);
+        let models_list = crate::gateway::models::models_list();
+
+        let providers = [
+            status["provider"].as_str().unwrap_or_default(),
+            cfg["llm"]["provider"].as_str().unwrap_or_default(),
+            models_list["current"]["provider"]
+                .as_str()
+                .unwrap_or_default(),
+        ];
+        assert_eq!(
+            providers,
+            ["deepseek"; 3],
+            "同一模型只能有一个 provider 标识（dsh 是插件命名空间，不是 provider）：{providers:?}; status={status}"
+        );
+        assert_eq!(status["model"], "deepseek-v4-flash");
+        assert_eq!(status["model_source"], "models.json:active");
+        assert_eq!(models_list["current"]["source"], "models.json:active");
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

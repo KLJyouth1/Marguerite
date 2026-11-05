@@ -11,7 +11,7 @@ use crate::model::byok;
 use crate::model::llm::LLMConfig;
 use crate::model::registry::{ModelProfile, ModelRegistry, ProfileKind};
 use crate::model::tier::{ModelTier, TierCaps};
-use crate::persistence::config::Config;
+use crate::persistence::config::{Config, SecondaryModelConfig};
 
 /// `models.json` 路径（`~/.marguerite/models.json`）
 pub fn models_path() -> PathBuf {
@@ -116,7 +116,55 @@ pub fn apply_effective_model_at(cfg: &Config, models_path: &std::path::Path) -> 
             }
         }
     }
+    if let Some(cop) = effective_copilot_at(&overlaid, models_path) {
+        overlaid.model.copilot_model = Some(cop);
+    }
     overlaid
+}
+
+/// 把 `models.json` 里被标成 copilot 的档案翻成请求链认识的 `[model.copilot]` 段。
+///
+/// # 为什么需要（实测缺陷）
+///
+/// 副模型的**执行侧**只认一处：`LLMConfig::copilot_from_config` 读
+/// `config.model.copilot_model`（YAML 手写的 `[model.copilot]`），生产调用点是
+/// `orchestration` 的 `run_dual_model_tools` 与 Bloom 的 `with_copilot`。而
+/// `model copilot <id>` / 控制台 `llmProfile.setCopilot` 写的是**另一处**
+/// （`models.json.copilot`，一个档案 id）。两边不打通时，顶栏「副 xxx」亮着、
+/// CLI 的钻石标记打着，一次真实请求照旧走 YAML —— 开关按下去不改变任何事。
+///
+/// # 缺省规则（与主模型那条同构）
+///
+/// 没标档案 / `models.json` 缺失或损坏 / 档案模型名为空 ⇒ 返回 `None`，**保持 YAML 原值**
+/// （不假装切换成功，也不清空用户手写的副模型段）。
+///
+/// 密钥：**跨 provider 时绝不沿用主模型那把**（那等于把 A 家的钥匙发给 B 家的端点），
+/// 换成档案解析出的那把、允许为空让请求以「未配置密钥」失败；同 provider 时仅在解析出
+/// 非空密钥才覆盖，否则留 `None` 由 `copilot_from_config` 继承主模型。
+pub fn effective_copilot_at(cfg: &Config, models_path: &std::path::Path) -> Option<SecondaryModelConfig> {
+    if !models_path.exists() {
+        return None;
+    }
+    let reg = ModelRegistry::load(models_path).ok()?;
+    let p = reg.copilot_profile()?;
+    if p.model.trim().is_empty() {
+        return None;
+    }
+    let key = byok::resolve_api_key(&p.id, &p.provider, &p.api_key, &p.api_key_env, None);
+    let same_provider = p.provider.trim().eq_ignore_ascii_case(cfg.model.provider.trim());
+    // 跨 provider 时必须换成档案解析出的 key（允许为空）；同 provider 时仅在解析出
+    // 非空值才覆盖，否则留 None 让 `copilot_from_config` 继承主模型。
+    let api_key = if !same_provider || !key.trim().is_empty() {
+        Some(key)
+    } else {
+        None
+    };
+    Some(SecondaryModelConfig {
+        provider: Some(p.provider.clone()),
+        model_name: p.model.clone(),
+        api_key,
+        base_url: Some(p.base_url.clone()),
+    })
 }
 
 /// 模型选择器：包裹 `ModelRegistry` + 持久化路径
@@ -249,15 +297,6 @@ impl ModelSelector {
     /// 解析主模型的最终 LLMConfig（api_key 经 BYOK 回退链）
     pub fn active_config(&self) -> Option<LLMConfig> {
         self.registry.active_profile().map(|p| {
-            let mut cfg = p.to_llm_config();
-            cfg.api_key = byok::resolve_api_key(&p.id, &p.provider, &p.api_key, &p.api_key_env, None);
-            cfg
-        })
-    }
-
-    /// 解析 Bloom 副模型的最终 LLMConfig（若有）
-    pub fn copilot_config(&self) -> Option<LLMConfig> {
-        self.registry.copilot_profile().map(|p| {
             let mut cfg = p.to_llm_config();
             cfg.api_key = byok::resolve_api_key(&p.id, &p.provider, &p.api_key, &p.api_key_env, None);
             cfg
@@ -517,6 +556,124 @@ mod tests {
         // 钥匙）；要验证「解析得出时必须带上」，需要给进程注入 `MARGUERITE_API_KEY[_<ID>]`
         // —— 那是全局可变量，会让并行用例互相污染，故不在这里做，改由
         // `provider_switch_never_keeps_the_previous_provider_key` 覆盖同家密钥不被清空。
+    }
+
+    /// 临时档案库目录（**绝不碰真实 `~/.marguerite`**）+ 一个与 YAML 同 provider 的主模型档案。
+    fn copilot_fixture(tag: &str) -> (std::path::PathBuf, Config, ModelSelector) {
+        let base = std::env::temp_dir().join(format!("marguerite_sel_copilot_{tag}_{}", std::process::id()));
+        let path = base.join("models.json");
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        // 隔离本机 `.env`：`byok::resolve_api_key` 的全局槽（`MARGUERITE_API_KEY`）
+        // 在归属标记为空时对任意 provider 生效；若读真实配置目录，开发机上的密钥
+        // 会漏进这两个「不得借用主模型密钥」的断言（实测 left=sk-… / right=""）。
+        // 覆盖后 `.env` 查找落在空的临时目录，测试才真正只测本段逻辑。
+        crate::persistence::config::Config::set_config_dir_override(base.clone());
+
+        let mut cfg = Config::default();
+        cfg.model.provider = "main-vendor".into();
+        cfg.model.model_name = "cfg-main".into();
+        cfg.model.base_url = "https://main.example".into();
+        cfg.model.api_key = "sk-main".into();
+        cfg.model.copilot_model = Some(SecondaryModelConfig {
+            provider: None,
+            model_name: "yaml-review".into(),
+            api_key: None,
+            base_url: None,
+        });
+
+        let mut sel = ModelSelector::with_path(path.clone()).unwrap();
+        let seed = sel.registry().profiles.values().next().cloned().unwrap();
+        let mut captain = seed.clone();
+        captain.id = "captain".into();
+        captain.provider = "main-vendor".into();
+        captain.model = "profile-main".into();
+        captain.base_url = "https://main.example".into();
+        sel.add(captain).unwrap();
+        sel.use_active("captain").unwrap();
+        (path, cfg, sel)
+    }
+
+    /// **`model copilot <id>` 必须真的改变一次请求**。
+    ///
+    /// 副模型的执行侧只认 `config.model.copilot_model`（YAML），而档案选择器写的是
+    /// `models.json.copilot`；两处不打通时，顶栏「副 xxx」亮着、请求照旧走 YAML。
+    /// 断言因此落在编排器实际消费的那一步（`LLMConfig::copilot_from_config`），
+    /// 而不是「字段有没有被写」。
+    #[test]
+    fn copilot_profile_selection_reaches_the_request_chain() {
+        let (path, cfg, mut sel) = copilot_fixture("req");
+        let seed = sel.registry().profiles.values().next().cloned().unwrap();
+        let mut reviewer = seed;
+        reviewer.id = "reviewer".into();
+        reviewer.provider = "main-vendor".into();
+        reviewer.model = "profile-review".into();
+        reviewer.base_url = "https://review.example".into();
+        sel.add(reviewer).unwrap();
+        sel.use_copilot(Some("reviewer".into())).unwrap();
+
+        let out = apply_effective_model_at(&cfg, &path);
+        let client = LLMConfig::copilot_from_config(&out).expect("标注的副模型必须解析出客户端配置");
+        assert_eq!(
+            client.model, "profile-review",
+            "副模型必须是档案标注的那个，而不是 YAML 里的 yaml-review"
+        );
+        assert_eq!(client.base_url, "https://review.example");
+        assert_eq!(
+            out.model.copilot_model.as_ref().and_then(|c| c.provider.as_deref()),
+            Some("main-vendor"),
+            "副模型的 provider 必须取档案的，而不是 YAML 缺省继承的那家"
+        );
+        // 同 provider 且档案密钥本就不落盘（`skip_serializing`）→ 继承主模型那把，不清空。
+        assert_eq!(client.api_key, "sk-main", "同 provider 下不得把可用密钥清空");
+    }
+
+    /// 没标注副模型档案时**保持 YAML 原值**：不假装切换成功，也不清空用户手写的段。
+    #[test]
+    fn copilot_overlay_keeps_yaml_when_nothing_marked() {
+        let (path, cfg, _sel) = copilot_fixture("keep");
+        let out = apply_effective_model_at(&cfg, &path);
+        let client = LLMConfig::copilot_from_config(&out).expect("YAML 副模型段应仍然有效");
+        assert_eq!(client.model, "yaml-review");
+        assert_eq!(client.base_url, "https://main.example", "缺省字段继承主模型");
+    }
+
+    /// `models.json` 不存在（未用过档案库的机器）→ 配置原样，副模型也不被凭空启用。
+    #[test]
+    fn copilot_overlay_is_untouched_without_models_json() {
+        let base = std::env::temp_dir().join(format!("marguerite_sel_copilot_absent_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let path = base.join("models.json");
+        assert!(!path.exists());
+
+        let mut cfg = Config::default();
+        cfg.model.provider = "main-vendor".into();
+        cfg.model.model_name = "cfg-main".into();
+        cfg.model.api_key = "sk-main".into();
+        let out = apply_effective_model_at(&cfg, &path);
+        assert!(out.model.copilot_model.is_none(), "没有档案库也不 YAML 副模型段时，绝不能凭空配对");
+        assert_eq!(out.model.model_name, "cfg-main");
+    }
+
+    /// **跨 provider 的副模型绝不借用主模型密钥**：那等于把 A 家的钥匙发给 B 家的端点。
+    /// 与主模型那条同构规则一样，一旦被改成「解析不出来就保留原样」，泄漏会静默复活。
+    #[test]
+    fn copilot_overlay_never_borrows_the_main_key_across_providers() {
+        let (path, cfg, mut sel) = copilot_fixture("leak");
+        let seed = sel.registry().profiles.values().next().cloned().unwrap();
+        let mut foreign = seed;
+        foreign.id = "foreign".into();
+        foreign.provider = "other-vendor".into();
+        foreign.model = "other-review".into();
+        foreign.base_url = "https://other.example".into();
+        sel.add(foreign).unwrap();
+        sel.use_copilot(Some("foreign".into())).unwrap();
+
+        let out = apply_effective_model_at(&cfg, &path);
+        let client = LLMConfig::copilot_from_config(&out).expect("标注的副模型必须解析出客户端配置");
+        assert_eq!(client.model, "other-review");
+        assert_eq!(client.api_key, "", "跨 provider 时宁可空密钥明确报未配置，也不得沿用主模型的 sk-main");
     }
 
     /// **切换 provider 时绝不能沿用旧 provider 的密钥**：那既是必然 401，更是把

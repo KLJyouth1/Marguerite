@@ -1,11 +1,13 @@
 import { describe, it, expect } from 'vitest'
 import {
   mergeLiveOnlyFields,
+  reconcileClientTerminalNotices,
   reconcileHistoryMessages,
   reconcileHistoryWindow,
   reconcileRunningHistoryMessages,
   rehomePromotedSteerRows,
 } from './historyMerge'
+import { normalizeTurnOrder } from './turnOrder'
 import type { ChatMessage, ChatReasoning } from '@/types/chat'
 
 function msg(overrides: Partial<ChatMessage>): ChatMessage {
@@ -519,5 +521,75 @@ describe('reconcileRunningHistoryMessages', () => {
       clientId: 'steer-local',
       inputDisposition: 'steering',
     })
+  })
+})
+
+describe('terminal notice turn attribution', () => {
+  it('keeps the failed turn user before its error when the server row omits turn_context and the error ts is earlier', () => {
+    const prev = [
+      msg({ role: 'user', text: '你好', ts: 'local-user-1' }),
+      msg({
+        role: 'assistant',
+        text: '你好，我是助手。',
+        ts: 'local-assistant-1',
+        messageId: 'server-assistant-1',
+        restoredFromHistory: true,
+      }),
+      msg({
+        role: 'user',
+        text: '你好',
+        ts: 'local-user-2',
+        clientId: 'client-2',
+        turnId: 'turn-2',
+      }),
+      msg({
+        role: 'error',
+        text: 'SERVER failed',
+        ts: 1,
+        turnId: 'turn-2',
+        terminalNotice: true,
+      }),
+    ]
+    const incoming = [
+      msg({
+        role: 'user',
+        text: '你好',
+        ts: 100,
+        messageId: 'server-user-1',
+        restoredFromHistory: true,
+      }),
+      msg({
+        role: 'assistant',
+        text: '你好，我是助手。',
+        ts: 101,
+        messageId: 'server-assistant-1',
+        restoredFromHistory: true,
+      }),
+      // Failed-turn user row: no clientId / turnId / turn_context in history.
+      msg({
+        role: 'user',
+        text: '你好',
+        ts: 200,
+        messageId: 'server-user-2',
+        restoredFromHistory: true,
+      }),
+    ]
+
+    const merged = reconcileHistoryMessages(prev, incoming)
+    expect(merged[2]).toMatchObject({
+      messageId: 'server-user-2',
+      clientId: 'client-2',
+      turnId: 'turn-2',
+    })
+
+    const withNotice = reconcileClientTerminalNotices(prev, merged)
+    const ordered = normalizeTurnOrder(withNotice)
+    expect(ordered.map(message => message.role)).toEqual([
+      'user',
+      'assistant',
+      'user',
+      'error',
+    ])
+    expect(ordered[3]).toMatchObject({ turnId: 'turn-2', terminalNotice: true })
   })
 })

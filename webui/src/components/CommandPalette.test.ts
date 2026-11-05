@@ -3,7 +3,7 @@ import { createApp, nextTick, type App } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 
-import i18n from '@/i18n'
+import i18n, { loadLocaleMessages } from '@/i18n'
 import CommandPalette from './CommandPalette.vue'
 import { useActiveModeStore } from '@/stores/activeMode'
 
@@ -41,6 +41,7 @@ describe('CommandPalette navigation commands', () => {
     routerPush.mockReset()
     rpcCall.mockReset()
     useActiveModeStore().mode = null
+    i18n.global.locale.value = 'en'
   })
 
   async function mountPalette() {
@@ -92,11 +93,33 @@ describe('CommandPalette navigation commands', () => {
       omni!.querySelector('.cmdp-option__sub')?.textContent?.trim(),
       'active marker must light for the hyphen kind',
     ).toBeTruthy()
-    // `shared.cmdp.groupModes` is not in the shipped locales yet; the palette
-    // must fall back to the stable group id, never put the raw key on screen.
+    // The palette must resolve the group key (or fall back to the stable group id),
+    // never put the raw `shared.cmdp.groupModes` key on screen.
     const groupLabels = Array.from(el.querySelectorAll('.cmdp-group-label'))
       .map(node => node.textContent)
     expect(groupLabels).toContain('Modes')
     expect(groupLabels).not.toContain('shared.cmdp.groupModes')
+  })
+
+  it('中文界面使用术语表：模式名与分组名不再泄漏英文', async () => {
+    await loadLocaleMessages('zh-Hans')
+    i18n.global.locale.value = 'zh-Hans'
+    const el = await mountPalette()
+
+    await search(el, '模式')
+    const labels = Array.from(el.querySelectorAll('.cmdp-option__label'))
+      .map(node => node.textContent?.trim())
+      .filter(Boolean)
+    expect(labels).toEqual(expect.arrayContaining([
+      '切换模式：安全探索',
+      '切换模式：日常协作',
+      '切换模式：融合调度',
+      '切换模式：蜂群',
+      '切换模式：全知超验',
+    ]))
+    const groupLabels = Array.from(el.querySelectorAll('.cmdp-group-label'))
+      .map(node => node.textContent?.trim())
+    expect(groupLabels).toContain('模式')
+    expect(groupLabels).not.toContain('Modes')
   })
 })

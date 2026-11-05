@@ -868,9 +868,16 @@ mod tests {
             samples.push((t.elapsed(), hint.chars().count()));
         }
         for (d, chars) in &samples {
-            println!("[bench] {:>8.1}ms  hint_chars={chars}", d.as_secs_f64() * 1000.0);
+            println!(
+                "[bench] {:>8.1}ms  hint_chars={chars}",
+                d.as_secs_f64() * 1000.0
+            );
         }
         let avg = samples.iter().map(|(d, _)| d.as_secs_f64()).sum::<f64>() / samples.len() as f64;
-        println!("[bench] avg={:.1}ms over {} samples", avg * 1000.0, samples.len());
+        println!(
+            "[bench] avg={:.1}ms over {} samples",
+            avg * 1000.0,
+            samples.len()
+        );
     }
 }

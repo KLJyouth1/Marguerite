@@ -273,7 +273,7 @@ useDocumentEvent('click', (event) => {
   gap: var(--sp-2);
   min-width: 260px;
   padding: var(--sp-3);
-  z-index: 1002; /* Layer: view-indicator (above drawers/toasts) */
+  z-index: var(--layer-toast); /* Layer: view-indicator */
 }
 
 .desktop-update__head {
@@ -309,7 +309,7 @@ useDocumentEvent('click', (event) => {
   justify-content: flex-end;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   .desktop-update__trigger {
     height: 40px;
     justify-content: center;

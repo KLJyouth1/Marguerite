@@ -291,6 +291,10 @@ pub fn fork_session(
         project_paths: projects.clone(),
         partial_text: None,
         overhead_tokens: 0,
+        // 分叉后的上下文是父会话的子集，父会话的 provider 真实用量不能直接继承
+        // （会高估子会话压力）；下一次 provider 调用会用真实值重新填充。
+        provider_tokens: 0,
+        provider_tokens_at_ms: None,
         context_window: 0,
         compact_state: None,
     };
@@ -873,6 +877,10 @@ mod tests {
             project_paths: vec!["D:/proj/demo".to_string()],
             partial_text: None,
             overhead_tokens: 12,
+            // 并发会话给 SessionContext 新增了 provider 真实用量字段；
+            // 测试替身保持「未测量」语义（下一次真实调用会回填）。
+            provider_tokens: 0,
+            provider_tokens_at_ms: None,
             context_window: 128_000,
             compact_state: Some(CompactState {
                 branch: Some("dev".to_string()),

@@ -135,6 +135,32 @@ describe('issue #344 — live stream is bound to a single task', () => {
     expect(messages.value.some((m) => m.role === 'error')).toBe(false)
   })
 
+  it('merges the duplicate error frame without turn_id and keeps user before the single error', () => {
+    const { api, messages } = makeHarness('turn-2')
+    messages.value.push({
+      role: 'user',
+      text: '你好',
+      ts: 1,
+      clientId: 'client-2',
+      turnId: 'turn-2',
+    })
+    api.handlers.onAny('session.event.error', {
+      task_id: 'turn-2',
+      session_key: SESSION,
+      code: 'SERVER',
+      message: 'SERVER: The model provider returned a server error.',
+    })
+    api.handlers.onAny('session.event.error', {
+      code: 'SERVER',
+      message: 'The model provider returned a server error.',
+    })
+
+    const errors = messages.value.filter(message => message.role === 'error')
+    expect(errors).toHaveLength(1)
+    expect(errors[0]?.turnId).toBe('turn-2')
+    expect(messages.value.map(message => message.role)).toEqual(['user', 'error'])
+  })
+
   it("does not let a stale task's heartbeat open a new work card", () => {
     const { api, stream } = makeHarness('task-B')
     stream.isStreaming.value = false
@@ -237,7 +263,7 @@ describe('issue #344 — live stream is bound to a single task', () => {
     expect(messages.value[messages.value.length - 1]).toMatchObject({
       role: 'error',
       errorCode: 'ensemble_multimodal_unsupported',
-      text: 'Ensemble 暂不支持图片输入，请切换到单模型路由后重试。',
+      text: '融合路由暂不支持图片输入，请切换到单模型路由后重试。',
     })
     scope.stop()
     i18n.global.locale.value = 'en'

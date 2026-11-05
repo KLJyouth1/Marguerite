@@ -42,14 +42,13 @@
 //! 于是次序仍是「有词面证据的在前」；词面档内覆盖率对「重合实词数」单调，
 //! 所以那一档就是实测最强的朴素关键词基线的排序。
 //!
-//! # 规则二：截断只看「这次查询到底有没有证据」
+//! # 规则二：截断只看本轮正证据候选的分布
 //!
-//! `keeps(best, r) = best > 0 且 r ≥ RELATIVE_KEEP_RATIO × best`。
+//! `cutoff = P25(本轮正证据分数)`，`keeps(cutoff, r) = cutoff 存在且 r ≥ cutoff`。
 //!
 //! 绝对门的失败模式是**饿死**而不是「排错序」：实测中文改写档最佳余弦中位数
 //! **0.346**，恰好压在 0.35 门下 —— 于是那一整档什么都不注入，表现是「记忆像不存在」。
-//! 相对判据只问「这条比本查询能找到的最好那条差多少」，所以库再小、措辞再偏，
-//! 只要有证据就不会全空。
+//! 分位判据只问「这条在本轮正证据分布里处于什么位置」，不依赖固定的绝对分数线。
 //!
 //! ⚠️ 这里刻意**没有**数字地板。第一版留了一道 `HARD_FLOOR = 0.15` 用来挡
 //! 「整库都不相关」，实测证明它挡错了对象：它按比例设线，于是惩罚**长查询**。
@@ -64,8 +63,8 @@
 /// ⚠️ 它**不决定丢弃**（丢弃只由 [`keeps`] 决定）。历史名字叫「余弦门控阈值」，
 /// `memory.tiered.status` 沿用该键名以保持口径连续。
 pub const WEAK_EVIDENCE: f64 = 0.35;
-/// 相对截断比例：只注入「不比本查询可得的最好那条差 40% 以上」的命中。
-pub const RELATIVE_KEEP_RATIO: f64 = 0.60;
+/// 相对截断分位：从本轮**正证据**候选的分数分布取 P25（最近秩），保留其上候选。
+pub const RELATIVE_KEEP_QUANTILE: f64 = 0.25;
 
 /// 默认的本地后端（`LocalEmbedding` / `local-hash`）**是否承载真实语义**。
 ///
@@ -96,31 +95,16 @@ pub fn coverage(query_word_count: usize, shared: usize) -> f64 {
     }
 }
 
-/// 融合两路证据成一个**幅度**：默认后端下只认词面那一路。
+/// 融合两路证据：有词面重合时以 `coverage` 作为幅度；`cosine` 只由调用方
+/// 在同覆盖率候选之间做 tie-break。零重合时仍由 [`LOCAL_HASH_IS_SEMANTIC`]
+/// 决定语义能否单独成立，默认后端直接记 0。
 ///
-/// 只用于 [`cutoff`] 与弱证据标注，**不用于排序**（排序见 [`lexical_first`]）。
-/// 为什么三处不能都叫「取大」：把 `max` 同时当次序，等于允许一条零词面重合的余弦
-/// 压掉一条真实存在的词面命中——实测就是这样漏掉 3 条查询的。
-///
-/// `overlap` 是必填项，不是冗余：拿不到词面证据时，语义那一路在默认后端下是噪声
-/// （见 [`LOCAL_HASH_IS_SEMANTIC`]），于是这里退回 [`coverage`] —— 零重合自然记 0，
-/// 由 [`cutoff`] 丢弃，而不是等调用方各自记得加这道闸。
-/// 有词面证据时仍取大：那一路只在「已经共享了实词」的候选之间做细微修正，
-/// 不再有无重合的候选靠碰撞混进来。
-///
-/// ⚠️ **这一处是已知未决的取舍，不是已证的结论**（2026-10-29 复测）。把档内的
-/// `max(coverage, cosine)` 换成纯 `coverage`，常驻回归实测：
-/// hit@5 与饿死**完全不变**（78%·饿5 / 0.65→**0.78** 精度 / 0.29→**0.23** 预算利用）——
-/// 也就是「召回相同、投得更少也更准」。此前写在这里的「实测更差 0.338 → 0.200」
-/// 是**旧精度口径**（分母固定为 K）的读数，那个口径把「少投」本身算成失分，
-/// 已在 [`recall_probe`] 纠正；两个数都是 `f` 列，不是同一条判据。
-/// 现在保持取大的理由只剩一条可辩护的：`WEAK_EVIDENCE` 是一条**绝对**标注线，
-/// 纯覆盖率对长查询（中文 15–25 个实词）几乎恒低于它，于是注入行**全部**带
-/// `(弱相关)` —— 标签饱和等于没有标签。
-/// P2 给权重之前先按这两列表决，别靠口味。
+/// 2026-11-03 分位扫描证明 `max(coverage, cosine)` 会让哈希碰撞抬高噪声：
+/// P25 的召回恢复但精度只有 0.520，P60 精度到 0.605 却又压低英文改述召回。
+/// 因此余弦不再抬高截断幅度，只保留其同分排序价值。
 pub fn fuse(overlap: usize, coverage: f64, cosine: f64) -> f64 {
     if overlap > 0 {
-        coverage.max(cosine)
+        coverage
     } else if LOCAL_HASH_IS_SEMANTIC {
         cosine
     } else {
@@ -142,28 +126,36 @@ pub fn lexical_first(
     b_rank: f64,
 ) -> std::cmp::Ordering {
     let class = |o: usize| u8::from(o > 0);
-    class(b_overlap)
-        .cmp(&class(a_overlap))
-        .then(b_rank.partial_cmp(&a_rank).unwrap_or(std::cmp::Ordering::Equal))
+    class(b_overlap).cmp(&class(a_overlap)).then(
+        b_rank
+            .partial_cmp(&a_rank)
+            .unwrap_or(std::cmp::Ordering::Equal),
+    )
 }
 
-/// 本次查询的截断线（相对那部分）。见模块头「规则二」。
-pub fn cutoff(best_rank: f64) -> f64 {
-    best_rank * RELATIVE_KEEP_RATIO
+/// 本轮候选的 P25 截断线（最近秩）。只统计正证据；没有正证据时返回 `None`。
+///
+/// 与 `0.60 × best` 不同，这里使用候选分布本身：同样的最佳分，候选尾部形状不同，
+/// 截断线就不同。零分候选不参与分位计算，避免大量零证据把截断线压成零。
+pub fn cutoff(scores: &[f64]) -> Option<f64> {
+    let mut positive: Vec<f64> = scores
+        .iter()
+        .copied()
+        .filter(|score| score.is_finite() && *score > 0.0)
+        .collect();
+    if positive.is_empty() {
+        return None;
+    }
+    positive.sort_by(f64::total_cmp);
+    let rank = (RELATIVE_KEEP_QUANTILE * positive.len() as f64).ceil() as usize;
+    positive
+        .get(rank.saturating_sub(1).min(positive.len() - 1))
+        .copied()
 }
 
-/// 一条候选是否该注入。见模块头「规则二」。
-///
-/// 两条判据：① 本次查询**拿得出证据**（`best_rank > 0`，即至少有一条命中共享了实词）；
-/// ② 不比可得的最好那条差 40% 以上。
-///
-/// ⚠️ 第 ① 条替代了旧的绝对数字地板 `HARD_FLOOR = 0.15`。数字地板按**比例**设线，
-/// 于是惩罚长查询：中文查询经双字分词后实词数动辄 15–25 个，「共享 1 个实词」这种
-/// 真证据只有 0.04–0.07 分，会被 0.15 直接挡掉——实测把 `zh·paraphrase` 从 100%
-/// 打到 70%，而朴素关键词基线是 100%。「整库都不相关」这件事本来就不靠比例表达，
-/// 它等于「最好的那条也共享不到实词」，也就是 `best_rank == 0`。
-pub fn keeps(best_rank: f64, rank: f64) -> bool {
-    best_rank > 0.0 && rank >= cutoff(best_rank)
+/// 一条候选是否该注入：本轮存在正证据分位线，且候选位于该线之上。
+pub fn keeps(cutoff: Option<f64>, rank: f64) -> bool {
+    cutoff.is_some_and(|line| rank > 0.0 && rank >= line)
 }
 
 /// 是否该标成弱证据。
@@ -189,8 +181,8 @@ mod tests {
     /// [`recall_probe::the_local_hash_channel_carries_no_semantic_signal`]，不在这里。
     #[test]
     fn fuse_is_gated_on_lexical_evidence_not_a_weighted_sum() {
-        // 有词面证据：两路取大（档内只做细微修正，不做准入判断）
-        assert_eq!(fuse(2, 0.4, 0.9), 0.9);
+        // 有词面证据：覆盖率定幅度；余弦只在调用方做同覆盖率 tie-break。
+        assert_eq!(fuse(2, 0.4, 0.9), 0.4);
         assert_eq!(fuse(2, 0.8, 0.3), 0.8);
         if LOCAL_HASH_IS_SEMANTIC {
             assert!(fuse(0, 0.0, 0.474) > 0.0, "真有语义时零重合也可以有分");
@@ -199,14 +191,26 @@ mod tests {
         }
     }
 
-    /// 整库拿不出词面证据 → 最佳分 0 → 一条都不注入（宁缺毋滥）。
+    /// 整库拿不出词面证据 → 没有分位线 → 一条都不注入（宁缺毋滥）。
     #[test]
     fn a_library_with_no_best_score_injects_nothing() {
+        assert_eq!(cutoff(&[0.0, 0.0]), None);
         assert!(
-            !keeps(0.0, 0.0),
+            !keeps(None, 0.0),
             "最佳分为 0 时「至少给一条」就是把无关文本倒进 System 前缀"
         );
-        assert!(keeps(0.2, 0.2), "最好的那条永远不会被自己的截断线挡掉");
+        assert!(
+            keeps(cutoff(&[0.2]), 0.2),
+            "最好的那条永远不会被自己的截断线挡掉"
+        );
+    }
+
+    #[test]
+    fn cutoff_is_the_nearest_rank_p25_of_positive_candidates() {
+        assert_eq!(cutoff(&[0.01, 0.7, 0.8, 0.9, 1.0]), Some(0.7));
+        assert_eq!(cutoff(&[0.01, 0.6, 0.7, 0.8, 0.9, 1.0]), Some(0.6));
+        assert_eq!(cutoff(&[0.0, 0.2, 0.4]), Some(0.2));
+        assert_eq!(cutoff(&[f64::NAN, 0.0]), None);
     }
 
     /// 本次修复的正面断言：**一个词面命中不得被零重合的余弦压掉**。
@@ -221,15 +225,9 @@ mod tests {
             "降序比较里词面档应排在语义档之前"
         );
         // 档内仍按幅度：两条语义补位之间，余弦高的在前
-        assert_eq!(
-            lexical_first(0, 0.30, 0, 0.45),
-            std::cmp::Ordering::Greater
-        );
+        assert_eq!(lexical_first(0, 0.30, 0, 0.45), std::cmp::Ordering::Greater);
         // 两条词面之间按覆盖率（等价于按重合词数）
-        assert_eq!(
-            lexical_first(3, 0.60, 1, 0.20),
-            std::cmp::Ordering::Less
-        );
+        assert_eq!(lexical_first(3, 0.60, 1, 0.20), std::cmp::Ordering::Less);
     }
 
     /// 饿死回归：最佳分只有 0.346（实测中文改写档中位数）时，绝对门会丢掉**全部**，
@@ -241,11 +239,9 @@ mod tests {
             best < WEAK_EVIDENCE,
             "夹具前提：这一档的最佳分本就低于旧绝对门"
         );
-        assert!(
-            cutoff(best) <= best,
-            "只要够得上地板，最好的那条不会被自己的截断线挡掉"
-        );
-        assert!(best >= cutoff(best));
+        let line = cutoff(&[best]);
+        assert_eq!(line, Some(best), "单一正证据的分位线就是它自己");
+        assert!(keeps(line, best));
     }
 
     /// 已退休的数字地板，只留在这里作对照（决策记录见模块头「规则二」）。
@@ -260,7 +256,13 @@ mod tests {
     #[test]
     fn one_shared_word_in_a_long_query_is_still_kept() {
         let weak = coverage(20, 1);
-        assert!(weak < RETIRED_HARD_FLOOR, "夹具前提：这条证据本来就低于旧地板");
-        assert!(keeps(weak, weak), "最好的那条不得被自己的截断线挡掉");
+        assert!(
+            weak < RETIRED_HARD_FLOOR,
+            "夹具前提：这条证据本来就低于旧地板"
+        );
+        assert!(
+            keeps(cutoff(&[weak]), weak),
+            "最好的那条不得被自己的截断线挡掉"
+        );
     }
 }

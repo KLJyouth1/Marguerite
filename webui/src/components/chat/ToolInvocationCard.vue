@@ -8,6 +8,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
+import { useToasts } from '@/composables/useToasts'
 import { toolIconName } from '@/utils/chat/toolDisplay'
 import { diffLineTone, summarizeToolArgs, viewToolPayload } from '@/utils/chat/toolPayload'
 
@@ -38,6 +39,8 @@ const stateText = computed(() => {
 })
 
 const copied = ref<'args' | 'output' | null>(null)
+const { pushToast } = useToasts()
+
 async function copyBlock(kind: 'args' | 'output', text: string): Promise<void> {
   if (!text) return
   try {
@@ -46,8 +49,13 @@ async function copyBlock(kind: 'args' | 'output', text: string): Promise<void> {
     setTimeout(() => {
       if (copied.value === kind) copied.value = null
     }, 1500)
-  } catch {
-    // 剪贴板不可用（无权限 / 非安全上下文）：静默降级，不打断阅读
+  } catch (e) {
+    // 剪贴板不可用（无权限 / 非安全上下文）：必须告诉用户“没复制成功”，
+    // 否则他会在粘贴时拿到上一次剪贴板内容。
+    pushToast(
+      `复制失败：${e instanceof Error ? e.message : String(e)}。可手动选中文本后复制。`,
+      { tone: 'danger' },
+    )
   }
 }
 </script>
@@ -155,7 +163,7 @@ async function copyBlock(kind: 'args' | 'output', text: string): Promise<void> {
   border: 0;
   background: none;
   color: var(--text-muted);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   text-align: left;
   cursor: pointer;
 }
@@ -170,7 +178,7 @@ async function copyBlock(kind: 'args' | 'output', text: string): Promise<void> {
 .tool-inv__name {
   flex-shrink: 0;
   color: var(--text);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
 }
 
@@ -216,7 +224,7 @@ async function copyBlock(kind: 'args' | 'output', text: string): Promise<void> {
   gap: 8px;
   margin-bottom: 3px;
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   letter-spacing: .04em;
   text-transform: uppercase;
 }
@@ -227,7 +235,7 @@ async function copyBlock(kind: 'args' | 'output', text: string): Promise<void> {
   border-radius: var(--radius-pill);
   background: transparent;
   color: var(--text-muted);
-  font-size: 9.5px;
+  font-size: var(--fs-2xs);
   cursor: pointer;
 }
 .tool-inv__copy:hover { color: var(--accent); border-color: var(--accent); }
@@ -241,7 +249,7 @@ async function copyBlock(kind: 'args' | 'output', text: string): Promise<void> {
   background: var(--bg);
   color: var(--text-muted);
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   line-height: 1.5;
   white-space: pre;
   tab-size: 2;
@@ -258,12 +266,12 @@ async function copyBlock(kind: 'args' | 'output', text: string): Promise<void> {
 .tool-inv__line[data-tone='meta'] { color: var(--text-muted); }
 .tool-inv__line[data-tone='context'] { color: var(--text-muted); }
 
-.tool-inv__empty { margin: 0; color: var(--text-muted); font-size: 10.5px; }
-.tool-inv__note { margin: 2px 0 0; color: var(--text-muted); font-size: 9.5px; }
+.tool-inv__empty { margin: 0; color: var(--text-muted); font-size: var(--fs-2xs); }
+.tool-inv__note { margin: 2px 0 0; color: var(--text-muted); font-size: var(--fs-2xs); }
 
 .tool-inv__link {
   color: var(--accent);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   word-break: break-all;
   text-decoration: underline;
   text-underline-offset: 2px;

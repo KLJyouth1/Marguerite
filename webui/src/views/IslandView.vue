@@ -361,7 +361,7 @@ const mapPlots = computed(() =>
           @click="pickLabel({ id: plot.id, x: 0, y: 0, visible: true, selected: false })"
         >
           <circle :cx="plot.x" :cy="plot.z" :r="plot.size" />
-          <text :x="plot.x" :y="plot.z + plot.size + 3">{{ plot.title }}</text>
+          <text :x="plot.x" :y="plot.z + plot.size + 3" font-size="2.6">{{ plot.title }}</text>
         </g>
       </svg>
 
@@ -593,13 +593,13 @@ const mapPlots = computed(() =>
 
 .island-bar__title {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--fs-md);
   font-weight: 600;
 }
 
 .island-bar__subtitle {
   margin: 2px 0 0;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-muted);
 }
 
@@ -613,7 +613,7 @@ const mapPlots = computed(() =>
   padding: 3px 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   background: var(--bg-surface-2);
 }
 
@@ -685,7 +685,6 @@ const mapPlots = computed(() =>
 
 .island-map__plot text {
   fill: var(--text-muted);
-  font-size: 2.6px;
   text-anchor: middle;
 }
 
@@ -710,7 +709,7 @@ const mapPlots = computed(() =>
   border-radius: var(--radius-pill);
   background: var(--bg-elevated);
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   line-height: 1.4;
   pointer-events: auto;
   cursor: pointer;
@@ -741,13 +740,13 @@ const mapPlots = computed(() =>
 
 .island-detail__kind {
   margin: 0;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 
 .island-detail__title {
   margin: 4px 0 10px;
-  font-size: 14px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   word-break: break-all;
 }
@@ -756,7 +755,7 @@ const mapPlots = computed(() =>
   display: grid;
   gap: 6px;
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 
 .island-detail__rows div {
@@ -791,7 +790,7 @@ const mapPlots = computed(() =>
   border-radius: var(--radius-control);
   background: transparent;
   color: var(--text-dim);
-  font-size: 15px;
+  font-size: var(--fs-md);
   line-height: 1;
   cursor: pointer;
 }
@@ -802,7 +801,7 @@ const mapPlots = computed(() =>
 }
 
 .island-detail__mono {
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   letter-spacing: 0.01em;
   color: var(--text-muted);
 }
@@ -815,7 +814,7 @@ const mapPlots = computed(() =>
 
 .island-detail__section-title {
   margin: 0 0 6px;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 
@@ -827,7 +826,7 @@ const mapPlots = computed(() =>
   max-height: 132px;
   overflow: auto;
   list-style: none;
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 
 .island-detail__step {
@@ -868,7 +867,7 @@ const mapPlots = computed(() =>
   border-radius: var(--radius-pill);
   background: var(--bg-elevated);
   color: var(--text-dim);
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 
 /* 画布氛围层：四周轻微暗角，把注意力收拢到岛上（保留雾感，不遮挡交互） */
@@ -888,7 +887,7 @@ const mapPlots = computed(() =>
   border-radius: var(--radius-control);
   background: transparent;
   color: var(--accent);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   cursor: pointer;
 }
 
@@ -906,7 +905,7 @@ const mapPlots = computed(() =>
 
 .island-legend__title {
   margin: 0 0 8px;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 
@@ -916,7 +915,7 @@ const mapPlots = computed(() =>
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 
 .island-legend__row {
@@ -941,7 +940,7 @@ const mapPlots = computed(() =>
 
 .island-legend__plan {
   margin: 8px 0 0;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--accent);
 }
 
@@ -953,7 +952,7 @@ const mapPlots = computed(() =>
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 
 .island-controls__btn {
@@ -962,7 +961,7 @@ const mapPlots = computed(() =>
   border-radius: var(--radius-control);
   background: var(--bg-surface-2);
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   cursor: pointer;
 }
 
@@ -980,7 +979,7 @@ const mapPlots = computed(() =>
   border-radius: var(--radius-control);
   background: var(--bg-surface-2);
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 
 .island-controls__hint {
@@ -999,7 +998,7 @@ const mapPlots = computed(() =>
   border-radius: var(--radius-pill);
   background: var(--bg-elevated);
   color: var(--warn);
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 
 .island-notice--calm {
@@ -1027,7 +1026,7 @@ const mapPlots = computed(() =>
   text-align: center;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 767.98px) {
   .island-legend {
     display: none;
   }

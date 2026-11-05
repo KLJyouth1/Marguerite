@@ -3,7 +3,7 @@
 **日期**：2026-08-17
 **场景**：运行时验证（D1–D5 缺陷修复确认 + 干净重建）
 **参与成员**：排障手 (gstack-investigator) 后端核查 + 主理人编排/前端
-**构建产物**：`D:/tp_build_fresh1/release/marguerite-core.exe` (23,360,512 B, 21:45) · `marguerite-gui.exe` (29,806,592 B, 21:46)
+**构建产物**：`<build-target>/release/marguerite-core.exe` (23,360,512 B, 21:45) · `marguerite-gui.exe` (29,806,592 B, 21:46)
 
 ---
 
@@ -31,21 +31,21 @@
 
 ```
 cargo build --release --offline \
-  --target-dir D:/tp_build_fresh1 \
+  --target-dir <build-target> \
   -p marguerite-core -p marguerite-gui
 ```
 
 - 时长：3m24s（依赖缓存复用，仅重链 core + gui）
 - 编译结果：**0 错误**（仅 warning）
 - 产物：
-  - `D:/tp_build_fresh1/release/marguerite-core.exe` — 23,360,512 B
-  - `D:/tp_build_fresh1/release/marguerite-gui.exe` — 29,806,592 B
+  - `<build-target>/release/marguerite-core.exe` — 23,360,512 B
+  - `<build-target>/release/marguerite-gui.exe` — 29,806,592 B
 
-> 规避：旧 target-dir 残留 `.cargo-lock` / `.fingerprint` 独占写锁（`os error 5`）→ 用全新 `D:/tp_build_fresh1`。
+> 规避：旧 target-dir 残留 `.cargo-lock` / `.fingerprint` 独占写锁（`os error 5`）→ 用全新 `<build-target>`。
 
 ---
 
-## 2. 运行时冒烟矩阵（隔离端口 18799 + 隔离 HOME `D:/tp_smoke_home`）
+## 2. 运行时冒烟矩阵（隔离端口 18799 + 隔离 HOME `<isolated-home>`）
 
 | 缺陷 | 验证点 | 结果 | 证据 |
 |------|--------|------|------|
@@ -65,7 +65,7 @@ cargo build --release --offline \
 
 ## 3. 关键发现
 
-- **隔离 HOME 冒烟范式可复用**：以 `USERPROFILE=$SMOKE_HOME HOME=$SMOKE_HOME` + `MARGUERITE_API_KEY/MARGUERITE_MODEL` 启动**独立**网关（端口 18799，**绝不触碰线上 18790**），是对「源码已修复」做运行时确认、且不干扰用户正在运行 App 的安全方法。线上实时网关 `pid 8308` 持有 18790 与 `$1marguerite/*.db`，全程未被触动。
+- **隔离 HOME 冒烟范式可复用**：以 `USERPROFILE=$SMOKE_HOME HOME=$SMOKE_HOME` + `MARGUERITE_API_KEY/MARGUERITE_MODEL` 启动**独立**网关（端口 18799，**绝不触碰线上 18790**），是对「源码已修复」做运行时确认、且不干扰用户正在运行 App 的安全方法。线上实时网关 `pid 8308` 持有 18790 与 `~/.marguerite/*.db`，全程未被触动。
 - **DB 只读告警非致命**：`attempt to write a readonly database` 来自与实时网关 (8308) 共享 `AppData/Local/Marguerite` 的 `sessions.db`/`usage.db` 写锁；代码已 `(忽略，不影响本轮)`。这**正面证明** D1–D3 修复走的是内存态 `EventBus` / 会话管理器路径（UI 实际订阅的正是该路径），与 DB 冷持久化解耦。
 - **D4 未单独验证**：本次冒烟聚焦 D1–D3 + D5 编排；D4 记忆召回需在真实记忆库存在时触发 recall RPC，留待集成测试阶段。
 
@@ -76,7 +76,7 @@ cargo build --release --offline \
 | 文件 | 作用 |
 |------|------|
 | `marguerite/smoke_gateway.cjs` | Node WS 冒烟客户端：握手 → `chat.send` → 捕获 `usage`/`sessions.changed(running)` → 硬断开 A → 重连 B 查 `sessions.list` → 输出 `smoke_result_iso.json` |
-| `marguerite/smoke_orchestrate.sh` | 编排器：等二进制尺寸稳定 → 仅释放 18799 → `rm -rf D:/tp_smoke_home` → 以隔离 HOME 启动网关 → 等 LISTENING → 跑 `node smoke_gateway.cjs`（`MARG_WS_URL=ws://127.0.0.1:18799/ws`）→ `taskkill` 回收 |
+| `marguerite/smoke_orchestrate.sh` | 编排器：等二进制尺寸稳定 → 仅释放 18799 → `rm -rf <isolated-home>` → 以隔离 HOME 启动网关 → 等 LISTENING → 跑 `node smoke_gateway.cjs`（`MARG_WS_URL=ws://127.0.0.1:18799/ws`）→ `taskkill` 回收 |
 
 重跑：
 ```bash

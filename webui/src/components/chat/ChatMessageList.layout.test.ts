@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest'
 import { createApp, nextTick, type App } from 'vue'
+import { createPinia } from 'pinia'
 import i18n from '@/i18n'
 import type { ChatRenderedMessage } from '@/types/chat'
 import ChatMessageList from './ChatMessageList.vue'
@@ -57,6 +58,9 @@ async function mountList(messages: ChatRenderedMessage[]): Promise<HTMLElement> 
     sessionKey: 'probe-session',
   })
   app.use(i18n)
+  // TurnSummaryCard (rendered by the list) now reads the RPC store; the test
+  // must install Pinia before mounting instead of relying on a global app.
+  app.use(createPinia())
   app.mount(host)
   apps.push(app)
   await nextTick()
@@ -144,5 +148,40 @@ describe('ChatMessageList 阅读列版式', () => {
     expect(assistants[0].querySelector('.msg-ai-main')?.className)
       .toBe(assistants[1].querySelector('.msg-ai-main')?.className)
     expect(host.querySelector('[style*="text-align: center"]')).toBeNull()
+  })
+
+  it('groups consecutive same-role messages and renders the role head once per group', async () => {
+    const user = (id: string, showHeader: boolean): ChatRenderedMessage => ({
+      id,
+      role: 'user',
+      displayRole: 'user',
+      roleLabel: 'You',
+      text: '你好',
+      timeStr: '',
+      showHeader,
+      ts: '2026-11-02T12:11:03Z',
+      turnKey: 'turn:same',
+    })
+    const assistant = assistantMessage({ showHeader: true })
+    const host = await mountList([
+      user('user-1', true),
+      user('user-2', false),
+      assistant,
+    ])
+
+    const rows = [...host.querySelectorAll<HTMLElement>('.chat-turn-row')]
+    expect(rows[0].classList.contains('chat-turn-row--group-start')).toBe(true)
+    expect(rows[1].classList.contains('chat-turn-row--group-cont')).toBe(true)
+
+    const userHeads = host.querySelectorAll('.msg-user .msg-role-head')
+    expect(userHeads).toHaveLength(1)
+    expect(userHeads[0].textContent).toContain('You')
+    const assistantHeads = host.querySelectorAll('.msg-ai .msg-role-head')
+    expect(assistantHeads).toHaveLength(1)
+    expect(assistantHeads[0].textContent).toContain('Assistant')
+
+    // 用户仍靠右、助手仍靠左：角色区分至少满足「对齐 + 头像/标签」两项。
+    expect(host.querySelector('.msg-user .msg-role-head--user')).not.toBeNull()
+    expect(host.querySelector('.msg-ai .msg-role-avatar')).not.toBeNull()
   })
 })

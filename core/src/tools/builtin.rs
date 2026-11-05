@@ -21,6 +21,7 @@ use serde_json::json;
 use tracing::warn;
 
 use crate::agent::tool_cycle::ToolResult;
+use crate::automation::ledger::RunStatus;
 use crate::automation::{Automation, AutomationManager, JobKind};
 use crate::browser::{BrowserBridge, PageSession};
 use crate::mcp::registry::{ToolExecutor, ToolRegistry};
@@ -28,8 +29,8 @@ use crate::memory::{ExperienceKind, ExperienceLedger};
 use crate::research::ResearchCapability;
 use crate::security::scanner_l3::OpKind;
 use crate::security::{
-    exec_with, normalize_workspace, CommandGuard, ExecRequest, ExecShell, Preflight,
-    PreflightDecision, SsrfGuard, DEFAULT_MAX_OUTPUT, DEFAULT_TIMEOUT,
+    exec_with, exec_with_scoped, normalize_workspace, CommandGuard, ExecRequest, ExecShell,
+    Preflight, PreflightDecision, SsrfGuard, DEFAULT_MAX_OUTPUT, DEFAULT_TIMEOUT,
 };
 use crate::tools::fs_path::RootSet;
 use crate::tools::git::{git_tool, SystemGitRunner};
@@ -211,6 +212,18 @@ pub fn register_builtin_tools_with_roots(
         Box::new(crate::tools::macros::AutoRecordTool::new()),
         Box::new(crate::tools::macros::AutoReplayTool::new()),
     ];
+
+    // 外部工具适配器（2026-11-02）：两个 Cargo feature 默认关闭，未启用时
+    // **连注册都不会发生**，可单独启用、单独回退，不影响其余工具面。
+    // 运行环境都装在独立 venv，不新增本项目依赖。
+    #[cfg(feature = "external-detectorscope")]
+    tools.push(Box::new(
+        crate::tools::detectorscope::DetectorScopeTool::with_system_backend(),
+    ));
+    #[cfg(feature = "external-code2video")]
+    tools.push(Box::new(crate::tools::code2video::Code2VideoTool::new(
+        ws.clone(),
+    )));
     // Blender 域（R72）：无头 bpy 执行 / 渲染 / 探测。发现链：env → PATH →
     // Program Files → 仓库 third_party。找不到时结构化报错，不伪装。
     //
@@ -407,11 +420,39 @@ pub fn register_builtin_tools_with_roots(
                             }
                             // 注意：mgr 锁在 run 调用期间仍持有；run 是同步且不跨 await，安全。
                             match mgr.run(&id) {
+                                Ok(rec) if rec.status == RunStatus::NotImplemented => {
+                                    // 未实现必须作为错误返回（带 not_implemented 码），
+                                    // 不能以“运行完成”糊弄模型与用户。
+                                    err(
+                                        format!(
+                                            "运行未实现 [{}]: {}",
+                                            rec.error_code.as_deref().unwrap_or("not_implemented"),
+                                            rec.error.as_deref().unwrap_or("该作业尚未实现")
+                                        ),
+                                        rec.error_code.as_deref().unwrap_or("not_implemented"),
+                                    )
+                                }
+                                Ok(rec)
+                                    if rec.status == RunStatus::Failed
+                                        || rec.status == RunStatus::Timeout =>
+                                {
+                                    err(
+                                        format!(
+                                            "运行失败 [{}]: {}",
+                                            rec.error_code.as_deref().unwrap_or("JOB_FAILED"),
+                                            rec.error
+                                                .as_deref()
+                                                .or(rec.result.as_deref())
+                                                .unwrap_or("无错误详情")
+                                        ),
+                                        rec.error_code.as_deref().unwrap_or("JOB_FAILED"),
+                                    )
+                                }
                                 Ok(rec) => ok(format!(
                                     "运行完成 run_id={} 状态={} 结果={:?}",
                                     rec.run_id, rec.status.as_str(), rec.result
                                 )),
-                                Err(e) => err(format!("运行失败: {e}"), "RUN_FAILED"),
+                                Err(e) => err(format!("运行失败: {e}"), "JOB_FAILED"),
                             }
                         }
                         "enable" | "disable" => {

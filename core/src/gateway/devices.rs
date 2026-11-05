@@ -23,8 +23,8 @@ use std::time::Duration;
 use serde_json::{json, Value};
 
 use crate::credentials::{CredentialKey, CredentialRecord, CredentialsStore};
-use crate::devices::{HomeAssistantAdapter, HazardLevel};
 use crate::devices::adapter::{parse_domain, validate_base_url};
+use crate::devices::{HazardLevel, HomeAssistantAdapter};
 use crate::gateway::methods::GatewayContext;
 use crate::gateway::protocol::RpcError;
 use crate::guard::approval_registry::global_registry;
@@ -211,7 +211,7 @@ pub async fn devices_call(_ctx: &GatewayContext, params: &Value) -> Result<Value
                 "L2"
             };
 
-            // 一次仅一个挂起审批：request 返回 None 说明已有审批在途，fail-closed 拒绝。
+            // 多 pending：本门可同时挂起多条，不再有「已有审批在途」的忙分支。
             let gate: Arc<ApprovalGate> = Arc::new(ApprovalGate::default());
             let args = serde_json::json!({
                 "entity_id": entity_id,
@@ -220,14 +220,7 @@ pub async fn devices_call(_ctx: &GatewayContext, params: &Value) -> Result<Value
                 "hazard": hazard_name,
             })
             .to_string();
-            let pending = gate
-                .request("devices.call", args, risk)
-                .ok_or_else(|| {
-                    RpcError::new(
-                        "APPROVAL_BUSY",
-                        "已有挂起审批在等待裁决；一次仅一个危险操作审批",
-                    )
-                })?;
+            let pending = gate.request("devices.call", args, risk);
             let approval_id = pending.id.clone();
             global_registry().register(gate.clone(), &pending);
 
@@ -294,8 +287,14 @@ mod tests {
     #[test]
     fn classify_drives_hazard_levels() {
         // 与 devices::registry 的分级保持一致（双保险）。
-        assert_eq!(HazardLevel::classify("lock"), HazardLevel::PhysicalActuation);
-        assert_eq!(HazardLevel::classify("climate"), HazardLevel::RequiresApproval);
+        assert_eq!(
+            HazardLevel::classify("lock"),
+            HazardLevel::PhysicalActuation
+        );
+        assert_eq!(
+            HazardLevel::classify("climate"),
+            HazardLevel::RequiresApproval
+        );
         assert_eq!(HazardLevel::classify("light"), HazardLevel::SafeAuto);
         assert_eq!(HazardLevel::classify("sensor"), HazardLevel::ReadOnly);
     }

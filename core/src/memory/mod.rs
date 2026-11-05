@@ -20,12 +20,16 @@ pub mod lexical;
 pub mod long_term;
 pub mod pages;
 pub mod promote;
+pub mod projection;
 pub mod recall;
+pub mod retrieval_intent;
 pub mod scoring;
 pub mod sensory;
 pub mod short_term;
 pub mod synapse;
+pub mod temporal;
 pub mod tiered;
+pub mod tiered_store;
 pub mod writeback;
 pub mod inject;
 pub mod layers;
@@ -40,7 +44,7 @@ pub use self::compact::{
 };
 pub use self::embedding::{Embedding, EmbeddingProvider, LocalEmbeddingBackend};
 pub use self::experience::{
-    Experience, ExperienceKind, ExperienceLedger, ExperienceMeta, SelfEvolution,
+    Experience, ExperienceKind, ExperienceLedger, ExperienceMeta, ExperienceScope, SelfEvolution,
 };
 pub use self::federated::{
     ConsolidationReport, CrossProjectBackend, ExperienceBackend, FederatedHit, FederatedMemory,

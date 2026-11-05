@@ -208,7 +208,14 @@ pub fn extract_signals(events: &[BehaviorEvent]) -> Vec<FailureSignal> {
 }
 
 /// 从真实行为台账抽取最近信号（监控层入口）。
+///
+/// 行为层关闭时直接返回空：这一层虽然不直接进 prompt，但它是**自动**从台账
+/// 抽取证据的读取路径。开关语义是"关掉的层不参与检索"，不能因为出口是诊断
+/// 而不是提示就继续读（那会让用户以为整层都静音了，实际仍有读取）。
 pub fn observe_recent(limit: usize) -> Vec<FailureSignal> {
+    if !crate::memory::layers::ResolvedLayers::load().behavior {
+        return Vec::new();
+    }
     extract_signals(&crate::memory::behavior::recent_events(limit))
 }
 

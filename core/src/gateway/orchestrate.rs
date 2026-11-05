@@ -22,7 +22,7 @@
 use serde_json::{json, Value};
 
 use crate::domain::UserMode;
-use crate::events::{Envelope, EventType, EventBus};
+use crate::events::{Envelope, EventBus, EventType};
 use crate::gateway::_helpers::param_str;
 use crate::gateway::methods::GatewayContext;
 use crate::gateway::protocol::RpcError;
@@ -108,10 +108,7 @@ pub fn route_meta(
             }),
         ),
         OrchestrateForm::Team => ("team.run", json!({ "goal": message })),
-        OrchestrateForm::Expert => (
-            "team.run",
-            json!({ "goal": message, "expertPick": agents }),
-        ),
+        OrchestrateForm::Expert => ("team.run", json!({ "goal": message, "expertPick": agents })),
         OrchestrateForm::Swarm => (
             "team.run.background",
             json!({ "goal": message, "swarm_on": swarm_on }),
@@ -158,11 +155,19 @@ pub fn gate_form(
         MatrixDecision::Confirm { .. } if confirmed => Ok(()),
         MatrixDecision::Confirm { reason } => Err(RpcError::new(
             "ORCHESTRATE_CONFIRM_REQUIRED",
-            format!("{reason}（形态={}，档位={}）", form.as_key(), user_mode.as_key()),
+            format!(
+                "{reason}（形态={}，档位={}）",
+                form.as_key(),
+                user_mode.as_key()
+            ),
         )),
         MatrixDecision::Deny { reason } => Err(RpcError::new(
             "ORCHESTRATE_DENIED",
-            format!("{reason}（形态={}，档位={}）", form.as_key(), user_mode.as_key()),
+            format!(
+                "{reason}（形态={}，档位={}）",
+                form.as_key(),
+                user_mode.as_key()
+            ),
         )),
     }
 }
@@ -251,7 +256,9 @@ pub async fn run(ctx: &GatewayContext, params: &Value) -> Result<Value, RpcError
         )
     })?;
 
-    let message = param_str(params, "message", "message", "").trim().to_string();
+    let message = param_str(params, "message", "message", "")
+        .trim()
+        .to_string();
     if message.is_empty() {
         return Err(RpcError::new(
             "INVALID_REQUEST",
@@ -277,16 +284,13 @@ pub async fn run(ctx: &GatewayContext, params: &Value) -> Result<Value, RpcError
         .unwrap_or(false);
     // 并行规模：输入框的 2/3/4/6/8 档位。必须一路传到后端扇出，否则只是文案旋钮。
     // 不再 `.min(16)`：用户选多少就传多少，数量上限只在「≥1」处做健全性检查。
-    let swarm_size = params
-        .get("swarmSize")
-        .and_then(Value::as_u64)
-        .unwrap_or(0) as usize;
+    let swarm_size = params.get("swarmSize").and_then(Value::as_u64).unwrap_or(0) as usize;
 
     let session_key = param_str(params, "sessionKey", "sessionKey", "");
     let session = if session_key.is_empty() {
         format!("ws.{}", uuid::Uuid::new_v4())
     } else {
-session_key.to_string()
+        session_key.to_string()
     };
 
     // 【2026-10-23 修复】编排入口必须自己落一次**用户消息**。
@@ -303,12 +307,22 @@ session_key.to_string()
     let capabilities: Vec<String> = params
         .get("capabilities")
         .and_then(Value::as_array)
-        .map(|arr| arr.iter().filter_map(Value::as_str).map(str::to_string).collect())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect()
+        })
         .unwrap_or_default();
     let agents: Vec<String> = params
         .get("agents")
         .and_then(Value::as_array)
-        .map(|arr| arr.iter().filter_map(Value::as_str).map(str::to_string).collect())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect()
+        })
         .unwrap_or_default();
     // 团队 / 专家团（可多选）：必须一路传到执行层，否则用户在输入框里选的团队只是装饰。
     let teams: Vec<String> = params
@@ -407,10 +421,13 @@ pub(crate) async fn dispatch_form(
         // single：chat.send 语义（透传全部参数，message/thinking/effort 等字段原样生效，
         // 编排层只附加 form/backend 标记）。
         OrchestrateForm::Single => {
-            let res = crate::gateway::chat::send(ctx, &json!({
-                "message": message,
-                "sessionKey": session,
-            }))
+            let res = crate::gateway::chat::send(
+                ctx,
+                &json!({
+                    "message": message,
+                    "sessionKey": session,
+                }),
+            )
             .await?;
             Ok(json!({ "backend": "chat.send", "result": res }))
         }
@@ -547,7 +564,9 @@ fn role_prompt_for(role: &str) -> String {
         "researcher" => {
             "你是资深研究员：负责检索、核证与综述，输出带来源的证据链与关键结论。".to_string()
         }
-        "coder" => "你是资深工程师：负责设计与实现，输出可编译、可验证的代码与自测证据。".to_string(),
+        "coder" => {
+            "你是资深工程师：负责设计与实现，输出可编译、可验证的代码与自测证据。".to_string()
+        }
         "sandbox" => "你是沙箱执行员：负责隔离验证与回测，输出可复现的实验证据。".to_string(),
         "browser" => "你是浏览器代理：负责打开页面、收集界面事实与截图证据。".to_string(),
         "guard" => "你是安全守卫：负责审计风险、红线与权限，输出合规报告。".to_string(),
@@ -560,7 +579,7 @@ fn publish_agent_event(bus: &EventBus, session: &str, kind: &str, payload: Value
     let evt = if kind == "agent.stopped" {
         Envelope::new(EventType::Done, payload, session)
     } else {
-        Envelope::new(EventType::Status, payload, session)
+        Envelope::new(EventType::Status, /* status-kind: none */ payload, session)
     };
     bus.publish(evt);
 }
@@ -602,7 +621,9 @@ mod tests {
             bus,
         };
 
-        let v = status(&ctx, &json!({ "sessionKey": "sess-1" })).await.unwrap();
+        let v = status(&ctx, &json!({ "sessionKey": "sess-1" }))
+            .await
+            .unwrap();
         let runs = v["runs"].as_array().expect("runs 必须是数组");
         assert_eq!(runs.len(), 2, "只回本会话、按 runId 去重后的结果：{v}");
         let a = runs.iter().find(|r| r["runId"] == "run-a").unwrap();
@@ -610,7 +631,10 @@ mod tests {
         let b = runs.iter().find(|r| r["runId"] == "run-b").unwrap();
         assert_eq!(b["phase"], "run_started");
         assert!(v["coveredSince"].is_string());
-        assert!(v["historyOldest"].is_string(), "非空缓冲必须给出最旧帧时间：{v}");
+        assert!(
+            v["historyOldest"].is_string(),
+            "非空缓冲必须给出最旧帧时间：{v}"
+        );
 
         // 空会话键 = 不按会话过滤（内部调用方语义），两个会话都应出现
         let all = status(&ctx, &json!({})).await.unwrap();
@@ -634,8 +658,14 @@ mod tests {
             assert_eq!(form.as_key(), key);
         }
         // 兼容别名与大小写
-        assert_eq!(OrchestrateForm::from_key("Sub-Agent"), Some(OrchestrateForm::SubAgent));
-        assert_eq!(OrchestrateForm::from_key("SWARM"), Some(OrchestrateForm::Swarm));
+        assert_eq!(
+            OrchestrateForm::from_key("Sub-Agent"),
+            Some(OrchestrateForm::SubAgent)
+        );
+        assert_eq!(
+            OrchestrateForm::from_key("SWARM"),
+            Some(OrchestrateForm::Swarm)
+        );
         assert_eq!(OrchestrateForm::from_key(""), Some(OrchestrateForm::Single));
         assert_eq!(OrchestrateForm::from_key("swarmx"), None);
     }

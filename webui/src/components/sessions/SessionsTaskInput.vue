@@ -65,7 +65,7 @@ function submit() {
   border: none;
   color: var(--text);
   font-family: var(--font-sans);
-  font-size: 1rem;
+  font-size: var(--fs-md);
   line-height: 1.5;
   min-height: 40px;
   outline: none;
@@ -101,7 +101,7 @@ function submit() {
   opacity: 0.5;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 767.98px) {
   .hub-task__hint {
     display: none;
   }

@@ -5,7 +5,7 @@
 > - Epic B：Bloom 路由融合可视化 + 会话界面改进
 > - Epic C：桌面自动化（Agent 自主操控本机软件）
 >
-> ⛔ 绝对规则（全程遵守）：(1) 功能图标一律用文字描述，禁止 emoji 图标；(2) 配色沿用产品蓝橙语义令牌，禁止紫色→粉色渐变；(3) 禁止 "Welcome to" / "Lorem ipsum" 类占位文案。
+> ⛔ 绝对规则（全程遵守）：(1) 功能图标一律用文字描述，禁止 emoji 图标；(2) 配色沿用产品蓝橙语义令牌，禁止紫色→粉色渐变；(3) 禁止 "Welcome to" / "Lorem ipsum" 类占位文案。<!-- // fake-data-ok: 禁止占位文案的规范讨论，非产品数据 -->
 > 调研依据：联网检索 Claude Artifacts / ChatGPT Canvas / Manus / OpenAI Operator·ChatGPT Agent / Claude Computer Use·Cowork / 影刀RPA / UiPath / WPS 灵犀 Pro(Lingxi Pro) / harness-anything / WPS AI 企业版合规规范 等公开资料（2025-2026）。
 
 ---
@@ -192,7 +192,7 @@ RICE = (Reach × Impact × Confidence) / Effort。Reach 1-10（每季度受影�
 ### 设计约束（嵌入 P0 规则）
 - **图标**：图标库锁定 **lucide**（lucide-static 作 `webui/src/utils/icons.ts` 单一可信源，CI 校验禁混用 Material/Ant Design 等其它库；新增图标从 lucide 官方 path 派生）；PRD 内功能图标一律文字描述（如"文件图标""播放图标""警告图标"），禁止 emoji。
 - **配色**：沿用产品蓝橙语义令牌，禁止紫色→粉色渐变。
-- **文案**：禁止 "Welcome to" / "Lorem ipsum" 等占位；空状态改为有意义引导，如"本次会话还没有生成文件，发送任务让 Marguerite 为你产出"。
+- **文案**：禁止 "Welcome to" / "Lorem ipsum" 等占位；空状态改为有意义引导，如"本次会话还没有生成文件，发送任务让 Marguerite 为你产出"。<!-- // fake-data-ok: 禁止占位文案的规范讨论，非产品数据 -->
 
 ### 数据埋点方案（MVP 必埋）
 | 事件 | 说明 |

@@ -1,0 +1,4 @@
+{
+  "_note": "默认空。每条必须写 path + metric + reason + approved_by；缺任一项都不生效（守卫继续 FAIL）。path 支持 * / ** 通配。metric: assertions | cases | ignored | skipped | weak_assertion。",
+  "entries": []
+}

@@ -591,7 +591,10 @@ async def test_agent_done_event_uses_current_turn_real_billed_usage_delta() -> N
 
 
 @pytest.mark.asyncio
-async def test_agent_enriches_model_usage_breakdown_with_estimated_costs() -> None:
+async def test_agent_enriches_model_usage_breakdown_with_estimated_costs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("OPENSQUILLA_OPENROUTER_LIVE_PRICING", "0")
     tracker = UsageTracker()
     session_key = "agent:test:webchat:ensemble-costs"
     agent = Agent(

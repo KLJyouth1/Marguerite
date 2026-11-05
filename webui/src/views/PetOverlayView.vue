@@ -26,7 +26,7 @@
     <div
       ref="stage3dEl"
       class="pet-overlay__stage"
-      :class="{ 'is-focused': focused, 'is-3d': pet3d }"
+      :class="{ 'is-focused': focused, 'is-3d': sceneReady && pet3d, 'is-2d': sceneReady && !pet3d && !cssFallback, 'is-css': sceneReady && cssFallback, 'is-loading': !sceneReady }"
       role="button"
       tabindex="0"
       :aria-label="t('petOverlay.stageAria')"
@@ -86,6 +86,25 @@
       <span class="pet-overlay__affection">♥ {{ affection }}</span>
       <span class="pet-overlay__energy" :style="{ opacity: energy < 20 ? 1 : 0.75 }">⚡ {{ energy }}</span>
     </div>
+
+    <!-- 编排脉冲：与页内桌宠同一数据源（session.event.progress + 全局待审批数）。
+         无真实信号时整块不渲染；点击展开能力卡。 -->
+    <button
+      v-if="pulseChip && !capabilityOpen"
+      type="button"
+      class="pet-overlay__pulse"
+      :title="pulseChip"
+      @pointerdown.stop
+      @click.stop="capabilityOpen = !capabilityOpen"
+    >{{ pulseChip }}</button>
+    <div v-if="capabilityOpen" class="pet-overlay__card-slot" @pointerdown.stop @click.stop>
+      <PetCapabilityCard
+        :layout="{ placement: 'none', align: 'center' }"
+        :summary="pulseSummary"
+        :offset-top="0"
+        @close="capabilityOpen = false"
+      />
+    </div>
   </div>
 </template>
 
@@ -104,11 +123,85 @@ import { getPetBrain, type BrainFrame } from '@/components/pet/petBrain'
 import { moodMap } from '@/components/pet/petContract'
 import { getPetModelSpec } from '@/components/pet/petSpec'
 import { detectPetRuntime, renderTierOf } from '@/components/pet/detectPetRuntime'
+import {
+  emptyPetPulse,
+  pulseChipText,
+  prunePetPulse,
+  reducePetPulse,
+  summarizePetPulse,
+  type PetPulseState,
+} from '@/components/pet/petPulse'
+import PetCapabilityCard from '@/components/pet/PetCapabilityCard.vue'
+import { useRpcStore } from '@/stores/rpc'
+import { useAppStore } from '@/stores/app'
+import { getTauriInvoke } from '@/utils/tauriBridge'
+import { readAuthToken } from '@/views/chat/read-auth-token'
 import { setPetOverlayEnabled } from '@/composables/usePetOverlay'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
 const petRpc = usePetRpc()
+
+/* ─── 编排信号 / 能力卡：与页内桌宠同一数据源（session.event.progress kind=orchestration + 全局待审批数）─── */
+const appStore = useAppStore()
+const rpc = useRpcStore()
+const pulse = ref<PetPulseState>(emptyPetPulse())
+/** 悬浮窗独立 webview 的待审批快照（与主窗口 app store 双保险，避免错过推送）。 */
+const pendingApprovalCount = ref(0)
+const pulseSummary = computed(() =>
+  summarizePetPulse(
+    pulse.value,
+    Math.max(appStore.approvalCount, pendingApprovalCount.value),
+  ))
+const pulseChip = computed(() => pulseChipText(pulseSummary.value))
+const capabilityOpen = ref(false)
+const pulseUnsubs: Array<() => void> = []
+let pulseTimer: ReturnType<typeof setInterval> | null = null
+let approvalTimer: ReturnType<typeof setInterval> | null = null
+
+async function refreshPendingApprovals(): Promise<void> {
+  try {
+    // 悬浮窗是独立 webview：sessionStorage 可能是旧 token（例如上一次 ?token= 深链），
+    // 优先用网关随 index.html 注入的 data-ws-token（与 RPC 握手同源）。
+    const injected = (() => {
+      try {
+        return document.getElementById('Marguerite-data')?.getAttribute('data-ws-token') || ''
+      } catch {
+        return ''
+      }
+    })()
+    const token = injected || readAuthToken()
+    const res = await fetch('/api/approvals', {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      cache: 'no-store',
+    })
+    if (!res.ok) return
+    const data = await res.json() as { pending?: unknown[] }
+    pendingApprovalCount.value = Array.isArray(data.pending) ? data.pending.length : 0
+  } catch {
+    /* 网关未就绪：保留上一次真实值，不把未知当 0 */
+  }
+}
+
+function onOrchestrationProgress(payload: unknown): void {
+  const next = reducePetPulse(pulse.value, payload, Date.now())
+  if (next !== pulse.value) pulse.value = next
+}
+
+function subscribePulse(): void {
+  try {
+    pulseUnsubs.push(rpc.on('session.event.progress', onOrchestrationProgress))
+  } catch {
+    /* RPC 未就绪：不假装订阅成功，等下一次挂载/重连 */
+  }
+  for (const event of ['exec.approval.requested', 'exec.approval.resolved']) {
+    try {
+      pulseUnsubs.push(rpc.on(event, () => { void refreshPendingApprovals() }))
+    } catch {
+      /* 同上 */
+    }
+  }
+}
 
 /* ─── 皮肤目录 + 状态（与 PetView 同源：R6 单一权威来源 = 后端 pet.list/pet.status）─── */
 type UiSkin = Omit<PetSkinEntry, 'kind'> & {
@@ -135,6 +228,11 @@ const statusReady = computed(() => !!status.value)
 // 同一个皮肤在悬浮窗里是「扁的」。现在两处都经 `createPetRenderer` 先试三维。
 const stage3dEl = ref<HTMLElement | null>(null)
 const pet3d = ref(false)
+/** 首帧真正渲染完成前不显示画布，避免未就绪的不透明色块 */
+const sceneReady = ref(false)
+/** 三维 + 矢量都不可用时的纯 CSS 兜底形态 */
+const cssFallback = ref(false)
+let vectorFallbackInProgress = false
 let sceneToken = 0
 
 /* ─── 渲染器（SVG 随容器自适应，无需 resize；三维自带 ResizeObserver） ─── */
@@ -151,14 +249,46 @@ function onStageLeave() {
   petScene?.setHover(0)
 }
 
-async function initStage(): Promise<void> {
+async function restoreTransparentBackground(): Promise<void> {
+  try {
+    // 悬浮窗里直接走 Tauri invoke 最可靠：`MargueriteDesktop` 桥在 remote origin
+    // 下可能未安装（模块求值早于 Tauri 全局注入时 installDesktopBridge 会返回 false）。
+    // 这条命令已在 pet-overlay capability 中授权，只影响本窗口。
+    const invoke = getTauriInvoke()
+    if (invoke) {
+      await invoke('pet_overlay_reset_background')
+      return
+    }
+    await window.MargueriteDesktop?.petOverlayResetBackground?.()
+  } catch (err) {
+    console.warn('[PetOverlayView] 恢复悬浮窗透明底失败:', err)
+  }
+}
+
+function fallbackToVector(reason: string): void {
+  if (vectorFallbackInProgress) return
+  vectorFallbackInProgress = true
+  sceneReady.value = false
+  pet3d.value = false
+  console.warn('[PetOverlayView] 三维上下文丢失，已回退 2.5D 矢量:', reason)
+  void initStage(false).finally(() => {
+    vectorFallbackInProgress = false
+    // WebGL 上下文丢失会让 WebView2 合成面退化成不透明黑底；SVG 已就绪后
+    // 再让壳重设 DefaultBackgroundColor，避免「桌宠回来了但窗口变黑」。
+    void restoreTransparentBackground()
+  })
+}
+
+async function initStage(prefer3d = true): Promise<void> {
   const token = ++sceneToken
-  if (currentSkin.value.kind === 'image') { petScene?.dispose(); petScene = null; pet3d.value = false; return }
+  if (currentSkin.value.kind === 'image') { petScene?.dispose(); petScene = null; pet3d.value = false; sceneReady.value = false; return }
   await nextTick()
   const container = stage3dEl.value
   if (!container) return
   petScene?.dispose(); petScene = null
   pet3d.value = false
+  sceneReady.value = false
+  cssFallback.value = false
   const runtime = detectPetRuntime()
   const accent = currentSkin.value.accent.startsWith('#')
     ? parseInt(currentSkin.value.accent.slice(1), 16)
@@ -170,12 +300,16 @@ async function initStage(): Promise<void> {
       accent,
       spec,
       quality: renderTierOf(runtime.quality),
+      prefer3d,
+      onFirstFrame: () => { if (token === sceneToken) sceneReady.value = true },
+      onContextLost: (reason) => { if (token === sceneToken) fallbackToVector(reason) },
     })
     // 异步建模期间可能已换肤/卸载
     if (token !== sceneToken) { result.renderer.dispose(); return }
     petScene = result.renderer
     pet3d.value = result.kind === '3d'
-    if (result.fallbackReason) {
+    if (result.kind === 'svg') sceneReady.value = true
+    if (prefer3d && result.fallbackReason) {
       // eslint-disable-next-line no-console
       console.warn('[PetOverlayView] 三维不可用，已回退 2.5D 矢量:', result.fallbackReason)
     }
@@ -185,9 +319,11 @@ async function initStage(): Promise<void> {
     // createPetRenderer 内部已把三维失败降级成 SVG，走到这里说明连 SVG 都没建起来。
     // 不再静默：留 console 证据，否则舞台空白时无法判断是「还在加载」还是「已失败」。
     // eslint-disable-next-line no-console
-    console.error('[PetOverlayView] 渲染器构建失败（舞台将保持空白）:', err)
+    console.error('[PetOverlayView] 渲染器构建失败，使用纯 CSS 兜底形态:', err)
     petScene = null
     pet3d.value = false
+    sceneReady.value = true
+    cssFallback.value = true
   }
 }
 
@@ -560,6 +696,19 @@ onMounted(async () => {
   void loadStatus()
   raf = requestAnimationFrame(loop)
   pollTimer = setInterval(() => void loadStatus(), 15000)
+  subscribePulse()
+  void refreshPendingApprovals()
+  // 审批快照是**兜底**，不是主路径：`exec.approval.requested/resolved` 已经是
+  // 推送式订阅（见 subscribePulse），这里只负责「事件漏掉/重连后对账」。
+  // 真机实测（2026-11-02）：5s 轮询会让 Rust 网关的池化 client 以 5s 节奏反复
+  // 新建到侧车的 HTTP 连接，而 uvicorn 的空闲 keep-alive 也是 5s —— 两边刚好
+  // 撞车，每分钟稳定产生 12–15 次 Proactor teardown 噪音。15s 既保留对账能力，
+  // 又把连接 churn 降到原来的 1/3；配合侧车 30s keep-alive，连接可真正复用。
+  approvalTimer = setInterval(() => { void refreshPendingApprovals() }, 15_000)
+  pulseTimer = setInterval(() => {
+    const pruned = prunePetPulse(pulse.value, Date.now())
+    if (pruned !== pulse.value) pulse.value = pruned
+  }, 15_000)
 
   // 外部点击关闭菜单
   window.addEventListener('mousedown', onOutsideMenu)
@@ -576,6 +725,12 @@ function onOutsideMenu(ev: MouseEvent) {
 onUnmounted(() => {
   cancelAnimationFrame(raf)
   if (pollTimer) clearInterval(pollTimer)
+  if (pulseTimer) clearInterval(pulseTimer)
+  if (approvalTimer) clearInterval(approvalTimer)
+  for (const off of pulseUnsubs) {
+    try { off() } catch { /* 已断开 */ }
+  }
+  pulseUnsubs.length = 0
   petScene?.dispose(); petScene = null
   window.removeEventListener('mousedown', onOutsideMenu)
   window.removeEventListener('keydown', onMenuKeydown)
@@ -631,8 +786,45 @@ watch(currentSkinId, () => { void initStage() })
   outline-offset: -2px;
 }
 
+/* 首帧完成前画布保持透明，杜绝未就绪的不透明色块。 */
+.pet-overlay__stage :deep(canvas) {
+  background: transparent !important;
+  background-color: transparent !important;
+  opacity: 0;
+}
 .pet-overlay__stage.is-3d :deep(canvas) {
+  background: transparent !important;
+  background-color: transparent !important;
+  opacity: 1;
   pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease-standard);
+}
+
+/* 加载态：半透明宠物剪影脉冲（不是不透明色块） */
+.pet-overlay__stage.is-loading::after {
+  content: '';
+  position: absolute;
+  inset: 24% 26% 12%;
+  border-radius: 46% 46% 42% 42%;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  animation: overlay-loading-pulse var(--dur-ambient-1600) var(--ease-in-out) infinite;
+}
+@keyframes overlay-loading-pulse {
+  0%, 100% { opacity: 0.35; transform: scale(0.98); }
+  50% { opacity: 0.65; transform: scale(1.01); }
+}
+
+/* 纯 CSS 兜底形态：无外部资源、无 WebGL 依赖 */
+.pet-overlay__stage.is-css::before {
+  content: '';
+  position: absolute;
+  inset: 18% 22% 10%;
+  border-radius: 50% 50% 44% 44%;
+  background:
+    radial-gradient(circle at 34% 44%, var(--text) 0 4%, transparent 5%),
+    radial-gradient(circle at 66% 44%, var(--text) 0 4%, transparent 5%),
+    radial-gradient(ellipse at 50% 34%, color-mix(in srgb, var(--accent) 55%, transparent), color-mix(in srgb, var(--accent) 20%, transparent) 62%, transparent 72%);
+  opacity: 0.9;
 }
 
 /* 心情 & 好感度胶囊（左下） */
@@ -643,12 +835,38 @@ watch(currentSkinId, () => { void initStage() })
   background: color-mix(in srgb, var(--card) 78%, transparent);
   backdrop-filter: blur(6px);
   border: 1px solid color-mix(in srgb, var(--hairline) 70%, transparent);
-  font-size: 11.5px; color: var(--text-muted);
+  font-size: var(--fs-2xs); color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
 .pet-overlay__sep { width: 1px; height: 10px; background: var(--hairline); opacity: 0.5; }
 .pet-overlay__energy { color: var(--accent); font-weight: 600; }
 .pet-overlay__affection { color: var(--danger); font-weight: 600; }
+
+/* 编排脉冲（⚡n 跑 · ⏳n 待批 · ✕n 败）：点击展开能力卡 */
+.pet-overlay__pulse {
+  position: absolute; left: 12px; bottom: 58px; z-index: 10;
+  padding: 4px 10px; border-radius: 999px;
+  background: color-mix(in srgb, var(--card) 82%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--hairline));
+  backdrop-filter: blur(10px);
+  color: var(--text); cursor: pointer;
+  font-size: var(--fs-2xs); font-weight: 600; font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+.pet-overlay__pulse:hover {
+  background: color-mix(in srgb, var(--accent) 16%, var(--card));
+}
+/* 能力卡容器：360×420 窗口里从顶部覆盖，避免像页内桌宠那样向窗外弹出 */
+.pet-overlay__card-slot {
+  position: absolute; inset: 8px; z-index: 11;
+  pointer-events: none;
+}
+.pet-overlay__card-slot :deep(.pet-cap) {
+  position: absolute; top: 0; left: 0; right: 0;
+  width: auto; max-height: 340px;
+  pointer-events: auto;
+}
 
 /* 右键菜单 */
 .pet-overlay__menu {
@@ -658,9 +876,9 @@ watch(currentSkinId, () => { void initStage() })
   border: 1px solid var(--hairline);
   backdrop-filter: blur(14px);
   box-shadow: 0 18px 40px -12px color-mix(in srgb, var(--scrim, var(--text)) 60%, transparent);
-  font-size: 12.5px;
+  font-size: var(--fs-xs);
 }
-.pet-overlay__menu-title { font-weight: 700; padding: 4px 8px 8px; color: var(--text); font-size: 12px; }
+.pet-overlay__menu-title { font-weight: 700; padding: 4px 8px 8px; color: var(--text); font-size: var(--fs-xs); }
 .pet-overlay__menu-item {
   width: 100%; text-align: left; padding: 6px 8px; border-radius: var(--radius-sm);
   border: none; background: transparent; color: var(--text); cursor: pointer;

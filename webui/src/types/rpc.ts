@@ -78,6 +78,9 @@ export interface RawSessionItem {
   updated_at?: number | string
   lastActivityAt?: number | string
   last_activity_at?: number | string
+  /** 空闲时长（秒，服务端按最后一条消息时间算；运行中恒 0） */
+  idleSeconds?: number | null
+  idle_seconds?: number | null
   messageCount?: number
   message_count?: number
   entry_count?: number

@@ -19,12 +19,24 @@
       :aria-label="t('workbench.panels.title')"
       :aria-expanded="open"
       aria-haspopup="menu"
-      :data-testid="variant === 'rail' ? 'workbench-add-panel-rail' : 'workbench-add-panel'"
+      :data-testid="variant === 'rail'
+        ? 'workbench-add-panel-rail'
+        : variant === 'menu'
+          ? 'workbench-add-panel-menu'
+          : 'workbench-add-panel'"
       :title="t('workbench.panels.title')"
       @click="toggle"
     >
       <Icon name="plus" :size="variant === 'rail' ? 18 : 16" />
       <span v-if="variant === 'rail'" class="wam__rail-label">{{ t('workbench.panels.title') }}</span>
+      <span v-else-if="variant === 'menu'" class="wam__menu-label">{{ t('workbench.panels.title') }}</span>
+      <Icon
+        v-if="variant === 'menu'"
+        name="chevronDown"
+        :size="12"
+        class="wam__menu-caret"
+        aria-hidden="true"
+      />
     </button>
 
     <Teleport to="body">
@@ -91,8 +103,8 @@ import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
 
 const props = withDefaults(defineProps<{
-  /** icon：面板标题栏里的图标按钮；rail：右边缘常驻悬浮条 */
-  variant?: 'icon' | 'rail'
+  /** icon：面板标题栏里的图标按钮；rail：右边缘常驻悬浮条；menu：顶栏溢出菜单里的整行入口 */
+  variant?: 'icon' | 'rail' | 'menu'
   align?: 'end' | 'start'
 }>(), { variant: 'icon', align: 'end' })
 
@@ -241,12 +253,46 @@ onBeforeUnmount(() => {
 <style scoped>
 .wam { position: relative; display: inline-flex; }
 
+/* 顶栏溢出菜单里的整行入口（≤820px 没有右边缘浮条时使用） */
+.wam--menu {
+  display: flex;
+  width: 100%;
+}
+
+.wam--menu .wam__trigger {
+  width: 100%;
+  min-height: 36px;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-sm);
+}
+
+.wam--menu .wam__trigger:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.wam__menu-label {
+  flex: 1 1 auto;
+  text-align: left;
+}
+
+.wam__menu-caret {
+  flex: 0 0 auto;
+  opacity: 0.6;
+}
+
 /* 右边缘常驻悬浮条：dock 收起或没有任何标签时它是唯一入口，必须够大、带文字 */
 .wam--rail {
   position: fixed;
   right: 0;
   top: calc(50% + 58px);
-  z-index: 91;
+  z-index: var(--layer-workbench);
   display: block;
 }
 
@@ -261,8 +307,8 @@ onBeforeUnmount(() => {
   font: inherit;
 }
 
-/* 标题栏态：与其它图标按钮同尺寸 */
-.wam:not(.wam--rail) .wam__trigger {
+/* 标题栏态：与其它图标按钮同尺寸（rail / menu 变体除外） */
+.wam:not(.wam--rail):not(.wam--menu) .wam__trigger {
   width: 30px;
   height: 30px;
   justify-content: center;
@@ -271,7 +317,7 @@ onBeforeUnmount(() => {
   background: transparent;
 }
 
-.wam:not(.wam--rail) .wam__trigger:hover { background: var(--bg-hover); color: var(--text); }
+.wam:not(.wam--rail):not(.wam--menu) .wam__trigger:hover { background: var(--bg-hover); color: var(--text); }
 
 /* 悬浮条态：40×86 的可点区域，右侧贴边（与 rs-toggle 同一列） */
 .wam--rail .wam__trigger {
@@ -288,7 +334,7 @@ onBeforeUnmount(() => {
 .wam--rail .wam__trigger:hover { background: var(--bg-hover); color: var(--accent); }
 
 .wam__rail-label {
-  font-size: 9.5px;
+  font-size: var(--fs-2xs);
   line-height: 1.15;
   writing-mode: vertical-rl;
   letter-spacing: 0.08em;
@@ -297,7 +343,7 @@ onBeforeUnmount(() => {
 /* 浮动菜单：fixed + 视口坐标，不受任何祖先 overflow 裁剪 */
 .wam__menu--floating {
   position: fixed;
-  z-index: 1200;
+  z-index: var(--layer-context-menu);
   width: 248px;
   max-height: min(70vh, 520px);
   overflow-y: auto;
@@ -311,7 +357,7 @@ onBeforeUnmount(() => {
 .wam__section {
   padding: 4px 8px 2px;
   color: var(--text-dim);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -335,7 +381,7 @@ onBeforeUnmount(() => {
 .wam__item:hover { background: var(--bg-hover); }
 
 .wam__form { display: grid; gap: 6px; padding: 6px 8px 8px; }
-.wam__label { color: var(--text-dim); font-size: 10.5px; }
+.wam__label { color: var(--text-dim); font-size: var(--fs-2xs); }
 
 .wam__input {
   width: 100%;
@@ -348,6 +394,6 @@ onBeforeUnmount(() => {
   font-size: var(--fs-xs);
 }
 
-.wam__hint { margin: 0; color: var(--text-dim); font-size: 10.5px; line-height: 1.55; }
+.wam__hint { margin: 0; color: var(--text-dim); font-size: var(--fs-2xs); line-height: 1.55; }
 .wam__actions { display: flex; justify-content: flex-end; gap: 6px; }
 </style>

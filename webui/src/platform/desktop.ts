@@ -1,5 +1,6 @@
 import { desktopCapabilities } from './capabilities'
 import type {
+  AppVersionInfo,
   ArtifactOpenRequest,
   CliInvocation,
   DesktopSettingsPayload,
@@ -8,6 +9,10 @@ import type {
   DesktopUpdateSource,
   DesktopUpdateState,
   DesktopUpdateStatus,
+  LicenseActivatePayload,
+  LicenseBuildChannel,
+  LicenseDownloadResult,
+  LicenseStatus,
   NativeWorkbenchApi,
   NativeWorkbenchCapabilities,
   NativeWorkbenchSurfaceEvent,
@@ -19,6 +24,37 @@ function requireDesktopApi(): MargueriteDesktopApi {
   const api = window.MargueriteDesktop
   if (!api) throw new Error('Marguerite desktop API is unavailable.')
   return api
+}
+
+type LicenseDesktopApi = MargueriteDesktopApi & {
+  getAppVersionInfo?: () => Promise<AppVersionInfo>
+  licenseStatus?: () => Promise<LicenseStatus>
+  licenseActivate?: (payload: LicenseActivatePayload) => Promise<LicenseStatus>
+  licenseRefresh?: () => Promise<LicenseStatus>
+  licenseLogout?: () => Promise<LicenseStatus>
+  licenseAssetsList?: () => Promise<unknown>
+  licenseAssetDownload?: (assetId: string) => Promise<LicenseDownloadResult>
+}
+
+function licenseUnavailable(): LicenseStatus {
+  return {
+    buildChannel: 'public',
+    state: 'unavailable',
+    features: [],
+    supportCommercial: 'not_integrated',
+  }
+}
+
+async function readLicenseBuildChannel(api: LicenseDesktopApi): Promise<LicenseBuildChannel> {
+  if (typeof api.getAppVersionInfo === 'function') {
+    const info = await api.getAppVersionInfo()
+    if (info.buildChannel === 'public' || info.buildChannel === 'internal') return info.buildChannel
+    throw { code: 'LICENSE_CHANNEL_INVALID', message: 'app_version_info returned an invalid buildChannel' }
+  }
+  const status = typeof api.licenseStatus === 'function'
+    ? await api.licenseStatus()
+    : licenseUnavailable()
+  return status.buildChannel
 }
 
 const UPDATE_STATUSES = new Set<DesktopUpdateStatus>([
@@ -299,6 +335,7 @@ async function normalizeDesktopUpdatePayload(
 export function createDesktopPlatform(): Platform {
   const desktopApi = requireDesktopApi()
   const nativeWorkbench = desktopNativeWorkbenchApi(desktopApi)
+  const licenseApi = desktopApi as LicenseDesktopApi
   // 桥可能是**部分实现**（WebUI 侧的 desktopBridge 只映射后端真实存在的命令）。
   // 能力位必须跟着方法是否存在走，否则 UI 会渲染出点了就 TypeError 的入口。
   const has = (key: string): boolean =>
@@ -395,6 +432,25 @@ export function createDesktopPlatform(): Platform {
     },
     workbench: {
       ...(nativeWorkbench ? { native: nativeWorkbench } : {}),
+    },
+    license: {
+      getBuildChannel: () => readLicenseBuildChannel(licenseApi),
+      getStatus: () => has('licenseStatus') ? licenseApi.licenseStatus!() : Promise.resolve(licenseUnavailable()),
+      ...(has('licenseActivate')
+        ? { activate: (payload: LicenseActivatePayload) => licenseApi.licenseActivate!(payload) }
+        : {}),
+      ...(has('licenseRefresh')
+        ? { refresh: () => licenseApi.licenseRefresh!() }
+        : {}),
+      ...(has('licenseLogout')
+        ? { logout: () => licenseApi.licenseLogout!() }
+        : {}),
+      ...(has('licenseAssetsList')
+        ? { assetsList: () => licenseApi.licenseAssetsList!() }
+        : {}),
+      ...(has('licenseAssetDownload')
+        ? { assetDownload: (assetId: string) => licenseApi.licenseAssetDownload!(assetId) }
+        : {}),
     },
     updates: {
       async getState() {

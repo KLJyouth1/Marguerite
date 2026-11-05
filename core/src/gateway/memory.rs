@@ -9,7 +9,9 @@
 
 use serde_json::{json, Value};
 
-use crate::memory::{Experience, ExperienceKind, ExperienceLedger, ExperienceMeta};
+use crate::memory::{
+    Experience, ExperienceKind, ExperienceLedger, ExperienceMeta, ExperienceScope,
+};
 use crate::persistence::config::Config;
 use crate::rbac::policy::Policy;
 use crate::rbac::roles::Role;
@@ -53,6 +55,8 @@ fn experience_view(e: &Experience) -> Value {
         "confidence": e.confidence,
         "status": e.status,
         "session_key": e.session_key,
+        "agentId": e.agent_id,
+        "agent_id": e.agent_id,
     })
 }
 
@@ -63,15 +67,29 @@ fn id_of(value: &Value) -> Option<i64> {
         .or_else(|| value.as_str().and_then(|s| s.trim().parse::<i64>().ok()))
 }
 
+/// 解析记忆归属：显式 `agentId`/`agent_id` 优先，其次按 `sessionKey` 的
+/// `agent:<id>:` 键推导；都没有 = 无 bot 上下文（旧行为）。
+fn bot_owner(params: &Value) -> Option<String> {
+    crate::bot::owner_from_params(params)
+}
+
 /// `memory.search`：按 query 做经验台账检索（经验 = 坑 / 胜利 / 模式）。
+///
+/// 归属：显式 `agentId` 优先；否则按 `sessionKey` 的 `agent:<id>:` 键推导；
+/// 两者都没有 = 无 bot 上下文（只看旧共享文档，与迁移前一致）。
 pub fn memory_search(params: &Value) -> Value {
     let query = params.get("query").and_then(Value::as_str).unwrap_or("");
     if query.is_empty() {
         return json!({ "items": [] });
     }
     let limit = params.get("limit").and_then(Value::as_u64).unwrap_or(20) as usize;
+    let owner = bot_owner(params);
     let items = match open_ledger() {
-        Some(l) => match l.search(query, limit) {
+        Some(l) => match l.search_scoped(
+            query,
+            limit,
+            crate::bot::RecallScope::from_owner(owner.as_deref()),
+        ) {
             Ok(list) => list.iter().map(experience_view).collect::<Vec<_>>(),
             Err(e) => {
                 tracing::warn!(err = %e, "memory.search 失败");
@@ -164,8 +182,19 @@ pub fn memory_save(params: &Value) -> Value {
             .to_string(),
     }
     .normalized();
+    let owner = bot_owner(params);
     match open_ledger() {
-        Some(mut l) => match l.record_meta(kind, title, body, &tags, &signature, &meta) {
+        Some(mut l) => match l.record_meta_scoped(
+            kind,
+            title,
+            body,
+            &tags,
+            &meta,
+            ExperienceScope {
+                signature: &signature,
+                agent_id: owner.as_deref(),
+            },
+        ) {
             Ok(id) => json!({
                 "saved": true,
                 "ok": true,
@@ -176,6 +205,8 @@ pub fn memory_save(params: &Value) -> Value {
                 "confidence": meta.confidence,
                 "status": meta.status,
                 "session_key": meta.session_key,
+                "agentId": owner,
+                "agent_id": owner,
             }),
             Err(e) => json!({
                 "saved": false,

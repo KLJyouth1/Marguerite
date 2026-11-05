@@ -7,6 +7,7 @@
 //   3. 菜单项真的执行动作：互动 → pet.triggerAction('pet')；隐藏 → 桌面悬浮窗开关；
 //   4. Esc 关闭、↑↓ 移动焦点；设置项如实禁用并给出说明。
 import { createApp, nextTick, type App } from 'vue'
+import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import i18n from '@/i18n'
@@ -93,11 +94,15 @@ beforeEach(() => {
   i18n.global.locale.value = 'en'
   petRpcMock.triggerAction.mockClear()
   overlayMock.setPetOverlayEnabled.mockClear()
+  // 悬浮窗会轮询 /api/approvals 做待审批快照；happy-dom 没有网关，显式桩掉，
+  // 避免测试日志里出现 ECONNREFUSED（不影响断言，只是干净）。
+  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false })))
 })
 
 afterEach(() => {
   app?.unmount()
   app = null
+  vi.unstubAllGlobals()
   document.body.innerHTML = ''
 })
 
@@ -107,6 +112,11 @@ async function mount() {
   const el = document.createElement('div')
   document.body.appendChild(el)
   app = createApp(PetOverlayView)
+  // PetOverlayView 在 setup 里读取 app/rpc 两个 Pinia store（编排信号与待审批数）。
+  // 测试必须装一个真实的 pinia 实例，不能为过测试把 store 调用从产品代码里删掉。
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  app.use(pinia)
   app.use(i18n)
   app.mount(el)
   await flush()

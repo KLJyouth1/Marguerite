@@ -6,6 +6,11 @@ import type { RouteRecordRaw } from 'vue-router'
 const PetOverlayView = () => import('@/views/PetOverlayView.vue')
 // P0-4：任务悬浮球（Tauri 120×120 透明窗口）：同样不挂外壳、不进侧栏。
 const TaskOverlayView = () => import('@/views/TaskOverlayView.vue')
+// WP-C：任务悬浮球沿用既有 `task-overlay` 视图/窗口（不新建 label），
+// 新增的只有居中对话浮窗 `conversation-float`。两者都是**无壳**窗口：
+// `meta.viewKey` 会被 App.vue 写进 `<html data-surface>`，由 base.css 统一隐藏
+// 侧栏/顶栏/状态栏，因此这里绝不能设置 meta.group。
+const ConversationFloatView = () => import('@/views/ConversationFloatView.vue')
 
 export const desktopRoutes: RouteRecordRaw[] = [
   {
@@ -32,5 +37,16 @@ export const desktopRoutes: RouteRecordRaw[] = [
       // 不设置 meta.group：保持不可见于侧栏（与 pet-overlay 同契约）
     },
   },
+  {
+    path: '/conversation-float',
+    name: 'conversation-float',
+    component: ConversationFloatView,
+    meta: {
+      title: 'Marguerite Conversation',
+      platforms: ['web', 'desktop'],
+      viewKey: 'conversation-float',
+      routeTransition: 'none',
+      // surface = 'conversation-float'：居中浮窗，`?session=<key>` 决定进哪个会话
+    },
+  },
 ]
-

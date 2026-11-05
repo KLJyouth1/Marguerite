@@ -44,7 +44,7 @@ const mark = computed(() => {
   border-radius: var(--radius-md);
   display: inline-flex;
   flex: none;
-  font-size: 15px;
+  font-size: var(--fs-md);
   font-weight: 700;
   height: 34px;
   justify-content: center;

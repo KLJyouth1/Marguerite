@@ -237,6 +237,19 @@ impl ShortTermMemory {
                 value TEXT NOT NULL
             );",
         )?;
+        // 归属迁移（2026-11-03）：只增列，NULL = 无 bot 的旧摘要。幂等。
+        // FTS 虚表只索引 session_id/search_text，不需要跟着改。
+        crate::bot::migration::ensure_column(
+            &db,
+            "marguerite_short_term.db",
+            "short_term_sessions",
+            "agent_id",
+            "TEXT",
+        )
+        .map_err(|e| anyhow::anyhow!(e))?;
+        db.execute_batch(
+            "CREATE INDEX IF NOT EXISTS idx_sts_agent ON short_term_sessions(agent_id);",
+        )?;
 
         // 迁移 ①：旧库的 `sessions` 表 → `short_term_sessions`（schema 漂移修复，幂等）。
         //
@@ -342,7 +355,8 @@ impl ShortTermMemory {
                 .filter_map(|r| r.ok())
                 .collect();
             {
-                let mut stmt = db.prepare("UPDATE short_term_sessions SET search_text = ?1 WHERE rowid = ?2")?;
+                let mut stmt =
+                    db.prepare("UPDATE short_term_sessions SET search_text = ?1 WHERE rowid = ?2")?;
                 for (rowid, summary) in &rows {
                     stmt.execute(rusqlite::params![normalize_for_index(summary), rowid])?;
                 }
@@ -378,6 +392,18 @@ impl ShortTermMemory {
         summary: &str,
         messages: &[Message],
     ) -> Result<()> {
+        self.store_session_scoped(session_id, summary, messages, None)
+    }
+
+    /// 存储会话摘要并写入 bot 归属（`None` = 旧共享语义）。
+    pub fn store_session_scoped(
+        &mut self,
+        session_id: &str,
+        summary: &str,
+        messages: &[Message],
+        agent_id: Option<&str>,
+    ) -> Result<()> {
+        let agent_id = agent_id.map(str::trim).filter(|s| !s.is_empty());
         let db = self.db()?;
         let now = Utc::now().to_rfc3339();
         let message_count = messages.len();
@@ -404,9 +430,9 @@ impl ShortTermMemory {
         }
 
         db.execute(
-            "INSERT OR REPLACE INTO short_term_sessions (session_id, summary, search_text, message_count, created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, COALESCE((SELECT created_at FROM short_term_sessions WHERE session_id = ?1), ?5), ?5)",
-            rusqlite::params![session_id, summary, search_text, message_count as i32, now],
+            "INSERT OR REPLACE INTO short_term_sessions (session_id, summary, search_text, message_count, created_at, updated_at, agent_id)
+             VALUES (?1, ?2, ?3, ?4, COALESCE((SELECT created_at FROM short_term_sessions WHERE session_id = ?1), ?5), ?5, ?6)",
+            rusqlite::params![session_id, summary, search_text, message_count as i32, now, agent_id],
         )?;
 
         // 同步 FTS 索引（新行）
@@ -427,11 +453,22 @@ impl ShortTermMemory {
     /// 用户文本先过 [`match_expression`] 编译成 FTS5 表达式：原始串直接进 `MATCH` 等于
     /// 把查询语法暴露给用户（实测 `session_id:s1` 会当成**列选择器**生效）。
     pub fn search(&self, query: &str, limit: usize) -> Result<Vec<SessionSummary>> {
+        self.search_scoped(query, limit, crate::bot::RecallScope::Legacy)
+    }
+
+    /// 按 bot 归属检索：`Legacy` 只命中 `agent_id IS NULL`（迁移前全部行），
+    /// `Bot(id)` 命中 `NULL + 本 bot`，**永不命中其他 bot 的摘要**。
+    pub fn search_scoped(
+        &self,
+        query: &str,
+        limit: usize,
+        scope: crate::bot::RecallScope<'_>,
+    ) -> Result<Vec<SessionSummary>> {
         let Some(expression) = match_expression(query) else {
             // 一个词元都没有 = 没有条件。如实返回空，绝不退化成「匹配全部」。
             return Ok(Vec::new());
         };
-        self.search_match(&expression, limit)
+        self.search_match_scoped(&expression, limit, scope)
     }
 
     /// 按**已编译的 FTS5 表达式**检索（[`search`] 的底层实现）。
@@ -443,27 +480,46 @@ impl ShortTermMemory {
         expression: &str,
         limit: usize,
     ) -> Result<Vec<SessionSummary>> {
+        self.search_match_scoped(expression, limit, crate::bot::RecallScope::Legacy)
+    }
+
+    /// 按已编译表达式的**作用域**检索（与 [`Self::search_scoped`] 同一条 SQL）。
+    ///
+    /// 归属过滤放在 SQL 里而不是取回后过滤：SQLite 侧先缩小候选集，
+    /// 否则被过滤掉的行会白占 FTS 的 top-K 名额（与淘汰 ghost 同一类问题）。
+    pub(crate) fn search_match_scoped(
+        &self,
+        expression: &str,
+        limit: usize,
+        scope: crate::bot::RecallScope<'_>,
+    ) -> Result<Vec<SessionSummary>> {
         let db = self.db()?;
+        let scope_owner = scope.owner();
         let mut stmt = db.prepare(
             "SELECT s.session_id, s.summary, s.message_count, s.created_at, s.updated_at, fts.rank
              FROM short_term_sessions_fts fts
              JOIN short_term_sessions s ON s.rowid = fts.rowid
              WHERE short_term_sessions_fts MATCH ?1
+               AND ((?2 IS NULL AND s.agent_id IS NULL)
+                    OR (?2 IS NOT NULL AND (s.agent_id IS NULL OR s.agent_id = ?2)))
              ORDER BY rank
-             LIMIT ?2",
+             LIMIT ?3",
         )?;
 
         let results = stmt
-            .query_map(rusqlite::params![expression, limit as i64], |row| {
-                Ok(SessionSummary {
-                    session_id: row.get(0)?,
-                    summary: row.get(1)?,
-                    message_count: row.get::<_, i32>(2)? as usize,
-                    created_at: row.get(3)?,
-                    updated_at: row.get(4)?,
-                    rank: Some(row.get::<_, f64>(5)?),
-                })
-            })?
+            .query_map(
+                rusqlite::params![expression, scope_owner, limit as i64],
+                |row| {
+                    Ok(SessionSummary {
+                        session_id: row.get(0)?,
+                        summary: row.get(1)?,
+                        message_count: row.get::<_, i32>(2)? as usize,
+                        created_at: row.get(3)?,
+                        updated_at: row.get(4)?,
+                        rank: Some(row.get::<_, f64>(5)?),
+                    })
+                },
+            )?
             .filter_map(|r| r.ok())
             .collect();
 
@@ -524,7 +580,9 @@ impl ShortTermMemory {
     /// 会话数量
     pub fn session_count(&self) -> Result<usize> {
         let db = self.db()?;
-        let count: i32 = db.query_row("SELECT COUNT(*) FROM short_term_sessions", [], |row| row.get(0))?;
+        let count: i32 = db.query_row("SELECT COUNT(*) FROM short_term_sessions", [], |row| {
+            row.get(0)
+        })?;
         Ok(count as usize)
     }
 
@@ -551,10 +609,9 @@ impl ShortTermMemory {
                 "SELECT rowid, session_id, search_text FROM short_term_sessions
                  ORDER BY updated_at ASC LIMIT ?1",
             )?
-            .query_map(
-                rusqlite::params![(count - self.max_sessions) as i64],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
-            )?
+            .query_map(rusqlite::params![(count - self.max_sessions) as i64], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+            })?
             .filter_map(|r| r.ok())
             .collect();
         for (rowid, session_id, search_text) in &victims {
@@ -749,7 +806,10 @@ mod tests {
     // ── D4：FTS5 中文可用 + 上限可配 + 查询语法不得暴露 ──────────────────────
 
     fn one_msg(now: chrono::DateTime<Utc>) -> Vec<Message> {
-        vec![Message::User { content: "x".into(), timestamp: now }]
+        vec![Message::User {
+            content: "x".into(),
+            timestamp: now,
+        }]
     }
 
     /// D4 判据（spec §D4）：**中文摘要必须能被中文查询检索到**。
@@ -771,7 +831,11 @@ mod tests {
             .store_session("s3", "打包脚本漏掉了 migrations 目录", &one_msg(now))
             .unwrap();
         memory
-            .store_session("s4", "Discussion about Rust programming language", &one_msg(now))
+            .store_session(
+                "s4",
+                "Discussion about Rust programming language",
+                &one_msg(now),
+            )
             .unwrap();
 
         for (query, expect) in [
@@ -794,6 +858,16 @@ mod tests {
         assert_eq!(hits.len(), 1, "中文查询应只命中一条，实得 {hits:?}");
 
         std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
+    }
+
+    /// D3：写入索引与查询编译必须复用同一个分词器，且同段中文逐 token 相等。
+    #[test]
+    fn cjk_index_and_query_tokenization_are_token_for_token_identical() {
+        let text = "审批卡片重连";
+        let indexed = normalize_for_index(text);
+        let query = query_terms(text);
+        assert_eq!(lexical::tokens(text), query, "写入侧与查询侧分词漂移");
+        assert_eq!(indexed, query.join(" "), "落盘索引不是查询侧同一组词元");
     }
 
     /// 检索用的归一化副本**不得**污染展示字段：返回的 `summary` 必须与写入时逐字相同。
@@ -864,8 +938,12 @@ mod tests {
     fn terms_that_never_co_occur_still_recall_their_own_rows() {
         let (mut memory, tmp_dir) = setup_memory("st_or_not_and");
         let now = Utc::now();
-        memory.store_session("s1", "审批卡片的队列转发", &one_msg(now)).unwrap();
-        memory.store_session("s2", "限流键采信了调用方的头", &one_msg(now)).unwrap();
+        memory
+            .store_session("s1", "审批卡片的队列转发", &one_msg(now))
+            .unwrap();
+        memory
+            .store_session("s2", "限流键采信了调用方的头", &one_msg(now))
+            .unwrap();
 
         // 「审批」只在 s1、「限流」只在 s2：AND 语义下这条查询必然 0 命中
         let ids: Vec<String> = memory
@@ -899,15 +977,40 @@ mod tests {
     fn user_text_never_reaches_the_fts_query_parser() {
         let (mut memory, tmp_dir) = setup_memory("st_match_escape");
         let now = Utc::now();
-        memory.store_session("s1", "审批卡片在重连以后自己折叠了", &one_msg(now)).unwrap();
-        memory.store_session("s2", "Discussion about Rust programming", &one_msg(now)).unwrap();
+        memory
+            .store_session("s1", "审批卡片在重连以后自己折叠了", &one_msg(now))
+            .unwrap();
+        memory
+            .store_session("s2", "Discussion about Rust programming", &one_msg(now))
+            .unwrap();
 
         for hostile in [
-            "Rust AND", "Rust OR", "\"", "-审批", "(审批", "审批*", "NEAR 审批 卡片",
-            "*", "审批 \" 卡片", "session_id:s1",
+            "Rust AND",
+            "Rust OR",
+            "\"",
+            "-审批",
+            "(审批",
+            ")审批(",
+            "审批*",
+            "NEAR 审批 卡片",
+            "NEAR(审批 卡片)",
+            "*",
+            ":",
+            "OR",
+            "审批 \" 卡片",
+            "审批:(OR NEAR) \"*\"",
+            "session_id:s1",
         ] {
-            let r = memory.search(hostile, 5);
-            assert!(r.is_ok(), "查询 {hostile:?} 不该让检索失败： {:?}", r.err());
+            let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                memory.search(hostile, 5)
+            }));
+            let (exit, detail) = match outcome {
+                Ok(Ok(_)) => (0, String::new()),
+                Ok(Err(e)) => (1, e.to_string()),
+                Err(_) => (101, "panic".to_string()),
+            };
+            eprintln!("FTS_INJECTION query={hostile:?} exit={exit} {detail}");
+            assert_eq!(exit, 0, "查询 {hostile:?} 不得 panic 或抛 SQL 语法错：{detail}");
         }
 
         let ids = |q: &str| -> Vec<String> {
@@ -925,12 +1028,19 @@ mod tests {
         assert_eq!(ids("(审批"), ["s1"], "旧行为：0 条");
         assert_eq!(ids("审批*"), ["s1"], "前缀运算符不再参与，只按词元匹配");
         // 列名不再被当成列选择器：那几个拉丁词在中文摘要里根本不存在
-        assert!(ids("session_id:s1").is_empty(), "列选择器不得生效，实得 {:?}", ids("session_id:s1"));
+        assert!(
+            ids("session_id:s1").is_empty(),
+            "列选择器不得生效，实得 {:?}",
+            ids("session_id:s1")
+        );
 
         // 空查询：没有词元就没有条件，如实返回空，绝不退化成「匹配全部」
         assert!(ids("").is_empty());
         assert!(ids("！！！，。，").is_empty());
-        assert!(ids("and or not").is_empty(), "整条查询全是运算符时也不得匹配全部");
+        assert!(
+            ids("and or not").is_empty(),
+            "整条查询全是运算符时也不得匹配全部"
+        );
 
         std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
     }
@@ -952,7 +1062,11 @@ mod tests {
         let now = Utc::now();
         // id 里带一个拉丁词，摘要里一次都不出现。
         memory
-            .store_session("agent:main:zebra:1", "审批卡片在重连以后自己折叠了", &one_msg(now))
+            .store_session(
+                "agent:main:zebra:1",
+                "审批卡片在重连以后自己折叠了",
+                &one_msg(now),
+            )
             .unwrap();
         memory
             .store_session("s2", "Discussion about Rust programming", &one_msg(now))
@@ -970,8 +1084,16 @@ mod tests {
         assert_eq!(ids("审批卡片"), ["agent:main:zebra:1"]);
         assert_eq!(ids("Rust"), ["s2"]);
         // 只出现在 id 里的词必须什么都搜不到（旧 schema 下它命中整表）。
-        assert!(ids("zebra").is_empty(), "id 片段不得成为匹配来源，实得 {:?}", ids("zebra"));
-        assert!(ids("agent").is_empty(), "真实 id 前缀不得成为匹配来源，实得 {:?}", ids("agent"));
+        assert!(
+            ids("zebra").is_empty(),
+            "id 片段不得成为匹配来源，实得 {:?}",
+            ids("zebra")
+        );
+        assert!(
+            ids("agent").is_empty(),
+            "真实 id 前缀不得成为匹配来源，实得 {:?}",
+            ids("agent")
+        );
         assert!(ids("main").is_empty(), "实得 {:?}", ids("main"));
 
         // schema 层再钉一次：行为断言只证明「这一列不匹配」，DDL 才证明「它为什么不匹配」。
@@ -1035,14 +1157,18 @@ mod tests {
                     |row| row.get(0),
                 )
                 .unwrap();
-            assert_eq!(hit, 1, "夹具没造出旧 schema 的 id 命中，这条测试将什么都证明不了");
+            assert_eq!(
+                hit, 1,
+                "夹具没造出旧 schema 的 id 命中，这条测试将什么都证明不了"
+            );
         }
 
         let mut memory = ShortTermMemory::new(&db_path);
         memory.init().unwrap();
         assert_eq!(memory.session_count().unwrap(), 1, "重建虚表不许丢数据");
         assert!(
-            memory.search("审批卡片", 5)
+            memory
+                .search("审批卡片", 5)
                 .unwrap()
                 .iter()
                 .any(|h| h.session_id == "agent:main:zebra:1"),
@@ -1070,7 +1196,11 @@ mod tests {
                 )
                 .unwrap();
         }
-        assert_eq!(memory.session_count().unwrap(), 600, "600 条写入后必须全部留存");
+        assert_eq!(
+            memory.session_count().unwrap(),
+            600,
+            "600 条写入后必须全部留存"
+        );
 
         let hits = memory.search("审批卡片", 5).unwrap();
         assert_eq!(hits.len(), 5, "检索应照常工作（limit 生效，不是全表）");
@@ -1097,9 +1227,14 @@ mod tests {
 
         let db = memory.db().unwrap();
         let fts_rows: i64 = db
-            .query_row("SELECT COUNT(*) FROM short_term_sessions_fts", [], |r| r.get(0))
+            .query_row("SELECT COUNT(*) FROM short_term_sessions_fts", [], |r| {
+                r.get(0)
+            })
             .unwrap();
-        assert_eq!(fts_rows, 3, "内容行与 FTS 行必须一一对应（孤儿行是历史缺陷）");
+        assert_eq!(
+            fts_rows, 3,
+            "内容行与 FTS 行必须一一对应（孤儿行是历史缺陷）"
+        );
         let orphans: i64 = db
             .query_row(
                 "SELECT COUNT(*) FROM short_term_sessions_fts f
@@ -1182,7 +1317,11 @@ mod tests {
             let term = format!("alpha{i}");
             let in_index = indexed_hits(&term);
             if retained.contains(&id) {
-                assert_eq!(in_index.len(), 1, "留存的 {id} 必须在索引里恰好一条：{in_index:?}");
+                assert_eq!(
+                    in_index.len(),
+                    1,
+                    "留存的 {id} 必须在索引里恰好一条：{in_index:?}"
+                );
                 assert_eq!(
                     memory.search(&term, 5).unwrap().len(),
                     1,
@@ -1286,16 +1425,26 @@ mod tests {
         assert_eq!(memory.session_count().unwrap(), 2, "旧数据一条不许丢");
 
         let zh = memory.search("审批卡片", 5).unwrap();
-        assert!(zh.iter().any(|h| h.session_id == "old-1"), "旧库中文行迁移后必须可检索，实得 {zh:?}");
+        assert!(
+            zh.iter().any(|h| h.session_id == "old-1"),
+            "旧库中文行迁移后必须可检索，实得 {zh:?}"
+        );
         let en = memory.search("Rust", 5).unwrap();
-        assert!(en.iter().any(|h| h.session_id == "old-2"), "旧库英文行迁移后必须可检索，实得 {en:?}");
+        assert!(
+            en.iter().any(|h| h.session_id == "old-2"),
+            "旧库英文行迁移后必须可检索，实得 {en:?}"
+        );
 
         // 幂等：第二次 init 不得把索引搞坏，也不得把行数搞变
         drop(memory);
         let mut again = ShortTermMemory::new(&db_path);
         again.init().unwrap();
         assert_eq!(again.session_count().unwrap(), 2);
-        assert!(again.search("审批卡片", 5).unwrap().iter().any(|h| h.session_id == "old-1"));
+        assert!(again
+            .search("审批卡片", 5)
+            .unwrap()
+            .iter()
+            .any(|h| h.session_id == "old-1"));
 
         std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
     }
@@ -1332,8 +1481,14 @@ mod tests {
         }
 
         let mut memory = ShortTermMemory::new(&db_path);
-        memory.init().expect("5 列旧库必须能迁移，不能让 init() 报错");
-        assert_eq!(memory.session_count().unwrap(), 2, "50 行真实数据一条不许丢（这里是 2 行夹具）");
+        memory
+            .init()
+            .expect("5 列旧库必须能迁移，不能让 init() 报错");
+        assert_eq!(
+            memory.session_count().unwrap(),
+            2,
+            "50 行真实数据一条不许丢（这里是 2 行夹具）"
+        );
         assert!(memory
             .search("审批卡片", 5)
             .unwrap()
@@ -1352,11 +1507,108 @@ mod tests {
             .unwrap()
             .exists([])
             .unwrap();
-        assert!(!old_still_there, "迁移完成后旧表不得残留（否则下次 init 会重复搬）");
+        assert!(
+            !old_still_there,
+            "迁移完成后旧表不得残留（否则下次 init 会重复搬）"
+        );
         let state: String = db
-            .query_row("SELECT state FROM short_term_sessions WHERE session_id='s1'", [], |r| r.get(0))
+            .query_row(
+                "SELECT state FROM short_term_sessions WHERE session_id='s1'",
+                [],
+                |r| r.get(0),
+            )
             .unwrap();
         assert_eq!(state, "Ready");
+
+        std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
+    }
+
+    /// bot 归属：A 的检索不得命中 B 的摘要（正反两向），旧 NULL 行继续共享。
+    #[test]
+    fn scoped_search_never_crosses_bots() {
+        let (mut memory, tmp_dir) = setup_memory("st_bot_scope");
+        let now = Utc::now();
+        memory
+            .store_session_scoped("legacy-s", "alpha 旧共享摘要：无 bot 归属", &one_msg(now), None)
+            .unwrap();
+        memory
+            .store_session_scoped("a-s", "alpha 是 bot-a 的私有摘要", &one_msg(now), Some("bot-a"))
+            .unwrap();
+        memory
+            .store_session_scoped("b-s", "alpha 是 bot-b 的私有摘要", &one_msg(now), Some("bot-b"))
+            .unwrap();
+
+        let a_hits = memory
+            .search_scoped("alpha", 10, crate::bot::RecallScope::Bot("bot-a"))
+            .unwrap();
+        let b_hits = memory
+            .search_scoped("alpha", 10, crate::bot::RecallScope::Bot("bot-b"))
+            .unwrap();
+        let legacy = memory.search("alpha", 10).unwrap();
+        println!(
+            "CROSS_HIT short_term A_HITS={:?} B_HITS={:?} LEGACY_HITS={:?}",
+            a_hits.iter().map(|h| h.session_id.as_str()).collect::<Vec<_>>(),
+            b_hits.iter().map(|h| h.session_id.as_str()).collect::<Vec<_>>(),
+            legacy.iter().map(|h| h.session_id.as_str()).collect::<Vec<_>>()
+        );
+        assert!(
+            !a_hits.iter().any(|h| h.session_id == "b-s"),
+            "bot A 命中了 bot B 的摘要：{a_hits:?}"
+        );
+        assert!(a_hits.iter().any(|h| h.session_id == "a-s"));
+        assert!(a_hits.iter().any(|h| h.session_id == "legacy-s"));
+
+        assert!(
+            !b_hits.iter().any(|h| h.session_id == "a-s"),
+            "bot B 命中了 bot A 的摘要：{b_hits:?}"
+        );
+        assert!(b_hits.iter().any(|h| h.session_id == "b-s"));
+
+        // 旧会话（Legacy）检索结果 = 迁移前的行集合：只有 NULL 那条。
+        assert_eq!(legacy.len(), 1, "Legacy 只能看到旧共享行: {legacy:?}");
+        assert_eq!(legacy[0].session_id, "legacy-s");
+
+        std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
+    }
+
+    /// 重启后每个 bot 的摘要仍在，数量正确。
+    #[test]
+    fn scoped_rows_survive_reopen_with_correct_counts() {
+        let (mut memory, tmp_dir) = setup_memory("st_bot_reopen");
+        let now = Utc::now();
+        memory
+            .store_session_scoped("a-1", "bot-a 摘要一", &one_msg(now), Some("bot-a"))
+            .unwrap();
+        memory
+            .store_session_scoped("a-2", "bot-a 摘要二", &one_msg(now), Some("bot-a"))
+            .unwrap();
+        memory
+            .store_session_scoped("b-1", "bot-b 摘要一", &one_msg(now), Some("bot-b"))
+            .unwrap();
+        drop(memory);
+
+        let mut reopened = ShortTermMemory::new(&tmp_dir.join("short_term.db"));
+        reopened.init().unwrap();
+        assert_eq!(reopened.session_count().unwrap(), 3, "总行数必须保持 3");
+        let a = reopened
+            .search_scoped("摘要", 10, crate::bot::RecallScope::Bot("bot-a"))
+            .unwrap();
+        assert_eq!(
+            a.iter().filter(|h| h.session_id.starts_with("a-")).count(),
+            2,
+            "bot-a 的两条摘要必须在: {a:?}"
+        );
+        assert!(a.iter().all(|h| !h.session_id.starts_with("b-")));
+        let b = reopened
+            .search_scoped("摘要", 10, crate::bot::RecallScope::Bot("bot-b"))
+            .unwrap();
+        println!(
+            "MEMORY_REOPEN short_term total={} a_own={} b_own={}",
+            reopened.session_count().unwrap(),
+            a.iter().filter(|h| h.session_id.starts_with("a-")).count(),
+            b.iter().filter(|h| h.session_id.starts_with("b-")).count()
+        );
+        assert_eq!(b.iter().filter(|h| h.session_id.starts_with("b-")).count(), 1);
 
         std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
     }

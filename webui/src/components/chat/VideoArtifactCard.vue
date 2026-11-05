@@ -392,7 +392,7 @@ onUnmounted(() => {
     var(--bg) 70%
   );
   background-size: 220% 100%;
-  animation: videoSkeleton 1.4s ease-in-out infinite;
+  animation: videoSkeleton var(--dur-ambient-1400) ease-in-out infinite;
 }
 
 .msg-video-card__progress {

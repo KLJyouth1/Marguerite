@@ -484,7 +484,7 @@ function evidenceOf(claim: LineClaim): string[] {
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sm);
   background: var(--card);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text);
 }
 
@@ -496,7 +496,7 @@ function evidenceOf(claim: LineClaim): string[] {
 }
 
 .lr__title {
-  font-size: 12.5px;
+  font-size: var(--fs-xs);
 }
 
 .lr__badge {
@@ -505,7 +505,7 @@ function evidenceOf(claim: LineClaim): string[] {
   gap: 4px;
   padding: 1px 7px;
   border-radius: 999px;
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   border: 1px solid var(--hairline);
 }
 
@@ -522,7 +522,7 @@ function evidenceOf(claim: LineClaim): string[] {
 }
 
 .lr__shape {
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
   font-variant-numeric: tabular-nums;
   max-width: 46%;
@@ -541,7 +541,7 @@ function evidenceOf(claim: LineClaim): string[] {
 
 .lr__runId,
 .lr__at {
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
@@ -553,7 +553,7 @@ function evidenceOf(claim: LineClaim): string[] {
 
 .lr__goal {
   margin: 0;
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -569,7 +569,7 @@ function evidenceOf(claim: LineClaim): string[] {
   border-left: 2px solid color-mix(in srgb, var(--warn) 60%, var(--hairline));
   background: color-mix(in srgb, var(--warn) 10%, var(--card));
   border-radius: var(--radius-xs);
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   color: var(--text);
 }
 
@@ -620,7 +620,7 @@ function evidenceOf(claim: LineClaim): string[] {
 .lr__width {
   flex: 0 0 auto;
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   font-variant-numeric: tabular-nums;
 }
 
@@ -632,7 +632,7 @@ function evidenceOf(claim: LineClaim): string[] {
   padding: 0 6px;
   border-radius: 999px;
   border: 1px solid var(--hairline);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
 }
 
 .lr__status--ok {
@@ -652,7 +652,7 @@ function evidenceOf(claim: LineClaim): string[] {
 .lr__backend {
   flex: 1 1 90px;
   min-width: 0;
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-family: var(--font-mono);
   color: var(--text-dim);
   overflow: hidden;
@@ -676,7 +676,7 @@ function evidenceOf(claim: LineClaim): string[] {
   border-radius: 999px;
   background: transparent;
   color: var(--text-dim);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   cursor: pointer;
   transition: color var(--dur-fast) var(--ease-standard),
     border-color var(--dur-fast) var(--ease-standard);
@@ -698,7 +698,7 @@ function evidenceOf(claim: LineClaim): string[] {
 
 .lr__skipped {
   margin: 4px 0 0;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 
@@ -717,7 +717,7 @@ function evidenceOf(claim: LineClaim): string[] {
   border-radius: var(--radius-xs);
   background: color-mix(in srgb, var(--danger) 12%, var(--card));
   color: var(--danger);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   font-family: var(--font-mono);
   white-space: pre-wrap;
   word-break: break-word;
@@ -728,13 +728,13 @@ function evidenceOf(claim: LineClaim): string[] {
   align-items: baseline;
   gap: 6px;
   margin: 0;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
 }
 
 .lr__kvLabel {
   flex: 0 0 auto;
   color: var(--text-dim);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -760,7 +760,7 @@ function evidenceOf(claim: LineClaim): string[] {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   line-height: 1.45;
   white-space: pre-wrap;
   word-break: break-word;
@@ -768,7 +768,7 @@ function evidenceOf(claim: LineClaim): string[] {
 
 .lr__muted {
   margin: 0;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 
@@ -808,7 +808,7 @@ function evidenceOf(claim: LineClaim): string[] {
   padding: 0 6px;
   border-radius: 999px;
   border: 1px solid var(--hairline);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 
@@ -823,13 +823,13 @@ function evidenceOf(claim: LineClaim): string[] {
 
 .lr__by {
   margin-left: auto;
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 
 .lr__claimText {
   margin: 0;
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   line-height: 1.45;
   white-space: pre-wrap;
   word-break: break-word;
@@ -841,7 +841,7 @@ function evidenceOf(claim: LineClaim): string[] {
   gap: 4px;
   flex-wrap: wrap;
   margin: 0;
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
 }
 
 .lr__evItem {
@@ -868,18 +868,18 @@ function evidenceOf(claim: LineClaim): string[] {
 }
 
 .lr__metricLabel {
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 
 .lr__metricValue {
-  font-size: 12.5px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .lr__metricHint {
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
   line-height: 1.35;
 }
@@ -891,7 +891,7 @@ function evidenceOf(claim: LineClaim): string[] {
   padding: 6px 8px;
   border-radius: var(--radius-xs);
   background: color-mix(in srgb, var(--danger) 10%, var(--card));
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
 }
 
 .lr__failures ul {
@@ -905,7 +905,7 @@ function evidenceOf(claim: LineClaim): string[] {
   align-items: flex-start;
   gap: 6px;
   margin: 0;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
   word-break: break-word;
 }
@@ -932,7 +932,7 @@ function evidenceOf(claim: LineClaim): string[] {
   border-radius: 999px;
   background: color-mix(in srgb, var(--accent) 16%, var(--card));
   color: var(--text);
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   cursor: pointer;
   transition: filter var(--dur-fast) var(--ease-standard);
 }
@@ -947,7 +947,7 @@ function evidenceOf(claim: LineClaim): string[] {
 }
 
 .lr__footNote {
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 
@@ -963,7 +963,7 @@ function evidenceOf(claim: LineClaim): string[] {
   }
 }
 
-@media (max-width: 520px) {
+@media (max-width: 640px) {
   .lr__ident {
     margin-left: 0;
     width: 100%;

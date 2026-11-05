@@ -11,14 +11,8 @@ use crate::guard::escalation_registry::{global_registry, EscalationAck, Escalati
 
 /// `escalation.ack`：按 escalation_id 决策。返回解析结果或 NotFound。
 pub fn escalation_ack(params: &Value) -> Value {
-    let id = params
-        .get("id")
-        .and_then(Value::as_str)
-        .unwrap_or_default();
-    let decision_raw = params
-        .get("decision")
-        .and_then(Value::as_str)
-        .unwrap_or("");
+    let id = params.get("id").and_then(Value::as_str).unwrap_or_default();
+    let decision_raw = params.get("decision").and_then(Value::as_str).unwrap_or("");
     let Some(decision) = EscalationResolution::parse(decision_raw) else {
         return json!({ "ok": false, "error": "invalid_decision",
                        "decision": decision_raw });

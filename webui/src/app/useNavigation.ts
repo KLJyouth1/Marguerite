@@ -1,5 +1,10 @@
 import { computed, ref } from 'vue'
-import { getNavigationItems, getWorkNavigationSection, getGroupedNavigation } from '@/router/nav'
+import {
+  getNavigationItems,
+  getWorkNavigationSection,
+  getGroupedNavigation,
+  getPrimaryRail,
+} from '@/router/nav'
 
 // v3 侧边栏精简：次要分组（Observe/Settings/Extras）默认折叠，只保留 Work/Operate
 // 展开。用户手动展开/折叠后按组记忆（localStorage），刷新后保持其选择。
@@ -34,6 +39,9 @@ export function useNavigation() {
   // Flat primary rows, single-sourced from route metadata so the desktop rail,
   // mobile drawer, and command palette stay in the same order.
   const workNav = computed(() => getWorkNavigationSection())
+  // 左栏只渲染这 3 条（+ 新建任务 + 设置 = 5）。`workNav` / `groupedNav` 仍保留给
+  // 命令面板与移动端抽屉做全量检索 —— 收敛的是「常驻入口」，不是「可达性」。
+  const primaryRail = computed(() => getPrimaryRail())
   // Collapsible secondary sections (Task #6): deep-link capabilities bucketed
   // into Work / Operate / Observe / Settings. Collapse state is per-group and
   // persists across re-renders within the session.
@@ -51,6 +59,7 @@ export function useNavigation() {
   return {
     bottomRoutes,
     workNav,
+    primaryRail,
     groupedNav,
     collapsedGroups,
     toggleGroup,

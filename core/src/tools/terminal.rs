@@ -1425,6 +1425,10 @@ mod tool_tests {
     /// 断言的是**副作用真的发生**（终端里那条命令真的跑出输出了），不是 `ok:true`。
     #[tokio::test]
     async fn terminal_tool_round_trip_captures_real_command_output() {
+        // 真 shell 用例共用**同一把**进程级串行闸（理由见 `super::tests::shell_test_guard` 的说明）：
+        // 少了它，本用例会与 `terminal::pty` 的冷启动抢 CPU，「等输出」的窗口在高负载下必然失效
+        // ——表现是 `read` 累计只拿到几个字节的启动噪声，与产品逻辑无关的假红。
+        let _serial = crate::terminal::pty_test_lock().lock().await;
         let tool = terminal_tool();
         let dir = std::env::temp_dir().join(format!("mgt_tool_rt_{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -1481,7 +1485,9 @@ mod tool_tests {
         .assert_success();
 
         let mut seen = String::new();
-        for _ in 0..80 {
+        // 与 `super::tests::wait_output` 同档（20s）：8s 在冷启动的 PowerShell 上不够，
+        // 而那不足会被读成「工具抓不到输出」的产品缺陷。
+        for _ in 0..200 {
             tokio::time::sleep(Duration::from_millis(100)).await;
             let out = tool
                 .execute(&args(&[("action", "read"), ("terminal_id", &id)]))

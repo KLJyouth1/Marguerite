@@ -33,6 +33,8 @@ const TERMINAL_RUN_STATUSES = new Set<PlanRunSnapshot['status']>([
   'completed',
   'cancelled',
   'superseded',
+  'partial',
+  'failed',
 ])
 
 function objectRecord(value: unknown): Record<string, unknown> | null {
@@ -205,7 +207,9 @@ export function useChatPlans(options: UseChatPlansOptions) {
   // M2-C3：计划运行实时时序（真实事件驱动：elapsedMs/etaMs 来自 core runner 实测）
   const runTiming = ref<PlanRunTiming | null>(null)
   const modeBusy = ref(false)
-  const pendingAction = ref<PlanCardAction | 'cancel-run' | 'revise' | null>(null)
+  const pendingAction = ref<
+    PlanCardAction | 'cancel-run' | 'revise' | 'resume-run' | 'rollback-run' | null
+  >(null)
   const modeAppliesNextTurn = ref(false)
   const replanTarget = ref<PlanCardActionTarget | null>(null)
 
@@ -357,6 +361,27 @@ export function useChatPlans(options: UseChatPlansOptions) {
         activePlanRun.value = null
       }
     }
+  }
+
+  /**
+   * 显式动作响应直写（绕过单调采纳守卫）。
+   *
+   * `resume`（paused→running）与 `rollback`（generation 递减回上一修订）都是
+   * **用户点按后的权威响应**，不是迟到事件。若走 `applyPlanRun/applyPlanRevision`
+   * 的乱序守卫，前者会因 stateRevision 相同被丢弃，后者会因 generation 回退被拒绝。
+   */
+  function forceApplyPlanRevision(value: unknown): boolean {
+    const plan = normalizePlanRevisionSnapshot(value)
+    if (!plan) return false
+    currentPlan.value = { ...plan, current: true }
+    return true
+  }
+
+  function forceApplyPlanRun(value: unknown): boolean {
+    const run = normalizePlanRunSnapshot(value)
+    if (!run) return false
+    activePlanRun.value = run
+    return true
   }
 
   function applyBootstrap(snapshot: SessionMessagesSubscribeResponse) {
@@ -594,6 +619,91 @@ export function useChatPlans(options: UseChatPlansOptions) {
     }
   }
 
+  /**
+   * 「继续本次任务」：`plans.resume` 从步骤检查点重新打开并后台续跑。
+   * 这是用户点按的权威动作，成功后直写 activePlanRun（paused→running 不能被乱序守卫丢弃）。
+   */
+  async function resumeRun(): Promise<boolean> {
+    const run = activePlanRun.value
+    if (!run || modeBusy.value || pendingAction.value) return false
+    const key = options.sessionKey.value
+    const epoch = acceptedEpoch
+    const owner = Symbol('plan-action-mutation')
+    actionMutationOwner = owner
+    pendingAction.value = 'resume-run'
+    try {
+      const response = await options.rpc.call<PlanMutationResponse>('plans.resume', {
+        runId: run.runId,
+        sessionKey: key,
+        clientRequestId: createClientRequestId(),
+      })
+      if (key !== options.sessionKey.value || epoch !== acceptedEpoch) return false
+      const source = objectRecord(response) ?? {}
+      forceApplyPlanRun(source.run)
+      options.onMutationAccepted?.()
+      return true
+    } catch (error) {
+      if (
+        actionMutationOwner === owner
+        && key === options.sessionKey.value
+        && epoch === acceptedEpoch
+      ) {
+        options.notifyError(error instanceof Error ? error.message : String(error))
+      }
+      return false
+    } finally {
+      if (actionMutationOwner === owner) {
+        actionMutationOwner = null
+        pendingAction.value = null
+      }
+    }
+  }
+
+  /**
+   * 「回滚到上一版计划」：`plans.rollback` 不删修订，只把当前标 superseded、
+   * 目标恢复 current。响应同时带回目标 revision，前端直写方案卡与运行快照
+   * （generation 递减不能走单调采纳守卫）。
+   */
+  async function rollbackRun(reason = 'user_requested'): Promise<boolean> {
+    const run = activePlanRun.value
+    if (!run || !run.replan?.rollbackRevisionId || modeBusy.value || pendingAction.value) {
+      return false
+    }
+    const key = options.sessionKey.value
+    const epoch = acceptedEpoch
+    const owner = Symbol('plan-action-mutation')
+    actionMutationOwner = owner
+    pendingAction.value = 'rollback-run'
+    try {
+      const response = await options.rpc.call<PlanMutationResponse>('plans.rollback', {
+        runId: run.runId,
+        sessionKey: key,
+        reason,
+        clientRequestId: createClientRequestId(),
+      })
+      if (key !== options.sessionKey.value || epoch !== acceptedEpoch) return false
+      const source = objectRecord(response) ?? {}
+      forceApplyPlanRevision(source.planRevision)
+      forceApplyPlanRun(source.run)
+      options.onMutationAccepted?.()
+      return true
+    } catch (error) {
+      if (
+        actionMutationOwner === owner
+        && key === options.sessionKey.value
+        && epoch === acceptedEpoch
+      ) {
+        options.notifyError(error instanceof Error ? error.message : String(error))
+      }
+      return false
+    } finally {
+      if (actionMutationOwner === owner) {
+        actionMutationOwner = null
+        pendingAction.value = null
+      }
+    }
+  }
+
   async function cancelRun() {
     const run = activePlanRun.value
     if (!run || modeBusy.value || pendingAction.value) return
@@ -705,6 +815,8 @@ export function useChatPlans(options: UseChatPlansOptions) {
     cancelReplan,
     revise,
     implement,
+    resumeRun,
+    rollbackRun,
     cancelRun,
     stepEditAdd,
     stepEditRemove,

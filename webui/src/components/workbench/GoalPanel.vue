@@ -11,8 +11,36 @@
     </header>
     <div v-if="error" class="goal-panel__error" role="alert">{{ error }}</div>
     <div v-if="loading" class="goal-panel__loading" role="status">{{ loadingLabel }}</div>
-    <div v-else-if="!goal" class="goal-panel__empty" role="status">{{ emptyLabel }}</div>
-    <template v-else>
+    <!-- 目标生命周期写侧：此前只渲染已存在的目标，create/edit/blocked/begin_round
+         四条 RPC 在界面上没有任何入口。这里用真实输入框 + 动作，不自造数据。 -->
+    <div v-if="!loading" class="goal-panel__compose">
+      <input
+        v-model="objectiveDraft"
+        class="goal-panel__input"
+        type="text"
+        placeholder="objective"
+        :aria-label="goal ? 'goal.edit' : 'goal.create'"
+        :disabled="Boolean(actionBusy)"
+        @keyup.enter="goal ? editGoal() : createGoal()"
+      />
+      <button v-if="!goal" type="button" :disabled="Boolean(actionBusy) || !objectiveDraft.trim()" @click="createGoal">goal.create</button>
+      <button v-else type="button" :disabled="Boolean(actionBusy) || terminal || !objectiveDraft.trim()" @click="editGoal">goal.edit</button>
+    </div>
+    <div v-if="!loading && goal && !terminal" class="goal-panel__compose">
+      <input
+        v-model="blockedReason"
+        class="goal-panel__input"
+        type="text"
+        placeholder="reason"
+        aria-label="goal.blocked"
+        :disabled="Boolean(actionBusy)"
+        @keyup.enter="blockGoal"
+      />
+      <button type="button" :disabled="Boolean(actionBusy) || !blockedReason.trim()" @click="blockGoal">goal.blocked</button>
+      <button type="button" :disabled="Boolean(actionBusy)" @click="beginRound">goal.begin_round</button>
+    </div>
+    <div v-if="!loading && !goal" class="goal-panel__empty" role="status">{{ emptyLabel }}</div>
+    <template v-if="!loading && goal">
       <div class="goal-panel__summary">
         <strong>{{ goal.objective }}</strong>
         <span class="goal-panel__phase">{{ statusLabel }}</span>
@@ -58,6 +86,8 @@ const goal = ref<GoalSnapshot | null>(null)
 const loading = ref(false)
 const error = ref('')
 const actionBusy = ref<string | false>(false)
+const objectiveDraft = ref('')
+const blockedReason = ref('')
 const connected = computed(() => rpc.isConnected)
 const title = computed(() => String(t('workbench.goal.title')))
 const emptyLabel = computed(() => String(t('workbench.goal.empty')))
@@ -89,6 +119,60 @@ async function loadGoal() {
     else error.value = cause instanceof Error ? cause.message : String(cause)
   } finally { loading.value = false }
 }
+async function createGoal() {
+  const objective = objectiveDraft.value.trim()
+  if (!objective || actionBusy.value) return
+  actionBusy.value = 'goal.create'; error.value = ''
+  try {
+    goal.value = await rpc.call<GoalSnapshot>('goal.create', { objective })
+    objectiveDraft.value = ''
+    emit('workbench-event', { type: 'goal-action', payload: { method: 'goal.create' } })
+  } catch (cause) { error.value = cause instanceof Error ? cause.message : String(cause) }
+  finally { actionBusy.value = false }
+}
+
+async function editGoal() {
+  if (!goal.value || terminal.value || actionBusy.value) return
+  const objective = objectiveDraft.value.trim()
+  if (!objective) return
+  actionBusy.value = 'goal.edit'; error.value = ''
+  try {
+    goal.value = await rpc.call<GoalSnapshot>('goal.edit', {
+      goalId: goal.value.id, objective, expectedRevision: goal.value.revision,
+    })
+    objectiveDraft.value = ''
+    emit('workbench-event', { type: 'goal-action', payload: { method: 'goal.edit' } })
+  } catch (cause) { error.value = cause instanceof Error ? cause.message : String(cause) }
+  finally { actionBusy.value = false }
+}
+
+async function blockGoal() {
+  if (!goal.value || terminal.value || actionBusy.value) return
+  const reason = blockedReason.value.trim()
+  if (!reason) return
+  actionBusy.value = 'goal.blocked'; error.value = ''
+  try {
+    goal.value = await rpc.call<GoalSnapshot>('goal.blocked', {
+      goalId: goal.value.id, reason, expectedRevision: goal.value.revision,
+    })
+    blockedReason.value = ''
+    emit('workbench-event', { type: 'goal-action', payload: { method: 'goal.blocked' } })
+  } catch (cause) { error.value = cause instanceof Error ? cause.message : String(cause) }
+  finally { actionBusy.value = false }
+}
+
+async function beginRound() {
+  if (!goal.value || terminal.value || actionBusy.value) return
+  actionBusy.value = 'goal.begin_round'; error.value = ''
+  try {
+    goal.value = await rpc.call<GoalSnapshot>('goal.begin_round', {
+      goalId: goal.value.id, expectedRevision: goal.value.revision,
+    })
+    emit('workbench-event', { type: 'goal-action', payload: { method: 'goal.begin_round' } })
+  } catch (cause) { error.value = cause instanceof Error ? cause.message : String(cause) }
+  finally { actionBusy.value = false }
+}
+
 async function perform(method: string) {
   if (!goal.value || terminal.value || actionBusy.value) return
   actionBusy.value = method; error.value = ''
@@ -136,6 +220,10 @@ onUnmounted(() => { for (const unsubscribe of eventUnsubs) unsubscribe() })
 .goal-panel__steps li.is-current { color: var(--text); font-weight: 600; }
 .goal-panel__steps li.is-complete { color: var(--ok); }
 .goal-panel__step-marker { display: inline-grid; width: 24px; height: 24px; place-items: center; }
+.goal-panel__compose { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.goal-panel__input { flex: 1 1 180px; min-height: 36px; padding: 0 var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-elevated); color: var(--text); }
+.goal-panel__compose button { min-height: 36px; padding: 0 var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-elevated); color: var(--text-muted); cursor: pointer; font-family: var(--font-mono); font-size: var(--fs-xs); }
+.goal-panel__compose button:hover:not(:disabled) { background: var(--bg-hover); color: var(--text); }
 .goal-panel__error { padding: var(--sp-2); border: 1px solid var(--danger); color: var(--danger); font-size: var(--fs-sm); }
 .goal-panel__empty, .goal-panel__loading { color: var(--text-muted); font-size: var(--fs-sm); }
 @media (max-width: 640px) { .goal-panel { padding: var(--sp-3); } .goal-panel__stats { grid-template-columns: 1fr; } }

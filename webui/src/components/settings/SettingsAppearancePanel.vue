@@ -830,7 +830,7 @@ onBeforeUnmount(stopCustomStepRepeat)
   white-space: nowrap;
 }
 
-@media (max-width: 560px) {
+@media (max-width: 640px) {
   .sidebar-width__presets,
   .sidebar-width__custom-controls {
     width: 100%;
@@ -873,7 +873,7 @@ onBeforeUnmount(stopCustomStepRepeat)
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-dim);
 }
 .appearance-ambience__volume input[type='range'] {

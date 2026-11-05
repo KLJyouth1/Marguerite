@@ -303,11 +303,12 @@ them.
 
 ## npm and Python dependency packaging strategy
 
-OpenSquilla uses npm lockfiles for the Web UI and Electron shell and `uv.lock`
-for Python release environments. Lockfiles pin dependency resolution for
-reproducible builds, but lockfiles are not a replacement for third-party license
-notices when source, minified JavaScript, fonts, model files, or adapted code
-are copied into OpenSquilla release artifacts.
+OpenSquilla uses npm lockfiles for the Web UI and Electron shell. This checkout
+has no Python `uv.lock`: the release runtime is installed from
+`scripts/pyengine-runtime-requirements.txt`, and its resolved package versions are
+read only from the installer-only CPython `dist-info` metadata. Dependency locks and
+inventories are not a replacement for third-party license notices when source,
+minified JavaScript, fonts, model files, or adapted code are copied into release artifacts.
 
 Build-time npm dependencies are installed from the package registry during CI.
 The Electron and gateway release artifacts distribute the compiled Control UI,
@@ -316,12 +317,12 @@ than the full npm source tree. Any static npm-derived file copied into
 `src/opensquilla/gateway/static/` must be listed in this notices file or in a
 component-local notice file.
 
-Python dependencies are resolved from `pyproject.toml` and `uv.lock` during
-wheel, portable, and packaged-gateway builds. Python packages remain governed by
-their upstream package metadata and licenses. If OpenSquilla vendors or adapts
-Python package code, model files, rule files, binary assets, or generated
-runtime artifacts into the repository, the component must be recorded here or
-in a package-local provenance file.
+The mechanically reconciled runtime inventory is
+[`../licenses/pyengine.json`](../licenses/pyengine.json). Python packages remain
+governed by their upstream package metadata and licenses. If OpenSquilla vendors or
+adapts Python package code, model files, rule files, binary assets, or generated
+runtime artifacts into the repository, the component must be recorded here or in a
+package-local provenance file.
 
 ## OpenClaw-derived bundled skill descriptors
 

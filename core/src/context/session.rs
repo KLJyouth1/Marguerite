@@ -18,10 +18,12 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use crate::events::{Envelope, EventBus, EventType};
 use crate::context::cache::SummaryCache;
+use crate::context::compaction_policy::{CompactionPolicy, ResolvedCompaction, RetainBudget};
+use crate::context::prefix_guard::PrefixPin;
+use crate::events::{Envelope, EventBus, EventType};
 use crate::model::llm::{LLMClient, LLMConfig, LLMProvider};
-use crate::persistence::config::Config;
+use crate::persistence::config::{CompactionConfig, Config, HandoffConfig};
 use crate::types::Message;
 
 /// 压缩预算默认值（token）：128K 窗口、80% 告警、85% 触发压缩
@@ -38,6 +40,9 @@ pub const KEEP_RECENT_TURNS: usize = 8;
 /// （单条几十万 token）也永远不压缩，直到撞上 provider 上下文窗口。改为结合**真实 token
 /// 压力**判断：低占比才是真正的「短/轻」；高占比即使条目很少也必须压缩。
 pub const COMPACT_SKIP_RATIO: f64 = 0.5;
+/// 硬压缩上界：已有有效交接包、但用户继续在**同一会话**硬撑时，到这个窗口比例
+/// 必须压缩（交接包不能替当前会话挡住 provider 窗口）。
+pub const HARD_COMPACT_RATIO: f64 = 0.92;
 /// 折叠保留头部字符数
 const SNIP_HEAD: usize = 400;
 /// 折叠保留尾部字符数
@@ -105,6 +110,19 @@ pub struct SessionContext {
     /// 之外的独立基线项，而不是累加进这里。
     #[serde(default)]
     pub overhead_tokens: u64,
+    /// 最近一次 provider 调用返回的**真实 token 总量**（prompt + completion）。
+    ///
+    /// 为什么需要它：`used_tokens()` 是启发式估算（CJK 1.6 token/字），且**不含**
+    /// 每轮恒定的系统提示 / 工具 schema / 记忆召回 / 消息框架。真机实测同一会话
+    /// 台账估算 1.5K，而 provider 返回的 `prompt_tokens` 已到 23K —— 上下文表显示
+    /// 「65 / 65.5k (0%)」这种几乎为空的状态，用户完全看不到真实的窗口压力。
+    /// provider 返回 usage 时把 `total_tokens` 记在这里，作为压力读数的**下界**。
+    /// 0 = 尚未观测到；压缩后归零（压缩确实让上下文变小，旧的最大值必须作废）。
+    #[serde(default)]
+    pub provider_tokens: u64,
+    /// 上述真实用量的观测时间（毫秒），供 UI/日志核对新鲜度。
+    #[serde(default)]
+    pub provider_tokens_at_ms: Option<u64>,
     /// 当前生效模型的**原始**上下文窗口（token）。0 = 从未设置。
     ///
     /// 为什么要单独存：`budget` 是 `window*3/4` 再 `clamp(32K, 1.5M)`
@@ -138,6 +156,8 @@ impl SessionContext {
             project_paths: Vec::new(),
             partial_text: None,
             overhead_tokens: 0,
+            provider_tokens: 0,
+            provider_tokens_at_ms: None,
             context_window: 0,
             compact_state: None,
         }
@@ -238,11 +258,9 @@ fn prune_ledger_dir(
     dir: &std::path::Path,
     budget: u64,
 ) -> std::io::Result<Vec<std::path::PathBuf>> {
-    crate::observability::rotation::prune_dir_matching_to_budget(
-        dir,
-        budget,
-        &|name| name.ends_with(".json") && !name.contains(".corrupt-"),
-    )
+    crate::observability::rotation::prune_dir_matching_to_budget(dir, budget, &|name| {
+        name.ends_with(".json") && !name.contains(".corrupt-")
+    })
 }
 
 /// 每会话保留的幂等键上限（超出按 FIFO 淘汰，内存有界）。
@@ -454,7 +472,10 @@ impl ContextLedger {
                 removed = true;
             }
         }
-        for dir in [self.snapshots_dir(session), self.legacy_snapshots_dir(session)] {
+        for dir in [
+            self.snapshots_dir(session),
+            self.legacy_snapshots_dir(session),
+        ] {
             if std::fs::remove_dir_all(&dir).is_ok() {
                 removed = true;
             }
@@ -476,10 +497,13 @@ impl ContextLedger {
             || ctx.summary.is_some()
             || ctx.partial_text.is_some()
             || ctx.overhead_tokens > 0;
-        let snapshots_removed = [self.snapshots_dir(session), self.legacy_snapshots_dir(session)]
-            .iter()
-            .filter(|dir| std::fs::remove_dir_all(dir).is_ok())
-            .count();
+        let snapshots_removed = [
+            self.snapshots_dir(session),
+            self.legacy_snapshots_dir(session),
+        ]
+        .iter()
+        .filter(|dir| std::fs::remove_dir_all(dir).is_ok())
+        .count();
         ctx.entries.clear();
         ctx.overhead_tokens = 0;
         ctx.partial_text = None;
@@ -525,7 +549,8 @@ impl ContextLedger {
         // 字节数也记一份：W1 的收益要用「写了多少字节」验收，只数次数会漏掉
         // 「文件越写越大」这半个平方项。
         #[cfg(test)]
-        self.persist_bytes.set(self.persist_bytes.get() + raw.len() as u64);
+        self.persist_bytes
+            .set(self.persist_bytes.get() + raw.len() as u64);
         if let Err(err) = crate::persistence::write_json_atomic(&path, &raw) {
             // 曾经这里连 `NotFound`（父目录缺失）都被吞掉，台账静默永远为空；
             // 任何落盘失败都必须留痕，否则「聊完重开历史没了」在日志里零证据。
@@ -630,6 +655,27 @@ impl ContextLedger {
         ratio
     }
 
+    /// 记一次 provider 返回的真实用量（prompt + completion），作为上下文压力下界。
+    ///
+    /// 只接受**更大**的观测值（同一轮上下文只会增长）；压缩后字段被归零，
+    /// 下一次调用即可写入新的（更小的）真实值。返回更新后的预算口径占比。
+    fn record_provider_usage(&mut self, session: &str, tokens: u64) -> f64 {
+        if tokens == 0 {
+            return self.ratio_only(session);
+        }
+        let mut ctx = self.load(session);
+        if tokens < ctx.provider_tokens {
+            // 更小的观测值不一定更真实（可能是子代理调用）；保留更大的下界。
+            return ctx.ratio();
+        }
+        ctx.provider_tokens = tokens;
+        ctx.provider_tokens_at_ms = Some(now_ms());
+        let ratio = ctx.ratio();
+        self.persist(&ctx);
+        self.sessions.insert(session.to_string(), ctx);
+        ratio
+    }
+
     /// 只读当前占比：不为了一个 `f64` 而 clone 整份 entries。
     fn ratio_only(&mut self, session: &str) -> f64 {
         if !self.sessions.contains_key(session) {
@@ -698,23 +744,20 @@ impl ContextLedger {
     /// 让「清理最旧」与「回滚最新」都作用在**随机**一份上（`/compact undo` 可能
     /// 恢复到更早或更晚的状态）。按 mtime 排序才是真正的时间序。
     fn snapshot_files_by_mtime(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
-        let mut files: Vec<(std::time::SystemTime, std::path::PathBuf)> =
-            std::fs::read_dir(dir)
-                .map(|rd| {
-                    rd.flatten()
-                        .filter(|e| {
-                            e.path().extension().map(|x| x == "json").unwrap_or(false)
-                        })
-                        .map(|e| {
-                            let t = e
-                                .metadata()
-                                .and_then(|m| m.modified())
-                                .unwrap_or(std::time::SystemTime::UNIX_EPOCH);
-                            (t, e.path())
-                        })
-                        .collect()
-                })
-                .unwrap_or_default();
+        let mut files: Vec<(std::time::SystemTime, std::path::PathBuf)> = std::fs::read_dir(dir)
+            .map(|rd| {
+                rd.flatten()
+                    .filter(|e| e.path().extension().map(|x| x == "json").unwrap_or(false))
+                    .map(|e| {
+                        let t = e
+                            .metadata()
+                            .and_then(|m| m.modified())
+                            .unwrap_or(std::time::SystemTime::UNIX_EPOCH);
+                        (t, e.path())
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
         files.sort_by_key(|a| a.0);
         files.into_iter().map(|(_, p)| p).collect()
     }
@@ -821,6 +864,10 @@ impl ContextLedger {
         let tokens_after = ctx.used_tokens();
         ctx.compaction_count += 1;
         ctx.last_compact_ms = Some(now_ms());
+        // 压缩后真实上下文变小：旧的 provider 最大用量必须作废，否则压力表会
+        // 永远停在高位（用户看到「压缩完成但仍是 99%」）。
+        ctx.provider_tokens = 0;
+        ctx.provider_tokens_at_ms = None;
         ctx.summary = Some(summary.clone());
         ctx.last_mode = Some(mode.to_string());
         ctx.compression_ratio = if tokens_before == 0 {
@@ -890,6 +937,36 @@ pub fn estimate_tokens_precise(text: &str) -> u64 {
             tokens += 0.3;
         } else {
             tokens += 0.25;
+        }
+    }
+    tokens.ceil().max(1.0) as u64
+}
+
+/// 用真实 provider 计量校准后的 CJK 系数（2026-11-03 `deepseek-flash` 实测）。
+///
+/// 实测样本：
+/// - M2 四段静态前缀：214 字符 → provider `prompt_tokens` 增量 **122**（旧估算 283，2.32×）；
+/// - 长静态前缀：1151 字符 → **644**（旧估算 1532，2.38×）。
+///
+/// 因此该模型下 CJK 约 **0.57–0.60 token/字**，拉丁/数字约 0.30，空白约 0.20。
+///
+/// **只用于报告里的「校准估算」**；预算逻辑继续用 [`estimate_tokens`] 的保守值
+/// （CJK 1.6/字）——按真实 tokenizer 放宽预算会在 CJK 词表更差的模型上造成上下文溢出。
+pub const CALIBRATED_CJK_TOKENS_PER_CHAR: f64 = 0.60;
+
+/// 校准后的 token 估算（报告口径，不是预算口径）。
+pub fn estimate_tokens_calibrated(text: &str) -> u64 {
+    if text.is_empty() {
+        return 0;
+    }
+    let mut tokens: f64 = 0.0;
+    for ch in text.chars() {
+        if is_cjk_char(ch) {
+            tokens += CALIBRATED_CJK_TOKENS_PER_CHAR;
+        } else if ch.is_whitespace() {
+            tokens += 0.20;
+        } else {
+            tokens += 0.30;
         }
     }
     tokens.ceil().max(1.0) as u64
@@ -1140,7 +1217,11 @@ fn select_summary(
     llm_summary: Option<String>,
 ) -> (String, &'static str) {
     let llm = llm_summary.filter(|s| !s.trim().is_empty());
-    let mode: &'static str = if llm.is_some() { "llm" } else { "deterministic" };
+    let mode: &'static str = if llm.is_some() {
+        "llm"
+    } else {
+        "deterministic"
+    };
     let key = summary_key(mode, raw);
     if let Some(hit) = cache.get(key) {
         return (hit, mode);
@@ -1271,6 +1352,16 @@ pub fn read_session_context(session: &str) -> Option<SessionContext> {
     None
 }
 
+/// 指定会话生效的模型上下文窗口（0 = 未设置 / 无台账，调用方自行回落）。
+///
+/// 供回合预算使用：会话级 `contextWindow` 覆盖（控制台可设）比档案默认窗口更具体，
+/// 预算跟随它才不会把 1M 窗口的会话按 64K 提前掐断。
+pub fn context_window_of(session: &str) -> u64 {
+    read_session_context(session)
+        .map(|ctx| ctx.context_window)
+        .unwrap_or(0)
+}
+
 /// 台账目录（供需要枚举文件的旁路使用；与 [`ledger`] 同源）。
 pub(crate) fn context_dir() -> std::path::PathBuf {
     context_root().join("context")
@@ -1282,6 +1373,21 @@ pub fn record_turn(session: &str, role: &str, text: &str) -> f64 {
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .record(session, role, text)
+}
+
+/// 记一次 provider 返回的真实 token 总量（`usage::record` 调用；进程级台账）。
+///
+/// 这是上下文压力表的**真实用量下界**：`used_tokens()` 只统计可见对话 + 工具文本，
+/// 不含系统提示/工具 schema/消息框架，真机上会低估一个数量级（65 vs 23K）。
+/// 无会话归属（CLI 一次性调用）时为空操作。
+pub fn note_provider_tokens(session: &str, tokens: u64) {
+    if session.trim().is_empty() || tokens == 0 {
+        return;
+    }
+    let _ = ledger()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .record_provider_usage(session, tokens);
 }
 
 /// `context.record_overhead`：计入非对话文本（工具输出 / schema / 系统提示）的 token 开销。
@@ -1631,17 +1737,14 @@ pub fn context_sessions() -> Vec<ContextSessionSummary> {
         // 才是这个会话「在聊什么」。此前回退到 `last`（最后一条 assistant 输出），
         // 于是只有台账、尚未整轮落库的会话在侧栏显示成一段回复正文 —— 同题重开
         // 的多个会话标题几乎一样，看起来像重复行。
-        let title = ctx
-            .summary
-            .clone()
-            .unwrap_or_else(|| {
-                ctx.entries
-                    .iter()
-                    .find(|e| e.role == "user")
-                    .or_else(|| ctx.entries.first())
-                    .map(|e| e.text.clone())
-                    .unwrap_or_default()
-            });
+        let title = ctx.summary.clone().unwrap_or_else(|| {
+            ctx.entries
+                .iter()
+                .find(|e| e.role == "user")
+                .or_else(|| ctx.entries.first())
+                .map(|e| e.text.clone())
+                .unwrap_or_default()
+        });
         // 先按「多根优先、旧单值回退」取值，再把 `project_path` 移入结构体。
         let project_paths = ctx.projects();
         out.push(ContextSessionSummary {
@@ -1657,6 +1760,311 @@ pub fn context_sessions() -> Vec<ContextSessionSummary> {
     out
 }
 
+/// 一次「按窗口比例」解析后的压缩策略（状态视图与回合边界共用）。
+#[derive(Debug, Clone)]
+pub struct EffectiveCompaction {
+    pub enabled: bool,
+    /// 是否允许自动压缩（false = 只提示，不自动 `context_compact`）。
+    pub auto: bool,
+    /// `policy` = 窗口比例；`legacy` = 预算 × 0.85（窗口未知/策略解析失败时回落）。
+    pub mode: &'static str,
+    pub window_tokens: u64,
+    pub trigger_tokens: u64,
+    pub retain_tokens: u64,
+    pub warn_tokens: u64,
+    pub handoff_tokens: u64,
+    pub hard_tokens: u64,
+    pub pressure_tokens: u64,
+    pub reason: String,
+}
+
+impl EffectiveCompaction {
+    /// 压力档位（压缩触发仍是唯一硬判据）。
+    pub fn alert(&self) -> &'static str {
+        if !self.auto {
+            return if self.warn_tokens > 0 && self.pressure_tokens >= self.warn_tokens {
+                "warning"
+            } else {
+                "normal"
+            };
+        }
+        if self.trigger_tokens > 0 && self.pressure_tokens >= self.trigger_tokens {
+            "compact_required"
+        } else if self.warn_tokens > 0 && self.pressure_tokens >= self.warn_tokens {
+            "warning"
+        } else {
+            "normal"
+        }
+    }
+
+    /// 是否已到交接软阈值。
+    pub fn handoff_ready(&self) -> bool {
+        self.handoff_tokens != u64::MAX && self.pressure_tokens >= self.handoff_tokens
+    }
+
+    /// 是否已到硬压缩上界。
+    pub fn hard_ready(&self) -> bool {
+        self.hard_tokens != u64::MAX && self.pressure_tokens >= self.hard_tokens
+    }
+
+    pub fn to_json(&self) -> Value {
+        json!({
+            "enabled": self.enabled,
+            "auto": self.auto,
+            "mode": self.mode,
+            "window_tokens": self.window_tokens,
+            "trigger_tokens": self.trigger_tokens,
+            "retain_tokens": self.retain_tokens,
+            "warn_tokens": self.warn_tokens,
+            "handoff_tokens": self.handoff_tokens,
+            "hard_tokens": self.hard_tokens,
+            "pressure_tokens": self.pressure_tokens,
+            "reason": self.reason,
+        })
+    }
+}
+
+fn legacy_trigger(budget: u64) -> u64 {
+    (budget as f64 * COMPACT_RATIO) as u64
+}
+
+fn legacy_retain(budget: u64) -> u64 {
+    (budget as f64 * 0.16) as u64
+}
+
+/// 纯计算：给定会话上下文与策略配置，解析触发点/保留预算/交接软阈值。
+pub fn effective_compaction_with(
+    ctx: &SessionContext,
+    compaction: &CompactionConfig,
+    handoff: &HandoffConfig,
+) -> EffectiveCompaction {
+    let pressure = ctx.used_tokens().max(ctx.provider_tokens);
+    let window = ctx.context_window;
+    let (mode, trigger, retain, warn, reason) = if compaction.enabled && window > 0 {
+        let policy = CompactionPolicy {
+            threshold_ratio: compaction.threshold_ratio,
+            headroom_tokens: compaction.headroom_tokens,
+            retain: RetainBudget::Ratio(compaction.retain_ratio),
+            auto: compaction.auto,
+        };
+        match policy.resolve(window, compaction.output_reserve_tokens) {
+            Ok(ResolvedCompaction {
+                trigger_tokens,
+                retain_tokens,
+            }) => (
+                "policy",
+                trigger_tokens,
+                retain_tokens,
+                trigger_tokens.saturating_mul(9) / 10,
+                format!(
+                    "窗口 {window} × {:.2}，输出预留 {}，余量 {}",
+                    compaction.threshold_ratio,
+                    compaction.output_reserve_tokens,
+                    compaction.headroom_tokens
+                ),
+            ),
+            Err(e) => {
+                let t = legacy_trigger(ctx.budget);
+                (
+                    "legacy",
+                    t,
+                    legacy_retain(ctx.budget),
+                    (ctx.budget as f64 * WARN_RATIO) as u64,
+                    format!("窗口策略解析失败，回落 legacy：{e}"),
+                )
+            }
+        }
+    } else {
+        let t = legacy_trigger(ctx.budget);
+        (
+            "legacy",
+            t,
+            legacy_retain(ctx.budget),
+            (ctx.budget as f64 * WARN_RATIO) as u64,
+            "窗口未知或策略关闭，使用 legacy 预算比例".to_string(),
+        )
+    };
+    let ratio = if handoff.ratio.is_finite() {
+        handoff.ratio.clamp(0.0, 1.0)
+    } else {
+        0.60
+    };
+    let handoff_tokens = if handoff.enabled && window > 0 {
+        (window as f64 * ratio) as u64
+    } else {
+        u64::MAX
+    };
+    let hard_tokens = if window > 0 {
+        // 硬上界也按窗口比例，但必须给输出预留留出空间：小窗口（32K）如果硬撑到
+        // 0.92×W，只剩 2.6K，provider 会先 400。取「比例上界」与「窗口 − 输出预留 − 1K」
+        // 的较小值，两者都是窗口派生量，没有固定 token 硬数。
+        let by_ratio = (window as f64 * HARD_COMPACT_RATIO) as u64;
+        let by_budget = window
+            .saturating_sub(compaction.output_reserve_tokens)
+            .saturating_sub(1_024);
+        by_ratio.min(by_budget)
+    } else {
+        u64::MAX
+    };
+    EffectiveCompaction {
+        enabled: compaction.enabled,
+        auto: compaction.auto,
+        mode,
+        window_tokens: window,
+        trigger_tokens: trigger,
+        retain_tokens: retain,
+        warn_tokens: warn,
+        handoff_tokens,
+        hard_tokens,
+        pressure_tokens: pressure,
+        reason,
+    }
+}
+
+/// 生产入口：读取配置后解析；配置读不到时用默认（窗口策略 0.80）。
+///
+/// 单测下**不碰磁盘**：没有显式配置目录覆盖时直接用默认策略。否则 `Config::load()`
+/// 会在配置缺失时 `save()` 一份默认配置，把测试写进用户真实目录（同 R64 的教训）。
+pub fn effective_compaction_for(ctx: &SessionContext) -> EffectiveCompaction {
+    #[cfg(test)]
+    {
+        if crate::persistence::config::Config::current_config_dir_override().is_none() {
+            return effective_compaction_with(
+                ctx,
+                &CompactionConfig::default(),
+                &HandoffConfig::default(),
+            );
+        }
+    }
+    let cfg = Config::load().map(|c| c.context).unwrap_or_default();
+    effective_compaction_with(ctx, &cfg.compaction, &cfg.handoff)
+}
+
+/// 回合边界：**先交接、后压缩**。
+///
+/// 顺序：
+/// 1. 压力到 `window × handoff.ratio` → 产/刷新交接包（不压缩）；
+/// 2. 压力到 `compaction trigger` 且已有有效包、未到硬上界 → 跳过压缩（交接优先）；
+/// 3. 压力到硬上界（`window × 0.92`）或没有有效包 → 执行压缩。
+///
+/// `prefix` 是稳定前缀的不可变快照；压缩链路拿不到可写句柄，SHA 前后必须一致。
+pub fn turn_boundary(session: &str, bus: Option<&EventBus>, prefix: Option<&PrefixPin>) -> Value {
+    let before_sha = prefix.map(|p| p.sha().to_string());
+    let status = context_status(session);
+    let pressure = status["compaction"]["pressure_tokens"]
+        .as_u64()
+        .unwrap_or(0);
+    let handoff_tokens = status["compaction"]["handoff_tokens"]
+        .as_u64()
+        .unwrap_or(u64::MAX);
+    let hard_tokens = status["compaction"]["hard_tokens"]
+        .as_u64()
+        .unwrap_or(u64::MAX);
+    let handoff_enabled = status["handoff"]["enabled"].as_bool().unwrap_or(false);
+    let compact_required = status["alert"] == "compact_required";
+    let entries = status["entries"].as_u64().unwrap_or(0) as usize;
+    let snapshot_count = status["snapshot_count"].as_u64().unwrap_or(0) as u32;
+
+    let mut action = "none";
+    let mut reason = "未到交接/压缩阈值".to_string();
+    let mut pack_json = Value::Null;
+
+    if handoff_enabled && handoff_tokens != u64::MAX && pressure >= handoff_tokens {
+        let existing = crate::context::handoff::load_for_session(session);
+        // 刷新节流：每轮都重跑 git status（最长 5s）不可接受。新增 ≥4 条或距上次
+        // 产包 ≥5 分钟才刷新；状态突变靠这 4 条/5 分钟兜底，交接包不是实时快照。
+        let stale = match &existing {
+            Some(p) => {
+                entries.saturating_sub(p.source_stats.entries_scanned) >= 4
+                    || now_ms().saturating_sub(p.created_at_ms) >= 5 * 60 * 1000
+            }
+            None => true,
+        };
+        if stale {
+            match crate::context::handoff::build_and_store(
+                session,
+                session_project(session).as_deref(),
+                snapshot_count,
+                now_ms(),
+            ) {
+                Ok(pack) => {
+                    action = "handoff";
+                    reason = "已产交接包（软阈值，不压缩）".to_string();
+                    pack_json = serde_json::to_value(&pack).unwrap_or(Value::Null);
+                    publish_handoff(bus, session, "handoff_ready", &pack_json);
+                }
+                Err(e) => {
+                    reason = format!("交接包构建失败，等待压缩兜底：{e}");
+                }
+            }
+        } else {
+            action = "handoff";
+            reason = "交接包已是当前状态，未重复产包".to_string();
+            if let Some(existing) = existing {
+                pack_json = serde_json::to_value(&existing).unwrap_or(Value::Null);
+                publish_handoff(bus, session, "handoff_ready", &pack_json);
+            }
+        }
+    }
+
+    let has_valid_pack = crate::context::handoff::load_for_session(session).is_some();
+    if compact_required {
+        if has_valid_pack && pressure < hard_tokens {
+            action = "handoff";
+            reason = "已有有效交接包且未到硬上界：跳过压缩（交接优先）".to_string();
+            publish_handoff(bus, session, "handoff_required", &pack_json);
+        } else {
+            context_compact(session, bus);
+            action = "compact";
+            reason = if pressure >= hard_tokens {
+                "已到硬压缩上界，必须压缩".to_string()
+            } else {
+                "没有有效交接包，回落压缩".to_string()
+            };
+        }
+    }
+
+    let after_sha = prefix.map(|p| p.sha().to_string());
+    json!({
+        "session": session,
+        "action": action,
+        "reason": reason,
+        "pack": pack_json,
+        "prefix_sha_before": before_sha,
+        "prefix_sha_after": after_sha,
+        "prefix_chars": prefix.map(|p| p.chars()).unwrap_or(0),
+        "prefix_unchanged": before_sha == after_sha && prefix.map(|p| p.verify()).unwrap_or(true),
+    })
+}
+
+fn publish_handoff(bus: Option<&EventBus>, session: &str, kind: &str, pack: &Value) {
+    let Some(b) = bus else {
+        return;
+    };
+    let count = |key: &str| {
+        pack.get(key)
+            .and_then(|v| v.as_array())
+            .map(|a| a.len())
+            .unwrap_or(0)
+    };
+    b.publish(Envelope::new(
+        EventType::Status,
+        // status-kind: handoff_ready,handoff_required
+        json!({
+            "kind": kind,
+            "session_key": session,
+            "key": session,
+            "goal": pack.get("goal").and_then(|v| v.as_str()).unwrap_or(""),
+            "next_step": pack.get("next_step").and_then(|v| v.as_str()).unwrap_or(""),
+            "completed": count("completed"),
+            "todo": count("todo"),
+            "decisions": count("decisions"),
+            "failed_attempts": count("failed_attempts"),
+        }),
+        session,
+    ));
+}
+
 /// `context.status`：会话上下文状态视图
 pub fn context_status(session: &str) -> Value {
     let ctx = ledger()
@@ -1664,17 +2072,32 @@ pub fn context_status(session: &str) -> Value {
         .unwrap_or_else(|e| e.into_inner())
         .status(session);
     let ratio = ctx.ratio();
+    let effective = effective_compaction_for(&ctx);
     json!({
         "session": ctx.session,
         "used_tokens": ctx.used_tokens(),
         "overhead_tokens": ctx.overhead_tokens,
+        // 真实用量下界（provider 返回的 total_tokens）。0 = 尚未观测到。
+        "provider_tokens": ctx.provider_tokens,
+        "provider_tokens_at_ms": ctx.provider_tokens_at_ms,
         "budget": ctx.budget,
         // 原始窗口（0 = 从未设置）。`ratio` 用的是**预算**口径，芯片用的是**窗口**口径
         // —— 两者必须各自可见，否则前端只能拿不可逆的预算反推窗口（那是假的）。
         "context_window": ctx.context_window,
         "ratio": ratio,
-        "alert": if ratio >= COMPACT_RATIO { "compact_required" }
-                 else if ratio >= WARN_RATIO { "warning" } else { "normal" },
+        "window_ratio": if ctx.context_window > 0 {
+            Some(effective.pressure_tokens as f64 / ctx.context_window as f64)
+        } else {
+            None
+        },
+        "alert": effective.alert(),
+        "compaction": effective.to_json(),
+        "handoff": {
+            "enabled": effective.handoff_tokens != u64::MAX,
+            "ready": effective.handoff_ready(),
+            "hard_ready": effective.hard_ready(),
+            "soft_tokens": effective.handoff_tokens,
+        },
         "compaction_count": ctx.compaction_count,
         "last_compact_ms": ctx.last_compact_ms,
         "last_mode": ctx.last_mode,
@@ -1723,7 +2146,8 @@ pub fn set_budget(session: &str, context_window: u64) -> u64 {
 }
 
 /// `context.compact`：确定性压缩（快速路径，chat 自动压缩使用）。
-pub fn context_compact(session: &str, bus: Option<&EventBus>) -> Value {    let compaction_id = format!("cmp-{}", uuid::Uuid::new_v4());
+pub fn context_compact(session: &str, bus: Option<&EventBus>) -> Value {
+    let compaction_id = format!("cmp-{}", uuid::Uuid::new_v4());
     if let Some(b) = bus {
         b.publish(Envelope::new(
             EventType::Compaction,
@@ -2045,7 +2469,10 @@ mod tests {
             "清位后必须作废限流记录"
         );
         l.set_partial(s, "next-turn-first-frame", t0);
-        assert_eq!(disk_partial(&l, s).as_deref(), Some("next-turn-first-frame"));
+        assert_eq!(
+            disk_partial(&l, s).as_deref(),
+            Some("next-turn-first-frame")
+        );
     }
 
     #[test]
@@ -2166,7 +2593,11 @@ mod tests {
         std::fs::write(l.path(s), sentinel).unwrap();
 
         let ratio = l.record_overhead(s, 0);
-        assert_eq!(disk_raw(&l, s), sentinel, "0 token 不改变任何字节，不该整档重写");
+        assert_eq!(
+            disk_raw(&l, s),
+            sentinel,
+            "0 token 不改变任何字节，不该整档重写"
+        );
         // 占比口径必须与正常路径**完全一致**：短路省的是写盘，不是算数。
         // （不是 0.0 —— 已缓存的会话用的是默认 128k 预算，哨兵那串字节只是盘上内容，
         // 不会反向改写内存里的 ctx；这里若去比 0.0 就是在断言一个不存在的行为。）
@@ -2321,7 +2752,10 @@ mod tests {
             .collect();
         assert_eq!(quarantined.len(), 1, "原文件必须被隔离保留，而不是就地丢弃");
         let kept = std::fs::read_to_string(&quarantined[0]).unwrap();
-        assert!(kept.starts_with("{\"session\":\"s-corrupt\""), "隔离件必须是原始字节");
+        assert!(
+            kept.starts_with("{\"session\":\"s-corrupt\""),
+            "隔离件必须是原始字节"
+        );
 
         // 新的一轮记录不得覆盖隔离件（否则「先保留」毫无意义）
         l.record("s-corrupt", "user", "after corruption");
@@ -2403,7 +2837,11 @@ mod tests {
         assert!(ctx.summary.is_none(), "压缩摘要属于被清空的那段对话");
         assert_eq!(ctx.compaction_count, 0);
         assert_eq!(ctx.snapshot_count, 0);
-        assert_eq!(ctx.projects(), vec!["D:/proj/a".to_string()], "工作区归属必须保留");
+        assert_eq!(
+            ctx.projects(),
+            vec!["D:/proj/a".to_string()],
+            "工作区归属必须保留"
+        );
         assert_eq!(ctx.budget, 9000, "预算属于会话壳，不属于这段对话");
         assert!(!l.snapshots_dir("s-reset").exists(), "压缩快照必须删掉");
         assert!(!l.rollback("s-reset"), "清空后不得还能回滚出旧对话");
@@ -2443,11 +2881,7 @@ mod tests {
         // 旧台账只有 project_path 字段 → 回退单值
         let mut legacy = SessionContext::new("s-legacy");
         legacy.project_path = Some("D:/proj/only".to_string());
-        std::fs::write(
-            l.path("s-legacy"),
-            serde_json::to_string(&legacy).unwrap(),
-        )
-        .unwrap();
+        std::fs::write(l.path("s-legacy"), serde_json::to_string(&legacy).unwrap()).unwrap();
         assert_eq!(
             l.projects("s-legacy"),
             vec!["D:/proj/only".to_string()],
@@ -2565,7 +2999,12 @@ mod tests {
         // 压缩后条目 = 摘要 1 + 保留最近 KEEP_RECENT_TURNS 条
         assert_eq!(ctx.entries.len(), 1 + KEEP_RECENT_TURNS);
         // 最近一轮原文必须原样保留；被压掉的早期条目不得再以原文出现。
-        let tail: Vec<&str> = ctx.entries.iter().skip(1).map(|e| e.text.as_str()).collect();
+        let tail: Vec<&str> = ctx
+            .entries
+            .iter()
+            .skip(1)
+            .map(|e| e.text.as_str())
+            .collect();
         assert!(
             tail.iter().any(|t| t.contains("第 19 步")),
             "最近条目必须原样保留：{tail:?}"
@@ -2665,6 +3104,8 @@ mod tests {
             project_paths: Vec::new(),
             partial_text: None,
             overhead_tokens: 0,
+            provider_tokens: 0,
+            provider_tokens_at_ms: None,
             context_window: 0,
             compact_state: None,
         };
@@ -3055,10 +3496,136 @@ mod tests {
             "snapshot_count": 0,
             "project_path": null
         }"#;
-        let ctx: SessionContext =
-            serde_json::from_str(legacy).expect("旧 JSON 必须仍可反序列化");
+        let ctx: SessionContext = serde_json::from_str(legacy).expect("旧 JSON 必须仍可反序列化");
         assert_eq!(ctx.overhead_tokens, 0, "缺失字段应回退为 0");
         assert_eq!(ctx.partial_text, None);
         assert_eq!(ctx.used_tokens(), 0);
+    }
+
+    fn ctx_with(window: u64, budget: u64, used: u64) -> SessionContext {
+        SessionContext {
+            session: "policy-test".to_string(),
+            entries: vec![ContextEntry {
+                role: "user".to_string(),
+                text: "x".repeat(used as usize),
+                tokens: used,
+                at_ms: 1,
+            }],
+            budget,
+            compaction_count: 0,
+            last_compact_ms: None,
+            summary: None,
+            last_mode: None,
+            compression_ratio: None,
+            snapshot_count: 0,
+            project_path: None,
+            project_paths: Vec::new(),
+            partial_text: None,
+            overhead_tokens: 0,
+            provider_tokens: 0,
+            provider_tokens_at_ms: None,
+            context_window: window,
+            compact_state: None,
+        }
+    }
+
+    #[test]
+    fn policy_uses_window_ratio_not_a_fixed_token_ceiling() {
+        // 1M 窗口、用掉 250K：固定 250K 硬数会误判「必须压缩」，窗口比例不应。
+        let ctx = ctx_with(1_000_000, 750_000, 250_000);
+        let eff = effective_compaction_with(
+            &ctx,
+            &CompactionConfig::default(),
+            &HandoffConfig::default(),
+        );
+        assert_eq!(eff.mode, "policy");
+        assert_eq!(eff.trigger_tokens, 800_000, "1M × 0.80");
+        assert_eq!(eff.alert(), "normal");
+        assert!(eff.handoff_tokens == 600_000, "软阈值 1M × 0.60");
+        assert!(eff.hard_tokens == 920_000, "硬上界 1M × 0.92");
+    }
+
+    #[test]
+    fn policy_triggers_at_window_ratio() {
+        let ctx = ctx_with(200_000, 150_000, 160_000);
+        let eff = effective_compaction_with(
+            &ctx,
+            &CompactionConfig::default(),
+            &HandoffConfig::default(),
+        );
+        assert_eq!(eff.trigger_tokens, 160_000);
+        assert_eq!(eff.alert(), "compact_required");
+        assert!(eff.handoff_ready());
+        assert!(!eff.hard_ready());
+    }
+
+    #[test]
+    fn small_window_is_protected_by_headroom() {
+        let ctx = ctx_with(32_000, 24_000, 20_000);
+        let eff = effective_compaction_with(
+            &ctx,
+            &CompactionConfig::default(),
+            &HandoffConfig::default(),
+        );
+        // min(32000×0.8=25600, 32000−8192−8192=15616) = 15616
+        assert_eq!(eff.trigger_tokens, 15_616);
+        assert_eq!(eff.alert(), "compact_required");
+    }
+
+    #[test]
+    fn unknown_window_falls_back_to_legacy_budget_ratio() {
+        let ctx = ctx_with(0, 100_000, 90_000);
+        let eff = effective_compaction_with(
+            &ctx,
+            &CompactionConfig::default(),
+            &HandoffConfig::default(),
+        );
+        assert_eq!(eff.mode, "legacy");
+        assert_eq!(eff.trigger_tokens, 85_000);
+        assert_eq!(eff.alert(), "compact_required");
+    }
+
+    #[test]
+    fn disabling_policy_returns_legacy_even_with_window() {
+        let ctx = ctx_with(200_000, 150_000, 120_000);
+        let compaction = CompactionConfig {
+            enabled: false,
+            ..CompactionConfig::default()
+        };
+        let eff = effective_compaction_with(&ctx, &compaction, &HandoffConfig::default());
+        assert_eq!(eff.mode, "legacy");
+        assert_eq!(eff.trigger_tokens, legacy_trigger(150_000));
+    }
+
+    #[test]
+    fn handoff_soft_threshold_and_hard_ceiling_are_window_ratios() {
+        let ctx = ctx_with(200_000, 150_000, 130_000);
+        let eff = effective_compaction_with(
+            &ctx,
+            &CompactionConfig::default(),
+            &HandoffConfig::default(),
+        );
+        assert!(eff.handoff_ready(), "130K ≥ 200K×0.60");
+        assert!(!eff.hard_ready(), "130K < 200K×0.92");
+        let hard = ctx_with(200_000, 150_000, 185_000);
+        let eff_hard = effective_compaction_with(
+            &hard,
+            &CompactionConfig::default(),
+            &HandoffConfig::default(),
+        );
+        assert!(eff_hard.hard_ready(), "185K ≥ 200K×0.92");
+    }
+
+    #[test]
+    fn hard_ceiling_reserves_output_space_on_small_window() {
+        // 32K 窗口：0.92×W=29440 会只剩 2.5K 给输出；硬上界必须再被
+        // 「W − 输出预留 − 1K」压到 22784，否则压缩还没触发就先撞 provider 400。
+        let ctx = ctx_with(32_000, 24_000, 0);
+        let eff = effective_compaction_with(
+            &ctx,
+            &CompactionConfig::default(),
+            &HandoffConfig::default(),
+        );
+        assert_eq!(eff.hard_tokens, 22_784);
     }
 }

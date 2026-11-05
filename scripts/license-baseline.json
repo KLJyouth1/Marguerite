@@ -1,0 +1,17 @@
+{
+  "_note": "当前已存在的第三方目录基线。缺 LICENSE 是历史债务，只报 WARN；新增目录必须带许可证文件并在 THIRD_PARTY_NOTICES.md 登记来源，否则硬拦。基线只能减少，不能增加。",
+  "external_dirs": [
+    "third_party/blender",
+    "third_party/computer_use",
+    "third_party/deepseek-auto-evolving-harness",
+    "third_party/external",
+    "third_party/harness",
+    "third_party/local",
+    "third_party/plugin-examples",
+    "third_party/skills"
+  ],
+  "ignored_dir_patterns": [
+    "_garbage*",
+    "_logs"
+  ]
+}

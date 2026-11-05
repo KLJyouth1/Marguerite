@@ -11,13 +11,16 @@ pub mod capability_bench;
 pub mod capability_cards;
 pub mod capability_guard;
 pub mod cost;
+pub mod energy_budget;
 pub mod expertise;
+pub mod introspection;
 pub mod multi_strategy;
 pub mod obs;
 pub mod prefix_scope;
 pub mod profile;
 pub mod role_context;
 pub mod runtime;
+pub mod sparse_activation;
 pub mod store;
 pub mod stream_loop;
 pub mod subagent;
@@ -30,6 +33,7 @@ pub mod tool_cycle;
 pub mod tool_schema;
 pub mod trellis;
 pub mod turn_budget;
+pub mod turn_checkpoint;
 pub mod worktree;
 
 pub use bloom_cache::{
@@ -38,8 +42,8 @@ pub use bloom_cache::{
 };
 pub use cost::{cost_usd, Price, Pricing, TurnCost};
 pub use multi_strategy::{
-    run_multi_strategy, strategy, tool_strategy, MultiResult, MultiStrategyStats, Strategy,
-    ToolLoopBackend,
+    run_multi_strategy, strategy, tool_strategy, tool_strategy_with_session, MultiResult,
+    MultiStrategyStats, Strategy, ToolLoopBackend,
 };
 pub use obs::CompressionReport;
 pub use prefix_scope::{stable_prefix_key, SharedPrefixCache};

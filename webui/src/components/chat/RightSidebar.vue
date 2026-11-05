@@ -1,15 +1,33 @@
 <template>
   <!-- 右侧侧边栏：tasks 轴 + 历史产物 + 文件更改 -->
+  <!-- 可用宽度不足时（ChatView 判定 overlay），面板升级为**带遮罩的模态抽屉**：
+       背景压暗、点遮罩 / Esc 关闭、焦点被困在面板内；关闭后聊天列立即恢复全宽。
+       1180+ enough width 时仍是并排分栏（无遮罩，z 留在 workbench 层）。
+       层级只用 A3 的 --layer-drawer-scrim / --layer-drawer，不写数字。 -->
+  <Transition name="rs-scrim">
+    <div
+      v-if="open && modal"
+      class="rs-scrim"
+      aria-hidden="true"
+      data-testid="rs-scrim"
+      @click="emit('close')"
+    />
+  </Transition>
   <Transition name="rs-slide">
     <aside
       v-if="open"
+      ref="panelRef"
       class="rs-panel"
-      :class="{ 'is-resizing': resizing }"
+      :class="{ 'is-resizing': resizing, 'rs-panel--modal': modal }"
       :style="{ '--rs-panel-w': panelWidth + 'px' }"
+      :role="modal ? 'dialog' : 'complementary'"
+      :aria-modal="modal ? 'true' : undefined"
+      :aria-label="t('workbench.title')"
     >
       <!-- 分割线：会话列 ↔ 面板。拖拽改宽、键盘 ←/→ 微调、宽度持久化。
            focusable 的 separator 在 ARIA 里就是「窗口分隔条」，按 slider 语义暴露取值。 -->
       <div
+        v-if="!modal"
         class="rs-resizer"
         role="separator"
         aria-orientation="vertical"
@@ -40,7 +58,7 @@
             <span>{{ tab.label }}</span>
             <span v-if="tab.count > 0" class="rs-tab__badge">{{ tab.count }}</span>
             <button
-              v-if="activeTab === tab.id && openTabs.length > 1"
+              v-if="isSecondaryTab(tab.id) && activeTab === tab.id"
               type="button"
               class="rs-tab__close"
               :title="t('chat.rightSidebar.closeTab', { tab: tab.label })"
@@ -52,6 +70,22 @@
           </div>
         </div>
         <div class="rs-tabs__tools">
+          <!-- 检查器 → 宽工作台升级入口：同一右槽，单面板，关闭工作台后回落本检查器。 -->
+          <button
+            type="button"
+            class="rs-icon-btn"
+            :disabled="!workbenchAvailable"
+            :title="workbenchAvailable
+              ? t('chat.rightSidebar.openWorkbench')
+              : t('chat.rightSidebar.workbenchEmpty')"
+            :aria-label="workbenchAvailable
+              ? t('chat.rightSidebar.openWorkbench')
+              : t('chat.rightSidebar.workbenchEmpty')"
+            data-testid="rs-workbench-toggle"
+            @click="emit('openWorkbench')"
+          >
+            <Icon name="panel-right-open" :size="14" />
+          </button>
           <!-- 侧聊天：默认关闭；点这个按钮等于「打开 / 聚焦」侧聊天轴。
                真正的会话键由 SideChatPanel 在挂载时按主会话键创建并持久化。 -->
           <button
@@ -70,26 +104,28 @@
             <button
               ref="addTabBtnRef"
               type="button"
-              class="rs-icon-btn"
-              :title="t('chat.rightSidebar.addTab')"
-              :aria-label="t('chat.rightSidebar.addTab')"
+              class="rs-more-btn"
+              :title="t('chat.rightSidebar.more')"
+              :aria-label="t('chat.rightSidebar.more')"
               :aria-expanded="addMenuOpen ? 'true' : 'false'"
+              data-testid="rs-more-trigger"
               @click="addMenuOpen = !addMenuOpen"
             >
-              <Icon name="plus" :size="14" />
+              <Icon name="moreHorizontal" :size="14" />
+              <span class="rs-more-btn__label">{{ t('chat.rightSidebar.more') }}</span>
             </button>
             <div
               v-if="addMenuOpen"
               ref="addMenuRef"
               class="rs-tabs__add-menu"
               role="menu"
-              :aria-label="t('chat.rightSidebar.addTab')"
+              :aria-label="t('chat.rightSidebar.more')"
             >
-              <p v-if="closedTabs.length === 0" class="rs-tabs__add-empty">
+              <p v-if="closedSecondaryTabs.length === 0" class="rs-tabs__add-empty">
                 {{ t('chat.rightSidebar.addTabEmpty') }}
               </p>
               <button
-                v-for="tab in closedTabs"
+                v-for="tab in closedSecondaryTabs"
                 :key="tab.id"
                 type="button"
                 role="menuitem"
@@ -109,6 +145,7 @@
             <Icon :name="wide ? 'panel-right-open' : 'panel-right-close'" :size="14" />
           </button>
           <button
+            ref="closeButtonRef"
             type="button"
             class="rs-icon-btn"
             :title="t('layout.panel.collapse')"
@@ -120,25 +157,49 @@
       </div>
 
       <div class="rs-body">
-        <!-- 任务 = 本次运行的实时执行流：工具调用 / 思考 / 文件读写 / 总结 -->
-        <div v-if="activeTab === 'tasks'" class="rs-section">
+        <!-- 上下文 = 用量 / 压缩 / 本轮事实摘要（M1 起为主标签） -->
+        <div v-if="activeTab === 'context'" class="rs-section" data-testid="rs-context">
           <div class="rs-run-head">
             <span class="rs-run-live" :class="{ 'is-on': streaming }">
               <i aria-hidden="true" />
-              {{ streaming ? t('chat.rightSidebar.runLive') : t('chat.rightSidebar.tabs.tasks') }}
+              {{ t('chat.rightSidebar.tabs.context') }}
             </span>
+          </div>
+          <ChatContextMeter v-if="contextStatus" :status="contextStatus" />
+          <p v-else class="rs-context-empty" data-testid="rs-context-empty">
+            {{ t('chat.rightSidebar.contextEmpty') }}
+          </p>
+          <ul v-if="contextFacts.length > 0" class="rs-context-facts" data-testid="rs-context-facts">
+            <li v-for="fact in contextFacts" :key="fact.id">
+              <span>{{ fact.label }}</span>
+              <b>{{ fact.count }}</b>
+            </li>
+          </ul>
+        </div>
+
+        <!-- 任务 = 本次会话的真实编排节点（计划步骤 / 子智能体 / 待审批）。
+             数据源只有 plans.list + team.members + 对应事件流；没有节点时如实空态。 -->
+        <div v-if="activeTab === 'evidence'" class="rs-section">
+          <div class="rs-run-head">
+            <span class="rs-run-live" :class="{ 'is-on': streaming }">
+              <i aria-hidden="true" />
+              {{ t('chat.rightSidebar.tabs.tasks') }}
+            </span>
+            <span v-if="runStatusText" class="rs-run-state" data-testid="rs-run-state">{{ runStatusText }}</span>
             <span class="rs-run-count">{{ tasks.length }}</span>
           </div>
-          <div v-if="tasks.length === 0" class="rs-empty">
+          <p v-if="tasksError" class="rs-run-error" data-testid="rs-tasks-error">{{ tasksError }}</p>
+          <div v-if="tasks.length === 0" class="rs-empty" data-testid="rs-tasks-empty">
             <Icon name="listChecks" :size="28" :opacity="0.3" />
-            <p>{{ t('chat.rightSidebar.tasksEmpty') }}</p>
+            <p>{{ t('chat.rightSidebar.planTasksEmpty') }}</p>
           </div>
-          <ol v-else class="rs-timeline">
+          <ol v-else class="rs-timeline" data-testid="rs-task-axis">
             <li
               v-for="(task, i) in tasks"
               :key="task.id || i"
               class="rs-timeline__item"
               :class="`rs-timeline__item--${task.status}`"
+              :data-testid="`rs-task-${task.status}`"
             >
               <span class="rs-timeline__dot" />
               <div class="rs-timeline__content">
@@ -152,7 +213,8 @@
                 >
                   <Icon :name="runRowIcon(task)" :size="12" class="rs-run-row__icon" />
                   <span class="rs-run-row__text">{{ runRowTitle(task) }}</span>
-                  <span v-if="task.duration" class="rs-timeline__time">{{ task.duration }}</span>
+                  <span class="rs-task-status" :class="`is-${task.status}`">{{ taskStatusLabel(task.status) }}</span>
+                  <span v-if="tokenLabel(task)" class="rs-task-tokens">{{ tokenLabel(task) }}</span>
                   <Icon
                     v-if="runRowHasBody(task)"
                     name="chevronDown"
@@ -162,19 +224,17 @@
                   />
                 </button>
                 <div v-if="task.detail" class="rs-timeline__detail">{{ task.detail }}</div>
-                <div v-if="task.tools && task.tools.length > 0" class="rs-timeline__tools">
-                  <span v-for="tool in task.tools" :key="tool" class="rs-tool-chip">
-                    <Icon name="play" :size="10" />{{ tool }}
-                  </span>
+                <div v-if="task.currentStep" class="rs-timeline__detail">{{ task.currentStep }}</div>
+                <div v-if="dependsLabel(task)" class="rs-timeline__deps" data-testid="rs-task-deps">
+                  {{ dependsLabel(task) }}
+                </div>
+                <div v-if="task.approvalId" class="rs-timeline__approval" data-testid="rs-task-approval">
+                  <Icon name="shield" :size="11" />{{ task.approvalId }}
                 </div>
                 <div v-if="isRunRowOpen(task, i)" class="rs-run-body">
-                  <div v-if="task.input" class="rs-run-block">
-                    <span class="rs-run-block__label">{{ t('chat.rightSidebar.runInput') }}</span>
-                    <pre class="rs-run-pre">{{ task.input }}</pre>
-                  </div>
-                  <div v-if="task.output" class="rs-run-block">
-                    <span class="rs-run-block__label">{{ t('chat.rightSidebar.runOutput') }}</span>
-                    <pre class="rs-run-pre">{{ task.output }}</pre>
+                  <div v-if="task.result" class="rs-run-block">
+                    <span class="rs-run-block__label">{{ t('chat.rightSidebar.taskResult') }}</span>
+                    <pre class="rs-run-pre">{{ task.result }}</pre>
                   </div>
                 </div>
               </div>
@@ -347,14 +407,14 @@
         </div>
 
         <!-- 文件树：IDE 式项目资源管理器（可展开 / 双击打开 / 右键菜单） -->
-        <div v-if="activeTab === 'tree'" class="rs-section rs-section--explorer">
+        <div v-if="activeTab === 'files'" class="rs-section rs-section--explorer">
           <FileExplorerPanel :root-path="rootPath || ''" :scope-id="sessionKey" />
         </div>
 
         <!-- 侧聊天：独立会话键的第二对话。保持挂载（v-show）以免切走标签时
              丢掉正在流式输出的回复；关闭该标签才真正卸载并退订事件。 -->
         <div
-          v-if="openTabs.includes('sideChat')"
+          v-if="openSecondaryTabs.includes('sideChat')"
           v-show="activeTab === 'sideChat'"
           class="rs-section rs-section--sidechat"
         >
@@ -367,9 +427,10 @@
   <!-- 折叠按钮（侧边栏关闭时显示在右边缘）。
        尺寸从 28×56 放大到 40×96：旧尺寸在 1440 宽屏上只有指甲盖大，用户反馈「按钮太小」。 -->
   <button
-    v-if="!open"
+    v-if="!open && toggleVisible"
     type="button"
     class="rs-toggle"
+    data-testid="rs-toggle"
     :title="t('layout.panel.expand')"
     :aria-label="t('layout.panel.expand')"
     @click="emit('open')"
@@ -385,8 +446,11 @@ import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
 import type { IconName } from '@/utils/icons'
 import { useDocumentEvent } from '@/composables/useDocumentEvent'
+import { useDialogA11y } from '@/composables/useDialogA11y'
 import type { ArtifactPayload } from '@/types/rpc'
+import type { ContextStatus } from '@/composables/chat/useChatUsageWidget'
 import type { SubagentPanelEntry, SubagentTone } from '@/utils/chat/subagent'
+import type { TaskAxisNode, TaskAxisStatus } from '@/utils/chat/taskAxis'
 import { absoluteTime, isoTime } from '@/utils/messageTime'
 import { classifyArtifact, type ArtifactKindDescriptor } from '@/utils/artifactKind'
 import { useToasts } from '@/composables/useToasts'
@@ -395,24 +459,13 @@ import {
   RIGHT_PANEL_MIN_WIDTH,
   usePanelResize,
 } from '@/composables/usePanelResize'
+import { useShellLayoutStore } from '@/stores/shellLayout'
+import ChatContextMeter from './ChatContextMeter.vue'
 import FileExplorerPanel from './FileExplorerPanel.vue'
 import SideChatPanel from './SideChatPanel.vue'
 
-export interface RsTask {
-  title: string
-  detail?: string
-  status: 'running' | 'done' | 'error' | 'pending'
-  tools?: string[]
-  duration?: string
-  /** 行类型：决定左侧图标与默认是否展开 */
-  kind?: 'tool' | 'thinking' | 'summary' | 'step'
-  /** 入参（命令行 / 文件路径 / JSON 摘要） */
-  input?: string
-  /** 出参（命令输出 / 文件内容摘录 / 工具结果） */
-  output?: string
-  /** 稳定 key（工具调用用 toolId，思考/总结用固定前缀） */
-  id?: string
-}
+/** 任务轴节点：计划步骤 / 子智能体 / 待审批（数据契约见 `utils/chat/taskAxis`） */
+export type RsTask = TaskAxisNode
 
 export type RsArtifact = ArtifactPayload & { openable?: boolean }
 
@@ -427,9 +480,15 @@ export interface RsChange {
 /** 子智能体轴的一行：来自会话内 subagent_completion 消息，不新增 RPC。 */
 export type RsSubagent = SubagentPanelEntry
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   open: boolean
+  /** 可用宽度不足时由 ChatView 置 true：面板升级为带遮罩的模态抽屉。 */
+  modal?: boolean
   tasks: RsTask[]
+  /** 任务轴读取失败的如实说明（空 = 最近一次读取成功；与空态分开呈现） */
+  tasksError?: string
+  /** 计划运行状态（`queued/running/paused/...`；空串 = 本会话没有计划运行） */
+  runStatus?: string
   subagents?: RsSubagent[]
   artifacts: RsArtifact[]
   changes: RsChange[]
@@ -450,13 +509,22 @@ const props = defineProps<{
   rootPath?: string
   /** 当前会话键（项目树打开文件时归属到该会话作用域） */
   sessionKey?: string
+  /** 上下文用量（M1 检查器「上下文」主标签；缺失时如实显示空态）。 */
+  contextStatus?: ContextStatus | null
+  /** 检查器头部「工作台」入口是否可点（有可打开的产物/工作台项）。 */
+  workbenchAvailable?: boolean
+  /** 工作台占用右槽时隐藏折叠入口，避免从同一右槽再开一个检查器。 */
+  toggleVisible?: boolean
   /** 外部请求切换标签（输入框「+」→ 我的产物 / 工作区文件 / 侧聊天）。 */
-  focusTab?: 'tasks' | 'subagents' | 'artifacts' | 'changes' | 'tree' | 'sideChat'
+  focusTab?: RsTabId
   /** 每次请求递增：同一个标签连续点两次也要生效。 */
   focusSeq?: number
   /** 从消息流点击子智能体卡时传入 child session key；空串表示不过滤。 */
   focusSubagentKey?: string
-}>()
+}>(), {
+  // 布尔 prop 缺省会被 Vue 转成 false；这里显式默认 true，保留关闭态折叠入口。
+  toggleVisible: true,
+})
 
 const emit = defineEmits<{
   close: []
@@ -465,9 +533,45 @@ const emit = defineEmits<{
   openArtifactSystem: [a: RsArtifact]
   retryArtifacts: []
   compose: []
+  openWorkbench: []
 }>()
 
 const { t } = useI18n()
+
+// 模态抽屉：焦点困在面板内、Esc 关闭、关闭后焦点回到打开它的元素。
+// 仅在 overlay 模式启用；并排分栏时不注册全局键盘所有权，避免抢走 Esc。
+const panelRef = ref<HTMLElement | null>(null)
+const closeButtonRef = ref<HTMLButtonElement | null>(null)
+const modalOpen = computed(() => props.open && props.modal === true)
+useDialogA11y(panelRef, modalOpen, () => emit('close'), {
+  initialFocus: closeButtonRef,
+})
+
+// 关闭后必须回到一个**仍然存在**的宿主：打开时 `.rs-toggle` 被 v-if 卸载，
+// `useDialogA11y` 回焦时它已不在文档里，焦点会落回 body。这里按当下可见性
+// 依次找顶栏溢出触发器（≤820 的工作台入口宿主）→ 右边缘浮条（>820）→
+// composer 的工作台入口，保证 focus 不落在 body。
+const FOCUS_RETURN_SELECTORS = [
+  '[data-testid="topbar-overflow-trigger"]',
+  '[data-testid="rs-toggle"]',
+  '[data-testid="composer-mobile-workbench"]',
+  '[data-testid="composer-workbench-entry"]',
+] as const
+
+function focusReturnHost(): void {
+  for (const selector of FOCUS_RETURN_SELECTORS) {
+    const target = [...document.querySelectorAll<HTMLElement>(selector)]
+      .find(element => element.getClientRects().length > 0)
+    if (!target) continue
+    target.focus({ preventScroll: true })
+    return
+  }
+}
+
+watch(modalOpen, (open, wasOpen) => {
+  if (open || !wasOpen) return
+  void nextTick(focusReturnHost)
+})
 
 // ── 运行流：可展开行 ──
 // 默认只展开「正在跑」和「出错」的行：整段输出全铺开会把侧栏变成一堵墙，
@@ -480,7 +584,7 @@ function runRowKey(task: RsTask, index: number): string {
   return task.id || `${task.kind || 'step'}:${task.title || index}`
 }
 function runRowHasBody(task: RsTask): boolean {
-  return Boolean(task.input || task.output)
+  return Boolean(task.result)
 }
 function isRunRowOpen(task: RsTask, index: number): boolean {
   if (!runRowHasBody(task)) return false
@@ -502,63 +606,146 @@ function toggleRunRow(task: RsTask, index: number) {
   openRunRows.value = next
 }
 function runRowIcon(task: RsTask): IconName {
-  switch (task.kind) {
-    case 'thinking': return 'zap'
-    case 'summary': return 'sparkles'
-    case 'tool': return 'terminal'
-    default: return 'play'
-  }
+  if (task.kind === 'subagent') return 'boxes'
+  if (task.kind === 'approval') return 'shield'
+  return 'listChecks'
 }
-/** 思考/总结两类的标题由展示层本地化（数据层只带 kind，不写死任何语言） */
+/** 节点标题就是后端真实标题（不再由展示层补「思考 / 执行总结」这类本地化假标题） */
 function runRowTitle(task: RsTask): string {
-  if (task.kind === 'thinking') return t('chat.rightSidebar.runThinking')
-  if (task.kind === 'summary') return t('chat.rightSidebar.runSummary')
   return task.title
 }
 
-const ALL_TAB_IDS = ['tasks', 'subagents', 'artifacts', 'changes', 'tree', 'sideChat'] as const
-type RsTabId = (typeof ALL_TAB_IDS)[number]
-/**
- * 侧聊天刻意**不在**默认打开的集合里：它要消耗一个独立会话，
- * 不该在每次打开右栏时就悄悄创建一个。缺失时由工具按钮 / 加号菜单打开。
- */
-const DEFAULT_TAB_IDS: RsTabId[] = ['tasks', 'subagents', 'artifacts', 'changes', 'tree']
-const TABS_STORAGE_KEY = 'marguerite-right-sidebar-tabs'
-
-function isRsTabId(value: unknown): value is RsTabId {
-  return typeof value === 'string' && (ALL_TAB_IDS as readonly string[]).includes(value)
+const TASK_STATUS_KEYS: Record<TaskAxisStatus, string> = {
+  pending: 'chat.rightSidebar.taskStatus.pending',
+  running: 'chat.rightSidebar.taskStatus.running',
+  done: 'chat.rightSidebar.taskStatus.done',
+  error: 'chat.rightSidebar.taskStatus.error',
+  blocked: 'chat.rightSidebar.taskStatus.blocked',
+  skipped: 'chat.rightSidebar.taskStatus.skipped',
+  waiting: 'chat.rightSidebar.taskStatus.waiting',
+}
+function taskStatusLabel(status: TaskAxisStatus): string {
+  return String(t(TASK_STATUS_KEYS[status]))
 }
 
-/** 恢复打开的轴与活动轴；缺省（首次使用 / 数据损坏）回到除侧聊天外的全部打开。 */
-function loadSidebarTabs(): { open: RsTabId[]; active: RsTabId } {
-  const fallback = { open: [...DEFAULT_TAB_IDS], active: 'tasks' as RsTabId }
+/** 真实 token 用量；null = 后端未上报（不显示，也不补 0） */
+function tokenLabel(task: RsTask): string {
+  if (task.kind !== 'subagent' || typeof task.tokensUsed !== 'number') return ''
+  return String(t('chat.rightSidebar.taskTokenUsage', { n: formatTokenCount(task.tokensUsed) }))
+}
+
+function formatTokenCount(value: number): string {
+  if (!Number.isFinite(value) || value < 0) return ''
+  if (value < 1000) return String(value)
+  if (value < 1_000_000) {
+    const k = value / 1000
+    return `${k < 10 ? k.toFixed(1) : Math.round(k)}k`
+  }
+  return `${(value / 1_000_000).toFixed(1)}m`
+}
+
+/** 计划步骤之间的真实依赖边（`dependsOn` 只在计划快照里存在，别处不伪造） */
+const planTitleById = computed(() => {
+  const map = new Map<string, string>()
+  for (const task of props.tasks) {
+    if (task.kind !== 'plan-step') continue
+    const stepId = task.id.split(':').pop() || ''
+    if (stepId) map.set(stepId, task.title)
+  }
+  return map
+})
+function dependsLabel(task: RsTask): string {
+  if (!task.dependsOn || task.dependsOn.length === 0) return ''
+  const titles = task.dependsOn.map(id => planTitleById.value.get(id) || id)
+  return String(t('chat.rightSidebar.taskDependsOn', { deps: titles.join(' · ') }))
+}
+
+const RUN_STATUS_KEYS = new Set([
+  'queued', 'running', 'paused', 'blocked', 'completed',
+  'cancelled', 'superseded', 'partial', 'failed',
+])
+const runStatusText = computed(() => {
+  const status = String(props.runStatus || '')
+  if (!status || !RUN_STATUS_KEYS.has(status)) return ''
+  return String(t(`chat.planRun.status.${status}`))
+})
+
+const PRIMARY_TAB_IDS = ['context', 'files', 'changes', 'evidence'] as const
+const SECONDARY_TAB_IDS = ['subagents', 'artifacts', 'sideChat'] as const
+export type RsPrimaryTab = (typeof PRIMARY_TAB_IDS)[number]
+export type RsSecondaryTab = (typeof SECONDARY_TAB_IDS)[number]
+export type RsTabId = RsPrimaryTab | RsSecondaryTab
+const TABS_STORAGE_KEY = 'marguerite-right-sidebar-tabs'
+const TABS_STORAGE_VERSION = 2
+
+function isPrimaryTab(value: unknown): value is RsPrimaryTab {
+  return typeof value === 'string' && (PRIMARY_TAB_IDS as readonly string[]).includes(value)
+}
+function isSecondaryTab(value: unknown): value is RsSecondaryTab {
+  return typeof value === 'string' && (SECONDARY_TAB_IDS as readonly string[]).includes(value)
+}
+
+// 主标签（四个）的活动轴写入 shell store（right.v1）：从工作台回落时能恢复
+// 上次的标签；次级标签（更多）的活动轴留在本组件，不影响主标签偏好。
+const shellStore = useShellLayoutStore()
+const activePrimaryTab = computed<RsPrimaryTab>(() => shellStore.rightTab)
+
+interface StoredSecondaryTabs {
+  openSecondary: RsSecondaryTab[]
+  activeSecondary: RsSecondaryTab | null
+}
+
+/** 读取次级标签；兼容旧的多标签容器（{ open, active }）。 */
+function loadStoredSecondaryTabs(): StoredSecondaryTabs {
+  const fallback: StoredSecondaryTabs = { openSecondary: [], activeSecondary: null }
   try {
     const raw = localStorage.getItem(TABS_STORAGE_KEY)
     if (!raw) return fallback
-    const parsed = JSON.parse(raw) as { open?: unknown; active?: unknown }
-    const open = Array.isArray(parsed.open)
-      ? parsed.open.filter(isRsTabId).filter((id, index, list) => list.indexOf(id) === index)
-      : []
-    if (open.length === 0) return fallback
-    const first = open[0] as RsTabId
-    const active = isRsTabId(parsed.active) && open.includes(parsed.active) ? parsed.active : first
-    return { open, active }
+    const parsed = JSON.parse(raw) as {
+      version?: unknown
+      openSecondary?: unknown
+      activeSecondary?: unknown
+      open?: unknown
+      active?: unknown
+    }
+    const source = parsed.version === TABS_STORAGE_VERSION && Array.isArray(parsed.openSecondary)
+      ? parsed.openSecondary
+      : Array.isArray(parsed.open)
+        ? parsed.open
+        : []
+    const openSecondary = source
+      .filter(isSecondaryTab)
+      .filter((id, index, list) => list.indexOf(id) === index)
+    const candidate = isSecondaryTab(parsed.activeSecondary)
+      ? parsed.activeSecondary
+      : isSecondaryTab(parsed.active)
+        ? parsed.active
+        : null
+    return {
+      openSecondary,
+      activeSecondary: candidate && openSecondary.includes(candidate) ? candidate : null,
+    }
   } catch {
     return fallback
   }
 }
 
-function saveSidebarTabs(state: { open: RsTabId[]; active: RsTabId }) {
+function saveSidebarTabs() {
   try {
-    localStorage.setItem(TABS_STORAGE_KEY, JSON.stringify(state))
+    localStorage.setItem(TABS_STORAGE_KEY, JSON.stringify({
+      version: TABS_STORAGE_VERSION,
+      openSecondary: openSecondaryTabs.value,
+      activeSecondary: activeSecondaryTab.value,
+    }))
   } catch {
     /* private mode */
   }
 }
 
-const storedTabs = loadSidebarTabs()
-const activeTab = ref<RsTabId>(storedTabs.active)
-const openTabs = ref<RsTabId[]>(storedTabs.open)
+const storedTabs = loadStoredSecondaryTabs()
+const openSecondaryTabs = ref<RsSecondaryTab[]>(storedTabs.openSecondary)
+const activeSecondaryTab = ref<RsSecondaryTab | null>(storedTabs.activeSecondary)
+const activeTab = computed<RsTabId>(() => activeSecondaryTab.value ?? activePrimaryTab.value)
 const addMenuOpen = ref(false)
 const addMenuRef = ref<HTMLElement | null>(null)
 const addTabBtnRef = ref<HTMLButtonElement | null>(null)
@@ -566,14 +753,14 @@ const tabScrollRef = ref<HTMLElement | null>(null)
 const subagentFilter = ref('')
 
 // 外部「+」菜单请求的标签切换：按 focusSeq 触发，避免同标签重复点击失效。
+// seq=0 是 ChatView 的初始占位，不是真实请求；不能拿它覆盖已持久化的主标签。
 watch(
   () => [props.focusTab, props.focusSeq] as const,
-  ([tab]) => {
-    if (!tab) return
-    ensureTabOpen(tab)
-    activeTab.value = tab
-    if (tab === 'subagents' && !props.focusSubagentKey) subagentFilter.value = ''
+  ([tab, seq]) => {
+    if (!tab || typeof seq !== 'number' || seq <= 0) return
+    selectTab(tab)
   },
+  { immediate: true },
 )
 // 子智能体卡点击：打开对应轴并按 child session 过滤；与 focusSeq 同步，
 // 这样连续点同一张卡也会重新聚焦（清掉用户手动清除过的过滤）。
@@ -581,15 +768,12 @@ watch(
   () => [props.focusSubagentKey, props.focusSeq] as const,
   ([key]) => {
     if (!key) return
-    ensureTabOpen('subagents')
-    activeTab.value = 'subagents'
+    selectTab('subagents')
     subagentFilter.value = key
   },
   { immediate: true },
 )
-watch([openTabs, activeTab], () => {
-  saveSidebarTabs({ open: openTabs.value, active: activeTab.value })
-})
+watch([openSecondaryTabs, activeSecondaryTab], saveSidebarTabs)
 watch(activeTab, () => {
   void nextTick(() => {
     const el = tabScrollRef.value?.querySelector<HTMLElement>('.rs-tab--active')
@@ -612,38 +796,42 @@ useDocumentEvent('keydown', event => {
 })
 
 function ensureTabOpen(tab: RsTabId) {
-  if (!openTabs.value.includes(tab)) openTabs.value = [...openTabs.value, tab]
+  if (isSecondaryTab(tab) && !openSecondaryTabs.value.includes(tab)) {
+    openSecondaryTabs.value = [...openSecondaryTabs.value, tab]
+  }
 }
 
+/** 次级标签可关闭；四个主标签常驻，不提供关闭按钮。 */
 function closeTab(tab: RsTabId) {
-  if (openTabs.value.length <= 1) return
-  const index = openTabs.value.indexOf(tab)
-  const next = openTabs.value.filter(id => id !== tab)
-  openTabs.value = next
-  if (activeTab.value === tab) {
-    activeTab.value = next[Math.max(0, index - 1)] ?? next[0] as RsTabId
-  }
+  if (!isSecondaryTab(tab)) return
+  openSecondaryTabs.value = openSecondaryTabs.value.filter(id => id !== tab)
+  if (activeSecondaryTab.value === tab) activeSecondaryTab.value = null
   if (tab === 'subagents') subagentFilter.value = ''
   addMenuOpen.value = false
 }
 
 function reopenTab(tab: RsTabId) {
-  ensureTabOpen(tab)
-  activeTab.value = tab
+  selectTab(tab)
   addMenuOpen.value = false
-  if (tab === 'subagents' && props.focusSubagentKey) subagentFilter.value = props.focusSubagentKey
+  if (tab === 'subagents' && props.focusSubagentKey) {
+    subagentFilter.value = props.focusSubagentKey
+  }
 }
 
 function selectTab(tab: RsTabId) {
-  ensureTabOpen(tab)
-  activeTab.value = tab
+  if (isSecondaryTab(tab)) {
+    ensureTabOpen(tab)
+    activeSecondaryTab.value = tab
+  } else if (isPrimaryTab(tab)) {
+    activeSecondaryTab.value = null
+    shellStore.setRightTab(tab)
+  }
   if (tab === 'subagents') subagentFilter.value = ''
 }
 
 /** 工具按钮 / 外部 focus：打开（或聚焦）侧聊天轴。 */
 function openSideChat() {
-  ensureTabOpen('sideChat')
-  activeTab.value = 'sideChat'
+  selectTab('sideChat')
 }
 
 const visibleSubagents = computed(() => (
@@ -691,18 +879,56 @@ function toggleWide() {
   setWidth(wide.value ? RIGHT_PANEL_DEFAULT_WIDTH : 420)
 }
 
-// Tab labels are localized: the artefacts tab used to be hard-coded Chinese and
-// its empty state called the same thing "文件", contradicting the tab wording.
+const runningTaskCount = computed(() =>
+  props.tasks.filter(task => task.status === 'running').length)
+
+// 四个主标签常驻；次级标签（更多）只在打开时追加，可关闭。
 const allTabs = computed(() => [
-  { id: 'tasks' as const, label: t('chat.rightSidebar.tabs.tasks'), icon: 'listChecks' as IconName, count: props.tasks.filter(task => task.status === 'running').length },
+  { id: 'context' as const, label: t('chat.rightSidebar.tabs.context'), icon: 'gauge' as IconName, count: 0 },
+  { id: 'files' as const, label: t('chat.rightSidebar.tabs.files'), icon: 'listTree' as IconName, count: 0 },
+  { id: 'changes' as const, label: t('chat.rightSidebar.tabs.changes'), icon: 'fork' as IconName, count: props.changes.length },
+  { id: 'evidence' as const, label: t('chat.rightSidebar.tabs.evidence'), icon: 'listChecks' as IconName, count: runningTaskCount.value },
   { id: 'subagents' as const, label: t('chat.rightSidebar.tabs.subagents'), icon: 'boxes' as IconName, count: (props.subagents ?? []).length },
   { id: 'artifacts' as const, label: t('chat.rightSidebar.tabs.artifacts'), icon: 'fileText' as IconName, count: props.artifacts.length },
-  { id: 'changes' as const, label: t('chat.rightSidebar.tabs.changes'), icon: 'fork' as IconName, count: props.changes.length },
-  { id: 'tree' as const, label: t('chat.rightSidebar.tabs.tree'), icon: 'listTree' as IconName, count: 0 },
   { id: 'sideChat' as const, label: t('chat.sideChat.title'), icon: 'chat' as IconName, count: 0 },
 ])
-const tabs = computed(() => allTabs.value.filter(tab => openTabs.value.includes(tab.id)))
-const closedTabs = computed(() => allTabs.value.filter(tab => !openTabs.value.includes(tab.id)))
+const primaryTabs = computed(() => allTabs.value.filter(tab => isPrimaryTab(tab.id)))
+const tabs = computed(() => [
+  ...primaryTabs.value,
+  ...allTabs.value.filter(
+    tab => isSecondaryTab(tab.id) && openSecondaryTabs.value.includes(tab.id),
+  ),
+])
+const closedSecondaryTabs = computed(() => allTabs.value.filter(
+  tab => isSecondaryTab(tab.id) && !openSecondaryTabs.value.includes(tab.id),
+))
+
+/** 上下文主标签的事实行：只显示真实存在的计数，零值不占位。 */
+const contextFacts = computed(() => {
+  const facts: Array<{ id: string; label: string; count: number }> = []
+  if (runningTaskCount.value > 0) {
+    facts.push({
+      id: 'evidence',
+      label: t('chat.rightSidebar.tabs.evidence'),
+      count: runningTaskCount.value,
+    })
+  }
+  if (props.artifacts.length > 0) {
+    facts.push({
+      id: 'artifacts',
+      label: t('chat.rightSidebar.tabs.artifacts'),
+      count: props.artifacts.length,
+    })
+  }
+  if (props.changes.length > 0) {
+    facts.push({
+      id: 'changes',
+      label: t('chat.rightSidebar.tabs.changes'),
+      count: props.changes.length,
+    })
+  }
+  return facts
+})
 
 // 文件树已抽到 `FileExplorerPanel`（IDE 式：懒加载展开、双击打开编辑器、
 // 右键菜单走真实 RPC）。这里不再保留「进入目录 + 返回键」的浏览器式实现。
@@ -828,17 +1054,18 @@ function copyArtifactPath(account: RsArtifact) {
 .rs-toggle {
   position: fixed;
   /* 工作台展开时右移工作台宽度，避免两者重叠（实测右侧栏会盖住工作台标题栏） */
-  right: var(--workbench-inset-right, 0);
+  right: max(0px, env(safe-area-inset-right, 0px));
   top: 50%;
   transform: translateY(-50%);
-  z-index: 90;
+  z-index: var(--layer-workbench);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 4px;
-  width: 40px;
-  height: 96px;
+  /* 竖排标签按正文 12px 显示；40px 会把「展开面板」压成 10px。 */
+  width: var(--shell-rail-width, 44px);
+  height: 104px;
   border: 1px solid var(--border);
   border-right: none;
   border-radius: var(--radius-md) 0 0 var(--radius-md);
@@ -849,29 +1076,54 @@ function copyArtifactPath(account: RsArtifact) {
 }
 
 .rs-toggle__label {
-  font-size: 9.5px;
-  line-height: 1.15;
-  letter-spacing: 0.08em;
+  font-size: var(--fs-xs);
+  line-height: 1.25;
+  letter-spacing: 0.06em;
   writing-mode: vertical-rl;
 }
 .rs-toggle:hover {
   background: var(--bg-hover);
   color: var(--text);
 }
+.rs-toggle:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
 
 .rs-panel {
   position: fixed;
   right: var(--workbench-inset-right, 0);
-  top: 0;
+  top: var(--shell-topbar-h, 0);
   bottom: 0;
-  /* 宽度由 usePanelResize 控制（clamp 280px..55vw + 持久化），不再写死 300px */
+  /* 宽度由 usePanelResize 控制（300–420 + 持久化），不再写死 300px */
   width: var(--rs-panel-w, 300px);
-  z-index: 95;
+  z-index: var(--layer-workbench);
   display: flex;
   flex-direction: column;
   background: var(--bg-elevated);
   border-left: 1px solid var(--border);
   box-shadow: -4px 0 24px color-mix(in srgb, var(--bg) 50%, transparent);
+  /* 窄面板下用容器查询压缩标签（见文末），保证四个主标签 + 更多都看得见。 */
+  container-type: inline-size;
+}
+
+/* 覆盖式抽屉 → 模态抽屉：层级全部走 A3 已落地的 token，不写任何数字。
+   ⚠️ 这里用 modal-scrim / modal，而不是 drawer-scrim / drawer：左侧栏本身
+   固定在 --layer-drawer(710)，drawer-scrim(700) 在它下面 —— 用 drawer 对会
+   出现「左侧栏没被压暗、还能点走」的半遮半掩（实测点击左侧栏会离开聊天页）。
+   模态抽屉要求全屏独占，所以复用同一套 A3 token 里的模态层；没有新增层级值。 */
+.rs-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-modal-scrim);
+  background: color-mix(in srgb, var(--scrim) 52%, transparent);
+}
+
+.rs-panel--modal {
+  right: 0;
+  z-index: var(--layer-modal);
+  width: min(var(--rs-panel-w, 300px), calc(100vw - 48px));
+  box-shadow: var(--shadow-lg);
 }
 
 /* 分割线：贴在面板左缘，6px 宽热区（视觉 1px 线 + 两侧对称的 hover 高亮）。
@@ -969,8 +1221,8 @@ function copyArtifactPath(account: RsArtifact) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 16px;
-  height: 16px;
+  width: 24px;
+  height: 24px;
   margin-left: 2px;
   padding: 0;
   border: 0;
@@ -991,7 +1243,7 @@ function copyArtifactPath(account: RsArtifact) {
   border-radius: var(--radius-sm) var(--radius-sm) 0 0;
   background: transparent;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   cursor: pointer;
   white-space: nowrap;
   transition: background var(--dur-fast, 120ms), color var(--dur-fast, 120ms);
@@ -1011,23 +1263,98 @@ function copyArtifactPath(account: RsArtifact) {
   border-radius: var(--radius-md);
   background: var(--accent);
   color: var(--text);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
 }
 .rs-tabs__spacer { flex: 1; }
 .rs-icon-btn {
   display: flex; align-items: center; justify-content: center;
-  width: 26px; height: 26px;
+  /* 点击目标下限 28px（2026-11-02 外壳回归）。 */
+  width: 28px; height: 28px;
   border: none; border-radius: var(--radius-sm);
   background: transparent; color: var(--text-muted);
   cursor: pointer; transition: background var(--dur-fast, 120ms);
 }
 .rs-icon-btn:hover { background: var(--bg-hover); color: var(--text); }
 .rs-icon-btn--active { color: var(--accent); background: var(--bg-hover); }
+.rs-icon-btn:disabled {
+  color: var(--text-dim);
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.rs-icon-btn:disabled:hover { background: transparent; color: var(--text-dim); }
+
+/* 「更多」入口：默认带文字，窄面板只留图标（见容器查询）。 */
+.rs-more-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+.rs-more-btn:hover { background: var(--bg-hover); color: var(--text); }
+.rs-more-btn__label { line-height: 1; }
+
+@container (max-width: 480px) {
+  /* 340px 面板：4 个主标签 + 5 个工具按钮原本差 19px，「Evidence」被裁成
+     「Evider」。侧聊天还有「更多」菜单里的同一入口，窄面板先收起独立按钮，
+     把宽度让给 4 个主标签，标签整词可读。 */
+  .rs-sidechat-toggle {
+    display: none;
+  }
+
+  .rs-tab {
+    padding: 6px var(--sp-1);
+    gap: 4px;
+  }
+
+  .rs-tab .icon,
+  .rs-more-btn__label {
+    display: none;
+  }
+}
 
 .rs-body { flex: 1; overflow-y: auto; padding: 8px; }
 .rs-section { display: flex; flex-direction: column; gap: 6px; }
 /* 项目树自己带滚动：容器给足高度，列表在内部滚动（不再整页跟着滚） */
+.rs-context-empty {
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  margin: var(--sp-2) 0 0;
+}
+
+.rs-context-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  list-style: none;
+  margin: var(--sp-2) 0 0;
+  padding: 0;
+}
+
+.rs-context-facts li {
+  align-items: center;
+  border-bottom: 1px solid var(--hairline);
+  color: var(--text-dim);
+  display: flex;
+  font-size: var(--fs-xs);
+  justify-content: space-between;
+  padding: 4px 2px;
+}
+
+.rs-context-facts b {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
 .rs-section--explorer { height: 100%; min-height: 0; }
 .rs-section--explorer :deep(.fx) { min-height: 320px; }
 /* 侧聊天同样自己带滚动（消息区 + 输入框固定），容器只负责占满高度 */
@@ -1035,15 +1362,15 @@ function copyArtifactPath(account: RsArtifact) {
 
 .rs-empty {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 8px; padding: 40px 16px; color: var(--text-dim); font-size: 12px; text-align: center;
+  gap: 8px; padding: 40px 16px; color: var(--text-dim); font-size: var(--fs-xs); text-align: center;
 }
 .rs-empty--artifacts { padding: 28px 16px; }
-.rs-empty__lead { color: var(--text-muted); font-size: 12px; font-weight: 500; }
-.rs-empty__sub { font-size: 11px; line-height: 1.5; max-width: 220px; }
+.rs-empty__lead { color: var(--text-muted); font-size: var(--fs-xs); font-weight: 500; }
+.rs-empty__sub { font-size: var(--fs-2xs); line-height: 1.5; max-width: 220px; }
 .rs-empty__actions { display: flex; gap: 6px; margin-top: 4px; }
 .rs-empty__hint {
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   line-height: 1.5;
   max-width: 220px;
 }
@@ -1052,7 +1379,7 @@ function copyArtifactPath(account: RsArtifact) {
   padding: 6px 12px; border: 1px solid var(--accent);
   border-radius: var(--radius-md);
   background: var(--accent); color: var(--text);
-  font-size: 12px; cursor: pointer;
+  font-size: var(--fs-xs); cursor: pointer;
   transition: background var(--dur-fast, 120ms) var(--ease-standard), transform var(--dur-fast, 120ms) var(--ease-standard);
 }
 .rs-empty__btn:hover { background: var(--accent-hover); }
@@ -1067,13 +1394,13 @@ function copyArtifactPath(account: RsArtifact) {
   padding: 6px 10px; border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--warn) 12%, transparent);
   border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent);
-  color: var(--text-muted); font-size: 11px;
+  color: var(--text-muted); font-size: var(--fs-2xs);
 }
 .rs-diagnostic__retry {
   margin-left: auto; display: inline-flex; align-items: center; gap: 3px;
   padding: 2px 8px; border: 1px solid color-mix(in srgb, var(--warn) 50%, transparent);
   border-radius: var(--radius-sm); background: transparent; color: var(--text);
-  font-size: 11px; cursor: pointer;
+  font-size: var(--fs-2xs); cursor: pointer;
   transition: background var(--dur-fast, 120ms) var(--ease-standard);
 }
 .rs-diagnostic__retry:hover { background: color-mix(in srgb, var(--warn) 22%, transparent); }
@@ -1093,28 +1420,72 @@ function copyArtifactPath(account: RsArtifact) {
 .rs-timeline__item--running .rs-timeline__dot {
   border-color: var(--accent);
   background: var(--accent);
-  animation: rs-pulse 1.2s ease-in-out infinite;
+  animation: rs-pulse var(--dur-slow) ease-in-out infinite;
 }
 .rs-timeline__item--done .rs-timeline__dot { border-color: var(--ok); background: var(--ok); }
 .rs-timeline__item--error .rs-timeline__dot { border-color: var(--danger); background: var(--danger); }
+/* 阻塞 = 上游失败导致本节点永远起不来：琥珀色，与「失败」的红色区分 */
+.rs-timeline__item--blocked .rs-timeline__dot { border-color: var(--warn); background: var(--warn); }
+/* 等待审批：需要人动作，用主题色脉冲 */
+.rs-timeline__item--waiting .rs-timeline__dot {
+  border-color: var(--accent);
+  background: var(--accent);
+  animation: rs-pulse var(--dur-slow) ease-in-out infinite;
+}
+.rs-timeline__item--skipped .rs-timeline__dot { border-color: var(--text-dim); background: var(--bg-elevated); }
 @keyframes rs-pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
 
-.rs-timeline__title { font-size: 12px; font-weight: 500; color: var(--text); }
-.rs-timeline__detail { font-size: 11px; color: var(--text-muted); margin-top: 2px; word-break: break-word; }
+.rs-timeline__title { font-size: var(--fs-xs); font-weight: 500; color: var(--text); }
+.rs-timeline__detail { font-size: var(--fs-2xs); color: var(--text-muted); margin-top: 2px; word-break: break-word; }
+.rs-timeline__deps {
+  font-size: var(--fs-2xs); color: var(--text-dim); margin-top: 2px;
+  font-family: var(--font-mono, monospace);
+}
+.rs-timeline__approval {
+  display: inline-flex; align-items: center; gap: 3px; margin-top: 3px;
+  padding: 1px 6px; border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+  color: var(--warn); font-size: var(--fs-2xs); font-family: var(--font-mono, monospace);
+}
+
+/* 状态徽章：文字与色点同源（同一 status 值），失败/阻塞一眼可辨 */
+.rs-task-status {
+  flex: 0 0 auto; margin-left: auto; padding: 0 5px;
+  border: 1px solid var(--border); border-radius: var(--radius-pill);
+  color: var(--text-muted); font-size: var(--fs-2xs); line-height: 1.6; white-space: nowrap;
+}
+.rs-task-status.is-running, .rs-task-status.is-waiting { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.rs-task-status.is-done { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
+.rs-task-status.is-error { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
+.rs-task-status.is-blocked { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+.rs-task-tokens {
+  flex: 0 0 auto; color: var(--text-dim); font-size: var(--fs-2xs); white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.rs-run-state {
+  padding: 0 6px; border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--text-muted); font-size: var(--fs-2xs); white-space: nowrap;
+}
+.rs-run-error {
+  margin: 0 0 4px; padding: 6px 8px; border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  color: var(--danger); font-size: var(--fs-2xs); line-height: 1.5;
+}
 .rs-timeline__tools { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .rs-tool-chip {
   display: inline-flex; align-items: center; gap: 3px;
   padding: 1px 6px; border-radius: var(--radius-xs);
   background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent);
-  font-size: 10px; font-family: var(--font-mono, monospace);
+  font-size: var(--fs-2xs); font-family: var(--font-mono, monospace);
 }
-.rs-timeline__time { font-size: 10px; color: var(--text-dim); }
+.rs-timeline__time { font-size: var(--fs-2xs); color: var(--text-dim); }
 
 /* ── 运行流（任务 tab） ───────────────────────────────────────── */
 .rs-run-head {
   display: flex; align-items: center; gap: 8px;
   padding: 2px 4px 4px;
-  font-size: 11px; color: var(--text-dim);
+  font-size: var(--fs-2xs); color: var(--text-dim);
 }
 .rs-run-live { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
 .rs-run-live i {
@@ -1148,7 +1519,7 @@ function copyArtifactPath(account: RsArtifact) {
 .rs-run-body { margin-top: 6px; display: flex; flex-direction: column; gap: 6px; }
 .rs-run-block { display: flex; flex-direction: column; gap: 2px; }
 .rs-run-block__label {
-  font-size: 10px; font-weight: 700; letter-spacing: 0.04em;
+  font-size: var(--fs-2xs); font-weight: 700; letter-spacing: 0.04em;
   text-transform: uppercase; color: var(--text-dim);
 }
 .rs-run-pre {
@@ -1159,7 +1530,7 @@ function copyArtifactPath(account: RsArtifact) {
   background: var(--bg-surface);
   color: var(--text);
   font-family: var(--font-mono, monospace);
-  font-size: 11px; line-height: 1.5;
+  font-size: var(--fs-2xs); line-height: 1.5;
   white-space: pre-wrap; word-break: break-word;
   overscroll-behavior: contain;
 }
@@ -1182,14 +1553,14 @@ function copyArtifactPath(account: RsArtifact) {
 .rs-artifact__type-dot--ready { background: var(--ok); }
 .rs-artifact__type-dot--updating {
   background: var(--accent);
-  animation: rs-pulse 1.2s ease-in-out infinite;
+  animation: rs-pulse var(--dur-slow) ease-in-out infinite;
 }
 .rs-artifact__type-dot--stale { background: var(--warn); }
 .rs-artifact__info { flex: 1; min-width: 0; }
-.rs-artifact__name { font-size: 12px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rs-artifact__path { font-size: 10px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rs-artifact__name { font-size: var(--fs-xs); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rs-artifact__path { font-size: var(--fs-2xs); color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rs-artifact__format {
-  font-size: 10px; font-weight: 600; font-family: var(--font-mono, monospace);
+  font-size: var(--fs-2xs); font-weight: 600; font-family: var(--font-mono, monospace);
   letter-spacing: 0.04em; flex-shrink: 0;
 }
 .rs-artifact__btn {
@@ -1213,7 +1584,7 @@ function copyArtifactPath(account: RsArtifact) {
 .rs-artifact__menu button {
   display: flex; align-items: center; gap: 8px; width: 100%;
   padding: 7px 8px; border: none; border-radius: var(--radius-sm);
-  background: transparent; color: var(--text); font-size: 12px; cursor: pointer;
+  background: transparent; color: var(--text); font-size: var(--fs-xs); cursor: pointer;
   transition: background var(--dur-fast, 120ms) var(--ease-standard);
 }
 .rs-artifact__menu button:hover { background: var(--bg-hover); }
@@ -1223,21 +1594,21 @@ function copyArtifactPath(account: RsArtifact) {
 .rs-change-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .rs-change {
   display: flex; align-items: center; gap: 6px;
-  padding: 5px 8px; border-radius: var(--radius-sm); font-size: 12px;
+  padding: 5px 8px; border-radius: var(--radius-sm); font-size: var(--fs-xs);
 }
 .rs-change:hover { background: var(--bg-hover); }
-.rs-change__path { flex: 1; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--font-mono, monospace); font-size: 11px; }
-.rs-change__add { color: var(--ok); font-size: 11px; font-weight: 600; font-family: var(--font-mono, monospace); }
-.rs-change__del { color: var(--danger); font-size: 11px; font-weight: 600; font-family: var(--font-mono, monospace); }
+.rs-change__path { flex: 1; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--font-mono, monospace); font-size: var(--fs-2xs); }
+.rs-change__add { color: var(--ok); font-size: var(--fs-2xs); font-weight: 600; font-family: var(--font-mono, monospace); }
+.rs-change__del { color: var(--danger); font-size: var(--fs-2xs); font-weight: 600; font-family: var(--font-mono, monospace); }
 
 /* File tree */
 .rs-tree-toolbar { display: flex; align-items: center; gap: 6px; padding: 4px 6px; }
-.rs-tree-path { flex: 1; font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--font-mono, monospace); }
+.rs-tree-path { flex: 1; font-size: var(--fs-2xs); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--font-mono, monospace); }
 .rs-tree-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
 .rs-tree-row {
   display: flex; align-items: center; gap: 8px; width: 100%;
   padding: 5px 8px; border: none; border-radius: var(--radius-sm);
-  background: transparent; color: var(--text); font-size: 12px; cursor: pointer; text-align: left;
+  background: transparent; color: var(--text); font-size: var(--fs-xs); cursor: pointer; text-align: left;
   transition: background var(--dur-fast, 120ms) var(--ease-standard);
 }
 .rs-tree-row:hover { background: var(--bg-hover); }
@@ -1287,10 +1658,13 @@ function copyArtifactPath(account: RsArtifact) {
 
 .rs-slide-enter-active, .rs-slide-leave-active { transition: transform var(--dur-normal, 200ms) var(--ease-standard); }
 .rs-slide-enter-from, .rs-slide-leave-to { transform: translateX(100%); }
+.rs-scrim-enter-active, .rs-scrim-leave-active { transition: opacity var(--dur-fast, 120ms) var(--ease-standard); }
+.rs-scrim-enter-from, .rs-scrim-leave-to { opacity: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   .rs-timeline__item--running .rs-timeline__dot { animation: none; }
   .rs-artifact__type-dot--updating { animation: none; }
   .rs-slide-enter-active, .rs-slide-leave-active { transition: none; }
+  .rs-scrim-enter-active, .rs-scrim-leave-active { transition: none; }
 }
 </style>

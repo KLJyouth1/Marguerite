@@ -8,7 +8,8 @@
     "core:default",
     "core:window:allow-start-dragging",
     "allow-pet-overlay-move",
-    "allow-pet-overlay-hide"
+    "allow-pet-overlay-hide",
+    "allow-pet-overlay-reset-background"
   ],
   "remote": {
     "urls": [

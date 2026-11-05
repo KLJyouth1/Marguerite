@@ -186,7 +186,7 @@ fn build_capabilities() -> Vec<Capability> {
         cap!("sec.guardrail", "操作护栏", CapabilityGroup::Security, CapabilityTier::Enhanced, "危险操作需审批门", Real, "外部参考 exec 审批门"),
 
         // ── 自动化与 RPA（独家）──
-        cap!("auto.record", "操作录制", CapabilityGroup::Automation, CapabilityTier::Exclusive, "录制用户真实键鼠操作：后台 PowerShell 进程经 Add-Type 内联 C# 安装 WH_MOUSE_LL/WH_KEYBOARD_LL 全局低级钩子，事件降采样（40ms + 4px 双阈值）后写成 JSONL（含窗口标题），停止用哨兵文件跨进程通知；工具 auto_record（start/stop/status/list）", Real, "nexustar automations"),
+        cap!("auto.record", "操作录制", CapabilityGroup::Automation, CapabilityTier::Exclusive, "录制用户真实键鼠操作：`AutoRecordTool` 起后台 PowerShell 进程，经 Add-Type 内联 C#（`build_record_script`）安装 WH_MOUSE_LL/WH_KEYBOARD_LL 全局低级钩子，事件降采样（40ms + 4px 双阈值）后写成 JSONL（含窗口标题），停止用哨兵文件跨进程通知；工具 auto_record（start/stop/status/list）", Real, "nexustar automations"),
         cap!("auto.replay", "回放与编排", CapabilityGroup::Automation, CapabilityTier::Exclusive, "按录制时间轴重放宏：JSONL 编译成临时 .ps1（SetCursorPos + mouse_event + keybd_event，含变速/循环/AppActivate 聚焦），走脚本文件而非 -Command 以突破 32K 命令行上限；工具 auto_replay（run/dry_run/show）。边界：键盘按虚拟键码复现（快捷键可复现，IME 上屏的中文不逐字重现）", Real, "nexustar control_tool"),
         cap!("auto.fix", "自动修复", CapabilityGroup::Automation, CapabilityTier::Exclusive, "基于 LLM 后端对错误/测试失败生成修复并安全落盘（依赖 model.cloud 运行期出真回复）", Partial, "hermes self-healing"),
         // 注：auto.uia 使用上方「UIA 跨应用桥」条目（Partial：仅 WPS COM 为真），不得重复登记同一 ID。
@@ -197,7 +197,7 @@ fn build_capabilities() -> Vec<Capability> {
         cap!("vis.image_gen", "图像生成", CapabilityGroup::Multimodal, CapabilityTier::Exclusive, "文本生成图片：按档案声明的「图像输出」能力调用 OpenAI 兼容 /v1/images/generations（可用 *Endpoint 覆盖路径、*Params 追加参数），结果落盘到工作区并登记产物；工具 image_generate。未声明能力时明确报错并给出配置指引，不假装生成", Real, "marguerite tools/image_gen"),
         cap!("vis.video_gen", "视频生成", CapabilityGroup::Multimodal, CapabilityTier::Exclusive, "文本/图片生成视频：按档案声明的「视频输出」能力调用 OpenAI 兼容 /v1/videos/generations（可用 *Endpoint 覆盖路径、*Params 追加参数），兼容 data[].url / data[].b64_json / video_url / output.video_url 四种同步返回形状；返回 task_id 时按 status_url 模板（默认把 /generations 换成 /{id}）轮询到 completed 再取片；结果落盘到工作区并登记产物；工具 video_generate。未声明能力时明确报错并给出配置指引，不假装生成", Real, "marguerite tools/video_gen"),
         cap!("vis.code_video", "代码生视频", CapabilityGroup::Multimodal, CapabilityTier::Exclusive, "把源码渲染成「打字动画」mp4：ab_glyph 栅格化字形 → PPM 帧序列 → 内置 ffmpeg 编码 H.264。支持 Rust/Python/JS/TS/Go/Shell/JSON 启发式高亮、逐字符打出、光标闪烁、行号与自动滚动；零联网、零 token；工具 code_video", Real, "marguerite tools/code_video"),
-        cap!("vis.web_video", "网页动效视频", CapabilityGroup::Multimodal, CapabilityTier::Exclusive, "给 HTML/CSS/JS，用本机 Chrome 无头 + CDP 逐帧截图 → 内置 ffmpeg 编码 mp4；注入 __mqSeek(ms) 帧时钟钩子，未定义时退回 CSS 变量 --mq-t 与 mq-frame 事件。只有画面没有音轨；Chrome 缺失时明确报错并给安装指引；工具 web_video", Partial, "marguerite tools/web_video"),
+        cap!("vis.web_video", "网页动效视频", CapabilityGroup::Multimodal, CapabilityTier::Exclusive, "给 HTML/CSS/JS，用本机 Chrome 无头 + CDP 逐帧截图 → 内置 ffmpeg 编码 mp4；`compose_html` 注入 __mqSeek(ms) 帧时钟钩子，未定义时退回 CSS 变量 --mq-t 与 mq-frame 事件。只有画面没有音轨；Chrome 缺失时明确报错并给安装指引；工具 web_video", Partial, "marguerite tools/web_video"),
         cap!("vis.manim_video", "Manim 动画", CapabilityGroup::Multimodal, CapabilityTier::Exclusive, "调用本机 Python 的 Manim 渲染场景代码为 mp4（-ql/-qm/-qh/-qk 四档），自动识别 Scene/ThreeDScene/MovingCameraScene 子类；Python 或 manim 缺失时明确报错并给 pip 安装指引，不假装渲染；工具 manim_video", Partial, "marguerite tools/manim_video"),
         cap!("vis.audio", "音频理解", CapabilityGroup::Multimodal, CapabilityTier::Exclusive, "音频转文字三条真实路径：①档案声明「音频输入」→ 云端 OpenAI 兼容 /v1/audio/transcriptions（手工 multipart，25MB 上限校验）；②PATH 有 whisper-cli 且设置 MARGUERITE_WHISPER_MODEL → 本地转写；③Windows 系统语音识别（SAPI，仅 WAV）。工具 audio_transcribe。质量取决于语音包/权重，故为 Partial", Partial),
         cap!("vis.speech", "语音合成", CapabilityGroup::Multimodal, CapabilityTier::Exclusive, "文本转语音：①档案声明「语音输出」→ 云端 OpenAI 兼容 /v1/audio/speech；②Windows SAPI（离线，System.Speech → WAV）。工具 audio_speak，结果落盘并登记产物", Partial),
@@ -221,68 +221,73 @@ fn build_capabilities() -> Vec<Capability> {
         // ── 模型与后端（双栈，独家）──
         cap!("model.cloud", "云端模型", CapabilityGroup::Model, CapabilityTier::Baseline, "接入主流云端 LLM API（已真接 DeepSeek，需 API Key 出真回复）", Real),
         cap!("model.local", "本地量化模型", CapabilityGroup::Model, CapabilityTier::Exclusive, "本地运行量化模型，离线可用", Narrative, "nexustar local_model_loader"),
-        cap!("model.dual", "双模型配对", CapabilityGroup::Model, CapabilityTier::Exclusive, "主模型 + Bloom copilot 副模型配对（use_copilot/copilot_config），规划/执行可不同模型", Real, "nexustar dual_model"),
+        cap!("model.dual", "双模型配对", CapabilityGroup::Model, CapabilityTier::Exclusive, "主模型 + Bloom 副模型配对**真的进请求链**：`model copilot <id>` / `llmProfile.setCopilot` 落的档案由 apply_effective_model 经 effective_copilot_at 叠成 config.model.copilot_model，编排器 run_dual_model_tools 与 Bloom 据此构造副模型客户端做提案/审校；跨 provider 时不借用主模型密钥。两处都没配副模型时退化为单 Captain（不冒充双模型）", Real, "nexustar dual_model"),
         cap!("model.router", "智能路由", CapabilityGroup::Model, CapabilityTier::Enhanced, "按任务复杂度选模型", Real, "nexustar model_router"),
         cap!("model.deepseek_recipe", "DeepSeek 协议渲染", CapabilityGroup::Model, CapabilityTier::Exclusive, "接入 DeepSeek 官方 deepseek-recipe（crates.io v0.2，MIT）：把 Messages/Chat Completions 按 V4/V4.1 规范渲染成真实 prompt（RPC model.deepseek.render），用于自托管 DeepInfer 服务的接入校验与提示词漂移排查。DeepInfer 本身是 Linux+GPU/昇腾的在线推理引擎，不内嵌进桌面端，客户端经其 OpenAI 兼容面接入", Real, "deepseek-ai/deepseek-recipe + deepseek-ai/DeepInfer"),
 
         // ── 记忆系统（5 层，独家）──
         cap!("mem.working", "工作记忆", CapabilityGroup::Memory, CapabilityTier::Baseline, "当前上下文窗口管理", Real),
         cap!("mem.episodic", "情景记忆", CapabilityGroup::Memory, CapabilityTier::Enhanced, "历史对话检索", Real, "hermes episodic"),
-        cap!("mem.semantic", "语义记忆", CapabilityGroup::Memory, CapabilityTier::Enhanced, "提炼的知识片段（embedding 向量 + hybrid_retrieve 词法×向量加权检索 + retrieve，含余弦/重排单测）", Real, "hermes semantic"),
+        cap!("mem.semantic", "语义记忆", CapabilityGroup::Memory, CapabilityTier::Enhanced, "提炼的知识片段：embedding 向量随正文落库，检索排序走 scoring::lexical_first（先比有没有词面证据、再比余弦幅度）+ scoring::keeps 正证据 P25 分位截断，命中经 as_stable_prefix 注入稳定前缀（含余弦/重排单测）", Real, "hermes semantic"),
         cap!("mem.project", "项目记忆", CapabilityGroup::Memory, CapabilityTier::Exclusive, "项目级长期约定", Real, "nexustar project_memory"),
         cap!("mem.evolutionary", "自进化记忆", CapabilityGroup::Memory, CapabilityTier::Exclusive, "从经验中沉淀可复用策略", Partial, "hermes evolutionary"),
         cap!("mem.persistent", "跨会话记忆持久化", CapabilityGroup::Memory, CapabilityTier::Enhanced, "User/Feedback/Auto 三类记忆 JSON 落盘，跨会话沉淀", Real, "claude-mem cross-session"),
 
-        // ── DSH 二创融合能力（插件清单 SSOT 对账：8 份 manifests × capabilities 合计 35 条，NFR1 强制登记）──
+        // ── DSH 二创融合能力（台账口径：按「进了能力清单的族」记账，不是盘上清单数；NFR1 强制登记）──
+        // 8 个族贡献合计 36 条。盘上 `plugins/manifests/` 现有 17 份清单——除下表 8 份外，
+        // dsh-compaction / dsh-goal-round-driver / dsh-plan-mode / dsh-presets / dsh-schedule /
+        // dsh-session-projection / dsh-skill-registry / dsh-workflow-ralph 与 echo-mcp 这 9 份
+        // **不贡献 dsh.* 行**（它们只走 `market.*` 清单面与技能桥），所以「8 ≠ 17」是事实而非漏记；
+        // 门禁核的是下表与每节自称的算术自洽，不是清单文件数。
         // | 来源插件               | 条数 |
         // |---|---|
         // | dsh-harness-core       |  4   |
         // | dsh-modlens            |  4   |
-        // | dsh-market             |  4   |
+        // | dsh-market             |  5   |
         // | dsh-better-sidebar     |  4   |
         // | dsh-router-standard    |  3   |
         // | dsh-usage              |  6   |
         // | dsh-pet-whale          |  5   |
         // | dsh-minigames          |  5   |
-        // | 合计                   | 35   |
+        // | 合计                   | 36   |
 
         // ··· harness-core 锚点（4）
-        cap!("dsh.runtime.version",  "DSH 版本查询",        CapabilityGroup::Governance, CapabilityTier::Enhanced, "查询 Marguerite 集成的 DSH 二创版本号（对应 upstream 0.1.0-rc.7）", Real, "DeepSeek Harness core"),
-        cap!("dsh.runtime.ping",     "DSH 运行时探测",      CapabilityGroup::Governance, CapabilityTier::Enhanced, "探测 DSH Bridge 是否就绪及 bundle 加载状态", Real, "DeepSeek Harness core"),
-        cap!("dsh.runtime.list_plugins","DSH 插件清单枚举", CapabilityGroup::Governance, CapabilityTier::Enhanced, "枚举已加载的 manifest 化 DSH 插件（topo_order 排序）", Real, "DeepSeek Harness core"),
+        cap!("dsh.runtime.version",  "DSH 版本查询",        CapabilityGroup::Governance, CapabilityTier::Enhanced, "查询集成的 DSH 版本号：当前零实现（树内没有版本常量、网关没有对应臂）；旧文案印的外部版本号无法核对——vendored 上游目录被 .gitignore 忽略，不随 clone 发布", Narrative, "DeepSeek Harness core"),
+        cap!("dsh.runtime.ping",     "DSH 运行时探测",      CapabilityGroup::Governance, CapabilityTier::Enhanced, "探测 DSH Bridge 就绪与 bundle 加载状态：当前零实现；harness 自身可读状态由 `harness_status` 快照给出", Narrative, "DeepSeek Harness core"),
+        cap!("dsh.runtime.list_plugins","DSH 插件清单枚举", CapabilityGroup::Governance, CapabilityTier::Enhanced, "枚举 manifest 化插件目录（`market_list` 走 `resolve_plugins_dir` 的四条候选路径）；宣称的「运行期已加载」不成立——本构建不加载原生插件", Partial, "DeepSeek Harness core"),
         cap!("dsh.bundle.topo_order","DSH Bundle 拓扑加载", CapabilityGroup::Orchestration, CapabilityTier::Enhanced, "依据 dependencies 做 Kahn 拓扑排序（registry_topological_order：入度队列+环检测），弱依赖先注册", Real, "DeepSeek Harness core"),
 
         // ··· Modlens 视觉（4）
-        cap!("dsh.vision.img2txt",     "Modlens 图文问答",    CapabilityGroup::Multimodal, CapabilityTier::Enhanced, "图片→自然语言描述；复用 Marguerite vision/modlens，PreToolUse 钩子自动注入", Real, "DSH plugin: modlens (image-to-text)"),
+        cap!("dsh.vision.img2txt",     "Modlens 图文问答",    CapabilityGroup::Multimodal, CapabilityTier::Enhanced, "图片→自然语言描述：复用 `modlens_analyze` 臂（vision/modlens 版面 + OCR 链路）；DSH 侧「钩子自动注入」那条路未接进生产链路", Real, "DSH plugin: modlens (image-to-text)"),
         cap!("dsh.vision.ocr",         "Modlens 文字 OCR",    CapabilityGroup::Multimodal, CapabilityTier::Enhanced, "图片文字识别（中英混排、版面顺序保留），输出纯文本", Real, "DSH plugin: modlens (OCR)"),
         cap!("dsh.vision.layout",      "Modlens 版面分析",    CapabilityGroup::Multimodal, CapabilityTier::Enhanced, "图片版面分割：VisionDocument.layout(columns/regions)，analyze 产出、extract_json 解析供消费", Real, "DSH plugin: modlens (layout)"),
         cap!("dsh.vision.extract_json","Modlens JSON 抽取",   CapabilityGroup::Multimodal, CapabilityTier::Exclusive,"基于版面 + OCR 产出结构化 JSON：键值表、列表、表格行；偏好模型 opus", Real, "DSH plugin: modlens (extract JSON)"),
 
-        // ··· Market 插件市场（4）
+        // ··· Market 插件市场（5）
         cap!("dsh.market.list",    "Market 插件浏览",    CapabilityGroup::Tooling, CapabilityTier::Enhanced, "本地 manifest 目录浏览已安装 DSH 插件及其版本、capabilities", Real, "DSH plugin: market (list)"),
         cap!("dsh.market.search",  "Market 关键词搜索",  CapabilityGroup::Tooling, CapabilityTier::Enhanced, "在本地 manifests 与内置 catalog.json 中按关键词模糊搜索", Real, "DSH plugin: market (search)"),
-        cap!("dsh.market.install", "Market 插件安装",    CapabilityGroup::Tooling, CapabilityTier::Enhanced, "按名称安装/校验 manifest（纯离线，运行期注册随网关重启生效）；含 SKILL_SCAN 二次签名校验", Real, "DSH plugin: market (install)"),
-        cap!("dsh.market.remote", "Market 远程源",      CapabilityGroup::Tooling, CapabilityTier::Exclusive,"接 DSH 开源生态：market.remote.search 拉取可配置的插件索引 JSON（plugins/items/裸数组三形状兼容），market.install_url 按清单直链下载→校验→原子落盘（SSRF 守卫 + 512KiB 体积上限 + entry 不得绝对路径/含 ..），如实回报「重启后生效」", Real, "DSH plugin: market (remote registry)"),
+        cap!("dsh.market.install", "Market 插件安装",    CapabilityGroup::Tooling, CapabilityTier::Enhanced, "按名从**已登记索引**真实安装：解析条目→下载工件→强制 sha256 校验→落盘到 plugins/managed/<name>→写 registry.json 并启用；不执行插件脚本。同名同版本幂等（ALREADY_INSTALLED noop），错误按来源/哈希/版本/磁盘分码", Real, "DSH plugin: market (install)"),
+        cap!("dsh.market.remote", "Market 远程源",      CapabilityGroup::Tooling, CapabilityTier::Exclusive,"接 DSH 开源生态：market.remote.search 拉取可配置的插件索引 JSON（plugins/items/裸数组三形状兼容）；market.install_url 只接受**索引里登记的工件地址**（任意 URL 直拉返回 SOURCE_NOT_REGISTERED），并复用真实安装链路（sha256 强制 + SSRF 守卫 + 体积/类型白名单 + 不执行插件脚本）", Real, "DSH plugin: market (remote registry)"),
         cap!("dsh.market.upgrade", "Market 插件升级",    CapabilityGroup::Tooling, CapabilityTier::Enhanced, "同插件新版本 manifest 原子替换（semver 升序校验 + tmp/rename，版本未升据实失败）", Real, "DSH plugin: market (upgrade)"),
 
         // ··· Better Sidebar 工作台（4）
         cap!("dsh.sidebar.list",      "Better Sidebar 列举",   CapabilityGroup::CoreLoop, CapabilityTier::Enhanced, "侧边栏三栏（文件树/浏览器/编辑器）内容列举与切换", Real, "DSH plugin: better-sidebar"),
-        cap!("dsh.sidebar.pin_slot",  "Better Sidebar 固定槽", CapabilityGroup::CoreLoop, CapabilityTier::Enhanced, "按 SlotId 把某面板 pin 到侧边栏；支持 runtime 切换", Real, "DSH plugin: better-sidebar"),
+        cap!("dsh.sidebar.pin_slot",  "Better Sidebar 固定槽", CapabilityGroup::CoreLoop, CapabilityTier::Enhanced, "按 SlotId 把面板固定到侧边栏：注册表 API 在（`SlotRegistry`），但只有 5 个内置区域槽被 `register_builtins` 挂载，DSH 的 6 个侧栏渲染器从未注册，也没有 runtime 切换", Partial, "DSH plugin: better-sidebar"),
         cap!("dsh.sidebar.refresh",   "Better Sidebar 刷新",   CapabilityGroup::CoreLoop, CapabilityTier::Enhanced, "刷新工作区视图：文件树重新枚举 + FS watcher merge", Real, "DSH plugin: better-sidebar"),
-        cap!("dsh.sidebar.open_path", "Better Sidebar 打开路径",CapabilityGroup::CoreLoop, CapabilityTier::Enhanced, "在侧边栏聚焦并展开指定 path 的节点（/open <path>：切文件树 + sidebar_open_path 状态供渲染消费）", Real, "DSH plugin: better-sidebar"),
+        cap!("dsh.sidebar.open_path", "Better Sidebar 打开路径",CapabilityGroup::CoreLoop, CapabilityTier::Enhanced, "/open 切到文件树并记下目标 path：字段 sidebar_open_path 由 dispatch 写入，当前没有任何渲染消费者（只有单测读它），故「聚焦并展开节点」尚未成立", Partial, "DSH plugin: better-sidebar"),
 
         // ··· Router 路由套件（3）
-        cap!("dsh.router.set_mode",   "Router 切换模式",   CapabilityGroup::Orchestration, CapabilityTier::Enhanced, "在 plan/execute/weak 三个 profile 间切换 FleetRouter 的默认路由", Real, "DSH plugin: dsh-routing-suite"),
+        cap!("dsh.router.set_mode",   "Router 切换模式",   CapabilityGroup::Orchestration, CapabilityTier::Enhanced, "plan/execute/weak 三档 profile 的枚举与读写原语在，但除单测与端到端夹具外无人消费——真实请求链不读这档 profile（按意图选模型的那条见 `resolve_model`）", Partial, "DSH plugin: dsh-routing-suite"),
         cap!("dsh.router.query",      "Router 查询模式",   CapabilityGroup::Orchestration, CapabilityTier::Enhanced, "查询当前活动的思维模式 profile 及子代理路由详情", Real, "DSH plugin: dsh-routing-suite"),
         cap!("dsh.router.auto_route", "Router 自动路由",   CapabilityGroup::Orchestration, CapabilityTier::Exclusive,"基于意图×复杂度启发式选 plan/execute/weak profile（resolve_model：IntentType×Complexity 规则+平局确定性）", Real, "DSH plugin: dsh-routing-suite"),
 
         // ··· Daily Usage 消费统计（6）
-        cap!("dsh.usage.query_day",   "Usage 日维度统计",  CapabilityGroup::Governance, CapabilityTier::Enhanced, "按日聚合 TOKEN 消耗（prompt/cache_write/cache_read/completion 分项）+ SQLite 持久化", Real, "DSH plugin: dsh-daily-usage"),
-        cap!("dsh.usage.query_week",  "Usage 周维度统计",  CapabilityGroup::Governance, CapabilityTier::Enhanced, "最近 7 天聚合；含模型分布 breakdown", Real, "DSH plugin: dsh-daily-usage"),
-        cap!("dsh.usage.query_month", "Usage 月维度统计",  CapabilityGroup::Governance, CapabilityTier::Enhanced, "月度开销累计 + 日均 + 预估月末；支持 budget ratio 计算", Real, "DSH plugin: dsh-daily-usage"),
-        cap!("dsh.usage.balance",     "Usage 余额查询",    CapabilityGroup::Governance, CapabilityTier::Enhanced, "账户余额占位（需接入上游账户系统时替换实现）", Partial, "DSH plugin: dsh-daily-usage"),
-        cap!("dsh.usage.heatmap",     "Usage 热力图渲染",  CapabilityGroup::Governance, CapabilityTier::Enhanced, "日 TOKEN 密度字符热力图（周×日矩阵，4 级灰度）；供 TUI Slot 直接渲染", Real, "DSH plugin: dsh-daily-usage"),
-        cap!("dsh.usage.accumulate",  "Usage 累计钩子",    CapabilityGroup::Governance, CapabilityTier::Enhanced, "PostToolUse 自动累计 token 用量 + budget 阈值告警（WARN 事件）", Real, "DSH plugin: dsh-daily-usage"),
+        cap!("dsh.usage.query_day",   "Usage 日维度统计",  CapabilityGroup::Governance, CapabilityTier::Enhanced, "按日聚合 TOKEN 消耗（prompt/cache_write/cache_read/completion 分项）+ SQLite 持久化；CLI `/usage [day]` 与 RPC `usage.query` 读同一条 `query_contract`", Real, "DSH plugin: dsh-daily-usage"),
+        cap!("dsh.usage.query_week",  "Usage 周维度统计",  CapabilityGroup::Governance, CapabilityTier::Enhanced, "最近 7 天聚合；含模型分布 breakdown；CLI `/usage week` 走 `range_from_ms(\"last_7_calendar_days\")` 同一口径", Real, "DSH plugin: dsh-daily-usage"),
+        cap!("dsh.usage.query_month", "Usage 月维度统计",  CapabilityGroup::Governance, CapabilityTier::Enhanced, "月度开销累计 + 日均 + 预估月末；支持 budget ratio 计算；CLI `/usage month` 取 `last_30_calendar_days`", Real, "DSH plugin: dsh-daily-usage"),
+        cap!("dsh.usage.balance",     "Usage 余额查询",    CapabilityGroup::Governance, CapabilityTier::Enhanced, "本仓没有上游账户接口，所以 CLI 的余额档只给 `usage::tightest_budget_snapshot` 的实测预算剩余（tokens / usd 双口径取更紧者），并明说账户余额需另接系统；无预算配置时不印任何金额", Partial, "DSH plugin: dsh-daily-usage"),
+        cap!("dsh.usage.heatmap",     "Usage 热力图渲染",  CapabilityGroup::Governance, CapabilityTier::Enhanced, "日 TOKEN 密度热力图，数据出自 `usage.daily(90)`：WebUI 由网格组件渲染，CLI `/usage heatmap` 由 `schedule::heatmap_text` 现算 13 周 × 7 天 4 级字符图（UTC 日界；`.`=无记录、空格=今天之后）；「供 TUI Slot 直接渲染」那条插槽从未注册", Real, "DSH plugin: dsh-daily-usage"),
+        cap!("dsh.usage.accumulate",  "Usage 累计钩子",    CapabilityGroup::Governance, CapabilityTier::Enhanced, "每轮 LLM 用量经 `record` 累计进 SQLite 台账（调用点在 model/llm.rs 的响应解析处）并做 budget 阈值告警；DSH 那条 PostToolUse 钩子未接进生产链路", Real, "DSH plugin: dsh-daily-usage"),
 
         // ··· 鲸鱼娘桌宠（5）
         cap!("dsh.pet.status", "Pet 当前状态查询",       CapabilityGroup::CoreLoop, CapabilityTier::Enhanced, "查询桌宠当前 6 态（idle/thinking/running/sleeping/eating/petted）+ ASCII 精灵", Real, "DSH plugin: dsh-harness-pet"),
@@ -293,7 +298,7 @@ fn build_capabilities() -> Vec<Capability> {
 
         // ··· Mini Games 小游戏（5）
         cap!("dsh.games.list",      "Games 列表",           CapabilityGroup::CoreLoop, CapabilityTier::Baseline, "列出可用游戏（锚点 3 款：2048/TicTacToe/Snake；其余 15 款 P3 待补）", Real, "DSH plugin: mini-games"),
-        cap!("dsh.games.play",      "Games 启动入口",       CapabilityGroup::CoreLoop, CapabilityTier::Baseline, "按 game_id 经 /games play <id> <动作> 运行对应游戏引擎并渲染结果（REPL/控制台）", Real, "DSH plugin: mini-games"),
+        cap!("dsh.games.play",      "Games 启动入口",       CapabilityGroup::CoreLoop, CapabilityTier::Baseline, "按 game_id 运行引擎并渲染结果：`/games play <id> <动作...>` 经 `schedule::execute_slash` → `games::run_game`；尾参存进 `GamesCmd::Play.moves` 透传（此前解析层只有 game_id，动作串等于没输入）", Real, "DSH plugin: mini-games"),
         cap!("dsh.games.2048",      "2048 数字合成",        CapabilityGroup::CoreLoop, CapabilityTier::Baseline, "2048（Rust 引擎）：4×4 棋盘、方向键滑动合并、计分、结束判定；规则全量单测覆盖", Real, "DSH plugin: mini-games (2048)"),
         cap!("dsh.games.tictactoe", "井字棋 TicTacToe",     CapabilityGroup::CoreLoop, CapabilityTier::Baseline, "双人井字棋（Rust 引擎）：落子、胜负判定、悔棋一步；引擎规则全量单测覆盖", Real, "DSH plugin: mini-games (tictactoe)"),
         cap!("dsh.games.snake",     "贪吃蛇 Snake",         CapabilityGroup::CoreLoop, CapabilityTier::Baseline, "贪吃蛇（Rust 引擎）：蛇身移动、转向、食物增长、碰撞/计分；规则全量单测覆盖", Real, "DSH plugin: mini-games (snake)"),
@@ -412,18 +417,24 @@ mod tests {
     /// 数字漂移防线：README 中 capabilities 输出示例的
     /// 「total | implemented (real + partial) | narrative」必须与运行时统计一致。
     /// 新增/改动能力清单时**同步更新 README.md**，否则此测失败（防止宣传与实现脱节回潮）。
+    /// ⚠️ 这个字面量**刻意**不从 `stats()` 推导 —— 推导了就永远为真、等于没有门禁。
+    ///    代价是改一次成熟度要同步四处：本行、`README.md` 与 `README.zh-Hans.md` 的自检行、
+    ///    以及 `test_narrative_ids_are_honest_minimal` 的清单（2026-11-01 把 `dsh.runtime.version`
+    ///    / `dsh.runtime.ping` 降为 Narrative 时，就是漏改这里让 `cargo test --lib` 红的）。
     #[test]
     fn test_stats_match_readme_claim() {
         let s = stats();
         assert_eq!(
             (s.total, s.implemented, s.real, s.partial, s.narrative),
-            (97, 96, 85, 11, 1),
+            (97, 94, 79, 15, 3),
             "能力统计与 README 宣传不一致：请同步 README.md 的 capabilities 输出示例"
         );
     }
 
-    /// 纯叙事清单当前仅剩依赖重型运行时的后端大件：
-    /// 本地量化模型（model.local）。
+    /// 纯叙事清单：依赖重型运行时的后端大件（本地量化模型），加上 DSH 融合里
+    /// **树内零实现**的两条运行时探针 —— `dsh.runtime.version`（没有版本常量、网关没有对应臂，
+    /// 旧文案印的外部版本号无法核对：vendored 上游目录被 .gitignore 忽略，不随 clone 发布）与
+    /// `dsh.runtime.ping`（无对应臂；harness 自身可读状态由 `harness_status` 快照给出）。
     /// 若未来新增纯叙事项请同步此处；这也防止「能力与实现脱节」悄然回潮。
     #[test]
     fn test_narrative_ids_are_honest_minimal() {
@@ -435,8 +446,12 @@ mod tests {
         narrative.sort();
         assert_eq!(
             narrative,
-            vec!["model.local".to_string()],
-            "纯叙事能力应为真实立项清单（当前仅剩本地量化模型）"
+            vec![
+                "dsh.runtime.ping".to_string(),
+                "dsh.runtime.version".to_string(),
+                "model.local".to_string(),
+            ],
+            "纯叙事能力应为真实立项清单（本地量化模型 + 两条零实现的 DSH 运行时探针）"
         );
     }
 

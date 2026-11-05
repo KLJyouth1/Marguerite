@@ -79,7 +79,7 @@ describe('ModeHintBar', () => {
     activeModeRef.value = { kind: 'bloom', mode: 'bloom', label: 'Bloom' }
     const el = await mountBar()
     // zh-Hans 显示中文别名（不再是硬编码英文 Bloom）。
-    expect(el.textContent).toContain('深度打磨')
+    expect(el.textContent).toContain('蜂群')
     expect(el.textContent).toContain('声明式思考深度与验证遍数')
     expect(el.textContent).not.toContain('Bloom')
   })
@@ -91,15 +91,15 @@ describe('ModeHintBar', () => {
     const el = await mountBar()
     const label = el.querySelector('.mode-hint-bar__label')?.textContent ?? ''
     const hint = el.querySelector('.mode-hint-bar__hint')?.textContent ?? ''
-    expect(label).toBe('深度打磨')
+    expect(label).toBe('蜂群')
     expect(hint, '提示语里不得再重复别名').not.toContain(label)
-    expect(el.textContent?.match(/深度打磨/g) ?? [], '别名只应出现一次').toHaveLength(1)
+    expect(el.textContent?.match(/蜂群/g) ?? [], '别名只应出现一次').toHaveLength(1)
   })
 
   it('keeps the technical mode name in English (en locale)', async () => {
     activeModeRef.value = { kind: 'bloom', mode: 'bloom' }
     const el = await mountBar('en')
-    expect(el.textContent).toContain('Bloom')
+    expect(el.textContent).toContain('Swarm')
     expect(el.textContent).toContain('Declarative thinking depth')
   })
 

@@ -302,6 +302,24 @@ export interface ChatModelCallSegment {
   endCodepoint?: number
 }
 
+/**
+ * 单轮真实耗时/成本快照。只由现有事件流采集：
+ * `ttftMs` / `firstToolMs` / `totalMs` 取不到就是 null（界面显示 `—`）；
+ * `costUsd` 只有服务商回传计价时才有值，前端不按价目表估算。
+ */
+export interface ChatTurnMetrics {
+  startedAt: number
+  ttftMs: number | null
+  firstToolMs: number | null
+  totalMs: number | null
+  toolCalls: number
+  inputTokens: number | null
+  outputTokens: number | null
+  costUsd: number | null
+  directAnswer: boolean | null
+  model: string
+}
+
 export interface ChatUsagePayload {
   model?: string
   routed_model?: string
@@ -448,6 +466,8 @@ export interface ChatMessage {
   provenanceSourceTool?: string
   /** Durable causal turn identity restored from transcript turn_context. */
   turnId?: string
+  /** 客户端消息 id：发送失败时错误帧与乐观用户行之间唯一的回合关联。 */
+  turnClientId?: string
   /** Same-turn input lifecycle, sourced only from durable context or typed events. */
   inputDisposition?: ChatSteerDisposition
   /** Monotonic server revision for the disposition state machine. */
@@ -472,6 +492,8 @@ export interface ChatMessage {
   messageId?: string
   usage?: ChatUsagePayload
   turn_usage?: ChatUsagePayload
+  /** 本轮小结的真实指标（仅本进程内可测；历史轮次计时为 null）。 */
+  turnMetrics?: ChatTurnMetrics
   model?: string
   input?: number
   input_tokens?: number
@@ -489,6 +511,10 @@ export interface ChatMessage {
   /** Typed terminal error code (e.g. 'sandbox_threshold_exceeded') carried on
    *  role:'error' messages so the renderer can offer a recovery action. */
   errorCode?: string
+  /** A1-4：预算终止是否允许「继续执行」（病态循环为 false）。 */
+  budgetCanContinue?: boolean
+  /** 错误卡技术细节（只放后端真实提供的字段，缺项由 UI 显示「未提供」）。 */
+  errorDetail?: import('@/utils/chat/providerFailure').ProviderErrorDetail
 }
 
 export interface ChatMessageMeta {
@@ -530,6 +556,8 @@ export interface ChatRenderedMessage {
   maintenance?: ChatMaintenanceEvent
   inputDispositionRevision?: number
   turnOutcome?: ChatTurnOutcome
+  /** 本轮小结的真实指标；缺失时组件按历史事实降级，计时显示 `—`。 */
+  turnMetrics?: ChatTurnMetrics
   hasAttachments?: boolean
   attachments?: DisplayAttachment[]
   toolCalls?: ChatToolCall[]
@@ -541,6 +569,8 @@ export interface ChatRenderedMessage {
   interrupted?: boolean
   /** The turn ended with a terminal error after this partial assistant output. */
   terminalFailure?: boolean
+  /** 错误卡技术细节（见 ChatMessage.errorDetail）。 */
+  errorDetail?: import('@/utils/chat/providerFailure').ProviderErrorDetail
   provenanceKind?: string
   provenanceSourceSessionKey?: string
   provenanceSourceTool?: string
@@ -569,4 +599,6 @@ export interface ChatRenderedMessage {
   /** Typed terminal error code, propagated from the raw message so the error
    *  card can render a recovery action (e.g. resume after a sandbox pause). */
   errorCode?: string
+  /** A1-4：预算终止是否允许「继续执行」（病态循环为 false，只给普通重试）。 */
+  budgetCanContinue?: boolean
 }

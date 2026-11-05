@@ -635,7 +635,7 @@ impl HarnessLedger {
         Ok((runs, truncated))
     }
 
-    /// run 是否存在
+    /// 查询 run 是否存在
     pub fn run_exists(&self, run_id: &str) -> Result<bool> {
         let conn = self.lock()?;
         let n: i64 = conn.query_row(
@@ -644,6 +644,37 @@ impl HarnessLedger {
             |r| r.get(0),
         )?;
         Ok(n > 0)
+    }
+
+    /// 读取某 run 的全部 items（按 `id` 升序，最多 [`MAX_ITEMS_PER_RUN`] 条）。
+    ///
+    /// 与 [`Self::query`] 的区别：**不要求 `harness_runs` 行存在**。计划步骤检查点
+    /// 是独立 append 的 `plan_checkpoint` 条目（run 行可能由别的路径写入或尚未写入），
+    /// 续跑恢复只需要「哪些步骤已提交」，不应该因为缺 run 行就丢掉这些证据。
+    pub fn items_for_run(&self, run_id: &str) -> Result<Vec<ItemRow>> {
+        let conn = self.lock()?;
+        let mut stmt = conn.prepare(
+            "SELECT id, item_type, name, status, elapsed_ms, tokens_in, tokens_out, ok, error_code
+             FROM harness_items WHERE run_id = ?1 ORDER BY id ASC LIMIT ?2",
+        )?;
+        let rows = stmt.query_map(params![run_id, MAX_ITEMS_PER_RUN as i64], |r| {
+            Ok(ItemRow {
+                seq: r.get(0)?,
+                item_type: r.get(1)?,
+                name: r.get(2)?,
+                status: r.get(3)?,
+                elapsed_ms: r.get(4)?,
+                tokens_in: r.get(5)?,
+                tokens_out: r.get(6)?,
+                ok: r.get::<_, i64>(7)? != 0,
+                error_code: r.get(8)?,
+            })
+        })?;
+        let mut items = Vec::new();
+        for item in rows {
+            items.push(item?);
+        }
+        Ok(items)
     }
 
     /// 确定性回放摘要：SHA-256 over 按 `id` 升序的

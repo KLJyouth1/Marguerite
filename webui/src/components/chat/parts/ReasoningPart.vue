@@ -155,12 +155,12 @@ onMounted(() => {
   gap: 0.375rem;
   margin-bottom: 0.25rem;
   color: var(--text-dim);
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   line-height: 1.5;
 }
 .thinking-block__body {
   color: var(--text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
   line-height: 1.55;
   white-space: pre-wrap;
   word-break: break-word;
@@ -223,7 +223,7 @@ onMounted(() => {
 /* Reasoning disclosure — self-contained fold (chevron, focus ring, capped
  * scrolling body) used for settled history rows and reusable as-is for the
  * live streaming fold, kept local so this part needs no shared sheet. */
-.thinking-fold { margin: 0 0 0.5rem; font-size: 0.8125rem; color: var(--text-dim); }
+.thinking-fold { margin: 0 0 0.5rem; font-size: var(--fs-xs); color: var(--text-dim); }
 .thinking-fold__summary {
   display: inline-flex; align-items: center; gap: 0.375rem;
   padding: 0.125rem 0.25rem; border-radius: var(--radius-sm);

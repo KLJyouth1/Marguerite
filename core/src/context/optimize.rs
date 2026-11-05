@@ -165,16 +165,19 @@ mod tests {
             content: "q2".into(),
             timestamp: Utc::now(),
         };
-        let msgs = vec![sys_front.clone(), user1.clone(), sys_dynamic.clone(), user2.clone()];
+        let msgs = vec![
+            sys_front.clone(),
+            user1.clone(),
+            sys_dynamic.clone(),
+            user2.clone(),
+        ];
         let out = reorder_stable_prefix(&msgs);
         assert_eq!(out.len(), 4);
         assert_eq!(out[0].role(), "system", "leading System 保持首位");
+        assert_eq!(content(&out[1]), "q1", "首个非 System 之后的消息保持原顺序");
         assert_eq!(
-            content(&out[1]), "q1",
-            "首个非 System 之后的消息保持原顺序"
-        );
-        assert_eq!(
-            content(&out[2]), "逐轮记忆召回",
+            content(&out[2]),
+            "逐轮记忆召回",
             "mid-sequence System 不得被前置，必须保持原位"
         );
         assert_eq!(content(&out[3]), "q2");
@@ -216,7 +219,15 @@ mod tests {
                 _ => String::new(),
             })
             .collect();
-        assert_eq!(contents, vec!["a".to_string(), String::new(), "b".to_string(), "c".to_string()]);
+        assert_eq!(
+            contents,
+            vec![
+                "a".to_string(),
+                String::new(),
+                "b".to_string(),
+                "c".to_string()
+            ]
+        );
     }
 
     #[test]
@@ -344,9 +355,7 @@ mod tests {
 
     #[test]
     fn stable_prefix_reuse_is_observable_through_note_prefix() {
-        let turn = |recall: &str| {
-            vec![sys("persona"), sys("tool-schema"), user("q"), sys(recall)]
-        };
+        let turn = |recall: &str| vec![sys("persona"), sys("tool-schema"), user("q"), sys(recall)];
         let cache = crate::cache::PrefixCache::new(8);
         let first = crate::cache::hash_text(&stable_prefix_text(&turn("召回 A")));
         let second = crate::cache::hash_text(&stable_prefix_text(&turn("召回 B")));
@@ -376,7 +385,10 @@ mod tests {
         ];
         // 重排不得移动中段 System（边界一致）
         let ordered = reorder_stable_prefix(&msgs);
-        assert!(matches!(ordered[3], Message::System { .. }), "中段 System 应保持原位");
+        assert!(
+            matches!(ordered[3], Message::System { .. }),
+            "中段 System 应保持原位"
+        );
         assert_eq!(ordered.len(), msgs.len());
         // 指纹只覆盖 leading run，与重排边界一致
         assert_eq!(stable_prefix_text(&msgs), "persona\nkb");

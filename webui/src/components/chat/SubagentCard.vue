@@ -190,7 +190,7 @@ const timeFull = computed(() => fullTime(props.message.ts))
 
 .agent-card__title {
   color: var(--text);
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
   font-weight: 650;
   line-height: 1.4;
 }
@@ -200,7 +200,7 @@ const timeFull = computed(() => fullTime(props.message.ts))
   border-radius: var(--radius-full);
   color: var(--text-dim);
   flex-shrink: 0;
-  font-size: 0.625rem;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   letter-spacing: 0.05em;
   line-height: 1.2;
@@ -243,7 +243,7 @@ const timeFull = computed(() => fullTime(props.message.ts))
 
 .agent-card__summary {
   color: var(--text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
   line-height: 1.55;
   margin: 0;
   overflow-wrap: anywhere;
@@ -264,7 +264,7 @@ const timeFull = computed(() => fullTime(props.message.ts))
   color: var(--accent);
   cursor: pointer;
   font: inherit;
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
   padding: 0;
 }
@@ -284,7 +284,7 @@ const timeFull = computed(() => fullTime(props.message.ts))
   border-radius: var(--radius-sm);
   color: var(--text-dim);
   font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: var(--fs-2xs);
   line-height: 1.4;
   min-width: 0;
   overflow: hidden;
@@ -348,7 +348,7 @@ const timeFull = computed(() => fullTime(props.message.ts))
 
 .agent-card__details {
   border-top: 1px solid var(--hairline);
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   margin: 0.125rem 0 0;
   padding-top: 0.375rem;
 }
@@ -366,7 +366,7 @@ const timeFull = computed(() => fullTime(props.message.ts))
   border-radius: var(--radius-sm);
   color: var(--text-muted);
   font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: var(--fs-2xs);
   line-height: 1.5;
   margin: 0.375rem 0 0;
   max-height: 200px;

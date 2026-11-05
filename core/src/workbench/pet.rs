@@ -75,6 +75,14 @@ pub struct PetStore {
     pub energy: u8,
     pub affection: u32,
     pub last_ms: u64,
+    /// 最近一次**真实互动**（pet/feed）的时刻。
+    ///
+    /// 为什么不能拿 `last_ms` 代替：`last_ms` 是「衰减记账位」，`status()` 每次 tick
+    /// 都会把它往前推 —— 它回答的是「我算到哪儿了」，不是「我们上次什么时候说过话」。
+    /// 助理的「好久没见」必须有真时间戳，拿衰减位算出来的只会是假亲近。
+    /// `#[serde(default)]` 让旧台账读回来是 `None`（从没记过），而不是 0 毫秒这种伪证据。
+    #[serde(default)]
+    pub interacted_at_ms: Option<i64>,
 }
 
 /// 返回给前端的桌宠状态视图。
@@ -109,6 +117,7 @@ fn load_store() -> PetStore {
         energy: 100,
         affection: 0,
         last_ms: now_ms(),
+        interacted_at_ms: None,
     };
     match std::fs::read_to_string(store_path()) {
         Ok(s) => serde_json::from_str(&s).unwrap_or_else(|_| default()),
@@ -191,12 +200,19 @@ pub fn interact(action: &str) -> Result<PetView, String> {
     store.mood = mood_str(next.mood).to_string();
     store.affection = store.affection.saturating_add(1);
     store.last_ms = now_ms();
+    store.interacted_at_ms = Some(store.last_ms as i64);
     save_store(&store);
     Ok(PetView {
         mood: store.mood.clone(),
         energy: store.energy,
         affection: store.affection,
     })
+}
+
+/// 最近一次真实互动的时刻（毫秒）。`None` = 台账里从没记过 ——
+/// 助理侧据此决定「好久没见」这句话有没有资格说，拿 `None` 当 0 就是伪证据。
+pub fn interacted_at_ms() -> Option<i64> {
+    load_store().interacted_at_ms
 }
 
 #[cfg(test)]
@@ -236,6 +252,7 @@ mod tests {
             energy: 80,
             affection: 0,
             last_ms: now_ms() - 25_000,
+            interacted_at_ms: None,
         });
 
         let v1 = status();
@@ -286,5 +303,53 @@ mod tests {
         };
         let t = tick(&zero, 1000); // 不低于 0
         assert_eq!(t.energy, 0);
+    }
+
+    fn iso_dir(tag: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("pet_{tag}_{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::persistence::config::Config::set_config_dir_override(dir.clone());
+        dir
+    }
+
+    /// #89 助理桥依赖此戳：互动时间必须是**真的互动**，不是衰减记账位。
+    #[test]
+    fn interact_stamps_interaction_time_and_status_does_not() {
+        let dir = iso_dir("stamp");
+        assert_eq!(interacted_at_ms(), None, "全新台账没有互动可报");
+
+        let before = now_ms() as i64;
+        interact("pet").unwrap();
+        let at = interacted_at_ms().expect("互动后必须有时间戳");
+        assert!(at >= before && at <= now_ms() as i64, "时间戳应落在本次调用窗口内");
+
+        // 反证：status() 会推进 last_ms，但它**不得**被当成互动时间。
+        let mut store = load_store();
+        store.last_ms = 0; // 制造一次必然发生的 tick
+        save_store(&store);
+        status();
+        assert_eq!(
+            interacted_at_ms(),
+            Some(at),
+            "last_ms 被 tick 改写时，互动时间戳必须原地不动"
+        );
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// 旧台账（还没有这个字段）必须读成 `None`，而不是 `Some(0)`。
+    /// 写成 0 会让助理算出「距今 50 多年没说话」，然后当真。
+    #[test]
+    fn legacy_ledger_without_the_field_reads_as_none() {
+        let dir = iso_dir("legacy");
+        std::fs::write(
+            dir.join("pet_state.json"),
+            r#"{"mood":"idle","energy":55,"affection":3,"last_ms":123}"#,
+        )
+        .unwrap();
+        let store = load_store();
+        assert_eq!(store.interacted_at_ms, None, "缺字段必须回落 None（serde default）");
+        assert_eq!(store.energy, 55, "其余字段照常读回，别把老台账读丢");
+        assert_eq!(interacted_at_ms(), None);
+        std::fs::remove_dir_all(&dir).ok();
     }
 }

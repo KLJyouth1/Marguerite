@@ -18,15 +18,19 @@ describe('workbench layout', () => {
       .toBe('mobile-dialog')
   })
 
-  it('preserves a 480px chat column and caps the pane at 70 percent', () => {
-    expect(workbenchDynamicMax(1200)).toBe(720)
+  it('preserves a 560px chat column and caps the pane at 70 percent', () => {
+    expect(workbenchDynamicMax(1200)).toBe(636)
     expect(workbenchDynamicMax(2000)).toBe(1400)
-    expect(workbenchDynamicMax(960)).toBe(480)
+    expect(workbenchDynamicMax(960)).toBe(396)
+    // 并排阈值由「工作台最小宽 + 聊天列下限 + 内容区留边」推导，不是独立断点。
+    expect(workbenchLayoutMode({ availableWidth: 924 })).toBe('split')
+    expect(workbenchLayoutMode({ availableWidth: 923 })).toBe('overlay')
   })
 
   it('does not overwrite the desktop preference when resolving narrow modes', () => {
     const preference = { version: 1 as const, width: 600, source: 'user' as const }
-    expect(workbenchEffectiveWidth(preference, 'split', 1080)).toBe(600)
+    // 1080px 下聊天列下限 560 + 内容留边 4 把工作台上限压到 516，偏好本身不被改写。
+    expect(workbenchEffectiveWidth(preference, 'split', 1080)).toBe(516)
     expect(workbenchEffectiveWidth(preference, 'overlay', 500)).toBe(476)
     expect(workbenchEffectiveWidth(preference, 'mobile-dialog', 390)).toBe(390)
     expect(preference.width).toBe(600)

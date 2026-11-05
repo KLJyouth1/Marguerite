@@ -854,10 +854,19 @@ function providerCatalogLabel(providerId: string): string {
     || providerId
 }
 
+// 自定义服务商（多实例）走独立的 `providers.custom.*` 面板，其模型档案的
+// provider id 以 `customcp_` 开头。通用「已配置服务商」列表必须排除它们，
+// 否则同一份 models.json 会在两个面板里各出现一次，并且通用编辑器会用
+// 「单档案 upsert」覆盖多模型服务商。
+const CUSTOM_PROVIDER_ID_PREFIX = 'customcp_'
+function isCustomProviderId(providerId: string): boolean {
+  return providerId.trim().toLowerCase().startsWith(CUSTOM_PROVIDER_ID_PREFIX)
+}
+
 const storedProfileIds = computed(() => new Set(
   Object.keys(config.value.llm_profiles || {})
     .map(providerId => normalizeProviderId(providerId))
-    .filter(Boolean),
+    .filter(providerId => Boolean(providerId) && !isCustomProviderId(providerId)),
 ))
 
 function storedProfileConfig(providerId: string): StoredLlmProfileConfig {
@@ -899,7 +908,7 @@ const configuredProviders = computed<ConfiguredProviderView[]>(() => {
   const active = normalizeProviderId(currentProvider.value)
   const rows = new Map<string, ConfiguredProviderView>()
   const activeCredential = status.value.llmCredentialStatus || {}
-  if (active && hasConfiguredPrimaryProvider.value) {
+  if (active && hasConfiguredPrimaryProvider.value && !isCustomProviderId(active)) {
     rows.set(active, {
       providerId: active,
       label: providerCatalogLabel(active),
@@ -922,7 +931,7 @@ const configuredProviders = computed<ConfiguredProviderView[]>(() => {
   // when an older Gateway omits the additive llmProfileStatus field; the
   // status rows below enhance these cards with readiness when available.
   for (const id of storedProfileIds.value) {
-    if (!id || id === active) continue
+    if (!id || id === active || isCustomProviderId(id)) continue
     rows.set(id, {
       providerId: id,
       label: providerCatalogLabel(id),
@@ -941,7 +950,7 @@ const configuredProviders = computed<ConfiguredProviderView[]>(() => {
   }
   for (const profile of status.value.llmProfileStatus || []) {
     const id = normalizeProviderId(profile.provider)
-    if (!id) continue
+    if (!id || isCustomProviderId(id)) continue
     // llmProfileStatus covers every deployment referenced by Router or
     // Ensemble so those surfaces can show readiness. A status row alone does
     // not mean a persisted llm_profile exists. Showing route-only rows here

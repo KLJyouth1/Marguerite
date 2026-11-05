@@ -167,7 +167,7 @@ const bodyLabel = computed(() => {
 
 .msg-artifact-name {
   color: var(--text);
-  font-size: 0.9375rem;
+  font-size: var(--fs-md);
   font-weight: 500;
   line-height: 1.35;
   overflow: hidden;
@@ -260,7 +260,7 @@ const bodyLabel = computed(() => {
   box-shadow: var(--focus-ring);
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   .msg-artifact-body {
     grid-template-columns: 2.25rem minmax(0, 1fr);
     gap: var(--sp-2);

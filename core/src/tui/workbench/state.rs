@@ -287,7 +287,7 @@ pub struct ToolCallEntry {
     pub summary: String,
 }
 
-/// 记忆引用条目（右栏 Memory）
+/// 记忆召回条目（右栏 Memory；由 `MemoryRecall` 事件填充）
 #[derive(Debug, Clone)]
 pub struct MemoryRefEntry {
     /// 键
@@ -912,30 +912,31 @@ impl WorkbenchState {
                     });
                 }
             }
-            EventType::Plan => {
-                let summary = str_of(&env.payload, "summary");
-                let summary = if summary.is_empty() {
-                    "计划已生成"
-                } else {
-                    summary
-                };
-                self.chat.messages.push(ChatMessage {
-                    role: ChatRole::System,
-                    content: summary.to_string(),
-                });
-            }
             EventType::Approval => {
-                let id = str_of(&env.payload, "id").to_string();
-                let tool = str_of(&env.payload, "tool").to_string();
-                let args = str_of(&env.payload, "args").to_string();
-                let risk = str_of(&env.payload, "risk").to_string();
-                self.approval = Some(PendingApprovalView {
-                    id,
-                    tool,
-                    args,
-                    risk,
-                });
-                self.interaction = InteractionState::AwaitingApproval;
+                // A1：同一事件类型有两种帧——挂起（无 resolution）与裁决（带
+                // resolution）。裁决帧只清掉挂起视图（回合仍在跑 → 回到 Processing），
+                // 否则超时/拒绝之后 TUI 会重新弹出同一张过期的确认卡。
+                if env.payload.get("resolution").is_some() {
+                    let id = str_of(&env.payload, "id");
+                    if self.approval.as_ref().is_some_and(|pending| pending.id == id) {
+                        self.approval = None;
+                    }
+                    if self.interaction == InteractionState::AwaitingApproval {
+                        self.interaction = InteractionState::Processing;
+                    }
+                } else {
+                    let id = str_of(&env.payload, "id").to_string();
+                    let tool = str_of(&env.payload, "tool").to_string();
+                    let args = str_of(&env.payload, "args").to_string();
+                    let risk = str_of(&env.payload, "risk").to_string();
+                    self.approval = Some(PendingApprovalView {
+                        id,
+                        tool,
+                        args,
+                        risk,
+                    });
+                    self.interaction = InteractionState::AwaitingApproval;
+                }
             }
             EventType::Progress => {
                 let p = env
@@ -945,17 +946,24 @@ impl WorkbenchState {
                     .unwrap_or(0) as u8;
                 self.progress = Some(p);
             }
-            EventType::MemoryRef => {
-                let key = str_of(&env.payload, "key").to_string();
-                let conf = env
+            // 记忆召回（联想记忆网络）：`ids` + `topScore` 是真实载荷。
+            // 旧 `memory_ref` 事件零构造点，已删除；右栏「记忆」改由这条
+            // 真有发布点的事件驱动，不再是永久空面板。
+            EventType::MemoryRecall => {
+                let top = env
                     .payload
-                    .get("confidence")
+                    .get("topScore")
                     .and_then(|v| v.as_f64())
                     .unwrap_or(0.0) as f32;
-                self.memory_refs.push(MemoryRefEntry {
-                    key,
-                    confidence: conf,
-                });
+                self.memory_refs.clear();
+                if let Some(ids) = env.payload.get("ids").and_then(|v| v.as_array()) {
+                    for id in ids.iter().filter_map(|v| v.as_str()) {
+                        self.memory_refs.push(MemoryRefEntry {
+                            key: id.to_string(),
+                            confidence: top,
+                        });
+                    }
+                }
             }
             EventType::Error => {
                 let msg = str_of(&env.payload, "message").to_string();
@@ -1041,11 +1049,13 @@ impl WorkbenchState {
             EventType::ArtifactUpdated => {}
             // 桌面动作完成（Epic C）：TUI 忽略，仅 Web UI 渲染审计回执。
             EventType::DesktopActionDone => {}
-            // 记忆召回（联想记忆网络）：TUI 不经网关总线，忽略（Web UI 据此构建筑）。
-            EventType::MemoryRecall => {}
             // 回合保活心跳：只证明「这一轮还活着」，不携带任何视图状态。
             // TUI 的存活判据是事件流本身（每帧刷新 last_event_at），故此处无副作用。
             EventType::RunHeartbeat => {}
+            // 代码审查完成（线 A）：TUI 不是审查面板的宿主，忽略；
+            // 但必须显式列出而不是靠 `_` 通配 —— 通配会让「新增事件忘了处理」
+            // 在编译期静默通过，而这正是本仓反复踩的坑。
+            EventType::ReviewDone => {}
             // 升级路径（M2-C4）：护栏决定「停下问人」，四场景结构化 escalation。
             // TUI 复用审批视图（AwaitingApproval），展示触发场景 + 原因，fail-closed 等待确认。
             EventType::Escalation => {

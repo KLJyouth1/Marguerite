@@ -163,7 +163,7 @@ body > .settings-overlay .settings-modal .settings-rail__item:not(:disabled):act
 
 .sidebar-brand-text {
   font-family: var(--font-sans);
-  font-size: 0.9375rem;
+  font-size: var(--fs-md);
   font-weight: 650;
   letter-spacing: -0.02em;
 }
@@ -424,7 +424,7 @@ body > .settings-overlay .settings-modal .settings-rail__item:not(:disabled):act
   color: var(--sidebar-text-soft);
   cursor: pointer;
   font: inherit;
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   min-width: 0;
   padding: 6px 2px;
   white-space: nowrap;
@@ -566,7 +566,7 @@ body > .settings-overlay .settings-modal .settings-rail__item:not(:disabled):act
 }
 
 .control-stat__value {
-  font-size: 1.9rem;
+  font-size: var(--fs-xl);
   font-weight: 650;
   letter-spacing: -0.035em;
 }
@@ -647,7 +647,7 @@ body > .settings-overlay .settings-modal .settings-rail__item:not(:disabled):act
   border: 0;
   border-radius: 0;
   box-shadow: none;
-  font-size: 1rem;
+  font-size: var(--fs-md);
   line-height: 1.5;
   min-height: 40px;
   padding: 8px 0;
@@ -790,49 +790,28 @@ body > .settings-overlay .settings-modal .settings-rail__item:not(:disabled):act
 
 /* The composer is a single floating work surface. A quiet hairline, a top
    highlight, and two shadow depths create separation without a heavy frame. */
-#app .chat .chat-input-panel {
-  background: color-mix(in srgb, var(--bg-surface) 97%, var(--bg-surface-2));
-  border-color: color-mix(in srgb, var(--text) 9%, transparent);
-  box-shadow:
+/* Composer surface: token authority only. ChatComposer consumes these; themes
+   override the same tokens on `.chat` instead of racing #app selectors. */
+.chat {
+  --composer-bg: color-mix(in srgb, var(--bg-surface) 97%, var(--bg-surface-2));
+  --composer-bg-focus: var(--bg-surface);
+  --composer-bg-floating: color-mix(in srgb, var(--bg-surface) 72%, transparent);
+  --composer-bg-floating-focus: color-mix(in srgb, var(--bg-surface) 85%, transparent);
+  --composer-bg-docked: var(--bg-surface);
+  --composer-border: color-mix(in srgb, var(--text) 9%, transparent);
+  --composer-border-focus: color-mix(in srgb, var(--text) 18%, transparent);
+  --composer-shadow:
     inset 0 1px 0 var(--elev-highlight),
     0 1px 2px color-mix(in srgb, var(--text) 7%, transparent),
     0 16px 38px -26px color-mix(in srgb, var(--text) 30%, transparent);
-  min-height: 120px;
-  transition: border-color var(--transition), box-shadow var(--transition), background var(--transition);
-}
-
-#app .chat .chat-input-panel:focus-within,
-#app .chat .chat-composer--new-landing .chat-input-panel:focus-within {
-  background: var(--bg-surface);
-  border-color: color-mix(in srgb, var(--text) 18%, transparent);
-  box-shadow:
+  --composer-shadow-focus:
     inset 0 1px 0 var(--elev-highlight),
     0 0 0 3px color-mix(in srgb, var(--accent) 7%, transparent),
     0 2px 5px color-mix(in srgb, var(--text) 8%, transparent),
     0 18px 42px -26px color-mix(in srgb, var(--text) 34%, transparent);
-}
-
-/* Only the opted-in conversation composer is translucent. Landing and other
-   ChatComposer consumers retain the established opaque surface. */
-#app .chat .chat-composer--floating .chat-input-panel {
-  background: color-mix(in srgb, var(--bg-surface) 72%, transparent);
-}
-
-#app .chat .chat-composer--floating .chat-input-panel:focus-within {
-  background: color-mix(in srgb, var(--bg-surface) 85%, transparent);
-}
-
-@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-  #app .chat .chat-composer--floating .chat-input-panel {
-    background: var(--bg-surface);
-  }
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  #app .chat .chat-composer--floating .chat-input-panel,
-  #app .chat .chat-composer--floating .chat-input-panel:focus-within {
-    background: var(--bg-surface);
-  }
+  --composer-shadow-floating: var(--composer-shadow);
+  --composer-min-height: 120px;
+  --composer-icon-btn: 32px;
 }
 
 #app .chat .chat-textarea,
@@ -846,11 +825,17 @@ body > .settings-overlay .settings-modal .settings-rail__item:not(:disabled):act
   padding: 2px 10px 10px;
 }
 
-#app .chat .chat-input-panel .btn--icon {
-  height: 32px;
-  min-height: 32px;
-  min-width: 32px;
-  width: 32px;
+.chat .chat-input-panel .btn--icon {
+  height: var(--composer-icon-btn, 32px);
+  min-height: var(--composer-icon-btn, 32px);
+  min-width: var(--composer-icon-btn, 32px);
+  width: var(--composer-icon-btn, 32px);
+}
+
+@media (max-width: 767.98px) {
+  .chat {
+    --composer-icon-btn: 44px;
+  }
 }
 
 #app .chat .chat-input-panel .btn--ghost:not(:disabled):hover {
@@ -905,7 +890,7 @@ body > .settings-overlay .settings-modal .settings-modal__head {
 }
 
 body > .settings-overlay .settings-modal .settings-modal__title {
-  font-size: 1.25rem;
+  font-size: var(--fs-lg);
   font-weight: 680;
   letter-spacing: -0.025em;
 }
@@ -992,7 +977,7 @@ body > .settings-overlay .settings-modal .setup-provider-empty {
   border-radius: var(--radius-card);
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   .content:not(.content--chat) {
     padding: calc(54px + env(safe-area-inset-top, 0px)) var(--sp-4)
       calc(var(--mobile-tabbar-h) + var(--sp-6) + env(safe-area-inset-bottom, 0px));
@@ -1024,6 +1009,11 @@ body > .settings-overlay .settings-modal .setup-provider-empty {
 
   body > .settings-overlay .settings-modal .settings-panel {
     padding: var(--sp-4);
+    /* 底栏（.settings-foot）是独立 flex 行，小屏滚动到底时最后一段（语言等）
+       会与页脚文字贴在一起；补一段与页脚同量级的呼吸位，并叠加安全区，
+       避免看起来像被底栏压住。 */
+    padding-bottom: calc(var(--sp-6) + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(var(--sp-6) + env(safe-area-inset-bottom));
   }
 }
 

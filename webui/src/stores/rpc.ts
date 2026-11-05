@@ -209,6 +209,18 @@ export const useRpcStore = defineStore('rpc', () => {
     client.value.connect(url, token)
   }
 
+  /**
+   * 用已保存的连接设置重新握手。供「网关不可达」横幅的「重新连接」按钮使用：
+   * 不复用旧 socket（它可能已经停在一个不会自愈的 closed 状态）。
+   */
+  function reconnect() {
+    const { url, token } = loadConnectionSettings()
+    if (client.value) client.value.disconnect()
+    error.value = null
+    connectedToken = token || null
+    client.value?.connect(url, token || undefined)
+  }
+
   function applyLinkTokenFromUrl(): boolean {
     const settings = consumeLinkTokenFromUrl()
     if (!settings) return false
@@ -318,6 +330,7 @@ export const useRpcStore = defineStore('rpc', () => {
     canChooseProject,
     init,
     connect,
+    reconnect,
     applyLinkTokenFromUrl,
     disconnect,
     supportsMethod,

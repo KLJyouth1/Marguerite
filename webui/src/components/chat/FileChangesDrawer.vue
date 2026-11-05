@@ -9,6 +9,17 @@
     >
       <header class="fcd-head">
         <h3 class="fcd-head__title">{{ t('chat.fileChange.title') }}</h3>
+        <button
+          v-if="!loading && pendingCount > 0"
+          type="button"
+          class="btn btn--ghost fcd-head__accept-all"
+          data-testid="file-changes-accept-all"
+          :disabled="acceptingAll"
+          :aria-busy="acceptingAll ? 'true' : 'false'"
+          @click="onAcceptAll"
+        >
+          {{ t('chat.fileChange.accept') }} · {{ pendingCount }}
+        </button>
         <span v-if="!loading" class="fcd-head__count" aria-hidden="true">{{ changes.length }}</span>
         <button
           type="button"
@@ -29,6 +40,7 @@
           <li v-for="change in changes" :key="changeKey(change)" class="fcd-item">
             <FileChangeCard
               :change="change"
+              :accepted="isAccepted(change)"
               :rejecting="revertingKeys.has(changeKey(change))"
               @accept="onAccept"
               @reject="onReject"
@@ -68,15 +80,26 @@ useDialogA11y(drawerRef, computed(() => props.open), () => emit('close'))
 const { changes, loading, load } = useFileChanges({ rpc })
 const loadFailed = ref(false)
 const revertingKeys = ref<Set<string>>(new Set())
+const acceptedKeys = ref<Set<string>>(new Set())
+const acceptingAll = ref(false)
 
 function changeKey(change: FileChangePayload): string {
   return `${change.path}:${change.ts}`
 }
 
+function isAccepted(change: FileChangePayload): boolean {
+  return acceptedKeys.value.has(changeKey(change))
+}
+
+/** 尚未接受的变更（「接受全部」的待办集合，按当前列表顺序）。 */
+const pendingChanges = computed(() => changes.value.filter(change => !isAccepted(change)))
+const pendingCount = computed(() => pendingChanges.value.length)
+
 watch(
   () => props.open,
   (open) => {
     if (!open) return
+    acceptedKeys.value = new Set()
     loadFailed.value = false
     void load().then((ok) => {
       loadFailed.value = !ok
@@ -84,8 +107,44 @@ watch(
   },
 )
 
-function onAccept(_change: FileChangePayload) {
+/**
+ * 接受一条变更：既有语义是「保留磁盘上的改动」，只做本地确认
+ * （后端只有 `workspace.file_changes.list` / `.revert`，没有 accept 方法）。
+ * 单文件点击与「接受全部」共用此函数，避免两处各写一套。
+ */
+async function acceptChange(change: FileChangePayload): Promise<{ ok: boolean; error?: string }> {
+  if (typeof change.path !== 'string' || !change.path.trim()) {
+    return { ok: false, error: "missing 'path'" }
+  }
+  const key = changeKey(change)
+  if (!acceptedKeys.value.has(key)) {
+    acceptedKeys.value = new Set([...acceptedKeys.value, key])
+  }
+  return { ok: true }
+}
+
+function onAccept(change: FileChangePayload) {
   // Accept keeps the change on disk; the card already flips to "已接受" locally.
+  void acceptChange(change)
+}
+
+/** 串行接受全部待接受项；任一失败即停止，已接受的状态保留。 */
+async function onAcceptAll() {
+  if (acceptingAll.value) return
+  const pending = pendingChanges.value.slice()
+  if (pending.length === 0) return
+  acceptingAll.value = true
+  try {
+    for (const change of pending) {
+      const result = await acceptChange(change)
+      if (!result.ok) {
+        pushToast(result.error || t('chat.fileChange.loadFailed'), { tone: 'danger' })
+        return
+      }
+    }
+  } finally {
+    acceptingAll.value = false
+  }
 }
 
 async function onReject(change: FileChangePayload) {
@@ -119,7 +178,7 @@ async function onReject(change: FileChangePayload) {
 .fcd-overlay {
   position: fixed;
   inset: 0;
-  z-index: 100;
+  z-index: var(--layer-drawer-scrim);
   background: color-mix(in srgb, var(--bg) 40%, transparent);
 }
 
@@ -155,6 +214,13 @@ async function onReject(change: FileChangePayload) {
   color: var(--text-muted);
   font-family: var(--font-mono);
   font-size: var(--fs-xs);
+}
+
+.fcd-head__accept-all {
+  height: 28px;
+  padding: 0 var(--sp-2);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
 }
 
 .fcd-body {

@@ -32,6 +32,7 @@
             <span class="artifacts-row__path">{{ a.path }}</span>
           </span>
           <span class="artifacts-row__actions">
+            <button class="btn btn--sm btn--ghost" @click="details(a)">artifacts.get</button>
             <button class="btn btn--sm btn--ghost" :disabled="!a.present" @click="open(a)">
               <Icon name="externalLink" :size="14" /><span>{{ t('artifacts.open') }}</span>
             </button>
@@ -155,6 +156,17 @@ function reload() {
 function loadMore() {
   if (!hasMore.value) return
   void fetchPage(false)
+}
+
+/** `artifacts.get`：单条详情（mime / session_key / 完整路径），此前只有后端与测试。 */
+async function details(a: ArtifactRow) {
+  try {
+    const res = await rpc.call<Record<string, unknown>>('artifacts.get', { id: a.id })
+    const row = (res.artifact && typeof res.artifact === 'object' ? res.artifact : res) as Record<string, unknown>
+    note.value = `artifacts.get: ${String(row.mime ?? row.name ?? a.name)} · ${String(row.session_key ?? a.session_key ?? '—')} · ${String(row.path ?? a.path)}`
+  } catch (e) {
+    note.value = `artifacts.get 失败：${e instanceof Error ? e.message : String(e)}`
+  }
 }
 
 async function open(a: ArtifactRow) {
@@ -283,7 +295,7 @@ onMounted(() => void fetchPage(true))
   justify-content: center;
   padding: 10px 0 4px;
 }
-@media (max-width: 720px) {
+@media (max-width: 767.98px) {
   .artifacts-row {
     flex-wrap: wrap;
   }

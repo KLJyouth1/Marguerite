@@ -10,6 +10,7 @@ import SetupProviderCredentialCard from '@/components/setup/SetupProviderCredent
 import SetupProviderRecommendation from '@/components/setup/SetupProviderRecommendation.vue'
 import SetupModelCombobox from '@/components/setup/SetupModelCombobox.vue'
 import SetupProviderCatalogDialog from '@/components/setup/SetupProviderCatalogDialog.vue'
+import CustomProvidersSection from '@/components/settings/CustomProvidersSection.vue'
 import type {
   ConnectionState,
   DiscoveredModel,
@@ -148,6 +149,7 @@ const editorDialogRef = ref<HTMLElement | null>(null)
 const sectionRef = ref<HTMLElement | null>(null)
 const pendingRemoval = ref<{ providerId: string; index: number } | null>(null)
 const dialogInvoker = ref<HTMLElement | null>(null)
+const customProvidersRef = ref<InstanceType<typeof CustomProvidersSection> | null>(null)
 
 const selectedProviderLabel = computed(() => (
   props.panel.credentialPanel?.providerLabel || props.panel.providerSelected
@@ -206,6 +208,12 @@ const visibleConfiguredProviders = computed(() => (
 
 function chooseAddProvider(providerId: string) {
   emit('addProvider', providerId)
+}
+
+/// 服务商选择器里置顶的「自定义」条目：关闭内置选择器，打开自定义服务商表单。
+function chooseCustomProvider() {
+  closeAddPicker(false)
+  customProvidersRef.value?.openCreate()
 }
 
 function closeAddPicker(restoreFocus = true) {
@@ -703,6 +711,10 @@ const tokenRhythmCredentialReplacementRequired = computed(() => (
       </button>
     </div>
 
+    <!-- 自定义服务商（多实例）固定置顶：先于所有内置厂商出现，带独立的「自定义」
+         类型标记。数据源是 providers.custom.*（custom_providers.json + models.json）。 -->
+    <CustomProvidersSection ref="customProvidersRef" :disabled="providerBusy" />
+
     <fieldset
       class="setup-provider-interactions"
       :disabled="providerBusy"
@@ -1128,6 +1140,7 @@ const tokenRhythmCredentialReplacementRequired = computed(() => (
                 embedded
                 @close="closeAddPicker"
                 @select="chooseAddProvider"
+                @select-custom="chooseCustomProvider"
               />
 
               <div
@@ -1799,7 +1812,7 @@ const tokenRhythmCredentialReplacementRequired = computed(() => (
   justify-content: center;
   padding: var(--sp-6);
   position: fixed;
-  z-index: 900;
+  z-index: var(--layer-modal-top);
 }
 
 .setup-provider-modal {
@@ -1974,7 +1987,7 @@ const tokenRhythmCredentialReplacementRequired = computed(() => (
   }
 }
 
-@container provider-panel (max-width: 720px) {
+@container provider-panel (max-width: 767.98px) {
   .setup-provider-page__head {
     align-items: flex-start;
     flex-direction: column;
@@ -2017,7 +2030,7 @@ const tokenRhythmCredentialReplacementRequired = computed(() => (
   }
 }
 
-@container provider-panel (max-width: 560px) {
+@container provider-panel (max-width: 640px) {
   .setup-provider-card {
     align-items: stretch;
     display: grid;

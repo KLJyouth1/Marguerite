@@ -98,7 +98,7 @@ const liveMode = computed(() => {
 .chat-compaction-event--running .chat-compaction-event__marker {
   border-color: var(--accent);
   border-right-color: transparent;
-  animation: compactionEventSpin 0.9s linear infinite;
+  animation: compactionEventSpin var(--dur-ambient-900) linear infinite;
 }
 
 @keyframes compactionEventSpin {
@@ -112,7 +112,7 @@ const liveMode = computed(() => {
 .chat-compaction-event__detail {
   margin-left: auto;
   color: color-mix(in srgb, var(--text) 46%, transparent);
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -85,12 +85,12 @@
   --font-sans: var(--font-sans-default);
   --font-display: var(--font-display-default);
   --font-mono: "SFMono-Regular", ui-monospace, "Cascadia Code", "IBM Plex Mono", Menlo, "PingFang SC", "Hiragino Sans", "Microsoft YaHei", "Yu Gothic", monospace;
-  --fs-xs: 0.8125rem;   /* 13px (was 12) */
+  --fs-2xs: 0.6875rem;  /* 11px — secondary floor (was an undefined token with 11px fallback) */
+  --fs-xs: 0.75rem;    /* 12px — body floor */
   --fs-sm: 0.875rem;    /* 14px (was 13) */
   --fs-md: 1rem;        /* 16px (was 15) */
   --fs-lg: 1.1875rem;   /* 19px (was 18) */
   --fs-xl: 1.625rem;    /* 26px (was 24) */
-  --fs-2xl: 2rem;
 
   /* Platform brand marks — characteristic colors for the channel monogram
      tiles (NOT vendor logos; see ChannelBrandMark.vue). Theme-invariant:
@@ -156,6 +156,60 @@
   --dur-enter: 280ms;   /* entrances, drawers, modals */
   --dur-slow: 1200ms;   /* the one slow "breathing" ramp — frosted-glass/aurora cross-fades */
   --dur-pulse: 1800ms;  /* the single ambient "alive/working" loop period */
+
+  /* Ambient loop durations — exact values preserved from the 2026-11-03 motion audit.
+     Value-based names keep the mapping auditable; these are not new semantic tiers. */
+  --dur-ambient-500: 500ms;
+  --dur-ambient-600: 600ms;
+  --dur-ambient-700: 700ms;
+  --dur-ambient-800: 800ms;
+  --dur-ambient-900: 900ms;
+  --dur-ambient-1000: 1000ms;
+  --dur-ambient-1100: 1100ms;
+  --dur-ambient-1300: 1300ms;
+  --dur-ambient-1400: 1400ms;
+  --dur-ambient-1500: 1500ms;
+  --dur-ambient-1550: 1550ms;
+  --dur-ambient-1600: 1600ms;
+  --dur-ambient-2000: 2000ms;
+  --dur-ambient-2200: 2200ms;
+  --dur-ambient-2300: 2300ms;
+  --dur-ambient-2600: 2600ms;
+  --dur-ambient-2800: 2800ms;
+  --dur-ambient-3200: 3200ms;
+  --dur-ambient-3800: 3800ms;
+  --dur-ambient-5200: 5200ms;
+  --dur-ambient-6000: 6000ms;
+  --dur-ambient-9000: 9000ms;
+  --dur-ambient-12000: 12000ms;
+  --dur-ambient-24000: 24000ms;
+  --dur-ambient-26000: 26000ms;
+  --dur-ambient-32000: 32000ms;
+  --dur-ambient-34000: 34000ms;
+  --dur-ambient-46000: 46000ms;
+  --dur-ambient-60000: 60000ms;
+  --dur-ambient-96000: 96000ms;
+  --dur-ambient-108000: 108000ms;
+  --dur-ambient-118000: 118000ms;
+  --dur-ambient-132000: 132000ms;
+  --dur-ambient-142000: 142000ms;
+  /* Composer surface — the only authority for ChatComposer's panel.
+     Themes override these on `.chat`; no #app specificity and no !important. */
+  --composer-bg: var(--bg-surface);
+  --composer-bg-focus: var(--bg-surface);
+  --composer-bg-floating: color-mix(in srgb, var(--bg-surface) 72%, transparent);
+  --composer-bg-floating-focus: color-mix(in srgb, var(--bg-surface) 85%, transparent);
+  --composer-bg-docked: var(--bg-surface);
+  --composer-border: var(--border-strong);
+  --composer-border-focus: color-mix(in srgb, var(--text) 18%, transparent);
+  --composer-radius: var(--radius-modal);
+  --composer-shadow: var(--shadow-xs);
+  --composer-shadow-focus: var(--shadow-xs);
+  --composer-shadow-floating: var(--shadow-lg);
+  --composer-blur: 16px;
+  --composer-saturate: 140%;
+  --composer-min-height: 128px;
+
   --ease-standard: cubic-bezier(.2, 0, 0, 1);
   --ease-out: cubic-bezier(.2, .7, .2, 1);
   --ease-in: cubic-bezier(.4, 0, 1, 1);

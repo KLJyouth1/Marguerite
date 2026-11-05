@@ -76,7 +76,7 @@ const preview = computed(() => {
 .activity-narration {
   min-width: 0;
   color: var(--text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
   line-height: 1.58;
 }
 
@@ -144,7 +144,7 @@ const preview = computed(() => {
   flex: 0 0 auto;
   margin-left: auto;
   color: var(--text-dim);
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
 }
 
 .activity-narration--technical .activity-narration__summary {

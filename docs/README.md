@@ -56,6 +56,10 @@ See [Contributing](../CONTRIBUTING.md) for the individual gates and what each on
 - `design/`, `plans/`, `product/`, `qa/` — dated point-in-time working documents:
   the liquid-glass and provenance specs, remediation roadmaps, the PRD, and a test
   plan. They describe a moment, not the running contract.
+- `persona/` — the distilled user charter (`master-charter.yaml`), the dated
+  user-mind-model research record (`2026-11-02-user-mind-model.md`), and the
+  persona-charter loader interface draft (`loader-interface.md`). Personalization
+  working notes, not the running contract.
 - `internal/` — phase progress logs, the dated L3 sandbox security audit, and the
   local-model workbench design. Internal engineering records, not documentation.
 - `planning/`, `reports/`, `research/`, `uiux/`, `archive/` — historical working
@@ -64,8 +68,8 @@ See [Contributing](../CONTRIBUTING.md) for the individual gates and what each on
   code wins.
 
 `internal/`, `planning/`, `reports/`, `research/`, `uiux/`, `archive/`,
-`decisions/`, `legacy/`, `prd/`, `plans/`, `product/`, `qa/` and `design/` are
-excluded from the CLI-drift scan (`scripts/check-doc-cli-drift.py`) — they are
+`decisions/`, `legacy/`, `prd/`, `plans/`, `product/`, `qa/`, `design/` and
+`persona/` are excluded from the CLI-drift scan (`scripts/check-doc-cli-drift.py`) — they are
 history or working notes, not contract. Exclusion is a classification, never a
 silencing: a `docs/<sub>/` directory that is neither scanned nor listed here
 fails the gate instead of being skipped.

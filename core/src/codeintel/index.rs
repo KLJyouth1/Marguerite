@@ -14,6 +14,7 @@ use std::sync::Mutex;
 use std::time::UNIX_EPOCH;
 
 use rusqlite::{params, Connection};
+use sha2::{Digest, Sha256};
 use tree_sitter::{Language as TsLanguage, Node, Parser};
 
 use crate::guard::syntax::Language;
@@ -214,6 +215,48 @@ fn mtime_secs(path: &Path) -> u64 {
         .unwrap_or(0)
 }
 
+/// workspace 绝对路径 → 索引库文件名（**稳定 + 可追溯**）。
+///
+/// # 为什么不能只替换 `\ / :`（2026-11-02 实测缺陷）
+///
+/// 生产路径来自 `canonicalize()`，Windows 上带 verbatim 前缀 `\\?\D:\…`。
+/// 旧实现只把分隔符与冒号换成 `_`，`?` 原样留在文件名里 ——
+/// `?` 在 Windows 文件名中非法，SQLite 直接报
+/// `unable to open database file: …\idx___?_D__…`，整个代码索引不可用。
+///
+/// 这里的规则是**白名单**而不是黑名单：只保留 Unicode 字母数字与 `- _ .`，
+/// 其余（`? * " < > |`、控制字符、空白、分隔符……）一律换成 `_` ——
+/// 黑名单永远会漏掉某个平台/某个版本新增的保留字符。
+/// 可读前缀做长度截断后再追加原始路径的 SHA-256 前 16 位：
+/// 哈希保证「不同路径不撞库」，也让运维能从文件名反查它来自哪条路径。
+fn index_db_key(workspace: &Path) -> String {
+    let raw = workspace.to_string_lossy();
+    // 抹掉 Windows verbatim 前缀：`\\?\D:\ws` → `D:\ws`，`\\?\UNC\srv\ws` → `\\srv\ws`。
+    // 不去掉的话前缀里的 `?` 只能被替换成无意义的 `_`，可读性也一起丢掉。
+    let normalized = if let Some(rest) = raw.strip_prefix(r"\\?\UNC\") {
+        format!(r"\\{rest}")
+    } else if let Some(rest) = raw.strip_prefix(r"\\?\") {
+        rest.to_string()
+    } else {
+        raw.to_string()
+    };
+    let readable: String = normalized
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || matches!(c, '-' | '_' | '.') {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    // 单段文件名留出余量（Windows 传统上限 260；库目录本身可能已经不短）。
+    let prefix: String = readable.chars().take(80).collect();
+    let digest = Sha256::digest(normalized.as_bytes());
+    let hash: String = digest[..8].iter().map(|b| format!("{b:02x}")).collect();
+    format!("idx_{prefix}_{hash}.db")
+}
+
 /// 单 workspace 项目索引（SQLite 持久化，Mutex 串行化写）
 pub struct ProjectIndex {
     workspace: PathBuf,
@@ -225,11 +268,7 @@ impl ProjectIndex {
     /// 打开（或创建）索引库。`db_dir` 为 SQLite 落盘目录（生产用 data_dir/codeintel，测试用临时目录）。
     pub fn open(workspace: &Path, db_dir: &Path) -> anyhow::Result<Self> {
         std::fs::create_dir_all(db_dir)?;
-        let key = workspace
-            .to_string_lossy()
-            .replace(['\\', '/', ':'], "_")
-            .replace(' ', "_");
-        let db_path = db_dir.join(format!("idx_{key}.db"));
+        let db_path = db_dir.join(index_db_key(workspace));
         let conn = Connection::open(&db_path)?;
         conn.execute_batch(
             "CREATE TABLE IF NOT EXISTS files(
@@ -252,6 +291,8 @@ impl ProjectIndex {
              );
              CREATE INDEX IF NOT EXISTS idx_chunks_path ON chunks(path);",
         )?;
+        // 复用清单的表与主索引同库（同一 workspace 一个 SQLite），旧库打开即升级。
+        crate::codeintel::reuse::ensure_schema(&conn)?;
         Ok(Self {
             workspace: workspace.to_path_buf(),
             db: Mutex::new(conn),
@@ -261,6 +302,15 @@ impl ProjectIndex {
 
     pub fn workspace(&self) -> &Path {
         &self.workspace
+    }
+
+    /// 在锁内访问 SQLite 连接（复用清单等扩展表用；绝不把连接泄漏出去）。
+    pub(crate) fn with_db<T>(
+        &self,
+        f: impl FnOnce(&Connection) -> anyhow::Result<T>,
+    ) -> anyhow::Result<T> {
+        let db = self.db.lock().unwrap_or_else(|e| e.into_inner());
+        f(&db)
     }
 
     /// 增量刷新：只重解析 (mtime, size) 变化的文件，清理已删除文件的记录。
@@ -569,5 +619,49 @@ mod tests {
         let joined = chunks.join("\n");
         assert!(joined.contains("line 0"));
         assert!(joined.contains("line 99"));
+    }
+
+    /// 缺陷复现：canonicalize 在 Windows 产出的 `\\?\D:\…` 曾经把 `?` 带进库名，
+    /// SQLite 报 `unable to open database file`。这里直接钉住清洗结果。
+    #[test]
+    fn db_key_strips_verbatim_prefix_and_all_illegal_chars() {
+        let key = index_db_key(Path::new(r"\\?\D:\work\proj*?<>|\x"));
+        assert!(
+            !key.chars().any(|c| matches!(c, '?' | '*' | '"' | '<' | '>' | '|' | '\\' | '/' | ':')),
+            "库名仍含 Windows 非法字符：{key}"
+        );
+        assert!(!key.chars().any(char::is_control), "库名含控制字符：{key}");
+        assert!(key.starts_with("idx_D__work_proj"), "应保留可读前缀：{key}");
+        assert!(key.ends_with(".db") && key.contains('_'), "应有哈希后缀：{key}");
+
+        // 稳定：同一路径每次得到同一个名字；不同路径不撞库。
+        assert_eq!(key, index_db_key(Path::new(r"\\?\D:\work\proj*?<>|\x")));
+        assert_ne!(key, index_db_key(Path::new(r"\\?\D:\work\other")));
+        // 带与不带 verbatim 前缀的同一路径必须落同一个库（否则会出现两份索引）。
+        assert_eq!(
+            index_db_key(Path::new(r"\\?\D:\work\proj")),
+            index_db_key(Path::new(r"D:\work\proj"))
+        );
+    }
+
+    /// 真实打开：Windows 上 `canonicalize` 必然给出 verbatim 路径 —— 修复前这里会失败。
+    #[test]
+    fn opens_index_for_canonicalized_workspace() {
+        let ws = tmp_dir("verbatim");
+        let dbd = tmp_dir("verbatim_db");
+        write(&ws, "a.rs", "pub fn verbatim_ok() {}\n");
+        let canonical = std::fs::canonicalize(&ws).unwrap();
+        assert!(
+            canonical.to_string_lossy().contains("\\\\?\\") || !cfg!(windows),
+            "本用例要在 canonicalize 产出 verbatim 前缀的平台上真实复现：{}",
+            canonical.display()
+        );
+        let idx = ProjectIndex::open(&canonical, &dbd)
+            .unwrap_or_else(|e| panic!("打开库失败（库名清洗回归）：{e}"));
+        let r = idx.refresh().unwrap();
+        assert_eq!(r.files_updated, 1, "{r:?}");
+        assert!(!idx.symbols_named("verbatim_ok", 10).unwrap().is_empty());
+        let _ = std::fs::remove_dir_all(&ws);
+        let _ = std::fs::remove_dir_all(&dbd);
     }
 }

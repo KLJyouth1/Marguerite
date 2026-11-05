@@ -3,10 +3,10 @@
     <header class="control-stage__header">
       <div class="control-stage__title-block">
         <p class="expert-kicker">Agents · Experts · Swarm</p>
-        <h1 class="control-stage__title">智能体与专家中心</h1>
-        <p class="control-stage__subtitle">预设智能体 / 专家库（蒸馏行业经验）/ 模式蜂群规格 — 子代理扇出、工具白名单与记忆检索同一编排面。</p>
+        <h1 class="control-stage__title">{{ t('expertCenter.title') }}</h1>
+        <p class="control-stage__subtitle">{{ t('expertCenter.subtitle') }}</p>
       </div>
-      <div class="control-stage__actions"><button class="btn btn--ghost" @click="loadAll"><Icon name="refresh" :size="16" /><span>刷新</span></button></div>
+      <div class="control-stage__actions"><button class="btn btn--ghost" @click="loadAll"><Icon name="refresh" :size="16" /><span>{{ t('expertCenter.refresh') }}</span></button></div>
     </header>
 
     <section v-if="error" class="expert-error" role="alert">{{ error }}</section>
@@ -34,7 +34,7 @@
         <template v-else>{{ mainInitial }}</template>
       </div>
       <div class="ma-hero__body">
-        <p class="ma-hero__kicker">主智能体 · Main Agent</p>
+        <p class="ma-hero__kicker">{{ t('expertCenter.mainAgent.kicker') }}</p>
         <h2 id="ma-hero-name" class="ma-hero__name">{{ mainAgent.name }}</h2>
         <p class="ma-hero__desc">{{ mainAgent.description }}</p>
         <ul v-if="mainAgent.skills && mainAgent.skills.length" class="ma-hero__chips">
@@ -42,24 +42,24 @@
         </ul>
         <p class="ma-hero__meta">
           <span>id <code>{{ mainAgent.id }}</code></span>
-          <span>工具 {{ mainAgent.tools ? mainAgent.tools.length : 0 }}</span>
-          <span>技能 {{ mainAgent.skills ? mainAgent.skills.length : 0 }}</span>
-          <span>模型 {{ mainAgent.model || '默认路由' }}</span>
+          <span>{{ t('expertCenter.mainAgent.tools', { count: mainAgent.tools ? mainAgent.tools.length : 0 }) }}</span>
+          <span>{{ t('expertCenter.mainAgent.skills', { count: mainAgent.skills ? mainAgent.skills.length : 0 }) }}</span>
+          <span>{{ t('expertCenter.mainAgent.model', { model: mainAgent.model || t('expertCenter.mainAgent.defaultRoute') }) }}</span>
           <span :class="['ma-hero__state', mainAgent.enabled === false ? 'is-off' : 'is-on']">
-            {{ mainAgent.enabled === false ? '已停用（人格不注入）' : '已启用' }}
+            {{ mainAgent.enabled === false ? t('expertCenter.mainAgent.disabled') : t('expertCenter.mainAgent.enabled') }}
           </span>
         </p>
       </div>
       <div class="ma-hero__actions">
-        <button class="btn btn--primary" type="button" @click="startMainChat">开始对话</button>
+        <button class="btn btn--primary" type="button" @click="startMainChat">{{ t('expertCenter.mainAgent.startChat') }}</button>
         <button
           class="btn btn--ghost"
           type="button"
           :aria-expanded="personaOpen"
           aria-controls="ma-persona"
           @click="personaOpen = !personaOpen"
-        >{{ personaOpen ? '收起人设' : '查看人设' }}</button>
-        <button class="btn btn--ghost" type="button" @click="openAgents">智能体管理</button>
+        >{{ personaOpen ? t('expertCenter.mainAgent.hidePersona') : t('expertCenter.mainAgent.showPersona') }}</button>
+        <button class="btn btn--ghost" type="button" @click="openAgents">{{ t('expertCenter.mainAgent.manageAgents') }}</button>
       </div>
     </section>
 
@@ -72,7 +72,7 @@
         <p class="ma-skeleton ma-skeleton--line" style="width: 82%"></p>
         <p class="ma-skeleton ma-skeleton--line" style="width: 64%"></p>
       </div>
-      <span class="ma-sr">正在读取主智能体…</span>
+      <span class="ma-sr">{{ t('expertCenter.mainAgent.loading') }}</span>
     </section>
 
     <!-- 主智能体缺失：如实说明，不伪造一个占位身份。
@@ -80,92 +80,88 @@
          若不区分，「请求失败」会被渲染成「网关里没有 main」——把异常态说成空态。 -->
     <section v-else-if="!error" class="ma-hero ma-hero--missing" role="status">
       <div class="ma-hero__body">
-        <p class="ma-hero__kicker">主智能体 · Main Agent</p>
-        <h2 class="ma-hero__name">未找到主智能体（id: main）</h2>
+        <p class="ma-hero__kicker">{{ t('expertCenter.mainAgent.kicker') }}</p>
+        <h2 class="ma-hero__name">{{ t('expertCenter.mainAgent.missingTitle') }}</h2>
         <p class="ma-hero__desc">
-          网关返回的智能体清单里没有 <code>main</code>。默认会话（<code>agent:main:webchat:*</code>）
-          仍可对话，但不会注入任何人设。请到「智能体管理」页确认内置智能体是否被停用或清单读取失败。
+          {{ t('expertCenter.mainAgent.missingBody') }}
         </p>
-        <p class="ma-hero__meta"><button class="btn btn--ghost btn--sm" type="button" @click="loadAll">重新读取</button></p>
+        <p class="ma-hero__meta"><button class="btn btn--ghost btn--sm" type="button" @click="loadAll">{{ t('expertCenter.mainAgent.reload') }}</button></p>
       </div>
     </section>
 
     <section v-if="mainAgent && personaOpen" id="ma-persona" class="expert-card ma-persona">
-      <div class="expert-card__title">主智能体人设（system prompt · 只读）</div>
-      <pre class="ma-persona__text">{{ mainAgent.system_prompt || mainAgent.systemPrompt || '（该智能体未设置人设）' }}</pre>
-      <p class="expert-note">
-        人设来自内置台账 <code>agent/personas/senior-dev-engineer.md</code>，随会话键
-        <code>agent:main:*</code> 注入系统提示。内置智能体不可在此编辑；如需定制，
-        到「智能体管理」用「自定义」复制一份再改。
-      </p>
+      <div class="expert-card__title">{{ t('expertCenter.persona.title') }}</div>
+      <pre class="ma-persona__text">{{ mainAgent.system_prompt || mainAgent.systemPrompt || t('expertCenter.persona.empty') }}</pre>
+      <p class="expert-note">{{ t('expertCenter.persona.note') }}</p>
     </section>
 
     <!-- 模式与蜂群 -->
     <section v-if="spec" class="expert-card">
-      <div class="expert-card__title">模式与蜂群（mode.spec）</div>
+      <div class="expert-card__title">{{ t('expertCenter.mode.title') }}</div>
       <div class="expert-pills">
-        <span class="expert-pill expert-pill--accent">当前模式：{{ spec.label }}</span>
-        <span class="expert-pill">风险等级 {{ spec.risk_level }}</span>
-        <span class="expert-pill">工具白名单 {{ spec.allowed_tools }} / 黑名单 {{ spec.denied_tools }}</span>
+        <span class="expert-pill expert-pill--accent">{{ t('expertCenter.mode.current', { mode: spec.label }) }}</span>
+        <span class="expert-pill">{{ t('expertCenter.mode.risk', { risk: spec.risk_level }) }}</span>
+        <span class="expert-pill">{{ t('expertCenter.mode.allowlist', { allowed: spec.allowed_tools, denied: spec.denied_tools }) }}</span>
       </div>
       <div v-if="spec.bloom" class="expert-pills">
-        <span class="expert-pill">蜂群分片上限（数量上限）{{ spec.bloom.max_swarm_shards }}</span>
-        <span class="expert-pill">子专家上限 {{ spec.bloom.max_sub_experts }}</span>
-        <span class="expert-pill">推理深度 {{ spec.bloom.thinking_depth }}</span>
-        <span class="expert-pill">验证轮数 {{ spec.bloom.verification_passes }}</span>
-        <span class="expert-pill">思考强度 {{ spec.bloom.reasoning_effort }}</span>
-        <span class="expert-pill">快照安全网 {{ spec.bloom.snapshot_enabled ? '开' : '关' }}</span>
-        <span class="expert-pill">自主闭环预算 {{ spec.bloom.budget_tokens }} token / {{ spec.bloom.max_iterations }} 轮</span>
+        <span class="expert-pill">{{ t('expertCenter.mode.shards', { count: spec.bloom.max_swarm_shards }) }}</span>
+        <span class="expert-pill">{{ t('expertCenter.mode.subExperts', { count: spec.bloom.max_sub_experts }) }}</span>
+        <span class="expert-pill">{{ t('expertCenter.mode.depth', { count: spec.bloom.thinking_depth }) }}</span>
+        <span class="expert-pill">{{ t('expertCenter.mode.verification', { count: spec.bloom.verification_passes }) }}</span>
+        <span class="expert-pill">{{ t('expertCenter.mode.effort', { effort: spec.bloom.reasoning_effort }) }}</span>
+        <span class="expert-pill">{{ t('expertCenter.mode.snapshot', { state: spec.bloom.snapshot_enabled ? t('controlCenter.on') : t('controlCenter.off') }) }}</span>
+        <span class="expert-pill">{{ t('expertCenter.mode.budget', { budget: spec.bloom.budget_tokens, iterations: spec.bloom.max_iterations }) }}</span>
       </div>
-      <p class="expert-note">蜂群数量上限由内置模式规格（bloom.yaml / omni_transcend.yaml）决定；智能体、智能体团队、专家团队在 Bloom / OmniTranscend 模式下均可按此上限启动蜂群并行攻坚。</p>
+      <p class="expert-note">{{ t('expertCenter.mode.note') }}</p>
     </section>
     <!-- 模式规格缺失：此前整张卡静默消失，用户看到的是「页面少了块东西」而不是失败 -->
     <section v-else class="expert-card">
-      <div class="expert-card__title">模式与蜂群（mode.spec）</div>
-      <p class="expert-note expert-note--err">
-        模式规格未读取到（mode.spec 失败或网关未就绪）——本卡不渲染任何猜测值。
-      </p>
+      <div class="expert-card__title">{{ t('expertCenter.mode.title') }}</div>
+      <p class="expert-note expert-note--err">{{ t('expertCenter.mode.missingNote') }}</p>
     </section>
 
     <!-- 蜂群控制（数量上限设置） -->
     <section class="expert-card">
-      <div class="expert-card__title">蜂群控制 · 数量上限设置（mode.swarm.get / set）</div>
+      <div class="expert-card__title">{{ t('expertCenter.swarm.title') }}</div>
       <template v-if="swarm">
         <div class="expert-form">
           <label class="expert-field">
-            <span>蜂群分片上限（0 = 内置默认；硬上限 {{ swarm.maxShardsCap }}）</span>
+            <span>{{ t('expertCenter.swarm.shardsLabel', { cap: swarm.maxShardsCap }) }}</span>
             <input v-model.number="swarmShards" type="number" min="0" :max="swarm.maxShardsCap" class="expert-input" />
           </label>
           <label class="expert-field">
-            <span>子专家上限（0 = 内置默认；硬上限 {{ swarm.maxSubExpertsCap }}）</span>
+            <span>{{ t('expertCenter.swarm.subExpertsLabel', { cap: swarm.maxSubExpertsCap }) }}</span>
             <input v-model.number="swarmSubExperts" type="number" min="0" :max="swarm.maxSubExpertsCap" class="expert-input" />
           </label>
-          <button class="btn btn--primary" :disabled="swarmBusy" @click="saveSwarm">保存上限</button>
-          <button class="btn btn--ghost" :disabled="swarmBusy" @click="resetSwarm">恢复内置默认</button>
+          <button class="btn btn--primary" :disabled="swarmBusy" @click="saveSwarm">{{ t('expertCenter.swarm.save') }}</button>
+          <button class="btn btn--ghost" :disabled="swarmBusy" @click="resetSwarm">{{ t('expertCenter.swarm.reset') }}</button>
         </div>
         <div class="expert-pills expert-pills--swarm">
-          <span class="expert-pill">生效分片上限 {{ swarm.effectiveShards }}</span>
-          <span class="expert-pill">生效子专家上限 {{ swarm.effectiveSubExperts }}</span>
-          <span class="expert-pill">已配置 {{ swarm.configuredShards ?? '内置默认' }} / {{ swarm.configuredSubExperts ?? '内置默认' }}</span>
+          <span class="expert-pill">{{ t('expertCenter.swarm.effectiveShards', { count: swarm.effectiveShards }) }}</span>
+          <span class="expert-pill">{{ t('expertCenter.swarm.effectiveSubExperts', { count: swarm.effectiveSubExperts }) }}</span>
+          <span class="expert-pill">{{ t('expertCenter.swarm.configured', { shards: swarm.configuredShards ?? t('expertCenter.swarm.builtinDefault'), subExperts: swarm.configuredSubExperts ?? t('expertCenter.swarm.builtinDefault') }) }}</span>
         </div>
-        <p class="expert-note">智能体 / 团队 / 专家启动蜂群时按此上限扇出（orchestration run_bloom_swarm 实时读取）；持久化 data_dir/swarm_config.json，重启不丢。</p>
+        <p class="expert-note">{{ t('expertCenter.swarm.note') }}</p>
+        <p v-if="swarmSaveError" class="expert-note expert-note--err" role="alert">
+          {{ swarmSaveErrorText }}
+        </p>
       </template>
-      <p v-else class="expert-note expert-note--err">
-        上限未读取到（mode.swarm.get 失败或网关未就绪）——此处<b>不显示任何猜测值</b>，避免把
-        「未知」伪装成「内置默认 11 / 5」。<button class="btn btn--ghost btn--sm" type="button" @click="loadSwarm">重试</button>
+      <p v-else class="expert-note expert-note--err" role="alert">
+        {{ t('expertCenter.swarm.missingNote') }}<span v-if="swarmLoadError">{{ swarmLoadErrorText }}</span>
+        <button class="btn btn--ghost btn--sm" type="button" @click="loadSwarm">{{ t('expertCenter.swarm.retry') }}</button>
       </p>
     </section>
 
     <!-- 团队 / 蜂群一键启动 -->
     <section class="expert-card">
-      <div class="expert-card__title">团队 / 蜂群一键启动（team.run · 真实并行 spawn）</div>
+      <div class="expert-card__title">{{ t('expertCenter.team.title') }}</div>
       <div class="expert-form">
-        <input v-model="teamGoal" class="expert-input expert-input--wide" placeholder="目标描述（如：为登录功能设计接口契约、实现代码、编写单测）" @keyup.enter="launchTeam" />
-        <button class="btn btn--primary" :disabled="teamBusy || !teamGoal.trim()" @click="launchTeam">{{ teamBusy ? '团队执行中…' : '启动专家团队' }}</button>
+        <input v-model="teamGoal" class="expert-input expert-input--wide" :placeholder="t('expertCenter.team.goalPlaceholder')" @keyup.enter="launchTeam" />
+        <button class="btn btn--primary" :disabled="teamBusy || !teamGoal.trim()" @click="launchTeam">{{ teamBusy ? t('expertCenter.team.running') : t('expertCenter.team.launch') }}</button>
       </div>
-      <p class="expert-note">自动角色检测 → 专家成员并行 spawn → lead 综合。未配置 API Key 时成员真实启动但 LLM 调用失败（如实回报）。蜂群（Bloom 双领队）在 Bloom / OmniTranscend 模式任务分析时自动扇出，数量上限见「蜂群控制」卡。</p>
+      <p class="expert-note">{{ t('expertCenter.team.note') }}</p>
       <div v-if="teamResult" class="expert-team">
-        <div class="expert-team__head">策略 {{ teamResult.strategy }} · 成员产出 {{ teamResult.members }} 段</div>
+        <div class="expert-team__head">{{ t('expertCenter.team.strategy', { strategy: teamResult.strategy, members: teamResult.members }) }}</div>
         <ul v-if="teamResult.summaries && teamResult.summaries.length">
           <li v-for="(s, i) in teamResult.summaries" :key="i">{{ s }}</li>
         </ul>
@@ -176,131 +172,125 @@
 
     <!-- 蜂群后台化 -->
     <section class="expert-card">
-      <div class="expert-card__title">蜂群后台化（team.run.background · long_running 台账）</div>
+      <div class="expert-card__title">{{ t('expertCenter.background.title') }}</div>
       <div class="expert-form">
-        <input v-model="bgGoal" class="expert-input expert-input--wide" placeholder="后台蜂群目标…（立即返回 taskId，执行不阻塞）" @keyup.enter="launchBackgroundTeam" />
-        <button class="btn btn--ghost" :disabled="bgBusy || !bgGoal.trim()" @click="launchBackgroundTeam">启动后台蜂群</button>
+        <input v-model="bgGoal" class="expert-input expert-input--wide" :placeholder="t('expertCenter.background.goalPlaceholder')" @keyup.enter="launchBackgroundTeam" />
+        <button class="btn btn--ghost" :disabled="bgBusy || !bgGoal.trim()" @click="launchBackgroundTeam">{{ t('expertCenter.background.launch') }}</button>
       </div>
       <p v-if="bgNote" class="expert-note">{{ bgNote }}</p>
       <div v-if="bgTask" class="expert-pills expert-pills--swarm">
-        <span class="expert-pill">任务 {{ bgTask.taskId }}</span>
-        <span class="expert-pill">状态 {{ bgTask.status }}</span>
-        <span class="expert-pill">重试 {{ bgTask.retryCount }}/{{ bgTask.maxRetries }}</span>
-        <span class="expert-pill">检查点 {{ bgTask.checkpoints?.length ?? 0 }}</span>
+        <span class="expert-pill">{{ t('expertCenter.background.task', { id: bgTask.taskId }) }}</span>
+        <span class="expert-pill">{{ t('expertCenter.background.status', { status: bgTask.status }) }}</span>
+        <span class="expert-pill">{{ t('expertCenter.background.retries', { count: bgTask.retryCount, max: bgTask.maxRetries }) }}</span>
+        <span class="expert-pill">{{ t('expertCenter.background.checkpoints', { count: bgTask.checkpoints?.length ?? 0 }) }}</span>
       </div>
-      <p class="expert-note">后台蜂群注册进 long_running 台账（心跳 15s / 检查点 / 完成态），引擎健康页「任务执行质量」卡同步可见；lead 综合与成员产出写入检查点。</p>
+      <p class="expert-note">{{ t('expertCenter.background.note') }}</p>
     </section>
 
     <!-- 专家团队持久化组合 -->
     <section class="expert-card">
-      <div class="expert-card__title">专家团队持久化组合（team.compositions.*）</div>
+      <div class="expert-card__title">{{ t('expertCenter.comp.title') }}</div>
       <div class="expert-form">
-        <input v-model="compName" class="expert-input" placeholder="组合名" />
-        <input v-model="compGoal" class="expert-input expert-input--wide" placeholder="目标描述" />
-        <textarea v-model="compMembers" class="expert-textarea" placeholder="成员清单（每行：角色：简述）&#10;架构设计：接口契约&#10;编码实现：核心逻辑" />
-        <button class="btn btn--primary" :disabled="compBusy || !compName.trim()" @click="saveComp">保存组合</button>
+        <input v-model="compName" data-testid="expert-comp-name" class="expert-input" :placeholder="t('expertCenter.comp.namePlaceholder')" />
+        <input v-model="compGoal" class="expert-input expert-input--wide" :placeholder="t('expertCenter.comp.goalPlaceholder')" />
+        <textarea v-model="compMembers" class="expert-textarea" :placeholder="t('expertCenter.comp.membersPlaceholder')" />
+        <button class="btn btn--primary" :disabled="compBusy || !compName.trim()" @click="saveComp">{{ t('expertCenter.comp.save') }}</button>
       </div>
       <div v-for="c in comps" :key="c.id" class="expert-comp">
         <b>{{ c.name }}</b>
         <span class="expert-item__desc">{{ c.goal }}</span>
         <span class="expert-item__desc">{{ (c.members ?? []).map(m => m.role).join(' / ') }}</span>
         <span class="expert-comp__actions">
-          <button class="btn btn--sm btn--ghost" :disabled="compBusy" @click="loadComp(c)">载入</button>
-          <button class="btn btn--sm btn--primary" :disabled="compBusy" @click="rerunComp(c)">后台重跑</button>
-          <button class="btn btn--sm btn--ghost" :disabled="compBusy" @click="removeComp(c.name)">删除</button>
+          <button class="btn btn--sm btn--ghost" :disabled="compBusy" @click="loadComp(c)">{{ t('expertCenter.comp.load') }}</button>
+          <button class="btn btn--sm btn--primary" :disabled="compBusy" @click="rerunComp(c)">{{ t('expertCenter.comp.rerun') }}</button>
+          <button class="btn btn--sm btn--ghost" :disabled="compBusy" @click="openKickoffClarify(c)">chat.clarify</button>
+          <button class="btn btn--sm btn--ghost" :disabled="compBusy" @click="removeComp(c.name)">{{ t('expertCenter.comp.delete') }}</button>
         </span>
       </div>
-      <p v-if="comps.length === 0" class="expert-note">暂无已保存组合 —— 填写上方表单保存；重跑会把成员清单作为团队构成注入目标（参与角色检测）。</p>
+      <p v-if="compsError" class="expert-note expert-note--err" role="alert">
+        {{ compsError }}
+        <button class="btn btn--ghost btn--sm" type="button" @click="loadComps">{{ retryCompsLabel }}</button>
+      </p>
+      <p v-else-if="comps.length === 0" class="expert-note">{{ t('expertCenter.comp.empty') }}</p>
     </section>
 
     <!-- 用户行为蒸馏（用户画像，不是主智能体画像） -->
     <section class="expert-card">
-      <div class="expert-card__title">用户行为蒸馏 → 适配主智能体</div>
+      <div class="expert-card__title">{{ t('expertCenter.behavior.title') }}</div>
       <div v-if="behavior" class="expert-pills">
-        <span class="expert-pill">行为事件 {{ behavior.events ?? 0 }}</span>
-        <span class="expert-pill">对话轮次 {{ behavior.turns ?? 0 }}</span>
-        <span class="expert-pill">工具 Top：<span v-for="(t, i) in (behavior.tool_uses ?? [])" :key="i">{{ t.tool }}×{{ t.count }} </span></span>
+        <span class="expert-pill">{{ t('expertCenter.behavior.events', { count: behavior.events ?? 0 }) }}</span>
+        <span class="expert-pill">{{ t('expertCenter.behavior.turns', { count: behavior.turns ?? 0 }) }}</span>
+        <span class="expert-pill">{{ t('expertCenter.behavior.topTools') }} <span v-for="(item, i) in (behavior.tool_uses ?? [])" :key="i">{{ item.tool }}×{{ item.count }} </span></span>
       </div>
       <p v-else class="expert-note expert-note--err">
-        行为汇总未读取到（memory.behavior.summary 失败或网关未就绪）——不显示任何 0 值假象。
+        {{ t('expertCenter.behavior.missing') }}<span v-if="behaviorError">{{ behaviorErrorText }}</span>
       </p>
       <div v-if="profile" class="expert-pills expert-pills--swarm">
-        <span class="expert-pill expert-pill--accent">用户画像：{{ profile.role }} · {{ profile.tone }}</span>
-        <span class="expert-pill">专长：{{ profile.expertise }}</span>
-        <span class="expert-pill">来源 {{ profile.source_count }} 条上下文</span>
-        <span class="expert-pill">{{ profileInjected ? '已注入主智能体' : '未注入（样本不足）' }}</span>
+        <span class="expert-pill expert-pill--accent">{{ t('expertCenter.behavior.profile', { role: profile.role, tone: profile.tone }) }}</span>
+        <span class="expert-pill">{{ t('expertCenter.behavior.expertise', { expertise: profile.expertise }) }}</span>
+        <span class="expert-pill">{{ t('expertCenter.behavior.sources', { count: profile.source_count }) }}</span>
+        <span class="expert-pill">{{ profileInjected ? t('expertCenter.behavior.injected') : t('expertCenter.behavior.notInjected') }}</span>
       </div>
-      <p class="expert-note">
-        每轮对话经 record_behavior 落账（B3 行为捕获，memory.behavior.summary 聚合）；画像是
-        <b>用户的</b>画像，由 agent.profile.auto 从最近上下文确定性抽取（不烧 token）。
-        命中高置信度（角色非中性且样本 ≥ {{ profileMinSources }} 条）时，以一行软提示注入主智能体
-        用于调整术语深度与举例；否则<b>不注入</b>——宁可不猜，也不误导。
+      <p v-if="profileError" class="expert-note expert-note--err">
+        {{ profileErrorText }}
       </p>
+      <p class="expert-note">{{ t('expertCenter.behavior.note', { minSources: profileMinSources }) }}</p>
     </section>
 
     <!-- 预设智能体 -->
     <section class="expert-card">
-      <div class="expert-card__title">预设智能体（agents.list，内置在前）</div>
+      <div class="expert-card__title">{{ t('expertCenter.agents.title') }}</div>
       <div v-if="agents.length" class="expert-grid">
         <div v-for="a in agents" :key="a.id" class="expert-item" :class="{ 'is-main': a.id === 'main' }">
           <b>{{ a.name || a.id }}</b>
           <code class="expert-item__id">{{ a.id }}</code>
           <span class="expert-item__meta">
-            <i v-if="a.is_builtin" class="expert-tag">内置</i>
-            <i v-if="a.id === 'main'" class="expert-tag">主智能体</i>
-            <i v-if="a.enabled === false" class="expert-tag expert-tag--dim">停用</i>
+            <i v-if="a.is_builtin" class="expert-tag">{{ t('expertCenter.agents.builtin') }}</i>
+            <i v-if="a.id === 'main'" class="expert-tag">{{ t('expertCenter.agents.main') }}</i>
+            <i v-if="a.enabled === false" class="expert-tag expert-tag--dim">{{ t('expertCenter.agents.disabled') }}</i>
           </span>
-          <span class="expert-item__desc">{{ a.description || '（无描述）' }}</span>
-          <span class="expert-item__desc">{{ a.model || '（默认模型路由）' }} · 工具 {{ a.tools ? a.tools.length : 0 }}</span>
+          <span class="expert-item__desc">{{ a.description || t('expertCenter.agents.noDescription') }}</span>
+          <span class="expert-item__desc">{{ a.model || t('expertCenter.agents.defaultModel') }} · {{ t('expertCenter.mainAgent.tools', { count: a.tools ? a.tools.length : 0 }) }}</span>
         </div>
       </div>
       <div v-else-if="loading" class="expert-pills">
         <span class="expert-pill ma-skeleton ma-skeleton--line" style="width: 180px"></span>
         <span class="expert-pill ma-skeleton ma-skeleton--line" style="width: 140px"></span>
       </div>
-      <p v-else class="expert-note">
-        网关返回的智能体清单为空 —— 内置智能体由 <code>seed_builtins()</code> 在首次启动时写入
-        <code>data_dir/agents.json</code>，为空说明台账未初始化或读取失败。可到「智能体管理」页刷新查看。
-      </p>
+      <p v-else class="expert-note">{{ t('expertCenter.agents.emptyNote') }}</p>
     </section>
 
     <!-- 预设专家库（可在对话框 @ 引用） -->
     <section class="expert-card">
-      <div class="expert-card__title">专家团 / 预设专家库（experts.list · 可在对话框 @ 引用）</div>
-      <p class="expert-note">
-        在对话框输入 <b>@</b> 即可从下方专家与预设智能体中选取引用；此处「在对话框引用」会复制
-        <code>@名称</code> 到剪贴板，粘贴进输入框即可（引用为消息文本标注，不改写发送负载）。
-      </p>
+      <div class="expert-card__title">{{ t('expertCenter.experts.title') }}</div>
+      <p class="expert-note">{{ t('expertCenter.experts.note') }}</p>
       <p v-if="citeNote" class="expert-note expert-note--ok">{{ citeNote }}</p>
       <div v-if="experts.length" class="expert-grid">
         <article v-for="e in experts" :key="e.id" class="expert-item">
           <b>{{ e.label }}</b>
           <span class="expert-item__desc">{{ e.lineage }}</span>
           <span class="expert-item__desc">{{ e.mindset }}</span>
-          <span class="expert-item__desc">专长：{{ joinList(e.expertise) }}</span>
-          <span class="expert-item__desc">专属技能：{{ joinList(e.skills) }}</span>
-          <span class="expert-item__playbook">剧本 {{ (e.playbook || []).length }} 步</span>
-          <button class="btn btn--sm btn--ghost expert-item__cite" @click="citeExpert(e)">在对话框引用 @</button>
+          <span class="expert-item__desc">{{ t('expertCenter.experts.expertise', { list: joinList(e.expertise) }) }}</span>
+          <span class="expert-item__desc">{{ t('expertCenter.experts.skills', { list: joinList(e.skills) }) }}</span>
+          <span class="expert-item__playbook">{{ t('expertCenter.experts.playbook', { count: (e.playbook || []).length }) }}</span>
+          <button class="btn btn--sm btn--ghost expert-item__cite" @click="citeExpert(e)">{{ t('expertCenter.experts.cite') }}</button>
         </article>
       </div>
       <div v-else-if="loading" class="expert-pills">
         <span class="expert-pill ma-skeleton ma-skeleton--line" style="width: 200px"></span>
         <span class="expert-pill ma-skeleton ma-skeleton--line" style="width: 160px"></span>
       </div>
-      <p v-else class="expert-note">
-        网关返回的专家库为空（<code>experts.list</code> 正常但列表为 0）—— 检查 <code>agent::expertise</code>
-        的内置专家库是否被裁空；若同时伴随上方红色错误，则属于网关未就绪。
-      </p>
+      <p v-else class="expert-note">{{ t('expertCenter.experts.emptyNote') }}</p>
     </section>
 
     <!-- 团队 / 蜂群 / 第三方说明 -->
     <section class="expert-card">
-      <div class="expert-card__title">智能体团队 / 专家团队 / 蜂群 / 第三方生态</div>
+      <div class="expert-card__title">{{ t('expertCenter.eco.title') }}</div>
       <ul class="expert-list">
-        <li>智能体团队：core/agent/team.rs 已提供 Team/Mailbox/依赖拓扑（真实核心能力）；团队编排 UI 逐步接线（诚实状态）。</li>
-        <li>蜂群：Bloom / OmniTranscend 模式内建双领队蜂群，数量上限见上「模式与蜂群」卡（max_swarm_shards）。</li>
-        <li>三种并行协调（智能体 / 团队 / 专家）：dispatch 扇出 + subagent trellis 事件驱动（core/orchestration 已接线）。</li>
-        <li>第三方专家与专家团队：market.import 可导入第三方插件清单；专家档案经 experts.list 展示（蒸馏式预设）。</li>
+        <li>{{ t('expertCenter.eco.agents') }}</li>
+        <li>{{ t('expertCenter.eco.swarm') }}</li>
+        <li>{{ t('expertCenter.eco.parallel') }}</li>
+        <li>{{ t('expertCenter.eco.thirdParty') }}</li>
       </ul>
     </section>
   </div>
@@ -308,17 +298,26 @@
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import Icon from '@/components/Icon.vue'
 import { useRpcStore } from '@/stores/rpc'
 import { useConfirm } from '@/composables/useConfirm'
+import { useToasts } from '@/composables/useToasts'
 // 主智能体头像来自专家包 `senior-dev-engineer/avatars/expert.png`（10 KB）。
 // 载入失败时自动退回首字标记，不出现破图。
 import mainAvatar from '@/assets/agents/senior-dev-engineer.png'
 
 const rpc = useRpcStore()
 const router = useRouter()
+const { t } = useI18n()
 const { confirm } = useConfirm()
+const { pushToast } = useToasts()
+
+/** 把任意异常转成可读原因；用于内联错误与 toast，避免只留 console。 */
+function readableError(e: unknown): string {
+  return e instanceof Error ? e.message : String(e)
+}
 const expertOrbit = ['Lead', 'Architect', 'Builder', 'Reviewer', 'Memory', 'Tools', 'Knowledge']
 
 /**
@@ -379,7 +378,7 @@ const profileInjected = computed(() => {
 
 /** 数组/字符串统一渲染（后端既有数组也有单串的历史契约）。 */
 function joinList(v?: string[] | string): string {
-  if (Array.isArray(v)) return v.length ? v.join('、') : '—'
+  if (Array.isArray(v)) return v.length ? v.join(t('expertCenter.listSeparator')) : '—'
   return v || '—'
 }
 
@@ -404,9 +403,9 @@ async function citeExpert(e: Expert) {
   const ref_ = `@${e.label}`
   try {
     await navigator.clipboard.writeText(ref_)
-    citeNote.value = `已复制「${ref_}」——粘贴进对话框输入框即可引用`
+    citeNote.value = t('expertCenter.cite.copied', { ref: ref_ })
   } catch {
-    citeNote.value = `引用写法：「${ref_}」——在对话框输入框粘贴即可`
+    citeNote.value = t('expertCenter.cite.manual', { ref: ref_ })
   }
   window.setTimeout(() => { citeNote.value = '' }, 5000)
 }
@@ -427,7 +426,7 @@ async function loadAll() {
     agents.value = a?.agents ?? []
     spec.value = s ?? null
   } catch (err) {
-    error.value = `加载失败: ${err instanceof Error ? err.message : String(err)}`
+    error.value = t('expertCenter.loadFailed', { error: err instanceof Error ? err.message : String(err) })
   } finally {
     loading.value = false
   }
@@ -447,39 +446,48 @@ const swarm = ref<SwarmCfg | null>(null)
 const swarmShards = ref(0)
 const swarmSubExperts = ref(0)
 const swarmBusy = ref(false)
+const swarmLoadError = ref('')
+const swarmSaveError = ref('')
 
 async function loadSwarm() {
+  swarmLoadError.value = ''
   try {
     const s = await rpc.call<SwarmCfg>('mode.swarm.get', {})
     // 契约校验：缺关键字段时视为读取失败，而不是把 undefined 渲染成空白
-    if (!s || typeof s.effectiveShards !== 'number') throw new Error('mode.swarm.get 返回不完整')
+    if (!s || typeof s.effectiveShards !== 'number') throw new Error(t('expertCenter.swarm.incomplete'))
     swarm.value = s
     swarmShards.value = s.configuredShards ?? 0
     swarmSubExperts.value = s.configuredSubExperts ?? 0
-  } catch {
+  } catch (e) {
     swarm.value = null
+    swarmLoadError.value = readableError(e)
   }
 }
 
 async function saveSwarm() {
   if (!swarm.value) return
   swarmBusy.value = true
+  swarmSaveError.value = ''
   try {
     const s = await rpc.call<SwarmCfg>('mode.swarm.set', { maxSwarmShards: swarmShards.value, maxSubExperts: swarmSubExperts.value })
-    if (!s || typeof s.effectiveShards !== 'number') throw new Error('mode.swarm.set 返回不完整')
+    if (!s || typeof s.effectiveShards !== 'number') throw new Error(t('expertCenter.swarm.incompleteSet'))
     swarm.value = s
     swarmShards.value = s.configuredShards ?? 0
     swarmSubExperts.value = s.configuredSubExperts ?? 0
-  } catch {
-    swarm.value = null
+  } catch (e) {
+    // 保存失败时保留上一次已读取的配置：不要把界面打成“未读取到”，
+    // 那会把“保存失败”误报成“加载失败”。
+    const reason = readableError(e)
+    swarmSaveError.value = reason
+    pushToast(t('expertCenter.swarm.saveToast', { reason }), { tone: 'danger' })
   } finally { swarmBusy.value = false }
 }
 
 async function resetSwarm() {
   const approved = await confirm({
-    title: '恢复内置默认',
-    body: '将把蜂群分片上限与子专家上限写回 0（即使用内置默认值），并立即保存到 swarm_config.json；后续蜂群扇出的数量上限随之变化。',
-    primaryLabel: '恢复并保存',
+    title: t('expertCenter.swarm.resetTitle'),
+    body: t('expertCenter.swarm.resetBody'),
+    primaryLabel: t('expertCenter.swarm.resetPrimary'),
   })
   if (!approved) return
   swarmShards.value = 0
@@ -495,7 +503,9 @@ const teamBusy = ref(false)
 const teamResult = ref<TeamResult | null>(null)
 const teamError = ref('')
 const behavior = ref<BehaviorSummary | null>(null)
+const behaviorError = ref('')
 const profile = ref<AutoProfile | null>(null)
+const profileError = ref('')
 
 async function launchTeam() {
   const goal = teamGoal.value.trim()
@@ -506,21 +516,25 @@ async function launchTeam() {
   try {
     const r = await rpc.call<TeamResult>('team.run', { goal })
     if (r.ok) teamResult.value = r
-    else teamError.value = r.error ?? '团队执行失败'
+    else teamError.value = r.error ?? t('expertCenter.team.error')
   } catch (e) { teamError.value = e instanceof Error ? e.message : String(e) } finally { teamBusy.value = false }
 }
 
 async function loadBehavior() {
+  behaviorError.value = ''
+  profileError.value = ''
   try {
     behavior.value = (await rpc.call<BehaviorSummary>('memory.behavior.summary', {})) ?? null
-  } catch {
-    // 失败保持 null：模板据此渲染「未读取到」，而不是 0 值假象
+  } catch (e) {
+    // 失败保持 null：模板据此渲染「未读取到」，而不是 0 值假象；同时带上可读原因。
     behavior.value = null
+    behaviorError.value = readableError(e)
   }
   try {
     profile.value = (await rpc.call<AutoProfile>('agent.profile.auto', {})) ?? null
-  } catch {
+  } catch (e) {
     profile.value = null
+    profileError.value = readableError(e)
   }
 }
 
@@ -536,18 +550,45 @@ const compGoal = ref('')
 const compMembers = ref('')
 const comps = ref<Composition[]>([])
 const compBusy = ref(false)
+const compsError = ref('')
+
+// 模板只做绑定，错误前缀/下一步放在脚本里：避免把新增中文硬编码进 <template>
+// （i18n 门禁会按 <template> 的 CJK 行数做棘轮）。
+const retryCompsLabel = computed(() => t('expertCenter.comp.retryLoad'))
+const swarmSaveErrorText = computed(() =>
+  swarmSaveError.value
+    ? t('expertCenter.swarm.saveFailedText', { reason: swarmSaveError.value })
+    : '',
+)
+const swarmLoadErrorText = computed(() =>
+  swarmLoadError.value ? t('expertCenter.reason', { reason: swarmLoadError.value }) : '',
+)
+const behaviorErrorText = computed(() =>
+  behaviorError.value ? t('expertCenter.reason', { reason: behaviorError.value }) : '',
+)
+const profileErrorText = computed(() =>
+  profileError.value
+    ? t('expertCenter.behavior.profileFailedText', { reason: profileError.value })
+    : '',
+)
 
 async function pollBgTask(taskId: string) {
   try {
     const r = await rpc.call<{ tasks: BgTask[] }>('long_running.list', {})
-    const t = (r.tasks ?? []).find(x => x.taskId === taskId)
-    if (t) {
-      bgTask.value = t
-      if (t.status === 'completed' || t.status === 'failed' || t.status === 'interrupted') {
+    const task = (r.tasks ?? []).find(x => x.taskId === taskId)
+    if (task) {
+      bgTask.value = task
+      if (task.status === 'completed' || task.status === 'failed' || task.status === 'interrupted') {
         if (bgTimer) { clearInterval(bgTimer); bgTimer = null }
       }
     }
-  } catch { /* 静默 */ }
+  } catch (e) {
+    // 后台轮询失败不能静默：至少给出状态位（bgNote），并写日志供排查。
+    // 轮询会继续按 5s 重试，任务本身不受影响。
+    const reason = readableError(e)
+    bgNote.value = t('expertCenter.background.pollFailed', { reason })
+    console.warn('pollBgTask failed:', reason)
+  }
 }
 
 async function launchBackgroundTeam() {
@@ -558,67 +599,109 @@ async function launchBackgroundTeam() {
   try {
     const r = await rpc.call<{ ok: boolean; taskId?: string; message?: string; error?: string }>('team.run.background', { goal })
     if (r.ok && r.taskId) {
-      bgNote.value = r.message ?? '后台蜂群已启动'
+      bgNote.value = r.message ?? t('expertCenter.background.started')
       if (bgTimer) clearInterval(bgTimer)
       bgTimer = setInterval(() => void pollBgTask(r.taskId as string), 5000)
       void pollBgTask(r.taskId)
-    } else { bgNote.value = r.error ?? '启动失败' }
+    } else { bgNote.value = r.error ?? t('expertCenter.background.startFailed') }
   } catch (e) { bgNote.value = e instanceof Error ? e.message : String(e) } finally { bgBusy.value = false }
 }
 
 async function loadComps() {
+  compsError.value = ''
   try {
-    const r = await rpc.call<{ ok: boolean; items: Composition[] }>('team.compositions.list', {})
+    const r = await rpc.call<{ ok: boolean; items: Composition[]; error?: string }>('team.compositions.list', {})
+    if (r.ok === false) throw new Error(r.error || t('expertCenter.comp.listFailed'))
     comps.value = r.items ?? []
-  } catch { /* 静默 */ }
+  } catch (e) {
+    // 读取失败时不能把空列表渲染成“暂无已保存组合”——那是把异常态说成空态。
+    comps.value = []
+    compsError.value = readableError(e)
+  }
 }
 
 function parseMembers(text: string): Array<{ role: string; brief: string }> {
   return text.split('\n')
-    .map(l => {
-      const t = l.trim()
-      if (!t) return { role: '', brief: '' }
-      const sep = t.indexOf('：') >= 0 ? t.indexOf('：') : t.indexOf(':')
-      if (sep < 0) return { role: t, brief: '' }
-      return { role: t.slice(0, sep).trim(), brief: t.slice(sep + 1).trim() }
+    .map(line => {
+      const trimmed = line.trim()
+      if (!trimmed) return { role: '', brief: '' }
+      const sep = trimmed.indexOf('：') >= 0 ? trimmed.indexOf('：') : trimmed.indexOf(':')
+      if (sep < 0) return { role: trimmed, brief: '' }
+      return { role: trimmed.slice(0, sep).trim(), brief: trimmed.slice(sep + 1).trim() }
     })
     .filter(m => m.role)
 }
 
 async function saveComp() {
   const name = compName.value.trim()
-  if (!name) return
+  if (!name) {
+    pushToast(t('expertCenter.comp.needName'), { tone: 'warn' })
+    return
+  }
   compBusy.value = true
+  compsError.value = ''
   try {
     const r = await rpc.call<{ ok: boolean; items: Composition[]; error?: string }>('team.compositions.save', { name, goal: compGoal.value.trim(), members: parseMembers(compMembers.value) })
+    if (r.ok === false) throw new Error(r.error || t('expertCenter.comp.saveFailed'))
     comps.value = r.items ?? []
     compName.value = ''; compGoal.value = ''; compMembers.value = ''
-  } catch { /* 静默 */ } finally { compBusy.value = false }
+  } catch (e) {
+    const reason = readableError(e)
+    compsError.value = t('expertCenter.comp.saveErrorPrefix', { reason })
+    pushToast(t('expertCenter.comp.saveToast', { reason }), { tone: 'danger' })
+  } finally { compBusy.value = false }
 }
 
 async function removeComp(name: string) {
   const approved = await confirm({
-    title: '删除团队组合',
-    body: `将删除已保存的团队组合「${name}」，其目标与成员清单会一并移除，此操作不可撤销。`,
-    primaryLabel: '删除',
+    title: t('expertCenter.comp.deleteTitle'),
+    body: t('expertCenter.comp.deleteBody', { name }),
+    primaryLabel: t('expertCenter.comp.delete'),
   })
   if (!approved) return
   compBusy.value = true
+  compsError.value = ''
   try {
-    const r = await rpc.call<{ ok: boolean; items: Composition[] }>('team.compositions.remove', { name })
+    const r = await rpc.call<{ ok: boolean; items: Composition[]; error?: string }>('team.compositions.remove', { name })
+    if (r.ok === false) throw new Error(r.error || t('expertCenter.comp.removeFailed'))
     comps.value = r.items ?? []
-  } catch { /* 静默 */ } finally { compBusy.value = false }
+  } catch (e) {
+    const reason = readableError(e)
+    compsError.value = t('expertCenter.comp.removeErrorPrefix', { reason })
+    // 删除失败必须冒泡：用户点完必须知道“没删掉”，而不是列表没变却以为成功。
+    pushToast(t('expertCenter.comp.removeToast', { name, reason }), { tone: 'danger' })
+  } finally { compBusy.value = false }
 }
 
 function loadComp(c: Composition) {
   compName.value = c.name
   compGoal.value = c.goal
-  compMembers.value = (c.members ?? []).map(m => m.brief ? m.role + '：' + m.brief : m.role).join('\n')
+  compMembers.value = (c.members ?? []).map(m => m.brief ? m.role + t('expertCenter.memberSep') + m.brief : m.role).join('\n')
+}
+
+/**
+ * `chat.clarify`：按专家组合的开工问卷开一张澄清卡。
+ * 此前这条 RPC 只有后端与测试，专家中心没有任何入口；这里用真实的组合名作为
+ * teamId，澄清卡推到该专用会话（不伪造问卷、不假装已显示）。
+ */
+async function openKickoffClarify(c: Composition) {
+  if (compBusy.value) return
+  compBusy.value = true
+  compsError.value = ''
+  try {
+    const sessionKey = `agent:main:webchat:expert-${c.name.replace(/[^\w-]+/g, '-').toLowerCase()}`
+    const res = await rpc.call<Record<string, unknown>>('chat.clarify', { sessionKey, teamId: c.name })
+    pushToast(`chat.clarify 已开卡（会话 ${sessionKey}）：${JSON.stringify(res).slice(0, 120)}`, { tone: 'ok' })
+  } catch (e) {
+    const reason = e instanceof Error ? e.message : String(e)
+    compsError.value = `chat.clarify 失败：${reason}`
+    pushToast(`开工问卷打开失败：${reason}`, { tone: 'danger' })
+  } finally { compBusy.value = false }
 }
 
 async function rerunComp(c: Composition) {
-  const roster = (c.members ?? []).map(m => m.brief ? m.role + '：' + m.brief : m.role).join('；')
-  bgGoal.value = (roster ? '团队构成：' + roster + '。目标：' : '目标：') + c.goal
+  const roster = (c.members ?? []).map(m => m.brief ? m.role + t('expertCenter.memberSep') + m.brief : m.role).join(t('expertCenter.memberListSep'))
+  bgGoal.value = (roster ? t('expertCenter.rerunGoalPrefix', { roster }) : t('expertCenter.rerunGoalOnly')) + c.goal
   await launchBackgroundTeam()
 }
 
@@ -644,7 +727,7 @@ onUnmounted(() => {
 .expert-kicker {
   margin: 0 0 4px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--accent);
@@ -672,7 +755,7 @@ onUnmounted(() => {
   border-radius: var(--radius-md);
   overflow: hidden;
   font-family: var(--font-display);
-  font-size: 26px;
+  font-size: var(--fs-xl);
   font-weight: 700;
   color: color-mix(in srgb, var(--accent) 85%, var(--text));
   background: color-mix(in srgb, var(--accent) 16%, var(--card));
@@ -695,7 +778,7 @@ onUnmounted(() => {
 .ma-hero__kicker {
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--accent);
@@ -725,7 +808,7 @@ onUnmounted(() => {
 .ma-chip {
   padding: 3px 9px;
   border-radius: var(--radius-pill);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
   background: color-mix(in srgb, var(--text) 7%, transparent);
   border: 1px solid var(--hairline);
@@ -735,12 +818,12 @@ onUnmounted(() => {
   flex-wrap: wrap;
   gap: 12px;
   margin: 4px 0 0;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-muted);
 }
 .ma-hero__meta code {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 .ma-hero__state.is-on { color: var(--ok, var(--accent)); }
@@ -762,7 +845,7 @@ onUnmounted(() => {
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sm);
   font-family: var(--font-mono, monospace);
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   line-height: 1.7;
   white-space: pre-wrap;
   word-break: break-word;
@@ -776,7 +859,7 @@ onUnmounted(() => {
     color-mix(in srgb, var(--text) 6%, transparent)
   );
   background-size: 200% 100%;
-  animation: ma-shimmer 1.4s ease-in-out infinite;
+  animation: ma-shimmer var(--dur-ambient-1400) ease-in-out infinite;
 }
 .ma-skeleton--line {
   height: 12px;
@@ -790,7 +873,7 @@ onUnmounted(() => {
 }
 .expert-item__id {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   color: var(--text-muted);
 }
 .expert-item.is-main { border-color: color-mix(in srgb, var(--accent) 45%, var(--hairline)); }
@@ -805,7 +888,7 @@ onUnmounted(() => {
   white-space: nowrap;
   border: 0;
 }
-@media (max-width: 720px) {
+@media (max-width: 767.98px) {
   .ma-hero { flex-wrap: wrap; }
   .ma-hero__actions { flex-direction: row; flex-wrap: wrap; min-width: 0; width: 100%; }
 }
@@ -824,7 +907,7 @@ onUnmounted(() => {
   border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--hairline));
   background: color-mix(in srgb, var(--accent) 8%, var(--card));
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--text-muted);
@@ -841,7 +924,7 @@ onUnmounted(() => {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
 }
-.expert-error { margin: 12px 0; padding: 10px 14px; background: color-mix(in srgb, var(--danger) 10%, var(--card)); border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent); border-radius: var(--radius-sm); color: var(--danger); font-size: 12px; }
+.expert-error { margin: 12px 0; padding: 10px 14px; background: color-mix(in srgb, var(--danger) 10%, var(--card)); border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent); border-radius: var(--radius-sm); color: var(--danger); font-size: var(--fs-xs); }
 .expert-card {
   margin-top: 16px;
   padding: 16px;
@@ -851,34 +934,34 @@ onUnmounted(() => {
   border: 1px solid var(--hairline);
   border-radius: var(--radius-card);
 }
-.expert-card__title { font-family: var(--font-display); font-size: 14px; font-weight: 700; margin-bottom: 10px; }
+.expert-card__title { font-family: var(--font-display); font-size: var(--fs-sm); font-weight: 700; margin-bottom: 10px; }
 .expert-pills { display: flex; flex-wrap: wrap; gap: 8px; }
-.expert-pill { padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--text) 8%, var(--card)); font-size: 12px; }
+.expert-pill { padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--text) 8%, var(--card)); font-size: var(--fs-xs); }
 .expert-pill--accent { color: var(--accent); }
 .expert-pills--swarm { margin-top: 10px; }
-.expert-field { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--text-dim); }
-.expert-input { width: 120px; padding: 7px 9px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-size: 12px; }
+.expert-field { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-2xs); color: var(--text-dim); }
+.expert-input { width: 120px; padding: 7px 9px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-size: var(--fs-xs); }
 .expert-input--wide { flex: 1; min-width: 260px; width: auto; }
 .expert-team { margin-top: 12px; border-top: 1px solid var(--hairline); padding-top: 10px; }
-.expert-team__head { font-size: 12px; font-weight: 600; margin-bottom: 6px; }
-.expert-team ul { margin: 0; padding-left: 18px; font-size: 12px; color: var(--text-dim); }
-.expert-team pre { margin: 8px 0 0; padding: 10px; background: var(--bg); border: 1px solid var(--hairline); border-radius: var(--radius-sm); font-family: var(--font-mono, monospace); font-size: 11px; white-space: pre-wrap; word-break: break-all; max-height: 320px; overflow: auto; }
+.expert-team__head { font-size: var(--fs-xs); font-weight: 600; margin-bottom: 6px; }
+.expert-team ul { margin: 0; padding-left: 18px; font-size: var(--fs-xs); color: var(--text-dim); }
+.expert-team pre { margin: 8px 0 0; padding: 10px; background: var(--bg); border: 1px solid var(--hairline); border-radius: var(--radius-sm); font-family: var(--font-mono, monospace); font-size: var(--fs-2xs); white-space: pre-wrap; word-break: break-all; max-height: 320px; overflow: auto; }
 .expert-note--err { color: var(--danger); }
-.expert-textarea { flex-basis: 100%; width: 100%; min-height: 64px; padding: 8px 10px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-size: 12px; resize: vertical; font-family: var(--font-mono, monospace); }
-.expert-comp { display: flex; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--hairline); font-size: 12px; }
+.expert-textarea { flex-basis: 100%; width: 100%; min-height: 64px; padding: 8px 10px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-size: var(--fs-xs); resize: vertical; font-family: var(--font-mono, monospace); }
+.expert-comp { display: flex; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--hairline); font-size: var(--fs-xs); }
 .expert-comp b { min-width: 110px; color: var(--accent); }
 .expert-comp__actions { margin-left: auto; display: flex; gap: 6px; }
-.expert-note { margin: 10px 0 0; font-size: 12px; color: var(--text-dim); }
+.expert-note { margin: 10px 0 0; font-size: var(--fs-xs); color: var(--text-dim); }
 .expert-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
 .expert-item { display: flex; flex-direction: column; gap: 5px; padding: 10px; background: var(--bg); border: 1px solid var(--hairline); border-radius: var(--radius-sm); }
-.expert-item b { font-size: 13px; color: var(--accent); }
+.expert-item b { font-size: var(--fs-xs); color: var(--accent); }
 .expert-item__meta { display: flex; gap: 6px; }
-.expert-tag { font-style: normal; font-size: 10px; padding: 2px 7px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 15%, var(--card)); color: var(--accent); }
+.expert-tag { font-style: normal; font-size: var(--fs-2xs); padding: 2px 7px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 15%, var(--card)); color: var(--accent); }
 .expert-tag--dim { background: var(--bg-hover); color: var(--text-dim); }
-.expert-item__desc { font-size: 11px; color: var(--text-dim); word-break: break-all; }
-.expert-item__playbook { font-size: 10px; color: var(--text-dim); }
+.expert-item__desc { font-size: var(--fs-2xs); color: var(--text-dim); word-break: break-all; }
+.expert-item__playbook { font-size: var(--fs-2xs); color: var(--text-dim); }
 .expert-item__cite { align-self: flex-start; margin-top: 2px; }
 .expert-note--ok { color: var(--ok, var(--accent)); }
-.expert-list { margin: 0; padding-left: 18px; font-size: 12px; color: var(--text-dim); line-height: 1.9; }
+.expert-list { margin: 0; padding-left: 18px; font-size: var(--fs-xs); color: var(--text-dim); line-height: 1.9; }
 .expert-form { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
 </style>

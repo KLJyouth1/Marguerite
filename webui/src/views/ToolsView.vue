@@ -13,6 +13,9 @@
         <button class="btn btn--primary" :disabled="probing" @click="probeMcp">
           <Icon name="gauge" :size="16" /><span>{{ probing ? t('tools.page.probing') : t('tools.page.probeMcp') }}</span>
         </button>
+        <button class="btn btn--ghost" type="button" @click="openLedger">
+          <Icon name="shield" :size="16" /><span>{{ t('tools.page.ledger.open') }}</span>
+        </button>
       </div>
     </header>
 
@@ -28,6 +31,78 @@
     <section v-if="patchError" class="tools-error" role="alert">{{ patchError }}</section>
     <section v-if="patchInactive.length" class="tools-warn" role="status">
       {{ t('tools.page.inactivePatch', { names: patchInactive.join(', ') }) }}
+    </section>
+
+    <!-- 账本未核验条目：doctor 的 tool_ledger 项直接跳到这里（?ledger=unresolved）。
+         不做新页面，只在工具页内展开；核验必须填原因，且是显式二次动作。 -->
+    <section v-if="ledgerOpen" class="tools-ledger" :aria-label="t('tools.page.ledger.title')">
+      <header class="tools-ledger__head">
+        <div>
+          <h2>{{ t('tools.page.ledger.title') }}</h2>
+          <p class="tools-hint">{{ t('tools.page.ledger.hint') }}</p>
+        </div>
+        <div class="tools-actions">
+          <button class="btn btn--ghost" type="button" :disabled="ledgerLoading" @click="loadLedger">
+            <Icon name="refresh" :size="16" /><span>{{ t('tools.page.refresh') }}</span>
+          </button>
+          <button class="tools-iconbtn" type="button" :aria-label="t('tools.page.ledger.close')" @click="closeLedger">
+            <Icon name="x" :size="18" />
+          </button>
+        </div>
+      </header>
+      <div v-if="ledgerError" class="tools-error" role="alert">{{ ledgerError }}</div>
+      <div v-if="ledgerLoading" class="tools-empty">{{ t('tools.page.loading') }}</div>
+      <div v-else-if="!ledgerRows.length" class="tools-empty">{{ t('tools.page.ledger.empty') }}</div>
+      <table v-else class="tools-table tools-ledger__table">
+        <thead>
+          <tr>
+            <th>{{ t('tools.page.ledger.colKey') }}</th>
+            <th>{{ t('tools.page.ledger.colTool') }}</th>
+            <th>{{ t('tools.page.ledger.colState') }}</th>
+            <th>{{ t('tools.page.ledger.colAttempts') }}</th>
+            <th>{{ t('tools.page.ledger.colUpdated') }}</th>
+            <th>{{ t('tools.page.ledger.colActions') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="row in ledgerRows" :key="row.idem_key">
+            <td><code class="tools-name" :title="row.idem_key">{{ shortKey(row.idem_key) }}</code></td>
+            <td>
+              <code class="tools-name">{{ row.tool }}</code>
+              <span v-if="row.code" class="tools-server">{{ row.code }}</span>
+            </td>
+            <td><span class="tools-source">{{ row.state }}</span></td>
+            <td>{{ row.attempts }}</td>
+            <td>{{ formatLedgerTime(row.updated_ms) }}</td>
+            <td>
+              <button
+                v-if="resolvingKey !== row.idem_key"
+                type="button"
+                class="btn btn--sm btn--ghost"
+                @click="startResolve(row)"
+              >{{ t('tools.page.ledger.resolve') }}</button>
+              <div v-else class="tools-ledger__form">
+                <select v-model="ledgerResolution">
+                  <option value="verified_completed">{{ t('tools.page.ledger.resolutionCompleted') }}</option>
+                  <option value="verified_not_started">{{ t('tools.page.ledger.resolutionNotStarted') }}</option>
+                  <option value="abandoned">{{ t('tools.page.ledger.resolutionAbandoned') }}</option>
+                </select>
+                <input v-model="ledgerReason" type="text" :placeholder="t('tools.page.ledger.reasonPlaceholder')" />
+                <button
+                  type="button"
+                  class="btn btn--sm btn--primary"
+                  :disabled="ledgerBusy || !ledgerReason.trim()"
+                  @click="confirmResolve(row)"
+                >{{ t('tools.page.ledger.confirm') }}</button>
+                <button type="button" class="btn btn--sm btn--ghost" :disabled="ledgerBusy" @click="cancelResolve">
+                  {{ t('tools.page.ledger.cancel') }}
+                </button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <p v-if="ledgerNotice" class="tools-hint" role="status">{{ ledgerNotice }}</p>
     </section>
 
     <div class="tools-toolbar">
@@ -141,8 +216,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onActivated, ref } from 'vue'
+import { computed, onActivated, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute, useRouter } from 'vue-router'
 import Icon from '@/components/Icon.vue'
 import ControlSwitch from '@/components/ControlSwitch.vue'
 import { useRpcStore } from '@/stores/rpc'
@@ -188,10 +264,27 @@ interface ToolRow {
   toggleable: boolean
 }
 
+interface LedgerRow {
+  idem_key: string
+  session?: string | null
+  turn?: string | null
+  tool: string
+  state: string
+  attempts: number
+  code?: string | null
+  reason?: string | null
+  created_ms?: number
+  updated_ms: number
+  artifacts: string[]
+  replayable?: boolean
+}
+
 type SourceFilter = 'all' | 'builtin' | 'mcp'
 type StatusFilter = 'all' | 'enabled' | 'disabled'
 
 const { t } = useI18n()
+const route = useRoute()
+const router = useRouter()
 const rpc = useRpcStore()
 
 const loading = ref(false)
@@ -207,6 +300,16 @@ const mcpTools = ref<McpToolRow[]>([])
 const patch = ref<PatchState | null>(null)
 const patchInactive = ref<string[]>([])
 const activeTool = ref<ToolRow | null>(null)
+
+const ledgerOpen = computed(() => route.query.ledger === 'unresolved')
+const ledgerRows = ref<LedgerRow[]>([])
+const ledgerLoading = ref(false)
+const ledgerError = ref('')
+const ledgerNotice = ref('')
+const resolvingKey = ref('')
+const ledgerReason = ref('')
+const ledgerResolution = ref('verified_completed')
+const ledgerBusy = ref(false)
 
 const sourceFilters: Array<{ id: SourceFilter; labelKey: string }> = [
   { id: 'all', labelKey: 'tools.page.filterAll' },
@@ -368,61 +471,173 @@ function toggleActiveTool(enabled: boolean) {
   if (activeTool.value) void toggleTool(activeTool.value, enabled)
 }
 
+// ---------------------------------------------------------------------------
+// Tool ledger (started/unknown need external verification)
+// ---------------------------------------------------------------------------
+
+function shortKey(key: string): string {
+  return key.length > 14 ? `${key.slice(0, 13)}…` : key
+}
+
+function formatLedgerTime(ms: number | undefined): string {
+  if (!ms) return '—'
+  return new Date(ms).toLocaleString()
+}
+
+async function loadLedger() {
+  ledgerLoading.value = true
+  ledgerError.value = ''
+  ledgerNotice.value = ''
+  try {
+    await rpc.waitForConnection()
+    const [unknown, started] = await Promise.all([
+      rpc.call<{ ok: boolean; items?: LedgerRow[]; error?: string }>(
+        'tools.ledger.list',
+        { state: 'unknown', limit: 100 },
+      ),
+      rpc.call<{ ok: boolean; items?: LedgerRow[]; error?: string }>(
+        'tools.ledger.list',
+        { state: 'started', limit: 100 },
+      ),
+    ])
+    if (unknown?.ok === false) throw new Error(String(unknown.error || 'tools.ledger.list failed'))
+    if (started?.ok === false) throw new Error(String(started.error || 'tools.ledger.list failed'))
+    ledgerRows.value = [...(started?.items || []), ...(unknown?.items || [])]
+  } catch (e) {
+    ledgerError.value = t('tools.page.ledger.loadFailed', { error: errorMessage(e) })
+    ledgerRows.value = []
+  } finally {
+    ledgerLoading.value = false
+  }
+}
+
+function openLedger() {
+  resolvingKey.value = ''
+  ledgerNotice.value = ''
+  router.push({ path: '/tools', query: { ...route.query, ledger: 'unresolved' } }).catch(() => {})
+}
+
+function closeLedger() {
+  resolvingKey.value = ''
+  const query = { ...route.query }
+  delete query.ledger
+  router.replace({ path: '/tools', query }).catch(() => {})
+}
+
+function startResolve(row: LedgerRow) {
+  resolvingKey.value = row.idem_key
+  ledgerReason.value = ''
+  ledgerResolution.value = 'verified_completed'
+  ledgerNotice.value = ''
+}
+
+function cancelResolve() {
+  resolvingKey.value = ''
+  ledgerReason.value = ''
+}
+
+async function confirmResolve(row: LedgerRow) {
+  const reason = ledgerReason.value.trim()
+  if (!reason || ledgerBusy.value) return
+  ledgerBusy.value = true
+  ledgerError.value = ''
+  try {
+    const res = await rpc.call<{ ok: boolean; error?: string }>('tools.ledger.resolve', {
+      idem_key: row.idem_key,
+      resolution: ledgerResolution.value,
+      reason,
+    })
+    if (res?.ok === false) throw new Error(String(res.error || 'tools.ledger.resolve failed'))
+    resolvingKey.value = ''
+    ledgerReason.value = ''
+    // 先刷新列表再落成功提示：loadLedger() 会清空 notice，顺序反了提示永远看不见。
+    await loadLedger()
+    ledgerNotice.value = t('tools.page.ledger.resolved', { key: shortKey(row.idem_key) })
+  } catch (e) {
+    ledgerError.value = t('tools.page.ledger.resolveFailed', { error: errorMessage(e) })
+  } finally {
+    ledgerBusy.value = false
+  }
+}
+
+watch(
+  () => route.query.ledger,
+  (value) => {
+    if (value === 'unresolved') {
+      void loadLedger()
+    } else {
+      ledgerRows.value = []
+      ledgerError.value = ''
+      ledgerNotice.value = ''
+    }
+  },
+)
+
 // keepAlive 页面：首次显示与回到前台都会触发 onActivated（补丁/目录可能已被别处改动）。
-onActivated(() => { void loadAll() })
+onActivated(() => {
+  void loadAll()
+  if (ledgerOpen.value) void loadLedger()
+})
 </script>
 
 <style scoped>
 .tools-stage { display: flex; flex-direction: column; gap: 14px; margin: 0 auto; max-width: 1280px; padding: 24px 28px; }
 .tools-header { align-items: flex-start; display: flex; gap: 16px; justify-content: space-between; }
-.tools-kicker { color: var(--accent); font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.18em; margin: 0 0 4px; text-transform: uppercase; }
-.tools-title { font-family: var(--font-display); font-size: 24px; font-weight: 700; line-height: 1.25; margin: 0; }
-.tools-subtitle { color: var(--text-muted); font-size: 13px; line-height: 1.6; margin: 6px 0 0; max-width: 720px; }
+.tools-kicker { color: var(--accent); font-family: var(--font-mono); font-size: var(--fs-2xs); letter-spacing: 0.18em; margin: 0 0 4px; text-transform: uppercase; }
+.tools-title { font-family: var(--font-display); font-size: var(--fs-xl); font-weight: 700; line-height: 1.25; margin: 0; }
+.tools-subtitle { color: var(--text-muted); font-size: var(--fs-xs); line-height: 1.6; margin: 6px 0 0; max-width: 720px; }
 .tools-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; }
 .tools-stats { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; }
-.tools-stat { align-items: baseline; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius-full); color: var(--text-muted); display: inline-flex; font-size: 11px; gap: 6px; padding: 4px 11px; }
-.tools-stat b { color: var(--text); font-family: var(--font-mono); font-size: 13px; }
+.tools-stat { align-items: baseline; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius-full); color: var(--text-muted); display: inline-flex; font-size: var(--fs-2xs); gap: 6px; padding: 4px 11px; }
+.tools-stat b { color: var(--text); font-family: var(--font-mono); font-size: var(--fs-xs); }
 .tools-stat--ok b { color: var(--ok); }
 .tools-stat--warn b { color: var(--warn); }
 .tools-stat--hint { border-style: dashed; color: var(--text-dim); }
-.tools-error { background: color-mix(in srgb, var(--danger) 10%, var(--card)); border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent); border-radius: var(--radius-sm); color: var(--danger); font-size: 12px; padding: 10px 14px; }
-.tools-warn { background: color-mix(in srgb, var(--warn) 10%, var(--card)); border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent); border-radius: var(--radius-sm); color: var(--warn); font-size: 12px; padding: 10px 14px; }
+.tools-error { background: color-mix(in srgb, var(--danger) 10%, var(--card)); border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent); border-radius: var(--radius-sm); color: var(--danger); font-size: var(--fs-xs); padding: 10px 14px; }
+.tools-warn { background: color-mix(in srgb, var(--warn) 10%, var(--card)); border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent); border-radius: var(--radius-sm); color: var(--warn); font-size: var(--fs-xs); padding: 10px 14px; }
+.tools-ledger { background: color-mix(in srgb, var(--warn) 6%, var(--card)); border: 1px solid color-mix(in srgb, var(--warn) 35%, var(--border)); border-radius: var(--radius-lg); display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; }
+.tools-ledger__head { align-items: flex-start; display: flex; gap: 12px; justify-content: space-between; }
+.tools-ledger__head h2 { font-family: var(--font-display); font-size: var(--fs-md); margin: 0 0 4px; }
+.tools-ledger__table { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; }
+.tools-ledger__form { align-items: center; display: flex; flex-wrap: wrap; gap: 6px; }
+.tools-ledger__form select, .tools-ledger__form input { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); font: inherit; font-size: var(--fs-xs); padding: 5px 8px; }
+.tools-ledger__form input { min-width: 160px; }
 .tools-toolbar { align-items: center; display: flex; flex-wrap: wrap; gap: 10px; }
 .tools-search { align-items: center; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-md); display: flex; gap: 8px; min-width: 260px; padding: 7px 11px; }
-.tools-search input { background: transparent; border: 0; color: var(--text); font-family: inherit; font-size: 13px; outline: none; width: 100%; }
+.tools-search input { background: transparent; border: 0; color: var(--text); font-family: inherit; font-size: var(--fs-xs); outline: none; width: 100%; }
 .tools-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.tools-chip { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-full); color: var(--text-dim); cursor: pointer; font: inherit; font-size: 12px; padding: 5px 12px; transition: border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+.tools-chip { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-full); color: var(--text-dim); cursor: pointer; font: inherit; font-size: var(--fs-xs); padding: 5px 12px; transition: border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
 .tools-chip:hover { color: var(--text); }
 .tools-chip.is-active { background: color-mix(in srgb, var(--accent) 12%, var(--card)); border-color: var(--accent); color: var(--accent); }
 .tools-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
-.tools-table { border-collapse: collapse; font-size: 13px; width: 100%; }
+.tools-table { border-collapse: collapse; font-size: var(--fs-xs); width: 100%; }
 .tools-table th, .tools-table td { border-bottom: 1px solid var(--border); padding: 10px 12px; text-align: left; vertical-align: middle; }
-.tools-table th { color: var(--text-dim); font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+.tools-table th { color: var(--text-dim); font-size: var(--fs-2xs); font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
 .tools-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 4%, transparent); }
 .tools-table tbody tr.is-off { background: color-mix(in srgb, var(--warn) 6%, transparent); }
-.tools-name { color: var(--text); font-family: var(--font-mono); font-size: 12px; }
-.tools-server { background: var(--bg-hover); border-radius: var(--radius-sm); color: var(--text-dim); font-size: 10px; margin-left: 8px; padding: 1px 6px; }
-.tools-source { border: 1px solid var(--border); border-radius: var(--radius-full); color: var(--text-dim); font-size: 10px; padding: 2px 8px; white-space: nowrap; }
+.tools-name { color: var(--text); font-family: var(--font-mono); font-size: var(--fs-xs); }
+.tools-server { background: var(--bg-hover); border-radius: var(--radius-sm); color: var(--text-dim); font-size: var(--fs-2xs); margin-left: 8px; padding: 1px 6px; }
+.tools-source { border: 1px solid var(--border); border-radius: var(--radius-full); color: var(--text-dim); font-size: var(--fs-2xs); padding: 2px 8px; white-space: nowrap; }
 .tools-source--mcp { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); color: var(--accent); }
 .tools-desc { color: var(--text-muted); max-width: 560px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tools-readonly { color: var(--text-dim); font-size: 11px; }
+.tools-readonly { color: var(--text-dim); font-size: var(--fs-2xs); }
 .tools-row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-.tools-empty { color: var(--text-dim); font-size: 13px; padding: 40px; text-align: center; }
-.tools-drawer-scrim { align-items: stretch; background: var(--scrim); display: flex; inset: 0; justify-content: flex-end; position: fixed; z-index: 1100; }
+.tools-empty { color: var(--text-dim); font-size: var(--fs-xs); padding: 40px; text-align: center; }
+.tools-drawer-scrim { align-items: stretch; background: var(--scrim); display: flex; inset: 0; justify-content: flex-end; position: fixed; z-index: var(--layer-drawer); }
 .tools-drawer { background: var(--bg-surface); border-left: 1px solid var(--border); box-shadow: var(--elev-3); display: flex; flex-direction: column; max-width: 520px; width: min(92vw, 520px); }
 .tools-drawer__head { align-items: flex-start; border-bottom: 1px solid var(--border); display: flex; gap: 12px; justify-content: space-between; padding: 18px 20px; }
-.tools-drawer__head h2 { font-family: var(--font-mono); font-size: 16px; margin: 0; }
+.tools-drawer__head h2 { font-family: var(--font-mono); font-size: var(--fs-md); margin: 0; }
 .tools-iconbtn { background: transparent; border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--text-muted); cursor: pointer; display: inline-flex; padding: 6px; }
 .tools-drawer__body { display: flex; flex: 1; flex-direction: column; gap: 14px; overflow: auto; padding: 18px 20px; }
-.tools-drawer__desc { color: var(--text); font-size: 13px; line-height: 1.7; margin: 0; }
+.tools-drawer__desc { color: var(--text); font-size: var(--fs-xs); line-height: 1.7; margin: 0; }
 .tools-meta { display: grid; gap: 8px; margin: 0; }
 .tools-meta > div { display: grid; gap: 8px; grid-template-columns: 120px minmax(0, 1fr); }
-.tools-meta dt { color: var(--text-dim); font-size: 11px; text-transform: uppercase; }
-.tools-meta dd { color: var(--text); font-size: 12px; margin: 0; overflow-wrap: anywhere; }
-.tools-meta code { font-family: var(--font-mono); font-size: 11px; }
+.tools-meta dt { color: var(--text-dim); font-size: var(--fs-2xs); text-transform: uppercase; }
+.tools-meta dd { color: var(--text); font-size: var(--fs-xs); margin: 0; overflow-wrap: anywhere; }
+.tools-meta code { font-family: var(--font-mono); font-size: var(--fs-2xs); }
 .tools-drawer__switch { border-top: 1px solid var(--border); padding-top: 12px; }
-.tools-hint { color: var(--text-dim); font-size: 12px; line-height: 1.6; margin: 0; }
-@media (max-width: 760px) {
+.tools-hint { color: var(--text-dim); font-size: var(--fs-xs); line-height: 1.6; margin: 0; }
+@media (max-width: 767.98px) {
   .tools-stage { padding: 18px 14px; }
   .tools-header { flex-direction: column; }
   .tools-desc { max-width: 200px; }

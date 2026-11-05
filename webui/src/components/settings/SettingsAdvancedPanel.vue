@@ -316,7 +316,7 @@ const agentConfigAriaLabel = computed(() =>
   border: 1px solid color-mix(in srgb, var(--warn) 35%, var(--border));
   border-radius: var(--radius-full);
   color: var(--warn);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   letter-spacing: 0.03em;
   padding: 1px 7px;

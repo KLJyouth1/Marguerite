@@ -219,6 +219,9 @@ pub struct ToolLoopBackend {
     router: ModelRouter,
     registry: Arc<ToolRegistry>,
     tool_defs: Vec<ToolDef>,
+    /// 调用方会话键：工具审批事件必须挂到真实会话，否则前端按会话过滤时会把
+    /// 「等待你的审批」帧丢掉（真机实测：Bloom 多策略路径审批事件 meta.session="agent"）。
+    session: Option<String>,
 }
 
 impl ToolLoopBackend {
@@ -228,7 +231,14 @@ impl ToolLoopBackend {
             router,
             registry,
             tool_defs,
+            session: None,
         }
+    }
+
+    /// 绑定调用方会话（审批/工具事件归因）。
+    pub fn with_session(mut self, session: Option<String>) -> Self {
+        self.session = session;
+        self
     }
 }
 
@@ -258,6 +268,7 @@ impl ChatBackend for ToolLoopBackend {
             &self.tool_defs,
             &system,
             &prompt,
+            self.session.as_deref(),
         )
         .await?;
 
@@ -279,10 +290,22 @@ pub fn tool_strategy(
     registry: Arc<ToolRegistry>,
     tool_defs: Vec<ToolDef>,
 ) -> Strategy<ToolLoopBackend> {
+    tool_strategy_with_session(name, system, router, registry, tool_defs, None)
+}
+
+/// 与 [`tool_strategy`] 相同，但把调用方会话绑定进工具回路（审批事件归因）。
+pub fn tool_strategy_with_session(
+    name: &str,
+    system: &str,
+    router: ModelRouter,
+    registry: Arc<ToolRegistry>,
+    tool_defs: Vec<ToolDef>,
+    session: Option<String>,
+) -> Strategy<ToolLoopBackend> {
     Strategy {
         name: name.to_string(),
         system: system.to_string(),
-        backend: ToolLoopBackend::new(router, registry, tool_defs),
+        backend: ToolLoopBackend::new(router, registry, tool_defs).with_session(session),
         model: None,
     }
 }
@@ -294,6 +317,7 @@ async fn run_tool_loop_for_strategy(
     tool_defs: &[ToolDef],
     system: &str,
     prompt: &str,
+    session: Option<&str>,
 ) -> Result<String> {
     let mut messages = vec![
         Message::System {
@@ -305,7 +329,7 @@ async fn run_tool_loop_for_strategy(
             timestamp: Utc::now(),
         },
     ];
-    let cycle = ToolCycle::new(registry.clone());
+    let cycle = ToolCycle::new(registry.clone()).with_session(session.map(str::to_string));
     for _ in 0..8 {
         let resp = router.chat_with_tools(&messages, tool_defs).await?;
         if resp.tool_calls.is_empty() {

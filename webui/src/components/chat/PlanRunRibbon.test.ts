@@ -57,6 +57,14 @@ const i18n = createI18n({
           replanDetail: 'Re-decomposed into {steps} steps from observations · revision {revision}',
           replannedAhead: 'Skipped ahead',
           replanAdvanceDetail: 'Observation matched a later step “{step}” · skipped {count} steps',
+          resumeTitle: 'Unfinished task',
+          resumeNotice: "Will continue from step {step} of {total}; completed steps won't run again.",
+          resumeAction: 'Continue this task',
+          resuming: 'Resuming…',
+          rollbackAction: 'Roll back to previous plan',
+          rollingBack: 'Rolling back…',
+          rolledBack: 'Rolled back to previous plan',
+          rollbackDetail: 'Revision {from} → {to} · reason: {reason}',
         },
       },
     },
@@ -762,6 +770,82 @@ describe('PlanRunRibbon', () => {
     const endPlan = host.querySelector<HTMLButtonElement>('.plan-run__end')
     expect(endPlan?.disabled).toBe(true)
     expect(endPlan?.textContent.trim()).toBe('Ending plan…')
+  })
+
+  it('shows a persistent Continue this task entry for paused runs and emits resume', async () => {
+    const resume = vi.fn()
+    const host = mountRibbon(
+      run({ status: 'paused', currentStepId: 'build' }),
+      false,
+      { onResume: resume },
+    )
+    await nextTick()
+
+    const entry = host.querySelector<HTMLElement>('[data-test="plan-resume-entry"]')
+    expect(entry).not.toBeNull()
+    // 必须挂在常驻 control 区，而不是需要 hover/展开才可见的 popover。
+    expect(entry?.closest('.plan-run__control')).not.toBeNull()
+    expect(entry?.closest('.plan-run__popover')).toBeNull()
+
+    const note = entry?.querySelector('.plan-run__resume-note')?.textContent?.trim() ?? ''
+    expect(note).toContain('step 2 of 3')
+    expect(note).toContain("won't run again")
+
+    const button = entry?.querySelector<HTMLButtonElement>('.plan-run__resume-btn')
+    expect(button?.textContent?.trim()).toBe('Continue this task')
+    button?.click()
+    await nextTick()
+    expect(resume).toHaveBeenCalledOnce()
+  })
+
+  it('marks the resume entry busy/disabled while the resume request is in flight', async () => {
+    const host = mountRibbon(
+      run({ status: 'paused', currentStepId: 'build' }),
+      false,
+      { resumeBusy: true },
+    )
+    await nextTick()
+    const button = host.querySelector<HTMLButtonElement>('.plan-run__resume-btn')
+    expect(button?.disabled).toBe(true)
+    expect(button?.textContent?.trim()).toBe('Resuming…')
+  })
+
+  it('exposes a rollback entry only when replan recorded a rollback revision', async () => {
+    const rollback = vi.fn()
+    const host = mountRibbon(run({
+      status: 'paused',
+      replan: {
+        revisionId: 'revision-3',
+        planId: 'plan-1',
+        previousRevisionId: 'revision-2',
+        similarity: 0.42,
+        prompt: 'missing artifact',
+        stepsChanged: 2,
+        mode: 'rebuild',
+        rollbackRevisionId: 'revision-2',
+      },
+    }), true, { onRollback: rollback })
+    await nextTick()
+
+    const entry = host.querySelector<HTMLButtonElement>('[data-test="plan-rollback-entry"]')
+    expect(entry?.textContent?.trim()).toBe('Roll back to previous plan')
+    entry?.click()
+    await nextTick()
+    expect(rollback).toHaveBeenCalledOnce()
+
+    const withoutRollback = mountRibbon(run({
+      replan: {
+        revisionId: 'revision-3',
+        planId: 'plan-1',
+        previousRevisionId: 'revision-2',
+        similarity: 0.42,
+        prompt: 'manual replan',
+        stepsChanged: 2,
+        mode: 'rebuild',
+      },
+    }), true)
+    await nextTick()
+    expect(withoutRollback.querySelector('[data-test="plan-rollback-entry"]')).toBeNull()
   })
 
   it('provides a reduced-motion override for disclosure transitions', () => {

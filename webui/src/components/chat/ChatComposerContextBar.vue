@@ -6,7 +6,15 @@
      为什么放在输入框上方而不是底部工具条：这三个选择决定「文件写到哪」，属于每次
      发送前都要确认的前提，与底部的模型/档位（决定"怎么想"）不是一类信息。 -->
 <template>
-  <div class="ccc">
+  <div
+    ref="barEl"
+    class="ccc"
+    :data-more="barMore ? '1' : undefined"
+    @scroll.passive="updateBarScroll"
+  >
+    <!-- 模型：由 ChatView 传入同一枚 ChatModelIndicator（全应用只有一处模型真源），
+         放在最前，让「这条消息发给谁」先于「文件写到哪」被看到。 -->
+    <slot name="model" />
     <!-- 工作区 -->
     <button
       v-if="canChooseProject"
@@ -111,6 +119,21 @@
       </div>
     </div>
 
+    <!-- 运行模式：安全 / 完整。点击在两种允许模式间切换，旁边的工作位置回答
+         「在哪执行」，这枚胶囊回答「以什么权限执行」——两者都是发送前的前提。 -->
+    <button
+      v-if="runModeLabel"
+      type="button"
+      class="ccc-chip ccc-chip--button ccc-chip--run-mode"
+      :disabled="runModeLocked"
+      :title="runModeLocked ? runModeLockMessage : t('chat.context.toggleRunMode')"
+      :aria-label="runModeLocked ? runModeLockMessage : t('chat.context.toggleRunMode')"
+      @click="emit('toggleRunMode')"
+    >
+      <Icon name="shield" :size="13" aria-hidden="true" />
+      <span class="ccc-chip__text">{{ runModeLabel }}</span>
+    </button>
+
     <!-- 工作位置：本地 / 云端 / 远程（远程 = 直连远程网关，不需要第三方 VPN） -->
     <div class="ccc-location" role="group" :aria-label="t('chat.context.location')">
       <button
@@ -120,12 +143,15 @@
         class="ccc-location__item"
         :class="{ 'is-active': option.id === workLocation, 'is-disabled': option.id === 'cloud' }"
         :disabled="option.id === 'cloud'"
+        :aria-disabled="option.id === 'cloud' ? 'true' : 'false'"
         :aria-pressed="option.id === workLocation ? 'true' : 'false'"
+        :aria-label="`${t(option.labelKey)}：${locationTitle(option.id)}`"
         :title="locationTitle(option.id)"
         @click="chooseLocation(option.id)"
       >
         <Icon :name="option.icon" :size="12" aria-hidden="true" />
         <span>{{ option.id === 'remote' && remoteHost ? remoteHost : t(option.labelKey) }}</span>
+        <span v-if="option.id === 'cloud'" class="ccc-location__na">{{ t('chat.context.locationNotConnected') }}</span>
       </button>
     </div>
 
@@ -186,7 +212,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
 import type { IconName } from '@/utils/icons'
@@ -205,6 +231,10 @@ const props = withDefaults(defineProps<{
   /** 是否显示「+ 附加项目」入口（需要能读取工作区清单）。 */
   canAttachProjectRoots?: boolean
   git?: WorkspaceGitSummary | null
+  /** 运行模式胶囊：空串表示不渲染（例如网关未给出可选模式）。 */
+  runModeLabel?: string
+  runModeLocked?: boolean
+  runModeLockMessage?: string
 }>(), {
   workspace: null,
   workspaceStatus: 'none',
@@ -214,6 +244,9 @@ const props = withDefaults(defineProps<{
   projectRoots: () => [],
   canAttachProjectRoots: false,
   git: null,
+  runModeLabel: '',
+  runModeLocked: false,
+  runModeLockMessage: '',
 })
 
 const emit = defineEmits<{
@@ -221,10 +254,33 @@ const emit = defineEmits<{
   closeProject: []
   addProjectRoot: []
   removeProjectRoot: [id: string]
+  toggleRunMode: []
 }>()
 
 const branchesOpen = ref(false)
 const branchAnchorEl = ref<HTMLElement | null>(null)
+
+// 单行溢出策略：≤479 允许横向滚动，只有真实溢出且未到末尾时才显示右侧渐隐
+// （滚动条本身隐藏，第二枚 chip 不再看起来像被裁掉）。
+const barEl = ref<HTMLElement | null>(null)
+const barMore = ref(false)
+let barObserver: ResizeObserver | null = null
+
+function updateBarScroll() {
+  const el = barEl.value
+  if (!el) {
+    barMore.value = false
+    return
+  }
+  const overflowing = el.scrollWidth > el.clientWidth + 2
+  const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 2
+  barMore.value = overflowing && !atEnd
+}
+
+watch(
+  () => [props.workspace?.id, props.projectRoots?.length, props.git?.branch] as const,
+  () => { void nextTick(updateBarScroll) },
+)
 
 const branchLabel = computed(() => {
   if (!props.git) return ''
@@ -353,10 +409,17 @@ function onKeydown(event: KeyboardEvent) {
 onMounted(() => {
   document.addEventListener('pointerdown', onDocumentPointerDown)
   document.addEventListener('keydown', onKeydown)
+  if (typeof ResizeObserver !== 'undefined' && barEl.value) {
+    barObserver = new ResizeObserver(updateBarScroll)
+    barObserver.observe(barEl.value)
+  }
+  updateBarScroll()
 })
 onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', onDocumentPointerDown)
   document.removeEventListener('keydown', onKeydown)
+  barObserver?.disconnect()
+  barObserver = null
 })
 </script>
 
@@ -382,7 +445,7 @@ onBeforeUnmount(() => {
   border-radius: var(--radius-pill);
   background: transparent;
   color: var(--text-muted);
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   line-height: 1.4;
   white-space: nowrap;
 }
@@ -393,9 +456,13 @@ onBeforeUnmount(() => {
 }
 .ccc-chip__status {
   color: var(--warn, var(--text-dim));
-  font-size: 0.6875rem;
+  font-size: var(--fs-2xs);
 }
 .ccc-chip--static { cursor: default; }
+.ccc-chip--run-mode:disabled {
+  cursor: not-allowed;
+  opacity: var(--state-disabled-opacity);
+}
 .ccc-chip--button { cursor: pointer; }
 .ccc-chip--button:hover,
 .ccc-chip--button:focus-visible {
@@ -450,7 +517,7 @@ onBeforeUnmount(() => {
 .ccc-pop__title {
   padding: 0.125rem 0.25rem 0.375rem;
   color: var(--text-dim);
-  font-size: 0.6875rem;
+  font-size: var(--fs-2xs);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -468,18 +535,18 @@ onBeforeUnmount(() => {
   padding: 0.25rem 0.375rem;
   border-radius: var(--radius-sm);
   color: var(--text-muted);
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
 }
 .ccc-pop__row > svg { visibility: hidden; flex: 0 0 auto; }
 .ccc-pop__row.is-current { color: var(--text); background: var(--surface-3); }
 .ccc-pop__row.is-current > svg { visibility: visible; color: var(--accent); }
-.ccc-pop__empty { padding: 0.25rem 0.375rem; color: var(--text-dim); font-size: 0.75rem; }
+.ccc-pop__empty { padding: 0.25rem 0.375rem; color: var(--text-dim); font-size: var(--fs-xs); }
 .ccc-pop__note {
   margin-top: 0.375rem;
   padding-top: 0.375rem;
   border-top: 1px solid var(--border);
   color: var(--text-dim);
-  font-size: 0.6875rem;
+  font-size: var(--fs-2xs);
   line-height: 1.45;
 }
 
@@ -500,7 +567,7 @@ onBeforeUnmount(() => {
   border-radius: var(--radius-pill);
   background: transparent;
   color: var(--text-dim);
-  font-size: 0.6875rem;
+  font-size: var(--fs-2xs);
   line-height: 1.5;
   cursor: pointer;
 }
@@ -509,12 +576,22 @@ onBeforeUnmount(() => {
   color: var(--text);
 }
 .ccc-location__item.is-disabled { cursor: not-allowed; opacity: 0.55; }
+/* 不可用的档位必须看得出「不能点」：除了 disabled/opacity，再贴一枚「未接入」，
+   而不是只靠一个 tooltip 让用户先点一下才知道。 */
+.ccc-location__na {
+  font-size: var(--fs-2xs);
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  padding: 0 0.25rem;
+  line-height: 1.3;
+}
 .ccc-location__item:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
 
 /* 远程网关配置弹层 */
 .ccc-remote-backdrop {
   position: fixed;
-  z-index: 1400;
+  z-index: var(--layer-modal);
   inset: 0;
   display: grid;
   place-items: center;
@@ -530,9 +607,9 @@ onBeforeUnmount(() => {
   background: var(--bg-elevated, var(--bg-surface));
   box-shadow: var(--shadow-lg);
 }
-.ccc-remote__title { margin: 0; color: var(--text); font-size: 14px; font-weight: 600; }
-.ccc-remote__hint { margin: 0; color: var(--text-dim); font-size: 11.5px; line-height: 1.55; }
-.ccc-remote__label { color: var(--text-dim); font-size: 11px; }
+.ccc-remote__title { margin: 0; color: var(--text); font-size: var(--fs-sm); font-weight: 600; }
+.ccc-remote__hint { margin: 0; color: var(--text-dim); font-size: var(--fs-2xs); line-height: 1.55; }
+.ccc-remote__label { color: var(--text-dim); font-size: var(--fs-2xs); }
 .ccc-remote__input {
   width: 100%;
   padding: 6px 8px;
@@ -541,13 +618,44 @@ onBeforeUnmount(() => {
   background: var(--bg);
   color: var(--text);
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--fs-xs);
 }
-.ccc-remote__error { margin: 0; color: var(--danger); font-size: 11.5px; }
+.ccc-remote__error { margin: 0; color: var(--danger); font-size: var(--fs-2xs); }
 .ccc-remote__actions { display: flex; align-items: center; gap: 6px; }
 .ccc-remote__spacer { flex: 1; }
 
 @media (max-width: 640px) {
   .ccc-chip { max-width: 9rem; }
+}
+
+/* 375px 下工作区 / 分支 / 工作位置会折成两行，把落地页最挤的一块再撑高。
+   改为单行横向滚动：所有胶囊仍是可点的，右侧渐隐只在还有内容时出现。 */
+@media (max-width: 640px) {
+  .ccc {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: 0.375rem;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+  }
+
+  .ccc::-webkit-scrollbar {
+    display: none;
+  }
+
+  .ccc > * {
+    flex: 0 0 auto;
+  }
+
+  .ccc[data-more='1'] {
+    -webkit-mask-image: linear-gradient(to right, black calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to right, black calc(100% - 28px), transparent);
+  }
+
+  .ccc-chip {
+    max-width: 8rem;
+  }
 }
 </style>

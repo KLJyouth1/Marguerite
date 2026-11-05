@@ -127,7 +127,7 @@ function stringField(source: Record<string, unknown>, key: string): string {
 .cron-detail__eyebrow {
   color: var(--text-dim);
   display: block;
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -194,7 +194,7 @@ function stringField(source: Record<string, unknown>, key: string): string {
 
 .status {
   border-radius: var(--radius-sm);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   padding: 2px 8px;
   text-transform: uppercase;

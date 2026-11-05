@@ -1,29 +1,35 @@
 <template>
-  <TransitionGroup
-    name="toast-stack"
-    tag="div"
-    class="toast-host"
-    aria-live="polite"
-    data-testid="toast-host"
-  >
-    <div
-      v-for="toast in toasts"
-      :key="toast.id"
-      class="toast"
-      :class="`toast--${toast.tone}`"
-      data-testid="toast"
+  <!-- 传送到 body：`#app` 自己是一个 z-index:1 的堆叠上下文，留在里面时
+       即使 .toast-host 写了 var(--layer-toast)，也会整体被 body 上的
+       设置弹层（var(--layer-modal)）盖住（真机实测：重连失败 toast 只剩
+       右边缘一条）。 -->
+  <Teleport to="body">
+    <TransitionGroup
+      name="toast-stack"
+      tag="div"
+      class="toast-host"
+      aria-live="polite"
+      data-testid="toast-host"
     >
-      <span class="toast__message">{{ toast.message }}</span>
-      <button
-        type="button"
-        class="toast__dismiss"
-        :aria-label="t('shared.toast.dismiss')"
-        @click="dismissToast(toast.id)"
+      <div
+        v-for="toast in toasts"
+        :key="toast.id"
+        class="toast"
+        :class="`toast--${toast.tone}`"
+        data-testid="toast"
       >
-        <Icon name="x" :size="14" />
-      </button>
-    </div>
-  </TransitionGroup>
+        <span class="toast__message">{{ toast.message }}</span>
+        <button
+          type="button"
+          class="toast__dismiss"
+          :aria-label="t('shared.toast.dismiss')"
+          @click="dismissToast(toast.id)"
+        >
+          <Icon name="x" :size="14" />
+        </button>
+      </div>
+    </TransitionGroup>
+  </Teleport>
 </template>
 
 <script setup lang="ts">
@@ -42,7 +48,7 @@ const { toasts, dismissToast } = useToasts()
   position: fixed;
   right: var(--sp-4);
   top: 64px;
-  z-index: 1001; /* Layer: view-toast */
+  z-index: var(--layer-toast);
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -170,7 +176,7 @@ const { toasts, dismissToast } = useToasts()
   }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   .toast-host {
     left: var(--sp-4);
     align-items: stretch;

@@ -50,8 +50,9 @@ use crate::tools::git::GitOutput;
 const DEFAULT_GIT_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// 允许的 git 子命令白名单（fail-closed：不在表内一律拒绝）。
-/// worktree 编排只涉及 add/list/remove/prune/rev-parse 五种动作。
-const ALLOWED_SUBCOMMANDS: &[&str] = &["worktree", "rev-parse"];
+/// worktree 编排只涉及 add/list/remove/prune/rev-parse；合并回流额外用
+/// status/show/merge-file（全部只读或只写主工作树的显式回流路径）。
+const ALLOWED_SUBCOMMANDS: &[&str] = &["worktree", "rev-parse", "status", "show", "merge-file"];
 
 /// 危险 flag 黑名单（与 `tools/git.rs` 同一伦理，fail-closed：命中即拒绝）。
 /// 即便将来子命令白名单放宽，这些 flag 也不放行：它们能让清理动作越过
@@ -454,6 +455,276 @@ impl WorktreeManager {
         run_git_inner(subcommand, &self.base_repo, extra, self.timeout)
     }
 }
+
+/// 一次工作树回流的冲突记录。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MergeConflict {
+    /// 仓库相对路径。
+    pub path: String,
+    /// 冲突副本落点（主工作树内 `.marguerite/merge-conflicts/<session>/`）。
+    pub saved_to: String,
+    /// 冲突原因（可诊断）。
+    pub reason: String,
+}
+
+/// 工作树回流报告（显式记录：合并了什么、冲突了什么、丢弃了什么）。
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct MergeReport {
+    /// 已回流到主工作树的文件。
+    pub merged: Vec<String>,
+    /// 冲突文件（主工作树未被覆盖，冲突副本已落盘）。
+    pub conflicts: Vec<MergeConflict>,
+    /// 未回流 / 丢弃的文件及原因。
+    pub skipped: Vec<String>,
+}
+
+impl WorktreeManager {
+    /// 把一棵工作树的改动显式回流到主工作树。
+    ///
+    /// 合并策略（不静默覆盖）：
+    /// 1. `git status --porcelain -z` 枚举工作树改动；
+    /// 2. 主工作树未改（等于 `HEAD`）→ 直接采用工作树版本；
+    /// 3. 双方都改 → `git merge-file -p` 三方合并；exit 0 才写主工作树；
+    /// 4. exit 1（冲突）或工具错误 → **不覆盖**主工作树，把带冲突标记的结果
+    ///    写到 `.marguerite/merge-conflicts/<session>/<扁平名>` 并记录；
+    /// 5. 工作树里删除的文件不自动删除主工作树文件（避免误删），记入 `skipped`。
+    ///
+    /// 工作树随后由 `Drop` 清理；冲突副本留在主工作树可查。
+    pub fn merge_back(
+        &self,
+        handle: &WorktreeHandle,
+        main_root: &Path,
+    ) -> Result<MergeReport> {
+        if !same_path(&handle.repo, &self.base_repo) {
+            return Err(anyhow!(
+                "句柄所属仓库与本管理器不一致：{} ≠ {}",
+                handle.repo.display(),
+                self.base_repo.display()
+            ));
+        }
+        let status = run_git_inner(
+            "status",
+            &handle.path,
+            &[
+                "--porcelain".to_string(),
+                "-z".to_string(),
+                "--untracked-files=all".to_string(),
+            ],
+            self.timeout,
+        )?;
+        if status.exit_code != 0 {
+            return Err(anyhow!(
+                "git status 失败（exit={}）：{}",
+                status.exit_code,
+                status.stderr.trim()
+            ));
+        }
+
+        let mut report = MergeReport::default();
+        let temp_root = std::env::temp_dir().join(format!(
+            "marguerite-merge-{}",
+            Uuid::new_v4().simple()
+        ));
+        std::fs::create_dir_all(&temp_root)
+            .with_context(|| format!("创建合并临时目录失败：{}", temp_root.display()))?;
+
+        for entry in status.stdout.split('\0') {
+            if entry.len() < 4 {
+                continue;
+            }
+            let code = &entry[..2];
+            let rel = entry[3..].trim();
+            if rel.is_empty() || rel.starts_with(".marguerite/") {
+                continue;
+            }
+            // 删除类改动不自动应用：主工作树的删除可能是另一条线的有效改动。
+            if code.contains('D') {
+                report
+                    .skipped
+                    .push(format!("{rel} (deleted in worktree; not applied)"));
+                continue;
+            }
+            let Ok(wt_path) = crate::tools::fs_path::safe_resolve(&handle.path, rel) else {
+                report.skipped.push(format!("{rel} (illegal worktree path)"));
+                continue;
+            };
+            let Ok(theirs) = std::fs::read(&wt_path) else {
+                report.skipped.push(format!("{rel} (unreadable in worktree)"));
+                continue;
+            };
+            let Ok(main_path) = crate::tools::fs_path::safe_resolve(main_root, rel) else {
+                report.skipped.push(format!("{rel} (illegal main path)"));
+                continue;
+            };
+            let ours = std::fs::read(&main_path).ok();
+            let base = self
+                .read_head_blob(rel)
+                .ok()
+                .flatten();
+
+            // 主工作树没有变化（或文件不存在）→ 直接采用工作树版本。
+            let main_unchanged = match (&ours, &base) {
+                (Some(ours), Some(base)) => ours == base,
+                (None, _) => true,
+                _ => false,
+            };
+            if ours.as_deref() == Some(theirs.as_slice()) {
+                continue;
+            }
+            if main_unchanged {
+                write_bytes_atomic(&main_path, &theirs)?;
+                report.merged.push(rel.to_string());
+                continue;
+            }
+
+            // 双方都改：三方合并。二进制任一非 UTF-8 → 不猜，记冲突。
+            let Ok(ours_text) = std::str::from_utf8(ours.as_deref().unwrap_or_default()) else {
+                self.save_conflict(&mut report, rel, &theirs, "main side is binary")?;
+                continue;
+            };
+            let Ok(theirs_text) = std::str::from_utf8(&theirs) else {
+                self.save_conflict(&mut report, rel, &theirs, "worktree side is binary")?;
+                continue;
+            };
+            let base_text = match &base {
+                Some(bytes) => match std::str::from_utf8(bytes) {
+                    Ok(text) => text.to_string(),
+                    Err(_) => {
+                        self.save_conflict(&mut report, rel, &theirs, "base is binary")?;
+                        continue;
+                    }
+                },
+                None => String::new(),
+            };
+            let paths = TempMergeFiles::write(
+                &temp_root,
+                rel,
+                ours_text,
+                &base_text,
+                theirs_text,
+            )?;
+            let merged = run_git_inner(
+                "merge-file",
+                &self.base_repo,
+                &[
+                    "-p".to_string(),
+                    git_arg(&paths.ours),
+                    git_arg(&paths.base),
+                    git_arg(&paths.theirs),
+                ],
+                self.timeout,
+            )?;
+            match merged.exit_code {
+                0 => {
+                    write_bytes_atomic(&main_path, merged.stdout.as_bytes())?;
+                    report.merged.push(rel.to_string());
+                }
+                1 => {
+                    // 冲突：保留冲突标记文本，写到可查副本；主工作树不动。
+                    self.save_conflict(
+                        &mut report,
+                        rel,
+                        merged.stdout.as_bytes(),
+                        "merge conflict",
+                    )?;
+                }
+                code => {
+                    self.save_conflict(
+                        &mut report,
+                        rel,
+                        &theirs,
+                        &format!("git merge-file exit={code}: {}", merged.stderr.trim()),
+                    )?;
+                }
+            }
+        }
+        let _ = std::fs::remove_dir_all(&temp_root);
+        Ok(report)
+    }
+
+    /// 读 `HEAD:<rel>` 的原始内容；新文件（不在 HEAD）返回 `Ok(None)`。
+    fn read_head_blob(&self, rel: &str) -> Result<Option<Vec<u8>>> {
+        let out = run_git_inner(
+            "show",
+            &self.base_repo,
+            &[format!("HEAD:{rel}")],
+            self.timeout,
+        )?;
+        if out.exit_code == 0 {
+            Ok(Some(out.stdout.into_bytes()))
+        } else {
+            Ok(None)
+        }
+    }
+
+    fn save_conflict(
+        &self,
+        report: &mut MergeReport,
+        rel: &str,
+        content: &[u8],
+        reason: &str,
+    ) -> Result<()> {
+        let dir = self
+            .base_repo
+            .join(".marguerite")
+            .join("merge-conflicts")
+            .join(&self.session_id);
+        std::fs::create_dir_all(&dir)
+            .with_context(|| format!("创建冲突目录失败：{}", dir.display()))?;
+        let flat = rel.replace(['/', '\\'], "__");
+        let saved = dir.join(format!("{}.conflict", flat));
+        std::fs::write(&saved, content)
+            .with_context(|| format!("写冲突副本失败：{}", saved.display()))?;
+        report.conflicts.push(MergeConflict {
+            path: rel.to_string(),
+            saved_to: saved.display().to_string(),
+            reason: reason.to_string(),
+        });
+        Ok(())
+    }
+}
+
+/// 三方合并的临时文件组。
+struct TempMergeFiles {
+    ours: PathBuf,
+    base: PathBuf,
+    theirs: PathBuf,
+}
+
+impl TempMergeFiles {
+    fn write(
+        root: &Path,
+        rel: &str,
+        ours: &str,
+        base: &str,
+        theirs: &str,
+    ) -> Result<Self> {
+        let tag = rel.replace(['/', '\\'], "_");
+        let files = Self {
+            ours: root.join(format!("{tag}.ours")),
+            base: root.join(format!("{tag}.base")),
+            theirs: root.join(format!("{tag}.theirs")),
+        };
+        std::fs::write(&files.ours, ours)?;
+        std::fs::write(&files.base, base)?;
+        std::fs::write(&files.theirs, theirs)?;
+        Ok(files)
+    }
+}
+
+fn write_bytes_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)
+            .with_context(|| format!("创建父目录失败：{}", parent.display()))?;
+    }
+    let tmp = path.with_extension(format!("tmp-{}", Uuid::new_v4().simple()));
+    std::fs::write(&tmp, bytes)
+        .with_context(|| format!("写临时文件失败：{}", tmp.display()))?;
+    std::fs::rename(&tmp, path)
+        .with_context(|| format!("替换目标文件失败：{}", path.display()))?;
+    Ok(())
+}
+
 
 /// 移除工作树的静默内核：`git worktree remove`（无损）→ 失败则目录回收 +
 /// `git worktree prune` 兜底。返回清理结果但不 panic。
@@ -934,4 +1205,142 @@ mod tests {
         assert!(err.contains("主工作树"), "错误应指明主工作树：{err}");
         let _ = std::fs::remove_dir_all(&repo);
     }
+
+    #[test]
+    fn test_merge_back_two_writers_different_regions_keeps_both() {
+        if !git_available() {
+            return;
+        }
+        let repo = temp_repo("merge2");
+        std::fs::create_dir_all(repo.join("src")).unwrap();
+        let base = "alpha\nregion-a\nbeta\nregion-b\ngamma\n";
+        std::fs::write(repo.join("src/lib.rs"), base).unwrap();
+        let run = |args: &[&str]| {
+            let mut cmd = Command::new("git");
+            sanitize_git_env(&mut cmd);
+            cmd.args(args)
+                .current_dir(&repo)
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status()
+                .unwrap();
+        };
+        run(&["add", "src/lib.rs"]);
+        run(&["commit", "-m", "base lib"]);
+
+        let mgr = WorktreeManager::new(repo.clone(), "sess").unwrap();
+        let alloc_started = Instant::now();
+        let a = mgr.alloc("writer-a").unwrap();
+        let b = mgr.alloc("writer-b").unwrap();
+        let alloc_ms = alloc_started.elapsed().as_millis();
+        std::fs::write(
+            a.path.join("src/lib.rs"),
+            base.replace("region-a", "region-a-A"),
+        )
+        .unwrap();
+        std::fs::write(
+            b.path.join("src/lib.rs"),
+            base.replace("region-b", "region-b-B"),
+        )
+        .unwrap();
+
+        // 真实数字：共享工作树（直接写主树两次）vs worktree 隔离（alloc×2 + 写入 + 回流×2）。
+        let shared_started = Instant::now();
+        std::fs::write(repo.join("src/lib.rs"), base.replace("region-a", "region-a-A")).unwrap();
+        std::fs::write(repo.join("src/lib.rs"), base.replace("region-b", "region-b-B")).unwrap();
+        let shared_ms = shared_started.elapsed().as_millis();
+        std::fs::write(repo.join("src/lib.rs"), base).unwrap();
+
+        let merged_a = mgr.merge_back(&a, &repo).unwrap();
+        assert_eq!(merged_a.merged, vec!["src/lib.rs".to_string()]);
+        let merge_started = Instant::now();
+        let merged_b = mgr.merge_back(&b, &repo).unwrap();
+        let merge_ms = merge_started.elapsed().as_millis();
+        assert_eq!(
+            merged_b.merged,
+            vec!["src/lib.rs".to_string()],
+            "不同区域应三方合并成功：{:?}",
+            merged_b
+        );
+        let merged = std::fs::read_to_string(repo.join("src/lib.rs")).unwrap();
+        assert!(merged.contains("region-a-A"), "A 的改动必须保留：{merged}");
+        assert!(merged.contains("region-b-B"), "B 的改动必须保留：{merged}");
+        println!(
+            "[worktree-bench] repo_files={} shared_write_ms={} worktree_alloc2_ms={} worktree_merge2_ms={} worktree_total_MB={} (2 trees)",
+            std::fs::read_dir(repo.join("src")).map(|d| d.count()).unwrap_or(0),
+            shared_ms,
+            alloc_ms,
+            merge_ms,
+            (dir_size_mb(&a.path) + dir_size_mb(&b.path)).round()
+        );
+
+        let _ = std::fs::remove_dir_all(&repo);
+    }
+
+    fn dir_size_mb(path: &Path) -> f64 {
+        fn walk(dir: &Path, total: &mut u64) {
+            let Ok(entries) = std::fs::read_dir(dir) else {
+                return;
+            };
+            for entry in entries.flatten() {
+                let Ok(meta) = entry.metadata() else { continue };
+                if meta.is_dir() {
+                    walk(&entry.path(), total);
+                } else {
+                    *total += meta.len();
+                }
+            }
+        }
+        let mut total = 0u64;
+        walk(path, &mut total);
+        total as f64 / 1_048_576.0
+    }
+
+    #[test]
+    fn test_merge_back_conflict_does_not_overwrite_main() {
+        if !git_available() {
+            return;
+        }
+        let repo = temp_repo("mergeconf");
+        std::fs::create_dir_all(repo.join("src")).unwrap();
+        std::fs::write(repo.join("src/lib.rs"), "same line\n").unwrap();
+        let run = |args: &[&str]| {
+            let mut cmd = Command::new("git");
+            sanitize_git_env(&mut cmd);
+            cmd.args(args)
+                .current_dir(&repo)
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status()
+                .unwrap();
+        };
+        run(&["add", "src/lib.rs"]);
+        run(&["commit", "-m", "base lib"]);
+
+        let mgr = WorktreeManager::new(repo.clone(), "sess").unwrap();
+        let a = mgr.alloc("writer-a").unwrap();
+        let b = mgr.alloc("writer-b").unwrap();
+        std::fs::write(a.path.join("src/lib.rs"), "writer-a version\n").unwrap();
+        std::fs::write(b.path.join("src/lib.rs"), "writer-b version\n").unwrap();
+
+        let merged_a = mgr.merge_back(&a, &repo).unwrap();
+        assert!(merged_a.conflicts.is_empty());
+        let merged_b = mgr.merge_back(&b, &repo).unwrap();
+        assert_eq!(merged_b.conflicts.len(), 1, "同一行不同改法必须判冲突");
+        let conflict = &merged_b.conflicts[0];
+        assert!(Path::new(&conflict.saved_to).exists(), "冲突副本必须落盘可查");
+        let current = std::fs::read_to_string(repo.join("src/lib.rs")).unwrap();
+        assert_eq!(
+            current, "writer-a version\n",
+            "冲突时绝不能静默覆盖主工作树"
+        );
+        let saved = std::fs::read_to_string(&conflict.saved_to).unwrap();
+        assert!(
+            saved.contains("writer-b version") || saved.contains("<<<<<<<"),
+            "冲突副本必须保留双方内容：{saved}"
+        );
+
+        let _ = std::fs::remove_dir_all(&repo);
+    }
+
 }

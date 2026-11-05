@@ -51,6 +51,10 @@ log = structlog.get_logger(__name__)
 
 CAPABILITY_TIER = "YELLOW-experimental"
 
+# `parse_mode` is only ever read from per-message metadata and nothing in this
+# repo produces it, so Telegram ships the text exactly as written.
+OUTBOUND_TEXT_RENDERING = "verbatim"
+
 DM_SAFETY_TIERS: tuple[str, ...] = ("safe", "confirm")
 
 RETRYABLE_ERROR_CLASSES: tuple[str, ...] = (

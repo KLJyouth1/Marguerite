@@ -243,9 +243,13 @@ marguerite chat -c "接着上面..."              # 续聊时带初始 prompt
 | `/sessions` | 列出最近 10 个会话，当前会话标 `*` |
 | `/load <id>` | 切换到指定会话（支持短 id 前缀匹配） |
 | `/model` | 显示模型路由说明（模型由 router 按意图/复杂度自动选择） |
+| `/schedule [list \| after <秒> <文本> \| at <RFC3339> <文本> \| every <秒> <文本> \| cancel <id>]` | 会话级提醒，落 `~/.marguerite/schedule.db`（`every` 下限 300 秒） |
+| `/games [list \| play <id> <动作...>]` | 小游戏目录与对局：`play` 把尾参透传给引擎（如 `/games play tictactoe 0 3 1 4 2`） |
+| `/usage [day \| week \| month \| balance \| heatmap]` | 用量台账读数，与 RPC `usage.query` / `usage.daily` 同源；`balance` 给实测预算剩余（本仓无账户接口，不编余额），`heatmap` 现算 13 周 × 7 天字符热力图 |
+| `/pages [list \| add <标题> \| show <id> \| search <q> \| rm <id>]` | 本地知识页管理 |
 | `/exit` 或 `/quit` | 退出 REPL（或按 Ctrl-D） |
 
-- REPL **每轮对话自动落盘**，与 `marguerite session list` / `marguerite session delete` **共用同一存储**（`$1marguerite/sessions.db`，SQLite）。REPL 留下的会话可在终端用 `session` 子命令管理。
+- REPL **每轮对话自动落盘**，与 `marguerite session list` / `marguerite session delete` **共用同一存储**（`~/.marguerite/sessions.db`，SQLite）。REPL 留下的会话可在终端用 `session` 子命令管理。
 - 裸单发（无 `-c`/`--resume`）**不落盘**；带 `-c`/`--resume` 的单发会接续既有上下文并落盘。
 - 落盘失败时 REPL 仍可继续对话（存储为可降级封装，失败仅提示一次，不中断会话）。
 - 无 API Key 时自动离线降级。

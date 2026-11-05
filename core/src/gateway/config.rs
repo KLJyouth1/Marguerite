@@ -154,13 +154,18 @@ pub(crate) fn config_get(ctx: &GatewayContext) -> Value {
             "preset_binding": "follow_primary",
             "default_tier": "",
             "visual_mode": "",
-            "cross_provider_tiers": false,
+            // 离线回退必须回读自己写入的镜像值，否则设置页保存后重载会回弹为 false。
+            "cross_provider_tiers": cfg.model_routing.cross_provider_tiers,
             "tiers": {},
         },
         "llm_ensemble": {
-            "enabled": false,
-            "model_options": [],
-            "candidates": [],
+            // 离线回退：Rust 没有 `llm_ensemble` 配置段，镜像值存在 `bloom.*`。
+            // 在线时本段由侧车的 `config.get` 原样提供（侧车消费它），此处只服务离线。
+            "enabled": cfg.bloom.parallel_enabled,
+            "selection_mode": cfg.bloom.selection_mode,
+            "all_failed_policy": cfg.bloom.all_failed_policy,
+            "candidates": cfg.bloom.candidates,
+            "model_options": Vec::<String>::new(),
         },
         "skills": {
             "skills_dir": cfg.skills.skills_dir,
@@ -199,8 +204,6 @@ pub(crate) fn config_get(ctx: &GatewayContext) -> Value {
             "mode": cfg.model_routing.mode,
             "fusionModel": cfg.model_routing.fusion_model,
             "fusion_model": cfg.model_routing.fusion_model,
-            "fixedModel": cfg.model_routing.fixed_model,
-            "fixed_model": cfg.model_routing.fixed_model,
             "candidateModels": cfg.model_routing.candidate_models,
             "candidate_models": cfg.model_routing.candidate_models,
             "crossProviderTiers": cfg.model_routing.cross_provider_tiers,
@@ -209,7 +212,6 @@ pub(crate) fn config_get(ctx: &GatewayContext) -> Value {
         "modelRouting": {
             "mode": cfg.model_routing.mode,
             "fusionModel": cfg.model_routing.fusion_model,
-            "fixedModel": cfg.model_routing.fixed_model,
             "candidateModels": cfg.model_routing.candidate_models,
             "crossProviderTiers": cfg.model_routing.cross_provider_tiers,
         },
@@ -250,7 +252,10 @@ pub(crate) fn config_plan_get(_ctx: &GatewayContext) -> Value {
 pub(crate) fn config_plan_set(ctx: &GatewayContext, params: &Value) -> Value {
     let mut out = config_patch_local(ctx, &json!({ "patches": { "plan": params } }));
     if let Some(obj) = out.as_object_mut() {
-        obj.insert("plan".to_string(), plan_json(&Config::load().unwrap_or_default()));
+        obj.insert(
+            "plan".to_string(),
+            plan_json(&Config::load().unwrap_or_default()),
+        );
     }
     out
 }
@@ -301,6 +306,14 @@ pub(crate) fn config_patch_local(ctx: &GatewayContext, params: &Value) -> Value 
             }
         }
     };
+    let apply_f64 = |patches: &serde_json::Map<String, Value>, key: &str, slot: &mut f64| {
+        if let Some(v) = patches.get(key).and_then(Value::as_f64) {
+            if *slot != v {
+                *slot = v;
+                changed.set(true);
+            }
+        }
+    };
     // plan.heartbeat_interval_s 是 i64（其余数值字段是 usize/u64），单独一个闭包
     let apply_i64 = |patches: &serde_json::Map<String, Value>, key: &str, slot: &mut i64| {
         if let Some(v) = patches.get(key).and_then(Value::as_i64) {
@@ -337,6 +350,43 @@ pub(crate) fn config_patch_local(ctx: &GatewayContext, params: &Value) -> Value 
         if let Some(dream) = memory.get("dream").and_then(Value::as_object) {
             apply_bool(dream, "enabled", &mut cfg.dream.enabled);
             apply_bool(dream, "auto_schedule", &mut cfg.dream.auto_schedule);
+        }
+    }
+    // 上下文压缩/交接（`context.compaction.*` / `context.handoff.*`）。
+    // 阈值全部是**窗口比例**，不写固定 token 数：固定硬数会扼杀长上下文模型。
+    if let Some(context) = patches.get("context").and_then(Value::as_object) {
+        if let Some(compaction) = context.get("compaction").and_then(Value::as_object) {
+            apply_bool(compaction, "enabled", &mut cfg.context.compaction.enabled);
+            apply_bool(compaction, "auto", &mut cfg.context.compaction.auto);
+            apply_f64(
+                compaction,
+                "threshold_ratio",
+                &mut cfg.context.compaction.threshold_ratio,
+            );
+            apply_u64(
+                compaction,
+                "headroom_tokens",
+                &mut cfg.context.compaction.headroom_tokens,
+            );
+            apply_f64(
+                compaction,
+                "retain_ratio",
+                &mut cfg.context.compaction.retain_ratio,
+            );
+            apply_u64(
+                compaction,
+                "output_reserve_tokens",
+                &mut cfg.context.compaction.output_reserve_tokens,
+            );
+        }
+        if let Some(handoff) = context.get("handoff").and_then(Value::as_object) {
+            apply_bool(handoff, "enabled", &mut cfg.context.handoff.enabled);
+            apply_bool(
+                handoff,
+                "new_session_inject",
+                &mut cfg.context.handoff.new_session_inject,
+            );
+            apply_f64(handoff, "ratio", &mut cfg.context.handoff.ratio);
         }
     }
     if let Some(router) = patches.get("squilla_router").and_then(Value::as_object) {
@@ -420,8 +470,6 @@ pub(crate) fn config_patch_local(ctx: &GatewayContext, params: &Value) -> Value 
         apply_str(routing, "mode", &mut cfg.model_routing.mode);
         apply_str(routing, "fusionModel", &mut cfg.model_routing.fusion_model);
         apply_str(routing, "fusion_model", &mut cfg.model_routing.fusion_model);
-        apply_str(routing, "fixedModel", &mut cfg.model_routing.fixed_model);
-        apply_str(routing, "fixed_model", &mut cfg.model_routing.fixed_model);
         apply_bool(
             routing,
             "crossProviderTiers",
@@ -457,6 +505,21 @@ pub(crate) fn config_patch_local(ctx: &GatewayContext, params: &Value) -> Value 
 
     // dot-path 形态
     apply_bool(&patches, "naming.enabled", &mut cfg.naming.enabled);
+    apply_bool(
+        &patches,
+        "context.compaction.enabled",
+        &mut cfg.context.compaction.enabled,
+    );
+    apply_bool(
+        &patches,
+        "context.handoff.enabled",
+        &mut cfg.context.handoff.enabled,
+    );
+    apply_bool(
+        &patches,
+        "context.handoff.new_session_inject",
+        &mut cfg.context.handoff.new_session_inject,
+    );
     apply_bool(
         &patches,
         "privacy.disable_network_observability",
@@ -500,11 +563,6 @@ pub(crate) fn config_patch_local(ctx: &GatewayContext, params: &Value) -> Value 
         "model_routing.fusionModel",
         &mut cfg.model_routing.fusion_model,
     );
-    apply_str(
-        &patches,
-        "model_routing.fixedModel",
-        &mut cfg.model_routing.fixed_model,
-    );
     apply_bool(
         &patches,
         "model_routing.crossProviderTiers",
@@ -520,7 +578,11 @@ pub(crate) fn config_patch_local(ctx: &GatewayContext, params: &Value) -> Value 
     // plan.* 的 dot-path 形态（前端既可能发嵌套对象，也可能发扁平点路径）
     {
         let before = changed.get();
-        apply_bool(&patches, "plan.auto_decompose", &mut cfg.plan.auto_decompose);
+        apply_bool(
+            &patches,
+            "plan.auto_decompose",
+            &mut cfg.plan.auto_decompose,
+        );
         apply_bool(
             &patches,
             "plan.require_approval",
@@ -620,8 +682,7 @@ mod tests {
         // 配置目录隔离：config_get 先 `Config::load()` 读盘，本机已有真实
         // ~/.marguerite/config.yaml（Ollama 无 key）时会盖掉 ctx.config，
         // 使 api_key_configured 恒 false。同文件其它用例统一用 set_config_dir_override。
-        let tmp_dir =
-            std::env::temp_dir().join(format!("mgt_get_sec_{}", uuid::Uuid::new_v4()));
+        let tmp_dir = std::env::temp_dir().join(format!("mgt_get_sec_{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&tmp_dir).unwrap();
         let _cfg_dir_guard = lock_config_dir_for_test();
         Config::set_config_dir_override(tmp_dir.clone());
@@ -712,7 +773,10 @@ mod tests {
 
         // 落盘 + 回读（config_get 每次从磁盘重载）
         let yaml = std::fs::read_to_string(tmp_dir.join("config.yaml")).unwrap();
-        assert!(yaml.contains("default_locale: zh-Hans"), "YAML 未落盘: {yaml}");
+        assert!(
+            yaml.contains("default_locale: zh-Hans"),
+            "YAML 未落盘: {yaml}"
+        );
         let v = config_get(&ctx);
         assert_eq!(v["control_ui"]["default_locale"], "zh-Hans", "{v}");
 
@@ -742,8 +806,7 @@ mod tests {
     /// 计划参数（含 Phase 1 新增的 `require_approval` 审批闸门）只能手改 YAML/CLI。
     #[test]
     fn test_config_patch_persists_plan_section() {
-        let tmp_dir =
-            std::env::temp_dir().join(format!("mgt_patch_plan_{}", uuid::Uuid::new_v4()));
+        let tmp_dir = std::env::temp_dir().join(format!("mgt_patch_plan_{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&tmp_dir).unwrap();
         let _cfg_dir_guard = lock_config_dir_for_test();
         Config::set_config_dir_override(tmp_dir.clone());
@@ -761,11 +824,15 @@ mod tests {
             "执行器配置是进程级缓存，必须要求重启: {res}"
         );
         assert_eq!(
-            config_get(&ctx)["plan"]["require_approval"], true,
+            config_get(&ctx)["plan"]["require_approval"],
+            true,
             "config_get 必须暴露 plan 段，否则设置页读不到"
         );
         let yaml = std::fs::read_to_string(tmp_dir.join("config.yaml")).unwrap();
-        assert!(yaml.contains("require_approval: true"), "YAML 未落盘: {yaml}");
+        assert!(
+            yaml.contains("require_approval: true"),
+            "YAML 未落盘: {yaml}"
+        );
 
         // dot-path 形态同样接受 + 数值字段
         let res = config_patch_local(
@@ -816,11 +883,15 @@ mod tests {
         );
         assert_eq!(res["plan"]["require_approval"], true, "{res}");
         assert_eq!(
-            config_plan_get(&ctx)["plan"]["require_approval"], true,
+            config_plan_get(&ctx)["plan"]["require_approval"],
+            true,
             "回读必须反映刚落盘的值"
         );
         let yaml = std::fs::read_to_string(tmp_dir.join("config.yaml")).unwrap();
-        assert!(yaml.contains("require_approval: true"), "YAML 未落盘: {yaml}");
+        assert!(
+            yaml.contains("require_approval: true"),
+            "YAML 未落盘: {yaml}"
+        );
         // 同一份投影也出现在 config.get 的 plan 段（形状不允许两处漂移）
         assert_eq!(config_get(&ctx)["plan"]["require_approval"], true);
 
@@ -875,10 +946,7 @@ mod tests {
             let h1 = std::thread::spawn(move || {
                 b1.wait();
                 in_dir(&d1, || {
-                    config_patch_local(
-                        &c1,
-                        &json!({ "patches": { "naming.enabled": true } }),
-                    )
+                    config_patch_local(&c1, &json!({ "patches": { "naming.enabled": true } }))
                 })
             });
             let h2 = std::thread::spawn(move || {
@@ -938,7 +1006,10 @@ mod tests {
             "前置：快照应为空（否则本用例证明不了「发布」这一步）"
         );
 
-        let res = config_patch_local(&ctx, &json!({ "patches": { "naming": { "enabled": false } } }));
+        let res = config_patch_local(
+            &ctx,
+            &json!({ "patches": { "naming": { "enabled": false } } }),
+        );
         assert_eq!(res["ok"], true, "{res}");
         assert_eq!(res["changed"], true, "{res}");
 
@@ -956,5 +1027,4 @@ mod tests {
         crate::gateway::chat::clear_effective_config();
         let _ = std::fs::remove_dir_all(&dir);
     }
-
 }

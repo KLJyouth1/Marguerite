@@ -54,7 +54,7 @@ function localizeNeed(item: string): string {
 
 .setup-need-list span {
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   text-transform: uppercase;
 }

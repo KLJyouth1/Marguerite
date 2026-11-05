@@ -46,6 +46,24 @@ pub const FLOOR_ORDER: [&str; 8] = [
     "experience",
 ];
 
+/// 不可关闭的楼层。
+///
+/// 边界判据：**这一层不是"记忆增强"，而是会话本身**。`sensory` 就是当前会话的历史
+/// 消息；关掉它模型看不到前文，多轮任务会当场断线（"继续"变成重新开始）。所以它
+/// 不属于「允许用户静音」的范围 —— UI 必须显示为禁用，而不是让开关看似可关、
+/// 实际仍生效（那正是本仓库反复出现的"假开关"）。
+pub const LOCKED_FLOORS: [&str; 1] = ["sensory"];
+
+/// 被锁定楼层的理由（UI 直接展示；`None` = 可自由开关）。
+pub fn lock_reason(id: &str) -> Option<&'static str> {
+    match id {
+        "sensory" => Some(
+            "感知层就是当前会话的历史消息，属于继续对话的必需上下文，不允许关闭；如需从零开始请新建会话",
+        ),
+        _ => None,
+    }
+}
+
 /// 参与持久化的 7 个开关（`tiered` 由 `memory.tiered_enabled` 承担，不在此结构里）。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LayerSwitches {
@@ -100,10 +118,14 @@ impl ResolvedLayers {
     /// 从配置快照解析。读取失败时**全部按开启**处理：
     /// 记忆层是"增强"而非"门禁"，读不到配置就退化成历史行为（全开），
     /// 而不是让一次磁盘抖动把用户的记忆全部静音。
+    ///
+    /// `sensory` 是锁定层：配置文件里即使写着 `false` 也按 `true` 解析。
+    /// 原因见 [`LOCKED_FLOORS`] —— 关闭它等于删掉会话历史，不是"少召回一条记忆"。
+    /// UI 会把它显示为"必需/不可关闭"，所以这不是"偷偷保留一层仍然生效"。
     pub fn from_config(cfg: &Config) -> Self {
         let s = &cfg.memory.layers;
         Self {
-            sensory: s.sensory,
+            sensory: true,
             short_term: s.short_term,
             long_term: s.long_term,
             recall: s.recall,
@@ -149,14 +171,30 @@ impl ResolvedLayers {
 /// 楼层元数据（给 UI 用；中文名与说明集中在这里，避免前端各自硬编码）。
 pub fn floor_meta(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     Some(match id {
-        "sensory" => ("感知层", "当前会话的历史消息；关闭后模型只看得到这一条新消息", "session"),
+        "sensory" => (
+            "感知层",
+            "当前会话的历史消息；必需上下文，锁定开启（关闭会让多轮对话断线）",
+            "session",
+        ),
         "short_term" => ("短期层", "会话摘要（SQLite 全文检索命中）", "sqlite-fts"),
         "long_term" => ("长期层", "向量长时池，按语义相似度召回", "vector"),
-        "recall" => ("召回层", "用户画像 / 反馈 / 自动 / 项目四类持久记忆", "json"),
+        "recall" => (
+            "召回层",
+            "用户画像 / 反馈 / 自动 / 项目四类持久记忆",
+            "json",
+        ),
         "cross_project" => ("跨项目层", "其他项目里沉淀过的同类经验", "json"),
         "behavior" => ("行为层", "最近真实执行过的动作（工具调用台账）", "ledger"),
-        "tiered" => ("分层稀疏层", "flyhash 近邻粗排 + 精排（原 memory.tiered_enabled）", "flyhash"),
-        "experience" => ("经验层", "踩坑 / 决策 / 模式沉淀（自进化台账）", "experience.db"),
+        "tiered" => (
+            "分层稀疏层",
+            "flyhash 近邻粗排 + 精排（原 memory.tiered_enabled）",
+            "flyhash",
+        ),
+        "experience" => (
+            "经验层",
+            "踩坑 / 决策 / 模式沉淀（自进化台账）",
+            "experience.db",
+        ),
         _ => return None,
     })
 }
@@ -178,6 +216,10 @@ pub fn switches_get(_params: &Value) -> Value {
                 "description": desc,
                 "backend": backend,
                 "enabled": layers.get(id),
+                // 锁定层：UI 必须据此禁用开关，而不是让用户点出一个"表面关闭、
+                // 实际仍生效"的假状态。理由随行下发，前端不硬编码。
+                "locked": lock_reason(id).is_some(),
+                "lockReason": lock_reason(id),
             }))
         })
         .collect();
@@ -215,7 +257,17 @@ pub fn switches_set(params: &Value) -> Value {
             return json!({ "ok": false, "error": format!("{key} 必须是布尔值") });
         };
         match key.as_str() {
-            "sensory" => cfg.memory.layers.sensory = enabled,
+            "sensory" => {
+                // 必需层：只接受"开启"（幂等），关闭请求整体拒绝并说明边界。
+                // 静默忽略会重演"界面说关了、实际还开着"，所以这里必须显式失败。
+                if !enabled {
+                    return json!({
+                        "ok": false,
+                        "error": lock_reason("sensory").unwrap_or("该层不允许关闭"),
+                    });
+                }
+                cfg.memory.layers.sensory = true;
+            }
             "short_term" => cfg.memory.layers.short_term = enabled,
             "long_term" => cfg.memory.layers.long_term = enabled,
             "recall" => cfg.memory.layers.recall = enabled,
@@ -280,7 +332,10 @@ mod tests {
     fn every_floor_has_meta_and_maps_to_a_real_switch() {
         for id in FLOOR_ORDER {
             let (name, desc, backend) = floor_meta(id).unwrap_or_else(|| panic!("{id} 缺元数据"));
-            assert!(!name.is_empty() && !desc.is_empty() && !backend.is_empty(), "{id}");
+            assert!(
+                !name.is_empty() && !desc.is_empty() && !backend.is_empty(),
+                "{id}"
+            );
         }
     }
 
@@ -315,8 +370,56 @@ mod tests {
                 assert!(l.get(key).is_some(), "缺字段 {key}: {l}");
             }
             assert!(l["enabled"].is_boolean());
+            // 锁定标记必须随行下发：前端据此禁用开关，而不是硬编码楼层 id。
+            assert!(l["locked"].is_boolean(), "缺字段 locked: {l}");
+            assert!(
+                l["lockReason"].is_string() || l["lockReason"].is_null(),
+                "lockReason 必须是字符串或 null: {l}"
+            );
         }
         assert!(v["enabledCount"].is_u64());
+    }
+
+    /// 必需层边界：感知层永远解析为开启，且关闭请求被**显式拒绝**（不是静默忽略）。
+    #[test]
+    fn sensory_is_locked_and_cannot_be_disabled() {
+        let dir = isolated_config_dir("sensory-locked");
+        let mut cfg = Config::default();
+        cfg.memory.layers.sensory = false; // 模拟旧配置/手改文件
+        cfg.save().expect("写入临时配置目录");
+
+        let loaded = Config::load().expect("读回临时配置目录");
+        assert!(
+            ResolvedLayers::from_config(&loaded).sensory,
+            "sensory=false 不得让感知层真的关闭"
+        );
+
+        // 再把它恢复成正常配置：验证"关闭请求"被拒绝且不落盘（旧配置的 false 不是
+        // 本次请求写进去的，不能被当成"请求生效了"）。
+        cfg.memory.layers.sensory = true;
+        cfg.save().expect("恢复 sensory=true");
+        let v = switches_set(&json!({ "layers": { "sensory": false } }));
+        assert_eq!(v["ok"], false, "关闭必需层必须显式失败: {v}");
+        assert!(
+            v["error"].as_str().unwrap_or("").contains("不允许关闭"),
+            "错误必须说明边界: {v}"
+        );
+        let after = Config::load().expect("读回临时配置目录");
+        assert!(after.memory.layers.sensory, "失败请求不得改动配置");
+
+        let got = switches_get(&Value::Null);
+        let sensory = got["layers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|l| l["id"] == "sensory")
+            .expect("sensory 楼层");
+        assert_eq!(sensory["enabled"], true);
+        assert_eq!(sensory["locked"], true);
+        assert!(sensory["lockReason"].as_str().is_some());
+
+        clear_config_dir_override();
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// 楼层开关必须**真的落盘**：save → load → from_config 后仍是用户设的值。

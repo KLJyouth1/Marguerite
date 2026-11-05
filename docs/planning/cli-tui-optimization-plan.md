@@ -27,7 +27,7 @@ Marguerite 的已锁定决策（`MEMORY.md` + `OPEN-DECISIONS`）是：**放弃�
 | 主题 | Workbench 令牌化 `Theme`(DEEP_SPACE 深色)，主题文件覆盖**未实现**；legacy 硬编码色；desktop 硬编码浅色+大量 emoji | `workbench/theme.rs:3,66-68`、`app.rs:127-133`、`desktop/src/main.rs:27-56,184` |
 | 错误处理 | 混用 `bail!`/`eprintln!`/内联 `⚠️`（legacy 违反自身禁 emoji 规则） | `app.rs:237` |
 | 历史 | 仅内存 `Vec` 上下翻，无跨会话持久化、无历史搜索 | `core/src/tui/input.rs:189-221` |
-| 配置 | `$1marguerite/config.yaml`；API Key 走环境变量/`.env`（安全良好）；无校验报错；`doctor` 极简 | `config.rs:210-281,198-216` |
+| 配置 | `~/.marguerite/config.yaml`；API Key 走环境变量/`.env`（安全良好）；无校验报错；`doctor` 极简 | `config.rs:210-281,198-216` |
 | serve/ACP | `127.0.0.1` 回环 JSON-RPC listener，**未暴露为 CLI 子命令** | `core/src/serve/acp/{mod,listener}.rs` |
 | 文档一致性 | `mcp.md` 写 `mcp connect` 但代码只实现 `mcp list`；`development.md` 称 `gui/` 是工作区成员（实际 orphan） | `docs/mcp.md:63-66`、`docs/development.md:14`、`Cargo.toml:2` |
 | 快捷键 | `Esc`→帮助（非取消）；无 `Ctrl+R` 历史搜索；`Tab`→命令面板（渲染层未确认落地） | `shortcut.rs:61-84,75,76` |
@@ -123,11 +123,11 @@ marguerite exec   -- <cmd>          # 透传
 - `--config <path>` 指定配置。
 
 ### 3.5 主题与可访问性
-- 令牌化 `Theme` 补齐浅色 + 主题文件 `$1marguerite/themes/*.toml` 加载（加 toml 依赖）。
+- 令牌化 `Theme` 补齐浅色 + 主题文件 `~/.marguerite/themes/*.toml` 加载（加 toml 依赖）。
 - desktop 去 emoji，改用项目锁定 SVG/文本图标。
 
 ### 3.6 历史与补全
-- 输入历史写 `$1marguerite/history` 跨会话持久化；`Ctrl+R` 增量历史搜索。
+- 输入历史写 `~/.marguerite/history` 跨会话持久化；`Ctrl+R` 增量历史搜索。
 - `/` 前缀命令/路径 Tab 补全。
 
 ---
@@ -150,7 +150,7 @@ marguerite exec   -- <cmd>          # 透传
 
 ### 4.4 主题与 desktop 一致（解决 G6，P1）
 - `theme.rs` 增加 `LIGHT` + `load_or_default` 读 toml；desktop `main.rs` 复用同一 `Theme` 语义色，移除 emoji 图标。
-- 验收：`$1marguerite/themes/light.toml` 生效；desktop 零 emoji。
+- 验收：`~/.marguerite/themes/light.toml` 生效；desktop 零 emoji。
 
 ### 4.5 历史与补全（解决 G7，P1）
 - `input.rs` 历史落盘 + `Ctrl+R` 搜索；`/` 补全渲染层确认并强化。
@@ -195,7 +195,7 @@ marguerite exec   -- <cmd>          # 透传
 - 范围：G6。
 - 文件：`workbench/theme.rs`、`desktop/src/main.rs`、`Cargo.toml`（加 toml）。
 - 改动：浅色主题 + toml 加载；desktop 去 emoji 改用语义色/文本图标。
-- 验收：If 存在 `$1marguerite/themes/light.toml`，系统**必须**加载该主题；desktop 渲染**必须**零 emoji。
+- 验收：If 存在 `~/.marguerite/themes/light.toml`，系统**必须**加载该主题；desktop 渲染**必须**零 emoji。
 
 ### Phase 4 — 历史与补全（P1，~2 天）
 - 范围：G7。
@@ -287,7 +287,7 @@ marguerite exec   -- <cmd>          # 透传
 
 > 实地核查：活跃输入为 `state.composer.buffer`，提交在 `workbench/input.rs::Composer::submit`（Enter 时 `mem::take` 缓冲）；legacy `tui/input.rs` 的 HistoryUp/Down 不在活跃路径。Phase 4 接活跃路径，新增独立可测模块，不污染核心引擎。
 
-- **新建 `core/src/tui/workbench/history.rs`**：`CommandHistory` 纯逻辑状态机——`load()`（从 `$1marguerite/history` 读，启用落盘）、`push()`（去重/跳空/上限 500/落盘）、`recall_up/down`（上/下召回）、`start_search`/`search_type`/`search_backspace`/`search_next`/`search_prev`/`search_current`/`exit_search`（Ctrl+R 反向搜索子状态机）。落盘为纯文本一行一条，**不引入新依赖**（无 toml/dirs）。`enabled=false` 时不读写文件（供单测零副作用）。
+- **新建 `core/src/tui/workbench/history.rs`**：`CommandHistory` 纯逻辑状态机——`load()`（从 `~/.marguerite/history` 读，启用落盘）、`push()`（去重/跳空/上限 500/落盘）、`recall_up/down`（上/下召回）、`start_search`/`search_type`/`search_backspace`/`search_next`/`search_prev`/`search_current`/`exit_search`（Ctrl+R 反向搜索子状态机）。落盘为纯文本一行一条，**不引入新依赖**（无 toml/dirs）。`enabled=false` 时不读写文件（供单测零副作用）。
 - **接入活跃路径**：`ComposerState` 新增 `history` 字段；`Composer::submit` 提交时 `history.push(text)`；`WorkbenchApp::new` 启动 `history = CommandHistory::load()` 加载跨会话历史；`reduce_key` 新增 `Up`/`Down` 召回、`Ctrl+R` 进入/切换搜索、`Esc` 退出搜索（均仅在非审批/非帮助态生效）。
 - **渲染反馈**：`region/main.rs` 合成器行在搜索态显示 `> (r) {查询}  <<{候选}>>`，普通态不变。
 - **快捷键登记**：`shortcut.rs` 注册 `Up`/`Down`/`Ctrl+R` 为 `ChatInput` 作用域（HistoryPrev/Next/Search），冲突检测覆盖。

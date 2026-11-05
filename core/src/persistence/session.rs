@@ -50,6 +50,25 @@ pub struct MessageSearchHit {
     pub created_at_ms: i64,
 }
 
+/// 一次回合尝试（`chat.send` 第 1 次 / `chat.retry` 第 N 次）。
+///
+/// 为什么落库而不是只写日志：用户点「重试」后需要能查到「第几次、何时、结果、
+/// 错误码、provider request_id」，日志会被轮转；回合尝试表是会话级可查询的审计。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TurnAttempt {
+    pub session_id: String,
+    pub client_request_id: Option<String>,
+    pub attempt: u32,
+    pub task_id: String,
+    /// running / succeeded / failed
+    pub status: String,
+    pub error_code: Option<String>,
+    pub error_class: Option<String>,
+    pub request_id: Option<String>,
+    pub started_at: String,
+    pub finished_at: Option<String>,
+}
+
 /// `LIKE` 模式里的元字符转义（查询里有 `%`/`_` 时不能当通配符）。
 fn like_escape(query: &str) -> String {
     query
@@ -169,7 +188,24 @@ impl SessionManager {
                 elapsed_ms INTEGER,
                 timestamp TEXT NOT NULL,
                 FOREIGN KEY (session_id) REFERENCES sessions(session_id)
-            );",
+            );
+            CREATE TABLE IF NOT EXISTS turn_attempts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                session_id TEXT NOT NULL,
+                client_request_id TEXT,
+                attempt INTEGER NOT NULL,
+                task_id TEXT NOT NULL,
+                status TEXT NOT NULL,
+                error_code TEXT,
+                error_class TEXT,
+                request_id TEXT,
+                started_at TEXT NOT NULL,
+                finished_at TEXT
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_turn_attempts_task
+                ON turn_attempts(task_id);
+            CREATE INDEX IF NOT EXISTS idx_turn_attempts_session
+                ON turn_attempts(session_id, id);",
         )?;
         // 迁移：为旧库补充 project_path 列（幂等：先查列是否存在）
         let has_project_col: bool = db
@@ -231,6 +267,22 @@ impl SessionManager {
         if !has_tool_ok_col {
             db.execute_batch("ALTER TABLE session_messages ADD COLUMN tool_ok INTEGER;")?;
         }
+        // 迁移（2026-11-02 发送侧幂等）：客户端消息 id。同一 (session, client_message_id)
+        // 只允许一行 —— 丢响应重试 / 前端重发同一请求时，DB 从结构上拒绝第二条。
+        // 旧库该列为 NULL，不影响既有行；partial unique index 只约束非空值。
+        let has_client_msg_col: bool = db
+            .prepare("PRAGMA table_info(session_messages)")?
+            .query_map([], |row| row.get::<_, String>(1))?
+            .filter_map(|r| r.ok())
+            .any(|name| name == "client_message_id");
+        if !has_client_msg_col {
+            db.execute_batch("ALTER TABLE session_messages ADD COLUMN client_message_id TEXT;")?;
+        }
+        db.execute_batch(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_session_messages_client_id
+             ON session_messages(session_id, client_message_id)
+             WHERE client_message_id IS NOT NULL;",
+        )?;
         // 数据修复（幂等）：旧版本会把「有内容但行先由 touch_session / 空快照
         // 创建」的会话标题永久留在占位符上（真机库实测 3 个真实 webchat 会话
         // 顶着 "Empty session"）。运行时回填只在追加消息时触发，这里补一次
@@ -248,6 +300,12 @@ impl SessionManager {
              WHERE summary = ?1 AND message_count > 0",
             rusqlite::params![PLACEHOLDER_SUMMARY],
         )?;
+        // 归属迁移（2026-11-03，bot 作为一等实体）：只增列，NULL = 无 bot 的旧会话。
+        // 幂等由 `ensure_column` 保证；旧数据不重写、不清库、不塞给默认 bot。
+        // 状态（migrated/skipped）由迁移函数写进启动日志。
+        crate::bot::migration::ensure_column(&db, "sessions.db", "sessions", "agent_id", "TEXT")
+            .map_err(|e| anyhow::anyhow!(e))?;
+        db.execute_batch("CREATE INDEX IF NOT EXISTS idx_sessions_agent ON sessions(agent_id);")?;
         self.db = Some(db);
         Ok(())
     }
@@ -277,8 +335,8 @@ impl SessionManager {
             // COALESCE 保留已有 project_path：无归属的调用（INSERT OR REPLACE 会重置未列出的列）
             // 不得把曾绑定的项目会话抹成 NULL，否则会话重启后掉进「最近」栏。
             tx.execute(
-                "INSERT OR REPLACE INTO sessions (session_id, summary, state, message_count, tokens_used, created_at, updated_at, project_path)
-                 VALUES (?1, ?2, ?3, ?4, ?5, COALESCE((SELECT created_at FROM sessions WHERE session_id = ?1), ?6), ?6, COALESCE((SELECT project_path FROM sessions WHERE session_id = ?1), NULL))",
+                "INSERT OR REPLACE INTO sessions (session_id, summary, state, message_count, tokens_used, created_at, updated_at, project_path, agent_id)
+                 VALUES (?1, ?2, ?3, ?4, ?5, COALESCE((SELECT created_at FROM sessions WHERE session_id = ?1), ?6), ?6, COALESCE((SELECT project_path FROM sessions WHERE session_id = ?1), NULL), COALESCE((SELECT agent_id FROM sessions WHERE session_id = ?1), NULL))",
                 rusqlite::params![session_id, summary, state, message_count as i32, tokens, now],
             )?;
 
@@ -332,8 +390,8 @@ impl SessionManager {
         let tx = db.unchecked_transaction()?;
         {
             tx.execute(
-                "INSERT OR REPLACE INTO sessions (session_id, summary, state, message_count, tokens_used, created_at, updated_at, project_path)
-                 VALUES (?1, ?2, ?3, ?4, ?5, COALESCE((SELECT created_at FROM sessions WHERE session_id = ?1), ?6), ?6, ?7)",
+                "INSERT OR REPLACE INTO sessions (session_id, summary, state, message_count, tokens_used, created_at, updated_at, project_path, agent_id)
+                 VALUES (?1, ?2, ?3, ?4, ?5, COALESCE((SELECT created_at FROM sessions WHERE session_id = ?1), ?6), ?6, ?7, COALESCE((SELECT agent_id FROM sessions WHERE session_id = ?1), NULL))",
                 rusqlite::params![session_id, summary, state, message_count as i32, tokens, now, project_path],
             )?;
 
@@ -583,6 +641,27 @@ impl SessionManager {
         Ok(results)
     }
 
+    /// 每个会话最后一条消息的时间戳（RFC3339），供 `sessions.list` 计算闲置时长。
+    ///
+    /// 一次 `GROUP BY` 取全量，避免在列表循环里按会话各开一次连接。没有消息的
+    /// 会话不出现在结果里，调用方回退 `updated_at`（历史占位行）。
+    pub fn last_message_times(&self) -> Result<std::collections::HashMap<String, String>> {
+        let db = self.db()?;
+        let mut stmt = db.prepare(
+            "SELECT session_id, MAX(timestamp) FROM session_messages GROUP BY session_id",
+        )?;
+        let mut out = std::collections::HashMap::new();
+        let rows = stmt.query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, Option<String>>(1)?))
+        })?;
+        for row in rows.filter_map(|r| r.ok()) {
+            if let Some(ts) = row.1 {
+                out.insert(row.0, ts);
+            }
+        }
+        Ok(out)
+    }
+
     /// 会话消息的全文子串搜索（`sessions.search` 的对话面）。
     ///
     /// 只做 `LIKE` 子串匹配（本仓没有 FTS 索引），按消息 id 倒序取 `limit` 条；
@@ -660,6 +739,20 @@ impl SessionManager {
         }
         tx.commit()?;
         Ok(())
+    }
+
+    /// 已落盘的用户消息条数（稳定回合序号的唯一来源）。
+    ///
+    /// 只统计 `role='user'`：一次用户输入 = 一个回合；工具/assistant 行不改变序号。
+    /// 该值来自 SQLite，进程重启后仍可复现；消息被删除/会话清空时归零，属于新对话。
+    pub fn user_message_count(&self, session_id: &str) -> Result<usize> {
+        let db = self.db()?;
+        let count: i64 = db.query_row(
+            "SELECT COUNT(*) FROM session_messages WHERE session_id = ?1 AND role = 'user'",
+            rusqlite::params![session_id],
+            |row| row.get(0),
+        )?;
+        Ok(count.max(0) as usize)
     }
 
     /// 获取单个会话信息
@@ -858,9 +951,54 @@ impl SessionManager {
         summary_seed: Option<&str>,
         thinking: Option<&str>,
     ) -> Result<()> {
+        self.append_message_with_client_id(
+            session_id,
+            role,
+            content,
+            timestamp_rfc3339,
+            summary_seed,
+            thinking,
+            None,
+        )
+        .map(|_| ())
+    }
+
+    /// 追加一条消息，并带**客户端消息 id**（发送侧幂等键）。
+    ///
+    /// 返回 `Ok(true)` = 真实插入；`Ok(false)` = 同 `(session, client_message_id)`
+    /// 已存在，本次被幂等跳过（**不**产生第二条）。
+    ///
+    /// 为什么要落到 DB 而不是只靠进程内 HashMap：丢响应重试可能跨越网关重启，
+    /// 内存幂等表随进程消失；唯一索引让「同一次请求重放」在数据层就不可能写两行。
+    #[allow(clippy::too_many_arguments)]
+    pub fn append_message_with_client_id(
+        &self,
+        session_id: &str,
+        role: &str,
+        content: &str,
+        timestamp_rfc3339: &str,
+        summary_seed: Option<&str>,
+        thinking: Option<&str>,
+        client_message_id: Option<&str>,
+    ) -> Result<bool> {
         let db = self.db()?;
         let now = Utc::now().to_rfc3339();
+        let client_message_id = client_message_id
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
         let tx = db.unchecked_transaction()?;
+        // 幂等前置检查：同一会话的同一客户端消息 id 已在库中 → 不插入。
+        if let Some(cmid) = client_message_id {
+            let exists: bool = tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM session_messages
+                 WHERE session_id = ?1 AND client_message_id = ?2)",
+                rusqlite::params![session_id, cmid],
+                |row| row.get(0),
+            )?;
+            if exists {
+                return Ok(false);
+            }
+        }
         // 先确保会话行存在：session_messages 有指向 sessions 的外键，
         // 消息行必须后插（否则 FOREIGN KEY constraint failed）。
         let inserted = tx.execute(
@@ -885,8 +1023,9 @@ impl SessionManager {
         let _ = inserted;
         backfill_placeholder_summary(&tx, session_id, role, content, summary_seed)?;
         tx.execute(
-            "INSERT INTO session_messages (session_id, role, content, thinking, timestamp)
-             VALUES (?1, ?2, ?3, ?4, ?5)",
+            "INSERT INTO session_messages
+                (session_id, role, content, thinking, timestamp, client_message_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
             rusqlite::params![
                 session_id,
                 role,
@@ -895,7 +1034,8 @@ impl SessionManager {
                     .map(str::trim)
                     .filter(|s| !s.is_empty())
                     .map(|s| truncate_chars(s, MAX_STORED_THINKING_CHARS)),
-                timestamp_rfc3339
+                timestamp_rfc3339,
+                client_message_id,
             ],
         )?;
         tx.execute(
@@ -906,7 +1046,160 @@ impl SessionManager {
             rusqlite::params![session_id, now],
         )?;
         tx.commit()?;
+        Ok(true)
+    }
+
+    /// 该会话是否已落盘过这个客户端消息 id（发送侧幂等预检）。
+    pub fn has_client_message(&self, session_id: &str, client_message_id: &str) -> Result<bool> {
+        let db = self.db()?;
+        let exists: bool = db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM session_messages
+             WHERE session_id = ?1 AND client_message_id = ?2)",
+            rusqlite::params![session_id, client_message_id],
+            |row| row.get(0),
+        )?;
+        Ok(exists)
+    }
+
+    /// 最后一行是否是**同一条未被回答的用户消息**（发送侧「重试去重」判据）。
+    ///
+    /// 真机现场：第一轮失败（provider 402）→ 前端「重试」把同一句「你好」作为**新**
+    /// 请求再发（新 client_message_id）→ 落库第二条同样的 user 行。这里按
+    /// 「最后一行是内容完全相同的 user，且其后没有 assistant/tool 行」判定为重试：
+    /// 调用方应跳过追加，直接重跑这一轮（模型上下文里那条用户消息本来就在）。
+    ///
+    /// 只认**最后一行**：一旦已有回复（assistant）或工具行，同一句话再次出现就是
+    /// 用户真的又发了一次，不得吞掉。
+    pub fn last_message_is_unanswered_user(&self, session_id: &str, content: &str) -> Result<bool> {
+        let db = self.db()?;
+        let row = db.query_row(
+            "SELECT role, content FROM session_messages
+             WHERE session_id = ?1 ORDER BY id DESC LIMIT 1",
+            rusqlite::params![session_id],
+            |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
+        );
+        match row {
+            Ok((role, last)) => Ok(role == "user" && last == content),
+            Err(rusqlite::Error::QueryReturnedNoRows) => Ok(false),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    /// 返回最后一条**未被回答**的用户消息 `(content, client_message_id)`。
+    ///
+    /// `chat.retry` 用它确定「要重跑哪条用户消息」：内容以 DB 为准，绝不接受前端
+    /// 用重试接口注入新文本；`client_message_id` 作为重试幂等身份的一部分。
+    pub fn last_unanswered_user_message(
+        &self,
+        session_id: &str,
+    ) -> Result<Option<(String, Option<String>)>> {
+        let db = self.db()?;
+        let row = db.query_row(
+            "SELECT role, content, client_message_id FROM session_messages
+             WHERE session_id = ?1 ORDER BY id DESC LIMIT 1",
+            rusqlite::params![session_id],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, Option<String>>(2)?,
+                ))
+            },
+        );
+        match row {
+            Ok((role, content, client_message_id)) if role == "user" => {
+                Ok(Some((content, client_message_id)))
+            }
+            Ok(_) => Ok(None),
+            Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    /// 开始一次回合尝试（`status=running`）。同一 `task_id` 只允许一行。
+    pub fn begin_turn_attempt(
+        &self,
+        session_id: &str,
+        client_request_id: Option<&str>,
+        attempt: u32,
+        task_id: &str,
+        started_at: &str,
+    ) -> Result<()> {
+        let db = self.db()?;
+        db.execute(
+            "INSERT OR IGNORE INTO turn_attempts
+                (session_id, client_request_id, attempt, task_id, status, started_at)
+             VALUES (?1, ?2, ?3, ?4, 'running', ?5)",
+            rusqlite::params![
+                session_id,
+                client_request_id.map(str::trim).filter(|s| !s.is_empty()),
+                attempt as i64,
+                task_id,
+                started_at
+            ],
+        )?;
         Ok(())
+    }
+
+    /// 收口一次回合尝试（成功 / 失败），写入错误分类与 provider request_id。
+    pub fn finish_turn_attempt(
+        &self,
+        task_id: &str,
+        status: &str,
+        error_code: Option<&str>,
+        error_class: Option<&str>,
+        request_id: Option<&str>,
+        finished_at: &str,
+    ) -> Result<()> {
+        let db = self.db()?;
+        db.execute(
+            "UPDATE turn_attempts SET
+                status = ?2, error_code = ?3, error_class = ?4,
+                request_id = ?5, finished_at = ?6
+             WHERE task_id = ?1",
+            rusqlite::params![
+                task_id,
+                status,
+                error_code,
+                error_class,
+                request_id,
+                finished_at
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// 会话最近一次尝试（按写入顺序）。`chat.retry` 据此判断「是否有正在跑的尝试」
+    /// 并计算下一次 attempt 序号。
+    pub fn latest_turn_attempt(&self, session_id: &str) -> Result<Option<TurnAttempt>> {
+        let db = self.db()?;
+        let row = db.query_row(
+            "SELECT session_id, client_request_id, attempt, task_id, status,
+                    error_code, error_class, request_id, started_at, finished_at
+             FROM turn_attempts WHERE session_id = ?1 ORDER BY id DESC LIMIT 1",
+            rusqlite::params![session_id],
+            row_to_turn_attempt,
+        );
+        match row {
+            Ok(v) => Ok(Some(v)),
+            Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    /// 会话的全部尝试（升序；供测试与审计查询）。
+    pub fn turn_attempts(&self, session_id: &str) -> Result<Vec<TurnAttempt>> {
+        let db = self.db()?;
+        let mut stmt = db.prepare(
+            "SELECT session_id, client_request_id, attempt, task_id, status,
+                    error_code, error_class, request_id, started_at, finished_at
+             FROM turn_attempts WHERE session_id = ?1 ORDER BY id",
+        )?;
+        let rows = stmt
+            .query_map(rusqlite::params![session_id], row_to_turn_attempt)?
+            .filter_map(Result::ok)
+            .collect();
+        Ok(rows)
     }
 
     /// 追加一条**工具调用**记录（`role='tool'`）。
@@ -1088,6 +1381,113 @@ impl SessionManager {
         } else {
             truncated
         }
+    }
+
+    // ── bot 归属（2026-11-03，增量接口；不改既有签名）────────────────────────
+
+    /// 绑定会话到某个 bot。已属于**同一** bot 时为幂等 no-op；已属于**别的** bot
+    /// 时拒绝（`session.agent_conflict`）——归属不能被静默改写。
+    ///
+    /// 会话行不存在时先建一条空行（与 `touch_session` 同口径）：定时任务需要一个
+    /// 真实可写的目标会话，而不是一个悬空 key。
+    pub fn bind_agent(&self, session_id: &str, agent_id: &str) -> Result<()> {
+        let agent = agent_id.trim();
+        if agent.is_empty() {
+            anyhow::bail!("agent_id 不可为空");
+        }
+        if session_id.trim().is_empty() {
+            anyhow::bail!("session_id 不可为空");
+        }
+        let db = self.db()?;
+        let now = Utc::now().to_rfc3339();
+        db.execute(
+            "INSERT OR IGNORE INTO sessions
+                (session_id, summary, state, message_count, tokens_used, created_at, updated_at, agent_id)
+             VALUES (?1, ?2, 'idle', 0, 0, ?3, ?3, ?4)",
+            rusqlite::params![session_id, PLACEHOLDER_SUMMARY, now, agent],
+        )?;
+        let existing: Option<String> = db
+            .query_row(
+                "SELECT agent_id FROM sessions WHERE session_id = ?1",
+                rusqlite::params![session_id],
+                |row| row.get::<_, Option<String>>(0),
+            )?
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
+        if let Some(owner) = existing.as_deref() {
+            if owner != agent {
+                anyhow::bail!("session.agent_conflict: 会话 {session_id} 已属于 bot {owner}");
+            }
+            return Ok(());
+        }
+        db.execute(
+            "UPDATE sessions SET agent_id = ?2, updated_at = ?3 WHERE session_id = ?1",
+            rusqlite::params![session_id, agent, now],
+        )?;
+        Ok(())
+    }
+
+    /// 读取会话归属（NULL = 无 bot 的旧会话/普通会话）。
+    pub fn agent_id_of(&self, session_id: &str) -> Result<Option<String>> {
+        let db = self.db()?;
+        let row = db.query_row(
+            "SELECT agent_id FROM sessions WHERE session_id = ?1",
+            rusqlite::params![session_id],
+            |row| row.get::<_, Option<String>>(0),
+        );
+        match row {
+            Ok(v) => Ok(v.map(|s| s.trim().to_string()).filter(|s| !s.is_empty())),
+            Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    /// 按 bot 列出会话（新的在前）。
+    pub fn list_sessions_by_agent(&self, agent_id: &str, limit: usize) -> Result<Vec<SessionInfo>> {
+        let db = self.db()?;
+        let mut stmt = db.prepare(
+            "SELECT session_id, summary, message_count, state, created_at, updated_at, tokens_used, project_path, reasoning_effort, context_window
+             FROM sessions WHERE agent_id = ?1 ORDER BY updated_at DESC LIMIT ?2",
+        )?;
+        let results = stmt
+            .query_map(rusqlite::params![agent_id.trim(), limit as i64], |row| {
+                Ok(SessionInfo {
+                    session_id: row.get(0)?,
+                    summary: row.get(1)?,
+                    message_count: row.get::<_, i32>(2)? as usize,
+                    state: row.get(3)?,
+                    created_at: row.get(4)?,
+                    updated_at: row.get(5)?,
+                    tokens_used: row.get::<_, i32>(6)? as u32,
+                    project_path: row.get(7)?,
+                    reasoning_effort: row.get(8)?,
+                    context_window: row.get::<_, Option<i64>>(9)?.map(|v| v as u32),
+                })
+            })?
+            .filter_map(|r| r.ok())
+            .collect();
+        Ok(results)
+    }
+
+    /// 某 bot 名下的会话数（重启后核对数量用）。
+    pub fn count_sessions_by_agent(&self, agent_id: &str) -> Result<usize> {
+        let db = self.db()?;
+        let n: i64 = db.query_row(
+            "SELECT COUNT(*) FROM sessions WHERE agent_id = ?1",
+            rusqlite::params![agent_id.trim()],
+            |row| row.get(0),
+        )?;
+        Ok(n.max(0) as usize)
+    }
+
+    /// 确保某个会话归 `agent_id` 所有，并返回它（定时任务注册的目标会话）。
+    pub fn ensure_agent_session(&self, agent_id: &str, session_id: &str) -> Result<String> {
+        let sid = session_id.trim();
+        if sid.is_empty() {
+            anyhow::bail!("session_id 不可为空");
+        }
+        self.bind_agent(sid, agent_id)?;
+        Ok(sid.to_string())
     }
 }
 
@@ -1293,6 +1693,22 @@ fn truncate_chars(text: &str, max_chars: usize) -> String {    if text.chars().c
     let mut out: String = text.chars().take(max_chars).collect();
     out.push('…');
     out
+}
+
+/// 把 `turn_attempts` 行映射为结构体（两处查询共用，避免列序漂移）。
+fn row_to_turn_attempt(row: &rusqlite::Row<'_>) -> rusqlite::Result<TurnAttempt> {
+    Ok(TurnAttempt {
+        session_id: row.get(0)?,
+        client_request_id: row.get(1)?,
+        attempt: row.get::<_, i64>(2)? as u32,
+        task_id: row.get(3)?,
+        status: row.get(4)?,
+        error_code: row.get(5)?,
+        error_class: row.get(6)?,
+        request_id: row.get(7)?,
+        started_at: row.get(8)?,
+        finished_at: row.get(9)?,
+    })
 }
 
 /// 从消息中提取数据库字段（P2-10/T14：末位为工具耗时 `elapsed_ms`，非工具消息为 None）
@@ -2073,5 +2489,234 @@ mod append_only_tests {
         assert_eq!(search_snippet("The Deployment Failed", "deployment"), "The >>>Deployment<<< Failed");
         // 未命中时退化为纯前缀，绝不 panic
         assert_eq!(search_snippet("短文本", "缺"), "短文本");
+    }
+
+    /// 2026-11-02 发送侧幂等：同一 `(session, client_message_id)` 只允许一行。
+    /// 这里直接钉数据层契约 —— 网关的「重放不产生第二条」最终必须落在这条约束上。
+    #[test]
+    fn client_message_id_makes_append_idempotent() {
+        let (mut mgr, dir) = temp_db();
+        mgr.init().unwrap();
+        let ts = "2026-11-02T10:00:00Z";
+        assert!(
+            mgr.append_message_with_client_id(
+                "s-idem",
+                "user",
+                "你好",
+                ts,
+                Some("你好"),
+                None,
+                Some("cmid-1")
+            )
+            .unwrap(),
+            "首次写入应真实插入"
+        );
+        let inserted = mgr
+            .append_message_with_client_id(
+                "s-idem",
+                "user",
+                "你好",
+                ts,
+                Some("你好"),
+                None,
+                Some("cmid-1"),
+            )
+            .unwrap();
+        assert!(!inserted, "同一 client_message_id 重放必须被幂等跳过");
+        assert_eq!(
+            mgr.user_message_count("s-idem").unwrap(),
+            1,
+            "同一请求重放不得产生第二条用户消息"
+        );
+        // 不同 id 的同一句话仍然允许（用户真的又发了一次）。
+        assert!(
+            mgr.append_message_with_client_id(
+                "s-idem",
+                "user",
+                "你好",
+                "2026-11-02T10:01:00Z",
+                None,
+                None,
+                Some("cmid-2")
+            )
+            .unwrap()
+        );
+        assert_eq!(mgr.user_message_count("s-idem").unwrap(), 2);
+        // 无 client id 的旧调用方保持旧行为（不做跨行去重）。
+        assert!(
+            mgr.append_message_with_client_id("s-idem", "user", "你好", ts, None, None, None)
+                .unwrap()
+        );
+        assert_eq!(mgr.user_message_count("s-idem").unwrap(), 3);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// 重试判据：只有「末条就是内容相同的未回答 user」才返回 true；
+    /// 一旦其后有 assistant/tool 行，同一句话再次出现就是新的用户消息。
+    #[test]
+    fn unanswered_user_detection_is_last_row_only() {
+        let (mut mgr, dir) = temp_db();
+        mgr.init().unwrap();
+        let ts = "2026-11-02T10:00:00Z";
+        mgr.append_message("s-retry", "user", "你好", ts, Some("你好"))
+            .unwrap();
+        assert!(mgr.last_message_is_unanswered_user("s-retry", "你好").unwrap());
+        assert!(!mgr.last_message_is_unanswered_user("s-retry", "再见").unwrap());
+        mgr.append_message_with("s-retry", "assistant", "收到", ts, None, None)
+            .unwrap();
+        assert!(
+            !mgr.last_message_is_unanswered_user("s-retry", "你好").unwrap(),
+            "已有回复后，同文案再次出现不得被判为重试"
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+#[cfg(test)]
+mod bot_ownership_tests {
+    use super::*;
+
+    fn temp_db() -> (SessionManager, PathBuf) {
+        let dir = std::env::temp_dir().join(format!("marg_bot_owner_{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut mgr = SessionManager::new(&dir.join("sessions.db"));
+        mgr.init().unwrap();
+        (mgr, dir)
+    }
+
+    /// 旧库（`sessions` 没有 agent_id）迁移后旧行保持 NULL，读写/列表行为不变。
+    #[test]
+    fn legacy_sessions_migrate_without_assignment() {
+        let dir = std::env::temp_dir().join(format!("marg_bot_legacy_{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let db_path = dir.join("sessions.db");
+        {
+            let conn = rusqlite::Connection::open(&db_path).unwrap();
+            conn.execute_batch(
+                "CREATE TABLE sessions (
+                    session_id TEXT PRIMARY KEY, summary TEXT NOT NULL,
+                    state TEXT NOT NULL DEFAULT 'Ready', message_count INTEGER DEFAULT 0,
+                    tokens_used INTEGER DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+                 );
+                 INSERT INTO sessions VALUES ('legacy-s','旧会话标题','idle',1,7,'2026-01-01T00:00:00Z','2026-01-02T00:00:00Z');",
+            )
+            .unwrap();
+        }
+        let mut mgr = SessionManager::new(&db_path);
+        mgr.init().unwrap();
+
+        assert_eq!(
+            mgr.agent_id_of("legacy-s").unwrap(),
+            None,
+            "旧会话必须保持“无 bot”，不得被塞给默认 bot"
+        );
+        let info = mgr.get_session("legacy-s").unwrap().unwrap();
+        assert_eq!(info.summary, "旧会话标题");
+        assert_eq!(info.message_count, 1);
+        // 旧会话照常可写；写入不会顺带给它绑定 bot。
+        let now = Utc::now().to_rfc3339();
+        mgr.append_message("legacy-s", "user", "新增一条", &now, Some("新增一条"))
+            .unwrap();
+        assert_eq!(mgr.agent_id_of("legacy-s").unwrap(), None);
+        // 夹具只有会话行（message_count 是元数据，没有真实消息行）；追加后应有 1 行。
+        assert_eq!(mgr.load_snapshot("legacy-s").unwrap().messages.len(), 1);
+        assert!(mgr.list_sessions_by_agent("main", 10).unwrap().is_empty());
+
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// 绑定幂等、跨 bot 抢归属被拒绝；每 bot 的列表/计数正确，重启后仍在。
+    #[test]
+    fn bind_agent_conflict_and_reopen_counts() {
+        let (mgr, dir) = temp_db();
+        mgr.append_message("agent:a:webchat:1", "user", "A 的消息", "2026-01-01T00:00:00Z", Some("A 的消息"))
+            .unwrap();
+        mgr.append_message("agent:b:webchat:1", "user", "B 的消息", "2026-01-01T00:00:00Z", Some("B 的消息"))
+            .unwrap();
+
+        mgr.bind_agent("agent:a:webchat:1", "a").unwrap();
+        mgr.bind_agent("agent:a:webchat:1", "a").unwrap(); // 幂等
+        assert_eq!(mgr.agent_id_of("agent:a:webchat:1").unwrap().as_deref(), Some("a"));
+        assert_eq!(
+            mgr.bind_agent("agent:a:webchat:1", "b").unwrap_err().to_string(),
+            "session.agent_conflict: 会话 agent:a:webchat:1 已属于 bot a"
+        );
+        mgr.bind_agent("agent:b:webchat:1", "b").unwrap();
+
+        assert_eq!(mgr.list_sessions_by_agent("a", 10).unwrap().len(), 1);
+        assert_eq!(mgr.list_sessions_by_agent("b", 10).unwrap().len(), 1);
+        assert_eq!(mgr.count_sessions_by_agent("a").unwrap(), 1);
+        assert_eq!(mgr.count_sessions_by_agent("b").unwrap(), 1);
+        println!(
+            "SESSION_BEFORE_REOPEN a={} b={}",
+            mgr.count_sessions_by_agent("a").unwrap(),
+            mgr.count_sessions_by_agent("b").unwrap()
+        );
+        // 重启（drop + 重新 init）后归属仍在，数量正确。
+        drop(mgr);
+        let mut reopened = SessionManager::new(&dir.join("sessions.db"));
+        reopened.init().unwrap();
+        assert_eq!(reopened.count_sessions_by_agent("a").unwrap(), 1);
+        assert_eq!(reopened.count_sessions_by_agent("b").unwrap(), 1);
+        println!(
+            "SESSION_AFTER_REOPEN a={} b={}",
+            reopened.count_sessions_by_agent("a").unwrap(),
+            reopened.count_sessions_by_agent("b").unwrap()
+        );
+        assert_eq!(
+            reopened.agent_id_of("agent:a:webchat:1").unwrap().as_deref(),
+            Some("a")
+        );
+        assert_eq!(reopened.load_snapshot("agent:b:webchat:1").unwrap().messages.len(), 1);
+
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// 整段重写快照（`INSERT OR REPLACE`）不得把归属列重置成 NULL。
+    #[test]
+    fn save_snapshot_preserves_agent_ownership() {
+        let (mgr, dir) = temp_db();
+        mgr.save_snapshot(
+            "agent:a:webchat:2",
+            "idle",
+            &[Message::User {
+                content: "第一条".into(),
+                timestamp: Utc::now(),
+            }],
+            0,
+        )
+        .unwrap();
+        mgr.bind_agent("agent:a:webchat:2", "a").unwrap();
+        mgr.save_snapshot(
+            "agent:a:webchat:2",
+            "idle",
+            &[Message::User {
+                content: "第二条".into(),
+                timestamp: Utc::now(),
+            }],
+            0,
+        )
+        .unwrap();
+        assert_eq!(
+            mgr.agent_id_of("agent:a:webchat:2").unwrap().as_deref(),
+            Some("a"),
+            "整段快照重写不得抹掉 agent_id"
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// `ensure_agent_session`：会话不存在时建行并绑定；被别的 bot 占用时拒绝。
+    #[test]
+    fn ensure_agent_session_creates_or_rejects() {
+        let (mgr, dir) = temp_db();
+        let sid = mgr.ensure_agent_session("a", "routine-target-a").unwrap();
+        assert_eq!(sid, "routine-target-a");
+        assert_eq!(mgr.agent_id_of(&sid).unwrap().as_deref(), Some("a"));
+        assert_eq!(mgr.count_sessions_by_agent("a").unwrap(), 1);
+        assert!(
+            mgr.ensure_agent_session("b", "routine-target-a").is_err(),
+            "routine 只能绑定到发起它的 bot 的会话"
+        );
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

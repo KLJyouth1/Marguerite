@@ -100,7 +100,7 @@ const needsAttention = computed(() => readiness.value !== 'ready')
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--text) 8%, transparent);
   border: 1px solid color-mix(in srgb, var(--text) 18%, transparent);
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 .mode-hint-bar__icon {
   color: var(--accent);
@@ -125,5 +125,26 @@ const needsAttention = computed(() => readiness.value !== 'ready')
   color: var(--text-dim);
   opacity: 0.75;
   white-space: nowrap;
+}
+
+/* 手机（<480px）：提示条压成单行，hint 省略号截断；蜂群附注收起。 */
+@media (max-width: 480px) {
+  .mode-hint-bar {
+    flex-wrap: nowrap;
+    gap: 4px;
+    margin-bottom: 2px;
+  }
+
+  .mode-hint-bar__hint {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mode-hint-bar__note {
+    display: none;
+  }
 }
 </style>

@@ -36,6 +36,7 @@
     </header>
 
     <UsageSummaryStats
+      :loading="!usageReady && !usageError"
       :total-tokens="totalTokensDisplay"
       :token-parts="tokensBreakdownParts"
       :total-cost="totalCostDisplay"
@@ -136,6 +137,7 @@ const {
   range,
   usageLoading,
   usageError,
+  usageReady,
   expandedSessions,
   tableColumns,
   sortableCols,
@@ -193,7 +195,7 @@ async function refresh() {
   try {
     await Promise.all([loadData(), loadHeatmap(true)])
     // P3-3：按钮只变「刷新中」缺少终态反馈，用户无法区分「点到了」和「点空了」。
-    if (!usageError.value) pushToast('用量数据已刷新', { tone: 'ok' })
+    if (!usageError.value) pushToast(t('usageLogs.usage.refreshed'), { tone: 'ok' })
   } finally {
     refreshing.value = false
   }
@@ -582,7 +584,7 @@ async function refresh() {
   text-decoration: underline;
 }
 .usage-model-caret {
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   transition: transform var(--dur-base) var(--ease-standard);
 }
 .usage-model-toggle.open .usage-model-caret {
@@ -702,7 +704,7 @@ async function refresh() {
   align-items: center;
   padding: 2px 8px;
   border-radius: var(--radius-sm);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   border: 1px solid var(--border);
   background: var(--bg-elevated);
@@ -763,7 +765,7 @@ async function refresh() {
 }
 
 /* Responsive */
-@media (max-width: 720px) {
+@media (max-width: 767.98px) {
   .usage-stage__header {
     flex-direction: column;
     align-items: stretch;
@@ -784,6 +786,85 @@ async function refresh() {
   .usage-expand__cost,
   .usage-expand__source {
     display: none;
+  }
+
+  /* 390 下 10 列表格会被右侧裁切且容器不横向滚动：改为卡片式列表。
+     每行是一张会话卡，td 用 data-label 生成字段名，不再依赖横向滑动。 */
+  .content .usage-stage .usage-table-wrap {
+    overflow: visible;
+    padding: 0;
+  }
+  .usage-table {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  .usage-table thead {
+    display: none;
+  }
+  .usage-table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-2);
+  }
+  .usage-table tr {
+    display: block;
+    padding: var(--sp-3);
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+  }
+  .usage-table tr.usage-expand-row {
+    padding: 0;
+    background: transparent;
+    border: 0;
+  }
+  .usage-table td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--sp-3);
+    padding: 5px 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 45%, transparent);
+    text-align: right;
+  }
+  .usage-table td:last-child {
+    border-bottom: 0;
+  }
+  .usage-table td::before {
+    content: attr(data-label);
+    flex: none;
+    color: var(--text-dim);
+    font-size: var(--fs-xs);
+    font-weight: 500;
+    text-align: left;
+  }
+  .usage-table td.usage-session-cell {
+    padding-bottom: 8px;
+    font-size: var(--fs-sm);
+    font-weight: 600;
+  }
+  .usage-table td.usage-session-cell .usage-sess-link {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .usage-table td.usage-empty-row,
+  .usage-table td.usage-expand-cell {
+    display: block;
+    padding: 0;
+    border-bottom: 0;
+    text-align: left;
+  }
+  .usage-table td.usage-empty-row::before,
+  .usage-table td.usage-expand-cell::before {
+    content: none;
+  }
+  .usage-table td.usage-expand-cell {
+    overflow-x: auto;
+  }
+  .usage-table .usage-model-toggle {
+    justify-content: flex-end;
   }
 }
 </style>

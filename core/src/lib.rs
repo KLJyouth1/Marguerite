@@ -9,6 +9,10 @@ pub mod rules;
 pub mod aris_brain;
 pub mod audit_store;
 pub mod automation;
+/// bot 作为一等实体（Top 1）：会话 / 记忆 / 定时任务的归属与隔离。
+/// 数据层只增列（NULL = 无 bot 旧数据），检索按 [`bot::RecallScope`] 过滤，
+/// 工作区 `data_dir/workspaces/<bot>`，迁移见 [`bot::migration`]。
+pub mod bot;
 pub mod browser;
 pub mod cache;
 pub mod chain;
@@ -89,6 +93,15 @@ pub mod pyengine;
 pub mod rbac;
 pub mod recovery;
 pub mod research;
+/// 代码审查报告（线 A）：`review.diff` / `review.applyFix` 的确定性命中面。
+/// 数据源唯一取 `gateway::session_changes::file_changes`，不自行读 git。
+pub mod review;
+pub mod miniapp;
+pub mod platform;
+/// 局域网移动节点接入层（手机端配对的闸门）：一次性配对码、逐设备可撤销令牌、
+/// 最小作用域、事件审计，以及「要不要开局域网监听」的唯一判据 `decide_bind`。
+/// **本片不含监听器** —— 网关仍写死 127.0.0.1（不变量 #1）。
+pub mod node;
 pub mod router;
 /// 重型运行时状态（ASR / 本地量化模型）：诚实占位 + 下载源指引，不预下载。
 pub mod runtime;
@@ -101,6 +114,7 @@ pub mod serve;
 pub mod session;
 pub mod skills;
 pub mod tactics;
+pub mod team;
 pub mod terminal;
 pub mod tools;
 pub mod tui;
@@ -125,6 +139,7 @@ pub mod workflow;
 #[cfg(test)]
 pub mod tests {
     pub mod dsh_e2e;
+    pub mod team_kernel_e2e;
     /// 联合调用闭环集成测试（v10）：模型路由 → 智能体 → 工具 串起来（离线 mock）。
     pub mod joint_call;
     pub mod mock_http;

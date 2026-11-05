@@ -8,10 +8,24 @@
 //!
 //! 借鉴 TUI 工作台 `update_plan` 的 PlanStep 状态机 + Marguerite `session/plans.py`
 //! 的 revision/run 分离（不可变修订 + 运行实例）。
+//!
+//! # 会话归属与持久化（2026-11-02 长程计划自愈）
+//!
+//! - 每条 `PlanRun` 携带 `session_id`；旧数据（`plans.json` 里没有该字段）在加载时
+//!   归入 [`LEGACY_SESSION_ID`] 并置 `legacy_session=true`，绝不静默当成新会话。
+//! - 存储从单一 `data_dir/plans.json` 改为 `data_dir/plans/<session>.json`，一会话一文件；
+//!   旧 `plans.json` 只在 `plans/` 里还没有 legacy 文件时被**一次性**读入（不删原件）。
+//! - `plans.list` / `prune` / `cancel` 等接口按会话过滤，避免 A 会话的计划出现在 B 会话。
+//!
+//! # 失败隔离与终态
+//!
+//! 单步失败只把**下游**（依赖闭包）标记为 `blocked`，无依赖的旁支继续执行；
+//! 整条运行结束时区分 `partial`（有已完成步骤）与 `failed`（无任何完成步骤），
+//! 不再用「失败即取消整条 run」把可交付的半成品一起丢掉。
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
 use serde::{Deserialize, Serialize};
@@ -25,8 +39,25 @@ use crate::persistence::config::Config;
 /// 复杂任务计划驱动长执行（自动拆解 + 分步长续航）
 pub mod runner;
 
+/// 步骤级检查点（断点续跑 + 账本对接；二期替代「整任务重发」）
+pub mod checkpoint;
+
 /// Plan-mode 审批闭环（DSH plan-mode 二开，Track 4）
 pub mod approval;
+
+/// 旧数据（无 `session_id`）的归档会话键。**必须是稳定字面量**：
+/// 迁移后界面/日志靠它说明「这条 run 来自旧计划库，不知道属于哪个会话」。
+pub const LEGACY_SESSION_ID: &str = "legacy";
+
+/// 新调用未携带会话键时的归属。与既有 `plans.run` 产品事件口径一致
+/// （`params.session.unwrap_or("default")`），避免凭空造第三个未知会话。
+pub const DEFAULT_SESSION_ID: &str = "default";
+
+/// 单条运行实例最多自动重规划几次（防止「重规划 → 再失败 → 再重规划」无限烧额度）。
+///
+/// 3 次足以覆盖「产物缺失 / 同类连续失败 / 预算将尽」各触发一次；
+/// 超出后不再生成新修订，按真实失败收口。
+pub const MAX_AUTO_REPLANS_PER_RUN: u32 = 3;
 
 /// 重规划差异阈值：当前步骤与执行观测的向量余弦低于该值判定「偏离计划」
 const REPLAN_THRESHOLD: f64 = 0.15;
@@ -54,6 +85,12 @@ pub enum StepStatus {
 }
 
 /// 计划运行状态（对齐 webui `PlanRunStatus`）
+///
+/// `Partial` / `Failed` 是 2026-11-02 新增的**真实终态**：
+/// - `Partial`：至少一步完成，同时存在失败/被阻塞的下游（半成品可交付）；
+/// - `Failed`：没有任何步骤完成。
+///
+/// 二者与 `Cancelled` 的差别是「谁导致结束」：取消是外部意志，失败是执行结果。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RunStatus {
@@ -64,6 +101,8 @@ pub enum RunStatus {
     Completed,
     Cancelled,
     Superseded,
+    Partial,
+    Failed,
 }
 
 impl fmt::Display for RunStatus {
@@ -82,7 +121,21 @@ impl RunStatus {
             RunStatus::Completed => "completed",
             RunStatus::Cancelled => "cancelled",
             RunStatus::Superseded => "superseded",
+            RunStatus::Partial => "partial",
+            RunStatus::Failed => "failed",
         }
+    }
+
+    /// 是否已落终态（不会再自行推进；`Partial`/`Failed` 可被显式 resume 重新打开）。
+    pub fn is_terminal(self) -> bool {
+        matches!(
+            self,
+            RunStatus::Completed
+                | RunStatus::Cancelled
+                | RunStatus::Superseded
+                | RunStatus::Partial
+                | RunStatus::Failed
+        )
     }
 }
 
@@ -108,8 +161,38 @@ pub struct PlanRevision {
     /// 不作安全用途）。旧计划无此字段 → `None`（天然不参与复用）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fingerprint: Option<String>,
+    /// 归属会话（与 `PlanRun.session_id` 同一命名空间）。
+    ///
+    /// 旧修订没有该字段 ⇒ 反序列化回落 [`LEGACY_SESSION_ID`]，并在加载时置
+    /// `legacy_session=true`。修订本身仍**不可变**，会话归属只决定它被哪个会话列出/复用。
+    #[serde(default = "default_session_id", alias = "sessionId")]
+    pub session_id: String,
+    /// 是否来自旧 `plans.json`（迁移补标）。界面据此显示「旧计划（会话未知）」。
+    #[serde(default)]
+    pub legacy_session: bool,
+    /// 是否已被后续修订取代（回滚时旧修订是**目标**，当前修订才是被取代的那个）。
+    ///
+    /// 不物理删除：`plans.rollback` 只翻 `current` / `superseded` 标记，历史始终可查。
+    #[serde(default)]
+    pub superseded: bool,
+    /// 取代它的修订 id（`superseded=true` 时给出；旧数据缺省 `None`）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub superseded_by: Option<String>,
     pub current: bool,
     pub created_at: u64,
+}
+
+fn default_session_id() -> String {
+    LEGACY_SESSION_ID.to_string()
+}
+
+fn default_state_revision() -> u64 {
+    1
+}
+
+/// 运行状态版本 +1（饱和，不 panic）。
+fn bump_state(run: &mut PlanRun) {
+    run.state_revision = run.state_revision.saturating_add(1);
 }
 
 /// D-05/T08：需求文本归一化指纹——trim + 空白折叠 + 小写 + sha256 前 16 hex。
@@ -220,7 +303,23 @@ pub struct PlanRun {
     pub run_id: String,
     pub plan_id: String,
     pub revision_id: String,
+    /// 本条运行归属的会话键（`ws.*` / `tui.*` …）。
+    ///
+    /// 旧数据没有该字段 ⇒ 反序列化回落 [`LEGACY_SESSION_ID`]，加载时补
+    /// `legacy_session=true`。**绝不**把缺失当成 `"default"`：那会把「不知道」
+    /// 伪装成一个真实存在的会话。
+    #[serde(default = "default_session_id", alias = "sessionId")]
+    pub session_id: String,
+    /// 是否由旧 `plans.json` 迁移而来（会话归属未知）。
+    #[serde(default)]
+    pub legacy_session: bool,
     pub status: RunStatus,
+    /// 运行状态版本号（每次 store 变更 +1）。
+    ///
+    /// 前端 `shouldAdoptSameRun` 用它对账事件顺序：`paused → running` 这类**非终态**
+    /// 跃迁在状态版本相同的情况下会被当成乱序丢弃（旧实现硬编码 1）。
+    #[serde(default = "default_state_revision")]
+    pub state_revision: u64,
     pub current_step_id: Option<String>,
     pub steps: Vec<Value>, // PlanRunStepSnapshot（含 result / parallel）
     /// 执行前清单（B4：`plans.run` 前置生成，逐项勾选推进）
@@ -229,54 +328,64 @@ pub struct PlanRun {
     pub parallel_batch: Option<Value>,
     /// 最近重规划 diff（B4：`plans.replan` 触发后记录）
     pub replan: Option<Value>,
+    /// 最近一次回滚记录（`plans.rollback`：fromRevisionId / toRevisionId / reason）。
+    ///
+    /// 回滚后 `replan` 会被清空（它描述的是「被回滚掉的那次重规划」），
+    /// 回滚事实单独留在本字段，界面据此显示「已回滚到上一版计划」。
+    #[serde(default)]
+    pub rollback: Option<Value>,
+    /// 已自动重规划次数（封顶 [`MAX_AUTO_REPLANS_PER_RUN`]；手动 `plans.replan` 不计）。
+    #[serde(default)]
+    pub replan_count: u32,
     pub created_at: u64,
     pub started_at: Option<u64>,
     pub finished_at: Option<u64>,
     pub terminal_reason: Option<String>,
 }
 
-/// plans.json 专用写线程（惰性启动）。
+/// 计划读写线程（惰性启动）。
 ///
-/// 计划执行路径上 `PlanStore::save()` 被高频调用，而每次都是整份 JSON 重写
+/// 计划执行路径上 `PlanStore::save()` 被高频调用，而每次都是整份会话快照重写
 /// （历史曾无界增长，实测 463KB / 194 runs；现由 `prune_runs` 封顶，见 W4②）。
 /// 同步 `std::fs::write` 会把 tokio
 /// worker 占住，连带同 runtime 的 WebSocket 事件循环停摆——用户侧就是「一跑任务
 /// 就和后端断连」（tick 停发 → 前端心跳超时 → 被动重连）。
 ///
-/// 这里用一条专用线程做磁盘 IO，并**合并连续快照**（只落最后一份），
+/// 这里用一条专用线程做磁盘 IO，并**按文件合并连续快照**（同一会话只落最后一份），
 /// 既移出关键路径，又避免并发写把文件写裂。
-static PLAN_WRITE_TX: std::sync::OnceLock<
-    std::sync::mpsc::Sender<String>,
-> = std::sync::OnceLock::new();
+static PLAN_WRITE_TX: std::sync::OnceLock<std::sync::mpsc::Sender<(PathBuf, String)>> =
+    std::sync::OnceLock::new();
 
-fn plan_write_tx() -> Option<&'static std::sync::mpsc::Sender<String>> {
+fn plan_write_tx() -> Option<&'static std::sync::mpsc::Sender<(PathBuf, String)>> {
     Some(PLAN_WRITE_TX.get_or_init(|| {
-        let (tx, rx) = std::sync::mpsc::channel::<String>();
+        let (tx, rx) = std::sync::mpsc::channel::<(PathBuf, String)>();
         let spawned = std::thread::Builder::new()
             .name("marguerite-plan-writer".to_string())
             .spawn(move || {
-                while let Ok(next) = rx.recv() {
-                    // 合并连续快照：只落最后一份，更早的中间态已被后续状态覆盖。
-                    let mut pending = next;
-                    while let Ok(newer) = rx.try_recv() {
-                        pending = newer;
+                while let Ok(first) = rx.recv() {
+                    // 合并连续快照：同一文件只落最后一份，更早的中间态已被后续状态覆盖。
+                    // 不同会话的文件互不覆盖（按 PathBuf 分组）。
+                    let mut pending: HashMap<PathBuf, String> = HashMap::new();
+                    pending.insert(first.0, first.1);
+                    while let Ok((path, raw)) = rx.try_recv() {
+                        pending.insert(path, raw);
                     }
-                    let raw = pending;
-                    let path = Config::data_dir().join("plans.json");
-                    if let Some(dir) = path.parent() {
-                        let _ = std::fs::create_dir_all(dir);
-                    }
-                    // 先写临时文件再原子替换，避免读者看到半份 JSON。
-                    let tmp = path.with_extension("json.tmp");
-                    if std::fs::write(&tmp, &raw).is_ok() {
-                        let _ = std::fs::rename(&tmp, &path);
-                    } else {
-                        let _ = std::fs::write(&path, &raw);
+                    for (path, raw) in pending {
+                        if let Some(dir) = path.parent() {
+                            let _ = std::fs::create_dir_all(dir);
+                        }
+                        // 先写临时文件再原子替换，避免读者看到半份 JSON。
+                        let tmp = path.with_extension("json.tmp");
+                        if std::fs::write(&tmp, &raw).is_ok() {
+                            let _ = std::fs::rename(&tmp, &path);
+                        } else {
+                            let _ = std::fs::write(&path, &raw);
+                        }
                     }
                 }
             });
         if spawned.is_err() {
-            tracing::warn!("plans.json 写线程启动失败，退回同步落盘");
+            tracing::warn!("计划库写线程启动失败，退回同步落盘");
         }
         tx
     }))
@@ -285,7 +394,23 @@ fn plan_write_tx() -> Option<&'static std::sync::mpsc::Sender<String>> {
 /// 终态运行实例的保留条数（W4②；非终态一律保留，不受此数约束）。
 const RUN_HISTORY_KEEP: usize = 200;
 
-/// 计划存储（单例 + 落盘 `data_dir/plans.json`）
+/// 单会话计划快照（`data_dir/plans/<session>.json` 的文件格式）。
+///
+/// 与 [`PlanStore`] 的扁平字段刻意分开：文件里只装**本会话**的修订与运行，
+/// `runs_pruned` 是全局计数（每次 save 都写同一值，加载时取 max，不求和）。
+#[derive(Debug, Default, Serialize, Deserialize)]
+struct SessionPlanFile {
+    #[serde(default)]
+    session_id: String,
+    #[serde(default)]
+    revisions: Vec<PlanRevision>,
+    #[serde(default)]
+    runs: Vec<PlanRun>,
+    #[serde(default)]
+    runs_pruned: u64,
+}
+
+/// 计划存储（单例 + 按会话落盘 `data_dir/plans/<session>.json`）
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct PlanStore {
     pub revisions: Vec<PlanRevision>,
@@ -301,38 +426,242 @@ pub struct PlanStore {
 }
 
 impl PlanStore {
-    fn path() -> PathBuf {
+    /// 按会话隔离的计划目录。
+    fn plans_dir() -> PathBuf {
+        Config::data_dir().join("plans")
+    }
+
+    /// 旧版单一计划库（只读；迁移后不再写入它）。
+    // 保留给旧 `plans.json` 的一次性迁移读取；当前调用方已移除，显式允许死代码。
+    #[allow(dead_code)]
+    fn legacy_path() -> PathBuf {
         Config::data_dir().join("plans.json")
     }
 
+    /// 会话键 → 安全文件名（保留 `[A-Za-z0-9._-]`，其余替换为 `_`）。
+    ///
+    /// 若清洗改变了原键（可能发生碰撞），追加 8 hex 指纹；碰撞不再是「两个会话
+    /// 悄悄共享一份文件」这种数据损坏，而是两份可区分的历史。
+    fn session_file_name(session: &str) -> String {
+        let raw = if session.trim().is_empty() {
+            DEFAULT_SESSION_ID
+        } else {
+            session
+        };
+        let mut safe: String = raw
+            .chars()
+            .map(|ch| {
+                if ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '.') {
+                    ch
+                } else {
+                    '_'
+                }
+            })
+            .collect();
+        if safe.is_empty() || safe == "." || safe == ".." || safe.starts_with('.') {
+            safe = format!("s_{safe}");
+        }
+        let mut changed = safe != raw;
+        if safe.len() > 64 {
+            safe.truncate(48);
+            changed = true;
+        }
+        if changed {
+            use sha2::{Digest, Sha256};
+            let digest = Sha256::digest(raw.as_bytes());
+            let tag: String = digest.iter().take(4).map(|b| format!("{b:02x}")).collect();
+            safe.push('-');
+            safe.push_str(&tag);
+        }
+        format!("{safe}.json")
+    }
+
+    fn session_path(session: &str) -> PathBuf {
+        Self::plans_dir().join(Self::session_file_name(session))
+    }
+
+    /// 迁移完成标记（位于 `data_dir` 根，**不在** `plans/` 内）。
+    ///
+    /// 为什么必须放在外层：若标记随 `plans/` 一起被删，旧 `plans.json` 会在下次启动
+    /// 被误读回来（把迁移前的旧状态重新灌进内存）。标记放在 data_dir 根，
+    /// 即使有人删掉整个 `plans/` 目录，旧文件也不会再被读入。
+    fn legacy_marker_path(data_dir: &Path) -> PathBuf {
+        data_dir.join(".plans-legacy-migrated")
+    }
+
     fn load() -> Self {
-        let mut store: Self = std::fs::read_to_string(Self::path())
-            .ok()
-            .and_then(|raw| serde_json::from_str(&raw).ok())
-            .unwrap_or_default();
+        Self::load_from(&Config::data_dir())
+    }
+
+    /// [`Self::load`] 的「目录由调用方给」版本（单测用临时目录验证迁移窗口）。
+    fn load_from(data_dir: &Path) -> Self {
+        let mut store = Self::default();
+        let plans_dir = data_dir.join("plans");
+        let legacy_path = data_dir.join("plans.json");
+        let marker_path = Self::legacy_marker_path(data_dir);
+        let legacy_migrated = marker_path.exists();
+        let mut legacy_file_seen = false;
+        if let Ok(entries) = std::fs::read_dir(&plans_dir) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.extension().and_then(|x| x.to_str()) != Some("json") {
+                    continue;
+                }
+                let name = path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or_default()
+                    .to_string();
+                if name == Self::session_file_name(LEGACY_SESSION_ID) {
+                    legacy_file_seen = true;
+                }
+                let Ok(raw) = std::fs::read_to_string(&path) else {
+                    continue;
+                };
+                match serde_json::from_str::<Value>(&raw) {
+                    Ok(value) => store.adopt_snapshot(value, false),
+                    Err(e) => {
+                        tracing::warn!(path = %path.display(), err = %e, "计划会话文件解析失败，已跳过")
+                    }
+                }
+            }
+        }
+        // 旧 `plans.json` 只在「迁移标记不存在」且「还没有 legacy 会话文件」时读入。
+        // 标记存在 ⇒ 即使 plans/ 被删也绝不回读（避免旧状态复活）。
+        if !legacy_migrated && !legacy_file_seen {
+            if let Ok(raw) = std::fs::read_to_string(&legacy_path) {
+                match serde_json::from_str::<Value>(&raw) {
+                    Ok(value) => {
+                        store.adopt_snapshot(value, true);
+                        // 先确保迁移后的 legacy 会话文件真实落盘，再写标记；
+                        // 写失败时不写标记 ⇒ 下次启动仍会回读旧文件（宁可重读不可丢数据）。
+                        if store.persist_session_file(&plans_dir, LEGACY_SESSION_ID) {
+                            write_legacy_marker(&marker_path);
+                        } else {
+                            tracing::warn!(
+                                path = %plans_dir.display(),
+                                "迁移后的 legacy 会话文件写入失败，暂不写迁移标记"
+                            );
+                        }
+                    }
+                    Err(e) => tracing::warn!(
+                        path = %legacy_path.display(),
+                        err = %e,
+                        "旧 plans.json 解析失败（保留原件，不阻塞启动）"
+                    ),
+                }
+            }
+        } else if legacy_file_seen || legacy_migrated {
+            // 迁移后的 legacy 会话文件已存在（或标记已在）⇒ 补一次标记，
+            // 防止用户后续删掉 plans/ 时旧文件被重新读入。
+            write_legacy_marker(&marker_path);
+        }
+        store.mark_interrupted_runs();
         // W4②：启动即把历史 run 裁进窗口（只动内存；磁盘等下一次 save 顺带收敛，
         // 不专门多写一遍 —— 那次「为了变小而写」正是本轮要消灭的多余写入）。
         store.prune_runs();
         store
     }
 
-    /// 裁剪历史运行实例（W4②），返回本次被回收的条数，并把累计写进 `runs_pruned`。
+    /// 把一份会话快照并入内存 store。
     ///
-    /// 为什么必须裁：`save()` 是**全量 pretty 重写**（见上面写线程的注释），
-    /// 实测 463 KB / 194 runs，而计划执行路径上每步会 save 多次 ⇒ 每步都把整份
-    /// 历史重抄一遍到盘上。这既是本轮 SSD 写入放大的主项，也让文件本身无界增长。
-    /// 封顶条数后，单次重写成本同时封顶。
+    /// `force_legacy=true` 表示来源是旧 `plans.json`：其中每条修订/运行都归入
+    /// [`LEGACY_SESSION_ID`] 并置 `legacy_session=true`。这是**迁移的唯一入口**，
+    /// 单测直接喂旧格式 JSON 即可验证「缺失 session_id → legacy + 标注」。
+    fn adopt_snapshot(&mut self, mut raw: Value, force_legacy: bool) {
+        let Some(obj) = raw.as_object_mut() else {
+            return;
+        };
+        for key in ["revisions", "runs"] {
+            let Some(items) = obj.get_mut(key).and_then(Value::as_array_mut) else {
+                continue;
+            };
+            for item in items.iter_mut() {
+                let Some(entry) = item.as_object_mut() else {
+                    continue;
+                };
+                let missing = !entry.contains_key("session_id") && !entry.contains_key("sessionId");
+                if force_legacy || missing {
+                    entry.insert(
+                        "session_id".to_string(),
+                        json!(LEGACY_SESSION_ID.to_string()),
+                    );
+                    entry.insert("legacy_session".to_string(), json!(true));
+                }
+            }
+        }
+        let Ok(file) = serde_json::from_value::<SessionPlanFile>(raw) else {
+            tracing::warn!("计划会话快照结构不合法，已跳过");
+            return;
+        };
+        for rev in file.revisions {
+            if self
+                .revisions
+                .iter()
+                .any(|r| r.revision_id == rev.revision_id)
+            {
+                continue;
+            }
+            self.next_generation = self.next_generation.max(rev.generation);
+            self.revisions.push(rev);
+        }
+        for run in file.runs {
+            if self.runs.iter().any(|r| r.run_id == run.run_id) {
+                continue;
+            }
+            self.runs.push(run);
+        }
+        // 计数是全局的：多个会话文件写的是同一值，取 max 而不是求和。
+        self.runs_pruned = self.runs_pruned.max(file.runs_pruned);
+    }
+
+    /// 进程重启后仍在 `running` 的 run 视为被中断：置 `paused` + `terminal_reason`。
     ///
-    /// 保留口径（两条红线）：
-    /// - **只裁终态**（Completed / Cancelled / Superseded）。Running / Queued / Paused /
-    ///   Blocked 一条都不删 —— 删掉没跑完的 run 会让 `run_id` 查不到、状态机断线，
-    ///   那是数据损坏，不是清理。
+    /// 绝不能直接改成 `completed`（那会把没跑完的任务伪装成成功），
+    /// 也不直接重跑（用户可能已经改代码/改环境）；等 `plans.resume` 或再次
+    /// `plans.implement` 从检查点续跑。
+    fn mark_interrupted_runs(&mut self) {
+        let mut count = 0usize;
+        for run in self.runs.iter_mut() {
+            if run.status == RunStatus::Running {
+                run.status = RunStatus::Paused;
+                run.terminal_reason = Some("interrupted".to_string());
+                bump_state(run);
+                count += 1;
+            }
+        }
+        if count > 0 {
+            tracing::info!(
+                count,
+                "计划运行在重启后被标记为 paused（可从步骤检查点续跑）"
+            );
+        }
+    }
+
+    /// 裁剪历史运行实例（W4②），按会话分组执行，返回本次被回收的条数。
+    ///
+    /// 为什么必须裁：每次 `save()` 都会重写**该会话的整份快照**（见写线程注释），
+    /// 实测 463 KB / 194 runs，而计划执行路径上每步会 save 多次。封顶条数后，
+    /// 单次重写成本同时封顶。
+    ///
+    /// 保留口径（三条红线）：
+    /// - **只裁终态**（Completed / Cancelled / Superseded / Partial / Failed）。
+    ///   Running / Queued / Paused / Blocked 一条都不删 —— 删掉没跑完的 run 会让
+    ///   `run_id` 查不到、状态机断线，那是数据损坏，不是清理。
     /// - 按结束时间倒序留最新 [`RUN_HISTORY_KEEP`] 条，其余回收并留痕。
-    ///
-    /// 已知代价（刻意接受）：极老的 Completed run 被裁后，
-    /// [`Self::find_latest_by_fingerprint`] 不再把对应修订当「继续上次计划」的候选。
-    /// 窗口取 200 条运行，正常机器上远不到达；真的到了，也宁可有界而留计数痕迹。
+    /// - **按会话独立计数**：A 会话的历史再多，也不会把 B 会话的 run 挤掉。
     fn prune_runs(&mut self) -> usize {
+        let mut sessions: Vec<String> = self.runs.iter().map(|r| r.session_id.clone()).collect();
+        sessions.sort();
+        sessions.dedup();
+        sessions
+            .iter()
+            .map(|s| self.prune_runs_for_session(s))
+            .sum()
+    }
+
+    /// 单会话裁剪（`plans.list` / 清理接口按会话过滤的底层实现）。
+    fn prune_runs_for_session(&mut self, session: &str) -> usize {
         let key = |r: &PlanRun| {
             (
                 r.finished_at.unwrap_or(r.created_at),
@@ -347,12 +676,7 @@ impl PlanStore {
             .runs
             .iter()
             .enumerate()
-            .filter(|(_, r)| {
-                matches!(
-                    r.status,
-                    RunStatus::Completed | RunStatus::Cancelled | RunStatus::Superseded
-                )
-            })
+            .filter(|(_, r)| r.session_id == session && r.status.is_terminal())
             .map(|(i, _)| i)
             .collect();
         if terminal.len() <= RUN_HISTORY_KEEP {
@@ -379,7 +703,8 @@ impl PlanStore {
                 retained = self.runs.len(),
                 total_pruned = self.runs_pruned,
                 keep = RUN_HISTORY_KEEP,
-                "plans.json 历史运行实例已裁剪（只裁终态；累计计数落盘，界面可如实显示）"
+                session,
+                "计划历史运行实例已按会话裁剪（只裁终态；累计计数落盘，界面可如实显示）"
             );
         }
         removed
@@ -392,36 +717,124 @@ impl PlanStore {
 
     /// 落盘（见 `save` 的说明：序列化后投递给专用写线程，避免同步磁盘 IO
     /// 占住 tokio worker 而拖停同 runtime 的 WS 事件循环）。
+    ///
+    /// **按会话一文件**：只序列化本会话的修订/运行，A 会话的写不会重写 B 的盘上数据。
     fn save(&self) {
-        let Ok(raw) = serde_json::to_string_pretty(self) else {
-            return;
-        };
-        // 落盘卸载到专用线程：`save()` 在计划执行的关键路径上被高频调用
-        // （每步多次），而每次都是整文件重写。
-        // 同步 `std::fs::write` 会把 tokio worker 占住数十毫秒到数秒，
-        // 连带同 runtime 的 WS 事件循环停摆——表现为长任务期间 tick 停发、
-        // 前端心跳超时后被动重连（「运行任务就和后端断连」的根因之一）。
-        // 这里只做序列化 + 投递，磁盘 IO 与并发合并在写线程里完成。
-        // 文件本体已由 `prune_runs` 封顶在 `200 条终态 run + 未跑完的` 量级
-        // （W4②）；单次重写的成本随窗口封顶，不再随历史长度线性增长。
-        if let Some(tx) = plan_write_tx() {
-            let _ = tx.send(raw);
-        } else {
-            // 写线程尚未启动（极早期/测试）：直接同步写，保证不丢状态。
-            if let Some(dir) = Self::path().parent() {
-                let _ = std::fs::create_dir_all(dir);
+        let mut sessions: Vec<String> = self
+            .revisions
+            .iter()
+            .map(|r| r.session_id.clone())
+            .chain(self.runs.iter().map(|r| r.session_id.clone()))
+            .collect();
+        sessions.sort();
+        sessions.dedup();
+        for session in sessions {
+            let snapshot = SessionPlanFile {
+                session_id: session.clone(),
+                revisions: self
+                    .revisions
+                    .iter()
+                    .filter(|r| r.session_id == session)
+                    .cloned()
+                    .collect(),
+                runs: self
+                    .runs
+                    .iter()
+                    .filter(|r| r.session_id == session)
+                    .cloned()
+                    .collect(),
+                runs_pruned: self.runs_pruned,
+            };
+            let Ok(raw) = serde_json::to_string_pretty(&snapshot) else {
+                continue;
+            };
+            let path = Self::session_path(&session);
+            // 落盘卸载到专用线程：`save()` 在计划执行的关键路径上被高频调用
+            // （每步多次），而每次都是整份快照重写。
+            // 同步 `std::fs::write` 会把 tokio worker 占住数十毫秒到数秒，
+            // 连带同 runtime 的 WS 事件循环停摆——表现为长任务期间 tick 停发、
+            // 前端心跳超时后被动重连（「运行任务就和后端断连」的根因之一）。
+            // 这里只做序列化 + 投递，磁盘 IO 与并发合并在写线程里完成。
+            if let Some(tx) = plan_write_tx() {
+                let _ = tx.send((path, raw));
+            } else {
+                // 写线程尚未启动（极早期/测试）：直接同步写，保证不丢状态。
+                if let Some(dir) = path.parent() {
+                    let _ = std::fs::create_dir_all(dir);
+                }
+                let _ = std::fs::write(&path, raw);
             }
-            let _ = std::fs::write(Self::path(), raw);
         }
     }
 
-    /// 分析并创建修订（plan.create 入口；`parent_revision_id` 用于重规划生成同 plan 新修订）
+    /// 同步写某个会话快照（迁移专用：必须在写迁移标记前确保 legacy.json 已落盘，
+    /// 否则「标记已写但数据没落盘」会导致下次启动既不能读旧文件、也没有新文件）。
+    fn persist_session_file(&self, plans_dir: &Path, session: &str) -> bool {
+        let snapshot = self.snapshot_for(session);
+        let Ok(raw) = serde_json::to_string_pretty(&snapshot) else {
+            return false;
+        };
+        if std::fs::create_dir_all(plans_dir).is_err() {
+            return false;
+        }
+        let path = plans_dir.join(Self::session_file_name(session));
+        let tmp = path.with_extension("json.tmp");
+        if std::fs::write(&tmp, &raw).is_ok() {
+            std::fs::rename(&tmp, &path).is_ok()
+        } else {
+            false
+        }
+    }
+
+    /// 指定会话的快照（会话文件写入/单测分组验证共用）。
+    fn snapshot_for(&self, session: &str) -> SessionPlanFile {
+        SessionPlanFile {
+            session_id: session.to_string(),
+            revisions: self
+                .revisions
+                .iter()
+                .filter(|r| r.session_id == session)
+                .cloned()
+                .collect(),
+            runs: self
+                .runs
+                .iter()
+                .filter(|r| r.session_id == session)
+                .cloned()
+                .collect(),
+            runs_pruned: self.runs_pruned,
+        }
+    }
+
+    /// 分析并创建修订（plan.create 入口；`parent_revision_id` 用于重规划生成同 plan 新修订）。
+    ///
+    /// 会话归属：有父修订则继承父会话，否则落到 [`DEFAULT_SESSION_ID`]。
+    /// 需要显式归属的调用方走 [`Self::create_revision_in`]。
     fn create_revision(
         &mut self,
         prompt: &str,
         title: Option<&str>,
         parent_revision_id: Option<&str>,
     ) -> PlanRevision {
+        let session = parent_revision_id
+            .and_then(|pid| self.find_revision(pid).map(|r| r.session_id.clone()))
+            .unwrap_or_else(|| DEFAULT_SESSION_ID.to_string());
+        self.create_revision_in(prompt, title, parent_revision_id, &session)
+    }
+
+    /// 同 [`Self::create_revision`]，但显式指定会话归属（`plans.create` / 重规划使用）。
+    fn create_revision_in(
+        &mut self,
+        prompt: &str,
+        title: Option<&str>,
+        parent_revision_id: Option<&str>,
+        session_id: &str,
+    ) -> PlanRevision {
+        let session_id = if session_id.trim().is_empty() {
+            DEFAULT_SESSION_ID.to_string()
+        } else {
+            session_id.to_string()
+        };
         let plan_id = parent_revision_id
             .and_then(|pid| self.find_revision(pid).map(|r| r.plan_id.clone()))
             .unwrap_or_else(|| format!("plan-{}", Uuid::new_v4()));
@@ -434,7 +847,9 @@ impl PlanStore {
         let revision_id = format!("rev-{}", Uuid::new_v4());
         self.next_generation += 1;
         let d = decompose(prompt);
-        let t = title.map(str::to_string).unwrap_or_else(|| derived_title(prompt));
+        let t = title
+            .map(str::to_string)
+            .unwrap_or_else(|| derived_title(prompt));
         let rev = PlanRevision {
             revision_id: revision_id.clone(),
             plan_id: plan_id.clone(),
@@ -446,6 +861,10 @@ impl PlanStore {
             strategy: Some(d.strategy),
             rationale: Some(d.rationale),
             fingerprint: Some(normalize_fingerprint(prompt)),
+            session_id,
+            legacy_session: false,
+            superseded: false,
+            superseded_by: None,
             current: true,
             created_at: now_ms(),
         };
@@ -486,6 +905,11 @@ impl PlanStore {
             rationale: parent.rationale.clone(),
             // 编辑派生修订沿用父修订指纹（需求文本未变）。
             fingerprint: parent.fingerprint.clone(),
+            // 编辑派生修订沿用父修订的会话归属（同一会话继续编辑同一计划）。
+            session_id: parent.session_id.clone(),
+            legacy_session: parent.legacy_session,
+            superseded: false,
+            superseded_by: None,
             current: true,
             created_at: now_ms(),
         };
@@ -499,12 +923,25 @@ impl PlanStore {
     /// 只认可存在 `Completed` 运行实例的修订——未跑通/失败的计划不作为复用候选，
     /// 避免把「上次就没成功」的计划推给用户。旧修订无指纹 → 不参与。
     pub fn find_latest_by_fingerprint(&self, fingerprint: &str) -> Option<&PlanRevision> {
+        self.find_latest_by_fingerprint_in(fingerprint, None)
+    }
+
+    /// 同 [`Self::find_latest_by_fingerprint`]，但只在**指定会话**的历史里找候选。
+    ///
+    /// 长任务按会话归属后，A 会话跑通的同需求计划不应该作为 B 会话的复用候选：
+    /// 用户看不见、也无法确认 B 会话复用到的到底是哪次执行。
+    fn find_latest_by_fingerprint_in(
+        &self,
+        fingerprint: &str,
+        session: Option<&str>,
+    ) -> Option<&PlanRevision> {
         if fingerprint.is_empty() {
             return None;
         }
         self.revisions
             .iter()
             .filter(|r| r.fingerprint.as_deref() == Some(fingerprint))
+            .filter(|r| session.is_none_or(|s| r.session_id == s))
             .filter(|r| {
                 self.runs.iter().any(|run| {
                     run.revision_id == r.revision_id && run.status == RunStatus::Completed
@@ -517,9 +954,23 @@ impl PlanStore {
         self.revisions.iter().find(|r| r.revision_id == revision_id)
     }
 
-    /// 创建运行实例（前置生成执行前 checklist，全部未勾选）
+    /// 创建运行实例（会话继承修订归属；测试与内部便利入口）。
     fn start_run(&mut self, revision_id: &str) -> Option<PlanRun> {
+        let session = self
+            .find_revision(revision_id)
+            .map(|r| r.session_id.clone())
+            .unwrap_or_else(|| DEFAULT_SESSION_ID.to_string());
+        self.start_run_for(revision_id, &session)
+    }
+
+    /// 创建运行实例（显式会话归属）。
+    fn start_run_for(&mut self, revision_id: &str, session_id: &str) -> Option<PlanRun> {
         let rev = self.find_revision(revision_id)?.clone();
+        let session_id = if session_id.trim().is_empty() {
+            rev.session_id.clone()
+        } else {
+            session_id.to_string()
+        };
         let run_id = format!("run-{}", Uuid::new_v4());
         let mut steps: Vec<Value> = Vec::new();
         let first = rev
@@ -528,10 +979,13 @@ impl PlanStore {
             .and_then(|s| s["stepId"].as_str().map(str::to_string));
         for (i, s) in rev.steps.iter().enumerate() {
             let sid = s["stepId"].as_str().unwrap_or_default();
+            // `deps` 随运行实例快照一起带走：失败隔离/下游阻塞/简历推进都据此判定，
+            // 不再依赖「修订此刻还在不在」（重规划后旧修订仍保留，但运行已换新修订）。
             steps.push(json!({
                 "stepId": sid,
                 "title": s["title"].as_str().unwrap_or(""),
                 "status": if i == 0 { "in_progress" } else { "pending" },
+                "deps": s.get("deps").cloned().unwrap_or_else(|| json!([])),
             }));
         }
         // 执行前清单：每步一项，初始未勾选
@@ -547,27 +1001,36 @@ impl PlanStore {
             run_id: run_id.clone(),
             plan_id: rev.plan_id.clone(),
             revision_id: revision_id.to_string(),
+            session_id,
+            legacy_session: rev.legacy_session,
             status: RunStatus::Running,
+            state_revision: 1,
             current_step_id: first,
             steps,
             checklist,
             parallel_batch: None,
             replan: None,
+            rollback: None,
+            replan_count: 0,
             created_at: now_ms(),
             started_at: Some(now_ms()),
             finished_at: None,
             terminal_reason: None,
         };
         self.runs.push(run.clone());
-        // W4②：新建运行是 runs 唯一的增量入口 ⇒ 裁剪挂在这里，`save()` 的
-        // 全量重写成本随窗口封顶（不为了立刻收敛磁盘另开一次写）。
-        self.prune_runs();
+        // W4②：新建运行是 runs 唯一的增量入口 ⇒ 裁剪挂在这里（只裁本会话），
+        // `save()` 的单会话重写成本随窗口封顶（不为了立刻收敛磁盘另开一次写）。
+        self.prune_runs_for_session(&run.session_id);
         self.save();
         Some(run)
     }
 
-    fn cancel_run(&mut self, run_id: &str) -> Option<PlanRun> {
-        let run = self.runs.iter_mut().find(|r| r.run_id == run_id)?;
+    /// 取消运行；可限定会话（清理接口按会话过滤）。
+    fn cancel_run(&mut self, run_id: &str, session: Option<&str>) -> Option<PlanRun> {
+        let run = self
+            .runs
+            .iter_mut()
+            .find(|r| r.run_id == run_id && session.is_none_or(|s| r.session_id == s))?;
         run.status = RunStatus::Cancelled;
         run.finished_at = Some(now_ms());
         for s in run.steps.iter_mut() {
@@ -579,6 +1042,7 @@ impl PlanStore {
         }
         // 清单随步骤终态同步（skipped/blocked 步骤不得显示为已勾选）
         sync_checklist(run);
+        bump_state(run);
         let run = run.clone();
         self.save();
         Some(run)
@@ -587,8 +1051,9 @@ impl PlanStore {
     /// 推进运行（B4 执行前清单）：勾选清单项 / 完成当前步骤并推进
     ///
     /// - `checked` 为 `Some` 时按 `step_id` 勾选/取消清单项；
-    /// - `advance=true` 时全量勾选清单（预检通过）、把当前步骤标记 completed 并推进
-    ///   到下一 pending 步骤；全部完成后 `status=completed` 且 `current_step_id=None`。
+    /// - `advance=true` 时把当前步骤标记 completed、解开依赖已满足的 blocked 步骤，
+    ///   再推进到下一可运行步骤；全部收口后按 [`settle_run_status`] 落到
+    ///   `completed` / `partial` / `failed`（不再无条件写成 completed）。
     fn advance_run(
         &mut self,
         run_id: &str,
@@ -596,7 +1061,9 @@ impl PlanStore {
         checked: Option<bool>,
         advance: bool,
     ) -> Option<PlanRun> {
-        let run = self.runs.iter_mut().find(|r| r.run_id == run_id)?;
+        let idx = self.runs.iter().position(|r| r.run_id == run_id)?;
+        let deps = self.dep_map(&self.runs[idx]);
+        let run = &mut self.runs[idx];
         if let (Some(sid), Some(chk)) = (step_id, checked) {
             for item in run.checklist.iter_mut() {
                 if item.step_id == sid {
@@ -611,23 +1078,164 @@ impl PlanStore {
                         st["status"] = json!("completed");
                     }
                 }
-                let next = run
-                    .steps
-                    .iter()
-                    .find(|st| st["status"].as_str() == Some("pending"))
-                    .and_then(|st| st["stepId"].as_str().map(str::to_string));
-                run.current_step_id = next;
-                if run.current_step_id.is_none() {
-                    run.status = RunStatus::Completed;
-                    run.finished_at = Some(now_ms());
-                }
+                // 上游修复/完成后，因它而 blocked 的下游重新回到 pending（依赖序恢复）。
+                unblock_satisfied(run, &deps);
+                run.current_step_id = first_runnable(run);
+                settle_run_status(run);
             }
             // 清单勾选与步骤状态严格一致（仅 completed 步骤勾选；skipped/blocked 不勾）
             sync_checklist(run);
         }
+        bump_state(run);
         let run = run.clone();
         self.save();
         Some(run)
+    }
+
+    /// 单步失败：只阻塞**下游依赖闭包**，无关旁支继续可运行；整条 run 的终态由
+    /// [`settle_run_status`] 裁决（`partial` / `failed`），不再直接取消整条运行。
+    fn fail_step(
+        &mut self,
+        run_id: &str,
+        step_id: &str,
+        reason: &str,
+    ) -> Option<StepFailureReport> {
+        let idx = self.runs.iter().position(|r| r.run_id == run_id)?;
+        let deps = self.dep_map(&self.runs[idx]);
+        let run = &mut self.runs[idx];
+        {
+            let st = run
+                .steps
+                .iter_mut()
+                .find(|st| st["stepId"].as_str() == Some(step_id))?;
+            st["status"] = json!("failed");
+            st["reason"] = json!(reason);
+        }
+        let downstream_blocked = block_downstream(run, &deps, step_id, reason);
+        run.current_step_id = first_runnable(run);
+        settle_run_status(run);
+        sync_checklist(run);
+        bump_state(run);
+        let run = run.clone();
+        self.save();
+        Some(StepFailureReport {
+            run,
+            downstream_blocked,
+        })
+    }
+
+    /// 从步骤检查点恢复：把检查点里 `status=completed` 的步骤补标为已完成，
+    /// 把首个 failed 步骤重新打开为 pending（等修复后重试），然后从首个可运行步骤续跑。
+    ///
+    /// 关键不变量：**已完成的步骤不会再次 dispatch** —— `current_step` 只看
+    /// pending/in_progress，completed 天然被跳过；副作用因此不会重复执行。
+    fn resume_run_with(
+        &mut self,
+        run_id: &str,
+        completed_step_ids: &[String],
+    ) -> Option<RunResumeReport> {
+        let idx = self.runs.iter().position(|r| r.run_id == run_id)?;
+        let was_interrupted = matches!(
+            self.runs[idx].status,
+            RunStatus::Paused | RunStatus::Partial | RunStatus::Failed
+        );
+        let run = &mut self.runs[idx];
+        let mut restored = 0usize;
+        let mut orphaned = 0usize;
+        for sid in completed_step_ids {
+            match run
+                .steps
+                .iter_mut()
+                .find(|st| st["stepId"].as_str() == Some(sid.as_str()))
+            {
+                Some(st) => {
+                    if st["status"].as_str() != Some("completed") {
+                        st["status"] = json!("completed");
+                        restored += 1;
+                    }
+                }
+                None => orphaned += 1,
+            }
+        }
+        // 修复后重试：把首个 failed 步骤重新打开（下游仍 blocked，等它真正完成再解锁）。
+        let mut reopened = None;
+        if was_interrupted {
+            for st in run.steps.iter_mut() {
+                if st["status"].as_str() == Some("failed") {
+                    st["status"] = json!("pending");
+                    if let Some(obj) = st.as_object_mut() {
+                        obj.remove("reason");
+                    }
+                    reopened = st["stepId"].as_str().map(str::to_string);
+                    break;
+                }
+            }
+        }
+        run.status = RunStatus::Running;
+        run.finished_at = None;
+        run.terminal_reason = None;
+        run.current_step_id = first_runnable(run);
+        let skipped_steps = count_status(run, "completed");
+        settle_run_status(run);
+        sync_checklist(run);
+        let remaining_steps = count_status(run, "pending") + count_status(run, "in_progress");
+        bump_state(run);
+        let run = run.clone();
+        self.save();
+        Some(RunResumeReport {
+            run,
+            was_interrupted,
+            reopened_step: reopened,
+            resumed_from_step: self
+                .runs
+                .iter()
+                .find(|r| r.run_id == run_id)
+                .and_then(|r| r.current_step_id.clone()),
+            restored_steps: restored,
+            skipped_steps,
+            remaining_steps,
+            orphaned_steps: orphaned,
+        })
+    }
+
+    /// 取运行实例的步骤依赖表（优先用当前修订的 `deps`，旧快照缺 `deps` 时用运行快照）。
+    fn dep_map(&self, run: &PlanRun) -> HashMap<String, Vec<String>> {
+        let mut map = HashMap::new();
+        if let Some(rev) = self.find_revision(&run.revision_id) {
+            for s in &rev.steps {
+                let Some(sid) = s["stepId"].as_str() else {
+                    continue;
+                };
+                let deps: Vec<String> = s["deps"]
+                    .as_array()
+                    .map(|arr| {
+                        arr.iter()
+                            .filter_map(Value::as_str)
+                            .map(str::to_string)
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                map.insert(sid.to_string(), deps);
+            }
+        }
+        if map.is_empty() {
+            for st in &run.steps {
+                let Some(sid) = st["stepId"].as_str() else {
+                    continue;
+                };
+                let deps: Vec<String> = st["deps"]
+                    .as_array()
+                    .map(|arr| {
+                        arr.iter()
+                            .filter_map(Value::as_str)
+                            .map(str::to_string)
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                map.insert(sid.to_string(), deps);
+            }
+        }
+        map
     }
 
     /// 动态重规划（B4 + 前瞻）：多步前瞻判定 + 实测代价模型
@@ -691,7 +1299,7 @@ impl PlanStore {
 
         if mode == ReplanMode::Rebuild {
             // 偏离计划：基于观测重新拆解，生成同 plan 子修订（谱系继承 plan_id）
-            let rev = self.create_revision(obs, title, Some(&run.revision_id));
+            let rev = self.create_revision_in(obs, title, Some(&run.revision_id), &run.session_id);
             // 新计划的投影代价：沿用实测平均单步耗时，步数换成新计划的步骤数。
             let cost_after = projected_cost(&cost_before, rev.steps.len());
             if let Some(r) = self.runs.iter_mut().find(|r| r.run_id == run_id) {
@@ -708,6 +1316,7 @@ impl PlanStore {
                     "costAfter": cost_after,
                     "createdAt": now,
                 }));
+                bump_state(r);
             }
             let mut o = base_outcome(ReplanMode::Rebuild, current_sim, cost_before);
             o.applied = true;
@@ -773,6 +1382,7 @@ impl PlanStore {
                 "costAfter": cost_after,
                 "createdAt": now,
             }));
+            bump_state(r);
         }
         self.save();
         o.applied = true;
@@ -781,21 +1391,321 @@ impl PlanStore {
         Some(o)
     }
 
+    /// 自动重规划（runner 三种触发共用）：生成同 plan 的子修订并**落地到运行实例**。
+    ///
+    /// 与手动 `plans.replan` 的区别：
+    /// - 记录稳定 `reasonCode`（`artifact_missing` / `repeated_step_failure` /
+    ///   `budget_near_limit`）与旧计划 diff；
+    /// - 把新修订**应用**到 `run.steps`（手动 replan 的 rebuild 只生成修订、不换运行）；
+    /// - 已完成步骤按 stepId/标题**结算过来**，绝不因重规划重复执行已产生副作用的操作；
+    /// - 旧修订本体留在 store（不可变），`previousRevisionId` 记入 replan diff 供回滚。
+    /// - 每条运行封顶 [`MAX_AUTO_REPLANS_PER_RUN`] 次，超出后返回 `None` 走真实失败收口。
+    fn auto_replan(
+        &mut self,
+        run_id: &str,
+        reason_code: &str,
+        detail: &str,
+        prompt: &str,
+        title: Option<&str>,
+    ) -> Option<AutoReplanReport> {
+        let run = self.runs.iter().find(|r| r.run_id == run_id)?.clone();
+        if run.replan_count >= MAX_AUTO_REPLANS_PER_RUN {
+            tracing::warn!(
+                run_id = %run_id, reason = reason_code, count = run.replan_count,
+                "自动重规划已达上限，不再生成新修订"
+            );
+            return None;
+        }
+        let previous_revision_id = run.revision_id.clone();
+        let observation = format!(
+            "{prompt}\n\n【自动重规划触发：{reason_code}】{detail}\n\
+             请保留已完成的成果，重新规划剩余步骤；不要重复已经完成的步骤。"
+        );
+        let outcome = self.replan_run(run_id, &observation, prompt, title, true)?;
+        let new_rev = match outcome.revision {
+            Some(rev) => rev,
+            None => self.create_revision_in(
+                &observation,
+                title,
+                Some(&previous_revision_id),
+                &run.session_id,
+            ),
+        };
+
+        let old_steps = run.steps.clone();
+        let old_ids: HashSet<String> = old_steps
+            .iter()
+            .filter_map(|st| st["stepId"].as_str().map(str::to_string))
+            .collect();
+        // 只按**标题**结算已完成步骤：stepId 是位置性的（`step-1`/`step-2`），
+        // 重新拆解后同 id 可能对应完全不同的任务，按 id 结算会把没做过的活标成完成。
+        let completed_by_title: HashMap<String, Value> = old_steps
+            .iter()
+            .filter(|st| st["status"].as_str() == Some("completed"))
+            .filter_map(|st| {
+                st["title"].as_str().map(|t| {
+                    (
+                        t.to_string(),
+                        st.get("result").cloned().unwrap_or(Value::Null),
+                    )
+                })
+            })
+            .collect();
+
+        let mut carried_over_steps = 0usize;
+        let mut new_ids: HashSet<String> = HashSet::new();
+        let mut new_steps: Vec<Value> = Vec::with_capacity(new_rev.steps.len());
+        for s in &new_rev.steps {
+            let sid = s["stepId"].as_str().unwrap_or_default().to_string();
+            let title = s["title"].as_str().unwrap_or("").to_string();
+            new_ids.insert(sid.clone());
+            let carried_result = completed_by_title.get(&title).cloned();
+            let carried = carried_result.is_some();
+            if carried {
+                carried_over_steps += 1;
+            }
+            new_steps.push(json!({
+                "stepId": sid,
+                "title": title,
+                "status": if carried { "completed" } else { "pending" },
+                "deps": s.get("deps").cloned().unwrap_or_else(|| json!([])),
+                "carriedOver": carried,
+                "result": carried_result.unwrap_or(Value::Null),
+            }));
+        }
+        let added_ids: Vec<String> = new_ids.difference(&old_ids).cloned().collect();
+        let removed_ids: Vec<String> = old_ids.difference(&new_ids).cloned().collect();
+        let removed_steps = old_steps
+            .iter()
+            .filter(|st| {
+                let sid = st["stepId"].as_str().unwrap_or_default();
+                !new_ids.contains(sid)
+                    && !matches!(st["status"].as_str(), Some("completed" | "skipped"))
+            })
+            .count();
+        let diff = json!({
+            "oldRevisionId": previous_revision_id,
+            "newRevisionId": new_rev.revision_id,
+            "oldSteps": old_steps.iter().map(|st| json!({
+                "stepId": st["stepId"],
+                "title": st["title"],
+                "status": st["status"],
+            })).collect::<Vec<_>>(),
+            "newSteps": new_steps.iter().map(|st| json!({
+                "stepId": st["stepId"],
+                "title": st["title"],
+                "status": st["status"],
+                "carriedOver": st["carriedOver"],
+            })).collect::<Vec<_>>(),
+            "addedStepIds": added_ids,
+            "removedStepIds": removed_ids,
+        });
+
+        let run = self.runs.iter_mut().find(|r| r.run_id == run_id)?;
+        run.revision_id = new_rev.revision_id.clone();
+        run.plan_id = new_rev.plan_id.clone();
+        run.steps = new_steps;
+        run.checklist = run
+            .steps
+            .iter()
+            .map(|st| ChecklistItem {
+                step_id: st["stepId"].as_str().unwrap_or_default().to_string(),
+                title: st["title"].as_str().unwrap_or_default().to_string(),
+                checked: false,
+            })
+            .collect();
+        run.replan_count += 1;
+        run.replan = Some(json!({
+            "mode": "rebuild",
+            "reasonCode": reason_code,
+            "reasonDetail": detail,
+            "revisionId": new_rev.revision_id,
+            "planId": new_rev.plan_id,
+            "previousRevisionId": previous_revision_id,
+            // 旧修订不可变且未删除；回滚只需把 revision_id 指回这里。
+            "rollbackRevisionId": previous_revision_id,
+            "stepsChanged": new_rev.steps.len(),
+            "carriedOverSteps": carried_over_steps,
+            "removedSteps": removed_steps,
+            "replanCount": run.replan_count,
+            "diff": diff.clone(),
+            "createdAt": now_ms(),
+        }));
+        run.status = RunStatus::Running;
+        run.finished_at = None;
+        run.terminal_reason = None;
+        run.current_step_id = first_runnable(run);
+        settle_run_status(run);
+        sync_checklist(run);
+        bump_state(run);
+        let steps_changed = run.steps.len();
+        self.save();
+        Some(AutoReplanReport {
+            run_id: run_id.to_string(),
+            reason_code: reason_code.to_string(),
+            previous_revision_id,
+            revision_id: new_rev.revision_id,
+            plan_id: new_rev.plan_id,
+            steps_changed,
+            carried_over_steps,
+            removed_steps,
+            diff,
+        })
+    }
+
+    /// 回滚到上一修订（`plans.rollback`）：**不物理删除**任何修订，只翻转
+    /// `current` / `superseded` 标记，并把运行实例的步骤切回目标修订。
+    ///
+    /// - 目标修订来自 `run.replan.rollbackRevisionId`（没有则退 `previousRevisionId`）；
+    /// - 当前修订标 `superseded=true` + `supersededBy=目标`，目标修订恢复 `current=true`；
+    /// - 已完成步骤按标题结算，回滚不会重复执行已产生副作用的操作；
+    /// - 运行若是 Running 保持 Running；其余终态重启为 Paused（等用户点「继续本次任务」）。
+    fn rollback_run(
+        &mut self,
+        run_id: &str,
+        session: Option<&str>,
+        reason: &str,
+    ) -> Option<RollbackReport> {
+        let idx = self
+            .runs
+            .iter()
+            .position(|r| r.run_id == run_id && session.is_none_or(|s| r.session_id == s))?;
+        let run = self.runs[idx].clone();
+        let replan = run.replan.as_ref()?;
+        let to_revision_id = replan["rollbackRevisionId"]
+            .as_str()
+            .or_else(|| replan["previousRevisionId"].as_str())?
+            .to_string();
+        if to_revision_id == run.revision_id {
+            return None;
+        }
+        let target = self.find_revision(&to_revision_id)?.clone();
+        let from_revision_id = run.revision_id.clone();
+
+        // 1) 修订谱系标记：当前修订被取代（不删除），目标恢复为 current。
+        for r in self
+            .revisions
+            .iter_mut()
+            .filter(|r| r.plan_id == target.plan_id)
+        {
+            if r.revision_id == from_revision_id {
+                r.current = false;
+                r.superseded = true;
+                r.superseded_by = Some(to_revision_id.clone());
+            } else if r.revision_id == to_revision_id {
+                r.current = true;
+                r.superseded = false;
+                r.superseded_by = None;
+            } else {
+                r.current = false;
+            }
+        }
+
+        // 2) 步骤切回目标修订；已完成步骤按标题保留（不重复执行副作用）。
+        let completed_by_title: HashMap<String, Value> = run
+            .steps
+            .iter()
+            .filter(|st| st["status"].as_str() == Some("completed"))
+            .filter_map(|st| {
+                st["title"].as_str().map(|t| {
+                    (
+                        t.to_string(),
+                        st.get("result").cloned().unwrap_or(Value::Null),
+                    )
+                })
+            })
+            .collect();
+        let mut carried_over_steps = 0usize;
+        let mut new_steps: Vec<Value> = Vec::with_capacity(target.steps.len());
+        for s in &target.steps {
+            let sid = s["stepId"].as_str().unwrap_or_default().to_string();
+            let title = s["title"].as_str().unwrap_or("").to_string();
+            let carried_result = completed_by_title.get(&title).cloned();
+            let carried = carried_result.is_some();
+            if carried {
+                carried_over_steps += 1;
+            }
+            new_steps.push(json!({
+                "stepId": sid,
+                "title": title,
+                "status": if carried { "completed" } else { "pending" },
+                "deps": s.get("deps").cloned().unwrap_or_else(|| json!([])),
+                "carriedOver": carried,
+                "result": carried_result.unwrap_or(Value::Null),
+            }));
+        }
+
+        let run_mut = &mut self.runs[idx];
+        run_mut.revision_id = to_revision_id.clone();
+        run_mut.plan_id = target.plan_id.clone();
+        run_mut.steps = new_steps;
+        run_mut.checklist = run_mut
+            .steps
+            .iter()
+            .map(|st| ChecklistItem {
+                step_id: st["stepId"].as_str().unwrap_or_default().to_string(),
+                title: st["title"].as_str().unwrap_or_default().to_string(),
+                checked: false,
+            })
+            .collect();
+        run_mut.replan = None;
+        let reason = if reason.trim().is_empty() {
+            "user_requested"
+        } else {
+            reason.trim()
+        };
+        let steps_changed = run_mut.steps.len();
+        run_mut.rollback = Some(json!({
+            "runId": run_id,
+            "fromRevisionId": from_revision_id,
+            "toRevisionId": to_revision_id,
+            "reason": reason,
+            "stepsChanged": steps_changed,
+            "carriedOverSteps": carried_over_steps,
+            "createdAt": now_ms(),
+        }));
+        let next = first_runnable(run_mut);
+        run_mut.current_step_id = next;
+        run_mut.finished_at = None;
+        // 回滚是一次显式动作：Running 的 run 继续跑；其余终态回到 Paused，
+        // 由「继续本次任务」入口（plans.resume）决定何时继续，避免静默烧预算。
+        run_mut.status = if run.status == RunStatus::Running {
+            RunStatus::Running
+        } else {
+            RunStatus::Paused
+        };
+        run_mut.terminal_reason = Some("rolled_back".to_string());
+        if run_mut.current_step_id.is_none() {
+            run_mut.status = RunStatus::Completed;
+            run_mut.terminal_reason = None;
+            run_mut.finished_at = Some(now_ms());
+        }
+        sync_checklist(run_mut);
+        bump_state(run_mut);
+        let run = run_mut.clone();
+        self.save();
+        Some(RollbackReport {
+            run,
+            from_revision_id,
+            to_revision_id,
+            reason: reason.to_string(),
+            steps_changed,
+            carried_over_steps,
+        })
+    }
+
     /// 前瞻命中步骤是否存在**未完成**前置（修订 `deps` DAG）。
     ///
     /// 跳步改变执行顺序：目标步骤的前置若还没完成，跳过去等于破坏依赖序
     /// （后续步骤可能读不到前置产物），因此此时只回报判定、不落地跳步。
     fn unmet_deps(&self, run: &PlanRun, step_id: &str) -> Vec<String> {
-        let Some(deps) = self
-            .find_revision(&run.revision_id)
-            .and_then(|rev| {
-                rev.steps
-                    .iter()
-                    .find(|s| s["stepId"].as_str() == Some(step_id))
-                    .and_then(|s| s["deps"].as_array())
-                    .cloned()
-            })
-        else {
+        let Some(deps) = self.find_revision(&run.revision_id).and_then(|rev| {
+            rev.steps
+                .iter()
+                .find(|s| s["stepId"].as_str() == Some(step_id))
+                .and_then(|s| s["deps"].as_array())
+                .cloned()
+        }) else {
             return Vec::new();
         };
         deps.iter()
@@ -887,6 +1797,7 @@ impl PlanStore {
             "results": results,
             "simulated": true,
         }));
+        bump_state(run);
         let run = run.clone();
         self.save();
         Some(run)
@@ -896,10 +1807,12 @@ impl PlanStore {
     ///
     /// - 逐项写步骤终态（completed / failed，含真实 summary）；
     /// - 写 `run.parallel_batch`（`executed=true`，与离线 simulated 批区分）；
-    /// - 步骤全部到达终态（无 pending / in_progress）→ 运行置 completed 并
-    ///   清 current_step_id，对齐 webui `deliveryReady` 交付契约。
+    /// - 失败步骤只阻塞其下游，整条 run 由 [`settle_run_status`] 收口
+    ///   （`completed` / `partial` / `failed`，对齐 webui `deliveryReady` 交付契约）。
     fn parallel_run_apply(&mut self, run_id: &str, results: &[Value]) -> Option<PlanRun> {
-        let run = self.runs.iter_mut().find(|r| r.run_id == run_id)?;
+        let idx = self.runs.iter().position(|r| r.run_id == run_id)?;
+        let deps = self.dep_map(&self.runs[idx]);
+        let run = &mut self.runs[idx];
         let successful = results
             .iter()
             .filter(|r| r["status"].as_str() == Some("completed"))
@@ -927,18 +1840,21 @@ impl PlanStore {
             "results": results,
             "executed": true,
         }));
-        // 步骤全部终态 → 运行收口（清单视为已预检）
-        let all_terminal = run
-            .steps
+        // 失败隔离：并行批里失败的步骤只阻塞其下游，其余已完成的兄弟不受影响；
+        // 整条 run 的终态交给 settle（partial / failed / completed）。
+        let failed_ids: Vec<String> = results
             .iter()
-            .all(|st| matches!(st["status"].as_str(), Some("completed" | "failed")));
-        if all_terminal {
-            run.status = RunStatus::Completed;
-            run.current_step_id = None;
-            run.finished_at = Some(now_ms());
+            .filter(|r| r["status"].as_str() != Some("completed"))
+            .filter_map(|r| r["stepId"].as_str().map(str::to_string))
+            .collect();
+        for sid in &failed_ids {
+            block_downstream(run, &deps, sid, "并行子任务执行失败");
         }
+        run.current_step_id = first_runnable(run);
+        settle_run_status(run);
         // 清单勾选与步骤状态严格一致（failed 步骤不得勾选）
         sync_checklist(run);
+        bump_state(run);
         let run = run.clone();
         self.save();
         Some(run)
@@ -957,6 +1873,20 @@ fn now_ms() -> u64 {
         .unwrap_or(0)
 }
 
+/// 写迁移完成标记（幂等；失败只告警——最坏情况是下次启动再读一次旧文件，
+/// 由 `run_id`/`revision_id` 去重兜底，不会产生重复运行）。
+fn write_legacy_marker(path: &Path) {
+    if path.exists() {
+        return;
+    }
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    if let Err(e) = std::fs::write(path, format!("migrated_at={}\n", now_ms())) {
+        tracing::warn!(path = %path.display(), err = %e, "计划迁移标记写入失败（不影响本次加载）");
+    }
+}
+
 /// 清单与步骤状态一致性（Gap3）：令 `checklist[i].checked` 恒等于对应步骤
 /// `status == "completed"`。
 ///
@@ -971,6 +1901,201 @@ fn sync_checklist(run: &mut PlanRun) {
         .collect();
     for item in run.checklist.iter_mut() {
         item.checked = completed.contains(&item.step_id);
+    }
+}
+
+/// 单步失败的裁决结果（供 runner 记录事件与决定是否继续）。
+#[derive(Debug, Clone)]
+pub struct StepFailureReport {
+    /// 失败后的运行快照（已写入 `partial` / `failed` / 继续可运行）。
+    pub run: PlanRun,
+    /// 因本次失败被阻塞的下游步骤 id（传递闭包）。
+    pub downstream_blocked: Vec<String>,
+}
+
+/// 从检查点续跑的结果（供 `plan_resume` 结构化事件）。
+#[derive(Debug, Clone)]
+pub struct RunResumeReport {
+    pub run: PlanRun,
+    /// 恢复前是否处于「被中断/可重试」终态（Paused / Partial / Failed）。
+    pub was_interrupted: bool,
+    /// 被重新打开为 pending 的失败步骤（修复后重试）。
+    pub reopened_step: Option<String>,
+    /// 本次续跑的起点步骤。
+    pub resumed_from_step: Option<String>,
+    /// 本次由检查点补标的完成步骤数。
+    pub restored_steps: usize,
+    /// 已跳过（不再执行）的完成步骤总数。
+    pub skipped_steps: usize,
+    /// 仍需执行的步骤数。
+    pub remaining_steps: usize,
+    /// 检查点里有、但当前计划已不存在的步骤数（如重规划换了步骤 id）。
+    pub orphaned_steps: usize,
+}
+
+/// 自动重规划结果（原因码 + 旧计划 diff + 新修订）。
+#[derive(Debug, Clone)]
+pub struct AutoReplanReport {
+    pub run_id: String,
+    pub reason_code: String,
+    pub previous_revision_id: String,
+    pub revision_id: String,
+    pub plan_id: String,
+    /// 新计划的步骤数。
+    pub steps_changed: usize,
+    /// 被保留完成状态的步骤数（不会重复执行副作用）。
+    pub carried_over_steps: usize,
+    /// 被丢弃的未完成旧步骤数。
+    pub removed_steps: usize,
+    /// 旧计划快照供回滚/审计（旧修订本体仍留在 store 中）。
+    pub diff: Value,
+}
+
+/// 回滚结果（结构化事件的数据源）。
+#[derive(Debug, Clone)]
+pub struct RollbackReport {
+    pub run: PlanRun,
+    pub from_revision_id: String,
+    pub to_revision_id: String,
+    pub reason: String,
+    /// 回滚后计划的步骤数。
+    pub steps_changed: usize,
+    /// 因标题相同而保留完成状态的步骤数（不会重复执行）。
+    pub carried_over_steps: usize,
+}
+
+/// 统计某状态的步骤数。
+fn count_status(run: &PlanRun, status: &str) -> usize {
+    run.steps
+        .iter()
+        .filter(|st| st["status"].as_str() == Some(status))
+        .count()
+}
+
+/// 首个可运行步骤：优先 `in_progress`，其次 `pending`（blocked/failed/completed/skipped 均跳过）。
+fn first_runnable(run: &PlanRun) -> Option<String> {
+    for want in ["in_progress", "pending"] {
+        if let Some(sid) = run
+            .steps
+            .iter()
+            .find(|st| st["status"].as_str() == Some(want))
+            .and_then(|st| st["stepId"].as_str())
+        {
+            return Some(sid.to_string());
+        }
+    }
+    None
+}
+
+/// 依赖已全部完成的 blocked 步骤回到 pending（别的分支修好后可继续）。
+fn unblock_satisfied(run: &mut PlanRun, deps: &HashMap<String, Vec<String>>) {
+    let completed: HashSet<String> = run
+        .steps
+        .iter()
+        .filter(|st| st["status"].as_str() == Some("completed"))
+        .filter_map(|st| st["stepId"].as_str().map(str::to_string))
+        .collect();
+    for st in run.steps.iter_mut() {
+        if st["status"].as_str() != Some("blocked") {
+            continue;
+        }
+        let Some(sid) = st["stepId"].as_str() else {
+            continue;
+        };
+        let Some(ds) = deps.get(sid) else {
+            continue;
+        };
+        if ds.iter().all(|d| completed.contains(d)) {
+            st["status"] = json!("pending");
+            if let Some(obj) = st.as_object_mut() {
+                obj.remove("reason");
+            }
+        }
+    }
+}
+
+/// 把 `failed_step` 的**下游依赖闭包**标记为 blocked（只动 pending/in_progress，
+/// 已完成的步骤绝不回退）。
+fn block_downstream(
+    run: &mut PlanRun,
+    deps: &HashMap<String, Vec<String>>,
+    failed_step: &str,
+    reason: &str,
+) -> Vec<String> {
+    let mut blocked: HashSet<String> = HashSet::from([failed_step.to_string()]);
+    let mut out = Vec::new();
+    loop {
+        let mut changed = false;
+        for st in run.steps.iter_mut() {
+            let Some(sid) = st["stepId"].as_str().map(str::to_string) else {
+                continue;
+            };
+            if blocked.contains(&sid) {
+                continue;
+            }
+            if !matches!(st["status"].as_str(), Some("pending" | "in_progress")) {
+                continue;
+            }
+            let Some(ds) = deps.get(&sid) else {
+                continue;
+            };
+            if ds.iter().any(|d| blocked.contains(d)) {
+                st["status"] = json!("blocked");
+                st["reason"] = json!(format!("上游步骤 {failed_step} 失败，已阻塞（{reason}）"));
+                blocked.insert(sid.clone());
+                out.push(sid);
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    out
+}
+
+/// 收口运行终态：还有可运行步骤 → 保持 running；否则按完成/失败事实裁决。
+///
+/// 这是「不再无条件 completed」的唯一裁决点：任一 failed/blocked 且已有完成步骤 →
+/// `partial`；没有任何完成步骤 → `failed`。绝不把失败伪装成成功。
+fn settle_run_status(run: &mut PlanRun) {
+    // 取消/被替代是外部意志的终态，不能因为步骤计数被改写成 partial/failed。
+    if matches!(run.status, RunStatus::Cancelled | RunStatus::Superseded) {
+        return;
+    }
+    let runnable = count_status(run, "pending") + count_status(run, "in_progress");
+    if runnable > 0 {
+        if matches!(
+            run.status,
+            RunStatus::Queued | RunStatus::Paused | RunStatus::Partial | RunStatus::Failed
+        ) {
+            run.status = RunStatus::Running;
+        }
+        if run.current_step_id.is_none() {
+            run.current_step_id = first_runnable(run);
+        }
+        run.finished_at = None;
+        return;
+    }
+    let completed = count_status(run, "completed");
+    let failed = count_status(run, "failed");
+    let blocked = count_status(run, "blocked");
+    run.current_step_id = None;
+    run.finished_at = Some(now_ms());
+    if failed > 0 || blocked > 0 {
+        run.status = if completed > 0 {
+            RunStatus::Partial
+        } else {
+            RunStatus::Failed
+        };
+        run.terminal_reason = Some(if completed > 0 { "partial" } else { "failed" }.to_string());
+    } else if completed > 0 {
+        run.status = RunStatus::Completed;
+        run.terminal_reason = None;
+    } else {
+        // 全部 skipped / 空计划：没有任何真实完成步骤，不能标 completed。
+        run.status = RunStatus::Failed;
+        run.terminal_reason = Some("no_completed_steps".to_string());
     }
 }
 
@@ -1224,6 +2349,10 @@ fn revision_view(r: &PlanRevision) -> Value {
         "steps": r.steps,
         "strategy": r.strategy,
         "rationale": r.rationale,
+        "sessionId": r.session_id,
+        "legacySession": r.legacy_session,
+        "superseded": r.superseded,
+        "supersededBy": r.superseded_by,
         "current": r.current,
         "createdAt": r.created_at,
     })
@@ -1233,14 +2362,18 @@ fn run_view(r: &PlanRun) -> Value {
     json!({
         "runId": r.run_id,
         "planRevisionId": r.revision_id,
+        "sessionId": r.session_id,
+        "legacySession": r.legacy_session,
         "status": r.status.to_string(),
+        "stateRevision": r.state_revision,
         "currentStepId": r.current_step_id,
-        "stateRevision": 1,
         "driverKind": "manual",
         "steps": r.steps,
         "checklist": r.checklist,
         "parallelBatch": r.parallel_batch,
         "replan": r.replan,
+        "rollback": r.rollback,
+        "replanCount": r.replan_count,
         // 代价模型：剩余步数 + 实测平均单步耗时 + 预计剩余（无样本时为 null）。
         // `step_progress` 事件流在页面重载/重连后缺位，快照侧带上同一口径的估算值，
         // 前端才能在任何时刻显示 ETA，而不是退化成纯进度条。
@@ -1272,11 +2405,29 @@ pub fn plans_analyze(params: &Value) -> Value {
     })
 }
 
+/// 从 RPC 参数里取会话键（兼容 `sessionKey` / `session_key` / `session` / `key`）。
+///
+/// 只接受**非空值**：空串不是会话，不能拿来当过滤条件（否则会把所有 legacy 数据
+/// 混进来）。缺省返回 `None`，由调用方决定是「所有会话」还是默认会话。
+pub(crate) fn session_from_params(params: &Value) -> Option<String> {
+    for key in ["sessionKey", "session_key", "session", "key"] {
+        if let Some(s) = params.get(key).and_then(Value::as_str) {
+            let s = s.trim();
+            if !s.is_empty() {
+                return Some(s.to_string());
+            }
+        }
+    }
+    None
+}
+
 /// `plans.create`：分析并持久化修订
 ///
 /// D-05/T08：落新修订前按**需求指纹**查最近一次终态成功的同需求修订；命中则把
 /// `reuseCandidate`（revisionId/title/createdAt）随响应返回（**不静默复用**——
 /// 由前端「继续上次计划」按钮决定），供用户选择复用而非重新规划。
+///
+/// 会话归属：`sessionKey`/`session` 参数命中则归该会话；缺省落 [`DEFAULT_SESSION_ID`]。
 pub fn plans_create(params: &Value) -> Value {
     let prompt = params.get("prompt").and_then(Value::as_str).unwrap_or("");
     if prompt.trim().is_empty() {
@@ -1284,17 +2435,20 @@ pub fn plans_create(params: &Value) -> Value {
     }
     let title = params.get("title").and_then(Value::as_str);
     let fingerprint = normalize_fingerprint(prompt);
+    let session = session_from_params(params).unwrap_or_else(|| DEFAULT_SESSION_ID.to_string());
     let mut store = store().lock().unwrap_or_else(|e| e.into_inner());
-    let candidate = store.find_latest_by_fingerprint(&fingerprint).map(|r| {
-        json!({
-            "revisionId": r.revision_id,
-            "revision_id": r.revision_id,
-            "title": r.title,
-            "createdAt": r.created_at,
-            "created_at": r.created_at,
-        })
-    });
-    let rev = store.create_revision(prompt, title, None);
+    let candidate = store
+        .find_latest_by_fingerprint_in(&fingerprint, Some(&session))
+        .map(|r| {
+            json!({
+                "revisionId": r.revision_id,
+                "revision_id": r.revision_id,
+                "title": r.title,
+                "createdAt": r.created_at,
+                "created_at": r.created_at,
+            })
+        });
+    let rev = store.create_revision_in(prompt, title, None, &session);
     drop(store);
     let mut out = json!({ "revision": revision_view(&rev) });
     if let Some(candidate) = candidate {
@@ -1379,7 +2533,14 @@ enum StepEditAction {
 /// 生成唯一步骤 id：给定（或生成）stepId 与已有步骤集合去冲突。
 fn unique_step_id(base: &str, existing: &[Value]) -> String {
     let mut candidate = if base.trim().is_empty() {
-        format!("step-{}", Uuid::new_v4().to_string().chars().take(6).collect::<String>())
+        format!(
+            "step-{}",
+            Uuid::new_v4()
+                .to_string()
+                .chars()
+                .take(6)
+                .collect::<String>()
+        )
     } else {
         base.to_string()
     };
@@ -1388,7 +2549,15 @@ fn unique_step_id(base: &str, existing: &[Value]) -> String {
         .filter_map(|s| s["stepId"].as_str())
         .collect();
     if taken.contains(&candidate.as_str()) {
-        candidate = format!("{}-{}", candidate, Uuid::new_v4().to_string().chars().take(6).collect::<String>());
+        candidate = format!(
+            "{}-{}",
+            candidate,
+            Uuid::new_v4()
+                .to_string()
+                .chars()
+                .take(6)
+                .collect::<String>()
+        );
     }
     candidate
 }
@@ -1419,10 +2588,7 @@ fn edit_steps_on_store(
     match action {
         StepEditAction::Add => {
             let new_id = unique_step_id(
-                params
-                    .get("stepId")
-                    .and_then(Value::as_str)
-                    .unwrap_or(""),
+                params.get("stepId").and_then(Value::as_str).unwrap_or(""),
                 &steps,
             );
             let deps: Vec<Value> = params
@@ -1447,7 +2613,10 @@ fn edit_steps_on_store(
                 .unwrap_or("");
             if before.is_empty() {
                 steps.push(new_step);
-            } else if let Some(pos) = steps.iter().position(|st| st["stepId"].as_str() == Some(before)) {
+            } else if let Some(pos) = steps
+                .iter()
+                .position(|st| st["stepId"].as_str() == Some(before))
+            {
                 steps.insert(pos, new_step);
             } else {
                 steps.push(new_step);
@@ -1543,22 +2712,72 @@ pub fn get_revision_view(revision_id: &str) -> Option<Value> {
 }
 
 /// 该修订是否已有进行中的运行（`plans.implement` 防重复执行）。
+///
+/// 按 **plan 谱系**判定：自动重规划会把运行切到同一 `plan_id` 的子修订，
+/// 只看 `revision_id` 会漏掉「旧修订的 run 其实还在跑」，从而重复启动第二条 run。
 pub fn has_active_run(revision_id: &str) -> bool {
     let s = store().lock().unwrap_or_else(|e| e.into_inner());
+    let plan_id = s.find_revision(revision_id).map(|r| r.plan_id.clone());
+    s.runs.iter().any(|r| {
+        r.status == RunStatus::Running
+            && (r.revision_id == revision_id || plan_id.as_deref() == Some(r.plan_id.as_str()))
+    })
+}
+
+/// 找该修订（或其同 plan 子修订）下**可续跑**的最近一条运行
+/// （Paused / Partial / Failed）。
+///
+/// `plans.implement` 在启动新运行前先查这里：崩溃/失败后用户再次点「实施」时，
+/// 从检查点续跑而不是重新发一整条新 run（已完成的步骤不会重复执行副作用）。
+pub fn find_resumable_run(revision_id: &str, session: Option<&str>) -> Option<PlanRun> {
+    let s = store().lock().unwrap_or_else(|e| e.into_inner());
+    let plan_id = s.find_revision(revision_id).map(|r| r.plan_id.clone());
     s.runs
         .iter()
-        .any(|r| r.revision_id == revision_id && r.status == RunStatus::Running)
+        .filter(|r| {
+            (r.revision_id == revision_id || plan_id.as_deref() == Some(r.plan_id.as_str()))
+                && matches!(
+                    r.status,
+                    RunStatus::Paused | RunStatus::Partial | RunStatus::Failed
+                )
+                && session.is_none_or(|sess| r.session_id == sess)
+        })
+        .max_by_key(|r| r.created_at)
+        .cloned()
 }
 
-/// `plans.list`：列出修订与运行
+/// `plans.list`：列出**全部会话**的修订与运行（兼容旧调用方）。
 pub fn plans_list() -> Value {
-    let s = store().lock().unwrap_or_else(|e| e.into_inner());
-    let revisions: Vec<Value> = s.revisions.iter().map(revision_view).collect();
-    let runs: Vec<Value> = s.runs.iter().map(run_view).collect();
-    json!({ "plans": revisions, "runs": runs })
+    plans_list_filtered(None)
 }
 
-/// `plans.run`：为修订启动运行实例
+/// `plans.list` 的会话过滤版：带 `sessionKey`/`session` 参数时只返回本会话的计划。
+pub fn plans_list_for_session(params: &Value) -> Value {
+    plans_list_filtered(session_from_params(params).as_deref())
+}
+
+fn plans_list_filtered(session: Option<&str>) -> Value {
+    let s = store().lock().unwrap_or_else(|e| e.into_inner());
+    let revisions: Vec<Value> = s
+        .revisions
+        .iter()
+        .filter(|r| session.is_none_or(|sess| r.session_id == sess))
+        .map(revision_view)
+        .collect();
+    let runs: Vec<Value> = s
+        .runs
+        .iter()
+        .filter(|r| session.is_none_or(|sess| r.session_id == sess))
+        .map(run_view)
+        .collect();
+    json!({
+        "plans": revisions,
+        "runs": runs,
+        "sessionFilter": session,
+    })
+}
+
+/// `plans.run`：为修订启动运行实例（会话取参数或继承修订归属）。
 pub fn plans_run(params: &Value) -> Value {
     let revision_id = params
         .get("revisionId")
@@ -1567,16 +2786,22 @@ pub fn plans_run(params: &Value) -> Value {
     if revision_id.is_empty() {
         return json!({ "error": "revisionId 不可为空" });
     }
-    match store()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .start_run(revision_id)
-    {
+    let mut s = store().lock().unwrap_or_else(|e| e.into_inner());
+    let session = session_from_params(params).or_else(|| {
+        s.find_revision(revision_id)
+            .map(|rev| rev.session_id.clone())
+    });
+    let started = match session {
+        Some(sess) => s.start_run_for(revision_id, &sess),
+        None => s.start_run(revision_id),
+    };
+    match started {
         Some(run) => {
+            let session_key = run.session_id.clone();
             // M3-D1 产品事件：计划确认（开始执行）
             crate::events::product::emit(
                 crate::events::product::PLAN_CONFIRMED,
-                params.get("session").and_then(Value::as_str).unwrap_or("default"),
+                &session_key,
                 json!({ "revision_id": revision_id, "run_id": run.run_id }),
             );
             json!({ "run": run_view(&run) })
@@ -1585,16 +2810,17 @@ pub fn plans_run(params: &Value) -> Value {
     }
 }
 
-/// `plans.cancel`：取消运行
+/// `plans.cancel`：取消运行（带会话参数时只允许取消本会话的 run）。
 pub fn plans_cancel(params: &Value) -> Value {
     let run_id = params.get("runId").and_then(Value::as_str).unwrap_or("");
     if run_id.is_empty() {
         return json!({ "error": "runId 不可为空" });
     }
+    let session = session_from_params(params);
     match store()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
-        .cancel_run(run_id)
+        .cancel_run(run_id, session.as_deref())
     {
         Some(run) => json!({ "run": run_view(&run) }),
         None => json!({ "error": "运行不存在" }),
@@ -1607,8 +2833,13 @@ pub fn plans_checklist(params: &Value) -> Value {
     if run_id.is_empty() {
         return json!({ "error": "runId 不可为空" });
     }
+    let session = session_from_params(params);
     let s = store().lock().unwrap_or_else(|e| e.into_inner());
-    match s.runs.iter().find(|r| r.run_id == run_id) {
+    match s
+        .runs
+        .iter()
+        .find(|r| r.run_id == run_id && session.as_deref().is_none_or(|sess| r.session_id == sess))
+    {
         Some(run) => json!({ "run": run_view(run) }),
         None => json!({ "error": "运行不存在" }),
     }
@@ -1647,13 +2878,246 @@ pub fn plans_run_advance(params: &Value) -> Value {
         .get("advance")
         .and_then(Value::as_bool)
         .unwrap_or(false);
-    match store()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .advance_run(run_id, step_id, checked, advance)
-    {
+    let session = session_from_params(params);
+    let mut s = store().lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(sess) = session.as_deref() {
+        if !s
+            .runs
+            .iter()
+            .any(|r| r.run_id == run_id && r.session_id == sess)
+        {
+            return json!({ "error": "运行不存在" });
+        }
+    }
+    match s.advance_run(run_id, step_id, checked, advance) {
         Some(run) => json!({ "run": run_view(&run) }),
         None => json!({ "error": "运行不存在" }),
+    }
+}
+
+/// `plans.resume`：从步骤检查点续跑（`{runId, sessionKey?}`）。
+///
+/// 网关侧只负责把运行重新打开并回传续跑信息；真正的逐步执行由 `plans.implement`
+/// （或运维显式调用 runner）接管。返回里的 `resume` 字段就是结构化恢复事件的数据源。
+pub fn plans_resume(params: &Value) -> Value {
+    let run_id = params.get("runId").and_then(Value::as_str).unwrap_or("");
+    if run_id.is_empty() {
+        return json!({ "error": "runId 不可为空" });
+    }
+    let session = session_from_params(params);
+    let mut s = store().lock().unwrap_or_else(|e| e.into_inner());
+    // 只允许从「被中断/可重试终态」续跑：Running 可能仍在执行，Completed/Cancelled
+    // 没有续跑语义——把已完成 run 重新打开是伪造进度。
+    let resumable = s.runs.iter().find(|r| r.run_id == run_id).is_some_and(|r| {
+        matches!(
+            r.status,
+            RunStatus::Paused | RunStatus::Partial | RunStatus::Failed
+        ) && session.as_deref().is_none_or(|sess| r.session_id == sess)
+    });
+    if !resumable {
+        return json!({ "error": "运行不可续跑（不存在或不在 paused/partial/failed）" });
+    }
+    let completed = checkpoint::completed_step_ids(run_id);
+    match s.resume_run_with(run_id, &completed) {
+        Some(report) => json!({
+            "run": run_view(&report.run),
+            "resume": {
+                "runId": run_id,
+                "reasonCode": "checkpoint_recovery",
+                "wasInterrupted": report.was_interrupted,
+                "reopenedStepId": report.reopened_step,
+                "resumedFromStepId": report.resumed_from_step,
+                "restoredSteps": report.restored_steps,
+                "skippedSteps": report.skipped_steps,
+                "remainingSteps": report.remaining_steps,
+                "orphanedSteps": report.orphaned_steps,
+            },
+        }),
+        None => json!({ "error": "运行不存在" }),
+    }
+}
+
+/// 运行快照里的状态字符串（runner 收尾用）。
+pub fn run_status(run_id: &str) -> Option<String> {
+    let s = store().lock().unwrap_or_else(|e| e.into_inner());
+    s.runs
+        .iter()
+        .find(|r| r.run_id == run_id)
+        .map(|r| r.status.to_string())
+}
+
+/// 运行实例里已完成的步骤数（runner 的 max_steps 预算按**整条 run**计）。
+pub fn completed_step_count(run_id: &str) -> usize {
+    let s = store().lock().unwrap_or_else(|e| e.into_inner());
+    s.runs
+        .iter()
+        .find(|r| r.run_id == run_id)
+        .map(|r| count_status(r, "completed"))
+        .unwrap_or(0)
+}
+
+/// 本会话当前仍在进行/可续跑的计划摘要（压缩交接 `active_plan` 数据源）。
+pub fn active_plan_summary(session: &str) -> Option<(String, String, Option<String>)> {
+    let s = store().lock().unwrap_or_else(|e| e.into_inner());
+    let run = s
+        .runs
+        .iter()
+        .filter(|r| r.session_id == session)
+        .filter(|r| !r.status.is_terminal() || r.status == RunStatus::Partial)
+        .max_by_key(|r| r.created_at)?;
+    let title = s
+        .find_revision(&run.revision_id)
+        .map(|rev| rev.title.clone())
+        .unwrap_or_else(|| run.run_id.clone());
+    let current_step = run.current_step_id.as_deref().and_then(|sid| {
+        run.steps
+            .iter()
+            .find(|st| st["stepId"].as_str() == Some(sid))
+            .and_then(|st| st["title"].as_str().map(str::to_string))
+    });
+    Some((run.plan_id.clone(), title, current_step))
+}
+
+/// 交接包用的计划快照：把「已完成 / 待办 / 失败阻塞」从步骤状态里显式分出来。
+///
+/// 与 [`active_plan_summary`] 的差别：后者只给 UI 一个当前步骤，本结构给**下一段**
+/// 足够接续的步骤清单；`skipped` 不算待办，`failed` 不算已完成。
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+pub struct PlanHandoff {
+    pub plan_id: String,
+    pub title: String,
+    pub current_step: Option<String>,
+    pub completed: Vec<String>,
+    pub pending: Vec<String>,
+    pub blocked: Vec<String>,
+}
+
+/// 读取本会话最近一条可续跑计划的交接快照；没有计划返回 `None`。
+pub fn handoff_summary(session: &str) -> Option<PlanHandoff> {
+    let s = store().lock().unwrap_or_else(|e| e.into_inner());
+    let run = s
+        .runs
+        .iter()
+        .filter(|r| r.session_id == session)
+        .filter(|r| !r.status.is_terminal() || r.status == RunStatus::Partial)
+        .max_by_key(|r| r.created_at)?;
+    let title = s
+        .find_revision(&run.revision_id)
+        .map(|rev| rev.title.clone())
+        .unwrap_or_else(|| run.run_id.clone());
+    let current_step = run.current_step_id.as_deref().and_then(|sid| {
+        run.steps
+            .iter()
+            .find(|st| st["stepId"].as_str() == Some(sid))
+            .and_then(|st| st["title"].as_str().map(str::to_string))
+    });
+    let mut out = PlanHandoff {
+        plan_id: run.plan_id.clone(),
+        title,
+        current_step,
+        ..Default::default()
+    };
+    for step in &run.steps {
+        let title = step["title"].as_str().unwrap_or("").trim();
+        if title.is_empty() {
+            continue;
+        }
+        match step["status"].as_str() {
+            Some("completed") => out.completed.push(title.to_string()),
+            Some("failed" | "blocked") => out.blocked.push(title.to_string()),
+            Some("pending" | "in_progress") => out.pending.push(title.to_string()),
+            // skipped 是「明确不做」，既不是待办也不是失败。
+            _ => {}
+        }
+    }
+    Some(out)
+}
+
+/// 预算是否已接近上限（≥ 75%）：runner 在硬停前触发一次自动重规划。
+///
+/// 纯函数，便于单测钉住「接近」的定义；`max=0` 时永不触发（没有预算就没有上限）。
+pub fn budget_near_limit(used: usize, max: usize) -> bool {
+    max > 0 && used.saturating_mul(4) >= max.saturating_mul(3)
+}
+
+/// 自动重规划入口（runner 用）：加锁 + 调用 [`PlanStore::auto_replan`]。
+pub(crate) fn auto_replan_run(
+    run_id: &str,
+    reason_code: &str,
+    detail: &str,
+    prompt: &str,
+) -> Option<AutoReplanReport> {
+    store()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .auto_replan(run_id, reason_code, detail, prompt, None)
+}
+
+/// 单步失败入口（runner 用）：返回失败后的运行快照与被阻塞的下游。
+pub(crate) fn fail_step_run(
+    run_id: &str,
+    step_id: &str,
+    reason: &str,
+) -> Option<StepFailureReport> {
+    store()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .fail_step(run_id, step_id, reason)
+}
+
+/// 从检查点续跑入口（runner 用）：读取检查点 + 并入运行状态。
+pub(crate) fn resume_run_from_checkpoint(run_id: &str) -> Option<RunResumeReport> {
+    let completed = checkpoint::completed_step_ids(run_id);
+    store()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .resume_run_with(run_id, &completed)
+}
+
+/// 兜底收口入口（runner 循环意外退出时用）：按步骤事实落终态并持久化。
+pub(crate) fn settle_run(run_id: &str) -> Option<String> {
+    let mut s = store().lock().unwrap_or_else(|e| e.into_inner());
+    let idx = s.runs.iter().position(|r| r.run_id == run_id)?;
+    settle_run_status(&mut s.runs[idx]);
+    sync_checklist(&mut s.runs[idx]);
+    bump_state(&mut s.runs[idx]);
+    let status = s.runs[idx].status.to_string();
+    s.save();
+    Some(status)
+}
+
+/// `plans.rollback`：回滚到上一修订（`{runId, reason?, sessionKey?}`）。
+///
+/// 不删任何修订：当前修订标 `superseded`，目标修订恢复 `current`；
+/// 运行切回目标步骤并发出 `kind=plan_rollback` 事件所需的数据。
+pub fn plans_rollback(params: &Value) -> Value {
+    let run_id = params.get("runId").and_then(Value::as_str).unwrap_or("");
+    if run_id.is_empty() {
+        return json!({ "error": "runId 不可为空" });
+    }
+    let reason = params
+        .get("reason")
+        .and_then(Value::as_str)
+        .unwrap_or("user_requested");
+    let session = session_from_params(params);
+    let mut s = store().lock().unwrap_or_else(|e| e.into_inner());
+    match s.rollback_run(run_id, session.as_deref(), reason) {
+        Some(report) => json!({
+            "run": run_view(&report.run),
+            // 回滚后目标修订是新的 current：随响应返回，前端才能立刻把方案卡切回去
+            // （`PlanRevision` 事件的 generation 是递减的，单调采纳守卫会拒绝）。
+            "planRevision": s.find_revision(&report.to_revision_id).map(revision_view),
+            "rollback": {
+                "kind": "plan_rollback",
+                "runId": run_id,
+                "fromRevisionId": report.from_revision_id,
+                "toRevisionId": report.to_revision_id,
+                "reason": report.reason,
+                "stepsChanged": report.steps_changed,
+                "carriedOverSteps": report.carried_over_steps,
+            },
+        }),
+        None => json!({ "error": "无可回滚的重规划记录（或目标修订不存在）" }),
     }
 }
 
@@ -1678,7 +3142,17 @@ pub fn plans_replan(params: &Value) -> Value {
         .get("apply")
         .and_then(Value::as_bool)
         .unwrap_or(false);
+    let session = session_from_params(params);
     let mut s = store().lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(sess) = session.as_deref() {
+        if !s
+            .runs
+            .iter()
+            .any(|r| r.run_id == run_id && r.session_id == sess)
+        {
+            return json!({ "error": "运行不存在" });
+        }
+    }
     match s.replan_run(run_id, observation, prompt, title, apply) {
         Some(outcome) => {
             let mut res = json!({
@@ -1754,11 +3228,18 @@ pub fn plans_parallel_run(params: &Value) -> Value {
                 .collect()
         })
         .unwrap_or_default();
-    match store()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .parallel_run(run_id, &step_ids, &fail_step_ids)
-    {
+    let session = session_from_params(params);
+    let mut s = store().lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(sess) = session.as_deref() {
+        if !s
+            .runs
+            .iter()
+            .any(|r| r.run_id == run_id && r.session_id == sess)
+        {
+            return json!({ "error": "运行不存在" });
+        }
+    }
+    match s.parallel_run(run_id, &step_ids, &fail_step_ids) {
         Some(run) => json!({ "run": run_view(&run) }),
         None => json!({ "error": "运行不存在" }),
     }
@@ -1803,14 +3284,27 @@ mod tests {
     #[test]
     fn a10_role_badge_localized_display_machine_roles_unchanged() {
         // 1) 展示层映射：交付物角色 → 本地化类名。
-        assert_eq!(step_role_badge("HTML"), "网页", "HTML 徽标应本地化为「网页」");
+        assert_eq!(
+            step_role_badge("HTML"),
+            "网页",
+            "HTML 徽标应本地化为「网页」"
+        );
         assert_eq!(
             step_role_badge("PPT"),
             "演示文稿",
             "PPT 徽标应本地化为「演示文稿」"
         );
         // 2) 其余角色必须**原样透传**（防映射写宽，把不该改的也改了）。
-        for role in ["检索", "表格", "文档", "交付", "编码实现", "测试", "Research", "HTMLx"] {
+        for role in [
+            "检索",
+            "表格",
+            "文档",
+            "交付",
+            "编码实现",
+            "测试",
+            "Research",
+            "HTMLx",
+        ] {
             assert_eq!(
                 step_role_badge(role),
                 role,
@@ -1893,7 +3387,7 @@ mod tests {
         assert_eq!(run.checklist.len(), run.steps.len());
         assert!(run.checklist.iter().all(|c| !c.checked));
 
-        let cancelled = s.cancel_run(&run.run_id).expect("应能取消");
+        let cancelled = s.cancel_run(&run.run_id, None).expect("应能取消");
         assert_eq!(cancelled.status.to_string(), "cancelled");
         assert!(cancelled.finished_at.is_some());
     }
@@ -1904,7 +3398,7 @@ mod tests {
         let mut s = PlanStore::default();
         let rev = s.create_revision("测试计划：重构并优化", None, None);
         let run = s.start_run(&rev.revision_id).unwrap();
-        let cancelled = s.cancel_run(&run.run_id).expect("应能取消");
+        let cancelled = s.cancel_run(&run.run_id, None).expect("应能取消");
         assert!(
             cancelled.checklist.iter().all(|c| !c.checked),
             "取消后（无 completed 步骤）不得有勾选项：{:?}",
@@ -1939,7 +3433,10 @@ mod tests {
         let ascii = s.create_revision(ascii_prompt, None, None);
         assert_eq!(ascii.title, ascii_prompt);
         assert!(
-            !ascii.title.chars().any(|c| (CJK_START..=CJK_END).contains(&c)),
+            !ascii
+                .title
+                .chars()
+                .any(|c| (CJK_START..=CJK_END).contains(&c)),
             "英文 prompt 派生的标题不应含中文：{}",
             ascii.title
         );
@@ -2059,6 +3556,10 @@ mod tests {
             strategy: None,
             rationale: None,
             fingerprint: None,
+            session_id: DEFAULT_SESSION_ID.to_string(),
+            legacy_session: false,
+            superseded: false,
+            superseded_by: None,
             current: true,
             created_at: 0,
         };
@@ -2118,7 +3619,10 @@ mod tests {
         );
         // 当前步不达标、后续步显著命中 → 已推进（跳步），下标指向命中项
         let hits = vec![hit("a", 0.0, 0), hit("b", 0.05, 1), hit("c", 0.6, 2)];
-        assert_eq!(decide_replan_mode(0.0, &hits), (ReplanMode::Advance, Some(2)));
+        assert_eq!(
+            decide_replan_mode(0.0, &hits),
+            (ReplanMode::Advance, Some(2))
+        );
         // 后续步全不达标 → 真偏离
         assert_eq!(
             decide_replan_mode(0.0, &[hit("a", 0.0, 0), hit("b", 0.05, 1)]),
@@ -2180,7 +3684,10 @@ mod tests {
         assert_eq!(dry.mode, ReplanMode::Advance);
         assert!(!dry.applied);
         assert_eq!(dry.best_match["stepId"], "s3");
-        assert_eq!(dry.proposed_skipped, vec!["s1".to_string(), "s2".to_string()]);
+        assert_eq!(
+            dry.proposed_skipped,
+            vec!["s1".to_string(), "s2".to_string()]
+        );
         assert_eq!(dry.skipped_steps, 0);
         let untouched = s.runs.iter().find(|r| r.run_id == run.run_id).unwrap();
         assert_eq!(untouched.current_step_id.as_deref(), Some("s1"));
@@ -2332,8 +3839,9 @@ mod tests {
             .unwrap()
             .contains("模拟网络错误"));
         assert_eq!(applied.steps[1]["status"], "completed");
-        // 全部终态 → 运行收口（completed + current_step_id=None，对齐 deliveryReady）
-        assert_eq!(applied.status.to_string(), "completed");
+        // 并行批里有失败、也有真实完成的兄弟 → 运行如实收口为 partial（不再假报 completed）。
+        assert_eq!(applied.status.to_string(), "partial");
+        assert_eq!(applied.terminal_reason.as_deref(), Some("partial"));
         assert!(applied.current_step_id.is_none());
         assert!(applied.finished_at.is_some());
         // Gap3：清单勾选必须与步骤状态严格一致——failed 步骤不得勾选，其余勾选。
@@ -2386,7 +3894,8 @@ mod tests {
         // 同需求再规划一次：新修订尚无成功运行，不应盖过 older。
         let newer = s.create_revision("给我做一个日历应用", None, None);
         assert_eq!(
-            s.find_latest_by_fingerprint(&fp).map(|r| r.revision_id.clone()),
+            s.find_latest_by_fingerprint(&fp)
+                .map(|r| r.revision_id.clone()),
             Some(older.revision_id.clone()),
             "只认有终态成功运行的近期修订"
         );
@@ -2396,7 +3905,8 @@ mod tests {
             r.status = RunStatus::Completed;
         }
         assert_eq!(
-            s.find_latest_by_fingerprint(&fp).map(|r| r.revision_id.clone()),
+            s.find_latest_by_fingerprint(&fp)
+                .map(|r| r.revision_id.clone()),
             Some(newer.revision_id.clone()),
             "同需求取最近一次成功修订"
         );
@@ -2501,10 +4011,8 @@ mod tests {
         assert_eq!(steps[1]["deps"][0], "step-1");
         assert_eq!(steps[2]["deps"][0], "step-2");
         // deps 引用的 stepId 全部真实存在（DAG 无悬空边）
-        let ids: std::collections::HashSet<&str> = steps
-            .iter()
-            .filter_map(|s| s["stepId"].as_str())
-            .collect();
+        let ids: std::collections::HashSet<&str> =
+            steps.iter().filter_map(|s| s["stepId"].as_str()).collect();
         for s in steps.iter() {
             for d in s["deps"].as_array().unwrap() {
                 assert!(ids.contains(d.as_str().unwrap()), "悬空依赖 {}", d);
@@ -2516,10 +4024,8 @@ mod tests {
     fn test_decompose_complex_steps_deps_reference_existing_steps() {
         let steps = decompose("实现登录模块、写单元测试并部署到服务器").steps;
         assert!(steps.len() >= 2);
-        let ids: std::collections::HashSet<&str> = steps
-            .iter()
-            .filter_map(|s| s["stepId"].as_str())
-            .collect();
+        let ids: std::collections::HashSet<&str> =
+            steps.iter().filter_map(|s| s["stepId"].as_str()).collect();
         for s in steps.iter() {
             for d in s["deps"].as_array().unwrap() {
                 assert!(ids.contains(d.as_str().unwrap()), "悬空依赖 {}", d);
@@ -2550,10 +4056,7 @@ mod tests {
         let add_id = after_add["revisionId"].as_str().unwrap().to_string();
         let add_steps = after_add["steps"].as_array().unwrap();
         assert_eq!(add_steps.len(), original_len + 1);
-        assert_eq!(
-            add_steps.last().unwrap()["title"],
-            "打包为独立可执行文件"
-        );
+        assert_eq!(add_steps.last().unwrap()["title"], "打包为独立可执行文件");
         // 派生修订谱系：同 plan + generation 递增 + current 唯一
         assert_eq!(after_add["planId"], parent.plan_id);
         assert_eq!(
@@ -2693,12 +4196,17 @@ mod tests {
             run_id: id.to_string(),
             plan_id: "plan-1".to_string(),
             revision_id: "rev-1".to_string(),
+            session_id: DEFAULT_SESSION_ID.to_string(),
+            legacy_session: false,
             status,
+            state_revision: 1,
             current_step_id: None,
             steps: vec![],
             checklist: vec![],
             parallel_batch: None,
             replan: None,
+            rollback: None,
+            replan_count: 0,
             created_at: finished_at.unwrap_or(0),
             started_at: None,
             finished_at,
@@ -2732,7 +4240,11 @@ mod tests {
             250 - RUN_HISTORY_KEEP,
             "终态超出窗口的部分才该被回收"
         );
-        assert_eq!(store.retained_runs(), RUN_HISTORY_KEEP + 3, "窗口 + 全部非终态");
+        assert_eq!(
+            store.retained_runs(),
+            RUN_HISTORY_KEEP + 3,
+            "窗口 + 全部非终态"
+        );
 
         let left = ids(&store);
         assert!(left.contains(&"run-249".to_string()), "最新一条必须留下");
@@ -2778,7 +4290,9 @@ mod tests {
         assert_eq!(store.retained_runs(), RUN_HISTORY_KEEP);
         assert_eq!(store.runs_pruned, 0, "没裁过就不能凭空记一笔");
 
-        store.runs.push(run_of("over", RunStatus::Completed, Some(999)));
+        store
+            .runs
+            .push(run_of("over", RunStatus::Completed, Some(999)));
         assert_eq!(store.prune_runs(), 1, "超一条就裁一条");
         assert_eq!(store.retained_runs(), RUN_HISTORY_KEEP);
     }
@@ -2812,7 +4326,10 @@ mod tests {
         assert_eq!(got, other, "同一份历史两种到达顺序必须裁出同一批");
         assert_eq!(got.len(), RUN_HISTORY_KEEP);
         assert!(got.contains(&format!("run-{:03}", n - 1)));
-        assert!(!got.contains(&"run-000".to_string()), "最旧的运行实例应被裁掉");
+        assert!(
+            !got.contains(&"run-000".to_string()),
+            "最旧的运行实例应被裁掉"
+        );
     }
 
     #[test]
@@ -2843,5 +4360,365 @@ mod tests {
         let back: PlanStore = serde_json::from_value(legacy).unwrap();
         assert_eq!(back.runs_pruned, 0, "旧文件缺字段应回落到 0");
         assert_eq!(back.next_generation, 3, "其余字段照旧读回");
+    }
+
+    // ── 2026-11-02 长程计划自愈：会话归属 / 失败隔离 / 续跑 / 自动重规划 ──
+
+    /// 旧 `plans.json` 没有 `session_id`：加载时必须归入 `legacy` 并**显式标注**，
+    /// 绝不能静默当成某个真实会话（R57：不知道 ≠ 不存在）。
+    #[test]
+    fn legacy_snapshot_without_session_is_migrated_and_marked() {
+        let legacy = json!({
+            "revisions": [{
+                "revision_id": "rev-old",
+                "plan_id": "plan-old",
+                "parent_revision_id": null,
+                "generation": 2,
+                "title": "旧计划",
+                "markdown": "1. 旧步骤",
+                "steps": [{ "stepId": "step-1", "title": "旧步骤", "deps": [] }],
+                "current": true,
+                "created_at": 1
+            }],
+            "runs": [{
+                "run_id": "run-old",
+                "plan_id": "plan-old",
+                "revision_id": "rev-old",
+                "status": "running",
+                "current_step_id": "step-1",
+                "steps": [{ "stepId": "step-1", "title": "旧步骤", "status": "in_progress" }],
+                "checklist": [],
+                "parallel_batch": null,
+                "replan": null,
+                "created_at": 1,
+                "started_at": 1,
+                "finished_at": null,
+                "terminal_reason": null
+            }],
+            "next_generation": 2,
+            "runs_pruned": 0
+        });
+        let mut store = PlanStore::default();
+        store.adopt_snapshot(legacy, true);
+        let rev = store.find_revision("rev-old").expect("旧修订应被读入");
+        assert_eq!(rev.session_id, LEGACY_SESSION_ID);
+        assert!(rev.legacy_session, "旧修订必须标注 legacy_session");
+        let run = store.runs.iter().find(|r| r.run_id == "run-old").unwrap();
+        assert_eq!(run.session_id, LEGACY_SESSION_ID);
+        assert!(run.legacy_session, "旧运行必须标注 legacy_session");
+        assert!(store.next_generation >= 2, "generation 水位必须继承");
+
+        // 进程重启时的 running → paused（不是 completed，也不是直接重跑）。
+        store.mark_interrupted_runs();
+        let run = store.runs.iter().find(|r| r.run_id == "run-old").unwrap();
+        assert_eq!(run.status, RunStatus::Paused);
+        assert_eq!(run.terminal_reason.as_deref(), Some("interrupted"));
+    }
+
+    /// 会话隔离：同一 store 里 A/B 两个会话的计划不能互相出现在对方的快照/列表/取消面。
+    #[test]
+    fn session_ownership_filters_snapshots_and_cleanup() {
+        let mut s = PlanStore::default();
+        let rev_a = s.create_revision_in("任务A：做网页", None, None, "sess-a");
+        let rev_b = s.create_revision_in("任务B：做网页", None, None, "sess-b");
+        let run_a = s.start_run_for(&rev_a.revision_id, "sess-a").unwrap();
+        let run_b = s.start_run_for(&rev_b.revision_id, "sess-b").unwrap();
+
+        let snap_a = s.snapshot_for("sess-a");
+        assert_eq!(snap_a.revisions.len(), 1);
+        assert_eq!(snap_a.runs.len(), 1);
+        assert!(snap_a.revisions.iter().all(|r| r.session_id == "sess-a"));
+        assert!(snap_a.runs.iter().all(|r| r.session_id == "sess-a"));
+        let snap_b = s.snapshot_for("sess-b");
+        assert!(snap_b
+            .revisions
+            .iter()
+            .all(|r| r.revision_id != rev_a.revision_id));
+        assert!(snap_b.runs.iter().all(|r| r.run_id != run_a.run_id));
+
+        // 清理接口：用错误会话取消 → 找不到，不得跨会话误取消。
+        assert!(s.cancel_run(&run_a.run_id, Some("sess-b")).is_none());
+        assert!(s.cancel_run(&run_b.run_id, Some("sess-b")).is_some());
+
+        // 复用候选按会话过滤：A 会话跑通的同需求计划不能推给 B 会话。
+        let prompt = "同一个需求";
+        let rev_a2 = s.create_revision_in(prompt, None, None, "sess-a");
+        let _rev_b2 = s.create_revision_in(prompt, None, None, "sess-b");
+        let run_a2 = s.start_run_for(&rev_a2.revision_id, "sess-a").unwrap();
+        if let Some(r) = s.runs.iter_mut().find(|r| r.run_id == run_a2.run_id) {
+            r.status = RunStatus::Completed;
+        }
+        let fp = normalize_fingerprint(prompt);
+        assert_eq!(
+            s.find_latest_by_fingerprint_in(&fp, Some("sess-b"))
+                .map(|r| r.revision_id.clone()),
+            None,
+            "B 会话没有成功运行，不得复用 A 会话的候选"
+        );
+        assert!(s
+            .find_latest_by_fingerprint_in(&fp, Some("sess-a"))
+            .is_some());
+    }
+
+    /// 三步成功 → 第四步失败 → 下游阻塞、旁支完成 → 修复后从第四步续跑。
+    ///
+    /// 这是本轮核心验收场景：失败隔离 + partial 终态 + 检查点续跑三件事一起钉住。
+    #[test]
+    fn failure_isolation_then_resume_from_failed_step() {
+        let (mut s, run) = store_with_steps(vec![
+            step("s1", "alpha one", vec![]),
+            step("s2", "bravo two", vec!["s1"]),
+            step("s3", "charlie three", vec!["s2"]),
+            step("s4", "delta four", vec!["s3"]),
+            step("s5", "echo five", vec!["s4"]),
+            step("s6", "foxtrot six", vec![]),
+        ]);
+
+        // 前三步成功（advance 使用 current_step_id 推进）。
+        for _ in 0..3 {
+            s.advance_run(&run.run_id, None, None, true).unwrap();
+        }
+        assert_eq!(
+            s.runs[0].current_step_id.as_deref(),
+            Some("s4"),
+            "三步成功后应停在第四步"
+        );
+        let fail = s.fail_step(&run.run_id, "s4", "模拟构建失败").unwrap();
+        assert_eq!(fail.run.steps[3]["status"], "failed");
+        assert_eq!(fail.downstream_blocked, vec!["s5".to_string()]);
+        assert_eq!(
+            s.runs[0].current_step_id.as_deref(),
+            Some("s6"),
+            "无关旁支 s6 必须继续可运行（失败只阻塞下游）"
+        );
+        s.advance_run(&run.run_id, None, None, true).unwrap();
+        let settled = &s.runs[0];
+        assert_eq!(
+            settled.status,
+            RunStatus::Partial,
+            "有完成步骤 + 失败/阻塞 → partial（不是 failed）"
+        );
+        assert_eq!(settled.steps[4]["status"], "blocked");
+        assert_eq!(settled.steps[5]["status"], "completed");
+
+        // 修复后从第四步续跑：检查点声明 s1-s3/s6 已完成 → 不重复执行。
+        let report = s
+            .resume_run_with(
+                &run.run_id,
+                &["s1".into(), "s2".into(), "s3".into(), "s6".into()],
+            )
+            .unwrap();
+        assert!(report.was_interrupted);
+        assert_eq!(report.reopened_step.as_deref(), Some("s4"));
+        assert_eq!(report.resumed_from_step.as_deref(), Some("s4"));
+        assert_eq!(report.skipped_steps, 4, "已完成步骤不应再执行");
+        let resumed = &s.runs[0];
+        assert_eq!(resumed.status, RunStatus::Running);
+        assert_eq!(resumed.steps[0]["status"], "completed");
+        assert_eq!(resumed.steps[1]["status"], "completed");
+        assert_eq!(resumed.steps[2]["status"], "completed");
+
+        // 第四步完成后自动解锁第五步，最终 completed。
+        s.advance_run(&run.run_id, None, None, true).unwrap();
+        assert_eq!(s.runs[0].current_step_id.as_deref(), Some("s5"));
+        assert_eq!(s.runs[0].steps[4]["status"], "pending");
+        s.advance_run(&run.run_id, None, None, true).unwrap();
+        assert_eq!(s.runs[0].status, RunStatus::Completed);
+    }
+
+    /// 无任何完成步骤 → failed（与 partial 区分）。
+    #[test]
+    fn run_with_no_completed_step_is_failed_not_partial() {
+        let (mut s, run) = store_with_steps(vec![
+            step("s1", "alpha", vec![]),
+            step("s2", "bravo", vec!["s1"]),
+        ]);
+        s.fail_step(&run.run_id, "s1", "第一步就失败").unwrap();
+        let settled = &s.runs[0];
+        assert_eq!(settled.status, RunStatus::Failed);
+        assert_eq!(settled.steps[1]["status"], "blocked");
+    }
+
+    /// 产物缺失触发自动重规划：记录原因码 + 旧计划 diff + 旧修订可回滚。
+    #[test]
+    fn artifact_missing_triggers_auto_replan_with_reason_and_diff() {
+        // Solo 任务的最小三阶段计划（标题与 `decompose` 完全一致，便于验证「完成步保留」）。
+        let (mut s, run) = store_with_steps(vec![
+            step("step-1", "理解需求与约束", vec![]),
+            step("step-2", "实施与产出", vec!["step-1"]),
+            step("step-3", "验证与收尾", vec!["step-2"]),
+        ]);
+        s.advance_run(&run.run_id, None, None, true).unwrap();
+        let old_revision = s.runs[0].revision_id.clone();
+        let old_steps = s.runs[0].steps.clone();
+
+        let report = s
+            .auto_replan(
+                &run.run_id,
+                "artifact_missing",
+                "第 2 步未产出 output.html",
+                "解释什么是闭包",
+                None,
+            )
+            .expect("应生成新修订");
+        assert_eq!(report.reason_code, "artifact_missing");
+        assert_eq!(report.previous_revision_id, old_revision);
+        assert_ne!(report.revision_id, old_revision, "运行必须切到新修订");
+        let run = &s.runs[0];
+        assert_eq!(run.revision_id, report.revision_id);
+        let replan = run.replan.as_ref().expect("必须记录 replan diff");
+        assert_eq!(replan["reasonCode"], "artifact_missing");
+        assert_eq!(replan["rollbackRevisionId"], old_revision);
+        assert_eq!(
+            replan["diff"]["oldSteps"].as_array().unwrap().len(),
+            old_steps.len()
+        );
+        assert!(replan["diff"]["newSteps"].as_array().is_some());
+        assert_eq!(run.replan_count, 1);
+        assert!(
+            s.find_revision(&old_revision).is_some(),
+            "旧修订必须保留供回滚（不可变、不删除）"
+        );
+        // 已完成步骤不能被重规划弄丢：step-1 在新计划里保留 completed（按 stepId/标题结算）。
+        assert!(
+            run.steps
+                .iter()
+                .any(|st| st["stepId"] == "step-1" && st["status"] == "completed"),
+            "已完成的 step-1 必须结算到新计划，避免重复执行：{:?}",
+            run.steps
+        );
+        assert!(report.carried_over_steps >= 1);
+        assert!(run.replan_count <= MAX_AUTO_REPLANS_PER_RUN);
+    }
+
+    #[test]
+    fn budget_near_limit_is_75_percent_and_never_without_cap() {
+        assert!(!budget_near_limit(0, 0), "没有上限就没有「接近上限」");
+        assert!(!budget_near_limit(2, 4));
+        assert!(budget_near_limit(3, 4), "75% 起算接近上限");
+        assert!(budget_near_limit(4, 4));
+        assert!(
+            budget_near_limit(usize::MAX, usize::MAX),
+            "饱和运算不 panic"
+        );
+    }
+
+    /// 回滚：当前修订标 superseded（不删除），目标修订恢复 current；
+    /// 运行切回目标步骤并保留标题相同的已完成步骤。
+    #[test]
+    fn rollback_marks_current_revision_superseded_without_deleting() {
+        let (mut s, run) = store_with_steps(vec![
+            step("step-1", "理解需求与约束", vec![]),
+            step("step-2", "实施与产出", vec!["step-1"]),
+            step("step-3", "验证与收尾", vec!["step-2"]),
+        ]);
+        s.advance_run(&run.run_id, None, None, true).unwrap();
+        let original_revision = s.runs[0].revision_id.clone();
+        let report = s
+            .auto_replan(
+                &run.run_id,
+                "artifact_missing",
+                "产物缺失",
+                "解释什么是闭包",
+                None,
+            )
+            .expect("自动重规划应成功");
+        let replanned_revision = report.revision_id.clone();
+        assert_ne!(replanned_revision, original_revision);
+
+        let rollback = s
+            .rollback_run(&run.run_id, None, "user_requested")
+            .expect("应能回滚到上一修订");
+        let run_id = s.runs[0].run_id.clone();
+        assert_eq!(rollback.from_revision_id, replanned_revision);
+        assert_eq!(rollback.to_revision_id, original_revision);
+        assert!(rollback.carried_over_steps >= 1, "已完成步骤应保留");
+        let run = &s.runs[0];
+        assert_eq!(run.revision_id, original_revision);
+        assert!(run.replan.is_none(), "回滚后清除被回滚的重规划记录");
+        let record = run.rollback.as_ref().expect("应记录回滚事实");
+        assert_eq!(record["fromRevisionId"], replanned_revision);
+        assert_eq!(record["toRevisionId"], original_revision);
+        assert_eq!(record["reason"], "user_requested");
+        assert_eq!(run.status, RunStatus::Running);
+        // 不物理删除：两条修订都还在，只是 current / superseded 翻转。
+        assert_eq!(s.revisions.len(), 2);
+        let old = s.find_revision(&original_revision).unwrap();
+        assert!(old.current && !old.superseded);
+        let new = s.find_revision(&replanned_revision).unwrap();
+        assert!(!new.current);
+        assert!(new.superseded);
+        assert_eq!(
+            new.superseded_by.as_deref(),
+            Some(original_revision.as_str())
+        );
+        // 再次回滚没有目标（replan 已清空）→ None，不伪造第二次回滚。
+        assert!(s.rollback_run(&run_id, None, "again").is_none());
+        assert!(plans_rollback(&json!({})).get("error").is_some());
+    }
+
+    /// 双读窗口证据：迁移标记存在时，即使 `plans/` 目录被删，旧 `plans.json`
+    /// 也不会被重新读入；删掉标记后才会回读（标记是唯一的开关）。
+    #[test]
+    fn migration_marker_prevents_re_reading_legacy_after_plans_dir_deleted() {
+        let dir = std::env::temp_dir().join(format!("mgt-plan-mig-{}", Uuid::new_v4()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let legacy = json!({
+            "revisions": [{
+                "revision_id": "rev-legacy",
+                "plan_id": "plan-legacy",
+                "parent_revision_id": null,
+                "generation": 1,
+                "title": "旧计划",
+                "markdown": "1. 旧步骤",
+                "steps": [{ "stepId": "step-1", "title": "旧步骤", "deps": [] }],
+                "current": true,
+                "created_at": 1
+            }],
+            "runs": [{
+                "run_id": "run-legacy",
+                "plan_id": "plan-legacy",
+                "revision_id": "rev-legacy",
+                "status": "paused",
+                "current_step_id": "step-1",
+                "steps": [{ "stepId": "step-1", "title": "旧步骤", "status": "in_progress" }],
+                "checklist": [],
+                "parallel_batch": null,
+                "replan": null,
+                "created_at": 1,
+                "started_at": 1,
+                "finished_at": null,
+                "terminal_reason": null
+            }],
+            "next_generation": 1,
+            "runs_pruned": 0
+        });
+        std::fs::write(dir.join("plans.json"), legacy.to_string()).unwrap();
+
+        // 第一次加载：迁移旧文件并写标记。
+        let first = PlanStore::load_from(&dir);
+        assert!(first.runs.iter().any(|r| r.run_id == "run-legacy"));
+        assert!(
+            PlanStore::legacy_marker_path(&dir).exists(),
+            "迁移后必须留下 data_dir 级别的标记"
+        );
+
+        // 模拟「plans/ 被删，plans.json 仍在」：标记存在 ⇒ 不再回读旧文件。
+        let _ = std::fs::remove_dir_all(dir.join("plans"));
+        let second = PlanStore::load_from(&dir);
+        assert!(
+            second.runs.iter().all(|r| r.run_id != "run-legacy"),
+            "迁移标记存在时旧 plans.json 不得被误读"
+        );
+
+        // 删掉标记（人工恢复场景）⇒ 才允许回读，证明标记是唯一开关。
+        let _ = std::fs::remove_file(PlanStore::legacy_marker_path(&dir));
+        let third = PlanStore::load_from(&dir);
+        assert!(
+            third.runs.iter().any(|r| r.run_id == "run-legacy"),
+            "标记被删除后旧文件才可再次读入"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

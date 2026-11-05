@@ -1,15 +1,14 @@
 <template>
-  <Teleport to="body">
-    <div v-if="open" class="modal-overlay" @click="close">
-      <form
-        ref="dialogRef"
-        class="modal project-create"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="project-workspace-create-title"
-        @click.stop
-        @submit.prevent="create"
-      >
+  <ModalShell :open="open" layout="grid" :transition="false" @overlay="close">
+    <form
+      ref="dialogRef"
+      class="modal project-create"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="project-workspace-create-title"
+      @click.stop
+      @submit.prevent="create"
+    >
         <header class="project-create__header">
           <h3 id="project-workspace-create-title">{{ t('workspaces.createProject') }}</h3>
           <button
@@ -64,16 +63,16 @@
           <button type="submit" class="btn btn--primary" :disabled="!canCreate">
             {{ busy ? t('workspaces.creatingProject') : t('workspaces.createProject') }}
           </button>
-        </footer>
-      </form>
-    </div>
-  </Teleport>
+      </footer>
+    </form>
+  </ModalShell>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
+import ModalShell from '@/components/ModalShell.vue'
 import { useDialogA11y } from '@/composables/useDialogA11y'
 
 const props = defineProps<{
@@ -135,15 +134,6 @@ useDialogA11y(dialogRef, computed(() => props.open), close, {
   overflow: hidden;
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
-}
-
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 1108; /* Layer: modal-dialog */
-  display: grid;
-  place-items: center;
-  background: var(--scrim);
 }
 
 .project-create {

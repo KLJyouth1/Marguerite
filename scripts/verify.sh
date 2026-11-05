@@ -16,6 +16,7 @@
 #   bash scripts/verify.sh --release       # --all + cargo tauri build + 资源卫生 + 侧车启动冒烟（发版门禁）
 #   bash scripts/verify.sh --core          # 仅 Rust core 栈
 #   bash scripts/verify.sh --webui         # 仅 webui 栈（typecheck + 单测）
+#   bash scripts/verify.sh --website       # 仅对外官网（外观证据 + 反例自测）
 #   bash scripts/verify.sh --gui           # 仅 gui（纯 Tauri 壳：无前端源码守卫 + 壳编译 + 壳 clippy）
 #   bash scripts/verify.sh --pyengine      # 仅 Python 侧车栈（tests/unit + tests/test_gateway + 契约族六个目录，无网络/无 LLM）
 #   bash scripts/verify.sh --e2e          # 仅 Web 端 Playwright e2e（自起隔离网关，跑确定性子集）
@@ -43,7 +44,7 @@ if [ $# -gt 0 ]; then
   saw_pure_layer=0
   for arg in "$@"; do
     case "$arg" in
-      --workbench|--pyengine|--webui) saw_pure_layer=1 ;;
+      --workbench|--pyengine|--webui|--website) saw_pure_layer=1 ;;
       --clean) ;;
       *) cargo_optional=0 ;;
     esac
@@ -84,6 +85,10 @@ run_check() {
   echo
   echo "${C_HEAD}=== [CHECK] $name ===${C_RST}"
   out="$("$@" 2>&1)"; rc=$?
+  if [ "$name" = "webui 单测 (npm run test:unit)" ]; then
+    export MARGUERITE_WEBUI_TEST_FILES="$(printf '%s\n' "$out" | grep -E '^[[:space:]]*Test Files[[:space:]]' | tail -n 1)"
+    export MARGUERITE_WEBUI_TEST_TESTS="$(printf '%s\n' "$out" | grep -E '^[[:space:]]*Tests[[:space:]]' | tail -n 1)"
+  fi
   end=$(date +%s); dur=$((end - start))
   # 打印尾部证据（失败时常含关键错误行）
   printf '%s\n' "$out" | tail -n "$EVIDENCE_LINES"
@@ -121,6 +126,9 @@ run_tests() {
   # 抽取 test result 汇总作为铁证
   local summary
   summary="$(printf '%s\n' "$out" | grep -E 'test result:' | sed 's/^/    /')"
+  if [ "$name" = "core 单元测试 (cargo test -p marguerite-core --lib)" ]; then
+    export MARGUERITE_CORE_TEST_RESULT="$summary"
+  fi
   [ -n "$summary" ] && echo "${C_HEAD}证据:${C_RST}$summary"
   if [ "$rc" -eq 0 ]; then
     echo "${C_PASS}[PASS]${C_RST} $name  (${dur}s)"
@@ -370,15 +378,24 @@ require_python() {
   return 1
 }
 
+# run_py_doc_check <标签> <脚本路径>
+#
+# 语义（2026-11 修正）：旧实现把两种完全不同的情况合并成一句「不可用，跳过」，
+#   ① 解释器不合格        → require_python 内部已登记 [SKIP] 或 [FAIL]（环境问题）
+#   ② **脚本文件不在了**  → 旧实现记成 SKIPPED，于是删掉/改名一道门禁脚本，
+#      --all 只是多一条「跳过」，汇总依旧全绿。
+# ② 是本仓铁律「[SKIP] 永远不算通过」在收口层自己留的一扇门：能靠删除代码变成绿。
+# 调度表里出现的都是本仓自有脚本，不存在「这台机器刚好没装」的合理情形 ——
+# 真要可选脚本，调用方应自己判存在性再 skip_check（见 check_batch_parse）。
 run_py_doc_check() {
   local label="$1" script="$2"
   require_python "$label" || return 0
-  if [ -f "$script" ]; then
-    run_check "$label" "$PY" "$script"
-  else
-    echo "${C_HEAD}[SKIP]${C_RST} $script 不可用，跳过"
-    SKIPPED+=("$label — python 或脚本不可用")
+  if [ ! -f "$script" ]; then
+    fail_check "$label" "调度表登记的门禁脚本不存在：$script
+  → 删/改名门禁脚本必须同步改 verify.sh，否则等于静默取消一道闸"
+    return 0   # 结论已登记（FAILED），不要重复计数
   fi
+  run_check "$label" "$PY" "$script"
 }
 
 check_doc_drift() {
@@ -398,6 +415,14 @@ check_rpc_surface() {
     scripts/audit_rpc_surface2.py
 }
 
+# 接线审计（P1-15/P1-16，2026-11-02 接入）。A 轴幽灵声明是硬闸；B/C/G 轴用棘轮，
+# 阈值锁在本次处置后的真实值 —— 新增「有实现、UI 零引用」「仅测试引用」「事件无人订阅」
+# 会具名报红。脚本每次先跑内部判据自检（故意构造一条新孤儿声明必须被 B 轴拦下），
+# 自检失败同样判红，防止闸门自己变成假绿。
+check_wiring() {
+  run_py_doc_check "接线审计 (audit-wiring.py)" scripts/audit-wiring.py
+}
+
 check_version_sync() {
   run_py_doc_check "四端版本号一致 (check-version-sync.py)" \
     scripts/check-version-sync.py
@@ -413,12 +438,39 @@ check_doc_links() {
 }
 
 # 两份 README 必须在硬事实上一致（基线 / ignored / skipped / files / locale 键数 /
-# 版本号 / 受门禁脚本表 / 标题结构），**并且**它们印出的闸门总数必须等于
-# `--all` 真正调度的检查数。后半条不是装饰：R27 就是靠它发现
-# 「README 写 18/18，而 --all 实际只跑 17 项」（密钥扫描漏接进 --all）。
+# 版本号 / 受门禁脚本表 / 标题结构）；N/N 全绿断言必须有同日 exit-0 实测记录。
 check_readme_claims() {
-  run_py_doc_check "README 事实与闸门总数 (check-readme-claims.py)" \
+  run_py_doc_check "README 事实与实测记录 (check-readme-claims.py)" \
     scripts/check-readme-claims.py
+}
+
+# 文档中的 core/webui 测试数与当次测试汇总对账；门禁项数同时核对 verify.sh 实际调度。
+# 放在 check_webui_test 之后调用，复用结果而非重复跑两个套件。
+check_test_baselines() {
+  run_py_doc_check "测试基线与文档对账 (check-test-baselines.py)" \
+    scripts/check-test-baselines.py --from-environment
+}
+
+# 能力注册表「说的」与「做的」对账（2026-11-01 接入）。两条轴，都是静态才能发现的：
+#   ① 描述里点名的函数在本树有定义、却在整个 core/src 里零生产调用点 → 装饰性声明
+#      （缺陷 #75 hybrid_retrieve、#76 copilot_config 都属于这一族）；
+#   ② DSH 融合台账自称的条数与它所描述的那批 `cap!("dsh.*")` 行对不上 → 台账过期
+#      （实测抓到过：dsh.market.upgrade 登记时两个数字都没动，文件自称 35 条、里面 36 条）。
+# 注册表的总数同时喂给两份 README 的自检行，所以这条必须和 check_readme_claims 同层。
+# 脚本每次运行先跑自己的 fixture（掩码层 7 + 台账 6），因此这里只调度一次。
+check_capability_claims() {
+  run_py_doc_check "能力声明·机制宣称·台账对账 (check-capability-claims.py)" \
+    scripts/check-capability-claims.py
+}
+
+# 设置页开关的「写了没人读」闸门（2026-11-02 接入）。
+# 判据：`core/src/gateway/config.rs` 接受的每个布尔键都必须在
+# `scripts/setting-readpoints.json` 登记，并指向一个真实的引擎读取点（wired）、
+# 界面自读（ui_only）、离线镜像（mirror）或已标注未生效/已删除。
+# 新增开关若没有读取点，这条会直接红——正是审计里「假开关」那一族。
+check_setting_readpoints() {
+  run_py_doc_check "设置页开关读取点 (check-setting-readpoints.py)" \
+    scripts/check-setting-readpoints.py
 }
 
 # cmd.exe 按**字节窗口**啃批处理文件：UTF-8 无 BOM + 中文时窗口会落在多字节字符
@@ -434,8 +486,10 @@ check_batch_parse() {
   fi
   require_python "批处理解析健康度 (check-batch-parse.py)" || return 0
   if [ ! -f scripts/check-batch-parse.py ]; then
-    echo "${C_HEAD}[SKIP]${C_RST} check-batch-parse.py 不可用，跳过"
-    SKIPPED+=("批处理解析健康度 (check-batch-parse.py) — 脚本不可用")
+    # 与 run_py_doc_check 同一判据：脚本不在 ≠ 环境缺工具。
+    # 这里是「本仓丢了这道闸」，必须响亮失败，不能退化成一条跳过。
+    fail_check "批处理解析健康度 (check-batch-parse.py)" \
+      "scripts/check-batch-parse.py 不存在 —— 门禁脚本被删/改名，必须同步改 verify.sh"
     return 0
   fi
   local listing
@@ -455,17 +509,72 @@ check_batch_parse() {
     "$PY" scripts/check-batch-parse.py "${files[@]}"
 }
 
-check_tokens_sync() {
-  if command -v node >/dev/null 2>&1 && [ -f scripts/check-tokens-sync.mjs ]; then
-    # 标签于 2026-10-22 从「三端」改为「端点」：GUI（gui/src）已归档，
-    # 现在的消费端是 WebUI 10 个主题 + TUI。同时该脚本内含两条归档守卫
-    # （gui/src 不得重现）与各主题 57 个语义色的登记校验。
-    run_check "设计令牌端点同步 (design/tokens.json)" \
-      node scripts/check-tokens-sync.mjs
-  else
-    echo "${C_HEAD}[SKIP]${C_RST} node 或 check-tokens-sync.mjs 不可用，跳过"
-    SKIPPED+=("设计令牌端点同步 (design/tokens.json) — node 或脚本不可用")
+# ---------------------------------------------------------------------------
+# 静态治理四守卫（2026-11-03 接入，仅 --all）
+# ---------------------------------------------------------------------------
+# 四条都源自 master-charter 里「找不到执行点被拒收」的原则：断言强度 /
+# 页面预算 / 假数据 / 许可证。全部纯静态、无网络、无 npm 安装。每条自带
+# --self-check（用故意违规的临时样例证明会 FAIL）；自检在交付/改动脚本时
+# 单独跑，不塞进每次 --all，避免把静态检查拖成重复耗时。
+check_assertion_strength() {
+  # 两种缺失不再是同一种结论：脚本不在 = 仓库丢了闸（FAIL）；node 不在 = 本机缺工具（SKIP）。
+  # 旧实现把二者写成 `node 或 xxx.mjs 不可用`，于是删掉脚本也只是一条跳过。
+  if [ ! -f scripts/check-assertion-strength.mjs ]; then
+    fail_check "断言强度守卫 (check-assertion-strength.mjs)" \
+      "scripts/check-assertion-strength.mjs 不存在 —— 门禁脚本被删/改名，必须同步改 verify.sh"
+    return 0
   fi
+  if ! command -v node >/dev/null 2>&1; then
+    skip_check "断言强度守卫 (check-assertion-strength.mjs)" "本机无 node（静态守卫依赖 node 运行）"
+    return 0
+  fi
+  run_check "断言强度守卫 (check-assertion-strength.mjs)" \
+    node scripts/check-assertion-strength.mjs
+}
+
+check_page_budget() {
+  run_py_doc_check "页面/路由预算守卫 (check-page-budget.py)" scripts/check-page-budget.py
+}
+
+# 对外官网与产品 webui 是两条独立面：这里只检查 website/ 及其已落盘证据，
+# 不构建产品页面，也不把 artifacts/ 的本机路径带进 CI（截图副本用固定 SHA256 对账）。
+check_website_authority() {
+  require_python "官网外观与移动开屏门禁 (check-website-authority.py)" || return 0
+  if [ ! -f scripts/check-website-authority.py ]; then
+    fail_check "官网外观与移动开屏门禁 (check-website-authority.py)" \
+      "scripts/check-website-authority.py 不存在 —— 门禁脚本被删/改名，必须同步改 verify.sh"
+    return 0
+  fi
+  run_check "官网外观与移动开屏证据 (check-website-authority.py --require-evidence)" \
+    "$PY" scripts/check-website-authority.py --require-evidence
+  run_check "官网门禁反例自测 (check-website-authority.py --self-test)" \
+    "$PY" scripts/check-website-authority.py --self-test
+}
+
+check_placeholder_data() {
+  run_py_doc_check "假数据守卫 (check-placeholder-data.py)" scripts/check-placeholder-data.py
+}
+
+check_license_headers() {
+  run_py_doc_check "许可证门禁 (check-license-headers.py)" scripts/check-license-headers.py
+}
+
+check_tokens_sync() {
+  # 与 check_assertion_strength 同一判据：脚本不在 = 仓库丢了闸（FAIL）；node 不在 = 本机缺工具（SKIP）。
+  if [ ! -f scripts/check-tokens-sync.mjs ]; then
+    fail_check "设计令牌端点同步 (design/tokens.json)" \
+      "scripts/check-tokens-sync.mjs 不存在 —— 门禁脚本被删/改名，必须同步改 verify.sh"
+    return 0
+  fi
+  if ! command -v node >/dev/null 2>&1; then
+    skip_check "设计令牌端点同步 (design/tokens.json)" "本机无 node（该守卫依赖 node 运行）"
+    return 0
+  fi
+  # 标签于 2026-10-22 从「三端」改为「端点」：GUI（gui/src）已归档，
+  # 现在的消费端是 WebUI 10 个主题 + TUI。同时该脚本内含两条归档守卫
+  # （gui/src 不得重现）与各主题 57 个语义色的登记校验。
+  run_check "设计令牌端点同步 (design/tokens.json)" \
+    node scripts/check-tokens-sync.mjs
 }
 
 # `npm ci` 要求 package.json 与 package-lock.json 完全自洽，否则直接报错：
@@ -578,10 +687,11 @@ WEBUI_E2E_GREEN=(
   e2e/pet.spec.ts
   e2e/preview-origin-csp.spec.ts
   e2e/settings-modal.spec.ts
+  e2e/silent-failures.spec.ts
   e2e/theme.spec.ts
   e2e/user-message-newlines.spec.ts
 )
-# 上面的 16 个文件在隔离网关下的实测通过数（2026-09-25，--retries=0；R47 岛屿档位 2 例、
+# 上面的 17 个文件在隔离网关下的实测通过数（2026-09-25，--retries=0；R47 岛屿档位 2 例、
 # R48 桌宠悬停 1 例、R49 theme 14 例、R51 settings-modal 22 例、
 # R52 meta-ribbon 8 例 + floating-composer 3 例、R53 preview-origin-csp 1 例、
 # R55 brand-keys.guard 2 例 —— 后者是纯文件系统 lint，不需要网关/浏览器；
@@ -589,9 +699,11 @@ WEBUI_E2E_GREEN=(
 # 补 happy-dom 无法覆盖的 DOMPurify 属性级断言；
 # 2026-10-28 增 approval-card 1 例：用 routeWebSocket 把订阅响应压后 2s，钉住
 # 「已裁决的结果行不能被晚到的空闲快照抹掉」——正是下面那句「实时快照重置 turn」的真根因）
+# 2026-11-02 增 silent-failures 2 例：用 WS 拦截模拟后端 500 与 sessions.delete 业务失败，
+# 断言用户点按钮后必有 danger toast 且文案带可读原因（静默失败回归）。
 # ⚠️ preview-origin-csp 依赖 `openssl` 在 PATH 上（自签 127.0.0.1 证书）；Git Bash 的
 # mingw64 自带，缺失时该例会在证书那步失败——是环境缺失，不是产品回归。
-WEBUI_E2E_BASELINE=96
+WEBUI_E2E_BASELINE=98
 WEBUI_E2E_BACKLOG=18
 WEBUI_E2E_PORT="${WEBUI_E2E_PORT:-18877}"
 # 并发度：4 worker 在 12 核机上仍会偶发「菜单点击时组件重渲染 → URL 未变」。
@@ -628,7 +740,7 @@ check_webui_e2e() {
   # core 构建因 os error 5（常驻 daemon 持有 exe）失败，e2e 于是拿**上一次构建的旧 exe**
   # 跑出 11 个假红（旧二进制没有 pet.triggerAction 的 ok:true，也还没有 3D 渲染路径）。
   # e2e 断言的是**当前源码**的行为，绝不能静默跑旧二进制。
-  local bin="target/debug/marguerite-core"
+  local bin="${CARGO_TARGET_DIR:-target}/debug/marguerite-core"
   local build_log
   build_log="$(mktemp)"
   echo "${C_HEAD}-- 预置网关二进制: cargo build -p marguerite-core --bin marguerite-core${C_RST}"
@@ -1018,12 +1130,13 @@ check_expert_parity() {
 # ---------------------------------------------------------------------------
 # 参数解析
 # ---------------------------------------------------------------------------
-MODE_ALL=0; MODE_CORE=0; MODE_WEBUI=0; MODE_GUI=0; MODE_PYENGINE=0; MODE_WORKBENCH=0; MODE_FAST=0; MODE_RELEASE=0; DO_CLEAN=0; MODE_E2E=0
+MODE_ALL=0; MODE_CORE=0; MODE_WEBUI=0; MODE_WEBSITE=0; MODE_GUI=0; MODE_PYENGINE=0; MODE_WORKBENCH=0; MODE_FAST=0; MODE_RELEASE=0; DO_CLEAN=0; MODE_E2E=0
 for arg in "$@"; do
   case "$arg" in
     --all)       MODE_ALL=1;;
     --core)      MODE_CORE=1;;
     --webui)     MODE_WEBUI=1;;
+    --website)   MODE_WEBSITE=1;;
     --gui)       MODE_GUI=1;;
     --pyengine)  MODE_PYENGINE=1;;
     --workbench) MODE_WORKBENCH=1;;
@@ -1037,14 +1150,14 @@ for arg in "$@"; do
   esac
 done
 # 未指定任何模式 → 默认 --all
-if [ "$MODE_ALL" -eq 0 ] && [ "$MODE_CORE" -eq 0 ] && [ "$MODE_WEBUI" -eq 0 ] && [ "$MODE_GUI" -eq 0 ] && [ "$MODE_PYENGINE" -eq 0 ] && [ "$MODE_WORKBENCH" -eq 0 ] && [ "$MODE_FAST" -eq 0 ] && [ "$MODE_E2E" -eq 0 ]; then
+if [ "$MODE_ALL" -eq 0 ] && [ "$MODE_CORE" -eq 0 ] && [ "$MODE_WEBUI" -eq 0 ] && [ "$MODE_WEBSITE" -eq 0 ] && [ "$MODE_GUI" -eq 0 ] && [ "$MODE_PYENGINE" -eq 0 ] && [ "$MODE_WORKBENCH" -eq 0 ] && [ "$MODE_FAST" -eq 0 ] && [ "$MODE_E2E" -eq 0 ]; then
   MODE_ALL=1
 fi
 
 echo "${C_HEAD}############################################################${C_RST}"
 echo "${C_HEAD}# Marguerite 完成前验证闸门  ($(date '+%Y-%m-%d %H:%M:%S'))${C_RST}"
 echo "${C_HEAD}# 根: $ROOT${C_RST}"
-echo "${C_HEAD}# 模式:$([ $MODE_FAST -eq 1 ] && echo ' fast')$([ $MODE_CORE -eq 1 ] && echo ' core')$([ $MODE_WEBUI -eq 1 ] && echo ' webui')$([ $MODE_GUI -eq 1 ] && echo ' gui')$([ $MODE_PYENGINE -eq 1 ] && echo ' pyengine')$([ $MODE_WORKBENCH -eq 1 ] && echo ' workbench')$([ $MODE_E2E -eq 1 ] && echo ' e2e')$([ $MODE_ALL -eq 1 ] && echo ' all')$([ $MODE_RELEASE -eq 1 ] && echo ' release')$([ $DO_CLEAN -eq 1 ] && echo ' +clean')${C_RST}"
+echo "${C_HEAD}# 模式:$([ $MODE_FAST -eq 1 ] && echo ' fast')$([ $MODE_CORE -eq 1 ] && echo ' core')$([ $MODE_WEBUI -eq 1 ] && echo ' webui')$([ $MODE_WEBSITE -eq 1 ] && echo ' website')$([ $MODE_GUI -eq 1 ] && echo ' gui')$([ $MODE_PYENGINE -eq 1 ] && echo ' pyengine')$([ $MODE_WORKBENCH -eq 1 ] && echo ' workbench')$([ $MODE_E2E -eq 1 ] && echo ' e2e')$([ $MODE_ALL -eq 1 ] && echo ' all')$([ $MODE_RELEASE -eq 1 ] && echo ' release')$([ $DO_CLEAN -eq 1 ] && echo ' +clean')${C_RST}"
 echo "${C_HEAD}############################################################${C_RST}"
 
 # ---------------------------------------------------------------------------
@@ -1114,7 +1227,76 @@ check_secrets() {
   fi
 }
 
+# 提交树自洽必须先于一切构建/测试：本地未跟踪实现不能被当成 fresh checkout 的证据。
+# 审计失败立即由调用方退出，避免对注定缺文件的提交树继续跑 Cargo/npm。
+check_commit_consistency() {
+  require_python "提交一致性审计 (check-commit-consistency.py)" || return 1
+  if [ ! -f scripts/check-commit-consistency.py ]; then
+    fail_check "提交一致性审计 (check-commit-consistency.py)" \
+      "scripts/check-commit-consistency.py 不存在 —— 门禁脚本被删/改名，必须同步改 verify.sh"
+    return 1
+  fi
+  run_check "提交一致性审计 (check-commit-consistency.py)" \
+    "$PY" scripts/check-commit-consistency.py
+}
+
+# 双通道构建与私有消费点：源码指纹 + 临时副本反例，不能只有脚本而没有执行入口。
+check_license_channel() {
+  require_python "许可通道指纹与反例 (check-license-channel.py)" || return 1
+  if [ ! -f scripts/check-license-channel.py ]; then
+    fail_check "许可通道指纹与反例 (check-license-channel.py)" \
+      "scripts/check-license-channel.py 不存在 —— 门禁脚本被删/改名，必须同步改 verify.sh"
+    return 1
+  fi
+  run_check "许可通道指纹与反例 (check-license-channel.py)" \
+    "$PY" scripts/check-license-channel.py --self-test
+}
+
+# 有脚本不等于有闸门：只有 verify.sh 非注释行里的真实文件名引用才算 reachable。
+check_gate_coverage() {
+  require_python "门禁覆盖审计 (check-gate-coverage.py)" || return 1
+  if [ ! -f scripts/check-gate-coverage.py ]; then
+    fail_check "门禁覆盖审计 (check-gate-coverage.py)" \
+      "scripts/check-gate-coverage.py 不存在 —— 门禁脚本被删/改名，必须同步改 verify.sh"
+    return 1
+  fi
+  run_check "门禁覆盖审计 (check-gate-coverage.py)" \
+    "$PY" scripts/check-gate-coverage.py
+}
+
+# 生产字面量必须是常量/配置或登记旧账；新增裸写即时失败。
+check_hardcoded_values() {
+  require_python "硬编码门禁 (check-hardcoded-values.py)" || return 1
+  if [ ! -f scripts/check-hardcoded-values.py ]; then
+    fail_check "硬编码门禁 (check-hardcoded-values.py)" \
+      "scripts/check-hardcoded-values.py 不存在 —— 门禁脚本被删/改名，必须同步改 verify.sh"
+    return 1
+  fi
+  run_check "硬编码门禁 (check-hardcoded-values.py)" \
+    "$PY" scripts/check-hardcoded-values.py
+}
+
 if [ "$MODE_FAST" -eq 1 ]; then
+  check_commit_consistency
+  if [ "$?" -ne 0 ]; then
+    echo "${C_FAIL}闸门结果: 提交一致性审计未通过，停止后续构建与测试。${C_RST}"
+    exit 1
+  fi
+  check_license_channel
+  if [ "$?" -ne 0 ]; then
+    echo "${C_FAIL}闸门结果: 许可通道指纹审计未通过，停止后续构建与测试。${C_RST}"
+    exit 1
+  fi
+  check_gate_coverage
+  if [ "$?" -ne 0 ]; then
+    echo "${C_FAIL}闸门结果: 门禁覆盖审计未通过，停止后续构建与测试。${C_RST}"
+    exit 1
+  fi
+  check_hardcoded_values
+  if [ "$?" -ne 0 ]; then
+    echo "${C_FAIL}闸门结果: 硬编码门禁未通过，停止后续构建与测试。${C_RST}"
+    exit 1
+  fi
   check_core_tests
   check_clippy_ws
   check_webui_typecheck
@@ -1122,15 +1304,33 @@ if [ "$MODE_FAST" -eq 1 ]; then
 fi
 
 if [ "$MODE_CORE" -eq 1 ]; then
+  check_commit_consistency
+  if [ "$?" -ne 0 ]; then
+    echo "${C_FAIL}闸门结果: 提交一致性审计未通过，停止后续构建与测试。${C_RST}"
+    exit 1
+  fi
+  check_gate_coverage
+  if [ "$?" -ne 0 ]; then
+    echo "${C_FAIL}闸门结果: 门禁覆盖审计未通过，停止后续构建与测试。${C_RST}"
+    exit 1
+  fi
+  check_hardcoded_values
+  if [ "$?" -ne 0 ]; then
+    echo "${C_FAIL}闸门结果: 硬编码门禁未通过，停止后续构建与测试。${C_RST}"
+    exit 1
+  fi
   check_core_tests
   check_core_integration_tests
   check_core_build
   check_clippy_core
   check_doc_drift
   check_rpc_surface
+  check_wiring
   check_version_sync
   check_secrets
   check_doc_links
+  check_capability_claims
+  check_setting_readpoints
   check_readme_claims
 fi
 
@@ -1142,6 +1342,10 @@ if [ "$MODE_WEBUI" -eq 1 ]; then
   check_tokens_sync
   check_webui_lockfile_sync
   check_dependency_audit
+fi
+
+if [ "$MODE_WEBSITE" -eq 1 ]; then
+  check_website_authority
 fi
 
 if [ "$MODE_GUI" -eq 1 ]; then
@@ -1169,19 +1373,47 @@ if [ "$MODE_WORKBENCH" -eq 1 ]; then
 fi
 
 if [ "$MODE_ALL" -eq 1 ]; then
+  check_commit_consistency
+  if [ "$?" -ne 0 ]; then
+    echo "${C_FAIL}闸门结果: 提交一致性审计未通过，停止后续构建与测试。${C_RST}"
+    exit 1
+  fi
+  check_license_channel
+  if [ "$?" -ne 0 ]; then
+    echo "${C_FAIL}闸门结果: 许可通道指纹审计未通过，停止后续构建与测试。${C_RST}"
+    exit 1
+  fi
+  check_gate_coverage
+  if [ "$?" -ne 0 ]; then
+    echo "${C_FAIL}闸门结果: 门禁覆盖审计未通过，停止后续构建与测试。${C_RST}"
+    exit 1
+  fi
+  check_hardcoded_values
+  if [ "$?" -ne 0 ]; then
+    echo "${C_FAIL}闸门结果: 硬编码门禁未通过，停止后续构建与测试。${C_RST}"
+    exit 1
+  fi
   check_core_tests
   check_core_integration_tests
   check_core_build
   check_clippy_ws
   check_doc_drift
   check_rpc_surface
+  check_wiring
   check_version_sync
-  # ⚠️ 这三项必须留在 --all 里：R27 曾把 check_secrets 只接进 --fast/--core，
+  # ⚠️ 这四项必须留在 --all 里：R27 曾把 check_secrets 只接进 --fast/--core，
   # 于是 --all 少跑一项而文档仍写 18/18。check_readme_claims 现在会核对这个总数。
   check_secrets
   check_doc_links
+  check_capability_claims
   check_readme_claims
   check_batch_parse
+  # 2026-11-03 静态治理四守卫（只在 --all；各自 --self-check 单跑取证）。
+  # 挂在这里而不是 --fast：它们扫全仓，不适合每次提交快闸。
+  check_assertion_strength
+  check_page_budget
+  check_placeholder_data
+  check_license_headers
   check_tokens_sync
   check_pyengine_tests
   check_pyengine_gateway_tests
@@ -1192,6 +1424,7 @@ if [ "$MODE_ALL" -eq 1 ]; then
   check_workbench_version
   check_webui_typecheck
   check_webui_test
+  check_test_baselines
   check_webui_e2e
   check_webui_lockfile_sync
   check_dependency_audit

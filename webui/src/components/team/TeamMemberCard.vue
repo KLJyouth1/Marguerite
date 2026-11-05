@@ -172,7 +172,7 @@ function formatCount(value: number | null): string {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  font-size: 13px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   background: color-mix(in srgb, var(--kind-ink, var(--text-dim)) 20%, var(--card));
   color: var(--kind-ink, var(--text-dim));
@@ -184,7 +184,7 @@ function formatCount(value: number | null): string {
 }
 
 .team-card__name {
-  font-size: 13px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -192,7 +192,7 @@ function formatCount(value: number | null): string {
 }
 
 .team-card__role {
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -203,7 +203,7 @@ function formatCount(value: number | null): string {
   flex: 0 0 auto;
   padding: 2px 8px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   background: color-mix(in srgb, var(--status-ink, var(--text-dim)) 14%, var(--card));
   color: var(--status-ink, var(--text-dim));
@@ -223,7 +223,7 @@ function formatCount(value: number | null): string {
   border-radius: 999px;
   border: 1px solid var(--hairline);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   letter-spacing: 0.02em;
   color: var(--text-dim);
   overflow: hidden;
@@ -240,7 +240,7 @@ function formatCount(value: number | null): string {
 
 .team-card__step {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -257,7 +257,7 @@ function formatCount(value: number | null): string {
   gap: 6px 12px;
   padding-top: 8px;
   border-top: 1px solid var(--hairline);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
 

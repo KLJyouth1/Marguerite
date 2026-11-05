@@ -154,7 +154,7 @@ pub(crate) fn llm_profile_upsert(params: &Value) -> Result<Value, RpcError> {
             None => existing_caps.unwrap_or_default(),
         },
     };
-reg.upsert(profile);
+    reg.upsert(profile);
     selector
         .save()
         .map_err(|e| RpcError::new("PROFILE_SAVE_FAILED", e.to_string()))?;
@@ -218,7 +218,10 @@ pub(crate) fn llm_profile_activate(
         .unwrap_or_default()
         .to_lowercase();
     if profile_id_param.is_empty() && provider_id.is_empty() {
-        return Err(RpcError::new("INVALID_REQUEST", "缺少 profileId 或 providerId"));
+        return Err(RpcError::new(
+            "INVALID_REQUEST",
+            "缺少 profileId 或 providerId",
+        ));
     }
     let model_override = params
         .get("model")
@@ -231,8 +234,8 @@ pub(crate) fn llm_profile_activate(
     let mut selector = crate::model::selector::ModelSelector::load()
         .map_err(|e| RpcError::new("PROFILE_LOAD_FAILED", e.to_string()))?;
     let target = if profile_id_param.is_empty() {
-        resolve_activation_profile(selector.registry(), &provider_id, &model_override)
-            .ok_or_else(|| {
+        resolve_activation_profile(selector.registry(), &provider_id, &model_override).ok_or_else(
+            || {
                 RpcError::new(
                     "onboarding.llmProfile.unknown_provider",
                     format!(
@@ -245,7 +248,8 @@ pub(crate) fn llm_profile_activate(
                         }
                     ),
                 )
-            })?
+            },
+        )?
     } else {
         if !selector.registry().profiles.contains_key(&profile_id_param) {
             return Err(RpcError::new(
@@ -274,7 +278,7 @@ pub(crate) fn llm_profile_activate(
     // `activated:true`、`config.yaml` 也确实写对了，但引擎下一轮照旧拿旧的
     // provider + model 发请求，直到重启。这正是本项目反复出现的静默失效
     // （`onboarding_router_configure` 早已按同款处理，这里此前漏了）。
-crate::gateway::chat::publish_effective_config(mirrored);
+    crate::gateway::chat::publish_effective_config(mirrored);
 
     // P3 打通：激活主模型广播 models.changed，路由候选 / 聊天主模型指示即时感知。
     crate::events::product::emit(
@@ -380,10 +384,7 @@ fn mirror_active_into_config(
 /// （与 [`llm_profile_activate`] 同源，只是选择键从 providerId 换成精确 id）。
 /// 三步缺一不可：只写 models.json 不镜像 → config.yaml 与档案矛盾；
 /// 只镜像不 `publish_effective_config` → 盘上对了、运行引擎下一轮仍跑旧模型。
-pub(crate) fn activate_profile_by_id(
-    ctx: &GatewayContext,
-    profile_id: &str,
-) -> Result<(), String> {
+pub(crate) fn activate_profile_by_id(ctx: &GatewayContext, profile_id: &str) -> Result<(), String> {
     let mut selector = crate::model::selector::ModelSelector::load()
         .map_err(|e| format!("模型档案加载失败: {e}"))?;
     let profile = selector
@@ -394,8 +395,8 @@ pub(crate) fn activate_profile_by_id(
     selector
         .use_active(profile_id)
         .map_err(|e| format!("激活失败: {e}"))?;
-    let mirrored = mirror_active_into_config(ctx, &profile)
-        .map_err(|e| format!("配置镜像失败: {e}"))?;
+    let mirrored =
+        mirror_active_into_config(ctx, &profile).map_err(|e| format!("配置镜像失败: {e}"))?;
     crate::gateway::chat::publish_effective_config(mirrored);
     Ok(())
 }
@@ -432,8 +433,7 @@ pub(crate) fn reconcile_routing_candidates(ctx: &GatewayContext) -> Result<Confi
     merged.sort();
     if merged != cfg.model_routing.candidate_models {
         cfg.model_routing.candidate_models = merged;
-        cfg.save()
-            .map_err(|e| format!("候选列表落盘失败: {e}"))?;
+        cfg.save().map_err(|e| format!("候选列表落盘失败: {e}"))?;
     }
     // 发布进程级生效快照：候选列表即时对 UI/引擎可见，无需重启。
     crate::gateway::chat::publish_effective_config(cfg.clone());
@@ -722,7 +722,7 @@ pub(crate) fn configure_primary_provider(
     let mirrored = mirror_active_into_config(ctx, &profile)
         .map_err(|e| RpcError::new("CONFIG_SAVE_FAILED", format!("镜像配置失败: {e}")))?;
     // 保存即生效：引擎读的是进程级快照，不发布就要重启才换模型。
-crate::gateway::chat::publish_effective_config(mirrored);
+    crate::gateway::chat::publish_effective_config(mirrored);
 
     // P3 打通：onboarding.provider.configure 委托到本函数后才真正落盘生效；
     // 在这里（而非 onboarding.rs）发事件，避免与 llmProfile.* 路径重复广播。
@@ -832,8 +832,8 @@ mod tests {
         );
         write_config_mirror("deepseek", "deepseek-v4-flash", "https://api.deepseek.com");
 
-        let res = llm_profile_activate(&ctx, &json!({ "providerId": "openai" }))
-            .expect("激活应成功");
+        let res =
+            llm_profile_activate(&ctx, &json!({ "providerId": "openai" })).expect("激活应成功");
         assert_eq!(res["ok"], true);
         assert_eq!(res["profileId"], "openai-primary");
         assert_eq!(res["model"], "gpt-5.5");
@@ -841,7 +841,8 @@ mod tests {
         // 执行侧真相源：models.json 的 active
         let after = ModelSelector::with_path(crate::model::selector::models_path()).unwrap();
         assert_eq!(
-            after.registry().active, "openai-primary",
+            after.registry().active,
+            "openai-primary",
             "激活必须落到 models.json（否则执行侧仍跑旧模型）"
         );
         // 镜像：三要素一致（旧实现会让 model / base_url 停在 deepseek）
@@ -898,7 +899,11 @@ mod tests {
         assert_eq!(err.code, "onboarding.llmProfile.unknown_profile");
 
         let after = ModelSelector::with_path(crate::model::selector::models_path()).unwrap();
-        assert_eq!(after.registry().active, "deepseek-chat", "报错时不得切换 active");
+        assert_eq!(
+            after.registry().active,
+            "deepseek-chat",
+            "报错时不得切换 active"
+        );
     }
 
     /// 档案里没有该服务商时**明确报错且不写任何东西**：只写 config.yaml 的
@@ -916,9 +921,16 @@ mod tests {
         assert_eq!(err.code, "onboarding.llmProfile.unknown_provider");
 
         let mirrored = read_yaml_mirror();
-        assert_eq!(mirrored.model.provider, "deepseek", "报错时不得改动 config.yaml");
+        assert_eq!(
+            mirrored.model.provider, "deepseek",
+            "报错时不得改动 config.yaml"
+        );
         let after = ModelSelector::with_path(path).unwrap();
-        assert_eq!(after.registry().active, "deepseek-chat", "报错时不得改动档案选区");
+        assert_eq!(
+            after.registry().active,
+            "deepseek-chat",
+            "报错时不得改动档案选区"
+        );
     }
 
     /// 打分规则与 `model` 精确约束（纯函数，不碰文件系统）。
@@ -957,7 +969,13 @@ mod tests {
         let ctx = isolated_ctx();
         // 先制造一个「本地档案是 active」的现场（正是用户机器上的真实状态）。
         let mut sel = ModelSelector::load().expect("load");
-        let seed_id = sel.registry().profiles.keys().next().cloned().expect("seed profile");
+        let seed_id = sel
+            .registry()
+            .profiles
+            .keys()
+            .next()
+            .cloned()
+            .expect("seed profile");
         sel.use_active(&seed_id).expect("seed active");
         drop(sel);
 
@@ -984,7 +1002,10 @@ mod tests {
         //    的覆盖（`MARGUERITE_MODEL` 等），那是另一层真相源，不该混进本用例的断言。
         let yaml = std::fs::read_to_string(Config::config_dir().join("config.yaml"))
             .expect("config.yaml 应已落盘");
-        assert!(yaml.contains("provider: deepseek"), "config.yaml 未镜像 provider://n{yaml}");
+        assert!(
+            yaml.contains("provider: deepseek"),
+            "config.yaml 未镜像 provider://n{yaml}"
+        );
         assert!(
             yaml.contains("model_name: deepseek-v4-flash"),
             "config.yaml 未镜像 model://n{yaml}"
@@ -1043,7 +1064,11 @@ mod tests {
         assert_eq!(res["ok"], true, "{res}");
         let reg = ModelRegistry::load(&crate::model::selector::models_path()).expect("registry");
         let active = reg.profiles.get(&reg.active).expect("active");
-        assert_eq!(active.kind, ProfileKind::Local, "回环端点必须是 Local: {active:?}");
+        assert_eq!(
+            active.kind,
+            ProfileKind::Local,
+            "回环端点必须是 Local: {active:?}"
+        );
     }
 
     /// 控制台发的是 **camelCase**（`buildProviderPayload` 把 `wire_api` 转成

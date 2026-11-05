@@ -60,7 +60,7 @@
 
 ## 2. 四端统一工作台（合并方案 = 根目录单仓）
 
-`marguerite/` 子目录为空（已验证）。**单根目录**：`D:\Downloads\Marguerite\`，`Cargo.toml: members = ["core", "gui/src-tauri", "tui"]`。不需要物理合并；本方案只清理 docs/scripts 中残留的 `marguerite/` 旧路径引用。
+`marguerite/` 子目录为空（已验证）。**单根目录**：`<repo>/`，`Cargo.toml: members = ["core", "gui/src-tauri", "tui"]`。不需要物理合并；本方案只清理 docs/scripts 中残留的 `marguerite/` 旧路径引用。
 
 ### 2.1 四端能力去重矩阵
 
@@ -224,7 +224,7 @@ Web/GUI 的 `/control-center` 展示 Bloom 当前阶段 + 已注册服务列表�
 ### 4.1 统一数据模型（元语）
 
 ```
-Workspace (root D:\Downloads\Marguerite)
+Workspace (root <repo>)
 ├── Session (id: ULID, created_ms: i64, messages: AppendOnlyVec —— 红线 #1 禁止替换/回滚)
 │   ├── BloomState { stage: Anchored|PTC|Full, service_types: BTreeSet<TypeId> }
 │   ├── DAG  (TaskNode[] id=ULID, prev=[ULID], status, out_artifact)
@@ -240,10 +240,10 @@ Workspace (root D:\Downloads\Marguerite)
 
 | 类型                        | 存储                     | 路径                                                  | 版本控制                                        |
 | ------------------------- | ---------------------- | --------------------------------------------------- | ------------------------------------------- |
-| Sessions / Messages       | SQLite 3 WAL           | `$1marguerite/sessions-v2.db`                       | schema migrations at `core/src/migrations/` |
-| Cache Tier 1 LSM          | RocksDB (sled)         | `$1marguerite/cache-tier1/`                         | hash of (prompt, model, tools) → TierKey    |
-| Cache Tier 2 语义（默认关）      | Qdrant (local) 同机 only | `$1marguerite/cache-tier2/`                         | tools 路径完全禁用                                |
-| Plugin / Skill registries | YAML/JSON 文本文件         | `third_party/*` 只读；用户自定义 → `$1marguerite/registry/` | hash + reload\_plugin 校验                    |
+| Sessions / Messages       | SQLite 3 WAL           | `~/.marguerite/sessions-v2.db`                       | schema migrations at `core/src/migrations/` |
+| Cache Tier 1 LSM          | RocksDB (sled)         | `~/.marguerite/cache-tier1/`                         | hash of (prompt, model, tools) → TierKey    |
+| Cache Tier 2 语义（默认关）      | Qdrant (local) 同机 only | `~/.marguerite/cache-tier2/`                         | tools 路径完全禁用                                |
+| Plugin / Skill registries | YAML/JSON 文本文件         | `third_party/*` 只读；用户自定义 → `~/.marguerite/registry/` | hash + reload\_plugin 校验                    |
 | 桌宠皮肤 & 3D spec            | JSON（静态）               | `webui/src/components/pet/petSpec.ts ELF_SPECS`     | git 跟踪                                      |
 | 桌宠宠物运行时会话状态               | JSON (mem-only, 刷新重算)  | 内存                                                  | —                                           |
 

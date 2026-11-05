@@ -8,7 +8,9 @@ use crate::automation::task_queue::{self, item_view};
 
 /// `queue.list`：列出全部队列任务（跨会话 Backlog）
 pub fn queue_list() -> Value {
-    let q = task_queue::global().lock().unwrap_or_else(|e| e.into_inner());
+    let q = task_queue::global()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     let items: Vec<Value> = q.list().iter().map(|i| item_view(i)).collect();
     json!({ "items": items, "total": items.len() })
 }
@@ -20,10 +22,7 @@ pub fn queue_enqueue(params: &Value) -> Value {
     if title.is_empty() {
         return json!({ "error": "title 不可为空" });
     }
-    let goal = params
-        .get("goal")
-        .and_then(Value::as_str)
-        .unwrap_or(title);
+    let goal = params.get("goal").and_then(Value::as_str).unwrap_or(title);
     let mode = params
         .get("mode")
         .and_then(Value::as_str)
@@ -33,7 +32,9 @@ pub fn queue_enqueue(params: &Value) -> Value {
         .and_then(Value::as_str)
         .unwrap_or("default");
     let priority = params.get("priority").and_then(Value::as_i64).unwrap_or(5) as i32;
-    let mut q = task_queue::global().lock().unwrap_or_else(|e| e.into_inner());
+    let mut q = task_queue::global()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     let id = q.enqueue(title, goal, mode, session, priority);
     let _ = q.persist();
     json!({ "id": id, "item": item_view(q.get(&id).unwrap()) })
@@ -56,7 +57,9 @@ where
         Ok(id) => id,
         Err(e) => return json!({ "error": e }),
     };
-    let mut q = task_queue::global().lock().unwrap_or_else(|e| e.into_inner());
+    let mut q = task_queue::global()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     let ok = op(&mut q, &id);
     let _ = q.persist();
     match q.get(&id) {
@@ -92,13 +95,18 @@ pub fn queue_move(params: &Value) -> Value {
         Ok(id) => id,
         Err(e) => return json!({ "error": e }),
     };
-    let dir = params.get("direction").and_then(Value::as_str).unwrap_or("");
+    let dir = params
+        .get("direction")
+        .and_then(Value::as_str)
+        .unwrap_or("");
     let up = match dir {
         "up" => true,
         "down" => false,
         _ => return json!({ "error": "direction 须为 up/down" }),
     };
-    let mut q = task_queue::global().lock().unwrap_or_else(|e| e.into_inner());
+    let mut q = task_queue::global()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     let ok = q.move_step(&id, up);
     let _ = q.persist();
     match q.get(&id) {

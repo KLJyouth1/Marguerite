@@ -1,6 +1,6 @@
 # Marguerite Agent 工作台 · 全链路 QA 测试指令 v2（项目专用·反肢解强化版）
 
-> 用途：粘贴进 vibe coding 工作台，对 `D:\Downloads\Marguerite\marguerite` 做「前台↔后台↔API(WS)↔持久化」双向对账 + 护栏/安全审计 + 上线前全检。
+> 用途：粘贴进 vibe coding 工作台，对 `<repo>` 做「前台↔后台↔API(WS)↔持久化」双向对账 + 护栏/安全审计 + 上线前全检。
 > 本版在 `qa_prompt_marguerite.md`（架构映射正确）基础上，专门修复「被肢解为孤立小任务（如只验证模型切换、只列 skills）」的执行缺陷——强制 P0 主链路优先、固定闭环模板、禁止拆散用户旅程。
 > 前置：本提示词模块/路径/事件名均来自本仓库（已核验：`core/src/gateway/methods.rs`、`events.rs`、`server.rs`、`core/src/guard/*`、`core/src/sandbox/audit.rs`、`core/src/router/decision_log.rs`、`core/src/context/session.rs`、`plugins/manifests/*.plugin.json`、`core/src/governance/*`、`core/src/security/*`、`persistence/config.rs:435 data_dir()`）。
 
@@ -9,13 +9,13 @@
 - **运行与构建**：`cargo build` / `cargo test -p marguerite-core --offline`；桌面端走 Tauri dev 或已打包 exe。
 - **前端观测**：操作 `webui`(Vue，Tauri 窗体加载 `http://localhost:18790/control/`) 与 TUI（`cargo run -p marguerite-core --`），截图并读取浏览器/网络面板与 WS 帧。
 - **后端探针**：读取 `core/src/gateway` 的 JSON-RPC 方法（`methods.rs`）、WS 事件定义（`events.rs`）、事件转发（`server.rs`）；订阅 `ws://localhost:18790/ws` 抓 `session.event.*` 实时帧。
-- **持久化审计**：读取 `$1marguerite/config.yaml` 与 `Config::data_dir()`（见 `persistence/config.rs:435`）下的运行时文件（`router_decision_log.jsonl`、SQLite usage、sessions、插件注册表）。
+- **持久化审计**：读取 `~/.marguerite/config.yaml` 与 `Config::data_dir()`（见 `persistence/config.rs:435`）下的运行时文件（`router_decision_log.jsonl`、SQLite usage、sessions、插件注册表）。
 - **源码阅读**：按模块定位实现（见第 2 节映射），核对行为是否符合预期。
 - **联网调研**：对标主流 Agent 工作台（OpenDevin / Cline / AutoGen / Dify / Aider 等）的能力与护栏设计，补齐本站缺失项。
 
 ## 1. 环境与入口（按此连接，勿猜测）
-- 仓库根：`D:\Downloads\Marguerite\marguerite`
-- 配置目录：`$1marguerite/`（生产）；`config.yaml` 为配置，`data_dir()` 为运行时数据
+- 仓库根：`<repo>`
+- 配置目录：`~/.marguerite/`（生产）；`config.yaml` 为配置，`data_dir()` 为运行时数据
 - 网关：JSON-RPC + 唯一 WS `/ws`，监听 `18790`；Tauri 主窗体需等网关就绪（`gui/src-tauri/src/lib.rs:706-735` 的 gateway-readiness 等待）才能创建，否则白屏/连接被拒
 - 构建产物：`dist/marguerite-desktop` / `dist/marguerite-gui` / `dist/marguerite-tui`
 - 文档参考：`docs/architecture.md`、`docs/skills.md`、`docs/mcp.md`、`docs/memory.md`、`docs/development.md`、`CHANGELOG.md`
@@ -50,7 +50,7 @@
 必须严格按以下优先级执行。**P0 未完成不得进入 P1；P0 失败立即暂停上报，不得带病继续。**
 
 ### P0 核心使用链路（用户旅程，必须完整跑通）
-1. **启动与就绪**：桌面/TUI 启动 → 网关就绪等待生效 → webui 加载 `18790/control` 不白屏、不连接被拒；首次运行生成 `$1marguerite/config.yaml`，配 `model.api_key` 后获真实回复（A1–A3）。
+1. **启动与就绪**：桌面/TUI 启动 → 网关就绪等待生效 → webui 加载 `18790/control` 不白屏、不连接被拒；首次运行生成 `~/.marguerite/config.yaml`，配 `model.api_key` 后获真实回复（A1–A3）。
 2. **会话与对话**：建会话 → 发消息 → AgentRuntime 真实回复 → 观察 `session.event.tool_use_start` / `usage` / `done` 流式帧；上下文压缩触发 `session.event.compaction`（B1–B3）。
 3. **意图与模型路由**：意图分类 → `session.event.router_decision` + `data_dir()/router_decision_log.jsonl` 落盘（`router/decision_log.rs`）；模型路由切换（`models.routing.set`）→ config.yaml 持久化（`persistence/config.rs`）；Ensemble/Bloom 模式 → `session.event.ensemble_progress`（C1–C3）。
 4. **Agent 运行时与工具**：工具循环 → `session.event.tool_use_start`；MCP 工具注册（`mcp list`）；pyengine（Python harness）调用链路；`desktop_automation` / `browser` / `terminal` 工具（D1–D2）。

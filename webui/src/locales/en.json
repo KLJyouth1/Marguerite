@@ -276,18 +276,88 @@
   },
   "petOverlay": {
     "handleTitle": "Drag to move the pet · double-click to pet · right-click for the menu",
-    "stageAria": "Marguerite desktop pet",
+    "stageAria": "Marguerite Desktop Pet Window",
     "menuTitle": "Pet menu",
     "pet": "Stroke",
     "feed": "Give a treat",
     "openSettings": "Open settings",
     "switchSkin": "Switch skin",
-    "hide": "Hide overlay"
+    "hide": "Hide Desktop Pet Window"
+  },
+  "taskBall": {
+    "title": "Task ball",
+    "idle": "No running tasks",
+    "running": "{count} tasks running",
+    "newTask": "New task",
+    "openResult": "Results ({count})",
+    "aria": "Task ball: {count} running",
+    "hide": "Hide task ball",
+    "notify": {
+      "done": "Task finished",
+      "failed": "Task failed"
+    },
+    "form": {
+      "title": "Title",
+      "prompt": "One-line request",
+      "submit": "Create task",
+      "failed": "Could not create the task"
+    },
+    "conversation": {
+      "title": "Conversation",
+      "empty": "No messages yet",
+      "loading": "Loading messages…",
+      "failed": "Send failed: {error}",
+      "approvalNeeded": "The task is waiting for your approval"
+    }
+  },
+  "review": {
+    "title": "Code review",
+    "generate": "Generate report",
+    "severity": {
+      "error": "Error",
+      "warn": "Warning",
+      "info": "Info"
+    },
+    "applyFix": "Apply fixes",
+    "applied": "Applied",
+    "skipped": "Skipped",
+    "export": "Export Markdown",
+    "navLabel": "Code review",
+    "subtitle": "Issues and applicable patches for the changes in this task",
+    "loading": "Reviewing…",
+    "empty": "No rule matched this changeset.",
+    "failed": "The review action could not complete. Try again.",
+    "picker": {
+      "label": "Task",
+      "placeholder": "Select a task to review",
+      "loading": "Loading tasks…"
+    },
+    "state": {
+      "gatewayTitle": "Gateway not connected",
+      "gatewayBody": "Review needs the local gateway. The connection is down; confirm Marguerite is running, then retry, or check the connection address in Settings.",
+      "openSettings": "Open connection settings",
+      "retry": "Retry",
+      "noChangesTitle": "Nothing to review",
+      "noChangesBody": "No task is selected, or the selected task has not written any files yet. Review only reads files a task actually changed; make a file change first, or switch tasks.",
+      "openTasks": "Open task history",
+      "noResultTitle": "No review result",
+      "noResultBody": "The gateway is connected, but the review returned no usable data. Retry now; if it keeps failing, check diagnostics on the Engine Health page.",
+      "openEngine": "Engine health",
+      "passedTitle": "Review passed",
+      "passedBody": "No rule matched this changeset."
+    },
+    "noFix": "No auto-patch",
+    "stat": {
+      "files": "Files",
+      "additions": "Added",
+      "deletions": "Removed",
+      "issues": "Issues"
+    }
   },
   "taskOverlay": {
     "aria": "{count} tasks running",
     "idle": "No running tasks",
-    "hint": "Click to hide the floating ball"
+    "hint": "Click to open the conversation"
   },
   "quickOpen": {
     "title": "Quick open",
@@ -317,7 +387,25 @@
     "openHint": "Open a file from the tree on the left to start editing (multi-tab)",
     "status": "{lines} lines · {chars} characters",
     "readFailed": "Read failed",
-    "saveFailed": "Save failed"
+    "saveFailed": "Save failed",
+    "reusePlaceholder": "Component / token / function / RPC keyword",
+    "reuseSearch": "Search reuse",
+    "reuseRebuild": "Rebuild catalog",
+    "reuseStats": "{entries} entries · {components} components · {tokens} tokens · {functions} functions · {rpcs} RPCs",
+    "reuseEmpty": "No reuse hit for \"{query}\" — creating is allowed and the search is recorded.",
+    "reuseRecorded": "{count} reuse hit(s) — search recorded.",
+    "reuseRebuilt": "Catalog rebuilt: {entries} entries in {ms} ms.",
+    "reuseUnavailable": "Reuse catalog unavailable: {reason}",
+    "reuseRefs": "refs {count}",
+    "reuseKind": {
+      "label": "Filter by kind",
+      "all": "All kinds",
+      "component": "Component",
+      "token": "Token",
+      "function": "Function",
+      "trait": "Trait",
+      "rpc": "RPC"
+    }
   },
   "games": {
     "title": "Built-in mini games",
@@ -935,7 +1023,7 @@
     "splash": "Welcome",
     "chat": "Task",
     "chat-new": "New task",
-    "sessions": "Sessions",
+    "sessions": "Task history",
     "agents": "Agents",
     "channels": "Channels",
     "cron": "Cron",
@@ -969,13 +1057,13 @@
     "app-control": "App Control",
     "sandbox": "Sandbox",
     "device-twin": "Device Twin",
-    "pet-overlay": "Pet Overlay",
+    "pet-overlay": "Desktop Pet Window",
     "groupCountHint": "{count} destinations in {group}",
     "groupWork": "Work",
     "groupOperate": "Operate",
     "groupObserve": "Observe",
     "groupSettings": "Settings",
-    "groupExtras": "Extras",
+    "groupExtras": "Lab",
     "control-center": "Control Center",
     "ssh-collab": "SSH Collab",
     "capabilities-hub": "Capabilities Hub",
@@ -990,7 +1078,7 @@
     "title": "Page not found",
     "body": "This address doesn't match an Marguerite page.",
     "goToChat": "Go to Chat",
-    "sessions": "Sessions"
+    "sessions": "Task history"
   },
   "appStatus": {
     "label": "Application status",
@@ -1103,6 +1191,154 @@
     "modeMatrix": "Mode: intensity × working style"
   },
   "settings": {
+    "customProviders": {
+      "title": "Custom providers",
+      "description": "Connect any OpenAI- or Anthropic-compatible endpoint. Configuration stays local and is usable from the model picker right after saving.",
+      "badge": "Custom",
+      "unsupported": "This gateway does not expose custom-provider management (providers.custom.*).",
+      "add": "Add custom provider",
+      "loadFailed": "Could not load custom providers: {error}",
+      "retry": "Retry",
+      "loading": "Loading custom providers…",
+      "active": "Current model",
+      "disabled": "Disabled",
+      "modelCount": "{count} model(s)",
+      "keyConfigured": "Key saved",
+      "keyMissing": "No key",
+      "useAsCurrent": "Use as current model",
+      "useAsCurrentWithName": "Use {label} as the current model",
+      "editWithName": "Edit {label}",
+      "toggleWithName": "Enable or disable {label}",
+      "deleteWithName": "Delete {label}",
+      "disable": "Disable",
+      "enable": "Enable",
+      "empty": "No custom providers yet. Add one to use any compatible endpoint.",
+      "addTitle": "Add custom provider",
+      "editTitle": "Edit custom provider",
+      "dialogDesc": "Base URL and at least one model ID are required. Other fields follow the selected protocol.",
+      "save": "Save changes",
+      "saveVerified": "Save changes (verified)",
+      "fields": {
+        "label": "Display name",
+        "protocol": "Protocol",
+        "baseUrl": "Base URL",
+        "models": "Model IDs",
+        "apiKey": "API key",
+        "headers": "Request headers (optional)",
+        "proxy": "Proxy (optional)",
+        "timeout": "Timeout (seconds)",
+        "activate": "Use as current model after saving"
+      },
+      "placeholders": {
+        "label": "e.g. Company gateway",
+        "baseUrl": "https://example.com/v1",
+        "models": "gpt-4o-mini\ngpt-4o",
+        "keepKey": "Leave blank to keep the current key",
+        "apiKey": "sk-...",
+        "headers": "X-Org: team-a",
+        "proxy": "http://127.0.0.1:7890"
+      },
+      "protocol": {
+        "openai": "OpenAI-compatible",
+        "anthropic": "Anthropic-compatible",
+        "custom": "Custom"
+      },
+      "protocolHint": "OpenAI / Anthropic compatible use the standard /chat/completions or /messages endpoints; Custom is sent as OpenAI-compatible.",
+      "modelsHint": "Add multiple model IDs separated by commas or new lines. Each ID becomes a selectable model profile.",
+      "keyHint": "The key is written only to the .env slot in the config directory; it never appears in custom_providers.json or the UI.",
+      "headersHint": "Headers are stored as plain text in custom_providers.json; do not put long-lived secrets here.",
+      "errors": {
+        "baseUrlRequired": "Base URL is required.",
+        "baseUrlInvalid": "Base URL is not a valid URL.",
+        "baseUrlScheme": "Base URL must start with http:// or https://.",
+        "modelsRequired": "At least one model ID is required.",
+        "timeoutRange": "Timeout must be between 5 and 600 seconds.",
+        "headerFormat": "Header lines must look like Name: Value ({line}).",
+        "headerName": "Invalid header name: {name}.",
+        "headerValue": "Header {name} must not contain line breaks."
+      },
+      "validation": {
+        "running": "Validating against the real endpoint…",
+        "validModels": "Connected · {latency} ms · {count} model(s) available · matched {model}",
+        "validChat": "Connected via a one-token chat request · {latency} ms · matched {model}",
+        "failed": "Validation failed: {category}",
+        "httpStatus": "HTTP {status}",
+        "elapsed": "{latency} ms",
+        "cancelled": "Validation cancelled.",
+        "cancel": "Cancel validation",
+        "action": "Validate connection"
+      },
+      "category": {
+        "auth_invalid": "invalid credentials",
+        "timeout": "timed out",
+        "rate_limited_or_quota": "rate limited or quota exhausted",
+        "model_not_found": "model not found",
+        "provider_unreachable": "provider unreachable",
+        "refused_by_policy": "refused by policy",
+        "unknown": "unknown error"
+      },
+      "advice": {
+        "check_api_key": "Check the API key and its permissions.",
+        "check_quota": "Check the account quota or billing status.",
+        "check_policy": "This endpoint or key is blocked by policy; contact the provider.",
+        "check_model": "Check the model ID; it may not exist on this endpoint.",
+        "check_base_url": "Check the Base URL path (for example whether it needs /v1).",
+        "retry_later": "The provider is temporarily unavailable; retry later.",
+        "check_fields": "Check the request fields and the provider response above.",
+        "check_proxy_or_tls": "Check network, proxy and TLS certificate settings."
+      },
+      "layer": {
+        "validation": "Validation",
+        "store": "Writing configuration",
+        "profiles": "Writing model profiles",
+        "activation": "Activating the model"
+      },
+      "toast": {
+        "saved": "Custom provider saved.",
+        "savedVerified": "Custom provider saved and verified.",
+        "savedNotActivated": "Saved, but could not make it the current model: {error}",
+        "activated": "{label} is now the current model.",
+        "activateFailed": "Could not activate the model: {error}",
+        "deletePreviewFailed": "Could not inspect what deletion affects: {error}",
+        "deleted": "Deleted {label}.",
+        "deleteFailed": "Delete failed: {error}",
+        "disabled": "Disabled {label}.",
+        "enabled": "Enabled {label}.",
+        "toggleFailed": "Could not change the state: {error}"
+      },
+      "confirm": {
+        "saveTitle": "Validation has not passed. Save anyway?",
+        "saveBody": "The current configuration failed validation ({category}). Saving it may leave this provider unusable.",
+        "saveAnyway": "Save anyway",
+        "deleteTitle": "Delete {label}?",
+        "deleteBody": "This removes the provider, its model profiles and its .env key slot.",
+        "deleteActiveWarn": "It is the current model. Deleting it switches all sessions to a built-in fallback model.",
+        "routingWarn": "It is also referenced by model routing: {routes}",
+        "deleteAnyway": "Delete anyway",
+        "disableTitle": "Disable {label}?",
+        "disableBody": "Its model profiles will disappear from the model picker. If it is the current model, sessions fall back to a built-in model.",
+        "disableAnyway": "Disable anyway"
+      },
+      "pinnedGroupLabel": "Custom",
+      "pinnedHint": "Multiple providers, protocol / headers / proxy configurable",
+      "searchEmpty": "No built-in provider matches. Custom providers are always available:",
+      "clearSearch": "Clear search"
+    },
+    "byok": {
+      "aria": "BYOK and the current model",
+      "title": "Bring your own key (BYOK) and current model",
+      "description": "Keys stay in your local config and model requests go straight to the provider you chose. Marguerite does not host or resell model quota.",
+      "currentModel": "Current model",
+      "currentKey": "Current key",
+      "sourceSaved": "Saved API key",
+      "sourceSavedMasked": "Saved API key ({masked})",
+      "sourceEnv": "Environment variable {envKey}",
+      "sourceMissingEnv": "Environment variable {envKey} is not visible",
+      "sourceKeyless": "No key required (local endpoint)",
+      "sourceNone": "No API key configured yet",
+      "configure": "Configure / change key",
+      "costNote": "Cost appears only when the provider reports a price. Without a price table only tokens are shown and the amount is —; nothing is estimated."
+    },
     "materialSource": {
       "title": "Material source",
       "optionWeb": "From the web",
@@ -1346,6 +1582,51 @@
         "cross_project": "Cross-project"
       }
     },
+    "memoryFloors": {
+      "title": "Memory floors",
+      "subtitle": "7 memory layers + experience, 8 in total",
+      "close": "Close",
+      "loading": "Loading…",
+      "retry": "Retry",
+      "unsupported": "This kernel does not support memory floor switches (memory.layers.switches.get).",
+      "loadFailed": "Failed to read memory floors.",
+      "triggerTitle": "Memory floors: {count}/{total} enabled",
+      "triggerLoading": "Memory floors: loading",
+      "enabled": "enabled",
+      "disabled": "disabled",
+      "floorStateAria": "{name}: {state}",
+      "lockedAria": "{name}: required layer, cannot be disabled",
+      "lockedBadge": "Required",
+      "lockedFallback": "This layer is required session context and cannot be disabled",
+      "openAll": "Enable all",
+      "closeAll": "Disable all",
+      "lockedKept": "Required layer stays enabled",
+      "noSwitchable": "No switchable floors",
+      "saved": "Saved",
+      "savedWith": "Saved ({note})",
+      "saveFailed": "Save failed",
+      "hint": "The sensory layer is the current session's history and is required for continuing the conversation, so it is locked on. Any other layer that is turned off will not be searched or written into the prompt, and the change takes effect on the next send.",
+      "floorNames": {
+        "sensory": "Sensory",
+        "short_term": "Short-term",
+        "long_term": "Long-term",
+        "recall": "Recall",
+        "cross_project": "Cross-project",
+        "behavior": "Behavior",
+        "tiered": "Tiered sparse",
+        "experience": "Experience"
+      },
+      "floorDescriptions": {
+        "sensory": "Current session history; required context, locked on (turning it off would break multi-turn conversations)",
+        "short_term": "Session summaries (SQLite full-text hits)",
+        "long_term": "Vector long-term pool, recalled by semantic similarity",
+        "recall": "Four persistent categories: user / feedback / auto / project",
+        "cross_project": "Similar experience accumulated in other projects",
+        "behavior": "Recent actions actually executed (tool-call ledger)",
+        "tiered": "Flyhash nearest-neighbor coarse and fine ranking (memory.tiered_enabled)",
+        "experience": "Pitfalls / decisions / patterns (self-evolution ledger)"
+      }
+    },
     "profile": {
       "title": "Profile analysis",
       "description": "Extract a deterministic persona (role, tone, expertise) from pasted conversation history.",
@@ -1541,8 +1822,8 @@
       "network": {
         "title": "Network safety",
         "description": "Public network access is allowed by default while local metadata and SSRF protections remain active.",
-        "blockAll": "Block all network access",
-        "blockAllDescription": "Allowed domains remain exceptions when all other network access is blocked.",
+        "blockAll": "Partial network access blocking (Rust phase 1)",
+        "blockAllDescription": "When enabled, blocks the connected model, provider validation, direct Web, media, and HEAD request paths. Browser/CDP, MCP, the Python sidecar, telemetry, and update checks are not covered yet; allowed-domain exceptions are also unsupported.",
         "allowDomains": "Allowed domains",
         "denyDomains": "Denied domains"
       },
@@ -1668,7 +1949,8 @@
         "ai": "AI configuration",
         "preferences": "Preferences",
         "capabilities": "Capabilities",
-        "extensions": "Extensions"
+        "extensions": "Extensions",
+        "destinations": "Destinations"
       },
       "plugins": "Plugins",
       "agentPresets": "Agent Presets",
@@ -1679,7 +1961,10 @@
       "communityPlugins": "Community Plugins",
       "graph": "Graph",
       "collabSsh": "Collab & SSH",
-      "doctor": "Doctor"
+      "doctor": "Doctor",
+      "workspace": "Workspace & Tools",
+      "insights": "Runtime Insights",
+      "library": "Skills & Assets"
     },
     "ext": {
       "plugins": {
@@ -1690,14 +1975,14 @@
       },
       "agentPresets": {
         "title": "Agent Presets",
-        "desc": "minimal / standard / code / cordis presets with the Bloom anchoring promotion bridge.",
+        "desc": "Four presets (minimal / standard / code / cordis) plus the swarm anchoring promotion bridge.",
         "hint": "Agent presets select the tool surface and anchoring behavior per session. Preset switching is a mode-level action, not a config edit.",
         "openAgents": "Open Agents"
       },
       "pluginMarket": {
         "title": "Plugin Market",
         "desc": "DeepSeek Harness plugin market: local manifests and skill market.",
-        "hint": "Market items are served by the gateway market.* RPC (16 DSH manifests + skill market).",
+        "hint": "Market items are served by the gateway market.* RPC (16 third-party plugin manifests + skill market).",
         "loading": "Loading market…",
         "empty": "No market items available.",
         "unavailable": "Market service unavailable (gateway offline?)."
@@ -1716,14 +2001,15 @@
       },
       "pet": {
         "title": "Pet",
-        "desc": "Whale pet: a movable desktop pet with a settings toggle.",
-        "hint": "The pet floats over the page and can be dragged anywhere; its position is remembered.",
-        "toggleLabel": "Enable desktop pet",
-        "overlayLabel": "Desktop overlay (always on top)",
-        "overlayHint": "Creates a separate always-on-top pet window at the bottom-right of your desktop. Draggable; double-click to pet.",
-        "overlayUnavailable": "Desktop overlay requires the desktop app.",
+        "desc": "Whale pet: an in-page pet plus a Desktop Pet Window toggle.",
+        "hint": "The in-page pet floats over the interface and can be dragged anywhere; its position is remembered.",
+        "toggleLabel": "Show in-page pet",
+        "overlayLabel": "Desktop Pet Window (always on top)",
+        "overlayHint": "Opens a separate always-on-top Desktop Pet Window at the bottom-right of your desktop. Draggable; double-click to pet.",
+        "overlayPurpose": "Purpose: puts the pet on top of your desktop without occupying the main window. It is a separate switch from the in-page pet.",
+        "overlayUnavailable": "Desktop Pet Window requires the desktop app.",
         "overlayFailed": "Failed to open: {error}",
-        "openPreview": "Open pet panel",
+        "openPreview": "Open pet page",
         "skinTitle": "Choose a skin"
       },
       "communityPlugins": {
@@ -2018,6 +2304,36 @@
       "loadFailed": "Could not load the content source: {error}",
       "saveFailed": "Could not save the source: {code}",
       "never": "Never"
+    },
+    "hub": {
+      "workspace": {
+        "title": "Workspace & tools",
+        "desc": "Every tool workspace that used to sit in the sidebar. Cards open the real workspace — no new pages."
+      },
+      "insights": {
+        "title": "Runtime insights",
+        "desc": "Logs, engine health, harness ledgers and team status. Read-only evidence, unchanged."
+      },
+      "library": {
+        "title": "Skills & assets",
+        "desc": "Skills, automation, review, rules and experimental surfaces."
+      },
+      "workspaceTag": "Workspace",
+      "packs": {
+        "title": "Capability packs",
+        "desc": "Domain abilities (3D, audio, office docs) run inside the conversation as an expandable panel — no new page.",
+        "open": "Open packs"
+      },
+      "groups": {
+        "execution": "Execution",
+        "models": "Models & tools",
+        "evidence": "Evidence",
+        "system": "System",
+        "skills": "Skills & automation",
+        "delivery": "Delivery & review",
+        "knowledge": "Knowledge & rules",
+        "lab": "Lab & entertainment"
+      }
     }
   },
   "errorBoundary": {
@@ -2467,6 +2783,7 @@
       "ensembleEmpty": "No candidate models yet. Save your Model Service settings to seed model tiers, or add candidates manually.",
       "ensemblePipeline": "How it works: proposer models draft in parallel, then the aggregator fuses the drafts into the final reply. Only the aggregator can call tools.",
       "ensembleFlowDesc": "Models draft in parallel; an aggregator merges them into one answer. Uses more calls.",
+      "ensembleRuntimeNotice": "Selection mode and candidate lineup are executed by the Python sidecar; in pure-Rust offline mode only the parallel switch takes effect.",
       "legacyDynamicNotice": "This configuration uses the retired automatic ensemble mode. Convert it to a custom lineup to keep editing it here.",
       "legacyDynamicMigrate": "Convert to custom lineup",
       "schemeLabel": "Ensemble scheme",
@@ -2778,6 +3095,32 @@
       "rbacBoundaryNote": "Role-based access control guards against accidental misoperation, not against a local attacker who can edit the gateway configuration or the process itself."
     },
     "runtime": {
+      "license": {
+        "title": "Commercial license",
+        "desc": "Entitlement applies only to private market and organization services. The local engine, BYOK, and public plugin market remain unrestricted.",
+        "channel": "Build channel",
+        "tier": "License tier",
+        "expires": "Entitlement expires",
+        "supportCommercial": "Commercial support",
+        "supportNotIntegrated": "Not integrated",
+        "email": "Email",
+        "password": "Password",
+        "inviteCode": "Invite code",
+        "credentialHint": "Enter exactly one credential: password or invite code.",
+        "activate": "Activate license",
+        "refresh": "Refresh entitlement",
+        "logout": "Clear local license",
+        "requestFailed": "The license operation could not be completed.",
+        "commandNotApplicable": "This license command is not available in this build.",
+        "internalUnrestricted": "Internal build, unrestricted",
+        "state": {
+          "active": "Active",
+          "offline_grace": "Offline grace",
+          "restricted": "Restricted",
+          "internal_unrestricted": "Internal build, unrestricted",
+          "unavailable": "Unavailable"
+        }
+      },
       "title": "Runtime",
       "desc": "The desktop app owns the local gateway and serves this Control UI from it.",
       "statusStarting": "Starting",
@@ -3327,23 +3670,23 @@
     }
   },
   "sessions": {
-    "title": "Sessions",
+    "title": "Task history",
     "subtitle": "Start a task, unblock a run, or pick up where you left off.",
     "refresh": "Refresh",
     "refreshing": "Refreshing…",
-    "loading": "Loading sessions…",
+    "loading": "Loading tasks…",
     "unknownAgent": "Unknown agent",
     "deletedAgent": "Deleted agent · {id}",
     "io": {
       "import": "Import",
-      "importHint": "Restore sessions from an exported JSON file; existing sessions with the same ID are not overwritten.",
-      "importDone": "Imported {n} sessions ({skipped} skipped)",
+      "importHint": "Restore tasks from an exported JSON file; existing tasks with the same ID are not overwritten.",
+      "importDone": "Imported {n} tasks ({skipped} skipped)",
       "importFailed": "Import failed: {error}",
       "exportAll": "Export all",
-      "exportAllHint": "Export every session and its messages as a JSON file.",
-      "exportDone": "Exported {n} sessions",
+      "exportAllHint": "Export every task and its messages as a JSON file.",
+      "exportDone": "Exported {n} tasks",
       "exportFailed": "Export failed: {error}",
-      "exportOne": "Export this session",
+      "exportOne": "Export this task",
       "share": "Share",
       "shareHint": "Build Markdown including thinking and tool calls, copy it and download it.",
       "shareCopied": "Share text copied and .md file downloaded",
@@ -3352,32 +3695,33 @@
     },
     "msgCount": "{count} msg",
     "error": {
-      "load": "Could not load sessions."
+      "load": "Could not load tasks."
     },
     "empty": {
-      "title": "No sessions yet.",
-      "body": "Sessions appear here as agents pick up work."
+      "title": "No tasks yet.",
+      "body": "Tasks appear here as agents pick up work."
     },
     "noMatches": {
       "title": "No matches",
-      "body": "No sessions match the current filter.",
+      "body": "No tasks match the current filter.",
       "clear": "Clear filters"
     },
     "filter": {
-      "ariaLabel": "Filter sessions",
+      "ariaLabel": "Filter tasks",
       "all": "All",
       "chats": "Tasks",
       "automations": "Automations",
       "channels": "Channels"
     },
     "search": {
-      "placeholder": "Search sessions…",
-      "ariaLabel": "Search sessions"
+      "placeholder": "Search tasks…",
+      "ariaLabel": "Search tasks"
     },
     "delete": {
-      "title": "Delete session",
-      "body": "Delete session \"{title}\"? This cannot be undone.\n\nThe transcript will not be flushed to disk; use /reset first if you want a backup.",
-      "confirm": "Delete"
+      "title": "Delete task",
+      "body": "Delete task \"{title}\"? This cannot be undone.\n\nThe transcript will not be flushed to disk; use /reset first if you want a backup.",
+      "confirm": "Delete",
+      "failed": "Delete failed: {error}. The task is still there; check the gateway logs and retry."
     },
     "status": {
       "needsInput": "Needs input",
@@ -3518,6 +3862,7 @@
       "noFindings": "No findings returned.",
       "recoveryRestart": "Recovery requires restart",
       "openSettings": "Open settings",
+      "viewLedgerEntries": "View unverified entries",
       "findingDetails": "Details",
       "findingFallback": "Finding {n}",
       "copyCommand": "Copy command",
@@ -4534,11 +4879,11 @@
     "copyReportDescription": "Share the current connection, configuration, and runtime status",
     "copySuccess": "Readiness report copied",
     "copyFailed": "Could not copy readiness report: {error}",
-    "downloadBundle": "Download redacted support bundle",
-    "downloadBundleDescription": "Includes logs, a configuration summary, and diagnostic results",
+    "downloadBundle": "Export diagnostics bundle",
+    "downloadBundleDescription": "Includes logs, a configuration summary, and diagnostic results for your report",
     "privacySummary": "Conversation content is excluded by default and known credentials are redacted",
-    "bundleTitle": "Download redacted support bundle",
-    "bundleSubtitle": "Create a ZIP to share with Marguerite support.",
+    "bundleTitle": "Export diagnostics bundle",
+    "bundleSubtitle": "Create a redacted diagnostic archive to share with Marguerite support.",
     "bundleDefaultIncludes": "Included by default",
     "bundleReadiness": "Readiness and diagnostics snapshot",
     "bundleConfig": "Redacted configuration summary",
@@ -4579,7 +4924,8 @@
       "downloadCsv": "Download CSV",
       "export": "Export",
       "refresh": "Refresh",
-      "refreshing": "Refreshing…"
+      "refreshing": "Refreshing…",
+      "refreshed": "Usage data refreshed"
     },
     "summary": {
       "totalTokens": "Total tokens",
@@ -4763,6 +5109,70 @@
     }
   },
   "chat": {
+    "mediaEdit": {
+      "title": "Conversational cut",
+      "toggle": "Expand or collapse the editing panel",
+      "version": "v{n}",
+      "segmentCount": "{n} segments",
+      "targetLine": "Target {target} · actual {actual} · {canvas} · {fps}fps",
+      "timelineTitle": "Timeline",
+      "timelineHint": "Click a segment to reference it in the composer",
+      "segmentRef": "M{material} · {from}–{to} in the cut",
+      "segmentSource": "Source {source} · {from}–{to} · {dur}",
+      "referenceSegment": "Reference this segment",
+      "planTitle": "Edit plan",
+      "planHint": "Deterministic shot selection; reply to revise any segment",
+      "materialN": "Material {n}",
+      "overlayTitle": "Subtitles & music",
+      "subtitleLabel": "Subtitles",
+      "subtitleSrt": "User-provided SRT (burned in)",
+      "subtitleNone": "Not generated (no local ASR)",
+      "subtitleNoneChip": "No subtitles",
+      "musicLabel": "Music",
+      "musicUser": "User-selected track",
+      "musicNone": "Original audio untouched",
+      "musicNoneChip": "No music",
+      "audioLabel": "Original audio",
+      "audioKeep": "Kept",
+      "audioMute": "Muted",
+      "renderEvidence": "Render evidence",
+      "modeFull": "Full render",
+      "modeSegment": "Segment-level re-render",
+      "modeReuse": "Reused segments + concat",
+      "actualRender": "This version",
+      "fullControl": "Full re-render (measured)",
+      "saved": "Saved",
+      "savedDetail": "{ms} saved ({pct})",
+      "outputDuration": "Duration",
+      "outputSize": "Size",
+      "sha": "SHA",
+      "changedSegments": "Changed / reused",
+      "changedSegmentsValue": "{changed} changed · {reused} reused",
+      "fullControlFailed": "Full-render control failed (segment timing is still real): {error}",
+      "preview": "Preview in artifact viewer",
+      "noPreview": "Artifact index has not refreshed yet; preview unavailable",
+      "versionsTitle": "Versions",
+      "versionsHint": "Rollback creates a new version; history is kept",
+      "rollback": "Roll back",
+      "rollingBack": "Rolling back…",
+      "rollbackFailed": "Rollback failed: {error}",
+      "materialsTitle": "Material analysis",
+      "materialsHint": "Measured by ffprobe/ffmpeg; missing capabilities are marked undetected",
+      "audioPresent": "{n} audio stream(s)",
+      "audioAbsent": "No audio track",
+      "shotsDetected": "{n} shot cuts",
+      "shotsUndetected": "Shot cuts not detected",
+      "shotsUndetectedReason": "ffmpeg scene detection was unavailable or timed out; the plan uses whole ranges instead.",
+      "speechUndetected": "Speech: not detected (no local ASR)",
+      "actionInitial": "Initial cut",
+      "actionRevise": "Segment revision",
+      "actionRollback": "Rollback",
+      "actionUnknown": "Edit",
+      "degradation": {
+        "speech_detection": "Speech recognition unavailable",
+        "auto_music_match": "Auto music matching unavailable"
+      }
+    },
     "code": "Code",
     "promptCacheKeepalive": {
       "action": "Prompt cache keepalive",
@@ -4839,12 +5249,32 @@
     "placeholder": "Send a message...",
     "placeholderCompact": "Message...",
     "placeholderLanding": "Assign a task or ask anything",
+    "composerAffordance": {
+      "commands": "/ Commands",
+      "context": "{'@'} Context",
+      "skills": "Skills",
+      "plugins": "Plugins"
+    },
     "aiDisclaimer": "Content generated by AI may be inaccurate. For reference only; verify important information.",
     "usage": {
       "ttft": "First token {ms} (measured client-side)",
       "sessionTokens": "Session tokens {n}",
       "rounds": "Turns {n}",
       "cacheHitRate": "Provider cache hits {pct}%"
+    },
+    "turnSummary": {
+      "aria": "This turn's summary",
+      "title": "This turn",
+      "total": "Total",
+      "ttft": "First output",
+      "firstTool": "First tool",
+      "tools": "Tools",
+      "toolCount": "{n} call(s)",
+      "tokens": "Tokens",
+      "cost": "Cost",
+      "costHint": "Shown only when the provider reported a price. No estimate is invented.",
+      "directYes": "Direct answer",
+      "directNo": "Used tools"
     },
     "artifactEditorAria": "Artifact editing and preview",
     "recoveringGeneration": "Detected an unfinished generation — recovering…",
@@ -4902,6 +5332,22 @@
     "retryingSessionDescription": "Restoring conversation history…",
     "retryingSessionAction": "Reloading…",
     "liveConnecting": "Restoring live updates…",
+    "networkRecovery": {
+      "waiting": "Network interrupted; waiting for recovery",
+      "waitingDescription": "Waiting automatically for the network. Context is preserved; you can cancel this turn.",
+      "recovered": "Network restored; resuming automatically",
+      "recoveredDescription": "Continuing from the checkpoint without replaying completed tool calls.",
+      "interruptedTitle": "Interrupted at step {round} last time",
+      "interruptedDescription": "Context preserved · Reason: {reason}",
+      "continue": "Continue",
+      "resuming": "Resuming…",
+      "resumeFailed": "Resume failed. The checkpoint and context are still preserved; try again.",
+      "cancel": "Cancel turn",
+      "reason": {
+        "execution_interrupted": "The workbench was closed or execution was interrupted",
+        "network_wait_exhausted": "Network wait exceeded its limit"
+      }
+    },
     "liveUnavailable": "Live updates are temporarily unavailable",
     "liveUnavailableDescription": "History remains available. Reconnect before sending.",
     "reconnectLive": "Reconnect",
@@ -4947,7 +5393,9 @@
         "watch": "watch",
         "advise": "near limit",
         "compact": "compaction due"
-      }
+      },
+      "usedLabel": "This turn",
+      "windowLabel": "Context limit"
     },
     "sessionDeliverables": "Session deliverables",
     "noDeliverables": "No deliverables yet.",
@@ -5019,7 +5467,9 @@
       "remoteInvalid": "Address must start with ws:// or wss://",
       "remoteStorageFailed": "Browser storage is unavailable; cannot save the remote setting",
       "remoteConnectedHint": "Connected to remote gateway {host}",
-      "remoteHintShort": "Connect directly to another Marguerite gateway (no VPN needed)"
+      "remoteHintShort": "Connect directly to another Marguerite gateway (no VPN needed)",
+      "locationNotConnected": "Not connected",
+      "toggleRunMode": "Switch run mode"
     },
     "activityTechnicalDetails": "Technical details",
     "toolResult": "Tool Result",
@@ -5059,6 +5509,7 @@
       "loading": "Reading…",
       "notConnected": "Gateway is not connected yet. Try again shortly.",
       "loadFailed": "Could not load the delivery receipt",
+      "noReceipt": "No receipt was generated for this turn.",
       "refresh": "Refresh",
       "verdict": {
         "passed": "Verified",
@@ -5136,7 +5587,7 @@
       "ensembleViewTrace": "view trace",
       "ensembleToggleTrace": "Show ensemble route trace",
       "ensembleTraceTitle": "Candidate trace",
-      "bloomInspectorTitle": "Bloom · AI orchestration {strategy}",
+      "bloomInspectorTitle": "Swarm · AI orchestration {strategy}",
       "ensemblePlanMeta": "ensemble plan · pool {count}",
       "ensembleTelemetryPendingMeta": "ensemble plan · telemetry pending",
       "ensembleFallbackNone": "fallback none",
@@ -5150,7 +5601,13 @@
       "ensembleQuorumSkippedDetail": "The candidate threshold was already met, so waiting for this candidate was cancelled.",
       "ensembleTracePending": "trace pending",
       "ensembleTraceUnavailable": "trace unavailable until run completes",
-      "ensembleDetailUnavailable": "{count} candidates · detail unavailable"
+      "ensembleDetailUnavailable": "{count} candidates · detail unavailable",
+      "swarmBadge": "Swarm",
+      "swarmRouteLabel": "Swarm routing",
+      "aggregatorLabel": "Candidate fusion (aggregator)",
+      "parallelCandidates": "Parallel candidates ×{count}",
+      "directRoute": "Direct routing (single candidate)",
+      "serialRoute": "Serial routing"
     },
     "sources": "Sources",
     "activityLabel": "Activity",
@@ -5349,12 +5806,15 @@
         "blocked": "Blocked",
         "completed": "Completed",
         "cancelled": "Cancelled",
-        "superseded": "Replaced by a newer plan"
+        "superseded": "Replaced by a newer plan",
+        "partial": "Partially completed",
+        "failed": "Failed"
       },
       "stepStatus": {
         "pending": "Pending",
         "in_progress": "In progress",
         "completed": "Completed",
+        "failed": "Failed",
         "blocked": "Blocked",
         "skipped": "Skipped"
       },
@@ -5362,6 +5822,14 @@
       "parallel": "Parallel subtasks",
       "replanned": "Replanned",
       "replanDetail": "Re-decomposed into {steps} steps from observations · revision {revision}",
+      "resumeTitle": "Unfinished task",
+      "resumeNotice": "Will continue from step {step} of {total}; completed steps won't run again.",
+      "resumeAction": "Continue this task",
+      "resuming": "Resuming…",
+      "rollbackAction": "Roll back to previous plan",
+      "rollingBack": "Rolling back…",
+      "rolledBack": "Rolled back to previous plan",
+      "rollbackDetail": "Revision {from} → {to} · reason: {reason}",
       "eta": "~{eta} left",
       "elapsed": "{elapsed} elapsed",
       "replannedAhead": "Skipped ahead",
@@ -5470,16 +5938,17 @@
       "thinking": "Deep thinking",
       "modeShort": {
         "safe": "Safe",
-        "full": "Full",
+        "full": "Full access",
         "plan": "Plan",
-        "default": "Default",
-        "off": "Off",
+        "default": "Default collaboration",
+        "off": "Routing off",
         "squilla": "Router",
         "ensemble": "Ensemble",
-        "bloom": "Bloom",
+        "bloom": "Swarm",
         "omni": "Omni"
       },
-      "runModePolicyBlocked": "The current gateway policy does not allow this run mode."
+      "runModePolicyBlocked": "The current gateway policy does not allow this run mode.",
+      "keyHint": "Enter to send · Shift+Enter for a new line · Esc clears the draft"
     },
     "pending": {
       "label": "Pending {count}/{max}",
@@ -5669,7 +6138,7 @@
       "planningNextStep": "Planning next step",
       "readingContext": "Reading context",
       "waitingForModel": "Waiting for model",
-      "waitingSerialHint": "Waiting {s}s · model calls are serialised in Agent mode; switch to Bloom to run in parallel",
+      "waitingSerialHint": "Waiting {s}s · model calls are serialised in agent mode; switch to swarm mode to run in parallel",
       "preparingOutput": "Preparing output",
       "generatingCandidates": "Generating candidates",
       "synthesizingCandidates": "Synthesizing candidates",
@@ -5741,6 +6210,96 @@
       "revertFailed": "Could not revert {path}.",
       "revertFailedWithError": "Could not revert {path}: {error}",
       "moreFailures": "And {n} more."
+    },
+    "turnChangeset": {
+      "label": "Changes",
+      "title": "This turn changed {n} items",
+      "titleOne": "This turn changed nothing",
+      "empty": "No files were modified this turn",
+      "unscoped": "Missing turn time window; changes cannot be attributed",
+      "degraded": "This backend does not expose a change ledger",
+      "error": "Could not load this turn's change list",
+      "loading": "Loading this turn's changes…",
+      "toggle": "Show or hide this turn's change list",
+      "source": {
+        "file": "file ledger",
+        "artifact": "artifact ledger",
+        "config": "config diff"
+      },
+      "version": "v{v}",
+      "artifactNoSnapshot": "The artifact ledger stores only the result; there is no pre-turn snapshot, so it cannot be reverted",
+      "revertOne": "Revert this file",
+      "confirmOne": "Revert {path} back to its pre-turn state?",
+      "op": {
+        "move": "Move",
+        "copy": "Copy",
+        "unknown": "Unknown"
+      }
+    },
+    "timeline": {
+      "title": "Execution timeline",
+      "toggle": "Show or hide the execution timeline",
+      "count": "{n} events",
+      "empty": "This session has no execution records to show",
+      "degraded": "This backend does not expose an execution timeline",
+      "loadFailed": "Could not load the execution timeline",
+      "loading": "Loading execution records…",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "fit": "Fit width",
+      "selectHint": "Drag on the timeline to select a time range",
+      "range": "Range {from} – {to}",
+      "scopeView": "View this range only",
+      "scopeRevert": "Revert changes in this range",
+      "scopeRerun": "Rerun failed nodes",
+      "clear": "Clear range",
+      "reverting": "Reverting…",
+      "backendScoped": "Filtered by backend: {inScope} in range / {total} in session (excluded {excluded})",
+      "revertEvidence": "Range revert: {candidates} candidates / {total} in session (excluded {excluded}) · reverted {reverted} · failed {failed}",
+      "revertFailed": "Range revert failed: {error}",
+      "revertUnsupported": "the backend does not support range revert",
+      "rerunUnavailable": "The backend cannot rerun individual nodes: {reason}",
+      "rerunUnavailableShort": "The backend cannot rerun individual nodes",
+      "selectionPreview": "Preview of events in range (click “View this range only” to let the backend filter)",
+      "scopedEvents": "Events returned by the backend for this range",
+      "allEvents": "Recent events",
+      "focusedEvent": "Selected event",
+      "showing": "Showing {n}",
+      "lane": {
+        "tool": "Tools",
+        "orchestration": "Orchestration",
+        "approval": "Approvals",
+        "failure": "Failures",
+        "change": "Changes",
+        "config": "Config"
+      },
+      "kind": {
+        "tool": "Tool",
+        "orchestration": "Node",
+        "approval": "Approval",
+        "failure": "Failure",
+        "change": "Change",
+        "config": "Config",
+        "artifact": "Artifact",
+        "step": "Step"
+      },
+      "status": {
+        "running": "Running",
+        "ok": "Done",
+        "error": "Failed",
+        "pending": "Pending approval",
+        "approved": "Approved",
+        "denied": "Denied",
+        "skipped": "Skipped",
+        "unknown": "Unknown"
+      },
+      "source": {
+        "sessionMessages": "session messages",
+        "turnAttempts": "turn attempts",
+        "fileLedger": "file ledger",
+        "artifactLedger": "artifact ledger",
+        "eventBus": "event bus"
+      }
     },
     "turnSuggestions": {
       "region": "Suggested next steps",
@@ -5866,7 +6425,7 @@
       "levelDeep": "Deep",
       "levelMax": "Max",
       "hintOff": "No reasoning chain injected — fastest and cheapest.",
-      "hintNormal": "Light reasoning for everyday questions.",
+      "hintNormal": "Lightweight reasoning for everyday Q&A; step count and duration are unlimited — the turn’s token budget is the “This turn / Context limit” meter at the composer’s bottom-right.",
       "hintDeep": "Deep reasoning for code and multi-step tasks.",
       "hintMax": "Maximum thinking for hard problems and long verification chains.",
       "routingOn": "Auto model is on — routing picks the model per task; this level sets how deep it thinks.",
@@ -5886,6 +6445,9 @@
       "toolRunning": "Waiting for a tool to finish",
       "approvalPending": "Waiting for your approval",
       "ensemble": "Ensemble in progress"
+    },
+    "budget": {
+      "usage": "Turn budget: {steps}/{stepLimit} steps · {remainingSteps} left · {tokens}/{tokenLimit} tokens · expansions {expansions}/{maxExpansions}"
     },
     "emptyLead": "Agents, subagents, tools, memory, and knowledge — one orchestra, fewer tokens, sharper code.",
     "landingHero": {
@@ -5909,6 +6471,13 @@
       "server": "The model provider returned a server error. Please retry later.",
       "timeout": "The model provider did not respond in time. Please retry.",
       "other": "The request to the model provider failed. Please retry.",
+      "budgetExhausted": "This turn exhausted its {kind} budget ({used} of {limit}) and was stopped. Raise the budget or narrow the task, then retry.",
+      "budgetExhaustedGeneric": "This turn exhausted its budget and was stopped. Raise the budget or narrow the task, then retry.",
+      "budgetKindSteps": "step",
+      "budgetKindToolCalls": "tool-call",
+      "budgetKindTime": "time",
+      "budgetKindTokens": "token",
+      "budgetKindTurn": "turn",
       "planStepFailed": "Step “{step}” of the plan failed. Open the logs for details, or revise the plan and retry.",
       "planStepFailedGeneric": "A step of the plan failed. Open the logs for details, or revise the plan and retry.",
       "planStepArtifactMissing": "Step “{step}” of the plan finished without producing its expected file. Open the logs for details, or revise the plan and retry.",
@@ -5936,7 +6505,8 @@
       "viewLogs": "View logs",
       "replan": "Revise plan",
       "openSettings": "Open Settings",
-      "retry": "Retry"
+      "retry": "Retry",
+      "continueTurn": "Continue"
     },
     "escalation": {
       "title": "Needs your confirmation",
@@ -5967,6 +6537,13 @@
       "legacyHint": "The gateway did not report the new coverage fields; this is the old server cache hit rate.",
       "unavailable": "Cache metrics unavailable"
     },
+    "workEvidence": {
+      "steps": "{count} steps",
+      "failures": "{count} failed",
+      "tools": "{count} tools running",
+      "context": "{count}% context",
+      "compacting": "Compacting context"
+    },
     "sideChat": {
       "title": "Side chat",
       "subtitle": "Ask alongside the main task without switching sessions.",
@@ -5980,6 +6557,9 @@
     },
     "rightSidebar": {
       "tabs": {
+        "context": "Context",
+        "files": "Files",
+        "evidence": "Evidence",
         "tasks": "Tasks",
         "subagents": "Subagents",
         "artifacts": "Artifacts",
@@ -5987,6 +6567,10 @@
         "tree": "Tree"
       },
       "tabsLabel": "Right panel tabs",
+      "more": "More",
+      "openWorkbench": "Open in workbench",
+      "workbenchEmpty": "No artifact is available for the workbench yet",
+      "contextEmpty": "No context usage reported for this task yet.",
       "addTab": "Add tab",
       "addTabEmpty": "All tabs are open",
       "closeTab": "Close {tab}",
@@ -5994,12 +6578,19 @@
       "subagentsLive": "{n} running",
       "subagentFilter": "Only {key}",
       "subagentFilterEmpty": "No completion record for this subagent in this session.",
-      "runInput": "Input",
-      "runOutput": "Output",
-      "runThinking": "Thinking",
-      "runSummary": "Summary",
-      "runLive": "Live",
-      "tasksEmpty": "Task steps will appear here as they run.",
+      "planTasksEmpty": "This session has no planned tasks",
+      "taskResult": "Result",
+      "taskDependsOn": "Depends on: {deps}",
+      "taskTokenUsage": "{n} tokens",
+      "taskStatus": {
+        "pending": "Pending",
+        "running": "Running",
+        "done": "Done",
+        "error": "Failed",
+        "blocked": "Waiting on upstream",
+        "skipped": "Skipped",
+        "waiting": "Waiting for approval"
+      },
       "artifactsDiagnostic": "{count} unloaded artifacts detected",
       "artifactsEmptyLead": "No artifacts have been produced in this session yet",
       "artifactsEmptySub": "Send a task and Marguerite will produce documents, spreadsheets, or code",
@@ -6167,15 +6758,15 @@
         "title": "Conversation production line",
         "armSwitchLabel": "Arm the production line",
         "armExplain": "While armed, send dispatches this line instead of one plain chat turn",
-        "armOn": "Armed - send dispatches this line",
-        "armOff": "Off - send starts a plain chat turn",
+        "armOn": "Line dispatch",
+        "armOff": "Plain chat",
         "armRefused": "Can't arm yet: {error}",
         "armButBlocked": "Armed, but dispatch is still blocked ({count})",
         "gate": {
-            "allow": "Allowed",
-            "confirm": "Confirm",
-            "deny": "Denied",
-            "unknown": "Gate unknown"
+          "allow": "Allowed",
+          "confirm": "Confirm",
+          "deny": "Denied",
+          "unknown": "Pending"
         },
         "gateStrictest": "The verdict is the strictest across all stages - {stages} drives it.",
         "gateStrictestNoStage": "The verdict is the strictest across all stages.",
@@ -6191,7 +6782,9 @@
         "goalLabel": "Goal this turn",
         "goalMissing": "not set",
         "goalHintDraft": "It is the sentence in the message box - write there to change what the line aims at.",
-        "goalHintStored": "Reusing the goal last dispatched - typing a sentence in the box replaces it."
+        "goalHintStored": "Reusing the goal last dispatched - typing a sentence in the box replaces it.",
+        "armOnTitle": "Line armed: Send dispatches this line. Click to disarm.",
+        "armOffTitle": "Line off: Send runs a plain chat turn. Turn this on to dispatch the line instead."
       },
       "run": {
         "title": "Production line run",
@@ -6307,7 +6900,55 @@
         "castLabel": "Cast",
         "autonomyLabel": "Autonomy"
       }
-    }
+    },
+    "roles": {
+      "you": "You",
+      "assistant": "Assistant"
+    },
+    "errorCard": {
+      "deliverySaved": "Your message is saved. This turn got no reply — no need to send it again.",
+      "deliveryNotSent": "Your message was not sent. The draft is still in the composer — edit and resend when ready.",
+      "deliveryUnknown": "We can’t confirm whether this message was saved. If the composer is empty, don’t resend it.",
+      "technical": "Technical details",
+      "notProvided": "Not provided",
+      "requestId": "Request ID",
+      "model": "Model",
+      "status": "Status code",
+      "time": "Time",
+      "raw": "Raw error",
+      "retryNeedsManualResend": "This turn’s request ID is no longer in memory (the page may have reloaded). The text is back in the composer; sending again will add a new record.",
+      "kind": {
+        "provider_unreachable": {
+          "title": "Can’t reach the model provider",
+          "advice": "Check your network, base URL, or provider status, then retry — or switch to another model."
+        },
+        "timeout": {
+          "title": "The model provider timed out",
+          "advice": "Retry once; if it keeps timing out, switch to a lighter model or check your network."
+        },
+        "rate_limited": {
+          "title": "Rate-limited or out of quota",
+          "advice": "Wait a moment and retry; if your quota is exhausted, switch models or top up."
+        },
+        "auth_invalid": {
+          "title": "The model provider rejected the API key",
+          "advice": "Check whether the API key is correct and not expired, save it, then retry."
+        },
+        "refused": {
+          "title": "The request was rejected by the model provider",
+          "advice": "Adjust the prompt or reduce the request size; you can also try another model."
+        },
+        "unknown": {
+          "title": "This turn failed",
+          "advice": "Retry first; if it still fails, open the logs and share the request ID with support."
+        }
+      }
+    },
+    "quote": "Quote",
+    "shareCopySelected": "Copy selected",
+    "shareExportSelected": "Export selected",
+    "shareRerunSelected": "Rerun selected",
+    "shareSelectAssistant": "Select at least one assistant reply to rerun"
   },
   "shared": {
     "loading": "Loading",
@@ -6342,7 +6983,12 @@
       "groupModels": "Models",
       "groupTeams": "Teams",
       "groupAgents": "Agents",
-      "groupModes": "Modes"
+      "groupModes": "Modes",
+      "actionChatCopyLast": "Copy last reply",
+      "actionChatJumpLatest": "Jump to latest",
+      "actionChatSelectMessages": "Select messages",
+      "actionChatExport": "Export conversation",
+      "actionChatFocusComposer": "Focus composer"
     },
     "toast": {
       "dismiss": "Dismiss notification"
@@ -6362,7 +7008,7 @@
       "noMatches": "No matches",
       "noConversations": "No tasks yet.",
       "startChat": "Start a task",
-      "linkSessions": "Sessions",
+      "linkSessions": "Task history",
       "currentTask": "Current task",
       "untitledTask": "Untitled task",
       "linkOverview": "Overview",
@@ -6438,6 +7084,22 @@
       "newChat": {
         "label": "New chat",
         "description": "Start a new chat against your preferred agent. Disabled by default — enable it to bind a key."
+      },
+      "toggleDock": {
+        "label": "Toggle dock",
+        "description": "Show, expand, or hide the bottom dock."
+      },
+      "toggleInspector": {
+        "label": "Toggle inspector",
+        "description": "Open or close the right inspector panel."
+      },
+      "toggleBottomPanel": {
+        "label": "Toggle bottom panel",
+        "description": "Open or close the large pull-up panel above the dock."
+      },
+      "toggleTopPanel": {
+        "label": "Toggle notifications",
+        "description": "Open or close the top notifications, approvals, and system-status dropdown."
       }
     },
     "runTrace": {
@@ -6577,7 +7239,10 @@
     "orchestraAria": "Marguerite starting up",
     "orchestraTagline": "Agents, subagents, tools, memory, and knowledge — waking as one orchestra.",
     "enterWorkspace": "Enter workspace",
-    "pressEnter": "or press Enter"
+    "pressEnter": "or press Enter",
+    "continue": "Continue",
+    "skip": "Skip",
+    "keyHint": "Enter / Esc to skip"
   },
   "island": {
     "title": "Island Workspace",
@@ -6726,13 +7391,13 @@
       "empty": "No deliverables yet. Generated files appear here as soon as they are written."
     },
     "review": {
-    "pending": "Needs review",
-    "approved": "Approved",
-    "flagged": "Sent back",
-    "approve": "Approve",
-    "flag": "Send back",
-    "openArtifact": "Open artifact",
-    "hint": "Review verdicts are given by you and stored locally; they do not pause the backend pipeline yet."
+      "pending": "Needs review",
+      "approved": "Approved",
+      "flagged": "Sent back",
+      "approve": "Approve",
+      "flag": "Send back",
+      "openArtifact": "Open artifact",
+      "hint": "Review verdicts are given by you and stored locally; they do not pause the backend pipeline yet."
     },
     "runStatus": {
       "idle": "Idle",
@@ -6804,7 +7469,7 @@
     "setupNeeded": "Setup needed",
     "setupNeededHint": "Gateway connected but not configured. Set up a model provider to start chatting.",
     "gotoTopbarBadge": "Switch modes from the top-bar badge",
-    "bloomParallelOff": "Swarm parallel is off. Switch to Bloom mode to enable it."
+    "bloomParallelOff": "Swarm parallelism is off. Switch to swarm mode to enable it."
   },
   "mode": {
     "intensityCollapsed": "\"{picked}\" runs as \"{applied}\": the Ask and Plan columns have no intensity axis — intensity only applies to Act.",
@@ -6834,13 +7499,13 @@
       "plan": "Plan",
       "agent": "Agent",
       "ensemble": "Ensemble",
-      "bloom": "Bloom",
+      "bloom": "Swarm",
       "omni-transcend": "Omni Transcend"
     },
     "hint": {
       "plan": "Read-only exploration · writes a plan for approval before acting",
       "agent": "Default mode · free reads, write operations ask for confirmation",
-      "ensemble": "Parallel candidates · MAX four-phase fusion picks the best",
+      "ensemble": "Parallel candidates · four-stage fusion dispatch picks the best",
       "bloom": "Declarative thinking depth and verification passes",
       "omni-transcend": "Cross-modal synthesis · cross-checks multi-source evidence"
     },
@@ -6859,6 +7524,8 @@
     "title": "Device 3D Twin",
     "teaching": "Teaching simulation · not measured",
     "demo": "Demo data · no real device connected",
+    "connected": "Connected · {count} entities",
+    "error": "Device read failed",
     "viewLabel": "View states",
     "state": {
       "product": "Whole",
@@ -6881,7 +7548,7 @@
   },
   "plugins": {
     "title": "Plugins",
-    "subtitle": "DSH-imported manifests, their workbench adaptation status, and live toggles. Import, edit, delete manifests and manage MCP processes.",
+    "subtitle": "Third-party plugin manifests, their workbench adaptation status, and live toggles. Import, edit, delete manifests and manage MCP processes.",
     "searchPlaceholder": "Search plugins…",
     "refresh": "Refresh",
     "createSkill": "Create skill",
@@ -6954,7 +7621,12 @@
       "reloadedNotice": "Reloaded {name}"
     },
     "market": {
-      "title": "Plugin market (DSH ecosystem + third-party imports)",
+      "title": "Plugin market (third-party plugin ecosystem + imports)",
+      "privateTitle": "Private assets",
+      "privateDesc": "Only assets covered by the signed entitlement are returned. The public plugin market is unaffected.",
+      "privateDownload": "Download",
+      "privateEmpty": "No private assets are currently available for this entitlement.",
+      "privateRequestFailed": "The private asset request could not be completed.",
       "auditAll": "Audit all",
       "installAll": "Install all plugins",
       "auditFailed": "Audit failed",
@@ -6980,7 +7652,7 @@
       "importFailed": "Import failed: {error}",
       "exportSuccess": "Exported manifest {name} (the content was placed in the box below, ready to copy and share)",
       "exportFailed": "Export failed",
-      "batchResult": "Batch install: {ok} of {total} succeeded (runtime registration takes effect after the Gateway restarts)"
+      "batchResult": "Installed {installed} · already present {already} · failed {failed}"
     },
     "harness": {
       "catalogTitle": "DeepSeek Harness ecosystem ({count} upstream repos · distillation blueprint, market.harness)",
@@ -7051,7 +7723,7 @@
       "colPlugin": "Plugin",
       "colVersion": "Version",
       "colState": "State",
-      "colAdaptation": "DSH adaptation",
+      "colAdaptation": "Third-party plugin adaptation",
       "colMcp": "MCP process",
       "colAction": "Actions",
       "adaptationNone": "No mapping",
@@ -7062,7 +7734,7 @@
       "detailLoading": "Loading plugin details…",
       "detailFailed": "Failed to load details: {error}",
       "detailUnsupported": "This daemon does not expose plugins.detail; restart the app to load the new gateway.",
-      "adaptationTitle": "DSH adaptation",
+      "adaptationTitle": "Third-party plugin adaptation status",
       "adaptationRpc": "Native RPCs",
       "adaptationUi": "Native pages",
       "metaTitle": "Manifest",
@@ -7093,12 +7765,12 @@
       "save": "Save manifest",
       "saving": "Saving…",
       "saved": "Saved {name}",
-      "urlPlaceholder": "Manifest URL (https://…/xxx.plugin.json)",
+      "urlPlaceholder": "Artifact URL registered in the index (registered sources only)",
       "installUrl": "Install from URL",
       "urlInstalled": "Installed from URL",
       "urlFailed": "URL install failed",
       "empty": "No plugins match the current filter.",
-      "boundary": "Enable/disable rewrites registry.json and reruns DI. Declarative plugins have no native entry; their features are provided by the native RPCs shown in the adaptation panel."
+      "boundary": "Toggles rewrite registry.json and re-run dependency injection. Declarative plugins have no native entry point; their features are provided by the native RPCs listed in “Third-party plugin adaptation”."
     }
   },
   "shell": {
@@ -7119,7 +7791,7 @@
       "reason": {
         "noActiveSession": "No active session",
         "signalsIncomplete": "Gateway signals not ready",
-        "noToolCalls": "Session open, no tool calls yet",
+        "noToolCalls": "Task running, no tool calls yet",
         "toolsRunning": "Tool groups in flight: {count}",
         "awaitingConfirmation": "Awaiting your decision: {count}"
       },
@@ -7187,6 +7859,17 @@
       "journalNotWal": "WAL not active",
       "scopeJsonExits": "counts JSON/append write exits only; SQLite transactions excluded",
       "note": "The write count accumulates since this process started and resets on restart; journal mode and directory sizes are read live from disk on each refresh."
+    },
+    "diagnostics": {
+      "title": "Wiring diagnostics (live read-only RPC readings)",
+      "note": "Each reading comes from the RPC's real response; when an older gateway lacks a method it is labelled unsupported instead of showing a fabricated number.",
+      "unsupported": "Unsupported",
+      "failed": "Read failed",
+      "timeout": "Timed out",
+      "timeoutCount": "{count} timed out",
+      "failedCount": "{count} failed",
+      "showFailures": "Show failed readings ({count})",
+      "timeoutAfter": "No response within {ms}ms"
     },
     "sidecarDegradedTitle": "Sidecar capability degraded",
     "sidecarMissing": "Missing dependencies: {modules}",
@@ -7397,7 +8080,7 @@
   "artifacts": {
     "navLabel": "My files",
     "title": "My files",
-    "subtitle": "Artifacts produced by agents across all sessions. Only files registered in the ledger appear here; a file that is gone from disk is marked.",
+    "subtitle": "Artifacts produced by agents across all tasks. Only files registered in the ledger appear here; a file that is gone from disk is marked.",
     "refresh": "Refresh",
     "empty": "No artifacts yet. Files created by agents will show up here.",
     "open": "Open",
@@ -7440,7 +8123,7 @@
     "subtitle": "Real ledger evidence: runs, items, success rate, P95 latency, token totals and skill coverage",
     "refresh": "Refresh",
     "limit": "Limit",
-    "allSessions": "All sessions",
+    "allSessions": "All tasks",
     "kpi": {
       "runs": "Runs",
       "items": "Items",
@@ -7454,7 +8137,7 @@
       "empty": "No run records yet",
       "unavailable": "Run ledger unavailable",
       "runId": "Run",
-      "session": "Session",
+      "session": "Task",
       "target": "Target",
       "started": "Started",
       "status": "Status",
@@ -7500,9 +8183,9 @@
     },
     "insights": {
       "title": "Task review",
-      "window": "Recent sessions",
+      "window": "Recent tasks",
       "unavailable": "Review data unavailable",
-      "sessions": "{count} sessions",
+      "sessions": "{count} tasks",
       "turns": "{count} reply turns",
       "toolCalls": "{count} tool calls",
       "toolFailures": "{count} tool failures",
@@ -7523,9 +8206,9 @@
       "failures": "Failures",
       "unknown": "Unknown",
       "avg": "Avg duration",
-      "sessionsTitle": "Session performance",
-      "noSessions": "No sessions in the selected range",
-      "session": "Session",
+      "sessionsTitle": "Task performance",
+      "noSessions": "No tasks in the selected range",
+      "session": "Task",
       "messages": "Messages",
       "toolCallsShort": "Tools",
       "thinkingChars": "Thinking chars",
@@ -7714,6 +8397,8 @@
       "coverageMerged": "{count} merged",
       "coveragePlugins": "Plugin refs: {refs} (resolved {resolved}, unresolved {unresolved})",
       "coverageUnavailable": "Statistics unavailable",
+      "pageTitle": "Skills & Channels",
+      "pageSubtitle": "Composable agent capabilities, plus channels that connect external messages to tasks.",
       "tabSkills": "Skills",
       "tabTools": "Tools & MCP",
       "tabProposals": "Proposals",
@@ -7922,6 +8607,29 @@
     "page": {
       "title": "Tools",
       "subtitle": "Every built-in tool and MCP tool the agent can use, with per-tool switches applied on the next turn.",
+      "ledger": {
+        "open": "Unverified entries",
+        "title": "Unverified side-effect entries",
+        "hint": "started/unknown entries need external verification. Same-argument non-idempotent writes are blocked until resolved (result >64KB or unknown outcome = not replayable).",
+        "empty": "No unverified entries.",
+        "loadFailed": "Failed to load the tool ledger: {error}",
+        "colKey": "Idem key",
+        "colTool": "Tool",
+        "colState": "State",
+        "colAttempts": "Attempts",
+        "colUpdated": "Updated",
+        "colActions": "Actions",
+        "resolve": "Resolve",
+        "reasonPlaceholder": "Reason (required)",
+        "resolutionCompleted": "Verified completed",
+        "resolutionNotStarted": "Verified not started",
+        "resolutionAbandoned": "Abandoned",
+        "confirm": "Confirm resolve",
+        "cancel": "Cancel",
+        "resolved": "Resolved {key}",
+        "resolveFailed": "Resolve failed: {error}",
+        "close": "Close"
+      },
       "refresh": "Refresh",
       "probeMcp": "Probe MCP tools",
       "probing": "Probing…",
@@ -7987,6 +8695,953 @@
       "now": "just now",
       "minutes": "{n} min",
       "hours": "{n} h"
+    }
+  },
+  "miniapp": {
+    "navLabel": "Mini apps",
+    "title": "Mini app studio",
+    "subtitle": "One-line brief to a runnable mini-program (WeChat / Douyin / Alipay)",
+    "brief": "One-line brief",
+    "platform": "Platform",
+    "generate": "Scaffold",
+    "loading": "Scaffolding…",
+    "empty": {
+      "title": "No project yet",
+      "body": "Write a one-line brief, pick a platform, then choose Scaffold. The result stays only until you leave this page."
+    },
+    "briefRequired": "Write a one-line brief first.",
+    "failed": "Scaffold failed: {error}. Check the gateway logs, then rephrase and retry.",
+    "diagnose": "Diagnose",
+    "fix": "Auto-fix",
+    "fixed": "Fixed",
+    "diagnosing": "Diagnosing…"
+  },
+  "registry": {
+    "title": "System registration",
+    "subtitle": "Register app id / version / path under HKCU for compliance audits; never HKLM, never autostart.",
+    "status": {
+      "registered": "Registered",
+      "absent": "Not registered"
+    },
+    "action": {
+      "register": "Write registration",
+      "unregister": "Remove registration"
+    },
+    "failed": "Operation failed: retry as the current user.",
+    "installPath": "Install path",
+    "version": "Version"
+  },
+  "updateFlow": {
+    "preflightTitle": "Checking update readiness",
+    "preflightBody": "Checking version compatibility, local gateway, running tasks, disk space, and write access before downloading.",
+    "blockedTitle": "Not ready to update yet",
+    "blockedBody": "Every item below must pass before the update can start. Fix the failed items, then retry.",
+    "checkVersion": "Version compatibility",
+    "checkGateway": "Local gateway",
+    "checkTasks": "Running tasks",
+    "checkDisk": "Disk space",
+    "checkWrite": "Write access",
+    "checkSource": "Update source",
+    "checkOther": "Other check",
+    "checkOk": "Passed",
+    "retryCheck": "Re-check",
+    "diskTitle": "Not enough disk space",
+    "diskBody": "The installer and the previous-version backup need more free space. Clean up the disk or change the install location, then retry.",
+    "permissionTitle": "No write access to the install folder",
+    "permissionBody": "Windows denied writing to the install folder. Run Marguerite as administrator, or install it in a writable folder, then retry.",
+    "tasksTitle": "Tasks are still running",
+    "tasksBody": "Updating restarts the app. Wait for the running tasks to finish, or stop them in the task list, then retry.",
+    "versionTitle": "The update is not compatible",
+    "versionBody": "The package does not match this version or this system architecture. Download the correct installer from the release page.",
+    "downloadFailedTitle": "Download did not finish",
+    "downloadFailedBody": "The installer was not downloaded, so nothing on disk changed. Check the network or proxy and retry.",
+    "integrityTitle": "Installer verification failed",
+    "integrityBody": "The downloaded package did not pass signature verification and was not installed. Delete it and download again.",
+    "installFailedTitle": "Installation did not finish",
+    "installFailedBody": "The installer reported a failure. Retry, or run the saved installer manually. Your previous version is kept and can be restored.",
+    "rollbackFailedTitle": "Rollback is unavailable",
+    "rollbackFailedBody": "No usable previous-version backup was found. Download the previous version from the release page and install it manually.",
+    "readyTitle": "Installer downloaded and verified",
+    "readyBody": "Click \"Install and restart\" to launch the installer. The app closes during installation and reopens when it finishes.",
+    "installerPathLabel": "Installer path",
+    "installerSizeLabel": "Installer size",
+    "installNow": "Install and restart",
+    "revealInstaller": "Show in folder",
+    "installingTitle": "Starting the installer",
+    "installingBody": "Marguerite will close while the installer runs. If it does not reopen, use \"Rollback to previous version\" on the next launch.",
+    "recoveryEyebrow": "Previous update incomplete",
+    "recoveryTitle": "The last update did not finish",
+    "recoveryBody": "You are still running {current}. Target version {target} was not installed. The installer is saved locally; you can retry or roll back.",
+    "recoveryRetry": "Retry install",
+    "recoveryDismiss": "Keep using this version",
+    "rollback": "Roll back to previous version",
+    "rollingBack": "Switching back to the previous version",
+    "rollingBackBody": "The previous version will start in a few seconds. This window will close.",
+    "rollbackUnavailable": "No previous-version backup was found. Download {version} from the release page.",
+    "exportDiagnostics": "Export diagnostics",
+    "exporting": "Exporting…",
+    "exported": "Diagnostics exported: {path} ({size})",
+    "exportFailed": "Diagnostics export failed: {error}",
+    "supportHint": "Attach the diagnostics package when you report this. Suggested channel:",
+    "statePreserved": "The update will not reset your theme, layout, or task records.",
+    "retry": "Retry",
+    "logPathLabel": "Update log"
+  },
+  "gatewayFailure": {
+    "gatewayNotRunningTitle": "The local gateway is not running",
+    "gatewayNotRunningBody": "The page is open, but the local gateway that serves it is not running, so the connection was refused. \"Restart gateway\" brings the local service back.",
+    "restartGateway": "Restart gateway",
+    "restartUnavailable": "Restarting the gateway is only available in the desktop app.",
+    "restartFailed": "Could not restart the gateway: {error}",
+    "handshakeTimeoutTitle": "The gateway is up, but the handshake timed out",
+    "handshakeTimeoutBody": "The gateway process exists, but the WebSocket did not finish its handshake within 15 seconds. Startup may still be in progress, or a proxy/firewall is blocking the loopback connection. Try \"Reconnect\".",
+    "reconnect": "Reconnect",
+    "versionMismatchTitle": "The interface and gateway versions differ",
+    "versionMismatchBody": "This interface is {expected}, but the gateway reports {actual}. An old process may still hold the port, or the app was not restarted after updating. Reloading usually fixes it; otherwise quit the old process.",
+    "reload": "Reload interface",
+    "networkUnreachableTitle": "Network unreachable",
+    "networkUnreachableBody": "The local network is unavailable, or a proxy/firewall is blocking the connection to the local gateway. Restore the network, then retry.",
+    "retry": "Retry",
+    "viewLogs": "View logs",
+    "openConnectionSettings": "Connection settings",
+    "dismiss": "Do not show again this session",
+    "detail": "Technical detail"
+  },
+  "supportChannel": {
+    "lastExport": "Last export: {time}",
+    "neverExported": "No diagnostics package exported yet",
+    "submitHint": "Suggested channel: GitHub Issues (attach the diagnostics package): {url}",
+    "openIssues": "Open Issues",
+    "contentUnavailable": "Desktop export packs logs and a redacted configuration summary only; conversation content is not included."
+  },
+  "appControl": {
+    "title": "App Control",
+    "subtitle": "Semantically drive this app's UI: enumerate interactive elements → click / fill / press / read; run a one-click sweep over every route. Complementary to Computer Use (pixel-level mouse and keyboard) and Browser Cockpit (external CDP) — this layer operates the DOM directly, stably and assertably.",
+    "refreshInventory": "Refresh element inventory",
+    "copyInventory": "Copy inventory JSON",
+    "currentRoute": "Current route",
+    "interactiveElements": "Interactive elements",
+    "externalEntry": "External entry",
+    "elementList": "Element inventory",
+    "filterPlaceholder": "Filter by name / role / testid",
+    "col": {
+      "role": "Role",
+      "name": "Name",
+      "status": "Status",
+      "route": "Route",
+      "result": "Result",
+      "elements": "Elements",
+      "issues": "Alerts / errors",
+      "ms": "Time"
+    },
+    "noName": "(no name)",
+    "disabled": "Disabled",
+    "clickable": "Clickable",
+    "details": "Details",
+    "click": "Click",
+    "emptyElements": "No matching interactive elements (the page may still be loading — click Refresh in the top right).",
+    "selectedElement": "Selected element",
+    "selector": "Selector",
+    "position": "Position",
+    "currentValue": "Current value",
+    "read": "Read",
+    "fillPlaceholder": "Value to fill",
+    "fill": "Fill",
+    "emptySelected": "Select an element from the list on the left to click / read / fill it.",
+    "keys": "Keys",
+    "keyPlaceholder": "e.g. Enter / Escape / k",
+    "send": "Send",
+    "fullScan": "Full route sweep",
+    "routes": "Routes",
+    "scanning": "Scanning {done}/{total}",
+    "startScan": "Start sweep",
+    "scanHint": "Criteria: real navigation → wait for render → collect \"interactive element count / role=alert text / uncaught errors / console.error\". Any alert or error fails the route. The sweep briefly switches pages, then returns here automatically.",
+    "passed": "Passed",
+    "failed": "Failed",
+    "duration": "Duration",
+    "copyScan": "Copy result JSON",
+    "failedRoutes": "Failed routes ({count})",
+    "unknownReason": "unknown reason",
+    "pass": "Pass",
+    "fail": "Fail",
+    "noScanResults": "No sweep results yet. Click \"Start sweep\" to visit each page.",
+    "actionLog": "Action log",
+    "clear": "Clear",
+    "noActions": "(no actions yet)",
+    "log": {
+      "clickSuccess": "Click succeeded: {name}",
+      "clickFailed": "Click failed: {error}",
+      "readResult": "Read {name} = {value}",
+      "readFailed": "Read failed: {error}",
+      "fillSuccess": "Fill succeeded: {name} = {value}",
+      "fillFailed": "Fill failed: {error}",
+      "keysSent": "Key sent: {combo}",
+      "keysFailed": "Key failed: {error}",
+      "copiedElements": "Copied {count} elements to clipboard",
+      "copyFailed": "Copy failed: {error}",
+      "copiedScan": "Copied {count} sweep results to clipboard",
+      "scanAdvice": "Check the \"Failed routes\" list first: {routes}"
+    },
+    "listSeparator": ", "
+  },
+  "brain": {
+    "title": "🧠 Viky · Shared Brain",
+    "subtitle": "Digital-life consciousness engine (PSI · quantum cognition · global workspace) — the LLM is the language cortex; the PSI brain loop comes first.",
+    "phiLabel": "Self-presence Φ",
+    "dominantMood": "Dominant mood: {mood}",
+    "circadian": "Phase rhythm: {phase}",
+    "cycleLearn": "Cycles / learned: {cycles} · {learned}",
+    "causalEdges": "Causal edges: {count}",
+    "emotionsTitle": "Eight-dimensional live emotion",
+    "noSnapshotNote": "No engine snapshot, so emotion dimensions are hidden (not filled with a 50% default).",
+    "dim": {
+      "valence": "Valence",
+      "arousal": "Arousal",
+      "curiosity": "Curiosity",
+      "confidence": "Confidence",
+      "connection": "Connection",
+      "growth": "Growth",
+      "certainty": "Certainty",
+      "existence": "Existence"
+    },
+    "assetsTitle": "Shared brain · local knowledge assets",
+    "assetsNote": "Shared brain = fully local knowledge base (kb BM25 × vector hybrid retrieval) + memory (sensory/short-term/long-term tiers) + relation graph + code intelligence index. Every task passes through the PSI brain loop first, then the LLM language cortex responds — brain and execution stay separate.",
+    "runCycle": "🔄 Trigger one PSI cycle",
+    "refresh": "🔄 Refresh status",
+    "notice": {
+      "offline": "Gateway not connected; brain status is unavailable.",
+      "unsupported": "brain.status is not provided by this deployment (PSI engine not installed).",
+      "empty": "brain.status responded but returned no engine snapshot.",
+      "readFailed": "Failed to read brain status: {error}"
+    },
+    "asset": {
+      "knowledgePages": "Knowledge pages",
+      "graphEntities": "Graph entities",
+      "graphRelations": "Graph relations",
+      "failed": "{count} asset probes failed (their cells are hidden, not counted as 0)"
+    },
+    "cycle": {
+      "decision": "Decision: \"{chosen}\"",
+      "noResult": "The PSI cycle returned no result.",
+      "failed": "Trigger failed: {error}",
+      "input": "A thought triggered manually from the shared brain panel"
+    }
+  },
+  "changelogPage": {
+    "kicker": "Marguerite · Field Notes",
+    "title": "Changelog",
+    "lead": "What shipped, in the house editorial voice — a page you read, not one you operate, so it can afford the broadsheet treatment the console never should.",
+    "tag": "Theme engine · rollout",
+    "coverage": "3 / 4 stages",
+    "entry": {
+      "v03": {
+        "title": "A pluggable theme engine",
+        "body": "Light and dark moved onto a layered token contract, and expressive skins can now plug in per route. This page is the first one to opt in — the console itself stays on the Instrument system."
+      },
+      "v02": {
+        "title": "Instrument redesign",
+        "body": "Radius-as-rank, machined elevation, and a single strike accent replaced the uniform, over-rounded look — the foundation the theme layer now generalises."
+      }
+    }
+  },
+  "fleet": {
+    "title": "Model Fleet",
+    "subtitle": "Multi-role parallel orchestration — Architect / Builder / Reviewer working alongside tools, memory, and retrieval. Describe one task and the best execution path is recommended automatically.",
+    "refresh": "Refresh",
+    "roleMeta": "{provider} · reasoning {reasoning} · concurrency {concurrency}",
+    "activatePrompt": "Run as {role}: ",
+    "routeTitle": "Task routing",
+    "routePlaceholder": "Describe the task; AI will recommend the best role…",
+    "routing": "Recommending…",
+    "recommend": "Recommend role",
+    "recommended": "Recommended role: {role}",
+    "loadFailed": "Load failed: {error}",
+    "routeFailed": "Routing failed: {error}",
+    "probing": "Probing…",
+    "probeFailed": "Probe failed: {error}",
+    "metaProbed": "{method} · measured",
+    "metaUnprobed": "{method} · not probed",
+    "cap": {
+      "memory": {
+        "title": "Long-term memory",
+        "detail": "Cross-session memory and preference retention with controllable recall boundaries.",
+        "probed": "{layers} layers · {reachable} reachable"
+      },
+      "retrieval": {
+        "title": "Hybrid retrieval",
+        "detail": "Vector + keyword + graph paths; fewer tokens, higher hit rate; backed by kb.search / memory.*.search.",
+        "meta": "no dedicated runtime probe endpoint"
+      },
+      "knowledge": {
+        "title": "Knowledge base",
+        "detail": "Structured knowledge pages and relation edges shared by office and coding work.",
+        "probed": "{documents} pages · {chunks} chunks",
+        "probedWithEngine": "{documents} pages · {chunks} chunks · {engine}"
+      },
+      "tools": {
+        "title": "Tool runtime",
+        "detail": "Office, terminal, browser, sandbox — fanned out on demand without burning context.",
+        "probed": "{enabled} available",
+        "disabled": " · {disabled} disabled"
+      }
+    }
+  },
+  "poker": {
+    "title": "Texas Hold'em",
+    "hallSubtitle": "Game lobby · Token wager — multi-player table (you + AI seats, Tokens are in-game chips)",
+    "blinds": "Blinds {sb}/{bb} · {street} · Pot {pot}",
+    "refresh": "Refresh",
+    "placeholder": {
+      "roomName": "Room name",
+      "smallBlind": "Small blind",
+      "bigBlind": "Big blind"
+    },
+    "creating": "Creating…",
+    "createRoom": "Create room and start (1 player + 2 AI)",
+    "board": "Community cards",
+    "toDeal": "To deal",
+    "dealer": "dealer",
+    "you": "you",
+    "hiddenCard": "?",
+    "folded": "Folded",
+    "allIn": "All-in",
+    "acting": "Acting",
+    "committed": "Committed {amount}",
+    "lastAction": "Last action: {action}",
+    "won": "{player} wins {amount} Tokens",
+    "nextHand": "Next hand",
+    "action": {
+      "fold": "Fold",
+      "check": "Check",
+      "call": "Call {amount}",
+      "raiseTo": "Raise to ≥{amount}",
+      "raise": "Raise",
+      "allIn": "All-in"
+    },
+    "waiting": "Waiting for {name}…",
+    "street": {
+      "preflop": "Preflop",
+      "flop": "Flop",
+      "turn": "Turn",
+      "river": "River",
+      "showdown": "Showdown"
+    },
+    "default": {
+      "roomName": "Jasmine Table",
+      "human": "You",
+      "bot1": "Moss",
+      "bot2": "Xingli"
+    },
+    "seat": "Seat {seat}",
+    "createFailed": "Create failed"
+  },
+  "splashPage": {
+    "skipAria": "Skip splash animation",
+    "skipLabel": "SKIP",
+    "tagline": "Wish-driven agent workspace",
+    "inputHint": "✨ Say something…"
+  },
+  "sshCollab": {
+    "title": "Enterprise Collaboration · SSH",
+    "subtitle": "Host ledger + connectivity probing (reuses the deployment/terminal SSH toolchain; no passwords stored, only key paths)",
+    "refresh": "Refresh",
+    "hostListTitle": "Host list (collab.ssh.list)",
+    "col": {
+      "name": "Name",
+      "host": "Address",
+      "userPort": "User / port",
+      "key": "Key",
+      "actions": "Actions"
+    },
+    "defaultAuth": "(default auth)",
+    "probe": "Probe",
+    "delete": "Delete",
+    "empty": "No SSH hosts configured",
+    "addTitle": "Add host",
+    "placeholder": {
+      "name": "Name",
+      "host": "host (e.g. 10.0.0.2)",
+      "user": "user",
+      "port": "port (22)",
+      "key": "Key path (optional)",
+      "selectHost": "Select host",
+      "command": "Command (e.g. uptime / df -h / systemctl status)"
+    },
+    "add": "Add",
+    "execTitle": "Remote execution (collab.ssh.exec)",
+    "run": "Run",
+    "exitCode": "Exit code {code}",
+    "success": "Success",
+    "failure": "Failed",
+    "deleteTitle": "Delete SSH host",
+    "deleteBody": "Remove \"{name}\" {where} from the host ledger. Only the local ledger record is removed; the remote host itself is untouched.",
+    "deleteWhere": "({user}{'@'}{host}:{port})",
+    "confirmExecTitle": "Confirm remote execution",
+    "confirmExecBody": "Run the command on {where}:\n{command}\nThe command runs directly on the remote host.",
+    "execWhere": "{name} ({user}{'@'}{host}:{port})"
+  },
+  "wallpaper": {
+    "title": "Skin Center · Wallpaper",
+    "subtitle": "Web UI plugin wallpapers: preset gradient library / local image and video wallpapers (static + animated) / immersive theme preview",
+    "clear": "Clear wallpaper",
+    "immersivePreview": "Immersive preview",
+    "presetsTitle": "Preset wallpaper library (6 built in: 1 exclusive visual + 5 theme-token gradients)",
+    "inUse": "In use",
+    "localTitle": "Local wallpaper library (pick images / videos from this device)",
+    "localHint": "Images can persist through localStorage (≤ 2 MB, retained after refresh); videos and oversized images only last for the current session (browser security limits, no fake persistence).",
+    "pickImage": "Choose image (jpg/png/webp/gif)",
+    "pickVideo": "Choose video (mp4/webm, animated wallpaper)",
+    "immersiveTitle": "Immersive theme",
+    "immersiveHint": "The static wallpaper fills the page background; immersive preview shows animated wallpapers full-screen (looping video + stretched still image). Exit to restore the workspace.",
+    "applyBackground": "Apply as page background",
+    "veilTitle": "Panel veil (theme × wallpaper legibility)",
+    "veilHint": "Higher values make content panels more opaque and body text steadier; lower values show the wallpaper more. Image wallpapers raise the floor automatically from sampled luminance, keeping body contrast at least 4.5:1 (WCAG AA).",
+    "veilAria": "Panel veil strength",
+    "veilGuard": "Raised to {alpha}% by the contrast guard",
+    "previewAlt": "Wallpaper preview",
+    "exitImmersive": "Click anywhere to exit immersive preview",
+    "presets": {
+      "marguerite": "Marguerite · Starry Night (exclusive)",
+      "aurora": "Aurora · Blue Orange",
+      "dusk": "Dusk · Ink Color",
+      "ink": "Ink Wash · Blue Gray",
+      "ember": "Ember · Warm Orange",
+      "night": "Night Flight · Deep Blue"
+    },
+    "note": {
+      "presetApplied": "Preset wallpaper applied: {label}",
+      "cleared": "Wallpaper cleared",
+      "imagePickedPersisted": "Selected: {file} ({kb} KB) — persisted, retained after refresh",
+      "imagePickedSession": "Selected: {file} ({kb} KB) — over 2 MB, only for this session",
+      "imageApplied": "Local image wallpaper applied",
+      "videoPicked": "Video selected (animated wallpaper): {file} ({kb} KB) — only for this session; click \"Immersive preview\" to loop it",
+      "videoLoaded": "Animated wallpaper loaded (video loop)",
+      "presetRestored": "Restored the last preset wallpaper: {label}",
+      "imageRestored": "Restored the local image wallpaper from the last session"
+    }
+  },
+  "controlCenter": {
+    "title": "Control Center",
+    "subtitle": "Runtime mode · reasoning spec · cache hits · capability matrix · 4-endpoint heartbeat",
+    "refresh": "Refresh",
+    "beats": {
+      "title": "4-endpoint heartbeat: online = green · offline/unknown = gray, honest, never faked",
+      "itemTitle": "{label} · {hint} · {status}",
+      "online": "online",
+      "offline": "not connected"
+    },
+    "endpoint": {
+      "cli": "terminal bin reachable",
+      "tui": "ratatui workbench",
+      "gui": "desktop shell",
+      "web": "this console (Vue3)"
+    },
+    "mode": {
+      "cardTitle": "Runtime mode (mode.get / mode.switch)",
+      "current": "Current: {mode}",
+      "risk": "Risk: {risk}",
+      "tools": "Tools allowed {allowed} / denied {denied}"
+    },
+    "loadFailed": "Load failed: {error}",
+    "anchor": {
+      "title": "Swarm three-stage anchoring (mode.stage · {source})",
+      "source": {
+        "session": "session-advanced",
+        "spec": "spec-derived",
+        "frontend": "frontend fallback"
+      },
+      "badge": {
+        "authoritative": "authoritative",
+        "derived": "spec value",
+        "authoritativeTitle": "From the backend session anchoring ledger (authoritative)",
+        "derivedTitle": "From backend spec derivation (not runtime)"
+      },
+      "disabled": "disabled",
+      "disabledNote": "The swarm anchoring switch (bloom.anchoring_enabled) is off; three-stage anchoring is disabled (Plan/Agent/Ensemble modes do not use swarm specs)."
+    },
+    "stage": {
+      "anchored": "Tool anchoring · cold start",
+      "ptc": "Privileged · parallel orchestration",
+      "full": "Expert verification · convergence loop"
+    },
+    "spec": {
+      "cardTitle": "Reasoning spec (mode.spec · swarm spec)",
+      "thinkingDepth": "Declared thinking depth",
+      "verificationPasses": "Declared verification passes",
+      "refineRounds": "Effective refine rounds",
+      "verifyRounds": "Effective verify rounds",
+      "maxLlmCalls": "Effective max LLM calls",
+      "reasoningEffortDeclared": "Reasoning effort (declared)",
+      "reasoningEffortActual": "Reasoning effort (actual)",
+      "temperature": "Sampling temperature",
+      "maxSwarmShards": "Swarm shard cap",
+      "maxSubExperts": "Sub-expert cap",
+      "snapshot": "Snapshot",
+      "autoRetry": "Auto-retry on failure",
+      "anchoring": "Anchoring cold start",
+      "budget": "Token budget",
+      "maxIterations": "Max iterations",
+      "maxFixes": "Max fixes",
+      "noBloom": "The current mode has no swarm spec (Plan/Agent/Ensemble do not use swarm specs)."
+    },
+    "on": "On",
+    "off": "Off",
+    "cache": {
+      "cardTitle": "Three-tier semantic cache (cache.status · last 10 sample deltas)",
+      "exactOnlyTitle": "Tool-call paths always use ExactOnly: a semantic hit would silently drop the tool — correctness red line (invariant 8)",
+      "exactOnlyWarning": "Note: semantic approximate matching may be enabled; please verify",
+      "t2": "T2 semantic {state}",
+      "t2On": "on",
+      "t2Off": "off (default)",
+      "hitRate": "Client hit rate (honest measurement, not faked)",
+      "col": {
+        "tier": "Tier",
+        "hits": "Hits",
+        "saved": "Tokens saved",
+        "delta": "Last 10 deltas"
+      },
+      "tier": {
+        "total": "Total cache",
+        "t0": "T0 exact",
+        "t1": "T1 normalized",
+        "t2": "T2 semantic"
+      },
+      "waiting": "Waiting for samples ({points} points to show a trend)",
+      "entries": "Entries {count}",
+      "lookups": "Lookups {count}",
+      "misses": "Misses {count}"
+    },
+    "caps": {
+      "cardTitle": "Agent capability matrix (plans.capabilities)",
+      "noQuadrants": "plans.capabilities does not yet implement quadrants (4 quadrants); the legacy 5-cell statistics are shown below (compatible).",
+      "total": "Total",
+      "real": "Really available",
+      "partial": "Partially available",
+      "implemented": "Implemented",
+      "narrative": "Narrative",
+      "narrativeNote": "Narrative capabilities: {count} — {ids}"
+    },
+    "quad": {
+      "plan": "Plan · Planning",
+      "planSub": "decompose / checklist / replan",
+      "execute": "Execute · Execution",
+      "executeSub": "sandbox / terminal / browser",
+      "observe": "Observe · Observation",
+      "observeSub": "events / logs / heartbeat",
+      "operate": "Operate · Operations",
+      "operateSub": "deploy / release / SSH"
+    }
+  },
+  "expertCenter": {
+    "title": "Agents & Expert Center",
+    "subtitle": "Preset agents / expert library (distilled industry experience) / mode swarm specs — sub-agent fan-out, tool allowlists, and memory retrieval on one orchestration surface.",
+    "refresh": "Refresh",
+    "mainAgent": {
+      "kicker": "Main Agent",
+      "tools": "Tools {count}",
+      "skills": "Skills {count}",
+      "model": "Model {model}",
+      "defaultRoute": "default routing",
+      "disabled": "Disabled (persona not injected)",
+      "enabled": "Enabled",
+      "startChat": "Start chat",
+      "hidePersona": "Hide persona",
+      "showPersona": "View persona",
+      "manageAgents": "Manage agents",
+      "loading": "Loading the main agent…",
+      "missingTitle": "Main agent not found (id: main)",
+      "missingBody": "The gateway's agent list does not contain main. Default sessions (agent:main:webchat:*) can still chat, but no persona is injected. Check the Manage agents page to confirm whether the built-in agent is disabled or the list failed to load.",
+      "reload": "Reload"
+    },
+    "persona": {
+      "title": "Main agent persona (system prompt · read-only)",
+      "empty": "(this agent has no persona set)",
+      "note": "The persona comes from the built-in ledger agent/personas/senior-dev-engineer.md and is injected into the system prompt with session key agent:main:*. Built-in agents cannot be edited here; to customize, use \"Custom\" on the Manage agents page to copy one and edit it."
+    },
+    "mode": {
+      "title": "Mode & swarm (mode.spec)",
+      "current": "Current mode: {mode}",
+      "risk": "Risk level {risk}",
+      "allowlist": "Tool allowlist {allowed} / denylist {denied}",
+      "shards": "Swarm shard cap (max count) {count}",
+      "subExperts": "Sub-expert cap {count}",
+      "depth": "Reasoning depth {count}",
+      "verification": "Verification passes {count}",
+      "effort": "Thinking effort {effort}",
+      "snapshot": "Snapshot safety net {state}",
+      "budget": "Autonomous loop budget {budget} tokens / {iterations} rounds",
+      "note": "The swarm count cap is decided by the built-in mode specs (bloom.yaml / omni_transcend.yaml); agents, agent teams, and expert teams can all launch swarms in parallel under swarm / OmniTranscend modes up to this cap.",
+      "missingNote": "Mode spec unavailable (mode.spec failed or the gateway is not ready) — this card renders no guessed values."
+    },
+    "swarm": {
+      "title": "Swarm control · count caps (mode.swarm.get / set)",
+      "shardsLabel": "Swarm shard cap (0 = built-in default; hard cap {cap})",
+      "subExpertsLabel": "Sub-expert cap (0 = built-in default; hard cap {cap})",
+      "save": "Save caps",
+      "reset": "Restore built-in defaults",
+      "effectiveShards": "Effective shard cap {count}",
+      "effectiveSubExperts": "Effective sub-expert cap {count}",
+      "configured": "Configured {shards} / {subExperts}",
+      "builtinDefault": "built-in default",
+      "note": "Agents / teams / experts fan out under this cap when launching a swarm (read live by orchestration run_bloom_swarm); persisted to data_dir/swarm_config.json and survives restarts.",
+      "missingNote": "Caps unavailable (mode.swarm.get failed or the gateway is not ready) — no guessed values are shown here, so \"unknown\" is never disguised as \"built-in default 11 / 5\".",
+      "retry": "Retry",
+      "incomplete": "mode.swarm.get returned an incomplete payload",
+      "incompleteSet": "mode.swarm.set returned an incomplete payload",
+      "resetTitle": "Restore built-in defaults",
+      "resetBody": "This writes the swarm shard cap and sub-expert cap back to 0 (using built-in defaults) and saves immediately to swarm_config.json; subsequent swarm fan-out counts follow.",
+      "resetPrimary": "Restore & save",
+      "saveFailedText": "Save failed: {reason}. The previous successfully loaded configuration is still shown; check the gateway and retry.",
+      "saveToast": "Failed to save swarm caps: {reason}. Check the gateway connection and retry."
+    },
+    "team": {
+      "title": "One-click team / swarm launch (team.run · real parallel spawn)",
+      "goalPlaceholder": "Goal description (e.g. design the API contract for login, implement the code, write unit tests)",
+      "running": "Team running…",
+      "launch": "Launch expert team",
+      "note": "Automatic role detection → expert members spawn in parallel → lead synthesizes. Without an API key, members really start but LLM calls fail (reported honestly). Swarms (dual leads) fan out automatically during task analysis in swarm / OmniTranscend modes; see the “Swarm control” card for caps.",
+      "strategy": "Strategy {strategy} · {members} member output section(s)",
+      "error": "Team execution failed"
+    },
+    "background": {
+      "title": "Swarm backgrounding (team.run.background · long_running ledger)",
+      "goalPlaceholder": "Background swarm goal… (returns a taskId immediately; execution does not block)",
+      "launch": "Start background swarm",
+      "task": "Task {id}",
+      "status": "Status {status}",
+      "retries": "Retries {count}/{max}",
+      "checkpoints": "Checkpoints {count}",
+      "note": "Background swarms register in the long_running ledger (15s heartbeat / checkpoints / terminal state); the \"Task execution quality\" card on the engine health page sees them too. Lead synthesis and member output are written into checkpoints.",
+      "started": "Background swarm started",
+      "startFailed": "Start failed",
+      "pollFailed": "Background task status refresh failed: {reason} (the task is still running and will retry automatically later)"
+    },
+    "comp": {
+      "title": "Persistent expert team compositions (team.compositions.*)",
+      "namePlaceholder": "Composition name",
+      "goalPlaceholder": "Goal description",
+      "membersPlaceholder": "Member list (one per line: role：brief)\nArchitecture：API contract\nImplementation：core logic",
+      "save": "Save composition",
+      "load": "Load",
+      "rerun": "Rerun in background",
+      "delete": "Delete",
+      "empty": "No saved compositions yet — fill in the form above to save one; rerun injects the member list as team composition into the goal (participates in role detection).",
+      "deleteTitle": "Delete team composition",
+      "deleteBody": "Deletes the saved team composition \"{name}\"; its goal and member list are removed too. This cannot be undone.",
+      "retryLoad": "Retry",
+      "listFailed": "team.compositions.list failed",
+      "saveFailed": "team.compositions.save failed",
+      "removeFailed": "team.compositions.remove failed",
+      "needName": "Enter a team composition name before saving.",
+      "saveErrorPrefix": "Save failed: {reason}",
+      "saveToast": "Failed to save team composition: {reason}. Check the gateway connection or backend logs and retry.",
+      "removeErrorPrefix": "Delete failed: {reason}",
+      "removeToast": "Failed to delete team composition \"{name}\": {reason}. Retry later or check backend logs."
+    },
+    "behavior": {
+      "title": "User behavior distillation → adapt the main agent",
+      "events": "Behavior events {count}",
+      "turns": "Chat turns {count}",
+      "topTools": "Top tools:",
+      "missing": "Behavior summary unavailable (memory.behavior.summary failed or the gateway is not ready) — no fake zeros are shown.",
+      "profile": "User profile: {role} · {tone}",
+      "expertise": "Expertise: {expertise}",
+      "sources": "From {count} context entries",
+      "injected": "Injected into the main agent",
+      "notInjected": "Not injected (insufficient samples)",
+      "note": "Each chat turn is recorded via record_behavior (B3 behavior capture, aggregated by memory.behavior.summary). The profile is the user's profile, deterministically extracted by agent.profile.auto from recent context (no token burn). When confidence is high (role is non-neutral and samples ≥ {minSources}), a one-line soft prompt is injected into the main agent to tune terminology depth and examples; otherwise it is not injected — better not to guess than to mislead.",
+      "profileFailedText": "User profile read failed (agent.profile.auto): {reason}."
+    },
+    "agents": {
+      "title": "Preset agents (agents.list, built-ins first)",
+      "builtin": "Built-in",
+      "main": "Main agent",
+      "disabled": "Disabled",
+      "noDescription": "(no description)",
+      "defaultModel": "(default model routing)",
+      "emptyNote": "The gateway returned an empty agent list — built-in agents are written by seed_builtins() on first launch into data_dir/agents.json, so an empty list means the ledger was not initialized or could not be read. Refresh on the Manage agents page to check."
+    },
+    "experts": {
+      "title": "Expert group / preset expert library (experts.list · reference with {'@'} in chat)",
+      "note": "Type {'@'} in the chat box to pick and reference an expert or preset agent below; \"Reference in chat\" here copies {'@'}name to the clipboard, paste it into the composer (the reference is message text annotation and does not rewrite the send payload).",
+      "cite": "Reference in chat {'@'}",
+      "expertise": "Expertise: {list}",
+      "skills": "Dedicated skills: {list}",
+      "playbook": "Playbook {count} steps",
+      "emptyNote": "The gateway returned an empty expert library (experts.list is fine but the list is 0) — check whether the built-in expert library in agent::expertise was emptied; if the red error above is also present, the gateway is not ready."
+    },
+    "eco": {
+      "title": "Agent teams / expert teams / swarms / third-party ecosystem",
+      "agents": "Agent teams: core/agent/team.rs already provides Team/Mailbox/dependency topology (real core capability); team orchestration UI is being wired up (honest state).",
+      "swarm": "Swarms: swarm / OmniTranscend modes include dual-lead swarms; see the “Mode & swarm” card above for the cap (max_swarm_shards).",
+      "parallel": "Three kinds of parallel coordination (agents / teams / experts): dispatch fan-out + subagent trellis event-driven (core/orchestration already wired).",
+      "thirdParty": "Third-party experts and expert teams: market.import can import third-party plugin manifests; expert profiles are shown via experts.list (distilled presets)."
+    },
+    "cite": {
+      "copied": "Copied \"{ref}\" — paste it into the chat composer to reference it",
+      "manual": "Reference syntax: \"{ref}\" — paste it into the chat composer"
+    },
+    "loadFailed": "Load failed: {error}",
+    "listSeparator": ", ",
+    "memberSep": ": ",
+    "memberListSep": "; ",
+    "rerunGoalPrefix": "Team composition: {roster}. Goal: ",
+    "rerunGoalOnly": "Goal: ",
+    "reason": "Reason: {reason}."
+  },
+  "petView": {
+    "subtitle": "(mood-driven animation)",
+    "overlay": {
+      "unsupportedTitle": "Desktop pet window is unavailable here (desktop edition required)",
+      "hide": "Hide pet window",
+      "show": "Show pet window",
+      "note": "Desktop pet window is a separate always-on-top window (outside the taskbar, draggable, double-click to pet); the in-page pet has its own switch under Settings → Pet.",
+      "lastError": " Last action failed: {error}",
+      "unknownError": "unknown error"
+    },
+    "refresh": "Refresh",
+    "render": {
+      "aria": "Render mode and view",
+      "modeAria": "Render mode",
+      "svg": "2.5D vector",
+      "3d": "3D",
+      "3dTitleOk": "True 3D: switch front / 45° / side / back",
+      "3dTitleUnsupported": "WebGL is unavailable in this environment",
+      "viewsAria": "View",
+      "autoRotate": "Auto-rotate",
+      "webglHint": "WebGL is unavailable here, so rendering fell back to 2.5D vector (the character stays complete, only the 3D views are missing)."
+    },
+    "view": {
+      "front": "Front",
+      "threeQuarter": "45° side",
+      "side": "Side",
+      "back": "Back"
+    },
+    "stats": {
+      "energyAffection": "Energy {energy}/100 · Affection {affection}",
+      "tasks": "✅ Tasks {count}",
+      "tools": "🔧 Tools {count}",
+      "observed": "📖 Observed {tokens} tok"
+    },
+    "mind": {
+      "hint": "It watches every streamed output and tool call: completed tasks earn experience with a celebration, and long idle periods curl it up for a nap."
+    },
+    "psi": {
+      "title": "🧠 Viky · PSI consciousness engine",
+      "meta": "Phase rhythm: {circadian} · Dominant mood: {dominant}",
+      "loading": "Reading engine state…",
+      "dim": {
+        "valence": "Valence",
+        "arousal": "Arousal",
+        "curiosity": "Curiosity",
+        "confidence": "Confidence",
+        "connection": "Connection",
+        "growth": "Growth",
+        "certainty": "Certainty",
+        "existence": "Existence"
+      },
+      "hint": "The pet is Viky's embodied layer: eight emotion dimensions drive its expressions in real time, reading only real engine state.",
+      "off": "PSI consciousness engine (brain.status) is not connected; the pet falls back to local moods."
+    },
+    "actions": {
+      "pet": "Stroke",
+      "feed": "Give a treat"
+    },
+    "hint": "Energy decays by 1 every 10 seconds; below 20 it becomes groggy. Interacting restores energy and raises affection.",
+    "skins": {
+      "title": "Choose a skin"
+    },
+    "skin": {
+      "cat": {
+        "name": "Orange Tabby Apprentice",
+        "desc": "Calico cat · classic cute"
+      },
+      "blue": {
+        "name": "Daisy Sprite",
+        "desc": "Daisy sprite · bride maiden"
+      },
+      "pink": {
+        "name": "Sakura Sprite",
+        "desc": "Sakura sprite · petal princess"
+      },
+      "purple": {
+        "name": "Lavender Sprite",
+        "desc": "Lavender sprite · purple-mist maiden"
+      },
+      "green": {
+        "name": "Clover Sprite",
+        "desc": "Clover sprite · lucky maiden"
+      },
+      "generic": "{kind} skin",
+      "princess": {
+        "name": "Princess Marguerite · Starry Night",
+        "desc": "Silver-lilac hair · daisy crown · aquamarine · starry shimmer"
+      }
+    },
+    "mood": {
+      "normal": "Sunning",
+      "happy": "Wagging happily",
+      "sleepy": "Curled up",
+      "working": "On patrol",
+      "excited": "Bouncing around",
+      "sad": "Head down",
+      "celebrate": "Celebrating!",
+      "thinking": "Thinking",
+      "laughing": "Amused",
+      "attentive": "Watching closely",
+      "curious": "Looking around",
+      "alert": "Ears perked"
+    },
+    "error": {
+      "contractGuard": "[contract guard] pet.list returned {actual} skins ≠ expected {expected}; showing the catalog anyway and recording the drift.",
+      "skinLoad": "Failed to load the skin catalog (offline fallback active): {error}",
+      "setSkin": "Failed to switch skin",
+      "action": "Action {action} failed",
+      "renderFallback": "3D canvas error; fell back to 2.5D vector: {reason}",
+      "renderInit": "3D render initialization failed; fell back to 2.5D vector: {error}"
+    }
+  },
+  "events": {
+    "desktopActionDone": "Desktop action completed: {action}",
+    "reviewDone": "Code review finished: {count} issue(s)"
+  },
+  "packs": {
+    "panel": {
+      "title": "Capability packs",
+      "subtitle": "Picked by intent, pinned per session. Results render here in the conversation.",
+      "listLabel": "Packs",
+      "actionsLabel": "Actions",
+      "why": "Why this pack",
+      "kept": "kept from an earlier turn",
+      "previous": "Replaced: {pack}",
+      "confidence": "Confidence: {value}%",
+      "run": "Run",
+      "running": "Running…",
+      "failed": "Run failed",
+      "degraded": "Degraded: {reason}",
+      "declaredHint": "Declared only — blockers listed below.",
+      "playAudio": "Play audio",
+      "audioFailed": "Could not load audio bytes."
+    },
+    "status": {
+      "wired": "Wired",
+      "declared": "Declared"
+    },
+    "reason": {
+      "session-start": "Chosen at session start",
+      "intent-change": "Task type changed",
+      "manual": "Chosen manually",
+      "settings-entry": "Opened from settings"
+    },
+    "field": {
+      "source": "Source file (workspace path)",
+      "format": "Format",
+      "prompt": "Prompt",
+      "size": "Size"
+    },
+    "threeD": {
+      "name": "3D & Gaussian splatting",
+      "desc": "Generate/inspect/export 3D assets. With no local engine it returns parameters + plan + an external tool bridge — never a fake render.",
+      "action": {
+        "plan": "Plan & parameters",
+        "export": "Export"
+      },
+      "field": {
+        "targetFaces": "Target faces",
+        "format": "Export format",
+        "engine": "Engine"
+      },
+      "degraded": "No local 3D/splat engine — this run returns parameters, a plan and an external tool bridge."
+    },
+    "audio": {
+      "name": "Audio editing & generation",
+      "desc": "Trim, concat, denoise with ffmpeg; generate speech with the local SAPI backend. Real files, playable in chat.",
+      "action": {
+        "trim": "Trim",
+        "concat": "Concat",
+        "denoise": "Denoise",
+        "generate": "Generate"
+      },
+      "field": {
+        "sources": "Source files (comma separated)",
+        "start": "Start (seconds)",
+        "duration": "Duration (seconds)",
+        "text": "Text to speak"
+      },
+      "degraded": "ffmpeg (or the local speech backend) is unavailable."
+    },
+    "office": {
+      "name": "PPT & Excel",
+      "desc": "Real .pptx/.xlsx files from an outline or a table, previewed in chat.",
+      "action": {
+        "pptx": "PPT",
+        "xlsx": "Excel"
+      },
+      "field": {
+        "content": "Content (outline / rows)",
+        "title": "Title"
+      },
+      "degraded": "python-pptx / openpyxl are unavailable."
+    },
+    "image": {
+      "name": "Image design",
+      "desc": "Posters, logos, covers. Declared only until an image provider route is wired.",
+      "action": {
+        "design": "Design"
+      },
+      "degraded": "Image generation provider is not wired.",
+      "blocker": {
+        "provider": "Image-output provider must be declared in the model profile.",
+        "executor": "packs.execute has no image branch yet."
+      }
+    },
+    "database": {
+      "name": "Database design",
+      "desc": "Schema/DDL/ER design. Declared only until a real DB connector is wired.",
+      "action": {
+        "schema": "Schema"
+      },
+      "field": {
+        "engine": "Engine",
+        "content": "Requirements"
+      },
+      "degraded": "Database connector is not wired.",
+      "blocker": {
+        "driver": "No real postgres/mysql/sqlite driver wired.",
+        "rollback": "No migration rollback or shadow-DB validation."
+      }
+    },
+    "backend": {
+      "name": "Backend development",
+      "desc": "Service scaffolding and endpoints. Declared only.",
+      "action": {
+        "scaffold": "Scaffold"
+      },
+      "field": {
+        "stack": "Stack",
+        "content": "Requirements"
+      },
+      "degraded": "Backend scaffolding templates are not wired.",
+      "blocker": {
+        "template": "No offline-compilable project template set.",
+        "recovery": "No recovery for port conflicts / dependency download failures."
+      }
+    },
+    "frontend": {
+      "name": "Frontend development",
+      "desc": "Pages and components. Declared only.",
+      "action": {
+        "page": "Page"
+      },
+      "field": {
+        "framework": "Framework",
+        "content": "Requirements"
+      },
+      "degraded": "Frontend scaffolding templates are not wired.",
+      "blocker": {
+        "template": "No scaffold templates + dependency cache.",
+        "visual": "Visual acceptance (screenshot baselines) not wired."
+      }
     }
   }
 }

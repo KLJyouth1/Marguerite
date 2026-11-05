@@ -187,7 +187,7 @@ watch(() => props.open, open => {
   justify-content: center;
   padding: 24px;
   position: fixed;
-  z-index: 1103; /* Layer: modal-dialog */
+  z-index: var(--layer-modal); /* Layer: modal-dialog */
 }
 
 .bcd-panel {
@@ -210,13 +210,13 @@ watch(() => props.open, open => {
 
 .bcd-eyebrow {
   color: var(--accent);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 750;
   letter-spacing: .13em;
 }
 
 .bcd-head h2 {
-  font-size: 1.125rem;
+  font-size: var(--fs-lg);
   margin: 4px 0 0;
 }
 
@@ -236,7 +236,7 @@ watch(() => props.open, open => {
   border-radius: var(--radius-md);
   color: var(--text-dim);
   display: flex;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   gap: 7px;
   margin-bottom: 14px;
   padding: 8px 10px;
@@ -261,7 +261,7 @@ watch(() => props.open, open => {
 
 .bcd-field__label {
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   font-weight: 650;
   letter-spacing: .04em;
 }
@@ -272,7 +272,7 @@ watch(() => props.open, open => {
   border-radius: var(--radius-md);
   color: var(--text);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--fs-xs);
   outline: none;
   padding: 8px 10px;
   transition: border-color var(--transition), box-shadow var(--transition);
@@ -291,7 +291,7 @@ watch(() => props.open, open => {
   margin-top: 4px;
 }
 
-@media (max-width: 700px) {
+@media (max-width: 767.98px) {
   .bcd-modal {
     align-items: flex-end;
     padding: 0;

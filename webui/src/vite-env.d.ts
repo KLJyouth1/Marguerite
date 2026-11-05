@@ -150,6 +150,8 @@ declare global {
     petOverlayShow?: () => Promise<{ created: boolean; label: string }>
     petOverlayHide?: () => Promise<void>
     petOverlayToggle?: () => Promise<{ created: boolean; label: string }>
+    /** 上下文丢失回退后，请求壳把 WebView2 控制器背景重设为全透明。 */
+    petOverlayResetBackground?: () => Promise<void>
     /**
      * 启动视频下载器（壳里真实存在 `launch_downloader`）。
      * 找不到可执行文件时返回 `{ok:false, code:'NOT_FOUND', searched:[...]}`，

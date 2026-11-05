@@ -3,37 +3,37 @@
     <header class="control-stage__header">
       <div class="control-stage__title-block">
         <h1 class="control-stage__title">{{ effectiveSkin.name }}</h1>
-        <p class="control-stage__subtitle">{{ effectiveSkin.description }}（mood 驱动动画）</p>
+        <p class="control-stage__subtitle">{{ effectiveSkin.description }} {{ t('petView.subtitle') }}</p>
       </div>
       <div class="control-stage__actions">
-        <button class="btn btn--ghost" @click="toggleOverlay" :disabled="!overlaySupported" :title="overlaySupported ? '' : '当前环境不支持桌面悬浮窗（需桌面版）'">
-          <Icon name="monitor" :size="16" /><span>{{ overlayOn ? '隐藏桌面桌宠' : '显示桌面桌宠' }}</span>
+        <button class="btn btn--ghost" @click="toggleOverlay" :disabled="!overlaySupported" :title="overlaySupported ? '' : t('petView.overlay.unsupportedTitle')">
+          <Icon name="monitor" :size="16" /><span>{{ overlayOn ? t('petView.overlay.hide') : t('petView.overlay.show') }}</span>
         </button>
-        <button class="btn btn--ghost" @click="load"><Icon name="refresh" :size="16" /><span>刷新</span></button>
+        <button class="btn btn--ghost" @click="load"><Icon name="refresh" :size="16" /><span>{{ t('petView.refresh') }}</span></button>
       </div>
     </header>
-    <p class="pet-desktop-note">桌面桌宠是独立的置顶悬浮窗（任务栏外、可拖拽、双击抚摸）；页内桌宠在 设置 → 宠物 中单独开关。{{ overlayError ? ' 上次操作失败：' + overlayError : '' }}</p>
+    <p class="pet-desktop-note">{{ t('petView.overlay.note') }}{{ overlayError ? t('petView.overlay.lastError', { error: overlayError }) : '' }}</p>
     <section v-if="error" class="pet-error">{{ error }}</section>
 
     <!-- 渲染模式 + 3D 视角（多视角是真三维：转相机看真实背面几何） -->
-    <section class="pet-view-bar" aria-label="渲染模式与视角">
-      <div class="control-segmented" role="group" aria-label="渲染模式">
+    <section class="pet-view-bar" :aria-label="t('petView.render.aria')">
+      <div class="control-segmented" role="group" :aria-label="t('petView.render.modeAria')">
         <button
           class="control-segmented__btn"
           :class="{ 'is-active': renderMode === 'svg' }"
           type="button"
           @click="setRenderMode('svg')"
-        >2.5D 矢量</button>
+        >{{ t('petView.render.svg') }}</button>
         <button
           class="control-segmented__btn"
           :class="{ 'is-active': renderMode === '3d' }"
           type="button"
           :disabled="!webglOk"
-          :title="webglOk ? '真三维：可切正面 / 45° / 正侧 / 背面' : '当前环境不支持 WebGL'"
+          :title="webglOk ? t('petView.render.3dTitleOk') : t('petView.render.3dTitleUnsupported')"
           @click="setRenderMode('3d')"
-        >3D 立体</button>
+        >{{ t('petView.render.3d') }}</button>
       </div>
-      <div v-if="renderMode === '3d' && webglOk" class="pet-view-bar__views" role="group" aria-label="视角">
+      <div v-if="renderMode === '3d' && webglOk" class="pet-view-bar__views" role="group" :aria-label="t('petView.render.viewsAria')">
         <button
           v-for="opt in VIEW_OPTIONS"
           :key="opt.key"
@@ -41,13 +41,13 @@
           :class="{ 'is-active': view === opt.key }"
           type="button"
           @click="setView(opt.key)"
-        >{{ opt.label }}</button>
+        >{{ t(opt.labelKey) }}</button>
         <label class="pet-view-auto">
           <input type="checkbox" :checked="autoRotate" @change="toggleAutoRotate(($event.target as HTMLInputElement).checked)" />
-          <span>自动旋转</span>
+          <span>{{ t('petView.render.autoRotate') }}</span>
         </label>
       </div>
-      <p v-if="!webglOk" class="pet-view-bar__hint">当前环境不支持 WebGL，已回退 2.5D 矢量渲染（形象完整，仅无 3D 视角）。</p>
+      <p v-if="!webglOk" class="pet-view-bar__hint">{{ t('petView.render.webglHint') }}</p>
     </section>
 
     <section class="pet-card">
@@ -67,7 +67,7 @@
         <img :src="effectiveSkin.src" :alt="effectiveSkin.name" class="pet-image" draggable="false" />
       </div>
       <div class="pet-mood">{{ moodLabel }}</div>
-      <div class="pet-stats">能量 {{ energy }}/100 · 好感度 {{ affection }}</div>
+      <div class="pet-stats">{{ t('petView.stats.energyAffection', { energy, affection }) }}</div>
       <div class="pet-bar"><div class="pet-bar__fill" :style="{ width: energy + '%', background: energy < 20 ? 'var(--warn)' : 'var(--accent)' }"></div></div>
 
       <!-- 智慧成长面板（与桌面悬浮宠共享同一个大脑） -->
@@ -80,11 +80,11 @@
         <div class="pet-bar"><div class="pet-bar__fill" :style="{ width: xpProgress + '%' }"></div></div>
         <!-- 智慧统计 v2：宠物真的在「长大」 -->
         <div class="pet-mind__stats">
-          <span>✅ 任务 {{ brainFrame.stats.tasksDone }}</span>
-          <span>🔧 工具 {{ brainFrame.stats.toolsUsed }}</span>
-          <span>📖 观察 {{ brainFrame.stats.tokensSeen.toLocaleString() }} tok</span>
+          <span>{{ t('petView.stats.tasks', { count: brainFrame.stats.tasksDone }) }}</span>
+          <span>{{ t('petView.stats.tools', { count: brainFrame.stats.toolsUsed }) }}</span>
+          <span>{{ t('petView.stats.observed', { tokens: brainFrame.stats.tokensSeen.toLocaleString() }) }}</span>
         </div>
-        <p class="pet-mind__hint">它注视着你的每一次流式输出与工具调用：任务完成会庆祝攒经验，久未互动就蜷起来打盹。</p>
+        <p class="pet-mind__hint">{{ t('petView.mind.hint') }}</p>
       </div>
 
       <!-- Viky · PSI 意识引擎（aris_brain 实时状态，桌宠作为其具身表现层） -->
@@ -103,15 +103,15 @@
         :data-testid="psiLoading ? 'pet-psi-skeleton' : 'pet-psi'"
       >
         <div class="pet-psi__head">
-          <span class="pet-psi__title">🧠 Viky · PSI 意识引擎</span>
+          <span class="pet-psi__title">{{ t('petView.psi.title') }}</span>
           <span class="pet-psi__phi">{{ psiEnabled ? `Φ ${psiPhi.toFixed(3)}` : 'Φ —' }}</span>
         </div>
         <div class="pet-psi__meta">
-          {{ psiEnabled ? `相位节律：${psiCircadian} · 主导情绪：${psiDominant}` : '正在读取引擎状态…' }}
+          {{ psiEnabled ? t('petView.psi.meta', { circadian: psiCircadian, dominant: psiDominant }) : t('petView.psi.loading') }}
         </div>
         <div class="pet-psi__bars">
           <div v-for="d in psiDims" :key="d.key" class="pet-psi__bar">
-            <span class="pet-psi__bar-label">{{ d.emoji }} {{ d.label }}</span>
+            <span class="pet-psi__bar-label">{{ d.emoji }} {{ t(d.labelKey) }}</span>
             <div class="pet-psi__bar-track">
               <div
                 class="pet-psi__bar-fill"
@@ -122,20 +122,20 @@
             <span class="pet-psi__bar-val">{{ psiEnabled ? Math.round(d.value * 100) + '%' : '—' }}</span>
           </div>
         </div>
-        <p class="pet-psi__hint">桌宠是 Viky 的具身表现层：八维情感实时驱动其表情，全程只读真实引擎状态。</p>
+        <p class="pet-psi__hint">{{ t('petView.psi.hint') }}</p>
       </section>
-      <p class="pet-psi__off" v-else>PSI 意识引擎（brain.status）未连接，桌宠回退到本地情绪。</p>
+      <p class="pet-psi__off" v-else>{{ t('petView.psi.off') }}</p>
 
       <div class="pet-actions">
-        <button class="btn btn--primary" :disabled="busy" @click="onPet"><Icon name="sparkles" :size="16" /><span>顺毛抚摸</span></button>
-        <button class="btn btn--secondary" :disabled="busy" @click="onFeed"><Icon name="plus" :size="16" /><span>投喂猫条</span></button>
+        <button class="btn btn--primary" :disabled="busy" @click="onPet"><Icon name="sparkles" :size="16" /><span>{{ t('petView.actions.pet') }}</span></button>
+        <button class="btn btn--secondary" :disabled="busy" @click="onFeed"><Icon name="plus" :size="16" /><span>{{ t('petView.actions.feed') }}</span></button>
       </div>
-      <div class="pet-hint">能量每 10 秒自然衰减 1；低于 20 进入朦胧态。互动回能并提升好感度。</div>
+      <div class="pet-hint">{{ t('petView.hint') }}</div>
     </section>
 
     <!-- 皮肤选择：放在桌宠下方，桌宠本体优先占据首屏；选中态由卡片高亮 + 页头标题呈现 -->
     <section class="pet-skins">
-      <h3 class="pet-skins__title">选择皮肤</h3>
+      <h3 class="pet-skins__title">{{ t('petView.skins.title') }}</h3>
       <div class="pet-skins__grid">
         <button
           v-for="s in skins"
@@ -159,6 +159,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch, nextTick, type CSSProperties } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
 // V2.1-P1c 统一契约入口：usePetRpc（替换 useRpcStore 裸调用 + 本地皮肤/状态）
 import {
@@ -176,15 +177,14 @@ import { PetSvg } from '@/components/pet/petSvg'
 import type { Pet3DScene } from '@/components/pet/pet3d/Pet3DScene'
 // 单独的轻量模块：不引入 three，可在 setup 阶段同步探测（避免探测晚到导致布局位移）
 import { isWebGLAvailable } from '@/components/pet/pet3d/webglSupport'
-import {
-  PET_3D_VIEW_LABELS,
-  type Pet3DView,
-} from '@/components/pet/pet3d/views'
+import type { Pet3DView } from '@/components/pet/pet3d/views'
 import { getPetBrain, type BrainFrame } from '@/components/pet/petBrain'
 // v3 契约层：脑心情→渲染层表情唯一映射（替换本页手写映射，杜绝漏同步）
 import { moodMap, type PetMood3D } from '@/components/pet/petContract'
 // 数据驱动模型：按皮肤 id 取 Spec（猫/精灵全矢量化）
 import { getPetModelSpec } from '@/components/pet/petSpec'
+// 离线兜底配色唯一映射：按皮肤 id 查表（princess 不再落成 green）
+import { offlineSkinAccent } from '@/components/pet/skins'
 // 运行时档位探测：WebGL/硬件信号只决定特效预算（SVG 无 WebGL 也完整渲染）
 import { detectPetRuntime, renderTierOf } from '@/components/pet/detectPetRuntime'
 import { useRpcStore } from '@/stores/rpc'
@@ -196,6 +196,7 @@ import {
 } from '@/composables/usePetOverlay'
 
 const petRpc = usePetRpc()
+const { t, te } = useI18n()
 const stage3dEl = ref<HTMLElement | null>(null)
 
 // 桌面桌宠悬浮窗（Tauri 独立窗口）：能力取真实桥；Web 端按钮置灰。
@@ -207,7 +208,7 @@ async function toggleOverlay(): Promise<void> {
   const next = !overlayOn.value
   const result = await setPetOverlayEnabled(next)
   if (result.ok) overlayOn.value = next
-  else overlayError.value = result.error ?? 'unknown'
+  else overlayError.value = result.error ?? t('petView.overlay.unknownError')
 }
 
 /** 皮肤目录由后端 pet.list 权威供给（R6：单一权威来源），前端本地 PET_SKINS 只作为离线兜底。
@@ -215,32 +216,24 @@ async function toggleOverlay(): Promise<void> {
  *  故用 Omit 去掉原 kind，避免 TS 联合冲突。 */
 type UiSkin = Omit<PetSkinEntry, 'kind'> & { name: string; emoji: string; description: string; kind: 'canvas' | 'model' | 'image'; model?: string; accent: string; src?: string }
 const FALLBACK_EMOJI: Record<PetSkinId | string, string> = {
-  cat: '🐱', blue: '🧚‍♀️', pink: '🌸', purple: '💜', green: '🍀',
-}
-const FALLBACK_LABEL: Record<PetSkinId | string, string> = {
-  cat: '橘猫小工', blue: '雏菊精灵', pink: '樱花精灵', purple: '薰衣草精灵', green: '四叶草精灵',
-}
-const FALLBACK_DESC: Record<PetSkinId | string, string> = {
-  cat: '三花猫 · 经典可爱款',
-  blue: '雏菊精灵 · 花嫁少女',
-  pink: '樱花精灵 · 花瓣公主',
-  purple: '薰衣草精灵 · 紫雾少女',
-  green: '四叶草精灵 · 幸运少女',
+  cat: '🐱', blue: '🧚‍♀️', pink: '🌸', purple: '💜', green: '🍀', princess: '👑',
 }
 function toUiSkin(entry: PetSkinEntry): UiSkin {
   const id = entry.id as PetSkinId
+  const nameKey = `petView.skin.${id}.name`
+  const descKey = `petView.skin.${id}.desc`
   return {
     ...entry,
-    name: entry.label || FALLBACK_LABEL[id] || id,
+    name: te(nameKey) ? t(nameKey) : (entry.label || id),
     emoji: FALLBACK_EMOJI[id] || '✨',
-    description: FALLBACK_DESC[id] || `${entry.kind} 皮肤`,
+    description: te(descKey) ? t(descKey) : t('petView.skin.generic', { kind: entry.kind }),
     kind: entry.kind === 'beast' ? 'canvas' : 'model',
     model: entry.id,
     accent: entry.accent_hex,
   }
 }
 const OFFLINE_SKINS: UiSkin[] = (PET_SKIN_IDS as readonly string[]).map((id) => toUiSkin({
-  id, label: FALLBACK_LABEL[id] || id, kind: id === 'cat' ? 'beast' : 'humanoid', accent_hex: id === 'cat' ? '#F59E0B' : id === 'blue' ? '#60A5FA' : id === 'pink' ? '#F472B6' : id === 'purple' ? '#A78BFA' : '#34D399',
+  id, label: '', kind: id === 'cat' ? 'beast' : 'humanoid', accent_hex: offlineSkinAccent(id),
 }))
 
 const skins = ref<UiSkin[]>(OFFLINE_SKINS)
@@ -267,7 +260,7 @@ async function loadSkins(): Promise<void> {
   try {
     const res = await petRpc.list()
     if (res.skins.length !== PET_EXPECTED_SKIN_COUNT) {
-      error.value = `[契约守卫] pet.list 皮肤数 ${res.skins.length} ≠ 期望 ${PET_EXPECTED_SKIN_COUNT}，仍以目录显示，已记录漂移。`
+      error.value = t('petView.error.contractGuard', { actual: res.skins.length, expected: PET_EXPECTED_SKIN_COUNT })
     }
     const mapped = res.skins.map(toUiSkin)
     skins.value = mapped.length ? mapped : OFFLINE_SKINS
@@ -277,7 +270,7 @@ async function loadSkins(): Promise<void> {
   } catch (e) {
     // 离线场景或后端未注册 pet.list：诚实保留 OFFLINE 兜底，错误只写 detail 不阻塞
     const msg = e instanceof Error ? e.message : String(e)
-    if (!msg.includes('NOT_IMPLEMENTED')) error.value = `皮肤目录加载失败（已离线兜底）：${msg}`
+    if (!msg.includes('NOT_IMPLEMENTED')) error.value = t('petView.error.skinLoad', { error: msg })
   }
 }
 
@@ -304,7 +297,7 @@ async function selectSkin(id: PetSkinId | string) {
   try {
     const res = await petRpc.setSkin(id)
     if (!res.ok) {
-      error.value = res.error || '切换皮肤失败'
+      error.value = res.error || t('petView.error.setSkin')
       return
     }
     const match = skins.value.find((s) => s.id === res.skin)
@@ -326,7 +319,7 @@ async function trigger(action: PetAction) {
   try {
     const res = await petRpc.triggerAction(action)
     if (!res.ok) {
-      error.value = res.error || `动作 ${action} 失败`
+      error.value = res.error || t('petView.error.action', { action })
       return
     }
     // 环境音开启时给动作一个轻量合成音（无音频文件）；未开启时是空操作。
@@ -383,15 +376,15 @@ const psiPhi = computed(() => {
 })
 const psiDominant = computed(() => psi.value?.dominant_mood ?? '—')
 const psiCircadian = computed(() => psi.value?.circadian ?? '—')
-const PSI_DIMS: { key: string; label: string; emoji: string }[] = [
-  { key: 'valence', label: '愉悦', emoji: '😊' },
-  { key: 'arousal', label: '唤醒', emoji: '⚡' },
-  { key: 'curiosity', label: '好奇', emoji: '🔍' },
-  { key: 'confidence', label: '自信', emoji: '💪' },
-  { key: 'connection', label: '连接', emoji: '💞' },
-  { key: 'growth', label: '成长', emoji: '🌱' },
-  { key: 'certainty', label: '确定感', emoji: '🧭' },
-  { key: 'existence', label: '存在感', emoji: '✨' },
+const PSI_DIMS: { key: string; labelKey: string; emoji: string }[] = [
+  { key: 'valence', labelKey: 'petView.psi.dim.valence', emoji: '😊' },
+  { key: 'arousal', labelKey: 'petView.psi.dim.arousal', emoji: '⚡' },
+  { key: 'curiosity', labelKey: 'petView.psi.dim.curiosity', emoji: '🔍' },
+  { key: 'confidence', labelKey: 'petView.psi.dim.confidence', emoji: '💪' },
+  { key: 'connection', labelKey: 'petView.psi.dim.connection', emoji: '💞' },
+  { key: 'growth', labelKey: 'petView.psi.dim.growth', emoji: '🌱' },
+  { key: 'certainty', labelKey: 'petView.psi.dim.certainty', emoji: '🧭' },
+  { key: 'existence', labelKey: 'petView.psi.dim.existence', emoji: '✨' },
 ]
 const psiDims = computed(() =>
   PSI_DIMS.map((d) => ({ ...d, value: Number(psi.value?.emotion?.[d.key] ?? 0.5) })),
@@ -471,11 +464,11 @@ const webglOk = ref(isWebGLAvailable())
 }
 const view = ref<Pet3DView>('front')
 const autoRotate = ref(false)
-const VIEW_OPTIONS: Array<{ key: Exclude<Pet3DView, 'free'>; label: string }> = [
-  { key: 'front', label: PET_3D_VIEW_LABELS.front },
-  { key: 'threeQuarter', label: PET_3D_VIEW_LABELS.threeQuarter },
-  { key: 'side', label: PET_3D_VIEW_LABELS.side },
-  { key: 'back', label: PET_3D_VIEW_LABELS.back },
+const VIEW_OPTIONS: Array<{ key: Exclude<Pet3DView, 'free'>; labelKey: string }> = [
+  { key: 'front', labelKey: 'petView.view.front' },
+  { key: 'threeQuarter', labelKey: 'petView.view.threeQuarter' },
+  { key: 'side', labelKey: 'petView.view.side' },
+  { key: 'back', labelKey: 'petView.view.back' },
 ]
 
 let petScene: PetSvg | Pet3DScene | null = null
@@ -532,6 +525,19 @@ async function initStage(): Promise<void> {
         accent,
         spec,
         quality: renderTierOf(runtime.quality),
+        onContextLost: (reason) => {
+          if (token !== stageToken) return
+          // 立即撤掉原生画布层，再切 SVG；不等下一次首帧
+          const canvas = stage3dEl.value?.querySelector('canvas')
+          canvas?.style.setProperty('visibility', 'hidden', 'important')
+          canvas?.style.setProperty('opacity', '0', 'important')
+          webglOk.value = false
+          renderMode.value = 'svg'
+          error.value = t('petView.error.renderFallback', { reason })
+          // eslint-disable-next-line no-console
+          console.warn('[PetView] 3D canvas 异常，已回退 2.5D 矢量:', reason)
+          void initStage()
+        },
       })
       scene.setView(view.value)
       scene.setAutoRotate(autoRotate.value)
@@ -543,7 +549,7 @@ async function initStage(): Promise<void> {
       // 构造失败（驱动/上下文丢失）→ 如实回退矢量渲染并说明原因，绝不留下空白舞台
       webglOk.value = false
       renderMode.value = 'svg'
-      error.value = `3D 渲染初始化失败，已回退 2.5D 矢量：${e instanceof Error ? e.message : String(e)}`
+      error.value = t('petView.error.renderInit', { error: e instanceof Error ? e.message : String(e) })
     }
   }
 
@@ -613,24 +619,29 @@ const xpProgress = computed(() => Math.round(((xp.value % 50) / 50) * 100))
 
 const energy = computed(() => pet.value?.energy ?? 100)
 const affection = computed(() => pet.value?.affection ?? 0)
+const MOOD_KEYS: Record<string, string> = {
+  normal: 'petView.mood.normal',
+  happy: 'petView.mood.happy',
+  sleepy: 'petView.mood.sleepy',
+  working: 'petView.mood.working',
+  excited: 'petView.mood.excited',
+  sad: 'petView.mood.sad',
+  celebrate: 'petView.mood.celebrate',
+  thinking: 'petView.mood.thinking',
+  laughing: 'petView.mood.laughing',
+  attentive: 'petView.mood.attentive',
+  curious: 'petView.mood.curious',
+  alert: 'petView.mood.alert',
+}
 const moodLabel = computed(() => {
-  // 优先显示后端返回的 mood（若与 PetMood 枚举对齐则转中文），否则显示 brainFrame 情绪
+  // 优先显示后端返回的 mood（若与 PetMood 枚举对齐则走 locale），否则显示 brainFrame 情绪
   const pm = pet.value?.mood
   if (pm) {
-    const map: Record<string, string> = { normal: '眯眼晒太阳', happy: '开心摇尾', sleepy: '蜷成一团', working: '专注巡逻', excited: '蹦蹦跳跳', sad: '垂头丧气' }
-    return map[pm] || String(pm)
+    const key = MOOD_KEYS[pm]
+    return key ? t(key) : String(pm)
   }
-  switch (brainFrame.value.mood) {
-    case 'celebrate': return '开箱庆祝！'
-    case 'working': return '专注巡逻'
-    case 'thinking': return '托腮沉思'
-    case 'laughing': return '被逗乐了'
-    case 'attentive': return '目不转睛'
-    case 'curious': return '好奇张望'
-    case 'alert': return '耳朵竖起'
-    case 'sleepy': return '蜷成一团'
-    default: return '眯眼晒太阳'
-  }
+  const key = MOOD_KEYS[brainFrame.value.mood] ?? 'petView.mood.normal'
+  return t(key)
 })
 
 function loop() {
@@ -699,11 +710,15 @@ watch(() => skin.value.id, () => {
 </script>
 
 <style scoped>
-.pet-stage { padding: 24px 28px; max-width: 900px; margin: 0 auto; }
-.pet-error { margin: 12px 0; padding: 10px 14px; background: color-mix(in srgb, var(--danger) 10%, var(--card)); border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent); border-radius: var(--radius-sm); color: var(--danger); font-size: 12px; }
+.pet-stage { padding: 24px 28px; max-width: 900px; margin: 0 auto; overflow-wrap: anywhere; }
+/* 英文长词（Show pet window / Lavender Sprite / Three-quarter）在 390 下不得撑破按钮或卡片。 */
+.pet-stage .btn span { white-space: normal; overflow-wrap: anywhere; }
+.pet-view-chip { max-width: 100%; white-space: normal; }
+.pet-skin-card__name { overflow-wrap: anywhere; }
+.pet-error { margin: 12px 0; padding: 10px 14px; background: color-mix(in srgb, var(--danger) 10%, var(--card)); border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent); border-radius: var(--radius-sm); color: var(--danger); font-size: var(--fs-xs); }
 
 .pet-skins { margin-top: 16px; }
-.pet-skins__title { font-size: 14px; font-weight: 600; margin: 0 0 10px; color: var(--text); }
+.pet-skins__title { font-size: var(--fs-sm); font-weight: 600; margin: 0 0 10px; color: var(--text); }
 .pet-skins__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
 .pet-skin-card {
   display: flex; flex-direction: column; align-items: center; gap: 6px;
@@ -719,7 +734,7 @@ watch(() => skin.value.id, () => {
 }
 .pet-skin-card__preview canvas, .pet-skin-card__preview img { max-width: 100%; max-height: 100%; }
 .pet-skin-card__preview img { object-fit: contain; }
-.pet-skin-card__name { font-size: 12px; color: var(--text); text-align: center; }
+.pet-skin-card__name { font-size: var(--fs-xs); color: var(--text); text-align: center; }
 
 .pet-card { margin-top: 14px; padding: 18px; background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); text-align: center; }
 .fairy-canvas { max-width: 100%; border-radius: var(--radius-md); background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--accent) 12%, var(--bg)), var(--bg)); }
@@ -737,7 +752,7 @@ watch(() => skin.value.id, () => {
     radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--accent) 30%, var(--bg)) 0%, transparent 62%),
     linear-gradient(180deg, color-mix(in srgb, var(--text) 4%, var(--bg)) 0%, color-mix(in srgb, var(--text) 16%, var(--bg)) 100%);
 }
-.pet3d-stage :deep(canvas.pet-3d-canvas) { touch-action: none; cursor: grab; }
+.pet3d-stage :deep(canvas.pet-3d-canvas) { touch-action: none; cursor: grab; background: transparent !important; background-color: transparent !important; }
 .pet3d-stage :deep(canvas.pet-3d-canvas:active) { cursor: grabbing; }
 
 /* 渲染模式 + 3D 视角工具条 */
@@ -748,9 +763,9 @@ watch(() => skin.value.id, () => {
 }
 .pet-view-bar__views { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .pet-view-chip {
-  padding: 5px 12px; font-size: 12px; color: var(--text-dim);
+  padding: 5px 12px; font-size: var(--fs-xs); color: var(--text-dim);
   background: color-mix(in srgb, var(--bg) 70%, transparent);
-  border: 1px solid var(--hairline); border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--hairline); border-radius: var(--radius-pill); cursor: pointer;
   transition: all var(--dur-fast) var(--ease-out);
 }
 .pet-view-chip:hover { color: var(--text); border-color: color-mix(in srgb, var(--accent) 45%, var(--hairline)); }
@@ -759,34 +774,34 @@ watch(() => skin.value.id, () => {
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 12%, var(--bg));
 }
-.pet-view-auto { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-dim); cursor: pointer; }
+.pet-view-auto { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--text-dim); cursor: pointer; }
 .pet-view-auto input { accent-color: var(--accent); }
-.pet-view-bar__hint { flex-basis: 100%; margin: 2px 0 0; font-size: 11px; color: var(--warn); }
+.pet-view-bar__hint { flex-basis: 100%; margin: 2px 0 0; font-size: var(--fs-2xs); color: var(--warn); }
 .pet-mind { margin-top: 14px; padding: 12px 14px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--accent) 6%, var(--card)); border: 1px solid var(--hairline); text-align: left; }
 .pet-mind__row { display: flex; align-items: center; gap: 10px; }
-.pet-mind__lv { font-weight: 800; font-size: 16px; color: var(--accent); }
-.pet-mind__mood { flex: 1; font-size: 13px; color: var(--text-muted); }
-.pet-mind__xp { font-family: var(--font-mono, monospace); font-size: 12px; color: var(--text-dim); }
-.pet-mind__hint { margin: 8px 0 0; font-size: 12px; line-height: 1.5; color: var(--text-dim); }
-.pet-mind__stats { margin-top: 8px; display: flex; gap: 14px; font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.pet-mind__lv { font-weight: 800; font-size: var(--fs-md); color: var(--accent); }
+.pet-mind__mood { flex: 1; font-size: var(--fs-xs); color: var(--text-muted); }
+.pet-mind__xp { font-family: var(--font-mono, monospace); font-size: var(--fs-xs); color: var(--text-dim); }
+.pet-mind__hint { margin: 8px 0 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--text-dim); }
+.pet-mind__stats { margin-top: 8px; display: flex; gap: 14px; font-size: var(--fs-xs); color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .pet-image-wrap { display: flex; justify-content: center; }
 .pet-image { max-height: 360px; max-width: 100%; border-radius: var(--radius-md); filter: drop-shadow(0 4px 16px color-mix(in srgb, var(--text) 30%, transparent)); }
-.pet-mood { margin-top: 10px; font-weight: 600; font-size: 15px; }
-.pet-stats { margin-top: 6px; font-size: 13px; color: var(--text-dim); }
-.pet-bar { margin: 12px auto; width: 320px; max-width: 90%; height: 8px; background: color-mix(in srgb, var(--text) 10%, var(--card)); border-radius: 999px; overflow: hidden; }
-.pet-bar__fill { height: 100%; border-radius: 999px; }
+.pet-mood { margin-top: 10px; font-weight: 600; font-size: var(--fs-md); }
+.pet-stats { margin-top: 6px; font-size: var(--fs-xs); color: var(--text-dim); }
+.pet-bar { margin: 12px auto; width: 320px; max-width: 90%; height: 8px; background: color-mix(in srgb, var(--text) 10%, var(--card)); border-radius: var(--radius-pill); overflow: hidden; }
+.pet-bar__fill { height: 100%; border-radius: var(--radius-pill); }
 .pet-actions { display: flex; gap: 10px; justify-content: center; }
-.pet-hint { margin-top: 12px; font-size: 12px; color: var(--text-dim); }
+.pet-hint { margin-top: 12px; font-size: var(--fs-xs); color: var(--text-dim); }
 
 /* ── Viky · PSI 意识引擎卡片 ── */
 .pet-psi { margin-top: 14px; padding: 12px 14px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--accent) 6%, var(--card)); border: 1px solid var(--hairline); text-align: left; }
 .pet-psi__head { display: flex; align-items: center; justify-content: space-between; }
-.pet-psi__title { font-weight: 700; font-size: 13px; color: var(--text); }
-.pet-psi__phi { font-weight: 800; font-size: 16px; color: var(--accent); font-variant-numeric: tabular-nums; }
+.pet-psi__title { font-weight: 700; font-size: var(--fs-xs); color: var(--text); }
+.pet-psi__phi { font-weight: 800; font-size: var(--fs-md); color: var(--accent); font-variant-numeric: tabular-nums; }
 /* 单行固定：加载态与就绪态的文案长度不同，换行会让整块高度抖动（真机实测 29px） */
 .pet-psi__meta {
   margin-top: 2px;
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   color: var(--text-dim);
   line-height: 18px;
   height: 18px;
@@ -795,13 +810,13 @@ watch(() => skin.value.id, () => {
   text-overflow: ellipsis;
 }
 .pet-psi__bars { margin-top: 10px; display: flex; flex-direction: column; gap: 5px; }
-.pet-psi__bar { display: flex; align-items: center; gap: 8px; font-size: 11.5px; line-height: 18px; height: 18px; }
+.pet-psi__bar { display: flex; align-items: center; gap: 8px; font-size: var(--fs-2xs); line-height: 18px; height: 18px; }
 .pet-psi__bar-label { width: 78px; flex: none; color: var(--text-muted); }
 .pet-psi__bar-track { flex: 1; height: 7px; border-radius: var(--radius-xs); background: color-mix(in srgb, var(--text) 12%, transparent); overflow: hidden; }
 .pet-psi__bar-fill { height: 100%; border-radius: var(--radius-xs); background: linear-gradient(90deg, var(--info), var(--accent)); transition: width var(--dur-base) var(--ease-out); }
 /* 骨架条：结构占位，不暗示任何真实数值（宽度固定半格 + 弱化配色） */
 .pet-psi__bar-fill.is-placeholder { width: 50%; background: var(--hairline); opacity: 0.6; }
 .pet-psi__bar-val { width: 34px; text-align: right; color: var(--text-dim); font-variant-numeric: tabular-nums; }
-.pet-psi__hint { margin: 8px 0 0; font-size: 11.5px; line-height: 1.5; color: var(--text-dim); }
-.pet-psi__off { margin-top: 12px; font-size: 12px; color: var(--text-dim); text-align: center; }
+.pet-psi__hint { margin: 8px 0 0; font-size: var(--fs-2xs); line-height: 1.5; color: var(--text-dim); }
+.pet-psi__off { margin-top: 12px; font-size: var(--fs-xs); color: var(--text-dim); text-align: center; }
 </style>

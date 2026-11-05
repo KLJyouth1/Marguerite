@@ -351,7 +351,7 @@ onBeforeUnmount(() => {
 .pd-browser.is-agent {
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 70%, transparent),
     0 0 22px -6px color-mix(in srgb, var(--accent) 55%, transparent);
-  animation: pdBrowserGlow 2.2s var(--ease-in-out, ease-in-out) infinite;
+  animation: pdBrowserGlow var(--dur-ambient-2200) var(--ease-in-out, ease-in-out) infinite;
 }
 
 @keyframes pdBrowserGlow {
@@ -420,13 +420,13 @@ onBeforeUnmount(() => {
 .pd-browser__pill {
   padding: 1px 7px;
   border-radius: var(--radius-pill);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
 }
 
 .pd-browser__pill--agent { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
 .pd-browser__pill--user { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
 .pd-browser__pill--live { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
-.pd-browser__meta { color: var(--text-dim); font-size: 10.5px; }
+.pd-browser__meta { color: var(--text-dim); font-size: var(--fs-2xs); }
 
 .pd-browser__error { margin: 8px 12px; color: var(--danger); font-size: var(--fs-xs); line-height: 1.6; white-space: pre-wrap; }
 .pd-browser__note { margin: 8px 12px; color: var(--text-muted); font-size: var(--fs-xs); line-height: 1.6; }
@@ -458,7 +458,7 @@ onBeforeUnmount(() => {
   padding: 3px 10px;
   background: color-mix(in srgb, var(--scrim) 55%, transparent);
   color: var(--text);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
 }
 
 .pd-browser__log {
@@ -466,7 +466,7 @@ onBeforeUnmount(() => {
   max-height: 148px;
   overflow: auto;
   border-top: 1px solid var(--border);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
 }
 
 .pd-browser__log header { padding: 4px 10px; color: var(--text-dim); }

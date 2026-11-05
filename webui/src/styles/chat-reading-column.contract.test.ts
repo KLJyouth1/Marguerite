@@ -217,7 +217,8 @@ describe('会话阅读列（左对齐）契约 — 历史转写不得再被推�
   })
 
   it('窄屏分支把起点退回 24px 口径（minimap 轨道在该断点隐藏）', () => {
-    const mobile = chatViewCss.match(/@media \(max-width: 768px\) \{([\s\S]*)$/)
+    // 768 采用半开边界：<=768 写作 767.98px，>=768 用 min-width:768px。
+    const mobile = chatViewCss.match(/@media \(max-width: 767\.98px\) \{([\s\S]*)$/)
     expect(mobile, '移动端媒体查询必须存在').not.toBeNull()
     const gutter = (mobile![1].match(/\.chat\s*\{([^]*?)\}/)?.[1] ?? '')
       .match(/--chat-gutter\s*:\s*(\d+(?:\.\d+)?)px/)

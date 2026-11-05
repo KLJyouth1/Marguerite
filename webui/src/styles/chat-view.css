@@ -156,7 +156,7 @@
 
 .chat-share-banner__hint {
   color: var(--text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
 }
 
 .chat-share-banner__count {
@@ -168,7 +168,7 @@
   border-radius: var(--radius-full);
   background: var(--bg-elevated);
   color: var(--text);
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -190,7 +190,7 @@
   background: var(--bg-surface);
   color: var(--text-muted);
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
   letter-spacing: 0;
   cursor: pointer;
@@ -259,7 +259,7 @@
   background: var(--bg-surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
   font-family: var(--font-mono);
   cursor: pointer;
   max-width: 280px;
@@ -332,6 +332,28 @@
   padding-bottom: calc(var(--composer-dock-h, 12.5rem) + 0.5rem);
 }
 
+/* 错误卡阅读态（仅聊天面）：展开态 composer 高到放不下最后一张错误卡时，
+   ChatView 先把 dock 收起为单行输入条；若收起后仍放不下，再给根节点加
+   `.chat--error-card-minimal`，隐去 LineDock / 用量条 / 回到最新按钮，并把
+   thread 底部预留精确等于 dock 高度（不留额外 gap）。这样卡片自身高度
+   能完整落在 composer 之上，而不是只把卡片底边推到 composer 顶边。
+   1024×550 与 390×844 的实测遮挡高度均为 0px（见 e2e/floating-composer）。 */
+.chat.chat--composer-floating.chat--error-card-minimal .chat-thread {
+  padding-bottom: var(--composer-dock-h, 12.5rem);
+}
+
+.chat.chat--composer-floating.chat--error-card-minimal .chat-composer-dock .ld,
+.chat.chat--composer-floating.chat--error-card-minimal .chat-composer-dock .chat-usage-strip,
+.chat.chat--composer-floating.chat--error-card-minimal .chat-composer-dock .chat-jump-latest {
+  display: none;
+}
+
+/* 阅读长错误卡时「回到最新」浮球会压在卡片最后一行（尤其 390×844）；
+   它只是一个跳转 affordance，阅读态先让位，滚回 live edge 后自然恢复。 */
+.chat.chat--error-card-reading .chat-composer-dock .chat-jump-latest {
+  display: none;
+}
+
 .chat-thread:focus-visible {
   box-shadow: inset 0 0 0 2px var(--border-focus);
   outline: none;
@@ -380,7 +402,7 @@
   border: 2px solid var(--border-strong);
   border-top-color: var(--text-muted);
   border-radius: 50%;
-  animation: chat-fork-transition-spin 0.8s linear infinite;
+  animation: chat-fork-transition-spin var(--dur-ambient-800) linear infinite;
 }
 
 .chat-fork-transition-status--error {
@@ -456,7 +478,12 @@
   text-align: center;
   color: var(--text-dim);
   padding: 3rem 1rem;
-  font-size: 0.875rem;
+  font-size: var(--fs-sm);
+}
+
+/* 空会话的引导语：与下方推荐 chips 之间留出节奏，否则两句挤在一起读成一句。 */
+.chat-empty__lead {
+  margin: 0 0 1.25rem;
 }
 
 /* Messages */
@@ -495,6 +522,35 @@
   min-width: 0;
   max-width: none;
   padding-top: 0.0625rem;
+}
+
+/* 实时助手气泡的角色标识（历史行由 AssistantMessage.vue 自己的 scoped 规则提供）。
+   仅实时渲染一条，无需分组逻辑；目的是让流式气泡与历史气泡有同一个角色面孔。 */
+.msg-role-head {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+}
+
+.msg-role-name {
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.msg-role-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: 0 0 auto;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--accent) 14%, var(--bg-surface));
+  color: var(--accent);
 }
 
 /* The thinking indicator reuses the run-state dot. */
@@ -566,7 +622,7 @@
   vertical-align: text-bottom;
   background: var(--accent);
   border-radius: 1px; /* radius-allow: 1px stream caret geometry */
-  animation: stream-caret-blink 1s steps(2, start) infinite;
+  animation: stream-caret-blink var(--dur-ambient-1000) steps(2, start) infinite;
 }
 @keyframes stream-caret-blink {
   0%, 50% { opacity: 1; }
@@ -598,7 +654,7 @@
 }
 
 .thinking-elapsed {
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
   line-height: 1.5;
 }
 
@@ -634,7 +690,7 @@
 .chat-compaction-event--running .chat-compaction-event__marker {
   border-color: var(--accent);
   border-right-color: transparent;
-  animation: compactionEventSpin 0.9s linear infinite;
+  animation: compactionEventSpin var(--dur-ambient-900) linear infinite;
 }
 
 @keyframes compactionEventSpin {
@@ -648,7 +704,23 @@
 .chat-compaction-event__detail {
   margin-left: auto;
   color: color-mix(in srgb, var(--text) 46%, transparent);
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
+}
+
+.chat-compaction-event__undo {
+  margin-left: var(--sp-2);
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+}
+.chat-compaction-event__undo:hover {
+  background: var(--bg-hover);
+  color: var(--text);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -766,7 +838,7 @@
   gap: 0.5rem;
   padding: 0.5rem 0.75rem;
   cursor: pointer;
-  font-size: 0.875rem;
+  font-size: var(--fs-sm);
 }
 
 .chat-slash-item:hover,
@@ -790,7 +862,7 @@
   border-radius: var(--radius-sm);
   color: var(--warn);
   background: color-mix(in srgb, var(--warn) 9%, transparent);
-  font-size: 0.6875rem;
+  font-size: var(--fs-2xs);
   font-weight: 650;
   line-height: 1.2;
 }
@@ -802,10 +874,10 @@
   white-space: nowrap;
   color: var(--text-muted);
   flex: 1;
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
 }
 
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .chat-slash-item {
     align-items: flex-start;
     flex-direction: column;
@@ -848,7 +920,7 @@
   align-items: center;
   padding: 0.25rem 0.625rem;
   border-radius: var(--radius-md);
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
   font-weight: 500;
   cursor: pointer;
   border: 1px solid transparent;
@@ -891,7 +963,7 @@
   padding: 0.5rem 0.75rem;
   border: none;
   border-bottom: 1px solid var(--border);
-  font-size: 0.875rem;
+  font-size: var(--fs-sm);
   outline: none;
   background: transparent;
   color: var(--text);
@@ -907,7 +979,7 @@
 
 .chat-session-popover-group-label {
   padding: 0.25rem 0.75rem;
-  font-size: 0.6875rem;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -923,7 +995,7 @@
   background: none;
   border: none;
   cursor: pointer;
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
   text-align: left;
 }
 
@@ -945,7 +1017,7 @@
 }
 
 .chat-session-popover-item-run {
-  font-size: 0.6875rem;
+  font-size: var(--fs-2xs);
   padding: 0.0625rem 0.375rem;
   border-radius: var(--radius-sm);
   font-weight: 500;
@@ -968,7 +1040,7 @@
 }
 
 .chat-session-popover-item-tag {
-  font-size: 0.6875rem;
+  font-size: var(--fs-2xs);
   padding: 0.0625rem 0.375rem;
   border-radius: var(--radius-sm);
   background: var(--accent);
@@ -979,7 +1051,7 @@
 .chat-session-popover-empty {
   padding: 1rem;
   text-align: center;
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
   color: var(--text-muted);
 }
 
@@ -994,7 +1066,7 @@
   right: 0.375rem;
   padding: 0 0.25rem;
   font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: var(--fs-2xs);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--text-dim);
@@ -1059,7 +1131,7 @@
   background: var(--bg-hover);
   padding: 0.125rem 0.25rem;
   border-radius: var(--radius-sm);
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
   font-family: var(--font-mono);
 }
 
@@ -1071,7 +1143,7 @@
   background: color-mix(in srgb, var(--warn) 16%, var(--bg-surface));
   color: var(--warn);
   border-radius: var(--radius-sm);
-  font-size: 0.6875rem;
+  font-size: var(--fs-2xs);
   font-weight: 500;
 }
 
@@ -1173,14 +1245,14 @@
 
 .chat-drop-overlay__title {
   color: var(--text);
-  font-size: 0.98rem;
+  font-size: var(--fs-md);
   font-weight: 700;
   line-height: 1.25;
 }
 
 .chat-drop-overlay__hint {
   color: var(--text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
   font-weight: 500;
   line-height: 1.4;
 }
@@ -1219,7 +1291,7 @@
 }
 
 /* Mobile */
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   /* 手机上左侧 minimap 轨道隐藏，`.chat-thread` 自己带 0.75rem 横向 padding，
      所以阅读起点退回 24px 口径（12px padding + 24px = 36px，与修前的实际留边一致），
      输入框则回到居中：它的可用宽度已经被供应商列收窄，居中即为对齐。 */
@@ -1240,8 +1312,11 @@
   }
 
   .chat--new-landing {
-    padding: clamp(3.25rem, 13vh, 5.5rem) 0.75rem 1.25rem;
-    gap: 0.875rem;
+    /* 顶部大内边距原本是为了给「浮在内容上的」顶栏让位；聊天页顶栏现在是
+       文档流内的（.topbar--chat），继续保留 13vh 会把落地页整体推到底部 tabbar
+       下面（375×812 实测 composer 被遮 38px）。窄屏改为紧凑内边距。 */
+    padding: 0.5rem 0.75rem 0;
+    gap: 0.25rem;
   }
 
   /* The app topbar floats above new-chat content. Setup mode intentionally
@@ -1282,4 +1357,49 @@
     padding-bottom: calc(var(--composer-dock-h, 12.5rem) + 0.5rem);
   }
 
+}
+
+/* 手机（<480px）：右侧「展开面板」浮块会压住输入框右缘，隐藏。
+   输入区仍保持 absolute 悬浮（不要回到文档流）：composer 高度由
+   `--composer-dock-h` 发布，thread 用同一份高度预留底部空间，形成
+   「composer 与底部 dock 共享同一预算」；若这里改回 relative，thread
+   的 padding-bottom 会被 0.75rem 覆盖，clearance 变负（2026-11-02 e2e -213）。 */
+@media (max-width: 480px) {
+  .chat :deep(.rs-toggle) {
+    display: none;
+  }
+
+  .chat.chat--composer-floating .chat-thread {
+    padding: 0.5rem 0.75rem calc(var(--composer-dock-h, 12.5rem) + 0.5rem);
+  }
+
+  /* 空会话的首屏优先展示问候语与建议 chip：收掉大内边距与「暂无消息」行。 */
+  .chat-empty {
+    padding: 1rem 0.75rem;
+  }
+
+  .chat-empty__lead {
+    display: none;
+  }
+}
+
+/* A1-4：本轮自适应预算条（已用 / 剩余 / 扩容次数）。
+   只用 token，接近软上限才切 warn；不抢工作证据条的视觉层级。 */
+.chat-turn-budget {
+  display: flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 0 var(--sp-4);
+  border-bottom: 1px solid var(--hairline);
+  background: color-mix(in srgb, var(--bg-elevated) 45%, transparent);
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.chat-turn-budget--warn {
+  color: var(--warn);
 }

@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createI18n } from 'vue-i18n'
 import type { App } from 'vue'
+import en from '@/locales/en.json'
 
 const mounted: App[] = []
 
 const LAYERS = [
-  { id: 'sensory', floor: 1, name: '感知层', description: '当前会话的历史消息', backend: 'session', enabled: true },
+  { id: 'sensory', floor: 1, name: '感知层', description: '当前会话的历史消息', backend: 'session', enabled: true, locked: true, lockReason: '感知层是会话必需上下文，不允许关闭' },
   { id: 'short_term', floor: 2, name: '短期层', description: '会话摘要', backend: 'sqlite-fts', enabled: true },
   { id: 'long_term', floor: 3, name: '长期层', description: '向量长时池', backend: 'vector', enabled: true },
   { id: 'recall', floor: 4, name: '召回层', description: '四类持久记忆', backend: 'json', enabled: true },
@@ -49,6 +51,7 @@ async function mountPopover() {
   const el = document.createElement('div')
   document.body.appendChild(el)
   const app = createApp(Component)
+  app.use(createI18n({ legacy: false, locale: 'en', messages: { en } }))
   app.mount(el)
   mounted.push(app)
   await settle()
@@ -83,7 +86,7 @@ describe('MemoryFloorsPopover', () => {
     // 数组顺序即楼层顺序：第 1 层在前，经验层最后（CSS column-reverse 负责视觉反转）
     expect(floors[0].getAttribute('data-testid')).toBe('memory-floor-sensory')
     expect(floors[7].getAttribute('data-testid')).toBe('memory-floor-experience')
-    expect(floors[7].textContent || '').toContain('经验层')
+    expect(floors[7].textContent || '').toContain('Experience')
   })
 
   it('reflects the disabled tiered floor from the backend', async () => {
@@ -109,18 +112,38 @@ describe('MemoryFloorsPopover', () => {
     ).toBe('false')
   })
 
-  it('"全关" disables every floor in one call', async () => {
+  it('"全关" disables every closable floor and keeps the locked sensory floor on', async () => {
     const { el, calls } = await mountPopover()
     ;(el.querySelector('[data-testid="memory-floors-trigger"]') as HTMLButtonElement).click()
     await settle()
-    const allOff = Array.from(el.querySelectorAll('.mfloors__all'))
-      .find(b => (b.textContent || '').includes('全关')) as HTMLButtonElement
+    const allOff = Array.from(el.querySelectorAll('.mfloors__all'))[1] as HTMLButtonElement
     allOff.click()
     await settle()
     const set = calls.filter(c => c.method === 'memory.layers.switches.set').pop()
     const patch = set?.params?.layers as Record<string, boolean>
-    expect(Object.keys(patch).length).toBe(8)
+    // 感知层是必需层，不参与"全关"：patch 里不得出现 sensory。
+    expect(Object.keys(patch).length).toBe(7)
+    expect('sensory' in patch).toBe(false)
     expect(Object.values(patch).every(v => v === false)).toBe(true)
-    expect(el.querySelectorAll('.mfloor.is-on').length).toBe(0)
+    expect(el.querySelectorAll('.mfloor.is-on').length).toBe(1)
+    expect(
+      el.querySelector('[data-testid="memory-floor-sensory"]')?.getAttribute('data-enabled'),
+    ).toBe('true')
+  })
+
+  it('locks the required sensory floor in the UI instead of letting it look switchable', async () => {
+    const { el, calls } = await mountPopover()
+    ;(el.querySelector('[data-testid="memory-floors-trigger"]') as HTMLButtonElement).click()
+    await settle()
+    const sensory = el.querySelector('[data-testid="memory-floor-sensory"]') as HTMLButtonElement
+    expect(sensory.disabled).toBe(true)
+    expect(sensory.getAttribute('data-locked')).toBe('true')
+    expect(sensory.getAttribute('aria-label')).toContain('cannot be disabled')
+    const before = calls.filter(c => c.method === 'memory.layers.switches.set').length
+    sensory.click()
+    await settle()
+    expect(
+      calls.filter(c => c.method === 'memory.layers.switches.set').length,
+    ).toBe(before)
   })
 })

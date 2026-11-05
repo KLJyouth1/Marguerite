@@ -1,6 +1,6 @@
 [package]
 name = "marguerite-gui"
-version = "0.2.19"
+version = "0.2.20"
 description = "Marguerite CLI Workbench - Tauri GUI Shell"
 edition = "2021"
 
@@ -30,3 +30,10 @@ serde_json = "1"
 base64 = "0.22"
 rand = "0.8"
 marguerite-core = { path = "../../core" }
+ring = { version = "0.17.14", optional = true }
+ureq = { version = "2.12.1", optional = true }
+
+[features]
+default = ["public"]
+public = ["dep:ring", "dep:ureq"]
+internal = []
