@@ -4052,12 +4052,8 @@ mod review_taskball_contract_tests {
 
     /// 串行闸：`task_ball` 的状态是进程级注册表，用例并行会互相打乱
     /// （同 `local_hub_contract_tests` 的教训）。
-    fn gate() -> std::sync::MutexGuard<'static, ()> {
-        use std::sync::{Mutex, OnceLock};
-        static G: OnceLock<Mutex<()>> = OnceLock::new();
-        G.get_or_init(|| Mutex::new(()))
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
+    fn gate() -> tokio::sync::MutexGuard<'static, ()> {
+        crate::tests::test_serialization::lock_blocking()
     }
 
     /// 隔离上下文：临时配置目录（会话落库 / 台账不写用户库）+ 悬浮球状态复位。

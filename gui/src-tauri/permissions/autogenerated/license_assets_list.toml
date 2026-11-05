@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-license-assets-list"
+description = "Enables the license_assets_list command without any pre-configured scope."
+commands.allow = ["license_assets_list"]
+
+[[permission]]
+identifier = "deny-license-assets-list"
+description = "Denies the license_assets_list command without any pre-configured scope."
+commands.deny = ["license_assets_list"]

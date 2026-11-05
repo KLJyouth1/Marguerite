@@ -206,6 +206,7 @@ mod tests {
 
     #[test]
     fn registry_is_process_singleton() {
+        let _singleton_guard = crate::tests::test_serialization::lock_blocking();
         reset_global();
         let a = global_registry();
         let b = global_registry();

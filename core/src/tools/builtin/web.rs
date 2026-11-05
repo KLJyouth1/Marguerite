@@ -500,38 +500,39 @@ pub(crate) const BROWSER_SESSION_MAX: usize = 8;
 mod egress_tests {
     use super::*;
     use crate::tests::mock_http::{CountingHttpServer, EgressPolicyGuard};
+    use crate::tests::test_serialization::EnvVarGuard;
 
     struct ProxyEnv {
-        saved: [(&'static str, Option<std::ffi::OsString>); 4],
+        _guards: Vec<EnvVarGuard>,
     }
 
     impl ProxyEnv {
         fn new(port: u16) -> Self {
-            let names = ["HTTP_PROXY", "http_proxy", "NO_PROXY", "no_proxy"];
-            let saved = names.map(|name| (name, std::env::var_os(name)));
             let proxy = format!("http://127.0.0.1:{port}");
-            std::env::set_var("HTTP_PROXY", &proxy);
-            std::env::set_var("http_proxy", &proxy);
-            std::env::remove_var("NO_PROXY");
-            std::env::remove_var("no_proxy");
-            Self { saved }
+            Self {
+                _guards: vec![
+                    EnvVarGuard::set("HTTP_PROXY", &proxy),
+                    EnvVarGuard::set("http_proxy", &proxy),
+                    EnvVarGuard::remove("NO_PROXY"),
+                    EnvVarGuard::remove("no_proxy"),
+                ],
+            }
         }
     }
 
     impl Drop for ProxyEnv {
         fn drop(&mut self) {
-            for (name, value) in &self.saved {
-                if let Some(value) = value {
-                    std::env::set_var(name, value);
-                } else {
-                    std::env::remove_var(name);
-                }
+            // Windows 的环境变量名不区分大小写：HTTP_PROXY/http_proxy 是同一个变量。
+            // 嵌套 guard 必须按 LIFO 恢复，否则先删后恢复会把代理重新写回。
+            for guard in self._guards.drain(..).rev() {
+                drop(guard);
             }
         }
     }
 
     #[tokio::test(flavor = "current_thread")]
     async fn egress_web_real_http_418_200_and_zero_when_blocked() {
+        let _lock = crate::tests::test_serialization::lock().await;
         let policy = EgressPolicyGuard::new(false);
         let server = CountingHttpServer::start(418, "outbound-proof", "text/plain").await;
         let _proxy = ProxyEnv::new(server.addr().port());

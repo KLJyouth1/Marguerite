@@ -1,0 +1,851 @@
+# 2026-11-03 原子提交候选文件冻结清单
+
+> 来源：precheck 时的 598 个 tracked 修改 + 167 个未跟踪依赖。本文只冻结审计结果，不执行提交，也不描述当前仍在变化的索引。
+> HEAD：`526c0a7463fa42ea0f116a48577ef66a3aadf551`；origin/master：`75450aa501912afe302e39f36646a5135ee0c55c`。
+
+## 汇总
+
+- **765 个文件，22,729,047 B**。
+- 构建产物与临时探针目录命中 0：未包含 target*、.qa-tmp、*.exe、*.msi、*.log。
+- 脱敏复扫：作者本机路径 0、真实密钥 0、.env 0。
+
+## 口径说明：33 是 ignored，不是 failed
+
+- `artifacts/2026-11-03-precommit-fast.log:35` 的原文是 `test result: FAILED. 5344 passed; 38 failed; 33 ignored`，因此把“33”写成失败数是口径错误。
+- `E:\tmp\verify-supervision-final4.log:37` 的原文是 `test result: FAILED. 5334 passed; 46 failed; 33 ignored`，同样不能把 33 当成失败数。
+- 全机现有日志未找到 `33 failed` 基线，所以不能声称“新增 5 条失败”，也不能给那 5 条做 mtime 归属；只能确认不同运行的失败集合不同，不能据此直接判定并发污染或真实 bug。
+
+| 目录 | 文件数 | 字节 |
+|---|---:|---:|
+| (根目录) | 6 | 413,719 |
+| .github | 1 | 20,494 |
+| core | 260 | 9,496,011 |
+| webui | 399 | 9,825,379 |
+| docs | 33 | 544,511 |
+| scripts | 26 | 470,046 |
+| pyengine | 18 | 940,706 |
+| gui | 12 | 895,156 |
+| installer | 7 | 98,784 |
+| deliverables | 1 | 6,458 |
+| tui | 1 | 138 |
+| website | 1 | 17,645 |
+
+## 本次脱敏改过的 12 个文件
+
+| 文件 | 替换类别（不保留敏感原文） |
+|---|---|
+| `core/src/sandbox/snapshot.rs` | 基准目录由本机 E 盘路径改为系统临时目录，注释与实现各 1 处。 |
+| `core/src/tools/computer_use.rs` | 示例 PPTX 输出路径改为 ./artifacts 相对路径。 |
+| `docs/archive/UNIFIED-WORKBENCH-v2.md` | 2 处仓库绝对路径改为 <repo> 占位。 |
+| `docs/archive/dsh-fusion-v3-2026-08-21.md` | 本机 DSH 配置目录改为 <dsh-profiles> 占位。 |
+| `docs/archive/qa_prompt_marguerite.md` | 2 处仓库绝对路径改为 <repo> 占位。 |
+| `docs/archive/qa_prompt_marguerite_v2.md` | 2 处仓库绝对路径改为 <repo> 占位。 |
+| `docs/persona/2026-11-02-user-mind-model.md` | SQLite 本机数据库 URI 改为 <trae-database-path> 占位。 |
+| `docs/research/ecosystem-025-to-027-delta.md` | 本机 DSH 配置目录改为 <dsh-profiles> 占位。 |
+| `scripts/package_app.cmd` | 2 处固定构建目录改为 %TEMP%\marguerite-build-target，保持 GBK/CRLF。 |
+| `CHANGELOG.md` | 历史构建 target-dir 改为 <build-target> 占位。 |
+| `deliverables/gstack/smoke-gateway-2026-08-17.md` | 历史构建目录与隔离 HOME 分别改为 <build-target>、<isolated-home>，共 7 处。 |
+| `docs/archive/cli-integration-plan.md` | 设计稿绝对目录改为 <design-pages> 占位。 |
+
+## 按目录列出全部 765 个候选文件
+
+### (根目录) — 6 个文件，413,719 B
+
+- `AGENTS.md`
+- `CHANGELOG.md`
+- `Cargo.lock`
+- `README.md`
+- `README.zh-Hans.md`
+- `THIRD_PARTY_NOTICES.md`
+
+### .github — 1 个文件，20,494 B
+
+- `.github/workflows/ci.yml`
+
+### core — 260 个文件，9,496,011 B
+
+- `core/Cargo.toml`
+- `core/src/agent/capability_cards.rs`
+- `core/src/agent/energy_budget.rs`
+- `core/src/agent/introspection.rs`
+- `core/src/agent/mod.rs`
+- `core/src/agent/multi_strategy.rs`
+- `core/src/agent/runtime.rs`
+- `core/src/agent/sparse_activation.rs`
+- `core/src/agent/store.rs`
+- `core/src/agent/stream_loop.rs`
+- `core/src/agent/subagent.rs`
+- `core/src/agent/task_checkpoint.rs`
+- `core/src/agent/tool_catalog.rs`
+- `core/src/agent/tool_cycle.rs`
+- `core/src/agent/tool_schema.rs`
+- `core/src/agent/turn_budget.rs`
+- `core/src/agent/turn_checkpoint.rs`
+- `core/src/agent/worktree.rs`
+- `core/src/assistant/companion.rs`
+- `core/src/assistant/mod.rs`
+- `core/src/automation/ledger.rs`
+- `core/src/automation/mod.rs`
+- `core/src/automation/report.rs`
+- `core/src/bot/migration.rs`
+- `core/src/bot/mod.rs`
+- `core/src/bot/workspace.rs`
+- `core/src/chain/cli.rs`
+- `core/src/chain/executor.rs`
+- `core/src/cli/argv.rs`
+- `core/src/cli/dslash.rs`
+- `core/src/cli/program.rs`
+- `core/src/cli/repl.rs`
+- `core/src/codeintel/gateway.rs`
+- `core/src/codeintel/index.rs`
+- `core/src/codeintel/mod.rs`
+- `core/src/codeintel/reuse.rs`
+- `core/src/context/compact_state.rs`
+- `core/src/context/compaction.rs`
+- `core/src/context/compaction_policy.rs`
+- `core/src/context/handoff.rs`
+- `core/src/context/middle_truncate.rs`
+- `core/src/context/mod.rs`
+- `core/src/context/optimize.rs`
+- `core/src/context/prefix_guard.rs`
+- `core/src/context/pressure.rs`
+- `core/src/context/project_docs.rs`
+- `core/src/context/session.rs`
+- `core/src/context/spool.rs`
+- `core/src/desktop_automation/mod.rs`
+- `core/src/desktop_automation/pixel_evidence.rs`
+- `core/src/desktop_automation/recorder.rs`
+- `core/src/desktop_automation/uia_driver.rs`
+- `core/src/doctor/appliance.rs`
+- `core/src/doctor/auth_probe.rs`
+- `core/src/doctor/backend.rs`
+- `core/src/doctor/connectivity.rs`
+- `core/src/doctor/disk.rs`
+- `core/src/doctor/mod.rs`
+- `core/src/doctor/orphan_locks.rs`
+- `core/src/doctor/router_weights.rs`
+- `core/src/doctor/tests.rs`
+- `core/src/domain/capabilities.rs`
+- `core/src/events/envelope.rs`
+- `core/src/events/product.rs`
+- `core/src/gateway/a2a.rs`
+- `core/src/gateway/approvals.rs`
+- `core/src/gateway/artifacts.rs`
+- `core/src/gateway/assistant.rs`
+- `core/src/gateway/auth.rs`
+- `core/src/gateway/cache.rs`
+- `core/src/gateway/capability_scan.rs`
+- `core/src/gateway/chat.rs`
+- `core/src/gateway/checkpoint_rpc.rs`
+- `core/src/gateway/clarify.rs`
+- `core/src/gateway/collab.rs`
+- `core/src/gateway/config.rs`
+- `core/src/gateway/content_moderation.rs`
+- `core/src/gateway/context_refs.rs`
+- `core/src/gateway/custom_providers.rs`
+- `core/src/gateway/desktop.rs`
+- `core/src/gateway/devices.rs`
+- `core/src/gateway/escalation_rpc.rs`
+- `core/src/gateway/events.rs`
+- `core/src/gateway/formation.rs`
+- `core/src/gateway/goal.rs`
+- `core/src/gateway/harness_rpc.rs`
+- `core/src/gateway/ledger.rs`
+- `core/src/gateway/line.rs`
+- `core/src/gateway/llm_profile.rs`
+- `core/src/gateway/local_models.rs`
+- `core/src/gateway/loopback_tests.rs`
+- `core/src/gateway/market.rs`
+- `core/src/gateway/market_install.rs`
+- `core/src/gateway/market_install/tests.rs`
+- `core/src/gateway/market_remote.rs`
+- `core/src/gateway/mcp.rs`
+- `core/src/gateway/mcp_router.rs`
+- `core/src/gateway/media_edit.rs`
+- `core/src/gateway/memory.rs`
+- `core/src/gateway/methods.rs`
+- `core/src/gateway/mod.rs`
+- `core/src/gateway/mode.rs`
+- `core/src/gateway/mode_route.rs`
+- `core/src/gateway/models.rs`
+- `core/src/gateway/onboarding.rs`
+- `core/src/gateway/open_path.rs`
+- `core/src/gateway/ops_dispatch.rs`
+- `core/src/gateway/orchestrate.rs`
+- `core/src/gateway/packs.rs`
+- `core/src/gateway/pet.rs`
+- `core/src/gateway/plugins_runtime.rs`
+- `core/src/gateway/prompt_experiment.rs`
+- `core/src/gateway/protocol.rs`
+- `core/src/gateway/queue_rpc.rs`
+- `core/src/gateway/sandbox.rs`
+- `core/src/gateway/security_seam.rs`
+- `core/src/gateway/security_seam_tests.rs`
+- `core/src/gateway/selfevolve.rs`
+- `core/src/gateway/server.rs`
+- `core/src/gateway/session_timeline.rs`
+- `core/src/gateway/sessions.rs`
+- `core/src/gateway/sessions_insights.rs`
+- `core/src/gateway/sessions_portability.rs`
+- `core/src/gateway/sidecar_proxy.rs`
+- `core/src/gateway/skills.rs`
+- `core/src/gateway/system.rs`
+- `core/src/gateway/task_ball.rs`
+- `core/src/gateway/task_receipt.rs`
+- `core/src/gateway/team.rs`
+- `core/src/gateway/tools.rs`
+- `core/src/gateway/trust_rpc.rs`
+- `core/src/gateway/workspace.rs`
+- `core/src/governance/degradation_ladder.rs`
+- `core/src/governance/independent_review.rs`
+- `core/src/governance/mod.rs`
+- `core/src/governance/persona_charter.rs`
+- `core/src/governance/quality_metrics.rs`
+- `core/src/governance/reliability_engine.rs`
+- `core/src/governance/scenario_policy.rs`
+- `core/src/governance/settlement.rs`
+- `core/src/governance/task_contract.rs`
+- `core/src/guard/approval_policy.rs`
+- `core/src/guard/approval_registry.rs`
+- `core/src/guard/gateway.rs`
+- `core/src/guard/mod.rs`
+- `core/src/guard/tool_intent.rs`
+- `core/src/harness/dsh_bridge.rs`
+- `core/src/harness/ledger.rs`
+- `core/src/harness/meta.rs`
+- `core/src/harness/mod.rs`
+- `core/src/harness/subagent.rs`
+- `core/src/kb/fusion.rs`
+- `core/src/kb/hybrid.rs`
+- `core/src/kb/mod.rs`
+- `core/src/lib.rs`
+- `core/src/mcp/client.rs`
+- `core/src/mcp/registry.rs`
+- `core/src/memory/behavior.rs`
+- `core/src/memory/compact.rs`
+- `core/src/memory/cross_project.rs`
+- `core/src/memory/experience.rs`
+- `core/src/memory/flyhash.rs`
+- `core/src/memory/gateway.rs`
+- `core/src/memory/inject.rs`
+- `core/src/memory/layers.rs`
+- `core/src/memory/lexical.rs`
+- `core/src/memory/long_term.rs`
+- `core/src/memory/mod.rs`
+- `core/src/memory/projection.rs`
+- `core/src/memory/recall_probe.rs`
+- `core/src/memory/retrieval_intent.rs`
+- `core/src/memory/scoring.rs`
+- `core/src/memory/short_term.rs`
+- `core/src/memory/synapse.rs`
+- `core/src/memory/temporal.rs`
+- `core/src/memory/tiered.rs`
+- `core/src/memory/tiered_store.rs`
+- `core/src/memory/writeback.rs`
+- `core/src/miniapp/diagnose.rs`
+- `core/src/miniapp/mod.rs`
+- `core/src/miniapp/scaffold.rs`
+- `core/src/mode/mod.rs`
+- `core/src/model/capability_matrix.rs`
+- `core/src/model/ensemble.rs`
+- `core/src/model/error_taxonomy.rs`
+- `core/src/model/failure_policy.rs`
+- `core/src/model/llm.rs`
+- `core/src/model/mod.rs`
+- `core/src/model/prompt_cache_audit.rs`
+- `core/src/model/prompt_contract.rs`
+- `core/src/model/prompt_layout.rs`
+- `core/src/model/registry.rs`
+- `core/src/model/router.rs`
+- `core/src/model/selector.rs`
+- `core/src/node/mod.rs`
+- `core/src/observability/io_report.rs`
+- `core/src/orchestration/mod.rs`
+- `core/src/persistence/config.rs`
+- `core/src/persistence/session.rs`
+- `core/src/plan/checkpoint.rs`
+- `core/src/plan/mod.rs`
+- `core/src/plan/runner.rs`
+- `core/src/platform/mod.rs`
+- `core/src/platform/registry.rs`
+- `core/src/plugins/adaptation.rs`
+- `core/src/plugins/slot.rs`
+- `core/src/pyengine/event_bridge.rs`
+- `core/src/pyengine/sidecar.rs`
+- `core/src/review/apply.rs`
+- `core/src/review/mod.rs`
+- `core/src/sandbox/docker.rs`
+- `core/src/sandbox/mod.rs`
+- `core/src/sandbox/path_guard.rs`
+- `core/src/sandbox/policy.rs`
+- `core/src/sandbox/policy_store.rs`
+- `core/src/sandbox/provider.rs`
+- `core/src/sandbox/snapshot.rs`
+- `core/src/schedule/mod.rs`
+- `core/src/schedule/runner.rs`
+- `core/src/security/exec.rs`
+- `core/src/security/mod.rs`
+- `core/src/security/ssrf_guard.rs`
+- `core/src/session/fork.rs`
+- `core/src/session/mod.rs`
+- `core/src/session/turn_anchor.rs`
+- `core/src/skills/invocation_policy.rs`
+- `core/src/skills/loader.rs`
+- `core/src/skills/mod.rs`
+- `core/src/team/audit.rs`
+- `core/src/team/bridge.rs`
+- `core/src/team/budget.rs`
+- `core/src/team/dag.rs`
+- `core/src/team/debate.rs`
+- `core/src/team/executor.rs`
+- `core/src/team/formation.rs`
+- `core/src/team/isolation.rs`
+- `core/src/team/mod.rs`
+- `core/src/team/real_executor.rs`
+- `core/src/team/routing.rs`
+- `core/src/team/stop.rs`
+- `core/src/tests/team_kernel_e2e.rs`
+- `core/src/tools/builtin.rs`
+- `core/src/tools/builtin/web.rs`
+- `core/src/tools/code2video.rs`
+- `core/src/tools/computer_use.rs`
+- `core/src/tools/detectorscope.rs`
+- `core/src/tools/fs_path.rs`
+- `core/src/tools/media.rs`
+- `core/src/tools/media_edit.rs`
+- `core/src/tools/mod.rs`
+- `core/src/tools/reliability.rs`
+- `core/src/tools/skill_tools.rs`
+- `core/src/tools/terminal.rs`
+- `core/src/tools/timeout_policy.rs`
+- `core/src/tui/workbench/mod.rs`
+- `core/src/tui/workbench/state.rs`
+- `core/src/usage/attribution_tests.rs`
+- `core/src/usage/mod.rs`
+- `core/src/usage/query_service.rs`
+- `core/src/workbench/pet.rs`
+
+### webui — 399 个文件，9,825,379 B
+
+- `webui/e2e/bootSeen.ts`
+- `webui/package-lock.json`
+- `webui/package.json`
+- `webui/playwright.config.ts`
+- `webui/public/splash.html`
+- `webui/scripts/check-architecture.mjs`
+- `webui/scripts/check-rpc-contract.mjs`
+- `webui/scripts/i18n-cjk-baseline.json`
+- `webui/src/App.sidebar-contract.test.ts`
+- `webui/src/App.sidebar-icon-rail.test.ts`
+- `webui/src/App.vue`
+- `webui/src/app/useNavigation.ts`
+- `webui/src/assets/base.css`
+- `webui/src/assets/boot.css`
+- `webui/src/assets/foundation.css`
+- `webui/src/capabilities/packs/PackPanel.vue`
+- `webui/src/capabilities/packs/intents.ts`
+- `webui/src/capabilities/packs/registry.ts`
+- `webui/src/capabilities/packs/schema.ts`
+- `webui/src/capabilities/packs/store.ts`
+- `webui/src/components/AmbienceLayer.vue`
+- `webui/src/components/AppContextMenu.vue`
+- `webui/src/components/AppStatusBar.vue`
+- `webui/src/components/BgmControl.vue`
+- `webui/src/components/CommandPalette.test.ts`
+- `webui/src/components/CommandPalette.vue`
+- `webui/src/components/ConfirmModal.vue`
+- `webui/src/components/ControlSwitch.vue`
+- `webui/src/components/DataTable.vue`
+- `webui/src/components/DesktopUpdateIndicator.vue`
+- `webui/src/components/DiagnosticsBundleDialog.vue`
+- `webui/src/components/FileQuickOpen.vue`
+- `webui/src/components/GatewayFailureBanner.vue`
+- `webui/src/components/GlassBackdrop.vue`
+- `webui/src/components/HistoryLoadSentinel.vue`
+- `webui/src/components/LoadingSpinner.vue`
+- `webui/src/components/ModalShell.vue`
+- `webui/src/components/ModeBadge.vue`
+- `webui/src/components/ModeHintBar.test.ts`
+- `webui/src/components/ModeHintBar.vue`
+- `webui/src/components/OnboardingOverlay.vue`
+- `webui/src/components/PendingRestartBanner.vue`
+- `webui/src/components/ProjectWorkspaceCreateDialog.vue`
+- `webui/src/components/ProjectWorkspaceEditDialog.vue`
+- `webui/src/components/ProjectWorkspacePickerDialog.vue`
+- `webui/src/components/RouteHubShell.vue`
+- `webui/src/components/SetupNeedList.vue`
+- `webui/src/components/SidebarConversations.rowTime.test.ts`
+- `webui/src/components/SidebarConversations.vue`
+- `webui/src/components/SidebarResizer.vue`
+- `webui/src/components/SupportDiagnosticsMenu.vue`
+- `webui/src/components/ToastHost.vue`
+- `webui/src/components/UpdateBanner.vue`
+- `webui/src/components/UpdateDialog.vue`
+- `webui/src/components/boot/BootOrchestra.vue`
+- `webui/src/components/boot/bootSequence.ts`
+- `webui/src/components/channels/ChannelComposeSurface.vue`
+- `webui/src/components/channels/ChannelConfigEditor.vue`
+- `webui/src/components/channels/ChannelMembersPanel.vue`
+- `webui/src/components/channels/ChannelTypeGallery.vue`
+- `webui/src/components/chat/ActivityDisclosure.vue`
+- `webui/src/components/chat/ActivityNarration.vue`
+- `webui/src/components/chat/ActivityToolDetails.vue`
+- `webui/src/components/chat/AgentPersonaBadge.vue`
+- `webui/src/components/chat/ApprovalCard.vue`
+- `webui/src/components/chat/ArtifactChip.vue`
+- `webui/src/components/chat/ArtifactInlineEditor.vue`
+- `webui/src/components/chat/AssistantActivityTimeline.vue`
+- `webui/src/components/chat/AssistantMessage.vue`
+- `webui/src/components/chat/AudioArtifactCard.vue`
+- `webui/src/components/chat/ChatArtifactList.vue`
+- `webui/src/components/chat/ChatComposer.imageGuard.test.ts`
+- `webui/src/components/chat/ChatComposer.popovers.test.ts`
+- `webui/src/components/chat/ChatComposer.voice.test.ts`
+- `webui/src/components/chat/ChatComposer.vue`
+- `webui/src/components/chat/ChatComposerAddMenu.vue`
+- `webui/src/components/chat/ChatComposerContextBar.vue`
+- `webui/src/components/chat/ChatComposerModelRouting.vue`
+- `webui/src/components/chat/ChatComposerPlanMode.vue`
+- `webui/src/components/chat/ChatComposerRunMode.vue`
+- `webui/src/components/chat/ChatContextMeter.test.ts`
+- `webui/src/components/chat/ChatContextMeter.vue`
+- `webui/src/components/chat/ChatEffortSlider.vue`
+- `webui/src/components/chat/ChatHeaderActions.vue`
+- `webui/src/components/chat/ChatMessageList.layout.test.ts`
+- `webui/src/components/chat/ChatMessageList.vue`
+- `webui/src/components/chat/ChatModelIndicator.vue`
+- `webui/src/components/chat/ChatSessionRecoveryStatus.vue`
+- `webui/src/components/chat/ChatStallNotice.vue`
+- `webui/src/components/chat/ClarifyCard.vue`
+- `webui/src/components/chat/CompactionEvent.vue`
+- `webui/src/components/chat/ComputerUseActivityCard.vue`
+- `webui/src/components/chat/ContentSheet.vue`
+- `webui/src/components/chat/ConversationMinimap.vue`
+- `webui/src/components/chat/DeliveryReceiptCard.vue`
+- `webui/src/components/chat/EmptyStateChips.vue`
+- `webui/src/components/chat/EscalationCard.vue`
+- `webui/src/components/chat/ExecutionTodoMarker.vue`
+- `webui/src/components/chat/ExpertSessionPicker.vue`
+- `webui/src/components/chat/FileChangeCard.vue`
+- `webui/src/components/chat/FileChangeDiffViewer.vue`
+- `webui/src/components/chat/FileChangesDrawer.vue`
+- `webui/src/components/chat/FileExplorerPanel.vue`
+- `webui/src/components/chat/FullMessageModal.vue`
+- `webui/src/components/chat/HandoffNoticeCard.vue`
+- `webui/src/components/chat/HeartbeatWaitIndicator.vue`
+- `webui/src/components/chat/LandingHero.vue`
+- `webui/src/components/chat/MemoryFloorsPopover.test.ts`
+- `webui/src/components/chat/MemoryFloorsPopover.vue`
+- `webui/src/components/chat/MetaPreflightCard.vue`
+- `webui/src/components/chat/MetaRibbon.vue`
+- `webui/src/components/chat/MetaSkillSetupCard.vue`
+- `webui/src/components/chat/ModeMatrix.vue`
+- `webui/src/components/chat/OrchestrationRunCard.vue`
+- `webui/src/components/chat/PlanRunRibbon.test.ts`
+- `webui/src/components/chat/PlanRunRibbon.vue`
+- `webui/src/components/chat/PromptCacheKeepaliveDialog.vue`
+- `webui/src/components/chat/RightSidebar.test.ts`
+- `webui/src/components/chat/RightSidebar.vue`
+- `webui/src/components/chat/RouterFxStrip.test.ts`
+- `webui/src/components/chat/RouterFxStrip.vue`
+- `webui/src/components/chat/RunModePanel.test.ts`
+- `webui/src/components/chat/RunModePanel.vue`
+- `webui/src/components/chat/SharePreviewModal.vue`
+- `webui/src/components/chat/SideChatPanel.test.ts`
+- `webui/src/components/chat/SourcesRow.vue`
+- `webui/src/components/chat/SubagentCard.vue`
+- `webui/src/components/chat/SystemMessage.vue`
+- `webui/src/components/chat/ToolInvocationCard.vue`
+- `webui/src/components/chat/TurnSuggestions.test.ts`
+- `webui/src/components/chat/UserMessage.vue`
+- `webui/src/components/chat/VideoArtifactCard.vue`
+- `webui/src/components/chat/WorkEvidenceStrip.vue`
+- `webui/src/components/chat/line/CriteriaSheet.vue`
+- `webui/src/components/chat/line/FiveWhyCard.vue`
+- `webui/src/components/chat/line/LineComposer.vue`
+- `webui/src/components/chat/line/LineDock.vue`
+- `webui/src/components/chat/line/LineRunCard.vue`
+- `webui/src/components/chat/line/PreflightCard.vue`
+- `webui/src/components/chat/line/RosterSheet.vue`
+- `webui/src/components/chat/line/ShapeRail.vue`
+- `webui/src/components/chat/parts/ReasoningPart.vue`
+- `webui/src/components/chat/parts/StatusHistoryPart.vue`
+- `webui/src/components/chat/parts/TextPart.vue`
+- `webui/src/components/cron/CronRunHistory.vue`
+- `webui/src/components/device-twin/DeviceTwinStage.vue`
+- `webui/src/components/fleet/RunNodeCard.vue`
+- `webui/src/components/island/DeviceIslandNode.vue`
+- `webui/src/components/island/IslandWorld3D.vue`
+- `webui/src/components/island/game/IslandGame2D.vue`
+- `webui/src/components/marguerite/MargueriteRidge.vue`
+- `webui/src/components/model/GateReport.vue`
+- `webui/src/components/multimodal/MaterialSourcePicker.vue`
+- `webui/src/components/overview/AdvancedCliSteps.vue`
+- `webui/src/components/pet/DesktopPet.vue`
+- `webui/src/components/pet/PetCapabilityCard.vue`
+- `webui/src/components/pet/pet3d/Pet3DScene.ts`
+- `webui/src/components/pet/pet3d/canvasHealth.ts`
+- `webui/src/components/pet/petCapabilities.ts`
+- `webui/src/components/pet/petCardPlacement.ts`
+- `webui/src/components/pet/petOcclusion.ts`
+- `webui/src/components/pet/petPreference.ts`
+- `webui/src/components/pet/petPulse.ts`
+- `webui/src/components/pet/petRenderer.ts`
+- `webui/src/components/pet/skins.ts`
+- `webui/src/components/run/RunTrace.vue`
+- `webui/src/components/sandbox/SandboxSetupDialog.vue`
+- `webui/src/components/sessions/SessionInspectDrawer.vue`
+- `webui/src/components/sessions/SessionsAttentionStrip.vue`
+- `webui/src/components/sessions/SessionsLedger.vue`
+- `webui/src/components/sessions/SessionsTaskInput.vue`
+- `webui/src/components/settings/CrossProjectMemoryPanel.vue`
+- `webui/src/components/settings/CustomProvidersSection.vue`
+- `webui/src/components/settings/GatewayStatusBlock.vue`
+- `webui/src/components/settings/GlassLab.vue`
+- `webui/src/components/settings/KnowledgeBasePanel.vue`
+- `webui/src/components/settings/MemoryLayersPanel.vue`
+- `webui/src/components/settings/MemoryLearningGroup.vue`
+- `webui/src/components/settings/ProfileCard.vue`
+- `webui/src/components/settings/SandboxSettingsPanel.vue`
+- `webui/src/components/settings/SettingsAdvancedPanel.vue`
+- `webui/src/components/settings/SettingsAppearancePanel.vue`
+- `webui/src/components/settings/SettingsDialog.vue`
+- `webui/src/components/settings/SettingsDoctorPanel.vue`
+- `webui/src/components/settings/SettingsExtensionsPanel.vue`
+- `webui/src/components/settings/SettingsHubPanel.vue`
+- `webui/src/components/settings/SettingsKeyboardPanel.vue`
+- `webui/src/components/settings/SettingsMemoryPanel.vue`
+- `webui/src/components/settings/SetupConnectionPanel.vue`
+- `webui/src/components/settings/TaskQueuePanel.vue`
+- `webui/src/components/settings/settings-layering.contract.test.ts`
+- `webui/src/components/settings/settingsDestinations.ts`
+- `webui/src/components/setup/ChannelBrandMark.vue`
+- `webui/src/components/setup/SetupCapabilitiesPanel.vue`
+- `webui/src/components/setup/SetupModelCombobox.vue`
+- `webui/src/components/setup/SetupModelStrategyPanel.vue`
+- `webui/src/components/setup/SetupProviderCatalogDialog.vue`
+- `webui/src/components/setup/SetupProviderCredentialCard.vue`
+- `webui/src/components/setup/SetupProviderPanel.test.ts`
+- `webui/src/components/setup/SetupProviderPanel.vue`
+- `webui/src/components/setup/SetupProviderRecommendation.vue`
+- `webui/src/components/setup/SetupTierTable.vue`
+- `webui/src/components/shell/BottomSheetHost.vue`
+- `webui/src/components/shell/CommandDeck.vue`
+- `webui/src/components/shell/DockHost.vue`
+- `webui/src/components/shell/DockTaskFeed.vue`
+- `webui/src/components/shell/ProvenanceDrawer.vue`
+- `webui/src/components/shell/TitleBarControls.vue`
+- `webui/src/components/shell/TopDropPanel.vue`
+- `webui/src/components/shell/TopbarStatusBand.vue`
+- `webui/src/components/shell/topbarStructure.test.ts`
+- `webui/src/components/skills/BaotaCredentialsDialog.vue`
+- `webui/src/components/skills/SkillGroup.vue`
+- `webui/src/components/skills/SkillTile.vue`
+- `webui/src/components/task/ModeImpactCard.test.ts`
+- `webui/src/components/team/TeamBoardRunBar.vue`
+- `webui/src/components/team/TeamMemberActivity.vue`
+- `webui/src/components/team/TeamMemberCard.vue`
+- `webui/src/components/usage/UsageSessionsTable.vue`
+- `webui/src/components/usage/UsageSummaryStats.vue`
+- `webui/src/components/workbench/AppWorkbench.vue`
+- `webui/src/components/workbench/ArtifactCollectionPanel.vue`
+- `webui/src/components/workbench/ArtifactPreviewPanel.vue`
+- `webui/src/components/workbench/BrowserCdpPanel.vue`
+- `webui/src/components/workbench/EditorPanel.vue`
+- `webui/src/components/workbench/GoalPanel.vue`
+- `webui/src/components/workbench/RuntimePanel.vue`
+- `webui/src/components/workbench/TerminalPanel.vue`
+- `webui/src/components/workbench/WorkbenchAddMenu.vue`
+- `webui/src/components/workbench/WorkbenchHost.vue`
+- `webui/src/composables/chat/chatColumnLayout.ts`
+- `webui/src/composables/chat/chatWorkbenchEntry.ts`
+- `webui/src/composables/chat/useChatApprovals.ts`
+- `webui/src/composables/chat/useChatCommandRegistry.ts`
+- `webui/src/composables/chat/useChatHistory.ts`
+- `webui/src/composables/chat/useChatPlans.ts`
+- `webui/src/composables/chat/useChatRenderedMessages.ts`
+- `webui/src/composables/chat/useChatRpcEventHandlers.issue344.test.ts`
+- `webui/src/composables/chat/useChatRpcEventHandlers.test.ts`
+- `webui/src/composables/chat/useChatRpcEventHandlers.ts`
+- `webui/src/composables/chat/useChatRunModeController.ts`
+- `webui/src/composables/chat/useChatSend.ts`
+- `webui/src/composables/chat/useChatSidebarPanels.buildSidebarTasks.test.ts`
+- `webui/src/composables/chat/useChatSidebarPanels.ts`
+- `webui/src/composables/chat/useWorkEvidence.ts`
+- `webui/src/composables/setup/settingsSections.ts`
+- `webui/src/composables/setup/useSetupCatalog.ts`
+- `webui/src/composables/shell/shellCopy.ts`
+- `webui/src/composables/shell/shellLayout.ts`
+- `webui/src/composables/shell/shellShortcuts.ts`
+- `webui/src/composables/ui/tipPlacement.ts`
+- `webui/src/composables/usage/useUsageData.ts`
+- `webui/src/composables/usePanelResize.test.ts`
+- `webui/src/composables/usePanelResize.ts`
+- `webui/src/composables/useSessions.ts`
+- `webui/src/directives/tip.ts`
+- `webui/src/features/cost-visibility/ByokStatusCard.vue`
+- `webui/src/features/formation/FormationView.vue`
+- `webui/src/features/formation/api.ts`
+- `webui/src/features/formation/components/FormationBudgetPanel.vue`
+- `webui/src/features/formation/components/FormationCompilerPanel.vue`
+- `webui/src/features/formation/components/FormationNodeCard.vue`
+- `webui/src/features/formation/components/FormationOrgGraph.vue`
+- `webui/src/features/formation/components/FormationSessionTimeline.vue`
+- `webui/src/features/formation/components/FormationSwitchRow.vue`
+- `webui/src/features/formation/components/FormationTimeline.vue`
+- `webui/src/features/formation/copy.ts`
+- `webui/src/features/formation/format.ts`
+- `webui/src/features/formation/presets.ts`
+- `webui/src/features/formation/types.ts`
+- `webui/src/features/formation/useFormationLab.ts`
+- `webui/src/features/media-edit/MediaEditPanel.vue`
+- `webui/src/features/media-edit/model.ts`
+- `webui/src/features/media-edit/useMediaEditProject.ts`
+- `webui/src/features/turn-changeset/SessionTimelinePanel.vue`
+- `webui/src/features/turn-changeset/TurnChangeSetList.vue`
+- `webui/src/features/turn-changeset/model.ts`
+- `webui/src/features/turn-changeset/timelineModel.ts`
+- `webui/src/features/turn-changeset/turnRevertBus.ts`
+- `webui/src/features/turn-changeset/useSessionTimeline.ts`
+- `webui/src/features/turn-changeset/useTurnChangeSet.ts`
+- `webui/src/features/turn-summary/TurnSummaryCard.vue`
+- `webui/src/features/turn-summary/turnMetrics.ts`
+- `webui/src/i18n/i18n.test.ts`
+- `webui/src/lib/rpc.ts`
+- `webui/src/locales/de.json`
+- `webui/src/locales/en.json`
+- `webui/src/locales/es.json`
+- `webui/src/locales/fr.json`
+- `webui/src/locales/ja.json`
+- `webui/src/locales/zh-Hans.json`
+- `webui/src/main.ts`
+- `webui/src/platform/desktopBridge.ts`
+- `webui/src/router/desktopRoutes.ts`
+- `webui/src/router/nav.test.ts`
+- `webui/src/router/nav.ts`
+- `webui/src/router/sharedRoutes.test.ts`
+- `webui/src/router/sharedRoutes.ts`
+- `webui/src/stores/rpc.ts`
+- `webui/src/stores/shellLayout.ts`
+- `webui/src/stores/shortcuts.test.ts`
+- `webui/src/stores/shortcuts.ts`
+- `webui/src/styles/apple-modern.css`
+- `webui/src/styles/attention-system.css`
+- `webui/src/styles/chat-reading-column.contract.test.ts`
+- `webui/src/styles/chat-shared.css`
+- `webui/src/styles/chat-surface-v2.css`
+- `webui/src/styles/chat-view.css`
+- `webui/src/styles/control-visual-system.css`
+- `webui/src/styles/layers.css`
+- `webui/src/styles/settings-forms.css`
+- `webui/src/styles/shell-a11y.css`
+- `webui/src/themes/ember/world.css`
+- `webui/src/themes/liquid-glass/world.css`
+- `webui/src/themes/marguerite-night/world.css`
+- `webui/src/themes/miami/world.css`
+- `webui/src/themes/out-of-register/skin.css`
+- `webui/src/themes/synthwave/world.css`
+- `webui/src/themes/vapor/world.css`
+- `webui/src/types/chat.ts`
+- `webui/src/types/plans.ts`
+- `webui/src/types/rpc.ts`
+- `webui/src/types/sandbox.ts`
+- `webui/src/utils/chat/errorCardClearance.ts`
+- `webui/src/utils/chat/errors.test.ts`
+- `webui/src/utils/chat/errors.ts`
+- `webui/src/utils/chat/historyMerge.test.ts`
+- `webui/src/utils/chat/historyMerge.ts`
+- `webui/src/utils/chat/plans.ts`
+- `webui/src/utils/chat/providerFailure.ts`
+- `webui/src/utils/chat/taskAxis.ts`
+- `webui/src/utils/chat/turnOrder.ts`
+- `webui/src/utils/engine/ioHealth.ts`
+- `webui/src/utils/gatewayFailure.ts`
+- `webui/src/utils/icons.ts`
+- `webui/src/utils/messageTime.test.ts`
+- `webui/src/utils/messageTime.ts`
+- `webui/src/utils/overviewDiagnostics.test.ts`
+- `webui/src/utils/overviewDiagnostics.ts`
+- `webui/src/utils/updateStatePreservation.ts`
+- `webui/src/views/AgentsView.vue`
+- `webui/src/views/AppControlView.vue`
+- `webui/src/views/ArtifactsView.vue`
+- `webui/src/views/BrainView.vue`
+- `webui/src/views/BrowserCockpitView.vue`
+- `webui/src/views/CapabilitiesHubView.vue`
+- `webui/src/views/ChangelogView.vue`
+- `webui/src/views/ChannelsView.vue`
+- `webui/src/views/ChatView.vue`
+- `webui/src/views/ComputerUseView.vue`
+- `webui/src/views/ControlCenterView.vue`
+- `webui/src/views/ConversationFloatView.vue`
+- `webui/src/views/CronView.vue`
+- `webui/src/views/EngineHealthView.vue`
+- `webui/src/views/EvolveView.vue`
+- `webui/src/views/ExpertCenterView.test.ts`
+- `webui/src/views/ExpertCenterView.vue`
+- `webui/src/views/FleetView.test.ts`
+- `webui/src/views/FleetView.vue`
+- `webui/src/views/GamesView.vue`
+- `webui/src/views/GraphView.vue`
+- `webui/src/views/HarnessView.vue`
+- `webui/src/views/IslandGameView.vue`
+- `webui/src/views/IslandView.vue`
+- `webui/src/views/KnowledgePagesView.vue`
+- `webui/src/views/LocalModelsView.vue`
+- `webui/src/views/LogsView.test.ts`
+- `webui/src/views/LogsView.vue`
+- `webui/src/views/McpView.vue`
+- `webui/src/views/MiniappView.vue`
+- `webui/src/views/NotFoundView.vue`
+- `webui/src/views/OpsView.vue`
+- `webui/src/views/OverviewView.vue`
+- `webui/src/views/PetOverlayView.menu.test.ts`
+- `webui/src/views/PetOverlayView.vue`
+- `webui/src/views/PetView.vue`
+- `webui/src/views/PluginsView.vue`
+- `webui/src/views/PokerView.vue`
+- `webui/src/views/ReviewReportView.vue`
+- `webui/src/views/RulesView.vue`
+- `webui/src/views/SandboxView.vue`
+- `webui/src/views/SessionsView.vue`
+- `webui/src/views/SkillsChannelsHubView.vue`
+- `webui/src/views/SkillsView.vue`
+- `webui/src/views/SplashView.test.ts`
+- `webui/src/views/SplashView.vue`
+- `webui/src/views/SshCollabView.vue`
+- `webui/src/views/TacticsView.vue`
+- `webui/src/views/TaskOverlayView.vue`
+- `webui/src/views/TaskWorkspaceView.vue`
+- `webui/src/views/TeamBoardView.vue`
+- `webui/src/views/TerminalView.vue`
+- `webui/src/views/ToolsView.vue`
+- `webui/src/views/UsageView.vue`
+- `webui/src/views/WallpaperView.vue`
+- `webui/src/views/WorkspaceEditorView.vue`
+- `webui/src/vite-env.d.ts`
+- `webui/src/workbench/layout.test.ts`
+- `webui/src/workbench/layout.ts`
+
+### docs — 33 个文件，544,511 B
+
+- `docs/README.md`
+- `docs/agents/02-build-and-test.md`
+- `docs/agents/03-invariants.md`
+- `docs/agents/04-gotchas.md`
+- `docs/agents/06-doc-cli-drift.md`
+- `docs/agents/07-third-party.md`
+- `docs/architecture.md`
+- `docs/archive/PRD_Marguerite_MVP.md`
+- `docs/archive/UNIFIED-WORKBENCH-v2.md`
+- `docs/archive/architecture.md`
+- `docs/archive/bloom-mode-engineering-standard-v2.0.md`
+- `docs/archive/cli-integration-plan.md`
+- `docs/archive/dsd-research-report.md`
+- `docs/archive/dsh-fusion-v2-2026-08-21.md`
+- `docs/archive/dsh-fusion-v3-2026-08-21.md`
+- `docs/archive/ops-dev-workbench-design-v1.md`
+- `docs/archive/qa_prompt_marguerite.md`
+- `docs/archive/qa_prompt_marguerite_v2.md`
+- `docs/cli-reference.md`
+- `docs/decisions/B1-task-execution-quality-design.md`
+- `docs/development.md`
+- `docs/goal.md`
+- `docs/heavy-runtime-guide.md`
+- `docs/internal/PHASE_D_PROGRESS.md`
+- `docs/internal/Security_Audit_L3_Sandbox_2026-08-11.md`
+- `docs/mcp.md`
+- `docs/overview.md`
+- `docs/persona/2026-11-02-user-mind-model.md`
+- `docs/persona/loader-interface.md`
+- `docs/persona/master-charter.yaml`
+- `docs/planning/cli-tui-optimization-plan.md`
+- `docs/research/ecosystem-025-to-027-delta.md`
+- `docs/后端开发规范_v1.1.md`
+
+### scripts — 26 个文件，470,046 B
+
+- `scripts/README.md`
+- `scripts/assertion-weakening-allowlist.json`
+- `scripts/assertion-weakening-baseline.json`
+- `scripts/audit-wiring.py`
+- `scripts/check-assertion-strength.mjs`
+- `scripts/check-capability-claims.py`
+- `scripts/check-commit-consistency.py`
+- `scripts/check-doc-cli-drift.py`
+- `scripts/check-license-headers.py`
+- `scripts/check-page-budget.py`
+- `scripts/check-placeholder-data.py`
+- `scripts/check-readme-claims.py`
+- `scripts/check-setting-readpoints.py`
+- `scripts/check-silent-failures.mjs`
+- `scripts/check-test-baselines.py`
+- `scripts/check_gui_shell_config.py`
+- `scripts/gen-market-index.mjs`
+- `scripts/license-baseline.json`
+- `scripts/package_app.cmd`
+- `scripts/package_full.cmd`
+- `scripts/page-budget.json`
+- `scripts/setting-readpoints.json`
+- `scripts/silent-failures-baseline.json`
+- `scripts/stage-third-party-notices.py`
+- `scripts/verify.sh`
+- `scripts/wiring-baseline.json`
+
+### pyengine — 18 个文件，940,706 B
+
+- `pyengine/THIRD_PARTY_NOTICES.md`
+- `pyengine/src/opensquilla/channels/contract.py`
+- `pyengine/src/opensquilla/channels/dingtalk.py`
+- `pyengine/src/opensquilla/channels/discord.py`
+- `pyengine/src/opensquilla/channels/feishu.py`
+- `pyengine/src/opensquilla/channels/matrix.py`
+- `pyengine/src/opensquilla/channels/qq.py`
+- `pyengine/src/opensquilla/channels/registry.py`
+- `pyengine/src/opensquilla/channels/slack.py`
+- `pyengine/src/opensquilla/channels/telegram.py`
+- `pyengine/src/opensquilla/channels/wecom.py`
+- `pyengine/src/opensquilla/engine/artifact_delivery.py`
+- `pyengine/src/opensquilla/engine/steps/inject_platform_hint.py`
+- `pyengine/src/opensquilla/gateway/boot.py`
+- `pyengine/tests/test_engine/test_agent_llm_budget.py`
+- `pyengine/tests/test_engine/test_agent_max_iterations.py`
+- `pyengine/tests/test_engine/test_prompt_design_stage1.py`
+- `pyengine/tests/test_gateway/test_asyncio_connection_noise_filter.py`
+
+### gui — 12 个文件，895,156 B
+
+- `gui/package-lock.json`
+- `gui/package.json`
+- `gui/src-tauri/Cargo.toml`
+- `gui/src-tauri/build.rs`
+- `gui/src-tauri/capabilities/default.json`
+- `gui/src-tauri/capabilities/pet-overlay.json`
+- `gui/src-tauri/gen/schemas/acl-manifests.json`
+- `gui/src-tauri/gen/schemas/capabilities.json`
+- `gui/src-tauri/gen/schemas/desktop-schema.json`
+- `gui/src-tauri/gen/schemas/windows-schema.json`
+- `gui/src-tauri/src/lib.rs`
+- `gui/src-tauri/tauri.conf.json`
+
+### installer — 7 个文件，98,784 B
+
+- `installer/Marguerite.Downloader/DownloaderWindow.xaml`
+- `installer/Marguerite.Downloader/Marguerite.Downloader.csproj`
+- `installer/Marguerite.Setup/Localization.cs`
+- `installer/Marguerite.Setup/MainWindow.xaml`
+- `installer/Marguerite.Setup/Marguerite.Setup.csproj`
+- `installer/Marguerite.Setup/Services/InstallerRunner.cs`
+- `installer/build.ps1`
+
+### deliverables — 1 个文件，6,458 B
+
+- `deliverables/gstack/smoke-gateway-2026-08-17.md`
+
+### tui — 1 个文件，138 B
+
+- `tui/Cargo.toml`
+
+### website — 1 个文件，17,645 B
+
+- `website/index.en.html`

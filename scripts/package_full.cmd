@@ -20,8 +20,11 @@ popd
 set "TAURI_DIR=%REPO_ROOT%\gui\src-tauri"
 set "WEBUI_SRC=%REPO_ROOT%\webui\dist"
 set "WEBUI_DST=%TAURI_DIR%\webui\dist"
-if not defined MARGUERITE_FULL_TARGET set "MARGUERITE_FULL_TARGET=E:\cargo-target\marguerite-full-package"
-set "TARGET_DIR=%MARGUERITE_FULL_TARGET%-%MARGUERITE_CHANNEL%"
+if defined MARGUERITE_FULL_TARGET if not defined CARGO_TARGET_DIR set "CARGO_TARGET_DIR=%MARGUERITE_FULL_TARGET%-%MARGUERITE_CHANNEL%"
+call "%~dp0build-target.cmd" "marguerite-full-package-%MARGUERITE_CHANNEL%"
+if errorlevel 1 exit /b 1
+if not defined CARGO_TARGET_DIR exit /b 1
+set "TARGET_DIR=%CARGO_TARGET_DIR%"
 
 echo ============================================================
 echo  Marguerite 全量打包（Release v0.1.4）

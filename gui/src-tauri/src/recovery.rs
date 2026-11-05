@@ -52,6 +52,7 @@ struct RecoveryCopy {
     backup_path: String,
     manifest_path: String,
     backup_status: String,
+    repair_details: String,
     steps: Vec<String>,
     technical: String,
 }
@@ -69,12 +70,32 @@ fn recovery_copy(error: &GuardError) -> RecoveryCopy {
         .map(|path| path.display().to_string())
         .unwrap_or_else(|| "未取得".into());
     let backup_status = if recovery.backup_verified {
-        "一致性备份已验证，可以用于恢复。".into()
-    } else if recovery.manifest_path.is_some() {
-        "备份清单已生成，但验证未通过；不要把它当作可恢复副本。".into()
+        "备份已验证，可以用于恢复。".into()
+    } else if recovery.backup_complete {
+        "已备份未验证；原始字节快照已保留，暂不可用于自动还原。".into()
     } else {
-        "备份未完成或未通过验证；不要删除任何原始数据。".into()
+        "备份不存在或未形成完整冷拷贝；不要删除任何原始数据。".into()
     };
+    let repair_details = recovery
+        .repair
+        .as_ref()
+        .map(|repair| {
+            let attempted = repair
+                .attempted
+                .iter()
+                .map(|step| step.to_string())
+                .collect::<Vec<_>>()
+                .join(",");
+            let succeeded = repair
+                .succeeded_step
+                .map(|step| step.to_string())
+                .unwrap_or_else(|| "未成功".into());
+            format!(
+                "attempted={attempted}\nrepair_step={succeeded}\nrows_before={}\nrows_after={}\nverified={}",
+                repair.rows_before, repair.rows_after, repair.verified
+            )
+        })
+        .unwrap_or_else(|| "未尝试修复".into());
     RecoveryCopy {
         heading: "数据异常".into(),
         mode: "已进入只读模式".into(),
@@ -82,6 +103,7 @@ fn recovery_copy(error: &GuardError) -> RecoveryCopy {
         backup_path,
         manifest_path,
         backup_status,
+        repair_details,
         steps: vec![
             "不要删除、重命名或覆盖原始数据目录，也不要反复重装。".into(),
             "复制下方备份目录到安全位置；点击路径输入框后按 Ctrl+C 可复制。".into(),
@@ -101,6 +123,7 @@ fn recovery_script(error: &GuardError) -> String {
         "backupPath": copy.backup_path,
         "manifestPath": copy.manifest_path,
         "backupStatus": copy.backup_status,
+        "repairDetails": copy.repair_details,
         "steps": copy.steps,
         "technical": copy.technical,
     });
@@ -139,6 +162,14 @@ const renderRecovery = () => {{
         steps.appendChild(item);
     }}
     body.appendChild(steps);
+    const repairDetails = document.createElement('details');
+    const repairSummary = document.createElement('summary');
+    repairSummary.textContent = '查看修复详情';
+    repairDetails.appendChild(repairSummary);
+    const repair = document.createElement('pre');
+    repair.textContent = copy.repairDetails;
+    repairDetails.appendChild(repair);
+    body.appendChild(repairDetails);
     const details = document.createElement('details');
     const summary = document.createElement('summary');
     summary.textContent = '技术详情';
@@ -260,5 +291,36 @@ mod tests {
             "RECOVERY_COPY={} | {} | {} | {} | {}",
             copy.heading, copy.mode, copy.originals, copy.backup_status, copy.backup_path
         );
+    }
+
+    #[test]
+    fn recovery_copy_distinguishes_missing_backup() {
+        let _lock = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+        let fixture = Fixture::new("missing-backup");
+        let paths = PreflightPaths::new(
+            fixture.root.join("config"),
+            fixture.data.clone(),
+            fixture.root.join("config/backups"),
+        );
+        let error = marguerite_core::persistence::upgrade_guard::preflight(&paths)
+            .expect_err("无法创建备份时必须进入恢复窗");
+        let copy = recovery_copy(&error);
+        let script = recovery_script(&error);
+        assert!(copy.backup_status.contains("备份不存在"));
+        assert!(script.contains("查看修复详情"));
+    }
+
+    #[test]
+    fn recovery_copy_shows_unverified_backup_and_repair_details() {
+        let _lock = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+        let fixture = Fixture::new("unverified-backup");
+        std::fs::write(fixture.data.join("broken.db"), b"not sqlite").unwrap();
+        let error = marguerite_core::persistence::upgrade_guard::preflight(&fixture.paths)
+            .expect_err("不可修复库必须保留冷备份并拒绝启动");
+        let copy = recovery_copy(&error);
+        let script = recovery_script(&error);
+        assert!(copy.backup_status.contains("已备份未验证"));
+        assert!(script.contains("查看修复详情"));
+        assert!(script.contains("L1"));
     }
 }

@@ -209,7 +209,10 @@ async fn joint_call_routes_spawns_and_executes_tool() {
         SubAgentConfig::default(),
         registry,
         Arc::new(ModelRouter::new(&offline_cfg(&url))),
-    );
+    )
+    .with_approval_gate(Arc::new(crate::guard::gateway::ApprovalGate::new(
+        Duration::from_secs(60),
+    )));
 
     let id = manager
         .spawn_with_spec(

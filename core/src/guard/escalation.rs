@@ -484,6 +484,7 @@ mod tests {
     /// 决策（继续/中止）→ 挂起表消费；未决决 ID 返回 NotFound。
     #[tokio::test]
     async fn c4_registry_bridge_resolves_by_id_across_hosts() {
+        let _singleton_guard = crate::tests::test_serialization::lock().await;
         use crate::events::EventBus;
         use crate::guard::escalation_registry::{
             reset_global, global_registry, EscalationAck, EscalationRegistry, EscalationResolution,

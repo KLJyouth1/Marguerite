@@ -10,7 +10,8 @@ fn main() -> Result<()> {
     // Safe Mode（S10）：必须在**任何 Config 读取之前**注入隔离目录 ——
     // 一旦 `Config::load()` 先跑过，用户的 config.yaml 就已经被读进来了。
     // 三个目录（config/data/sidecar-log）必须一起换，只换其一仍会漏读用户数据。
-    if marguerite_core::persistence::safe_mode::requested(&args) {
+    let safe_mode = marguerite_core::persistence::safe_mode::requested(&args);
+    if safe_mode {
         match marguerite_core::persistence::safe_mode::activate() {
             Ok(paths) => {
                 eprintln!(
@@ -21,6 +22,30 @@ fn main() -> Result<()> {
             Err(e) => {
                 // 无法隔离 → 绝不降级为普通启动：那会让用户以为数据被保护了。
                 eprintln!("[safe-mode] 启用失败，已中止：{e:#}");
+                std::process::exit(2);
+            }
+        }
+    }
+
+    // 升级第一道防护：任何 Config 读取、迁移、seed 或 save 之前，先备份并验证。
+    // 失败时绝不进入正常启动；这样损坏原件不会被后续默认初始化路径覆写。
+    if !safe_mode {
+        match marguerite_core::persistence::upgrade_guard::startup_preflight() {
+            Ok(report) => {
+                if let Some(repair) = report.repair.filter(|repair| repair.verified) {
+                    if let Some(step) = repair.succeeded_step {
+                        eprintln!(
+                            "UPGRADE_GUARD_REPAIRED step={step} rows={} verified={}",
+                            repair.rows_after, repair.verified
+                        );
+                    }
+                }
+            }
+            Err(error) => {
+                eprintln!(
+                    "[{}] {error}；已拒绝正常启动，migrate/seed/save 均未执行",
+                    marguerite_core::persistence::upgrade_guard::READ_ONLY
+                );
                 std::process::exit(2);
             }
         }

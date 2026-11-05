@@ -106,6 +106,7 @@ MSVC_VCVARS_CANDIDATES = [
     r"C:/Program Files/Microsoft Visual Studio/2022/Enterprise/VC/Auxiliary/Build/vcvars64.bat",
 ]
 VSWHERE = Path(r"C:/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe")
+WINDOWS_KITS_ROOT = Path(r"C:/Program Files (x86)/Windows Kits/10")
 
 
 def fail(message: str, code: int = 1) -> int:
@@ -160,6 +161,49 @@ def find_vcvars() -> Path | None:
     return None
 
 
+def augment_windows_sdk(env: dict[str, str]) -> None:
+    """补齐未注册的 Windows SDK；找不到完整头文件/库时提前失败。"""
+    include = env_lookup(env, "INCLUDE")
+    lib = env_lookup(env, "LIB")
+    has_io = any((Path(item) / "io.h").is_file() for item in include.split(os.pathsep) if item)
+    has_ucrt_lib = any((Path(item) / "ucrt.lib").is_file() for item in lib.split(os.pathsep) if item)
+    has_kernel32 = any((Path(item) / "kernel32.lib").is_file() for item in lib.split(os.pathsep) if item)
+    if has_io and has_ucrt_lib and has_kernel32:
+        return
+    include_root = WINDOWS_KITS_ROOT / "Include"
+    if not include_root.is_dir():
+        raise RuntimeError(f"Windows SDK Include 目录不存在: {include_root}")
+    versions = sorted(
+        (
+            path
+            for path in include_root.iterdir()
+            if path.is_dir() and all(part.isdigit() for part in path.name.split("."))
+        ),
+        key=lambda path: tuple(int(part) for part in path.name.split(".")),
+        reverse=True,
+    )
+    for version in versions:
+        include_dirs = [version / "ucrt", version / "um", version / "shared"]
+        lib_dirs = [
+            WINDOWS_KITS_ROOT / "Lib" / version.name / "ucrt" / "x64",
+            WINDOWS_KITS_ROOT / "Lib" / version.name / "um" / "x64",
+        ]
+        if not all(path.is_dir() for path in include_dirs + lib_dirs):
+            continue
+        if not (include_dirs[0] / "io.h").is_file():
+            continue
+        if not (lib_dirs[0] / "ucrt.lib").is_file() or not (lib_dirs[1] / "kernel32.lib").is_file():
+            continue
+        if not has_io:
+            for path in reversed(include_dirs):
+                env_prepend(env, "INCLUDE", str(path))
+        if not has_ucrt_lib or not has_kernel32:
+            for path in reversed(lib_dirs):
+                env_prepend(env, "LIB", str(path))
+        return
+    raise RuntimeError("vcvars64 未注册完整 Windows SDK，标准 Windows Kits 目录也没有完整 ucrt/um 头文件与 x64 库")
+
+
 def msvc_env(vcvars: Path) -> tuple[dict[str, str], dict[str, str]]:
     """Capture vcvars64's environment and tool paths once.
 
@@ -177,7 +221,8 @@ def msvc_env(vcvars: Path) -> tuple[dict[str, str], dict[str, str]]:
     for line in out.splitlines():
         if "=" in line:
             key, _, value = line.partition("=")
-            env[key] = value
+            actual = next((existing for existing in env if existing.upper() == key.upper()), key)
+            env[actual] = value
     tools: dict[str, str] = {}
     for directory in env_lookup(env, "PATH").split(os.pathsep):
         for tool in ("cl", "link"):
@@ -189,6 +234,7 @@ def msvc_env(vcvars: Path) -> tuple[dict[str, str], dict[str, str]]:
     missing = [tool for tool in ("cl", "link") if tool not in tools]
     if missing:
         raise RuntimeError(f"vcvars64 PATH has no {'/'.join(missing)}.exe — compiler not installed")
+    augment_windows_sdk(env)
     return env, tools
 
 

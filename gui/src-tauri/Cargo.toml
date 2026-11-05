@@ -1,6 +1,6 @@
 [package]
 name = "marguerite-gui"
-version = "0.2.20"
+version = "0.2.21"
 description = "Marguerite CLI Workbench - Tauri GUI Shell"
 edition = "2021"
 
