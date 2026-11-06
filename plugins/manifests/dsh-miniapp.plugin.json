@@ -1,0 +1,26 @@
+{
+  "name": "dsh-miniapp",
+  "version": "0.1.0-dsh-mgr1",
+  "description": "DSH 小程序开发二创：一句话需求生成可运行的小程序工程（wechat / douyin / alipay 三平台模板编译期内嵌，重跑同 root 恒不覆盖），并附确定性诊断与自动修复（fix 之后 issues 必须严格减少，修不了的留 remaining + reason）",
+  "author": "marguerite-dsh",
+  "capabilities": [
+    "miniapp.scaffold",
+    "miniapp.diagnose",
+    "miniapp.fix"
+  ],
+  "hooks": [],
+  "slash_commands": [
+    {
+      "name": "/miniapp",
+      "description": "一句话生成小程序工程：/miniapp 生成，/miniapp diagnose 诊断问题，/miniapp fix 自动修复",
+      "arguments": ["action"]
+    }
+  ],
+  "subagents": [],
+  "skills": [],
+  "dependencies": ["dsh-harness-core"],
+  "events": [],
+  "capability_models": {
+    "miniapp.scaffold": "inherit"
+  }
+}
