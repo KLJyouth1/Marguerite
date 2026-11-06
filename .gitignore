@@ -259,3 +259,4 @@ vitest-report.json
 # .NET 工具脚本的构建产物（skills 下随仓库分发，但不带 obj/bin）
 /skills/**/dotnet/**/obj/
 /skills/**/dotnet/**/bin/
+/deploy/baota/marguerite-site-*.zip

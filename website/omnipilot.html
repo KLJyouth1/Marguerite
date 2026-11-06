@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OmniPilot 本地体验模型 — Marguerite</title>
+<meta name="description" content="原首页 OmniPilot 模型说明、评测、下载与限制。">
+<link rel="icon" href="assets/brand/logo-mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<script>document.documentElement.classList.add('js');</script>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<header class="nav"><div class="notice" data-notice data-campaign-mount><p class="notice__text">原首页内容已迁移到本页；所有内部跳转均可在离线状态使用。</p></div><div class="nav__inner"><a class="brand" href="index.html"><img class="brand__pic" src="assets/brand/logo-mark.svg" alt="" width="24" height="24"><span class="brand__name">MARGUERITE</span></a><nav class="nav__links" aria-label="主导航"><a href="index.html">首页</a><a href="license.html">服务档位</a><a href="market.html">市场</a><a href="download.html">下载</a></nav></div></header>
+<main id="main">
+  <section class="band band--alt band--local" id="local-model" aria-labelledby="lmTitle">
+    <div class="wrap">
+      <header class="sec-head reveal-up">
+        <p class="sec-index">LOCAL MODEL · 自研本地体验模型</p>
+        <h2 class="sec-title" id="lmTitle">一个 1.5B 的判断模型，专门管「下一步该用哪个工具」</h2>
+        <p class="sec-dek">
+          OmniPilot 不是又一个聊天助手，而是工作台前面的判断层：六域路由、工具选择、判是非、打分、该不该弃答。
+          权重、训练代码、4,554 对数据、同口径评测与能力图全部公开；装好之后离线可跑，不产生 token 账单。
+        </p>
+      </header>
+
+      <div class="lm__grid">
+        <div class="lm__body reveal-up">
+          <p class="lm__lede">它只做五件事，每件都能被单独打分：</p>
+          <ol class="lm__five">
+            <li><b>选工具域</b><span>browser / code / office / media / system / blender</span></li>
+            <li><b>选工具</b><span>域内 45 个真实工具里挑一个</span></li>
+            <li><b>判是非</b><span>材料到底支不支持这个结论</span></li>
+            <li><b>打分</b><span>给支持程度，而不是只回「是 / 否」</span></li>
+            <li><b>该不该弃答</b><span>证据不够就如实说不够</span></li>
+          </ol>
+          <p class="lm__note">
+            为什么停在 1.5B：训练机是一张 <b>4 GB 显存的 RTX 3050 Ti Laptop</b>，4-bit QLoRA 下本地只能训到这个量级。
+            这是被硬件钉死的边界，不是选型偏好 —— 更大的模型走「接入 + 编排」，不假装本地训得动。
+          </p>
+        </div>
+
+        <aside class="lm__card reveal-up" aria-label="模型卡片">
+          <div class="lm__row"><span class="lm__k">BASE</span><span class="lm__v"><b>Qwen2.5-1.5B-Instruct</b> · Apache-2.0 · 32k 上下文</span></div>
+          <div class="lm__row"><span class="lm__k">TUNING</span><span class="lm__v">4-bit QLoRA · r=16 / α=32 · 可训练 <b>4,358,144</b>（0.2815%）</span></div>
+          <div class="lm__row"><span class="lm__k">DATA</span><span class="lm__v">15 个任务族 · <b>4,327</b> 训练 + 227 验证 · 2 epochs · seed 20261017</span></div>
+          <div class="lm__row"><span class="lm__k">TRAIN</span><span class="lm__v">1,082 步 · 1h47m37s · loss <b>0.0424</b></span></div>
+          <div class="lm__row"><span class="lm__k">SIZE</span><span class="lm__v">q4_K_M <b>940.4 MiB</b> · 适配器 16.7 MiB · f16 分两卷</span></div>
+          <div class="lm__row"><span class="lm__k">EVAL</span><span class="lm__v">宏平均 <b>0.3936</b>（未微调基座 0.3060）· 字母合规率 1.0000</span></div>
+        </aside>
+      </div>
+
+      <div class="lm__eval reveal-up">
+        <p class="lm__cap">同批评测集、同一次跑完的宏平均（Jev 三接口，1,460 条）。<b>16d 与 17 打平</b>——这一版不是「刷分」发布。</p>
+        <div class="lm__bars" role="img" aria-label="宏平均对比：omnipilot17 0.3936，omnipilot16d 0.3937，omnipilot16c 0.3766，未微调基座 0.3060">
+          <div class="lm__bar"><span>omnipilot17 · V0.17-C</span><i class="lm__track"><b style="--w:78.7%"></b></i><em>0.3936</em></div>
+          <div class="lm__bar"><span>omnipilot16d</span><i class="lm__track"><b style="--w:78.7%"></b></i><em>0.3937</em></div>
+          <div class="lm__bar"><span>omnipilot16c · V0.16-C</span><i class="lm__track"><b style="--w:75.3%"></b></i><em>0.3766</em></div>
+          <div class="lm__bar is-base"><span>Qwen2.5-1.5B（未微调）</span><i class="lm__track"><b style="--w:61.2%"></b></i><em>0.3060</em></div>
+        </div>
+        <p class="lm__note">
+          拆到任务看也一样直白：17 的 <code>intent_massive</code> 0.492、<code>emotion6</code> 0.433 高于基座；
+          但 <code>nli_score</code> 0.087、<code>nli_mnli</code> 0.143 低于基座，<code>grounded</code> 在 17 / 16c 上只有 0.100。
+          这些红条在仓库里原样列着，没有藏。
+        </p>
+      </div>
+
+      <div class="lm__dl reveal-up">
+        <h3 class="lm__h">下载 · 全部在 GitHub Releases（v0.17-C，2026-10-19）</h3>
+        <div class="lm__cards">
+          <a class="lm__dlc" href="https://github.com/KLJyouth1/KLJyouth-office-Modle/releases/download/v0.17-C/KLJyouth-office-V0.17-C-q4_K_M.gguf" rel="noopener">
+            <span class="lm__dlk">直接跑 · 推荐</span>
+            <b>q4_K_M.gguf</b>
+            <span class="lm__dls">940.4 MiB</span>
+            <span class="lm__dln">Ollama / llama.cpp 直接加载，4 GB 显存够用</span>
+          </a>
+          <a class="lm__dlc" href="https://github.com/KLJyouth1/KLJyouth-office-Modle/releases/download/v0.17-C/KLJyouth-office-V0.17-C-adapter.safetensors" rel="noopener">
+            <span class="lm__dlk">最轻量</span>
+            <b>LoRA 适配器</b>
+            <span class="lm__dls">16.7 MiB</span>
+            <span class="lm__dln">配公开基座自己合并，适合复现与二次训练</span>
+          </a>
+          <a class="lm__dlc" href="https://github.com/KLJyouth1/KLJyouth-office-Modle/releases/tag/v0.17-C" rel="noopener">
+            <span class="lm__dlk">全精度</span>
+            <b>f16 GGUF（两卷）</b>
+            <span class="lm__dls">2.9 GiB</span>
+            <span class="lm__dln">part1 + part2，GitHub 单资产上限 2 GiB；按 <code>copy /b</code> 合并</span>
+          </a>
+        </div>
+        <p class="lm__note">
+          每个资产都在 <a href="https://github.com/KLJyouth1/KLJyouth-office-Modle/releases/download/v0.17-C/SHA256SUMS.txt" rel="noopener">SHA256SUMS.txt</a> 里；
+          模型卡、评测原始 JSON、能力图与训练日志在
+          <a href="https://github.com/KLJyouth1/KLJyouth-office-Modle" rel="noopener">KLJyouth-office-Modle</a>。
+        </p>
+      </div>
+
+      <div class="lm__use reveal-up">
+        <div class="lm__use-copy">
+          <h3 class="lm__h">在工作台里接上它</h3>
+          <p>
+            先用 Ollama 建模型，再到 <b>设置 → 模型 → 新增本地档案</b>：<code>base_url</code> 填
+            <code>http://127.0.0.1:11434</code>，模型名填你注册的名字。想让它参与某一档回退，再把档案 id 加进
+            <code>tier_rules.json</code> 对应的档链。
+          </p>
+        </div>
+        <pre class="code"><code>ollama create KLJyouth-office-V0.17-C -f .\Modelfile
+ollama run  KLJyouth-office-V0.17-C
+
+# Modelfile: FROM 指向 q4_K_M.gguf
+# 决策模型必须 temperature 0；不要注入 SYSTEM，
+# 否则推理分布与训练不一致，字母概率会失真</code></pre>
+      </div>
+
+      <div class="lm__proto reveal-up">
+        <h3 class="lm__h">云端与自建端点，协议由你选</h3>
+        <p>
+          模型选择器 → 自定义：填 <code>base_url</code>、模型名与密钥，再选协议——OpenAI Chat Completions、OpenAI Responses、Anthropic Messages 三选一。
+          选 Anthropic 会以 <code>custom_anthropic</code> 家族落档，请求走 <code>/messages</code> 而不是 <code>/chat/completions</code>；
+          「测试连接」按同一协议发探测，不会拿 OpenAI 的探针去测 Anthropic 端点。
+        </p>
+        <p class="lm__note">
+          协议映射与保存前校验在 <code>core/src/gateway/llm_profile.rs</code>，界面在 <code>webui/src/components/chat/ChatModelPicker.vue</code>；
+          未知协议与不可能组合（例如 Anthropic + Responses）在落盘前就被拒绝，不会出现「选完提示成功、请求还打旧协议」。
+        </p>
+      </div>
+
+      <div class="lm__limits reveal-up">
+        <h3 class="lm__h">这一版做不到什么</h3>
+        <ul>
+          <li><b>4 GB 显存是硬边界。</b>本地只训得动 ≤1.5B；7B 及以上的本地训练在这台机器上不可行，工作台只做接入与编排。</li>
+          <li><b>定向路由只学会了 browser。</b>六域里只有 browser 召回接近 1.0，其余五域基本靠猜 —— 这也是 <code>directed_routing</code> 只有 0.178 的原因。</li>
+          <li><b>NLI 两项低于随机。</b>标签掩码起点错位一个助手头，代码已修，收益要等 V0.18 重训验证；本版适配器仍是修复前训练的。</li>
+          <li><b>它不是聊天模型。</b>不该拿来写文章或陪聊；它的价值是判断快、离线、零 token 账单。</li>
+        </ul>
+        <p class="lm__note">以上不是免责声明，是模型卡里本来就写着的「已知缺陷与限制」；官网只是把它搬到台面上。</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+<footer class="foot"><div class="wrap foot__grid"><div class="foot__brand"><p class="brand__name">MARGUERITE</p><p class="foot__tag">原首页内容迁移页，事实未删。</p></div><nav class="foot__col"><h2 class="foot__h">全站入口</h2><ul><li><a href="index.html">首页</a></li><li><a href="docs.html">技术文档</a></li><li><a href="omnipilot.html">OmniPilot</a></li><li><a href="field-notes.html">案例与开发史</a></li><li><a href="changelog.html">更新日志</a></li><li><a href="download.html">下载</a></li><li><a href="license.html">服务档位</a></li><li><a href="market.html">市场</a></li></ul></nav></div></footer>
+<script src="site-config.js" defer></script>
+<script src="pricing.js" defer></script>
+<script src="motion.js" defer></script>
+<script src="main.js" defer></script>
+</body>
+</html>

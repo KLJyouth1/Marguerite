@@ -1,0 +1,19 @@
+[
+  {
+    "id": "early_bird_202611",
+    "title": "商业服务预登记活动（示例）",
+    "desc": "商业咨询、技术支持与私有市场空间预登记；软件本体仍按 MIT 提供。",
+    "start": "2026-11-03T00:00:00+08:00",
+    "end": "2026-12-01T23:59:59+08:00",
+    "scope": ["individual", "organization"],
+    "visible_pages": ["/index.html", "/license.html", "/market.html"],
+    "banner_color": "accent",
+    "cta_text": "查看服务档位",
+    "cta_href": "/license.html",
+    "countdown": true,
+    "discount": {"type": "percent", "value": 20},
+    "stackable": false,
+    "priority": 100,
+    "note": "示例值，待所有者确认"
+  }
+]

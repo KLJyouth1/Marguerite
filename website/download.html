@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>下载与校验 — Marguerite</title>
+<meta name="description" content="原首页下载入口、发布仓库与源码构建说明。">
+<link rel="icon" href="assets/brand/logo-mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<script>document.documentElement.classList.add('js');</script>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<header class="nav"><div class="notice" data-notice data-campaign-mount><p class="notice__text">原首页内容已迁移到本页；所有内部跳转均可在离线状态使用。</p></div><div class="nav__inner"><a class="brand" href="index.html"><img class="brand__pic" src="assets/brand/logo-mark.svg" alt="" width="24" height="24"><span class="brand__name">MARGUERITE</span></a><nav class="nav__links" aria-label="主导航"><a href="index.html">首页</a><a href="license.html">服务档位</a><a href="market.html">市场</a><a href="download.html">下载</a></nav></div></header>
+<main id="main">
+  <section class="band band--cta" id="download" aria-labelledby="dlTitle">
+    <div class="wrap">
+      <div class="cta">
+        <h2 class="cta__title reveal-up" id="dlTitle">先看一遍片头，再开始用</h2>
+        <p class="sec-take cta__take reveal-up">只有 Windows x64 经过真机验证，其余平台如实标注。</p>
+        <p class="cta__dek reveal-up">Windows x64 · 约 411 MB · 内含离线 WebView2 与 Python 3.12，断网也能装。</p>
+      </div>
+
+      <div class="dl">
+        <article class="dl__card dl__card--primary reveal-up">
+          <p class="dl__k">推荐路径</p>
+          <h3 class="dl__t">专用下载器</h3>
+          <p class="dl__d">先完整播一遍片头，再打开安装界面。单文件 exe，内建 SHA256 校验。</p>
+          <p class="dl__m">MargueriteDownloader.exe · GitHub Releases</p>
+          <a class="btn btn--solid"
+             href="https://github.com/KLJyouth1/Marguerite-Releases/releases/latest/download/MargueriteDownloader.exe"
+             rel="noopener" aria-label="下载 Marguerite 专用下载器">
+            下载
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+          </a>
+        </article>
+
+        <article class="dl__card reveal-up">
+          <p class="dl__k">所有版本</p>
+          <h3 class="dl__t">发布仓库</h3>
+          <p class="dl__d">历史安装包、SHA256 校验文件与更新记录都放在这里，按版本可查。</p>
+          <p class="dl__m">github.com/KLJyouth1/Marguerite-Releases</p>
+          <a class="btn btn--ghost"
+             href="https://github.com/KLJyouth1/Marguerite-Releases/releases/latest"
+             target="_blank" rel="noopener noreferrer">
+            打开 Releases
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 3h7v7"/><path d="M21 3 10 14"/><path d="M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/></svg>
+          </a>
+        </article>
+
+        <article class="dl__card reveal-up">
+          <p class="dl__k">开发者</p>
+          <h3 class="dl__t">从源码构建</h3>
+          <p class="dl__d">内核与桌面壳在同一个仓库，共用一套引擎。需要 Rust 工具链；仓库开放节奏还在准备，先留个位置。</p>
+          <pre class="code"><code>cargo build --release -p marguerite-core</code></pre>
+          <span class="btn btn--soon" aria-disabled="true">
+            敬请期待
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          </span>
+        </article>
+      </div>
+      <p class="dl__note reveal-up">配套本地模型：<a href="omnipilot.html#local-model">OmniPilot 1.5B 判断模型 · q4 940.4 MiB · 离线零 token 账单 →</a></p>
+    </div>
+  </section>
+
+</main>
+<footer class="foot"><div class="wrap foot__grid"><div class="foot__brand"><p class="brand__name">MARGUERITE</p><p class="foot__tag">原首页内容迁移页，事实未删。</p></div><nav class="foot__col"><h2 class="foot__h">全站入口</h2><ul><li><a href="index.html">首页</a></li><li><a href="docs.html">技术文档</a></li><li><a href="omnipilot.html">OmniPilot</a></li><li><a href="field-notes.html">案例与开发史</a></li><li><a href="changelog.html">更新日志</a></li><li><a href="download.html">下载</a></li><li><a href="license.html">服务档位</a></li><li><a href="market.html">市场</a></li></ul></nav></div></footer>
+<script src="site-config.js" defer></script>
+<script src="pricing.js" defer></script>
+<script src="motion.js" defer></script>
+<script src="main.js" defer></script>
+</body>
+</html>
