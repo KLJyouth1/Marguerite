@@ -94,7 +94,8 @@ pub(crate) fn current_session() -> String {
 ///
 /// `Preflight::new()` 会编译约 20 条 L2 正则，构造开销不小，因此全进程复用一份；
 /// 扫描本身是无状态纯函数，可安全并发调用。
-pub(crate) static PREFLIGHT: std::sync::LazyLock<Preflight> = std::sync::LazyLock::new(Preflight::new);
+pub(crate) static PREFLIGHT: std::sync::LazyLock<Preflight> =
+    std::sync::LazyLock::new(Preflight::new);
 
 /// 把预执行裁决转成工具错误结果；放行时返回 `None`。
 ///

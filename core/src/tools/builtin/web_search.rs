@@ -35,7 +35,11 @@ pub(crate) fn search_market(query: &str) -> (&'static str, &'static str) {
 ///
 /// 作为 [`run_web_search`] 在无 Chromium / 浏览器通道异常时的回退实现，保证纯粹离线 /
 /// 无浏览器环境依然可用。
-pub(crate) async fn run_web_search_direct(q: &str, max: usize) -> Result<Vec<SearchResult>, String> {
+pub(crate) async fn run_web_search_direct(
+    q: &str,
+    max: usize,
+) -> Result<Vec<SearchResult>, String> {
+    crate::sandbox::policy_store::egress_guard::check().map_err(|e| e.to_string())?;
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(6))
         .build()
@@ -67,14 +71,20 @@ pub(crate) async fn run_web_search_direct(q: &str, max: usize) -> Result<Vec<Sea
             if let Ok(html) = r.text().await {
                 let (kept, removed) = filter_low_quality(parse_bing_results(&html, max));
                 if !removed.is_empty() {
-                    warn!(dropped = removed.len(), "cn.bing 结果命中低质门禁（引擎首页/空壳），已剔除");
+                    warn!(
+                        dropped = removed.len(),
+                        "cn.bing 结果命中低质门禁（引擎首页/空壳），已剔除"
+                    );
                 }
                 filtered_out += removed.len();
                 // 词典/翻译噪音（P0-4）：引擎对英文品牌词长尾查询会返回「xxx 是什么意思」
                 // 这类词条，占满结果位。查询本身在查词义时整批放行（见 search_quality）。
                 let (kept, dict_removed) = filter_dictionary_noise(kept, q);
                 if !dict_removed.is_empty() {
-                    warn!(dropped = dict_removed.len(), "cn.bing 结果命中词典/翻译噪音门禁，已剔除");
+                    warn!(
+                        dropped = dict_removed.len(),
+                        "cn.bing 结果命中词典/翻译噪音门禁，已剔除"
+                    );
                 }
                 filtered_out += dict_removed.len();
                 results = kept;
@@ -99,12 +109,18 @@ pub(crate) async fn run_web_search_direct(q: &str, max: usize) -> Result<Vec<Sea
             if let Ok(html) = r.text().await {
                 let (kept, removed) = filter_low_quality(parse_ddg_results(&html, max));
                 if !removed.is_empty() {
-                    warn!(dropped = removed.len(), "DuckDuckGo 结果命中低质门禁（引擎首页/空壳），已剔除");
+                    warn!(
+                        dropped = removed.len(),
+                        "DuckDuckGo 结果命中低质门禁（引擎首页/空壳），已剔除"
+                    );
                 }
                 filtered_out += removed.len();
                 let (kept, dict_removed) = filter_dictionary_noise(kept, q);
                 if !dict_removed.is_empty() {
-                    warn!(dropped = dict_removed.len(), "DuckDuckGo 结果命中词典/翻译噪音门禁，已剔除");
+                    warn!(
+                        dropped = dict_removed.len(),
+                        "DuckDuckGo 结果命中词典/翻译噪音门禁，已剔除"
+                    );
                 }
                 filtered_out += dict_removed.len();
                 ddg_results = kept;
@@ -154,6 +170,9 @@ pub(crate) fn web_search_tool() -> Box<dyn ToolExecutor> {
         json!({"type":"object","properties":{"q":{"type":"string"},"max_results":{"type":"number"}},"required":["q"]}),
         Arc::new(move |args| {
             Box::pin(async move {
+                if let Err(blocked) = crate::sandbox::policy_store::egress_guard::check() {
+                    return err(blocked.message().to_string(), blocked.code());
+                }
                 let q = args.get("q").cloned().unwrap_or_default();
                 if q.trim().is_empty() {
                     return err("web_search 需要非空 q".into(), "INVALID_PARAMS");
@@ -190,6 +209,9 @@ pub(crate) fn web_research_tool(ssrf: Arc<SsrfGuard>) -> Box<dyn ToolExecutor> {
         Arc::new(move |args| {
             let ssrf = ssrf.clone();
             Box::pin(async move {
+                if let Err(blocked) = crate::sandbox::policy_store::egress_guard::check() {
+                    return err(blocked.message().to_string(), blocked.code());
+                }
                 let q = args.get("q").cloned().unwrap_or_default();
                 if q.trim().is_empty() {
                     return err("web_research 需要非空 q".into(), "INVALID_PARAMS");
@@ -407,4 +429,3 @@ pub(crate) fn parse_ddg_results(html: &str, max: usize) -> Vec<SearchResult> {
     }
     out
 }
-

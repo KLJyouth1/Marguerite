@@ -1,0 +1,2683 @@
+{
+  "task": "修复 Rust 编译错误并补回归测试",
+  "task_class": "code",
+  "candidate_count": 258,
+  "selected_count": 8,
+  "selected_optional_count": 5,
+  "top_k_skills": 10,
+  "threshold": 0.12,
+  "items": [
+    {
+      "id": "skill:trae-figma-to-code",
+      "relevance": 0.2409090909090909,
+      "score": 1.6222600394218911,
+      "always_on": false,
+      "matched": [
+        "回归"
+      ],
+      "selected": true,
+      "reason": "top_k",
+      "rank": 1
+    },
+    {
+      "id": "skill:fix",
+      "relevance": 0.18181818181818182,
+      "score": 1.444987312149164,
+      "always_on": false,
+      "matched": [
+        "修复",
+        "错误"
+      ],
+      "selected": true,
+      "reason": "top_k",
+      "rank": 2
+    },
+    {
+      "id": "skill:superpowers-receiving-code-review",
+      "relevance": 0.15,
+      "score": 1.3495327666946186,
+      "always_on": false,
+      "matched": [],
+      "selected": true,
+      "reason": "top_k",
+      "rank": 3
+    },
+    {
+      "id": "skill:web-design-guidelines",
+      "relevance": 0.15,
+      "score": 1.3495327666946186,
+      "always_on": false,
+      "matched": [],
+      "selected": true,
+      "reason": "top_k",
+      "rank": 4
+    },
+    {
+      "id": "skill:web-search-exa",
+      "relevance": 0.15,
+      "score": 1.3495327666946186,
+      "always_on": false,
+      "matched": [],
+      "selected": true,
+      "reason": "top_k",
+      "rank": 5
+    },
+    {
+      "id": "skill:agent-browser-core",
+      "relevance": 0.09090909090909091,
+      "score": 1.1722600394218914,
+      "always_on": false,
+      "matched": [
+        "rust"
+      ],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 6
+    },
+    {
+      "id": "skill:qa-weekly-report",
+      "relevance": 0.09090909090909091,
+      "score": 1.1722600394218914,
+      "always_on": false,
+      "matched": [
+        "测试"
+      ],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 7
+    },
+    {
+      "id": "skill:superpowers-finishing-a-development-branch",
+      "relevance": 0.09090909090909091,
+      "score": 1.1722600394218914,
+      "always_on": false,
+      "matched": [
+        "测试"
+      ],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 8
+    },
+    {
+      "id": "skill:superpowers-test-driven-development",
+      "relevance": 0.09090909090909091,
+      "score": 1.1722600394218914,
+      "always_on": false,
+      "matched": [
+        "测试"
+      ],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 9
+    },
+    {
+      "id": "skill:superpowers-writing-skills",
+      "relevance": 0.09090909090909091,
+      "score": 1.1722600394218914,
+      "always_on": false,
+      "matched": [
+        "测试"
+      ],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 10
+    },
+    {
+      "id": "skill:test",
+      "relevance": 0.09090909090909091,
+      "score": 1.1722600394218914,
+      "always_on": false,
+      "matched": [
+        "测试"
+      ],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 11
+    },
+    {
+      "id": "skill:ab-test-setup",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 12
+    },
+    {
+      "id": "skill:admapix",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 13
+    },
+    {
+      "id": "skill:agent-browser",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 14
+    },
+    {
+      "id": "skill:agent-mbti",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 15
+    },
+    {
+      "id": "skill:agent-team-orchestration",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 16
+    },
+    {
+      "id": "skill:agentmail",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 17
+    },
+    {
+      "id": "skill:ai-model-nodejs",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 18
+    },
+    {
+      "id": "skill:ai-model-web",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 19
+    },
+    {
+      "id": "skill:ai-model-wechat",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 20
+    },
+    {
+      "id": "skill:algorithmic-art",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 21
+    },
+    {
+      "id": "skill:analytics-tracking",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 22
+    },
+    {
+      "id": "skill:android-native-dev",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 23
+    },
+    {
+      "id": "skill:anti-distill",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 24
+    },
+    {
+      "id": "skill:api-gateway",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 25
+    },
+    {
+      "id": "skill:apple-notes",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 26
+    },
+    {
+      "id": "skill:apple-reminders",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 27
+    },
+    {
+      "id": "skill:arxiv-reader",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 28
+    },
+    {
+      "id": "skill:arxiv-watcher",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 29
+    },
+    {
+      "id": "skill:auth-nodejs-cloudbase",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 30
+    },
+    {
+      "id": "skill:auth-tool-cloudbase",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 31
+    },
+    {
+      "id": "skill:auth-web-cloudbase",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 32
+    },
+    {
+      "id": "skill:auth-wechat-miniprogram",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 33
+    },
+    {
+      "id": "skill:autoresearch",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 34
+    },
+    {
+      "id": "skill:awesome-design-md",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 35
+    },
+    {
+      "id": "skill:blender3d",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 36
+    },
+    {
+      "id": "skill:blogwatcher",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 37
+    },
+    {
+      "id": "skill:boss-skills",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 38
+    },
+    {
+      "id": "skill:brand-guidelines",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 39
+    },
+    {
+      "id": "skill:browser",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 40
+    },
+    {
+      "id": "skill:browser-cash",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 41
+    },
+    {
+      "id": "skill:browser-use",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 42
+    },
+    {
+      "id": "skill:browserwing",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 43
+    },
+    {
+      "id": "skill:caldav-calendar",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 44
+    },
+    {
+      "id": "skill:canvas-design",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 45
+    },
+    {
+      "id": "skill:capability-evolver",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 46
+    },
+    {
+      "id": "skill:charity-finance-assistant",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 47
+    },
+    {
+      "id": "skill:charity-writing-assistant",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 48
+    },
+    {
+      "id": "skill:citation-manager",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 49
+    },
+    {
+      "id": "skill:clawbrowser",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 50
+    },
+    {
+      "id": "skill:cli-anything-hub",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 51
+    },
+    {
+      "id": "skill:cloud-functions",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 52
+    },
+    {
+      "id": "skill:cloud-storage-web",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 53
+    },
+    {
+      "id": "skill:cloudbase",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 54
+    },
+    {
+      "id": "skill:cloudbase-agent",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 55
+    },
+    {
+      "id": "skill:cloudbase-document-database-in-wechat-miniprogram",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 56
+    },
+    {
+      "id": "skill:cloudbase-document-database-web-sdk",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 57
+    },
+    {
+      "id": "skill:cloudbase-platform",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 58
+    },
+    {
+      "id": "skill:cloudq",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 59
+    },
+    {
+      "id": "skill:cloudrun-development",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 60
+    },
+    {
+      "id": "skill:cnb-skill",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 61
+    },
+    {
+      "id": "skill:colleague-skill",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 62
+    },
+    {
+      "id": "skill:commit",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 63
+    },
+    {
+      "id": "skill:competitor-alternatives",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 64
+    },
+    {
+      "id": "skill:content-factory",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 65
+    },
+    {
+      "id": "skill:content-ops",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 66
+    },
+    {
+      "id": "skill:content-repurposer",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 67
+    },
+    {
+      "id": "skill:copy-editing",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 68
+    },
+    {
+      "id": "skill:copywriting",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 69
+    },
+    {
+      "id": "skill:cos-vectors",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 70
+    },
+    {
+      "id": "skill:crash-expert-skill",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 71
+    },
+    {
+      "id": "skill:darwin-skill",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 72
+    },
+    {
+      "id": "skill:data-model-creation",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 73
+    },
+    {
+      "id": "skill:deck-generator",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 74
+    },
+    {
+      "id": "skill:deep-research",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 75
+    },
+    {
+      "id": "skill:didi-ride-skill",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 76
+    },
+    {
+      "id": "skill:doc",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 77
+    },
+    {
+      "id": "skill:dogfood",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 78
+    },
+    {
+      "id": "skill:dsh-market-install",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 79
+    },
+    {
+      "id": "skill:dsh-market-list",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 80
+    },
+    {
+      "id": "skill:dsh-market-search",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 81
+    },
+    {
+      "id": "skill:dsh-market-upgrade",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 82
+    },
+    {
+      "id": "skill:earnings-tracker",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 83
+    },
+    {
+      "id": "skill:education",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 84
+    },
+    {
+      "id": "skill:email-sequence",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 85
+    },
+    {
+      "id": "skill:email-skill",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 86
+    },
+    {
+      "id": "skill:example-laozhou",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 87
+    },
+    {
+      "id": "skill:example_me",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 88
+    },
+    {
+      "id": "skill:excalidraw-diagram",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 89
+    },
+    {
+      "id": "skill:explain",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 90
+    },
+    {
+      "id": "skill:fbs-bookwriter",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 91
+    },
+    {
+      "id": "skill:finance-ops",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 92
+    },
+    {
+      "id": "skill:find-skills",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 93
+    },
+    {
+      "id": "skill:flutter-dev",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 94
+    },
+    {
+      "id": "skill:form-cro",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 95
+    },
+    {
+      "id": "skill:fps",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 96
+    },
+    {
+      "id": "skill:free-tool-strategy",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 97
+    },
+    {
+      "id": "skill:frontend-design",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 98
+    },
+    {
+      "id": "skill:frontend-dev",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 99
+    },
+    {
+      "id": "skill:frontend-skill",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 100
+    },
+    {
+      "id": "skill:fullstack-dev",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 101
+    },
+    {
+      "id": "skill:gh-cli",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 102
+    },
+    {
+      "id": "skill:gif-sticker-maker",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 103
+    },
+    {
+      "id": "skill:gifgrep",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 104
+    },
+    {
+      "id": "skill:git-commit",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 105
+    },
+    {
+      "id": "skill:github",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 106
+    },
+    {
+      "id": "skill:github-ai-trends",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 107
+    },
+    {
+      "id": "skill:github-trending-cn",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 108
+    },
+    {
+      "id": "skill:goal-tracker",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 109
+    },
+    {
+      "id": "skill:gog",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 110
+    },
+    {
+      "id": "skill:habit-tracker",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 111
+    },
+    {
+      "id": "skill:healthcheck",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 112
+    },
+    {
+      "id": "skill:himalaya",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 113
+    },
+    {
+      "id": "skill:http-api-cloudbase",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 114
+    },
+    {
+      "id": "skill:humanizer",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 115
+    },
+    {
+      "id": "skill:idea-validator",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 116
+    },
+    {
+      "id": "skill:ima-skills",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 117
+    },
+    {
+      "id": "skill:imap-smtp-email",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 118
+    },
+    {
+      "id": "skill:impeccable",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 119
+    },
+    {
+      "id": "skill:imsg",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 120
+    },
+    {
+      "id": "skill:infographic-maker",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 121
+    },
+    {
+      "id": "skill:ios-application-dev",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 122
+    },
+    {
+      "id": "skill:jiaozhen-factcheck",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": true,
+      "matched": [],
+      "selected": true,
+      "reason": "always_on",
+      "rank": 123
+    },
+    {
+      "id": "skill:kdocs",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 124
+    },
+    {
+      "id": "skill:lark-unified",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 125
+    },
+    {
+      "id": "skill:launch-strategy",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 126
+    },
+    {
+      "id": "skill:lexiang-knowledge-base",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 127
+    },
+    {
+      "id": "skill:llm-wiki",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 128
+    },
+    {
+      "id": "skill:macro-monitor",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 129
+    },
+    {
+      "id": "skill:market-researcher",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 130
+    },
+    {
+      "id": "skill:marketing-ideas",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 131
+    },
+    {
+      "id": "skill:marketing-psychology",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 132
+    },
+    {
+      "id": "skill:mcp-builder",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 133
+    },
+    {
+      "id": "skill:mcporter",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 134
+    },
+    {
+      "id": "skill:migraq",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 135
+    },
+    {
+      "id": "skill:minimax-docx",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 136
+    },
+    {
+      "id": "skill:minimax-pdf",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 137
+    },
+    {
+      "id": "skill:minimax-xlsx",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 138
+    },
+    {
+      "id": "skill:miniprogram-development",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 139
+    },
+    {
+      "id": "skill:model-usage",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 140
+    },
+    {
+      "id": "skill:multi-search-engine",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 141
+    },
+    {
+      "id": "skill:nano-banana-pro",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 142
+    },
+    {
+      "id": "skill:nano-pdf",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 143
+    },
+    {
+      "id": "skill:neodata-financial-search",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 144
+    },
+    {
+      "id": "skill:news-summary",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 145
+    },
+    {
+      "id": "skill:note-organizer",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 146
+    },
+    {
+      "id": "skill:notebooklm-studio",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 147
+    },
+    {
+      "id": "skill:obsidian",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 148
+    },
+    {
+      "id": "skill:onboarding-cro",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 149
+    },
+    {
+      "id": "skill:open-lesson",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 150
+    },
+    {
+      "id": "skill:openai-image-gen",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 151
+    },
+    {
+      "id": "skill:openai-whisper",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 152
+    },
+    {
+      "id": "skill:openai-whisper-api",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 153
+    },
+    {
+      "id": "skill:openclaw-assets-to-workbuddy",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 154
+    },
+    {
+      "id": "skill:oracle",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 155
+    },
+    {
+      "id": "skill:outbound-engine",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 156
+    },
+    {
+      "id": "skill:page-cro",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 157
+    },
+    {
+      "id": "skill:paid-ads",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 158
+    },
+    {
+      "id": "skill:paywall-upgrade-cro",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 159
+    },
+    {
+      "id": "skill:peekaboo",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 160
+    },
+    {
+      "id": "skill:perplexity",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 161
+    },
+    {
+      "id": "skill:playwright-browser-automation",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 162
+    },
+    {
+      "id": "skill:playwright-scraper-skill",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 163
+    },
+    {
+      "id": "skill:podcast-ops",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 164
+    },
+    {
+      "id": "skill:popup-cro",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 165
+    },
+    {
+      "id": "skill:pptx-generator",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 166
+    },
+    {
+      "id": "skill:pricing-strategy",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 167
+    },
+    {
+      "id": "skill:programmatic-seo",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 168
+    },
+    {
+      "id": "skill:prompt-engineering-expert",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 169
+    },
+    {
+      "id": "skill:qmd",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 170
+    },
+    {
+      "id": "skill:qq-email",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 171
+    },
+    {
+      "id": "skill:react-native-dev",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 172
+    },
+    {
+      "id": "skill:refactor",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 173
+    },
+    {
+      "id": "skill:referral-program",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 174
+    },
+    {
+      "id": "skill:relational-database-mcp-cloudbase",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 175
+    },
+    {
+      "id": "skill:relational-database-web-cloudbase",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 176
+    },
+    {
+      "id": "skill:remotion-video-toolkit",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 177
+    },
+    {
+      "id": "skill:sag",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 178
+    },
+    {
+      "id": "skill:schema-markup",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 179
+    },
+    {
+      "id": "skill:seo-audit",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 180
+    },
+    {
+      "id": "skill:shader-dev",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 181
+    },
+    {
+      "id": "skill:signup-flow-cro",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 182
+    },
+    {
+      "id": "skill:sino-drug-instructions-search",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 183
+    },
+    {
+      "id": "skill:skill-creator",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 184
+    },
+    {
+      "id": "skill:skill-scanner",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": true,
+      "matched": [],
+      "selected": true,
+      "reason": "always_on",
+      "rank": 185
+    },
+    {
+      "id": "skill:skill-vetter",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 186
+    },
+    {
+      "id": "skill:skills-security-check",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": true,
+      "matched": [],
+      "selected": true,
+      "reason": "always_on",
+      "rank": 187
+    },
+    {
+      "id": "skill:skyline",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 188
+    },
+    {
+      "id": "skill:skyline-components",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 189
+    },
+    {
+      "id": "skill:skyline-config",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 190
+    },
+    {
+      "id": "skill:skyline-overview",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 191
+    },
+    {
+      "id": "skill:skyline-route",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 192
+    },
+    {
+      "id": "skill:skyline-scroll-api",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 193
+    },
+    {
+      "id": "skill:skyline-worklet",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 194
+    },
+    {
+      "id": "skill:skyline-wxss",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 195
+    },
+    {
+      "id": "skill:smooth-browser",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 196
+    },
+    {
+      "id": "skill:social-content",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 197
+    },
+    {
+      "id": "skill:songsee",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 198
+    },
+    {
+      "id": "skill:spec-workflow",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 199
+    },
+    {
+      "id": "skill:stagehand-browser-cli",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 200
+    },
+    {
+      "id": "skill:stealth-browser",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 201
+    },
+    {
+      "id": "skill:stock-analysis",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 202
+    },
+    {
+      "id": "skill:sum-helper",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 203
+    },
+    {
+      "id": "skill:summarize",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 204
+    },
+    {
+      "id": "skill:superpowers-brainstorming",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 205
+    },
+    {
+      "id": "skill:superpowers-executing-plans",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 206
+    },
+    {
+      "id": "skill:superpowers-sync-upstream",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 207
+    },
+    {
+      "id": "skill:superpowers-systematic-debugging",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 208
+    },
+    {
+      "id": "skill:superpowers-using-git-worktrees",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 209
+    },
+    {
+      "id": "skill:superpowers-verification-before-completion",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 210
+    },
+    {
+      "id": "skill:superpowers-writing-plans",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 211
+    },
+    {
+      "id": "skill:tapd-openapi",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 212
+    },
+    {
+      "id": "skill:tdesign-miniprogram",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 213
+    },
+    {
+      "id": "skill:tencent-docs",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 214
+    },
+    {
+      "id": "skill:tencent-meeting-mcp",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 215
+    },
+    {
+      "id": "skill:tencent-news",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 216
+    },
+    {
+      "id": "skill:tencent-ssv-techforgood",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 217
+    },
+    {
+      "id": "skill:tencent-survey",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 218
+    },
+    {
+      "id": "skill:tencent-weather",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 219
+    },
+    {
+      "id": "skill:tencentcloud-cos",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 220
+    },
+    {
+      "id": "skill:tencentmap-jsapi-gl-skill",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 221
+    },
+    {
+      "id": "skill:tencentmap-lbs-skill",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 222
+    },
+    {
+      "id": "skill:tencentmap-miniprogram-skill",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 223
+    },
+    {
+      "id": "skill:tencentmap-webservice-skill",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 224
+    },
+    {
+      "id": "skill:tencentos-expert",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 225
+    },
+    {
+      "id": "skill:the-entrepreneurship-handbook",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 226
+    },
+    {
+      "id": "skill:things-mac",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 227
+    },
+    {
+      "id": "skill:tmux",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 228
+    },
+    {
+      "id": "skill:trae-agent-team-design",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 229
+    },
+    {
+      "id": "skill:trae-context-hygiene",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 230
+    },
+    {
+      "id": "skill:trae-design-craft",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 231
+    },
+    {
+      "id": "skill:trae-mcp-selection",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 232
+    },
+    {
+      "id": "skill:trae-meeting-notes",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 233
+    },
+    {
+      "id": "skill:trae-plan-first-delivery",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 234
+    },
+    {
+      "id": "skill:trae-rules-authoring",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 235
+    },
+    {
+      "id": "skill:trae-skill-authoring",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 236
+    },
+    {
+      "id": "skill:trello",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 237
+    },
+    {
+      "id": "skill:tsa-risk",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 238
+    },
+    {
+      "id": "skill:tutor-skills",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 239
+    },
+    {
+      "id": "skill:ui-design",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 240
+    },
+    {
+      "id": "skill:us-stock-analysis",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 241
+    },
+    {
+      "id": "skill:video-frames",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 242
+    },
+    {
+      "id": "skill:wacli",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 243
+    },
+    {
+      "id": "skill:weather",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 244
+    },
+    {
+      "id": "skill:web-access",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 245
+    },
+    {
+      "id": "skill:web-development",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 246
+    },
+    {
+      "id": "skill:web-scraper",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 247
+    },
+    {
+      "id": "skill:webapp-testing",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 248
+    },
+    {
+      "id": "skill:wechat-article-search",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 249
+    },
+    {
+      "id": "skill:wechat-miniprogram",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 250
+    },
+    {
+      "id": "skill:wechatpay-basic-payment",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 251
+    },
+    {
+      "id": "skill:wechatpay-product-coupon",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 252
+    },
+    {
+      "id": "skill:weiyun",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 253
+    },
+    {
+      "id": "skill:x-longform-post",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 254
+    },
+    {
+      "id": "skill:xurl",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 255
+    },
+    {
+      "id": "skill:yourself-skill",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 256
+    },
+    {
+      "id": "skill:yt-competitive-analysis",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 257
+    },
+    {
+      "id": "skill:zenstudio",
+      "relevance": 0.0,
+      "score": 0.8995327666946187,
+      "always_on": false,
+      "matched": [],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 258
+    }
+  ],
+  "near_threshold_if_relaxed_to_0_08": [
+    {
+      "id": "skill:agent-browser-core",
+      "relevance": 0.09090909090909091,
+      "score": 1.1722600394218914,
+      "always_on": false,
+      "matched": [
+        "rust"
+      ],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 6
+    },
+    {
+      "id": "skill:qa-weekly-report",
+      "relevance": 0.09090909090909091,
+      "score": 1.1722600394218914,
+      "always_on": false,
+      "matched": [
+        "测试"
+      ],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 7
+    },
+    {
+      "id": "skill:superpowers-finishing-a-development-branch",
+      "relevance": 0.09090909090909091,
+      "score": 1.1722600394218914,
+      "always_on": false,
+      "matched": [
+        "测试"
+      ],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 8
+    },
+    {
+      "id": "skill:superpowers-test-driven-development",
+      "relevance": 0.09090909090909091,
+      "score": 1.1722600394218914,
+      "always_on": false,
+      "matched": [
+        "测试"
+      ],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 9
+    },
+    {
+      "id": "skill:superpowers-writing-skills",
+      "relevance": 0.09090909090909091,
+      "score": 1.1722600394218914,
+      "always_on": false,
+      "matched": [
+        "测试"
+      ],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 10
+    },
+    {
+      "id": "skill:test",
+      "relevance": 0.09090909090909091,
+      "score": 1.1722600394218914,
+      "always_on": false,
+      "matched": [
+        "测试"
+      ],
+      "selected": false,
+      "reason": "low_relevance",
+      "rank": 11
+    }
+  ],
+  "note": "relevance/score 按 sparse_activation 同公式离线复算；全新统计 calls=0/hit=0.5/selections=0。"
+}

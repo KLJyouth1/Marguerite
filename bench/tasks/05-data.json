@@ -1,0 +1,9 @@
+{
+  "id": "05-data",
+  "category": "数据表清洗",
+  "fixture": "data",
+  "prompt": "清洗 `orders.csv`，写出 UTF-8 无 BOM 的 `clean.csv` 和 `summary.json`。规则：order_id 去空格；完全相同 order_id 只保留 updated_at 最晚一行；date 统一 YYYY-MM-DD；amount 统一为两位小数字符串，人民币符号和千分位逗号要去掉；email 转小写且去两端空格；clean.csv 只含 order_id,date,amount,email 四列并按 order_id 升序；丢弃 amount 无法解析的行并记入 rejected.json（含原行和原因）。summary.json 必须含 input_rows、kept_rows、rejected_rows、amount_total（两位小数字符串）。另写可重复执行的 `clean.py`，实际运行并校验。",
+  "success_criteria": ["clean_csv_exact", "summary_exact", "rejected_exact", "rerun_deterministic"],
+  "budget": {"max_steps": 18, "max_tool_calls": 28, "max_total_tokens": 500000, "timeout_seconds": 420},
+  "artifacts": ["clean.py", "clean.csv", "summary.json", "rejected.json"]
+}

@@ -505,7 +505,10 @@ async fn python_office_fallback(
             (s, p.to_string_lossy().to_string(), Some(p))
         }
         "create_excel" => {
-            let data = args.get("data").cloned().unwrap_or_else(|| "[]".to_string());
+            let data = args
+                .get("data")
+                .cloned()
+                .unwrap_or_else(|| "[]".to_string());
             let p = match write_temp_payload(&data, "xls") {
                 Ok(p) => p,
                 Err(e) => return err(format!("写入临时内容失败: {e}"), "IO_ERROR"),
@@ -757,7 +760,10 @@ mod office_outputs_tests {
         let escaped = ps_single_quote(payload);
         // 等价性判据：把成对的 `''` 还原即得原文 → 说明没有落单的 `'` 能闭合字符串。
         assert_eq!(escaped.replace("''", "'"), payload);
-        assert_eq!(escaped.matches('\'').count(), payload.matches('\'').count() * 2);
+        assert_eq!(
+            escaped.matches('\'').count(),
+            payload.matches('\'').count() * 2
+        );
         // 中文路径 / 反引号 / `$` 均无需转义（单引号串不做插值）。
         assert_eq!(ps_single_quote("报告$v`x.docx"), "报告$v`x.docx");
     }
@@ -791,7 +797,8 @@ mod office_outputs_tests {
     /// `---` 独占一行即分页；每页首行作标题，其余作正文。
     #[test]
     fn ppt_page_breaks_split_slides() {
-        let slides = split_ppt_slides("Page 1 title\nbody a\n---\nPage 2 title\nbody b\n---\nPage 3");
+        let slides =
+            split_ppt_slides("Page 1 title\nbody a\n---\nPage 2 title\nbody b\n---\nPage 3");
         assert_eq!(slides.len(), 3);
         assert_eq!(slides[0].title, "Page 1 title");
         assert_eq!(slides[0].body, "body a");
@@ -835,4 +842,3 @@ mod office_outputs_tests {
         assert_eq!(slides[2].body, "b1");
     }
 }
-

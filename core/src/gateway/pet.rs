@@ -254,12 +254,23 @@ impl Default for PetPrefs {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    static TEST_FALLBACK_PREFS_PATH: OnceLock<std::path::PathBuf> = const { OnceLock::new() };
+}
+
 fn prefs_path() -> std::path::PathBuf {
-    // 单测隔离：绝不写真实用户数据目录。
+    // 单测隔离：绝不写真实用户数据目录；fallback 在每个测试线程内稳定且跨线程独立。
     #[cfg(test)]
     let path = match crate::persistence::config::Config::current_config_dir_override() {
         Some(dir) => dir.join("pet_prefs.json"),
-        None => std::env::temp_dir().join("marguerite_test_pet_prefs.json"),
+        None => TEST_FALLBACK_PREFS_PATH.with(|path| {
+            path.get_or_init(|| {
+                crate::tests::test_serialization::unique_temp_path("pet-prefs")
+                    .with_extension("json")
+            })
+            .clone()
+        }),
     };
     #[cfg(not(test))]
     let path = crate::persistence::config::Config::data_dir().join("pet_prefs.json");
@@ -336,6 +347,27 @@ pub const SKIN_CATALOG: &[PetSkinId] = &[
 mod tests {
     use super::*;
 
+    struct SharedStateGuard {
+        previous: (PetSkinId, PetMood),
+    }
+
+    impl SharedStateGuard {
+        fn new() -> Self {
+            let state = shared().lock().unwrap_or_else(|e| e.into_inner());
+            Self {
+                previous: (state.skin, state.mood),
+            }
+        }
+    }
+
+    impl Drop for SharedStateGuard {
+        fn drop(&mut self) {
+            let mut state = shared().lock().unwrap_or_else(|e| e.into_inner());
+            state.skin = self.previous.0;
+            state.mood = self.previous.1;
+        }
+    }
+
     #[test]
     fn skin_catalog_size_equals_six() {
         assert_eq!(
@@ -381,6 +413,8 @@ mod tests {
 
     #[test]
     fn shared_state_arc_equality() {
+        let _lock = crate::tests::test_serialization::lock_blocking();
+        let _restore = SharedStateGuard::new();
         let a = shared();
         let b = shared();
         assert!(Arc::ptr_eq(a, b), "共享状态必须是同一 Arc（跨连接一致）");
@@ -388,6 +422,8 @@ mod tests {
 
     #[test]
     fn set_and_get_skin_is_consistent() {
+        let _lock = crate::tests::test_serialization::lock_blocking();
+        let _restore = SharedStateGuard::new();
         set_skin(PetSkinId::Blue);
         assert_eq!(get_skin(), PetSkinId::Blue);
         set_skin(PetSkinId::Cat);
@@ -421,7 +457,7 @@ mod tests {
     /// 只验证文件读写，不触碰全局 CELL，避免与并行单测互相干扰。
     #[test]
     fn prefs_file_roundtrip_survives_restart() {
-        let dir = std::env::temp_dir().join(format!("pet_prefs_{}", uuid::Uuid::new_v4()));
+        let dir = crate::tests::test_serialization::unique_temp_path("pet-prefs-roundtrip");
         std::fs::create_dir_all(&dir).unwrap();
         crate::persistence::config::Config::set_config_dir_override(dir.clone());
 

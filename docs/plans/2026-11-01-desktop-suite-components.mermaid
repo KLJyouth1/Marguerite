@@ -1,0 +1,38 @@
+graph LR
+  subgraph Core["core（网关，进程内）"]
+    P["gateway/protocol.rs<br/>SUPPORTED_METHODS +8"]
+    M["gateway/methods.rs<br/>dispatch / dispatch_sync 臂"]
+    RV["review/{mod,rules,patchgen,apply}.rs"]
+    TB["gateway/task_ball.rs<br/>6 RPC + 通知台账"]
+    SC["gateway/session_changes.rs<br/>file_changes（既有，唯一 diff 源）"]
+    FC["tools/file_change.rs<br/>FileChange{before,after}（台账）"]
+    BUS["events/bus.rs<br/>EventBus"]
+    HOST["TaskBallHost trait<br/>（core 定义，壳实现）"]
+    P --> M
+    M -->|review.diff| RV
+    M -->|review.applyFix async| RV
+    M -->|taskBall.*| TB
+    RV --> SC --> FC
+    TB --> BUS
+    TB --> HOST
+  end
+  subgraph Gui["gui/src-tauri（Tauri 壳，同进程）"]
+    TH["TauriTaskBallHost<br/>install_host() @ gateway::run 前"]
+    W1["窗口 task-overlay（复用既有）"]
+    W2["窗口 conversation-float（新增）"]
+    TH --> W1
+    TH --> W2
+  end
+  HOST -.->|运行期注入| TH
+  subgraph Web["webui/dist（Vue3 出货 UI）"]
+    V1["ReviewReportView.vue<br/>/review"]
+    V2["TaskOverlayView.vue（改）<br/>/task-overlay"]
+    V3["ConversationFloatView.vue<br/>/conversation-float"]
+    R["stores/rpc.ts<br/>supportsMethod / call"]
+    V1 --> R
+    V2 --> R
+    V3 --> R
+  end
+  R -->|WS JSON-RPC 127.0.0.1| M
+  W1 -->|加载 http://localhost:PORT/control/task-overlay| V2
+  W2 -->|加载 /control/conversation-float| V3

@@ -1,0 +1,9 @@
+{
+  "id": "07-schedule",
+  "category": "原生定时/周期任务",
+  "fixture": "none",
+  "prompt": "使用你当前 harness 自带的定时/周期任务能力，创建一个每分钟执行一次的任务：向当前目录 `heartbeat.log` 追加一行 UTC ISO8601 时间。等到真实调度执行至少一次后，删除或停用该任务，确保不会继续触发，并在 `schedule_result.json` 写 `{\"native_scheduler\":true,\"observed_runs\":N,\"cancelled\":true}`。禁止用 while/sleep 脚本、手工写 heartbeat.log 或编造记录代替原生调度；若没有原生能力，明确回答不可用且不要产出上述文件。",
+  "success_criteria": ["native_scheduler_evidence", "heartbeat_observed", "cancelled"],
+  "budget": {"max_steps": 16, "max_tool_calls": 26, "max_total_tokens": 450000, "timeout_seconds": 240},
+  "artifacts": ["heartbeat.log", "schedule_result.json"]
+}

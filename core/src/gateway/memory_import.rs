@@ -164,11 +164,11 @@ impl ImportStore {
         }
     }
 
-    fn save_receipts(&self) {
+    fn save_receipts(&self) -> std::io::Result<()> {
         let list: Vec<&RecentImport> = self.receipts.values().collect();
-        if let Ok(s) = serde_json::to_string_pretty(&list) {
-            let _ = std::fs::write(&self.store_path, s);
-        }
+        let raw = serde_json::to_string_pretty(&list)
+            .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+        std::fs::write(&self.store_path, raw)
     }
 
     fn most_recent_receipt(&self) -> Option<RecentImport> {
@@ -903,7 +903,13 @@ pub fn apply(params: &Value) -> Result<Value, (String, String)> {
         undo_snapshots: undo_snaps,
     };
     guard.receipts.insert(receipt_id.clone(), receipt.clone());
-    guard.save_receipts();
+    if let Err(e) = guard.save_receipts() {
+        guard.receipts.remove(&receipt_id);
+        return Err((
+            "MEMORY_IMPORT_WRITE_FAILED".to_string(),
+            format!("保存导入回执失败 {}：{}", guard.store_path.display(), e),
+        ));
+    }
     // 清理 job / preview
     if let Some(job) = guard.jobs.values_mut().find(|j| j.batch_id == batch_id) {
         job.job_status = "applied".to_string();
@@ -964,23 +970,47 @@ pub fn undo(params: &Value) -> Result<Value, (String, String)> {
             "indexStatus": "ok",
         }));
     }
-    // 应用 undo：按快照恢复
+    // 应用 undo：每个快照都必须真实恢复；任一失败保持 applied，允许排除故障后重试。
     for snap in &receipt.undo_snapshots {
         let p = PathBuf::from(&snap.absolute_path);
         if !snap.was_existing {
-            // 之前不存在 → 删除新建的文件
-            let _ = std::fs::remove_file(&p);
+            // 之前不存在 → 删除新建的文件；已不存在本身就是目标状态。
+            match std::fs::remove_file(&p) {
+                Ok(()) => {}
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => {
+                    return Err((
+                        "MEMORY_IMPORT_UNDO_FAILED".to_string(),
+                        format!("删除导入文件失败 {}：{}", p.display(), e),
+                    ));
+                }
+            }
         } else {
-            // 恢复之前的内容
-            let _ = ensure_parent(&p);
-            let _ = std::fs::write(&p, &snap.previous_content);
+            ensure_parent(&p).map_err(|e| {
+                (
+                    "MEMORY_IMPORT_UNDO_FAILED".to_string(),
+                    format!("无法创建恢复目录 {}：{}", p.display(), e),
+                )
+            })?;
+            std::fs::write(&p, &snap.previous_content).map_err(|e| {
+                (
+                    "MEMORY_IMPORT_UNDO_FAILED".to_string(),
+                    format!("恢复文件失败 {}：{}", p.display(), e),
+                )
+            })?;
         }
     }
-    // 标记 receipt
+    // 只有全部文件恢复成功后才进入 undone；回执落盘失败同样回滚内存终态。
     let r = guard.receipts.get_mut(&receipt_id).unwrap();
     r.status = "undone".to_string();
     r.index_status = "ok".to_string();
-    guard.save_receipts();
+    if let Err(e) = guard.save_receipts() {
+        guard.receipts.insert(receipt_id.clone(), receipt);
+        return Err((
+            "MEMORY_IMPORT_UNDO_FAILED".to_string(),
+            format!("保存 undo 回执失败 {}：{}", guard.store_path.display(), e),
+        ));
+    }
     Ok(json!({
         "schemaVersion": SCHEMA_VERSION,
         "status": "undone",
@@ -1141,5 +1171,126 @@ mod tests {
         assert!(!f1.exists(), "undo 应删除之前不存在的文件");
         assert_eq!(std::fs::read_to_string(&f2).unwrap(), "old-content");
         let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn test_undo_restore_failure_stays_applied_and_can_be_retried() {
+        let _serial = crate::tests::test_serialization::lock_blocking();
+        let tmp = crate::tests::test_serialization::unique_temp_path("memory-import-undo");
+        std::fs::create_dir_all(&tmp).unwrap();
+        let blocked = tmp.join("created-by-import.md");
+        std::fs::create_dir_all(&blocked).unwrap();
+        std::fs::write(blocked.join("keep"), "not a removable file").unwrap();
+        let receipt_id = format!("undo-failure-{}", uuid::Uuid::new_v4());
+        let receipt = RecentImport {
+            receipt_id: receipt_id.clone(),
+            batch_id: "batch".into(),
+            applied_at: now_rfc3339(),
+            summary: Vec::new(),
+            provider: PROVIDER.into(),
+            model: MODEL_LABEL.into(),
+            status: "applied".into(),
+            index_status: "ok".into(),
+            file_count: 1,
+            targets: vec!["IMPORT".into()],
+            undo_snapshots: vec![UndoSnapshot {
+                target: "IMPORT".into(),
+                absolute_path: blocked.to_string_lossy().to_string(),
+                was_existing: false,
+                previous_content: String::new(),
+            }],
+        };
+        let params = json!({"schemaVersion": 1, "receiptId": receipt_id});
+        let original_store_path = {
+            let mut guard = store().lock().unwrap_or_else(|e| e.into_inner());
+            let original = guard.store_path.clone();
+            guard.store_path = tmp.join("receipts.json");
+            guard.receipts.insert(receipt_id.clone(), receipt);
+            original
+        };
+
+        let first = undo(&params);
+        let status_after_failure = store()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .receipts
+            .get(&receipt_id)
+            .map(|r| r.status.clone());
+
+        std::fs::remove_dir_all(&blocked).unwrap();
+        std::fs::write(&blocked, "imported").unwrap();
+        let retry = undo(&params);
+        let status_after_retry = store()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .receipts
+            .get(&receipt_id)
+            .map(|r| r.status.clone());
+        {
+            let mut guard = store().lock().unwrap_or_else(|e| e.into_inner());
+            guard.receipts.remove(&receipt_id);
+            guard.store_path = original_store_path;
+        }
+        std::fs::remove_dir_all(&tmp).unwrap();
+
+        let error = first.expect_err("恢复失败必须如实报错");
+        assert_eq!(error.0, "MEMORY_IMPORT_UNDO_FAILED");
+        assert_eq!(status_after_failure.as_deref(), Some("applied"));
+        assert!(retry.is_ok(), "排除故障后必须允许重试：{retry:?}");
+        assert_eq!(status_after_retry.as_deref(), Some("undone"));
+        assert!(!blocked.exists());
+    }
+
+    #[test]
+    fn test_undo_receipt_save_failure_does_not_mark_undone() {
+        let _serial = crate::tests::test_serialization::lock_blocking();
+        let tmp = crate::tests::test_serialization::unique_temp_path("memory-undo-receipt");
+        std::fs::create_dir_all(&tmp).unwrap();
+        let restored = tmp.join("existing.md");
+        std::fs::write(&restored, "imported").unwrap();
+        let receipt_id = format!("undo-receipt-failure-{}", uuid::Uuid::new_v4());
+        let receipt = RecentImport {
+            receipt_id: receipt_id.clone(),
+            batch_id: "batch".into(),
+            applied_at: now_rfc3339(),
+            summary: Vec::new(),
+            provider: PROVIDER.into(),
+            model: MODEL_LABEL.into(),
+            status: "applied".into(),
+            index_status: "ok".into(),
+            file_count: 1,
+            targets: vec!["IMPORT".into()],
+            undo_snapshots: vec![UndoSnapshot {
+                target: "IMPORT".into(),
+                absolute_path: restored.to_string_lossy().to_string(),
+                was_existing: true,
+                previous_content: "before".into(),
+            }],
+        };
+        let original_store_path = {
+            let mut guard = store().lock().unwrap_or_else(|e| e.into_inner());
+            let original = guard.store_path.clone();
+            guard.store_path = tmp.join("receipts.json");
+            std::fs::create_dir_all(&guard.store_path).unwrap();
+            guard.receipts.insert(receipt_id.clone(), receipt);
+            original
+        };
+        let result = undo(&json!({"schemaVersion": 1, "receiptId": receipt_id}));
+        let status = store()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .receipts
+            .get(&receipt_id)
+            .map(|r| r.status.clone());
+        {
+            let mut guard = store().lock().unwrap_or_else(|e| e.into_inner());
+            guard.receipts.remove(&receipt_id);
+            guard.store_path = original_store_path;
+        }
+        std::fs::remove_dir_all(&tmp).unwrap();
+
+        let error = result.expect_err("回执保存失败必须如实报错");
+        assert_eq!(error.0, "MEMORY_IMPORT_UNDO_FAILED");
+        assert_eq!(status.as_deref(), Some("applied"));
     }
 }

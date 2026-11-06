@@ -308,13 +308,16 @@ impl LocalModelStore {
         }
     }
 
-    fn save(&self) {
-        if let Some(dir) = store_path().parent() {
-            let _ = std::fs::create_dir_all(dir);
+    fn save(&self) -> Result<(), String> {
+        let path = store_path();
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)
+                .map_err(|e| format!("创建本地模型台账目录失败 {}：{}", dir.display(), e))?;
         }
-        if let Ok(s) = serde_json::to_string_pretty(self) {
-            let _ = std::fs::write(store_path(), s);
-        }
+        let raw = serde_json::to_string_pretty(self)
+            .map_err(|e| format!("序列化本地模型台账失败：{e}"))?;
+        std::fs::write(&path, raw)
+            .map_err(|e| format!("保存本地模型台账失败 {}：{}", path.display(), e))
     }
 
     fn managed_json(&self) -> Vec<Value> {
@@ -329,6 +332,8 @@ impl LocalModelStore {
                     "deployed": m.deployed,
                     "profile_id": m.profile_id,
                     "started": m.started,
+                    "running_marked": m.started,
+                    "managed": false,
                     "added_ms": m.added_ms,
                 })
             })
@@ -858,13 +863,16 @@ impl LocalFinetuneStore {
             Err(_) => Self::default(),
         }
     }
-    fn save(&self) {
-        if let Some(dir) = finetune_store_path().parent() {
-            let _ = std::fs::create_dir_all(dir);
+    fn save(&self) -> Result<(), String> {
+        let path = finetune_store_path();
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)
+                .map_err(|e| format!("创建微调台账目录失败 {}：{}", dir.display(), e))?;
         }
-        if let Ok(s) = serde_json::to_string_pretty(self) {
-            let _ = std::fs::write(finetune_store_path(), s);
-        }
+        let raw = serde_json::to_string_pretty(self)
+            .map_err(|e| format!("序列化微调台账失败：{e}"))?;
+        std::fs::write(&path, raw)
+            .map_err(|e| format!("保存微调台账失败 {}：{}", path.display(), e))
     }
 }
 
@@ -936,16 +944,78 @@ fn spawn_finetune(
     ))
 }
 
-#[cfg(not(test))]
-fn kill_pid(pid: i64) {
-    let _ = std::process::Command::new(if cfg!(windows) { "taskkill" } else { "kill" })
+#[cfg(all(not(test), windows))]
+fn kill_pid(pid: i64) -> std::io::Result<()> {
+    let pid_text = pid.to_string();
+    let status = std::process::Command::new("taskkill")
         .silent()
-        .args(if cfg!(windows) {
-            vec!["/PID".to_string(), pid.to_string(), "/F".to_string()]
-        } else {
-            vec!["-TERM".to_string(), pid.to_string()]
-        })
-        .spawn();
+        .args(["/PID", &pid_text, "/F"])
+        .status()?;
+    if !status.success() {
+        return Err(std::io::Error::other(format!(
+            "taskkill 未能终止进程 {pid}：{status}"
+        )));
+    }
+    let filter = format!("PID eq {pid}");
+    let output = std::process::Command::new("tasklist")
+        .silent()
+        .args(["/FI", &filter, "/FO", "CSV", "/NH"])
+        .output()?;
+    if !output.status.success() {
+        return Err(std::io::Error::other(format!(
+            "无法核验进程 {pid} 是否退出：{}",
+            output.status
+        )));
+    }
+    let expected = format!("\"{pid}\"");
+    let still_running = String::from_utf8_lossy(&output.stdout).lines().any(|line| {
+        line.split(',').nth(1).map(str::trim) == Some(expected.as_str())
+    });
+    if still_running {
+        return Err(std::io::Error::other(format!("进程 {pid} 尚未退出")));
+    }
+    Ok(())
+}
+
+#[cfg(all(not(test), not(windows)))]
+fn kill_pid(pid: i64) -> std::io::Result<()> {
+    let pid_text = pid.to_string();
+    let status = std::process::Command::new("kill")
+        .silent()
+        .args(["-TERM", &pid_text])
+        .status()?;
+    if !status.success() {
+        return Err(std::io::Error::other(format!(
+            "无法向进程 {pid} 发送 TERM：{status}"
+        )));
+    }
+    // 轮询次数由总窗口除以间隔计算，保证实际等待与超时文案始终一致。
+    const POLL_INTERVAL: std::time::Duration = std::time::Duration::from_millis(100);
+    const POLL_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+    const POLL_ATTEMPTS: usize = (POLL_TIMEOUT.as_millis() / POLL_INTERVAL.as_millis()) as usize;
+
+    for _ in 0..POLL_ATTEMPTS {
+        let alive = std::process::Command::new("kill")
+            .silent()
+            .args(["-0", &pid_text])
+            .status()?;
+        if !alive.success() {
+            return Ok(());
+        }
+        std::thread::sleep(POLL_INTERVAL);
+    }
+    Err(std::io::Error::new(
+        std::io::ErrorKind::TimedOut,
+        format!("进程 {pid} 在 {} 秒内未退出", POLL_TIMEOUT.as_secs()),
+    ))
+}
+
+#[cfg(test)]
+fn kill_pid(_pid: i64) -> std::io::Result<()> {
+    Err(std::io::Error::new(
+        std::io::ErrorKind::Unsupported,
+        "测试态不发送真实终止信号",
+    ))
 }
 
 fn job_to_json(j: &FinetuneJob) -> Value {
@@ -1040,23 +1110,6 @@ pub fn local_download(params: &Value) -> Value {
     let mut store = LocalModelStore::load();
     let ollama = ollama_present();
 
-    let status = if ollama && !entry.ollama_tag.is_empty() {
-        // 后台拉取（不阻塞）：fire-and-forget 子进程。测试态绝不真实拉取（避免下载大模型副作用）。
-        #[cfg(not(test))]
-        {
-            let tag = entry.ollama_tag.clone();
-            std::thread::spawn(move || {
-                let _ = std::process::Command::new("ollama")
-                    .silent()
-                    .args(["pull", &tag])
-                    .spawn();
-            });
-        }
-        "downloading"
-    } else {
-        "not_installed"
-    };
-
     let m = store
         .managed
         .entry(entry.id.clone())
@@ -1070,20 +1123,30 @@ pub fn local_download(params: &Value) -> Value {
             started: false,
             added_ms: now_ms(),
         });
-    m.status = status.into();
+    // 当前实现不管理下载进程：清除旧版永远悬挂的 downloading，保留已确认 ready。
+    if m.status != "ready" {
+        m.status = "not_installed".into();
+    }
     m.label = entry.label.clone();
-    store.save();
+    let status = m.status.clone();
+    if let Err(error) = store.save() {
+        return json!({ "ok": false, "code": "local_model.save_failed", "error": error });
+    }
 
     json!({
         "ok": true,
         "status": status,
+        "managed": false,
         "ollama_present": ollama,
         "entry": entry.to_json(),
         "action": if ollama && !entry.ollama_tag.is_empty() {
-            format!("已发起 ollama pull {}（后台进行）", entry.ollama_tag)
+            format!(
+                "未启动下载；当前版本不管理 Ollama 下载进程。请手动执行 `ollama pull {}`，或从 {} 下载",
+                entry.ollama_tag, entry.hf_repo
+            )
         } else {
             format!(
-                "Ollama 不可用：请安装 Ollama 后 `ollama pull {}`，或从 {} 手动下载",
+                "未启动下载；Ollama 不可用。请安装 Ollama 后手动执行 `ollama pull {}`，或从 {} 下载",
                 entry.ollama_tag, entry.hf_repo
             )
         },
@@ -1142,7 +1205,9 @@ pub fn local_deploy(ctx: &crate::gateway::methods::GatewayContext, params: &Valu
     m.profile_id = profile_id.clone();
     m.status = "ready".into();
     m.label = entry.label.clone();
-    store.save();
+    if let Err(error) = store.save() {
+        return json!({ "ok": false, "code": "local_model.save_failed", "error": error });
+    }
 
     // 写入 ModelSelector（kind=Local → 路由中标记为本地模型）
     let deploy_res = crate::model::selector::ModelSelector::load().and_then(|mut sel| {
@@ -1237,7 +1302,7 @@ pub fn local_deploy(ctx: &crate::gateway::methods::GatewayContext, params: &Valu
     }
 }
 
-/// `models.local.start` / `models.local.stop`：启停开关。
+/// `models.local.start` / `models.local.stop`：记录运行标记，不管理真实进程。
 pub fn local_set_started(params: &Value, started: bool) -> Value {
     let id = params.get("id").and_then(Value::as_str).unwrap_or("");
     let mut store = LocalModelStore::load();
@@ -1248,16 +1313,16 @@ pub fn local_set_started(params: &Value, started: bool) -> Value {
         return json!({ "ok": false, "error": "请先部署该模型", "code": "local_model.not_deployed" });
     }
     m.started = started;
-    store.save();
+    if let Err(error) = store.save() {
+        return json!({ "ok": false, "code": "local_model.save_failed", "error": error });
+    }
     json!({
         "ok": true,
         "started": started,
+        "running_marked": started,
+        "managed": false,
         "ollama_present": ollama_present(),
-        "note": if started {
-            "已置为运行态；确保本地推理服务（如 Ollama）已启动。"
-        } else {
-            "已停止（本地推理进程由用户/服务管理）。"
-        },
+        "note": "仅记录运行标记；未执行进程启动、停止或健康检查，真实进程仍由用户/服务管理。",
     })
 }
 
@@ -1272,7 +1337,9 @@ pub fn local_remove(params: &Value) -> Value {
     let Some(m) = store.managed.remove(id) else {
         return json!({ "ok": false, "error": "未管理该模型", "code": "local_model.not_managed" });
     };
-    store.save();
+    if let Err(error) = store.save() {
+        return json!({ "ok": false, "code": "local_model.save_failed", "error": error });
+    }
 
     let mut profile_removed = false;
     if remove_profile && !m.profile_id.is_empty() {
@@ -1723,7 +1790,9 @@ pub fn local_finetune(params: &Value) -> Value {
     };
     let mut store = LocalFinetuneStore::load();
     store.jobs.insert(id.clone(), job);
-    store.save();
+    if let Err(error) = store.save() {
+        return json!({ "ok": false, "code": "finetune.save_failed", "error": error });
+    }
 
     json!({
         "ok": true,
@@ -1748,7 +1817,7 @@ pub fn local_finetune_list(_params: &Value) -> Value {
     json!({ "ok": true, "jobs": jobs })
 }
 
-/// `models.local.finetune.cancel`：取消微调任务（已派发的子进程尽力 kill）。
+/// `models.local.finetune.cancel`：确认进程退出后才把任务标为 cancelled。
 pub fn local_finetune_cancel(params: &Value) -> Value {
     let id = params
         .get("id")
@@ -1760,16 +1829,21 @@ pub fn local_finetune_cancel(params: &Value) -> Value {
         return json!({ "ok": false, "error": "无此微调任务", "code": "finetune.unknown" });
     };
     if j.pid != 0 {
-        #[cfg(not(test))]
-        {
-            kill_pid(j.pid);
+        if let Err(error) = kill_pid(j.pid) {
+            return json!({
+                "ok": false,
+                "code": "finetune.cancel_failed",
+                "error": format!("未能确认训练进程已退出，任务保持 running：{error}"),
+                "status": "running",
+            });
         }
-        let _ = j.pid; // 测试态不真实 kill
     }
     j.status = "cancelled".into();
     j.finished_ms = now_ms();
     store.jobs.insert(id.clone(), j);
-    store.save();
+    if let Err(error) = store.save() {
+        return json!({ "ok": false, "code": "finetune.save_failed", "error": error });
+    }
     json!({ "ok": true, "cancelled": id })
 }
 
@@ -1965,6 +2039,86 @@ mod tests {
         );
     }
 
+    #[test]
+    fn download_is_explicitly_unmanaged_instead_of_fake_downloading() {
+        let _g = lock_home();
+        let v = local_download(&json!({ "id": "qwen3-4b" }));
+        assert_eq!(v["ok"], true, "{v}");
+        assert_eq!(v["managed"], false);
+        assert_eq!(v["status"], "not_installed");
+        assert!(v["action"]
+            .as_str()
+            .unwrap_or("")
+            .contains("未启动下载"));
+    }
+
+    #[test]
+    fn start_stop_are_explicitly_unmanaged_markers() {
+        let _g = lock_home();
+        let mut store = LocalModelStore::default();
+        store.managed.insert(
+            "qwen3-4b".into(),
+            ManagedLocalModel {
+                id: "qwen3-4b".into(),
+                label: "Qwen".into(),
+                ollama_tag: "qwen3:4b".into(),
+                status: "ready".into(),
+                deployed: true,
+                profile_id: "local-qwen3-4b".into(),
+                started: false,
+                added_ms: now_ms(),
+            },
+        );
+        std::fs::write(
+            store_path(),
+            serde_json::to_string_pretty(&store).unwrap(),
+        )
+        .unwrap();
+        let started = local_set_started(&json!({ "id": "qwen3-4b" }), true);
+        let stopped = local_set_started(&json!({ "id": "qwen3-4b" }), false);
+        assert_eq!(started["ok"], true, "{started}");
+        assert_eq!(started["managed"], false);
+        assert_eq!(started["running_marked"], true);
+        assert!(started["note"].as_str().unwrap_or("").contains("仅记录"));
+        assert_eq!(stopped["managed"], false);
+        assert_eq!(stopped["running_marked"], false);
+        assert!(stopped["note"].as_str().unwrap_or("").contains("仅记录"));
+    }
+
+    #[test]
+    fn started_save_failure_is_reported() {
+        let _g = lock_home();
+        let mut store = LocalModelStore::default();
+        store.managed.insert(
+            "qwen3-4b".into(),
+            ManagedLocalModel {
+                id: "qwen3-4b".into(),
+                label: "Qwen".into(),
+                ollama_tag: "qwen3:4b".into(),
+                status: "ready".into(),
+                deployed: true,
+                profile_id: "local-qwen3-4b".into(),
+                started: false,
+                added_ms: now_ms(),
+            },
+        );
+        std::fs::write(
+            store_path(),
+            serde_json::to_string_pretty(&store).unwrap(),
+        )
+        .unwrap();
+        let original_permissions = std::fs::metadata(store_path()).unwrap().permissions();
+        let mut blocked_permissions = original_permissions.clone();
+        blocked_permissions.set_readonly(true);
+        std::fs::set_permissions(store_path(), blocked_permissions).unwrap();
+        let result = local_set_started(&json!({ "id": "qwen3-4b" }), true);
+        std::fs::set_permissions(store_path(), original_permissions).unwrap();
+        let persisted = LocalModelStore::load();
+        assert_eq!(result["ok"], false, "台账保存失败不得返回 ok:true：{result}");
+        assert_eq!(result["code"], "local_model.save_failed");
+        assert!(!persisted.managed["qwen3-4b"].started);
+    }
+
     // ── 真实宿主系统探测 ──
     #[test]
     fn host_system_spec_returns_real_values() {
@@ -2119,6 +2273,44 @@ mod tests {
         let store = LocalFinetuneStore::load();
         let job = store.jobs.get(&job_id).expect("微调任务应仍在台账中");
         assert_eq!(job.status, "cancelled");
+    }
+
+    #[test]
+    fn finetune_cancel_failure_keeps_job_running() {
+        let _g = lock_home();
+        let id = format!("ft-cancel-{}", uuid::Uuid::new_v4());
+        let mut store = LocalFinetuneStore::default();
+        store.jobs.insert(
+            id.clone(),
+            FinetuneJob {
+                id: id.clone(),
+                base_id: "qwen3-4b".into(),
+                base_label: "Qwen".into(),
+                method: "lora".into(),
+                dataset_path: "/tmp/ds.jsonl".into(),
+                output_dir: "/tmp/out".into(),
+                epochs: 1,
+                learning_rate: 0.0002,
+                status: "running".into(),
+                backend: "test".into(),
+                pid: 424_242,
+                needs_backend: false,
+                error: String::new(),
+                created_ms: now_ms(),
+                finished_ms: 0,
+            },
+        );
+        std::fs::write(
+            finetune_store_path(),
+            serde_json::to_string_pretty(&store).unwrap(),
+        )
+        .unwrap();
+        let result = local_finetune_cancel(&json!({ "id": id }));
+        let persisted = LocalFinetuneStore::load();
+        let status = persisted.jobs.get(&id).map(|job| job.status.clone());
+        assert_eq!(result["ok"], false, "未确认进程退出不得报告取消成功：{result}");
+        assert_eq!(result["code"], "finetune.cancel_failed");
+        assert_eq!(status.as_deref(), Some("running"));
     }
 
     #[test]

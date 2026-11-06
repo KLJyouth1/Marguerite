@@ -90,6 +90,10 @@ pub struct SandboxResult {
     pub duration_ms: u64,
     /// 输出是否被截断
     pub truncated: bool,
+    /// 本次执行对应的审计记录是否真实落盘。
+    pub audit_persisted: bool,
+    /// 审计落盘失败原因；成功时为 `None`。
+    pub audit_error: Option<String>,
 }
 
 impl SandboxResult {
@@ -101,7 +105,23 @@ impl SandboxResult {
             exit_code: -1,
             duration_ms: 0,
             truncated: false,
+            audit_persisted: false,
+            audit_error: None,
         }
+    }
+
+    fn with_audit_result(mut self, result: std::io::Result<()>) -> Self {
+        match result {
+            Ok(()) => {
+                self.audit_persisted = true;
+                self.audit_error = None;
+            }
+            Err(error) => {
+                self.audit_persisted = false;
+                self.audit_error = Some(error.to_string());
+            }
+        }
+        self
     }
 }
 
@@ -222,8 +242,8 @@ impl Sandbox {
         // 判定层（同步）
         let check = self.check(argv, cwd, mode);
         if let Some(denied) = check {
-            self.audit.record(&self.to_record(&denied, argv, cwd));
-            return Ok(denied);
+            let audit_result = self.audit.record(&self.to_record(&denied, argv, cwd));
+            return Ok(denied.with_audit_result(audit_result));
         }
 
         // 资源限制执行（超时统一在沙箱层包裹，超时随 future drop 由执行器 kill）
@@ -254,9 +274,11 @@ impl Sandbox {
             exit_code: runner_out.exit_code,
             duration_ms,
             truncated,
+            audit_persisted: false,
+            audit_error: None,
         };
-        self.audit.record(&self.to_record(&result, argv, cwd));
-        Ok(result)
+        let audit_result = self.audit.record(&self.to_record(&result, argv, cwd));
+        Ok(result.with_audit_result(audit_result))
     }
 
     /// 判定层：白名单 → 逃逸拦截 → 路径守卫 → 模式门控

@@ -1,0 +1,61 @@
+sequenceDiagram
+  autonumber
+  actor U as 用户
+  participant W as ReviewReportView.vue<br/>(webui/dist)
+  participant RPC as rpc store<br/>(WS JSON-RPC)
+  participant M as gateway/methods.rs<br/>dispatch
+  participant RV as review::diff
+  participant SC as session_changes::file_changes
+  participant RU as review::rules (R001-R008)
+  participant PG as review::patchgen
+  participant B as EventBus
+  participant AP as review::apply_fix
+  participant PA as PatchApplier (git)
+  participant FS as 工作区
+
+  Note over U,FS: A1 · review.diff（同步，确定性，无 LLM/网络/子进程）
+  U->>W: 点「生成审查报告」
+  W->>RPC: call('review.diff', {session})
+  RPC->>M: dispatch_sync / dispatch
+  M->>RV: review.diff(params)
+  RV->>RV: 解析 root（会话 project_paths[0] 或 params.root，canonicalize 前缀校验）
+  RV->>SC: file_changes({session})
+  SC-->>RV: {ok, changes[], total, dropped?}
+  RV->>RV: stats.files_changed = changes.len()  ← 与 sessions.fileChanges 同源
+  loop 每条 FileChange{before, after}
+    RV->>RU: run_rules(&FileChange)
+    RU-->>RV: Vec<Issue>（含 severity/rule/line）
+    opt 规则可自动修（R004/R006）
+      RV->>PG: build_patch(path, before, after, issue)
+      PG->>PG: 生成 @@ hunk + 结构自校验（行数/路径）
+      PG-->>RV: fix_patch 或 null（自校验失败即降级）
+    end
+  end
+  RV->>RV: 排序（error>warn>info，再 file/line）+ maxIssues 截断
+  RV->>B: publish(Envelope::ReviewDone{session, issues_total, by_severity})
+  RV-->>M: {ok, session, root, issues[], stats{}}
+  M-->>RPC: res(result)
+  RPC-->>W: ReviewReport
+  W-->>U: 按 severity 分组渲染，error 置顶，可勾选
+
+  Note over U,FS: A2 · review.applyFix（async-only，git apply --check 先验）
+  U->>W: 全选 → 「一键修复」
+  W->>RPC: call('review.applyFix', {session, issue_ids})
+  RPC->>M: dispatch (async)
+  M->>AP: apply_fix(params).await
+  AP->>AP: 先全量解析 ids：任一未知 → Err(NOT_FOUND)，一条都不动
+  loop 每个 issue_id
+    AP->>PA: git apply --check --stdin (patch)
+    alt 退出码 0
+      AP->>PA: git apply --stdin (patch)
+      PA->>FS: 写盘
+      AP->>AP: applied.push(id)
+    else 退出码非 0
+      AP->>AP: skipped.push(id, PATCH_CHECK_FAILED)  ← 工作区零副作用
+    end
+  end
+  AP->>AP: 断言 applied+skipped+failed == ids.len()
+  AP-->>M: {ok, applied[], skipped[], failed[], checked}
+  M-->>RPC: res(result)
+  RPC-->>W: ApplyFixResult
+  W-->>U: 逐条结果（applied 绿 / skipped 灰带原因 / failed 红带 stderr 尾）

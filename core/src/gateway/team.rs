@@ -47,9 +47,14 @@ fn team_compositions_load() -> Vec<TeamComposition> {
     }
 }
 
-fn team_compositions_save_all(items: &[TeamComposition]) {
-    let p = team_compositions_path();
-    let _ = std::fs::write(&p, serde_json::to_string_pretty(items).unwrap_or_default());
+fn team_compositions_save_all(items: &[TeamComposition]) -> Result<(), String> {
+    let path = team_compositions_path();
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|e| format!("创建团队组合目录失败 {}：{}", parent.display(), e))?;
+    }
+    let raw = serde_json::to_string_pretty(items).map_err(|e| format!("序列化团队组合失败：{e}"))?;
+    std::fs::write(&path, raw).map_err(|e| format!("保存团队组合失败 {}：{}", path.display(), e))
 }
 
 /// 专家团名册：id 与 `workbench/backend/marguerite_workbench/expert_teams.py` 的
@@ -537,7 +542,13 @@ pub fn team_compositions_save(params: &Value) -> Value {
         goal,
         members,
     });
-    team_compositions_save_all(&items);
+    if let Err(error) = team_compositions_save_all(&items) {
+        return json!({
+            "ok": false,
+            "code": "TEAM_COMPOSITIONS_SAVE_FAILED",
+            "error": error,
+        });
+    }
     team_compositions_list()
 }
 
@@ -549,7 +560,13 @@ pub fn team_compositions_remove(params: &Value) -> Value {
     }
     let mut items = team_compositions_load();
     items.retain(|c| c.name != name);
-    team_compositions_save_all(&items);
+    if let Err(error) = team_compositions_save_all(&items) {
+        return json!({
+            "ok": false,
+            "code": "TEAM_COMPOSITIONS_SAVE_FAILED",
+            "error": error,
+        });
+    }
     team_compositions_list()
 }
 
@@ -1047,6 +1064,26 @@ mod roster_tests {
 
         let empty = selected_rosters(&json!({ "teams": ["no-such-team"] }));
         assert!(empty.is_empty());
+    }
+
+    #[test]
+    fn composition_save_failure_is_not_returned_as_a_saved_list() {
+        let _serial = crate::tests::test_serialization::lock_blocking();
+        let dir = crate::tests::test_serialization::unique_temp_path("team-composition-save");
+        std::fs::create_dir_all(&dir).unwrap();
+        let data_dir = crate::tests::test_serialization::EnvVarGuard::set("MARGUERITE_DATA_DIR", &dir);
+        std::fs::create_dir_all(dir.join("team_compositions.json")).unwrap();
+        let result = team_compositions_save(&json!({
+            "name": "honest-team",
+            "goal": "verify persistence",
+            "members": [{"role": "架构设计", "brief": "test"}]
+        }));
+        drop(data_dir);
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        assert_eq!(result["ok"], false, "保存失败不得返回正常列表：{result}");
+        assert_eq!(result["code"], "TEAM_COMPOSITIONS_SAVE_FAILED");
+        assert!(result.get("items").is_none());
     }
 }
 

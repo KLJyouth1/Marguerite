@@ -429,12 +429,6 @@ impl SessionBudget {
         }
     }
 
-    /// 记录一次真实用量（结算，差额滚动）。饱和累加，不允许负用量。
-    pub fn record_usage(&mut self, tokens: u64, usd: f64) {
-        self.tokens_used = self.tokens_used.saturating_add(tokens);
-        self.usd_used = (self.usd_used + usd).max(0.0);
-    }
-
     /// 由「剩余比例」给出降档建议（供只有比例、拿不到预算对象的场景复用同一套阈值）。
     ///
     /// 为什么抽出来：档位判定（[`resolve_tier`]）只拿到一个比例，若在那里另抄一份
@@ -462,7 +456,7 @@ impl SessionBudget {
 
     /// 用**台账实测快照**覆盖上限与已用（返回新值，不写盘）。
     ///
-    /// 为什么需要：`tokens_used/usd_used` 在本仓没有任何写入点（`record_usage()` 零调用者），
+    /// 为什么需要：`tokens_used/usd_used` 不由第二份内存统计维护，
     /// 真实用量只存在于 `usage` 台账；而用户显式设的预算阈值也在台账（`budget_meta`）。
     /// 于是「生效预算」的四个数（上限/已用/剩余/状态）必须以台账为准，
     /// 否则 `remaining_ratio()` 恒为 1.0 —— 预算降档永不触发，控制台还会展示「剩余 100%」假读数。
@@ -837,7 +831,7 @@ mod tests {
             thinking_effort: ThinkingEffort::Max,
             ..SessionState::default()
         };
-        s.budget.record_usage(50_000, 0.5);
+        s.budget = s.budget.with_measured_snapshot(200_000, 10.0, 50_000, 0.5);
         s.save_to(&path).unwrap();
 
         let loaded = SessionState::load_from(&path);

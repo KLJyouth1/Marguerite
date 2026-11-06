@@ -39,8 +39,10 @@ use crate::memory::tiered::MemoryTierVariant;
 pub const PROMOTE_THRESHOLD: f64 = 0.70;
 /// 准入阈值：分数到此**才**写（[`Verdict::Keep`]），低于它就是 [`Verdict::Drop`]。
 pub const KEEP_THRESHOLD: f64 = 0.25;
+#[cfg(test)]
 /// 退场阈值：保留度低于它时降一层（不删除）。
 pub const FORGET_THRESHOLD: f64 = 0.15;
+#[cfg(test)]
 /// 衰减半衰期：7 天。保留度每过 7 天减半。
 pub const DECAY_HALF_LIFE_SECS: i64 = 7 * 24 * 3600;
 /// 用户显式要求记住（「记住这个」）的加分。
@@ -106,11 +108,13 @@ pub fn decide(entry: &Entry) -> Verdict {
 ///
 /// 时间是**距最后命中**的秒数，不是创建时间：一条老记忆只要还在被命中，
 /// 就不该退场 —— 这是「最后命中时间 × 重要度」的本意。
+#[cfg(test)]
 pub fn retention(importance: f64, last_hit: i64, at: i64) -> f64 {
     let age = at.saturating_sub(last_hit).max(0) as f64;
     importance.clamp(0.0, 1.0) * 0.5f64.powf(age / DECAY_HALF_LIFE_SECS as f64)
 }
 
+#[cfg(test)]
 /// 退场结论。**没有「删除」分支**：过期只降级。
 #[derive(Debug, Clone, PartialEq)]
 pub enum ForgetOutcome {
@@ -130,6 +134,7 @@ pub enum ForgetOutcome {
 }
 
 /// 遗忘决策：低于 [`FORGET_THRESHOLD`] 只降一层，返回原因；地板层返回 `Keep`。
+#[cfg(test)]
 pub fn forget(tier: MemoryTierVariant, importance: f64, last_hit: i64, at: i64) -> ForgetOutcome {
     let kept = retention(importance, last_hit, at);
     if kept >= FORGET_THRESHOLD {
@@ -154,6 +159,7 @@ pub fn forget(tier: MemoryTierVariant, importance: f64, last_hit: i64, at: i64) 
     }
 }
 
+#[cfg(test)]
 /// 库里的一条记录（与 [`Entry`] 的差别：它已有 id、层级可能被降过、可能被取代）。
 #[derive(Debug, Clone)]
 pub struct Record {
@@ -179,6 +185,7 @@ pub struct Record {
     pub demote_reason: Option<String>,
 }
 
+#[cfg(test)]
 /// 写入结果。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WriteOutcome {
@@ -188,6 +195,7 @@ pub enum WriteOutcome {
     Written { id: u64, verdict: Verdict },
 }
 
+#[cfg(test)]
 /// 写入闸门：内存态的策略台账，调用方据此决定真正往哪层落库。
 #[derive(Debug)]
 pub struct WriteGate {
@@ -199,12 +207,14 @@ pub struct WriteGate {
     superseded: u64,
 }
 
+#[cfg(test)]
 impl Default for WriteGate {
     fn default() -> Self {
         Self::new()
     }
 }
 
+#[cfg(test)]
 impl WriteGate {
     pub fn new() -> Self {
         Self {

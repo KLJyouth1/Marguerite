@@ -91,6 +91,36 @@ struct MemoryHooksInner {
     observations: Vec<String>,
 }
 
+/// 递归脱敏事件里的全部字符串；返回是否有字段发生变化。
+fn scrub_json_strings(value: &mut serde_json::Value) -> bool {
+    match value {
+        serde_json::Value::String(text) => {
+            let scrubbed = crate::observability::redact::scrub_text(text);
+            if scrubbed == *text {
+                false
+            } else {
+                *text = scrubbed;
+                true
+            }
+        }
+        serde_json::Value::Array(items) => {
+            let mut changed = false;
+            for item in items {
+                changed |= scrub_json_strings(item);
+            }
+            changed
+        }
+        serde_json::Value::Object(map) => {
+            let mut changed = false;
+            for item in map.values_mut() {
+                changed |= scrub_json_strings(item);
+            }
+            changed
+        }
+        _ => false,
+    }
+}
+
 impl MemoryHooks {
     /// 创建记忆钩子实例
     pub fn new(
@@ -145,7 +175,7 @@ impl MemoryHooks {
             timestamp: chrono::Utc::now().to_rfc3339(),
         };
         drop(inner);
-        debug!(?event, "memory hook: session_start");
+        debug!("memory hook: session_start");
         self.append_event(&event).await;
     }
 
@@ -162,7 +192,7 @@ impl MemoryHooks {
             timestamp: chrono::Utc::now().to_rfc3339(),
         };
         drop(inner);
-        debug!(?event, "memory hook: user_prompt_submit");
+        debug!("memory hook: user_prompt_submit");
         self.append_event(&event).await;
     }
 
@@ -177,7 +207,9 @@ impl MemoryHooks {
         if !self.enabled {
             return;
         }
-        let preview: String = output.chars().take(200).collect();
+        let preview = crate::observability::redact::scrub_text(
+            &output.chars().take(200).collect::<String>(),
+        );
         let mut inner = self.inner.lock().await;
         inner.tool_calls.push(ToolCallRecord {
             name: tool.to_string(),
@@ -200,7 +232,7 @@ impl MemoryHooks {
             timestamp: chrono::Utc::now().to_rfc3339(),
         };
         drop(inner);
-        debug!(?event, "memory hook: post_tool_use");
+        debug!("memory hook: post_tool_use");
         self.append_event(&event).await;
     }
 
@@ -214,7 +246,9 @@ impl MemoryHooks {
         // 从工具调用和助手段落生成简要摘要
         let mut summary_parts: Vec<String> = Vec::new();
         if !assistant_text.is_empty() {
-            let preview: String = assistant_text.chars().take(300).collect();
+            let preview = crate::observability::redact::scrub_text(
+                &assistant_text.chars().take(300).collect::<String>(),
+            );
             summary_parts.push(preview);
         }
         if !inner.observations.is_empty() {
@@ -231,7 +265,7 @@ impl MemoryHooks {
         inner.tool_calls.clear();
         inner.observations.clear();
         drop(inner);
-        debug!(?event, "memory hook: summary");
+        debug!("memory hook: summary");
         self.append_event(&event).await;
     }
 
@@ -251,7 +285,7 @@ impl MemoryHooks {
             timestamp: chrono::Utc::now().to_rfc3339(),
         };
         drop(inner);
-        debug!(?event, elapsed_secs = elapsed, "memory hook: session_end");
+        debug!(elapsed_secs = elapsed, "memory hook: session_end");
         self.append_event(&event).await;
     }
 
@@ -277,7 +311,19 @@ impl MemoryHooks {
         }
         let date = chrono::Utc::now().format("%Y-%m-%d").to_string();
         let path = dir.join(format!("hooks-{date}.jsonl"));
-        let line = match serde_json::to_string(event) {
+        let mut value = match serde_json::to_value(event) {
+            Ok(value) => value,
+            Err(e) => {
+                warn!("memory hooks: 序列化事件失败: {e}");
+                return;
+            }
+        };
+        if scrub_json_strings(&mut value) {
+            if let Some(object) = value.as_object_mut() {
+                object.insert("redacted".to_string(), serde_json::Value::Bool(true));
+            }
+        }
+        let line = match serde_json::to_string(&value) {
             Ok(s) => s,
             Err(e) => {
                 warn!("memory hooks: 序列化事件失败: {e}");
@@ -305,7 +351,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_hooks_lifecycle() {
-        let dir = std::env::temp_dir().join("marguerite_test_hooks");
+        let dir = crate::tests::test_serialization::unique_temp_path("memory_hooks_lifecycle");
         let hooks = MemoryHooks::new("test-session", "test-project", dir.clone());
         hooks.on_session_start().await;
         hooks.on_user_prompt("hello").await;

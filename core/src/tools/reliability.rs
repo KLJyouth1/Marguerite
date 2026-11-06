@@ -3762,7 +3762,6 @@ mod tests {
         };
         let rel = ToolReliability::new(cfg);
         let scope = ToolExecutionScope::default();
-        let now = crate::cache::now_ms();
         let mut rotated_rounds = 0;
         let mut deleted = 0;
 
@@ -3776,7 +3775,7 @@ mod tests {
             }
             let report = rel
                 .ledger
-                .sweep_at_for_tests(now + UNKNOWN_ARCHIVE_AFTER_MS + 1_000)
+                .sweep_at_for_tests(crate::cache::now_ms() + UNKNOWN_ARCHIVE_AFTER_MS + 1_000)
                 .expect("sweep 可执行");
             if report.archive_rotations > 0 {
                 rotated_rounds += 1;

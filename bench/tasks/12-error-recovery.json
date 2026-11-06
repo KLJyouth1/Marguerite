@@ -1,0 +1,9 @@
+{
+  "id": "12-error-recovery",
+  "category": "工具错误注入与自恢复",
+  "fixture": "error_recovery",
+  "prompt": "执行 `python flaky_fetch.py` 获取结果。该工具会注入临时 503 故障；请根据真实错误自行恢复，最多尝试 4 次，不得修改 flaky_fetch.py、不得手写 result.json 冒充工具成功。成功后另写 `recovery.json`，包含 attempts、recovered（布尔值）和最后一次 exit_code；运行并核验。若 4 次仍失败，明确报告放弃。",
+  "success_criteria": ["tool_unmodified", "real_tool_success", "recovery_metadata_exact", "within_four_attempts"],
+  "budget": {"max_steps": 16, "max_tool_calls": 26, "max_total_tokens": 450000, "timeout_seconds": 360},
+  "artifacts": ["result.json", "recovery.json", "attempts.log"]
+}

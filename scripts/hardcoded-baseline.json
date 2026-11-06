@@ -1,6 +1,6 @@
 {
   "_policy": "只允许减少，不允许新增；条目数不得超过 baseline_cap。扩容须手改 CAP 并填写 raised_by/raised_reason；到期未处理或 renew_count>1 判红。",
-  "baseline_cap": 968,
+  "baseline_cap": 966,
   "entries": [
     {
       "file": "core/src/agent/bloom_cache.rs",
@@ -3138,24 +3138,6 @@
       "file": "core/src/pyengine/sidecar.rs",
       "line_pattern": "http://127.0.0.1:{}{}",
       "reason": "现存 url 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "core",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "core/src/research/pipeline.rs",
-      "line_pattern": "0",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "core",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "core/src/research/pipeline.rs",
-      "line_pattern": "10.0",
-      "reason": "现存 port 字面量；初始全量基线，后续迁移到常量或配置。",
       "owner": "core",
       "since": "2026-11-04",
       "expires": "2026-12-04",

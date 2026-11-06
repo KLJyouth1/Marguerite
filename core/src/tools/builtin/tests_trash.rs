@@ -3,7 +3,7 @@
 
 use super::*;
 
-use super::tests::{setup, put};
+use super::tests::{put, setup};
 
 /// 从成功消息 `moved to recycle bin: x (trash id 1, restorable ...)` 里抠出纯数字 id。
 /// 消息里 id 后紧跟逗号（`trash id 1, restorable`），直接 split(' ') 会得到 `"1,"`。
@@ -29,13 +29,23 @@ async fn delete_file_default_moves_to_trash_and_is_restorable() {
     let id = trash_id(&data);
     assert!(!id.is_empty(), "结果应带 trash id: {data}");
     let payload = dir.join(".marguerite/trash").join(&id).join("payload");
-    assert!(payload.exists(), "回收站 payload 应存在: {}", payload.display());
-    assert_eq!(std::fs::read_to_string(&payload).unwrap(), "line1\nline2\nline3\n");
+    assert!(
+        payload.exists(),
+        "回收站 payload 应存在: {}",
+        payload.display()
+    );
+    assert_eq!(
+        std::fs::read_to_string(&payload).unwrap(),
+        "line1\nline2\nline3\n"
+    );
 
     // 按 id 恢复
     let mut r2 = HashMap::new();
     put(&mut r2, "id", &id);
-    let out = reg.execute_local_tool("restore_from_trash", &r2).await.unwrap();
+    let out = reg
+        .execute_local_tool("restore_from_trash", &r2)
+        .await
+        .unwrap();
     match out {
         ToolResult::Success { data, .. } => assert!(data.contains("restored")),
         other => panic!("restore_from_trash 应成功: {other:?}"),
@@ -54,17 +64,21 @@ async fn permanent_delete_leaves_no_trash_entry() {
     let (reg, dir) = setup();
     let mut a = HashMap::new();
     put(&mut a, "path", "hello.txt");
-    let r = reg.execute_local_tool("delete_file_permanent", &a).await.unwrap();
+    let r = reg
+        .execute_local_tool("delete_file_permanent", &a)
+        .await
+        .unwrap();
     match r {
         ToolResult::Success { data, .. } => assert!(data.contains("permanently deleted")),
         other => panic!("permanent delete 应成功: {other:?}"),
     }
     assert!(!dir.join("hello.txt").exists());
     assert!(
-        !dir.join(".marguerite/trash").exists() || std::fs::read_dir(dir.join(".marguerite/trash"))
-            .map(|d| d.count())
-            .unwrap_or(0)
-            == 0,
+        !dir.join(".marguerite/trash").exists()
+            || std::fs::read_dir(dir.join(".marguerite/trash"))
+                .map(|d| d.count())
+                .unwrap_or(0)
+                == 0,
         "永久删除不得在回收站留下条目"
     );
     let _ = std::fs::remove_dir_all(&dir);
@@ -85,9 +99,19 @@ async fn restore_by_original_path_takes_latest_entry() {
         reg.execute_local_tool("delete_file", &a).await.unwrap();
     }
     let mut r = HashMap::new();
-    put(&mut r, "id", &canon_dir.join("hello.txt").display().to_string());
-    let out = reg.execute_local_tool("restore_from_trash", &r).await.unwrap();
-    assert!(!matches!(out, ToolResult::Error { .. }), "按原路径恢复应成功");
+    put(
+        &mut r,
+        "id",
+        &canon_dir.join("hello.txt").display().to_string(),
+    );
+    let out = reg
+        .execute_local_tool("restore_from_trash", &r)
+        .await
+        .unwrap();
+    assert!(
+        !matches!(out, ToolResult::Error { .. }),
+        "按原路径恢复应成功"
+    );
     assert_eq!(
         std::fs::read_to_string(dir.join("hello.txt")).unwrap(),
         "v3",
@@ -113,7 +137,10 @@ async fn restore_conflict_never_overwrites_in_place_file() {
 
     let mut r = HashMap::new();
     put(&mut r, "id", &id);
-    let out = reg.execute_local_tool("restore_from_trash", &r).await.unwrap();
+    let out = reg
+        .execute_local_tool("restore_from_trash", &r)
+        .await
+        .unwrap();
     let data = match out {
         ToolResult::Success { data, .. } => data,
         ref other => panic!("冲突恢复应成功（安全命名）: {other:?}"),
@@ -148,11 +175,17 @@ async fn empty_trash_requires_explicit_confirm() {
         ref other => panic!("缺 confirm 必须拒绝: {other:?}"),
     }
     let mut missing = HashMap::new();
-    let r2 = reg.execute_local_tool("empty_trash", &missing).await.unwrap();
+    let r2 = reg
+        .execute_local_tool("empty_trash", &missing)
+        .await
+        .unwrap();
     assert!(r2.is_error(), "完全缺失 confirm 也必须拒绝");
 
     put(&mut missing, "confirm", "true");
-    let r3 = reg.execute_local_tool("empty_trash", &missing).await.unwrap();
+    let r3 = reg
+        .execute_local_tool("empty_trash", &missing)
+        .await
+        .unwrap();
     match r3 {
         ToolResult::Success { data, .. } => assert!(data.contains("1 entries")),
         ref other => panic!("confirm=true 应成功清空: {other:?}"),
@@ -204,7 +237,10 @@ async fn delete_directory_roundtrip_via_tools() {
         .await
         .unwrap()
         .is_error());
-    assert_eq!(std::fs::read_to_string(dir.join("d/sub/two.txt")).unwrap(), "22");
+    assert_eq!(
+        std::fs::read_to_string(dir.join("d/sub/two.txt")).unwrap(),
+        "22"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -214,11 +250,17 @@ async fn restore_unknown_entry_errors() {
     let (reg, dir) = setup();
     let mut r = HashMap::new();
     put(&mut r, "id", "9999");
-    let out = reg.execute_local_tool("restore_from_trash", &r).await.unwrap();
+    let out = reg
+        .execute_local_tool("restore_from_trash", &r)
+        .await
+        .unwrap();
     match out {
         ToolResult::Error { code, message } => {
             assert_eq!(code, "RESTORE_FAILED");
-            assert!(message.contains("找不到条目"), "错误应说明条目不存在: {message}");
+            assert!(
+                message.contains("找不到条目"),
+                "错误应说明条目不存在: {message}"
+            );
         }
         ref other => panic!("未知 id 必须拒绝: {other:?}"),
     }
@@ -234,17 +276,14 @@ async fn restore_unknown_entry_errors() {
 async fn delete_file_refuses_path_escape_and_touches_nothing_outside() {
     let (reg, dir) = setup();
     // 在工作区隔壁造一个「工作区外」文件
-    let sibling = dir
-        .parent()
-        .unwrap()
-        .join(format!(
-            "mgt_escape_out_{}_{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
+    let sibling = dir.parent().unwrap().join(format!(
+        "mgt_escape_out_{}_{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
     std::fs::create_dir_all(&sibling).unwrap();
     std::fs::write(sibling.join("secret.txt"), "keep me outside").unwrap();
     let rel_path = format!(
@@ -259,10 +298,7 @@ async fn delete_file_refuses_path_escape_and_touches_nothing_outside() {
         Ok(other) => panic!("逃逸删除必须失败，却返回了结果: {other:?}"),
         Err(e) => {
             let msg = format!("{e}");
-            assert!(
-                msg.contains("escapes"),
-                "错误必须点明路径逃逸被拒: {msg}"
-            );
+            assert!(msg.contains("escapes"), "错误必须点明路径逃逸被拒: {msg}");
         }
     }
     assert!(

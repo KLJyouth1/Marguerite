@@ -26,9 +26,11 @@ pub(crate) fn copy_file_tool(
                 }
                 // 目标路径过 L3；源文件内容过 L2（复制是"内容落到新位置"，
                 // 等价于一次写入，不能因为内容不是本次生成就免检）。
-                if let Some(denied) =
-                    gate(&PREFLIGHT.check_path_multi(OpKind::WriteFile, &abs_dst, &guard_roots(&ws)))
-                {
+                if let Some(denied) = gate(&PREFLIGHT.check_path_multi(
+                    OpKind::WriteFile,
+                    &abs_dst,
+                    &guard_roots(&ws),
+                )) {
                     return denied;
                 }
                 if let Ok(src_text) = std::fs::read_to_string(&abs_src) {
@@ -74,9 +76,11 @@ pub(crate) fn move_file_tool(workspace: impl Into<RootSet>) -> Box<dyn ToolExecu
                 {
                     return denied;
                 }
-                if let Some(denied) =
-                    gate(&PREFLIGHT.check_path_multi(OpKind::WriteFile, &abs_dst, &guard_roots(&ws)))
-                {
+                if let Some(denied) = gate(&PREFLIGHT.check_path_multi(
+                    OpKind::WriteFile,
+                    &abs_dst,
+                    &guard_roots(&ws),
+                )) {
                     return denied;
                 }
                 if let Some(parent) = abs_dst.parent() {

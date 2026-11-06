@@ -1,0 +1,290 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://marguerite.local/schemas/remote-control-protocol-v1.schema.json",
+  "title": "Marguerite 远程控制协议 v1 请求（设计定稿）",
+  "description": "五条远程业务请求的设计契约；D1–D9 已由主控确认，但不声明任何运行时实现或支持。",
+  "x-security-boundary": {
+    "已定结论": "设计只能限损与追责，不能抵御已控制宿主 OS 的攻击者",
+    "明确挡不住": [
+      "被盗已解锁设备",
+      "用户被社工后亲自确认恶意任务",
+      "同用户恶意进程",
+      "流量元数据与 DoS"
+    ]
+  },
+  "x-design-decisions": [
+    {
+      "已定结论": "D1：一期仅 LAN，中继另立阶段",
+      "理由": "远控是唯一能把外部指令送进本机的通道，先用物理可达范围作为第一道栅栏",
+      "代价": "不支持跨网"
+    },
+    {
+      "已定结论": "D2：默认只读，写任务逐次本地确认",
+      "理由": "配对不等于本机 owner，限制被盗合法设备可造成的副作用",
+      "代价": "写任务不能无人值守"
+    },
+    {
+      "已定结论": "D3：QR 为主 + 26 字符手工码 + 双端 SAS 回退",
+      "理由": "QR 的目的是让密钥不可猜，SAS 的目的是让本人用眼睛确认一次",
+      "代价": "配对比单一短码多一步，双端确认不可跳过"
+    },
+    {
+      "已定结论": "D4：会话 8h / 空闲 30min / 宿主重启重认证；配对记录长期有效直到吊销",
+      "理由": "把设备信任与会话授权分成两个生命周期",
+      "代价": "重启或长时间空闲后需用设备密钥重新建立会话"
+    },
+    {
+      "已定结论": "D5：macOS 锁屏后暂停新会话，不因此降级密钥保护强度",
+      "理由": "保持 WhenUnlockedThisDeviceOnly，不用可用性换更低密钥保护",
+      "代价": "锁屏后不能新建远程会话"
+    },
+    {
+      "已定结论": "D6：离线队列不自动补执行",
+      "理由": "晚到指令等同来历不明指令",
+      "代价": "离线意图必须重连对账并由用户重新确认"
+    },
+    {
+      "已定结论": "D7：吊销同时取消该设备在跑任务，但只承诺 best-effort",
+      "理由": "尽快缩小吊销后的副作用窗口，并如实暴露取消进度",
+      "代价": "不可中断的工具可能晚停，吊销不等于瞬间止血"
+    },
+    {
+      "已定结论": "D8：审计本地保留 180 天或 256 MiB，远程永无权清理",
+      "理由": "兼顾追责与磁盘，保留策略只属于本地控制面",
+      "代价": "达到任一上限后会在本地轮换旧记录"
+    },
+    {
+      "已定结论": "D9：通知只推状态与 cursor，结果显式拉取；锁屏弹窗不得出现任务内容",
+      "理由": "避免通知中转和锁屏界面泄漏任务内容",
+      "代价": "查看结果需要多一次显式请求"
+    }
+  ],
+  "x-user-facing-copy": {
+    "吊销": "吊销同时取消该设备在跑任务，但只承诺 best-effort——吊销不等于瞬间止血。",
+    "通知": "锁屏弹窗不得出现任务内容。"
+  },
+  "x-external-prerequisites": [
+    {
+      "条件": "C1：证书生成与指纹固定工具链",
+      "怎么验证它成立": "在目标 Windows、macOS 与实际 TLS 库上验证匹配指纹握手成功、指纹变更一个 bit 后失败，且不存在自动 TOFU 或跳过校验回退；记录库版本、指纹和日志"
+    },
+    {
+      "条件": "C2：Windows CNG/TPM 与 DPAPI 回退在目标机器上的真实可用性",
+      "怎么验证它成立": "采集 Get-Tpm、CNG provider 与算法清单，验证非导出测试键的签名、重启后使用与导出拒绝；不支持非导出 Ed25519 时验证 DPAPI CurrentUser 回退的同用户恢复和其他用户不可解"
+    },
+    {
+      "条件": "C3：未来中继域名、备案与部署合规结论，只阻断中继阶段",
+      "怎么验证它成立": "取得实际部署地区运维或合规负责人的书面结论；需要备案时在官方入口核对主体与域名，并验证 DNS、TLS 证书、隐私数据流向和滥用联系人；一期仅 LAN 时记录不适用"
+    }
+  ],
+  "x-verification-status": {
+    "类型": "仅文档与 Schema 验证，不是实现验证",
+    "Schema": "JSON 解析、JSON Schema 2020-12 元校验、16 个本地引用、5 个正样例和未知字段反样例均通过，退出码 0",
+    "assertDeliverablesScript": "scripts/assert-deliverables.sh 因本机无 bash 未运行",
+    "替代手段": "Python 存在性与非空检查通过，退出码 0",
+    "产品验证": "未做编译、产品测试或运行时验证；三个外部条件的实证未在本轮采集"
+  },
+  "oneOf": [
+    { "$ref": "#/$defs/TaskSubmitRequest" },
+    { "$ref": "#/$defs/TaskStatusRequest" },
+    { "$ref": "#/$defs/TaskCancelRequest" },
+    { "$ref": "#/$defs/TaskResultRequest" },
+    { "$ref": "#/$defs/NotificationsSubscribeRequest" }
+  ],
+  "$defs": {
+    "BaseRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "id", "method", "params"],
+      "properties": {
+        "type": { "const": "req" },
+        "id": { "type": "string", "format": "uuid" },
+        "method": {
+          "enum": [
+            "remote.task.submit",
+            "remote.task.status",
+            "remote.task.cancel",
+            "remote.task.result",
+            "remote.notifications.subscribe"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["remote", "input"],
+          "properties": {
+            "remote": { "$ref": "#/$defs/SecurityEnvelope" },
+            "input": { "type": "object" }
+          }
+        }
+      }
+    },
+    "SecurityEnvelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "hostId",
+        "sessionId",
+        "deviceId",
+        "keyId",
+        "deviceEpoch",
+        "seq",
+        "nonce",
+        "issuedAt",
+        "expiresAt",
+        "idempotencyKey",
+        "signature"
+      ],
+      "properties": {
+        "version": { "const": 1 },
+        "hostId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "sessionId": { "type": "string", "format": "uuid" },
+        "deviceId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "keyId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "deviceEpoch": { "type": "integer", "minimum": 1 },
+        "seq": { "type": "integer", "minimum": 1 },
+        "nonce": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{22}$",
+          "description": "Base64url without padding; exactly 16 random bytes."
+        },
+        "issuedAt": { "type": "string", "format": "date-time" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "idempotencyKey": { "type": "string", "minLength": 16, "maxLength": 128 },
+        "signature": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{86}$",
+          "description": "Base64url without padding; one 64-byte Ed25519 signature."
+        }
+      }
+    },
+    "TaskSubmitInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["task", "workspaceId", "executionClass", "clientIntentId"],
+      "properties": {
+        "task": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32000,
+          "description": "Implementations must additionally enforce the 32 KiB UTF-8 field limit."
+        },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "executionClass": { "enum": ["read_only", "workspace_write"] },
+        "clientIntentId": { "type": "string", "format": "uuid" },
+        "sessionKey": { "type": "string", "minLength": 1, "maxLength": 256 }
+      }
+    },
+    "TaskStatusInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["taskId"],
+      "properties": {
+        "taskId": { "type": "string", "minLength": 1, "maxLength": 128 }
+      }
+    },
+    "TaskCancelInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["taskId"],
+      "properties": {
+        "taskId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "reason": { "type": "string", "maxLength": 500 }
+      }
+    },
+    "TaskResultInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["taskId"],
+      "properties": {
+        "taskId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "cursor": { "type": "string", "minLength": 1, "maxLength": 2048 },
+        "maxBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1048576,
+          "default": 262144
+        }
+      }
+    },
+    "NotificationsSubscribeInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["topics"],
+      "properties": {
+        "topics": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "uniqueItems": true,
+          "items": {
+            "enum": ["task.status", "task.result", "confirmation.required"]
+          }
+        },
+        "taskIds": {
+          "type": "array",
+          "maxItems": 100,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1, "maxLength": 128 }
+        },
+        "afterCursor": { "type": "string", "minLength": 1, "maxLength": 2048 }
+      }
+    },
+    "TaskSubmitRequest": {
+      "allOf": [{ "$ref": "#/$defs/BaseRequest" }],
+      "properties": {
+        "method": { "const": "remote.task.submit" },
+        "params": {
+          "properties": {
+            "input": { "$ref": "#/$defs/TaskSubmitInput" }
+          }
+        }
+      }
+    },
+    "TaskStatusRequest": {
+      "allOf": [{ "$ref": "#/$defs/BaseRequest" }],
+      "properties": {
+        "method": { "const": "remote.task.status" },
+        "params": {
+          "properties": {
+            "input": { "$ref": "#/$defs/TaskStatusInput" }
+          }
+        }
+      }
+    },
+    "TaskCancelRequest": {
+      "allOf": [{ "$ref": "#/$defs/BaseRequest" }],
+      "properties": {
+        "method": { "const": "remote.task.cancel" },
+        "params": {
+          "properties": {
+            "input": { "$ref": "#/$defs/TaskCancelInput" }
+          }
+        }
+      }
+    },
+    "TaskResultRequest": {
+      "allOf": [{ "$ref": "#/$defs/BaseRequest" }],
+      "properties": {
+        "method": { "const": "remote.task.result" },
+        "params": {
+          "properties": {
+            "input": { "$ref": "#/$defs/TaskResultInput" }
+          }
+        }
+      }
+    },
+    "NotificationsSubscribeRequest": {
+      "allOf": [{ "$ref": "#/$defs/BaseRequest" }],
+      "properties": {
+        "method": { "const": "remote.notifications.subscribe" },
+        "params": {
+          "properties": {
+            "input": { "$ref": "#/$defs/NotificationsSubscribeInput" }
+          }
+        }
+      }
+    }
+  }
+}

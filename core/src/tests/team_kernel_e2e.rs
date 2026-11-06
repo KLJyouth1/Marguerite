@@ -797,8 +797,12 @@ fn real_team_run_requires_independent_review_for_done_verified() {
             turn_timeout_secs: 30,
             cancel: Arc::new(crate::orchestration::cancel::CancelSignal::default()),
             node_approval: false,
+            tool_approval_gate: None,
             debate: crate::team::DebateConfig::default(),
-        };
+        }
+        .with_approval_gate(Arc::new(
+            crate::guard::gateway::ApprovalGate::new(Duration::from_secs(60)),
+        ));
         let run = bridge::execute(&ctx, plan).await.expect("应跑通");
         println!(
             "[real-review] mode={:?} requests={} status={} events={:?} outputs={:?} nodes={:?}",
@@ -1093,6 +1097,7 @@ fn repeated_scope_denials_trigger_automatic_fallback() {
         cancel: Arc::new(crate::orchestration::cancel::CancelSignal::default()),
         debate: crate::team::DebateConfig::default(),
         node_approval: false,
+        tool_approval_gate: None,
     };
     let error = bridge::execute(&ctx, plan)
         .await
@@ -1191,6 +1196,7 @@ fn debate_on_changes_actual_role_and_publishes_decided_event() {
                 ..Default::default()
             },
             node_approval: false,
+            tool_approval_gate: None,
         };
         let run = bridge::execute(&ctx, plan).await.expect("真实执行应跑通");
         let decision = run.debate.as_ref().expect("应触发辩论");
@@ -1315,6 +1321,7 @@ fn debate_off_makes_no_extra_model_calls_and_keeps_default_role() {
             cancel: Arc::new(crate::orchestration::cancel::CancelSignal::default()),
             debate: crate::team::DebateConfig::default(),
         node_approval: false,
+        tool_approval_gate: None,
         };
         let run = bridge::execute(&ctx, plan).await.expect("真实执行应跑通");
         assert!(run.debate.is_none(), "关闭态不得产生辩论裁决");

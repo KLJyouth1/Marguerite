@@ -13,22 +13,24 @@
 //!
 //! ## T-1.5 Router 3 模式
 //!
-//! 新增 `RouterProfile` 枚举：Plan / Execute / Weak。
-//! - 从 session 持久化（`RouterProfileStore`）读写；
-//! - `dsh.router.set_mode` / `dsh.router.query` 作为 PluginManifest 能力暴露；
-//! - `capability_models` 被 FleetRouter::from_manifest 消费（已有接口，无需新增）。
+//! 旧 `RouterProfile` / `DshRouterBridge` 仅在测试中保留，生产未启用；
+//! `capability_models` 仍由真实 FleetRouter 路径消费。
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
+#[cfg(test)]
 use anyhow::{anyhow, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
+#[cfg(test)]
 use crate::agent::multi_strategy::FleetRouter;
+#[cfg(test)]
 use crate::cli::dslash::{RouterCmd, RouterMode};
 use crate::events::{bus::DEFAULT_HISTORY_CAPACITY, Envelope, EventBus, EventType};
 use crate::harness::hooks::{HookDecision, HookPhase, HookRunner};
+#[cfg(test)]
 use crate::plugins::manifest::PluginManifest;
 
 // -------------------- T-1.4.1 Modlens PreToolUse Hook --------------------
@@ -391,6 +393,7 @@ impl Default for DshPetBridge {
 // -------------------- T-1.5 Router 3 模式 Profile --------------------
 
 /// Router 3 模式 profile（T-1.5 主数据结构）
+#[cfg(test)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum RouterProfile {
@@ -400,6 +403,7 @@ pub enum RouterProfile {
     Weak,
 }
 
+#[cfg(test)]
 impl RouterProfile {
     #[allow(clippy::should_implement_trait)] // 命名仿 FromStr 但返回 anyhow::Error，保留为解析辅助
     pub fn from_str(s: &str) -> Result<Self> {
@@ -429,6 +433,7 @@ impl RouterProfile {
     }
 }
 
+#[cfg(test)]
 impl From<RouterMode> for RouterProfile {
     fn from(m: RouterMode) -> Self {
         match m {
@@ -439,11 +444,13 @@ impl From<RouterMode> for RouterProfile {
     }
 }
 
+#[cfg(test)]
 /// Router profile 存储（A 阶段 JSON 文件；与 Marguerite persistence 目录保持同级）
 pub struct RouterProfileStore {
     path: std::path::PathBuf,
 }
 
+#[cfg(test)]
 impl RouterProfileStore {
     /// 指向某 session 对应的 router-profile.json。path 不存在时默认 Weak。
     pub fn new(session_path: impl Into<std::path::PathBuf>) -> Self {
@@ -471,11 +478,13 @@ impl RouterProfileStore {
     }
 }
 
+#[cfg(test)]
 /// DSH Router 桥（T-1.5）：store + fleet router 导出 + 命令解析适配
 pub struct DshRouterBridge {
     pub store: RouterProfileStore,
 }
 
+#[cfg(test)]
 impl DshRouterBridge {
     pub fn new(store: RouterProfileStore) -> Self {
         Self { store }
@@ -558,6 +567,7 @@ impl DshRouterBridge {
 ///     RouterProfileStore::new("data/ws.s1/router-profile.json"),
 /// );
 /// ```
+#[cfg(test)]
 pub fn install_dsh_bridges(
     runner: &HookRunner,
     bus: Option<Arc<EventBus>>,
@@ -573,6 +583,7 @@ pub fn install_dsh_bridges(
 
 /// 一次性安装：Modlens + Usage Hook（含会话 token 用量投影折叠）到同一个
 /// HookRunner；返回三件套 + 投影库句柄。
+#[cfg(test)]
 pub fn install_dsh_bridges_with_projection(
     runner: &HookRunner,
     bus: Option<Arc<EventBus>>,

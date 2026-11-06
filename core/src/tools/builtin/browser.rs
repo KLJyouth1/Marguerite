@@ -187,4 +187,3 @@ pub(crate) fn browser_tool(
 // 发送键盘按键与文本，供 Agent 操控任意桌面应用（不限于内置浏览器）。
 // 实现走 PowerShell + user32 P/Invoke（SendInput 语义），零新增 Rust 依赖。
 // 该能力在模式门控中属 Desktop 类（Bloom 默认人工确认，skip_permissions 全开自动）。
-

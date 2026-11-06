@@ -1,0 +1,8 @@
+# Benchmark-only overlay: keep DSH_HOME and credentials read-only, but pin the
+# same DeepSeek model used by Marguerite instead of the unavailable Nous default.
+- id: agent-default-model
+  config:
+    provider: deepseek-official
+    model: deepseek-v4-flash
+- id: settings
+  disabled: true

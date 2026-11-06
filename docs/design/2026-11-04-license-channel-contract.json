@@ -1,0 +1,317 @@
+[
+  {
+    "feature": "license.tier.personal_noncommercial",
+    "gate_exists": false,
+    "evidence": [
+      "server/db/seed.sql:4",
+      "website/site-config.js:26-34",
+      "website/pricing.js:181-215"
+    ],
+    "needed_change": "仅保留为服务端 tier 标签与官网展示；不得据此限制 MIT 本地能力。",
+    "risk": "官网 ID 为 individual-noncommercial，与服务端 ID 不同；中文展示文案不是机器 feature。"
+  },
+  {
+    "feature": "license.tier.personal_commercial",
+    "gate_exists": false,
+    "evidence": [
+      "server/db/seed.sql:5",
+      "website/site-config.js:37-45",
+      "server/app/license_api.py:98-124"
+    ],
+    "needed_change": "服务端在 token 中签发该 tier 和独立 feature keys；客户端只验签并读取 features，不判断价格或付费。",
+    "risk": "把“个人商用授权展示位”误当成可执行功能 ID。"
+  },
+  {
+    "feature": "license.tier.small_organization",
+    "gate_exists": false,
+    "evidence": [
+      "server/db/schema.sql:17-30",
+      "server/db/seed.sql:6",
+      "server/tests/test_license.py:75-86"
+    ],
+    "needed_change": "若需强制成员边界，先由服务端建立组织、成员与实际人数事实；客户端不自行计数。",
+    "risk": "当前只有 min_members/max_members 展示约束，没有组织或成员关系，≤20 无法被强制执行。"
+  },
+  {
+    "feature": "license.tier.enterprise",
+    "gate_exists": false,
+    "evidence": [
+      "server/db/seed.sql:7",
+      "website/site-config.js:61-71",
+      "server/app/license_api.py:260-275"
+    ],
+    "needed_change": "保留服务端分配与换档；客户端不得因 enterprise 字样自行解锁功能。",
+    "risk": "企业价格为 null 且成员数缺失；不得从价格、角色或 tier 推导 entitlement。"
+  },
+  {
+    "feature": "server.admin_role",
+    "gate_exists": true,
+    "evidence": [
+      "server/db/schema.sql:63-85",
+      "server/app/auth.py:63-100",
+      "server/tests/test_license.py:75-86"
+    ],
+    "needed_change": "保持 server-only RBAC，与 license_users/tier 完全分离，不进入客户端 entitlement。",
+    "risk": "这是服务端管理员权限，不是客户端商业授权消费点；混入 token 会造成提权。"
+  },
+  {
+    "feature": "provider.model_catalog_entitlement",
+    "gate_exists": true,
+    "evidence": [
+      "pyengine/src/opensquilla/provider/tokenrhythm_catalog.py:3-8",
+      "pyengine/src/opensquilla/gateway/model_catalog_refresh.py:1347-1413"
+    ],
+    "needed_change": "保持为 provider 私有模型目录机制，命名上与 Marguerite license entitlement 隔离。",
+    "risk": "同名但不是同一信任域；不能复用其 tokenrhythm.studio 地址、缓存或模型权限作为商业许可。"
+  },
+  {
+    "feature": "memory.auto_capture_enabled",
+    "gate_exists": true,
+    "evidence": [
+      "core/src/gateway/chat.rs:1489-1512",
+      "core/src/gateway/chat.rs:2030-2063",
+      "core/src/gateway/memory.rs:106-112"
+    ],
+    "needed_change": "保持现有真实开关；仅约束自动写入，显式 memory.save 仍可写；不接商业授权。",
+    "risk": "误把它扩展成记忆读写全门会与现有显式写入语义冲突。"
+  },
+  {
+    "feature": "mcp.server_enabled",
+    "gate_exists": true,
+    "evidence": [
+      "core/src/gateway/mcp.rs:232-259",
+      "core/src/orchestration/mod.rs:347-359"
+    ],
+    "needed_change": "保持配置可用性门；若未来出现付费 MCP，必须在实际工具执行点另校验 feature。",
+    "risk": "probe 与编辑在 disabled 时仍可用是刻意设计，不能把 disabled 当成全功能封禁。"
+  },
+  {
+    "feature": "plan.require_approval",
+    "gate_exists": true,
+    "evidence": [
+      "core/src/plan/runner.rs:697-720",
+      "core/src/persistence/config.rs:240-263"
+    ],
+    "needed_change": "保留为安全审批门，internal 也不得绕过；与商业授权状态正交。",
+    "risk": "把 internal 恒允许误实现成跳过审批会破坏安全边界。"
+  },
+  {
+    "feature": "bloom.parallel_enabled",
+    "gate_exists": true,
+    "evidence": [
+      "core/src/gateway/chat.rs:3555-3584",
+      "core/src/gateway/mode.rs:21-35",
+      "core/src/gateway/server.rs:328-330"
+    ],
+    "needed_change": "保持为运行时模式开关，不映射为商业档位。",
+    "risk": "名称中的 parallel/tier 容易被误认成付费档位。"
+  },
+  {
+    "feature": "agents.enabled",
+    "gate_exists": true,
+    "evidence": [
+      "core/src/agent/store.rs:506-511",
+      "core/src/gateway/chat.rs:1626-1650"
+    ],
+    "needed_change": "保持为 Agent 人设是否注入的真实开关，不将其解释为模型或工具授权。",
+    "risk": "关闭后只是没有人设注入，不会禁止 chat.send 或工具执行。"
+  },
+  {
+    "feature": "local_model.shipped_gate",
+    "gate_exists": true,
+    "evidence": [
+      "core/src/gateway/shipped_gate.rs:125-140",
+      "core/src/gateway/shipped_gate.rs:197-216",
+      "core/src/gateway/local_models.rs:51-72"
+    ],
+    "needed_change": "保持为模型许可证与部署就绪元数据检查，和用户 entitlement 分离。",
+    "risk": "字段同样叫 license，但语义是模型发布许可，不是商业授权。"
+  },
+  {
+    "feature": "reasoning.effort",
+    "gate_exists": "partial",
+    "evidence": [
+      "core/src/model/llm.rs:1232-1248",
+      "core/src/model/llm.rs:1351-1371",
+      "core/src/agent/subagent.rs:523-525",
+      "core/src/gateway/team.rs:756-777"
+    ],
+    "needed_change": "独立补齐后台 team、chain 与 RoleContext 的生产传递；不得把该功能债变成付费门。",
+    "risk": "主请求和 subagent 已真实消费，不能再写成仅主回合；但后台 team/chain 仍未完整覆盖。"
+  },
+  {
+    "feature": "memory.layers",
+    "gate_exists": "partial",
+    "evidence": [
+      "core/src/memory/layers.rs:14-28",
+      "core/src/gateway/chat.rs:2016-2063",
+      "core/src/agent/role_context.rs:119-130"
+    ],
+    "needed_change": "另行验证各执行体的召回覆盖、排序与质量；授权 features 不引用楼层数或展示名。",
+    "risk": "主对话有开关不等于八层质量已重做；RoleContext 明确只覆盖其中四路。"
+  },
+  {
+    "feature": "subagent.execution",
+    "gate_exists": "partial",
+    "evidence": [
+      "core/src/agent/subagent.rs:528-585",
+      "core/src/agent/subagent.rs:699-701",
+      "core/src/agent/subagent.rs:1068-1075"
+    ],
+    "needed_change": "保持本地基线；角色记忆和角色模型需独立真实接线并验证，不接商业授权。",
+    "risk": "effort 继承已存在，但角色记忆/模型并未因此自动生效。"
+  },
+  {
+    "feature": "team_expert_swarm.execution",
+    "gate_exists": "partial",
+    "evidence": [
+      "core/src/gateway/methods.rs:1154-1175",
+      "core/src/gateway/team.rs:693-777",
+      "core/src/orchestration/mod.rs:4027-4057"
+    ],
+    "needed_change": "保持本地可用；后台 spawn 的会话 effort 传递另修，不能只看 RPC 已注册就宣称档位完整。",
+    "risk": "同步/后台 RPC 均可直达；无商业门，且后台 team 当前没有恢复会话 effort。"
+  },
+  {
+    "feature": "browser_desktop_device.automation",
+    "gate_exists": "partial",
+    "evidence": [
+      "core/src/agent/tool_cycle.rs:690-728",
+      "core/src/gateway/methods.rs:906-914",
+      "core/src/gateway/methods.rs:1017-1019"
+    ],
+    "needed_change": "保留安全审批与设备风险门；不按四档限制本地自动化。",
+    "risk": "现有门是安全门而非商业门；internal 恒允许不得覆盖审批和沙箱。"
+  },
+  {
+    "feature": "agents.tools",
+    "gate_exists": "partial",
+    "evidence": [
+      "core/src/agent/store.rs:528-539",
+      "webui/src/views/AgentsView.vue:149-160"
+    ],
+    "needed_change": "继续明确它只是 prompt 中的偏好工具清单；若需真裁剪工具面，应在执行注册表另做契约。",
+    "risk": "UI 展示和提示词注入是真实消费，但不会禁止工具调用，不能当成权限门。"
+  },
+  {
+    "feature": "local.chat_byok_models",
+    "gate_exists": false,
+    "evidence": [
+      "core/src/gateway/methods.rs:918-927",
+      "core/src/gateway/methods.rs:2213-2240"
+    ],
+    "needed_change": "不加商业门；public 无 token 仍可使用 chat、BYOK、本地模型与公开更新。",
+    "risk": "若按四档锁这些能力，会直接违背现有 MIT 声明与“不内置付费锁”的边界。"
+  },
+  {
+    "feature": "chain.role_effort_model",
+    "gate_exists": false,
+    "evidence": [
+      "core/src/chain/executor.rs:153-175",
+      "core/src/chain/executor.rs:280-283"
+    ],
+    "needed_change": "如需角色档位，单独增加承载与真实调用链测试；不纳入授权验签最小路径。",
+    "risk": "只有经验提示字段，没有 per-role effort/model 生产承载，不能宣称全链路档位生效。"
+  },
+  {
+    "feature": "agents.model",
+    "gate_exists": false,
+    "evidence": [
+      "core/src/agent/store.rs:43-44",
+      "core/src/agent/store.rs:52-69",
+      "webui/src/views/AgentsView.vue:145-147"
+    ],
+    "needed_change": "如产品需要角色模型，接到真实 ModelRouter 并披露费用；当前不要当作已生效配置。",
+    "risk": "当前仅序列化、落盘和 UI 展示，生产模型选择没有读取它。"
+  },
+  {
+    "feature": "roles.resolve_role_model",
+    "gate_exists": false,
+    "evidence": [
+      "core/src/agent/multi_strategy.rs:446-470",
+      "core/src/agent/multi_strategy.rs:749-770",
+      "core/src/tests/joint_call.rs:138-140"
+    ],
+    "needed_change": "只有接入真实角色选路后才可标为生产消费点；本轮授权线不顺手修改。",
+    "risk": "函数注释自己说明角色偏好未被 Team/SubAgentManager 消费；现有调用均为测试。"
+  },
+  {
+    "feature": "role_context.production_bridge",
+    "gate_exists": false,
+    "evidence": [
+      "core/src/agent/mod.rs:22",
+      "core/src/agent/role_context.rs:90-99",
+      "core/src/agent/role_context.rs:202-224",
+      "core/src/agent/role_context.rs:391-475"
+    ],
+    "needed_change": "先在 multi-strategy/team/chain 找到真实调用方并做行为断言，再谈完整覆盖。",
+    "risk": "模块和自测存在但生产零调用；它会制造“跨 spawn 档位与记忆已接通”的假象。"
+  },
+  {
+    "feature": "market.public_remote",
+    "gate_exists": false,
+    "evidence": [
+      "core/src/gateway/methods.rs:941-956",
+      "core/src/gateway/market_remote.rs:84-95",
+      "server/app/main.py:200-229"
+    ],
+    "needed_change": "公开源与 approved 公开资产保持开放；私有资产必须另设 visibility 和服务端校验。",
+    "risk": "不能把 approved 审核状态误当 entitlement，也不能通过隐藏公开安装入口实现私有市场。"
+  },
+  {
+    "feature": "market.private",
+    "gate_exists": false,
+    "evidence": [
+      "website/site-config.js:32-34",
+      "website/site-config.js:55-58",
+      "server/db/schema.sql:32-50",
+      "server/app/main.py:200-229"
+    ],
+    "needed_change": "新增 market.private.read/download feature keys、资产 visibility 和服务端逐请求授权。",
+    "risk": "当前根本没有私有市场生产面；只完成客户端验签不会产生可安全上线的私有市场。"
+  },
+  {
+    "feature": "support.commercial",
+    "gate_exists": false,
+    "evidence": [
+      "website/site-config.js:42-45",
+      "webui/src/components/SupportDiagnosticsMenu.vue:117",
+      "webui/src/components/UpdateDialog.vue:94"
+    ],
+    "needed_change": "只有真实商业支持服务上线时才增加 feature 校验；GitHub issue 与本地诊断继续免费。",
+    "risk": "当前只有公开支持链接，没有可授权的商业支持 API，不能伪造门禁。"
+  },
+  {
+    "feature": "organization.workspace",
+    "gate_exists": false,
+    "evidence": [
+      "website/site-config.js:48-58",
+      "server/db/schema.sql:17-30",
+      "server/db/schema.sql:176-195"
+    ],
+    "needed_change": "需要服务端组织、成员关系、实际人数与工作区 API；客户端只消费服务端签发结果。",
+    "risk": "license_users 与 licenses 一对一不等于组织工作区；成员边界当前不可执行。"
+  },
+  {
+    "feature": "updates.community",
+    "gate_exists": false,
+    "evidence": [
+      "core/src/gateway/update.rs:331-343",
+      "core/src/gateway/update.rs:591-614",
+      "gui/src-tauri/tauri.conf.json:73-80"
+    ],
+    "needed_change": "保持无 token 可用；只统一更新端点配置并校验构建通道，不接 entitlement。",
+    "risk": "把更新锁进授权会阻碍安全修复；updater 签名公钥与 entitlement 公钥必须分离。"
+  },
+  {
+    "feature": "pyengine.direct_chat_and_ws",
+    "gate_exists": false,
+    "evidence": [
+      "pyengine/src/opensquilla/gateway/app.py:222-245",
+      "pyengine/src/opensquilla/gateway/app.py:780-821",
+      "core/src/gateway/methods.rs:99-137"
+    ],
+    "needed_change": "本地 chat 不加锁；若未来新增受限侧车方法，必须在 Python 执行点与服务端同步校验，不能只堵 Rust dispatch。",
+    "risk": "Python 有独立 REST/WS 与 dispatcher，Rust 前缀转发不是统一商业授权边界。"
+  }
+]

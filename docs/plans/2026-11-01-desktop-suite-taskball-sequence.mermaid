@@ -1,0 +1,74 @@
+sequenceDiagram
+  autonumber
+  actor U as 用户
+  participant TBV as TaskOverlayView.vue<br/>/task-overlay 浮窗
+  participant CFV as ConversationFloatView.vue<br/>/conversation-float 浮窗
+  participant RPC as rpc store
+  participant M as gateway/methods.rs
+  participant TB as gateway/task_ball.rs
+  participant HOST as TaskBallHost trait
+  participant GUI as TauriTaskBallHost<br/>(gui/src-tauri)
+  participant WIN as Tauri 窗口
+  participant BUS as EventBus
+
+  Note over GUI,WIN: 进程启动（Tauri 壳内嵌网关）
+  GUI->>TB: install_host(Arc::new(TauriTaskBallHost{app}))
+  Note right of TB: 未装宿主时所有 taskBall.* 回 HOST_UNAVAILABLE（不静默）
+
+  Note over U,WIN: C1 · taskBall.show（幂等）
+  U->>RPC: call('taskBall.show', {})
+  RPC->>M: dispatch
+  M->>TB: task_ball::show(params)
+  TB->>HOST: show()
+  HOST->>GUI: show()
+  GUI->>WIN: get_webview_window("task-overlay")
+  alt 已存在
+    GUI->>WIN: show() + set_always_on_top(true)
+    GUI-->>HOST: Ok(label) / created=false
+  else 不存在
+    GUI->>WIN: WebviewWindowBuilder::new("task-overlay", /control/task-overlay)<br/>decorations(false) transparent(true) always_on_top(true)<br/>skip_taskbar(true) ← R2：不占任务栏
+    GUI-->>HOST: Ok(label) / created=true
+  end
+  HOST-->>TB: label / created
+  TB-->>M: {ok, created, label:"task-overlay", visible:true}
+  M-->>RPC: res
+  RPC-->>U: 浮球出现
+
+  Note over U,CFV: C2 · taskBall.focusConversation（复用而非重建）
+  U->>TBV: 点击浮球
+  TBV->>RPC: call('taskBall.focusConversation', {})
+  RPC->>M: dispatch
+  M->>TB: focus_conversation()
+  TB->>HOST: focus_conversation()
+  HOST->>GUI: conversation_float_focus()
+  GUI->>WIN: 已存在→set_focus()（created=false）<br/>不存在→建 conversation-float（created=true）+ set_focus()
+  GUI-->>TB: ("conversation-float", created)
+  TB-->>RPC: {ok, label:"conversation-float", created, focused:true}
+  RPC-->>CFV: 浮窗聚焦，用户零切换继续对话
+
+  Note over U,CFV: C3 · taskBall.createTask（复用 sessions.create）+ 角标同源
+  U->>CFV: 输入标题 → 新建任务
+  CFV->>RPC: call('taskBall.createTask', {title})
+  RPC->>TB: create_task(params)
+  TB->>TB: title 空白/超 200 → Err(INVALID_REQUEST)
+  TB->>TB: 委托 sessions_create(ctx, {title})
+  TB-->>RPC: {ok, session:"<key>", created:true|false}
+  TBV->>RPC: call('taskBall.status', {})
+  TB->>TB: pending = chat::running_sessions().len()  ← 与 sessions.list 的 status=="running" 同源
+  TB-->>TBV: {pending, notifications[]}
+  TBV-->>U: 角标数字 = 真实运行中任务数
+
+  Note over BUS,TB: C4 · 任务结束 → 通知（不新造事件）
+  BUS->>TB: ingest_envelope(sessions_changed, occasion="turn_end", run_status=idle)
+  TB->>TB: notifications.push(kind="completed", severity="info")
+  BUS->>TB: ingest_envelope(error, code="CIRCUIT_TRIPPED", checkpoint_id="cp1")
+  TB->>TB: notifications.push(kind="circuit", severity="warn", title 含 cp1)<br/>同 (session,kind) 60s 内去重
+  BUS-->>TBV: sessions.changed 事件
+  TBV->>RPC: call('taskBall.status', {})
+  RPC-->>TBV: notifications 有新条目 → 红点/描边提醒
+  U->>TBV: 点提醒
+  TBV->>RPC: call('taskBall.openResult', {session})
+  RPC->>TB: open_result(params)
+  TB->>TB: 该通知 read=true → 出列；无未读 → Err(NOT_FOUND)
+  TB-->>TBV: {ok, method:"task.receipt", session, read:true}
+  TBV->>CFV: 导航到该会话回执页

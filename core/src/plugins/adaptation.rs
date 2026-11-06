@@ -235,7 +235,7 @@ const ADAPTATIONS: &[Adaptation] = &[
         status: AdaptationStatus::Partial,
         rpc: &["plans.run", "plans.parallel.run", "orchestration.status"],
         ui: &["/task"],
-        note: "Ralph 子代理循环已移植为内部工作流；无 workflow.* 公共 RPC",
+        note: "旧 Workflow/Ralph 仅测试保留，生产未启用；无 workflow.* 公共 RPC",
     },
     Adaptation {
         plugin: "dsh-miniapp",

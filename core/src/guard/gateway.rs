@@ -536,11 +536,20 @@ mod tests {
     /// 独立超时：三条 pending 依次创建，先创建的先超时，后创建的不受影响。
     #[test]
     fn parallel_pendings_time_out_independently() {
+        fn backdate(gate: &ApprovalGate, id: &str, elapsed: Duration) {
+            let mut pendings = gate.pending.lock().unwrap_or_else(|e| e.into_inner());
+            let pending = pendings
+                .iter_mut()
+                .find(|pending| pending.id == id)
+                .expect("待回填的 pending 必须存在");
+            pending.created_at = Instant::now() - elapsed;
+        }
+
         let gate = ApprovalGate::new(Duration::from_millis(120));
         let first = gate.request("write_file", "{}".into(), RiskLevel::Medium);
-        std::thread::sleep(Duration::from_millis(80));
+        backdate(&gate, &first.id, Duration::from_millis(160));
         let second = gate.request("edit_file", "[]".into(), RiskLevel::Medium);
-        std::thread::sleep(Duration::from_millis(80));
+        backdate(&gate, &second.id, Duration::from_millis(80));
         let third = gate.request("delete_file", "{}".into(), RiskLevel::High);
 
         // t≈160ms：first（160ms）已超时；second（80ms）/ third（0ms）仍挂起
@@ -550,7 +559,8 @@ mod tests {
         assert_eq!(gate.live_pendings().len(), 2);
 
         // 再等 70ms：second（150ms）也超时，third（70ms）仍不受影响
-        std::thread::sleep(Duration::from_millis(70));
+        backdate(&gate, &second.id, Duration::from_millis(150));
+        backdate(&gate, &third.id, Duration::from_millis(70));
         assert_eq!(gate.outcome(&second.id), ApprovalOutcome::Timeout);
         assert_eq!(gate.outcome(&third.id), ApprovalOutcome::Pending);
         assert_eq!(gate.live_pendings().len(), 1);

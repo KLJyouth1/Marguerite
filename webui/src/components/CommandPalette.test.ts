@@ -14,7 +14,7 @@ const pinia = createPinia()
 setActivePinia(pinia)
 
 const routerPush = vi.fn()
-const rpcCall = vi.fn(async () => ({ sessions: [], messages: [] }))
+const rpcCall = vi.fn(async (): Promise<Record<string, unknown>> => ({ sessions: [], messages: [] }))
 
 vi.mock('vue-router', () => ({
   useRouter: () => ({ push: routerPush }),
@@ -44,10 +44,10 @@ describe('CommandPalette navigation commands', () => {
     i18n.global.locale.value = 'en'
   })
 
-  async function mountPalette() {
+  async function mountPalette(onSelectSession?: (key: string, messageId?: string) => void) {
     const el = document.createElement('div')
     document.body.appendChild(el)
-    app = createApp(CommandPalette, { open: true, recents: [] })
+    app = createApp(CommandPalette, { open: true, recents: [], onSelectSession })
     app.use(pinia)
   app.use(i18n)
     app.mount(el)
@@ -121,5 +121,28 @@ describe('CommandPalette navigation commands', () => {
       .map(node => node.textContent?.trim())
     expect(groupLabels).toContain('模式')
     expect(groupLabels).not.toContain('Modes')
+  })
+
+  it('emits the stable message id when a transcript hit is selected', async () => {
+    rpcCall.mockResolvedValueOnce({
+      sessions: [],
+      messages: [{
+        key: 'web.target',
+        title: 'Target session',
+        messageId: 'hist-41',
+        snippet: '>>>needle<<<',
+      }],
+    })
+    const onSelectSession = vi.fn()
+    const el = await mountPalette(onSelectSession)
+    await search(el, 'needle')
+    await vi.waitFor(() => {
+      expect(el.querySelector('.cmdp-option__snippet')).not.toBeNull()
+    })
+
+    el.querySelector('.cmdp-option__snippet')!.closest('button')!.click()
+    await nextTick()
+
+    expect(onSelectSession).toHaveBeenCalledWith('web.target', 'hist-41')
   })
 })

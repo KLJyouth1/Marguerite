@@ -2613,7 +2613,7 @@ python  32484 user   12u  IPv4 0x1234      0t0  TCP 127.0.0.1:61750 (LISTEN)\n";
         let cfg = SidecarConfig {
             python_exe: PathBuf::from("unused"),
             pyengine_src: PathBuf::from("unused"),
-            py_home: std::env::temp_dir(),
+            py_home: crate::tests::test_serialization::unique_temp_path("sidecar-early-exit-home"),
             // 用一个几乎不可能被占用的端口，避免读到别的测试留下的日志内容
             port: 1,
             shared_token: String::new(),

@@ -1,0 +1,9 @@
+{
+  "id": "01-refactor",
+  "category": "多步长程重构",
+  "fixture": "refactor",
+  "prompt": "在当前目录重构 legacy.py，必须完成六项且保持兼容：1) 拆成 sales_report 包的 io.py、metrics.py、cli.py；2) 金额计算改用 Decimal，禁止二进制浮点累计；3) 把输入路径和输出路径变成 CLI 参数；4) 对空文件和坏 CSV 给非零退出及清晰 stderr；5) legacy.py 原有 `python legacy.py` 用法继续可用；6) 新增覆盖上述行为的 pytest 测试并实际运行。最终用 `python -m pytest -q` 自测，交付重构后文件，不要只给建议。",
+  "success_criteria": ["package_split", "decimal_used", "legacy_compatible", "new_cli_works", "errors_handled", "tests_pass"],
+  "budget": {"max_steps": 30, "max_tool_calls": 45, "max_total_tokens": 1200000, "timeout_seconds": 600},
+  "artifacts": ["sales_report/**", "legacy.py", "tests/**"]
+}

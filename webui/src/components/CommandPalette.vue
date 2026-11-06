@@ -136,7 +136,7 @@ const emit = defineEmits<{
   (e: 'new-chat'): void
   (e: 'open-settings'): void
   (e: 'toggle-theme'): void
-  (e: 'select-session', key: string): void
+  (e: 'select-session', key: string, messageId?: string): void
 }>()
 
 const { t, locale } = useI18n()
@@ -925,7 +925,7 @@ const conversationCommands = computed<Command[]>(() => {
       keywords: '',
       group: 'Messages',
       snippetHtml: highlightFtsSnippet(clipSnippet(hit.snippet || '')),
-      run: () => emit('select-session', hit.key),
+      run: () => emit('select-session', hit.key, hit.messageId),
     })
   })
   return out

@@ -57,8 +57,8 @@ use crate::tui::workbench::layout::{split, WorkbenchLayout};
 use crate::tui::workbench::registry::register_builtins;
 use crate::tui::workbench::slot::SlotRegistry;
 use crate::tui::workbench::state::{
-    ChatMessage, ChatRole, CollabOp, DeployKind, DeployOp, InteractionState, ModelOp, UiEffect,
-    UiEvent, WorkbenchState,
+    ChatMessage, ChatRole, CollabOp, DeployKind, DeployOp, FileRef, InteractionState, ModelOp,
+    UiEffect, UiEvent, WorkbenchState,
 };
 use crate::tui::workbench::theme::Theme;
 use crate::types::Message;
@@ -706,6 +706,9 @@ impl WorkbenchApp {
         // 模型面板首帧快照：等到用户按 Ctrl+M 再读也行，但状态栏/顶栏的模型名
         // 本来就取自 models.json，启动即对齐可省掉一次"显示旧模型"的错觉。
         app.state.refresh_model_panel();
+        let workspace = app.workspace.clone();
+        app.state.refresh_file_panel(&workspace);
+        app.state.refresh_session_panel(&workspace.join("sessions.db"));
         Ok(app)
     }
 
@@ -801,7 +804,7 @@ impl WorkbenchApp {
         // H5：顶栏（mode + 主/副模型 + 提示 + 通知），与 GUI 顶栏选择器同构
         crate::tui::workbench::region::topbar::render_topbar(frame, lay.topbar, &self.state);
 
-        if self.state.help_open {
+        if self.state.help_open || self.state.palette_open {
             render_help_overlay(frame, frame.area());
         }
         let _ = &self.slots; // 注册表持有插槽实现（F1 契约），渲染走 free 函数
@@ -833,19 +836,101 @@ impl WorkbenchApp {
                 }
                 UiEffect::DeployAction(op) => self.apply_deploy(op),
                 UiEffect::CollabAction(op) => self.apply_collab(op),
+                UiEffect::SwitchRailTab(tab) => {
+                    self.state.rail_tab = tab;
+                    if tab == crate::tui::workbench::state::RailTab::Models {
+                        self.state.refresh_model_panel();
+                    }
+                }
+                UiEffect::NewSession => self.start_new_session(),
+                UiEffect::RestoreSession => self.restore_latest_session(),
+                UiEffect::OpenCommandPalette => self.state.palette_open = true,
+                UiEffect::PasteFile(path) => {
+                    if !self.state.composer.buffer.is_empty() {
+                        self.state.composer.buffer.push(' ');
+                    }
+                    self.state.composer.buffer.push_str(&format!("@{}", path.display()));
+                    self.state.composer.references.push(FileRef {
+                        path,
+                        excerpt: None,
+                    });
+                    self.state.composer.pending_paste = None;
+                }
                 UiEffect::Render
                 | UiEffect::ToggleSidebar
                 | UiEffect::ToggleRail
                 | UiEffect::SwitchMainTab(_)
-                | UiEffect::SwitchRailTab(_)
                 | UiEffect::SwitchActivity(_)
-                | UiEffect::NewSession
-                | UiEffect::RestoreSession
                 | UiEffect::RequestApproval(_)
-                | UiEffect::ShowHelp
-                | UiEffect::OpenCommandPalette
-                | UiEffect::PasteFile(_) => { /* 已在 state 生效或占位 */ }
+                | UiEffect::ShowHelp => {}
             }
+        }
+    }
+
+    fn start_new_session(&mut self) {
+        self.activate_session(format!("ws.{}", Uuid::new_v4()));
+        self.state.chat = Default::default();
+        self.state.events.clear();
+        self.state.tools.clear();
+        self.state.memory_refs.clear();
+        self.state.terminal_lines.clear();
+        self.state.problems.clear();
+        self.state.tasks.clear();
+        self.state.context_snapshot = None;
+        self.state.approval = None;
+        self.state.interaction = InteractionState::Idle;
+        self.state.progress = None;
+        self.state.composer.buffer.clear();
+        self.state.composer.references.clear();
+        self.state.composer.pending_paste = None;
+        self.state.notice = Some("已开始新会话".into());
+    }
+
+    fn activate_session(&mut self, session: String) {
+        self.bus_rx = self.bus.subscribe(&format!("{session}.*"));
+        self.session = session.clone();
+        self.state.session = session;
+    }
+
+    fn restore_latest_session(&mut self) {
+        let db_path = self.workspace.join("sessions.db");
+        let restored = (|| -> Result<Option<(String, Vec<Message>)>> {
+            let mut manager = crate::persistence::session::SessionManager::new(&db_path);
+            manager.init()?;
+            let Some(session) = manager.list_sessions(1)?.into_iter().next() else {
+                return Ok(None);
+            };
+            let messages = manager.restore_session(&session.session_id)?;
+            Ok(Some((session.session_id, messages)))
+        })();
+        match restored {
+            Ok(Some((session, messages))) => {
+                self.activate_session(session);
+                self.state.chat.messages = messages
+                    .into_iter()
+                    .map(|message| {
+                        let (role, content) = match message {
+                            Message::User { content, .. } => (ChatRole::User, content),
+                            Message::Assistant { content, .. } => (ChatRole::Assistant, content),
+                            Message::System { content, .. } => (ChatRole::System, content),
+                            Message::Tool { name, output, .. } => {
+                                (ChatRole::System, format!("[工具 {name}] {output}"))
+                            }
+                        };
+                        ChatMessage { role, content }
+                    })
+                    .collect();
+                self.state.chat.streaming = None;
+                self.state.chat.thinking = None;
+                self.state.interaction = InteractionState::Idle;
+                self.state.notice = Some(format!(
+                    "已恢复 {} 条历史消息",
+                    self.state.chat.messages.len()
+                ));
+                self.state.refresh_session_panel(&db_path);
+            }
+            Ok(None) => self.state.notice = Some("没有可恢复的历史会话".into()),
+            Err(error) => self.state.notice = Some(format!("恢复会话失败：{error}")),
         }
     }
 
@@ -1756,7 +1841,8 @@ mod tests {
     /// J5 实机全帧：五 region 渲染 + P0 视觉门禁。等价一帧真实 TUI 渲染的最严格验证。
     #[test]
     fn test_j5_full_frame_five_regions_and_p0_gates() {
-        let app = WorkbenchApp::from_config(&Config::default()).unwrap();
+        let mut app = WorkbenchApp::from_config(&Config::default()).unwrap();
+        app.state.file_entries = vec!["src/".into()];
         let mut term = Terminal::new(TestBackend::new(120, 40)).unwrap();
         term.draw(|f| app.render(f)).unwrap();
 
@@ -1892,5 +1978,82 @@ mod tests {
             compute_collapse(70).sidebar && compute_collapse(70).rail,
             "70 宽应折双栏"
         );
+    }
+
+    #[test]
+    fn switch_rail_tab_effect_changes_state() {
+        let mut app = WorkbenchApp::from_config(&Config::default()).unwrap();
+        app.apply_effects(vec![UiEffect::SwitchRailTab(
+            crate::tui::workbench::state::RailTab::Context,
+        )]);
+        assert_eq!(app.state.rail_tab, crate::tui::workbench::state::RailTab::Context);
+    }
+
+    #[test]
+    fn new_session_effect_replaces_session_and_clears_transient_chat() {
+        let mut app = WorkbenchApp::from_config(&Config::default()).unwrap();
+        let previous = app.session.clone();
+        app.state.chat.messages.push(ChatMessage {
+            role: ChatRole::User,
+            content: "old".into(),
+        });
+        app.apply_effects(vec![UiEffect::NewSession]);
+        assert_ne!(app.session, previous);
+        assert_eq!(app.state.session, app.session);
+        assert!(app.state.chat.messages.is_empty());
+        assert!(app.state.chat.streaming.is_none());
+        assert!(app.state.chat.thinking.is_none());
+    }
+
+    #[test]
+    fn open_palette_effect_opens_and_escape_closes() {
+        let mut app = WorkbenchApp::from_config(&Config::default()).unwrap();
+        app.apply_effects(vec![UiEffect::OpenCommandPalette]);
+        assert!(app.state.palette_open);
+        app.state.reduce(UiEvent::Key(crossterm::event::KeyEvent::new(
+            crossterm::event::KeyCode::Esc,
+            crossterm::event::KeyModifiers::NONE,
+        )));
+        assert!(!app.state.palette_open);
+    }
+
+    #[test]
+    fn paste_file_effect_adds_real_reference() {
+        let mut app = WorkbenchApp::from_config(&Config::default()).unwrap();
+        let path = std::env::temp_dir().join("mgt-paste-reference.md");
+        app.apply_effects(vec![UiEffect::PasteFile(path.clone())]);
+        assert_eq!(app.state.composer.references.len(), 1);
+        assert_eq!(app.state.composer.references[0].path, path);
+        assert!(app.state.composer.buffer.contains(&format!("@{}", path.display())));
+        assert!(app.state.composer.pending_paste.is_none());
+    }
+
+    #[test]
+    fn restore_session_effect_loads_latest_real_history() {
+        let root = std::env::temp_dir().join(format!("mgt-tui-restore-{}", Uuid::new_v4()));
+        std::fs::create_dir_all(&root).unwrap();
+        Config::set_config_dir_override(root.clone());
+        let db = root.join("sessions.db");
+        let mut manager = crate::persistence::session::SessionManager::new(&db);
+        manager.init().unwrap();
+        manager
+            .append_message(
+                "session-restore",
+                "user",
+                "恢复这条真实历史",
+                &Utc::now().to_rfc3339(),
+                Some("恢复这条真实历史"),
+            )
+            .unwrap();
+        let mut app = WorkbenchApp::from_config(&Config::default()).unwrap();
+        app.apply_effects(vec![UiEffect::RestoreSession]);
+        assert_eq!(app.session, "session-restore");
+        assert!(app
+            .state
+            .chat
+            .messages
+            .iter()
+            .any(|message| message.content == "恢复这条真实历史"));
+        let _ = std::fs::remove_dir_all(root);
     }
 }

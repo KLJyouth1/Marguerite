@@ -19,6 +19,7 @@ use marguerite_core::model::dual::StepStatus;
 use marguerite_core::model::llm::{LLMResponse, TokenUsage};
 use marguerite_core::types::Message;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 /// 场景 1：幻觉拦截闭环
@@ -151,7 +152,17 @@ async fn e2e_task_queue_background() {
     let _ = std::fs::remove_file(&path);
 }
 
+static TEMP_PATH_SEQUENCE: AtomicU64 = AtomicU64::new(0);
+
 /// 临时数据库路径
 fn temp_db(name: &str) -> PathBuf {
-    std::env::temp_dir().join(format!("marguerite_e2e_{name}_{}.db", std::process::id()))
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("system clock must be after Unix epoch")
+        .as_nanos();
+    let sequence = TEMP_PATH_SEQUENCE.fetch_add(1, Ordering::Relaxed);
+    std::env::temp_dir().join(format!(
+        "marguerite_e2e_{name}_{}_{nanos}_{sequence}.db",
+        std::process::id()
+    ))
 }

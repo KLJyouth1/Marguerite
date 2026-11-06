@@ -5,7 +5,7 @@
 //! `WorkbenchApp::apply_effects` 执行）。`WorkbenchState` 是不可变快照，渲染只读它。
 
 use std::collections::VecDeque;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crossterm::event::{KeyEvent, MouseEvent};
 use ratatui::text::Line;
@@ -405,6 +405,10 @@ pub struct WorkbenchState {
     pub active_sidebar: SlotId,
     /// 侧边栏待聚焦/展开的路径（`/open <path>` 设置，文件树消费）
     pub sidebar_open_path: Option<PathBuf>,
+    pub file_entries: Vec<String>,
+    pub file_error: Option<String>,
+    pub session_entries: Vec<String>,
+    pub session_error: Option<String>,
     /// 主区 Tab
     pub main_tab: MainTab,
     /// 右栏 Tab
@@ -481,6 +485,10 @@ impl WorkbenchState {
             active_activity: ActivityKind::Files,
             active_sidebar: SlotId::LeftSidebarFileTree,
             sidebar_open_path: None,
+            file_entries: Vec::new(),
+            file_error: None,
+            session_entries: Vec::new(),
+            session_error: None,
             main_tab: MainTab::Chat,
             rail_tab: RailTab::Agent,
             model_panel: ModelPanelView::default(),
@@ -514,6 +522,67 @@ impl WorkbenchState {
             // 桌宠 PetV2 默认初始化：idle、affinity=0、energy=80（与 Slot 原 fallback 一致）。
             // 后续若接入 /pet save/load 持久化，则在 state reduce 里替换为磁盘加载值。
             pet_v2: Some(crate::workbench::pet_v2::PetV2::default()),
+        }
+    }
+
+    pub fn refresh_file_panel(&mut self, workspace: &Path) {
+        let read_dir = match std::fs::read_dir(workspace) {
+            Ok(entries) => entries,
+            Err(error) => {
+                self.file_entries.clear();
+                self.file_error = Some(error.to_string());
+                return;
+            }
+        };
+        let mut directories = Vec::new();
+        let mut files = Vec::new();
+        for entry in read_dir.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+                directories.push(format!("{name}/"));
+            } else {
+                files.push(name);
+            }
+        }
+        directories.sort();
+        files.sort();
+        directories.extend(files);
+        directories.truncate(100);
+        self.file_entries = directories;
+        self.file_error = None;
+    }
+
+    pub fn refresh_session_panel(&mut self, db_path: &Path) {
+        if !db_path.exists() {
+            self.session_entries.clear();
+            self.session_error = None;
+            return;
+        }
+        let mut manager = crate::persistence::session::SessionManager::new(db_path);
+        if let Err(error) = manager.init() {
+            self.session_entries.clear();
+            self.session_error = Some(error.to_string());
+            return;
+        }
+        match manager.list_sessions(50) {
+            Ok(sessions) => {
+                self.session_entries = sessions
+                    .into_iter()
+                    .map(|session| {
+                        let title = if session.summary.trim().is_empty() {
+                            session.session_id
+                        } else {
+                            session.summary
+                        };
+                        format!("{title} ({} 条消息)", session.message_count)
+                    })
+                    .collect();
+                self.session_error = None;
+            }
+            Err(error) => {
+                self.session_entries.clear();
+                self.session_error = Some(error.to_string());
+            }
         }
     }
 
@@ -819,6 +888,10 @@ impl WorkbenchState {
                 }
                 _ => {}
             }
+        }
+
+        if k.code == KeyCode::Tab {
+            return vec![UiEffect::OpenCommandPalette];
         }
 
         // 上/下召回历史（非搜索态）
@@ -1256,6 +1329,16 @@ mod tests {
     }
 
     #[test]
+    fn test_tab_emits_open_command_palette() {
+        let mut state = WorkbenchState::new("s1".into(), "m".into());
+        let effects = state.reduce(UiEvent::Key(key(KeyCode::Tab, KeyModifiers::NONE)));
+        assert!(matches!(
+            effects.as_slice(),
+            [UiEffect::OpenCommandPalette]
+        ));
+    }
+
+    #[test]
     fn test_reduce_typing_appends_to_composer() {
         let mut s = WorkbenchState::new("s1".into(), "m".into());
         s.reduce(UiEvent::Key(key(KeyCode::Char('h'), KeyModifiers::NONE)));
@@ -1458,5 +1541,41 @@ mod tests {
             s.ingest(Envelope::new(EventType::Status, json!({"n":i}), "s1"));
         }
         assert_eq!(s.events.len(), 500);
+    }
+
+    #[test]
+    fn file_panel_loads_real_workspace_entries() {
+        let root = std::env::temp_dir().join(format!("mgt-tui-files-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(root.join("src")).unwrap();
+        std::fs::write(root.join("README.md"), "real").unwrap();
+        let mut state = WorkbenchState::new("s1".into(), "m".into());
+        state.refresh_file_panel(&root);
+        assert!(state.file_error.is_none());
+        assert_eq!(state.file_entries, vec!["src/", "README.md"]);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn session_panel_loads_real_session_manager_rows() {
+        let root = std::env::temp_dir().join(format!("mgt-tui-sessions-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&root).unwrap();
+        let db = root.join("sessions.db");
+        let mut manager = crate::persistence::session::SessionManager::new(&db);
+        manager.init().unwrap();
+        manager
+            .append_message(
+                "session-real",
+                "user",
+                "真实历史",
+                &chrono::Utc::now().to_rfc3339(),
+                Some("真实历史"),
+            )
+            .unwrap();
+        let mut state = WorkbenchState::new("s1".into(), "m".into());
+        state.refresh_session_panel(&db);
+        assert!(state.session_error.is_none());
+        assert_eq!(state.session_entries.len(), 1);
+        assert!(state.session_entries[0].contains("真实历史"));
+        let _ = std::fs::remove_dir_all(root);
     }
 }

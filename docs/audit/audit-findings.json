@@ -1,0 +1,479 @@
+{
+  "meta": {
+    "audit": "Marguerite deep defect hunt",
+    "date": "2026-11-02",
+    "repo": "d:\\Downloads\\Marguerite",
+    "head": "526c0a7 (master)",
+    "dirty_paths_at_start": 354,
+    "runtime": {
+      "gateway": "marguerite-core.exe gateway --port 18898 (MARGUERITE_CONFIG_DIR isolated)",
+      "dev_server": "vite 127.0.0.1:5185 (OPENSQUILLA_GATEWAY_URL=http://127.0.0.1:18898)",
+      "viewports": ["1440x900", "390x844"],
+      "routes_probed": 59,
+      "note": "端口 18790 上跑着用户的 marguerite-gui（PID 12744），全程未触碰"
+    },
+    "screenshots_root": "c:\\Users\\Administrator\\.trae-cn\\assistant\\2026-11-02\\deep-audit\\work\\shots\\"
+  },
+  "findings": [
+    {
+      "id": "AUD-01",
+      "title": "media 工具把 slideshow/concat 写进 schema enum，但分派里是 unreachable!() —— 选中即 panic",
+      "category": "半成品",
+      "severity": "P0",
+      "module": "core/tools/media",
+      "evidence": [
+        "core/src/tools/media.rs:653  ACTIONS 白名单含 slideshow / concat",
+        "core/src/tools/media.rs:918  input_schema 的 action.enum 直接暴露 ACTIONS ⇒ 模型会被告知这两个动作存在",
+        "core/src/tools/media.rs:953  校验只做 ACTIONS.contains() ⇒ 白名单放行",
+        "core/src/tools/media.rs:985-1100  match 只实现 probe/convert/frames/thumbnail，末尾 `_ => unreachable!(\"action 已白名单校验\")`",
+        "core/src/tools/media.rs:665-667  自注“已写好但尚未接线”"
+      ],
+      "impact": "模型或用户选 slideshow/concat 时进程 panic；该工具调用整体失败，同 session 的后续步骤可能一并崩。",
+      "verification": "读码确认（schema 与 match 两处逐行读过）",
+      "fix": "二选一：把两个 action 接上（slideshow_args / video_concat_args / concat_manifest 都已存在，只缺 match 臂与输入解析），或从 ACTIONS 与 schema enum 中摘掉。只改一处会留下第二个真相源。",
+      "effort": "M"
+    },
+    {
+      "id": "AUD-02",
+      "title": "channels.status / pairings / list 由 Rust 降级桩恒抢答，侧车在线时仍回 sidecar_unavailable",
+      "category": "真缺陷",
+      "severity": "P1",
+      "module": "core/gateway + webui/channels",
+      "evidence": [
+        "运行时实测（WS 直连 18898，侧车已连上）：channels.status => {\"channels\":[],\"degraded\":true,\"degradedReason\":\"sidecar_unavailable: Rust 无渠道适配器…\"}",
+        "core/src/gateway/methods.rs:376-378  channels.status/pairings/list 在 RUST_FIRST_METHODS",
+        "core/src/gateway/methods.rs:2457-2472  桩体硬编码空数组 + degraded:true",
+        "core/src/gateway/methods.rs:2452  紧邻注释称“只在侧车不可用时命中”，与实测相反",
+        "webui/src/views/ChannelsView.vue:575-583  只读 channelsData.channels，无配置回落",
+        "运行截图 shots/channels.png：页面只剩“Choose a platform to get started”，没有任何已配置渠道区"
+      ],
+      "impact": "双引擎模式下渠道列表恒空、degradedReason 声称侧车不可用（假话）；用户配置了渠道也看不见。",
+      "verification": "运行时实测 + 读码确认",
+      "fix": "按 docs/plans/2026-11-02-wiring-debt-ledger.md §3.7 三步：先对齐 rpc_channels.py 应答形状 → 再把这 3 条移入 PY_FIRST → 起真网关做 A/B 与 e2e 计数。",
+      "effort": "M"
+    },
+    {
+      "id": "AUD-03",
+      "title": "codeintel 索引库文件名带上 Windows 扩展长度前缀 \\\\?\\ 与非法字符 ?，索引永远打不开",
+      "category": "真缺陷",
+      "severity": "P1",
+      "module": "core/codeintel",
+      "evidence": [
+        "运行时实测：codeintel.status => {\"files\":0,\"symbols\":0,\"chunks\":0,\"error\":\"unable to open database file: …\\codeintel\\idx___?_D__Downloads_Marguerite.db\"}",
+        "core/src/codeintel/mod.rs:27  .canonicalize()（Windows 返回 \\\\?\\D:\\…）",
+        "core/src/codeintel/index.rs:228-232  key = workspace 字面量 replace(['\\\\','/',':'],\"_\")，只替换这三类 ⇒ `?` 留在文件名里"
+      ],
+      "impact": "Windows 上 codeintel 全族（status/index/search/symbols）恒失败且只回一句 error；符号骨架 / repo map 永不可用。Linux 不受影响，属平台型隐藏缺陷。",
+      "verification": "运行时实测 + 读码确认（error 里的 idx___?_ 与前缀替换算术完全对上）",
+      "fix": "filename key 用“去 \\\\?\\ 前缀 + 只保留 ASCII 字母数字与 _-”的白名单清洗，并加一条 Windows 路径单测（含 canonicalize 后的 \\\\?\\ 形态）。",
+      "effort": "S"
+    },
+    {
+      "id": "AUD-04",
+      "title": "自动化 Report / Distill / Custom 三类作业恒记 Success，结果文案是“占位完成”",
+      "category": "半成品",
+      "severity": "P1",
+      "module": "core/automation",
+      "evidence": [
+        "core/src/automation/mod.rs:313  JobKind::Report => (RunStatus::Success, Some(\"报告生成占位完成\"))",
+        "core/src/automation/mod.rs:314  JobKind::Distill => (RunStatus::Success, Some(\"记忆蒸馏占位完成\"))",
+        "core/src/automation/mod.rs:315-318  JobKind::Custom => Success + \"自定义命令占位执行: {command}\"",
+        "core/src/automation/mod.rs:305-306  注释自认“Report / Distill / Custom 仍为占位”"
+      ],
+      "impact": "定时报告、记忆蒸馏、自定义命令在台账里全是成功，用户拿不到任何产物；失败统计被永久洗白。",
+      "verification": "读码确认",
+      "fix": "三者改成如实状态（Unsupported/Skipped）并写明原因；真做则分别接 audit/报告生成器、memory distill、shell 执行器（后者必须走审批门）。",
+      "effort": "M"
+    },
+    {
+      "id": "AUD-05",
+      "title": "7 个 feature-gated 模块的 feature_enabled() 全仓只有定义或状态展示，没有行为门控",
+      "category": "只有壳",
+      "severity": "P1",
+      "module": "core/{context,memory,model,skills}",
+      "evidence": [
+        "全仓 `feature_enabled()` 命中 13 行：11 处定义 + 3 处调用（memory/inject.rs:135 真门控；tools/reliability.rs:567-568 仅状态字段）",
+        "零调用：core/src/context/compaction_policy.rs:160、core/src/memory/temporal.rs:342、core/src/memory/projection.rs:441、core/src/model/capability_matrix.rs:893、core/src/model/prompt_contract.rs:1114、core/src/model/prompt_cache_audit.rs:162、core/src/skills/invocation_policy.rs:75",
+        "各自模块头注释均写明“默认关闭”"
+      ],
+      "impact": "这 7 套能力（压缩策略 / 双时态事实 / L1-L2 投影 / 能力矩阵路由 / prompt 契约 / 缓存审计 / 技能调用策略）在运行时不参与任何决策；开 flag 也不会改变行为。",
+      "verification": "全仓 grep 计数（定义 11 / 调用 3）",
+      "fix": "逐个决定：接进真实调用点（大多数有明确的候选位置，如 context/compact.rs、model/router.rs、agent/stream_loop.rs），或删模块并在文档撤掉宣称。",
+      "effort": "L"
+    },
+    {
+      "id": "AUD-06",
+      "title": "Bloom 集成配置保存成功并发布快照，但三个字段全仓零读取",
+      "category": "半成品",
+      "severity": "P1",
+      "module": "core/gateway/onboarding + persistence/config",
+      "evidence": [
+        "core/src/gateway/onboarding.rs:646-652  写 cfg.bloom.selection_mode / all_failed_policy / candidates",
+        "core/src/gateway/onboarding.rs:657  publish_effective_config(cfg) ⇒ 看起来“立即生效”",
+        "全仓 grep：这三个字段只有定义（persistence/config.rs:400/403/406）与上面这一处写入，零读取",
+        "core/src/gateway/methods.rs:531-534  onboarding.router.configure / ensemble.configure / provider.configure 均在 RUST_FIRST ⇒ 侧车真实现永不执行"
+      ],
+      "impact": "设置页选型策略/失败策略/候选清单看似保存成功，运行行为完全不变；用户无法通过 UI 改变 Bloom 编排。",
+      "verification": "读码 + 全仓 grep",
+      "fix": "要么在 bloom 编排处读这三个字段并落成判定，要么把 RPC 交给侧车并删掉 Rust 写入面。",
+      "effort": "M"
+    },
+    {
+      "id": "AUD-07",
+      "title": "导师四道 Guard 开关只写配置，生产构造点用 Default::default()",
+      "category": "设计缺失",
+      "severity": "P1",
+      "module": "core/guard + gateway/config",
+      "evidence": [
+        "core/src/guard/mod.rs:180/190/198/204  确实按 config.syntax/semantic/fact/contract 分开关",
+        "core/src/chain/executor.rs:189  guards: Arc::new(GuardGateway::new(Default::default()))  ← 生产唯一构造点",
+        "core/src/gateway/config.rs:384/488  仅做 GET/PATCH 读写；core/src/gateway/server.rs:333 只读 approval_timeout_secs"
+      ],
+      "impact": "设置里关掉语法/语义/事实/契约检查，运行时仍全开；反过来也一样。开关是装饰性的。",
+      "verification": "读码确认（构造点 + 读取点）",
+      "fix": "把 cfg.guard 注入 executor 构造（或在 server 启动时 publish 到全局 GuardConfig）。",
+      "effort": "S"
+    },
+    {
+      "id": "AUD-08",
+      "title": "设备数字孪生页 props 永不传入，整页永久“演示数据”",
+      "category": "只有壳",
+      "severity": "P1",
+      "module": "webui/device-twin",
+      "evidence": [
+        "webui/src/components/device-twin/DeviceTwinStage.vue:108-111  defineProps<{configured?: boolean}>()",
+        "webui/src/router/sharedRoutes.ts:234  route 直接挂 component，无 props 传递",
+        "webui/src/components/device-twin/DeviceTwinStage.vue:114  configured = Boolean(props.configured) ⇒ 恒 false",
+        "device-twin/** 全目录 0 处 rpc 调用；运行截图 shots/device-twin.png 显示“演示数据 · 未连接真实设备”"
+      ],
+      "impact": "3D 冰箱永远连不上真实设备，inspect 标签恒 disabled；后端 devices.* 与它完全脱钩。",
+      "verification": "读码 + 运行时截图",
+      "fix": "接 devices.list / HA 适配器把 configured 与实体清单传进组件；或明确标注为教学模拟并从 Operate 导航撤下。",
+      "effort": "M"
+    },
+    {
+      "id": "AUD-09",
+      "title": "专家中心三个主按钮 catch 后静默，失败无任何反馈",
+      "category": "真缺陷",
+      "severity": "P1",
+      "module": "webui/expert-center",
+      "evidence": [
+        "webui/src/views/ExpertCenterView.vue:596  catch { /* 静默 */ }（保存组合）",
+        "webui/src/views/ExpertCenterView.vue:610  catch { /* 静默 */ }（删除组合）",
+        "webui/src/views/ExpertCenterView.vue:473-475  保存上限失败即 swarm=null"
+      ],
+      "impact": "点“保存组合/删除”失败时表单不清空也不报错，用户判定为“点了没反应”。",
+      "verification": "读码确认",
+      "fix": "与同页 confirm() 一致改用 pushToast / useToast 报错；至少把 error.message 显示出来。",
+      "effort": "S"
+    },
+    {
+      "id": "AUD-10",
+      "title": "任务记录删除失败只 console.warn，界面无反馈",
+      "category": "真缺陷",
+      "severity": "P1",
+      "module": "webui/sessions",
+      "evidence": [
+        "webui/src/views/SessionsView.vue:632-635  catch { console.warn('Delete failed: …'); return }",
+        "webui/src/views/SessionsView.vue:637-640  sessions.delete 未回报 deleted 时也只 console.warn",
+        "同文件 :276/:282 导入导出都走 pushToast，唯独删除没有"
+      ],
+      "impact": "确认删除后行不消失也没有提示，用户以为卡死并重复点击。",
+      "verification": "读码确认；运行时点“Delete session”能弹自定义确认框（截图 act-2），失败路径未构造",
+      "fix": "catch 分支补 pushToast(错误)，与导入导出同一条反馈通道。",
+      "effort": "S"
+    },
+    {
+      "id": "AUD-11",
+      "title": "10 个页面零 i18n：切到 en/ja 仍整页中文（含 4 个一级导航页）",
+      "category": "设计缺失",
+      "severity": "P1",
+      "module": "webui/i18n",
+      "evidence": [
+        "实测（useI18n / t( 计数均为 0）：ExpertCenterView.vue 884 行、PetView.vue 807、ControlCenterView.vue 690、AppControlView.vue 538、SplashView.vue 686、WallpaperView.vue 254、BrainView.vue 424、PokerView.vue 276、SshCollabView.vue 157、FleetView.vue 474",
+        "其中 Control Center(93)、Expert Center(85)、Fleet、App Control(91) 都带 nav:'primary'，是侧栏一级目的地",
+        "运行截图 shots/control-center.png：整页中文，顶栏语言为 English"
+      ],
+      "impact": "英文/日文用户在主导航一级页看到整页中文；与仓库自称的 6 locale 齐平不符。",
+      "verification": "运行时截图 + 逐文件计数",
+      "fix": "按页补 useI18n + locale key（6 份 locale 必须齐平，check-i18n.mjs 会守）。",
+      "effort": "L"
+    },
+    {
+      "id": "AUD-12",
+      "title": "移动端 390 用量页表格溢出被裁，且无横向滚动",
+      "category": "真缺陷",
+      "severity": "P1",
+      "module": "webui/usage mobile",
+      "evidence": [
+        "运行时实测 390x844：documentElement.scrollWidth == innerWidth（无横向滚动），但 table.usage-table right=742、8 个 th/td 右边界超出视口",
+        "运行截图 shots/m390-_usage.png：用量表右侧列被直接切掉"
+      ],
+      "impact": "手机上看不到后面的列，也没有任何方式滑出来；用量数据不可读。",
+      "verification": "运行时实测（几何量 + 截图）",
+      "fix": "给表格容器 overflow-x:auto 与 min-width，或在 <640 换卡片式行布局。",
+      "effort": "S"
+    },
+    {
+      "id": "AUD-13",
+      "title": "SandboxView 361 行整页无人挂载（死页）",
+      "category": "只有壳",
+      "severity": "P2",
+      "module": "webui/sandbox",
+      "evidence": [
+        "webui/src/views/SandboxView.vue:11  文件头自注“本视图不接路由（由协调者注册）”",
+        "webui/src/router/** 对 Sandbox 的 grep = 0",
+        "组件 0 处 rpc.call，只有 schedule 动画"
+      ],
+      "impact": "一整页做完了但用户永远看不到；settings 里的 Sandbox 面板是另一套实现，两套并存。",
+      "verification": "读码 + 路由 grep",
+      "fix": "挂到 /sandbox 并登记 nav meta，或删除并在 settings 里保留唯一实现。",
+      "effort": "S"
+    },
+    {
+      "id": "AUD-14",
+      "title": "/formation 已注册可直接访问，但数据全 mock、零 RPC",
+      "category": "只有壳",
+      "severity": "P2",
+      "module": "webui/formation",
+      "evidence": [
+        "webui/src/router/sharedRoutes.ts:178-181  路由行自注“前端骨架 · 全 mock …数据未接后端”",
+        "webui/src/features/formation/copy.ts:45,49  自标 MOCK DATA",
+        "运行实测：/formation 全站 11 条 RPC（全是 shell 基线），页面无任何自身数据请求"
+      ],
+      "impact": "演示深链会被当成真功能；四个面（开关/组织图/编排/预算）全是确定性假数据。",
+      "verification": "读码 + 运行时 RPC 计数",
+      "fix": "要么接线（team/workflow RPC 已有），要么在页面顶部加“演示数据”横幅并保持不可从导航到达。",
+      "effort": "M"
+    },
+    {
+      "id": "AUD-15",
+      "title": "Changelog 版本条目硬编码 v0.3 / v0.2，与运行时 0.2.20 脱节",
+      "category": "文档与实现不符",
+      "severity": "P2",
+      "module": "webui/changelog",
+      "evidence": [
+        "webui/src/views/ChangelogView.vue:35-50  硬编码 \"v0.3 · 2026-07-06\" / \"v0.2 · 2026-06\"",
+        "运行截图 shots/changelog.png：页脚 Ready v0.2.20，正文最新条目仍是 v0.3(2026-07-06)",
+        "整页 0 RPC，无数据源"
+      ],
+      "impact": "更新日志页面在撒谎：用户以为最新版本是 0.3，实际 0.2.20 的四个版本没有任何记录。",
+      "verification": "运行时截图",
+      "fix": "从 CHANGELOG.md 构建期注入或走 RPC；至少把版本号与日期对齐。",
+      "effort": "S"
+    },
+    {
+      "id": "AUD-16",
+      "title": "控制中心“4 端心跳”是构造值：Web 恒亮、GUI/TUI 恒灰",
+      "category": "半成品",
+      "severity": "P2",
+      "module": "webui/control-center",
+      "evidence": [
+        "webui/src/views/ControlCenterView.vue:286  const next = { web: true }",
+        "webui/src/views/ControlCenterView.vue:292  注释自认 GUI/TUI 恒灰、“真实 4 端探针后续接入”",
+        "运行截图 shots/control-center.png：CLI 绿、WebUI 绿、TUI/Tauri GUI 灰"
+      ],
+      "impact": "心跳面板给出未经探测的“健康”信号，正好是观测类页最不该有的失真。",
+      "verification": "运行时截图 + 读码",
+      "fix": "改成 host.metrics / 各入口真实心跳，或在未探测时显示“未探测”而不是恒亮绿灯。",
+      "effort": "S"
+    },
+    {
+      "id": "AUD-17",
+      "title": "island-game 每次加载都发 game.status（后端不存在），契约检查看不见",
+      "category": "半成品",
+      "severity": "P2",
+      "module": "webui/island-game",
+      "evidence": [
+        "webui/src/components/island/game/useEngineBridge.ts:178-179  注释“尚无 game.status（保留探测…）”，safeCall('game.status')",
+        "运行时实测：/island-game 触发 2 次 METHOD_NOT_FOUND（game.status）",
+        "core/src/gateway/methods.rs:2341-2342 只有 games.list / games.play",
+        "webui/scripts/check-rpc-contract.mjs:12-13  自注只校验 rpc.call('X') 字面量，safeCall/拼接不在视野内"
+      ],
+      "impact": "每次进入岛屿游戏页都产生两条错误帧与错误遥测；hasGameRpc 永远 false，游戏态字段永远不点亮。",
+      "verification": "运行时实测（rpcErrors 两条）+ 读码",
+      "fix": "要么实现 game.status，要么把探测改成 supportsMethod('game.status') 的本地查询（不发请求）。",
+      "effort": "S"
+    },
+    {
+      "id": "AUD-18",
+      "title": "设置页未知 :section 静默回落到默认分区，深链不报错",
+      "category": "设计缺失",
+      "severity": "P2",
+      "module": "webui/settings",
+      "evidence": [
+        "运行时实测：/settings/zzz-nonsense 打开设置对话框并选中 Model Service（activeRail=['Model Service']，dialogLen 1085，与 /settings 一致）",
+        "对照 /settings/plugins 正常切到 Plugins 面板（dialogLen 577）"
+      ],
+      "impact": "失效/改名的 section 深链不会告诉用户“这个分区不存在”，而是展示另一个分区的内容，容易误判“设置没生效”。",
+      "verification": "运行时实测（三档对照）",
+      "fix": "未知 section 落到一个显式“未找到该设置分区”状态，或跳到分区索引。",
+      "effort": "S"
+    },
+    {
+      "id": "AUD-19",
+      "title": "MARGUERITE_LEGACY_UI 用 is_ok() 判真值：=0 / =false 也会进旧 UI",
+      "category": "真缺陷",
+      "severity": "P2",
+      "module": "core/cli + tui",
+      "evidence": [
+        "tui/src/main.rs:33  if std::env::var(\"MARGUERITE_LEGACY_UI\").is_ok()",
+        "core/src/main.rs:41  同上",
+        "core/src/cli/program.rs:169  同上",
+        "同文件 tui/src/main.rs:9 文档写“仅当显式设置 =1 时回退”"
+      ],
+      "impact": "排障时按文档设 =0 期望关掉，实际仍进旧界面；环境变量语义与宣称相反。",
+      "verification": "读码确认（三处同一写法）",
+      "fix": "抽一个 env_flag() 帮助函数统一解析 1/true/yes，其余值视为关；三处一起改。",
+      "effort": "S"
+    },
+    {
+      "id": "AUD-20",
+      "title": "配置里有 4 个字段只有 schema 与读写，无运行时消费者",
+      "category": "设计缺失",
+      "severity": "P2",
+      "module": "core/persistence/config",
+      "evidence": [
+        "core/src/persistence/config.rs:425  pub cadence_ms（DreamConfig）；全仓对 dream.enabled/auto_schedule 有消费（gateway/cache.rs:189-190），cadence_ms 零命中",
+        "core/src/persistence/config.rs:model_routing.fixed_model / cross_provider_tiers：只在 core/src/gateway/config.rs:202-214/423-433 做 GET/PATCH 回环",
+        "core/src/persistence/config.rs:400-407  bloom.selection_mode / all_failed_policy / candidates（见 AUD-06）"
+      ],
+      "impact": "用户可以配置、可以读回、可以保存成功，但运行行为不变；属于“配置幻觉”。",
+      "verification": "全仓 grep 反查读取点",
+      "fix": "逐字段决定：接消费者或从 schema/设置 UI 摘除（摘除须同批改设置面板，避免留下无效控件）。",
+      "effort": "M"
+    },
+    {
+      "id": "AUD-21",
+      "title": "docs/cli-reference.md 只写 13 个子命令，实际 20 个；且仍宣称 egui 桌面、无 Web 端",
+      "category": "文档与实现不符",
+      "severity": "P2",
+      "module": "docs/cli-reference",
+      "evidence": [
+        "core/src/cli/argv.rs:88-109  SUBCOMMANDS 共 20 项",
+        "docs/cli-reference.md:58-303  只覆盖 13 项，缺 gateway/goal/capabilities/cache/dispatch/team/export-diagnostics",
+        "docs/cli-reference.md:11  “双原生前端（ratatui TUI / egui 桌面），无 Web 端”——与 AGENTS.md §1、gui/package.json:12、webui/ 主窗口事实相反"
+      ],
+      "impact": "新人按文档找不到 7 个子命令；架构描述指向已删除的 egui 桌面。",
+      "verification": "读码 + 读文档",
+      "fix": "补齐 7 条命令的权威说明（漂移门禁只按 `marguerite <sub>` 字面匹配，抓不到这两条）；重写 :11 的架构句。",
+      "effort": "S"
+    },
+    {
+      "id": "AUD-22",
+      "title": "rpc-contract-pin 文档与代码冲突：label 名不符、taskBall.notify 事件永不发送",
+      "category": "文档与实现不符",
+      "severity": "P2",
+      "module": "docs/plans + core/gateway",
+      "evidence": [
+        "docs/plans/2026-11-01-rpc-contract-pin.md:85 写 label:\"task-ball\"；core/src/gateway/task_ball.rs:39 实为 task-overlay",
+        "core/src/gateway/task_ball.rs:341-343  publish_notify 有意为空（注释写明不发）",
+        "core/src/events/envelope.rs:754 把同名事件列为不该被接受的幽灵名",
+        "docs/plans/2026-11-01-desktop-suite-design.md:20(D-3) 称 pending 取 chat::running_sessions().len()；task_ball.rs:364-367 实取 sessions_list(limit:200)，同文件 :18-21 注释又写 limit=50"
+      ],
+      "impact": "按契约文档实现的客户端会等一个永远不会来的事件，并对 label 做错判断；同一事实三处口径不一致。",
+      "verification": "读文档 + 读码",
+      "fix": "以代码为准回写文档；若确实要 notify 事件，则需新增 EventType 变体（不能只塞 payload 名字）。",
+      "effort": "S"
+    },
+    {
+      "id": "AUD-23",
+      "title": "键盘可达性：首 18 个 Tab 停点无一个是侧栏导航，且无 skip-link",
+      "category": "设计缺失",
+      "severity": "P2",
+      "module": "webui/a11y",
+      "evidence": [
+        "运行时实测 /chat 连按 Tab 18 次：Standard·Plan → Active model → 记忆楼层 → Add → Run mode → … → Send → Expand dock … → Collapse sidebar；侧栏 14 个目的地一个都没出现",
+        "无 hidden skip-link 命中（首个停点就是顶栏按钮）"
+      ],
+      "impact": "纯键盘用户要 Tab 穿过整个顶栏+composer 才能到导航；屏幕阅读器用户没有跳转主内容的快捷方式。",
+      "verification": "运行时实测（18 停点逐个记录）",
+      "fix": "加 skip-to-content 与 sidebar landmark，并把导航置于 DOM 前部或给 main 之前加 tabindex 顺序。",
+      "effort": "S"
+    },
+    {
+      "id": "AUD-24",
+      "title": "同一操作两套名词：aria-label“Delete session”，确认框标题“Delete task”",
+      "category": "设计缺失",
+      "severity": "P2",
+      "module": "webui/sessions",
+      "evidence": [
+        "运行时截图 shots/act-2-_sessions_Delete_session.png：确认框标题为“Delete task”",
+        "按钮 aria-label 为 “Delete session: 你好”（routes.json buttons 字段）",
+        "webui/src/views/SessionsView.vue:623  弹窗 body 用 sessions.delete.body"
+      ],
+      "impact": "A6 把「会话」改名为「任务记录」只改了可见文案，无障碍名与 i18n key 仍是 session；读屏与搜索都对不上。",
+      "verification": "运行时截图",
+      "fix": "统一词表：aria-label 与 i18n key 跟可见名词一起迁移（或反向把页面标题改回）。",
+      "effort": "S"
+    },
+    {
+      "id": "AUD-25",
+      "title": "小程序工作室空输入点 Scaffold / Diagnose 无任何校验反馈",
+      "category": "真缺陷",
+      "severity": "P2",
+      "module": "webui/miniapp",
+      "evidence": [
+        "运行时实测：brief 为空时点 Scaffold，rpc 增量 1（仅 shell 基线），无 toast、无内联错误、页面仍是“No project yet”",
+        "Diagnose 同样：rpc 增量 2，无反馈（截图 act-12 / act-13）"
+      ],
+      "impact": "主 CTA 点了没反应；用户无法知道是“缺输入”还是“功能坏了”。",
+      "verification": "运行时实测（两次点击均无 delta、无 toast）",
+      "fix": "空输入时按钮 disabled 或提交时给内联必填提示。",
+      "effort": "S"
+    },
+    {
+      "id": "AUD-26",
+      "title": "无壳窗口路由在非桌面平台回落到 404 页面（meta.platforms 宣称 web+desktop）",
+      "category": "设计缺失",
+      "severity": "P2",
+      "module": "webui/router",
+      "evidence": [
+        "运行时实测：web 平台打开 /control/task-overlay 渲染“404 Page not found”，且整条侧栏仍在（截图 shots/task-overlay.png）",
+        "webui/src/router/desktopRoutes.ts:29-41  route meta.platforms=['web','desktop']",
+        "webui/src/router/index.ts  只有 platform.capabilities.isDesktop 才注册 desktopRoutes"
+      ],
+      "impact": "宣称与注册条件矛盾；直接访问该深链会看到 404 而不是说明“仅桌面窗口可用”。",
+      "verification": "运行时实测 + 读码",
+      "fix": "把 meta.platforms 改成 ['desktop']，并给非桌面访问一个说明页；或注册一个提示路由。",
+      "effort": "S"
+    },
+    {
+      "id": "AUD-27",
+      "title": "goal.* 命名空间用私有错误码 GOAL_UNKNOWN_METHOD，客户端按 METHOD_NOT_FOUND 分支会漏判",
+      "category": "架构债",
+      "severity": "P2",
+      "module": "core/gateway/goal",
+      "evidence": [
+        "运行时实测：goal.list => {\"code\":\"GOAL_UNKNOWN_METHOD\",\"message\":\"未知目标方法: goal.list\"}",
+        "对比其它前缀（game.status / desktop.snapshot）回标准 METHOD_NOT_FOUND"
+      ],
+      "impact": "同一类“方法不存在”出现两种错误码；前端若按 code 判降级会漏掉 goal 族。",
+      "verification": "运行时实测（同一次 WS 会话内对照）",
+      "fix": "未知子方法统一回 METHOD_NOT_FOUND；私有码只用于业务错误。",
+      "effort": "S"
+    }
+  ],
+  "excluded": [
+    {
+      "item": "ReferenceError: withExtras is not defined（移动端 /sessions 首测）",
+      "reason": "两次 9s 重测未复现；全仓（src + dist + node_modules 抽样）grep withExtras = 0。判定为并发会话编辑期间 vite 的瞬时坏模块，不计入缺陷。"
+    },
+    {
+      "item": "移动端 /chat 首测停在未上样式的 boot splash",
+      "reason": "9s 重测正常渲染（bodyLen 2067，boot 节点已移除）。属冷加载耗时 >3.8s 的观察，不是缺陷；未做性能结论。"
+    },
+    {
+      "item": "DockHost 的 terminal / logs 两个标签",
+      "reason": "webui/src/components/shell/DockTaskFeed.vue:1-8 注释明确三标签是同一份真实任务流的三切面，非假数据。不判为壳。"
+    },
+    {
+      "item": "taskBall.notify 函数体为空",
+      "reason": "core/src/gateway/task_ball.rs:333-343 是有设计决策与理由的空实现，不是遗留壳；只有文档仍在宣称该事件（已计入 AUD-22）。"
+    },
+    {
+      "item": "desktop.* 9 条 RPC 双面",
+      "reason": "docs/plans/2026-11-02-wiring-debt-ledger.md §3 已记，不重复计数。"
+    }
+  ]
+}

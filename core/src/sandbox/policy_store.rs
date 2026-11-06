@@ -48,7 +48,6 @@ fn default_policy() -> Value {
         },
         "commands": {
             "requireApprovalPrefixes": [],
-            "autoAllowPrefixes": [],
             "systemTools": "auto",
         },
         "network": {
@@ -63,6 +62,13 @@ fn default_policy() -> Value {
             "gitBash": true,
         },
     })
+}
+
+fn without_auto_allow_prefixes(mut policy: Value) -> Value {
+    if let Some(commands) = policy.get_mut("commands").and_then(Value::as_object_mut) {
+        commands.remove("autoAllowPrefixes");
+    }
+    policy
 }
 
 /// 被 `runtimes` 段管理的解释器/工具链名（与 webui `runtimes` 键一一对应）。
@@ -211,7 +217,7 @@ pub fn from_typed(tier: &SandboxPolicy, tight: &SandboxTightening, base: Option<
         "policy": serde_json::to_value(tier).unwrap_or(Value::Null),
         "extraWritableRoots": json!(from_pathbufs(&tight.extra_writable_roots)),
     });
-    out
+    without_auto_allow_prefixes(out)
 }
 
 fn to_pathbufs(arr: &[Value]) -> Vec<PathBuf> {
@@ -265,7 +271,9 @@ impl SandboxPolicyStore {
 
     fn load(&self) -> Value {
         match std::fs::read_to_string(&self.path) {
-            Ok(raw) => serde_json::from_str(&raw).unwrap_or_else(|_| default_policy()),
+            Ok(raw) => serde_json::from_str(&raw)
+                .map(without_auto_allow_prefixes)
+                .unwrap_or_else(|_| default_policy()),
             Err(_) => default_policy(),
         }
     }
@@ -288,6 +296,7 @@ impl SandboxPolicyStore {
 
     /// 无条件保存策略（返回新的 policyVersion）
     pub fn save_policy(&self, mut policy: Value) -> Value {
+        policy = without_auto_allow_prefixes(policy);
         let version = policy["policyVersion"].as_u64().unwrap_or(1) + 1;
         policy["policyVersion"] = json!(version);
         let _ = self.save(&policy);
@@ -343,6 +352,70 @@ pub fn policy_update(base_version: u64, policy: Value) -> Result<Value, String> 
         .update(base_version, policy)
 }
 
+/// Rust 模型与工具请求的统一出网闸门。
+///
+/// 每次请求都重新读取策略，不能只在 HTTP client 创建时判断：共享 client 缓存、
+/// 长连接与运行中修改开关都必须遵守同一份当前策略。
+pub mod egress_guard {
+    use super::{Config, SandboxPolicyStore};
+
+    pub const CODE: &str = "SANDBOX_NETWORK_BLOCKED";
+    pub const MESSAGE: &str =
+        "网络访问已被沙箱策略禁用；请在设置 → 沙箱 → 网络中调整策略后重试";
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct NetworkBlocked;
+
+    impl NetworkBlocked {
+        pub const fn code(self) -> &'static str {
+            CODE
+        }
+
+        pub const fn message(self) -> &'static str {
+            MESSAGE
+        }
+    }
+
+    impl std::fmt::Display for NetworkBlocked {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            write!(f, "{CODE}: {MESSAGE}")
+        }
+    }
+
+    impl std::error::Error for NetworkBlocked {}
+
+    #[cfg(test)]
+    thread_local! {
+        static DATA_DIR_OVERRIDE: std::cell::RefCell<Option<std::path::PathBuf>> = const { std::cell::RefCell::new(None) };
+    }
+
+    /// 测试线程独立的策略目录；避免临时 `blockAllNetwork` 经进程环境变量误伤其它用例。
+    #[cfg(test)]
+    pub(crate) fn set_data_dir_for_test(
+        path: Option<std::path::PathBuf>,
+    ) -> Option<std::path::PathBuf> {
+        DATA_DIR_OVERRIDE.with(|cell| std::mem::replace(&mut *cell.borrow_mut(), path))
+    }
+
+    fn data_dir() -> std::path::PathBuf {
+        #[cfg(test)]
+        if let Some(dir) = DATA_DIR_OVERRIDE.with(|cell| cell.borrow().clone()) {
+            return dir;
+        }
+        Config::data_dir()
+    }
+
+    /// 在真实请求发送前调用；开启时返回统一策略错误，不发起 DNS/TCP 请求。
+    pub fn check() -> Result<(), NetworkBlocked> {
+        let policy = SandboxPolicyStore::new(&data_dir()).read();
+        let blocked = policy
+            .pointer("/network/blockAllNetwork")
+            .and_then(serde_json::Value::as_bool)
+            .unwrap_or(false);
+        if blocked { Err(NetworkBlocked) } else { Ok(()) }
+    }
+}
+
 /// `sandbox.run_mode.preference.get / set` 落盘（`data_dir/run-mode.json`）
 pub fn run_mode_get() -> Value {
     let path = Config::data_dir().join("run-mode.json");
@@ -358,10 +431,22 @@ pub fn run_mode_set(mode: &str) -> Value {
     let mode = if mode == "safe" { "safe" } else { "full" };
     let path = Config::data_dir().join("run-mode.json");
     if let Some(dir) = path.parent() {
-        let _ = std::fs::create_dir_all(dir);
+        if let Err(e) = std::fs::create_dir_all(dir) {
+            return json!({
+                "ok": false,
+                "code": "SANDBOX_RUN_MODE_SAVE_FAILED",
+                "error": format!("创建运行模式目录失败 {}：{}", dir.display(), e),
+            });
+        }
     }
-    let _ = std::fs::write(&path, json!({ "runMode": mode }).to_string());
-    json!({ "runMode": mode, "source": "config" })
+    if let Err(e) = std::fs::write(&path, json!({ "runMode": mode }).to_string()) {
+        return json!({
+            "ok": false,
+            "code": "SANDBOX_RUN_MODE_SAVE_FAILED",
+            "error": format!("保存运行模式失败 {}：{}", path.display(), e),
+        });
+    }
+    json!({ "ok": true, "runMode": mode, "source": "config" })
 }
 
 #[cfg(test)]
@@ -401,6 +486,48 @@ mod tests {
         // 再读应持久化
         let s2 = SandboxPolicyStore::new(&dir);
         assert_eq!(s2.read()["policyVersion"], 2);
+    }
+
+    #[test]
+    fn auto_allow_prefixes_are_removed_from_policy_surface() {
+        let mut policy = default_policy();
+        policy["commands"]["autoAllowPrefixes"] = json!([["git", "push"]]);
+        assert!(default_policy()["commands"].get("autoAllowPrefixes").is_none());
+
+        let dir = std::env::temp_dir().join(format!("mgt-pstore-auto-{}", uuid::Uuid::new_v4()));
+        let store = SandboxPolicyStore::new(&dir);
+        let saved = store.update(1, policy.clone()).unwrap();
+        assert!(saved["commands"].get("autoAllowPrefixes").is_none());
+        let raw = std::fs::read_to_string(dir.join("sandbox-policy.json")).unwrap();
+        assert!(!raw.contains("autoAllowPrefixes"));
+        assert!(SandboxPolicyStore::new(&dir).read()["commands"]
+            .get("autoAllowPrefixes")
+            .is_none());
+
+        let projected = from_typed(
+            &crate::sandbox::policy::SandboxPolicy::default(),
+            &crate::sandbox::policy::SandboxTightening::default(),
+            Some(&policy),
+        );
+        assert!(projected["commands"].get("autoAllowPrefixes").is_none());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn run_mode_set_reports_write_failure() {
+        let _serial = crate::tests::test_serialization::lock_blocking();
+        let dir = crate::tests::test_serialization::unique_temp_path("run-mode-save");
+        std::fs::create_dir_all(&dir).unwrap();
+        let data_dir = crate::tests::test_serialization::EnvVarGuard::set("MARGUERITE_DATA_DIR", &dir);
+        std::fs::create_dir_all(dir.join("run-mode.json")).unwrap();
+        let result = run_mode_set("safe");
+        let persisted = run_mode_get();
+        drop(data_dir);
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        assert_eq!(result["ok"], false, "写盘失败不得冒充成功：{result}");
+        assert_eq!(result["code"], "SANDBOX_RUN_MODE_SAVE_FAILED");
+        assert_eq!(persisted["runMode"], "full");
     }
 
     /// Windows 专属：`builtin_deny_write_paths()` 按 `USERPROFILE` 拼 Windows 相对路径，

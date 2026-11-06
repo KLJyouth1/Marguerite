@@ -411,6 +411,42 @@
           "markdownDescription": "Enables the launch_downloader command without any pre-configured scope."
         },
         {
+          "description": "Enables the license_activate command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-license-activate",
+          "markdownDescription": "Enables the license_activate command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the license_asset_download command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-license-asset-download",
+          "markdownDescription": "Enables the license_asset_download command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the license_assets_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-license-assets-list",
+          "markdownDescription": "Enables the license_assets_list command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the license_logout command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-license-logout",
+          "markdownDescription": "Enables the license_logout command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the license_refresh command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-license-refresh",
+          "markdownDescription": "Enables the license_refresh command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the license_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-license-status",
+          "markdownDescription": "Enables the license_status command without any pre-configured scope."
+        },
+        {
           "description": "Enables the notify_turn_ended command without any pre-configured scope.",
           "type": "string",
           "const": "allow-notify-turn-ended",
@@ -595,6 +631,42 @@
           "type": "string",
           "const": "deny-launch-downloader",
           "markdownDescription": "Denies the launch_downloader command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the license_activate command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-license-activate",
+          "markdownDescription": "Denies the license_activate command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the license_asset_download command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-license-asset-download",
+          "markdownDescription": "Denies the license_asset_download command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the license_assets_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-license-assets-list",
+          "markdownDescription": "Denies the license_assets_list command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the license_logout command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-license-logout",
+          "markdownDescription": "Denies the license_logout command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the license_refresh command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-license-refresh",
+          "markdownDescription": "Denies the license_refresh command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the license_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-license-status",
+          "markdownDescription": "Denies the license_status command without any pre-configured scope."
         },
         {
           "description": "Denies the notify_turn_ended command without any pre-configured scope.",

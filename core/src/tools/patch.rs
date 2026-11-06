@@ -231,22 +231,12 @@ pub fn apply_to_registry(
 mod tests {
     use super::*;
 
-    /// 环境变量是**进程级**的：本模块内触碰 `ENV_TOOL_PATCH_FILE` 的用例必须串行，
-    /// 否则会互相改掉对方的路径。另外这些用例一律只用**不存在的工具名**，
-    /// 这样即使环境变量在并行执行的其它用例（如 `Orchestrator::new`）眼里短暂可见，
-    /// 也绝不可能改变真实工具面——本轮已实测过一次这类串扰误伤。
-    static ENV_LOCK: Mutex<()> = Mutex::new(());
+    use crate::tests::test_serialization::{lock_blocking, unique_temp_path, EnvVarGuard};
 
+    /// 环境变量是**进程级**的：触碰 `ENV_TOOL_PATCH_FILE` 的用例经统一闸串行。
+    /// 这些用例一律只用**不存在的工具名**，避免影响真实工具面。
     fn tmp_path(tag: &str) -> PathBuf {
-        use std::sync::atomic::{AtomicU64, Ordering};
-        static SEQ: AtomicU64 = AtomicU64::new(0);
-        let seq = SEQ.fetch_add(1, Ordering::SeqCst);
-        std::env::temp_dir().join(format!(
-            "mgt_tool_patch_{}_{}_{}.json",
-            std::process::id(),
-            tag,
-            seq
-        ))
+        unique_temp_path(tag).with_extension("json")
     }
 
     #[test]
@@ -301,10 +291,10 @@ mod tests {
     /// 读失败时回退到进程内 last-good（而不是放回被禁工具）。
     #[test]
     fn current_falls_back_to_last_good_when_file_breaks() {
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = lock_blocking();
         reset_cache_for_test();
         let p = tmp_path("fallback");
-        std::env::set_var(ENV_TOOL_PATCH_FILE, &p);
+        let _env = EnvVarGuard::set(ENV_TOOL_PATCH_FILE, p.as_os_str());
         // 刻意用不存在的工具名：环境变量在并行用例眼里短暂可见，也不能改变真实工具面。
         let fake = "zz_not_a_real_tool";
 
@@ -322,7 +312,6 @@ mod tests {
             "坏文件不得把已禁用工具放回来（last-good 回退）"
         );
 
-        std::env::remove_var(ENV_TOOL_PATCH_FILE);
         reset_cache_for_test();
         let _ = std::fs::remove_file(&p);
     }
@@ -341,19 +330,20 @@ mod tests {
 
     #[test]
     fn patch_path_honours_env_override() {
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let p = tmp_path("env");
-        std::env::set_var(ENV_TOOL_PATCH_FILE, &p);
-        assert_eq!(patch_path(), p);
-        std::env::remove_var(ENV_TOOL_PATCH_FILE);
+        let _guard = lock_blocking();
+        let _default_env = EnvVarGuard::remove(ENV_TOOL_PATCH_FILE);
         assert!(patch_path().ends_with("tool_patch.json"));
+
+        let p = tmp_path("env");
+        let _override_env = EnvVarGuard::set(ENV_TOOL_PATCH_FILE, p.as_os_str());
+        assert_eq!(patch_path(), p);
     }
 
     /// 端到端：补丁叠加到**真实**内置工具注册表后，被禁工具确实从工具面消失，
     /// 未禁用的工具一个都不少；补丁里不存在的名字如实计入「未生效」。
     #[test]
     fn patch_removes_real_builtin_tool_from_surface() {
-        let dir = std::env::temp_dir().join(format!("mgt_tool_patch_ws_{}", std::process::id()));
+        let dir = unique_temp_path("tool-patch-workspace");
         let _ = std::fs::create_dir_all(&dir);
         let mut reg = crate::mcp::registry::ToolRegistry::new();
         crate::tools::register_builtin_tools(&mut reg, &dir, None, None, None)

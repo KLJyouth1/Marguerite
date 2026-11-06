@@ -62,7 +62,9 @@ fn normalize_host(host: &str) -> String {
     let host = host.rsplit('@').next().unwrap_or(host);
     let host = host.split(':').next().unwrap_or(host);
     let host = host.trim_end_matches('.').to_ascii_lowercase();
-    host.strip_prefix("www.").unwrap_or(host.as_str()).to_string()
+    host.strip_prefix("www.")
+        .unwrap_or(host.as_str())
+        .to_string()
 }
 
 /// 该 url 是否为某搜索引擎的**首页**（域名在黑名单 **且** 路径为空/根）。
@@ -109,8 +111,8 @@ const DICTIONARY_TITLE_MARKERS: &[&str] = &[
     "读音",
     "用法_例句",
     "中文翻译",
-    "词典",          // 「THREE中文 (简体)翻译：剑桥词典」
-    "英文单词",      // 「three（表示数字3的英文单词）_百度百科」
+    "词典",     // 「THREE中文 (简体)翻译：剑桥词典」
+    "英文单词", // 「three（表示数字3的英文单词）_百度百科」
     "definition & meaning",
     "definition of",
     "meaning in",
@@ -118,8 +120,18 @@ const DICTIONARY_TITLE_MARKERS: &[&str] = &[
 
 /// 查询自带「查词/释义」意图的特征词。命中即**不**启用词典门禁。
 const DEFINITION_INTENT_MARKERS: &[&str] = &[
-    "意思", "翻译", "读音", "怎么读", "音标", "词典", "释义",
-    "define", "meaning", "definition", "translate", "translation",
+    "意思",
+    "翻译",
+    "读音",
+    "怎么读",
+    "音标",
+    "词典",
+    "释义",
+    "define",
+    "meaning",
+    "definition",
+    "translate",
+    "translation",
 ];
 
 /// 查询是否在寻求「词义/翻译」——此时词典结果正是用户要的，不能剔。

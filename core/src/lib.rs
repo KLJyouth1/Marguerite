@@ -25,6 +25,7 @@ pub mod context;
 /// 落盘台账 + 授权流注册表（方法/通知/提示/结算）。
 pub mod credentials;
 pub mod deploy;
+#[cfg(test)]
 pub mod dev;
 pub mod desktop_automation;
 /// 万物互联设备总线（WP1）：统一设备注册 + 危险等级 L0-L3 + 协议 adapter
@@ -55,6 +56,7 @@ pub mod guard;
 /// 原生 harness 层：子代理隔离运行时、生命周期钩子、动态模型路由、
 /// git 检查点、能力注册表。为原生（Rust）智能体提供可复用的 Execution-Harness。
 pub mod harness;
+pub mod harness_evo;
 pub mod intent;
 pub mod kb;
 /// 对话产线（Conversation Line）：把「蜂群/专家团/子智能体/主智能体」从互斥挡位
@@ -91,6 +93,7 @@ pub mod proc;
 pub mod projection;
 pub mod pyengine;
 pub mod rbac;
+#[cfg(test)]
 pub mod recovery;
 pub mod research;
 /// 代码审查报告（线 A）：`review.diff` / `review.applyFix` 的确定性命中面。
@@ -129,6 +132,7 @@ pub mod workbench;
 /// DSH workflow/ralph 移植（上游 dsh-tool-workflow + dsh-tool-ralph）：
 /// 声明式 WorkflowSpec（阶段内 fan-out、阶段间屏障、单条失败不拖垮整轮）+
 /// Ralph 每轮全新子代理循环（工作区共享记忆、有界结构化报告）。
+#[cfg(test)]
 pub mod workflow;
 
 /// T-1.8 / DSH 跨模块闭环测试骨架（仅 `cfg(test)` 编译，**不导出任何生产符号**）。
@@ -139,6 +143,7 @@ pub mod workflow;
 #[cfg(test)]
 pub mod tests {
     pub mod dsh_e2e;
+    pub mod test_serialization;
     pub mod team_kernel_e2e;
     /// 联合调用闭环集成测试（v10）：模型路由 → 智能体 → 工具 串起来（离线 mock）。
     pub mod joint_call;

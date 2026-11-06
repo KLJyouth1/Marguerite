@@ -34,7 +34,7 @@ export function resolveChatHistoryRecoveryState(
 export function visibleChatHistoryRecoveryState(
   state: ChatHistoryRecoveryState,
 ): ChatHistoryRecoveryState {
-  return state === 'history-loading' ? null : state
+  return state
 }
 
 export function shouldShowConfirmedEmptySession(options: {

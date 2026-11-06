@@ -98,3 +98,176 @@ fn content_length(headers: &[u8]) -> Option<usize> {
         .parse::<usize>()
         .ok()
 }
+
+// ───────────────────────────────────────────────────────────────────────────
+// 网络禁用真实对照：TCP 计数服务器 + 线程局部策略目录。
+// ───────────────────────────────────────────────────────────────────────────
+
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use tokio::io::AsyncWriteExt;
+
+#[derive(Debug)]
+struct CountingResponse {
+    status: u16,
+    body: String,
+    content_type: String,
+}
+
+#[derive(Debug, Default)]
+struct CountingState {
+    hits: usize,
+    request_lines: Vec<String>,
+    response: Option<CountingResponse>,
+}
+
+/// 真实 TCP HTTP 服务器：每个完整请求计数并记录请求行，响应可随测试阶段切换。
+pub(crate) struct CountingHttpServer {
+    addr: std::net::SocketAddr,
+    state: Arc<Mutex<CountingState>>,
+    accept_task: tokio::task::JoinHandle<()>,
+}
+
+impl CountingHttpServer {
+    pub(crate) async fn start(status: u16, body: &str, content_type: &str) -> Self {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("绑定真实计数服务器");
+        let addr = listener.local_addr().expect("读取计数服务器地址");
+        let state = Arc::new(Mutex::new(CountingState {
+            hits: 0,
+            request_lines: Vec::new(),
+            response: Some(CountingResponse {
+                status,
+                body: body.to_string(),
+                content_type: content_type.to_string(),
+            }),
+        }));
+        let server_state = state.clone();
+        let accept_task = tokio::spawn(async move {
+            loop {
+                let Ok((mut socket, _)) = listener.accept().await else {
+                    break;
+                };
+                let connection_state = server_state.clone();
+                tokio::spawn(async move {
+                    let request = read_request_full(&mut socket).await;
+                    if request.is_empty() {
+                        return;
+                    }
+                    let request_line = String::from_utf8_lossy(&request)
+                        .lines()
+                        .next()
+                        .unwrap_or("<invalid request>")
+                        .to_string();
+                    let response = {
+                        let mut state = connection_state.lock().unwrap_or_else(|e| e.into_inner());
+                        state.hits += 1;
+                        state.request_lines.push(request_line.clone());
+                        state.response.as_ref().map(|r| {
+                            (r.status, r.body.clone(), r.content_type.clone())
+                        })
+                    };
+                    let Some((status, body, content_type)) = response else {
+                        return;
+                    };
+                    let reason = if status == 200 { "OK" } else { "I'm Teapot" };
+                    let head = format!(
+                        "HTTP/1.1 {status} {reason}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        body.len()
+                    );
+                    let _ = socket.write_all(head.as_bytes()).await;
+                    let _ = socket.write_all(body.as_bytes()).await;
+                    let _ = socket.flush().await;
+                    println!("EGRESS_SERVER hit request={request_line} status={status}");
+                });
+            }
+        });
+        Self {
+            addr,
+            state,
+            accept_task,
+        }
+    }
+
+    pub(crate) fn addr(&self) -> std::net::SocketAddr {
+        self.addr
+    }
+
+    pub(crate) fn url(&self, path: &str) -> String {
+        format!("http://{}{}", self.addr, path)
+    }
+
+    pub(crate) fn hits(&self) -> usize {
+        self.state.lock().unwrap_or_else(|e| e.into_inner()).hits
+    }
+
+    pub(crate) fn request_lines(&self) -> Vec<String> {
+        self.state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .request_lines
+            .clone()
+    }
+
+    pub(crate) fn set_response(&self, status: u16, body: &str, content_type: &str) {
+        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        state.response = Some(CountingResponse {
+            status,
+            body: body.to_string(),
+            content_type: content_type.to_string(),
+        });
+    }
+}
+
+impl Drop for CountingHttpServer {
+    fn drop(&mut self) {
+        self.accept_task.abort();
+    }
+}
+
+/// 独立策略目录与线程局部覆盖恢复；串行持有，避免五类测试互相覆盖开关。
+pub(crate) struct EgressPolicyGuard {
+    dir: PathBuf,
+    previous_data_dir: Option<PathBuf>,
+    _lock: std::sync::MutexGuard<'static, ()>,
+}
+
+static EGRESS_ENV_LOCK: Mutex<()> = Mutex::new(());
+
+impl EgressPolicyGuard {
+    pub(crate) fn new(enabled: bool) -> Self {
+        let lock = EGRESS_ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = std::env::temp_dir().join(format!(
+            "mgt-egress-policy-{}",
+            uuid::Uuid::new_v4().simple()
+        ));
+        std::fs::create_dir_all(&dir).expect("创建隔离策略目录");
+        let previous_data_dir = crate::sandbox::policy_store::egress_guard::set_data_dir_for_test(
+            Some(dir.clone()),
+        );
+        let guard = Self {
+            dir,
+            previous_data_dir,
+            _lock: lock,
+        };
+        guard.set(enabled);
+        guard
+    }
+
+    pub(crate) fn set(&self, enabled: bool) {
+        let store = crate::sandbox::policy_store::SandboxPolicyStore::new(&self.dir);
+        let mut policy = store.read();
+        policy["network"]["blockAllNetwork"] = serde_json::Value::Bool(enabled);
+        store.save_policy(policy);
+    }
+}
+
+impl Drop for EgressPolicyGuard {
+    fn drop(&mut self) {
+        crate::sandbox::policy_store::egress_guard::set_data_dir_for_test(
+            self.previous_data_dir.clone(),
+        );
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}

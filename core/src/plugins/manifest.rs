@@ -285,6 +285,7 @@ impl PluginManifest {
     }
 
     /// 推导能力名集合（显式 capabilities + 各子结构自动登记键 + events 派生订阅能力）。
+    #[doc(hidden)]
     fn derived_capabilities(&self) -> Vec<String> {
         let mut caps: Vec<String> = self.capabilities.clone();
         for h in &self.hooks {
@@ -413,9 +414,8 @@ impl PluginManifest {
     }
 }
 
-/// 把 `PluginManifest` 桥接为原生 `Plugin` 实现。
-///
-/// 这样一份声明式清单即可 `register` 进既有 `PluginRegistry`，与原生编译期插件共存。
+#[doc(hidden)]
+/// 把 `PluginManifest` 桥接为原生 `Plugin` 实现；仅为集成测试保留。
 pub struct ManifestPlugin {
     manifest: PluginManifest,
     /// 派生能力（构造时算好，确保 `capabilities()` 稳定）
@@ -601,7 +601,8 @@ where
     reg
 }
 
-/// 把清单注册进既有 `PluginRegistry`（桥接为 `ManifestPlugin`）。
+#[doc(hidden)]
+/// 把清单注册进旧 `PluginRegistry`；仅为第三方集成测试保留，生产未启用。
 pub fn register_manifests(registry: &mut PluginRegistry, manifests: &[PluginManifest]) {
     for m in manifests {
         registry.register(Arc::new(ManifestPlugin::new(m.clone())));

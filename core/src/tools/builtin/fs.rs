@@ -84,9 +84,8 @@ fn read_dedupe_enabled() -> bool {
 
 pub(crate) fn read_file_tool(workspace: impl Into<RootSet>) -> Box<dyn ToolExecutor> {
     let workspace: RootSet = workspace.into();
-    let seen: ReadSeen = std::sync::Arc::new(std::sync::Mutex::new(
-        std::collections::HashMap::new(),
-    ));
+    let seen: ReadSeen =
+        std::sync::Arc::new(std::sync::Mutex::new(std::collections::HashMap::new()));
     boxed(
         "read_file",
         "读取工作区内文本文件内容（多根会话会按注册顺序查找同名文件）。参数: path(相对路径), limit(可选, 限制行数), force(可选, true=文件未改动也重发全文)",

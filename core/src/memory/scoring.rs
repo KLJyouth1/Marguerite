@@ -44,7 +44,7 @@
 //!
 //! # 规则二：截断只看本轮正证据候选的分布
 //!
-//! `cutoff = P25(本轮正证据分数)`，`keeps(cutoff, r) = cutoff 存在且 r ≥ cutoff`。
+//! `cutoff = P60(本轮正证据分数)`，`keeps(cutoff, r) = cutoff 存在且 r ≥ cutoff`。
 //!
 //! 绝对门的失败模式是**饿死**而不是「排错序」：实测中文改写档最佳余弦中位数
 //! **0.346**，恰好压在 0.35 门下 —— 于是那一整档什么都不注入，表现是「记忆像不存在」。
@@ -63,8 +63,8 @@
 /// ⚠️ 它**不决定丢弃**（丢弃只由 [`keeps`] 决定）。历史名字叫「余弦门控阈值」，
 /// `memory.tiered.status` 沿用该键名以保持口径连续。
 pub const WEAK_EVIDENCE: f64 = 0.35;
-/// 相对截断分位：从本轮**正证据**候选的分数分布取 P25（最近秩），保留其上候选。
-pub const RELATIVE_KEEP_QUANTILE: f64 = 0.25;
+/// 相对截断分位：从本轮**正证据**候选的分数分布取 P60（最近秩），保留其上候选。
+pub const RELATIVE_KEEP_QUANTILE: f64 = 0.60;
 
 /// 默认的本地后端（`LocalEmbedding` / `local-hash`）**是否承载真实语义**。
 ///
@@ -100,7 +100,7 @@ pub fn coverage(query_word_count: usize, shared: usize) -> f64 {
 /// 决定语义能否单独成立，默认后端直接记 0。
 ///
 /// 2026-11-03 分位扫描证明 `max(coverage, cosine)` 会让哈希碰撞抬高噪声：
-/// P25 的召回恢复但精度只有 0.520，P60 精度到 0.605 却又压低英文改述召回。
+/// 旧 `max` 幅度下 P25 的召回恢复但精度只有 0.520，P60 精度到 0.605 却又压低英文改述召回。
 /// 因此余弦不再抬高截断幅度，只保留其同分排序价值。
 pub fn fuse(overlap: usize, coverage: f64, cosine: f64) -> f64 {
     if overlap > 0 {
@@ -133,7 +133,7 @@ pub fn lexical_first(
     )
 }
 
-/// 本轮候选的 P25 截断线（最近秩）。只统计正证据；没有正证据时返回 `None`。
+/// 本轮候选的 P60 截断线（最近秩）。只统计正证据；没有正证据时返回 `None`。
 ///
 /// 与 `0.60 × best` 不同，这里使用候选分布本身：同样的最佳分，候选尾部形状不同，
 /// 截断线就不同。零分候选不参与分位计算，避免大量零证据把截断线压成零。
@@ -206,10 +206,10 @@ mod tests {
     }
 
     #[test]
-    fn cutoff_is_the_nearest_rank_p25_of_positive_candidates() {
-        assert_eq!(cutoff(&[0.01, 0.7, 0.8, 0.9, 1.0]), Some(0.7));
-        assert_eq!(cutoff(&[0.01, 0.6, 0.7, 0.8, 0.9, 1.0]), Some(0.6));
-        assert_eq!(cutoff(&[0.0, 0.2, 0.4]), Some(0.2));
+    fn cutoff_is_the_nearest_rank_p60_of_positive_candidates() {
+        assert_eq!(cutoff(&[0.01, 0.7, 0.8, 0.9, 1.0]), Some(0.8));
+        assert_eq!(cutoff(&[0.01, 0.6, 0.7, 0.8, 0.9, 1.0]), Some(0.8));
+        assert_eq!(cutoff(&[0.0, 0.2, 0.4]), Some(0.4));
         assert_eq!(cutoff(&[f64::NAN, 0.0]), None);
     }
 

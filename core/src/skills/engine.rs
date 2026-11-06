@@ -436,13 +436,6 @@ impl SkillEngine {
         Ok(prompt)
     }
 
-    /// 记录使用情况
-    pub fn record_usage(&self, skill_name: &str, _success: bool) {
-        // 由于 registry 是 Arc 共享，需要内部可变性
-        // 当前简单实现使用 tracing 日志
-        info!("技能 '{}' 使用记录: success={}", skill_name, _success);
-    }
-
     /// 检测语言（从文件扩展名推断）
     fn detect_language(&self, context: &IntentContext) -> String {
         if let Some(file) = context.files.first() {

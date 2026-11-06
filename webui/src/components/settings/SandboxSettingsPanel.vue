@@ -255,14 +255,6 @@
           @add="addPrefix(draft.commands.requireApprovalPrefixes, approvalPrefix, value => { approvalPrefix = value }, 'commands')"
           @remove="removeAt(draft.commands.requireApprovalPrefixes, $event, 'commands')"
         />
-        <RuleEditor
-          v-model="autoPrefix"
-          :title="t('settings.sandbox.commands.autoPrefixes')"
-          :placeholder="t('settings.sandbox.commands.prefixPlaceholder')"
-          :rules="draft.commands.autoAllowPrefixes"
-          @add="addPrefix(draft.commands.autoAllowPrefixes, autoPrefix, value => { autoPrefix = value }, 'commands')"
-          @remove="removeAt(draft.commands.autoAllowPrefixes, $event, 'commands')"
-        />
       </article>
 
       <article v-if="activeView === 'network'" class="sandbox-card">
@@ -386,7 +378,6 @@ const {
 
 const newFilePath = ref('')
 const approvalPrefix = ref('')
-const autoPrefix = ref('')
 const allowDomain = ref('')
 const denyDomain = ref('')
 type SandboxView = 'overview' | 'files' | 'commands' | 'network' | 'runtimes'

@@ -30,6 +30,7 @@
     </button>
 
     <p v-if="loadError" class="receipt__note">{{ loadError }}</p>
+    <p v-else-if="emptyReceipt" class="receipt__note">{{ t('chat.receipt.noReceipt') }}</p>
 
     <div v-else-if="open && receipt" class="receipt__body">
       <!-- 验证 -->
@@ -176,11 +177,14 @@ const artifacts = computed(() => receipt.value?.artifacts || [])
 const gaps = computed(() => sortGaps(receipt.value?.unattested))
 const visible = computed(() =>
   !unsupported.value
-  && (loading.value || Boolean(loadError.value) || hasReceiptContent(receipt.value)),
+  && (loading.value || Boolean(loadError.value) || Boolean(receipt.value)),
+)
+const emptyReceipt = computed(() =>
+  Boolean(receipt.value?.ok) && !hasReceiptContent(receipt.value),
 )
 
 const verdictLabel = computed(() => {
-  if (!receipt.value?.ok) return t('chat.receipt.verdict.unavailable')
+  if (!receipt.value?.ok || emptyReceipt.value) return t('chat.receipt.verdict.unavailable')
   switch (receipt.value.verification?.status) {
     case 'passed':
       return t('chat.receipt.verdict.passed')

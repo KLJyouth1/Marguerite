@@ -271,6 +271,8 @@ impl GitCheckpoints {
         }
 
         let mut cmd = Command::new("git");
+        #[cfg(test)]
+        crate::tests::test_serialization::sanitize_git_command(&mut cmd);
         cmd.silent()
             .arg(subcommand)
             .args(extra)
@@ -356,8 +358,9 @@ mod tests {
 
     /// 本机是否可用 git（不可用时相关用例直接放过，不伪造成功）
     fn git_available() -> bool {
-        Command::new("git")
-            .arg("--version")
+        let mut cmd = Command::new("git");
+        crate::tests::test_serialization::sanitize_git_command(&mut cmd);
+        cmd.arg("--version")
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .status()
@@ -367,11 +370,14 @@ mod tests {
 
     /// 建一个独立的临时仓库（含一次初始提交所需的最小配置）
     fn temp_repo(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("marguerite_ckpt_{tag}_{}", Uuid::new_v4()));
+        let dir = crate::tests::test_serialization::unique_temp_path(&format!(
+            "checkpoint-repo-{tag}"
+        ));
         std::fs::create_dir_all(&dir).unwrap();
         let run = |args: &[&str]| {
-            Command::new("git")
-                .args(args)
+            let mut cmd = Command::new("git");
+            crate::tests::test_serialization::sanitize_git_command(&mut cmd);
+            cmd.args(args)
                 .current_dir(&dir)
                 .stdout(Stdio::null())
                 .stderr(Stdio::null())
@@ -485,8 +491,9 @@ mod tests {
         std::fs::write(repo.join("untracked.txt"), "untracked").unwrap();
 
         // 用户只暂存了 staged.txt
-        Command::new("git")
-            .args(["add", "staged.txt"])
+        let mut add = Command::new("git");
+        crate::tests::test_serialization::sanitize_git_command(&mut add);
+        add.args(["add", "staged.txt"])
             .current_dir(&repo)
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -497,7 +504,9 @@ mod tests {
         ck.create_checkpoint(&repo).expect("创建检查点应成功");
 
         // 检查点走临时索引，用户真实索引不应被 add -A 污染
-        let out = Command::new("git")
+        let mut diff = Command::new("git");
+        crate::tests::test_serialization::sanitize_git_command(&mut diff);
+        let out = diff
             .args(["diff", "--cached", "--name-only"])
             .current_dir(&repo)
             .output()

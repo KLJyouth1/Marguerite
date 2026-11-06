@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0d0d0f">
+<meta name="description" content="Marguerite 证据区静态原型：复现挑战、证伪记录与配方贡献门禁。">
+<title>Marguerite · 证据挑战静态原型</title>
+<link rel="stylesheet" href="styles.css">
+<script>document.documentElement.classList.add('js');</script>
+</head>
+<body id="top">
+<a class="skip" href="#evidence">跳到证据区</a>
+
+<div class="demo-banner" role="note">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6M10 3v6l-5.6 9.1A2 2 0 0 0 6.1 21h11.8a2 2 0 0 0 1.7-2.9L14 9V3"/><path d="M7.5 15h9"/></svg>
+  <span id="demoBanner">静态原型 · 演示数据 · 不发起模型请求或扣费</span>
+  <span class="tag tag--demo">demo</span>
+</div>
+<div class="aura" aria-hidden="true"></div>
+<div class="grain" aria-hidden="true"></div>
+
+<header class="nav" id="nav">
+  <div class="nav__inner">
+    <a class="brand" href="#evidence" aria-label="Marguerite 证据区">
+      <svg class="brand__mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 19.4 7v8L12 19.2 4.6 15V7Z"/><path d="m8.2 9.1 3.8 5.8 3.8-5.8M12 14.9v4.3"/></svg>
+      <span class="brand__name">MARGUERITE</span>
+    </a>
+    <nav class="nav__links" aria-label="现有页面位置">
+      <a class="is-current" href="#evidence" aria-current="location">可验证</a>
+    </nav>
+    <button class="proof-toggle" id="proofToggle" type="button" aria-pressed="false" aria-controls="proofPanel" title="证据模式：查看原型宣称对应的本地实现">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+      <span>证据</span>
+    </button>
+  </div>
+</header>
+
+<main id="main">
+  <section class="band band--alt" id="evidence" aria-labelledby="evTitle">
+    <div class="wrap">
+      <header class="sec-head">
+        <p class="sec-index">EVIDENCE / OPEN REVIEW</p>
+        <h2 class="sec-title" id="evTitle">可被验证，不是形容词</h2>
+        <p class="sec-take">把宣称交给挑战，把失败留在台账。</p>
+        <p class="sec-dek">复现同一夹具，公开反例与证据缺口；贡献配方必须过门禁。所有状态都是浏览器内的演示，不替代真实评审。</p>
+      </header>
+
+      <div class="evidence-module">
+        <div class="section-tabs" role="tablist" aria-label="证据区协作方式">
+          <button class="section-tab is-active" id="tab-challenge" type="button" role="tab" aria-selected="true" aria-controls="panel-challenge" tabindex="0" data-tab="challenge">
+            <span class="section-tab__index">01</span>
+            <span><b>复现挑战</b><small>同一夹具，同一评分</small></span>
+          </button>
+          <button class="section-tab" id="tab-falsification" type="button" role="tab" aria-selected="false" aria-controls="panel-falsification" tabindex="-1" data-tab="falsification">
+            <span class="section-tab__index">02</span>
+            <span><b>证伪记录</b><small>反例公开，历史保留</small></span>
+          </button>
+          <button class="section-tab" id="tab-contribute" type="button" role="tab" aria-selected="false" aria-controls="panel-contribute" tabindex="-1" data-tab="contribute">
+            <span class="section-tab__index">03</span>
+            <span><b>贡献配方</b><small>先过门禁，再谈回报</small></span>
+          </button>
+        </div>
+
+        <div class="tab-panels">
+          <section class="tab-panel is-active" id="panel-challenge" role="tabpanel" aria-labelledby="tab-challenge" tabindex="0" data-panel="challenge">
+            <header class="panel-head">
+              <div>
+                <p class="panel-kicker" id="challengeId">csv-weekly-report@1</p>
+                <h3 id="challengeTitle">CSV 生成 Excel 周报</h3>
+                <p id="challengeSummary"></p>
+              </div>
+              <span class="tag tag--demo">demo</span>
+            </header>
+
+            <div class="challenge-grid">
+              <div class="challenge-spec">
+                <section class="ledger-block" aria-labelledby="fixtureTitle">
+                  <div class="ledger-head"><span>01 / FIXTURE</span><h4 id="fixtureTitle">挑战夹具</h4></div>
+                  <dl class="meta-grid" id="fixtureMeta"></dl>
+                  <div class="hash-block" data-proof="fixture-sha256">
+                    <span>FIXTURE SHA256</span>
+                    <code id="fixtureHash"></code>
+                    <button class="icon-button copy-button" type="button" data-copy-target="fixtureHash" aria-label="复制夹具 SHA256" title="复制夹具 SHA256">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                    </button>
+                  </div>
+                </section>
+
+                <section class="ledger-block" aria-labelledby="rubricTitle">
+                  <div class="ledger-head"><span>02 / RUBRIC</span><h4 id="rubricTitle">评分标准 · 四项等权</h4></div>
+                  <ol class="rubric-list" id="rubricList"></ol>
+                </section>
+
+                <section class="ledger-block" aria-labelledby="environmentTitle">
+                  <div class="ledger-head"><span>03 / ENVIRONMENT</span><h4 id="environmentTitle">复现环境</h4></div>
+                  <dl class="environment-list" id="environmentList"></dl>
+                </section>
+              </div>
+
+              <div class="challenge-run">
+                <section class="command-section" aria-labelledby="commandTitle">
+                  <div class="ledger-head"><span>04 / VERIFY</span><h4 id="commandTitle">在本机执行一条命令</h4></div>
+                  <div class="code-shell" data-proof="verify-command">
+                    <pre><code id="verifyCommand"></code></pre>
+                    <button class="btn btn--small btn--ghost" id="copyVerify" type="button" data-copy-target="verifyCommand">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                      <span>复制命令</span>
+                    </button>
+                  </div>
+                  <ol class="run-steps">
+                    <li><span>1</span>核对夹具哈希与环境</li>
+                    <li><span>2</span>在本地终端执行 verify</li>
+                    <li><span>3</span>粘贴 JSON 结果到下方</li>
+                  </ol>
+                </section>
+
+                <form class="result-form" id="challengeForm" novalidate>
+                  <div class="field-head">
+                    <label for="challengeResult">本地校验结果 JSON</label>
+                    <span>仅文本解析 · 无真实上传</span>
+                  </div>
+                  <textarea id="challengeResult" rows="13" spellcheck="false" autocomplete="off" aria-describedby="challengeHint"></textarea>
+                  <p class="field-hint" id="challengeHint">结果只用于当前页面的 stub 演示；自测通过不等于独立复现。</p>
+                  <div class="sample-row" aria-label="载入演示结果">
+                    <span>演示分支</span>
+                    <button class="text-button" type="button" data-sample="pass">通过样例</button>
+                    <button class="text-button" type="button" data-sample="fail">未通过样例</button>
+                    <button class="text-button" type="button" data-sample="malformed">格式异常样例</button>
+                  </div>
+                  <button class="btn btn--primary submit-button" id="challengeSubmit" type="submit">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                    <span>提交本地校验结果</span>
+                  </button>
+                </form>
+                <div class="feedback" id="challengeFeedback" role="status" aria-live="polite" hidden></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="tab-panel" id="panel-falsification" role="tabpanel" aria-labelledby="tab-falsification" tabindex="0" data-panel="falsification" hidden>
+            <header class="panel-head">
+              <div>
+                <p class="panel-kicker">PUBLIC FALSIFICATION LEDGER</p>
+                <h3>反例与证据缺口，都留在原处</h3>
+                <p>「宣称但未验证」不是事实，「已证伪」不是污点；每条记录都公开命令、当前状态与打假署名。</p>
+              </div>
+              <span class="record-count" id="recordCount">0 条公开记录</span>
+            </header>
+            <div class="retention-note">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>
+              <p><b>历史只追加，不删除。</b>状态变化会追加到条目时间线；原宣称、反例与署名继续可核对。</p>
+            </div>
+            <div class="record-filters" role="group" aria-label="筛选证伪记录">
+              <button class="is-active" type="button" data-filter="all" aria-pressed="true">全部</button>
+              <button type="button" data-filter="unverified" aria-pressed="false">宣称但未验证</button>
+              <button type="button" data-filter="falsified" aria-pressed="false">已证伪</button>
+            </div>
+            <div class="record-list" id="falsificationList"></div>
+          </section>
+
+          <section class="tab-panel" id="panel-contribute" role="tabpanel" aria-labelledby="tab-contribute" tabindex="0" data-panel="contribute" hidden>
+            <header class="panel-head">
+              <div>
+                <p class="panel-kicker">RECIPE CONTRIBUTION GATE</p>
+                <h3>配方可以贡献，门禁不能跳过</h3>
+                <p>许可、密钥扫描、沙箱、受信复现与实质审核全部通过才会 accepted。第二账号或第二安装 ID 不算独立证明；失败原因可读，修正后可在当前面板重验。</p>
+              </div>
+              <span class="tag tag--demo">stub · 不上传</span>
+            </header>
+
+            <div class="contribution-layout">
+              <form class="recipe-form" id="recipeForm" novalidate>
+                <div class="form-grid">
+                  <div class="field">
+                    <label for="recipeName">配方名称</label>
+                    <input id="recipeName" type="text" autocomplete="off" required>
+                  </div>
+                  <div class="field">
+                    <label for="recipeId">配方 ID</label>
+                    <input id="recipeId" class="mono" type="text" autocomplete="off" spellcheck="false" required>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="recipeCommand">本地验证命令</label>
+                  <input id="recipeCommand" class="mono" type="text" autocomplete="off" spellcheck="false" required>
+                </div>
+                <div class="field">
+                  <div class="field-head"><label for="recipeManifest">配方清单</label><span>凭据只写环境变量引用</span></div>
+                  <textarea id="recipeManifest" rows="7" spellcheck="false" required></textarea>
+                </div>
+                <div class="field">
+                  <div class="field-head"><label for="reproductionRecord">复现记录 JSON</label><span>署名须不同于贡献者</span></div>
+                  <textarea id="reproductionRecord" rows="11" spellcheck="false" required></textarea>
+                </div>
+                <label class="license-row" for="licenseAccepted">
+                  <input id="licenseAccepted" type="checkbox">
+                  <span id="licenseText"></span>
+                </label>
+                <div class="recipe-actions">
+                  <button class="btn btn--small btn--ghost" id="loadFlawed" type="button">载入待修正示例</button>
+                  <button class="btn btn--small btn--ghost" id="loadFixed" type="button">填入可复现修正版</button>
+                  <button class="btn btn--primary" id="recipeSubmit" type="submit">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v5c0 5 3.4 8.4 8 10 4.6-1.6 8-5 8-10V6Z"/><path d="m9 12 2 2 4-5"/></svg>
+                    <span>运行贡献门禁</span>
+                  </button>
+                </div>
+                <p class="field-hint">这是文本规则 stub：不会执行命令、读取本地文件或上传内容。</p>
+              </form>
+
+              <aside class="gate-panel" aria-labelledby="gatePanelTitle">
+                <div class="gate-panel__head">
+                  <p class="panel-kicker">REVIEW STATUS</p>
+                  <h4 id="gatePanelTitle">四道门禁</h4>
+                  <span>跳过不计入通过</span>
+                </div>
+                <ol class="gate-list" id="contributionGates"></ol>
+                <div class="feedback" id="contributionFeedback" role="status" aria-live="polite" hidden></div>
+              </aside>
+            </div>
+
+            <div class="accepted-reward" id="acceptedReward" aria-live="polite" hidden>
+              <svg class="accepted-reward__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>
+              <div>
+                <p class="panel-kicker">ACCEPTED / COLLABORATION REWARD</p>
+                <h4 id="rewardTitle"></h4>
+                <p id="rewardDescription"></p>
+                <code id="rewardCode"></code>
+                <ul id="rewardTerms"></ul>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <span>Marguerite · 官网证据区局部静态快照</span>
+  <span>无 CDN · 无分析脚本 · 无模型请求</span>
+</footer>
+
+<dialog class="proof" id="proofPanel" aria-labelledby="proofTitle">
+  <div class="proof__hd">
+    <div>
+      <p class="proof__k">EVIDENCE MODE</p>
+      <h2 class="proof__t" id="proofTitle">每条宣称，都能落到本地实现</h2>
+    </div>
+    <button class="proof__close" type="button" data-proof-close aria-label="关闭证据面板">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6 18 18M18 6 6 18"/></svg>
+    </button>
+  </div>
+  <p class="proof__lede">证据模式只标出这个静态原型的演示机制，不把 stub 结果冒充真实校验或独立复现。</p>
+  <div class="proof__list" data-proof-list></div>
+  <p class="proof__foot">数据集中在 <code>mock.js</code>；异步动作集中在 <code>api.js</code>。断网双击此页也不会发起请求。</p>
+</dialog>
+
+<div class="proofbar" data-proof-bar hidden>
+  <span>证据模式 · 已标出 <b data-proof-count>0</b> 处</span>
+  <button type="button" data-proof-open>查看证据表</button>
+</div>
+
+<script src="mock.js" defer></script>
+<script src="api.js" defer></script>
+<script src="app.js" defer></script>
+</body>
+</html>

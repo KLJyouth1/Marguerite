@@ -12,7 +12,9 @@
 //! 审批、不轮询裁决；它只回答「这次调用该放行 / 抬审批 / 拒绝」。
 
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
+#[cfg(test)]
+use std::collections::HashSet;
 
 /// 每设备授权档（操作员/管理员为某实体**显式授予**的信任级别）。
 ///
@@ -167,6 +169,7 @@ impl DevicePermissionPolicy {
 ///
 /// Rust 本进程队列项（`PendingApproval`，带 `Instant`）与侧车队列项都投影成这个形状，
 /// 供 [`PendingMerge`] 做无类型依赖的纯数据合并。
+#[cfg(test)]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MergedPending {
     /// 审批 ID（跨引擎去重键）。
@@ -182,6 +185,7 @@ pub struct MergedPending {
 }
 
 /// 待裁决项来源。
+#[cfg(test)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PendingOrigin {
     /// 本进程 Rust 引擎队列。
@@ -195,12 +199,14 @@ pub enum PendingOrigin {
 /// 对应 `gateway/approvals.rs::merge_pending` 的纯函数内核：合并本进程队列与侧车队列，
 /// 按 `id` 去重，**本进程在前**（同 id 冲突时保留本进程项）。这里只做合并，
 /// 不做跨进程转发——转发由运行时在拿到裁决结果后另行完成。
+#[cfg(test)]
 #[derive(Debug, Clone, Default)]
 pub struct PendingMerge {
     /// 合并结果（构造后即不可变快照）。
     pub items: Vec<MergedPending>,
 }
 
+#[cfg(test)]
 impl PendingMerge {
     /// 合并两侧队列：本进程项在前，侧车项在后；同 `id` 去重，保留先出现者（本进程优先）。
     pub fn merge(local: Vec<MergedPending>, sidecar: Vec<MergedPending>) -> Self {

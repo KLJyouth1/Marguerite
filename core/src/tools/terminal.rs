@@ -123,12 +123,12 @@ impl TerminalSession {
         Ok(session)
     }
 
-    /// 记录一条命令审计（写失败静默忽略，审计不阻塞业务）。
+    /// 记录一条命令审计；写失败不阻断业务，但必须留下可观测告警。
     fn audit_input(&self, decision: &str, cmd: &str) {
         let Some(sink) = self.audit.as_ref() else {
             return;
         };
-        sink.record(&AuditRecord {
+        if let Err(error) = sink.record(&AuditRecord {
             ts: chrono::Local::now().to_rfc3339(),
             trace_id: uuid::Uuid::new_v4().simple().to_string(),
             decision: decision.to_string(),
@@ -139,7 +139,9 @@ impl TerminalSession {
             duration_ms: 0,
             stdout_bytes: 0,
             stderr_bytes: 0,
-        });
+        }) {
+            tracing::warn!(error = %error, command = %cmd, "终端输入审计落盘失败");
+        }
     }
 
     /// 写入常驻 shell 之前的统一裁决：L2（整段）→ L3 + L1（逐行）。
@@ -1766,7 +1768,7 @@ mod tests {
     #[test]
     fn out_of_root_cwd_falls_back_with_warning() {
         let root = ws();
-        let outside = std::env::temp_dir().join("mgt_outside_root");
+        let outside = crate::tests::test_serialization::unique_temp_path("terminal-outside-root");
         std::fs::create_dir_all(&outside).unwrap();
         let (cwd, warning) = resolve_terminal_cwd(
             std::slice::from_ref(&root),

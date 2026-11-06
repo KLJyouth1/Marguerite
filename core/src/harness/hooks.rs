@@ -297,7 +297,7 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     fn workspace() -> PathBuf {
-        let dir = std::env::temp_dir().join("marguerite_harness_hooks");
+        let dir = crate::tests::test_serialization::unique_temp_path("harness_hooks_workspace");
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::canonicalize(&dir).unwrap_or(dir)
     }

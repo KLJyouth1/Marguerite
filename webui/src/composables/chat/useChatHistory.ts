@@ -38,6 +38,13 @@ import {
 import type { RpcCallOptions, RpcConnectionWaitOptions } from '@/lib/rpc'
 import { normalizeTurnOutcome } from '@/utils/chat/turnOutcome'
 import { interleaveHistoryModelCallSegments } from '@/utils/chat/historyModelCallSegments'
+import {
+  invalidateChatHistoryCache,
+  readChatHistoryCache,
+  registerChatHistoryCacheOwner,
+  unregisterChatHistoryCacheOwner,
+  writeChatHistoryCache,
+} from './chatHistoryCache'
 
 type RpcClient = {
   policy?: Record<string, unknown> | null
@@ -340,6 +347,7 @@ export interface ChatHistoryState {
   initialLoadStatus: InitialHistoryLoadStatus
   loadEarlierError: boolean
   recoveryError: boolean
+  lastLoadSource: 'network' | 'cache' | null
 }
 
 interface HistoryLoadParams {
@@ -394,7 +402,9 @@ export function useChatHistory(options: UseChatHistoryOptions) {
     initialLoadStatus: 'pending',
     loadEarlierError: false,
     recoveryError: false,
+    lastLoadSource: null,
   })
+  registerChatHistoryCacheOwner(options.messages)
 
   function cancelAnchorStabilization() {
     const stop = stopAnchorStabilization
@@ -403,6 +413,7 @@ export function useChatHistory(options: UseChatHistoryOptions) {
   }
 
   function scheduleHistorySync() {
+    if (options.sessionKey.value) invalidateChatHistoryCache(options.messages, options.sessionKey.value)
     if (historySyncTimer) clearTimeout(historySyncTimer)
     historySyncTimer = setTimeout(() => {
       historySyncTimer = null
@@ -522,7 +533,18 @@ export function useChatHistory(options: UseChatHistoryOptions) {
         : initialLoadError ? 'error' : 'ready',
       loadEarlierError: false,
       recoveryError: prepend ? historyState.value.recoveryError : initialLoadError,
+      lastLoadSource: 'network',
     }
+  }
+
+  function persistHistoryCache(key: string) {
+    writeChatHistoryCache(
+      options.messages,
+      key,
+      options.messages.value,
+      historyState.value,
+      loadedEarlierCursors,
+    )
   }
 
   function resetForSession(key: string): boolean {
@@ -547,6 +569,7 @@ export function useChatHistory(options: UseChatHistoryOptions) {
       initialLoadStatus: 'pending',
       loadEarlierError: false,
       recoveryError: false,
+      lastLoadSource: null,
     }
     return crossedSession
   }
@@ -582,6 +605,36 @@ export function useChatHistory(options: UseChatHistoryOptions) {
     const crossedSession = resetForSession(key)
     cancelAnchorStabilization()
     const requestSeq = ++historyRequestSeq
+    if (
+      (crossedSession || historyState.value.initialLoadStatus === 'pending')
+      && !params.prepend
+      && params.before == null
+      && !params.retry
+      && !params.bridgeRetry
+    ) {
+      const cached = readChatHistoryCache(options.messages, key)
+      if (cached) {
+        options.messages.value = cached.messages
+        loadedEarlierCursors.clear()
+        for (const cursor of cached.loadedEarlierCursors) loadedEarlierCursors.add(cursor)
+        hasLoadedEarlier = loadedEarlierCursors.size > 0
+        failedHistoryRequest = null
+        historyState.value = {
+          ...cached.historyState,
+          loading: false,
+          loadingEarlier: false,
+          retrying: false,
+          lastLoadSource: 'cache',
+        }
+        options.lastHeaderRole.value = ''
+        options.lastHeaderDay.value = ''
+        if (options.autoScroll?.value ?? true) {
+          await nextTick()
+          options.scrollToBottom()
+        }
+        return { ok: true }
+      }
+    }
     let bridgeAttempted = Boolean(params.bridgeRetry)
     const isInitialLoad = !params.prepend
       && (
@@ -817,6 +870,7 @@ export function useChatHistory(options: UseChatHistoryOptions) {
           options.lastHeaderRole.value = ''
           options.lastHeaderDay.value = ''
         }
+        persistHistoryCache(key)
         flushPendingHistorySync()
         return { ok: true }
       }
@@ -882,6 +936,7 @@ export function useChatHistory(options: UseChatHistoryOptions) {
       // and the existing timer/session cleanup makes the continuation yielding
       // and cancellable rather than one unbounded request or DOM update.
       if (bridgeContinuationNeeded) historySyncPending = true
+      persistHistoryCache(key)
       flushPendingHistorySync()
       return { ok: true }
     } catch (error: unknown) {
@@ -1048,6 +1103,7 @@ export function useChatHistory(options: UseChatHistoryOptions) {
     historySyncPending = false
     loadEarlierPending = false
     cancelAnchorStabilization()
+    unregisterChatHistoryCacheOwner(options.messages)
   }
 
   return {

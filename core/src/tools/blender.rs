@@ -647,7 +647,8 @@ mod tests {
     }
 
     fn fake_binary() -> PathBuf {
-        let p = std::env::temp_dir().join("marg_blender_fake_blender.exe");
+        let p = crate::tests::test_serialization::unique_temp_path("blender-fake-blender")
+            .with_extension("exe");
         let _ = std::fs::write(&p, b"fake");
         p
     }

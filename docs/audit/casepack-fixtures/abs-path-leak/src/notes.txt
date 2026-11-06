@@ -1,0 +1,2 @@
+workspace=C:\Users\alice\secret-project
+home=/home/alice/project

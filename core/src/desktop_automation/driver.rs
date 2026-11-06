@@ -286,6 +286,12 @@ pub struct ActionReceipt {
     pub detail: Value,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub snapshot_path: Option<String>,
+    /// 写动作对应的审计快照是否真实落盘；只读动作不启动审计，故为 `None`。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audit_persisted: Option<bool>,
+    /// 审计快照落盘失败原因；成功或未启动审计时为 `None`。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audit_error: Option<String>,
     /// 动作前的目标摘要（`{ref_id, role, name, node_digest, value, enabled, focused, …}`）。
     ///
     /// 只读动作（snapshot / find / wait）为 `None`；写动作尽量给出，读不到目标时也为 `None`
@@ -311,6 +317,8 @@ impl ActionReceipt {
             ok: true,
             detail,
             snapshot_path: snapshot.map(|p| p.to_string_lossy().to_string()),
+            audit_persisted: None,
+            audit_error: None,
             before: None,
             after: None,
             verified: false,
@@ -325,12 +333,21 @@ impl ActionReceipt {
             ok: false,
             detail,
             snapshot_path: None,
+            audit_persisted: None,
+            audit_error: None,
             before: None,
             after: None,
             verified: false,
             effect: None,
             ts: chrono::Utc::now().timestamp(),
         }
+    }
+
+    /// 附上真实审计落盘结果；失败时调用方必须同时把 snapshot_path 置空。
+    pub fn with_audit_result(mut self, persisted: bool, error: Option<String>) -> Self {
+        self.audit_persisted = Some(persisted);
+        self.audit_error = error;
+        self
     }
 
     /// 附上 observe→act→verify 的观测载荷。

@@ -47,6 +47,7 @@ pub struct HttpImageTransport;
 #[async_trait]
 impl ImageTransport for HttpImageTransport {
     async fn generate(&self, ep: &MediaEndpoint, body: &Value) -> Result<Value, String> {
+        crate::sandbox::policy_store::egress_guard::check().map_err(|e| e.to_string())?;
         let client = reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(180))
             .build()
@@ -73,6 +74,7 @@ impl ImageTransport for HttpImageTransport {
     }
 
     async fn download(&self, url: &str) -> Result<Vec<u8>, String> {
+        crate::sandbox::policy_store::egress_guard::check().map_err(|e| e.to_string())?;
         let client = reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(120))
             .build()
@@ -340,6 +342,63 @@ impl ToolExecutor for ImageGenerateTool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn egress_media_real_http_418_200_and_zero_when_blocked() {
+        use crate::tests::mock_http::{CountingHttpServer, EgressPolicyGuard};
+
+        let policy = EgressPolicyGuard::new(false);
+        let server = CountingHttpServer::start(418, "outbound-proof", "text/plain").await;
+        let transport = HttpImageTransport;
+        let endpoint = MediaEndpoint {
+            profile_id: "p".into(),
+            provider: "custom".into(),
+            model: "image-test".into(),
+            url: server.url("/v1/images/generations"),
+            api_key: "k".into(),
+            params: None,
+        };
+        let body = json!({"model":"image-test","prompt":"a cat","n":1});
+
+        let err = transport.generate(&endpoint, &body).await.unwrap_err();
+        println!(
+            "EGRESS_MEDIA BEFORE hits={} requests={:?} error={}",
+            server.hits(),
+            server.request_lines(),
+            err
+        );
+        assert!(server.hits() > 0);
+        assert!(err.contains("418") && err.contains("outbound-proof"), "{err}");
+
+        server.set_response(
+            200,
+            r#"{"data":[{"b64_json":"aGVsbG8="}]}"#,
+            "application/json",
+        );
+        let before_ok = server.hits();
+        let off = transport.generate(&endpoint, &body).await.unwrap();
+        assert_eq!(off["data"][0]["b64_json"], "aGVsbG8=");
+        assert!(server.hits() > before_ok);
+        println!(
+            "EGRESS_MEDIA OFF_OK hits={} requests={:?}",
+            server.hits(),
+            server.request_lines()
+        );
+
+        policy.set(true);
+        server.set_response(418, "outbound-proof", "text/plain");
+        let before_blocked = server.hits();
+        let err = transport.generate(&endpoint, &body).await.unwrap_err();
+        println!(
+            "EGRESS_MEDIA BLOCKED hits_before={} hits_after={} requests={:?} error={}",
+            before_blocked,
+            server.hits(),
+            server.request_lines(),
+            err
+        );
+        assert!(err.contains("SANDBOX_NETWORK_BLOCKED"), "{err}");
+        assert_eq!(server.hits(), before_blocked, "开启后媒体生成不得发请求");
+    }
 
     fn ep() -> MediaEndpoint {
         MediaEndpoint {

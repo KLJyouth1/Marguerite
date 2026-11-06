@@ -145,7 +145,7 @@ fn sort_items(items: &mut [MemoryItem]) {
 }
 
 /// 截断（规则见 [`scoring`]）：本次查询拿不出词面证据时一条都不给，
-/// 否则保留本轮正证据 P25 分位线以上的命中，然后取前 `limit` 条。
+/// 否则保留本轮正证据 P60 分位线以上的命中，然后取前 `limit` 条。
 fn keep_by_relative_score(items: &mut Vec<MemoryItem>, limit: usize) {
     let scores: Vec<f64> = items.iter().map(|i| i.score).collect();
     let cutoff = scoring::cutoff(&scores);
@@ -311,7 +311,7 @@ impl LongTermMemory {
     }
 
     /// 语义检索：幅度按 [`scoring::fuse`]（零词面重合在默认后端下直接记 0），次序按
-    /// [`scoring::lexical_first`]（词面档在前），再按正证据 P25 分位截断丢弃
+    /// [`scoring::lexical_first`]（词面档在前），再按正证据 P60 分位截断丢弃
     /// （规则见 [`scoring`]）。
     ///
     /// ⚠️ 旧实现是「余弦 ≥ 0.35 的绝对门」。这一路是**默认开启**的 prompt 注入路，

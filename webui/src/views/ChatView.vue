@@ -224,6 +224,19 @@
           :state="liveRecoveryState"
           @retry="retryLive"
         />
+        <ChatTurnRecoveryBanner
+          v-if="providerNetworkState"
+          :state="providerNetworkState"
+          @cancel="onStop"
+        />
+        <ChatTurnRecoveryBanner
+          v-else-if="interruptedTurn"
+          state="interrupted"
+          :round="interruptedTurn.round"
+          :reason="interruptedTurn.reason"
+          :busy="turnResumeBusy"
+          @resume="resumeInterruptedCheckpoint"
+        />
         <div
           v-if="!forkTransition && showConfirmedEmptySession"
           class="chat-empty"
@@ -264,7 +277,11 @@
           :data-preview-session="forkTransition?.parentKey"
         >
         <ChatMessageList
+          ref="messageListRef"
           :messages="forkTransition?.previewMessages || renderedMessages"
+          :scroll-container="threadRef"
+          :virtual-overscan="6"
+          :highlighted-message-id="highlightedMessageId"
           :session-key="forkTransition?.parentKey || sessionKey"
           :auth-token="readAuthToken()"
           :artifact-navigation-items="sessionArtifacts"
@@ -1096,6 +1113,7 @@ import {
 import ProjectWorkspacePickerDialog from '@/components/ProjectWorkspacePickerDialog.vue'
 import ChatMessageList from '@/components/chat/ChatMessageList.vue'
 import ChatSessionRecoveryStatus from '@/components/chat/ChatSessionRecoveryStatus.vue'
+import ChatTurnRecoveryBanner from '@/components/chat/ChatTurnRecoveryBanner.vue'
 import ChatStallNotice from '@/components/chat/ChatStallNotice.vue'
 import ClarifyCard from '@/components/chat/ClarifyCard.vue'
 import ConversationMinimap from '@/components/chat/ConversationMinimap.vue'
@@ -1326,6 +1344,7 @@ import {
   isSendableAttachment,
 } from '@/utils/chat/attachments'
 import { chatMessageKey, isShareableChatMessage } from '@/utils/chat/messageIdentity'
+import { ensureMessageTargetLoaded } from '@/utils/chat/messageTarget'
 import { agentIdFromSessionKey } from '@/utils/chat/sessionKeys'
 import { shouldDisableLandingSuggestions } from '@/utils/chat/landingSuggestions'
 import { errorCardNeedsReadingDock } from '@/utils/chat/errorCardClearance'
@@ -2470,6 +2489,53 @@ const {
   cancelActiveHistory,
   cleanup: cleanupHistory,
 } = chatHistory
+
+const messageListRef = ref<{ scrollToIndex: (index: number) => void } | null>(null)
+const highlightedMessageId = ref('')
+let messageTargetGeneration = 0
+let messageTargetTimer: ReturnType<typeof setTimeout> | null = null
+
+async function revealMessageTarget(target: string) {
+  const generation = ++messageTargetGeneration
+  const index = await ensureMessageTargetLoaded({
+    target,
+    messages: () => renderedMessages.value,
+    hasMore: () => historyState.value.hasMore,
+    loadEarlier: async () => { await loadEarlierHistory() },
+  })
+  if (generation !== messageTargetGeneration || route.query.messageId !== target) return
+  if (index < 0) {
+    console.warn('[ChatView] message target not found after history recovery', target)
+    return
+  }
+  cancelAnchorStabilization()
+  messageListRef.value?.scrollToIndex(index)
+  highlightedMessageId.value = target
+  await nextTick()
+  if (messageTargetTimer) clearTimeout(messageTargetTimer)
+  messageTargetTimer = setTimeout(() => {
+    if (generation === messageTargetGeneration) highlightedMessageId.value = ''
+  }, 1600)
+}
+
+watch(
+  () => [route.query.messageId, historyState.value.initialLoadStatus, sessionKey.value] as const,
+  ([rawTarget, status]) => {
+    const target = Array.isArray(rawTarget) ? rawTarget[0] : rawTarget
+    if (!target) {
+      messageTargetGeneration += 1
+      highlightedMessageId.value = ''
+      return
+    }
+    if (status === 'ready') void revealMessageTarget(target)
+  },
+  { immediate: true },
+)
+onUnmounted(() => {
+  messageTargetGeneration += 1
+  if (messageTargetTimer) clearTimeout(messageTargetTimer)
+})
+
 planMutationAccepted = () => scheduleHistorySync()
 
 // The durable artifact index fills gaps left by the bounded/compacted message
@@ -3199,6 +3265,40 @@ const composerThinking = computed(() => thinkingFromEffort(composerEffort.value)
 // 这里不能直接依赖它的值；传 ref 给 useChatSend 即可）。
 const dispatchBrief = ref<ChatDispatchBrief | null>(null)
 
+interface InterruptedTurnCheckpoint {
+  session: string
+  turn: string
+  round: number
+  reason?: string
+}
+
+const providerNetworkState = ref<'waiting_network' | 'network_recovered' | null>(null)
+const interruptedTurn = ref<InterruptedTurnCheckpoint | null>(null)
+const turnResumeBusy = ref(false)
+
+async function refreshInterruptedCheckpoint(targetSessionKey = sessionKey.value): Promise<void> {
+  if (!targetSessionKey || isDraftRoute()) {
+    interruptedTurn.value = null
+    return
+  }
+  try {
+    const response = await rpc.call('tasks.checkpoint.list', {}) as {
+      turn_checkpoints?: Array<InterruptedTurnCheckpoint & { status?: string }>
+      turn_checkpoint_error?: string | null
+    }
+    if (sessionKey.value !== targetSessionKey) return
+    if (response.turn_checkpoint_error) {
+      console.warn('Turn checkpoint list unavailable:', response.turn_checkpoint_error)
+      return
+    }
+    interruptedTurn.value = (response.turn_checkpoints || []).find(checkpoint => (
+      checkpoint.session === targetSessionKey && checkpoint.status === 'running'
+    )) || null
+  } catch (error) {
+    console.warn('Turn checkpoint list failed:', error)
+  }
+}
+
 const chatSend = useChatSend({
   rpc,
   supportsMethod: method => rpc.supportsMethod(method),
@@ -3242,7 +3342,10 @@ const chatSend = useChatSend({
   activeStreamSessionKey,
   autoScroll,
   stream: chatStream,
-  onTurnStarted: () => turnMetricsRecorder.begin(),
+  onTurnStarted: () => {
+    interruptedTurn.value = null
+    turnMetricsRecorder.begin()
+  },
   canStop: () => canStop.value,
   normalizeElevatedMode,
   adoptResponseSession: async (key, ownerRequestId) => {
@@ -3287,6 +3390,24 @@ const {
   restoreHiddenControls,
   sendHiddenMetaPreflightConfirmation,
 } = chatSend
+
+async function resumeInterruptedCheckpoint(): Promise<void> {
+  if (turnResumeBusy.value) return
+  turnResumeBusy.value = true
+  try {
+    const outcome = await chatSend.resumeInterruptedTurn()
+    if (outcome === 'accepted') {
+      interruptedTurn.value = null
+      providerNetworkState.value = null
+      return
+    }
+    pushToast(t('chat.networkRecovery.resumeFailed'), { tone: 'warn', duration: 7000 })
+    await refreshInterruptedCheckpoint()
+  } finally {
+    turnResumeBusy.value = false
+  }
+}
+
 async function onSend(
   sendOptions?: Parameters<typeof dispatchCurrentInput>[0],
 ): Promise<void> {
@@ -3395,6 +3516,7 @@ async function handleAuthoritativeSessionSubscription(
   await Promise.all([
     metaRuns.hydrateRecovery(),
     restoreDurableMetaControls(targetSessionKey, prefetchedServerDrafts, isCurrent),
+    refreshInterruptedCheckpoint(targetSessionKey),
   ])
 }
 
@@ -3688,6 +3810,13 @@ const rpcEventHandlers = useChatRpcEventHandlers({
   applyBudgetUpdate: payload => {
     liveTurnBudget.value = payload as unknown as LiveTurnBudget
   },
+  onProviderNetworkRecovery: payload => {
+    const phase = String(payload.phase || '')
+    if (phase === 'waiting_network' || phase === 'network_recovered') {
+      providerNetworkState.value = phase
+      if (phase === 'waiting_network') interruptedTurn.value = null
+    }
+  },
   turnMetrics: {
     noteFirstOutput: () => turnMetricsRecorder.noteFirstOutput(),
     noteToolUse: toolId => turnMetricsRecorder.noteToolUse(toolId),
@@ -3841,8 +3970,13 @@ watch(
 // and empties as soon as the next turn starts so that setting the same
 // "Completed" text again is a fresh mutation screen readers re-announce.
 watch(isStreaming, (streaming, wasStreaming) => {
-  if (streaming) turnSettledAnnouncement.value = ''
-  else if (wasStreaming) {
+  if (streaming) {
+    turnSettledAnnouncement.value = ''
+  } else {
+    providerNetworkState.value = null
+    if (wasStreaming) void refreshInterruptedCheckpoint()
+  }
+  if (!streaming && wasStreaming) {
     turnSettledAnnouncement.value = String(t('chat.activity.lifecycle.settled'))
     // Turn-end artifact resync — the fallback that makes AC-A1 hold even when
     // the daemon never emits `artifact.updated`. The live `session.event.artifact`
@@ -5612,6 +5746,7 @@ onMounted(async () => {
   // draft instead of restoring a previous session.
   const initialSession = resolveInitialSession()
   sessionKey.value = initialSession.sessionKey
+  void refreshInterruptedCheckpoint(sessionKey.value)
   let initialDraftProjectGeneration: number | null = null
   let initialAutoSendSnapshot: {
     text: string
@@ -6081,6 +6216,8 @@ watch(() => [route.query.newChat, route.query.new], () => {
 })
 
 watch(sessionKey, () => {
+  providerNetworkState.value = null
+  interruptedTurn.value = null
   pendingForkBeforeMessageId.value = null
   // Retire any in-flight page walk and clear the old Session before starting
   // the new one, so a late response cannot leak deliverables across tabs/routes.

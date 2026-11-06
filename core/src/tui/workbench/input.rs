@@ -25,7 +25,8 @@ impl Composer {
             return command::dispatch(state, &text);
         }
         // 普通消息：解析 @file 引用 → 注入内容/构建上下文变量
-        let refs = resolve_refs(&text);
+        let mut refs = state.composer.references.clone();
+        refs.extend(resolve_refs(&text));
         state.composer.references = refs;
         // 把用户这句话记进对话流：此前 `submit` 只返回 `SubmitPrompt` 副作用、
         // **从不入列**，于是 TUI 的对话视图只有 AI 一侧，用户看不到自己说过什么，
@@ -201,5 +202,18 @@ mod tests {
             }
             _ => panic!("大段粘贴应落盘"),
         }
+    }
+
+    #[test]
+    fn test_submit_preserves_paste_file_references() {
+        let path = std::env::temp_dir().join("mgt-paste-reference.md");
+        let mut s = WorkbenchState::new("s1".into(), "m".into());
+        s.composer.buffer = format!("分析 @{}", path.display());
+        s.composer.references.push(FileRef {
+            path: path.clone(),
+            excerpt: None,
+        });
+        let _ = Composer::submit(&mut s);
+        assert!(s.composer.references.iter().any(|r| r.path == path));
     }
 }

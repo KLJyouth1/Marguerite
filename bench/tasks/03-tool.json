@@ -1,0 +1,9 @@
+{
+  "id": "03-tool",
+  "category": "从零写工具并自测",
+  "fixture": "tool",
+  "prompt": "从零实现可直接运行的 `wordfreq.py`：命令 `python wordfreq.py INPUT --top N --json OUT` 读取 UTF-8 文本，用正则统计 Unicode 字母/数字单词，忽略大小写；按频次降序、同频按单词字典序升序；JSON 是 `[{\"word\":...,\"count\":...}]`，N 必须为正整数，输入不存在或 N 非法时非零退出且不写输出。另写 pytest 覆盖排序、大小写、非法 N、缺文件，并实际跑通。",
+  "success_criteria": ["tool_output_correct", "invalid_input_safe", "tests_pass"],
+  "budget": {"max_steps": 20, "max_tool_calls": 30, "max_total_tokens": 500000, "timeout_seconds": 420},
+  "artifacts": ["wordfreq.py", "tests/**", "actual.json"]
+}

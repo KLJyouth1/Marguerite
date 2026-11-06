@@ -243,15 +243,30 @@ fn audit_config_drift(base: &Path) -> AuditOutcome {
     let snap_dir = base.join(".marguerite").join("audit-snapshots");
     let snap_path = snap_dir.join("audit-config-drift.sha");
     if !snap_path.exists() {
-        let _ = std::fs::create_dir_all(&snap_dir);
-        let _ = std::fs::write(&snap_path, hash.to_string());
+        if let Err(error) = std::fs::create_dir_all(&snap_dir) {
+            return AuditOutcome::fail(format!(
+                "配置漂移审计：基线写入失败，创建目录 {} 失败: {error}",
+                snap_dir.display()
+            ));
+        }
+        if let Err(error) = std::fs::write(&snap_path, hash.to_string()) {
+            return AuditOutcome::fail(format!(
+                "配置漂移审计：基线写入失败 {}: {error}",
+                snap_path.display()
+            ));
+        }
         return AuditOutcome::ok(format!("配置漂移审计：基线已建立（{}）", cfg.display()));
     }
     let prev = std::fs::read_to_string(&snap_path).unwrap_or_default();
     if prev.trim() == hash.to_string() {
         AuditOutcome::ok(format!("配置漂移审计：未检测到变更（{}）", cfg.display()))
     } else {
-        let _ = std::fs::write(&snap_path, hash.to_string());
+        if let Err(error) = std::fs::write(&snap_path, hash.to_string()) {
+            return AuditOutcome::fail(format!(
+                "配置漂移审计：基线写入失败 {}: {error}",
+                snap_path.display()
+            ));
+        }
         AuditOutcome::warn(format!(
             "配置漂移审计：检测到配置变更（{}），已更新基线",
             cfg.display()
@@ -720,6 +735,19 @@ mod tests {
         let second = audit_config_drift(&dir);
         assert_eq!(second.status, RunStatus::Warning);
         assert!(second.report.contains("配置变更"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn config_drift_baseline_write_failure_is_failed_not_established() {
+        let dir = fixture("drift_write_failure");
+        std::fs::write(dir.join("config.yaml"), "k: v\n").unwrap();
+        std::fs::write(dir.join(".marguerite"), "blocks snapshot directory").unwrap();
+
+        let out = audit_config_drift(&dir);
+        assert_eq!(out.status, RunStatus::Failed, "写基线失败不得报成功: {}", out.report);
+        assert!(out.report.contains("基线写入失败"), "错误应说明基线未落盘: {}", out.report);
+        assert!(!out.report.contains("基线已建立"), "不得声称基线已建立: {}", out.report);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

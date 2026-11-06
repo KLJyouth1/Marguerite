@@ -4,6 +4,7 @@
 //! 先预热（懒初始化如 tree-sitter parser、SQLite 建表），再计时求均值。
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use marguerite_core::context::paging::{PagingEngine, PagingOptions};
@@ -92,7 +93,17 @@ fn perf_call_chain_under_50ms() {
     );
 }
 
+static TEMP_PATH_SEQUENCE: AtomicU64 = AtomicU64::new(0);
+
 /// 临时数据库路径
 fn temp_db() -> PathBuf {
-    std::env::temp_dir().join(format!("marguerite_perf_ltm_{}.db", std::process::id()))
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("system clock must be after Unix epoch")
+        .as_nanos();
+    let sequence = TEMP_PATH_SEQUENCE.fetch_add(1, Ordering::Relaxed);
+    std::env::temp_dir().join(format!(
+        "marguerite_perf_ltm_{}_{nanos}_{sequence}.db",
+        std::process::id()
+    ))
 }

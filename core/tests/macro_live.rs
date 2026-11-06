@@ -18,16 +18,23 @@
 #![cfg(windows)]
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use marguerite_core::tools::macros::{
     build_record_script, build_replay_script, parse_events, MacroEvent,
 };
 
+static TEMP_PATH_SEQUENCE: AtomicU64 = AtomicU64::new(0);
+
 fn tmp_dir(tag: &str) -> PathBuf {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("system clock must be after Unix epoch")
+        .as_nanos();
+    let sequence = TEMP_PATH_SEQUENCE.fetch_add(1, Ordering::Relaxed);
     let d = std::env::temp_dir().join(format!(
-        "mq-macro-live-{}-{}",
-        tag,
+        "mq-macro-live-{tag}-{}-{nanos}-{sequence}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&d);

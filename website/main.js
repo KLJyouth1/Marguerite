@@ -1002,7 +1002,7 @@
    splash.mp4；播完走收尾：整幅画面从四周圆形收缩（淡墨压边）→ 收成一枚星光点 → 消失。
    规则：
    · 默认静音（浏览器策略 + 礼貌）；同一次会话只放一次，?splash=1 强制重看；
-   · 「减少动态效果」直接跳过 —— 全屏且不可控的动画对这类用户是伤害；
+   · 「减少动态效果」保留视频真实首帧，并在移动端同样按 3 秒时间轴退出；
    · 跳过按钮 1s 后出现，Esc 也能跳；收尾过程中重复触发被忽略。
    ========================================================================== */
 (function () {
@@ -1017,6 +1017,12 @@
   var force = params.get('splash') === '1';
   var disabled = params.get('splash') === '0';
   var reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  var mobile = window.matchMedia('(max-width: 767px)');
+  var connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  var lowPower = mobile.matches && ((navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) ||
+    (navigator.deviceMemory && navigator.deviceMemory <= 4) || !!(connection && connection.saveData));
+  var staticFrame = reduced || lowPower;
+  var splashObserver = null;
   var seen = false;
   try { seen = sessionStorage.getItem(KEY) === '1'; } catch (e) { /* 隐私模式忽略 */ }
 
@@ -1027,24 +1033,50 @@
 
   function remove() {
     if (!splash.parentNode) return;
+    if (splashObserver) splashObserver.disconnect();
     splash.remove();
     unlock();
   }
 
-  function finish() {
+  function finish(onMobileClock) {
     if (splash.classList.contains('is-closing')) return;
+    var mobileTimed = onMobileClock === true && mobile.matches;
     try { sessionStorage.setItem(KEY, '1'); } catch (e) {}
+    if (mobileTimed) {
+      splash.classList.add('is-mobile-timed', 'is-closing', 'is-star', 'is-done');
+      if (window.Element && Element.prototype.animate) {
+        var fade = splash.animate(
+          [{ opacity: 1 }, { opacity: 0 }],
+          { duration: 300, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' }
+        );
+        fade.onfinish = remove;
+      } else {
+        var onFadeEnd = function (event) {
+          if (event.target !== splash || event.propertyName !== 'opacity') return;
+          splash.removeEventListener('transitionend', onFadeEnd);
+          remove();
+        };
+        splash.addEventListener('transitionend', onFadeEnd);
+      }
+      return;
+    }
     splash.classList.add('is-closing');
     window.setTimeout(function () { splash.classList.add('is-star'); }, 820);
     window.setTimeout(function () { splash.classList.add('is-done'); }, 1500);
     window.setTimeout(remove, 2050);
   }
 
+  function resumeIfAllowed() {
+    if (staticFrame || document.hidden || splash.classList.contains('is-closing')) return;
+    var promise = video.play();
+    if (promise && typeof promise.catch === 'function') promise.catch(function () {});
+  }
+
   // 对外暴露：自检脚本要在不看 13s 动画的前提下验证收尾状态
   window.MARGUERITE_SPLASH = { present: true, finish: finish };
 
-  if (disabled || reduced || (seen && !force)) {
-    remove();          // 不放：直接进页面（保留 poster 兜底也不需要）
+  if (disabled || (seen && !force)) {
+    remove();
     return;
   }
 
@@ -1052,19 +1084,95 @@
   video.defaultMuted = true;
   video.volume = 0;
 
-  var guard = window.setTimeout(finish, 16000);   // ended 不触发的兜底
+  // 移动端用真实 duration 计算速率；桌面不进入此函数，playbackRate 保持 1。
+  function setMobilePlaybackRate() {
+    if (!mobile.matches) return;
+    var duration = video.duration;
+    if (isFinite(duration) && duration > 0) {
+      video.playbackRate = Math.max(video.playbackRate || 1, duration / 3);
+    }
+  }
+  video.addEventListener('loadedmetadata', setMobilePlaybackRate);
+
+  // 静态降级没有 ended 事件，用 rAF 等待同一 2.64s 淡出起点；正常路径不靠定时器。
+  function watchStaticClock() {
+    if (!mobile.matches) return;
+    var started = performance.now();
+    function frame(now) {
+      if (!splash.parentNode || splash.classList.contains('is-closing')) return;
+      if (now - started >= 2700) finish(true);
+      else window.requestAnimationFrame(frame);
+    }
+    window.requestAnimationFrame(frame);
+  }
+
+  if (staticFrame) {
+    splash.classList.add('is-static-frame');
+    video.pause();
+    if (video.readyState >= 1) video.currentTime = 0;
+    else video.addEventListener('loadedmetadata', function () { video.currentTime = 0; video.pause(); }, { once: true });
+    watchStaticClock();
+  } else if (mobile.matches) {
+    var playMobile = function () {
+      setMobilePlaybackRate();
+      if (video.requestVideoFrameCallback) {
+        var onVideoFrame = function () {
+          if (splash.classList.contains('is-closing')) return;
+          if (isFinite(video.duration) && video.duration > 0 &&
+              video.duration - video.currentTime <= video.playbackRate * 0.3) finish(true);
+          else video.requestVideoFrameCallback(onVideoFrame);
+        };
+        video.requestVideoFrameCallback(onVideoFrame);
+      }
+      var p = video.play();
+      if (p && typeof p.catch === 'function') p.catch(function () { video.pause(); watchStaticClock(); });
+    };
+    if (video.readyState >= 1) playMobile();
+    else video.addEventListener('loadedmetadata', playMobile, { once: true });
+  } else {
+    var p = video.play();
+    if (p && typeof p.catch === 'function') {
+      p.catch(function () { /* 被策略拒绝：停在 poster，到点仍会收尾 */ });
+    }
+  }
+
+  // 仅桌面保留 HEAD 的 16 秒兜底；移动端由视频帧/ended + 淡出完成事件驱动。
+  var guard = mobile.matches ? 0 : window.setTimeout(function () { finish(true); }, 16000);
+  // 把 300ms 淡出包含在视频 3 秒总时长内，而不是 ended 后再追加 300ms。
+  video.addEventListener('timeupdate', function () {
+    if (!mobile.matches || staticFrame || splash.classList.contains('is-closing')) return;
+    if (!isFinite(video.duration) || video.duration <= 0) return;
+    if (video.duration - video.currentTime <= video.playbackRate * 0.3) finish(true);
+  });
   video.addEventListener('ended', function () {
     window.clearTimeout(guard);
-    finish();
+    finish(mobile.matches);
   });
-  var p = video.play();
-  if (p && typeof p.catch === 'function') {
-    p.catch(function () { /* 被策略拒绝：停在 poster，到点仍会收尾 */ });
-  }
 
   window.setTimeout(function () { if (skip) skip.hidden = false; }, 1000);
   if (skip) skip.addEventListener('click', finish);
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') finish();
   });
+
+  // 首次触摸 / 滚轮走原有关闭序列；被动监听，不拦原生滚动。
+  function finishOnMobile() { if (mobile.matches) finish(); }
+  document.addEventListener('pointerdown', finishOnMobile, { passive: true });
+  document.addEventListener('touchstart', finishOnMobile, { passive: true });
+  document.addEventListener('wheel', finishOnMobile, { passive: true });
+
+  // splash 也要在后台暂停；此前只有 hero/band 有 visibilitychange。
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) video.pause();
+    else resumeIfAllowed();
+  });
+  if (window.IntersectionObserver) {
+    splashObserver = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) resumeIfAllowed();
+        else video.pause();
+      });
+    }, { threshold: 0.05 });
+    splashObserver.observe(splash);
+  }
 })();

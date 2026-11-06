@@ -44,8 +44,8 @@ describe('resolveChatHistoryRecoveryState', () => {
 })
 
 describe('visibleChatHistoryRecoveryState', () => {
-  it('hides routine initial loading while preserving actionable recovery states', () => {
-    expect(visibleChatHistoryRecoveryState('history-loading')).toBeNull()
+  it('keeps initial loading visible alongside actionable recovery states', () => {
+    expect(visibleChatHistoryRecoveryState('history-loading')).toBe('history-loading')
     expect(visibleChatHistoryRecoveryState('history-retrying')).toBe('history-retrying')
     expect(visibleChatHistoryRecoveryState('history-error')).toBe('history-error')
   })

@@ -8,7 +8,8 @@
 
 - **internal（内测版）**：在编译期选择 `internal`，授权检查、授权网络请求、公钥与凭证状态机均不进入该构建；功能授权判断恒为允许，**天生无限制，和官网是否在线无关**。
 - **public（公开版）**：在编译期选择 `public`，只使用内置 Ed25519 公钥验证服务端签发的 entitlement JWS，并按其中的 `features` 与离线状态判断服务授权；**客户端不读取价格、不判断“是否付费”、不根据 `tier` 自行推导功能**。
-- **离线规则**：public 只有在“此前在线验签成功并保存过有效凭证”时才可能离线使用；`exp` 前按正常有效，`exp` 后再给 **14 天离线宽限**；从未有有效凭证、凭证验签失败、凭证被 authoritative revoke，或超过宽限期，均保持/回到受限。**断网本身永远不是解锁条件。**
+- **离线规则**：public 只有在“此前在线验签成功并保存过有效凭证”时才可能离线使用；`exp` 前按正常有效，过期后也不是自动获得 14 天宽限。**未观察到真实传输失败或 HTTP 5xx 时，即使已有有效快照也永不进入宽限。**从未有有效凭证、凭证验签失败、凭证被 authoritative revoke，或超过宽限期，均保持/回到受限。**断网本身永远不是解锁条件。**
+- **宽限触发与边界**：只有当前进程在授权请求中实际观察到真实传输失败或 HTTP 5xx，才按快照的 `effective_now` 判断能否进入最多 14 天的离线宽限；`exp` 后第 13 天仍在窗口内可放行，第 14 天起拒绝。无快照时断网直接拒绝。观察标记只保存在内存，不写入快照或凭证，重启后必须重新观察网络失败；持久化的 `max_seen_unix` 高水位保证时钟回拨不延长宽限。
 - **MIT 边界**：受限的是 `market.private.*`、商业支持、组织服务等增值服务，不是本地 Rust/Python 内核、BYOK、推理、记忆、团队、工具或本地模型。现有官网也明确写着“付费买的是商业咨询、技术支持、私有市场空间、授权证明，不是软件本体”（`website/site-config.js:31-34,42-45,55-58,68-71`）。
 - **构建旗标不是网络状态**：不得用 `online/offline`、DNS 成败、环境变量或配置文件切换 internal/public；网络状态只参与 public 已编译凭证状态机。
 
@@ -58,7 +59,7 @@
 - 签名输入：原始 ASCII `header_segment + "." + payload_segment`；客户端不得先重序列化再验签。
 - 签名：Ed25519，64 字节；公钥为 Raw 32 字节、Base64URL 无 padding（`server/tests/conftest.py:33-38`）。
 - 信任根：public 客户端只内置公钥和 `kid`，**不内置私钥，不从网络动态下载信任根**。当前 Tauri updater 的 minisign 公钥（`gui/src-tauri/tauri.conf.json:73-78`）属于更新信任根，不能复用成 entitlement 信任根。
-- 密钥轮换：`kid` 同时存在于 header 和 payload，二者必须一致并命中内置 key set。旧公钥至少保留到其已签凭证的 `exp + 14 天` 全部过去；不得因升级删旧 key 而让合法离线宽限突然失效。
+- 密钥轮换：`kid` 同时存在于 header 和 payload，二者必须一致并命中内置 key set。旧公钥至少保留到其已签凭证的 `exp + 14 天` 全部过去；不得因升级删旧 key 而让符合上述触发条件的离线宽限突然失效。
 
 ### 3.2 当前 V1 载荷
 
@@ -110,19 +111,24 @@
 
 `effective_now = max(系统 UTC 秒, persisted_max_seen_unix)`。每次有效在线响应或本地有效评估都推进 `persisted_max_seen_unix`；这样系统时钟回拨不能延长宽限。进程内可再用 monotonic clock，重启后依赖持久化高水位，**不承诺抵御已取得本地管理员权限的篡改**。
 
+宽限还有独立的进程内触发条件：当前实现的外层状态记录是否已经在授权请求中观察到真实传输失败或 HTTP 5xx，并据此决定传给 `evaluate_snapshot()` 的 `online`。未观察到这类失败时按 `online=true` 评估，已有快照也不能进入宽限；只有观察到这类失败后才按 `online=false` 和上述 `effective_now` 判断剩余宽限时间。`evaluate_snapshot()` 本身不负责推断网络是否失败。
+
 | 场景 | 结果 |
 |---|---|
-| 在线，签名/字段有效且 `issued_at <= now < exp` | `active` |
-| 在线，`now >= exp` | `restricted`，刷新；不得在线套用 14 天宽限 |
-| DNS/TCP/TLS/timeout/HTTP 5xx，**从未有有效凭证** | `restricted`，不得解锁 |
-| 无 authoritative 响应，已有验证快照且 `now < exp` | `active` |
-| 无 authoritative 响应，`exp <= now < exp + 1,209,600` | `offline_grace`，仅使用快照中的 features |
-| 无 authoritative 响应，`now >= exp + 1,209,600` | `restricted` |
+| 在线，签名/字段有效且 `issued_at <= effective_now < exp` | `active` |
+| 在线，`effective_now >= exp` | `restricted`，刷新；不得在线套用 14 天宽限 |
+| 已有验证快照，但未观察到真实传输失败或 5xx，`effective_now >= exp` | `restricted`；即使仍在 `exp + 1,209,600` 内也不得进入 `offline_grace` |
+| DNS/TCP/TLS/timeout/HTTP 5xx，**从未有有效凭证或当前无有效快照** | `restricted`，不得解锁 |
+| 已有验证快照且 `effective_now < exp` | `active`；不依赖宽限观察标记 |
+| 本进程已观察到真实传输失败或 5xx，`exp <= effective_now < exp + 1,209,600` | `offline_grace`，仅使用快照中的 features |
+| 本进程已观察到真实传输失败或 5xx，`effective_now >= exp + 1,209,600` | `restricted` |
 | token 畸形、签名错误、未知 kid、未来 `issued_at` | `restricted`；隔离/删除坏快照，禁止宽限 |
 | 固定服务端返回 401，或 409 `LICENSE_REVOKED` / `LICENSE_TIER_REVOKED` | 立即 `restricted` 并清除本地有效快照；不得当作“断网” |
 | 凭证存储解密失败/内容被改动 | 按无有效凭证处理，保持受限 |
 
-“无 authoritative 响应”只允许来自固定 `https://mg.gxggm.com` 的网络失败或 5xx。任意 HTTP 4xx 不得被包装成离线，尤其不能把 401/403/404/409 当作宽限理由。
+这里的网络失败只允许来自固定 `https://mg.gxggm.com` 的真实传输失败或 5xx。任意 HTTP 4xx 不得被包装成离线，尤其不能把 401/403/404/409 当作宽限理由。按整日举例，观察到合格失败后，`exp` 后第 13 天仍在窗口内可放行，第 14 天起拒绝。
+
+观察标记只存在内存，**不写入 entitlement 快照或加密凭证，也不随 `max_seen_unix` 持久化**；成功验签或清除授权会重置它。进程重启后标记为零，即使此前处于宽限，也必须重新发起授权请求并再次观察到真实传输失败或 5xx，才可能重新进入宽限。观察标记与防回拨高水位是两套状态：前者不落盘，后者持久化，二者都不得被用来延长窗口。
 
 ### 3.6 两类 token 与落盘
 
@@ -332,9 +338,9 @@
 
 1. **跨语言向量**：服务端 `sign_entitlement` 生成的真实 JWS 被 Rust ring 验证通过；修改 `tier/features/exp` 任一字节、伪造签名、未知 kid、`alg=none` 全部失败。
 2. **通道反例**：默认是 public；internal 授权网络计数为 0；`internal+public` 编译失败；两个构建的 `buildChannel` 与产物哈希均不同。
-3. **离线时间矩阵**：无缓存离线拒绝；`exp-1` 可用；`exp` 在线拒绝/离线进入宽限；`exp+14d-1s` 可宽限；`exp+14d` 拒绝；时钟回拨不延长。
+3. **离线时间矩阵**：无缓存离线拒绝；`exp-1` 可用；有快照但未观察网络失败时，`exp` 后即使仍在 14 天内也拒绝；观察到真实传输失败或 5xx 后，`exp` 才进入宽限，第 13 天放行、第 14 天拒绝；观察标记不落盘，重启后必须重新观察；时钟回拨不延长。
 4. **权威失效**：401、`LICENSE_REVOKED`、`LICENSE_TIER_REVOKED` 立即受限并清快照；5xx/超时才允许已有凭证宽限。
-5. **真实门禁**：私有读取/下载在“无 token / 有效 token / 过期但在宽限 / 超宽限 / revoke”五种状态下分别得到预期结果；直接 RPC、直接 server HTTP 与侧车路径都不能绕开。
+5. **真实门禁**：私有读取/下载在“无 token / 有效 token / 已过期但未观察网络失败 / 已观察合格网络失败且仍在宽限 / 超宽限或 revoke”五种状态下分别得到预期结果；直接 RPC、直接 server HTTP 与侧车路径都不能绕开。
 6. **MIT 反例**：无 token 的 public 仍能本地 chat、BYOK、团队、记忆、工具、公开更新；internal 不绕过审批/沙箱。
 7. **域漂移**：生成器重跑后 `site-config.js` 无 diff；§7.2 不再出现独立官方域字面量；第三方 provider 地址保持不变。
 8. **秘密卫生**：日志、诊断、RPC、`git diff` 不含私钥、access token、完整 entitlement JWS；只出现 kid、过期时间与脱敏状态。
@@ -344,7 +350,7 @@
 - **客户端不内置付费锁、不读取价格推断权限、不给 MIT 本地内核/智能体能力加付费门。**
 - **不新增页面**；激活、状态与诊断只复用对话和现有设置面。
 - **不改内核许可证**，不把四档展示文案解释成对源码使用权的额外限制。
-- 不做“断网即解锁”、不做在线时也适用的 14 天宽限、不做无凭证默认全功能。
+- 不做“断网即解锁”、不做未观察网络失败就进入的 14 天宽限、不做在线时也适用的 14 天宽限、不做无凭证默认全功能。
 - 不把 updater 公钥当 entitlement 公钥，不下发私钥，不信任远程动态公钥，不自制密码学。
 - 不把 provider entitlement、模型 SPDX license、推理/渲染/预算档位、管理员角色混成商业授权。
 - 不用前端隐藏按钮冒充后端校验，不只改 Rust 总线而漏掉 Python/服务端直连。

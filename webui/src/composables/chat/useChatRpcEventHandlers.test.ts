@@ -1089,6 +1089,32 @@ describe('useChatRpcEventHandlers steer disposition', () => {
   })
 })
 
+describe('useChatRpcEventHandlers provider network recovery', () => {
+  it('keeps the turn running and exposes waiting_network instead of an error', () => {
+    const { api, applySessionRunState, messages, stream, stop } = createHarness()
+    try {
+      api.handlers.onAny('session.event.status', {
+        session_key: 'agent:main:test',
+        kind: 'retry_scheduled',
+        scope: 'provider',
+        phase: 'waiting_network',
+        round: 2,
+        attempt: 1,
+        delay_ms: 250,
+      })
+
+      expect(applySessionRunState).toHaveBeenCalledWith(expect.objectContaining({
+        run_status: 'running',
+        active_task: expect.objectContaining({ status: 'waiting_network' }),
+      }))
+      expect(messages.value.filter(message => message.role === 'error')).toHaveLength(0)
+      expect(stream.resetStreamIdleTimer).toHaveBeenCalled()
+    } finally {
+      stop()
+    }
+  })
+})
+
 describe('useChatRpcEventHandlers task group lifecycle', () => {
   it('keeps an active child group when the yielding parent task ends normally', () => {
     const { api, activeTaskGroups, applySessionRunState, stop } = createHarness()

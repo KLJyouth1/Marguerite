@@ -16,7 +16,7 @@ use crate::agent::tool_cycle::{ToolCall as CycleToolCall, ToolCycle, ToolResult}
 use crate::agent::tool_schema::{discovery_query, ToolDisclosure, DISCOVER_TOOLS_NAME};
 use crate::events::{Envelope, EventBus};
 use crate::mcp::registry::ToolRegistry;
-use crate::model::llm::ToolDef;
+use crate::model::llm::{ToolCall, ToolDef};
 use crate::model::router::{Complexity, IntentType, ModelRouter};
 use crate::types::Message;
 
@@ -166,6 +166,70 @@ impl ProgressReporter {
         }
     }
 
+    /// 同一逻辑模型调用在 usage 与工具事件间共享的关联键。
+    fn trace_call_id(&self, step_index: usize) -> String {
+        format!("{}:{}:{}", self.run_id, self.member_id, step_index)
+    }
+
+    /// 模型调用的成员/轮次归因；不含任务、提示词或工具正文。
+    fn trace_attribution(&self, step_index: usize) -> crate::usage::TraceAttribution {
+        crate::usage::TraceAttribution {
+            run_id: Some(self.run_id.clone()),
+            member_id: (!self.member_id.is_empty()).then(|| self.member_id.clone()),
+            call_id: Some(self.trace_call_id(step_index)),
+            step_index: Some(step_index),
+            ..Default::default()
+        }
+    }
+
+    /// 工具事件的公共无正文字段；`call_id` 与同轮 usage 完全一致。
+    fn tool_trace_fields(
+        &self,
+        step_index: usize,
+        tool_name: &str,
+        tool_result_bytes: Option<usize>,
+    ) -> serde_json::Value {
+        serde_json::json!({
+            "run_id": self.run_id,
+            "member_id": (!self.member_id.is_empty()).then_some(self.member_id.as_str()),
+            "call_id": self.trace_call_id(step_index),
+            "step_index": step_index,
+            "tool_name": tool_name,
+            "tool_result_bytes": tool_result_bytes,
+        })
+    }
+
+    fn emit_tool_call(&self, step_index: usize, tc: &ToolCall) {
+        let mut payload = self.tool_trace_fields(step_index, &tc.name, None);
+        let obj = payload.as_object_mut().expect("工具 trace 字段必须是对象");
+        obj.insert("tool".into(), serde_json::json!(tc.name));
+        obj.insert(
+            "argsPreview".into(),
+            serde_json::json!(truncate_chars(&tc.arguments, 500)),
+        );
+        self.emit("tool_call", payload);
+    }
+
+    fn emit_tool_result(
+        &self,
+        step_index: usize,
+        tc: &ToolCall,
+        output: &str,
+        ok: bool,
+        elapsed_ms: u64,
+    ) {
+        let mut payload = self.tool_trace_fields(step_index, &tc.name, Some(output.len()));
+        let obj = payload.as_object_mut().expect("工具 trace 字段必须是对象");
+        obj.insert("tool".into(), serde_json::json!(tc.name));
+        obj.insert("ok".into(), serde_json::json!(ok));
+        obj.insert("elapsedMs".into(), serde_json::json!(elapsed_ms));
+        obj.insert(
+            "outputPreview".into(),
+            serde_json::json!(truncate_chars(output, 500)),
+        );
+        self.emit("tool_result", payload);
+    }
+
     /// 发布一条编排进度事件（`session.event.progress`，payload.kind = orchestration）。
     pub fn emit(&self, phase: &str, mut payload: serde_json::Value) {
         let obj = match payload.as_object_mut() {
@@ -243,6 +307,8 @@ pub struct SubAgentManager {
     /// 是否无人值守执行（由编队 run 的生产入口注入）。
     /// 只影响工具审批策略：只读白名单放行，写类仍审批。
     unattended: bool,
+    /// 可选审批门注入，沿子代理异步执行链传入工具回路。
+    approval_gate: Option<Arc<crate::guard::gateway::ApprovalGate>>,
 }
 
 impl SubAgentManager {
@@ -271,6 +337,7 @@ impl SubAgentManager {
             cancel: Arc::new(std::sync::RwLock::new(None)),
             timeout_cap: None,
             unattended: false,
+            approval_gate: None,
         }
     }
 
@@ -304,6 +371,7 @@ impl SubAgentManager {
         manager.cancel = self.cancel.clone();
         manager.timeout_cap = self.timeout_cap;
         manager.unattended = self.unattended;
+        manager.approval_gate = self.approval_gate.clone();
         manager
     }
 
@@ -312,6 +380,15 @@ impl SubAgentManager {
     /// 由真实编队 run（有 run id）注入；普通交互式子代理保持 `false`。
     pub fn set_unattended(&mut self, unattended: bool) {
         self.unattended = unattended;
+    }
+
+    /// 注入审批门；默认仍由工具回路解析进程级门。
+    pub fn with_approval_gate(
+        mut self,
+        gate: Arc<crate::guard::gateway::ApprovalGate>,
+    ) -> Self {
+        self.approval_gate = Some(gate);
+        self
     }
 
     /// 设置单成员执行超时上限（只用于测试；`None` 时行为不变）。
@@ -644,6 +721,7 @@ impl SubAgentManager {
             .clone()
             .map(|r| r.for_member(&agent_id, &role_label(role_prompt)));
         let unattended = self.unattended;
+        let approval_gate = self.approval_gate.clone();
         // 「停止」按钮的取消信号：读锁不能跨进 spawned task，提前克隆出来。
         let cancel_signal = self
             .cancel
@@ -699,6 +777,7 @@ impl SubAgentManager {
                             member_progress.clone(),
                             session_for_task.as_deref(),
                             unattended,
+                            approval_gate,
                         );
                         // 内层：会话作用域（产物归因）；外层：思考档位作用域
                         let session_scoped = async move {
@@ -1201,6 +1280,7 @@ async fn execute_subagent_task_spec(
     progress: Option<ProgressReporter>,
     session: Option<&str>,
     unattended: bool,
+    approval_gate: Option<Arc<crate::guard::gateway::ApprovalGate>>,
 ) -> Result<String> {
     let system_msg = Message::System {
         content: format!(
@@ -1270,13 +1350,25 @@ async fn execute_subagent_task_spec(
     let cycle = ToolCycle::new(tool_registry.clone())
         .with_session(session.map(str::to_string))
         .with_unattended(unattended);
+    let cycle = if let Some(gate) = approval_gate {
+        cycle.with_approval_gate(gate)
+    } else {
+        cycle
+    };
     let mut last_content = String::new();
     let rounds = crate::agent::budget_policy::resolve(task, 1, tool_defs.len()).tool_rounds;
     for round in 0..rounds {
         let active_tools = disclosure.active_tools();
-        let response = match model_router.chat_with_tools(&messages, &active_tools).await {
-            Ok(r) => r,
-            Err(e) => return Err(e.context("SubAgent 模型调用失败")),
+        let call = model_router.chat_with_tools(&messages, &active_tools);
+        let response = match progress.as_ref().map(|p| p.trace_attribution(round)) {
+            Some(trace) => match crate::usage::TRACE_ATTRIBUTION.scope(trace, call).await {
+                Ok(r) => r,
+                Err(e) => return Err(e.context("SubAgent 模型调用失败")),
+            },
+            None => match call.await {
+                Ok(r) => r,
+                Err(e) => return Err(e.context("SubAgent 模型调用失败")),
+            },
         };
         // 思考必须先于工具行回流：用户看到的顺序应与模型真实顺序一致
         // （先想，再决定调哪个工具），而不是工具跑完才补一段思考。
@@ -1290,13 +1382,7 @@ async fn execute_subagent_task_spec(
         // 可见性：先把本轮要调用的工具播报出去（前端立即出现「工具行 · 运行中」）
         if let Some(p) = &progress {
             for tc in &response.tool_calls {
-                p.emit(
-                    "tool_call",
-                    serde_json::json!({
-                        "tool": tc.name,
-                        "argsPreview": truncate_chars(&tc.arguments, 500),
-                    }),
-                );
+                p.emit_tool_call(round, tc);
             }
         }
         let tool_batch_started = std::time::Instant::now();
@@ -1311,15 +1397,14 @@ async fn execute_subagent_task_spec(
                         .first()
                         .map(|tc| tc.name.clone())
                         .unwrap_or_default();
-                    if let Some(p) = &progress {
-                        p.emit(
-                            "tool_result",
-                            serde_json::json!({
-                                "tool": name,
-                                "ok": false,
-                                "elapsedMs": tool_batch_started.elapsed().as_millis() as u64,
-                                "outputPreview": truncate_chars(&e.to_string(), 500),
-                            }),
+                    let output = format!("[工具执行失败] {e}");
+                    if let (Some(p), Some(tc)) = (&progress, response.tool_calls.first()) {
+                        p.emit_tool_result(
+                            round,
+                            tc,
+                            &output,
+                            false,
+                            tool_batch_started.elapsed().as_millis() as u64,
                         );
                     }
                     // P3：DeepSeek thinking 模式要求多轮回传 reasoning_content，
@@ -1333,7 +1418,7 @@ async fn execute_subagent_task_spec(
                     messages.push(Message::Tool {
                         name,
                         input: String::new(),
-                        output: format!("[工具执行失败] {e}"),
+                        output,
                         timestamp: Utc::now(),
                         elapsed_ms: None,
                     });
@@ -1352,14 +1437,12 @@ async fn execute_subagent_task_spec(
             };
             if let Some(p) = &progress {
                 let ok = matches!(res, crate::agent::tool_cycle::ToolResult::Success { .. });
-                p.emit(
-                    "tool_result",
-                    serde_json::json!({
-                        "tool": tc.name,
-                        "ok": ok,
-                        "elapsedMs": tool_batch_started.elapsed().as_millis() as u64,
-                        "outputPreview": truncate_chars(&output, 500),
-                    }),
+                p.emit_tool_result(
+                    round,
+                    tc,
+                    &output,
+                    ok,
+                    tool_batch_started.elapsed().as_millis() as u64,
                 );
             }
             // P3：同上一处——工具结果回灌前必须先落承载 thinking 的 assistant 轮，
@@ -1466,6 +1549,27 @@ mod tests {
         assert_eq!(second.payload["memberId"], "agent-42");
         assert_eq!(second.payload["role"], "研究员");
         assert_eq!(second.payload["tool"], "office_automation");
+    }
+
+    #[test]
+    fn tool_trace_fields_contain_identifiers_and_sizes_not_tool_text() {
+        let bus = Arc::new(EventBus::default());
+        let run = ProgressReporter::for_run(bus, "agent:main:webchat:trace", "run-9");
+        let member = run.for_member("member-3", "执行者");
+        let fields = member.tool_trace_fields(4, "write_file", Some(2_048));
+        let usage = member.trace_attribution(4);
+        assert_eq!(fields["run_id"], "run-9");
+        assert_eq!(fields["member_id"], "member-3");
+        assert_eq!(fields["call_id"], "run-9:member-3:4");
+        assert_eq!(usage.call_id.as_deref(), Some("run-9:member-3:4"));
+        assert_eq!(fields["step_index"], 4);
+        assert_eq!(fields["tool_name"], "write_file");
+        assert_eq!(fields["tool_result_bytes"], 2_048);
+        let serialized = fields.to_string();
+        assert!(!serialized.contains("argsPreview"));
+        assert!(!serialized.contains("outputPreview"));
+        assert!(!serialized.contains("SECRET_TOOL_ARGUMENT"));
+        assert!(!serialized.contains("SECRET_TOOL_OUTPUT"));
     }
 
     /// 团队看板数据源回归：`emit` 必须**先补齐** `runId` / `memberId` / `role`，再投影给
@@ -1849,9 +1953,9 @@ mod tests {
         assert!(results.is_empty());
     }
 
-    /// 团队/蜂群并发闸门只升不降：默认 5 并发下 8 人团队只会同时跑 5 人（真机可见）。
+    /// 团队规模不得抬破执行预算：默认 5 并发下 8 人团队只会同时跑 5 人。
     #[test]
-    fn ensure_concurrency_only_raises_the_gate() {
+    fn ensure_concurrency_clamps_to_team_execution_cap() {
         let manager = SubAgentManager::new(
             SubAgentConfig {
                 max_concurrent: 5,
@@ -1864,14 +1968,14 @@ mod tests {
         manager.ensure_concurrency(9);
         assert_eq!(
             manager.concurrency_gate.available_permits(),
-            9,
-            "8 人团队 + 1 余量应抬到 9 张许可"
+            5,
+            "8 人团队 + 1 余量仍须受 5 张许可的执行预算约束"
         );
         manager.ensure_concurrency(3);
         assert_eq!(
             manager.concurrency_gate.available_permits(),
-            9,
-            "只升不降：更小的请求不得回收许可"
+            5,
+            "更小的请求不得回收既有许可"
         );
     }
 

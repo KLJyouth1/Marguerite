@@ -300,6 +300,7 @@
         class="topbar-right"
         :class="{ 'topbar-right--attention': appStore.approvalCount > 0 }"
       >
+        <FormationDock v-if="isChatRoute" />
         <TopbarStatusBand
           :connection="gatewayReadiness"
           :model="topbarModelLabel"
@@ -567,6 +568,7 @@ import MargueriteSky from '@/components/MargueriteSky.vue'
 import AppStatusBar from '@/components/AppStatusBar.vue'
 // 3D 山脊是重资源（three.js）：整包懒加载，只有切到「玛格丽特 · 星夜」且 WebGL 可用时才拉
 const MargueriteRidge = defineAsyncComponent(() => import('@/components/marguerite/MargueriteRidge.vue'))
+const FormationDock = defineAsyncComponent(() => import('@/features/formation/FormationDock.vue'))
 import GlassBackdrop from '@/components/GlassBackdrop.vue'
 import { ambience } from '@/composables/useAmbience'
 import { initGlassScene } from '@/composables/useGlassScene'
@@ -1852,18 +1854,21 @@ function onPaletteToggleTheme() {
   appStore.cycleTheme()
 }
 
-function onPaletteSelectSession(key: string) {
-  switchToSession(key, 'command_palette.select_session')
+function onPaletteSelectSession(key: string, messageId?: string) {
+  switchToSession(key, 'command_palette.select_session', messageId)
 }
 
-function switchToSession(key: string, source = 'app.switchToSession') {
+function switchToSession(key: string, source = 'app.switchToSession', messageId?: string) {
   if (!key) return
   sessionTaskAttention.markRead(key)
   recordSessionNavigationDiag(source, {
     from: currentSessionKey.value,
     to: key,
   })
-  router.push({ path: '/chat', query: { session: key } })
+  router.push({
+    path: '/chat',
+    query: { session: key, ...(messageId ? { messageId } : {}) },
+  })
 }
 
 // Optimistic rename: show the new title immediately, then persist via

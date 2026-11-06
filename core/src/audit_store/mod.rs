@@ -12,6 +12,7 @@ pub const GENESIS_HASH: &str = "genesis";
 /// WP5: offline / air-gapped egress policy decision logic.
 pub mod airgap;
 /// WP5: offline CSV serialization of audit entries.
+#[cfg(test)]
 pub mod export;
 
 /// Business fields recorded by the audit log.

@@ -507,7 +507,7 @@ impl ToolRegistry {
         {
             tracing::warn!(
                 tool = %name,
-                "同名注册被拒绝（#72 append-only）：保留原定义；确需覆盖请显式调用 replace_local"
+                "同名注册被拒绝（#72 append-only）：保留原定义；生产不启用同名替换"
             );
             self.overwrite_rejections.push(OverwriteRecord {
                 name,
@@ -519,10 +519,11 @@ impl ToolRegistry {
         self.local_tools.insert(name, tool);
     }
 
-    /// **显式声明意图**的覆盖注册（#72 唯一合法的同名替换入口）。
+    /// 测试专用的显式同名替换入口；生产不启用。
     ///
     /// 返回是否真的替换了既有定义；替换事件进 [`declared_overwrites`] 台账，
     /// 供审计与跨面不变量测试对账。调用方须在站点注释「为什么允许替换」。
+    #[cfg(test)]
     pub fn replace_local(&mut self, tool: Box<dyn ToolExecutor>) -> bool {
         let raw_name = tool.name().to_string();
         let name = self.canonical_name(&raw_name);
@@ -777,6 +778,38 @@ impl ToolRegistry {
         &self.rejected_mcp_endpoints
     }
 
+    /// 在不执行工具的前提下完成编队硬隔离预检，并按原口径记录拒绝。
+    ///
+    /// `ToolCycle` 必须先做这一步再考虑审批：无条件越权的调用不应弹审批，
+    /// 且拒绝必须进入 `denials`，否则编队自动回退阈值永远触发不到。
+    pub(crate) fn preflight_scope(
+        &self,
+        name: &str,
+        args: &std::collections::HashMap<String, String>,
+    ) -> Option<ToolResult> {
+        let scope = self.scope.as_ref()?;
+        let canonical = scope.parent.canonical_tool_name(name);
+        let summary = summarize_args(args);
+        let Err((code, reason)) = scope.policy.check(&scope.workspace, &canonical, args) else {
+            return None;
+        };
+        scope.policy.record(ToolTraceRecord {
+            tool: canonical,
+            args: summary,
+            verdict: ToolVerdict::Denied {
+                code: code.clone(),
+                reason: reason.clone(),
+            },
+            ok: None,
+            output_preview: None,
+        });
+        scope.policy.denials.fetch_add(1, Ordering::Relaxed);
+        Some(ToolResult::Error {
+            message: reason,
+            code,
+        })
+    }
+
     /// 执行本地工具
     ///
     /// 统一经过工具失败防线（[`crate::tools::reliability`]）：默认关闭时
@@ -789,25 +822,11 @@ impl ToolRegistry {
     ) -> Result<ToolResult> {
         // 硬隔离：策略判定在**工具本体之前**；拒绝即零副作用。
         if let Some(scope) = &self.scope {
+            if let Some(denied) = self.preflight_scope(name, args) {
+                return Ok(denied);
+            }
             let canonical = scope.parent.canonical_tool_name(name);
             let summary = summarize_args(args);
-            if let Err((code, reason)) = scope.policy.check(&scope.workspace, &canonical, args) {
-                scope.policy.record(ToolTraceRecord {
-                    tool: canonical.clone(),
-                    args: summary,
-                    verdict: ToolVerdict::Denied {
-                        code: code.clone(),
-                        reason: reason.clone(),
-                    },
-                    ok: None,
-                    output_preview: None,
-                });
-                scope.policy.denials.fetch_add(1, Ordering::Relaxed);
-                return Ok(ToolResult::Error {
-                    message: reason,
-                    code,
-                });
-            }
             // 作用域视图对父表递归调用；不 box 会触发 E0733（async 递归需装箱）。
             let result = Box::pin(scope.parent.execute_local_tool(&canonical, args)).await?;
             scope.policy.record(ToolTraceRecord {

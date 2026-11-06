@@ -1,0 +1,829 @@
+{
+  "generated_at": "2026-11-02",
+  "project": "d:\\Downloads\\Marguerite",
+  "method": "13 份导出逐份解析（用户轮次逐字 + 助手正文分块），与仓库代码/RPC 声明/测试对账；JSON 中 evidence 均为本次实测读到的 file:line 或命令输出",
+  "source_files": [
+    {
+      "idx": 1,
+      "title": "实现全功能AI Agent并打包",
+      "bytes": 1003,
+      "exported": "无（Trae 格式）",
+      "user_turns": 1,
+      "actionable": 1
+    },
+    {
+      "idx": 2,
+      "title": "搜索今天的 AI 新闻",
+      "bytes": 601684,
+      "exported": "2026-11-02T10:51:22Z",
+      "user_turns": 3,
+      "actionable": 2
+    },
+    {
+      "idx": 3,
+      "title": "前端 UI 接线及集成 DSH 插件功能",
+      "bytes": 16024334,
+      "exported": "2026-11-02T10:51:18Z",
+      "user_turns": 78,
+      "actionable": 18
+    },
+    {
+      "idx": 4,
+      "title": "完善 WebUI 各项功能与智能体生态",
+      "bytes": 2348731,
+      "exported": "2026-11-02T10:51:12Z",
+      "user_turns": 9,
+      "actionable": 5
+    },
+    {
+      "idx": 5,
+      "title": "编写规格书、竞品分析与路线图规划",
+      "bytes": 180554,
+      "exported": "2026-11-02T10:50:58Z",
+      "user_turns": 11,
+      "actionable": 1
+    },
+    {
+      "idx": 6,
+      "title": "提升任务测试难度与交付广度",
+      "bytes": 8366793,
+      "exported": "2026-11-02T10:50:50Z",
+      "user_turns": 56,
+      "actionable": 7
+    },
+    {
+      "idx": 7,
+      "title": "基于当前设计方案开展竞品分析",
+      "bytes": 16477945,
+      "exported": "2026-11-02T10:49:33Z",
+      "user_turns": 23,
+      "actionable": 11
+    },
+    {
+      "idx": 8,
+      "title": "项目设计深度查漏",
+      "bytes": 15730609,
+      "exported": "2026-11-02T10:49:28Z",
+      "user_turns": 7,
+      "actionable": 3
+    },
+    {
+      "idx": 9,
+      "title": "导入聊天记录优化项目",
+      "bytes": 17679518,
+      "exported": "2026-11-02T10:49:15Z",
+      "user_turns": 10,
+      "actionable": 3
+    },
+    {
+      "idx": 10,
+      "title": "定制专属AI工作台（11-02）",
+      "bytes": 23961587,
+      "exported": "2026-11-02T10:49:00Z",
+      "user_turns": 8,
+      "actionable": 5
+    },
+    {
+      "idx": 11,
+      "title": "执行稳定后任务",
+      "bytes": 2637083,
+      "exported": "无（Trae 格式）",
+      "user_turns": 19,
+      "actionable": 4
+    },
+    {
+      "idx": 12,
+      "title": "定制专属AI工作台（10-31）",
+      "bytes": 29009752,
+      "exported": "2026-10-31T04:43:26Z",
+      "user_turns": 6,
+      "actionable": 4
+    },
+    {
+      "idx": 13,
+      "title": "执行稳定后任务222",
+      "bytes": 3512579,
+      "exported": "无（Trae 格式）",
+      "user_turns": 23,
+      "actionable": 6
+    }
+  ],
+  "items": [
+    {
+      "id": "P0-01",
+      "severity": "P0",
+      "source": "03-前端UI接线 L11-295；11-执行稳定后任务 L9316-9319",
+      "quote": "修复离开会话页面就停止任务执行的问题",
+      "status": "已做但没验证",
+      "evidence": "webui/src/App.vue:2069 定义 useSessionListSubscription；:2428 在 App 的 onMounted 订阅；:2467 在 onUnmounted 清理；:2444-2448 另有 30s 兜底刷新（注释写明更新运行状态和闲置时间）。未找到「切换到非 Chat 路由后仍收到 session.event.progress 并更新任务卡」的自动化测试。",
+      "suggested_fix": "补一条 App 级集成测试：挂载 App→路由切到 /overview→推 session.event.progress→断言顶部运行任务数与会话行仍在更新；同时确认服务端 run 不依赖前端订阅存活。",
+      "touches": [
+        "webui/src/App.vue",
+        "webui/src/composables/useSessions.ts",
+        "webui/src/lib/rpc.ts",
+        "webui/src/App.sidebar-contract.test.ts"
+      ],
+      "status_2026-11-03": "未修",
+      "status_2026-11-03_note": "实现已在 App 层；缺「切路由后仍更新任务卡」的集成测试",
+      "status_2026-11-03_v2": "未修"
+    },
+    {
+      "id": "P0-02",
+      "severity": "P0",
+      "source": "03-前端UI接线 L11-295",
+      "quote": "添加左侧会话列表的会话运行状态和闲置时间",
+      "status": "做了一半",
+      "evidence": "core/src/gateway/sessions.rs:138-174 用 persistence/session.rs:642 last_message_times() 取最后一条消息时间算 idleSeconds，缺失才回退 updated_at；webui/src/composables/useSessions.ts:385/416 解析 idleSeconds；SidebarConversations.vue:160-172 优先 idleSeconds；SidebarConversations.rowTime.test.ts:146「renders idle duration from idleSeconds, never from updatedAt」、:155 旧网关回退用例。",
+      "suggested_fix": "在 sessions.list 中服务端计算 lastActiveAt 与 idleSeconds（基于最后一条消息/事件时间），行内显示「运行中 / 闲置 12m」，并补一条 rowTime 断言（running 时显示运行中、idle 时显示闲置时长）。",
+      "touches": [
+        "core/src/gateway/sessions.rs",
+        "webui/src/components/SidebarConversations.vue",
+        "webui/src/components/SidebarConversations.rowTime.test.ts"
+      ],
+      "status_2026-11-03": "未修",
+      "status_2026-11-03_note": "缺 sessions.list 的 idle_seconds/last_active；前端用 updatedAt 冒充",
+      "status_2026-11-03_v2": "已由其他会话关闭",
+      "closed_by_2026-11-03": "接线会话：sessions.rs:138-174 按最后一条消息时间算 idleSeconds；useSessions.ts:385 / SidebarConversations.vue:160-172 已读；rowTime.test.ts:146/155"
+    },
+    {
+      "id": "P0-03",
+      "severity": "P0",
+      "source": "07-竞品分析第U23条；13-执行稳定后任务222 L43525-43528",
+      "quote": "会话记录持久化修复：离开页面/关闭应用后历史不丢失",
+      "status": "已做且验证过",
+      "evidence": "core/src/persistence/session.rs 提供 SessionManager 落盘；core/src/gateway/sessions.rs:1443 测试 create_is_idempotent_and_never_wipes_existing_history；sessions.rs:1547 chat_history 分页读取测试覆盖历史恢复。",
+      "suggested_fix": "无需改动；若仍有个案丢历史，按「安装版二进制是否早于修复」优先排查（见 P1-17）。",
+      "touches": [
+        "core/src/persistence/session.rs",
+        "core/src/gateway/sessions.rs"
+      ],
+      "status_2026-11-03": "已修",
+      "status_2026-11-03_note": "已闭合",
+      "status_2026-11-03_v2": "已修"
+    },
+    {
+      "id": "P0-04",
+      "severity": "P0",
+      "source": "03-前端UI接线 L7706-7709；11-执行稳定后任务 L9316-9319",
+      "quote": "确保安装包内带有程序运行所需的运行环境、后端…不会再出现中文乱码、网关、不能用",
+      "status": "已做但没验证",
+      "evidence": "安装会话在验：installer/Marguerite.Setup/Services/InstallerRunner.cs 23:42、installer/build.ps1 23:43、scripts/check-installed-build.py 19:44；未在 artifacts 中看到最终安装报告。",
+      "suggested_fix": "在干净 Windows VM（无 Python/无 WebView2）安装 0.2.20，跑 scripts/check-sidecar-boot.py 的 /health、/api/config、/ws 三探针，记录安装包 SHA256 与探针输出。",
+      "touches": [
+        "gui/src-tauri/build.rs",
+        "core/src/proc.rs",
+        "core/src/pyengine/sidecar.rs",
+        "scripts/check-sidecar-boot.py"
+      ],
+      "status_2026-11-03": "未修",
+      "status_2026-11-03_note": "缺干净 VM 安装 smoke（sidecar /health、/api/config、/ws 未在新机跑）",
+      "status_2026-11-03_v2": "验证中",
+      "closed_by_2026-11-03": "安装会话验证中：InstallerRunner.cs 23:42、installer/build.ps1 23:43、check-installed-build.py 19:44；尚无最终安装报告"
+    },
+    {
+      "id": "P0-05",
+      "severity": "P0",
+      "source": "02-搜索今天的AI新闻 U3 L3021-3024",
+      "quote": "修复 Bloom 路由子专家无结果返回的问题和 Bloom 编排逻辑",
+      "status": "做了一半",
+      "evidence": "core/src/agent/team.rs:332-341 结果缺失时用真实状态回填，不再是误导性的「[子专家无结果返回]」；team.rs:449 同样处理；agent/subagent.rs:682 记录同类修复；orchestration/dag.rs:337-361 把失败/无结果/超时列为可识别兜底并给出原因；orchestration/mod.rs:1847 在收口判定中排除该哨兵。",
+      "suggested_fix": "无需改代码；建议补一条端到端回归：Bloom 子专家超时→卡片显示失败原因而非空。",
+      "touches": [
+        "core/src/agent/team.rs",
+        "core/src/agent/subagent.rs",
+        "core/src/orchestration/dag.rs",
+        "webui/src/components/chat/RouterFxStrip.vue"
+      ],
+      "status_2026-11-03": "未修",
+      "status_2026-11-03_note": "只修了「无结果」文案（回填真实错误/超时）；缺子专家成功产出的端到端回归",
+      "status_2026-11-03_v2": "未修"
+    },
+    {
+      "id": "P0-06",
+      "severity": "P0",
+      "source": "02-搜索今天的AI新闻 U3 L3021-3024；08-项目设计深度查漏 U3",
+      "quote": "修复无法调用内置工具联网、使用内置工具完成任务等问题",
+      "status": "已做且验证过",
+      "evidence": "core/src/agent/tool_schema.rs:926 注册 web_search（联网搜索实时信息），:939 注册 web_research；core/src/tools/builtin/web_search 直连 cn.bing；core/src/browser/collect.rs:9-13 无 Chromium 时回退直连抓取；core/src/agent/tool_cycle.rs:2163 有 web_search 回路测试。",
+      "suggested_fix": "无需改代码；若线上仍失败，先查 provider 网络/代理与工具开关，而不是再写新搜索实现。",
+      "touches": [
+        "core/src/agent/tool_schema.rs",
+        "core/src/tools/builtin/web_search.rs",
+        "core/src/browser/collect.rs"
+      ],
+      "status_2026-11-03": "已修",
+      "status_2026-11-03_note": "已闭合",
+      "status_2026-11-03_v2": "已修"
+    },
+    {
+      "id": "P0-07",
+      "severity": "P0",
+      "source": "13-执行稳定后任务222 U23 L43525-43528；06-提升任务测试难度 U25 L99193-99196",
+      "quote": "现在的应用从对话页面的排版布局…简直一塌糊涂…每一个界面内的东西都是差至极点的半成品",
+      "status": "做了一半",
+      "evidence": "已有逐页签收动作的痕迹：06-U42 记录 webui 6 页真机签收（5/6 i18n 缺口成立）、U44/U47 冷加载竞态修复并 24/24 复验、U51 日志页 ERROR 刷屏修复；但用户最后一轮仍整体否定，仓库没有「每页 12 项商业级签收」的可复跑产物（docs/qa 下无 2026-11-02 的逐页签收报告）。",
+      "suggested_fix": "把 06-U39 的「每页 12 项签收」固化成脚本产物（页面清单×12 项，逐项 PASS/FAIL + 截图），先做对话页/会话页/设置页三页，产出 docs/qa/2026-11-02-page-signoff.md。",
+      "touches": [
+        "webui/src/views",
+        "webui/src/components/chat",
+        "docs/qa",
+        "tests/e2e"
+      ],
+      "status_2026-11-03": "未修",
+      "status_2026-11-03_note": "缺每页 12 项可复跑签收产物；用户末轮仍整体否定",
+      "status_2026-11-03_v2": "未修"
+    },
+    {
+      "id": "P0-08",
+      "severity": "P0",
+      "source": "11-执行稳定后任务 U10 L9316-9319；03-前端UI接线 U74 L213230",
+      "quote": "把0.2.19的下载器和安装器、更新器修复，修复安装后无法正常打开的问题",
+      "status": "已做但没验证",
+      "evidence": "安装会话在验：pyengine/tests/test_gateway/test_asyncio_connection_noise_filter.py 21:41、deliverables/ws-noise-2026-11-02 21:37；两个 marguerite-core 进程 20:54/21:27。",
+      "suggested_fix": "在干净 VM 上安装 0.2.20 → 启动 → 触发一次 update 检查 → 记录 latest.json/签名的实际 URL 与结果；失败即贴原始错误。",
+      "touches": [
+        "installer/",
+        "gui/src-tauri/tauri.conf.json",
+        "CHANGELOG.md",
+        ".github/workflows/release.yml"
+      ],
+      "status_2026-11-03": "未修",
+      "status_2026-11-03_note": "缺 0.2.19/0.2.20 安装→启动→自更新复验",
+      "status_2026-11-03_v2": "验证中",
+      "closed_by_2026-11-03": "安装会话验证中：WS 噪音复测 21:41、deliverables/ws-noise-2026-11-02 21:37；2 个 marguerite-core 进程 20:54/21:27"
+    },
+    {
+      "id": "P1-01",
+      "severity": "P1",
+      "source": "03-前端UI接线 U1 L11-295",
+      "quote": "侧边栏内包含本次会话内的 tasks 轴 + 历史产物 + 历史更改（显示每一个文件的 + 和 - 多少行）",
+      "status": "做了一半",
+      "evidence": "产物与更改是真的：webui/src/components/chat/RightSidebar.vue:289-404 渲染产物与 +N/-N；useChatSidebarPanels.ts:199-264 调 workspace.file_changes.list，core/src/gateway/workspace.rs:215-222 接 tools/file_change.rs 的真实落盘台账。tasks 轴是消息投影：useChatSidebarPanels.ts:53-141 buildSidebarTasks 从 reasoning/timeline/tool_calls 聚合，不是 Orchestrator 的 step/run 快照。",
+      "suggested_fix": "tasks 轴优先读 orchestration.run 快照（run_id/step/状态/耗时），消息聚合只作历史回填；补一条「同一 turn 的 step 顺序与后端 run 一致」的契约测试。",
+      "touches": [
+        "webui/src/composables/chat/useChatSidebarPanels.ts",
+        "webui/src/components/chat/RightSidebar.vue",
+        "core/src/orchestration/mod.rs"
+      ],
+      "status_2026-11-03": "未修",
+      "status_2026-11-03_note": "tasks 轴仍是消息投影，未读 orchestrator step",
+      "status_2026-11-03_v2": "未修"
+    },
+    {
+      "id": "P1-02",
+      "severity": "P1",
+      "source": "10-定制专属AI工作台 U1；12-定制专属AI工作台（10-31）U1",
+      "quote": "多Agent辩论…要让辩论收敛到正确答案需要三个核心设计：论点独立性校验、每轮强制引入新证据、收敛判定看证据链而非投票数",
+      "status": "做了一半",
+      "evidence": "core/src/team/debate.rs:606 maybe_decide → :680 converge_debate；core/src/team/bridge.rs:548-556 execute() 调用 maybe_decide；DebateConfig 默认 enabled=false（debate.rs:80-91），关闭时 :613 return None（零模型调用）；core/src/tests/team_kernel_e2e.rs:755-968 覆盖默认/开启两态。生产链路 orchestration/mod.rs:1227 plan_team → :1241 execute_team(=bridge::execute) → bridge.rs:548 maybe_decide；生产调用点只有 bridge.rs 一处，agent/team.rs:700 是纯函数定义。",
+      "suggested_fix": "在 team_run 的多成员分歧分支调用 converge_debate，把 DebateOutcome 写进 run 事件（少数派意见+置信度）；补一条端到端测试断言输出采用证据链结论。",
+      "touches": [
+        "core/src/agent/team.rs",
+        "core/src/gateway/team.rs",
+        "webui/src/components/chat/OrchestrationRunCard.vue"
+      ],
+      "status_2026-11-03": "未修",
+      "status_2026-11-03_note": "converge_debate 只在测试调用，team_run 未接",
+      "status_2026-11-03_v2": "已由其他会话关闭",
+      "closed_by_2026-11-03": "编排会话：orchestration/mod.rs:1227/1241 → bridge.rs:548-556 → team/debate.rs:606/680；默认 enabled=false；无第二未接调用点"
+    },
+    {
+      "id": "P1-03",
+      "severity": "P1",
+      "source": "03-前端UI接线 U49/U56；08-项目设计深度查漏 U3",
+      "quote": "视觉插件 modlens：上传图片即可发起问答…输出 JSON",
+      "status": "做了一半",
+      "evidence": "后端有实现：core/src/gateway/vision.rs:8 modlens_analyze；gateway/methods.rs:851 分派 modlens.analyze。前端无生产消费者：在 webui/src 全量 grep modlens 为 0 命中，只有旧 Tauri 壳 gui/src-tauri/src/lib.rs:1756 的 invoke 命令（gui/src 的 React 前端已归档）。",
+      "suggested_fix": "在 ChatComposer 图片附件路径接 modlens.analyze（或 gateway 内部自动前置），把 JSON 结果作为一条 tool/vision 卡片渲染；补 webui 契约测试。",
+      "touches": [
+        "webui/src/components/chat/ChatComposer.vue",
+        "core/src/gateway/vision.rs",
+        "webui/src/composables/chat/useChatSend.ts"
+      ],
+      "status_2026-11-03": "未修",
+      "status_2026-11-03_note": "webui 零调用 modlens；仅旧 Tauri 壳有 invoke",
+      "status_2026-11-03_v2": "未修"
+    },
+    {
+      "id": "P1-04",
+      "severity": "P1",
+      "source": "04-完善WebUI U8 L22786；03-前端UI接线 U70 L208277",
+      "quote": "关系图谱是根据历史记录、上下文、会话记录、记忆自动化的",
+      "status": "做了一半",
+      "evidence": "core/src/kb/project_graph.rs:127-145 analyze 是离线静态扫描（README/依赖/源码，深度<=4、文件<=400），与历史/上下文/记忆无关；webui GraphView.vue:69-107 需要用户手动输入项目路径并点「分析/保存」。",
+      "suggested_fix": "打开项目工作区时自动触发 analyze（或在会话结束时增量更新），并把会话中提到的模块/文件作为边来源；保留手动重建按钮。",
+      "touches": [
+        "core/src/kb/project_graph.rs",
+        "webui/src/views/GraphView.vue",
+        "core/src/context/session.rs"
+      ],
+      "status_2026-11-03": "未修",
+      "status_2026-11-03_note": "项目图谱仅手动静态扫描，不接历史/记忆",
+      "status_2026-11-03_v2": "未修"
+    },
+    {
+      "id": "P1-05",
+      "severity": "P1",
+      "source": "04-完善WebUI U8 L22786；03-前端UI接线 U63/U69",
+      "quote": "插件市场…供用户自行下载安装，并自动安全审计，可批量下载安装与审计",
+      "status": "做了一半",
+      "evidence": "UI 已接线 market.audit / market.install / market.install.batch / market.install_url（webui/src/views/PluginsView.vue:287-288、883、1148、1201、1213、1237）。但按名安装只做清单校验与收录：core/src/gateway/market_remote.rs:6-10 明确「market.install 只做解析一遍就回成功，既不下载也不落盘」；core/src/gateway/market.rs:810 测试名 market_plugin_items_are_all_declarative_only_today；真实下载仅在 market.install_url（market_remote.rs:222）。",
+      "suggested_fix": "给清单型条目补 source.url + 下载/校验/落盘链路（复用 install_url），或 UI 明确区分「收录」与「下载安装」，避免用户以为已安装。",
+      "touches": [
+        "core/src/gateway/market.rs",
+        "core/src/gateway/market_remote.rs",
+        "webui/src/views/PluginsView.vue"
+      ],
+      "status_2026-11-03": "未修",
+      "status_2026-11-03_note": "market.install 只校验收录，不下载不落盘",
+      "status_2026-11-03_v2": "未修"
+    },
+    {
+      "id": "P1-06",
+      "severity": "P1",
+      "source": "03-前端UI接线 U1 L11-295",
+      "quote": "修复用量没有实时更新问题",
+      "status": "做了一半",
+      "evidence": "webui/src/composables/usage/useUsageData.ts:306-309 用量事件触发 300ms 去抖刷新（near real-time）；:254-260 页面隐藏时停止轮询；UsageView.vue:32 另有手动刷新。兜底仍是 15s 轮询，不是推送驱动的严格实时。",
+      "suggested_fix": "若要求严格实时，把每次 turn 的 usage 事件直接 patch 当前行（而不是整表重拉），并加一条「事件到达 1s 内数字变化」的测试。",
+      "touches": [
+        "webui/src/composables/usage/useUsageData.ts",
+        "core/src/gateway/events.rs"
+      ],
+      "status_2026-11-03": "未修",
+      "status_2026-11-03_note": "事件去抖 + 15s 轮询，非严格实时",
+      "status_2026-11-03_v2": "未修"
+    },
+    {
+      "id": "P1-07",
+      "severity": "P1",
+      "source": "03-前端UI接线 U1；04-完善WebUI U8",
+      "quote": "没有看见真实的模型思考过程…为什么没有卡片",
+      "status": "已做且验证过",
+      "evidence": "webui/src/components/chat/AssistantMessage.vue:64-65、119 渲染 ReasoningPart，:892-898 说明只有思考时默认展开、长文按 600 字折叠；OrchestrationRunCard.vue:208-322 逐轮渲染 member_thinking 真实正文（注释明确「不做摘要/改写」）。",
+      "suggested_fix": "无需改代码；若要更强证据，补一条渲染真实 reasoning 文本的组件测试。",
+      "touches": [
+        "webui/src/components/chat/parts/ReasoningPart.vue",
+        "webui/src/components/chat/OrchestrationRunCard.vue"
+      ],
+      "status_2026-11-03": "已修",
+      "status_2026-11-03_note": "已闭合",
+      "status_2026-11-03_v2": "已修"
+    },
+    {
+      "id": "P1-08",
+      "severity": "P1",
+      "source": "03-前端UI接线 U1 L11-295",
+      "quote": "代码输出或者文件内容更改与生成要做一个框框住并在生成完后自动折叠…最下面加入文件卡片",
+      "status": "已做但没验证",
+      "evidence": "webui/src/components/chat/parts/TextPart.vue:134-222 给 pre.code-block 套 code-block-frame（标题栏+折叠+复制），:145-147 非流式默认折叠，:279-282 live 转 false 时 collapseAllCodeFrames；webui/src/components/chat/AssistantMessage.vue:182 在消息末尾渲染 ChatArtifactList（有 native-open/video 两个测试）。TextPart 无对应单测。",
+      "suggested_fix": "补 TextPart 单测：streaming 时展开、settle 后 is-collapsed、用户手动展开状态在重渲染后保持。",
+      "touches": [
+        "webui/src/components/chat/parts/TextPart.vue",
+        "webui/src/components/chat/ChatArtifactList.vue"
+      ],
+      "status_2026-11-03": "已修",
+      "status_2026-11-03_note": "已闭合",
+      "status_2026-11-03_v2": "已修"
+    },
+    {
+      "id": "P1-09",
+      "severity": "P1",
+      "source": "03-前端UI接线 U1 L11-295",
+      "quote": "画像没有直接根据记忆自动画出用户画像，还要额外粘贴什么东西",
+      "status": "已做且验证过",
+      "evidence": "core/src/gateway/team.rs:975-1017 agent_profile_auto 从 context_sessions 取最近 20 个会话各 20 条条目，空则返回「暂无足够数据」；methods.rs:2254 注册 agent.profile.auto；webui/src/views/ExpertCenterView.vue:533 直接调用该 RPC。",
+      "suggested_fix": "无需改代码；建议把 source_count 显示在画像卡上，让用户知道用了多少条记忆。",
+      "touches": [
+        "core/src/gateway/team.rs",
+        "webui/src/views/ExpertCenterView.vue"
+      ],
+      "status_2026-11-03": "已修",
+      "status_2026-11-03_note": "已闭合",
+      "status_2026-11-03_v2": "已修"
+    },
+    {
+      "id": "P1-10",
+      "severity": "P1",
+      "source": "03-前端UI接线 U1 L11-295",
+      "quote": "没看见知识库管理以及我在设置中打开了的功能",
+      "status": "已做且验证过",
+      "evidence": "webui/src/views/KnowledgePagesView.vue:8-21 有添加文档与检索表单，:175-184 调 pages.list；core/src/gateway/methods.rs:600-602 声明 pages.list/add/search，:3016-3018 分派到 fleet::pages_*，fleet.rs:161 校验 pages.add 的 title。",
+      "suggested_fix": "若用户仍看不见，检查导航分组是否把它折叠进设置组（webui/src/app/useNavigation.ts 默认折叠 Settings/Extras）；必要时在能力中心加入口。",
+      "touches": [
+        "webui/src/views/KnowledgePagesView.vue",
+        "webui/src/app/useNavigation.ts",
+        "core/src/gateway/fleet.rs"
+      ],
+      "status_2026-11-03": "已修",
+      "status_2026-11-03_note": "已闭合",
+      "status_2026-11-03_v2": "已修"
+    },
+    {
+      "id": "P1-11",
+      "severity": "P1",
+      "source": "03-前端UI接线 U1；04-完善WebUI U8",
+      "quote": "7 层记忆、上下文、上下文压缩…都要有卡片展示",
+      "status": "做错了/假实现",
+      "evidence": "core/src/memory/layers.rs:180-208 提供 memory.layers.switches.get/set（8 个楼层）；methods.rs:490-491 声明、:2825-2826 分派；webui/src/components/chat/MemoryFloorsPopover.vue:29 显示「7 层记忆 + 经验，共 8 层」，:184 调该 RPC，:85 说明关掉的层不检索、不写 prompt。",
+      "suggested_fix": "无需改代码；若要验收「真的在用」，补一条「关层后 prompt 不含该层」的端到端测试。",
+      "touches": [
+        "core/src/memory/layers.rs",
+        "webui/src/components/chat/MemoryFloorsPopover.vue"
+      ],
+      "status_2026-11-03": "未修",
+      "status_2026-11-03_note": "开关只写 config.memory.layers.*；检索/prompt 全仓无读取，属假生效（推翻旧结论）",
+      "status_2026-11-03_v2": "未修"
+    },
+    {
+      "id": "P1-12",
+      "severity": "P1",
+      "source": "04-完善WebUI U8 L22786",
+      "quote": "蜂群控制（数量上限设置），智能体或者智能体团队和专家或专家团队都可以启动蜂群，三种并行协调连调联动",
+      "status": "已做且验证过",
+      "evidence": "core/src/mode/swarm.rs:18/62 max_swarm_shards 配置与解析，:86-117 测试覆盖默认 0 与 40/17 上限；core/src/gateway/mode.rs:196-212 读取 configuredShards 并写回 max_swarm_shards；gateway/team.rs:700-760 team_run 按名册分波派发。",
+      "suggested_fix": "无需改代码；三种并行联动的可视化仍可加强（见 P1-01 tasks 轴）。",
+      "touches": [
+        "core/src/mode/swarm.rs",
+        "core/src/gateway/mode.rs",
+        "core/src/gateway/team.rs"
+      ],
+      "status_2026-11-03": "已修",
+      "status_2026-11-03_note": "已闭合",
+      "status_2026-11-03_v2": "已修"
+    },
+    {
+      "id": "P1-13",
+      "severity": "P1",
+      "source": "03-前端UI接线 U1 L11-295",
+      "quote": "方法 sandbox.path.list 尚未在 Rust 网关实现…onboarding.catalog 尚未在 Rust 网关实现",
+      "status": "已做且验证过",
+      "evidence": "core/src/gateway/methods.rs:881-887 把 sandbox.path.list / sandbox.path.create-directory 分派到 sandbox_path_list / sandbox_path_create_directory；webui/src/views/WorkspaceEditorView.vue:134 真实调用 sandbox.path.list。onboarding.catalog 在前端 useSetupCatalog.ts:747 调用，ChannelsView 测试也以它为桩。",
+      "suggested_fix": "无需改代码；若老安装包仍报 NOT_IMPLEMENTED，按 P1-17 查二进制滞后。",
+      "touches": [
+        "core/src/gateway/methods.rs",
+        "webui/src/views/WorkspaceEditorView.vue"
+      ],
+      "status_2026-11-03": "已修",
+      "status_2026-11-03_note": "已闭合",
+      "status_2026-11-03_v2": "已修"
+    },
+    {
+      "id": "P1-14",
+      "severity": "P1",
+      "source": "03-前端UI接线 U70 L208277",
+      "quote": "德州扑克出现了「方法 poker.start 尚未在 Rust 网关实现」",
+      "status": "已做且验证过",
+      "evidence": "core/src/gateway/native.rs:65 poker_start 实现；methods.rs:2723 分派 poker.start；protocol.rs:489 声明；webui/src/views/PokerView.vue:203/239 调用 poker.start，另有 poker.create/join/act/state 全链路。",
+      "suggested_fix": "无需改代码；老安装包报错属构建滞后，按 P1-17 处理。",
+      "touches": [
+        "core/src/gateway/native.rs",
+        "core/src/gateway/methods.rs",
+        "webui/src/views/PokerView.vue"
+      ],
+      "status_2026-11-03": "已修",
+      "status_2026-11-03_note": "已闭合",
+      "status_2026-11-03_v2": "已修"
+    },
+    {
+      "id": "P1-15",
+      "severity": "P1",
+      "source": "10-定制专属AI工作台 U8 L372053",
+      "quote": "Marguerite有很多整套渠道层和功能没有完整实现或者连起来、运用、显示出来",
+      "status": "没做",
+      "evidence": "本次复跑 python scripts/audit-wiring.py：AUDIT_NAME=wiring OK，declared=492、rust_impl=631、py_impl=257；B=0、C=0。scripts/verify.sh:405 定义 check_wiring、:1164/:1214 调用。D_orphan=3（dev/recovery/workflow）不在本条范围。",
+      "suggested_fix": "按前缀簇分批接线：先做 tools.ledger.*、prompt.contract.report、memory.list（与现有页面最贴近），每接一个把基线减一；不要新增声明。",
+      "touches": [
+        "scripts/audit-wiring.py",
+        "scripts/wiring-baseline.json",
+        "webui/src",
+        "core/src/gateway/methods.rs"
+      ],
+      "status_2026-11-03": "未修",
+      "status_2026-11-03_note": "audit-wiring 复跑 FAIL：B=80、C=7、D_orphan=3",
+      "status_2026-11-03_v2": "已由其他会话关闭",
+      "closed_by_2026-11-03": "入口对账会话：audit-wiring.py 本次 B=0/C=0；verify.sh:405/1164/1214 已接 check_wiring"
+    },
+    {
+      "id": "P1-16",
+      "severity": "P1",
+      "source": "10-定制专属AI工作台 U8；06-提升任务测试难度（事件契约）",
+      "quote": "很多东西做了但没做完或者没用、没显示出来",
+      "status": "没做",
+      "evidence": "同次 audit：G1_event_never_published=0、G2_event_published_unconsumed=0。",
+      "suggested_fix": "三选一逐条处理：memory_ref 要么接发布点要么删线名；plan/review_done 在对话页加对应卡片；desktop_action_done 在电脑操控卡消费。",
+      "touches": [
+        "core/src/events/envelope.rs",
+        "core/src/gateway/events.rs",
+        "webui/src/components/chat"
+      ],
+      "status_2026-11-03": "未修",
+      "status_2026-11-03_note": "G1 memory_ref 零构造；G2 3 条事件 webui 零订阅",
+      "status_2026-11-03_v2": "已由其他会话关闭",
+      "closed_by_2026-11-03": "入口对账会话：audit-wiring.py 本次 G1=0/G2=0"
+    },
+    {
+      "id": "P1-17",
+      "severity": "P1",
+      "source": "06-提升任务测试难度（末条助手正文）",
+      "quote": "用户现在装的 0.2.11 里仍然是8 月副本",
+      "status": "没做",
+      "evidence": "python scripts/check-installed-build.py：文件时间 2026-11-02T18:56:57、91,296,768 B、SHA256=6A37090D…；[PASS] installed-version FileVersion=0.2.20；[FAIL] registry-version DisplayVersion=0.2.19；exit 1。uninstall.exe 2026-10-30 13:09。结论：账实不一致，不是 8 月副本。",
+      "suggested_fix": "加一个 scripts/check-installed-build.py：读 %LOCALAPPDATA%\\Marguerite 下 exe 的 LastWriteTime/版本资源与 git HEAD 比对，不一致即报红并提示重装。",
+      "touches": [
+        "scripts/",
+        "installer/",
+        "gui/src-tauri"
+      ],
+      "status_2026-11-03": "未修",
+      "status_2026-11-03_note": "原「可能是8月副本」假设撤销；实为 exe 0.2.20 / 卸载项 0.2.19 的账实不一致",
+      "status_2026-11-03_v2": "已由其他会话关闭",
+      "closed_by_2026-11-03": "安装会话：check-installed-build.py 输出 installed-version PASS / registry-version FAIL；exe 0.2.20 2026-11-02 18:56 vs 卸载项 0.2.19"
+    },
+    {
+      "id": "P1-18",
+      "severity": "P1",
+      "source": "10-定制专属AI工作台 U6/U7；03-前端UI接线 U49",
+      "quote": "把桌宠上线成助理…研究抖音上他们用什么插件把大肥鱼（dsh）变成QQ机器人",
+      "status": "做了一半",
+      "evidence": "渠道层是真的：pyengine/src/opensquilla/channels/qq.py、wecom.py 存在，且 tests/test_channels/test_qq_lifecycle.py、test_qq_reply_routing.py、test_wecom_websocket.py 覆盖；桌宠悬浮窗 PetOverlayView 与侧聊天 SideChatPanel 存在。但「桌宠=全局/项目助理」的人格与跨项目记忆编排没有独立入口，仍靠对话页。",
+      "suggested_fix": "给桌宠浮窗加「助理模式」：复用 agent.profile.auto + 跨会话记忆检索，浮窗内可直接下任务并显示 runStatus；不要重写渠道层。",
+      "touches": [
+        "pyengine/src/opensquilla/channels/qq.py",
+        "webui/src/views/PetOverlayView.vue",
+        "webui/src/components/chat/SideChatPanel.vue"
+      ],
+      "status_2026-11-03": "未修",
+      "status_2026-11-03_note": "渠道在；缺桌宠「助理模式」跨项目入口",
+      "status_2026-11-03_v2": "未修"
+    },
+    {
+      "id": "P2-01",
+      "severity": "P2",
+      "source": "12-定制专属AI工作台（10-31）U5；11-执行稳定后任务 U8",
+      "quote": "核对近两日改动的文件，据此同步更新官网内容",
+      "status": "做了一半",
+      "evidence": "版本单一真源已到 0.2.20：core/Cargo.toml:3 version=0.2.20；website/index.html 多处 data-ver=0.2.20；python scripts/check-version-sync.py 输出 OK（15 处一致，exit 0）。但 CHANGELOG.md 最新发布节仍是 ## [0.2.19] - 2026-10-29（:279），没有 0.2.20 节。",
+      "suggested_fix": "补 CHANGELOG 的 ## [0.2.20] 节（按 0.2.19 的 Fixed/Added 结构），或把版本回退到 0.2.19；二选一，别让官网走在 changelog 前面。",
+      "touches": [
+        "CHANGELOG.md",
+        "website/index.html",
+        "core/Cargo.toml",
+        "scripts/check-version-sync.py"
+      ],
+      "status_2026-11-03": "未修",
+      "status_2026-11-03_note": "版本 0.2.20，CHANGELOG 最新节仍是 0.2.19",
+      "status_2026-11-03_v2": "未修"
+    },
+    {
+      "id": "P2-02",
+      "severity": "P2",
+      "source": "03-前端UI接线 U54/U56",
+      "quote": "带中国风二次元沉浸式主题（剑侠江湖水墨泼墨风）",
+      "status": "做了一半",
+      "evidence": "存在水墨排版能力：webui/src/components/chat/parts/TextPart.vue:270-272 调 decorateInkTypeset，:483-487 支持 prefers-reduced-motion；但未找到整套「剑侠江湖」主题皮肤清单与逐主题验收（WallpaperView 只覆盖壁纸）。",
+      "suggested_fix": "把主题做成可枚举的 theme id（含水墨），在设置页给出预览与一键切换，补一条主题切换不破坏 token 的契约测试。",
+      "touches": [
+        "webui/src/utils/chat/inkTypeset.ts",
+        "webui/src/views/WallpaperView.vue",
+        "webui/src/components/settings"
+      ],
+      "status_2026-11-03": "未修",
+      "status_2026-11-03_note": "只有 ink 排版，无主题清单/预览/契约测试",
+      "status_2026-11-03_v2": "未修"
+    },
+    {
+      "id": "P2-03",
+      "severity": "P2",
+      "source": "03-前端UI接线 U54/U56/U64",
+      "quote": "做一个游戏大厅，让智能体在工作的时候可以玩德州扑克（赌Token）",
+      "status": "做了一半",
+      "evidence": "PokerView.vue 有完整牌桌/座位/下注/摊牌 UI 并接 poker.* RPC；GamesView/IslandView/IslandGameView 存在，但 06/03 记录显示 Mini Games 先做 4/5/2、其余 17 款延后到 0.1.4，实际完成度未验收。",
+      "suggested_fix": "以「可玩性签收」为准：列出每个游戏的最小可玩验收（开局/操作/结束/重开），逐项真机截图。",
+      "touches": [
+        "webui/src/views/PokerView.vue",
+        "webui/src/views/GamesView.vue",
+        "webui/src/views/IslandView.vue"
+      ],
+      "status_2026-11-03": "未修",
+      "status_2026-11-03_note": "18 款游戏只做 4/5/2，无逐游戏签收",
+      "status_2026-11-03_v2": "未修"
+    },
+    {
+      "id": "P2-04",
+      "severity": "P2",
+      "source": "03-前端UI接线 U56",
+      "quote": "远程多人企业级超越飞书的 vibecoding 和 AIGC，让真人团队与智能体专家团队无缝实时高效远程协同办公",
+      "status": "已做且验证过",
+      "evidence": "webui/src/views/SshCollabView.vue 存在；core/src/collab/collab_session.rs 有 CollabSessionStore 与内存测试；core/src/deploy/ssh/transport.rs 的跨平台编译问题已在 CHANGELOG 0.2.19 修复（改用 SilentCommand）。",
+      "suggested_fix": "无需改代码；对外承诺「超越飞书」需另做时延/并发基准，不要用功能存在代替指标。",
+      "touches": [
+        "webui/src/views/SshCollabView.vue",
+        "core/src/collab/collab_session.rs",
+        "core/src/deploy/ssh/transport.rs"
+      ],
+      "status_2026-11-03": "已修",
+      "status_2026-11-03_note": "已闭合",
+      "status_2026-11-03_v2": "已修"
+    },
+    {
+      "id": "P2-05",
+      "severity": "P2",
+      "source": "07-竞品分析 U23；04-完善WebUI U1",
+      "quote": "扩展上下文至 1M+…缓存命中率做到 100%",
+      "status": "做了一半",
+      "evidence": "有缓存与压缩基础设施：core/src/cache/semantic.rs、core/src/context/middle_truncate.rs、compact_state.rs（CHANGELOG 0.2.18 记录）；但没有任何「1M 窗口」「100% 命中」的可复跑基准或断言，ChatContextMeter 只展示已用/窗口/压力档。",
+      "suggested_fix": "把「100% 缓存命中」改成可测指标：固定一组 turn，记录 cache_read_tokens/total_tokens 并给出阈值；1M 上下文用 provider 实际窗口值，不做口头承诺。",
+      "touches": [
+        "core/src/cache",
+        "core/src/context",
+        "webui/src/components/chat/ChatContextMeter.vue"
+      ],
+      "status_2026-11-03": "无法完成",
+      "status_2026-11-03_note": "「100% 命中」「1M+」无定义/无基准；需改写为 cache_read/total 阈值后才可验",
+      "status_2026-11-03_v2": "无法完成"
+    },
+    {
+      "id": "P2-06",
+      "severity": "P2",
+      "source": "08-项目设计深度查漏 U3 L17391-17411",
+      "quote": "没有做到 github 上开源的 purge community 的破甲能力来压榨发挥模型的所有潜能",
+      "status": "没做",
+      "evidence": "全仓未找到 purge/破甲相关实现或配置；仅有通用 prompt 与 thinking 档位（core/src/model/thinking.rs）。用户原话是「没有做到」，本次对账确认仍无对应代码。",
+      "suggested_fix": "先定义「破甲」的可验收行为（例如：工具调用前的强制反例检查、思考档位强制 max），落到一个可选开关 + 对照基准；不要引入来路不明的提示词。",
+      "touches": [
+        "core/src/model/thinking.rs",
+        "core/src/agent/runtime.rs"
+      ],
+      "status_2026-11-03": "未修",
+      "status_2026-11-03_note": "全仓无 purge/破甲实现，参照物不可考",
+      "status_2026-11-03_v2": "未修"
+    },
+    {
+      "id": "P2-07",
+      "severity": "P2",
+      "source": "10-定制专属AI工作台 U3；09-导入聊天记录 U1",
+      "quote": "用 github 的 REA 逆向开源工具…分析豆包和 Trae、Marvis 的电脑操控原理…从逆向视角改进我的项目",
+      "status": "做了一半",
+      "evidence": "有研究产物：artifacts/reverse-competitive-analysis.md（78 KB）、artifacts/competitive-ui-design-notes-2026-11-01.md、docs/plans 下多份对标计划；但落到代码的只有零散借鉴（如 RouterFxStrip/ModeMatrix），没有可追溯的「来源→实现→测试」映射表。",
+      "suggested_fix": "建一张蒸馏映射表（第三方能力 / 本仓落点 file:line / 测试），只登记已落地的；未落地的列 P2 待办，避免研究文档冒充实现。",
+      "touches": [
+        "artifacts/reverse-competitive-analysis.md",
+        "docs/plans",
+        "core/src",
+        "webui/src"
+      ],
+      "status_2026-11-03": "未修",
+      "status_2026-11-03_note": "只有研究文档，无「来源→落点→测试」映射",
+      "status_2026-11-03_v2": "未修"
+    },
+    {
+      "id": "P2-08",
+      "severity": "P2",
+      "source": "03-前端UI接线 U1 L11-295；07-竞品分析 U9",
+      "quote": "做一个正式版的官网，官网的 UI/UX 模仿 doubao.com",
+      "status": "做了一半",
+      "evidence": "website/index.html 已有电影感首屏/开屏/规格广告位/一页纸板块（git log: c665925、526c0a7），版本位已到 0.2.20；但没有「模仿 doubao.com」的验收基准（对照截图/交互清单），也无移动端断点签收记录。",
+      "suggested_fix": "补一份官网验收清单（首屏 3 秒内可读、下载按钮可达、移动端 390/768 无横向滚动、无 404 资产），逐项截图。",
+      "touches": [
+        "website/index.html",
+        ".github/workflows/pages.yml"
+      ],
+      "status_2026-11-03": "未修",
+      "status_2026-11-03_note": "无对照验收清单/移动端断点签收",
+      "status_2026-11-03_v2": "未修"
+    },
+    {
+      "id": "T-01",
+      "severity": "P0",
+      "source": "用户补充任务：Trae 未导出记录",
+      "quote": "把 Trae 里「没导出」的记录也尽量导出、读全",
+      "status": "没做",
+      "evidence": "只读探针：Trae CN database.db 9,549,312,000 B、SOLO 1,468,579,840 B，前 32 字节非 SQLite 魔数（32 51 11 A3…），Python sqlite3 只读 URI 两库均报 file is not a database。逐字原文不可读。",
+      "suggested_fix": "不要尝试解密；走产品内导出入口（会话右键「导出」）或让用户手工导出后放入 artifacts/trae-export-2026-11-02/，本仓负责解析。",
+      "touches": [
+        "artifacts/trae-export-2026-11-02/PROBE-EVIDENCE.md"
+      ],
+      "status_2026-11-03": "无法完成",
+      "status_2026-11-03_note": "加密库且不允许解密/镜像；只读 sqlite 报 file is not a database",
+      "status_2026-11-03_v2": "无法完成"
+    },
+    {
+      "id": "T-02",
+      "severity": "P1",
+      "source": "用户补充任务；.trae-cn/memory 目录",
+      "quote": "读不出就如实写读不出 + 具体证据 + 尝试过哪些路径",
+      "status": "已做且验证过",
+      "evidence": "记忆目录 68 个 session_memory_*.jsonl、47 个 session id；与 artifacts/session-export/sessions 已覆盖的 15~16 个求差集，得到 32 个仅记忆层的会话（全部 2026-11-02），已导出到 artifacts/trae-export-2026-11-02/memory-only/<sid>.md。",
+      "suggested_fix": "无需改代码；后续若用户手工导出逐字文件，按同名 sid 合并进同一目录，保留 memory 版做交叉校验。",
+      "touches": [
+        "artifacts/trae-export-2026-11-02/memory-only",
+        "artifacts/session-export/sessions"
+      ],
+      "status_2026-11-03": "已修",
+      "status_2026-11-03_note": "已闭合",
+      "status_2026-11-03_v2": "已修"
+    },
+    {
+      "id": "T-03",
+      "severity": "P1",
+      "source": "用户补充任务：桌面自动化导出",
+      "quote": "用桌面/浏览器自动化在 Trae SOLO 窗口里找到导出入口…每次操作截一张图作为证据",
+      "status": "没做",
+      "evidence": "Computer Use 能列出 Trae CN pid=17392 / TRAE SOLO CN pid=34092 并读到窗口标题；坐标点击「任务列表」返回 Failed to send mouse down: HRESULT 0x80070005（目标进程管理员权限，UIPI 拦截）；随后按 Escape 触发急停，get_app_state 返回 stopped by the user with the physical escape key，本回合通道关闭。已保存全屏证据 desktop-20261102.png。",
+      "suggested_fix": "二选一：① 以管理员权限重启 Trae/自动化通道后重试；② 让用户手动右键会话→导出，把文件放入 artifacts/trae-export-2026-11-02/inbox/，本仓解析。",
+      "touches": [
+        "artifacts/trae-export-2026-11-02/PROBE-EVIDENCE.md",
+        "artifacts/trae-export-2026-11-02/desktop-20261102.png"
+      ],
+      "status_2026-11-03": "未修",
+      "status_2026-11-03_note": "本轮只恢复窗口，未执行提权助手；UAC 需用户点一次",
+      "status_2026-11-03_v2": "未修"
+    }
+  ],
+  "counts": {
+    "P0": 9,
+    "P1": 20,
+    "P2": 8,
+    "total": 37
+  },
+  "counts_2026-11-03": {
+    "未修": 24,
+    "已修": 11,
+    "无法完成": 2
+  },
+  "unverifiable_breakdown": {
+    "total_unreconciled": 91,
+    "verifiable_by_code": 68,
+    "permanently_unverifiable": 23,
+    "themes": [
+      {
+        "name": "A 会话/任务生命周期与恢复",
+        "count": 7,
+        "verifiable": 6,
+        "unverifiable": 1
+      },
+      {
+        "name": "B 对话页 UI/输出呈现",
+        "count": 13,
+        "verifiable": 10,
+        "unverifiable": 3
+      },
+      {
+        "name": "C 记忆/上下文/压缩/缓存/画像",
+        "count": 11,
+        "verifiable": 9,
+        "unverifiable": 2
+      },
+      {
+        "name": "D 智能体/专家/蜂群/编排/辩论/路由",
+        "count": 13,
+        "verifiable": 11,
+        "unverifiable": 2
+      },
+      {
+        "name": "E 工具/技能/插件/渠道/MCP/电脑操控",
+        "count": 12,
+        "verifiable": 10,
+        "unverifiable": 2
+      },
+      {
+        "name": "F 知识库/RAG/关系图谱",
+        "count": 6,
+        "verifiable": 5,
+        "unverifiable": 1
+      },
+      {
+        "name": "G 打包/安装/更新/官网/发布",
+        "count": 9,
+        "verifiable": 7,
+        "unverifiable": 2
+      },
+      {
+        "name": "H 主题/桌宠/游戏/岛屿/协同",
+        "count": 9,
+        "verifiable": 7,
+        "unverifiable": 2
+      },
+      {
+        "name": "I 调研/逆向/蒸馏/文档",
+        "count": 6,
+        "verifiable": 2,
+        "unverifiable": 4
+      },
+      {
+        "name": "J 流程性/管理性",
+        "count": 5,
+        "verifiable": 1,
+        "unverifiable": 4
+      }
+    ]
+  },
+  "counts_2026-11-03_v2": {
+    "未修": 17,
+    "已由其他会话关闭": 5,
+    "已修": 11,
+    "验证中": 2,
+    "无法完成": 2
+  }
+}

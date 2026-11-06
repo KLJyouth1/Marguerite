@@ -100,7 +100,7 @@ impl Recorder {
         before: Option<&Value>,
         after: Option<&Value>,
         context: &str,
-    ) -> PathBuf {
+    ) -> Result<PathBuf, String> {
         Self::record_step_with_pixel(
             session,
             action,
@@ -127,9 +127,10 @@ impl Recorder {
         after: Option<&Value>,
         context: &str,
         pixel: &PixelEvidence,
-    ) -> PathBuf {
+    ) -> Result<PathBuf, String> {
         let dir = Self::snapshot_dir(session);
-        let _ = std::fs::create_dir_all(&dir);
+        std::fs::create_dir_all(&dir)
+            .map_err(|e| format!("创建桌面审计快照目录失败 {}: {e}", dir.display()))?;
         let ts = chrono::Utc::now().timestamp();
         let nanos = chrono::Utc::now().timestamp_subsec_nanos();
         let file = dir.join(format!("{ts}_{nanos}.json"));
@@ -146,10 +147,11 @@ impl Recorder {
             "pixel_evidence": pixel.to_json(),
             "context": context,
         });
-        if let Ok(s) = serde_json::to_string_pretty(&payload) {
-            let _ = std::fs::write(&file, s);
-        }
-        file
+        let raw = serde_json::to_string_pretty(&payload)
+            .map_err(|e| format!("序列化桌面审计快照失败 {}: {e}", file.display()))?;
+        std::fs::write(&file, raw)
+            .map_err(|e| format!("写入桌面审计快照失败 {}: {e}", file.display()))?;
+        Ok(file)
     }
 
     /// 列出某会话全部快照（按 ts 倒序），供 `desktop.snapshots` 返回。
@@ -207,7 +209,8 @@ mod tests {
 
         let before = json!({ "node_digest": "aaa", "value": "old", "enabled": true, "focused": true });
         let after = json!({ "node_digest": "bbb", "value": "new", "enabled": true, "focused": true });
-        let path = Recorder::record_step("sess-1", &action(), Some(&before), Some(&after), "uia_set_value");
+        let path = Recorder::record_step("sess-1", &action(), Some(&before), Some(&after), "uia_set_value")
+            .expect("审计快照必须真实落盘");
         assert!(path.exists(), "审计文件必须真的落盘: {path:?}");
 
         let text = std::fs::read_to_string(&path).expect("读取审计文件");
@@ -268,7 +271,8 @@ mod tests {
                 p,
             ),
             None => Recorder::record_step(session, &action(), Some(&before), Some(&after), "uia_set_value"),
-        };
+        }
+        .expect("审计快照必须真实落盘");
         let text = std::fs::read_to_string(&path).expect("审计文件必须存在且可读");
         let v: Value = serde_json::from_str(&text).expect("审计文件必须是合法 JSON");
         (root, v)

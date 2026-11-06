@@ -1,0 +1,246 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-04",
+  "status": "v1_capture_complete",
+  "source": {
+    "application": "Marguerite 0.2.20",
+    "ui": "webui 当前源码经 Vite 在 127.0.0.1:5197 运行；03–06 连接网关 18931，01–02 连接独立网关 18932",
+    "browser": "本机 Chrome + Playwright，1600×1000 CSS 像素，deviceScaleFactor=1",
+    "isolation": "03–06 使用独立任务目录；01–02 另用全新的 p0-config / p0-workspace，避免混入旧会话",
+    "no_mock": false,
+    "no_mock_notes": "03–06 无 mock。01–02 因云账号 402、本机 Ollama 离线，使用临时 mock LLM 仅选择 write_file / shell_exec / read_file；真实工具、文件、pytest、退出码、台账和 RPC 均走生产路径。未把该驱动描述为真实云端回答。",
+    "ui_mock": false,
+    "notes": "未拦截或替换生产 RPC、未注入消息或回执、未修改页面 DOM、未改 webui/src 或 core/src。01 在真实 running class 出现时通过 CDP 冻结/恢复页面生命周期取帧；02 展开真实回执。03/05/06 使用产品已有的 pet.desktopEnabled=false 浏览器偏好避免遮挡。",
+    "command_path_policy": "复现命令用 TASK_ROOT 代替本机任务目录，仅移除绝对路径；不改变任务、端口或执行语义。"
+  },
+  "reproduction": {
+    "gateway": [
+      "$env:MARGUERITE_CONFIG_DIR=\"$env:TASK_ROOT/config\"",
+      "$env:MARGUERITE_DATA_DIR=\"$env:TASK_ROOT/workspace\"",
+      "$env:MARGUERITE_REVIEW_ROOT=\"$env:TASK_ROOT/workspace\"",
+      "$env:MARGUERITE_WEBUI_DIST=\"webui/dist\"",
+      "& \"target/debug/marguerite-core.exe\" gateway --port 18931"
+    ],
+    "current_ui": [
+      "$env:OPENSQUILLA_GATEWAY_URL=\"http://127.0.0.1:18931\"",
+      "npm run dev -- --host 127.0.0.1 --port 5197 --strictPort"
+    ],
+    "capture_origin": "http://127.0.0.1:5197",
+    "tool_driver_01_02": {
+      "command": "node \"$env:TASK_ROOT/browser/tool-driver-provider.mjs\"",
+      "listen": "127.0.0.1:19010",
+      "disclosure": "临时 mock LLM 只产生工具调用；usage token 全为 0，不把驱动数字当作真实模型用量。"
+    },
+    "gateway_01_02": [
+      "$env:MARGUERITE_PROVIDER=\"custom\"",
+      "$env:MARGUERITE_MODEL=\"receipt-mock\"",
+      "$env:MARGUERITE_BASE_URL=\"http://127.0.0.1:19010/v1\"",
+      "$env:MARGUERITE_API_KEY=\"offline-test\"",
+      "$env:MARGUERITE_CONFIG_DIR=\"$env:TASK_ROOT/p0-config\"",
+      "$env:MARGUERITE_DATA_DIR=\"$env:TASK_ROOT/p0-workspace\"",
+      "$env:MARGUERITE_REVIEW_ROOT=\"$env:TASK_ROOT/p0-workspace\"",
+      "& \"target/debug/marguerite-core.exe\" gateway --port 18932"
+    ],
+    "current_ui_01_02": [
+      "$env:OPENSQUILLA_GATEWAY_URL=\"http://127.0.0.1:18932\"",
+      "npm run dev -- --host 127.0.0.1 --port 5197 --strictPort"
+    ],
+    "note": "开发源页面需要本网关 token；脚本只在浏览器 sessionStorage 内使用隔离网关 token，token 不进入本 manifest。offline-test 仅为本地驱动占位，不是用户密钥。"
+  },
+  "crop_convention": {
+    "coordinate_system": "原图像素，左上角为 (0,0)",
+    "output": "裁切后等比缩放到 1080×1920；不在图上写字，不拼接，不遮罩",
+    "width_for_full_height_crop": 562.5,
+    "height_for_full_height_crop": 1000
+  },
+  "run_timeline_01_02": {
+    "sessionKey": "agent:main:webchat:k64vnwv9",
+    "prompt": "调用write_file写文件",
+    "driver": "临时 mock LLM 仅选择工具；所有工具结果均由真实生产执行链落盘",
+    "running_frame": {
+      "epoch_ms": 1793758246461,
+      "className": "tool-row tool-row--running",
+      "text": "Using tools · 1 tool call · 0s",
+      "proof": "真实 running class 出现时冻结页面生命周期取帧，随后恢复；不是完成后的绿勾或陈旧运行标识"
+    },
+    "toolCalls": 4,
+    "tools": [
+      {
+        "name": "write_file",
+        "timestamp": "2026-11-04T02:10:46.339517500+00:00",
+        "output": "wrote 24 bytes to receipt-card-film-proof.txt",
+        "tool_ok": true,
+        "elapsed_ms": 14
+      },
+      {
+        "name": "write_file",
+        "timestamp": "2026-11-04T02:10:46.397287200+00:00",
+        "output": "wrote 196 bytes to test_receipt_film.py",
+        "tool_ok": true,
+        "elapsed_ms": 25
+      },
+      {
+        "name": "shell_exec",
+        "timestamp": "2026-11-04T02:10:53.057863800+00:00",
+        "command": "python -m pytest test_receipt_film.py -q",
+        "output": "[exit 0] — 1 passed in 4.35s",
+        "tool_ok": true,
+        "elapsed_ms": 6622,
+        "process_exit_code": 0
+      },
+      {
+        "name": "read_file",
+        "timestamp": "2026-11-04T02:10:53.122966300+00:00",
+        "output": "film-real-proof-20261104",
+        "tool_ok": true,
+        "elapsed_ms": 11
+      }
+    ]
+  },
+  "shots": [
+    {
+      "file": "01-tool-running.png",
+      "status": "captured",
+      "width": 1600,
+      "height": 1000,
+      "bytes": 131976,
+      "sha256": "62f8ced639ca2e5db808caaef4b468c8b95a0162290139d40ae6efc2a3f707d3",
+      "storyboard_shots": ["08"],
+      "audience_must_see": "Working、Waiting for a tool to finish 与 Using tools 同屏；工具行处于真实运行态，没有完成绿勾。",
+      "actual_state": "会话 agent:main:webchat:k64vnwv9 的 shell_exec 运行中帧。该轮随后自然完成 write_file ×2 → shell_exec → read_file，最终 pytest exit 0。",
+      "timeline_ref": "run_timeline_01_02",
+      "page": "/control/chat?session=agent:main:webchat:k64vnwv9",
+      "task_prompt": "调用write_file写文件",
+      "capture_command": "$env:MARGUERITE_CAPTURE_ORIGIN=\"http://127.0.0.1:5197\"; $env:MARGUERITE_CAPTURE_TOKEN_FILE=\"$env:TASK_ROOT/p0-workspace/gateway-token\"; node \"$env:TASK_ROOT/browser/capture-running-p0.mjs\"",
+      "toolCalls": 4,
+      "process_exit_code": 0,
+      "process_output": "1 passed in 4.35s",
+      "synthetic": false,
+      "mock_llm_driver": true,
+      "synthetic_notes": "运行态 class、工具计数、文件字节数、6622ms 工具耗时、pytest 结果与 exit 0 都是真实执行证据；仅工具选择由临时 mock LLM 驱动。",
+      "cropped": false,
+      "crop_1080_1920": { "x": 0, "y": 0, "width": 562.5, "height": 1000 },
+      "crop_notes": "保留左侧用户消息、Working / Waiting 状态与工具行，去除右侧空白。"
+    },
+    {
+      "file": "02-delivery-receipt.png",
+      "status": "captured",
+      "width": 1600,
+      "height": 1000,
+      "bytes": 150241,
+      "sha256": "22ba48542c5b05f6f4bcf62235066dfe188ddb69bec0d7774ea34b6cbd14037b",
+      "storyboard_shots": ["12", "13", "14", "15", "16"],
+      "audience_must_see": "真实助手完成消息、Verified 回执、pytest passed、两个 write_file 文件名，以及包含真实字节数的 8 项产物区。",
+      "actual_state": "与 01 同一会话、同一运行。回执展开：Verified；2 files；8 artifacts；4 tool calls；pytest passed · 6.6s；receipt-card-film-proof.txt 24B；test_receipt_film.py 196B。",
+      "timeline_ref": "run_timeline_01_02",
+      "page": "/control/chat?session=agent:main:webchat:k64vnwv9",
+      "task_prompt": "调用write_file写文件",
+      "capture_command": "$env:MARGUERITE_CAPTURE_ORIGIN=\"http://127.0.0.1:5197\"; $env:MARGUERITE_CAPTURE_TOKEN_FILE=\"$env:TASK_ROOT/p0-workspace/gateway-token\"; $env:P0_SESSION=\"agent:main:webchat:k64vnwv9\"; node \"$env:TASK_ROOT/browser/capture-receipt-p0.mjs\"",
+      "toolCalls": 4,
+      "process_exit_code": 0,
+      "process_output": "1 passed in 4.35s",
+      "receipt": {
+        "status": "Verified",
+        "files": 2,
+        "artifacts": 8,
+        "toolCalls": 4,
+        "verification": "python -m pytest test_receipt_film.py -q — passed · 6.6s"
+      },
+      "synthetic": false,
+      "mock_llm_driver": true,
+      "synthetic_notes": "回执与产物区由 task.receipt 聚合真实台账，未手工提供 JSON。8 项产物包含运行过程登记文件，未筛选或改名；token 0 是临时驱动口径，不代表真实云用量。",
+      "cropped": false,
+      "crop_1080_1920": { "x": 0, "y": 0, "width": 562.5, "height": 1000 },
+      "crop_notes": "保留助手正文、回执验证、文件名与产物区；只允许裁切和等比缩放，不拼接。"
+    },
+    {
+      "file": "03-capability-pack.png",
+      "status": "captured",
+      "width": 1600,
+      "height": 1000,
+      "bytes": 183815,
+      "sha256": "d1d465cf18abf05b87103b97fc39cc4f5931a36f8ce93c39c0d78a703fd691cf",
+      "storyboard_shots": ["07"],
+      "audience_must_see": "对话内能力包、会话开始时的选包理由、命中词「剪成 / 音频」、真实置信度 95%，以及收敛后的左栏。",
+      "actual_state": "真实会话 agent:main:webchat:sweetheartpack2；输入「把这段音频剪成 8 秒」后，前端按真实意图记录展开音频能力包。未执行剪辑。",
+      "page": "/control/chat?session=agent:main:webchat:sweetheartpack2",
+      "task_prompt": "把这段音频剪成 8 秒",
+      "capture_command": "$env:MARGUERITE_CAPTURE_ORIGIN=\"http://127.0.0.1:5197\"; node \"$env:TASK_ROOT/browser/capture-pack.mjs\"",
+      "synthetic": false,
+      "synthetic_notes": "无虚构数字。95% 由真实选包逻辑计算；此图不是视频剪辑能力或执行成功证据。",
+      "cropped": false,
+      "crop_1080_1920": { "x": 1037.5, "y": 0, "width": 562.5, "height": 1000 },
+      "crop_notes": "保留右侧完整能力包面板，排除背景会话中的无关文本。"
+    },
+    {
+      "file": "04-clean-workbench.png",
+      "status": "captured",
+      "width": 1600,
+      "height": 1000,
+      "bytes": 238605,
+      "sha256": "7a4f62e896797ac7b7fb23d73c1693989e5bc1da16eee724a86cae5b59945c30",
+      "storyboard_shots": ["03", "04", "06"],
+      "audience_must_see": "新建任务 + 任务记录 + 任务工作区 + 我的文件 + 设置，共 5 个常驻入口；主界面干净、无弹窗。",
+      "actual_state": "隔离配置下的真实新建任务页，网关已连接；没有输入或执行新任务。最近列表只有真实任务标题，无本机绝对路径。",
+      "page": "/control/chat/new",
+      "task_prompt": null,
+      "capture_command": "$env:MARGUERITE_CAPTURE_ORIGIN=\"http://127.0.0.1:5197\"; node \"$env:TASK_ROOT/browser/capture-live.mjs\"（本图在脚本开头、发送任务前取得）",
+      "synthetic": false,
+      "synthetic_notes": "无测试消息或伪造计数；空态与导航均来自真实前端和网关。",
+      "cropped": false,
+      "crop_1080_1920": { "x": 0, "y": 0, "width": 562.5, "height": 1000 },
+      "alternate_crop_1080_1920": { "x": 1037.5, "y": 0, "width": 562.5, "height": 1000 },
+      "crop_notes": "主裁切保留左栏 5 入口；备用右裁切用于镜 03 的电子搭子与界面一角，两个裁切不得拼成一张图。"
+    },
+    {
+      "file": "05-real-output.png",
+      "status": "captured",
+      "width": 1600,
+      "height": 1000,
+      "bytes": 186727,
+      "sha256": "3a1baa88cdbaf5a399a693f10112df6ae3fe2ce57f101026f74950f56f1deea8",
+      "storyboard_shots": ["09", "10"],
+      "audience_must_see": "真实产物抽屉中的 9 项登记文件、文件名、类型和大小；不是空列表。",
+      "actual_state": "真实会话 agent:main:webchat:juh72fsr 的「产物（9）」抽屉。任务实际创建 handoff_note.md 与 test_handoff_note.py，并有运行过程登记的其它文件；未筛选、改名或重排。",
+      "page": "/control/chat?session=agent:main:webchat:juh72fsr",
+      "task_prompt": "只做这个最小交付，不要解释：在当前工作区创建 handoff_note.md，内容为一行「把随口说的话，变成能核对的东西。」；创建 test_handoff_note.py，用 pathlib 读取 handoff_note.md 并断言内容完全一致；然后运行 python -m pytest test_handoff_note.py -q。必须实际写文件并执行校验。",
+      "capture_command": "$env:MARGUERITE_CAPTURE_ORIGIN=\"http://127.0.0.1:5197\"; node \"$env:TASK_ROOT/browser/capture-artifacts.mjs\"",
+      "independent_file_check": {
+        "command": "python -m pytest test_handoff_note.py -q",
+        "working_directory": "$env:TASK_ROOT/workspace",
+        "exit_code": 0,
+        "output": ". [100%] — 1 passed in 0.18s"
+      },
+      "synthetic": false,
+      "synthetic_notes": "无虚构文件、大小或测试数字。产物来自最小文本任务，不是三周 vlog，也不是全部都属于剧情交付物。",
+      "cropped": false,
+      "crop_1080_1920": { "x": 1037.5, "y": 0, "width": 562.5, "height": 1000 },
+      "crop_notes": "只保留右侧真实产物抽屉；成片播放必须另拍真实视频，不能用本图代替。"
+    },
+    {
+      "file": "06-sandbox-control.png",
+      "status": "captured_optional",
+      "width": 1600,
+      "height": 1000,
+      "bytes": 149316,
+      "sha256": "8d81381054f13e121e6c418fb78b337d82d27a996cca7bc2579e4720f034338d",
+      "storyboard_shots": ["备用，未进入 126 秒正片"],
+      "audience_must_see": "安全模式/完全访问、文件安全、命令安全、网络安全和随包运行时；能力边界明确写出策略层与 OS 隔离的差别。",
+      "actual_state": "真实沙箱设置页。安全模式策略层可用，本机 Docker 不可用，页面如实显示未隔离；未修改任何设置。",
+      "page": "/control/settings/sandbox",
+      "task_prompt": null,
+      "capture_command": "$env:MARGUERITE_CAPTURE_ORIGIN=\"http://127.0.0.1:5197\"; node \"$env:TASK_ROOT/browser/capture-settings.mjs\"",
+      "synthetic": false,
+      "synthetic_notes": "无虚构能力或配置；Docker unavailable 等文本是真实探测结果。",
+      "cropped": false,
+      "crop_1080_1920": { "x": 518.75, "y": 0, "width": 562.5, "height": 1000 },
+      "crop_notes": "聚焦设置中栏的安全策略与运行时列表，作为可控性备用镜头。"
+    }
+  ],
+  "unacquired": [],
+  "known_limits": [
+    "未拍三周 vlog 的真实剪辑任务、成片与同回合回执；01/02 来自最小文件与 pytest 任务，不是 vlog 证据。",
+    "能力包 packs.execute 当前未形成真实产物，未把面板展开或 RPC 失败写成执行成功；01/02 不依赖该 RPC。",
+    "本包只交付剧本、分镜、方向说明和真实界面原图，未拍摄真人、未剪辑视频、未发布任何内容。"
+  ]
+}

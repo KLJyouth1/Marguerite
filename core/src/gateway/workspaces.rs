@@ -83,37 +83,56 @@ impl WorkspaceStore {
         Self { entries }
     }
 
-    fn save(&self) {
-        if let Ok(raw) = serde_json::to_string_pretty(&self.entries) {
-            let p = Self::path();
-            if let Some(parent) = p.parent() {
-                let _ = std::fs::create_dir_all(parent);
-            }
-            let _ = std::fs::write(p, raw);
+    fn save(&self) -> Result<(), String> {
+        let raw = serde_json::to_string_pretty(&self.entries)
+            .map_err(|e| format!("序列化工作区注册表失败：{e}"))?;
+        let path = Self::path();
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)
+                .map_err(|e| format!("创建工作区注册表目录失败 {}：{}", parent.display(), e))?;
         }
+        std::fs::write(&path, raw)
+            .map_err(|e| format!("保存工作区注册表失败 {}：{}", path.display(), e))
     }
 
     fn get(&self, id: &str) -> Option<&WorkspaceEntry> {
         self.entries.iter().find(|w| w.id == id)
     }
 
-    fn upsert(&mut self, entry: WorkspaceEntry) {
+    fn upsert(&mut self, entry: WorkspaceEntry) -> Result<(), String> {
+        let before = self.entries.clone();
         match self.entries.iter_mut().find(|w| w.id == entry.id) {
             Some(existing) => *existing = entry,
             None => self.entries.push(entry),
         }
-        self.save();
+        if let Err(error) = self.save() {
+            self.entries = before;
+            return Err(error);
+        }
+        Ok(())
     }
 
-    fn remove(&mut self, id: &str) -> bool {
-        let before = self.entries.len();
+    fn remove(&mut self, id: &str) -> Result<bool, String> {
+        let before = self.entries.clone();
+        let old_len = self.entries.len();
         self.entries.retain(|w| w.id != id);
-        let removed = self.entries.len() < before;
+        let removed = self.entries.len() < old_len;
         if removed {
-            self.save();
+            if let Err(error) = self.save() {
+                self.entries = before;
+                return Err(error);
+            }
         }
-        removed
+        Ok(removed)
     }
+}
+
+fn save_failure(error: String) -> Value {
+    json!({
+        "ok": false,
+        "code": "WORKSPACE_SAVE_FAILED",
+        "error": error,
+    })
 }
 
 /// 会话数（sessions.db 中 project_path 命中主根，或 project_paths 含该路径）
@@ -203,9 +222,13 @@ pub fn open(params: &Value) -> Value {
     match guard.entries.iter().position(|w| w.id == id) {
         Some(index) => {
             // 幂等：同一路径复用同一 id，但「打开」这个动作本身要计入最近时间。
+            let before = guard.entries[index].clone();
             guard.entries[index].last_opened_at = now;
             let entry = guard.entries[index].clone();
-            guard.save();
+            if let Err(error) = guard.save() {
+                guard.entries[index] = before;
+                return save_failure(error);
+            }
             json!({ "workspace": view(&entry) })
         }
         None => {
@@ -217,7 +240,9 @@ pub fn open(params: &Value) -> Value {
                 created_at: now.clone(),
                 last_opened_at: now,
             };
-            guard.upsert(entry.clone());
+            if let Err(error) = guard.upsert(entry.clone()) {
+                return save_failure(error);
+            }
             json!({ "workspace": view(&entry) })
         }
     }
@@ -256,8 +281,10 @@ pub fn create(params: &Value) -> Value {
         // 新建工作区即被选中，视同一次打开；否则它会因 last_opened_at 为空排到最后。
         last_opened_at: now,
     };
-    guard.upsert(entry.clone());
-    json!({ "workspace": view(&entry) })
+    if let Err(error) = guard.upsert(entry.clone()) {
+        return save_failure(error);
+    }
+    json!({ "ok": true, "workspace": view(&entry) })
 }
 
 /// `workspaces.update`：重命名工作区。params: `{ workspaceId, name }`
@@ -275,15 +302,17 @@ pub fn update(params: &Value) -> Value {
         return json!({ "error": "workspaceId 与 name 不可为空" });
     }
     let mut guard = store().lock().unwrap_or_else(|e| e.into_inner());
-    match guard.entries.iter_mut().find(|w| w.id == id) {
-        Some(entry) => {
-            entry.name = name.to_string();
-            let view = view(entry);
-            guard.save();
-            json!({ "ok": true, "workspace": view })
-        }
-        None => json!({ "error": "工作区不存在" }),
+    let Some(index) = guard.entries.iter().position(|w| w.id == id) else {
+        return json!({ "error": "工作区不存在" });
+    };
+    let before = guard.entries[index].clone();
+    guard.entries[index].name = name.to_string();
+    let entry = guard.entries[index].clone();
+    if let Err(error) = guard.save() {
+        guard.entries[index] = before;
+        return save_failure(error);
     }
+    json!({ "ok": true, "workspace": view(&entry) })
 }
 
 /// `workspaces.pin`：置顶工作区。params: `{ workspaceId, pinned }`
@@ -297,14 +326,16 @@ pub fn pin(params: &Value) -> Value {
         .and_then(Value::as_bool)
         .unwrap_or(false);
     let mut guard = store().lock().unwrap_or_else(|e| e.into_inner());
-    match guard.entries.iter_mut().find(|w| w.id == id) {
-        Some(entry) => {
-            entry.pinned = pinned;
-            guard.save();
-            json!({ "ok": true })
-        }
-        None => json!({ "error": "工作区不存在" }),
+    let Some(index) = guard.entries.iter().position(|w| w.id == id) else {
+        return json!({ "error": "工作区不存在" });
+    };
+    let before = guard.entries[index].pinned;
+    guard.entries[index].pinned = pinned;
+    if let Err(error) = guard.save() {
+        guard.entries[index].pinned = before;
+        return save_failure(error);
     }
+    json!({ "ok": true })
 }
 
 /// `workspaces.remove`：移除工作区（不删除目录）。params: `{ workspaceId }`
@@ -316,8 +347,10 @@ pub fn remove(params: &Value) -> Value {
     if id.is_empty() {
         return json!({ "error": "workspaceId 不可为空" });
     }
-    let removed = store().lock().unwrap_or_else(|e| e.into_inner()).remove(id);
-    json!({ "ok": removed })
+    match store().lock().unwrap_or_else(|e| e.into_inner()).remove(id) {
+        Ok(removed) => json!({ "ok": removed }),
+        Err(error) => save_failure(error),
+    }
 }
 
 /// `workspaces.history.delete`：删除工作区下的会话历史。
@@ -402,7 +435,7 @@ mod tests {
         // 用临时目录注册 → list 可见 → remove 移除。
         // 注册表路径在 cfg(test) 下落到临时目录（见 `WorkspaceStore::path`），
         // 因此这里不会读写真实用户数据。
-        let tmp = std::env::temp_dir();
+        let tmp = temp_root("api");
         let p = tmp.to_string_lossy().to_string();
         let opened = open(&json!({ "path": p }));
         let ws = &opened["workspace"];
@@ -430,15 +463,125 @@ mod tests {
 
     /// 每个用例独立临时目录（配置目录覆盖是线程局部的，并行用例互不串扰）。
     fn temp_root(tag: &str) -> std::path::PathBuf {
-        use std::sync::atomic::{AtomicU64, Ordering};
-        static COUNTER: AtomicU64 = AtomicU64::new(0);
-        let seq = COUNTER.fetch_add(1, Ordering::Relaxed);
-        let dir = std::env::temp_dir().join(format!(
-            "marguerite-workspaces-test-{tag}-{}-{seq}",
-            std::process::id()
-        ));
+        let dir = crate::tests::test_serialization::unique_temp_path(tag);
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn create_reports_registry_save_failure_and_does_not_register_entry() {
+        let _serial = crate::tests::test_serialization::lock_blocking();
+        let tmp = temp_root("create-save-failure");
+        let data_dir = crate::tests::test_serialization::EnvVarGuard::set(
+            "MARGUERITE_DATA_DIR",
+            tmp.join("data"),
+        );
+        let old_override = Config::current_config_dir_override();
+        Config::set_config_dir_override(tmp.join("config"));
+        std::fs::create_dir_all(tmp.join("config").join("workspaces.json")).unwrap();
+        let name = format!("honest-{}", uuid::Uuid::new_v4());
+        let result = create(&json!({ "name": name }));
+        let registered = store()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .entries
+            .iter()
+            .any(|entry| entry.name == name);
+        {
+            let mut guard = store().lock().unwrap_or_else(|e| e.into_inner());
+            guard.entries.retain(|entry| entry.name != name);
+        }
+        crate::persistence::OVERRIDE_CONFIG_DIR.with(|c| *c.borrow_mut() = old_override);
+        drop(data_dir);
+        std::fs::remove_dir_all(&tmp).unwrap();
+
+        assert_eq!(result["ok"], false, "注册表保存失败不得冒充创建成功：{result}");
+        assert_eq!(result["code"], "WORKSPACE_SAVE_FAILED");
+        assert!(!registered, "失败后不得在内存里留下已创建工作区");
+    }
+
+    #[test]
+    fn rename_reports_save_failure_and_rolls_back_name() {
+        let _serial = crate::tests::test_serialization::lock_blocking();
+        let tmp = temp_root("rename-save-failure");
+        let old_override = Config::current_config_dir_override();
+        Config::set_config_dir_override(tmp.join("config"));
+        std::fs::create_dir_all(tmp.join("config").join("workspaces.json")).unwrap();
+        let id = format!("ws-rename-{}", uuid::Uuid::new_v4());
+        let seed = WorkspaceEntry {
+            id: id.clone(),
+            name: "before".into(),
+            path: tmp.to_string_lossy().to_string(),
+            pinned: false,
+            created_at: String::new(),
+            last_opened_at: String::new(),
+        };
+        store()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .entries
+            .push(seed);
+        let result = update(&json!({ "workspaceId": id, "name": "after" }));
+        let stored_name = store()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .entries
+            .iter()
+            .find(|entry| entry.id == id)
+            .map(|entry| entry.name.clone());
+        store()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .entries
+            .retain(|entry| entry.id != id);
+        crate::persistence::OVERRIDE_CONFIG_DIR.with(|c| *c.borrow_mut() = old_override);
+        std::fs::remove_dir_all(&tmp).unwrap();
+
+        assert_eq!(result["ok"], false, "重命名保存失败不得返回 ok:true：{result}");
+        assert_eq!(result["code"], "WORKSPACE_SAVE_FAILED");
+        assert_eq!(stored_name.as_deref(), Some("before"));
+    }
+
+    #[test]
+    fn pin_reports_save_failure_and_rolls_back_pin() {
+        let _serial = crate::tests::test_serialization::lock_blocking();
+        let tmp = temp_root("pin-save-failure");
+        let old_override = Config::current_config_dir_override();
+        Config::set_config_dir_override(tmp.join("config"));
+        std::fs::create_dir_all(tmp.join("config").join("workspaces.json")).unwrap();
+        let id = format!("ws-pin-{}", uuid::Uuid::new_v4());
+        let seed = WorkspaceEntry {
+            id: id.clone(),
+            name: "before".into(),
+            path: tmp.to_string_lossy().to_string(),
+            pinned: false,
+            created_at: String::new(),
+            last_opened_at: String::new(),
+        };
+        store()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .entries
+            .push(seed);
+        let result = pin(&json!({ "workspaceId": id, "pinned": true }));
+        let stored_pinned = store()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .entries
+            .iter()
+            .find(|entry| entry.id == id)
+            .map(|entry| entry.pinned);
+        store()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .entries
+            .retain(|entry| entry.id != id);
+        crate::persistence::OVERRIDE_CONFIG_DIR.with(|c| *c.borrow_mut() = old_override);
+        std::fs::remove_dir_all(&tmp).unwrap();
+
+        assert_eq!(result["ok"], false, "置顶保存失败不得返回 ok:true：{result}");
+        assert_eq!(result["code"], "WORKSPACE_SAVE_FAILED");
+        assert_eq!(stored_pinned, Some(false));
     }
 
     fn position_of(listed: &Value, id: &str) -> usize {

@@ -1252,6 +1252,27 @@ export function useChatSend(options: UseChatSendOptions) {
     })
   }
 
+  /** 进程重开后没有内存 SendAttempt：走服务端真实续跑，不新造用户消息。 */
+  async function resumeInterruptedTurn(): Promise<ChatSendOutcome> {
+    const key = options.sessionKey.value
+    if (!key) return 'not_sent'
+    try {
+      const response = await options.rpc.call('chat.retry', { sessionKey: key }) as ChatSendResponse
+      const taskId = String(response?.task_id || response?.taskId || '').trim()
+      if (taskId) options.activeStreamTaskId.value = taskId
+      options.activeStreamSessionKey.value = key
+      options.aborted.value = false
+      options.onTurnStarted?.()
+      options.stream.startStreaming()
+      options.stream.showThinkingIndicator()
+      options.scheduleHistorySync()
+      return 'accepted'
+    } catch {
+      // 断点仍保留在服务端；调用方展示失败并允许再次点击，绝不重发用户消息。
+      return 'retryable_failure'
+    }
+  }
+
   async function onSend(invocation: {
     bypassSlashCommand?: boolean
     composerText?: string
@@ -2643,6 +2664,7 @@ export function useChatSend(options: UseChatSendOptions) {
   return {
     onSend,
     retryLastSend,
+    resumeInterruptedTurn,
     onStop,
     sendQueuedSteer,
     sendQueuedFollowup,

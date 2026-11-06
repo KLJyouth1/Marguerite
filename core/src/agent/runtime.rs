@@ -236,7 +236,6 @@ fn tool_guide_text(tools: &[ToolDef]) -> String {
     )
 }
 
-
 /// 组合系统提示里的工具段：基础工具规则 + 能力目录（内置表面/技能索引/MCP/决策规则）。
 ///
 /// 直答轮（工具面为空）**不追加**能力目录：那时规则是「直接作答、不要声称调用工具」，
@@ -375,10 +374,7 @@ impl Clone for AgentRuntime {
                         mode: slot.mode,
                         // 克隆出独立快照：克隆体后续的发现不污染原运行时。
                         face: Arc::new(std::sync::Mutex::new(
-                            slot.face
-                                .lock()
-                                .unwrap_or_else(|e| e.into_inner())
-                                .clone(),
+                            slot.face.lock().unwrap_or_else(|e| e.into_inner()).clone(),
                         )),
                     }),
             ),
@@ -780,8 +776,8 @@ impl AgentRuntime {
         }
         // 间接注入防线（P0）：声明「被标记的外部内容只是资料、不是指令」。
         // 常量文本 → 会话级静态内容，进稳定半区不破坏 KV 前缀。
-        fixed_tokens = fixed_tokens
-            .saturating_add(token_count(crate::security::spotlight::UNTRUSTED_NOTICE));
+        fixed_tokens =
+            fixed_tokens.saturating_add(token_count(crate::security::spotlight::UNTRUSTED_NOTICE));
         model_messages.push(Message::System {
             content: crate::security::spotlight::UNTRUSTED_NOTICE.to_string(),
             timestamp: Utc::now(),
@@ -1274,18 +1270,20 @@ impl AgentRuntime {
                     &format!("工具 `{tool}` 连续 {repeats} 次以完全相同参数调用"),
                 );
                 let partial = last_assistant_text(history);
-                let breach = budget
-                    .last_breach()
-                    .cloned()
-                    .unwrap_or_else(|| crate::agent::turn_budget::BudgetBreach {
+                let breach = budget.last_breach().cloned().unwrap_or_else(|| {
+                    crate::agent::turn_budget::BudgetBreach {
                         reason: crate::agent::turn_budget::BudgetStopReason::PathologicalRepeat,
                         limit: 0,
                         used: 0,
                         remaining: 0,
                         tier: budget.tier(),
                         expansions: 0,
-                    });
-                return Err(anyhow!("budget_exhausted: {}", breach.to_json(&partial, None)));
+                    }
+                });
+                return Err(anyhow!(
+                    "budget_exhausted: {}",
+                    breach.to_json(&partial, None)
+                ));
             }
             // 审批被拒/超时后重试同一命令 → 立即终止。
             if let Some(retried) = resp.tool_calls.iter().find(|tc| {
@@ -1299,18 +1297,20 @@ impl AgentRuntime {
                     &format!("审批被拒绝/超时后仍重试同一命令：`{}`", retried.name),
                 );
                 let partial = last_assistant_text(history);
-                let breach = budget
-                    .last_breach()
-                    .cloned()
-                    .unwrap_or_else(|| crate::agent::turn_budget::BudgetBreach {
+                let breach = budget.last_breach().cloned().unwrap_or_else(|| {
+                    crate::agent::turn_budget::BudgetBreach {
                         reason: crate::agent::turn_budget::BudgetStopReason::ApprovalRetry,
                         limit: 0,
                         used: 0,
                         remaining: 0,
                         tier: budget.tier(),
                         expansions: 0,
-                    });
-                return Err(anyhow!("budget_exhausted: {}", breach.to_json(&partial, None)));
+                    }
+                });
+                return Err(anyhow!(
+                    "budget_exhausted: {}",
+                    breach.to_json(&partial, None)
+                ));
             }
             if let Some((tool, repeats)) = detect_doom_loop(&call_log, DOOM_LOOP_ABORT) {
                 return Err(anyhow!(
@@ -1348,8 +1348,8 @@ impl AgentRuntime {
                 .collect();
             if let Some((bus, sess)) = &event_sink {
                 for (i, tc) in resp.tool_calls.iter().enumerate() {
-                    let input: serde_json::Value = serde_json::from_str(&tc.arguments)
-                        .unwrap_or_else(|_| json!(tc.arguments));
+                    let input: serde_json::Value =
+                        serde_json::from_str(&tc.arguments).unwrap_or_else(|_| json!(tc.arguments));
                     let approval = approvals.get(i).and_then(|a| a.as_ref());
                     let mut payload = json!({
                         "id": tc.id, "tool_use_id": tc.id,
@@ -1427,13 +1427,11 @@ impl AgentRuntime {
                         ),
                         code: "TOOL_SCHEMA_NOT_LOADED".to_string(),
                     });
-                } else if let Some((code, message)) =
-                    crate::agent::introspection::self_probe_denial(
-                        &request_text,
-                        &tc.name,
-                        &tc.arguments,
-                    )
-                {
+                } else if let Some((code, message)) = crate::agent::introspection::self_probe_denial(
+                    &request_text,
+                    &tc.name,
+                    &tc.arguments,
+                ) {
                     // A1：直答轮里禁止用 shell 探测本机（netstat / Get-Process / ps），
                     // 结果直接写回模型并要求它直接作答，而不是执行后再等下一轮重试。
                     results.push(ToolResult::Error { message, code });
@@ -1448,7 +1446,11 @@ impl AgentRuntime {
                 ) {
                     results.push(blocked);
                 } else {
-                    results.extend(cycle.execute_sequential(vec![cycle_calls[i].clone()]).await?);
+                    results.extend(
+                        cycle
+                            .execute_sequential(vec![cycle_calls[i].clone()])
+                            .await?,
+                    );
                 }
             }
             // A1-4：记录本批工具调用与进展；审批拒绝签名留给下一轮检查。
@@ -1560,13 +1562,12 @@ impl AgentRuntime {
             });
             for (i, (tc, res)) in resp.tool_calls.iter().zip(results).enumerate() {
                 let ok = matches!(&res, ToolResult::Success { .. });
-                crate::agent::sparse_activation::CapabilityRouter::global()
-                    .record_tool_result(
-                        self.event_session.as_deref(),
-                        &tc.name,
-                        ok,
-                        &tc.arguments,
-                    );
+                crate::agent::sparse_activation::CapabilityRouter::global().record_tool_result(
+                    self.event_session.as_deref(),
+                    &tc.name,
+                    ok,
+                    &tc.arguments,
+                );
                 let mut output = match &res {
                     ToolResult::Success { data, .. } => data.clone(),
                     ToolResult::Error { message, code } => format!("[工具错误 {code}] {message}"),
@@ -1712,8 +1713,7 @@ impl AgentRuntime {
         let defer_skill_catalog = self.defer_skill_catalog();
         // 能力目录（技能索引）在闭包外取一次：闭包是 move 的、拿不到 self；
         // snapshot 内部按目录缓存，同一会话内不会重复扫盘。
-        let cap_dir =
-            crate::tools::skill_tools::resolve_skills_dir(&self.config.skills.skills_dir);
+        let cap_dir = crate::tools::skill_tools::resolve_skills_dir(&self.config.skills.skills_dir);
         let cap_snap = crate::agent::tool_catalog::snapshot(&cap_dir);
         // E12：把会话标识交给流式回路——工具输出写进 `Message::Tool` 的同时按完整
         // 文本计入上下文台账（此前只靠网关事件桥异步兜底，压缩判定读到的是旧值）。
@@ -1735,6 +1735,8 @@ impl AgentRuntime {
                 limits,
                 // 回合级断点：生产用进程级共享库；单测返回 None（不写用户真实库）。
                 checkpoint: crate::agent::turn_checkpoint::default_context(),
+                provider_base_url: Some(router.default_client().config.base_url.clone()),
+                network_recovery_policy: None,
             },
             move |turn, active_tools| {
                 // 工具目录随发现结果扩展，故每轮按当前可见面重建轻量指引。
@@ -1752,8 +1754,11 @@ impl AgentRuntime {
                 // 同时天然落在 P-7 稳定前缀半区，利于 KV-cache 前缀复用。
                 // 统一装配：稳定前缀 → 工具指引 → 经验提示 → 路由片段 → 历史
                 //（修正：旧实现工具指引排在稳定前缀之前，违背 W-6「最前端」契约）
-                let model_messages =
-                    self.build_model_messages(&turn, tool_guide.as_deref(), Some(&capability_brief));
+                let model_messages = self.build_model_messages(
+                    &turn,
+                    tool_guide.as_deref(),
+                    Some(&capability_brief),
+                );
                 async move {
                     router
                         .chat_stream_with_tools(&model_messages, &active_tools)
@@ -1767,6 +1772,7 @@ impl AgentRuntime {
     /// 暂停运行时
     ///
     /// 状态转换：`Running` → `Paused`
+    #[cfg(test)]
     pub fn pause(&mut self) -> Result<()> {
         match self.session.state {
             AgentState::Running => {
@@ -1780,6 +1786,7 @@ impl AgentRuntime {
     /// 恢复运行时
     ///
     /// 状态转换：`Paused` → `Running`
+    #[cfg(test)]
     pub fn resume(&mut self) -> Result<()> {
         match self.session.state {
             AgentState::Paused => {
@@ -1794,6 +1801,7 @@ impl AgentRuntime {
     ///
     /// 设置中断标志，在下次 process_input 时检查并抛出错误。
     /// 不改变状态机状态，由调用方决定如何处理。
+    #[cfg(test)]
     pub fn interrupt(&self) {
         self.interrupt_flag.store(true, Ordering::SeqCst);
     }
@@ -2217,11 +2225,8 @@ mod tests {
         let runtime = AgentRuntime::new(Config::default());
         let tools = session_face_tools();
         let requests = ["你好", "你觉得这个方案怎么样", "谢谢！", "在吗", "晚安"];
-        let first = active_names(&runtime.tool_disclosure_with_mode(
-            &tools,
-            requests[0],
-            ModeKind::Agent,
-        ));
+        let first =
+            active_names(&runtime.tool_disclosure_with_mode(&tools, requests[0], ModeKind::Agent));
         assert!(first.contains(&DISCOVER_TOOLS_NAME.to_string()));
         assert!(first.contains(&"read_file".to_string()));
         for request in &requests[1..] {
@@ -2238,24 +2243,17 @@ mod tests {
     fn discovery_appends_and_session_switch_rebuilds_the_face() {
         let mut runtime = AgentRuntime::new(Config::default());
         let tools = session_face_tools();
-        let initial = active_names(&runtime.tool_disclosure_with_mode(
-            &tools,
-            "你好",
-            ModeKind::Agent,
-        ));
+        let initial =
+            active_names(&runtime.tool_disclosure_with_mode(&tools, "你好", ModeKind::Agent));
         assert!(!initial.contains(&"office_automation".to_string()));
 
         {
-            let mut turn =
-                runtime.tool_disclosure_with_mode(&tools, "你好", ModeKind::Agent);
+            let mut turn = runtime.tool_disclosure_with_mode(&tools, "你好", ModeKind::Agent);
             let out = turn.discover("操作 Excel 工作簿");
             assert!(out.contains("office_automation"), "{out}");
         }
-        let extended = active_names(&runtime.tool_disclosure_with_mode(
-            &tools,
-            "换个话题",
-            ModeKind::Agent,
-        ));
+        let extended =
+            active_names(&runtime.tool_disclosure_with_mode(&tools, "换个话题", ModeKind::Agent));
         assert!(
             extended.contains(&"office_automation".to_string()),
             "发现结果必须跨轮保留（会话面）"
@@ -2266,25 +2264,20 @@ mod tests {
 
         // 会话切换 → 重建：新会话不携带上一会话的发现结果。
         runtime.set_event_bus(Arc::new(EventBus::new(64)), "session-b".to_string());
-        let rebuilt = active_names(&runtime.tool_disclosure_with_mode(
-            &tools,
-            "继续",
-            ModeKind::Agent,
-        ));
+        let rebuilt =
+            active_names(&runtime.tool_disclosure_with_mode(&tools, "继续", ModeKind::Agent));
         assert_eq!(rebuilt, initial, "新会话必须回到初始面");
 
         // reset() 同样视为新会话。
         {
-            let mut turn =
-                runtime.tool_disclosure_with_mode(&tools, "继续", ModeKind::Agent);
-            assert!(turn.discover("操作 Excel 工作簿").contains("office_automation"));
+            let mut turn = runtime.tool_disclosure_with_mode(&tools, "继续", ModeKind::Agent);
+            assert!(turn
+                .discover("操作 Excel 工作簿")
+                .contains("office_automation"));
         }
         runtime.reset();
-        let after_reset = active_names(&runtime.tool_disclosure_with_mode(
-            &tools,
-            "继续",
-            ModeKind::Agent,
-        ));
+        let after_reset =
+            active_names(&runtime.tool_disclosure_with_mode(&tools, "继续", ModeKind::Agent));
         assert!(
             !after_reset.contains(&"office_automation".to_string()),
             "reset 后必须重建工具面"
@@ -2298,10 +2291,14 @@ mod tests {
         let cloned = runtime.clone();
         {
             let mut turn = cloned.tool_disclosure_with_mode(&tools, "你好", ModeKind::Agent);
-            assert!(turn.discover("操作 Excel 工作簿").contains("office_automation"));
+            assert!(turn
+                .discover("操作 Excel 工作簿")
+                .contains("office_automation"));
         }
-        assert!(active_names(&cloned.tool_disclosure_with_mode(&tools, "继续", ModeKind::Agent))
-            .contains(&"office_automation".to_string()));
+        assert!(
+            active_names(&cloned.tool_disclosure_with_mode(&tools, "继续", ModeKind::Agent))
+                .contains(&"office_automation".to_string())
+        );
         assert!(
             !active_names(&runtime.tool_disclosure_with_mode(&tools, "继续", ModeKind::Agent))
                 .contains(&"office_automation".to_string()),
@@ -2406,13 +2403,20 @@ mod tests {
 
         runtime.build_model_messages(&history, Some("指引-A"), None);
         runtime.build_model_messages(&history, Some("指引-A"), None);
-        assert_eq!(tracker.drift_by_scope().get(AGENT_STABLE_HALF_SCOPE), Some(&0));
+        assert_eq!(
+            tracker.drift_by_scope().get(AGENT_STABLE_HALF_SCOPE),
+            Some(&0)
+        );
 
         // 压缩层连续两个不同指纹 → 只有 compress scope +1。
-        assert!(tracker
-            .observe_stable_prefix_scoped(crate::cache::COMPRESS_TOOL_RESULTS_SCOPE, "compress-v1"));
-        assert!(!tracker
-            .observe_stable_prefix_scoped(crate::cache::COMPRESS_TOOL_RESULTS_SCOPE, "compress-v2"));
+        assert!(tracker.observe_stable_prefix_scoped(
+            crate::cache::COMPRESS_TOOL_RESULTS_SCOPE,
+            "compress-v1"
+        ));
+        assert!(!tracker.observe_stable_prefix_scoped(
+            crate::cache::COMPRESS_TOOL_RESULTS_SCOPE,
+            "compress-v2"
+        ));
         assert_eq!(
             tracker.drift_by_scope().get(AGENT_STABLE_HALF_SCOPE),
             Some(&0),
@@ -2427,7 +2431,10 @@ mod tests {
 
         // agent 侧再变一次 → 只有 agent scope +1，compress 保持 1。
         runtime.build_model_messages(&history, Some("指引-B"), None);
-        assert_eq!(tracker.drift_by_scope().get(AGENT_STABLE_HALF_SCOPE), Some(&1));
+        assert_eq!(
+            tracker.drift_by_scope().get(AGENT_STABLE_HALF_SCOPE),
+            Some(&1)
+        );
         assert_eq!(
             tracker
                 .drift_by_scope()
@@ -2442,11 +2449,7 @@ mod tests {
         // 接线守卫：未注入 tracker 时（生产路径）必须写进程级单例的 `agent.stable_half`
         // scope。断言只看「scope 已登记」（计数是单调量，并行用例不会让本断言变红）。
         let runtime = AgentRuntime::new(Config::default());
-        let _ = runtime.build_model_messages(
-            &[],
-            Some("全局 tracker 接线探针"),
-            None,
-        );
+        let _ = runtime.build_model_messages(&[], Some("全局 tracker 接线探针"), None);
         assert!(
             crate::cache::prefix_cache_tracker()
                 .drift_by_scope()
@@ -2542,7 +2545,11 @@ mod tests {
         // 动态区（stable → hint）后置于历史之后——逐轮变化内容不得进入稳定前缀。
         // 注意：不可信外部内容声明是**常开**安全段（P0 间接注入防线），位置固定在
         // 能力自述之后、工具指引之前；它不随轮次变化，属静态区。
-        assert_eq!(a.len(), 6, "mode + notice + guide + history(1) + stable + hint = 6");
+        assert_eq!(
+            a.len(),
+            6,
+            "mode + notice + guide + history(1) + stable + hint = 6"
+        );
         assert_eq!(content_of(&a[0]), "模式规则段", "静态区首位");
         assert_eq!(
             content_of(&a[1]),
@@ -2564,18 +2571,24 @@ mod tests {
             .find("let mut corrected_capabilities")
             .expect("runtime 缺少守卫状态声明");
         let round = runtime_src
-            .find("for round in 0..max_rounds {")
+            .find("for _round in 0..max_rounds {")
             .expect("runtime 缺少 round 循环");
-        assert!(decl < round, "runtime 的 corrected_capabilities 必须在 round 循环外");
+        assert!(
+            decl < round,
+            "runtime 的 corrected_capabilities 必须在 round 循环外"
+        );
 
         let stream_src = include_str!("stream_loop.rs");
         let sdecl = stream_src
             .find("let mut corrected_capabilities")
             .expect("stream_loop 缺少守卫状态声明");
         let sround = stream_src
-            .find("for round in 1..=max_rounds {")
-            .expect("stream_loop 缺少 round 循环");
-        assert!(sdecl < sround, "stream_loop 的 corrected_capabilities 必须在 round 循环外");
+            .find("for round in start_round..=max_rounds {")
+            .expect("stream_loop 缺少支持断点续跑的 round 循环");
+        assert!(
+            sdecl < sround,
+            "stream_loop 的 corrected_capabilities 必须在 round 循环外"
+        );
     }
 
     #[test]
@@ -2600,11 +2613,24 @@ mod tests {
                 })
                 .collect()
         };
-        assert_eq!(systems(&with_brief), systems(&again), "能力自述必须逐字节稳定");
+        assert_eq!(
+            systems(&with_brief),
+            systems(&again),
+            "能力自述必须逐字节稳定"
+        );
         let sys = systems(&with_brief);
-        let brief_pos = sys.iter().position(|line| line == &brief).expect("缺少能力自述");
-        let guide_pos = sys.iter().position(|line| line == "工具指引").expect("缺少工具指引");
-        assert!(brief_pos < guide_pos, "能力自述必须在工具指引之前（稳定半区）");
+        let brief_pos = sys
+            .iter()
+            .position(|line| line == &brief)
+            .expect("缺少能力自述");
+        let guide_pos = sys
+            .iter()
+            .position(|line| line == "工具指引")
+            .expect("缺少工具指引");
+        assert!(
+            brief_pos < guide_pos,
+            "能力自述必须在工具指引之前（稳定半区）"
+        );
         // 不传时不得凭空插入（非工具回路保持原样）。
         let without = runtime.build_model_messages(&history, Some("工具指引"), None);
         assert!(!systems(&without).contains(&brief));
@@ -3026,13 +3052,19 @@ mod tests {
             .await
             .unwrap_err();
         let msg = err.to_string();
-        assert!(msg.contains("budget_exhausted"), "必须返回可识别预算耗尽结果: {msg}");
+        assert!(
+            msg.contains("budget_exhausted"),
+            "必须返回可识别预算耗尽结果: {msg}"
+        );
         // 结构化预算字段齐全
         assert!(msg.contains("\"kind\":\"steps\""), "预算 kind 缺失: {msg}");
         assert!(msg.contains("\"limit\":2"), "limit 缺失: {msg}");
         // 预算必须在 max_rounds 之前触发（工具结果至多 2 条，而不是跑满 20 轮）。
         let tool_msgs = history.iter().filter(|m| m.role() == "tool").count();
-        assert!(tool_msgs <= 2, "步数预算应在 2 轮内熔断，实际工具结果 {tool_msgs} 条");
+        assert!(
+            tool_msgs <= 2,
+            "步数预算应在 2 轮内熔断，实际工具结果 {tool_msgs} 条"
+        );
         let _ = std::fs::remove_dir_all(&ws);
     }
 
@@ -3072,7 +3104,10 @@ mod tests {
             .unwrap_err();
         let msg = err.to_string();
         assert!(msg.contains("budget_exhausted"), "token 预算应熔断: {msg}");
-        assert!(msg.contains("\"kind\":\"tokens\""), "预算 kind 应为 tokens: {msg}");
+        assert!(
+            msg.contains("\"kind\":\"tokens\""),
+            "预算 kind 应为 tokens: {msg}"
+        );
         let _ = std::fs::remove_dir_all(&ws);
     }
 
@@ -3352,15 +3387,19 @@ mod tests {
         let defs: Vec<crate::model::llm::ToolDef> = registry
             .describe_tools_for_llm()
             .into_iter()
-            .map(|(name, description, parameters)| crate::model::llm::ToolDef {
-                name,
-                description,
-                parameters,
-            })
+            .map(
+                |(name, description, parameters)| crate::model::llm::ToolDef {
+                    name,
+                    description,
+                    parameters,
+                },
+            )
             .collect();
         let brief = capability_brief_for(&defs);
         let skills_dir = crate::tools::skill_tools::resolve_skills_dir(
-            &crate::persistence::config::Config::default().skills.skills_dir,
+            &crate::persistence::config::Config::default()
+                .skills
+                .skills_dir,
         );
         let snap = crate::agent::tool_catalog::snapshot(&skills_dir);
         let guide = compose_guide(None, "", &defs, &snap);

@@ -51,7 +51,11 @@ pub(crate) fn parse_hunk_range(s: &str) -> Result<(usize, usize)> {
 }
 
 /// 在 `haystack` 中定位 `needle` 子序列：优先从 `start` 精确匹配，失败则线性扫描。
-pub(crate) fn locate_sequence(haystack: &[String], needle: &[String], start: usize) -> Option<usize> {
+pub(crate) fn locate_sequence(
+    haystack: &[String],
+    needle: &[String],
+    start: usize,
+) -> Option<usize> {
     if needle.is_empty() {
         return Some(start.min(haystack.len()));
     }
@@ -351,4 +355,3 @@ pub(crate) fn todo_write_tool(workspace: impl Into<RootSet>) -> Box<dyn ToolExec
         }),
     )
 }
-

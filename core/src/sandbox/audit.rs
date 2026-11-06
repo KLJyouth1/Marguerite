@@ -57,10 +57,11 @@ impl AuditSink {
         self.dir.join(format!("audit-{day}.jsonl"))
     }
 
-    /// 追加一条记录（写失败静默忽略，审计不阻塞业务）
-    pub fn record(&self, rec: &AuditRecord) {
-        let _ = self.append(rec);
+    /// 追加一条记录；业务可继续执行，但必须把审计写结果放进执行回执。
+    pub fn record(&self, rec: &AuditRecord) -> std::io::Result<()> {
+        let result = self.append(rec);
         self.prune();
+        result
     }
 
     fn append(&self, rec: &AuditRecord) -> std::io::Result<()> {
@@ -68,7 +69,8 @@ impl AuditSink {
         let day = Local::now().format("%Y-%m-%d");
         let path = self.daily_file(&day.to_string());
         let mut f = OpenOptions::new().create(true).append(true).open(path)?;
-        let line = serde_json::to_string(rec).unwrap_or_else(|_| "{}".to_string());
+        let line = serde_json::to_string(rec)
+            .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
         writeln!(f, "{line}")?;
         Ok(())
     }
@@ -146,8 +148,8 @@ mod tests {
     fn test_record_roundtrip() {
         let dir = std::env::temp_dir().join(format!("marguerite_audit_{}", uuid::Uuid::new_v4()));
         let sink = AuditSink::new(dir.clone());
-        sink.record(&test_record());
-        sink.record(&test_record());
+        sink.record(&test_record()).expect("首次审计写入");
+        sink.record(&test_record()).expect("第二次审计写入");
         let all = sink.read_all();
         assert_eq!(all.len(), 2);
         assert_eq!(all[0].command, "rm");
@@ -181,7 +183,7 @@ mod tests {
         let new = dir.join(format!("audit-{today}.jsonl"));
         fs::write(&new, "{}").unwrap();
         let sink = AuditSink::new(dir.clone());
-        sink.record(&test_record()); // 触发 prune
+        sink.record(&test_record()).expect("审计写入并触发 prune");
         assert!(!old.exists(), "40 天前的文件应被清理");
         assert!(new.exists(), "今天的文件应保留");
         let _ = std::fs::remove_dir_all(&dir);

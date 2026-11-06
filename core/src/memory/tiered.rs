@@ -20,7 +20,7 @@
 //!    再否掉「`max` 同时当次序」（零重合的哈希余弦压掉真实的词面命中，漏 3 条查询），
 //!    最后否掉「零重合候选可以单独成立」（默认后端在零重合句子上分不开改述与无关，
 //!    详见 [`scoring`] 模块头）。
-//! 2. **截断看本轮正证据分布**：`cutoff = P25(正证据分数)`，保留线上候选。
+//! 2. **截断看本轮正证据分布**：`cutoff = P60(正证据分数)`，保留线上候选。
 //!    没有正证据（整库共享不到一个实词）时一条都不给。
 //!    既不再饿死，也不会把整库倒进上下文。
 //!
@@ -555,7 +555,7 @@ fn key_value(text: &str) -> Option<(String, String)> {
     (valid_key && !value.is_empty()).then_some((key, value))
 }
 
-/// 截断（D1）：取本轮正证据分数的 P25，保留线上前 `top_k` 条。
+/// 截断（D1）：取本轮正证据分数的 P60，保留线上前 `top_k` 条。
 ///
 /// 零证据候选由 [`fuse`] 记 0，不进入分位分布；没有正证据时结果为空。
 fn keep_by_relative_score(hits: &mut Vec<TieredHit>, top_k: usize) {
@@ -599,8 +599,8 @@ mod tests {
         }
     }
 
-    /// D1：截断线来自本轮正证据分数的 P25，而不是 `0.60 × best`。
-    /// 八条候选的旧比例规则会留下前五条；P25 最近秩截断应留下前六条。
+    /// D1：截断线来自本轮正证据分数的 P60，而不是 `0.60 × best`。
+    /// 八条候选的旧比例规则会留下前五条；P60 最近秩截断只应留下前四条。
     #[test]
     fn relative_cutoff_uses_the_candidate_score_quantile() {
         let mut hits = vec![
@@ -615,11 +615,7 @@ mod tests {
         ];
         keep_by_relative_score(&mut hits, 10);
         let ids: Vec<u64> = hits.iter().map(|h| h.entry.id).collect();
-        assert_eq!(
-            ids,
-            [1, 2, 3, 4, 5, 6],
-            "P25 应落在 0.5，旧最佳分比例会漏留 id=6"
-        );
+        assert_eq!(ids, [1, 2, 3, 4], "P60 应落在 0.7，旧最佳分比例会误留 id=5");
     }
 
     #[test]

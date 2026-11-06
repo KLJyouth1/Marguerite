@@ -1,8 +1,8 @@
 //! 深度研究 pipeline（E 期 research/）。
 //!
 //! 能力对齐 nexustar-api `research_pipeline.py`：查询分解 → 检索 → 提取 → 综合 → 报告。
-//! 本地检索复用 `kb::KnowledgeBase`（BM25），LLM 调用走可注入的 `ResearchLlm` trait，
-//! 离线可测（mock 实现），且上游失败时优雅降级，绝不阻断主流程。
+//! 本地检索复用 `kb::KnowledgeBase`（BM25），LLM 调用走可注入的 `ResearchLlm` trait。
+//! 上游失败为 `failed`，无真实来源为 `degraded`，占位/未配置为 `not_configured`。
 
 pub mod pipeline;
 
@@ -34,9 +34,14 @@ impl ResearchCapability {
         }
     }
 
-    /// 离线默认构造：空 KB + Mock LLM（不触发任何网络 / LLM 调用）。
+    /// 显式离线/测试构造：空 KB + Mock LLM，只产生带标记的 `not_configured` 终态。
     pub fn offline_default() -> Self {
         Self::new(KnowledgeBase::default(), Arc::new(MockResearchLlm))
+    }
+
+    /// 生产未配置真实模型时的构造：明确返回 `not_configured`，不调用 Mock。
+    pub fn not_configured() -> Self {
+        Self::new(KnowledgeBase::default(), Arc::new(NotConfiguredResearchLlm))
     }
 
     /// 注入（替换）研究用 LLM（生产侧注入真实 `LlmResearch`）。
@@ -67,5 +72,6 @@ impl ResearchCapability {
 
 pub use pipeline::{
     decompose_query, run_pipeline, search_and_extract, synthesize_report, LlmResearch,
-    MockResearchLlm, ResearchLlm, ResearchPipeline, ResearchStep, Source, StepStatus, StepType,
+    MockResearchLlm, NotConfiguredResearchLlm, ResearchLlm, ResearchPipeline, ResearchStep, Source,
+    StepStatus, StepType,
 };

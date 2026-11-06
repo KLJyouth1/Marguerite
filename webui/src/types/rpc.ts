@@ -207,6 +207,7 @@ export interface SessionSearchHit {
  *  matched terms in `>>>`/`<<<` delimiters (highlighted by the renderer). */
 export interface MessageSearchHit {
   key: string
+  messageId?: string
   title: string
   role?: string | null
   snippet: string

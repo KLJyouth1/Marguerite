@@ -163,6 +163,8 @@ fn new_temp_dir(tag: &str) -> PathBuf {
 /// 在 `dir` 内静默执行 git（`GIT_CEILING_DIRECTORIES` 阻止向上发现真实仓库）。
 fn run_git(dir: &Path, args: &[&str]) -> Result<std::process::Output, String> {
     let mut cmd = Command::new("git");
+    #[cfg(test)]
+    crate::tests::test_serialization::sanitize_git_command(&mut cmd);
     cmd.current_dir(dir)
         .args(args)
         .env("GIT_CEILING_DIRECTORIES", dir.to_string_lossy().to_string())
@@ -458,12 +460,15 @@ mod tests {
     }
 
     fn temp_root(tag: &str) -> PathBuf {
+        static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let sequence = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let dir = std::env::temp_dir().join(format!(
-            "mgt-apply-{tag}-{}-{}",
+            "mgt-apply-{tag}-{}-{}-{}",
             std::process::id(),
-            chrono::Utc::now().timestamp_nanos_opt().unwrap_or(0)
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or(0),
+            sequence
         ));
-        let _ = std::fs::remove_dir_all(&dir);
+        assert!(!dir.exists(), "测试临时目录不得复用: {}", dir.display());
         std::fs::create_dir_all(&dir).expect("建临时目录失败");
         dir
     }

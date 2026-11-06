@@ -2749,7 +2749,13 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
             if let Some(e) = params.get("thinking_effort").and_then(|v| v.as_str()) {
                 s.thinking_effort = ThinkingEffort::from_spec_str(e);
             }
-            let _ = s.save();
+            if let Err(e) = s.save() {
+                return json!({
+                    "ok": false,
+                    "code": "SESSION_STATE_SAVE_FAILED",
+                    "error": format!("保存会话状态失败：{e}"),
+                });
+            }
             json!({
                 "ok": true,
                 "locked_tier": s.locked_tier.map(|t| t.as_str()),
@@ -2785,7 +2791,13 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
             if let Some(uu) = params.get("usd_used").and_then(Value::as_f64) {
                 s.budget.usd_used = uu.max(0.0);
             }
-            let _ = s.save();
+            if let Err(e) = s.save() {
+                return json!({
+                    "ok": false,
+                    "code": "SESSION_STATE_SAVE_FAILED",
+                    "error": format!("保存会话状态失败：{e}"),
+                });
+            }
             json!({
                 "ok": true,
                 "remaining_ratio": s.budget.remaining_ratio(),
@@ -3714,6 +3726,28 @@ mod local_hub_contract_tests {
             v["ladder"], chip["ladder"],
             "两条 RPC 必须引用同一份生效阶梯"
         );
+    }
+
+    #[test]
+    fn model_tier_set_reports_session_state_save_failure() {
+        let c = ctx();
+        let state_path = crate::model::tier::SessionState::path();
+        std::fs::create_dir_all(&state_path).unwrap();
+        let v = dispatch_rust(&c, "model.tier.set", &json!({ "tier": "flagship" }));
+        assert_eq!(v["ok"], false, "保存失败不得返回 ok:true：{v}");
+        assert_eq!(v["code"], "SESSION_STATE_SAVE_FAILED");
+        assert!(v["error"].as_str().unwrap_or("").contains("保存"));
+    }
+
+    #[test]
+    fn session_budget_set_reports_session_state_save_failure() {
+        let c = ctx();
+        let state_path = crate::model::tier::SessionState::path();
+        std::fs::create_dir_all(&state_path).unwrap();
+        let v = dispatch_rust(&c, "session.budget.set", &json!({ "tokens_cap": 12345 }));
+        assert_eq!(v["ok"], false, "保存失败不得返回 ok:true：{v}");
+        assert_eq!(v["code"], "SESSION_STATE_SAVE_FAILED");
+        assert!(v["error"].as_str().unwrap_or("").contains("保存"));
     }
 }
 

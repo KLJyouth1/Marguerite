@@ -475,6 +475,7 @@ impl ShortTermMemory {
     ///
     /// 单独开出来是给 `recall_probe` 当注入点：探针要把不同连接语义（AND / OR / 实词口径）
     /// 各编成表达式后并排测，只有走同一条 SQL，才能证明「差的只是口径，不是查询路径」。
+    #[cfg(test)]
     pub(crate) fn search_match(
         &self,
         expression: &str,
@@ -636,7 +637,7 @@ mod tests {
     use chrono::Utc;
 
     fn setup_memory(name: &str) -> (ShortTermMemory, PathBuf) {
-        let tmp_dir = std::env::temp_dir().join(format!("marguerite_test_{}", name));
+        let tmp_dir = crate::tests::test_serialization::unique_temp_path(name);
         std::fs::create_dir_all(&tmp_dir).unwrap();
         let db_path = tmp_dir.join("short_term.db");
         // 删除已有数据库文件，确保测试隔离
@@ -1120,7 +1121,7 @@ mod tests {
     /// 少了这一步，修 DDL 只对新建库生效，真实用户的库带着旧定义继续把 id 当内容匹配。
     #[test]
     fn init_rebuilds_an_fts_table_that_indexes_the_session_id() {
-        let tmp_dir = std::env::temp_dir().join("marguerite_test_st_id_migration");
+        let tmp_dir = crate::tests::test_serialization::unique_temp_path("st_id_migration");
         std::fs::create_dir_all(&tmp_dir).unwrap();
         let db_path = tmp_dir.join("short_term.db");
         let _ = std::fs::remove_file(&db_path);
@@ -1211,7 +1212,7 @@ mod tests {
     /// 上限**可配**，且淘汰仍然真实发生（外部内容 FTS 不得留下孤儿行）。
     #[test]
     fn max_sessions_is_configurable_and_eviction_stays_consistent() {
-        let tmp_dir = std::env::temp_dir().join("marguerite_test_st_cap");
+        let tmp_dir = crate::tests::test_serialization::unique_temp_path("st_cap");
         std::fs::create_dir_all(&tmp_dir).unwrap();
         let db_path = tmp_dir.join("short_term.db");
         let _ = std::fs::remove_file(&db_path);
@@ -1273,7 +1274,7 @@ mod tests {
     /// 幸存的会话因此被挤出窗口（这正是 2026 年那次「每次沉淀泄漏一行、永不回收」的形态）。
     #[test]
     fn evicted_sessions_stop_matching_survivors_keep_matching() {
-        let tmp_dir = std::env::temp_dir().join("marguerite_test_st_evict_match");
+        let tmp_dir = crate::tests::test_serialization::unique_temp_path("st_evict_match");
         std::fs::create_dir_all(&tmp_dir).unwrap();
         let db_path = tmp_dir.join("short_term.db");
         let _ = std::fs::remove_file(&db_path);
@@ -1390,7 +1391,7 @@ mod tests {
     /// 索引，而不是静默留下一份「中文搜不到、英文也搜不到」的空索引。
     #[test]
     fn init_migrates_a_legacy_database_and_backfills_the_index() {
-        let tmp_dir = std::env::temp_dir().join("marguerite_test_st_legacy");
+        let tmp_dir = crate::tests::test_serialization::unique_temp_path("st_legacy");
         std::fs::create_dir_all(&tmp_dir).unwrap();
         let db_path = tmp_dir.join("short_term.db");
         let _ = std::fs::remove_file(&db_path);
@@ -1457,7 +1458,7 @@ mod tests {
     /// `return None`：**整个短期记忆静默消失**，用户看到的只是「什么都搜不到」。
     #[test]
     fn init_migrates_the_oldest_five_column_sessions_table() {
-        let tmp_dir = std::env::temp_dir().join("marguerite_test_st_oldest");
+        let tmp_dir = crate::tests::test_serialization::unique_temp_path("st_oldest");
         std::fs::create_dir_all(&tmp_dir).unwrap();
         let db_path = tmp_dir.join("short_term.db");
         let _ = std::fs::remove_file(&db_path);

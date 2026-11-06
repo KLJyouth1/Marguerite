@@ -43,9 +43,13 @@ use crate::model::router::{Complexity, IntentType, ModelRouter};
 pub use checkpoint::{Checkpoint, CheckpointId, GitCheckpoints};
 pub use dispatch::{dispatch, dispatch_many, DispatchRequest, DispatchResult, DispatchTarget};
 pub use dsh_bridge::{
-    default_bus, install_dsh_bridges, install_dsh_bridges_with_projection, install_modlens_hook,
-    install_usage_hook, install_usage_hook_with_projection, DshPetBridge, DshRouterBridge,
-    PetState, RouterProfile, RouterProfileStore, UsageAggregator, UsageRecord,
+    default_bus, install_modlens_hook, install_usage_hook, install_usage_hook_with_projection,
+    DshPetBridge, PetState, UsageAggregator, UsageRecord,
+};
+#[cfg(test)]
+pub use dsh_bridge::{
+    install_dsh_bridges, install_dsh_bridges_with_projection, DshRouterBridge, RouterProfile,
+    RouterProfileStore,
 };
 pub use eval::{
     acceleration_report, eval_suite, levenshtein, similarity, summarize, AccelerationReport,

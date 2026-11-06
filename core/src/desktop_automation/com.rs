@@ -213,7 +213,8 @@ impl ComDriver {
             None,
             None,
             "CoCreateInstance",
-        );
+        )
+        .map_err(|error| DesktopError::ComError(format!("桌面审计快照落盘失败: {error}")))?;
 
         // 可见（否则 SaveAs 可能无窗口交互异常）
         let _ = app.put("Visible", &vbool(true));
@@ -228,7 +229,8 @@ impl ComDriver {
             None,
             None,
             "Presentations",
-        );
+        )
+        .map_err(|error| DesktopError::ComError(format!("桌面审计快照落盘失败: {error}")))?;
 
         let pres = presentations.call_dispatch("Add", &[]).map_err(com_err)?;
         Recorder::record_step(
@@ -240,7 +242,8 @@ impl ComDriver {
             None,
             None,
             "Presentations.Add",
-        );
+        )
+        .map_err(|error| DesktopError::ComError(format!("桌面审计快照落盘失败: {error}")))?;
 
         // 解析大纲：支持 slides:[{title,bullets}] 或 bullets:[..] 单页
         let title = outline
@@ -339,7 +342,8 @@ impl ComDriver {
                 None,
                 None,
                 "Slides.Add",
-            );
+            )
+            .map_err(|error| DesktopError::ComError(format!("桌面审计快照落盘失败: {error}")))?;
         }
 
         // 保存为 .pptx（FileFormat 24 = OpenXML Presentation）
@@ -355,7 +359,8 @@ impl ComDriver {
             None,
             None,
             "Presentation.SaveAs",
-        );
+        )
+        .map_err(|error| DesktopError::ComError(format!("桌面审计快照落盘失败: {error}")))?;
 
         let _ = pres.call("Close", &[]);
         let _ = app.call("Quit", &[]);
@@ -363,7 +368,7 @@ impl ComDriver {
         // 登记为产物（deck）
         file_change::record_artifact_with_session(session, output_path, "deck");
 
-        let snap = Recorder::record_step(
+        let (snap, audit_error) = match Recorder::record_step(
             session,
             &UiAction {
                 kind: "generate_presentation".into(),
@@ -372,13 +377,18 @@ impl ComDriver {
             None,
             None,
             "done",
-        );
+        ) {
+            Ok(path) => (Some(path), None),
+            Err(error) => (None, Some(error)),
+        };
+        let audit_persisted = audit_error.is_none();
         Ok(ActionReceipt::ok(
             &h.id,
             "generate_presentation",
             json!({ "path": output_path }),
-            Some(snap),
-        ))
+            snap,
+        )
+        .with_audit_result(audit_persisted, audit_error))
     }
 }
 

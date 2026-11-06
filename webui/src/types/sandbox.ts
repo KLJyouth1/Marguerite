@@ -78,7 +78,6 @@ export interface SandboxFilePolicy {
 
 export interface SandboxCommandPolicy {
   requireApprovalPrefixes: string[][]
-  autoAllowPrefixes: string[][]
   systemTools: 'auto' | 'prompt' | 'disabled'
 }
 

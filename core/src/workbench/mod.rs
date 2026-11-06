@@ -19,12 +19,14 @@ pub mod pet;
 /// PetV2 6 帧状态机（T-2.3 / FR-B3 增强版：affinity/pets/feeds + DshAgentEvent + ASCII 精灵）。
 pub mod pet_v2;
 pub mod theme;
+#[cfg(test)]
 pub mod usage;
 
 pub use agent::{catalog_by_id, load_catalog, load_catalog_path, AgentMeta};
 pub use panel::{default_panels, PanelDef, PanelKind, PanelRegistry};
 pub use pet::{feed, pet, tick, PetMood, PetState};
 pub use theme::{tokens_for, Skin, ThemeTokens, TokenRef};
+#[cfg(test)]
 pub use usage::UsageStats;
 
 /// 工作台领域层错误（解析 / 目录加载）。

@@ -1,0 +1,47 @@
+{
+  "schema_version": "marguerite.harness/v1",
+  "id": "stub-hello",
+  "version": "0.1.0",
+  "kind": "tool",
+  "description": "纯离线 echo 示例工具，仅用于演示 marguerite.harness/v1 清单与独立进程调用。",
+  "entry": {
+    "runtime": "python3",
+    "path": "echo.py"
+  },
+  "capabilities": [],
+  "permissions_required": [],
+  "min_kernel_version": "0.2.20",
+  "license": "MIT",
+  "author": "Marguerite examples",
+  "signature": null,
+  "tools": [
+    {
+      "name": "stub.echo",
+      "description": "原样返回调用方给出的 text；不读写文件、不联网、不执行外部命令、不调用模型。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 4096
+          }
+        },
+        "required": ["text"],
+        "additionalProperties": false
+      },
+      "returns": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": ["text"],
+        "additionalProperties": false
+      },
+      "timeout_ms": 1000,
+      "idempotency": "read_only",
+      "idem_key": "kernel.tool.v1"
+    }
+  ]
+}

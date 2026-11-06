@@ -43,7 +43,6 @@ const DEFAULT_POLICY = {
   },
   commands: {
     requireApprovalPrefixes: [],
-    autoAllowPrefixes: [],
     systemTools: 'auto',
   },
   network: { blockAllNetwork: false, allowDomains: [], denyDomains: [] },

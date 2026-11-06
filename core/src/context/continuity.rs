@@ -316,6 +316,8 @@ fn run_git(dir: &Path, args: &[&str]) -> Option<(i32, String)> {
     let (tx, rx) = std::sync::mpsc::channel();
     let _handle = std::thread::spawn(move || {
         let mut cmd = std::process::Command::new("git");
+        #[cfg(test)]
+        crate::tests::test_serialization::sanitize_git_command(&mut cmd);
         cmd.args(&args).current_dir(&dir).silent();
         cmd.stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped());

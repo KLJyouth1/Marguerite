@@ -42,7 +42,11 @@ pub enum StateError {
     /// 节点不存在
     Unknown(String),
     /// 状态迁移不合法（例如 Pending 直接 Done）
-    IllegalTransition { id: String, from: NodeState, to: NodeState },
+    IllegalTransition {
+        id: String,
+        from: NodeState,
+        to: NodeState,
+    },
     /// 依赖里出现未知节点
     UnknownDep { node: String, dep: String },
     /// 成环
@@ -383,8 +387,7 @@ mod tests {
                         continue;
                     }
                     assert!(
-                        !s.get(x).unwrap().deps.contains(y)
-                            && !s.get(y).unwrap().deps.contains(x),
+                        !s.get(x).unwrap().deps.contains(y) && !s.get(y).unwrap().deps.contains(x),
                         "{batch:?} 内出现了依赖对 {x}/{y}"
                     );
                 }

@@ -380,5 +380,3 @@ pub(crate) fn str_replace_editor_tool(
         }),
     )
 }
-
-

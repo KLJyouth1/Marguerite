@@ -200,6 +200,11 @@ pub fn status_json() -> Value {
         "slots": slots,
         "report": report,
         "summary": summary,
+        "execution": {
+            "enabled": false,
+            "status": "not_enabled",
+            "reason": "当前仅提供装配状态展示，未提供生产槽位调用入口"
+        },
     })
 }
 
@@ -280,5 +285,12 @@ mod tests {
 
         std::fs::remove_dir_all(&mdir).ok();
         std::fs::remove_dir_all(&pdir).ok();
+    }
+
+    #[test]
+    fn status_explicitly_marks_slot_execution_not_enabled() {
+        let status = status_json();
+        assert!(!status["execution"]["enabled"].as_bool().unwrap());
+        assert_eq!(status["execution"]["status"], "not_enabled");
     }
 }

@@ -52,6 +52,17 @@ const SECRET_KEY_PATTERN: &str = r#"(?i:api[_-]?key|token|secret|password|
     encoding[_-]?aes[_-]?key|
     [a-z0-9_]*(?:_token|_secret|_password|_api_key))"#;
 
+/// 完整 PEM 私钥块。边界必须成对出现，普通说明文字不匹配。
+fn private_key_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(
+            r"(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----.*?-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----",
+        )
+        .expect("PEM 私钥块脱敏正则必须可编译（模式为常量）")
+    })
+}
+
 /// `Authorization: <scheme> <credential>` 整段脱敏。
 ///
 /// **必须排在赋值规则之前**。赋值规则的值字符类在空白处停：
@@ -222,15 +233,16 @@ fn home_dir_string() -> Option<String> {
     }
 }
 
-/// 脱敏任意文本：五类敏感形态 + 家目录归一。
+/// 脱敏任意文本：六类敏感形态 + 家目录归一。
 ///
-/// # 五类覆盖
+/// # 六类覆盖
 ///
-/// 1. `Bearer <token>`（含 `authorization` 头的裸值）
-/// 2. `key=value` / `key: value` / `"key": "value"` 赋值（键名见 [`SECRET_KEY_PATTERN`]）
-/// 3. 裸令牌前缀（`sk-` / `sk_tr_` / `xox?-` / `gh?_` / `github_pat_` / `AKIA` / `eyJ…` / `AIza`）
-/// 4. URL 内嵌凭据（`scheme://user:pass@host`）与 Slack incoming-webhook path
-/// 5. 家目录 → `[USER]`
+/// 1. 完整 PEM 私钥块
+/// 2. `Bearer <token>`（含 `authorization` 头的裸值）
+/// 3. `key=value` / `key: value` / `"key": "value"` 赋值（键名见 [`SECRET_KEY_PATTERN`]）
+/// 4. 裸令牌前缀（`sk-` / `sk_tr_` / `xox?-` / `gh?_` / `github_pat_` / `AKIA` / `eyJ…` / `AIza`）
+/// 5. URL 内嵌凭据（`scheme://user:pass@host`）与 Slack incoming-webhook path
+/// 6. 家目录 → `[USER]`
 ///
 /// # 幂等性
 ///
@@ -241,7 +253,7 @@ fn home_dir_string() -> Option<String> {
 ///
 /// # 顺序
 ///
-/// authorization → 赋值 → bearer → 裸令牌 → URL → webhook → 家目录。
+/// PEM 私钥块 → authorization → 赋值 → bearer → 裸令牌 → URL → webhook → 家目录。
 /// **authorization 必须先于赋值**：赋值会把 `Bearer` 当成值吃掉、毁掉
 /// bearer 规则的锚点，令牌随之裸奔（详见 [`authorization_re`]）。
 /// 赋值在裸令牌之前：`api_key=sk-xxxx` 会被整体吃成
@@ -249,9 +261,10 @@ fn home_dir_string() -> Option<String> {
 /// 产物形态依赖规则顺序而不稳定。家目录放最后：它是纯字符串替换，
 /// 放在最前会让后续正则看到被换掉的路径。
 pub fn scrub_text(text: &str) -> String {
-    let mut out = authorization_re()
+    let mut out = private_key_re().replace_all(text, REDACTED).into_owned();
+    out = authorization_re()
         .replace_all(
-            text,
+            &out,
             format!("${{pre}}${{scheme}}{REDACTED}").as_str(),
         )
         .into_owned();

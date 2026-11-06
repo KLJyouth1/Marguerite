@@ -4,12 +4,17 @@
 //! 根据分类结果将请求路由到对应的处理器执行。
 
 use std::collections::HashMap;
+#[cfg(test)]
 use std::path::Path;
 
+#[cfg(test)]
 use anyhow::Result;
+#[cfg(test)]
 use serde::{Deserialize, Serialize};
 
-use super::classifier::{ClassificationResult, IntentType};
+#[cfg(test)]
+use super::classifier::ClassificationResult;
+use super::classifier::IntentType;
 use crate::cli::argv::Args;
 use crate::persistence::config::Config;
 
@@ -60,6 +65,7 @@ impl IntentOutput {
     }
 }
 
+#[cfg(test)]
 /// 意图处理器
 pub struct IntentHandler {
     /// 处理器名称
@@ -74,6 +80,7 @@ pub struct IntentHandler {
     pub priority: u8,
 }
 
+#[cfg(test)]
 /// 可序列化的处理器条目（用于保存/加载路由表）
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct HandlerEntry {
@@ -83,6 +90,7 @@ struct HandlerEntry {
     priority: u8,
 }
 
+#[cfg(test)]
 /// 可序列化的路由表结构
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct RouterTableData {
@@ -90,6 +98,7 @@ struct RouterTableData {
     fallback: Option<HandlerEntry>,
 }
 
+#[cfg(test)]
 /// 意图路由
 pub struct IntentRouter {
     /// 意图 → 处理器列表的映射
@@ -100,6 +109,7 @@ pub struct IntentRouter {
     last_path: Option<std::path::PathBuf>,
 }
 
+#[cfg(test)]
 impl IntentRouter {
     /// 创建空路由
     pub fn new() -> Self {
@@ -263,6 +273,7 @@ impl IntentRouter {
     }
 }
 
+#[cfg(test)]
 impl Default for IntentRouter {
     fn default() -> Self {
         Self::new()
@@ -443,7 +454,7 @@ mod tests {
             priority: 100,
         });
 
-        let tmp_path = std::env::temp_dir().join("marguerite_test_router.yaml");
+        let tmp_path = crate::tests::test_serialization::unique_temp_path("intent_router_save_load");
         router.save(&tmp_path).unwrap();
         assert!(tmp_path.exists());
 
@@ -473,7 +484,7 @@ mod tests {
             priority: 100,
         });
 
-        let tmp_path = std::env::temp_dir().join("marguerite_test_reload.yaml");
+        let tmp_path = crate::tests::test_serialization::unique_temp_path("intent_router_reload");
         router.save(&tmp_path).unwrap();
 
         // 通过 load 加载后，再 reload

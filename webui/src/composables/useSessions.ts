@@ -18,6 +18,7 @@ import { normalizeTurnOutcome, turnOutcomePresentation } from '@/utils/chat/turn
 import { normalizeRunStatus as normalizeRunStatusValue } from '@/utils/chat/runStatus'
 import { isSideChatSessionKey } from '@/utils/chat/sessionKeys'
 import type { SessionTaskAttention } from '@/composables/useSessionTaskAttention'
+import { invalidateChatHistoryCache } from '@/composables/chat/chatHistoryCache'
 
 export const SESSION_LIST_VIEW = 'session-list-v1'
 
@@ -1028,6 +1029,7 @@ export function useSessions(readCallOptions?: RpcCallOptions) {
   function forgetSessions(keys: Iterable<string>) {
     const drop = new Set(keys)
     if (drop.size === 0) return
+    for (const key of drop) invalidateChatHistoryCache(key)
     let changed = false
     const next: RawSessionListEntry[] = []
     for (const entry of sessionsList.value) {

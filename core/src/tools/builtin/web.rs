@@ -18,7 +18,8 @@ const SHELL_FAIL_LIMIT: u32 = 3;
 /// 最近一次失败签名（`shell|command`）与连续失败次数。进程级：换会话也不清零，
 /// 避免「新一次对话」把同一坏命令的失败历史洗掉。
 fn shell_fail_streak() -> &'static std::sync::Mutex<Option<(String, u32)>> {
-    static S: std::sync::OnceLock<std::sync::Mutex<Option<(String, u32)>>> = std::sync::OnceLock::new();
+    static S: std::sync::OnceLock<std::sync::Mutex<Option<(String, u32)>>> =
+        std::sync::OnceLock::new();
     S.get_or_init(|| std::sync::Mutex::new(None))
 }
 
@@ -28,7 +29,9 @@ fn shell_streak_key(shell: ExecShell, cmd: &str) -> String {
 
 /// 熔断判定：命中返回给模型的错误文案，未命中返回 `None`。
 fn shell_circuit_open(key: &str) -> Option<String> {
-    let guard = shell_fail_streak().lock().unwrap_or_else(|e| e.into_inner());
+    let guard = shell_fail_streak()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     match guard.as_ref() {
         Some((k, n)) if k == key && *n >= SHELL_FAIL_LIMIT => Some(format!(
             "[工具熔断] 这条命令已连续 {n} 次以同一错误失败，本次不再执行。\
@@ -42,7 +45,9 @@ fn shell_circuit_open(key: &str) -> Option<String> {
 
 /// 记录执行结果：成功清零；失败按签名累加。
 fn record_shell_outcome(key: String, exit_code: i32) {
-    let mut guard = shell_fail_streak().lock().unwrap_or_else(|e| e.into_inner());
+    let mut guard = shell_fail_streak()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     if exit_code == 0 {
         *guard = None;
         return;
@@ -92,7 +97,9 @@ pub(crate) fn shell_exec_tool(
             let ws = workspace.clone();
             let guard = guard.clone();
             Box::pin(async move {
-                let cmd = args.get("command").ok_or_else(|| anyhow!("missing 'command'"))?;
+                let cmd = args
+                    .get("command")
+                    .ok_or_else(|| anyhow!("missing 'command'"))?;
                 let timeout = match args.get("timeout_sec").and_then(|t| t.parse::<u64>().ok()) {
                     // 上限与 agent 工具回路的 900s 对齐：再长就该走长任务队列而不是 shell。
                     Some(s) => Duration::from_secs(s.clamp(1, 900)),
@@ -131,11 +138,7 @@ pub(crate) fn shell_exec_tool(
                 }
                 // cwd 限定工作区内：模型给的是相对路径（多根会话可命中任一登记根）；
                 // 越界按既有文案报告根目录。
-                let cwd = match args
-                    .get("cwd")
-                    .map(|s| s.trim())
-                    .filter(|s| !s.is_empty())
-                {
+                let cwd = match args.get("cwd").map(|s| s.trim()).filter(|s| !s.is_empty()) {
                     Some(raw) => match ws.resolve(raw) {
                         Ok(p) => p,
                         Err(e) => return err(format!("{e}"), "INVALID_PATH"),
@@ -192,8 +195,8 @@ pub(crate) fn shell_exec_tool(
                         }
                     }
                     crate::sandbox::provider::ConfiguredBackend::Docker => {
-                        let caps = crate::sandbox::docker::DockerSandboxProvider::new()
-                            .capabilities();
+                        let caps =
+                            crate::sandbox::docker::DockerSandboxProvider::new().capabilities();
                         return err(
                             format!("沙箱后端 docker 不可用（unsupported）：{}", caps.reason),
                             "SANDBOX_UNSUPPORTED",
@@ -219,8 +222,10 @@ pub(crate) fn shell_exec_tool(
                             "命令产物差分登记完成"
                         );
                         let trunc = if o.truncated {
-                            format!("\n[输出已截断：超过 {} 字节，仅保留前 {} 字节]",
-                                max_output, max_output)
+                            format!(
+                                "\n[输出已截断：超过 {} 字节，仅保留前 {} 字节]",
+                                max_output, max_output
+                            )
                         } else {
                             String::new()
                         };
@@ -585,4 +590,3 @@ mod egress_tests {
         assert_eq!(server.hits(), before_blocked, "开启后 Web 不得发请求");
     }
 }
-

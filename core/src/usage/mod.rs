@@ -50,6 +50,19 @@ impl UsageLedger {
 
 static LEDGER: OnceLock<Arc<UsageLedger>> = OnceLock::new();
 
+/// 一次 provider 调用的无正文 trace 归因。只携带标识、轮次与字节数；
+/// 工具参数、结果和消息正文永远不进入该结构。
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TraceAttribution {
+    pub run_id: Option<String>,
+    pub member_id: Option<String>,
+    pub call_id: Option<String>,
+    pub messages_bytes: Option<u64>,
+    pub tool_result_bytes: Option<u64>,
+    pub tool_name: Option<String>,
+    pub step_index: Option<usize>,
+}
+
 // 当前会话（chat turn 内经 task-local 注入，供记录归会话）。
 tokio::task_local! {
     pub static SESSION: String;
@@ -58,6 +71,8 @@ tokio::task_local! {
     pub static METER_SESSION: String;
     /// Optional run context. Missing context is preserved as NULL, never fabricated.
     pub static RUN_ID: String;
+    /// 当前模型调用的成员与步数；tokio::spawn 前必须显式取出并携带。
+    pub static TRACE_ATTRIBUTION: TraceAttribution;
 }
 
 pub(crate) fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
@@ -1036,15 +1051,28 @@ pub fn current_run() -> Option<String> {
         .filter(|r| !r.trim().is_empty())
 }
 
+/// 当前模型调用的无正文归因；未注入时返回全空，绝不伪造成员或轮次。
+pub fn current_trace_attribution() -> TraceAttribution {
+    TRACE_ATTRIBUTION.try_with(|t| t.clone()).unwrap_or_default()
+}
+
 /// 记录一次 LLM 调用用量。台账未初始化或无真实用量时为 no-op，绝不阻塞调用方。
 pub fn record(model: &str, usage: &TokenUsage) {
+    record_with_trace(model, usage, current_trace_attribution());
+}
+
+/// 带请求标识与序列化字节数的计量入口；SQLite 字段与写入语义保持不变。
+pub fn record_with_trace(model: &str, usage: &TokenUsage, mut trace: TraceAttribution) {
     // 编队节点把计量归到「会话#节点」；其余路径与历史完全一致。
     let session = current_session().unwrap_or_default();
     let run_id = RUN_ID
         .try_with(|r| r.clone())
         .ok()
         .filter(|r| !r.trim().is_empty());
-    record_attributed(run_id.as_deref(), &session, model, usage);
+    if trace.run_id.is_none() {
+        trace.run_id = run_id.clone();
+    }
+    record_attributed_with_trace(run_id.as_deref(), &session, model, usage, &trace);
 }
 
 /// 单个计量会话的真实用量（编队节点级成本卡的唯一数据源）。
@@ -1125,6 +1153,21 @@ pub fn record_attributed(
     model: &str,
     usage: &TokenUsage,
 ) {
+    let mut trace = current_trace_attribution();
+    if trace.run_id.is_none() {
+        trace.run_id = run_id.map(str::to_string);
+    }
+    record_attributed_with_trace(run_id, session, model, usage, &trace);
+}
+
+/// 归因事件入口：只扩展实时事件载荷，不改变 `usage_events` 的持久化结构或内容。
+pub fn record_attributed_with_trace(
+    run_id: Option<&str>,
+    session: &str,
+    model: &str,
+    usage: &TokenUsage,
+    trace: &TraceAttribution,
+) {
     if usage.total_tokens == 0 && usage.prompt_tokens == 0 && usage.completion_tokens == 0 {
         return;
     }
@@ -1150,7 +1193,11 @@ pub fn record_attributed(
         // 用量实时事件：发布 `session.event.usage` 让前端即时刷新（替代 15s 轮询）。
         // 网关总线未注册（CLI / 测试）时静默跳过。
         if let Some(bus) = global_bus() {
-            bus.publish(Envelope::usage(
+            let mut event_trace = trace.clone();
+            if event_trace.run_id.is_none() {
+                event_trace.run_id = run_id.map(str::to_string);
+            }
+            bus.publish(Envelope::usage_with_trace(
                 session,
                 model,
                 usage.prompt_tokens,
@@ -1158,6 +1205,7 @@ pub fn record_attributed(
                 usage.total_tokens,
                 usage.cache_read_input_tokens,
                 usage.cache_creation_input_tokens,
+                &event_trace,
             ));
         }
     }
@@ -1679,7 +1727,7 @@ mod tests {
     }
 
     fn tmp_db(name: &str) -> UsageLedger {
-        let dir = std::env::temp_dir().join(format!("marguerite-usage-test-{name}"));
+        let dir = crate::tests::test_serialization::unique_temp_path(name);
         let _ = std::fs::remove_dir_all(&dir); // 清掉上次运行残留，避免累计污染
         let _ = std::fs::create_dir_all(&dir);
         let db = dir.join("usage.db");

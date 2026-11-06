@@ -145,11 +145,6 @@ pub fn builtin_shortcuts() -> Vec<Shortcut> {
             scope: Leader,
         },
         Shortcut {
-            keys: "Ctrl+X e",
-            action: OpenPalette,
-            scope: Leader,
-        },
-        Shortcut {
             keys: "Ctrl+X q",
             action: Quit,
             scope: Leader,

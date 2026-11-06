@@ -196,6 +196,8 @@ export interface UseChatRpcEventHandlersOptions {
   refreshRunModePreference?: () => void | Promise<void>
   /** A1-4：预算用量快照（`session.event.status` `kind=budget.update`）。 */
   applyBudgetUpdate?: (payload: SessionEventPayload) => void
+  /** Provider 网络等待/恢复状态；只改变展示，不把回合判成失败。 */
+  onProviderNetworkRecovery?: (payload: SessionEventPayload) => void
   /**
    * 「本轮小结」指标钩子：只观测现有事件流，不参与回合状态机。
    * 所有方法可选 —— 未接线的调用方保持零开销。
@@ -1614,6 +1616,19 @@ export function useChatRpcEventHandlers(options: UseChatRpcEventHandlersOptions)
         if (statusPayload.persisted !== true || !reminderSession || reminderSession !== sessionKey.value) return
         options.loadHistory?.()
         return
+      }
+      if (kind === 'retry_scheduled') {
+        const statusPayload = payload as Record<string, unknown>
+        if (statusPayload.scope === 'provider') {
+          const phase = String(statusPayload.phase || 'waiting_network')
+          options.onProviderNetworkRecovery?.(payload)
+          options.applySessionRunState({
+            run_status: 'running',
+            active_task: { ...statusPayload, status: phase },
+          })
+          stream.resetStreamIdleTimer()
+          return
+        }
       }
       // A1-4：自适应预算用量快照（每轮 / 扩容后下发）。这是纯观测帧，
       // 不改变回合终态，交给视图更新「已用 / 剩余」。

@@ -618,6 +618,26 @@ fn headers_with_request_id(
     out
 }
 
+/// 只计算发送给 provider 的消息数组序列化长度；不保存或记录正文。
+fn serialized_messages_bytes(body: &serde_json::Value) -> u64 {
+    body.get("messages")
+        .or_else(|| body.get("input"))
+        .and_then(|messages| serde_json::to_vec(messages).ok())
+        .map_or(0, |bytes| bytes.len() as u64)
+}
+
+fn request_trace(
+    mut trace: crate::usage::TraceAttribution,
+    request_id: &str,
+    messages_bytes: u64,
+) -> crate::usage::TraceAttribution {
+    if trace.call_id.is_none() {
+        trace.call_id = Some(request_id.to_string());
+    }
+    trace.messages_bytes = Some(messages_bytes);
+    trace
+}
+
 /// LLM 客户端
 #[derive(Debug, Clone)]
 pub struct LLMClient {
@@ -704,6 +724,11 @@ fn build_shared_client(config: &LLMConfig) -> reqwest::Client {
             // 绝不把「代理没生效」伪装成成功而不留痕。
             Err(err) => tracing::warn!(proxy = %proxy, error = %err, "自定义服务商代理无效，按直连发送"),
         }
+    }
+    // 本地 provider 必须直连：系统代理会把 loopback 请求替答成 502，既掩盖真实
+    // 拒连，也让恢复逻辑在错误的目标上等待。远端 provider 的显式代理配置不受影响。
+    if crate::model::router::is_loopback_endpoint(&config.base_url) {
+        builder = builder.no_proxy();
     }
     let built = builder.build().unwrap_or_default();
     if let Ok(mut g) = cache.write() {
@@ -985,7 +1010,7 @@ impl LLMClient {
                     }
                     out.push(assistant_msg);
                     // 每条 tool 结果消息
-                    for (idx, (tname, tinput, toutput)) in segment.iter().enumerate() {
+                    for (idx, (tname, _, toutput)) in segment.iter().enumerate() {
                         let safe_name: String = tname
                             .chars()
                             .map(|c| {
@@ -1005,7 +1030,7 @@ impl LLMClient {
                             "role": "tool",
                             "tool_call_id": call_id,
                             "name": safe_name,
-                            "content": format!("Input: {}\nOutput: {}", tinput, toutput)
+                            "content": toutput
                         }));
                     }
                 }
@@ -1125,7 +1150,7 @@ impl LLMClient {
                         result_blocks.push(serde_json::json!({
                             "type": "tool_result",
                             "tool_use_id": id,
-                            "content": format!("Input: {}\nOutput: {}", tinput, toutput),
+                            "content": toutput,
                         }));
                     }
                     // Anthropic 要求 tool_use 放在 assistant 消息内：优先附加到上一条 assistant。
@@ -1482,6 +1507,7 @@ impl LLMClient {
         let url = self.chat_url();
         let headers = self.headers();
         let body = self.build_request_body(messages);
+        let messages_bytes = serialized_messages_bytes(&body);
         probe_log!(
             "[CACHE-OBS] chat_complete(no-cache passthrough) msg_count={} model={}",
             messages.len(),
@@ -1501,6 +1527,14 @@ impl LLMClient {
 
             let t0 = std::time::Instant::now();
             let request_id = crate::model::error_taxonomy::new_request_id();
+            if let Err(blocked) = crate::sandbox::policy_store::egress_guard::check() {
+                return Err(crate::model::error_taxonomy::ProviderError::sandbox_network_blocked(
+                    blocked.to_string(),
+                )
+                .with_request_context(&model_name, &provider_name)
+                .with_request_id(&request_id)
+                .into());
+            }
             probe_log!("[PROBE-cc] attempt={} url={} send start", attempt, url);
             let response = self
                 .client
@@ -1549,7 +1583,15 @@ impl LLMClient {
                             }
                         };
                         // 真实用量记账（进程级台账；未初始化时 no-op）
-                        crate::usage::record(&self.config.model, &parsed.usage);
+                        crate::usage::record_with_trace(
+                            &self.config.model,
+                            &parsed.usage,
+                            request_trace(
+                                crate::usage::current_trace_attribution(),
+                                &request_id,
+                                messages_bytes,
+                            ),
+                        );
                         // 服务端前缀缓存命中计量（诚实：仅当 DeepSeek 返回 cache 字段时计入）
                         if let Some(c) = &self.cache {
                             c.record_server_cache(
@@ -1861,6 +1903,7 @@ impl LLMClient {
         let url = self.chat_url();
         let headers = self.headers();
         let body = self.build_stream_request_body(messages);
+        let messages_bytes = serialized_messages_bytes(&body);
 
         let (tx, rx) = mpsc::channel(64);
 
@@ -1878,9 +1921,19 @@ impl LLMClient {
         // 带进生产者任务，否则流式用量的 session 恒为空（真机缺陷：按会话统计全错）。
         let usage_session = crate::usage::current_session();
         let usage_run = crate::usage::current_run();
+        let usage_trace = crate::usage::current_trace_attribution();
 
         tokio::spawn(async move {
             let request_id = crate::model::error_taxonomy::new_request_id();
+            if let Err(blocked) = crate::sandbox::policy_store::egress_guard::check() {
+                let err = crate::model::error_taxonomy::ProviderError::sandbox_network_blocked(
+                    blocked.to_string(),
+                )
+                .with_request_context(&model, &provider_name)
+                .with_request_id(&request_id);
+                let _ = tx.send(Err(err.into())).await;
+                return;
+            }
             let response = match client
                 .post(&url)
                 .headers(headers_with_request_id(&headers, &request_id))
@@ -1982,11 +2035,16 @@ impl LLMClient {
                                         //    记，正是本次缺陷的教训）。
                                         if !usage_recorded {
                                             if let Some(u) = parsed.usage.clone() {
-                                                crate::usage::record_attributed(
+                                                crate::usage::record_attributed_with_trace(
                                                     usage_run.as_deref(),
                                                     usage_session.as_deref().unwrap_or_default(),
                                                     &model,
                                                     &u,
+                                                    &request_trace(
+                                                        usage_trace.clone(),
+                                                        &request_id,
+                                                        messages_bytes,
+                                                    ),
                                                 );
                                                 // 进程级前缀缓存追踪 + 实例级服务端缓存计量，
                                                 // 与非流式路径对齐（修复前流式路径永不调用，
@@ -2081,6 +2139,7 @@ impl LLMClient {
         let url = self.chat_url();
         let headers = self.headers();
         let body = self.build_body(messages, false, Some(tools));
+        let messages_bytes = serialized_messages_bytes(&body);
 
         let mut last_error = None;
         let attempts = max_retries();
@@ -2094,6 +2153,14 @@ impl LLMClient {
 
             let t0 = std::time::Instant::now();
             let request_id = crate::model::error_taxonomy::new_request_id();
+            if let Err(blocked) = crate::sandbox::policy_store::egress_guard::check() {
+                return Err(crate::model::error_taxonomy::ProviderError::sandbox_network_blocked(
+                    blocked.to_string(),
+                )
+                .with_request_context(&model_name, &provider_name)
+                .with_request_id(&request_id)
+                .into());
+            }
             probe_log!("[PROBE-cc] attempt={} url={} send start", attempt, url);
             let response = self
                 .client
@@ -2139,7 +2206,15 @@ impl LLMClient {
                             }
                         };
                         // 真实用量记账（进程级台账；未初始化时 no-op）
-                        crate::usage::record(&self.config.model, &parsed.usage);
+                        crate::usage::record_with_trace(
+                            &self.config.model,
+                            &parsed.usage,
+                            request_trace(
+                                crate::usage::current_trace_attribution(),
+                                &request_id,
+                                messages_bytes,
+                            ),
+                        );
                         // 服务端前缀缓存命中计量（诚实：仅当 DeepSeek 返回 cache 字段时计入）
                         if let Some(c) = &self.cache {
                             c.record_server_cache(
@@ -2204,6 +2279,7 @@ impl LLMClient {
         let url = self.chat_url();
         let headers = self.headers();
         let body = self.build_body(messages, true, Some(tools));
+        let messages_bytes = serialized_messages_bytes(&body);
 
         let (tx, rx) = mpsc::channel(64);
         let client = self.client.clone();
@@ -2220,9 +2296,19 @@ impl LLMClient {
         // 带进生产者任务，否则流式用量的 session 恒为空（真机缺陷：按会话统计全错）。
         let usage_session = crate::usage::current_session();
         let usage_run = crate::usage::current_run();
+        let usage_trace = crate::usage::current_trace_attribution();
 
         tokio::spawn(async move {
             let request_id = crate::model::error_taxonomy::new_request_id();
+            if let Err(blocked) = crate::sandbox::policy_store::egress_guard::check() {
+                let err = crate::model::error_taxonomy::ProviderError::sandbox_network_blocked(
+                    blocked.to_string(),
+                )
+                .with_request_context(&model, &provider_name)
+                .with_request_id(&request_id);
+                let _ = tx.send(Err(err.into())).await;
+                return;
+            }
             let response = match client
                 .post(&url)
                 .headers(headers_with_request_id(&headers, &request_id))
@@ -2334,11 +2420,16 @@ impl LLMClient {
                                         // usage 的 chunk 立即落账，布尔旗标防重复回显导致多记。
                                         if !usage_recorded {
                                             if let Some(u) = parsed.usage.clone() {
-                                                crate::usage::record_attributed(
+                                                crate::usage::record_attributed_with_trace(
                                                     usage_run.as_deref(),
                                                     usage_session.as_deref().unwrap_or_default(),
                                                     &model,
                                                     &u,
+                                                    &request_trace(
+                                                        usage_trace.clone(),
+                                                        &request_id,
+                                                        messages_bytes,
+                                                    ),
                                                 );
                                                 crate::cache::report_prefix_cache_usage(
                                                     crate::cache::total_input_tokens(
@@ -2493,11 +2584,16 @@ impl LLMClient {
                         // 用量记账：`parse_chat_response` 已上报前缀缓存，这里只补
                         // 「按会话/运行归属」的用量，避免缓存命中被重复计入。
                         if !usage_recorded {
-                            crate::usage::record_attributed(
+                            crate::usage::record_attributed_with_trace(
                                 usage_run.as_deref(),
                                 usage_session.as_deref().unwrap_or_default(),
                                 &model,
                                 &resp.usage,
+                                &request_trace(
+                                    usage_trace.clone(),
+                                    &request_id,
+                                    messages_bytes,
+                                ),
                             );
                         }
                         let _ = tx
@@ -4152,6 +4248,18 @@ mod tests {
     }
 
     #[test]
+    fn messages_bytes_measures_only_serialized_messages() {
+        let client = LLMClient::new(LLMConfig::default());
+        let body = client.build_request_body(&[Message::User {
+            content: "hello".into(),
+            timestamp: chrono::Utc::now(),
+        }]);
+        let expected = serde_json::to_vec(&body["messages"]).unwrap().len() as u64;
+        assert_eq!(serialized_messages_bytes(&body), expected);
+        assert!(serialized_messages_bytes(&body) < serde_json::to_vec(&body).unwrap().len() as u64);
+    }
+
+    #[test]
     fn test_build_body_injects_reasoning_effort_for_deepseek() {
         // DeepSeek 模型 + 思考档位开启 → 注入 reasoning_effort
         let msg = vec![Message::User {
@@ -5110,6 +5218,75 @@ mod tests {
         let client = LLMClient::new(config);
         let resp = client.chat_complete(&user_msg("ping")).await.unwrap();
         assert_eq!(resp.content, "pong");
+    }
+
+    /// 同一 LLMClient（含共享 client 缓存）必须逐次遵守网络策略。
+    #[tokio::test(flavor = "current_thread")]
+    async fn egress_llm_real_http_418_200_and_zero_when_blocked() {
+        use crate::tests::mock_http::{CountingHttpServer, EgressPolicyGuard};
+
+        let policy = EgressPolicyGuard::new(false);
+        let server = CountingHttpServer::start(418, "outbound-proof", "text/plain").await;
+        let config = LLMConfig {
+            base_url: server.url(""),
+            api_key: "k".to_string(),
+            timeout_secs: 5,
+            ..Default::default()
+        };
+        let client = LLMClient::new(config);
+
+        let err = client.chat_complete(&user_msg("ping")).await.unwrap_err();
+        let detail = crate::model::error_taxonomy::provider_error_of(&err)
+            .map(|e| e.detail().to_string())
+            .unwrap_or_default();
+        println!(
+            "EGRESS_LLM BEFORE hits={} requests={:?} error={} detail={}",
+            server.hits(),
+            server.request_lines(),
+            err,
+            detail
+        );
+        assert!(server.hits() > 0, "修前必须真实发出 LLM 请求");
+        assert!(
+            format!("{err} {detail}").contains("418")
+                && detail.contains("outbound-proof"),
+            "修前错误必须能核对 418/outbound-proof：{err} {detail}"
+        );
+
+        server.set_response(
+            200,
+            r#"{"choices":[{"message":{"content":"pong"},"finish_reason":"stop"}],"usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}"#,
+            "application/json",
+        );
+        let before_ok = server.hits();
+        let response = client.chat_complete(&user_msg("ping")).await.unwrap();
+        assert_eq!(response.content, "pong");
+        assert!(server.hits() > before_ok);
+        println!(
+            "EGRESS_LLM OFF_OK hits={} requests={:?}",
+            server.hits(),
+            server.request_lines()
+        );
+
+        policy.set(true);
+        server.set_response(418, "outbound-proof", "text/plain");
+        let before_blocked = server.hits();
+        let err = client.chat_complete(&user_msg("ping")).await.unwrap_err();
+        println!(
+            "EGRESS_LLM BLOCKED hits_before={} hits_after={} requests={:?} error={} code={:?} retryable={}",
+            before_blocked,
+            server.hits(),
+            server.request_lines(),
+            err,
+            crate::model::error_taxonomy::code_of(&err),
+            crate::agent::network_recovery::is_retryable_provider_error(&err)
+        );
+        assert_eq!(
+            crate::model::error_taxonomy::code_of(&err),
+            Some("SANDBOX_NETWORK_BLOCKED")
+        );
+        assert!(!crate::agent::network_recovery::is_retryable_provider_error(&err));
+        assert_eq!(server.hits(), before_blocked, "开启后不得新增 LLM 请求");
     }
 
     #[tokio::test]

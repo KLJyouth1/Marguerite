@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, nextTick, reactive, ref, type App } from 'vue'
+import { createPinia } from 'pinia'
 
 import i18n from '@/i18n'
 import type {
@@ -109,6 +110,7 @@ describe('AssistantMessage tool disclosure scope', () => {
     const app = createApp(Host)
     mountedApps.push(app)
     app.use(i18n)
+    app.use(createPinia())
     app.mount(el)
     await nextTick()
 

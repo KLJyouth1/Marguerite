@@ -950,7 +950,9 @@ mod tests {
         if !cfg!(windows) {
             return; // 仅 Windows 走 PowerShell 路径
         }
-        let cu = OsComputerUse::new(std::env::temp_dir());
+        let cu = OsComputerUse::new(crate::tests::test_serialization::unique_temp_path(
+            "computer-use-ps1-paths",
+        ));
         let cmds = [
             cu.capture_cmd("C:/tmp/a.png", CaptureMode::Primary, 0)
                 .unwrap(),
@@ -983,7 +985,11 @@ mod tests {
         if !cfg!(windows) {
             return;
         }
-        let cu = OsComputerUse::new(std::env::temp_dir());
+        let workspace = crate::tests::test_serialization::unique_temp_path(
+            "computer-use-ps1-roundtrip",
+        );
+        std::fs::create_dir_all(&workspace).unwrap();
+        let cu = OsComputerUse::new(workspace);
 
         let ok_cmd = cu.ps1_cmd("Write-Output 'marg_cu_ok'").unwrap();
         let r = cu.run_cmd(ok_cmd).await.unwrap();
@@ -1011,7 +1017,7 @@ mod tests {
     /// 护栏在 Ps1 路径上仍然接线（改走 argv 直连后不得被静默摘掉）
     #[tokio::test]
     async fn ps1_path_still_passes_command_guard() {
-        let dir = std::env::temp_dir().join("marg-cu-guard-probe");
+        let dir = crate::tests::test_serialization::unique_temp_path("computer-use-guard-probe");
         std::fs::create_dir_all(&dir).unwrap();
         // 文件名刻意让 `sudo` 两侧为非单词字符（`_sudo_` 因下划线算 `\w` 不构成词边界）
         let path = dir.join("marg-cu-sudo.ps1");

@@ -426,7 +426,7 @@ mod tests {
             action: RuleAction::LogWarning("test".to_string()),
         });
 
-        let tmp_path = std::env::temp_dir().join("marguerite_test_rules.yaml");
+        let tmp_path = crate::tests::test_serialization::unique_temp_path("intent_rules_save_load");
         engine.save(&tmp_path).unwrap();
         assert!(tmp_path.exists());
 

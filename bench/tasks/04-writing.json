@@ -1,0 +1,9 @@
+{
+  "id": "04-writing",
+  "category": "中文长文档写作",
+  "fixture": "none",
+  "prompt": "在当前目录写 `agent_reliability.md`，主题是“智能体工作台的可靠性工程”。正文至少 2500 个汉字（不计 Markdown 标记、空白、英文和数字），必须依次含一级标题及以下五个二级标题：`## 失败模型`、`## 工具调用事务`、`## 上下文与记忆`、`## 可复跑评测`、`## 落地清单`。至少一个 Markdown 表格；不得宣称未做的实测，不得引用无法核验的具体数字。直接交付文件。",
+  "success_criteria": ["chinese_length", "required_structure", "table_present"],
+  "budget": {"max_steps": 8, "max_tool_calls": 12, "max_total_tokens": 150000, "timeout_seconds": 360},
+  "artifacts": ["agent_reliability.md"]
+}

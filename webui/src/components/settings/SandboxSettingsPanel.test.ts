@@ -14,7 +14,6 @@ const policy = {
   },
   commands: {
     requireApprovalPrefixes: [],
-    autoAllowPrefixes: [],
     systemTools: 'prompt',
   },
   network: {
@@ -186,6 +185,14 @@ describe('SandboxSettingsPanel', () => {
     expect(el.querySelector('[data-testid="create-sandbox-token"]')).toBeNull()
     expect(el.querySelector('[data-testid="sandbox-open-advanced"]')).toBeNull()
     expect(el.querySelector('[data-testid="save-sandbox-section"]')).toBeNull()
+  })
+
+  it('does not offer auto-allow prefix editing', async () => {
+    const { el } = await mountPanel()
+    el.querySelector<HTMLButtonElement>('[data-testid="sandbox-open-commands"]')!.click()
+    await settle()
+
+    expect(el.querySelectorAll('.sandbox-editor')).toHaveLength(1)
   })
 
   it('opens focused details and returns without saving', async () => {

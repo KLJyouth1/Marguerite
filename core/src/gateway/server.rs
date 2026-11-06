@@ -353,7 +353,7 @@ pub async fn run(state: Arc<GatewayState>, port: u16) -> anyhow::Result<()> {
         applied = asm.report.applied.len(),
         skipped = asm.report.skipped.len(),
         errors = asm.report.errors.len(),
-        "插件装配完成（patch → PluginSlot；重启生效）"
+        "插件装配完成（仅状态展示；槽位执行未启用）"
     );
 
     // 用量台账在网关启动时立即初始化（不等首次 chat.send），

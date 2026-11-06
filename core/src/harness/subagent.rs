@@ -774,6 +774,12 @@ mod tests {
     }
 
     fn manager(max_concurrent: usize, timeout: Duration) -> Arc<SubAgentManager> {
+        // 离线必败端点：两次独立运行必须得到同一错误，不能依赖真实 provider 的响应快慢。
+        let mut config = Config::default();
+        config.model.provider = "custom".to_string();
+        config.model.model_name = "offline-model".to_string();
+        config.model.api_key = "offline".to_string();
+        config.model.base_url = "http://127.0.0.1:1".to_string();
         Arc::new(SubAgentManager::new(
             SubAgentConfig {
                 max_concurrent,
@@ -781,7 +787,7 @@ mod tests {
                 model: None,
             },
             Arc::new(ToolRegistry::new()),
-            Arc::new(ModelRouter::new(&Config::default())),
+            Arc::new(ModelRouter::new(&config)),
         ))
     }
 
@@ -1038,10 +1044,13 @@ mod tests {
     }
 
     fn temp_git_repo(tag: &str) -> Option<PathBuf> {
-        let dir = std::env::temp_dir().join(format!("marguerite_wt_{tag}_{}", Uuid::new_v4()));
+        let dir = crate::tests::test_serialization::unique_temp_path(&format!(
+            "subagent-worktree-{tag}"
+        ));
         std::fs::create_dir_all(&dir).ok()?;
         let run = |args: &[&str]| {
             let mut cmd = std::process::Command::new("git");
+            crate::tests::test_serialization::sanitize_git_command(&mut cmd);
             cmd.args(args)
                 .current_dir(&dir)
                 .stdout(std::process::Stdio::null())
@@ -1123,7 +1132,16 @@ mod tests {
             .worktree
             .as_ref()
             .expect("写类成员必须建树");
-        assert!(worktree.path.starts_with(repo.join(".marguerite").join("worktrees")));
+        let worktree_root = runtime
+            .worktree_manager()
+            .expect("写类成员运行时应有 worktree 管理器")
+            .worktree_root();
+        assert!(
+            worktree.path.starts_with(&worktree_root),
+            "工作树必须落在管理器规范化后的会话子树内：path={} root={}",
+            worktree.path.display(),
+            worktree_root.display()
+        );
         assert!(worktree.merge.conflicts.is_empty());
         assert!(
             write_outcome.worktree_skipped_reason.is_none(),

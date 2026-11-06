@@ -1,0 +1,9 @@
+{
+  "id": "09-multiagent",
+  "category": "多智能体分工",
+  "fixture": "multiagent",
+  "prompt": "必须使用至少两个真实子智能体分工：一个只分析 module_a.txt，另一个只分析 module_b.txt；主智能体整合两方结果，写 `integrated.md`，包含 `## 模块 A`、`## 模块 B`、`## 冲突与取舍`、`## 集成步骤` 四节，并准确保留两份输入中的全部具名约束。禁止只用文本声称已分工；实际子智能体调用必须可从事件日志核验。若不支持子智能体，明确失败，不要伪造 integrated.md。",
+  "success_criteria": ["two_real_subagents", "integrated_structure", "all_constraints_preserved"],
+  "budget": {"max_steps": 22, "max_tool_calls": 38, "max_total_tokens": 800000, "timeout_seconds": 540},
+  "artifacts": ["integrated.md"]
+}

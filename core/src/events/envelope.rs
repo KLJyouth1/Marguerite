@@ -514,6 +514,40 @@ impl Envelope {
         )
     }
 
+    /// 带无正文归因的用量事件。新增的七个字段全是标识、轮次或字节数；
+    /// 不携带 messages、工具参数或工具结果正文。
+    #[allow(clippy::too_many_arguments)]
+    pub fn usage_with_trace(
+        session: &str,
+        model: &str,
+        prompt_tokens: u32,
+        completion_tokens: u32,
+        total_tokens: u32,
+        cache_read_tokens: u32,
+        cache_creation_tokens: u32,
+        trace: &crate::usage::TraceAttribution,
+    ) -> Self {
+        Envelope::new(
+            EventType::Usage,
+            json!({
+                "model": model,
+                "prompt_tokens": prompt_tokens,
+                "completion_tokens": completion_tokens,
+                "total_tokens": total_tokens,
+                "cache_read_tokens": cache_read_tokens,
+                "cache_creation_tokens": cache_creation_tokens,
+                "run_id": trace.run_id,
+                "member_id": trace.member_id,
+                "call_id": trace.call_id,
+                "messages_bytes": trace.messages_bytes,
+                "tool_result_bytes": trace.tool_result_bytes,
+                "tool_name": trace.tool_name,
+                "step_index": trace.step_index,
+            }),
+            session,
+        )
+    }
+
     /// 会话运行态变更事件（对齐 Web UI `sessions.changed`：turn 开始/结束触发列表刷新）。
     ///
     /// 负载携带 `run_status`（`running`/`idle`/`error`）与 `occasion`（`turn_start`/`turn_end`），
@@ -784,6 +818,38 @@ mod tests {
         assert_eq!(env.payload["total_tokens"], 1200);
         assert_eq!(env.payload["cache_read_tokens"], 640);
         assert_eq!(env.payload["cache_creation_tokens"], 128);
+    }
+
+    #[test]
+    fn usage_trace_fields_are_structured_without_message_body() {
+        let trace = crate::usage::TraceAttribution {
+            run_id: Some("run-7".into()),
+            member_id: Some("member-2".into()),
+            call_id: Some("request-9".into()),
+            messages_bytes: Some(4_096),
+            step_index: Some(3),
+            ..Default::default()
+        };
+        let env = Envelope::usage_with_trace(
+            "ws.s1",
+            "deepseek-chat",
+            1_000,
+            200,
+            1_200,
+            640,
+            128,
+            &trace,
+        );
+        assert_eq!(env.payload["run_id"], "run-7");
+        assert_eq!(env.payload["member_id"], "member-2");
+        assert_eq!(env.payload["call_id"], "request-9");
+        assert_eq!(env.payload["messages_bytes"], 4_096);
+        assert_eq!(env.payload["step_index"], 3);
+        assert!(env.payload.get("messages").is_none());
+        assert!(env.payload.get("input").is_none());
+        assert!(env.payload.get("output").is_none());
+        assert!(env.payload.get("argsPreview").is_none());
+        assert!(env.payload.get("outputPreview").is_none());
     }
 
     #[test]

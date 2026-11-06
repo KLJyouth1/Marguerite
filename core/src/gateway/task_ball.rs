@@ -587,16 +587,13 @@ mod tests {
     use crate::events::EventBus;
     use crate::persistence::config::Config;
     use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
-    use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
+    use std::sync::{Arc, Mutex};
     use std::time::Instant;
 
     /// 进程内注册表是全局可变状态：用例必须串行，否则「已读后不再返回」这类断言
     /// 会被兄弟用例的 push 打乱（同 `local_hub_contract_tests` 的教训）。
-    fn gate() -> MutexGuard<'static, ()> {
-        static G: OnceLock<Mutex<()>> = OnceLock::new();
-        G.get_or_init(|| Mutex::new(()))
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
+    fn gate() -> tokio::sync::MutexGuard<'static, ()> {
+        crate::tests::test_serialization::lock_blocking()
     }
 
     fn ctx() -> GatewayContext {

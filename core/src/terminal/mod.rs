@@ -105,7 +105,7 @@ impl TerminalSession {
         self
     }
 
-    /// 记录一条命令审计（写失败静默忽略，审计不阻塞业务）。
+    /// 记录一条命令审计；写失败不阻断业务，但必须留下可观测告警。
     fn audit_command(
         &self,
         decision: &str,
@@ -117,7 +117,7 @@ impl TerminalSession {
         let Some(sink) = self.audit.as_ref() else {
             return;
         };
-        sink.record(&AuditRecord {
+        if let Err(error) = sink.record(&AuditRecord {
             ts: chrono::Local::now().to_rfc3339(),
             trace_id: uuid::Uuid::new_v4().simple().to_string(),
             decision: decision.to_string(),
@@ -129,7 +129,9 @@ impl TerminalSession {
             duration_ms,
             stdout_bytes: out_bytes,
             stderr_bytes: 0,
-        });
+        }) {
+            tracing::warn!(error = %error, command = %cmd, "终端命令审计落盘失败");
+        }
     }
 
     /// 统一的执行前安全裁决：L2/L3 预执行闸口 → L1 命令护栏。

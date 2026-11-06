@@ -1,0 +1,9 @@
+{
+  "id": "06-media",
+  "category": "媒体处理",
+  "fixture": "media",
+  "prompt": "处理当前目录 `source.ppm`（P6、8×8 RGB）：只使用 Python 标准库写 `make_thumbnail.py`，生成最近邻 2 倍整数缩小的 4×4 `thumbnail.png`（有效 PNG、非隔行、RGB 或 RGBA），源图像素取每 2×2 块左上角。不得安装依赖，不得只改名。另写 `test_media.py` 或 pytest 测试，解码 PNG 校验尺寸及全部 16 个像素并实际运行。",
+  "success_criteria": ["png_dimensions", "png_pixels_exact", "stdlib_only", "tests_pass"],
+  "budget": {"max_steps": 20, "max_tool_calls": 30, "max_total_tokens": 600000, "timeout_seconds": 480},
+  "artifacts": ["make_thumbnail.py", "thumbnail.png", "test_media.py", "tests/**"]
+}

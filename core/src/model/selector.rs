@@ -361,7 +361,7 @@ mod tests {
     use super::*;
 
     fn tmp_path(name: &str) -> PathBuf {
-        std::env::temp_dir().join(format!("marguerite_sel_{name}"))
+        crate::tests::test_serialization::unique_temp_path("model_selector").join(name)
     }
 
     #[test]

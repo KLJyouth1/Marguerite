@@ -79,11 +79,19 @@ async fn handle_exec(
     };
 
     if result.decision != "allow" {
-        return json_error(
-            Some(id),
-            -32001,
-            format!("命令被拒[{}]: {}", result.decision, result.stderr),
-        );
+        return json!({
+            "jsonrpc": "2.0",
+            "id": id,
+            "error": {
+                "code": -32001,
+                "message": format!("命令被拒[{}]: {}", result.decision, result.stderr),
+                "data": {
+                    "audit_persisted": result.audit_persisted,
+                    "audit_error": result.audit_error,
+                }
+            }
+        })
+        .to_string();
     }
     json_ok(
         id,
@@ -94,6 +102,8 @@ async fn handle_exec(
             "exit_code": result.exit_code,
             "duration_ms": result.duration_ms,
             "truncated": result.truncated,
+            "audit_persisted": result.audit_persisted,
+            "audit_error": result.audit_error,
         }),
     )
 }
@@ -342,6 +352,30 @@ mod tests {
         let resp = handle_jsonrpc(&sb, &req, ModeKind::Bloom, None).await;
         let v: Value = serde_json::from_str(&resp).unwrap();
         assert_eq!(v["error"]["code"], -32602);
+    }
+
+    #[tokio::test]
+    async fn test_exec_reports_audit_write_failure_in_receipt() {
+        let ws = std::env::temp_dir().join(format!(
+            "marguerite_rpc_audit_failure_{}",
+            uuid::Uuid::new_v4()
+        ));
+        std::fs::create_dir_all(&ws).unwrap();
+        std::fs::write(ws.join(".marguerite-audit"), "blocks audit directory").unwrap();
+        let sb = Arc::new(Sandbox::with_runner(&ws, Box::new(FakeRunner)));
+        let cwd = ws.to_string_lossy().replace('\\', "\\\\");
+        let req = exec_req(10, &["echo", "hi"], &cwd, None);
+        let resp = handle_jsonrpc(&sb, &req, ModeKind::Bloom, None).await;
+        let v: Value = serde_json::from_str(&resp).unwrap();
+        assert_eq!(v["result"]["decision"], "allow", "真实执行结果不能被改写: {v}");
+        assert_eq!(v["result"]["audit_persisted"], false, "审计失败必须可见: {v}");
+        assert!(
+            v["result"]["audit_error"]
+                .as_str()
+                .is_some_and(|e| !e.is_empty()),
+            "必须给出审计失败原因: {v}"
+        );
+        let _ = std::fs::remove_dir_all(&ws);
     }
 
     /// 审计仍应落盘（deny 路径）

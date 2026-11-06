@@ -33,6 +33,10 @@ marguerite-core = { path = "../../core" }
 ring = { version = "0.17.14", optional = true }
 ureq = { version = "2.12.1", optional = true }
 
+[dev-dependencies]
+# 仅复用 HEAD 已有 core 依赖构造 SQLite 恢复文案夹具，不引入新 crate。
+rusqlite = { version = "0.31", features = ["bundled"] }
+
 [features]
 default = ["public"]
 public = ["dep:ring", "dep:ureq"]

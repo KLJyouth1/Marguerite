@@ -427,7 +427,7 @@ impl CutMetric {
     }
 }
 
-/// D1 的同库同查询对照：生产通路必须逐查询等于 P25，而非只改注释或探针。
+/// D1 的同库同查询对照：生产通路必须逐查询等于 P60，而非只改注释或探针。
 #[test]
 fn d1_quantile_cutoff_measurement_matches_production() {
     let fixture = load_fixture();
@@ -477,7 +477,7 @@ fn d1_quantile_cutoff_measurement_matches_production() {
             metric.precision(),
         );
     }
-    assert!(mismatches.is_empty(), "生产截断不是 P25：{mismatches:?}");
+    assert!(mismatches.is_empty(), "生产截断不是 P60：{mismatches:?}");
 }
 
 /// 真实语料分布：直接读取随仓库发布的中文 README，不把构造夹具称为线上数据。
@@ -521,7 +521,109 @@ fn d1_real_readme_score_distribution() {
         usize::from(recall(&quantile_ids) > 0),
         recall(&quantile_ids),
     );
-    assert!(recall(&quantile_ids) > 0, "P25 不得把真实目标段截掉");
+    assert!(recall(&quantile_ids) > 0, "P60 不得把真实目标段截掉");
+}
+
+fn legacy_max_ranked_candidates(query: &str, docs: &[Doc]) -> Vec<RankedCandidate> {
+    let qw = content_words(query);
+    let qv = LocalEmbedding::embed(query);
+    let mut ranked: Vec<RankedCandidate> = docs
+        .iter()
+        .enumerate()
+        .map(|(doc, d)| {
+            let cosine = LocalEmbedding::cosine(&qv, &LocalEmbedding::embed(&d.text));
+            let overlap = shared_content_words(&qw, &content_words(&d.text));
+            let coverage = scoring::coverage(qw.len(), overlap);
+            RankedCandidate {
+                doc,
+                rank: if overlap > 0 {
+                    coverage.max(cosine)
+                } else {
+                    0.0
+                },
+                overlap,
+                cosine,
+            }
+        })
+        .collect();
+    ranked.sort_by(|a, b| {
+        scoring::lexical_first(a.overlap, a.rank, b.overlap, b.rank)
+            .then(b.cosine.total_cmp(&a.cosine))
+            .then(a.doc.cmp(&b.doc))
+    });
+    ranked
+}
+
+fn hit_labels(ids: &[usize], docs: &[Doc], fixture: &Fixture) -> String {
+    if ids.is_empty() {
+        return "∅".to_string();
+    }
+    ids.iter()
+        .map(|i| format!("{}#{}", fixture.families[docs[*i].family].id, i))
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+/// 2026-11-03 分诊指定的五条：保留旧/新逐条对照与“空手”原因。
+#[test]
+fn d1_triage_queries_explain_starvation_and_hit_changes() {
+    let fixture = load_fixture();
+    let (docs, base) = build_library(&fixture);
+    let queries = [
+        "a brand new checkout cannot build but my machine is fine",
+        "packaging bails out before the compiler even starts",
+        "the demo environment quietly loses its records while we sleep",
+        "is there a way to keep the preview copy intact past dawn",
+        "why do my later turns ignore what I said at the outset",
+    ];
+    for text in queries {
+        let (family, _) = fixture
+            .families
+            .iter()
+            .enumerate()
+            .find_map(|(fi, family)| {
+                family
+                    .queries
+                    .iter()
+                    .find(|q| q.text == text)
+                    .map(|q| (fi, q))
+            })
+            .expect("分诊查询必须仍在夹具中");
+        let own = &fixture.families[family].corpus;
+        let qw = content_words(text);
+        let best_overlap = own
+            .iter()
+            .map(|doc| shared_content_words(&qw, &content_words(doc)))
+            .max()
+            .unwrap_or(0);
+        let before = quantile_cut_at(legacy_max_ranked_candidates(text, &docs), 25);
+        let after = Strategy::Tiered.retrieve(text, &docs, &base);
+        let after_own = after.iter().any(|i| docs[*i].family == family);
+        let reason = if best_overlap == 0 && after.is_empty() {
+            "同族改述后零实词重合；全部候选 rank=0，无分位线，默认哈希不冒充语义"
+        } else if best_overlap == 0 {
+            "同族零实词重合；其他族词面碰撞仍可注入，属残余跨族误召回限制"
+        } else if before.is_empty() {
+            "有词面重合但旧截断后为空（需查旧候选分布）"
+        } else {
+            "旧规则发生跨族误召回/截断；新规则按覆盖率重排"
+        };
+        eprintln!(
+            "D1_TRIAGE family={} overlap={} before={} after={} reason={}",
+            fixture.families[family].id,
+            best_overlap,
+            hit_labels(&before, &docs, &fixture),
+            hit_labels(&after, &docs, &fixture),
+            reason,
+        );
+        if best_overlap > 0 {
+            assert!(
+                after_own,
+                "有同族词面证据的指定查询必须恢复命中：{} / {text}",
+                fixture.families[family].id
+            );
+        }
+    }
 }
 
 fn measure(fixture: &Fixture) -> Report {

@@ -314,7 +314,7 @@ mod tests {
     /// 在错误侧的第一公里。
     #[test]
     fn escape_error_names_the_root_and_next_action() {
-        let root = std::env::temp_dir().join("mgt_px_msg_root");
+        let root = crate::tests::test_serialization::unique_temp_path("fs-path-error-root");
         std::fs::create_dir_all(&root).unwrap();
         let err = safe_resolve(&root, "../../etc/passwd")
             .unwrap_err()
@@ -336,7 +336,7 @@ mod tests {
 
     #[test]
     fn allows_internal() {
-        let raw = std::env::temp_dir().join("marguerite_px");
+        let raw = crate::tests::test_serialization::unique_temp_path("fs-path-internal");
         std::fs::create_dir_all(&raw).unwrap();
         let tmp = std::fs::canonicalize(&raw).unwrap_or(raw);
         let p = safe_resolve(&tmp, "src/main.rs").unwrap();
@@ -462,7 +462,7 @@ mod tests {
 
     #[test]
     fn root_set_single_keeps_legacy_semantics() {
-        let root = std::env::temp_dir().join("mgt_singleroot");
+        let root = crate::tests::test_serialization::unique_temp_path("fs-path-single-root");
         std::fs::create_dir_all(&root).unwrap();
         let set = RootSet::from(root.clone());
         assert!(!set.is_multi());

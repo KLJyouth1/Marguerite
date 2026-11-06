@@ -27,6 +27,7 @@ import {
   type ForkRpcResponse,
   type ForkTransitionState,
 } from '@/utils/chat/forkTransition'
+import { invalidateChatHistoryCache } from './chatHistoryCache'
 
 export interface ChatForkControllerDeps {
   rpc: ReturnType<typeof useRpcStore>
@@ -195,6 +196,7 @@ export function useChatForkController(
     if (!parentKey || forkTransition.value) return
     if (pendingSessionIntent.value === 'new_chat' || isStreaming.value) return
     const normalizedTurnId = throughTurnId?.trim() || undefined
+    invalidateChatHistoryCache(parentKey)
     const generation = forkTransitionLifetime.begin()
     if (!generation) return
     forkTransition.value = {

@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <title>Marguerite 设置 · 无 Key 离线试做与 BYOK 账单原型</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#settings-panel">跳至设置内容</a>
+
+  <header class="demo-banner" aria-label="原型边界">
+    <svg class="icon" aria-hidden="true"><use href="#icon-info"></use></svg>
+    <strong>静态原型 · 演示数据 · 不发起模型请求或扣费</strong>
+    <span>离线可用，所有异步结果均来自本地 stub</span>
+  </header>
+
+  <div class="prototype-stage" id="prototype-stage">
+    <section class="settings-modal" id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="settings-body">
+        <aside class="settings-rail-column" aria-label="设置分类">
+          <div class="rail-search" role="search">
+            <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-search"></use></svg>
+            <input id="rail-search-input" type="search" placeholder="搜索设置" aria-label="搜索设置分类" autocomplete="off">
+            <button class="icon-button rail-search-clear" id="rail-search-clear" type="button" data-action="clear-search" aria-label="清空搜索" title="清空搜索" hidden>
+              <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-x"></use></svg>
+            </button>
+          </div>
+          <nav class="settings-rail" id="settings-rail" aria-label="设置分类导航"></nav>
+          <p class="rail-empty" id="rail-empty" hidden>没有匹配的分类</p>
+          <div class="rail-foot">
+            <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-wifi-off"></use></svg>
+            <span>本地演示快照</span>
+          </div>
+        </aside>
+
+        <div class="settings-main">
+          <header class="settings-head">
+            <div>
+              <p class="eyebrow">Marguerite / 控制台</p>
+              <h1 id="settings-title">设置</h1>
+            </div>
+            <button class="icon-button" type="button" data-action="close-settings" aria-label="关闭设置原型" title="关闭设置原型">
+              <svg class="icon" aria-hidden="true"><use href="#icon-x"></use></svg>
+            </button>
+          </header>
+
+          <main class="settings-panel" id="settings-panel" tabindex="-1">
+            <div class="provider-heading reveal">
+              <div>
+                <p class="eyebrow">模型提供方</p>
+                <h2>先完成一次，不必先配置 Key</h2>
+                <p>用固定 CSV 夹具体验可核对的产物，再决定是否接入自己的云端或本地模型。</p>
+              </div>
+              <span class="tag tag--demo">demo · 局部高保真快照</span>
+            </div>
+
+            <section class="byok-card reveal" data-testid="byok-status-card" aria-labelledby="byok-title">
+              <div class="byok-head">
+                <div>
+                  <div class="title-line">
+                    <h3 id="byok-title">自带 Key（BYOK）与当前模型</h3>
+                    <span class="tag tag--outline">BYOK</span>
+                  </div>
+                  <p>密钥只保存在本机配置，模型请求直连你选择的服务商；Marguerite 不托管、不转售模型额度。</p>
+                </div>
+                <button class="button button--ghost button--sm" type="button" data-action="configure-byok">
+                  <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-key"></use></svg>
+                  配置 / 更换 Key
+                </button>
+              </div>
+              <dl class="status-grid">
+                <div>
+                  <dt>当前模型</dt>
+                  <dd id="byok-model">—</dd>
+                </div>
+                <div>
+                  <dt>当前 Key</dt>
+                  <dd class="status-value status-value--warning" id="byok-key">—</dd>
+                </div>
+              </dl>
+              <p class="fine-print">token 来自服务商回传；有价格快照时只显示估算成本，只有 provider 对账单才标实付。没有价格快照就只显示 token。</p>
+            </section>
+
+            <section class="module-card reveal" id="offline-module" aria-labelledby="offline-title">
+              <div class="module-head">
+                <div class="module-index" aria-hidden="true">01</div>
+                <div class="module-title">
+                  <div class="title-line">
+                    <h3 id="offline-title">无 Key 离线试做</h3>
+                    <span class="tag tag--neutral">无需 API Key</span>
+                  </div>
+                  <p>只运行固定夹具与确定性转换，展示流程和产物形态，不宣称使用智能模型。</p>
+                </div>
+              </div>
+              <div id="offline-content"></div>
+            </section>
+
+            <section class="module-card reveal" id="branch-module" aria-labelledby="branch-title">
+              <div class="module-head">
+                <div class="module-index" aria-hidden="true">02</div>
+                <div class="module-title">
+                  <div class="title-line">
+                    <h3 id="branch-title">试做之后，选择模型接入路径</h3>
+                    <span class="tag tag--outline">两条独立分支</span>
+                  </div>
+                  <p>离线试做不等于模型运行。需要模型智能时，明确选择云端 BYOK 或本地模型。</p>
+                </div>
+              </div>
+              <div id="branch-content"></div>
+            </section>
+
+            <section class="module-card module-card--ledger reveal" id="billing-module" aria-labelledby="billing-title">
+              <div class="module-head module-head--ledger">
+                <div class="module-index" aria-hidden="true">03</div>
+                <div class="module-title">
+                  <div class="title-line">
+                    <h3 id="billing-title">同一任务的 token 账单</h3>
+                    <span class="tag tag--demo">演示单价非真实报价</span>
+                  </div>
+                  <p>同一 CSV → Excel 周报任务、同一模型与同一质量 rubric；先核对质量，再比较用量和成本。</p>
+                </div>
+                <svg class="icon icon--lg ledger-icon" aria-hidden="true"><use href="#icon-receipt"></use></svg>
+              </div>
+
+              <div class="billing-toolbar">
+                <div>
+                  <span class="field-label">可比性状态演示</span>
+                  <div class="segmented" id="scenario-switch" aria-label="切换可比性演示"></div>
+                </div>
+                <div class="quality-gate" id="quality-gate"></div>
+              </div>
+
+              <div class="billing-tabs" id="billing-tabs" role="tablist" aria-label="账单运行方式"></div>
+              <div id="run-detail"></div>
+              <div id="comparison-result" aria-live="polite"></div>
+
+              <section class="rerun-panel" aria-labelledby="rerun-title">
+                <div class="rerun-copy">
+                  <div class="title-line">
+                    <svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg>
+                    <h4 id="rerun-title">A/B 复跑授权</h4>
+                  </div>
+                  <p>复跑用于取得新样本，不会把历史差额当作本次实测。</p>
+                </div>
+                <div class="charge-warning" role="note">
+                  <svg class="icon" aria-hidden="true"><use href="#icon-alert"></use></svg>
+                  <p><strong>费用警告：</strong>真实环境中，点击一次将执行一轮 A/B（配方与直问各一次），可能产生多笔计费请求；在途最多 1 个、不自动重试，达到本地停止阈值后不再发新请求，已在途费用不能撤回。实付以 provider 对账单为准。本原型始终 0 请求、0 扣费。</p>
+                </div>
+                <label class="authorization-check" for="rerun-authorize">
+                  <input id="rerun-authorize" type="checkbox">
+                  <span>我授权在真实环境中使用当前配置复跑一轮 A/B，理解估算成本不等于实付，并同意上述在途与停止边界。</span>
+                </label>
+                <div class="rerun-actions">
+                  <button class="button button--primary" id="rerun-button" type="button" data-action="rerun-ab" disabled>
+                    <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-play"></use></svg>
+                    <span>复跑 A/B（演示）</span>
+                  </button>
+                  <p class="fine-print" id="rerun-status">勾选授权后才可复跑；此处仅返回 stub 数据。</p>
+                </div>
+              </section>
+            </section>
+
+            <footer class="settings-note">
+              <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-lock"></use></svg>
+              <span>不保存 Key，不上传 CSV，不下载模型，不生成真实 Excel 文件。</span>
+              <code id="engine-version"></code>
+            </footer>
+          </main>
+        </div>
+      </div>
+    </section>
+
+    <section class="closed-state" id="closed-state" aria-labelledby="closed-title" hidden>
+      <svg class="icon icon--lg" aria-hidden="true"><use href="#icon-settings"></use></svg>
+      <h2 id="closed-title">设置原型已收起</h2>
+      <p>演示状态仍保留在本页内存中，未写入本地存储。</p>
+      <button class="button button--primary" type="button" data-action="reopen-settings">重新打开设置</button>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="icon-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4M12 8h.01"></path></symbol>
+    <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></symbol>
+    <symbol id="icon-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"></path></symbol>
+    <symbol id="icon-home" viewBox="0 0 24 24"><path d="m3 11 9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"></path></symbol>
+    <symbol id="icon-monitor" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"></rect><path d="M8 21h8M12 17v4"></path></symbol>
+    <symbol id="icon-gauge" viewBox="0 0 24 24"><path d="m12 14 4-4M3.3 19a10 10 0 1 1 17.4 0"></path></symbol>
+    <symbol id="icon-model" viewBox="0 0 24 24"><rect width="16" height="16" x="4" y="4" rx="2"></rect><rect width="6" height="6" x="9" y="9" rx="1"></rect><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"></path></symbol>
+    <symbol id="icon-route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="3"></circle><circle cx="18" cy="5" r="3"></circle><path d="M6 16V9a4 4 0 0 1 4-4h5M15 19h-3a3 3 0 0 1-3-3"></path></symbol>
+    <symbol id="icon-sparkles" viewBox="0 0 24 24"><path d="m12 3-1.9 5.1L5 10l5.1 1.9L12 17l1.9-5.1L19 10l-5.1-1.9zM5 3v4M3 5h4M19 17v4M17 19h4"></path></symbol>
+    <symbol id="icon-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V5l8-3 8 3z"></path><path d="m9 12 2 2 4-4"></path></symbol>
+    <symbol id="icon-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M4 22a8 8 0 0 1 16 0"></path></symbol>
+    <symbol id="icon-keyboard" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2"></rect><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M10 13h.01M14 13h.01M18 13h.01M7 17h10"></path></symbol>
+    <symbol id="icon-plugin" viewBox="0 0 24 24"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a6 6 0 0 1-6 6a6 6 0 0 1-6-6V8z"></path></symbol>
+    <symbol id="icon-agents" viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"></circle><path d="M2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M17 14a7 7 0 0 1 5 7"></path></symbol>
+    <symbol id="icon-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></symbol>
+    <symbol id="icon-pet" viewBox="0 0 24 24"><circle cx="11" cy="4" r="2"></circle><circle cx="18" cy="8" r="2"></circle><circle cx="4" cy="9" r="2"></circle><circle cx="8" cy="15" r="2"></circle><path d="M12 20c-4 0-6-2.5-4.5-5.5C9 11 14 10 16 13s1 7-4 7zM20 15c1.5 2 .5 4-1.5 4"></path></symbol>
+    <symbol id="icon-boxes" viewBox="0 0 24 24"><path d="m12 2 4 2.5v5L12 12 8 9.5v-5zM5 12l4 2.5v5L5 22l-4-2.5v-5zM19 12l4 2.5v5L19 22l-4-2.5v-5z"></path></symbol>
+    <symbol id="icon-git" viewBox="0 0 24 24"><circle cx="6" cy="3" r="2"></circle><circle cx="18" cy="6" r="2"></circle><circle cx="6" cy="21" r="2"></circle><path d="M6 5v14M18 8a9 9 0 0 1-9 9"></path></symbol>
+    <symbol id="icon-folder" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></symbol>
+    <symbol id="icon-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4V21a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3 14H2.8v-4H3a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3A1.7 1.7 0 0 0 10 3v-.2h4V3a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4H21a1.7 1.7 0 0 0-1.6 1z"></path></symbol>
+    <symbol id="icon-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="5.5"></circle><path d="m11.5 11.5 8-8M15 8l3 3M17 6l3 3"></path></symbol>
+    <symbol id="icon-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6M8 13h8M8 17h6"></path></symbol>
+    <symbol id="icon-sheet" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M3 9h18M9 3v18M3 15h18M15 9v12"></path></symbol>
+    <symbol id="icon-play" viewBox="0 0 24 24"><path d="m7 4 13 8-13 8z"></path></symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"></path></symbol>
+    <symbol id="icon-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><path d="m8 12 3 3 5-6"></path></symbol>
+    <symbol id="icon-alert" viewBox="0 0 24 24"><path d="M10.3 3.6 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.6a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4M12 17h.01"></path></symbol>
+    <symbol id="icon-cloud" viewBox="0 0 24 24"><path d="M17.5 19H7a5 5 0 1 1 1.7-9.7A7 7 0 1 1 17.5 19z"></path></symbol>
+    <symbol id="icon-hard-drive" viewBox="0 0 24 24"><path d="M22 12H2M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1z"></path><path d="M6 16h.01M10 16h.01"></path></symbol>
+    <symbol id="icon-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"></path></symbol>
+    <symbol id="icon-terminal" viewBox="0 0 24 24"><rect width="20" height="16" x="2" y="4" rx="2"></rect><path d="m6 9 3 3-3 3M12 15h6"></path></symbol>
+    <symbol id="icon-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"></rect><path d="M16 8V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4"></path></symbol>
+    <symbol id="icon-hash" viewBox="0 0 24 24"><path d="M5 9h14M5 15h14M10 3 8 21M16 3l-2 18"></path></symbol>
+    <symbol id="icon-receipt" viewBox="0 0 24 24"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1z"></path><path d="M8 8h8M8 12h8M8 16h5"></path></symbol>
+    <symbol id="icon-refresh" viewBox="0 0 24 24"><path d="M20 7h-6V1M4 17h6v6"></path><path d="M5.1 9a8 8 0 0 1 13.2-3L20 7M4 17l1.7 1a8 8 0 0 0 13.2-3"></path></symbol>
+    <symbol id="icon-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></symbol>
+    <symbol id="icon-wifi-off" viewBox="0 0 24 24"><path d="m2 2 20 20M8.5 16.5a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 3.2-2.2M2 8.8a15 15 0 0 1 4.2-2.7M10.6 5.1A15 15 0 0 1 22 8.8M15.8 10.7a10 10 0 0 1 3.2 2.2M12 20h.01"></path></symbol>
+    <symbol id="icon-scale" viewBox="0 0 24 24"><path d="M12 3v18M3 7h18M5 7l-3 7h6zM19 7l-3 7h6zM7 21h10"></path></symbol>
+  </svg>
+
+  <script src="./mock.js"></script>
+  <script src="./api.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

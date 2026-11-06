@@ -932,19 +932,15 @@ fn shade(tokens: i64, max: i64) -> char {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Mutex;
-    use std::sync::OnceLock;
+    use crate::tests::test_serialization::{lock_blocking, unique_temp_path, EnvVarGuard};
 
-    /// 测试串行锁（与 goal 同策略：DB 路径为进程级环境变量，测试需互斥）
-    static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-
-    fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
-        LOCK.get_or_init(|| Mutex::new(())).lock().unwrap()
+    /// DB 路径含进程级环境变量覆盖，测试经统一闸互斥。
+    fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+        lock_blocking()
     }
 
     fn isolated_db(name: &str) -> PathBuf {
-        let dir =
-            std::env::temp_dir().join(format!("mgt_schedule_{name}_{}", uuid::Uuid::new_v4()));
+        let dir = unique_temp_path(name);
         std::fs::create_dir_all(&dir).unwrap();
         dir.join("schedule.db")
     }
@@ -1116,7 +1112,7 @@ mod tests {
     fn execute_slash_registers_lists_and_cancels() {
         let _g = lock_tests();
         let db = isolated_db("slash");
-        std::env::set_var("MARGUERITE_SCHEDULE_DB", db.to_string_lossy().to_string());
+        let _db_env = EnvVarGuard::set("MARGUERITE_SCHEDULE_DB", db.as_os_str());
         let out = execute_slash("s1", "/schedule after 600 喝水");
         assert!(out.contains("已注册提醒"), "{out}");
         assert!(out.contains("喝水"));
@@ -1132,21 +1128,19 @@ mod tests {
         let cancel = execute_slash("s1", &format!("/schedule cancel {id}"));
         assert!(cancel.contains("已取消"), "{cancel}");
         assert!(execute_slash("s1", "/schedule list").contains("暂无提醒"));
-        std::env::remove_var("MARGUERITE_SCHEDULE_DB");
     }
 
     #[test]
     fn execute_slash_reports_errors() {
         let _g = lock_tests();
         let db = isolated_db("slash_err");
-        std::env::set_var("MARGUERITE_SCHEDULE_DB", db.to_string_lossy().to_string());
+        let _db_env = EnvVarGuard::set("MARGUERITE_SCHEDULE_DB", db.as_os_str());
         assert!(
             execute_slash("s1", "/schedule every 60 太快").contains("下限"),
             "低于 5 分钟应报 FrequencyTooHigh"
         );
         assert!(execute_slash("s1", "/schedule at 不是时刻 x").contains("解析失败"));
         assert!(execute_slash("s1", "/schedule foobar").contains("无效子命令"));
-        std::env::remove_var("MARGUERITE_SCHEDULE_DB");
     }
 
     /// `/games` 目录臂：条目数与 `games::catalog()` 一致（单一事实源，不许执行器自己数）

@@ -48,6 +48,7 @@ pub struct HybridResult {
 }
 
 /// 多路召回的回包（结果 + 如实的路线台账）
+#[doc(hidden)]
 #[derive(Debug, Clone)]
 pub struct MultiRecall {
     pub results: Vec<HybridResult>,
@@ -159,6 +160,7 @@ impl HybridRetriever {
     ///   读的正是这四个字段，所以它们看到的语义**没有变**。
     /// - 名次是各路自身顺序的 1-based 下标；`0` 表示未进入该路。
     /// - 截断发生在融合**之后**（与旧实现同序同位）。
+    #[doc(hidden)]
     pub fn retrieve_multi(&self, queries: &[String], top_k: usize) -> MultiRecall {
         let chunks = self.kb.chunk_texts();
         let mut routes: Vec<Route> = Vec::new();

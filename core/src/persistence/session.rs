@@ -1399,6 +1399,20 @@ impl SessionManager {
             anyhow::bail!("session_id 不可为空");
         }
         let db = self.db()?;
+        // 已有归属优先走既有冲突/幂等语义；键一致性只约束首次绑定。
+        if let Some(owner) = self.agent_id_of(session_id)? {
+            if owner != agent {
+                anyhow::bail!("session.agent_conflict: 会话 {session_id} 已属于 bot {owner}");
+            }
+            return Ok(());
+        }
+        if let Some(key_owner) = crate::bot::agent_id_from_session_key(session_id) {
+            if key_owner != agent {
+                anyhow::bail!(
+                    "session.agent_conflict: 会话 {session_id} 的键属于 bot {key_owner}，不能绑定 bot {agent}"
+                );
+            }
+        }
         let now = Utc::now().to_rfc3339();
         db.execute(
             "INSERT OR IGNORE INTO sessions
@@ -2186,7 +2200,7 @@ mod tests {
     #[test]
     fn test_session_migration_adds_project_column() {
         // 旧库（无 project_path 列）init 后应自动补列，不 panic
-        let tmp_dir = std::env::temp_dir().join("mg_test_migration");
+        let tmp_dir = crate::tests::test_serialization::unique_temp_path("session_migration");
         let _ = std::fs::remove_dir_all(&tmp_dir); // 清理残留，保证幂等
         std::fs::create_dir_all(&tmp_dir).unwrap();
         let db_path = tmp_dir.join("sessions.db");
@@ -2701,6 +2715,26 @@ mod bot_ownership_tests {
             mgr.agent_id_of("agent:a:webchat:2").unwrap().as_deref(),
             Some("a"),
             "整段快照重写不得抹掉 agent_id"
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// 首次绑定也必须服从 `agent:<id>:` 键归属，且拒绝前不得留下错位行。
+    #[test]
+    fn bind_agent_rejects_session_key_owner_mismatch_without_writing() {
+        let (mgr, dir) = temp_db();
+        let session = "agent:bot-a:webchat:new";
+        let err = mgr
+            .bind_agent(session, "bot-b")
+            .expect_err("agent:bot-a 会话不得首次绑定给 bot-b");
+        assert_eq!(
+            err.to_string(),
+            "session.agent_conflict: 会话 agent:bot-a:webchat:new 的键属于 bot bot-a，不能绑定 bot bot-b"
+        );
+        assert_eq!(
+            mgr.agent_id_of(session).unwrap(),
+            None,
+            "被拒绝的绑定不得留下 agent_id 或空会话行"
         );
         let _ = std::fs::remove_dir_all(dir);
     }

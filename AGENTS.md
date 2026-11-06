@@ -107,12 +107,13 @@ NO COMPLETION CLAIMS WITHOUT FRESH VERIFICATION EVIDENCE
 **闸门分层（`scripts/verify.sh`）**
 | 模式 | 范围 | 用途 |
 |---|---|---|
-| `--fast` | core 测试 + clippy(workspace) + webui typecheck + 密钥扫描 | git pre-commit 快闸 |
-| `--core` | core 测试 + core 集成测试 + core bin 构建 + clippy(core+gui) + 文档/CLI 漂移 + RPC 契约对账 + 版本同步 + 密钥 + 文档链接 + **能力声明·机制宣称·台账对账** + README 事实 | Rust 栈隔离 |
+| `--fast` | **提交一致性审计（首项，失败即停）** + **门禁覆盖审计（第二项，失败即停）** + core 测试 + clippy(workspace) + webui typecheck + 密钥扫描 | git pre-commit 快闸 |
+| `--core` | **提交一致性审计（首项，失败即停）** + **门禁覆盖审计（第二项，失败即停）** + core 测试 + core 集成测试 + core bin 构建 + clippy(core+gui) + 文档/CLI 漂移 + RPC 契约对账 + 版本同步 + 密钥 + 文档链接 + **能力声明·机制宣称·台账对账** + README 事实 | Rust 栈隔离 |
 | `--webui` | webui typecheck + webui 单测 + **令牌登记** + **lockfile 自洽** + **依赖审计** | 前端栈隔离 |
+| `--website` | 对外官网外观/移动/离线证据（`check-website-authority.py --require-evidence`）+ 六类反例自测 | 独立静态官网，不触碰产品页面 |
 | `--gui` | 桌面壳守卫（`verify:no-frontend`：`gui/src` 不得重现 + `shell:check` + shell 配置对账）+ **lockfile 自洽** | 纯 Tauri 壳，React 前端已归档、不再构建 |
 | `--pyengine` | Python 侧车三层：`tests/unit`（按 marker 排除网络/LLM/浏览器/真实终端）+ `tests/test_gateway` + 契约族 `tests/test_{ci,migrations,sandbox,onboarding,tools,recovery}` | Python 栈隔离 |
-| `--all`（默认） | `--core` + `--webui` + `--gui` + `--pyengine` + `--workbench` + `cargo build --workspace` + clippy(workspace) = **34 项检查**（2026-11-02 新增接线审计 `audit-wiring.py`；2026-11-03 新增断言强度/页面预算/假数据/许可证四守卫与测试基线对账） | 日常全量 |
+| `--all`（默认） | **提交一致性审计（首项，失败即停）** + **门禁覆盖审计（第二项，失败即停）** + `--core` + `--webui` + `--gui` + `--pyengine` + `--workbench` + `cargo build --workspace` + clippy(workspace) = **36 项检查**（2026-11-02 新增接线审计 `audit-wiring.py`；2026-11-03 新增断言强度/页面预算/假数据/许可证四守卫与测试基线对账；2026-11-04 新增提交一致性审计与门禁覆盖审计；对外官网外观门禁在原稿通过前不进 `--all`） | 日常全量 |
 | `--clean --all` | 上述 + 先 clean core | **完成声明用此档** |
 | `--release` | `--all` + `cargo tauri build` + 资源卫生（staged/物化两遍）+ **侧车启动冒烟**（`check-sidecar-boot.py`：真启动打包侧车，打 `/health`、`/api/config`、`/ws`） | 发版门禁 |
 

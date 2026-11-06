@@ -292,11 +292,12 @@ fn decode_key(key_b64: &str) -> Result<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Mutex;
+    use crate::tests::test_serialization::{lock_blocking, unique_temp_path, EnvVarGuard};
 
-    /// 串行化所有会读写进程级环境变量（`MARGUERITE_API_KEY*`）的测试，
-    /// 避免并行执行时相互污染（预存的测试隔离缺陷：全局 env 被并发写入）。
-    static ENV_LOCK: Mutex<()> = Mutex::new(());
+    /// 串行化所有会读写进程级环境变量（`MARGUERITE_API_KEY*`）的测试。
+    fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+        lock_blocking()
+    }
 
     #[test]
     fn test_encrypt_decrypt_roundtrip() {
@@ -331,49 +332,48 @@ mod tests {
 
     #[test]
     fn test_resolve_prefers_explicit() {
-        let _guard = ENV_LOCK.lock().unwrap();
-        std::env::set_var("MARGUERITE_API_KEY", "env-global");
+        let _guard = lock_tests();
+        let _env = EnvVarGuard::set("MARGUERITE_API_KEY", "env-global");
         let r = resolve_api_key("deepseek-chat", "deepseek", "stored", "", Some("explicit-k"));
         assert_eq!(r, "explicit-k");
-        std::env::remove_var("MARGUERITE_API_KEY");
     }
 
     #[test]
     fn test_resolve_env_fallback() {
-        let _guard = ENV_LOCK.lock().unwrap();
-        std::env::set_var("MARGUERITE_API_KEY_MY_MODEL", "env-per-profile");
+        let _guard = lock_tests();
+        let _env = EnvVarGuard::set("MARGUERITE_API_KEY_MY_MODEL", "env-per-profile");
         let r = resolve_api_key("my-model", "custom", "stored", "", None);
         assert_eq!(r, "env-per-profile");
-        std::env::remove_var("MARGUERITE_API_KEY_MY_MODEL");
     }
 
     /// 每个用例独立的配置目录（thread-local override），避免读写真实 `~/.marguerite`。
     fn isolated_dir() -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("mgt_byok_{}", uuid::Uuid::new_v4()));
+        let dir = unique_temp_path("byok");
         std::fs::create_dir_all(&dir).unwrap();
         Config::set_config_dir_override(dir.clone());
         dir
     }
 
     /// 清空可能存在的进程级密钥键，确保断言只反映 `.env` 的内容。
-    fn clear_process_env() {
-        for key in [
+    fn clear_process_env() -> Vec<EnvVarGuard> {
+        [
             "MARGUERITE_API_KEY",
             "MARGUERITE_API_KEY_PROVIDER",
             "MARGUERITE_API_KEY_X",
             "MARGUERITE_API_KEY_DEEPSEEK_PRIMARY",
             "MARGUERITE_API_KEY_OPENAI_PRIMARY",
             "MARGUERITE_TEST_DECLARED_KEY",
-        ] {
-            std::env::remove_var(key);
-        }
+        ]
+        .into_iter()
+        .map(EnvVarGuard::remove)
+        .collect()
     }
 
     #[test]
     fn test_resolve_stored_plaintext() {
-        let _guard = ENV_LOCK.lock().unwrap();
+        let _guard = lock_tests();
         let dir = isolated_dir();
-        clear_process_env();
+        let _env = clear_process_env();
         // cwd 下的 `core/.env` 可能带真实全局密钥：写入不匹配的归属标记，
         // 明确验证「无槽可用时回退 stored 明文」而不是被环境污染。
         Config::write_env_key_for("__other__", "sk-from-other-provider");
@@ -385,9 +385,9 @@ mod tests {
     /// 根因回归：写入 `.env` 的档案分槽必须能被解析出来（旧实现只读进程环境变量）。
     #[test]
     fn test_resolve_reads_slot_written_to_dotenv() {
-        let _guard = ENV_LOCK.lock().unwrap();
+        let _guard = lock_tests();
         let dir = isolated_dir();
-        clear_process_env();
+        let _env = clear_process_env();
         assert!(Config::write_env_key_slot("deepseek-primary", "sk-deepseek-file").is_some());
         assert_eq!(
             resolve_api_key("deepseek-primary", "deepseek", "", "", None),
@@ -399,9 +399,9 @@ mod tests {
     /// 多 provider 并存：两家密钥互不覆盖，删一家不影响另一家。
     #[test]
     fn test_two_providers_keep_their_own_keys() {
-        let _guard = ENV_LOCK.lock().unwrap();
+        let _guard = lock_tests();
         let dir = isolated_dir();
-        clear_process_env();
+        let _env = clear_process_env();
 
         assert!(Config::write_env_key_slot("deepseek-primary", "sk-ds").is_some());
         assert!(Config::write_env_key_slot("openai-primary", "sk-oa").is_some());
@@ -435,9 +435,9 @@ mod tests {
     /// 跨域泄漏护栏：全局密钥带归属标记时，绝不能被别家 provider 解析到。
     #[test]
     fn test_marked_global_key_never_crosses_providers() {
-        let _guard = ENV_LOCK.lock().unwrap();
+        let _guard = lock_tests();
         let dir = isolated_dir();
-        clear_process_env();
+        let _env = clear_process_env();
 
         assert!(Config::write_env_key_for("deepseek", "sk-global-ds").is_some());
         assert_eq!(
@@ -459,9 +459,9 @@ mod tests {
     /// 3) 变量缺失时才回落到分槽。
     #[test]
     fn test_declared_env_beats_stale_slot() {
-        let _guard = ENV_LOCK.lock().unwrap();
+        let _guard = lock_tests();
         let dir = isolated_dir();
-        clear_process_env();
+        let _env = clear_process_env();
         assert!(Config::write_env_key_slot("deepseek-primary", "sk-stale-slot").is_some());
         assert!(Config::write_env_var_to(
             &dir.join(".env"),

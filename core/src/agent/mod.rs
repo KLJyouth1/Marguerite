@@ -15,6 +15,7 @@ pub mod energy_budget;
 pub mod expertise;
 pub mod introspection;
 pub mod multi_strategy;
+pub mod network_recovery;
 pub mod obs;
 pub mod prefix_scope;
 pub mod profile;

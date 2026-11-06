@@ -74,4 +74,3 @@ pub(crate) fn read_env_tool() -> Box<dyn ToolExecutor> {
         }),
     )
 }
-

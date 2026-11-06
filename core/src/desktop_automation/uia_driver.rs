@@ -292,13 +292,17 @@ impl UiaDriver {
         let effect = observe_effect(Some(&before), after.as_ref());
         let before_json = state_json(&before);
         let after_json = after.as_ref().map(state_json);
-        let snapshot = Recorder::record_step(
+        let (snapshot, audit_error) = match Recorder::record_step(
             session,
             action,
             Some(&before_json),
             after_json.as_ref(),
             context,
-        );
+        ) {
+            Ok(path) => (Some(path), None),
+            Err(error) => (None, Some(error)),
+        };
+        let audit_persisted = audit_error.is_none();
         let detail = json!({
             "ref_id": ref_id,
             "role": before.role,
@@ -308,8 +312,9 @@ impl UiaDriver {
             "value": after.as_ref().and_then(|s| s.value.clone()),
         });
         Ok(
-            ActionReceipt::ok(&handle.id, &action.kind, detail, Some(snapshot))
-                .with_observation(Some(before_json), after_json, effect),
+            ActionReceipt::ok(&handle.id, &action.kind, detail, snapshot)
+                .with_observation(Some(before_json), after_json, effect)
+                .with_audit_result(audit_persisted, audit_error),
         )
     }
 
@@ -493,20 +498,25 @@ impl UiaDriver {
         let hwnd_out = info.hwnd;
         let after = window_summary(&info);
         let effect = window_effect(before.as_ref(), &after);
-        let snapshot = Recorder::record_step(
+        let (snapshot, audit_error) = match Recorder::record_step(
             session,
             action,
             before.as_ref(),
             Some(&after),
             "uia_window_activate",
-        );
+        ) {
+            Ok(path) => (Some(path), None),
+            Err(error) => (None, Some(error)),
+        };
+        let audit_persisted = audit_error.is_none();
         Ok(ActionReceipt::ok(
             &handle.id,
             "window_activate",
             json!({ "hwnd": hwnd_out, "window": info }),
-            Some(snapshot),
+            snapshot,
         )
-        .with_observation(before, Some(after), effect))
+        .with_observation(before, Some(after), effect)
+        .with_audit_result(audit_persisted, audit_error))
     }
 }
 
@@ -1046,6 +1056,32 @@ mod tests {
         // 像素轨未启动 → 显式标记，绝不写 `null`（`null` 无法区分「没采」与「采失败」）。
         assert_eq!(audit["before_snapshot"]["captured"], false);
         assert_eq!(audit["before_snapshot"]["code"], "not_attempted");
+    }
+
+    #[test]
+    fn audit_write_failure_is_explicit_and_has_no_fake_snapshot_path() {
+        let f = fixture(
+            node("edit", "用户名", "edit-1", vec![UiPattern::Value]),
+            state("edit-1", Some("old"), true, true),
+            Behavior::SetValue,
+        );
+        std::fs::write(&f.audit_root, "blocks audit root directory")
+            .expect("创建审计根目录阻挡文件");
+        let h = AppHandle::new(AppKind::Generic);
+        let receipt = f
+            .driver
+            .run_action(
+                &h,
+                &action("set_value", json!({ "ref_id": "edit-1", "value": "new" })),
+                "sess-audit-fail",
+            )
+            .expect("动作本身成功时仍返回回执，但必须标明审计失败");
+        let value = serde_json::to_value(&receipt).expect("序列化回执");
+        assert!(receipt.ok, "审计失败不得篡改真实动作结果");
+        assert_eq!(value["audit_persisted"], false, "回执必须暴露审计失败: {value}");
+        assert!(value["audit_error"].as_str().is_some_and(|e| !e.is_empty()));
+        assert!(receipt.snapshot_path.is_none(), "不得返回不存在的快照路径");
+        let _ = std::fs::remove_file(&f.audit_root);
     }
 
     #[test]

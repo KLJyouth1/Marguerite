@@ -39,8 +39,7 @@ pub mod layers;
 mod recall_probe;
 
 pub use self::compact::{
-    compact_messages, hybrid_retrieve, render_timeline, token_economics, MemoryHit, Observation,
-    TokenEconomics,
+    compact_messages, render_timeline, token_economics, Observation, TokenEconomics,
 };
 pub use self::embedding::{Embedding, EmbeddingProvider, LocalEmbeddingBackend};
 pub use self::experience::{

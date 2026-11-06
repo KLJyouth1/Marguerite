@@ -124,11 +124,13 @@ impl NetworkRecovery {
 /// HEAD 只证明「网络已恢复」；任何 HTTP 状态都算连通，随后真实请求仍按原错误表裁决。
 pub async fn probe_provider(base_url: &str) -> Result<(), String> {
     crate::sandbox::policy_store::egress_guard::check().map_err(|e| e.to_string())?;
-    let client = reqwest::Client::builder()
+    let mut builder = reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(2))
-        .read_timeout(Duration::from_secs(2))
-        .build()
-        .map_err(|err| err.to_string())?;
+        .read_timeout(Duration::from_secs(2));
+    if crate::model::router::is_loopback_endpoint(base_url) {
+        builder = builder.no_proxy();
+    }
+    let client = builder.build().map_err(|err| err.to_string())?;
     client
         .head(base_url)
         .send()

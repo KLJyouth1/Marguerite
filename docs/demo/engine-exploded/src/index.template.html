@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="TURBO-9X 涡扇发动机爆炸拆解交互演示（离线、程序化生成、参数为演示值）">
+<title>TURBO-9X · 涡扇发动机爆炸拆解演示</title>
+<style>
+/*__STYLES__*/
+</style>
+</head>
+<body>
+<div class="app" id="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand__mark" aria-hidden="true"></span>
+      <span class="brand__name">TURBO-9X</span>
+      <span class="brand__sub">涡扇发动机 · 爆炸拆解演示</span>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="顶栏视图">
+      <button class="tab is-active" type="button" role="tab" aria-selected="true" data-tab="explode">爆炸视图</button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-tab="stations">站位剖视</button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-tab="spec">参数表</button>
+    </nav>
+    <div class="topbar__right">
+      <span class="chip chip--warn">演示值</span>
+      <span class="chip" id="glChip">Canvas2D 伪 3D</span>
+      <button class="btn" type="button" id="degradeToggle" aria-pressed="false">强制降级视图（测试）</button>
+    </div>
+  </header>
+
+  <div class="mobile-tabs" id="mobileTabs" role="tablist" aria-label="分栏切换">
+    <button type="button" role="tab" aria-selected="false" data-pane="parts">零件</button>
+    <button type="button" role="tab" aria-selected="true" data-pane="stage">视图</button>
+    <button type="button" role="tab" aria-selected="false" data-pane="params">参数</button>
+    <button type="button" role="tab" aria-selected="false" data-pane="timeline">时间轴</button>
+  </div>
+
+  <main class="layout">
+
+    <!-- 左：零件树 -->
+    <aside class="panel parts" id="paneParts" aria-label="零件树">
+      <div class="panel__head">
+        <h2>零件树 / PARTS</h2>
+        <span class="panel__meta" id="partsCount">23 个部件</span>
+      </div>
+      <div class="search">
+        <input id="searchInput" type="search" placeholder="搜索零件 / 站位 / 分组…" aria-label="搜索零件">
+      </div>
+      <div class="tree" id="tree"></div>
+      <div class="panel__foot">共 23 项 / 6 分组 · 演示值</div>
+    </aside>
+
+    <!-- 中：爆炸视图 -->
+    <section class="stage" id="paneStage" aria-label="爆炸视图">
+      <canvas id="view" tabindex="0" aria-label="发动机爆炸视图，Canvas2D 伪 3D 程序化绘制；按 Enter 切换部件"></canvas>
+      <img id="degradeImage" alt="发动机爆炸静态拼接图（降级视图）">
+      <div class="stage__hud" aria-hidden="true">
+        <span class="corner c1"></span><span class="corner c2"></span><span class="corner c3"></span><span class="corner c4"></span>
+      </div>
+      <div class="stage__tag" aria-hidden="true">TURBO-9X / EXPLODED ASSEMBLY</div>
+      <div class="stage__mode" aria-hidden="true">PROG. PRIMITIVES · NO MESH FILES<br>ALL VALUES = DEMO</div>
+      <div class="stage__degraded-note" id="degradeNote" role="status" hidden>当前设备不支持 3D，已降级为静态视图</div>
+      <div class="explode-bar">
+        <label for="explodeRange">拆解 EXPLODE</label>
+        <input id="explodeRange" type="range" min="0" max="100" step="1" value="0"
+               aria-label="拆解百分比" aria-valuetext="0%">
+        <output id="explodeVal" for="explodeRange">0%</output>
+        <span class="hint">← → 调节 · Tab 走查</span>
+      </div>
+    </section>
+
+    <!-- 右：参数面板 -->
+    <aside class="panel params" id="paneParams" aria-label="参数面板">
+      <div class="panel__head">
+        <h2>部件参数 / SPEC</h2>
+        <span class="panel__meta">演示值</span>
+      </div>
+      <div class="params__body">
+        <div class="p-sub" id="pSub">FAN / fan-spinner</div>
+        <h3 class="p-name" id="pName">整流锥 Spinner</h3>
+        <div class="p-count"><b id="pCount">1</b><span>件 / 单元 · 演示值</span></div>
+        <table class="spec"><tbody id="pSpec"></tbody></table>
+        <div class="p-chart">
+          <div class="p-chart__head" id="pSparkHead"><span>趋势</span><b>—</b></div>
+          <svg id="pSpark" viewBox="0 0 100 34" preserveAspectRatio="none" role="img" aria-label="部件参数折线图（演示值）"></svg>
+        </div>
+        <p class="p-desc" id="pDesc"></p>
+        <span class="disclaimer" id="disclaimer">演示参数，非真实机型数据</span>
+      </div>
+    </aside>
+  </main>
+
+  <!-- 底：工况时间轴 -->
+  <footer class="timeline" id="paneTimeline" aria-label="工况时间轴">
+    <div class="timeline__head">
+      <span>工况时间轴 / WORKPOINT</span>
+      <span class="sep">|</span>
+      <b>3 段可拖</b>
+      <span class="sep">|</span>
+      <button class="btn" type="button" id="playBtn" aria-pressed="false">▶ 自动扫描</button>
+      <span class="sep">|</span>
+      <span>拖动边界改分段 · 拖动 ⇕ 改转速 · 拖播放头改工况</span>
+      <span class="live" id="tlLive">T+0.0s</span>
+    </div>
+    <div class="track" id="track">
+      <div class="playhead" id="playhead" aria-hidden="true"></div>
+      <div class="playhead__hit" id="playheadHit" role="slider" tabindex="0"
+           aria-label="播放头位置" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+    </div>
+    <div class="ticks" aria-hidden="true"><span>0s</span><span>2.5s</span><span>5s</span><span>7.5s</span><span>10s</span><span>演示值</span></div>
+  </footer>
+
+</div>
+<script>
+/*__APP_JS__*/
+</script>
+</body>
+</html>

@@ -1530,7 +1530,19 @@ body.splash-lock{overflow:hidden;}
   font-family:var(--font-mono);font-size:.72rem;letter-spacing:.08em;backdrop-filter:blur(8px);
   transition:color var(--t) var(--ease),border-color var(--t) var(--ease);}
 .splash__skip:hover{color:var(--text);border-color:var(--accent);}
+/* 只改移动端命中行为：视频、版式、关闭动画与桌面像素均不变。 */
+@media (max-width:767px){
+  .splash{pointer-events:none;}
+  .splash__skip{pointer-events:auto;}
+  .splash.is-mobile-timed,
+  .splash.is-mobile-timed .splash__stage,
+  .splash.is-mobile-timed .splash__video,
+  .splash.is-mobile-timed .splash__edge{transition-duration:.3s;}
+}
+/* 减少动态效果 / 低资源设备仍显示视频真实第一帧，而不是删除开屏。 */
+.splash.is-static-frame .splash__stage{clip-path:circle(120vmax at 50% 50%);filter:none;transition:none;}
+.splash.is-static-frame .splash__video{transform:none;filter:none;transition:none;}
 @media (prefers-reduced-motion:reduce){
-  .splash{display:none;}
+  .splash{display:grid;}
   .splash__star{display:none;}
 }

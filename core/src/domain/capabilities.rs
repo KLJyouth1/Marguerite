@@ -228,7 +228,7 @@ fn build_capabilities() -> Vec<Capability> {
         // ── 记忆系统（5 层，独家）──
         cap!("mem.working", "工作记忆", CapabilityGroup::Memory, CapabilityTier::Baseline, "当前上下文窗口管理", Real),
         cap!("mem.episodic", "情景记忆", CapabilityGroup::Memory, CapabilityTier::Enhanced, "历史对话检索", Real, "hermes episodic"),
-        cap!("mem.semantic", "语义记忆", CapabilityGroup::Memory, CapabilityTier::Enhanced, "提炼的知识片段：embedding 向量随正文落库，检索排序走 scoring::lexical_first（先比有没有词面证据、再比余弦幅度）+ scoring::keeps 正证据 P25 分位截断，命中经 as_stable_prefix 注入稳定前缀（含余弦/重排单测）", Real, "hermes semantic"),
+        cap!("mem.semantic", "语义记忆", CapabilityGroup::Memory, CapabilityTier::Enhanced, "提炼的知识片段：embedding 向量随正文落库，检索排序走 scoring::lexical_first（先比有没有词面证据、再比余弦幅度）+ scoring::keeps 正证据 P60 分位截断，命中经 as_stable_prefix 注入稳定前缀（含余弦/重排单测）", Real, "hermes semantic"),
         cap!("mem.project", "项目记忆", CapabilityGroup::Memory, CapabilityTier::Exclusive, "项目级长期约定", Real, "nexustar project_memory"),
         cap!("mem.evolutionary", "自进化记忆", CapabilityGroup::Memory, CapabilityTier::Exclusive, "从经验中沉淀可复用策略", Partial, "hermes evolutionary"),
         cap!("mem.persistent", "跨会话记忆持久化", CapabilityGroup::Memory, CapabilityTier::Enhanced, "User/Feedback/Auto 三类记忆 JSON 落盘，跨会话沉淀", Real, "claude-mem cross-session"),
@@ -277,8 +277,6 @@ fn build_capabilities() -> Vec<Capability> {
         cap!("dsh.sidebar.open_path", "Better Sidebar 打开路径",CapabilityGroup::CoreLoop, CapabilityTier::Enhanced, "/open 切到文件树并记下目标 path：字段 sidebar_open_path 由 dispatch 写入，当前没有任何渲染消费者（只有单测读它），故「聚焦并展开节点」尚未成立", Partial, "DSH plugin: better-sidebar"),
 
         // ··· Router 路由套件（3）
-        cap!("dsh.router.set_mode",   "Router 切换模式",   CapabilityGroup::Orchestration, CapabilityTier::Enhanced, "plan/execute/weak 三档 profile 的枚举与读写原语在，但除单测与端到端夹具外无人消费——真实请求链不读这档 profile（按意图选模型的那条见 `resolve_model`）", Partial, "DSH plugin: dsh-routing-suite"),
-        cap!("dsh.router.query",      "Router 查询模式",   CapabilityGroup::Orchestration, CapabilityTier::Enhanced, "查询当前活动的思维模式 profile 及子代理路由详情", Real, "DSH plugin: dsh-routing-suite"),
         cap!("dsh.router.auto_route", "Router 自动路由",   CapabilityGroup::Orchestration, CapabilityTier::Exclusive,"基于意图×复杂度启发式选 plan/execute/weak profile（resolve_model：IntentType×Complexity 规则+平局确定性）", Real, "DSH plugin: dsh-routing-suite"),
 
         // ··· Daily Usage 消费统计（6）
@@ -426,7 +424,7 @@ mod tests {
         let s = stats();
         assert_eq!(
             (s.total, s.implemented, s.real, s.partial, s.narrative),
-            (97, 94, 79, 15, 3),
+            (95, 92, 78, 14, 3),
             "能力统计与 README 宣传不一致：请同步 README.md 的 capabilities 输出示例"
         );
     }

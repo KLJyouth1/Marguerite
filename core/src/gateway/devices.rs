@@ -6,9 +6,10 @@
 //! - **凭证加密落盘**：Home Assistant 长期令牌绝不写 `config.yaml`，一律经
 //!   [`crate::credentials`] 台账（`mg1:` 密文）落盘；base_url（非机密）存
 //!   `<data_dir>/devices.json`。
-//! - **危险分级人在回路**：L0 只读拒写；L1 安全写自动执行；L2(RequiresApproval) /
-//!   L3(PhysicalActuation) 必须经 [`crate::guard::approval_registry`] 抬升审批，
-//!   未批准 / 超时一律**不执行**（fail-closed）。
+//! - **实体授权 + 危险分级双重约束**：先由 [`crate::guard::device_perms`] 按实体裁决，
+//!   无策略 / 只读越权一律拒绝；只有实体策略与危险级都允许自动执行才直接写。
+//!   任一侧要求审批都经 [`crate::guard::approval_registry`] 抬升，未批准 / 超时一律
+//!   **不执行**（fail-closed）。策略是约束，危险级不是许可。
 //!
 //! 诚实软失败：未配置 HA（base_url 缺失或令牌缺失）时，list/status 返回空列表与
 //! `configured:false`，call 返回 `DEVICE_NOT_CONFIGURED`，**绝不崩、绝不伪造设备**。
@@ -25,9 +26,11 @@ use serde_json::{json, Value};
 use crate::credentials::{CredentialKey, CredentialRecord, CredentialsStore};
 use crate::devices::adapter::{parse_domain, validate_base_url};
 use crate::devices::{HazardLevel, HomeAssistantAdapter};
+use crate::events::{Envelope, EventType};
 use crate::gateway::methods::GatewayContext;
 use crate::gateway::protocol::RpcError;
 use crate::guard::approval_registry::global_registry;
+use crate::guard::device_perms::{AuthDecision, DenyReason, DevicePermissionPolicy};
 use crate::guard::gateway::{ApprovalGate, ApprovalOutcome, RiskLevel};
 use crate::persistence::config::Config;
 
@@ -131,32 +134,94 @@ pub async fn devices_list(_ctx: &GatewayContext, _params: &Value) -> Result<Valu
     }
 }
 
-/// `devices.status`：`{ configured, transport, entity_count, airgap }`。
+/// `devices.status`：连接快照 + 本进程 EventBus 回放中的设备执行回执。
 ///
 /// 只读快照，不打真网；`entity_count` 是最近一次 `devices.list` 的真实计数。
-pub fn devices_status(_ctx: &GatewayContext) -> Value {
+/// `receipts` 可按 `approval_id` 查询真实成功/失败；它来自有界内存回放，重启不保留，
+/// 因此 `receipts_persistent=false`，不冒充持久化台账。
+pub fn devices_status(ctx: &GatewayContext) -> Value {
     let resolved = resolve_ha();
     let configured = resolved.is_some();
     let airgap = resolved.map(|h| h.airgap).unwrap_or(false);
     let entity_count = LAST_ENTITY_COUNT.load(Ordering::Relaxed);
+    let receipts: Vec<Value> = ctx
+        .bus
+        .history_all()
+        .into_iter()
+        .filter_map(|envelope| {
+            (envelope.payload["event"] == "device.service.receipt").then_some(envelope.payload)
+        })
+        .collect();
     json!({
         "ok": true,
         "configured": configured,
         "transport": if configured { "local" } else { "none" },
         "entity_count": entity_count,
         "airgap": airgap,
+        "receipts": receipts,
+        "receipts_persistent": false,
     })
+}
+
+/// 从操作员维护的本地策略文件读取实体授权；缺失或损坏都回落为空策略，fail-closed。
+/// RPC 参数不得直接提供策略，避免调用方给自己提权。
+fn load_permission_policy() -> DevicePermissionPolicy {
+    std::fs::read_to_string(Config::data_dir().join("device-permissions.json"))
+        .ok()
+        .and_then(|raw| serde_json::from_str(&raw).ok())
+        .unwrap_or_default()
+}
+
+/// 策略与危险级叠加：策略可以收紧，危险级也可以收紧，但二者都不能替对方放宽。
+/// 特别是 Auto + L2/L3 仍须审批——策略是约束，危险级不是许可。
+fn authorize_call(
+    policy: &DevicePermissionPolicy,
+    entity_id: &str,
+    action: &str,
+    hazard: HazardLevel,
+) -> AuthDecision {
+    match (policy.authorize(entity_id, action, hazard), hazard) {
+        (AuthDecision::Allow, HazardLevel::RequiresApproval) => AuthDecision::RequireApproval {
+            human_in_loop: false,
+        },
+        (AuthDecision::Allow, HazardLevel::PhysicalActuation) => AuthDecision::RequireApproval {
+            human_in_loop: true,
+        },
+        (AuthDecision::RequireApproval { .. }, HazardLevel::PhysicalActuation) => {
+            AuthDecision::RequireApproval {
+                human_in_loop: true,
+            }
+        }
+        (decision, _) => decision,
+    }
+}
+
+fn policy_deny_error(entity_id: &str, action: &str, reason: DenyReason) -> RpcError {
+    match reason {
+        DenyReason::PolicyMissing => RpcError::new(
+            "DEVICE_POLICY_MISSING",
+            format!("实体 {entity_id} 的动作 {action} 未配置授权策略，按 fail-closed 拒绝"),
+        ),
+        DenyReason::ReadOnlyViolation => RpcError::new(
+            "DEVICE_READ_ONLY_VIOLATION",
+            format!("实体 {entity_id} 的策略为只读，拒绝写服务 {action}"),
+        ),
+        DenyReason::ForbiddenNoHumanInLoop => RpcError::new(
+            "DEVICE_HUMAN_IN_LOOP_REQUIRED",
+            format!("实体 {entity_id} 的动作 {action} 必须逐次人工批准"),
+        ),
+    }
 }
 
 /// `devices.call`：按 entity_id + action 调用设备服务。
 ///
-/// 分级执行（[`HazardLevel::classify`]）：
-/// - L0 只读 → 拒写（`DEVICE_READ_ONLY`）；
-/// - L1 安全写 → 直接执行；
-/// - L2 / L3 → 抬升审批（[`ApprovalGate`] + 全局注册表），立即返回
+/// 执行顺序：先算 [`HazardLevel::classify`]，再读取实体策略并叠加裁决。
+/// - L0 只读域 / 无实体策略 / 只读策略写越权 → 拒绝并返回可查询的错误码；
+/// - 实体策略与危险级都允许自动执行 → 直接执行；
+/// - 任一侧要求审批 → 抬升审批（[`ApprovalGate`] + 全局注册表），立即返回
 ///   `{status:"pending", approval_id}`；后台任务轮询裁决，**批准才执行，
 ///   拒绝 / 超时一律不执行**。
-pub async fn devices_call(_ctx: &GatewayContext, params: &Value) -> Result<Value, RpcError> {
+pub async fn devices_call(ctx: &GatewayContext, params: &Value) -> Result<Value, RpcError> {
     let entity_id = params
         .get("entity_id")
         .and_then(Value::as_str)
@@ -187,9 +252,10 @@ pub async fn devices_call(_ctx: &GatewayContext, params: &Value) -> Result<Value
         ));
     }
 
-    match hazard {
-        HazardLevel::ReadOnly => unreachable!(),
-        HazardLevel::SafeAuto => {
+    let policy = load_permission_policy();
+    match authorize_call(&policy, entity_id, action, hazard) {
+        AuthDecision::Deny { reason } => Err(policy_deny_error(entity_id, action, reason)),
+        AuthDecision::Allow => {
             let adapter = ha
                 .build_adapter()
                 .map_err(|e| RpcError::new("DEVICE_TRANSPORT", e))?;
@@ -199,16 +265,17 @@ pub async fn devices_call(_ctx: &GatewayContext, params: &Value) -> Result<Value
                 .map(|v| json!({"ok": true, "status": "executed", "hazard": "L1", "entity_id": entity_id, "action": action, "response": v}))
                 .map_err(|e| RpcError::new("DEVICE_HTTP", e.to_string()))
         }
-        HazardLevel::RequiresApproval | HazardLevel::PhysicalActuation => {
-            let risk = if hazard == HazardLevel::PhysicalActuation {
+        AuthDecision::RequireApproval { human_in_loop } => {
+            let risk = if human_in_loop || hazard == HazardLevel::PhysicalActuation {
                 RiskLevel::High
             } else {
                 RiskLevel::Medium
             };
-            let hazard_name = if hazard == HazardLevel::PhysicalActuation {
-                "L3"
-            } else {
-                "L2"
+            let hazard_name = match hazard {
+                HazardLevel::PhysicalActuation => "L3",
+                HazardLevel::RequiresApproval => "L2",
+                HazardLevel::SafeAuto => "L1",
+                HazardLevel::ReadOnly => "L0",
             };
 
             // 多 pending：本门可同时挂起多条，不再有「已有审批在途」的忙分支。
@@ -218,6 +285,8 @@ pub async fn devices_call(_ctx: &GatewayContext, params: &Value) -> Result<Value
                 "action": action,
                 "domain": domain,
                 "hazard": hazard_name,
+                "permission_tier": policy.tier_of(entity_id).map(|tier| tier.as_u8()),
+                "human_in_loop": human_in_loop,
             })
             .to_string();
             let pending = gate.request("devices.call", args, risk);
@@ -231,15 +300,51 @@ pub async fn devices_call(_ctx: &GatewayContext, params: &Value) -> Result<Value
             let airgap = ha.airgap;
             let eid = entity_id.to_string();
             let act = action.to_string();
+            let bus = ctx.bus.clone();
             tokio::spawn(async move {
                 loop {
                     match gate.outcome(&approval_id_task) {
                         ApprovalOutcome::Approved => {
-                            if let Ok(adapter) =
-                                HomeAssistantAdapter::try_new(base_url, token, airgap)
-                            {
-                                let _ = adapter.call_service(&eid, &act).await;
-                            }
+                            let receipt_id = approval_id_task.clone();
+                            let (event_type, receipt) =
+                                match HomeAssistantAdapter::try_new(base_url, token, airgap) {
+                                    Ok(adapter) => match adapter.call_service(&eid, &act).await {
+                                        Ok(response) => (
+                                            EventType::ToolResult,
+                                            json!({
+                                                "event": "device.service.receipt",
+                                                "approval_id": receipt_id,
+                                                "status": "succeeded",
+                                                "entity_id": eid,
+                                                "action": act,
+                                                "response": response,
+                                            }),
+                                        ),
+                                        Err(error) => (
+                                            EventType::Error,
+                                            json!({
+                                                "event": "device.service.receipt",
+                                                "approval_id": receipt_id,
+                                                "status": "failed",
+                                                "entity_id": eid,
+                                                "action": act,
+                                                "error": error.to_string(),
+                                            }),
+                                        ),
+                                    },
+                                    Err(error) => (
+                                        EventType::Error,
+                                        json!({
+                                            "event": "device.service.receipt",
+                                            "approval_id": receipt_id,
+                                            "status": "failed",
+                                            "entity_id": eid,
+                                            "action": act,
+                                            "error": error.to_string(),
+                                        }),
+                                    ),
+                                };
+                            bus.publish(Envelope::new(event_type, receipt, approval_id_task));
                             break;
                         }
                         ApprovalOutcome::Denied | ApprovalOutcome::Timeout => break,

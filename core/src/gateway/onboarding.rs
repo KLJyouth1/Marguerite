@@ -890,6 +890,15 @@ pub(crate) async fn onboarding_provider_probe(params: &Value) -> Value {
     let url = target.url;
     let body = target.body;
 
+    if let Err(blocked) = crate::sandbox::policy_store::egress_guard::check() {
+        return json!({
+            "ok": false,
+            "connected": false,
+            "code": blocked.code(),
+            "error": blocked.message(),
+        });
+    }
+
     let client = match reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(15))
         .build()

@@ -279,12 +279,18 @@ pub fn register_builtin_tools_with_roots(
                         return err("research 需要非空的 query 参数".into(), "INVALID_PARAMS");
                     }
                     let pipeline = cap.research(&query, None).await;
-                    ok(format!(
-                        "研究完成（{} 个步骤，状态 {}）。\n\n{}",
-                        pipeline.steps.len(),
-                        pipeline.status,
-                        pipeline.final_report
-                    ))
+                    match pipeline.status.as_str() {
+                        "done" => ok(format!(
+                            "研究完成（{} 个步骤）。\n\n{}",
+                            pipeline.steps.len(),
+                            pipeline.final_report
+                        )),
+                        "degraded" => err(pipeline.final_report, "RESEARCH_NO_SOURCES"),
+                        "not_configured" => {
+                            err(pipeline.final_report, "RESEARCH_NOT_CONFIGURED")
+                        }
+                        _ => err(pipeline.final_report, "RESEARCH_FAILED"),
+                    }
                 })
             }),
         ));

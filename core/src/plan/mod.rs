@@ -345,47 +345,103 @@ pub struct PlanRun {
 
 /// 计划读写线程（惰性启动）。
 ///
-/// 计划执行路径上 `PlanStore::save()` 被高频调用，而每次都是整份会话快照重写
-/// （历史曾无界增长，实测 463KB / 194 runs；现由 `prune_runs` 封顶，见 W4②）。
-/// 同步 `std::fs::write` 会把 tokio
-/// worker 占住，连带同 runtime 的 WebSocket 事件循环停摆——用户侧就是「一跑任务
-/// 就和后端断连」（tick 停发 → 前端心跳超时 → 被动重连）。
-///
-/// 这里用一条专用线程做磁盘 IO，并**按文件合并连续快照**（同一会话只落最后一份），
-/// 既移出关键路径，又避免并发写把文件写裂。
-static PLAN_WRITE_TX: std::sync::OnceLock<std::sync::mpsc::Sender<(PathBuf, String)>> =
+/// 磁盘 IO 仍在专用线程中合并执行，但每个会话都有明确的待写、已落盘或失败状态。
+/// 终态视图在快照尚未确认时必须返回 `persisted:false`，不能把「已投递」当成「已落盘」。
+#[derive(Debug)]
+struct PlanWriteRequest {
+    session: String,
+    path: PathBuf,
+    raw: String,
+}
+
+#[derive(Debug, Clone, Default)]
+struct PlanPersistenceStatus {
+    persisted: bool,
+    pending: bool,
+    error: Option<String>,
+}
+
+static PLAN_WRITE_TX: std::sync::OnceLock<std::sync::mpsc::Sender<PlanWriteRequest>> =
     std::sync::OnceLock::new();
 
-fn plan_write_tx() -> Option<&'static std::sync::mpsc::Sender<(PathBuf, String)>> {
+fn plan_persistence_registry() -> &'static Mutex<HashMap<String, PlanPersistenceStatus>> {
+    static REGISTRY: OnceLock<Mutex<HashMap<String, PlanPersistenceStatus>>> = OnceLock::new();
+    REGISTRY.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn set_plan_persistence(
+    session: &str,
+    persisted: bool,
+    pending: bool,
+    error: Option<String>,
+) {
+    plan_persistence_registry()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(
+            session.to_string(),
+            PlanPersistenceStatus {
+                persisted,
+                pending,
+                error,
+            },
+        );
+}
+
+fn plan_persistence(session: &str) -> PlanPersistenceStatus {
+    plan_persistence_registry()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(session)
+        .cloned()
+        .unwrap_or_else(|| PlanPersistenceStatus {
+            // 启动后读到的既有计划确实来自磁盘；新会话则由 save 先登记 pending。
+            persisted: PlanStore::session_path(session).is_file(),
+            pending: false,
+            error: None,
+        })
+}
+
+fn write_plan_snapshot(session: &str, path: &Path, raw: &str) -> Result<(), String> {
+    let result = (|| {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)
+                .map_err(|e| format!("创建计划快照目录失败 {}: {e}", dir.display()))?;
+        }
+        crate::persistence::write_json_atomic(path, raw)
+            .map_err(|e| format!("写入计划快照失败 {}: {e}", path.display()))
+    })();
+    match &result {
+        Ok(()) => set_plan_persistence(session, true, false, None),
+        Err(error) => {
+            set_plan_persistence(session, false, false, Some(error.clone()));
+        }
+    }
+    result
+}
+
+fn plan_write_tx() -> Option<&'static std::sync::mpsc::Sender<PlanWriteRequest>> {
     Some(PLAN_WRITE_TX.get_or_init(|| {
-        let (tx, rx) = std::sync::mpsc::channel::<(PathBuf, String)>();
+        let (tx, rx) = std::sync::mpsc::channel::<PlanWriteRequest>();
         let spawned = std::thread::Builder::new()
             .name("marguerite-plan-writer".to_string())
             .spawn(move || {
                 while let Ok(first) = rx.recv() {
                     // 合并连续快照：同一文件只落最后一份，更早的中间态已被后续状态覆盖。
-                    // 不同会话的文件互不覆盖（按 PathBuf 分组）。
-                    let mut pending: HashMap<PathBuf, String> = HashMap::new();
-                    pending.insert(first.0, first.1);
-                    while let Ok((path, raw)) = rx.try_recv() {
-                        pending.insert(path, raw);
+                    let mut pending: HashMap<PathBuf, (String, String)> = HashMap::new();
+                    pending.insert(first.path, (first.session, first.raw));
+                    while let Ok(request) = rx.try_recv() {
+                        pending.insert(request.path, (request.session, request.raw));
                     }
-                    for (path, raw) in pending {
-                        if let Some(dir) = path.parent() {
-                            let _ = std::fs::create_dir_all(dir);
-                        }
-                        // 先写临时文件再原子替换，避免读者看到半份 JSON。
-                        let tmp = path.with_extension("json.tmp");
-                        if std::fs::write(&tmp, &raw).is_ok() {
-                            let _ = std::fs::rename(&tmp, &path);
-                        } else {
-                            let _ = std::fs::write(&path, &raw);
+                    for (path, (session, raw)) in pending {
+                        if let Err(error) = write_plan_snapshot(&session, &path, &raw) {
+                            tracing::warn!(session = %session, error = %error, "计划快照异步落盘失败");
                         }
                     }
                 }
             });
         if spawned.is_err() {
-            tracing::warn!("计划库写线程启动失败，退回同步落盘");
+            tracing::warn!("计划库写线程启动失败，发送方会记录持久化失败");
         }
         tx
     }))
@@ -745,24 +801,30 @@ impl PlanStore {
                     .collect(),
                 runs_pruned: self.runs_pruned,
             };
-            let Ok(raw) = serde_json::to_string_pretty(&snapshot) else {
-                continue;
-            };
             let path = Self::session_path(&session);
-            // 落盘卸载到专用线程：`save()` 在计划执行的关键路径上被高频调用
-            // （每步多次），而每次都是整份快照重写。
-            // 同步 `std::fs::write` 会把 tokio worker 占住数十毫秒到数秒，
-            // 连带同 runtime 的 WS 事件循环停摆——表现为长任务期间 tick 停发、
-            // 前端心跳超时后被动重连（「运行任务就和后端断连」的根因之一）。
-            // 这里只做序列化 + 投递，磁盘 IO 与并发合并在写线程里完成。
-            if let Some(tx) = plan_write_tx() {
-                let _ = tx.send((path, raw));
-            } else {
-                // 写线程尚未启动（极早期/测试）：直接同步写，保证不丢状态。
-                if let Some(dir) = path.parent() {
-                    let _ = std::fs::create_dir_all(dir);
+            let raw = match serde_json::to_string_pretty(&snapshot) {
+                Ok(raw) => raw,
+                Err(error) => {
+                    let message = format!("序列化计划快照失败 {session}: {error}");
+                    set_plan_persistence(&session, false, false, Some(message.clone()));
+                    tracing::warn!(session = %session, error = %message, "计划快照序列化失败");
+                    continue;
                 }
-                let _ = std::fs::write(&path, raw);
+            };
+            set_plan_persistence(&session, false, true, None);
+            if let Some(tx) = plan_write_tx() {
+                let request = PlanWriteRequest {
+                    session: session.clone(),
+                    path,
+                    raw,
+                };
+                if let Err(error) = tx.send(request) {
+                    let message = format!("计划快照写入任务投递失败: {error}");
+                    set_plan_persistence(&session, false, false, Some(message.clone()));
+                    tracing::warn!(session = %session, error = %message, "计划快照写入任务投递失败");
+                }
+            } else if let Err(error) = write_plan_snapshot(&session, &path, &raw) {
+                tracing::warn!(session = %session, error = %error, "计划快照同步落盘失败");
             }
         }
     }
@@ -771,19 +833,16 @@ impl PlanStore {
     /// 否则「标记已写但数据没落盘」会导致下次启动既不能读旧文件、也没有新文件）。
     fn persist_session_file(&self, plans_dir: &Path, session: &str) -> bool {
         let snapshot = self.snapshot_for(session);
-        let Ok(raw) = serde_json::to_string_pretty(&snapshot) else {
-            return false;
+        let raw = match serde_json::to_string_pretty(&snapshot) {
+            Ok(raw) => raw,
+            Err(error) => {
+                let message = format!("序列化计划快照失败 {session}: {error}");
+                set_plan_persistence(session, false, false, Some(message));
+                return false;
+            }
         };
-        if std::fs::create_dir_all(plans_dir).is_err() {
-            return false;
-        }
         let path = plans_dir.join(Self::session_file_name(session));
-        let tmp = path.with_extension("json.tmp");
-        if std::fs::write(&tmp, &raw).is_ok() {
-            std::fs::rename(&tmp, &path).is_ok()
-        } else {
-            false
-        }
+        write_plan_snapshot(session, &path, &raw).is_ok()
     }
 
     /// 指定会话的快照（会话文件写入/单测分组验证共用）。
@@ -2339,6 +2398,7 @@ fn decompose(prompt: &str) -> Decomposition {
 }
 
 fn revision_view(r: &PlanRevision) -> Value {
+    let persistence = plan_persistence(&r.session_id);
     json!({
         "revisionId": r.revision_id,
         "planId": r.plan_id,
@@ -2355,10 +2415,14 @@ fn revision_view(r: &PlanRevision) -> Value {
         "supersededBy": r.superseded_by,
         "current": r.current,
         "createdAt": r.created_at,
+        "persisted": persistence.persisted,
+        "persistencePending": persistence.pending,
+        "persistence_error": persistence.error,
     })
 }
 
 fn run_view(r: &PlanRun) -> Value {
+    let persistence = plan_persistence(&r.session_id);
     json!({
         "runId": r.run_id,
         "planRevisionId": r.revision_id,
@@ -2382,6 +2446,9 @@ fn run_view(r: &PlanRun) -> Value {
         "createdAt": r.created_at,
         "startedAt": r.started_at,
         "finishedAt": r.finished_at,
+        "persisted": persistence.persisted,
+        "persistencePending": persistence.pending,
+        "persistence_error": persistence.error,
     })
 }
 
@@ -3033,11 +3100,17 @@ pub fn handoff_summary(session: &str) -> Option<PlanHandoff> {
     Some(out)
 }
 
+/// 上下文用量达到这个比例就触发重规划。分子/分母必须成对修改。
+const REPLAN_USED_NUMERATOR: usize = 3;
+const REPLAN_USED_DENOMINATOR: usize = 4;
+
 /// 预算是否已接近上限（≥ 75%）：runner 在硬停前触发一次自动重规划。
 ///
 /// 纯函数，便于单测钉住「接近」的定义；`max=0` 时永不触发（没有预算就没有上限）。
 pub fn budget_near_limit(used: usize, max: usize) -> bool {
-    max > 0 && used.saturating_mul(4) >= max.saturating_mul(3)
+    max > 0
+        && used.saturating_mul(REPLAN_USED_DENOMINATOR)
+            >= max.saturating_mul(REPLAN_USED_NUMERATOR)
 }
 
 /// 自动重规划入口（runner 用）：加锁 + 调用 [`PlanStore::auto_replan`]。
@@ -4212,6 +4285,32 @@ mod tests {
             finished_at,
             terminal_reason: None,
         }
+    }
+
+    #[test]
+    fn terminal_run_view_reports_snapshot_write_failure() {
+        let root = std::env::temp_dir().join(format!("mgt-plan-persist-fail-{}", Uuid::new_v4()));
+        std::fs::create_dir_all(&root).expect("创建测试根目录");
+        std::fs::write(root.join("plans"), "blocks plans directory").expect("创建写入阻挡文件");
+        let session = format!("persist-fail-{}", Uuid::new_v4());
+        let mut run = run_of("run-persist-fail", RunStatus::Completed, Some(1));
+        run.session_id = session.clone();
+        let mut store = PlanStore::default();
+        store.runs.push(run.clone());
+
+        assert!(
+            !store.persist_session_file(&root.join("plans"), &session),
+            "夹具前提：计划快照必须写入失败"
+        );
+        let view = run_view(&run);
+        assert_eq!(view["persisted"], false, "终态不得假称已落盘: {view}");
+        assert!(
+            view["persistence_error"]
+                .as_str()
+                .is_some_and(|e| !e.is_empty()),
+            "终态必须携带持久化失败原因: {view}"
+        );
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     fn ids(store: &PlanStore) -> Vec<String> {

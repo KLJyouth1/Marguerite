@@ -1,5 +1,11 @@
 <template>
-  <template v-for="(message, index) in messages" :key="chatMessageKey(message, index)">
+  <div
+    v-if="virtualized"
+    class="chat-virtual-pad chat-virtual-pad--top"
+    :style="{ height: `${topPad}px` }"
+    aria-hidden="true"
+  />
+  <template v-for="({ message, index, key }) in displayedMessages" :key="key">
     <!-- 单一阅读列：历史水合与实时气泡共用同一行容器。行内容器（.msg-ai /
          .msg-user / .chat-compaction-event）在自己的 scoped 规则里就是左对齐的
          「上限宽度 + 左起点」，本组件不再叠加任何 `>` 覆盖（覆盖只在某一种 DOM
@@ -10,8 +16,10 @@
         'chat-turn-row--group-start': message.showHeader,
         'chat-turn-row--group-cont': !message.showHeader
           && (message.displayRole === 'user' || message.displayRole === 'assistant'),
+        'chat-turn-row--message-target': isMessageHighlighted(message),
       }"
       :data-chat-turn-row="chatMessageKey(message, index)"
+      :ref="element => setRowRef(element, key)"
     >
       <slot
         v-if="message.isRouterStrip"
@@ -103,10 +111,16 @@
       />
     </div>
   </template>
+  <div
+    v-if="virtualized"
+    class="chat-virtual-pad chat-virtual-pad--bottom"
+    :style="{ height: `${bottomPad}px` }"
+    aria-hidden="true"
+  />
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, toRef } from 'vue'
 import AssistantMessage from '@/components/chat/AssistantMessage.vue'
 import CompactionEvent from '@/components/chat/CompactionEvent.vue'
 import SystemMessage from '@/components/chat/SystemMessage.vue'
@@ -121,9 +135,15 @@ import type {
 import type { ArtifactPayload } from '@/types/rpc'
 import type { PlanCardAction, PlanCardActionTarget } from '@/types/plans'
 import { chatMessageKey } from '@/utils/chat/messageIdentity'
+import { useDynamicWindow } from '@/composables/useDynamicWindow'
 
 const props = defineProps<{
   messages: ChatRenderedMessage[]
+  scrollContainer?: HTMLElement | null
+  virtualize?: boolean
+  virtualOverscan?: number
+  virtualEstimateHeight?: number
+  highlightedMessageId?: string
   /** 本轮小结只挂在最后一条 assistant 上，历史轮次保持简短。 */
   lastAssistantIndex?: number
   shareMode: boolean
@@ -150,6 +170,39 @@ const props = defineProps<{
   canReplan?: boolean
   isStreaming?: boolean
 }>()
+
+const virtualized = computed(() => (
+  Boolean(props.scrollContainer)
+  && (props.virtualize === true || props.messages.length > 80)
+))
+const dynamicWindow = useDynamicWindow({
+  items: toRef(props, 'messages'),
+  scrollContainer: toRef(props, 'scrollContainer'),
+  getKey: (message, index) => String(`${props.sessionKey ?? ''}:${chatMessageKey(message, index)}`),
+  estimateHeight: computed(() => props.virtualEstimateHeight ?? 120),
+  overscan: computed(() => props.virtualOverscan ?? 6),
+})
+const topPad = computed(() => virtualized.value ? dynamicWindow.topPad.value : 0)
+const bottomPad = computed(() => virtualized.value ? dynamicWindow.bottomPad.value : 0)
+const displayedMessages = computed(() => {
+  if (virtualized.value) {
+    return dynamicWindow.visible.value.map(entry => ({
+      message: entry.item,
+      index: entry.index,
+      key: entry.key,
+    }))
+  }
+  return props.messages.map((message, index) => ({
+    message,
+    index,
+    key: chatMessageKey(message, index),
+  }))
+})
+function setRowRef(element: unknown, key: string) {
+  if (element !== null && !(element instanceof Element)) return
+  if (virtualized.value || element === null) dynamicWindow.setRowRef(key, element)
+}
+defineExpose({ scrollToIndex: dynamicWindow.scrollToIndex })
 
 defineEmits<{
   editMessage: [message: ChatRenderedMessage]
@@ -238,6 +291,14 @@ function turnStartTs(index: number): string | number | null {
   }
   return null
 }
+
+function isMessageHighlighted(message: ChatRenderedMessage): boolean {
+  const target = props.highlightedMessageId
+  if (!target) return false
+  return message.messageId === target
+    || message.id === target
+    || (message.toolCalls?.some(call => call.toolId === target) ?? false)
+}
 </script>
 
 <style>
@@ -252,6 +313,10 @@ function turnStartTs(index: number): string | number | null {
      → AssistantMessage.vue / UserMessage.vue / CompactionEvent.vue
    口径：max-width = --chat-col-start，左起点 = --chat-gutter，text-align: start。
    守卫：src/styles/chat-reading-column.contract.test.ts */
+.chat-virtual-pad {
+  flex: 0 0 auto;
+}
+
 .chat-turn-row {
   display: flex;
   flex-direction: column;
@@ -268,5 +333,11 @@ function turnStartTs(index: number): string | number | null {
 
 .chat-turn-row--group-start {
   --chat-row-pad-top: 0.625rem;
+}
+
+.chat-turn-row--message-target {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  outline: 1px solid color-mix(in srgb, var(--accent) 62%, transparent);
+  outline-offset: 4px;
 }
 </style>

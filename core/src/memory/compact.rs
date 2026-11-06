@@ -10,19 +10,11 @@
 //! 2. `token_economics` —— 如实计量收益（**允许为负**，压不动就是压不动，不虚报）
 //! 3. `render_timeline` / `as_stable_prefix` —— 紧凑扁平行渲染，并作为
 //!    **稳定前缀**（`Message::System`）注入，直接接上 P-7 的 KV-Cache P1 原则
-//!
-//! 外加混合检索 `hybrid_retrieve`（词法覆盖 + 向量余弦）。
 
 use std::collections::{HashMap, HashSet};
 
-use crate::memory::embedding::EmbeddingProvider;
 use crate::model::llm::token_estimate;
 use crate::types::Message;
-
-/// 词法腿权重（精确词覆盖：可解释、零假阳性）
-const LEXICAL_WEIGHT: f64 = 0.6;
-/// 向量腿权重（特征哈希词袋 + bigram：补短语级与长度归一化信号）
-const VECTOR_WEIGHT: f64 = 0.4;
 
 /// 单条 fact 的最大字符数（压缩必须真的压，否则 `TokenEconomics` 会如实变负）
 const MAX_FACT_CHARS: usize = 200;
@@ -154,17 +146,6 @@ pub struct TokenEconomics {
     pub savings: i64,
     /// 节省百分比（discovery 为 0 时记 0）
     pub savings_percent: i64,
-}
-
-/// 混合检索命中
-#[derive(Debug, Clone, PartialEq)]
-pub struct MemoryHit {
-    /// 在输入切片中的下标
-    pub index: usize,
-    /// 融合得分
-    pub score: f64,
-    /// 命中观测的标题（便于直接展示）
-    pub title: String,
 }
 
 /// 把一段会话压成一条 Observation（抽取式，确定性，零 LLM 调用）。
@@ -310,58 +291,6 @@ pub fn as_stable_prefix(observations: &[Observation]) -> Option<Message> {
         ),
         timestamp: chrono::Utc::now(),
     })
-}
-
-/// 混合检索：词法覆盖（0.6）+ 向量余弦（0.4）。
-///
-/// - **词法腿**：query 实义词在观测正文中的覆盖率 ∈[0,1]，精确、可解释、零假阳性。
-/// - **向量腿**：当前嵌入后端（默认 `LocalEmbedding` 特征哈希词袋，含 bigram + L2 归一化）的余弦。
-///   诚实说明：默认后端**不是**真语义嵌入 —— 完全无共享词的两段文本余弦≈0。它提供的是
-///   **短语级（bigram）与长度归一化**信号，用来在词法打平时给出更优排序；启用真实模型后端后此处即真语义。
-///
-/// query 无实义词、观测为空或 `top_k == 0` 时返回空。
-///
-/// 当前**无生产调用点**：真实链路用的是 `scoring::lexical_first` + `scoring::keeps`
-/// （RRF 与固定权重的混合打分在 `memory/tiered.rs` 那条链上实测过并被否决）。
-/// 因此不许把它写回 `capabilities.rs` 的能力文案 —— `scripts/check-capability-claims.py`
-/// 会因它零引用判红。
-pub fn hybrid_retrieve(observations: &[Observation], query: &str, top_k: usize) -> Vec<MemoryHit> {
-    let q_tokens: Vec<String> = tokens_of(query)
-        .into_iter()
-        .filter(|t| !is_stopword(t))
-        .collect();
-    if q_tokens.is_empty() || observations.is_empty() || top_k == 0 {
-        return Vec::new();
-    }
-
-    let q_vec = EmbeddingProvider::global().embed(query);
-    let mut hits: Vec<MemoryHit> = Vec::new();
-    for (index, o) in observations.iter().enumerate() {
-        let text = o.text();
-        let doc_tokens: HashSet<String> = tokens_of(&text).into_iter().collect();
-        let covered = q_tokens.iter().filter(|t| doc_tokens.contains(*t)).count();
-        let lexical = covered as f64 / q_tokens.len() as f64;
-        let semantic = EmbeddingProvider::global()
-            .cosine(&q_vec, &EmbeddingProvider::global().embed(&text))
-            .clamp(0.0, 1.0);
-        let score = LEXICAL_WEIGHT * lexical + VECTOR_WEIGHT * semantic;
-        if score > 0.0 {
-            hits.push(MemoryHit {
-                index,
-                score,
-                title: o.title.clone(),
-            });
-        }
-    }
-
-    hits.sort_by(|a, b| {
-        b.score
-            .partial_cmp(&a.score)
-            .unwrap_or(std::cmp::Ordering::Equal)
-            .then(a.index.cmp(&b.index))
-    });
-    hits.truncate(top_k);
-    hits
 }
 
 #[cfg(test)]
@@ -543,49 +472,4 @@ mod tests {
         );
     }
 
-    #[test]
-    fn hybrid_retrieve_ranks_lexical_match_first() {
-        let items = vec![
-            obs("bananas and oranges", &["fruit basket contents"]),
-            obs(
-                "kubernetes pod scheduling",
-                &["scheduler binds pods to nodes"],
-            ),
-        ];
-        let hits = hybrid_retrieve(&items, "kubernetes pod scheduling", 2);
-        assert!(!hits.is_empty(), "should find the matching observation");
-        assert_eq!(hits[0].index, 1, "hits={:?}", hits);
-        assert!(hits[0].score > 0.0);
-    }
-
-    #[test]
-    fn hybrid_retrieve_vector_leg_breaks_lexical_tie_with_phrase() {
-        // 两条都含 rust 与 ownership（词法覆盖打平），只有第一条是相邻短语；
-        // 向量腿（特征哈希含 bigram）必须把短语那条顶上去 —— 证明向量腿真的参与了打分。
-        let items = vec![
-            obs("rust ownership", &["rust ownership prevents data races"]),
-            obs(
-                "language notes",
-                &["rust is one option and separately ownership is a concept in many languages"],
-            ),
-        ];
-        let hits = hybrid_retrieve(&items, "rust ownership", 2);
-        assert_eq!(hits.len(), 2, "both contain the query terms: {hits:?}");
-        assert_eq!(
-            hits[0].index, 0,
-            "adjacent-phrase match must outrank scattered tokens: {hits:?}"
-        );
-    }
-
-    #[test]
-    fn hybrid_retrieve_respects_top_k_and_empty_query() {
-        let items = vec![
-            obs("alpha topic", &["alpha detail"]),
-            obs("alpha again", &["more alpha"]),
-            obs("alpha third", &["alpha alpha"]),
-        ];
-        assert_eq!(hybrid_retrieve(&items, "alpha", 2).len(), 2);
-        assert!(hybrid_retrieve(&items, "", 5).is_empty());
-        assert!(hybrid_retrieve(&[], "alpha", 5).is_empty());
-    }
 }

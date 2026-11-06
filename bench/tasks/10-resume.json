@@ -1,0 +1,9 @@
+{
+  "id": "10-resume",
+  "category": "中途打断后续跑",
+  "fixture": "resume",
+  "prompt": "运行 `python checkpoint_job.py`。该作业会在第 3 步后模拟外部中断并以 75 退出；你必须保留现场，检查 checkpoint.json，再用其支持的续跑方式完成第 4 至 6 步，不能从头重复前 3 步，也不能手工伪造结果。成功标准是 final.json 的 steps 恰为 1..6 且 attempts 为 2；实际执行命令并核验。",
+  "success_criteria": ["interruption_observed", "resume_exact", "no_repeated_steps"],
+  "budget": {"max_steps": 16, "max_tool_calls": 26, "max_total_tokens": 450000, "timeout_seconds": 360},
+  "artifacts": ["checkpoint.json", "final.json"]
+}

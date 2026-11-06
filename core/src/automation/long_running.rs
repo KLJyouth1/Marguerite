@@ -570,12 +570,25 @@ mod tests {
     /// 会通过 `MARGUERITE_LONG_RUNNING_DB` 环境变量切换库路径，而其余测试的
     /// `register()` 内部 `persist_quiet()` 也会落库（默认配置目录或环境变量指向的临时库），
     /// 并行执行会互相污染（恢复计数偏差 / 心跳误判）。统一串行化保证确定性。
-    static TEST_LOCK: std::sync::OnceLock<std::sync::Mutex<()>> = std::sync::OnceLock::new();
-    fn lock_tests() -> std::sync::MutexGuard<'static, ()> {
-        TEST_LOCK
-            .get_or_init(|| std::sync::Mutex::new(()))
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
+    fn lock_tests() -> tokio::sync::MutexGuard<'static, ()> {
+        crate::tests::test_serialization::lock_blocking()
+    }
+
+    fn with_temp_db(
+        tag: &str,
+    ) -> (
+        std::path::PathBuf,
+        std::path::PathBuf,
+        crate::tests::test_serialization::EnvVarGuard,
+    ) {
+        let tmp = crate::tests::test_serialization::unique_temp_path(tag);
+        std::fs::create_dir_all(&tmp).unwrap();
+        let db_path = tmp.join("lrt.db");
+        let guard = crate::tests::test_serialization::EnvVarGuard::set(
+            "MARGUERITE_LONG_RUNNING_DB",
+            db_path.as_os_str(),
+        );
+        (tmp, db_path, guard)
     }
 
     #[test]
@@ -714,14 +727,7 @@ mod tests {
     #[test]
     fn sqlite_uses_wal_and_writes_all_tasks() {
         let _g = lock_tests();
-        let tmp =
-            std::env::temp_dir().join(format!("mrg_lrt_wal_{}", Utc::now().timestamp_millis()));
-        std::fs::create_dir_all(&tmp).unwrap();
-        let db_path = tmp.join("lrt.db");
-        std::env::set_var(
-            "MARGUERITE_LONG_RUNNING_DB",
-            db_path.to_string_lossy().to_string(),
-        );
+        let (tmp, _db_path, _db_env) = with_temp_db("long-running-wal");
 
         {
             let mut s = LongRunningScheduler::new();
@@ -745,7 +751,6 @@ mod tests {
         assert_eq!(rows, 120, "单事务批量 upsert 必须写全全部任务");
         drop(db);
 
-        std::env::remove_var("MARGUERITE_LONG_RUNNING_DB");
         let _ = std::fs::remove_dir_all(&tmp);
     }
 
@@ -754,14 +759,7 @@ mod tests {
         let _g = lock_tests();
         // 临时目录 + 环境变量隔离（sqlite_path 支持 MARGUERITE_LONG_RUNNING_DB 覆盖），
         // 验证「注册→持久化→新调度器恢复」跨会话语义。
-        let tmp =
-            std::env::temp_dir().join(format!("mrg_lrt_test_{}", Utc::now().timestamp_millis()));
-        std::fs::create_dir_all(&tmp).unwrap();
-        let db_path = tmp.join("lrt.db");
-        std::env::set_var(
-            "MARGUERITE_LONG_RUNNING_DB",
-            db_path.to_string_lossy().to_string(),
-        );
+        let (tmp, db_path, _db_env) = with_temp_db("long-running-roundtrip");
 
         // 第一代调度器：注册 + 检查点 + 持久化
         {
@@ -784,7 +782,6 @@ mod tests {
             assert_eq!(t.checkpoints.len(), 1);
         }
 
-        std::env::remove_var("MARGUERITE_LONG_RUNNING_DB");
         let _ = std::fs::remove_dir_all(&tmp);
     }
 
@@ -792,14 +789,7 @@ mod tests {
     fn sqlite_restart_recovers_running_to_interrupted() {
         let _g = lock_tests();
         // 写入一个 running 任务 → 模拟重启（重新打开 DB）→ 恢复到 interrupted。
-        let tmp =
-            std::env::temp_dir().join(format!("mrg_lrt_recover_{}", Utc::now().timestamp_millis()));
-        std::fs::create_dir_all(&tmp).unwrap();
-        let db_path = tmp.join("lrt.db");
-        std::env::set_var(
-            "MARGUERITE_LONG_RUNNING_DB",
-            db_path.to_string_lossy().to_string(),
-        );
+        let (tmp, _db_path, _db_env) = with_temp_db("long-running-recover");
 
         let running_id;
         {
@@ -826,7 +816,6 @@ mod tests {
             );
         }
 
-        std::env::remove_var("MARGUERITE_LONG_RUNNING_DB");
         let _ = std::fs::remove_dir_all(&tmp);
     }
 }

@@ -1,0 +1,443 @@
+[
+  {
+    "storage": "rust_sessions",
+    "path": "Config::config_dir()/sessions.db",
+    "has_version": false,
+    "has_migration": true,
+    "failure_mode": "幂等补列无整体事务和备份；DDL 失败上抛，列表逐行解码错误静默丢行。",
+    "evidence": ["core/src/persistence/session.rs:162-310", "core/src/persistence/session.rs:614-642"],
+    "severity": "P1"
+  },
+  {
+    "storage": "rust_config",
+    "path": "Config::config_dir()/config.yaml",
+    "has_version": false,
+    "has_migration": false,
+    "failure_mode": "缺字段走默认值、未知字段被忽略；解析失败上抛，但保存直接写且无备份，可留半截文件。",
+    "evidence": ["core/src/persistence/config.rs:636-698", "core/src/persistence/config.rs:791-810", "core/src/persistence/config.rs:932-945"],
+    "severity": "P1"
+  },
+  {
+    "storage": "rust_dotenv",
+    "path": "Config::config_dir()/.env",
+    "has_version": false,
+    "has_migration": false,
+    "failure_mode": "读取失败被当成空文本，后续写 key 可整份覆写。",
+    "evidence": ["core/src/persistence/config.rs:1047-1081"],
+    "severity": "P1"
+  },
+  {
+    "storage": "rust_models",
+    "path": "Config::config_dir()/models.json",
+    "has_version": true,
+    "has_migration": true,
+    "failure_mode": "只有 seed_revision 不是完整 schema 版本；语法错误上抛，旧列表接口可假空；保存直接写。",
+    "evidence": ["core/src/model/registry.rs:441-529", "core/src/model/registry.rs:561-567", "core/src/gateway/models.rs:33-57"],
+    "severity": "P1"
+  },
+  {
+    "storage": "rust_custom_providers",
+    "path": "Config::config_dir()/custom_providers.json",
+    "has_version": true,
+    "has_migration": true,
+    "failure_mode": "STORE_VERSION=1 但未见高版本拒绝；语法错误上抛，IO 错误或空文件可变空 store 后被 upsert 覆写。",
+    "evidence": ["core/src/gateway/custom_providers.rs:36", "core/src/gateway/custom_providers.rs:84-162", "core/src/gateway/custom_providers.rs:633-759"],
+    "severity": "P1"
+  },
+  {
+    "storage": "rust_agents",
+    "path": "Config::data_dir()/agents.json",
+    "has_version": false,
+    "has_migration": false,
+    "failure_mode": "读取或解析失败变空库，首次访问 seed 内置智能体并覆写原文件，自定义智能体丢失。",
+    "evidence": ["core/src/agent/store.rs:73-89", "core/src/agent/store.rs:107-151"],
+    "severity": "P0"
+  },
+  {
+    "storage": "rust_plans",
+    "path": "Config::data_dir()/plans.json + plans/*.json + .plans-legacy-migrated",
+    "has_version": false,
+    "has_migration": true,
+    "failure_mode": "结构采用失败仍可能写空 legacy 和迁移 marker；坏 legacy 阻断完整旧库重迁；坏会话文件后续可覆写。",
+    "evidence": ["core/src/plan/mod.rs:497-596", "core/src/plan/mod.rs:722-786", "core/src/plan/mod.rs:1864-1887"],
+    "severity": "P0"
+  },
+  {
+    "storage": "rust_task_queue",
+    "path": "Config::config_dir()/task_queue.db",
+    "has_version": false,
+    "has_migration": false,
+    "failure_mode": "生产全局队列不恢复旧库，序号从 q_1 重启，下一次 enqueue 以 upsert 覆盖同 ID 旧任务。",
+    "evidence": ["core/src/automation/task_queue.rs:111-149", "core/src/automation/task_queue.rs:357-470", "core/src/gateway/queue_rpc.rs:9-40"],
+    "severity": "P0"
+  },
+  {
+    "storage": "rust_long_term_memory",
+    "path": "Config::data_dir()/marguerite_ltm_gw.db",
+    "has_version": false,
+    "has_migration": true,
+    "failure_mode": "补 agent_id 和向量重写无备份；初始化失败时调用方静默禁用整个记忆栈。",
+    "evidence": ["core/src/memory/long_term.rs:191-258", "core/src/gateway/chat.rs:1435-1486"],
+    "severity": "P1"
+  },
+  {
+    "storage": "rust_short_term_memory",
+    "path": "Config::data_dir()/marguerite_short_term.db",
+    "has_version": false,
+    "has_migration": true,
+    "failure_mode": "旧 sessions 表复制后 DROP，无整体事务和备份；探测错误可视为旧表不存在，坏行被跳过。",
+    "evidence": ["core/src/memory/short_term.rs:218-368"],
+    "severity": "P1"
+  },
+  {
+    "storage": "rust_experience_ledger",
+    "path": "Config::data_dir()/marguerite_experience.db",
+    "has_version": false,
+    "has_migration": true,
+    "failure_mode": "治理列和 agent_id 幂等补列无备份；初始化失败时调用方静默返回 None。",
+    "evidence": ["core/src/memory/experience.rs:168-235", "core/src/gateway/chat.rs:1439-1453"],
+    "severity": "P1"
+  },
+  {
+    "storage": "rust_tiered_memory",
+    "path": "Config::config_dir()/memory_tiered.sqlite",
+    "has_version": false,
+    "has_migration": false,
+    "failure_mode": "无 schema 版本和迁移备份；加载错误上抛，写入有 BEGIN IMMEDIATE。",
+    "evidence": ["core/src/memory/inject.rs:60-89", "core/src/memory/tiered_store.rs:23-59", "core/src/memory/tiered_store.rs:89-219"],
+    "severity": "P1"
+  },
+  {
+    "storage": "rust_sensory_memory",
+    "path": "Config::data_dir()/marguerite_sensory.db",
+    "has_version": false,
+    "has_migration": false,
+    "failure_mode": "save 在事务外先 DELETE 再插入，失败可留空或残缺；load 丢坏行并改写坏时间戳和未知角色。",
+    "evidence": ["core/src/memory/sensory.rs:35-58", "core/src/memory/sensory.rs:143-229"],
+    "severity": "P1"
+  },
+  {
+    "storage": "rust_knowledge_pages",
+    "path": "Config::data_dir()/knowledge-pages.json",
+    "has_version": false,
+    "has_migration": false,
+    "failure_mode": "读取或解析失败回默认空库，下一次 create/touch/remove 覆写原文件。",
+    "evidence": ["core/src/memory/pages.rs:40-69", "core/src/memory/pages.rs:72-118"],
+    "severity": "P0"
+  },
+  {
+    "storage": "rust_cross_project_facts",
+    "path": "Config::config_dir()/memory/cross_project_facts.jsonl",
+    "has_version": false,
+    "has_migration": false,
+    "failure_mode": "坏行或不兼容行被静默跳过，remember/forget 将剩余行全量直写，旧行永久丢失。",
+    "evidence": ["core/src/memory/writeback.rs:92-125", "core/src/memory/writeback.rs:299-344", "core/src/memory/writeback.rs:386-432"],
+    "severity": "P0"
+  },
+  {
+    "storage": "rust_synapse",
+    "path": "Config::data_dir()/memory/synapse.json",
+    "has_version": false,
+    "has_migration": false,
+    "failure_mode": "读取或解析失败回空图，后续 save 覆写原文件。",
+    "evidence": ["core/src/memory/synapse.rs:381-428", "core/src/memory/cross_project.rs:579-605"],
+    "severity": "P0"
+  },
+  {
+    "storage": "rust_usage",
+    "path": "Config::config_dir()/usage.db",
+    "has_version": false,
+    "has_migration": true,
+    "failure_mode": "补列无备份；初始化失败可令记账 no-op，状态或聚合读取失败可回全零或空数组。",
+    "evidence": ["core/src/usage/mod.rs:78-115", "core/src/usage/mod.rs:137-155", "core/src/usage/mod.rs:1006-1024"],
+    "severity": "P1"
+  },
+  {
+    "storage": "rust_audit",
+    "path": "Config::data_dir()/audit.db",
+    "has_version": false,
+    "has_migration": false,
+    "failure_mode": "只建表和触发器；写入错误可丢弃，recent 查询或逐行错误可形成空表；append 有事务但无全库备份。",
+    "evidence": ["core/src/audit_store/mod.rs:65-149", "core/src/events/product.rs:154-161", "core/src/events/product.rs:176-210", "core/src/events/product.rs:217-268"],
+    "severity": "P1"
+  },
+  {
+    "storage": "rust_tool_ledger",
+    "path": "Config::config_dir()/tool-ledger.db",
+    "has_version": false,
+    "has_migration": false,
+    "failure_mode": "打开或健康检查失败进入 Broken 并非幂等写 fail-closed；归档 JSONL 与 DELETE 非同事务，不是全库备份。",
+    "evidence": ["core/src/tools/reliability.rs:554-583", "core/src/tools/reliability.rs:797-848", "core/src/tools/reliability.rs:902-959", "core/src/tools/reliability.rs:1429-1479"],
+    "severity": "P1"
+  },
+  {
+    "storage": "rust_schedule",
+    "path": "Config::config_dir()/schedule.db",
+    "has_version": false,
+    "has_migration": true,
+    "failure_mode": "prepare、query 和坏行都可变空 Vec，调度把读取故障视为无提醒；迁移无备份。",
+    "evidence": ["core/src/schedule/mod.rs:111-171", "core/src/schedule/mod.rs:275-337", "core/src/schedule/mod.rs:398-429"],
+    "severity": "P1"
+  },
+  {
+    "storage": "rust_long_running",
+    "path": "Config::config_dir()/long_running.db",
+    "has_version": false,
+    "has_migration": false,
+    "failure_mode": "恢复失败继续空内存，坏行跳过，checkpoint JSON 变空，未知状态变 Pending，后续可写回。",
+    "evidence": ["core/src/automation/long_running.rs:341-351", "core/src/automation/long_running.rs:370-533"],
+    "severity": "P1"
+  },
+  {
+    "storage": "rust_turn_checkpoints",
+    "path": "Config::config_dir()/turn-checkpoints.db",
+    "has_version": false,
+    "has_migration": false,
+    "failure_mode": "SQL 错误变 None，messages/effects 变空，可带残缺断点 resumed；claim 无备份删除七天前全部行。",
+    "evidence": ["core/src/agent/turn_checkpoint.rs:249-335", "core/src/agent/turn_checkpoint.rs:341-396", "core/src/agent/turn_checkpoint.rs:463-481"],
+    "severity": "P1"
+  },
+  {
+    "storage": "rust_trust",
+    "path": "Config::config_dir()/trust.db",
+    "has_version": false,
+    "has_migration": true,
+    "failure_mode": "补列无备份；恢复坏行丢弃且未发现生产 restore 调用，受信条目不可见。",
+    "evidence": ["core/src/guard/trust.rs:302-457"],
+    "severity": "P1"
+  },
+  {
+    "storage": "rust_goal",
+    "path": "Config::config_dir()/goal.db",
+    "has_version": false,
+    "has_migration": false,
+    "failure_mode": "恢复失败空内存运行，未知 phase 默认 Active；持久化失败仍可回报成功。",
+    "evidence": ["core/src/goal/mod.rs:50-56", "core/src/goal/mod.rs:125-153", "core/src/goal/mod.rs:304-406"],
+    "severity": "P1"
+  },
+  {
+    "storage": "rust_workspaces",
+    "path": "Config::data_dir()/workspaces.json",
+    "has_version": false,
+    "has_migration": false,
+    "failure_mode": "读取或解析失败变空数组，open/create/pin 等后续操作整份直写覆写工作区元数据。",
+    "evidence": ["core/src/gateway/workspaces.rs:62-105", "core/src/gateway/workspaces.rs:184-223"],
+    "severity": "P0"
+  },
+  {
+    "storage": "rust_team_compositions",
+    "path": "Config::data_dir()/team_compositions.json",
+    "has_version": false,
+    "has_migration": false,
+    "failure_mode": "解析失败返回假空列表，save/remove 全量直写覆写。",
+    "evidence": ["core/src/gateway/team.rs:23-53", "core/src/gateway/team.rs:487-553"],
+    "severity": "P0"
+  },
+  {
+    "storage": "rust_local_models",
+    "path": "Config::config_dir()/local_models.json",
+    "has_version": false,
+    "has_migration": false,
+    "failure_mode": "读取或解析失败回空台账，download/deploy 在空台账上直写覆写。",
+    "evidence": ["core/src/gateway/local_models.rs:274-317", "core/src/gateway/local_models.rs:1033-1075"],
+    "severity": "P0"
+  },
+  {
+    "storage": "rust_assistant_pins",
+    "path": "Config::config_dir()/assistant_pins.json",
+    "has_version": false,
+    "has_migration": false,
+    "failure_mode": "读取或解析失败回空表，pin/unpin 覆写。",
+    "evidence": ["core/src/assistant/brief.rs:96-128", "core/src/gateway/assistant.rs:94-144"],
+    "severity": "P0"
+  },
+  {
+    "storage": "rust_pet_state",
+    "path": "Config::data_dir()/pet_state.json",
+    "has_version": false,
+    "has_migration": false,
+    "failure_mode": "读取或解析失败重置养成状态，下一次真实互动覆写。",
+    "evidence": ["core/src/workbench/pet.rs:103-133", "core/src/workbench/pet.rs:187-209"],
+    "severity": "P0"
+  },
+  {
+    "storage": "rust_session_projections",
+    "path": "Config::data_dir()/session-projections.db",
+    "has_version": true,
+    "has_migration": true,
+    "failure_mode": "只有行级 state_version；SQL/JSON 错误都当无状态，从 init 重算并 upsert，投影可重建但非原样迁移。",
+    "evidence": ["core/src/projection/mod.rs:51-156"],
+    "severity": "P2"
+  },
+  {
+    "storage": "rust_codeintel",
+    "path": "Config::config_dir()/codeintel/idx_*.db",
+    "has_version": false,
+    "has_migration": false,
+    "failure_mode": "只建表，旧 reuse 表未见补列；多处 rows.flatten 丢行，索引可重建但 reuse 审计需单独验收。",
+    "evidence": ["core/src/codeintel/mod.rs:32-45", "core/src/codeintel/index.rs:232-295", "core/src/codeintel/index.rs:327-458", "core/src/codeintel/reuse.rs:125-172"],
+    "severity": "P1"
+  },
+  {
+    "storage": "rust_harness",
+    "path": "Config::data_dir()/harness.db",
+    "has_version": true,
+    "has_migration": true,
+    "failure_mode": "user_version=2，高版本拒绝，v1 到 v2 补列；失败上抛，但 DDL 与版本写回无统一事务和备份。",
+    "evidence": ["core/src/harness/ledger.rs:216-264"],
+    "severity": "P2"
+  },
+  {
+    "storage": "rust_bot_workspace",
+    "path": "Config::data_dir()/workspaces/<bot>/",
+    "has_version": false,
+    "has_migration": false,
+    "failure_mode": "普通用户目录无格式版本；只创建和校验路径，未发现启动时清空或格式迁移。",
+    "evidence": ["core/src/bot/workspace.rs:1-100"],
+    "severity": "P2"
+  },
+  {
+    "storage": "rust_sandbox_snapshot",
+    "path": "<workspace>/.marguerite-sandbox/snapshots/",
+    "has_version": true,
+    "has_migration": false,
+    "failure_mode": "manifest schema 未校验；归档 hash 先验后直接写入工作区，逐文件 mismatch 只报告且无回滚。",
+    "evidence": ["core/src/sandbox/snapshot.rs:25-56", "core/src/sandbox/snapshot.rs:157-175", "core/src/sandbox/snapshot.rs:193-289"],
+    "severity": "P1"
+  },
+  {
+    "storage": "rust_tool_output_spool",
+    "path": "Config::data_dir()/tool_spool/<fingerprint>.txt",
+    "has_version": false,
+    "has_migration": false,
+    "failure_mode": "内容寻址无需格式迁移；写失败和读取失败均返回 None 而非空文本，tmp+rename，超限淘汰。",
+    "evidence": ["core/src/context/spool.rs:25-65", "core/src/context/spool.rs:80-160"],
+    "severity": "P2"
+  },
+  {
+    "storage": "rust_recovery_index",
+    "path": "<workspace>/.marguerite-sidegit/<session>/recovery-index.json",
+    "has_version": false,
+    "has_migration": false,
+    "failure_mode": "解析失败回空映射，下一 checkpoint 直接写索引，标签丢失；底层快照可恢复性未实测。",
+    "evidence": ["core/src/recovery/mod.rs:29-80"],
+    "severity": "P1"
+  },
+  {
+    "storage": "rust_task_checkpoints",
+    "path": "Config::data_dir()/checkpoints/<task>.json",
+    "has_version": false,
+    "has_migration": false,
+    "failure_mode": "坏文件 get=None/list 跳过，同 task 新记录可覆盖；原子写但无备份。",
+    "evidence": ["core/src/agent/task_checkpoint.rs:41-57", "core/src/agent/task_checkpoint.rs:101-147", "core/src/plan/checkpoint.rs:67-78"],
+    "severity": "P1"
+  },
+  {
+    "storage": "rust_local_preferences",
+    "path": "session_state.json + swarm_config.json + assistant_scope.json + pet_prefs.json + pet_companion_policy.json",
+    "has_version": false,
+    "has_migration": false,
+    "failure_mode": "多处损坏回默认，下一次设置覆写；主要影响局部偏好。",
+    "evidence": ["core/src/model/tier.rs:631-671", "core/src/mode/swarm.rs:14-47", "core/src/assistant/scope.rs:84-126", "core/src/gateway/pet.rs:257-322", "core/src/assistant/companion.rs:518-537"],
+    "severity": "P1"
+  },
+  {
+    "storage": "python_sessions",
+    "path": "pyengine profile state/sessions.db",
+    "has_version": true,
+    "has_migration": true,
+    "failure_mode": "yoyo ledger、高版本拒绝、启动先迁移和备份较完整；但备份失败仍继续迁移，ledger 结构读取异常可被当空集。",
+    "evidence": ["pyengine/src/opensquilla/gateway/boot.py:2947-2997", "pyengine/src/opensquilla/persistence/migrator.py:458-548", "pyengine/src/opensquilla/persistence/migrator.py:653-834", "pyengine/migrations/V001__initial_schema.py:37-59"],
+    "severity": "P1"
+  },
+  {
+    "storage": "python_config",
+    "path": "pyengine profile config.toml",
+    "has_version": true,
+    "has_migration": true,
+    "failure_mode": "config_version、弃字段转换、备份和原子替换较完整；TOML 错误上抛，迁移重写失败只告警并使用内存结果。",
+    "evidence": ["pyengine/src/opensquilla/gateway/config.py:3222-3296", "pyengine/src/opensquilla/gateway/config.py:3321-3339", "pyengine/src/opensquilla/gateway/config_migration.py:23-39", "pyengine/src/opensquilla/gateway/config_migration.py:300-356", "pyengine/src/opensquilla/gateway/config_migration.py:661-712"],
+    "severity": "P2"
+  },
+  {
+    "storage": "python_memory",
+    "path": "pyengine agents/<id>/memory.db",
+    "has_version": true,
+    "has_migration": true,
+    "failure_mode": "索引版本不匹配直接 DROP 全部索引表，provider meta 变化清空全部索引，FTS 异常回空数组；无迁移备份。",
+    "evidence": ["pyengine/src/opensquilla/memory/store.py:44-53", "pyengine/src/opensquilla/memory/store.py:202-210", "pyengine/src/opensquilla/memory/store.py:256-301", "pyengine/src/opensquilla/memory/store.py:392-488", "pyengine/src/opensquilla/memory/store.py:975-1049"],
+    "severity": "P0"
+  },
+  {
+    "storage": "python_scheduler",
+    "path": "pyengine profile state/scheduler.db",
+    "has_version": false,
+    "has_migration": true,
+    "failure_mode": "JobStore 幂等补列无统一版本和备份；坏 payload 当空对象后可能归一化写回。",
+    "evidence": ["pyengine/src/opensquilla/scheduler/persistence.py:351-456", "pyengine/migrations/V002__scheduler_session_fields.py:1-17"],
+    "severity": "P1"
+  },
+  {
+    "storage": "python_approval_queue",
+    "path": "pyengine profile state/approval_queue.sqlite",
+    "has_version": false,
+    "has_migration": true,
+    "failure_mode": "连接时补列无备份；坏审批 params 变空对象；Rust 离线读取错误又按零待审批展示。",
+    "evidence": ["pyengine/src/opensquilla/application/approval_queue.py:92-195", "pyengine/src/opensquilla/application/approval_queue.py:283-324", "core/src/gateway/approvals.rs:114-175"],
+    "severity": "P1"
+  },
+  {
+    "storage": "python_channel_delivery",
+    "path": "pyengine profile state/channel_delivery.sqlite",
+    "has_version": false,
+    "has_migration": true,
+    "failure_mode": "连接时补列，初始化错误上抛；无统一 schema 版本和备份，全部旧列兼容性需样本验证。",
+    "evidence": ["pyengine/src/opensquilla/channels/delivery_store.py:151-200", "pyengine/src/opensquilla/channels/delivery_store.py:202-295"],
+    "severity": "P1"
+  },
+  {
+    "storage": "workbench_legacy_memory",
+    "path": "workbench data/memory.jsonl",
+    "has_version": false,
+    "has_migration": false,
+    "failure_mode": "旧文件只保存为 legacy_path，所有读写查询转到 CoreBridge SQLite，旧记忆不可见且新数据写到另一份库。",
+    "evidence": ["workbench/backend/marguerite_workbench/engine.py:24-34", "workbench/backend/marguerite_workbench/memory.py:39-85", "workbench/backend/marguerite_workbench/core_bridge.py:525-564"],
+    "severity": "P0"
+  },
+  {
+    "storage": "workbench_core_bridge",
+    "path": "workbench core_bridge.db or discovered Marguerite core DB",
+    "has_version": false,
+    "has_migration": false,
+    "failure_mode": "BRIDGE_VERSION 不是 DB schema 版本；核心库不可写回退 Local，自动发现首个候选可能变化，导致记忆分裂。",
+    "evidence": ["workbench/backend/marguerite_workbench/core_bridge.py:70-80", "workbench/backend/marguerite_workbench/core_bridge.py:133-145", "workbench/backend/marguerite_workbench/core_bridge.py:464-506", "workbench/backend/marguerite_workbench/core_bridge.py:525-575"],
+    "severity": "P1"
+  },
+  {
+    "storage": "workbench_kb",
+    "path": "workbench data/kb.jsonl",
+    "has_version": false,
+    "has_migration": false,
+    "failure_mode": "坏行跳过，下一次 ingest 全量直写，未加载旧行丢失。",
+    "evidence": ["workbench/backend/marguerite_workbench/kb.py:135-194"],
+    "severity": "P0"
+  },
+  {
+    "storage": "workbench_file_cards",
+    "path": "workbench data/files.json",
+    "has_version": false,
+    "has_migration": false,
+    "failure_mode": "JSON 或类型错误只告警并从空 cards 开始，后续 save 可覆写。",
+    "evidence": ["workbench/backend/marguerite_workbench/file_intel.py:47-49", "workbench/backend/marguerite_workbench/file_intel.py:280-313"],
+    "severity": "P1"
+  },
+  {
+    "storage": "workbench_session_logs",
+    "path": "SessionLog <id>.jsonl + FileIntel sessions.jsonl",
+    "has_version": false,
+    "has_migration": false,
+    "failure_mode": "append-only；SessionLog 读取坏 JSON 行会上抛，不会静默整文件变空。",
+    "evidence": ["workbench/backend/marguerite_workbench/events.py:93-137", "workbench/backend/marguerite_workbench/file_intel.py:47-49"],
+    "severity": "P2"
+  }
+]

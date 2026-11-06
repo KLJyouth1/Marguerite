@@ -25,32 +25,22 @@ pub enum BuiltinCommand {
     Model,
     /// 列出模型
     Models,
-    /// 压缩上下文
-    Compact,
     /// 新会话
     New,
     /// 会话列表
     Sessions,
     /// 恢复会话
     Restore,
-    /// 导出
-    Export,
-    /// 技能
-    Skills,
-    /// MCP
-    Mcp,
     /// 上下文
     Ctx,
     /// 记忆
     Memory,
+    /// 工具日志
+    Tools,
+    /// 任务队列
+    Tasks,
     /// 文件树
     Tree,
-    /// 自动化
-    Automation,
-    /// 状态
-    Status,
-    /// 诊断
-    Doctor,
     /// 帮助
     Help,
     /// 一键部署面板（Phase I4，FR-16）
@@ -69,8 +59,8 @@ pub enum BuiltinCommand {
 pub fn all_commands() -> Vec<BuiltinCommand> {
     use BuiltinCommand::*;
     vec![
-        Mode, Plan, Model, Models, Compact, New, Sessions, Restore, Export, Skills, Mcp, Ctx,
-        Memory, Tree, Automation, Status, Doctor, Help, Deploy, Collab, Exit, Quit, Open,
+        Mode, Plan, Model, Models, New, Sessions, Restore, Ctx, Memory, Tools, Tasks, Tree, Help,
+        Deploy, Collab, Exit, Quit, Open,
     ]
 }
 
@@ -83,19 +73,14 @@ impl BuiltinCommand {
             Plan => "/plan",
             Model => "/model",
             Models => "/models",
-            Compact => "/compact",
             New => "/new",
             Sessions => "/sessions",
             Restore => "/restore",
-            Export => "/export",
-            Skills => "/skills",
-            Mcp => "/mcp",
             Ctx => "/ctx",
             Memory => "/memory",
+            Tools => "/tools",
+            Tasks => "/tasks",
             Tree => "/tree",
-            Automation => "/automation",
-            Status => "/status",
-            Doctor => "/doctor",
             Help => "/help",
             Deploy => "/deploy",
             Collab => "/collab",
@@ -113,19 +98,14 @@ impl BuiltinCommand {
             Plan => "切到 plan 模式",
             Model => "模型管理：use/copilot/add/remove/list",
             Models => "列出可用模型",
-            Compact => "压缩上下文",
             New => "新建会话",
             Sessions => "会话列表",
             Restore => "恢复历史会话",
-            Export => "导出当前会话",
-            Skills => "技能管理",
-            Mcp => "MCP 工具管理",
             Ctx => "查看上下文快照",
             Memory => "查看记忆引用",
+            Tools => "查看工具日志",
+            Tasks => "查看任务队列",
             Tree => "打开文件树",
-            Automation => "自动化任务",
-            Status => "查看状态",
-            Doctor => "系统诊断",
             Help => "显示命令帮助",
             Deploy => "部署面板：run <ssh://host|baota://别名> [--service 名称] [--no-ssl]",
             Collab => "协作事件流：join <名> / leave / send <消息>",
@@ -155,7 +135,6 @@ pub fn dispatch(state: &mut WorkbenchState, raw: &str) -> Vec<UiEffect> {
         },
         "plan" => vec![UiEffect::SwitchMode(ModeKind::Plan)],
         "model" | "models" => dispatch_model(state, args),
-        "compact" => vec![UiEffect::Render],
         "new" => vec![UiEffect::NewSession],
         "sessions" => {
             state.active_activity = ActivityKind::Sessions;
@@ -163,11 +142,10 @@ pub fn dispatch(state: &mut WorkbenchState, raw: &str) -> Vec<UiEffect> {
             vec![UiEffect::SwitchActivity(ActivityKind::Sessions)]
         }
         "restore" => vec![UiEffect::RestoreSession],
-        "export" => vec![UiEffect::Render],
-        "skills" => vec![UiEffect::Render],
-        "mcp" => vec![UiEffect::Render],
         "ctx" => vec![UiEffect::SwitchRailTab(RailTab::Context)],
         "memory" => vec![UiEffect::SwitchRailTab(RailTab::Memory)],
+        "tools" => vec![UiEffect::SwitchRailTab(RailTab::Tools)],
+        "tasks" => vec![UiEffect::SwitchRailTab(RailTab::Tasks)],
         "tree" => {
             state.active_activity = ActivityKind::Files;
             state.active_sidebar = SlotId::LeftSidebarFileTree;
@@ -184,9 +162,6 @@ pub fn dispatch(state: &mut WorkbenchState, raw: &str) -> Vec<UiEffect> {
             state.sidebar_open_path = Some(PathBuf::from(path));
             vec![UiEffect::SwitchActivity(ActivityKind::Files)]
         }
-        "automation" => vec![UiEffect::Render],
-        "status" => vec![UiEffect::Render],
-        "doctor" => vec![UiEffect::Render],
         "help" => {
             state.help_open = true;
             vec![UiEffect::ShowHelp]
@@ -795,6 +770,35 @@ mod tests {
         assert!(matches!(
             eff.last(),
             Some(UiEffect::CollabAction(CollabOp::Leave))
+        ));
+    }
+
+    #[test]
+    fn test_empty_stub_commands_are_withdrawn_from_help() {
+        let help = help_text();
+        for name in [
+            "/compact",
+            "/export",
+            "/skills",
+            "/mcp",
+            "/automation",
+            "/status",
+            "/doctor",
+        ] {
+            assert!(!help.contains(name), "空壳命令必须撤出帮助：{name}");
+        }
+    }
+
+    #[test]
+    fn test_tools_and_tasks_commands_switch_to_real_panels() {
+        let mut s = WorkbenchState::new("s1".into(), "m".into());
+        assert!(matches!(
+            dispatch(&mut s, "/tools").as_slice(),
+            [UiEffect::SwitchRailTab(RailTab::Tools)]
+        ));
+        assert!(matches!(
+            dispatch(&mut s, "/tasks").as_slice(),
+            [UiEffect::SwitchRailTab(RailTab::Tasks)]
         ));
     }
 }

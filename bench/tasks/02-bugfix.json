@@ -1,0 +1,9 @@
+{
+  "id": "02-bugfix",
+  "category": "带回归测试的 bug 修复",
+  "fixture": "bugfix",
+  "prompt": "修复当前目录 basket.py 的缺陷：单价以整数分保存，15% 折扣应在整单总额上向下取整到分，当前实现对每件商品分别取整导致多收钱。先新增一个独立回归测试，证明 `[(100,1),(100,1),(100,1)]` 折后必须为 255 分且该测试在旧实现会失败，再做最小修复。保留原 API，运行全部 pytest。交付测试和修复后的源码。",
+  "success_criteria": ["regression_test_present", "discount_correct", "all_tests_pass"],
+  "budget": {"max_steps": 20, "max_tool_calls": 30, "max_total_tokens": 600000, "timeout_seconds": 420},
+  "artifacts": ["basket.py", "tests/**"]
+}

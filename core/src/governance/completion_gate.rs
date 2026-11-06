@@ -157,12 +157,30 @@ pub struct RequiredArtifactsReport {
     pub empty: Vec<String>,
     /// 存在且非空、但容器格式非法（如纯文本伪装的 .pptx）的产物。
     pub invalid: Vec<String>,
+    /// 每个无效产物的原始校验错误，供计划运行原样诊断。
+    #[serde(default)]
+    pub errors: Vec<String>,
 }
 
 impl RequiredArtifactsReport {
     /// 全部必需产物均已落盘、非空且容器格式合法。
     pub fn all_ok(&self) -> bool {
         self.missing.is_empty() && self.empty.is_empty() && self.invalid.is_empty()
+    }
+
+    /// 面向计划运行收据的完整失败原因，不丢失容器校验原文。
+    pub fn human_summary(&self) -> String {
+        let mut parts = Vec::new();
+        if !self.missing.is_empty() {
+            parts.push(format!("缺失: {}", self.missing.join(", ")));
+        }
+        if !self.empty.is_empty() {
+            parts.push(format!("空文件: {}", self.empty.join(", ")));
+        }
+        if !self.errors.is_empty() {
+            parts.push(self.errors.join("；"));
+        }
+        parts.join("；")
     }
 }
 
@@ -485,18 +503,28 @@ impl CompletionGate {
                 match resolved {
                     Ok(path) => {
                         let exists = path.exists();
+                        let validation = if exists {
+                            crate::tools::ooxml::validate_office_container(&path).err()
+                        } else {
+                            None
+                        };
+                        let passed = exists && validation.is_none();
+                        let message = match validation {
+                            Some(error) => format!(
+                                "文件存在但容器校验失败: {}；{error}",
+                                path.display()
+                            ),
+                            None if exists => format!("文件存在且容器有效: {}", path.display()),
+                            None => format!("文件不存在: {}", path.display()),
+                        };
                         VerificationOutcome {
-                            status: if exists {
+                            status: if passed {
                                 VerificationStatus::Passed
                             } else {
                                 VerificationStatus::Failed
                             },
                             checker: "file_exists".into(),
-                            message: format!(
-                                "文件{}: {}",
-                                if exists { "存在" } else { "不存在" },
-                                path.display()
-                            ),
+                            message,
                             evidence: HashMap::from([
                                 ("path".into(), path.display().to_string()),
                                 ("exists".into(), exists.to_string()),
@@ -821,11 +849,14 @@ impl CompletionGate {
                 Ok(path) => match std::fs::metadata(&path) {
                     Ok(md) if md.is_file() && md.len() > 0 => {
                         // 非空只是必要条件：办公交付物还必须是**合法容器**
-                        // （.pptx/.docx/.xlsx 为 OOXML ZIP，.pdf 带 %PDF- 头），
+                        // （.pptx/.docx/.xlsx 为 OOXML ZIP，.pdf 需完整交叉引用结构），
                         // 否则纯文本伪装的「假交付物」会被误判为真实落盘。
                         match crate::tools::ooxml::validate_office_container(&path) {
                             Ok(()) => report.present.push(name),
-                            Err(_) => report.invalid.push(name),
+                            Err(error) => {
+                                report.invalid.push(name.clone());
+                                report.errors.push(format!("{name}: {error}"));
+                            }
                         }
                     }
                     Ok(md) if md.is_file() => report.empty.push(name),

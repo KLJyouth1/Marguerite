@@ -1,0 +1,211 @@
+[
+  {
+    "area": "memory",
+    "issue": "session_workspaces 按会话键无限驻留，删除会话不清理",
+    "evidence": [
+      "core/src/gateway/chat.rs:2399-2403 进程级 HashMap",
+      "core/src/gateway/chat.rs:2424-2429 只插入/覆盖",
+      "core/src/gateway/sessions.rs:759-763 删除路径未清该 Map",
+      "core/src/gateway/chat.rs:4810-4847 仅有去重测试，无容量测试"
+    ],
+    "severity": "P1",
+    "fix_effort": "M：改为 1024 上限 LRU，并接会话删除清理；保留台账/DB 回退"
+  },
+  {
+    "area": "memory",
+    "issue": "prompt_experiment 会话状态数无上限，flag 关闭时用量也会建条目",
+    "evidence": [
+      "core/src/gateway/prompt_experiment.rs:279-293 进程级 HashMap",
+      "core/src/gateway/prompt_experiment.rs:448 保留完整 previous assembly",
+      "core/src/gateway/prompt_experiment.rs:586-592 每会话写用量且无删除",
+      "core/src/gateway/chat.rs:3271-3287 生产回合结束调用 note_turn_usage",
+      "core/src/gateway/prompt_experiment.rs:65-70 flag 默认关闭"
+    ],
+    "severity": "P1",
+    "fix_effort": "M：会话级 LRU+删除清理；无实验记录时不为空会话建状态"
+  },
+  {
+    "area": "memory",
+    "issue": "工具入参缓存只在收到结果时删除，panic/丢结果/删会话会留下全文及副本",
+    "evidence": [
+      "core/src/gateway/chat.rs:2719-2737 写入最多两个 key 并复制 input",
+      "core/src/gateway/chat.rs:2748-2755 唯一结果配对删除路径"
+    ],
+    "severity": "P1",
+    "fix_effort": "M：按 turn 统一收尾清理，并加条数/字节上限与 TTL"
+  },
+  {
+    "area": "memory",
+    "issue": "chat.history 快照只限消息数，不限字节，附件 base64 可放大驻留且读写深拷贝",
+    "evidence": [
+      "webui/src/composables/chat/chatHistoryCache.ts:15-20 数量上限与 JSON 深拷贝",
+      "webui/src/composables/chat/chatHistoryCache.ts:48-61 仅按消息数拒绝和 LRU 淘汰",
+      "webui/src/types/chat.ts:19-34 附件含 data/dataUrl/downloadData",
+      "webui/src/composables/chat/useChatHistory.cache.test.ts:62-183 无容量/字节测试"
+    ],
+    "severity": "P1",
+    "fix_effort": "M：增加字节预算，附件改引用，减少全量深拷贝"
+  },
+  {
+    "area": "memory",
+    "issue": "图片预览 full-size URL 只有数量上限，单 Blob 默认无字节上限",
+    "evidence": [
+      "webui/src/composables/chat/useArtifactPreview.ts:37-39 默认 maxBytes 为 Infinity",
+      "webui/src/composables/chat/useArtifactPreview.ts:45-46 并发 3、LRU 8",
+      "webui/src/components/chat/ArtifactImageLightbox.vue:214-225 调用未传 maxBytes"
+    ],
+    "severity": "P2",
+    "fix_effort": "S：为图片调用点补 maxBytes 和总字节预算"
+  },
+  {
+    "area": "memory",
+    "issue": "路由滚动位置按 fullPath 只增不减",
+    "evidence": [
+      "webui/src/router/scrollMemory.ts:9-20 全局 Map 写入，未见淘汰"
+    ],
+    "severity": "P2",
+    "fix_effort": "S：限制最近 200 个路由并 LRU 淘汰"
+  },
+  {
+    "area": "port",
+    "issue": "外部或失健康残留进程占用 18790 时桌面端直接 exit(1)，此分支无自愈",
+    "evidence": [
+      "gui/src-tauri/src/lib.rs:4658-4676 占用与健康探测分类",
+      "gui/src-tauri/src/lib.rs:4913-4929 Foreign 调 alert_fatal",
+      "gui/src-tauri/src/lib.rs:4486-4492 alert_fatal 执行 process::exit(1)"
+    ],
+    "severity": "P1",
+    "fix_effort": "M：有界重试和可恢复诊断；只有核实所有权后才允许回收残留，不杀外部进程"
+  },
+  {
+    "area": "port",
+    "issue": "端口 Free 探测与实际 bind 之间的竞态直接退出，无重试",
+    "evidence": [
+      "gui/src-tauri/src/lib.rs:4660-4662 探测 bind 后立即释放",
+      "gui/src-tauri/src/lib.rs:5130-5143 实际启动错误直接 alert_fatal"
+    ],
+    "severity": "P1",
+    "fix_effort": "S：同一监督循环最多重试 3 次，退避 250/500/1000ms，不静默换端口"
+  },
+  {
+    "area": "port",
+    "issue": "CLI 网关 bind 失败直接返回，无重试、换端口或附着",
+    "evidence": [
+      "core/src/cli/program.rs:1625-1626 端口选择",
+      "core/src/cli/program.rs:1649-1655 gateway::run 错误用 ? 传播",
+      "core/src/gateway/server.rs:404-414 实际 bind 与 serve"
+    ],
+    "severity": "P2",
+    "fix_effort": "S：增加显式 attach/有界启动重试，保留 --port 人工改口"
+  },
+  {
+    "area": "port",
+    "issue": "orphan_locks 只有诊断和双确认清理，启动时无自动自愈",
+    "evidence": [
+      "core/src/doctor/orphan_locks.rs:368-374 生产检查只读",
+      "core/src/doctor/orphan_locks.rs:400-428 清理要求总开关和逐项路径",
+      "core/src/doctor/orphan_locks.rs:445-467 活锁/不确定/未确认均拒绝"
+    ],
+    "severity": "P2",
+    "fix_effort": "S：仅自动清我方、PID 确认死亡、白名单内的孤儿记录"
+  },
+  {
+    "area": "port",
+    "issue": "侧车重启有代码，但真实 kill 测试没有证明 respawn 后 ready",
+    "evidence": [
+      "core/src/pyengine/sidecar.rs:1313-1492 监督、退避、重启和熔断",
+      "core/src/pyengine/sidecar.rs:2781-2880 测试仅断言退出证据",
+      "core/src/pyengine/sidecar.rs:1474-1480 只 kill 自有 Child"
+    ],
+    "severity": "P2",
+    "fix_effort": "M：增加死亡到 respawn 到 ready 的端到端假侧车测试"
+  },
+  {
+    "area": "panic",
+    "issue": "GUI 内嵌网关无 supervisor，网关线程 panic 后无重启或服务恢复",
+    "evidence": [
+      "gui/src-tauri/src/lib.rs:4977-4998 detached std::thread::spawn",
+      "gui/src-tauri/src/lib.rs:5130-5144 只处理 gateway::run 返回 Err",
+      "gui/src-tauri/src/lib.rs:4711-4753 延迟恢复只探测并导航"
+    ],
+    "severity": "P0",
+    "fix_effort": "M：持有并监督 JoinHandle，区分 Err/panic/退出，退避重启加熔断"
+  },
+  {
+    "area": "panic",
+    "issue": "普通聊天回合 panic 无 JoinError 收尾，留下假 running、无终态和未收口 checkpoint",
+    "evidence": [
+      "core/src/gateway/chat.rs:798-835 spawn 回合",
+      "core/src/gateway/chat.rs:836-1007 仅正常/普通 Err 发终态",
+      "core/src/gateway/chat.rs:1010-1018 清理位于 await 后，panic 会跳过",
+      "core/src/gateway/chat.rs:737-743 前置 busy 检查直接拒绝",
+      "core/src/gateway/chat.rs:1215-1221 running 只查 key 存在"
+    ],
+    "severity": "P0",
+    "fix_effort": "M：外层监督 JoinHandle，统一 finally 清任务、发 Error、收口 checkpoint 并允许 retry"
+  },
+  {
+    "area": "panic",
+    "issue": "慢 RPC dispatch panic 无错误帧，JoinHandle 被丢弃",
+    "evidence": [
+      "core/src/gateway/server.rs:766-795 只处理 dispatch Ok/Err 并直接 spawn",
+      "core/src/gateway/server.rs:774-782 无 panic 响应分支"
+    ],
+    "severity": "P1",
+    "fix_effort": "S：观察 JoinHandle，panic 时向同请求 id 回结构化内部错误"
+  },
+  {
+    "area": "panic",
+    "issue": "子代理成员 panic 不标 Failed、不发 completion，等待方只能等外层总超时",
+    "evidence": [
+      "core/src/agent/subagent.rs:719-859 正常/超时/取消才更新并通知",
+      "core/src/agent/subagent.rs:879-903 wait_all 等所有终态",
+      "core/src/agent/subagent.rs:910-931 wait_for 等指定终态",
+      "core/src/gateway/team.rs:613-627 团队总超时"
+    ],
+    "severity": "P1",
+    "fix_effort": "M：逐成员监督 JoinHandle，异常统一 Failed+completion+终态事件"
+  },
+  {
+    "area": "panic",
+    "issue": "断点覆盖进程强杀恢复但未证明 panic 自动恢复，工具半写只能标 Unknown 不能保证完整",
+    "evidence": [
+      "core/src/agent/turn_checkpoint.rs:338-397 running 断点 claim/resume",
+      "core/src/gateway/server.rs:367-377 启动只警告不自动重放",
+      "core/tests/process_turn_resume.rs:199-340 进程强杀后人工 chat.retry 测试",
+      "core/src/agent/stream_loop.rs:2290-2440 工具中断测试使用 abort 而非 panic",
+      "core/src/tools/reliability.rs:3577-3631 Started→Unknown 且禁止重放测试"
+    ],
+    "severity": "P1",
+    "fix_effort": "M：补 panic 注入与人工恢复 UI，明确结局未知，核验前禁止重放"
+  },
+  {
+    "area": "panic",
+    "issue": "并行工具 JoinError 转 JOIN_ERROR 有代码但无真实 panic 注入测试",
+    "evidence": [
+      "core/src/agent/tool_cycle.rs:765-795 handle.await 错误转 ToolResult::Error JOIN_ERROR"
+    ],
+    "severity": "P2",
+    "fix_effort": "S：增加会 panic 的测试工具并断言后续工具与进程健康"
+  },
+  {
+    "area": "panic",
+    "issue": "后台蜂群有 JoinHandle 监工但缺 panic 监工测试",
+    "evidence": [
+      "core/src/gateway/team.rs:856-888 异常时 run_failed 并 fail 台账",
+      "core/src/gateway/team.rs:1019-1175 现有测试不覆盖该监工"
+    ],
+    "severity": "P2",
+    "fix_effort": "S：注入后台 panic，断言终态、心跳停止和下轮可启动"
+  },
+  {
+    "area": "panic",
+    "issue": "0.2.19 的 exit 101 是 updater 配置修复，不是通用 panic 自恢复；当前安装启动未复验",
+    "evidence": [
+      "CHANGELOG.md:279-291 缺 pubkey 的历史根因与修复",
+      "gui/src-tauri/tauri.conf.json:72-81 当前配置含 pubkey"
+    ],
+    "severity": "P2",
+    "fix_effort": "S：发布时增加安装包冷启动与运行期 panic 注入，不把配置修复当 supervisor"
+  }
+]

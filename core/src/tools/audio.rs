@@ -117,6 +117,7 @@ impl AudioCloud for HttpAudioCloud {
             fields.push(("language", lang));
         }
         let body = multipart_body(&boundary, &fields, file, &bytes);
+        crate::sandbox::policy_store::egress_guard::check().map_err(|e| e.to_string())?;
         let client = reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(300))
             .build()
@@ -142,6 +143,7 @@ impl AudioCloud for HttpAudioCloud {
     }
 
     async fn speak(&self, ep: &MediaEndpoint, body: &Value) -> Result<Vec<u8>, String> {
+        crate::sandbox::policy_store::egress_guard::check().map_err(|e| e.to_string())?;
         let client = reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(180))
             .build()
@@ -799,7 +801,7 @@ mod tests {
 
     #[test]
     fn relative_path_outside_workspace_rejected() {
-        let ws = std::env::temp_dir().join("mq-audio-ws");
+        let ws = crate::tests::test_serialization::unique_temp_path("audio-workspace");
         let _ = std::fs::create_dir_all(&ws);
         let roots = RootSet::from(ws);
         assert!(resolve_audio_input(&roots, "../escape.wav").is_err());

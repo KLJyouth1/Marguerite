@@ -1480,6 +1480,9 @@ pub async fn run_plan_revision_steps(
     // 宪法 C1 破坏性关键词扫描误判拦截。
     let title = rev_view["title"].as_str().unwrap_or("").to_string();
     let prompt = plan_goal_context(&title, rev_view["markdown"].as_str().unwrap_or(""));
+    let workspace = crate::context::session::session_project(&session)
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(crate::orchestration::default_workspace_root);
     let max_steps = config.plan.max_steps.max(1);
     let ckpt_every = config.plan.checkpoint_interval_steps.max(1);
     let heartbeat_s = config.plan.heartbeat_interval_s.max(5);
@@ -1568,6 +1571,43 @@ pub async fn run_plan_revision_steps(
         let dispatch_outcome = with_step_scope(&session, &run_id, orch.dispatch(&step_task)).await;
         match dispatch_outcome {
             Ok(outcome) => {
+                // 只有步骤标题显式声明产物时才检查；普通分析/保存步骤保持原语义。
+                let targets = step_target_paths(&step_title);
+                if !targets.is_empty() {
+                    let refs: Vec<&str> = targets.iter().map(String::as_str).collect();
+                    let report = CompletionGate::new().verify_required_artifacts(&refs, &workspace);
+                    if !report.all_ok() {
+                        let detail = format!(
+                            "计划子步骤 {sid}（{step_title}）的产物未通过容器核验：{}",
+                            report.human_summary()
+                        );
+                        tracing::warn!(session = %session, run_id = %run_id, error = %detail, "步骤产物无效");
+                        bus.publish(Envelope::error_structured(
+                            &session,
+                            crate::model::error_taxonomy::PLAN_STEP_ARTIFACT_MISSING,
+                            "Plan step did not produce a valid declared artifact.",
+                            json!({
+                                "source": "plan_runner",
+                                "step_id": sid,
+                                "step_title": step_title,
+                                "detail": detail,
+                                "invalid": report.invalid,
+                                "missing": report.missing,
+                                "empty": report.empty,
+                            }),
+                        ));
+                        record_step_failure(
+                            &bus,
+                            &session,
+                            &run_id,
+                            &sid,
+                            &step_title,
+                            step_started_at.elapsed().as_millis() as u64,
+                            &detail,
+                        );
+                        return Err(anyhow::anyhow!(detail));
+                    }
+                }
                 let reply = outcome.lead_reply;
                 lead_replies.push(reply.clone());
                 crate::gateway::chat::record_turn_persisted(&session, "assistant", &reply);
@@ -1791,6 +1831,28 @@ fn spawn_step(
             .await;
             match dispatched {
                 Ok(Ok(outcome)) => {
+                    let targets = step_target_paths(&step_title);
+                    if !targets.is_empty() {
+                        let workspace = crate::context::session::session_project(&session_scope)
+                            .map(std::path::PathBuf::from)
+                            .unwrap_or_else(crate::orchestration::default_workspace_root);
+                        let refs: Vec<&str> = targets.iter().map(String::as_str).collect();
+                        let report = CompletionGate::new().verify_required_artifacts(&refs, &workspace);
+                        if !report.all_ok() {
+                            return ParallelStepOutcome {
+                                step_id: sid,
+                                title: step_title,
+                                ok: false,
+                                summary: format!(
+                                    "产物未通过容器核验：{}",
+                                    report.human_summary()
+                                ),
+                                elapsed_ms: t0.elapsed().as_millis() as u64,
+                                attempts,
+                                timed_out: false,
+                            };
+                        }
+                    }
                     let summary: String = outcome.lead_reply.chars().take(120).collect();
                     return ParallelStepOutcome {
                         step_id: sid,

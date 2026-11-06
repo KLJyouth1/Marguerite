@@ -5,6 +5,7 @@
 pub mod budget;
 pub mod cache;
 pub mod compact_state;
+#[cfg(test)]
 pub mod compaction;
 pub mod compaction_policy;
 pub mod continuity;

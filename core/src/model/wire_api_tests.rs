@@ -364,6 +364,79 @@ fn ac6_tool_round_pairs_function_call_with_output() {
     assert_eq!(outputs[0]["output"], "fn main() {}");
 }
 
+fn sentinel_tool_round() -> Vec<Message> {
+    vec![
+        user("写入一个文件"),
+        Message::Tool {
+            name: "write_file".into(),
+            input: "{\"path\":\"a.txt\",\"content\":\"TOOL_INPUT_SENTINEL\"}".into(),
+            output: "TOOL_OUTPUT_SENTINEL".into(),
+            timestamp: chrono::Utc::now(),
+            elapsed_ms: None,
+        },
+    ]
+}
+
+#[test]
+fn tool_input_is_serialized_once_per_call() {
+    let client = LLMClient::new(cfg(WireApi::Chat, "https://api.deepseek.com"));
+    let chat = client.messages_to_api(&sentinel_tool_round());
+    let chat_json = serde_json::to_string(&chat).unwrap();
+    let chat_occurrences = chat_json.matches("TOOL_INPUT_SENTINEL").count();
+    let (_, anthropic) = client.messages_to_anthropic(&sentinel_tool_round());
+    let anthropic_json = serde_json::to_string(&anthropic).unwrap();
+    let anthropic_occurrences = anthropic_json.matches("TOOL_INPUT_SENTINEL").count();
+    println!("CHAT_INPUT_OCCURRENCES={chat_occurrences}");
+    println!("CHAT_SNAPSHOT={chat_json}");
+    println!("ANTHROPIC_INPUT_OCCURRENCES={anthropic_occurrences}");
+    println!("ANTHROPIC_SNAPSHOT={anthropic_json}");
+
+    assert_eq!(chat_occurrences, 1, "Chat 输入只能保留在 arguments 中");
+    assert_eq!(anthropic_occurrences, 1, "Anthropic 输入只能保留在 tool_use.input 中");
+    assert_eq!(chat[1]["tool_calls"][0]["id"], chat[2]["tool_call_id"]);
+    assert_eq!(chat[2]["content"], "TOOL_OUTPUT_SENTINEL");
+    assert_eq!(anthropic[1]["content"][0]["id"], anthropic[2]["content"][0]["tool_use_id"]);
+    assert_eq!(anthropic[2]["content"][0]["content"], "TOOL_OUTPUT_SENTINEL");
+}
+
+#[test]
+fn tool_serialization_snapshot_matches_contract() {
+    let client = LLMClient::new(cfg(WireApi::Chat, "https://api.deepseek.com"));
+    let chat = client.messages_to_api(&sentinel_tool_round());
+    let expected_chat = serde_json::json!([
+        {"role":"user","content":"写入一个文件"},
+        {"role":"assistant","content":null,"tool_calls":[{
+            "id":"call_0001_write_file",
+            "type":"function",
+            "function":{
+                "name":"write_file",
+                "arguments":"{\"path\":\"a.txt\",\"content\":\"TOOL_INPUT_SENTINEL\"}"
+            }
+        }]},
+        {"role":"tool","tool_call_id":"call_0001_write_file","name":"write_file","content":"TOOL_OUTPUT_SENTINEL"}
+    ]);
+    assert_eq!(serde_json::Value::Array(chat), expected_chat, "Chat 快照除重复 Input 外不得有差异");
+
+    let (system, anthropic) = client.messages_to_anthropic(&sentinel_tool_round());
+    assert!(system.is_empty(), "本用例不应产生 system blocks");
+    let expected_anthropic = serde_json::json!([
+        {"role":"user","content":"写入一个文件"},
+        {"role":"assistant","content":[{
+            "type":"tool_use",
+            "id":"toolu_0001_write_file",
+            "name":"write_file",
+            "input":{"path":"a.txt","content":"TOOL_INPUT_SENTINEL"}
+        }]},
+        {"role":"user","content":[{
+            "type":"tool_result",
+            "tool_use_id":"toolu_0001_write_file",
+            "content":"TOOL_OUTPUT_SENTINEL",
+            "cache_control":{"type":"ephemeral"}
+        }]}
+    ]);
+    assert_eq!(serde_json::Value::Array(anthropic), expected_anthropic, "Anthropic 快照除重复 Input 外不得有差异");
+}
+
 #[test]
 fn ac6_tools_use_flat_shape() {
     let client = LLMClient::new(cfg(WireApi::Responses, "https://api.openai.com"));

@@ -21,6 +21,7 @@ pub use mcp_launch::McpLaunchSpec;
 pub use patch::{PatchDiagnostic, PatchLayer, PatchOp, PatchReport, PatchSummary};
 pub use slot::{PluginSlot, SlotDescriptor, SlotExecutor, SlotKind, SlotResult};
 
+#[doc(hidden)]
 /// 插件上下文：提供运行时可用的核心能力
 #[derive(Debug, Clone, Default)]
 pub struct PluginContext {
@@ -46,6 +47,7 @@ pub struct PluginMeta {
     pub author: Option<String>,
 }
 
+#[doc(hidden)]
 /// 插件 trait：轻量契约
 ///
 /// 所有插件实现 `meta()` 与 `on_load()`，可选钩子默认空实现。
@@ -73,9 +75,8 @@ pub trait Plugin: Send + Sync {
     }
 }
 
-/// 插件注册表
-///
-/// 管理插件生命周期，支持按能力名路由调用。
+#[doc(hidden)]
+/// 插件注册表：仅为第三方集成测试保留，生产未启用。
 #[derive(Default)]
 pub struct PluginRegistry {
     plugins: Vec<Arc<dyn Plugin>>,

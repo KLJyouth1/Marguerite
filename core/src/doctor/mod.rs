@@ -345,9 +345,13 @@ async fn collect_items_async(
 /// 旧库没跑过迁移，记忆/提醒的 bot 隔离会在运行期静默退化成「全共享」——
 /// 这必须在体检里可见，而不是等用户发现串味。
 pub fn check_bot_scope() -> DoctorItem {
-    let report = crate::bot::migration::report();
+    check_bot_scope_from_report(crate::bot::migration::report())
+}
+
+fn check_bot_scope_from_report(report: serde_json::Value) -> DoctorItem {
     let stores = report["stores"].as_array().cloned().unwrap_or_default();
     let pending = report["pending"].as_u64().unwrap_or(0);
+    let conflicts = report["ownership_conflicts"].as_u64().unwrap_or(0);
     let ready = stores
         .iter()
         .filter(|s| s["state"] == "already_present")
@@ -358,16 +362,16 @@ pub fn check_bot_scope() -> DoctorItem {
         .count();
     let errors = stores.iter().filter(|s| s["state"] == "error").count();
     let detail = format!(
-        "bot 归属列：已就绪 {ready}/{}，待迁移 {pending}，未建库 {missing_db}，读取错误 {errors}",
+        "bot 归属列：已就绪 {ready}/{}，待迁移 {pending}，未建库 {missing_db}，读取错误 {errors}，归属冲突 {conflicts}",
         stores.len()
     );
-    if pending > 0 || errors > 0 {
-        degraded_item(
-            "bot_scope",
-            "bot 归属迁移",
-            detail,
-            "启动网关（各台账 init 会自动补列）或调用 bot::migration::run_all()；只增列，旧数据保持 NULL".to_string(),
-        )
+    if pending > 0 || errors > 0 || conflicts > 0 {
+        let fix_hint = if conflicts > 0 {
+            "核对并修正 sessions.agent_id 的键/owner 错位；缺列仍由启动网关或 bot::migration::run_all() 幂等补齐".to_string()
+        } else {
+            "启动网关（各台账 init 会自动补列）或调用 bot::migration::run_all()；只增列，旧数据保持 NULL".to_string()
+        };
+        degraded_item("bot_scope", "bot 归属迁移", detail, fix_hint)
     } else {
         ok_item("bot_scope", "bot 归属迁移", detail)
     }

@@ -421,7 +421,7 @@ mod tests {
 
     #[test]
     fn test_sensory_with_db_and_save_load() {
-        let tmp_dir = std::env::temp_dir().join("marguerite_test_sensory");
+        let tmp_dir = crate::tests::test_serialization::unique_temp_path("sensory_db");
         std::fs::create_dir_all(&tmp_dir).unwrap();
         let db_path = tmp_dir.join("sensory.db");
         let now = Utc::now();

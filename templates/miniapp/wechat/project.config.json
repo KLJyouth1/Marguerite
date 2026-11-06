@@ -1,0 +1,13 @@
+{
+  "description": "由 Marguerite miniapp.scaffold 生成",
+  "compileType": "miniprogram",
+  "libVersion": "3.0.0",
+  "appid": "touristappid",
+  "projectname": "marguerite-miniapp",
+  "setting": {
+    "es6": true,
+    "postcss": true,
+    "minified": true,
+    "urlCheck": false
+  }
+}

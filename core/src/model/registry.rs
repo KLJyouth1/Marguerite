@@ -973,7 +973,8 @@ mod tests {
 
     #[test]
     fn test_save_and_load_roundtrip() {
-        let tmp = std::env::temp_dir().join("marguerite_reg_test/models.json");
+        let tmp = crate::tests::test_serialization::unique_temp_path("model_registry_roundtrip")
+            .join("models.json");
         let mut reg = ModelRegistry::with_seeds();
         reg.add(custom_profile("ll", "http://ll/v1")).unwrap();
         reg.set_copilot(Some("ll".into())).unwrap();

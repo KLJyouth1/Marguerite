@@ -1307,7 +1307,7 @@ mod tests {
 
     #[test]
     fn test_config_save_and_load() {
-        let tmp_dir = std::env::temp_dir().join("marguerite_test_config");
+        let tmp_dir = crate::tests::test_serialization::unique_temp_path("config_save_load");
         let config_path = tmp_dir.join("config.yaml");
 
         let config = Config::default();
@@ -1338,15 +1338,13 @@ mod tests {
 
     #[test]
     fn test_save_to_nested_dir() {
-        let tmp_dir = std::env::temp_dir()
-            .join("marguerite_test_nested")
-            .join("a")
-            .join("b");
+        let tmp_root = crate::tests::test_serialization::unique_temp_path("config_nested");
+        let tmp_dir = tmp_root.join("a").join("b");
         let config_path = tmp_dir.join("config.yaml");
         let config = Config::default();
         config.save_to(&config_path).unwrap();
         assert!(config_path.exists());
-        let _ = fs::remove_dir_all(std::env::temp_dir().join("marguerite_test_nested"));
+        let _ = fs::remove_dir_all(&tmp_root);
     }
 
     #[test]

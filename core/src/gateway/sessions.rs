@@ -122,6 +122,10 @@ pub fn sessions_list(_ctx: &GatewayContext, params: &Value) -> Value {
         .and_then(Value::as_u64)
         .unwrap_or(50)
         .min(200) as usize;
+    let lightweight = params
+        .get("lightweight")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
     let db_path = Config::config_dir().join("sessions.db");
     let mut manager = SessionManager::new(&db_path);
     // 台账项目归属（用于 DB 行 project_path 为空时回填）；多根优先，旧单值回退
@@ -138,9 +142,19 @@ pub fn sessions_list(_ctx: &GatewayContext, params: &Value) -> Value {
     // 闲置判定统一用**最后一条消息**的时间，而不是 `sessions.updated_at`：后者
     // 会被标题/项目归属等元数据刷新推高，拿它算闲置会把老会话显示成刚活跃。
     let now_ms = chrono::Utc::now().timestamp_millis();
-    let last_message_times = manager.init().ok().and_then(|_| manager.last_message_times().ok())
-        .unwrap_or_default();
-    if let Ok(sessions) = manager.init().and_then(|_| manager.list_all_sessions()) {
+    let initialized = manager.init();
+    let last_message_times = if lightweight {
+        std::collections::HashMap::new()
+    } else {
+        initialized
+            .as_ref()
+            .ok()
+            .and_then(|_| manager.last_message_times().ok())
+            .unwrap_or_default()
+    };
+    if let Ok(sessions) = initialized.and_then(|_| {
+        super::session_read::list_sessions_page(&db_path, limit, is_addressable_session_key)
+    }) {
         for s in sessions {
             // 列表是**产品会话索引**：只收有明确 surface 归属、且真的有消息的会话。
             // 探针裸键与零消息占位行（`sessions.create` 的空快照等）不再以
@@ -175,9 +189,7 @@ pub fn sessions_list(_ctx: &GatewayContext, params: &Value) -> Value {
             let (session_kind, surface, conversation_kind) = session_list_meta(&s.session_id);
             let effective_agent_id =
                 crate::agent::store::agent_id_from_session(&s.session_id).unwrap_or("main");
-            items.push((
-                rfc3339_to_ms(&s.updated_at),
-                json!({
+            let mut item = json!({
                     "key": s.session_id,
                     "session": s.session_id,
                     "sessionKey": s.session_id,
@@ -189,10 +201,6 @@ pub fn sessions_list(_ctx: &GatewayContext, params: &Value) -> Value {
                     "effectiveAgentId": effective_agent_id,
                     "messageCount": s.message_count,
                     "updatedAt": rfc3339_to_ms(&s.updated_at),
-                    // 最后活跃 = 最后一条消息时间；idleSeconds 由服务端算好，
-                    // 前端不再用 updatedAt 冒充「闲置」。
-                    "lastActiveAt": last_active_ms,
-                    "idleSeconds": idle_seconds,
                     "createdAt": rfc3339_to_ms(&s.created_at),
                     "status": if is_running { "running" } else { "idle" },
                     "runStatus": if is_running { "running" } else { "idle" },
@@ -204,8 +212,12 @@ pub fn sessions_list(_ctx: &GatewayContext, params: &Value) -> Value {
                     "reasoning_effort": s.reasoning_effort,
                     "contextWindow": s.context_window,
                     "context_window": s.context_window,
-                }),
-            ));
+                });
+            if !lightweight {
+                item["lastActiveAt"] = json!(last_active_ms);
+                item["idleSeconds"] = json!(idle_seconds);
+            }
+            items.push((rfc3339_to_ms(&s.updated_at), item));
         }
     }
     // context 台账会话（防止重启后会话消失）
@@ -230,9 +242,7 @@ pub fn sessions_list(_ctx: &GatewayContext, params: &Value) -> Value {
         let (session_kind, surface, conversation_kind) = session_list_meta(&cs.session);
         let effective_agent_id =
             crate::agent::store::agent_id_from_session(&cs.session).unwrap_or("main");
-        items.push((
-            cs.updated_ms as i64,
-            json!({
+        let mut item = json!({
                 "key": cs.session,
                 "session": cs.session,
                 "sessionKey": cs.session,
@@ -244,16 +254,18 @@ pub fn sessions_list(_ctx: &GatewayContext, params: &Value) -> Value {
                 "effectiveAgentId": effective_agent_id,
                 "messageCount": cs.message_count,
                 "updatedAt": cs.updated_ms,
-                "lastActiveAt": cs.updated_ms as i64,
-                "idleSeconds": idle_seconds,
                 "createdAt": cs.updated_ms,
                 "status": if is_running { "running" } else { "idle" },
                 "runStatus": if is_running { "running" } else { "idle" },
                 "subtitle": "",
                 "projectPath": cs.project_path,
                 "projectPaths": ledger_paths,
-            }),
-        ));
+            });
+        if !lightweight {
+            item["lastActiveAt"] = json!(cs.updated_ms as i64);
+            item["idleSeconds"] = json!(idle_seconds);
+        }
+        items.push((cs.updated_ms as i64, item));
     }
     // 按最近更新时间降序，再按 limit 截断
     items.sort_by_key(|(updated_ms, _)| *updated_ms);
@@ -372,6 +384,27 @@ pub fn chat_history(_ctx: &GatewayContext, params: &Value) -> Value {
     let before = parse_history_cursor(params.get("before"));
 
     let db_path = Config::config_dir().join("sessions.db");
+    // 游标语义不变；仅把正文读取收窄到当前页。失败时保留原有全量恢复/台账兜底。
+    let (before_index, before_timestamp) = match before {
+        Some(HistoryCursor::Index(index)) => (Some(index), None),
+        Some(HistoryCursor::Timestamp(ts)) => (None, Some(ts)),
+        None => (None, None),
+    };
+    if db_path.exists() {
+        match super::session_read::load_history_page(
+            &db_path,
+            session,
+            limit,
+            before_index,
+            before_timestamp,
+        ) {
+            Ok(Some(page)) => return page.into_rpc_json(),
+            Ok(None) => {}
+            Err(error) => {
+                tracing::warn!(session, %error, "窗口化历史读取失败，回退原有快照恢复");
+            }
+        }
+    }
     let mut manager = SessionManager::new(&db_path);
     let loaded = manager.init().and_then(|_| manager.load_snapshot(session));
     let db_ok = loaded.is_ok();
@@ -831,7 +864,7 @@ pub fn sessions_search(ctx: &GatewayContext, params: &Value) -> Value {
         .unwrap_or(50)
         .min(200) as usize;
     // 复用 sessions_list 获取全部，再 filter
-    let list = sessions_list(ctx, &json!({ "limit": 200 }));
+    let list = sessions_list(ctx, &json!({ "limit": 200, "lightweight": true }));
     let items = list
         .get("sessions")
         .and_then(Value::as_array)
@@ -858,15 +891,48 @@ pub fn sessions_search(ctx: &GatewayContext, params: &Value) -> Value {
     } else {
         let db_path = Config::config_dir().join("sessions.db");
         let mut manager = SessionManager::new(&db_path);
-        let hits = manager
-            .init()
-            .and_then(|_| manager.search_messages(query, limit.min(50)))
-            .unwrap_or_default();
+        let (hits, identities): (Vec<_>, Vec<_>) = match super::session_search::search_messages(
+            &db_path,
+            query,
+            limit.min(50),
+        ) {
+            Ok(indexed) => {
+                tracing::debug!(
+                    query,
+                    reused = indexed.reused,
+                    build_ms = indexed.build_ms,
+                    entries = indexed.entries,
+                    "进程内搜索索引查询完成"
+                );
+                indexed.hits.into_iter().unzip()
+            }
+            Err(error) => {
+                tracing::warn!(query, %error, "进程内搜索索引不可用，回退 LIKE 读取");
+                let hits = manager
+                    .init()
+                    .and_then(|_| manager.search_messages(query, limit.min(50)))
+                    .unwrap_or_default();
+                let identities = super::session_read::search_message_identities(
+                    &db_path,
+                    query,
+                    limit.min(50),
+                )
+                .unwrap_or_else(|identity_error| {
+                    tracing::warn!(query, error = %identity_error, "搜索消息 ID 读取失败，本次仅返回会话定位");
+                    Vec::new()
+                });
+                (hits, identities)
+            }
+        };
         hits.into_iter()
+            .enumerate()
             // 命令面板是产品面：探针裸键的消息同样不出现（与列表同一口径）。
-            .filter(|hit| is_addressable_session_key(&hit.session_id))
-            .map(|hit| {
-                json!({
+            .filter(|(_, hit)| is_addressable_session_key(&hit.session_id))
+            .map(|(index, hit)| {
+                let identity = identities.get(index).filter(|identity| {
+                    identity.session_id == hit.session_id && identity.role == hit.role
+                });
+                let mut value = json!({
                     // 命令面板用 key 跳转会话，必须是会话键而不是消息唯一 id
                     "key": hit.session_id,
                     "title": hit.title,
@@ -874,7 +940,11 @@ pub fn sessions_search(ctx: &GatewayContext, params: &Value) -> Value {
                     "snippet": hit.snippet,
                     "createdAt": hit.created_at_ms,
                     "effectiveAgentId": "main",
-                })
+                });
+                if let Some(identity) = identity {
+                    value["messageId"] = json!(identity.message_id);
+                }
+                value
             })
             .collect()
     };
@@ -1861,6 +1931,7 @@ mod hydration_shape_tests {
             "命中片段应带高亮标记：{hit:?}"
         );
         assert_eq!(hit["role"], "assistant");
+        assert_eq!(hit["messageId"], "hist-1", "搜索命中必须能定位到历史消息行");
 
         // 空查询不扫全表
         let empty = sessions_search(&ctx, &json!({ "query": "  ", "limit": 10 }));

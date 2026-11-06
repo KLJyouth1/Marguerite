@@ -7,6 +7,13 @@ use anyhow::Result;
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
 
+    // 纯元信息命令复用 Program 内既有打印与早退路径，不得触发预检写链。
+    let cli_args = marguerite_core::cli::parse_args();
+    if cli_args.version || cli_args.help || cli_args.subcommand_help {
+        let mut program = marguerite_core::cli::Program::new();
+        return program.run();
+    }
+
     // Safe Mode（S10）：必须在**任何 Config 读取之前**注入隔离目录 ——
     // 一旦 `Config::load()` 先跑过，用户的 config.yaml 就已经被读进来了。
     // 三个目录（config/data/sidecar-log）必须一起换，只换其一仍会漏读用户数据。

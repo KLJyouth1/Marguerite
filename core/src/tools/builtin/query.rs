@@ -199,7 +199,11 @@ mod tests {
         let q = distill_query(RAW_SENTENCE);
         assert_eq!(q, "今天的AI新闻", "got: {q:?}");
         for forbidden in ["做成PPT", "整理成html", "给我看", "再成PPT", "html网页"] {
-            assert!(!q.contains(forbidden), "蒸馏结果不应含 {:?}: {q:?}", forbidden);
+            assert!(
+                !q.contains(forbidden),
+                "蒸馏结果不应含 {:?}: {q:?}",
+                forbidden
+            );
         }
     }
 

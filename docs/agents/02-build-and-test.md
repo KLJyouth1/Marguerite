@@ -9,6 +9,8 @@ cargo build --workspace                                 # L1 构建门禁
 cargo clippy --workspace --all-targets                  # L3 零 warning
 python3 scripts/check-doc-cli-drift.py                 # 文档/代码 CLI 漂移门禁
 python3 scripts/check-capability-claims.py             # 能力文案↔调用点 + 机制宣称 + DSH 台账算术（每次先跑 19 个 fixture）
+python3 scripts/check-commit-consistency.py            # 提交树引用完整性（未跟踪/缺失引用均 exit 1）
+python3 scripts/check-gate-coverage.py                 # checker 真实接线覆盖（新孤儿 exit 1；非法基线 exit 2）
 ```
 
 Web UI 门禁（`webui/` 下执行）：
@@ -20,9 +22,30 @@ npm run test:unit            # Vitest 单测（当前 5505 passed / 55 failed / 
 npm run build                # typecheck + vite build + 产物校验（dist/）
 ```
 
-> **统一闸门（推荐）**：上述命令已收口为 `bash scripts/verify.sh`（分层：`--core` / `--webui` / `--gui` / `--pyengine` / `--workbench` / `--all` / `--release` / `--fast`）。任何「完成」声明前运行 `bash scripts/verify.sh --clean --all`（发版加 `--release`），全绿方可声称。详见 §8。
+> **统一闸门（推荐）**：上述命令已收口为 `bash scripts/verify.sh`（分层：`--core` / `--webui` / `--website` / `--gui` / `--pyengine` / `--workbench` / `--all` / `--release` / `--fast`）。任何「完成」声明前运行 `bash scripts/verify.sh --clean --all`（发版加 `--release`），全绿方可声称。详见 §8。
 
-- **测试基线（webui 当前值来自 2026-11-03 本机重跑且 55 failed 为真实红态；core 当前工作树编译受阻，4720/0/25 仍为 2026-11-01 值。历史全绿记录：2026-11-01 `verify.sh --clean --all` 全绿（当时 28/28，exit 0，汇总无 `[SKIP]`）的实测口径；2026-11-02 新增第 29 项接线审计、2026-11-03 新增第 30–33 项静态治理守卫（断言强度/页面预算/假数据/许可证）与第 34 项测试基线对账后尚未重跑全量，故不把「34/34」写成已实测）**：`marguerite-core` lib **4720 passed + 0 failed + 25 ignored**；`webui` **5505 passed + 55 failed（575 files）**（此前 5085/516、5015/508、4902/496、4259/24 等口径均已过期）；`pyengine` 三层 —— `tests/unit` **823 passed / 0 failed / 7 skipped**（13s）、`tests/test_gateway` **2956 passed / 0 failed / 11 skipped**（180s）、**契约族** `tests/test_{ci,migrations,sandbox,onboarding,tools,recovery}` **4446 passed / 0 failed / 390 skipped**（294s，拆开为 `test_ci` 35+1s / `test_migrations` 59 / `test_sandbox` 1746+349s / `test_onboarding` 956+8s / `test_tools` **1205**+23s / `test_recovery` **445**+9s）；web e2e 本轮 **97 passed ≥ 棘轮基线 96**（`webui/test-results/.last-run.json` = `status: passed`；18 个 spec 文件仍在待修复清单，不计入基线）。⚠️ 任何改动后不得回退；若基线变化，同步更新本文件 §2 与 `README.md`／`README.zh-Hans.md` 的「Quality gates」表（`scripts/check-test-baselines.py` 会把四份文档的 core/webui 数字与 AGENTS/README 的闸门项数同当次实测对账；`scripts/check-readme-claims.py` 另核对中英硬事实）。门禁运行前若 shell 带 `NO_COLOR=1` 需先移除（否则 2 个既有主题测试走单色回退失败，非代码缺陷）—— ⚠️ **2026-10-27 又踩一次**：给验证命令「顺手」加上 `NO_COLOR=1`，跑出 `4143 passed / 2 failed` 的**假红**，`env -u NO_COLOR` 重跑即 `4162 / 0 failed`；这两条失败从来不是缺陷。
+### 提交一致性门禁与原子提交清单（2026-11-04）
+
+`check_commit_consistency` 的函数定义位于 `check_secrets` 之后、模式调度之前；`check_gate_coverage` 紧随其后。`--fast`、`--core`、`--all` 都先跑提交一致性审计，再跑门禁覆盖审计，最后才进入各自 `check_core_tests`。任一审计返回非零时立即 `exit 1`，后续 Cargo/npm 不运行；`--all` 因而从 34 项先后变为 36 项。单独复现：`python scripts/check-commit-consistency.py` 与 `python scripts/check-gate-coverage.py`；前者反例：`python scripts/check-commit-consistency.py --self-test`。
+
+当前 11 个未跟踪目标均能在写工作线中找到归属，**没有证据把任何一个判成“历史遗留该删”**；它们都不是本次门禁接线新增的文件。下表只列这 11 个目标及其直接引用/回归文件，这些路径必须按对应工作线一起收口，禁止只提交 `mod`/import 声明。各工作线的完整功能包继续以 `docs/audit/2026-11-04-closeout-prep.md` 的分组为准。
+
+| 未跟踪目标 | 工作线 | 提交前必须一起带上的直接引用与回归文件 |
+|---|---|---|
+| `core/src/agent/network_recovery.rs` | 网络恢复与续跑（另含禁网 HEAD hunks） | `core/src/agent/mod.rs`、`core/src/agent/stream_loop.rs`、`core/src/model/llm.rs` |
+| `core/src/gateway/session_read.rs` | 会话读取与虚拟滚动 | `core/src/gateway/mod.rs`、`core/src/gateway/sessions.rs` |
+| `core/src/gateway/session_search.rs` | 会话读取与虚拟滚动 | `core/src/gateway/mod.rs`、`core/src/gateway/sessions.rs`、`core/src/gateway/session_read.rs` |
+| `core/src/gateway/session_load_bench.rs` | 会话读取与虚拟滚动 | `core/src/gateway/mod.rs`、`core/src/gateway/session_search.rs` |
+| `core/src/harness_evo/mod.rs` | Harness Evo | `core/src/lib.rs`、`core/src/harness_evo/tests.rs` |
+| `core/src/tests/test_serialization.rs` | core 测试串行闸 | `core/src/lib.rs` |
+| `webui/src/features/formation/FormationDock.vue` | 能力包撤线与 Formation | `webui/src/App.vue`、`webui/src/features/formation/FormationDock.test.ts` |
+| `webui/src/composables/useDynamicWindow.ts` | 会话读取与虚拟滚动 | `webui/src/components/chat/ChatMessageList.vue`、`webui/src/composables/useDynamicWindow.test.ts` |
+| `webui/src/composables/chat/chatHistoryCache.ts` | 会话读取与虚拟滚动 | `webui/src/composables/chat/useChatForkController.ts`、`webui/src/composables/chat/useChatHistory.ts`、`webui/src/composables/useSessions.ts`、`webui/src/composables/chat/useChatHistory.cache.test.ts`、`webui/src/composables/chat/useChatHistory.cache.bench.test.ts` |
+| `webui/src/components/chat/ChatTurnRecoveryBanner.vue` | 网络恢复与续跑 | `webui/src/views/ChatView.vue`、`webui/src/components/chat/ChatTurnRecoveryBanner.test.ts` |
+| `webui/src/utils/chat/messageTarget.ts` | 会话读取与虚拟滚动 | `webui/src/views/ChatView.vue`、`webui/src/utils/chat/messageTarget.test.ts` |
+
+- **测试基线（webui 当前值来自 2026-11-03 本机重跑且 55 failed 为真实红态；core 当前工作树编译受阻，4720/0/25 仍为 2026-11-01 值。历史全绿记录：2026-11-01 `verify.sh --clean --all` 全绿（当时 28/28，exit 0，汇总无 `[SKIP]`）的实测口径；2026-11-02 新增第 29 项接线审计、2026-11-03 新增第 30–33 项静态治理守卫（断言强度/页面预算/假数据/许可证）与第 34 项测试基线对账、2026-11-04 新增第 35 项提交一致性审计与第 36 项门禁覆盖审计后尚未重跑全量，故不把「36/36」写成已实测；当前第 35 项在工作树实测为 13 个未跟踪引用、11 个未跟踪目标，属于收口阻断；第 36 项实测 36 个 checker 中 20 个 reachable、16 个登记孤儿；对外官网外观门禁在原稿通过前不接入 `--all` 与 CI）**：`marguerite-core` lib **4720 passed + 0 failed + 25 ignored**；`webui` **5505 passed + 55 failed（575 files）**（此前 5085/516、5015/508、4902/496、4259/24 等口径均已过期）；`pyengine` 三层 —— `tests/unit` **823 passed / 0 failed / 7 skipped**（13s）、`tests/test_gateway` **2956 passed / 0 failed / 11 skipped**（180s）、**契约族** `tests/test_{ci,migrations,sandbox,onboarding,tools,recovery}` **4446 passed / 0 failed / 390 skipped**（294s，拆开为 `test_ci` 35+1s / `test_migrations` 59 / `test_sandbox` 1746+349s / `test_onboarding` 956+8s / `test_tools` **1205**+23s / `test_recovery` **445**+9s）；web e2e 本轮 **97 passed ≥ 棘轮基线 96**（`webui/test-results/.last-run.json` = `status: passed`；18 个 spec 文件仍在待修复清单，不计入基线）。⚠️ 任何改动后不得回退；若基线变化，同步更新本文件 §2 与 `README.md`／`README.zh-Hans.md` 的「Quality gates」表（`scripts/check-test-baselines.py` 会把四份文档的 core/webui 数字与 AGENTS/README 的闸门项数同当次实测对账；`scripts/check-readme-claims.py` 另核对中英硬事实）。门禁运行前若 shell 带 `NO_COLOR=1` 需先移除（否则 2 个既有主题测试走单色回退失败，非代码缺陷）—— ⚠️ **2026-10-27 又踩一次**：给验证命令「顺手」加上 `NO_COLOR=1`，跑出 `4143 passed / 2 failed` 的**假红**，`env -u NO_COLOR` 重跑即 `4162 / 0 failed`；这两条失败从来不是缺陷。
+- **既有基线口径不一致（2026-11-04 只登记，未改数）**：`pyengine` 契约族在本文件记录为 **4446 passed / 0 failed / 390 skipped**，而 `README.md` 与 `README.zh-Hans.md` 均记录为 **4387 passed / 0 failed / 390 skipped**。本次未重跑该层，无法判定哪一个是最新实测值，故保留原数并显式标为“不一致”，不悄悄统一。
 - **Python 侧车（`pyengine/`）的门禁与两条必修配置**：`verify.sh --pyengine` 跑三层 —— `tests/unit`（按 `pyproject.toml` 的 marker 排除需要真实外部世界的用例：网络 / 模型 API / Playwright / 真实终端）、`tests/test_gateway`（无此类 marker，整层全跑）与**契约族**（`tests/test_ci` / `test_migrations` / `test_sandbox` / `test_onboarding` / `test_tools` / `test_recovery`，R60 新增，见本节 R60 条目）。`tests/unit` 这一层有两个**载荷性**配置，删掉任何一个都会让整套 Python 测试看起来「大面积损坏」：
   1. `pyproject.toml` 的 `[tool.pytest.ini_options] pythonpath = ["src"]` —— 包是 src-layout（`src/opensquilla`），没有这一行时从源码树裸跑 `pytest` **根本 import 不到 `opensquilla`**。实测差值：**1553 tests collected / 1146 errors → 20539 / 22 errors**。
   2. `tests/__init__.py` —— 多处用例跨文件 import（`from tests.unit...mport FakeOpenTuiBridge`）。默认 `prepend` 导入模式只把用例自身目录塞进 `sys.path`，`tests.*` 不是可导入包 → `ModuleNotFoundError: No module named 'tests.<x>'`。实测：**20539/22 → 20588/21**，并让一个硬失败转绿。
@@ -72,4 +95,13 @@ npm run build                # typecheck + vite build + 产物校验（dist/）
   mtime 不可读或类型不符的条目只报 `unverified`（`exit 1`，跳过 ≠ 通过）；`--self-test` 在临时目录自证规则会咬人。
   ⚠️ **刻意不接进 `package_full.cmd` / `package_app.cmd`**：二者是 GBK+CRLF 且驱动发版，删除用户数据必须由人决定；
   如需接线只接 dry-run（非空计划告警，绝不计入通过）。
+
+### 磁盘与任务产物硬约束（2026-11-03）
+
+- 所有 agent 任务产物（中间文件、截图、报告、探针输出）必须写入 `E:\agent-work\<task-slug>\`；禁止把任务产物写到 `C:\Users\...`。读取用户明确提供的文件不受此限，用户上传件仍不得修改。
+- Rust 构建统一使用用户级 `CARGO_TARGET_DIR=E:\cargo-target`；需要并发隔离时只能用 `E:\cargo-target\<task-slug>` 或既有 E 盘隔离目录，禁止在 C 盘新建 target。E/D 盘上正在使用的构建目录不得清理。
+- 用户级 `TEMP` / `TMP` 固定为 `D:\temp`；npm 缓存为 `D:\caches\npm`，pip / uv / Playwright / Cargo 缓存使用 `E:\caches\...`。工具支持 junction 时保留原默认路径的 junction，不得再把数据复制回 C。
+- agent 日志必须落在对应 `E:\agent-work\<task-slug>\` 内；单文件达到 **64 MiB** 必须滚动，最多保留 **5 个滚动文件**。`scripts/disk-hygiene.ps1 -Apply` 每日清理超过 **3 天**的临时文件、旧日志与已完成任务的非证据中间产物；`outputs/`、数据库、截图/JSON/文本证据、git、仓库 `node_modules`、`.trae-cn/memory` 与 `.trae-cn/attachments` 永远保留。
+- 每日 `-Report` 快照写入 `E:\agent-work\disk-hygiene\`；`python scripts/check-disk-budget.py` 要求 C 可用空间 **≥ 30 GiB** 且最近快照窗口内 C 与受监视目录增长均 **≤ 2 GiB/天**。快照历史不足返回未验证，不得当成通过。
+- 路径审计：`verify.sh` 的 `mktemp` 继承 `TMP`（本机现为 D 盘）；`package_app.cmd` 与 `package_full.cmd` 的默认隔离 target 分别为 `E:\cargo-target\marguerite-package` 与 `E:\cargo-target\marguerite-full-package`，可分别用 `MARGUERITE_PACKAGE_TARGET` / `MARGUERITE_FULL_TARGET` 显式覆盖。修改这些脚本时不得引入 C 盘默认大文件路径。
 

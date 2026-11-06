@@ -666,13 +666,20 @@ const showDoneBlock = computed(() =>
   !!props.message.artifacts?.length && !props.message.isStreaming && !props.message.interrupted,
 )
 
+/** Rust 历史 RPC 不下发 turn_outcomes 时，真实工具/产物记录仍能证明这是一轮交付。 */
+const hasReceiptEvidence = computed(() =>
+  !!props.message.artifacts?.length
+  || !!props.message.toolCalls?.length
+  || (props.message.timelineItems ?? []).some(item => item.type === 'tool-group'),
+)
+
 /** 回执只在「本回合已收尾 + 非分享/流式态」时出现，避免半途中给出结论。 */
 const showReceipt = computed(() =>
-  !!props.showTurnOutcome
-  && !!props.sessionKey
+  !!props.sessionKey
   && !props.shareMode
   && !props.message.isStreaming
-  && !props.message.interrupted,
+  && !props.message.interrupted
+  && (!!props.showTurnOutcome || hasReceiptEvidence.value),
 )
 
 /** 本回合所有工具调用（时间线里的调用 + 消息级 toolCalls，后者可能为空）。 */

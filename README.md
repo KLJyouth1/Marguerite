@@ -317,7 +317,7 @@ that reports each capability as fully implemented, partial, or narrative-only:
 
 ```bash
 ./target/debug/marguerite-core capabilities
-# 97 total | 94 implemented (79 real + 15 partial) | 3 narrative-only
+# 95 total | 92 implemented (78 real + 14 partial) | 3 narrative-only
 ```
 
 The parts worth your attention:
@@ -376,22 +376,24 @@ evidence.** The gate is a script, not a vibe.
 ```bash
 bash scripts/verify.sh --all          # core + webui + gui + pyengine + workspace build + clippy
 bash scripts/verify.sh --clean --all  # same, after clearing incremental caches
-bash scripts/verify.sh --fast         # pre-commit: tests + clippy + typecheck
+bash scripts/verify.sh --fast         # pre-commit: commit consistency + tests + clippy + typecheck
 bash scripts/verify.sh --pyengine     # Python sidecar only (tests/unit + tests/test_gateway + the contract family, no network, no LLM)
 bash scripts/verify.sh --workbench    # workbench sub-project only (71 offline tests + version sync)
 bash scripts/verify.sh --website      # public website evidence + six negative fixtures
 bash scripts/verify.sh --release      # adds the Tauri release bundle
 ```
 
-Current baseline — the full gate dispatches **34 checks** (the wiring audit
+Current baseline — the full gate dispatches **37 checks** (the wiring audit
 `audit-wiring.py` joined on 2026-11-02; four static-governance guards — assertion
 strength, page budget, placeholder data, license headers — and the test-baseline
-reconciler joined on 2026-11-03).
+reconciler joined on 2026-11-03; commit consistency, gate coverage and hardcoded values joined on 2026-11-04).
 The last complete clean run measured **28/28** on 2026-11-01 (exit 0, no `[SKIP]`).
-Checks 29–34 were added later and have not had a full clean rerun; check 29
-(`audit-wiring.py`) currently fails. The core row remains the 2026-11-01 measurement
+Checks 29–37 were added later and have not had a full clean rerun; check 29
+(`audit-wiring.py`) currently fails. The new commit-consistency check also fails on the
+active worktree with 13 referenced-untracked findings across 11 targets; this is a
+current closure blocker, not a passing baseline. The core row remains the 2026-11-01 measurement
 because the latest core attempt stops at `context/compaction.rs` E0308 before running tests. The table below contains layer baselines,
-not a claim that all 34 checks currently pass. The original public website was restored byte-for-byte;
+not a claim that all 37 checks currently pass. The original public website was restored byte-for-byte;
 its new authority gate is temporarily detached from `--all` and CI until the original
 passes it, while the optional `--website` mode retains the failure baseline. Every layer
 below runs in CI (`.github/workflows/ci.yml`) except the web e2e layer, which is
@@ -488,7 +490,7 @@ Marguerite is **pre-1.0 and moving fast**. Honest notes:
 
 - Version numbers across the four front ends are now pinned to `core/Cargo.toml`
   and enforced by `scripts/check-version-sync.py` in CI. The engine version is
-  authoritative (`marguerite-core --version`; currently `0.2.20`).
+  authoritative (`marguerite-core --version`; currently `0.2.21`).
 - The desktop app expects the web console bundle next to it. Run it from a packaged
   installer or from the repository — a bare copied `.exe` cannot serve a console it
   does not have. Since this round it no longer fails silently in that case: the
@@ -500,7 +502,7 @@ Marguerite is **pre-1.0 and moving fast**. Honest notes:
   its own Python backend (`engine` · `api` · `cli` · `llmlab` · `ttc` · `agentloop`),
   its own React SPA served by FastAPI on `:8011`, its own packaging pipeline, and
   **its own version line** (`workbench/VERSION`, currently `1.1.0` — independent of the
-  engine's `0.2.20`). It bridges the core store through `core_bridge`, in the same spirit
+  engine's `0.2.21`). It bridges the core store through `core_bridge`, in the same spirit
   as `pyengine/`; the Rust binaries do not import it. Its 71 offline tests and its
   version gate had never been run by any gate until this round, even though the
   sub-project ships — `verify.sh --workbench` now covers both.

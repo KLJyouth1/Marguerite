@@ -517,6 +517,8 @@ pub struct TeamRunContext {
     pub debate: DebateConfig,
     /// 写节点执行前是否需要人工审批（编队 RPC 可显式打开；默认关闭）。
     pub node_approval: bool,
+    /// 节点内工具的独立审批门；默认沿用生产进程级门。
+    pub tool_approval_gate: Option<Arc<crate::guard::gateway::ApprovalGate>>,
 }
 
 impl TeamRunContext {
@@ -548,7 +550,17 @@ impl TeamRunContext {
             cancel: Arc::new(crate::orchestration::cancel::CancelSignal::default()),
             debate: DebateConfig::from_env(),
             node_approval: false,
+            tool_approval_gate: None,
         }
+    }
+
+    /// 注入节点内工具的独立审批门，供真实宿主或隔离测试使用。
+    pub fn with_approval_gate(
+        mut self,
+        gate: Arc<crate::guard::gateway::ApprovalGate>,
+    ) -> Self {
+        self.tool_approval_gate = Some(gate);
+        self
     }
 }
 
@@ -601,6 +613,11 @@ pub async fn execute(
     .with_cancel_signal(ctx.cancel.clone())
     .with_run_id(formation.formation_id.clone())
     .with_node_approval(ctx.node_approval);
+    let executor = if let Some(gate) = ctx.tool_approval_gate.clone() {
+        executor.with_approval_gate(gate)
+    } else {
+        executor
+    };
     let runner = TeamRunner::new(&width).with_session(ctx.session.clone());
     let report = runner
         .run_async(&formation, spec, &executor, &mut ledger)

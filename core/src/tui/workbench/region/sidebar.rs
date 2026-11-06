@@ -36,80 +36,125 @@ pub fn render_sidebar(frame: &mut Frame, area: Rect, state: &WorkbenchState) {
 
     match state.active_sidebar {
         SlotId::LeftSidebarFileTree => render_file_tree(frame, inner, state),
-        SlotId::LeftSidebarSearch => render_search(frame, inner, state),
-        SlotId::LeftSidebarSkills => render_skills(frame, inner, state),
         SlotId::LeftSidebarSessions => render_sessions(frame, inner, state),
-        SlotId::LeftSidebarCommands => render_commands(frame, inner, state),
         _ => {
-            let p = Paragraph::new(Line::from("未实现面板"));
+            let p = Paragraph::new(Line::from("未启用面板"));
             frame.render_widget(p, inner);
         }
     }
 }
 
-fn title_style() -> Style {
-    Style::default().fg(Theme::effective().brand)
-}
-
-fn render_file_tree(frame: &mut Frame, area: Rect, _state: &WorkbenchState) {
+fn render_file_tree(frame: &mut Frame, area: Rect, state: &WorkbenchState) {
     let t = Theme::effective();
-    // 文件树示意：用几何块/文本标记而非 emoji 图标（P0 规则）；实际文件树由后端填充
-    let entries = [
-        "▾ src/",
-        "  ▾ core/",
-        "  ▾ gui/",
-        "· README.md",
-        "· Cargo.toml",
-    ];
-    let lines: Vec<Line> = entries
+    if let Some(error) = &state.file_error {
+        frame.render_widget(
+            Paragraph::new(Line::from(Span::styled(
+                format!("读取工作区失败：{error}"),
+                Style::default().fg(t.text_muted),
+            ))),
+            area,
+        );
+        return;
+    }
+    if state.file_entries.is_empty() {
+        frame.render_widget(
+            Paragraph::new(Line::from(Span::styled(
+                "（工作区为空）",
+                Style::default().fg(t.text_muted),
+            ))),
+            area,
+        );
+        return;
+    }
+    let lines: Vec<Line> = state
+        .file_entries
         .iter()
-        .map(|e| {
-            let (icon, label) = e.split_once(' ').unwrap_or(("", e));
-            Line::from(vec![
-                Span::styled(icon.to_string(), Style::default().fg(t.text_muted)),
-                Span::styled(format!(" {label}"), Style::default().fg(t.text_primary)),
-            ])
-        })
+        .map(|entry| Line::from(Span::styled(entry.clone(), Style::default().fg(t.text_primary))))
         .collect();
-    let p = Paragraph::new(lines);
-    frame.render_widget(p, area);
+    frame.render_widget(Paragraph::new(lines), area);
 }
 
-fn render_search(frame: &mut Frame, area: Rect, _state: &WorkbenchState) {
+fn render_sessions(frame: &mut Frame, area: Rect, state: &WorkbenchState) {
     let t = Theme::effective();
-    let p = Paragraph::new(Line::from(vec![
-        Span::styled("搜索 ", title_style()),
-        Span::styled(
-            "输入关键字以检索代码与记忆",
-            Style::default().fg(t.text_muted),
-        ),
-    ]));
-    frame.render_widget(p, area);
+    if let Some(error) = &state.session_error {
+        frame.render_widget(
+            Paragraph::new(Line::from(Span::styled(
+                format!("读取会话失败：{error}"),
+                Style::default().fg(t.text_muted),
+            ))),
+            area,
+        );
+        return;
+    }
+    if state.session_entries.is_empty() {
+        frame.render_widget(
+            Paragraph::new(Line::from(Span::styled(
+                "（无历史会话）",
+                Style::default().fg(t.text_muted),
+            ))),
+            area,
+        );
+        return;
+    }
+    let lines: Vec<Line> = state
+        .session_entries
+        .iter()
+        .map(|entry| Line::from(Span::styled(entry.clone(), Style::default().fg(t.text_primary))))
+        .collect();
+    frame.render_widget(Paragraph::new(lines), area);
 }
 
-fn render_skills(frame: &mut Frame, area: Rect, _state: &WorkbenchState) {
-    let t = Theme::effective();
-    let p = Paragraph::new(Line::from(Span::styled(
-        "（无已安装技能）",
-        Style::default().fg(t.text_muted),
-    )));
-    frame.render_widget(p, area);
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ratatui::backend::TestBackend;
+    use ratatui::Terminal;
 
-fn render_sessions(frame: &mut Frame, area: Rect, _state: &WorkbenchState) {
-    let t = Theme::effective();
-    let p = Paragraph::new(Line::from(Span::styled(
-        "（无历史会话）",
-        Style::default().fg(t.text_muted),
-    )));
-    frame.render_widget(p, area);
-}
+    fn render_text(state: &WorkbenchState) -> String {
+        let mut terminal = Terminal::new(TestBackend::new(50, 12)).unwrap();
+        terminal.draw(|f| render_sidebar(f, f.area(), state)).unwrap();
+        terminal
+            .backend()
+            .buffer()
+            .content()
+            .iter()
+            .map(|cell| cell.symbol())
+            .collect::<String>()
+            .replace(' ', "")
+    }
 
-fn render_commands(frame: &mut Frame, area: Rect, _state: &WorkbenchState) {
-    let t = Theme::effective();
-    let p = Paragraph::new(Line::from(vec![
-        Span::styled("/help ", title_style()),
-        Span::styled("查看全部命令", Style::default().fg(t.text_muted)),
-    ]));
-    frame.render_widget(p, area);
+    #[test]
+    fn file_tree_and_sessions_render_real_entries() {
+        let mut state = WorkbenchState::new("s1".into(), "m".into());
+        state.file_entries = vec!["src/".into(), "README.md".into()];
+        state.session_entries = vec!["真实历史会话 (2 条消息)".into()];
+
+        state.active_sidebar = SlotId::LeftSidebarFileTree;
+        let files = render_text(&state);
+        assert!(files.contains("src/"));
+        assert!(files.contains("README.md"));
+        assert!(!files.contains("gui/"), "不得渲染固定演示目录");
+
+        state.active_sidebar = SlotId::LeftSidebarSessions;
+        let sessions = render_text(&state);
+        assert!(sessions.contains("真实历史会话"));
+        assert!(!sessions.contains("无历史会话"), "有真实数据时不得显示固定空态");
+    }
+
+    #[test]
+    fn placeholder_sidebars_are_not_rendered() {
+        for id in [
+            SlotId::LeftSidebarSearch,
+            SlotId::LeftSidebarSkills,
+            SlotId::LeftSidebarCommands,
+        ] {
+            let mut state = WorkbenchState::new("s1".into(), "m".into());
+            state.active_sidebar = id;
+            let text = render_text(&state);
+            assert!(text.contains("未启用"), "占位面板必须显式未启用：{id:?}");
+            assert!(!text.contains("输入关键字"));
+            assert!(!text.contains("无已安装技能"));
+            assert!(!text.contains("查看全部命令"));
+        }
+    }
 }

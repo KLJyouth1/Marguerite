@@ -1171,14 +1171,7 @@ mod tests {
 
     // 简易 tempdir 封装，避免引入 tempfile 依赖
     fn temp_dir() -> TempDir {
-        let dir = std::env::temp_dir().join(format!(
-            "marguerite_di_test_{}_{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos())
-                .unwrap_or(0)
-        ));
+        let dir = crate::tests::test_serialization::unique_temp_path("di");
         std::fs::create_dir_all(&dir).unwrap();
         TempDir(dir)
     }

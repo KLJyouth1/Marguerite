@@ -60,6 +60,7 @@ pub struct HttpVideoTransport;
 #[async_trait]
 impl VideoTransport for HttpVideoTransport {
     async fn generate(&self, ep: &MediaEndpoint, body: &Value) -> Result<Value, String> {
+        crate::sandbox::policy_store::egress_guard::check().map_err(|e| e.to_string())?;
         // 视频生成比出图慢一个量级（数十秒到数分钟），内层预算留 540s，
         // 外层工具超时 600s，保证「慢但正常」的请求不会被内层先掐断。
         let client = reqwest::Client::builder()
@@ -93,6 +94,7 @@ impl VideoTransport for HttpVideoTransport {
         url: &str,
         method: &str,
     ) -> Result<Value, String> {
+        crate::sandbox::policy_store::egress_guard::check().map_err(|e| e.to_string())?;
         // 单次查询给 60s：状态接口本身很轻，慢就是上游出问题，不该拖住整个轮询预算。
         let client = reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(60))
@@ -125,6 +127,7 @@ impl VideoTransport for HttpVideoTransport {
     }
 
     async fn download(&self, url: &str) -> Result<Vec<u8>, String> {
+        crate::sandbox::policy_store::egress_guard::check().map_err(|e| e.to_string())?;
         // 视频体积远大于图片，给 300s 下载窗口。
         let client = reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(300))

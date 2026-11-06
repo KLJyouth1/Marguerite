@@ -1,7 +1,7 @@
 //! 治理内核：计划门（Plan Gate）/ 宪法（Constitution）/ 决策协议（Decision Protocol）
 //!
 //! 这是对标 标准 AI 助手 的「Exclusive」差异化能力：在执行任何自动编排计划前，
-//! 先经宪法裁决，所有重大决策写入防篡改（sha256 链式）决策台账。
+//! 先经宪法裁决；真实审计走 `audit_store/settlement`，旧 `DecisionLog` 仅在测试中保留。
 //!
 //! 设计原则：纯逻辑、零外部依赖、可离线裁决；宪法与决策台账均可独立单元测试。
 //!
@@ -11,6 +11,7 @@
 pub mod brief;
 pub mod completion_gate;
 pub mod constitution;
+#[cfg(test)]
 pub mod decisions;
 pub mod decompose;
 pub mod degradation_ladder;
@@ -36,6 +37,7 @@ pub use completion_gate::{
     VerificationCtx, VerificationOutcome, VerificationStatus, VerificationSummary,
 };
 pub use constitution::{Constitution, Rule, RuleKind, RuleSeverity, Violation};
+#[cfg(test)]
 pub use decisions::{DecisionLog, DecisionOutcome, DecisionRecord};
 pub use review::{AutoReview, ReviewIssue, ReviewSeverity, ReviewVerdict};
 pub use verifier::{OsShellRunner, Verdict, Verifier, VerifyRun, VerifyRunner, VerifySpec};

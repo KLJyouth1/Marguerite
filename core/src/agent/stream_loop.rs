@@ -289,6 +289,7 @@ where
             limits: crate::agent::turn_budget::limits_from_env(),
             checkpoint: None,
             provider_base_url: None,
+            network_recovery_policy: None,
         },
         move |messages, _tools| round_stream(messages),
     )
@@ -319,6 +320,7 @@ where
             limits: crate::agent::turn_budget::limits_from_env(),
             checkpoint: None,
             provider_base_url: None,
+            network_recovery_policy: None,
         },
         round_stream,
     )
@@ -343,6 +345,8 @@ pub struct StreamingLoopParams {
     pub checkpoint: Option<crate::agent::turn_checkpoint::SharedTurnCheckpoint>,
     /// Provider 根地址；网络退避后用 HEAD 做轻量恢复探测。
     pub provider_base_url: Option<String>,
+    /// 测试可注入毫秒级恢复策略；生产传 `None`，继续从环境读取原退避常量。
+    pub network_recovery_policy: Option<crate::agent::network_recovery::NetworkRecoveryPolicy>,
 }
 
 /// 带显式单 turn 预算的流式回路（A1-4：按模式/请求体量区分预算）。
@@ -387,6 +391,7 @@ where
             limits: crate::agent::turn_budget::limits_from_env(),
             checkpoint: None,
             provider_base_url: None,
+            network_recovery_policy: None,
         },
         round_stream,
     )
@@ -413,8 +418,12 @@ impl TurnCheckpointWriter {
         store: crate::agent::turn_checkpoint::SharedTurnCheckpoint,
         session: &str,
         history: &mut Vec<Message>,
-    ) -> (Option<Self>, Option<crate::agent::turn_checkpoint::BatchState>, u32) {
-        use crate::agent::turn_checkpoint::{Claim, CheckpointMessage, TurnCheckpoint};
+    ) -> (
+        Option<Self>,
+        Option<crate::agent::turn_checkpoint::BatchState>,
+        u32,
+    ) {
+        use crate::agent::turn_checkpoint::{CheckpointMessage, Claim, TurnCheckpoint};
         let Some(anchor) = crate::session::turn_anchor::current() else {
             return (None, None, 1);
         };
@@ -812,6 +821,7 @@ where
         limits: budget_limits,
         checkpoint,
         provider_base_url,
+        network_recovery_policy,
     } = params;
     let cycle = ToolCycle::new(registry).with_session(session.clone());
     // P3-1 长任务熔断：每条 turn 一个熔断器（`task_id` 同时是可回滚点标识）。
@@ -824,10 +834,8 @@ where
     // 按时序累积的 `(工具名, 入参)`，仅用于 doom-loop 判定
     let mut call_log: Vec<(String, String)> = Vec::new();
     // A1-4：自适应预算（基线分层 + 有进展才扩容 + 只拦病态循环）。
-    let mut budget = crate::agent::turn_budget::AdaptiveBudget::new(
-        budget_limits,
-        std::time::Instant::now(),
-    );
+    let mut budget =
+        crate::agent::turn_budget::AdaptiveBudget::new(budget_limits, std::time::Instant::now());
     // 审批被拒/超时后，同一命令再次出现 → 立即终止（不等 3 次重复）。
     let mut approval_blocked = crate::agent::turn_budget::ApprovalBlockedSet::new();
     // 自省型直答轮的探测命令守卫（只拦 netstat/Get-Process/ps 这类本机探测）。
@@ -853,7 +861,10 @@ where
     };
     let mut resume_round: Option<(u32, crate::agent::turn_checkpoint::BatchState)> =
         resume_batch.map(|batch| (start_round, batch));
-    let mut network_recovery = crate::agent::network_recovery::NetworkRecovery::from_env();
+    let mut network_recovery = network_recovery_policy.map_or_else(
+        crate::agent::network_recovery::NetworkRecovery::from_env,
+        crate::agent::network_recovery::NetworkRecovery::new,
+    );
 
     for round in start_round..=max_rounds {
         budget.record_step();
@@ -933,7 +944,11 @@ where
                     arguments: c.arguments.clone(),
                 })
                 .collect();
-            results = batch.done.iter().map(checkpoint_outcome_to_result).collect();
+            results = batch
+                .done
+                .iter()
+                .map(checkpoint_outcome_to_result)
+                .collect();
             replayed_flags = batch.done.iter().map(|o| o.replayed).collect();
             round_thinking = batch.thinking.clone();
             tracing::info!(
@@ -973,7 +988,8 @@ where
                 continue_partial = false;
                 finish_reason = None;
                 reported_suppression = false;
-                let mut rx = match round_stream(round_messages.clone(), active_tools.clone()).await {
+                let mut rx = match round_stream(round_messages.clone(), active_tools.clone()).await
+                {
                     Ok(rx) => rx,
                     Err(e) => {
                         let code = crate::model::error_taxonomy::code_of(&e).map(str::to_string);
@@ -1007,79 +1023,80 @@ where
                     }
                 };
 
-            // ---- 真流式核心：收到一块立刻转发一块，绝不攒齐再吐 ----
-            while let Some(item) = rx.recv().await {
-                let chunk = match item {
-                    Ok(c) => c,
-                    Err(e) => {
-                        let code = crate::model::error_taxonomy::code_of(&e).map(str::to_string);
-                        if crate::agent::network_recovery::is_retryable_provider_error(&e)
-                            && tool_calls.is_empty()
-                        {
-                            if let Some((checkpoint_messages, resume_messages)) =
-                                partial_retry_messages(history, &agg)
+                // ---- 真流式核心：收到一块立刻转发一块，绝不攒齐再吐 ----
+                while let Some(item) = rx.recv().await {
+                    let chunk = match item {
+                        Ok(c) => c,
+                        Err(e) => {
+                            let code =
+                                crate::model::error_taxonomy::code_of(&e).map(str::to_string);
+                            if crate::agent::network_recovery::is_retryable_provider_error(&e)
+                                && tool_calls.is_empty()
                             {
-                                if let Some(w) = cp_writer.as_mut() {
-                                    w.save(&checkpoint_messages, round, None);
+                                if let Some((checkpoint_messages, resume_messages)) =
+                                    partial_retry_messages(history, &agg)
+                                {
+                                    if let Some(w) = cp_writer.as_mut() {
+                                        w.save(&checkpoint_messages, round, None);
+                                    }
+                                    round_messages = resume_messages;
+                                    continue_partial = true;
                                 }
-                                round_messages = resume_messages;
-                                continue_partial = true;
+                                if wait_for_provider_network(
+                                    &events,
+                                    &mut network_recovery,
+                                    provider_base_url.as_deref(),
+                                    round,
+                                    code.as_deref(),
+                                )
+                                .await
+                                {
+                                    continue 'model_attempt;
+                                }
                             }
-                            if wait_for_provider_network(
-                                &events,
-                                &mut network_recovery,
-                                provider_base_url.as_deref(),
-                                round,
-                                code.as_deref(),
-                            )
-                            .await
-                            {
-                                continue 'model_attempt;
-                            }
+                            let message = e.to_string();
+                            let _ = events.send(AgentEvent::Error { message, code }).await;
+                            return Err(e);
                         }
-                        let message = e.to_string();
-                        let _ = events.send(AgentEvent::Error { message, code }).await;
-                        return Err(e);
-                    }
-                };
+                    };
 
-                // A1-4：累计本 turn token（流末给出的 usage）。
-                if let Some(u) = &chunk.usage {
-                    budget.record_tokens(u.total_tokens as u64);
-                }
-                if let Some(t) = &chunk.thinking {
-                    if !t.is_empty() {
-                        let _ = events.send(AgentEvent::Thinking { text: t.clone() }).await;
+                    // A1-4：累计本 turn token（流末给出的 usage）。
+                    if let Some(u) = &chunk.usage {
+                        budget.record_tokens(u.total_tokens as u64);
                     }
-                }
-
-                match agg.push(&chunk) {
-                    Some(delta) => {
-                        let _ = events.send(AgentEvent::TextDelta { text: delta }).await;
-                    }
-                    None => {
-                        // 抑制只上报一次，且如实说明是哪一行触发的
-                        if agg.is_suppressed() && !reported_suppression {
-                            reported_suppression = true;
-                            let _ = events
-                                .send(AgentEvent::OutputSuppressed {
-                                    repeated_line: agg
-                                        .suppressed_line()
-                                        .unwrap_or_default()
-                                        .to_string(),
-                                })
-                                .await;
+                    if let Some(t) = &chunk.thinking {
+                        if !t.is_empty() {
+                            let _ = events.send(AgentEvent::Thinking { text: t.clone() }).await;
                         }
                     }
-                }
 
-                if let Some(calls) = chunk.tool_calls {
-                    tool_calls.extend(calls);
+                    match agg.push(&chunk) {
+                        Some(delta) => {
+                            let _ = events.send(AgentEvent::TextDelta { text: delta }).await;
+                        }
+                        None => {
+                            // 抑制只上报一次，且如实说明是哪一行触发的
+                            if agg.is_suppressed() && !reported_suppression {
+                                reported_suppression = true;
+                                let _ = events
+                                    .send(AgentEvent::OutputSuppressed {
+                                        repeated_line: agg
+                                            .suppressed_line()
+                                            .unwrap_or_default()
+                                            .to_string(),
+                                    })
+                                    .await;
+                            }
+                        }
+                    }
+
+                    if let Some(calls) = chunk.tool_calls {
+                        tool_calls.extend(calls);
+                    }
+                    if let Some(r) = chunk.finish_reason {
+                        finish_reason = Some(r);
+                    }
                 }
-                if let Some(r) = chunk.finish_reason {
-                    finish_reason = Some(r);
-                }
-            }
                 break;
             }
 
@@ -1163,10 +1180,7 @@ where
                 &tc.arguments,
             ))
         }) {
-            let detail = format!(
-                "审批被拒绝/超时后仍重试同一命令：`{}`",
-                retried.name
-            );
+            let detail = format!("审批被拒绝/超时后仍重试同一命令：`{}`", retried.name);
             let decision = budget.stop_pathological(
                 crate::agent::turn_budget::BudgetStopReason::ApprovalRetry,
                 &detail,
@@ -1266,11 +1280,7 @@ where
                         Some(anchor) => effect
                             .as_ref()
                             .map(|e| {
-                                ledger_has_completed(
-                                    &anchor.session,
-                                    &anchor.turn,
-                                    &e.idem_key,
-                                )
+                                ledger_has_completed(&anchor.session, &anchor.turn, &e.idem_key)
                             })
                             .unwrap_or(false),
                         // 无稳定回合锚点：无法证明账本同键，按未知处理（宁可不重放）。
@@ -1286,13 +1296,8 @@ where
                     }
                 }
                 // 执行前落盘：pending = 本调用，done = 已完成的同批结果。
-                let batch = build_batch_state(
-                    &tool_calls,
-                    &results,
-                    &replayed_flags,
-                    i,
-                    &round_thinking,
-                );
+                let batch =
+                    build_batch_state(&tool_calls, &results, &replayed_flags, i, &round_thinking);
                 w.save(history, round, Some(batch));
             }
             let replayed = skip_unknown.is_some();
@@ -1369,13 +1374,11 @@ where
                     ),
                     code: "TOOL_SCHEMA_NOT_LOADED".to_string(),
                 }])
-            } else if let Some((code, message)) =
-                crate::agent::introspection::self_probe_denial(
-                    &request_text,
-                    &tc.name,
-                    &tc.arguments,
-                )
-            {
+            } else if let Some((code, message)) = crate::agent::introspection::self_probe_denial(
+                &request_text,
+                &tc.name,
+                &tc.arguments,
+            ) {
                 // A1：直答轮里禁止用 shell 探测本机（netstat / Get-Process / ps），
                 // 结果直接写回模型并要求它直接作答，而不是执行后再等下一轮重试。
                 Ok(vec![ToolResult::Error { message, code }])
@@ -1478,8 +1481,7 @@ where
             // 失败后重规划是允许的阶段边界：只标记一次，下一轮路由才重算；
             // 普通单次工具报错不触发，避免同一回合内技能说明反复换批。
             if let Some(session) = session.as_deref() {
-                crate::agent::sparse_activation::CapabilityRouter::global()
-                    .request_replan(session);
+                crate::agent::sparse_activation::CapabilityRouter::global().request_replan(session);
             }
             let reason = circuit
                 .reason
@@ -1490,9 +1492,8 @@ where
                 .checkpoint_id
                 .clone()
                 .unwrap_or_else(|| breaker.task_id().to_string());
-            let message = format!(
-                "工具回路已暂停（可回滚）：checkpoint_id={checkpoint_id}；原因：{reason}"
-            );
+            let message =
+                format!("工具回路已暂停（可回滚）：checkpoint_id={checkpoint_id}；原因：{reason}");
             tracing::warn!(
                 checkpoint_id = %checkpoint_id,
                 %reason,
@@ -1589,10 +1590,7 @@ where
                 name: tc.name.clone(),
                 input: tc.arguments.clone(),
                 // D11：进上下文前中间截断（与 runtime / multi_strategy 同一入口）。
-                output: crate::security::spotlight::wrap_if_untrusted(
-                    &tc.name,
-                    &context_output,
-                ),
+                output: crate::security::spotlight::wrap_if_untrusted(&tc.name, &context_output),
                 timestamp: Utc::now(),
                 // 单轮单工具 → 该批耗时即该工具耗时；多工具批无法拆分 → None（诚实）。
                 elapsed_ms: (tool_calls.len() == 1).then_some(tool_batch_elapsed_ms),
@@ -1783,7 +1781,10 @@ mod tests {
             ("read_file".to_string(), "{\"m\":\"x\"}".to_string()),
             ("read_file".to_string(), "{\"m\":\"x\"}".to_string()),
         ];
-        assert_eq!(detect_doom_loop(&calls, 3), Some(("read_file".to_string(), 3)));
+        assert_eq!(
+            detect_doom_loop(&calls, 3),
+            Some(("read_file".to_string(), 3))
+        );
     }
 
     #[test]
@@ -1880,7 +1881,10 @@ mod tests {
             let r = round;
             async move {
                 if r == 1 {
-                    Ok(synthetic_stream(vec![tool_chunk("read_file", "{\"m\":\"x\"}")]))
+                    Ok(synthetic_stream(vec![tool_chunk(
+                        "read_file",
+                        "{\"m\":\"x\"}",
+                    )]))
                 } else {
                     Ok(synthetic_stream(vec![
                         text_chunk("done"),
@@ -1988,7 +1992,10 @@ mod tests {
         let (tx, rx) = mpsc::channel(64);
         // A1-4：同一工具 + 同参连续 3 次即病态 → 立即终止（不再等到 5 次）。
         let result = run_tool_loop_streaming(&mut history, echo_registry(), tx, 20, |_m| async {
-            Ok(synthetic_stream(vec![tool_chunk("read_file", "{\"m\":\"x\"}")]))
+            Ok(synthetic_stream(vec![tool_chunk(
+                "read_file",
+                "{\"m\":\"x\"}",
+            )]))
         })
         .await;
         assert!(result.is_err(), "同参连续 3 次应中止回路");
@@ -2170,6 +2177,7 @@ mod tests {
                 limits: crate::agent::turn_budget::limits_from_env(),
                 checkpoint: None,
                 provider_base_url: None,
+                network_recovery_policy: None,
             },
             move |_m, _tools| {
                 round += 1;
@@ -2195,7 +2203,11 @@ mod tests {
                 _ => None,
             })
             .expect("回路应追加 Message::Tool");
-        assert!(tool_out.len() < 40_000, "入口截流应生效：{}", tool_out.len());
+        assert!(
+            tool_out.len() < 40_000,
+            "入口截流应生效：{}",
+            tool_out.len()
+        );
         assert!(
             tool_out.contains("中间省略"),
             "不得静默丢弃：{}",
@@ -2264,8 +2276,7 @@ mod tests {
             "count a side effect then hang"
         }
         async fn execute(&self, _args: &HashMap<String, String>) -> Result<ToolResult> {
-            self.calls
-                .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             tokio::time::sleep(std::time::Duration::from_secs(3600)).await;
             Ok(ToolResult::Success {
                 data: "never".to_string(),
@@ -2333,14 +2344,13 @@ mod tests {
                             limits: crate::agent::turn_budget::limits_from_env(),
                             checkpoint: Some(shared),
                             provider_base_url: None,
+                            network_recovery_policy: None,
                         },
-                        move |_m, _tools| {
-                            async move {
-                                Ok(synthetic_stream(vec![tool_chunk(
-                                    "fs_write",
-                                    "{\"path\":\"probe.txt\",\"content\":\"1\"}",
-                                )]))
-                            }
+                        move |_m, _tools| async move {
+                            Ok(synthetic_stream(vec![tool_chunk(
+                                "fs_write",
+                                "{\"path\":\"probe.txt\",\"content\":\"1\"}",
+                            )]))
                         },
                     )
                     .await
@@ -2389,6 +2399,7 @@ mod tests {
                     limits: crate::agent::turn_budget::limits_from_env(),
                     checkpoint: Some(shared.clone()),
                     provider_base_url: None,
+                    network_recovery_policy: None,
                 },
                 move |_m, _tools| {
                     model_rounds_seen.fetch_add(1, Ordering::SeqCst);
@@ -2458,6 +2469,7 @@ mod tests {
                 limits: crate::agent::turn_budget::limits_from_env(),
                 checkpoint: None,
                 provider_base_url: None,
+                network_recovery_policy: None,
             },
             move |_m, _tools| {
                 let attempt = attempts_seen.fetch_add(1, Ordering::SeqCst) + 1;
@@ -2480,7 +2492,11 @@ mod tests {
         .expect("可重试网络错误必须自动等待后续跑，而不是终止回合");
 
         assert_eq!(text, "网络恢复后继续");
-        assert_eq!(attempts.load(Ordering::SeqCst), 2, "同一 round 应自动重试一次");
+        assert_eq!(
+            attempts.load(Ordering::SeqCst),
+            2,
+            "同一 round 应自动重试一次"
+        );
         let events = drain(rx).await;
         assert!(
             events.iter().any(|event| matches!(
@@ -2492,7 +2508,9 @@ mod tests {
             "等待期间必须发出 waiting_network 状态而不是错误终态：{events:?}"
         );
         assert!(
-            events.iter().all(|event| !matches!(event, AgentEvent::Error { .. })),
+            events
+                .iter()
+                .all(|event| !matches!(event, AgentEvent::Error { .. })),
             "自动恢复成功前不得把回合打成失败：{events:?}"
         );
     }
@@ -2501,7 +2519,7 @@ mod tests {
     #[tokio::test]
     async fn real_refused_then_listening_provider_automatically_resumes_after_recovery() {
         use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
-        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::io::AsyncWriteExt;
 
         let reservation = tokio::net::TcpListener::bind("127.0.0.1:0")
             .await
@@ -2513,6 +2531,10 @@ mod tests {
         let first_failure_server = first_failure_at_ms.clone();
         let listening_at_ms = Arc::new(AtomicU64::new(0));
         let listening_at_server = listening_at_ms.clone();
+        let head_requests = Arc::new(AtomicUsize::new(0));
+        let post_requests = Arc::new(AtomicUsize::new(0));
+        let head_requests_server = head_requests.clone();
+        let post_requests_server = post_requests.clone();
         let server = tokio::spawn(async move {
             for _ in 0..500 {
                 if first_failure_server.load(Ordering::SeqCst) > 0 {
@@ -2527,41 +2549,47 @@ mod tests {
             let listener = tokio::net::TcpListener::bind(addr)
                 .await
                 .expect("provider starts listening after the outage");
-            listening_at_server.store(
-                crate::agent::task_checkpoint::now_ms(),
-                Ordering::SeqCst,
-            );
+            listening_at_server.store(crate::agent::task_checkpoint::now_ms(), Ordering::SeqCst);
             eprintln!("FAKE_PROVIDER_LISTENING addr={addr}");
-            for _ in 0..2 {
+            // 首次超时请求的迟到 POST 可能先于恢复 HEAD 到达；持续监听，不能用固定
+            // 两个连接把真正的恢复请求挡在已退出的 listener 之外。
+            loop {
                 let (mut socket, _) = listener.accept().await.expect("accept probe/request");
-                tokio::spawn(async move {
-                    let mut buf = [0u8; 8192];
-                    let read = socket.read(&mut buf).await.expect("read request");
-                    let request = String::from_utf8_lossy(&buf[..read]);
-                    eprintln!("FAKE_PROVIDER_REQUEST {}", request.lines().next().unwrap_or("empty"));
-                    if request.starts_with("HEAD ") {
-                        socket
-                            .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
-                            .await
-                            .expect("write HEAD response");
-                    } else {
-                        assert!(request.starts_with("POST /v1/chat/completions "), "{request}");
-                        let body = concat!(
-                            "data: {\"choices\":[{\"delta\":{\"content\":\"真实断网后自动续\"},\"finish_reason\":null}]}\n\n",
-                            "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n",
-                            "data: [DONE]\n\n"
-                        );
-                        let response = format!(
-                            "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
-                            body.len(),
-                            body
-                        );
-                        socket
-                            .write_all(response.as_bytes())
-                            .await
-                            .expect("write SSE response");
-                    }
-                });
+                let request_bytes = crate::tests::mock_http::read_request_full(&mut socket).await;
+                let request = String::from_utf8_lossy(&request_bytes);
+                eprintln!(
+                    "FAKE_PROVIDER_REQUEST {}",
+                    request.lines().next().unwrap_or("empty")
+                );
+                if request.starts_with("HEAD ") {
+                    head_requests_server.fetch_add(1, Ordering::SeqCst);
+                    socket
+                        .write_all(
+                            b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                        )
+                        .await
+                        .expect("write HEAD response");
+                } else {
+                    assert!(
+                        request.starts_with("POST /v1/chat/completions "),
+                        "{request}"
+                    );
+                    post_requests_server.fetch_add(1, Ordering::SeqCst);
+                    let body = concat!(
+                        "data: {\"choices\":[{\"delta\":{\"content\":\"真实断网后自动续\"},\"finish_reason\":null}]}\n\n",
+                        "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n",
+                        "data: [DONE]\n\n"
+                    );
+                    let response = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                        body.len(),
+                        body
+                    );
+                    socket
+                        .write_all(response.as_bytes())
+                        .await
+                        .expect("write SSE response");
+                }
             }
         });
 
@@ -2593,6 +2621,14 @@ mod tests {
                 limits: crate::agent::turn_budget::limits_from_env(),
                 checkpoint: None,
                 provider_base_url: Some(base_url),
+                network_recovery_policy: Some(
+                    crate::agent::network_recovery::NetworkRecoveryPolicy {
+                        max_attempts: 8,
+                        max_wait: std::time::Duration::from_secs(10),
+                        base_delay: std::time::Duration::from_millis(5),
+                        max_delay: std::time::Duration::from_millis(20),
+                    },
+                ),
             },
             move |messages, tools| {
                 let client = client.clone();
@@ -2606,18 +2642,17 @@ mod tests {
                 eprintln!("FAKE_PROVIDER_CLIENT_ATTEMPT attempt={attempt} now={now}");
                 let first_failure_seen = first_failure_seen.clone();
                 async move {
-                    let result = client.chat_stream_with_tools(&messages, &tools).await;
-                    if attempt != 1 {
-                        return result;
-                    }
-                    let mut source = result?;
+                    let mut source = client.chat_stream_with_tools(&messages, &tools).await?;
                     let (forward_tx, forward_rx) = mpsc::channel(64);
                     tokio::spawn(async move {
                         while let Some(item) = source.recv().await {
-                            if item.is_err() {
-                                let failed_at = crate::agent::task_checkpoint::now_ms();
-                                first_failure_seen.store(failed_at, Ordering::SeqCst);
-                                eprintln!("FAKE_PROVIDER_FIRST_REFUSED now={failed_at}");
+                            if let Err(err) = &item {
+                                eprintln!("FAKE_PROVIDER_STREAM_ERROR attempt={attempt} error={err:?}");
+                                if attempt == 1 {
+                                    let failed_at = crate::agent::task_checkpoint::now_ms();
+                                    first_failure_seen.store(failed_at, Ordering::SeqCst);
+                                    eprintln!("FAKE_PROVIDER_FIRST_REFUSED now={failed_at}");
+                                }
                             }
                             if forward_tx.send(item).await.is_err() {
                                 break;
@@ -2631,10 +2666,16 @@ mod tests {
         .await
         .expect("网络监听恢复后必须无需用户点击自动续跑");
         let done_at_ms = crate::agent::task_checkpoint::now_ms();
-        tokio::time::timeout(std::time::Duration::from_secs(5), server)
-            .await
-            .expect("fake provider must receive HEAD then POST without hanging")
-            .expect("fake provider served HEAD then POST");
+        server.abort();
+        let _ = server.await;
+        assert!(
+            head_requests.load(Ordering::SeqCst) >= 1,
+            "恢复前必须真实发出 HEAD"
+        );
+        assert!(
+            post_requests.load(Ordering::SeqCst) >= 1,
+            "恢复后必须真实发出 POST"
+        );
 
         let first = first_attempt_at_ms.load(Ordering::SeqCst);
         let listening = listening_at_ms.load(Ordering::SeqCst);
@@ -2658,7 +2699,9 @@ mod tests {
             AgentEvent::BudgetUpdate { payload }
                 if payload.get("phase").and_then(serde_json::Value::as_str) == Some("network_recovered")
         )));
-        assert!(events.iter().all(|event| !matches!(event, AgentEvent::Error { .. })));
+        assert!(events
+            .iter()
+            .all(|event| !matches!(event, AgentEvent::Error { .. })));
     }
 
     #[tokio::test]
@@ -2680,6 +2723,7 @@ mod tests {
                 limits: crate::agent::turn_budget::limits_from_env(),
                 checkpoint: None,
                 provider_base_url: None,
+            network_recovery_policy: None,
             },
             move |messages, _tools| {
                 let attempt = attempts_seen.fetch_add(1, Ordering::SeqCst) + 1;
@@ -2738,7 +2782,9 @@ mod tests {
             AgentEvent::BudgetUpdate { payload }
                 if payload.get("phase").and_then(serde_json::Value::as_str) == Some("waiting_network")
         )));
-        assert!(events.iter().all(|event| !matches!(event, AgentEvent::Error { .. })));
+        assert!(events
+            .iter()
+            .all(|event| !matches!(event, AgentEvent::Error { .. })));
     }
 
     #[tokio::test]
@@ -2759,9 +2805,11 @@ mod tests {
                     limits: crate::agent::turn_budget::limits_from_env(),
                     checkpoint: None,
                     provider_base_url: None,
+                    network_recovery_policy: None,
                 },
                 move |_m, _tools| {
-                    let attempt = attempts_seen.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+                    let attempt =
+                        attempts_seen.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
                     async move {
                         if attempt == 1 {
                             return Err(crate::model::error_taxonomy::ProviderError::new(
@@ -2780,7 +2828,10 @@ mod tests {
             .await
             .expect("每个会话都应独立恢复");
             assert_eq!(text, "已恢复");
-            (attempts.load(std::sync::atomic::Ordering::SeqCst), drain(rx).await)
+            (
+                attempts.load(std::sync::atomic::Ordering::SeqCst),
+                drain(rx).await,
+            )
         }
 
         let ((attempts_a, events_a), (attempts_b, events_b)) = tokio::join!(
@@ -2795,7 +2846,9 @@ mod tests {
                 AgentEvent::BudgetUpdate { payload }
                     if payload.get("phase").and_then(serde_json::Value::as_str) == Some("waiting_network")
             )));
-            assert!(events.iter().all(|event| !matches!(event, AgentEvent::Error { .. })));
+            assert!(events
+                .iter()
+                .all(|event| !matches!(event, AgentEvent::Error { .. })));
         }
     }
 
@@ -2815,6 +2868,7 @@ mod tests {
                     limits: crate::agent::turn_budget::limits_from_env(),
                     checkpoint: None,
                     provider_base_url: None,
+                    network_recovery_policy: None,
                 },
                 move |_m, _tools| async move {
                     Err(crate::model::error_taxonomy::ProviderError::new(
