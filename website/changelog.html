@@ -25,16 +25,15 @@
         <!-- 当前版本 -->
         <article class="chg__current reveal-up">
           <p class="chg__k">当前版本</p>
-          <h3 class="chg__ver" data-current-version data-ver>0.2.20</h3>
-          <p class="chg__date">2026-11-01</p>
+          <h3 class="chg__ver" data-current-version data-ver>0.2.22</h3>
+          <p class="chg__date">2026-11-06</p>
           <ul class="chg__notes">
-            <li><b>代码审查插件（线 A）</b>：<code>core/src/review/{mod,apply}.rs</code> 落地审查引擎与一键修复（49 条单测），RPC 新增 <code>review.diff</code> / <code>review.applyFix</code>，插件清单 <code>plugins/manifests/dsh-code-review.plugin.json</code>；控制台新增 <code>/review</code> 视图——报告渲染、一键修复、导出，六语言齐平。</li>
-            <li><b>小程序插件（线 B）</b>：<code>core/src/miniapp/</code> 提供微信 / 抖音 / 支付宝三平台脚手架与诊断修复（<code>miniapp.scaffold</code> / <code>miniapp.diagnose</code>，22 条单测，重跑不覆盖已有工程），控制台新增 MiniappView。</li>
-            <li><b>任务悬浮球（线 C）</b>：<code>core/src/gateway/task_ball.rs</code> 定义 TaskBallHost trait（宿主缺位回 <code>HOST_UNAVAILABLE</code>，不伪造窗口），桌面壳注入 TauriTaskBallHost，新增 ConversationFloatView 浮窗、任务角标点击唤起；<code>EventType::ReviewDone</code> 补进事件链（from_wire 往返单测），不再有幽灵事件。</li>
-            <li><b>测试补齐</b>：ReviewReportView 此前零测试，本轮补 10 条 vitest 用例（diff 加载 / 一键修复 / 失败与空态）；控制台三视图 25 用例全绿，typecheck 0 错。</li>
-            <li><b>六语言与契约</b>：miniapp / review / taskBall 三组键六语言齐平（全量 6,836 键与 en 等集）；RPC 声明 489 条、幽灵 0 条，双实现守卫 10 在册 / 37 已消除，与 10-29 基线一致零漂移。</li>
-            <li><b>发布链路</b>：定向核心验证 179/179 全绿；0.2.20 安装包（MSI + NSIS）带更新器签名重建，官网与版本门禁同步升版。</li>
-            <li>如实说明：安装包仍只在 <b>Windows x64</b> 上真机验证；非 Windows 平台本轮没有运行证据。</li>
+            <li><b>启动预检</b>：预检移到工作线程，不再同步阻塞窗口创建；<code>AppState</code>、<code>LicenseManager</code> 与网关延后到预检通过后初始化。记录的首窗测量由 <b>247.769 秒</b> 降至 <b>510.6 毫秒</b>。</li>
+            <li><b>升级恢复</b>：<code>-shm</code> 可重建、不是必需备份项，<code>-wal</code> 缺失仍失败；备份后重算源指纹以识别跨文件写入，避免健康数据库被误判为损坏。</li>
+            <li><b>诚实终态</b>：研究工具不再用占位文本冒充 <code>done</code>，改为 <code>failed</code> / <code>degraded</code> / <code>not_configured</code>；设置、团队、工作区、本地模型等入口保存失败不再返回 <code>ok:true</code>。</li>
+            <li><b>内存与测试隔离</b>：内存 hooks 接线且默认关闭；测试隔离验收将 <code>SINGLETON_DIRTY_ON_ACQUIRE</code> 从 <b>98</b> 降至 <b>0</b>，其中两个测试基础设施文件按批次另行提交。</li>
+            <li><b>已知问题</b>：仍有 <b>8 条</b>保存失败假成功残留与 <b>2 处</b>生产接线缺口，不宣称全部修复完成。</li>
+            <li><b>安装器边界</b>：<code>ExpectedSha256</code> 在 0.2.22 载荷构建前保持原值，本页不宣称已生成或签名 0.2.22 安装包。</li>
           </ul>
           <div class="chg__actions">
             <a class="btn btn--solid"
@@ -55,6 +54,17 @@
         <details class="chg__history reveal-up">
           <summary>更早版本</summary>
           <div class="chg__history-body">
+            <article class="chg__item">
+              <h4 class="chg__ver chg__ver--sm">0.2.20</h4>
+              <p class="chg__date">2026-11-01</p>
+              <ul class="chg__notes">
+                <li><b>代码审查插件（线 A）</b>：审查引擎与一键修复落地，RPC 新增 <code>review.diff</code> / <code>review.applyFix</code>，控制台新增 <code>/review</code> 视图。</li>
+                <li><b>小程序插件（线 B）</b>：提供微信 / 抖音 / 支付宝三平台脚手架与诊断修复，重跑不覆盖已有工程。</li>
+                <li><b>任务悬浮球（线 C）</b>：桌面壳注入真实 TaskBallHost，缺宿主时明确返回 <code>HOST_UNAVAILABLE</code>，不伪造窗口。</li>
+                <li><b>测试与发布链路</b>：补齐 ReviewReportView 与三视图测试；0.2.20 安装包（MSI + NSIS）带更新器签名重建，官网与版本门禁同步升版。</li>
+                <li>当时验证范围仅为 <b>Windows x64</b>，其他平台没有运行证据。</li>
+              </ul>
+            </article>
             <article class="chg__item">
               <h4 class="chg__ver chg__ver--sm">0.2.19</h4>
               <p class="chg__date">2026-10-31</p>

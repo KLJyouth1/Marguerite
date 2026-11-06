@@ -64,7 +64,7 @@ namespace MargueriteSetup
     /// </summary>
     public sealed class InstallerRunner : IDisposable
     {
-        public const string ExpectedVersion = "0.2.20";
+        public const string ExpectedVersion = "0.2.22";
 
         public const string ExpectedSha256 = "9d5690fb7a9e70fd78031343766e204475ac78dc8fd5a60efae1c91995c659f7";
 

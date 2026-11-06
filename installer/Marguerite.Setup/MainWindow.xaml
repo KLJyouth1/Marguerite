@@ -100,7 +100,7 @@
                                Foreground="{StaticResource IceBrush}"
                                VerticalAlignment="Center"
                                Margin="14,2,0,0" />
-                    <TextBlock Text="0.2.20"
+                    <TextBlock Text="0.2.22"
                                FontFamily="{StaticResource UiFont}"
                                FontSize="10"
                                Foreground="{StaticResource DimBrush}"
