@@ -3296,6 +3296,37 @@ async fn run_turn_inner(
     bus: Arc<EventBus>,
     options: TurnOptions,
 ) -> anyhow::Result<crate::orchestration::OrchestrationOutcome> {
+    let project = resolve_session_project(&session).unwrap_or_else(|| "未绑定项目".to_string());
+    let memory_hooks = crate::gateway::chat_memory_hooks::ChatMemoryHooks::new(&session, project);
+    memory_hooks.on_session_start().await;
+    memory_hooks.on_user_prompt(&text).await;
+    let outcome = run_turn_inner_events(
+        config,
+        text,
+        session,
+        task_id,
+        bus,
+        options,
+        memory_hooks.clone(),
+    )
+    .await;
+    match &outcome {
+        Ok(result) => memory_hooks.on_summary(&result.lead_reply).await,
+        Err(error) => memory_hooks.on_summary(&format!("回合失败: {error}")).await,
+    }
+    memory_hooks.on_session_end().await;
+    outcome
+}
+
+async fn run_turn_inner_events(
+    config: Config,
+    text: String,
+    session: String,
+    task_id: String,
+    bus: Arc<EventBus>,
+    options: TurnOptions,
+    memory_hooks: crate::gateway::chat_memory_hooks::ChatMemoryHooks,
+) -> anyhow::Result<crate::orchestration::OrchestrationOutcome> {
     let TurnOptions {
         thinking_override,
         effort_override,
@@ -3383,6 +3414,16 @@ async fn run_turn_inner(
                 record_tool_event_context(&gw_session, &env.r#type, &env.payload);
                 // 复盘证据：把这次调用落成 sessions.db 的 tool 行（截断后）。
                 record_tool_persisted(&gw_session, &env.payload);
+                let output = tool_result_context_text(&env.payload).unwrap_or_default();
+                let elapsed_ms = env
+                    .payload
+                    .get("elapsed_ms")
+                    .or_else(|| env.payload.get("elapsedMs"))
+                    .and_then(Value::as_u64)
+                    .unwrap_or(0);
+                memory_hooks
+                    .on_post_tool_use(tool, ok, &output, elapsed_ms)
+                    .await;
             }
             let routed = with_identity(env, &gw_session, &gw_task);
             tracing::debug!(
@@ -5782,6 +5823,145 @@ mod tests {
         }
         assert!(got_thinking, "应至少收到 Thinking 事件");
         assert!(got_done, "应收到富 Done 收据");
+    }
+
+    /// 后台 hooks 写盘与 Done 可以并发完成；等待指定真实事件落盘，不放宽任何内容断言。
+    async fn wait_for_hooks_content(path: &std::path::Path, required_event: &str) -> String {
+        let deadline = std::time::Instant::now() + Duration::from_secs(5);
+        loop {
+            if let Ok(content) = std::fs::read_to_string(path) {
+                if content.contains(required_event) {
+                    return content;
+                }
+            }
+            assert!(
+                std::time::Instant::now() < deadline,
+                "等待 hooks 事件 {required_event} 落盘超时: {path:?}"
+            );
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    }
+
+    #[tokio::test]
+    async fn memory_hooks_disabled_real_chat_send_has_zero_writes() {
+        let _serial = crate::tests::test_serialization::lock().await;
+        let _env = crate::tests::test_serialization::EnvVarGuard::set(
+            crate::gateway::chat_memory_hooks::MEMORY_HOOKS_ENV,
+            "0",
+        );
+        clear_gateway_caches();
+        let url = mock_llm_server(
+            200,
+            r#"{"choices":[{"message":{"content":"你好，Marguerite！"},"finish_reason":"stop"}],"usage":{"prompt_tokens":5,"completion_tokens":3,"total_tokens":8}}"#,
+        )
+        .await;
+        let (mut ctx, bus) = ctx_with_bus();
+        ctx.config.model.api_key = "test-key".into();
+        ctx.config.model.base_url = url;
+        let hooks_dir = Config::config_dir().join("memory").join("hooks");
+        let session = format!("ws.hooks-off-{}", Uuid::new_v4());
+        let mut rx = bus.subscribe("**");
+        let response = send(&ctx, &json!({ "message": "说句话", "sessionKey": session }))
+            .await
+            .expect("chat.send 应接受");
+        let terminal = wait_for_event(&mut rx, 20, |env| {
+            matches!(env.r#type, EventType::Done | EventType::Error)
+                && env.payload["task_id"] == response["task_id"]
+        })
+        .await
+        .expect("真实会话必须收口");
+        assert_eq!(terminal.r#type, EventType::Done, "会话执行失败: {}", terminal.payload);
+        assert!(!hooks_dir.exists(), "关闭时连 hooks 目录都不得创建: {hooks_dir:?}");
+    }
+
+    #[tokio::test]
+    async fn memory_hooks_real_chat_send_emits_lifecycle_and_tool_events() {
+        let _serial = crate::tests::test_serialization::lock().await;
+        let _env = crate::tests::test_serialization::EnvVarGuard::set(
+            crate::gateway::chat_memory_hooks::MEMORY_HOOKS_ENV,
+            "1",
+        );
+        clear_gateway_caches();
+        let first = r#"{"choices":[{"message":{"content":"","tool_calls":[{"id":"hooks-call-1","type":"function","function":{"name":"list_dir","arguments":"{}"}}]},"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":5,"completion_tokens":3,"total_tokens":8}}"#.to_string();
+        let second = r#"{"choices":[{"message":{"content":"工具已完成"},"finish_reason":"stop"}],"usage":{"prompt_tokens":5,"completion_tokens":3,"total_tokens":8}}"#.to_string();
+        let url = mock_llm_server_sequence(vec![(200, first), (200, second)]).await;
+        let (mut ctx, bus) = ctx_with_bus();
+        ctx.config.model.api_key = "test-key".into();
+        ctx.config.model.base_url = url;
+        ctx.config.plan.auto_decompose = false;
+        let session = format!("ws.hooks-on-{}", Uuid::new_v4());
+        let mut rx = bus.subscribe("**");
+        let response = send(&ctx, &json!({ "message": "执行一次只读目录查询", "sessionKey": session }))
+            .await
+            .expect("chat.send 应接受");
+        let terminal = wait_for_event(&mut rx, 30, |env| {
+            matches!(env.r#type, EventType::Done | EventType::Error)
+        })
+        .await
+        .expect("真实工具会话必须收口");
+        assert_eq!(terminal.r#type, EventType::Done, "工具会话执行失败: {}", terminal.payload);
+        assert_eq!(terminal.payload["task_id"], response["task_id"]);
+
+        let date = chrono::Utc::now().format("%Y-%m-%d").to_string();
+        let path = Config::config_dir()
+            .join("memory")
+            .join("hooks")
+            .join(format!("hooks-{date}.jsonl"));
+        let content = wait_for_hooks_content(&path, "session_end").await;
+        for event in [
+            "session_start",
+            "user_prompt_submit",
+            "post_tool_use",
+            "summary",
+            "session_end",
+        ] {
+            assert!(content.contains(event), "真实会话缺少 {event}: {content}");
+        }
+    }
+
+    #[tokio::test]
+    async fn memory_hooks_real_chat_send_redacts_keys_and_private_pem() {
+        let _serial = crate::tests::test_serialization::lock().await;
+        let _env = crate::tests::test_serialization::EnvVarGuard::set(
+            crate::gateway::chat_memory_hooks::MEMORY_HOOKS_ENV,
+            "true",
+        );
+        clear_gateway_caches();
+        let url = mock_llm_server(
+            200,
+            r#"{"choices":[{"message":{"content":"脱敏检查完成"},"finish_reason":"stop"}],"usage":{"prompt_tokens":5,"completion_tokens":3,"total_tokens":8}}"#,
+        )
+        .await;
+        let (mut ctx, bus) = ctx_with_bus();
+        ctx.config.model.api_key = "test-key".into();
+        ctx.config.model.base_url = url;
+        ctx.config.plan.auto_decompose = false;
+        let fake_key = "sk-FAKEfakeFAKEfakeFAKE1234";
+        let pem = "-----BEGIN PRIVATE KEY-----\nFAKE_PRIVATE_KEY_BODY\n-----END PRIVATE KEY-----";
+        let prompt = format!("请检查配置 api_key={fake_key} 与私钥\n{pem}");
+        let session = format!("ws.hooks-redact-{}", Uuid::new_v4());
+        let mut rx = bus.subscribe("**");
+        let response = send(&ctx, &json!({ "message": prompt, "sessionKey": session }))
+            .await
+            .expect("chat.send 应接受");
+        let terminal = wait_for_event(&mut rx, 20, |env| {
+            matches!(env.r#type, EventType::Done | EventType::Error)
+        })
+        .await
+        .expect("真实会话必须收口");
+        assert_eq!(terminal.r#type, EventType::Done, "会话执行失败: {}", terminal.payload);
+        assert_eq!(terminal.payload["task_id"], response["task_id"]);
+
+        let date = chrono::Utc::now().format("%Y-%m-%d").to_string();
+        let path = Config::config_dir()
+            .join("memory")
+            .join("hooks")
+            .join(format!("hooks-{date}.jsonl"));
+        let content = wait_for_hooks_content(&path, "user_prompt_submit").await;
+        assert!(!content.contains(fake_key), "sk- key 不得明文落盘");
+        assert!(!content.contains("FAKE_PRIVATE_KEY_BODY"), "PEM 私钥正文不得落盘");
+        assert!(!content.contains("BEGIN PRIVATE KEY"), "PEM 边界也不得保留");
+        assert!(content.contains("\"redacted\":true"), "脱敏事件必须显式标记: {content}");
     }
 
     #[tokio::test]
