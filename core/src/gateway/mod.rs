@@ -19,6 +19,7 @@ pub mod baota;
 pub mod cache;
 pub mod capability_scan;
 pub mod chat;
+pub(crate) mod chat_memory_hooks;
 pub mod checkpoint_rpc;
 pub mod clarify;
 pub mod collab;
