@@ -1,0 +1,28 @@
+{
+  "name": "dsh-code-review",
+  "version": "0.1.0-dsh-mgr1",
+  "description": "DSH 代码审查报告二创：把 Agent 改动（sessions.fileChanges 的同一份台账）跑确定性规则集，逐条给出 file/line/severity/rule/message/suggestion/fix_patch，并可一键应用能机械改写的补丁（补丁先验 git apply --check，失败降级为 skipped）",
+  "author": "marguerite-dsh",
+  "capabilities": [
+    "review.diff",
+    "review.applyFix"
+  ],
+  "hooks": [],
+  "slash_commands": [
+    {
+      "name": "/review",
+      "description": "审查本会话的文件改动：/review 生成报告，/review apply 应用可机械改写的补丁",
+      "arguments": ["action"]
+    }
+  ],
+  "subagents": [],
+  "skills": [],
+  "dependencies": ["dsh-harness-core"],
+  "events": [
+    "review.done",
+    "taskBall.notify"
+  ],
+  "capability_models": {
+    "review.diff": "inherit"
+  }
+}

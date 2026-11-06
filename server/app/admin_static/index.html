@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Marguerite 官网管理台</title>
+  <link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body>
+  <main id="login-view" class="login-shell">
+    <form id="login-form" class="login-card">
+      <p class="eyebrow">MARGUERITE SITE</p>
+      <h1>官网管理台</h1>
+      <p>使用首次启动时仅打印一次的管理员口令。口令不以明文落盘。</p>
+      <label>管理员口令<input id="password" type="password" required autocomplete="current-password"></label>
+      <button type="submit">登录</button>
+      <p id="login-error" class="error" role="alert"></p>
+    </form>
+  </main>
+  <div id="admin-view" class="admin-shell" hidden>
+    <aside>
+      <div class="brand"><span>M</span><div><b>Marguerite</b><small>官网管理台</small></div></div>
+      <nav id="nav"></nav>
+      <button id="logout" class="quiet">退出登录</button>
+    </aside>
+    <main class="workspace">
+      <header><div><p class="eyebrow">OPERATIONS</p><h1 id="view-title"></h1></div><span id="session-badge">Session 已验证</span></header>
+      <section id="view-description" class="description"></section>
+      <section id="view-fields"></section>
+      <section id="view-actions"></section>
+      <section id="view-content"></section>
+    </main>
+  </div>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script src="/admin/admin.js"></script>
+</body>
+</html>

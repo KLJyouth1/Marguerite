@@ -1,0 +1,12 @@
+INSERT OR IGNORE INTO license_tiers
+    (id, name, price_cents, currency, scope, features_json, note, min_members, max_members, sort_order)
+VALUES
+    ('personal_noncommercial', '个人非商用', 0, 'CNY', 'individual', '["本地单引擎", "个人工作区", "社区更新"]', '个人非商用授权展示；不含支付或激活', NULL, NULL, 10),
+    ('personal_commercial', '个人商用', 3900, 'CNY', 'individual', '["个人非商用全部展示能力", "个人商用授权展示位"]', '个人商用授权展示；价格待所有者确认，不含支付或激活', NULL, NULL, 20),
+    ('small_organization', '小型组织（≤20 人，含）', 19900, 'CNY', 'organization', '["组织工作区展示位", "不超过 20 名自然人成员"]', '按自然人成员数计，≤20 人（含）；价格待所有者确认', 1, 20, 30),
+    ('enterprise', '企业（>20 人）', NULL, 'CNY', 'organization', '["组织版全部展示能力", "超过 20 名自然人成员"]', '按自然人成员数计，>20 人；价格待定，仅作授权展示', 21, NULL, 40);
+
+INSERT OR IGNORE INTO campaigns
+    (id, title, start, end, visible_pages_json, scope, note, created_at)
+VALUES
+    ('site-example-2026-11', '官网活动示例', '2026-11-01T00:00:00+08:00', '2026-12-31T23:59:59+08:00', '["/index.html"]', 'all', '示例，待所有者确认', '2026-11-03T00:00:00+08:00');
