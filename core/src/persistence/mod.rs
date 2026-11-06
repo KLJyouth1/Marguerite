@@ -19,6 +19,7 @@ pub mod config;
 pub mod safe_mode;
 pub mod session;
 pub mod task_queue;
+pub mod upgrade_guard;
 
 pub use task_queue::{Task, TaskHandler, TaskQueue, TaskStatus};
 
@@ -104,6 +105,9 @@ pub fn sqlite_journal_mode(path: &std::path::Path) -> Option<String> {
 /// 已按此模式修复的调用点：`agent::store`（R13）、`memory::recall`（R9）、
 /// `memory::synapse::save_to`、`cache::save`。新增 JSON 落盘一律走本函数。
 pub fn write_json_atomic(path: &std::path::Path, raw: &str) -> std::io::Result<()> {
+    // 升级预检未通过时，调用方在这里拿不到写句柄；seed/save 不能靠各自自觉跳过。
+    let _permit = upgrade_guard::write_permit()
+        .map_err(|error| std::io::Error::new(std::io::ErrorKind::PermissionDenied, error))?;
     // 【2026-10-23 修复】先确保父目录存在。
     //
     // 实证：全新数据目录下 `~/.marguerite/context/` 从未被创建，而

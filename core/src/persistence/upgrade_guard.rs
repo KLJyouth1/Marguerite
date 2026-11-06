@@ -12,7 +12,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 pub const PREFLIGHT_FAILED: &str = "UPGRADE_PREFLIGHT_FAILED";
 pub const READ_ONLY: &str = "UPGRADE_GUARD_READ_ONLY";
-const MANIFEST_VERSION: u32 = 1;
+const MANIFEST_VERSION: u32 = 2;
+const BACKUP_SCHEMA_VERSION: u32 = 2;
+const COLD_BACKUP_REASON: &str =
+    "冷备不是 SQLite Online Backup API；外部持续写入会导致预检失败关闭";
 const READY: u8 = 0;
 const BLOCKED: u8 = 1;
 #[cfg(not(test))]
@@ -45,6 +48,65 @@ impl std::fmt::Display for RepairStep {
     }
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RepairStatus {
+    #[default]
+    NotAttempted,
+    Skipped,
+    AttemptedFailed,
+    AttemptedSucceeded,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PreflightStage {
+    Collect,
+    Fingerprint,
+    ColdBackup,
+    VerifyBackup,
+    SqliteCheck,
+    SourceValidation,
+    RepairL1,
+    RepairL2,
+    RepairL3,
+    ReusedBackup,
+    Complete,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct PreflightProgress {
+    pub stage: PreflightStage,
+    pub completed_files: usize,
+    pub total_files: usize,
+    pub completed_bytes: u64,
+    pub total_bytes: u64,
+    pub elapsed_ms: u64,
+}
+
+pub type ProgressCallback<'a> = &'a mut dyn FnMut(PreflightProgress);
+
+fn emit_progress(
+    callback: &mut Option<ProgressCallback<'_>>,
+    stage: PreflightStage,
+    completed_files: usize,
+    total_files: usize,
+    completed_bytes: u64,
+    total_bytes: u64,
+    started: std::time::Instant,
+) {
+    if let Some(callback) = callback.as_deref_mut() {
+        callback(PreflightProgress {
+            stage,
+            completed_files,
+            total_files,
+            completed_bytes,
+            total_bytes,
+            elapsed_ms: started.elapsed().as_millis() as u64,
+        });
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RepairOutcome {
     pub attempted: Vec<RepairStep>,
@@ -61,6 +123,15 @@ pub struct RecoveryInfo {
     pub backup_complete: bool,
     pub backup_verified: bool,
     pub repair: Option<RepairOutcome>,
+    pub repair_status: RepairStatus,
+    pub repair_reason: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RepairClass {
+    NonSqlite,
+    Sqlite,
+    SkipRepair,
 }
 
 #[derive(Debug)]
@@ -68,14 +139,28 @@ pub struct GuardError {
     code: &'static str,
     message: String,
     recovery: Box<RecoveryInfo>,
+    repair_class: RepairClass,
 }
 
 impl GuardError {
     fn preflight(message: impl Into<String>) -> Self {
+        Self::with_class(message, RepairClass::NonSqlite)
+    }
+
+    fn sqlite(message: impl Into<String>) -> Self {
+        Self::with_class(message, RepairClass::Sqlite)
+    }
+
+    fn skipped(message: impl Into<String>) -> Self {
+        Self::with_class(message, RepairClass::SkipRepair)
+    }
+
+    fn with_class(message: impl Into<String>, repair_class: RepairClass) -> Self {
         Self {
             code: PREFLIGHT_FAILED,
             message: message.into(),
             recovery: Box::new(RecoveryInfo::default()),
+            repair_class,
         }
     }
 
@@ -182,6 +267,7 @@ pub fn write_permit() -> Result<WritePermit, GuardError> {
             code: READ_ONLY,
             message: "升级预检未通过，进程只读；migrate/seed/save 写句柄拒绝发放".into(),
             recovery: Box::new(RecoveryInfo::default()),
+            repair_class: RepairClass::NonSqlite,
         })
     }
 }
@@ -190,7 +276,13 @@ pub fn write_permit() -> Result<WritePermit, GuardError> {
 struct Manifest {
     version: u32,
     created_at_ms: i64,
+    #[serde(default)]
+    engine_version: String,
+    #[serde(default)]
+    backup_schema_version: u32,
     files: Vec<ManifestEntry>,
+    #[serde(default)]
+    excluded: Vec<ExcludedGroup>,
     #[serde(default)]
     backup_complete: bool,
     #[serde(default)]
@@ -206,9 +298,22 @@ struct Manifest {
     #[serde(default)]
     repair_verified: bool,
     #[serde(default)]
+    repair_status: RepairStatus,
+    #[serde(default)]
+    repair_reason: Option<String>,
+    #[serde(default)]
     reason: Option<String>,
     #[serde(default)]
     source_state_sha256: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+struct ExcludedGroup {
+    rule: String,
+    reason: String,
+    file_count: usize,
+    bytes: u64,
+    examples: Vec<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -227,6 +332,37 @@ struct CollectedFile {
     root: String,
     source: PathBuf,
     relative: PathBuf,
+    size: u64,
+}
+
+#[derive(Debug, Default)]
+struct CollectedSources {
+    files: Vec<CollectedFile>,
+    excluded: Vec<ExcludedGroup>,
+}
+
+impl CollectedSources {
+    fn total_bytes(&self) -> u64 {
+        self.files.iter().map(|file| file.size).sum()
+    }
+
+    fn exclude(&mut self, rule: &str, reason: &str, relative: String, bytes: u64) {
+        if let Some(group) = self.excluded.iter_mut().find(|group| group.rule == rule) {
+            group.file_count += 1;
+            group.bytes += bytes;
+            if group.examples.len() < 8 {
+                group.examples.push(relative);
+            }
+            return;
+        }
+        self.excluded.push(ExcludedGroup {
+            rule: rule.into(),
+            reason: reason.into(),
+            file_count: 1,
+            bytes,
+            examples: vec![relative],
+        });
+    }
 }
 
 fn absolute(path: &Path) -> Result<PathBuf, GuardError> {
@@ -246,7 +382,39 @@ fn valid_root_name(name: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
 }
 
-fn collect_dir(root: &SourceRoot, files: &mut Vec<CollectedFile>) -> Result<(), GuardError> {
+fn exclusion_rule(root: &str, relative: &Path) -> Option<(&'static str, &'static str)> {
+    let normalized = relative.to_string_lossy().replace('\\', "/");
+    let lower = normalized.to_ascii_lowercase();
+    let parts: Vec<&str> = lower.split('/').collect();
+    let has = |name: &str| parts.contains(&name);
+    if has(".sandbox-upgrade-snapshot") {
+        return Some(("sandbox-upgrade-snapshot", "升级沙箱快照可由原库重新生成"));
+    }
+    if has("webui") {
+        return Some(("webui-artifacts", "WebUI 构建产物可由源码重新构建"));
+    }
+    if has("node_modules") || has("__pycache__") || has("target") {
+        return Some(("dependency-artifacts", "依赖、编译缓存和中间产物可重建"));
+    }
+    if has("logs") || has("log") || lower.ends_with(".log") {
+        return Some(("logs", "运行日志不属于不可再生数据"));
+    }
+    if has("cache") || has("caches") || has(".cache") || has("tmp") || has("temp") {
+        return Some(("cache-temporary", "缓存和临时产物可重建"));
+    }
+    if root == "data" && parts.first() == Some(&"python") {
+        return Some(("python-runtime", "Python 运行时与第三方包可重新部署"));
+    }
+    if root == "data" && parts.first() == Some(&"resources") && parts.get(1) == Some(&"pyengine") {
+        return Some(("pyengine-runtime", "打包侧车运行时可重新部署"));
+    }
+    if lower.ends_with(".pyc") || lower.ends_with(".pyo") || lower.ends_with(".tmp") {
+        return Some(("transient-files", "解释器缓存和临时文件可重建"));
+    }
+    None
+}
+
+fn collect_dir(root: &SourceRoot, files: &mut CollectedSources) -> Result<(), GuardError> {
     if !root.path.exists() {
         return Ok(());
     }
@@ -265,7 +433,7 @@ fn collect_dir(root: &SourceRoot, files: &mut Vec<CollectedFile>) -> Result<(), 
 fn collect_dir_at(
     root: &SourceRoot,
     directory: &Path,
-    files: &mut Vec<CollectedFile>,
+    files: &mut CollectedSources,
 ) -> Result<(), GuardError> {
     let entries = std::fs::read_dir(directory)
         .map_err(|e| GuardError::preflight(format!("读取目录失败 {}: {e}", directory.display())))?;
@@ -286,16 +454,37 @@ fn collect_dir_at(
         if file_type.is_dir() {
             collect_dir_at(root, &path, files)?;
         } else if file_type.is_file() {
+            let relative = path
+                .strip_prefix(&root.path)
+                .map_err(|e| {
+                    GuardError::preflight(format!("计算相对路径失败 {}: {e}", path.display()))
+                })?
+                .to_path_buf();
+            let size = entry
+                .metadata()
+                .map_err(|e| {
+                    GuardError::preflight(format!("读取文件大小失败 {}: {e}", path.display()))
+                })?
+                .len();
+            if let Some((rule, reason)) = exclusion_rule(&root.name, &relative) {
+                files.exclude(
+                    rule,
+                    reason,
+                    format!(
+                        "{}/{}",
+                        root.name,
+                        relative.to_string_lossy().replace('\\', "/")
+                    ),
+                    size,
+                );
+                continue;
+            }
             // 冷备份阶段不得打开 SQLite：DB、WAL、SHM 都先按原始字节收集。
-            files.push(CollectedFile {
+            files.files.push(CollectedFile {
                 root: root.name.clone(),
-                relative: path
-                    .strip_prefix(&root.path)
-                    .map_err(|e| {
-                        GuardError::preflight(format!("计算相对路径失败 {}: {e}", path.display()))
-                    })?
-                    .to_path_buf(),
+                relative,
                 source: path,
+                size,
             });
         } else {
             return Err(GuardError::preflight(format!(
@@ -307,9 +496,17 @@ fn collect_dir_at(
     Ok(())
 }
 
-fn hash_file(path: &Path) -> Result<(u64, String), GuardError> {
-    let mut file = std::fs::File::open(path)
-        .map_err(|e| GuardError::preflight(format!("读取文件失败 {}: {e}", path.display())))?;
+fn hash_file_if_present(path: &Path) -> Result<Option<(u64, String)>, GuardError> {
+    let mut file = match std::fs::File::open(path) {
+        Ok(file) => file,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => {
+            return Err(GuardError::preflight(format!(
+                "读取文件失败 {}: {error}",
+                path.display()
+            )))
+        }
+    };
     let mut hasher = Sha256::new();
     let mut buffer = [0u8; 64 * 1024];
     let mut size = 0u64;
@@ -323,7 +520,13 @@ fn hash_file(path: &Path) -> Result<(u64, String), GuardError> {
         hasher.update(&buffer[..read]);
         size += read as u64;
     }
-    Ok((size, hex(&hasher.finalize())))
+    Ok(Some((size, hex(&hasher.finalize()))))
+}
+
+fn hash_file(path: &Path) -> Result<(u64, String), GuardError> {
+    hash_file_if_present(path)?.ok_or_else(|| {
+        GuardError::preflight(format!("读取文件失败 {}: 文件不存在", path.display()))
+    })
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -347,7 +550,7 @@ fn open_sqlite_read_only(path: &Path) -> Result<rusqlite::Connection, GuardError
         path,
         rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
     )
-    .map_err(|e| GuardError::preflight(format!("SQLite 只读打开失败 {}: {e}", path.display())))
+    .map_err(|e| GuardError::sqlite(format!("SQLite 只读打开失败 {}: {e}", path.display())))
 }
 
 #[derive(Debug, Clone)]
@@ -487,10 +690,10 @@ fn verify_sqlite_connection(db: &rusqlite::Connection) -> Result<u64, String> {
 
 fn verify_sqlite(path: &Path) -> Result<(), GuardError> {
     let db = rusqlite::Connection::open(path).map_err(|error| {
-        GuardError::preflight(format!("SQLite 校验打开失败 {}: {error}", path.display()))
+        GuardError::sqlite(format!("SQLite 校验打开失败 {}: {error}", path.display()))
     })?;
     verify_sqlite_connection(&db).map(|_| ()).map_err(|error| {
-        GuardError::preflight(format!(
+        GuardError::sqlite(format!(
             "SQLite 完整性检查未通过 {}: {error}",
             path.display()
         ))
@@ -684,19 +887,115 @@ fn repair_sqlite_inner(
     result
 }
 
+fn repair_work_path(source: &Path, kind: &str) -> PathBuf {
+    let sequence = BACKUP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
+    let name = source
+        .file_name()
+        .map(|name| name.to_string_lossy())
+        .unwrap_or_else(|| "repair.db".into());
+    source.with_file_name(format!(".{name}.{kind}-{}-{sequence}", std::process::id()))
+}
+
+fn copy_repair_working_set(cold: &Path, work: &Path) -> Result<(), GuardError> {
+    for suffix in ["", "-wal", "-shm"] {
+        let from = path_with_suffix(cold, suffix);
+        let to = path_with_suffix(work, suffix);
+        if from.is_file() {
+            std::fs::copy(&from, &to).map_err(|error| {
+                GuardError::preflight(format!(
+                    "修复工作副本创建失败 {} → {}: {error}",
+                    from.display(),
+                    to.display()
+                ))
+            })?;
+        } else if suffix.is_empty() {
+            return Err(GuardError::preflight(format!(
+                "冷备份缺少 SQLite 本体: {}",
+                from.display()
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn remove_repair_working_set(work: &Path) -> Result<(), GuardError> {
+    for suffix in ["", "-wal", "-shm"] {
+        remove_file_if_exists(&path_with_suffix(work, suffix))?;
+    }
+    Ok(())
+}
+
 fn repair_sqlite_with_hook(
     source: &Path,
     cold: &Path,
     hook: &mut dyn FnMut(&rusqlite::Connection, RepairStep) -> Result<(), GuardError>,
 ) -> (RepairOutcome, Option<GuardError>) {
     let mut outcome = RepairOutcome::default();
-    match repair_sqlite_inner(source, &mut outcome, hook) {
-        Ok(()) => {
+    let work = repair_work_path(source, "work");
+    let replacement = repair_work_path(source, "replace");
+    let result = (|| -> Result<(), GuardError> {
+        copy_repair_working_set(cold, &work)?;
+        repair_sqlite_inner(&work, &mut outcome, hook)?;
+        let repaired = rusqlite::Connection::open(&work).map_err(|error| {
+            GuardError::preflight(format!(
+                "修复工作副本复核打开失败 {}: {error}",
+                work.display()
+            ))
+        })?;
+        let after = row_snapshot(&repaired)
+            .map_err(|error| GuardError::preflight(format!("修复工作副本行数复核失败: {error}")))?;
+        if after < outcome.rows_before {
+            return Err(GuardError::preflight(format!(
+                "修复工作副本行数下降: before={} after={after}",
+                outcome.rows_before
+            )));
+        }
+        verify_sqlite_connection(&repaired)
+            .map_err(|error| GuardError::preflight(format!("修复工作副本复验失败: {error}")))?;
+        drop(repaired);
+        std::fs::copy(&work, &replacement).map_err(|error| {
+            GuardError::preflight(format!(
+                "修复替换副本创建失败 {} → {}: {error}",
+                work.display(),
+                replacement.display()
+            ))
+        })?;
+        verify_sqlite(&replacement)?;
+        std::fs::rename(&replacement, source).map_err(|error| {
+            GuardError::preflight(format!(
+                "修复原子替换失败 {} → {}: {error}",
+                replacement.display(),
+                source.display()
+            ))
+        })?;
+        for suffix in ["-wal", "-shm"] {
+            remove_file_if_exists(&path_with_suffix(source, suffix))?;
+        }
+        verify_sqlite(source)?;
+        Ok(())
+    })();
+    let cleanup = remove_repair_working_set(&work);
+    if result.is_err() {
+        let _ = remove_file_if_exists(&replacement);
+    }
+    match (result, cleanup) {
+        (Ok(()), Ok(())) => {
             outcome.verified = true;
             (outcome, None)
         }
-        Err(mut error) => {
+        (Ok(()), Err(cleanup_error)) => {
             outcome.verified = false;
+            let mut error = cleanup_error;
+            if let Err(rollback) = restore_cold_copy(source, cold) {
+                error = GuardError::preflight(format!("{error}; {rollback}"));
+            }
+            (outcome, Some(error))
+        }
+        (Err(mut error), cleanup) => {
+            outcome.verified = false;
+            if let Err(cleanup_error) = cleanup {
+                error = GuardError::preflight(format!("{error}; {cleanup_error}"));
+            }
             if let Err(rollback) = restore_cold_copy(source, cold) {
                 error = GuardError::preflight(format!("{error}; {rollback}"));
             }
@@ -705,8 +1004,22 @@ fn repair_sqlite_with_hook(
     }
 }
 
-fn repair_sqlite(source: &Path, cold: &Path) -> (RepairOutcome, Option<GuardError>) {
-    repair_sqlite_with_hook(source, cold, &mut |_, _| Ok(()))
+fn repair_sqlite_with_progress(
+    source: &Path,
+    cold: &Path,
+    file_size: u64,
+    callback: &mut Option<ProgressCallback<'_>>,
+    started: std::time::Instant,
+) -> (RepairOutcome, Option<GuardError>) {
+    repair_sqlite_with_hook(source, cold, &mut |_, step| {
+        let stage = match step {
+            RepairStep::L1 => PreflightStage::RepairL1,
+            RepairStep::L2 => PreflightStage::RepairL2,
+            RepairStep::L3 => PreflightStage::RepairL3,
+        };
+        emit_progress(callback, stage, 1, 1, file_size, file_size, started);
+        Ok(())
+    })
 }
 
 fn manifest_relative(path: &Path) -> Result<String, GuardError> {
@@ -728,7 +1041,10 @@ fn manifest_relative(path: &Path) -> Result<String, GuardError> {
     Ok(parts.join("/"))
 }
 
-fn backup_file(file: &CollectedFile, backup_dir: &Path) -> Result<ManifestEntry, GuardError> {
+fn backup_file(
+    file: &CollectedFile,
+    backup_dir: &Path,
+) -> Result<Option<ManifestEntry>, GuardError> {
     let relative = manifest_relative(&file.relative)?;
     let destination = backup_dir.join(&file.root).join(&file.relative);
     if let Some(parent) = destination.parent() {
@@ -736,24 +1052,48 @@ fn backup_file(file: &CollectedFile, backup_dir: &Path) -> Result<ManifestEntry,
             GuardError::preflight(format!("创建备份目录失败 {}: {e}", parent.display()))
         })?;
     }
-    let (source_size, source_sha256) = hash_file(&file.source)?;
+    let Some((source_size, source_sha256)) = hash_file_if_present(&file.source)? else {
+        if is_sqlite_sidecar(&file.source) {
+            return Ok(None);
+        }
+        return Err(if is_sqlite(&file.source) {
+            GuardError::sqlite(format!(
+                "读取已有 SQLite 存储失败 {}: 文件不存在",
+                file.source.display()
+            ))
+        } else {
+            GuardError::preflight(format!(
+                "读取已有存储失败 {}: 文件不存在",
+                file.source.display()
+            ))
+        });
+    };
     let kind = if is_sqlite(&file.source) {
         "sqlite"
     } else {
         "file"
     };
     // 任何 SQL 校验/修复之前，所有文件（含 DB/WAL/SHM）先做冷字节复制。
-    std::fs::copy(&file.source, &destination).map_err(|e| {
-        GuardError::preflight(format!(
-            "冷字节备份失败 {} → {}: {e}",
+    if let Err(error) = std::fs::copy(&file.source, &destination) {
+        if is_sqlite_sidecar(&file.source) && error.kind() == std::io::ErrorKind::NotFound {
+            return Ok(None);
+        }
+        return Err(GuardError::preflight(format!(
+            "冷字节备份失败 {} → {}: {error}",
             file.source.display(),
             destination.display()
-        ))
-    })?;
-    let (after_size, after_sha256) = hash_file(&file.source)?;
-    if (source_size, &source_sha256) != (after_size, &after_sha256) {
-        return Err(GuardError::preflight(format!(
-            "备份期间源文件发生变化，整批预检失败: {}",
+        )));
+    }
+    if let Some((after_size, after_sha256)) = hash_file_if_present(&file.source)? {
+        if (source_size, &source_sha256) != (after_size, &after_sha256) {
+            return Err(GuardError::preflight(format!(
+                "备份期间源文件发生变化，整批预检失败: {}",
+                file.source.display()
+            )));
+        }
+    } else if !is_sqlite_sidecar(&file.source) {
+        return Err(GuardError::sqlite(format!(
+            "备份期间 SQLite 本体消失: {}",
             file.source.display()
         )));
     }
@@ -764,7 +1104,7 @@ fn backup_file(file: &CollectedFile, backup_dir: &Path) -> Result<ManifestEntry,
             file.source.display()
         )));
     }
-    Ok(ManifestEntry {
+    Ok(Some(ManifestEntry {
         root: file.root.clone(),
         relative,
         kind: kind.into(),
@@ -772,13 +1112,26 @@ fn backup_file(file: &CollectedFile, backup_dir: &Path) -> Result<ManifestEntry,
         source_sha256,
         backup_size,
         backup_sha256,
-    })
+    }))
+}
+
+fn with_cold_backup_reason(reason: Option<String>) -> String {
+    match reason {
+        Some(reason) if reason.contains(COLD_BACKUP_REASON) => reason,
+        Some(reason) if !reason.trim().is_empty() => {
+            format!("{reason}; {COLD_BACKUP_REASON}")
+        }
+        _ => COLD_BACKUP_REASON.into(),
+    }
 }
 
 fn write_manifest(backup_dir: &Path, manifest: &Manifest) -> Result<PathBuf, GuardError> {
     let path = backup_dir.join("manifest.json");
     let tmp = backup_dir.join("manifest.json.tmp");
-    let bytes = serde_json::to_vec_pretty(manifest)
+    let mut value = serde_json::to_value(manifest)
+        .map_err(|e| GuardError::preflight(format!("序列化备份清单失败: {e}")))?;
+    value["reason"] = serde_json::Value::String(with_cold_backup_reason(manifest.reason.clone()));
+    let bytes = serde_json::to_vec_pretty(&value)
         .map_err(|e| GuardError::preflight(format!("序列化备份清单失败: {e}")))?;
     std::fs::write(&tmp, bytes)
         .map_err(|e| GuardError::preflight(format!("写入备份清单失败 {}: {e}", tmp.display())))?;
@@ -834,18 +1187,28 @@ fn is_sqlite_shm(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
+fn is_sqlite_wal(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .map(|name| {
+            let name = name.to_ascii_lowercase();
+            ["db-wal", "sqlite-wal", "sqlite3-wal"]
+                .iter()
+                .any(|suffix| name.ends_with(suffix))
+        })
+        .unwrap_or(false)
+}
+
+fn is_sqlite_sidecar(path: &Path) -> bool {
+    is_sqlite_shm(path) || is_sqlite_wal(path)
+}
+
 pub fn verify_backup(backup_dir: &Path) -> Result<usize, GuardError> {
     let manifest = read_manifest(backup_dir)?;
     for entry in &manifest.files {
         let path = safe_entry_path(backup_dir, entry)?;
         if is_sqlite_shm(&path) {
-            // SHM 在冷复制时已逐字节核验；任何后续 SQLite 打开都可合法改写它。
-            if !path.is_file() {
-                return Err(GuardError::preflight(format!(
-                    "SQLite SHM 备份缺失: {}",
-                    path.display()
-                )));
-            }
+            // SHM 是可重建的共享内存，不是必须保留的独立存储。
             continue;
         }
         let (size, digest) = hash_file(&path)?;
@@ -902,6 +1265,9 @@ pub fn restore_backup(backup_dir: &Path, destination: &Path) -> Result<usize, Gu
     }
     for entry in &manifest.files {
         let source = safe_entry_path(backup_dir, entry)?;
+        if is_sqlite_shm(&source) && !source.is_file() {
+            continue;
+        }
         let target = safe_entry_path(destination, entry)?;
         copy_new(&source, &target)?;
         let (_, restored_digest) = hash_file(&target)?;
@@ -1006,7 +1372,7 @@ fn validate_python_memory(path: &Path) -> Result<(), GuardError> {
             |row| row.get(0),
         )
         .map_err(|e| {
-            GuardError::preflight(format!(
+            GuardError::sqlite(format!(
                 "读取 Python 记忆元数据失败 {}: {e}",
                 path.display()
             ))
@@ -1022,10 +1388,10 @@ fn validate_python_memory(path: &Path) -> Result<(), GuardError> {
         )
         .optional()
         .map_err(|e| {
-            GuardError::preflight(format!("读取 Python 记忆版本失败 {}: {e}", path.display()))
+            GuardError::sqlite(format!("读取 Python 记忆版本失败 {}: {e}", path.display()))
         })?;
     if stored.as_deref().is_some_and(|version| version != "v2") {
-        return Err(GuardError::preflight(format!(
+        return Err(GuardError::skipped(format!(
             "Python 记忆索引版本 {:?} 与当前 v2 不同；禁止破坏性 DROP 重建: {}",
             stored,
             path.display()
@@ -1035,6 +1401,9 @@ fn validate_python_memory(path: &Path) -> Result<(), GuardError> {
 }
 
 fn validate_source(root: &str, relative: &str, path: &Path) -> Result<(), GuardError> {
+    if is_sqlite_sidecar(path) {
+        return Ok(());
+    }
     if root == "python"
         && (relative == "memory.db"
             || (relative.starts_with("agents/") && relative.ends_with("/memory.db")))
@@ -1059,10 +1428,12 @@ fn validate_source(root: &str, relative: &str, path: &Path) -> Result<(), GuardE
     let bytes = match std::fs::read(path) {
         Ok(bytes) => bytes,
         Err(e) => {
-            return Err(GuardError::preflight(format!(
-                "读取已有存储失败 {}: {e}",
-                path.display()
-            )))
+            let error = if is_sqlite(path) {
+                GuardError::sqlite(format!("读取已有 SQLite 存储失败 {}: {e}", path.display()))
+            } else {
+                GuardError::preflight(format!("读取已有存储失败 {}: {e}", path.display()))
+            };
+            return Err(error);
         }
     };
     match (root, relative) {
@@ -1121,12 +1492,15 @@ fn validate_source(root: &str, relative: &str, path: &Path) -> Result<(), GuardE
     Ok(())
 }
 
-fn collect_sources(paths: &PreflightPaths) -> Result<Vec<CollectedFile>, GuardError> {
-    let mut collected = Vec::new();
+fn collect_sources(paths: &PreflightPaths) -> Result<CollectedSources, GuardError> {
+    let mut collected = CollectedSources::default();
     for source in &paths.sources {
         collect_dir(source, &mut collected)?;
     }
-    collected.sort_by(|a, b| (&a.root, &a.relative).cmp(&(&b.root, &b.relative)));
+    collected
+        .files
+        .sort_by(|a, b| (&a.root, &a.relative).cmp(&(&b.root, &b.relative)));
+    collected.excluded.sort_by(|a, b| a.rule.cmp(&b.rule));
     Ok(collected)
 }
 
@@ -1134,7 +1508,15 @@ fn source_fingerprint(files: &[CollectedFile]) -> Result<String, GuardError> {
     let mut hasher = Sha256::new();
     for file in files {
         let relative = manifest_relative(&file.relative)?;
-        let (size, digest) = hash_file(&file.source)?;
+        let Some((size, digest)) = hash_file_if_present(&file.source)? else {
+            if is_sqlite_sidecar(&file.source) {
+                continue;
+            }
+            return Err(GuardError::sqlite(format!(
+                "读取已有 SQLite 存储失败 {}: 文件不存在",
+                file.source.display()
+            )));
+        };
         hasher.update(file.root.as_bytes());
         hasher.update([0]);
         hasher.update(relative.as_bytes());
@@ -1181,6 +1563,8 @@ fn reusable_backup(backup_root: &Path, fingerprint: &str) -> Option<(PathBuf, Pa
             continue;
         };
         if !manifest.backup_complete
+            || manifest.backup_schema_version != BACKUP_SCHEMA_VERSION
+            || manifest.engine_version != env!("CARGO_PKG_VERSION")
             || !(manifest.backup_verified || manifest.repair_verified)
             || manifest.source_state_sha256.as_deref() != Some(fingerprint)
             || verify_backup(&directory).is_err()
@@ -1200,10 +1584,24 @@ fn reusable_backup(backup_root: &Path, fingerprint: &str) -> Option<(PathBuf, Pa
     })
 }
 
+fn set_repair_state(
+    manifest: &mut Manifest,
+    recovery: &mut RecoveryInfo,
+    status: RepairStatus,
+    reason: Option<String>,
+) {
+    manifest.repair_status = status;
+    manifest.repair_reason = reason.clone();
+    recovery.repair_status = status;
+    recovery.repair_reason = reason;
+}
+
 fn preflight_inner(
     paths: &PreflightPaths,
     recovery: &mut RecoveryInfo,
+    callback: &mut Option<ProgressCallback<'_>>,
 ) -> Result<PreflightReport, GuardError> {
+    let started = std::time::Instant::now();
     let backup_root = absolute(&paths.backup_root)?;
     let mut names = HashSet::new();
     for source in &paths.sources {
@@ -1223,20 +1621,94 @@ fn preflight_inner(
         }
     }
 
+    emit_progress(callback, PreflightStage::Collect, 0, 0, 0, 0, started);
     let collected = collect_sources(paths)?;
-    if let Some((backup_dir, manifest_path, manifest)) =
-        reusable_backup(&backup_root, &source_fingerprint(&collected)?)
+    let total_files = collected.files.len();
+    let total_bytes = collected.total_bytes();
+    emit_progress(
+        callback,
+        PreflightStage::Collect,
+        total_files,
+        total_files,
+        total_bytes,
+        total_bytes,
+        started,
+    );
+    emit_progress(
+        callback,
+        PreflightStage::Fingerprint,
+        0,
+        total_files,
+        0,
+        total_bytes,
+        started,
+    );
+    let fingerprint = source_fingerprint(&collected.files)?;
+    emit_progress(
+        callback,
+        PreflightStage::Fingerprint,
+        total_files,
+        total_files,
+        total_bytes,
+        total_bytes,
+        started,
+    );
+
+    if let Some((backup_dir, manifest_path, manifest)) = reusable_backup(&backup_root, &fingerprint)
     {
-        recovery.backup_dir = Some(backup_dir.clone());
-        recovery.manifest_path = Some(manifest_path.clone());
-        recovery.backup_complete = true;
-        recovery.backup_verified = manifest.backup_verified;
-        return Ok(PreflightReport {
-            backup_dir,
-            manifest_path,
-            file_count: manifest.files.len(),
-            repair: None,
-        });
+        let mut healthy = true;
+        let mut checked_bytes = 0u64;
+        for (index, file) in collected.files.iter().enumerate() {
+            if !is_sqlite(&file.source) {
+                continue;
+            }
+            checked_bytes = checked_bytes.saturating_add(file.size);
+            emit_progress(
+                callback,
+                PreflightStage::SqliteCheck,
+                index,
+                total_files,
+                checked_bytes,
+                total_bytes,
+                started,
+            );
+            if verify_sqlite(&file.source).is_err() {
+                healthy = false;
+                break;
+            }
+        }
+        if healthy {
+            recovery.backup_dir = Some(backup_dir.clone());
+            recovery.manifest_path = Some(manifest_path.clone());
+            recovery.backup_complete = true;
+            recovery.backup_verified = manifest.backup_verified;
+            recovery.repair_status = RepairStatus::NotAttempted;
+            recovery.repair_reason = None;
+            emit_progress(
+                callback,
+                PreflightStage::ReusedBackup,
+                total_files,
+                total_files,
+                total_bytes,
+                total_bytes,
+                started,
+            );
+            emit_progress(
+                callback,
+                PreflightStage::Complete,
+                total_files,
+                total_files,
+                total_bytes,
+                total_bytes,
+                started,
+            );
+            return Ok(PreflightReport {
+                backup_dir,
+                manifest_path,
+                file_count: manifest.files.len(),
+                repair: None,
+            });
+        }
     }
 
     let sequence = BACKUP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
@@ -1251,14 +1723,39 @@ fn preflight_inner(
         GuardError::preflight(format!("创建备份根失败 {}: {e}", backup_dir.display()))
     })?;
 
-    let mut entries = Vec::with_capacity(collected.len());
-    for file in &collected {
-        entries.push(backup_file(file, &backup_dir)?);
+    let mut entries = Vec::with_capacity(total_files);
+    let mut copied_bytes = 0u64;
+    for (index, file) in collected.files.iter().enumerate() {
+        if is_sqlite_sidecar(&file.source) && !file.source.is_file() {
+            continue;
+        }
+        if let Some(entry) = backup_file(file, &backup_dir)? {
+            entries.push(entry);
+        }
+        copied_bytes = copied_bytes.saturating_add(file.size);
+        emit_progress(
+            callback,
+            PreflightStage::ColdBackup,
+            index + 1,
+            total_files,
+            copied_bytes,
+            total_bytes,
+            started,
+        );
+    }
+    let after_backup_fingerprint = source_fingerprint(&collected.files)?;
+    if after_backup_fingerprint != fingerprint {
+        return Err(GuardError::preflight(
+            "备份期间源数据集合发生变化，拒绝形成不一致的 DB/WAL 快照",
+        ));
     }
     let mut manifest = Manifest {
         version: MANIFEST_VERSION,
         created_at_ms: stamp.timestamp_millis(),
+        engine_version: env!("CARGO_PKG_VERSION").into(),
+        backup_schema_version: BACKUP_SCHEMA_VERSION,
         files: entries,
+        excluded: collected.excluded.clone(),
         backup_complete: true,
         backup_verified: false,
         repair_attempted: false,
@@ -1266,31 +1763,69 @@ fn preflight_inner(
         repair_rows_before: None,
         repair_rows_after: None,
         repair_verified: false,
+        repair_status: RepairStatus::NotAttempted,
+        repair_reason: None,
         reason: Some("verification_pending".into()),
         source_state_sha256: None,
     };
     let manifest_path = write_manifest(&backup_dir, &manifest)?;
     recovery.manifest_path = Some(manifest_path.clone());
     recovery.backup_complete = true;
+    emit_progress(
+        callback,
+        PreflightStage::VerifyBackup,
+        0,
+        manifest.files.len(),
+        0,
+        total_bytes,
+        started,
+    );
     verify_backup(&backup_dir)?;
+    emit_progress(
+        callback,
+        PreflightStage::VerifyBackup,
+        manifest.files.len(),
+        manifest.files.len(),
+        total_bytes,
+        total_bytes,
+        started,
+    );
 
     let mut repair_total: Option<RepairOutcome> = None;
     let mut repair_reason: Option<String> = None;
     let mut backup_verified = true;
-    for file in &collected {
+    let mut checked_bytes = 0u64;
+    for (index, file) in collected.files.iter().enumerate() {
         if !is_sqlite(&file.source) {
             continue;
         }
+        checked_bytes = checked_bytes.saturating_add(file.size);
+        emit_progress(
+            callback,
+            PreflightStage::SqliteCheck,
+            index,
+            total_files,
+            checked_bytes,
+            total_bytes,
+            started,
+        );
         if let Err(initial_error) = verify_sqlite(&file.source) {
             backup_verified = false;
             let reason = format!("integrity_check_failed: {initial_error}");
             repair_reason.get_or_insert(reason);
             let cold = backup_dir.join(&file.root).join(&file.relative);
-            let (outcome, repair_error) = repair_sqlite(&file.source, &cold);
+            let (outcome, repair_error) =
+                repair_sqlite_with_progress(&file.source, &cold, file.size, callback, started);
             merge_repair(&mut repair_total, outcome);
             if let Some(error) = repair_error {
                 apply_repair_manifest(&mut manifest, repair_total.as_ref());
                 manifest.reason = Some(format!("integrity_check_failed: {error}"));
+                set_repair_state(
+                    &mut manifest,
+                    recovery,
+                    RepairStatus::AttemptedFailed,
+                    Some(error.to_string()),
+                );
                 write_manifest(&backup_dir, &manifest)?;
                 recovery.repair = repair_total.clone();
                 return Err(error);
@@ -1301,21 +1836,111 @@ fn preflight_inner(
     manifest.backup_verified = backup_verified;
     manifest.reason = repair_reason;
     apply_repair_manifest(&mut manifest, repair_total.as_ref());
+    let initial_status = if repair_total.is_some() {
+        RepairStatus::AttemptedSucceeded
+    } else {
+        RepairStatus::NotAttempted
+    };
+    set_repair_state(&mut manifest, recovery, initial_status, None);
     write_manifest(&backup_dir, &manifest)?;
     recovery.backup_verified = backup_verified;
     recovery.repair = repair_total.clone();
 
-    for file in &collected {
+    let mut validated_bytes = 0u64;
+    for (index, file) in collected.files.iter().enumerate() {
         let relative = manifest_relative(&file.relative)?;
         if let Err(error) = validate_source(&file.root, &relative, &file.source) {
-            manifest.reason = Some(format!("source_validation_failed: {error}"));
-            write_manifest(&backup_dir, &manifest)?;
-            return Err(error);
+            match error.repair_class {
+                RepairClass::Sqlite => {
+                    manifest.backup_verified = false;
+                    let cold = backup_dir.join(&file.root).join(&file.relative);
+                    let (outcome, repair_error) = repair_sqlite_with_progress(
+                        &file.source,
+                        &cold,
+                        file.size,
+                        callback,
+                        started,
+                    );
+                    merge_repair(&mut repair_total, outcome);
+                    apply_repair_manifest(&mut manifest, repair_total.as_ref());
+                    recovery.repair = repair_total.clone();
+                    if let Some(repair_error) = repair_error {
+                        manifest.reason = Some(format!("source_validation_failed: {repair_error}"));
+                        set_repair_state(
+                            &mut manifest,
+                            recovery,
+                            RepairStatus::AttemptedFailed,
+                            Some(repair_error.to_string()),
+                        );
+                        write_manifest(&backup_dir, &manifest)?;
+                        return Err(repair_error);
+                    }
+                    set_repair_state(
+                        &mut manifest,
+                        recovery,
+                        RepairStatus::AttemptedSucceeded,
+                        None,
+                    );
+                    if let Err(second_error) = validate_source(&file.root, &relative, &file.source)
+                    {
+                        manifest.reason = Some(format!("source_validation_failed: {second_error}"));
+                        set_repair_state(
+                            &mut manifest,
+                            recovery,
+                            RepairStatus::AttemptedFailed,
+                            Some(second_error.to_string()),
+                        );
+                        write_manifest(&backup_dir, &manifest)?;
+                        return Err(second_error);
+                    }
+                }
+                RepairClass::SkipRepair => {
+                    manifest.reason = Some(format!("source_validation_failed: {error}"));
+                    set_repair_state(
+                        &mut manifest,
+                        recovery,
+                        RepairStatus::Skipped,
+                        Some(error.to_string()),
+                    );
+                    write_manifest(&backup_dir, &manifest)?;
+                    return Err(error);
+                }
+                RepairClass::NonSqlite => {
+                    manifest.reason = Some(format!("source_validation_failed: {error}"));
+                    set_repair_state(
+                        &mut manifest,
+                        recovery,
+                        RepairStatus::NotAttempted,
+                        Some("非 SQLite 配置/JSON 错误，不适用修复".into()),
+                    );
+                    write_manifest(&backup_dir, &manifest)?;
+                    return Err(error);
+                }
+            }
         }
+        validated_bytes = validated_bytes.saturating_add(file.size);
+        emit_progress(
+            callback,
+            PreflightStage::SourceValidation,
+            index + 1,
+            total_files,
+            validated_bytes,
+            total_bytes,
+            started,
+        );
     }
     let current = collect_sources(paths)?;
-    manifest.source_state_sha256 = Some(source_fingerprint(&current)?);
+    manifest.source_state_sha256 = Some(source_fingerprint(&current.files)?);
     write_manifest(&backup_dir, &manifest)?;
+    emit_progress(
+        callback,
+        PreflightStage::Complete,
+        total_files,
+        total_files,
+        total_bytes,
+        total_bytes,
+        started,
+    );
     Ok(PreflightReport {
         backup_dir,
         manifest_path,
@@ -1326,12 +1951,44 @@ fn preflight_inner(
 
 pub fn preflight(paths: &PreflightPaths) -> Result<PreflightReport, GuardError> {
     let mut recovery = RecoveryInfo::default();
-    match preflight_inner(paths, &mut recovery) {
+    let mut callback = None;
+    match preflight_inner(paths, &mut recovery, &mut callback) {
         Ok(report) => {
             set_raw_mode(READY);
             Ok(report)
         }
         Err(mut error) => {
+            if recovery.repair_reason.is_none() {
+                recovery.repair_reason = Some(match error.repair_class {
+                    RepairClass::Sqlite => "SQLite 预检失败，未形成可提交的修复结果".into(),
+                    RepairClass::SkipRepair => "已评估但跳过修复".into(),
+                    RepairClass::NonSqlite => "非 SQLite 预检失败，不适用修复".into(),
+                });
+            }
+            recovery.repair_reason = Some(with_cold_backup_reason(recovery.repair_reason.take()));
+            error.recovery = Box::new(recovery);
+            set_raw_mode(BLOCKED);
+            Err(error)
+        }
+    }
+}
+
+pub fn preflight_with_progress(
+    paths: &PreflightPaths,
+    callback: ProgressCallback<'_>,
+) -> Result<PreflightReport, GuardError> {
+    let mut recovery = RecoveryInfo::default();
+    let mut callback = Some(callback);
+    match preflight_inner(paths, &mut recovery, &mut callback) {
+        Ok(report) => {
+            set_raw_mode(READY);
+            Ok(report)
+        }
+        Err(mut error) => {
+            if recovery.repair_reason.is_none() {
+                recovery.repair_reason = Some("预检未完成，未形成修复结果".into());
+            }
+            recovery.repair_reason = Some(with_cold_backup_reason(recovery.repair_reason.take()));
             error.recovery = Box::new(recovery);
             set_raw_mode(BLOCKED);
             Err(error)
@@ -1389,6 +2046,42 @@ pub fn startup_preflight() -> Result<PreflightReport, GuardError> {
     } else {
         Ok(first)
     }
+}
+
+pub fn startup_preflight_with_progress(
+    callback: ProgressCallback<'_>,
+) -> Result<PreflightReport, GuardError> {
+    let paths = default_paths()?;
+    let started = std::time::Instant::now();
+    let mut last = None;
+    let report = {
+        let mut forward = |progress: PreflightProgress| {
+            last = Some(progress.clone());
+            if progress.stage != PreflightStage::Complete {
+                callback(progress);
+            }
+        };
+        let mut first = preflight_with_progress(&paths, &mut forward)?;
+        if first.repair.is_some() {
+            let repair = first.repair.take();
+            let mut second = preflight_with_progress(&paths, &mut forward)?;
+            second.repair = repair;
+            second
+        } else {
+            first
+        }
+    };
+    let mut complete = last.unwrap_or(PreflightProgress {
+        stage: PreflightStage::Complete,
+        completed_files: 0,
+        total_files: 0,
+        completed_bytes: 0,
+        total_bytes: 0,
+        elapsed_ms: started.elapsed().as_millis() as u64,
+    });
+    complete.stage = PreflightStage::Complete;
+    callback(complete);
+    Ok(report)
 }
 
 #[cfg(test)]
@@ -1984,5 +2677,127 @@ mod tests {
         let error = preflight(&paths).expect_err("备份目录落入源目录必须拒绝，防止递归自吞");
         assert_eq!(error.code(), PREFLIGHT_FAILED);
         assert_eq!(mode(), GuardMode::ReadOnly);
+    }
+
+    #[test]
+    fn sidecars_may_disappear_after_sqlite_validation() {
+        let fixture = Fixture::new("sidecar-lifecycle");
+        let path = fixture.config.join("sessions.db");
+        let db = rusqlite::Connection::open(&path).unwrap();
+        db.execute_batch(
+            "PRAGMA journal_mode=WAL;
+             CREATE TABLE sessions(id INTEGER PRIMARY KEY, value TEXT NOT NULL);
+             INSERT INTO sessions(value) VALUES('keep');",
+        )
+        .unwrap();
+        let wal = path_with_suffix(&path, "-wal");
+        let shm = path_with_suffix(&path, "-shm");
+        assert!(wal.is_file() && shm.is_file());
+        let saved_wal = fixture.root.join("saved.wal");
+        let saved_shm = fixture.root.join("saved.shm");
+        std::fs::copy(&wal, &saved_wal).unwrap();
+        std::fs::copy(&shm, &saved_shm).unwrap();
+        drop(db);
+        std::fs::copy(&saved_wal, &wal).unwrap();
+        std::fs::copy(&saved_shm, &shm).unwrap();
+
+        let report =
+            preflight(&fixture.paths()).expect("SQLite 校验删除 WAL/SHM 后，后置源校验仍必须成功");
+        assert!(report.manifest_path.is_file());
+    }
+
+    #[test]
+    fn backup_excludes_rebuildable_paths_and_records_stats() {
+        let fixture = Fixture::new("backup-scope");
+        for (relative, bytes) in [
+            ("webui/dist/assets/app.js", b"rebuildable".as_slice()),
+            ("logs/startup.log", b"log".as_slice()),
+            (
+                ".sandbox-upgrade-snapshot/state/note.txt",
+                b"snapshot".as_slice(),
+            ),
+            ("memory/keep.json", br#"{"keep":true}"#.as_slice()),
+            ("user/keep.txt", b"user data".as_slice()),
+        ] {
+            let path = fixture.data.join(relative);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, bytes).unwrap();
+        }
+
+        let report = preflight(&fixture.paths()).expect("排除可重建文件后仍应允许启动");
+        assert!(!report
+            .backup_dir
+            .join("data/webui/dist/assets/app.js")
+            .exists());
+        assert!(!report.backup_dir.join("data/logs/startup.log").exists());
+        assert!(!report
+            .backup_dir
+            .join("data/.sandbox-upgrade-snapshot/state/note.txt")
+            .exists());
+        assert!(report.backup_dir.join("data/memory/keep.json").is_file());
+        assert!(report.backup_dir.join("data/user/keep.txt").is_file());
+        let manifest = manifest_json(&report.manifest_path);
+        assert_eq!(manifest["version"], 2);
+        assert_eq!(manifest["engine_version"], env!("CARGO_PKG_VERSION"));
+        let excluded = manifest["excluded"].as_array().unwrap();
+        assert!(excluded
+            .iter()
+            .any(|item| item["rule"] == "webui-artifacts"));
+        assert!(excluded.iter().any(|item| item["rule"] == "logs"));
+        assert!(excluded
+            .iter()
+            .any(|item| item["rule"] == "sandbox-upgrade-snapshot"));
+        assert!(excluded
+            .iter()
+            .all(|item| item["file_count"].as_u64().unwrap_or(0) > 0));
+    }
+
+    #[test]
+    fn wal_entry_missing_from_backup_is_rejected() {
+        let fixture = Fixture::new("missing-wal-backup");
+        let path = fixture.config.join("sessions.db");
+        let db = rusqlite::Connection::open(&path).unwrap();
+        db.execute_batch("CREATE TABLE sessions(id INTEGER PRIMARY KEY);")
+            .unwrap();
+        drop(db);
+        let report = preflight(&fixture.paths()).unwrap();
+        let mut manifest = manifest_json(&report.manifest_path);
+        let entry = manifest["files"][0].clone();
+        let mut wal = entry;
+        wal["relative"] = "sessions.db-wal".into();
+        wal["kind"] = "file".into();
+        wal["source_size"] = 0.into();
+        wal["backup_size"] = 0.into();
+        wal["source_sha256"] = hex(&Sha256::digest([])).into();
+        wal["backup_sha256"] = hex(&Sha256::digest([])).into();
+        manifest["files"].as_array_mut().unwrap().push(wal);
+        std::fs::write(
+            &report.manifest_path,
+            serde_json::to_vec_pretty(&manifest).unwrap(),
+        )
+        .unwrap();
+
+        assert!(verify_backup(&report.backup_dir).is_err());
+    }
+
+    #[test]
+    fn failed_sqlite_repair_is_explicitly_marked() {
+        let fixture = Fixture::new("repair-status");
+        let path = fixture.data.join("broken.db");
+        std::fs::write(&path, b"not a sqlite database").unwrap();
+
+        let error = preflight(&fixture.paths()).expect_err("坏库必须失败关闭");
+        let manifest = manifest_json(error.recovery().manifest_path.as_ref().unwrap());
+        assert_eq!(manifest["repair_status"], "attempted_failed");
+    }
+
+    #[test]
+    fn manifest_reason_explains_cold_backup_writer_policy() {
+        let fixture = Fixture::new("manifest-cold-reason");
+        let report = preflight(&fixture.paths()).expect("健康空目录应生成清单");
+        let manifest = manifest_json(&report.manifest_path);
+        let reason = manifest["reason"].as_str().unwrap();
+        assert!(reason.contains("SQLite Online Backup API"));
+        assert!(reason.contains("外部持续写入"));
     }
 }
