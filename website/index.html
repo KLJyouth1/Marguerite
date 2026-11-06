@@ -64,6 +64,12 @@
 <div class="grain" aria-hidden="true"></div>
 
 <header class="nav" id="nav">
+<div class="notice" data-notice data-campaign-mount>
+  <p class="notice__text"><span class="notice__tag" data-ver>0.2.22</span>安装包内含离线 WebView2，断网也能装。<a href="download.html#download">看下载与校验 →</a></p>
+  <button class="notice__close" type="button" data-notice-close aria-label="关闭公告">
+    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6 18 18M18 6 6 18"/></svg>
+  </button>
+</div>
   <div class="nav__inner">
     <a class="brand" href="#top" aria-label="Marguerite 首页">
       <img class="brand__pic" src="assets/brand/logo-mark.svg" alt="" width="24" height="24" loading="eager" decoding="async">
@@ -140,7 +146,7 @@
     </div>
 
     <div class="hero__inner">
-      <p class="hero__kicker rise d1" aria-label="本地优先 桌面 AI Agent 工作台 版本 0.2.20"><span class="hero__cmd" aria-hidden="true"><span class="hero__cmd-prompt">marguerite@localhost:~$</span> <span class="hero__cmd-text" data-ver data-cmdline="本地优先 · 桌面 AI Agent 工作台 · 0.2.20">本地优先 · 桌面 AI Agent 工作台 · 0.2.20</span><span class="hero__cmd-caret"></span></span></p>
+      <p class="hero__kicker rise d1" aria-label="本地优先 桌面 AI Agent 工作台 版本 0.2.22"><span class="hero__cmd" aria-hidden="true"><span class="hero__cmd-prompt">marguerite@localhost:~$</span> <span class="hero__cmd-text" data-ver data-cmdline="本地优先 · 桌面 AI Agent 工作台 · 0.2.22">本地优先 · 桌面 AI Agent 工作台 · 0.2.22</span><span class="hero__cmd-caret"></span></span></p>
 
       <h1 class="hero__title" id="heroTitle">
         <span class="ln"><span class="ln__in">让思考</span></span>
@@ -2149,7 +2155,7 @@ ollama run  KLJyouth-office-V0.17-C
     <div class="foot__col">
       <h2 class="foot__h">运行信息</h2>
       <ul class="foot__plain">
-        <li>版本 <code data-ver>0.2.20</code></li>
+        <li>版本 <code data-ver>0.2.22</code></li>
         <li>网关 <code>127.0.0.1:18790</code></li>
         <li>CLI 路由 20 条 · 四入口共用</li>
         <li>RPC 方法 489 条 · 内置工具 76 个</li>
@@ -2164,7 +2170,7 @@ ollama run  KLJyouth-office-V0.17-C
 <!-- 窄屏常驻下载条：过了首屏才出现，到下载区自动收起 -->
 <div class="dock" data-dock>
   <div class="dock__meta">
-    <b data-ver>Marguerite 0.2.20</b>
+    <b data-ver>Marguerite 0.2.22</b>
     <span>Windows x64 · 约 411 MB</span>
   </div>
   <a class="btn btn--solid"

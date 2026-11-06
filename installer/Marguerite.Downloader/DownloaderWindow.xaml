@@ -111,7 +111,7 @@
                 <StackPanel Width="460" HorizontalAlignment="Left">
                     <TextBlock Style="{StaticResource EyebrowText}"
                                x:Name="KickerText"
-                               Text="MARGUERITE · 0.2.20" />
+                               Text="MARGUERITE · 0.2.22" />
 
                     <TextBlock x:Name="TitleText"
                                Style="{StaticResource DisplayTitle}"
