@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>更新日志 — Marguerite</title>
+<meta name="description" content="原首页当前版本与历史版本更新记录。">
+<link rel="icon" href="assets/brand/logo-mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<script>document.documentElement.classList.add('js');</script>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<header class="nav"><div class="notice" data-notice data-campaign-mount><p class="notice__text">原首页内容已迁移到本页；所有内部跳转均可在离线状态使用。</p></div><div class="nav__inner"><a class="brand" href="index.html"><img class="brand__pic" src="assets/brand/logo-mark.svg" alt="" width="24" height="24"><span class="brand__name">MARGUERITE</span></a><nav class="nav__links" aria-label="主导航"><a href="index.html">首页</a><a href="license.html">服务档位</a><a href="market.html">市场</a><a href="download.html">下载</a></nav></div></header>
+<main id="main">
+  <section class="band" id="changelog" aria-labelledby="changelogTitle">
+    <div class="wrap">
+      <div class="cta">
+        <h2 class="cta__title reveal-up" id="changelogTitle">更新日志</h2>
+        <p class="sec-take cta__take reveal-up">改了什么就写什么，不写「若干优化」。</p>
+        <p class="cta__dek reveal-up">每次发版写了什么，按版本列。不堆形容词，只记改动。</p>
+      </div>
+
+      <div class="chg">
+        <!-- 当前版本 -->
+        <article class="chg__current reveal-up">
+          <p class="chg__k">当前版本</p>
+          <h3 class="chg__ver" data-current-version data-ver>0.2.20</h3>
+          <p class="chg__date">2026-11-01</p>
+          <ul class="chg__notes">
+            <li><b>代码审查插件（线 A）</b>：<code>core/src/review/{mod,apply}.rs</code> 落地审查引擎与一键修复（49 条单测），RPC 新增 <code>review.diff</code> / <code>review.applyFix</code>，插件清单 <code>plugins/manifests/dsh-code-review.plugin.json</code>；控制台新增 <code>/review</code> 视图——报告渲染、一键修复、导出，六语言齐平。</li>
+            <li><b>小程序插件（线 B）</b>：<code>core/src/miniapp/</code> 提供微信 / 抖音 / 支付宝三平台脚手架与诊断修复（<code>miniapp.scaffold</code> / <code>miniapp.diagnose</code>，22 条单测，重跑不覆盖已有工程），控制台新增 MiniappView。</li>
+            <li><b>任务悬浮球（线 C）</b>：<code>core/src/gateway/task_ball.rs</code> 定义 TaskBallHost trait（宿主缺位回 <code>HOST_UNAVAILABLE</code>，不伪造窗口），桌面壳注入 TauriTaskBallHost，新增 ConversationFloatView 浮窗、任务角标点击唤起；<code>EventType::ReviewDone</code> 补进事件链（from_wire 往返单测），不再有幽灵事件。</li>
+            <li><b>测试补齐</b>：ReviewReportView 此前零测试，本轮补 10 条 vitest 用例（diff 加载 / 一键修复 / 失败与空态）；控制台三视图 25 用例全绿，typecheck 0 错。</li>
+            <li><b>六语言与契约</b>：miniapp / review / taskBall 三组键六语言齐平（全量 6,836 键与 en 等集）；RPC 声明 489 条、幽灵 0 条，双实现守卫 10 在册 / 37 已消除，与 10-29 基线一致零漂移。</li>
+            <li><b>发布链路</b>：定向核心验证 179/179 全绿；0.2.20 安装包（MSI + NSIS）带更新器签名重建，官网与版本门禁同步升版。</li>
+            <li>如实说明：安装包仍只在 <b>Windows x64</b> 上真机验证；非 Windows 平台本轮没有运行证据。</li>
+          </ul>
+          <div class="chg__actions">
+            <a class="btn btn--solid"
+               href="https://github.com/KLJyouth1/Marguerite-Releases/releases/latest/download/MargueriteDownloader.exe"
+               rel="noopener">
+              下载最新版
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+            </a>
+            <a class="btn btn--ghost"
+               href="https://github.com/KLJyouth1/Marguerite-Releases/releases"
+               target="_blank" rel="noopener noreferrer">
+              查看全部发布历史
+            </a>
+          </div>
+        </article>
+
+        <!-- 历史版本折叠 -->
+        <details class="chg__history reveal-up">
+          <summary>更早版本</summary>
+          <div class="chg__history-body">
+            <article class="chg__item">
+              <h4 class="chg__ver chg__ver--sm">0.2.19</h4>
+              <p class="chg__date">2026-10-31</p>
+              <ul class="chg__notes">
+                <li>修安装后打不开：updater 插件缺 <code>pubkey</code> 导致启动即 panic（<code>lib.rs:3689</code>），补公钥后恢复正常。</li>
+                <li><b>战术推演</b>：<code>core/src/tactics/</code> 五种拓扑、七条战术、失败概率预检（超 0.15 判不合格并给理由）、真实台账反事实回放；RPC <code>tactics.catalog / simulate / replay</code> 与控制台 <code>/tactics</code>。</li>
+                <li><b>会话分支与助理记忆</b>：<code>sessions.fork / resume / replay / forkThroughTurn</code> 把分支点换算到具体 turn；记忆写回过 <code>promote::decide</code>，聊天提示词注入 pinned / preferences / facts；长任务熔断落回滚点并发 <code>CIRCUIT_TRIPPED</code>。</li>
+                <li><b>写入放大治理（W1–W7）</b>：单轮会话持久化从 202 次写 / 953KB 降到 3 次 / 27KB，WAL 与 <code>io_report</code> 让读写来源可查。</li>
+                <li><b>模型接入补齐</b>：Anthropic 流式 usage / finish_reason 补全，自定义端点支持 <code>base_url</code> 与 <code>wire_api</code>，本地模型中心统一入口。</li>
+                <li><b>安装包防反编译</b>：1,018 个侧车模块中 858 个经 Cython 编译为原生扩展，资源闸门拒绝明文残留；另落地注意力优先工作台、指挥台工作相位与桌面标题栏。</li>
+              </ul>
+            </article>
+            <article class="chg__item">
+              <h4 class="chg__ver chg__ver--sm">0.2.18</h4>
+              <p class="chg__date">2026-10-29</p>
+              <ul class="chg__notes">
+                <li><b>上下文层 M1 落地</b>：压力芯片在<b>纯 Rust 部署</b>（没装 Python 侧车）下也能亮起来；60/75/85 三档压力阶梯；工具输出进上下文前<b>中间截断</b>（保头 20k + 尾 4k 字符），被砍掉的原文按指纹落盘，模型可用 <code>tool_output_retrieve</code> 逐字节取回。</li>
+                <li>压缩后会生成一份<b>结构化交接状态</b>（分支/提交/脏文件/测试结论），导不出的字段如实写「未知 + 原因」，不拿 0 或空值冒充答案。</li>
+                <li>输入框上方新增<b>上下文用量表</b>：已用 / 窗口 / 百分比 / 工具占比 / 压力档位；拿不到窗口时整块不显示，不编一个百分比。</li>
+                <li>桌面端：<b>关窗不再退出</b>——窗口收进托盘，正在跑的任务继续（托盘菜单才是真退出）；首次关窗会弹一次说明，不至于让人以为「关不掉」。</li>
+                <li>桌面端：Ollama 探测加了 6 秒上限（不再无限转圈）；长等待时明确告诉你「模型调用是串行的、切 Bloom 可并行」；缓存命中率改名为「服务商缓存命中」，与智能中枢的本地三层缓存不再被误读成同一个数。</li>
+                <li>桌面端：侧车启动前做<b>依赖预检</b>，缺 numpy 时在「引擎健康」页直接写清「本地 ML 路由已停用、聊天仍可用」，而不是日志刷 22 条而界面一片正常。</li>
+                <li>启动动画改为 <b>6–30 秒随机</b>（品牌素材展示优先，这是有意为之）。</li>
+                <li>会话分支在纯 Rust 模式下给出可行动提示，不再抛 RPC 裸错。</li>
+              </ul>
+            </article>
+            <article class="chg__item">
+              <h4 class="chg__ver chg__ver--sm">0.2.17</h4>
+              <p class="chg__date">2026-10-22</p>
+              <ul class="chg__notes">
+                <li>修了终端首屏在 Windows ConPTY 下偶发的 <code>□[6n</code> 乱码——光栅状态序列被当成数据吐到了 UI。</li>
+                <li>Python 侧车 migration 在首次启动失败时不再导致概览页空白：错误被捕获并回退到只读模式，侧车日志入口可用。</li>
+                <li>双会话并行时指标计数器串台的问题：EngineRunner 的 Arc 引用计数在第二个会话 spawn 时被误共享，已改为每会话独立实例。</li>
+                <li>桌面壳新增 tauri-plugin-updater：启动后自动检查新版本，下载进度条 + 重启引导，不再靠手动去 Releases 页面下。</li>
+                <li>官网加了这个更新日志板块，以后每次发版直接在下面追加。</li>
+              </ul>
+            </article>
+            <article class="chg__item">
+              <h4 class="chg__ver chg__ver--sm">0.2.16</h4>
+              <p class="chg__date">2026-10-22</p>
+              <ul class="chg__notes">
+                <li>修了托盘菜单在 Windows 11 上点击后不消失的问题。</li>
+                <li>幻觉护栏对 Python 代码的 tree-sitter 解析加了超时保护，避免超长文件卡死。</li>
+              </ul>
+            </article>
+            <article class="chg__item">
+              <h4 class="chg__ver chg__ver--sm">0.2.15</h4>
+              <p class="chg__date">2026-10-15</p>
+              <ul class="chg__notes">
+                <li>WebUI 控制台从 opensquilla-webui 全量迁入并品牌化为 Marguerite。</li>
+                <li>egui 桌面入口删除，前端统一由 webui/ Vue3 控制台承担。</li>
+              </ul>
+            </article>
+          </div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+</main>
+<footer class="foot"><div class="wrap foot__grid"><div class="foot__brand"><p class="brand__name">MARGUERITE</p><p class="foot__tag">原首页内容迁移页，事实未删。</p></div><nav class="foot__col"><h2 class="foot__h">全站入口</h2><ul><li><a href="index.html">首页</a></li><li><a href="docs.html">技术文档</a></li><li><a href="omnipilot.html">OmniPilot</a></li><li><a href="field-notes.html">案例与开发史</a></li><li><a href="changelog.html">更新日志</a></li><li><a href="download.html">下载</a></li><li><a href="license.html">服务档位</a></li><li><a href="market.html">市场</a></li></ul></nav></div></footer>
+<script src="site-config.js" defer></script>
+<script src="pricing.js" defer></script>
+<script src="motion.js" defer></script>
+<script src="main.js" defer></script>
+</body>
+</html>

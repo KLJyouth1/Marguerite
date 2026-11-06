@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>案例复盘与开发史 — Marguerite</title>
+<meta name="description" content="原首页六个案例复盘与一个人的工作台开发史。">
+<link rel="icon" href="assets/brand/logo-mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<script>document.documentElement.classList.add('js');</script>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<header class="nav"><div class="notice" data-notice data-campaign-mount><p class="notice__text">原首页内容已迁移到本页；所有内部跳转均可在离线状态使用。</p></div><div class="nav__inner"><a class="brand" href="index.html"><img class="brand__pic" src="assets/brand/logo-mark.svg" alt="" width="24" height="24"><span class="brand__name">MARGUERITE</span></a><nav class="nav__links" aria-label="主导航"><a href="index.html">首页</a><a href="license.html">服务档位</a><a href="market.html">市场</a><a href="download.html">下载</a></nav></div></header>
+<main id="main">
+  <section class="band" id="cases" aria-labelledby="casesTitle">
+    <div class="wrap">
+      <header class="sec-head reveal-up">
+        <p class="sec-index">CASE FILES · FIELD NOTES</p>
+        <h2 class="sec-title" id="casesTitle">六个查了很久的问题，和它们真正的根因</h2>
+        <p class="sec-take">每一例都留了能在你本机复现的命令，不是一段故事。</p>
+        <p class="sec-dek">每一例都附工作区结构、任务节点、留下的产物，以及一条能在本机复现的命令。这里展示的不是「用了什么工具」，而是「怎么把一个问题查到底」。</p>
+      </header>
+
+      <div class="cf">
+        <details class="cf__item reveal-up" open>
+          <summary class="cf__sum">
+            <span class="cf__no">01</span>
+            <span class="cf__head"><b class="cf__t">健康引擎被自己的限流判死</b><span class="cf__s">症状：端到端测试偶发变红，一红就连带十几例跳过</span></span>
+            <span class="cf__chev" aria-hidden="true"></span>
+          </summary>
+          <div class="cf__body">
+            <div class="cf__grid">
+              <div class="cf__cell">
+                <p class="cf__k">工作区结构</p>
+                <pre class="cf__tree">core/src/pyengine/sidecar.rs
+pyengine/src/opensquilla/gateway/middleware.py
+webui/e2e/settings-modal.spec.ts</pre>
+              </div>
+              <div class="cf__cell">
+                <p class="cf__k">任务节点</p>
+                <ol class="cf__nodes">
+                  <li><b>误判</b>「超时抖动」——加等待只会把概率往后推</li>
+                  <li><b>取证</b>4 个并发 worker 下探 90 次 <code>/health</code>，21 次拿到 429</li>
+                  <li><b>根因</b>存活探测被自身限流挡下 → 看门狗把「活着」读成「死了」，杀掉健康进程（重启 21 秒）</li>
+                  <li><b>修复</b>两处：侧车永久豁免存活路径；内核侧改成「有回答即存活」（状态码 &lt; 500），且连续 3 次失手才复核</li>
+                  <li><b>守卫</b>4 条内核用例 + 1 条真实中间件用例（桶限 1：<code>/health</code> 连打 5 次全 200，<code>/api/config</code> 第 2 次 429）</li>
+                </ol>
+              </div>
+              <div class="cf__cell">
+                <p class="cf__k">产物</p>
+                <ul class="cf__art">
+                  <li>存活路径豁免表 <code>_LIVENESS_PATHS</code></li>
+                  <li>纯函数 <code>classify_health</code>（3 次失手 + 10 秒复核）</li>
+                  <li>用例 <code>rate_limited_probe_still_proves_liveness</code></li>
+                </ul>
+              </div>
+              <div class="cf__cell">
+                <p class="cf__k">/handoff</p>
+                <p class="cf__note">「偶发红」先量概率再改代码：21/90 是根因，加超时是掩盖。看门狗的判据必须能区分「没回答」与「回答慢」。</p>
+              </div>
+            </div>
+            <div class="cf__repro"><span class="cf__repro-k">复现</span><code>cargo test -p marguerite-core --lib rate_limited_probe_still_proves_liveness</code></div>
+          </div>
+        </details>
+
+        <details class="cf__item reveal-up">
+          <summary class="cf__sum">
+            <span class="cf__no">02</span>
+            <span class="cf__head"><b class="cf__t">桌宠发灰：渐变贴图有一半是死区</b><span class="cf__s">症状：兽形皮肤在真机上整只泛白，没有体积感</span></span>
+            <span class="cf__chev" aria-hidden="true"></span>
+          </summary>
+          <div class="cf__body">
+            <div class="cf__grid">
+              <div class="cf__cell">
+                <p class="cf__k">工作区结构</p>
+                <pre class="cf__tree">webui/src/components/pet/pet3d/Pet3DScene.ts
+webui/src/components/pet/petSpec.ts
+webui/src/components/pet/petSpec.test.ts</pre>
+              </div>
+              <div class="cf__cell">
+                <p class="cf__k">任务节点</p>
+                <ol class="cf__nodes">
+                  <li><b>误判</b>「贴图太亮」——把暗档调暗，采样像素差值恒为 0</li>
+                  <li><b>读引擎</b>渐变取样坐标是 <code>dotNL × 0.5 + 0.5</code>，而 <code>dotNL</code> 已被截断到 0–1 → 受光面只能落在贴图后半段</li>
+                  <li><b>根因</b>3 格贴图下暗档对受光面是死代码，可见明暗差只有 6.7%</li>
+                  <li><b>修复</b>贴图加宽到 6 格、可达三档放在后半段；兽形主光从 3.30 降到 1.90</li>
+                  <li><b>实测</b>兽形像素中位 255／亮部占比 75.4%，修后 221／30.9%，与四款精灵回到同一档</li>
+                </ol>
+              </div>
+              <div class="cf__cell">
+                <p class="cf__k">产物</p>
+                <ul class="cf__art">
+                  <li><code>PET_TOON_RAMP</code> + <code>toonRampBytes()</code></li>
+                  <li>四条守卫：受光面覆盖三档 · 明暗差 ≥ 0.20 · 单盏主光 ≤ 0.95 · 兽形裁切 ≤ 15%</li>
+                  <li>逐灯分解自证：关掉全部灯光后画面必须全黑</li>
+                </ul>
+              </div>
+              <div class="cf__cell">
+                <p class="cf__k">/handoff</p>
+                <p class="cf__note">「看起来不对」也要去读引擎源码。单点采样配一个形式错误的曝光公式，等于一个永远绿的守卫。</p>
+              </div>
+            </div>
+            <div class="cf__repro"><span class="cf__repro-k">复现</span><code>cd webui &amp;&amp; npx vitest run src/components/pet/petSpec.test.ts</code></div>
+          </div>
+        </details>
+
+        <details class="cf__item reveal-up">
+          <summary class="cf__sum">
+            <span class="cf__no">03</span>
+            <span class="cf__head"><b class="cf__t">点「允许」，什么也没发生</b><span class="cf__s">症状：卡片推得到、点下去没反应；重连后挂起的卡片还会自己折叠</span></span>
+            <span class="cf__chev" aria-hidden="true"></span>
+          </summary>
+          <div class="cf__body">
+            <div class="cf__grid">
+              <div class="cf__cell">
+                <p class="cf__k">工作区结构</p>
+                <pre class="cf__tree">core/src/gateway/approvals.rs
+core/src/chain/executor.rs
+pyengine/src/opensquilla/gateway/app.py</pre>
+              </div>
+              <div class="cf__cell">
+                <p class="cf__k">任务节点</p>
+                <ol class="cf__nodes">
+                  <li><b>观察</b><code>GET /api/approvals</code> 回 <code>pending: []</code></li>
+                  <li><b>对账</b><code>POST /api/approvals/resolve</code> 回 404；复查侧车队列仍是「待裁决」</li>
+                  <li><b>根因</b>双引擎各有一份审批队列，控制台只连内核一侧——卡片推得到，裁决落不了地</li>
+                  <li><b>修复</b>快照按 id 合并两侧；裁决未命中就转发侧车（2 秒拉快照／5 秒转发），侧车不可达则如实 404</li>
+                  <li><b>守卫</b>合并去重 · 侧车离线 · 真实 HTTP 往返：执行器抬升 → 后台拉快照拿到 id → 裁决 → 断言步骤真的执行成功</li>
+                  <li><b>第三面</b>反方向同样会坏：内核抬起的审批，状态探测被代理到侧车，侧车如实回「查无此 id」——前端把这句缺省判成终态，重连恢复时仍挂起的卡片自己折叠成「审批已不可用」</li>
+                  <li><b>补法</b>状态查询先问持有方（内核注册表，超时项不答「仍挂起」），未命中再转发侧车；两侧皆无才如实回缺省</li>
+                </ol>
+              </div>
+              <div class="cf__cell">
+                <p class="cf__k">产物</p>
+                <ul class="cf__art">
+                  <li><code>merge_pending</code> + forward-on-miss</li>
+                  <li>持有方应答：<code>registry_status</code> / <code>missing_status</code></li>
+                  <li>同源校验（跨源 403，回环兜底防 rebinding）</li>
+                  <li>用例 <code>approval_survives_console_rest_round_trip</code> · <code>dispatch_answers_status_for_rust_raised_approval</code></li>
+                </ul>
+              </div>
+              <div class="cf__cell">
+                <p class="cf__k">/handoff</p>
+                <p class="cf__note">「界面有反馈」不等于「后端生效」。跨进程状态必须有统一的可观测出口；每一条查询只能由持有方作答——另一侧如实说「没有」，会被读成「不存在」。</p>
+              </div>
+            </div>
+            <div class="cf__repro"><span class="cf__repro-k">复现</span><code>cargo test -p marguerite-core --lib gateway::approvals</code></div>
+          </div>
+        </details>
+
+        <details class="cf__item reveal-up">
+          <summary class="cf__sum">
+            <span class="cf__no">04</span>
+            <span class="cf__head"><b class="cf__t">未绑定项目时，凭据目录就是工作区</b><span class="cf__s">症状：没有——这正是它危险的地方</span></span>
+            <span class="cf__chev" aria-hidden="true"></span>
+          </summary>
+          <div class="cf__body">
+            <div class="cf__grid">
+              <div class="cf__cell">
+                <p class="cf__k">工作区结构</p>
+                <pre class="cf__tree">core/src/workspace.rs
+core/src/security/scanner_l3.rs
+core/src/tools/builtin/fs.rs
+core/src/guard/trust.rs</pre>
+              </div>
+              <div class="cf__cell">
+                <p class="cf__k">任务节点</p>
+                <ol class="cf__nodes">
+                  <li><b>审计落盘</b><code>vault.json</code> 早已 0600，而 <code>.env</code>、<code>gateway-token</code>、<code>credentials.json</code> 按默认 umask 落盘</li>
+                  <li><b>追调用链</b>未绑定项目时工作区回落到配置目录——凭据正躺在那里</li>
+                  <li><b>复核拦截面</b>预检只管写入；<code>grep</code> 的遍历也不过掉点文件，于是读文件工具能把 <code>.env</code> 整份读进上下文，再随下一次请求发往服务商</li>
+                  <li><b>修复</b>守卫按<em>文件名</em>拒绝读取（默认工作区就是凭据目录，路径前缀判不出来）；<code>grep</code>／<code>codebase_search</code> 跳过同一批；三处补 0600</li>
+                  <li><b>同轮加固</b>信任授予支持参数指纹绑定与有效期：「记住这次」不会顺带放行下一次同类操作</li>
+                </ol>
+              </div>
+              <div class="cf__cell">
+                <p class="cf__k">产物</p>
+                <ul class="cf__art">
+                  <li><code>is_credential_file</code>（<code>.env</code> 模板仍可读，写入仍放行）</li>
+                  <li><code>check_read_multi</code> · <code>harden_private_file</code></li>
+                  <li><code>args_fingerprint</code> + TTL（只存指纹，不存原文）</li>
+                </ul>
+              </div>
+              <div class="cf__cell">
+                <p class="cf__k">/handoff</p>
+                <p class="cf__note">安全审计要跟着「数据实际躺在哪」走，而不是跟着「我们以为默认值是什么」走。已知边界照实写：<code>vault.json</code> 的派生密钥与盐同文件，静态保护靠权限而非口令。</p>
+              </div>
+            </div>
+            <div class="cf__repro"><span class="cf__repro-k">复现</span><code>cargo test -p marguerite-core --lib guard_denies_credential_file_reads_and_searches</code></div>
+          </div>
+        </details>
+
+        <details class="cf__item reveal-up">
+          <summary class="cf__sum">
+            <span class="cf__no">05</span>
+            <span class="cf__head"><b class="cf__t">门禁漏了自己的一项</b><span class="cf__s">症状：文档写 18 项检查，全量模式实际只调度 17 项</span></span>
+            <span class="cf__chev" aria-hidden="true"></span>
+          </summary>
+          <div class="cf__body">
+            <div class="cf__grid">
+              <div class="cf__cell">
+                <p class="cf__k">工作区结构</p>
+                <pre class="cf__tree">scripts/verify.sh
+scripts/check-readme-claims.py
+.github/workflows/ci.yml</pre>
+              </div>
+              <div class="cf__cell">
+                <p class="cf__k">任务节点</p>
+                <ol class="cf__nodes">
+                  <li><b>事故</b>新检查只接进快闸与内核档，忘了接全量档——一个对部分代码库沉默的绿徽章</li>
+                  <li><b>为什么没人发现</b>没有任何东西在数「文档里的数字」与「脚本真正调度了几项」</li>
+                  <li><b>修复</b>新脚本直接读 <code>verify.sh</code> 的全量块，数真实调度项，再与两份 README 的闸门总数比对，不等即红</li>
+                  <li><b>同一轮</b>版本号同步、密钥扫描、文档链接、README 事实四条纯标准库检查接进 CI</li>
+                  <li><b>结果</b>这个守卫当场抓出一例「长得像真钥匙」的测试夹具，此后夹具必须自我标注</li>
+                </ol>
+              </div>
+              <div class="cf__cell">
+                <p class="cf__k">产物</p>
+                <ul class="cf__art">
+                  <li><code>check-readme-claims.py</code>（中英两份 README 硬事实比对）</li>
+                  <li><code>check-secrets.py</code>（只扫将随提交落地的文件，白名单要求自证）</li>
+                  <li>CI 的 docs job 接入五条纯标准库检查</li>
+                </ul>
+              </div>
+              <div class="cf__cell">
+                <p class="cf__k">/handoff</p>
+                <p class="cf__note">文档会腐烂，门禁不会。把「对账」写成脚本，让它替你记住——包括记住「门禁自己有没有被接线」。</p>
+              </div>
+            </div>
+            <div class="cf__repro"><span class="cf__repro-k">复现</span><code>python3 scripts/check-readme-claims.py</code></div>
+          </div>
+        </details>
+
+        <details class="cf__item reveal-up">
+          <summary class="cf__sum">
+            <span class="cf__no">06</span>
+            <span class="cf__head"><b class="cf__t">点完「允许」，整条对话消失了</b><span class="cf__s">症状：结果行连同气泡一起不见，页面回到「暂无消息」，角标却还挂着一条待审</span></span>
+            <span class="cf__chev" aria-hidden="true"></span>
+          </summary>
+          <div class="cf__body">
+            <div class="cf__grid">
+              <div class="cf__cell">
+                <p class="cf__k">工作区结构</p>
+                <pre class="cf__tree">webui/src/composables/chat/useChatSessionSubscription.ts
+webui/src/composables/chat/useChatRpcEventHandlers.ts
+webui/e2e/approval-card.spec.ts</pre>
+              </div>
+              <div class="cf__cell">
+                <p class="cf__k">任务节点</p>
+                <ol class="cf__nodes">
+                  <li><b>观察</b>门禁红在审批用例：点完「允许」，等不到结果行</li>
+                  <li><b>对照</b>同一套「重置实时轮次」的逻辑，在实时快照那条路径上会重挂中断帧，订阅路径不会——不对称本身就是线索</li>
+                  <li><b>根因</b>权威空闲快照落地时会清掉整条实时轮次；而审批／澄清帧不是流事件，重放不会把它们带回来。点「允许」让「有待审项」立刻变假，于是只要快照晚于这次点击落地，已裁决的结果行就连同气泡一起被抹掉</li>
+                  <li><b>先证明再修</b>先写单测：期望「重置后重挂 1 次」，未修时实得 0 次。修法是给订阅加一个重挂回调（重挂按 id 去重，幂等），在重置之后调用</li>
+                  <li><b>复现失败一次</b>先用浏览器网络限速压延迟，结果在「修复被禁用」的构建上照样通过——网络限速对 WebSocket 帧根本不生效，差点把真缺陷判成「偶发、不可复现」</li>
+                  <li><b>确定复现</b>改为在套接字层面转发帧、只把订阅与快照的响应压后 2 秒（预算 3 秒，所以是晚到不是丢失）——红出来的断言与门禁现场逐字节同形</li>
+                  <li><b>棘轮</b>端到端基线 95 → 96，整层 97 通过 / 2 跳过</li>
+                </ol>
+              </div>
+              <div class="cf__cell">
+                <p class="cf__k">产物</p>
+                <ul class="cf__art">
+                  <li>订阅选项 <code>reappendInterruptFrames</code>（重置后重挂，幂等）</li>
+                  <li>单测 <code>re-appends interrupt records…</code>（变异即红）</li>
+                  <li>端到端 <code>a late authoritative idle snapshot keeps the approved outcome row</code></li>
+                </ul>
+              </div>
+              <div class="cf__cell">
+                <p class="cf__k">/handoff</p>
+                <p class="cf__note">「偶发」不是不查的理由，而是要换一种造法：把不可控的时序变成可控的延迟。另外，限速工具没覆盖的传输层会给你假绿——一个不改代码也能过的回归用例，等于没有。</p>
+              </div>
+            </div>
+            <div class="cf__repro"><span class="cf__repro-k">复现</span><code>cd webui &amp;&amp; npx playwright test e2e/approval-card.spec.ts -g "late authoritative idle snapshot"</code></div>
+          </div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section class="band band--story" id="story" aria-labelledby="storyTitle">
+    <div class="wrap story">
+      <header class="sec-head reveal-up">
+        <p class="sec-index">STORY · 一个人的开发史</p>
+        <h2 class="sec-title" id="storyTitle">一个人的工作台开发史</h2>
+        <p class="sec-take">三年一个人的账，连做错的部分一起算。</p>
+        <p class="sec-dek">三年，一个人，从「写代码」到「造一台自己愿意每天打开的工作台」。这一页不讲卖点，只讲账。</p>
+      </header>
+
+      <div class="story__grid">
+        <ol class="chapters">
+          <li class="chap reveal-up">
+            <span class="chap__year">2023</span>
+            <div class="chap__body">
+              <h3>一个人接活</h3>
+              <p>写业务、带项目、上课。工具换了一茬又一茬，结论却越来越清楚：每个助手都只懂你正打开的那一个窗口——切走就忘，关掉就散，换台机器就等于从零开始。</p>
+            </div>
+          </li>
+          <li class="chap reveal-up">
+            <span class="chap__year">2024</span>
+            <div class="chap__body">
+              <h3>把能试的都试了</h3>
+              <p>国内外的对话模型、IDE、Agent 工作台、编辑器插件，接进来、拆开看、再换下一个。自己也拉过 LoRA 配置调模型，给每个助手写过一套 skills 和智能体，最后都散在各自的文件夹里。归档中还躺着当年拆过的东西：<code>archived-claude-code-source</code>、<code>archived-LLaMA-Factory</code>、<code>archived-hermes-telegram</code>、<code>agentpot</code>、<code>gui-agent</code>。试到最后发现：没有一个能留下「我的过程」。</p>
+            </div>
+          </li>
+          <li class="chap reveal-up">
+            <span class="chap__year">2025</span>
+            <div class="chap__body">
+              <h3>从零写内核</h3>
+              <p>第一版 agent 循环、第一套工具协议、第一个 MCP 子进程。目标也从「能用」改成了「可复核」：每一步要有回执，每个结论要能复跑，断网也要能开工。</p>
+            </div>
+          </li>
+          <li class="chap reveal-up">
+            <span class="chap__year">2026</span>
+            <div class="chap__body">
+              <h3>收口，不阉割</h3>
+              <p>32 天里从 0.2.7 走到 0.2.17，把 <strong>204.9 MB 离线 WebView2</strong>、<strong>209.6 MB 内置 Python 3.12</strong>、全绿门禁一起塞进安装包。有人说这是过度设计；他只回一句：我自己每天也要用这台机器。</p>
+            </div>
+          </li>
+        </ol>
+
+        <!-- 右侧长图：黑暗房间里，一个人戴着耳机背对镜头，对着屏幕上的代码。纯装饰，读屏跳过。 -->
+        <figure class="story__scene" aria-hidden="true">
+          <svg viewBox="0 0 420 500" role="presentation" focusable="false">
+            <defs>
+              <linearGradient id="stWall" x1="0" y1="0" x2=".35" y2="1">
+                <stop offset="0" stop-color="#0b131a"/>
+                <stop offset=".55" stop-color="#070d12"/>
+                <stop offset="1" stop-color="#04070a"/>
+              </linearGradient>
+              <linearGradient id="stNight" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#0a1622"/>
+                <stop offset="1" stop-color="#050b11"/>
+              </linearGradient>
+              <radialGradient id="stGlow" cx=".5" cy=".5" r=".5">
+                <stop offset="0" stop-color="#2dd4bf" stop-opacity=".3"/>
+                <stop offset=".45" stop-color="#2dd4bf" stop-opacity=".1"/>
+                <stop offset="1" stop-color="#2dd4bf" stop-opacity="0"/>
+              </radialGradient>
+              <radialGradient id="stHalo" cx=".5" cy=".5" r=".5">
+                <stop offset="0" stop-color="#5eead4" stop-opacity=".22"/>
+                <stop offset="1" stop-color="#5eead4" stop-opacity="0"/>
+              </radialGradient>
+              <linearGradient id="stDesk" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" stop-color="#0a1016"/>
+                <stop offset=".62" stop-color="#111c24"/>
+                <stop offset="1" stop-color="#0a1016"/>
+              </linearGradient>
+              <linearGradient id="stSil" x1="0" y1="270" x2="0" y2="442" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stop-color="#111c26"/>
+                <stop offset=".55" stop-color="#0a1219"/>
+                <stop offset="1" stop-color="#05090d"/>
+              </linearGradient>
+            </defs>
+
+            <rect width="420" height="500" fill="url(#stWall)"/>
+
+            <!-- 窗：没开灯，只剩远处几点灯 -->
+            <g>
+              <rect x="28" y="46" width="106" height="140" rx="3" fill="url(#stNight)" stroke="#16222c"/>
+              <path d="M81 46v140M28 116h106" stroke="#16222c"/>
+              <circle cx="50" cy="76" r="1.2" fill="#7dd3fc" opacity=".45"/>
+              <circle cx="62" cy="96" r=".9" fill="#7dd3fc" opacity=".3"/>
+              <circle cx="104" cy="72" r="1" fill="#a5f3fc" opacity=".28"/>
+              <circle cx="117" cy="150" r=".8" fill="#7dd3fc" opacity=".22"/>
+            </g>
+
+            <!-- 屏幕打在墙上的光 -->
+            <ellipse cx="300" cy="272" rx="205" ry="185" fill="url(#stGlow)"/>
+            <ellipse cx="300" cy="282" rx="120" ry="88" fill="url(#stHalo)"/>
+            <!-- 人身后再补一层弱光，否则深色背影在深色墙上糊成一团 -->
+            <ellipse cx="176" cy="336" rx="140" ry="104" fill="url(#stHalo)" opacity=".45"/>
+
+            <!-- 显示器 -->
+            <rect x="196" y="202" width="208" height="154" rx="10" fill="#060b10" stroke="#1a2731"/>
+            <rect x="204" y="210" width="192" height="138" rx="4" fill="#03080c"/>
+            <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="7.6" fill="#7f8f9d">
+              <text x="212" y="226"><tspan fill="#2dd4bf">fn</tspan> main() {</text>
+              <text x="212" y="241">  <tspan fill="#2dd4bf">let</tspan> run = gate.open(</text>
+              <text x="212" y="256">    <tspan fill="#93c5fd">&quot;marguerite&quot;</tspan>);</text>
+              <text x="212" y="271">  run.step(|s| s.exec()?);</text>
+              <text x="212" y="286">  memory.persist(run.trace);</text>
+              <text x="212" y="301">}</text>
+              <text x="212" y="322" fill="#4b5b68">// 02:47，still here</text>
+            </g>
+            <rect class="scene__caret" x="219" y="294" width="4.5" height="9" fill="#2dd4bf" opacity=".8"/>
+            <path d="M288 356h24v66h-24z" fill="#0a1016"/>
+            <rect x="256" y="422" width="88" height="8" rx="4" fill="#0c141b"/>
+
+            <!-- 人：背影（无描边，只靠渐变与屏幕边缘光区分轮廓） -->
+            <g fill="url(#stSil)">
+              <path d="M44 430v-16c0-18 20-30 48-36l46-8 46 8c28 6 48 18 48 36v16Z"/>
+              <path d="M120 344h36v38h-36z"/>
+              <ellipse cx="138" cy="316" rx="44" ry="46"/>
+              <circle cx="94" cy="320" r="5"/>
+              <circle cx="182" cy="320" r="5"/>
+            </g>
+            <path d="M104 300c6-16 20-26 38-26" stroke="#1d2b38" stroke-width="3" stroke-opacity=".35" fill="none" stroke-linecap="round"/>
+
+            <!-- 耳机：深夜工作的最省事信号 -->
+            <path d="M94 314c0-30 20-46 44-46s44 16 44 46" fill="none" stroke="#0d1720" stroke-width="7" stroke-linecap="round"/>
+            <rect x="85" y="302" width="12" height="24" rx="6" fill="#0d1720"/>
+            <rect x="179" y="302" width="12" height="24" rx="6" fill="#0d1720"/>
+            <path d="M120 378c9 7 27 7 36 0" stroke="#16222c" fill="none" opacity=".8"/>
+
+            <!-- 屏幕光贴着头、耳机与肩的边缘 -->
+            <path d="M172 280c8 10 12 24 10 36" stroke="#2dd4bf" stroke-opacity=".45" stroke-width="2" fill="none" stroke-linecap="round"/>
+            <path d="M187 305c3 8 3 15 0 21" stroke="#2dd4bf" stroke-opacity=".35" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+            <path d="M192 386c12 5 22 13 28 24" stroke="#2dd4bf" stroke-opacity=".3" stroke-width="2" fill="none" stroke-linecap="round"/>
+
+            <!-- 桌面：画在人之后，桌沿正好把人切在胸口——这才像「坐在桌前」 -->
+            <rect x="0" y="430" width="420" height="12" fill="url(#stDesk)"/>
+            <rect x="0" y="442" width="420" height="58" fill="#04070a"/>
+            <!-- 桌角的杯子，还冒着热气 -->
+            <path d="M40 400h26v22a8 8 0 0 1-8 8H48a8 8 0 0 1-8-8Z" fill="#0b1219" stroke="#1c2935"/>
+            <path d="M66 405c7 0 7 12 0 12" fill="none" stroke="#1c2935"/>
+            <path d="M48 394c-3-4 3-6 0-10M56 392c-3-4 3-6 0-10" stroke="#2dd4bf" stroke-opacity=".18" fill="none" stroke-linecap="round"/>
+
+            <!-- 空气里的尘 -->
+            <circle cx="96" cy="212" r="1.1" fill="#5eead4" opacity=".28"/>
+            <circle cx="322" cy="150" r=".9" fill="#5eead4" opacity=".2"/>
+            <circle cx="372" cy="356" r="1" fill="#5eead4" opacity=".16"/>
+          </svg>
+          <figcaption>02:47 · 房间里只剩这一块光。</figcaption>
+        </figure>
+      </div>
+
+
+      <div class="price reveal-up">
+        <div class="price__item">
+          <b class="price__n">约三万美元</b>
+          <span class="price__l">三年里直接付给模型与 API 的账单<span class="price__tag">自述</span></span>
+        </div>
+        <div class="price__item">
+          <b class="price__n">≈ 400 亿</b>
+          <span class="price__l">按混合单价 每百万 token 约零点七五美元 反推的 token 量<span class="price__tag">估算</span></span>
+        </div>
+        <div class="price__item">
+          <b class="price__n">≈ 9,700</b>
+          <span class="price__l">小时：三年 × 每年 340 天 × 每天 9.5 小时<span class="price__tag">估算</span></span>
+        </div>
+      </div>
+
+      <p class="price__note reveal-up">token 数不是账单：三万美元 ÷ 每百万 token 零点七五美元 ≈ 400 亿，实际单价随模型、缓存命中与国内低价通道上下浮动，真实值在 300–600 亿之间。</p>
+
+      <figure class="curve reveal-up">
+        <figcaption class="curve__cap">提交最密集的两小时是 <b>21:00–23:00</b>，凌晨 2 点仍有提交。</figcaption>
+        <div class="curve__bars" role="img" aria-label="提交时段分布：21 点与 22 点各 8 次为最高，19 点到 23 点集中了大部分提交，凌晨 0 点 3 次、2 点 1 次">
+          <span style="--h:37%"><i></i><b>00</b></span>
+          <span style="--h:0%"><i></i></span>
+          <span class="is-night" style="--h:12%"><i></i><b>02</b></span>
+          <span style="--h:0%"><i></i></span>
+          <span style="--h:0%"><i></i></span>
+          <span style="--h:0%"><i></i></span>
+          <span style="--h:0%"><i></i><b>06</b></span>
+          <span style="--h:0%"><i></i></span>
+          <span style="--h:0%"><i></i></span>
+          <span style="--h:0%"><i></i></span>
+          <span style="--h:25%"><i></i><b>10</b></span>
+          <span style="--h:37%"><i></i></span>
+          <span style="--h:37%"><i></i><b>12</b></span>
+          <span style="--h:37%"><i></i></span>
+          <span style="--h:62%"><i></i></span>
+          <span style="--h:12%"><i></i></span>
+          <span style="--h:12%"><i></i><b>16</b></span>
+          <span style="--h:25%"><i></i></span>
+          <span style="--h:0%"><i></i><b>18</b></span>
+          <span class="is-night" style="--h:62%"><i></i></span>
+          <span class="is-night" style="--h:50%"><i></i><b>20</b></span>
+          <span class="is-night" style="--h:100%"><i></i></span>
+          <span class="is-night" style="--h:100%"><i></i><b>22</b></span>
+          <span class="is-night" style="--h:62%"><i></i><b>23</b></span>
+        </div>
+        <p class="curve__note">本仓库截至 0.2.17 的 54 次提交时段分布（2026-08 → 2026-10，按提交者本地时间），只作样本。作息一度是 08:00 干到凌晨 03:30；后来进了几次医院，改成 05:00 起、23:30 收——不是变自律了，是身体先投了反对票。出门吃饭、在外游玩，包里永远开着一台远程桌面。</p>
+      </figure>
+
+      <div class="tried reveal-up">
+        <p class="tried__t">这三年真正接进过这台工作台的模型入口（以代码为准）</p>
+        <ul class="tried__list">
+          <li>DeepSeek</li><li>Ollama</li><li>OpenAI</li><li>Anthropic</li><li>Gemini</li>
+          <li>Qwen</li><li>Kimi</li><li>豆包</li><li>混元</li><li>智谱 GLM</li>
+          <li>Moonshot</li><li>Mistral</li><li>SiliconFlow</li><li>OpenRouter</li>
+        </ul>
+        <p class="tried__note">14 个 provider id，在 <code>core/src</code> 里逐个查得到；不是广告位，也没有排除谁。</p>
+      </div>
+
+      <div class="ledger reveal-up">
+        <div class="ledger__i"><b class="ledger__n">302,625<em> 行</em></b><span class="ledger__l">Rust · 593 个文件</span></div>
+        <div class="ledger__i"><b class="ledger__n">357,192<em> 行</em></b><span class="ledger__l">前端 · 1,287 个文件</span></div>
+        <div class="ledger__i"><b class="ledger__n">463,984<em> 行</em></b><span class="ledger__l">Python · 1,018 个文件</span></div>
+        <div class="ledger__i"><b class="ledger__n">1,631<em> 份</em></b><span class="ledger__l">技能文档（随仓库发布）</span></div>
+        <div class="ledger__i"><b class="ledger__n">32<em> 个</em></b><span class="ledger__l">工具模块</span></div>
+        <div class="ledger__i"><b class="ledger__n">69<em> 个</em></b><span class="ledger__l">GitHub 仓库，最早的一个在 2025-06</span></div>
+      </div>
+
+      <blockquote class="story__quote reveal-up">
+        <p>我不做阉割版，因为我自己就是那个每天要打开它的人。</p>
+        <span class="story__by">MARGUERITE · 作者</span>
+      </blockquote>
+
+      <p class="story__meta reveal-up">
+        数据口径：代码行数、文件数、技能数量、工具模块与提交时段来自本仓库实测（2026-10-31），只数<strong>随仓库发布</strong>的那一份（被 <code>.gitignore</code> 的目录不计）；
+        这些数字由 <code>python scripts/check-website-claims.py</code> 逐条重跑对账，漂一处就红。三年、3 万美元、就医与作息为作者自述；
+        token 数为按混合单价反推的估算，不是账单。故事板块不写没发生过的事。
+      </p>
+    </div>
+  </section>
+
+</main>
+<footer class="foot"><div class="wrap foot__grid"><div class="foot__brand"><p class="brand__name">MARGUERITE</p><p class="foot__tag">原首页内容迁移页，事实未删。</p></div><nav class="foot__col"><h2 class="foot__h">全站入口</h2><ul><li><a href="index.html">首页</a></li><li><a href="docs.html">技术文档</a></li><li><a href="omnipilot.html">OmniPilot</a></li><li><a href="field-notes.html">案例与开发史</a></li><li><a href="changelog.html">更新日志</a></li><li><a href="download.html">下载</a></li><li><a href="license.html">服务档位</a></li><li><a href="market.html">市场</a></li></ul></nav></div></footer>
+<script src="site-config.js" defer></script>
+<script src="pricing.js" defer></script>
+<script src="motion.js" defer></script>
+<script src="main.js" defer></script>
+</body>
+</html>
