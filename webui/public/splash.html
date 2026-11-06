@@ -126,32 +126,64 @@
       <h1>MARGUERITE</h1>
       <p class="sub" id="sub">正在唤醒本地工作台</p>
       <div class="bar"><i></i></div>
-      <div class="status" id="status">已等待 0s</div>
-      <p class="tip" id="tip">本地引擎正在初始化。可直接跳过；进入后若引擎仍在启动，就绪时会自动刷新到控制台。</p>
-      <a class="enter" id="enter" href="http://localhost:18790/control/">跳过动画，进入控制台</a>
+      <div class="status" id="status">正在准备升级预检</div>
+      <p class="tip" id="tip">先验证数据安全，再启动本地引擎；预检通过前不会开放写入。</p>
+      <a class="enter" id="enter" href="#" aria-disabled="true">预检通过后进入控制台</a>
     </main>
   </div>
 
 <script>
   (function () {
-    var started = Date.now();
     var statusEl = document.getElementById('status');
     var tipEl = document.getElementById('tip');
-
-    // 只做本地计时与提示，不探测端口（CSP 不允许，且探测由 Rust 负责）。
-    var timer = setInterval(function () {
-      var sec = Math.floor((Date.now() - started) / 1000);
-      statusEl.textContent = '已等待 ' + sec + 's';
-      if (sec >= 20) {
-        tipEl.textContent = '初始化较慢：可能正在解压引擎或被杀毒软件扫描。可以继续等待，或点击上方按钮直接进入。';
+    var enterEl = document.getElementById('enter');
+    var barEl = document.querySelector('.bar > i');
+    var preflightPassed = false;
+    var stageNames = {
+      collect: '收集不可再生数据', fingerprint: '计算源指纹', cold_backup: '冷备份',
+      verify_backup: '复核备份', sqlite_check: 'SQLite 完整性检查',
+      source_validation: '校验源存储', repair_l1: 'L1 WAL checkpoint',
+      repair_l2: 'L2 FTS5 重建', repair_l3: 'L3 VACUUM INTO',
+      reused_backup: '复用已验证备份', complete: '预检通过'
+    };
+    function bytes(value) {
+      if (!value) return '0 B';
+      if (value < 1024) return value + ' B';
+      if (value < 1024 * 1024) return (value / 1024).toFixed(1) + ' KiB';
+      return (value / 1024 / 1024).toFixed(1) + ' MiB';
+    }
+    function update(progress) {
+      var stage = stageNames[progress.stage] || progress.stage;
+      var elapsed = (progress.elapsed_ms / 1000).toFixed(1) + 's';
+      statusEl.textContent = stage + ' · ' + progress.completed_files + '/' + progress.total_files +
+        ' 文件 · ' + bytes(progress.completed_bytes) + ' / ' + bytes(progress.total_bytes) + ' · ' + elapsed;
+      var ratio = progress.total_bytes > 0 ? progress.completed_bytes / progress.total_bytes :
+        (progress.total_files > 0 ? progress.completed_files / progress.total_files : 0);
+      barEl.style.width = Math.max(4, Math.min(100, ratio * 100)) + '%';
+      barEl.style.animation = 'none';
+      if (progress.stage === 'complete') {
+        preflightPassed = true;
+        enterEl.textContent = '进入控制台';
+        enterEl.setAttribute('aria-disabled', 'false');
+        tipEl.textContent = '数据预检已通过，正在启动本地引擎。';
+      } else {
+        tipEl.textContent = '正在执行 ' + stage + '；预检通过前不会开放写入。';
       }
-      if (sec >= 90) {
-        tipEl.textContent = '初始化超时。请关闭后重试；若仍失败，请查看安装目录下的日志。';
-        clearInterval(timer);
+    }
+    enterEl.addEventListener('click', function (event) {
+      event.preventDefault();
+      if (!preflightPassed) {
+        tipEl.textContent = '预检尚未通过，不能跳过数据安全检查。';
+        return;
       }
-    }, 250);
+      window.location.assign('http://localhost:18790/control/');
+    });
+    if (window.__TAURI__ && window.__TAURI__.event) {
+      window.__TAURI__.event.listen('upgrade://preflight-progress', function (event) {
+        update(event.payload);
+      });
+    }
 
-    // 视频播不出来（编解码缺失/被策略禁用）时，保留渐变底色，不显示破图。
     var video = document.getElementById('bg');
     video.addEventListener('error', function () { video.style.display = 'none'; }, true);
     var p = video.play && video.play();

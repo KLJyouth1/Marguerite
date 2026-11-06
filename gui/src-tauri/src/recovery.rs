@@ -15,7 +15,7 @@ pub fn startup_action(result: &Result<PreflightReport, GuardError>) -> StartupAc
     }
 }
 
-pub fn show(error: GuardError) -> Result<(), String> {
+pub fn show_in_window(app: &tauri::AppHandle, error: GuardError) -> Result<(), String> {
     let script = recovery_script(&error);
     let recovery = error.recovery();
     eprintln!(
@@ -27,20 +27,14 @@ pub fn show(error: GuardError) -> Result<(), String> {
             .unwrap_or_else(|| "未取得".into()),
         recovery.backup_verified
     );
-    let app = tauri::Builder::default()
-        .setup(move |app| {
-            // 恢复进程只承载这一张主 WebView；不再创建第二个 WebView，也不启动网关。
-            let window = app
-                .get_webview_window("main")
-                .ok_or_else(|| "恢复主窗口缺失".to_string())?;
-            window.set_title("Marguerite · 数据恢复")?;
-            window.eval(&script)?;
-            eprintln!("[upgrade-guard] GUI_RECOVERY_VISIBLE");
-            Ok(())
-        })
-        .build(tauri::generate_context!())
+    let window = app
+        .get_webview_window("main")
+        .ok_or_else(|| "恢复主窗口缺失".to_string())?;
+    window
+        .set_title("Marguerite · 数据恢复")
         .map_err(|error| error.to_string())?;
-    app.run(|_, _| {});
+    window.eval(&script).map_err(|error| error.to_string())?;
+    eprintln!("[upgrade-guard] GUI_RECOVERY_VISIBLE");
     Ok(())
 }
 
@@ -76,26 +70,76 @@ fn recovery_copy(error: &GuardError) -> RecoveryCopy {
     } else {
         "备份不存在或未形成完整冷拷贝；不要删除任何原始数据。".into()
     };
-    let repair_details = recovery
-        .repair
-        .as_ref()
-        .map(|repair| {
+    let repair_details = match recovery.repair_status {
+        marguerite_core::persistence::upgrade_guard::RepairStatus::NotAttempted => {
+            format!(
+                "未进入修复（{}）",
+                recovery
+                    .repair_reason
+                    .as_deref()
+                    .unwrap_or("本次预检没有需要修复的 SQLite 本体")
+            )
+        }
+        marguerite_core::persistence::upgrade_guard::RepairStatus::Skipped => {
+            format!(
+                "已评估但跳过（{}）",
+                recovery
+                    .repair_reason
+                    .as_deref()
+                    .unwrap_or("当前错误不允许自动修复")
+            )
+        }
+        marguerite_core::persistence::upgrade_guard::RepairStatus::AttemptedFailed => {
+            let repair = recovery.repair.as_ref();
             let attempted = repair
-                .attempted
-                .iter()
-                .map(|step| step.to_string())
-                .collect::<Vec<_>>()
-                .join(",");
+                .map(|repair| {
+                    repair
+                        .attempted
+                        .iter()
+                        .map(|step| step.to_string())
+                        .collect::<Vec<_>>()
+                        .join(",")
+                })
+                .unwrap_or_else(|| "未取得".into());
             let succeeded = repair
-                .succeeded_step
+                .and_then(|repair| repair.succeeded_step)
                 .map(|step| step.to_string())
                 .unwrap_or_else(|| "未成功".into());
+            let rows_before = repair.map(|repair| repair.rows_before).unwrap_or(0);
+            let rows_after = repair.map(|repair| repair.rows_after).unwrap_or(0);
+            let verified = repair.map(|repair| repair.verified).unwrap_or(false);
             format!(
-                "attempted={attempted}\nrepair_step={succeeded}\nrows_before={}\nrows_after={}\nverified={}",
-                repair.rows_before, repair.rows_after, repair.verified
+                "尝试失败（{}）\nattempted={attempted}\nrepair_step={succeeded}\nrows_before={rows_before}\nrows_after={rows_after}\nverified={verified}",
+                recovery
+                    .repair_reason
+                    .as_deref()
+                    .unwrap_or("修复阶梯未通过复验")
             )
-        })
-        .unwrap_or_else(|| "未尝试修复".into());
+        }
+        marguerite_core::persistence::upgrade_guard::RepairStatus::AttemptedSucceeded => {
+            let repair = recovery.repair.as_ref();
+            let attempted = repair
+                .map(|repair| {
+                    repair
+                        .attempted
+                        .iter()
+                        .map(|step| step.to_string())
+                        .collect::<Vec<_>>()
+                        .join(",")
+                })
+                .unwrap_or_else(|| "未取得".into());
+            let succeeded = repair
+                .and_then(|repair| repair.succeeded_step)
+                .map(|step| step.to_string())
+                .unwrap_or_else(|| "未成功".into());
+            let rows_before = repair.map(|repair| repair.rows_before).unwrap_or(0);
+            let rows_after = repair.map(|repair| repair.rows_after).unwrap_or(0);
+            let verified = repair.map(|repair| repair.verified).unwrap_or(false);
+            format!(
+                "修复成功\nattempted={attempted}\nrepair_step={succeeded}\nrows_before={rows_before}\nrows_after={rows_after}\nverified={verified}"
+            )
+        }
+    };
     RecoveryCopy {
         heading: "数据异常".into(),
         mode: "已进入只读模式".into(),
@@ -322,5 +366,63 @@ mod tests {
         assert!(copy.backup_status.contains("已备份未验证"));
         assert!(script.contains("查看修复详情"));
         assert!(script.contains("L1"));
+    }
+
+    #[test]
+    fn recovery_copy_explains_non_sqlite_repair_is_not_applicable() {
+        let _lock = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+        let fixture = Fixture::new("repair-not-applicable");
+        std::fs::write(fixture.data.join("agents.json"), b"").unwrap();
+        let error = marguerite_core::persistence::upgrade_guard::preflight(&fixture.paths)
+            .expect_err("非 SQLite 损坏必须进入恢复态");
+        let copy = recovery_copy(&error);
+        assert!(copy.repair_details.contains("未进入修复"));
+        assert!(copy.repair_details.contains("非 SQLite"));
+    }
+
+    #[test]
+    fn recovery_copy_explains_repair_skipped_with_reason() {
+        let _lock = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+        let fixture = Fixture::new("repair-skipped");
+        let path = fixture.root.join("python/agents/main/memory.db");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let db = rusqlite::Connection::open(&path).unwrap();
+        db.execute_batch(
+            "CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+             CREATE TABLE chunks(id TEXT PRIMARY KEY, text TEXT);
+             INSERT INTO meta VALUES('memory_index_meta_v1', 'v1');
+             INSERT INTO chunks VALUES('c1', 'keep');",
+        )
+        .unwrap();
+        drop(db);
+        let error = marguerite_core::persistence::upgrade_guard::preflight(&fixture.paths)
+            .expect_err("旧记忆索引必须失败关闭");
+        let copy = recovery_copy(&error);
+        assert!(copy.repair_details.contains("已评估但跳过"));
+        assert!(copy.repair_details.contains("版本"));
+    }
+
+    #[test]
+    fn recovery_copy_explains_failed_repair_steps() {
+        let _lock = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+        let fixture = Fixture::new("repair-failed-copy");
+        std::fs::write(fixture.data.join("broken.db"), b"not sqlite").unwrap();
+        let error = marguerite_core::persistence::upgrade_guard::preflight(&fixture.paths)
+            .expect_err("不可修复库必须保留冷备份并拒绝启动");
+        let copy = recovery_copy(&error);
+        assert!(copy.repair_details.contains("尝试失败"));
+        assert!(copy.repair_details.contains("L1"));
+    }
+
+    #[test]
+    fn recovery_copy_explains_cold_backup_writer_policy() {
+        let _lock = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+        let fixture = Fixture::new("cold-backup-reason");
+        std::fs::write(fixture.data.join("agents.json"), b"").unwrap();
+        let error = marguerite_core::persistence::upgrade_guard::preflight(&fixture.paths)
+            .expect_err("坏数据必须进入恢复态");
+        let copy = recovery_copy(&error);
+        assert!(copy.repair_details.contains("SQLite Online Backup API"));
+        assert!(copy.repair_details.contains("外部持续写入"));
     }
 }

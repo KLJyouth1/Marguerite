@@ -289,7 +289,7 @@ Marguerite 不声称自己跑不了的能力。`capabilities` 是一份自审清
 
 ```bash
 ./target/debug/marguerite-core capabilities
-# 全量 97 项 | 已实装 94（真货 79 / 部分 15）| 纯叙事 3
+# 全量 95 项 | 已实装 92（真货 78 / 部分 14）| 纯叙事 3
 ```
 
 值得关注的部分：
@@ -336,19 +336,21 @@ export-diagnostics
 ```bash
 bash scripts/verify.sh --all          # core + webui + gui + pyengine + workspace 构建 + clippy
 bash scripts/verify.sh --clean --all  # 同上，但先清增量缓存
-bash scripts/verify.sh --fast         # 提交前快闸：测试 + clippy + typecheck
+bash scripts/verify.sh --fast         # 提交前快闸：提交一致性审计 + 测试 + clippy + typecheck
 bash scripts/verify.sh --pyengine     # 只跑 Python 侧车（tests/unit + tests/test_gateway + 契约族六个目录，无网络、无 LLM）
 bash scripts/verify.sh --workbench    # 只跑 workbench 子项目（71 个离线用例 + 版本一致性）
 bash scripts/verify.sh --website      # 只跑对外官网证据门禁 + 六个反例
 bash scripts/verify.sh --release      # 追加 Tauri 发布打包
 ```
 
-当前基线 —— 整道闸门调度 **34 项**检查（2026-11-02 新增接线审计 `audit-wiring.py`；
-2026-11-03 新增四项静态治理守卫：断言强度 / 页面预算 / 假数据 / 许可证，以及测试基线对账）。
+当前基线 —— 整道闸门调度 **37 项**检查（2026-11-02 新增接线审计 `audit-wiring.py`；
+2026-11-03 新增四项静态治理守卫：断言强度 / 页面预算 / 假数据 / 许可证，以及测试基线对账；
+2026-11-04 新增提交一致性审计、门禁覆盖审计与硬编码门禁）。
 最近一次完整干净运行于 2026-11-01 实测 **28/28 全绿**（exit 0，汇总无 `[SKIP]`）。
-第 29–34 项是后来加入的，尚未做全量干净重跑；当前第 29 项（`audit-wiring.py`）为红。
+第 29–37 项是后来加入的，尚未做全量干净重跑；当前第 29 项（`audit-wiring.py`）为红。
+新增的提交一致性审计在当前工作树也为红：13 个未跟踪引用、11 个未跟踪目标；这是当前收口阻断，不是通过基线。
 core 行仍保留 2026-11-01 的实测值，因为最近一次 core 尝试在 `context/compaction.rs` 的 E0308 编译错误处中止，尚未运行测试。
-下表记录分层基线，不表示当前 34 项全部通过。官网已按原稿逐字节恢复；
+下表记录分层基线，不表示当前 37 项全部通过。官网已按原稿逐字节恢复；
 新外观门禁在原稿通过前暂不接入 `--all` 与 CI，可选 `--website` 模式保留原稿失败基线。其余每一层都在 CI
 （[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）里跑，**只有新增的 web e2e
 层暂时只在本机闸门里跑**：CI 需要把 Playwright 浏览器缓存与 Rust 构建出的网关放进
@@ -436,7 +438,7 @@ scripts/     verify.sh 与打包流水线
 Marguerite 处于 **pre-1.0 且迭代很快**。几句实话：
 
 - 四个前端的版本号现已全部钉到 `core/Cargo.toml`，由 `scripts/check-version-sync.py`
-  强制对齐。以引擎版本为准（`marguerite-core --version`，当前 `0.2.20`）。
+  强制对齐。以引擎版本为准（`marguerite-core --version`，当前 `0.2.21`）。
 - 桌面端需要 Web 控制台产物在它旁边。请从安装包或从仓库目录运行 ——
   单独拷一个 `.exe` 出去，它没有控制台可托管。这种情况**不再静默失败**：
   网关对 `/control/` 返回 `503` 加一张自包含诊断页（列出它探测过的每一条路径），
@@ -446,7 +448,7 @@ Marguerite 处于 **pre-1.0 且迭代很快**。几句实话：
 - `workbench/` 是一个**独立子项目**，不是 Rust 引擎的第五个前端：它有自己的 Python 后端
   （`engine` · `api` · `cli` · `llmlab` · `ttc` · `agentloop`）、自己由 FastAPI 在 `:8011`
   同源托管的 React SPA、自己的打包流水线，以及**自己的版本线**
-  （`workbench/VERSION`，当前 `1.1.0`，与引擎的 `0.2.20` 相互独立）。它经 `core_bridge`
+  （`workbench/VERSION`，当前 `1.1.0`，与引擎的 `0.2.21` 相互独立）。它经 `core_bridge`
   桥接核心 store，思路与 `pyengine/` 一致；Rust 二进制并不 import 它。
   它的 71 个离线用例与版本门禁**此前没有任何门禁跑过**，而它是会随仓库发布的 ——
   现在由 `verify.sh --workbench` 覆盖。

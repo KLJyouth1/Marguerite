@@ -86,10 +86,13 @@ jobs:
       - name: README claims vs verify.sh
         run: python3 scripts/check-readme-claims.py
 
-      # The landing page now prints three evidence claims instead of a feature
-      # number wall: prompt-stack tokens, memory hit@5, and the disclosed hard-
-      # paraphrase failure. Reconcile each structured claim with its dated source
-      # record and pin the displayed version to core/Cargo.toml.
+      # The landing page prints 23 hard numbers (code lines, guards, RPC
+      # declarations, test baselines). check-readme-claims.py only compares the
+      # two READMEs against each other, so nothing checked the site at all --
+      # and the first run of this one found six drifted figures, including a
+      # cited directory (`core/src/provider`) that does not exist. The count in
+      # this comment is itself reconciled by the script, so adding a claim here
+      # without updating the docs fails the build.
       # Exit 2 means "could not measure", which is never treated as a pass.
       - name: Website claims vs the shipping file set
         run: python3 scripts/check-website-claims.py

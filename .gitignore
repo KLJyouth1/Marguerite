@@ -260,3 +260,38 @@ vitest-report.json
 /skills/**/dotnet/**/obj/
 /skills/**/dotnet/**/bin/
 /deploy/baota/marguerite-site-*.zip
+
+# =============================================================================
+# 2026-11-04 本会话粘贴稿与根级散文件（精准批次）
+# 以下规则只覆盖 docs/ 顶层的已核对文件名/时间戳，不匹配 docs/audit、
+# docs/design、docs/strategy 等任何子目录，也不使用 docs/**/*.md。
+# =============================================================================
+/docs/全面升级重构 Dsh 智能工作台.md
+/docs/前端_UI_接线及集成_DSH_插件功能_2026-*.md
+/docs/基于当前提供的设计方案、页面布局和视觉样式规范，开展全面的竞品分析与优化研究工作：_2026-*.md
+/docs/完善_WebUI_各项功能与智能体生态_2026-*.md
+/docs/定制专属AI工作台_2026-*.md
+/docs/导入聊天记录优化项目_2026-*.md
+/docs/提升任务测试难度与交付广度_2026-*.md
+/docs/继续之前的会话2_2026-*.md
+/docs/继续之前的会话_2026-*.md
+/docs/要求用中文继续对话_2026-*.md
+/docs/项目设计深度查漏_2026-*.md
+/docs/D_Downloads_*_qa_prompt_*_2026-*.md
+/docs/执行稳定后任务222.md
+
+# 只忽略仓库根目录的散落物；artifacts/ 与 docs/audit/ 下的证据不受这些规则影响。
+/*.log
+/*.exit
+/*.png
+/.qa-tmp/
+
+# artifacts/ 的非证据文件仍按既有 /artifacts/ 规则忽略；但日志与截图是
+# 验收证据，必须可被跟踪。先重新打开目录，再只放行 .log/.png。
+/artifacts/**
+!/artifacts/
+!/artifacts/**/
+!/artifacts/*.log
+!/artifacts/*.png
+!/artifacts/**/*.log
+!/artifacts/**/*.png

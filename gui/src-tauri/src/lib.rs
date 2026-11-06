@@ -8,15 +8,16 @@
 use std::sync::{Arc, Mutex};
 
 pub mod licensing;
+pub mod recovery;
 
 use marguerite_core::domain::capabilities::{
     self, Capability, CapabilityGroup, CapabilityMaturity,
 };
 use marguerite_core::events::EventBus;
 use marguerite_core::gateway::{self, GatewayState, DEFAULT_PORT};
+use marguerite_core::guard::approval_registry::{global_registry, DecisionResult};
 use marguerite_core::guard::repair::{RepairConfig, RepairLoop, RepairResult};
 use marguerite_core::guard::syntax::Language;
-use marguerite_core::guard::approval_registry::{global_registry, DecisionResult};
 use marguerite_core::guard::{GuardConfig, GuardGateway, GuardReport};
 use marguerite_core::memory::{ExperienceKind, ExperienceLedger, LongTermMemory, SelfEvolution};
 use marguerite_core::mode::ModeKind;
@@ -93,9 +94,8 @@ impl AppState {
         let boot_config = marguerite_core::model::selector::apply_effective_model(
             &Config::load().unwrap_or_default(),
         );
-        let engine: Arc<dyn EngineRunner> = Arc::new(
-            RealEngine::from_config(boot_config).with_evolution(Some(evolution.clone())),
-        );
+        let engine: Arc<dyn EngineRunner> =
+            Arc::new(RealEngine::from_config(boot_config).with_evolution(Some(evolution.clone())));
 
         // Phase H4：模型选择器（加载 models.json，首次运行落盘种子默认值）
         let selector = match ModelSelector::load() {
@@ -232,7 +232,15 @@ fn autostart_set(enabled: bool) -> Result<(), String> {
         let out = if enabled {
             std::process::Command::new("reg")
                 .args([
-                    "add", AUTOSTART_KEY, "/v", AUTOSTART_VALUE_NAME, "/t", "REG_SZ", "/d", &exe, "/f",
+                    "add",
+                    AUTOSTART_KEY,
+                    "/v",
+                    AUTOSTART_VALUE_NAME,
+                    "/t",
+                    "REG_SZ",
+                    "/d",
+                    &exe,
+                    "/f",
                 ])
                 .output()
         } else {
@@ -692,7 +700,10 @@ async fn pet_overlay_show(app: tauri::AppHandle) -> Result<PetOverlayOp, String>
     if let Some(win) = app.get_webview_window(PET_OVERLAY_LABEL) {
         let _ = win.show();
         let _ = win.set_always_on_top(true);
-        return Ok(PetOverlayOp { created: false, label: PET_OVERLAY_LABEL.into() });
+        return Ok(PetOverlayOp {
+            created: false,
+            label: PET_OVERLAY_LABEL.into(),
+        });
     }
 
     // 计算默认位置：屏幕右下角（有工作区则避开任务栏）。
@@ -713,7 +724,11 @@ async fn pet_overlay_show(app: tauri::AppHandle) -> Result<PetOverlayOp, String>
     // 窗口创建后由 Tauri 按 label 管理生命周期，无需本地持有句柄（前缀 _ 避免 unused 告警）
     let target = pet_overlay_url();
     eprintln!("[pet-overlay] build external webview label={PET_OVERLAY_LABEL} url={target}");
-    let mut builder = WebviewWindowBuilder::new(&app, PET_OVERLAY_LABEL, tauri::WebviewUrl::External(target.parse().map_err(|e| format!("非法桌宠 URL: {e}"))?));
+    let mut builder = WebviewWindowBuilder::new(
+        &app,
+        PET_OVERLAY_LABEL,
+        tauri::WebviewUrl::External(target.parse().map_err(|e| format!("非法桌宠 URL: {e}"))?),
+    );
     if let Some(script) = pet_overlay_qa_script() {
         eprintln!("[pet-overlay] QA fault injection script enabled");
         builder = builder.initialization_script(script);
@@ -727,7 +742,11 @@ async fn pet_overlay_show(app: tauri::AppHandle) -> Result<PetOverlayOp, String>
             true
         })
         .on_page_load(|_win, payload| {
-            eprintln!("[pet-overlay] on_page_load {:?} url={}", payload.event(), payload.url());
+            eprintln!(
+                "[pet-overlay] on_page_load {:?} url={}",
+                payload.event(),
+                payload.url()
+            );
         })
         .title("Marguerite Pet")
         .inner_size(PET_OVERLAY_W, PET_OVERLAY_H)
@@ -749,7 +768,10 @@ async fn pet_overlay_show(app: tauri::AppHandle) -> Result<PetOverlayOp, String>
     // Win11 需要再显式 set_ignore_cursor_events(false) 才能穿透透明区域，此处保持默认
     // （让用户能右键菜单、拖拽标题区）。
 
-    Ok(PetOverlayOp { created: true, label: PET_OVERLAY_LABEL.into() })
+    Ok(PetOverlayOp {
+        created: true,
+        label: PET_OVERLAY_LABEL.into(),
+    })
 }
 
 /// 桌宠悬浮窗：WebGL 上下文丢失并回退到 2.5D 后，重新把 WebView2 控制器背景色设为全透明。
@@ -792,7 +814,10 @@ async fn pet_overlay_toggle(app: tauri::AppHandle) -> Result<PetOverlayOp, Strin
     match app.get_webview_window(PET_OVERLAY_LABEL) {
         Some(win) if win.is_visible().unwrap_or(false) => {
             let _ = win.hide();
-            Ok(PetOverlayOp { created: false, label: PET_OVERLAY_LABEL.into() })
+            Ok(PetOverlayOp {
+                created: false,
+                label: PET_OVERLAY_LABEL.into(),
+            })
         }
         _ => pet_overlay_show(app).await,
     }
@@ -830,10 +855,7 @@ fn task_overlay_default_position(
     h: f64,
 ) -> (f64, f64) {
     match workarea {
-        Some((x, y, ww, wh)) => (
-            x + ww - w - 24.0,
-            y + wh - PET_OVERLAY_H - 24.0 - h - 12.0,
-        ),
+        Some((x, y, ww, wh)) => (x + ww - w - 24.0, y + wh - PET_OVERLAY_H - 24.0 - h - 12.0),
         None => (640.0, 120.0),
     }
 }
@@ -861,7 +883,10 @@ fn task_overlay_create(app: tauri::AppHandle) -> Result<TaskOverlayOp, String> {
     if let Some(win) = app.get_webview_window(TASK_OVERLAY_LABEL) {
         let _ = win.show();
         let _ = win.set_always_on_top(true);
-        return Ok(TaskOverlayOp { created: false, label: TASK_OVERLAY_LABEL.into() });
+        return Ok(TaskOverlayOp {
+            created: false,
+            label: TASK_OVERLAY_LABEL.into(),
+        });
     }
 
     let work = match app.primary_monitor() {
@@ -878,19 +903,30 @@ fn task_overlay_create(app: tauri::AppHandle) -> Result<TaskOverlayOp, String> {
     };
     let (x, y) = task_overlay_default_position(work, TASK_OVERLAY_W, TASK_OVERLAY_H);
 
-    let _win = WebviewWindowBuilder::new(&app, TASK_OVERLAY_LABEL, tauri::WebviewUrl::External(task_overlay_url().parse().map_err(|e| format!("非法任务悬浮球 URL: {e}"))?))
-        .title("Marguerite Tasks")
-        .inner_size(TASK_OVERLAY_W, TASK_OVERLAY_H)
-        .position(x, y)
-        .decorations(false)
-        .transparent(true)
-        .always_on_top(true)
-        .visible(true)
-        .skip_taskbar(true)
-        .build()
-        .map_err(|e| format!("任务悬浮球创建失败: {e}"))?;
+    let _win = WebviewWindowBuilder::new(
+        &app,
+        TASK_OVERLAY_LABEL,
+        tauri::WebviewUrl::External(
+            task_overlay_url()
+                .parse()
+                .map_err(|e| format!("非法任务悬浮球 URL: {e}"))?,
+        ),
+    )
+    .title("Marguerite Tasks")
+    .inner_size(TASK_OVERLAY_W, TASK_OVERLAY_H)
+    .position(x, y)
+    .decorations(false)
+    .transparent(true)
+    .always_on_top(true)
+    .visible(true)
+    .skip_taskbar(true)
+    .build()
+    .map_err(|e| format!("任务悬浮球创建失败: {e}"))?;
 
-    Ok(TaskOverlayOp { created: true, label: TASK_OVERLAY_LABEL.into() })
+    Ok(TaskOverlayOp {
+        created: true,
+        label: TASK_OVERLAY_LABEL.into(),
+    })
 }
 
 /// 创建 / 显示任务悬浮球（幂等：已存在则 show + 置前）。
@@ -1167,7 +1203,10 @@ impl marguerite_core::gateway::task_ball::TaskBallHost for TauriTaskBallHost {
                 .map(|win| win.is_visible().unwrap_or(true))
                 .unwrap_or(false)
         };
-        (visible_of(TASK_OVERLAY_LABEL), visible_of(CONVERSATION_FLOAT_LABEL))
+        (
+            visible_of(TASK_OVERLAY_LABEL),
+            visible_of(CONVERSATION_FLOAT_LABEL),
+        )
     }
 }
 
@@ -1383,10 +1422,8 @@ fn model_config_to_llm(
     use marguerite_core::model::thinking::{ThinkingEffort, CONTEXT_WINDOW_DEFAULT};
     // provider id → 协议走唯一事实源（与引擎侧同一处映射）。
     // 此前这份副本连字面量 "anthropic" 都不认，一律落进 Custom。
-    let provider = marguerite_core::model::provider_protocol::provider_for_id(
-        &m.provider,
-        &m.base_url,
-    );
+    let provider =
+        marguerite_core::model::provider_protocol::provider_for_id(&m.provider, &m.base_url);
     LLMConfig {
         provider,
         model: m.model_name.clone(),
@@ -1557,9 +1594,7 @@ fn doctor_check(state: State<'_, Arc<AppState>>) -> DoctorReportView {
         hint: if manifests.is_empty() {
             "未装载到任何 plugin manifest（plugins/manifests 目录缺失？）".into()
         } else if manifest_diags.is_empty() {
-            format!(
-                "{declarative} 份清单均为纯声明式（无 entry / permissions），原生实现尚未接入"
-            )
+            format!("{declarative} 份清单均为纯声明式（无 entry / permissions），原生实现尚未接入")
         } else {
             manifest_diags
                 .iter()
@@ -1831,7 +1866,9 @@ fn poker_state(
     room_id: String,
 ) -> Result<marguerite_core::poker::PokerRoom, String> {
     let hub = state.poker.lock().map_err(|e| e.to_string())?;
-    hub.room(&room_id).cloned().ok_or_else(|| "房间不存在".into())
+    hub.room(&room_id)
+        .cloned()
+        .ok_or_else(|| "房间不存在".into())
 }
 
 /// AI 座位自动行动：循环到轮到人类座位或牌局结束。
@@ -2213,7 +2250,10 @@ fn trigger_to_json(t: &marguerite_core::schedule::ReminderTrigger) -> serde_json
 ///
 /// 校验放在这里而不是只信前端：`every` 有 ≥300 秒下限（防误填 1 秒把库打爆），
 /// `at` 必须是未来时刻。错误原样回传，不吞成"创建成功"。
-fn parse_trigger(kind: &str, value: i64) -> Result<marguerite_core::schedule::ReminderTrigger, String> {
+fn parse_trigger(
+    kind: &str,
+    value: i64,
+) -> Result<marguerite_core::schedule::ReminderTrigger, String> {
     use marguerite_core::schedule::ReminderTrigger;
     match kind {
         "after" => {
@@ -2327,11 +2367,7 @@ fn cron_run(id: String) -> Result<serde_json::Value, String> {
 // 为什么不在前端用 Web Notification API：WebView2 / WKWebView 上行为不一致，
 // 窗口最小化时可能静默失败，且拿不到系统通知中心的历史。
 #[tauri::command]
-fn notify_turn_ended(
-    app: tauri::AppHandle,
-    title: String,
-    body: String,
-) -> Result<bool, String> {
+fn notify_turn_ended(app: tauri::AppHandle, title: String, body: String) -> Result<bool, String> {
     use tauri_plugin_notification::NotificationExt;
     // 空标题的通知在 Windows 上会被静默丢弃；显式拒绝，让前端知道没发出去。
     if title.trim().is_empty() {
@@ -2369,7 +2405,10 @@ fn model_tier_get() -> Result<serde_json::Value, String> {
         ),
         None => s.budget.clone(),
     };
-    let decision = s.resolve_tier_with(TierRequest::default(), snap.as_ref().map(|b| b.remaining_ratio));
+    let decision = s.resolve_tier_with(
+        TierRequest::default(),
+        snap.as_ref().map(|b| b.remaining_ratio),
+    );
     Ok(serde_json::json!({
         "locked_tier": s.locked_tier.map(|t| t.as_str()),
         "thinking_effort": s.thinking_effort.reasoning_effort(),
@@ -2570,7 +2609,11 @@ fn fs_list_dir(path: String) -> Result<Vec<FsEntryView>, String> {
             size,
         });
     }
-    entries.sort_by(|a, b| b.is_dir.cmp(&a.is_dir).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+    entries.sort_by(|a, b| {
+        b.is_dir
+            .cmp(&a.is_dir)
+            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+    });
     Ok(entries)
 }
 
@@ -2839,7 +2882,11 @@ fn append_update_log(line: &str) {
         let _ = std::fs::create_dir_all(parent);
     }
     use std::io::Write;
-    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+    if let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+    {
         let _ = writeln!(file, "[{}] {}", now_ms(), line);
     }
 }
@@ -3422,8 +3469,8 @@ fn read_pending_marker() -> Option<serde_json::Value> {
 fn write_pending_marker(marker: &serde_json::Value) -> Result<(), String> {
     let dir = updates_dir();
     std::fs::create_dir_all(&dir).map_err(|e| format!("创建更新目录失败: {e}"))?;
-    let text = serde_json::to_string_pretty(marker)
-        .map_err(|e| format!("序列化更新状态失败: {e}"))?;
+    let text =
+        serde_json::to_string_pretty(marker).map_err(|e| format!("序列化更新状态失败: {e}"))?;
     let target = pending_update_path();
     let tmp = target.with_extension("json.tmp");
     std::fs::write(&tmp, text).map_err(|e| format!("写入更新状态失败: {e}"))?;
@@ -3461,7 +3508,10 @@ fn write_installer_atomic(target: &std::path::Path, bytes: &[u8]) -> Result<(), 
     })
 }
 
-fn backup_previous_exe(previous: &str, install_dir: &std::path::Path) -> (Option<String>, Option<String>) {
+fn backup_previous_exe(
+    previous: &str,
+    install_dir: &std::path::Path,
+) -> (Option<String>, Option<String>) {
     let Ok(exe) = std::env::current_exe() else {
         return (None, None);
     };
@@ -3578,7 +3628,12 @@ async fn install_downloaded_update(app: tauri::AppHandle) -> Result<serde_json::
             }));
         }
     };
-    if update.version != marker.get("targetVersion").and_then(|v| v.as_str()).unwrap_or_default() {
+    if update.version
+        != marker
+            .get("targetVersion")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default()
+    {
         return Ok(serde_json::json!({
             "ok": false,
             "code": "version_mismatch",
@@ -3719,8 +3774,14 @@ fn update_recovery_state() -> serde_json::Value {
     let Some(marker) = read_pending_marker() else {
         return serde_json::json!({ "pending": false, "completed": false });
     };
-    let previous = marker.get("previousVersion").and_then(|v| v.as_str()).unwrap_or("");
-    let target = marker.get("targetVersion").and_then(|v| v.as_str()).unwrap_or("");
+    let previous = marker
+        .get("previousVersion")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    let target = marker
+        .get("targetVersion")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
     let current = env!("CARGO_PKG_VERSION");
     let restored = marker
         .get("userStateBackupDir")
@@ -3747,7 +3808,9 @@ fn update_recovery_state() -> serde_json::Value {
             serde_json::to_string_pretty(&completed).unwrap_or_else(|_| "{}".to_string()),
         );
         let _ = std::fs::remove_file(pending_update_path());
-        append_update_log(&format!("recovery: target {target} is running; update completed"));
+        append_update_log(&format!(
+            "recovery: target {target} is running; update completed"
+        ));
         return serde_json::json!({
             "pending": false,
             "completed": true,
@@ -3783,8 +3846,8 @@ fn archive_pending_marker(marker: &serde_json::Value, disposition: &str) -> Resu
     archived["disposition"] = serde_json::json!(disposition);
     archived["archivedAtMs"] = serde_json::json!(now_ms());
     std::fs::create_dir_all(updates_dir()).map_err(|e| format!("创建更新目录失败: {e}"))?;
-    let text = serde_json::to_string_pretty(&archived)
-        .map_err(|e| format!("序列化归档状态失败: {e}"))?;
+    let text =
+        serde_json::to_string_pretty(&archived).map_err(|e| format!("序列化归档状态失败: {e}"))?;
     let target = last_update_path();
     let tmp = target.with_extension("json.tmp");
     std::fs::write(&tmp, text).map_err(|e| format!("写入归档状态失败: {e}"))?;
@@ -3856,7 +3919,9 @@ fn rollback_update(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
         let archived = archive_pending_marker(&marker, "rolled_back");
         append_update_log(&format!("rollback archived pending: {archived:?}"));
         app.exit(0);
-        Ok(serde_json::json!({ "ok": true, "path": backup.display().to_string(), "restored": restored, "archived": archived.is_ok() }))
+        Ok(
+            serde_json::json!({ "ok": true, "path": backup.display().to_string(), "restored": restored, "archived": archived.is_ok() }),
+        )
     }
     #[cfg(not(windows))]
     {
@@ -3866,7 +3931,9 @@ fn rollback_update(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
         let archived = archive_pending_marker(&marker, "rolled_back");
         append_update_log(&format!("rollback archived pending: {archived:?}"));
         app.exit(0);
-        Ok(serde_json::json!({ "ok": true, "path": backup.display().to_string(), "restored": restored, "archived": archived.is_ok() }))
+        Ok(
+            serde_json::json!({ "ok": true, "path": backup.display().to_string(), "restored": restored, "archived": archived.is_ok() }),
+        )
     }
 }
 
@@ -3940,7 +4007,10 @@ fn reveal_path(path: String) -> Result<(), String> {
         let dir = if target.is_dir() {
             target.clone()
         } else {
-            target.parent().map(std::path::Path::to_path_buf).unwrap_or(target.clone())
+            target
+                .parent()
+                .map(std::path::Path::to_path_buf)
+                .unwrap_or(target.clone())
         };
         std::process::Command::new("xdg-open")
             .arg(dir)
@@ -4195,10 +4265,22 @@ fn build_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
     let show = MenuItem::with_id(app, "show", "显示工作台", true, None::<&str>)?;
     let hide = MenuItem::with_id(app, "hide", "隐藏到托盘", true, None::<&str>)?;
     // V2.1-P2：桌宠悬浮窗入口，缺省为可见状态（启动后未创建时点击会创建）。
-    let pet_toggle = MenuItem::with_id(app, "pet_toggle", "桌宠悬浮窗 · 切换显示", true, Some("CmdOrCtrl+Shift+P"))?;
+    let pet_toggle = MenuItem::with_id(
+        app,
+        "pet_toggle",
+        "桌宠悬浮窗 · 切换显示",
+        true,
+        Some("CmdOrCtrl+Shift+P"),
+    )?;
     let pet_hide = MenuItem::with_id(app, "pet_hide", "桌宠悬浮窗 · 隐藏", true, None::<&str>)?;
     // P0-4：任务悬浮球入口（与桌宠同构，缺省未创建时点击会创建）。
-    let task_toggle = MenuItem::with_id(app, "task_toggle", "任务悬浮球 · 切换显示", true, None::<&str>)?;
+    let task_toggle = MenuItem::with_id(
+        app,
+        "task_toggle",
+        "任务悬浮球 · 切换显示",
+        true,
+        None::<&str>,
+    )?;
     let task_hide = MenuItem::with_id(app, "task_hide", "任务悬浮球 · 隐藏", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "退出 Marguerite", true, None::<&str>)?;
     let menu = Menu::with_items(
@@ -4339,7 +4421,9 @@ fn load_plugin_manifests_local() -> Vec<marguerite_core::plugins::manifest::Plug
     use marguerite_core::plugins::manifest::PluginManifest;
 
     let Some(dir) = plugin_manifest_dir_local() else {
-        eprintln!("[plugin] 未找到 plugins/manifests 目录（MARGUERITE_PLUGINS_DIR / cwd / exe 上溯）");
+        eprintln!(
+            "[plugin] 未找到 plugins/manifests 目录（MARGUERITE_PLUGINS_DIR / cwd / exe 上溯）"
+        );
         return Vec::new();
     };
     let rd = match std::fs::read_dir(&dir) {
@@ -4400,7 +4484,7 @@ fn snapshot_plugin_manifests(
 /// `../webui/dist`）——绝不能回退成相对路径 `webui/dist` 去短路探测，
 /// 否则双击裸 exe（如 `target\release`）时网关会 serve 不存在的目录，
 /// UI 加载旧实例或 404，新改动不可见。
-fn resolve_webui_dir(app: &tauri::App) -> Option<std::path::PathBuf> {
+fn resolve_webui_dir(app: &tauri::AppHandle) -> Option<std::path::PathBuf> {
     webui_dir_candidates(app)
         .into_iter()
         .find(|p| p.join("index.html").is_file())
@@ -4414,7 +4498,7 @@ fn resolve_webui_dir(app: &tauri::App) -> Option<std::path::PathBuf> {
 /// 这条腿在 Windows 上**恒不成立**，「exe 同目录 + 上溯 6 级」是死代码——实测裸 exe
 /// 只探测到 resource_dir 与 cwd 两个候选。此处回退到 `std::env::current_exe()`，
 /// 让该腿真正生效（双击 `target\release\marguerite-gui.exe` → 上溯找到仓库 `webui/dist`）。
-fn exe_dir(app: &tauri::App) -> Option<std::path::PathBuf> {
+fn exe_dir(app: &tauri::AppHandle) -> Option<std::path::PathBuf> {
     use tauri::Manager;
     if let Ok(dir) = app.path().executable_dir() {
         return Some(dir);
@@ -4428,7 +4512,7 @@ fn exe_dir(app: &tauri::App) -> Option<std::path::PathBuf> {
 ///
 /// 单独抽出供**诊断输出**使用：产物缺失时必须能让用户看到「到底找过哪些路径」，
 /// 而不是静默白屏（P0-D 缺陷 1：裸 exe 出仓库 → `/control/` 404 白屏且日志谎报就绪）。
-fn webui_dir_candidates(app: &tauri::App) -> Vec<std::path::PathBuf> {
+fn webui_dir_candidates(app: &tauri::AppHandle) -> Vec<std::path::PathBuf> {
     use tauri::Manager;
     let mut candidates = Vec::new();
     if let Ok(res) = app.path().resource_dir() {
@@ -4460,7 +4544,7 @@ fn webui_dir_candidates(app: &tauri::App) -> Vec<std::path::PathBuf> {
 /// 与 `resolve_webui_dir` 同构：优先 `resource_dir()/skills`，其次 `executable_dir()/skills`
 /// 及逐级上溯，最后 cwd 直连。仅当该目录真实存在才返回 `Some`，否则返回 `None`，
 /// 由 core 继续走默认相对 `"skills"`（cwd 上溯）——保证开发期未复制技能时不破坏。
-fn resolve_skills_dir(app: &tauri::App) -> Option<std::path::PathBuf> {
+fn resolve_skills_dir(app: &tauri::AppHandle) -> Option<std::path::PathBuf> {
     use tauri::Manager;
     let mut candidates = Vec::new();
     if let Ok(res) = app.path().resource_dir() {
@@ -4661,7 +4745,8 @@ fn classify_port_owner(raw: &str) -> PortOwner {
 /// 探测 18790 端口当前归属（Free / 本产品网关 / 别的程序）。
 fn probe_port_owner() -> PortOwner {
     // 先试 bind：成功即空闲（guard 立刻释放，交给网关线程去绑）。
-    match std::net::TcpListener::bind(std::net::SocketAddr::from(([127u8, 0, 0, 1], DEFAULT_PORT))) {
+    match std::net::TcpListener::bind(std::net::SocketAddr::from(([127u8, 0, 0, 1], DEFAULT_PORT)))
+    {
         Ok(_guard) => return PortOwner::Free,
         Err(e)
             if e.kind() != std::io::ErrorKind::AddrInUse
@@ -4739,9 +4824,10 @@ fn spawn_late_readiness_recovery(app: tauri::AppHandle) {
                 if let Some(win) = app.get_webview_window("main") {
                     // `navigate` 同时覆盖「诊断页」与「WebView 连接错误页」两种状态
                     // （后者是浏览器内部页，`location.reload()` 无法从 Rust 侧触发）。
-                    match win.navigate(url.parse().unwrap_or_else(|_| {
-                        unreachable!("control_url 为编译期固定回环地址")
-                    })) {
+                    match win.navigate(
+                        url.parse()
+                            .unwrap_or_else(|_| unreachable!("control_url 为编译期固定回环地址")),
+                    ) {
                         Ok(()) => eprintln!("[gateway] 延迟就绪：已自动把主窗口导航回控制台"),
                         Err(e) => eprintln!("[gateway] 延迟就绪但导航失败：{e}"),
                     }
@@ -4786,8 +4872,7 @@ fn diagnose_control_failure(
     };
 
     let mut hint = String::new();
-    let artifacts_missing =
-        webui_missing || matches!(probe, ControlProbe::FallbackPage { .. });
+    let artifacts_missing = webui_missing || matches!(probe, ControlProbe::FallbackPage { .. });
     if artifacts_missing {
         hint.push_str(&format!(
             "未找到 webui/dist（已探测 {} 个候选路径，均无 index.html）：",
@@ -4836,86 +4921,80 @@ fn grant_pet_overlay_capability(app: &tauri::AppHandle) -> tauri::Result<()> {
     )
 }
 
-/// 应用入口
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
-pub fn run() {
-    tauri::Builder::default()
-        // 【2026-10-29 · D13】关窗 = 收进托盘，**不退出**。
-        //
-        // 为什么必须改：网关与任务都跑在**这个进程里**（core 是静态链接的），
-        // 窗口一关进程就退 = 把用户正在等的任务原地杀掉。审计里"合上窗口任务就断"
-        // 就是这个默认行为造成的，而托盘早就有了（`build_tray`），只差这一处拦截。
-        //
-        // 三条边界：
-        // ① 只拦 label == "main"（浮窗的关闭是用户真想关它）；
-        // ② 首次拦截发**一次**系统通知，告诉用户"还在后台跑、怎么真正退出"——
-        //    不给这句提示，用户会以为"这软件关不掉"；
-        // ③ 真正退出走托盘菜单「退出 Marguerite」（`app.exit(0)`），路径唯一且显式。
-        .on_window_event(|window, event| {
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                if !should_hide_instead_of_close(window.label()) {
-                    return;
+fn spawn_upgrade_preflight(app: tauri::AppHandle) {
+    std::thread::spawn(move || {
+        let progress_app = app.clone();
+        let result = marguerite_core::persistence::upgrade_guard::startup_preflight_with_progress(
+            &mut |progress| {
+                let _ = progress_app.emit("upgrade://preflight-progress", progress);
+            },
+        );
+        match result {
+            Ok(report) => {
+                let normal_app = app.clone();
+                if let Err(error) = app.run_on_main_thread(move || {
+                    eprintln!("[upgrade-guard] GUI_APPSTATE_CONSTRUCTING");
+                    normal_app.manage(Arc::new(AppState::new()));
+                    normal_app.manage(licensing::LicenseManager::new());
+                    eprintln!("[upgrade-guard] GUI_APPSTATE_READY");
+                    if let Some(repair) = report.repair.as_ref().filter(|repair| repair.verified) {
+                        if let Some(step) = repair.succeeded_step {
+                            eprintln!(
+                                "UPGRADE_GUARD_REPAIRED step={step} rows={} verified={}",
+                                repair.rows_after, repair.verified
+                            );
+                        }
+                    }
+                    eprintln!(
+                        "[upgrade-guard] GUI_NORMAL_START files={} backup={}",
+                        report.file_count,
+                        report.backup_dir.display()
+                    );
+                    start_normal_backend(&normal_app);
+                }) {
+                    eprintln!("[upgrade-guard] 正常启动调度失败: {error}");
                 }
-                api.prevent_close();
-                let _ = window.hide();
-                if !CLOSE_TO_TRAY_HINT_SENT.swap(true, std::sync::atomic::Ordering::SeqCst) {
-                    // 文案是中文硬编码：与托盘菜单/原生对话框同一现状（壳层未接 i18n），
-                    // 待壳层做多语言时一起收口，不要只改这一处。
-                    use tauri_plugin_notification::NotificationExt;
-                    let _ = window
-                        .app_handle()
-                        .notification()
-                        .builder()
-                        .title("Marguerite 仍在后台运行")
-                        .body("运行中的任务不会中断。点托盘图标可恢复窗口；要真正退出请用托盘菜单「退出 Marguerite」。")
-                        .show();
+            }
+            Err(error) => {
+                let recovery_app = app.clone();
+                if let Err(spawn_error) = app.run_on_main_thread(move || {
+                    if let Err(show_error) = recovery::show_in_window(&recovery_app, error) {
+                        eprintln!("[upgrade-guard] 恢复窗启动失败: {show_error}");
+                    }
+                }) {
+                    eprintln!("[upgrade-guard] 恢复窗调度失败: {spawn_error}");
                 }
             }
-        })
-        .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
-        .plugin(tauri_plugin_dialog::init())
-        // 回合结束通知（2026-10-21）：长任务跑完时用户往往不在看屏幕。
-        // 用官方通知插件而不是 Web Notification API：后者在 WebView2 /
-        // WKWebView 上行为不一致（部分平台静默失败），且无法在窗口最小化时弹出。
-        .plugin(tauri_plugin_notification::init())
-        // 自动更新（2026-10-29）：签名密钥从 TAURI_SIGNING_PRIVATE_KEY 环境变量读取。
-        // endpoints 指向 GitHub Releases 的 latest.json 清单；installMode=passive 表示
-        // 下载完后由前端弹窗引导用户重启，而不是静默替换。
-        .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
-            // 第二实例启动：聚焦已存在的 “main” 窗口，而非再开一个进程。
-            if let Some(win) = app.get_webview_window("main") {
-                let _ = win.unminimize();
-                let _ = win.show();
-                let _ = win.set_focus();
-            }
-        }))
-        .setup(|app| {
-            let handle = app.handle().clone();
+        }
+    });
+}
 
-            // 桌宠悬浮窗是独立 webview，不在 capabilities/default.json 的 windows 名单里；
-            // 不补这份运行时能力，安装版的拖拽 / 隐藏会被 ACL 静默拒绝。
-            if let Err(e) = grant_pet_overlay_capability(&handle) {
-                eprintln!("[pet-overlay] 运行时 ACL 能力注册失败（拖拽/隐藏可能不可用）: {e}");
-            }
+fn start_normal_backend(app: &tauri::AppHandle) {
+    eprintln!("[upgrade-guard] GUI_GATEWAY_SETUP");
+    let handle = app.clone();
 
-            // ── 单实例 / 端口占用守卫（127.0.0.1:DEFAULT_PORT）──
-            //
-            // R14（2026-10-19）修：原实现把「端口被占用」**一律**当成「另一个 Marguerite
-            // 正在运行」，弹窗后 `exit(1)`。但实测（2026-10-18 本机）一个残留的
-            // `marguerite-core.exe`（CLI/服务进程）占着 18790 时，桌面端会**拒绝启动**并
-            // 谎称「Marguerite 已在运行」——而桌面上根本没有窗口，用户唯一能做的只有
-            // 重启机器。这是把「端口冲突」误判成「单实例」的语义错误。
-            //
-            // 现在先**问清楚占用者是谁**（`GET /api/health` 的 `engine=rust` + `version`）：
-            // - 本产品网关 → **附着复用**（不再自起一个），窗口直接连它；版本不一致时
-            //   如实弹一次提示（不静默连旧版，避免界面出现无法解释的契约错误）；
-            // - 别的程序 → 给出可执行的处置指引（查 PID / 结束进程 / 改端口），不装作
-            //   「另一个 Marguerite 在跑」。
-            let port_owner = probe_port_owner();
-            if let PortOwner::Foreign = port_owner {
-                alert_fatal(
+    // 桌宠悬浮窗是独立 webview，不在 capabilities/default.json 的 windows 名单里；
+    // 不补这份运行时能力，安装版的拖拽 / 隐藏会被 ACL 静默拒绝。
+    if let Err(e) = grant_pet_overlay_capability(&handle) {
+        eprintln!("[pet-overlay] 运行时 ACL 能力注册失败（拖拽/隐藏可能不可用）: {e}");
+    }
+
+    // ── 单实例 / 端口占用守卫（127.0.0.1:DEFAULT_PORT）──
+    //
+    // R14（2026-10-19）修：原实现把「端口被占用」**一律**当成「另一个 Marguerite
+    // 正在运行」，弹窗后 `exit(1)`。但实测（2026-10-18 本机）一个残留的
+    // `marguerite-core.exe`（CLI/服务进程）占着 18790 时，桌面端会**拒绝启动**并
+    // 谎称「Marguerite 已在运行」——而桌面上根本没有窗口，用户唯一能做的只有
+    // 重启机器。这是把「端口冲突」误判成「单实例」的语义错误。
+    //
+    // 现在先**问清楚占用者是谁**（`GET /api/health` 的 `engine=rust` + `version`）：
+    // - 本产品网关 → **附着复用**（不再自起一个），窗口直接连它；版本不一致时
+    //   如实弹一次提示（不静默连旧版，避免界面出现无法解释的契约错误）；
+    // - 别的程序 → 给出可执行的处置指引（查 PID / 结束进程 / 改端口），不装作
+    //   「另一个 Marguerite 在跑」。
+    let port_owner = probe_port_owner();
+    if let PortOwner::Foreign = port_owner {
+        alert_fatal(
                     &handle,
                     "端口被其它程序占用",
                     &format!(
@@ -4929,14 +5008,14 @@ pub fn run() {
                         DEFAULT_PORT = DEFAULT_PORT
                     ),
                 );
-            }
-            let attached_gateway = match &port_owner {
-                PortOwner::OurGateway { version } => {
-                    eprintln!(
+    }
+    let attached_gateway = match &port_owner {
+        PortOwner::OurGateway { version } => {
+            eprintln!(
                         "[gateway] 端口 {DEFAULT_PORT} 上已有 Marguerite 网关（version={version}），进入附着模式：复用现有网关，不再自起一个"
                     );
-                    if version != env!("CARGO_PKG_VERSION") {
-                        alert_async(
+            if version != env!("CARGO_PKG_VERSION") {
+                alert_async(
                             &handle,
                             "已连接到另一个版本的网关",
                             &format!(
@@ -4945,60 +5024,60 @@ pub fn run() {
                                 env!("CARGO_PKG_VERSION")
                             ),
                         );
-                    }
-                    true
-                }
-                _ => false,
-            };
+            }
+            true
+        }
+        _ => false,
+    };
 
-            if let Err(e) = build_tray(&handle) {
-                // 托盘非致命：用原生对话框告知，但继续启动（不退出）。
-                alert_async(
-                    &handle,
-                    "系统托盘不可用",
-                    &format!("托盘初始化失败，部分快捷操作将不可用：{e}"),
+    if let Err(e) = build_tray(&handle) {
+        // 托盘非致命：用原生对话框告知，但继续启动（不退出）。
+        alert_async(
+            &handle,
+            "系统托盘不可用",
+            &format!("托盘初始化失败，部分快捷操作将不可用：{e}"),
+        );
+    }
+    register_shortcut(&handle);
+
+    // ── 内嵌统一网关（双引擎桥）：桌面端承载 Marguerite Web 界面 ──
+    // 同进程启动 18790 回环网关并托管 webui/dist 控制台，Web 界面经
+    // `ws://localhost:18790/ws` 走 RPC v3 全量方法（渠道/技能/记忆/工具）。
+    // 端口占用已在 setup 入口的单实例守卫处拦截（弹窗并退出）；此处网关节点
+    // 若仍 bind 失败，同样走 alert_fatal 弹窗退出，不再静默降级到陈旧实例。
+    let webui_candidates = webui_dir_candidates(app);
+    let webui_dir = resolve_webui_dir(app);
+    let webui_missing = webui_dir.is_none();
+    if webui_missing {
+        eprintln!(
+            "[gateway] 未找到 webui/dist（探测 {} 个候选路径）：/control/ 将回诊断页而非控制台",
+            webui_candidates.len()
+        );
+    }
+    let bundled_skills = resolve_skills_dir(app);
+    let gw_app = app.clone();
+    std::thread::spawn(move || {
+        // R14：附着模式下复用已在跑的网关，**不再自起一个**（否则必然 bind 失败，
+        // 原实现会在这里二次弹「Marguerite 已在运行」并退出，等于把可用的启动路径
+        // 变成死路）。放在闭包首行而非外面包 `if`，是为了不重排 200+ 行既有装配逻辑。
+        if attached_gateway {
+            eprintln!(
+                "[gateway] 附着模式：复用 127.0.0.1:{DEFAULT_PORT} 上已有的网关，跳过内嵌网关启动"
+            );
+            return;
+        }
+        let rt = match tokio::runtime::Runtime::new() {
+            Ok(rt) => rt,
+            Err(e) => {
+                // 运行时起不来则无法承载网关：弹窗并退出，而非静默返回。
+                alert_fatal(
+                    &gw_app,
+                    "无法启动内嵌网关",
+                    &format!("Tokio 运行时初始化失败：{e}"),
                 );
             }
-            register_shortcut(&handle);
-
-            // ── 内嵌统一网关（双引擎桥）：桌面端承载 Marguerite Web 界面 ──
-            // 同进程启动 18790 回环网关并托管 webui/dist 控制台，Web 界面经
-            // `ws://localhost:18790/ws` 走 RPC v3 全量方法（渠道/技能/记忆/工具）。
-            // 端口占用已在 setup 入口的单实例守卫处拦截（弹窗并退出）；此处网关节点
-            // 若仍 bind 失败，同样走 alert_fatal 弹窗退出，不再静默降级到陈旧实例。
-            let webui_candidates = webui_dir_candidates(app);
-            let webui_dir = resolve_webui_dir(app);
-            let webui_missing = webui_dir.is_none();
-            if webui_missing {
-                eprintln!(
-                    "[gateway] 未找到 webui/dist（探测 {} 个候选路径）：/control/ 将回诊断页而非控制台",
-                    webui_candidates.len()
-                );
-            }
-            let bundled_skills = resolve_skills_dir(app);
-            let gw_app = app.handle().clone();
-            std::thread::spawn(move || {
-                // R14：附着模式下复用已在跑的网关，**不再自起一个**（否则必然 bind 失败，
-                // 原实现会在这里二次弹「Marguerite 已在运行」并退出，等于把可用的启动路径
-                // 变成死路）。放在闭包首行而非外面包 `if`，是为了不重排 200+ 行既有装配逻辑。
-                if attached_gateway {
-                    eprintln!(
-                        "[gateway] 附着模式：复用 127.0.0.1:{DEFAULT_PORT} 上已有的网关，跳过内嵌网关启动"
-                    );
-                    return;
-                }
-                let rt = match tokio::runtime::Runtime::new() {
-                    Ok(rt) => rt,
-                    Err(e) => {
-                        // 运行时起不来则无法承载网关：弹窗并退出，而非静默返回。
-                        alert_fatal(
-                            &gw_app,
-                            "无法启动内嵌网关",
-                            &format!("Tokio 运行时初始化失败：{e}"),
-                        );
-                    }
-                };
-                rt.block_on(async move {
+        };
+        rt.block_on(async move {
                     // 会话入口叠加「用户选择的模型」：网关的 `ctx.config` 是 chat 发信的
                     // 密钥/模型判据（`gateway::chat` 的 api_key 门禁、`system.health` 上报的
                     // provider/model），若这里只读 config.yaml，则会与 `models.json` 里
@@ -5153,119 +5232,156 @@ pub fn run() {
                         ),
                     }
                 });
-            });
+    });
 
-            // ── 网关就绪等待（窗口加载 /control/ 前确保**界面**真的可用）──
-            // 判定依据是真实 `GET /control/` 的 HTTP 200（且非兜底诊断页），
-            // 不是 TCP connect：后者曾在产物缺失时谎报「就绪」（P0-D 缺陷 1）。
-            //
-            // R13（2026-10-18）两处修正，依据是**真实安装包启动日志**：
-            //   18:27:49 `gateway.startup_phase … startup_elapsed_ms=7051`
-            // ① 首轮截止从 8s 提到 20s。实测冷启动就要 7.05s，8s 只剩 0.95s 余量；
-            //    磁盘冷缓存 / 首次解压 pyengine / 杀软扫描任一发生就会超时（Windows
-            //     Defender 首次扫描新装的 240MB 程序集是常态，不是异常）。
-            // ② 超时不再"放弃"：起一个**后台续探**线程，最多再等 90s，一旦就绪立刻
-            //    把主窗口导航到 `/control/`。原实现超时后只弹对话框，窗口停在 core
-            //    的 503 诊断页，**没有任何自动恢复路径** —— 用户唯一选择是关掉重开
-            //    （而重开时网关早已就绪，于是"重启就好了"这类最难复现的体验缺陷）。
-            //
-            // 【2026-10-23 修复·首帧】该等待**不能**留在 setup 里同步跑：`setup` 在主线程
-            // 且早于事件循环启动，同步 sleep 多久窗口就多久不绘制 —— 启动动画会被自己的
-            // 等待逻辑挡住，表现为「白屏几秒」，与"第一帧就看到动画"正好相反。
-            // 改为后台线程：setup 立即返回 → 窗口立刻渲染 splash → 就绪后由它 navigate。
-            {
-                let handle = handle.clone();
-                let webui_candidates = webui_candidates.clone();
-                let splash_started = std::time::Instant::now();
-                std::thread::spawn(move || {
-                let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
-                // 循环体内必定赋值后才可能 break，故此处无需初值（避免 unused_assignments）。
-                let mut last: ControlProbe;
-                loop {
-                    last = probe_control_page(std::time::Duration::from_millis(1500));
-                    if matches!(last, ControlProbe::Ready)
-                        || std::time::Instant::now() >= deadline
-                    {
-                        break;
-                    }
-                    std::thread::sleep(std::time::Duration::from_millis(150));
+    // ── 网关就绪等待（窗口加载 /control/ 前确保**界面**真的可用）──
+    // 判定依据是真实 `GET /control/` 的 HTTP 200（且非兜底诊断页），
+    // 不是 TCP connect：后者曾在产物缺失时谎报「就绪」（P0-D 缺陷 1）。
+    //
+    // R13（2026-10-18）两处修正，依据是**真实安装包启动日志**：
+    //   18:27:49 `gateway.startup_phase … startup_elapsed_ms=7051`
+    // ① 首轮截止从 8s 提到 20s。实测冷启动就要 7.05s，8s 只剩 0.95s 余量；
+    //    磁盘冷缓存 / 首次解压 pyengine / 杀软扫描任一发生就会超时（Windows
+    //     Defender 首次扫描新装的 240MB 程序集是常态，不是异常）。
+    // ② 超时不再"放弃"：起一个**后台续探**线程，最多再等 90s，一旦就绪立刻
+    //    把主窗口导航到 `/control/`。原实现超时后只弹对话框，窗口停在 core
+    //    的 503 诊断页，**没有任何自动恢复路径** —— 用户唯一选择是关掉重开
+    //    （而重开时网关早已就绪，于是"重启就好了"这类最难复现的体验缺陷）。
+    //
+    // 【2026-10-23 修复·首帧】该等待**不能**留在 setup 里同步跑：`setup` 在主线程
+    // 且早于事件循环启动，同步 sleep 多久窗口就多久不绘制 —— 启动动画会被自己的
+    // 等待逻辑挡住，表现为「白屏几秒」，与"第一帧就看到动画"正好相反。
+    // 改为后台线程：setup 立即返回 → 窗口立刻渲染 splash → 就绪后由它 navigate。
+    {
+        let handle = handle.clone();
+        let webui_candidates = webui_candidates.clone();
+        let splash_started = std::time::Instant::now();
+        std::thread::spawn(move || {
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+            // 循环体内必定赋值后才可能 break，故此处无需初值（避免 unused_assignments）。
+            let mut last: ControlProbe;
+            loop {
+                last = probe_control_page(std::time::Duration::from_millis(1500));
+                if matches!(last, ControlProbe::Ready) || std::time::Instant::now() >= deadline {
+                    break;
                 }
+                std::thread::sleep(std::time::Duration::from_millis(150));
+            }
 
-                if matches!(last, ControlProbe::Ready) {
-                    eprintln!(
+            if matches!(last, ControlProbe::Ready) {
+                eprintln!(
                         "[gateway] 内嵌网关已在 127.0.0.1:{DEFAULT_PORT} 就绪（GET /control/ → HTTP 200，真实控制台入口）"
                     );
-                    // 【2026-10-23 修复：首屏是本地启动动画，就绪后必须主动导航】
-                    //
-                    // tauri.conf 的窗口 url 已改为 `splash.html`（随包内嵌，秒开），
-                    // 目的是不让用户在网关冷启动期间看到 WebView2 的
-                    // 「无法连接到 127.0.0.1」内部错误页。
-                    // 但 splash 自己不探测网关（CSP 的 connect-src 不含回环地址），
-                    // 所以"就绪 → 进控制台"这一步只能由 Rust 完成。
-                    // 旧实现只打日志不导航 —— 实测会永远停在启动动画上。
-                    //
-                    // 【2026-11-03 · 撤销 2026-10-29 的「6–30s 随机纯等待」】
-                    //
-                    // 来历（git blame 43158daa4，2026-10-29，release 0.2.18）：
-                    //   · 2026-10-23 已把「首帧空白」修掉 —— 就绪探测移进后台线程，
-                    //     setup 立刻返回，窗口先渲染本地 splash.html；所以 6–30s
-                    //     从来不是掩盖白屏的补丁，而是当时的显式产品决策
-                    //     （注释原文：品牌素材要露够、随机区间让观感不同，
-                    //     并明确要求「不要事后把它当缺陷修掉」）。
-                    //   · 2026-11-03 口径反转：可用性优先，启动层不得拿秒数换观感。
-                    //     实测这段随机等待把「进程 → 可点」拉到 16.5s / 29.2s，
-                    //     而真实初始化只要 0.6–1.1s。
-                    //
-                    // 现状：就绪信号（GET /control/ → HTTP 200）一到**立即导航**，
-                    // 人工停留固定为 0ms，不再等任何「满额」；品牌观感由 splash.html
-                    // 的淡入 + 真实初始化时间承担。
-                    // 1.2s 是「为观感额外停留」的硬上限（当前实现取 0，即不使用），
-                    // 由 scripts/check_gui_shell_config.py 静态守卫，防止再次回潮。
-                    const SPLASH_MAX_DWELL_MS: u64 = 1_200;
-                    let shown = splash_started.elapsed().as_millis() as u64;
-                    eprintln!(
+                // 【2026-10-23 修复：首屏是本地启动动画，就绪后必须主动导航】
+                //
+                // tauri.conf 的窗口 url 已改为 `splash.html`（随包内嵌，秒开），
+                // 目的是不让用户在网关冷启动期间看到 WebView2 的
+                // 「无法连接到 127.0.0.1」内部错误页。
+                // 但 splash 自己不探测网关（CSP 的 connect-src 不含回环地址），
+                // 所以"就绪 → 进控制台"这一步只能由 Rust 完成。
+                // 旧实现只打日志不导航 —— 实测会永远停在启动动画上。
+                //
+                // 【2026-11-03 · 撤销 2026-10-29 的「6–30s 随机纯等待」】
+                //
+                // 来历（git blame 43158daa4，2026-10-29，release 0.2.18）：
+                //   · 2026-10-23 已把「首帧空白」修掉 —— 就绪探测移进后台线程，
+                //     setup 立刻返回，窗口先渲染本地 splash.html；所以 6–30s
+                //     从来不是掩盖白屏的补丁，而是当时的显式产品决策
+                //     （注释原文：品牌素材要露够、随机区间让观感不同，
+                //     并明确要求「不要事后把它当缺陷修掉」）。
+                //   · 2026-11-03 口径反转：可用性优先，启动层不得拿秒数换观感。
+                //     实测这段随机等待把「进程 → 可点」拉到 16.5s / 29.2s，
+                //     而真实初始化只要 0.6–1.1s。
+                //
+                // 现状：就绪信号（GET /control/ → HTTP 200）一到**立即导航**，
+                // 人工停留固定为 0ms，不再等任何「满额」；品牌观感由 splash.html
+                // 的淡入 + 真实初始化时间承担。
+                // 1.2s 是「为观感额外停留」的硬上限（当前实现取 0，即不使用），
+                // 由 scripts/check_gui_shell_config.py 静态守卫，防止再次回潮。
+                const SPLASH_MAX_DWELL_MS: u64 = 1_200;
+                let shown = splash_started.elapsed().as_millis() as u64;
+                eprintln!(
                         "[splash] 就绪即退场：已展示 {shown}ms，人工停留 0ms（品牌停留上限 {SPLASH_MAX_DWELL_MS}ms）"
                     );
-                    if shown > SPLASH_MAX_DWELL_MS {
-                        // 超出上限的只能是**真实初始化**（解压/杀软扫描等），
-                        // 不计入人工等待；如实打出来，避免被误解成动画拖慢。
-                        eprintln!(
+                if shown > SPLASH_MAX_DWELL_MS {
+                    // 超出上限的只能是**真实初始化**（解压/杀软扫描等），
+                    // 不计入人工等待；如实打出来，避免被误解成动画拖慢。
+                    eprintln!(
                             "[splash] 真实初始化耗时 {shown}ms > 品牌停留上限 {SPLASH_MAX_DWELL_MS}ms，未追加任何人工等待"
                         );
-                    }
-                    if let Some(win) = handle.get_webview_window("main") {
-                        match win.navigate(control_url().parse().unwrap_or_else(|_| {
-                            unreachable!("control_url 为编译期固定回环地址")
-                        })) {
-                            Ok(()) => eprintln!("[gateway] 已把主窗口从启动动画导航到控制台"),
-                            Err(e) => eprintln!("[gateway] 就绪但导航失败：{e}"),
-                        }
-                    }
-                } else {
-                    // 未就绪：打印可执行诊断（探测过的路径 + 修复动作），并用原生对话框
-                    // 告知用户（非致命，不阻塞启动）。窗口本身会渲染 core 侧的 503
-                    // 诊断页，因此不会停在空白页。
-                    let (summary, hint) =
-                        diagnose_control_failure(&last, webui_missing, &webui_candidates);
-                    eprintln!("[gateway] {summary}");
-                    for line in hint.lines() {
-                        eprintln!("[gateway] {line}");
-                    }
-                    alert_async(
-                        &handle,
-                        "内嵌网关界面未就绪",
-                        &format!("{summary}\n\n{hint}"),
-                    );
-                    // 后台续探：就绪后自动把窗口带回控制台（用户无需重启）。
-                    // 只读 argv 里的窗口句柄不成立，故经 AppHandle 回主线程取窗口。
-                    spawn_late_readiness_recovery(handle.clone());
                 }
-                });
+                if let Some(win) = handle.get_webview_window("main") {
+                    match win.navigate(
+                        control_url()
+                            .parse()
+                            .unwrap_or_else(|_| unreachable!("control_url 为编译期固定回环地址")),
+                    ) {
+                        Ok(()) => eprintln!("[gateway] 已把主窗口从启动动画导航到控制台"),
+                        Err(e) => eprintln!("[gateway] 就绪但导航失败：{e}"),
+                    }
+                }
+            } else {
+                // 未就绪：打印可执行诊断（探测过的路径 + 修复动作），并用原生对话框
+                // 告知用户（非致命，不阻塞启动）。窗口本身会渲染 core 侧的 503
+                // 诊断页，因此不会停在空白页。
+                let (summary, hint) =
+                    diagnose_control_failure(&last, webui_missing, &webui_candidates);
+                eprintln!("[gateway] {summary}");
+                for line in hint.lines() {
+                    eprintln!("[gateway] {line}");
+                }
+                alert_async(
+                    &handle,
+                    "内嵌网关界面未就绪",
+                    &format!("{summary}\n\n{hint}"),
+                );
+                // 后台续探：就绪后自动把窗口带回控制台（用户无需重启）。
+                // 只读 argv 里的窗口句柄不成立，故经 AppHandle 回主线程取窗口。
+                spawn_late_readiness_recovery(handle.clone());
             }
+        });
+    }
+}
+
+/// 应用入口
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if !should_hide_instead_of_close(window.label()) {
+                    return;
+                }
+                api.prevent_close();
+                let _ = window.hide();
+                if !CLOSE_TO_TRAY_HINT_SENT.swap(true, std::sync::atomic::Ordering::SeqCst) {
+                    use tauri_plugin_notification::NotificationExt;
+                    let _ = window
+                        .app_handle()
+                        .notification()
+                        .builder()
+                        .title("Marguerite 仍在后台运行")
+                        .body("运行中的任务不会中断。点托盘图标可恢复窗口；要真正退出请用托盘菜单「退出 Marguerite」。")
+                        .show();
+                }
+            }
+        })
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            if let Some(win) = app.get_webview_window("main") {
+                let _ = win.unminimize();
+                let _ = win.show();
+                let _ = win.set_focus();
+            }
+        }))
+        .setup(|app| {
+            spawn_upgrade_preflight(app.handle().clone());
             Ok(())
         })
-        .manage(Arc::new(AppState::new()))
-        .manage(licensing::LicenseManager::new())
         .invoke_handler(tauri::generate_handler![
             guard_check,
             // 开机自启动（HKCU Run 键，零依赖；见文件上方说明与安装器同步要求）
@@ -5380,6 +5496,35 @@ pub fn run() {
         .expect("error while running tauri application");
 }
 
+#[cfg(test)]
+mod startup_preflight_tests {
+
+    #[test]
+    fn app_state_and_gateway_are_after_preflight() {
+        let source = include_str!("lib.rs");
+        let worker = source
+            .split("fn spawn_upgrade_preflight")
+            .nth(1)
+            .and_then(|tail| tail.split("fn start_normal_backend").next())
+            .expect("预检工作线程必须存在");
+        let preflight = worker.find("startup_preflight_with_progress").unwrap();
+        let app_state = worker.find("AppState::new()").unwrap();
+        let gateway = worker.find("start_normal_backend(&normal_app)").unwrap();
+        assert!(preflight < app_state && app_state < gateway);
+        let run = source.split("pub fn run()").nth(1).unwrap();
+        assert!(!run.contains(".manage(Arc::new(AppState::new()))"));
+    }
+
+    #[test]
+    fn splash_cannot_bypass_preflight() {
+        let splash = include_str!("../../../webui/public/splash.html");
+        assert!(splash.contains("upgrade://preflight-progress"));
+        assert!(splash.contains("preflightPassed"));
+        assert!(splash.contains("event.preventDefault()"));
+        assert!(!splash.contains("href=\"http://localhost:18790/control/\""));
+    }
+}
+
 // ───────────── V2.2-Tauri 联调：桌宠悬浮窗纯逻辑单测 ─────────────
 //
 // 真实 `cargo tauri dev` 需要桌面会话 + WebView2，无法在无头 CI 自动断言。
@@ -5399,11 +5544,14 @@ mod close_to_tray_tests {
     #[test]
     fn overlay_windows_still_close_for_real() {
         // 浮窗必须能真关掉：拦下来会变成"关不掉的浮窗"，比多一个退出入口更恼人
-        for label in ["pet-overlay", "task-overlay", "conversation-float", "", "splash"] {
-            assert!(
-                !should_hide_instead_of_close(label),
-                "{label} 不应被拦截"
-            );
+        for label in [
+            "pet-overlay",
+            "task-overlay",
+            "conversation-float",
+            "",
+            "splash",
+        ] {
+            assert!(!should_hide_instead_of_close(label), "{label} 不应被拦截");
         }
     }
 }
@@ -5437,7 +5585,9 @@ mod pet_overlay_tests {
         // 契约卫生：URL 指向回环 DEFAULT_PORT 的 /control/pet-overlay（WebUI PetOverlayView 路由）
         let url = pet_overlay_url();
         assert!(
-            url.starts_with(&format!("http://localhost:{DEFAULT_PORT}/control/pet-overlay")),
+            url.starts_with(&format!(
+                "http://localhost:{DEFAULT_PORT}/control/pet-overlay"
+            )),
             "got: {url}"
         );
         assert_eq!(PET_OVERLAY_LABEL, "pet-overlay");
@@ -5475,7 +5625,10 @@ mod pet_overlay_tests {
         let source = include_str!("lib.rs");
         let mode = format!("{}{}", "preempt", "-context");
         assert!(source.contains(&mode), "QA 注入缺少 {mode} 模式");
-        let suppressed = format!("{}{}", "webglcontextlost listener ", "suppressed for canvas");
+        let suppressed = format!(
+            "{}{}",
+            "webglcontextlost listener ", "suppressed for canvas"
+        );
         assert!(
             source.contains(&suppressed),
             "preempt-context 必须屏蔽事件送达，验证看门狗路径"
@@ -5512,7 +5665,9 @@ mod task_overlay_tests {
     fn overlay_window_constants_are_consistent() {
         let url = task_overlay_url();
         assert!(
-            url.starts_with(&format!("http://localhost:{DEFAULT_PORT}/control/task-overlay")),
+            url.starts_with(&format!(
+                "http://localhost:{DEFAULT_PORT}/control/task-overlay"
+            )),
             "got: {url}"
         );
         assert_eq!(TASK_OVERLAY_LABEL, "task-overlay");
@@ -5542,7 +5697,13 @@ mod conversation_float_tests {
     fn float_shrinks_with_the_workarea_but_keeps_its_bounds() {
         // 700×500 工作区：两侧各让 48px，尺寸仍落在上下限之间（不被上限截断）
         let (x, y, w, h) = conversation_float_geometry(Some((0.0, 0.0, 700.0, 500.0)));
-        assert_eq!((w, h), (700.0 - CONVERSATION_FLOAT_INSET, 500.0 - CONVERSATION_FLOAT_INSET));
+        assert_eq!(
+            (w, h),
+            (
+                700.0 - CONVERSATION_FLOAT_INSET,
+                500.0 - CONVERSATION_FLOAT_INSET
+            )
+        );
         assert_eq!((x, y), ((700.0 - w) / 2.0, (500.0 - h) / 2.0));
 
         // 极小工作区（如 400×300）：夹到下限，但绝不超出屏幕
@@ -5691,7 +5852,10 @@ mod gateway_readiness_tests {
             );
         }
         assert!(hint.contains("npm run build"), "诊断须给构建指引: {hint}");
-        assert!(hint.contains("MARGUERITE_WEBUI_DIST"), "诊断须给环境变量: {hint}");
+        assert!(
+            hint.contains("MARGUERITE_WEBUI_DIST"),
+            "诊断须给环境变量: {hint}"
+        );
         assert!(hint.contains("exe 同级目录"), "诊断须给放置指引: {hint}");
 
         // 产物存在但网关不可达：给端口占用指引，而不是误报产物缺失
@@ -5780,7 +5944,11 @@ mod update_reliability_tests {
     fn rejects_an_installer_built_for_another_arch() {
         let current = std::env::consts::ARCH;
         assert!(version_target_matches_arch(&format!("windows-{current}")));
-        let other = if current == "x86_64" { "aarch64" } else { "x86_64" };
+        let other = if current == "x86_64" {
+            "aarch64"
+        } else {
+            "x86_64"
+        };
         assert!(!version_target_matches_arch(&format!("windows-{other}")));
         // 缺 target 字段（老清单）不阻断，交给签名校验兜底。
         assert!(version_target_matches_arch(""));
@@ -5802,8 +5970,16 @@ mod update_reliability_tests {
         );
         let disk = checks.iter().find(|c| c.id == "disk").expect("disk check");
         assert!(!disk.ok, "64MB 必须判定为不足: {disk:?}");
-        assert!(disk.detail.contains("64.0 MB"), "须给出实际可用量: {}", disk.detail);
-        assert!(disk.detail.contains("1.0 GB"), "须给出所需量: {}", disk.detail);
+        assert!(
+            disk.detail.contains("64.0 MB"),
+            "须给出实际可用量: {}",
+            disk.detail
+        );
+        assert!(
+            disk.detail.contains("1.0 GB"),
+            "须给出所需量: {}",
+            disk.detail
+        );
         assert!(checks.iter().all(|c| c.id != "write" || c.ok));
     }
 
@@ -5821,7 +5997,10 @@ mod update_reliability_tests {
             Err("写入失败: Access is denied. (os error 5)".to_string()),
             Ok(()),
         );
-        let write = checks.iter().find(|c| c.id == "write").expect("write check");
+        let write = checks
+            .iter()
+            .find(|c| c.id == "write")
+            .expect("write check");
         assert!(!write.ok, "{write:?}");
         assert!(
             write.detail.contains("C:/Program Files/Marguerite"),
@@ -5844,10 +6023,16 @@ mod update_reliability_tests {
             Ok(()),
             Ok(()),
         );
-        let tasks = checks.iter().find(|c| c.id == "tasks").expect("tasks check");
+        let tasks = checks
+            .iter()
+            .find(|c| c.id == "tasks")
+            .expect("tasks check");
         assert!(!tasks.ok);
         assert!(tasks.detail.contains('2'), "须给出任务数: {}", tasks.detail);
-        let gateway = checks.iter().find(|c| c.id == "gateway").expect("gateway check");
+        let gateway = checks
+            .iter()
+            .find(|c| c.id == "gateway")
+            .expect("gateway check");
         assert!(!gateway.ok, "网关无响应必须阻断，不能盲装: {gateway:?}");
     }
 
@@ -5884,7 +6069,10 @@ mod update_reliability_tests {
             "invalid_manifest"
         );
         // 版本不一致是本产品自己的结论，不能被误分类成清单损坏。
-        assert_eq!(classify_updater_error("version mismatch"), "download_failed");
+        assert_eq!(
+            classify_updater_error("version mismatch"),
+            "download_failed"
+        );
     }
 
     #[test]

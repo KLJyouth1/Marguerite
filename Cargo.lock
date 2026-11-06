@@ -3289,6 +3289,7 @@ dependencies = [
  "marguerite-core",
  "rand 0.8.7",
  "ring",
+ "rusqlite",
  "serde",
  "serde_json",
  "tauri",
