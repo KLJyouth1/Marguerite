@@ -588,7 +588,8 @@ HarnessMM 的真实编号是 **`arXiv:2610.32813`**（*HarnessMM: Recursive Self
      `check-doc-claim-contracts` **0** / `check-license-headers` **0**；
      **两项 FAIL 且与本方案无关**：`check-design-authority`（`patch_history_comments` 606 > 基线 600，
      扫描的是源文件里的「此前/修复前/旧实现…」类考古注释；本方案两个新脚本不含这些词）
-     与 `check-placeholder-data`（命中 `docs/执行稳定后任务*.md` 的「Agent A/B/C」占位，与本方案无关）。
+     与 `check-placeholder-data`（曾命中 `docs/执行稳定后任务*.md` 里「Agent + 斜杠分隔字母」式的
+     占位编号；本条描述本身若写出该字面样式会被守卫反向命中，故此处只作文字描述，与本方案无关）。
    - `scripts/verify.sh --clean --all` **未运行**：本会话全程有两个并发 cargo + rustc 会话占用 `E:\cargo-target`，
      `--clean` 会 `cargo clean -p marguerite-core` 并损坏对方的构建。
      ⇒ **不得据此声称「门禁全绿」**；上述两项 FAIL 需在并发构建结束后由归属方处理。

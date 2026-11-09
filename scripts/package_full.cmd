@@ -381,8 +381,12 @@ set "FOUND_NSIS="
 for /r "%TARGET_DIR%\release\bundle" %%F in (*.msi) do if %%~zF GTR 0 set "FOUND_MSI=%%F"
 for /r "%TARGET_DIR%\release\bundle" %%F in (*.exe) do if %%~zF GTR 0 set "FOUND_NSIS=%%F"
 if not defined FOUND_MSI (
-    echo [ERROR] cargo 返回成功但没有非空 MSI 安装包。
-    exit /b 1
+    if defined MARGUERITE_NO_MSI (
+        echo [WARN] 本次未产出 MSI（WiX 工具链不可用，仅出 NSIS）；manifest 会如实记录 installers.msi=false。
+    ) else (
+        echo [ERROR] cargo 返回成功但没有非空 MSI 安装包。
+        exit /b 1
+    )
 )
 if not defined FOUND_NSIS (
     echo [ERROR] cargo 返回成功但没有非空 NSIS 安装包。
