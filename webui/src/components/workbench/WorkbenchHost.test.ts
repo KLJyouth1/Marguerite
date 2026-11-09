@@ -577,4 +577,39 @@ describe('WorkbenchHost', () => {
     expect(workbench.hasAttribute('inert')).toBe(false)
     expect(mounted.store.hostAvailable).toBe(true)
   })
+
+  it('repositions the native surface when a captured scroll moves its slot', async () => {
+    const mounted = await mountHostWithDeferredNativeSlot()
+    mounted.ready.value = true
+    await nextTick()
+    const slot = mounted.host.querySelector<HTMLElement>(
+      '[data-workbench-native-surface-slot]',
+    )!
+    await vi.waitFor(() => expect(mounted.onSurfaceRect).toHaveBeenCalled())
+
+    slot.getBoundingClientRect = () => ({
+      x: 420,
+      y: 126,
+      top: 126,
+      right: 1020,
+      bottom: 606,
+      left: 420,
+      width: 600,
+      height: 480,
+      toJSON: () => ({}),
+    })
+    mounted.onSurfaceRect.mockClear()
+    window.dispatchEvent(new Event('scroll'))
+
+    await vi.waitFor(() => {
+      expect(mounted.onSurfaceRect).toHaveBeenLastCalledWith({
+        itemId: 'native',
+        x: 420,
+        y: 126,
+        width: 600,
+        height: 480,
+        visible: true,
+      })
+    })
+  })
 })

@@ -49,6 +49,8 @@ def split(input_path: Path, pages_spec: str, out_dir: Path) -> list[Path]:
         with out_path.open("wb") as fh:
             writer.write(fh)
         written.append(out_path)
+    if not written:
+        raise ValueError("no output pages selected for split")
     return written
 
 

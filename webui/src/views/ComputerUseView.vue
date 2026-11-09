@@ -252,7 +252,13 @@ async function desktopOp(method: DesktopOp, enabled?: boolean): Promise<void> {
     if (method === 'desktop.action') {
       params.kind = deskActionKind.value.trim()
       if (deskWindow.value.trim()) params.window = deskWindow.value.trim()
-      try { params.params = JSON.parse(deskParams.value || '{}') } catch { params.params = {} }
+      try {
+        params.params = JSON.parse(deskParams.value || '{}')
+      } catch (error) {
+        // 用户填的 params JSON 非法时不能静默降级成 {}：否则动作会以空参数执行，
+        // 用户却以为自己传的参数生效了。交给外层 catch 显示到 deskResult。
+        throw new Error(`params JSON 解析失败：${error instanceof Error ? error.message : String(error)}`)
+      }
       params.approved = deskApproved.value
     }
     if (method === 'desktop.snapshots' && deskSession.value.trim()) params.session_key = deskSession.value.trim()

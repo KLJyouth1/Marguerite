@@ -241,6 +241,28 @@ struct Inner {
     prefix_seen: std::collections::HashSet<u64>,
 }
 
+fn evict_lru(map: &mut HashMap<u64, CacheEntry>, capacity: usize) {
+    while map.len() > capacity {
+        let Some(evict) = map
+            .iter()
+            .min_by_key(|(_, value)| value.last_used_ms)
+            .map(|(key, _)| *key)
+        else {
+            break;
+        };
+        map.remove(&evict);
+    }
+}
+
+fn bound_prefix_seen(inner: &mut Inner) {
+    while inner.prefix_seen.len() > MAX_PREFIX_SEEN {
+        let Some(victim) = inner.prefix_seen.iter().next().copied() else {
+            break;
+        };
+        inner.prefix_seen.remove(&victim);
+    }
+}
+
 /// 客户端前缀缓存：精确哈希命中 + LRU 驱逐 + 内置命中率计量。
 ///
 /// 线程安全（`Mutex` 包裹），可包进 `Arc` 在异步任务间共享。
@@ -278,13 +300,15 @@ impl PrefixCache {
     /// 精确命中查询；命中则更新 LRU 时间戳并计入 stats，否则计入一次 miss。
     pub fn get(&self, key: u64) -> Option<CacheEntry> {
         let mut g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
-        // 先以不可变借用克隆出条目，释放 map 借用后再更新 stats（避免双重可变借用）
-        let hit = g.map.get(&key).cloned();
-        match hit {
-            Some(mut e) => {
-                g.stats.hit(e.prompt_tokens);
-                e.last_used_ms = now_ms();
-                Some(e)
+        let now = now_ms();
+        match g.map.get_mut(&key) {
+            Some(entry) => {
+                // 必须写回 map 中的原条目；只改克隆体会让真正热点仍按旧时间被驱逐。
+                entry.last_used_ms = now;
+                let prompt_tokens = entry.prompt_tokens;
+                let hit = entry.clone();
+                g.stats.hit(prompt_tokens);
+                Some(hit)
             }
             None => {
                 g.stats.miss();
@@ -298,16 +322,7 @@ impl PrefixCache {
         let mut g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         g.stats.stored_prompt_tokens += entry.prompt_tokens as u64;
         g.map.insert(key, entry);
-        if g.map.len() > self.capacity {
-            if let Some(evict) = g
-                .map
-                .iter()
-                .min_by_key(|(_, v)| v.last_used_ms)
-                .map(|(k, _)| *k)
-            {
-                g.map.remove(&evict);
-            }
-        }
+        evict_lru(&mut g.map, self.capacity);
         drop(g);
         self.dirty.store(true, Ordering::Relaxed);
     }
@@ -334,11 +349,7 @@ impl PrefixCache {
             g.prefix_seen.insert(hash);
             // 有界：超过上限时驱逐任意一条（HashSet 无序）。驱逐只会让该前缀下次被当作
             // 「新前缀」，不计复用——绝不产生假阳性复用（见 MAX_PREFIX_SEEN 文档）。
-            if g.prefix_seen.len() > MAX_PREFIX_SEEN {
-                if let Some(victim) = g.prefix_seen.iter().next().copied() {
-                    g.prefix_seen.remove(&victim);
-                }
-            }
+            bound_prefix_seen(&mut g);
             false
         }
     }
@@ -412,6 +423,9 @@ impl PrefixCache {
                     merged_any = true;
                 }
             }
+            // 冷数据并入与 put 走同一容量纪律，不能恢复成无界 map / prefix_seen。
+            evict_lru(&mut g.map, self.capacity);
+            bound_prefix_seen(&mut g);
         }
         if merged_any {
             self.dirty.store(true, Ordering::Relaxed);
@@ -463,10 +477,14 @@ impl PrefixCache {
     /// 由落盘载荷重建（容量取 `max(capacity, 已加载条目数)`）。
     pub(crate) fn from_snapshot(p: PersistedCache, capacity: usize) -> Self {
         let cap = capacity.max(p.map.len());
+        let stored_prompt_tokens = p.map.values().map(|entry| entry.prompt_tokens as u64).sum();
         Self {
             inner: Mutex::new(Inner {
                 map: p.map,
-                stats: CacheStats::default(),
+                stats: CacheStats {
+                    stored_prompt_tokens,
+                    ..CacheStats::default()
+                },
                 prefix_seen: p.prefix_seen,
             }),
             capacity: cap.max(1),
@@ -938,6 +956,65 @@ mod tests {
         assert!(c.len() <= 2, "超过容量应被 LRU 驱逐");
         // 最近写入的 key=4 必然还在
         assert!(c.get(4).is_some());
+    }
+
+    #[test]
+    fn cache_hit_refreshes_the_stored_lru_timestamp() {
+        let c = PrefixCache::new(2);
+        c.put(1, entry("hot", 1));
+        c.put(
+            2,
+            CacheEntry {
+                last_used_ms: 2,
+                ..entry("cold", 1)
+            },
+        );
+        assert_eq!(c.get(1).expect("热点首次命中").content, "hot");
+        c.put(
+            3,
+            CacheEntry {
+                last_used_ms: 3,
+                ..entry("new", 1)
+            },
+        );
+        assert!(c.get(1).is_some(), "刚命中的热点不得按旧时间被驱逐");
+        assert!(c.get(2).is_none(), "最久未使用的条目才应被驱逐");
+    }
+
+    #[test]
+    fn absorb_enforces_capacity_and_keeps_newest_entries() {
+        let path = unique_cache_path("absorb-capacity");
+        let cold = PrefixCache::new(8);
+        for key in 1..=3_u64 {
+            cold.put(
+                key,
+                CacheEntry {
+                    last_used_ms: key,
+                    ..entry("cold", 1)
+                },
+            );
+        }
+        cold.save(&path).unwrap();
+
+        let target = PrefixCache::new(2);
+        target.absorb(&path);
+        assert_eq!(target.len(), 2, "冷数据并入不得绕过容量上限");
+        assert!(target.get(1).is_none());
+        assert!(target.get(3).is_some());
+    }
+
+    #[test]
+    fn snapshot_restore_preserves_stored_token_baseline() {
+        let mut map = HashMap::new();
+        map.insert(1, entry("stored", 42));
+        let cache = PrefixCache::from_snapshot(
+            PersistedCache {
+                map,
+                prefix_seen: Default::default(),
+            },
+            8,
+        );
+        assert_eq!(cache.stats().stored_prompt_tokens, 42);
     }
 
     #[test]

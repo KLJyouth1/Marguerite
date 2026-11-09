@@ -62,8 +62,8 @@
     <section class="ops-card">
       <div class="ops-card__title">{{ t('ops.filesTitle') }}</div>
       <div class="ops-form">
-        <input v-model="filesPath" class="ops-input" :placeholder="t('ops.pathPlaceholder')" :disabled="!selectedHost" />
-        <button class="btn btn--sm btn--primary" :disabled="busy || !selectedHost || !filesPath" @click="loadFiles">{{ t('ops.listBtn') }}</button>
+        <input v-model="filesPath" class="ops-input" :placeholder="t('ops.pathPlaceholder')" :disabled="!selectedHost" :title="!selectedHost ? t('ops.selectHost') : ''" />
+        <button class="btn btn--sm btn--primary" :disabled="busy || !selectedHost || !filesPath" :title="!selectedHost ? t('ops.selectHost') : (!filesPath ? t('ops.pathPlaceholder') : '')" @click="loadFiles">{{ t('ops.listBtn') }}</button>
       </div>
       <div v-if="filesError" class="ops-note">{{ filesError }}</div>
       <div v-else-if="!files.length" class="ops-note">{{ t('ops.noFiles') }}</div>
@@ -82,9 +82,9 @@
     <section class="ops-card">
       <div class="ops-card__title">{{ t('ops.logsTitle') }}</div>
       <div class="ops-form">
-        <input v-model="logsPath" class="ops-input" :placeholder="t('ops.logsPathPlaceholder')" :disabled="!selectedHost" />
-        <input v-model.number="logsMaxLines" class="ops-input ops-input--sm" type="number" :placeholder="t('ops.logsLinesPlaceholder')" :disabled="!selectedHost" />
-        <button class="btn btn--sm btn--primary" :disabled="busy || !selectedHost || !logsPath" @click="loadLogs">{{ t('ops.viewLogsBtn') }}</button>
+        <input v-model="logsPath" class="ops-input" :placeholder="t('ops.logsPathPlaceholder')" :disabled="!selectedHost" :title="!selectedHost ? t('ops.selectHost') : ''" />
+        <input v-model.number="logsMaxLines" class="ops-input ops-input--sm" type="number" :placeholder="t('ops.logsLinesPlaceholder')" :disabled="!selectedHost" :title="!selectedHost ? t('ops.selectHost') : ''" />
+        <button class="btn btn--sm btn--primary" :disabled="busy || !selectedHost || !logsPath" :title="!selectedHost ? t('ops.selectHost') : (!logsPath ? t('ops.logsPathPlaceholder') : '')" @click="loadLogs">{{ t('ops.viewLogsBtn') }}</button>
       </div>
       <pre v-if="logs" class="ops-pre">{{ logs }}</pre>
     </section>
@@ -93,8 +93,8 @@
     <section class="ops-card">
       <div class="ops-card__title">{{ t('ops.processTitle') }}</div>
       <div class="ops-form">
-        <input v-model="processName" class="ops-input" :placeholder="t('ops.processPlaceholder')" :disabled="!selectedHost" />
-        <button class="btn btn--sm btn--primary" :disabled="busy || !selectedHost || !processName" @click="loadProcess">{{ t('ops.inspectBtn') }}</button>
+        <input v-model="processName" class="ops-input" :placeholder="t('ops.processPlaceholder')" :disabled="!selectedHost" :title="!selectedHost ? t('ops.selectHost') : ''" />
+        <button class="btn btn--sm btn--primary" :disabled="busy || !selectedHost || !processName" :title="!selectedHost ? t('ops.selectHost') : (!processName ? t('ops.processPlaceholder') : '')" @click="loadProcess">{{ t('ops.inspectBtn') }}</button>
       </div>
       <pre v-if="process" class="ops-pre">{{ process }}</pre>
     </section>

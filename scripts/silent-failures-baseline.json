@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "note": "Baseline of pre-existing silent catches. New occurrences fail the guard; regenerate only after fixing or consciously accepting debt.",
-  "generatedAt": "2026-11-02T09:11:45.068Z",
+  "note": "Baseline of pre-existing silent catches. Only shrinks: fixed hits are tightened away; new occurrences fail the guard.",
+  "generatedAt": "2026-11-09T05:52:40.494Z",
   "entries": [
     {
       "file": "webui/src/App.vue",
@@ -121,12 +121,6 @@
       "file": "webui/src/components/chat/ChatTeamPicker.vue",
       "rule": "silent-promise-catch",
       "snippet": ".catch(() => { // 静默降级：仅显示专家团，不影响编排入口。 }",
-      "count": 1
-    },
-    {
-      "file": "webui/src/components/chat/ComposerMentionPopover.vue",
-      "rule": "empty-catch",
-      "snippet": "(empty)",
       "count": 1
     },
     {
@@ -310,12 +304,6 @@
       "count": 1
     },
     {
-      "file": "webui/src/components/island/world3d/gdd/gddHotReload.ts",
-      "rule": "silent-catch",
-      "snippet": "const issue: GddIssue = { level: 'error', code: 'invalid_json', path: '', message: `JSON 解析失败：${err instanceof Error ? e",
-      "count": 1
-    },
-    {
       "file": "webui/src/components/island/world3d/glbHotReload.ts",
       "rule": "silent-catch",
       "snippet": "return { entry, validation: null, loadError: err instanceof Error ? err.message : String(err), }",
@@ -364,12 +352,6 @@
       "count": 1
     },
     {
-      "file": "webui/src/components/settings/KnowledgeBasePanel.vue",
-      "rule": "empty-catch",
-      "snippet": "(empty)",
-      "count": 2
-    },
-    {
       "file": "webui/src/components/settings/MultimodalCapabilitiesPanel.vue",
       "rule": "silent-catch",
       "snippet": "return `${key} 不是合法 JSON：${e instanceof Error ? e.message : String(e)}`",
@@ -379,7 +361,7 @@
       "file": "webui/src/components/settings/SandboxSettingsPanel.vue",
       "rule": "empty-catch",
       "snippet": "(empty)",
-      "count": 3
+      "count": 1
     },
     {
       "file": "webui/src/components/settings/SettingsAdvancedPanel.vue",
@@ -409,12 +391,6 @@
       "file": "webui/src/components/settings/SettingsDoctorPanel.vue",
       "rule": "silent-catch",
       "snippet": "return String(value)",
-      "count": 1
-    },
-    {
-      "file": "webui/src/components/settings/SettingsExtensionsPanel.vue",
-      "rule": "empty-catch",
-      "snippet": "(empty)",
       "count": 1
     },
     {
@@ -613,7 +589,7 @@
       "file": "webui/src/components/workbench/terminalWorkbenchProvider.ts",
       "rule": "empty-catch",
       "snippet": "(empty)",
-      "count": 5
+      "count": 4
     },
     {
       "file": "webui/src/components/workbench/terminalWorkbenchProvider.ts",
@@ -625,12 +601,6 @@
       "file": "webui/src/components/workbench/terminalWorkbenchProvider.ts",
       "rule": "silent-catch",
       "snippet": "return ''",
-      "count": 1
-    },
-    {
-      "file": "webui/src/components/workbench/terminalWorkbenchProvider.ts",
-      "rule": "silent-catch",
-      "snippet": "this.appendSystemLine( `[错误] ${error instanceof Error ? error.message : String(error)}`, )",
       "count": 1
     },
     {
@@ -1075,7 +1045,7 @@
       "file": "webui/src/composables/chat/useSideChatSession.ts",
       "rule": "empty-catch",
       "snippet": "(empty)",
-      "count": 2
+      "count": 1
     },
     {
       "file": "webui/src/composables/chat/useSideChatSession.ts",
@@ -1174,12 +1144,6 @@
       "count": 1
     },
     {
-      "file": "webui/src/composables/setup/useMemoryLearningSettings.ts",
-      "rule": "silent-catch",
-      "snippet": "if (epoch !== loadEpoch) return",
-      "count": 1
-    },
-    {
       "file": "webui/src/composables/setup/useSettingsSection.ts",
       "rule": "silent-catch",
       "snippet": "return id",
@@ -1201,12 +1165,6 @@
       "file": "webui/src/composables/setup/useSetupProviderForm.ts",
       "rule": "silent-catch",
       "snippet": "if (epoch !== connectionEpoch) return outcome = { ...freshConnection(providerSelected.value), phase: 'unreachable', deta",
-      "count": 1
-    },
-    {
-      "file": "webui/src/composables/skills/useSkillsCatalog.ts",
-      "rule": "silent-catch",
-      "snippet": "return false",
       "count": 1
     },
     {
@@ -1298,12 +1256,6 @@
       "rule": "empty-catch",
       "snippet": "(empty)",
       "count": 6
-    },
-    {
-      "file": "webui/src/composables/useAmbientSynth.ts",
-      "rule": "silent-promise-catch",
-      "snippet": ".catch(() => {}",
-      "count": 1
     },
     {
       "file": "webui/src/composables/useBgm.ts",
@@ -1676,12 +1628,6 @@
       "rule": "silent-catch",
       "snippet": "return true",
       "count": 2
-    },
-    {
-      "file": "webui/src/platform/desktopBridge.ts",
-      "rule": "silent-catch",
-      "snippet": "progressUnlisten = null",
-      "count": 1
     },
     {
       "file": "webui/src/platform/desktopBridge.ts",
@@ -2281,7 +2227,7 @@
       "file": "webui/src/views/LocalModelsView.vue",
       "rule": "empty-catch",
       "snippet": "(empty)",
-      "count": 3
+      "count": 2
     },
     {
       "file": "webui/src/views/LocalModelsView.vue",
@@ -2348,12 +2294,6 @@
       "rule": "empty-catch",
       "snippet": "(empty)",
       "count": 2
-    },
-    {
-      "file": "webui/src/views/SessionsView.vue",
-      "rule": "empty-catch",
-      "snippet": "(empty)",
-      "count": 1
     },
     {
       "file": "webui/src/views/SessionsView.vue",

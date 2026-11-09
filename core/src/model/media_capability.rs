@@ -130,11 +130,10 @@ fn join_url(base: &str, path: &str) -> String {
 ///
 /// 只按**生效能力**（声明优先、否则名字识别）判断，不按 provider 猜——
 /// 用户把「图像输出」勾掉后，即使模型名带 `dall-e` 也不该再被选中。
-fn candidate_profiles() -> Vec<ModelProfile> {
+fn candidate_profiles() -> Result<Vec<ModelProfile>, String> {
     use crate::model::selector::ModelSelector;
-    let Ok(sel) = ModelSelector::load() else {
-        return Vec::new();
-    };
+    let sel = ModelSelector::load()
+        .map_err(|e| format!("加载模型档案失败，无法解析多模态端点：{e}"))?;
     let reg = sel.registry();
     let mut out = Vec::new();
     if let Some(active) = reg.active_profile() {
@@ -145,12 +144,12 @@ fn candidate_profiles() -> Vec<ModelProfile> {
             out.push(p.clone());
         }
     }
-    out
+    Ok(out)
 }
 
 /// 解析某类多模态调用的目标端点。
 pub fn resolve(kind: MediaKind) -> Result<MediaEndpoint, String> {
-    let profiles = candidate_profiles();
+    let profiles = candidate_profiles()?;
     if profiles.is_empty() {
         return Err(format!(
             "没有可用的模型档案，无法执行{}。请先在「设置 → 模型服务」接入一个模型。",

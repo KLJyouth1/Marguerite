@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 test('Web Settings opens the Sandbox overview and file-safety details', async ({ page }) => {
   await page.goto('/control/')
-  await page.waitForSelector('.conn-pill', { timeout: 10_000 })
+  await page.waitForSelector('.status-band__chip--conn', { timeout: 10_000 })
 
   await page.locator('.sidebar-fn-item[data-icon="settings"]').click()
   const settings = page.getByRole('dialog', { name: 'Settings' })

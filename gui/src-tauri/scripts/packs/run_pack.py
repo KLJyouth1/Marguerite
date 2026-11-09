@@ -24,6 +24,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -49,7 +50,9 @@ def emit(payload: dict) -> None:
     sys.stdout.flush()
 
 
-def run(cmd: list[str], cwd: Path, timeout: int = 300) -> subprocess.CompletedProcess:
+def run(
+    cmd: list[str], cwd: Path, timeout: int = 300, env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess:
     return subprocess.run(
         cmd,
         cwd=str(cwd),
@@ -58,6 +61,7 @@ def run(cmd: list[str], cwd: Path, timeout: int = 300) -> subprocess.CompletedPr
         encoding="utf-8",
         errors="replace",
         timeout=timeout,
+        env=env,
     )
 
 
@@ -65,10 +69,10 @@ def ffmpeg_bin() -> str | None:
     return shutil.which("ffmpeg")
 
 
-def ffprobe_duration(path: Path) -> float:
+def ffprobe_duration(path: Path) -> float | None:
     probe = shutil.which("ffprobe")
     if not probe:
-        return 0.0
+        return None
     try:
         out = run(
             [
@@ -84,12 +88,15 @@ def ffprobe_duration(path: Path) -> float:
             path.parent,
             timeout=60,
         )
-    except Exception:
-        return 0.0
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if out.returncode != 0:
+        return None
     try:
-        return float((out.stdout or "").strip() or 0)
+        duration = float((out.stdout or "").strip())
     except ValueError:
-        return 0.0
+        return None
+    return duration if duration >= 0 else None
 
 
 def resolve_source(raw: str, output_dir: Path) -> Path:
@@ -105,13 +112,27 @@ def resolve_source(raw: str, output_dir: Path) -> Path:
 
 
 def audio_preview(path: Path, fmt: str) -> dict:
+    duration = ffprobe_duration(path)
     return {
         "kind": "audio",
         "name": path.name,
         "format": fmt,
-        "durationSec": round(ffprobe_duration(path), 3),
+        "durationSec": round(duration, 3) if duration is not None else None,
         "bytes": path.stat().st_size,
     }
+
+
+def audio_format(raw: object, default: str) -> tuple[str, str, list[str]]:
+    fmt = str(raw or default).lower()
+    if fmt not in AUDIO_FORMATS:
+        raise ValueError(f"不支持的音频格式：{fmt}；可选 {', '.join(sorted(AUDIO_FORMATS))}")
+    mime, codec = AUDIO_FORMATS[fmt]
+    return fmt, mime, codec
+
+
+def ensure_new(path: Path) -> None:
+    if path.exists():
+        raise FileExistsError(f"输出已存在，拒绝覆盖：{path}")
 
 
 # ── audio ────────────────────────────────────────────────────────────────────
@@ -130,10 +151,10 @@ def audio_trim(params: dict, output_dir: Path) -> dict:
         return fail("PACK_BAD_INPUT", "durationSec 必须为正数")
     if start < 0:
         return fail("PACK_BAD_INPUT", "startSec 不能为负数")
-    fmt = str(params.get("format") or "mp3").lower()
-    mime, codec = AUDIO_FORMATS.get(fmt, AUDIO_FORMATS["mp3"])
+    fmt, mime, codec = audio_format(params.get("format"), "mp3")
     out = output_dir / f"{source.stem}-trim-{int(duration)}s.{fmt}"
-    cmd = [ffmpeg, "-nostdin", "-y", "-ss", f"{start}", "-t", f"{duration}", "-i", str(source)]
+    ensure_new(out)
+    cmd = [ffmpeg, "-nostdin", "-n", "-ss", f"{start}", "-t", f"{duration}", "-i", str(source)]
     cmd += codec + [str(out)]
     res = run(cmd, output_dir)
     if res.returncode != 0 or not out.is_file() or out.stat().st_size == 0:
@@ -156,19 +177,24 @@ def audio_concat(params: dict, output_dir: Path) -> dict:
     if len(parts) < 2:
         return fail("PACK_BAD_INPUT", "拼接至少需要两个源文件（逗号分隔）。")
     sources = [resolve_source(item, output_dir) for item in parts]
-    list_file = output_dir / "concat-list.txt"
-    list_file.write_text(
-        "".join(f"file '{source.as_posix()}'\n" for source in sources),
-        encoding="utf-8",
-    )
-    fmt = str(params.get("format") or "mp3").lower()
-    mime, codec = AUDIO_FORMATS.get(fmt, AUDIO_FORMATS["mp3"])
+    fmt, mime, codec = audio_format(params.get("format"), "mp3")
     out = output_dir / f"concat-{len(sources)}-parts.{fmt}"
+    ensure_new(out)
+    with tempfile.NamedTemporaryFile(
+        "w", encoding="utf-8", dir=output_dir, prefix="concat-list-", suffix=".txt", delete=False
+    ) as listing:
+        list_file = Path(listing.name)
+        for source in sources:
+            escaped = source.as_posix().replace("'", "'\\''")
+            listing.write(f"file '{escaped}'\n")
     cmd = [
-        ffmpeg, "-nostdin", "-y",
+        ffmpeg, "-nostdin", "-n",
         "-f", "concat", "-safe", "0", "-i", str(list_file),
     ] + codec + [str(out)]
-    res = run(cmd, output_dir)
+    try:
+        res = run(cmd, output_dir)
+    finally:
+        list_file.unlink()
     if res.returncode != 0 or not out.is_file() or out.stat().st_size == 0:
         return fail("PACK_EXEC_FAILED", (res.stderr or "ffmpeg 失败")[-800:])
     return {
@@ -185,10 +211,10 @@ def audio_denoise(params: dict, output_dir: Path) -> dict:
     if not ffmpeg:
         return fail("PACK_DEPENDENCY_MISSING", "本机未找到 ffmpeg，无法降噪。")
     source = resolve_source(str(params.get("source", "")), output_dir)
-    fmt = str(params.get("format") or "wav").lower()
-    mime, codec = AUDIO_FORMATS.get(fmt, AUDIO_FORMATS["wav"])
+    fmt, mime, codec = audio_format(params.get("format"), "wav")
     out = output_dir / f"{source.stem}-denoised.{fmt}"
-    cmd = [ffmpeg, "-nostdin", "-y", "-i", str(source), "-af", "afftdn"]
+    ensure_new(out)
+    cmd = [ffmpeg, "-nostdin", "-n", "-i", str(source), "-af", "afftdn"]
     cmd += codec + [str(out)]
     res = run(cmd, output_dir)
     if res.returncode != 0 or not out.is_file() or out.stat().st_size == 0:
@@ -213,13 +239,17 @@ def audio_generate(params: dict, output_dir: Path) -> dict:
         return fail("PACK_BAD_INPUT", "生成语音需要非空 text。")
     if os.name != "nt":
         return fail("PACK_DEPENDENCY_MISSING", "本机语音合成仅支持 Windows SAPI。")
-    fmt = str(params.get("format") or "wav").lower()
+    fmt, _mime, _codec = audio_format(params.get("format"), "wav")
     wav_path = output_dir / "speech.wav"
+    ensure_new(wav_path)
+    env = dict(os.environ)
+    env["MARGUERITE_PACK_WAV"] = str(wav_path)
+    env["MARGUERITE_PACK_TEXT"] = text
     ps = (
         "Add-Type -AssemblyName System.Speech;"
         "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer;"
-        f"$s.SetOutputToWaveFile('{wav_path.as_posix()}');"
-        f"$s.Speak({json.dumps(text, ensure_ascii=False)});"
+        "$s.SetOutputToWaveFile($env:MARGUERITE_PACK_WAV);"
+        "$s.Speak($env:MARGUERITE_PACK_TEXT);"
         "$s.Dispose()"
     )
     try:
@@ -227,8 +257,9 @@ def audio_generate(params: dict, output_dir: Path) -> dict:
             ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
             output_dir,
             timeout=180,
+            env=env,
         )
-    except Exception as exc:  # noqa: BLE001
+    except OSError as exc:
         return fail("PACK_EXEC_FAILED", f"调用 SAPI 失败：{exc}")
     if res.returncode != 0 or not wav_path.is_file() or wav_path.stat().st_size == 0:
         return fail("PACK_EXEC_FAILED", (res.stderr or "SAPI 未产出音频")[-800:])
@@ -237,10 +268,11 @@ def audio_generate(params: dict, output_dir: Path) -> dict:
         ffmpeg = ffmpeg_bin()
         if not ffmpeg:
             return fail("PACK_DEPENDENCY_MISSING", "缺少 ffmpeg，无法把 wav 转成目标格式。")
-        mime, codec = AUDIO_FORMATS.get(fmt, AUDIO_FORMATS["mp3"])
+        mime, codec = AUDIO_FORMATS[fmt]
         out = output_dir / f"speech.{fmt}"
-        conv = run([ffmpeg, "-nostdin", "-y", "-i", str(wav_path)] + codec + [str(out)], output_dir)
-        if conv.returncode != 0 or not out.is_file():
+        ensure_new(out)
+        conv = run([ffmpeg, "-nostdin", "-n", "-i", str(wav_path)] + codec + [str(out)], output_dir)
+        if conv.returncode != 0 or not out.is_file() or out.stat().st_size == 0:
             return fail("PACK_EXEC_FAILED", (conv.stderr or "ffmpeg 转码失败")[-800:])
         mime_used = mime
     else:
@@ -293,9 +325,9 @@ def parse_rows(content: str) -> list[list[str]]:
 
 def office_pptx(params: dict, output_dir: Path) -> dict:
     try:
-        from pptx import Presentation  # type: ignore
-        from pptx.util import Pt  # type: ignore
-    except Exception:
+        from pptx import Presentation
+        from pptx.util import Pt
+    except ImportError:
         return fail("PACK_DEPENDENCY_MISSING", "缺少 python-pptx，无法生成 .pptx。")
     content = str(params.get("content", ""))
     title = str(params.get("title", "")).strip() or "Marguerite Deck"
@@ -315,6 +347,7 @@ def office_pptx(params: dict, output_dir: Path) -> dict:
             paragraph.text = bullet
             paragraph.font.size = Pt(18)
     out = output_dir / f"{safe_name(title)}.pptx"
+    ensure_new(out)
     deck.save(str(out))
     if not out.is_file() or out.stat().st_size == 0:
         return fail("PACK_EXEC_FAILED", "python-pptx 未产出文件。")
@@ -334,9 +367,10 @@ def safe_name(raw: str) -> str:
 
 def office_xlsx(params: dict, output_dir: Path) -> dict:
     try:
-        from openpyxl import Workbook  # type: ignore
-        from openpyxl.styles import Font  # type: ignore
-    except Exception:
+        from openpyxl import Workbook
+        from openpyxl.styles import Font
+        from openpyxl.utils import get_column_letter
+    except ImportError:
         return fail("PACK_DEPENDENCY_MISSING", "缺少 openpyxl，无法生成 .xlsx。")
     rows = parse_rows(str(params.get("content", "")))
     if not rows:
@@ -344,14 +378,15 @@ def office_xlsx(params: dict, output_dir: Path) -> dict:
     title = str(params.get("title", "")).strip() or "Sheet1"
     book = Workbook()
     sheet = book.active
-    sheet.title = title[:31] or "Sheet1"
+    sheet.title = "".join("-" if ch in "[]:*?/\\" else ch for ch in title)[:31].strip() or "Sheet1"
     for row in rows:
         sheet.append(row)
     for cell in sheet[1]:
         cell.font = Font(bold=True)
     for index, _ in enumerate(rows[0], start=1):
-        sheet.column_dimensions[chr(64 + index)].width = 22
+        sheet.column_dimensions[get_column_letter(index)].width = 22
     out = output_dir / f"{safe_name(title)}.xlsx"
+    ensure_new(out)
     book.save(str(out))
     if not out.is_file() or out.stat().st_size == 0:
         return fail("PACK_EXEC_FAILED", "openpyxl 未产出文件。")
@@ -398,6 +433,7 @@ def three_d_plan(params: dict, output_dir: Path, action: str) -> dict:
         "note": "本机无 3D/泼溅引擎：这里只给参数、计划与外部工具桥，不渲染、不产出网格文件。",
     }
     out = output_dir / "plan.json"
+    ensure_new(out)
     out.write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8")
     return {
         "ok": True,
@@ -429,7 +465,11 @@ def main() -> int:
     if "--request" not in args:
         emit(fail("PACK_BAD_INPUT", "缺少 --request <path>"))
         return 2
-    request_path = Path(args[args.index("--request") + 1])
+    request_index = args.index("--request")
+    if request_index + 1 >= len(args):
+        emit(fail("PACK_BAD_INPUT", "--request 缺少文件路径"))
+        return 2
+    request_path = Path(args[request_index + 1])
     try:
         # utf-8-sig：调用方可能用带 BOM 的编辑器/脚本写请求文件（实测 PowerShell
         # 的 UTF8 编码就带 BOM），BOM 不该让整次执行失败。
@@ -438,11 +478,21 @@ def main() -> int:
         emit(fail("PACK_BAD_INPUT", f"请求文件不可解析：{exc}"))
         return 2
 
+    if not isinstance(request, dict):
+        emit(fail("PACK_BAD_INPUT", "请求 JSON 顶层必须是对象"))
+        return 2
     pack_id = str(request.get("packId", ""))
     action = str(request.get("action", ""))
     params = request.get("params") or {}
-    output_dir = Path(str(request.get("outputDir", "."))).resolve()
-    output_dir.mkdir(parents=True, exist_ok=True)
+    if not isinstance(params, dict):
+        emit(fail("PACK_BAD_INPUT", "params 必须是对象"))
+        return 2
+    try:
+        output_dir = Path(str(request.get("outputDir", "."))).resolve()
+        output_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        emit(fail("PACK_EXEC_FAILED", f"输出目录不可用：{exc}"))
+        return 1
     started = time.time()
 
     try:
@@ -473,9 +523,6 @@ def main() -> int:
     except Exception as exc:  # noqa: BLE001
         result = fail("PACK_EXEC_FAILED", f"{type(exc).__name__}: {exc}")
 
-    result["packId"] = pack_id
-    result["action"] = action
-    result["durationMs"] = int((time.time() - started) * 1000)
     # 只登记真实存在且非空的文件；空文件一律不报成功。
     files = []
     for item in result.get("files") or []:
@@ -486,6 +533,9 @@ def main() -> int:
     result["files"] = files
     if result.get("ok") and not files and action not in ("plan",):
         result = fail("PACK_EMPTY_OUTPUT", "执行成功但没有任何非空文件产出。")
+    result["packId"] = pack_id
+    result["action"] = action
+    result["durationMs"] = int((time.time() - started) * 1000)
     emit(result)
     return 0 if result.get("ok") else 1
 

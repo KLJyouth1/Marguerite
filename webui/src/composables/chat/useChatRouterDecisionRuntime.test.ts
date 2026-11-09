@@ -360,3 +360,24 @@ describe('markEnsembleHandoff', () => {
     expect(scrollToBottom).not.toHaveBeenCalled()
   })
 })
+
+describe('queueRouterDecision', () => {
+  it('carries the automatic effort upgrade reason to the current assistant bubble', () => {
+    const assistant: ChatMessage = { role: 'assistant', text: '', ts: 1, turnId: 'turn-1' }
+    const { runtime, messagesRef } = makeRuntime([
+      { role: 'user', text: 'q', ts: 0, turnId: 'turn-1' },
+      assistant,
+    ])
+
+    runtime.queueRouterDecision({
+      tier: 'c1',
+      model: 'deepseek-v4-pro',
+      turn_id: 'turn-1',
+      effective_effort: 'deep',
+      effort_upgrade_reason: '因命中代码任务升档为深度思考',
+    })
+
+    expect(assistant.effortNotice).toBe('因命中代码任务升档为深度思考')
+    expect(messagesRef.value.find(message => message.role === 'router')?.routerDecision?.effective_effort).toBe('deep')
+  })
+})

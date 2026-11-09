@@ -16,6 +16,7 @@ services:
       # and put the value in a git-ignored .env next to this file.
       # See docs/docker.md for the /control/?token=... login flow.
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      TOKENRHYTHM_API_KEY: ${TOKENRHYTHM_API_KEY:-}
       BRAVE_SEARCH_API_KEY: ${BRAVE_SEARCH_API_KEY:-}
       TZ: ${TZ:-UTC}
     volumes:

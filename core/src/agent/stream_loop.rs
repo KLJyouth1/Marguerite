@@ -410,7 +410,7 @@ struct TurnCheckpointWriter {
 }
 
 impl TurnCheckpointWriter {
-    /// 认领当前回合；返回 `(writer, 是否恢复, 恢复的批次, 起始 round)`。
+    /// 认领当前回合；返回 `(writer, 恢复的批次, 起始 round, 是否已被其他 writer 接管)`。
     ///
     /// 只有 `turn_anchor` 可用（`session + turn-<n>`）时才认领：没有稳定回合标识
     /// 就没有可复现的断点键，此时宁可不落断点，也不伪造。
@@ -422,13 +422,14 @@ impl TurnCheckpointWriter {
         Option<Self>,
         Option<crate::agent::turn_checkpoint::BatchState>,
         u32,
+        bool,
     ) {
         use crate::agent::turn_checkpoint::{CheckpointMessage, Claim, TurnCheckpoint};
         let Some(anchor) = crate::session::turn_anchor::current() else {
-            return (None, None, 1);
+            return (None, None, 1, false);
         };
         if anchor.session != session {
-            return (None, None, 1);
+            return (None, None, 1, false);
         }
         let claim = {
             let mut guard = store.lock().unwrap_or_else(|e| e.into_inner());
@@ -447,6 +448,7 @@ impl TurnCheckpointWriter {
                     }),
                     None,
                     1,
+                    false,
                 )
             }
             Claim::Resumed { checkpoint } => {
@@ -482,9 +484,11 @@ impl TurnCheckpointWriter {
                     }),
                     batch,
                     round,
+                    false,
                 )
             }
-            Claim::Completed | Claim::Stale => (None, None, 1),
+            Claim::Completed => (None, None, 1, false),
+            Claim::Stale => (None, None, 1, true),
         }
     }
 
@@ -493,9 +497,11 @@ impl TurnCheckpointWriter {
         history: &[Message],
         round: u32,
         batch: Option<crate::agent::turn_checkpoint::BatchState>,
-    ) {
+    ) -> Result<()> {
         if self.lost {
-            return;
+            return Err(anyhow!(
+                "turn_checkpoint_stale: 回合已被其他 writer 接管，本次不重复执行"
+            ));
         }
         self.cp.round = round;
         self.cp.messages = history.iter().map(Into::into).collect();
@@ -506,11 +512,19 @@ impl TurnCheckpointWriter {
             .unwrap_or_else(|e| e.into_inner())
             .save(&self.cp);
         self.after_write(outcome);
+        if self.lost {
+            return Err(anyhow!(
+                "turn_checkpoint_stale: 回合已被其他 writer 接管，本次不重复执行"
+            ));
+        }
+        Ok(())
     }
 
-    fn complete(&mut self, history: &[Message], round: u32) {
+    fn complete(&mut self, history: &[Message], round: u32) -> Result<()> {
         if self.lost {
-            return;
+            return Err(anyhow!(
+                "turn_checkpoint_stale: 回合已被其他 writer 接管，本次不重复执行"
+            ));
         }
         self.cp.round = round;
         self.cp.messages = history.iter().map(Into::into).collect();
@@ -521,6 +535,12 @@ impl TurnCheckpointWriter {
             .unwrap_or_else(|e| e.into_inner())
             .complete(&self.cp);
         self.after_write(outcome);
+        if self.lost {
+            return Err(anyhow!(
+                "turn_checkpoint_stale: 回合已被其他 writer 接管，本次不重复执行"
+            ));
+        }
+        Ok(())
     }
 
     fn after_write(&mut self, outcome: crate::agent::turn_checkpoint::SaveOutcome) {
@@ -555,6 +575,7 @@ impl TurnCheckpointWriter {
         tool: &str,
         call: &LlmToolCall,
         args: &HashMap<String, String>,
+        record_new: bool,
     ) -> Option<(crate::agent::turn_checkpoint::EffectOccurrence, bool)> {
         if !crate::tools::reliability::classify_tool(tool).uses_ledger() {
             return None;
@@ -568,6 +589,9 @@ impl TurnCheckpointWriter {
             .find(|e| e.call_id == call.id && e.tool == tool)
         {
             return Some((existing.clone(), true));
+        }
+        if !record_new {
+            return None;
         }
         let scope = crate::tools::reliability::ToolExecutionScope::ambient();
         let key = crate::tools::reliability::idempotency_key(&scope, tool, args);
@@ -852,13 +876,20 @@ where
     // 不能每轮清空——否则模型每次重试都会再被拒一次，直到预算耗尽。
     let mut corrected_capabilities = std::collections::HashSet::new();
     // 回合级断点：有稳定回合锚点才落盘；有未完成断点则从这里续跑。
-    let (mut cp_writer, resume_batch, start_round) = match (checkpoint, session.as_deref()) {
-        (Some(store), Some(sess)) => {
-            let (writer, batch, round) = TurnCheckpointWriter::claim(store, sess, history);
-            (writer, batch, round)
-        }
-        _ => (None, None, 1),
-    };
+    let (mut cp_writer, resume_batch, start_round, checkpoint_stale) =
+        match (checkpoint, session.as_deref()) {
+            (Some(store), Some(sess)) => {
+                let (writer, batch, round, stale) =
+                    TurnCheckpointWriter::claim(store, sess, history);
+                (writer, batch, round, stale)
+            }
+            _ => (None, None, 1, false),
+        };
+    if checkpoint_stale {
+        return Err(anyhow!(
+            "turn_checkpoint_stale: 回合已被其他 writer 接管，本次不重复执行"
+        ));
+    }
     let mut resume_round: Option<(u32, crate::agent::turn_checkpoint::BatchState)> =
         resume_batch.map(|batch| (start_round, batch));
     let mut network_recovery = network_recovery_policy.map_or_else(
@@ -971,7 +1002,7 @@ where
             // 本轮模型请求前落断点：崩溃在流式阶段时，重试会从本轮重新请求，
             // 已完成的批次则从 pending 调用继续。
             if let Some(w) = cp_writer.as_mut() {
-                w.save(history, round, None);
+                w.save(history, round, None)?;
             }
             let active_tools = disclosure
                 .as_ref()
@@ -1000,7 +1031,7 @@ where
                                 partial_retry_messages(history, &agg)
                             {
                                 if let Some(w) = cp_writer.as_mut() {
-                                    w.save(&checkpoint_messages, round, None);
+                                    w.save(&checkpoint_messages, round, None)?;
                                 }
                                 round_messages = resume_messages;
                                 continue_partial = true;
@@ -1037,7 +1068,7 @@ where
                                     partial_retry_messages(history, &agg)
                                 {
                                     if let Some(w) = cp_writer.as_mut() {
-                                        w.save(&checkpoint_messages, round, None);
+                                        w.save(&checkpoint_messages, round, None)?;
                                     }
                                     round_messages = resume_messages;
                                     continue_partial = true;
@@ -1063,6 +1094,18 @@ where
                     // A1-4：累计本 turn token（流末给出的 usage）。
                     if let Some(u) = &chunk.usage {
                         budget.record_tokens(u.total_tokens as u64);
+                        if let Some(sess) = session.as_deref() {
+                            crate::context::budget_ledger::reconcile_and_store(
+                                sess,
+                                crate::context::budget_ledger::ProviderUsage {
+                                    prompt_tokens: u.prompt_tokens as u64,
+                                    completion_tokens: u.completion_tokens as u64,
+                                    cache_read_tokens: u.cache_read_input_tokens as u64,
+                                    cache_creation_tokens: u.cache_creation_input_tokens as u64,
+                                    reasoning_tokens: u.reasoning_tokens as u64,
+                                },
+                            );
+                        }
                     }
                     if let Some(t) = &chunk.thinking {
                         if !t.is_empty() {
@@ -1128,7 +1171,7 @@ where
                     timestamp: Utc::now(),
                 });
                 if let Some(w) = cp_writer.as_mut() {
-                    w.complete(history, round);
+                    w.complete(history, round)?;
                 }
                 let _ = events.send(AgentEvent::Done { text: text.clone() }).await;
                 return Ok(text);
@@ -1267,41 +1310,12 @@ where
         for (i, tc) in tool_calls.iter().enumerate().skip(results.len()) {
             let args = parse_tool_args(&tc.arguments);
             let semantics = crate::tools::reliability::classify_tool(&tc.name);
-            // 断点恢复保护：本次调用在上一进程已登记过「外写序号」且是非幂等写时绝不重放；
-            // 只有现有账本明确 completed 才交给工具层复用缓存结果（不会真派发）。
-            let mut skip_unknown: Option<String> = None;
-            if let Some(w) = cp_writer.as_mut() {
-                let (effect, pre_existing) = match w.note_effect(&tc.name, tc, &args) {
-                    Some((occurrence, restored)) => (Some(occurrence), restored),
-                    None => (None, false),
-                };
-                if pre_existing && !semantics.is_idempotent() {
-                    let completed = match crate::session::turn_anchor::current() {
-                        Some(anchor) => effect
-                            .as_ref()
-                            .map(|e| {
-                                ledger_has_completed(&anchor.session, &anchor.turn, &e.idem_key)
-                            })
-                            .unwrap_or(false),
-                        // 无稳定回合锚点：无法证明账本同键，按未知处理（宁可不重放）。
-                        None => false,
-                    };
-                    if !completed {
-                        skip_unknown = Some(
-                            effect
-                                .as_ref()
-                                .map(|e| e.idem_key.clone())
-                                .unwrap_or_default(),
-                        );
-                    }
-                }
-                // 执行前落盘：pending = 本调用，done = 已完成的同批结果。
-                let batch =
-                    build_batch_state(&tool_calls, &results, &replayed_flags, i, &round_thinking);
-                w.save(history, round, Some(batch));
-            }
-            let replayed = skip_unknown.is_some();
-
+            let discovery_call = disclosure
+                .as_ref()
+                .is_some_and(|d| d.is_discovery_tool(&tc.name));
+            let schema_permitted = disclosure
+                .as_ref()
+                .is_none_or(|d| d.permits(&tc.name));
             // 矩阵拒绝 / 需确认但无宿主 → 不执行（fail-closed），结果里写明真实原因。
             let approval_error: Option<ToolResult> =
                 approvals.get(i).and_then(|a| a.as_ref()).and_then(|a| {
@@ -1328,6 +1342,79 @@ where
                         None
                     }
                 });
+            let precheck_passed = approval_error.is_none() && !discovery_call && schema_permitted;
+            let self_probe_error = if precheck_passed {
+                crate::agent::introspection::self_probe_denial(
+                    &request_text,
+                    &tc.name,
+                    &tc.arguments,
+                )
+            } else {
+                None
+            };
+            let capability_error = if precheck_passed && self_probe_error.is_none() {
+                crate::agent::capability_guard::check(
+                    &tc.name,
+                    &args,
+                    &disclosure
+                        .as_ref()
+                        .map(|d| {
+                            d.active_tools()
+                                .into_iter()
+                                .map(|tool| tool.name)
+                                .collect::<Vec<_>>()
+                        })
+                        .unwrap_or_default(),
+                    &mut corrected_capabilities,
+                )
+            } else {
+                None
+            };
+            let may_execute = precheck_passed
+                && self_probe_error.is_none()
+                && capability_error.is_none();
+
+            // 只有真正进入执行分派时才登记外写。审批/schema/守卫拒绝从未产生副作用，
+            // 不得让恢复路径把这些调用误报成 TOOL_OUTCOME_UNKNOWN。
+            let mut skip_unknown: Option<String> = None;
+            if let Some(w) = cp_writer.as_mut() {
+                let (effect, pre_existing) = match w.note_effect(&tc.name, tc, &args, may_execute) {
+                    Some((occurrence, restored)) => (Some(occurrence), restored),
+                    None => (None, false),
+                };
+                if pre_existing && !semantics.is_idempotent() {
+                    let completed = match crate::session::turn_anchor::current() {
+                        Some(anchor) => effect
+                            .as_ref()
+                            .map(|e| {
+                                ledger_has_completed(&anchor.session, &anchor.turn, &e.idem_key)
+                            })
+                            .unwrap_or(false),
+                        // 无稳定回合锚点：无法证明账本同键，按未知处理（宁可不重放）。
+                        None => false,
+                    };
+                    if !completed {
+                        skip_unknown = Some(
+                            effect
+                                .as_ref()
+                                .map(|e| e.idem_key.clone())
+                                .unwrap_or_default(),
+                        );
+                    }
+                }
+                // 执行前落盘：pending = 本调用，done = 已完成的同批结果。
+                let batch = build_batch_state(
+                    &tool_calls,
+                    &results,
+                    &replayed_flags,
+                    i,
+                    &round_thinking,
+                );
+                if may_execute {
+                    w.save(history, round, Some(batch))?;
+                }
+            }
+            let replayed = skip_unknown.is_some();
 
             let result: Result<Vec<ToolResult>> = if let Some(key) = skip_unknown {
                 tracing::warn!(
@@ -1347,10 +1434,7 @@ where
                 }])
             } else if let Some(err) = approval_error {
                 Ok(vec![err])
-            } else if disclosure
-                .as_ref()
-                .is_some_and(|d| d.is_discovery_tool(&tc.name))
-            {
+            } else if discovery_call {
                 if let Some(disclosure) = disclosure.as_mut() {
                     let args = serde_json::from_str::<serde_json::Value>(&tc.arguments)
                         .unwrap_or(serde_json::Value::Null);
@@ -1366,7 +1450,7 @@ where
                         .execute_sequential(vec![CycleToolCall::new(&tc.name, args)])
                         .await
                 }
-            } else if disclosure.as_ref().is_some_and(|d| !d.permits(&tc.name)) {
+            } else if !schema_permitted {
                 Ok(vec![ToolResult::Error {
                     message: format!(
                         "工具 `{}` 尚未加载参数 schema。请先调用 `{}` 并描述所需能力，再在下一轮调用该工具。",
@@ -1374,28 +1458,11 @@ where
                     ),
                     code: "TOOL_SCHEMA_NOT_LOADED".to_string(),
                 }])
-            } else if let Some((code, message)) = crate::agent::introspection::self_probe_denial(
-                &request_text,
-                &tc.name,
-                &tc.arguments,
-            ) {
+            } else if let Some((code, message)) = self_probe_error {
                 // A1：直答轮里禁止用 shell 探测本机（netstat / Get-Process / ps），
                 // 结果直接写回模型并要求它直接作答，而不是执行后再等下一轮重试。
                 Ok(vec![ToolResult::Error { message, code }])
-            } else if let Some(blocked) = crate::agent::capability_guard::check(
-                &tc.name,
-                &args,
-                &disclosure
-                    .as_ref()
-                    .map(|d| {
-                        d.active_tools()
-                            .into_iter()
-                            .map(|tool| tool.name)
-                            .collect::<Vec<_>>()
-                    })
-                    .unwrap_or_default(),
-                &mut corrected_capabilities,
-            ) {
+            } else if let Some(blocked) = capability_error {
                 Ok(vec![blocked])
             } else {
                 cycle
@@ -1419,7 +1486,7 @@ where
                             i + 1,
                             &round_thinking,
                         );
-                        w.save(history, round, Some(batch));
+                        w.save(history, round, Some(batch))?;
                     }
                 }
                 Err(e) => {
@@ -1492,13 +1559,33 @@ where
                 .checkpoint_id
                 .clone()
                 .unwrap_or_else(|| breaker.task_id().to_string());
-            let message =
-                format!("工具回路已暂停（可回滚）：checkpoint_id={checkpoint_id}；原因：{reason}");
-            tracing::warn!(
-                checkpoint_id = %checkpoint_id,
-                %reason,
-                "工具回路熔断：已暂停并落回滚点，等待操作员回滚/重放"
-            );
+            let paused = crate::agent::task_checkpoint::default_store()
+                .ok()
+                .and_then(|store| {
+                    breaker.pause_with_rollback_point(
+                        &store,
+                        session.as_deref().unwrap_or("agent"),
+                        "智能体流式工具回路",
+                    )
+                });
+            let message = if paused.is_some() {
+                format!("工具回路已暂停（可回滚）：checkpoint_id={checkpoint_id}；原因：{reason}")
+            } else {
+                format!("工具回路已暂停，但回滚点写入失败：checkpoint_id={checkpoint_id}；原因：{reason}")
+            };
+            if paused.is_some() {
+                tracing::warn!(
+                    checkpoint_id = %checkpoint_id,
+                    %reason,
+                    "工具回路熔断：已暂停并落回滚点，等待操作员回滚/重放"
+                );
+            } else {
+                tracing::warn!(
+                    checkpoint_id = %checkpoint_id,
+                    %reason,
+                    "工具回路熔断：已暂停，但回滚点写入失败"
+                );
+            }
             let _ = events
                 .send(AgentEvent::Error {
                     message: message.clone(),
@@ -1599,7 +1686,7 @@ where
         // 批次已回灌转录：落「轮间断点」（batch=None，round=下一轮）。
         // 崩溃在下一轮模型请求之前时，恢复直接从下一轮开始，不重放任何工具。
         if let Some(w) = cp_writer.as_mut() {
-            w.save(history, round.saturating_add(1), None);
+            w.save(history, round.saturating_add(1), None)?;
         }
     }
 
@@ -2298,6 +2385,70 @@ mod tests {
         dir.join("turn-checkpoints.db")
     }
 
+    #[tokio::test]
+    async fn stale_checkpoint_fence_stops_old_execution_before_next_model_round() {
+        use crate::agent::turn_checkpoint::{Claim, SharedTurnCheckpoint, TurnCheckpointStore};
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        let session = format!("mgt-cp-stale-{}", uuid::Uuid::new_v4());
+        let anchor = crate::session::turn_anchor::TurnAnchor::from_persisted_count(&session, 1)
+            .expect("anchor");
+        let shared: SharedTurnCheckpoint = Arc::new(std::sync::Mutex::new(
+            TurnCheckpointStore::open(Some(cp_store_path())).unwrap(),
+        ));
+        let calls = Arc::new(AtomicUsize::new(0));
+        let calls_seen = calls.clone();
+        let store_seen = shared.clone();
+        let session_seen = session.clone();
+        let mut history = vec![user("旧执行体必须停止")];
+        let (tx, _rx) = mpsc::channel(64);
+
+        let result = crate::session::turn_anchor::scope(anchor, async move {
+            run_tool_loop_streaming_inner(
+                &mut history,
+                StreamingLoopParams {
+                    registry: echo_registry(),
+                    disclosure: None,
+                    events: tx,
+                    max_rounds: 4,
+                    session: Some(session.clone()),
+                    limits: crate::agent::turn_budget::limits_from_env(),
+                    checkpoint: Some(shared),
+                    provider_base_url: None,
+                    network_recovery_policy: None,
+                },
+                move |_m, _tools| {
+                    let round = calls_seen.fetch_add(1, Ordering::SeqCst) + 1;
+                    let result = if round == 1 {
+                        let taken = store_seen.lock().unwrap().claim(
+                            &session_seen,
+                            "turn-1",
+                            "new-writer",
+                        );
+                        assert!(matches!(taken, Claim::Resumed { .. }));
+                        Ok(synthetic_stream(vec![tool_chunk("read_file", "{\"m\":\"x\"}")]))
+                    } else {
+                        Ok(synthetic_stream(vec![
+                            text_chunk("旧执行体不应完成"),
+                            finish_chunk("stop"),
+                        ]))
+                    };
+                    std::future::ready(result)
+                },
+            )
+            .await
+        })
+        .await;
+
+        let error = result.expect_err("stale 后旧执行体必须终止").to_string();
+        assert!(error.contains("turn_checkpoint_stale"), "{error}");
+        assert_eq!(
+            calls.load(Ordering::SeqCst),
+            1,
+            "stale 后不得再请求下一轮模型"
+        );
+    }
+
     /// kill -9 语义：任务在工具执行中被 abort（进程内等价于强杀，checkpoint 已落盘），
     /// 恢复后 pending=1 且只续跑一次；同一副作用计数恒为 1（不重放）。
     #[tokio::test]
@@ -2473,19 +2624,20 @@ mod tests {
             },
             move |_m, _tools| {
                 let attempt = attempts_seen.fetch_add(1, Ordering::SeqCst) + 1;
-                async move {
-                    if attempt == 1 {
-                        return Err(crate::model::error_taxonomy::ProviderError::new(
-                            crate::model::error_taxonomy::ProviderErrorClass::Network,
-                            "connection refused by programmable provider",
-                        )
-                        .into());
-                    }
+                // 显式返回 Future：闭包需要 FnMut，不能把 attempts_seen 移进 async 块。
+                let result: Result<StreamReceiver> = if attempt == 1 {
+                    Err(crate::model::error_taxonomy::ProviderError::new(
+                        crate::model::error_taxonomy::ProviderErrorClass::Network,
+                        "connection refused by programmable provider",
+                    )
+                    .into())
+                } else {
                     Ok(synthetic_stream(vec![
                         text_chunk("网络恢复后继续"),
                         finish_chunk("stop"),
                     ]))
-                }
+                };
+                std::future::ready(result)
             },
         )
         .await

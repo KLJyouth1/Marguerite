@@ -1,0 +1,83 @@
+{
+  "task_id": "HumanEval/0",
+  "arm": "edg_off",
+  "model_calls": 2,
+  "actor_tokens": 0,
+  "prompt_tokens": 0,
+  "total_tokens": 0,
+  "usage_estimated": true,
+  "attempts": 0,
+  "repairs": 0,
+  "test_runs": 0,
+  "submit_runs": 0,
+  "skipped_callbacks": 0,
+  "human_interventions": 0,
+  "pass_at_1": false,
+  "compile_pass": false,
+  "test_pass": false,
+  "success": false,
+  "submitted": false,
+  "artifact_complete": false,
+  "required_steps_complete": false,
+  "protocol_errors": [],
+  "guard_events": [
+    {
+      "reason": "DISABLED",
+      "node_id": null,
+      "upstream_calls": 1
+    }
+  ],
+  "test_history": [
+    {
+      "attempt": 0,
+      "reused": false,
+      "solution_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "compile_pass": false,
+      "test_pass": false,
+      "exit_code": null,
+      "stdout": "",
+      "stderr": "NO_SOLUTION"
+    }
+  ],
+  "raw_responses": [],
+  "raw_response_paths": [
+    "raw/edg_off/HumanEval_0/call-001.json",
+    "raw/edg_off/HumanEval_0/call-002.json"
+  ],
+  "initial_code": "",
+  "final_code": "",
+  "tested_solution_hash": "",
+  "turn": {
+    "accepted": true,
+    "task_id": "turn-3c5aa11c-1165-49b8-ad4a-a910702b6103",
+    "workspace_id": "ws-abbc073129ae977c",
+    "terminal": {
+      "type": "event",
+      "event": "session.event.error",
+      "payload": {
+        "code": "NETWORK",
+        "message": "Could not reach the model provider (network error).",
+        "model": "deepseek-v4-flash",
+        "provider": "custom:127.0.0.1:52893",
+        "http_status": null,
+        "provider_code": null,
+        "request_id": "req-7a0708bd-336e-4fff-9e49-491611acaff3",
+        "occurred_at": "2026-11-06T16:57:06.306109700+00:00",
+        "error_class": "provider_unreachable",
+        "attempt": 1,
+        "task_id": "turn-3c5aa11c-1165-49b8-ad4a-a910702b6103"
+      },
+      "meta": {
+        "session": "harnessmm.edg_off.HumanEval_0",
+        "ts": "2026-11-06T16:57:06.326496+00:00",
+        "trace_id": "3c7b217f-7981-466c-bdcd-f4ed3fda53df",
+        "v": 1
+      },
+      "seq": 83
+    },
+    "text": "Could not reach the model provider (network error)."
+  },
+  "wall_seconds": 836.0,
+  "binary_sha256": "ff6038c9a52696679ecbfe0c9a9c9fa8dcc634f435934695143bd131c8e858a5",
+  "workspace": "D:\\Downloads\\Marguerite\\bench\\harnessmm\\results\\product-smoke-20261107-c\\work\\edg_off\\HumanEval_0\\workspace"
+}

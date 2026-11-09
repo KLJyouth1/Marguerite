@@ -20,11 +20,14 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 GUI = Path("gui/src-tauri")
 WEBUI = Path("webui/src")
 
+READ_FILES: set[str] = set()
+
 
 def read(root: Path, relative: str) -> str:
     path = root / relative
     if not path.is_file():
         raise FileNotFoundError(relative)
+    READ_FILES.add(str(path))
     return path.read_text(encoding="utf-8", errors="replace")
 
 
@@ -195,9 +198,14 @@ def main() -> int:
     args = parser.parse_args()
     root = args.root.resolve()
     errors = audit(root)
+    scanned = len(READ_FILES)
+    print(f"SCANNED={scanned}")
     for error in errors:
         print(f"[FAIL] {error}")
     if errors:
+        return 1
+    if scanned == 0:
+        print("[FAIL] 扫描面为 0：审计没有读到任何契约文件", file=sys.stderr)
         return 1
     print("[PASS] license public/internal channel and private consumer fingerprints")
     if args.self_test:

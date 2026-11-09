@@ -189,9 +189,13 @@ export interface SandboxPathListResponse {
 }
 
 export interface ProjectWorkspaceHistoryDeleteResponse {
+  ok?: boolean
+  error?: string
+  code?: string
   workspaceId?: string
   deletedTaskCount?: number
   deletedSessionKeys?: string[]
+  failedSessionKeys?: string[]
 }
 
 /** One title/subject match from `sessions.search`. */
@@ -529,6 +533,13 @@ export interface ChatSendParams {
    * 落库的用户消息仍是原文，避免把整份文件内容写进会话台账。
    */
   contextRefs?: Array<{ kind: string; id: string; label?: string; path?: string }>
+  /** 本轮显式启用的能力实体；core 预载技能、展开插件技能并限定 MCP 服务范围。 */
+  capabilityRefs?: Array<{
+    kind: 'skill' | 'mcp' | 'plugin'
+    id: string
+    label?: string
+    description?: string
+  }>
   /**
    * 深度思考开关（DeepSeek thinking/reasoning 模式）。
    * 为 true 时请求编排层开启模型推理链，并在多轮对话中回传 reasoning_content
@@ -545,7 +556,11 @@ export interface ChatSendParams {
    * 四档能力已接通，实际只发得出 `thinking: true`。故此处改回真实 wire 名，
    * 类型与后端参数名一一对应，避免下次再有人照着一个假字段写代码。
    */
-  effort?: 'off' | 'normal' | 'deep' | 'max' | (string & {})
+  effort?: 'off' | 'normal' | 'deep' | 'xhigh' | 'max' | (string & {})
+  /** 是否允许 Long/Code 自动升 deep；手动值始终优先。 */
+  effortAutoUpgrade?: boolean
+  /** true = 用户显式档位；false = 全局默认 normal，可自动升档。 */
+  effortManual?: boolean
   [key: string]: unknown
 }
 
@@ -803,6 +818,9 @@ export interface RouterDecisionPayload extends SessionEventPayload {
   routed_model?: string
   source?: string
   routing_applied?: boolean
+  /** 本轮实际生效档位与自动升档原因；无升档时 reason 为空。 */
+  effective_effort?: string
+  effort_upgrade_reason?: string
   /** Bloom 融合路由的 AI 自动编排形态（Solo Agent / MAX Dual-Leader / Expert Team / Cluster）。 */
   strategy?: string
   decision?: RouterDecision

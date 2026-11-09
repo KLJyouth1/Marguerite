@@ -407,6 +407,34 @@ class LongTermMemoryStore:
 
     async def _ensure_schema(self) -> None:
         assert self._db is not None
+
+        # Check compatibility before any DDL or migration can mutate the index.
+        stored_version = None
+        async with self._db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'meta'"
+        ) as cur:
+            meta_exists = await cur.fetchone() is not None
+        if meta_exists:
+            async with self._db.execute(
+                "SELECT value FROM meta WHERE key = ?", (META_KEY,)
+            ) as cur:
+                row = await cur.fetchone()
+            stored_version = row[0] if row else None
+        if stored_version is not None and stored_version != SCHEMA_VERSION:
+            self._read_only_reason = (
+                f"记忆索引版本不兼容（stored={stored_version}, expected={SCHEMA_VERSION}）；"
+                "保留原始索引，禁止清空、重建和写回"
+            )
+            await self._db.rollback()
+            await self._db.execute("PRAGMA query_only=ON")
+            logger.warning(
+                "memory_read_only",
+                reason="schema_version_mismatch",
+                stored=stored_version,
+                expected=SCHEMA_VERSION,
+            )
+            raise MemoryReadOnlyError(self._read_only_reason)
+
         await self._db.execute(DDL_FILES)
         await self._db.execute(DDL_CHUNKS)
         await self._db.execute(DDL_EMBEDDING_CACHE)
@@ -423,30 +451,6 @@ class LongTermMemoryStore:
             await self._db.execute("DROP TABLE chunks_fts")
 
         await self._db.execute(DDL_FTS)
-
-        # --- Schema version check ---
-        async with self._db.execute("SELECT value FROM meta WHERE key = ?", (META_KEY,)) as cur:
-            row = await cur.fetchone()
-
-        stored_version = row[0] if row else None
-
-        if stored_version is not None and stored_version != SCHEMA_VERSION:
-            # Schema mismatch — drop everything for rebuild
-            # Order matters: drop FTS first (references chunks data), then chunks, then files
-            logger.info("schema_version_mismatch", stored=stored_version, expected=SCHEMA_VERSION)
-            await self._db.execute("DROP TABLE IF EXISTS chunks_fts")
-            await self._db.execute("DROP TABLE IF EXISTS chunks")
-            await self._db.execute("DROP TABLE IF EXISTS files")
-            await self._db.execute("DROP TABLE IF EXISTS embedding_cache")
-            try:
-                await self._db.execute("DROP TABLE IF EXISTS chunks_vec")
-            except Exception:
-                pass  # chunks_vec may not exist if sqlite-vec was never loaded
-            # Recreate core tables (chunks_vec recreated lazily by _ensure_vec_table)
-            await self._db.execute(DDL_FILES)
-            await self._db.execute(DDL_CHUNKS)
-            await self._db.execute(DDL_EMBEDDING_CACHE)
-            await self._db.execute(DDL_FTS)
 
         # Populate FTS from existing chunks if empty (after migration or fresh DB)
         async with self._db.execute("SELECT count(*) FROM chunks_fts") as cur:

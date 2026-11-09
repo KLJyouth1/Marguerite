@@ -12,6 +12,8 @@ import urllib.parse
 import urllib.request
 from typing import Any
 
+MAX_WEATHER_RESPONSE_BYTES = 2 * 1024 * 1024
+
 
 def _extract_location(raw: str) -> str:
     text = (raw or "").strip()
@@ -53,7 +55,10 @@ def _fetch_wttr_json(location: str, timeout: float) -> dict[str, Any]:
         headers={"User-Agent": "OpenSquilla-weather-skill/0.1"},
     )
     with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
-        return json.loads(resp.read().decode("utf-8", errors="replace"))
+        raw = resp.read(MAX_WEATHER_RESPONSE_BYTES + 1)
+        if len(raw) > MAX_WEATHER_RESPONSE_BYTES:
+            raise ValueError("weather response exceeds size limit")
+        return json.loads(raw.decode("utf-8", errors="replace"))
 
 
 def _pick_current(payload: dict[str, Any]) -> dict[str, str]:

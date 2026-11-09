@@ -44,6 +44,24 @@ describe('validateWorldSpec', () => {
     ]
     expect(validateWorldSpec(w).join('\n')).toMatch(/duplicate/)
   })
+
+  it('rejects empty ids, non-finite radii and unknown reward titles', () => {
+    const emptyRegion = defaultWorldSpec()
+    emptyRegion.regions[0].id = '   '
+    expect(validateWorldSpec(emptyRegion).join('\n')).toMatch(/duplicate\/empty region id/)
+
+    const emptyQuest = defaultWorldSpec()
+    emptyQuest.initialQuests[0].id = ''
+    expect(validateWorldSpec(emptyQuest).join('\n')).toMatch(/duplicate\/empty quest id/)
+
+    const badRadius = defaultWorldSpec()
+    badRadius.regions[0].radius = Number.NaN
+    expect(validateWorldSpec(badRadius).join('\n')).toMatch(/radius/)
+
+    const badTitle = defaultWorldSpec()
+    badTitle.initialQuests[0].rewardTitle = 'not-a-title'
+    expect(validateWorldSpec(badTitle).join('\n')).toMatch(/rewardTitle/)
+  })
 })
 
 describe('specFromDescription (interactive generation closed loop)', () => {

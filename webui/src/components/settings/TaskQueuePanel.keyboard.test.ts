@@ -32,10 +32,12 @@ async function settle(times = 12) {
   for (let i = 0; i < times; i++) await Promise.resolve()
 }
 
-async function mountPanel() {
+async function mountPanel(
+  implementation?: (method: string, params?: Record<string, unknown>) => Promise<unknown>,
+) {
   vi.resetModules()
   document.body.innerHTML = ''
-  const call = vi.fn(async (method: string, params?: Record<string, unknown>) => {
+  const call = vi.fn(implementation ?? (async (method: string, params?: Record<string, unknown>) => {
     if (method === 'queue.list') return { items: makeItems() }
     if (method === 'queue.enqueue') {
       expect(params?.title).toBeTruthy()
@@ -46,7 +48,7 @@ async function mountPanel() {
       return { ok: true }
     }
     throw new Error(`unexpected method: ${method}`)
-  })
+  }))
   vi.doMock('@/stores/rpc', () => ({
     useRpcStore: () => ({ waitForConnection: vi.fn(async () => {}), call }),
   }))
@@ -122,5 +124,42 @@ describe('M3-E3 键盘可操作性（TaskQueuePanel）', () => {
     up!.click()
     await settle()
     expect(call).toHaveBeenCalledWith('queue.move', { id: 'q1', direction: 'up' })
+  })
+
+  it('keeps an enqueue rejection visible and preserves the draft', async () => {
+    const call = vi.fn(async (method: string) => {
+      if (method === 'queue.list') return { items: makeItems() }
+      if (method === 'queue.enqueue') return { ok: false, error: 'queue persistence denied' }
+      throw new Error(`unexpected method: ${method}`)
+    })
+    const { el } = await mountPanel(call)
+    const title = el.querySelector<HTMLInputElement>('input[aria-label="Task title"]')!
+    title.value = '保留这条草稿'
+    title.dispatchEvent(new Event('input', { bubbles: true }))
+    await settle()
+    const enqueue = Array.from(el.querySelectorAll<HTMLButtonElement>('button'))
+      .find(button => button.textContent?.trim() === 'Enqueue')!
+
+    enqueue.click()
+    await settle()
+
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain('queue persistence denied')
+    expect(title.value).toBe('保留这条草稿')
+    expect(el.textContent).not.toContain('Task enqueued')
+  })
+
+  it('preserves an operation rejection after refreshing the queue truth', async () => {
+    const call = vi.fn(async (method: string) => {
+      if (method === 'queue.list') return { items: makeItems() }
+      if (method === 'queue.move') return { ok: false, error: 'task cannot move' }
+      throw new Error(`unexpected method: ${method}`)
+    })
+    const { el } = await mountPanel(call)
+    el.querySelector<HTMLButtonElement>('button[aria-label="Move up"]')!.click()
+    await settle()
+
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain('task cannot move')
+    expect(el.textContent).not.toContain('moved up')
+    expect(call.mock.calls.filter(([method]) => method === 'queue.list')).toHaveLength(2)
   })
 })

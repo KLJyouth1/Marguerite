@@ -43,10 +43,8 @@ from typing import Any
 
 # 控制台代码页在中文 Windows 上是 cp936；报告里有中文标签，直接 print 会炸。
 for _stream in (sys.stdout, sys.stderr):
-    try:
+    if hasattr(_stream, "reconfigure"):
         _stream.reconfigure(encoding="utf-8", errors="replace")
-    except Exception:  # pragma: no cover - 极老的 stdlib / 非 tty
-        pass
 
 TERMINAL_EVENTS = ("session.event.done",)
 TIMEOUT_S = 180.0
@@ -144,11 +142,12 @@ async def open_rpc(url: str, guest_key: str) -> WsRpc:
         # 首帧可能是 hello/challenge，先吞掉再正式 connect（与既有探针一致）。
         try:
             await asyncio.wait_for(ws.recv(), 5)
-        except (asyncio.TimeoutError, Exception):
-            pass
+        except asyncio.TimeoutError:
+            print("[WARN] 网关未在 5s 内发送首帧，继续显式 connect")
         await rpc.connect(guest_key)
     except BenchError:
-        pass  # guest 连接回执缺失也继续：call() 会如实报错
+        await ws.close()
+        raise
     return rpc
 
 
@@ -303,6 +302,7 @@ def spawn_gateway(port: int, keep_dir: bool = False) -> tuple[subprocess.Popen, 
     env = dict(os.environ)
     # Windows 上 dirs::home_dir() 不认 USERPROFILE/HOME（AGENTS §4）—— 必须用显式覆盖 + LOCALAPPDATA。
     env["MARGUERITE_CONFIG_DIR"] = str(home / "marguerite-config")
+    env["MARGUERITE_DATA_DIR"] = str(home / "data")
     env["LOCALAPPDATA"] = str(local)
     proc = subprocess.Popen([str(exe), "gateway", "--port", str(port)], env=env, cwd=str(root))
     ready = False
@@ -392,11 +392,13 @@ async def run_bench(args: argparse.Namespace) -> int:
         }
         out = Path(args.out_dir)
         out.mkdir(parents=True, exist_ok=True)
-        stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d")
+        stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d-%H%M%S")
         json_path = out / f"cache-bench-{stamp}.json"
         md_path = out / f"cache-bench-{stamp}.md"
-        json_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-        md_path.write_text(render_markdown(report), encoding="utf-8")
+        with json_path.open("x", encoding="utf-8") as fh:
+            fh.write(json.dumps(report, ensure_ascii=False, indent=2))
+        with md_path.open("x", encoding="utf-8") as fh:
+            fh.write(render_markdown(report))
         print(f"[OK  ] 报告：{json_path}")
         print(f"[OK  ] 报告：{md_path}")
         verdict = summary["verdict"] if kind == "live" else f"{verdict} (mock —— 不是上游缓存证据)"
@@ -542,8 +544,9 @@ def main() -> int:
                 proc.wait(10)
             except subprocess.TimeoutExpired:
                 proc.kill()
+                proc.wait()
         if home is not None and os.environ.get("CACHE_BENCH_KEEP_TMP") != "1":
-            shutil.rmtree(home, ignore_errors=True)
+            shutil.rmtree(home)
 
 
 if __name__ == "__main__":

@@ -43,6 +43,21 @@ pub fn state(params: &Value) -> Value {
     engine::rpc_state(project_id, session, &workspace)
 }
 
+fn rollback_version(params: &Value) -> Result<u32, &'static str> {
+    let version = params
+        .get("version")
+        .and_then(Value::as_u64)
+        .or_else(|| {
+            params
+                .get("version")
+                .and_then(Value::as_str)
+                .and_then(|s| s.trim().parse::<u64>().ok())
+        })
+        .filter(|version| *version > 0)
+        .ok_or("缺少 version（要回退到哪一版，从 1 起）")?;
+    u32::try_from(version).map_err(|_| "version 超出支持的 u32 范围")
+}
+
 /// `media.edit.rollback`：回退到指定版本，并产出**新版本**（不删除历史）。
 pub fn rollback(params: &Value) -> Value {
     let workspace = workspace_from(params);
@@ -56,23 +71,38 @@ pub fn rollback(params: &Value) -> Value {
             })
         }
     };
-    let version = params
-        .get("version")
-        .and_then(Value::as_u64)
-        .or_else(|| {
-            params
-                .get("version")
-                .and_then(Value::as_str)
-                .and_then(|s| s.trim().parse::<u64>().ok())
-        })
-        .unwrap_or(0);
-    if version == 0 {
-        return json!({
-            "ok": false,
-            "code": "EDIT_INVALID_PARAMS",
-            "error": "缺少 version（要回退到哪一版，从 1 起）",
-        });
-    }
+    let version = match rollback_version(params) {
+        Ok(version) => version,
+        Err(error) => {
+            return json!({
+                "ok": false,
+                "code": "EDIT_INVALID_PARAMS",
+                "error": error,
+            })
+        }
+    };
     let runner = SystemMediaRunner;
-    engine::rpc_rollback(project_id, version as u32, &workspace, &runner)
+    engine::rpc_rollback(project_id, version, &workspace, &runner)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rollback_version_rejects_u32_overflow_instead_of_truncating() {
+        let overflow = u64::from(u32::MAX) + 1;
+        assert_eq!(
+            rollback_version(&json!({ "version": overflow })),
+            Err("version 超出支持的 u32 范围")
+        );
+        assert_eq!(
+            rollback_version(&json!({ "version": overflow.to_string() })),
+            Err("version 超出支持的 u32 范围")
+        );
+        assert_eq!(
+            rollback_version(&json!({ "version": u32::MAX })),
+            Ok(u32::MAX)
+        );
+    }
 }

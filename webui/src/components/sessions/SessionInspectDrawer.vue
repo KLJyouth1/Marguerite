@@ -184,13 +184,13 @@
           class="btn btn--ghost"
           :disabled="Boolean(lifecycleBusy)"
           @click="resumeSession"
-        >sessions.resume</button>
+        >{{ t('cronSkills.list.resume') }}</button>
         <button
           type="button"
           class="btn btn--ghost"
           :disabled="Boolean(lifecycleBusy)"
           @click="replaySession"
-        >sessions.replay</button>
+        >{{ t('harness.detail.replay') }}</button>
       </footer>
     </aside>
   </div>

@@ -102,3 +102,15 @@ def test_applies_to_empty_source_creates_first_commit(tmp_path):
     assert (repo / "a.txt").read_text() == "blue\n"
     assert (repo / "src" / "index.ts").exists()
     assert _git(repo, "rev-parse", "HEAD").stdout.strip()  # first commit created
+
+
+def test_status_failure_is_not_reported_as_clean(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        workspace,
+        "_git",
+        lambda *args, **kwargs: subprocess.CompletedProcess(
+            args=["git", "status"], returncode=128, stdout="", stderr="repository unavailable"
+        ),
+    )
+
+    assert workspace.is_dirty(tmp_path)

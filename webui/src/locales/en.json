@@ -873,6 +873,9 @@
       "context": {
         "usage": "Window used",
         "usageValue": "{percent} ({used} / {budget} tokens)",
+        "estimateBadge": "estimate",
+        "estimateMethod": "CJK 1.6 token/char · Latin 0.25 token/char · whitespace 0.3 token/char",
+        "estimateTitle": "Local estimate basis: {method} (not an exact tokenizer count)",
         "compressions": "Compactions",
         "compactionsValue": "{n} times",
         "alertUnknown": "unknown",
@@ -1191,6 +1194,186 @@
     "modeMatrix": "Mode: intensity × working style"
   },
   "settings": {
+    "multimodalCaps": {
+      "deprecatedSince": "Deprecated ({since})",
+      "deprecatedNoDate": "Deprecated (no separate date for this variant)",
+      "deprecatedNoteFallback": "This model has been retired by the provider.",
+      "deprecatedBody": "Capability parameters and access probes are disabled; there is no automatic failover. Add a replacement model under “Model profiles” and configure it there."
+    },
+    "modelAccess": {
+      "title": "Access contract & measurements",
+      "subtitle": "Declarations decide what may be sent; fresh measurements decide what a pairing can use. Untested is not the same as unsupported.",
+      "section": {
+        "required": "Required · request & cache identity",
+        "optional": "Optional · thinking, cache & pricing",
+        "candidates": "Probe candidates · minimal requests, in order, after text passes",
+        "evidence": "Evidence"
+      },
+      "hint": {
+        "candidates": "Modal candidates follow the “multimodal capabilities” toggles above; this section only adds non-text protocol capabilities. Unselected candidates send no request.",
+        "probeRunning": "A text failure stops immediately; a bad credential is never reused."
+      },
+      "field": {
+        "wireApi": "Protocol",
+        "model": "Upstream model ID",
+        "schemaVersion": "Contract version",
+        "quantization": "Quantization semantics",
+        "contextDefault": "Default window",
+        "contextMax": "Max window",
+        "outputMax": "Max output",
+        "ttl": "Evidence TTL (seconds)",
+        "apiKey": "API key (leave empty to reuse stored credential)",
+        "thinkingProtocol": "Thinking protocol",
+        "thinkingBilling": "Thinking token billing",
+        "cacheSemantics": "Cache semantics",
+        "currency": "Currency",
+        "priceInput": "Input / M",
+        "priceOutput": "Output / M",
+        "priceCacheRead": "Cache read / M",
+        "priceCacheWrite": "Cache write / M",
+        "priceWindows": "Time-of-day pricing JSON (applies to matching windows; empty array = flat)"
+      },
+      "option": {
+        "thinkingDisabled": "Undeclared / disabled",
+        "unknown": "Unknown",
+        "billingIncluded": "Included in output",
+        "billingSeparate": "Billed separately",
+        "cacheAutomatic": "Automatic prefix cache",
+        "cacheExplicit": "Explicit cache breakpoints",
+        "disabled": "Disabled"
+      },
+      "placeholder": {
+        "wireEffort": "wire effort (optional)",
+        "budgetTokens": "budget tokens (optional)"
+      },
+      "action": {
+        "probing": "Probing…",
+        "probe": "Validate locally & probe",
+        "saving": "Saving…",
+        "save": "Save as current verification state"
+      },
+      "aria": {
+        "textProbe": "Text probe result",
+        "matrix": "Capability measurement matrix"
+      },
+      "textPrereq": "Text hard prerequisite",
+      "evidenceExpiredTag": "evidence expired",
+      "row": {
+        "requestedModel": "Requested model",
+        "actualModel": "Actual model",
+        "routed": "Routed",
+        "firstToken": "First token",
+        "totalDuration": "Total duration"
+      },
+      "common": {
+        "notReturned": "Not returned"
+      },
+      "matrix": {
+        "title": "Declared vs measured",
+        "hint": "Pairing reads fresh measurements only"
+      },
+      "evidence": {
+        "noCode": "no key error code",
+        "notSampled": "not sampled",
+        "accepted": "Accepted value: ",
+        "none": "No probe was run, so there is no evidence."
+      },
+      "status": {
+        "connected": "Connected",
+        "unverified": "Unverified",
+        "routedYes": "Yes",
+        "routedNo": "No",
+        "fixRequired": "Unverified · fix required fields and syntax",
+        "validating": "Unverified · validating locally",
+        "invalid": "Unverified · local validation failed",
+        "probing": "Unverified · probing text and candidates",
+        "probeUnsuccessful": "Unverified · probe did not pass, still saveable",
+        "unverifiedError": "Unverified · {message}",
+        "saved": "Unverified · saved",
+        "saveFailed": "Save failed",
+        "saveFailedError": "Save failed · {message}"
+      },
+      "usage": "in {input} · out {output} · cached {cached} · reasoning {reasoning}",
+      "validation": {
+        "modelRequired": "Model ID is required",
+        "providerRequired": "Provider is required",
+        "baseUrlRequired": "Base URL is required",
+        "scheme": "Only HTTP(S) is allowed",
+        "invalidUrl": "Not a valid URL",
+        "revisionRequired": "Revision is required — it determines cache identity",
+        "quantizationRequired": "Quantization semantics is required — unknown cannot reuse the cache",
+        "defaultTokens": "Default window must be greater than 0",
+        "maxTokens": "Max window must not be smaller than the default window",
+        "maxOutput": "Max output must be greater than 0",
+        "ttl": "TTL must be between 60 seconds and 7 days",
+        "pricingJson": "Time-of-day pricing must be a JSON array",
+        "localFailed": "Local validation failed",
+        "probeFailed": "Probe failed"
+      },
+      "state": {
+        "supported": "Supported",
+        "unsupported": "Unsupported",
+        "untested": "Untested"
+      },
+      "failure": {
+        "explicit": "Explicitly unsupported",
+        "auth": "Auth / quota",
+        "network": "Network / gateway",
+        "invalid": "Insufficient evidence",
+        "skipped": "Skipped"
+      },
+      "duration": {
+        "none": "not measured",
+        "value": "{value} ms"
+      },
+      "time": {
+        "none": "no probe time"
+      },
+      "capability": {
+        "thinkingEffort": "Thinking {effort}",
+        "tool_calls": "Tool calls",
+        "parallel_tool_calls": "Parallel tool calls",
+        "strict_schema": "Strict schema",
+        "cache_breakpoints": "Explicit cache breakpoints",
+        "thinking": "Thinking",
+        "image_input": "Image input",
+        "image_output": "Image output",
+        "audio_input": "Audio input",
+        "audio_output": "Speech output",
+        "video_input": "Video input",
+        "video_output": "Video output"
+      },
+      "candidate": {
+        "tool_calls": {
+          "label": "Tool calls",
+          "impact": "Decides tool fields and the no-tool fallback"
+        },
+        "parallel_tool_calls": {
+          "label": "Parallel tool calls",
+          "impact": "Decides whether one turn can call several tools"
+        },
+        "strict_schema": {
+          "label": "Strict schema",
+          "impact": "Decides structured fields and retry policy"
+        },
+        "cache_breakpoints": {
+          "label": "Explicit cache breakpoints",
+          "impact": "Decides prefix reuse and cache billing"
+        },
+        "thinking": {
+          "label": "Thinking effort",
+          "impact": "Decides thinking fields and thinking token cost"
+        }
+      },
+      "modality": {
+        "image_input": "Image input · 32×32",
+        "image_output": "Image output · 32×32",
+        "audio_input": "Audio input · 1 s",
+        "audio_output": "Speech output · minimal text",
+        "video_input": "Video input · single frame",
+        "video_output": "Video output · single frame"
+      }
+    },
     "customProviders": {
       "title": "Custom providers",
       "description": "Connect any OpenAI- or Anthropic-compatible endpoint. Configuration stays local and is usable from the model picker right after saving.",
@@ -1554,7 +1737,7 @@
     },
     "memoryLayers": {
       "title": "Memory layers",
-      "description": "Audit the seven memory layers and search the four layers now reachable over RPC.",
+      "description": "Audit seven memory layers plus experience (8 total), and search the four layers reachable over RPC.",
       "unsupported": "This gateway does not expose memory layer auditing.",
       "loadFailed": "Could not load memory layers.",
       "reachable": "reachable",
@@ -1570,7 +1753,9 @@
         "idle": "No injection recorded yet — send a message first.",
         "failed": "Failed to read the injection record.",
         "summary": "Recalled {hits} · kept {kept} · {tokens}/{budget} tokens",
-        "trimmed": "{count} item(s) trimmed over budget"
+        "trimmed": "{count} item(s) trimmed over budget",
+        "truncated": "{count} entries trimmed to the {limit}-token per-item cap (kept as a lead, not full text)",
+        "truncatedMark": "{count} trimmed"
       },
       "layers": {
         "sensory": "Sensory",
@@ -1579,12 +1764,29 @@
         "experience": "Experience",
         "recall": "Recall",
         "behavior": "Behavior",
-        "cross_project": "Cross-project"
+        "cross_project": "Cross-project",
+        "knowledge": "Knowledge",
+        "tiered": "Tiered sparse"
       }
+    },
+    "capabilityUsage": {
+      "title": "Capability net contribution",
+      "desc": "Installed is not the same as used: selections come from the router ledger, calls from real executions. Selections > 0 with calls = 0 means it was offered to the model and never used.",
+      "refresh": "Refresh",
+      "loaded": "installed",
+      "called": "called in {days}d",
+      "selectedNeverUsed": "selected but never called",
+      "colName": "Capability",
+      "colSelections": "Selected",
+      "colCalls": "Calls {days}d",
+      "colHitRate": "Success",
+      "neverUsed": "Selected but never called: {names}",
+      "unsupported": "This gateway does not expose capability usage yet.",
+      "failed": "Failed to load capability usage."
     },
     "memoryFloors": {
       "title": "Memory floors",
-      "subtitle": "7 memory layers + experience, 8 in total",
+      "subtitle": "7 memory layers + knowledge + experience, 9 in total",
       "close": "Close",
       "loading": "Loading…",
       "retry": "Retry",
@@ -1618,7 +1820,7 @@
       },
       "floorDescriptions": {
         "sensory": "Current session history; required context, locked on (turning it off would break multi-turn conversations)",
-        "short_term": "Session summaries (SQLite full-text hits)",
+        "short_term": "Latest-message snapshot (default); optional rolling summary (off by default, fallback only when original search is empty)",
         "long_term": "Vector long-term pool, recalled by semantic similarity",
         "recall": "Four persistent categories: user / feedback / auto / project",
         "cross_project": "Similar experience accumulated in other projects",
@@ -2176,14 +2378,14 @@
     },
     "trust": {
       "title": "Trust calibration",
-      "description": "Confirm by default: high-impact tasks ask every time by default; grant tool trust below to skip confirmation. Trust comes in low / medium / high levels, covers all five run modes, persists across sessions, and can be revoked at any time.",
+      "description": "Confirm by default: high-impact tasks ask every time by default; grant tool trust below to skip confirmation. Trust comes in low / medium / high levels and covers all five run modes. Low and high persist across sessions; medium is session-scoped. Every level can be revoked at any time.",
       "grantTitle": "Grant trust",
       "grantDesc": "Choose a level, a tool name (with * wildcards), and an optional mode; high-impact tools matching a grant no longer show a confirmation card.",
       "levelAria": "Trust level",
-      "optLow": "low (not persisted)",
+      "optLow": "low (persisted, cross-session)",
       "optMedium": "medium (session-scoped)",
       "optHigh": "high (persisted permanently)",
-      "hintLow": "Low — remembered for this session only; lost on exit (not persisted)",
+      "hintLow": "Low — remembered authorization, persisted to disk and effective across sessions; revocable at any time",
       "hintMedium": "Medium — remembers the grant for the current session",
       "hintHigh": "High — permanent trust, persisted to disk, revocable at any time",
       "toolPlaceholder": "tool or *",
@@ -3097,7 +3299,7 @@
     "runtime": {
       "license": {
         "title": "Commercial license",
-        "desc": "Entitlement applies only to private market and organization services. The local engine, BYOK, and public plugin market remain unrestricted.",
+        "desc": "Entitlement applies only to the private market and organization-asset visibility; no organization or member service is provided. The local engine, BYOK, and public plugin market remain unrestricted.",
         "channel": "Build channel",
         "tier": "License tier",
         "expires": "Entitlement expires",
@@ -3332,6 +3534,9 @@
       "agentConfigLabel": "Agent configuration (advanced)",
       "agentConfigDesc": "Manage existing agent configurations. This area will change in a future multi-agent redesign.",
       "agentConfigAction": "Open",
+      "devToolsLabel": "Developer tools (internal build)",
+      "devToolsDesc": "Open the WebView inspector to diagnose layout, IPC and network issues. Only the internal channel enables it.",
+      "devToolsAction": "Open DevTools",
       "dataMaintenanceLabel": "Data maintenance",
       "dataMaintenanceDesc": "Review imports and backups. Desktop can also reset or delete local profile data.",
       "dataMaintenanceAction": "Manage",
@@ -3728,7 +3933,9 @@
       "running": "Running",
       "queued": "Queued",
       "failed": "Failed",
-      "timeout": "Timed out",
+      "timeout": "Timed out (legacy rule)",
+      "stalled": "Still running — no new output",
+      "startedUnverified": "Started — availability unverified",
       "interrupted": "Interrupted",
       "cancelled": "Stopped",
       "outputInterrupted": "Output interrupted",
@@ -5103,8 +5310,8 @@
     },
     "cache": {
       "hitRate": "Cache hit rate",
-      "hitRateHint": "cache_read {cached} / (prompt {prompt} + cache_read)",
-      "hitRateFormula": "Definition: cache_read / (prompt_tokens + cache_read)",
+      "hitRateHint": "cache_read {cached} / prompt {prompt}",
+      "hitRateFormula": "Definition: cache_read / prompt_tokens (prompt_tokens already includes cache_read). Historical rows where cache_read exceeds prompt_tokens use prompt_tokens + cache_read as the denominator.",
       "hitRateUnavailable": "No cache reads recorded"
     }
   },
@@ -5215,6 +5422,8 @@
     },
     "modelPicker": {
       "title": "Choose model",
+      "deprecated": "Retired · pick a replacement; no auto-switch",
+      "deprecatedSince": "Retired on {date} · pick a replacement; no auto-switch",
       "cloud": "Cloud providers",
       "custom": "Custom",
       "local": "Local models",
@@ -5238,7 +5447,57 @@
       "customSubmit": "Save and use",
       "customCancel": "Collapse",
       "customRequired": "Endpoint and model are required.",
-      "close": "Close"
+      "close": "Close",
+      "readonlyTitle": "View model and capabilities (edit from the model entry beside the input)",
+      "caps": {
+        "aria": "Modalities, 1M context, reasoning effort",
+        "cardAria": "Capability profile for {model}",
+        "contextTitle": "Context",
+        "thinkingTitle": "Reasoning effort",
+        "modalityTitle": "Modalities",
+        "modalInputs": "Input",
+        "modalOutputs": "Output",
+        "windowValue": "Window {window}",
+        "modalUnknown": "Undeclared",
+        "oneMOn": "1M on",
+        "oneMOff": "1M off",
+        "oneMReady": "Available: 1M context can be opened; click to open.",
+        "oneMOpened": "1M context is open.",
+        "oneMNeedModel": "Select this model first to change 1M.",
+        "oneMNeedSession": "Open a session first to change 1M.",
+        "oneMUnsupported": "This model's window tops out at {window}; 1M is unsupported.",
+        "oneMUndeclared": "1M undeclared: the capability profile has no window size; it may simply be unregistered.",
+        "oneMToggleOn": "Switch to {window} window",
+        "oneMToggleOff": "Revert to {window} window",
+        "oneMSessionOnly": "Applies only to this session; switching sessions returns to the default window.",
+        "windowBusy": "Writing window, please wait",
+        "ctxNative": "1M is the model's native window; no switch is needed.",
+        "ctxHeader": "Expansion activates via request header {name}.",
+        "ctxField": "Expansion activates via request field {name}.",
+        "ctxAlias": "Expansion activates via model alias {model}.",
+        "effortShort": { "off": "Off", "normal": "Low", "deep": "Med", "xhigh": "High", "max": "Max" },
+        "originUser": "Effort set by you.",
+        "originAuto": "Effort auto-upgraded by the system.",
+        "originLegacy": "Effort inherited from an older setting.",
+        "originDefault": "Effort is the default.",
+        "thinkingUndeclared": "Reasoning undeclared: the profile has no effort levels; it may simply be unregistered.",
+        "thinkingDisabled": "This model has thinking disabled.",
+        "thinkingEmpty": "This model declares no supported effort levels.",
+        "wireReasoningEffort": "Effort is wired as reasoning_effort.",
+        "wireResponses": "Effort is wired as the Responses reasoning parameter.",
+        "wireAnthropic": "Effort is wired as thinking.budget_tokens.",
+        "wireQwen": "Effort is wired through Qwen thinking parameters.",
+        "wireGlm": "Effort is wired through GLM thinking parameters.",
+        "modalOn": "Declared and active",
+        "modalAuto": "Unregistered but usable",
+        "modalOff": "Undeclared",
+        "modalUnknownNote": "The profile does not declare this modality; it may simply be unregistered.",
+        "modalNoProfile": "No capability profile for this model; modalities cannot be confirmed.",
+        "modalText": "Text",
+        "modalImage": "Image",
+        "modalVideo": "Video",
+        "modalAudio": "Audio"
+      }
     },
     "sendQueues": "Send (queues for after current response)",
     "sendSteers": "Send (steers the current response now)",
@@ -5292,9 +5551,36 @@
       "fileTree": "Workspace files",
       "fileTreeHint": "Browse the current workspace",
       "skills": "Skills",
-      "skillsHint": "View and toggle skills",
+      "skillsHint": "Search and reference skills inline",
+      "mcp": "MCP services",
+      "mcpHint": "Search and scope MCP services for this turn",
       "plugins": "Plugins",
-      "pluginsHint": "Manage plugins and MCP tools"
+      "pluginsHint": "Reference plugin-provided skills inline",
+      "generateMedia": {
+        "menuTitle": "Generate image / video",
+        "menuHint": "Pick a material source and parameters, then fill the composer",
+        "instruction": "Use the {tool} tool to generate a {kind}. Prompt: {prompt}. Other parameters: {args}. Material source: {source}."
+      }
+    },
+    "references": {
+      "all": "Reference capabilities and context",
+      "searchPlaceholder": "Search by name or description",
+      "loading": "Loading…",
+      "empty": "No matching referenceable items",
+      "showMore": "+{hidden} more · {total} total",
+      "showLess": "Show less",
+      "unavailableSendBlocked": "{label} is unavailable: {reason}. Remove it or select a valid reference before sending.",
+      "manage": "Manage",
+      "manageSkills": "Manage skills",
+      "exploreSkills": "Explore more skills",
+      "categories": {
+        "all": "All references",
+        "skill": "Skills",
+        "mcp": "MCP services",
+        "plugin": "Plugins",
+        "artifact": "My artifacts",
+        "attachment": "Attachments"
+      }
     },
     "attachFilesTitle": "Attach files: any file type (images, PDF, Office, and text are read directly; other files go to the agent workspace)",
     "dropOverlayTitle": "Drop to attach",
@@ -5387,6 +5673,9 @@
     "contextMeter": {
       "tool": "tools {k}k",
       "windowApprox": "window est.",
+      "estimateBadge": "estimate",
+      "estimateMethod": "CJK 1.6 token/char · Latin 0.25 token/char · whitespace 0.3 token/char",
+      "estimateTitle": "Local estimate basis: {method} (not an exact tokenizer count)",
       "aria": "Context usage: {used}k / {window}k ({pct}%), {tier}",
       "tier": {
         "normal": "normal",
@@ -5395,7 +5684,12 @@
         "compact": "compaction due"
       },
       "usedLabel": "This turn",
-      "windowLabel": "Context limit"
+      "windowLabel": "Context limit",
+      "activate": "Enable {window}",
+      "activateTitle": "Session window is {current}; the model supports up to {max}. Click to save this session setting.",
+      "activateBusy": "Enabling…",
+      "activateDone": "Enabled {window} context",
+      "activateFailed": "Could not enable the context window: {error}"
     },
     "sessionDeliverables": "Session deliverables",
     "noDeliverables": "No deliverables yet.",
@@ -5502,7 +5796,12 @@
     "provenance": {
       "cron": "Cron",
       "scheduled": "Scheduled",
-      "cronSource": "Scheduled by {tool}"
+      "cronSource": "Scheduled by {tool}",
+      "localExec": "Ran locally",
+      "toolReceipt": "Tool receipt",
+      "agentRelay": "Relayed by agent",
+      "agentRelayHint": "A subagent relayed this result; the main session did not execute it itself.",
+      "modelClaim": "Model claim"
     },
     "receipt": {
       "title": "Delivery receipt",
@@ -5512,11 +5811,25 @@
       "noReceipt": "No receipt was generated for this turn.",
       "refresh": "Refresh",
       "verdict": {
-        "passed": "Verified",
-        "failed": "Verification failed",
-        "unverified": "Not verified",
-        "unknown": "Inconclusive",
+        "delivered": "Delivered",
+        "notDelivered": "Not delivered",
         "unavailable": "Receipt unavailable"
+      },
+      "accept": {
+        "label": "Accepted (unverified)",
+        "evidence": "Accepted by a human — not verified",
+        "title": "Accepted (unverified)",
+        "detail": "You accepted this turn without machine verification. It stays outside the completion count.",
+        "hint": "Accepting records your decision. It never becomes a pass and never counts toward the completion rate.",
+        "action": "Accept as unverified",
+        "saving": "Saving…",
+        "failed": "Could not save the acceptance",
+        "revoke": "Revoke acceptance",
+        "revokeFailed": "Could not revoke the acceptance",
+        "unsupported": "This gateway does not support acceptance yet.",
+        "by": "by {who}",
+        "missingCount": "{n} gaps remain",
+        "notCompletion": "not counted as complete"
       },
       "metric": {
         "changes": "{n} files",
@@ -5525,12 +5838,41 @@
       },
       "verification": "What was verified",
       "noVerification": "No build, test, or type-check command ran in this turn, so nothing here is machine-verified.",
+      "evidence": {
+        "verified": "Verified",
+        "partial": "Partially verified",
+        "failed": "Failed verification",
+        "unverified": "Unverified",
+        "noStamp": "no verify stamp",
+        "notCompletionTier": "not a completion tier",
+        "skipped": "SKIP {n}",
+        "scanned": "{n} scanned"
+      },
+      "criteria": {
+        "version": "Criteria version {version}",
+        "versionUnknown": "Criteria version unknown",
+        "none": "No criteria declared",
+        "items": "Criteria: {n} ({source})",
+        "sourceStamp": "from verify stamp",
+        "sourceReceipt": "from receipt commands",
+        "reverseUnknown": "Reverse evidence not declared"
+      },
+      "degradation": {
+        "count": "{n} degraded"
+      },
+      "external": {
+        "count": "{n} changes outside this receipt",
+        "expand": "Show paths",
+        "collapse": "Hide paths",
+        "note": "from the process-wide change ledger; not attributed to this receipt"
+      },
       "checkPassed": "passed",
       "checkFailed": "failed",
       "checkUnknown": "outcome unknown",
       "changes": "What changed ({n})",
       "artifacts": "What was produced ({n})",
       "missingOnDisk": "no longer on disk",
+      "hashNotReconciled": "hash not reconciled",
       "budget": "What it cost",
       "budgetUnavailable": "The usage ledger is unavailable, so token usage for this turn cannot be attributed.",
       "tokens": "{in} in / {out} out tokens",
@@ -5544,6 +5886,13 @@
         "no_verification": "No verification command was recorded for this turn.",
         "changes_without_verification": "{n} files were changed without any verification command.",
         "artifact_missing_on_disk": "{n} registered artifacts are no longer on disk.",
+        "artifact_ledger_missing": "No artifact ledger entry was recorded for this turn.",
+        "artifact_empty": "{n} artifacts are empty files and do not count as completed writes.",
+        "artifact_invalid": "{n} artifacts failed the Office/PDF container check.",
+        "artifact_hash_unrecorded": "{n} artifacts have no registered SHA256, so their contents cannot be reconciled.",
+        "artifact_hash_mismatch": "{n} artifacts have a current SHA256 that differs from the registered value or cannot be read.",
+        "verification_not_passed": "Machine verification did not pass, so this turn cannot be marked delivered.",
+        "verification_unattested": "Verification records have no explicit process exit code 0; tool or component self-reports are not delivery evidence.",
         "tool_result_unknown": "{n} tool results have no success/failure mark (older data).",
         "usage_ledger_unavailable": "The usage ledger is unavailable, so token cost cannot be attributed.",
         "session_db_unavailable": "The session database could not be opened, so tool history is missing.",
@@ -5625,7 +5974,7 @@
       "lifecycle": {
         "working": "Working",
         "answering": "Writing the answer",
-        "settled": "Completed",
+        "settled": "Turn ended",
         "interrupted": "Interrupted",
         "failed": "Failed"
       },
@@ -6368,6 +6717,7 @@
       "runStateLost": "State lost: the gateway likely restarted, or the background task was terminated.",
       "runReply": "Show final reply",
       "runFiles": "Files produced / changed this run ({n})",
+      "runFileCount": "{n} files",
       "runFilesMore": "{n} more not listed",
       "runNoMembers": "Preparing members…",
       "runExpand": "Expand execution",
@@ -6423,16 +6773,49 @@
       "levelOff": "Off",
       "levelNormal": "Normal",
       "levelDeep": "Deep",
+      "levelXHigh": "High+",
       "levelMax": "Max",
       "hintOff": "No reasoning chain injected — fastest and cheapest.",
       "hintNormal": "Lightweight reasoning for everyday Q&A; step count and duration are unlimited — the turn’s token budget is the “This turn / Context limit” meter at the composer’s bottom-right.",
       "hintDeep": "Deep reasoning for code and multi-step tasks.",
-      "hintMax": "Maximum thinking for hard problems and long verification chains.",
+      "hintXHigh": "High-intensity reasoning: covers every known constraint and attacks its own conclusion with counter-examples, without exhausting every path. Shares reasoning_effort=\"high\" with Max; only the 24K thinking budget and system prompt differ.",
+      "hintMax": "Maximum thinking for hard problems and long verification chains. Shares reasoning_effort=\"high\" with High+; only the 64K thinking budget and system prompt differ.",
+      "sharedWireNote": "High+ and Max both send reasoning_effort=\"high\" to the provider. Only the thinking budget (24K vs 64K) and the system prompt differ.",
+      "budget": "· ~{tokens} thinking-token budget",
       "routingOn": "Auto model is on — routing picks the model per task; this level sets how deep it thinks.",
       "appliesNextTurn": "Applies from the next turn.",
       "wireInjected": "Injected {field}={value} into {model}",
       "wireOff": "No reasoning parameters were sent to {model} this turn (level off)",
-      "wireUnsupported": "{model} is not on the backend support list, so this level has no effect"
+      "wireUnsupported": "{model} is not on the backend support list, so this level has no effect",
+      "alwaysThinking": "This model cannot disable thinking",
+      "unsupportedLevel": "The model does not declare the {level} level",
+      "undeclared": "Undeclared",
+      "undeclaredHint": "This model has not declared its thinking levels; choices stay read-only until the contract arrives.",
+      "cannotDisable": "Cannot disable",
+      "cannotDisableHint": "Thinking cannot be disabled for this model.",
+      "levelNotDeclared": "{level} is not declared for this model.",
+      "protocolDisabled": "Thinking is disabled for this model.",
+      "unsupportedShort": "Unavailable",
+      "autoUpgrade": "Allow Long/Code tasks to upgrade to Deep",
+      "autoUpgradeOffManual": "Auto upgrade is off — you turned it off manually.",
+      "autoUpgradeUserPriority": "Auto upgrade is on, but the level you picked manually stays in effect.",
+      "autoUpgradeMigrated": "Legacy effort settings migrated — auto upgrade is restored; the stored level is no longer treated as a manual choice.",
+      "autoUpgradeNormalized": "Auto upgrade is on — the current level was set by the system (model mapping or session restore), not by you."
+    },
+    "contextAuto": {
+      "waiting": "1M auto · waiting for turn estimate",
+      "unsupported": "1M inactive · model does not declare an expanded window",
+      "active": "1M activated",
+      "inactive": "1M inactive",
+      "local_estimate": "local estimate (CJK 1.6/char · Latin 0.25/char)",
+      "local_estimate_conservative": "conservative local estimate ({raw} raw × {factor})",
+      "provider_usage": "provider usage",
+      "estimateMethod": "Local estimate basis: CJK 1.6 token/char · Latin 0.25 token/char · whitespace 0.3 token/char",
+      "providerUsageTitle": "Real usage reported by the provider (lower bound), not a local estimate",
+      "conservativeTitle": "Conservative estimate: local estimate × {factor}; this family has official evidence of more tokens for the same text",
+      "window": "window",
+      "thresholdTrigger": "threshold reached",
+      "reasoning": "reasoning "
     },
     "reasoning": {
       "metrics": "{chars} chars",
@@ -6502,6 +6885,9 @@
       "restart": "Restart helper engine"
     },
     "errorActions": {
+      "rerunTurn": "Rerun this turn",
+      "resendMessage": "Edit and resend",
+      "rerunStage": "Rerun the failed stage",
       "viewLogs": "View logs",
       "replan": "Revise plan",
       "openSettings": "Open Settings",
@@ -6535,7 +6921,8 @@
       "legacyCoverage": "Cache hit rate (legacy)",
       "legacyBadge": "legacy",
       "legacyHint": "The gateway did not report the new coverage fields; this is the old server cache hit rate.",
-      "unavailable": "Cache metrics unavailable"
+      "unavailable": "Cache metrics unavailable",
+      "toggle": "Cache metrics"
     },
     "workEvidence": {
       "steps": "{count} steps",
@@ -6635,7 +7022,8 @@
         "deleted": "Deleted {name}",
         "copied": "Path copied",
         "working": "Working…",
-        "failed": "Operation failed"
+        "failed": "Operation failed",
+        "unbound": "No project bound - this panel shows the app default folder, not your project. Bind a project folder for this session."
       },
       "widen": "Narrow panel",
       "narrow": "Wide panel",
@@ -6906,6 +7294,8 @@
       "assistant": "Assistant"
     },
     "errorCard": {
+      "unknownTitle": "This turn failed without a readable reason",
+      "resendFilled": "Your message is back in the composer. Edit it if needed, then send.",
       "deliverySaved": "Your message is saved. This turn got no reply — no need to send it again.",
       "deliveryNotSent": "Your message was not sent. The draft is still in the composer — edit and resend when ready.",
       "deliveryUnknown": "We can’t confirm whether this message was saved. If the composer is empty, don’t resend it.",
@@ -7378,6 +7768,11 @@
     }
   },
   "task": {
+    "writeDomain": {
+      "waitingClaim": "Waiting for the write domain",
+      "gateQueued": "Queued behind a gate",
+      "undeclared": "No write domain declared"
+    },
     "title": "Task workspace",
     "subtitle": "Follow each step and deliverable as the task runs.",
     "empty": "No task is running yet. Start one from the chat and it will show up here.",
@@ -7860,6 +8255,7 @@
       "scopeJsonExits": "counts JSON/append write exits only; SQLite transactions excluded",
       "note": "The write count accumulates since this process started and resets on restart; journal mode and directory sizes are read live from disk on each refresh."
     },
+    "liveReportEmpty": "Backend returned no data",
     "diagnostics": {
       "title": "Wiring diagnostics (live read-only RPC readings)",
       "note": "Each reading comes from the RPC's real response; when an older gateway lacks a method it is labelled unsupported instead of showing a fabricated number.",
@@ -7959,6 +8355,16 @@
     "verdictFail": "Block"
   },
   "localModels": {
+    "coverageTitle": "Capability coverage",
+    "coverageRunning": "{running}/{total} running",
+    "coverageInstalled": "{installed}/{total} installed, not running",
+    "coverageNone": "0/{total} started",
+    "readiness": {
+      "ready": "Ready",
+      "started_unverified": "Started, unverified",
+      "unknown": "Not started",
+      "hint": "Readiness only counts verified evidence; a started process without a first frame stays unverified."
+    },
     "title": "Local model hub",
     "subtitle": "Aggregated sources · smart recommendations · one-click download / deploy / start-stop · local/cloud routing marks",
     "refresh": "Refresh",
@@ -8388,6 +8794,17 @@
       }
     }
   },
+  "coverage": {
+    "summary": "{covered}/{total} capability classes covered",
+    "sourceUnknown": "source not reported",
+    "freshness": "Loaded {time} · {source}",
+    "freshnessUnknown": "No load time · {source}",
+    "status": {
+      "covered": "Covered",
+      "partial": "Partially covered",
+      "missing": "Not covered"
+    }
+  },
   "skills": {
     "hub": {
       "coverageTitle": "Skill coverage",
@@ -8786,6 +9203,12 @@
     "statePreserved": "The update will not reset your theme, layout, or task records.",
     "retry": "Retry",
     "logPathLabel": "Update log"
+  },
+  "startupDiagnostics": {
+    "title": "Model settings were reset at startup",
+    "body": "The model configuration file (models.json) could not be read or was corrupted.",
+    "advice": "The previous file was backed up next to the original and the app started with default settings. If you had custom models, restore them from the backup or reconfigure them in Settings → Models.",
+    "dismiss": "Dismiss"
   },
   "gatewayFailure": {
     "gatewayNotRunningTitle": "The local gateway is not running",
@@ -9284,7 +9707,7 @@
       "configured": "Configured {shards} / {subExperts}",
       "builtinDefault": "built-in default",
       "note": "Agents / teams / experts fan out under this cap when launching a swarm (read live by orchestration run_bloom_swarm); persisted to data_dir/swarm_config.json and survives restarts.",
-      "missingNote": "Caps unavailable (mode.swarm.get failed or the gateway is not ready) — no guessed values are shown here, so \"unknown\" is never disguised as \"built-in default 11 / 5\".",
+      "missingNote": "Swarm caps not reported (mode.swarm.get failed or the gateway is not ready) — no guessed values are shown here, so \"unknown\" is never disguised as \"built-in default 11 / 5\".",
       "retry": "Retry",
       "incomplete": "mode.swarm.get returned an incomplete payload",
       "incompleteSet": "mode.swarm.set returned an incomplete payload",

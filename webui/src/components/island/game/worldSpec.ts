@@ -9,6 +9,8 @@
  * - 安全边界：spec 只能引用已注册的区域/天气/主题枚举，AI 描述不能发明新 RPC。
  */
 
+import { TITLES } from './gameLogic'
+
 export type WeatherKind = 'clear' | 'rain' | 'night' | 'fog'
 export type WorldTheme = 'verdant' | 'blossom' | 'twilight'
 
@@ -114,12 +116,12 @@ export function validateWorldSpec(w: unknown): string[] {
   } else {
     const seen = new Set<string>()
     for (const r of s.regions) {
-      if (!r || typeof r.id !== 'string' || seen.has(r.id)) {
+      if (!r || typeof r.id !== 'string' || !r.id.trim() || seen.has(r.id)) {
         errors.push(`worldSpec.regions: duplicate/empty region id "${r?.id}"`)
       }
       if (r) seen.add(r.id)
       if (!r || !isFiniteVec3(r.anchor)) errors.push(`worldSpec.regions.${r?.id}: anchor must be [x,y,z] finite`)
-      if (typeof r?.radius !== 'number' || r.radius <= 0 || r.radius > 60) {
+      if (typeof r?.radius !== 'number' || !Number.isFinite(r.radius) || r.radius <= 0 || r.radius > 60) {
         errors.push(`worldSpec.regions.${r?.id}: radius must be in (0, 60]`)
       }
     }
@@ -130,7 +132,7 @@ export function validateWorldSpec(w: unknown): string[] {
   } else {
     const seen = new Set<string>()
     for (const q of s.initialQuests) {
-      if (!q || typeof q.id !== 'string' || seen.has(q.id)) {
+      if (!q || typeof q.id !== 'string' || !q.id.trim() || seen.has(q.id)) {
         errors.push(`worldSpec.initialQuests: duplicate/empty quest id "${q?.id}"`)
       }
       if (q) seen.add(q.id)
@@ -139,6 +141,9 @@ export function validateWorldSpec(w: unknown): string[] {
       }
       if (q && (!Number.isFinite(q.expReward) || q.expReward < 0 || q.expReward > 5000)) {
         errors.push(`worldSpec.initialQuests.${q.id}: expReward must be 0..5000`)
+      }
+      if (q?.rewardTitle !== undefined && !TITLES.some(title => title.id === q.rewardTitle)) {
+        errors.push(`worldSpec.initialQuests.${q.id}: rewardTitle must reference a registered title`)
       }
     }
     if (s.initialQuests.length > 8) errors.push('worldSpec.initialQuests: budget exceeded (max 8)')

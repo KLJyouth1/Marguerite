@@ -340,7 +340,7 @@ export function failSummary(
         }))
       : [
           { action: 'retry-run', stepId: null, label: copy.retryRun },
-          { action: 'switch-skill', stepId: null, label: copy.switchSkill },
+          { action: 'switch-meta-skill', stepId: null, label: copy.switchSkill },
         ]
   buttons.push({ action: 'show-detail', stepId: failedStep.id, label: copy.showDetail })
   return { failedStep, summary, buttons }

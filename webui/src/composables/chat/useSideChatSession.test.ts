@@ -36,6 +36,7 @@ function harness(overrides: {
   const sendCalls: Array<Record<string, unknown> | undefined> = []
   const abortCalls: Array<Record<string, unknown> | undefined> = []
   let sendResponder: () => Promise<unknown> = async () => ({ ok: true })
+  let abortResponder: () => Promise<unknown> = async () => ({ aborted: true })
 
   const call = async <T = unknown>(method: string, params?: Record<string, unknown>): Promise<T> => {
     if (method === 'chat.send') {
@@ -44,7 +45,7 @@ function harness(overrides: {
     }
     if (method === 'chat.abort') {
       abortCalls.push(params)
-      return { aborted: true } as T
+      return await abortResponder() as T
     }
     return {} as T
   }
@@ -72,6 +73,7 @@ function harness(overrides: {
     sendCalls,
     abortCalls,
     setSendResponder: (fn: () => Promise<unknown>) => { sendResponder = fn },
+    setAbortResponder: (fn: () => Promise<unknown>) => { abortResponder = fn },
   }
 }
 
@@ -282,6 +284,18 @@ describe('useSideChatSession · 中止 / 失败 / 重试', () => {
 
     expect(runtime.abortCalls).toEqual([{ sessionKey: sideKey, source: 'webui_stop' }])
     expect(runtime.session.streaming.value).toBe(false)
+  })
+
+  it('surfaces an abort transport failure instead of claiming the run stopped', async () => {
+    const runtime = harness()
+    runtime.setAbortResponder(async () => { throw new Error('stop unreachable') })
+    runtime.session.send('long task')
+
+    await runtime.session.stop()
+
+    expect(runtime.session.failed.value).toBe('stop unreachable')
+    expect(runtime.session.streaming.value).toBe(false)
+    expect(runtime.session.canRetry.value).toBe(true)
   })
 
   it('shows a failed state and retries with the same idempotency ids', async () => {

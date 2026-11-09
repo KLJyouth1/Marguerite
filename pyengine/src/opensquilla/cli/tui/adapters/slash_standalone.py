@@ -451,6 +451,13 @@ async def _save_transcript_command(
     markdown = ""
     if read_transcript is not None:
         durable = await _read_standalone_transcript_handle(read_transcript, state.session_key)
+        if durable is None:
+            console.print(
+                error_panel(
+                    "Durable session history is unreadable; "
+                    "exporting the in-memory transcript only."
+                )
+            )
         if durable:
             markdown = transcript_messages_to_markdown(durable)
     if not markdown.strip():

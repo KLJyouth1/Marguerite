@@ -1,0 +1,197 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://marguerite.local/schemas/harnessmm-real-task-result-v1.json",
+  "title": "HarnessMM real task episode or baseline summary",
+  "oneOf": [
+    { "$ref": "#/$defs/episode" },
+    { "$ref": "#/$defs/summary" }
+  ],
+  "$defs": {
+    "nonNegativeInt": { "type": "integer", "minimum": 0 },
+    "nullableNonNegativeInt": { "anyOf": [{ "$ref": "#/$defs/nonNegativeInt" }, { "type": "null" }] },
+    "nonNegativeNumber": { "type": "number", "minimum": 0 },
+    "ratio": {
+      "type": "object",
+      "required": ["numerator", "denominator", "value", "task_count", "coverage"],
+      "properties": {
+        "numerator": { "$ref": "#/$defs/nonNegativeInt" },
+        "denominator": { "$ref": "#/$defs/nonNegativeInt" },
+        "value": { "type": ["number", "null"] },
+        "task_count": { "$ref": "#/$defs/nonNegativeInt" },
+        "coverage": { "type": "string", "minLength": 1 },
+        "status": { "type": "string", "enum": ["MEASURED", "NOT_MEASURABLE"] },
+        "reason": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "toolCall": {
+      "type": "object",
+      "required": ["key", "tool", "expected", "actual", "match", "execution_status", "duration_ms", "output_excerpt"],
+      "properties": {
+        "key": { "type": "string", "minLength": 1 },
+        "tool": { "type": "string", "minLength": 1 },
+        "expected": { "type": "object" },
+        "actual": { "type": "object" },
+        "match": { "type": "string", "enum": ["correct", "wrong", "unjudged"] },
+        "execution_status": { "type": "string", "enum": ["succeeded", "failed", "timeout", "interrupted", "unknown"] },
+        "duration_ms": { "$ref": "#/$defs/nonNegativeNumber" },
+        "output_excerpt": { "type": "string" },
+        "exit_code": { "type": ["integer", "null"] }
+      },
+      "additionalProperties": false
+    },
+    "episode": {
+      "type": "object",
+      "required": [
+        "record_type", "schema_version", "run_id", "episode_id", "task_id", "demo",
+        "status", "started_at", "terminal_at", "duration_ms", "judgment", "tool_calls",
+        "missing_required_calls", "unjudged_calls", "model", "token", "output_excerpt",
+        "artifacts", "bad_case"
+      ],
+      "properties": {
+        "record_type": { "const": "episode" },
+        "schema_version": { "const": "harnessmm-real-task-episode/v1" },
+        "run_id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
+        "episode_id": { "type": "string", "minLength": 1 },
+        "task_id": { "type": "string", "minLength": 1 },
+        "demo": { "const": false },
+        "status": { "type": "string", "enum": ["completed", "failed", "timed_out", "interrupted"] },
+        "started_at": { "type": "string", "format": "date-time" },
+        "terminal_at": { "type": "string", "format": "date-time" },
+        "duration_ms": { "$ref": "#/$defs/nonNegativeNumber" },
+        "judgment": {
+          "type": "object",
+          "required": ["status", "method", "reason"],
+          "properties": {
+            "status": { "type": "string", "enum": ["passed", "failed", "unjudged"] },
+            "method": { "type": "string", "minLength": 1 },
+            "reason": { "type": "string" }
+          },
+          "additionalProperties": false
+        },
+        "tool_calls": { "type": "array", "items": { "$ref": "#/$defs/toolCall" } },
+        "missing_required_calls": { "type": "array", "items": { "type": "string" } },
+        "unjudged_calls": { "$ref": "#/$defs/nonNegativeInt" },
+        "model": {
+          "type": "object",
+          "required": ["call_count", "usage_complete", "ttft_ms"],
+          "properties": {
+            "call_count": { "$ref": "#/$defs/nonNegativeInt" },
+            "usage_complete": { "type": ["boolean", "null"] },
+            "ttft_ms": { "type": "array", "items": { "$ref": "#/$defs/nonNegativeNumber" } }
+          },
+          "additionalProperties": false
+        },
+        "token": {
+          "type": "object",
+          "required": ["prompt", "completion", "total", "usage_complete"],
+          "properties": {
+            "prompt": { "$ref": "#/$defs/nullableNonNegativeInt" },
+            "completion": { "$ref": "#/$defs/nullableNonNegativeInt" },
+            "total": { "$ref": "#/$defs/nullableNonNegativeInt" },
+            "usage_complete": { "type": ["boolean", "null"] }
+          },
+          "additionalProperties": false
+        },
+        "output_excerpt": { "type": "string", "minLength": 1 },
+        "artifacts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["path", "sha256"],
+            "properties": {
+              "path": { "type": "string", "minLength": 1 },
+              "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "measurement": {
+          "type": "object",
+          "required": ["provider_kind", "values_synthetic", "metrics_eligible_for_baseline"],
+          "properties": {
+            "provider_kind": { "type": "string", "enum": ["loopback_fake", "live"] },
+            "values_synthetic": { "type": "boolean" },
+            "metrics_eligible_for_baseline": { "const": false },
+            "note": { "type": "string" }
+          },
+          "additionalProperties": false
+        },
+        "bad_case": {
+          "type": "object",
+          "required": ["is_bad_case", "category", "reason"],
+          "properties": {
+            "is_bad_case": { "type": "boolean" },
+            "category": { "type": ["string", "null"], "enum": ["model_decision", "tool_wrong", "context_insufficient", "unattributed", null] },
+            "reason": { "type": "string" }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "summary": {
+      "type": "object",
+      "required": ["record_type", "schema_version", "run_id", "demo", "generated_at", "task_count", "task_statuses", "metrics", "bad_cases", "model_decision_attribution"],
+      "properties": {
+        "record_type": { "const": "summary" },
+        "schema_version": { "const": "harnessmm-real-task-summary/v1" },
+        "run_id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
+        "demo": { "const": false },
+        "generated_at": { "type": "string", "format": "date-time" },
+        "task_count": { "$ref": "#/$defs/nonNegativeInt" },
+        "task_statuses": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["task_id", "display_status", "output_excerpt"],
+            "properties": {
+              "task_id": { "type": "string" },
+              "display_status": { "type": "string", "enum": ["运行", "未运行", "不可判定"] },
+              "output_excerpt": { "type": "string" },
+              "reason": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "metrics": {
+          "type": "object",
+          "required": ["task_completion", "full_task_set_completion", "tool_call_accuracy", "execution_success", "ttft", "total_duration", "token"],
+          "properties": {
+            "task_completion": { "$ref": "#/$defs/ratio" },
+            "full_task_set_completion": { "$ref": "#/$defs/ratio" },
+            "tool_call_accuracy": { "$ref": "#/$defs/ratio" },
+            "execution_success": { "$ref": "#/$defs/ratio" },
+            "ttft": { "type": "object" },
+            "total_duration": { "type": "object" },
+            "token": { "type": "object" }
+          },
+          "additionalProperties": false
+        },
+        "bad_cases": {
+          "type": "object",
+          "required": ["model_decision", "tool_wrong", "context_insufficient", "unattributed"],
+          "properties": {
+            "model_decision": { "$ref": "#/$defs/nullableNonNegativeInt" },
+            "tool_wrong": { "$ref": "#/$defs/nonNegativeInt" },
+            "context_insufficient": { "$ref": "#/$defs/nonNegativeInt" },
+            "unattributed": { "$ref": "#/$defs/nonNegativeInt" }
+          },
+          "additionalProperties": false
+        },
+        "model_decision_attribution": {
+          "type": "object",
+          "required": ["status", "count", "reason"],
+          "properties": {
+            "status": { "type": "string", "enum": ["NOT_ATTRIBUTABLE", "ATTRIBUTED", "ATTRIBUTION_AVAILABLE"] },
+            "count": { "$ref": "#/$defs/nullableNonNegativeInt" },
+            "reason": { "type": "string", "minLength": 1 }
+          },
+          "additionalProperties": false
+        },
+        "episodes": { "type": "array", "items": { "type": "string" } }
+      },
+      "additionalProperties": false
+    }
+  }
+}

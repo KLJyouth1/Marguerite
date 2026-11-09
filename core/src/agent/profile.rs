@@ -354,9 +354,8 @@ fn render_profile_hint(user_messages: &[Message]) -> Option<String> {
     }
     Some(format!(
         "用户画像（由历史对话确定性抽取，仅用于适配表达，不要主动复述或据此下判断）：\
-         角色倾向 {}；表达风格 {}；常用专长 {}。据此调整术语深度与举例，不必点明你在用画像。",
+         角色倾向 {}；常用专长 {}。据此调整术语深度与举例，不必点明你在用画像。",
         persona.role,
-        persona.tone,
         persona.expertise.join("、")
     ))
 }

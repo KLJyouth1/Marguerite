@@ -13,6 +13,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from opensquilla.channels._reactions import NULL_STATUS_REACTOR
 from opensquilla.gateway.channel_dispatch import (
     _ChannelInFlightSet,
     _compute_channel_cap,
@@ -217,53 +218,95 @@ async def test_relay_close_on_success() -> None:
 
 @pytest.mark.asyncio
 async def test_ac2_3_done_callback_logs_error_and_counter() -> None:
-    """done_callback on a failing reply task logs error + turn_cancellations_total."""
+    """The production reply done-callback logs error + turn_cancellations_total."""
+    from opensquilla.gateway.channel_dispatch import run_channel_dispatch
+
     metric_calls: list[str] = []
 
     def _fake_emit(name: str, value: int = 1, **labels: Any) -> None:
         metric_calls.append(name)
 
-    # Build a reply task that raises
-    async def _failing_reply() -> None:
-        raise ValueError("reply boom")
-
     ifs = _ChannelInFlightSet(cap=8)
-
     session_key = "s:cb-test"
+    msg = MagicMock()
+    msg.content = "hello"
+    msg.metadata = {}
+    msg.sender_id = "u-1"
+    msg.channel_id = "ch-test"
+    msg.thread_id = None
+    msg.id = "msg-1"
 
-    with patch("opensquilla.gateway.channel_dispatch._emit_metric", side_effect=_fake_emit):
-        with patch("opensquilla.gateway.channel_dispatch.log") as mock_log:
-            task = asyncio.create_task(_failing_reply())
-            ifs.add(task)
+    channel = _make_channel()
+    channel.status_reactor = NULL_STATUS_REACTOR
+    receive_count = 0
 
-            def _reply_done(t: asyncio.Task[Any], _sk: str = session_key) -> None:
-                ifs.discard(t)
-                exc = t.exception() if not t.cancelled() else None
-                if exc is not None:
-                    mock_log.error(
-                        "channel_dispatch.reply_task_error",
-                        session_key=_sk,
-                        error_type=type(exc).__name__,
-                        error=str(exc),
-                        exc_info=exc,
-                    )
-                    _fake_emit(
-                        "turn_cancellations_total",
-                        value=1,
-                        reason="reply_task_error",
-                        session_key=_sk,
-                    )
+    async def _receive() -> Any:
+        nonlocal receive_count
+        receive_count += 1
+        if receive_count == 1:
+            return msg
+        raise asyncio.CancelledError
 
-            task.add_done_callback(_reply_done)
-            # Wait for task to complete
-            await asyncio.gather(task, return_exceptions=True)
-            # Give callbacks a chance to fire
-            await asyncio.sleep(0)
+    channel.receive = _receive
+    route_envelope = _make_route_envelope()
+    task_runtime = MagicMock()
+    session_manager = _make_session_manager()
 
-    assert mock_log.error.called, "log.error must be called on reply task exception"
-    assert "turn_cancellations_total" in metric_calls, (
-        "turn_cancellations_total counter must be incremented"
-    )
+    with (
+        patch("opensquilla.gateway.channel_dispatch._emit_metric", side_effect=_fake_emit),
+        patch("opensquilla.gateway.channel_dispatch.log") as mock_log,
+        patch(
+            "opensquilla.gateway.routing.build_channel_route_envelope",
+            return_value=route_envelope,
+        ),
+        patch(
+            "opensquilla.gateway.channel_dispatch.start_turn_via_runtime",
+            new=AsyncMock(return_value=MagicMock(task_id="task-reply-error")),
+        ),
+        patch(
+            "opensquilla.gateway.channel_dispatch._append_channel_user_message",
+            new=AsyncMock(return_value=(MagicMock(), "hello")),
+        ),
+        patch(
+            "opensquilla.gateway.channel_dispatch._record_delivery_context",
+            new=AsyncMock(return_value=(MagicMock(), False)),
+        ),
+        patch(
+            "opensquilla.gateway.channel_dispatch._ingest_channel_message_attachments",
+            new=AsyncMock(return_value=MagicMock(text="hello", attachments=[])),
+        ),
+        patch(
+            "opensquilla.gateway.channel_dispatch._transcript_watermark",
+            new=AsyncMock(return_value=0),
+        ),
+        patch("opensquilla.gateway.channel_dispatch._RuntimeChannelStreamRelay") as relay_cls,
+        patch(
+            "opensquilla.gateway.channel_dispatch._deliver_runtime_channel_reply",
+            new=AsyncMock(side_effect=ValueError("reply boom")),
+        ),
+        patch("opensquilla.gateway.channel_dispatch._start_typing_keepalive", return_value=None),
+    ):
+        relay_cls.maybe_start.return_value = None
+        turn_runner = MagicMock(spec=[])
+        with pytest.raises(asyncio.CancelledError):
+            await run_channel_dispatch(
+                channel=channel,
+                turn_runner=turn_runner,
+                session_manager=session_manager,
+                session_key_builder=lambda _msg: session_key,
+                session_prefix="test",
+                task_runtime=task_runtime,
+                config=_make_config(),
+                _in_flight=ifs,
+            )
+        await asyncio.gather(*list(ifs._tasks), return_exceptions=True)
+        await asyncio.sleep(0)
+
+    assert mock_log.error.call_count == 1
+    assert mock_log.error.call_args.args[0] == "channel_dispatch.reply_task_error"
+    assert mock_log.error.call_args.kwargs["error_type"] == "ValueError"
+    assert metric_calls == ["turn_cancellations_total"]
+    assert not ifs._tasks
 
 
 # ── stop_channel cancels all in-flight tasks ────────────────────────────────

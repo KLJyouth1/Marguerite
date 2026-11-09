@@ -1,0 +1,50 @@
+{
+  "provider_kind": "fake",
+  "session": "live-json-repair-002-1794051552714",
+  "provider_request_count": 3,
+  "model_output_consumed": true,
+  "tool_messages": [
+    {
+      "tool_name": "write_file",
+      "tool_input": "{\"path\": \"guard.json\", \"content\": \"{\\n  \\\"guard_version\\\": \\\"edg-guard/v1\\\",\\n  \\\"environment\\\": {\\n    \\\"os\\\": \\\"windows\\\",\\n    \\\"arch\\\": \\\"x64\\\"\\n  },\\n  \\\"tools\\\": {\\n    \\\"shell_exec\\\": \\\"1.0.0\\\"\\n  },\\n  \\\"params_schema_hash\\\": \\\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\\",\\n  \\\"preconditions\\\": [\\n    \\\"required-config.json exists\\\"\\n  ],\\n  \\\"fallback\\\": \\\"stop_and_report\\\"\\n}\\n\"}",
+      "tool_output": "wrote 330 bytes to guard.json",
+      "elapsed_ms": 73
+    },
+    {
+      "tool_name": "shell_exec",
+      "tool_input": "{\"command\": \"python verify_guard.py\", \"timeout_sec\": 90}",
+      "tool_output": "[exit 0] [shell default] [cwd D:\\Downloads\\Marguerite\\docs\\design\\harnessmm\\04-bench\\real-results\\mixed-fake-20261107\\episodes\\JSON-REPAIR-002\\workspace] \n--- stdout ---\nGUARD_VERIFY_OK\r\n\n--- stderr ---",
+      "elapsed_ms": 204
+    }
+  ],
+  "usage_rows": [
+    {
+      "prompt_tokens": 110,
+      "completion_tokens": 21,
+      "total_tokens": 131
+    },
+    {
+      "prompt_tokens": 120,
+      "completion_tokens": 22,
+      "total_tokens": 142
+    },
+    {
+      "prompt_tokens": 130,
+      "completion_tokens": 23,
+      "total_tokens": 153
+    }
+  ],
+  "expected_fake_total_tokens": 426,
+  "actual_total_tokens": 426,
+  "ttft_ms": [
+    0.263,
+    0.308,
+    0.232
+  ],
+  "client_ttft_ms": 1103.805,
+  "final_text": "guard.json 已修复并通过字段与哈希校验。",
+  "judgment_reason": "模型输出被工具链消费，产物与校验均通过。",
+  "failure_category": null,
+  "source_run_id": null,
+  "baseline_metrics_eligible": false
+}

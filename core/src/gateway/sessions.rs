@@ -152,44 +152,46 @@ pub fn sessions_list(_ctx: &GatewayContext, params: &Value) -> Value {
             .and_then(|_| manager.last_message_times().ok())
             .unwrap_or_default()
     };
-    if let Ok(sessions) = initialized.and_then(|_| {
+    let mut db_error = None;
+    match initialized.and_then(|_| {
         super::session_read::list_sessions_page(&db_path, limit, is_addressable_session_key)
     }) {
-        for s in sessions {
-            // 列表是**产品会话索引**：只收有明确 surface 归属、且真的有消息的会话。
-            // 探针裸键与零消息占位行（`sessions.create` 的空快照等）不再以
-            // 「普通聊天」的身份出现 —— 真机库实测 325 行里 196 行是前者、16 行
-            // 是后者，侧栏因此长期满屏重复标题。过滤必须在截断之前做，否则它们
-            // 会挤掉真实会话（见 `list_all_sessions` 的注释）。
-            if !is_addressable_session_key(&s.session_id) || s.message_count == 0 {
-                continue;
-            }
-            seen.insert(s.session_id.clone());
-            let ledger_paths = ledger_projects
-                .get(&s.session_id)
-                .cloned()
-                .unwrap_or_default();
-            let db_paths = manager.project_paths_of(&s.session_id).unwrap_or_default();
-            let project_paths = if db_paths.is_empty() {
-                ledger_paths
-            } else {
-                db_paths
-            };
-            let project_path = s
-                .project_path
-                .clone()
-                .or_else(|| project_paths.first().cloned());
-            let is_running = running.contains(&s.session_id);
-            let last_active_ms = last_message_times
-                .get(&s.session_id)
-                .map(|ts| rfc3339_to_ms(ts))
-                .filter(|ms| *ms > 0)
-                .unwrap_or_else(|| rfc3339_to_ms(&s.updated_at));
-            let idle_seconds = idle_seconds_since(last_active_ms, now_ms, is_running);
-            let (session_kind, surface, conversation_kind) = session_list_meta(&s.session_id);
-            let effective_agent_id =
-                crate::agent::store::agent_id_from_session(&s.session_id).unwrap_or("main");
-            let mut item = json!({
+        Ok(sessions) => {
+            for s in sessions {
+                // 列表是**产品会话索引**：只收有明确 surface 归属、且真的有消息的会话。
+                // 探针裸键与零消息占位行（`sessions.create` 的空快照等）不再以
+                // 「普通聊天」的身份出现 —— 真机库实测 325 行里 196 行是前者、16 行
+                // 是后者，侧栏因此长期满屏重复标题。过滤必须在截断之前做，否则它们
+                // 会挤掉真实会话（见 `list_all_sessions` 的注释）。
+                if !is_addressable_session_key(&s.session_id) || s.message_count == 0 {
+                    continue;
+                }
+                seen.insert(s.session_id.clone());
+                let ledger_paths = ledger_projects
+                    .get(&s.session_id)
+                    .cloned()
+                    .unwrap_or_default();
+                let db_paths = manager.project_paths_of(&s.session_id).unwrap_or_default();
+                let project_paths = if db_paths.is_empty() {
+                    ledger_paths
+                } else {
+                    db_paths
+                };
+                let project_path = s
+                    .project_path
+                    .clone()
+                    .or_else(|| project_paths.first().cloned());
+                let is_running = running.contains(&s.session_id);
+                let last_active_ms = last_message_times
+                    .get(&s.session_id)
+                    .map(|ts| rfc3339_to_ms(ts))
+                    .filter(|ms| *ms > 0)
+                    .unwrap_or_else(|| rfc3339_to_ms(&s.updated_at));
+                let idle_seconds = idle_seconds_since(last_active_ms, now_ms, is_running);
+                let (session_kind, surface, conversation_kind) = session_list_meta(&s.session_id);
+                let effective_agent_id =
+                    crate::agent::store::agent_id_from_session(&s.session_id).unwrap_or("main");
+                let mut item = json!({
                     "key": s.session_id,
                     "session": s.session_id,
                     "sessionKey": s.session_id,
@@ -213,11 +215,16 @@ pub fn sessions_list(_ctx: &GatewayContext, params: &Value) -> Value {
                     "contextWindow": s.context_window,
                     "context_window": s.context_window,
                 });
-            if !lightweight {
-                item["lastActiveAt"] = json!(last_active_ms);
-                item["idleSeconds"] = json!(idle_seconds);
+                if !lightweight {
+                    item["lastActiveAt"] = json!(last_active_ms);
+                    item["idleSeconds"] = json!(idle_seconds);
+                }
+                items.push((rfc3339_to_ms(&s.updated_at), item));
             }
-            items.push((rfc3339_to_ms(&s.updated_at), item));
+        }
+        Err(error) => {
+            tracing::warn!(%error, "会话数据库列表读取失败，本次仅返回台账兜底");
+            db_error = Some(format!("读取会话数据库失败: {error}"));
         }
     }
     // context 台账会话（防止重启后会话消失）
@@ -243,24 +250,24 @@ pub fn sessions_list(_ctx: &GatewayContext, params: &Value) -> Value {
         let effective_agent_id =
             crate::agent::store::agent_id_from_session(&cs.session).unwrap_or("main");
         let mut item = json!({
-                "key": cs.session,
-                "session": cs.session,
-                "sessionKey": cs.session,
-                "title": cs.title,
-                "summary": cs.title,
-                "sessionKind": session_kind,
-                "surface": surface,
-                "conversationKind": conversation_kind,
-                "effectiveAgentId": effective_agent_id,
-                "messageCount": cs.message_count,
-                "updatedAt": cs.updated_ms,
-                "createdAt": cs.updated_ms,
-                "status": if is_running { "running" } else { "idle" },
-                "runStatus": if is_running { "running" } else { "idle" },
-                "subtitle": "",
-                "projectPath": cs.project_path,
-                "projectPaths": ledger_paths,
-            });
+            "key": cs.session,
+            "session": cs.session,
+            "sessionKey": cs.session,
+            "title": cs.title,
+            "summary": cs.title,
+            "sessionKind": session_kind,
+            "surface": surface,
+            "conversationKind": conversation_kind,
+            "effectiveAgentId": effective_agent_id,
+            "messageCount": cs.message_count,
+            "updatedAt": cs.updated_ms,
+            "createdAt": cs.updated_ms,
+            "status": if is_running { "running" } else { "idle" },
+            "runStatus": if is_running { "running" } else { "idle" },
+            "subtitle": "",
+            "projectPath": cs.project_path,
+            "projectPaths": ledger_paths,
+        });
         if !lightweight {
             item["lastActiveAt"] = json!(cs.updated_ms as i64);
             item["idleSeconds"] = json!(idle_seconds);
@@ -273,7 +280,13 @@ pub fn sessions_list(_ctx: &GatewayContext, params: &Value) -> Value {
     items.truncate(limit);
     let items: Vec<Value> = items.into_iter().map(|(_, v)| v).collect();
     let keys: Vec<Value> = items.iter().map(|v| v["key"].clone()).collect();
-    json!({ "sessions": items, "keys": keys })
+    json!({
+        "sessions": items,
+        "keys": keys,
+        "ok": db_error.is_none(),
+        "degraded": db_error.is_some(),
+        "error": db_error,
+    })
 }
 
 /// `chat.history` 的游标。
@@ -599,6 +612,7 @@ pub fn chat_history(_ctx: &GatewayContext, params: &Value) -> Value {
     // 诚实语义：DB 读到内容 → 权威可用；DB 空且台账也空 → 这是**空会话**（不是不可用）；
     // 只有「DB 读失败且靠台账兜底」才算权威不可用（前端据此提示历史可能不完整）。
     let canonical_available = from_db || (db_ok && entries.is_empty());
+    let canonical_complete = canonical_available;
 
     json!({
         "messages": page,
@@ -610,8 +624,8 @@ pub fn chat_history(_ctx: &GatewayContext, params: &Value) -> Value {
         "newestCursor": newest_cursor,
         "canonical_available": canonical_available,
         "canonicalAvailable": canonical_available,
-        "canonical_complete": true,
-        "canonicalComplete": true,
+        "canonical_complete": canonical_complete,
+        "canonicalComplete": canonical_complete,
         "returned": page.len(),
         "total": total,
     })
@@ -625,6 +639,7 @@ fn session_item(
     key: &str,
     title: &str,
     message_count: usize,
+    created_ms: i64,
     updated_ms: i64,
     reasoning_effort: Option<&str>,
     context_window: Option<u32>,
@@ -644,7 +659,7 @@ fn session_item(
         "effectiveAgentId": effective_agent_id,
         "messageCount": message_count,
         "updatedAt": updated_ms,
-        "createdAt": updated_ms,
+        "createdAt": created_ms,
         "status": if is_running { "running" } else { "idle" },
         "runStatus": if is_running { "running" } else { "idle" },
         "subtitle": "",
@@ -696,26 +711,49 @@ pub fn sessions_create(ctx: &GatewayContext, params: &Value) -> Value {
     // 旧实现无条件 `save_snapshot(&key, "idle", &[], 0)`，而 `save_snapshot`
     // 的语义是「整段重写」—— 于是任何复用已有键的创建调用（重连、前端重试、
     // 从历史里「新建」同键会话）都会把整段历史清空，且返回 `ok:true`。
-    if let Ok(Some(existing)) = manager.get_session(&key) {
-        if let Some(project) = params
-            .get("projectPath")
-            .and_then(Value::as_str)
-            .filter(|s| !s.is_empty())
-        {
-            crate::context::session::bind_session_project(&key, project);
+    match manager.get_session(&key) {
+        Ok(Some(existing)) => {
+            if let Some(project) = params
+                .get("projectPath")
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())
+            {
+                crate::context::session::bind_session_project(&key, project);
+            }
+            let item = session_item(
+                &existing.session_id,
+                &existing.summary,
+                existing.message_count,
+                rfc3339_to_ms(&existing.created_at),
+                rfc3339_to_ms(&existing.updated_at),
+                existing.reasoning_effort.as_deref(),
+                existing.context_window,
+            );
+            return json!({ "ok": true, "session": item, "existing": true });
         }
-        let item = session_item(
-            &existing.session_id,
-            &existing.summary,
-            existing.message_count,
-            rfc3339_to_ms(&existing.updated_at),
-            existing.reasoning_effort.as_deref(),
-            existing.context_window,
-        );
-        return json!({ "ok": true, "session": item, "existing": true });
+        Ok(None) => {}
+        Err(e) => {
+            // 读取失败时继续 save_snapshot 会把「不确定是否存在」当成「不存在」，
+            // 而 save_snapshot 是整段重写，可能直接清空既有历史。
+            return json!({ "ok": false, "error": format!("读取会话失败: {e}") });
+        }
     }
     if let Err(e) = manager.save_snapshot(&key, "idle", &[], 0) {
         return json!({ "ok": false, "error": format!("会话落库失败: {e}") });
+    }
+    // save_snapshot 对空消息固定生成 "Empty session"；请求里的 title 必须真正
+    // 持久化，否则本次响应与随后的 sessions.get/list 会互相矛盾。
+    if let Err(e) = manager.update_summary(&key, Some(&title)) {
+        let rollback_error = manager
+            .delete_session(&key)
+            .err()
+            .map(|error| error.to_string());
+        return json!({
+            "ok": false,
+            "error": format!("会话标题落库失败: {e}"),
+            "rollback": if rollback_error.is_none() { "created_session_removed" } else { "rollback_failed" },
+            "rollbackError": rollback_error,
+        });
     }
     // 项目归属（context 台账；save_snapshot_for_project 需要真实消息列表，此处仅登记）
     if let Some(project) = params
@@ -727,7 +765,7 @@ pub fn sessions_create(ctx: &GatewayContext, params: &Value) -> Value {
     }
 
     let now_ms = chrono::Utc::now().timestamp_millis();
-    let item = session_item(&key, &title, 0, now_ms, None, None);
+    let item = session_item(&key, &title, 0, now_ms, now_ms, None, None);
     publish_sessions_changed(ctx, "created");
     json!({ "ok": true, "session": item })
 }
@@ -758,10 +796,13 @@ pub fn sessions_delete(ctx: &GatewayContext, params: &Value) -> Value {
     for key in keys {
         any_stopped |= crate::gateway::chat::stop_running_task(&key);
         any_cancelled |= crate::orchestration::cancel::cancel_session(&key) > 0;
-        any_ledger_removed |= crate::context::session::remove_session(&key);
         let mut manager = SessionManager::new(&db_path);
         match manager.init().and_then(|_| manager.delete_session(&key)) {
-            Ok(()) => deleted.push(key),
+            Ok(()) => {
+                // DB 删除失败时保留台账，避免历史仍在而模型上下文已被先一步抹掉。
+                any_ledger_removed |= crate::context::session::remove_session(&key);
+                deleted.push(key);
+            }
             Err(e) => errors.push(json!({
                 "key": key,
                 "error": format!("删除失败: {e}"),
@@ -819,17 +860,33 @@ pub fn sessions_get(_ctx: &GatewayContext, params: &Value) -> Value {
     }
     let db_path = Config::config_dir().join("sessions.db");
     let mut manager = SessionManager::new(&db_path);
-    if manager.init().is_ok() {
-        if let Ok(Some(s)) = manager.get_session(key) {
+    if let Err(error) = manager.init() {
+        return json!({
+            "ok": false,
+            "error": format!("读取会话数据库失败: {error}"),
+            "code": "SESSION_DB_UNAVAILABLE",
+        });
+    }
+    match manager.get_session(key) {
+        Ok(Some(s)) => {
             let item = session_item(
                 &s.session_id,
                 &s.summary,
                 s.message_count,
+                rfc3339_to_ms(&s.created_at),
                 rfc3339_to_ms(&s.updated_at),
                 s.reasoning_effort.as_deref(),
                 s.context_window,
             );
             return json!({ "ok": true, "session": item });
+        }
+        Ok(None) => {}
+        Err(error) => {
+            return json!({
+                "ok": false,
+                "error": format!("读取会话数据库失败: {error}"),
+                "code": "SESSION_DB_UNAVAILABLE",
+            });
         }
     }
     // 台账回退
@@ -841,6 +898,7 @@ pub fn sessions_get(_ctx: &GatewayContext, params: &Value) -> Value {
             &cs.session,
             &cs.title,
             cs.message_count,
+            cs.updated_ms as i64,
             cs.updated_ms as i64,
             None,
             None,
@@ -886,6 +944,7 @@ pub fn sessions_search(ctx: &GatewayContext, params: &Value) -> Value {
         .collect();
 
     // 对话面：DB 消息全文子串搜索（空查询不扫全表）。
+    let mut message_search_error = None;
     let messages: Vec<Value> = if query.trim().is_empty() {
         Vec::new()
     } else {
@@ -908,10 +967,16 @@ pub fn sessions_search(ctx: &GatewayContext, params: &Value) -> Value {
             }
             Err(error) => {
                 tracing::warn!(query, %error, "进程内搜索索引不可用，回退 LIKE 读取");
-                let hits = manager
+                let hits = match manager
                     .init()
                     .and_then(|_| manager.search_messages(query, limit.min(50)))
-                    .unwrap_or_default();
+                {
+                    Ok(hits) => hits,
+                    Err(error) => {
+                        message_search_error = Some(format!("消息全文搜索失败: {error}"));
+                        Vec::new()
+                    }
+                };
                 let identities = super::session_read::search_message_identities(
                     &db_path,
                     query,
@@ -932,6 +997,8 @@ pub fn sessions_search(ctx: &GatewayContext, params: &Value) -> Value {
                 let identity = identities.get(index).filter(|identity| {
                     identity.session_id == hit.session_id && identity.role == hit.role
                 });
+                let effective_agent_id =
+                    crate::agent::store::agent_id_from_session(&hit.session_id).unwrap_or("main");
                 let mut value = json!({
                     // 命令面板用 key 跳转会话，必须是会话键而不是消息唯一 id
                     "key": hit.session_id,
@@ -939,7 +1006,7 @@ pub fn sessions_search(ctx: &GatewayContext, params: &Value) -> Value {
                     "role": hit.role,
                     "snippet": hit.snippet,
                     "createdAt": hit.created_at_ms,
-                    "effectiveAgentId": "main",
+                    "effectiveAgentId": effective_agent_id,
                 });
                 if let Some(identity) = identity {
                     value["messageId"] = json!(identity.message_id);
@@ -949,16 +1016,27 @@ pub fn sessions_search(ctx: &GatewayContext, params: &Value) -> Value {
             .collect()
     };
 
+    let list_ok = list.get("ok").and_then(Value::as_bool).unwrap_or(true);
+    let list_degraded = list
+        .get("degraded")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let error = match message_search_error {
+        Some(error) => json!(error),
+        None => list.get("error").cloned().unwrap_or(Value::Null),
+    };
     json!({
         "items": filtered,
         "sessions": filtered,
         "messages": messages,
         "total": filtered.len(),
-        "ok": true,
+        "ok": list_ok && error.is_null(),
+        "degraded": list_degraded || !error.is_null(),
+        "error": error,
     })
 }
 
-/// `sessions.abort`：中止会话（标记状态为 Aborted）。
+/// `sessions.abort`：中止会话的聊天任务与后台编排。
 pub fn sessions_abort(ctx: &GatewayContext, params: &Value) -> Value {
     let key = params
         .get("session")
@@ -969,14 +1047,16 @@ pub fn sessions_abort(ctx: &GatewayContext, params: &Value) -> Value {
     if key.is_empty() {
         return json!({ "ok": false, "error": "缺少 session key" });
     }
-    // 同一会话里可能还有后台编排在跑（蜂群 / 专家团 / 子智能体都不属于聊天任务）：
-    // 会话面板的中止也应真正停掉它们，否则只是改了 UI 状态。
+    // 聊天任务与编排使用不同的取消表，只取消后者会让前者继续产出；只有实际
+    // 停到任一句柄时才可报告 aborted，空会话重试不得伪装成取消了工作。
+    let stopped_running = crate::gateway::chat::stop_running_task(key);
     let cancelled_runs = crate::orchestration::cancel::cancel_session(key);
     publish_sessions_changed(ctx, "aborted");
     json!({
         "ok": true,
         "session": key,
-        "aborted": true,
+        "aborted": stopped_running || cancelled_runs > 0,
+        "stopped_running": stopped_running,
         "orchestrationCancelled": cancelled_runs,
     })
 }
@@ -1055,6 +1135,115 @@ pub fn thinking_set(params: &Value) -> Result<Value, crate::gateway::protocol::R
     }))
 }
 
+/// `session.acceptance.get`：读某回合的人工「接受（未验证）」记录。
+///
+/// 没有记录（旧会话 / 从未接受）返回 `acceptance: null` —— 调用方按原样降级，
+/// **不得**回填成「已接受」或「已完成」。
+pub fn acceptance_get(params: &Value) -> Result<Value, crate::gateway::protocol::RpcError> {
+    let key = super::methods::session_key_param(params)?;
+    let turn = super::task_receipt::window_key_for(params);
+    let record = crate::session::acceptance::get(&key, &turn);
+    Ok(json!({
+        "ok": true,
+        "sessionKey": key,
+        "turnKey": turn,
+        "acceptance": record,
+    }))
+}
+
+/// `session.acceptance.set`：人工接受「未验证」的落盘动作。
+///
+/// 语义边界（写死在返回里）：`status` 恒为 `accepted_unverified`，
+/// 不返回 `passed` / `delivered` —— 接受是人的决定，不是机器判据。
+pub fn acceptance_set(params: &Value) -> Result<Value, crate::gateway::protocol::RpcError> {
+    use crate::gateway::protocol::RpcError;
+    let session_key = super::methods::session_key_param(params)?;
+    let turn_key = super::task_receipt::window_key_for(params);
+    if turn_key == "|" {
+        return Err(RpcError::new(
+            "INVALID_REQUEST",
+            "接受未验证必须带 since/until，否则无法定位回合",
+        ));
+    }
+    let missing: Vec<String> = params
+        .get("missing")
+        .and_then(Value::as_array)
+        .map(|arr| {
+            arr.iter()
+                .filter_map(Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(ToString::to_string)
+                .collect()
+        })
+        .unwrap_or_default();
+    let record = crate::session::acceptance::AcceptanceRecord {
+        status: crate::session::acceptance::STATUS_ACCEPTED_UNVERIFIED.to_string(),
+        session_key: session_key.clone(),
+        turn_key: turn_key.clone(),
+        accepted_by: params
+            .get("acceptedBy")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("gateway:session.acceptance.set")
+            .to_string(),
+        accepted_at: chrono::Utc::now().to_rfc3339(),
+        missing,
+        mode: params
+            .get("mode")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(ToString::to_string),
+        note: params
+            .get("note")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(ToString::to_string),
+    };
+    let saved = crate::session::acceptance::set(record)
+        .map_err(|e| RpcError::new("INTERNAL_ERROR", format!("保存接受记录失败: {e}")))?;
+    Ok(json!({
+        "ok": true,
+        "sessionKey": session_key,
+        "turnKey": turn_key,
+        "acceptance": saved,
+        // 明确告知：这不是完成，也不会改变验证结论。
+        "terminalStatus": "accepted_unverified",
+        "countsAsCompletion": false,
+    }))
+}
+
+/// `session.acceptance.clear`：撤销人工接受，回到「未验证」。
+pub fn acceptance_clear(params: &Value) -> Result<Value, crate::gateway::protocol::RpcError> {
+    use crate::gateway::protocol::RpcError;
+    let session_key = super::methods::session_key_param(params)?;
+    let turn_key = super::task_receipt::window_key_for(params);
+    let removed = crate::session::acceptance::clear(&session_key, &turn_key)
+        .map_err(|e| RpcError::new("INTERNAL_ERROR", format!("撤销接受记录失败: {e}")))?;
+    Ok(json!({
+        "ok": true,
+        "sessionKey": session_key,
+        "turnKey": turn_key,
+        "removed": removed,
+        "terminalStatus": "unverified",
+        "countsAsCompletion": false,
+    }))
+}
+
+/// `session.acceptance.stats`：单列统计「已接受（未验证）」的回合数。
+///
+/// 返回里写死 `countsAsCompletion: false` —— 健康页的完成率**不得**加这一项。
+pub fn acceptance_stats(_params: &Value) -> Result<Value, crate::gateway::protocol::RpcError> {
+    Ok(json!({
+        "ok": true,
+        "acceptedUnverified": crate::session::acceptance::count_all(),
+        "countsAsCompletion": false,
+    }))
+}
+
 /// 把会话推理档位镜像进 `sessions.db`（会话列表 / 检查抽屉读的那一列）。
 ///
 /// 为什么要镜像：同一根轴有两个读者 —— 运行时读 `session::thinking_prefs`，
@@ -1068,10 +1257,15 @@ pub fn mirror_effort_to_db(session: &str, effort: Option<crate::model::thinking:
         tracing::warn!("mirror_effort_to_db init 失败: {}", e);
         return;
     }
-    let cur_ctx = manager
-        .get_reasoning_settings(session)
-        .map(|(_, ctx)| ctx)
-        .unwrap_or(None);
+    let cur_ctx = match manager.get_reasoning_settings(session) {
+        Ok((_, ctx)) => ctx,
+        Err(e) => {
+            // 读取失败不能把未知 context_window 当成 None 写回，否则同步一个
+            // 推理档位会顺带清掉另一个独立设置。
+            tracing::warn!("mirror_effort_to_db 读取现有设置失败: {}", e);
+            return;
+        }
+    };
     if let Err(e) = manager.set_reasoning_settings(session, effort.map(|e| e.as_key()), cur_ctx) {
         tracing::warn!("mirror_effort_to_db 写入失败: {}", e);
     }
@@ -1093,6 +1287,8 @@ pub fn sessions_patch(_ctx: &GatewayContext, params: &Value) -> Value {
     let title = params
         .get("title")
         .or_else(|| params.get("summary"))
+        .or_else(|| params.get("displayName"))
+        .or_else(|| params.get("display_name"))
         .and_then(Value::as_str);
     if key.is_empty() {
         return json!({ "ok": false, "error": "缺少 session key" });
@@ -1102,11 +1298,13 @@ pub fn sessions_patch(_ctx: &GatewayContext, params: &Value) -> Value {
     if let Err(e) = manager.init() {
         return json!({ "ok": false, "error": format!("初始化失败: {e}") });
     }
-    if let Some(t) = title {
-        if let Err(e) = manager.update_summary(key, Some(t)) {
-            return json!({ "ok": false, "error": format!("更新失败: {e}") });
+    let existing = match manager.get_session(key) {
+        Ok(Some(session)) => session,
+        Ok(None) => {
+            return json!({ "ok": false, "error": "会话不存在", "code": "session.not_found" });
         }
-    }
+        Err(e) => return json!({ "ok": false, "error": format!("读取会话失败: {e}") }),
+    };
     // 会话级成本治理覆盖：仅当字段**显式出现**时才写（缺省不动）。
     let effort_key = params
         .get("reasoningEffort")
@@ -1114,9 +1312,53 @@ pub fn sessions_patch(_ctx: &GatewayContext, params: &Value) -> Value {
     let ctx_key = params
         .get("contextWindow")
         .or_else(|| params.get("context_window"));
+
+    // 所有输入与现有状态都在首次写入前校验，避免「标题已改、参数却被拒」。
+    if let Some(value) = effort_key {
+        if !value.is_null() && !value.is_string() {
+            return json!({ "ok": false, "error": "reasoningEffort 必须是字符串或 null" });
+        }
+        if let Some(raw) = value
+            .as_str()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        {
+            if crate::model::thinking::ThinkingEffort::from_key(raw).is_none() {
+                return json!({
+                    "ok": false,
+                    "error": format!(
+                        "reasoningEffort='{}' 非法；合法值 off|normal|deep|max（别名 low|medium|high）",
+                        raw
+                    ),
+                });
+            }
+        }
+    }
+    if let Some(value) = ctx_key {
+        if !value.is_null() {
+            let Some(raw) = value.as_u64() else {
+                return json!({ "ok": false, "error": "contextWindow 必须是非负整数或 null" });
+            };
+            if raw > 0 && u32::try_from(raw).is_err() {
+                return json!({ "ok": false, "error": "contextWindow 超出 u32 范围" });
+            }
+        }
+    }
+    let (cur_effort, cur_ctx) = if effort_key.is_some() || ctx_key.is_some() {
+        match manager.get_reasoning_settings(key) {
+            Ok(settings) => settings,
+            Err(e) => return json!({ "ok": false, "error": format!("读取现有设置失败: {e}") }),
+        }
+    } else {
+        (None, None)
+    };
+
+    if let Some(t) = title {
+        if let Err(e) = manager.update_summary(key, Some(t)) {
+            return json!({ "ok": false, "error": format!("更新失败: {e}") });
+        }
+    }
     if effort_key.is_some() || ctx_key.is_some() {
-        // 读现有值，仅覆盖本次显式出现的字段（避免另一个字段被误清空）。
-        let (cur_effort, cur_ctx) = manager.get_reasoning_settings(key).unwrap_or((None, None));
         let effort: Option<String> = match effort_key {
             Some(Value::Null) => None,
             Some(v) => v
@@ -1124,69 +1366,64 @@ pub fn sessions_patch(_ctx: &GatewayContext, params: &Value) -> Value {
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
                 .map(str::to_string),
-            None => cur_effort,
+            None => cur_effort.clone(),
         };
         let ctx: Option<u32> = match ctx_key {
             Some(Value::Null) => None,
-            Some(v) => v.as_u64().map(|x| x as u32).filter(|x| *x > 0),
+            Some(v) => v
+                .as_u64()
+                .and_then(|value| u32::try_from(value).ok())
+                .filter(|value| *value > 0),
             None => cur_ctx,
         };
-        // 非法档位**响亮拒绝**（只校验本次显式提交的值，避免历史脏值卡住 contextWindow 更新）。
-        // 存进 DB 一个引擎不认的字符串，等于把「保存成功」变成一句谎话。
-        if effort_key.is_some() {
-            if let Some(raw) = effort.as_deref() {
-                if crate::model::thinking::ThinkingEffort::from_key(raw).is_none() {
-                    return json!({
-                        "ok": false,
-                        "error": format!(
-                            "reasoningEffort='{}' 非法；合法值 off|normal|deep|max（别名 low|medium|high）",
-                            raw
-                        ),
-                    });
-                }
-            }
-        }
         if let Err(e) = manager.set_reasoning_settings(key, effort.as_deref(), ctx) {
-            return json!({ "ok": false, "error": format!("更新失败: {e}") });
+            let rollback_error = if title.is_some() {
+                manager
+                    .update_summary(key, Some(&existing.summary))
+                    .err()
+                    .map(|error| error.to_string())
+            } else {
+                None
+            };
+            return json!({
+                "ok": false,
+                "error": format!("更新失败: {e}"),
+                "partial": rollback_error.is_some(),
+                "rollbackError": rollback_error,
+            });
         }
-        // ── 写穿：会话思考偏好才是引擎真正读的那一份 ──────────────────────
-        //
-        // 缺陷背景（实测）：本函数此前只写 `sessions.db.reasoning_effort`，而引擎
-        // 决定「本轮想多深」时读的是 `session::thinking_prefs`（`chat.send` 的
-        // effort 解析链）—— 全仓没有任何代码读 `reasoning_overrides`，于是抽屉里
-        // 改档位表现为「保存成功、模型行为不变」的静默失效。
-        //
-        // 现在两侧同时写：DB 供列表/审计查询，prefs 供运行时决策，`null` = 清除
-        // 覆盖（回落自适应），与 `off`（显式不思考）严格区分。
+        // DB 供列表/审计查询，prefs 供运行时决策；写穿失败不得仍报 ok:true。
         if effort_key.is_some() {
             use crate::model::thinking::ThinkingEffort;
             use crate::session::thinking_prefs::{self, EffortSource};
-            match effort.as_deref() {
-                Some(raw) => match ThinkingEffort::from_key(raw) {
-                    Some(e) => {
-                        if let Err(err) = thinking_prefs::set_effort(
-                            key,
-                            e,
-                            EffortSource::Session,
-                            "sessions.patch",
-                        ) {
-                            tracing::warn!("sessions.patch 写穿思考档位失败: {}", err);
-                        }
-                    }
-                    None => {
-                        // 走到这里说明校验被绕过（例如直接写 DB 的旧客户端）：
-                        // 记一条告警，但绝不让引擎读到非法档位。
-                        tracing::warn!(
-                            "sessions.patch 收到非法 reasoningEffort='{}'，已忽略运行时生效",
-                            raw
-                        );
-                    }
-                },
-                None => {
-                    if let Err(err) = thinking_prefs::clear(key) {
-                        tracing::warn!("sessions.patch 清除思考档位失败: {}", err);
+            let runtime_sync = match effort.as_deref() {
+                Some(raw) => {
+                    let parsed = ThinkingEffort::from_key(raw).expect("档位已在写入前校验");
+                    thinking_prefs::set_effort(key, parsed, EffortSource::Session, "sessions.patch")
+                        .map(|_| ())
+                        .map_err(|error| error.to_string())
+                }
+                None => thinking_prefs::clear(key).map_err(|error| error.to_string()),
+            };
+            if let Err(error) = runtime_sync {
+                let mut rollback_errors = Vec::new();
+                if let Err(error) =
+                    manager.set_reasoning_settings(key, cur_effort.as_deref(), cur_ctx)
+                {
+                    rollback_errors.push(format!("恢复会话设置失败: {error}"));
+                }
+                if title.is_some() {
+                    if let Err(error) = manager.update_summary(key, Some(&existing.summary)) {
+                        rollback_errors.push(format!("恢复会话标题失败: {error}"));
                     }
                 }
+                return json!({
+                    "ok": false,
+                    "code": "RUNTIME_PREFERENCE_SYNC_FAILED",
+                    "error": format!("运行时思考档位写穿失败: {error}"),
+                    "partial": !rollback_errors.is_empty(),
+                    "rollbackErrors": rollback_errors,
+                });
             }
         }
         return json!({
@@ -1213,38 +1450,63 @@ pub fn sessions_preview(_ctx: &GatewayContext, params: &Value) -> Value {
     }
     let db_path = Config::config_dir().join("sessions.db");
     let mut manager = SessionManager::new(&db_path);
-    if manager.init().is_ok() {
-        if let Ok(snapshot) = manager.load_snapshot(key) {
-            let msgs: Vec<Value> = snapshot
-                .messages
-                .iter()
-                .rev()
-                .take(5)
-                .rev()
-                .map(|m| {
-                    let content = match m {
-                        crate::types::Message::User { content, .. } => content.clone(),
-                        crate::types::Message::Assistant { content, .. } => content.clone(),
-                        crate::types::Message::System { content, .. } => content.clone(),
-                        crate::types::Message::Tool {
-                            name,
-                            input,
-                            output,
-                            ..
-                        } => {
-                            format!("{}: {} → {}", name, input, output)
-                        }
-                    };
-                    json!({
-                        "role": m.role(),
-                        "content": content,
-                    })
-                })
-                .collect();
-            return json!({ "ok": true, "session": key, "preview": msgs });
+    if let Err(error) = manager.init() {
+        return json!({
+            "ok": false,
+            "error": format!("读取会话数据库失败: {error}"),
+            "code": "SESSION_DB_UNAVAILABLE",
+        });
+    }
+    match manager.get_session(key) {
+        Ok(Some(_)) => {}
+        Ok(None) => {
+            return json!({ "ok": false, "error": "会话不存在", "code": "session.not_found" });
+        }
+        Err(error) => {
+            return json!({
+                "ok": false,
+                "error": format!("读取会话数据库失败: {error}"),
+                "code": "SESSION_DB_UNAVAILABLE",
+            });
         }
     }
-    json!({ "ok": false, "error": "会话不存在或无消息", "code": "session.not_found" })
+    let snapshot = match manager.load_snapshot(key) {
+        Ok(snapshot) => snapshot,
+        Err(error) => {
+            return json!({
+                "ok": false,
+                "error": format!("读取会话预览失败: {error}"),
+                "code": "SESSION_DB_UNAVAILABLE",
+            });
+        }
+    };
+    let msgs: Vec<Value> = snapshot
+        .messages
+        .iter()
+        .rev()
+        .take(5)
+        .rev()
+        .map(|m| {
+            let content = match m {
+                crate::types::Message::User { content, .. } => content.clone(),
+                crate::types::Message::Assistant { content, .. } => content.clone(),
+                crate::types::Message::System { content, .. } => content.clone(),
+                crate::types::Message::Tool {
+                    name,
+                    input,
+                    output,
+                    ..
+                } => {
+                    format!("{}: {} → {}", name, input, output)
+                }
+            };
+            json!({
+                "role": m.role(),
+                "content": content,
+            })
+        })
+        .collect();
+    json!({ "ok": true, "session": key, "preview": msgs })
 }
 
 /// `sessions.reset`：清空会话的对话内容（保留会话记录本身）。
@@ -1266,11 +1528,12 @@ pub fn sessions_reset(ctx: &GatewayContext, params: &Value) -> Value {
     }
     let stopped = crate::gateway::chat::stop_running_task(key);
     let cancelled_runs = crate::orchestration::cancel::cancel_session(key);
-    let ledger_cleared = crate::context::session::reset_session(key);
     let db_path = Config::config_dir().join("sessions.db");
     let mut manager = SessionManager::new(&db_path);
     match manager.init().and_then(|_| manager.clear_messages(key)) {
         Ok(()) => {
+            // DB 清失败时不能先抹掉模型记忆，留下「界面有历史、模型已失忆」的半状态。
+            let ledger_cleared = crate::context::session::reset_session(key);
             publish_sessions_changed(ctx, "reset");
             json!({
                 "ok": true,
@@ -1534,6 +1797,18 @@ mod hydration_shape_tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
+    #[test]
+    fn abort_without_running_work_reports_not_aborted() {
+        let out = sessions_abort(
+            &test_ctx(),
+            &json!({ "key": "web.abort-without-running-work" }),
+        );
+        assert_eq!(out["ok"], true);
+        assert_eq!(out["aborted"], false);
+        assert_eq!(out["stopped_running"], false);
+        assert_eq!(out["orchestrationCancelled"], 0);
+    }
+
     fn test_ctx() -> GatewayContext {
         GatewayContext {
             config: Config::default(),
@@ -1579,6 +1854,71 @@ mod hydration_shape_tests {
         let snap = check.load_snapshot(key).expect("会话应仍存在");
         assert_eq!(snap.messages.len(), 2, "create 绝不能清空历史");
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn create_persists_the_requested_title() {
+        let dir = isolated_config_dir("create-title");
+        let ctx = test_ctx();
+        let key = "web.create-title";
+        let created = sessions_create(&ctx, &json!({ "key": key, "title": "持久化标题" }));
+        assert_eq!(created["ok"], true);
+        assert_eq!(created["session"]["title"], "持久化标题");
+
+        let mut manager = SessionManager::new(&dir.join("sessions.db"));
+        manager.init().expect("init");
+        let stored = manager
+            .get_session(key)
+            .expect("read")
+            .expect("created row");
+        assert_eq!(stored.summary, "持久化标题", "响应标题必须与后续读取一致");
+        drop(manager);
+        std::fs::remove_dir_all(dir).expect("清理临时配置目录");
+    }
+
+    #[test]
+    fn patch_accepts_display_name_and_validates_before_any_write() {
+        let dir = isolated_config_dir("patch-display-name");
+        let ctx = test_ctx();
+        let key = "web.patch-display-name";
+        let mut manager = SessionManager::new(&dir.join("sessions.db"));
+        manager.init().expect("init");
+        manager.save_snapshot(key, "idle", &[], 0).expect("create");
+
+        let renamed = sessions_patch(&ctx, &json!({ "key": key, "displayName": "改名成功" }));
+        assert_eq!(renamed["ok"], true);
+        assert_eq!(
+            manager
+                .get_session(key)
+                .expect("read")
+                .expect("row")
+                .summary,
+            "改名成功"
+        );
+
+        let rejected = sessions_patch(
+            &ctx,
+            &json!({
+                "key": key,
+                "title": "不应落盘",
+                "contextWindow": u64::from(u32::MAX) + 1,
+            }),
+        );
+        assert_eq!(rejected["ok"], false);
+        assert_eq!(
+            manager
+                .get_session(key)
+                .expect("read")
+                .expect("row")
+                .summary,
+            "改名成功",
+            "后续字段非法时，标题也不得提前写入"
+        );
+        let missing = sessions_patch(&ctx, &json!({ "key": "web.missing", "title": "x" }));
+        assert_eq!(missing["ok"], false);
+        assert_eq!(missing["code"], "session.not_found");
+        drop(manager);
+        std::fs::remove_dir_all(dir).expect("清理临时配置目录");
     }
 
     /// `chat.history` 必须把 `role='tool'` 行折成结构化 `tool_calls`。

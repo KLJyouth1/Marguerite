@@ -63,6 +63,22 @@ describe('restartDesktopSidecar', () => {
       .resolves.toEqual({ ok: true, action: 'restarted', status: 'starting' })
   })
 
+  it.each(['failed', 'degraded'])('does not report a restarted sidecar when start returns %s', async (status) => {
+    const invoke = vi.fn(async (cmd: string) => {
+      if (cmd === 'sidecar_status') return { status: 'stopped' }
+      if (cmd === 'sidecar_stop') return null
+      if (cmd === 'sidecar_start') return { status }
+      throw new Error(`unexpected ${cmd}`)
+    })
+    installTauri(invoke)
+
+    await expect(restartDesktopSidecar()).resolves.toEqual({
+      ok: false,
+      reason: 'failed',
+      error: `sidecar_start: ${status}`,
+    })
+  })
+
   it('surfaces a start failure with its reason', async () => {
     const invoke = vi.fn(async (cmd: string) => {
       if (cmd === 'sidecar_status') return { status: 'degraded' }

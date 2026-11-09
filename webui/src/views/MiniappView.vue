@@ -93,6 +93,8 @@ type MiniappPlatform = 'wechat' | 'douyin' | 'alipay'
 const platforms: MiniappPlatform[] = ['wechat', 'douyin', 'alipay']
 
 interface ScaffoldResult {
+  ok?: boolean
+  error?: string
   root: string
   platform: string
   files: string[]
@@ -107,6 +109,8 @@ interface DiagIssue {
   message: string
 }
 interface FixResult {
+  ok?: boolean
+  error?: string
   fixed: number
   remaining: number
 }
@@ -148,6 +152,7 @@ async function generate(): Promise<void> {
       platform: platform.value,
       brief: brief.value.trim(),
     })
+    if (data.ok === false) throw new Error(data.error || 'miniapp.scaffold failed')
     result.value = data
   } catch (e) {
     // 失败要说人话：原因 + 下一步，并同时给出 toast（用户点主按钮后必有反馈）。
@@ -163,9 +168,10 @@ async function diagnose(): Promise<void> {
   diagnosing.value = true
   status.value = ''
   try {
-    const data = await rpc.call<{ issues: DiagIssue[] }>('miniapp.diagnose', {
+    const data = await rpc.call<{ ok?: boolean; error?: string; issues: DiagIssue[] }>('miniapp.diagnose', {
       root: result.value.root,
     })
+    if (data.ok === false) throw new Error(data.error || 'miniapp.diagnose failed')
     issues.value = data.issues ?? []
   } catch (e) {
     failWithToast(e)
@@ -180,10 +186,12 @@ async function fix(): Promise<void> {
   status.value = ''
   try {
     const data = await rpc.call<FixResult>('miniapp.fix', { root: result.value.root })
+    if (data.ok === false) throw new Error(data.error || 'miniapp.fix failed')
     // fix 之后重新诊断，让清单如实反映修后状态
-    const diag = await rpc.call<{ issues: DiagIssue[] }>('miniapp.diagnose', {
+    const diag = await rpc.call<{ ok?: boolean; error?: string; issues: DiagIssue[] }>('miniapp.diagnose', {
       root: result.value.root,
     })
+    if (diag.ok === false) throw new Error(diag.error || 'miniapp.diagnose failed')
     issues.value = diag.issues ?? []
     status.value = `${t('miniapp.fixed')} ${data.fixed}`
   } catch (e) {

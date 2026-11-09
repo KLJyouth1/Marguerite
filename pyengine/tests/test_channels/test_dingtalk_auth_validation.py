@@ -9,7 +9,11 @@ from typing import Any
 import pytest
 import requests
 
-from opensquilla.channels.dingtalk import DingTalkChannel, DingTalkChannelConfig
+from opensquilla.channels.dingtalk import (
+    DingTalkChannel,
+    DingTalkChannelConfig,
+    _DingTalkCallbackHandler,
+)
 
 
 @pytest.fixture
@@ -441,3 +445,69 @@ async def test_dingtalk_stream_attempt_cancel_drain_is_bounded() -> None:
     assert task.done() is False
     release.set()
     await asyncio.wait_for(task, timeout=1.0)
+
+
+@pytest.mark.anyio
+async def test_callback_raw_process_returns_success_ack_after_enqueue(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import dingtalk_stream
+
+    monkeypatch.setattr(
+        dingtalk_stream.ChatbotMessage,
+        "from_dict",
+        staticmethod(lambda _data: object()),
+    )
+    channel = DingTalkChannel(
+        DingTalkChannelConfig(client_id="client-id", client_secret="client-secret")
+    )
+    enqueued: list[object] = []
+    parsed = object()
+    monkeypatch.setattr(channel, "parse_message", lambda _msg: parsed)
+    monkeypatch.setattr(channel, "enqueue", enqueued.append)
+    channel._loop = asyncio.get_running_loop()
+    handler = _DingTalkCallbackHandler(channel=channel)
+    callback = types.SimpleNamespace(
+        data={"message": "payload"},
+        headers=types.SimpleNamespace(message_id="message-1"),
+    )
+
+    ack = await handler.raw_process(callback)
+
+    assert ack.code == dingtalk_stream.AckMessage.STATUS_OK
+    assert ack.headers.message_id == "message-1"
+    assert ack.data == {"message": "payload"}
+    assert enqueued == [parsed]
+
+
+@pytest.mark.anyio
+async def test_callback_raw_process_does_not_ack_enqueue_failure_as_success(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import dingtalk_stream
+
+    monkeypatch.setattr(
+        dingtalk_stream.ChatbotMessage,
+        "from_dict",
+        staticmethod(lambda _data: object()),
+    )
+    channel = DingTalkChannel(
+        DingTalkChannelConfig(client_id="client-id", client_secret="client-secret")
+    )
+    monkeypatch.setattr(channel, "parse_message", lambda _msg: object())
+
+    def _fail_enqueue(_message: object) -> None:
+        raise OSError("durable queue unavailable")
+
+    monkeypatch.setattr(channel, "enqueue", _fail_enqueue)
+    channel._loop = asyncio.get_running_loop()
+    handler = _DingTalkCallbackHandler(channel=channel)
+    callback = types.SimpleNamespace(
+        data={},
+        headers=types.SimpleNamespace(message_id="message-1"),
+    )
+
+    ack = await handler.raw_process(callback)
+
+    assert ack.code == dingtalk_stream.AckMessage.STATUS_SYSTEM_EXCEPTION
+    assert ack.message == "callback processing failed"

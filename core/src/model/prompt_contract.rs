@@ -1,5 +1,7 @@
 //! M2：五段提示契约（角色 / 约束 / 上下文切片 / 输出契约 / 验收条件）。
 //!
+//! WIRING_STATE: wired
+//!
 //! # 解决什么
 //!
 //! 现有注入链把记忆、人设、项目文档、工具指引等片段各自拼进系统提示，**没有统一的
@@ -29,9 +31,15 @@
 //! - 只做**纯渲染与纯审计**：不发请求、不写磁盘、不接 `gateway`/`agent`。
 //! - token 数是 [`crate::context::session::estimate_tokens`] 的**估算**，
 //!   不是精确分词；预算按段求和，段间分隔符不计入预算（保守说明见各字段文档）。
-//! - **尚未接线**：本模块只做纯渲染与纯审计，运行时不参与提示装配，因此**不提供开关**
-//!   （不存在「设了环境变量就会改变行为」的假承诺）。接入 `gateway/chat.rs` 装配链路时再补开关与门禁；
-//!   `render()` / `render_legacy()` 仅供后续接线与审计。
+//! - **接线状态（2026-11-06 复核更正）**：此前「尚未接线 / 不提供开关」的自述与同文件
+//!   `FEATURE_ENV` 常量、`gateway/chat.rs::prompt_contract_enabled()` 的真实读取相冲突。
+//!   准确表述：本模块只做纯渲染与纯审计，`render()` / `render_legacy()` / `diff()` 不读环境；
+//!   **是否进入运行时装配由调用方的灰度开关决定**，不属于本模块自身行为。
+//!   `FEATURE_ENV` 由 `gateway/chat.rs` 读取，默认 `unwrap_or(false)`（关闭时 plan=Disabled、
+//!   逐字节走 legacy）；开启后按 `gateway::prompt_experiment::plan` 稳定分桶走新组装。
+//!   **有调用关系不等于默认运行时生效**：本轮未实测开关开启率与分桶命中，见
+//!   `docs/audit/2026-11-06-measurement-gap-register.md` G8 与增量设计 §10。
+//!   接线声明由 `scripts/check_wiring_claims.py` 对账，勿再写回「尚未接线」。
 
 use std::collections::HashSet;
 
@@ -952,6 +960,7 @@ fn arbitrate_slices(
                     break;
                 };
                 let victim = out.admitted.remove(index);
+                out.admitted_lines.remove(index);
                 out.used_tokens = out.used_tokens.saturating_sub(victim.tokens);
                 out.evictions.push(EvictionRecord {
                     evicted_id: victim.slice.id.clone(),
@@ -1244,6 +1253,10 @@ mod tests {
         assert_eq!(normal.reason, AdmissionReason::FitsAfterEviction);
         assert!(!low.admitted);
         assert_eq!(low.reason, AdmissionReason::EvictedByHigherPriority);
+        assert!(
+            !r.text.contains(&"低".repeat(60)),
+            "被驱逐切片不得继续残留在最终正文里"
+        );
         assert!(!r.report.budget.over_budget);
 
         // 「谁挤掉了谁」必须两侧都点名，且带优先级与 token。

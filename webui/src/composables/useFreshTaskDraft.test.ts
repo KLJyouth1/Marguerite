@@ -37,4 +37,15 @@ describe('useFreshTaskDraft', () => {
     drafts.confirmMaterializedProjectTask(sessionKey, 'project-a')
     expect(drafts.materializedWorkspaceBySession.value[sessionKey]).toBeUndefined()
   })
+
+  it('keeps the optimistic binding when canonical metadata names a different project', () => {
+    const drafts = useFreshTaskDraft()
+    const sessionKey = 'agent:main:webchat:project-mismatch'
+    drafts.bindMaterializedProjectTask(sessionKey, 'project-a')
+
+    drafts.confirmMaterializedProjectTask(sessionKey, 'project-b')
+
+    expect(drafts.materializedWorkspaceBySession.value[sessionKey]).toBe('project-a')
+    drafts.forgetMaterializedProjectTask(sessionKey)
+  })
 })

@@ -19,6 +19,18 @@ use crate::gateway::_helpers::param_str;
 /// 4 层足以覆盖「cwd 在 `core/`」「exe 在 `target/debug/`」「exe 在 `bin/`」等布局，
 /// 又不会一路游走到盘根误命中无关目录。
 const MAX_PLUGIN_DIR_WALK_UP: usize = 4;
+/// 插件名用于单段文件名，限制长度以避免超长路径与难以审计的标识。
+const MAX_PLUGIN_NAME_BYTES: usize = 64;
+
+/// 清单文件名只允许单段安全标识，拒绝目录穿越与盘符路径。
+pub(crate) fn safe_plugin_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= MAX_PLUGIN_NAME_BYTES
+        && !name.contains("..")
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+}
 
 /// 插件清单目录解析 —— **纯函数**（不读进程 env / cwd，全部由参数注入），便于单测。
 ///
@@ -444,6 +456,9 @@ fn upgrade_manifest(name: &str, dir: &std::path::Path, content: &str) -> Value {
             "message": format!("新清单名称 {} 与 {name} 不一致", new_m.name),
         });
     }
+    if !safe_plugin_name(name) {
+        return json!({ "success": false, "message": "插件名含非法路径字符" });
+    }
     let path = dir.join(format!("{name}.plugin.json"));
     let Ok(old_text) = std::fs::read_to_string(&path) else {
         return json!({ "success": false, "message": format!("未找到现有清单 {name}") });
@@ -457,28 +472,62 @@ fn upgrade_manifest(name: &str, dir: &std::path::Path, content: &str) -> Value {
             "message": format!("版本未升序（{} → {}），不做假成功", old_m.version, new_m.version),
         });
     }
-    let tmp = path.with_extension("json.tmp");
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let suffix = format!("{}-{nanos}", std::process::id());
+    let tmp = path.with_extension(format!("json.{suffix}.tmp"));
+    let backup = path.with_extension(format!("json.{suffix}.bak"));
     if let Err(e) = std::fs::write(&tmp, content) {
         return json!({ "success": false, "message": format!("写入临时清单失败: {e}") });
     }
-    if let Err(e) = std::fs::rename(&tmp, &path) {
-        let _ = std::fs::remove_file(&tmp);
-        return json!({ "success": false, "message": format!("原子替换失败: {e}") });
+    // Windows 不允许 rename 覆盖既有文件：先保留旧清单，再换入新清单；失败必须恢复。
+    if let Err(e) = std::fs::rename(&path, &backup) {
+        let cleanup = std::fs::remove_file(&tmp).err();
+        return json!({
+            "success": false,
+            "message": format!("备份现有清单失败: {e}；临时文件清理结果：{}", cleanup.map(|e| e.to_string()).unwrap_or_else(|| "已清理".to_string())),
+        });
     }
-    json!({ "success": true, "message": format!("插件 {} 已升级 {} → {}", name, old_m.version, new_m.version) })
+    if let Err(e) = std::fs::rename(&tmp, &path) {
+        let restore = std::fs::rename(&backup, &path).err();
+        let cleanup = std::fs::remove_file(&tmp).err();
+        return json!({
+            "success": false,
+            "message": format!(
+                "替换清单失败: {e}；{}；{}",
+                restore.map(|e| format!("恢复旧清单失败：{e}，旧文件仍在 {}", backup.display())).unwrap_or_else(|| "旧清单已恢复".to_string()),
+                cleanup.map(|e| format!("临时文件清理失败：{e}")).unwrap_or_else(|| "临时文件已清理".to_string())
+            ),
+        });
+    }
+    let warning = match std::fs::remove_file(&backup) {
+        Ok(()) => Value::Null,
+        Err(e) => json!(format!(
+            "升级已完成，但旧清单备份 {} 清理失败：{e}",
+            backup.display()
+        )),
+    };
+    json!({ "success": true, "message": format!("插件 {} 已升级 {} → {}", name, old_m.version, new_m.version), "warning": warning })
 }
 
 /// 语义化版本（主.次.补丁，允许 v 前缀）比较：a > b？
 pub(crate) fn semver_gt(a: &str, b: &str) -> bool {
-    let parse = |v: &str| -> Vec<u64> {
-        v.trim()
-            .trim_start_matches('v')
+    let parse = |v: &str| -> Option<Vec<u64>> {
+        let v = v.trim().trim_start_matches('v');
+        let numeric_core = v.split(['-', '+']).next().unwrap_or("");
+        if numeric_core.is_empty() {
+            return None;
+        }
+        numeric_core
             .split('.')
-            .map(|p| p.parse::<u64>().unwrap_or(0))
+            .map(|p| p.parse::<u64>().ok())
             .collect()
     };
-    let pa = parse(a);
-    let pb = parse(b);
+    let (Some(pa), Some(pb)) = (parse(a), parse(b)) else {
+        return false;
+    };
     let n = pa.len().max(pb.len());
     for i in 0..n {
         let x = pa.get(i).copied().unwrap_or(0);
@@ -652,10 +701,7 @@ pub(crate) fn market_import(params: &Value) -> Value {
         Ok(m) => m,
         Err(e) => return json!({ "ok": false, "error": format!("清单解析失败: {e}") }),
     };
-    if m.name.contains("/")
-        || m.name.contains(&std::path::MAIN_SEPARATOR.to_string())
-        || m.name.contains("..")
-    {
+    if !safe_plugin_name(&m.name) {
         return json!({ "ok": false, "error": "插件名含路径字符，已拒绝（防目录穿越）" });
     }
     let leak = content.contains("system_prompt") || content.contains("full_context");
@@ -679,6 +725,9 @@ pub(crate) fn market_export(params: &Value) -> Value {
     let Some(name) = params.get("name").and_then(Value::as_str) else {
         return json!({ "ok": false, "error": "market.export 需要 name" });
     };
+    if !safe_plugin_name(name) {
+        return json!({ "ok": false, "error": "插件名含非法路径字符" });
+    }
     let Some(dir) = plugin_manifest_dir() else {
         return json!({ "ok": false, "error": "插件清单目录不可用" });
     };
@@ -1191,7 +1240,7 @@ fn parse_git_remote(config_text: &str) -> Option<String> {
 
 #[cfg(test)]
 mod market_upgrade_tests {
-    use super::{parse_git_remote, semver_gt};
+    use super::{parse_git_remote, semver_gt, upgrade_manifest};
 
     #[test]
     fn parse_git_remote_extracts_origin_url() {
@@ -1217,6 +1266,49 @@ mod market_upgrade_tests {
         assert!(!semver_gt("1.2.0", "1.2.0"), "相同版本不视为升级");
         assert!(!semver_gt("1.1.9", "1.2.0"));
         assert!(!semver_gt("0.9.0", "1.0.0"));
+        assert!(!semver_gt("2.x", "1.99.99"), "非数字段不得按 0 参与升级");
+        assert!(!semver_gt("1.2.0", "not-a-version"));
+        assert!(
+            semver_gt("0.2.0-rc.1", "0.1.0"),
+            "既有预发布后缀仍需按数值主版本比较"
+        );
+    }
+
+    #[test]
+    fn upgrade_replaces_existing_manifest_on_windows_and_cleans_backups() {
+        let dir = std::env::temp_dir().join(format!("mg-market-upgrade-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("demo.plugin.json");
+        std::fs::write(
+            &path,
+            r#"{"name":"demo","version":"1.0.0","description":"old"}"#,
+        )
+        .unwrap();
+        let updated = r#"{"name":"demo","version":"1.1.0","description":"new"}"#;
+        let out = upgrade_manifest("demo", &dir, updated);
+        assert_eq!(out["success"], true, "{out}");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), updated);
+        assert_eq!(
+            std::fs::read_dir(&dir).unwrap().count(),
+            1,
+            "临时/备份文件必须清理"
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn upgrade_rejects_path_traversal_before_touching_disk() {
+        let dir =
+            std::env::temp_dir().join(format!("mg-market-upgrade-safe-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let out = upgrade_manifest(
+            "../escape",
+            &dir,
+            r#"{"name":"../escape","version":"2.0.0","description":"bad"}"#,
+        );
+        assert_eq!(out["success"], false);
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
 

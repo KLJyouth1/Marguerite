@@ -121,6 +121,31 @@ describe('useProjectWorkspaces', () => {
     )
   })
 
+  it('preserves partial history deletion failure details instead of reporting success', async () => {
+    const rpc = useRpcStore()
+    connectOwner(rpc)
+    const call = vi.fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        error: 'one delete failed',
+        code: 'WORKSPACE_HISTORY_DELETE_FAILED',
+        workspaceId: 'a',
+        deletedTaskCount: 1,
+        deletedSessionKeys: ['agent:main:webchat:deleted'],
+        failedSessionKeys: ['agent:main:webchat:failed'],
+      })
+      .mockResolvedValueOnce({ workspaces: [] })
+    rpc.client = { call } as never
+    const projects = useProjectWorkspaces()
+
+    const result = await projects.deleteWorkspaceHistory('a')
+
+    expect(result.ok).toBe(false)
+    expect(result.error).toBe('one delete failed')
+    expect(result.deletedSessionKeys).toEqual(['agent:main:webchat:deleted'])
+    expect(result.failedSessionKeys).toEqual(['agent:main:webchat:failed'])
+  })
+
   it('preserves a successful history deletion result when its refresh fails', async () => {
     const rpc = useRpcStore()
     connectOwner(rpc)
@@ -168,6 +193,45 @@ describe('useProjectWorkspaces', () => {
       'workspaces.remove',
       { workspaceId: 'remove-me' },
     )
+  })
+
+  it('does not refresh or report success when a workspace mutation returns an error', async () => {
+    const rpc = useRpcStore()
+    connectOwner(rpc)
+    const call = vi.fn().mockResolvedValue({ error: '工作区不存在' })
+    rpc.client = { call } as never
+    const projects = useProjectWorkspaces()
+
+    await expect(projects.setPinned('missing', true)).rejects.toThrow('工作区不存在')
+
+    expect(call).toHaveBeenCalledTimes(1)
+    expect(call).toHaveBeenCalledWith('workspaces.pin', { workspaceId: 'missing', pinned: true })
+    expect(projects.error.value).toBe('工作区不存在')
+  })
+
+  it('keeps the local project when the backend rejects its removal with ok:false', async () => {
+    const rpc = useRpcStore()
+    connectOwner(rpc)
+    const call = vi.fn()
+      .mockResolvedValueOnce({
+        workspaces: [{
+          id: 'keep-me',
+          name: 'Keep me',
+          path: '/repo/keep-me',
+          taskCount: 1,
+          available: true,
+        }],
+      })
+      .mockResolvedValueOnce({ ok: false, code: 'WORKSPACE_NOT_FOUND' })
+    rpc.client = { call } as never
+    const projects = useProjectWorkspaces()
+    await projects.loadWorkspaces()
+
+    await expect(projects.removeWorkspace('keep-me')).rejects.toThrow('WORKSPACE_NOT_FOUND')
+
+    expect(projects.byId.value.has('keep-me')).toBe(true)
+    expect(projects.error.value).toBe('WORKSPACE_NOT_FOUND')
+    expect(call).toHaveBeenCalledTimes(2)
   })
 
   it('does not call owner-only workspace RPCs for a non-owner principal', async () => {

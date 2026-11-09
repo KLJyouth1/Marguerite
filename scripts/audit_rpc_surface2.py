@@ -388,12 +388,21 @@ def main(argv: list[str]) -> int:
     events = event_surface()
     dynamic = dynamic_calls()
 
+    if rpc["declared_count"] == 0:
+        print("SCANNED=0")
+        print(
+            "[FAIL] 扫描面为 0：core/src/gateway/protocol.rs 的 SUPPORTED_METHODS 解析为空",
+            file=sys.stderr,
+        )
+        return 1
+
     if "--format=json" in argv:
         print(json.dumps({"rpc": rpc, "events": events, "dynamic": dynamic}, ensure_ascii=False, indent=2))
     else:
         print(
             f"声明 {rpc['declared_count']} 个方法，分派面命中 {rpc['implemented_count']} 个"
         )
+        print(f"SCANNED={rpc['declared_count']}")
         print(f"\n[A] 有实现未声明（反向漂移，前端永远不调）: {len(rpc['undeclared'])}")
         for name in rpc["undeclared"]:
             print(f"   - {name}")

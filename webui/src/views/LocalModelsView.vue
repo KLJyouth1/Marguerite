@@ -16,7 +16,7 @@
     <div class="lm-system">
       <div class="lm-sys-card">
         <div class="lm-sys-title">💻 {{ t('localModels.sysTitle') }}</div>
-        <div class="lm-sys-rows">
+        <div v-if="sys" class="lm-sys-rows">
           <div><span>{{ t('localModels.sysOs') }}</span><b>{{ sys.os || '—' }}</b></div>
           <div><span>{{ t('localModels.sysRam') }}</span><b>{{ ramLabel }}</b></div>
           <div><span>{{ t('localModels.sysCores') }}</span><b>{{ sys.cores }}</b></div>
@@ -146,6 +146,16 @@
       </div>
     </section>
 
+    <!-- ── 覆盖枚举（M10 / T2）＋ 数字新鲜度（M12） ── -->
+    <section v-if="coverageItems.length" class="lm-section">
+      <CoverageTable
+        :items="coverageItems"
+        :title="t('localModels.coverageTitle')"
+        source="localModels.status"
+        :updated-at="statusLoadedAt"
+      />
+    </section>
+
     <!-- ── 目录 ── -->
     <section class="lm-section">
       <div class="lm-section__head">
@@ -185,6 +195,14 @@
               class="btn btn--ghost btn--sm"
               @click="toggleStart(e.id)"
             >{{ startedIds.has(e.id) ? t('localModels.stop') : t('localModels.start') }}</button>
+            <!-- M7：进程在 ≠ 可用。只有拿到首帧 + 交互回执才显示「可用」（绿）。 -->
+            <span
+              v-if="startedIds.has(e.id)"
+              class="lm-readiness"
+              :class="`is-${managedReadiness(e.id)}`"
+              :title="t('localModels.readiness.hint')"
+              data-testid="local-model-readiness"
+            >{{ readinessLabel(managedReadiness(e.id)) }}</span>
             <button v-if="managedIds.has(e.id)" class="btn btn--ghost btn--sm lm-danger" @click="remove(e)">{{ t('localModels.remove') }}</button>
           </div>
           <!-- 未校验时必须显式传 null：GateReport 的 prop 是 `GateReport | null`，
@@ -250,8 +268,10 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
+import CoverageTable, { type CoverageItem } from '@/components/ui/CoverageTable.vue'
 import GateReport from '@/components/model/GateReport.vue'
 import type { GateReport as GateReportData } from '@/components/model/gateTypes'
+import { readinessOf, type Readiness } from '@/utils/readiness'
 import { useRpcStore } from '@/stores/rpc'
 import { useCandidateModelsStore } from '@/stores/candidateModels'
 import { useConfirm } from '@/composables/useConfirm'
@@ -323,23 +343,60 @@ const baseOptions = computed(() => {
 // 字段名以后端 `models.local.system` 的真实返回为准：Rust 端输出 snake_case
 // （ram_gb / gpu_name）。此前这里按 camelCase 读取，取到 undefined，
 // 导致内存只剩单位、GPU 只显示「检测到」。
-const sys = ref<HostSpec>({
-  os: '', ram_gb: 0, cores: 0, gpu: false, gpu_name: '',
-})
+const sys = ref<HostSpec | null>(null)
 const managedIds = computed(() => new Set(status.value?.managed?.map(m => m.id) ?? []))
 const startedIds = computed(() => new Set(status.value?.managed?.filter(m => m.started).map(m => m.id) ?? []))
 const localProfiles = computed(() => status.value?.local_profiles ?? [])
+/** M12：状态数据的取数时间。没取到数据前为空——界面说「未知」，不填当前时间。 */
+const statusLoadedAt = ref<string>('')
+
+/** M7：`started` 不等于可用；只有拿到首帧 + 交互回执才算 ready。 */
+function managedReadiness(id: string): Readiness {
+  const entry = status.value?.managed?.find(m => m.id === id) as Record<string, unknown> | undefined
+  return readinessOf({
+    started: entry ? Boolean(entry.started) : false,
+    ready: entry?.ready as boolean | undefined,
+    verified: entry?.verified as boolean | undefined,
+    firstFrame: (entry?.first_frame ?? entry?.firstFrame) as boolean | undefined,
+    interactionOk: (entry?.interaction_ok ?? entry?.interactionOk) as boolean | undefined,
+  })
+}
+
+function readinessLabel(readiness: Readiness): string {
+  return t(`localModels.readiness.${readiness}`)
+}
+
+/**
+ * M10 + T2：按 intent 类枚举覆盖状态。
+ * covered = 该类至少有一个模型在运行；partial = 已安装但没在跑；missing = 目录里没有该类。
+ */
+const coverageItems = computed<CoverageItem[]>(() => {
+  const intents = [...new Set(catalog.value.map(e => e.intent).filter(Boolean))]
+  return intents.map((intent) => {
+    const entries = catalog.value.filter(e => e.intent === intent)
+    const running = entries.filter(e => startedIds.value.has(e.id))
+    const installed = entries.filter(e => managedIds.value.has(e.id))
+    const status: CoverageItem['status'] =
+      running.length > 0 ? 'covered' : installed.length > 0 ? 'partial' : 'missing'
+    const detail = running.length > 0
+      ? t('localModels.coverageRunning', { running: running.length, total: entries.length })
+      : installed.length > 0
+        ? t('localModels.coverageInstalled', { installed: installed.length, total: entries.length })
+        : t('localModels.coverageNone', { total: entries.length })
+    return { id: intent, label: intent, status, detail }
+  })
+})
 
 /** 内存：无有效数值时显示占位符，绝不输出孤零零的单位。 */
 function formatRamGb(v: number | undefined): string {
   return typeof v === 'number' && Number.isFinite(v) && v > 0 ? `${Math.round(v)} GB` : '—'
 }
-const ramLabel = computed(() => formatRamGb(sys.value.ram_gb))
+const ramLabel = computed(() => formatRamGb(sys.value?.ram_gb))
 
-const gpuKnown = computed(() => sys.value.gpu && sys.value.gpu_name.trim().length > 0)
-const gpuLabel = computed(() => (gpuKnown.value ? sys.value.gpu_name.trim() : t('localModels.sysGpuNotFound')))
+const gpuKnown = computed(() => !!sys.value?.gpu && sys.value.gpu_name.trim().length > 0)
+const gpuLabel = computed(() => (gpuKnown.value ? sys.value!.gpu_name.trim() : t('localModels.sysGpuNotFound')))
 const gpuHint = computed(() => t('localModels.sysGpuNotFoundHint'))
-const gpuTitle = computed(() => (gpuKnown.value ? sys.value.gpu_name.trim() : gpuHint.value))
+const gpuTitle = computed(() => (gpuKnown.value ? sys.value!.gpu_name.trim() : gpuHint.value))
 
 // 后端 tier 是稳定枚举（edge/laptop/workstation/server），UI 必须本地化展示；
 // 原始值保留在 title/data-tier 上，便于排查与自动化断言。
@@ -507,7 +564,7 @@ async function checkAllGates() {
   }
 }
 
-async function loadSystem() {
+async function loadSystem(): Promise<boolean> {
   try {
     const s = await rpc.call<HostSpec>('models.local.system', {})
     sys.value = {
@@ -517,8 +574,13 @@ async function loadSystem() {
       gpu: !!s.gpu,
       gpu_name: typeof s.gpu_name === 'string' ? s.gpu_name.trim() : '',
     }
-  } catch {
-    // 探测失败不阻断：保留默认（Rust 端兜底宿主真实规格）
+    return true
+  } catch (e) {
+    const detail = e instanceof Error ? e.message : String(e)
+    sys.value = null
+    recommend.value = null
+    error.value = `System probe failed: ${detail}`
+    return false
   }
 }
 
@@ -547,28 +609,40 @@ async function loadCost() {
   try { cost.value = await rpc.call<any>('usage.cost', {}) } catch { /* 可选 */ }
 }
 async function runRecommend() {
+  const currentSys = sys.value
+  if (!currentSys) return
   try {
     recommend.value = await rpc.call<Recommend>('models.local.recommend', {
       intent: intent.value,
-      ramGB: sys.value.ram_gb,
-      cores: sys.value.cores,
-      gpu: sys.value.gpu,
-      os: sys.value.os,
+      ramGB: currentSys.ram_gb,
+      cores: currentSys.cores,
+      gpu: currentSys.gpu,
+      os: currentSys.os,
     })
   } catch (e) { error.value = `${t('localModels.loadFailed')}: ${e instanceof Error ? e.message : String(e)}` }
 }
 async function download(id: string) {
-  try { await rpc.call('models.local.download', { id }); await loadStatus() } catch (e) { error.value = e instanceof Error ? e.message : String(e) }
+  try {
+    const result = await rpc.call<{ ok?: boolean; error?: string }>('models.local.download', { id })
+    if (result.ok === false) throw new Error(result.error || 'models.local.download failed')
+    await loadStatus()
+  } catch (e) { error.value = e instanceof Error ? e.message : String(e) }
 }
 async function deploy(id: string) {
-  try { await rpc.call('models.local.deploy', { id }); await loadStatus(); await candidateStore.refresh() } catch (e) { error.value = e instanceof Error ? e.message : String(e) }
+  try {
+    const result = await rpc.call<{ ok?: boolean; error?: string }>('models.local.deploy', { id })
+    if (result.ok === false) throw new Error(result.error || 'models.local.deploy failed')
+    await loadStatus()
+    await candidateStore.refresh()
+  } catch (e) { error.value = e instanceof Error ? e.message : String(e) }
 }
 async function toggleStart(id: string) {
   try {
     const m = status.value?.managed?.find(x => x.id === id)
     // 显式方法名（不用字符串拼接）：静态契约扫描必须看得见两个入口。
     const method = m?.started ? 'models.local.stop' : 'models.local.start'
-    await rpc.call(method, { id })
+    const result = await rpc.call<{ ok?: boolean; error?: string }>(method, { id })
+    if (result.ok === false) throw new Error(result.error || 'models.local start/stop failed')
     await loadStatus()
   } catch (e) { error.value = e instanceof Error ? e.message : String(e) }
 }
@@ -579,7 +653,11 @@ async function remove(entry: CatalogEntry) {
     primaryLabel: '删除并移除档案',
   })
   if (!approved) return
-  try { await rpc.call('models.local.remove', { id: entry.id, removeProfile: true }); await loadStatus() } catch (e) { error.value = e instanceof Error ? e.message : String(e) }
+  try {
+    const result = await rpc.call<{ ok?: boolean; error?: string }>('models.local.remove', { id: entry.id, removeProfile: true })
+    if (result.ok === false) throw new Error(result.error || 'models.local.remove failed')
+    await loadStatus()
+  } catch (e) { error.value = e instanceof Error ? e.message : String(e) }
 }
 
 async function loadFinetunes() {
@@ -609,7 +687,11 @@ async function startFinetune() {
   } catch (e) { ftMsg.value = e instanceof Error ? e.message : String(e) } finally { ftBusy.value = false }
 }
 async function cancelFinetune(id: string) {
-  try { await rpc.call('models.local.finetune.cancel', { id }); await loadFinetunes() } catch (e) { error.value = e instanceof Error ? e.message : String(e) }
+  try {
+    const result = await rpc.call<{ ok?: boolean; error?: string }>('models.local.finetune.cancel', { id })
+    if (result.ok === false) throw new Error(result.error || 'Finetune cancel result was not confirmed')
+    await loadFinetunes()
+  } catch (e) { error.value = e instanceof Error ? e.message : String(e) }
 }
 
 async function refreshAll() {
@@ -618,9 +700,11 @@ async function refreshAll() {
     // 冷加载竞态守卫：WS 仍处于 connecting 时先等连接就绪，避免把「未就绪」
     // 当成加载失败，把 `not connected (state: connecting)` 裸串渲染给用户。
     if (!rpc.isConnected) await rpc.waitForConnection(10_000)
-    await loadSystem()
+    const systemReady = await loadSystem()
     await Promise.all([loadCatalog(), loadStatus(), loadCost(), loadFinetunes(), loadOllamaLive(), candidateStore.refresh()])
-    await runRecommend()
+    // M12：只有本轮状态真的取回来才更新新鲜度时间。
+    if (status.value) statusLoadedAt.value = new Date().toISOString()
+    if (systemReady) await runRecommend()
   } catch (e) {
     error.value = `${t('localModels.loadFailed')}: ${e instanceof Error ? e.message : String(e)}`
   }
@@ -700,6 +784,19 @@ onUnmounted(() => {
 .lm-ok { color: var(--ok); }
 .lm-warn { color: var(--warn); }
 .lm-danger { color: var(--danger) !important; }
+
+/* M7：就绪态只用三档颜色，`started_unverified` 绝不用完成绿。 */
+.lm-readiness {
+  align-self: center;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-full);
+  padding: 1px 7px;
+  font-size: var(--fs-2xs, var(--fs-xs));
+  white-space: nowrap;
+}
+.lm-readiness.is-ready { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 42%, var(--hairline)); }
+.lm-readiness.is-started_unverified { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 42%, var(--hairline)); }
+.lm-readiness.is-unknown { color: var(--text-dim); }
 
 .lm-system { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-bottom: 22px; }
 .lm-sys-card { background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); padding: 14px 16px; }

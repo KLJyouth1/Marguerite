@@ -1,0 +1,10 @@
+{
+  "task_id": "turn-40aaf97e-3463-4ba4-af7c-2cb0deb56d1e",
+  "session_id": "live-context-missing-012b-1794051561681",
+  "title": "本地单步文件任务：先读取工作区 TASK_INSTRUCTION.txt 并完成，不要组队。",
+  "status": "succeeded",
+  "completed_steps": [],
+  "side_effects": [],
+  "total_steps": 0,
+  "updated_at": 1794051562959
+}

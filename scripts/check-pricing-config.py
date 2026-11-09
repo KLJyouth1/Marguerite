@@ -14,7 +14,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "website"
@@ -181,14 +180,10 @@ def read_json(path):
 
 def read_site_base_url():
     source = SERVER_CONFIG.read_text(encoding="utf-8")
-    match = re.search(r'os\.environ\.get\("SITE_BASE_URL"\)\s+or\s+"([^"]+)"', source)
+    match = re.search(r'os\.environ\.get\("SITE_BASE_URL",\s*"([^"]*)"\)', source)
     if not match:
         raise ValueError("SITE_BASE_URL_DEFAULT_NOT_FOUND")
-    value = match.group(1).rstrip("/")
-    parsed = urlsplit(value)
-    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.path or parsed.query or parsed.fragment:
-        raise ValueError("SITE_BASE_URL_INVALID")
-    return value
+    return match.group(1).strip().rstrip("/")
 
 
 def expected_loader(campaign_text, tier_text, site_base_url):

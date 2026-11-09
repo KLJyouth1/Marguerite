@@ -48,6 +48,7 @@ const sessionKey = ref('')
 const searching = ref(false)
 const results = shallowRef<SearchResult[]>([])
 const searched = ref(false)
+const searchError = ref('')
 
 function objectValue(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' ? value as Record<string, unknown> : {}
@@ -125,7 +126,12 @@ async function search() {
   const q = query.value.trim()
   if (!q || searching.value) return
   const method = SEARCH_METHODS[activeLayer.value]
-  if (!method || !rpc.supportsMethod(method)) return
+  searchError.value = ''
+  if (!method || !rpc.supportsMethod(method)) {
+    searched.value = true
+    searchError.value = t('settings.memoryLayers.unsupported')
+    return
+  }
   searching.value = true
   searched.value = true
   try {
@@ -133,8 +139,9 @@ async function search() {
     if (activeLayer.value === 'sensory') params.sessionKey = sessionKey.value.trim()
     if (activeLayer.value === 'recall') params.category = 'user'
     results.value = normalizeResults(activeLayer.value, await rpc.call(method, params))
-  } catch {
+  } catch (error) {
     results.value = []
+    searchError.value = error instanceof Error ? error.message : String(error)
   } finally {
     searching.value = false
   }
@@ -144,12 +151,15 @@ function selectLayer(id: string) {
   activeLayer.value = id
   results.value = []
   searched.value = false
+  searchError.value = ''
 }
 
 interface InjectLayer {
   layer: string
   hits: number
   kept: number
+  /** 该层里因「单条上限」被截断正文的条数（仍进了上下文，只是只给开头）。 */
+  truncated: number
 }
 
 interface InjectSnapshot {
@@ -161,6 +171,10 @@ interface InjectSnapshot {
   tokens: number
   budget: number
   trimmed: number
+  /** 被单条上限截断正文的条数：与 `trimmed`（整条没进）是两件事。 */
+  truncated: number
+  /** 单条上限（token）。0/缺失 = 后端未上报，按不显示处理。 */
+  itemMaxTokens: number
   layers: InjectLayer[]
 }
 
@@ -180,12 +194,15 @@ function normalizeInject(value: unknown): InjectSnapshot {
     tokens: numberValue(d.tokens) ?? 0,
     budget: numberValue(d.budget) ?? 0,
     trimmed: numberValue(d.trimmed) ?? 0,
+    truncated: numberValue(d.truncated) ?? 0,
+    itemMaxTokens: numberValue(d.item_max_tokens) ?? 0,
     layers: rawLayers.map((entry) => {
       const l = objectValue(entry)
       return {
         layer: textValue(l.layer),
         hits: numberValue(l.hits) ?? 0,
         kept: numberValue(l.kept) ?? 0,
+        truncated: numberValue(l.truncated) ?? 0,
       }
     }),
   }
@@ -508,6 +525,13 @@ onMounted(() => {
           <p v-if="inject.trimmed > 0" class="memory-inject__notice">
             {{ t('settings.memoryLayers.inject.trimmed', { count: inject.trimmed }) }}
           </p>
+          <!-- 截断 ≠ 丢弃：这些记忆进了上下文但只有开头，用户要能分清两者 -->
+          <p v-if="inject.truncated > 0" class="memory-inject__notice">
+            {{ t('settings.memoryLayers.inject.truncated', {
+              count: inject.truncated,
+              limit: inject.itemMaxTokens,
+            }) }}
+          </p>
           <ul class="memory-inject__layers">
             <li
               v-for="entry in inject.layers"
@@ -516,7 +540,12 @@ onMounted(() => {
               :data-empty="entry.kept === 0 ? 'true' : 'false'"
             >
               <span class="memory-inject__layer-name">{{ entry.layer }}</span>
-              <span class="memory-inject__layer-count">{{ entry.kept }} / {{ entry.hits }}</span>
+              <span class="memory-inject__layer-count">
+                {{ entry.kept }} / {{ entry.hits }}
+                <template v-if="entry.truncated > 0">
+                  · {{ t('settings.memoryLayers.inject.truncatedMark', { count: entry.truncated }) }}
+                </template>
+              </span>
             </li>
           </ul>
         </template>
@@ -695,7 +724,10 @@ onMounted(() => {
           </button>
         </div>
 
-        <p v-if="searched && !results.length" class="memory-layers__notice">
+        <p v-if="searchError" class="memory-layers__notice memory-layers__notice--error" role="alert" data-testid="memory-layer-search-error">
+          {{ searchError }}
+        </p>
+        <p v-else-if="searched && !results.length" class="memory-layers__notice">
           {{ t('settings.memoryLayers.searchEmpty') }}
         </p>
         <ul v-else-if="results.length" class="memory-layers__results">

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -135,11 +136,9 @@ def windows_sensitive_marker(path: str | Path, *, home: Path | None = None) -> s
     for root in dict.fromkeys(protected_roots):
         if _is_relative_to_casefold(candidate, root):
             return "opensquilla_sandbox_state"
-    text = str(candidate).replace("\\", "/").lower()
-    if text.startswith("c:/windows"):
-        return "windows_system"
-    if text.startswith("c:/program files"):
-        return "windows_system"
+    for root in (windows_system_root(os.environ), *_program_files_roots_from_env(os.environ)):
+        if _is_relative_to_casefold(candidate, root):
+            return "windows_system"
     return None
 
 

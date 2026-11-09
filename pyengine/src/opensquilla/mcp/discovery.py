@@ -6,6 +6,8 @@ import asyncio
 from dataclasses import dataclass
 from typing import Any
 
+import structlog
+
 from opensquilla.mcp.client import MCPClient
 from opensquilla.mcp.types import MCPServerConfig, MCPToolDef
 from opensquilla.tools.registry import ToolRegistry
@@ -27,6 +29,7 @@ class ActiveMCPClient:
 
 # Module-level registry to keep clients alive for tool handlers.
 _active_clients: list[ActiveMCPClient] = []
+log = structlog.get_logger(__name__)
 
 
 def active_clients_snapshot() -> tuple[ActiveMCPClient, ...]:
@@ -50,8 +53,17 @@ async def close_active_clients(owner: str | None = None) -> int:
         try:
             await entry.close()
             closed += 1
-        except Exception:
-            pass
+        except Exception as exc:
+            # Re-add only the failed entry. Replacing the whole list here would
+            # erase clients registered while an awaited close was in progress.
+            _active_clients.append(entry)
+            log.warning(
+                "mcp.client.close_failed",
+                owner=entry.owner,
+                server_name=entry.server_name,
+                transport=entry.transport,
+                error_type=type(exc).__name__,
+            )
     return closed
 
 

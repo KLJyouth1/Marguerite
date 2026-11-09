@@ -5,7 +5,7 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, RwLock};
 
 use anyhow::Result;
 use async_trait::async_trait;
@@ -394,6 +394,8 @@ pub struct ToolRegistry {
     /// 默认 `None`，所有既有构造点行为逐字节不变；只有
     /// [`ToolRegistry::scoped`] 会填它（由 `team::bridge` 为每个子体构造）。
     scope: Option<ToolScopeView>,
+    /// 本轮显式技能/插件引用对应的本地工具白名单；MCP 由本轮配置单独限定。
+    turn_allowed_tools: RwLock<Option<BTreeSet<String>>>,
 }
 
 /// scoped 注册表的父表 + 策略（子表自身不持有任何工具）。
@@ -416,7 +418,20 @@ impl ToolRegistry {
             rejected_mcp_endpoints: Vec::new(),
             reliability: None,
             scope: None,
+            turn_allowed_tools: RwLock::new(None),
         }
+    }
+
+    pub fn set_turn_allowed_tools(&self, allowed: Option<BTreeSet<String>>) {
+        *self.turn_allowed_tools.write().unwrap_or_else(|e| e.into_inner()) = allowed;
+    }
+
+    fn turn_allows(&self, name: &str) -> bool {
+        self.turn_allowed_tools
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .is_none_or(|allowed| allowed.contains(name))
     }
 
     /// 构造一个**硬隔离视图**：只暴露/执行策略允许的工具。
@@ -499,7 +514,7 @@ impl ToolRegistry {
     /// 「覆盖」从此不能经由默认路径静默发生（同族红线见 `plugins/slot.rs` 装配语义）。
     pub fn register_local(&mut self, tool: Box<dyn ToolExecutor>) {
         let raw_name = tool.name().to_string();
-        let name = self.canonical_name(&raw_name);
+        let name = sanitize_tool_name(&raw_name);
         if let Some(previous) = self
             .local_tools
             .get(&name)
@@ -516,6 +531,7 @@ impl ToolRegistry {
             });
             return;
         }
+        let name = self.canonical_name(&raw_name);
         self.local_tools.insert(name, tool);
     }
 
@@ -649,15 +665,21 @@ impl ToolRegistry {
         if let Some(scope) = &self.scope {
             let mut names: Vec<String> = scope
                 .parent
-                .list_tools()
+                .describe_local_tools()
                 .into_iter()
+                .map(|(name, _, _)| name)
                 .filter(|name| scope.policy.allows(name))
                 .collect();
             names.sort();
             names.dedup();
             return names;
         }
-        let mut names: Vec<String> = self.local_tools.keys().cloned().collect();
+        let mut names: Vec<String> = self
+            .local_tools
+            .keys()
+            .filter(|name| self.turn_allows(name))
+            .cloned()
+            .collect();
 
         for client in &self.mcp_clients {
             // 从缓存中获取工具名称
@@ -680,12 +702,13 @@ impl ToolRegistry {
                 .parent
                 .catalog()
                 .into_iter()
-                .filter(|item| scope.policy.allows(&item.name))
+                .filter(|item| item.source == "local" && scope.policy.allows(&item.name))
                 .collect();
         }
         let mut items: Vec<ToolInfo> = self
             .local_tools
             .values()
+            .filter(|tool| self.turn_allows(tool.name()))
             .map(|t| ToolInfo {
                 name: t.name().to_string(),
                 description: t.description().to_string(),
@@ -714,7 +737,12 @@ impl ToolRegistry {
     /// 注意：此方法会尝试从所有已连接的 MCP 客户端获取最新工具列表。
     /// 由于 MCP 客户端通过 Arc 共享，实际刷新缓存需由客户端自行完成。
     pub async fn list_tools_async(&mut self) -> Result<Vec<String>> {
-        let mut names: Vec<String> = self.local_tools.keys().cloned().collect();
+        let mut names: Vec<String> = self
+            .local_tools
+            .keys()
+            .filter(|name| self.turn_allows(name))
+            .cloned()
+            .collect();
 
         // 从 MCP 客户端缓存中获取工具名称（不会触发网络请求）
         for client in &self.mcp_clients {
@@ -737,7 +765,7 @@ impl ToolRegistry {
             return scope.parent.has_tool(name);
         }
         if self.local_tools.contains_key(self.resolve_alias(name)) {
-            return true;
+            return self.turn_allows(self.resolve_alias(name));
         }
 
         for client in &self.mcp_clients {
@@ -838,9 +866,16 @@ impl ToolRegistry {
             });
             return Ok(result);
         }
+        let canonical = self.resolve_alias(name);
+        if !self.turn_allows(canonical) {
+            return Ok(ToolResult::Error {
+                message: format!("工具 {name} 不在本轮显式能力引用的工具白名单内"),
+                code: "CAPABILITY_TOOL_DENIED".to_string(),
+            });
+        }
         let tool = self
             .local_tools
-            .get(self.resolve_alias(name))
+            .get(canonical)
             .ok_or_else(|| anyhow::anyhow!("Tool '{}' not found in local registry", name))?;
         let reliability = self.reliability_handle();
         let scope = ToolExecutionScope::ambient();
@@ -859,7 +894,10 @@ impl ToolRegistry {
                 .filter(|(name, _, _)| scope.policy.allows(name))
                 .count();
         }
-        self.local_tools.len()
+        self.local_tools
+            .keys()
+            .filter(|name| self.turn_allows(name))
+            .count()
     }
 
     /// 返回本地工具的描述（名称、描述、输入 schema），供 LLM function calling 构建 `ToolDef`。
@@ -889,21 +927,15 @@ impl ToolRegistry {
             })
             .collect();
         items.sort_by(|a, b| a.0.cmp(&b.0));
+        items.retain(|(name, _, _)| self.turn_allows(name));
         items
     }
 
     /// 返回已接入 MCP 客户端的工具描述（名称、描述、输入 schema），
     /// 供 LLM function calling 构建 `ToolDef`。
     pub fn describe_mcp_tools(&self) -> Vec<(String, String, serde_json::Value)> {
-        if let Some(scope) = &self.scope {
-            let mut items: Vec<(String, String, serde_json::Value)> = scope
-                .parent
-                .describe_mcp_tools()
-                .into_iter()
-                .filter(|(name, _, _)| scope.policy.allows(name))
-                .collect();
-            items.sort_by(|a, b| a.0.cmp(&b.0));
-            return items;
+        if self.scope.is_some() {
+            return Vec::new();
         }
         let mut items = Vec::new();
         for client in &self.mcp_clients {
@@ -1354,6 +1386,24 @@ mod tests {
         assert!(registry.declared_overwrites().is_empty());
     }
 
+    #[tokio::test]
+    async fn rejected_sanitized_collision_does_not_leave_a_dispatch_alias() {
+        let mut registry = ToolRegistry::new();
+        registry.register_local(Box::new(mock_with_desc("a.b", "原始定义")));
+        registry.register_local(Box::new(mock_with_desc("a/b", "被拒的替代者")));
+
+        assert_eq!(registry.overwrite_rejections().len(), 1);
+        assert!(
+            !registry.legacy_aliases().contains_key("a/b"),
+            "被拒绝的注册不得获得指向原工具的别名"
+        );
+        assert!(
+            registry.execute_local_tool("a/b", &HashMap::new()).await.is_err(),
+            "被拒绝的名字不得继续派发原工具"
+        );
+        assert!(registry.execute_local_tool("a.b", &HashMap::new()).await.is_ok());
+    }
+
     /// 显式覆盖入口：`replace_local` 才允许顶掉既有定义，且覆盖进声明台账。
     #[test]
     fn replace_local_is_the_declared_overwrite_path() {
@@ -1676,6 +1726,25 @@ mod scope_tests {
         Arc::new(registry)
     }
 
+    #[test]
+    fn scoped_view_does_not_advertise_mcp_tools_it_cannot_dispatch() {
+        let mut parent = ToolRegistry::new();
+        let mut client = McpClient::new("http://localhost:8080");
+        client.tools_cache = vec![crate::mcp::client::McpTool {
+            name: "remote".to_string(),
+            description: "undispatchable in scope".to_string(),
+            input_schema: serde_json::json!({"type":"object"}),
+        }];
+        parent.add_mcp_client(Arc::new(client));
+        let policy = Arc::new(ToolAccessPolicy::new(["remote".to_string()], true, None));
+        let scoped = ToolRegistry::scoped(Arc::new(parent), policy, ".");
+
+        assert!(scoped.list_tools().is_empty());
+        assert!(scoped.catalog().is_empty());
+        assert!(scoped.describe_mcp_tools().is_empty());
+        assert!(scoped.describe_tools_for_llm().is_empty());
+    }
+
     #[tokio::test]
     async fn non_whitelisted_tool_is_denied_before_execution() {
         let hits = Arc::new(AtomicU32::new(0));
@@ -1736,5 +1805,25 @@ mod scope_tests {
             other => panic!("无路径的写必须拒绝，实际 {other:?}"),
         }
         assert_eq!(hits.load(Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test]
+    async fn turn_allowlist_filters_advertising_and_denies_before_execution() {
+        let hits = Arc::new(AtomicU32::new(0));
+        let registry = parent(hits.clone());
+        registry.set_turn_allowed_tools(Some(BTreeSet::from(["write_file".to_string()])));
+        assert_eq!(registry.describe_local_tools().len(), 1);
+
+        registry.set_turn_allowed_tools(Some(BTreeSet::from(["read_file".to_string()])));
+        assert!(registry.describe_local_tools().is_empty());
+        let result = registry
+            .execute_local_tool("write_file", &write_args("blocked.txt"))
+            .await
+            .unwrap();
+        match result {
+            ToolResult::Error { code, .. } => assert_eq!(code, "CAPABILITY_TOOL_DENIED"),
+            other => panic!("白名单外工具必须在执行前拒绝，实际 {other:?}"),
+        }
+        assert_eq!(hits.load(Ordering::SeqCst), 0, "被拒绝的工具本体不得执行");
     }
 }

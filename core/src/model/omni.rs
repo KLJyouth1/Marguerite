@@ -38,7 +38,7 @@ impl OmniWeights {
             return Err(OmniWeightsError::Invalid);
         }
         let sum = values.iter().sum::<f64>();
-        if sum <= 0.0 {
+        if !sum.is_finite() || sum <= 0.0 {
             return Err(OmniWeightsError::Invalid);
         }
         Ok(Self {
@@ -51,8 +51,10 @@ impl OmniWeights {
 
     fn validate(&self) -> Result<(), OmniWeightsError> {
         let values = [self.capability, self.cost, self.latency];
+        let sum = values.iter().sum::<f64>();
         if values.iter().any(|value| !value.is_finite() || *value < 0.0)
-            || values.iter().sum::<f64>() <= 0.0
+            || !sum.is_finite()
+            || sum <= 0.0
         {
             Err(OmniWeightsError::Invalid)
         } else {
@@ -103,6 +105,7 @@ impl OmniScorer {
         profiles: &[CandidateProfile],
     ) -> Result<OmniDecision, Vec<RouteContractError>> {
         request.validate()?;
+        crate::model::routing_contract::validate_candidate_profiles(request, profiles)?;
         if self.weights.validate().is_err() {
             return Err(vec![RouteContractError::InvalidWeights]);
         }
@@ -180,6 +183,7 @@ mod tests {
         assert!(OmniWeights::new(-1.0, 1.0, 1.0).is_err());
         assert!(OmniWeights::new(0.0, 0.0, 0.0).is_err());
         assert!(OmniWeights::new(f64::NAN, 1.0, 1.0).is_err());
+        assert!(OmniWeights::new(f64::MAX, f64::MAX, 1.0).is_err());
     }
     #[test]
     fn capability_priority_selects_capable_model() {

@@ -161,6 +161,15 @@ describe('useTurnFileChanges', () => {
     expect(store.canRevert.value).toBe(false)
   })
 
+  it('只读快照可用但 revert 不可用时，不暴露回滚入口', async () => {
+    const rpc = makeRpc(['sessions.fileChanges', 'workspace.file_changes.list'])
+    rpc.call.mockResolvedValue({ ok: true, changes: [change()] })
+    const store = useTurnFileChanges({ rpc })
+
+    expect(await store.load('s1', 1000)).toBe(true)
+    expect(store.canRevert.value).toBe(false)
+  })
+
   it('会话键或时间戳缺失时不调用后端', async () => {
     const rpc = makeRpc()
     const store = useTurnFileChanges({ rpc })

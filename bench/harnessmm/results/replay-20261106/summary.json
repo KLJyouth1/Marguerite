@@ -1,0 +1,104 @@
+{
+  "schema": "harnessmm-summary/v1",
+  "implementation": "bench/harnessmm/ independent episode-local EDG prototype; not a product capability",
+  "arms": {
+    "edg_off": {
+      "tasks": 1,
+      "actor_tokens": 50,
+      "prompt_tokens": 300,
+      "total_tokens": 350,
+      "usage_estimated_tasks": 1,
+      "model_calls": 3,
+      "skipped_callbacks": 0,
+      "successes": 1,
+      "success_rate": 1.0,
+      "pass_at_1_successes": 1,
+      "pass_at_1": 1.0,
+      "compile_pass_rate": 1.0,
+      "repairs": 0,
+      "mean_repairs": 0.0,
+      "test_runs": 1,
+      "mean_test_runs": 1.0,
+      "submit_runs": 1,
+      "human_interventions": 0,
+      "required_steps_complete": true,
+      "artifacts_complete": true
+    },
+    "edg_on": {
+      "tasks": 1,
+      "actor_tokens": 30,
+      "prompt_tokens": 100,
+      "total_tokens": 130,
+      "usage_estimated_tasks": 1,
+      "model_calls": 1,
+      "skipped_callbacks": 2,
+      "successes": 1,
+      "success_rate": 1.0,
+      "pass_at_1_successes": 1,
+      "pass_at_1": 1.0,
+      "compile_pass_rate": 1.0,
+      "repairs": 0,
+      "mean_repairs": 0.0,
+      "test_runs": 1,
+      "mean_test_runs": 1.0,
+      "submit_runs": 1,
+      "human_interventions": 0,
+      "required_steps_complete": true,
+      "artifacts_complete": true
+    }
+  },
+  "comparison": {
+    "estimated": true,
+    "token_accounting_eligible": true,
+    "main_conclusion_eligible": false,
+    "actor_token_reduction": null,
+    "total_token_reduction": null,
+    "actor_definition": "sum of provider usage.completion_tokens over all actor calls",
+    "total_definition": "sum of provider usage.total_tokens, including repeatedly submitted context",
+    "formula": "(edg_off - edg_on) / edg_off"
+  },
+  "quality": {
+    "not_regressed": true,
+    "improved": false,
+    "status": "持平",
+    "endpoints": [
+      "success_rate",
+      "pass_at_1",
+      "compile_pass_rate",
+      "required_steps_complete",
+      "artifact_complete"
+    ],
+    "secondary_endpoints": [
+      "mean_repairs",
+      "mean_test_runs",
+      "human_interventions"
+    ]
+  },
+  "paper_comparison": {
+    "source": "https://arxiv.org/abs/2610.32813",
+    "source_correction": "The supplied arXiv:2610.28123 is an astrophysics paper; HarnessMM is arXiv:2610.32813.",
+    "deepseek_actor_reduction": 0.8793,
+    "beats_paper_actor_reduction": false,
+    "directly_comparable": false,
+    "note": "Different harness, local model, episode-local prototype and fixed subset; never equate with the paper's full evaluation."
+  },
+  "run_valid": false,
+  "goal_attained": false,
+  "counterexample": {
+    "present": false,
+    "reasons": []
+  },
+  "mode": "replay",
+  "replay_validation": {
+    "passed": true,
+    "network_calls": 0,
+    "synthetic_usage": true,
+    "guard_checks": {
+      "hit": true,
+      "disabled": true,
+      "solution_drift": true,
+      "new_evidence": true
+    },
+    "note": "Mechanism validation only; recorded synthetic usage never enters live conclusions."
+  }
+}

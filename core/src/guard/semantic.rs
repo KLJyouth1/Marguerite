@@ -154,19 +154,20 @@ fn is_declaration_node(kind: &str) -> bool {
 
 /// 判断 identifier 是否为属性名/成员访问（非变量引用）
 fn is_property_name(node: Node) -> bool {
-    node.parent()
-        .map(|p| {
-            matches!(
-                p.kind(),
-                "property_identifier"
-                    | "shorthand_property_identifier"
-                    | "member_expression"
-                    | "method_definition"
-                    | "field_definition"
-                    | "pair"
-            )
-        })
-        .unwrap_or(false)
+    let Some(parent) = node.parent() else {
+        return false;
+    };
+    match parent.kind() {
+        // 只排除属性名/对象键；对象本身和对象值仍是变量引用。
+        "member_expression" => parent
+            .child_by_field_name("property")
+            .is_some_and(|property| property == node),
+        "pair" => parent
+            .child_by_field_name("key")
+            .is_some_and(|key| key == node),
+        "property_identifier" | "method_definition" | "field_definition" => true,
+        _ => false,
+    }
 }
 
 /// 从声明节点中提取名称标识符（跳过字符串路径等非标识符）
@@ -476,6 +477,17 @@ mod tests {
         let checker = SemanticChecker::new();
         let issues = checker.check("console.log('hi');\n", Language::JavaScript);
         assert!(issues.is_empty(), "expected no issues, got {issues:?}");
+    }
+
+    #[test]
+    fn test_member_object_and_pair_value_are_still_variable_references() {
+        let checker = SemanticChecker::new();
+        let member = checker.check("foo.bar;", Language::JavaScript);
+        assert!(member.iter().any(|issue| issue.message.contains("foo")), "{member:?}");
+        assert!(!member.iter().any(|issue| issue.message.contains("`bar`")), "属性名不应算变量: {member:?}");
+        let pair = checker.check("const value = { foo: missing };", Language::JavaScript);
+        assert!(pair.iter().any(|issue| issue.message.contains("missing")), "{pair:?}");
+        assert!(!pair.iter().any(|issue| issue.message.contains("`foo`")), "对象键不应算变量: {pair:?}");
     }
 
     #[test]

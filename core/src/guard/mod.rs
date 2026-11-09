@@ -102,7 +102,7 @@ impl GuardReport {
         self
     }
 
-    /// 是否无 Error 级问题
+    /// 是否有 Error 级问题
     pub fn has_error(&self) -> bool {
         self.issues.iter().any(|i| i.severity == Severity::Error)
     }
@@ -214,6 +214,31 @@ impl GuardGateway {
             report.issues.extend(issues);
         }
 
+        report.passed = !report.has_error();
+        report
+    }
+
+    /// 只运行指定单层；未启用的层返回空报告（显式 no-op，不伪造检查内容）。
+    pub fn check_layer(&self, code: &str, lang: Language, layer: GuardLayer) -> GuardReport {
+        let mut report = GuardReport {
+            passed: true,
+            issues: Vec::new(),
+        };
+        match layer {
+            GuardLayer::Syntax if self.config.syntax => {
+                report.issues.extend(self.syntax.check(code, lang));
+            }
+            GuardLayer::Semantic if self.config.semantic => {
+                report.issues.extend(self.semantic.check(code, lang));
+            }
+            GuardLayer::Fact if self.config.fact => {
+                report.issues.extend(self.fact.check(code, lang));
+            }
+            GuardLayer::Contract if self.config.contract => {
+                report.issues.extend(self.contract.check(code, lang));
+            }
+            _ => {}
+        }
         report.passed = !report.has_error();
         report
     }

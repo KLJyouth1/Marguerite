@@ -1,0 +1,52 @@
+{
+  "task_id": "HumanEval/2",
+  "arm": "edg_off",
+  "model_calls": 3,
+  "actor_tokens": 1837,
+  "prompt_tokens": 1908,
+  "total_tokens": 3745,
+  "usage_estimated": false,
+  "attempts": 1,
+  "repairs": 0,
+  "test_runs": 1,
+  "submit_runs": 1,
+  "skipped_callbacks": 0,
+  "human_interventions": 0,
+  "pass_at_1": true,
+  "compile_pass": true,
+  "test_pass": true,
+  "success": true,
+  "submitted": true,
+  "artifact_complete": true,
+  "required_steps_complete": true,
+  "protocol_errors": [],
+  "guard_events": [
+    {
+      "node_id": "edg-1-run-tests",
+      "action": "run_tests",
+      "hit": false,
+      "reason": "DISABLED"
+    }
+  ],
+  "test_history": [
+    {
+      "attempt": 1,
+      "reused": false,
+      "solution_sha256": "6785b92bf5ebff14732ea258b824e39b07868e217376522c33c1e2d4313ba8df",
+      "compile_pass": true,
+      "test_pass": true,
+      "exit_code": 0,
+      "stdout": "HUMANEVAL_TEST_PASS\n",
+      "stderr": "",
+      "duration_ms": 92.238
+    }
+  ],
+  "initial_code": "def truncate_number(number: float) -> float:\n    return number - int(number)",
+  "final_code": "def truncate_number(number: float) -> float:\n    return number - int(number)",
+  "tested_solution_hash": "6785b92bf5ebff14732ea258b824e39b07868e217376522c33c1e2d4313ba8df",
+  "raw_response_paths": [
+    "raw/edg_off/HumanEval_2/call-001.json",
+    "raw/edg_off/HumanEval_2/call-002.json",
+    "raw/edg_off/HumanEval_2/call-003.json"
+  ]
+}

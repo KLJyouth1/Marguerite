@@ -1,8 +1,15 @@
 ﻿# 通过 WPS 演示 COM (KWPP.Application) 生成「Marguerite 智能工作台升级总览」PPT
 $ErrorActionPreference = 'Stop'
-$outDir = 'D:\Downloads\Marguerite\deliverables'
+$REPO_ROOT = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+$outDir = Join-Path $REPO_ROOT 'deliverables'
 if (-not (Test-Path $outDir)) { New-Item -ItemType Directory -Force -Path $outDir | Out-Null }
 $outPath = Join-Path $outDir 'Marguerite_工作台升级总览.pptx'
+if (Test-Path $outPath) {
+    $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+    $backupPath = Join-Path $outDir "Marguerite_工作台升级总览.$stamp.bak.pptx"
+    Copy-Item -Path $outPath -Destination $backupPath -ErrorAction Stop
+    Write-Output "BACKUP: $backupPath"
+}
 
 $app = $null
 $pres = $null
@@ -147,6 +154,9 @@ try {
     )
 
     $pres.SaveAs($outPath, 24)  # 24 = OpenXML Presentation (.pptx)
+    if (-not (Test-Path $outPath) -or (Get-Item $outPath).Length -le 0) {
+        throw "WPS 未产出非空 PPTX: $outPath"
+    }
     Write-Output "SAVED: $outPath"
 }
 catch {
@@ -155,6 +165,6 @@ catch {
     exit 1
 }
 finally {
-    if ($pres) { try { $pres.Close() } catch {} }
-    if ($app)  { try { $app.Quit() } catch {} }
+    if ($pres) { try { $pres.Close() } catch { Write-Warning "关闭演示文档失败: $($_.Exception.Message)" } }
+    if ($app)  { try { $app.Quit() } catch { Write-Warning "退出 WPS 失败: $($_.Exception.Message)" } }
 }

@@ -1,0 +1,5 @@
+{"seq":1,"at_ms":1794049174013,"session":"recovery-1794049173464","kind":"user_message","detail":"执行一次受控外写，完成后结束。"}
+{"seq":2,"at_ms":1794049174618,"session":"recovery-1794049173464","kind":"tool_call","detail":"shell_exec()"}
+{"seq":3,"at_ms":1794049175842,"session":"recovery-1794049173464","kind":"tool_call","detail":"shell_exec()"}
+{"seq":4,"at_ms":1794049175843,"session":"recovery-1794049173464","kind":"tool_result","detail":"shell_exec -> FAILED"}
+{"seq":5,"at_ms":1794049175859,"session":"recovery-1794049173464","kind":"assistant_reply","detail":"脚本化收尾：等待产品恢复链给出最终校验。"}

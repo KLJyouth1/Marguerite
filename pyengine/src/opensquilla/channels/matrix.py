@@ -692,6 +692,13 @@ class MatrixChannel:
             "formatted_body": formatted,
         }
 
+    @staticmethod
+    def _require_event_id(response: Any, operation: str) -> str:
+        event_id = getattr(response, "event_id", None)
+        if not event_id:
+            raise RuntimeError(f"Matrix {operation} failed: {response!r}")
+        return str(event_id)
+
     async def send(self, message: OutgoingMessage) -> None:
         if self._client is None:
             raise RuntimeError("Matrix adapter not started")
@@ -708,8 +715,7 @@ class MatrixChannel:
             message_type="m.room.message",
             content=content,
         )
-        if not getattr(response, "event_id", None):
-            raise RuntimeError(f"Matrix send failed: {response!r}")
+        self._require_event_id(response, "send")
         log.debug("matrix.outbound_sent", room_id=room_id)
 
     def build_reply_message(
@@ -767,10 +773,11 @@ class MatrixChannel:
             message_type="m.room.message",
             content=file_content,
         )
+        event_id = self._require_event_id(response, "file send")
         return ChannelSendResult.sent(
             capability=ChannelCapabilities.NATIVE_FILE_UPLOAD,
             target_id=room_id,
-            provider_message_id=str(getattr(response, "event_id", "")),
+            provider_message_id=event_id,
             provider_file_id=content_uri,
         )
 
@@ -826,11 +833,12 @@ class MatrixChannel:
                 "event_id": event_id,
             },
         }
-        await self._client.room_send(
+        response = await self._client.room_send(
             room_id=target_room,
             message_type="m.room.message",
             content=payload,
         )
+        self._require_event_id(response, "edit")
 
     async def delete(
         self,
@@ -842,7 +850,8 @@ class MatrixChannel:
         if self._client is None:
             raise RuntimeError("Matrix adapter not started")
         target_room, event_id = self._message_route(message_id, room_id)
-        await self._client.room_redact(room_id=target_room, event_id=event_id)
+        response = await self._client.room_redact(room_id=target_room, event_id=event_id)
+        self._require_event_id(response, "delete")
 
     # ------------------------------------------------------------------
     # Streaming (edit-throttled)
@@ -892,7 +901,7 @@ class MatrixChannel:
                     message_type="m.room.message",
                     content=self._build_text_content(accumulated, formatted),
                 )
-                event_id = getattr(response, "event_id", None)
+                event_id = self._require_event_id(response, "stream send")
                 last_edit = time.monotonic()
                 continue
             now = time.monotonic()
@@ -900,7 +909,7 @@ class MatrixChannel:
                 continue
             formatted = self._render_html(accumulated)
             new_content = self._build_text_content(accumulated, formatted)
-            await self._client.room_send(
+            response = await self._client.room_send(
                 room_id=room_id,
                 message_type="m.room.message",
                 content={
@@ -913,6 +922,7 @@ class MatrixChannel:
                     },
                 },
             )
+            self._require_event_id(response, "stream edit")
             last_edit = now
 
         # Final flush — send the trailing edit if there was any time-skipped
@@ -920,7 +930,7 @@ class MatrixChannel:
         if event_id is not None and accumulated:
             formatted = self._render_html(accumulated)
             new_content = self._build_text_content(accumulated, formatted)
-            await self._client.room_send(
+            response = await self._client.room_send(
                 room_id=room_id,
                 message_type="m.room.message",
                 content={
@@ -933,6 +943,7 @@ class MatrixChannel:
                     },
                 },
             )
+            self._require_event_id(response, "stream edit")
 
         return event_id
 

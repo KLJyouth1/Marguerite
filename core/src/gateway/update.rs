@@ -30,7 +30,7 @@ use crate::persistence::config::Config;
 /// 默认内容源仓库（与项目 git origin 一致）。
 pub const DEFAULT_REPO: &str = "KLJyouth1/Marguerite";
 /// 默认分支。
-pub const DEFAULT_BRANCH: &str = "main";
+pub const DEFAULT_BRANCH: &str = "master";
 
 const CONFIG_FILE: &str = "content-source.json";
 const CONTENT_DIR: &str = "content";
@@ -118,16 +118,31 @@ fn save_config_at(root: &Path, cfg: &ContentSourceConfig) -> std::io::Result<()>
     let bytes = serde_json::to_vec_pretty(cfg)
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
     std::fs::write(&tmp, bytes)?;
+    let backup = target.with_extension("json.bak");
     if target.exists() {
-        // 配置很小，直接删旧再改名即可；失败时把 tmp 清掉并如实返回错误。
-        if let Err(e) = std::fs::remove_file(&target) {
-            let _ = std::fs::remove_file(&tmp);
-            return Err(e);
+        if backup.exists() {
+            std::fs::remove_file(&backup)?;
         }
+        std::fs::rename(&target, &backup)?;
     }
-    if let Err(e) = std::fs::rename(&tmp, &target) {
-        let _ = std::fs::remove_file(&tmp);
-        return Err(e);
+    if let Err(error) = std::fs::rename(&tmp, &target) {
+        let rollback = if backup.exists() {
+            std::fs::rename(&backup, &target).err()
+        } else {
+            None
+        };
+        return Err(match rollback {
+            Some(rollback) => std::io::Error::new(
+                error.kind(),
+                format!("替换失败：{error}；恢复原配置也失败：{rollback}"),
+            ),
+            None => error,
+        });
+    }
+    if backup.exists() {
+        if let Err(error) = std::fs::remove_file(&backup) {
+            tracing::warn!(%error, "内容源配置备份清理失败");
+        }
     }
     Ok(())
 }
@@ -365,7 +380,15 @@ fn update_check_at(root: &Path, fetcher: &dyn HttpFetch, api_base: &str) -> Valu
         .get("tag_name")
         .and_then(Value::as_str)
         .unwrap_or_default()
+        .trim()
         .to_string();
+    if tag.is_empty() {
+        return json!({
+            "ok": false,
+            "code": "BAD_RESPONSE",
+            "message": "GitHub Release 响应缺少非空 tag_name",
+        });
+    }
     let name = release
         .get("name")
         .and_then(Value::as_str)
@@ -465,6 +488,7 @@ struct PreparedItem {
     path: String,
     local_rel: PathBuf,
     bytes: Vec<u8>,
+    previous_bytes: Option<Vec<u8>>,
     diff: DiffKind,
 }
 
@@ -580,11 +604,70 @@ fn write_atomic(target: &Path, bytes: &[u8], stamp: &str) -> std::io::Result<()>
             return Err(e);
         }
     }
-    if let Err(e) = std::fs::rename(&tmp, target) {
-        let _ = std::fs::remove_file(&tmp);
-        return Err(e);
+    if let Err(error) = std::fs::rename(&tmp, target) {
+        let rollback = if target.exists() {
+            None
+        } else {
+            let mut bak_os = target.as_os_str().to_os_string();
+            bak_os.push(format!(".bak-{stamp}"));
+            let backup = PathBuf::from(bak_os);
+            if backup.exists() {
+                std::fs::rename(&backup, target).err()
+            } else {
+                None
+            }
+        };
+        return Err(match rollback {
+            Some(rollback) => std::io::Error::new(
+                error.kind(),
+                format!("替换失败：{error}；恢复原文件也失败：{rollback}"),
+            ),
+            None => error,
+        });
     }
     Ok(())
+}
+
+fn rollback_content_writes(
+    written: &[(PathBuf, Option<Vec<u8>>)],
+    stamp: &str,
+) -> Vec<String> {
+    let mut errors = Vec::new();
+    for (target, previous) in written.iter().rev() {
+        let result = match previous {
+            Some(bytes) => write_atomic(target, bytes, &format!("rollback-{stamp}")),
+            None => match std::fs::remove_file(target) {
+                Ok(()) => Ok(()),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                Err(error) => Err(error),
+            },
+        };
+        if let Err(error) = result {
+            errors.push(format!("恢复 `{}` 失败：{error}", target.display()));
+        }
+    }
+    errors
+}
+
+fn content_write_failed(
+    code: &str,
+    message: String,
+    written: &[(PathBuf, Option<Vec<u8>>)],
+    stamp: &str,
+    total: usize,
+) -> Value {
+    let rollback_errors = rollback_content_writes(written, stamp);
+    let rollback_succeeded = rollback_errors.is_empty();
+    json!({
+        "ok": false,
+        "code": code,
+        "message": message,
+        "applied": !rollback_succeeded,
+        "rolledBack": rollback_succeeded,
+        "rollbackErrors": rollback_errors,
+        "writtenCount": written.len(),
+        "total": total,
+    })
 }
 
 /// `update.syncContent`
@@ -595,8 +678,8 @@ pub fn update_sync_content(ctx: &GatewayContext, params: &Value) -> Value {
         .unwrap_or(false);
     let out = sync_content_at(&Config::data_dir(), &UreqFetcher, GITHUB_RAW_BASE, apply);
     let applied = out.get("applied").and_then(Value::as_bool) == Some(true);
-    if applied && out.get("ok").and_then(Value::as_bool) == Some(true) {
-        // 内容变了 → 技能索引缓存必须失效，并复用既有 reload 逻辑刷新一代。
+    if applied {
+        // 即使同步元数据写盘失败，内容也已变化，缓存仍必须失效。
         crate::agent::tool_catalog::invalidate_skill_cache();
         let _ = crate::gateway::skills::skills_reload(ctx);
     }
@@ -680,13 +763,24 @@ fn sync_content_at(root: &Path, fetcher: &dyn HttpFetch, raw_base: &str, apply: 
         let local_path = kind_dir(root, kind_dir_name(&item.kind))
             .join(&item.name)
             .join(&local_rel);
-        let diff = if !local_path.is_file() {
-            DiffKind::Added
-        } else {
+        let previous_bytes = if local_path.is_file() {
             match std::fs::read(&local_path) {
-                Ok(local_bytes) if sha256_hex(&local_bytes) == remote_sha => DiffKind::Unchanged,
-                _ => DiffKind::Changed,
+                Ok(local_bytes) => Some(local_bytes),
+                Err(error) => {
+                    return json!({
+                        "ok": false,
+                        "code": "LOCAL_READ_FAILED",
+                        "message": format!("读取本地文件 `{}` 失败，未执行任何写入：{error}", local_path.display()),
+                    })
+                }
             }
+        } else {
+            None
+        };
+        let diff = match &previous_bytes {
+            None => DiffKind::Added,
+            Some(local_bytes) if sha256_hex(local_bytes) == remote_sha => DiffKind::Unchanged,
+            Some(_) => DiffKind::Changed,
         };
         prepared.push(PreparedItem {
             kind: item.kind.clone(),
@@ -694,6 +788,7 @@ fn sync_content_at(root: &Path, fetcher: &dyn HttpFetch, raw_base: &str, apply: 
             path: item.path.clone(),
             local_rel,
             bytes,
+            previous_bytes,
             diff,
         });
     }
@@ -712,6 +807,7 @@ fn sync_content_at(root: &Path, fetcher: &dyn HttpFetch, raw_base: &str, apply: 
     }
 
     let stamp = chrono::Utc::now().format("%Y%m%d%H%M%S%3f").to_string();
+    let mut written: Vec<(PathBuf, Option<Vec<u8>>)> = Vec::new();
     for item in &prepared {
         if item.diff == DiffKind::Unchanged {
             continue;
@@ -720,21 +816,29 @@ fn sync_content_at(root: &Path, fetcher: &dyn HttpFetch, raw_base: &str, apply: 
         let target = kind_dir(root, dir_kind)
             .join(&item.name)
             .join(&item.local_rel);
-        if let Err(e) = write_atomic(&target, &item.bytes, &stamp) {
-            return json!({
-                "ok": false,
-                "code": "APPLY_FAILED",
-                "message": format!("写入 `{}` 失败：{e}", item.path),
-                "total": total,
-            });
+        if let Err(error) = write_atomic(&target, &item.bytes, &stamp) {
+            return content_write_failed(
+                "APPLY_FAILED",
+                format!("写入 `{}` 失败：{error}", item.path),
+                &written,
+                &stamp,
+                total,
+            );
         }
+        written.push((target, item.previous_bytes.clone()));
     }
 
     // 成功 apply 后才写 syncedAt（失败时不允许出现"已同步"的假时间）。
     let mut cfg = loaded.cfg;
     cfg.synced_at = Some(chrono::Utc::now().to_rfc3339());
-    if let Err(e) = save_config_at(root, &cfg) {
-        tracing::warn!(err = %e, "syncedAt 写入失败");
+    if let Err(error) = save_config_at(root, &cfg) {
+        return content_write_failed(
+            "SYNC_STATE_WRITE_FAILED",
+            format!("syncedAt 落盘失败：{error}"),
+            &written,
+            &stamp,
+            total,
+        );
     }
     let (added, changed, unchanged) = diff_lists(&prepared);
     json!({
@@ -974,6 +1078,18 @@ mod tests {
     }
 
     #[test]
+    fn update_check_missing_tag_is_a_bad_response() {
+        let root = TempRoot::new();
+        write_config(root.path(), "owner/name", "main");
+        let api = "https://api.example.test";
+        let url = format!("{api}/owner/name/releases/latest");
+        let res = update_check_at(root.path(), &FakeFetcher::new().ok(&url, "{}"), api);
+        assert_eq!(res["ok"], false);
+        assert_eq!(res["code"], "BAD_RESPONSE");
+        assert!(update_config_get_at(root.path())["checkedAt"].is_null());
+    }
+
+    #[test]
     fn update_check_unparseable_tag_reports_null_instead_of_guessing() {
         let root = TempRoot::new();
         write_config(root.path(), "owner/name", "main");
@@ -1164,6 +1280,55 @@ mod tests {
             .as_str()
             .unwrap_or_default()
             .contains('T'));
+    }
+
+    #[test]
+    fn update_sync_later_write_failure_rolls_back_every_earlier_write() {
+        let root = TempRoot::new();
+        write_config(root.path(), "owner/name", "main");
+        std::fs::create_dir_all(root.path().join("content/skills/old")).unwrap();
+        std::fs::write(
+            root.path().join("content/skills/old/SKILL.md"),
+            "before-sync",
+        )
+        .unwrap();
+        // 第二项目标的父路径是文件，首次写入成功后必然在第二项失败。
+        std::fs::create_dir_all(root.path().join("content/plugins")).unwrap();
+        std::fs::write(root.path().join("content/plugins/bad"), "not-a-directory").unwrap();
+
+        let raw = "https://raw.example.test";
+        let manifest_url = format!("{raw}/owner/name/main/update-manifest.json");
+        let manifest = json!({
+            "version": 1,
+            "items": [
+                { "kind": "skill", "name": "old", "path": "skills/old/SKILL.md" },
+                { "kind": "plugin", "name": "bad", "path": "plugins/bad/manifest.json" }
+            ]
+        })
+        .to_string();
+        let fetcher = FakeFetcher::new()
+            .ok(&manifest_url, &manifest)
+            .ok(
+                &format!("{raw}/owner/name/main/skills/old/SKILL.md"),
+                "after-sync",
+            )
+            .ok(
+                &format!("{raw}/owner/name/main/plugins/bad/manifest.json"),
+                "{}",
+            );
+
+        let result = sync_content_at(root.path(), &fetcher, raw, true);
+        assert_eq!(result["ok"], false, "{result}");
+        assert_eq!(result["code"], "APPLY_FAILED");
+        assert_eq!(result["applied"], false, "回滚成功后不得声称净内容已应用：{result}");
+        assert_eq!(result["rolledBack"], true, "{result}");
+        assert_eq!(result["rollbackErrors"], json!([]), "{result}");
+        assert_eq!(result["writtenCount"], 1, "{result}");
+        assert_eq!(
+            std::fs::read_to_string(root.path().join("content/skills/old/SKILL.md")).unwrap(),
+            "before-sync"
+        );
+        assert!(update_config_get_at(root.path())["syncedAt"].is_null());
     }
 
     #[test]

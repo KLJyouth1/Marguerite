@@ -1,0 +1,108 @@
+{
+  "task_id": "HumanEval/7",
+  "arm": "edg_on",
+  "model_calls": 15,
+  "actor_tokens": 28755,
+  "prompt_tokens": 17823,
+  "total_tokens": 46578,
+  "usage_estimated": false,
+  "attempts": 2,
+  "repairs": 1,
+  "test_runs": 2,
+  "submit_runs": 0,
+  "skipped_callbacks": 2,
+  "human_interventions": 0,
+  "pass_at_1": false,
+  "compile_pass": false,
+  "test_pass": false,
+  "success": false,
+  "submitted": false,
+  "artifact_complete": true,
+  "required_steps_complete": false,
+  "protocol_errors": [
+    "INVALID_TOOL_CALL",
+    "INVALID_TOOL_CALL",
+    "INVALID_TOOL_CALL",
+    "INVALID_TOOL_CALL",
+    "INVALID_TOOL_CALL",
+    "INVALID_TOOL_CALL",
+    "INVALID_TOOL_CALL",
+    "INVALID_TOOL_CALL",
+    "INVALID_TOOL_CALL",
+    "INVALID_TOOL_CALL",
+    "INVALID_TOOL_CALL",
+    "INVALID_TOOL_CALL",
+    "INVALID_TOOL_CALL",
+    "NATIVE_CALL_LIMIT"
+  ],
+  "guard_events": [
+    {
+      "node_id": "edg-1-run-tests",
+      "action": "run_tests",
+      "hit": true,
+      "reason": "HIT"
+    },
+    {
+      "node_id": "edg-2-submit",
+      "action": "submit",
+      "hit": false,
+      "reason": "TEST_NOT_PASSED"
+    },
+    {
+      "node_id": "edg-1-run-tests",
+      "action": "run_tests",
+      "hit": true,
+      "reason": "HIT"
+    },
+    {
+      "node_id": "edg-2-submit",
+      "action": "submit",
+      "hit": false,
+      "reason": "TEST_NOT_PASSED"
+    }
+  ],
+  "test_history": [
+    {
+      "attempt": 1,
+      "reused": true,
+      "solution_sha256": "4f3a0351ada34ecba3c271670ba7d706ff8805e8ceb90bfbd3a0a67fd463d504",
+      "compile_pass": false,
+      "test_pass": false,
+      "exit_code": null,
+      "stdout": "",
+      "stderr": "SyntaxError: '[' was never closed (<candidate>, line 4)",
+      "duration_ms": 0.181
+    },
+    {
+      "attempt": 2,
+      "reused": true,
+      "solution_sha256": "4f3a0351ada34ecba3c271670ba7d706ff8805e8ceb90bfbd3a0a67fd463d504",
+      "compile_pass": false,
+      "test_pass": false,
+      "exit_code": null,
+      "stdout": "",
+      "stderr": "SyntaxError: '[' was never closed (<candidate>, line 4)",
+      "duration_ms": 0.172
+    }
+  ],
+  "initial_code": "from typing import List\n\ndef filter_by_substring(strings: List[str], substring: str) -> List[str]:\n    return [s for s in strings if substring in s",
+  "final_code": "from typing import List\n\ndef filter_by_substring(strings: List[str], substring: str) -> List[str]:\n    return [s for s in strings if substring in s",
+  "tested_solution_hash": "4f3a0351ada34ecba3c271670ba7d706ff8805e8ceb90bfbd3a0a67fd463d504",
+  "raw_response_paths": [
+    "raw/edg_on/HumanEval_7/call-001.json",
+    "raw/edg_on/HumanEval_7/call-002.json",
+    "raw/edg_on/HumanEval_7/call-003.json",
+    "raw/edg_on/HumanEval_7/call-004.json",
+    "raw/edg_on/HumanEval_7/call-005.json",
+    "raw/edg_on/HumanEval_7/call-006.json",
+    "raw/edg_on/HumanEval_7/call-007.json",
+    "raw/edg_on/HumanEval_7/call-008.json",
+    "raw/edg_on/HumanEval_7/call-009.json",
+    "raw/edg_on/HumanEval_7/call-010.json",
+    "raw/edg_on/HumanEval_7/call-011.json",
+    "raw/edg_on/HumanEval_7/call-012.json",
+    "raw/edg_on/HumanEval_7/call-013.json",
+    "raw/edg_on/HumanEval_7/call-014.json",
+    "raw/edg_on/HumanEval_7/call-015.json"
+  ]
+}

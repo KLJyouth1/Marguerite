@@ -65,19 +65,19 @@ impl FactChecker {
     pub fn check(&self, code: &str, _lang: Language) -> Vec<GuardIssue> {
         self.rules
             .iter()
-            .filter_map(|rule| {
-                let exempt = rule.ignore_if.iter().any(|s| code.contains(s));
-                if exempt {
-                    return None;
-                }
-                rule.pattern.find(code).map(|_| {
-                    GuardIssue::new(
+            .flat_map(|rule| {
+                rule.pattern.find_iter(code).filter_map(move |found| {
+                    let context = nearby_context(code, found.start(), found.end());
+                    if rule.ignore_if.iter().any(|s| context.contains(s)) {
+                        return None;
+                    }
+                    Some(GuardIssue::new(
                         GuardLayer::Fact,
                         Severity::Warning,
                         rule.message,
                         None,
                         Some(rule.suggestion.to_string()),
-                    )
+                    ))
                 })
             })
             .collect()
@@ -143,7 +143,7 @@ impl FactChecker {
                 &["try", "catch"],
             ),
             FactRule::new(
-                r"setTimeout\(([^,)]+),\s*\d*\s*\)",
+                r"setTimeout\(\s*\d+\s*,\s*[^,)]+\)",
                 "setTimeout 回调参数顺序为 (fn, delay)，注意不要传反",
                 "setTimeout(fn, 1000)",
                 &[],
@@ -168,6 +168,29 @@ impl Default for FactChecker {
     fn default() -> Self {
         Self::new()
     }
+}
+
+/// 命中点前后各三行：豁免只作用于当前调用附近，不豁免文件其它位置的坏调用。
+fn nearby_context(code: &str, start: usize, end: usize) -> &str {
+    let line_start = code[..start].rfind('\n').map(|i| i + 1).unwrap_or(0);
+    let before = code[..line_start]
+        .lines()
+        .rev()
+        .take(3)
+        .map(|line| line.len() + 1)
+        .sum::<usize>();
+    let from = line_start.saturating_sub(before);
+    let line_end = code[end..]
+        .find('\n')
+        .map(|i| end + i + 1)
+        .unwrap_or(code.len());
+    let after = code[line_end..]
+        .lines()
+        .take(3)
+        .map(|line| line.len() + 1)
+        .sum::<usize>();
+    let to = code.len().min(line_end.saturating_add(after));
+    &code[from..to]
 }
 
 #[cfg(test)]
@@ -226,9 +249,19 @@ mod tests {
     #[test]
     fn test_timeout_pattern() {
         let checker = FactChecker::new();
-        let issues = checker.check("setTimeout(fn, 1000);", Language::JavaScript);
-        assert!(!issues.is_empty());
-        assert!(issues[0].message.contains("setTimeout"));
+        let correct = checker.check("setTimeout(fn, 1000);", Language::JavaScript);
+        assert!(correct.is_empty(), "(fn, delay) 是正确顺序，不应误报");
+        let reversed = checker.check("setTimeout(1000, fn);", Language::JavaScript);
+        assert_eq!(reversed.len(), 1, "(delay, fn) 反序才应报警");
+        assert!(reversed[0].message.contains("setTimeout"));
+    }
+
+    #[test]
+    fn exemption_does_not_hide_a_later_bad_call() {
+        let checker = FactChecker::new();
+        let code = "try { JSON.parse(s) } catch (e) {}\n\n\n\n\nconst other = JSON.parse(s2);";
+        let issues = checker.check(code, Language::JavaScript);
+        assert_eq!(issues.len(), 1, "远处的坏 JSON.parse 不得被前一段 try/catch 豁免");
     }
 
     #[test]

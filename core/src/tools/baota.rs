@@ -223,9 +223,9 @@ impl BaotaClient {
 
     fn api_base(&self) -> String {
         let url = self.config.panel_url.trim_end_matches('/');
-        // API 接口不带安全入口路径（如 /C70AGNQm），只取 scheme://host
+        // API 接口不带安全入口路径（如 /C70AGNQm），但必须保留非默认端口与 IPv6 括号。
         if let Ok(parsed) = url.parse::<reqwest::Url>() {
-            format!("{}://{}", parsed.scheme(), parsed.host_str().unwrap_or(""))
+            parsed.origin().ascii_serialization()
         } else {
             url.to_string()
         }

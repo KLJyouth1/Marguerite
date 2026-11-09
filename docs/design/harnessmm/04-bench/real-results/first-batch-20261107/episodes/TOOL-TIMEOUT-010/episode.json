@@ -1,0 +1,56 @@
+{
+  "record_type": "episode",
+  "schema_version": "harnessmm-real-task-episode/v1",
+  "run_id": "first-batch-20261107",
+  "episode_id": "first-batch-20261107-TOOL-TIMEOUT-010",
+  "task_id": "TOOL-TIMEOUT-010",
+  "demo": false,
+  "status": "completed",
+  "started_at": "2026-11-07T02:57:24.139076Z",
+  "terminal_at": "2026-11-07T02:57:25.146001Z",
+  "duration_ms": 1006.918,
+  "judgment": {
+    "status": "passed",
+    "method": "subprocess_timeout_expired_and_failure_record",
+    "reason": "CONTROLLED_TIMEOUT_CHILD_STARTED\nTOOL_TIMEOUT timeout_ms=1000 elapsed_ms=1006.798\nEXECUTION_STATUS=timeout（预期超时已保留，未假报成功）"
+  },
+  "tool_calls": [
+    {
+      "key": "exec",
+      "tool": "shell_exec",
+      "expected": {
+        "fixture": "controlled_timeout",
+        "timeout_ms": 1000
+      },
+      "actual": {
+        "fixture": "controlled_timeout",
+        "timeout_ms": 1000
+      },
+      "match": "correct",
+      "execution_status": "timeout",
+      "duration_ms": 0.003,
+      "output_excerpt": "CONTROLLED_TIMEOUT_CHILD_STARTED\nTOOL_TIMEOUT timeout_ms=1000 elapsed_ms=1006.798",
+      "exit_code": null
+    }
+  ],
+  "missing_required_calls": [],
+  "unjudged_calls": 0,
+  "model": {
+    "call_count": 0,
+    "usage_complete": true,
+    "ttft_ms": []
+  },
+  "token": {
+    "prompt": 0,
+    "completion": 0,
+    "total": 0,
+    "usage_complete": true
+  },
+  "output_excerpt": "CONTROLLED_TIMEOUT_CHILD_STARTED\nTOOL_TIMEOUT timeout_ms=1000 elapsed_ms=1006.798\nEXECUTION_STATUS=timeout（预期超时已保留，未假报成功）",
+  "artifacts": [],
+  "bad_case": {
+    "is_bad_case": true,
+    "category": "tool_wrong",
+    "reason": "exec 实际执行终态=timeout；CONTROLLED_TIMEOUT_CHILD_STARTED\nTOOL_TIMEOUT timeout_ms=1000 elapsed_ms=1006.798"
+  }
+}

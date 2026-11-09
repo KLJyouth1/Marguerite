@@ -200,6 +200,28 @@ export function disposeActiveMode(): void {
 }
 
 /**
+ * Build the `mode.switch` payload for one of its two axes.
+ *
+ * ⚠️ `userMode` and `kind` are two ORTHOGONAL axes of the SAME RPC — this is not
+ * a typo and they must never be merged into a single parameter:
+ *   · `userMode` — a 3×3 grid slot (e.g. `standard_doit`). The gateway derives
+ *     the runtime execution kind through `from_user_mode`.
+ *   · `kind`     — the legacy runtime kind (e.g. `bloom`). Kept for callers /
+ *     older gateways that already speak the execution tier directly.
+ * Each call sends exactly ONE key, so a consumer that reads the wrong axis
+ * fails loudly instead of receiving a silently blended payload. If a third axis
+ * is ever added, register it here — that keeps both shapes in one reviewable
+ * place instead of drifting across two call sites.
+ */
+function buildModeSwitchPayload(
+  axis: { userMode: string } | { kind: string },
+): Record<string, string> {
+  return 'userMode' in axis
+    ? { userMode: axis.userMode }
+    : { kind: axis.kind }
+}
+
+/**
  * Switch the runtime mode — honestly.
  *
  * T05 (P1-3): the previous implementation was **optimistic** — it wrote the new
@@ -211,6 +233,7 @@ export function disposeActiveMode(): void {
  * Now the badge only changes once the gateway confirms. On failure the previous
  * mode is kept and `switchError` is exposed so the badge can say so.
  */
+
 /**
  * Switch via the 3×3 grid: send `{ userMode }` so the gateway derives the
  * runtime execution kind through `from_user_mode`. Same honest semantics as
@@ -223,7 +246,7 @@ export async function switchUserMode(key: string): Promise<ModePayload | null> {
   store.switching = true
   store.switchError = null
   try {
-    const r = await rpc.call<ModePayload>('mode.switch', { userMode: key })
+    const r = await rpc.call<ModePayload>('mode.switch', buildModeSwitchPayload({ userMode: key }))
     // 网关的 `mode.switch` 把 `userMode` 回成**字符串**（mode.get 回对象）。
     // 必须归一化，否则 store 里的 userMode 变成裸字符串，胶囊/网格/发送门禁
     // 三处同时读不到 key（真机：切到「标准·执行」后仍按「标准·方案」拒发）。
@@ -250,7 +273,7 @@ export async function switchActiveMode(kind: string): Promise<ModePayload | null
   store.switching = true
   store.switchError = null
   try {
-    const r = await rpc.call<ModePayload>('mode.switch', { kind })
+    const r = await rpc.call<ModePayload>('mode.switch', buildModeSwitchPayload({ kind }))
     // Only reflect the change AFTER the gateway confirms it. A broadcast
     // `mode.changed` will refine the payload; when `mode.switch` returns no
     // body we still fall back to the requested kind because the call succeeded.

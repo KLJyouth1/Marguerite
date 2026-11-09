@@ -206,6 +206,25 @@ describe('FormationView: 编译', () => {
     expect(element('[data-testid="formation-org-empty"]').textContent).toContain('DAG')
   })
 
+  it('断连后忽略仍在途的编译结果', async () => {
+    const deferred: { resolve?: (value: unknown) => void } = {}
+    h.call.mockImplementation((method: string) => {
+      if (method === 'formation.compile') {
+        return new Promise((resolve) => { deferred.resolve = resolve })
+      }
+      return Promise.resolve(runFixture)
+    })
+
+    await click(element('[data-testid="formation-compile"] .compiler__refresh'))
+    h.state.value = 'disconnected'
+    await flush()
+    deferred.resolve?.(compileFixture)
+    await flush()
+
+    expect(maybe('[data-testid="formation-roles"]')).toBeNull()
+    expect(element('[data-testid="formation-gateway"]').textContent).toContain(C.page.gatewayOffline)
+  })
+
   it('编译失败时显示真实错误，不渲染假角色', async () => {
     h.call.mockImplementation(() => Promise.reject(new Error('FORMATION_LEAD_REQUIRED: 编队必须有主控')))
     await click(element('[data-testid="formation-compile"] .compiler__refresh'))
@@ -256,6 +275,30 @@ describe('FormationView: 运行与四个面板', () => {
 
     await click(element('[data-testid="formation-tab-timeline"]'))
     expect(document.querySelectorAll('[data-testid="formation-timeline-list"] .event')).toHaveLength(3)
+  })
+
+  it('断连后忽略仍在途的运行结果', async () => {
+    const deferred: { resolve?: (value: unknown) => void } = {}
+    h.call.mockImplementation((method: string) => {
+      if (method === 'formation.run') {
+        return new Promise((resolve) => { deferred.resolve = resolve })
+      }
+      return Promise.resolve(compileFixture)
+    })
+    const input = element<HTMLInputElement>('[data-testid="formation-goal"]')
+    input.value = '断连时仍在运行的编队'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await flush()
+    await click(element('[data-testid="formation-run"]'))
+    expect(h.call).toHaveBeenCalledWith('formation.run', expect.anything())
+
+    h.state.value = 'disconnected'
+    await flush()
+    deferred.resolve?.(runFixture)
+    await flush()
+
+    expect(maybe('[data-testid="formation-result"]')).toBeNull()
+    expect(element('[data-testid="formation-gateway"]').textContent).toContain(C.page.gatewayOffline)
   })
 })
 

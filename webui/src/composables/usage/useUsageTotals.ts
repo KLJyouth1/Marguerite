@@ -6,7 +6,30 @@ import type { SessionRow, UsageTotals } from '@/types/usage'
 const t = i18n.global.t
 
 /**
- * 会话/汇总级缓存命中率：`cache_read / (prompt_tokens + cache_read)`。
+ * 会话/汇总级缓存命中率。**分母必须按台账两代口径自适应**，不能写死。
+ *
+ * # 两代口径（用真实台账分辨，不是猜）
+ *
+ * DeepSeek/OpenAI 的 `prompt_tokens` **已包含**缓存命中（cache_read 是它的子集），
+ * 所以正确公式是 `cache_read / prompt_tokens`。但 2026-10-27 及更早的台账不是这个
+ * 语义：那批行的 `cache_read` 会**超过** `prompt_tokens`（实测同一库里
+ * 1784 行 cache>prompt，比值稳定在 1.99×），说明当时 `prompt_tokens` 只记 miss。
+ *
+ * 把两代混在一个公式里，任何一边都会错一半：
+ * - 按 `cached/(prompt+cached)`（旧公式）读新台账 → 97% 被显示成 49%（真机数据
+ *   `prompt=59908 / cache=58240`）。
+ * - 按 `cached/prompt` 读旧台账 → 得 199%，被 clamp 成假 100%。
+ *
+ * 判据取「cached 是否超过 input」：只有旧口径才可能超（cached 是 input 的子集时
+ * 数学上不可能超）。这样两代行各自算对，汇总也不会被单一代的公式带偏。
+ *
+ * # 汇总层的精度边界（诚实标注）
+ *
+ * 本函数接收的是**聚合后的两个总量**，不是逐行数据。若一个汇总里同时混有两代
+ * 台账（本机实测：`cached=108.8M > input=76.6M`，明显是旧行占多数），判据只能
+ * 整体走「旧口径」分支，得到的是混合近似值（约 58.7%），而不是逐行分流后相加的
+ * 精确值。单会话/单日视图（口径一致）不受此限，误差只出现在跨 2026-10-27 的
+ * 全期汇总上。要精确必须由后端按行分流——那需要改动 usage 台账的返回结构。
  *
  * 口径刻意只取台账里的 prompt 与 cache_read 两列，**不**读
  * `cache.status.client_hit_rate`（那是进程级语义缓存采样，混算会得到假的
@@ -16,8 +39,10 @@ const t = i18n.global.t
 export function cacheHitRate(inputTokens: number, cacheReadTokens: number): number | null {
   const input = Number(inputTokens) || 0
   const cached = Number(cacheReadTokens) || 0
-  const denominator = input + cached
-  if (!(denominator > 0) || !(cached > 0)) return null
+  if (!(cached > 0)) return null
+  // cached > input ⇒ 旧台账语义（input 只含 miss），分母要补上命中部分。
+  const denominator = cached > input ? input + cached : input
+  if (!(denominator > 0)) return null
   return Math.round(Math.min(1, cached / denominator) * 100)
 }
 

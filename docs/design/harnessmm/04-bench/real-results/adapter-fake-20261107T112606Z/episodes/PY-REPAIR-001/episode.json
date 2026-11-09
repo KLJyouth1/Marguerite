@@ -1,0 +1,56 @@
+{
+  "record_type": "episode",
+  "schema_version": "harnessmm-real-task-episode/v1",
+  "run_id": "adapter-fake-20261107T112606Z",
+  "episode_id": "adapter-fake-20261107T112606Z-PY-REPAIR-001",
+  "task_id": "PY-REPAIR-001",
+  "demo": false,
+  "status": "failed",
+  "started_at": "2026-11-07T11:26:06.680023Z",
+  "terminal_at": "2026-11-07T11:26:08.417738Z",
+  "duration_ms": 1737.721,
+  "judgment": {
+    "status": "failed",
+    "method": "pytest_exit_code_and_workspace_diff",
+    "reason": "PROVIDER_MODE=fake\nREQUESTS=0\nMODEL_OUTPUT_CONSUMED=False\nTTFT_MS=[]\nTOKEN_USAGE_TOTAL=0（fake 数值，不进基线）\nJUDGMENT=工具执行成功，但模型产物未通过任务判定，归为 model_decision。"
+  },
+  "tool_calls": [],
+  "missing_required_calls": [
+    "write",
+    "test"
+  ],
+  "unjudged_calls": 0,
+  "model": {
+    "call_count": 0,
+    "usage_complete": false,
+    "ttft_ms": []
+  },
+  "token": {
+    "prompt": 0,
+    "completion": 0,
+    "total": 0,
+    "usage_complete": false
+  },
+  "output_excerpt": "PROVIDER_MODE=fake\nREQUESTS=0\nMODEL_OUTPUT_CONSUMED=False\nTTFT_MS=[]\nTOKEN_USAGE_TOTAL=0（fake 数值，不进基线）\nJUDGMENT=工具执行成功，但模型产物未通过任务判定，归为 model_decision。",
+  "artifacts": [
+    {
+      "path": "adapter-evidence.json",
+      "sha256": "91bbe7c2c3a724b485bcccbdab57540d3f7e33775ce01ac90f38585fbb0e16c9"
+    },
+    {
+      "path": "provider-requests.json",
+      "sha256": "211a3d67ad10d59ad4385c74b46214b92bb8734086a04a67365f7f24da33f33a"
+    }
+  ],
+  "bad_case": {
+    "is_bad_case": true,
+    "category": "model_decision",
+    "reason": "PROVIDER_MODE=fake\nREQUESTS=0\nMODEL_OUTPUT_CONSUMED=False\nTTFT_MS=[]\nTOKEN_USAGE_TOTAL=0（fake 数值，不进基线）\nJUDGMENT=工具执行成功，但模型产物未通过任务判定，归为 model_decision。"
+  },
+  "measurement": {
+    "provider_kind": "loopback_fake",
+    "values_synthetic": true,
+    "metrics_eligible_for_baseline": false,
+    "note": "fake provider 仅验证适配器；TTFT/Token 不进入真实模型基线。"
+  }
+}

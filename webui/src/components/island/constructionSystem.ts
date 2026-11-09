@@ -296,34 +296,45 @@ export function vehiclePoseAt(
     cum.push(totalLen)
   }
 
-  // 简化闭环运动学：匀速巡航 + 每圈停一次（停靠点=route[0]）。
-  // 加速/减速段用一个 stopDwell 周期表达，避免匀速绕圈。
-  const accelTime = budget.cruiseSpeed / Math.max(1e-3, budget.accel)
-  const cruiseLen = totalLen
-  const cycleTime = 2 * accelTime + cruiseLen / budget.cruiseSpeed + budget.stopDwell
+  if (totalLen <= 1e-6) {
+    return { phase: 'stop', x: route[0].x, z: route[0].z, heading: 0, wheelSpin: 0, speed: 0 }
+  }
+
+  // 加速里程 + 巡航里程 + 减速里程必须恰好等于环线总长；否则相位边界会
+  // 让车辆瞬移、车轮倒转。短环线达不到 cruiseSpeed 时改用可达峰值速度。
+  const accel = Math.max(1e-3, budget.accel)
+  const requestedAccelTime = budget.cruiseSpeed / accel
+  const requestedAccelDistance = 0.5 * budget.cruiseSpeed * requestedAccelTime
+  const peakSpeed = requestedAccelDistance * 2 > totalLen
+    ? Math.sqrt(totalLen * accel)
+    : budget.cruiseSpeed
+  const accelTime = peakSpeed / accel
+  const accelDistance = 0.5 * peakSpeed * accelTime
+  const cruiseDistance = Math.max(0, totalLen - 2 * accelDistance)
+  const cruiseTime = cruiseDistance / peakSpeed
+  const cycleTime = 2 * accelTime + cruiseTime + budget.stopDwell
 
   let ct = ((t + offset) % cycleTime + cycleTime) % cycleTime
   let traveled = 0
   let phase: VehiclePhase = 'cruise'
-  let speed = budget.cruiseSpeed
+  let speed = peakSpeed
 
   if (ct < accelTime) {
     phase = 'accelerate'
-    speed = budget.accel * ct
-    traveled = 0.5 * budget.accel * ct * ct
+    speed = accel * ct
+    traveled = 0.5 * accel * ct * ct
   } else {
     ct -= accelTime
-    const cruiseTime = cruiseLen / budget.cruiseSpeed
     if (ct < cruiseTime) {
       phase = 'cruise'
-      speed = budget.cruiseSpeed
-      traveled = 0.5 * budget.accel * accelTime * accelTime + budget.cruiseSpeed * ct
+      speed = peakSpeed
+      traveled = accelDistance + peakSpeed * ct
     } else {
       ct -= cruiseTime
       if (ct < accelTime) {
         phase = 'decelerate'
-        speed = budget.cruiseSpeed * (1 - ct / accelTime)
-        traveled = totalLen - 0.5 * budget.accel * ct * ct
+        speed = Math.max(0, peakSpeed - accel * ct)
+        traveled = accelDistance + cruiseDistance + peakSpeed * ct - 0.5 * accel * ct * ct
       } else {
         phase = 'stop'
         speed = 0

@@ -1,0 +1,56 @@
+{
+  "record_type": "episode",
+  "schema_version": "harnessmm-real-task-episode/v1",
+  "run_id": "adapter-fake-20261107T112606Z",
+  "episode_id": "adapter-fake-20261107T112606Z-BASELINE-REPORT-006",
+  "task_id": "BASELINE-REPORT-006",
+  "demo": false,
+  "status": "failed",
+  "started_at": "2026-11-07T11:26:14.061953Z",
+  "terminal_at": "2026-11-07T11:26:15.247276Z",
+  "duration_ms": 1185.332,
+  "judgment": {
+    "status": "failed",
+    "method": "baseline_schema_and_denominator_reconciliation",
+    "reason": "PROVIDER_MODE=fake\nREQUESTS=0\nMODEL_OUTPUT_CONSUMED=False\nTTFT_MS=[]\nTOKEN_USAGE_TOTAL=0（fake 数值，不进基线）\nJUDGMENT=工具执行成功，但模型产物未通过任务判定，归为 model_decision。"
+  },
+  "tool_calls": [],
+  "missing_required_calls": [
+    "write_report",
+    "verify"
+  ],
+  "unjudged_calls": 0,
+  "model": {
+    "call_count": 0,
+    "usage_complete": false,
+    "ttft_ms": []
+  },
+  "token": {
+    "prompt": 0,
+    "completion": 0,
+    "total": 0,
+    "usage_complete": false
+  },
+  "output_excerpt": "PROVIDER_MODE=fake\nREQUESTS=0\nMODEL_OUTPUT_CONSUMED=False\nTTFT_MS=[]\nTOKEN_USAGE_TOTAL=0（fake 数值，不进基线）\nJUDGMENT=工具执行成功，但模型产物未通过任务判定，归为 model_decision。",
+  "artifacts": [
+    {
+      "path": "adapter-evidence.json",
+      "sha256": "28c2b53ac9e778a432c89114503986ec1448224e362e257cfd10826c6b1cff25"
+    },
+    {
+      "path": "provider-requests.json",
+      "sha256": "a47741f750b261df0e1f08f2e6e1ad05cdac8beb2fb2dfadc118d0526edf1f95"
+    }
+  ],
+  "bad_case": {
+    "is_bad_case": true,
+    "category": "model_decision",
+    "reason": "PROVIDER_MODE=fake\nREQUESTS=0\nMODEL_OUTPUT_CONSUMED=False\nTTFT_MS=[]\nTOKEN_USAGE_TOTAL=0（fake 数值，不进基线）\nJUDGMENT=工具执行成功，但模型产物未通过任务判定，归为 model_decision。"
+  },
+  "measurement": {
+    "provider_kind": "loopback_fake",
+    "values_synthetic": true,
+    "metrics_eligible_for_baseline": false,
+    "note": "fake provider 仅验证适配器；TTFT/Token 不进入真实模型基线。"
+  }
+}

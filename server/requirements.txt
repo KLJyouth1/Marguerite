@@ -1,0 +1,52 @@
+# =============================================================================
+# Marguerite server — 依赖清单（本目录唯一真源）
+# -----------------------------------------------------------------------------
+# 适用解释器：CPython 3.12（实测 3.12.13）。
+# 全量 `==` 精确钉版：不用 `>=`。松绑定正是 2026-11-09 那次"测试全红"的成因
+# （见下方"必须成对钉死"）。
+#
+# 安装：
+#   py -3.12 -m venv .venv
+#   .venv/Scripts/python -m pip install -r server/requirements.txt
+# 验证：
+#   cd server && python -m pytest tests -q        # 期望 76 passed
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# ⚠️ fastapi 与 starlette 必须成对升级，不能只动其中一个
+# -----------------------------------------------------------------------------
+# 原因：FastAPI 会把 on_startup / on_shutdown 透传给 starlette 的
+# `starlette.routing.Router`。这两个参数在 starlette 1.x 里已从
+# `Router.__init__` 移除，于是"旧 fastapi + 新 starlette"会在**导入期**直接炸：
+#
+#   TypeError: Router.__init__() got an unexpected keyword argument 'on_startup'
+#
+# 这不是测试写错，是版本组合不兼容。实测（2026-11-09，`pytest server/tests -q`）：
+#   fastapi 0.159.1 + starlette 1.9.0  -> 76 passed
+#   fastapi 0.115.0 + starlette 1.6.0  -> 收集期 TypeError，0 用例可跑
+# 两个包之间没有版本约束能让 pip 自动选对，所以只能在这里写死。
+#
+# 升级规矩：
+#   1. 同时改 fastapi 与 starlette 两行，绝不单独改一行；
+#   2. 改完跑一遍 `cd server && python -m pytest tests -q`，必须全绿；
+#   3. 若出现上面的 TypeError，说明两个版本不匹配，回退或换一组配对；
+#   4. 不要把 Version 改成 `>=` 来"绕开"——那只是把问题推迟到下一次装机。
+# -----------------------------------------------------------------------------
+
+fastapi==0.159.1
+starlette==1.9.0
+pydantic==2.14.1
+
+# 测试与真实回环 HTTP 用例（server/tests/multitenant/test_live_http_e2e.py 真起 uvicorn）
+httpx==0.28.1
+uvicorn==0.54.0
+pytest==9.1.1
+
+# 授权签名（Ed25519，server/app/licensing.py）与测试夹具
+cryptography==50.0.2
+
+# app/main.py 用了 File / Form / UploadFile，缺它会在建路由时直接报错
+python-multipart==0.0.32
+
+# 传递依赖（anyio / h11 / click 等）交给 pip 解析；能锁的兼容性约束只有上面
+# fastapi ↔ starlette 这一对，其余由这两个包自身的元数据决定。

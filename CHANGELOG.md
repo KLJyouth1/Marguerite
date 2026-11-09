@@ -11,6 +11,48 @@
 
 ## [Unreleased]
 
+### 知识库填充、设置面板国际化与 0.2.23 打包（2026-11-08 · 增量）
+
+- **知识库从 0 篇到 245 篇 / 11,000 分片 / 4.60 MB**：外部为 TRAE 官方四个页面（`/docs/rules`、`/ide/agent`、`/ide/set-up-trae`、首页）的提炼稿 `docs/knowledge/external/trae/*`；内部为仓库 `docs/` 与 `artifacts/` 的白名单语料（清单 `docs/knowledge/MANIFEST-2026-11-08.txt`，245 行可复算）。剔除对象是**导出的会话记录**（`执行稳定后任务.md` 2.5MB 级、`artifacts/session-export|trae-export`），判据为「文件名 + 前 1200 行用户/助手标记占比 > 2% + 超长行占比 > 15%」——不这么做就会重演 10 月底「1.1MB 转写吃光记忆预算」。
+- **摄取路径两版并存**：`webui/scripts/kb-ingest.mjs`（走网关 RPC，带失败分类）与 `scripts/kb-offline-ingest.py`（离线直写，复刻 `chunk_text(400,80)` / `sha256(title\n+text)` / 同款去噪阈值）。改走离线的原因是**实测缺陷**：`kb.ingest_file` 在 debug 构建下单篇 10s+，网关日志出现 `ws: select 循环单轮耗时异常 spin_ms=14235`，灌到第 43 篇时单次调用 >120s —— 批量导入经 RPC 不可用。release 下是否可接受**未测**。
+- **`ModelAccessEditor.vue` 全量国际化**（102 个键 × 6 语言）：把 52 行模板中文 + 脚本里的状态/校验/失败原因全部抽到 `settings.modelAccess.*`；`savedState` 改为存 **key + params** 而非成品文案，语言切换时随 `t()` 重算。**de/es/fr/ja 暂以英文占位**（键齐平、门禁通过；比显示中文好，但仍待母语校对）。随之更新 `ModelAccessEditor.test.ts`（挂 `@/i18n`、断言改英文）。
+- **四处失败用例与一个编译阻塞的根因**：Anthropic 快照必须显式声明 `cache.semantics=explicit_breakpoints`；`actual_model` 在 `report` 顶层而非 `report.text`（与 `ModelAccessEditor.vue`、`types/modelAccess.ts` 一致）；doctor 用例改为注入隔离配置目录 + 隔离 `.env`（`Config::save()` 结构性不落密钥，且进程级环境变量会污染并发用例）；`Config::set_config_dir_override` 去掉 `#[cfg(test)]`（集成测试是独立 crate，否则 `--all-targets` 编译失败）。
+- **蜂群超时**：`subagent.rs` 的 `spawn` 路径补上取消 `select!`（`spawn_with_spec` 早有，字段注释却写着两条都有）——「停止」与团队超时现在会丢弃在飞模型请求，不再等它自己 120s。同时修正该用例的**假红判据**：临时探针证实成员已命中取消、请求已丢弃，但 hyper 不立刻发 FIN，故判据从「socket 数必须为 0」改为「超时后不得再冒新连接」。
+- **版本 0.2.23**：`check-version-sync.py --fix` 对齐 15 处（含 2 个 lockfile 与 README），官网 `website/index*.html` 的 `data-ver` 文案同步到 0.2.23 —— **官网未部署**，安装包上传前不要发布站点。
+- **诚实线**：`verify.sh --fast` 仍红在「提交一致性 16 条 referenced_untracked」（被「不提交」铁律锁死，需一次提交才可能过）与「硬编码基线 4 条计数漂移」（`chat.rs`×2 / `llm.rs` / `ComposerMentionPopover.vue`，**未刷基线抹平**）；核心全量 `5839 passed / 1 failed`，那条隔离复跑两次全绿，属共享全局态抖动；`kb.search` 在 11,000 分片上约 2s/次（debug），release 未测；未跑真实对话回合，「knowledge 命中进入 system prompt」缺最后一环实证。
+
+### 治理层门禁接线：修复 D2 零权威（2026-11-07 · 增量）
+
+- **根因不是「漏 4 行」**：`scripts/check-gate-coverage.py` 的 `CHECKER_NAME` 只匹配 `check-` 前缀，四个下划线命名守卫（`check_quality_gate.py` / `check_wiring_claims.py` / `calibrate_quality_gate.py` / `verify_multitenant_ddl.py`）根本不在覆盖审计视野内 —— 所以「门禁覆盖审计 PASS」是假安全感；再叠加前置段「失败即停」，挂在硬编码门禁之后的守卫永远跑不到。
+- **接线**：新增 `scripts/gate-guard-manifest.json`（具名守卫清单；逻辑通用、数据可进化，**不**放宽既有正则，否则 8+ 历史下划线脚本会被一次性判成新孤儿）；`check-gate-coverage.py` 增加清单可达性校验与每次运行自动自检；`scripts/verify.sh` 新增 4 个 `check_*` 函数并挂到 `--fast` / `--core` / `--all` 前置段（硬编码门禁之前），新增 `--governance` 单档（不依赖 cargo/npm）。`calibrate_quality_gate.py` 只跑 `--selftest` —— 无输入恒 `rc=2` 是安全默认，门禁验的是判据形状，既不证明标定已达成，也不证明判定逻辑未被改松。
+- **提交树红项（接线制造，非既有隐藏缺陷）**：4 个守卫脚本原为 untracked（清单只在注释行出现，该审计跳过注释故不检查它），接线后 `check-commit-consistency.py` 报 `referenced_untracked=12 / unique_untracked_targets=4`。对 4 个脚本 + 清单共 5 个新文件做**完整 `git add`（只暂存、不 commit）**，其余 765 个未提交改动一律未碰；复测 `referenced_untracked=0 / staged_empty=0`。**这只满足审计的 index 判据**：HEAD 里仍无这些文件与 `verify.sh` 的守卫引用，fresh clone 拿不到，缺口未关闭。`git add -N` 会被 `staged_empty` 专门拦下，未采用。
+- **独立评审与一轮回修**：独立评审击穿首版「可达性 = 名字子串提及」——中和 4 条真实调用、保留全部标签提及，门禁仍判绿，正是 D2 的「改回声明」威胁模型。回修为**双条件**：只认「以可执行起始且含 `scripts/` 路径」的真实执行行，并要求守卫函数在 `--all` 执行链被 dispatch（清单新增 `dispatch` 字段）；新增 index 缩水棘轮与 `UNREGISTERED_CANDIDATES` INFO 扫描；自检 9 → 12 条；补三条基于真实 `verify.sh` 文本的内存反例（摘真实调用 / 摘 dispatch / 缩清单，均判红，未改任何仓库文件）。同时修正 `--governance` 汇总串不再打印「可据此声称完成」，`AGENTS.md` §8 分层表补 4 守卫与 `--governance` 行、调度数 43 → 47，并按实测更正耗时与「五个文件」计数。
+- **验证**：`bash scripts/verify.sh --governance` exit 0（5/5 PASS，汇总明确「不得据此声称完成」）；覆盖审计 `SELFTEST 12/12`、`NAMED_GUARDS total=4 reachable=4`（每个守卫恰好 1 条真实执行行 + `all_dispatch=yes`）；三条内存反例全判红；`--fast` 中四守卫实际执行且全 PASS；批量 6 项静态守卫全绿（含 `check-readme-claims.py` 实测 47 项调度、1084 链接）。日志 `artifacts/2026-11-07-governance-gate.log`、`artifacts/2026-11-07-verify-fast.log`。
+- **诚实线**：`--fast` 整体 `rc=1`，红项是并发 DIRTY 文件的 3 条 stale 基线 + 46 个 new（硬编码门禁只扫 core/server/website/webui，本轮改动文件 0 命中）；`--clean --all` 未跑，**不声称全绿**。5 个文件只进 index 未 commit，fresh clone 仍拿不到；新增下划线守卫仍需人工登记清单。U2「省 token 且质量提高」在线闭环仍未标定，本轮零新增业务运行时收益。
+- **设计增量**：[治理层门禁接线重构评估](docs/design/2026-11-07-governance-gate-wiring.md)（§12 为评审与回修记录）；测量缺口台账 G9 已标记「本机执行链层收口」并登记残余。
+
+### 接线漂移修复、离线标定契约与测量缺口登记（2026-11-06 23:05 · 增量）
+
+- **证据更正**：上一节「仓库无多租户代码」与「未接线 `prompt_cache_audit`」两处判断有误 —— Rust `core/` 层确无租户语义，但 `server/` 已有 FastAPI（`server/app/main.py`）、`server/db/schema.sql`、`server/app/auth.py` 与 `server/tests/multitenant/`；`prompt_cache_audit` 的判定早已被 `prompt_contract.rs::PromptAssembly::diff()` 消费。两处均已登记更正，见 [双实现收敛裁决](docs/audit/2026-11-06-multitenant-design-convergence.md) 与 [测量缺口台账](docs/audit/2026-11-06-measurement-gap-register.md)。
+- **接线诚实线**：`core/src/model/prompt_cache_audit.rs` 头注释改为 `WIRING_STATE: wired`；新增 `scripts/check_wiring_claims.py` 具名契约表 + 生产引用对账 + selftest，防「注释说没接、代码其实接了」复发。不扩展 `audit-wiring.py` 的棘轮基线（共享门禁改动需主控裁决）。
+- **I4 离线基线三元组四侧同步**：`multitenant-v1.sql` 新增 `calibration_baselines`（合成数据永不标定、评估者分离由枚举硬编码、样本下限与报告引用 CHECK）、`quality_receipts` 三列 + `VerifiedReuse` 必须绑定已标定基线的 CHECK；`quality-receipt-v1.schema.json` required 12→15；`check_quality_gate.py` 守卫 14→18；`verify_multitenant_ddl.py` 列 17→20 并新增 10 类非法写入验收。遵守上轮「不得只改一侧」硬约束。
+- **标定协议**：`scripts/calibrate_quality_gate.py` 只校验外部实测报告，**不产生测量数据**；严拒 synthetic、样本不足、Actor 自评、verifier 贵于再投资预算；无输入恒 `Uncalibrated`（自动复用关闭）。
+- **测量缺口台账**：把 M2「−40% 降耗不可证明」、ρ 未标定、合成基准 ΔQ +218.6bp 统一按 E0/E1/E2 分级，列出禁止宣称线与关闭顺序。
+- **设计增量**：[接线漂移修复与离线标定契约](docs/design/2026-11-06-wiring-and-calibration-increment.md)（重构轨，含经济性三视角、D1–D9、8 项未知区）。
+- **未做**：不合并 / 不删除并行会话的 `docs/design/multitenant/00–08` 与 `docs/design/harnessmm/`，不动 `server/` 代码与生产官网，未跑 `verify.sh --clean --all`。
+
+### 多租户后端与质量守恒闸门（2026-11-06 · 设计 + 可执行契约）
+
+- **权威基线变更**：用户拍板把 Marguerite 从「单机桌面 + 静态官网」扩展为带登录 / 支付 / 配额的多租户后端，`session-asset-architecture.md:13/:166` 的静态官网红线登记为 supersede（原文保留，仅追加指针），并关闭 `OPEN-DECISIONS.md` 对应悬置项。
+- **HarnessMM 硬条件守卫化**：省 token 但**不省必要的任务部署、不省任务执行效果，产出质量不降反升**，写成三条不可交易的不变量（I1 部署不可跳过 / I2 质量守恒 / I3 节省再投资），落在 [质量守恒架构设计](docs/design/2026-11-06-multitenant-quality-harness.md)。目标函数改为带硬约束的优化，拒绝「省 90% 换降 1% 质量」的加权求和。
+- 新增 [multitenant-v1.sql](docs/design/multitenant-v1.sql)：九表 + 触发器强制 append-only 账本与回执 + `VerifiedReuse` 四要件 CHECK + PostgreSQL RLS 等价策略；[quality-receipt-v1.schema.json](docs/design/quality-receipt-v1.schema.json)：回执契约。
+- 新增 `core/src/harness/quality_gate.rs`（零外部依赖，可单文件直编）：I1/I2/I3 判定与反例单测；`scripts/check_quality_gate.py` 静态守卫；`scripts/bench/quality_reuse_bench.py` 合成基准；`website/console.prototype.html` 独立控制台原型（不进主站导航）。
+- **诚实边界**：本轮**未接真实 PSP**、未新增生产官网页面、未跑 `verify.sh --clean --all`（并发占锁）。`prompt_cache_audit` 的接线状态在此处曾被误判为「未接线」，已在上一节更正。详见交付概览。
+
+### 发布树勘误（2026-11-06）
+
+- 0.2.20 曾记录「新增插件适配登记（`dsh-code-review` / `dsh-miniapp`），清单与真实 RPC 逐条对齐」，但当时 `plugins/manifests/dsh-code-review.plugin.json` 与 `plugins/manifests/dsh-miniapp.plugin.json` **未进入 HEAD**，干净 clone 取不到这两份清单；RPC 与视图本身存在，不能弥补清单缺件。现两份清单已随 `f310b9c` / `48212c4` 补齐入库。本条为发布树勘误，不改写 0.2.20 的原始记录。
+
 ## [0.2.22] - 2026-11-06
 
 ### 修复与接线

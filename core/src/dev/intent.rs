@@ -33,5 +33,17 @@ pub fn classify_intent(input: &str) -> DevIntent {
 }
 
 fn contains_any(text: &str, terms: &[&str]) -> bool {
-    terms.iter().any(|term| text.contains(term))
+    terms.iter().any(|term| {
+        if !term.is_ascii() {
+            return text.contains(term);
+        }
+        text.match_indices(term).any(|(index, _)| {
+            let before = text[..index].chars().next_back();
+            let after = text[index + term.len()..].chars().next();
+            let is_boundary = |ch: Option<char>| {
+                ch.is_none_or(|c| !c.is_ascii_alphanumeric() && c != '_')
+            };
+            is_boundary(before) && is_boundary(after)
+        })
+    })
 }

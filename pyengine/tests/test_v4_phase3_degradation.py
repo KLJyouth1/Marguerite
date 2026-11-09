@@ -13,6 +13,7 @@ size check ran before the pointer check.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 from pathlib import Path
 
@@ -88,7 +89,13 @@ def _write_bundle(bundle: Path, files: dict[str, bytes]) -> None:
         target = bundle / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(payload)
-        entries.append({"path": rel, "size_bytes": len(payload)})
+        entries.append(
+            {
+                "path": rel,
+                "size_bytes": len(payload),
+                "sha256": hashlib.sha256(payload).hexdigest(),
+            }
+        )
     (bundle / "artifact_manifest.json").write_text(
         json.dumps({"files": entries}), encoding="utf-8"
     )
@@ -197,6 +204,39 @@ def test_inspect_bundle_reports_available_for_a_complete_bundle(tmp_path):
     assert verdict["hint"] == ""
     assert verdict["problemCount"] == 0
     assert verdict["checkedAssets"] == 2
+
+
+def test_scan_manifest_rejects_same_size_sha256_mismatch(tmp_path):
+    bundle = tmp_path / "bundle"
+    original = b"original"
+    replacement = b"modified"
+    assert len(replacement) == len(original)
+    _write_bundle(bundle, {"lgbm_main.bin": original})
+    (bundle / "lgbm_main.bin").write_bytes(replacement)
+
+    scan = scan_manifest(bundle)
+
+    assert scan.checked == 0
+    assert len(scan.problems) == 1
+    assert "lgbm_main.bin: sha256 " in scan.problems[0]
+    assert hashlib.sha256(replacement).hexdigest() in scan.problems[0]
+    assert hashlib.sha256(original).hexdigest() in scan.problems[0]
+
+
+@pytest.mark.parametrize("invalid_sha256", ["", None, 123, "not-a-sha"])
+def test_scan_manifest_rejects_malformed_sha256(tmp_path, invalid_sha256):
+    bundle = tmp_path / "bundle"
+    _write_bundle(bundle, {"lgbm_main.bin": b"model"})
+    manifest_path = bundle / "artifact_manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["files"][0]["sha256"] = invalid_sha256
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    scan = scan_manifest(bundle)
+
+    assert scan.checked == 0
+    assert len(scan.problems) == 1
+    assert "lgbm_main.bin: invalid sha256" in scan.problems[0]
 
 
 def test_inspect_bundle_flags_a_missing_bundle(tmp_path):

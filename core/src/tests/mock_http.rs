@@ -259,7 +259,7 @@ impl EgressPolicyGuard {
         let store = crate::sandbox::policy_store::SandboxPolicyStore::new(&self.dir);
         let mut policy = store.read();
         policy["network"]["blockAllNetwork"] = serde_json::Value::Bool(enabled);
-        store.save_policy(policy);
+        store.save_policy(policy).expect("测试沙箱策略必须落盘");
     }
 }
 

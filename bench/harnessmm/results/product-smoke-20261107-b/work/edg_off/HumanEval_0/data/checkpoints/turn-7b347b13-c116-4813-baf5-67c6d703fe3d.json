@@ -1,0 +1,10 @@
+{
+  "task_id": "turn-7b347b13-c116-4813-baf5-67c6d703fe3d",
+  "session_id": "harnessmm.edg_off.HumanEval_0",
+  "title": "你在隔离工作区完成 HumanEval/0。工作区已有 evaluate.py，禁止修改它。\n必须实际完成并验证，不得只写计划：\n1. 用 write_file",
+  "status": "failed",
+  "completed_steps": [],
+  "side_effects": [],
+  "total_steps": 0,
+  "updated_at": 1793982602774
+}

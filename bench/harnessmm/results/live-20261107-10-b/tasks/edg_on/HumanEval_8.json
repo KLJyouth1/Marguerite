@@ -1,0 +1,56 @@
+{
+  "task_id": "HumanEval/8",
+  "arm": "edg_on",
+  "model_calls": 1,
+  "actor_tokens": 1690,
+  "prompt_tokens": 525,
+  "total_tokens": 2215,
+  "usage_estimated": false,
+  "attempts": 1,
+  "repairs": 0,
+  "test_runs": 1,
+  "submit_runs": 1,
+  "skipped_callbacks": 2,
+  "human_interventions": 0,
+  "pass_at_1": true,
+  "compile_pass": true,
+  "test_pass": true,
+  "success": true,
+  "submitted": true,
+  "artifact_complete": true,
+  "required_steps_complete": true,
+  "protocol_errors": [],
+  "guard_events": [
+    {
+      "node_id": "edg-1-run-tests",
+      "action": "run_tests",
+      "hit": true,
+      "reason": "HIT"
+    },
+    {
+      "node_id": "edg-2-submit",
+      "action": "submit",
+      "hit": true,
+      "reason": "HIT"
+    }
+  ],
+  "test_history": [
+    {
+      "attempt": 1,
+      "reused": true,
+      "solution_sha256": "4aee17ae99ac89dbde8000a2dfec6d01b51e1df81005430cd066839e67c4f531",
+      "compile_pass": true,
+      "test_pass": true,
+      "exit_code": 0,
+      "stdout": "HUMANEVAL_TEST_PASS\n",
+      "stderr": "",
+      "duration_ms": 60.903
+    }
+  ],
+  "initial_code": "from typing import List, Tuple\n\ndef sum_product(numbers: List[int]) -> Tuple[int, int]:\n    s = sum(numbers)\n    p = 1\n    for num in numbers:\n        p *= num\n    return (s, p)",
+  "final_code": "from typing import List, Tuple\n\ndef sum_product(numbers: List[int]) -> Tuple[int, int]:\n    s = sum(numbers)\n    p = 1\n    for num in numbers:\n        p *= num\n    return (s, p)",
+  "tested_solution_hash": "4aee17ae99ac89dbde8000a2dfec6d01b51e1df81005430cd066839e67c4f531",
+  "raw_response_paths": [
+    "raw/edg_on/HumanEval_8/call-001.json"
+  ]
+}

@@ -46,8 +46,8 @@ async function load() {
   if (!available.value) return
   try {
     const r = await rpc.call<PlanPayload>('config.plan.get', {})
-    if (r?.error) {
-      error.value = r.error
+    if (r?.ok === false || r?.error) {
+      error.value = r.error || 'config.plan.get failed'
       return
     }
     plan.value = r.plan as PlanConfig
@@ -66,8 +66,10 @@ async function save(patch: Record<string, unknown>) {
   notice.value = ''
   try {
     const r = await rpc.call<PlanPayload>('config.plan.set', patch)
-    if (r?.error) {
-      error.value = r.error
+    if (r?.ok === false || r?.error) {
+      const failure = r.error || 'config.plan.set failed'
+      await load()
+      error.value = failure
       return
     }
     if (r.plan) plan.value = r.plan as PlanConfig
@@ -77,8 +79,9 @@ async function save(patch: Record<string, unknown>) {
         ? t('settings.plan.saved')
         : t('settings.plan.unchanged')
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e)
-    void load() // 失败时回读真实值，避免界面停在乐观值上
+    const failure = e instanceof Error ? e.message : String(e)
+    await load() // 失败时回读真实值，避免界面停在乐观值上
+    error.value = failure
   } finally {
     busy.value = false
   }

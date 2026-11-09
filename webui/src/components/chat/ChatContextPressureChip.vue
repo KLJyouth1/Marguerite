@@ -37,10 +37,14 @@ const detail = computed(() => {
   const w = props.warning
   if (!w) return ''
   // 复用既有文案键（`chat.contextPressureTitle` 早已存在但此前无人消费）。
-  return t('chat.contextPressureTitle', {
+  const base = t('chat.contextPressureTitle', {
     used: w.usedK,
     window: w.windowK,
   })
+  if (!w.isEstimate) return base
+  // 压力百分比由 token 数算出；token 数是本地启发式估算时必须标明口径。
+  const method = w.estimateMethod || t('chat.contextMeter.estimateMethod')
+  return `${base} · ${t('chat.contextMeter.estimateTitle', { method })}`
 })
 </script>
 

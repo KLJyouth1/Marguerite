@@ -115,19 +115,28 @@ impl PersistentKV {
         &self.map
     }
 
-    /// 插入/覆盖；`path` 有值时落盘（失败静默，不破坏主流程）。
-    pub fn insert(&mut self, key: String, value: String) {
+    /// 插入/覆盖；`path` 有值时落盘。失败回滚内存并向上返回错误。
+    pub fn insert(&mut self, key: String, value: String) -> Result<()> {
+        let previous = self.map.clone();
         self.map.insert(key, value);
-        self.save();
+        if let Err(error) = self.save() {
+            self.map = previous;
+            return Err(error);
+        }
+        Ok(())
     }
 
-    /// 删除；`path` 有值时落盘。返回是否确有删除。
-    pub fn remove(&mut self, key: &str) -> bool {
+    /// 删除；`path` 有值时落盘。返回是否确有删除；失败回滚内存。
+    pub fn remove(&mut self, key: &str) -> Result<bool> {
+        let previous = self.map.clone();
         let removed = self.map.remove(key).is_some();
         if removed {
-            self.save();
+            if let Err(error) = self.save() {
+                self.map = previous;
+                return Err(error);
+            }
         }
-        removed
+        Ok(removed)
     }
 
     /// 条目数。
@@ -140,28 +149,23 @@ impl PersistentKV {
         self.map.is_empty()
     }
 
-    /// 落盘（仅 `path` 有值）。任何失败静默忽略，保证主流程健壮。
+    /// 落盘（仅 `path` 有值）。任何失败向上返回，调用方据此回滚内存。
     ///
     /// **原子写**：先写同目录临时文件，再 `rename` 覆盖目标。
     ///
     /// 历史缺陷用 `std::fs::write`（**先截断再写**）：进程在写入中途被杀 / 断电会留下
     /// **半截 JSON**，而 [`load_json_map`] 解析失败即返回 `None` —— 等于**整份召回记忆丢失**。
     /// `rename` 在同一文件系统内是原子的，读者要么看到旧内容、要么看到完整新内容。
-    fn save(&self) {
-        let Some(p) = &self.path else { return };
-        let Ok(json) = serde_json::to_string_pretty(&self.map) else {
-            return;
-        };
+    fn save(&self) -> Result<()> {
+        let Some(p) = &self.path else { return Ok(()) };
+        let json = serde_json::to_string_pretty(&self.map)?;
         if let Some(parent) = p.parent() {
-            let _ = std::fs::create_dir_all(parent);
+            std::fs::create_dir_all(parent)?;
         }
         let tmp = p.with_extension("json.tmp");
-        if std::fs::write(&tmp, json.as_bytes()).is_ok() && std::fs::rename(&tmp, p).is_ok() {
-            return;
-        }
-        // 退路：临时文件不可用（权限 / 跨设备 rename）时退回直接写 ——
-        // 尽力而为，至少不让本次更新静默丢失。
-        let _ = std::fs::write(p, json);
+        std::fs::write(&tmp, json.as_bytes())?;
+        crate::memory::replace_file(&tmp, p)?;
+        Ok(())
     }
 }
 
@@ -270,7 +274,7 @@ impl MemoryBackend for KbBackedMemory {
                 self.map_for(other)
                     .write()
                     .map_err(|_| anyhow::anyhow!("{:?} 记忆锁 poisoned", other))?
-                    .insert(key.to_string(), value.to_string());
+                    .insert(key.to_string(), value.to_string())?;
             }
         }
         Ok(())
@@ -314,7 +318,7 @@ impl MemoryBackend for KbBackedMemory {
                 .map_for(other)
                 .write()
                 .map_err(|_| anyhow::anyhow!("{:?} 记忆锁 poisoned", other))?
-                .remove(key),
+                .remove(key)?,
         };
         Ok(removed)
     }
@@ -361,7 +365,11 @@ fn recall_from_map(
             scored.push((key.clone(), value.clone(), score));
         }
     }
-    scored.sort_by(|a, b| b.2.partial_cmp(&a.2).unwrap_or(std::cmp::Ordering::Equal));
+    scored.sort_by(|a, b| {
+        b.2.partial_cmp(&a.2)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| a.0.cmp(&b.0))
+    });
     scored
         .into_iter()
         .take(top_k)
@@ -519,8 +527,8 @@ mod tests {
         // 第一次实例：写入并落盘
         {
             let mut kv = PersistentKV::new("user", Some(&dir));
-            kv.insert("name".into(), "喜欢 Rust".into());
-            kv.insert("pref".into(), "深色主题".into());
+            kv.insert("name".into(), "喜欢 Rust".into()).unwrap();
+            kv.insert("pref".into(), "深色主题".into()).unwrap();
         }
         // 文件应已落盘
         assert!(path.exists(), "记忆应已落盘到 JSON 文件");
@@ -548,7 +556,7 @@ mod tests {
 
         let mut kv = PersistentKV::new("user", Some(&dir));
         for i in 0..20 {
-            kv.insert(format!("k{i}"), format!("v{i}"));
+            kv.insert(format!("k{i}"), format!("v{i}")).unwrap();
             assert!(!tmp.exists(), "不应残留临时文件");
             let raw = std::fs::read_to_string(&path).expect("目标文件应存在");
             let parsed: std::collections::HashMap<String, String> =

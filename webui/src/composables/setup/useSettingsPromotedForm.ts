@@ -11,7 +11,7 @@ export const DEFAULT_LLM_TIMEOUT_SECONDS = 120
 // with SetupProviderPanel so the field and its readout agree on the rule.
 export function parseContextWindowInput(value: unknown): number | null {
   const parsed = Number(value)
-  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : null
+  return Number.isFinite(parsed) && parsed >= 1 ? Math.floor(parsed) : null
 }
 
 interface PromotedConfigData {

@@ -176,6 +176,18 @@ describe('terminal Workbench provider (PTY)', () => {
     await runtime.dispose!('closed')
   })
 
+  it('控制键被后端拒绝时显示真实错误，不伪装成已中断', async () => {
+    mock.responses['sandbox.terminal.key'] = { ok: false, error: '终端已关闭' }
+    const definition = createTerminalWorkbenchDefinition()
+    const state: Record<string, unknown> = {}
+    const runtime = await definition.createRuntime!(makeItem(), makeContext(state))
+
+    await runtime.handleComponentEvent!({ type: 'terminal-interrupt' }, makeItem())
+
+    expect(String(state.output)).toContain('[拒绝] 终端已关闭')
+    await runtime.dispose!('closed')
+  })
+
   it('终止未被服务端确认时如实报错，不谎报已断开', async () => {
     mock.responses['sandbox.terminal.kill'] = {
       ok: false,

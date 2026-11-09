@@ -37,12 +37,13 @@ const translations = {
 };
 
 let changed = 0;
+let failed = 0;
 for (const [locale, t] of Object.entries(translations)) {
   const file = path.join(__dirname, '..', 'src', 'locales', `${locale}.json`);
   const raw = fs.readFileSync(file, 'utf8');
   // 在 configuredEmpty 行后插入三键
   const anchor = /(\s*)"configuredEmpty":\s*"(?:[^"\\]|\\.)*",/;
-  if (!anchor.test(raw)) { console.error(`${locale}: 未找到锚点`); continue; }
+  if (!anchor.test(raw)) { console.error(`${locale}: 未找到锚点`); failed++; continue; }
   if (raw.includes('"emptyStep1"')) { console.log(`${locale}: 已存在，跳过`); continue; }
   const esc = s => s.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
   const insert = `\n      "emptyStep1": "${esc(t.step1)}",\n      "emptyStep2": "${esc(t.step2)}",\n      "emptyStep3": "${esc(t.step3)}",`;
@@ -51,3 +52,4 @@ for (const [locale, t] of Object.entries(translations)) {
   console.log(`${locale}: 注入完成`);
 }
 console.log(`共更新 ${changed} 个文件`);
+if (failed > 0) process.exitCode = 1;

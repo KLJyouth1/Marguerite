@@ -142,49 +142,68 @@ fn parse_config(params: &Value) -> Result<(TeamSwitches, bool), RpcError> {
     Ok((switches, experience))
 }
 
-fn parse_tasks(params: &Value) -> Option<Vec<BridgeTask>> {
-    let items = params.get("tasks").and_then(Value::as_array)?;
+fn parse_tasks(params: &Value) -> Result<Option<Vec<BridgeTask>>, RpcError> {
+    let Some(raw) = params.get("tasks") else {
+        return Ok(None);
+    };
+    let items = raw.as_array().ok_or_else(|| {
+        RpcError::new("FORMATION_TASKS_INVALID", "tasks 必须是数组")
+    })?;
     if items.is_empty() {
-        return None;
+        return Ok(None);
     }
-    let tasks: Vec<BridgeTask> = items
-        .iter()
-        .filter_map(|task| {
-            let id = task.get("id").and_then(Value::as_str)?.trim();
-            if id.is_empty() {
-                return None;
-            }
-            let role_label = task
-                .get("roleLabel")
-                .or_else(|| task.get("role"))
-                .and_then(Value::as_str)
-                .unwrap_or("执行");
-            let text = task
-                .get("task")
-                .and_then(Value::as_str)
-                .unwrap_or("完成分配的子任务");
-            let system_prompt = task
-                .get("systemPrompt")
-                .or_else(|| task.get("system_prompt"))
-                .and_then(Value::as_str)
-                .unwrap_or("你是编队成员：只在你的领地内完成任务，给出可核验的产出。");
-            let deps = task
-                .get("deps")
-                .and_then(Value::as_array)
-                .map(|deps| {
-                    deps.iter()
-                        .filter_map(Value::as_str)
-                        .map(str::to_string)
-                        .collect::<Vec<_>>()
+    let mut tasks = Vec::with_capacity(items.len());
+    for (index, task) in items.iter().enumerate() {
+        let id = task
+            .get("id")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|id| !id.is_empty())
+            .ok_or_else(|| {
+                RpcError::new(
+                    "FORMATION_TASKS_INVALID",
+                    format!("tasks[{index}].id 不可为空"),
+                )
+            })?;
+        let role_label = task
+            .get("roleLabel")
+            .or_else(|| task.get("role"))
+            .and_then(Value::as_str)
+            .unwrap_or("执行");
+        let text = task
+            .get("task")
+            .and_then(Value::as_str)
+            .unwrap_or("完成分配的子任务");
+        let system_prompt = task
+            .get("systemPrompt")
+            .or_else(|| task.get("system_prompt"))
+            .and_then(Value::as_str)
+            .unwrap_or("你是编队成员：只在你的领地内完成任务，给出可核验的产出。");
+        let deps = match task.get("deps") {
+            None | Some(Value::Null) => Vec::new(),
+            Some(Value::Array(raw_deps)) => raw_deps
+                .iter()
+                .map(|dep| {
+                    dep.as_str().map(str::to_string).ok_or_else(|| {
+                        RpcError::new(
+                            "FORMATION_TASKS_INVALID",
+                            format!("tasks[{index}].deps 必须全部是字符串"),
+                        )
+                    })
                 })
-                .unwrap_or_default();
-            Some(
-                BridgeTask::new(id.to_string(), role_label, text, system_prompt)
-                    .with_deps(deps),
-            )
-        })
-        .collect();
-    (!tasks.is_empty()).then_some(tasks)
+                .collect::<Result<Vec<_>, _>>()?,
+            Some(_) => {
+                return Err(RpcError::new(
+                    "FORMATION_TASKS_INVALID",
+                    format!("tasks[{index}].deps 必须是数组"),
+                ))
+            }
+        };
+        tasks.push(
+            BridgeTask::new(id.to_string(), role_label, text, system_prompt).with_deps(deps),
+        );
+    }
+    Ok(Some(tasks))
 }
 
 /// 未提供任务时，按开关推导一组可执行的子任务（后端确定性规则，不是前端假数据）。
@@ -332,7 +351,7 @@ pub fn compile(params: &Value) -> Result<Value, RpcError> {
         .and_then(Value::as_u64)
         .filter(|value| *value > 0);
     let goal = param_str(params, "goal", "goal", "");
-    let tasks = parse_tasks(params).or_else(|| {
+    let tasks = parse_tasks(params)?.or_else(|| {
         // 有目标时按与 run 相同的后端规则推导子任务，让编译阶段就能给出真实 DAG；
         // 没有目标时保持 `dag=null`，不伪造节点。
         if goal.trim().is_empty() {
@@ -436,6 +455,15 @@ pub async fn run(ctx: &GatewayContext, params: &Value) -> Result<Value, RpcError
         return Err(RpcError::new("FORMATION_GOAL_REQUIRED", "formation.run 需要 goal"));
     }
     let session = param_str(params, "sessionKey", "session_key", "formation");
+    // 思考档位在入口解析一次并记录来源：`TURN_EFFORT` 是 task-local，
+    // 编队节点执行在独立任务里，不重新注入就会退回自适应档。
+    let (effort, effort_source) = crate::gateway::team::entry_effort(session);
+    tracing::info!(
+        session = %session,
+        effort = effort.as_key(),
+        source = effort_source,
+        "formation.run 入口思考档位"
+    );
     let (switches, experience) = parse_config(params)?;
     let budget_units = params
         .get("budgetUnits")
@@ -447,11 +475,16 @@ pub async fn run(ctx: &GatewayContext, params: &Value) -> Result<Value, RpcError
         .or_else(|| params.get("node_approval"))
         .and_then(Value::as_bool)
         .unwrap_or(false);
-    let tasks = parse_tasks(params).unwrap_or_else(|| derive_tasks(goal, &switches));
+    let tasks = parse_tasks(params)?.unwrap_or_else(|| derive_tasks(goal, &switches));
 
-    let cfg = crate::model::selector::apply_effective_model(
-        &crate::persistence::config::Config::load().unwrap_or_else(|_| ctx.config.clone()),
-    );
+    let cfg = crate::persistence::config::Config::load()
+        .map(|cfg| crate::model::selector::apply_effective_model(&cfg))
+        .map_err(|error| {
+            RpcError::new(
+                "FORMATION_CONFIG_LOAD_FAILED",
+                format!("加载编队模型配置失败：{error}"),
+            )
+        })?;
     let mut orch = crate::orchestration::Orchestrator::new(cfg);
     orch.set_event_bus(ctx.bus.clone(), session.to_string());
     let mut run_ctx = orch.team_run_context(session);
@@ -474,7 +507,17 @@ pub async fn run(ctx: &GatewayContext, params: &Value) -> Result<Value, RpcError
     let formation = plan.formation.clone();
     let started = std::time::Instant::now();
     let timeout = Duration::from_secs(run_ctx.turn_timeout_secs);
-    let executed = match tokio::time::timeout(timeout, bridge::execute(&run_ctx, plan)).await {
+    // 用量/产物归属：RPC 任务不继承 `usage::SESSION`（task-local），
+    // lead 节点自身的模型调用与工具产物同样要归到本会话。
+    let executed = match crate::model::thinking::scoped_effort(
+        Some(effort),
+        crate::usage::SESSION.scope(
+            session.to_string(),
+            async { tokio::time::timeout(timeout, bridge::execute(&run_ctx, plan)).await },
+        ),
+    )
+    .await
+    {
         Err(_) => {
             run_ctx.cancel.cancel();
             return Err(RpcError::new(
@@ -502,8 +545,11 @@ pub async fn run(ctx: &GatewayContext, params: &Value) -> Result<Value, RpcError
         .filter(|node| node.get("approvalId").and_then(Value::as_str).is_some())
         .count();
 
+    let run_ok = report.settled && report.verdict.code == "pass";
     Ok(json!({
-        "ok": true,
+        "ok": run_ok,
+        "code": if run_ok { Value::Null } else { json!("FORMATION_RUN_NOT_PASSED") },
+        "error": if run_ok { Value::Null } else { json!(&report.verdict.reason) },
         "runId": report.formation_id,
         "session": session,
         "formation": &formation,
@@ -598,10 +644,44 @@ mod tests {
     }
 
     #[test]
+    fn malformed_explicit_tasks_are_rejected_instead_of_replaced() {
+        let mut params = base_config();
+        params["goal"] = json!("不得把坏输入换成自动任务");
+        params["tasks"] = json!([{ "task": "缺少 id" }]);
+        let error = compile(&params).expect_err("显式坏任务必须拒绝");
+        assert_eq!(error.code, "FORMATION_TASKS_INVALID");
+    }
+
+    #[test]
     fn compile_without_primary_agent_is_rejected() {
         let mut params = base_config();
         params["config"]["mainAgent"] = json!(false);
         let error = compile(&params).expect_err("没有主控必须拒绝");
         assert_eq!(error.code, "FORMATION_LEAD_REQUIRED");
+    }
+
+    #[tokio::test]
+    async fn run_rejects_invalid_model_config_before_execution() {
+        let _serial = crate::tests::test_serialization::lock().await;
+        let dir = crate::tests::test_serialization::unique_temp_path("formation-invalid-config");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("config.yaml"), "model: [not-a-mapping").unwrap();
+        let previous = crate::persistence::OVERRIDE_CONFIG_DIR.with(|c| c.borrow().clone());
+        crate::persistence::config::Config::set_config_dir_override(dir.clone());
+        let ctx = GatewayContext {
+            config: crate::persistence::config::Config::default(),
+            token: "test".into(),
+            started_at: std::time::Instant::now(),
+            bus: std::sync::Arc::new(crate::events::EventBus::default()),
+        };
+        let mut params = base_config();
+        params["goal"] = json!("损坏配置不得进入编队执行");
+        let result = run(&ctx, &params).await;
+        crate::persistence::OVERRIDE_CONFIG_DIR.with(|c| *c.borrow_mut() = previous);
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        let error = result.expect_err("配置损坏必须在任何执行前失败");
+        assert_eq!(error.code, "FORMATION_CONFIG_LOAD_FAILED");
+        assert!(ctx.bus.history_all().is_empty());
     }
 }

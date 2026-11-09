@@ -302,20 +302,40 @@ pub(crate) async fn models_routing_set(
             format!("无效路由模式: {mode}（应为 direct/router/ensemble/bloom/omni）"),
         ));
     }
+    let previous = crate::mode::runtime_mode();
+    let linked_target = if mode == "omni" {
+        Some(crate::mode::ModeKind::OmniTranscend)
+    } else if previous == crate::mode::ModeKind::OmniTranscend {
+        Some(crate::mode::ModeKind::Agent)
+    } else {
+        None
+    };
     let mut cfg = Config::load().unwrap_or_else(|_| ctx.config.clone());
     cfg.model_routing.mode = mode.clone();
+    if let Some(target) = linked_target {
+        cfg.bloom.parallel_enabled = target == crate::mode::ModeKind::Bloom;
+    }
+    // 路由模式与关联运行模式共用一次持久化：不存在第一次已落盘、第二次才失败的窗口。
     if let Err(e) = cfg.save() {
         return Err(RpcError::new(
             "CONFIG_SAVE_FAILED",
-            format!("models.routing.set 配置保存失败，生效配置保持不变：{e}"),
+            format!("models.routing.set 配置保存失败，生效配置与运行模式保持不变：{e}"),
         ));
     }
     // R72+：保存即生效 —— 只有落盘成功才发布进程级生效快照。
     crate::gateway::chat::publish_effective_config(cfg.clone());
-    if mode == "omni" {
-        mode_switch(ctx, &json!({ "kind": "omni-transcend" })).await?;
-    } else if crate::mode::runtime_mode() == crate::mode::ModeKind::OmniTranscend {
-        mode_switch(ctx, &json!({ "kind": "agent" })).await?;
+    if let Some(target) = linked_target {
+        crate::mode::set_runtime_mode(target);
+        ctx.bus.publish(crate::events::Envelope::mode_changed(
+            "core",
+            previous.as_str(),
+            target.as_str(),
+        ));
+        crate::events::product::audit(
+            crate::events::product::MODE_CHANGED,
+            "core",
+            serde_json::json!({ "from": previous.as_str(), "to": target.as_str() }),
+        );
     }
     // P3 打通：路由模式保存广播 models.changed，前端 useChatFeatureToggles 改订
     // models.changed（此前订阅的 models.routing.changed 在后端从未发布，是死订阅）。
@@ -375,6 +395,11 @@ mod tests {
     // 无法迁移线程，不存在跨线程死锁路径；`#[tokio::test]` 每用例独占运行时。
     #[allow(clippy::await_holding_lock)]
     async fn models_routing_set_publishes_effective() {
+        // `safe_mode::apply_env` 写的是**进程级** MARGUERITE_CONFIG_DIR；本用例随后
+        // 「落盘 → Config::load 读回」，中间若被别的用例改掉根目录，读回的就是空配置
+        // （2026-11-09 提交快闸实测：路由模式应已保存 断言失败）。凡改该环境变量的
+        // 用例都取同一把串行闸，故这里也取。
+        let _serial = crate::tests::test_serialization::lock().await;
         // 隔离配置目录，避免污染真实 ~/.marguerite/config.yaml
         let tmp = std::env::temp_dir().join(format!("marg-routing-test-{}", std::process::id()));
         let _ = std::fs::create_dir_all(tmp.join("config"));
@@ -466,6 +491,56 @@ mod tests {
         let error = result.expect_err("配置保存失败时 models.routing.set 必须失败");
         assert_eq!(error.code, "CONFIG_SAVE_FAILED");
         assert_eq!(effective_mode.as_deref(), Some("direct"));
+    }
+
+    #[test]
+    fn models_routing_linked_mode_has_no_second_save_window() {
+        let _runtime_guard = crate::mode::test_runtime_mode_guard();
+        let _effective_guard = crate::gateway::chat::effective_config_test_lock();
+        let previous_mode = crate::mode::runtime_mode();
+        let previous_effective = crate::gateway::chat::effective_config();
+        crate::mode::set_runtime_mode(crate::mode::ModeKind::Agent);
+        let tmp = crate::tests::test_serialization::unique_temp_path("routing-linked-save");
+        std::fs::create_dir_all(&tmp).unwrap();
+        let old_override = Config::current_config_dir_override();
+        Config::set_config_dir_override(tmp.clone());
+        let mut initial = Config::default();
+        initial.bloom.parallel_enabled = true;
+        initial.save().unwrap();
+        crate::gateway::chat::publish_effective_config(initial.clone());
+        let ctx = crate::gateway::methods::GatewayContext {
+            config: initial,
+            token: "t".into(),
+            started_at: std::time::Instant::now(),
+            bus: std::sync::Arc::new(crate::events::EventBus::default()),
+        };
+        let second_save = crate::persistence::config::fail_config_save_after_successes_for_test(1);
+
+        let result = tokio::runtime::Runtime::new()
+            .unwrap()
+            .block_on(models_routing_set(&ctx, &json!({ "mode": "omni" })));
+        let runtime_after = crate::mode::runtime_mode();
+        let saved = Config::load().unwrap();
+        let effective = crate::gateway::chat::effective_config().map(|c| {
+            (c.model_routing.mode.clone(), c.bloom.parallel_enabled)
+        });
+        drop(second_save);
+        crate::mode::set_runtime_mode(previous_mode);
+        match previous_effective {
+            Some(c) => crate::gateway::chat::publish_effective_config(c),
+            None => crate::gateway::chat::clear_effective_config(),
+        }
+        crate::persistence::OVERRIDE_CONFIG_DIR.with(|c| *c.borrow_mut() = old_override);
+        std::fs::remove_dir_all(&tmp).unwrap();
+
+        assert!(
+            result.is_ok(),
+            "路由与关联模式必须共用一次保存，第二次写入失败不应成为独立失败窗口：{result:?}"
+        );
+        assert_eq!(runtime_after, crate::mode::ModeKind::OmniTranscend);
+        assert_eq!(saved.model_routing.mode, "omni");
+        assert!(!saved.bloom.parallel_enabled);
+        assert_eq!(effective, Some(("omni".into(), false)));
     }
 
     #[test]

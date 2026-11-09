@@ -1,6 +1,8 @@
+const path = require('path');
+const REPO_ROOT = path.resolve(__dirname, '..', '..').replace(/\\/g, '/');
 // 检查 research 深读模块（web_research_tool 用的 fetch+readability）的搜索引擎
 const fs = require('fs');
-const src = fs.readFileSync('D:/Downloads/Marguerite/core/src/tools/builtin.rs', 'utf8');
+const src = fs.readFileSync(REPO_ROOT + '/core/src/tools/builtin.rs', 'utf8');
 // 找 web_research_tool 的执行体里的搜索调用
 const i = src.indexOf('fn web_research_tool');
 const seg = src.slice(i, i + 3000);

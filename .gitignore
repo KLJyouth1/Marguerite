@@ -86,6 +86,9 @@ _tak*/
 # 桌面端打包资源（模型权重等二进制，体积大，非源码）
 /gui/src-tauri/resources
 
+# installer/build.ps1 构建期生成的通道常量（版本/哈希/资产名），每次构建重写，不入库
+/installer/generated/
+
 # 原子写（write 工具）留下的 tmpdir 残留。
 # 实测真实命名是 `.<文件名>.<pid>.<uuid>.tmpdir/`，例如：
 #   core/src/kb/.project_graph.rs.30984.74a026a4-….tmpdir/project_graph.rs.tmp
@@ -284,7 +287,10 @@ vitest-report.json
 /*.log
 /*.exit
 /*.png
+/*.pdb
+/*.exe
 /.qa-tmp/
+/webui/.qa-tmp/
 
 # artifacts/ 的非证据文件仍按既有 /artifacts/ 规则忽略；但日志与截图是
 # 验收证据，必须可被跟踪。先重新打开目录，再只放行 .log/.png。
@@ -295,3 +301,36 @@ vitest-report.json
 !/artifacts/*.png
 !/artifacts/**/*.log
 !/artifacts/**/*.png
+
+# 改动归属清单是**每轮工作区产物**，不纳入版本控制：它断言的是「相对 base_ref 的
+# 未提交改动」，提交后这些改动进了 base_ref，清单自己必然变成假的。
+# 干净 clone 没有它 = 正常（检查判 PASS）；有改动没清单才判红（scripts/check-change-ownership.py）。
+/scripts/change-ownership.json
+
+# =============================================================================
+# 2026-11-09 整树提交前补的规则：以下全部是**本机机器状态**，不是源码。
+# 它们此前是「未跟踪且未忽略」，逐项 `git add` 时极易误提交（target-verify 单目录 3 GB，
+# impact/target* 合计 0.7 GB，都远超 GitHub 100 MB 单文件上限）。
+# =============================================================================
+
+# 备用 CARGO_TARGET_DIR（`/target` 与 `**/target` 匹配不到带后缀的目录名）
+/target-verify/
+# impact/ 是测量工作区：src/tests 是源码（保留跟踪），下面只挡它的构建与缓存产物
+/impact/target/
+/impact/target-probe/
+/impact/measure/cache.json
+# 压测/探针运行记录（每轮重生成）
+/bench/runs/
+# 桌面壳冒烟与宠物皮肤验证的日志/截图暂存区
+/work/
+/.screenshots/
+# Tauri 构建期由 package_full.cmd 复制进 src-tauri 的前端产物（含一次误创建出的
+# 全角括号目录 `dist）`）；`gui/src-tauri/webui/dist*/` 只挡住了 dist 本体
+/gui/src-tauri/webui/
+
+# 仓库根与 scripts/ 下的一次性探针脚本 / 临时输出
+/.tmp-*
+/.tmp_*
+/.team-list.txt
+/scripts/.tmp_*
+/webui/tmp-*

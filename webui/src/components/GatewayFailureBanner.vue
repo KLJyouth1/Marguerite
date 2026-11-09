@@ -30,6 +30,7 @@ const expectedVersion = __APP_VERSION__
 let nonConnectedSince = Date.now()
 let tickTimer: ReturnType<typeof setInterval> | null = null
 let healthTimer: ReturnType<typeof setTimeout> | null = null
+let healthPollingStopped = false
 
 function resetClock(): void {
   nonConnectedSince = Date.now()
@@ -101,9 +102,12 @@ async function probeHealth(): Promise<void> {
 }
 
 function scheduleHealthProbe(delayMs = 1_000): void {
+  if (healthPollingStopped) return
   if (healthTimer !== null) clearTimeout(healthTimer)
   healthTimer = setTimeout(() => {
-    void probeHealth().finally(() => scheduleHealthProbe(5_000))
+    void probeHealth().finally(() => {
+      if (!healthPollingStopped) scheduleHealthProbe(5_000)
+    })
   }, delayMs)
 }
 
@@ -189,6 +193,7 @@ function onAction(action: string): void {
 }
 
 onMounted(() => {
+  healthPollingStopped = false
   resetClock()
   tickTimer = setInterval(() => {
     elapsedMs.value = Date.now() - nonConnectedSince
@@ -198,6 +203,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  healthPollingStopped = true
   if (tickTimer !== null) clearInterval(tickTimer)
   if (healthTimer !== null) clearTimeout(healthTimer)
 })

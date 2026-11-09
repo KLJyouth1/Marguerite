@@ -31,7 +31,7 @@
 | 17. 官网后端+宝塔一键部署包 | **C** | [部署边界与 8 项清单](../../deploy/baota/DEPLOY.md) | 本机无宝塔/Linux/nginx/域名/SSL；第 10 节 8 项服务器验收均未打勾 | 到真实 Linux 宝塔主机逐项验收并保存日志，SMTP/支付继续保持未实现文案 | 是（若对外提供部署包） |
 | 18. 审批策略矩阵与并行审批 | **C** | [独立监理 §5](2026-11-03-supervision-ledger.md) · [当前全量](file:///E:/agent-work/network-resume/full-lib-after-retry.log) | 曾经语法阻断；当前审批相关用例仍呈全量红、隔离绿，缺并行语义全量证据 | 先修共享审批注册表与事件总线，再跑多 pending 并发与全量测试 | **是** |
 | 19. 记忆检索质量与常驻回归网 | **C** | [回归修复状态](2026-11-04-memory-recall-regression-fix.md) | 新源码未跑新二进制；0.605 预期余量仅 5‰；没有当前权威全量 | 独占时跑 `memory::recall_probe::ratchet_floors_hold`，再纳入常驻全量，不降阈值 | 是（质量棘轮未证） |
-| 20. 官网价格与营销活动控制 | **B** | [后台实现](../../deploy/baota/app/extended.py) · [本地 smoke](../../deploy/baota/smoke.sh) · [支付边界](../../deploy/baota/DEPLOY.md) | 价格/活动编辑与 JSON 同步有实现，但只有本机 smoke，无独立服务器验收；支付明确未实现 | 在真实部署环境复验 CRUD、刷新持久化与公开页同步；价格标“待确认” | 否（真实交易另属未实现） |
+| 20. 官网价格与营销活动控制 | **B** | [后台实现](../../server/app/extended.py) · [本地 smoke](../../deploy/baota/smoke.sh) · [支付边界](../../deploy/baota/DEPLOY.md) | 价格/活动编辑与 JSON 同步有实现，但只有本机 smoke，无独立服务器验收；支付明确未实现 | 在真实部署环境复验 CRUD、刷新持久化与公开页同步；价格标“待确认” | 否（真实交易另属未实现） |
 | 21. 远控威胁模型与协议 | **C** | [威胁模型 L1-L6](../design/remote-control-threat-model.md) · [协议 L1-L6](../design/remote-control-protocol.md) | 两份都明示未实现、未注册、未改 core；没有 LAN 双端实测 | 先实现最小配对与白名单，再做重放、吊销、越权和断线测试 | 否（远控不得提前宣传） |
 | 22. 会话资产化文档 | **C** | [资产架构 L1-L14](../design/session-asset-architecture.md) | 全部目标表、RPC 与 fork 流程仍是规划；文档未验证 | 复用 CasePackage v1 先做本机草稿→导出→fork 最小链，再回写实现状态 | 否（设计阶段） |
 | 23. Harness 插件接口规范 | **B** | [规范与诚实边界](../design/harness-plugin-interface.md) · [校验器](../../scripts/validate_plugin_manifest.py) · [stub](../../examples/plugins/stub-hello/plugin.json) | 规范、离线校验器与 stub 在，但无独立验收日志；内核加载器明确不存在 | 保留“不可加载”声明；补校验器正反例与 stub 的独立运行记录 | 否（不得称内核可用） |
@@ -54,7 +54,7 @@
 | 40. Trae 开源软件声明 | **B** | [声明调研](../research/2026-11-03-trae-oss-notice.md) | 有文档与来源，但无法务/许可证独立复核，不覆盖全部运行时依赖 | 做分发物级许可证清单与人工法务复核，避免只核源码仓 | 是（对外分发前） |
 | 41. 监理：质量与真实性复核 | **A** | [监理台账](2026-11-03-supervision-ledger.md) | 监理时点之后源码又变化，旧结论不能全部直接搬到现在 | 保留“独立命令 + 当前静态核验”方法，关键条目按时点重复核 | 否 |
 | 42. 稀疏能力路由与反坍缩 | **A** | [实测与设计](../design/2026-11-03-sparse-routing.md) · [模块复跑](file:///E:/agent-work/core-test-fix-a/resume-module-sparse.out.log) · [全量复测](file:///E:/agent-work/network-resume/unified-full-1.log) | 测试路径与生产 top-k 不同，仍须真实请求验证选择质量与 token 收益 | 保留 129 条语料和分类回归，补生产 trace 口径的真实成本对照 | 否 |
-| 43. 外部智能体档案摄取与宪章对账 | **B** | [20 份摄取与对账](external-agent-ingest-2026-11-03.md) | 20/20 已读并有建议片段，但未修改宪章、无第二人评审裁决 | 逐条批准/拒绝建议后再改宪章；保留来源与冲突仲裁 | 否 |
+| 43. 外部智能体档案摄取与宪章对账 | **B** | [20 份摄取与对账](../persona/external-agent-ingest-2026-11-03.md) | 20/20 已读并有建议片段，但未修改宪章、无第二人评审裁决 | 逐条批准/拒绝建议后再改宪章；保留来源与冲突仲裁 | 否 |
 | 44. 对话式剪辑 | **C** | [独立监理 §9](2026-11-03-supervision-ledger.md) · [演示产物](../../artifacts/media-edit-demo/manual-seg.mp4) | 有真实 mp4 与代码链，但演示缺 `project.json`，真实 ffmpeg E2E 默认 ignored | 补项目状态、版本回滚和非 ignored 真出片回归，不能拿单个 mp4 冒充闭环 | 否（功能不可宣称完整） |
 | 45. 独立调度与回合级断点续跑 | **C** | [独立监理 §6](2026-11-03-supervision-ledger.md) | 当时只投递提醒，`chat.retry` 是整轮重跑；后续第 1 条的新证据不能 retroactively 验收本线 | 与第 1 条统一 checkpoint 语义，删除“retry 即断点”旧口径，补独立调度 routine | 是（若宣称断点续跑） |
 | 46. bot 一等实体与记忆隔离 | **C** | [独立监理 §10](2026-11-03-supervision-ledger.md) · [全量共享态失败](file:///E:/agent-work/network-resume/full-lib-after-retry.log) | long/short/experience 有 scope，但 tiered/全局态仍会影响隔离；无新全量证据 | 逐层列隔离矩阵，修全局单例并做跨 bot 污染反例 | 是（数据隔离） |

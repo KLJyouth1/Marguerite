@@ -15,9 +15,11 @@ class ThreeStateReporter {
 
   onTestEnd(test, result) {
     const previous = this.tests.get(test.id) ?? { sawAssertion: false }
-    const state = result.status === 'passed'
-      ? 'PASS'
-      : previous.sawAssertion ? 'FAILED' : 'UNVERIFIED'
+    let state = 'UNVERIFIED'
+    if (result.status === 'passed' && previous.sawAssertion) state = 'PASS'
+    else if (result.status !== 'passed' && result.status !== 'skipped' && previous.sawAssertion) {
+      state = 'FAILED'
+    }
     this.tests.set(test.id, { ...previous, state })
 
     const file = path.relative(process.cwd(), test.location.file)

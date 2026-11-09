@@ -130,11 +130,24 @@ def probe_bwrap() -> BwrapProbe:
         timeout=2,
         check=False,
     )
-    if namespace_output.returncode != 0 and is_user_namespace_failure(namespace_output):
+    if namespace_output.returncode != 0:
+        if is_user_namespace_failure(namespace_output):
+            return BwrapProbe(
+                available=False,
+                reason="user_namespace_unavailable",
+                message="Bubblewrap cannot create the required Linux user namespace.",
+                path=path,
+                supports_argv0=supports_argv0,
+                supports_perms=supports_perms,
+            )
+        detail = namespace_output.stderr.decode("utf-8", errors="replace").strip()
         return BwrapProbe(
             available=False,
-            reason="user_namespace_unavailable",
-            message="Bubblewrap cannot create the required Linux user namespace.",
+            reason="namespace_probe_failed",
+            message=(
+                "Bubblewrap failed its required user-namespace probe: "
+                f"{detail or f'exit code {namespace_output.returncode}'}"
+            ),
             path=path,
             supports_argv0=supports_argv0,
             supports_perms=supports_perms,
@@ -168,7 +181,19 @@ def probe_bwrap() -> BwrapProbe:
                 supports_perms=supports_perms,
                 supports_proc=False,
             )
-        supports_proc = True
+        detail = proc_output.stderr.decode("utf-8", errors="replace").strip()
+        return BwrapProbe(
+            available=False,
+            reason="proc_probe_failed",
+            message=(
+                "Bubblewrap failed its proc-mount probe: "
+                f"{detail or f'exit code {proc_output.returncode}'}"
+            ),
+            path=path,
+            supports_argv0=supports_argv0,
+            supports_perms=supports_perms,
+            supports_proc=False,
+        )
 
     return BwrapProbe(
         available=True,

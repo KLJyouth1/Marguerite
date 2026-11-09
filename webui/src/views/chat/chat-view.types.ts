@@ -10,6 +10,8 @@ export interface ChatComposerHandle {
   focusTextarea: () => void
   isTextareaFocused: () => boolean
   resizeTextarea: () => void
+  /** 打开输入框右侧的模型选择器（唯一可写入口）。 */
+  openModelPicker: () => void
 }
 
 /** 视图内统一的消息类型别名。 */

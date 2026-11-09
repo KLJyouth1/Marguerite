@@ -92,7 +92,7 @@ fn parse_bound(raw: Option<&Value>) -> Option<i64> {
 }
 
 fn epoch_to_ms(n: i64) -> i64 {
-    if n > 1_000_000_000_000 {
+    if n >= 1_000_000_000_000 {
         n
     } else {
         n.saturating_mul(1000)
@@ -164,42 +164,40 @@ struct AttemptRow {
     finished_ms: Option<i64>,
 }
 
-fn load_tool_rows(session: &str) -> Vec<ToolRow> {
-    let Ok(conn) = Connection::open_with_flags(
+fn load_tool_rows(session: &str) -> anyhow::Result<Vec<ToolRow>> {
+    let conn = Connection::open_with_flags(
         db_path(),
         OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-    ) else {
-        return Vec::new();
-    };
+    )?;
     let with_ok = conn.prepare(
         "SELECT tool_name, tool_input, elapsed_ms, tool_ok, timestamp
          FROM session_messages WHERE session_id = ?1 AND role = 'tool' ORDER BY id",
     );
     match with_ok {
-        Ok(mut stmt) => stmt
-            .query_map([session], |row| {
+        Ok(mut stmt) => {
+            let rows = stmt.query_map([session], |row| {
                 let ts: String = row.get(4)?;
                 Ok(ToolRow {
                     name: row.get::<_, Option<String>>(0)?.unwrap_or_default(),
                     input: row.get::<_, Option<String>>(1)?.unwrap_or_default(),
                     elapsed_ms: row.get::<_, Option<i64>>(2)?,
-                    ok: row
-                        .get::<_, Option<i64>>(3)?
-                        .map(|value| value != 0),
+                    ok: row.get::<_, Option<i64>>(3)?.map(|value| value != 0),
                     ts_ms: parse_db_ts(&ts),
                 })
-            })
-            .map(|rows| rows.filter_map(Result::ok).collect())
-            .unwrap_or_default(),
+            })?;
+            let mut out = Vec::new();
+            for row in rows {
+                out.push(row?);
+            }
+            Ok(out)
+        }
         Err(_) => {
             // 旧库可能还没迁移出 `tool_ok` 列：退回「成败未知」，不臆测成功。
-            let Ok(mut stmt) = conn.prepare(
+            let mut stmt = conn.prepare(
                 "SELECT tool_name, tool_input, elapsed_ms, timestamp
                  FROM session_messages WHERE session_id = ?1 AND role = 'tool' ORDER BY id",
-            ) else {
-                return Vec::new();
-            };
-            stmt.query_map([session], |row| {
+            )?;
+            let rows = stmt.query_map([session], |row| {
                 let ts: String = row.get(3)?;
                 Ok(ToolRow {
                     name: row.get::<_, Option<String>>(0)?.unwrap_or_default(),
@@ -208,9 +206,12 @@ fn load_tool_rows(session: &str) -> Vec<ToolRow> {
                     ok: None,
                     ts_ms: parse_db_ts(&ts),
                 })
-            })
-            .map(|rows| rows.filter_map(Result::ok).collect())
-            .unwrap_or_default()
+            })?;
+            let mut out = Vec::new();
+            for row in rows {
+                out.push(row?);
+            }
+            Ok(out)
         }
     }
 }
@@ -223,20 +224,16 @@ fn parse_db_ts(raw: &str) -> i64 {
         .unwrap_or(0)
 }
 
-fn load_attempts(session: &str) -> Vec<AttemptRow> {
-    let Ok(conn) = Connection::open_with_flags(
+fn load_attempts(session: &str) -> anyhow::Result<Vec<AttemptRow>> {
+    let conn = Connection::open_with_flags(
         db_path(),
         OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-    ) else {
-        return Vec::new();
-    };
-    let Ok(mut stmt) = conn.prepare(
+    )?;
+    let mut stmt = conn.prepare(
         "SELECT attempt, status, error_code, error_class, started_at, finished_at
          FROM turn_attempts WHERE session_id = ?1 ORDER BY id",
-    ) else {
-        return Vec::new();
-    };
-    stmt.query_map([session], |row| {
+    )?;
+    let rows = stmt.query_map([session], |row| {
         let started: String = row.get(4)?;
         let finished: Option<String> = row.get(5)?;
         Ok(AttemptRow {
@@ -247,9 +244,12 @@ fn load_attempts(session: &str) -> Vec<AttemptRow> {
             started_ms: parse_db_ts(&started),
             finished_ms: finished.as_deref().map(parse_db_ts),
         })
-    })
-    .map(|rows| rows.filter_map(Result::ok).collect())
-    .unwrap_or_default()
+    })?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
 }
 
 fn tool_event(row: &ToolRow) -> TimelineEvent {
@@ -279,9 +279,7 @@ fn attempt_event(row: &AttemptRow) -> Option<TimelineEvent> {
     if row.status == "running" {
         return None;
     }
-    let failed = row.status != "ok"
-        && row.status != "success"
-        && row.status != "completed";
+    let failed = row.status != "ok" && row.status != "success" && row.status != "completed";
     if !failed {
         return None;
     }
@@ -326,9 +324,10 @@ fn is_config_path(path: &str) -> bool {
         ""
     };
     let config_dir = matches!(parent, "settings" | "config" | "configs");
-    config_dir && [".json", ".yaml", ".yml", ".toml"]
-        .iter()
-        .any(|ext| name.ends_with(ext))
+    config_dir
+        && [".json", ".yaml", ".yml", ".toml"]
+            .iter()
+            .any(|ext| name.ends_with(ext))
 }
 
 fn file_change_event(change: &FileChange) -> TimelineEvent {
@@ -428,14 +427,8 @@ fn bus_event(env: &Envelope) -> Option<TimelineEvent> {
                     _ => "pending",
                 }
             };
-            let risk = payload
-                .get("risk")
-                .and_then(Value::as_str)
-                .unwrap_or("");
-            let reason = payload
-                .get("reason")
-                .and_then(Value::as_str)
-                .unwrap_or("");
+            let risk = payload.get("risk").and_then(Value::as_str).unwrap_or("");
+            let reason = payload.get("reason").and_then(Value::as_str).unwrap_or("");
             Some(TimelineEvent {
                 id: format!("approval:{id}:{status}:{ts_ms}"),
                 kind: "approval",
@@ -477,10 +470,7 @@ fn bus_event(env: &Envelope) -> Option<TimelineEvent> {
                 .and_then(Value::as_str)
                 .unwrap_or("")
                 .to_string();
-            let role = payload
-                .get("role")
-                .and_then(Value::as_str)
-                .unwrap_or("");
+            let role = payload.get("role").and_then(Value::as_str).unwrap_or("");
             let tool = payload.get("tool").and_then(Value::as_str).unwrap_or("");
             let error = payload.get("error").and_then(Value::as_str).unwrap_or("");
             let (label, status) = match phase {
@@ -681,9 +671,9 @@ fn assemble_events(
         let Some(tool) = event.tool.as_deref() else {
             return true;
         };
-        !tools.iter().any(|row| {
-            row.name == tool && (row.ts_ms - event.ts_ms).abs() <= TOOL_DEDUPE_MS
-        })
+        !tools
+            .iter()
+            .any(|row| row.name == tool && (row.ts_ms - event.ts_ms).abs() <= TOOL_DEDUPE_MS)
     });
 
     events.sort_by(|left, right| {
@@ -694,7 +684,9 @@ fn assemble_events(
     events
 }
 
-fn count_by_kind(events: &[TimelineEvent]) -> serde_json::Map<String, Value> {
+fn count_by_kind<'a>(
+    events: impl IntoIterator<Item = &'a TimelineEvent>,
+) -> serde_json::Map<String, Value> {
     let mut counts = serde_json::Map::new();
     for event in events {
         let key = event.kind.to_string();
@@ -731,8 +723,28 @@ pub fn timeline(params: &Value, bus: &EventBus) -> Value {
         .map(|value| (value as usize).clamp(1, MAX_EVENTS))
         .unwrap_or(MAX_EVENTS);
 
-    let tools = load_tool_rows(session);
-    let attempts = load_attempts(session);
+    let tools = match load_tool_rows(session) {
+        Ok(rows) => rows,
+        Err(error) => {
+            return json!({
+                "ok": false,
+                "code": "SESSION_DB_UNAVAILABLE",
+                "error": format!("读取时间轴工具记录失败：{error}"),
+                "events": [],
+            });
+        }
+    };
+    let attempts = match load_attempts(session) {
+        Ok(rows) => rows,
+        Err(error) => {
+            return json!({
+                "ok": false,
+                "code": "SESSION_DB_UNAVAILABLE",
+                "error": format!("读取时间轴轮次记录失败：{error}"),
+                "events": [],
+            });
+        }
+    };
     let changes = list_file_changes_for(session, MAX_ROWS);
     let (artifacts, _has_more, _cursor) = list_artifacts(session, None, MAX_ROWS);
     let bus_frames: Vec<Envelope> = bus
@@ -753,14 +765,13 @@ pub fn timeline(params: &Value, bus: &EventBus) -> Value {
         truncated = true;
     }
 
-    let scope_events: Vec<TimelineEvent> = selected.iter().map(|event| (*event).clone()).collect();
-    let scope_counts = count_by_kind(&scope_events);
-    let total_counts = count_by_kind(&all);
-    let change_in_scope = selected
+    let scope_counts = count_by_kind(in_scope.iter().copied());
+    let total_counts = count_by_kind(all.iter());
+    // 能力由整个时间窗决定，而不是由当前 limit 截断后恰好展示的几行决定。
+    let change_in_scope = in_scope
         .iter()
         .any(|event| event.kind == "change" || event.kind == "config");
-    let rerun_reason =
-        "后端没有按节点重跑的执行器：chat.retry 只能重跑最后一条未回答的用户消息，\
+    let rerun_reason = "后端没有按节点重跑的执行器：chat.retry 只能重跑最后一条未回答的用户消息，\
          不能只重跑框选范围内的某个失败工具节点。请改用「只看该段」或「回退该段改动」。";
 
     json!({
@@ -816,7 +827,11 @@ struct PathGroup {
     last_ts: i64,
 }
 
-fn group_changes(changes: &[FileChange], window: &Window, paths: Option<&[String]>) -> Vec<PathGroup> {
+fn group_changes(
+    changes: &[FileChange],
+    window: &Window,
+    paths: Option<&[String]>,
+) -> Vec<PathGroup> {
     let mut ordered: Vec<&FileChange> = changes
         .iter()
         .filter(|change| window.contains(change.ts.saturating_mul(1000)))
@@ -851,7 +866,10 @@ fn group_changes(changes: &[FileChange], window: &Window, paths: Option<&[String
 }
 
 fn net_kind(group: &PathGroup) -> &'static str {
-    if group.earliest_kind == "create" && group.latest_kind != "delete" {
+    if group.earliest_kind == "create" && group.latest_kind == "delete" {
+        // 窗前不存在、窗后也不存在：净变更为空，不能按 delete 恢复出空文件。
+        "noop"
+    } else if group.earliest_kind == "create" {
         "create"
     } else if group.latest_kind == "delete" {
         "delete"
@@ -881,12 +899,33 @@ fn revert_groups_at(root: &Path, groups: &[PathGroup]) -> Value {
         };
         let kind = net_kind(group);
         match kind {
+            "noop" => {
+                if abs.exists() {
+                    failures.push(json!({
+                        "path": group.path,
+                        "code": "stale_content",
+                        "error": "窗内创建并删除的净变更为空，但目标现已存在；拒绝触碰后续文件",
+                    }));
+                } else {
+                    already += 1;
+                }
+            }
             "create" => {
                 if !abs.exists() {
                     already += 1;
                     continue;
                 }
-                let current = std::fs::read_to_string(&abs).unwrap_or_default();
+                let current = match std::fs::read_to_string(&abs) {
+                    Ok(content) => content,
+                    Err(error) => {
+                        failures.push(json!({
+                            "path": group.path,
+                            "code": "read_failed",
+                            "error": format!("无法读取当前文件，拒绝删除：{error}"),
+                        }));
+                        continue;
+                    }
+                };
                 if current != group.latest_after {
                     failures.push(json!({
                         "path": group.path,
@@ -914,15 +953,33 @@ fn revert_groups_at(root: &Path, groups: &[PathGroup]) -> Value {
                     continue;
                 }
                 if let Some(parent) = abs.parent() {
-                    let _ = std::fs::create_dir_all(parent);
+                    if let Err(error) = std::fs::create_dir_all(parent) {
+                        failures.push(json!({
+                            "path": group.path,
+                            "code": "create_parent_failed",
+                            "error": format!("无法创建父目录：{error}"),
+                        }));
+                        continue;
+                    }
                 }
                 match std::fs::write(&abs, &group.earliest_before) {
                     Ok(()) => reverted += 1,
-                    Err(error) => failures.push(json!({
-                        "path": group.path,
-                        "code": "revert_failed",
-                        "error": error.to_string(),
-                    })),
+                    Err(error) => {
+                        // 新建文件写失败时尽力恢复到写前的不存在状态，避免留下半截文件。
+                        let rollback_error = if abs.exists() {
+                            std::fs::remove_file(&abs)
+                                .err()
+                                .map(|rollback| rollback.to_string())
+                        } else {
+                            None
+                        };
+                        failures.push(json!({
+                            "path": group.path,
+                            "code": "revert_failed",
+                            "error": error.to_string(),
+                            "rollbackError": rollback_error,
+                        }));
+                    }
                 }
             }
             _ => {
@@ -934,7 +991,17 @@ fn revert_groups_at(root: &Path, groups: &[PathGroup]) -> Value {
                     }));
                     continue;
                 }
-                let current = std::fs::read_to_string(&abs).unwrap_or_default();
+                let current = match std::fs::read_to_string(&abs) {
+                    Ok(content) => content,
+                    Err(error) => {
+                        failures.push(json!({
+                            "path": group.path,
+                            "code": "read_failed",
+                            "error": format!("无法读取当前文件，拒绝回退：{error}"),
+                        }));
+                        continue;
+                    }
+                };
                 if current != group.latest_after {
                     failures.push(json!({
                         "path": group.path,
@@ -945,18 +1012,25 @@ fn revert_groups_at(root: &Path, groups: &[PathGroup]) -> Value {
                 }
                 match std::fs::write(&abs, &group.earliest_before) {
                     Ok(()) => reverted += 1,
-                    Err(error) => failures.push(json!({
-                        "path": group.path,
-                        "code": "revert_failed",
-                        "error": error.to_string(),
-                    })),
+                    Err(error) => {
+                        let rollback_error = std::fs::write(&abs, &current)
+                            .err()
+                            .map(|rollback| rollback.to_string());
+                        failures.push(json!({
+                            "path": group.path,
+                            "code": "revert_failed",
+                            "error": error.to_string(),
+                            "rollbackError": rollback_error,
+                        }));
+                    }
                 }
             }
         }
     }
 
+    let ok = failures.is_empty();
     json!({
-        "ok": true,
+        "ok": ok,
         "reverted": reverted,
         "alreadyReverted": already,
         "failed": failures.len(),
@@ -993,10 +1067,7 @@ pub fn revert_range(params: &Value) -> Value {
             "error": "范围回退必须同时提供 since 与 until；拒绝把「无范围」解释成整段会话",
         });
     }
-    let window = Window {
-        since_ms,
-        until_ms,
-    };
+    let window = Window { since_ms, until_ms };
     if let (Some(since), Some(until)) = (window.since_ms, window.until_ms) {
         if since > until {
             return json!({
@@ -1029,7 +1100,10 @@ pub fn revert_range(params: &Value) -> Value {
         obj.insert("sinceMs".to_string(), json!(window.since_ms));
         obj.insert("untilMs".to_string(), json!(window.until_ms));
         obj.insert("candidates".to_string(), json!(candidates));
-        obj.insert("totalSessionChanges".to_string(), json!(total_session_changes));
+        obj.insert(
+            "totalSessionChanges".to_string(),
+            json!(total_session_changes),
+        );
         obj.insert(
             "excludedByRange".to_string(),
             json!(total_session_changes.saturating_sub(candidates)),
@@ -1206,8 +1280,59 @@ mod tests {
     }
 
     #[test]
+    fn create_then_delete_in_the_same_window_does_not_resurrect_an_empty_file() {
+        let root = tmp_root("create-delete-noop");
+        let groups = group_changes(
+            &[
+                change("gone.txt", "create", "", "v1", 200),
+                change("gone.txt", "delete", "v1", "", 300),
+            ],
+            &Window {
+                since_ms: Some(150_000),
+                until_ms: Some(350_000),
+            },
+            None,
+        );
+        let result = revert_groups_at(&root, &groups);
+        assert_eq!(result["ok"], true, "{result}");
+        assert_eq!(result["alreadyReverted"], 1, "{result}");
+        assert_eq!(result["reverted"], 0, "{result}");
+        assert!(!root.join("gone.txt").exists(), "净变更为空时不得创建文件");
+        std::fs::remove_dir_all(root).expect("清理临时目录");
+    }
+
+    #[test]
+    fn revert_failures_make_the_overall_result_unsuccessful() {
+        let root = tmp_root("failure-status");
+        let groups = group_changes(
+            &[change("../escape.txt", "modify", "old", "new", 200)],
+            &Window {
+                since_ms: Some(150_000),
+                until_ms: Some(350_000),
+            },
+            None,
+        );
+        let result = revert_groups_at(&root, &groups);
+        assert_eq!(result["ok"], false, "{result}");
+        assert_eq!(result["failed"], 1, "{result}");
+        assert_eq!(result["failures"][0]["code"], "path_escape");
+        std::fs::remove_dir_all(root).expect("清理临时目录");
+    }
+
+    #[test]
+    fn epoch_boundary_treats_one_trillion_as_milliseconds() {
+        assert_eq!(epoch_to_ms(1_000_000_000_000), 1_000_000_000_000);
+        assert_eq!(epoch_to_ms(999_999_999_999), 999_999_999_999_000);
+    }
+
+    #[test]
     fn config_paths_are_classified_as_config_changes() {
-        for path in ["config.yaml", ".env", "settings/app.json", "configs/config.toml"] {
+        for path in [
+            "config.yaml",
+            ".env",
+            "settings/app.json",
+            "configs/config.toml",
+        ] {
             let event = file_change_event(&change(path, "modify", "", "", 1));
             assert_eq!(event.kind, "config", "{path} 应识别为配置项");
         }

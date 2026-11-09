@@ -1,0 +1,282 @@
+[
+  {
+    "viewport": "1024x550",
+    "metrics": {
+      "viewport": {
+        "width": 1024,
+        "height": 550
+      },
+      "shell": {
+        "x": 69,
+        "width": 955,
+        "height": 299
+      },
+      "thread": {
+        "width": 955,
+        "height": 299
+      },
+      "visibleRows": 2,
+      "totalRows": 5,
+      "inkFillRatio": 0.375,
+      "whitespaceRatio": 0.625,
+      "fontSizes": {
+        "13px": 12,
+        "15px": 2,
+        "12px": 2
+      },
+      "maxTextWidthPx": 612,
+      "approxCharsPerLine": 72,
+      "rowGaps": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "rowPads": [
+        "12px",
+        "12px",
+        "12px",
+        "4px",
+        "4px"
+      ],
+      "animations": [
+        {
+          "cls": "msg-ai",
+          "animation": "none",
+          "duration": "0s",
+          "transition": "0s"
+        },
+        {
+          "cls": "msg-ai-actions",
+          "animation": "none",
+          "duration": "0s",
+          "transition": "0.12s, 0.12s"
+        }
+      ],
+      "contrast": {
+        "fg": "rgb(29, 29, 31)",
+        "bg": "rgb(255, 255, 255)",
+        "ratio": 16.83
+      },
+      "overflowX": false,
+      "composerOverlapsThread": false,
+      "threadComposerGap": 4,
+      "jumpOverlapsComposer": false,
+      "jumpOverlapsLastRow": false,
+      "messageCentreDelta": 15,
+      "rootClass": "chat chat-surface-v2 chat--composer-floating",
+      "errors": []
+    },
+    "consoleErrors": []
+  },
+  {
+    "viewport": "1280x600",
+    "metrics": {
+      "viewport": {
+        "width": 1280,
+        "height": 600
+      },
+      "shell": {
+        "x": 265,
+        "width": 1015,
+        "height": 349
+      },
+      "thread": {
+        "width": 1015,
+        "height": 349
+      },
+      "visibleRows": 2,
+      "totalRows": 5,
+      "inkFillRatio": 0.398,
+      "whitespaceRatio": 0.602,
+      "fontSizes": {
+        "13px": 13,
+        "15px": 3,
+        "12px": 2
+      },
+      "maxTextWidthPx": 612,
+      "approxCharsPerLine": 72,
+      "rowGaps": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "rowPads": [
+        "12px",
+        "12px",
+        "12px",
+        "4px",
+        "4px"
+      ],
+      "animations": [
+        {
+          "cls": "msg-ai",
+          "animation": "none",
+          "duration": "0s",
+          "transition": "0s"
+        },
+        {
+          "cls": "msg-ai-actions",
+          "animation": "none",
+          "duration": "0s",
+          "transition": "0.12s, 0.12s"
+        }
+      ],
+      "contrast": {
+        "fg": "rgb(29, 29, 31)",
+        "bg": "rgb(255, 255, 255)",
+        "ratio": 16.83
+      },
+      "overflowX": false,
+      "composerOverlapsThread": false,
+      "threadComposerGap": 4,
+      "jumpOverlapsComposer": false,
+      "jumpOverlapsLastRow": false,
+      "messageCentreDelta": 15,
+      "rootClass": "chat chat-surface-v2 chat--composer-floating",
+      "errors": []
+    },
+    "consoleErrors": []
+  },
+  {
+    "viewport": "1440x900",
+    "metrics": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "shell": {
+        "x": 265,
+        "width": 1175,
+        "height": 458
+      },
+      "thread": {
+        "width": 1175,
+        "height": 427
+      },
+      "visibleRows": 2,
+      "totalRows": 5,
+      "inkFillRatio": 0.383,
+      "whitespaceRatio": 0.617,
+      "fontSizes": {
+        "13px": 13,
+        "15px": 5,
+        "12px": 2
+      },
+      "maxTextWidthPx": 612,
+      "approxCharsPerLine": 72,
+      "rowGaps": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "rowPads": [
+        "16px",
+        "16px",
+        "16px",
+        "4px",
+        "4px"
+      ],
+      "animations": [
+        {
+          "cls": "msg-ai",
+          "animation": "none",
+          "duration": "0s",
+          "transition": "0s"
+        },
+        {
+          "cls": "msg-ai-actions",
+          "animation": "none",
+          "duration": "0s",
+          "transition": "0.12s, 0.12s"
+        }
+      ],
+      "contrast": {
+        "fg": "rgb(29, 29, 31)",
+        "bg": "rgb(255, 255, 255)",
+        "ratio": 16.83
+      },
+      "overflowX": false,
+      "composerOverlapsThread": false,
+      "threadComposerGap": 54,
+      "jumpOverlapsComposer": false,
+      "jumpOverlapsLastRow": false,
+      "messageCentreDelta": 34,
+      "rootClass": "chat chat-surface-v2 chat--composer-floating",
+      "errors": []
+    },
+    "consoleErrors": []
+  },
+  {
+    "viewport": "390x844",
+    "metrics": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "shell": {
+        "x": 5,
+        "width": 385,
+        "height": 449
+      },
+      "thread": {
+        "width": 385,
+        "height": 420
+      },
+      "visibleRows": 2,
+      "totalRows": 5,
+      "inkFillRatio": 0.487,
+      "whitespaceRatio": 0.513,
+      "fontSizes": {
+        "13px": 12,
+        "15px": 3,
+        "12px": 2
+      },
+      "maxTextWidthPx": 303,
+      "approxCharsPerLine": 36,
+      "rowGaps": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "rowPads": [
+        "16px",
+        "16px",
+        "16px",
+        "4px",
+        "4px"
+      ],
+      "animations": [
+        {
+          "cls": "msg-ai",
+          "animation": "none",
+          "duration": "0s",
+          "transition": "0s"
+        },
+        {
+          "cls": "msg-ai-actions",
+          "animation": "none",
+          "duration": "0s",
+          "transition": "0.12s, 0.12s"
+        }
+      ],
+      "contrast": {
+        "fg": "rgb(29, 29, 31)",
+        "bg": "rgb(255, 255, 255)",
+        "ratio": 16.83
+      },
+      "overflowX": false,
+      "composerOverlapsThread": false,
+      "threadComposerGap": 8,
+      "jumpOverlapsComposer": false,
+      "jumpOverlapsLastRow": false,
+      "messageCentreDelta": 5,
+      "rootClass": "chat chat-surface-v2 chat--composer-floating",
+      "errors": []
+    },
+    "consoleErrors": []
+  }
+]

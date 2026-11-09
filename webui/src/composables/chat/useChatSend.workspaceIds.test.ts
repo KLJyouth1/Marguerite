@@ -6,6 +6,9 @@ import type { FoldLiveTurnMode } from './useChatTurnLog'
 import type { Attachment, ChatMessage } from '@/types/chat'
 import type { CollaborationMode } from '@/types/plans'
 import type { BusySendMode } from '@/composables/chat/useChatPendingQueue'
+import { addContextRef, clearContextRefs } from '@/composables/chat/contextRefs'
+import type { EffortLevel } from '@/types/effort'
+import { isManualEffortOrigin } from './composerEffortState'
 
 const pushToast = vi.hoisted(() => vi.fn())
 
@@ -147,5 +150,94 @@ describe('useChatSend 多根 workspaceIds', () => {
     const thirdParams = sentParams(rpc, 2)
     expect(thirdParams.clientRequestId).not.toBe(firstParams.clientRequestId)
     expect(thirdParams.workspaceIds).toEqual(['ws-primary', 'ws-extra-2'])
+  })
+})
+
+describe('useChatSend reasoning effort wiring', () => {
+  // 滑块松手 emit 的档位就是 `reasoningEffort`；这里钉死它确实进了 chat.send 参数，
+  // 而不是只停在组件本地状态里（「滑杆是玩具」的前端半段回归守卫）。
+  it('拖动思考档后 chat.send 必须带 effort 与手动/自动标记', async () => {
+    const reasoningEffort = ref<EffortLevel>('deep')
+    const { api, rpc } = makeOptions({
+      reasoningEffort,
+      effortAutoUpgrade: ref(true),
+      effortManual: ref(true),
+    })
+
+    await api.onSend()
+
+    const params = sentParams(rpc)
+    expect(params.effort).toBe('deep')
+    expect(params.effortManual).toBe(true)
+    expect(params.effortAutoUpgrade).toBe(true)
+    expect(params.thinking).toBe(true)
+  })
+
+  it('零档支持时不得把 effort 变成 undefined（未提供就不上行该字段）', async () => {
+    const { api, rpc } = makeOptions()
+
+    await api.onSend()
+
+    const params = sentParams(rpc)
+    expect(Object.prototype.hasOwnProperty.call(params, 'effort')).toBe(false)
+  })
+
+  // 旧键迁移后的来源是 legacy，不是用户手动：chat.send 必须带 effortManual=false，
+  // Long/Code 才可能继续自动升 deep（后端 effort_override_for 才会返回 None）。
+  it('旧数据迁移（legacy）后 chat.send 的 effortManual 必须为 false', async () => {
+    const { api, rpc } = makeOptions({
+      reasoningEffort: ref<EffortLevel>('normal'),
+      effortManual: ref(isManualEffortOrigin('legacy')),
+      effortAutoUpgrade: ref(true),
+    })
+
+    await api.onSend()
+
+    const params = sentParams(rpc)
+    expect(params.effort).toBe('normal')
+    expect(params.effortManual).toBe(false)
+    expect(params.effortAutoUpgrade).toBe(true)
+  })
+
+  // 用户显式选档：manual=true，自动升档不得覆盖手动值（后端据此固定当前档位）。
+  it('用户显式选档（user）后 chat.send 的 effortManual 必须为 true', async () => {
+    const { api, rpc } = makeOptions({
+      reasoningEffort: ref<EffortLevel>('max'),
+      effortManual: ref(isManualEffortOrigin('user')),
+      effortAutoUpgrade: ref(true),
+    })
+
+    await api.onSend()
+
+    const params = sentParams(rpc)
+    expect(params.effort).toBe('max')
+    expect(params.effortManual).toBe(true)
+  })
+})
+
+describe('useChatSend capability references', () => {
+  it('splits capability entities from context material into chat.send.capabilityRefs', async () => {
+    clearContextRefs()
+    addContextRef({ kind: 'skill', id: 'pdf-processing', label: 'pdf-processing' })
+    addContextRef({ kind: 'mcp', id: 'filesystem', label: 'filesystem' })
+    addContextRef({ kind: 'plugin', id: 'office', label: 'office' })
+    addContextRef({ kind: 'artifact', id: 'artifact:1', label: 'report.md', path: 'D:/out/report.md' })
+    const { api, rpc } = makeOptions()
+
+    try {
+      await api.onSend()
+
+      const params = sentParams(rpc)
+      expect(params.capabilityRefs).toEqual([
+        expect.objectContaining({ kind: 'skill', id: 'pdf-processing' }),
+        expect.objectContaining({ kind: 'mcp', id: 'filesystem' }),
+        expect.objectContaining({ kind: 'plugin', id: 'office' }),
+      ])
+      expect(params.contextRefs).toEqual([
+        expect.objectContaining({ kind: 'artifact', id: 'artifact:1' }),
+      ])
+    } finally {
+      clearContextRefs()
+    }
   })
 })

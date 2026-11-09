@@ -222,6 +222,9 @@
               <!-- 模型档案级的多模态能力（图像输出 / 音频输入输出 / 生视频识别）：
                    生图、转写、朗读三个工具按这里的声明决定往哪个端点发请求。 -->
               <MultimodalCapabilitiesPanel />
+              <!-- 「已装载」与「真的被调用」= 两张账。后端账本早就在记，
+                   但前端从未读过这个 RPC，于是 25 技能 0 调用可以躺几个月没人发现。 -->
+              <CapabilityUsagePanel />
             </template>
             <SettingsAppearancePanel v-else-if="section === 'appearance'" />
             <SettingsKeyboardPanel v-else-if="section === 'keyboard'" />
@@ -315,6 +318,7 @@ import SetupProviderPanel from '@/components/setup/SetupProviderPanel.vue'
 import SetupModelStrategyPanel from '@/components/setup/SetupModelStrategyPanel.vue'
 import SetupCapabilitiesPanel from '@/components/setup/SetupCapabilitiesPanel.vue'
 import MultimodalCapabilitiesPanel from '@/components/settings/MultimodalCapabilitiesPanel.vue'
+import CapabilityUsagePanel from '@/components/settings/CapabilityUsagePanel.vue'
 import SettingsPrivacyPanel from '@/components/settings/SettingsPrivacyPanel.vue'
 import SettingsAppearancePanel from '@/components/settings/SettingsAppearancePanel.vue'
 import SettingsKeyboardPanel from '@/components/settings/SettingsKeyboardPanel.vue'

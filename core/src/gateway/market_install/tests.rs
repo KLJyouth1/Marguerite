@@ -52,6 +52,7 @@ fn target(
         registry_path: root.join("registry.json"),
         manifest_dir,
         registry_url: registry_url.to_string(),
+        registry_error: None,
         allow_local_source: true,
         limits: InstallLimits::default(),
     }
@@ -973,6 +974,126 @@ async fn dependency_missing_is_rejected() {
     println!("[PASS] 缺依赖: code={}", err.code());
 }
 
+#[tokio::test]
+async fn disabled_bundled_dependency_does_not_satisfy_install() {
+    let root = TempRoot::new("disabled-dep");
+    let manifests = TempRoot::new("disabled-dep-manifests");
+    let dependency_path = manifests.path().join("ghost-plugin.plugin.json");
+    std::fs::write(&dependency_path, manifest_text("ghost-plugin", "1.0.0")).unwrap();
+    let mut registry = PluginRegistryFile::new();
+    registry.entries.insert(
+        "ghost-plugin".to_string(),
+        PluginRegistryEntry {
+            name: "ghost-plugin".to_string(),
+            version: "1.0.0".to_string(),
+            entry: dependency_path,
+            enabled: false,
+            depends_on: vec![],
+            source: "bundled".to_string(),
+            declarative: true,
+        },
+    );
+    registry.save(&root.0.join("registry.json")).unwrap();
+
+    let fixture = HttpFixture::start();
+    let manifest = serde_json::to_vec(&json!({
+        "name": "demo-echo",
+        "version": "0.1.0",
+        "description": "needs disabled dependency",
+        "dependencies": ["ghost-plugin"]
+    }))
+    .unwrap();
+    serve_index(
+        &fixture,
+        vec![json!({
+            "name": "demo-echo",
+            "version": "0.1.0",
+            "artifact": {
+                "url": fixture.url("/demo.plugin.json"),
+                "sha256": sha(&manifest),
+                "format": "manifest"
+            }
+        })],
+        vec![("/demo.plugin.json", "application/json", manifest)],
+    );
+    let t = target(
+        &root.0,
+        &fixture.url("/index.json"),
+        Some(manifests.path().clone()),
+    );
+    let err = prepare_install("demo-echo", None, &t)
+        .await
+        .expect_err("已停用的内置依赖必须视为不可用");
+    assert_eq!(err.code(), "DEPENDENCY_MISSING");
+}
+
+#[tokio::test]
+async fn registry_load_failure_is_not_reported_as_missing_configuration() {
+    let root = TempRoot::new("registry-load-failed");
+    let mut t = target(&root.0, "", None);
+    t.registry_error = Some("读取插件索引配置失败: invalid yaml".to_string());
+    let err = load_index(&t)
+        .await
+        .expect_err("配置读取失败必须保留真实原因");
+    assert_eq!(err.code(), "REGISTRY_LOAD_FAILED");
+    assert!(err.message().contains("invalid yaml"));
+}
+
+#[tokio::test]
+async fn unregistered_same_version_files_are_not_reported_as_installed() {
+    let root = TempRoot::new("unregistered-files");
+    let installed = root.0.join("managed").join("demo-echo");
+    std::fs::create_dir_all(&installed).unwrap();
+    std::fs::write(
+        installed.join("plugin.json"),
+        manifest_text("demo-echo", "0.1.0"),
+    )
+    .unwrap();
+    let fixture = HttpFixture::start();
+    serve_index(
+        &fixture,
+        vec![json!({
+            "name": "demo-echo",
+            "version": "0.1.0",
+            "artifact": {
+                "url": fixture.url("/demo.plugin.json"),
+                "sha256": "a".repeat(64),
+                "format": "manifest"
+            }
+        })],
+        vec![],
+    );
+    let t = target(&root.0, &fixture.url("/index.json"), None);
+    let err = prepare_install("demo-echo", None, &t)
+        .await
+        .expect_err("只有文件、没有注册表条目时不得假报已安装");
+    assert_eq!(err.code(), "REGISTRY_FAILED");
+    assert!(err.message().contains("注册表没有对应条目"));
+}
+
+#[test]
+fn corrupt_managed_manifest_does_not_fall_back_to_registry_noop() {
+    let root = TempRoot::new("corrupt-managed");
+    let installed = root.0.join("managed").join("demo-echo");
+    std::fs::create_dir_all(&installed).unwrap();
+    std::fs::write(installed.join("plugin.json"), b"{ not json").unwrap();
+    let mut registry = PluginRegistryFile::new();
+    registry.entries.insert(
+        "demo-echo".to_string(),
+        PluginRegistryEntry {
+            name: "demo-echo".to_string(),
+            version: "0.1.0".to_string(),
+            entry: installed,
+            enabled: true,
+            depends_on: vec![],
+            source: "market".to_string(),
+            declarative: true,
+        },
+    );
+    let t = target(&root.0, "", None);
+    assert!(existing_install("demo-echo", &t, &registry).is_none());
+}
+
 #[test]
 fn tar_paths_must_stay_inside() {
     assert!(safe_artifact_path("a/b.txt").is_ok());
@@ -1012,7 +1133,20 @@ async fn rpc_param_errors_and_batch_noop() {
     let v = install_batch(&json!({ "names": ["demo-echo"] }), &t).await;
     assert!(v["ok"].as_bool().unwrap());
     assert_eq!(v["results"][0]["code"], "ALREADY_INSTALLED");
-    println!("[PASS] RPC 参数/批量: INVALID_REQUEST + ALREADY_INSTALLED");
+
+    let too_many = vec![json!("demo-echo"); MAX_BATCH_ITEMS + 1];
+    let v = install_batch(&json!({ "names": too_many }), &t).await;
+    assert_eq!(v["success"], false);
+    assert_eq!(v["code"], "INVALID_REQUEST");
+    assert!(v["message"].as_str().unwrap().contains("未执行任何安装"));
+
+    let v = install_batch(&json!({ "names": ["demo-echo", 7, ""] }), &t).await;
+    assert_eq!(v["ok"], false);
+    assert_eq!(v["total"], 3);
+    assert_eq!(v["results"][0]["code"], "ALREADY_INSTALLED");
+    assert_eq!(v["results"][1]["code"], "INVALID_REQUEST");
+    assert_eq!(v["results"][2]["code"], "INVALID_REQUEST");
+    println!("[PASS] RPC 参数/批量: INVALID_REQUEST + ALREADY_INSTALLED + 不截断/不跳过");
 }
 
 // ── 索引字段口味 ────────────────────────────────────────────────────

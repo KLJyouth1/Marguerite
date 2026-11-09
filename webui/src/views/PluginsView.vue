@@ -799,6 +799,7 @@ interface PluginDetailManifest {
 }
 interface PluginDetail {
   ok: boolean
+  error?: string
   name: string
   manifestPath?: string | null
   manifestDir?: string | null
@@ -828,7 +829,12 @@ async function openDetail(p: CovPlugin) {
       detailError.value = t('plugins.manage.detailUnsupported')
       return
     }
-    detail.value = await rpc.call<PluginDetail>('plugins.detail', { name: p.id })
+    const result = await rpc.call<PluginDetail>('plugins.detail', { name: p.id })
+    if (result.ok === false) {
+      detailError.value = result.error || t('plugins.manage.detailFailed', { error: 'unknown' })
+      return
+    }
+    detail.value = result
   } catch (e) {
     detailError.value = t('plugins.manage.detailFailed', { error: e instanceof Error ? e.message : String(e) })
   } finally {
@@ -847,7 +853,12 @@ async function refreshDetail() {
   if (!detailOpen.value || !name) return
   try {
     if (rpc.supportsMethod('plugins.detail')) {
-      detail.value = await rpc.call<PluginDetail>('plugins.detail', { name })
+      const result = await rpc.call<PluginDetail>('plugins.detail', { name })
+      if (result.ok === false) {
+        detailError.value = result.error || t('plugins.manage.detailFailed', { error: 'unknown' })
+        return
+      }
+      detail.value = result
       detailError.value = ''
     }
   } catch (e) {
@@ -1293,8 +1304,20 @@ async function batchInstall() {
   const names = marketItems.value.filter(m => m.kind === 'plugin').map(m => m.name)
   if (!names.length) { busy.value = false; return }
   try {
-    const r = await rpc.call<{ ok: boolean; results: Array<{ name: string; success: boolean; code?: string; message: string }>; total: number }>('market.install.batch', { names })
+    const r = await rpc.call<{
+      ok?: boolean
+      success?: boolean
+      code?: string
+      message?: string
+      error?: string
+      results?: Array<{ name: string; success: boolean; code?: string; message: string }>
+      total?: number
+    }>('market.install.batch', { names })
     const results = r.results ?? []
+    if ((r.ok === false || r.success === false) && results.length === 0) {
+      batchResult.value = r.error || r.message || r.code || 'unknown'
+      return
+    }
     // 区分「本次真装上了」与「同名同版本已存在」：把 noop 计入"成功"会重演
     // 「看着装了其实没装」的假象，故按后端 code 分开计数。
     const installed = results.filter(x => x.code === 'INSTALLED').length

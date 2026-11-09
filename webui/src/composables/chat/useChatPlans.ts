@@ -43,6 +43,11 @@ function objectRecord(value: unknown): Record<string, unknown> | null {
     : null
 }
 
+function requirePlanMutationSuccess(value: unknown): void {
+  const error = objectRecord(value)?.error
+  if (typeof error === 'string' && error.trim()) throw new Error(error)
+}
+
 /** D-05/T08：从事件信封里取复用候选（snake/camel 双写，对齐 core 负载）。 */
 function reuseCandidateFrom(value: unknown): PlanReuseCandidate | undefined {
   const source = objectRecord(value)
@@ -493,6 +498,7 @@ export function useChatPlans(options: UseChatPlansOptions) {
         mode,
         expectedRevision,
       })
+      requirePlanMutationSuccess(response)
       if (key !== options.sessionKey.value || epoch !== acceptedEpoch) return false
       applyCollaboration(response, {
         mode,
@@ -551,6 +557,7 @@ export function useChatPlans(options: UseChatPlansOptions) {
         prompt,
         clientRequestId: createClientRequestId(),
       })
+      requirePlanMutationSuccess(response)
       if (key !== options.sessionKey.value || epoch !== acceptedEpoch) return false
       applyResponse(response)
       applyCollaboration(response, {
@@ -595,6 +602,7 @@ export function useChatPlans(options: UseChatPlansOptions) {
       }
       if (inNewSession) params.intent = 'new_chat'
       const response = await options.rpc.call<PlanMutationResponse>('plans.implement', params)
+      requirePlanMutationSuccess(response)
       if (sourceKey !== options.sessionKey.value || sourceEpoch !== acceptedEpoch) return
       const acceptedKey = response.sessionKey || response.session_key || targetKey
       if (inNewSession) {
@@ -637,6 +645,7 @@ export function useChatPlans(options: UseChatPlansOptions) {
         sessionKey: key,
         clientRequestId: createClientRequestId(),
       })
+      requirePlanMutationSuccess(response)
       if (key !== options.sessionKey.value || epoch !== acceptedEpoch) return false
       const source = objectRecord(response) ?? {}
       forceApplyPlanRun(source.run)
@@ -681,6 +690,7 @@ export function useChatPlans(options: UseChatPlansOptions) {
         reason,
         clientRequestId: createClientRequestId(),
       })
+      requirePlanMutationSuccess(response)
       if (key !== options.sessionKey.value || epoch !== acceptedEpoch) return false
       const source = objectRecord(response) ?? {}
       forceApplyPlanRevision(source.planRevision)
@@ -716,6 +726,7 @@ export function useChatPlans(options: UseChatPlansOptions) {
       const response = await options.rpc.call<PlanMutationResponse>('plans.cancel', {
         runId: run.runId,
       })
+      requirePlanMutationSuccess(response)
       if (key !== options.sessionKey.value || epoch !== acceptedEpoch) return
       applyResponse(response)
       options.onMutationAccepted?.()
@@ -751,6 +762,7 @@ export function useChatPlans(options: UseChatPlansOptions) {
         ...params,
         clientRequestId: createClientRequestId(),
       })
+      requirePlanMutationSuccess(response)
       if (key !== options.sessionKey.value || epoch !== acceptedEpoch) return false
       applyResponse(response)
       options.onMutationAccepted?.()

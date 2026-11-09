@@ -24,11 +24,6 @@ const skinIds = existsSync(themesDir)
       .map((d) => d.name)
   : []
 
-if (skinIds.length === 0) {
-  console.log('Theme bundle guard: no expressive skins to check.')
-  process.exit(0)
-}
-
 const html = readFileSync(indexHtml, 'utf8')
 // Assets the browser fetches on first paint (module scripts, modulepreloads,
 // stylesheets in <head>).
@@ -85,7 +80,7 @@ for (const id of worldIds) {
 
 // No font woff2 may be inlined into the eager entry (they are the skins' weight).
 for (const rel of eager) {
-  if (/\.js$/.test(rel) && read(rel).includes('data:font/woff2')) {
+  if (/\.(?:css|js)$/.test(rel) && read(rel).includes('data:font/woff2')) {
     failures.push(`eager chunk ${rel} inlines a woff2 font — skin fonts must stay separate.`)
   }
 }

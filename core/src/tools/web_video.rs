@@ -761,53 +761,7 @@ mod tests {
         assert_eq!(png_dimensions(b"not a png"), None, "非 PNG 必须返回 None");
     }
 
-    /// 端到端：真起无头 Chrome 逐帧截图 + ffmpeg 合成（默认忽略）。
-    ///
-    /// 用 `cargo test --lib -- --ignored real_browser_end_to_end` 显式执行。
-    #[tokio::test]
-    #[ignore = "需要本机 Chrome + ffmpeg；用 --ignored 显式运行"]
-    async fn real_browser_end_to_end() {
-        let dir = std::env::temp_dir().join(format!(
-            "mq-webvideo-e2e-{}-{}",
-            std::process::id(),
-            chrono::Local::now().timestamp_nanos_opt().unwrap_or(0)
-        ));
-        std::fs::create_dir_all(&dir).expect("建工作区");
-        let tool = WebVideoTool::new(dir.clone());
-        let mut args = HashMap::new();
-        args.insert(
-            "html".to_string(),
-            "<style>#b{width:200px;height:200px;background:#e44;transition:none}</style>\
-             <div id=b></div><script>window.__seek=function(ms){\
-               document.getElementById('b').style.transform='translateX('+(ms/4)+'px)'}\
-             </script>"
-                .to_string(),
-        );
-        args.insert("out".to_string(), "e2e.mp4".to_string());
-        args.insert("duration_seconds".to_string(), "0.5".to_string());
-        args.insert("fps".to_string(), "8".to_string());
-        args.insert("width".to_string(), "320".to_string());
-        args.insert("height".to_string(), "240".to_string());
-        args.insert("timeout_seconds".to_string(), "120".to_string());
-
-        let result = tool.execute(&args).await.expect("execute 不应 panic");
-        let out = dir.join("e2e.mp4");
-        let bytes = std::fs::read(&out).unwrap_or_default();
-        let _ = std::fs::remove_dir_all(&dir);
-
-        match result {
-            ToolResult::Success { data, .. } => {
-                assert!(bytes.len() > 1024, "mp4 太小，疑似空壳: {} 字节", bytes.len());
-                assert!(
-                    bytes.len() >= 8 && &bytes[4..8] == b"ftyp",
-                    "不是合法 mp4 容器（缺 ftyp）"
-                );
-                assert!(data.contains("frames"), "返回体应含帧数: {data}");
-            }
-            ToolResult::Error { code, message } => {
-                panic!("浏览器端到端失败（{code}）：{message}")
-            }
-            other => panic!("端到端返回了非预期结果：{other:?}"),
-        }
-    }
+    // 真实出片的端到端取证见 `core/tests/animation_pipelines_e2e.rs`
+    // （`web_video_produces_real_mp4`：真起 Chromium + ffmpeg，并用 ffprobe 独立读回
+    // 编码/分辨率/帧数/时长；缺依赖时如实跳过）。
 }

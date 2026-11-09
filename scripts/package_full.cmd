@@ -37,8 +37,16 @@ REM --------- Step 1. 隔离构建目录 ---------
 if exist "%TARGET_DIR%" (
     echo [1/7] 清理构建目录: %TARGET_DIR%
     rmdir /s /q "%TARGET_DIR%" 2>nul
+    if exist "%TARGET_DIR%" (
+        echo [ERROR] 无法清空构建目录: %TARGET_DIR%
+        exit /b 1
+    )
 )
 mkdir "%TARGET_DIR%" 2>nul
+if not exist "%TARGET_DIR%" (
+    echo [ERROR] 无法创建构建目录: %TARGET_DIR%
+    exit /b 1
+)
 
 REM --------- Step 2. 清理旧构建残留 ---------
 echo [2/7] 清理 webui/dist.old* 旧目录 ...
@@ -63,7 +71,19 @@ if not exist "%WEBUI_SRC%\index.html" (
 )
 echo       前端产物入口检查通过（index.html 存在）。
 if exist "%WEBUI_DST%" rmdir /s /q "%WEBUI_DST%" 2>nul
+if exist "%WEBUI_DST%" (
+    echo [ERROR] 无法清除旧前端暂存目录: %WEBUI_DST%
+    exit /b 1
+)
 xcopy /E /I /Y /Q "%WEBUI_SRC%" "%WEBUI_DST%" >nul
+if errorlevel 1 (
+    echo [ERROR] 前端暂存复制失败: %WEBUI_SRC% -^> %WEBUI_DST%
+    exit /b 1
+)
+if not exist "%WEBUI_DST%\index.html" (
+    echo [ERROR] 前端暂存目录缺少 index.html: %WEBUI_DST%
+    exit /b 1
+)
 echo       完成。
 
 REM --------- Step 3. Skills（全量同步） ---------
@@ -72,6 +92,14 @@ set "SKILL_SRC=%REPO_ROOT%\skills"
 set "SKILL_DST=%TAURI_DIR%\skills"
 if exist "%SKILL_SRC%" (
     xcopy /E /I /Y /Q "%SKILL_SRC%\*" "%SKILL_DST%\" >nul
+    if errorlevel 1 (
+        echo [ERROR] skills 暂存复制失败。
+        exit /b 1
+    )
+    if not exist "%SKILL_DST%" (
+        echo [ERROR] skills 暂存目录未生成: %SKILL_DST%
+        exit /b 1
+    )
 )
 echo       完成。
 
@@ -88,6 +116,10 @@ REM 所以改成只清理「本轮确实要重制」的子树；resources\python
 REM resources\plugins 都不在这里动（plugins 由 build.rs 无条件重拷）。
 for %%D in (modes pyengine btpanel-mcp docs scripts) do (
     if exist "%RES%\%%D" rmdir /s /q "%RES%\%%D" 2>nul
+    if exist "%RES%\%%D" (
+        echo [ERROR] 无法清除旧资源目录: %RES%\%%D
+        exit /b 1
+    )
 )
 if exist "%RES%" (
     del /q "%RES%\*.md" 2>nul
@@ -162,7 +194,15 @@ REM     缺失时桌面端只显示「资源不可用」告警 —— 2026-10-12
 echo [4c-bis] 复制 webui/dist -^> resources/pyengine/src/opensquilla/gateway/static/dist
 set "GW_STATIC_DIST=%RES%\pyengine\src\opensquilla\gateway\static\dist"
 if exist "%GW_STATIC_DIST%" rmdir /s /q "%GW_STATIC_DIST%" 2>nul
+if exist "%GW_STATIC_DIST%" (
+    echo [ERROR] 无法清除旧网关控制台目录: %GW_STATIC_DIST%
+    exit /b 1
+)
 xcopy /E /I /Y /Q "%WEBUI_SRC%\*" "%GW_STATIC_DIST%\" >nul
+if errorlevel 1 (
+    echo [ERROR] 网关控制台复制失败。
+    exit /b 1
+)
 if not exist "%GW_STATIC_DIST%\index.html" (
     echo [ERROR] 控制台未落入 resources/pyengine/.../gateway/static/dist —— Control UI 将不可用
     exit /b 1
@@ -209,8 +249,11 @@ REM     对用户没有用途，却是一张「内部技术栈地图」。依赖
 
 echo       完成。
 
-REM --------- Step 5. 更新 tauri.conf.json（追加 resources 路径 & 启用 nsis） ---------
-echo [5/7] 写回 tauri.conf.json（resources = webui/dist + skills + resources/*, targets = [msi,nsis]）
+REM --------- Step 5. 声明 bundle 配置（overlay，不再回写 tauri.conf.json） ---------
+echo [5/7] 校验 bundle overlay（resources = webui/dist + skills + resources/*, targets = [msi,nsis]）
+REM 历史：这里曾把 targets/resources 回写进受版本门禁管辖的 gui/src-tauri/tauri.conf.json。
+REM 2026-11-09 起改为 --config overlay（由 scripts\package_channel.cmd 生成），仓库文件只读；
+REM 单独运行本脚本且未设置 MARGUERITE_TAURI_CONFIG 时，沿用已提交配置（内容与旧写回值一致）。
 REM Stage third-party notices into resources/licenses
 python "%REPO_ROOT%\scripts\stage-third-party-notices.py"
 if errorlevel 1 (
@@ -218,20 +261,21 @@ if errorlevel 1 (
     exit /b 1
 )
 
-set "TCONF=%TAURI_DIR%\tauri.conf.json"
-powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-  "$c=Get-Content '%TCONF%' -Raw | ConvertFrom-Json;" ^
-  "$c.bundle.targets = @('msi','nsis');" ^
-  "$c.bundle.resources = @('webui/dist','skills','resources');" ^
-  "$c.bundle.resources += 'resources/modes';" ^
-  "$c.bundle.resources += 'resources/pyengine';" ^
-  "$c.bundle.resources += 'resources/btpanel-mcp';" ^
-  "$c.bundle.resources += 'resources/docs';" ^
-  "$c.bundle.resources += 'resources/scripts';" ^
-  "$c.bundle.resources += 'scripts/packs';" ^
-  "$c | ConvertTo-Json -Depth 100 | Out-String | Set-Content -LiteralPath '%TCONF%' -Encoding UTF8;" ^
-  "$t=[System.IO.File]::ReadAllText('%TCONF%').TrimStart([char]0xFEFF);" ^
-  "[System.IO.File]::WriteAllText('%TCONF%', $t, (New-Object System.Text.UTF8Encoding($false)))"
+if defined MARGUERITE_TAURI_CONFIG (
+    if not exist "%MARGUERITE_TAURI_CONFIG%" (
+        echo [ERROR] MARGUERITE_TAURI_CONFIG points to a missing overlay:
+        echo         %MARGUERITE_TAURI_CONFIG%
+        exit /b 1
+    )
+    powershell -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; Get-Content -LiteralPath '%MARGUERITE_TAURI_CONFIG%' -Raw | ConvertFrom-Json | Out-Null"
+    if errorlevel 1 (
+        echo [ERROR] overlay config is not valid JSON, packaging aborted.
+        exit /b 1
+    )
+    echo       overlay: %MARGUERITE_TAURI_CONFIG%
+) else (
+    echo       overlay: none ^(using committed gui\src-tauri\tauri.conf.json^)
+)
 echo       完成。
 
 REM --------- Step 5b. Git LFS 指针守卫（fail-closed） ----------
@@ -290,14 +334,18 @@ if errorlevel 1 (
 )
 
 echo [6/7] 执行 cargo tauri build（MSI + NSIS，WebView2 offlineInstaller 静默内置）
-cd /d "%TAURI_DIR%"
+cd /d "%TAURI_DIR%" || exit /b 1
 set "CARGO_TARGET_DIR=%TARGET_DIR%"
 set "RUST_BACKTRACE=1"
 REM Step 5c 已把 resources\pyengine 换成 .pyd 树。build.rs 默认会 remove_dir_all 后
 REM 全量重拷，把仓库里的明文 .py 原样复制回来（加固白做），并且 verify_pyengine_sync
 REM 会因为「源有目标无」直接 panic。这个开关让它让路，资源就位改由 Step 5c 负责。
 set "MARGUERITE_NATIVE_BUILD=1"
-cargo tauri build --verbose --no-default-features --features %MARGUERITE_CHANNEL%
+if defined MARGUERITE_TAURI_CONFIG (
+    cargo tauri build --verbose --config "%MARGUERITE_TAURI_CONFIG%" --no-default-features --features %MARGUERITE_CHANNEL%
+) else (
+    cargo tauri build --verbose --no-default-features --features %MARGUERITE_CHANNEL%
+)
 if errorlevel 1 (
     echo.
     echo [ERROR] Tauri 打包失败！见上方日志。
@@ -324,6 +372,22 @@ if errorlevel 1 (
 
 REM --------- Step 7. 产物输出 ---------
 echo.
+if not exist "%TARGET_DIR%\release\bundle" (
+    echo [ERROR] cargo 返回成功但 bundle 目录不存在: %TARGET_DIR%\release\bundle
+    exit /b 1
+)
+set "FOUND_MSI="
+set "FOUND_NSIS="
+for /r "%TARGET_DIR%\release\bundle" %%F in (*.msi) do if %%~zF GTR 0 set "FOUND_MSI=%%F"
+for /r "%TARGET_DIR%\release\bundle" %%F in (*.exe) do if %%~zF GTR 0 set "FOUND_NSIS=%%F"
+if not defined FOUND_MSI (
+    echo [ERROR] cargo 返回成功但没有非空 MSI 安装包。
+    exit /b 1
+)
+if not defined FOUND_NSIS (
+    echo [ERROR] cargo 返回成功但没有非空 NSIS 安装包。
+    exit /b 1
+)
 echo ============================================================
 echo  [7/7] 打包完成！
 echo  产物目录: %TARGET_DIR%\release\bundle\

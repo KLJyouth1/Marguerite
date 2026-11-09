@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { computed, ref } from 'vue'
 import {
   buildImagePayload,
+  buildMemoryPayload,
   buildSearchPayload,
   imageModelForDisplay,
   imageModelRefForPayload,
@@ -204,6 +205,37 @@ describe('buildSearchPayload', () => {
       diagnostics: true,
     })
     expect(payload).not.toHaveProperty('apiKeyEnv')
+  })
+})
+
+describe('memory embedding credential payload', () => {
+  it('never emits direct and environment credentials together', () => {
+    const payload = buildMemoryPayload({
+      providerId: 'openai',
+      model: '',
+      apiKey: 'sk-direct',
+      apiKeyEnv: 'OPENAI_API_KEY',
+      baseUrl: '',
+      onnxDir: '',
+    })
+
+    expect(payload.apiKey).toBe('sk-direct')
+    expect(payload).not.toHaveProperty('apiKeyEnv')
+  })
+
+  it('keeps only the most recently edited credential source', () => {
+    const form = useSetupCapabilitiesForm()
+    form.initMemoryFromConfig({
+      memory: { embedding: { provider: 'openai', remote: { api_key_env: 'SAVED_ENV' } } },
+    })
+
+    form.updateField('memory', 'apiKey', 'sk-new')
+    expect(form.memoryPayload()).toMatchObject({ apiKey: 'sk-new' })
+    expect(form.memoryPayload()).not.toHaveProperty('apiKeyEnv')
+
+    form.updateField('memory', 'apiKeyEnv', 'NEW_ENV')
+    expect(form.memoryPayload()).toMatchObject({ apiKeyEnv: 'NEW_ENV' })
+    expect(form.memoryPayload()).not.toHaveProperty('apiKey')
   })
 })
 

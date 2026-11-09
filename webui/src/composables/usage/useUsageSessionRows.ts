@@ -47,7 +47,8 @@ export function useUsageSessionRows(options: {
         inputTokens,
         outputTokens: options.numericRowVal(row, 'output_tokens', 'outputTokens'),
         cacheReadTokens,
-        // 口径：cache_read / (prompt_tokens + cache_read)，与汇总区同源同公式。
+        // 口径：按台账两代自适应（cache_read 是 prompt_tokens 子集时用 prompt_tokens
+        // 作分母；旧台账 cached 超过 input 时才补加）。判据与实现在 cacheHitRate 里。
         cacheHitRate: cacheHitRate(inputTokens ?? 0, cacheReadTokens ?? 0),
         cacheWriteTokens: options.numericRowVal(row, 'cache_write_tokens', 'cacheWriteTokens'),
         cost: cost != null ? Number(cost) : null,

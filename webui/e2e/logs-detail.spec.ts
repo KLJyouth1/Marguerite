@@ -8,9 +8,9 @@ const LINES_TIMEOUT_MS = 15000
 
 async function openLogs(page: Page) {
   await page.goto(CONTROL_URL + 'logs')
-  await page.waitForSelector('.conn-pill', { timeout: 10000 })
-  // 旧选择器 .conn-pill.connected 已改名为 readiness state 类，改为 .ready 类断言。
-  await page.waitForSelector('.conn-pill.ready', { timeout: 10000 }).catch(() => {})
+  await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
+  // 芯片自 0716efd7 起为 .status-band__chip--conn；就绪态由根 .status-band 的 data-connection 表达。
+  await page.waitForSelector('.status-band[data-connection="ready"] .status-band__chip--conn', { timeout: 10000 }).catch(() => {})
   // The stream polls in; wait for at least one line or the honest empty state.
   await expect(page.locator('.lg-line, .lg-display__placeholder').first())
     .toBeVisible({ timeout: 10000 })
@@ -90,26 +90,44 @@ test.describe('Logs detail drawer (opt-in run trace)', () => {
   })
 
   test('flag on: a non-run line shows the raw payload fallback', async ({ page }) => {
+    const rawLine = 'plain gateway line without tool calls'
+    let tailCalls = 0
+    await page.routeWebSocket(/\/ws$/, ws => {
+      ws.send(JSON.stringify({ type: 'event', event: 'connect.challenge', payload: {} }))
+      ws.onMessage(message => {
+        let frame: Record<string, unknown>
+        try {
+          frame = JSON.parse(String(message)) as Record<string, unknown>
+        } catch {
+          return
+        }
+        if (frame.type !== 'req') return
+        if (frame.method === 'connect') {
+          ws.send(JSON.stringify({ protocol: 3, policy: { tick_interval_ms: 30000 } }))
+          return
+        }
+        const payload = frame.method === 'logs.tail'
+          ? {
+              lines: tailCalls === 0
+                ? [{ level: 'INFO', message: rawLine, raw: rawLine }]
+                : [],
+              cursor: tailCalls + 1,
+            }
+          : {}
+        if (frame.method === 'logs.tail') tailCalls += 1
+        ws.send(JSON.stringify({ type: 'res', id: frame.id, ok: true, payload }))
+      })
+    })
     await page.addInitScript(([key]) => {
       window.localStorage.setItem(key as string, '1')
     }, [FLAG_KEY])
     await openLogs(page)
 
-    // Find a line whose raw payload is not a structured tool_calls run; plain
-    // gateway log lines render the read-only <pre> fallback, never .tool-row.
-    const lines = page.locator('.lg-line')
-    const count = await lines.count()
-    test.skip(count === 0, 'No log lines on this gateway')
-
-    await lines.first().click()
+    await page.locator('.lg-line').first().click()
     const drawer = page.locator('.lg-detail')
     await expect(drawer).toBeVisible()
-
-    // Whatever the first line is, the body always resolves to exactly one of the
-    // two render modes — never an empty drawer.
-    const hasTrace = await drawer.locator('.tool-row').count()
-    const hasRaw = await drawer.locator('.lg-detail__raw').count()
-    expect(hasTrace + hasRaw).toBeGreaterThan(0)
+    await expect(drawer.locator('.tool-row')).toHaveCount(0)
+    await expect(drawer.locator('.lg-detail__raw')).toHaveText(rawLine)
 
     await page.keyboard.press('Escape')
     await expect(page.locator('.lg-detail')).toHaveCount(0)

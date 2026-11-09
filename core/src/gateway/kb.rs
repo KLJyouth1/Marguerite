@@ -13,7 +13,15 @@ use crate::persistence::config::Config;
 pub fn kb_graph_view() -> Value {
     // 关系图谱自动化：从经验台账（历史记忆）自动抽取实体-关系索引进图，
     // 使图谱反映历史记录/上下文/会话沉淀，而非仅手动灌入。
-    auto_index_experience_graph();
+    if let Err(error) = auto_index_experience_graph() {
+        return json!({
+            "ok": false,
+            "code": "KB_AUTO_INDEX_FAILED",
+            "error": error,
+            "nodes": [],
+            "edges": [],
+        });
+    }
 
     let graph = match crate::kb::graph::global_graph().lock() {
         Ok(g) => g,
@@ -34,32 +42,36 @@ pub fn kb_graph_view() -> Value {
         .iter()
         .map(|e| json!({ "from": e.from, "to": e.to, "kind": e.kind.label(), "weight": e.weight }))
         .collect();
-    json!({ "nodes": nodes, "edges": edges, "entity_count": graph.entity_count(), "edge_count": graph.edge_count() })
+    json!({ "ok": true, "nodes": nodes, "edges": edges, "entity_count": graph.entity_count(), "edge_count": graph.edge_count() })
 }
 
 /// 把经验台账（历史记忆）的最近经验自动索引进全局图谱（幂等，按 doc_id 去重）。
-pub fn auto_index_experience_graph() {
-    let db_path = Config::data_dir().join("marguerite_experience.db");
+pub fn auto_index_experience_graph() -> Result<(), String> {
+    auto_index_experience_graph_at(&Config::data_dir().join("marguerite_experience.db"))
+}
+
+fn auto_index_experience_graph_at(db_path: &std::path::Path) -> Result<(), String> {
     if !db_path.exists() {
-        return;
+        return Ok(());
     }
-    let mut ledger = ExperienceLedger::new(&db_path);
-    if ledger.init().is_err() {
-        return;
-    }
-    let exps = match ledger.list_recent(100) {
-        Ok(v) => v,
-        Err(_) => return,
-    };
-    if let Ok(mut graph) = crate::kb::graph::global_graph().lock() {
-        for e in &exps {
-            let doc_id = format!("exp:{}", e.id);
-            if graph.entities_in_document(&doc_id).is_empty() {
-                let text = format!("{} {}", e.title, e.body);
-                graph.index_document(&doc_id, &text);
-            }
+    let mut ledger = ExperienceLedger::new(db_path);
+    ledger
+        .init()
+        .map_err(|e| format!("打开经验台账 {} 失败: {e}", db_path.display()))?;
+    let exps = ledger
+        .list_recent(100)
+        .map_err(|e| format!("读取经验台账 {} 失败: {e}", db_path.display()))?;
+    let mut graph = crate::kb::graph::global_graph()
+        .lock()
+        .map_err(|_| "图谱锁获取失败".to_string())?;
+    for e in &exps {
+        let doc_id = format!("exp:{}", e.id);
+        if graph.entities_in_document(&doc_id).is_empty() {
+            let text = format!("{} {}", e.title, e.body);
+            graph.index_document(&doc_id, &text);
         }
     }
+    Ok(())
 }
 
 /// `kb.graph.related`：查询某实体的相关节点。
@@ -93,52 +105,87 @@ pub fn graph_project_view(params: &Value) -> Value {
     }
 }
 
+fn project_graph_from_params(
+    params: &Value,
+    project: &str,
+) -> Result<crate::kb::project_graph::ProjectGraph, String> {
+    let mut graph = crate::kb::project_graph::ProjectGraph {
+        project: project.to_string(),
+        ..Default::default()
+    };
+    match params.get("nodes") {
+        None | Some(Value::Null) => {}
+        Some(Value::Array(nodes)) => {
+            for (index, node) in nodes.iter().enumerate() {
+                let id = node.get("id").and_then(Value::as_str).unwrap_or("").trim();
+                let kind = node
+                    .get("kind")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .trim();
+                if id.is_empty() || kind.is_empty() {
+                    return Err(format!("nodes[{index}] 的 id/kind 不可为空"));
+                }
+                graph.nodes.push(crate::kb::project_graph::GraphNode {
+                    id: id.to_string(),
+                    kind: kind.to_string(),
+                    label: node
+                        .get("label")
+                        .and_then(Value::as_str)
+                        .map(String::from),
+                });
+            }
+        }
+        Some(_) => return Err("nodes 必须是数组".to_string()),
+    }
+    match params.get("edges") {
+        None | Some(Value::Null) => {}
+        Some(Value::Array(edges)) => {
+            for (index, edge) in edges.iter().enumerate() {
+                let from = edge
+                    .get("from")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .trim();
+                let to = edge.get("to").and_then(Value::as_str).unwrap_or("").trim();
+                if from.is_empty() || to.is_empty() {
+                    return Err(format!("edges[{index}] 的 from/to 不可为空"));
+                }
+                graph.edges.push(crate::kb::project_graph::GraphEdge {
+                    from: from.to_string(),
+                    to: to.to_string(),
+                    kind: edge
+                        .get("kind")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string(),
+                });
+            }
+        }
+        Some(_) => return Err("edges 必须是数组".to_string()),
+    }
+    graph.summary = format!(
+        "手工保存：{} 节点 / {} 边（一项目一图）",
+        graph.nodes.len(),
+        graph.edges.len()
+    );
+    Ok(graph)
+}
+
 /// `graph.project.save`：保存某项目的图谱（前端手工编辑后回写）。
 pub fn graph_project_save(params: &Value) -> Value {
-    let project = param_str(params, "project", "project", "").to_string();
+    let project = param_str(params, "project", "project", "").trim();
     if project.is_empty() {
         return json!({ "ok": false, "error": "graph.project.save 需要 project" });
     }
-    let mut g = crate::kb::project_graph::ProjectGraph {
-        project: project.clone(),
-        ..Default::default()
+    let graph = match project_graph_from_params(params, project) {
+        Ok(graph) => graph,
+        Err(error) => {
+            return json!({ "ok": false, "code": "GRAPH_INVALID_PARAMS", "error": error })
+        }
     };
-    if let Some(arr) = params.get("nodes").and_then(Value::as_array) {
-        for n in arr {
-            let id = n.get("id").and_then(Value::as_str).unwrap_or("");
-            let kind = n.get("kind").and_then(Value::as_str).unwrap_or("");
-            if id.is_empty() || kind.is_empty() {
-                continue;
-            }
-            g.nodes.push(crate::kb::project_graph::GraphNode {
-                id: id.to_string(),
-                kind: kind.to_string(),
-                label: n.get("label").and_then(Value::as_str).map(String::from),
-            });
-        }
-    }
-    if let Some(arr) = params.get("edges").and_then(Value::as_array) {
-        for e in arr {
-            let from = e.get("from").and_then(Value::as_str).unwrap_or("");
-            let to = e.get("to").and_then(Value::as_str).unwrap_or("");
-            let kind = e.get("kind").and_then(Value::as_str).unwrap_or("");
-            if from.is_empty() || to.is_empty() {
-                continue;
-            }
-            g.edges.push(crate::kb::project_graph::GraphEdge {
-                from: from.to_string(),
-                to: to.to_string(),
-                kind: kind.to_string(),
-            });
-        }
-    }
-    g.summary = format!(
-        "手工保存：{} 节点 / {} 边（一项目一图）",
-        g.nodes.len(),
-        g.edges.len()
-    );
-    match crate::kb::project_graph::save(&g) {
-        Ok(()) => json!({ "ok": true, "nodes": g.nodes.len(), "edges": g.edges.len() }),
+    match crate::kb::project_graph::save(&graph) {
+        Ok(()) => json!({ "ok": true, "nodes": graph.nodes.len(), "edges": graph.edges.len() }),
         Err(e) => json!({ "ok": false, "error": e }),
     }
 }
@@ -166,5 +213,38 @@ pub fn graph_project_analyze(params: &Value) -> Value {
     match crate::kb::project_graph::analyze(project, max_files) {
         Ok(g) => serde_json::to_value(g).unwrap_or(json!({ "ok": false, "error": "序列化失败" })),
         Err(e) => json!({ "ok": false, "error": e }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn auto_index_reports_a_corrupt_experience_database() {
+        let dir = crate::tests::test_serialization::unique_temp_path("kb-corrupt-experience");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("experience.db");
+        std::fs::write(&path, "not-a-sqlite-database").unwrap();
+        let error = auto_index_experience_graph_at(&path).unwrap_err();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(error.contains("打开经验台账"), "{error}");
+    }
+
+    #[test]
+    fn project_graph_validation_rejects_invalid_items_instead_of_skipping() {
+        let bad_node = json!({
+            "nodes": [
+                {"id": "valid", "kind": "module"},
+                {"id": "", "kind": "module"},
+            ],
+        });
+        assert!(project_graph_from_params(&bad_node, "project").is_err());
+        let bad_edge = json!({
+            "nodes": [{"id": "valid", "kind": "module"}],
+            "edges": [{"from": "valid", "to": "", "kind": "uses"}],
+        });
+        assert!(project_graph_from_params(&bad_edge, "project").is_err());
+        assert!(project_graph_from_params(&json!({"nodes": {}}), "project").is_err());
     }
 }

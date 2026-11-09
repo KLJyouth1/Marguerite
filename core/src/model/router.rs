@@ -157,6 +157,7 @@ pub(crate) fn tier_clients(
         // 又会在离线/CI 环境对真实云端发起请求（把"更稳"变成"更慢更吵"）。
         // 本地档案（Ollama 等，ProfileKind::Local）走本机端点，无需密钥。
         let usable = p.kind == crate::model::registry::ProfileKind::Local
+            || crate::model::byok::is_keyless_endpoint(&p.provider, &p.base_url)
             || !cfg.api_key.trim().is_empty();
         if !usable {
             chain
@@ -323,7 +324,7 @@ impl ModelRouter {
 
     /// 据配置构建模板 `LLMConfig`（主客户端与故障转移候选共用 provider/base_url/key）。
     fn build_template_config(config: &Config) -> LLMConfig {
-        LLMConfig {
+        let mut output = LLMConfig {
             // provider id → 协议走唯一事实源（`model::provider_protocol`）。
             provider: crate::model::provider_protocol::provider_for_id(
                 &config.model.provider,
@@ -338,7 +339,29 @@ impl ModelRouter {
                 default_timeout_secs()
             },
             ..Default::default()
+        };
+        if let Ok(selector) = crate::model::selector::ModelSelector::load() {
+            // 与前端 `llm.profiles` 共用同一解析：同三要素命中多份档案时优先取已声明契约，
+            // 避免按 id 排序取到用户自建但未声明的档案（否则这里会下发 disabled）。
+            if let Some(capability) = crate::model::selector::resolve_declared_capability_in(
+                selector.registry(),
+                &config.model.provider,
+                &config.model.model_name,
+                &config.model.base_url,
+            ) {
+                if capability.context.default_tokens > 0 {
+                    output.context_window = capability.context.default_tokens;
+                }
+                output.capability = capability;
+            }
         }
+        if let Some(session) = crate::usage::current_session() {
+            if let Some(decision) = crate::context::auto_expand::current_decision(&session) {
+                output.capability.context.expanded = decision.activated;
+                output.context_window = decision.effective_window;
+            }
+        }
+        output
     }
 
     /// 默认故障转移链：为已知 provider 派生「同提供商全档位备用模型」作为有序候选。
@@ -684,6 +707,11 @@ impl ModelRouter {
             .as_ref()
             .clone()
             .with_adaptive_profile(kind);
+        // 与非 capped 工具路径一致：显式档位先于输出上限覆盖，不能被自适应档吞掉。
+        let base = match crate::model::thinking::current_turn_effort() {
+            Some(effort) => base.with_thinking(effort),
+            None => base,
+        };
         let client = match max_tokens {
             Some(cap) => base.with_max_tokens(cap),
             None => base,
@@ -693,11 +721,29 @@ impl ModelRouter {
             .await
     }
 
+    /// 本轮主客户端：任务自适应预算 + 显式思考档位，主对话路径共用。
+    ///
+    /// 历史缺陷：`chat_stream` 直接用装配时的 `default_client`，其 `max_tokens`
+    /// 来自配置默认 4096；`with_adaptive_profile` 只在工具路径生效。结果主回复
+    /// 被 `finish_reason=length` 截断——1M 上下文读得进、吐不出。
+    fn primary_for_turn(&self, messages: &[Message]) -> Arc<LLMClient> {
+        let client = self
+            .default_client
+            .as_ref()
+            .clone()
+            .with_adaptive_profile(classify_task(messages));
+        let client = match crate::model::thinking::current_turn_effort() {
+            Some(effort) => client.with_thinking(effort),
+            None => client,
+        };
+        Arc::new(client)
+    }
+
     /// 流式聊天
     ///
     /// 默认客户端失败后，按故障转移链（`candidate_chain`）逐级切下一级。
     pub async fn chat_stream(&self, messages: &[Message]) -> Result<StreamReceiver> {
-        let chain = self.chain_for_call(self.default_client.clone());
+        let chain = self.chain_for_call(self.primary_for_turn(messages));
         try_failover_chain(&chain, |c| Box::pin(c.chat_complete_stream(messages))).await
     }
 
@@ -761,12 +807,11 @@ impl ModelRouter {
         messages: &[Message],
         tools: &[ToolDef],
     ) -> Result<StreamReceiver> {
-        // 同上：本轮显式档位覆盖客户端配置，否则流式主路径永远用装配时的 Off。
-        let client = match crate::model::thinking::current_turn_effort() {
-            Some(effort) => Arc::new(self.default_client.as_ref().clone().with_thinking(effort)),
-            None => self.default_client.clone(),
-        };
-        client.chat_stream_with_tools(messages, tools).await
+        // 与 `chat_with_tools` 同策略：自适应输出预算 + 本轮显式档位。
+        // 只改 `thinking` 不改 `max_tokens` 会让流式主路径继续停在 4096。
+        self.primary_for_turn(messages)
+            .chat_stream_with_tools(messages, tools)
+            .await
     }
 
     /// 获取默认客户端引用
@@ -1574,6 +1619,23 @@ mod tests {
         let capped = adaptive.with_max_tokens(2048);
         assert_eq!(capped.config.max_tokens, 2048);
         assert_eq!(capped.config.thinking, ThinkingEffort::Deep);
+    }
+
+    // ---- P0-01：流式主路径必须带自适应输出预算 ----
+
+    #[test]
+    fn test_primary_for_turn_applies_adaptive_output_budget() {
+        let router = ModelRouter::new(&Config::default());
+        let long = vec![Message::User {
+            content: "请重构整个仓库的代码并跑测试，给出完整补丁和长报告".to_string(),
+            timestamp: chrono::Utc::now(),
+        }];
+        let client = router.primary_for_turn(&long);
+        assert!(
+            client.config.max_tokens >= 32 * 1024,
+            "主回复流式路径必须带自适应预算，实际 {}",
+            client.config.max_tokens
+        );
     }
 
     // ---- P-8 故障转移链（蒸馏 外部参考 provider-plane） ----

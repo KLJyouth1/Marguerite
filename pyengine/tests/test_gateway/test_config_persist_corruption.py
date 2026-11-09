@@ -63,9 +63,7 @@ def test_chinese_content_round_trips_as_utf8(tmp_path, monkeypatch) -> None:
     text = target.read_bytes().decode("utf-8", errors="strict")
     assert "温柔的中文声音" in text
     reloaded = load_config(path=target)
-    providers = reloaded.audio.providers
-    entry = providers.get("elevenlabs") if isinstance(providers, dict) else providers.elevenlabs
-    assert getattr(entry, "tts_voice", None) == "温柔的中文声音" or "温柔的中文声音" in text
+    assert reloaded.audio.tts.voice == "温柔的中文声音"
 
 
 def test_failed_write_leaves_original_bytes_untouched(tmp_path, monkeypatch) -> None:

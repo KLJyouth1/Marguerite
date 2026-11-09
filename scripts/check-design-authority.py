@@ -617,6 +617,11 @@ def main() -> int:
         "pyengine_py_files": len(list((ROOT / "pyengine" / "src").rglob("*.py"))),
     }
 
+    scanned = sum(1 for _ in iter_style_sources(ROOT)) + sum(
+        1 for _ in iter_code_sources(ROOT)
+    )
+    print(f"SCANNED={scanned}")
+
     if args.write_baseline:
         return write_baseline(values, scope)
 

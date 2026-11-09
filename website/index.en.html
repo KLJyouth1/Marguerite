@@ -30,7 +30,7 @@
 <body>
 
 <div class="notice" data-notice>
-  <p class="notice__text"><span class="notice__tag" data-ver>0.2.22</span>Windows x64 installer ships offline WebView2 — it installs with no network. <a href="#download">Download &amp; checksum →</a></p>
+  <p class="notice__text"><span class="notice__tag" data-ver>0.2.23</span>Windows x64 installer ships offline WebView2 — it installs with no network. <a href="#download">Download &amp; checksum →</a></p>
   <button class="notice__close" type="button" data-notice-close aria-label="Dismiss">
     <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6 18 18M18 6 6 18"/></svg>
   </button>
@@ -57,7 +57,7 @@
 
   <section class="hero" aria-labelledby="heroTitle" id="top">
     <div class="hero__inner">
-      <p class="hero__kicker rise d1" aria-label="Local-first desktop AI agent workbench, version 0.2.22"><span class="hero__cmd" aria-hidden="true"><span class="hero__cmd-prompt">marguerite@localhost:~$</span> <span class="hero__cmd-text" data-ver data-cmdline="Local-first desktop AI agent workbench · 0.2.22">Local-first desktop AI agent workbench · 0.2.22</span><span class="hero__cmd-caret"></span></span></p>
+      <p class="hero__kicker rise d1" aria-label="Local-first desktop AI agent workbench, version 0.2.23"><span class="hero__cmd" aria-hidden="true"><span class="hero__cmd-prompt">marguerite@localhost:~$</span> <span class="hero__cmd-text" data-ver data-cmdline="Local-first desktop AI agent workbench · 0.2.23">Local-first desktop AI agent workbench · 0.2.23</span><span class="hero__cmd-caret"></span></span></p>
 
       <h1 class="hero__title" id="heroTitle">
         <span class="ln"><span class="ln__in">Think it.</span></span>
@@ -113,7 +113,7 @@
         <article class="card">
           <span class="card__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="m4 17 6-6-6-6"/><path d="M12 19h8"/></svg></span>
           <h3 class="card__title">CLI — <code>marguerite-core</code></h3>
-          <p class="card__body">Twenty routes behind one command surface. The help text, the route table and the test assertions are generated from the same source, so anything listed is runnable.</p>
+          <p class="card__body">Twenty-one routes behind one command surface. The help text, the route table and the test assertions are generated from the same source, so anything listed is runnable.</p>
           <p class="card__where"><code>doctor</code> · <code>capabilities</code> · <code>exec</code></p>
         </article>
         <article class="card">
@@ -147,11 +147,11 @@
       </header>
       <div class="cards">
         <article class="card">
-          <h3 class="card__title">26 release gates</h3>
+          <h3 class="card__title">47 release gates</h3>
           <p class="card__body"><code>bash scripts/verify.sh --clean --all</code> runs the whole matrix. A skipped check is never counted as a pass — this repo treats “silent green” as a defect.</p>
         </article>
         <article class="card">
-          <h3 class="card__title">470 RPC methods, 0 phantom</h3>
+          <h3 class="card__title">512 RPC methods, 0 phantom</h3>
           <p class="card__body">Every declared method has an implementation, and the contract guard fails the build when a front-end calls a method the gateway never declared.</p>
         </article>
         <article class="card">
@@ -178,7 +178,7 @@
     <div class="wrap">
       <header class="sec-head">
         <p class="sec-index">RECENT WORK · 6 NOVEMBER</p>
-        <h2 class="sec-title" id="recentTitle">What shipped in 0.2.22</h2>
+        <h2 class="sec-title" id="recentTitle">What shipped in 0.2.23</h2>
       </header>
       <div class="chg">
         <ul class="chg__notes">
@@ -187,7 +187,7 @@
           <li><b>Honest execution states</b> — research no longer turns placeholder text into <code>done</code>: it reports <code>failed</code>, <code>degraded</code> or <code>not_configured</code>. Settings, team, workspace and local-model save failures no longer return <code>ok:true</code>.</li>
           <li><b>Memory and test isolation</b> — memory hooks are wired with a default-off switch. The test-isolation acceptance run reduced <code>SINGLETON_DIRTY_ON_ACQUIRE</code> from 98 to 0; the two remaining test-infrastructure files are being landed separately.</li>
           <li><b>Known limits</b> — eight false-success save paths and two production wiring gaps remain. This is not a claim that every issue is fixed.</li>
-          <li><b>Installer boundary</b> — <code>ExpectedSha256</code> is intentionally unchanged until the 0.2.22 payload exists; no signed 0.2.22 installer is claimed here.</li>
+          <li><b>Installer boundary</b> — <code>ExpectedSha256</code> is intentionally unchanged until the 0.2.23 payload exists; no signed 0.2.23 installer is claimed here.</li>
         </ul>
       </div>
     </div>
@@ -258,7 +258,7 @@
     <div class="foot__col">
       <h2 class="foot__h">Build</h2>
       <ul>
-        <li>Version <code data-ver>0.2.22</code></li>
+        <li>Version <code data-ver>0.2.23</code></li>
         <li>Windows x64 · installer</li>
       </ul>
     </div>

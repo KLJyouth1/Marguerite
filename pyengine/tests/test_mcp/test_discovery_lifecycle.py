@@ -17,11 +17,13 @@ class FakeMCPClient(MCPClient):
         tools: list[MCPToolDef] | None = None,
         *,
         fail_list: bool = False,
+        fail_close: bool = False,
         call_result: MCPToolResult | None = None,
     ) -> None:
         super().__init__(config)
         self.tools = tools or []
         self.fail_list = fail_list
+        self.fail_close = fail_close
         self.call_result = call_result
         self.connected = False
         self.closed = False
@@ -30,6 +32,8 @@ class FakeMCPClient(MCPClient):
         self.connected = True
 
     async def close(self) -> None:
+        if self.fail_close:
+            raise RuntimeError("close failed")
         self.closed = True
 
     async def list_tools(self) -> list[MCPToolDef]:
@@ -125,3 +129,66 @@ async def test_registered_handler_surfaces_client_error_flag(
 
     assert result.is_error is True
     assert "invalid params" in result.content
+
+
+@pytest.mark.asyncio
+async def test_failed_close_stays_registered_and_is_visible(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from opensquilla.mcp import discovery
+
+    config = MCPServerConfig(name="retry", transport="stdio", command="mock-mcp")
+    client = FakeMCPClient(config)
+    monkeypatch.setattr(discovery, "create_client", lambda _config: client)
+    await discovery.discover_and_register(config, ToolRegistry())
+
+    warnings: list[tuple[tuple[Any, ...], dict[str, Any]]] = []
+    monkeypatch.setattr(
+        discovery.log,
+        "warning",
+        lambda *args, **kwargs: warnings.append((args, kwargs)),
+    )
+    client.fail_close = True
+    assert await discovery.close_active_clients(owner="retry") == 0
+    assert [entry.client for entry in discovery.active_clients_snapshot()] == [client]
+    assert warnings[0][0] == ("mcp.client.close_failed",)
+
+    client.fail_close = False
+    assert await discovery.close_active_clients(owner="retry") == 1
+    assert discovery.active_clients_snapshot() == ()
+
+
+@pytest.mark.asyncio
+async def test_failed_close_preserves_clients_registered_during_await(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from opensquilla.mcp import discovery
+
+    retry_config = MCPServerConfig(name="retry", transport="stdio", command="mock-mcp")
+    new_config = MCPServerConfig(name="new", transport="stdio", command="mock-mcp")
+    new_client = FakeMCPClient(new_config)
+
+    class ReentrantFailingClient(FakeMCPClient):
+        async def close(self) -> None:
+            if self.fail_close:
+                await discovery.discover_and_register(new_config, ToolRegistry())
+                raise RuntimeError("close failed")
+            await super().close()
+
+    retry_client = ReentrantFailingClient(retry_config, fail_close=True)
+    monkeypatch.setattr(
+        discovery,
+        "create_client",
+        lambda config: retry_client if config.name == "retry" else new_client,
+    )
+    await discovery.discover_and_register(retry_config, ToolRegistry())
+
+    assert await discovery.close_active_clients(owner="retry") == 0
+    assert {entry.client for entry in discovery.active_clients_snapshot()} == {
+        retry_client,
+        new_client,
+    }
+
+    retry_client.fail_close = False
+    assert await discovery.close_active_clients() == 2
+    assert discovery.active_clients_snapshot() == ()

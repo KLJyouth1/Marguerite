@@ -105,7 +105,6 @@ export const DESTINATION_SECTIONS: DestinationSection[] = [
         items: [
           { path: '/review', icon: 'listChecks' },
           { path: '/miniapp', icon: 'blocks' },
-          { path: '/formation', icon: 'swarm' },
         ],
       },
       {

@@ -1,0 +1,32 @@
+{
+  "session_key": "recovery-1794049173464",
+  "effort": "Off",
+  "updated_at": 1794049173,
+  "history": [
+    {
+      "effort": "Off",
+      "source": "session",
+      "at": 1794049173,
+      "note": "chat.send effort"
+    },
+    {
+      "effort": "Off",
+      "source": "request",
+      "at": 1794049174,
+      "note": "model=scripted-no-model task=turn-52145718-fea0-4156-aa2c-3d10a99303c0"
+    },
+    {
+      "effort": "Off",
+      "source": "request",
+      "at": 1794049175,
+      "note": "model=scripted-no-model task=turn-8abc5e15-cdf4-4215-a34a-20848a6b38f1"
+    }
+  ],
+  "anchors": {
+    "mode": "agent",
+    "workspace": "D:\\Downloads\\Marguerite\\docs\\design\\harnessmm\\04-bench\\real-results\\model-free-20261107-v12\\episodes\\RECOVERY-011\\workspace",
+    "last_request_at": 1794049175,
+    "tool_schema_digest": null
+  },
+  "version": 1
+}

@@ -480,6 +480,7 @@ export function useLineWorkflow(
       return
     }
     retroLoading.value = true
+    lastRunError.value = null
     try {
       const raw = await store.retro(runId)
       if (!raw || raw.ok === false) {

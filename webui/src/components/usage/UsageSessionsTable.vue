@@ -50,7 +50,7 @@
               <td :data-label="t('usageLogs.columns.input')" class="usage-mono">{{ row.inputTokens != null ? row.inputTokens.toLocaleString() : '-' }}</td>
               <td :data-label="t('usageLogs.columns.output')" class="usage-mono">{{ row.outputTokens != null ? row.outputTokens.toLocaleString() : '-' }}</td>
               <td :data-label="t('usageLogs.columns.cacheRead')" class="usage-mono usage-dim">{{ row.cacheReadTokens != null ? row.cacheReadTokens.toLocaleString() : '-' }}</td>
-              <!-- 会话级命中率：cache_read / (prompt_tokens + cache_read)，与汇总区同公式 -->
+              <!-- 会话级命中率：分母按台账两代自适应（见 useUsageTotals.cacheHitRate） -->
               <td
                 :data-label="t('usageLogs.columns.cacheHitRate')"
                 class="usage-mono usage-dim"

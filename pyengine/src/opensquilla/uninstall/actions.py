@@ -99,7 +99,9 @@ def execute(
             continue
 
         if action.kind == "unregister-service":
-            result.results.append(_unregister_service(action))
+            r = _unregister_service(action)
+            result.results.append(r)
+            result.ok = result.ok and r.ok
             continue
 
         if action.kind == "run-package-uninstall":
@@ -216,11 +218,13 @@ def _live_gateway_pid(state_dirs: set[Path]) -> int | None:
 
 
 def _unregister_service(action: Action) -> ActionResult:
-    """Run a service's unregister commands, then remove its unit file (best-effort)."""
+    """Run unregister commands and report command/file failures truthfully."""
+    ok = True
     detail_parts: list[str] = []
     for command in action.commands:
         code = _run_one(command)
         detail_parts.append(f"{command[0]}={code}")
+        ok = ok and code == 0
     removed: list[str] = []
     for raw in action.paths:
         path = Path(raw)
@@ -229,12 +233,14 @@ def _unregister_service(action: Action) -> ActionResult:
                 path.unlink()
                 removed.append(str(path))
             except OSError as exc:
+                ok = False
                 detail_parts.append(f"rm-failed:{exc}")
-    # Service teardown is best-effort: a missing/already-disabled unit is fine.
+    # A missing unit file needs no deletion; attempted commands and actual
+    # deletion failures must remain visible in both action and aggregate results.
     return ActionResult(
         "unregister-service",
         action.summary,
-        ok=True,
+        ok=ok,
         detail="; ".join(detail_parts),
         paths=removed,
     )

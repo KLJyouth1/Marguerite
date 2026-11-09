@@ -46,6 +46,9 @@ test.describe('岛屿工作空间（/control/island）', () => {
       // 3D：画布必须有真实尺寸，并带 WebGL 上下文
       const box = await canvas.boundingBox()
       expect(box && box.width > 0 && box.height > 0).toBeTruthy()
+      expect(await canvas.evaluate((el: HTMLCanvasElement) => Boolean(
+        el.getContext('webgl2') || el.getContext('webgl'),
+      ))).toBe(true)
       expect(await map.count()).toBe(0)
     } else {
       // 2D：必须给出降级说明，且 SVG 上有可点击的建筑节点

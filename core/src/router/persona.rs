@@ -12,12 +12,18 @@ pub struct MatchRule {
 }
 
 impl MatchRule {
-    /// 消息（小写）命中任一关键词（小写子串）即视为命中。
+    /// 消息（小写）命中任一关键词；纯 ASCII 单词按词边界匹配，避免 hi 命中 this。
     pub fn matches(&self, message: &str) -> bool {
         let m = message.to_ascii_lowercase();
-        self.keywords
-            .iter()
-            .any(|kw| m.contains(&kw.to_ascii_lowercase()))
+        self.keywords.iter().any(|kw| {
+            let kw = kw.to_ascii_lowercase();
+            if !kw.is_empty() && kw.chars().all(|c| c.is_ascii_alphanumeric()) {
+                m.split(|c: char| !c.is_ascii_alphanumeric())
+                    .any(|token| token == kw)
+            } else {
+                m.contains(&kw)
+            }
+        })
     }
 }
 
@@ -44,9 +50,9 @@ pub struct PersonaCatalog {
 }
 
 impl PersonaCatalog {
-    /// 按 tier 查找首个匹配 persona。
+    /// 按 tier 查找首个**启用中**的 persona；禁用项不得被历史或复杂度提升重新启用。
     pub fn lookup(&self, tier: PersonaTier) -> Option<&Persona> {
-        self.personas.iter().find(|p| p.tier == tier)
+        self.personas.iter().find(|p| p.tier == tier && p.enabled)
     }
 
     /// 默认 catalog：5 档各一，tier 唯一且非空（MVP 内置）。

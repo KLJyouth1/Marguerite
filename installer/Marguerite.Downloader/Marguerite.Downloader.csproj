@@ -9,9 +9,8 @@
     <Nullable>disable</Nullable>
     <AssemblyName>MargueriteDownloader</AssemblyName>
     <RootNamespace>MargueriteDownloader</RootNamespace>
-    <Version>0.2.22</Version>
-    <FileVersion>0.2.22.0</FileVersion>
-    <AssemblyVersion>0.2.22.0</AssemblyVersion>
+    <!-- Version / FileVersion / AssemblyVersion 由 installer/build.ps1 以
+         /p:Version=... 注入，来源是真实载荷与 core/Cargo.toml，这里不留死数。 -->
     <Product>Marguerite Downloader</Product>
     <Company>Marguerite</Company>
     <Description>Cinematic downloader for Marguerite: the film plays a full pass before the installer opens</Description>
@@ -19,6 +18,11 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 构建期生成的通道常量（仓库、资产名、安装包匹配规则），不入库。 -->
+    <Compile Include="..\generated\Marguerite.Downloader\ChannelInfo.g.cs" Link="ChannelInfo.g.cs" />
+  </ItemGroup>
 
   <ItemGroup>
     <Resource Include="..\Marguerite.Setup\Assets\brand-mark.png">

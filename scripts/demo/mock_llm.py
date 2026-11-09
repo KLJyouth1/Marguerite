@@ -171,8 +171,12 @@ class Handler(BaseHTTPRequestHandler):
         raw = self.rfile.read(length) if length else b"{}"
         try:
             req = json.loads(raw or b"{}")
-        except json.JSONDecodeError:
-            req = {}
+        except json.JSONDecodeError as exc:
+            self._json({"error": f"invalid JSON: {exc.msg}"}, 400)
+            return
+        if not isinstance(req, dict):
+            self._json({"error": "request body must be a JSON object"}, 400)
+            return
 
         message, finish = _completion_message(req)
         model = req.get("model", "mock-model")

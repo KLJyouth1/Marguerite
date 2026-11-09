@@ -78,6 +78,19 @@ describe('actions', () => {
     expect(onClick).toHaveBeenCalledTimes(1)
   })
 
+  it('refuses to report success for native or ARIA disabled controls', () => {
+    const onClick = vi.fn()
+    document.body.innerHTML = `
+      <button data-testid="native-disabled" disabled>Save</button>
+      <button data-testid="aria-disabled" aria-disabled="true">Save</button>
+    `
+    document.querySelectorAll('button').forEach(button => button.addEventListener('click', onClick))
+
+    expect(clickTarget('testid:native-disabled')).toMatchObject({ ok: false })
+    expect(clickTarget('testid:aria-disabled')).toMatchObject({ ok: false })
+    expect(onClick).not.toHaveBeenCalled()
+  })
+
   it('fills an input so the value is readable afterwards', () => {
     document.body.innerHTML = '<input data-testid="q" value="" />'
     const input = document.querySelector('[data-testid="q"]') as HTMLInputElement

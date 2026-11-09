@@ -27,6 +27,7 @@ fn cfg(wire: WireApi, base_url: &str) -> LLMConfig {
         thinking: crate::model::thinking::ThinkingEffort::Off,
         context_window: 128_000,
         wire_api: wire,
+        capability: Default::default(),
     }
 }
 
@@ -417,7 +418,17 @@ fn tool_serialization_snapshot_matches_contract() {
     ]);
     assert_eq!(serde_json::Value::Array(chat), expected_chat, "Chat 快照除重复 Input 外不得有差异");
 
-    let (system, anthropic) = client.messages_to_anthropic(&sentinel_tool_round());
+    // Anthropic 的前缀缓存是**显式断点**，只在 profile 声明
+    // `cache.semantics = explicit_breakpoints` 时才挂 cache_control（W5.4）。
+    // 上面那份配置指向 DeepSeek（服务端自动前缀缓存），语义上就不该出现断点；
+    // 拿它去断言 Anthropic 快照等于要求「不该发生的事发生」。
+    let mut anthropic_cfg = cfg(WireApi::Chat, "https://api.anthropic.com");
+    anthropic_cfg.capability = serde_json::from_value(serde_json::json!({
+        "cache": { "semantics": "explicit_breakpoints" }
+    }))
+    .expect("capability fixture");
+    let anthropic_client = LLMClient::new(anthropic_cfg);
+    let (system, anthropic) = anthropic_client.messages_to_anthropic(&sentinel_tool_round());
     assert!(system.is_empty(), "本用例不应产生 system blocks");
     let expected_anthropic = serde_json::json!([
         {"role":"user","content":"写入一个文件"},
@@ -578,6 +589,8 @@ fn profile_with_provider(provider: &str, base_url: &str) -> ModelProfile {
         tier_caps_declared: false,
         wire_api: WireApi::Chat,
         capabilities: Default::default(),
+        capability: Default::default(),
+        deprecated: None,
     }
 }
 
@@ -710,6 +723,12 @@ async fn anthropic_body_enables_thinking_for_supported_claude_models() {
         api_key: "sk-test-key".into(),
         max_tokens: 8192,
         temperature: 0.7,
+        capability: declared_thinking("anthropic_thinking", serde_json::json!({
+            "off": {},
+            "normal": { "budget_tokens": 1024 },
+            "deep": { "budget_tokens": 4096 },
+            "max": { "budget_tokens": 8192 }
+        })),
         ..Default::default()
     });
     let body = crate::model::thinking::TURN_EFFORT
@@ -761,4 +780,214 @@ async fn anthropic_body_omits_thinking_for_claude_models_without_support() {
             "{model} 未开启思考时 temperature 必须保留：{body}"
         );
     }
+}
+
+fn declared_thinking(protocol: &str, efforts: serde_json::Value) -> crate::model::capability_contract::ModelCapabilityContract {
+    serde_json::from_value(serde_json::json!({
+        "thinking": {
+            "protocol": protocol,
+            "efforts": efforts,
+            "reasoning_billing": "separate"
+        }
+    }))
+    .expect("valid thinking contract")
+}
+
+#[test]
+fn declared_reasoning_effort_changes_chat_body_without_model_name_sniffing() {
+    let capability = declared_thinking("reasoning_effort", serde_json::json!({
+        "off": { "effort": "none" },
+        "normal": { "effort": "low" },
+        "deep": { "effort": "high" },
+        "max": { "effort": "max" }
+    }));
+    let client = LLMClient::new(LLMConfig {
+        model: "vendor-neutral-model".into(),
+        thinking: crate::model::thinking::ThinkingEffort::Deep,
+        capability,
+        ..Default::default()
+    });
+    let body = client.build_body(&[user("hi")], false, None);
+    assert_eq!(body["reasoning_effort"], "high");
+
+    let off = client.clone().with_thinking(crate::model::thinking::ThinkingEffort::Off);
+    assert_eq!(off.build_body(&[user("hi")], false, None)["reasoning_effort"], "none");
+}
+
+#[test]
+fn declared_reasoning_effort_changes_responses_body() {
+    let capability = declared_thinking("responses_reasoning", serde_json::json!({
+        "off": {},
+        "normal": { "effort": "low" },
+        "deep": { "effort": "medium" },
+        "max": { "effort": "high" }
+    }));
+    let client = LLMClient::new(LLMConfig {
+        model: "vendor-neutral-model".into(),
+        wire_api: WireApi::Responses,
+        thinking: crate::model::thinking::ThinkingEffort::Max,
+        capability,
+        ..Default::default()
+    });
+    let body = client.build_body(&[user("hi")], true, None);
+    assert_eq!(body["reasoning"]["effort"], "high");
+}
+
+#[test]
+fn declared_qwen_effort_writes_switch_and_explicit_budget() {
+    let capability = declared_thinking("qwen_thinking", serde_json::json!({
+        "off": {},
+        "normal": { "budget_tokens": 1024 },
+        "deep": { "budget_tokens": 4096 },
+        "max": { "budget_tokens": 8192 }
+    }));
+    let client = LLMClient::new(LLMConfig {
+        model: "vendor-neutral-model".into(),
+        thinking: crate::model::thinking::ThinkingEffort::Deep,
+        capability,
+        ..Default::default()
+    });
+    let body = client.build_body(&[user("hi")], false, None);
+    assert_eq!(body["enable_thinking"], true);
+    assert_eq!(body["thinking_budget"], 4096);
+
+    let off = client.clone().with_thinking(crate::model::thinking::ThinkingEffort::Off);
+    let off_body = off.build_body(&[user("hi")], false, None);
+    assert_eq!(off_body["enable_thinking"], false);
+    assert!(off_body.get("thinking_budget").is_none());
+}
+
+#[test]
+fn declared_glm_effort_writes_thinking_type_and_reasoning_effort() {
+    let capability = declared_thinking("glm_thinking", serde_json::json!({
+        "normal": { "effort": "low" },
+        "deep": { "effort": "high" },
+        "max": { "effort": "max" }
+    }));
+    let client = LLMClient::new(LLMConfig {
+        model: "vendor-neutral-model".into(),
+        thinking: crate::model::thinking::ThinkingEffort::Deep,
+        capability,
+        ..Default::default()
+    });
+    let body = client.build_body(&[user("hi")], false, None);
+    assert_eq!(body["thinking"]["type"], "enabled");
+    assert_eq!(body["reasoning_effort"], "high");
+}
+
+#[test]
+fn declared_anthropic_effort_writes_explicit_budget() {
+    let capability = declared_thinking("anthropic_thinking", serde_json::json!({
+        "off": {},
+        "normal": { "budget_tokens": 1024 },
+        "deep": { "budget_tokens": 4096 },
+        "max": { "budget_tokens": 8192 }
+    }));
+    let client = LLMClient::new(LLMConfig {
+        provider: LLMProvider::Anthropic,
+        model: "vendor-neutral-model".into(),
+        base_url: "https://api.anthropic.com".into(),
+        max_tokens: 8192,
+        thinking: crate::model::thinking::ThinkingEffort::Deep,
+        capability,
+        ..Default::default()
+    });
+    let body = client.build_body(&[user("hi")], false, None);
+    assert_eq!(body["thinking"]["type"], "enabled");
+    assert_eq!(body["thinking"]["budget_tokens"], 4096);
+    assert!(body.get("temperature").is_none());
+}
+
+fn declared_context(activation: serde_json::Value) -> crate::model::capability_contract::ModelCapabilityContract {
+    serde_json::from_value(serde_json::json!({
+        "context": {
+            "default_tokens": 200_000,
+            "max_tokens": 1_000_000,
+            "max_output_tokens": 65_536,
+            "activation": activation
+        }
+    }))
+    .expect("valid context contract")
+}
+
+#[test]
+fn expanded_context_applies_declared_beta_header_and_window() {
+    let client = LLMClient::new(LLMConfig {
+        provider: LLMProvider::Anthropic,
+        model: "claude-sonnet-4-5".into(),
+        base_url: "https://api.anthropic.com".into(),
+        capability: declared_context(serde_json::json!({
+            "kind": "header",
+            "name": "anthropic-beta",
+            "value": "context-1m-2025-08-07"
+        })),
+        ..Default::default()
+    });
+    let expanded = client.with_context_expansion(true);
+    assert_eq!(expanded.config.context_window, 1_000_000);
+    assert_eq!(
+        expanded.headers().get("anthropic-beta").unwrap(),
+        "context-1m-2025-08-07"
+    );
+
+    let collapsed = expanded.with_context_expansion(false);
+    assert_eq!(collapsed.config.context_window, 200_000);
+    assert!(collapsed.headers().get("anthropic-beta").is_none());
+}
+
+#[test]
+fn expanded_context_applies_declared_request_field_and_model_alias() {
+    let field_client = LLMClient::new(LLMConfig {
+        model: "vendor-neutral-model".into(),
+        capability: declared_context(serde_json::json!({
+            "kind": "request_field",
+            "name": "context_1m",
+            "value": true
+        })),
+        ..Default::default()
+    });
+    let field_body = field_client.with_context_expansion(true).build_body(&[user("hi")], false, None);
+    assert_eq!(field_body["context_1m"], true);
+
+    let alias_client = LLMClient::new(LLMConfig {
+        model: "vendor-neutral-model".into(),
+        capability: declared_context(serde_json::json!({
+            "kind": "model_alias",
+            "model": "vendor-1m-model"
+        })),
+        ..Default::default()
+    });
+    let alias_body = alias_client.with_context_expansion(true).build_body(&[user("hi")], false, None);
+    assert_eq!(alias_body["model"], "vendor-1m-model");
+}
+
+#[test]
+fn usage_parsers_keep_reasoning_tokens_separate() {
+    let chat = LLMClient::new(cfg(WireApi::Chat, "https://api.openai.com"));
+    let chat_response = chat.parse_response(serde_json::json!({
+        "choices": [{ "message": { "content": "answer" } }],
+        "usage": {
+            "prompt_tokens": 1000,
+            "completion_tokens": 50,
+            "total_tokens": 1050,
+            "completion_tokens_details": { "reasoning_tokens": 120 }
+        }
+    }).to_string()).unwrap();
+    assert_eq!(chat_response.usage.reasoning_tokens, 120);
+
+    let responses = LLMClient::new(cfg(WireApi::Responses, "https://api.openai.com"));
+    let responses_response = responses.parse_response(serde_json::json!({
+        "output": [{
+            "type": "message",
+            "role": "assistant",
+            "content": [{ "type": "output_text", "text": "answer" }]
+        }],
+        "usage": {
+            "input_tokens": 1000,
+            "output_tokens": 50,
+            "total_tokens": 1050,
+            "output_tokens_details": { "reasoning_tokens": 80 }
+        }
+    }).to_string()).unwrap();
+    assert_eq!(responses_response.usage.reasoning_tokens, 80);
 }

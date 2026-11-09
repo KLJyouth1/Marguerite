@@ -98,7 +98,7 @@ describe('GatewayFailureBanner four readable failure kinds', () => {
 
   it('names a handshake timeout when health is up but the WebSocket never connects', async () => {
     mocks.state = 'connecting'
-    vi.stubGlobal('fetch', healthOk('0.2.20'))
+    vi.stubGlobal('fetch', healthOk(__APP_VERSION__))
     const el = await mountBanner()
     await vi.advanceTimersByTimeAsync(16_500)
     await flush()
@@ -119,9 +119,28 @@ describe('GatewayFailureBanner four readable failure kinds', () => {
 
     const banner = el.querySelector('[data-testid="gateway-failure-banner"]')
     expect(banner?.textContent).toContain('The interface and gateway versions differ')
-    expect(banner?.textContent).toContain('0.2.20')
+    expect(banner?.textContent).toContain(__APP_VERSION__)
     expect(banner?.textContent).toContain('0.2.13')
     expect(el.querySelector('[data-testid="gateway-action-reload"]')).toBeTruthy()
+  })
+
+  it('does not schedule another health probe after unmount during an in-flight request', async () => {
+    let rejectRequest!: (error: Error) => void
+    const fetchMock = vi.fn(() => new Promise<Response>((_resolve, reject) => {
+      rejectRequest = reject
+    }))
+    vi.stubGlobal('fetch', fetchMock)
+    const el = await mountBanner()
+    const mounted = mountedApps.find(item => item.el === el)!
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    mounted.app.unmount()
+    mountedApps.splice(mountedApps.indexOf(mounted), 1)
+    rejectRequest(new Error('socket closed'))
+    await flush()
+    await vi.advanceTimersByTimeAsync(20_000)
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it('names network unreachable and offers retry plus connection settings', async () => {

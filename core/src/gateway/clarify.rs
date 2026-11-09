@@ -30,8 +30,8 @@
 //! 侧车自己也会为交互工具挂起抬澄清（它的 request_id 不在本注册表里）。与
 //! [`crate::gateway::approvals`] 同一口径：**先查本地注册表，未命中如实转发给侧车**
 //! （3s 超时，与 `py_call_timeout` 一致），两侧都没有 → 明确报错，绝不假成功；
-//! 选项标签之外的提交按自定义回答记录（`custom`），未知字段名进 `ignored_fields`
-//! 如实上报，不静默吞掉。
+//! 自由文本或 `allow_other` 题目的选项外提交按自定义回答记录（`custom`）；
+//! 非法选项、单选题的多余答案与未知字段名进 `ignored_fields` 如实上报，不静默吞掉。
 //!
 //! 会员/素材库探测字段维持三态诚实口径（[`crate::gateway::team::MembershipProbe`]）：
 //! 自动探测需要 computer-use 感知层（VLMM 接地 + 多步 UIA）才能完成，本 RPC 链路
@@ -320,8 +320,9 @@ fn submit_locked(
     })))
 }
 
-/// 把提交值分类成 [`Answer`]：命中选项标签进 `selected`，其余文本进 `custom`
-/// （「其他-自填」与多选混合都走这条口径）。全空白 → `None`（不算回答）。
+/// 把提交值分类成 [`Answer`]：命中选项标签进 `selected`；自由文本或
+/// `allow_other` 题目的选项外文本进 `custom`。非多选题只接受一个答案，
+/// 非法选项与多余答案都返回 `None`，由调用方列入 `ignored_fields`。
 fn classify_answer(q: &Question, value: &Value) -> Option<Answer> {
     let strings = value_strings(value);
     let mut selected: Vec<String> = Vec::new();
@@ -329,9 +330,14 @@ fn classify_answer(q: &Question, value: &Value) -> Option<Answer> {
     for s in strings {
         if q.options.iter().any(|o| o.label == s) {
             selected.push(s);
-        } else if custom.is_none() {
+        } else if (q.options.is_empty() || q.allow_other) && custom.is_none() {
             custom = Some(s);
+        } else {
+            return None;
         }
+    }
+    if !q.multi_select && selected.len() + usize::from(custom.is_some()) > 1 {
+        return None;
     }
     if selected.is_empty() && custom.is_none() {
         return None;
@@ -829,6 +835,52 @@ mod clarify_chain_tests {
         .await
         .expect_err("过期 request_id 必须拒收");
         assert_eq!(err.code, "CLARIFY_REQUEST_NOT_FOUND");
+    }
+
+    #[test]
+    fn answer_classification_enforces_choice_and_custom_constraints() {
+        let single = Question {
+            id: "choice".into(),
+            header: None,
+            question: "单选".into(),
+            options: vec![
+                crate::mode::ask::QuestionOption {
+                    label: "甲".into(),
+                    description: None,
+                },
+                crate::mode::ask::QuestionOption {
+                    label: "乙".into(),
+                    description: None,
+                },
+            ],
+            multi_select: false,
+            allow_other: false,
+            depends_on: None,
+        };
+        assert!(classify_answer(&single, &json!("未开放自填")).is_none());
+        assert!(classify_answer(&single, &json!(["甲", "乙"])).is_none());
+
+        let mut with_other = single.clone();
+        with_other.allow_other = true;
+        let custom = classify_answer(&with_other, &json!("其他自填")).expect("允许自填");
+        assert!(custom.selected.is_empty());
+        assert_eq!(custom.custom.as_deref(), Some("其他自填"));
+        assert!(classify_answer(&with_other, &json!(["甲", "其他自填"])).is_none());
+
+        let mut multi = with_other;
+        multi.multi_select = true;
+        let mixed = classify_answer(&multi, &json!(["甲", "乙", "其他自填"]))
+            .expect("多选应允许选项与一个自填值");
+        assert_eq!(mixed.selected, vec!["甲", "乙"]);
+        assert_eq!(mixed.custom.as_deref(), Some("其他自填"));
+
+        let free_text = Question {
+            options: Vec::new(),
+            ..single
+        };
+        let answer = classify_answer(&free_text, &json!("自由输入"))
+            .expect("无选项的自由文本题不应受 allow_other 限制");
+        assert_eq!(answer.custom.as_deref(), Some("自由输入"));
     }
 
     #[test]

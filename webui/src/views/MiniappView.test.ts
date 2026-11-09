@@ -185,6 +185,92 @@ describe('MiniappView', () => {
     expect(el.textContent).not.toContain('missing-appid')
   })
 
+  it('生成返回 ok:false：显示后端 error，不创建空结果卡', async () => {
+    h.call.mockResolvedValueOnce({ ok: false, code: 'INVALID_REQUEST', error: 'brief cannot be empty' })
+    const el = await mountView()
+    const input = el.querySelector<HTMLInputElement>('[data-testid="miniapp-brief"]')!
+    input.value = '触发业务失败'
+    input.dispatchEvent(new Event('input'))
+    await nextTick()
+    clickButton(el, i18n.global.t('miniapp.generate'))
+    await flush()
+    await flush()
+
+    expect(el.querySelector('[role="status"]')?.textContent).toContain('brief cannot be empty')
+    expect(el.querySelector('[data-testid="miniapp-files"]')).toBeNull()
+    expect(toasts.value.some(t => t.tone === 'danger' && t.message.includes('brief cannot be empty'))).toBe(true)
+  })
+
+  it('修复返回 ok:false：不显示固定修复数，也不覆盖既有问题清单', async () => {
+    h.call.mockResolvedValueOnce({
+      root: 'D:/ws/generated/miniapp/wechat-failed-fix',
+      platform: 'wechat',
+      files: ['app.json'],
+      overwritten: [],
+      skipped_existing: [],
+    })
+    const el = await mountView()
+    const input = el.querySelector<HTMLInputElement>('[data-testid="miniapp-brief"]')!
+    input.value = '修复失败'
+    input.dispatchEvent(new Event('input'))
+    await nextTick()
+    clickButton(el, i18n.global.t('miniapp.generate'))
+    await flush()
+
+    h.call.mockResolvedValueOnce({
+      issues: [{ file: 'project.config.json', line: 1, rule: 'missing-appid', message: '缺 appid 占位' }],
+    })
+    clickButton(el, i18n.global.t('miniapp.diagnose'))
+    await flush()
+    await flush()
+    expect(el.textContent).toContain('missing-appid')
+
+    h.call.mockResolvedValueOnce({ ok: false, code: 'NOT_FOUND', error: 'project root missing' })
+    clickButton(el, i18n.global.t('miniapp.fix'))
+    await flush()
+    await flush()
+
+    expect(el.querySelector('[role="status"]')?.textContent).toContain('project root missing')
+    expect(el.querySelector('[role="status"]')?.textContent).not.toContain(i18n.global.t('miniapp.fixed'))
+    expect(el.textContent).toContain('missing-appid')
+    expect(h.call.mock.calls.filter(([method]) => method === 'miniapp.diagnose')).toHaveLength(1)
+  })
+
+  it('修复后复诊 ok:false：显示后端 error，不伪报修复成功或清空既有问题', async () => {
+    h.call.mockResolvedValueOnce({
+      root: 'D:/ws/generated/miniapp/wechat-rediagnose-failed',
+      platform: 'wechat',
+      files: ['app.json'],
+      overwritten: [],
+      skipped_existing: [],
+    })
+    const el = await mountView()
+    const input = el.querySelector<HTMLInputElement>('[data-testid="miniapp-brief"]')!
+    input.value = '复诊失败'
+    input.dispatchEvent(new Event('input'))
+    await nextTick()
+    clickButton(el, i18n.global.t('miniapp.generate'))
+    await flush()
+
+    h.call.mockResolvedValueOnce({
+      issues: [{ file: 'project.config.json', line: 1, rule: 'missing-appid', message: '缺 appid 占位' }],
+    })
+    clickButton(el, i18n.global.t('miniapp.diagnose'))
+    await flush()
+    await flush()
+
+    h.call.mockResolvedValueOnce({ fixed: 1, remaining: 0 })
+    h.call.mockResolvedValueOnce({ ok: false, code: 'IO_ERROR', error: 'diagnose unavailable' })
+    clickButton(el, i18n.global.t('miniapp.fix'))
+    await flush()
+    await flush()
+
+    expect(el.querySelector('[role="status"]')?.textContent).toContain('diagnose unavailable')
+    expect(el.querySelector('[role="status"]')?.textContent).not.toContain(i18n.global.t('miniapp.fixed'))
+    expect(el.textContent).toContain('missing-appid')
+    expect(toasts.value.some(t => t.tone === 'danger' && t.message.includes('diagnose unavailable'))).toBe(true)
+  })
+
   it('/miniapp 路由注册进 sharedRoutes（Work 分组，miniapp.* 元信息）', () => {
     const route = sharedRoutes.find((r) => r.path === '/miniapp')
     expect(route).toBeDefined()

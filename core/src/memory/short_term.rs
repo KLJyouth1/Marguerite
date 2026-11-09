@@ -19,12 +19,12 @@ use crate::memory::lexical;
 use crate::persistence::config::Config;
 use crate::types::Message;
 
-/// 会话摘要
+/// 会话检索快照/滚动摘要（结构名与 `summary` 字段为兼容既有 RPC/库 schema 而保留）
 #[derive(Debug, Clone)]
 pub struct SessionSummary {
     /// 会话 ID
     pub session_id: String,
-    /// 摘要内容
+    /// 默认是调用方传入的末条快照；显式开启滚动摘要后为带来源 ref 的 v1 文本
     pub summary: String,
     /// 消息数量
     pub message_count: usize,
@@ -188,6 +188,289 @@ pub fn max_sessions_from_config() -> usize {
         .max(1)
 }
 
+/// 滚动摘要格式版本与输出上限。格式只承载抽取原文与来源 ref，不生成无法核对的新事实。
+const ROLLING_SUMMARY_HEADER: &str = "## 短期滚动摘要 v1";
+const ROLLING_SUMMARY_MAX_CHARS: usize = 6000;
+const ROLLING_SUMMARY_BOUNDED_CHARS: usize = 600;
+const ROLLING_MESSAGE_HEAD: usize = 400;
+const ROLLING_MESSAGE_TAIL: usize = 200;
+
+#[derive(Debug, Clone)]
+struct RollingItem {
+    section: String,
+    reference: String,
+    text: String,
+}
+
+fn rolling_message_parts(message: &Message) -> (&'static str, String) {
+    match message {
+        Message::User { content, .. } => ("user", content.clone()),
+        Message::Assistant { content, .. } => ("assistant", content.clone()),
+        Message::System { content, .. } => ("system", content.clone()),
+        Message::Tool { name, output, .. } => ("tool", format!("[{name}] {output}")),
+    }
+}
+
+fn rolling_snip(text: &str) -> String {
+    // v1 是逐行结构：先把原始消息折成一行，避免下一轮解析丢掉换行后的头尾证据。
+    let normalized = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let chars: Vec<char> = normalized.chars().collect();
+    if chars.len() <= ROLLING_MESSAGE_HEAD + ROLLING_MESSAGE_TAIL {
+        return normalized;
+    }
+    let head: String = chars[..ROLLING_MESSAGE_HEAD].iter().collect();
+    let tail: String = chars[chars.len() - ROLLING_MESSAGE_TAIL..].iter().collect();
+    format!(
+        "{head} …[省略 {} 字符]… {tail}",
+        chars.len() - ROLLING_MESSAGE_HEAD - ROLLING_MESSAGE_TAIL
+    )
+}
+
+fn rolling_contains_any(text: &str, needles: &[&str]) -> bool {
+    needles.iter().any(|needle| text.contains(needle))
+}
+
+/// 有界模式先丢低信号文本；包含决策、未完成事项或失败信号时，即使短也保留。
+fn rolling_is_low_signal(text: &str) -> bool {
+    let trimmed = text.trim();
+    if rolling_contains_any(
+        trimmed,
+        &["决定", "方案", "下一步", "待办", "失败", "错误", "阻塞", "报错", "failed", "error", "blocked", "TODO"],
+    ) {
+        return false;
+    }
+    let courtesy = ["好的", "谢谢", "收到", "确认", "ok", "thanks"];
+    let status = ["已完成", "已保存", "已记录", "已更新", "正在运行", "准备执行", "目前"];
+    courtesy.iter().any(|word| trimmed.contains(word))
+        || status.iter().any(|word| trimmed.contains(word))
+        || trimmed.chars().count() <= 3
+}
+
+fn rolling_bounded_text(text: &str) -> String {
+    let normalized = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let chars: Vec<char> = normalized.chars().collect();
+    if chars.len() <= 140 {
+        return normalized;
+    }
+    format!("{}…", chars[..140].iter().collect::<String>())
+}
+
+fn rolling_ref_is_valid(session_id: &str, reference: &str) -> bool {
+    if reference == "legacy-snapshot" {
+        return true;
+    }
+    reference
+        .strip_prefix(&format!("{session_id}#m"))
+        .and_then(|n| n.parse::<usize>().ok())
+        .is_some_and(|n| n > 0)
+}
+
+/// 读取上一份 v1 摘要的结构化条目。任何来源不明或伪造 ref 都使本次生成失败，
+/// 由调用方逐字回退到旧快照，而不是把不可核对的内容继续滚动下去。
+fn parse_rolling_items(session_id: &str, summary: &str) -> Result<Vec<RollingItem>> {
+    let mut section = String::new();
+    let mut items = Vec::new();
+    for line in summary.lines().skip(1) {
+        if let Some(next) = line.strip_prefix("## ") {
+            section = next.trim().to_string();
+            continue;
+        }
+        let Some(rest) = line.strip_prefix("- [") else {
+            continue;
+        };
+        let Some((reference, text)) = rest.split_once("] ") else {
+            return Err(anyhow::anyhow!("滚动摘要条目缺少 ref 分隔符"));
+        };
+        if !rolling_ref_is_valid(session_id, reference) {
+            return Err(anyhow::anyhow!("滚动摘要包含无法核对的 ref"));
+        }
+        items.push(RollingItem {
+            section: section.clone(),
+            reference: reference.to_string(),
+            text: text.to_string(),
+        });
+    }
+    if items.is_empty() {
+        return Err(anyhow::anyhow!("滚动摘要没有可验证条目"));
+    }
+    Ok(items)
+}
+
+/// 用「上一份 v1 摘要 + 当前完整消息窗口」生成下一份摘要。
+/// 返回 `(文本, 已编号消息总数)`；旧非 v1 快照只以 `legacy-snapshot` 保留，
+/// 不参与编号，避免为无法确认原位置的旧数据伪造 m1/m2。
+fn build_rolling_summary(
+    session_id: &str,
+    previous: Option<(&str, usize)>,
+    messages: &[Message],
+    max_chars: usize,
+) -> Result<(String, usize)> {
+    let bounded = max_chars < ROLLING_SUMMARY_MAX_CHARS;
+    let mut base = 0usize;
+    let mut items = match previous {
+        Some((text, count)) if text.starts_with(ROLLING_SUMMARY_HEADER) => {
+            if count == 0 {
+                return Err(anyhow::anyhow!("滚动摘要计数与来源范围不一致"));
+            }
+            base = count;
+            parse_rolling_items(session_id, text)?
+        }
+        Some((text, _)) if !text.trim().is_empty() => vec![RollingItem {
+            section: "旧快照".to_string(),
+            reference: "legacy-snapshot".to_string(),
+            text: rolling_snip(text),
+        }],
+        _ => Vec::new(),
+    };
+
+    let has_goal = items.iter().any(|item| item.section == "目标");
+    let mut goal_added = has_goal;
+    let mut role_counts = [0usize; 4];
+    for (index, message) in messages.iter().enumerate() {
+        let (role, raw) = rolling_message_parts(message);
+        let text = raw.trim();
+        role_counts[match role {
+            "user" => 0,
+            "assistant" => 1,
+            "tool" => 2,
+            _ => 3,
+        }] += 1;
+        if text.is_empty() {
+            continue;
+        }
+        let reference = format!("{session_id}#m{}", base + index + 1);
+        let add = |items: &mut Vec<RollingItem>, section: &str| {
+            items.push(RollingItem {
+                section: section.to_string(),
+                reference: reference.clone(),
+                text: rolling_snip(text),
+            });
+        };
+        if !goal_added && role == "user" && (!bounded || !rolling_is_low_signal(text)) {
+            add(&mut items, "目标");
+            goal_added = true;
+        }
+        if rolling_contains_any(
+            text,
+            &["决定", "方案", "选择", "采用", "decided", "choose"],
+        ) {
+            add(&mut items, "关键决策");
+        }
+        if rolling_contains_any(text, &["接下来", "下一步", "待办", "需要", "Next", "TODO"])
+        {
+            add(&mut items, "下一步");
+        }
+        if role == "tool" {
+            add(&mut items, "工具与文件");
+        }
+        if bounded
+            && rolling_contains_any(
+                text,
+                &["失败", "错误", "阻塞", "报错", "failed", "error", "blocked"],
+            )
+        {
+            add(&mut items, "失败与阻塞");
+        }
+        if (role == "user" || role == "assistant") && (!bounded || !rolling_is_low_signal(text)) {
+            add(&mut items, "进展");
+        }
+    }
+    if items.is_empty() {
+        return Err(anyhow::anyhow!("窗口没有可摘要内容"));
+    }
+
+    let mut seen = std::collections::HashSet::new();
+    items.retain(|item| {
+        seen.insert((
+            item.section.clone(),
+            item.reference.clone(),
+            item.text.clone(),
+        ))
+    });
+    let total = base + messages.len();
+    let legacy_prefix = if items.iter().any(|item| item.reference == "legacy-snapshot") {
+        "legacy-snapshot + "
+    } else {
+        ""
+    };
+    let mut out = if bounded {
+        format!(
+            "{ROLLING_SUMMARY_HEADER}\n- 覆盖: {legacy_prefix}{session_id}#m1-m{total}；本轮 {} 条\n",
+            messages.len()
+        )
+    } else {
+        format!(
+            "{ROLLING_SUMMARY_HEADER}\n- 覆盖: {legacy_prefix}{session_id}#m1-m{total}；本轮 {} 条（user={} assistant={} tool={} system={}）\n",
+            messages.len(), role_counts[0], role_counts[1], role_counts[2], role_counts[3]
+        )
+    };
+    if out.chars().count() > max_chars {
+        return Err(anyhow::anyhow!("滚动摘要来源元数据超过输出预算"));
+    }
+    let sections: Vec<(&str, usize, bool)> = if bounded {
+        vec![
+            ("目标", 1, true),
+            ("关键决策", 4, false),
+            ("下一步", 4, false),
+            ("失败与阻塞", 4, false),
+            ("进展", 8, false),
+            ("工具与文件", 2, false),
+            ("旧快照", 1, true),
+        ]
+    } else {
+        vec![
+            ("目标", 1, true),
+            ("进展", 8, false),
+            ("关键决策", 8, false),
+            ("下一步", 8, false),
+            ("工具与文件", 8, false),
+            ("旧快照", 1, true),
+        ]
+    };
+    const TRUNCATED_NOTE: &str = "- 其余条目因输出预算省略\n";
+    'sections: for (section, cap, keep_first) in sections {
+        let selected: Vec<RollingItem> = items
+            .iter()
+            .filter(|item| item.section == section)
+            .cloned()
+            .collect();
+        if selected.is_empty() {
+            continue;
+        }
+        let start = if keep_first {
+            0
+        } else {
+            selected.len().saturating_sub(cap)
+        };
+        out.push_str(&format!("## {section}\n"));
+        for item in selected.into_iter().skip(start).take(cap) {
+            let text = if bounded {
+                rolling_bounded_text(&item.text)
+            } else {
+                item.text
+            };
+            let line = format!("- [{}] {}\n", item.reference, text);
+            if out.chars().count() + line.chars().count() + TRUNCATED_NOTE.chars().count()
+                > max_chars
+            {
+                out.push_str(TRUNCATED_NOTE);
+                break 'sections;
+            }
+            out.push_str(&line);
+        }
+    }
+    // 输出也必须重新过来源校验：后续窗口只消费通过这道闸的摘要。
+    parse_rolling_items(session_id, &out)?;
+    Ok((out, total))
+}
+
+/// 短期滚动摘要开关（生产构造点注入；配置读取失败时保持质量门槛选定的默认关闭）。
+pub fn rolling_summary_from_config() -> bool {
+    Config::load()
+        .map(|c| c.memory.short_term_rolling_summary_enabled)
+        .unwrap_or(false)
+}
+
 /// 短期记忆
 ///
 /// 跨会话的全文搜索，使用 SQLite FTS5 实现。
@@ -196,17 +479,42 @@ pub struct ShortTermMemory {
     db_path: PathBuf,
     db: Option<Connection>,
     max_sessions: usize,
+    rolling_summary: bool,
+    rolling_summary_max_chars: usize,
+    rolling_fallback: bool,
 }
 
 impl ShortTermMemory {
-    /// 创建短期记忆（默认留存 `DEFAULT_MAX_SESSIONS`；生产入口用
-    /// [`with_max_sessions`] 注入配置值）
+    /// 创建短期记忆（默认旧末条快照；滚动摘要需由配置或测试显式开启）。
     pub fn new(path: &Path) -> Self {
         Self {
             db_path: path.to_path_buf(),
             db: None,
             max_sessions: DEFAULT_MAX_SESSIONS,
+            rolling_summary: false,
+            rolling_summary_max_chars: ROLLING_SUMMARY_BOUNDED_CHARS,
+            rolling_fallback: true,
         }
+    }
+
+    /// 显式选择滚动摘要或旧末条快照；关闭后写入字段与升级前完全一致。
+    pub fn with_rolling_summary(mut self, enabled: bool) -> Self {
+        self.rolling_summary = enabled;
+        self
+    }
+
+    /// 测量对照：生产开启路径固定为仅兜底；仅测试可复现旧的额外候选策略。
+    #[cfg(test)]
+    fn with_rolling_fallback(mut self, fallback: bool) -> Self {
+        self.rolling_fallback = fallback;
+        self
+    }
+
+    /// 测量与回归专用：保留无界 v1 对照，同时让生产开启路径使用 600 字符硬上限。
+    #[cfg(test)]
+    fn with_rolling_summary_budget_chars(mut self, max_chars: usize) -> Self {
+        self.rolling_summary_max_chars = max_chars.max(200);
+        self
     }
 
     /// 覆盖留存上限（配置项 `memory.short_term_max_sessions` 的注入点）。
@@ -221,6 +529,10 @@ impl ShortTermMemory {
     /// （`sessions` 表 / 无 `search_text` 列 / FTS 索引的是原始 `summary`）。
     pub fn init(&mut self) -> Result<()> {
         let db = Connection::open(&self.db_path)?;
+        // 跨进程并发前置条件（WAL + 等锁 5s）：详见 [`crate::memory::tune_connection`]。
+        // 写滚动摘要时会同时动主表与两张 FTS 虚表，rollback journal 下是库级排他锁，
+        // 与网关/侧车并发时极易撞出 SQLITE_BUSY。
+        crate::memory::tune_connection(&db)?;
         db.execute_batch(
             "CREATE TABLE IF NOT EXISTS short_term_sessions (
                 session_id TEXT PRIMARY KEY,
@@ -250,6 +562,24 @@ impl ShortTermMemory {
         db.execute_batch(
             "CREATE INDEX IF NOT EXISTS idx_sts_agent ON short_term_sessions(agent_id);",
         )?;
+        // 原文与滚动摘要双轨：原 `summary/search_text` 永远保留末条快照，
+        // 新列只承载可选摘要，检索因此可以先原文、零命中再兜底，而不扩大候选集。
+        crate::bot::migration::ensure_column(
+            &db,
+            "marguerite_short_term.db",
+            "short_term_sessions",
+            "rolling_summary",
+            "TEXT NOT NULL DEFAULT ''",
+        )
+        .map_err(|e| anyhow::anyhow!(e))?;
+        crate::bot::migration::ensure_column(
+            &db,
+            "marguerite_short_term.db",
+            "short_term_sessions",
+            "rolling_search_text",
+            "TEXT NOT NULL DEFAULT ''",
+        )
+        .map_err(|e| anyhow::anyhow!(e))?;
 
         // 迁移 ①：旧库的 `sessions` 表 → `short_term_sessions`（schema 漂移修复，幂等）。
         //
@@ -352,8 +682,7 @@ impl ShortTermMemory {
             let rows: Vec<(i64, String)> = db
                 .prepare("SELECT rowid, summary FROM short_term_sessions")?
                 .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
-                .filter_map(|r| r.ok())
-                .collect();
+                .collect::<rusqlite::Result<Vec<_>>>()?;
             {
                 let mut stmt =
                     db.prepare("UPDATE short_term_sessions SET search_text = ?1 WHERE rowid = ?2")?;
@@ -373,6 +702,13 @@ impl ShortTermMemory {
         db.execute_batch(
             "INSERT INTO short_term_sessions_fts(short_term_sessions_fts) VALUES('rebuild');",
         )?;
+        db.execute_batch(
+            "CREATE VIRTUAL TABLE IF NOT EXISTS short_term_rolling_fts USING fts5(
+                session_id UNINDEXED, rolling_search_text,
+                content='short_term_sessions', content_rowid='rowid'
+            );
+            INSERT INTO short_term_rolling_fts(short_term_rolling_fts) VALUES('rebuild');",
+        )?;
 
         self.db = Some(db);
         Ok(())
@@ -385,7 +721,7 @@ impl ShortTermMemory {
             .ok_or_else(|| anyhow::anyhow!("Database not initialized"))
     }
 
-    /// 存储会话摘要
+    /// 存储调用方提供的会话快照；`messages` 只贡献消息数量，不全文落盘
     pub fn store_session(
         &mut self,
         session_id: &str,
@@ -395,7 +731,7 @@ impl ShortTermMemory {
         self.store_session_scoped(session_id, summary, messages, None)
     }
 
-    /// 存储会话摘要并写入 bot 归属（`None` = 旧共享语义）。
+    /// 存储会话快照并写入 bot 归属（`None` = 旧共享语义）。
     pub fn store_session_scoped(
         &mut self,
         session_id: &str,
@@ -406,44 +742,114 @@ impl ShortTermMemory {
         let agent_id = agent_id.map(str::trim).filter(|s| !s.is_empty());
         let db = self.db()?;
         let now = Utc::now().to_rfc3339();
-        let message_count = messages.len();
-        let search_text = normalize_for_index(summary);
+        let previous = if self.rolling_summary {
+            db.query_row(
+                "SELECT summary, rolling_summary, rolling_search_text, message_count FROM short_term_sessions WHERE session_id = ?1",
+                rusqlite::params![session_id],
+                |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, String>(2)?,
+                        row.get::<_, i64>(3)?,
+                    ))
+                },
+            )
+            .optional()?
+        } else {
+            None
+        };
+        let (stored_rolling, message_count) = if self.rolling_summary {
+            let previous_view = previous.as_ref().map(
+                |(original, rolling, _, count)| {
+                    if rolling.is_empty() {
+                        (original.as_str(), 0usize)
+                    } else {
+                        (rolling.as_str(), (*count).max(0) as usize)
+                    }
+                },
+            );
+            match build_rolling_summary(
+                session_id,
+                previous_view,
+                messages,
+                self.rolling_summary_max_chars,
+            ) {
+                Ok((text, count)) => (text, count),
+                Err(error) => {
+                    tracing::warn!(%error, session = %session_id, "滚动摘要生成或来源校验失败，仅保留末条快照");
+                    (String::new(), messages.len())
+                }
+            }
+        } else {
+            (String::new(), messages.len())
+        };
+        // 原文字段永远不改成摘要：关闭时逐字保持旧行为，开启时也让原文优先检索。
+        let stored_summary = summary.to_string();
+        let search_text = normalize_for_index(&stored_summary);
+        let rolling_search_text = if stored_rolling.is_empty() {
+            String::new()
+        } else {
+            normalize_for_index(&stored_rolling)
+        };
+        let tx = db.unchecked_transaction()?;
 
         // 先撤销旧行的 FTS 条目。外部内容 FTS5 **必须**用 `'delete'` 指令，直接
         // `DELETE`/`UPDATE` 不被支持。⚠️ 该指令要求的是**当前索引里的列值**，所以传的是
         // 旧的 `search_text`（不是新算出来的那个），列也必须与虚表定义逐一对应。
         // 历史缺陷：只 INSERT 不 DELETE —— session_id 是文本主键，`INSERT OR REPLACE`
         // 会换掉 rowid，旧 FTS 行遂成孤儿，每次沉淀泄漏一行、永不回收（跨轮无限增长）。
-        if let Some((old_rowid, old_search_text)) = db
+        if let Some((old_rowid, old_search_text, old_rolling_search_text)) = tx
             .query_row(
-                "SELECT rowid, search_text FROM short_term_sessions WHERE session_id = ?1",
+                "SELECT rowid, search_text, rolling_search_text FROM short_term_sessions WHERE session_id = ?1",
                 rusqlite::params![session_id],
-                |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)),
+                |r| {
+                    Ok((
+                        r.get::<_, i64>(0)?,
+                        r.get::<_, String>(1)?,
+                        r.get::<_, String>(2)?,
+                    ))
+                },
             )
             .optional()?
         {
-            db.execute(
+            tx.execute(
                 "INSERT INTO short_term_sessions_fts(short_term_sessions_fts, rowid, session_id, search_text)
                  VALUES('delete', ?1, ?2, ?3)",
                 rusqlite::params![old_rowid, session_id, old_search_text],
             )?;
+            if !old_rolling_search_text.is_empty() {
+                tx.execute(
+                    "INSERT INTO short_term_rolling_fts(short_term_rolling_fts, rowid, session_id, rolling_search_text)
+                     VALUES('delete', ?1, ?2, ?3)",
+                    rusqlite::params![old_rowid, session_id, old_rolling_search_text],
+                )?;
+            }
         }
 
-        db.execute(
-            "INSERT OR REPLACE INTO short_term_sessions (session_id, summary, search_text, message_count, created_at, updated_at, agent_id)
-             VALUES (?1, ?2, ?3, ?4, COALESCE((SELECT created_at FROM short_term_sessions WHERE session_id = ?1), ?5), ?5, ?6)",
-            rusqlite::params![session_id, summary, search_text, message_count as i32, now, agent_id],
+        tx.execute(
+            "INSERT OR REPLACE INTO short_term_sessions (session_id, summary, search_text, message_count, created_at, updated_at, agent_id, rolling_summary, rolling_search_text)
+             VALUES (?1, ?2, ?3, ?4, COALESCE((SELECT created_at FROM short_term_sessions WHERE session_id = ?1), ?5), ?5, ?6, ?7, ?8)",
+            rusqlite::params![session_id, stored_summary, search_text, message_count as i32, now, agent_id, stored_rolling, rolling_search_text],
         )?;
 
         // 同步 FTS 索引（新行）
-        db.execute(
+        tx.execute(
             "INSERT INTO short_term_sessions_fts (rowid, session_id, search_text)
              VALUES ((SELECT rowid FROM short_term_sessions WHERE session_id = ?1), ?1, ?2)",
             rusqlite::params![session_id, search_text],
         )?;
+        if !rolling_search_text.is_empty() {
+            tx.execute(
+                "INSERT INTO short_term_rolling_fts (rowid, session_id, rolling_search_text)
+                 VALUES ((SELECT rowid FROM short_term_sessions WHERE session_id = ?1), ?1, ?2)",
+                rusqlite::params![session_id, rolling_search_text],
+            )?;
+        }
 
-        // 强制最大会话数限制
-        self.enforce_max_sessions()?;
+        // 内容、索引与淘汰必须作为一次提交；任一步失败由事务回滚。
+        Self::enforce_max_sessions(&tx, self.max_sessions)?;
+        tx.commit()?;
 
         Ok(())
     }
@@ -458,6 +864,7 @@ impl ShortTermMemory {
 
     /// 按 bot 归属检索：`Legacy` 只命中 `agent_id IS NULL`（迁移前全部行），
     /// `Bot(id)` 命中 `NULL + 本 bot`，**永不命中其他 bot 的摘要**。
+    /// 滚动摘要开启时固定先查原文；只有原文零命中才查摘要，不在同一查询中合并两套候选。
     pub fn search_scoped(
         &self,
         query: &str,
@@ -468,6 +875,16 @@ impl ShortTermMemory {
             // 一个词元都没有 = 没有条件。如实返回空，绝不退化成「匹配全部」。
             return Ok(Vec::new());
         };
+        if self.rolling_summary && self.rolling_fallback {
+            let original = self.search_match_scoped(&expression, limit, scope)?;
+            if !original.is_empty() {
+                return Ok(original);
+            }
+            return self.search_rolling_match_scoped(&expression, limit, scope);
+        }
+        if self.rolling_summary {
+            return self.search_rolling_match_scoped(&expression, limit, scope);
+        }
         self.search_match_scoped(&expression, limit, scope)
     }
 
@@ -521,9 +938,45 @@ impl ShortTermMemory {
                     })
                 },
             )?
-            .filter_map(|r| r.ok())
-            .collect();
+            .collect::<rusqlite::Result<Vec<_>>>()?;
 
+        Ok(results)
+    }
+
+    /// 滚动摘要检索：仅由“额外候选对照”或“原文零命中后的兜底”调用。
+    fn search_rolling_match_scoped(
+        &self,
+        expression: &str,
+        limit: usize,
+        scope: crate::bot::RecallScope<'_>,
+    ) -> Result<Vec<SessionSummary>> {
+        let db = self.db()?;
+        let scope_owner = scope.owner();
+        let mut stmt = db.prepare(
+            "SELECT s.session_id, COALESCE(NULLIF(s.rolling_summary, ''), s.summary), s.message_count, s.created_at, s.updated_at, fts.rank
+             FROM short_term_rolling_fts fts
+             JOIN short_term_sessions s ON s.rowid = fts.rowid
+             WHERE short_term_rolling_fts MATCH ?1
+               AND ((?2 IS NULL AND s.agent_id IS NULL)
+                    OR (?2 IS NOT NULL AND (s.agent_id IS NULL OR s.agent_id = ?2)))
+             ORDER BY rank
+             LIMIT ?3",
+        )?;
+        let results = stmt
+            .query_map(
+                rusqlite::params![expression, scope_owner, limit as i64],
+                |row| {
+                    Ok(SessionSummary {
+                        session_id: row.get(0)?,
+                        summary: row.get(1)?,
+                        message_count: row.get::<_, i32>(2)? as usize,
+                        created_at: row.get(3)?,
+                        updated_at: row.get(4)?,
+                        rank: Some(row.get::<_, f64>(5)?),
+                    })
+                },
+            )?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
         Ok(results)
     }
 
@@ -531,7 +984,7 @@ impl ShortTermMemory {
     pub fn get_recent_sessions(&self, n: usize) -> Result<Vec<SessionSummary>> {
         let db = self.db()?;
         let mut stmt = db.prepare(
-            "SELECT session_id, summary, message_count, created_at, updated_at
+            "SELECT session_id, COALESCE(NULLIF(rolling_summary, ''), summary), message_count, created_at, updated_at
              FROM short_term_sessions ORDER BY updated_at DESC LIMIT ?1",
         )?;
 
@@ -546,8 +999,7 @@ impl ShortTermMemory {
                     rank: None,
                 })
             })?
-            .filter_map(|r| r.ok())
-            .collect();
+            .collect::<rusqlite::Result<Vec<_>>>()?;
 
         Ok(results)
     }
@@ -555,26 +1007,41 @@ impl ShortTermMemory {
     /// 删除会话
     pub fn delete_session(&self, session_id: &str) -> Result<()> {
         let db = self.db()?;
+        let tx = db.unchecked_transaction()?;
         // 外部内容 FTS5：先用 `'delete'` 指令撤销索引条目（直接 DELETE 不被支持），
         // 再删内容行 —— 顺序不能反，否则取不到旧 rowid 与**索引里的那份列值**。
-        if let Some((rowid, search_text)) = db
+        if let Some((rowid, search_text, rolling_search_text)) = tx
             .query_row(
-                "SELECT rowid, search_text FROM short_term_sessions WHERE session_id = ?1",
+                "SELECT rowid, search_text, rolling_search_text FROM short_term_sessions WHERE session_id = ?1",
                 rusqlite::params![session_id],
-                |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)),
+                |r| {
+                    Ok((
+                        r.get::<_, i64>(0)?,
+                        r.get::<_, String>(1)?,
+                        r.get::<_, String>(2)?,
+                    ))
+                },
             )
             .optional()?
         {
-            db.execute(
+            tx.execute(
                 "INSERT INTO short_term_sessions_fts(short_term_sessions_fts, rowid, session_id, search_text)
                  VALUES('delete', ?1, ?2, ?3)",
                 rusqlite::params![rowid, session_id, search_text],
             )?;
+            if !rolling_search_text.is_empty() {
+                tx.execute(
+                    "INSERT INTO short_term_rolling_fts(short_term_rolling_fts, rowid, session_id, rolling_search_text)
+                     VALUES('delete', ?1, ?2, ?3)",
+                    rusqlite::params![rowid, session_id, rolling_search_text],
+                )?;
+            }
         }
-        db.execute(
+        tx.execute(
             "DELETE FROM short_term_sessions WHERE session_id = ?1",
             rusqlite::params![session_id],
         )?;
+        tx.commit()?;
         Ok(())
     }
 
@@ -599,28 +1066,36 @@ impl ShortTermMemory {
     /// （`memory.short_term_max_sessions`），调大它不该让每轮对话越写越慢。
     /// 顺序与 [`delete_session`] 一致：先撤索引条目（`'delete'` 要的是**索引里那份列值**），
     /// 再删内容行。
-    fn enforce_max_sessions(&self) -> Result<()> {
-        let db = self.db()?;
-        let count = self.session_count()?;
-        if count <= self.max_sessions {
+    fn enforce_max_sessions(db: &Connection, max_sessions: usize) -> Result<()> {
+        let count: i64 = db.query_row("SELECT COUNT(*) FROM short_term_sessions", [], |row| {
+            row.get(0)
+        })?;
+        if count <= max_sessions as i64 {
             return Ok(());
         }
-        let victims: Vec<(i64, String, String)> = db
+        let victims: Vec<(i64, String, String, String)> = db
             .prepare(
-                "SELECT rowid, session_id, search_text FROM short_term_sessions
+                "SELECT rowid, session_id, search_text, rolling_search_text FROM short_term_sessions
                  ORDER BY updated_at ASC LIMIT ?1",
             )?
-            .query_map(rusqlite::params![(count - self.max_sessions) as i64], |r| {
-                Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+            .query_map(rusqlite::params![count - max_sessions as i64], |r| {
+                const ROLLING_SEARCH_TEXT_COL: usize = 3;
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(ROLLING_SEARCH_TEXT_COL)?))
             })?
-            .filter_map(|r| r.ok())
-            .collect();
-        for (rowid, session_id, search_text) in &victims {
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        for (rowid, session_id, search_text, rolling_search_text) in &victims {
             db.execute(
                 "INSERT INTO short_term_sessions_fts(short_term_sessions_fts, rowid, session_id, search_text)
                  VALUES('delete', ?1, ?2, ?3)",
                 rusqlite::params![rowid, session_id, search_text],
             )?;
+            if !rolling_search_text.is_empty() {
+                db.execute(
+                    "INSERT INTO short_term_rolling_fts(short_term_rolling_fts, rowid, session_id, rolling_search_text)
+                     VALUES('delete', ?1, ?2, ?3)",
+                    rusqlite::params![rowid, session_id, rolling_search_text],
+                )?;
+            }
             db.execute(
                 "DELETE FROM short_term_sessions WHERE rowid = ?1",
                 rusqlite::params![rowid],
@@ -635,22 +1110,744 @@ mod tests {
     use super::*;
     use crate::types::Message;
     use chrono::Utc;
+    use serde_json::json;
 
-    fn setup_memory(name: &str) -> (ShortTermMemory, PathBuf) {
+    fn setup_memory_with_mode(name: &str, rolling: bool) -> (ShortTermMemory, PathBuf) {
         let tmp_dir = crate::tests::test_serialization::unique_temp_path(name);
         std::fs::create_dir_all(&tmp_dir).unwrap();
         let db_path = tmp_dir.join("short_term.db");
         // 删除已有数据库文件，确保测试隔离
         let _ = std::fs::remove_file(&db_path);
-        let mut memory = ShortTermMemory::new(&db_path);
+        let mut memory = ShortTermMemory::new(&db_path).with_rolling_summary(rolling);
         memory.init().unwrap();
         (memory, tmp_dir)
+    }
+
+    fn setup_memory(name: &str) -> (ShortTermMemory, PathBuf) {
+        setup_memory_with_mode(name, false)
+    }
+
+    fn setup_rolling_memory(name: &str) -> (ShortTermMemory, PathBuf) {
+        let (memory, dir) = setup_memory_with_mode(name, true);
+        (memory.with_rolling_summary_budget_chars(ROLLING_SUMMARY_MAX_CHARS), dir)
+    }
+
+    fn setup_bounded_memory(name: &str) -> (ShortTermMemory, PathBuf) {
+        let (memory, dir) = setup_memory_with_mode(name, true);
+        (memory.with_rolling_summary_budget_chars(ROLLING_SUMMARY_BOUNDED_CHARS), dir)
     }
 
     #[test]
     fn test_short_term_init() {
         let (memory, tmp_dir) = setup_memory("st_init");
         assert_eq!(memory.session_count().unwrap(), 0);
+        std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
+    }
+
+    #[test]
+    fn memory_dispute_short_term_stores_snapshot_not_history() {
+        let (mut memory, tmp_dir) = setup_memory("st_snapshot_not_history");
+        let now = Utc::now();
+        let earlier = "earlierzephyr must not be indexed";
+        let latest = "latestquasar is the stored snapshot";
+        let msgs = vec![
+            Message::User {
+                content: earlier.to_string(),
+                timestamp: now,
+            },
+            Message::Assistant {
+                content: latest.to_string(),
+                timestamp: now,
+                thinking: None,
+            },
+        ];
+        memory
+            .store_session("snapshot-session", latest, &msgs)
+            .unwrap();
+
+        let rows = memory.get_recent_sessions(1).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].summary, latest, "保存的是调用方给的快照文本");
+        assert_eq!(rows[0].message_count, 2, "完整消息只贡献数量");
+        assert!(
+            memory.search("latestquasar", 5).unwrap().len() == 1,
+            "快照文本必须真实进入 FTS"
+        );
+        assert!(
+            memory.search("earlierzephyr", 5).unwrap().is_empty(),
+            "未传入 summary 的历史消息不得被暗中索引"
+        );
+        std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
+    }
+
+    #[test]
+    fn rolling_summary_covers_window_with_traceable_refs() {
+        let (mut memory, tmp_dir) = setup_rolling_memory("st_rolling_window");
+        let now = Utc::now();
+        let msgs = vec![
+            Message::User {
+                content: "目标：修复分层记忆检索".to_string(),
+                timestamp: now,
+            },
+            Message::Assistant {
+                content: "方案决定：采用 SQLite FTS5，保留旧快照回退".to_string(),
+                timestamp: now,
+                thinking: None,
+            },
+            Message::User {
+                content: "下一步：运行45条prompt并报告hit@5".to_string(),
+                timestamp: now,
+            },
+            Message::Assistant {
+                content: "进展：已完成窗口索引，准备执行回归".to_string(),
+                timestamp: now,
+                thinking: None,
+            },
+        ];
+        let snapshot = "进展：已完成窗口索引，准备执行回归";
+        memory.store_session("rolling-window", snapshot, &msgs).unwrap();
+
+        let rows = memory.get_recent_sessions(1).unwrap();
+        let text = &rows[0].summary;
+        assert!(text.contains("短期滚动摘要"), "必须生成滚动摘要而非末条原文: {text}");
+        assert!(text.contains("SQLite FTS5"), "窗口中部决策不得丢失: {text}");
+        assert!(text.contains("下一步"), "窗口尾部计划不得丢失: {text}");
+        assert!(text.contains("rolling-window#m2"), "决策必须带原消息 ref: {text}");
+        assert!(text.contains("rolling-window#m4"), "进展必须带原消息 ref: {text}");
+        assert_eq!(rows[0].message_count, 4);
+        assert_eq!(memory.search("SQLite", 5).unwrap().len(), 1, "早期决策必须可检索");
+        std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
+    }
+
+    #[test]
+    fn rolling_summary_second_window_preserves_prior_refs() {
+        let (mut memory, tmp_dir) = setup_rolling_memory("st_rolling_twice");
+        let now = Utc::now();
+        let first = vec![
+            Message::User {
+                content: "决策：保留alpha早期决策".to_string(),
+                timestamp: now,
+            },
+            Message::Assistant {
+                content: "已记录alpha".to_string(),
+                timestamp: now,
+                thinking: None,
+            },
+        ];
+        memory.store_session("rolling-twice", "已记录alpha", &first).unwrap();
+        let second = vec![
+            Message::User {
+                content: "下一步：验证beta后续进展".to_string(),
+                timestamp: now,
+            },
+            Message::Assistant {
+                content: "beta已完成".to_string(),
+                timestamp: now,
+                thinking: None,
+            },
+        ];
+        memory.store_session("rolling-twice", "beta已完成", &second).unwrap();
+
+        let rows = memory.get_recent_sessions(1).unwrap();
+        let text = &rows[0].summary;
+        assert!(text.contains("alpha早期决策"), "第二轮不得覆盖第一轮决策: {text}");
+        assert!(text.contains("beta后续进展"), "第二轮新窗口必须进入摘要: {text}");
+        assert!(text.contains("rolling-twice#m1"), "第一轮 ref 必须保留: {text}");
+        assert!(text.contains("rolling-twice#m3"), "第二轮 ref 必须连续编号: {text}");
+        assert_eq!(rows[0].message_count, 4, "滚动模式必须累计两轮消息数");
+        std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
+    }
+
+    #[test]
+    fn rolling_summary_disabled_preserves_legacy_fields_exactly() {
+        let (mut memory, tmp_dir) = setup_memory("st_rolling_off");
+        let now = Utc::now();
+        let msgs = vec![Message::User {
+            content: "完整窗口内容不应覆盖旧快照".to_string(),
+            timestamp: now,
+        }];
+        memory.store_session("rolling-off", "LEGACY_SNAPSHOT_EXACT", &msgs).unwrap();
+        let (summary, search_text, count): (String, String, i64) = memory
+            .db()
+            .unwrap()
+            .query_row(
+                "SELECT summary, search_text, message_count FROM short_term_sessions WHERE session_id = 'rolling-off'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .unwrap();
+        assert_eq!(summary, "LEGACY_SNAPSHOT_EXACT");
+        assert_eq!(search_text, normalize_for_index("LEGACY_SNAPSHOT_EXACT"));
+        assert_eq!(count, 1);
+        std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
+    }
+
+    #[test]
+    fn rolling_summary_empty_input_falls_back_to_snapshot_verbatim() {
+        let (mut memory, tmp_dir) = setup_rolling_memory("st_rolling_empty_fallback");
+        let now = Utc::now();
+        let msgs = vec![Message::User {
+            content: "   \n\t".to_string(),
+            timestamp: now,
+        }];
+        memory.store_session("rolling-empty", "LAST-SNAPSHOT-FALLBACK", &msgs).unwrap();
+        let rows = memory.get_recent_sessions(1).unwrap();
+        assert_eq!(rows[0].summary, "LAST-SNAPSHOT-FALLBACK");
+        std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
+    }
+
+    #[test]
+    fn rolling_summary_marks_legacy_snapshot_without_inventing_ref() {
+        let (mut memory, tmp_dir) = setup_rolling_memory("st_rolling_legacy");
+        let now = Utc::now();
+        let old = vec![Message::User {
+            content: "旧消息原文".to_string(),
+            timestamp: now,
+        }];
+        memory.rolling_summary = false;
+        memory.store_session("rolling-legacy", "旧末条快照：legacy-only", &old).unwrap();
+        memory.rolling_summary = true;
+        let current = vec![
+            Message::User {
+                content: "决策：新窗口保留旧快照来源边界".to_string(),
+                timestamp: now,
+            },
+            Message::Assistant {
+                content: "新窗口进展已经落盘".to_string(),
+                timestamp: now,
+                thinking: None,
+            },
+        ];
+        memory.store_session("rolling-legacy", "新窗口进展已经落盘", &current).unwrap();
+        let rows = memory.get_recent_sessions(1).unwrap();
+        let text = &rows[0].summary;
+        assert!(text.contains("[legacy-snapshot]"), "旧快照必须显式标为无法补编号: {text}");
+        assert!(text.contains("legacy-only"), "旧快照正文不得被静默删除: {text}");
+        assert!(
+            !text.contains("[rolling-legacy#m1] 旧末条快照"),
+            "不得给无法确认位置的旧快照伪造 m1: {text}"
+        );
+        assert!(text.contains("rolling-legacy#m1"), "新窗口仍使用真实窗口内 ref: {text}");
+        std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
+    }
+
+    #[test]
+    fn rolling_summary_invalid_previous_falls_back_to_snapshot_verbatim() {
+        let (mut memory, tmp_dir) = setup_rolling_memory("st_rolling_invalid_previous");
+        let now = Utc::now();
+        let old = vec![Message::User {
+            content: "旧消息".to_string(),
+            timestamp: now,
+        }];
+        memory.rolling_summary = false;
+        memory
+            .store_session("rolling-invalid", "## 短期滚动摘要 v1\n- 没有来源条目", &old)
+            .unwrap();
+        memory.rolling_summary = true;
+        let current = vec![Message::Assistant {
+            content: "新消息".to_string(),
+            timestamp: now,
+            thinking: None,
+        }];
+        memory
+            .store_session("rolling-invalid", "CORRUPT_PREVIOUS_FALLBACK", &current)
+            .unwrap();
+        let rows = memory.get_recent_sessions(1).unwrap();
+        assert_eq!(rows[0].summary, "CORRUPT_PREVIOUS_FALLBACK");
+        std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
+    }
+
+    #[test]
+    fn rolling_summary_long_multiline_snippet_survives_next_window() {
+        let (mut memory, tmp_dir) = setup_rolling_memory("st_rolling_long_multiline");
+        let now = Utc::now();
+        let long = format!(
+            "决策：{}\n中段换行\n{}",
+            "头".repeat(450),
+            "尾".repeat(250)
+        );
+        let first = vec![Message::User {
+            content: long,
+            timestamp: now,
+        }];
+        memory.store_session("rolling-long", "旧快照", &first).unwrap();
+        let second = vec![Message::Assistant {
+            content: "第二轮进展".to_string(),
+            timestamp: now,
+            thinking: None,
+        }];
+        memory.store_session("rolling-long", "第二轮进展", &second).unwrap();
+        let rows = memory.get_recent_sessions(1).unwrap();
+        let text = &rows[0].summary;
+        assert!(text.chars().count() <= ROLLING_SUMMARY_MAX_CHARS, "摘要必须有输出上限");
+        assert!(text.contains("省略"), "超长消息必须显式标记截断: {text}");
+        assert!(text.contains(&"尾".repeat(200)), "下一轮不得丢掉上一份摘要的尾部证据");
+        std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
+    }
+
+    #[test]
+    fn fallback_summary_never_expands_original_hits() {
+        let (mut memory, tmp_dir) = setup_rolling_memory("st_fallback_no_expansion");
+        let now = Utc::now();
+        let msgs = vec![
+            Message::User {
+                content: "ROLLING_ONLY_DECISION 决定采用仅兜底摘要".to_string(),
+                timestamp: now,
+            },
+            Message::Assistant {
+                content: "普通最后消息".to_string(),
+                timestamp: now,
+                thinking: None,
+            },
+        ];
+        memory
+            .store_session("fallback-only", "ORIGINAL_ONLY_SNAPSHOT", &msgs)
+            .unwrap();
+
+        let original = memory.search("ORIGINAL_ONLY_SNAPSHOT", 5).unwrap();
+        assert_eq!(original.len(), 1, "原文有命中时必须直接返回原文: {original:?}");
+        assert_eq!(original[0].summary, "ORIGINAL_ONLY_SNAPSHOT");
+        let fallback = memory.search("ROLLING_ONLY_DECISION", 5).unwrap();
+        assert_eq!(fallback.len(), 1, "原文零命中时才允许摘要补位: {fallback:?}");
+        assert!(fallback[0].summary.contains(ROLLING_SUMMARY_HEADER));
+        assert!(fallback[0].summary.contains("fallback-only#m1"));
+        assert_ne!(original[0].summary, fallback[0].summary, "两个查询不得互相稀释候选");
+        std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
+    }
+
+    #[test]
+    fn bounded_summary_drops_low_signal_and_keeps_salient_refs() {
+        let (mut memory, tmp_dir) = setup_bounded_memory("st_bounded_salience");
+        let now = Utc::now();
+        let msgs = vec![
+            Message::User {
+                content: "好的，谢谢，确认收到".to_string(),
+                timestamp: now,
+            },
+            Message::Assistant {
+                content: "决策：采用有界摘要，必须保留决策来源".to_string(),
+                timestamp: now,
+                thinking: None,
+            },
+            Message::User {
+                content: "下一步：修复阻塞发布的失败测试".to_string(),
+                timestamp: now,
+            },
+            Message::Assistant {
+                content: "已完成，已保存".to_string(),
+                timestamp: now,
+                thinking: None,
+            },
+        ];
+        memory.store_session("bounded-salience", "已完成，已保存", &msgs).unwrap();
+        let rows = memory.get_recent_sessions(1).unwrap();
+        let text = &rows[0].summary;
+        assert!(text.chars().count() <= 600, "有界摘要不得超过600字符: {}", text.chars().count());
+        assert!(!text.contains("好的，谢谢"), "寒暄应在有界模式丢弃: {text}");
+        assert!(!text.contains("已完成，已保存"), "纯状态确认应在有界模式丢弃: {text}");
+        assert!(text.contains("bounded-salience#m2"), "决策 ref 必须保留: {text}");
+        assert!(text.contains("bounded-salience#m3"), "未完成下一步/阻塞 ref 必须保留: {text}");
+        std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
+    }
+
+    #[test]
+    fn bounded_summary_hard_cap_keeps_all_output_lines_traceable() {
+        let (mut memory, tmp_dir) = setup_bounded_memory("st_bounded_hard_cap");
+        let now = Utc::now();
+        let msgs = (0..12)
+            .map(|index| Message::User {
+                content: format!("决策：第{index}条{}", "长".repeat(700)),
+                timestamp: now,
+            })
+            .collect::<Vec<_>>();
+        memory.store_session("bounded-cap", "末条快照", &msgs).unwrap();
+        let rows = memory.get_recent_sessions(1).unwrap();
+        let text = &rows[0].summary;
+        assert!(text.chars().count() <= 600, "有界摘要硬上限被突破: {}", text.chars().count());
+        parse_rolling_items("bounded-cap", text).expect("截断后每个保留句子仍须有合法 ref");
+        eprintln!(
+            "BOUNDED_CAP_EXAMPLE chars={} tokens={} text={}",
+            text.chars().count(),
+            crate::context::session::estimate_tokens(text),
+            text
+        );
+        std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
+    }
+
+    #[test]
+    fn rolling_summary_output_never_exceeds_budget() {
+        let (mut memory, tmp_dir) = setup_rolling_memory("st_rolling_output_budget");
+        let now = Utc::now();
+        let msgs = (0..12)
+            .map(|index| Message::User {
+                content: format!("决策：第{index}条{}", "长".repeat(700)),
+                timestamp: now,
+            })
+            .collect::<Vec<_>>();
+        memory.store_session("rolling-budget", "末条快照", &msgs).unwrap();
+        let rows = memory.get_recent_sessions(1).unwrap();
+        let text = &rows[0].summary;
+        assert!(
+            text.chars().count() <= ROLLING_SUMMARY_MAX_CHARS,
+            "连省略提示在内也不得超过上限: {}",
+            text.chars().count()
+        );
+        assert!(text.contains("省略"));
+        std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
+    }
+
+    #[test]
+    fn rolling_summary_retains_plain_middle_messages() {
+        let (mut memory, tmp_dir) = setup_rolling_memory("st_rolling_plain_middle");
+        let now = Utc::now();
+        let msgs = ["第一条普通背景", "第二条无关键词事实", "第三条普通补充", "第四条最近回复"]
+            .into_iter()
+            .map(|content| Message::User {
+                content: content.to_string(),
+                timestamp: now,
+            })
+            .collect::<Vec<_>>();
+        memory.store_session("rolling-middle", "第四条最近回复", &msgs).unwrap();
+        let rows = memory.get_recent_sessions(1).unwrap();
+        let text = &rows[0].summary;
+        assert!(text.contains("第二条无关键词事实"), "普通中间消息不得被首尾策略吞掉: {text}");
+        assert!(text.contains("rolling-middle#m2"), "中间消息必须保留可追溯 ref: {text}");
+        std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
+    }
+
+    #[test]
+    fn rolling_summary_default_is_off_after_quality_regression() {
+        assert!(!Config::default().memory.short_term_rolling_summary_enabled);
+        let legacy: crate::persistence::config::MemoryConfig = serde_json::from_str("{}").unwrap();
+        assert!(!legacy.short_term_rolling_summary_enabled, "旧配置缺字段时必须保持旧行为");
+        assert!(!ShortTermMemory::new(Path::new("unused.db")).rolling_summary);
+    }
+
+    #[derive(serde::Deserialize)]
+    struct RollingBenchFixture {
+        families: Vec<RollingBenchFamily>,
+    }
+
+    #[derive(serde::Deserialize)]
+    struct RollingBenchFamily {
+        id: String,
+        corpus: Vec<String>,
+        queries: Vec<RollingBenchQuery>,
+    }
+
+    #[derive(serde::Deserialize)]
+    struct RollingBenchQuery {
+        text: String,
+    }
+
+    #[derive(Default, Debug)]
+    struct RollingBenchCell {
+        hit: usize,
+        returned: usize,
+        correct: usize,
+        precision_sum: f64,
+        scored: usize,
+        negative_prompts: usize,
+        negative_rows: usize,
+        result_chars: usize,
+        result_tokens: u64,
+    }
+
+    impl RollingBenchCell {
+        fn precision(&self) -> f64 {
+            self.precision_sum / self.scored.max(1) as f64
+        }
+
+        fn observe(&mut self, rows: &[SessionSummary]) {
+            self.result_chars += rows.iter().map(|row| row.summary.chars().count()).sum::<usize>();
+            self.result_tokens += rows
+                .iter()
+                .map(|row| crate::context::session::estimate_tokens(&row.summary))
+                .sum::<u64>();
+        }
+    }
+
+    #[test]
+    fn print_rolling_summary_prompt_ab() {
+        // 用户预先批准的默认开启门槛：三项必须同时满足，禁止为凑结果改阈值。
+        const DEFAULT_ON_MIN_PRECISION: f64 = 0.7083;
+        const DEFAULT_ON_MAX_NEGATIVE: usize = 2;
+        const DEFAULT_ON_HIT_EXCLUSIVE: usize = 18;
+        const NEGATIVES: &[&str] = &[
+            "How do I center a flex item in CSS",
+            "Write a SQL query for the top ten customers",
+            "Why is my React component re-rendering",
+            "How to reverse a linked list in Rust",
+            "Explain gradient descent learning rate",
+            "How do I bake sourdough bread",
+            "What is the capital of Norway",
+            "Translate good morning into Japanese",
+            "How to configure a printer on macOS",
+            "Best exercises for lower back mobility",
+            "怎么做红烧肉",
+            "解释光合作用",
+        ];
+        let fixture: RollingBenchFixture = serde_json::from_str(crate::memory::recall_probe::FIXTURE)
+            .expect("滚动摘要基准夹具必须可解析");
+        assert_eq!(fixture.families.len(), 15);
+        let tmp_dir = crate::tests::test_serialization::unique_temp_path("st_rolling_ab");
+        std::fs::create_dir_all(&tmp_dir).unwrap();
+        let mut old = ShortTermMemory::new(&tmp_dir.join("old.db")).with_rolling_summary(false);
+        let mut unbounded = ShortTermMemory::new(&tmp_dir.join("unbounded.db"))
+            .with_rolling_summary(true)
+            .with_rolling_summary_budget_chars(ROLLING_SUMMARY_MAX_CHARS)
+            .with_rolling_fallback(false);
+        let mut bounded = ShortTermMemory::new(&tmp_dir.join("bounded.db"))
+            .with_rolling_summary(true)
+            .with_rolling_summary_budget_chars(ROLLING_SUMMARY_BOUNDED_CHARS)
+            .with_rolling_fallback(false);
+        let mut fallback = ShortTermMemory::new(&tmp_dir.join("fallback.db"))
+            .with_rolling_summary(true)
+            .with_rolling_summary_budget_chars(ROLLING_SUMMARY_BOUNDED_CHARS);
+        old.init().unwrap();
+        unbounded.init().unwrap();
+        bounded.init().unwrap();
+        fallback.init().unwrap();
+        let now = Utc::now();
+        for (family_index, family) in fixture.families.iter().enumerate() {
+            let messages: Vec<Message> = family
+                .corpus
+                .iter()
+                .enumerate()
+                .map(|(index, text)| {
+                    if index % 2 == 0 {
+                        Message::User {
+                            content: text.clone(),
+                            timestamp: now,
+                        }
+                    } else {
+                        Message::Assistant {
+                            content: text.clone(),
+                            timestamp: now,
+                            thinking: None,
+                        }
+                    }
+                })
+                .collect();
+            let snapshot = family.corpus.last().expect("每族至少一条语料");
+            for memory in [&mut old, &mut unbounded, &mut bounded, &mut fallback] {
+                memory
+                    .store_session(&format!("bench-{family_index}"), snapshot, &messages)
+                    .unwrap();
+            }
+        }
+        let old_rows = old.get_recent_sessions(20).unwrap();
+        let unbounded_rows = unbounded.get_recent_sessions(20).unwrap();
+        let bounded_rows = bounded.get_recent_sessions(20).unwrap();
+        let fallback_rows = fallback.get_recent_sessions(20).unwrap();
+        assert!(old_rows.iter().all(|row| !row.summary.contains(ROLLING_SUMMARY_HEADER)));
+        assert!(unbounded_rows.iter().all(|row| row.summary.contains(ROLLING_SUMMARY_HEADER)));
+        assert!(bounded_rows.iter().all(|row| row.summary.contains(ROLLING_SUMMARY_HEADER)));
+        assert!(fallback_rows.iter().all(|row| row.summary.contains(ROLLING_SUMMARY_HEADER)));
+        assert!(bounded_rows.iter().all(|row| row.summary.chars().count() <= ROLLING_SUMMARY_BOUNDED_CHARS));
+        assert!(fallback_rows.iter().all(|row| row.summary.chars().count() <= ROLLING_SUMMARY_BOUNDED_CHARS));
+        let tokens = |rows: &[SessionSummary]| {
+            rows.iter()
+                .map(|row| crate::context::session::estimate_tokens(&row.summary))
+                .sum::<u64>()
+        };
+        let old_tokens = tokens(&old_rows);
+        let unbounded_tokens = tokens(&unbounded_rows);
+        let bounded_tokens = tokens(&bounded_rows);
+        let fallback_tokens = tokens(&fallback_rows);
+
+        let mut old_cell = RollingBenchCell::default();
+        let mut unbounded_cell = RollingBenchCell::default();
+        let mut bounded_cell = RollingBenchCell::default();
+        let mut fallback_cell = RollingBenchCell::default();
+        let mut query_count = 0usize;
+        for (family_index, family) in fixture.families.iter().enumerate() {
+            for query in &family.queries {
+                query_count += 1;
+                for (memory, cell) in [
+                    (&old, &mut old_cell),
+                    (&unbounded, &mut unbounded_cell),
+                    (&bounded, &mut bounded_cell),
+                    (&fallback, &mut fallback_cell),
+                ] {
+                    let rows = memory.search(&query.text, 5).unwrap();
+                    cell.observe(&rows);
+                    let correct = rows
+                        .iter()
+                        .filter(|row| row.session_id == format!("bench-{family_index}"))
+                        .count();
+                    if correct > 0 {
+                        cell.hit += 1;
+                    }
+                    cell.returned += rows.len();
+                    cell.correct += correct;
+                    if !rows.is_empty() {
+                        cell.precision_sum += correct as f64 / rows.len() as f64;
+                        cell.scored += 1;
+                    }
+                }
+            }
+        }
+        assert_eq!(query_count, 45);
+        for query in NEGATIVES {
+            for (memory, cell) in [
+                (&old, &mut old_cell),
+                (&unbounded, &mut unbounded_cell),
+                (&bounded, &mut bounded_cell),
+                (&fallback, &mut fallback_cell),
+            ] {
+                let rows = memory.search(query, 5).unwrap();
+                cell.observe(&rows);
+                if !rows.is_empty() {
+                    cell.negative_prompts += 1;
+                    cell.negative_rows += rows.len();
+                }
+            }
+        }
+        let report = |name: &str, cell: &RollingBenchCell, tokens: u64| {
+            json!({
+                "mode": name,
+                "hit_at_5": cell.hit,
+                "hit_rate": cell.hit as f64 / query_count as f64,
+                "true_hit_prompts": cell.hit,
+                "injected_rows": cell.returned,
+                "correct_rows": cell.correct,
+                "macro_precision": cell.precision(),
+                "micro_precision": cell.correct as f64 / cell.returned.max(1) as f64,
+                "negative_prompts": NEGATIVES.len(),
+                "negative_false_prompts": cell.negative_prompts,
+                "negative_false_rows": cell.negative_rows,
+                "summary_tokens_estimate_total_15_stored": tokens,
+                "result_chars_total": cell.result_chars,
+                "result_tokens_estimate_total": cell.result_tokens,
+            })
+        };
+        let old_report = report("legacy_last_snapshot", &old_cell, old_tokens);
+        let unbounded_report = report("rolling_unbounded_6000_chars", &unbounded_cell, unbounded_tokens);
+        let bounded_report = report("rolling_bounded_600_chars", &bounded_cell, bounded_tokens);
+        let fallback_report = report("rolling_fallback_600_chars", &fallback_cell, fallback_tokens);
+        let default_on_allowed = fallback_cell.precision() >= DEFAULT_ON_MIN_PRECISION
+            && fallback_cell.negative_prompts <= DEFAULT_ON_MAX_NEGATIVE
+            && fallback_cell.hit > DEFAULT_ON_HIT_EXCLUSIVE;
+        eprintln!(
+            "SHORT_TERM_ROLLING_AB {}",
+            json!({
+                "queries": query_count,
+                "top_k": 5,
+                "negative_prompts": NEGATIVES.len(),
+                "gate": {
+                    "min_macro_precision": DEFAULT_ON_MIN_PRECISION,
+                    "max_negative_false_prompts": DEFAULT_ON_MAX_NEGATIVE,
+                    "hit_at_5_greater_than": DEFAULT_ON_HIT_EXCLUSIVE,
+                    "fallback_default_on_allowed": default_on_allowed,
+                },
+                "old": old_report,
+                "unbounded": unbounded_report,
+                "bounded": bounded_report,
+                "fallback": fallback_report,
+            })
+        );
+        std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
+    }
+
+    #[test]
+    fn diagnose_bounded_injection_sizes() {
+        let fixture: RollingBenchFixture = serde_json::from_str(crate::memory::recall_probe::FIXTURE)
+            .expect("诊断夹具必须可解析");
+        let tmp_dir = crate::tests::test_serialization::unique_temp_path("st_bounded_size_probe");
+        std::fs::create_dir_all(&tmp_dir).unwrap();
+        let mut old = ShortTermMemory::new(&tmp_dir.join("old.db")).with_rolling_summary(false);
+        let mut unbounded = ShortTermMemory::new(&tmp_dir.join("unbounded.db"))
+            .with_rolling_summary(true)
+            .with_rolling_summary_budget_chars(ROLLING_SUMMARY_MAX_CHARS)
+            .with_rolling_fallback(false);
+        let mut bounded = ShortTermMemory::new(&tmp_dir.join("bounded.db"))
+            .with_rolling_summary(true)
+            .with_rolling_summary_budget_chars(ROLLING_SUMMARY_BOUNDED_CHARS)
+            .with_rolling_fallback(false);
+        old.init().unwrap();
+        unbounded.init().unwrap();
+        bounded.init().unwrap();
+        let now = Utc::now();
+        for (family_index, family) in fixture.families.iter().enumerate() {
+            let messages: Vec<Message> = family
+                .corpus
+                .iter()
+                .enumerate()
+                .map(|(index, text)| {
+                    if index % 2 == 0 {
+                        Message::User {
+                            content: text.clone(),
+                            timestamp: now,
+                        }
+                    } else {
+                        Message::Assistant {
+                            content: text.clone(),
+                            timestamp: now,
+                            thinking: None,
+                        }
+                    }
+                })
+                .collect();
+            let snapshot = family.corpus.last().unwrap();
+            for memory in [&mut old, &mut unbounded, &mut bounded] {
+                memory
+                    .store_session(&format!("bench-{family_index}"), snapshot, &messages)
+                    .unwrap();
+            }
+        }
+        let (family_index, family) = fixture
+            .families
+            .iter()
+            .enumerate()
+            .find(|(_, family)| family.id == "en-fts5-delete")
+            .unwrap();
+        let cases = [
+            (family.queries[1].text.as_str(), Some(family_index)),
+            ("How to reverse a linked list in Rust", None),
+            ("Write a SQL query for the top ten customers", None),
+        ];
+        for (query, expected) in cases {
+            for (mode, memory) in [
+                ("legacy", &old),
+                ("unbounded", &unbounded),
+                ("bounded", &bounded),
+            ] {
+                let rows = memory.search(query, 5).unwrap();
+                let items: Vec<_> = rows
+                    .iter()
+                    .map(|row| {
+                        let correct = expected
+                            .map(|index| row.session_id == format!("bench-{index}"))
+                            .unwrap_or(false);
+                        json!({
+                            "session": row.session_id,
+                            "correct": correct,
+                            "chars": row.summary.chars().count(),
+                            "tokens": crate::context::session::estimate_tokens(&row.summary),
+                            "preview": row.summary.chars().take(180).collect::<String>(),
+                        })
+                    })
+                    .collect();
+                let total_chars: usize = rows.iter().map(|row| row.summary.chars().count()).sum();
+                let total_tokens: u64 = rows
+                    .iter()
+                    .map(|row| crate::context::session::estimate_tokens(&row.summary))
+                    .sum();
+                eprintln!(
+                    "INJECTION_SIZE_EXAMPLE {}",
+                    json!({
+                        "mode": mode,
+                        "query": query,
+                        "expected_family": expected,
+                        "row_count": rows.len(),
+                        "total_chars": total_chars,
+                        "total_tokens_estimate": total_tokens,
+                        "rows": items,
+                    })
+                );
+            }
+        }
         std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
     }
 
@@ -1380,8 +2577,8 @@ mod tests {
         );
         assert_eq!(
             src.matches(&rebuild_cmd).count(),
-            1,
-            "全文件应只剩 init() 回填那一处 rebuild，实测多于一处"
+            2,
+            "init() 应分别回填原文与滚动摘要两个索引；此外不得出现 rebuild"
         );
     }
 

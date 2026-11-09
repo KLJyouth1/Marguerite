@@ -39,13 +39,10 @@ pub struct PageStore {
 
 impl PageStore {
     pub fn open_at(path: PathBuf) -> Result<Self> {
-        let state = if path.exists() {
-            match std::fs::read_to_string(&path) {
-                Ok(raw) => serde_json::from_str(&raw).unwrap_or_default(),
-                Err(_) => State::default(),
-            }
-        } else {
-            State::default()
+        let state = match std::fs::read_to_string(&path) {
+            Ok(raw) => serde_json::from_str(&raw)?,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => State::default(),
+            Err(error) => return Err(error.into()),
         };
         Ok(Self { path, state })
     }
@@ -65,11 +62,12 @@ impl PageStore {
         let data = serde_json::to_string_pretty(&self.state)?;
         let tmp = self.path.with_extension("json.tmp");
         std::fs::write(&tmp, data)?;
-        std::fs::rename(&tmp, &self.path)?;
+        crate::memory::replace_file(&tmp, &self.path)?;
         Ok(())
     }
 
     pub fn create(&mut self, title: &str, content: &str, tags: &[&str]) -> Result<String> {
+        let previous = self.state.clone();
         let now = now_secs();
         self.state.next_id += 1;
         let id = format!("p{}", self.state.next_id);
@@ -85,7 +83,10 @@ impl PageStore {
                 use_count: 0,
             },
         );
-        self.save()?;
+        if let Err(error) = self.save() {
+            self.state = previous;
+            return Err(error);
+        }
         Ok(id)
     }
 
@@ -94,19 +95,27 @@ impl PageStore {
     }
 
     pub fn touch(&mut self, id: &str) -> Result<bool> {
+        let previous = self.state.clone();
         if let Some(p) = self.state.pages.get_mut(id) {
             p.use_count += 1;
             p.updated_at = now_secs();
-            self.save()?;
+            if let Err(error) = self.save() {
+                self.state = previous;
+                return Err(error);
+            }
             return Ok(true);
         }
         Ok(false)
     }
 
     pub fn remove(&mut self, id: &str) -> Result<bool> {
+        let previous = self.state.clone();
         let ok = self.state.pages.remove(id).is_some();
         if ok {
-            self.save()?;
+            if let Err(error) = self.save() {
+                self.state = previous;
+                return Err(error);
+            }
         }
         Ok(ok)
     }
@@ -204,6 +213,23 @@ mod tests {
         assert_eq!(s.len(), 1);
         assert_eq!(s.get(&id).unwrap().title, "Claude 使用规范");
         assert_eq!(s.list().len(), 1);
+        clean(&p);
+    }
+
+    #[test]
+    fn repeated_saves_replace_the_existing_state_file() {
+        let p = tmp();
+        clean(&p);
+        let path = p.join("pages.json");
+        let mut s = PageStore::open_at(path.clone()).unwrap();
+        let first = s.create("第一页", "旧内容", &[]).unwrap();
+        let second = s.create("第二页", "新内容", &[]).unwrap();
+        assert!(s.touch(&first).unwrap());
+
+        let reopened = PageStore::open_at(path).unwrap();
+        assert_eq!(reopened.len(), 2);
+        assert_eq!(reopened.get(&first).unwrap().use_count, 1);
+        assert!(reopened.get(&second).is_some());
         clean(&p);
     }
 

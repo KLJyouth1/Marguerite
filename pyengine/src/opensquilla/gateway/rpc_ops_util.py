@@ -98,6 +98,8 @@ def resolve_address(address: str) -> Target:
             raise OpsError("OPS_UNSAFE_PATH", "invalid host address")
     if not (1 <= port <= 65535):
         raise OpsError("OPS_UNSAFE_PATH", "invalid host address")
+    if user.startswith("-") or host.startswith("-"):
+        raise OpsError("OPS_UNSAFE_PATH", "host address must not start with an option")
 
     return Target(user=user, host=host, port=port)
 

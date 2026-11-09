@@ -58,12 +58,9 @@ def _set_soft_limit(resource_id: int, value: int) -> None:
     if resource is None:
         return
 
-    try:
-        _, hard = resource.getrlimit(resource_id)
-        soft = value if hard == resource.RLIM_INFINITY else min(value, hard)
-        resource.setrlimit(resource_id, (soft, hard))
-    except (OSError, ValueError):
-        return
+    _, hard = resource.getrlimit(resource_id)
+    soft = value if hard == resource.RLIM_INFINITY else min(value, hard)
+    resource.setrlimit(resource_id, (soft, hard))
 
 
 __all__ = ["resource_preexec_from_limits", "resource_preexec_from_policy"]

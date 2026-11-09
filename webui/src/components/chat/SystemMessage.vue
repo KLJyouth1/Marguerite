@@ -46,8 +46,17 @@
         >{{
           message.errorCode === 'budget_exhausted' && message.budgetCanContinue !== false
             ? t('chat.errorActions.continueTurn')
-            : t('chat.errorActions.retry')
+            : t('chat.errorActions.rerunTurn')
         }}</button>
+        <!-- T3：三个出口语义分开。重发消息只把原文放回输入框供编辑（不自动发送），
+             因为刷新后的历史不可幂等重放，静默重发会多出一条记录。 -->
+        <button
+          v-if="showRetry"
+          type="button"
+          class="msg-error-card__action"
+          data-testid="error-resend-message"
+          @click="emit('resend-message')"
+        >{{ t('chat.errorActions.resendMessage') }}</button>
         <button
           v-if="showAuthActions"
           type="button"
@@ -59,7 +68,7 @@
           type="button"
           class="msg-error-card__link"
           @click="emit('replan')"
-        >{{ t('chat.errorActions.replan') }}</button>
+        >{{ t('chat.errorActions.rerunStage') }}</button>
         <button
           v-if="showViewLogs"
           type="button"
@@ -146,6 +155,8 @@ const emit = defineEmits<{
   resume: []
   'open-settings': []
   retry: []
+  /** T3：把上一条用户消息放回输入框供编辑，不自动发送。 */
+  'resend-message': []
   replan: []
   'view-logs': []
   'focus-subagent': [payload: { key: string }]
@@ -202,10 +213,24 @@ const isProviderFailure = computed(() => {
 /**
  * 非 provider 类错误（计划步骤失败 / 预算耗尽 / 沙箱暂停）保留后端已本地化的
  * 具体结论——把它们压成一句笼统的「本轮执行失败」会丢掉用户最需要的信息。
+ *
+ * T5：但后端有时只给回一个裸错误码（`rate_limited` / `E_UPSTREAM`），直接当标题
+ * 就是把机器码当人话。裸码一律换成「未知错误」人话标题，原始码保留在下面的
+ * 技术细节 `raw` 行里，不丢证据。
  */
-const cardTitle = computed(() =>
-  isProviderFailure.value ? t(failureCopy.value.titleKey) : (props.message.text || t(failureCopy.value.titleKey)),
-)
+const cardTitle = computed(() => {
+  if (isProviderFailure.value) return t(failureCopy.value.titleKey)
+  const raw = (props.message.text || '').trim()
+  if (!raw) return t(failureCopy.value.titleKey)
+  return isBareErrorCode(raw) ? t('chat.errorCard.unknownTitle') : raw
+})
+
+/** 裸码判定：无空白、无 CJK，且要么等于后端 errorCode，要么是常量/蛇形码形状。 */
+function isBareErrorCode(value: string): boolean {
+  if (!value || /\s/.test(value) || /[\u4e00-\u9fff]/.test(value)) return false
+  if (value === (props.message.errorCode || '').trim()) return true
+  return /^[A-Z][A-Z0-9_.:-]{3,}$/.test(value) || /^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/.test(value)
+}
 const delivery = computed<ErrorDelivery>(() => errorDetail.value.delivery ?? 'unknown')
 const deliveryText = computed(() => {
   if (delivery.value === 'saved') return t('chat.errorCard.deliverySaved')

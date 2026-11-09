@@ -1,0 +1,68 @@
+{
+  "task_id": "HumanEval/5",
+  "arm": "edg_off",
+  "model_calls": 8,
+  "actor_tokens": 14258,
+  "prompt_tokens": 6404,
+  "total_tokens": 20662,
+  "usage_estimated": false,
+  "attempts": 2,
+  "repairs": 0,
+  "test_runs": 1,
+  "submit_runs": 1,
+  "skipped_callbacks": 0,
+  "human_interventions": 0,
+  "pass_at_1": true,
+  "compile_pass": true,
+  "test_pass": true,
+  "success": true,
+  "submitted": true,
+  "artifact_complete": true,
+  "required_steps_complete": true,
+  "protocol_errors": [
+    "INVALID_TOOL_CALL",
+    "INVALID_TOOL_CALL",
+    "INVALID_TOOL_CALL",
+    "INVALID_TOOL_CALL"
+  ],
+  "guard_events": [
+    {
+      "node_id": "edg-1-run-tests",
+      "action": "run_tests",
+      "hit": false,
+      "reason": "DISABLED"
+    },
+    {
+      "node_id": "edg-1-run-tests",
+      "action": "run_tests",
+      "hit": false,
+      "reason": "DISABLED"
+    }
+  ],
+  "test_history": [
+    {
+      "attempt": 2,
+      "reused": false,
+      "solution_sha256": "b50b9f1af9f3540a6cf5ea7e9940c67250ae35b47fe0e88ae83b1443c7d74d80",
+      "compile_pass": true,
+      "test_pass": true,
+      "exit_code": 0,
+      "stdout": "HUMANEVAL_TEST_PASS\n",
+      "stderr": "",
+      "duration_ms": 97.551
+    }
+  ],
+  "initial_code": "from typing import List\n\ndef intersperse(numbers: List[int], delimeter: int) -> List[int]:\n    if not numbers:\n        return []\n    result = [numbers[0]]\n    for i in range(1, len(numbers)):\n        result.append(delimeter)\n        result.append(numbers[i])\n    return result",
+  "final_code": "from typing import List\n\ndef intersperse(numbers: List[int], delimeter: int) -> List[int]:\n    if not numbers:\n        return []\n    result = [numbers[0]]\n    for i in range(1, len(numbers)):\n        result.append(delimeter)\n        result.append(numbers[i])\n    return result",
+  "tested_solution_hash": "b50b9f1af9f3540a6cf5ea7e9940c67250ae35b47fe0e88ae83b1443c7d74d80",
+  "raw_response_paths": [
+    "raw/edg_off/HumanEval_5/call-001.json",
+    "raw/edg_off/HumanEval_5/call-002.json",
+    "raw/edg_off/HumanEval_5/call-003.json",
+    "raw/edg_off/HumanEval_5/call-004.json",
+    "raw/edg_off/HumanEval_5/call-005.json",
+    "raw/edg_off/HumanEval_5/call-006.json",
+    "raw/edg_off/HumanEval_5/call-007.json",
+    "raw/edg_off/HumanEval_5/call-008.json"
+  ]
+}

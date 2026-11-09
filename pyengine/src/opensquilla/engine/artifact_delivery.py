@@ -11,7 +11,6 @@ from typing import Any
 
 from opensquilla.artifact_validation import (
     ArtifactValidationError,
-    is_pptx_candidate,
     validate_artifact_for_delivery,
 )
 from opensquilla.artifacts import (
@@ -190,6 +189,18 @@ def _published_artifact_keys(ctx: ToolContext) -> set[tuple[str, str]]:
     }
 
 
+@dataclass(frozen=True)
+class _PreparedArtifact:
+    target: Path
+    payload: bytes
+    mime: str
+    publish_max_bytes: int | None
+    artifact_key: tuple[str, str]
+    existing: Any | None
+    target_key: str | None
+    name_key: str | None
+
+
 def auto_publish_omitted_workspace_artifacts(
     ctx: ToolContext | None,
     *,
@@ -207,10 +218,8 @@ def auto_publish_omitted_workspace_artifacts(
 
     if ctx is None:
         return OmittedArtifactPublishResult()
-    if (
-        str(getattr(ctx, "plan_run_id", "") or "").strip()
-        and attached_plan_run_ready is not True
-    ):
+    has_attached_plan_run = bool(str(getattr(ctx, "plan_run_id", "") or "").strip())
+    if has_attached_plan_run and attached_plan_run_ready is not True:
         return OmittedArtifactPublishResult()
     if not (
         ctx.workspace_dir
@@ -229,9 +238,12 @@ def auto_publish_omitted_workspace_artifacts(
     published: list[dict[str, Any]] = []
     failure_summaries: list[str] = []
     resolved_target_keys: list[str] = []
+    prepared: list[_PreparedArtifact] = []
     seen_paths: set[Path] = set()
     known_artifact_keys = _published_artifact_keys(ctx)
 
+    # Phase 1: resolve and validate every candidate without publishing anything.
+    # A batch is authorized only when every candidate passes this preflight.
     for record in records:
         if not record.get("created"):
             # Publish only files created during this turn; edits to existing
@@ -263,106 +275,107 @@ def auto_publish_omitted_workspace_artifacts(
                 if ctx.artifact_max_bytes is not None
                 else DEFAULT_ARTIFACT_MAX_BYTES,
             )
-            pptx_payload: bytes | None = None
-            target_is_pptx = is_pptx_candidate(
-                source_name=target.name,
-                name=target.name,
-                mime=artifact_mime,
-            )
-            if target_is_pptx:
-                target_size = target.stat().st_size
-                if publish_max_bytes is not None and target_size > publish_max_bytes:
-                    raise ArtifactBudgetError(
-                        "artifact exceeds per-file budget "
-                        f"({target_size} > {publish_max_bytes})"
-                    )
-                pptx_payload = target.read_bytes()
-                try:
-                    validate_artifact_for_delivery(
-                        pptx_payload,
-                        source_name=target.name,
+            target_size = target.stat().st_size
+            if publish_max_bytes is not None and target_size > publish_max_bytes:
+                raise ArtifactBudgetError(
+                    "artifact exceeds per-file budget "
+                    f"({target_size} > {publish_max_bytes})"
+                )
+            # Keep the exact preflight bytes for the commit phase. Otherwise a
+            # writer could change the file between validation and persistence.
+            payload = target.read_bytes()
+            try:
+                validate_artifact_for_delivery(
+                    payload,
+                    source_name=target.name,
+                    name=target.name,
+                    mime=artifact_mime,
+                    source="auto_publish_omitted",
+                )
+            except ArtifactValidationError as exc:
+                failure_summaries.append(
+                    f"auto-publish rejected {target.name}: {exc.user_message}"
+                )
+                continue
+
+            target_sha256 = hashlib.sha256(payload).hexdigest()
+            prepared.append(
+                _PreparedArtifact(
+                    target=target,
+                    payload=payload,
+                    mime=artifact_mime,
+                    publish_max_bytes=publish_max_bytes,
+                    artifact_key=(target_sha256, _safe_filename(target.name)),
+                    existing=store.find_existing_ref(
+                        session_id=ctx.artifact_session_id,
+                        session_key=ctx.session_key,
+                        sha256=target_sha256,
                         name=target.name,
                         mime=artifact_mime,
-                        source="auto_publish_omitted",
-                    )
-                except ArtifactValidationError as exc:
-                    failure_summaries.append(
-                        f"auto-publish rejected {target.name}: {exc.user_message}"
-                    )
-                    continue
-
-            target_sha256 = hashlib.sha256(
-                pptx_payload if pptx_payload is not None else target.read_bytes()
-            ).hexdigest()
-            artifact_key = (target_sha256, _safe_filename(target.name))
-            target_key = artifact_delivery_publish_target_key(
+                    ),
+                    target_key=artifact_delivery_publish_target_key(
+                        str(target),
+                        workspace_dir=workspace,
+                    ),
+                    name_key=artifact_delivery_name_target_key(target.name),
+                )
+            )
+        except (ArtifactBudgetError, OSError, ValueError) as exc:
+            failure_summaries.append(f"auto-publish failed for {target.name}: {exc}")
+            log.warning(
+                "artifact_delivery.auto_publish_failed path=%s error=%s",
                 str(target),
-                workspace_dir=workspace,
+                exc,
             )
-            name_key = artifact_delivery_name_target_key(target.name)
-            if artifact_key in known_artifact_keys:
-                for resolved_key in (target_key, name_key):
-                    if (
-                        resolved_key is not None
-                        and resolved_key not in resolved_target_keys
-                    ):
+
+    if has_attached_plan_run and failure_summaries:
+        return OmittedArtifactPublishResult(failure_summaries=failure_summaries)
+
+    # Phase 2: commit exactly the preflighted bytes. Attached PlanRuns reach
+    # here only with a passing batch verdict; ordinary turns retain their
+    # existing best-effort behavior of publishing the valid subset.
+    for item in prepared:
+        target = item.target
+        try:
+            if item.artifact_key in known_artifact_keys:
+                for resolved_key in (item.target_key, item.name_key):
+                    if resolved_key is not None and resolved_key not in resolved_target_keys:
                         resolved_target_keys.append(resolved_key)
                 continue
-            existing = store.find_existing_ref(
-                session_id=ctx.artifact_session_id,
-                session_key=ctx.session_key,
-                sha256=target_sha256,
-                name=target.name,
-                mime=artifact_mime,
-            )
-            if existing is not None and any(
-                item.get("id") == existing.id for item in ctx.published_artifacts
+            if item.existing is not None and any(
+                artifact.get("id") == item.existing.id
+                for artifact in ctx.published_artifacts
             ):
-                for resolved_key in (target_key, name_key):
-                    if (
-                        resolved_key is not None
-                        and resolved_key not in resolved_target_keys
-                    ):
+                for resolved_key in (item.target_key, item.name_key):
+                    if resolved_key is not None and resolved_key not in resolved_target_keys:
                         resolved_target_keys.append(resolved_key)
-                known_artifact_keys.add(artifact_key)
+                known_artifact_keys.add(item.artifact_key)
                 continue
-            if existing is None:
+            if item.existing is None:
                 disk_budget_bytes = (
                     ctx.artifact_disk_budget_bytes
                     if ctx.artifact_disk_budget_bytes is not None
                     else DEFAULT_ARTIFACT_DISK_BUDGET_BYTES
                 )
-                if pptx_payload is not None:
-                    ref = store.publish_bytes(
-                        pptx_payload,
-                        session_id=ctx.artifact_session_id,
-                        session_key=ctx.session_key,
-                        name=target.name,
-                        mime=artifact_mime,
-                        source="auto_publish_omitted",
-                        max_bytes=publish_max_bytes,
-                        disk_budget_bytes=disk_budget_bytes,
-                    )
-                else:
-                    ref = store.publish_file(
-                        target,
-                        session_id=ctx.artifact_session_id,
-                        session_key=ctx.session_key,
-                        name=target.name,
-                        mime=artifact_mime,
-                        source="auto_publish_omitted",
-                        max_bytes=publish_max_bytes,
-                        disk_budget_bytes=disk_budget_bytes,
-                    )
+                ref = store.publish_bytes(
+                    item.payload,
+                    session_id=ctx.artifact_session_id,
+                    session_key=ctx.session_key,
+                    name=target.name,
+                    mime=item.mime,
+                    source="auto_publish_omitted",
+                    max_bytes=item.publish_max_bytes,
+                    disk_budget_bytes=disk_budget_bytes,
+                )
             else:
-                ref = existing
-            payload = artifact_payload(ref)
-            ctx.published_artifacts.append(payload)
-            published.append(payload)
-            for resolved_key in (target_key, name_key):
+                ref = item.existing
+            artifact = artifact_payload(ref)
+            ctx.published_artifacts.append(artifact)
+            published.append(artifact)
+            for resolved_key in (item.target_key, item.name_key):
                 if resolved_key is not None and resolved_key not in resolved_target_keys:
                     resolved_target_keys.append(resolved_key)
-            known_artifact_keys.add(artifact_key)
+            known_artifact_keys.add(item.artifact_key)
         except (ArtifactBudgetError, OSError, ValueError) as exc:
             failure_summaries.append(f"auto-publish failed for {target.name}: {exc}")
             log.warning(

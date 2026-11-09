@@ -2,7 +2,9 @@
 //!
 //! 极致利用 token：按语义边界分页、LRU 摘要缓存、预算压缩策略。
 
+pub mod auto_expand;
 pub mod budget;
+pub mod budget_ledger;
 pub mod cache;
 pub mod compact_state;
 #[cfg(test)]

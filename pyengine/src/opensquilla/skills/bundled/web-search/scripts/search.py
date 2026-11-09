@@ -45,6 +45,7 @@ class WebSearch:
         self.region = region
         self.safe_search = safe_search
         self.timeout = timeout
+        self.errors: List[str] = []
 
     def search_text(
         self,
@@ -75,6 +76,7 @@ class WebSearch:
             return results
         except Exception as e:
             print(f"Error performing text search: {e}", file=sys.stderr)
+            self.errors.append(str(e))
             return []
 
     def search_news(
@@ -106,6 +108,7 @@ class WebSearch:
             return results
         except Exception as e:
             print(f"Error performing news search: {e}", file=sys.stderr)
+            self.errors.append(str(e))
             return []
 
     def search_images(
@@ -147,6 +150,7 @@ class WebSearch:
             return results
         except Exception as e:
             print(f"Error performing image search: {e}", file=sys.stderr)
+            self.errors.append(str(e))
             return []
 
     def search_videos(
@@ -181,6 +185,7 @@ class WebSearch:
             return results
         except Exception as e:
             print(f"Error performing video search: {e}", file=sys.stderr)
+            self.errors.append(str(e))
             return []
 
 
@@ -558,6 +563,9 @@ Time range filters (--time-range):
         )
         formatter = format_video_results
 
+    if searcher.errors:
+        return 1
+
     # Format results
     output = formatter(results, args.format)
 
@@ -571,6 +579,7 @@ Time range filters (--time-range):
     else:
         print(output)
         print(f"\nFound {len(results)} result(s)", file=sys.stderr)
+    return 0
 
 
 if __name__ == '__main__':

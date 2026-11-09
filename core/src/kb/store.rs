@@ -25,6 +25,9 @@ pub struct RetrievalResult {
     pub doc_id: String,
     pub title: String,
     pub chunk: String,
+    pub chunk_index: usize,
+    pub citation: String,
+    pub source_path: Option<String>,
     pub score: f64,
 }
 
@@ -33,6 +36,7 @@ struct Chunk {
     doc_id: String,
     title: String,
     text: String,
+    chunk_index: usize,
 }
 
 /// 持久化文档：一篇文档 = doc_id + 标题 + 分块 + 内容哈希（去重依据）。
@@ -192,14 +196,27 @@ fn chunk_text(text: &str, size: usize, overlap: usize) -> Vec<String> {
             continue;
         }
         let words: Vec<&str> = p.split_whitespace().collect();
-        let mut start = 0usize;
-        while start < words.len() {
-            let end = (start + approx_words).min(words.len());
-            out.push(words[start..end].join(" "));
-            if end == words.len() {
-                break;
+        if words.len() <= 1 {
+            let chars: Vec<char> = p.chars().collect();
+            let mut start = 0usize;
+            while start < chars.len() {
+                let end = (start + size).min(chars.len());
+                out.push(chars[start..end].iter().collect());
+                if end == chars.len() {
+                    break;
+                }
+                start = end.saturating_sub(overlap);
             }
-            start = end.saturating_sub(overlap_words);
+        } else {
+            let mut start = 0usize;
+            while start < words.len() {
+                let end = (start + approx_words).min(words.len());
+                out.push(words[start..end].join(" "));
+                if end == words.len() {
+                    break;
+                }
+                start = end.saturating_sub(overlap_words);
+            }
         }
     }
     if out.is_empty() {
@@ -229,11 +246,12 @@ impl KnowledgeBase {
             chunks: chunks.clone(),
             hash: hash.to_string(),
         });
-        for chunk in chunks {
+        for (chunk_index, chunk) in chunks.into_iter().enumerate() {
             self.chunks.push(Chunk {
                 doc_id: doc_id.clone(),
                 title: title.to_string(),
                 text: chunk,
+                chunk_index,
             });
         }
         doc_id
@@ -445,11 +463,12 @@ impl KnowledgeBase {
             sources: index.sources,
         };
         for doc in &kb.documents {
-            for chunk in &doc.chunks {
+            for (chunk_index, chunk) in doc.chunks.iter().enumerate() {
                 kb.chunks.push(Chunk {
                     doc_id: doc.doc_id.clone(),
                     title: doc.title.clone(),
                     text: chunk.clone(),
+                    chunk_index,
                 });
             }
         }
@@ -474,9 +493,16 @@ impl KnowledgeBase {
             .map(|(i, s)| {
                 let c = &self.chunks[i];
                 RetrievalResult {
+                    citation: format!("kb://{}/chunk/{}", c.doc_id, c.chunk_index),
+                    source_path: self
+                        .sources
+                        .iter()
+                        .find(|source| source.doc_id == c.doc_id)
+                        .map(|source| source.path.clone()),
                     doc_id: c.doc_id.clone(),
                     title: c.title.clone(),
                     chunk: c.text.clone(),
+                    chunk_index: c.chunk_index,
                     score: s,
                 }
             })
@@ -577,6 +603,32 @@ mod tests {
             "most relevant should be the rust doc"
         );
         assert!(res[0].score > 0.0);
+    }
+
+    #[test]
+    fn retrieval_exposes_stable_chunk_provenance() {
+        let mut kb = KnowledgeBase::new();
+        let doc_id = kb.add_document(
+            "guide",
+            "First paragraph explains local indexing.\n\nSecond paragraph contains the unique zqxvtrace marker.",
+        );
+        kb.record_source("D:/workspace/guide.md", &doc_id, 10, 20);
+        let hits = kb.retrieve("zqxvtrace", 3);
+        let hit = hits.first().expect("第二段应可检索");
+        assert_eq!(hit.doc_id, doc_id);
+        assert_eq!(hit.chunk_index, 1);
+        assert_eq!(hit.citation, format!("kb://{doc_id}/chunk/1"));
+        assert_eq!(hit.source_path.as_deref(), Some("D:/workspace/guide.md"));
+    }
+
+    #[test]
+    fn chunking_splits_long_cjk_paragraph_without_whitespace() {
+        let mut kb = KnowledgeBase::new();
+        let long = "知".repeat(1_200);
+        kb.add_document("cjk", &long);
+        let chunks = &kb.documents()[0].chunks;
+        assert!(chunks.len() > 1, "无空格中文长段也必须切块: {}", chunks.len());
+        assert!(chunks.iter().all(|c| c.chars().count() <= 400));
     }
 
     #[test]

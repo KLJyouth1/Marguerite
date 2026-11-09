@@ -208,25 +208,21 @@ pub fn log_skill_block(stage: &str, name: &str, path: Option<&Path>, verdict: &S
 
 /// 最小 JSON 字符串转义（双引号 / 反斜杠 / 控制字符），避免审计行被破坏。
 fn escape_json_str(s: &str) -> String {
-    let mut out = String::with_capacity(s.len() + 2);
-    out.push('"');
-    for c in s.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            _ => out.push(c),
-        }
-    }
-    out.push('"');
-    out
+    // serde 覆盖全部 U+0000–U+001F，而不是只处理三种常见控制字符。
+    serde_json::to_string(s).expect("Rust 字符串必然可序列化为 JSON 字符串")
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn json_string_escaping_roundtrips_every_control_character() {
+        let original = "nul=\0 bell=\u{0007} separator=\u{001f}";
+        let encoded = escape_json_str(original);
+        let decoded: String = serde_json::from_str(&encoded).expect("必须是合法 JSON 字符串");
+        assert_eq!(decoded, original);
+    }
 
     /// 良性技能 YAML（纯计算 prompt）应放行。
     #[test]
@@ -286,6 +282,10 @@ mod tests {
     /// `log_skill_block` 应产出结构化审计 JSON 行，且绝不回显命中原文（防密钥/代码泄露）。
     #[test]
     fn log_skill_block_writes_structured_audit_line() {
+        let _serial = crate::tests::test_serialization::lock_blocking();
+        let _audit_env = crate::tests::test_serialization::EnvVarGuard::remove(
+            "MARGUERITE_SECURITY_AUDIT_DIR",
+        );
         let dir =
             std::env::temp_dir().join(format!("marguerite_audit_test_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);

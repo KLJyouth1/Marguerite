@@ -110,8 +110,7 @@
             <Grid Grid.Row="1" VerticalAlignment="Bottom" Margin="0,0,0,6">
                 <StackPanel Width="460" HorizontalAlignment="Left">
                     <TextBlock Style="{StaticResource EyebrowText}"
-                               x:Name="KickerText"
-                               Text="MARGUERITE · 0.2.22" />
+                               x:Name="KickerText" />
 
                     <TextBlock x:Name="TitleText"
                                Style="{StaticResource DisplayTitle}"

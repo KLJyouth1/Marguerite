@@ -1,0 +1,10 @@
+{
+  "task_id": "turn-782455d9-1b62-4f81-a361-022050721659",
+  "session_id": "live-vue-type-005-1794050769642",
+  "title": "执行任务 VUE-TYPE-005：真实 webui 依赖下 vue-tsc 通过，错误 payload 被拒绝。",
+  "status": "succeeded",
+  "completed_steps": [],
+  "side_effects": [],
+  "total_steps": 0,
+  "updated_at": 1794050773598
+}

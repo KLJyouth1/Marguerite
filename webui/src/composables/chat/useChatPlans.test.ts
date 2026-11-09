@@ -688,6 +688,49 @@ describe('useChatPlans', () => {
     expect(api.pendingAction.value).toBeNull()
   })
 
+  it('does not report a cancel as accepted when the gateway returns an error payload', async () => {
+    const { api, rpc, notifyError, onMutationAccepted } = harness()
+    api.applyBootstrap({
+      key: SESSION_ONE,
+      currentPlan: revision(),
+      activePlanRun: run() as never,
+    })
+    rpc.call.mockResolvedValue({ error: '运行不存在' })
+
+    await api.cancelRun()
+
+    expect(notifyError).toHaveBeenCalledWith('运行不存在')
+    expect(onMutationAccepted).not.toHaveBeenCalled()
+    expect(api.activePlanRun.value?.status).toBe('running')
+  })
+
+  it('does not report a rollback as accepted when the gateway returns an error payload', async () => {
+    const { api, rpc, notifyError, onMutationAccepted } = harness()
+    api.applyBootstrap({
+      key: SESSION_ONE,
+      currentPlan: revision(),
+      activePlanRun: run('failed', {
+        replan: { rollbackRevisionId: 'revision-1' },
+      }) as never,
+    })
+    api.activePlanRun.value!.replan = {
+      revisionId: 'revision-2',
+      planId: 'plan-1',
+      previousRevisionId: 'revision-1',
+      similarity: 0.4,
+      prompt: 'Replan after failure',
+      stepsChanged: 1,
+      rollbackRevisionId: 'revision-1',
+    }
+    rpc.call.mockResolvedValue({ error: '无可回滚的重规划记录' })
+
+    await expect(api.rollbackRun()).resolves.toBe(false)
+
+    expect(notifyError).toHaveBeenCalledWith('无可回滚的重规划记录')
+    expect(onMutationAccepted).not.toHaveBeenCalled()
+    expect(api.activePlanRun.value?.status).toBe('failed')
+  })
+
   it('M2-C3: drives runTiming from real step_progress pressure (elapsedMs/etaMs) on the event bus', () => {
     const { api, handlers } = harness()
     api.subscribe()

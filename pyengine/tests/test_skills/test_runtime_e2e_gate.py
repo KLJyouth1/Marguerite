@@ -121,6 +121,59 @@ async def test_runtime_e2e_gate_blocks_invalid_baseline_refusal() -> None:
 
 
 @pytest.mark.asyncio
+async def test_runtime_e2e_gate_blocks_failed_meta_runner_before_judging() -> None:
+    async def runner(*, route: str, prompt: str, skill_md: str, baseline_model: str) -> dict:
+        if route == "meta":
+            return {"ok": False, "error": "candidate exploded", "text": ""}
+        return {"ok": True, "text": "baseline answer", "model": baseline_model}
+
+    async def judge(*, prompt: str, meta: dict, baseline: dict) -> dict:
+        raise AssertionError("a failed candidate must not be sent to judge")
+
+    result = await run_runtime_e2e_gate(
+        skill_md=SKILL_MD,
+        eval_prompts=["please use synth test trigger"],
+        runner=runner,
+        judge=judge,
+    )
+
+    assert result["passed"] is False
+    assert result["winner"] == "invalid"
+    assert result["cases"][0]["regression"] == "meta_error"
+
+
+@pytest.mark.asyncio
+async def test_runtime_e2e_gate_rejects_non_json_judge_response() -> None:
+    async def malformed_llm_chat(_system: str, _user: str) -> str:
+        return "meta looks preferable, but this is not JSON"
+
+    ctx = make_runtime_e2e_context(
+        provider=object(),
+        base_config=AgentConfig(model_id="frontier/highest"),
+        skill_loader=object(),
+        tool_definitions=[],
+        tool_handler=None,
+        agent_factory=object(),
+        llm_chat=malformed_llm_chat,
+        tool_invoker=None,
+    )
+
+    async def runner(*, route: str, prompt: str, skill_md: str, baseline_model: str) -> dict:
+        return {"ok": True, "text": f"{route} answer", "model": baseline_model}
+
+    result = await run_runtime_e2e_gate(
+        skill_md=SKILL_MD,
+        eval_prompts=["please use synth test trigger"],
+        runner=runner,
+        judge=ctx["judge"],
+    )
+
+    assert result["passed"] is False
+    assert result["winner"] == "baseline"
+    assert result["cases"][0]["regression"] == "runtime judge returned invalid JSON"
+
+
+@pytest.mark.asyncio
 async def test_runtime_e2e_context_baseline_runs_without_meta_loader() -> None:
     seen_configs: list[AgentConfig] = []
 

@@ -221,7 +221,7 @@ test.describe('Completed assistant activity disclosure', () => {
   test('keeps the canonical answer visible and supports keyboard disclosure', async ({ page }) => {
     await mockActivityHistory(page)
     await page.goto(CONTROL_URL + 'chat?session=' + encodeURIComponent(SESSION_KEY))
-    await page.waitForSelector('.conn-pill', { timeout: 10000 })
+    await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
 
     const activity = page.getByTestId('assistant-activity')
     await expect(activity).toBeVisible()
@@ -365,7 +365,7 @@ test.describe('Completed assistant activity disclosure', () => {
     await mockActivityHistory(page, { failed: true })
     await page.setViewportSize({ width: 320, height: 844 })
     await page.goto(CONTROL_URL + 'chat?session=' + encodeURIComponent(`${SESSION_KEY}-failed`))
-    await page.waitForSelector('.conn-pill', { timeout: 10000 })
+    await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
 
     const activity = page.getByTestId('assistant-activity')
     await expect(activity).toBeVisible()
@@ -405,8 +405,8 @@ test.describe('Live assistant activity lifecycle', () => {
     await page.goto(
       CONTROL_URL + 'chat?session=' + encodeURIComponent(LIFECYCLE_SESSION_KEY),
     )
-    // 旧选择器 .conn-pill.connected 已改名为 readiness state 类，改为 .ready 类断言。
-    await expect(page.locator('.conn-pill.ready')).toBeVisible({ timeout: 10000 })
+    // 芯片自 0716efd7 起为 .status-band__chip--conn；就绪态由根 .status-band 的 data-connection 表达。
+    await expect(page.locator('.status-band[data-connection="ready"] .status-band__chip--conn')).toBeVisible({ timeout: 10000 })
 
     await page.locator('.chat-textarea').fill('Inspect, draft, verify, and answer.')
     await page.locator('.chat-send-btn[aria-label="Send"]').click()
@@ -525,8 +525,8 @@ test.describe('Live assistant activity lifecycle', () => {
     await page.goto(
       CONTROL_URL + 'chat?session=' + encodeURIComponent(LIFECYCLE_SESSION_KEY),
     )
-    // 旧选择器 .conn-pill.connected 已改名为 readiness state 类，改为 .ready 类断言。
-    await expect(page.locator('.conn-pill.ready')).toBeVisible({ timeout: 10000 })
+    // 芯片自 0716efd7 起为 .status-band__chip--conn；就绪态由根 .status-band 的 data-connection 表达。
+    await expect(page.locator('.status-band[data-connection="ready"] .status-band__chip--conn')).toBeVisible({ timeout: 10000 })
 
     await page.locator('.chat-textarea').fill('Inspect, draft, verify, and answer.')
     await page.locator('.chat-send-btn[aria-label="Send"]').click()

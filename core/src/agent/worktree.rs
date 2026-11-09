@@ -144,11 +144,18 @@ fn normalize_lexically(p: &Path) -> PathBuf {
 /// 子树边界误判），因此所有**跨来源**路径比较统一走此键：
 /// 按分隔符切段、小写（Windows 路径大小写不敏感）后逐段比较。
 fn path_key(p: &Path) -> String {
-    normalize_lexically(p)
+    let normalized = normalize_lexically(p)
         .to_string_lossy()
         .trim_start_matches(r"\\?\")
-        .replace('\\', "/")
-        .to_lowercase()
+        .replace('\\', "/");
+    #[cfg(windows)]
+    {
+        normalized.to_lowercase()
+    }
+    #[cfg(not(windows))]
+    {
+        normalized
+    }
 }
 
 /// `p` 与 `q` 是否为同一路径（形态无关：`\\?\` / 分隔符 / 大小写差异均视为相同）
@@ -202,9 +209,8 @@ impl WorktreeHandle {
 
     /// 主动清理（幂等：重复调用无副作用）
     ///
-    /// 走「`git worktree remove`（无损，拒绝带危险 flag）→ 失败则目录回收 +
-    /// `git worktree prune`（清理失效登记）」的兜底链。清理失败只做记录，
-    /// 不向 Drop 路径 panic。
+    /// 走 `git worktree remove`（无损，拒绝带危险 flag）。git 拒绝时保留目录并返回错误，
+    /// 不绕过检查强删；Drop 路径不 panic。
     pub fn cleanup(&mut self) -> Result<()> {
         self.auto_cleanup = false;
         remove_worktree_quiet(&self.repo, &self.path)
@@ -372,11 +378,15 @@ impl WorktreeManager {
     pub fn prune(&self) -> Result<()> {
         let lock = worktree_lock(&self.base_repo);
         let _held = lock.lock().unwrap_or_else(|e| e.into_inner());
-        let count = self
-            .run_git("worktree", &["list".to_string(), "--porcelain".to_string()])
-            .map(|o| parse_worktree_list(&o.stdout, &self.base_repo).len())
-            .unwrap_or(1);
-        if count < 2 {
+        let listed = self.run_git("worktree", &["list".to_string(), "--porcelain".to_string()])?;
+        if listed.exit_code != 0 {
+            return Err(anyhow!(
+                "git worktree list 失败（exit={}）：{}",
+                listed.exit_code,
+                listed.stderr.trim()
+            ));
+        }
+        if parse_worktree_list(&listed.stdout, &self.base_repo).len() < 2 {
             return Ok(());
         }
         let out = self.run_git("worktree", &["prune".to_string()])?;
@@ -432,11 +442,15 @@ impl WorktreeManager {
 
     /// 持锁调用 prune 内核（供已持 [`worktree_lock`] 的路径复用）
     fn prune_locked(&self) -> Result<()> {
-        let count = self
-            .run_git("worktree", &["list".to_string(), "--porcelain".to_string()])
-            .map(|o| parse_worktree_list(&o.stdout, &self.base_repo).len())
-            .unwrap_or(1);
-        if count < 2 {
+        let listed = self.run_git("worktree", &["list".to_string(), "--porcelain".to_string()])?;
+        if listed.exit_code != 0 {
+            return Err(anyhow!(
+                "git worktree list 失败（exit={}）：{}",
+                listed.exit_code,
+                listed.stderr.trim()
+            ));
+        }
+        if parse_worktree_list(&listed.stdout, &self.base_repo).len() < 2 {
             return Ok(());
         }
         let out = self.run_git("worktree", &["prune".to_string()])?;
@@ -528,6 +542,14 @@ impl WorktreeManager {
         std::fs::create_dir_all(&temp_root)
             .with_context(|| format!("创建合并临时目录失败：{}", temp_root.display()))?;
 
+        let mut written: Vec<(PathBuf, Option<Vec<u8>>)> = Vec::new();
+        let outcome = {
+            let mut apply = |path: &Path, bytes: &[u8], original: Option<Vec<u8>>| -> Result<()> {
+                write_bytes_atomic(path, bytes)?;
+                written.push((path.to_path_buf(), original));
+                Ok(())
+            };
+            (|| -> Result<MergeReport> {
         for entry in status.stdout.split('\0') {
             if entry.len() < 4 {
                 continue;
@@ -556,23 +578,30 @@ impl WorktreeManager {
                 report.skipped.push(format!("{rel} (illegal main path)"));
                 continue;
             };
-            let ours = std::fs::read(&main_path).ok();
-            let base = self
-                .read_head_blob(rel)
-                .ok()
-                .flatten();
+            let ours = match std::fs::read(&main_path) {
+                Ok(bytes) => Some(bytes),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+                Err(e) => {
+                    return Err(e).with_context(|| {
+                        format!("读取主工作树文件失败：{}", main_path.display())
+                    });
+                }
+            };
+            let base = self.read_head_blob(rel)?;
 
             // 主工作树没有变化（或文件不存在）→ 直接采用工作树版本。
             let main_unchanged = match (&ours, &base) {
                 (Some(ours), Some(base)) => ours == base,
-                (None, _) => true,
-                _ => false,
+                // 两侧都不存在才是未改动的新文件；主树删除而 HEAD 仍存在是主树改动，
+                // 必须进入三方合并，不能直接用工树版本把删除悄悄覆盖回去。
+                (None, None) => true,
+                (None, Some(_)) | (Some(_), None) => false,
             };
             if ours.as_deref() == Some(theirs.as_slice()) {
                 continue;
             }
             if main_unchanged {
-                write_bytes_atomic(&main_path, &theirs)?;
+                apply(&main_path, &theirs, ours.clone())?;
                 report.merged.push(rel.to_string());
                 continue;
             }
@@ -616,7 +645,7 @@ impl WorktreeManager {
             )?;
             match merged.exit_code {
                 0 => {
-                    write_bytes_atomic(&main_path, merged.stdout.as_bytes())?;
+                    apply(&main_path, merged.stdout.as_bytes(), ours.clone())?;
                     report.merged.push(rel.to_string());
                 }
                 1 => {
@@ -638,8 +667,39 @@ impl WorktreeManager {
                 }
             }
         }
-        let _ = std::fs::remove_dir_all(&temp_root);
         Ok(report)
+            })()
+        };
+        let _ = std::fs::remove_dir_all(&temp_root);
+        match outcome {
+            Ok(report) => Ok(report),
+            Err(error) => {
+                let mut rollback_errors = Vec::new();
+                for (path, original) in written.iter().rev() {
+                    let rollback = match original {
+                        Some(bytes) => write_bytes_atomic(path, bytes),
+                        None => match std::fs::remove_file(path) {
+                            Ok(()) => Ok(()),
+                            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                            Err(e) => Err(e).with_context(|| {
+                                format!("删除合并新建文件失败：{}", path.display())
+                            }),
+                        },
+                    };
+                    if let Err(e) = rollback {
+                        rollback_errors.push(format!("{}: {e}", path.display()));
+                    }
+                }
+                if rollback_errors.is_empty() {
+                    Err(error)
+                } else {
+                    Err(error.context(format!(
+                        "merge_back 部分写入回滚失败：{}",
+                        rollback_errors.join("；")
+                    )))
+                }
+            }
+        }
     }
 
     /// 读 `HEAD:<rel>` 的原始内容；新文件（不在 HEAD）返回 `Ok(None)`。
@@ -651,10 +711,19 @@ impl WorktreeManager {
             self.timeout,
         )?;
         if out.exit_code == 0 {
-            Ok(Some(out.stdout.into_bytes()))
-        } else {
-            Ok(None)
+            return Ok(Some(out.stdout.into_bytes()));
         }
+        let stderr = out.stderr.trim();
+        if stderr.contains("does not exist in 'HEAD'")
+            || stderr.contains("does not exist in HEAD")
+            || stderr.contains("exists on disk, but not in")
+        {
+            return Ok(None);
+        }
+        Err(anyhow!(
+            "git show HEAD:{rel} 失败（exit={}）：{stderr}",
+            out.exit_code
+        ))
     }
 
     fn save_conflict(
@@ -726,8 +795,8 @@ fn write_bytes_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
 }
 
 
-/// 移除工作树的静默内核：`git worktree remove`（无损）→ 失败则目录回收 +
-/// `git worktree prune` 兜底。返回清理结果但不 panic。
+/// 移除工作树的静默内核：优先 `git worktree remove`（无损）。
+/// git 拒绝（例如存在未提交改动）时保留目录并返回错误，绝不绕过检查强删用户成果。
 fn remove_worktree_quiet(repo: &Path, path: &Path) -> Result<()> {
     let out = run_git_inner(
         "worktree",
@@ -738,12 +807,23 @@ fn remove_worktree_quiet(repo: &Path, path: &Path) -> Result<()> {
     if out.exit_code == 0 {
         return Ok(());
     }
-    // 兜底：目录本体回收（Windows 只读位先清）+ prune 清登记
     if path.exists() {
-        let _ = crate::tools::trash::clear_readonly_for_delete_pub(path);
-        let _ = std::fs::remove_dir_all(path);
+        return Err(anyhow!(
+            "git worktree remove 失败（exit={}）：{}；已保留工作树目录 {}",
+            out.exit_code,
+            out.stderr.trim(),
+            path.display()
+        ));
     }
-    let _ = run_git_inner("worktree", repo, &["prune".to_string()], DEFAULT_GIT_TIMEOUT);
+    // 目录已被外部移走时只需清理失效登记。
+    let pruned = run_git_inner("worktree", repo, &["prune".to_string()], DEFAULT_GIT_TIMEOUT)?;
+    if pruned.exit_code != 0 {
+        return Err(anyhow!(
+            "git worktree prune 失败（exit={}）：{}",
+            pruned.exit_code,
+            pruned.stderr.trim()
+        ));
+    }
     Ok(())
 }
 
@@ -977,6 +1057,28 @@ mod tests {
             "cleanup 后登记簿不应再含该工作树"
         );
 
+        let _ = std::fs::remove_dir_all(&repo);
+    }
+
+    #[test]
+    fn test_dirty_worktree_cleanup_preserves_user_changes() {
+        if !git_available() {
+            return;
+        }
+        let repo = temp_repo("dirty-cleanup");
+        let mgr = WorktreeManager::new(repo.clone(), "sess").unwrap();
+        let mut handle = mgr.alloc("agent-dirty").unwrap();
+        let path = handle.path.clone();
+        std::fs::write(path.join("README.md"), "# user changes\n").unwrap();
+        let error = handle
+            .cleanup()
+            .expect_err("含未提交改动时 git 应拒绝无损移除");
+        assert!(error.to_string().contains("已保留"), "{error}");
+        assert_eq!(
+            std::fs::read_to_string(path.join("README.md")).unwrap(),
+            "# user changes\n",
+            "清理失败不得退化为强删用户成果"
+        );
         let _ = std::fs::remove_dir_all(&repo);
     }
 

@@ -15,6 +15,7 @@ use crate::events::{Envelope, EventBus};
 
 /// 后端稳定错误码；前端可按现有 `session.event.error` 契约消费。
 pub const TURN_PANIC_CODE: &str = "TURN_PANIC";
+pub const TURN_ABORTED_CODE: &str = "TURN_ABORTED";
 /// panic 后 checkpoint 的明确终态：不是成功，也不再是 running。
 pub const TURN_INTERRUPTED_STATUS: &str = "interrupted";
 
@@ -88,17 +89,32 @@ impl TurnRecovery {
         self
     }
 
-    fn close_panic(&mut self) {
+    fn close_resources(&mut self, code: &str) {
         // 每一项独立 best-effort：某个持久化收口失败不能阻止其它收口和终态事件。
         if let Some(store) = self.task_checkpoint.take() {
-            if store
-                .finalize(&self.task_id, TURN_INTERRUPTED_STATUS)
-                .is_none()
-            {
-                tracing::warn!(
-                    task_id = %self.task_id,
-                    "panic 收口时未找到可更新的任务 checkpoint"
-                );
+            match store.get(&self.task_id) {
+                Some(task) if task.status == "running" => {
+                    if store
+                        .finalize(&self.task_id, TURN_INTERRUPTED_STATUS)
+                        .is_none()
+                    {
+                        tracing::warn!(
+                            task_id = %self.task_id,
+                            code,
+                            "异常收口时未找到可更新的任务 checkpoint"
+                        );
+                    }
+                }
+                Some(_) => {
+                    // 已完成/已失败的旧终态不得被迟到的 abort/panic 覆盖。
+                }
+                None => {
+                    tracing::warn!(
+                        task_id = %self.task_id,
+                        code,
+                        "异常收口时未找到可更新的任务 checkpoint"
+                    );
+                }
             }
         }
 
@@ -109,15 +125,54 @@ impl TurnRecovery {
                     session = %self.session,
                     turn,
                     error = %error,
-                    "panic 收口回合 checkpoint 失败；仍继续发布终态事件"
+                    code,
+                    "异常收口回合 checkpoint 失败；仍继续发布终态事件"
                 );
             }
         }
 
         if let Some(finish) = self.finish_attempt.take() {
-            finish(TURN_PANIC_CODE);
+            finish(code);
         }
+        if let Some(report) = crate::agent::energy_budget::finish_turn(&self.session, None) {
+            self.bus.publish(Envelope::new(
+                crate::events::EventType::Status,
+                json!({
+                    "kind": "budget.energy",
+                    "session_key": &self.session,
+                    "key": &self.session,
+                    "task_id": &self.task_id,
+                    "report": report,
+                }),
+                &self.session,
+            ));
+        }
+    }
 
+    pub fn close_cancelled(&mut self) {
+        self.close_resources(TURN_ABORTED_CODE);
+        self.bus.publish(Envelope::new(
+            crate::events::EventType::Done,
+            json!({
+                "reason": "aborted",
+                "session_key": &self.session,
+                "key": &self.session,
+                "task_id": &self.task_id,
+                "text_snapshot": "",
+                "terminal": true,
+                "interrupted": true,
+            }),
+            &self.session,
+        ));
+        self.bus.publish(Envelope::sessions_changed(
+            &self.session,
+            "idle",
+            "turn_end",
+        ));
+    }
+
+    fn close_panic(&mut self) {
+        self.close_resources(TURN_PANIC_CODE);
         self.bus.publish(Envelope::error_structured(
             &self.session,
             TURN_PANIC_CODE,
@@ -160,7 +215,10 @@ where
             recovery.close_panic();
             TurnObservation::Panic
         }
-        Err(_) => TurnObservation::Cancelled,
+        Err(_) => {
+            recovery.close_cancelled();
+            TurnObservation::Cancelled
+        }
     };
     if let Some(on_exit) = recovery.on_exit.take() {
         on_exit();

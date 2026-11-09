@@ -203,7 +203,7 @@ fn projected_saving(stage: Stage, occ: &Occupancy) -> u64 {
 pub fn plan(occ: &Occupancy, resolved: &ResolvedCompaction) -> Option<Plan> {
     let used = occ.used();
     // 触发判定归 policy 所有：没到 trigger 就什么都不做。
-    if used <= resolved.trigger_tokens {
+    if used < resolved.trigger_tokens {
         return None;
     }
 
@@ -464,7 +464,7 @@ mod tests {
     fn no_plan_under_trigger() {
         // 触发判定归 compaction_policy：这里必须尊重它的结论
         assert!(plan(&occ(700, 1000), &resolved(800, 200)).is_none());
-        assert!(plan(&occ(800, 1000), &resolved(800, 200)).is_none(), "等于触发点仍不压");
+        assert!(plan(&occ(800, 1000), &resolved(800, 200)).is_some(), "等于触发点也应压缩");
     }
 
     #[test]

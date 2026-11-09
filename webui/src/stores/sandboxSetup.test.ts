@@ -120,6 +120,29 @@ describe('sandbox setup store', () => {
     )
   })
 
+  it('does not report Safe ready when preference persistence returns ok:false', async () => {
+    call.mockImplementation(async (method: string) => {
+      if (method === 'sandbox.setup.ensure') return readyStatus()
+      if (method === 'sandbox.capability.status') return { available: true }
+      if (method === 'sandbox.run_mode.preference.set') {
+        return { ok: false, error: 'disk full', code: 'SANDBOX_RUN_MODE_SAVE_FAILED' }
+      }
+      throw new Error(`unexpected method: ${method}`)
+    })
+    const { useSandboxSetupStore } = await import('./sandboxSetup')
+    const store = useSandboxSetupStore()
+
+    await expect(store.startSafeSetup()).resolves.toBe(false)
+
+    expect(store.outcome).toBe('failed')
+    expect(store.status).toMatchObject({ state: 'failed', message: 'disk full' })
+    expect(pushToast).toHaveBeenCalledTimes(1)
+    expect(pushToast).toHaveBeenCalledWith(
+      'Safe mode setup could not finish. Try again from Safe mode.',
+      { tone: 'danger' },
+    )
+  })
+
   it('allows a fresh retry after a completed operation', async () => {
     call.mockImplementation(async (method: string, params?: Record<string, unknown>) => {
       if (method === 'sandbox.setup.ensure') return readyStatus()

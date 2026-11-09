@@ -130,7 +130,8 @@ CREATE TABLE IF NOT EXISTS email_messages (
     result TEXT NOT NULL,
     failure_reason TEXT NOT NULL DEFAULT '',
     retry_count INTEGER NOT NULL DEFAULT 0,
-    provider_message_id TEXT
+    provider_message_id TEXT,
+    base_url_snapshot TEXT NOT NULL DEFAULT ''
 );
 
 CREATE INDEX IF NOT EXISTS idx_email_messages_at ON email_messages (at DESC, id DESC);

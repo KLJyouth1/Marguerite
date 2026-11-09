@@ -79,7 +79,7 @@ async function seedMultilineUserHistory(page: Page) {
 test('user message bubbles preserve authored line breaks', async ({ page }) => {
   await seedMultilineUserHistory(page)
   await page.goto(CONTROL_URL + 'chat?session=' + encodeURIComponent(SESSION_KEY))
-  await page.waitForSelector('.conn-pill', { timeout: 10000 })
+  await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
 
   const bubble = page.locator('.msg-user-bubble').first()
   await expect(bubble).toContainText('你好~\n我测试一下换行功能~\n你好~')
@@ -89,7 +89,7 @@ test('user message bubbles preserve authored line breaks', async ({ page }) => {
 test('system and error message text preserve authored line breaks', async ({ page }) => {
   await seedMultilineUserHistory(page)
   await page.goto(CONTROL_URL + 'chat?session=' + encodeURIComponent(SESSION_KEY))
-  await page.waitForSelector('.conn-pill', { timeout: 10000 })
+  await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
 
   const systemText = page.locator('.msg-system__text').first()
   await expect(systemText).toContainText('连接提示第一行\n连接提示第二行')

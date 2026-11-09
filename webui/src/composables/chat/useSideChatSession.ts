@@ -417,19 +417,25 @@ export function useSideChatSession(options: CreateSideChatSessionOptions) {
     if (!streaming.value) return
     const key = sideSessionKey.value
     // Invalidate the in-flight chat.send promise and any late delta.
-    runGeneration += 1
+    const generation = ++runGeneration
+    const interruptedAssistantId = activeAssistantId
     streaming.value = false
     activeTool.value = ''
     activeTaskId = ''
-    if (activeAssistantId) {
-      const id = activeAssistantId
-      activeAssistantId = ''
-      patchMessage(id, { status: 'done' })
-    }
+    activeAssistantId = ''
     try {
       await rpc.call('chat.abort', { sessionKey: key, source: 'webui_stop' })
-    } catch {
-      /* best effort: the side run may already have settled */
+      if (interruptedAssistantId) patchMessage(interruptedAssistantId, { status: 'done' })
+    } catch (error) {
+      // A local stop is not proof that the server stopped. Keep the uncertainty
+      // visible instead of presenting the partial turn as successfully ended.
+      const message = error instanceof Error ? error.message : String(error ?? '')
+      if (runGeneration === generation && key === sideSessionKey.value) {
+        failed.value = message || 'Stop could not reach the server'
+        if (interruptedAssistantId) {
+          patchMessage(interruptedAssistantId, { status: 'failed', error: message })
+        }
+      }
     }
   }
 

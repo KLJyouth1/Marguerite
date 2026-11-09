@@ -1,0 +1,17 @@
+{
+  "provider_kind": "fake",
+  "session": "live-py-repair-001-1794050766689",
+  "provider_request_count": 0,
+  "model_output_consumed": false,
+  "tool_messages": [],
+  "usage_rows": [],
+  "expected_fake_total_tokens": 0,
+  "actual_total_tokens": 0,
+  "ttft_ms": [],
+  "client_ttft_ms": null,
+  "final_text": "\n\n> ⚠️ **完成核验未通过**（2 项）：执行结果为空，无任何产出；任务执行时间 0.1288186s 低于预估最小时间 5s 的 50%，且无产物/验证证据，可能是时间压力导致的草率完成；[警告] 输出为空。以上产出可能未经验证，请人工复核后再采信。",
+  "judgment_reason": "工具执行成功，但模型产物未通过任务判定，归为 model_decision。",
+  "failure_category": "model_decision",
+  "source_run_id": null,
+  "baseline_metrics_eligible": false
+}

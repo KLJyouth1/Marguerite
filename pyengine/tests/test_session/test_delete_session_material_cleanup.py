@@ -13,6 +13,7 @@ from opensquilla.attachment_workspace import _safe_path_segment
 from opensquilla.gateway.boot import build_session_material_cleanup
 from opensquilla.session.material_cleanup import (
     reset_session_material_cleanup,
+    rmtree_scoped,
     set_session_material_cleanup,
 )
 from opensquilla.session.models import SessionNode
@@ -128,3 +129,19 @@ async def test_delete_session_without_hook_is_still_db_safe(tmp_path: Path) -> N
     await storage.delete_session("agent:main:webchat:a")
     assert await storage.get_session("agent:main:webchat:a") is None
     await storage.close()
+
+
+def test_scoped_cleanup_surfaces_delete_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    target = tmp_path / "sid-a"
+    target.mkdir()
+
+    def fail_rmtree(*args: object, **kwargs: object) -> None:
+        raise OSError("delete blocked")
+
+    monkeypatch.setattr("opensquilla.session.material_cleanup.shutil.rmtree", fail_rmtree)
+    with pytest.raises(OSError, match="delete blocked"):
+        rmtree_scoped(target, expected_name="sid-a")
+
+    assert target.is_dir()

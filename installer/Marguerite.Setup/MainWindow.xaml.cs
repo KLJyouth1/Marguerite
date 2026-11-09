@@ -68,6 +68,8 @@ namespace MargueriteSetup
         public MainWindow()
         {
             InitializeComponent();
+            // 版本来自 build.ps1 生成的 ChannelInfo，XAML 里不再写死。
+            VersionLabel.Text = ChannelInfo.Version;
             DataContext = this;
 
             FitToWorkArea();

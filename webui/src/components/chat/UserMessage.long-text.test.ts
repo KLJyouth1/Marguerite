@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import { afterEach, describe, expect, it } from 'vitest'
-import { createApp, nextTick } from 'vue'
+import { createApp, h, nextTick, ref } from 'vue'
 import i18n from '@/i18n'
 import type { ChatRenderedMessage } from '@/types/chat'
 import UserMessage from './UserMessage.vue'
@@ -80,6 +80,47 @@ describe('UserMessage long paste', () => {
 
     expect(host.querySelector('.msg-user-expand')).toBeNull()
     expect(host.querySelector('.msg-user-bubble--clamped')).toBeNull()
+    app.unmount()
+  })
+
+  it('resets expansion when a virtual row is reused for another stable message id', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const message = ref<ChatRenderedMessage>({
+      id: 'first',
+      role: 'user',
+      displayRole: 'user',
+      roleLabel: 'You',
+      text: 'x'.repeat(5000),
+      timeStr: '',
+      showHeader: false,
+    })
+    const shareMessageId = ref('first')
+    const app = createApp({
+      render: () => h(UserMessage, {
+        message: message.value,
+        shareMode: false,
+        shareSelected: false,
+        shareMessageId: shareMessageId.value,
+        stripTimePrefix: (value: string) => value,
+        copyMessage: async () => true,
+        downloadAttachment: async () => true,
+      }),
+    })
+    app.use(i18n)
+    app.mount(host)
+    await nextTick()
+
+    host.querySelector<HTMLButtonElement>('.msg-user-expand')?.click()
+    await nextTick()
+    expect(host.querySelector('.msg-user-expand')?.getAttribute('aria-expanded')).toBe('true')
+
+    message.value = { ...message.value, id: 'second', text: 'y'.repeat(5000) }
+    shareMessageId.value = 'second'
+    await nextTick()
+
+    expect(host.querySelector('.msg-user-expand')?.getAttribute('aria-expanded')).toBe('false')
+    expect(host.querySelector('.msg-user-bubble--clamped')).not.toBeNull()
     app.unmount()
   })
 })

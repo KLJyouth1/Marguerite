@@ -90,7 +90,11 @@ pub struct ProgressBar {
 impl ProgressBar {
     /// 夹紧后的百分比（0..=1）。
     pub fn clamped_percent(&self) -> f32 {
-        self.percent.clamp(0.0, 1.0)
+        if self.percent.is_nan() {
+            0.0
+        } else {
+            self.percent.clamp(0.0, 1.0)
+        }
     }
 }
 
@@ -175,6 +179,11 @@ mod tests {
             percent: -0.5,
         };
         assert!((n.clamped_percent() - 0.0).abs() < f32::EPSILON);
+        let nan = ProgressBar {
+            id: "p".into(),
+            percent: f32::NAN,
+        };
+        assert_eq!(nan.clamped_percent(), 0.0, "NaN 不得逃出 0..=1 契约");
     }
 
     #[test]

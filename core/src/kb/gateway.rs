@@ -243,6 +243,26 @@ fn ensure_seeded() {
     return;
     #[cfg(not(test))]
     SEEDED.get_or_init(|| {
+        // ── 默认不灌（2026-11-08）────────────────────────────────────────
+        // 实测这一段的产出就是知识库的全部内容：329 篇 / 115 万字符，
+        // 全部是 `agent:main:webchat:*` 会话原文 + `ws.*` 测试夹具，**没有一篇
+        // 用户参考资料**。中位快照只有几十个字符，`stats.last_ingest_at` 恒 null。
+        //
+        // 概念上也错位：会话历史属于「记忆」（感知/短期层已经在做），
+        // 知识库是「用户提供的参考资料」。把前者灌进后者，结果是检索永远先在
+        // 自己的对话记录里找答案 —— 看起来"有知识库"，实际是回音壁。
+        //
+        // 因此改为**显式开启**：确实想把历史会话当语料时才设
+        // `MARGUERITE_KB_SEED_FROM_SESSIONS=1`，不设就不灌。
+        let enabled = std::env::var("MARGUERITE_KB_SEED_FROM_SESSIONS")
+            .map(|v| matches!(v.trim(), "1" | "true" | "yes" | "on"))
+            .unwrap_or(false);
+        if !enabled {
+            tracing::info!(
+                "KB 会话种子未启用（默认关闭）：知识库只收显式 ingest 的参考资料；如需灌历史会话请设 MARGUERITE_KB_SEED_FROM_SESSIONS=1"
+            );
+            return;
+        }
         let mut st = lock_state();
         if st.kb.document_count() > 0 {
             return;
@@ -397,6 +417,10 @@ pub fn status() -> Value {
         "denoisedRejected": stats.denoised_dropped,
         "audit": audit_value,
         "lastError": st.last_error,
+        // 自动召回是否启用（楼层 `knowledge` 的生效值，唯一事实源在
+        // `memory::layers`）。命中情况不在这里报：它属于每轮注入快照
+        // （`memory.inject.last` 的 `knowledge` 行），两处各报一份必然漂移。
+        "autoRecallEnabled": crate::memory::layers::ResolvedLayers::load().knowledge,
     })
 }
 
@@ -421,6 +445,9 @@ pub fn search(params: &Value) -> Value {
             "doc_id": h.doc_id,
             "title": h.title,
             "chunk": h.chunk,
+            "chunk_index": h.chunk_index,
+            "citation": h.citation,
+            "source_path": h.source_path,
             "score": h.score,
         })).collect::<Vec<_>>(),
     })
@@ -474,6 +501,40 @@ pub fn search_hybrid(params: &Value) -> Value {
             "fused_score": h.fused_score,
         })).collect::<Vec<_>>(),
     })
+}
+
+/// 自动召回：给聊天主链路用的**只读**知识库检索（楼层 `knowledge` 的实现）。
+///
+/// # 与 `kb.search` RPC 的三处差别（都是故意的）
+///
+/// 1. **不调 `ensure_seeded`**：会话种子会把知识库变回「会话日志」（见
+///    [`ensure_seeded`] 的说明），而那正是知识库变成 100% 噪声的原因。
+/// 2. **不做 RBAC**：这不是用户发起的 RPC，是模型自己上下文的一部分；
+///    调用方已经过网关鉴权。
+/// 3. **有相对分位下限**：`bm25_score` 只剔除零重合，只要有一个 bigram 相同就算命中。
+///    不设下限时每轮都会塞进 3 条弱相关片段 —— 噪声挤占 1200 token 预算，
+///    比不召回更糟（用户看到的是「记忆很丰富」，实际是干扰）。
+///
+/// 返回按得分降序，最多 `top_k` 条。库空时返回空 vec（正常路径，非错误）。
+pub fn auto_recall(query: &str, top_k: usize) -> Vec<crate::kb::store::RetrievalResult> {
+    let st = lock_state();
+    auto_recall_in(&st.kb, query, top_k)
+}
+
+/// [`auto_recall`] 的纯函数内核：不碰单例，测试可直接驱动（避免并行用例争抢全局库）。
+fn auto_recall_in(
+    kb: &KnowledgeBase,
+    query: &str,
+    top_k: usize,
+) -> Vec<crate::kb::store::RetrievalResult> {
+    let query = query.trim();
+    if query.is_empty() || top_k == 0 || kb.chunk_count() == 0 {
+        return Vec::new();
+    }
+    let hits = kb.retrieve(query, top_k.min(8));
+    // 相对分位：低于头名一半的视为弱相关。绝对阈值不适用（BM25 分数随语料规模漂移）。
+    let floor = hits.first().map(|h| h.score * 0.5).unwrap_or(0.0);
+    hits.into_iter().filter(|h| h.score >= floor).collect()
 }
 
 /// `kb.ingest`：灌入一篇文档（标题 + 正文）
@@ -658,6 +719,9 @@ pub fn delete(params: &Value) -> Value {
     let mut st = lock_state();
     let removed = st.kb.delete_document(doc_id);
     if removed {
+        if let Ok(mut graph) = crate::kb::graph::global_graph().lock() {
+            graph.remove_document(doc_id);
+        }
         persist(&mut st);
     }
     json!({
@@ -786,6 +850,15 @@ pub fn ingest_file(params: &Value) -> Value {
             return json!({ "ok": false, "code": "KB_INVALID_PARAMS", "error": format!("读取文件失败: {e}") });
         }
     };
+    let key = p.display().to_string();
+    let previous_doc_id = {
+        let st = lock_state();
+        st.kb
+            .sources()
+            .iter()
+            .find(|source| source.path == key)
+            .map(|source| source.doc_id.clone())
+    };
     let mut result = ingest_gated(&title, &text);
     // 登记文件来源记录：启动自检（`startup_source_audit`）要靠它与磁盘 mtime/字节数对账。
     // 没有这一步，索引里的文档永远「没有来源」，自检恒为「不可校验」。
@@ -794,11 +867,24 @@ pub fn ingest_file(params: &Value) -> Value {
         .get("doc_id")
         .and_then(Value::as_str)
         .filter(|s| !s.is_empty())
+        .map(str::to_string)
     {
-        let key = p.display().to_string();
         let mut st = lock_state();
+        if let Some(old_doc_id) = previous_doc_id
+            .as_deref()
+            .filter(|old_doc_id| *old_doc_id != doc_id.as_str())
+        {
+            if st.kb.delete_document(old_doc_id) {
+                if let Ok(mut graph) = crate::kb::graph::global_graph().lock() {
+                    graph.remove_document(old_doc_id);
+                }
+                if let Some(obj) = result.as_object_mut() {
+                    obj.insert("replaced_doc_id".to_string(), json!(old_doc_id));
+                }
+            }
+        }
         st.kb
-            .record_source(&key, doc_id, mtime_ms(&metadata), metadata.len());
+            .record_source(&key, &doc_id, mtime_ms(&metadata), metadata.len());
         persist(&mut st);
     }
     if let Some(obj) = result.as_object_mut() {
@@ -811,6 +897,33 @@ pub fn ingest_file(params: &Value) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 自动召回的三条边界：空库返回空、弱相关被相对分位挡掉、强相关命中。
+    ///
+    /// 用纯函数内核 + 本地 `KnowledgeBase`，**不碰进程级单例**：kb 的其余用例会
+    /// 读同一个单例（`status()`），并行跑时互相改库会造出随机失败。
+    #[test]
+    fn auto_recall_hits_relevant_chunks_and_drops_weak_ones() {
+        let mut kb = KnowledgeBase::new();
+        kb.insert_document(
+            "部署说明",
+            "部署之前必须先运行 verify.sh 全量门禁，门禁不过不许打包。",
+            "deploy-doc",
+        );
+        kb.insert_document("烘焙", "番茄披萨的烘焙温度是 220 度。", "pizza-doc");
+        kb.insert_document("无关", "今天风向东南，风力三级。", "weather-doc");
+
+        let hits = auto_recall_in(&kb, "verify.sh 门禁怎么跑", 3);
+        assert_eq!(hits.len(), 1, "弱相关与无关块必须被分位挡掉: {hits:?}");
+        assert_eq!(hits[0].title, "部署说明");
+        assert!(hits[0].chunk.contains("verify.sh"));
+
+        // 空库 / 空查询 / top_k=0 都是正常路径，不是错误
+        let empty = KnowledgeBase::new();
+        assert!(auto_recall_in(&empty, "verify.sh", 3).is_empty());
+        assert!(auto_recall_in(&kb, "   ", 3).is_empty());
+        assert!(auto_recall_in(&kb, "verify.sh", 0).is_empty());
+    }
 
     fn unique(tag: &str) -> String {
         format!("{tag}-{}", uuid::Uuid::new_v4())
@@ -1107,5 +1220,64 @@ mod tests {
         assert_eq!(hit.doc_id, doc_id);
         assert_eq!(hit.size, std::fs::metadata(&file).unwrap().len());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn reingesting_a_changed_file_removes_stale_document_and_graph_entries() {
+        let dir = std::env::temp_dir().join(format!("mgt-kb-reingest-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("changing.md");
+        let old_token = format!("Old{}", uuid::Uuid::new_v4().simple());
+        let new_token = format!("New{}", uuid::Uuid::new_v4().simple());
+        std::fs::write(
+            &file,
+            format!("Deployment runbook retains this obsolete marker {old_token}."),
+        )
+        .unwrap();
+        let first = ingest_file(&json!({
+            "path": file.display().to_string(),
+            "root": dir.display().to_string(),
+        }));
+        assert_eq!(first["ingested"], true, "{first}");
+        let old_doc = first["doc_id"].as_str().unwrap().to_string();
+
+        std::fs::write(
+            &file,
+            format!("Deployment runbook now contains replacement guidance {new_token} with more detail."),
+        )
+        .unwrap();
+        let second = ingest_file(&json!({
+            "path": file.display().to_string(),
+            "root": dir.display().to_string(),
+        }));
+        assert_eq!(second["ingested"], true, "{second}");
+        let new_doc = second["doc_id"].as_str().unwrap().to_string();
+        assert_ne!(old_doc, new_doc);
+
+        let old_hits = search(&json!({ "query": old_token, "topK": 5 }));
+        assert!(old_hits["items"].as_array().unwrap().is_empty(), "旧正文必须失效: {old_hits}");
+        let new_hits = search(&json!({ "query": new_token, "topK": 5 }));
+        assert!(!new_hits["items"].as_array().unwrap().is_empty(), "新正文必须可检索: {new_hits}");
+        let listed = list();
+        assert!(!listed["documents"].as_array().unwrap().iter().any(|d| d["doc_id"] == old_doc));
+        let mut graph = crate::kb::graph::global_graph().lock().unwrap_or_else(|e| e.into_inner());
+        assert!(!graph.remove_document(&old_doc), "旧文档图谱应在重摄取时已经摘除");
+        drop(graph);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn deleting_a_document_also_purges_its_graph_entries() {
+        let title = unique("delete-graph");
+        let ingested = ingest(&json!({
+            "title": title,
+            "text": "Rust and Kubernetes describe distributed systems for graph deletion coverage.",
+        }));
+        assert_eq!(ingested["ingested"], true, "{ingested}");
+        let doc_id = ingested["doc_id"].as_str().unwrap().to_string();
+        let deleted = delete(&json!({ "doc_id": doc_id }));
+        assert_eq!(deleted["ok"], true, "{deleted}");
+        let mut graph = crate::kb::graph::global_graph().lock().unwrap_or_else(|e| e.into_inner());
+        assert!(!graph.remove_document(&doc_id), "网关删除必须已经摘除该文档的图谱条目");
     }
 }

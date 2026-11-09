@@ -1,0 +1,840 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://marguerite.local/schemas/shot-acceptance-v1.json",
+  "title": "Marguerite Shot Acceptance v1",
+  "description": "生成式视频/短剧机器验收回路的机器可读契约。设计稿，未实现。配套文档：docs/design/2026-11-09-generative-video-acceptance-loop.md",
+  "type": "object",
+  "required": ["schema_version"],
+  "properties": {
+    "schema_version": { "const": "shot-acceptance/v1" },
+    "bible": { "$ref": "#/$defs/characterBible" },
+    "shot": { "$ref": "#/$defs/shotPlan" },
+    "attempt": { "$ref": "#/$defs/attempt" },
+    "verdict": { "$ref": "#/$defs/rubricVerdict" },
+    "retry": { "$ref": "#/$defs/retryPlan" },
+    "failure_node": { "$ref": "#/$defs/failureNode" },
+    "ledger": { "$ref": "#/$defs/episodeLedger" }
+  },
+  "additionalProperties": false,
+
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "小写十六进制 SHA-256。用于 lock_id / bible_hash / 素材引用。"
+    },
+
+    "attachmentRef": {
+      "type": "object",
+      "description": "素材引用。字段语义对齐 pyengine/src/opensquilla/attachment_refs.py 的现成契约，不另造格式。",
+      "required": ["sha256", "scope", "mime", "size"],
+      "properties": {
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "scope": { "type": "string", "description": "引用作用域，与现有 attachment ref 一致" },
+        "name": { "type": "string" },
+        "mime": { "type": "string" },
+        "size": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+
+    "normPoint": {
+      "type": "object",
+      "description": "归一化坐标，原点左上，(0,0)-(1,1)。不得使用像素值，否则换分辨率即失效。",
+      "required": ["x", "y"],
+      "properties": {
+        "x": { "type": "number", "minimum": 0, "maximum": 1 },
+        "y": { "type": "number", "minimum": 0, "maximum": 1 }
+      },
+      "additionalProperties": false
+    },
+
+    "characterBible": {
+      "type": "object",
+      "description": "§3 项目级角色外部状态。voice 与 embedding 不计入 bible_hash。",
+      "required": ["project_id", "bible_hash", "characters"],
+      "properties": {
+        "project_id": { "type": "string" },
+        "bible_hash": { "$ref": "#/$defs/sha256" },
+        "characters": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["character_id", "role"],
+            "properties": {
+              "character_id": { "type": "string", "pattern": "^char_[0-9a-z_]+$" },
+              "display_name": { "type": "string", "description": "虚构姓名，禁止真实人名" },
+              "role": { "enum": ["lead", "support", "extra"] },
+              "age_band": { "enum": ["child", "teen", "young_adult", "adult", "middle_age", "elder"] },
+              "gender_presentation": { "type": "string" },
+              "ethnicity_presentation": { "type": "string" },
+              "face": {
+                "type": "object",
+                "properties": {
+                  "shape": { "type": "string" },
+                  "eyes": { "type": "string" },
+                  "brows": { "type": "string" },
+                  "nose": { "type": "string" },
+                  "lips": { "type": "string" },
+                  "skin_tone": { "type": "string" },
+                  "distinctive_marks": { "type": "array", "items": { "type": "string" } }
+                },
+                "additionalProperties": false
+              },
+              "hair": {
+                "type": "object",
+                "description": "基准态；镜头内的变化写在 detailLock.hair_state",
+                "properties": {
+                  "style": { "type": "string" },
+                  "length": { "enum": ["buzz", "short", "chin", "shoulder", "long"] },
+                  "color": { "type": "string" },
+                  "parting": { "type": "string" }
+                },
+                "additionalProperties": false
+              },
+              "body": {
+                "type": "object",
+                "properties": {
+                  "height_cm": { "type": "integer", "minimum": 60, "maximum": 250 },
+                  "build": { "type": "string" },
+                  "posture_habit": { "type": "string" },
+                  "gait": { "type": "string" }
+                },
+                "additionalProperties": false
+              },
+              "voice": {
+                "type": "object",
+                "description": "非视觉，不计入 bible_hash",
+                "properties": {
+                  "timbre_ref": { "$ref": "#/$defs/attachmentRef" },
+                  "rate": { "type": "string" },
+                  "accent": { "type": "string" }
+                },
+                "additionalProperties": false
+              },
+              "costumes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["costume_id"],
+                  "properties": {
+                    "costume_id": { "type": "string" },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["layer", "region", "color_hex"],
+                        "properties": {
+                          "layer": { "enum": ["base", "mid", "outer"] },
+                          "region": { "type": "string" },
+                          "color_hex": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+                          "material": { "type": "string" },
+                          "fit": { "type": "string" }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "accessories": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["name"],
+                        "properties": {
+                          "name": { "type": "string" },
+                          "worn_on": { "type": "string" }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "footwear": { "type": "string" }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "anchors": {
+                "type": "object",
+                "description": "§3.1 C 组。全部为素材引用。",
+                "properties": {
+                  "lineup_ref": { "$ref": "#/$defs/attachmentRef" },
+                  "face_ref": {
+                    "type": "array",
+                    "minItems": 1,
+                    "description": "至少含一张正面",
+                    "items": { "$ref": "#/$defs/attachmentRef" }
+                  },
+                  "full_body_ref": { "$ref": "#/$defs/attachmentRef" },
+                  "costume_ref": {
+                    "type": "object",
+                    "additionalProperties": { "$ref": "#/$defs/attachmentRef" }
+                  }
+                },
+                "additionalProperties": false
+              },
+              "embeddings": {
+                "type": "array",
+                "description": "§3.1 D 组。model 必须钉死版本，否则阈值不可比。",
+                "items": {
+                  "type": "object",
+                  "required": ["kind", "embedding_ref", "model"],
+                  "properties": {
+                    "kind": { "enum": ["face", "outfit", "hair"] },
+                    "embedding_ref": { "$ref": "#/$defs/attachmentRef" },
+                    "model": {
+                      "type": "object",
+                      "required": ["model_id", "revision", "dim", "normalization"],
+                      "properties": {
+                        "model_id": { "type": "string" },
+                        "revision": { "type": "string" },
+                        "dim": { "type": "integer", "minimum": 1 },
+                        "normalization": { "enum": ["l2", "none"] }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "structureLock": {
+      "type": "object",
+      "description": "§2.3 结构锁 S。主要靠几何与元数据验证。",
+      "required": ["shot_size", "angle", "duration_s"],
+      "properties": {
+        "shot_size": { "enum": ["ECU", "CU", "MCU", "MS", "MLS", "LS", "ELS"] },
+        "angle": { "enum": ["eye", "low", "high", "dutch", "ots", "pov"] },
+        "subject_placement": { "$ref": "#/$defs/normPoint" },
+        "headroom": { "type": "number", "minimum": 0, "maximum": 1 },
+        "lookspace": { "type": "number", "minimum": 0, "maximum": 1 },
+        "blocking": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["char_id", "from", "to", "t_start", "t_end"],
+            "properties": {
+              "char_id": { "type": "string" },
+              "from": { "$ref": "#/$defs/normPoint" },
+              "to": { "$ref": "#/$defs/normPoint" },
+              "t_start": { "type": "number", "minimum": 0 },
+              "t_end": { "type": "number", "minimum": 0 }
+            },
+            "additionalProperties": false
+          }
+        },
+        "camera_move": {
+          "type": "object",
+          "required": ["kind"],
+          "properties": {
+            "kind": { "enum": ["static", "pan", "tilt", "dolly", "truck", "handheld", "crane", "zoom"] },
+            "amplitude": { "type": "number", "minimum": 0 },
+            "speed": { "type": "number", "minimum": 0 }
+          },
+          "additionalProperties": false
+        },
+        "lens": {
+          "type": "object",
+          "description": "弱锁：失败只降 R5 分，不触发重抽",
+          "properties": {
+            "lens_mm": { "type": "integer", "minimum": 4, "maximum": 800 },
+            "dof": { "enum": ["deep", "shallow"] }
+          },
+          "additionalProperties": false
+        },
+        "duration_s": { "type": "number", "exclusiveMinimum": 0 },
+        "aspect": { "type": "string", "pattern": "^[0-9]{1,2}:[0-9]{1,2}$" },
+        "fps": { "type": "integer", "minimum": 1 },
+        "transition_in": { "enum": ["cut", "fade", "dissolve", "none"] },
+        "transition_out": { "enum": ["cut", "fade", "dissolve", "none"] },
+        "cut_on_beat": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "bpm": { "type": "number", "exclusiveMinimum": 0 },
+            "phase_offset_ms": { "type": "integer" }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "gazeTarget": {
+      "type": "object",
+      "description": "§4.3 E1 要求：视线必须有明确对象，不允许缺省或写成「看向前方」。",
+      "required": ["kind"],
+      "properties": {
+        "kind": { "enum": ["character", "object", "offscreen", "camera"] },
+        "id": { "type": "string" },
+        "direction": {
+          "type": "object",
+          "properties": {
+            "azimuth_deg": { "type": "number", "minimum": -180, "maximum": 180 },
+            "elevation_deg": { "type": "number", "minimum": -90, "maximum": 90 }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "enum": ["character", "object"] } } },
+          "then": { "required": ["id"] }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "offscreen" } } },
+          "then": { "required": ["direction"] }
+        }
+      ]
+    },
+
+    "performanceLock": {
+      "type": "object",
+      "description": "§2.4 表演锁 P。需要时间轴才能验证。",
+      "required": ["emotion_arc"],
+      "properties": {
+        "emotion_arc": {
+          "type": "array",
+          "minItems": 2,
+          "description": "至少两点：起点与终点。只有形容词的写法不可判定。",
+          "items": {
+            "type": "object",
+            "required": ["t_norm", "label", "intensity"],
+            "properties": {
+              "t_norm": { "type": "number", "minimum": 0, "maximum": 1 },
+              "label": { "type": "string" },
+              "intensity": { "type": "number", "minimum": 0, "maximum": 1 }
+            },
+            "additionalProperties": false
+          }
+        },
+        "gaze": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["char_id", "target"],
+            "properties": {
+              "char_id": { "type": "string" },
+              "target": { "$ref": "#/$defs/gazeTarget" },
+              "t_start": { "type": "number", "minimum": 0 },
+              "t_end": { "type": "number", "minimum": 0 }
+            },
+            "additionalProperties": false
+          }
+        },
+        "dialogue": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["line_id", "speaker", "text", "start_s", "end_s"],
+            "properties": {
+              "line_id": { "type": "string" },
+              "speaker": { "type": "string" },
+              "text": { "type": "string" },
+              "start_s": { "type": "number", "minimum": 0 },
+              "end_s": { "type": "number", "minimum": 0 },
+              "rate": { "type": "string" },
+              "stress_words": { "type": "array", "items": { "type": "string" } },
+              "mouth_activity": { "enum": ["speaking", "silent"] }
+            },
+            "additionalProperties": false
+          }
+        },
+        "reactions": {
+          "type": "array",
+          "description": "§4.3 E3：事件到反应的间隔必须可判定。",
+          "items": {
+            "type": "object",
+            "required": ["event_id", "event_t", "target_char", "lag_min_s", "lag_max_s"],
+            "properties": {
+              "event_id": { "type": "string" },
+              "event_t": { "type": "number", "minimum": 0 },
+              "target_char": { "type": "string" },
+              "lag_min_s": { "type": "number", "minimum": 0 },
+              "lag_max_s": { "type": "number", "minimum": 0 },
+              "observable": { "type": "string", "description": "可观测的反应形式，例如「眼神移向门」" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "intents": {
+          "type": "array",
+          "description": "§4.3 E2：每个可见动作必须登记意图，否则静态检查即 fail。",
+          "items": {
+            "type": "object",
+            "required": ["intent_id", "char_id", "action", "t_start", "t_end"],
+            "properties": {
+              "intent_id": { "type": "string" },
+              "char_id": { "type": "string" },
+              "action": { "type": "string" },
+              "t_start": { "type": "number", "minimum": 0 },
+              "t_end": { "type": "number", "minimum": 0 },
+              "body_business": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "subtext": { "type": "string", "description": "只影响生成，不参与判定" }
+      },
+      "additionalProperties": false
+    },
+
+    "detailLock": {
+      "type": "object",
+      "description": "§2.5 细节锁 D。验收成本最高。",
+      "properties": {
+        "micro_expression": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["char_id", "region", "action", "t_start", "t_end"],
+            "properties": {
+              "char_id": { "type": "string" },
+              "region": { "enum": ["brow", "eye", "mouth", "cheek"] },
+              "action": { "type": "string" },
+              "t_start": { "type": "number", "minimum": 0 },
+              "t_end": { "type": "number", "minimum": 0 }
+            },
+            "additionalProperties": false
+          }
+        },
+        "blink": {
+          "type": "object",
+          "properties": {
+            "rate_per_min": { "type": "number", "minimum": 0 },
+            "pattern": { "enum": ["normal", "held", "slow"] }
+          },
+          "additionalProperties": false
+        },
+        "hand": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["char_id", "hand", "visible"],
+            "properties": {
+              "char_id": { "type": "string" },
+              "hand": { "enum": ["L", "R"] },
+              "visible": { "type": "boolean" },
+              "finger_count_expected": { "type": "integer", "minimum": 0, "maximum": 5 },
+              "contact": {
+                "type": "object",
+                "properties": {
+                  "prop_id": { "type": "string" },
+                  "part": { "type": "string" },
+                  "contact_state": { "enum": ["open", "grip", "support", "strike"] }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "prop_interaction": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["prop_id", "state_before", "state_after"],
+            "properties": {
+              "prop_id": { "type": "string" },
+              "hand": { "enum": ["L", "R", "both", "none"] },
+              "part": { "type": "string" },
+              "contact_state": { "enum": ["open", "grip", "support", "strike"] },
+              "state_before": { "type": "string" },
+              "state_after": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "wardrobe_state": {
+          "type": "array",
+          "description": "§3.3 L1 契约层逐镜核对；换场必须有 scene_change 标记",
+          "items": {
+            "type": "object",
+            "required": ["char_id", "costume_id"],
+            "properties": {
+              "char_id": { "type": "string" },
+              "costume_id": { "type": "string" },
+              "jacket": { "enum": ["on", "off"] },
+              "sleeves": { "enum": ["down", "rolled"] },
+              "condition": { "enum": ["clean", "wet", "stained"] }
+            },
+            "additionalProperties": false
+          }
+        },
+        "hair_state": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["char_id"],
+            "properties": {
+              "char_id": { "type": "string" },
+              "style": { "type": "string" },
+              "tied": { "type": "boolean" },
+              "condition": { "enum": ["clean", "wet", "messy"] }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "shotPlan": {
+      "type": "object",
+      "description": "§2 单镜契约。注意：与 media_edit.rs 的事后 ShotAnalysis 不是同一件事。",
+      "required": ["shot_id", "scene_id", "stage", "locks"],
+      "properties": {
+        "shot_id": { "type": "string" },
+        "scene_id": { "type": "string" },
+        "shot_index": { "type": "integer", "minimum": 1 },
+        "stage": {
+          "enum": ["S", "P", "D", "ACCEPTED"],
+          "description": "当前锁阶段；回退必须显式记录"
+        },
+        "scene_change": { "type": "boolean", "default": false },
+        "shot_type": {
+          "enum": ["dialogue_closeup", "action_blocking", "hand_detail", "establishing"],
+          "description": "决定 rubric 权重"
+        },
+        "characters": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "引用 characterBible.characters[].character_id"
+        },
+        "props": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "locks": {
+          "type": "object",
+          "required": ["S"],
+          "properties": {
+            "S": { "$ref": "#/$defs/structureLock" },
+            "P": { "$ref": "#/$defs/performanceLock" },
+            "D": { "$ref": "#/$defs/detailLock" }
+          },
+          "additionalProperties": false
+        },
+        "negative_constraints": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "逐轮重述，不假设模型记得：watermark / subtitle / logo / text"
+        },
+        "derived": {
+          "type": "object",
+          "description": "由 locks 计算得出，不得手填",
+          "properties": {
+            "lock_id": { "$ref": "#/$defs/sha256" },
+            "shot_signature": { "$ref": "#/$defs/shotSignature" }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "shotSignature": {
+      "type": "object",
+      "description": "§6.3 泛化键。故意做粗：太细永不命中，太粗会误复用。",
+      "required": ["shot_size", "angle"],
+      "properties": {
+        "shot_size": { "enum": ["ECU", "CU", "MCU", "MS", "MLS", "LS", "ELS"] },
+        "angle": { "enum": ["eye", "low", "high", "dutch", "ots", "pov"] },
+        "blocking_class": { "enum": ["static", "single_move", "two_hand_body", "multi_char_cross"] },
+        "duration_bucket": { "enum": ["lt2s", "2to4s", "4to8s", "gt8s"] },
+        "char_count": { "type": "integer", "minimum": 0 },
+        "dialogue_present": { "type": "boolean" },
+        "prop_interaction_class": { "enum": ["none", "hold", "manipulate", "strike"] },
+        "provider_family": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+
+    "attempt": {
+      "type": "object",
+      "description": "§5 一次候选。同轮所有候选必须共享同一 lock_id。",
+      "required": ["attempt_id", "shot_id", "round", "lock_id", "status"],
+      "properties": {
+        "attempt_id": { "type": "string" },
+        "shot_id": { "type": "string" },
+        "round": { "type": "integer", "minimum": 1 },
+        "candidate_index": { "type": "integer", "minimum": 1 },
+        "lock_id": { "$ref": "#/$defs/sha256" },
+        "status": { "enum": ["queued", "generating", "ready", "screened_out", "accepted", "fallback", "rejected"] },
+        "keyframe_ref": { "$ref": "#/$defs/attachmentRef" },
+        "video_ref": { "$ref": "#/$defs/attachmentRef" },
+        "anchor_slots": {
+          "type": "object",
+          "description": "§3.2 三个参考槽的实际内容。注意 input_image 非空会屏蔽 input_reference（供应商语义，非本设计的约定）。",
+          "properties": {
+            "input_image": { "$ref": "#/$defs/attachmentRef" },
+            "input_reference": { "$ref": "#/$defs/attachmentRef" },
+            "input_reference_2": { "$ref": "#/$defs/attachmentRef" }
+          },
+          "additionalProperties": false
+        },
+        "cost": {
+          "type": "object",
+          "properties": {
+            "currency": { "type": "string" },
+            "amount": { "type": "number", "minimum": 0 }
+          },
+          "additionalProperties": false
+        },
+        "latency_ms": { "type": "integer", "minimum": 0 },
+        "verdict": { "$ref": "#/$defs/rubricVerdict" }
+      },
+      "additionalProperties": false
+    },
+
+    "rubricVerdict": {
+      "type": "object",
+      "description": "§4 分维结论。无 evidence.frames 的维度按 unverified 处理，不得计分。",
+      "required": ["overall", "dimensions", "rubric_version"],
+      "properties": {
+        "overall": { "enum": ["GREEN", "YELLOW", "RED"] },
+        "rubric_version": { "type": "string", "pattern": "^rubric/shot/v[0-9]+$" },
+        "hard_gate_passed": { "type": "boolean", "description": "R0 技术闸" },
+        "weighted_score": { "type": "number", "minimum": 0, "maximum": 3 },
+        "min_dimension_score": { "type": "integer", "minimum": 0, "maximum": 3 },
+        "dimensions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["id", "judge"],
+            "properties": {
+              "id": { "enum": ["R0", "R1", "R2", "R3", "R4", "R5", "R6", "E1", "E2", "E3"] },
+              "score": { "type": "integer", "minimum": 0, "maximum": 3 },
+              "state": { "enum": ["pass", "unverified", "fail"], "description": "E1/E2/E3 用三态，不用分数" },
+              "judge": { "enum": ["det", "vlm", "human", "hybrid"] },
+              "signal": {
+                "type": "object",
+                "properties": {
+                  "detector": { "type": "string" },
+                  "metric": { "type": "string" },
+                  "value": { "type": ["number", "string", "boolean"] },
+                  "threshold": { "type": ["number", "string", "boolean"] },
+                  "frame_ts": { "type": "array", "items": { "type": "number", "minimum": 0 } }
+                },
+                "additionalProperties": false
+              },
+              "evidence": {
+                "type": "object",
+                "properties": {
+                  "frames": { "type": "array", "items": { "type": "number", "minimum": 0 } },
+                  "anchor_ref": { "$ref": "#/$defs/attachmentRef" },
+                  "note": { "type": "string" }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false,
+            "allOf": [
+              {
+                "if": { "properties": { "id": { "enum": ["R0", "R1", "R2", "R3", "R4", "R5", "R6"] } } },
+                "then": { "required": ["score"] }
+              },
+              {
+                "if": { "properties": { "id": { "enum": ["E1", "E2", "E3"] } } },
+                "then": { "required": ["state"] }
+              }
+            ]
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "retryPlan": {
+      "type": "object",
+      "description": "§2.6 / §5.5 单变量重抽。mutation 与 anchor_repin 合计必须恰好为 1。",
+      "required": ["shot_id", "base_lock_id", "dimension", "reason_failure_class", "budget"],
+      "properties": {
+        "shot_id": { "type": "string" },
+        "base_lock_id": { "$ref": "#/$defs/sha256" },
+        "dimension": { "enum": ["R1", "R2", "R3", "R4", "R5", "R6", "E1", "E2", "E3"] },
+        "reason_failure_class": { "$ref": "#/$defs/failureClass" },
+        "mutation": {
+          "type": "object",
+          "description": "恰好一个叶子路径。路径语法如 P.emotion_arc[1].intensity",
+          "required": ["path", "to"],
+          "properties": {
+            "path": { "type": "string" },
+            "from": {},
+            "to": {}
+          },
+          "additionalProperties": false
+        },
+        "anchor_repin": {
+          "type": "object",
+          "required": ["slot", "ref"],
+          "properties": {
+            "slot": { "enum": ["lineup_ref", "face_ref", "full_body_ref", "costume_ref", "input_reference_2"] },
+            "ref": { "$ref": "#/$defs/attachmentRef" }
+          },
+          "additionalProperties": false
+        },
+        "rollback_to": { "enum": ["S", "P", "D"], "description": "required 当变更落在冻结层" },
+        "n": { "type": "integer", "minimum": 1, "maximum": 4 },
+        "budget": {
+          "type": "object",
+          "required": ["layer_remaining", "shot_remaining"],
+          "properties": {
+            "layer_remaining": { "type": "integer", "minimum": 0 },
+            "shot_remaining": { "type": "integer", "minimum": 0 },
+            "episode_ratio_used": { "type": "number", "minimum": 0 }
+          },
+          "additionalProperties": false
+        },
+        "requires_consent": { "type": "boolean", "description": "§5.4 升级阶梯中任何额外付费动作必须为 true" }
+      },
+      "additionalProperties": false,
+      "oneOf": [
+        { "required": ["mutation"], "not": { "required": ["anchor_repin"] } },
+        { "required": ["anchor_repin"], "not": { "required": ["mutation"] } }
+      ]
+    },
+
+    "failureClass": {
+      "type": "string",
+      "description": "§6.2 闭集。禁止自由文本。",
+      "enum": [
+        "IDENTITY_FACE",
+        "IDENTITY_WARDROBE",
+        "IDENTITY_HAIR",
+        "IDENTITY_DRIFT_ADJACENT",
+        "GAZE_NO_TARGET",
+        "GAZE_WRONG_TARGET",
+        "GAZE_EYES_CLOSED",
+        "EMOTION_LINE_MISMATCH",
+        "EMOTION_ARC_FLAT",
+        "MICRO_EXPR_ABSENT",
+        "ACTION_UNMOTIVATED",
+        "REACTION_LATE",
+        "REACTION_ABSENT",
+        "PHYSICS_FLOAT",
+        "PHYSICS_CLIP",
+        "PHYSICS_TELEPORT",
+        "PROP_STATE_REGRESSION",
+        "HAND_FINGER_COUNT",
+        "HAND_OBJECT_CONTACT",
+        "HAND_OCCLUSION_WRONG",
+        "COMPOSITION_OFF_CENTER",
+        "SCALE_MISMATCH",
+        "LENS_VIOLATION",
+        "BLOCKING_DRIFT",
+        "PACING_DRIFT",
+        "LIP_SYNC",
+        "CUT_PHASE",
+        "TECH_DECODE",
+        "TECH_DURATION",
+        "TEXT_LEAK"
+      ]
+    },
+
+    "failureNode": {
+      "type": "object",
+      "description": "§6.3 EDG 扩展节点。复用的是提示词构造决策，不是媒体。",
+      "required": ["node_kind", "failure_class", "shot_signature", "signal", "attribution", "patch", "apply_scope", "state"],
+      "properties": {
+        "node_id": { "type": "string" },
+        "parent_id": { "type": "string", "description": "改 patch 文本必须新建节点，不原地改" },
+        "node_kind": { "const": "shot_prompt_recipe" },
+        "failure_class": { "$ref": "#/$defs/failureClass" },
+        "shot_signature": { "$ref": "#/$defs/shotSignature" },
+        "bible_hash": { "$ref": "#/$defs/sha256" },
+        "rubric_version": { "type": "string" },
+        "signal": {
+          "type": "object",
+          "required": ["detector", "metric", "value", "threshold"],
+          "properties": {
+            "detector": { "type": "string" },
+            "metric": { "type": "string" },
+            "value": { "type": ["number", "string"] },
+            "threshold": { "type": ["number", "string"] },
+            "frame_ts": { "type": "array", "items": { "type": "number", "minimum": 0 } }
+          },
+          "additionalProperties": false
+        },
+        "attribution": {
+          "enum": ["PROMPT_MISSING", "PROMPT_CONFLICT", "REFERENCE_WEAK", "MODEL_LIMIT", "STRUCTURE_CONFLICT", "SCHEDULE_CONFLICT"]
+        },
+        "patch": {
+          "type": "object",
+          "required": ["target_path", "op", "text", "rationale"],
+          "properties": {
+            "target_path": { "type": "string", "description": "必须是锁参数路径，不能是任意自由文本" },
+            "op": { "enum": ["append", "replace"] },
+            "text": { "type": "string" },
+            "rationale": { "type": "string" }
+          },
+          "additionalProperties": false
+        },
+        "contraindication": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "命中即 miss"
+        },
+        "apply_scope": { "enum": ["this_shot", "this_character", "this_project", "global"] },
+        "attempt_stats": {
+          "type": "object",
+          "properties": {
+            "applied": { "type": "integer", "minimum": 0 },
+            "improved": { "type": "integer", "minimum": 0 },
+            "regressed": { "type": "integer", "minimum": 0 }
+          },
+          "additionalProperties": false
+        },
+        "state": {
+          "enum": ["unverified", "raced_passed", "retired"],
+          "description": "unverified 只作风险提示，不得自动改写分镜"
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "episodeLedger": {
+      "type": "object",
+      "description": "§6.6 集级台账。没有这些数字之前不得声称回路有效。",
+      "required": ["episode_id", "shots_total"],
+      "properties": {
+        "episode_id": { "type": "string" },
+        "shots_total": { "type": "integer", "minimum": 0 },
+        "first_pass_green_rate": { "type": "number", "minimum": 0, "maximum": 1 },
+        "paid_rounds_per_shot": { "type": "number", "minimum": 0 },
+        "human_verdicts_per_episode": { "type": "integer", "minimum": 0 },
+        "stage_rollbacks": { "type": "integer", "minimum": 0 },
+        "cost_per_accepted_second": {
+          "type": "object",
+          "properties": {
+            "currency": { "type": "string" },
+            "amount": { "type": "number", "minimum": 0 }
+          },
+          "additionalProperties": false
+        },
+        "patch_hit_rate": { "type": "number", "minimum": 0, "maximum": 1 },
+        "degradations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["shot_id", "dimension", "compensation"],
+            "properties": {
+              "shot_id": { "type": "string" },
+              "dimension": { "type": "string" },
+              "compensation": { "type": "string", "description": "例如「细节移出画」；必须诚实记录，不得假装原计划达成" }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

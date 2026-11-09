@@ -148,6 +148,7 @@ def _install_orchestrator_spy(
     *,
     result: Any,
     streamed_events: list[Any] | None = None,
+    error: Exception | None = None,
 ) -> dict[str, Any]:
     """Monkeypatch ``_build_meta_orchestrator`` with a spy and stub
     ``parse_meta_plan`` so the synthetic spec is accepted.
@@ -162,6 +163,8 @@ def _install_orchestrator_spy(
             captured["iter_kwargs"] = kwargs
             for event in streamed_events or []:
                 yield event
+            if error is not None:
+                raise error
             yield result
 
     def _spy_build_meta_orchestrator(
@@ -270,6 +273,51 @@ async def test_run_meta_launch_dispatches_and_yields_done_event(
     assert "meta_launch" not in (agent.config.metadata or {})
     # awaiting-guard was consulted with the agent's session key.
     assert writer.peek_calls == [{"session_id": "agent:main:test-launch"}]
+
+
+@pytest.mark.asyncio
+async def test_run_meta_launch_orchestrator_error_does_not_yield_empty_done(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    agent = _build_agent(
+        loader=_StubLoader(_meta_spec("meta-tiny")),
+        writer=_StubWriter(),
+        extra_metadata={"meta_launch": {"name": "meta-tiny"}},
+    )
+
+    from opensquilla.skills.meta.types import MetaResult
+
+    _install_orchestrator_spy(
+        agent,
+        monkeypatch,
+        result=MetaResult(ok=True),
+        error=RuntimeError("launch boom"),
+    )
+
+    with pytest.raises(RuntimeError, match="launch boom"):
+        await _drain(agent, "meta-tiny")
+
+
+@pytest.mark.asyncio
+async def test_run_meta_resume_orchestrator_error_does_not_yield_empty_done(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    agent = _build_agent(loader=_StubLoader(_meta_spec("meta-tiny")), writer=_StubWriter())
+
+    class _FailingOrch:
+        async def iter_resume_events(self, *, payload: Any, filled_fields: Any):
+            raise RuntimeError("resume boom")
+            yield  # pragma: no cover
+
+    monkeypatch.setattr(
+        agent,
+        "_build_meta_orchestrator",
+        lambda **_kwargs: (_FailingOrch(), None, None),
+    )
+    claim = SimpleNamespace(run_id="run-awaiting", plan_snapshot_json="{}")
+
+    with pytest.raises(RuntimeError, match="resume boom"):
+        _ = [event async for event in agent._run_meta_resume((claim, {}))]
 
 
 @pytest.mark.asyncio

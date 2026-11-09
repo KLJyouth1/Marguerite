@@ -1,0 +1,905 @@
+{
+  "date": "2026-11-07",
+  "scope": "26 sampled A-class UI actions; isolated ACP workspace and real Python production classes; no paid/network/destructive user-data action",
+  "counts": {
+    "实测可用": 20,
+    "前提未满足": 5,
+    "调用失败": 1
+  },
+  "sampled": 26,
+  "views": [
+    "AgentsView",
+    "ArtifactsView",
+    "BrowserCockpitView",
+    "CommandPalette",
+    "ComputerUseView",
+    "CronView",
+    "FileExplorerPanel",
+    "MediaEditPanel",
+    "QuickOpen",
+    "SkillsRegistryPanel",
+    "TacticsView",
+    "TeamBoardView",
+    "TerminalView",
+    "WorkbenchAddMenu",
+    "WorkspaceEditorView",
+    "useChatSlashCommands"
+  ],
+  "view_count": 16,
+  "unexpected_success_failures": [],
+  "records": [
+    {
+      "action": "AR-01",
+      "view": "ArtifactsView",
+      "surface": "ACP tools.invoke:artifacts",
+      "requests": [
+        {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "method": "tools.invoke",
+          "params": {
+            "name": "artifacts",
+            "args": {
+              "action": "list",
+              "all_sessions": "true",
+              "limit": 3
+            }
+          }
+        }
+      ],
+      "responses": [
+        {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "result": {
+            "ok": true,
+            "data": "<redacted 79 chars>",
+            "metadata": {}
+          }
+        }
+      ],
+      "category": "实测可用",
+      "note": "真实 ACP 回环返回成功且动作级校验通过"
+    },
+    {
+      "action": "AR-02",
+      "view": "ArtifactsView",
+      "surface": "ACP tools.invoke:artifacts",
+      "requests": [
+        {
+          "jsonrpc": "2.0",
+          "id": 2,
+          "method": "tools.invoke",
+          "params": {
+            "name": "artifacts",
+            "args": {
+              "action": "get",
+              "id": "missing-action-rollout-probe"
+            }
+          }
+        }
+      ],
+      "responses": [
+        {
+          "jsonrpc": "2.0",
+          "id": 2,
+          "error": {
+            "code": -32603,
+            "message": "tool 'artifacts' failed [ARTIFACT_NOT_FOUND]: 产物中心 get 未执行：产物不存在"
+          }
+        }
+      ],
+      "category": "前提未满足",
+      "note": "没有该产物 ID；只证明错误路径可达，不计实测可用"
+    },
+    {
+      "action": "CU-25",
+      "view": "ComputerUseView",
+      "surface": "ACP tools.invoke:computer_use",
+      "requests": [
+        {
+          "jsonrpc": "2.0",
+          "id": 3,
+          "method": "tools.invoke",
+          "params": {
+            "name": "computer_use",
+            "args": {
+              "action": "window_list"
+            }
+          }
+        }
+      ],
+      "responses": [
+        {
+          "jsonrpc": "2.0",
+          "id": 3,
+          "result": {
+            "ok": true,
+            "data": "<redacted 747 chars>",
+            "metadata": {}
+          }
+        }
+      ],
+      "category": "实测可用",
+      "note": "真实窗口枚举成功；标题已脱敏"
+    },
+    {
+      "action": "TA-02",
+      "view": "TacticsView",
+      "surface": "ACP tools.invoke:tactics",
+      "requests": [
+        {
+          "jsonrpc": "2.0",
+          "id": 4,
+          "method": "tools.invoke",
+          "params": {
+            "name": "tactics",
+            "args": {
+              "action": "plan",
+              "scenario": {
+                "tasks": [
+                  {
+                    "id": "a",
+                    "workK": 1,
+                    "dependsOn": []
+                  }
+                ],
+                "budgetTokens": 1000,
+                "deadlineMs": 10000,
+                "trials": 100,
+                "seed": 42,
+                "priors": {
+                  "failureRate": 0.01,
+                  "pricePerMTokUsd": 1
+                }
+              },
+              "trials": 100,
+              "seed": 42
+            }
+          }
+        }
+      ],
+      "responses": [
+        {
+          "jsonrpc": "2.0",
+          "id": 4,
+          "result": {
+            "ok": true,
+            "data": "协作战术推演（trials=100 · seed=42 · 总工作量 1.0k tok）\n推荐：solo（solo · 并发 1 · 无闸门）\n  成功率 97.0% · p50 10.0s · p90 10.0s · p90 tokens 1.0k · p90 成本 <$0.01 · 协调占比 0.0% · 瓶颈 a\n  判据：fail-probability: 3.0% vs 上限 15.0%（通过） · budget-tokens: 1.0k vs 上限 1.0k（通过） · deadline: 10.0s vs 上限 10.0s（通过）\n各战术：\n- solo         成功率 97.0% · p90 10.0s · 1.0k · 0.0%\n- solo-gated   成功率 0.0% · p90 11.5s · 1.1k · 0.0% · 落选：判据未通过：fail-probability 1.00 超过阈值 0.15；budget-tokens 1100.00 超过阈值 1000.00；deadline 11500.00 超过阈值 10000.00\n- star         成功率 0.0% · p90 14.4s · 1.1k · 8.1% · 落选：判据未通过：fail-probability 1.00 超过阈值 0.15；budget-tokens 1090.00 超过阈值 1000.00；deadline 14400.00 超过阈值 10000.00\n- star-gated   成功率 0.0% · p90 15.5s · 1.2k · 7.3% · 落选：判据未通过：fail-probability 1.00 超过阈值 0.15；budget-tokens 1190.00 超过阈值 1000.00；deadline 15500.00 超过阈值 10000.00\n- panel        成功率 0.0% · p90 14.0s · 3.4k · 0.6% · 落选：判据未通过：fail-probability 1.00 超过阈值 0.15；budget-tokens 3380.00 超过阈值 1000.00；deadline 14000.00 超过阈值 10000.00\n- swarm        成功率 0.0% · p90 17.5s · 1.7k · 9.2% · 落选：判据未通过：fail-probability 1.00 超过阈值 0.15；budget-tokens 1740.00 超过阈值 1000.00；deadline 17500.00 超过阈值 10000.00\n- relay        成功率 0.0% · p90 17.2s · 1.1k · 2.6% · 落选：判据未通过：fail-probability 1.00 超过阈值 0.15；budget-tokens 1120.00 超过阈值 1000.00；deadline 17200.00 超过阈值 10000.00\npre-mortem（假设这次已经失败，最可能的死法）：\n- [中] budget-headroom 频率 100.0%：p90 消耗 1000 token，占预算 1000 的 100% 缓解：扩预算或换更省 token 的战术\n- [中] deadline-headroom 频率 100.0%：p90 耗时 10s，占时限 10s 的 100% 缓解：提高并行度或砍掉非关键路径上的节点\n- [中] single-point 频率 5.0%：`solo` 只有一个整合者：它的规划错误会同时污染全部 1 个节点 缓解：面板（多专家独立作答）或接力的专精分工\n- [高] gate-absent 频率 3.0%：`solo` 没有验证闸门：模拟里 3/100 次试跑以静默缺陷或未检出错误收场 缓解：换 `star-gated` / `panel`：把缺陷变成可重试的显式失败\n- [中] no-retry 频率 3.0%：重试次数为 0：任何一次可检出的失败都直接终止 缓解：至少给 1 次重试（成本约为一次节点工作量的 1.15 倍）\n- [中] failure-cause:node-failed 频率 2.0%：模拟中 2 次失败归因为 `node-failed`（节点 `a` 命中 3 次） 缓解：提高重试次数或换更低失败的执行者\n未知先验（n=0 的声明值，不是实测）：failureRate、throughputKPerMin、pricePerMTokUsd、selfDetect、retryBackoff\n这是确定性蒙特卡洛推演，不是实测预测；换先验就换结论。要对真实运行取证请用 action=replay（run_id 从 harness.status 取）。\n",
+            "metadata": {}
+          }
+        }
+      ],
+      "category": "实测可用",
+      "note": "真实 ACP 回环返回成功且动作级校验通过"
+    },
+    {
+      "action": "TA-15",
+      "view": "TacticsView",
+      "surface": "ACP tools.invoke:tactics",
+      "requests": [
+        {
+          "jsonrpc": "2.0",
+          "id": 5,
+          "method": "tools.invoke",
+          "params": {
+            "name": "tactics",
+            "args": {
+              "action": "replay",
+              "run_id": "missing-action-rollout-probe",
+              "trials": 10
+            }
+          }
+        }
+      ],
+      "responses": [
+        {
+          "jsonrpc": "2.0",
+          "id": 5,
+          "error": {
+            "code": -32603,
+            "message": "tool 'tactics' failed [LEDGER_RUN_NOT_FOUND]: 反事实回放未执行：运行记录不存在: missing-action-rollout-probe"
+          }
+        }
+      ],
+      "category": "前提未满足",
+      "note": "没有该 run_id；不计实测可用"
+    },
+    {
+      "action": "TB-02",
+      "view": "TeamBoardView",
+      "surface": "ACP tools.invoke:team_board",
+      "requests": [
+        {
+          "jsonrpc": "2.0",
+          "id": 6,
+          "method": "tools.invoke",
+          "params": {
+            "name": "team_board",
+            "args": {
+              "action": "members",
+              "session": "agent:probe:webchat:rollout"
+            }
+          }
+        }
+      ],
+      "responses": [
+        {
+          "jsonrpc": "2.0",
+          "id": 6,
+          "result": {
+            "ok": true,
+            "data": "<redacted 28 chars>",
+            "metadata": {}
+          }
+        }
+      ],
+      "category": "实测可用",
+      "note": "真实 ACP 回环返回成功且动作级校验通过"
+    },
+    {
+      "action": "BC-03",
+      "view": "BrowserCockpitView",
+      "surface": "ACP tools.invoke:browser",
+      "requests": [
+        {
+          "jsonrpc": "2.0",
+          "id": 7,
+          "method": "tools.invoke",
+          "params": {
+            "name": "browser",
+            "args": {
+              "action": "close",
+              "browser_id": "missing-action-rollout-probe"
+            }
+          }
+        }
+      ],
+      "responses": [
+        {
+          "jsonrpc": "2.0",
+          "id": 7,
+          "result": {
+            "ok": true,
+            "data": "浏览器会话已关闭",
+            "metadata": {}
+          }
+        }
+      ],
+      "category": "前提未满足",
+      "note": "没有已验证的 CDP 会话；即使返回空成功也不冒充目标已关闭"
+    },
+    {
+      "action": "WB-002",
+      "view": "WorkbenchAddMenu",
+      "surface": "ACP tools.invoke:terminal",
+      "requests": [
+        {
+          "jsonrpc": "2.0",
+          "id": 8,
+          "method": "tools.invoke",
+          "params": {
+            "name": "terminal",
+            "args": {
+              "action": "spawn",
+              "root": "E:\\agent-work\\action-rollout-plan\\acp-workspace",
+              "cwd": ".",
+              "cols": 80,
+              "rows": 24
+            }
+          }
+        }
+      ],
+      "responses": [
+        {
+          "jsonrpc": "2.0",
+          "id": 8,
+          "result": {
+            "ok": true,
+            "data": "已启动真 PTY 会话 id=term_1794051646075_19704c；后续动作都带 terminal_id=term_1794051646075_19704c\nshell=powershell\npid=37864\ncwd=E:\\agent-work\\action-rollout-plan\\acp-workspace\n提示：写命令用 action=input（自动回车提交，且必须过 L1/L2/L3 护栏）；取输出用 action=read。",
+            "metadata": {}
+          }
+        }
+      ],
+      "category": "实测可用",
+      "note": "真实 ACP 回环返回成功且动作级校验通过"
+    },
+    {
+      "action": "TE-06",
+      "view": "TerminalView",
+      "surface": "ACP tools.invoke:terminal",
+      "requests": [
+        {
+          "jsonrpc": "2.0",
+          "id": 9,
+          "method": "tools.invoke",
+          "params": {
+            "name": "terminal",
+            "args": {
+              "action": "input",
+              "terminal_id": "term_1794051646075_19704c",
+              "data": "Write-Output 'ACP_PROBE'"
+            }
+          }
+        }
+      ],
+      "responses": [
+        {
+          "jsonrpc": "2.0",
+          "id": 9,
+          "result": {
+            "ok": true,
+            "data": "已写入并提交该行（用 action=read 取输出）",
+            "metadata": {}
+          }
+        }
+      ],
+      "category": "实测可用",
+      "note": "真实 ACP 回环返回成功且动作级校验通过"
+    },
+    {
+      "action": "TE-08",
+      "view": "TerminalView",
+      "surface": "ACP tools.invoke:terminal",
+      "requests": [
+        {
+          "jsonrpc": "2.0",
+          "id": 11,
+          "method": "tools.invoke",
+          "params": {
+            "name": "terminal",
+            "args": {
+              "action": "status",
+              "terminal_id": "term_1794051646075_19704c"
+            }
+          }
+        }
+      ],
+      "responses": [
+        {
+          "jsonrpc": "2.0",
+          "id": 11,
+          "result": {
+            "ok": true,
+            "data": "终端详情:\n{\"cwd\":\"E:\\\\agent-work\\\\action-rollout-plan\\\\acp-workspace\",\"running\":true,\"pty\":true,\"shell\":\"powershell\",\"shellLabel\":\"Windows PowerShell 5.1\",\"shellProgram\":\"C:\\\\windows\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\",\"pid\":37864,\"cols\":80,\"rows\":24,\"startedAtMs\":1794051646075,\"exitCode\":null,\"cursor\":27,\"lostBytes\":0,\"id\":\"term_1794051646075_19704c\"}",
+            "metadata": {}
+          }
+        }
+      ],
+      "category": "实测可用",
+      "note": "真实 ACP 回环返回成功且动作级校验通过"
+    },
+    {
+      "action": "TE-02",
+      "view": "TerminalView",
+      "surface": "ACP tools.invoke:terminal",
+      "requests": [
+        {
+          "jsonrpc": "2.0",
+          "id": 13,
+          "method": "tools.invoke",
+          "params": {
+            "name": "terminal",
+            "args": {
+              "action": "key",
+              "terminal_id": "term_1794051646075_19704c",
+              "sequence": "ctrl-c"
+            }
+          }
+        }
+      ],
+      "responses": [
+        {
+          "jsonrpc": "2.0",
+          "id": 13,
+          "result": {
+            "ok": true,
+            "data": "已发送控制键 Some(\"\\u{3}\")",
+            "metadata": {}
+          }
+        }
+      ],
+      "category": "实测可用",
+      "note": "先启动隔离的 30 秒等待，再发送 Ctrl+C；不是对空终端空按"
+    },
+    {
+      "action": "TE-04",
+      "view": "TerminalView",
+      "surface": "ACP tools.invoke:terminal",
+      "requests": [
+        {
+          "jsonrpc": "2.0",
+          "id": 14,
+          "method": "tools.invoke",
+          "params": {
+            "name": "terminal",
+            "args": {
+              "action": "kill",
+              "terminal_id": "term_1794051646075_19704c"
+            }
+          }
+        }
+      ],
+      "responses": [
+        {
+          "jsonrpc": "2.0",
+          "id": 14,
+          "result": {
+            "ok": true,
+            "data": "会话已终止（进程确认停止，注册表已移除）",
+            "metadata": {}
+          }
+        }
+      ],
+      "category": "实测可用",
+      "note": "终止本次探针创建的终端，兼作清理"
+    },
+    {
+      "action": "TE-10",
+      "view": "TerminalView",
+      "surface": "ACP tools.invoke:shell_exec",
+      "requests": [
+        {
+          "jsonrpc": "2.0",
+          "id": 15,
+          "method": "tools.invoke",
+          "params": {
+            "name": "shell_exec",
+            "args": {
+              "command": "echo ACP_SHELL_PROBE",
+              "cwd": ".",
+              "shell": "cmd",
+              "timeout_sec": 10
+            }
+          }
+        }
+      ],
+      "responses": [
+        {
+          "jsonrpc": "2.0",
+          "id": 15,
+          "result": {
+            "ok": true,
+            "data": "[exit 0] [shell cmd] [cwd \\\\?\\E:\\agent-work\\action-rollout-plan\\acp-workspace] \n--- stdout ---\nACP_SHELL_PROBE\r\n\n--- stderr ---\n",
+            "metadata": {}
+          }
+        }
+      ],
+      "category": "实测可用",
+      "note": "真实 ACP 回环返回成功且动作级校验通过"
+    },
+    {
+      "action": "WE-02",
+      "view": "WorkspaceEditorView",
+      "surface": "ACP tools.invoke:list_dir",
+      "requests": [
+        {
+          "jsonrpc": "2.0",
+          "id": 16,
+          "method": "tools.invoke",
+          "params": {
+            "name": "list_dir",
+            "args": {
+              "path": "."
+            }
+          }
+        }
+      ],
+      "responses": [
+        {
+          "jsonrpc": "2.0",
+          "id": 16,
+          "result": {
+            "ok": true,
+            "data": "dir \t         0\t.marguerite-audit\ndir \t         0\t.versions\ndir \t         0\thandoff",
+            "metadata": {}
+          }
+        }
+      ],
+      "category": "实测可用",
+      "note": "真实 ACP 回环返回成功且动作级校验通过"
+    },
+    {
+      "action": "WE-09",
+      "view": "WorkspaceEditorView",
+      "surface": "ACP tools.invoke:write_file",
+      "requests": [
+        {
+          "jsonrpc": "2.0",
+          "id": 17,
+          "method": "tools.invoke",
+          "params": {
+            "name": "write_file",
+            "args": {
+              "path": "note.txt",
+              "content": "ACP_NOTE_PROBE"
+            }
+          }
+        }
+      ],
+      "responses": [
+        {
+          "jsonrpc": "2.0",
+          "id": 17,
+          "result": {
+            "ok": true,
+            "data": "wrote 14 bytes to note.txt",
+            "metadata": {}
+          }
+        }
+      ],
+      "category": "实测可用",
+      "note": "真实 ACP 回环返回成功且动作级校验通过"
+    },
+    {
+      "action": "WE-05",
+      "view": "WorkspaceEditorView",
+      "surface": "ACP tools.invoke:read_file",
+      "requests": [
+        {
+          "jsonrpc": "2.0",
+          "id": 18,
+          "method": "tools.invoke",
+          "params": {
+            "name": "read_file",
+            "args": {
+              "path": "note.txt",
+              "force": true
+            }
+          }
+        }
+      ],
+      "responses": [
+        {
+          "jsonrpc": "2.0",
+          "id": 18,
+          "result": {
+            "ok": true,
+            "data": "ACP_NOTE_PROBE",
+            "metadata": {}
+          }
+        }
+      ],
+      "category": "实测可用",
+      "note": "真实 ACP 回环返回成功且动作级校验通过"
+    },
+    {
+      "action": "WB-176",
+      "view": "QuickOpen",
+      "surface": "ACP tools.invoke:find_files",
+      "requests": [
+        {
+          "jsonrpc": "2.0",
+          "id": 19,
+          "method": "tools.invoke",
+          "params": {
+            "name": "find_files",
+            "args": {
+              "name": "note",
+              "max": 20
+            }
+          }
+        }
+      ],
+      "responses": [
+        {
+          "jsonrpc": "2.0",
+          "id": 19,
+          "result": {
+            "ok": true,
+            "data": "found 1 file(s):\nnote.txt",
+            "metadata": {}
+          }
+        }
+      ],
+      "category": "实测可用",
+      "note": "真实 ACP 回环返回成功且动作级校验通过"
+    },
+    {
+      "action": "FX-03",
+      "view": "FileExplorerPanel",
+      "surface": "ACP tools.invoke:make_dir",
+      "requests": [
+        {
+          "jsonrpc": "2.0",
+          "id": 20,
+          "method": "tools.invoke",
+          "params": {
+            "name": "make_dir",
+            "args": {
+              "path": "handoff"
+            }
+          }
+        }
+      ],
+      "responses": [
+        {
+          "jsonrpc": "2.0",
+          "id": 20,
+          "result": {
+            "ok": true,
+            "data": "created dir handoff",
+            "metadata": {}
+          }
+        }
+      ],
+      "category": "实测可用",
+      "note": "真实 ACP 回环返回成功且动作级校验通过"
+    },
+    {
+      "action": "FX-12",
+      "view": "FileExplorerPanel",
+      "surface": "ACP tools.invoke:move_file",
+      "requests": [
+        {
+          "jsonrpc": "2.0",
+          "id": 21,
+          "method": "tools.invoke",
+          "params": {
+            "name": "move_file",
+            "args": {
+              "src": "note.txt",
+              "dst": "note-renamed.txt"
+            }
+          }
+        }
+      ],
+      "responses": [
+        {
+          "jsonrpc": "2.0",
+          "id": 21,
+          "result": {
+            "ok": true,
+            "data": "moved note.txt -> note-renamed.txt",
+            "metadata": {}
+          }
+        }
+      ],
+      "category": "实测可用",
+      "note": "真实 ACP 回环返回成功且动作级校验通过"
+    },
+    {
+      "action": "FX-13",
+      "view": "FileExplorerPanel",
+      "surface": "ACP tools.invoke:delete_file_permanent",
+      "requests": [
+        {
+          "jsonrpc": "2.0",
+          "id": 22,
+          "method": "tools.invoke",
+          "params": {
+            "name": "delete_file_permanent",
+            "args": {
+              "path": "note-renamed.txt"
+            }
+          }
+        }
+      ],
+      "responses": [
+        {
+          "jsonrpc": "2.0",
+          "id": 22,
+          "result": {
+            "ok": true,
+            "data": "permanently deleted note-renamed.txt (no recycle bin)",
+            "metadata": {}
+          }
+        }
+      ],
+      "category": "实测可用",
+      "note": "真实 ACP 回环返回成功且动作级校验通过"
+    },
+    {
+      "action": "MEP-05",
+      "view": "MediaEditPanel",
+      "surface": "ACP tools.invoke:media",
+      "requests": [
+        {
+          "jsonrpc": "2.0",
+          "id": 23,
+          "method": "tools.invoke",
+          "params": {
+            "name": "media",
+            "args": {
+              "action": "rollback",
+              "project": "missing-action-rollout-probe",
+              "version": 1
+            }
+          }
+        }
+      ],
+      "responses": [
+        {
+          "jsonrpc": "2.0",
+          "id": 23,
+          "error": {
+            "code": -32603,
+            "message": "tool 'media' failed [EDIT_PROJECT_NOT_FOUND]: 读不到剪辑项目 \\\\?\\E:\\agent-work\\action-rollout-plan\\acp-workspace\\.marguerite\\media-edit\\missing-action-rollout-probe\\project.json：系统找不到指定的路径。 (os error 3)"
+          }
+        }
+      ],
+      "category": "前提未满足",
+      "note": "没有真实剪辑项目和目标版本；未渲染、不计实测可用"
+    },
+    {
+      "action": "WB-474",
+      "view": "SkillsRegistryPanel",
+      "surface": "ACP tools.invoke:search_skills",
+      "requests": [
+        {
+          "jsonrpc": "2.0",
+          "id": 24,
+          "method": "tools.invoke",
+          "params": {
+            "name": "search_skills",
+            "args": {
+              "query": "office",
+              "limit": 3
+            }
+          }
+        }
+      ],
+      "responses": [
+        {
+          "jsonrpc": "2.0",
+          "id": 24,
+          "error": {
+            "code": -32603,
+            "message": "tool 'search_skills' error: Tool 'search_skills' not found in local registry"
+          }
+        }
+      ],
+      "category": "调用失败",
+      "note": "ACP 75 工具中无 search_skills；主 Orchestrator 路径仍未复验，保留名义存在"
+    },
+    {
+      "action": "SL-03",
+      "view": "useChatSlashCommands",
+      "surface": "ACP composite",
+      "requests": [
+        {
+          "jsonrpc": "2.0",
+          "id": 25,
+          "method": "tools.invoke",
+          "params": {
+            "name": "artifacts",
+            "args": {
+              "action": "list",
+              "session_key": "agent:probe:webchat:rollout",
+              "limit": 50
+            }
+          }
+        },
+        {
+          "jsonrpc": "2.0",
+          "id": 26,
+          "method": "tools.invoke",
+          "params": {
+            "name": "write_file",
+            "args": {
+              "path": "handoff/action-rollout-probe-current.md",
+              "content": "# Probe\n\nACP_NOTE_PROBE"
+            }
+          }
+        },
+        {
+          "jsonrpc": "2.0",
+          "id": 27,
+          "method": "tools.invoke",
+          "params": {
+            "name": "artifacts",
+            "args": {
+              "action": "register",
+              "session_key": "agent:probe:webchat:rollout",
+              "path": "handoff/action-rollout-probe-current.md",
+              "kind": "handoff"
+            }
+          }
+        }
+      ],
+      "responses": [
+        {
+          "jsonrpc": "2.0",
+          "id": 25,
+          "result": {
+            "ok": true,
+            "data": "产物中心（本会话）目前没有登记的产物。如果你确实生成了文件，请用 write_file/媒体生成工具落到工作区后再用 action=register 登记。",
+            "metadata": {}
+          }
+        },
+        {
+          "jsonrpc": "2.0",
+          "id": 26,
+          "result": {
+            "ok": true,
+            "data": "wrote 23 bytes to handoff/action-rollout-probe-current.md",
+            "metadata": {}
+          }
+        },
+        {
+          "jsonrpc": "2.0",
+          "id": 27,
+          "result": {
+            "ok": true,
+            "data": "已登记进产物中心并可回读：id=artifact:agent:probe:webchat:rollout:handoff/action-rollout-probe-current.md 名称=action-rollout-probe-current.md 类别=handoff 大小=23 字节 在磁盘=true",
+            "metadata": {}
+          }
+        }
+      ],
+      "category": "实测可用",
+      "note": "artifacts list → write_file → artifacts register 全链真实执行并核验文件"
+    },
+    {
+      "action": "AG-02",
+      "view": "AgentsView",
+      "surface": "Python production registry:agents_list",
+      "requests": [
+        {
+          "name": "agents_list",
+          "args": {}
+        }
+      ],
+      "responses": [
+        {
+          "ok": true,
+          "data": "[{\"id\": \"main\", \"name\": \"Main Agent\", \"description\": \"Primary OpenSquilla agent\", \"model\": null, \"workspace\": \"C:\\\\Users\\\\Administrator\\\\.opensquilla\\\\workspace\", \"enabled\": true, \"isBuiltin\": true, \"type\": \"builtin\", \"tools\": []}]"
+        }
+      ],
+      "category": "实测可用",
+      "note": "生产 AgentRegistry + 默认 GatewayConfig，返回内置 main；未使用 mock"
+    },
+    {
+      "action": "CR-02",
+      "view": "CronView",
+      "surface": "Python production registry:cron",
+      "requests": [
+        {
+          "name": "cron",
+          "args": {
+            "action": "list"
+          }
+        }
+      ],
+      "responses": [
+        {
+          "ok": false,
+          "error": "Scheduler not available"
+        }
+      ],
+      "category": "前提未满足",
+      "note": "standalone 生产注册表没有 scheduler 注入；命令存在但当前前提不满足"
+    },
+    {
+      "action": "WB-154",
+      "view": "CommandPalette",
+      "surface": "Python production registry composite",
+      "requests": [
+        {
+          "name": "sessions_list",
+          "args": {
+            "limit": 12
+          }
+        },
+        {
+          "name": "session_search",
+          "args": {
+            "query": "cerulean",
+            "limit": 12
+          }
+        }
+      ],
+      "responses": [
+        {
+          "ok": true,
+          "data": "[{\"session_key\": \"agent:main:webchat:action-rollout-probe\", \"session_id\": \"a78b3656-18f6-429c-aab8-bae6c28cb616\", \"created_at\": 1794051647347, \"updated_at\": 1794051647347, \"started_at\": 1794051647347, \"ended_at\": null, \"runtime_ms\": null, \"last_channel\": null, \"last_to\": null, \"last_account_id\": null, \"last_thread_id\": null, \"delivery_context\": null, \"model\": null, \"model_provider\": null, \"provider_override\": null, \"model_override\": null, \"auth_profile_override\": null, \"auth_profile_override_source\": null, \"context_tokens\": null, \"input_tokens\": 0, \"output_tokens\": 0, \"total_tokens\": 0, \"total_tokens_fresh\": false, \"estimated_cost_usd\": 0.0, \"total_cost_usd\": 0.0, \"billed_cost_usd\": 0.0, \"estimated_cost_component_usd\": 0.0, \"cost_source\": \"none\", \"missing_cost_entries\": 0, \"cache_read\": 0, \"cache_write\": 0, \"compaction_count\": 0, \"session_file\": null, \"spawned_by\": null, \"parent_session_key\": null, \"forked_from_parent\": false, \"spawn_depth\": 0, \"status\": \"running\", \"chat_type\": \"unknown\", \"thinking_level\": null, \"fast_mode\": false, \"verbose_level\": null, \"reasoning_level\": null, \"send_policy\": \"allow\", \"queue_mode\": \"steer\", \"collaboration_mode\": \"default\", \"collaboration_revision\": 0, \"active_plan_revision_id\": null, \"label\": null, \"display_name\": null, \"derived_title\": null, \"channel\": null, \"group_id\": null, \"subject\": null, \"origin\": null, \"workspace_id\": null, \"agent_id\": \"main\", \"schema_version\": 1, \"epoch\": 0}]"
+        },
+        {
+          "ok": true,
+          "data": "{\n  \"query\": \"cerulean\",\n  \"result_count\": 1,\n  \"results\": [\n    {\n      \"session_key\": \"agent:main:webchat:action-rollout-probe\",\n      \"role\": \"user\",\n      \"snippet\": \"The migration keyword is >>>cerulean<<<.\",\n      \"created_at\": 1700000000000\n    }\n  ]\n}"
+        }
+      ],
+      "category": "实测可用",
+      "note": "真实 SessionStorage/SessionManager 同时覆盖标题列表与全文命中；数据为隔离内存会话"
+    }
+  ]
+}

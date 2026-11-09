@@ -230,14 +230,19 @@ function onNewTask(): void {
   fireAndForget('taskBall.focusConversation', {})
 }
 
-function onOpenResult(): void {
+async function onOpenResult(): Promise<void> {
   const target = unread.value[0]
   menuOpen.value = false
   if (!target) return
-  // 先让网关把这条提醒标为已读（幂等），再请它把这**一条**会话的浮窗端出来。
-  // session 由 core 的 `focusConversation` 透传到宿主 `focus_conversation(session)`，
-  // 浮窗据此带 `?session=` 直接落在该会话 —— 不需要任何跨窗口交接。
-  fireAndForget('taskBall.openResult', { session: target.session })
+  try {
+    // 先让网关把这条提醒标为已读（幂等），再请它把这**一条**会话的浮窗端出来。
+    // session 由 core 的 `focusConversation` 透传到宿主 `focus_conversation(session)`，
+    // 浮窗据此带 `?session=` 直接落在该会话 —— 不需要任何跨窗口交接。
+    await rpc.call('taskBall.openResult', { session: target.session })
+  } catch {
+    // 未获后端确认时保留未读角标，不能把一次失败的打开伪装成已读。
+    return
+  }
   if (!readSessions.value.includes(target.session)) {
     readSessions.value = [...readSessions.value, target.session]
   }

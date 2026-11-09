@@ -7,9 +7,11 @@ const RESEARCH_SESSION_KEY = 'agent:main:webchat:e2eresearchsources'
 async function openFirstAssistantActivity(page: Page) {
   const activity = page.locator('.msg-ai .assistant-activity').first()
   await expect(activity).toBeVisible({ timeout: 10000 })
-  await expect(activity).not.toHaveAttribute('open', '')
-  await activity.locator('summary').press('Enter')
-  await expect(activity).toHaveAttribute('open', '')
+  await expect(activity).toHaveAttribute('data-share-expanded', 'false')
+  const summary = activity.locator('.assistant-activity__summary')
+  await summary.press('Enter')
+  await expect(summary).toHaveAttribute('aria-expanded', 'true')
+  await expect(activity).toHaveAttribute('data-share-expanded', 'true')
   return activity
 }
 
@@ -145,7 +147,7 @@ async function seedPersistedSearchSourcesHistory(page: Page) {
 test.describe('Sources row and thinking disclosure', () => {
   test('idle chat renders no sources row or thinking disclosure', async ({ page }) => {
     await page.goto(CONTROL_URL + 'chat/new')
-    await page.waitForSelector('.conn-pill', { timeout: 10000 })
+    await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
 
     await expect(page.locator('.sources-row')).toHaveCount(0)
     await expect(page.locator('.thinking-fold')).toHaveCount(0)
@@ -154,7 +156,7 @@ test.describe('Sources row and thinking disclosure', () => {
   test('replayed web_search results render a sources row with links', async ({ page }) => {
     await seedSearchHistory(page, 'web_search')
     await page.goto(CONTROL_URL + 'chat?session=' + encodeURIComponent(RESEARCH_SESSION_KEY))
-    await page.waitForSelector('.conn-pill', { timeout: 10000 })
+    await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
 
     await openFirstAssistantActivity(page)
     await expect(page.locator('.msg-ai .tool-row[data-op="web.search"]').first()).toBeVisible({ timeout: 10000 })
@@ -172,7 +174,7 @@ test.describe('Sources row and thinking disclosure', () => {
   test('replayed web_search prefers persisted sources over truncated result URLs', async ({ page }) => {
     await seedPersistedSearchSourcesHistory(page)
     await page.goto(CONTROL_URL + 'chat?session=' + encodeURIComponent(RESEARCH_SESSION_KEY))
-    await page.waitForSelector('.conn-pill', { timeout: 10000 })
+    await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
 
     await openFirstAssistantActivity(page)
     await expect(page.locator('.msg-ai .tool-row[data-op="web.search"]').first()).toBeVisible({ timeout: 10000 })
@@ -190,7 +192,7 @@ test.describe('Sources row and thinking disclosure', () => {
   test('replayed web_discover results render as discovery without sources row', async ({ page }) => {
     await seedSearchHistory(page, 'web_discover')
     await page.goto(CONTROL_URL + 'chat?session=' + encodeURIComponent(RESEARCH_SESSION_KEY))
-    await page.waitForSelector('.conn-pill', { timeout: 10000 })
+    await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
 
     await openFirstAssistantActivity(page)
     await expect(page.locator('.msg-ai .tool-row[data-op="web.discover"]').first()).toBeVisible({ timeout: 10000 })
@@ -202,7 +204,7 @@ test.describe('Sources row and thinking disclosure', () => {
     test.setTimeout(240000)
 
     await page.goto(CONTROL_URL + 'chat/new')
-    await page.waitForSelector('.conn-pill', { timeout: 10000 })
+    await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
 
     const textarea = page.locator('.chat-textarea')
     await textarea.fill('Use your web search tool to find one recent headline about renewable energy, then answer in one sentence.')
@@ -247,14 +249,14 @@ test.describe('Sources row and thinking disclosure', () => {
     // present, lives inside this one disclosure instead of a nested accordion.
     const activities = page.locator('.msg-ai .assistant-activity')
     if (await activities.count() > 0) {
-      for (const isOpen of await activities.evaluateAll(nodes => nodes.map(node => node.hasAttribute('open')))) {
-        expect(isOpen).toBe(false)
+      for (const expanded of await activities.evaluateAll(nodes => nodes.map(node => node.getAttribute('data-share-expanded')))) {
+        expect(expanded).toBe('false')
       }
     }
 
     // The row survives a reload: tool results replay through chat.history.
     await page.reload()
-    await page.waitForSelector('.conn-pill', { timeout: 10000 })
+    await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
     const replayedRow = page.locator('.msg-ai .sources-row').first()
     await expect(replayedRow).toBeVisible({ timeout: 30000 })
     await expect(replayedRow.locator('.sources-row__toggle')).toHaveAttribute('aria-expanded', 'false')
@@ -272,7 +274,7 @@ test.describe('Sources row and thinking disclosure', () => {
     // snapshot lands, instead of the snapshot mapping seconds back to 0.
 
     await page.goto(CONTROL_URL + 'chat/new')
-    await page.waitForSelector('.conn-pill', { timeout: 10000 })
+    await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
 
     // A multi-step reasoning prompt so the measured think time is comfortably
     // over a second; a trivial one-word answer can resolve in under 1s, which
@@ -294,14 +296,18 @@ test.describe('Sources row and thinking disclosure', () => {
     await expect(ribbon).toBeVisible({ timeout: 30000 })
     await expect(ribbon).toHaveCount(0, { timeout: 180000 })
 
-    // The finished assistant turn's embedded reasoning label shows the measured
+    // The finished assistant turn's nested reasoning label shows the measured
     // elapsed. ReasoningPart renders "Thought for Ns" when
     // seconds >= 1 and degrades to "Thought process" when seconds is 0 — the
     // latter is what a snapshot that drops the measured seconds would produce.
     const activity = page.locator('.msg-ai .assistant-activity').first()
     await expect(activity).toBeVisible({ timeout: 30000 })
-    await activity.locator('summary').press('Enter')
-    const reasoningLabel = activity.locator('.thinking-block__header').first()
+    const disclosure = activity.locator('.assistant-activity__summary')
+    if (await disclosure.getAttribute('aria-expanded') !== 'true') {
+      await disclosure.press('Enter')
+    }
+    await expect(disclosure).toHaveAttribute('aria-expanded', 'true')
+    const reasoningLabel = activity.locator('.thinking-fold__summary').first()
     await expect(reasoningLabel).toBeVisible()
     await expect(reasoningLabel).toHaveText(/Thought for \d+/)
     await expect(reasoningLabel).not.toHaveText(/Thought process/)

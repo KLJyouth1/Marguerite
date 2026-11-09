@@ -64,27 +64,74 @@ pub fn baota_credentials_set(params: &Value) -> Value {
     }
 }
 
+fn parse_credentials_status(raw: &str) -> Result<(String, String), String> {
+    let value: Value =
+        serde_json::from_str(raw).map_err(|e| format!("凭据 JSON 解析失败: {e}"))?;
+    let base_url = value
+        .get("base_url")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim();
+    let username = value
+        .get("username")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim();
+    let password = value
+        .get("password")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    if base_url.is_empty() || username.is_empty() || password.is_empty() {
+        return Err("凭据文件缺少有效的 base_url、username 或 password".to_string());
+    }
+    if !base_url.starts_with("http://") && !base_url.starts_with("https://") {
+        return Err("凭据文件中的 base_url 无效".to_string());
+    }
+    Ok((base_url.to_string(), username.to_string()))
+}
+
 /// `baota.credentials.get`：凭据状态（不含密码），供 UI 展示是否已配置。
 pub fn baota_credentials_get() -> Value {
     let path = baota_credentials_path();
-    if !path.exists() {
-        return json!({
+    let raw = match std::fs::read_to_string(&path) {
+        Ok(raw) => raw,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            return json!({
+                "ok": true,
+                "configured": false,
+                "base_url": "",
+                "has_username": false,
+                "path": path.to_string_lossy(),
+            })
+        }
+        Err(e) => {
+            return json!({
+                "ok": false,
+                "configured": false,
+                "base_url": "",
+                "has_username": false,
+                "path": path.to_string_lossy(),
+                "error": format!("读取凭据文件失败: {e}"),
+            })
+        }
+    };
+    match parse_credentials_status(&raw) {
+        Ok((base_url, username)) => json!({
+            "ok": true,
+            "configured": true,
+            "base_url": base_url,
+            "has_username": !username.is_empty(),
+            "path": path.to_string_lossy(),
+        }),
+        Err(error) => json!({
+            "ok": false,
             "configured": false,
             "base_url": "",
             "has_username": false,
             "path": path.to_string_lossy(),
-        });
+            "error": error,
+        }),
     }
-    let v = std::fs::read_to_string(&path)
-        .ok()
-        .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
-        .unwrap_or(Value::Null);
-    json!({
-        "configured": true,
-        "base_url": v.get("base_url").and_then(Value::as_str).unwrap_or(""),
-        "has_username": !v.get("username").and_then(Value::as_str).unwrap_or("").is_empty(),
-        "path": path.to_string_lossy(),
-    })
 }
 
 /// `baota.credentials.clear`：删除凭据文件（登出）。
@@ -96,5 +143,36 @@ pub fn baota_credentials_clear() -> Value {
             json!({ "ok": true, "msg": "宝塔凭据不存在（无需清除）" })
         }
         Err(e) => json!({ "ok": false, "msg": format!("清除凭据失败: {e}") }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn credentials_status_requires_complete_valid_json() {
+        let valid = json!({
+            "base_url": "https://panel.example.test",
+            "username": "admin",
+            "password": "not-returned",
+        });
+        let (base_url, username) = parse_credentials_status(&valid.to_string()).unwrap();
+        assert_eq!(base_url, "https://panel.example.test");
+        assert_eq!(username, "admin");
+
+        let malformed = parse_credentials_status("{not-json").unwrap_err();
+        assert!(malformed.contains("JSON 解析失败"));
+        let missing_password = parse_credentials_status(
+            &json!({
+                "base_url": "https://panel.example.test",
+                "username": "admin",
+                "password": "",
+            })
+            .to_string(),
+        )
+        .unwrap_err();
+        assert!(missing_password.contains("缺少有效"));
+        assert!(!missing_password.contains("not-returned"));
     }
 }

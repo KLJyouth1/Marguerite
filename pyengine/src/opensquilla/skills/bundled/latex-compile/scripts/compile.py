@@ -174,6 +174,13 @@ def _section_fragments(cwd: Path) -> dict[str, str]:
     return fragments
 
 
+def _write_tex_with_backup(tex_path: Path, text: str) -> None:
+    backup_path = tex_path.with_suffix(tex_path.suffix + ".bak")
+    if not backup_path.exists():
+        shutil.copy2(tex_path, backup_path)
+    tex_path.write_text(text, encoding="utf-8")
+
+
 def _prepare_tex_for_compile(tex_path: Path) -> bool:
     """Rewrite paper.tex from clean section files when agent output was noisy."""
     original = tex_path.read_text(encoding="utf-8")
@@ -182,7 +189,7 @@ def _prepare_tex_for_compile(tex_path: Path) -> bool:
             insertion = _cjk_preamble(_extract_title(original), original)
             begin = original.find("\\begin{document}")
             if begin >= 0:
-                tex_path.write_text(insertion + original[begin:], encoding="utf-8")
+                _write_tex_with_backup(tex_path, insertion + original[begin:])
                 return True
         return False
 
@@ -192,7 +199,8 @@ def _prepare_tex_for_compile(tex_path: Path) -> bool:
     if all(name in fragments for name in ordered_names):
         body = "\n\n".join(fragments[name] for name in ordered_names)
         title = _extract_title(original)
-        tex_path.write_text(
+        _write_tex_with_backup(
+            tex_path,
             _cjk_preamble(title, body)
             + f"\\title{{ {title} }}\n"
             + "\\author{OpenSquilla meta-paper-write}\n"
@@ -203,7 +211,6 @@ def _prepare_tex_for_compile(tex_path: Path) -> bool:
             + "\n\\bibliographystyle{plain}\n"
             + "\\bibliography{references}\n"
             + "\\end{document}\n",
-            encoding="utf-8",
         )
         return True
 
@@ -211,7 +218,7 @@ def _prepare_tex_for_compile(tex_path: Path) -> bool:
         insertion = _cjk_preamble(_extract_title(original), original)
         begin = original.find("\\begin{document}")
         if begin >= 0:
-            tex_path.write_text(insertion + original[begin:], encoding="utf-8")
+            _write_tex_with_backup(tex_path, insertion + original[begin:])
             return True
     return False
 
@@ -306,9 +313,7 @@ def main() -> None:
     for cmd in passes:
         rc, log = _run(cmd, cwd)
         full_log.append(f"--- {' '.join(cmd)} (rc={rc}) ---\n{log}")
-        # xelatex returns 0 even on minor issues; only fail-hard on the
-        # final pass.
-        if rc != 0 and cmd[0] == "xelatex" and cmd is passes[-1]:
+        if rc != 0 and (cmd[0] != "bibtex" or _paper_contract_enabled(tex_path)):
             print("\n".join(full_log[-3:]), file=sys.stderr)
             sys.exit(rc)
 

@@ -210,6 +210,18 @@ describe('islandSim — 轨道相机交互', () => {
     expect(focus.distance).toBeGreaterThanOrEqual(limits.minDistance)
     expect(focus.distance).toBeLessThanOrEqual(limits.maxDistance)
   })
+
+  it('聚焦灯塔与浅滩仓库时不再把目标点夹回内环', () => {
+    const beacon = { x: Math.cos(Math.PI * 7 / 6) * SPEC.layout.beaconRadius, z: Math.sin(Math.PI * 7 / 6) * SPEC.layout.beaconRadius }
+    const focusedBeacon = focusCamera(createIslandCamera(SPEC), beacon, SPEC)
+    expect(focusedBeacon.targetX).toBeCloseTo(beacon.x, 6)
+    expect(focusedBeacon.targetZ).toBeCloseTo(beacon.z, 6)
+
+    const depot = { x: SPEC.terrain.radius + SPEC.terrain.beachWidth * 0.55, z: 0 }
+    const focusedDepot = focusCamera(createIslandCamera(SPEC), depot, SPEC)
+    expect(focusedDepot.targetX).toBeCloseTo(depot.x, 6)
+    expect(focusedDepot.targetZ).toBeCloseTo(0, 6)
+  })
 })
 
 describe('islandSim — 基础数学', () => {

@@ -40,7 +40,7 @@ metadata:
 当用户要求「把一批 GitHub 仓库克隆下来做二次开发 / 集成」时，调用本技能附带的
 `clone-third-party.sh`。本技能不重新发明轮子，而是把一次**真实生产环境 26 仓克隆**
 （deepseek-harness 等 harness 生态 + robotgo / OpenCUA 等 computer use 生态）中踩过的
-所有坑固化成可复用协议。完整执行报告见 `C:\Users\Administrator\Desktop\克隆任务执行报告.md`。
+所有坑固化成可复用协议，验证口径见本文「验证落盘」。
 
 ## 何时使用
 

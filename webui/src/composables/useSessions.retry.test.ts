@@ -8,7 +8,7 @@ vi.mock('@/stores/rpc', () => ({
   useRpcStore: () => ({ call: rpcCall, waitForConnection }),
 }))
 
-import { useSessions, SESSION_LIST_MISSING_TOLERANCE, SESSION_LIST_RETRY_DELAYS_MS, itemKey, timestampValue } from './useSessions'
+import { useSessions, SESSION_LIST_MISSING_TOLERANCE, SESSION_LIST_RETRY_DELAYS_MS, itemKey, patchReasoningSettings, timestampValue } from './useSessions'
 
 // A first `sessions.list` read can fail while the gateway is still warming up
 // (cold start after an install). The sidebar must heal itself instead of
@@ -216,6 +216,24 @@ describe('useSessions — duplicates inside one sessions.list response', () => {
     const a = api.sessionsList.value.find(entry => itemKey(entry) === 'a')
     expect((a as { title?: string }).title).toBe('A second')
     expect(api.allSessions.value).toHaveLength(2)
+  })
+})
+
+// sessions.patch 的业务失败必须原样抛给调用方，不能归一成「继承全局」的默认值。
+describe('patchReasoningSettings', () => {
+  beforeEach(() => {
+    rpcCall.mockReset()
+  })
+
+  it('throws the backend error instead of returning default settings after ok:false', async () => {
+    rpcCall.mockResolvedValue({ ok: false, error: 'session not found' })
+
+    await expect(patchReasoningSettings('missing', { reasoningEffort: 'deep' }))
+      .rejects.toThrow('session not found')
+    expect(rpcCall).toHaveBeenCalledWith('sessions.patch', {
+      key: 'missing',
+      reasoningEffort: 'deep',
+    })
   })
 })
 

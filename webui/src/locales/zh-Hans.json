@@ -873,6 +873,9 @@
       "context": {
         "usage": "窗口占用",
         "usageValue": "{percent}（{used} / {budget} tokens）",
+        "estimateBadge": "估算",
+        "estimateMethod": "CJK 1.6 token/字 · 拉丁 0.25 token/字符 · 空白 0.3 token/字符",
+        "estimateTitle": "本地估算口径：{method}（不是 tokenizer 精确计数）",
         "compressions": "压缩次数",
         "compactionsValue": "{n} 次",
         "alertUnknown": "未知",
@@ -1191,6 +1194,186 @@
     "modeMatrix": "模式：强度档 × 工作态"
   },
   "settings": {
+    "multimodalCaps": {
+      "deprecatedSince": "已下线（{since}）",
+      "deprecatedNoDate": "已下线（无该变体单独日期）",
+      "deprecatedNoteFallback": "该模型已被官方停用。",
+      "deprecatedBody": "能力参数与接入探针已禁用；不自动换线，请在「模型档案」中添加替代模型后再配置。"
+    },
+    "modelAccess": {
+      "title": "接入契约与实测",
+      "subtitle": "声明决定允许发送什么；新鲜实测决定配对能使用什么。未测不等于不支持。",
+      "section": {
+        "required": "必填 · 请求与缓存身份",
+        "optional": "可选 · 思考、缓存与计费",
+        "candidates": "探测候选 · 文本通过后按顺序逐项最小请求",
+        "evidence": "证据"
+      },
+      "hint": {
+        "candidates": "模态候选沿用上方“多模态能力”勾选；这里只补充文字以外的协议能力。未选候选不会发请求。",
+        "probeRunning": "文本失败会立即停止；不会重复用坏凭据烧请求。"
+      },
+      "field": {
+        "wireApi": "协议",
+        "model": "上游模型 ID",
+        "schemaVersion": "契约版本",
+        "quantization": "量化语义",
+        "contextDefault": "默认窗口",
+        "contextMax": "最大窗口",
+        "outputMax": "最大输出",
+        "ttl": "证据 TTL（秒）",
+        "apiKey": "API Key（可留空沿用已存凭据）",
+        "thinkingProtocol": "思考协议",
+        "thinkingBilling": "思考 token 计费",
+        "cacheSemantics": "缓存语义",
+        "currency": "币种",
+        "priceInput": "输入 / M",
+        "priceOutput": "输出 / M",
+        "priceCacheRead": "缓存读 / M",
+        "priceCacheWrite": "缓存写 / M",
+        "priceWindows": "分时价格 JSON（影响对应时段计费；空数组表示不分时）"
+      },
+      "option": {
+        "thinkingDisabled": "未声明 / 禁用",
+        "unknown": "未知",
+        "billingIncluded": "计入输出",
+        "billingSeparate": "单独计费",
+        "cacheAutomatic": "自动前缀缓存",
+        "cacheExplicit": "显式缓存断点",
+        "disabled": "禁用"
+      },
+      "placeholder": {
+        "wireEffort": "wire effort（可空）",
+        "budgetTokens": "budget tokens（可空）"
+      },
+      "action": {
+        "probing": "探测中…",
+        "probe": "本地校验并自动探测",
+        "saving": "保存中…",
+        "save": "保存为当前验证状态"
+      },
+      "aria": {
+        "textProbe": "文本探针结果",
+        "matrix": "能力实测矩阵"
+      },
+      "textPrereq": "文本硬前置",
+      "evidenceExpiredTag": "证据已过期",
+      "row": {
+        "requestedModel": "请求模型",
+        "actualModel": "实际模型",
+        "routed": "被路由",
+        "firstToken": "首 token",
+        "totalDuration": "总耗时"
+      },
+      "common": {
+        "notReturned": "未返回"
+      },
+      "matrix": {
+        "title": "声明 vs 实测",
+        "hint": "配对只读新鲜实测"
+      },
+      "evidence": {
+        "noCode": "无关键错误码",
+        "notSampled": "未取样",
+        "accepted": "实际接受值：",
+        "none": "未执行探测，没有证据。"
+      },
+      "status": {
+        "connected": "已连接",
+        "unverified": "未验证",
+        "routedYes": "是",
+        "routedNo": "否",
+        "fixRequired": "未验证 · 请修正必填/语法",
+        "validating": "未验证 · 本地校验中",
+        "invalid": "未验证 · 本地校验未通过",
+        "probing": "未验证 · 文本及候选能力探测中",
+        "probeUnsuccessful": "未验证 · 探针未成功，仍可保存",
+        "unverifiedError": "未验证 · {message}",
+        "saved": "未验证 · 已保存",
+        "saveFailed": "保存失败",
+        "saveFailedError": "保存失败 · {message}"
+      },
+      "usage": "输入 {input} · 输出 {output} · 缓存 {cached} · 思考 {reasoning}",
+      "validation": {
+        "modelRequired": "模型 ID 必填",
+        "providerRequired": "provider 必填",
+        "baseUrlRequired": "Base URL 必填",
+        "scheme": "只允许 HTTP(S)",
+        "invalidUrl": "不是合法 URL",
+        "revisionRequired": "revision 必填，决定缓存身份",
+        "quantizationRequired": "量化语义必填，unknown 不能复用缓存",
+        "defaultTokens": "默认窗口必须大于 0",
+        "maxTokens": "最大窗口不得小于默认窗口",
+        "maxOutput": "最大输出必须大于 0",
+        "ttl": "TTL 须在 60 秒到 7 天之间",
+        "pricingJson": "分时价格必须是 JSON 数组",
+        "localFailed": "本地校验失败",
+        "probeFailed": "探针失败"
+      },
+      "state": {
+        "supported": "支持",
+        "unsupported": "不支持",
+        "untested": "未测"
+      },
+      "failure": {
+        "explicit": "明确不支持",
+        "auth": "鉴权 / 配额",
+        "network": "网络 / 网关",
+        "invalid": "证据不足",
+        "skipped": "已跳过"
+      },
+      "duration": {
+        "none": "未测得",
+        "value": "{value} 毫秒"
+      },
+      "time": {
+        "none": "无探测时间"
+      },
+      "capability": {
+        "thinkingEffort": "思考档 {effort}",
+        "tool_calls": "工具调用",
+        "parallel_tool_calls": "单次多工具",
+        "strict_schema": "严格 schema",
+        "cache_breakpoints": "显式缓存断点",
+        "thinking": "思考档",
+        "image_input": "图像输入",
+        "image_output": "图像输出",
+        "audio_input": "音频输入",
+        "audio_output": "语音输出",
+        "video_input": "视频输入",
+        "video_output": "视频输出"
+      },
+      "candidate": {
+        "tool_calls": {
+          "label": "工具调用",
+          "impact": "决定工具字段与无工具回退"
+        },
+        "parallel_tool_calls": {
+          "label": "单次多工具",
+          "impact": "决定能否一轮并行调用"
+        },
+        "strict_schema": {
+          "label": "严格 schema",
+          "impact": "决定结构化字段与重试策略"
+        },
+        "cache_breakpoints": {
+          "label": "显式缓存断点",
+          "impact": "决定前缀复用与缓存计费"
+        },
+        "thinking": {
+          "label": "思考档",
+          "impact": "决定思考字段与思考 token 成本"
+        }
+      },
+      "modality": {
+        "image_input": "图像输入 · 32×32",
+        "image_output": "图像输出 · 32×32",
+        "audio_input": "音频输入 · 1 秒",
+        "audio_output": "语音输出 · 最小文本",
+        "video_input": "视频输入 · 单帧",
+        "video_output": "视频输出 · 单帧"
+      }
+    },
     "customProviders": {
       "title": "自定义服务商",
       "description": "接入任意 OpenAI / Anthropic 兼容端点。配置保存在本地，保存后立即可在模型选择器中使用。",
@@ -1554,7 +1737,7 @@
     },
     "memoryLayers": {
       "title": "记忆层",
-      "description": "审计七层记忆，并检索现已通过 RPC 可达的四层。",
+      "description": "审计 7 层记忆 + 1 层经验（共 8 层），并检索现已通过 RPC 可达的四层。",
       "unsupported": "当前网关未提供记忆层审计。",
       "loadFailed": "无法加载记忆层。",
       "reachable": "可调用",
@@ -1570,7 +1753,9 @@
         "idle": "尚无注入记录，先发一条消息。",
         "failed": "读取注入记录失败。",
         "summary": "召回 {hits} 条 · 采用 {kept} 条 · {tokens}/{budget} tokens",
-        "trimmed": "超出预算裁剪 {count} 条"
+        "trimmed": "超出预算裁剪 {count} 条",
+        "truncated": "{count} 条按单条 {limit} token 上限截断（仍作为线索注入，不是全文）",
+        "truncatedMark": "{count} 条截断"
       },
       "layers": {
         "sensory": "感知记忆",
@@ -1579,12 +1764,29 @@
         "experience": "经验记忆",
         "recall": "召回记忆",
         "behavior": "行为记忆",
-        "cross_project": "跨项目记忆"
+        "cross_project": "跨项目记忆",
+        "knowledge": "知识库",
+        "tiered": "分层稀疏记忆"
       }
+    },
+    "capabilityUsage": {
+      "title": "能力净贡献",
+      "desc": "「已装载」不等于「能干活」：选中次数来自路由账本，调用次数来自真实执行。选中 > 0 而调用 = 0，就是展示给模型了但一次没用。",
+      "refresh": "刷新",
+      "loaded": "已装载",
+      "called": "{days} 天内调用",
+      "selectedNeverUsed": "选中但从未调用",
+      "colName": "能力",
+      "colSelections": "选中",
+      "colCalls": "调用 {days}d",
+      "colHitRate": "成功率",
+      "neverUsed": "选中过但一次没调用：{names}",
+      "unsupported": "当前网关未提供能力用量接口。",
+      "failed": "读取能力用量失败。"
     },
     "memoryFloors": {
       "title": "记忆楼层",
-      "subtitle": "7 层记忆 + 经验，共 8 层",
+      "subtitle": "7 层记忆 + 知识库 + 经验，共 9 层",
       "close": "关闭",
       "loading": "加载中…",
       "retry": "重试",
@@ -1618,7 +1820,7 @@
       },
       "floorDescriptions": {
         "sensory": "当前会话的历史消息；必需上下文，锁定开启（关闭会让多轮对话断线）",
-        "short_term": "会话摘要（SQLite 全文检索命中）",
+        "short_term": "末条快照（默认）；可选滚动摘要（默认关闭，原文零命中兜底）",
         "long_term": "向量长时池，按语义相似度召回",
         "recall": "用户画像 / 反馈 / 自动 / 项目四类持久记忆",
         "cross_project": "其他项目里沉淀过的同类经验",
@@ -2176,14 +2378,14 @@
     },
     "trust": {
       "title": "信任校准（Trust Calibration）",
-      "description": "0-确认默认：高影响任务默认逐次确认；可在下方授予工具信任以跳过确认。信任分 low / medium / high 三档，覆盖全部 5 种运行模式，支持跨会话持久化与随时撤销。",
+      "description": "0-确认默认：高影响任务默认逐次确认；可在下方授予工具信任以跳过确认。信任分 low / medium / high 三档，覆盖全部 5 种运行模式；low 与 high 跨会话持久化，medium 仅限当前会话，三档均可随时撤销。",
       "grantTitle": "授予信任",
       "grantDesc": "选择档位、工具名（含 * 通配）与可选模式；高影响工具命中信任时不再弹确认卡",
       "levelAria": "信任档位",
-      "optLow": "low（不落盘）",
+      "optLow": "low（落盘、跨会话）",
       "optMedium": "medium（会话级）",
       "optHigh": "high（永久落盘）",
-      "hintLow": "低 — 本会话内记住授权，退出即失效（不落盘）",
+      "hintLow": "低 — 记忆授权，落盘并跨会话生效，可随时撤销",
       "hintMedium": "中 — 记住当前会话的授权",
       "hintHigh": "高 — 永久信任，落盘持久化，可随时撤销",
       "toolPlaceholder": "tool 或 *",
@@ -3097,7 +3299,7 @@
     "runtime": {
       "license": {
         "title": "商业授权",
-        "desc": "授权只作用于私有市场与组织服务；本地内核、BYOK 和公开插件市场保持不受限。",
+        "desc": "授权只作用于私有市场与组织资产可见性；未提供组织/成员服务。本地内核、BYOK 和公开插件市场保持不受限。",
         "channel": "构建通道",
         "tier": "授权档位",
         "expires": "凭证到期时间",
@@ -3332,6 +3534,9 @@
       "agentConfigLabel": "智能体配置（高级）",
       "agentConfigDesc": "管理现有智能体配置。该区域将在后续多智能体改造中调整。",
       "agentConfigAction": "打开",
+      "devToolsLabel": "开发者工具（内测版）",
+      "devToolsDesc": "打开 WebView 检查器，用于排查布局、IPC 与网络问题。仅内测通道启用。",
+      "devToolsAction": "打开 DevTools",
       "dataMaintenanceLabel": "数据维护",
       "dataMaintenanceDesc": "管理数据导入与备份；桌面端还可重置或删除本机档案数据。",
       "dataMaintenanceAction": "管理",
@@ -3346,7 +3551,7 @@
       "desktopControlDesc": "允许 Marguerite 调用 Windows user32/SendInput 级系统输入：拟人化鼠标移动、点击、滚动、按键、打字；是 FPS 助手、录放回放、跨应用 RPA 的底层能力。仅限桌面包。",
       "desktopControlAria": "启用桌面级 Computer Use（重新加载后生效）",
       "fpsAssistantLabel": "FPS 第一人称射击操作助手",
-      "fpsAssistantDesc": "基于 Computer Use 开启 FPS-agent 技能与快捷入口：压枪、跟枪、急停、扫车、一键拉枪等；默认 8ms 步长，配合贝塞尔轨迹规避反作弊。需先启用「桌面级 Computer Use」。仅限桌面包。",
+      "fpsAssistantDesc": "基于 Computer Use 开启 FPS-agent 技能与快捷入口：压枪、跟枪、急停、扫车、一键拉枪等。需先启用「桌面级 Computer Use」。仅限桌面包。",
       "fpsAssistantAria": "启用 FPS 第一人称射击操作助手（重新加载后生效）",
       "experimentalHint": "仅限明确了解风险的高级用户。"
     },
@@ -3728,7 +3933,9 @@
       "running": "运行中",
       "queued": "排队中",
       "failed": "已失败",
-      "timeout": "已超时",
+      "timeout": "超时（旧口径）",
+      "stalled": "仍在运行（无新输出）",
+      "startedUnverified": "已启动，未验证可用",
       "interrupted": "已中断",
       "cancelled": "已停止",
       "outputInterrupted": "输出被中断",
@@ -5103,8 +5310,8 @@
     },
     "cache": {
       "hitRate": "缓存命中率",
-      "hitRateHint": "cache_read {cached} /（prompt {prompt} + cache_read）",
-      "hitRateFormula": "口径：cache_read / (prompt_tokens + cache_read)",
+      "hitRateHint": "缓存命中 cache_read {cached} / prompt {prompt}（prompt 已含命中部分）",
+      "hitRateFormula": "口径：cache_read / prompt_tokens（prompt_tokens 已包含 cache_read）。旧台账里 cache_read 超过 prompt_tokens 的行，分母按 prompt_tokens + cache_read 计算。",
       "hitRateUnavailable": "暂无缓存读取记录"
     }
   },
@@ -5215,6 +5422,8 @@
     },
     "modelPicker": {
       "title": "选择模型",
+      "deprecated": "已下线 · 不自动换线，请选择替代模型",
+      "deprecatedSince": "已于 {date} 下线 · 不自动换线，请选择替代模型",
       "cloud": "云端厂商",
       "custom": "自定义",
       "local": "本地模型",
@@ -5238,7 +5447,57 @@
       "customSubmit": "保存并启用",
       "customCancel": "收起",
       "customRequired": "端点与模型名为必填项。",
-      "close": "关闭"
+      "close": "关闭",
+      "readonlyTitle": "查看模型与能力（编辑在输入框旁的模型入口）",
+      "caps": {
+        "aria": "模态、1M 上下文与思考档位",
+        "cardAria": "{model} 能力档案",
+        "contextTitle": "上下文",
+        "thinkingTitle": "思考强度",
+        "modalityTitle": "模态",
+        "modalInputs": "输入",
+        "modalOutputs": "输出",
+        "windowValue": "窗口 {window}",
+        "modalUnknown": "未声明",
+        "oneMOn": "1M 开",
+        "oneMOff": "1M 未开",
+        "oneMReady": "可开启：1M 上下文可用，点击即开。",
+        "oneMOpened": "已开启 1M 上下文。",
+        "oneMNeedModel": "先点选该模型，才能操作 1M。",
+        "oneMNeedSession": "需先进入一个会话，才能操作 1M。",
+        "oneMUnsupported": "该模型窗口上限 {window}，不支持 1M 上下文。",
+        "oneMUndeclared": "1M 未声明：能力档案没登记窗口大小，可能只是没登记。",
+        "oneMToggleOn": "切换至 {window} 窗口",
+        "oneMToggleOff": "恢复至 {window} 窗口",
+        "oneMSessionOnly": "仅当前会话生效：换会话会回到默认窗口。",
+        "windowBusy": "窗口写入中，请稍候",
+        "ctxNative": "1M 是模型原生窗口，无需开关。",
+        "ctxHeader": "扩展靠请求头 {name} 生效。",
+        "ctxField": "扩展靠请求字段 {name} 生效。",
+        "ctxAlias": "扩展靠模型别名 {model} 生效。",
+        "effortShort": { "off": "关", "normal": "常", "deep": "深", "xhigh": "高", "max": "极" },
+        "originUser": "档位由你手动选择。",
+        "originAuto": "档位由系统自动升档。",
+        "originLegacy": "档位沿用旧设置。",
+        "originDefault": "档位为默认值。",
+        "thinkingUndeclared": "思考档位未声明：能力档案没登记思考强度，可能只是没登记。",
+        "thinkingDisabled": "该模型已禁用思考。",
+        "thinkingEmpty": "该模型未声明支持的思考档位。",
+        "wireReasoningEffort": "档位经 reasoning_effort 注入。",
+        "wireResponses": "档位经 Responses reasoning 参数注入。",
+        "wireAnthropic": "档位经 thinking.budget_tokens 注入。",
+        "wireQwen": "档位经 Qwen thinking 参数注入。",
+        "wireGlm": "档位经 GLM thinking 参数注入。",
+        "modalOn": "已声明且生效",
+        "modalAuto": "未登记但已在用",
+        "modalOff": "未声明",
+        "modalUnknownNote": "能力档案未声明该模态，可能只是没登记。",
+        "modalNoProfile": "该模型没有能力档案，无法确认模态。",
+        "modalText": "文本",
+        "modalImage": "图像",
+        "modalVideo": "视频",
+        "modalAudio": "音频"
+      }
     },
     "sendQueues": "发送（排队等待当前回复结束）",
     "sendSteers": "发送（立即引导当前回复）",
@@ -5292,9 +5551,36 @@
       "fileTree": "工作区文件",
       "fileTreeHint": "浏览当前工作区目录",
       "skills": "技能",
-      "skillsHint": "查看与启停技能",
+      "skillsHint": "就地搜索并引用技能",
+      "mcp": "MCP 服务",
+      "mcpHint": "搜索并限定本轮 MCP 服务范围",
       "plugins": "插件",
-      "pluginsHint": "管理插件与 MCP 工具"
+      "pluginsHint": "就地引用插件声明的技能",
+      "generateMedia": {
+        "menuTitle": "生成图片 / 视频",
+        "menuHint": "选素材源与参数，填入输入框",
+        "instruction": "请调用 {tool} 工具生成{kind}。提示词：{prompt}。其余参数：{args}。素材来源：{source}。"
+      }
+    },
+    "references": {
+      "all": "引用能力与上下文",
+      "searchPlaceholder": "按名称或描述搜索",
+      "loading": "正在加载…",
+      "empty": "没有匹配的可引用项",
+      "showMore": "还有 {hidden} 项 · 共 {total} 项",
+      "showLess": "收起",
+      "unavailableSendBlocked": "引用 {label} 已失效：{reason}。请先移除或重新选择有效引用，再发送。",
+      "manage": "管理",
+      "manageSkills": "管理技能",
+      "exploreSkills": "探索更多技能",
+      "categories": {
+        "all": "全部引用",
+        "skill": "技能",
+        "mcp": "MCP 服务",
+        "plugin": "插件",
+        "artifact": "我的产物",
+        "attachment": "附件"
+      }
     },
     "attachFilesTitle": "添加文件：支持任意文件类型（图片、PDF、Office 和文本会被直接读取；其他文件会进入代理工作区）",
     "dropOverlayTitle": "松开即可附加",
@@ -5387,6 +5673,9 @@
     "contextMeter": {
       "tool": "工具 {k}k",
       "windowApprox": "窗口为估算值",
+      "estimateBadge": "估算",
+      "estimateMethod": "CJK 1.6 token/字 · 拉丁 0.25 token/字符 · 空白 0.3 token/字符",
+      "estimateTitle": "本地估算口径：{method}（不是 tokenizer 精确计数）",
       "aria": "上下文用量：{used}k / {window}k（{pct}%），{tier}",
       "tier": {
         "normal": "正常",
@@ -5395,7 +5684,12 @@
         "compact": "即将压缩"
       },
       "usedLabel": "本轮",
-      "windowLabel": "上下文上限"
+      "windowLabel": "上下文上限",
+      "activate": "启用 {window}",
+      "activateTitle": "当前会话窗口 {current}，模型支持到 {max}；点击写入会话设置",
+      "activateBusy": "正在启用…",
+      "activateDone": "已启用 {window} 上下文",
+      "activateFailed": "启用上下文窗口失败：{error}"
     },
     "sessionDeliverables": "任务产物",
     "noDeliverables": "暂无产物。",
@@ -5500,6 +5794,11 @@
       "default": "智能体报告了一条警告。"
     },
     "provenance": {
+      "localExec": "本机执行",
+      "toolReceipt": "工具回执",
+      "agentRelay": "子智能体转述",
+      "agentRelayHint": "该结果由子智能体转述，主会话并未亲自执行。",
+      "modelClaim": "模型自述",
       "cron": "定时",
       "scheduled": "定时任务",
       "cronSource": "由 {tool} 定时触发"
@@ -5512,11 +5811,25 @@
       "noReceipt": "本次未生成回执。",
       "refresh": "刷新",
       "verdict": {
-        "passed": "已验证",
-        "failed": "验证未通过",
-        "unverified": "未验证",
-        "unknown": "结论不明",
+        "delivered": "已交付",
+        "notDelivered": "未交付",
         "unavailable": "回执不可用"
+      },
+      "accept": {
+        "label": "已接受（未验证）",
+        "evidence": "人工接受，未经机器验证",
+        "title": "已接受（未验证）",
+        "detail": "你接受了这一轮，但没有机器验证。它不计入完成数。",
+        "hint": "接受只是记录你的判断，永远不会变成通过，也不计入完成率。",
+        "action": "接受为未验证",
+        "saving": "保存中…",
+        "failed": "接受记录保存失败",
+        "revoke": "撤销接受",
+        "revokeFailed": "撤销接受失败",
+        "unsupported": "当前网关还不支持接受操作。",
+        "by": "由 {who}",
+        "missingCount": "仍有 {n} 处缺口",
+        "notCompletion": "不计为完成"
       },
       "metric": {
         "changes": "{n} 个文件",
@@ -5525,12 +5838,41 @@
       },
       "verification": "验证了什么",
       "noVerification": "本回合没有运行构建、测试或类型检查命令，因此以下内容均未经机器验证。",
+      "evidence": {
+        "verified": "已验证",
+        "partial": "部分验证",
+        "failed": "未通过",
+        "unverified": "未验证",
+        "noStamp": "无戳记",
+        "notCompletionTier": "非完成档位",
+        "skipped": "未计入 {n} 项",
+        "scanned": "扫描 {n} 项"
+      },
+      "criteria": {
+        "version": "判据版本 {version}",
+        "versionUnknown": "判据版本未知",
+        "none": "未声明判据",
+        "items": "判据 {n} 项（{source}）",
+        "sourceStamp": "运行戳记",
+        "sourceReceipt": "回执命令",
+        "reverseUnknown": "反向证据未声明"
+      },
+      "degradation": {
+        "count": "降级 {n} 项"
+      },
+      "external": {
+        "count": "本回执外另有 {n} 个改动",
+        "expand": "展开路径",
+        "collapse": "收起路径",
+        "note": "来自进程级改动台账，不归属本回执"
+      },
       "checkPassed": "通过",
       "checkFailed": "失败",
       "checkUnknown": "结果未知",
       "changes": "改了什么（{n}）",
       "artifacts": "产出了什么（{n}）",
       "missingOnDisk": "磁盘上已不存在",
+      "hashNotReconciled": "哈希未对账",
       "budget": "花了多少",
       "budgetUnavailable": "用量台账不可用，本回合的 令牌 消耗无法归因。",
       "tokens": "输入 {in} / 输出 {out} 令牌",
@@ -5544,6 +5886,13 @@
         "no_verification": "本回合没有记录到任何验证命令。",
         "changes_without_verification": "改动了 {n} 个文件，但没有运行任何验证命令。",
         "artifact_missing_on_disk": "{n} 个已登记的产物在磁盘上已不存在。",
+        "artifact_ledger_missing": "本回合没有产物台账记录。",
+        "artifact_empty": "{n} 个产物是空文件，不能视为完成写入。",
+        "artifact_invalid": "{n} 个产物未通过 Office/PDF 容器校验。",
+        "artifact_hash_unrecorded": "{n} 个产物缺少登记时 SHA256，无法对账。",
+        "artifact_hash_mismatch": "{n} 个产物的当前 SHA256 与登记值不一致或无法读取。",
+        "verification_not_passed": "机器验证未通过，本回合不能标记为已交付。",
+        "verification_unattested": "验证记录缺少明确的进程退出码 0，工具或组件自述不能作为交付证据。",
         "tool_result_unknown": "{n} 条工具结果缺少成功/失败标记（旧数据）。",
         "usage_ledger_unavailable": "用量台账不可用，令牌 成本无法归因。",
         "session_db_unavailable": "会话数据库无法打开，工具历史缺失。",
@@ -5625,7 +5974,7 @@
       "lifecycle": {
         "working": "正在工作",
         "answering": "正在组织回答",
-        "settled": "已完成",
+        "settled": "本轮结束",
         "interrupted": "已中断",
         "failed": "已失败"
       },
@@ -5770,7 +6119,7 @@
       "removeStep": "删除步骤",
       "addStep": "添加步骤",
       "stepTitlePlaceholder": "步骤标题",
-      "saveStep": "添加",
+      "saveStep": "保存",
       "cancel": "取消",
       "reuseLast": "继续上次计划《{title}》",
       "cancelStep": "取消",
@@ -6368,6 +6717,7 @@
       "runStateLost": "状态已丢失：网关可能重启过，或后台任务被终止。",
       "runReply": "查看最终答复",
       "runFiles": "本轮产出 / 修改的文件（{n}）",
+      "runFileCount": "{n} 个文件",
       "runFilesMore": "另有 {n} 个未列出",
       "runNoMembers": "正在准备成员…",
       "runExpand": "展开执行过程",
@@ -6423,16 +6773,49 @@
       "levelOff": "关闭",
       "levelNormal": "常规",
       "levelDeep": "深度",
+      "levelXHigh": "高强度",
       "levelMax": "极限",
       "hintOff": "不注入推理链，最快也最省。",
       "hintNormal": "轻量推理，适合日常问答；不限制步数与时长，本轮 令牌预算见输入框右下角的「本轮 / 上下文上限」。",
       "hintDeep": "深度推理，适合代码与多步任务。",
-      "hintMax": "极限思考，适合难题与长链路验证。",
+      "hintXHigh": "高强度推理：覆盖全部已知约束并主动构造反例攻击自己的结论，但不必穷举所有路径。与「极限」共用 provider 侧的 reasoning_effort=\"high\"，差异只在 24K 思考预算与系统提示。",
+      "hintMax": "极限思考，适合难题与长链路验证。与「高+」共用 provider 侧的 reasoning_effort=\"high\"，差异只在 64K 思考预算与系统提示。",
+      "sharedWireNote": "「高+」与「极限」发给 provider 的 reasoning_effort 都是 \"high\"，只有思考预算（24K / 64K）与系统提示不同。",
+      "budget": "· 思考预算约 {tokens} 令牌",
       "routingOn": "自动模型已开启：路由按任务选模型，本档位决定它想多深。",
       "appliesNextTurn": "从下一轮开始生效。",
       "wireInjected": "已向 {model} 注入 {field}={value}",
       "wireOff": "本轮未向 {model} 发送思考参数（档位为关闭）",
-      "wireUnsupported": "{model} 不在后端支持名单，该档位对它不生效"
+      "wireUnsupported": "{model} 不在后端支持名单，该档位对它不生效",
+      "alwaysThinking": "该模型不支持关闭思考",
+      "unsupportedLevel": "模型未声明 {level} 档",
+      "undeclared": "未声明",
+      "undeclaredHint": "当前模型尚未声明思考档位，能力契约到达前保持只读。",
+      "cannotDisable": "不可关闭",
+      "cannotDisableHint": "该模型不允许关闭思考。",
+      "levelNotDeclared": "该模型未声明 {level} 档。",
+      "protocolDisabled": "该模型已禁用思考。",
+      "unsupportedShort": "不可用",
+      "autoUpgrade": "允许长任务/代码任务自动升为深度思考",
+      "autoUpgradeOffManual": "自动升档已关闭 —— 你手动关掉了它。",
+      "autoUpgradeUserPriority": "自动升档已开启，但你手动选择的档位优先。",
+      "autoUpgradeMigrated": "旧数据已迁移 —— 自动升档已恢复，存储的档位不再被视为手动选择。",
+      "autoUpgradeNormalized": "自动升档已开启 —— 当前档位由系统写入（模型能力映射或会话恢复），不是你手动选的。"
+    },
+    "contextAuto": {
+      "waiting": "1M auto · 等待本轮估算",
+      "unsupported": "1M 未激活 · 当前模型未声明扩展窗口",
+      "active": "1M 已激活",
+      "inactive": "1M 未激活",
+      "local_estimate": "本地估算（CJK 1.6/字 · 拉丁 0.25/字符）",
+      "local_estimate_conservative": "本地保守估算（原始估算 {raw}×{factor}）",
+      "provider_usage": "provider 用量",
+      "estimateMethod": "本地估算口径：CJK 1.6 token/字 · 拉丁 0.25 token/字符 · 空白 0.3 token/字符",
+      "providerUsageTitle": "provider 返回的真实用量（下界），不是本地估算",
+      "conservativeTitle": "保守估算：本地估算 ×{factor}；该家族有官方证据表明同文本 token 更多",
+      "window": "窗口",
+      "thresholdTrigger": "达到阈值",
+      "reasoning": "思考 "
     },
     "reasoning": {
       "metrics": "{chars} 字",
@@ -6447,7 +6830,7 @@
       "ensemble": "多候选融合进行中"
     },
     "budget": {
-      "usage": "本轮预算：{steps}/{stepLimit} 步 · 剩余 {remainingSteps} 步 · {令牌}/{tokenLimit} 词元 · 扩容 {expansions}/{maxExpansions}"
+      "usage": "本轮预算：{steps}/{stepLimit} 步 · 剩余 {remainingSteps} 步 · {tokens}/{tokenLimit} 词元 · 扩容 {expansions}/{maxExpansions}"
     },
     "emptyLead": "智能体、子代理、工具、记忆与知识库 — 同一编排，更省令牌，代码更高质量。",
     "landingHero": {
@@ -6502,6 +6885,9 @@
       "restart": "重启辅助引擎"
     },
     "errorActions": {
+      "rerunTurn": "重跑本轮",
+      "resendMessage": "编辑后重发",
+      "rerunStage": "只重跑失败阶段",
       "viewLogs": "查看日志",
       "replan": "改计划",
       "openSettings": "前往设置",
@@ -6535,7 +6921,8 @@
       "legacyCoverage": "缓存命中率（旧口径）",
       "legacyBadge": "旧口径",
       "legacyHint": "网关未上报新的覆盖字段，此处为旧的服务端缓存命中率。",
-      "unavailable": "缓存指标不可用"
+      "unavailable": "缓存指标不可用",
+      "toggle": "缓存指标"
     },
     "workEvidence": {
       "steps": "已执行 {count} 步",
@@ -6635,7 +7022,8 @@
         "deleted": "已删除 {name}",
         "copied": "已复制路径",
         "working": "处理中…",
-        "failed": "操作失败"
+        "failed": "操作失败",
+        "unbound": "未绑定项目目录 —— 这里显示的是应用默认落点，不是你的项目。请为当前会话绑定项目目录。"
       },
       "widen": "窄栏",
       "narrow": "宽栏",
@@ -6710,7 +7098,7 @@
       "maxFailLead": "按阶段推算的失败率；超过该值即拒绝派单。",
       "budgetTokens": "令牌预算",
       "deadlineMs": "截止时间（毫秒）",
-      "thresholdNote": "留空表示不设这条检查（不等于 0）。令牌：{令牌} · 截止：{deadline}",
+      "thresholdNote": "留空表示不设这条检查（不等于 0）。令牌：{tokens} · 截止：{deadline}",
       "thresholdOff": "未设",
       "preflightTitle": "预演",
       "preflightRunning": "推演中…",
@@ -6906,6 +7294,8 @@
       "assistant": "助手"
     },
     "errorCard": {
+      "unknownTitle": "本轮失败，但没有可读的原因",
+      "resendFilled": "已把这条消息放回输入框，可编辑后再发送。",
       "deliverySaved": "你的消息已保存，本轮未得到回复，无需重复发送。",
       "deliveryNotSent": "你的消息未发送，草稿仍在输入框中，可直接修改后重发。",
       "deliveryUnknown": "无法确认这条消息是否已保存；若输入框已清空，请勿重复发送。",
@@ -7399,6 +7789,11 @@
       "openArtifact": "打开产物",
       "hint": "审查结论由人工给出并保存在本地；当前不会暂停后端流水线。"
     },
+    "writeDomain": {
+      "waitingClaim": "等待写域",
+      "gateQueued": "排队等待门禁",
+      "undeclared": "未声明写域"
+    },
     "runStatus": {
       "idle": "空闲",
       "running": "运行中",
@@ -7860,6 +8255,7 @@
       "scopeJsonExits": "仅计 JSON/追加写出口，不含 SQLite 事务",
       "note": "写次数自本进程启动起累计，重启后归零；journal 模式与目录占用是每次刷新时从磁盘读到的实时值。"
     },
+    "liveReportEmpty": "后端未返回",
     "diagnostics": {
       "title": "接线诊断（只读 RPC 实时读数）",
       "note": "这些读数直接来自各 RPC 的真实返回；旧网关缺少某个方法时按「不支持」如实标注，不伪造数字。",
@@ -7959,6 +8355,16 @@
     "verdictFail": "阻断"
   },
   "localModels": {
+    "coverageTitle": "能力覆盖",
+    "coverageRunning": "{running}/{total} 正在运行",
+    "coverageInstalled": "{installed}/{total} 已安装但未运行",
+    "coverageNone": "0/{total} 已启动",
+    "readiness": {
+      "ready": "就绪",
+      "started_unverified": "已启动，未验证",
+      "unknown": "未启动",
+      "hint": "就绪只认已验证的证据；进程已启动但没有首帧证据时保持未验证。"
+    },
     "title": "本地模型中心",
     "subtitle": "聚合下载源 · 系统智能推荐 · 一键下载 / 部署 / 启停 · 本地/云路由标记",
     "refresh": "刷新",
@@ -8388,6 +8794,17 @@
       }
     }
   },
+  "coverage": {
+    "summary": "已覆盖 {covered}/{total} 类能力",
+    "sourceUnknown": "未声明数据来源",
+    "freshness": "读取于 {time} · {source}",
+    "freshnessUnknown": "无读取时间 · {source}",
+    "status": {
+      "covered": "已覆盖",
+      "partial": "部分覆盖",
+      "missing": "未覆盖"
+    }
+  },
   "skills": {
     "hub": {
       "coverageTitle": "技能覆盖",
@@ -8786,6 +9203,12 @@
     "statePreserved": "更新不会重置你的主题、布局和任务记录。",
     "retry": "重试",
     "logPathLabel": "更新日志"
+  },
+  "startupDiagnostics": {
+    "title": "模型配置在启动时被重置",
+    "body": "模型配置文件（models.json）无法读取，或结构已经损坏。",
+    "advice": "已把原文件备份到原目录并在其旁边重建，本次用默认配置启动。如果之前有自定义模型，请从备份文件恢复，或到「设置 → 模型」重新配置。",
+    "dismiss": "关闭提示"
   },
   "gatewayFailure": {
     "gatewayNotRunningTitle": "本地网关没有启动",
@@ -9284,7 +9707,7 @@
       "configured": "已配置 {shards} / {subExperts}",
       "builtinDefault": "内置默认",
       "note": "智能体 / 团队 / 专家启动蜂群时按此上限扇出（orchestration run_bloom_swarm 实时读取）；持久化 data_dir/swarm_config.json，重启不丢。",
-      "missingNote": "上限未读取到（mode.swarm.get 失败或网关未就绪）——此处不显示任何猜测值，避免把「未知」伪装成「内置默认 11 / 5」。",
+      "missingNote": "蜂群上限未报告（mode.swarm.get 失败或网关未就绪）——此处不显示任何猜测值，避免把「未知」伪装成「内置默认 11 / 5」。",
       "retry": "重试",
       "incomplete": "mode.swarm.get 返回不完整",
       "incompleteSet": "mode.swarm.set 返回不完整",

@@ -689,10 +689,15 @@ fn safe_name(session: &str) -> String {
         .collect();
     let truncated: String = cleaned.chars().take(120).collect();
     if truncated.is_empty() {
-        "default".to_string()
-    } else {
-        truncated
+        return "default".to_string();
     }
+    if cleaned == session && cleaned.chars().count() <= 120 {
+        return truncated;
+    }
+    // 只有清洗或截断改变了输入时才加哈希，既保留旧文件兼容，又避免
+    // `a:b` 与 `a_b`、以及长前缀相同的两个会话共用一份交接包。
+    let digest = crate::context::prefix_guard::sha256_hex(session);
+    format!("{}-{}", truncated, &digest[..16])
 }
 
 /// 单会话包路径。
@@ -710,16 +715,58 @@ pub fn store(pack: &HandoffPack) -> Result<PathBuf, HandoffError> {
     validate(pack)?;
     let raw = serde_json::to_string_pretty(pack).map_err(|e| HandoffError::Io(e.to_string()))?;
     let path = pack_path(&pack.session);
+    let previous = match std::fs::read_to_string(&path) {
+        Ok(previous) => Some(previous),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) => return Err(HandoffError::Io(error.to_string())),
+    };
     crate::persistence::write_json_atomic(&path, &raw)
         .map_err(|e| HandoffError::Io(e.to_string()))?;
-    crate::persistence::write_json_atomic(&latest_path(), &raw)
-        .map_err(|e| HandoffError::Io(e.to_string()))?;
+    if let Err(error) = crate::persistence::write_json_atomic(&latest_path(), &raw) {
+        let rollback = match previous {
+            Some(previous) => crate::persistence::write_json_atomic(&path, &previous)
+                .map_err(|rollback_error| rollback_error.to_string()),
+            None => std::fs::remove_file(&path).map_err(|rollback_error| rollback_error.to_string()),
+        };
+        if let Err(rollback_error) = rollback {
+            return Err(HandoffError::Io(format!(
+                "{error}；单会话包回滚也失败：{rollback_error}"
+            )));
+        }
+        return Err(HandoffError::Io(error.to_string()));
+    }
     Ok(path)
+}
+
+/// 旧版文件名（只用于读取迁移前的交接包，不再用于写入）。
+fn legacy_pack_path(session: &str) -> PathBuf {
+    let cleaned: String = session
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let truncated: String = cleaned.chars().take(120).collect();
+    let name = if truncated.is_empty() {
+        "default".to_string()
+    } else {
+        truncated
+    };
+    handoff_dir().join(format!("{name}.json"))
 }
 
 /// 读取单会话包（损坏/校验失败一律 `None`，不臆造）。
 pub fn load_for_session(session: &str) -> Option<HandoffPack> {
-    read_pack(&pack_path(session))
+    let current = pack_path(session);
+    if current.exists() {
+        read_pack(&current)
+    } else {
+        read_pack(&legacy_pack_path(session))
+    }
 }
 
 /// 读取最近一份包。
@@ -958,6 +1005,44 @@ mod tests {
         assert!(load_for_session("s9").is_some());
         assert!(load_latest().is_some());
         assert_eq!(pack_path("s9").parent(), Some(handoff_dir().as_path()));
+        crate::persistence::OVERRIDE_CONFIG_DIR.with(|c| *c.borrow_mut() = None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn session_file_names_are_injective_and_keep_legacy_simple_names() {
+        assert_eq!(pack_path("plain"), handoff_dir().join("plain.json"));
+        assert_ne!(pack_path("a:b"), pack_path("a_b"));
+        assert_ne!(pack_path("a:b"), handoff_dir().join("a_b.json"));
+    }
+
+    #[test]
+    fn latest_write_failure_rolls_back_the_session_pack() {
+        let _serial = crate::tests::test_serialization::lock_blocking();
+        let dir = std::env::temp_dir().join(format!(
+            "mgt-handoff-rollback-{}-{}",
+            std::process::id(),
+            uuid::Uuid::new_v4()
+        ));
+        std::fs::create_dir_all(&dir).expect("建临时目录");
+        Config::set_config_dir_override(dir.clone());
+        let pack = build(
+            "rollback",
+            Some("proj-a"),
+            &sample_entries(),
+            None,
+            None,
+            100,
+        )
+        .expect("应能产包");
+        std::fs::create_dir_all(latest_path()).expect("让 latest 成为目录以拒绝写入");
+
+        let error = store(&pack).expect_err("latest 写失败必须返回错误");
+        assert!(!error.to_string().contains("回滚也失败"), "{error}");
+        assert!(
+            !pack_path("rollback").exists(),
+            "latest 写失败后，新写入的单会话包必须被回滚"
+        );
         crate::persistence::OVERRIDE_CONFIG_DIR.with(|c| *c.borrow_mut() = None);
         let _ = std::fs::remove_dir_all(&dir);
     }

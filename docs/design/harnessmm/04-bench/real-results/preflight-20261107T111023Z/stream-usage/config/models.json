@@ -1,0 +1,18 @@
+{
+  "profiles": {
+    "scripted-recovery": {
+      "id": "scripted-recovery",
+      "label": "Scripted recovery provider (not a model)",
+      "provider": "custom",
+      "base_url": "http://127.0.0.1:64090/v1",
+      "model": "scripted-no-model",
+      "kind": "custom",
+      "temperature": 0,
+      "max_tokens": 128,
+      "wire_api": "chat"
+    }
+  },
+  "active": "scripted-recovery",
+  "copilot": null,
+  "seed_revision": 0
+}

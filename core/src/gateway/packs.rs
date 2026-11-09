@@ -77,7 +77,12 @@ fn runner_candidates(workspace: &Path) -> Vec<PathBuf> {
         if let Some(dir) = exe.parent() {
             out.push(dir.join("scripts").join("packs").join("run_pack.py"));
             out.push(dir.join("packs").join("run_pack.py"));
-            out.push(dir.join("..").join("scripts").join("packs").join("run_pack.py"));
+            out.push(
+                dir.join("..")
+                    .join("scripts")
+                    .join("packs")
+                    .join("run_pack.py"),
+            );
         }
     }
     out
@@ -91,7 +96,13 @@ fn find_runner(workspace: &Path) -> Option<PathBuf> {
 
 fn safe_path_segment(raw: &str) -> String {
     raw.chars()
-        .map(|ch| if ch.is_ascii_alphanumeric() || ch == '-' || ch == '_' { ch } else { '-' })
+        .map(|ch| {
+            if ch.is_ascii_alphanumeric() || ch == '-' || ch == '_' {
+                ch
+            } else {
+                '-'
+            }
+        })
         .collect::<String>()
         .trim_matches('-')
         .to_string()
@@ -130,10 +141,16 @@ fn tail(text: &str, limit: usize) -> String {
 /// 入参：`{packId, action, sessionKey?, projectPath?, params?}`
 /// 出参：`{ok, packId, action, files[], preview, summary?, degraded?, error?, code?}`
 pub fn packs_execute(params: &Value) -> Value {
-    let pack_id = param_str(params, "packId", "pack_id", "").trim().to_string();
+    let pack_id = param_str(params, "packId", "pack_id", "")
+        .trim()
+        .to_string();
     let action = param_str(params, "action", "action", "").trim().to_string();
-    let session_key = param_str(params, "sessionKey", "session_key", "").trim().to_string();
-    let project_path = param_str(params, "projectPath", "project_path", "").trim().to_string();
+    let session_key = param_str(params, "sessionKey", "session_key", "")
+        .trim()
+        .to_string();
+    let project_path = param_str(params, "projectPath", "project_path", "")
+        .trim()
+        .to_string();
     if pack_id.is_empty() || action.is_empty() {
         return json!({
             "ok": false,
@@ -235,39 +252,89 @@ pub fn packs_execute(params: &Value) -> Value {
     };
 
     let started = Instant::now();
+    let mut wait_error = None;
+    let mut termination_errors = Vec::new();
     let status = loop {
         match child.try_wait() {
             Ok(Some(status)) => break Some(status),
             Ok(None) => {
                 if started.elapsed() > EXEC_TIMEOUT {
-                    let _ = child.kill();
-                    let _ = child.wait();
+                    if let Err(e) = child.kill() {
+                        termination_errors.push(format!("kill 失败：{e}"));
+                    }
+                    if let Err(e) = child.wait() {
+                        termination_errors.push(format!("wait 失败：{e}"));
+                    }
                     break None;
                 }
                 std::thread::sleep(Duration::from_millis(EXEC_POLL_INTERVAL_MS));
             }
-            Err(_) => break None,
+            Err(e) => {
+                wait_error = Some(e);
+                if let Err(e) = child.kill() {
+                    termination_errors.push(format!("kill 失败：{e}"));
+                }
+                if let Err(e) = child.wait() {
+                    termination_errors.push(format!("wait 失败：{e}"));
+                }
+                break None;
+            }
         }
     };
 
-    let stdout = child
-        .stdout
-        .take()
-        .and_then(|handle| {
+    let stdout = match child.stdout.take() {
+        Some(handle) => {
             use std::io::Read;
             let mut buf = String::new();
             // 上限兜底：正常输出是一行 JSON；超限说明 runner 行为异常，
             // 不该让网关把任意大小的 stdout 读进内存。
-            handle.take(STDOUT_LIMIT as u64).read_to_string(&mut buf).ok().map(|_| buf)
-        })
-        .unwrap_or_default();
+            match handle.take(STDOUT_LIMIT as u64).read_to_string(&mut buf) {
+                Ok(_) => buf,
+                Err(e) => {
+                    return json!({
+                        "ok": false,
+                        "code": "PACK_OUTPUT_READ_FAILED",
+                        "error": format!("读取执行器 stdout 失败：{e}"),
+                        "files": [],
+                        "preview": { "kind": "none" },
+                    })
+                }
+            }
+        }
+        None => String::new(),
+    };
     let _ = std::fs::remove_file(&request_path);
 
     let Some(status) = status else {
+        let termination = if termination_errors.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "；终止/回收失败：{}（进程可能仍在运行）",
+                termination_errors.join("；")
+            )
+        };
+        let (code, error) = match wait_error {
+            Some(e) => (
+                "PACK_WAIT_FAILED",
+                format!("读取能力包子进程状态失败：{e}{termination}"),
+            ),
+            None if termination_errors.is_empty() => (
+                "PACK_TIMEOUT",
+                format!("能力包执行超时（>{}s），已终止。", EXEC_TIMEOUT.as_secs()),
+            ),
+            None => (
+                "PACK_TIMEOUT",
+                format!(
+                    "能力包执行超时（>{}s）{termination}",
+                    EXEC_TIMEOUT.as_secs()
+                ),
+            ),
+        };
         return json!({
             "ok": false,
-            "code": "PACK_TIMEOUT",
-            "error": "能力包执行超时（>330s），已终止。",
+            "code": code,
+            "error": error,
             "files": [],
             "preview": { "kind": "none" },
         });
@@ -288,23 +355,55 @@ pub fn packs_execute(params: &Value) -> Value {
         });
     };
 
-    // ── 结果后处理：只认真实文件，只登记真实产物 ────────────────────────────
+    // ── 结果后处理：只认本次输出目录内的真实非空普通文件 ─────────────────────
     let mut files_out = Vec::new();
+    let mut invalid_files = Vec::new();
+    let output_root = std::fs::canonicalize(&output_dir).unwrap_or_else(|_| output_dir.clone());
     let raw_files = payload
         .get("files")
         .and_then(Value::as_array)
         .cloned()
         .unwrap_or_default();
+    let claimed_file_count = raw_files.len();
     for item in raw_files {
-        let path = item.get("path").and_then(Value::as_str).unwrap_or("").to_string();
-        let file_path = Path::new(&path);
-        let size = std::fs::metadata(file_path).map(|m| m.len()).unwrap_or(0);
-        if size == 0 {
-            continue;
-        }
+        let path = item
+            .get("path")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string();
+        let supplied = Path::new(&path);
+        let resolved = if supplied.is_absolute() {
+            supplied.to_path_buf()
+        } else {
+            output_dir.join(supplied)
+        };
+        let canonical = match std::fs::canonicalize(&resolved) {
+            Ok(path) if path.starts_with(&output_root) => path,
+            Ok(_) => {
+                invalid_files.push(format!("{path}（越出本次输出目录）"));
+                continue;
+            }
+            Err(e) => {
+                invalid_files.push(format!("{path}（{e}）"));
+                continue;
+            }
+        };
+        let metadata = match std::fs::metadata(&canonical) {
+            Ok(metadata) if metadata.is_file() && metadata.len() > 0 => metadata,
+            Ok(_) => {
+                invalid_files.push(format!("{path}（不是非空普通文件）"));
+                continue;
+            }
+            Err(e) => {
+                invalid_files.push(format!("{path}（{e}）"));
+                continue;
+            }
+        };
+        let path = canonical.to_string_lossy().to_string();
         let mut entry = item.clone();
         if let Some(obj) = entry.as_object_mut() {
-            obj.insert("bytes".into(), json!(size));
+            obj.insert("path".into(), json!(path));
+            obj.insert("bytes".into(), json!(metadata.len()));
         }
         if !session_key.is_empty() {
             crate::tools::file_change::record_artifact_with_session(&session_key, &path, "pack");
@@ -323,8 +422,23 @@ pub fn packs_execute(params: &Value) -> Value {
         .and_then(Value::as_str)
         .map(|kind| kind != "plan" && kind != "none")
         .unwrap_or(false);
+    if !invalid_files.is_empty() {
+        payload = json!({
+            "ok": false,
+            "code": "PACK_ARTIFACT_INVALID",
+            "error": format!(
+                "执行器返回了 {} 个无效产物；首个原因：{}",
+                invalid_files.len(),
+                invalid_files[0]
+            ),
+            "preview": { "kind": "none" },
+            "files": [],
+        });
     // 「成功但没有任何非空文件」不是成功：这是本仓库明令禁止的伪交付。
-    if claimed_ok && produces_files && files_out.is_empty() {
+    } else if claimed_ok
+        && (action != "plan" || produces_files || claimed_file_count > 0)
+        && files_out.is_empty()
+    {
         payload = json!({
             "ok": false,
             "code": "PACK_EMPTY_OUTPUT",
@@ -338,8 +452,22 @@ pub fn packs_execute(params: &Value) -> Value {
             obj.insert("ok".into(), json!(false));
             obj.insert(
                 "code".into(),
-                json!(obj.get("code").and_then(Value::as_str).unwrap_or("PACK_EXEC_FAILED")),
+                json!(obj
+                    .get("code")
+                    .and_then(Value::as_str)
+                    .unwrap_or("PACK_EXEC_FAILED")),
             );
+            if obj
+                .get("error")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .is_empty()
+            {
+                obj.insert(
+                    "error".into(),
+                    json!(format!("执行器以失败状态退出：{:?}", status.code())),
+                );
+            }
         }
     }
 
@@ -391,7 +519,11 @@ mod tests {
             .unwrap_or(false);
         assert!(payload.get("ok").and_then(Value::as_bool) == Some(true));
         assert!(produces_files);
-        assert!(payload.get("files").and_then(Value::as_array).unwrap().is_empty());
+        assert!(payload
+            .get("files")
+            .and_then(Value::as_array)
+            .unwrap()
+            .is_empty());
     }
 
     #[test]
@@ -416,7 +548,9 @@ mod tests {
     fn explicit_runner_env_wins() {
         let workspace = PathBuf::from("C:/tmp/ws");
         let candidates = runner_candidates(&workspace);
-        assert!(candidates.iter().any(|p| p.ends_with("scripts/packs/run_pack.py")));
+        assert!(candidates
+            .iter()
+            .any(|p| p.ends_with("scripts/packs/run_pack.py")));
     }
 
     /// 端到端：真起 ffmpeg + runner，产出可被 ffprobe 读出的音频。
@@ -434,13 +568,22 @@ mod tests {
         let tone = temp.join("tone-60s.mp3");
         let generated = Command::new("ffmpeg")
             .args([
-                "-nostdin", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=60",
-                "-c:a", "libmp3lame",
+                "-nostdin",
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=frequency=440:duration=60",
+                "-c:a",
+                "libmp3lame",
             ])
             .arg(&tone)
             .status()
             .expect("spawn ffmpeg");
-        assert!(generated.success() && tone.is_file(), "ffmpeg 应生成测试音频");
+        assert!(
+            generated.success() && tone.is_file(),
+            "ffmpeg 应生成测试音频"
+        );
 
         let result = packs_execute(&json!({
             "packId": "audio-editing",
@@ -457,7 +600,10 @@ mod tests {
         assert_eq!(result["ok"], json!(true), "result={result}");
         assert_eq!(result["preview"]["kind"], json!("audio"));
         let duration = result["preview"]["durationSec"].as_f64().unwrap_or(0.0);
-        assert!((duration - 30.0).abs() < 0.2, "时长应约 30s，实际 {duration}");
+        assert!(
+            (duration - 30.0).abs() < 0.2,
+            "时长应约 30s，实际 {duration}"
+        );
         let bytes = result["files"][0]["bytes"].as_u64().unwrap_or(0);
         assert!(bytes > 0, "产出文件必须非空");
         let path = result["files"][0]["path"].as_str().unwrap_or("");

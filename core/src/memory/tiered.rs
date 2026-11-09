@@ -394,8 +394,14 @@ impl TieredMemory {
             e.last_access = now_secs();
             self.fly.remove(&id.to_string());
             match to_tier {
-                MemoryTierVariant::Sensory => self.sensory.push(e),
-                MemoryTierVariant::ShortTerm => self.short.push(e),
+                MemoryTierVariant::Sensory => {
+                    self.sensory.push(e);
+                    trim_pool(&mut self.sensory, self.max_per_tier, &mut self.fly);
+                }
+                MemoryTierVariant::ShortTerm => {
+                    self.short.push(e);
+                    trim_pool(&mut self.short, self.max_per_tier, &mut self.fly);
+                }
                 MemoryTierVariant::LongTerm => unreachable!(),
             }
             return true;

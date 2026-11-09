@@ -1,0 +1,51 @@
+{
+  "task_id": "run-9c910fa9-0d8a-4b3b-8d16-e97e1a3eff96",
+  "session_id": "harnessmm.edg_off.HumanEval_0",
+  "title": "plan run-9c910fa9-0d8a-4b3b-8d16-e97e1a3eff96",
+  "status": "failed",
+  "completed_steps": [
+    {
+      "stepId": "step-1",
+      "status": "failed",
+      "artifacts": [],
+      "elapsedMs": 384050,
+      "tokens": 0,
+      "tokenScope": "step",
+      "error": "计划子步骤 step-1 执行失败：budget_exhausted: {\"kind\":\"budget.energy.stop\",\"reason\":\"no_progress\",\"detail\":\"连续 300 秒没有任何进展，按能量预算止损\",\"energy\":{\"used\":0.0,\"cap\":1535321.0,\"ceiling\":4605963.0,\"remaining_ratio\":0.9733333333333334,\"utilization\":0.02666666666666667,\"expansions\":0}}",
+      "recordedAt": 1793982205628
+    },
+    {
+      "stepId": "step-2",
+      "status": "failed",
+      "artifacts": [],
+      "elapsedMs": 10469,
+      "tokens": 0,
+      "tokenScope": "step",
+      "error": "计划子步骤 step-2 执行失败：budget_exhausted: {\"kind\":\"budget.energy.stop\",\"reason\":\"no_progress\",\"detail\":\"连续 300 秒没有任何进展，按能量预算止损\",\"energy\":{\"used\":0.0,\"cap\":1535321.0,\"ceiling\":4605963.0,\"remaining_ratio\":0.95,\"utilization\":0.05,\"expansions\":0}}",
+      "recordedAt": 1793982216288
+    },
+    {
+      "stepId": "step-3",
+      "status": "failed",
+      "artifacts": [],
+      "elapsedMs": 10523,
+      "tokens": 0,
+      "tokenScope": "step",
+      "error": "计划子步骤 step-3 执行失败：budget_exhausted: {\"kind\":\"budget.energy.stop\",\"reason\":\"no_progress\",\"detail\":\"连续 300 秒没有任何进展，按能量预算止损\",\"energy\":{\"used\":0.0,\"cap\":1535321.0,\"ceiling\":4605963.0,\"remaining_ratio\":0.925,\"utilization\":0.075,\"expansions\":0}}",
+      "recordedAt": 1793982226972
+    },
+    {
+      "stepId": "step-4",
+      "status": "failed",
+      "artifacts": [],
+      "elapsedMs": 10335,
+      "tokens": 0,
+      "tokenScope": "step",
+      "error": "计划子步骤 step-4 执行失败：budget_exhausted: {\"kind\":\"budget.energy.stop\",\"reason\":\"no_progress\",\"detail\":\"连续 300 秒没有任何进展，按能量预算止损\",\"energy\":{\"used\":0.0,\"cap\":1535321.0,\"ceiling\":4605963.0,\"remaining_ratio\":0.9,\"utilization\":0.1,\"expansions\":0}}",
+      "recordedAt": 1793982237462
+    }
+  ],
+  "side_effects": [],
+  "total_steps": 4,
+  "updated_at": 1793982237500
+}

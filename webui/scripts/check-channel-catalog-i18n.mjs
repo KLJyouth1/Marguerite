@@ -4,9 +4,9 @@
 // when a catalog type has no localized description/needs, so adding a channel
 // type without translating its gallery copy cannot silently ship English.
 //
-// The type list mirrors the backend _BUILDERS registry (channel_specs.py).
-// When a new channel type is added there, add it here and translate its copy;
-// key parity across the other locales is enforced separately by check-i18n.
+// The type list is read from the backend _BUILDERS registry (channel_specs.py),
+// so a new catalog type cannot silently escape this coverage check. Key parity
+// across the other locales is enforced separately by check-i18n.
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
@@ -14,9 +14,14 @@ import { dirname, resolve } from 'node:path'
 const here = dirname(fileURLToPath(import.meta.url))
 const localesDir = resolve(here, '..', 'src', 'locales')
 
-// Catalog types exposed by the backend onboarding catalog (msteams is built
-// but intentionally excluded from the catalog, so it is not listed here).
-const CATALOG_TYPES = ['dingtalk', 'discord', 'feishu', 'matrix', 'qq', 'slack', 'telegram', 'wecom']
+const channelSpecsPath = resolve(
+  here, '..', '..', 'pyengine', 'src', 'opensquilla', 'onboarding', 'channel_specs.py',
+)
+const channelSpecs = readFileSync(channelSpecsPath, 'utf8')
+const builders = channelSpecs.match(/^_BUILDERS\s*=\s*\{([\s\S]*?)^\}/m)
+if (!builders) throw new Error('could not parse _BUILDERS from channel_specs.py')
+const CATALOG_TYPES = [...builders[1].matchAll(/^\s*"([^"]+)"\s*:/gm)].map((m) => m[1])
+if (CATALOG_TYPES.length === 0) throw new Error('_BUILDERS parsed empty')
 const LOCALES = ['en', 'zh-Hans', 'ja', 'fr', 'de', 'es']
 
 const failures = []

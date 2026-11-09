@@ -138,6 +138,18 @@ def test_manifest_rejects_unpinned_or_unsafe_assets() -> None:
         RuntimeManifest.model_validate(payload)
 
 
+def test_manifest_rejects_windows_drive_paths() -> None:
+    for field, value in (
+        ("installDir", "C:/escape"),
+        ("binDirs", ["C:/escape"]),
+        ("executables", {"python": "C:/escape.exe"}),
+    ):
+        payload = _manifest_payload()
+        payload["assets"]["windows-x64"]["python"][field] = value
+        with pytest.raises(RuntimeManifestError, match="safe relative path"):
+            RuntimeManifest.model_validate(payload)
+
+
 def test_manifest_loads_camel_case_json(tmp_path: Path) -> None:
     manifest_path = tmp_path / "runtime-manifest.json"
     manifest_path.write_text(json.dumps(_manifest_payload()), encoding="utf-8")

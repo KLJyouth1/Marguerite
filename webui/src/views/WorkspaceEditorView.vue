@@ -21,7 +21,7 @@
         <button class="btn btn--ghost" :disabled="busy" @click="loadTree(treePath)">
           <Icon name="refresh" :size="16" /><span>{{ t('workspaceEditor.refresh') }}</span>
         </button>
-        <button class="btn btn--primary" :disabled="busy || tabs.every(t => !t.dirty)" @click="saveAll">
+        <button class="btn btn--primary" :disabled="busy || tabs.every(t => !t.dirty)" :title="tabs.every(t => !t.dirty) ? t('workbench.editor.diffEmpty') : (busy ? t('workspaceEditor.loading') : '')" @click="saveAll">
           <Icon name="save" :size="16" /><span>{{ t('workspaceEditor.saveAll') }}</span>
         </button>
       </div>
@@ -34,12 +34,12 @@
       <!-- 文件树 -->
       <aside class="editor-tree">
         <div class="editor-tree__toolbar">
-          <button class="btn btn--sm btn--ghost" :disabled="treeStack.length === 0" @click="goUp">{{ t('workspaceEditor.up') }}</button>
+          <button class="btn btn--sm btn--ghost" :disabled="treeStack.length === 0" :title="treeStack.length === 0 ? t('workspaceEditor.root') : ''" @click="goUp">{{ t('workspaceEditor.up') }}</button>
           <span class="editor-tree__path">{{ treePath || t('workspaceEditor.root') }}</span>
         </div>
         <div v-if="treeLoading" class="editor-empty">{{ t('workspaceEditor.loading') }}</div>
         <ul v-else class="editor-tree__list">
-          <li v-for="e in treeEntries" :key="e.path" class="editor-tree__item">
+          <li v-for="e in visibleTreeEntries" :key="e.path" class="editor-tree__item">
             <button class="editor-tree__row" :class="{ 'editor-tree__row--file': e.kind === 'file' }" @click="onEntry(e)">
               <Icon :name="e.kind === 'directory' ? 'folder' : 'fileText'" :size="14" />
               <span>{{ e.name }}</span>
@@ -47,6 +47,9 @@
             </button>
           </li>
         </ul>
+        <button v-if="treeVisibleCount < treeEntries.length" type="button" class="btn btn--sm btn--ghost editor-tree__more" @click="treeVisibleCount += 50">
+          {{ t('artifacts.loadMore') }}
+        </button>
         <div v-if="!treeLoading && treeEntries.length === 0" class="editor-empty">{{ t('workspaceEditor.emptyDir') }}</div>
       </aside>
 
@@ -58,16 +61,15 @@
         </div>
         <template v-else>
           <div class="editor-tabs">
-            <button
-              v-for="t in tabs"
-              :key="t.path"
+            <div
+              v-for="tab in tabs"
+              :key="tab.path"
               class="editor-tab"
-              :class="{ 'editor-tab--active': t.path === activePath, 'editor-tab--dirty': t.dirty }"
-              @click="activePath = t.path"
+              :class="{ 'editor-tab--active': tab.path === activePath, 'editor-tab--dirty': tab.dirty }"
             >
-              <span>{{ t.name }}</span>
-              <span class="editor-tab__close" @click.stop="closeTab(t.path)">×</span>
-            </button>
+              <button type="button" class="editor-tab__activate" @click="activePath = tab.path">{{ tab.name }}</button>
+              <button type="button" class="editor-tab__close" :aria-label="t('workbench.closeItem')" :title="t('workbench.closeItem')" @click.stop="closeTab(tab.path)">×</button>
+            </div>
           </div>
           <textarea
             v-model="activeContent"
@@ -91,9 +93,9 @@
       </div>
       <div class="editor-codeintel__row">
         <input v-model="codeQuery" class="editor-codeintel__input" type="text" placeholder="query" aria-label="codeintel.search" />
-        <button class="btn btn--sm btn--ghost" :disabled="Boolean(codeBusy)" @click="codeIntelOp('codeintel.index')">codeintel.index</button>
-        <button class="btn btn--sm btn--ghost" :disabled="Boolean(codeBusy) || !codeQuery.trim()" @click="codeIntelOp('codeintel.search')">codeintel.search</button>
-        <button class="btn btn--sm btn--ghost" :disabled="Boolean(codeBusy) || !codeQuery.trim()" @click="codeIntelOp('codeintel.symbols')">codeintel.symbols</button>
+        <button class="btn btn--sm btn--ghost" :disabled="Boolean(codeBusy)" :title="codeBusy" @click="codeIntelOp('codeintel.index')">codeintel.index</button>
+        <button class="btn btn--sm btn--ghost" :disabled="Boolean(codeBusy) || !codeQuery.trim()" :title="!codeQuery.trim() ? t('knowledgePages.search.placeholder') : codeBusy" @click="codeIntelOp('codeintel.search')">codeintel.search</button>
+        <button class="btn btn--sm btn--ghost" :disabled="Boolean(codeBusy) || !codeQuery.trim()" :title="!codeQuery.trim() ? t('knowledgePages.search.placeholder') : codeBusy" @click="codeIntelOp('codeintel.symbols')">codeintel.symbols</button>
       </div>
       <pre v-if="codeResult" class="editor-codeintel__result">{{ codeResult }}</pre>
 
@@ -120,7 +122,7 @@
             <option value="trait">{{ t('workspaceEditor.reuseKind.trait') }}</option>
             <option value="rpc">{{ t('workspaceEditor.reuseKind.rpc') }}</option>
           </select>
-          <button class="btn btn--sm btn--primary" :disabled="Boolean(reuseBusy) || !reuseQuery.trim()" @click="reuseSearch">
+          <button class="btn btn--sm btn--primary" :disabled="Boolean(reuseBusy) || !reuseQuery.trim()" :title="!reuseQuery.trim() ? t('workspaceEditor.reusePlaceholder') : reuseBusy" @click="reuseSearch">
             {{ t('workspaceEditor.reuseSearch') }}
           </button>
           <button class="btn btn--sm btn--ghost" :disabled="Boolean(reuseBusy)" @click="rebuildReuse">
@@ -167,10 +169,57 @@ const focusMode = ref(false)
 const treePath = ref('')
 const treeRoot = ref('')
 const treeEntries = ref<TreeEntry[]>([])
+const treeVisibleCount = ref(50)
+const visibleTreeEntries = computed(() => treeEntries.value.slice(0, treeVisibleCount.value))
 const treeStack = ref<string[]>([])
 const treeLoading = ref(false)
 const tabs = ref<EditorTab[]>([])
 const activePath = ref('')
+const STORAGE_KEY = 'marguerite.workspace-editor.session'
+
+try {
+  const stored = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || 'null') as {
+    tabs?: Array<Partial<EditorTab>>
+    activePath?: unknown
+    treePath?: unknown
+    treeRoot?: unknown
+    treeStack?: unknown
+  } | null
+  if (stored && typeof stored === 'object') {
+    if (Array.isArray(stored.tabs)) {
+      tabs.value = stored.tabs.flatMap((tab) => (
+        typeof tab.path === 'string' && typeof tab.name === 'string' && typeof tab.content === 'string'
+          ? [{ path: tab.path, name: tab.name, content: tab.content, dirty: tab.dirty === true }]
+          : []
+      ))
+    }
+    if (typeof stored.activePath === 'string' && tabs.value.some(tab => tab.path === stored.activePath)) {
+      activePath.value = stored.activePath
+    }
+    if (typeof stored.treePath === 'string') treePath.value = stored.treePath
+    if (typeof stored.treeRoot === 'string') treeRoot.value = stored.treeRoot
+    if (Array.isArray(stored.treeStack)) treeStack.value = stored.treeStack.filter((value): value is string => typeof value === 'string')
+  }
+} catch { /* 存储不可用时仍可从文件树重新打开。 */ }
+
+let draftPersistWarned = false
+watch([tabs, activePath, treePath, treeRoot, treeStack], () => {
+  try {
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify({
+      tabs: tabs.value,
+      activePath: activePath.value,
+      treePath: treePath.value,
+      treeRoot: treeRoot.value,
+      treeStack: treeStack.value,
+    }))
+  } catch (error) {
+    // 大文件超过存储额度时不影响当前编辑；只提示一次，避免每次改动都刷屏。
+    if (!draftPersistWarned) {
+      draftPersistWarned = true
+      console.warn('[workspace-editor] 标签页状态无法写入 sessionStorage，本次会话不再重试提示', error)
+    }
+  }
+}, { deep: true, flush: 'sync' })
 
 /* ── 代码索引（codeintel）────────────────────────────────────────
  * 索引器已有 RPC 面，但界面既看不到状态也没有检索入口。这里直接对当前工作区
@@ -286,6 +335,7 @@ const activeDirty = computed(() => activeTab.value?.dirty ?? false)
 const activeLines = computed(() => activeContent.value.split('\n').length)
 
 async function loadTree(path: string) {
+  if (path !== treePath.value) treeVisibleCount.value = 50
   treeLoading.value = true
   error.value = ''
   try {
@@ -348,6 +398,8 @@ function isOpen(path: string) {
 function closeTab(path: string) {
   const i = tabs.value.findIndex(t => t.path === path)
   if (i < 0) return
+  const tab = tabs.value[i]
+  if (tab.dirty && !window.confirm(`${tab.name}: ${t('settings.dialog.discardBody')}`)) return
   const wasActive = path === activePath.value
   tabs.value.splice(i, 1)
   if (wasActive && tabs.value.length) activePath.value = tabs.value[Math.max(0, i - 1)].path
@@ -425,21 +477,24 @@ onMounted(async () => {
   const queryRoot = typeof route.query.root === 'string' ? route.query.root.trim() : ''
   const hasQueryRoot = !!queryRoot && looksAbsolutePath(queryRoot)
   if (hasQueryRoot) treeRoot.value = queryRoot
-  else {
+  else if (!treeRoot.value) {
     // 文件树以**工作区根**为起点，而不是平台根（HOME）：`workspace.file.read/write`
     // 只接受工作区内的路径（越界读写会泄露 `~/.ssh` 与网关 token）。若此处仍从 HOME
     // 起浏览，用户会看到一棵「能点但不能打开」的树。
     try {
       const s = await rpc.call<{ root?: string }>('workspace.status', {})
       treeRoot.value = String(s.root || '')
-    } catch { /* 取不到根时退回平台根，只影响初始浏览位置 */ }
+    } catch (error) {
+      // 取不到根时退回平台根，只影响初始浏览位置；失败原因留痕。
+      console.warn('[workspace-editor] workspace.status 取根失败，退回平台根', error)
+    }
   }
 
   // 快速打开（Ctrl/⌘+P）的深链：`?path=<绝对文件路径>` 先把文件树定位到其所在
   // 目录，再把该文件打开成标签页。没有该查询参数时保持原来的「工作区根」落地行为。
   if (await openPathFromQuery(route.query.path, route.query.root)) return
 
-  void loadTree(treeRoot.value)
+  void loadTree(treePath.value || treeRoot.value)
   void loadReuseStats()
 })
 </script>
@@ -457,10 +512,12 @@ onMounted(async () => {
 .editor-open-dot { margin-left: auto; color: var(--accent); font-size: var(--fs-2xs); }
 .editor-main { background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); min-height: 70vh; display: flex; flex-direction: column; }
 .editor-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 10px 0; border-bottom: 1px solid var(--hairline); }
-.editor-tab { display: inline-flex; gap: 6px; align-items: center; padding: 6px 10px; background: color-mix(in srgb, var(--text) 6%, var(--card)); border: 1px solid var(--hairline); border-bottom: 0; border-radius: var(--radius-sm) var(--radius-sm) 0 0; color: var(--text); font-size: var(--fs-xs); cursor: pointer; }
+.editor-tab { display: inline-flex; gap: 6px; align-items: center; padding: 6px 10px; background: color-mix(in srgb, var(--text) 6%, var(--card)); border: 1px solid var(--hairline); border-bottom: 0; border-radius: var(--radius-sm) var(--radius-sm) 0 0; color: var(--text); font-size: var(--fs-xs); }
 .editor-tab--active { background: var(--bg); border-color: var(--accent); }
 .editor-tab--dirty::after { content: '•'; color: var(--accent); }
+.editor-tab__activate, .editor-tab__close { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .editor-tab__close { color: var(--text-dim); padding: 0 2px; }
+.editor-tree__more { width: 100%; margin-top: var(--sp-2); }
 .editor-area { flex: 1; min-height: 60vh; padding: 14px; background: var(--bg); color: var(--text); border: 0; font-family: var(--font-mono); font-size: var(--fs-xs); line-height: 1.55; resize: none; outline: none; }
 
 /* ── 专注模式：折叠标题块，内容面吃满视口（操作钮保留）── */

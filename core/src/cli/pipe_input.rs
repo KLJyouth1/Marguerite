@@ -126,10 +126,11 @@ where
             }
             // 空闲超时 / 总时长兜底 → 收敛（timed_out 由 eof_seen 推导）
             Err(RecvTimeoutError::Timeout) => break,
-            // 发送端已销毁但未送 EOF：视为流结束（不会再有数据）
+            // 发送端已销毁但未送 EOF：读取线程可能 panic，不能伪装成正常 EOF。
             Err(RecvTimeoutError::Disconnected) => {
-                eof_seen = true;
-                break;
+                return Err(std::io::Error::other(
+                    "标准输入读取线程在 EOF 前异常终止",
+                ));
             }
         }
     }
@@ -350,6 +351,24 @@ mod tests {
         )
         .expect_err("IO 错误必须上报");
         assert!(err.to_string().contains("boom"), "错误信息应保留: {err}");
+    }
+
+    #[test]
+    fn reader_thread_panic_is_an_error_not_a_clean_eof() {
+        struct PanicReader;
+        impl Read for PanicReader {
+            fn read(&mut self, _buf: &mut [u8]) -> std::io::Result<usize> {
+                panic!("reader thread crashed")
+            }
+        }
+
+        let err = read_bounded(
+            PanicReader,
+            Duration::from_secs(5),
+            Duration::from_secs(300),
+        )
+        .expect_err("线程异常断开不得被当成正常 EOF");
+        assert!(err.to_string().contains("异常终止"), "错误应说明真实边界: {err}");
     }
 
     #[test]

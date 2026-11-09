@@ -23,12 +23,14 @@ DeepSeek Harness（下称 DSH）的「融合」在本仓不是一次代码合并
 
 | 通道 | 载体 | 状态 | 证据 |
 |---|---|---|---|
-| 声明面 | `plugins/manifests/*.plugin.json` | **通** | 盘上 17 份清单（16 `dsh-*` + `echo-mcp`），经 `market.list` 浏览、`market.install` 收录 |
+| 声明面 | `plugins/manifests/*.plugin.json` | **通** | 盘上 19 份清单（18 `dsh-*` + `echo-mcp`；`dsh-code-review` / `dsh-miniapp` 是 2026-11-06 补入，落笔时是 17 份），经 `market.list` 浏览、`market.install` 收录 |
 | RPC 面 | 网关方法臂 | **通，但没有 `dsh.*` 臂** | 能力以 `market.*` / `usage.*` / `pet.*` / `games.*` / `modlens.analyze` / `router.decision` / `harness.*` 下发；`grep -o '"dsh\.' core/src/gateway/methods.rs` = 0 |
 | 前端面 | `webui/` 视图与 composable | **通** | 由 `capabilities.groups`（`methods.rs:719`）单一事实源下发，前端不再维护镜像 |
 | 运行时钩子/槽位 | `install_dsh_bridges` · `dsh_slots.rs` · `dslash` 枚举 | **钩子与槽位不通；dslash 执行面已接线** | 见下节（第 3 层已于 2026-11-01 接上 games/usage） |
 
-**台账的口径**：`capabilities.rs` 里 36 条 `dsh.*` 只按 **8 个族**记账，而盘上有 **17 份** manifest。
+**台账的口径**：`capabilities.rs` 里 34 条 `dsh.*` 只按 **8 个族**记账，而盘上有 **19 份** manifest
+（落笔时是 36 条 / 17 份；Router 族的 `dsh.router.set_mode` 与 `dsh.router.query` 两行在 2026-11-06 的批次里
+移出清单，同批补入的 `dsh-code-review` / `dsh-miniapp` 两份清单不贡献 `dsh.*` 行）。
 这不是漏记——台账记的是「进了能力清单的族」，不是「写过的清单」。两者数量不等是**事实**，
 但算术必须自洽（表内行和 = 合计 = 实际行数 = 每节自称之和），这条由门禁第三轴之外的台账轴钉住。
 

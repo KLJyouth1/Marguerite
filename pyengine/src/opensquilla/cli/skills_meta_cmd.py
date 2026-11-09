@@ -634,6 +634,13 @@ def proposals_cmd(
     ``proposals show <id>``             — print one candidate's SKILL.md + gates
     ``proposals accept <id> [--force]`` — promote to MANAGED-layer skill
     """
+    if action not in {"list", "show", "accept"}:
+        typer.echo(
+            f"Error: unknown proposals action {action!r}; use list, show, or accept",
+            err=True,
+        )
+        raise typer.Exit(2)
+
     import json as _json
     import re
     import shutil

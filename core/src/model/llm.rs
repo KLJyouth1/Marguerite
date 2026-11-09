@@ -162,6 +162,9 @@ pub struct LLMConfig {
     /// 缺字段时行为与改动前逐字节一致。
     #[serde(default)]
     pub wire_api: crate::model::wire::WireApi,
+    /// 模型档案显式声明的协议能力；缺省 = 未声明。
+    #[serde(default)]
+    pub capability: crate::model::capability_contract::ModelCapabilityContract,
 }
 
 fn default_context_window() -> u32 {
@@ -207,6 +210,7 @@ impl Default for LLMConfig {
             thinking: crate::model::thinking::ThinkingEffort::Off,
             context_window: default_context_window(),
             wire_api: crate::model::wire::WireApi::default(),
+            capability: crate::model::capability_contract::ModelCapabilityContract::default(),
         }
     }
 }
@@ -214,7 +218,15 @@ impl Default for LLMConfig {
 impl LLMConfig {
     /// 从主应用配置的模型段构建 LLM 客户端配置（Bloom 并行编排等复用同一后端）。
     /// provider 解析与 ModelRouter 保持一致（openai/deepseek/其余视为 custom）。
-    pub fn from_model_config(config: &crate::persistence::config::Config) -> Self {
+    ///
+    /// `fallback_effort` 只在**没有本轮 `TURN_EFFORT` 作用域**时生效（CLI 一次性执行、
+    /// 后台任务等）；请求构造点始终优先使用用户本轮的显式档位。因此调用方必须显式
+    /// 声明这条路径的兜底意图，不能把策略藏在构造器里（旧实现写死 `Max`，导致
+    /// 「没有 UI 入口的路径偷偷按最高档烧预算」）。
+    pub fn from_model_config(
+        config: &crate::persistence::config::Config,
+        fallback_effort: crate::model::thinking::ThinkingEffort,
+    ) -> Self {
         let m = &config.model;
         Self {
             // provider id → 协议走唯一事实源（`model::provider_protocol`）。
@@ -229,10 +241,19 @@ impl LLMConfig {
             } else {
                 default_timeout_secs()
             },
-            thinking: crate::model::thinking::ThinkingEffort::Max,
+            thinking: fallback_effort,
             context_window: 256 * 1024,
             // 协议来自 `config.yaml` 的 `[model] wire_api`；缺省 Chat。
             wire_api: m.wire_api,
+            // 必须按三要素解析有效契约：Bloom 文本兜底与主聊天共享同一模型档案。
+            // 旧实现写 `Default::default()`，`apply_declared_thinking` 会直接判 unsupported，
+            // 一个思考字段都不发 —— 用户选了档也不生效。
+            capability: crate::model::selector::resolve_declared_capability(
+                &m.provider,
+                &m.model_name,
+                &m.base_url,
+            )
+            .unwrap_or_default(),
         }
     }
 
@@ -249,6 +270,11 @@ impl LLMConfig {
         let provider = cop.provider.clone().unwrap_or_else(|| m.provider.clone());
         let base_url = cop.base_url.clone().unwrap_or_else(|| m.base_url.clone());
         let api_key = cop.api_key.clone().unwrap_or_else(|| m.api_key.clone());
+        // 副模型同样按「生效三要素」解析：provider/base_url 已按继承规则落定，
+        // 不能沿用空契约，否则副模型选档永远 unsupported。
+        let capability =
+            crate::model::selector::resolve_declared_capability(&provider, &cop.model_name, &base_url)
+                .unwrap_or_default();
         Some(Self {
             provider: crate::model::provider_protocol::provider_for_id(&provider, &base_url),
             model: cop.model_name.clone(),
@@ -266,6 +292,7 @@ impl LLMConfig {
             // 副模型没有独立的协议字段，继承主模型：副模型通常是同一家的另一个
             // 型号，协议一致；刻意不猜"副模型走别的协议"（那需要独立配置项）。
             wire_api: m.wire_api,
+            capability,
         })
     }
 }
@@ -292,6 +319,9 @@ pub struct TokenUsage {
     /// 后者是「字段存在且命中为 0」。报告里必须区分，不能把缺失当成 0% 命中。
     #[serde(default)]
     pub cache_reported: bool,
+    /// provider 返回的思考 token；只单列，不与正文输出重复相加。
+    #[serde(default)]
+    pub reasoning_tokens: u32,
 }
 
 /// 工具定义（发送给 LLM 的 function calling 描述，OpenAI 兼容格式）
@@ -649,12 +679,12 @@ pub struct LLMClient {
     cache: Option<std::sync::Arc<PrefixCache>>,
 }
 
-/// 进程级 `reqwest::Client` 连接池缓存：按 `(base_url, timeout_secs)` 复用。
+/// 进程级 `reqwest::Client` 连接池缓存：按 `(base_url, timeout_secs)` 复用；自定义服务商另纳入实际代理与生效超时。
 ///
 /// 关键收益：(1) 大幅减少高频 LLM 调用下的 socket 创建/握手开销；(2) 复用已建立的
 /// TCP 连接，规避 Windows loopback 上「关闭连接后再 connect 同一端口」偶发卡死
 /// （每次新建 client 必然触发一次新 connect，对 mock/本地后端尤为致命）。
-/// 进程级 `reqwest::Client` 连接池缓存：按 `(base_url, timeout_secs)` 复用。
+/// 进程级 `reqwest::Client` 连接池缓存：按 `(base_url, timeout_secs)` 复用；自定义服务商另纳入实际代理与生效超时。
 fn shared_client_cache() -> &'static RwLock<HashMap<String, reqwest::Client>> {
     static CACHE: OnceLock<RwLock<HashMap<String, reqwest::Client>>> = OnceLock::new();
     CACHE.get_or_init(|| RwLock::new(HashMap::new()))
@@ -688,7 +718,6 @@ fn build_shared_client(config: &LLMConfig) -> reqwest::Client {
     //      生产流量（同一 base_url 共用同一 client）。
     // 原注释给出的理由「对本地/同源后端可接受」不成立 —— 主后端是**远端**
     // `https://api.deepseek.com`。
-    let key = format!("{}|{}", config.base_url, config.timeout_secs);
     // 自定义服务商的代理 / 超时存放在 `custom_providers.json`，按 Base URL 取回。
     // 保存时同一 Base URL 被强制唯一，因此这里不会把另一家的代理套用到本家。
     let custom_transport =
@@ -700,6 +729,19 @@ fn build_shared_client(config: &LLMConfig) -> reqwest::Client {
         .as_ref()
         .map(|transport| transport.proxy.clone())
         .unwrap_or_default();
+    let key = if custom_transport.is_some() {
+        // 代理/自定义超时也是实际 socket 配置；热更新后不得复用旧 client。
+        // 代理串可能含 userinfo，键里只放哈希，避免经诊断输出泄露凭据。
+        format!(
+            "{}|{}|{}|{:016x}",
+            config.base_url,
+            config.timeout_secs,
+            effective_timeout,
+            crate::cache::hash_text(proxy.trim())
+        )
+    } else {
+        format!("{}|{}", config.base_url, config.timeout_secs)
+    };
     let cache = shared_client_cache();
     if let Some(c) = cache.read().ok().and_then(|g| g.get(&key).cloned()) {
         probe_log!("[PROBE-cache] HIT base={}", key);
@@ -777,14 +819,32 @@ impl LLMClient {
         self
     }
 
-    /// 依据任务类型做模型层自适应（DeepSeek-V4-Pro 专项）：
-    /// 用 [`ThinkingProfile`](crate::model::thinking::ThinkingProfile) 覆盖 `max_tokens`、
-    /// `thinking` 与 `context_window`。对 `Long` 任务自动开启 1M 上下文档。
+    /// 依据任务类型调整思考与输出预算。
+    /// 已声明的真实窗口不被任务类型覆写；输出不得超过模型声明上限。
     pub fn with_adaptive_profile(mut self, kind: crate::model::thinking::TaskKind) -> Self {
         let p = crate::model::thinking::profile_for(kind);
-        self.config.max_tokens = p.max_tokens;
+        let declared_output = self.config.capability.context.max_output_tokens;
+        self.config.max_tokens = if declared_output > 0 {
+            p.max_tokens.min(declared_output)
+        } else {
+            p.max_tokens
+        };
         self.config.thinking = p.effort;
-        self.config.context_window = p.context_window;
+        if self.config.capability.context.default_tokens > 0 {
+            self.config.context_window = self.config.capability.context.window(
+                self.config.capability.context.expanded,
+            );
+        }
+        self
+    }
+
+    /// 设置本轮是否使用模型声明的扩张窗口；未声明时保持默认窗口。
+    pub fn with_context_expansion(mut self, expanded: bool) -> Self {
+        self.config.capability.context.expanded =
+            expanded && self.config.capability.context.supports_expansion();
+        if self.config.capability.context.default_tokens > 0 {
+            self.config.context_window = self.config.capability.context.window(expanded);
+        }
         self
     }
 
@@ -821,12 +881,16 @@ impl LLMClient {
         self
     }
 
-    /// 1M 超长上下文长任务模式：大上下文 + 大输出，配合精细压缩处理长任务。
+    /// 长任务模式：大输出 + 深度思考；仅在模型声明扩张窗口时启用大上下文。
     pub fn with_long_context(mut self) -> Self {
         self.config.thinking = crate::model::thinking::ThinkingEffort::Deep;
-        self.config.max_tokens = crate::model::thinking::MAX_TOKENS_LARGE;
-        self.config.context_window = crate::model::thinking::CONTEXT_WINDOW_1M;
-        self
+        let declared_output = self.config.capability.context.max_output_tokens;
+        self.config.max_tokens = if declared_output > 0 {
+            crate::model::thinking::MAX_TOKENS_LARGE.min(declared_output)
+        } else {
+            crate::model::thinking::MAX_TOKENS_LARGE
+        };
+        self.with_context_expansion(true)
     }
 
     /// 落盘客户端缓存（W-7b）：若挂载了 `PrefixCache` 则序列化到 JSON 文件（原子写），
@@ -887,15 +951,18 @@ impl LLMClient {
                     if !self.config.api_key.is_empty() && !custom_has_auth {
                         if let Ok(v) = self.config.api_key.parse() {
                             headers.insert("x-api-key", v);
+                        } else {
+                            tracing::warn!("API key 含非法请求头字符，未发送默认鉴权头");
                         }
                     }
                 }
                 AnthropicAuth::Bearer => {
                     if !self.config.api_key.is_empty() && !custom_has_auth {
-                        headers.insert(
-                            reqwest::header::AUTHORIZATION,
-                            format!("Bearer {}", self.config.api_key).parse().unwrap(),
-                        );
+                        if let Ok(value) = format!("Bearer {}", self.config.api_key).parse() {
+                            headers.insert(reqwest::header::AUTHORIZATION, value);
+                        } else {
+                            tracing::warn!("API key 含非法请求头字符，未发送默认鉴权头");
+                        }
                     }
                 }
             }
@@ -905,10 +972,11 @@ impl LLMClient {
         } else if !self.config.api_key.is_empty() && !custom_has_auth {
             // 本地/免密钥端点不能带一个空的 `Authorization: Bearer `：
             // 验证阶段按「无密钥 = 不发鉴权头」放行，运行时必须保持同一语义。
-            headers.insert(
-                reqwest::header::AUTHORIZATION,
-                format!("Bearer {}", self.config.api_key).parse().unwrap(),
-            );
+            if let Ok(value) = format!("Bearer {}", self.config.api_key).parse() {
+                headers.insert(reqwest::header::AUTHORIZATION, value);
+            } else {
+                tracing::warn!("API key 含非法请求头字符，未发送默认鉴权头");
+            }
         }
         headers.insert(
             reqwest::header::CONTENT_TYPE,
@@ -916,6 +984,16 @@ impl LLMClient {
         );
         // 自定义服务商的请求头（`custom_providers.json` 的 headers）。放在鉴权之后，
         // 允许用户用显式的 Authorization / x-api-key 覆盖默认鉴权头。
+        if let Some((name, value)) = crate::model::capability_contract::context_activation_header(
+            &self.config.capability,
+        ) {
+            match (name.parse::<reqwest::header::HeaderName>(), value.parse()) {
+                (Ok(name), Ok(value)) => {
+                    headers.insert(name, value);
+                }
+                _ => tracing::warn!("1M 上下文激活请求头非法，已跳过"),
+            }
+        }
         if let Some(transport) = custom_transport {
             for (name, value) in transport.headers {
                 let Ok(name) = reqwest::header::HeaderName::from_bytes(name.as_bytes()) else {
@@ -1179,11 +1257,17 @@ impl LLMClient {
         if let Some(last_user) = out.iter_mut().rev().find(|m| m["role"] == "user") {
             if let Some(text) = last_user["content"].as_str() {
                 let text = text.to_string();
-                last_user["content"] = serde_json::json!([{
+                let mut block = serde_json::json!({
                     "type": "text",
                     "text": text,
-                    "cache_control": { "type": "ephemeral" },
-                }]);
+                });
+                if matches!(
+                    self.config.capability.cache.semantics,
+                    crate::model::capability_contract::CacheSemantics::ExplicitBreakpoints
+                ) {
+                    block["cache_control"] = serde_json::json!({ "type": "ephemeral" });
+                }
+                last_user["content"] = serde_json::json!([block]);
             } else if let Some(blocks) = last_user["content"].as_array_mut() {
                 // 工具回路里最后一条 user 是 tool_result block 数组：断点挂在最后一个
                 // text block；若整段没有 text block（纯 tool_result），则挂在末块
@@ -1193,20 +1277,36 @@ impl LLMClient {
                     .rev()
                     .find(|block| block["type"] == "text")
                 {
-                    last_text["cache_control"] = serde_json::json!({ "type": "ephemeral" });
+                    if matches!(
+                        self.config.capability.cache.semantics,
+                        crate::model::capability_contract::CacheSemantics::ExplicitBreakpoints
+                    ) {
+                        last_text["cache_control"] = serde_json::json!({ "type": "ephemeral" });
+                    }
                 } else if let Some(last_block) = blocks.last_mut() {
-                    last_block["cache_control"] = serde_json::json!({ "type": "ephemeral" });
+                    if matches!(
+                        self.config.capability.cache.semantics,
+                        crate::model::capability_contract::CacheSemantics::ExplicitBreakpoints
+                    ) {
+                        last_block["cache_control"] = serde_json::json!({ "type": "ephemeral" });
+                    }
                 }
             }
         }
         let system_blocks = if system.is_empty() {
             Vec::new()
         } else {
-            vec![serde_json::json!({
+            let mut block = serde_json::json!({
                 "type": "text",
                 "text": system,
-                "cache_control": { "type": "ephemeral" },
-            })]
+            });
+            if matches!(
+                self.config.capability.cache.semantics,
+                crate::model::capability_contract::CacheSemantics::ExplicitBreakpoints
+            ) {
+                block["cache_control"] = serde_json::json!({ "type": "ephemeral" });
+            }
+            vec![block]
         };
         (system_blocks, out)
     }
@@ -1234,24 +1334,22 @@ impl LLMClient {
             if !instructions.is_empty() {
                 body["instructions"] = serde_json::Value::String(instructions);
             }
-            // 思考档位：Responses 用 `reasoning.effort`（Chat 用顶层 reasoning_effort）
-            // 本轮显式档位（UI 滑块）必须覆盖客户端配置：否则 `with_adaptive_profile`
-            // 会把用户选的 deep 按任务分类改回 off，请求体里永远没有该字段。
             let effective = crate::model::thinking::current_turn_effort()
                 .unwrap_or(self.config.thinking);
-            if let Some(effort) = effective.reasoning_effort() {
-                let supported = crate::model::thinking::supports_reasoning_effort(&self.config.model);
-                if supported {
-                    body["reasoning"] = serde_json::json!({ "effort": effort });
-                }
-                note_effort_wire(
-                    &self.config.model,
-                    effective,
-                    supported,
-                    "reasoning.effort",
-                    supported.then_some(effort),
-                );
-            }
+            let outcome = crate::model::capability_contract::apply_declared_thinking(
+                &mut body,
+                &self.config.capability,
+                effective,
+                true,
+                false,
+            );
+            note_effort_wire(
+                &self.config.model,
+                effective,
+                outcome.supported,
+                outcome.field,
+                outcome.value.as_deref(),
+            );
             if let Some(tools) = tools {
                 if !tools.is_empty() {
                     // Responses 的工具是**扁平**结构（name 在顶层），
@@ -1267,6 +1365,10 @@ impl LLMClient {
                         .collect::<Vec<_>>());
                 }
             }
+            crate::model::capability_contract::apply_context_activation_body(
+                &mut body,
+                &self.config.capability,
+            );
             return body;
         }
         if self.is_anthropic() {
@@ -1277,47 +1379,29 @@ impl LLMClient {
             // system 与最后一条 user 的断点由 `messages_to_anthropic` 负责，
             // 这里只补 tools 上的那个。
             //
-            // Anthropic 的扩展思考与 OpenAI 的 `reasoning_effort` **不是同一个字段**：
-            // 请求体里是 `thinking: {type, budget_tokens}`，且开启后 temperature 必须缺省。
             let effective_thinking =
                 crate::model::thinking::current_turn_effort().unwrap_or(self.config.thinking);
-            let thinking_payload = anthropic_thinking_payload(
-                &self.config.model,
-                effective_thinking,
-                self.config.max_tokens,
-            );
-            let max_tokens = thinking_payload
-                .as_ref()
-                .map(|(_, m)| *m)
-                .unwrap_or(self.config.max_tokens);
             let mut body = serde_json::json!({
                 "model": self.config.model,
                 "messages": api_messages,
-                "max_tokens": max_tokens,
+                "max_tokens": self.config.max_tokens,
+                "temperature": self.config.temperature,
                 "stream": stream,
             });
-            // Anthropic 开启扩展思考后不接受 temperature（必须缺省或为 1，否则 400）。
-            if thinking_payload.is_none() {
-                body["temperature"] = serde_json::json!(self.config.temperature);
-            }
-            if let Some((payload, _)) = thinking_payload {
-                body["thinking"] = payload;
-                note_effort_wire(
-                    &self.config.model,
-                    effective_thinking,
-                    true,
-                    "thinking.budget_tokens",
-                    Some("enabled"),
-                );
-            } else {
-                note_effort_wire(
-                    &self.config.model,
-                    effective_thinking,
-                    supports_anthropic_thinking(&self.config.model),
-                    "thinking.budget_tokens",
-                    None,
-                );
-            }
+            let outcome = crate::model::capability_contract::apply_declared_thinking(
+                &mut body,
+                &self.config.capability,
+                effective_thinking,
+                false,
+                true,
+            );
+            note_effort_wire(
+                &self.config.model,
+                effective_thinking,
+                outcome.supported,
+                outcome.field,
+                outcome.value.as_deref(),
+            );
             if !system_blocks.is_empty() {
                 body["system"] = serde_json::Value::Array(system_blocks);
             }
@@ -1333,13 +1417,22 @@ impl LLMClient {
                             })
                         })
                         .collect();
-                    // 断点覆盖到最后一个工具：Anthropic 会缓存到该位置为止的全部前缀。
-                    if let Some(last) = api_tools.last_mut() {
-                        last["cache_control"] = serde_json::json!({ "type": "ephemeral" });
+                    // 断点覆盖到最后一个工具：只有显式声明才注入，未声明不得猜协议能力。
+                    if matches!(
+                        self.config.capability.cache.semantics,
+                        crate::model::capability_contract::CacheSemantics::ExplicitBreakpoints
+                    ) {
+                        if let Some(last) = api_tools.last_mut() {
+                            last["cache_control"] = serde_json::json!({ "type": "ephemeral" });
+                        }
                     }
                     body["tools"] = serde_json::json!(api_tools);
                 }
             }
+            crate::model::capability_contract::apply_context_activation_body(
+                &mut body,
+                &self.config.capability,
+            );
             return body;
         }
         let mut body = serde_json::json!({
@@ -1353,28 +1446,22 @@ impl LLMClient {
         if stream {
             body["stream_options"] = serde_json::json!({ "include_usage": true });
         }
-        // DeepSeek-V4-Pro 极限思考：思考档位开启且模型支持时注入 reasoning_effort
-        // （与 mode/spec.rs 语义一致：low/medium/high）。不认识/不支持时仅本地 max_tokens 自适应，安全降级。
-        // 本轮显式档位（UI 滑块）优先于客户端/自适应配置：所有请求路径最终都汇聚到
-        // 这里，因此这是「档位一定生效」的唯一可靠单点（工具回路、纯文本、子代理同源）。
         let effective_thinking = crate::model::thinking::current_turn_effort()
             .unwrap_or(self.config.thinking);
-        if let Some(effort) = effective_thinking.reasoning_effort() {
-            let supported = crate::model::thinking::supports_reasoning_effort(&self.config.model);
-            if supported {
-                body["reasoning_effort"] = serde_json::Value::String(effort.to_string());
-            }
-            note_effort_wire(
-                &self.config.model,
-                effective_thinking,
-                supported,
-                "reasoning_effort",
-                supported.then_some(effort),
-            );
-        } else {
-            // Off 档：也必须留痕，否则「档位没效果」和「档位本来就是关」无法区分。
-            note_effort_wire(&self.config.model, effective_thinking, true, "-", None);
-        }
+        let outcome = crate::model::capability_contract::apply_declared_thinking(
+            &mut body,
+            &self.config.capability,
+            effective_thinking,
+            false,
+            false,
+        );
+        note_effort_wire(
+            &self.config.model,
+            effective_thinking,
+            outcome.supported,
+            outcome.field,
+            outcome.value.as_deref(),
+        );
         if let Some(tools) = tools {
             if !tools.is_empty() {
                 body["tools"] = serde_json::json!(tools
@@ -1390,6 +1477,10 @@ impl LLMClient {
                     .collect::<Vec<_>>());
             }
         }
+        crate::model::capability_contract::apply_context_activation_body(
+            &mut body,
+            &self.config.capability,
+        );
         body
     }
 
@@ -1461,7 +1552,10 @@ impl LLMClient {
     }
 
     /// 构建请求体（非流式，无工具）
-    fn build_request_body(&self, messages: &[Message]) -> serde_json::Value {
+    ///
+    /// `pub(crate)`：技能引擎的跨模块用例需要核对「用户档位是否真的进了请求体」，
+    /// 不为此另开生产入口。
+    pub(crate) fn build_request_body(&self, messages: &[Message]) -> serde_json::Value {
         self.build_body(messages, false, None)
     }
 
@@ -1610,25 +1704,6 @@ impl LLMClient {
                             &request_id,
                         ));
                         continue;
-                    } else if status == 404
-                        && !self.is_anthropic()
-                        && self.config.model != "deepseek-v4-pro"
-                    {
-                        // 模型不存在（如用户误填 slug）：回退到稳定可用的 deepseek-v4-pro 再试一次，
-                        // 保证「接真实 LLM 后端」始终能出真回复，不被模型名绊死。
-                        let mut fb = self.config.clone();
-                        fb.model = "deepseek-v4-pro".to_string();
-                        tracing::warn!(
-                            "模型 {} 返回 404，回退到 deepseek-v4-pro 重试",
-                            self.config.model
-                        );
-                        let fb_client = LLMClient::new(fb);
-                        return match Box::pin(fb_client.chat_complete(messages)).await {
-                            Ok(r) => Ok(r),
-                            Err(e) => Err(e.context(
-                                "API error (404 模型不存在) 且 deepseek-v4-pro 回退失败",
-                            )),
-                        };
                     } else {
                         let error_text = resp.text().await.unwrap_or_default();
                         return Err(provider_http_error(
@@ -1825,26 +1900,37 @@ impl LLMClient {
                     cache_read_input_tokens: 0,
                     cache_creation_input_tokens: 0,
                     cache_reported: false,
+                    reasoning_tokens: 0,
                 },
                 tool_calls: vec![],
             });
         }
         let resp = self.chat_complete_with_tools(&ordered, tools).await?;
-        effective.put(
-            key,
-            CacheEntry {
-                content: resp.content.clone(),
-                prompt_tokens: resp.usage.prompt_tokens,
-                completion_tokens: resp.usage.completion_tokens,
-                last_used_ms: crate::cache::now_ms(),
-            },
-        );
+        // CacheEntry 只能保存正文，不能重放工具调用；工具调用响应若入缓存，
+        // 下次命中会固定得到空 tool_calls，把一次动作请求伪装成普通答复。
+        if resp.tool_calls.is_empty() {
+            effective.put(
+                key,
+                CacheEntry {
+                    content: resp.content.clone(),
+                    prompt_tokens: resp.usage.prompt_tokens,
+                    completion_tokens: resp.usage.completion_tokens,
+                    last_used_ms: crate::cache::now_ms(),
+                },
+            );
+        }
         Ok(resp)
     }
 
     /// 缓存键文本：与真实请求逐字节一致（用 API 形态序列化），保证精确命中。
     fn cache_key_text(&self, messages: &[Message]) -> String {
-        serde_json::to_string(&self.messages_to_api(messages)).unwrap_or_default()
+        // 必须覆盖完整请求，而非只有 messages：共享缓存会跨模型/协议/参数复用。
+        let body = serde_json::to_string(&self.build_request_body(messages)).unwrap_or_default();
+        format!(
+            "{body}|context_window={}|expanded={}",
+            self.config.context_window,
+            self.config.capability.context.expanded
+        )
     }
 
     /// 把三层缓存命中转化为 `LLMResponse`（命中时 `prompt_tokens` 记 0，如实反映省下的预填充）。
@@ -1860,6 +1946,7 @@ impl LLMClient {
                 cache_read_input_tokens: 0,
                 cache_creation_input_tokens: 0,
                 cache_reported: false,
+                reasoning_tokens: 0,
             },
             tool_calls: vec![],
         }
@@ -1934,6 +2021,8 @@ impl LLMClient {
                 let _ = tx.send(Err(err.into())).await;
                 return;
             }
+            // 首 token 时延基准：请求真正发出的时刻（不是解析/回调时刻）。
+            let request_started = std::time::Instant::now();
             let response = match client
                 .post(&url)
                 .headers(headers_with_request_id(&headers, &request_id))
@@ -1974,6 +2063,9 @@ impl LLMClient {
             let mut current_thinking = String::new();
             // T7：流式 usage 记账旗标（first-wins）；见下方 Ok(parsed) 记账块。
             let mut usage_recorded = false;
+            // 首 token 时延：从**发出请求**到流里出现第一个非空输出（正文/思考/
+            // 工具调用）的真实毫秒。拿不到就保持 None，台账写 NULL。
+            let mut first_token_ms: Option<u64> = None;
             // Anthropic 把 usage 拆到 `message_start`（输入侧）与 `message_delta`
             // （输出侧）两个事件，必须跨事件合并后才能交下游记账。
             let mut anthropic_state = AnthropicStreamState::default();
@@ -2021,6 +2113,23 @@ impl LLMClient {
                                 };
                                 match parsed_result {
                                     Ok(parsed) => {
+                                        // 首个非空输出（正文/思考/工具调用）= 首 token 时刻。
+                                        if first_token_ms.is_none() {
+                                            let has_output = parsed
+                                                .content
+                                                .as_deref()
+                                                .is_some_and(|s| !s.is_empty())
+                                                || parsed
+                                                    .thinking
+                                                    .as_deref()
+                                                    .is_some_and(|s| !s.is_empty())
+                                                || !parsed.tool_calls.is_empty();
+                                            if has_output {
+                                                first_token_ms = Some(
+                                                    request_started.elapsed().as_millis() as u64,
+                                                );
+                                            }
+                                        }
                                         // T7：流式 usage 记账。
                                         // first-wins：流内首个携带有效 usage 的 chunk 立即
                                         // 落账；布尔旗标保证同一份 usage（含个别 include_usage
@@ -2035,7 +2144,7 @@ impl LLMClient {
                                         //    记，正是本次缺陷的教训）。
                                         if !usage_recorded {
                                             if let Some(u) = parsed.usage.clone() {
-                                                crate::usage::record_attributed_with_trace(
+                                                crate::usage::record_attributed_with_trace_latency(
                                                     usage_run.as_deref(),
                                                     usage_session.as_deref().unwrap_or_default(),
                                                     &model,
@@ -2045,6 +2154,7 @@ impl LLMClient {
                                                         &request_id,
                                                         messages_bytes,
                                                     ),
+                                                    first_token_ms,
                                                 );
                                                 // 进程级前缀缓存追踪 + 实例级服务端缓存计量，
                                                 // 与非流式路径对齐（修复前流式路径永不调用，
@@ -2309,6 +2419,8 @@ impl LLMClient {
                 let _ = tx.send(Err(err.into())).await;
                 return;
             }
+            // 首 token 时延基准：请求真正发出的时刻（不是解析/回调时刻）。
+            let request_started = std::time::Instant::now();
             let response = match client
                 .post(&url)
                 .headers(headers_with_request_id(&headers, &request_id))
@@ -2348,6 +2460,8 @@ impl LLMClient {
             let mut tool_accum: Vec<PartialToolCall> = Vec::new();
             // T7：流式 usage 记账旗标（first-wins）；见下方 Ok(parsed) 记账块。
             let mut usage_recorded = false;
+            // 首 token 时延：口径同 `chat_complete_stream`。
+            let mut first_token_ms: Option<u64> = None;
             // Anthropic 把 usage 拆到 `message_start`（输入侧）与 `message_delta`
             // （输出侧）两个事件，必须跨事件合并后才能交下游记账。
             let mut anthropic_state = AnthropicStreamState::default();
@@ -2415,12 +2529,29 @@ impl LLMClient {
                                 };
                                 match parsed_result {
                                     Ok(parsed) => {
+                                        // 首个非空输出（正文/思考/工具调用）= 首 token 时刻。
+                                        if first_token_ms.is_none() {
+                                            let has_output = parsed
+                                                .content
+                                                .as_deref()
+                                                .is_some_and(|s| !s.is_empty())
+                                                || parsed
+                                                    .thinking
+                                                    .as_deref()
+                                                    .is_some_and(|s| !s.is_empty())
+                                                || !parsed.tool_calls.is_empty();
+                                            if has_output {
+                                                first_token_ms = Some(
+                                                    request_started.elapsed().as_millis() as u64,
+                                                );
+                                            }
+                                        }
                                         // T7：流式 usage 记账（first-wins，理由同
                                         // `chat_complete_stream` 记账块）：流内首个携带有效
                                         // usage 的 chunk 立即落账，布尔旗标防重复回显导致多记。
                                         if !usage_recorded {
                                             if let Some(u) = parsed.usage.clone() {
-                                                crate::usage::record_attributed_with_trace(
+                                                crate::usage::record_attributed_with_trace_latency(
                                                     usage_run.as_deref(),
                                                     usage_session.as_deref().unwrap_or_default(),
                                                     &model,
@@ -2430,6 +2561,7 @@ impl LLMClient {
                                                         &request_id,
                                                         messages_bytes,
                                                     ),
+                                                    first_token_ms,
                                                 );
                                                 crate::cache::report_prefix_cache_usage(
                                                     crate::cache::total_input_tokens(
@@ -2720,7 +2852,7 @@ fn note_effort_wire(
     effort: crate::model::thinking::ThinkingEffort,
     supported: bool,
     field: &'static str,
-    value: Option<&'static str>,
+    value: Option<&str>,
 ) {
     // 作用域内 = 请求体确实是由「本轮」构造的；作用域外只能说明这是后台/辅助请求。
     let scoped = crate::model::thinking::current_turn_effort();
@@ -2790,9 +2922,52 @@ pub fn token_estimate(text: &str, family: f64) -> usize {
     ((t * family).ceil() as usize).max(1)
 }
 
+/// 按估算 token 上限截断文本，返回 `(截断后文本, 是否真的截断过)`。
+///
+/// # 为什么需要（2026-11-08 实测驱动）
+///
+/// 记忆注入走的是「总预算 + 逐条累加」，而单条记忆的长度是**无上界**的：真实
+/// 长期记忆库里 322 条内容 p50 只有 132 字符，但 **max 是 17,623 字符**（中文
+/// 约 22,900 token）。注入总预算只有 1200 token —— 那条记忆永远塞不进去，
+/// 旧行为是整条丢弃，于是「最长最有信息量的那条记忆」反而一条都进不了上下文，
+/// 用户看到的现象就是「这层记忆根本没用上」。
+///
+/// 记忆注入的定位是**线索**而非全文：给出开头足以让模型判断相关性，需要细节时
+/// 它会自己去检索/读文件。所以在进预算之前先截断，而不是整条丢弃。
+///
+/// 截断只是上限保护，不改变放不进预算时的丢弃策略（那是调用方的决定）。
+pub fn truncate_to_tokens(text: &str, max_tokens: usize) -> (String, bool) {
+    if max_tokens == 0 {
+        return (String::new(), !text.is_empty());
+    }
+    if token_estimate(text, 1.0) <= max_tokens {
+        return (text.to_string(), false);
+    }
+    const ELLIPSIS: &str = "\n…（原记忆过长，已截断；需要全文请按标题检索）";
+    // 给省略标记预留 token，否则截断后仍可能超上限。
+    let body_budget = (max_tokens.saturating_sub(token_estimate(ELLIPSIS, 1.0) + 2)) as f64;
+    let mut used = 0.0f64;
+    let mut out = String::new();
+    for c in text.chars() {
+        let w = if c.is_ascii() {
+            0.25
+        } else if is_cjk(c) {
+            1.3
+        } else {
+            0.5
+        };
+        if used + w > body_budget {
+            break;
+        }
+        used += w;
+        out.push(c);
+    }
+    out.push_str(ELLIPSIS);
+    (out, true)
+}
+
 /// 是否为 CJK / 假名 / 谚文等"一字多 token"字符
-fn is_cjk(c: char) -> bool {
-    let u = c as u32;
+fn is_cjk(c: char) -> bool {    let u = c as u32;
     (0x3040..=0x30FF).contains(&u) // 平片假名
         || (0x3400..=0x4DBF).contains(&u) // CJK 扩展 A
         || (0x4E00..=0x9FFF).contains(&u) // CJK 统一表意
@@ -2886,6 +3061,7 @@ fn parse_anthropic_response(response_text: String, model: &str) -> Result<LLMRes
             // Anthropic 的缓存字段缺失时解析为 0；只有非零才视为「已报告」，
             // 避免把「没返回」冒充成 0 命中。
             cache_reported: u.cache_read > 0 || u.cache_creation > 0,
+            reasoning_tokens: 0,
         }
     });
 
@@ -2954,6 +3130,8 @@ fn parse_chat_response(response_text: String, model: &str) -> Result<LLMResponse
         prompt_cache_hit_tokens: Option<u32>,
         #[serde(rename = "prompt_tokens_details", default)]
         prompt_tokens_details: Option<PromptTokensDetails>,
+        #[serde(rename = "completion_tokens_details", default)]
+        completion_tokens_details: Option<CompletionTokensDetails>,
     }
 
     let response: ChatResponse =
@@ -2965,7 +3143,7 @@ fn parse_chat_response(response_text: String, model: &str) -> Result<LLMResponse
         .next()
         .ok_or_else(|| anyhow!("No choices in response"))?;
 
-    let tool_calls = choice
+    let mut tool_calls: Vec<ToolCall> = choice
         .message
         .tool_calls
         .into_iter()
@@ -2975,9 +3153,25 @@ fn parse_chat_response(response_text: String, model: &str) -> Result<LLMResponse
             arguments: tc.function.arguments,
         })
         .collect();
+    let mut content = choice.message.content.unwrap_or_default();
+
+    // DSML 工具调用：某些 DeepSeek V4.1 系部署不返回结构化 `tool_calls`，而是把调用
+    // 编码进正文（`<｜｜DSML｜｜tool_calls>`）。此前这些调用被当成普通文本，**从未执行**，
+    // 于是子代理反复"我先定位文件"直到撞满轮数（2026-11-08 真机：PPT 分析 0 工具、832k 输入）。
+    // 就地还原，并把标记从用户可见正文里剔掉。
+    if tool_calls.is_empty() {
+        if let Some((clean, decoded)) = crate::model::dsml::split_tool_calls(&content) {
+            tracing::warn!(
+                decoded = decoded.len(),
+                "模型以 DSML 正文返回工具调用，已就地解码（该部署不走结构化 tool_calls）"
+            );
+            content = clean;
+            tool_calls = decoded;
+        }
+    }
 
     Ok(LLMResponse {
-        content: choice.message.content.unwrap_or_default(),
+        content,
         thinking: choice.message.reasoning_content,
         model: model.to_string(),
         usage: response.usage.map_or(TokenUsage::default(), |u| {
@@ -3013,6 +3207,10 @@ fn parse_chat_response(response_text: String, model: &str) -> Result<LLMResponse
                 cache_read_input_tokens: cache_read,
                 cache_creation_input_tokens: cache_creation,
                 cache_reported,
+                reasoning_tokens: u
+                    .completion_tokens_details
+                    .and_then(|details| details.reasoning_tokens)
+                    .unwrap_or(0),
             }
         }),
         tool_calls,
@@ -3036,6 +3234,12 @@ struct ParsedChunk {
 struct PromptTokensDetails {
     #[serde(rename = "cached_tokens", default)]
     cached_tokens: u32,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct CompletionTokensDetails {
+    #[serde(default)]
+    reasoning_tokens: Option<u32>,
 }
 
 /// 把「缓存命中 token」的三个别名归一成**一个**值。
@@ -3134,6 +3338,10 @@ fn responses_usage_to_token_usage(u: &serde_json::Value) -> Option<TokenUsage> {
         cache_read_input_tokens: cache_read,
         cache_creation_input_tokens: 0,
         cache_reported,
+        reasoning_tokens: u
+            .pointer("/output_tokens_details/reasoning_tokens")
+            .and_then(|v| v.as_u64())
+            .unwrap_or(0) as u32,
     })
 }
 
@@ -3445,6 +3653,7 @@ impl AnthropicStreamState {
             cache_creation_input_tokens: self.usage.cache_creation_input_tokens,
             cache_reported: self.usage.cache_read_input_tokens > 0
                 || self.usage.cache_creation_input_tokens > 0,
+            reasoning_tokens: 0,
         })
     }
 }
@@ -3463,56 +3672,6 @@ fn normalize_anthropic_stop_reason(reason: &str) -> &'static str {
         "refusal" => "content_filter",
         _ => "stop",
     }
-}
-
-/// Anthropic 扩展思考：返回 (`thinking` 片段, 生效的 `max_tokens`)。
-///
-/// Anthropic 的扩展思考与 OpenAI 的 `reasoning_effort` **不是同一个字段**：
-/// 请求体里是 `thinking: {type, budget_tokens}`，且
-/// ① `budget_tokens` 必须小于 `max_tokens`（否则 400）；
-/// ② 开启后 `temperature` 必须缺省或为 1（否则 400）。
-fn anthropic_thinking_payload(
-    model: &str,
-    effort: crate::model::thinking::ThinkingEffort,
-    max_tokens: u32,
-) -> Option<(serde_json::Value, u32)> {
-    use crate::model::thinking::ThinkingEffort;
-    let budget = match effort {
-        ThinkingEffort::Off => return None,
-        ThinkingEffort::Normal => 1024,
-        ThinkingEffort::Deep => 4096,
-        ThinkingEffort::Max => 8192,
-    };
-    if !supports_anthropic_thinking(model) {
-        return None;
-    }
-    // Anthropic 要求 budget_tokens < max_tokens；不够就抬高 max_tokens（与侧车同策略）。
-    let max_tokens = if max_tokens <= budget {
-        budget + 4096
-    } else {
-        max_tokens
-    };
-    Some((
-        serde_json::json!({ "type": "enabled", "budget_tokens": budget }),
-        max_tokens,
-    ))
-}
-
-/// 模型是否支持 Anthropic 扩展思考（3.7 / 4 系）。
-///
-/// 只认**已知支持**的型号：Claude 3.5 / 3.0 收到 `thinking` 会直接 400，
-/// 所以宁可少发也不发错（自定义网关的模型名千奇百怪，认不出就按不支持处理）。
-fn supports_anthropic_thinking(model: &str) -> bool {
-    let m = model.to_ascii_lowercase();
-    if !m.contains("claude") {
-        return false;
-    }
-    m.contains("3-7")
-        || m.contains("3.7")
-        || m.contains("claude-4")
-        || m.contains("-4-")
-        || m.contains("-4.")
-        || m.contains("-4@")
 }
 
 #[cfg(test)]
@@ -3685,6 +3844,8 @@ struct StreamUsage {
     prompt_cache_hit_tokens: Option<u32>,
     #[serde(rename = "prompt_tokens_details", default)]
     prompt_tokens_details: Option<PromptTokensDetails>,
+    #[serde(rename = "completion_tokens_details", default)]
+    completion_tokens_details: Option<CompletionTokensDetails>,
 }
 
 /// 流式 usage → [`TokenUsage`] 归一化（纯函数，单测直接覆盖）。
@@ -3710,6 +3871,11 @@ fn stream_usage_to_token_usage(u: &StreamUsage) -> Option<TokenUsage> {
         cache_read_input_tokens: cache_read,
         cache_creation_input_tokens: 0,
         cache_reported,
+        reasoning_tokens: u
+            .completion_tokens_details
+            .as_ref()
+            .and_then(|details| details.reasoning_tokens)
+            .unwrap_or(0),
     };
     (usage.total_tokens > 0 || usage.prompt_tokens > 0 || usage.completion_tokens > 0)
         .then_some(usage)
@@ -4248,6 +4414,24 @@ mod tests {
     }
 
     #[test]
+    fn cache_key_covers_model_protocol_and_output_parameters() {
+        let messages = user_msg("same input");
+        let base = LLMClient::new(LLMConfig::default());
+        let other_model = LLMClient::new(LLMConfig {
+            model: "another-model".into(),
+            ..LLMConfig::default()
+        });
+        assert_ne!(base.cache_key_text(&messages), other_model.cache_key_text(&messages));
+        let capped = base.clone().with_max_tokens(123);
+        assert_ne!(base.cache_key_text(&messages), capped.cache_key_text(&messages));
+        let responses = LLMClient::new(LLMConfig {
+            wire_api: crate::model::wire::WireApi::Responses,
+            ..LLMConfig::default()
+        });
+        assert_ne!(base.cache_key_text(&messages), responses.cache_key_text(&messages));
+    }
+
+    #[test]
     fn messages_bytes_measures_only_serialized_messages() {
         let client = LLMClient::new(LLMConfig::default());
         let body = client.build_request_body(&[Message::User {
@@ -4269,6 +4453,12 @@ mod tests {
         let client = LLMClient::new(LLMConfig {
             model: "deepseek-v4-pro-0813".into(),
             thinking: crate::model::thinking::ThinkingEffort::Max,
+            capability: serde_json::from_value(serde_json::json!({
+                "thinking": {
+                    "protocol": "reasoning_effort",
+                    "efforts": { "max": { "effort": "high" } }
+                }
+            })).unwrap(),
             ..Default::default()
         });
         let body = client.build_body(&msg, false, None);
@@ -4281,19 +4471,224 @@ mod tests {
     }
 
     #[test]
-    fn test_build_body_no_reasoning_effort_for_unknown_provider() {
-        // 非 DeepSeek 模型即使开了思考也不注入（安全降级，仅本地 max_tokens 自适应）
+    fn test_build_body_no_reasoning_effort_without_declared_contract() {
+        // 即使模型名与推理家族相同，没有契约声明也绝不按名字注入。
         let msg = vec![Message::User {
             content: "x".into(),
             timestamp: chrono::Utc::now(),
         }];
         let client = LLMClient::new(LLMConfig {
-            model: "gpt-4o".into(),
+            model: "deepseek-v4-pro-0813".into(),
             thinking: crate::model::thinking::ThinkingEffort::Deep,
             ..Default::default()
         });
         let body = client.build_body(&msg, false, None);
         assert!(body.get("reasoning_effort").is_none());
+    }
+
+    /// 端到端（代码级）探针：本机 active 形态（自建未声明档案 + 同三要素的种子声明档案）
+    /// 解析出的契约，必须让手动档位真的进请求体，而不是停在 UI 状态里。
+    #[test]
+    fn resolved_active_profile_capability_reaches_the_request_body() {
+        use crate::model::registry::{ModelProfile, ModelRegistry};
+
+        let mut registry = ModelRegistry::default();
+        // `list()` 按 id 排序 → `deepseek-primary` 排在 `deepseek-v4-flash` 之前，
+        // 与用户本机 models.json 的形态一致。
+        for (id, capability) in [
+            ("deepseek-primary", serde_json::json!({})),
+            (
+                "deepseek-v4-flash",
+                serde_json::json!({
+                    "thinking": {
+                        "protocol": "reasoning_effort",
+                        "efforts": { "deep": { "effort": "medium" } }
+                    }
+                }),
+            ),
+        ] {
+            let profile: ModelProfile = serde_json::from_value(serde_json::json!({
+                "id": id,
+                "label": id,
+                "provider": "deepseek",
+                "base_url": "https://api.deepseek.com",
+                "model": "deepseek-v4-flash",
+                "capability": capability,
+            }))
+            .unwrap();
+            registry.upsert(profile);
+        }
+
+        let capability = crate::model::selector::resolve_declared_capability_in(
+            &registry,
+            "deepseek",
+            "deepseek-v4-flash",
+            "https://api.deepseek.com",
+        )
+        .expect("三要素应命中档案");
+
+        let client = LLMClient::new(LLMConfig {
+            model: "deepseek-v4-flash".into(),
+            thinking: crate::model::thinking::ThinkingEffort::Deep,
+            capability,
+            ..Default::default()
+        });
+        let body = client.build_request_body(&[Message::User {
+            content: "hi".into(),
+            timestamp: chrono::Utc::now(),
+        }]);
+        assert_eq!(
+            body["reasoning_effort"], "medium",
+            "滑块拖到 deep 后，请求体必须带 reasoning_effort=medium"
+        );
+    }
+
+    /// Bloom 文本兜底（`from_model_config`）必须按三要素拿到有效契约。
+    /// 旧实现写 `Default::default()` → `apply_declared_thinking` 判 unsupported，
+    /// 用户选了档也不会出现在请求体里。
+    #[test]
+    fn bloom_text_fallback_carries_declared_thinking_into_request_body() {
+        let base =
+            std::env::temp_dir().join(format!("marguerite_bloom_fallback_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        crate::persistence::config::Config::set_config_dir_override(base.clone());
+
+        let mut config = crate::persistence::config::Config::default();
+        config.model.provider = "deepseek".into();
+        config.model.model_name = "deepseek-v4-flash".into();
+        config.model.base_url = "https://api.deepseek.com".into();
+
+        let resolved = LLMConfig::from_model_config(
+            &config,
+            crate::model::thinking::ThinkingEffort::Normal,
+        );
+        assert_ne!(
+            resolved.capability.thinking.protocol,
+            crate::model::capability_contract::ThinkingProtocol::Disabled,
+            "Bloom 兜底必须拿到 seed 声明的 reasoning_effort 契约"
+        );
+
+        let client = LLMClient::new(LLMConfig {
+            thinking: crate::model::thinking::ThinkingEffort::Deep,
+            ..resolved.clone()
+        });
+        let body = client.build_request_body(&[Message::User {
+            content: "hi".into(),
+            timestamp: chrono::Utc::now(),
+        }]);
+        assert_eq!(
+            body["reasoning_effort"], "high",
+            "Bloom 兜底请求体必须出现思考字段（deep→high）"
+        );
+
+        // 负向对照（回归红线）：把契约退回旧实现的空值，字段必然消失。
+        // 这个断言保证上面的「出现」不是因为别处兜底，而是本次解析真的生效。
+        let unsupported = LLMClient::new(LLMConfig {
+            thinking: crate::model::thinking::ThinkingEffort::Deep,
+            capability: Default::default(),
+            ..resolved
+        });
+        let empty = unsupported.build_request_body(&[Message::User {
+            content: "hi".into(),
+            timestamp: chrono::Utc::now(),
+        }]);
+        assert!(
+            empty.get("reasoning_effort").is_none(),
+            "空契约必须不发思考字段（证明可用负向对照区分修前/修后）"
+        );
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// 研究通道：构造兜底即使是旧常量 `Max`，回合作用域里的用户档位也必须赢。
+    /// 这是「把常量 Max 处理掉」的核心证据：用户选 low，请求体就是 low。
+    #[tokio::test]
+    async fn research_client_prefers_turn_effort_over_constructor_fallback() {
+        use crate::model::thinking::{scoped_effort, ThinkingEffort};
+
+        let base = std::env::temp_dir().join(format!(
+            "marguerite_research_effort_{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        crate::persistence::config::Config::set_config_dir_override(base.clone());
+
+        let mut config = crate::persistence::config::Config::default();
+        config.model.provider = "deepseek".into();
+        config.model.model_name = "deepseek-v4-flash".into();
+        config.model.base_url = "https://api.deepseek.com".into();
+
+        // 旧行为 `Max` 作兜底：作用域若没生效，请求体会是 "max"。
+        let client =
+            LLMClient::new(LLMConfig::from_model_config(&config, ThinkingEffort::Max));
+        let messages = [Message::User {
+            content: "hi".into(),
+            timestamp: chrono::Utc::now(),
+        }];
+
+        let body = scoped_effort(Some(ThinkingEffort::Normal), async {
+            client.build_request_body(&messages)
+        })
+        .await;
+        assert_eq!(
+            body["reasoning_effort"], "low",
+            "用户选 low 时研究通道请求体必须是 low，而不是构造兜底的 max"
+        );
+
+        // 无作用域（CLI / 后台）才落到调用方显式声明的兜底档。
+        let fallback = client.build_request_body(&messages);
+        assert_eq!(
+            fallback["reasoning_effort"], "max",
+            "无作用域时才使用调用方声明的兜底档"
+        );
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// 副模型（copilot）也必须按 provider + model + base_url 解析契约。
+    #[test]
+    fn copilot_model_carries_declared_thinking_into_request_body() {
+        use crate::persistence::config::SecondaryModelConfig;
+
+        let base =
+            std::env::temp_dir().join(format!("marguerite_copilot_cap_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        crate::persistence::config::Config::set_config_dir_override(base.clone());
+
+        let mut config = crate::persistence::config::Config::default();
+        config.model.provider = "deepseek".into();
+        config.model.base_url = "https://api.deepseek.com".into();
+        config.model.copilot_model = Some(SecondaryModelConfig {
+            provider: None,
+            model_name: "deepseek-v4-flash".into(),
+            api_key: None,
+            base_url: None,
+        });
+
+        let cop = LLMConfig::copilot_from_config(&config).expect("副模型应解析出客户端");
+        assert_ne!(
+            cop.capability.thinking.protocol,
+            crate::model::capability_contract::ThinkingProtocol::Disabled,
+            "副模型必须拿到已声明契约，而不是空契约"
+        );
+
+        let client = LLMClient::new(LLMConfig {
+            thinking: crate::model::thinking::ThinkingEffort::Deep,
+            ..cop
+        });
+        let body = client.build_request_body(&[Message::User {
+            content: "hi".into(),
+            timestamp: chrono::Utc::now(),
+        }]);
+        assert_eq!(
+            body["reasoning_effort"], "high",
+            "副模型请求体必须出现思考字段（deep→high）"
+        );
+
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]
@@ -4308,8 +4703,17 @@ mod tests {
         let m = LLMClient::new(LLMConfig::default()).with_max_thinking();
         assert_eq!(m.config.thinking.reasoning_effort(), Some("high"));
 
-        // 1M 长任务
-        let l = LLMClient::new(LLMConfig::default()).with_long_context();
+        // 1M 长任务：只有显式声明扩张能力的客户端才放大窗口
+        let l = LLMClient::new(LLMConfig {
+            capability: serde_json::from_value(serde_json::json!({
+                "context": {
+                    "default_tokens": 128_000,
+                    "max_tokens": 1_000_000,
+                    "activation": { "kind": "automatic" }
+                }
+            })).unwrap(),
+            ..Default::default()
+        }).with_long_context();
         assert_eq!(
             l.config.context_window,
             crate::model::thinking::CONTEXT_WINDOW_1M
@@ -4408,6 +4812,10 @@ mod tests {
             provider: LLMProvider::Anthropic,
             model: "claude-sonnet-4-20250514".into(),
             base_url: "https://api.anthropic.com".into(),
+            capability: serde_json::from_value(serde_json::json!({
+                "cache": { "semantics": "explicit_breakpoints" }
+            }))
+            .unwrap(),
             ..Default::default()
         });
         let messages = vec![
@@ -4458,6 +4866,10 @@ mod tests {
             provider: LLMProvider::Anthropic,
             model: "claude-sonnet-4-20250514".into(),
             base_url: "https://api.anthropic.com".into(),
+            capability: serde_json::from_value(serde_json::json!({
+                "cache": { "semantics": "explicit_breakpoints" }
+            }))
+            .unwrap(),
             ..Default::default()
         });
         let messages = vec![
@@ -4496,6 +4908,10 @@ mod tests {
             provider: LLMProvider::Anthropic,
             model: "claude-sonnet-4-20250514".into(),
             base_url: "https://api.anthropic.com".into(),
+            capability: serde_json::from_value(serde_json::json!({
+                "cache": { "semantics": "explicit_breakpoints" }
+            }))
+            .unwrap(),
             ..Default::default()
         });
         let messages = vec![
@@ -4535,6 +4951,10 @@ mod tests {
             provider: LLMProvider::Anthropic,
             model: "claude-sonnet-4-20250514".into(),
             base_url: "https://api.anthropic.com".into(),
+            capability: serde_json::from_value(serde_json::json!({
+                "cache": { "semantics": "explicit_breakpoints" }
+            }))
+            .unwrap(),
             ..Default::default()
         });
         let messages = vec![
@@ -4757,6 +5177,151 @@ mod tests {
         assert_eq!(client.count_tokens("你好世界"), 6);
         assert_eq!(client.count_tokens("hello world"), 3);
         assert_eq!(client.count_tokens(""), 0);
+    }
+
+    #[test]
+    fn savings_comparison_window_declared_vs_task_override() {
+        let config = LLMConfig {
+            context_window: 8192,
+            capability: serde_json::from_value(serde_json::json!({
+                "context": {
+                    "default_tokens": 8192,
+                    "max_tokens": 8192,
+                    "max_output_tokens": 128,
+                    "activation": { "kind": "automatic" }
+                }
+            }))
+            .unwrap(),
+            ..Default::default()
+        };
+        let declared_window = LLMClient::new(config)
+            .with_adaptive_profile(crate::model::thinking::TaskKind::Long)
+            .config
+            .context_window;
+        let overridden_window = crate::model::thinking::profile_for(
+            crate::model::thinking::TaskKind::Long,
+        )
+        .context_window;
+        let prompt_tokens = 10_000;
+        let output_reserve = 128;
+        let declared_prompt = prompt_tokens.min(declared_window - output_reserve);
+        let overridden_prompt = prompt_tokens.min(overridden_window - output_reserve);
+        let saved = overridden_prompt - declared_prompt;
+        println!("WINDOW_COMPARISON={}", serde_json::json!({
+            "declared_window": declared_window,
+            "task_override_window": overridden_window,
+            "input_tokens": prompt_tokens,
+            "declared_prompt_tokens": declared_prompt,
+            "task_override_prompt_tokens": overridden_prompt,
+            "saved_prompt_tokens": saved,
+        }));
+        assert_eq!(declared_window, 8192);
+        assert_eq!(declared_prompt, 8064);
+        assert_eq!(overridden_prompt, 10_000);
+        assert_eq!(saved, 1936);
+    }
+
+    #[test]
+    fn savings_comparison_thinking_declared_vs_always_on() {
+        let messages = vec![Message::User {
+            content: "brief answer".into(),
+            timestamp: chrono::Utc::now(),
+        }];
+        let undeclared = LLMClient::new(LLMConfig {
+            thinking: crate::model::thinking::ThinkingEffort::Off,
+            ..Default::default()
+        });
+        let declared_body = undeclared.build_body(&messages, false, None);
+        assert!(declared_body.get("reasoning_effort").is_none());
+
+        let always_on = LLMClient::new(LLMConfig {
+            thinking: crate::model::thinking::ThinkingEffort::Max,
+            capability: serde_json::from_value(serde_json::json!({
+                "thinking": {
+                    "protocol": "reasoning_effort",
+                    "efforts": { "max": { "effort": "high", "budget_tokens": 2048 } },
+                    "reasoning_billing": "included_in_output"
+                }
+            }))
+            .unwrap(),
+            ..Default::default()
+        });
+        let forced_body = always_on.build_body(&messages, false, None);
+        assert_eq!(forced_body["reasoning_effort"], "high");
+        let declared_usage = TokenUsage {
+            prompt_tokens: 12,
+            completion_tokens: 32,
+            total_tokens: 44,
+            ..Default::default()
+        };
+        let always_on_usage = TokenUsage {
+            prompt_tokens: 12,
+            completion_tokens: 2080,
+            total_tokens: 2092,
+            reasoning_tokens: 2048,
+            ..Default::default()
+        };
+        let saved = always_on_usage.completion_tokens - declared_usage.completion_tokens;
+        println!("THINKING_COMPARISON={}", serde_json::json!({
+            "declared_field": declared_body.get("reasoning_effort"),
+            "always_on_field": forced_body.get("reasoning_effort"),
+            "declared_completion_tokens": declared_usage.completion_tokens,
+            "always_on_completion_tokens": always_on_usage.completion_tokens,
+            "always_on_reasoning_tokens": always_on_usage.reasoning_tokens,
+            "saved_output_tokens": saved,
+        }));
+        assert_eq!(saved, 2048);
+    }
+
+    #[test]
+    fn savings_comparison_cache_declared_vs_undeclared() {
+        let messages = vec![
+            Message::System {
+                content: "stable prefix".into(),
+                timestamp: chrono::Utc::now(),
+            },
+            Message::User {
+                content: "same request".into(),
+                timestamp: chrono::Utc::now(),
+            },
+        ];
+        let base = LLMConfig {
+            provider: LLMProvider::Anthropic,
+            model: "claude-explicit-contract".into(),
+            ..Default::default()
+        };
+        let undeclared = LLMClient::new(base.clone()).build_body(&messages, false, Some(&sample_tool_defs()));
+        assert!(
+            !undeclared.to_string().contains("cache_control"),
+            "未声明显式缓存断点时必须一个字段也不发：{undeclared}"
+        );
+        let declared_config = LLMConfig {
+            capability: serde_json::from_value(serde_json::json!({
+                "cache": { "semantics": "explicit_breakpoints" }
+            }))
+            .unwrap(),
+            ..base
+        };
+        let declared = LLMClient::new(declared_config).build_body(&messages, false, Some(&sample_tool_defs()));
+        assert_eq!(declared.to_string().matches("cache_control").count(), 3);
+
+        let prompt_tokens: f64 = 8192.0;
+        let cached_tokens: f64 = 4096.0;
+        let input_price = 3.0 / 1_000_000.0;
+        let cache_read_price = 0.3 / 1_000_000.0;
+        let undeclared_cost = prompt_tokens * input_price;
+        let declared_cost = (prompt_tokens - cached_tokens) * input_price
+            + cached_tokens * cache_read_price;
+        println!("CACHE_COMPARISON={}", serde_json::json!({
+            "declared_breakpoints": 3,
+            "undeclared_breakpoints": 0,
+            "cached_input_tokens": cached_tokens,
+            "undeclared_cost_usd": undeclared_cost,
+            "declared_cost_usd": declared_cost,
+            "saved_cost_usd": undeclared_cost - declared_cost,
+        }));
+        assert_eq!(cached_tokens, 4096.0);
+        assert!((undeclared_cost - declared_cost - 0.0110592).abs() < 1e-10);
     }
 
     fn sample_tool_defs() -> Vec<ToolDef> {

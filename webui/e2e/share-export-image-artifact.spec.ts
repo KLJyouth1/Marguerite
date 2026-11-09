@@ -90,7 +90,7 @@ test.describe('Share export with an image artifact', () => {
     await page.route('**/api/v1/artifacts/**', route => fulfillPng(route))
     await seedHistory(page)
     await page.goto(CONTROL_URL + 'chat?session=' + encodeURIComponent(SESSION_KEY))
-    await page.waitForSelector('.conn-pill', { timeout: 10000 })
+    await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
 
     // The assistant thumbnail must be a real, loaded <img> (its src is the
     // blob: URL) before we capture — otherwise the clone has nothing to embed.

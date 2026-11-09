@@ -45,6 +45,7 @@ import {
 } from '@codemirror/language'
 import { tags } from '@lezer/highlight'
 import type { Extension } from '@codemirror/state'
+import { registerScriptAdapter } from '@/workbench/commands/adapters'
 
 const props = withDefaults(defineProps<{
   modelValue: string
@@ -233,8 +234,19 @@ function readonlyExtension(): Extension {
   return [EditorState.readOnly.of(props.readonly), EditorView.editable.of(!props.readonly)]
 }
 
+const commandRevision = ref(0)
+watch(() => props.modelValue, () => { commandRevision.value += 1 })
+let unregisterScript: (() => void) | null = null
+
 onMounted(async () => {
   if (!hostEl.value) return
+  unregisterScript = registerScriptAdapter({
+    getPath: () => props.path,
+    getValue: () => props.modelValue,
+    setValue: next => emit('update:modelValue', next),
+    getRevision: () => commandRevision.value,
+    isReadonly: () => props.readonly,
+  })
   view = new EditorView({
     parent: hostEl.value,
     state: EditorState.create({
@@ -274,6 +286,7 @@ watch(() => props.active, (active) => {
 })
 
 onBeforeUnmount(() => {
+  unregisterScript?.()
   view?.destroy()
   view = null
 })

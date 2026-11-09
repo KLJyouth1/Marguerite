@@ -223,6 +223,36 @@ def test_resolve_provider_config_includes_base_url(monkeypatch, tmp_path) -> Non
     assert base_url == "https://my-vllm.local/v1"
 
 
+def test_resolve_provider_config_logs_broken_config_before_env_fallback(
+    monkeypatch, tmp_path
+) -> None:
+    import importlib
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+
+    from opensquilla.skills.creator import proposer
+
+    class _BrokenGatewayConfig:
+        @staticmethod
+        def load(_path):
+            raise ValueError("invalid TOML")
+
+    monkeypatch.setattr(
+        importlib,
+        "import_module",
+        lambda name: SimpleNamespace(GatewayConfig=_BrokenGatewayConfig),
+    )
+    logger = MagicMock()
+    monkeypatch.setattr(proposer, "_log", logger)
+    monkeypatch.setenv("OPENSQUILLA_GATEWAY_CONFIG_PATH", str(tmp_path / "broken.toml"))
+
+    assert proposer._resolve_provider_from_config() == (None, None, None, None)
+    logger.warning.assert_called_once_with(
+        "meta_skill_fill_slots.config_resolution_failed",
+        error_type="ValueError",
+    )
+
+
 def test_slot_filler_rejects_yaml_unsafe_strings() -> None:
     """N2: Pydantic validators reject control chars / quotes that would
     break YAML rendering."""

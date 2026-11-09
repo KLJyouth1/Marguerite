@@ -143,7 +143,7 @@ fn main() {
         println!("cargo:rerun-if-changed=../../plugins");
     } else {
         println!(
-            "cargo:warning=插件清单源目录缺失：{} —— 安装版插件清单将为空（market.list 0 条插件）",
+            "cargo:warning=插件清单源目录缺失：{} —— 保留既有 resources/plugins 副本；若副本陈旧，安装版也会携带陈旧清单",
             plugins_src.display()
         );
 }
@@ -284,8 +284,8 @@ fn main() {
         ensure_synced("内嵌网关控制台 static/dist", &failures);
     } else {
         println!(
-            "cargo:warning=webui/dist 缺失（{}，需含 index.html）—— 内嵌网关的 Control UI \
-             将不可用（桌面端显示「资源不可用」）。请先在 webui/ 执行 npm run build",
+            "cargo:warning=webui/dist 缺失（{}，需含 index.html）—— 保留既有 static/dist 副本；\
+             若该副本也缺失或陈旧，Control UI 将不可用或过期。请先在 webui/ 执行 npm run build",
             control_ui_src.display()
         );
     }
@@ -320,7 +320,7 @@ fn main() {
     //   · sidecar_*        —— utils/desktopSidecar.ts、platform/desktopBridge.ts
     //   · notify_turn_ended —— composables/useTurnNotification.ts
     //   · pet_overlay_*    —— views/PetOverlayView.vue
-    //   · task_overlay_*   —— views/TaskOverlayView.vue（hide 自关；move 供拖拽回退上报坐标）
+    //   · task_overlay_*   —— core taskBall RPC → TauriTaskBallHost（webview 不直接 invoke）
     //   · autostart_*      —— components/settings/SettingsAdvancedPanel.vue
     // 新增前端 invoke 时必须同步这里 + 对应 capability（main 走 capabilities/default.json，
     // 浮窗走 pet-overlay.json / task-overlay.json），两处缺一即失败。
@@ -377,6 +377,8 @@ fn main() {
             "reveal_path",
             "export_diagnostics_bundle",
             "diagnostics_export_status",
+            // 启动期诊断（只读）：主窗口启动页提示条经 utils/tauriBridge.ts 调用。
+            "app_startup_diagnostics",
             "app_version_info",
             "launch_downloader",
             "open_url",
@@ -487,11 +489,21 @@ fn is_nonempty_dir(p: &std::path::Path) -> bool {
 /// 误导性的"资源不存在"。实测已在 `webui/dist` 上发生：一个 CSS 瞬时没拷进去，
 /// `tauri_build` 只报 `resource path ... doesn't exist`，而该文件两侧其实都在。
 fn copy_dir_all(src: &std::path::Path, dst: &std::path::Path, failures: &mut Vec<String>) {
-    let Ok(entries) = std::fs::read_dir(src) else {
-        failures.push(format!("读取源目录失败: {}", src.display()));
-        return;
+    let entries = match std::fs::read_dir(src) {
+        Ok(entries) => entries,
+        Err(error) => {
+            failures.push(format!("读取源目录失败 {}: {error}", src.display()));
+            return;
+        }
     };
-    for entry in entries.flatten() {
+    for entry in entries {
+        let entry = match entry {
+            Ok(entry) => entry,
+            Err(error) => {
+                failures.push(format!("读取源目录条目失败 {}: {error}", src.display()));
+                continue;
+            }
+        };
         let path = entry.path();
         let target = dst.join(entry.file_name());
         if path.is_dir() {
@@ -527,11 +539,25 @@ fn copy_skills_dir_all(
     failures: &mut Vec<String>,
     skipped: &mut Vec<String>,
 ) {
-    let Ok(entries) = std::fs::read_dir(src) else {
-        failures.push(format!("读取源目录失败: {}", src.display()));
-        return;
+    let entries = match std::fs::read_dir(src) {
+        Ok(entries) => entries,
+        Err(error) => {
+            failures.push(format!("读取源目录失败 {}: {error}", src.display()));
+            return;
+        }
     };
-    for entry in entries.flatten() {
+    for entry in entries {
+        let entry = match entry {
+            Ok(entry) => entry,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                skipped.push(format!("目录条目瞬时消失（竞态跳过）: {error}"));
+                continue;
+            }
+            Err(error) => {
+                failures.push(format!("读取源目录条目失败 {}: {error}", src.display()));
+                continue;
+            }
+        };
         let path = entry.path();
         let target = dst.join(entry.file_name());
         if path.is_dir() {
@@ -577,31 +603,48 @@ fn copy_skills_dir_all(
 /// 安全边界：
 ///  · 只处理**目录与普通文件**，符号链接按文件处理（源有则保留、源无则删）；
 ///  · `.git/.hg/.svn` 等元数据目录**一律删除**（它们本就不该进入安装包）；
-///  · 删除失败（含并发下的 NotFound）不 panic —— 修剪是收敛动作，不是内容来源，
-///    真正的完整性由下一轮 copy 与 `ensure_synced` 保证。
+///  · 并发下的 NotFound 可忽略；其他读取/删除失败必须进入 `failures`，
+///    防止旧技能残留却被当作同步成功。
 fn prune_missing_entries(
     src: &std::path::Path,
     dst: &std::path::Path,
     failures: &mut Vec<String>,
 ) {
-    let Ok(entries) = std::fs::read_dir(dst) else {
-        return;
+    let entries = match std::fs::read_dir(dst) {
+        Ok(entries) => entries,
+        Err(error) => {
+            failures.push(format!("读取修剪目录失败 {}: {error}", dst.display()));
+            return;
+        }
     };
-    for entry in entries.flatten() {
+    for entry in entries {
+        let entry = match entry {
+            Ok(entry) => entry,
+            Err(error) => {
+                failures.push(format!("读取修剪目录条目失败 {}: {error}", dst.display()));
+                continue;
+            }
+        };
         let name = entry.file_name();
         let src_path = src.join(&name);
         let dst_path = entry.path();
         let is_dir = dst_path.is_dir();
 
         if is_dir && is_vcs_metadata_dir(&name) {
-            let _ = std::fs::remove_dir_all(&dst_path);
+            if let Err(error) = std::fs::remove_dir_all(&dst_path) {
+                if error.kind() != std::io::ErrorKind::NotFound {
+                    failures.push(format!("修剪元数据目录 {}: {error}", dst_path.display()));
+                }
+            }
             continue;
         }
         if is_dir {
             if src_path.is_dir() {
                 prune_missing_entries(&src_path, &dst_path, failures);
-            } else {
-                let _ = std::fs::remove_dir_all(&dst_path);
+            } else if let Err(error) = std::fs::remove_dir_all(&dst_path) {
+                if error.kind() != std::io::ErrorKind::NotFound {
+                    failures.push(format!("修剪目录 {}: {error}", dst_path.display()));
+                }
             }
             continue;
         }
@@ -891,11 +934,21 @@ fn copy_pyengine_dir_all(
     rel: &std::path::Path,
     failures: &mut Vec<String>,
 ) {
-    let Ok(entries) = std::fs::read_dir(src) else {
-        failures.push(format!("读取源目录失败: {}", src.display()));
-        return;
+    let entries = match std::fs::read_dir(src) {
+        Ok(entries) => entries,
+        Err(error) => {
+            failures.push(format!("读取源目录失败 {}: {error}", src.display()));
+            return;
+        }
     };
-    for entry in entries.flatten() {
+    for entry in entries {
+        let entry = match entry {
+            Ok(entry) => entry,
+            Err(error) => {
+                failures.push(format!("读取源目录条目失败 {}: {error}", src.display()));
+                continue;
+            }
+        };
         let path = entry.path();
         let child_rel = rel.join(entry.file_name());
         let target = dst.join(entry.file_name());
@@ -930,10 +983,21 @@ fn verify_pyengine_sync(
     rel: &std::path::Path,
     failures: &mut Vec<String>,
 ) {
-    let Ok(entries) = std::fs::read_dir(src) else {
-        return;
+    let entries = match std::fs::read_dir(src) {
+        Ok(entries) => entries,
+        Err(error) => {
+            failures.push(format!("校验时读取源目录失败 {}: {error}", src.display()));
+            return;
+        }
     };
-    for entry in entries.flatten() {
+    for entry in entries {
+        let entry = match entry {
+            Ok(entry) => entry,
+            Err(error) => {
+                failures.push(format!("校验时读取源目录条目失败 {}: {error}", src.display()));
+                continue;
+            }
+        };
         let name = entry.file_name();
         let child_rel = rel.join(name.clone());
         let s = entry.path();

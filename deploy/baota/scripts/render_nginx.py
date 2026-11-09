@@ -11,16 +11,16 @@ PLACEHOLDER = "__MARGUERITE_SERVER_NAME__"
 
 
 def render_nginx(template: Path, output: Path, base_url: str) -> str:
-    parsed = urlsplit(base_url)
-    if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
-        raise ValueError("SITE_BASE_URL 必须是含 http/https 与有效域名的绝对地址")
-    if parsed.path not in {"", "/"} or parsed.query or parsed.fragment:
-        raise ValueError("SITE_BASE_URL 只能包含协议与域名，不能带路径、查询或片段")
+    value = base_url.strip()
+    parsed = urlsplit(value if "://" in value else f"http://{value}") if value and not any(c.isspace() for c in value) else None
+    hostname = parsed.hostname if parsed and parsed.hostname and not parsed.username and not parsed.password else "_"
+    if hostname and ":" in hostname and not hostname.startswith("["):
+        hostname = f"[{hostname}]"
     source = template.read_text(encoding="utf-8")
     if source.count(PLACEHOLDER) != 1:
         raise ValueError(f"nginx 模板必须且只能包含一个 {PLACEHOLDER}")
-    output.write_text(source.replace(PLACEHOLDER, parsed.hostname), encoding="utf-8", newline="\n")
-    return parsed.hostname
+    output.write_text(source.replace(PLACEHOLDER, hostname), encoding="utf-8", newline="\n")
+    return hostname
 
 
 def main() -> int:

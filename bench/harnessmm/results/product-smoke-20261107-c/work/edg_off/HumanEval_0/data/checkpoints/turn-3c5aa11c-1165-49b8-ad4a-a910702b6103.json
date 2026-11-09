@@ -1,0 +1,10 @@
+{
+  "task_id": "turn-3c5aa11c-1165-49b8-ad4a-a910702b6103",
+  "session_id": "harnessmm.edg_off.HumanEval_0",
+  "title": "你在隔离工作区完成一个原子 HumanEval 代码任务 HumanEval/0。只围绕 solution.py 连续执行，不要组建团队或拆分子任务。工作区已有",
+  "status": "failed",
+  "completed_steps": [],
+  "side_effects": [],
+  "total_steps": 0,
+  "updated_at": 1793984226328
+}

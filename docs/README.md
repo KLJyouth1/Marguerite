@@ -68,11 +68,16 @@ See [Contributing](../CONTRIBUTING.md) for the individual gates and what each on
   code wins.
 
 `internal/`, `planning/`, `reports/`, `research/`, `uiux/`, `archive/`,
-`decisions/`, `legacy/`, `prd/`, `plans/`, `product/`, `qa/`, `design/` and
-`persona/` are excluded from the CLI-drift scan (`scripts/check-doc-cli-drift.py`) — they are
-history or working notes, not contract. Exclusion is a classification, never a
-silencing: a `docs/<sub>/` directory that is neither scanned nor listed here
-fails the gate instead of being skipped.
+`decisions/`, `legacy/`, `prd/`, `plans/`, `product/`, `qa/`, `design/`,
+`persona/`, `architecture/` and `knowledge/` are excluded from the CLI-drift scan
+(`scripts/check-doc-cli-drift.py`) — they are history, working notes, dated
+architecture audits or external-knowledge digests, not contract. The last two
+were verified per file on 2026-11-09: zero `marguerite <verb>` invocations
+between them, and a probe that did scan them (SCANNED 27 -> 33) found no drift.
+Exclusion is a classification, never a silencing: a `docs/<sub>/` directory that
+is neither scanned nor listed here fails the gate instead of being skipped, and
+any new directory of this kind must be verified the same way before it is added
+to the excluded list.
 
 The scan covers `docs/*.md` **plus** `docs/agents/*.md`: the split-out AGENTS.md
 volumes restate the route table, so they are held to it (they previously carried

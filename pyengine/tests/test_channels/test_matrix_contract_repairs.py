@@ -117,3 +117,45 @@ async def test_matrix_health_requires_a_live_sync_task(tmp_path) -> None:
     await channel._sync_task
 
     assert (await channel.health_check()).connected is False
+
+
+@pytest.mark.asyncio
+async def test_matrix_stream_rejects_missing_initial_event_id(tmp_path) -> None:
+    class Client:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        async def room_send(self, **kwargs):
+            self.calls += 1
+            return SimpleNamespace(event_id=None, errcode="M_FORBIDDEN")
+
+    channel = _channel(tmp_path, edit_interval_s=0)
+    client = Client()
+    channel._client = client
+
+    async def chunks():
+        yield "one"
+        yield "two"
+
+    with pytest.raises(RuntimeError, match="stream send"):
+        await channel.send_streaming(chunks(), room_id="!room:example.test")
+
+    assert client.calls == 1
+
+
+@pytest.mark.asyncio
+async def test_matrix_file_send_rejects_missing_event_id(tmp_path) -> None:
+    class Client:
+        async def upload(self, *args, **kwargs):
+            return SimpleNamespace(content_uri="mxc://example.test/file")
+
+        async def room_send(self, **kwargs):
+            return SimpleNamespace(event_id=None, errcode="M_FORBIDDEN")
+
+    channel = _channel(tmp_path)
+    channel._client = Client()
+    attachment = tmp_path / "evidence.txt"
+    attachment.write_text("payload", encoding="utf-8")
+
+    with pytest.raises(RuntimeError, match="file send"):
+        await channel.send_file("!room:example.test", str(attachment))

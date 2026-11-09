@@ -104,7 +104,7 @@ async function openSeededSession(
   })
   await seedHistory(page, withArtifacts, options)
   await page.goto(CONTROL_URL + 'chat?session=' + encodeURIComponent(key))
-  await page.waitForSelector('.conn-pill', { timeout: 10000 })
+  await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
   await page.waitForSelector('.chat-header', { timeout: 10000 })
 }
 
@@ -163,10 +163,10 @@ test.describe('Per-session deliverables drawer', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
       const featureWindow = window as typeof window & {
-        OPENSQUILLA_FEATURES?: Record<string, boolean>
+        Marguerite_FEATURES?: Record<string, boolean>
       }
-      featureWindow.OPENSQUILLA_FEATURES = {
-        ...(featureWindow.OPENSQUILLA_FEATURES || {}),
+      featureWindow.Marguerite_FEATURES = {
+        ...(featureWindow.Marguerite_FEATURES || {}),
         artifactWorkbench: false,
       }
     })

@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS license_tiers (
     currency TEXT NOT NULL,
     scope TEXT NOT NULL CHECK (scope IN ('individual', 'organization', 'all')),
     features_json TEXT NOT NULL,
+    feature_keys_json TEXT NOT NULL DEFAULT '[]',
     note TEXT NOT NULL,
     min_members INTEGER,
     max_members INTEGER,
@@ -42,6 +43,7 @@ CREATE TABLE IF NOT EXISTS assets (
     size INTEGER NOT NULL CHECK (size >= 0),
     sha256 TEXT NOT NULL CHECK (length(sha256) = 64),
     status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+    visibility TEXT NOT NULL DEFAULT 'public' CHECK (visibility IN ('public', 'private', 'organization')),
     review_note TEXT NOT NULL DEFAULT '',
     reviewed_at TEXT,
     created_at TEXT NOT NULL
@@ -59,6 +61,24 @@ CREATE TABLE IF NOT EXISTS downloads (
 );
 
 CREATE INDEX IF NOT EXISTS idx_downloads_asset_at ON downloads (asset_id, at);
+
+CREATE TABLE IF NOT EXISTS asset_access_audit (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    at TEXT NOT NULL,
+    asset_id TEXT NOT NULL,
+    action TEXT NOT NULL CHECK (action IN ('list', 'read', 'download')),
+    subject TEXT NOT NULL,
+    entitlement_nonce_hash TEXT NOT NULL CHECK (length(entitlement_nonce_hash) = 0 OR length(entitlement_nonce_hash) = 64),
+    device_hash TEXT NOT NULL CHECK (length(device_hash) = 64),
+    result TEXT NOT NULL,
+    ip_hash TEXT NOT NULL CHECK (length(ip_hash) = 64),
+    ua_hash TEXT NOT NULL CHECK (length(ua_hash) = 64)
+);
+
+CREATE INDEX IF NOT EXISTS idx_asset_access_audit_asset_at
+    ON asset_access_audit (asset_id, action, at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS idx_asset_access_audit_subject_at
+    ON asset_access_audit (subject, at DESC, id DESC);
 
 CREATE TABLE IF NOT EXISTS admin_users (
     id TEXT PRIMARY KEY,
@@ -110,7 +130,8 @@ CREATE TABLE IF NOT EXISTS email_messages (
     result TEXT NOT NULL,
     failure_reason TEXT NOT NULL DEFAULT '',
     retry_count INTEGER NOT NULL DEFAULT 0,
-    provider_message_id TEXT
+    provider_message_id TEXT,
+    base_url_snapshot TEXT NOT NULL DEFAULT ''
 );
 
 CREATE INDEX IF NOT EXISTS idx_email_messages_at ON email_messages (at DESC, id DESC);

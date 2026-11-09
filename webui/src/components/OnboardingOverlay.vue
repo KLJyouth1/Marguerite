@@ -131,7 +131,9 @@ interface ProviderSpec {
   label?: string
   envKey?: string
   docsUrl?: string
-  models?: Array<{ id: string; label?: string }>
+  defaultBaseUrl?: string
+  defaultDirectModel?: string
+  suggestedModels?: string[]
 }
 
 interface OnboardingCatalog {
@@ -175,8 +177,8 @@ function selectProvider(providerId: string) {
   // Pre-fill the env key hint from the provider spec.
   const spec = providers.value.find((p) => p.providerId === providerId)
   apiKeyEnv.value = spec?.envKey ?? ''
-  // Pick the first model as default if available.
-  modelName.value = spec?.models?.[0]?.id ?? ''
+  // Rust catalog 的真实字段：默认模型优先，其次建议列表；不再读取不存在的 models。
+  modelName.value = spec?.defaultDirectModel || spec?.suggestedModels?.[0] || ''
   step.value = 'credential'
 }
 
@@ -203,23 +205,40 @@ async function verifyAndSave() {
       payload.api_key_env = apiKeyEnv.value.trim()
     }
 
-    await rpc.call('onboarding.provider.configure', payload)
+    const configured = await rpc.call<{ ok?: boolean; error?: string; code?: string }>(
+      'onboarding.provider.configure',
+      payload,
+    )
+    if (configured?.ok === false) {
+      throw new Error(configured.error || configured.code || t('onboarding.wizard.errors.configure'))
+    }
 
-    // Probe the provider to verify the credential actually works.
+    // 与保存使用同一份真实端点/模型/粘贴凭证；不能只发 providerId 让后端
+    // 回落到 DeepSeek 默认端点。api_key_env 是后端当前契约的已知限制：
+    // 环境变量方式保存可成功，但 probe 可能因读不到明文而返回未验证。
+    const spec = providers.value.find(p => p.providerId === selectedProvider.value)
+    const probePayload: Record<string, unknown> = {
+      providerId: selectedProvider.value,
+      modelName: modelName.value || undefined,
+      baseUrl: spec?.defaultBaseUrl || undefined,
+    }
+    if (apiKey.value.trim()) probePayload.api_key = apiKey.value.trim()
+    else if (apiKeyEnv.value.trim()) probePayload.api_key_env = apiKeyEnv.value.trim()
     try {
       const probeResult = await rpc.call<{ ok?: boolean; error?: string }>(
         'onboarding.provider.probe',
-        { providerId: selectedProvider.value },
+        probePayload,
       )
       probeOk.value = probeResult?.ok === true
-      if (!probeOk.value && probeResult?.error) {
-        verifyError.value = probeResult.error
+      if (!probeOk.value) {
+        verifyError.value = probeResult?.error || t('onboarding.wizard.savedButProbeFailedHint')
       }
-    } catch {
-      // Probe failed but config was saved — the provider is configured even if
-      // the probe couldn't reach the endpoint (network, rate-limit, etc.).
-      // Don't block the user; let them proceed and try a real chat.
-      probeOk.value = true
+    } catch (err) {
+      // 保存与探测是两件事：传输失败只能显示「已保存、待验证」，不能改写成 ready。
+      probeOk.value = false
+      verifyError.value = err instanceof Error
+        ? err.message
+        : t('onboarding.wizard.savedButProbeFailedHint')
     }
 
     // Invalidate readiness so all components (sidebar banner, this overlay)

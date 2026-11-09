@@ -66,6 +66,9 @@ pub struct AppState {
     pub plugin_manifests: Arc<Mutex<Vec<marguerite_core::plugins::manifest::PluginManifest>>>,
     /// P0 S3：patch 层只读装载摘要（含诊断）；未装载时为 `None`。
     pub plugin_patch_summary: Arc<Mutex<Option<marguerite_core::plugins::patch::PatchSummary>>>,
+    /// 启动期诊断：`models.json` 读取/解析失败时折叠出的用户可读文案（无问题为空）。
+    /// 在 `AppState::new()` 里装载一次并冻结，前端经 `app_startup_diagnostics` 只读。
+    pub startup_diagnostics: Vec<String>,
 }
 
 impl AppState {
@@ -78,11 +81,17 @@ impl AppState {
 
         // Phase E/F：自进化经验台账，持久化到应用数据目录（非临时目录，跨会话保留）
         let data_dir = Config::data_dir();
-        let _ = std::fs::create_dir_all(&data_dir);
+        if let Err(error) = std::fs::create_dir_all(&data_dir) {
+            eprintln!("[app-state] 创建数据目录失败（{}）: {error}", data_dir.display());
+        }
         let mut ledger = ExperienceLedger::new(&data_dir.join("marguerite_experience.db"));
-        let _ = ledger.init();
+        if let Err(error) = ledger.init() {
+            eprintln!("[app-state] 经验台账初始化失败: {error}");
+        }
         let mut long_term = LongTermMemory::new(&data_dir.join("marguerite_ltm_gui.db"));
-        let _ = long_term.init();
+        if let Err(error) = long_term.init() {
+            eprintln!("[app-state] 长期记忆初始化失败: {error}");
+        }
         let evolution = Arc::new(Mutex::new(SelfEvolution::new(ledger, long_term)));
 
         // Phase D/F：接入真实引擎，并注入自进化经验台账
@@ -98,15 +107,30 @@ impl AppState {
             Arc::new(RealEngine::from_config(boot_config).with_evolution(Some(evolution.clone())));
 
         // Phase H4：模型选择器（加载 models.json，首次运行落盘种子默认值）
-        let selector = match ModelSelector::load() {
-            Ok(s) => s,
-            Err(e) => {
-                eprintln!("[h4] 模型选择器加载失败，回退路径加载: {e}");
-                ModelSelector::with_path(marguerite_core::model::selector::models_path())
-                    .expect("[h4] ModelSelector 初始化失败")
-            }
+        //
+        // 历史缺陷：这里原是 `.expect("[h4] ModelSelector 初始化失败")`。
+        // `models.json` 位于用户配置目录、允许手改与迁移，格式损坏时
+        // `ModelRegistry::load` 返回 Err → `.expect` 直接 panic → 用户侧是
+        // 「双击图标闪退、没有任何提示」。改为「备份现场 + 种子重建 + 记一条问题」，
+        // 坏文件原样留在 `<name>.corrupt.json`，用户的档案不静默消失。
+        let (selector, selector_issues) = {
+            let models = marguerite_core::model::selector::models_path();
+            let recovery = models.with_extension("corrupt.json");
+            load_model_selector_with_recovery(&models, &recovery)
         };
-        let _ = selector.save();
+        for issue in &selector_issues {
+            eprintln!("[h4] {issue}");
+        }
+        // 把启动期问题冻结成用户可读文案：这是唯一一次装载现场，前端只读这里的结果。
+        let startup_message = startup_issue_message(&selector_issues);
+        let startup_diagnostics = if startup_message.is_empty() {
+            Vec::new()
+        } else {
+            vec![startup_message]
+        };
+        if let Err(error) = selector.save() {
+            eprintln!("[h4] 模型选择器初始状态落盘失败: {error}");
+        }
 
         // 双引擎桥共享 token：16 字节 hex，启动侧车前写入到 `data_dir/pyengine-home/gateway-token`
         use rand::RngCore;
@@ -130,6 +154,7 @@ impl AppState {
             kb_graph: Arc::new(Mutex::new(marguerite_core::kb::KnowledgeGraph::new())),
             plugin_manifests: Arc::new(Mutex::new(Vec::new())),
             plugin_patch_summary: Arc::new(Mutex::new(None)),
+            startup_diagnostics,
         }
     }
 }
@@ -193,6 +218,7 @@ fn capability_to_view(c: &Capability) -> CapabilityView {
 #[cfg(windows)]
 const AUTOSTART_VALUE_NAME: &str = "Marguerite";
 #[cfg(windows)]
+// reg.exe add/delete 使用带根键的完整路径；RegGetValueW 使用分离的根键和子键。
 const AUTOSTART_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
 
 /// 开机自启动是否已开启。
@@ -201,19 +227,65 @@ const AUTOSTART_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run
 /// 为什么不比对路径：便携版/多份安装并存时 exe 路径会变，按"值是否在册"判定更贴合
 /// 用户对这个开关的意图；比对路径反而会把"用户已开启"误报成"已关闭"。
 #[tauri::command]
-fn autostart_status() -> bool {
+fn autostart_status() -> Result<bool, String> {
     #[cfg(windows)]
     {
-        std::process::Command::new("reg")
-            .args(["query", AUTOSTART_KEY, "/v", AUTOSTART_VALUE_NAME])
-            .output()
-            .map(|o| o.status.success())
-            .unwrap_or(false)
+        #[link(name = "advapi32")]
+        extern "system" {
+            #[link_name = "RegGetValueW"]
+            fn reg_get_value_w(
+                key: usize,
+                sub_key: *const u16,
+                value: *const u16,
+                flags: u32,
+                value_type: *mut u32,
+                data: *mut u8,
+                data_len: *mut u32,
+            ) -> i32;
+        }
+        // HKEY_CURRENT_USER：Win32 先将有符号 LONG 0x80000002 转为 -2147483646，
+        // 再按 ULONG_PTR 宽度符号扩展；直接写零扩展 usize 在 64 位不是同一个预定义句柄。
+        // 这里只查值是否存在，不读取内容，因此 data/data_len 均为空。
+        const CURRENT_USER: isize = -2147483646;
+        // RRF_RT_REG_SZ：要求目标值是字符串，避免把同名其它类型误当有效自启动项。
+        const EXPECTED_STRING: u32 = 1;
+        // Win32 ERROR_FILE_NOT_FOUND：键或值不存在，是“未开启”，不是查询失败。
+        const NOT_FOUND: i32 = 2;
+        let sub_key: Vec<u16> = std::ffi::OsStr::new(
+            r"Software\Microsoft\Windows\CurrentVersion\Run",
+        )
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect();
+        let value: Vec<u16> = std::ffi::OsStr::new(AUTOSTART_VALUE_NAME)
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect();
+        use std::os::windows::ffi::OsStrExt;
+        let status = unsafe {
+            reg_get_value_w(
+                CURRENT_USER as usize,
+                sub_key.as_ptr(),
+                value.as_ptr(),
+                EXPECTED_STRING,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            )
+        };
+        match status {
+            0 => Ok(true),
+            NOT_FOUND => Ok(false),
+            code => Err(format!(
+                "查询开机自启动注册表失败：{}",
+                std::io::Error::from_raw_os_error(code)
+            )),
+        }
     }
     #[cfg(not(windows))]
     {
         // 非 Windows 平台不提供该能力：如实返回 false，而不是编造一个"已开启"。
-        false
+        Ok(false)
     }
 }
 
@@ -364,13 +436,75 @@ fn sidecar_log_dir() -> String {
         .to_string()
 }
 
+const MAX_GUI_PANIC_RECORD_BYTES: usize = 16 * 1024;
+
+fn append_gui_panic_record(path: &std::path::Path, record: &str) -> std::io::Result<()> {
+    use std::io::Write;
+
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let bounded = if record.len() > MAX_GUI_PANIC_RECORD_BYTES {
+        let mut end = MAX_GUI_PANIC_RECORD_BYTES;
+        while !record.is_char_boundary(end) {
+            end -= 1;
+        }
+        &record[..end]
+    } else {
+        record
+    };
+    let mut file = marguerite_core::observability::rotation::open_rotating(path)?;
+    file.write_all(bounded.as_bytes())?;
+    if !bounded.ends_with('\n') {
+        file.write_all(b"\n")?;
+    }
+    file.flush()
+}
+
+fn install_gui_panic_hook() {
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let location = info
+            .location()
+            .map(|value| format!("{}:{}:{}", value.file(), value.line(), value.column()))
+            .unwrap_or_else(|| "unknown-location".to_string());
+        let payload = info
+            .payload()
+            .downcast_ref::<&str>()
+            .map(|value| (*value).to_string())
+            .or_else(|| info.payload().downcast_ref::<String>().cloned())
+            .unwrap_or_else(|| "non-string panic payload".to_string());
+        let record = marguerite_core::observability::redact::scrub_text(&format!(
+            "[gui-panic] pid={} location={} payload={}",
+            std::process::id(),
+            location,
+            payload
+        ));
+        let path = marguerite_core::pyengine::sidecar::sidecar_log_dir().join("gui-panic.log");
+        if let Err(error) = append_gui_panic_record(&path, &record) {
+            eprintln!("[gui-panic] 崩溃现场写入失败 {}: {error}", path.display());
+        }
+        previous(info);
+    }));
+}
+
 /// 首次启动 Python 侧车（懒启动）：detect → start；如果已运行则复用。
 #[tauri::command]
 async fn sidecar_start(state: State<'_, Arc<AppState>>) -> Result<SidecarStatusView, String> {
     let mut guard = state.py_sidecar.lock().await;
-    if guard.is_some() {
+    let reusable = guard.as_ref().is_some_and(|sidecar| {
+        matches!(
+            sidecar.status(),
+            PyEngineStatus::Running | PyEngineStatus::Starting | PyEngineStatus::Restarting
+        )
+    });
+    if reusable {
         drop(guard);
         return sidecar_status(state).await;
+    }
+    // Stopped / Failed / Degraded 必须丢弃旧实例；core 的人工重试契约是构造全新实例。
+    if let Some(sidecar) = guard.take() {
+        sidecar.stop().await;
     }
     // 1. detect 内部已经：找 python、找 pyengine_src、算 py_home、写 token
     let cfg = SidecarConfig::detect(state.py_shared_token.clone()).map_err(|e| e.to_string())?;
@@ -418,7 +552,7 @@ fn repair_code(state: State<Arc<AppState>>, code: String, lang: String) -> Repai
 #[tauri::command]
 async fn plan_task(task: String) -> Result<Vec<String>, String> {
     if std::env::var("MARGUERITE_API_KEY").is_err() {
-        return Ok(vec![]);
+        return Err("未设置 MARGUERITE_API_KEY，无法执行双模型规划".into());
     }
     let cfg = marguerite_core::model::llm::LLMConfig {
         model: "deepseek-reasoner".to_string(),
@@ -441,6 +575,111 @@ fn toggle_window(app: tauri::AppHandle) {
             let _ = w.show();
             let _ = w.set_focus();
         }
+    }
+}
+
+// ───────────── 主窗口几何持久化（P0）─────────────
+// 缺陷：此前每次启动都回到 1280×820 居中，多显示器/笔记本用户必须重摆。
+// 约束：不新增依赖（Cargo.lock 不引入 tauri-plugin-window-state），只用
+// Tauri 既有窗口 API + serde_json 落一个 app_config_dir/window-state.json。
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+struct SavedWindowState {
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+    maximized: bool,
+}
+
+impl Default for SavedWindowState {
+    fn default() -> Self {
+        Self { x: 0, y: 0, width: 1280, height: 820, maximized: false }
+    }
+}
+
+fn window_state_path(app: &tauri::AppHandle) -> Option<std::path::PathBuf> {
+    app.path()
+        .app_config_dir()
+        .ok()
+        .map(|dir| dir.join("window-state.json"))
+}
+
+fn read_saved_window_state(app: &tauri::AppHandle) -> Option<SavedWindowState> {
+    let path = window_state_path(app)?;
+    let raw = std::fs::read_to_string(path).ok()?;
+    serde_json::from_str(&raw).ok()
+}
+
+/// 位置是否仍落在某块在用屏幕内。避免拔掉外接屏后窗口恢复到不可见区域。
+fn window_state_is_visible(win: &tauri::WebviewWindow, state: &SavedWindowState) -> bool {
+    let Ok(monitors) = win.available_monitors() else { return true; };
+    if monitors.is_empty() {
+        return true;
+    }
+    monitors.iter().any(|monitor| {
+        let origin = monitor.position();
+        let size = monitor.size();
+        let right = origin.x.saturating_add(size.width as i32);
+        let bottom = origin.y.saturating_add(size.height as i32);
+        // 至少 120×48 的窗口落在该屏内，才认为可见。
+        state.x.saturating_add(120) > origin.x
+            && state.x < right
+            && state.y.saturating_add(48) > origin.y
+            && state.y < bottom
+    })
+}
+
+fn restore_main_window_state(app: &tauri::AppHandle) {
+    let Some(win) = app.get_webview_window("main") else { return; };
+    let Some(state) = read_saved_window_state(app) else { return; };
+    if state.width >= 640 && state.height >= 480 && window_state_is_visible(&win, &state) {
+        let _ = win.set_size(tauri::PhysicalSize::new(state.width, state.height));
+        let _ = win.set_position(tauri::PhysicalPosition::new(state.x, state.y));
+    }
+    if state.maximized {
+        let _ = win.maximize();
+    }
+}
+
+static WINDOW_STATE_SAVED_AT: std::sync::Mutex<Option<std::time::Instant>> =
+    std::sync::Mutex::new(None);
+
+fn save_main_window_state(app: &tauri::AppHandle, force: bool) {
+    let Some(win) = app.get_webview_window("main") else { return; };
+    if win.is_minimized().unwrap_or(false) {
+        return;
+    }
+    if !force {
+        if let Ok(mut last) = WINDOW_STATE_SAVED_AT.lock() {
+            let now = std::time::Instant::now();
+            if let Some(prev) = *last {
+                if now.duration_since(prev) < std::time::Duration::from_millis(600) {
+                    return;
+                }
+            }
+            *last = Some(now);
+        }
+    }
+    let maximized = win.is_maximized().unwrap_or(false);
+    let mut state = read_saved_window_state(app).unwrap_or_default();
+    state.maximized = maximized;
+    // 最大化时 outer_position/size 是最大化后的值，不能覆盖“还原尺寸”。
+    if !maximized {
+        if let (Ok(position), Ok(size)) = (win.outer_position(), win.inner_size()) {
+            if size.width >= 400 && size.height >= 300 {
+                state.x = position.x;
+                state.y = position.y;
+                state.width = size.width;
+                state.height = size.height;
+            }
+        }
+    }
+    let Some(path) = window_state_path(app) else { return; };
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if let Ok(raw) = serde_json::to_string_pretty(&state) {
+        let _ = std::fs::write(path, raw);
     }
 }
 
@@ -476,6 +715,15 @@ fn approval_deny(approval_id: String) -> ApprovalDecisionView {
     approval_decide(approval_id, false)
 }
 
+/// 启动期诊断（只读）：返回 `AppState::new()` 时已冻结的用户可读文案；无问题为空数组。
+///
+/// 刻意**不**在这里重新加载模型配置 —— 只读启动那一刻存下的值，避免二次装载
+/// 把「原文件已备份」这一现场的判断改写成另一个结果。
+#[tauri::command]
+fn app_startup_diagnostics(state: State<'_, Arc<AppState>>) -> Vec<String> {
+    state.startup_diagnostics.clone()
+}
+
 /// 运行一轮对话（真实引擎；事件经总线转发到前端事件通道）
 ///
 /// 前端通过 `listen("mgt:{session}", ...)` 订阅本次会话的全部事件
@@ -496,7 +744,7 @@ async fn run_turn(
     );
     if config.model.api_key.is_empty() {
         let event_name = format!("mgt:{session}");
-        let _ = app.emit(&event_name, serde_json::json!({
+        app.emit(&event_name, serde_json::json!({
             "event": "error",
             "payload": {
                 "kind": "configuration",
@@ -509,7 +757,8 @@ async fn run_turn(
                 },
                 "recoverable": true
             }
-        }));
+        }))
+        .map_err(|error| format!("发送 API Key 缺失事件失败: {error}"))?;
         return Ok(());
     }
 
@@ -602,6 +851,8 @@ fn pet_overlay_default_position(
 #[derive(serde::Serialize)]
 struct PetOverlayOp {
     created: bool,
+    /// 命令完成后的真实可见状态；`created` 只表示是否新建窗口。
+    visible: bool,
     label: String,
 }
 
@@ -698,10 +949,12 @@ async fn pet_overlay_show(app: tauri::AppHandle) -> Result<PetOverlayOp, String>
     use tauri::WebviewWindowBuilder;
 
     if let Some(win) = app.get_webview_window(PET_OVERLAY_LABEL) {
-        let _ = win.show();
-        let _ = win.set_always_on_top(true);
+        win.show().map_err(|e| format!("桌宠悬浮窗显示失败: {e}"))?;
+        win.set_always_on_top(true)
+            .map_err(|e| format!("桌宠悬浮窗置顶失败: {e}"))?;
         return Ok(PetOverlayOp {
             created: false,
+            visible: true,
             label: PET_OVERLAY_LABEL.into(),
         });
     }
@@ -770,6 +1023,7 @@ async fn pet_overlay_show(app: tauri::AppHandle) -> Result<PetOverlayOp, String>
 
     Ok(PetOverlayOp {
         created: true,
+        visible: true,
         label: PET_OVERLAY_LABEL.into(),
     })
 }
@@ -783,17 +1037,15 @@ async fn pet_overlay_show(app: tauri::AppHandle) -> Result<PetOverlayOp, String>
 fn pet_overlay_reset_background(app: tauri::AppHandle) -> Result<(), String> {
     use tauri::Manager;
     eprintln!("[pet-overlay] reset background requested");
-    if let Some(win) = app.get_webview_window(PET_OVERLAY_LABEL) {
-        match win.set_background_color(Some(tauri::webview::Color(0, 0, 0, 0))) {
-            Ok(()) => eprintln!("[pet-overlay] background reset to transparent (0,0,0,0)"),
-            Err(e) => {
-                eprintln!("[pet-overlay] background reset failed: {e}");
-                return Err(format!("桌宠悬浮窗恢复透明底失败: {e}"));
-            }
-        }
-    } else {
-        eprintln!("[pet-overlay] reset background: window missing");
-    }
+    let win = app
+        .get_webview_window(PET_OVERLAY_LABEL)
+        .ok_or_else(|| "桌宠悬浮窗不存在，无法恢复透明底".to_string())?;
+    win.set_background_color(Some(tauri::webview::Color(0, 0, 0, 0)))
+        .map_err(|e| {
+            eprintln!("[pet-overlay] background reset failed: {e}");
+            format!("桌宠悬浮窗恢复透明底失败: {e}")
+        })?;
+    eprintln!("[pet-overlay] background reset to transparent (0,0,0,0)");
     Ok(())
 }
 
@@ -802,7 +1054,7 @@ fn pet_overlay_reset_background(app: tauri::AppHandle) -> Result<(), String> {
 fn pet_overlay_hide(app: tauri::AppHandle) -> Result<(), String> {
     use tauri::Manager;
     if let Some(win) = app.get_webview_window(PET_OVERLAY_LABEL) {
-        let _ = win.hide();
+        win.hide().map_err(|e| format!("桌宠悬浮窗隐藏失败: {e}"))?;
     }
     Ok(())
 }
@@ -812,14 +1064,24 @@ fn pet_overlay_hide(app: tauri::AppHandle) -> Result<(), String> {
 async fn pet_overlay_toggle(app: tauri::AppHandle) -> Result<PetOverlayOp, String> {
     use tauri::Manager;
     match app.get_webview_window(PET_OVERLAY_LABEL) {
-        Some(win) if win.is_visible().unwrap_or(false) => {
-            let _ = win.hide();
+        Some(win) => {
+            let was_visible = win
+                .is_visible()
+                .map_err(|e| format!("读取桌宠悬浮窗可见性失败: {e}"))?;
+            if was_visible {
+                win.hide().map_err(|e| format!("桌宠悬浮窗隐藏失败: {e}"))?;
+            } else {
+                win.show().map_err(|e| format!("桌宠悬浮窗显示失败: {e}"))?;
+                win.set_always_on_top(true)
+                    .map_err(|e| format!("桌宠悬浮窗置顶失败: {e}"))?;
+            }
             Ok(PetOverlayOp {
                 created: false,
+                visible: !was_visible,
                 label: PET_OVERLAY_LABEL.into(),
             })
         }
-        _ => pet_overlay_show(app).await,
+        None => pet_overlay_show(app).await,
     }
 }
 
@@ -827,10 +1089,11 @@ async fn pet_overlay_toggle(app: tauri::AppHandle) -> Result<PetOverlayOp, Strin
 #[tauri::command]
 fn pet_overlay_move(app: tauri::AppHandle, x: f64, y: f64) -> Result<(), String> {
     use tauri::Manager;
-    if let Some(win) = app.get_webview_window(PET_OVERLAY_LABEL) {
-        let _ = win.set_position(tauri::LogicalPosition { x, y });
-    }
-    Ok(())
+    let win = app
+        .get_webview_window(PET_OVERLAY_LABEL)
+        .ok_or_else(|| "桌宠悬浮窗不存在，无法移动".to_string())?;
+    win.set_position(tauri::LogicalPosition { x, y })
+        .map_err(|e| format!("桌宠悬浮窗移动失败: {e}"))
 }
 
 // ───────────── P0-4：任务悬浮球（task-overlay）─────────────
@@ -881,8 +1144,9 @@ fn task_overlay_create(app: tauri::AppHandle) -> Result<TaskOverlayOp, String> {
     use tauri::WebviewWindowBuilder;
 
     if let Some(win) = app.get_webview_window(TASK_OVERLAY_LABEL) {
-        let _ = win.show();
-        let _ = win.set_always_on_top(true);
+        win.show().map_err(|e| format!("任务悬浮球显示失败: {e}"))?;
+        win.set_always_on_top(true)
+            .map_err(|e| format!("任务悬浮球置顶失败: {e}"))?;
         return Ok(TaskOverlayOp {
             created: false,
             label: TASK_OVERLAY_LABEL.into(),
@@ -943,7 +1207,7 @@ async fn task_overlay_show(app: tauri::AppHandle) -> Result<TaskOverlayOp, Strin
 fn task_overlay_hide(app: tauri::AppHandle) -> Result<(), String> {
     use tauri::Manager;
     if let Some(win) = app.get_webview_window(TASK_OVERLAY_LABEL) {
-        let _ = win.hide();
+        win.hide().map_err(|e| format!("任务悬浮球隐藏失败: {e}"))?;
     }
     Ok(())
 }
@@ -953,11 +1217,18 @@ fn task_overlay_hide(app: tauri::AppHandle) -> Result<(), String> {
 async fn task_overlay_toggle(app: tauri::AppHandle) -> Result<(), String> {
     use tauri::Manager;
     match app.get_webview_window(TASK_OVERLAY_LABEL) {
-        Some(win) if win.is_visible().unwrap_or(false) => {
-            let _ = win.hide();
-            Ok(())
+        Some(win) => {
+            if win
+                .is_visible()
+                .map_err(|e| format!("读取任务悬浮球可见性失败: {e}"))?
+            {
+                win.hide().map_err(|e| format!("任务悬浮球隐藏失败: {e}"))?;
+                Ok(())
+            } else {
+                task_overlay_create(app).map(|_| ())
+            }
         }
-        _ => task_overlay_show(app).await.map(|_| ()),
+        None => task_overlay_show(app).await.map(|_| ()),
     }
 }
 
@@ -965,10 +1236,11 @@ async fn task_overlay_toggle(app: tauri::AppHandle) -> Result<(), String> {
 #[tauri::command]
 fn task_overlay_move(app: tauri::AppHandle, x: f64, y: f64) -> Result<(), String> {
     use tauri::Manager;
-    if let Some(win) = app.get_webview_window(TASK_OVERLAY_LABEL) {
-        let _ = win.set_position(tauri::LogicalPosition { x, y });
-    }
-    Ok(())
+    let win = app
+        .get_webview_window(TASK_OVERLAY_LABEL)
+        .ok_or_else(|| "任务悬浮球不存在，无法移动".to_string())?;
+    win.set_position(tauri::LogicalPosition { x, y })
+        .map_err(|e| format!("任务悬浮球移动失败: {e}"))
 }
 
 // ───────────── WP-C：任务悬浮球（沿用既有 task-overlay）+ 居中对话浮窗（conversation-float）─────────────
@@ -1083,14 +1355,16 @@ fn conversation_float_create(
     let key = session.unwrap_or_default().trim().to_string();
 
     if let Some(win) = app.get_webview_window(CONVERSATION_FLOAT_LABEL) {
-        let _ = win.show();
-        let _ = win.unminimize();
-        let _ = win.set_focus();
+        win.show().map_err(|e| format!("对话浮窗显示失败: {e}"))?;
+        win.unminimize()
+            .map_err(|e| format!("对话浮窗还原失败: {e}"))?;
+        win.set_focus().map_err(|e| format!("对话浮窗聚焦失败: {e}"))?;
         if !key.is_empty() {
-            if let Ok(url) = conversation_float_url(&key).parse() {
-                // 导航失败不影响「窗口已端到用户面前」这件事，故不把错误往上抛。
-                let _ = win.navigate(url);
-            }
+            let url = conversation_float_url(&key)
+                .parse()
+                .map_err(|e| format!("非法对话浮窗 URL: {e}"))?;
+            win.navigate(url)
+                .map_err(|e| format!("对话浮窗切换会话失败: {e}"))?;
         }
         return Ok(ConversationFloatOp {
             created: false,
@@ -1121,6 +1395,7 @@ fn conversation_float_create(
     .visible(true)
     .build()
     .map_err(|e| format!("对话浮窗创建失败: {e}"))?;
+    _win.set_focus().map_err(|e| format!("对话浮窗聚焦失败: {e}"))?;
 
     Ok(ConversationFloatOp {
         created: true,
@@ -1200,7 +1475,7 @@ impl marguerite_core::gateway::task_ball::TaskBallHost for TauriTaskBallHost {
         let visible_of = |label: &str| {
             self.app
                 .get_webview_window(label)
-                .map(|win| win.is_visible().unwrap_or(true))
+                .map(|win| win.is_visible().unwrap_or(false))
                 .unwrap_or(false)
         };
         (
@@ -1399,6 +1674,9 @@ fn model_add(
         // 需要 responses 的用户走设置页 / `marguerite model add --wire-api responses`，
         // 那两条路径都会把这个字段写进同一个 models.json。
         wire_api: marguerite_core::model::wire::WireApi::Chat,
+        // 新增的协议能力声明：手工添加的接入点未声明任何能力，走 Default。
+        capability: Default::default(),
+        deprecated: None,
     };
     let mut sel = state.model_selector.lock().map_err(|e| e.to_string())?;
     sel.add(profile).map_err(|e| e.to_string())
@@ -1436,6 +1714,8 @@ fn model_config_to_llm(
         context_window: CONTEXT_WINDOW_DEFAULT,
         // 协议随 `config.yaml` 的 `[model] wire_api`；缺省 Chat。
         wire_api: m.wire_api,
+        // 配置文件未声明协议级能力时走 Default（不按模型名猜测）。
+        capability: Default::default(),
     }
 }
 
@@ -1467,7 +1747,9 @@ struct DoctorReportView {
 /// 轻量运行时状态（供前端首次加载时判断是否需要引导配置）
 #[tauri::command]
 fn runtime_status() -> Result<serde_json::Value, String> {
-    let config = Config::load().unwrap_or_default();
+    let config = marguerite_core::model::selector::apply_effective_model(
+        &Config::load().unwrap_or_default(),
+    );
     let key_ok = !config.model.api_key.is_empty();
     let config_exists = Config::config_path().exists();
     Ok(serde_json::json!({
@@ -1475,14 +1757,16 @@ fn runtime_status() -> Result<serde_json::Value, String> {
         "model_provider": format!("{:?}", config.model.provider),
         "model_name": config.model.model_name,
         "first_run": !config_exists,
-        "gateway_ready": true,
+        "gateway_ready": gateway_health_version().is_some(),
     }))
 }
 
 /// 系统诊断（对齐 `marguerite doctor`）
 #[tauri::command]
 fn doctor_check(state: State<'_, Arc<AppState>>) -> DoctorReportView {
-    let config = Config::load().unwrap_or_default();
+    let config = marguerite_core::model::selector::apply_effective_model(
+        &Config::load().unwrap_or_default(),
+    );
     let config_dir = Config::config_dir();
     let key_ok = !config.model.api_key.is_empty();
 
@@ -1616,7 +1900,9 @@ fn doctor_check(state: State<'_, Arc<AppState>>) -> DoctorReportView {
         .unwrap_or(0);
     checks.push(DoctorCheckView {
         name: "plugin.patch".into(),
-        ok: patch_diags == 0,
+        ok: patch_summary
+            .as_ref()
+            .is_some_and(|summary| summary.diagnostics.is_empty()),
         detail: match &patch_summary {
             Some(s) => format!("{} 条 patch；诊断 {} 条", s.total, s.diagnostics.len()),
             None => "未装载（未找到 plugins/patches）".into(),
@@ -2045,6 +2331,15 @@ struct KbSearchResultView {
     text_preview: String,
 }
 
+fn load_kb_docs(path: &std::path::Path) -> Result<Vec<(String, String)>, String> {
+    match std::fs::read_to_string(path) {
+        Ok(content) => serde_json::from_str(&content)
+            .map_err(|error| format!("知识库文件解析失败（{}）: {error}", path.display())),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(error) => Err(format!("知识库文件读取失败（{}）: {error}", path.display())),
+    }
+}
+
 /// 知识库检索（BM25 混合检索）
 #[tauri::command]
 fn kb_search(query: String, top_k: Option<usize>) -> Result<Vec<KbSearchResultView>, String> {
@@ -2054,14 +2349,8 @@ fn kb_search(query: String, top_k: Option<usize>) -> Result<Vec<KbSearchResultVi
     let data_dir = Config::data_dir();
     let kb_path = data_dir.join("kb_store.json");
     let mut kb = KnowledgeBase::new();
-    if kb_path.exists() {
-        if let Ok(content) = std::fs::read_to_string(&kb_path) {
-            if let Ok(docs) = serde_json::from_str::<Vec<(String, String)>>(&content) {
-                for (title, text) in docs {
-                    kb.add_document(&title, &text);
-                }
-            }
-        }
+    for (title, text) in load_kb_docs(&kb_path)? {
+        kb.add_document(&title, &text);
     }
     let retriever = HybridRetriever::new(kb);
     let results = retriever.retrieve(&query, top_k.unwrap_or(5));
@@ -2079,19 +2368,12 @@ fn kb_search(query: String, top_k: Option<usize>) -> Result<Vec<KbSearchResultVi
 #[tauri::command]
 fn kb_add(state: State<'_, Arc<AppState>>, title: String, text: String) -> Result<(), String> {
     let data_dir = Config::data_dir();
-    let _ = std::fs::create_dir_all(&data_dir);
+    std::fs::create_dir_all(&data_dir).map_err(|e| e.to_string())?;
     let kb_path = data_dir.join("kb_store.json");
-    let mut docs: Vec<(String, String)> = Vec::new();
-    if kb_path.exists() {
-        if let Ok(content) = std::fs::read_to_string(&kb_path) {
-            if let Ok(d) = serde_json::from_str(&content) {
-                docs = d;
-            }
-        }
-    }
+    let mut docs = load_kb_docs(&kb_path)?;
     docs.push((title.clone(), text.clone()));
     let json = serde_json::to_string_pretty(&docs).map_err(|e| e.to_string())?;
-    std::fs::write(&kb_path, json).map_err(|e| e.to_string())?;
+    marguerite_core::persistence::write_json_atomic(&kb_path, &json).map_err(|e| e.to_string())?;
     // 同步索引进内存知识图谱
     let mut graph = state.kb_graph.lock().map_err(|e| e.to_string())?;
     graph.index_document(&title, &text);
@@ -2129,15 +2411,9 @@ fn kb_graph_view(state: State<'_, Arc<AppState>>) -> Result<KbGraphView, String>
     // 懒加载持久化 KB 文档（仅补索引尚未进图的 doc_id）
     let data_dir = Config::data_dir();
     let kb_path = data_dir.join("kb_store.json");
-    if kb_path.exists() {
-        if let Ok(content) = std::fs::read_to_string(&kb_path) {
-            if let Ok(docs) = serde_json::from_str::<Vec<(String, String)>>(&content) {
-                for (title, text) in docs {
-                    if graph.entities_in_document(&title).is_empty() {
-                        graph.index_document(&title, &text);
-                    }
-                }
-            }
+    for (title, text) in load_kb_docs(&kb_path)? {
+        if graph.entities_in_document(&title).is_empty() {
+            graph.index_document(&title, &text);
         }
     }
 
@@ -2476,27 +2752,26 @@ fn pet_now_ms() -> u64 {
         .unwrap_or(0)
 }
 
-fn load_pet_store() -> PetStore {
-    match std::fs::read_to_string(pet_store_path()) {
-        Ok(s) => serde_json::from_str(&s).unwrap_or(PetStore {
+fn load_pet_store() -> Result<PetStore, String> {
+    let path = pet_store_path();
+    match std::fs::read_to_string(&path) {
+        Ok(raw) => serde_json::from_str(&raw)
+            .map_err(|error| format!("桌宠状态解析失败（{}）: {error}", path.display())),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(PetStore {
             mood: "idle".into(),
             energy: 100,
             affection: 0,
             last_ms: pet_now_ms(),
         }),
-        Err(_) => PetStore {
-            mood: "idle".into(),
-            energy: 100,
-            affection: 0,
-            last_ms: pet_now_ms(),
-        },
+        Err(error) => Err(format!("桌宠状态读取失败（{}）: {error}", path.display())),
     }
 }
 
-fn save_pet_store(p: &PetStore) {
-    if let Ok(json) = serde_json::to_string(p) {
-        let _ = std::fs::write(pet_store_path(), json);
-    }
+fn save_pet_store(p: &PetStore) -> Result<(), String> {
+    let path = pet_store_path();
+    let json = serde_json::to_string(p).map_err(|error| error.to_string())?;
+    marguerite_core::persistence::write_json_atomic(&path, &json)
+        .map_err(|error| format!("桌宠状态保存失败（{}）: {error}", path.display()))
 }
 
 fn pet_mood_from_str(s: &str) -> marguerite_core::workbench::pet::PetMood {
@@ -2521,7 +2796,7 @@ fn pet_mood_str(m: marguerite_core::workbench::pet::PetMood) -> &'static str {
 #[tauri::command]
 fn pet_status() -> Result<PetStatusView, String> {
     use marguerite_core::workbench::pet::{tick, PetState};
-    let mut store = load_pet_store();
+    let mut store = load_pet_store()?;
     let now = pet_now_ms();
     let dt_secs = now.saturating_sub(store.last_ms) / 1000;
     let cur = PetState {
@@ -2532,7 +2807,7 @@ fn pet_status() -> Result<PetStatusView, String> {
     store.energy = next.energy;
     store.mood = pet_mood_str(next.mood).to_string();
     store.last_ms = now;
-    save_pet_store(&store);
+    save_pet_store(&store)?;
     Ok(PetStatusView {
         mood: store.mood.clone(),
         energy: store.energy,
@@ -2544,7 +2819,7 @@ fn pet_status() -> Result<PetStatusView, String> {
 #[tauri::command]
 fn pet_action(action: String) -> Result<PetStatusView, String> {
     use marguerite_core::workbench::pet::{feed, pet, PetState};
-    let mut store = load_pet_store();
+    let mut store = load_pet_store()?;
     let cur = PetState {
         mood: pet_mood_from_str(&store.mood),
         energy: store.energy,
@@ -2558,7 +2833,7 @@ fn pet_action(action: String) -> Result<PetStatusView, String> {
     store.mood = pet_mood_str(next.mood).to_string();
     store.affection = store.affection.saturating_add(1);
     store.last_ms = pet_now_ms();
-    save_pet_store(&store);
+    save_pet_store(&store)?;
     Ok(PetStatusView {
         mood: store.mood.clone(),
         energy: store.energy,
@@ -2730,27 +3005,17 @@ fn launch_downloader(url: Option<String>) -> Result<serde_json::Value, String> {
 
 /// 在系统默认浏览器打开链接（仅 http/https）
 #[tauri::command]
-fn open_url(url: String) -> Result<(), String> {
-    if !(url.starts_with("https://") || url.starts_with("http://")) {
-        return Err("仅支持 http/https 链接".into());
+fn open_url(app: tauri::AppHandle, url: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let parsed = url
+        .parse::<tauri::Url>()
+        .map_err(|e| format!("链接非法: {e}"))?;
+    if !matches!(parsed.scheme(), "http" | "https") || parsed.host_str().is_none() {
+        return Err("仅支持带有效主机的 http/https 链接".into());
     }
-    #[cfg(target_os = "windows")]
-    {
-        use marguerite_core::proc::SilentCommand;
-        std::process::Command::new("cmd")
-            .silent()
-            .args(["/C", "start", "", &url])
-            .spawn()
-            .map_err(|e| format!("打开浏览器失败: {e}"))?;
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        std::process::Command::new("xdg-open")
-            .arg(&url)
-            .spawn()
-            .map_err(|e| format!("打开浏览器失败: {e}"))?;
-    }
-    Ok(())
+    app.opener()
+        .open_url(parsed.as_str(), None::<&str>)
+        .map_err(|e| format!("打开浏览器失败: {e}"))
 }
 
 // ───────────── 自动更新（Tauri Updater） ─────────────
@@ -2782,7 +3047,8 @@ async fn check_for_updates(app: tauri::AppHandle) -> Result<serde_json::Value, S
 }
 
 /// 下载并安装已检出的更新。下载过程中emit `update://download-progress`
-/// 事件（payload: {chunk, total}）。安装完成后不自动重启——由前端弹窗引导。
+/// 事件（payload: {chunk, total}；chunk 为累计已下载字节数，total 为服务端总字节数）。
+/// 安装完成后不自动重启——由前端弹窗引导。
 #[tauri::command]
 async fn download_and_install_update(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
     use tauri_plugin_updater::UpdaterExt;
@@ -2795,12 +3061,14 @@ async fn download_and_install_update(app: tauri::AppHandle) -> Result<serde_json
         .ok_or_else(|| "没有可用更新".to_string())?;
 
     let app_clone = app.clone();
+    let mut downloaded = 0u64;
     update
         .download_and_install(
             move |chunk: usize, total: Option<u64>| {
+                downloaded = downloaded.saturating_add(chunk as u64);
                 let _ = app_clone.emit(
                     "update://download-progress",
-                    serde_json::json!({ "chunk": chunk, "total": total }),
+                    serde_json::json!({ "chunk": downloaded, "total": total }),
                 );
             },
             || {},
@@ -2877,17 +3145,22 @@ fn rollback_dir(version: &str) -> std::path::PathBuf {
 }
 
 fn append_update_log(line: &str) {
-    let path = update_log_path();
-    if let Some(parent) = path.parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
     use std::io::Write;
-    if let Ok(mut file) = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(&path)
-    {
-        let _ = writeln!(file, "[{}] {}", now_ms(), line);
+    let path = update_log_path();
+    let result = (|| -> Result<(), String> {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)
+                .map_err(|error| format!("创建日志目录失败: {error}"))?;
+        }
+        let mut file = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&path)
+            .map_err(|error| format!("打开日志失败: {error}"))?;
+        writeln!(file, "[{}] {}", now_ms(), line).map_err(|error| format!("写入日志失败: {error}"))
+    })();
+    if let Err(error) = result {
+        eprintln!("[update] 无法记录更新日志（{}）: {error}", path.display());
     }
 }
 
@@ -2936,7 +3209,9 @@ fn version_target_matches_arch(target: &str) -> bool {
         "x86" => ["i686", "x86"].as_slice(),
         _ => return true,
     };
-    wanted.iter().any(|needle| target.contains(needle))
+    target
+        .split('-')
+        .any(|segment| wanted.contains(&segment))
 }
 
 #[cfg(windows)]
@@ -2992,8 +3267,8 @@ fn write_probe(dir: &std::path::Path) -> Result<(), String> {
         now_ms()
     ));
     std::fs::write(&probe, b"probe").map_err(|e| format!("写入失败: {e}"))?;
-    let _ = std::fs::remove_file(&probe);
-    Ok(())
+    std::fs::remove_file(&probe)
+        .map_err(|e| format!("清理写入探针失败（{}）: {e}", probe.display()))
 }
 
 fn current_install_dir() -> std::path::PathBuf {
@@ -3286,7 +3561,8 @@ fn classify_updater_error(message: &str) -> &'static str {
 }
 
 /// 下载更新到本机固定路径（不触发安装）。失败时返回 `ok:false` + 可执行下一步；
-/// 成功时返回真实落盘路径，供安装失败后手动重试。
+/// 成功时返回真实落盘路径，供安装失败后手动重试。进度事件与旧命令一致：
+/// `update://download-progress` 的 `chunk` 是累计已下载字节数，不是单块长度。
 #[tauri::command]
 async fn download_update(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
     use tauri_plugin_updater::UpdaterExt;
@@ -3341,12 +3617,14 @@ async fn download_update(app: tauri::AppHandle) -> Result<serde_json::Value, Str
         path.display()
     ));
     let app_for_progress = app.clone();
+    let mut downloaded = 0u64;
     let bytes = match update
         .download(
             move |chunk: usize, total: Option<u64>| {
+                downloaded = downloaded.saturating_add(chunk as u64);
                 let _ = app_for_progress.emit(
                     "update://download-progress",
-                    serde_json::json!({ "chunk": chunk, "total": total }),
+                    serde_json::json!({ "chunk": downloaded, "total": total }),
                 );
             },
             || {},
@@ -3400,13 +3678,24 @@ async fn download_update(app: tauri::AppHandle) -> Result<serde_json::Value, Str
     // 下次启动却读不到状态（下载完成但 pending 丢失）。删除刚落的安装包，
     // 让失败回到干净状态，用户重试一次即可。
     if let Err(e) = write_pending_marker(&marker) {
-        let _ = std::fs::remove_file(&path);
-        append_update_log(&format!("pending marker write failed: {e}"));
+        let cleanup_error = std::fs::remove_file(&path)
+            .err()
+            .filter(|error| error.kind() != std::io::ErrorKind::NotFound)
+            .map(|error| error.to_string());
+        append_update_log(&format!(
+            "pending marker write failed: {e}; installer cleanup: {cleanup_error:?}"
+        ));
+        let message = if let Some(cleanup_error) = cleanup_error.as_deref() {
+            format!("安装包已下载，但更新状态写入失败：{e}；安装包清理也失败，请手动删除：{cleanup_error}")
+        } else {
+            format!("安装包已下载，但更新状态写入失败，已清理安装包：{e}")
+        };
         return Ok(serde_json::json!({
             "ok": false,
             "code": "state_write_failed",
             "phase": "download",
-            "error": format!("安装包已下载，但更新状态写入失败，已清理安装包：{e}"),
+            "error": message,
+            "cleanupError": cleanup_error,
             "installerPath": path.display().to_string(),
             "logPath": update_log_path().display().to_string(),
         }));
@@ -3456,9 +3745,67 @@ fn restore_missing_user_state(backup_dir: &std::path::Path) -> Vec<String> {
     restored
 }
 
-fn read_pending_marker() -> Option<serde_json::Value> {
-    let raw = std::fs::read_to_string(pending_update_path()).ok()?;
-    serde_json::from_str(&raw).ok()
+fn read_pending_marker() -> Result<Option<serde_json::Value>, String> {
+    let path = pending_update_path();
+    let raw = match std::fs::read_to_string(&path) {
+        Ok(raw) => raw,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => {
+            return Err(format!("读取更新状态失败（{}）: {error}", path.display()))
+        }
+    };
+    serde_json::from_str(&raw)
+        .map(Some)
+        .map_err(|error| format!("更新状态不是合法 JSON（{}）: {error}", path.display()))
+}
+
+/// 用同目录的完整临时文件替换目标；Windows 必须显式允许覆盖既有文件。
+fn replace_file(
+    tmp: &std::path::Path,
+    target: &std::path::Path,
+    what: &str,
+) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        #[link(name = "kernel32")]
+        extern "system" {
+            #[link_name = "MoveFileExW"]
+            fn move_file_ex_w(
+                existing_file_name: *const u16,
+                new_file_name: *const u16,
+                flags: u32,
+            ) -> i32;
+        }
+        use std::os::windows::ffi::OsStrExt;
+        let from: Vec<u16> = tmp
+            .as_os_str()
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect();
+        let to: Vec<u16> = target
+            .as_os_str()
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect();
+        const REPLACE_EXISTING_AND_WRITE_THROUGH: u32 = 0x1 | 0x8;
+        let replaced = unsafe {
+            move_file_ex_w(from.as_ptr(), to.as_ptr(), REPLACE_EXISTING_AND_WRITE_THROUGH)
+        };
+        if replaced == 0 {
+            Err(format!(
+                "替换{what}失败（{}）: {}",
+                target.display(),
+                std::io::Error::last_os_error()
+            ))
+        } else {
+            Ok(())
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        std::fs::rename(tmp, target)
+            .map_err(|error| format!("替换{what}失败（{}）: {error}", target.display()))
+    }
 }
 
 /// 原子写 pending 标记：先写 `.json.tmp`，再 rename。
@@ -3474,9 +3821,8 @@ fn write_pending_marker(marker: &serde_json::Value) -> Result<(), String> {
     let target = pending_update_path();
     let tmp = target.with_extension("json.tmp");
     std::fs::write(&tmp, text).map_err(|e| format!("写入更新状态失败: {e}"))?;
-    std::fs::rename(&tmp, &target).map_err(|e| {
+    replace_file(&tmp, &target, "更新状态").inspect_err(|_| {
         let _ = std::fs::remove_file(&tmp);
-        format!("替换更新状态失败: {e}")
     })
 }
 
@@ -3502,9 +3848,8 @@ fn write_installer_atomic(target: &std::path::Path, bytes: &[u8]) -> Result<(), 
             bytes.len()
         ));
     }
-    std::fs::rename(&tmp, target).map_err(|e| {
+    replace_file(&tmp, target, "安装包").inspect_err(|_| {
         let _ = std::fs::remove_file(&tmp);
-        format!("安装包落盘失败: {e}")
     })
 }
 
@@ -3541,13 +3886,26 @@ fn backup_previous_exe(
 async fn install_downloaded_update(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
     use tauri_plugin_updater::UpdaterExt;
 
-    let Some(marker) = read_pending_marker() else {
-        return Ok(serde_json::json!({
-            "ok": false,
-            "code": "no_download",
-            "phase": "install",
-            "error": "没有已下载的安装包，请先下载",
-        }));
+    let marker = match read_pending_marker() {
+        Ok(Some(marker)) => marker,
+        Ok(None) => {
+            return Ok(serde_json::json!({
+                "ok": false,
+                "code": "no_download",
+                "phase": "install",
+                "error": "没有已下载的安装包，请先下载",
+            }))
+        }
+        Err(error) => {
+            return Ok(serde_json::json!({
+                "ok": false,
+                "code": "state_unreadable",
+                "phase": "install",
+                "error": error,
+                "pendingPath": pending_update_path().display().to_string(),
+                "logPath": update_log_path().display().to_string(),
+            }))
+        }
     };
     let installer_path = marker
         .get("installerPath")
@@ -3610,9 +3968,9 @@ async fn install_downloaded_update(app: tauri::AppHandle) -> Result<serde_json::
         Ok(None) => {
             return Ok(serde_json::json!({
                 "ok": false,
-                "code": "source_unreachable",
+                "code": "no_update",
                 "phase": "install",
-                "error": "更新源当前不可达；安装包已保存在本机，可手动运行",
+                "error": "更新源未返回可安装版本；安装包已保存在本机，可手动运行",
                 "installerPath": installer_path,
                 "logPath": update_log_path().display().to_string(),
             }));
@@ -3771,8 +4129,21 @@ async fn install_downloaded_update(app: tauri::AppHandle) -> Result<serde_json::
 /// 未成功则返回可重试 / 可回滚 / 可导诊断的恢复信息。
 #[tauri::command]
 fn update_recovery_state() -> serde_json::Value {
-    let Some(marker) = read_pending_marker() else {
-        return serde_json::json!({ "pending": false, "completed": false });
+    let marker = match read_pending_marker() {
+        Ok(Some(marker)) => marker,
+        Ok(None) => return serde_json::json!({ "pending": false, "completed": false }),
+        Err(error) => {
+            return serde_json::json!({
+                "pending": true,
+                "completed": false,
+                "phase": "state_unreadable",
+                "failureCode": "state_unreadable",
+                "failureMessage": error,
+                "pendingPath": pending_update_path().display().to_string(),
+                "rollbackAvailable": false,
+                "logPath": update_log_path().display().to_string(),
+            })
+        }
     };
     let previous = marker
         .get("previousVersion")
@@ -3803,11 +4174,22 @@ fn update_recovery_state() -> serde_json::Value {
         let mut completed = marker.clone();
         completed["phase"] = serde_json::json!("completed");
         completed["completedAtMs"] = serde_json::json!(now_ms());
-        let _ = std::fs::write(
-            last_update_path(),
-            serde_json::to_string_pretty(&completed).unwrap_or_else(|_| "{}".to_string()),
-        );
-        let _ = std::fs::remove_file(pending_update_path());
+        if let Err(error) = archive_pending_marker(&completed, "completed") {
+            append_update_log(&format!("recovery completion archive failed: {error}"));
+            return serde_json::json!({
+                "pending": true,
+                "completed": false,
+                "phase": "completion_archive_failed",
+                "previousVersion": previous,
+                "targetVersion": target,
+                "currentVersion": current,
+                "failureCode": "state_write_failed",
+                "failureMessage": error,
+                "rollbackAvailable": backup_exe.is_some() || backup_exe_alt.is_some(),
+                "restored": restored,
+                "logPath": update_log_path().display().to_string(),
+            });
+        }
         append_update_log(&format!(
             "recovery: target {target} is running; update completed"
         ));
@@ -3851,9 +4233,8 @@ fn archive_pending_marker(marker: &serde_json::Value, disposition: &str) -> Resu
     let target = last_update_path();
     let tmp = target.with_extension("json.tmp");
     std::fs::write(&tmp, text).map_err(|e| format!("写入归档状态失败: {e}"))?;
-    std::fs::rename(&tmp, &target).map_err(|e| {
+    replace_file(&tmp, &target, "归档状态").inspect_err(|_| {
         let _ = std::fs::remove_file(&tmp);
-        format!("替换归档状态失败: {e}")
     })?;
     std::fs::remove_file(pending_update_path()).map_err(|e| format!("清理 pending 标记失败: {e}"))
 }
@@ -3862,12 +4243,23 @@ fn archive_pending_marker(marker: &serde_json::Value, disposition: &str) -> Resu
 /// 启动旧进程后当前进程退出；「至少保证进得去软件」。
 #[tauri::command]
 fn rollback_update(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
-    let Some(marker) = read_pending_marker() else {
-        return Ok(serde_json::json!({
-            "ok": false,
-            "code": "rollback_unavailable",
-            "error": "没有上一版本的更新记录",
-        }));
+    let marker = match read_pending_marker() {
+        Ok(Some(marker)) => marker,
+        Ok(None) => {
+            return Ok(serde_json::json!({
+                "ok": false,
+                "code": "rollback_unavailable",
+                "error": "没有上一版本的更新记录",
+            }))
+        }
+        Err(error) => {
+            return Ok(serde_json::json!({
+                "ok": false,
+                "code": "state_unreadable",
+                "error": error,
+                "pendingPath": pending_update_path().display().to_string(),
+            }))
+        }
     };
     let restored = marker
         .get("userStateBackupDir")
@@ -3918,9 +4310,18 @@ fn rollback_update(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
         // 否则旧版本每次启动都会看到同一条“更新失败”，永远提示回滚。
         let archived = archive_pending_marker(&marker, "rolled_back");
         append_update_log(&format!("rollback archived pending: {archived:?}"));
+        if let Err(error) = archived {
+            return Ok(serde_json::json!({
+                "ok": false,
+                "code": "state_write_failed",
+                "error": format!("回滚状态归档失败，未退出当前实例：{error}"),
+                "path": backup.display().to_string(),
+                "restored": restored,
+            }));
+        }
         app.exit(0);
         Ok(
-            serde_json::json!({ "ok": true, "path": backup.display().to_string(), "restored": restored, "archived": archived.is_ok() }),
+            serde_json::json!({ "ok": true, "path": backup.display().to_string(), "restored": restored, "archived": true }),
         )
     }
     #[cfg(not(windows))]
@@ -3930,9 +4331,18 @@ fn rollback_update(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
             .map_err(|e| format!("启动上一版本失败: {e}"))?;
         let archived = archive_pending_marker(&marker, "rolled_back");
         append_update_log(&format!("rollback archived pending: {archived:?}"));
+        if let Err(error) = archived {
+            return Ok(serde_json::json!({
+                "ok": false,
+                "code": "state_write_failed",
+                "error": format!("回滚状态归档失败，未退出当前实例：{error}"),
+                "path": backup.display().to_string(),
+                "restored": restored,
+            }));
+        }
         app.exit(0);
         Ok(
-            serde_json::json!({ "ok": true, "path": backup.display().to_string(), "restored": restored, "archived": archived.is_ok() }),
+            serde_json::json!({ "ok": true, "path": backup.display().to_string(), "restored": restored, "archived": true }),
         )
     }
 }
@@ -3940,7 +4350,18 @@ fn rollback_update(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
 /// 用户选择「先继续用当前版本」：把 pending 标记归档，避免每次启动都弹恢复。
 #[tauri::command]
 fn dismiss_update_recovery() -> serde_json::Value {
-    if let Some(marker) = read_pending_marker() {
+    let marker = match read_pending_marker() {
+        Ok(marker) => marker,
+        Err(error) => {
+            return serde_json::json!({
+                "ok": false,
+                "code": "state_unreadable",
+                "error": error,
+                "pendingPath": pending_update_path().display().to_string(),
+            })
+        }
+    };
+    if let Some(marker) = marker {
         match archive_pending_marker(&marker, "dismissed") {
             Ok(()) => append_update_log("recovery dismissed by user"),
             Err(e) => {
@@ -4028,6 +4449,22 @@ fn last_export_path() -> std::path::PathBuf {
     diagnostics_dir().join("last-export.json")
 }
 
+fn persist_diagnostic_record(mut record: serde_json::Value) -> serde_json::Value {
+    let result = serde_json::to_string_pretty(&record)
+        .map_err(|error| error.to_string())
+        .and_then(|text| {
+            marguerite_core::persistence::write_json_atomic(&last_export_path(), &text)
+                .map_err(|error| error.to_string())
+        });
+    if let Err(error) = result {
+        record["statusWarning"] = serde_json::json!(format!(
+            "诊断结果未能写入 {}：{error}",
+            last_export_path().display()
+        ));
+    }
+    record
+}
+
 /// 一键导出脱敏诊断包（tar，未压缩）：复用 core 的唯一收集/脱敏实现，
 /// 因此 `.env`、`desktop-credential.json`、`*-raw.jsonl` 等硬排除项不会进包，
 /// `api_key` / `token` / `password` 等文本值统一替换为 `[redacted]`。
@@ -4036,17 +4473,37 @@ fn export_diagnostics_bundle() -> serde_json::Value {
     use marguerite_core::observability::bundle::{export_bundle, BundleOptions};
     let dir = diagnostics_dir();
     if let Err(e) = std::fs::create_dir_all(&dir) {
-        return serde_json::json!({
+        return persist_diagnostic_record(serde_json::json!({
             "ok": false,
             "code": "export_failed",
             "error": format!("创建诊断目录失败: {e}"),
-        });
+        }));
     }
     let dest = dir.join(format!("Marguerite-diagnostics-{}.tar", now_ms()));
     match export_bundle(&dest, &BundleOptions::default()) {
         Ok(manifest) => {
-            let bytes = std::fs::metadata(&dest).map(|m| m.len()).unwrap_or(0);
-            let record = serde_json::json!({
+            let bytes = match std::fs::metadata(&dest) {
+                Ok(metadata) if metadata.len() > 0 => metadata.len(),
+                Ok(_) => {
+                    return persist_diagnostic_record(serde_json::json!({
+                        "ok": false,
+                        "code": "export_failed",
+                        "error": format!("诊断包为空：{}", dest.display()),
+                        "path": dest.display().to_string(),
+                        "exportedAtMs": now_ms(),
+                    }))
+                }
+                Err(error) => {
+                    return persist_diagnostic_record(serde_json::json!({
+                        "ok": false,
+                        "code": "export_failed",
+                        "error": format!("诊断包落盘确认失败（{}）: {error}", dest.display()),
+                        "path": dest.display().to_string(),
+                        "exportedAtMs": now_ms(),
+                    }))
+                }
+            };
+            persist_diagnostic_record(serde_json::json!({
                 "ok": true,
                 "path": manifest.path,
                 "bytes": bytes,
@@ -4055,26 +4512,14 @@ fn export_diagnostics_bundle() -> serde_json::Value {
                 "excluded": manifest.excluded,
                 "collectionErrors": manifest.collection_errors,
                 "truncations": manifest.truncations,
-            });
-            let _ = std::fs::write(
-                last_export_path(),
-                serde_json::to_string_pretty(&record).unwrap_or_else(|_| "{}".to_string()),
-            );
-            record
+            }))
         }
-        Err(e) => {
-            let record = serde_json::json!({
-                "ok": false,
-                "code": "export_failed",
-                "error": format!("{e:#}"),
-                "exportedAtMs": now_ms(),
-            });
-            let _ = std::fs::write(
-                last_export_path(),
-                serde_json::to_string_pretty(&record).unwrap_or_else(|_| "{}".to_string()),
-            );
-            record
-        }
+        Err(e) => persist_diagnostic_record(serde_json::json!({
+            "ok": false,
+            "code": "export_failed",
+            "error": format!("{e:#}"),
+            "exportedAtMs": now_ms(),
+        })),
     }
 }
 
@@ -4085,9 +4530,18 @@ fn diagnostics_export_status() -> serde_json::Value {
     match raw.and_then(|r| serde_json::from_str::<serde_json::Value>(&r).ok()) {
         Some(record) => {
             let ok = record.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
+            let artifact_present = ok
+                && record
+                    .get("path")
+                    .and_then(|value| value.as_str())
+                    .and_then(|path| std::fs::metadata(path).ok())
+                    .is_some_and(|metadata| metadata.is_file() && metadata.len() > 0);
             let mut out = record;
-            // 失败记录也要可读（错误原因），但不能冒充「上次导出成功」。
-            out["hasExport"] = serde_json::json!(ok);
+            out["hasExport"] = serde_json::json!(artifact_present);
+            if ok && !artifact_present {
+                out["ok"] = serde_json::json!(false);
+                out["error"] = serde_json::json!("上次诊断包已不存在或为空，请重新导出");
+            }
             out
         }
         None => serde_json::json!({
@@ -4328,7 +4782,10 @@ fn build_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
             "task_hide" => {
                 let _ = task_overlay_hide(app.clone());
             }
-            "quit" => app.exit(0),
+            "quit" => {
+                save_main_window_state(app, true);
+                app.exit(0)
+            }
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {
@@ -4550,7 +5007,7 @@ fn resolve_skills_dir(app: &tauri::AppHandle) -> Option<std::path::PathBuf> {
     if let Ok(res) = app.path().resource_dir() {
         candidates.push(res.join("skills"));
     }
-    if let Ok(exe) = app.path().executable_dir() {
+    if let Some(exe) = exe_dir(app) {
         candidates.push(exe.join("skills"));
         // 从 exe 目录向上逐级查找 `skills`，覆盖 `target\release` 双击等场景。
         let mut base = exe;
@@ -4861,10 +5318,10 @@ fn diagnose_control_failure(
             "内嵌网关已在 127.0.0.1:{DEFAULT_PORT} 就绪（GET /control/ → HTTP 200）"
         ),
         ControlProbe::FallbackPage { status } => format!(
-            "界面未就绪：GET /control/ 返回 HTTP {status}（兜底诊断页 = WebUI 产物缺失），窗口显示的是诊断页而非控制台"
+            "界面未就绪：GET /control/ 返回 HTTP {status}（兜底诊断页 = WebUI 产物缺失），主窗口尚未进入控制台"
         ),
         ControlProbe::HttpStatus { status } => format!(
-            "界面未就绪：GET /control/ 返回 HTTP {status}（期望 200），窗口可能是错误页"
+            "界面未就绪：GET /control/ 返回 HTTP {status}（期望 200），主窗口尚未进入控制台"
         ),
         ControlProbe::Unreachable { reason } => format!(
             "界面未就绪：无法访问 http://127.0.0.1:{DEFAULT_PORT}/control/（{reason}）"
@@ -4881,9 +5338,9 @@ fn diagnose_control_failure(
         for c in candidates {
             hint.push_str(&format!("\n  - {}", c.display()));
         }
-        hint.push_str(&format!(
-            "\n修复（任选其一）：1) 把 webui/dist 放到 exe 同级目录；2) 设置环境变量 MARGUERITE_WEBUI_DIST=<绝对路径>；3) 在源码目录运行 npm run build（webui/）后重启本程序。\n窗口内已显示同一份诊断页（HTTP {DEFAULT_PORT}/control/ 返回 503 诊断页，非空白页）。"
-        ));
+        hint.push_str(
+            "\n修复（任选其一）：1) 把 webui/dist 放到 exe 同级目录；2) 设置环境变量 MARGUERITE_WEBUI_DIST=<绝对路径>；3) 在源码目录运行 npm run build（webui/）后重启本程序。\n当前窗口仍停留在启动页；后台会继续探测，界面就绪后自动进入控制台。",
+        );
     } else {
         hint.push_str(&format!(
             "网关进程可能未起来或端口被占用：确认 127.0.0.1:{DEFAULT_PORT} 无其它 Marguerite 实例占用，再重启本程序。"
@@ -5343,11 +5800,50 @@ fn start_normal_backend(app: &tauri::AppHandle) {
     }
 }
 
+/// 打开 WebView 调试器（internal）。
+///
+/// 仅 `internal` 通道通过 feature 启用了 `tauri/devtools`。
+#[cfg(feature = "internal")]
+#[tauri::command]
+fn open_devtools(window: tauri::WebviewWindow) -> Result<(), String> {
+    window.open_devtools();
+    Ok(())
+}
+
+/// public 包如实返回不可用，而不是假装成功，避免把「点了没反应」误判成缺陷。
+#[cfg(not(feature = "internal"))]
+#[tauri::command]
+fn open_devtools(_window: tauri::WebviewWindow) -> Result<(), String> {
+    Err("devtools is only available in the internal channel".to_string())
+}
+
 /// 应用入口
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    install_gui_panic_hook();
+    // 通道默认日志级别：仅在用户/环境未显式设置 RUST_LOG 时注入。
+    // 注：Rust 侧当前没有 tracing 初始化，真正消费它的是 Python 侧车
+    // （core/src/pyengine/sidecar.rs 把 RUST_LOG 映射成 OPENSQUILLA_LOG_LEVEL）。
+    if std::env::var_os("RUST_LOG").is_none() {
+        #[cfg(feature = "public")]
+        std::env::set_var("RUST_LOG", "info");
+        #[cfg(not(feature = "public"))]
+        std::env::set_var("RUST_LOG", "debug");
+    }
     tauri::Builder::default()
         .on_window_event(|window, event| {
+            match event {
+                tauri::WindowEvent::CloseRequested { .. } => {
+                    save_main_window_state(window.app_handle(), true);
+                }
+                tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) => {
+                    save_main_window_state(window.app_handle(), false);
+                }
+                tauri::WindowEvent::Destroyed => {
+                    save_main_window_state(window.app_handle(), true);
+                }
+                _ => {}
+            }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 if !should_hide_instead_of_close(window.label()) {
                     return;
@@ -5379,6 +5875,8 @@ pub fn run() {
             }
         }))
         .setup(|app| {
+            // P0：先恢复上次窗口几何，再启动升级预检（预检不依赖窗口）。
+            restore_main_window_state(app.handle());
             spawn_upgrade_preflight(app.handle().clone());
             Ok(())
         })
@@ -5389,12 +5887,14 @@ pub fn run() {
             autostart_set,
             repair_code,
             plan_task,
+            app_startup_diagnostics,
             run_turn,
             approval_approve,
             approval_deny,
             toggle_window,
             show_window,
             hide_window,
+            open_devtools,
             // V2.1-P2：桌宠悬浮窗（独立命令组，契约与托盘菜单同步）
             pet_overlay_show,
             pet_overlay_hide,
@@ -5496,8 +5996,104 @@ pub fn run() {
         .expect("error while running tauri application");
 }
 
+/// 加载模型选择器；`models.json` 损坏时备份现场并用种子重建，**绝不 panic**。
+///
+/// 返回 `(选择器, 问题描述)`；问题描述为空表示正常加载。
+///
+/// 三态语义（与 `ModelRegistry::load` 的既有行为对齐）：
+/// - 文件不存在 → 种子默认值（正常，无问题）；
+/// - 文件存在且可解析 → 原样加载；
+/// - 文件存在但不可解析 → 复制一份到 `recovery` 留证，源文件**暂不覆盖**
+///   （由调用方随后的 `save()` 写回种子），并如实记一条问题。
+fn load_model_selector_with_recovery(
+    source: &std::path::Path,
+    recovery: &std::path::Path,
+) -> (ModelSelector, Vec<String>) {
+    match ModelSelector::with_path(source.to_path_buf()) {
+        Ok(selector) => (selector, Vec::new()),
+        Err(error) => {
+            let mut issues = Vec::new();
+            if source.exists() {
+                // 备份失败也必须继续重建：用户至少要能启动起来把档案导出去。
+                match std::fs::copy(source, recovery) {
+                    Ok(_) => issues.push(format!(
+                        "models.json 已损坏（{error}），原文件已备份到 {}",
+                        recovery.display()
+                    )),
+                    Err(copy_error) => issues.push(format!(
+                        "models.json 已损坏（{error}），备份到 {} 失败：{copy_error}",
+                        recovery.display()
+                    )),
+                }
+            } else {
+                issues.push(format!("models.json 无法加载：{error}"));
+            }
+            issues.push(format!("已用种子默认值重建：{}", source.display()));
+            (
+                ModelSelector::recovered_at(source.to_path_buf()),
+                issues,
+            )
+        }
+    }
+}
+
+/// 把启动期问题折叠成一句可展示文案（无问题返回空串）。
+fn startup_issue_message(issues: &[String]) -> String {
+    if issues.is_empty() {
+        return String::new();
+    }
+    format!("模型选择器初始化失败：{}", issues.join("；"))
+}
+
 #[cfg(test)]
 mod startup_preflight_tests {
+    use super::{load_model_selector_with_recovery, startup_issue_message};
+
+    fn temporary_json_path(label: &str) -> std::path::PathBuf {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        std::env::temp_dir().join(format!(
+            "marguerite-startup-test-{}-{label}-{nanos}.json",
+            std::process::id()
+        ))
+    }
+
+    #[test]
+    fn corrupt_model_file_enters_recovery_without_panicking_or_overwriting_source() {
+        let source = temporary_json_path("corrupt-source");
+        let recovery = temporary_json_path("recovery");
+        std::fs::write(&source, b"{broken-json").unwrap();
+
+        let (selector, issues) = load_model_selector_with_recovery(&source, &recovery);
+
+        let message = startup_issue_message(&issues);
+        assert!(message.contains("模型选择器初始化失败"), "{message}");
+        assert!(message.contains("models.json") || message.contains("corrupt-source"));
+        assert_eq!(std::fs::read(&source).unwrap(), b"{broken-json");
+        selector.save().unwrap();
+        assert!(recovery.exists());
+        let _ = std::fs::remove_file(source);
+        let _ = std::fs::remove_file(recovery);
+    }
+
+    #[test]
+    fn startup_path_contains_no_expect_panics() {
+        let source = include_str!("lib.rs");
+        let app_state = source
+            .split("impl AppState")
+            .nth(1)
+            .and_then(|tail| tail.split("// ───────────── 能力注册表").next())
+            .unwrap();
+        assert!(!app_state.contains(".expect("));
+        let run = source
+            .split("pub fn run()")
+            .nth(1)
+            .and_then(|tail| tail.split("#[cfg(test)]").next())
+            .unwrap();
+        assert!(!run.contains(".expect("));
+    }
 
     #[test]
     fn app_state_and_gateway_are_after_preflight() {
@@ -6118,5 +6714,42 @@ mod update_reliability_tests {
         assert_eq!(value["ok"], serde_json::json!(false));
         assert_eq!(value["blocking"], serde_json::json!(["disk"]));
         assert_eq!(value["latestVersion"], serde_json::json!("0.2.21"));
+    }
+}
+
+#[cfg(test)]
+mod gui_panic_contract_tests {
+    use super::*;
+
+    #[test]
+    fn panic_record_is_bounded_appended_and_redacted() {
+        let dir = std::env::temp_dir().join(format!(
+            "marguerite-gui-panic-test-{}-{}",
+            std::process::id(),
+            now_ms()
+        ));
+        let path = dir.join("gui-panic.log");
+        append_gui_panic_record(&path, "first api_key=sk-test-secret").unwrap();
+        append_gui_panic_record(&path, &"界".repeat(MAX_GUI_PANIC_RECORD_BYTES)).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.starts_with("first api_key=[redacted]\n"), "{text}");
+        assert!(!text.contains("sk-test-secret"));
+        assert!(text.len() > MAX_GUI_PANIC_RECORD_BYTES, "第二条记录必须真实追加");
+        assert!(text.contains("界界界"));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn panic_evidence_is_bounded_local_and_collectable() {
+        let src = include_str!("lib.rs");
+        let production = src.split("#[cfg(test)]").next().unwrap_or(src);
+        for needle in [
+            "fn install_gui_panic_hook",
+            "std::panic::set_hook",
+            "gui-panic.log",
+            "MAX_GUI_PANIC_RECORD_BYTES",
+        ] {
+            assert!(production.contains(needle), "GUI panic 本地证据链缺少 `{needle}`");
+        }
     }
 }

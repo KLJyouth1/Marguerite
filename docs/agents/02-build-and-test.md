@@ -16,9 +16,9 @@ python3 scripts/check-gate-coverage.py                 # checker 真实接线覆
 Web UI 门禁（`webui/` 下执行）：
 
 ```bash
-npm run check:architecture   # 13 项守卫（architecture/chat-security/colors/motion/radius/theme-contract/theme-scope/cross-surface-tokens/i18n/channel-catalog-i18n/rpc-contract/index-injection/splash-media）
+npm run check:architecture   # 14 项守卫（architecture/chat-security/colors/motion/radius/theme-contract/theme-scope/cross-surface-tokens/i18n/channel-catalog-i18n/rpc-contract/index-injection/splash-media/status-event-kinds）
 npm run typecheck            # check:architecture + vue-tsc --noEmit
-npm run test:unit            # Vitest 单测（当前 5505 passed / 55 failed / 575 files，2026-11-03 本机重跑；52 条超时、3 条断言失败）
+npm run test:unit            # Vitest 单测（当前 5854 passed / 6 failed / 627 files，2026-11-09 本机重跑；共 5862 tests，2 skipped；文件级 622 passed / 3 failed / 2 skipped）
 npm run build                # typecheck + vite build + 产物校验（dist/）
 ```
 
@@ -26,7 +26,9 @@ npm run build                # typecheck + vite build + 产物校验（dist/）
 
 ### 提交一致性门禁与原子提交清单（2026-11-04）
 
-`check_commit_consistency` 的函数定义位于 `check_secrets` 之后、模式调度之前；`check_gate_coverage` 紧随其后。`--fast`、`--core`、`--all` 都先跑提交一致性审计，再跑门禁覆盖审计，最后才进入各自 `check_core_tests`。任一审计返回非零时立即 `exit 1`，后续 Cargo/npm 不运行；`--all` 因而从 34 项先后变为 36 项。单独复现：`python scripts/check-commit-consistency.py` 与 `python scripts/check-gate-coverage.py`；前者反例：`python scripts/check-commit-consistency.py --self-test`。
+`check_commit_consistency` 的函数定义位于 `check_secrets` 之后、模式调度之前；`check_gate_coverage` 紧随其后。`--fast`、`--core`、`--all` 都先跑提交一致性审计，再跑门禁覆盖审计，最后才进入各自 `check_core_tests`。任一审计返回非零时立即 `exit 1`，后续 Cargo/npm 不运行；`--all` 因而从 34 项先后变为 36 项（2026-11-06 实测当前调度 **43 项**，见 `python scripts/check-readme-claims.py` 的 dispatch 计数）。单独复现：`python scripts/check-commit-consistency.py` 与 `python scripts/check-gate-coverage.py`；前者反例：`python scripts/check-commit-consistency.py --self-test`。
+
+> **2026-11-06 复测更正**：下面这张 11 目标表是 2026-11-04 的快照，保留不改作历史依据；当日 `referenced_untracked=13 / unique_untracked_targets=11`，本次复跑实测 `referenced_untracked=0 / tracked_reference_missing=0 / unique_untracked_targets=0`，即这 11 个目标所指的文件此已在树内。**该审计仍只扫 `.rs` 与 `webui/` 前端源**，不含 `scripts/*.sh`、`.github/workflows/*.yml` 与 `docs/**` 里的引用——门禁脚本指向未提交文件这类同型缺陷目前查不到，仍是已知盲区。
 
 当前 11 个未跟踪目标均能在写工作线中找到归属，**没有证据把任何一个判成“历史遗留该删”**；它们都不是本次门禁接线新增的文件。下表只列这 11 个目标及其直接引用/回归文件，这些路径必须按对应工作线一起收口，禁止只提交 `mod`/import 声明。各工作线的完整功能包继续以 `docs/audit/2026-11-04-closeout-prep.md` 的分组为准。
 
@@ -44,8 +46,15 @@ npm run build                # typecheck + vite build + 产物校验（dist/）
 | `webui/src/components/chat/ChatTurnRecoveryBanner.vue` | 网络恢复与续跑 | `webui/src/views/ChatView.vue`、`webui/src/components/chat/ChatTurnRecoveryBanner.test.ts` |
 | `webui/src/utils/chat/messageTarget.ts` | 会话读取与虚拟滚动 | `webui/src/views/ChatView.vue`、`webui/src/utils/chat/messageTarget.test.ts` |
 
-- **测试基线（webui 当前值来自 2026-11-03 本机重跑且 55 failed 为真实红态；core 当前工作树编译受阻，4720/0/25 仍为 2026-11-01 值。历史全绿记录：2026-11-01 `verify.sh --clean --all` 全绿（当时 28/28，exit 0，汇总无 `[SKIP]`）的实测口径；2026-11-02 新增第 29 项接线审计、2026-11-03 新增第 30–33 项静态治理守卫（断言强度/页面预算/假数据/许可证）与第 34 项测试基线对账、2026-11-04 新增第 35 项提交一致性审计与第 36 项门禁覆盖审计后尚未重跑全量，故不把「36/36」写成已实测；当前第 35 项在工作树实测为 13 个未跟踪引用、11 个未跟踪目标，属于收口阻断；第 36 项实测 36 个 checker 中 20 个 reachable、16 个登记孤儿；对外官网外观门禁在原稿通过前不接入 `--all` 与 CI）**：`marguerite-core` lib **4720 passed + 0 failed + 25 ignored**；`webui` **5505 passed + 55 failed（575 files）**（此前 5085/516、5015/508、4902/496、4259/24 等口径均已过期）；`pyengine` 三层 —— `tests/unit` **823 passed / 0 failed / 7 skipped**（13s）、`tests/test_gateway` **2956 passed / 0 failed / 11 skipped**（180s）、**契约族** `tests/test_{ci,migrations,sandbox,onboarding,tools,recovery}` **4446 passed / 0 failed / 390 skipped**（294s，拆开为 `test_ci` 35+1s / `test_migrations` 59 / `test_sandbox` 1746+349s / `test_onboarding` 956+8s / `test_tools` **1205**+23s / `test_recovery` **445**+9s）；web e2e 本轮 **97 passed ≥ 棘轮基线 96**（`webui/test-results/.last-run.json` = `status: passed`；18 个 spec 文件仍在待修复清单，不计入基线）。⚠️ 任何改动后不得回退；若基线变化，同步更新本文件 §2 与 `README.md`／`README.zh-Hans.md` 的「Quality gates」表（`scripts/check-test-baselines.py` 会把四份文档的 core/webui 数字与 AGENTS/README 的闸门项数同当次实测对账；`scripts/check-readme-claims.py` 另核对中英硬事实）。门禁运行前若 shell 带 `NO_COLOR=1` 需先移除（否则 2 个既有主题测试走单色回退失败，非代码缺陷）—— ⚠️ **2026-10-27 又踩一次**：给验证命令「顺手」加上 `NO_COLOR=1`，跑出 `4143 passed / 2 failed` 的**假红**，`env -u NO_COLOR` 重跑即 `4162 / 0 failed`；这两条失败从来不是缺陷。
-- **既有基线口径不一致（2026-11-04 只登记，未改数）**：`pyengine` 契约族在本文件记录为 **4446 passed / 0 failed / 390 skipped**，而 `README.md` 与 `README.zh-Hans.md` 均记录为 **4387 passed / 0 failed / 390 skipped**。本次未重跑该层，无法判定哪一个是最新实测值，故保留原数并显式标为“不一致”，不悄悄统一。
+- **测试基线（2026-11-06 本机分层重跑；当前完整调度为 50 项（2026-11-09 由 `scripts/check-readme-claims.py` 静态重算 `verify.sh` 的 `--all` 块得 50 项），本轮未运行 50 项完整干净门禁，故不作当前全绿断言；对外官网外观门禁在原稿通过前不接入 `--all` 与 CI）**：`marguerite-core` lib **5594 passed + 7 failed + 34 ignored**；`webui` **5854 passed + 6 failed（627 files）**（共 5862 tests，2 skipped；文件级 622 passed + 3 failed + 2 skipped；2026-11-09 重测）（此前 5085/516、5015/508、4902/496、4259/24 等口径均已过期）；`pyengine` 三层 —— `tests/unit` **834 passed / 1 failed / 7 skipped**（15.02s）、`tests/test_gateway` **本轮无法证实**（进度停在 55%，无 pytest 汇总，不填通过 / 失败 / 跳过数）、**契约族** `tests/test_{ci,migrations,sandbox,onboarding,tools,recovery}` **4445 passed / 12 failed / 391 skipped**（六目录分别实测：`test_ci` 37 passed + 1 skipped / 184.02s；`test_migrations` 59 passed / 161.51s；`test_sandbox` 1752 passed + 350 skipped / 184.70s；`test_onboarding` 957 passed + 8 skipped / 30.09s；`test_tools` 1197 passed + 10 failed + 23 skipped / 296.73s；`test_recovery` 443 passed + 2 failed + 9 skipped / 390.53s）；web e2e 棘轮基线以 `scripts/verify.sh:706` 的 `WEBUI_E2E_BASELINE=98` 为准（2026-11-04 那轮的「97 passed ≥ 棘轮基线 96」是历史值，不是当前基线）；web e2e 本轮未复测，当前通过 / 失败 / 未验证计数无法证实，不沿用旧记录填空。⚠️ 任何改动后不得回退；若基线变化，同步更新本文件 §2 与 `README.md`／`README.zh-Hans.md` 的「Quality gates」表（`scripts/check-test-baselines.py` 会把本文件与两份 README 的 core/webui 数字同当次实测对账；`scripts/check-readme-claims.py` 另核对中英硬事实、三份文档（含 `AGENTS.md`）的闸门调度项数与其测期记录）。门禁运行前若 shell 带 `NO_COLOR=1` 需先移除（否则 2 个既有主题测试走单色回退失败，非代码缺陷）—— ⚠️ **2026-10-27 又踩一次**：给验证命令「顺手」加上 `NO_COLOR=1`，跑出 `4143 passed / 2 failed` 的**假红**，`env -u NO_COLOR` 重跑即 `4162 / 0 failed`；这两条失败从来不是缺陷。
+- **`server/`（授权 + 多租户 HTTP 服务）单测已接入门禁（2026-11-09）**：`verify.sh --server` 单独跑，`--all` 里也跑一层。
+  依赖钉在 `server/requirements.txt`（全 `==`：`fastapi==0.159.1` + `starlette==1.9.0` + `pydantic==2.14.1` + …）。
+  **fastapi 与 starlette 必须成对升级**：fastapi 会把 `on_startup` 透传给 starlette 的 `Router`，而 starlette 1.x
+  已移除该参数，于是「旧 fastapi + 新 starlette」两个包都能 import、一构造应用就
+  `TypeError: Router.__init__() got an unexpected keyword argument 'on_startup'`。
+  实测：Python 3.12.13 的干净 venv 按锁文件装完后 **76 passed**（23.5s）；而本机默认 3.14.0 + fastapi 0.115.0 +
+  starlette 1.6.0 的组合下，该层记 `[SKIP]` 并打印重装命令（组合不兼容属于环境问题，`[SKIP]` 永不算通过）。
+- **pyengine 契约族口径已统一（2026-11-06）**：六个目录在同一 Python 3.14.0 / pytest 9.1.0 环境分别重跑，现算合计 **4445 passed / 12 failed / 391 skipped**；`test_tools` 10 个失败、`test_recovery` 2 个失败，其余四项 0 失败。旧的 4446/0/390 与 4387/0/390 均不再作为当前结果。
 - **Python 侧车（`pyengine/`）的门禁与两条必修配置**：`verify.sh --pyengine` 跑三层 —— `tests/unit`（按 `pyproject.toml` 的 marker 排除需要真实外部世界的用例：网络 / 模型 API / Playwright / 真实终端）、`tests/test_gateway`（无此类 marker，整层全跑）与**契约族**（`tests/test_ci` / `test_migrations` / `test_sandbox` / `test_onboarding` / `test_tools` / `test_recovery`，R60 新增，见本节 R60 条目）。`tests/unit` 这一层有两个**载荷性**配置，删掉任何一个都会让整套 Python 测试看起来「大面积损坏」：
   1. `pyproject.toml` 的 `[tool.pytest.ini_options] pythonpath = ["src"]` —— 包是 src-layout（`src/opensquilla`），没有这一行时从源码树裸跑 `pytest` **根本 import 不到 `opensquilla`**。实测差值：**1553 tests collected / 1146 errors → 20539 / 22 errors**。
   2. `tests/__init__.py` —— 多处用例跨文件 import（`from tests.unit...mport FakeOpenTuiBridge`）。默认 `prepend` 导入模式只把用例自身目录塞进 `sys.path`，`tests.*` 不是可导入包 → `ModuleNotFoundError: No module named 'tests.<x>'`。实测：**20539/22 → 20588/21**，并让一个硬失败转绿。
@@ -67,7 +76,7 @@ npm run build                # typecheck + vite build + 产物校验（dist/）
   ⚠️ 另一个坑：`pytest_ignore_collect` 是 `@hookspec(firstresult=True)`，**只能返回 `True` 或 `None`** —— 返回 `False` 会强行否决其它插件的忽略决定。
 - **⚠️ `pyengine/` 在本仓库里装不上、也构建不出 wheel/sdist**（R24 实测）。它的构建后端**故意 fail-closed**：`hatch_build.py` 的 `initialize()` 要求 `src/opensquilla/gateway/static/dist` 存在**且通过** `verify_dist()` 校验，否则直接 `raise RuntimeError`；sdist 分支还会去读 `opensquilla-webui/` —— 那是**上游**控制台目录，本仓是 `webui/`，迁移时根本没带过来。实测三连：该 dist 目录**不存在**、`pyengine/opensquilla-webui/` **不存在**、`pip show opensquilla` **为空**。**所以不要写 `pip install -e pyengine`**（本地与 CI 都会失败）。
   ✅ **测试并不需要安装这个包**：`[tool.pytest.ini_options] pythonpath = ["src"]` 已足够 —— 这正是「本机没装包、`tests/unit` 却 758/758 通过」的原因。CI 的 pyengine job 因此改成**先从 `pyproject.toml` 读出依赖集（`dependencies` + `optional-dependencies.dev`，实测 45 项）再 `pip install`**，完全不碰构建后端。
-- **CI 的 Python 侧车 job 是第 5 个（R24 新增），第 6 个是 workbench（2026-10-28 新增）**。此前 `ci.yml` 只有 `docs`/`rust`/`webui`/`gui` —— **全是 Rust 或 Node**，于是侧车那 758 个测试**在 CI 里一个都不跑**，而 README 却在宣传 `--pyengine` 门禁：一个对 1/3 代码库沉默的绿徽章。workbench 那条是同一类缺口的第二例：README 写着「除 web e2e 外每一层都在 CI 里跑」，而 workbench 的 71 个离线用例 + 版本对齐在 `ci.yml` 里 **0 引用**；补上后 `--workbench` 的 3 项（单测 / 版本 / 专家定义自洽）随 job 一起跑。
+- **CI 的 Python 侧车 job 是第 5 个（R24 新增），第 6 个是 workbench（2026-10-28 新增）**。此前 `ci.yml` 只有 `docs`/`rust`/`webui`/`gui` —— **全是 Rust 或 Node**，于是侧车那 758 个测试**在 CI 里一个都不跑**，而 README 却在宣传 `--pyengine` 门禁：一个对 1/3 代码库沉默的绿徽章。workbench 那条是同一类缺口的第二例：README 写着「除 web e2e 外每一层都在 CI 里跑」，而 workbench 的 73 个离线用例 + 版本对齐在 `ci.yml` 里 **0 引用**；补上后 `--workbench` 的 3 项（单测 / 版本 / 专家定义自洽）随 job 一起跑。
   该 job 调用的就是 `bash scripts/verify.sh --pyengine`（**刻意不复制 pytest 命令行**，marker 排除表因此只有一处定义、不会漂移；R58 起该层同时还跑 `tests/test_gateway`，见上文 R58 条目），并在跑之前先断言 `pytest` 可导入、`tests/unit` 存在 —— 因为 `verify.sh` 对缺前置只记 `[SKIP]` 且**仍然 exit 0**（§8「跳过 ≠ 通过」）。它还会跑一次 `scripts/check-pyengine-collection.py`（约 10s，0 collection error）。
   ⚠️ **workbench job 能在「没装 Rust」的 runner 上成立，靠的是 verify.sh 的一处修正**：脚本原先在解析参数之前就硬性要求 `cargo`（找不到即 `exit 2`），于是纯 Python 层也跑不了。现改为**模式感知**——只有参数里出现 `--core`/`--gui`/`--e2e`/`--all`/`--fast`/`--release`/裸 `--clean` 或无参数时才强制 `cargo`；`--workbench` / `--pyengine` / `--webui`（可带 `--clean`）允许缺失。判定真值表实测：`--clean --workbench`→可选、`--core --workbench`→必需、裸 `--clean`→必需。
   ⚠️ **R24 那次只做了静态验证**（诚实上限）：YAML 可解析、当时共 5 个 job、每个 `run:` 脚本过 `bash -n` 零语法错、heredoc 体过 `ast.parse`、依赖集解析出 45 项、`--pyengine` 当时只调度 `check_pyengine_tests`（R58 起为两项）。**GitHub Actions 无法在本机运行**，所以「这个 job 真的会绿」尚未被证实 —— 首次 push 时它是第一个该盯的地方（Python 固定在声明的下限 3.12）。workbench job 同样只有静态证据 + 本机 `verify.sh --workbench` 3/3 全绿（含在 `PATH` 里剔除 cargo 的模拟），**未在 GitHub runner 上跑过**。
@@ -84,8 +93,8 @@ npm run build                # typecheck + vite build + 产物校验（dist/）
   **95 passed / 2 skipped**（那 2 例是 `approval-card` 的 live 用例，`OPENSQUILLA_E2E_LIVE` 未开时会跳过）；
   并发那次多出的 3 例是**被 skip**（本机只在拿不到 WebGL / 无日志夹具时才 skip）——「跳过」与「通过」都算进 97 例总数，
   但棘轮只数 passed，于是表现为「通过数掉了」而不是「失败了」。
-  （**上面是 2026-09-25 的现场记录**：当时 97 例总数 = 95 通过 + 2 跳过。**当前口径是 99 例总数 = 97 通过 + 2 跳过**，
-  棘轮基线 **96**，见 §4 R65 补记 —— 别把这里的 97 当成今天的通过数。）
+  （**上面是 2026-09-25 的现场记录**：当时 97 例总数 = 95 通过 + 2 跳过。**2026-11-04 的口径是 99 例总数 = 97 通过 + 2 跳过**，而 2026-11-06 本机那一轮选中 101 例（7 通过 / 11 失败 / 83 未验证，见工单 #134）—— 用例总数随 spec 增删在动，别把某一版的总数当常量。
+  棘轮基线现取 `scripts/verify.sh:706` 的 **`WEBUI_E2E_BASELINE=98`**（96/97 是 §4 R65 补记那次的历史快照）—— 别把这里的 97 当成今天的通过数，也别拿文档里的旧数当基线。）
   同时两个会话还会争抢 `target/debug/marguerite-core.exe`（daemon / e2e 网关持有它就 `cargo build` 失败）。
   ⇒ 判「红」之前先看**进程表与文件 mtime**，别默认是自己的改动坏了。
 - **更新残留剪枝（`scripts/prune_update_residue.py`，纯标准库、Python 3.12+）**：安装目录的
@@ -103,5 +112,24 @@ npm run build                # typecheck + vite build + 产物校验（dist/）
 - 用户级 `TEMP` / `TMP` 固定为 `D:\temp`；npm 缓存为 `D:\caches\npm`，pip / uv / Playwright / Cargo 缓存使用 `E:\caches\...`。工具支持 junction 时保留原默认路径的 junction，不得再把数据复制回 C。
 - agent 日志必须落在对应 `E:\agent-work\<task-slug>\` 内；单文件达到 **64 MiB** 必须滚动，最多保留 **5 个滚动文件**。`scripts/disk-hygiene.ps1 -Apply` 每日清理超过 **3 天**的临时文件、旧日志与已完成任务的非证据中间产物；`outputs/`、数据库、截图/JSON/文本证据、git、仓库 `node_modules`、`.trae-cn/memory` 与 `.trae-cn/attachments` 永远保留。
 - 每日 `-Report` 快照写入 `E:\agent-work\disk-hygiene\`；`python scripts/check-disk-budget.py` 要求 C 可用空间 **≥ 30 GiB** 且最近快照窗口内 C 与受监视目录增长均 **≤ 2 GiB/天**。快照历史不足返回未验证，不得当成通过。
+  ⚠️ **它不是 `verify.sh` 的检查项**（2026-11-09 更正口径）：脚本读本机 `%LOCALAPPDATA%\Marguerite\disk-hygiene\latest.json` 的连续快照，干净 clone 与 CI 都没有这份历史，接进统一闸门只会在 CI 里恒为「未验证」。它属于**每日磁盘卫生工作流的手动工具**（`scripts/disk-hygiene.ps1` 产快照后单独跑）；`verify.sh` 里没有它的调度，别把它当成 `--all` 已覆盖。
 - 路径审计：`verify.sh` 的 `mktemp` 继承 `TMP`（本机现为 D 盘）；`package_app.cmd` 与 `package_full.cmd` 的默认隔离 target 分别为 `E:\cargo-target\marguerite-package` 与 `E:\cargo-target\marguerite-full-package`，可分别用 `MARGUERITE_PACKAGE_TARGET` / `MARGUERITE_FULL_TARGET` 显式覆盖。修改这些脚本时不得引入 C 盘默认大文件路径。
+
+### `scripts/check-*` 与调度关系的唯一口径（2026-11-09 审计后）
+
+> 背景：2026-11-09 审计发现 11 个 `check-*` 脚本从未出现在 `verify.sh`，其中 `check-disk-budget.py` 却在上一节被写成硬约束 —— 即「文档说它在拦、实际没跑」。下表是逐条处置结论；**任何新增 `check-*` 脚本必须同时在本表登记处置，否则 `check-gate-coverage.py` 会把它算成孤儿**（孤儿只许减少，见 `scripts/gate-coverage-baseline.json`）。
+
+| 脚本 | 处置 | 依据 / 接线点 |
+|---|---|---|
+| `check-website-links.py` | **接线 `--website`** | 纯标准库静态查官网内部 href + 锚点，实测 `0 broken`；与 `check-website-publish-surface.py`（只查文件存在、剥掉 `#fragment`）不重叠 |
+| `check-website-prices.py` | **接线 `--website`** | 纯标准库扫 HTML 硬编码价格，实测 `0 matches`；`check-pricing-config.py` 只管 JSON/生成器 |
+| `check-pricing-config.py` | **接线 `--website`** | 校验 campaigns/license-tiers + 生成物 `website/site-config.js` 不漂移 + 12 条解析用例；默认不加 `--write-loader`，只比对不写盘 |
+| `check-pyengine-collection.py` | **保持不接 verify（已在 CI 跑）** | `ci.yml` 的 pyengine job 单独执行它；全量 collect 会 import 被门禁刻意排除的测试树，见 §2「45 个用例模块被显式拒绝收集」 |
+| `check-website-claims.py` | **保持不接 verify（已在 CI 跑）** | `ci.yml` 的 docs job 专用；当前实测为红（硬数字漂移），先修数字再谈接线 |
+| `check-lfs-models.py` | **保持不接 verify（打包链已 fail-closed）** | `package_full.cmd` Step 5b 调用；依赖模型制品 manifest |
+| `check-disk-budget.py` | **降级为手动工具** | 依赖本机连续磁盘快照，CI 无历史；口径已在上节更正 |
+| `check-doc-quality.py` | **降级为手动工具** | 必须显式传受检文档与类型，不是无参数仓库级检查；`--selftest` 绿 |
+| `check-effective-chain.py` | **降级为手动工具** | 依赖本机安装目录、构建产物与运行进程，干净 clone / CI 取证不了（`exit 2 UNVERIFIED`） |
+| `check-installed-build.py` | **降级为手动工具** | 依赖本机已安装版本与注册表；与 `check-effective-chain.py` 职责部分重叠，保留作版本对账 |
+| `check-simple-task-latency.mjs` | **降级为手动探针** | 需要真实网关（`ws://127.0.0.1:18790/ws`）与模型首字时延，属运行态性能证据 |
 

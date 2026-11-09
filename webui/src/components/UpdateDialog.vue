@@ -175,7 +175,13 @@ function tauriEventListen(eventName: string, cb: (payload: unknown) => void): ((
       event: string,
       handler: (e: { payload: unknown }) => void,
     ) => Promise<() => void>)(eventName, (e) => cb(e.payload))
-    return () => { void unlistenPromise.then((fn) => fn()) }
+    return () => {
+      void unlistenPromise
+        .then((fn) => fn())
+        .catch((error: unknown) => {
+          console.warn('Update progress listener cleanup failed', error)
+        })
+    }
   } catch {
     return null
   }
@@ -344,8 +350,22 @@ async function doRollback(): Promise<void> {
 }
 
 async function dismissRecovery(): Promise<void> {
-  await invokeCommand('dismiss_update_recovery')
-  dismiss()
+  try {
+    const result = await invokeCommand<{ ok?: boolean; code?: string; error?: string }>(
+      'dismiss_update_recovery',
+    )
+    if (!result || result.ok !== true) {
+      phase.value = 'error'
+      errorCode.value = result?.code || 'recovery_dismiss_failed'
+      errorMsg.value = result?.error || '桌面桥不可用或恢复状态归档失败'
+      return
+    }
+    dismiss()
+  } catch (err) {
+    phase.value = 'error'
+    errorCode.value = 'recovery_dismiss_failed'
+    errorMsg.value = errorMessage(err)
+  }
 }
 
 async function exportDiagnostics(): Promise<void> {
@@ -641,7 +661,7 @@ onBeforeUnmount(() => {
             </p>
           </div>
           <footer class="update-dialog__actions">
-            <button type="button" class="update-dialog__btn update-dialog__btn--ghost" @click="dismissRecovery">
+            <button type="button" class="update-dialog__btn update-dialog__btn--ghost" data-testid="update-dismiss-recovery" @click="dismissRecovery">
               {{ t('updateFlow.recoveryDismiss') }}
             </button>
             <button

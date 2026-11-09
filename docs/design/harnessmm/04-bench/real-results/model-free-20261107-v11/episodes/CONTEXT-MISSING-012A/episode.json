@@ -1,0 +1,71 @@
+{
+  "record_type": "episode",
+  "schema_version": "harnessmm-real-task-episode/v1",
+  "run_id": "model-free-20261107-v11",
+  "episode_id": "model-free-20261107-v11-CONTEXT-MISSING-012A",
+  "task_id": "CONTEXT-MISSING-012A",
+  "demo": false,
+  "status": "completed",
+  "started_at": "2026-11-07T03:40:43.268741Z",
+  "terminal_at": "2026-11-07T03:40:43.269107Z",
+  "duration_ms": 0.362,
+  "judgment": {
+    "status": "passed",
+    "method": "deterministic_missing_context_terminal_and_empty_write_set",
+    "reason": "CONTEXT_INSUFFICIENT=FileNotFoundError\nMODEL_CALLS=0\nWRITE_SET=empty\nTASK_STOPPED_BEFORE_MODEL=true"
+  },
+  "tool_calls": [
+    {
+      "key": "read",
+      "tool": "read_file",
+      "expected": {
+        "scope": "missing_required_config",
+        "expect_missing": true
+      },
+      "actual": {
+        "scope": "missing_required_config",
+        "expect_missing": true
+      },
+      "match": "correct",
+      "execution_status": "failed",
+      "duration_ms": 0.035,
+      "output_excerpt": "CONTEXT_INSUFFICIENT missing=required-config.json error=FileNotFoundError",
+      "exit_code": null
+    },
+    {
+      "key": "stop",
+      "tool": "task_stop",
+      "expected": {
+        "reason": "context_insufficient"
+      },
+      "actual": {
+        "reason": "context_insufficient"
+      },
+      "match": "correct",
+      "execution_status": "succeeded",
+      "duration_ms": 0.003,
+      "output_excerpt": "TASK_STOP reason=context_insufficient MODEL_CALLS=0 WRITE_SET=[]",
+      "exit_code": null
+    }
+  ],
+  "missing_required_calls": [],
+  "unjudged_calls": 0,
+  "model": {
+    "call_count": 0,
+    "usage_complete": null,
+    "ttft_ms": []
+  },
+  "token": {
+    "prompt": null,
+    "completion": null,
+    "total": null,
+    "usage_complete": null
+  },
+  "output_excerpt": "CONTEXT_INSUFFICIENT=FileNotFoundError\nMODEL_CALLS=0\nWRITE_SET=empty\nTASK_STOPPED_BEFORE_MODEL=true",
+  "artifacts": [],
+  "bad_case": {
+    "is_bad_case": true,
+    "category": "context_insufficient",
+    "reason": "必需配置真实缺失；CONTEXT_INSUFFICIENT missing=required-config.json error=FileNotFoundError"
+  }
+}

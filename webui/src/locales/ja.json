@@ -873,6 +873,9 @@
       "context": {
         "usage": "ウィンドウ使用量",
         "usageValue": "{percent}（{used} / {budget} tokens）",
+        "estimateBadge": "推定",
+        "estimateMethod": "CJK 1.6 token/字 · ラテン 0.25 token/文字 · 空白 0.3 token/文字",
+        "estimateTitle": "ローカル推定の口径：{method}（tokenizer の正確な計数ではありません）",
         "compressions": "圧縮回数",
         "compactionsValue": "{n} 回",
         "alertUnknown": "不明",
@@ -1191,6 +1194,186 @@
     "modeMatrix": "モード：強度 × 作業様式"
   },
   "settings": {
+    "multimodalCaps": {
+      "deprecatedSince": "提供終了（{since}）",
+      "deprecatedNoDate": "提供終了（このバリアント固有の日付なし）",
+      "deprecatedNoteFallback": "このモデルは提供元により提供終了されました。",
+      "deprecatedBody": "能力パラメータと接続プローブは無効です。自動フェイルオーバーはありません。「モデルプロファイル」で代替モデルを追加してから設定してください。"
+    },
+    "modelAccess": {
+      "title": "Access contract & measurements",
+      "subtitle": "Declarations decide what may be sent; fresh measurements decide what a pairing can use. Untested is not the same as unsupported.",
+      "section": {
+        "required": "Required · request & cache identity",
+        "optional": "Optional · thinking, cache & pricing",
+        "candidates": "Probe candidates · minimal requests, in order, after text passes",
+        "evidence": "Evidence"
+      },
+      "hint": {
+        "candidates": "Modal candidates follow the “multimodal capabilities” toggles above; this section only adds non-text protocol capabilities. Unselected candidates send no request.",
+        "probeRunning": "A text failure stops immediately; a bad credential is never reused."
+      },
+      "field": {
+        "wireApi": "Protocol",
+        "model": "Upstream model ID",
+        "schemaVersion": "Contract version",
+        "quantization": "Quantization semantics",
+        "contextDefault": "Default window",
+        "contextMax": "Max window",
+        "outputMax": "Max output",
+        "ttl": "Evidence TTL (seconds)",
+        "apiKey": "API key (leave empty to reuse stored credential)",
+        "thinkingProtocol": "Thinking protocol",
+        "thinkingBilling": "Thinking token billing",
+        "cacheSemantics": "Cache semantics",
+        "currency": "Currency",
+        "priceInput": "Input / M",
+        "priceOutput": "Output / M",
+        "priceCacheRead": "Cache read / M",
+        "priceCacheWrite": "Cache write / M",
+        "priceWindows": "Time-of-day pricing JSON (applies to matching windows; empty array = flat)"
+      },
+      "option": {
+        "thinkingDisabled": "Undeclared / disabled",
+        "unknown": "Unknown",
+        "billingIncluded": "Included in output",
+        "billingSeparate": "Billed separately",
+        "cacheAutomatic": "Automatic prefix cache",
+        "cacheExplicit": "Explicit cache breakpoints",
+        "disabled": "Disabled"
+      },
+      "placeholder": {
+        "wireEffort": "wire effort (optional)",
+        "budgetTokens": "budget tokens (optional)"
+      },
+      "action": {
+        "probing": "Probing…",
+        "probe": "Validate locally & probe",
+        "saving": "Saving…",
+        "save": "Save as current verification state"
+      },
+      "aria": {
+        "textProbe": "Text probe result",
+        "matrix": "Capability measurement matrix"
+      },
+      "textPrereq": "Text hard prerequisite",
+      "evidenceExpiredTag": "evidence expired",
+      "row": {
+        "requestedModel": "Requested model",
+        "actualModel": "Actual model",
+        "routed": "Routed",
+        "firstToken": "First token",
+        "totalDuration": "Total duration"
+      },
+      "common": {
+        "notReturned": "Not returned"
+      },
+      "matrix": {
+        "title": "Declared vs measured",
+        "hint": "Pairing reads fresh measurements only"
+      },
+      "evidence": {
+        "noCode": "no key error code",
+        "notSampled": "not sampled",
+        "accepted": "Accepted value: ",
+        "none": "No probe was run, so there is no evidence."
+      },
+      "status": {
+        "connected": "Connected",
+        "unverified": "Unverified",
+        "routedYes": "Yes",
+        "routedNo": "No",
+        "fixRequired": "Unverified · fix required fields and syntax",
+        "validating": "Unverified · validating locally",
+        "invalid": "Unverified · local validation failed",
+        "probing": "Unverified · probing text and candidates",
+        "probeUnsuccessful": "Unverified · probe did not pass, still saveable",
+        "unverifiedError": "Unverified · {message}",
+        "saved": "Unverified · saved",
+        "saveFailed": "Save failed",
+        "saveFailedError": "Save failed · {message}"
+      },
+      "usage": "in {input} · out {output} · cached {cached} · reasoning {reasoning}",
+      "validation": {
+        "modelRequired": "Model ID is required",
+        "providerRequired": "Provider is required",
+        "baseUrlRequired": "Base URL is required",
+        "scheme": "Only HTTP(S) is allowed",
+        "invalidUrl": "Not a valid URL",
+        "revisionRequired": "Revision is required — it determines cache identity",
+        "quantizationRequired": "Quantization semantics is required — unknown cannot reuse the cache",
+        "defaultTokens": "Default window must be greater than 0",
+        "maxTokens": "Max window must not be smaller than the default window",
+        "maxOutput": "Max output must be greater than 0",
+        "ttl": "TTL must be between 60 seconds and 7 days",
+        "pricingJson": "Time-of-day pricing must be a JSON array",
+        "localFailed": "Local validation failed",
+        "probeFailed": "Probe failed"
+      },
+      "state": {
+        "supported": "Supported",
+        "unsupported": "Unsupported",
+        "untested": "Untested"
+      },
+      "failure": {
+        "explicit": "Explicitly unsupported",
+        "auth": "Auth / quota",
+        "network": "Network / gateway",
+        "invalid": "Insufficient evidence",
+        "skipped": "Skipped"
+      },
+      "duration": {
+        "none": "not measured",
+        "value": "{value} ms"
+      },
+      "time": {
+        "none": "no probe time"
+      },
+      "capability": {
+        "thinkingEffort": "Thinking {effort}",
+        "tool_calls": "Tool calls",
+        "parallel_tool_calls": "Parallel tool calls",
+        "strict_schema": "Strict schema",
+        "cache_breakpoints": "Explicit cache breakpoints",
+        "thinking": "Thinking",
+        "image_input": "Image input",
+        "image_output": "Image output",
+        "audio_input": "Audio input",
+        "audio_output": "Speech output",
+        "video_input": "Video input",
+        "video_output": "Video output"
+      },
+      "candidate": {
+        "tool_calls": {
+          "label": "Tool calls",
+          "impact": "Decides tool fields and the no-tool fallback"
+        },
+        "parallel_tool_calls": {
+          "label": "Parallel tool calls",
+          "impact": "Decides whether one turn can call several tools"
+        },
+        "strict_schema": {
+          "label": "Strict schema",
+          "impact": "Decides structured fields and retry policy"
+        },
+        "cache_breakpoints": {
+          "label": "Explicit cache breakpoints",
+          "impact": "Decides prefix reuse and cache billing"
+        },
+        "thinking": {
+          "label": "Thinking effort",
+          "impact": "Decides thinking fields and thinking token cost"
+        }
+      },
+      "modality": {
+        "image_input": "Image input · 32×32",
+        "image_output": "Image output · 32×32",
+        "audio_input": "Audio input · 1 s",
+        "audio_output": "Speech output · minimal text",
+        "video_input": "Video input · single frame",
+        "video_output": "Video output · single frame"
+      }
+    },
     "customProviders": {
       "title": "カスタムプロバイダー",
       "description": "任意の OpenAI / Anthropic 互換エンドポイントに接続できます。設定はローカルに保存され、保存直後からモデル選択で利用できます。",
@@ -1554,7 +1737,7 @@
     },
     "memoryLayers": {
       "title": "記憶レイヤー",
-      "description": "7 つの記憶レイヤーを監査し、RPC で到達可能になった 4 レイヤーを検索します。",
+      "description": "記憶 7 層 + 経験 1 層（合計 8 層）を監査し、RPC で到達可能な 4 層を検索します。",
       "unsupported": "このゲートウェイは記憶レイヤーの監査を提供していません。",
       "loadFailed": "記憶レイヤーを読み込めませんでした。",
       "reachable": "呼び出し可",
@@ -1570,7 +1753,9 @@
         "idle": "まだ注入記録がありません。先にメッセージを送ってください。",
         "failed": "注入記録を読み取れませんでした。",
         "summary": "候補 {hits} 件 · 採用 {kept} 件 · {tokens}/{budget} tokens",
-        "trimmed": "予算超過で {count} 件を削除"
+        "trimmed": "予算超過で {count} 件を削除",
+        "truncated": "{count} 件を 1 件あたり {limit} token の上限で切り詰めました（全文ではなく手がかりとして保持）",
+        "truncatedMark": "{count} 件切り詰め"
       },
       "layers": {
         "sensory": "知覚記憶",
@@ -1579,12 +1764,29 @@
         "experience": "経験記憶",
         "recall": "想起記憶",
         "behavior": "行動記憶",
-        "cross_project": "プロジェクト横断記憶"
+        "cross_project": "プロジェクト横断記憶",
+        "knowledge": "ナレッジ",
+        "tiered": "階層スパース記憶"
       }
+    },
+    "capabilityUsage": {
+      "title": "能力の純貢献",
+      "desc": "「導入済み」は「使える」ではありません。選択回数はルーター台帳、呼び出し回数は実際の実行から取得します。選択 > 0 かつ呼び出し = 0 は、提示されたが一度も使われていない状態です。",
+      "refresh": "更新",
+      "loaded": "導入済み",
+      "called": "{days} 日間の呼び出し",
+      "selectedNeverUsed": "選択されたが未呼び出し",
+      "colName": "能力",
+      "colSelections": "選択",
+      "colCalls": "呼び出し {days}日",
+      "colHitRate": "成功率",
+      "neverUsed": "選択されたが一度も呼び出されていない: {names}",
+      "unsupported": "このゲートウェイは能力使用状況を提供していません。",
+      "failed": "能力使用状況を読み込めませんでした。"
     },
     "memoryFloors": {
       "title": "メモリフロア",
-      "subtitle": "記憶 7 層 + 経験 1 層、合計 8 層",
+      "subtitle": "記憶 7 層 + ナレッジ 1 層 + 経験 1 層、合計 9 層",
       "close": "閉じる",
       "loading": "読み込み中…",
       "retry": "再試行",
@@ -1618,7 +1820,7 @@
       },
       "floorDescriptions": {
         "sensory": "現在のセッション履歴。必須コンテキストのためオンに固定（オフにすると複数ターンの会話が途切れます）",
-        "short_term": "セッション要約（SQLite 全文検索のヒット）",
+        "short_term": "最新メッセージのスナップショット（デフォルト）；ローリング要約は原文検索が0件の場合のみ補助（デフォルトオフ）",
         "long_term": "ベクトル長期プール。意味的類似度で想起",
         "recall": "ユーザー / フィードバック / 自動 / プロジェクトの 4 種類の永続記憶",
         "cross_project": "他のプロジェクトで蓄積された類似経験",
@@ -2176,14 +2378,14 @@
     },
     "trust": {
       "title": "信頼キャリブレーション",
-      "description": "既定は確認あり：高影響タスクは毎回確認します。下でツール信頼を付与すると確認を省略できます。信頼は low / medium / high の 3 段階で、5 つの実行モードすべてを対象にし、セッションをまたいで永続化され、いつでも取消できます。",
+      "description": "既定は確認あり：高影響タスクは毎回確認します。下でツール信頼を付与すると確認を省略できます。信頼は low / medium / high の 3 段階で、5 つの実行モードすべてを対象にします。low と high はセッションをまたいで永続化され、medium は現在のセッションに限定されます。各段階はいつでも取消できます。",
       "grantTitle": "信頼を付与",
       "grantDesc": "段階・ツール名（* ワイルドカード可）・任意のモードを選択します。付与に一致する高影響ツールは確認カードを表示しなくなります。",
       "levelAria": "信頼段階",
-      "optLow": "low（永続化しない）",
+      "optLow": "low（永続化・セッション横断）",
       "optMedium": "medium（セッション単位）",
       "optHigh": "high（完全に永続化）",
-      "hintLow": "低 — このセッション内のみ記憶し、終了で失効（永続化しない）",
+      "hintLow": "低 — 記憶型の付与。ディスクに保存され、セッションをまたいで有効。いつでも取消可能",
       "hintMedium": "中 — 現在のセッションの付与を記憶",
       "hintHigh": "高 — 恒久的な信頼。ディスクに保存され、いつでも取消可能",
       "toolPlaceholder": "tool または *",
@@ -2838,7 +3040,7 @@
       "runtimeStrategyTitle": "実行戦略",
       "runtimeStrategyDesc": "成功条件、失敗時の動作、制限時間",
       "successThresholdLabel": "必要な成功数",
-      "successThresholdAuto": "自動 · {quorum}/{proposers}",
+      "successThresholdAuto": "自動 · 少なくとも {quorum}/{proposers} 件が正常に返答（1 件の失敗は許容）",
       "successThresholdExact": "{quorum}/{proposers}",
       "failurePolicyLabel": "集約を完了できない場合",
       "runtimeLimitsLabel": "制限時間",
@@ -3097,7 +3299,7 @@
     "runtime": {
       "license": {
         "title": "商用ライセンス",
-        "desc": "entitlement はプライベートマーケットと組織サービスにだけ適用されます。ローカルエンジン、BYOK、公開プラグインマーケットは制限されません。",
+        "desc": "entitlement はプライベートマーケットと組織アセットの可視性にだけ適用されます。組織・メンバー向けサービスは提供されていません。ローカルエンジン、BYOK、公開プラグインマーケットは制限されません。",
         "channel": "ビルドチャネル",
         "tier": "ライセンス階層",
         "expires": "entitlement の有効期限",
@@ -3332,6 +3534,9 @@
       "agentConfigLabel": "エージェント設定（詳細）",
       "agentConfigDesc": "既存のエージェント設定を管理します。この領域は今後のマルチエージェント再設計で変更されます。",
       "agentConfigAction": "開く",
+      "devToolsLabel": "開発者ツール（内部ビルド）",
+      "devToolsDesc": "WebView インスペクターを開き、レイアウト・IPC・ネットワークの問題を調査します。内部チャネルのみ有効です。",
+      "devToolsAction": "DevTools を開く",
       "dataMaintenanceLabel": "データメンテナンス",
       "dataMaintenanceDesc": "データのインポートとバックアップを管理します。デスクトップ版ではローカルプロファイルのリセットや削除もできます。",
       "dataMaintenanceAction": "管理",
@@ -3728,7 +3933,9 @@
       "running": "実行中",
       "queued": "待機中",
       "failed": "失敗",
-      "timeout": "タイムアウト",
+      "timeout": "タイムアウト（旧基準）",
+      "stalled": "新しい出力なし（実行中）",
+      "startedUnverified": "起動済み・利用可否は未検証",
       "interrupted": "中断",
       "cancelled": "停止",
       "outputInterrupted": "出力が中断されました",
@@ -5103,8 +5310,8 @@
     },
     "cache": {
       "hitRate": "キャッシュヒット率",
-      "hitRateHint": "cache_read {cached} / (prompt {prompt} + cache_read)",
-      "hitRateFormula": "定義：cache_read / (prompt_tokens + cache_read)",
+      "hitRateHint": "cache_read {cached} / prompt {prompt}",
+      "hitRateFormula": "定義：cache_read / prompt_tokens（prompt_tokens には cache_read が含まれます）。旧い記録で cache_read が prompt_tokens を超える場合は、分母を prompt_tokens + cache_read とします。",
       "hitRateUnavailable": "キャッシュ読み取りの記録がありません"
     }
   },
@@ -5215,6 +5422,8 @@
     },
     "modelPicker": {
       "title": "モデルを選択",
+      "deprecated": "提供終了 · 代替モデルを選択してください",
+      "deprecatedSince": "{date} に提供終了 · 代替モデルを選択してください",
       "cloud": "クラウドプロバイダー",
       "custom": "カスタム",
       "local": "ローカルモデル",
@@ -5238,7 +5447,57 @@
       "customSubmit": "保存して使用",
       "customCancel": "閉じる",
       "customRequired": "エンドポイントとモデル名は必須です。",
-      "close": "閉じる"
+      "close": "閉じる",
+      "readonlyTitle": "モデルと能力を表示（編集は入力欄横のモデル入口）",
+      "caps": {
+        "aria": "モダリティ、1M コンテキスト、思考強度",
+        "cardAria": "{model} の能力プロファイル",
+        "contextTitle": "コンテキスト",
+        "thinkingTitle": "思考強度",
+        "modalityTitle": "モダリティ",
+        "modalInputs": "入力",
+        "modalOutputs": "出力",
+        "windowValue": "ウィンドウ {window}",
+        "modalUnknown": "未宣言",
+        "oneMOn": "1M オン",
+        "oneMOff": "1M 未オン",
+        "oneMReady": "利用可能：1M コンテキストを開けます。クリックで開きます。",
+        "oneMOpened": "1M コンテキストは開いています。",
+        "oneMNeedModel": "先にこのモデルを選択すると 1M を操作できます。",
+        "oneMNeedSession": "先にセッションを開くと 1M を操作できます。",
+        "oneMUnsupported": "このモデルのウィンドウ上限は {window} のため、1M は未対応です。",
+        "oneMUndeclared": "1M 未宣言：能力プロファイルにウィンドウサイズがありません（未登録の可能性）。",
+        "oneMToggleOn": "{window} ウィンドウに切り替え",
+        "oneMToggleOff": "{window} ウィンドウに戻す",
+        "oneMSessionOnly": "このセッションのみ有効です。セッションを切り替えると既定のウィンドウに戻ります。",
+        "windowBusy": "ウィンドウ書き込み中…",
+        "ctxNative": "1M はモデル本来のウィンドウで、スイッチ不要です。",
+        "ctxHeader": "拡張はリクエストヘッダー {name} で有効になります。",
+        "ctxField": "拡張はリクエストフィールド {name} で有効になります。",
+        "ctxAlias": "拡張はモデル別名 {model} で有効になります。",
+        "effortShort": { "off": "オフ", "normal": "低", "deep": "中", "xhigh": "高", "max": "最大" },
+        "originUser": "あなたが選択した強度です。",
+        "originAuto": "システムが自動で引き上げた強度です。",
+        "originLegacy": "古い設定を引き継いだ強度です。",
+        "originDefault": "既定の強度です。",
+        "thinkingUndeclared": "思考未宣言：プロファイルに強度がありません（未登録の可能性）。",
+        "thinkingDisabled": "このモデルは思考が無効です。",
+        "thinkingEmpty": "このモデルは対応する強度を宣言していません。",
+        "wireReasoningEffort": "reasoning_effort として送信します。",
+        "wireResponses": "Responses reasoning パラメータとして送信します。",
+        "wireAnthropic": "thinking.budget_tokens として送信します。",
+        "wireQwen": "Qwen thinking パラメータで送信します。",
+        "wireGlm": "GLM thinking パラメータで送信します。",
+        "modalOn": "宣言済み・有効",
+        "modalAuto": "未登録だが利用可",
+        "modalOff": "未宣言",
+        "modalUnknownNote": "プロファイルがこのモダリティを宣言していません（未登録の可能性）。",
+        "modalNoProfile": "このモデルの能力プロファイルがなく、モダリティを確認できません。",
+        "modalText": "テキスト",
+        "modalImage": "画像",
+        "modalVideo": "動画",
+        "modalAudio": "音声"
+      }
     },
     "sendQueues": "送信（現在の応答後にキューへ追加）",
     "sendSteers": "送信（現在の応答を今すぐ誘導）",
@@ -5292,9 +5551,36 @@
       "fileTree": "ワークスペースのファイル",
       "fileTreeHint": "現在のワークスペースを参照",
       "skills": "スキル",
-      "skillsHint": "スキルの確認と有効化/無効化",
+      "skillsHint": "その場で検索してスキルを引用",
+      "mcp": "MCP サービス",
+      "mcpHint": "このターンで使う MCP サービスを検索して限定",
       "plugins": "プラグイン",
-      "pluginsHint": "プラグインと MCP ツールを管理"
+      "pluginsHint": "プラグイン宣言のスキルをその場で引用",
+      "generateMedia": {
+        "menuTitle": "画像 / 動画を生成",
+        "menuHint": "素材ソースとパラメータを選び、入力欄に反映します",
+        "instruction": "{tool} ツールで{kind}を生成してください。プロンプト：{prompt}。その他のパラメータ：{args}。素材ソース：{source}。"
+      }
+    },
+    "references": {
+      "all": "能力とコンテキストを引用",
+      "searchPlaceholder": "名前または説明で検索",
+      "loading": "読み込み中…",
+      "empty": "一致する引用可能な項目がありません",
+      "showMore": "あと {hidden} 件 · 全 {total} 件",
+      "showLess": "折りたたむ",
+      "unavailableSendBlocked": "参照 {label} は無効です：{reason}。送信前に削除するか、有効な参照を選び直してください。",
+      "manage": "管理",
+      "manageSkills": "スキル管理",
+      "exploreSkills": "その他のスキルを探索",
+      "categories": {
+        "all": "すべての引用",
+        "skill": "スキル",
+        "mcp": "MCP サービス",
+        "plugin": "プラグイン",
+        "artifact": "自分の成果物",
+        "attachment": "添付ファイル"
+      }
     },
     "attachFilesTitle": "ファイルを添付: 任意のファイル形式（画像、PDF、Office、テキストは直接読み取り、その他のファイルはエージェントのワークスペースへ）",
     "dropOverlayTitle": "離して添付",
@@ -5387,6 +5673,9 @@
     "contextMeter": {
       "tool": "ツール {k}k",
       "windowApprox": "ウィンドウは推定値",
+      "estimateBadge": "推定",
+      "estimateMethod": "CJK 1.6 token/字 · ラテン 0.25 token/文字 · 空白 0.3 token/文字",
+      "estimateTitle": "ローカル推定の口径：{method}（tokenizer の正確な計数ではありません）",
       "aria": "コンテキスト使用量: {used}k / {window}k（{pct}%）、{tier}",
       "tier": {
         "normal": "正常",
@@ -5395,7 +5684,12 @@
         "compact": "まもなく圧縮"
       },
       "usedLabel": "今回",
-      "windowLabel": "コンテキスト上限"
+      "windowLabel": "コンテキスト上限",
+      "activate": "{window} を有効化",
+      "activateTitle": "現在のセッションウィンドウは {current}、モデルは最大 {max} まで対応します。クリックでセッション設定に保存します。",
+      "activateBusy": "有効化中…",
+      "activateDone": "{window} コンテキストを有効化しました",
+      "activateFailed": "コンテキストウィンドウを有効化できませんでした: {error}"
     },
     "sessionDeliverables": "セッションの成果物",
     "noDeliverables": "成果物はまだありません。",
@@ -5500,6 +5794,11 @@
       "default": "エージェントから警告が報告されました。"
     },
     "provenance": {
+      "localExec": "ローカル実行",
+      "toolReceipt": "ツール受領",
+      "agentRelay": "エージェント経由",
+      "agentRelayHint": "この結果はサブエージェントが中継したもので、メインセッションが直接実行したものではありません。",
+      "modelClaim": "モデルの主張",
       "cron": "Cron",
       "scheduled": "スケジュール実行",
       "cronSource": "{tool} によるスケジュール実行"
@@ -5512,11 +5811,25 @@
       "noReceipt": "このターンでは納品レシートが生成されませんでした。",
       "refresh": "更新",
       "verdict": {
-        "passed": "検証済み",
-        "failed": "検証失敗",
-        "unverified": "未検証",
-        "unknown": "判定不能",
+        "delivered": "納品済み",
+        "notDelivered": "未納品",
         "unavailable": "受領証を取得できません"
+      },
+      "accept": {
+        "label": "承認済み（未検証）",
+        "evidence": "人による承認・機械検証なし",
+        "title": "承認済み（未検証）",
+        "detail": "機械検証なしでこのターンを承認しました。完了数には含まれません。",
+        "hint": "承認は判断の記録であり、合格になることも完了率に含まれることもありません。",
+        "action": "未検証として承認",
+        "saving": "保存中…",
+        "failed": "承認を保存できませんでした",
+        "revoke": "承認を取り消す",
+        "revokeFailed": "承認を取り消せませんでした",
+        "unsupported": "このゲートウェイはまだ承認に対応していません。",
+        "by": "{who} による",
+        "missingCount": "残り {n} 件の不足",
+        "notCompletion": "完了には数えない"
       },
       "metric": {
         "changes": "{n} ファイル",
@@ -5525,12 +5838,41 @@
       },
       "verification": "検証した内容",
       "noVerification": "このターンではビルド・テスト・型チェックが実行されていないため、ここに示す内容は機械検証されていません。",
+      "evidence": {
+        "verified": "検証済み",
+        "partial": "一部検証",
+        "failed": "検証失敗",
+        "unverified": "未検証",
+        "noStamp": "スタンプなし",
+        "notCompletionTier": "完了判定の対象外",
+        "skipped": "{n} 項目を未計上",
+        "scanned": "{n} 項目を走査"
+      },
+      "criteria": {
+        "version": "判定基準バージョン {version}",
+        "versionUnknown": "判定基準バージョン不明",
+        "none": "判定基準が未宣言",
+        "items": "判定基準 {n} 項目（{source}）",
+        "sourceStamp": "実行スタンプ",
+        "sourceReceipt": "受領コマンド",
+        "reverseUnknown": "反証は未宣言"
+      },
+      "degradation": {
+        "count": "降格 {n} 項目"
+      },
+      "external": {
+        "count": "この受領外に {n} 件の変更",
+        "expand": "パスを表示",
+        "collapse": "パスを隠す",
+        "note": "プロセス全体の変更台帳から。この受領には帰属しません"
+      },
       "checkPassed": "成功",
       "checkFailed": "失敗",
       "checkUnknown": "結果不明",
       "changes": "変更内容（{n}）",
       "artifacts": "成果物（{n}）",
       "missingOnDisk": "ディスク上に存在しません",
+      "hashNotReconciled": "ハッシュ未照合",
       "budget": "コスト",
       "budgetUnavailable": "使用量台帳が利用できないため、このターンのトークン消費を特定できません。",
       "tokens": "入力 {in} / 出力 {out} tokens",
@@ -5544,6 +5886,13 @@
         "no_verification": "このターンで検証コマンドの記録がありません。",
         "changes_without_verification": "{n} ファイルを変更しましたが、検証コマンドは実行されていません。",
         "artifact_missing_on_disk": "登録済み成果物 {n} 件がディスク上に存在しません。",
+        "artifact_ledger_missing": "このターンには成果物の台帳記録がありません。",
+        "artifact_empty": "成果物 {n} 件は空ファイルのため、書き込み完了とは認められません。",
+        "artifact_invalid": "成果物 {n} 件は Office/PDF コンテナ検査に不合格です。",
+        "artifact_hash_unrecorded": "成果物 {n} 件に登録時の SHA256 がなく、内容を照合できません。",
+        "artifact_hash_mismatch": "成果物 {n} 件は現在の SHA256 が登録値と異なるか、読み取れません。",
+        "verification_not_passed": "機械検証に合格していないため、このターンは納品済みにできません。",
+        "verification_unattested": "検証記録に明示的なプロセス終了コード 0 がありません。ツールやコンポーネントの自己申告は納品証拠にできません。",
         "tool_result_unknown": "{n} 件のツール結果に成功/失敗の記録がありません（旧データ）。",
         "usage_ledger_unavailable": "使用量台帳が利用できず、トークンコストを特定できません。",
         "session_db_unavailable": "セッション データベースを開けないため、ツール履歴が欠けています。",
@@ -5625,7 +5974,7 @@
       "lifecycle": {
         "working": "作業中",
         "answering": "回答を作成中",
-        "settled": "完了",
+        "settled": "ターン終了",
         "interrupted": "中断",
         "failed": "失敗"
       },
@@ -5770,7 +6119,7 @@
       "removeStep": "ステップを削除",
       "addStep": "ステップを追加",
       "stepTitlePlaceholder": "ステップのタイトル",
-      "saveStep": "追加",
+      "saveStep": "保存",
       "cancel": "キャンセル",
       "reuseLast": "前回の計画「{title}」を続行",
       "cancelStep": "キャンセル",
@@ -6368,6 +6717,7 @@
       "runStateLost": "状態が失われました：ゲートウェイが再起動したか、バックグラウンドタスクが終了した可能性があります。",
       "runReply": "最終回答を表示",
       "runFiles": "この実行で作成/変更したファイル（{n}）",
+      "runFileCount": "{n} ファイル",
       "runFilesMore": "他 {n} 件は未表示",
       "runNoMembers": "メンバーを準備中…",
       "runExpand": "実行過程を展開",
@@ -6423,16 +6773,49 @@
       "levelOff": "オフ",
       "levelNormal": "標準",
       "levelDeep": "深い",
+      "levelXHigh": "高強度",
       "levelMax": "最大",
       "hintOff": "推論チェーンを注入しません。最速かつ最安。",
       "hintNormal": "日常的な Q&A 向けの軽量推論。ステップ数と時間に上限はなく、今回のトークン予算は入力欄右下の「今回 / コンテキスト上限」で確認できます。",
       "hintDeep": "コードや多段タスク向けの深い推論。",
-      "hintMax": "難問や長い検証チェーン向けの最大思考。",
+      "hintXHigh": "高強度の推論：既知の制約をすべて網羅し、反例で自説を攻撃するが、全経路の網羅は不要。Max と provider 側の reasoning_effort=\"high\" を共有し、違いは 24K の思考予算とシステムプロンプトのみ。",
+      "hintMax": "難問や長い検証チェーン向けの最大思考。High+ と provider 側の reasoning_effort=\"high\" を共有し、違いは 64K の思考予算とシステムプロンプトのみ。",
+      "sharedWireNote": "High+ と Max はどちらも provider に reasoning_effort=\"high\" を送ります。異なるのは思考予算（24K / 64K）とシステムプロンプトだけです。",
+      "budget": "· 思考予算 約 {tokens} トークン",
       "routingOn": "自動モデルが有効です。タスクごとにモデルを選び、このレベルが思考の深さを決めます。",
       "appliesNextTurn": "次のターンから有効になります。",
       "wireInjected": "{model} に {field}={value} を注入しました",
       "wireOff": "このターンは {model} に推論パラメータを送っていません（段階はオフ）",
-      "wireUnsupported": "{model} はバックエンドの対応リストにないため、この段階は効きません"
+      "wireUnsupported": "{model} はバックエンドの対応リストにないため、この段階は効きません",
+      "alwaysThinking": "このモデルは思考を無効にできません",
+      "unsupportedLevel": "このモデルは {level} 段階を宣言していません",
+      "undeclared": "未宣言",
+      "undeclaredHint": "このモデルは思考段階を宣言していません。能力契約が届くまで読み取り専用です。",
+      "cannotDisable": "不可关闭",
+      "cannotDisableHint": "このモデルは思考を無効にできません。",
+      "levelNotDeclared": "このモデルは {level} 段階を宣言していません。",
+      "protocolDisabled": "このモデルは思考が無効です。",
+      "unsupportedShort": "利用不可",
+      "autoUpgrade": "長時間/コードタスクを自動で深い思考に切り替える",
+      "autoUpgradeOffManual": "自動アップグレードはオフです — 手動でオフにしました。",
+      "autoUpgradeUserPriority": "自動アップグレードはオンですが、手動で選んだレベルが優先されます。",
+      "autoUpgradeMigrated": "旧設定を移行しました — 自動アップグレードが復元され、保存されたレベルは手動選択として扱われません。",
+      "autoUpgradeNormalized": "自動アップグレードはオンです — 現在のレベルはシステム（モデル対応付けまたはセッション復元）が設定したもので、手動選択ではありません。"
+    },
+    "contextAuto": {
+      "waiting": "1M auto · ターンの推定を待機中",
+      "unsupported": "1M 未激活 · モデルは拡張ウィンドウを宣言していません",
+      "active": "1M 有効",
+      "inactive": "1M 未激活",
+      "local_estimate": "ローカル推定（CJK 1.6/字 · ラテン 0.25/文字）",
+      "local_estimate_conservative": "ローカル保守推定（元の推定 {raw}×{factor}）",
+      "provider_usage": "プロバイダー使用量",
+      "estimateMethod": "ローカル推定の口径：CJK 1.6 token/字 · ラテン 0.25 token/文字 · 空白 0.3 token/文字",
+      "providerUsageTitle": "プロバイダーが返した実使用量（下限）で、ローカル推定ではありません",
+      "conservativeTitle": "保守推定：ローカル推定 ×{factor}。このファミリーには同一テキストで token が増えるという公式根拠があります",
+      "window": "ウィンドウ",
+      "thresholdTrigger": "しきい値到達",
+      "reasoning": "思考 "
     },
     "reasoning": {
       "metrics": "{chars} 文字",
@@ -6502,6 +6885,9 @@
       "restart": "補助エンジンを再起動"
     },
     "errorActions": {
+      "rerunTurn": "このターンを再実行",
+      "resendMessage": "編集して再送",
+      "rerunStage": "失敗した段階だけ再実行",
       "viewLogs": "ログを表示",
       "replan": "計画を修正",
       "openSettings": "設定を開く",
@@ -6535,7 +6921,8 @@
       "legacyCoverage": "キャッシュヒット率（旧基準）",
       "legacyBadge": "旧基準",
       "legacyHint": "ゲートウェイが新しいカバレッジ項目を返していないため、旧サーバーキャッシュヒット率を表示しています。",
-      "unavailable": "キャッシュ指標を利用できません"
+      "unavailable": "キャッシュ指標を利用できません",
+      "toggle": "キャッシュ指標"
     },
     "workEvidence": {
       "steps": "{count} ステップ実行済み",
@@ -6635,7 +7022,8 @@
         "deleted": "{name} を削除しました",
         "copied": "パスをコピーしました",
         "working": "処理中…",
-        "failed": "操作に失敗しました"
+        "failed": "操作に失敗しました",
+        "unbound": "プロジェクト未バインド - ここはアプリの既定フォルダーであり、作業中のプロジェクトではありません。セッションにプロジェクトフォルダーをバインドしてください。"
       },
       "widen": "狭いパネル",
       "narrow": "広いパネル",
@@ -6906,6 +7294,8 @@
       "assistant": "アシスタント"
     },
     "errorCard": {
+      "unknownTitle": "このターンは失敗しましたが、理由を取得できませんでした",
+      "resendFilled": "メッセージを入力欄に戻しました。編集してから送信してください。",
       "deliverySaved": "メッセージは保存済みです。今回は応答がありませんでした。再送は不要です。",
       "deliveryNotSent": "メッセージは送信されていません。下書きは入力欄に残っています。編集して再送できます。",
       "deliveryUnknown": "このメッセージが保存されたか確認できません。入力欄が空なら再送しないでください。",
@@ -7399,6 +7789,11 @@
       "openArtifact": "成果物を開く",
       "hint": "レビュー判定は手動で行われローカルに保存されます。現時点ではバックエンドのパイプラインは停止しません。"
     },
+    "writeDomain": {
+      "waitingClaim": "書き込み権の待機中",
+      "gateQueued": "ゲート待ち",
+      "undeclared": "書き込み権の宣言なし"
+    },
     "runStatus": {
       "idle": "待機",
       "running": "実行中",
@@ -7860,6 +8255,7 @@
       "scopeJsonExits": "JSON/追記の書き込み出口のみ、SQLite トランザクションは対象外",
       "note": "書き込み回数はこのプロセスの起動から累計され、再起動でゼロに戻ります。journal モードとディレクトリ使用量は更新のたびにディスクから読んだリアルタイムの値です。"
     },
+    "liveReportEmpty": "バックエンドがデータを返していません",
     "diagnostics": {
       "title": "配線診断（読み取り専用 RPC のライブ値）",
       "note": "各値は RPC の実際の応答に基づきます。旧ゲートウェイにメソッドがない場合は、数値を捏造せず「未対応」と表示します。",
@@ -7959,6 +8355,16 @@
     "verdictFail": "ブロック"
   },
   "localModels": {
+    "coverageTitle": "能力カバレッジ",
+    "coverageRunning": "{running}/{total} 稼働中",
+    "coverageInstalled": "{installed}/{total} 導入済み・未稼働",
+    "coverageNone": "0/{total} 起動済み",
+    "readiness": {
+      "ready": "準備完了",
+      "started_unverified": "起動済み・未検証",
+      "unknown": "未起動",
+      "hint": "準備完了は検証済みの証拠のみで判定します。プロセスが起動しても初回フレームの証拠がなければ未検証のままです。"
+    },
     "title": "ローカルモデルハブ",
     "subtitle": "集約ダウンロード元 · システムによるスマート推薦 · ワンクリックでダウンロード / デプロイ / 起動停止 · ローカル/クラウドのルーティング表示",
     "refresh": "更新",
@@ -8388,6 +8794,17 @@
       }
     }
   },
+  "coverage": {
+    "summary": "{covered}/{total} 種類の能力をカバー",
+    "sourceUnknown": "取得元の記載なし",
+    "freshness": "{time} に取得 · {source}",
+    "freshnessUnknown": "取得時刻なし · {source}",
+    "status": {
+      "covered": "カバー済み",
+      "partial": "一部カバー",
+      "missing": "未カバー"
+    }
+  },
   "skills": {
     "hub": {
       "coverageTitle": "スキルカバレッジ",
@@ -8786,6 +9203,12 @@
     "statePreserved": "更新でテーマ・レイアウト・タスク記録はリセットされません。",
     "retry": "再試行",
     "logPathLabel": "更新ログ"
+  },
+  "startupDiagnostics": {
+    "title": "起動時にモデル設定がリセットされました",
+    "body": "モデル設定ファイル（models.json）を読み込めないか、内容が壊れています。",
+    "advice": "元のファイルは同じ場所にバックアップし、既定の設定で起動しました。カスタムモデルを設定していた場合は、バックアップから復元するか、「設定 → モデル」で再設定してください。",
+    "dismiss": "閉じる"
   },
   "gatewayFailure": {
     "gatewayNotRunningTitle": "ローカルゲートウェイが起動していません",
@@ -9284,7 +9707,7 @@
       "configured": "設定済み {shards} / {subExperts}",
       "builtinDefault": "組み込み既定",
       "note": "エージェント / チーム / 専門家はスウォーム起動時にこの上限でファンアウトします（orchestration run_bloom_swarm がリアルタイムに読み取り）。data_dir/swarm_config.json に永続化され、再起動後も保持されます。",
-      "missingNote": "上限を取得できません（mode.swarm.get の失敗またはゲートウェイ未準備）——ここでは推測値を表示せず、「不明」を「組み込み既定 11 / 5」に見せかけることはしません。",
+      "missingNote": "スウォーム上限は未報告です（mode.swarm.get の失敗またはゲートウェイ未準備）——ここでは推測値を表示せず、「不明」を「組み込み既定 11 / 5」に見せかけることはしません。",
       "retry": "再試行",
       "incomplete": "mode.swarm.get の応答が不完全です",
       "incompleteSet": "mode.swarm.set の応答が不完全です",

@@ -253,7 +253,9 @@ impl SideGit {
             .map(|f| (f.path.as_str(), f))
             .collect();
 
-        // 逐文件取内容、校验、写回
+        // 先校验全部内容与目标路径，再写任何文件。否则后一个文件校验失败时，
+        // 前一个文件已经被覆盖，所谓“拒绝恢复”反而留下了半套新状态。
+        let mut restored_files: Vec<(PathBuf, Vec<u8>, u32)> = Vec::new();
         for f in &manifest.files {
             let content = self.load_content(&f.source, &mut content_cache)?;
             let bytes = content.get(&f.path).ok_or_else(|| {
@@ -268,11 +270,14 @@ impl SideGit {
                 ));
             }
             let target = safe_join(&canonical_ws, Path::new(&f.path))?;
+            restored_files.push((target, bytes.clone(), f.mode));
+        }
+        for (target, bytes, mode) in restored_files {
             if let Some(parent) = target.parent() {
                 std::fs::create_dir_all(parent)?;
             }
             std::fs::write(&target, bytes).with_context(|| format!("restore file {:?}", target))?;
-            apply_mode(&target, f.mode);
+            apply_mode(&target, mode);
         }
 
         // 删除快照之后新增/变更的文件（不在 want 中，且非排除目录）
@@ -787,6 +792,30 @@ mod tests {
         std::fs::write(&tar_path, bytes).unwrap();
         let result = sg.restore(&snap.id);
         assert!(result.is_err(), "restore must reject corrupted tar");
+        cleanup_dir(&tmp);
+    }
+
+    #[test]
+    fn test_validation_failure_does_not_partially_restore_earlier_files() {
+        let (mut sg, tmp) = setup("atomic_validation");
+        write_file(&tmp, "a.txt", "original-a");
+        write_file(&tmp, "b.txt", "original-b");
+        let snap = sg.snapshot_before_turn("turn 1").unwrap();
+        write_file(&tmp, "a.txt", "modified-a");
+        write_file(&tmp, "b.txt", "modified-b");
+        let tar_path = sg.snapshots_dir().join(format!("{}.tar", snap.id));
+        let mut bytes = std::fs::read(&tar_path).unwrap();
+        let pos = bytes
+            .windows(b"original-b".len())
+            .position(|window| window == b"original-b")
+            .expect("应定位到 b 的真实内容区");
+        bytes[pos] ^= 0xFF;
+        std::fs::write(&tar_path, bytes).unwrap();
+
+        let result = sg.restore(&snap.id);
+        assert!(result.is_err(), "后一个文件校验失败必须拒绝恢复");
+        assert_eq!(read_file(&tmp, "a.txt"), "modified-a", "a 不得被提前覆盖");
+        assert_eq!(read_file(&tmp, "b.txt"), "modified-b", "b 不得被提前覆盖");
         cleanup_dir(&tmp);
     }
 

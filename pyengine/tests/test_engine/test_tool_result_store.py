@@ -129,6 +129,50 @@ def test_prunes_oldest_for_disk_budget(tmp_path: Path) -> None:
     assert store.read(third.handle, session_id=_SESSION_ID).content == "c" * 40
 
 
+def test_oversized_disk_write_does_not_evict_existing_records(tmp_path: Path) -> None:
+    store = ToolResultStore(tmp_path)
+    existing = _write(store, "keep this output", tool_use_id="t1")
+
+    with pytest.raises(ToolResultStoreBudgetError, match="exceeds disk budget"):
+        _write(store, "oversized incoming output", tool_use_id="t2", disk_budget_bytes=1)
+
+    assert store.read(existing.handle, session_id=_SESSION_ID).content == "keep this output"
+
+
+def test_disk_prune_failure_rejects_instead_of_exceeding_budget(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store = ToolResultStore(tmp_path)
+    existing = _write(store, "a" * 40, tool_use_id="t1")
+    import opensquilla.engine.tool_result_store as tool_result_store_mod
+
+    monkeypatch.setattr(tool_result_store_mod, "_remove_record_dir", lambda _path: False)
+
+    with pytest.raises(ToolResultStoreBudgetError, match="could not prune"):
+        _write(store, "b" * 40, tool_use_id="t2", disk_budget_bytes=50)
+
+    assert store.read(existing.handle, session_id=_SESSION_ID).content == "a" * 40
+    assert len(list(tmp_path.rglob("content.txt"))) == 1
+
+
+def test_remove_record_dir_reports_rmdir_failure(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store = ToolResultStore(tmp_path)
+    existing = _write(store, "a" * 40, tool_use_id="t1")
+    record_dir = store._record_dir(existing.handle, session_id=_SESSION_ID)
+    import opensquilla.engine.tool_result_store as tool_result_store_mod
+
+    def fail_rmdir(_path: Path) -> None:
+        raise OSError("directory is locked")
+
+    monkeypatch.setattr(Path, "rmdir", fail_rmdir)
+
+    assert tool_result_store_mod._remove_record_dir(record_dir) is False
+
+
 def test_expired_records_removed_before_write(tmp_path: Path) -> None:
     store = ToolResultStore(tmp_path)
     expired = _write(store, "old output", tool_use_id="t1")

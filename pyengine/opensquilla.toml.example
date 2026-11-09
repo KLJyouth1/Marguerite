@@ -625,7 +625,7 @@ default_mode = "bypass"                 # off | on | bypass | full
 # tool_timeout_seconds = 60
 # env = {
 #   BAOTA_BASE_URL = "http://127.0.0.1:8888/C70AGNQm",
-#   BAOTA_SESSION_FILE = "C:/Users/Administrator/.config/btpanel/session.json",
+#   BAOTA_SESSION_FILE = "C:/Users/YOUR_USER/.config/btpanel/session.json",
 #   BAOTA_DRY_RUN = "true",          # 写操作默认 dry-run
 #   BAOTA_CONFIRM_EXEC = "true",     # exec 需二次确认 + 命令白名单
 # }

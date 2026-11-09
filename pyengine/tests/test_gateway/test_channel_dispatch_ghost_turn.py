@@ -14,10 +14,11 @@ import random
 from concurrent.futures import Future as CFFuture
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from opensquilla.channels._reactions import NULL_STATUS_REACTOR
 from opensquilla.gateway.task_runtime import TaskQueueFullError
 
 # ── Minimal fakes ────────────────────────────────────────────────────────────
@@ -75,7 +76,7 @@ def _make_runtime(*, fails: bool) -> MagicMock:
     return rt
 
 
-# ── Core dispatch logic (mirrors the fixed production path) ──────────────────
+# ── Drive the production dispatch loop ───────────────────────────────────────
 
 
 async def _dispatch_one(
@@ -84,41 +85,78 @@ async def _dispatch_one(
     session_key: str,
     runtime: MagicMock,
 ) -> bool:
-    """
-    Implements the fixed enqueue-then-append pattern from channel_dispatch.py.
+    """Run one message through ``run_channel_dispatch``.
+
     Returns True on successful dispatch, False on TaskQueueFullError.
     """
-    from opensquilla.engine.start_turn import start_turn_via_runtime
-    from opensquilla.gateway.channel_dispatch import (
-        _append_channel_user_message,
-        _maybe_lock,
-    )
+    from opensquilla.gateway.channel_dispatch import _ChannelInFlightSet, run_channel_dispatch
 
-    session_lock = tr._get_session_lock(session_key)
+    msg = MagicMock()
+    msg.content = "hello"
+    msg.metadata = {}
+    msg.sender_id = "u-1"
+    msg.channel_id = "ch-1"
+    msg.thread_id = None
+    msg.id = "msg-1"
+
+    channel = MagicMock()
+    channel.send = AsyncMock()
+    channel.build_reply_message = None
+    channel.streaming_reply_kwargs = None
+    channel.status_reactor = NULL_STATUS_REACTOR
+    receive_count = 0
+
+    async def _receive() -> Any:
+        nonlocal receive_count
+        receive_count += 1
+        if receive_count == 1:
+            return msg
+        raise asyncio.CancelledError
+
+    channel.receive = _receive
     route_envelope = _make_route_envelope(session_key)
+    ifs = _ChannelInFlightSet(cap=8)
 
-    try:
-        async with _maybe_lock(session_lock):
-            await start_turn_via_runtime(
-                runtime,
-                route_envelope,
-                "hello",
-                attachments=[],
-                mode="followup",
-                run_kind="channel_turn",
-                semantic_message="hello",
-                stream_event_sink=None,
-            )
-            await _append_channel_user_message(
+    with (
+        patch(
+            "opensquilla.gateway.routing.build_channel_route_envelope",
+            return_value=route_envelope,
+        ),
+        patch(
+            "opensquilla.gateway.channel_dispatch._record_delivery_context",
+            new=AsyncMock(return_value=(MagicMock(), False)),
+        ),
+        patch(
+            "opensquilla.gateway.channel_dispatch._ingest_channel_message_attachments",
+            new=AsyncMock(return_value=MagicMock(text="hello", attachments=[])),
+        ),
+        patch(
+            "opensquilla.gateway.channel_dispatch._transcript_watermark",
+            new=AsyncMock(return_value=0),
+        ),
+        patch("opensquilla.gateway.channel_dispatch._RuntimeChannelStreamRelay") as relay_cls,
+        patch(
+            "opensquilla.gateway.channel_dispatch._deliver_runtime_channel_reply",
+            new=AsyncMock(),
+        ),
+        patch("opensquilla.gateway.channel_dispatch._start_typing_keepalive", return_value=None),
+    ):
+        relay_cls.maybe_start.return_value = None
+        with pytest.raises(asyncio.CancelledError):
+            await run_channel_dispatch(
+                channel=channel,
+                turn_runner=tr,
                 session_manager=sm,
-                session_key=session_key,
-                text="hello",
-                attachments=[],
+                session_key_builder=lambda _msg: session_key,
+                session_prefix="test",
+                task_runtime=runtime,
                 config=None,
+                _in_flight=ifs,
             )
-    except TaskQueueFullError:
-        return False
-    return True
+        await asyncio.gather(*list(ifs._tasks), return_exceptions=True)
+        await asyncio.sleep(0)
+
+    return not isinstance(runtime.enqueue.side_effect, TaskQueueFullError)
 
 
 # ── dispatch failure does NOT call _append_channel_user_message ─────────────

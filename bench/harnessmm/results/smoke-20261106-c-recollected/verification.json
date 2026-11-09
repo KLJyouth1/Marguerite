@@ -1,0 +1,47 @@
+{
+  "schema": "harnessmm-verification/v1",
+  "run_id": "smoke-20261106-c-recollected",
+  "passed": true,
+  "goal_attained": false,
+  "network_calls": 0,
+  "checks": {
+    "raw_usage": {
+      "passed": true,
+      "errors": []
+    },
+    "summary_math": {
+      "passed": true,
+      "errors": []
+    },
+    "artifact_reexecution": {
+      "passed": true,
+      "errors": [],
+      "results": [
+        {
+          "arm": "edg_off",
+          "task_id": "HumanEval/0",
+          "compile_pass": true,
+          "test_pass": true,
+          "exit_code": 0,
+          "stdout": "HUMANEVAL_TEST_PASS\n",
+          "stderr": "",
+          "duration_ms": 86.777
+        },
+        {
+          "arm": "edg_on",
+          "task_id": "HumanEval/0",
+          "compile_pass": true,
+          "test_pass": true,
+          "exit_code": 0,
+          "stdout": "HUMANEVAL_TEST_PASS\n",
+          "stderr": "",
+          "duration_ms": 83.667
+        }
+      ]
+    },
+    "required_steps": {
+      "passed": true,
+      "errors": []
+    }
+  }
+}

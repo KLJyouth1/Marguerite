@@ -19,7 +19,7 @@ const SR = 44100
 const HERE = dirname(fileURLToPath(import.meta.url))
 const OUT_DIR = resolve(HERE, '../public/music')
 const TMP_DIR = resolve(HERE, '.music-build')
-const FFMPEG = process.env.FFMPEG_PATH || 'C:\\ProgramData\\chocolatey\\bin\\ffmpeg.exe'
+const FFMPEG = process.env.FFMPEG_PATH || 'ffmpeg'
 const BITRATE = '112k'
 
 // ---------------------------------------------------------------- PRNG -----

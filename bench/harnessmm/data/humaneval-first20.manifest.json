@@ -1,0 +1,93 @@
+{
+  "schema": "harnessmm-dataset-manifest/v1",
+  "source_url": "https://github.com/openai/human-eval/blob/master/data/HumanEval.jsonl.gz",
+  "source_file": "HumanEval.jsonl.gz",
+  "source_sha256": "b796127e635a67f93fb35c04f4cb03cf06f38c8072ee7cee8833d7bee06979ef",
+  "source_task_count": 164,
+  "selection": "first N tasks in official file order; no cherry-picking",
+  "task_count": 20,
+  "subset_file": "humaneval-first20.jsonl",
+  "subset_sha256": "d031d89344dc6614df96be4595c57999e7e93ae83c378cde06ae0be36cd076bc",
+  "tasks": [
+    {
+      "task_id": "HumanEval/0",
+      "sha256": "ac0c31934fab8f64d744993adb45f82a5913b4de9d14086e66415b1efaf3fa52"
+    },
+    {
+      "task_id": "HumanEval/1",
+      "sha256": "e1d9eaa331a55513c94cdc14a1fc29e001cdd5004044bf1d989c048ae2de24f1"
+    },
+    {
+      "task_id": "HumanEval/2",
+      "sha256": "07ada9443d78b17d5793cf68511f05a1cbf2acb75cbcc24e93ac908648465da0"
+    },
+    {
+      "task_id": "HumanEval/3",
+      "sha256": "43b80912e5f88379d3af1ad952dece4bb2148479b0ac5d03e362fbc4c8ad04e6"
+    },
+    {
+      "task_id": "HumanEval/4",
+      "sha256": "e1e3f7655cc492f7c82c04179cea00dbedfc078dad58748db0a52a2a7e36b7f9"
+    },
+    {
+      "task_id": "HumanEval/5",
+      "sha256": "7514c9a85b968d5cd4ca7598851faa62548141f917361caf3ae00d1c152602c1"
+    },
+    {
+      "task_id": "HumanEval/6",
+      "sha256": "ce261ccbeea97576e2f5b73214b34ebb8dd5a412f418de7b045d18b5336b17e5"
+    },
+    {
+      "task_id": "HumanEval/7",
+      "sha256": "e7310f167bbd649e9d44eb09dc96448b71bd11b52b5f04c6a4c2e0d4be47c256"
+    },
+    {
+      "task_id": "HumanEval/8",
+      "sha256": "4c8245fc0b021a9d25d892d89e1c595eec2d4068a6dcf9e68c2323120ce085a9"
+    },
+    {
+      "task_id": "HumanEval/9",
+      "sha256": "9121310a8e51de3d54ab46c70ab857d40cbd9fe94be7f10714628a567d7f72fb"
+    },
+    {
+      "task_id": "HumanEval/10",
+      "sha256": "e84e5d8c154c6364145a4986a12b752ac4b84c00c89a68fe23c8887112c668bd"
+    },
+    {
+      "task_id": "HumanEval/11",
+      "sha256": "af2f6751567a01c2ebc4043f5ee93a2ed23f88984a5150d1761161635a1bfb0b"
+    },
+    {
+      "task_id": "HumanEval/12",
+      "sha256": "5769d67dd8559240974cfca40ce3d029a20daeb52d4f0e225224f4dd7217ab8d"
+    },
+    {
+      "task_id": "HumanEval/13",
+      "sha256": "e19aef087a12d2ad2ad495b440a38fd37cf5a6ff35cc6f9165aeb90a44f3c474"
+    },
+    {
+      "task_id": "HumanEval/14",
+      "sha256": "25188aaaab268fdab5482cbd423b4a4625a48b1e79815369eec57c637dd0ff05"
+    },
+    {
+      "task_id": "HumanEval/15",
+      "sha256": "bdbd8c4459e0882ee7fc681117f218968e280058a3ba69b8437b7200406712c2"
+    },
+    {
+      "task_id": "HumanEval/16",
+      "sha256": "7cd16100ac84d281d3ad62af6a65d298c0abc6c7f24a2156dd0066b0d506dc79"
+    },
+    {
+      "task_id": "HumanEval/17",
+      "sha256": "5684c6972db8cfab6df5f3371b5c88472e3bc5e3ebbc59f176063b7961cd21d2"
+    },
+    {
+      "task_id": "HumanEval/18",
+      "sha256": "62fa992a18cc29065777d087bb18e7222ce65e4c97e52bcb228a71a5f21786ac"
+    },
+    {
+      "task_id": "HumanEval/19",
+      "sha256": "846604ae4eccb5bbadedf6c1b5a59f0242c5da636c74845b9bb887001d07c7c9"
+    }
+  ]
+}

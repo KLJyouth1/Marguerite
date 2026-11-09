@@ -1,6 +1,7 @@
 //! 本机可验诊断器：Python / 网关端口 / 数据目录读写 / 嵌入资源 / 磁盘余量。
 //!
-//! 全部在本机真实执行：不改系统、不联网、不触碰真实 `~/.marguerite/`（涉盘测试用临时目录）。
+//! 全部在本机执行：不改系统、不访问外部网络。数据目录项只创建并清理独立探针子目录；
+//! 测试经路径或环境注入使用临时目录，不触碰真实 `~/.marguerite/`。
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -134,36 +135,49 @@ pub(super) fn is_own_gateway(port: u16) -> bool {
     body.contains("\"engine\":\"rust\"") || body.contains("\"engine\": \"rust\"")
 }
 
-/// 第 4 项：数据目录创建 / 写入探针文件是否成功。
+/// 第 4 项：真实数据目录创建 / 写入探针文件是否成功。
 ///
-/// 只写系统临时目录下的探针（绝不写真实用户数据目录）。
+/// 探针使用独立子目录并立即清理；测试经 `_at` 注入临时路径，绝不写真实用户目录。
 pub fn check_data_dir_write(_config: &Config) -> DoctorItem {
-    let data_dir = Config::data_dir();
-    let probe_dir =
-        std::env::temp_dir().join(format!("marguerite-doctor-probe-{}", uuid::Uuid::new_v4()));
-    // 目录本身可创建 + 可写一个探针文件，即判定可写。
-    let ok = write_probe(&probe_dir).is_ok();
-    let _ = std::fs::remove_dir_all(&probe_dir);
+    check_data_dir_write_at(&Config::data_dir())
+}
 
-    if ok {
-        DoctorItem {
-            id: "data_dir".to_string(),
-            label: "数据目录读写".to_string(),
-            status: Status::Ok,
-            detail: format!("数据目录 {} 可创建/写入", data_dir.display()),
-            fix_hint: String::new(),
-        }
-    } else {
-        DoctorItem {
+pub(super) fn check_data_dir_write_at(data_dir: &Path) -> DoctorItem {
+    let probe_dir = data_dir.join(format!(".doctor-probe-{}", uuid::Uuid::new_v4()));
+    let write_result = write_probe(&probe_dir);
+    let cleanup_result = std::fs::remove_dir_all(&probe_dir);
+
+    match write_result {
+        Ok(()) => match cleanup_result {
+            Ok(()) => DoctorItem {
+                id: "data_dir".to_string(),
+                label: "数据目录读写".to_string(),
+                status: Status::Ok,
+                detail: format!("数据目录 {} 可创建/写入", data_dir.display()),
+                fix_hint: String::new(),
+            },
+            Err(error) => DoctorItem {
+                id: "data_dir".to_string(),
+                label: "数据目录读写".to_string(),
+                status: Status::Degraded,
+                detail: format!(
+                    "数据目录 {} 可写，但探针目录 {} 清理失败：{error}",
+                    data_dir.display(),
+                    probe_dir.display()
+                ),
+                fix_hint: "检查探针目录权限并手工清理残留；这不影响数据目录可写结论".to_string(),
+            },
+        },
+        Err(error) => DoctorItem {
             id: "data_dir".to_string(),
             label: "数据目录读写".to_string(),
             status: Status::Missing,
-            detail: format!("数据目录 {} 写入探针失败", data_dir.display()),
+            detail: format!("数据目录 {} 写入探针失败：{error}", data_dir.display()),
             fix_hint: format!(
                 "数据目录 {} 不可写。请检查权限/磁盘空间，或设置 HOME/AppData 指向可写位置",
-                Config::data_dir().display()
+                data_dir.display()
             ),
-        }
+        },
     }
 }
 

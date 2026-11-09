@@ -52,6 +52,37 @@ pub struct VerificationSummary {
     pub results: Vec<VerificationOutcome>,
 }
 
+impl VerificationSummary {
+    /// 三态计数（只读，不给结构体加字段，避免破坏既有 struct 字面量构造）。
+    /// `unverified` = 结果为 Skipped/Error 的数量；`results` 为空时本次汇总自身
+    /// 记 1 项 UNVERIFIED —— 没有任何有效证据不能冒充 PASS。
+    pub fn passed(&self) -> usize {
+        self.results
+            .iter()
+            .filter(|r| matches!(r.status, VerificationStatus::Passed))
+            .count()
+    }
+
+    pub fn failed(&self) -> usize {
+        self.results
+            .iter()
+            .filter(|r| matches!(r.status, VerificationStatus::Failed))
+            .count()
+    }
+
+    pub fn unverified(&self) -> usize {
+        if self.results.is_empty() {
+            return 1;
+        }
+        self.results
+            .iter()
+            .filter(|r| {
+                matches!(r.status, VerificationStatus::Skipped | VerificationStatus::Error)
+            })
+            .count()
+    }
+}
+
 /// 自定义判据验证器（可注入，便于离线测试）。
 pub trait CriterionVerifier: Send + Sync {
     fn verify(&self, ctx: &VerificationCtx) -> VerificationOutcome;
@@ -457,42 +488,28 @@ impl CompletionGate {
         workspace: &Path,
         shell: &Arc<dyn ShellRunner>,
     ) -> VerificationSummary {
-        if criteria.is_empty() {
-            return VerificationSummary {
-                all_passed: true,
-                is_hallucination: false,
-                summary: "无验证判据，跳过验证".into(),
-                results: Vec::new(),
-            };
-        }
         let ctx = VerificationCtx {
             workspace: workspace.to_path_buf(),
             shell: shell.clone(),
         };
         let mut results = Vec::new();
-        let mut passed = 0;
-        let mut failed = 0;
         for c in criteria {
-            let out = self.verify_one(c, &ctx);
-            match out.status {
-                VerificationStatus::Passed => passed += 1,
-                VerificationStatus::Failed => failed += 1,
-                _ => {}
-            }
-            results.push(out);
+            results.push(self.verify_one(c, &ctx));
         }
-        let effective = passed + failed;
-        let all_passed = effective > 0 && failed == 0;
-        let summary = if all_passed {
-            format!("验证通过：{passed}/{} 项判据满足", criteria.len())
-        } else {
-            format!("验证失败：{failed}/{} 项未通过", criteria.len())
-        };
-        VerificationSummary {
-            all_passed,
-            is_hallucination: false, // 由调用方在检测到「声称完成但验证失败」时置位
-            summary,
+        // 空判据不再早退为 all_passed=true：没有执行任何判据就是 UNVERIFIED，
+        // 不是「跳过验证」更不是「通过」（§8：跳过 ≠ 通过）。
+        let summary = VerificationSummary {
+            all_passed: false,
+            is_hallucination: false,
+            summary: String::new(),
             results,
+        };
+        let (p, f, u) = (summary.passed(), summary.failed(), summary.unverified());
+        VerificationSummary {
+            all_passed: p > 0 && f == 0 && u == 0,
+            is_hallucination: false, // 由调用方在检测到「声称完成但验证失败」时置位
+            summary: format!("SUMMARY PASS={p} FAILED={f} UNVERIFIED={u}"),
+            results: summary.results,
         }
     }
 

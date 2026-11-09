@@ -27,10 +27,22 @@
           @change="onProfileChange(($event.target as HTMLSelectElement).value)"
         >
           <option v-for="p in profiles" :key="p.id" :value="p.id">
-            {{ p.label }} · {{ p.model }}{{ p.active ? '（主模型）' : '' }}
+            {{ p.label }} · {{ p.model }}{{ p.active ? '（主模型）' : '' }}{{ p.deprecated ? '（已下线）' : '' }}
           </option>
         </select>
       </label>
+
+      <!-- 这是用户唯一能直接踩到死模型的面板：必须显式标注 + 禁用编辑，而不是让它看起来正常。 -->
+      <p
+        v-if="current?.deprecated"
+        class="multimodal-caps__deprecated"
+        role="alert"
+        data-testid="multimodal-deprecated"
+      >
+        <strong>{{ current.deprecated.since ? t('settings.multimodalCaps.deprecatedSince', { since: current.deprecated.since }) : t('settings.multimodalCaps.deprecatedNoDate') }}</strong>
+        {{ current.deprecated.note || t('settings.multimodalCaps.deprecatedNoteFallback') }}
+        {{ t('settings.multimodalCaps.deprecatedBody') }}
+      </p>
 
       <p v-if="current" class="multimodal-caps__auto" data-testid="multimodal-auto">
         自动识别：{{ autoSummary }}
@@ -41,7 +53,7 @@
         <label v-for="item in FLAGS" :key="item.key" class="multimodal-caps__check">
           <ControlSwitch
             :checked="form[item.key]"
-            :disabled="item.locked"
+            :disabled="item.locked || isDeprecated"
             :aria-label="item.label"
             :data-testid="`multimodal-flag-${item.key}`"
             @change="form[item.key] = $event"
@@ -60,6 +72,7 @@
               class="control-input"
               :value="form[field.key]"
               :placeholder="field.placeholder"
+              :disabled="isDeprecated"
               :data-testid="`multimodal-ep-${field.key}`"
               @input="form[field.key] = ($event.target as HTMLInputElement).value"
             >
@@ -71,6 +84,7 @@
               rows="2"
               :value="form[field.key]"
               :placeholder="field.placeholder"
+              :disabled="isDeprecated"
               :data-testid="`multimodal-params-${field.key}`"
               @input="form[field.key] = ($event.target as HTMLTextAreaElement).value"
             />
@@ -82,14 +96,14 @@
         <button
           type="button"
           class="btn btn--primary"
-          :disabled="saving || !current"
+          :disabled="saving || !current || isDeprecated"
           data-testid="multimodal-save"
           @click="void save()"
         >{{ saving ? '保存中…' : '保存能力声明' }}</button>
         <button
           type="button"
           class="btn"
-          :disabled="saving || !current?.capabilities?.declared"
+          :disabled="saving || !current?.capabilities?.declared || isDeprecated"
           data-testid="multimodal-reset"
           @click="void reset()"
         >重置为自动识别</button>
@@ -97,14 +111,24 @@
           {{ status }}
         </span>
       </div>
+
+      <ModelAccessEditor
+        v-if="accessProfile && !isDeprecated"
+        :profile="accessProfile"
+        :access="current?.access"
+        @saved="void onAccessSaved()"
+      />
     </template>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRpcStore } from '@/stores/rpc'
 import ControlSwitch from '@/components/ControlSwitch.vue'
+import ModelAccessEditor from '@/components/settings/ModelAccessEditor.vue'
+import type { AccessModelProfile, ModelAccessRecord } from '@/types/modelAccess'
 
 interface CapabilityFlags {
   text?: boolean
@@ -122,14 +146,12 @@ interface CapabilityFlags {
   audio_params?: Record<string, unknown>
 }
 
-interface ProfileRow {
-  id: string
-  label: string
-  provider: string
-  model: string
+interface ProfileRow extends AccessModelProfile {
   active?: boolean
-  capabilities?: CapabilityFlags
   effectiveCapabilities?: CapabilityFlags
+  access?: ModelAccessRecord | null
+  /** 官方下线标注（只读）：存在即禁用本面板的全部编辑与探针。 */
+  deprecated?: { since?: string | null, note?: string } | null
 }
 
 interface ProfilesPayload {
@@ -182,6 +204,7 @@ const PARAMS: Array<{ key: ParamsKey, label: string, placeholder: string }> = [
   { key: 'audio_params', label: '音频参数', placeholder: '{"voice":"alloy","format":"mp3"}' },
 ]
 
+const { t } = useI18n()
 const rpc = useRpcStore()
 const loading = ref(true)
 const loadError = ref('')
@@ -207,6 +230,48 @@ const form = reactive<CapabilityForm>({
 
 const current = computed(() => profiles.value.find(p => p.id === selectedId.value) || null)
 
+/** 已下线档案：禁用全部能力编辑与接入探针（保存接口本身也会被内核拒绝）。 */
+const isDeprecated = computed(() => Boolean(current.value?.deprecated))
+
+const accessProfile = computed<AccessModelProfile | null>(() => {
+  const profile = current.value
+  if (!profile) return null
+  const capabilities: Record<string, unknown> = {
+    ...profile.capabilities,
+    declared: true,
+    text: true,
+    image_input: form.image_input,
+    image_output: form.image_output,
+    video_output: form.video_output,
+    audio_input: form.audio_input,
+    audio_output: form.audio_output,
+    image_endpoint: form.image_endpoint,
+    video_endpoint: form.video_endpoint,
+    audio_endpoint: form.audio_endpoint,
+  }
+  for (const key of ['image_params', 'video_params', 'audio_params'] as ParamsKey[]) {
+    const raw = form[key].trim()
+    if (!raw) continue
+    try {
+      const parsed = JSON.parse(raw) as unknown
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) capabilities[key] = parsed
+    } catch (error) {
+      // 原面板的保存校验会给出具体 JSON 错误；探针沿用上一条合法参数，不猜测。留痕供诊断。
+      console.warn('[multimodal-panel] 参数不是合法 JSON 对象，探针忽略该字段', key, raw, error)
+    }
+  }
+  return {
+    ...profile,
+    kind: String(profile.kind || 'custom').toLowerCase(),
+    capabilities: capabilities as AccessModelProfile['capabilities'],
+  }
+})
+
+async function onAccessSaved(): Promise<void> {
+  status.value = '接入契约与证据已保存'
+  await load()
+}
+
 const FLAG_LABELS: Record<string, string> = {
   text: '文本',
   image_input: '图像输入',
@@ -225,7 +290,7 @@ const autoSummary = computed(() => {
 })
 
 function applyProfile(p: ProfileRow | null): void {
-  const caps = p?.capabilities || {}
+  const caps: CapabilityFlags = p?.capabilities || {}
   form.text = true
   form.image_input = caps.image_input === true
   form.image_output = caps.image_output === true
@@ -294,7 +359,7 @@ function parseParams(key: ParamsKey): Record<string, unknown> | undefined | stri
 }
 
 async function save(): Promise<void> {
-  if (!current.value) return
+  if (!current.value || isDeprecated.value) return
   saving.value = true
   status.value = ''
   try {
@@ -337,7 +402,7 @@ async function save(): Promise<void> {
 }
 
 async function reset(): Promise<void> {
-  if (!current.value) return
+  if (!current.value || isDeprecated.value) return
   saving.value = true
   status.value = ''
   try {
@@ -383,6 +448,23 @@ onMounted(() => { void load() })
   color: var(--text-muted);
   font-size: var(--fs-sm);
   line-height: 1.55;
+}
+
+.multimodal-caps__deprecated {
+  margin: 0;
+  padding: var(--sp-3);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+}
+
+.multimodal-caps__deprecated strong {
+  display: block;
+  margin-bottom: var(--sp-1);
+  color: var(--danger);
 }
 
 .multimodal-caps__header code {

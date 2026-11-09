@@ -140,6 +140,9 @@ pub struct AutomationManager {
     pub event_tx: Option<mpsc::Sender<Envelope>>,
     /// 台账根目录（可选；未设置时回退到用户主目录 ~/.marguerite/automations）
     pub ledger_root: Option<PathBuf>,
+    /// 测试专用审计根：避免 wiring 用例审计整个真实工作树。
+    #[cfg(test)]
+    pub audit_base_dir: Option<PathBuf>,
 }
 
 impl Default for AutomationManager {
@@ -157,6 +160,8 @@ impl AutomationManager {
             ledgers: HashMap::new(),
             event_tx: None,
             ledger_root: None,
+            #[cfg(test)]
+            audit_base_dir: None,
         }
     }
 
@@ -332,10 +337,12 @@ impl AutomationManager {
                 }
                 None => AutomationLedger::new(id)?,
             };
-            // load 会在识别到历史占位记录时就地改写并回写磁盘；读失败不阻断本次运行，
-            // 但必须留日志，避免“历史被静默覆盖”看起来像从未存在过。
-            if let Err(e) = ledger.load() {
-                tracing::warn!(automation = %id, error = %e, "自动化台账历史读取失败，本次运行将重新开始记录");
+            // load 会在识别到历史占位记录时就地改写并回写磁盘；读失败必须中止。
+            // 否则空内存台账会在本次 save() 时覆盖掉仍可人工抢救的损坏原文件。
+            if let Err(error) = ledger.load() {
+                return Err(anyhow!(
+                    "自动化台账历史读取失败，已中止本次运行且未改写原文件：{error}"
+                ));
             }
             self.ledgers.insert(id.to_string(), ledger);
         }
@@ -350,21 +357,30 @@ impl AutomationManager {
         // Distill / Custom 当前不具备安全的执行条件，一律返回 not_implemented，
         // 绝不写“占位完成”到用户可见产物，也绝不报 Success。
         let outcome = match &job {
-            JobKind::Audit => match std::env::current_dir() {
-                Ok(base) => {
-                    let (s, r) = audit::run_audit(id, &base);
-                    JobRunOutcome {
-                        status: s,
-                        result: Some(r),
-                        error_code: None,
-                        error: None,
+            JobKind::Audit => {
+                #[cfg(test)]
+                let base_dir = self
+                    .audit_base_dir
+                    .clone()
+                    .map_or_else(std::env::current_dir, Ok);
+                #[cfg(not(test))]
+                let base_dir = std::env::current_dir();
+                match base_dir {
+                    Ok(base) => {
+                        let (s, r) = audit::run_audit(id, &base);
+                        JobRunOutcome {
+                            status: s,
+                            result: Some(r),
+                            error_code: None,
+                            error: None,
+                        }
                     }
+                    Err(e) => JobRunOutcome::failed(
+                        "audit_failed",
+                        format!("无法定位当前工作目录，审计未执行: {e}"),
+                    ),
                 }
-                Err(e) => JobRunOutcome::failed(
-                    "audit_failed",
-                    format!("无法定位当前工作目录，审计未执行: {e}"),
-                ),
-            },
+            }
             JobKind::Report => {
                 let out_dir = self
                     .ledgers
@@ -704,6 +720,22 @@ mod tests {
         let text = std::fs::read_to_string(&memory).unwrap();
         assert!(text.contains("legacy-1"));
         assert!(text.contains("INVALID"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn corrupt_history_aborts_run_without_overwriting_the_original_file() {
+        let (mut mgr, root) = mgr_with_temp_ledger("corrupt-history");
+        mgr.register(auto("broken", "0 * * * *")).unwrap();
+        let dir = root.join("broken");
+        std::fs::create_dir_all(&dir).unwrap();
+        let memory = dir.join("memory.md");
+        let corrupt = "# automations memory\n\n```json\n[{\"run_id\":";
+        std::fs::write(&memory, corrupt).unwrap();
+
+        let err = mgr.run("broken").expect_err("损坏历史不得被当成空台账继续运行");
+        assert!(err.to_string().contains("未改写原文件"), "{err}");
+        assert_eq!(std::fs::read_to_string(&memory).unwrap(), corrupt);
         let _ = std::fs::remove_dir_all(&root);
     }
 

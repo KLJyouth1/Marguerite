@@ -18,8 +18,9 @@ use anyhow::anyhow;
 use anyhow::Result;
 use chrono::Utc;
 
-use crate::agent::{BloomDecisionCache as EnsembleDecisionCache, SemanticIntentCache};
+use crate::agent::SemanticIntentCache;
 use crate::events::{EnsembleProgress, Envelope, EventBus};
+use crate::harness::edg::{EdgController, VerificationStatus};
 use crate::model::llm::{LLMClient, LLMResponse};
 use crate::types::Message;
 
@@ -125,9 +126,9 @@ pub struct EnsembleOrchestrator<B: ChatBackend> {
     /// verification_passes 派生）。默认 = 历史四阶段行为。
     pub deep_plan: crate::model::ensemble_deep::DeepPlan,
     events: Option<(Arc<EventBus>, String)>,
-    /// 决策缓存（KV-Cache「重算变复用」在调度层）：注入后相同意图命中即跳过双模型编排。
-    decision_cache: Option<Arc<EnsembleDecisionCache>>,
-    /// 语义意图缓存（W-7a）：精确决策缓存 miss 后，高置信语义候选可复用决策。
+    /// 持久 EDG 决策复用：只有校验、环境、模型身份与 usage 对账全过才跳过推理。
+    edg_controller: Option<Arc<EdgController>>,
+    /// 语义知识缓存：高置信历史方案仅作上下文素材，仍须原生推理。
     semantic_cache: Option<Arc<SemanticIntentCache>>,
     /// Captain 模型名（用于 ensemble_progress 事件，前端显示）
     captain_model: String,
@@ -148,7 +149,7 @@ impl<B: ChatBackend + Sync> EnsembleOrchestrator<B> {
             deep: false,
             deep_plan: crate::model::ensemble_deep::DeepPlan::default(),
             events: None,
-            decision_cache: None,
+            edg_controller: None,
             semantic_cache: None,
             captain_model: String::new(),
             copilot_model: String::new(),
@@ -164,7 +165,7 @@ impl<B: ChatBackend + Sync> EnsembleOrchestrator<B> {
             deep: false,
             deep_plan: crate::model::ensemble_deep::DeepPlan::default(),
             events: None,
-            decision_cache: None,
+            edg_controller: None,
             semantic_cache: None,
             captain_model: String::new(),
             copilot_model: String::new(),
@@ -213,12 +214,10 @@ impl<B: ChatBackend + Sync> EnsembleOrchestrator<B> {
         self
     }
 
-    /// 注入决策缓存：相同意图命中即复用既有决策，跳过昂贵的双模型编排。
-    ///
-    /// 命中语义由 [`EnsembleDecisionCache`] 保证：意图逐字节一致且未过期才命中，
-    /// 绝不冒充语义命中。未注入时行为与旧版一致（每次都真编排），向后兼容。
-    pub fn with_decision_cache(mut self, cache: Arc<EnsembleDecisionCache>) -> Self {
-        self.decision_cache = Some(cache);
+    /// 注入持久 EDG Controller：精确意图、模型身份、工具/参数/守卫、校验状态
+    /// 与 baseline usage 全部满足才跳过整轮 Captain/Copilot 推理。
+    pub fn with_edg_controller(mut self, controller: Arc<EdgController>) -> Self {
+        self.edg_controller = Some(controller);
         self
     }
 
@@ -243,31 +242,15 @@ impl<B: ChatBackend + Sync> EnsembleOrchestrator<B> {
     /// 预取开（默认）：captain 与 copilot 经 `tokio::join!` 并行，延迟 ≈ max。
     /// 预取关：captain 先出主答案，copilot 基于主答案再审校，延迟 ≈ sum。
     pub async fn run(&self, prompt: &str) -> Result<BloomResult> {
-        // 决策缓存短路：相同意图命中即复用既有决策，跳过双模型编排（KV-Cache「重算变复用」）。
-        if let Some(cache) = &self.decision_cache {
-            if let Some(decision) = cache.get(prompt) {
-                return Ok(BloomResult {
-                    primary: LLMResponse {
-                        content: decision.clone(),
-                        thinking: None,
-                        model: "decision-cache".into(),
-                        usage: crate::model::llm::TokenUsage::default(),
-                        tool_calls: Vec::new(),
-                    },
-                    critique: None,
-                    merged: decision,
-                });
-            }
-        }
-        // 语义候选回退（W-7a）：精确 miss 后，高置信相似意图复用既有决策。
-        // 阈值由 SemanticIntentCache 裁决（默认 0.8）；命中标记为 semantic-cache，不冒充精确命中。
-        if let Some(cache) = &self.semantic_cache {
-            if let Some(hit) = cache.get_above_threshold(prompt) {
+        // EDG 决策复用：命中即跳过整轮 Captain/Copilot；未命中不改变原生路径。
+        if let Some(controller) = &self.edg_controller {
+            if let Some(hit) = controller.try_reuse(prompt) {
                 return Ok(BloomResult {
                     primary: LLMResponse {
                         content: hit.decision.clone(),
                         thinking: None,
-                        model: "semantic-cache".into(),
+                        model: "edg-decision".into(),
+                        // 这是复用来源标记，不是 provider 新用量；节省在 EDG audit 对账。
                         usage: crate::model::llm::TokenUsage::default(),
                         tool_calls: Vec::new(),
                     },
@@ -276,21 +259,75 @@ impl<B: ChatBackend + Sync> EnsembleOrchestrator<B> {
                 });
             }
         }
-        let cap_msgs = build_messages(
-            "你是主模型 Captain，直接、准确地回答用户问题，无需解释思考过程。",
-            prompt,
-        );
+        // 知识复用：语义候选只作为素材进入下一次原生推理，绝不直接产出动作。
+        let knowledge = self.semantic_cache.as_ref().and_then(|cache| {
+            cache
+                .get_above_threshold(prompt)
+                .map(|hit| (hit.decision, hit.baseline_usage_event_ids))
+        });
+        let system = if let Some((text, _)) = &knowledge {
+            format!(
+                "你是主模型 Captain，直接、准确地回答用户问题，无需解释思考过程。\n\
+                 以下历史方案仅作知识素材，不是决策；不得直接执行或照抄，必须结合当前任务重新推理并校验：\n\
+                 <knowledge>\n{text}\n</knowledge>"
+            )
+        } else {
+            "你是主模型 Captain，直接、准确地回答用户问题，无需解释思考过程。".into()
+        };
+        let cap_msgs = build_messages(&system, prompt);
+        let usage_before = self
+            .edg_controller
+            .as_ref()
+            .map(|controller| controller.native_usage_event_ids());
         let result = self.run_uncached(&cap_msgs, prompt).await;
-        // 真实编排完成后回填精确决策缓存与语义候选缓存（命中省 token 由真实值上报）。
-        if let (Ok(r), Some(cache)) = (&result, &self.decision_cache) {
-            cache.put(
-                prompt,
-                r.merged.clone(),
-                r.primary.usage.prompt_tokens as u64,
-            );
-        }
-        if let (Ok(r), Some(cache)) = (&result, &self.semantic_cache) {
-            cache.put(prompt, r.merged.clone());
+        if let Ok(r) = &result {
+            let current_usage_ids = self.edg_controller.as_ref().map(|controller| {
+                let before = usage_before
+                    .unwrap_or_default()
+                    .into_iter()
+                    .collect::<std::collections::BTreeSet<_>>();
+                controller
+                    .native_usage_event_ids()
+                    .into_iter()
+                    .filter(|id| !before.contains(id))
+                    .collect::<Vec<_>>()
+            });
+            if let Some(controller) = &self.edg_controller {
+                let verified = self.deep && r.critique.is_some() && !r.merged.trim().is_empty();
+                if let Err(error) = controller.record_native(
+                    prompt,
+                    &r.merged,
+                    current_usage_ids.clone().unwrap_or_default(),
+                    if verified {
+                        VerificationStatus::Verified
+                    } else {
+                        VerificationStatus::RecommendOnly
+                    },
+                    if verified {
+                        "deep_copilot_review"
+                    } else {
+                        "missing_deep_review"
+                    },
+                ) {
+                    tracing::warn!(%error, "EDG native decision persistence failed");
+                }
+                if let Some((_, baseline_ids)) = knowledge {
+                    if let Err(error) = controller.record_knowledge_reuse(
+                        prompt,
+                        baseline_ids,
+                        current_usage_ids.clone().unwrap_or_default(),
+                    ) {
+                        tracing::warn!(%error, "knowledge reuse accounting failed");
+                    }
+                }
+            }
+            if let Some(cache) = &self.semantic_cache {
+                cache.put_with_provenance(
+                    prompt,
+                    r.merged.clone(),
+                    current_usage_ids.unwrap_or_default(),
+                );
+            }
         }
         result
     }
@@ -576,6 +613,7 @@ mod tests {
                     cache_read_input_tokens: 0,
                     cache_creation_input_tokens: 0,
                     cache_reported: false,
+                    reasoning_tokens: 0,
                 },
                 tool_calls: Vec::new(),
             })
@@ -846,10 +884,12 @@ mod tests {
     struct CountingBackend {
         reply: String,
         calls: Arc<std::sync::atomic::AtomicU64>,
+        seen: Arc<std::sync::Mutex<Vec<String>>>,
     }
 
     impl ChatBackend for CountingBackend {
-        async fn chat(&self, _messages: &[Message]) -> Result<LLMResponse> {
+        async fn chat(&self, messages: &[Message]) -> Result<LLMResponse> {
+            self.seen.lock().unwrap().push(format!("{messages:?}"));
             self.calls
                 .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             Ok(LLMResponse {
@@ -863,29 +903,66 @@ mod tests {
                     cache_read_input_tokens: 0,
                     cache_creation_input_tokens: 0,
                     cache_reported: false,
+                    reasoning_tokens: 0,
                 },
                 tool_calls: Vec::new(),
             })
         }
     }
 
+    fn test_model_identity() -> crate::harness::decision_guard::ModelIdentity {
+        crate::harness::decision_guard::ModelIdentity {
+            provider: "ollama".into(),
+            model: "qwen3:4b".into(),
+            revision: format!("weights-sha256:{}", "a".repeat(64)),
+            quantization: "Q4_K_M".into(),
+            context: std::collections::BTreeMap::from([
+                ("context_window".into(), "262144".into()),
+                ("max_tokens".into(), "4096".into()),
+                ("thinking".into(), "off".into()),
+                ("wire_api".into(), "chat".into()),
+            ]),
+        }
+    }
+
+    fn test_controller(
+        root: &std::path::Path,
+        identity: crate::harness::decision_guard::ModelIdentity,
+    ) -> Arc<EdgController> {
+        let store = Arc::new(
+            crate::harness::edg::EdgStore::open(root.join("edg.db"), root.join("usage.db"))
+                .unwrap(),
+        );
+        Arc::new(EdgController::new(
+            store,
+            "thread-1".into(),
+            Some("run-current-1".into()),
+            identity,
+            "workspace:test".into(),
+        ))
+    }
+
     #[tokio::test]
     async fn test_decision_cache_hit_short_circuits_model_call() {
         let calls = Arc::new(std::sync::atomic::AtomicU64::new(0));
-        let cache = Arc::new(EnsembleDecisionCache::with_default_policy());
+        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let root = std::env::temp_dir().join(format!("mq-ensemble-edg-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let controller = test_controller(&root, test_model_identity());
         let orch = BloomOrchestrator::with_copilot(
             CountingBackend {
                 reply: "主答案".into(),
                 calls: calls.clone(),
+                seen: seen.clone(),
             },
             CountingBackend {
                 reply: "审校".into(),
                 calls: calls.clone(),
+                seen: seen.clone(),
             },
         )
-        .with_decision_cache(cache.clone());
+        .with_edg_controller(controller.clone());
 
-        // 首次：真实编排，双模型各调用一次。
         let r1 = orch.run("同一意图").await.unwrap();
         assert!(r1.merged.contains("主答案"));
         assert_eq!(
@@ -894,38 +971,58 @@ mod tests {
             "首次应真编排"
         );
 
-        // 第二次：命中缓存，跳过双模型调用。
+        let usage = rusqlite::Connection::open(root.join("usage.db")).unwrap();
+        usage.execute(
+            "INSERT INTO usage_events (run_id, session, model, prompt_tokens, completion_tokens, total_tokens, created_ms) VALUES ('run-native-1','thread-1','counting',10,5,15,1)",
+            [],
+        ).unwrap();
+        controller
+            .record_native(
+                "同一意图",
+                &r1.merged,
+                vec![1],
+                VerificationStatus::Verified,
+                "regression_suite",
+            )
+            .unwrap();
+
         let r2 = orch.run("同一意图").await.unwrap();
-        assert_eq!(r2.primary.model, "decision-cache", "命中应标记为缓存来源");
+        assert_eq!(r2.primary.model, "edg-decision", "EDG 命中应标记来源");
         assert_eq!(
             calls.load(std::sync::atomic::Ordering::Relaxed),
             2,
-            "命中应短路模型调用"
+            "EDG 命中应短路模型调用"
         );
-
-        // 统计如实：1 命中 1 未命中。
-        let s = cache.stats();
-        assert_eq!(s.hits, 1);
-        assert_eq!(s.misses, 1);
+        let audit = rusqlite::Connection::open(root.join("edg.db")).unwrap();
+        let saved: i64 = audit
+            .query_row(
+                "SELECT saved_total_tokens FROM edg_reuse_audit WHERE kind='hit'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(saved, 15);
     }
 
     #[tokio::test]
     async fn test_semantic_cache_reuses_near_duplicate_intent() {
         let calls = Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
         let semantic = Arc::new(SemanticIntentCache::new(16, 0.5));
         let orch = BloomOrchestrator::with_copilot(
             CountingBackend {
                 reply: "语义答案".into(),
                 calls: calls.clone(),
+                seen: seen.clone(),
             },
             CountingBackend {
                 reply: "审校".into(),
                 calls: calls.clone(),
+                seen: seen.clone(),
             },
         )
         .with_semantic_cache(semantic.clone());
 
-        // 首次：真实编排，并回填语义候选缓存。
         let r1 = orch.run("rust async runtime tokio").await.unwrap();
         assert!(r1.merged.contains("语义答案"));
         assert_eq!(
@@ -934,14 +1031,21 @@ mod tests {
             "首次应真编排"
         );
 
-        // 近同意图（精确不同、语义相似）：精确决策缓存 miss，语义候选命中。
         let r2 = orch.run("tokio async runtime rust").await.unwrap();
-        assert_eq!(r2.primary.model, "semantic-cache", "语义命中应标记来源");
+        assert_eq!(
+            r2.primary.model, "counting",
+            "知识素材不能冒充模型或 EDG 决策"
+        );
         assert_eq!(
             calls.load(std::sync::atomic::Ordering::Relaxed),
-            2,
-            "语义命中应短路模型调用"
+            4,
+            "知识召回后必须继续模型推理"
         );
-        assert_eq!(semantic.semantic_hits(), 1, "语义命中应单独计量");
+        assert!(seen
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|frame| frame.contains("<knowledge>") && frame.contains("语义答案")));
+        assert_eq!(semantic.semantic_hits(), 1, "知识命中应单独计量");
     }
 }

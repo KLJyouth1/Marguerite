@@ -397,6 +397,9 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     "models.profiles.add",
     "models.profiles.remove",
     "models.profiles.set_capabilities",
+    "models.access.validate",
+    "models.access.save",
+    "models.access.probe",
     // DeepSeek 官方 recipe 渲染 / 反向解析（自托管 DeepInfer 诊断；引擎健康页有真实入口）
     "model.deepseek.render",
     "model.deepseek.parse",
@@ -485,6 +488,11 @@ pub const SUPPORTED_METHODS: &[&str] = &[
     // 滑块会静默退回「只在本地记一个值」——功能看似有、实际不落盘。
     "session.thinking.get",
     "session.thinking.set",
+    // 人工「接受（未验证）」：不声明则前端 supportsMethod 判不支持，动作按钮会静默消失。
+    "session.acceptance.get",
+    "session.acceptance.set",
+    "session.acceptance.clear",
+    "session.acceptance.stats",
     // P3 单一事实源：能力注册表（capabilities_groups）下发给能力中心 /
     // 对话编排能力面板 / 舰队页探测；不声明则前端 supportsMethod 判 false、
     // 能力中心拿不到全量注册表（契约守卫每个 dispatch 臂都必须声明）。
@@ -854,12 +862,21 @@ pub fn parse_inbound(text: &str) -> Result<InboundFrame, String> {
     })
 }
 
-pub fn parse_connect_params(params: &Value) -> ConnectParams {
+pub fn parse_connect_params(params: &Value) -> Result<ConnectParams, String> {
     let auth = params.get("auth").unwrap_or(&Value::Null);
-    let num = |key: &str| -> u32 { params.get(key).and_then(Value::as_u64).unwrap_or(0) as u32 };
-    ConnectParams {
-        min_protocol: num("minProtocol"),
-        max_protocol: num("maxProtocol"),
+    let num = |key: &str, default: u32| -> Result<u32, String> {
+        match params.get(key) {
+            None => Ok(default),
+            Some(value) => value
+                .as_u64()
+                .and_then(|n| u32::try_from(n).ok())
+                .ok_or_else(|| format!("{key} 必须是 0..={} 的整数", u32::MAX)),
+        }
+    };
+    Ok(ConnectParams {
+        // 与 pyengine 握手契约一致：缺省下界为 1，上界为服务端当前版本。
+        min_protocol: num("minProtocol", 1)?,
+        max_protocol: num("maxProtocol", PROTOCOL_VERSION)?,
         token: auth
             .get("token")
             .and_then(Value::as_str)
@@ -868,7 +885,7 @@ pub fn parse_connect_params(params: &Value) -> ConnectParams {
             .get("guestSessionKey")
             .and_then(Value::as_str)
             .map(str::to_string),
-    }
+    })
 }
 
 // ---- 出站帧构造 ----
@@ -905,7 +922,31 @@ pub fn hello_frame(id: &str, methods: &[&str], events: &[&str]) -> Value {
 }
 
 /// 成功 res 帧
+///
+/// 内层 `payload.ok == false` 必须提升到外层 `ok`：客户端只读外层
+/// （webui `rpc.ts` 在 `data.ok` 为真时直接 resolve payload），外层恒为 true
+/// 会把业务失败显示成成功。`payload` 没有 `ok` 字段时按成功处理（向后兼容），
+/// 不能把「字段缺失」当成 false —— 那样会把旧方法全部打成失败。
 pub fn ok_frame(id: &str, payload: Value) -> Value {
+    if payload.get("ok").and_then(Value::as_bool) == Some(false) {
+        let code = payload
+            .get("code")
+            .and_then(Value::as_str)
+            .unwrap_or("INTERNAL");
+        let message = payload
+            .get("error")
+            .and_then(Value::as_str)
+            .filter(|m| !m.is_empty())
+            .unwrap_or("业务操作失败");
+        return json!({
+            "type": "res",
+            "id": id,
+            "ok": false,
+            // 保留原始 payload：调用方仍可读到 imported/skipped 等结构化字段
+            "error": { "code": code, "message": message },
+            "payload": payload,
+        });
+    }
     json!({ "type": "res", "id": id, "ok": true, "payload": payload })
 }
 
@@ -967,11 +1008,31 @@ mod tests {
             "maxProtocol": 3,
             "client": { "name": "opensquilla-web" },
             "auth": { "token": "t1", "guestSessionKey": "osqg_x" },
-        }));
+        }))
+        .unwrap();
         assert_eq!(p.min_protocol, 3);
         assert_eq!(p.max_protocol, 3);
         assert_eq!(p.token.as_deref(), Some("t1"));
         assert_eq!(p.guest_session_key.as_deref(), Some("osqg_x"));
+    }
+
+    #[test]
+    fn connect_params_defaults_and_rejects_invalid_protocol_bounds() {
+        let defaults = parse_connect_params(&json!({ "auth": { "token": "t" } })).unwrap();
+        assert_eq!(defaults.min_protocol, 1);
+        assert_eq!(defaults.max_protocol, PROTOCOL_VERSION);
+
+        for params in [
+            json!({ "minProtocol": "3" }),
+            json!({ "maxProtocol": true }),
+            json!({ "minProtocol": -1 }),
+            json!({ "maxProtocol": u64::from(u32::MAX) + 1 }),
+        ] {
+            assert!(
+                parse_connect_params(&params).is_err(),
+                "非法协议边界必须响亮拒绝：{params}"
+            );
+        }
     }
 
     #[test]
@@ -1001,6 +1062,46 @@ mod tests {
         assert_eq!(f["ok"], false);
         assert_eq!(f["error"]["code"], "UNAUTHORIZED");
         assert_eq!(f["error"]["message"], "本地网关 token 校验失败");
+    }
+
+    #[test]
+    fn ok_frame_promotes_inner_ok_false() {
+        let f = ok_frame(
+            "1",
+            json!({ "ok": false, "code": "IMPORT_FAILED", "error": "全部跳过", "skipped": ["a"] }),
+        );
+        // 外层必须失败；同时保留内层 payload，调用方仍能读到 skipped
+        assert_eq!(f["ok"], false);
+        assert_eq!(f["error"]["code"], "IMPORT_FAILED");
+        assert_eq!(f["error"]["message"], "全部跳过");
+        assert_eq!(f["payload"]["ok"], false);
+        assert_eq!(f["payload"]["skipped"][0], "a");
+    }
+
+    #[test]
+    fn ok_frame_keeps_outer_ok_true_when_inner_ok_true() {
+        let f = ok_frame("1", json!({ "ok": true, "total": 2 }));
+        assert_eq!(f["ok"], true);
+        assert_eq!(f["payload"]["ok"], true);
+        assert_eq!(f["payload"]["total"], 2);
+        assert!(f.get("error").is_none());
+    }
+
+    #[test]
+    fn ok_frame_treats_missing_inner_ok_as_success() {
+        // 向后兼容：没有 ok 字段的旧 payload 不能被误判为失败
+        let f = ok_frame("1", json!({ "total": 0, "note": "没有可导入的会话" }));
+        assert_eq!(f["ok"], true);
+        assert_eq!(f["payload"]["total"], 0);
+        assert!(f.get("error").is_none());
+    }
+
+    #[test]
+    fn ok_frame_inner_ok_false_without_error_uses_internal_code() {
+        let f = ok_frame("1", json!({ "ok": false }));
+        assert_eq!(f["ok"], false);
+        assert_eq!(f["error"]["code"], "INTERNAL");
+        assert_eq!(f["error"]["message"], "业务操作失败");
     }
 
     #[test]

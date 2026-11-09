@@ -73,6 +73,7 @@ struct PendingRequest {
     actor: Actor,
     method: String,
     target: String,
+    params_fingerprint: String,
 }
 
 /// Independent authorization/approval seam. No request/response objects or
@@ -114,7 +115,7 @@ impl SecuritySeam {
         actor: Actor,
         method: &str,
         target: &str,
-        _params: Value,
+        params: Value,
         callback: F,
     ) -> std::result::Result<Value, SecurityError>
     where
@@ -127,9 +128,7 @@ impl SecuritySeam {
         }
 
         if is_dangerous(method) {
-            let pending = self
-                .gate
-                .request(method, "{}".to_string(), RiskLevel::High);
+            let pending = self.gate.request(method, "{}".to_string(), RiskLevel::High);
             self.pending
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
@@ -139,6 +138,7 @@ impl SecuritySeam {
                         actor: actor.clone(),
                         method: method.to_string(),
                         target: target.to_string(),
+                        params_fingerprint: crate::guard::trust::args_fingerprint(&params),
                     },
                 );
             self.bus.publish(Envelope::new(
@@ -168,7 +168,7 @@ impl SecuritySeam {
         }
     }
 
-    /// Verify the exact pending approval and actor/method/target tuple before
+    /// Verify the exact pending approval and actor/method/target/params tuple before
     /// consuming the gate. A successful or failed callback is always audited.
     pub fn approve_and_execute<F, E>(
         &self,
@@ -176,7 +176,7 @@ impl SecuritySeam {
         actor: Actor,
         method: &str,
         target: &str,
-        _params: Value,
+        params: Value,
         callback: F,
     ) -> std::result::Result<Value, SecurityError>
     where
@@ -199,6 +199,7 @@ impl SecuritySeam {
         if pending.actor != actor
             || pending.method != method
             || pending.target != target
+            || pending.params_fingerprint != crate::guard::trust::args_fingerprint(&params)
             || self.policy.check(method, actor.role).is_err()
         {
             self.append_audit(&actor, method, target, OPS_CONFIRM_DENIED);

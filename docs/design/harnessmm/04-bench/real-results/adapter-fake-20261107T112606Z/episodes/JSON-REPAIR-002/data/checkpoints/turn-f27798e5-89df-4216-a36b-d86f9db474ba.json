@@ -1,0 +1,10 @@
+{
+  "task_id": "turn-f27798e5-89df-4216-a36b-d86f9db474ba",
+  "session_id": "live-json-repair-002-1794050768420",
+  "title": "执行任务 JSON-REPAIR-002：JSON 可解析，必需字段、哈希和前置条件全部通过。",
+  "status": "succeeded",
+  "completed_steps": [],
+  "side_effects": [],
+  "total_steps": 0,
+  "updated_at": 1794050769175
+}

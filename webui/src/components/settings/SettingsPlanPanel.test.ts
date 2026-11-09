@@ -100,4 +100,43 @@ describe('SettingsPlanPanel', () => {
     expect(call).not.toHaveBeenCalled()
     expect(el.textContent).toContain('does not expose the plan-configuration interface')
   })
+
+  it('keeps an application-level write rejection visible and restores the server value', async () => {
+    const call = vi.fn(async (method: string) => {
+      if (method === 'config.plan.get') {
+        return { ok: true, source: 'config.yaml', plan: { ...BASE_PLAN } }
+      }
+      if (method === 'config.plan.set') return { ok: false, error: 'config.yaml is read-only' }
+      return {}
+    })
+    const { el } = await mountPanel({ call })
+    const approval = el.querySelector<HTMLInputElement>('[name="plan_require_approval"]')!
+
+    approval.checked = true
+    approval.dispatchEvent(new Event('change'))
+    await settle()
+
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain('config.yaml is read-only')
+    expect(approval.getAttribute('aria-checked')).toBe('false')
+    expect(el.textContent).not.toContain('Plan settings saved')
+  })
+
+  it('keeps a transport write failure visible after re-reading the server value', async () => {
+    const call = vi.fn(async (method: string) => {
+      if (method === 'config.plan.get') {
+        return { ok: true, source: 'config.yaml', plan: { ...BASE_PLAN } }
+      }
+      if (method === 'config.plan.set') throw new Error('gateway disconnected')
+      return {}
+    })
+    const { el } = await mountPanel({ call })
+    const approval = el.querySelector<HTMLInputElement>('[name="plan_require_approval"]')!
+
+    approval.checked = true
+    approval.dispatchEvent(new Event('change'))
+    await settle()
+
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain('gateway disconnected')
+    expect(approval.getAttribute('aria-checked')).toBe('false')
+  })
 })

@@ -42,10 +42,14 @@ async function mountPanel(options: { calls?: Array<{ method: string, params?: Re
   }))
 
   const { createApp } = await import('vue')
+  // 面板内嵌 ModelAccessEditor（全量 i18n）：不装插件会在子组件 setup 抛出。
+  const i18n = (await import('@/i18n')).default
+  i18n.global.locale.value = 'en'
   const Component = (await import('./MultimodalCapabilitiesPanel.vue')).default
   const el = document.createElement('div')
   document.body.appendChild(el)
   const app = createApp(Component)
+  app.use(i18n)
   app.mount(el)
   mounted.push(app)
   await settle()

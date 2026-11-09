@@ -56,7 +56,9 @@ describe('ChatComposer project draft', () => {
     app.mount(host)
     await nextTick()
 
-    const chooser = host.querySelector<HTMLButtonElement>('.ccc-chip--button')
+    const chooser = host.querySelector<HTMLButtonElement>(
+      `button[title="${i18n.global.t('chat.context.chooseWorkspace')}"]`,
+    )
     expect(chooser).toBeTruthy()
     // 上下文条在输入框上方（Codex 式），不再是底栏里的小胶囊。
     expect(chooser?.closest('.chat-input-panel')).toBeTruthy()
@@ -79,7 +81,9 @@ describe('ChatComposer project draft', () => {
     app.mount(host)
     await nextTick()
 
-    expect(host.querySelector('.ccc-chip--button')).toBeNull()
+    expect(host.querySelector(
+      `button[title="${i18n.global.t('chat.context.chooseWorkspace')}"]`,
+    )).toBeNull()
 
     app.unmount()
   })

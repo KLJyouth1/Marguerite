@@ -282,6 +282,58 @@ def test_abandon_refuses_to_lose_unexportable_commits(wt_root, source_repo, monk
     assert "wtask/a3" in _git(["branch", "--list"], source_repo).stdout
 
 
+def test_abandon_refuses_to_lose_uncommitted_work_when_export_fails(
+    wt_root, source_repo, monkeypatch
+):
+    record = wt.create_task_worktree(source_repo, task_id="a4", slug="a")
+    wt_path = Path(record.path)
+    (wt_path / "uncommitted.py").write_text("KEEP = 1\n", encoding="utf-8")
+
+    def _boom(*_a, **_k):
+        raise WorktreeError("simulated export failure")
+
+    monkeypatch.setattr(wt, "collect_task_diff", _boom)
+    with pytest.raises(WorktreeError, match="export failure"):
+        wt.finish_task_worktree(source_repo, "a4", action="abandon")
+
+    assert (wt_path / "uncommitted.py").read_text(encoding="utf-8") == "KEEP = 1\n"
+    assert "wtask/a4" in _git(["branch", "--list"], source_repo).stdout
+    assert [t["task_id"] for t in wt.list_task_worktrees(source_repo)] == ["a4"]
+
+
+def test_merge_refuses_to_clean_dirty_task_worktree(wt_root, source_repo):
+    record = wt.create_task_worktree(source_repo, task_id="m5", slug="m")
+    wt_path = Path(record.path)
+    _commit_in(wt_path, {"feature.py": "VALUE = 1\n"}, "committed work")
+    (wt_path / "uncommitted.py").write_text("KEEP = 1\n", encoding="utf-8")
+
+    with pytest.raises(WorktreeError, match="task worktree has uncommitted changes"):
+        wt.finish_task_worktree(source_repo, "m5", action="merge")
+
+    assert (wt_path / "uncommitted.py").read_text(encoding="utf-8") == "KEEP = 1\n"
+    assert not (source_repo / "feature.py").exists()
+    assert "wtask/m5" in _git(["branch", "--list"], source_repo).stdout
+
+
+def test_cleanup_failure_preserves_branch_and_registry(wt_root, source_repo, monkeypatch):
+    record = wt.create_task_worktree(source_repo, task_id="cleanup1", slug="c")
+    real_git = wt._git
+
+    def _fail_remove(args, cwd, timeout=120):
+        if args[:2] == ["worktree", "remove"]:
+            return subprocess.CompletedProcess(
+                args=["git", *args], returncode=1, stdout="", stderr="locked"
+            )
+        return real_git(args, cwd, timeout)
+
+    monkeypatch.setattr(wt, "_git", _fail_remove)
+
+    assert wt._cleanup_worktree(source_repo, record) is False
+    assert Path(record.path).exists()
+    assert "wtask/cleanup1" in _git(["branch", "--list"], source_repo).stdout
+    assert [t["task_id"] for t in wt.list_task_worktrees(source_repo)] == ["cleanup1"]
+
+
 # ---------------------------------------------------------------------------
 # governance & security
 # ---------------------------------------------------------------------------

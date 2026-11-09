@@ -255,6 +255,19 @@ def test_parse_for_each_annotation_with_items() -> None:
     assert p.for_each_items[1] == {"id": "b", "name": "B", "extra": "X"}
 
 
+def test_parse_for_each_annotation_requires_yaml_block() -> None:
+    from opensquilla.skills.meta.sop_compiler import SOPCompileError, _lex, _parse
+
+    body = (
+        "## Phase 5: Drafting [parallel for_each: section]\n"
+        "Invoke `paper-section-author` with:\n"
+        "- section: `{{ section.name }}`\n"
+        "Save as `{{ section.id }}`.\n"
+    )
+    with pytest.raises(SOPCompileError, match="requires a fenced 'yaml for_each' block"):
+        _parse(list(_lex(body)), skill_name="meta-x")
+
+
 def test_parse_depends_on_annotation_single() -> None:
     from opensquilla.skills.meta.sop_compiler import _lex, _parse
 

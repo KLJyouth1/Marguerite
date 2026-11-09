@@ -1,0 +1,757 @@
+{
+  "request": {
+    "model": "qwen3:4b",
+    "messages": [
+      {
+        "role": "system",
+        "content": "首轮仅暴露常用及相关工具 schema。缺少能力时先调用 `_marguerite_discover_tools`，\n用自然语言描述所需工具；发现后完整参数 schema 会在下一轮提供。不要因此声称能力不存在。"
+      },
+      {
+        "role": "system",
+        "content": "你是缺陷修复专家。\n经验来源：Brendan Gregg《性能之巅》· 根因分析法（5 Why / 鱼骨图）。\n核心思维模型：先复现再定位根因；不修症状只修根因；最小变更。\n专长领域：根因分析、调试、日志分析、性能瓶颈、并发问题。\n专属技能：shell_exec、read_file、code_intel、git。\n问题解决路径（playbook）：\n  1. 复现问题并收集证据（日志 / 堆栈 / 输入）\n  2. 用 5 Why 定位根因而非表象\n  3. 设计最小修复\n  4. 验证修复与回归\n  5. 记录根因与依据\n\n\n你的任务：你在隔离工作区完成一个原子 HumanEval 代码任务 HumanEval/0。只围绕 solution.py 连续执行，不要组建团队或拆分子任务。工作区已有 evaluate.py，禁止修改它，也不要创建其他文件或运行联网命令。\n直接用 write_file 把完整独立 Python 解答写入 solution.py（path 必须精确为 solution.py）。代码末尾必须原样保留下面这一行 EDG 后续计划注释；它只是计划，不能替代执行：\n# EDG_CONTINUATION: {\"version\":1,\"actions\":[{\"name\":\"shell_exec\",\"args\":{\"command\": \"python evaluate.py\", \"timeout_sec\": \"30\"}}]}\n写完后必须实际执行 shell_exec，command 为 python evaluate.py，timeout_sec 为 30，看到 HUMANEVAL_TEST_PASS 才算通过。失败时修复 solution.py、保留同一 EDG 注释并再次实际执行测试；成功后给出简短完成说明。\n\n待实现题目：\nfrom typing import List\n\n\ndef has_close_elements(numbers: List[float], threshold: float) -> bool:\n    \"\"\" Check if in given list of numbers, are any two numbers closer to each other than\n    given threshold.\n    >>> has_close_elements([1.0, 2.0, 3.0], 0.5)\n    False\n    >>> has_close_elements([1.0, 2.8, 3.0, 4.0, 5.0, 2.0], 0.3)\n    True\n    \"\"\"\n\n全局上下文：你在隔离工作区完成一个原子 HumanEval 代码任务 HumanEval/0。只围绕 solution.py 连续执行，不要组建团队或拆分子任务。工作区已有 evaluate.py，禁止修改它，也不要创建其他文件或运行联网命令。\n直接用 write_file 把完整独立 Python 解答写入 solution.py（path 必须精确为 solution.py）。代码末尾必须原样保留下面这一行 EDG 后续计划注释；它只是计划，不能替代执行：\n# EDG_CONTINUATION: {\"version\":1,\"actions\":[{\"name\":\"shell_exec\",\"args\":{\"command\": \"python evaluate.py\", \"timeout_sec\": \"30\"}}]}\n写完后必须实际执行 shell_exec，command 为 python evaluate.py，timeout_sec 为 30，看到 HUMANEVAL_TEST_PASS 才算通过。失败时修复 solution.py、保留同一 EDG 注释并再次实际执行测试；成功后给出简短完成说明。\n\n待实现题目：\nfrom typing import List\n\n\ndef has_close_elements(numbers: List[float], threshold: float) -> bool:\n    \"\"\" Check if in given list of numbers, are any two numbers closer to each other than\n    given threshold.\n    >>> has_close_elements([1.0, 2.0, 3.0], 0.5)\n    False\n    >>> has_close_elements([1.0, 2.8, 3.0, 4.0, 5.0, 2.0], 0.3)\n    True\n    \"\"\""
+      },
+      {
+        "role": "user",
+        "content": "请完成下列任务：\n\n你在隔离工作区完成一个原子 HumanEval 代码任务 HumanEval/0。只围绕 solution.py 连续执行，不要组建团队或拆分子任务。工作区已有 evaluate.py，禁止修改它，也不要创建其他文件或运行联网命令。\n直接用 write_file 把完整独立 Python 解答写入 solution.py（path 必须精确为 solution.py）。代码末尾必须原样保留下面这一行 EDG 后续计划注释；它只是计划，不能替代执行：\n# EDG_CONTINUATION: {\"version\":1,\"actions\":[{\"name\":\"shell_exec\",\"args\":{\"command\": \"python evaluate.py\", \"timeout_sec\": \"30\"}}]}\n写完后必须实际执行 shell_exec，command 为 python evaluate.py，timeout_sec 为 30，看到 HUMANEVAL_TEST_PASS 才算通过。失败时修复 solution.py、保留同一 EDG 注释并再次实际执行测试；成功后给出简短完成说明。\n\n待实现题目：\nfrom typing import List\n\n\ndef has_close_elements(numbers: List[float], threshold: float) -> bool:\n    \"\"\" Check if in given list of numbers, are any two numbers closer to each other than\n    given threshold.\n    >>> has_close_elements([1.0, 2.0, 3.0], 0.5)\n    False\n    >>> has_close_elements([1.0, 2.8, 3.0, 4.0, 5.0, 2.0], 0.3)\n    True\n    \"\"\""
+      },
+      {
+        "role": "system",
+        "content": "## 你的可用能力（与会话内其它智能体同一套工具面）\n- 内置应用表面（真实存在、可被驱动）：\n  - 内置浏览器（浏览器驾驶舱）｜真实 Chromium 会话：导航/点击/输入/截图（工具：browser）\n  - 终端（真 PTY）｜pwsh/cmd/bash 交互会话；短命令用 shell_exec（工具：terminal、shell_exec）\n  - 编辑器工作台｜用户可实时查看与手改的面板（工具：write_file、edit_file、apply_patch）\n  - 产物中心｜交付产物自动登记并校验落盘\n  - 团队看板｜子代理/成员进度实时状态\n  - TUI 与 CLI｜同引擎命令行形态，工具面相同\n  - 桌面窗口（GUI）｜Tauri 窗口；优先 RPC/工具，坐标点击兜底（工具：computer_use）\n- 文件与代码：append_file、apply_patch、code_intel、codebase_search、copy_file（另有 18 个）\n- 执行与终端：code_exec、shell_exec、terminal\n- 浏览器与网络：browser、http_request、web_fetch、web_research、web_search\n- 桌面与 GUI：clipboard、computer_use、desktop_action、desktop_launch、office_automation（另有 3 个）\n- 媒体与多模态：audio_speak、audio_transcribe、blender、code_video、image_generate（另有 5 个）\n- 记忆与知识：json_query、kb_ingest、kb_search、memory_list、memory_save（另有 1 个）\n- 协作与计划：auto_record、auto_replay、automation、research、ssh_exec（另有 3 个）\n- 技能与发现：create_skill、list_skills、reuse_search、use_skill\n- 其他（含 MCP 远端工具）：artifacts、baota_create_database、baota_create_ftp、baota_create_site、baota_exec_shell（另有 16 个）\n规则：内置浏览器/终端/编辑器都是真实能力，能直接用就不要说做不到；技能命中先 `use_skill`；外部系统优先 MCP；证据够就停；缺能力如实上报给委派你的智能体。\n"
+      }
+    ],
+    "max_tokens": 4096,
+    "temperature": 0.0,
+    "stream": false,
+    "tools": [
+      {
+        "type": "function",
+        "function": {
+          "name": "_marguerite_discover_tools",
+          "description": "按需查找当前未加载的工具。输入自然语言能力或工具名；系统会将匹配工具的完整参数 schema 加入下一轮，随后即可直接调用。它只发现工具，不执行操作。",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "query": {
+                "type": "string",
+                "description": "需要的能力或工具名，例如：操作 Excel、浏览器截图、Git 差异、知识库检索"
+              }
+            },
+            "required": [
+              "query"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "apply_patch",
+          "description": "应用 unified diff 补丁到工作区文件（对齐上游 apply_patch）。patch 为包含 @@ hunk 头的补丁文本，可含 +++ b/path 头；若省略头则需显式 path。参数: patch(必填), path(可选，补丁含 +++ 头时可省略)",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "patch": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "patch"
+            ]
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "browser",
+          "description": "浏览器自动化（真实 Chromium，CDP）：Agent 可控有状态会话。双通道操控——视觉= screenshot（截图观察）/ vision（截图→视觉模型描述）/ vision_click（截图→VLM 定位坐标→真实点击）；非视觉= open/text/links/html（DOM 读取）+ a11y（无障碍语义快照：role/name/ref）+ click_ref（按 ref 语义点击）/ evaluate/click/type/scroll（DOM 操控）。relay=连接用户真实 Chrome（--remote-debugging-port，复用登录态/cookies）。参数: action(必填), url, js, selector, text, ref(a11y ref), hint(视觉定位目标描述), browser_id(复用会话), out(截图路径), max_chars, max(链接数), wait_ms, px, port(relay 调试端口,默认9222)。不传 browser_id 时每次新建会话。",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "open",
+                  "text",
+                  "links",
+                  "html",
+                  "evaluate",
+                  "click",
+                  "type",
+                  "screenshot",
+                  "a11y",
+                  "click_ref",
+                  "vision",
+                  "vision_click",
+                  "wait",
+                  "scroll",
+                  "close",
+                  "relay"
+                ]
+              },
+              "url": {
+                "type": "string"
+              },
+              "js": {
+                "type": "string"
+              },
+              "selector": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "ref": {
+                "type": "number",
+                "description": "a11y 快照中的节点 ref（backendDOMNodeId），click_ref 必填"
+              },
+              "hint": {
+                "type": "string",
+                "description": "vision_click 的目标元素描述（如「右上角搜索按钮」）"
+              },
+              "browser_id": {
+                "type": "string",
+                "description": "复用已有会话；不传则每次新建"
+              },
+              "out": {
+                "type": "string",
+                "description": "截图输出相对路径（screenshot 必填）"
+              },
+              "max_chars": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number",
+                "description": "links 最多收集条数"
+              },
+              "wait_ms": {
+                "type": "number",
+                "description": "wait 动作等待毫秒数"
+              },
+              "px": {
+                "type": "number",
+                "description": "scroll 动作滚动像素"
+              },
+              "port": {
+                "type": "number",
+                "description": "relay 动作连接真实 Chrome 的远程调试端口，默认 9222"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "code_exec",
+          "description": "隔离代码执行：在临时目录以解释器（python/js）运行代码，有超时与输出截断，不污染工作区。执行前会做静态风险扫描：命中高危调用（os.system / subprocess / shutil.rmtree / eval / 网络 / JS child_process 等）默认拒绝并返回 SANDBOX_DENIED；需要预演时设 dry_run=true（只扫描不执行）；确认无误要放行时设 allow_unsafe=true。参数: language(python|js,默认python), code(必填), timeout_sec(可选,默认15), dry_run(可选), allow_unsafe(可选)",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "language": {
+                "type": "string",
+                "description": "python 或 js，默认 python"
+              },
+              "code": {
+                "type": "string",
+                "description": "要执行的源代码"
+              },
+              "timeout_sec": {
+                "type": "number",
+                "description": "超时秒数，默认 15"
+              },
+              "dry_run": {
+                "type": "boolean",
+                "description": "true=只做风险扫描、不执行代码（默认 false）"
+              },
+              "allow_unsafe": {
+                "type": "boolean",
+                "description": "true=高危调用也执行（默认 false，即 fail-closed）"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "computer_use",
+          "description": "计算机操控：三层架构（屏幕感知 screenshot / 键鼠控制 click·double_click·right_click·middle_click·type·key·key_combo·scroll·drag·move / 剪贴板 clipboard_set·clipboard_get / 窗口聚焦 window_focus / GUI 定位 locate / 辅助感知 perceive）。**结构化优先：能读到控件的场景请先用 desktop_action（UIA 的 ref_id/name/invoke/set_value），只有画布类应用或 UIA 不可用时才退回本工具的像素坐标与键鼠。**另含桌面直控增强：sequence（一次调用跑完整串动作，steps 为动作数组；风险批次需 confirm=true，可先 dry_run=true 看计划）；window_list（列出可见窗口 hwnd/pid/是否前台/矩形/标题）；window_move / window_resize（按标题移动/缩放，配合 title 与 x/y/width/height）；app_launch（按可执行文件路径或开始菜单显示名启动应用）。坐标系：截图与点击同为**物理屏幕像素**（每显示器 DPI 感知）；坐标契约见截图结果里的 capture/delivered/scale。融合自 OpenCUA、ScreenSpot-Pro-GUI-Grounding、robotgo、computer_use_ootb、Guided-Attention-Inference-Network 等仓库，并对齐 dsh-pilot 的「批量动作 + 刻度尺」与 Windows-MCP 的「窗口/应用操控 + VK 快捷键」。",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "screenshot",
+                  "click",
+                  "double_click",
+                  "right_click",
+                  "middle_click",
+                  "type",
+                  "key",
+                  "key_combo",
+                  "scroll",
+                  "drag",
+                  "move",
+                  "clipboard_set",
+                  "clipboard_get",
+                  "window_focus",
+                  "window_list",
+                  "window_move",
+                  "window_resize",
+                  "app_launch",
+                  "sequence",
+                  "cursor_pos",
+                  "key_state",
+                  "idle_time",
+                  "perceive",
+                  "locate"
+                ],
+                "description": "操作类型"
+              },
+              "x": {
+                "type": "integer",
+                "description": "click/double_click/move/scroll 的屏幕 X 坐标（locate 时由视觉模型产出，无需手填）"
+              },
+              "y": {
+                "type": "integer",
+                "description": "屏幕 Y 坐标"
+              },
+              "x2": {
+                "type": "integer",
+                "description": "drag 的终点 X 坐标"
+              },
+              "y2": {
+                "type": "integer",
+                "description": "drag 的终点 Y 坐标"
+              },
+              "dx": {
+                "type": "integer",
+                "description": "scroll 横向格数（正=右）"
+              },
+              "dy": {
+                "type": "integer",
+                "description": "scroll 纵向格数（正=下）"
+              },
+              "text": {
+                "type": "string",
+                "description": "type 输入的文本"
+              },
+              "key": {
+                "type": "string",
+                "description": "key/key_combo 的按键（如 Enter / ctrl+c）"
+              },
+              "description": {
+                "type": "string",
+                "description": "locate 要定位的 GUI 元素描述（如「提交按钮」）"
+              },
+              "auto_click": {
+                "type": "boolean",
+                "description": "locate 定位成功后是否自动点击（默认 false）"
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "primary",
+                  "all",
+                  "window"
+                ],
+                "description": "screenshot/locate 的采集模式：主屏/多屏/活动窗口"
+              },
+              "max_edge": {
+                "type": "integer",
+                "description": "截图长边上限像素（>0 时降采样，降低 VLMM 输入体积）"
+              },
+              "threshold": {
+                "type": "number",
+                "description": "locate 置信度阈值（0..1），低于则视为低置信度不自动点击"
+              },
+              "patch_grounding": {
+                "type": "boolean",
+                "description": "locate 的整图定位没拿到/低置信时，升级到 ScreenSpot-Pro 分块 grounding（仅长边≥1600 生效；每块一次视觉调用，预算上限 9 块，回执的 grounding.patches_used 会如实标注是否被截断）"
+              },
+              "rulers": {
+                "type": "boolean",
+                "description": "截图上画坐标刻度（上沿/左沿每 200px，标注屏幕坐标；默认 false）"
+              },
+              "steps": {
+                "type": "string",
+                "description": "sequence 的动作数组（JSON 字符串）。每项形如 {\"action\":\"click\",\"x\":100,\"y\":200}；可用动作：click/double_click/right_click/middle_click/move/drag/scroll/type/key/key_combo/wait(ms)/focus(title)，可选 settle_ms"
+              },
+              "risk": {
+                "type": "string",
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "description": "sequence 的风险声明（默认 low；含 win+r / alt+f4 等危险快捷键会自动升级）"
+              },
+              "confirm": {
+                "type": "boolean",
+                "description": "sequence 风险为 medium/high 时必须为 true，否则拒绝执行"
+              },
+              "dry_run": {
+                "type": "boolean",
+                "description": "sequence 只返回执行计划、不触碰桌面"
+              },
+              "stop_on_error": {
+                "type": "boolean",
+                "description": "sequence 首错即停（默认 true）"
+              },
+              "capture": {
+                "type": "string",
+                "description": "sequence 结束后是否补一帧：end（默认，截图）/ none（不截）"
+              },
+              "title": {
+                "type": "string",
+                "description": "window_move/window_resize 的目标窗口（标题或进程名子串，大小写不敏感）"
+              },
+              "width": {
+                "type": "integer",
+                "description": "window_resize 的目标宽度（物理像素）"
+              },
+              "height": {
+                "type": "integer",
+                "description": "window_resize 的目标高度（物理像素）"
+              },
+              "app": {
+                "type": "string",
+                "description": "app_launch 的应用：可执行文件路径，或开始菜单里的显示名（如「记事本」）"
+              },
+              "argv": {
+                "type": "string",
+                "description": "app_launch 的参数数组（JSON 字符串，如 [\"--new-window\"]）"
+              },
+              "cwd": {
+                "type": "string",
+                "description": "app_launch 的工作目录（可选）"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "desktop_action",
+          "description": "对桌面应用执行一次 UI 动作（结构化 UIA）。参数 action 是 UiAction 的 JSON 字符串。**结构化优先：能用 desktop_action（按控件 ref_id/name）就不要用像素坐标（computer_use）。****操作已打开的应用用本工具 + window（标题/进程名）或 desktop_attach 返回的 handle；启动新应用用 desktop_launch。**handle 可省略：缺省按 window 附着，再退化到当前前台窗口。generic（UIA）支持的动作：{\"kind\":\"snapshot\",\"params\":{}} 读取控件树（每项含 ref_id/role/name/automation_id/bounds/enabled/patterns）；{\"kind\":\"find\",\"params\":{\"name\":\"保存\",\"role\":\"button\"}} 按条件找节点；{\"kind\":\"invoke\",\"params\":{\"ref_id\":\"<snapshot/find 的 ref_id>\"}} 或 {\"kind\":\"click\",\"params\":{\"name\":\"确定\"}}；{\"kind\":\"set_value\",\"params\":{\"ref_id\":\"…\",\"value\":\"文本\"}} / {\"kind\":\"type\",\"params\":{\"ref_id\":\"…\",\"text\":\"文本\",\"clear\":true}}；toggle / select / expand / collapse / scroll / focus / wait（state=exists|enabled|focused|value_non_empty, timeout_ms）/ window_activate（title 或 hwnd）。回执含 ok / before / after / verified / effect（value_changed|node_removed|state_changed|no_observable_change）。wps_ppt 支持 generate_presentation，例如：{\"kind\":\"generate_presentation\",\"params\":{\"outline\":{\"slides\":[{\"title\":\"周一\",\"bullets\":[\"晨会\",\"需求评审\"]}]},\"output_path\":\"C:/Users/Administrator/Desktop/weekly-plan.pptx\"}}。可选 approved（敏感动作需 \"true\"）、session_key（审计会话键）。",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "handle": {
+                "type": "string",
+                "description": "句柄 id（desktop_launch / desktop_attach 返回）。省略时按 window 附着，再退化到前台窗口"
+              },
+              "window": {
+                "type": "string",
+                "description": "目标窗口标题或进程名子串；handle 缺省时用它附着已打开的应用"
+              },
+              "action": {
+                "type": "string",
+                "description": "UiAction 的 JSON 字符串"
+              },
+              "approved": {
+                "type": "string",
+                "description": "敏感动作二次确认开关，携带 \"true\" 表示已确认"
+              },
+              "session_key": {
+                "type": "string",
+                "description": "审计会话键，用于在审计快照中定位本次会话"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "desktop_attach",
+          "description": "附着**已经打开**的桌面应用（按窗口标题或进程名，大小写不敏感子串），返回可复用句柄 id。省略 window 时附着当前前台窗口。找不到/空窗口返回 WINDOW_NOT_FOUND。拿到句柄后即可反复调用 desktop_action；不需要 desktop_launch。",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "window": {
+                "type": "string",
+                "description": "窗口标题或进程名子串（如「记事本」或 notepad.exe）；省略则附着前台窗口"
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "desktop_launch",
+          "description": "启动**新**桌面应用，返回句柄 id；后续 desktop_action 使用该句柄。支持 wps_ppt（WPS 演示，COM 驱动）与 generic（附着语义：绑定前台窗口或 window 指定的窗口，不会新开进程）。若目标应用**已经打开**，不要用本工具：直接用 desktop_action 的 window 参数，或先调 desktop_attach。",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "app_kind": {
+                "type": "string",
+                "description": "应用标识：wps_ppt（WPS 演示）或 generic（附着窗口，走 UI Automation）"
+              },
+              "window": {
+                "type": "string",
+                "description": "generic 专用：附着哪个窗口（标题或进程名子串）；省略则附着当前前台窗口"
+              }
+            },
+            "required": [
+              "app_kind"
+            ]
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "grep",
+          "description": "在工作区内按正则搜索文件内容，返回命中行(file:line:text)。参数: pattern, path(可选,限定目录), max(可选)",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "pattern": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "max": {
+                "type": "number"
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "kb_search",
+          "description": "检索本地知识库（BM25全文检索）。当用户询问之前对话内容、已灌入的文档、项目资料时使用。参数: query(必填), top_k(可选,默认5)。",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "query": {
+                "type": "string",
+                "description": "检索查询词"
+              },
+              "top_k": {
+                "type": "integer",
+                "description": "返回结果数，默认5"
+              }
+            },
+            "required": [
+              "query"
+            ]
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "list_dir",
+          "description": "列出目录内容（文件/子目录 + 大小）。参数: path(默认列出全部工作区根)",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "list_skills",
+          "description": "列出所有可用技能（专业 prompt 模板）。返回名称、描述、触发词。无参数。",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "memory_search",
+          "description": "语义检索长期记忆库（向量相似度，低于阈值视为无相关）。参数: query(必填), limit(默认5)",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "query": {
+                "type": "string"
+              },
+              "limit": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "query"
+            ]
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "read_file",
+          "description": "读取工作区内文本文件内容（多根会话会按注册顺序查找同名文件）。参数: path(相对路径), limit(可选, 限制行数), force(可选, true=文件未改动也重发全文)",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "limit": {
+                "type": "number"
+              },
+              "force": {
+                "type": "boolean",
+                "description": "true 时忽略「未改动」去重，强制重发全文"
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "reuse_search",
+          "description": "检索复用清单（Vue 组件名/props/事件、样式 token、Rust 公共函数与 trait、RPC 方法名）。UI 生成/新建组件类技能的 use_skill 前置条件：先查，查空才允许新建；有命中默认复用。每次检索都会把关键词与命中结果写入审计。参数: query(必填), kind(可选: component/token/function/trait/rpc), limit(可选), workspace(可选)。",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "query": {
+                "type": "string",
+                "description": "检索关键词，如 Button / --bg-surface / load_config / codeintel.search"
+              },
+              "kind": {
+                "type": "string",
+                "description": "可选种类过滤: component | token | function | trait | rpc"
+              },
+              "limit": {
+                "type": "integer",
+                "description": "返回条数，默认 10，最大 50"
+              },
+              "workspace": {
+                "type": "string",
+                "description": "工作区根；缺省当前目录"
+              }
+            },
+            "required": [
+              "query"
+            ]
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "shell_exec",
+          "description": "在工作区内执行 shell 命令（经命令护栏拦截高危操作，超时强制终止进程树，输出有上限）。参数: command, timeout_sec(可选, 1-900), cwd(可选, 工作区内相对目录), shell(可选: default|cmd|powershell|pwsh|bash|sh), max_output_bytes(可选, 4096-4194304)",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "command": {
+                "type": "string",
+                "description": "要执行的命令"
+              },
+              "timeout_sec": {
+                "type": "number",
+                "description": "超时秒数（1-900，默认 30）"
+              },
+              "cwd": {
+                "type": "string",
+                "description": "工作区内的相对目录（可选）"
+              },
+              "shell": {
+                "type": "string",
+                "description": "default|cmd|powershell|pwsh|bash|sh（可选）"
+              },
+              "max_output_bytes": {
+                "type": "number",
+                "description": "stdout/stderr 各自上限（默认 256KB）"
+              }
+            },
+            "required": [
+              "command"
+            ]
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "str_replace_editor",
+          "description": "文件编辑器。command 可选 view/create/str_replace/insert/undo_edit。参数: path(相对路径), file_text(create 必填), old_str+new_str(str_replace), insert_line+new_str(insert)。str_replace 逐字节精确匹配且必须唯一命中。insert 在 insert_line 行后插入(0=文件头, 行数=文件尾)。undo_edit 回退最近一次编辑。",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "command": {
+                "type": "string",
+                "enum": [
+                  "view",
+                  "create",
+                  "str_replace",
+                  "insert",
+                  "undo_edit"
+                ]
+              },
+              "path": {
+                "type": "string"
+              },
+              "file_text": {
+                "type": "string"
+              },
+              "old_str": {
+                "type": "string"
+              },
+              "new_str": {
+                "type": "string"
+              },
+              "insert_line": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "command",
+              "path"
+            ]
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "use_skill",
+          "description": "调用指定技能：加载技能的专家 prompt 模板并用变量渲染，返回专业指引供你遵循执行。参数: name(必填), 以及模板中用到的变量(如 text/query/language 等，作为额外字符串参数传入)。UI 生成/新建组件类技能必须先调用 reuse_search（或 code.reuse.search）：查空才允许新建；有命中时须传 reuse_decision=reuse，或 reuse_decision=new + reuse_reason，且仅当用户明确要求新造时传 reuse_user_request=true。裁决会写入 code.reuse.decisions 审计。",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "技能名称，如 commit/fix/explain/refactor"
+              },
+              "text": {
+                "type": "string",
+                "description": "技能要处理的文本/内容（多数技能的主输入）"
+              },
+              "query": {
+                "type": "string",
+                "description": "查询/问题（部分技能使用）"
+              },
+              "language": {
+                "type": "string",
+                "description": "语言（可选）"
+              },
+              "workspace": {
+                "type": "string",
+                "description": "工作区根（前置检查检索的清单归属；缺省当前目录）"
+              },
+              "reuse_decision": {
+                "type": "string",
+                "description": "复用裁决: reuse(复用已有) | new(新建)"
+              },
+              "reuse_reason": {
+                "type": "string",
+                "description": "新建理由（reuse_decision=new 时必填）"
+              },
+              "reuse_user_request": {
+                "type": "string",
+                "description": "用户是否明确要求新造: true | false"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "web_fetch",
+          "description": "抓取网页/接口文本（经 SSRF 防护，禁止内网/元数据地址；HTML 自动提取正文 readability 风格）。参数: url, max_chars(可选, 默认8000)",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "max_chars": {
+                "type": "number"
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "web_search",
+          "description": "联网搜索（DuckDuckGo 主引擎 + Bing 回退，无需 API key）。返回 标题/链接/摘要 结构化结果。参数: q(必填), max_results(默认5)",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "q": {
+                "type": "string"
+              },
+              "max_results": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "q"
+            ]
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "description": "写入（覆盖）工作区内文件，写入前自动快照旧版本。参数: path, content",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "content": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    ],
+    "seed": 42,
+    "think": false,
+    "chat_template_kwargs": {
+      "enable_thinking": false
+    }
+  },
+  "response": {
+    "error": "upstream_transport_error",
+    "detail": "timed out"
+  }
+}

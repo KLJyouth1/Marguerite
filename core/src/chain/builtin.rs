@@ -79,8 +79,8 @@ impl ToolExecutor for EditFileTool {
     }
     async fn execute(&self, args: &HashMap<String, String>) -> Result<ToolResult> {
         let path = args_str(args, "path")?;
-        let content = args.get("content").map(|s| s.as_str()).unwrap_or("");
-        match std::fs::write(path, content) {
+        let content = args_str(args, "content")?;
+        match crate::persistence::write_json_atomic(std::path::Path::new(path), content) {
             Ok(()) => Ok(ToolResult::Success {
                 data: format!("已写入 {}（{} 字节）", path, content.len()),
                 metadata: HashMap::new(),
@@ -112,7 +112,15 @@ impl ToolExecutor for SearchCodeTool {
     async fn execute(&self, args: &HashMap<String, String>) -> Result<ToolResult> {
         let query = args_str(args, "query")?;
         let root = args.get("path").map(|s| s.as_str()).unwrap_or(".");
-        let hits = search_dir(root, query, 0);
+        let hits = match search_dir(root, query, 0) {
+            Ok(hits) => hits,
+            Err(error) => {
+                return Ok(ToolResult::Error {
+                    message: error,
+                    code: "IO_ERROR".to_string(),
+                })
+            }
+        };
         if hits.is_empty() {
             return Ok(ToolResult::Success {
                 data: format!("未找到包含 {:?} 的代码行", query),
@@ -127,23 +135,25 @@ impl ToolExecutor for SearchCodeTool {
 }
 
 /// 递归搜索（深度 ≤ 6，忽略隐藏目录与二进制目录）
-fn search_dir(dir: &str, query: &str, depth: usize) -> Vec<String> {
+fn search_dir(dir: &str, query: &str, depth: usize) -> Result<Vec<String>, String> {
     if depth > 6 {
-        return Vec::new();
+        return Ok(Vec::new());
     }
     let mut hits = Vec::new();
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return hits;
-    };
-    for entry in entries.flatten() {
+    let entries = std::fs::read_dir(dir)
+        .map_err(|error| format!("读取搜索目录失败 {dir}：{error}"))?;
+    for entry in entries {
+        let entry = entry.map_err(|error| format!("读取搜索目录项失败 {dir}：{error}"))?;
         let path = entry.path();
         let name = entry.file_name().to_string_lossy().to_string();
         if name.starts_with('.') || name == "target" || name == "node_modules" {
             continue;
         }
         if path.is_dir() {
-            hits.extend(search_dir(&path.to_string_lossy(), query, depth + 1));
-        } else if let Ok(content) = std::fs::read_to_string(&path) {
+            hits.extend(search_dir(&path.to_string_lossy(), query, depth + 1)?);
+        } else {
+            let content = std::fs::read_to_string(&path)
+                .map_err(|error| format!("读取搜索文件失败 {}：{error}", path.display()))?;
             for (idx, line) in content.lines().enumerate() {
                 if line.contains(query) {
                     hits.push(format!("{}:{}: {}", path.display(), idx + 1, line.trim()));
@@ -151,7 +161,7 @@ fn search_dir(dir: &str, query: &str, depth: usize) -> Vec<String> {
             }
         }
     }
-    hits
+    Ok(hits)
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -606,6 +616,32 @@ mod tests {
             _ => panic!("应成功"),
         }
         let _ = std::fs::remove_file(&tmp);
+    }
+
+    #[tokio::test]
+    async fn test_edit_file_requires_content() {
+        let tool = EditFileTool;
+        let mut args = HashMap::new();
+        args.insert("path".into(), "unused.txt".into());
+        let err = tool.execute(&args).await.expect_err("缺少 content 必须报错");
+        assert!(err.to_string().contains("content"));
+    }
+
+    #[tokio::test]
+    async fn test_search_missing_root_is_an_io_error_not_empty_success() {
+        let tool = SearchCodeTool;
+        let missing = std::env::temp_dir().join(format!("missing-search-{}", uuid::Uuid::new_v4()));
+        let mut args = HashMap::new();
+        args.insert("query".into(), "needle".into());
+        args.insert("path".into(), missing.to_string_lossy().to_string());
+        let result = tool.execute(&args).await.unwrap();
+        match result {
+            ToolResult::Error { code, message } => {
+                assert_eq!(code, "IO_ERROR");
+                assert!(message.contains("读取搜索目录失败"), "{message}");
+            }
+            other => panic!("目录不存在不得报成功：{other:?}"),
+        }
     }
 
     #[tokio::test]

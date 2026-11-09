@@ -157,8 +157,12 @@ impl WorkflowEngine {
                 }
             }
 
-            // 阶段间屏障：等待本阶段全部 settle。
-            let _ = manager.wait_all().await;
+            // 阶段间屏障：只等待本阶段 spawn 的成员，不能被同一 manager 的无关任务拖住。
+            for (id, spawned) in &ids {
+                if *spawned {
+                    let _ = manager.wait_for(id).await;
+                }
+            }
 
             // 收拢结果（按 items 顺序对齐）。
             let mut item_results = Vec::with_capacity(phase.items.len());

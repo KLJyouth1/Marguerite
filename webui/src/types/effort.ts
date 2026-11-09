@@ -10,14 +10,20 @@
  * i18n 键、排序收敛到一处，三端（composer / ChatView / chat.send）共用。
  */
 
-export type EffortLevel = 'off' | 'normal' | 'deep' | 'max'
+export type EffortLevel = 'off' | 'normal' | 'deep' | 'xhigh' | 'max'
 
 /** 档位由弱到强（顺序即语义强度，禁止重排：滑块位置、吸附、ARIA 值都依赖它）。 */
-export const EFFORT_LEVELS: readonly EffortLevel[] = ['off', 'normal', 'deep', 'max'] as const
+export const EFFORT_LEVELS: readonly EffortLevel[] = [
+  'off',
+  'normal',
+  'deep',
+  'xhigh',
+  'max',
+] as const
 
 export interface EffortMeta {
   level: EffortLevel
-  /** 0..3，滑块档位序号 */
+  /** 0..4，滑块档位序号 */
   index: number
   /** 短标签 i18n 键 */
   labelKey: string
@@ -25,6 +31,13 @@ export interface EffortMeta {
   hintKey: string
   /** 落到请求体的 `reasoning_effort` 值；`off` 不注入字段 */
   wire: string | null
+  /**
+   * 该档位的思考预算（token），与后端 `ThinkingEffort::thinking_budget()` **一一对应**。
+   *
+   * 改动必须两边同时改：前端显示的数字与后端真正发出的 `budget_tokens` 不一致，
+   * 就是在向用户扯谎（比不显示更坏）。
+   */
+  budget: number
 }
 
 export const EFFORT_META: Record<EffortLevel, EffortMeta> = {
@@ -34,6 +47,7 @@ export const EFFORT_META: Record<EffortLevel, EffortMeta> = {
     labelKey: 'chat.effort.levelOff',
     hintKey: 'chat.effort.hintOff',
     wire: null,
+    budget: 0,
   },
   normal: {
     level: 'normal',
@@ -41,6 +55,7 @@ export const EFFORT_META: Record<EffortLevel, EffortMeta> = {
     labelKey: 'chat.effort.levelNormal',
     hintKey: 'chat.effort.hintNormal',
     wire: 'low',
+    budget: 2 * 1024,
   },
   deep: {
     level: 'deep',
@@ -48,13 +63,25 @@ export const EFFORT_META: Record<EffortLevel, EffortMeta> = {
     labelKey: 'chat.effort.levelDeep',
     hintKey: 'chat.effort.hintDeep',
     wire: 'medium',
+    budget: 8 * 1024,
+  },
+  xhigh: {
+    level: 'xhigh',
+    index: 3,
+    labelKey: 'chat.effort.levelXHigh',
+    hintKey: 'chat.effort.hintXHigh',
+    // 与 max 共用 wire 值：现有 provider 的 reasoning_effort 只有 low/medium/high 三档，
+    // 编一个服务端不认识的 "xhigh" 会直接 400。差异体现在思考预算（24K vs 64K）与系统提示。
+    wire: 'high',
+    budget: 24 * 1024,
   },
   max: {
     level: 'max',
-    index: 3,
+    index: 4,
     labelKey: 'chat.effort.levelMax',
     hintKey: 'chat.effort.hintMax',
     wire: 'high',
+    budget: 64 * 1024,
   },
 }
 
@@ -68,6 +95,8 @@ const ALIASES: Record<string, EffortLevel> = {
   deep: 'deep',
   high: 'max',
   max: 'max',
+  xhigh: 'xhigh',
+  'x-high': 'xhigh',
 }
 
 /**

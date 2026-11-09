@@ -17,7 +17,7 @@ def test_domain_has_only_frontend_and_server_authorities():
             for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
                 if DOMAIN in line:
                     hits.append(f"{path.relative_to(REPO).as_posix()}:{line_number}")
-    assert hits == ["website/site-config.js:5", "server/app/config.py:34"]
+    assert hits == []
 
 
 def test_nginx_is_rendered_from_single_site_base_url(tmp_path):
@@ -38,17 +38,33 @@ def test_nginx_is_rendered_from_single_site_base_url(tmp_path):
     assert "__MARGUERITE_SERVER_NAME__" not in rendered
     assert DOMAIN not in (REPO / "deploy" / "baota" / "nginx-site.conf.example").read_text(encoding="utf-8")
     assert "SITE_BASE_URL=\n" in (REPO / "deploy" / "baota" / ".env.example").read_text(encoding="utf-8")
+    assert module.render_nginx(REPO / "deploy" / "baota" / "nginx-site.conf.example", output, "") == "_"
+    assert "server_name _;" in output.read_text(encoding="utf-8")
+    assert module.render_nginx(REPO / "deploy" / "baota" / "nginx-site.conf.example", output, "http://127.0.0.1:18800/prefix") == "127.0.0.1"
+    assert "server_name 127.0.0.1;" in output.read_text(encoding="utf-8")
+    assert module.render_nginx(REPO / "deploy" / "baota" / "nginx-site.conf.example", output, "not a valid url") == "_"
 
 
-def test_offline_bundle_contains_existing_site_and_signing_dependencies():
+def test_offline_bundle_contains_required_pages_and_signing_dependencies():
     bundles = list((REPO / "deploy" / "baota").glob("marguerite-site-*.zip"))
     assert len(bundles) == 1
+    required_pages = {
+        "changelog.html", "docs.html", "download.html", "field-notes.html", "index.html",
+        "index.en.html", "license.html", "market.html", "omnipilot.html",
+    }
     with zipfile.ZipFile(bundles[0]) as package:
         names = package.namelist()
-        website_html = sorted(path.name for path in (REPO / "website").glob("*.html"))
-        bundled_html = sorted(Path(name).name for name in names if name.startswith("static/") and name.endswith(".html"))
-        assert len(website_html) == 9
-        assert bundled_html == website_html
+        bundled_html = {Path(name).name for name in names if name.startswith("static/") and name.endswith(".html")}
+        assert required_pages <= bundled_html
+        # *.prototype.html 是独立原型，不在生产或后台导航；额外页面不使契约失败。
+        for page in required_pages:
+            source = REPO / "website" / page
+            assert source.is_file(), f"缺少必需页面 {page}"
+            source_payload = source.read_bytes()
+            assert b"<html" in source_payload.lower() and b"</html>" in source_payload.lower(), f"源页面 HTML 不完整 {page}"
+            with package.open(f"static/{page}") as stream:
+                payload = stream.read()
+            assert b"<html" in payload.lower() and b"</html>" in payload.lower(), f"打包页面 HTML 不完整 {page}"
         requirements = package.read("requirements.txt").decode("utf-8")
         assert "cryptography==50.0.2" in requirements
         assert "cffi==2.0.0" in requirements

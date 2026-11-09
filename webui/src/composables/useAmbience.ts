@@ -252,6 +252,14 @@ async function ensureRunning(): Promise<boolean> {
     return false
   }
   ctxRef = ctx
+  ambienceState.supported = true
+  if (ctx.state !== 'running') {
+    // resume 被自动播放策略拒绝时，不把已创建的节点冒充成可听 playback；
+    // 保留用户的开启意图，下一次真实手势再解锁。
+    ambienceState.running = false
+    armGestureOnce()
+    return false
+  }
   startScene(ctx)
   return true
 }
@@ -263,8 +271,9 @@ export const ambience = {
     ambienceState.enabled = prefs.enabled
     ambienceState.volume = prefs.volume
     if (!prefs.enabled) return
-    // 上下文未解锁：等用户第一次交互再启动（浏览器自动播放策略）
-    if (!audioEngine.supported()) {
+    // 尚无上下文时不能在启动期凭空解锁：等第一次真实手势；已有上下文则
+    // 直接恢复（若仍 suspended，ensureRunning 会改挂手势监听）。
+    if (audioEngine.supported()) {
       void ensureRunning()
     } else {
       armGestureOnce()
@@ -279,8 +288,9 @@ export const ambience = {
       return true
     }
     const ok = await ensureRunning()
-    if (!ok) {
-      // 环境不支持：如实回滚开关，不做“看起来开着其实没声”
+    if (!ok && !ambienceState.supported) {
+      // 只有 API 真不可用才回滚开关；暂时被自动播放策略拦住时保留意图，
+      // ensureRunning 已挂好下一次手势的恢复监听。
       ambienceState.enabled = false
       writeAmbiencePrefs({ enabled: false, volume: ambienceState.volume })
     }

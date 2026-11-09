@@ -31,6 +31,16 @@ CHECKS = [
     ("logs.status", {}, "日志状态(Py)"),
 ]
 
+async def rpc(ws, rid, method, params):
+    await ws.send(json.dumps({
+        "type": "req", "id": rid, "method": method, "params": params,
+    }))
+    while True:
+        res = json.loads(await asyncio.wait_for(ws.recv(), 20))
+        if res.get("type") == "res" and res.get("id") == rid:
+            return res
+
+
 async def main():
     import websockets
     async with websockets.connect(URL) as ws:
@@ -45,10 +55,7 @@ async def main():
 
         passed, failed = 0, 0
         for i, (method, params, note) in enumerate(CHECKS):
-            await ws.send(json.dumps({
-                "type": "req", "id": f"m{i}", "method": method, "params": params,
-            }))
-            res = json.loads(await asyncio.wait_for(ws.recv(), 20))
+            res = await rpc(ws, f"m{i}", method, params)
             ok = res.get("ok") is True
             if ok:
                 passed += 1

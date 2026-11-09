@@ -74,21 +74,37 @@ fn require_current(registry: &GoalRegistry, params: &Value) -> Result<Goal, RpcE
     Ok(goal.clone())
 }
 
+fn projection(goal: &Goal, armed: bool) -> Value {
+    let mut result = goal_view(goal, armed);
+    let terminal_reason = match goal.phase {
+        crate::goal::GoalPhase::Paused => Some("paused"),
+        crate::goal::GoalPhase::Blocked => Some("blocked"),
+        crate::goal::GoalPhase::Complete => Some("complete"),
+        crate::goal::GoalPhase::Active
+            if goal
+                .max_goal_rounds
+                .is_some_and(|cap| goal.rounds_started >= cap) =>
+        {
+            Some("max_goal_rounds_reached")
+        }
+        crate::goal::GoalPhase::Active => None,
+    };
+    // Paused / Blocked 都可 resume，不能用 terminal 禁止后续操作。
+    let terminal = matches!(goal.phase, crate::goal::GoalPhase::Complete)
+        || (goal.phase == crate::goal::GoalPhase::Active
+            && goal
+                .max_goal_rounds
+                .is_some_and(|cap| goal.rounds_started >= cap));
+    result["terminal"] = json!(terminal);
+    result["terminalReason"] = terminal_reason.map_or(Value::Null, |reason| json!(reason));
+    result
+}
+
 fn view(registry: &GoalRegistry) -> Result<Value, RpcError> {
     let goal = registry
         .get()
         .ok_or_else(|| RpcError::new("GOAL_NOT_FOUND", "目标不存在"))?;
-    let mut result = goal_view(goal, registry.is_armed());
-    if goal
-        .max_goal_rounds
-        .is_some_and(|cap| goal.rounds_started >= cap)
-    {
-        result["terminal"] = json!(true);
-        result["terminalReason"] = json!("max_goal_rounds_reached");
-    } else {
-        result["terminal"] = json!(false);
-    }
-    Ok(result)
+    Ok(projection(goal, registry.is_armed()))
 }
 
 fn objective(params: &Value) -> Result<&str, RpcError> {
@@ -123,7 +139,7 @@ fn dispatch_registry(
             let goal = registry
                 .create(objective, max)
                 .map_err(|e| RpcError::new("GOAL_CONFLICT", e.to_string()))?;
-            Ok(goal_view(&goal, registry.is_armed()))
+            Ok(projection(&goal, registry.is_armed()))
         }
         "goal.get" => {
             require_current(registry, params)?;
@@ -134,28 +150,28 @@ fn dispatch_registry(
             let goal = registry
                 .edit(objective(params)?)
                 .map_err(|e| invalid(e.to_string()))?;
-            Ok(goal_view(&goal, registry.is_armed()))
+            Ok(projection(&goal, registry.is_armed()))
         }
         "goal.pause" => {
             require_current(registry, params)?;
             let goal = registry
                 .pause()
                 .map_err(|e| RpcError::new("GOAL_INVALID_STATE", e.to_string()))?;
-            Ok(goal_view(&goal, registry.is_armed()))
+            Ok(projection(&goal, registry.is_armed()))
         }
         "goal.resume" => {
             require_current(registry, params)?;
             let goal = registry
                 .resume()
                 .map_err(|e| RpcError::new("GOAL_INVALID_STATE", e.to_string()))?;
-            Ok(goal_view(&goal, registry.is_armed()))
+            Ok(projection(&goal, registry.is_armed()))
         }
         "goal.complete" => {
             require_current(registry, params)?;
             let goal = registry
                 .complete()
                 .map_err(|e| RpcError::new("GOAL_INVALID_STATE", e.to_string()))?;
-            Ok(goal_view(&goal, registry.is_armed()))
+            Ok(projection(&goal, registry.is_armed()))
         }
         "goal.blocked" => {
             require_current(registry, params)?;
@@ -175,7 +191,7 @@ fn dispatch_registry(
                     RpcError::new("GOAL_INVALID_STATE", e.to_string())
                 }
             })?;
-            Ok(goal_view(&goal, registry.is_armed()))
+            Ok(projection(&goal, registry.is_armed()))
         }
         "goal.begin_round" => {
             let current = require_current(registry, params)?;
@@ -278,6 +294,40 @@ mod tests {
     }
 
     #[test]
+    fn complete_goal_is_terminal_in_mutation_and_read_views() {
+        let mut gateway = isolated_gateway();
+        let created = gateway
+            .call("goal.create", &json!({"objective":"finish"}))
+            .unwrap();
+        let id = created["id"].as_str().unwrap();
+        let completed = gateway
+            .call("goal.complete", &json!({"goalId": id}))
+            .unwrap();
+        assert_eq!(completed["terminal"], true);
+        assert_eq!(completed["terminalReason"], "complete");
+        let fetched = gateway.call("goal.get", &json!({"goalId": id})).unwrap();
+        assert_eq!(fetched["terminal"], true);
+        assert_eq!(fetched["terminalReason"], "complete");
+    }
+
+    #[test]
+    fn paused_goal_remains_resumable() {
+        let mut gateway = isolated_gateway();
+        let created = gateway
+            .call("goal.create", &json!({"objective":"pause and resume"}))
+            .unwrap();
+        let id = created["id"].as_str().unwrap();
+        let paused = gateway.call("goal.pause", &json!({"goalId": id})).unwrap();
+        assert_eq!(paused["phase"], "paused");
+        assert_eq!(paused["terminal"], false);
+        assert_eq!(paused["terminalReason"], "paused");
+        let resumed = gateway.call("goal.resume", &json!({"goalId": id})).unwrap();
+        assert_eq!(resumed["phase"], "active");
+        assert_eq!(resumed["terminal"], false);
+        assert_eq!(resumed["terminalReason"], Value::Null);
+    }
+
+    #[test]
     fn blocked_requires_three_rounds_and_structured_validation() {
         let mut gateway = isolated_gateway();
         let created = gateway
@@ -301,6 +351,11 @@ mod tests {
             .call("goal.blocked", &json!({"goalId": id, "reason":"network"}))
             .unwrap();
         assert_eq!(blocked["phase"], "blocked");
+        assert_eq!(blocked["terminal"], false);
+        assert_eq!(blocked["terminalReason"], "blocked");
+        let resumed = gateway.call("goal.resume", &json!({"goalId": id})).unwrap();
+        assert_eq!(resumed["phase"], "active");
+        assert_eq!(resumed["terminal"], false);
         let invalid = gateway
             .call("goal.edit", &json!({"goalId": id, "objective":""}))
             .unwrap_err();

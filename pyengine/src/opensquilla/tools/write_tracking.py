@@ -385,13 +385,15 @@ def _revert_workspace_path(workspace: Path, relative_path: str, status: str) -> 
         return False
     if ls_tree.returncode != 0 or ls_tree.stdout.strip():
         return False
-    subprocess.run(
+    unstaged = subprocess.run(
         ["git", "rm", "--cached", "-f", "--", relative_path],
         cwd=workspace,
         capture_output=True,
         timeout=10,
         check=False,
     )
+    if unstaged.returncode != 0:
+        return False
     try:
         target.unlink(missing_ok=True)
         return True

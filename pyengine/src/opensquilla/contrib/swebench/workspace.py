@@ -238,10 +238,10 @@ class SWEBenchWorkspace:
         # Stage everything
         r = self.run_in_container("cd /testbed && git add -A")
         if r.exit_code != 0:
-            logger.warning("git add -A failed: %s", r.stderr)
+            raise RuntimeError(f"git add -A failed: {r.stderr.strip()}")
 
         # Unstage binary files
-        self.run_in_container(
+        r = self.run_in_container(
             "cd /testbed && "
             "for f in $(git diff --cached --name-only); do "
             '  if file "/testbed/$f" 2>/dev/null | grep -q "binary"; then '
@@ -249,6 +249,8 @@ class SWEBenchWorkspace:
             "  fi; "
             "done"
         )
+        if r.exit_code != 0:
+            raise RuntimeError(f"could not unstage binary files: {r.stderr.strip()}")
 
         # Get the diff
         r = self.run_in_container(
@@ -256,8 +258,7 @@ class SWEBenchWorkspace:
             timeout=60,
         )
         if r.exit_code != 0:
-            logger.warning("git diff failed: %s", r.stderr)
-            return ""
+            raise RuntimeError(f"git diff failed: {r.stderr.strip()}")
 
         return r.stdout
 

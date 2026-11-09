@@ -16,5 +16,5 @@
   <String Id="InstallAppFeature">Installs Marguerite.</String>
   <!-- MSI v0.2.0+: uninstaller strings for thorough cleanup -->
   <String Id="UninstallLink">Uninstall Marguerite</String>
-  <String Id="UninstallDescription">Removes Marguerite from your computer. Your personal data in %APPDATA%\Marguerite will be preserved.</String>
+  <String Id="UninstallDescription">Removes Marguerite from your computer. Your personal data in %LOCALAPPDATA%\Marguerite will be preserved.</String>
 </WixLocalization>

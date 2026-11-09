@@ -1,179 +1,184 @@
-<!-- 「@」引用候选（对话框内）。
-     三类来源：
-     1. 上下文引用 —— 网关 `context.references`（文件 / 目录 / 规则 / 历史会话）；
-        选中后进入本轮 `chat.send.contextRefs`，由后端渲染成材料拼在用户消息尾部。
-     2. 专家库 —— `experts.list`；3. 智能体 —— `agents.list`。
-        后两者是「角色指向」，选中只插入 `@名称` 文本（不改变负载），
-        整队启动仍走专家中心页的 team.run。 -->
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
+import type { IconName } from '@/utils/icons'
 import { useRpcStore } from '@/stores/rpc'
 import type { ContextRefItem } from '@/composables/chat/contextRefs'
+import type { Attachment } from '@/types/chat'
+import {
+  fetchReferenceCandidates,
+  type ReferenceCandidate,
+  type ReferenceCategory,
+} from '@/composables/chat/referenceCatalog'
 
-const props = defineProps<{ query: string; workspaceId?: string }>()
-const emit = defineEmits<{ select: [payload: { label: string; ref?: ContextRefItem }] }>()
-
-const rpc = useRpcStore()
-
-interface Expert {
-  id: string
-  label: string
-  lineage?: string
-  /** 网关返回数组（`gateway/team.rs::experts_list`）；此前声明成 string 属于契约谎言。 */
-  expertise?: string[]
-}
-interface AgentItem {
-  id: string
-  name?: string
-}
-interface ContextGroup {
-  id: string
-  label: string
-  items: Array<{ kind: string; id: string; label: string; subtitle?: string; path?: string }>
-}
-interface Candidate {
-  kind: 'expert' | 'agent' | 'ref'
-  id: string
-  label: string
-  sub?: string
-  ref?: ContextRefItem
-}
-
-const experts = ref<Expert[]>([])
-const agents = ref<AgentItem[]>([])
-const refCandidates = ref<Candidate[]>([])
-const active = ref(0)
-
-const candidates = computed<Candidate[]>(() => {
-  const q = props.query.trim().toLowerCase()
-  const ex: Candidate[] = experts.value.map((e) => ({
-    kind: 'expert',
-    id: e.id,
-    label: e.label,
-    sub: Array.isArray(e.expertise) ? e.expertise.join('、') : (e.expertise || e.lineage),
-  }))
-  const ag: Candidate[] = agents.value.map((a) => ({
-    kind: 'agent',
-    id: a.id,
-    label: a.name || a.id,
-  }))
-  const all = [...refCandidates.value, ...ex, ...ag]
-  if (!q) return all
-  return all.filter((c) => `${c.label} ${c.id}`.toLowerCase().includes(q))
+const props = withDefaults(defineProps<{
+  query?: string
+  category?: ReferenceCategory
+  workspaceId?: string
+  sessionKey?: string
+  attachments?: Attachment[]
+}>(), {
+  query: '',
+  category: 'all',
+  attachments: () => [],
 })
+const emit = defineEmits<{
+  select: [payload: { label: string; ref?: ContextRefItem; attachmentId?: number }]
+  manage: [category: ReferenceCategory]
+  explore: [category: ReferenceCategory]
+  close: []
+}>()
+
+const { t } = useI18n()
+const rpc = useRpcStore()
+const candidates = ref<ReferenceCandidate[]>([])
+const errors = ref<string[]>([])
+const loading = ref(false)
+const active = ref(0)
+const search = ref('')
+const searchEl = ref<HTMLInputElement | null>(null)
+let debounce: ReturnType<typeof setTimeout> | null = null
+let revision = 0
+const MENTION_DEBOUNCE_MS = 120
+
+const effectiveQuery = computed(() => props.category === 'all' ? props.query : search.value)
+const filtered = computed(() => {
+  const q = effectiveQuery.value.trim().toLowerCase()
+  const items = q
+    ? candidates.value.filter(item => `${item.label} ${item.id} ${item.description || ''}`.toLowerCase().includes(q))
+    : candidates.value
+  return items.slice(0, 50)
+})
+const title = computed(() => props.category === 'all'
+  ? t('chat.references.all')
+  : t(`chat.references.categories.${props.category}`))
+const hasSecondaryExit = computed(() => ['skill', 'mcp', 'plugin', 'artifact'].includes(props.category))
 
 async function load() {
+  const current = ++revision
+  loading.value = true
   try {
-    if (!rpc.isConnected) await rpc.waitForConnection(8_000)
-    const [e, a] = await Promise.all([
-      rpc.call<{ experts: Expert[] }>('experts.list', {}),
-      rpc.call<{ agents: AgentItem[] }>('agents.list', {}),
-    ])
-    experts.value = e.experts ?? []
-    agents.value = a.agents ?? []
-  } catch {
-    /* 无专家库时静默降级：候选为空，不阻塞输入 */
+    const result = await fetchReferenceCandidates(rpc, props.category, {
+      query: effectiveQuery.value,
+      workspaceId: props.workspaceId,
+      sessionKey: props.sessionKey,
+      attachments: props.attachments,
+    })
+    if (current !== revision) return
+    candidates.value = result.candidates
+    errors.value = result.errors
+  } finally {
+    if (current === revision) loading.value = false
   }
 }
 
-/**
- * 拉取上下文引用候选。后端对文件/目录做项目根边界校验，这里只负责展示。
- * 失败时清空该组而不是保留上一次结果——避免把过期路径塞进本轮负载。
- */
-async function loadRefs() {
-  try {
-    if (!rpc.isConnected) await rpc.waitForConnection(8_000)
-    const res = await rpc.call<{ ok?: boolean; workspace?: string | null; groups?: ContextGroup[] }>(
-      'context.references',
-      { q: props.query.trim(), workspaceId: props.workspaceId, limit: 6 },
-    )
-    const groups = res.groups ?? []
-    refCandidates.value = groups.flatMap((g) =>
-      (g.items ?? []).slice(0, 6).map<Candidate>((it) => ({
-        kind: 'ref',
-        id: `${g.id}:${it.id}`,
-        label: it.label,
-        sub: it.subtitle || g.label,
-        ref: { kind: it.kind || g.id, id: it.id, label: it.label, path: it.path },
-      })),
-    )
-  } catch {
-    refCandidates.value = []
-  }
-}
-
-let debounce: ReturnType<typeof setTimeout> | null = null
 watch(
-  () => [props.query, props.workspaceId],
+  () => [effectiveQuery.value, props.category, props.workspaceId, props.sessionKey, props.attachments],
   () => {
     if (debounce) clearTimeout(debounce)
-    debounce = setTimeout(() => void loadRefs(), 180)
+    debounce = setTimeout(() => void load(), MENTION_DEBOUNCE_MS)
   },
+  { deep: true },
 )
-
-onMounted(() => {
-  void load()
-  void loadRefs()
-})
+watch(filtered, () => { active.value = 0 })
+onMounted(() => { void load() })
 onBeforeUnmount(() => {
+  revision += 1
   if (debounce) clearTimeout(debounce)
 })
 
-// 候选随 query 收窄时把高亮归零，避免高亮停留在越界索引上。
-watch(candidates, () => {
-  active.value = 0
-})
-
 function move(delta: number) {
-  const n = candidates.value.length
-  if (!n) return
-  active.value = (active.value + delta + n) % n
+  const count = filtered.value.length
+  if (count) active.value = (active.value + delta + count) % count
 }
 function selectActive() {
-  const c = candidates.value[active.value]
-  if (c) emit('select', { label: c.label, ref: c.ref })
+  const item = filtered.value[active.value]
+  if (item) pick(item)
 }
-function pick(c: Candidate) {
-  emit('select', { label: c.label, ref: c.ref })
+function pick(item: ReferenceCandidate) {
+  emit('select', { label: item.label, ref: item.ref, attachmentId: item.attachmentId })
+}
+function onSearchKeydown(event: KeyboardEvent) {
+  if (event.isComposing || event.keyCode === 229) return
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault()
+    move(event.key === 'ArrowDown' ? 1 : -1)
+  } else if (event.key === 'Enter' && filtered.value.length) {
+    event.preventDefault()
+    selectActive()
+  } else if (event.key === 'Escape') {
+    event.preventDefault()
+    emit('close')
+  }
+}
+function focusSearch() {
+  void nextTick(() => searchEl.value?.focus())
+}
+function itemIcon(item: ReferenceCandidate): IconName {
+  if (item.kind === 'skill') return 'skills'
+  if (item.kind === 'mcp' || item.kind === 'plugin') return 'plugin'
+  if (item.kind === 'attachment') return 'paperclip'
+  if (item.kind === 'folder') return 'folder'
+  if (item.kind === 'expert') return 'sparkles'
+  if (item.kind === 'agent') return 'agents'
+  return 'fileText'
 }
 
-/** 引用项按来源给图标：目录用 folder，其余用 fileText，专家/智能体沿用原图标。 */
-function itemIcon(c: Candidate): 'folder' | 'fileText' | 'sparkles' | 'agents' {
-  if (c.kind === 'expert') return 'sparkles'
-  if (c.kind === 'agent') return 'agents'
-  return c.ref?.kind === 'folder' ? 'folder' : 'fileText'
-}
-
-defineExpose({
-  move,
-  selectActive,
-  hasCandidates: () => candidates.value.length > 0,
-})
+defineExpose({ move, selectActive, focusSearch, hasCandidates: () => filtered.value.length > 0 })
 </script>
 
 <template>
-  <div class="mention-popover" role="listbox" aria-label="引用文件 / 规则 / 会话 / 专家 / 智能体">
-    <div class="mention-popover__head">引用文件 / 规则 / 会话 / 专家 / 智能体</div>
-    <ul v-if="candidates.length" class="mention-popover__list">
-      <li v-for="(c, i) in candidates" :key="`${c.kind}:${c.id}`">
+  <div class="mention-popover" role="listbox" :aria-label="title">
+    <div class="mention-popover__head">
+      <Icon :name="category === 'all' ? 'sparkles' : category === 'skill' ? 'skills' : category === 'attachment' ? 'paperclip' : category === 'artifact' ? 'fileText' : 'plugin'" :size="15" />
+      <span>{{ title }}</span>
+    </div>
+    <div v-if="category !== 'all'" class="mention-popover__search-wrap">
+      <Icon name="search" :size="14" aria-hidden="true" />
+      <input
+        ref="searchEl"
+        v-model="search"
+        class="mention-popover__search"
+        data-testid="reference-search"
+        type="search"
+        :placeholder="t('chat.references.searchPlaceholder')"
+        :aria-label="t('chat.references.searchPlaceholder')"
+        @keydown="onSearchKeydown"
+      />
+    </div>
+    <p v-for="error in errors" :key="error" class="mention-popover__error" role="status">{{ error }}</p>
+    <ul v-if="filtered.length" class="mention-popover__list">
+      <li v-for="(item, index) in filtered" :key="`${item.kind}:${item.id}`">
         <button
           type="button"
           role="option"
-          :aria-selected="i === active"
+          :aria-selected="index === active"
           class="mention-popover__item"
-          :class="{ 'is-active': i === active }"
+          :class="{ 'is-active': index === active }"
+          :data-reference-id="`${item.kind}:${item.id}`"
           @mousedown.prevent
-          @mouseenter="active = i"
-          @click="pick(c)"
+          @mouseenter="active = index"
+          @click="pick(item)"
         >
-          <Icon :name="itemIcon(c)" :size="14" />
-          <span class="mention-popover__label">{{ c.label }}</span>
-          <span v-if="c.sub" class="mention-popover__sub">{{ c.sub }}</span>
+          <Icon :name="itemIcon(item)" :size="15" />
+          <span class="mention-popover__copy">
+            <strong>{{ item.label }}</strong>
+            <span v-if="item.description">{{ item.description }}</span>
+          </span>
         </button>
       </li>
     </ul>
-    <p v-else class="mention-popover__empty">无匹配的文件、规则、会话、专家或智能体</p>
+    <p v-else-if="loading" class="mention-popover__empty">{{ t('chat.references.loading') }}</p>
+    <p v-else class="mention-popover__empty">{{ t('chat.references.empty') }}</p>
+    <footer v-if="hasSecondaryExit" class="mention-popover__footer">
+      <button type="button" @mousedown.prevent @click="emit('manage', category)">
+        {{ category === 'skill' ? t('chat.references.manageSkills') : t('chat.references.manage') }}
+      </button>
+      <button v-if="category === 'skill'" type="button" @mousedown.prevent @click="emit('explore', category)">
+        {{ t('chat.references.exploreSkills') }}
+      </button>
+    </footer>
   </div>
 </template>
 
@@ -182,71 +187,116 @@ defineExpose({
   position: absolute;
   left: 0;
   bottom: calc(100% + 6px);
-  width: min(340px, calc(100vw - 32px));
-  max-height: 300px;
-  overflow: hidden;
+  z-index: 40;
   display: flex;
   flex-direction: column;
+  width: min(420px, calc(100vw - 32px));
+  max-height: 380px;
+  overflow: hidden;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   background: var(--bg-elevated, var(--bg-surface));
   box-shadow: var(--shadow-xl);
-  z-index: 40;
 }
 .mention-popover__head {
-  padding: 7px 10px;
-  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 650;
+}
+.mention-popover__search-wrap {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0 var(--sp-2) var(--sp-2);
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   color: var(--text-dim);
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  background: var(--bg-input, var(--bg-surface));
+}
+.mention-popover__search {
+  width: 100%;
+  min-height: 36px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
 }
 .mention-popover__list {
   margin: 0;
-  padding: 4px;
-  list-style: none;
+  padding: var(--sp-1);
   overflow-y: auto;
+  list-style: none;
 }
 .mention-popover__item {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   width: 100%;
-  padding: 7px 9px;
+  min-height: 46px;
+  padding: var(--sp-2);
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-muted);
-  font: inherit;
-  font-size: var(--fs-sm);
-  text-align: left;
   cursor: pointer;
+  font: inherit;
+  text-align: left;
 }
 .mention-popover__item.is-active,
 .mention-popover__item:hover {
   background: var(--bg-hover);
   color: var(--text);
 }
-.mention-popover__label {
+.mention-popover__copy {
+  display: grid;
   min-width: 0;
+}
+.mention-popover__copy strong,
+.mention-popover__copy span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.mention-popover__sub {
-  margin-left: auto;
-  max-width: 45%;
-  overflow: hidden;
+.mention-popover__copy strong {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.mention-popover__copy span {
   color: var(--text-dim);
   font-size: var(--fs-xs);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
-.mention-popover__empty {
+.mention-popover__empty,
+.mention-popover__error {
   margin: 0;
-  padding: 12px;
+  padding: var(--sp-3);
   color: var(--text-dim);
   font-size: var(--fs-xs);
   text-align: center;
 }
+.mention-popover__error { color: var(--text-danger, var(--danger)); }
+.mention-popover__footer {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
+  border-top: 1px solid var(--border);
+}
+.mention-popover__footer button {
+  padding: var(--sp-1) var(--sp-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--fs-xs);
+}
+.mention-popover__footer button:hover { background: var(--bg-hover); color: var(--text); }
 </style>

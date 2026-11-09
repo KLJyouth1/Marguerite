@@ -98,12 +98,9 @@ def _apply_limits(policy: dict[str, object]) -> None:
     ):
         if resource_id is None or value is None:
             continue
-        try:
-            _, hard = resource.getrlimit(resource_id)
-            soft = value if hard == resource.RLIM_INFINITY else min(value, hard)
-            resource.setrlimit(resource_id, (soft, hard))
-        except (OSError, ValueError):
-            continue
+        _, hard = resource.getrlimit(resource_id)
+        soft = value if hard == resource.RLIM_INFINITY else min(value, hard)
+        resource.setrlimit(resource_id, (soft, hard))
 
 
 def _positive_int(value: object) -> int | None:

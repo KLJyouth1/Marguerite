@@ -29,7 +29,7 @@
               <span v-if="a.session_key" class="artifacts-row__session">{{ shortSession(a.session_key) }}</span>
               <span v-if="!a.present" class="artifacts-badge artifacts-badge--warn">{{ t('artifacts.missing') }}</span>
             </span>
-            <span class="artifacts-row__path">{{ a.path }}</span>
+            <span class="artifacts-row__path" :title="a.path">{{ formatPathForDisplay(a.path) }}</span>
           </span>
           <span class="artifacts-row__actions">
             <button class="btn btn--sm btn--ghost" @click="details(a)">artifacts.get</button>
@@ -69,6 +69,7 @@ import Icon from '@/components/Icon.vue'
 import type { IconName } from '@/utils/icons'
 import { useRpcStore } from '@/stores/rpc'
 import { copyTextWithFallback } from '@/utils/browser'
+import { formatPathForDisplay } from '@/utils/displayPath'
 
 interface ArtifactRow {
   id: string
@@ -171,10 +172,12 @@ async function details(a: ArtifactRow) {
 
 async function open(a: ArtifactRow) {
   try {
-    const res = await rpc.call<{ ok?: boolean; error?: string }>('artifacts.open_in_system', {
+    const res = await rpc.call<{ code?: number; message?: string }>('artifacts.open_in_system', {
       id: a.id,
     })
-    if (res && res.error) note.value = res.error
+    if (typeof res.code === 'number' && res.code !== 0) {
+      note.value = res.message || 'unknown'
+    }
   } catch (e) {
     note.value = e instanceof Error ? e.message : String(e)
   }

@@ -64,16 +64,18 @@ namespace MargueriteSetup
     /// </summary>
     public sealed class InstallerRunner : IDisposable
     {
-        public const string ExpectedVersion = "0.2.22";
+        // 由 installer/build.ps1 生成的 ChannelInfo.g.cs 注入：版本与哈希都来自
+        // 本次真实载荷，不再在这里写死（历史上这两行每版都要人肉改）。
+        public static readonly string ExpectedVersion = ChannelInfo.Version;
 
-        public const string ExpectedSha256 = "9d5690fb7a9e70fd78031343766e204475ac78dc8fd5a60efae1c91995c659f7";
+        public static readonly string ExpectedSha256 = ChannelInfo.PayloadSha256;
 
         // ESTIMATEDSIZE 只是进度条上的估算（NSIS 生成脚本里的 ESTIMATEDSIZE），
         // 与真实安装体积允许有出入；真正的完整性校验走 ExpectedSha256。
         public const long EstimatedInstalledBytes = 647859L * 1024L;
 
         private static readonly Regex PayloadName = new Regex(
-            @"^Marguerite_(\d+\.\d+\.\d+)_x64-setup\.exe$",
+            ChannelInfo.PayloadNamePattern,
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
         private readonly StreamWriter _log;
@@ -217,7 +219,7 @@ namespace MargueriteSetup
             }
 
             var found = Directory
-                .EnumerateFiles(directory, "Marguerite_*_x64-setup.exe", SearchOption.TopDirectoryOnly)
+                .EnumerateFiles(directory, ChannelInfo.PayloadGlob, SearchOption.TopDirectoryOnly)
                 .Select(DescribePayload)
                 .Where(p => p != null)
                 .OrderByDescending(p => VersionOf(p.Version))
@@ -484,8 +486,11 @@ namespace MargueriteSetup
 
         private static Version VersionOf(string text)
         {
+            // 内测版本形如 0.2.23-beta.1，System.Version 不认识预发布后缀；
+            // 排序只需要数值段，后缀不影响「谁更新」。
+            var numeric = (text ?? string.Empty).Split('-')[0];
             Version parsed;
-            return Version.TryParse(text, out parsed) ? parsed : new Version(0, 0);
+            return Version.TryParse(numeric, out parsed) ? parsed : new Version(0, 0);
         }
 
         private static InstallStage StageFor(double ratio, TimeSpan elapsed, long bytes)

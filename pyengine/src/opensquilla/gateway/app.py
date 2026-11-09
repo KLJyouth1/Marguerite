@@ -717,7 +717,10 @@ def create_gateway_app(
                 if isinstance(result.payload, list)
                 else {"jobs": result.payload or []}
             )
-        return JSONResponse({"jobs": []})
+        return JSONResponse(
+            {"error": result.error.message if result.error else "error"},
+            status_code=_rpc_status_code(result),
+        )
 
     # ── WebSocket handler ────────────────────────────────────────────────────
 

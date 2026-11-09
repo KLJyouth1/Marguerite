@@ -14,8 +14,17 @@ const props = withDefaults(
     title?: string
     subtitle?: string
     status: TaskStatus
+    /**
+     * M8：等待原因码。有值时为「排队中」，**不显示失败红**；
+     * 缺省表示后端没有声明等待原因 —— 不推断成「正常」也不推断成「失败」。
+     */
+    reasonCode?: '' | 'waiting_write_claim' | 'gate_queued'
+    /** 原因细节（holder / 等待写者数 / 文件集），直接来自后端，不拼造。 */
+    reasonMeta?: string
+    /** 是否声明了写域：null = 后端没说 → 不显示任何字样。 */
+    writeDomainDeclared?: boolean | null
   }>(),
-  { title: '', subtitle: '' },
+  { title: '', subtitle: '', reasonCode: '', reasonMeta: '', writeDomainDeclared: null },
 )
 
 const emit = defineEmits<{ (e: 'refresh'): void }>()
@@ -24,6 +33,17 @@ const heading = computed(() => props.title || String(t('task.title')))
 const sub = computed(() => props.subtitle || String(t('task.subtitle')))
 const statusLabel = computed(() => String(t(`task.runStatus.${props.status}`)))
 const refreshLabel = computed(() => String(t('task.refresh')))
+
+/** M8：有原因码 → 排队态；无原因码但明确「未声明写域」→ 只做灰字提示。 */
+const queued = computed(() => props.reasonCode === 'waiting_write_claim' || props.reasonCode === 'gate_queued')
+const queuedLabel = computed(() => {
+  if (props.reasonCode === 'waiting_write_claim') return String(t('task.writeDomain.waitingClaim'))
+  if (props.reasonCode === 'gate_queued') return String(t('task.writeDomain.gateQueued'))
+  return ''
+})
+const showUndeclared = computed(
+  () => !queued.value && props.writeDomainDeclared === false,
+)
 
 const STATUS_ICON: Record<TaskStatus, 'clock' | 'play' | 'check' | 'alertTriangle'> = {
   idle: 'clock',
@@ -44,6 +64,21 @@ const STATUS_ICON: Record<TaskStatus, 'clock' | 'play' | 'check' | 'alertTriangl
       <span class="task-header__status" :class="`task-header__status--${status}`">
         <Icon :name="STATUS_ICON[status]" :size="13" aria-hidden="true" />
         {{ statusLabel }}
+      </span>
+      <!-- M8：等写域 / 门禁排队是「排队中」，不是失败。 -->
+      <span
+        v-if="queued"
+        class="task-header__queued"
+        :data-reason="reasonCode"
+        :title="reasonMeta || queuedLabel"
+        data-testid="task-queued-reason"
+      >
+        <Icon name="clock" :size="12" aria-hidden="true" />
+        {{ queuedLabel }}<template v-if="reasonMeta"> · {{ reasonMeta }}</template>
+      </span>
+      <!-- 未声明写域：灰字提示，不把它说成等待，也不说成已获得写域。 -->
+      <span v-else-if="showUndeclared" class="task-header__undeclared" data-testid="task-write-domain-undeclared">
+        {{ t('task.writeDomain.undeclared') }}
       </span>
       <button
         type="button"
@@ -86,6 +121,19 @@ const STATUS_ICON: Record<TaskStatus, 'clock' | 'play' | 'check' | 'alertTriangl
 .task-header__status--completed { color: var(--ok); border-color: var(--ok); }
 .task-header__status--partial { color: var(--warn); border-color: var(--warn); }
 .task-header__status--failed { color: var(--danger); border-color: var(--danger); }
+/* M8：排队态用 info（非失败色），未声明写域用 dim（不是状态，只是说明）。 */
+.task-header__queued {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 10px;
+  border: 1px dashed color-mix(in srgb, var(--info) 55%, var(--border));
+  border-radius: var(--radius-sm);
+  color: var(--info);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+.task-header__undeclared { color: var(--text-dim); font-size: var(--fs-xs); white-space: nowrap; }
 .task-header__refresh {
   display: inline-grid;
   place-items: center;

@@ -39,7 +39,7 @@
     <section class="mcp-card">
       <div class="mcp-card__head">
         <div class="mcp-card__title">{{ t('mcp.page.serversTitle') }}</div>
-        <button class="btn btn--sm btn--ghost" :disabled="toolsBusy || !servers.length" @click="probeAll">
+        <button class="btn btn--sm btn--ghost" :disabled="toolsBusy || !servers.length" :title="!servers.length ? t('mcp.page.toolsEmpty') : (toolsBusy ? t('mcp.page.probing') : '')" @click="probeAll">
           {{ toolsBusy ? t('mcp.page.probing') : t('mcp.page.probeAll') }}
         </button>
       </div>
@@ -222,7 +222,7 @@
         <input v-model="pluginCallName" class="mcp-call__input" type="text" placeholder="plugin name" aria-label="plugins.mcp.call name" />
         <input v-model="pluginCallTool" class="mcp-call__input" type="text" placeholder="tool" aria-label="plugins.mcp.call tool" />
         <input v-model="pluginCallArgs" class="mcp-call__input" type="text" placeholder='arguments JSON ({"k":"v"})' aria-label="plugins.mcp.call arguments" />
-        <button class="btn btn--sm btn--ghost" :disabled="pluginBusy || !pluginCallName.trim() || !pluginCallTool.trim()" @click="callPluginTool">plugins.mcp.call</button>
+        <button class="btn btn--sm btn--ghost" :disabled="pluginBusy || !pluginCallName.trim() || !pluginCallTool.trim()" :title="pluginBusy ? t('mcp.page.probing') : ((!pluginCallName.trim() || !pluginCallTool.trim()) ? t('mcp.page.requiredName') : '')" @click="callPluginTool">plugins.mcp.call</button>
       </div>
       <div v-if="pluginCallResult" class="mcp-note">{{ pluginCallResult }}</div>
     </section>
@@ -231,7 +231,7 @@
     <section class="mcp-card">
       <div class="mcp-card__head">
         <div class="mcp-card__title">{{ t('mcp.page.sectionToolsTitle') }}</div>
-        <button class="btn btn--sm btn--ghost" :disabled="toolsBusy || !servers.length" @click="probeAll">
+        <button class="btn btn--sm btn--ghost" :disabled="toolsBusy || !servers.length" :title="!servers.length ? t('mcp.page.toolsEmpty') : (toolsBusy ? t('mcp.page.probing') : '')" @click="probeAll">
           {{ toolsBusy ? t('mcp.page.probing') : t('mcp.page.probeAll') }}
         </button>
       </div>
@@ -264,7 +264,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref, computed } from 'vue'
+import { onMounted, reactive, ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
 import EmptyState from '@/components/EmptyState.vue'
@@ -359,6 +359,44 @@ const serverFilters: Array<{ id: ServerFilterId; labelKey: string }> = [
   { id: 'enabled', labelKey: 'mcp.page.filterEnabled' },
   { id: 'disabled', labelKey: 'mcp.page.filterDisabled' },
 ]
+const STORAGE_KEY = 'marguerite.mcp.workspace'
+
+try {
+  const stored = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || 'null') as {
+    formOpen?: unknown
+    editing?: unknown
+    form?: Partial<typeof form>
+    serverSearch?: unknown
+    serverFilter?: unknown
+  } | null
+  if (stored && typeof stored === 'object') {
+    if (typeof stored.formOpen === 'boolean') formOpen.value = stored.formOpen
+    if (typeof stored.editing === 'string') editing.value = stored.editing
+    if (stored.form && typeof stored.form === 'object') {
+      for (const key of ['name', 'url', 'command', 'args'] as const) {
+        if (typeof stored.form[key] === 'string') form[key] = stored.form[key]
+      }
+    }
+    if (typeof stored.serverSearch === 'string') serverSearch.value = stored.serverSearch
+    if (stored.serverFilter === 'all' || stored.serverFilter === 'enabled' || stored.serverFilter === 'disabled') {
+      serverFilter.value = stored.serverFilter
+    }
+  }
+} catch { /* 存储不可用时仍可使用当前挂载内的表单。 */ }
+
+watch([formOpen, editing, form, serverSearch, serverFilter], () => {
+  try {
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify({
+      formOpen: formOpen.value,
+      editing: editing.value,
+      // env 可能含密钥：只允许留在 KeepAlive 的内存视图里，绝不写浏览器存储。
+      form: { name: form.name, url: form.url, command: form.command, args: form.args },
+      serverSearch: serverSearch.value,
+      serverFilter: serverFilter.value,
+    }))
+  } catch { /* 隐私模式或额度不足不影响当前编辑。 */ }
+}, { deep: true, flush: 'sync' })
+
 const { confirm } = useConfirm()
 
 const filteredServers = computed(() => {
@@ -612,8 +650,9 @@ async function probeAll() {
   toolsError.value = ''
   try {
     await rpc.waitForConnection()
-  } catch {
-    // 交后续调用报错
+  } catch (error) {
+    // 交后续调用报错：这里只记录连接为何没就绪。
+    console.warn('[mcp-view] 等待网关连接失败，交给后续 mcp.tools.list 报错', error)
   }
   if (!rpc.supportsMethod('mcp.tools.list')) {
     toolsError.value = t('mcp.page.unsupported')
@@ -659,8 +698,9 @@ async function loadPlugins() {
   pluginsError.value = ''
   try {
     await rpc.waitForConnection()
-  } catch {
-    // 同上：连接失败交由 call 报错
+  } catch (error) {
+    // 同上：连接失败交由 call 报错，这里留下失败原因。
+    console.warn('[mcp-view] 等待网关连接失败，交给后续 plugins.mcp.list 报错', error)
   }
   if (!rpc.supportsMethod('plugins.mcp.list')) {
     pluginsError.value = t('mcp.page.unsupported')

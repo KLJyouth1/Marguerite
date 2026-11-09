@@ -120,29 +120,30 @@ describe('ChatComposer affordance chips', () => {
     app.unmount()
   })
 
-  it('opens the file tree for the @ context entry', async () => {
+  it('opens the shared reference picker for the @ context entry', async () => {
     const openFileTree = vi.fn()
     const { app, el } = await mountComposer({ onOpenFileTree: openFileTree })
 
     chip(el, 'composer-affordance-context')?.click()
     await nextTick()
-    expect(openFileTree).toHaveBeenCalledTimes(1)
+    expect(openFileTree).not.toHaveBeenCalled()
+    expect(el.querySelector('.mention-popover')).toBeTruthy()
+    expect(el.textContent).toContain('Reference capabilities and context')
 
     app.unmount()
   })
 
-  it('routes skills and plugins to their own panels', async () => {
-    const openSkills = vi.fn()
-    const openPlugins = vi.fn()
-    const { app, el } = await mountComposer({ onOpenSkills: openSkills, onOpenPlugins: openPlugins })
+  it('opens skills and plugins inline instead of routing away', async () => {
+    const { app, el } = await mountComposer()
 
     chip(el, 'composer-affordance-skills')?.click()
     await nextTick()
-    expect(openSkills).toHaveBeenCalledTimes(1)
+    expect(el.querySelector('[data-testid="reference-search"]')).toBeTruthy()
+    expect(el.querySelector('.mention-popover__head')?.textContent).toContain('Skills')
 
     chip(el, 'composer-affordance-plugins')?.click()
     await nextTick()
-    expect(openPlugins).toHaveBeenCalledTimes(1)
+    expect(el.querySelector('.mention-popover__head')?.textContent).toContain('Plugins')
 
     app.unmount()
   })

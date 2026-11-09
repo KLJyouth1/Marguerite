@@ -403,6 +403,53 @@ fn p14_simple_chat_still_general_t0() {
     assert_ne!(d.fallback_reason.as_deref(), Some("complexity_escalated"));
 }
 
+#[test]
+fn runtime_unavailable_is_not_overwritten_by_complexity_escalation() {
+    let mut inp = input("请设计一个高可用的分布式订单系统，然后拆解服务并且评估性能，最后给出迁移方案。");
+    inp.runtime_available = false;
+    let d = classify(&inp);
+    assert_eq!(d.source, DecisionSource::RuntimeUnavailable);
+    assert_eq!(d.tier, PersonaTier::General);
+    assert_eq!(d.thinking_mode, ThinkingMode::T0);
+}
+
+#[test]
+fn disabled_persona_cannot_return_through_history_or_complexity() {
+    let mut catalog = PersonaCatalog::default_catalog();
+    for persona in &mut catalog.personas {
+        if persona.tier == PersonaTier::Coder {
+            persona.enabled = false;
+        }
+    }
+    assert!(catalog.lookup(PersonaTier::Coder).is_none());
+
+    let complex_code = "请重构这个模块的架构，修复并发 bug，然后补充测试并优化性能。";
+    let d = classify_with(&input(complex_code), &catalog);
+    assert_ne!(d.tier, PersonaTier::Coder);
+
+    let mut weak = input("随便聊聊");
+    weak.prev_route_decisions.push(decision(
+        PersonaTier::Coder,
+        ThinkingMode::T1,
+        PromptPolicy::P1,
+    ));
+    let d = classify_with(&weak, &catalog);
+    assert_eq!(d.tier, PersonaTier::General);
+    assert_eq!(d.fallback_reason.as_deref(), Some("persona_disabled"));
+}
+
+#[test]
+fn ascii_keywords_match_words_not_substrings() {
+    let rule = MatchRule {
+        keywords: vec!["hi".to_string()],
+        weight: 0.6,
+    };
+    assert!(!rule.matches("this"));
+    assert!(rule.matches("Hi there"));
+    let d = classify(&input("this"));
+    assert_eq!(d.source, DecisionSource::History, "this 不得因 hi 子串变成规则命中");
+}
+
 // T12：catalog 不变量——非空、tier 唯一、五档全覆盖
 #[test]
 fn t12_catalog_invariants() {

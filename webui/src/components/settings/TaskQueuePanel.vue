@@ -63,16 +63,25 @@ async function refresh() {
   }
 }
 
+async function refreshAfterOperation(failure: string | null) {
+  await refresh()
+  if (failure) error.value = failure
+}
+
 async function enqueue() {
   if (!newTitle.value.trim()) return
   error.value = null
   message.value = null
   try {
-    await rpc.call('queue.enqueue', {
+    const data = await rpc.call<{ ok: boolean; error?: string }>('queue.enqueue', {
       title: newTitle.value.trim(),
       goal: newGoal.value.trim() || newTitle.value.trim(),
       priority: newPriority.value,
     })
+    if (!data.ok) {
+      await refreshAfterOperation(data.error ?? t('settings.taskQueue.opFailed'))
+      return
+    }
     message.value = t('settings.taskQueue.enqueued')
     newTitle.value = ''
     newGoal.value = ''
@@ -109,10 +118,8 @@ async function runOp(item: QueueItem, op: 'start' | 'pause' | 'resume' | 'cancel
     if (data.ok) {
       const key = op === 'start' ? 'doneStart' : op === 'pause' ? 'donePause' : op === 'resume' ? 'doneResume' : 'doneCancel'
       message.value = t(`settings.taskQueue.${key}`, { title: item.title })
-    } else {
-      error.value = data.error ?? t('settings.taskQueue.opFailed')
     }
-    await refresh()
+    await refreshAfterOperation(data.ok ? null : data.error ?? t('settings.taskQueue.opFailed'))
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e)
   }
@@ -133,10 +140,8 @@ async function moveStep(item: QueueItem, direction: 'up' | 'down') {
     })
     if (data.ok) {
       message.value = t(direction === 'up' ? 'settings.taskQueue.movedUp' : 'settings.taskQueue.movedDown', { title: item.title })
-    } else {
-      error.value = data.error ?? t('settings.taskQueue.opFailed')
     }
-    await refresh()
+    await refreshAfterOperation(data.ok ? null : data.error ?? t('settings.taskQueue.opFailed'))
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e)
   }

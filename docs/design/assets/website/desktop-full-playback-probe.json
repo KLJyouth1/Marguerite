@@ -1,0 +1,27 @@
+{
+  "viewport": [
+    1440,
+    1080
+  ],
+  "start": {
+    "playbackRate": 1,
+    "duration": 13.416667,
+    "outerHTML": "<video class=\"splash__video\" data-splash-video=\"\" muted=\"\" playsinline=\"\" preload=\"auto\" poster=\"assets/video/splash-poster.jpg\" aria-hidden=\"true\">\n      <source src=\"assets/video/splash.mp4\" type=\"video/mp4\">\n    </video>"
+  },
+  "ended": {
+    "currentTime": 13.416667,
+    "playbackRate": 1,
+    "duration": 13.416667,
+    "readyState": 4
+  },
+  "playToEndedMs": 12251.699999988079,
+  "playToSplashGoneMs": 14305.09999999404,
+  "endedToSplashGoneMs": 2053.4000000059605,
+  "timing": {
+    "play": 30086.09999999404,
+    "ended": 42337.79999998212,
+    "done": 44391.19999998808
+  },
+  "screenshot": "desktop-full-playback-ended.png",
+  "consoleErrors": []
+}

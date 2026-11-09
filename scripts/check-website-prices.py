@@ -9,7 +9,10 @@ PATTERN = re.compile(r"¥\s*\d|\$\s*\d|\d+(?:[,.]\d+)*\s*元")
 
 def main():
     matches = []
-    files = sorted(SITE.glob("*.html"))
+    files = sorted(SITE.glob("*.html")) if SITE.is_dir() else []
+    if not files:
+        print(f"[FAIL] PRICE_HARDCODE_CHECK no HTML pages found under {SITE}")
+        return 2
     for path in files:
         for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             if PATTERN.search(line):

@@ -11,56 +11,6 @@
     }"
   >
     <div class="chat-composer-inner">
-      <div v-if="attachments.length > 0" class="chat-collapse-region">
-        <div class="chat-attachments">
-          <div
-            v-for="(att, i) in attachments"
-            :key="att.local_id"
-            class="attachment-chip"
-            :class="{ 'attachment-chip--busy': isAttachmentBusy(att), 'attachment-chip--failed': att.kind === 'failed' }"
-            :data-mime="att.mime || ''"
-            :title="attachmentTitle(att)"
-          >
-            <span class="attachment-chip__icon" aria-hidden="true">
-              <span v-if="isAttachmentBusy(att)" class="spinner attachment-chip__spinner" />
-              <Icon v-else-if="att.kind === 'failed'" name="info" :size="15" />
-              <img v-else-if="isImageDisplayAttachment(att) && att.dataUrl" class="attachment-chip__thumb" :src="att.dataUrl" alt="" />
-              <Icon v-else :name="attachmentIcon(att)" :size="15" />
-            </span>
-            <span class="attachment-chip__name">{{ att.name }}</span>
-            <span class="attachment-chip__meta">{{ attachmentMeta(att) }}</span>
-            <button v-if="att.kind === 'failed' && att.file" class="attachment-action" title="Retry upload" aria-label="Retry upload" @click="emit('retryAttachment', i)">
-              <Icon name="refresh" :size="12" />
-            </button>
-            <button class="attachment-action attachment-remove" :title="t('chat.remove')" :aria-label="t('chat.remove')" @click="emit('removeAttachment', i)">
-              <Icon name="x" :size="12" />
-            </button>
-          </div>
-        </div>
-      </div>
-      <div v-if="contextRefs.length > 0" class="chat-collapse-region">
-        <div class="chat-attachments">
-          <div
-            v-for="r in contextRefs"
-            :key="`${r.kind}:${r.id}`"
-            class="attachment-chip"
-            :title="r.path || r.id"
-          >
-            <span class="attachment-chip__icon" aria-hidden="true">
-              <Icon :name="r.kind === 'folder' ? 'folder' : 'fileText'" :size="15" />
-            </span>
-            <span class="attachment-chip__name">@{{ r.label }}</span>
-            <button
-              class="attachment-action attachment-remove"
-              :title="t('chat.remove')"
-              :aria-label="t('chat.remove')"
-              @click="removeRef(r.kind, r.id)"
-            >
-              <Icon name="x" :size="12" />
-            </button>
-          </div>
-        </div>
-      </div>
       <div class="chat-input-panel">
         <div v-if="replanActive" class="chat-collapse-region">
           <div
@@ -84,6 +34,37 @@
             </button>
           </div>
         </div>
+        <div class="chat-context-status-row">
+          <ChatContextMeter
+            :status="contextStatus ?? null"
+            :capability="capability ?? null"
+            :busy="contextWindowBusy"
+            @activate-window="emit('activateContextWindow', $event)"
+          />
+          <!-- 缓存指标复用上下文条：不新增页面/入口，展开即见三量纲。 -->
+          <button
+            type="button"
+            class="chat-context-cache-toggle"
+            :aria-expanded="cacheOpen"
+            @click="toggleCacheMetrics"
+          >{{ t('chat.cacheStrip.toggle') }}</button>
+        </div>
+        <div v-if="cacheOpen" class="chat-context-cache-detail">
+          <CacheStrip
+            :coverage-pct="cacheMetrics.coveragePct"
+            :request-hit-rate-pct="cacheMetrics.requestHitRatePct"
+            :client-hit-rate-pct="cacheMetrics.clientHitRatePct"
+            :legacy="cacheMetrics.legacy"
+          />
+        </div>
+        <ComposerReferenceChips
+          :references="contextRefs"
+          :attachments="attachments"
+          @remove-reference="removeRef"
+          @remove-attachment="emit('removeAttachment', $event)"
+          @retry-attachment="emit('retryAttachment', $event)"
+        />
+        <ChatContextAutoStatus :status="contextStatus?.auto_1m ?? null" :ledger="contextStatus?.budget_ledger ?? null" />
         <!-- 输入框上方上下文条：工作区 / 分支 / 工作位置（Codex 式胶囊） -->
         <ChatComposerContextBar
           v-if="!collapsed"
@@ -124,21 +105,21 @@
               class="chat-affordance-chip"
               data-testid="composer-affordance-context"
               @mousedown.prevent
-              @click="emit('openFileTree')"
+              @click="openReferencePicker('all')"
             >{{ t('chat.composerAffordance.context') }}</button>
             <button
               type="button"
               class="chat-affordance-chip"
               data-testid="composer-affordance-skills"
               @mousedown.prevent
-              @click="emit('openSkills')"
+              @click="openReferencePicker('skill')"
             >{{ t('chat.composerAffordance.skills') }}</button>
             <button
               type="button"
               class="chat-affordance-chip"
               data-testid="composer-affordance-plugins"
               @mousedown.prevent
-              @click="emit('openPlugins')"
+              @click="openReferencePicker('plugin')"
             >{{ t('chat.composerAffordance.plugins') }}</button>
           </div>
         </div>
@@ -154,19 +135,29 @@
             :aria-label="t('chat.messageToSend')"
             :aria-describedby="sendBlockedMessage ? 'chat-composer-send-status' : undefined"
             @beforeinput="emit('expand'); emit('beforeinput', $event)"
-            @input="emit('input', $event)"
+            @input="syncSelection(); emit('input', $event)"
             @keydown="onTextareaKeydown"
-            @compositionstart="emit('compositionChange', true)"
-            @compositionend="emit('compositionChange', false)"
+            @keyup="syncSelection"
+            @select="syncSelection"
+            @compositionstart="onCompositionStart"
+            @compositionend="onCompositionEnd"
             @pointerdown="emit('expand')"
+            @pointerup="syncSelection"
             @focus="emit('expand')"
           />
           <ComposerMentionPopover
-            v-if="mentionQuery !== null"
+            v-if="mentionQuery !== null || referenceCategory !== null"
             ref="mentionPopoverEl"
-            :query="mentionQuery"
+            :key="referenceCategory || 'mention'"
+            :query="mentionQuery || ''"
+            :category="referenceCategory || 'all'"
             :workspace-id="projectWorkspace?.id"
+            :session-key="sessionKey"
+            :attachments="attachments"
             @select="applyMention"
+            @manage="manageReferences"
+            @explore="exploreReferences"
+            @close="closeAllPopovers"
           />
         </div>
         <div class="chat-collapse-region chat-collapse-region--footer">
@@ -189,9 +180,19 @@
               data-testid="composer-mobile-context"
               v-tip="t('chat.composerAffordance.context')"
               :aria-label="t('chat.composerAffordance.context')"
-              @click="emit('openFileTree')"
+              @click="openReferencePicker('all')"
             >
               <span class="chat-mobile-quick__at" aria-hidden="true">@</span>
+            </button>
+            <button
+              type="button"
+              class="btn btn--icon btn--ghost chat-mobile-quick"
+              data-testid="composer-skill-quick"
+              v-tip="t('chat.addMenu.skills')"
+              :aria-label="t('chat.addMenu.skills')"
+              @click="openReferencePicker('skill')"
+            >
+              <Icon name="skills" :size="17" />
             </button>
             <button
               type="button"
@@ -223,7 +224,6 @@
               @open-advanced="openAdvancedFromPresets"
               @set-model-routing-mode="emit('setModelRoutingMode', $event)"
             />
-            <ChatModelPicker />
             <!-- 记忆楼层：8 层（7 层记忆 + 经验）可逐层开关，关掉的层不参与检索也不注入 -->
             <MemoryFloorsPopover />
             <div ref="addMenuAnchorEl" class="chat-settings-anchor">
@@ -247,12 +247,25 @@
                 @activate-plan-mode="emit('setCollaborationMode', 'plan')"
                 @attach-files="fileInputEl?.click()"
                 @open-commands="emit('openCommands')"
-                @open-artifacts="emit('openArtifacts')"
+                @open-artifacts="openReferencePicker('artifact')"
                 @open-file-tree="emit('openFileTree')"
-                @open-skills="emit('openSkills')"
-                @open-plugins="emit('openPlugins')"
+                @open-skills="openReferencePicker('skill')"
+                @open-mcp="openReferencePicker('mcp')"
+                @open-plugins="openReferencePicker('plugin')"
+                @open-generate="generatePanelOpen = true"
                 @close="addMenuOpen = false"
               />
+              <div v-if="generatePanelOpen" class="chat-generate-panel" data-testid="composer-generate-panel" @keydown.esc.stop="generatePanelOpen = false">
+                <button
+                  type="button"
+                  class="btn btn--icon btn--ghost chat-generate-panel__close"
+                  :aria-label="t('common.close')"
+                  @click="generatePanelOpen = false"
+                >
+                  <Icon name="x" :size="16" />
+                </button>
+                <MaterialSourcePicker @launch="applyMaterialSourceLaunch" />
+              </div>
             </div>
             <button
               v-if="codingModeEnabled"
@@ -288,13 +301,6 @@
               @set-collaboration-mode="emit('setCollaborationMode', $event)"
               @set-approval-bypass="emit('setApprovalBypass', $event)"
               @set-model-routing-mode="emit('setModelRoutingMode', $event)"
-            />
-<ChatEffortSlider
-              :model-value="effort"
-              :disabled="runModeLocked"
-              :routing-on="modelRoutingMode !== 'off'"
-              :applies-next-turn="isStreaming"
-              @update:model-value="emit('setEffort', $event)"
             />
             <div v-if="props.orchestration" ref="agentPanelAnchorEl" class="chat-settings-anchor">
               <button
@@ -472,8 +478,30 @@
               </div>
             </div>
           </div>
-          <ChatContextMeter :status="contextStatus ?? null" />
           <div class="chat-input-actions chat-input-actions--right">
+            <ChatModelPicker
+              ref="modelPickerRef"
+              :effort="effort"
+              :effort-origin="effortOrigin"
+              :session-key="sessionKey"
+              :context-status="contextStatus"
+              :context-window-busy="contextWindowBusy"
+              :effort-wire-hint="effortWireHint"
+              @set-effort="emit('setEffort', $event)"
+              @activate-window="emit('activateContextWindow', $event)"
+            />
+            <ChatEffortSlider
+              :model-value="effort"
+              :disabled="runModeLocked"
+              :routing-on="modelRoutingMode !== 'off'"
+              :applies-next-turn="isStreaming"
+              :reasoning-active="isStreaming && effort !== 'off'"
+              :capability="capability"
+              :auto-upgrade="effortAutoUpgrade"
+              :auto-upgrade-origin="effortOrigin"
+              @update:model-value="emit('setEffort', $event)"
+              @update:auto-upgrade="emit('setEffortAutoUpgrade', $event)"
+            />
             <button
               type="button"
               class="btn btn--icon btn--ghost chat-mobile-more-btn"
@@ -515,6 +543,13 @@
               </button>
             </Transition>
           </div>
+          <!-- 推理档是否真的发到了 provider：上一轮的真实回显，避免「档位是玩具」。
+               仅在有结果时出现，且不打断底栏布局。 -->
+          <p
+            v-if="effortWireHint"
+            class="chat-effort-wire-hint"
+            data-testid="chat-effort-wire-hint"
+          >{{ effortWireHint }}</p>
           <!-- 键位语义只在该输入面板获得焦点时出现：不抢焦点，也不在阅读时占位。 -->
           <p class="chat-composer-keyhint" aria-hidden="true">
             {{ t('chat.composer.keyHint') }}
@@ -561,7 +596,6 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
-import type { IconName } from '@/utils/icons'
 import ChatComposerAddMenu from '@/components/chat/ChatComposerAddMenu.vue'
 import { vTip } from '@/directives/tip'
 import ChatModelPicker from '@/components/chat/ChatModelPicker.vue'
@@ -574,6 +608,7 @@ import ChatModeCapabilityPanel from '@/components/chat/ChatModeCapabilityPanel.v
 import ChatSwarmPopover from '@/components/chat/ChatSwarmPopover.vue'
 import ChatTeamPicker from '@/components/chat/ChatTeamPicker.vue'
 import ComposerMentionPopover from '@/components/chat/ComposerMentionPopover.vue'
+import type { ReferenceCategory } from '@/composables/chat/referenceCatalog'
 import {
   addContextRef,
   removeContextRef,
@@ -582,8 +617,14 @@ import {
 } from '@/composables/chat/contextRefs'
 import RunModePanel from '@/components/chat/RunModePanel.vue'
 import ChatContextMeter from '@/components/chat/ChatContextMeter.vue'
+import ChatContextAutoStatus from '@/components/chat/ChatContextAutoStatus.vue'
+import CacheStrip from '@/components/chat/CacheStrip.vue'
+import { useCacheMetrics } from '@/composables/chat/useCacheMetrics'
+import ComposerReferenceChips from '@/components/chat/ComposerReferenceChips.vue'
 import type { ContextStatus } from '@/composables/chat/useChatUsageWidget'
 import ProjectWorkspacePickerDialog from '@/components/ProjectWorkspacePickerDialog.vue'
+import MaterialSourcePicker from '@/components/multimodal/MaterialSourcePicker.vue'
+import type { MaterialSource } from '@/components/multimodal/materialSource'
 import {
   EXPERT_TEAMS,
   type OrchestrationState,
@@ -591,12 +632,13 @@ import {
 import type { Attachment } from '@/types/chat'
 import type { ProjectWorkspaceItem } from '@/types/rpc'
 import type { EffortLevel } from '@/types/effort'
+import type { ComposerEffortOrigin } from '@/composables/chat/composerEffortState'
+import type { ModelCapabilityContract } from '@/types/modelCapability'
 import type { ModelRoutingMode } from '@/types/modelRouting'
 import { normalizeSandboxRunMode, type SandboxRunMode, type SandboxSetupState } from '@/types/sandbox'
 import type { CollaborationMode } from '@/types/plans'
 import type { PromptCacheKeepaliveStatus } from '@/types/promptCacheKeepalive'
 import type { WorkspaceGitSummary } from '@/composables/sessions/useWorkspaceStatus'
-import { isAttachmentBusy, isImageDisplayAttachment } from '@/utils/chat/attachments'
 import { useActiveMode } from '@/composables/useActiveMode'
 
 interface ChatComposerExpose {
@@ -605,6 +647,7 @@ interface ChatComposerExpose {
   focusTextarea: () => void
   isTextareaFocused: () => boolean
   resizeTextarea: () => void
+  openModelPicker: () => void
 }
 
 const props = withDefaults(defineProps<{
@@ -630,12 +673,24 @@ const props = withDefaults(defineProps<{
   modelRoutingSettingsBusy: boolean
   /** 推理等级（off/normal/deep/max）：底栏滑块的当前档位，由父级持久化。 */
   effort?: EffortLevel
+  /** 当前模型的思考/上下文/缓存协议能力声明。 */
+  capability?: ModelCapabilityContract | null
+  /** 是否允许 Long/Code 自动升 deep。 */
+  effortAutoUpgrade?: boolean
+  /** 档位来源：只有 user 会钉死档位；normalized/legacy/unset 允许自动升档。 */
+  effortOrigin?: ComposerEffortOrigin
+  /**
+   * 上一轮实际发出的思考参数回显（`model.effort.last` 的本地化文案）。
+   * 空串表示没有可回显的结果；父级 ChatView 计算，composer 只负责展示。
+   */
+  effortWireHint?: string
   codingModeEnabled?: boolean
   codingModeSettingsBusy?: boolean
   voiceBusy: boolean
   voiceRecording: boolean
   voiceReady: boolean
   projectWorkspace?: { id: string; name: string; path: string } | null
+  sessionKey?: string
   projectWorkspaceStatus?: 'none' | 'resolving' | 'ready' | 'unavailable' | 'removed' | 'unknown' | 'error'
   projectStatusMessage?: string
   /** 工作区 Git 摘要（只读）：由 `workspace.status` 一并解析，用于分支胶囊。 */
@@ -659,6 +714,8 @@ const props = withDefaults(defineProps<{
   approvalBypass?: boolean
   /** M1 T5：网关 `usage.status` 的 contextStatus；null/缺失时脚注整块不渲染。 */
   contextStatus?: ContextStatus | null
+  /** 窗口扩容写入中：避免重复点击发出多次 sessions.patch。 */
+  contextWindowBusy?: boolean
   replanActive?: boolean
   promptCacheKeepaliveAvailable?: boolean
   promptCacheKeepaliveSessionReady?: boolean
@@ -680,10 +737,15 @@ const props = withDefaults(defineProps<{
   projectRoots: () => [],
   codingModeEnabled: false,
   codingModeSettingsBusy: false,
-  effort: 'off',
+  effort: 'normal',
+  capability: null,
+  effortAutoUpgrade: true,
+  effortOrigin: 'unset',
+  effortWireHint: '',
   inputDisabled: false,
   safeSetupAvailable: false,
   floating: false,
+  contextWindowBusy: false,
   showPresets: false,
 })
 
@@ -700,6 +762,9 @@ const emit = defineEmits<{
   setRunMode: [mode: SandboxRunMode]
   setModelRoutingMode: [mode: ModelRoutingMode]
   setEffort: [level: EffortLevel]
+  setEffortAutoUpgrade: [enabled: boolean]
+  /** 输入框窗口胶囊：把当前会话上下文上限写到模型声明的最大值。 */
+  activateContextWindow: [tokens: number]
   setCodingModeEnabled: [enabled: boolean]
   setCollaborationMode: [mode: CollaborationMode]
   setApprovalBypass: [enabled: boolean]
@@ -714,12 +779,12 @@ const emit = defineEmits<{
   applyProjectRoots: [ids: string[]]
   /** 移除单个附加项目 chip。 */
   removeProjectRoot: [id: string]
-  /** 「+」菜单 → 打开斜杠命令清单 / 产物面板 / 工作区文件树 / 技能页 / 插件页。 */
+  /** 「+」菜单 → 斜杠命令 / 工作区文件树；管理出口保留原路返回。 */
   openCommands: []
   openArtifacts: []
   openFileTree: []
-  openSkills: []
-  openPlugins: []
+  manageReferences: [category: ReferenceCategory]
+  exploreReferences: [category: ReferenceCategory]
   openPromptCacheKeepalive: []
   refreshPromptCacheKeepalive: []
 /** Request the parent to restore the full (expanded) composer. */
@@ -730,10 +795,26 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
+// 缓存指标：展开时才拉取，避免每次挂载都多打一个 RPC；展开后随用量刷新。
+const { metrics: cacheMetrics, load: loadCacheMetrics } = useCacheMetrics()
+const cacheOpen = ref(false)
+async function toggleCacheMetrics(): Promise<void> {
+  cacheOpen.value = !cacheOpen.value
+  if (cacheOpen.value) await loadCacheMetrics()
+}
+watch(
+  () => props.contextStatus,
+  () => {
+    if (cacheOpen.value) void loadCacheMetrics()
+  },
+)
+
 const inputText = defineModel<string>({ required: true })
+const selectionStart = defineModel<number>('selectionStart', { default: 0 })
 const composerEl = ref<HTMLElement | null>(null)
 const textareaEl = ref<HTMLTextAreaElement | null>(null)
 const fileInputEl = ref<HTMLInputElement | null>(null)
+const modelPickerRef = ref<InstanceType<typeof ChatModelPicker> | null>(null)
 // 附加项目多选弹窗的开合是纯 UI 状态；附加项目集合本身由 ChatView 单例持有。
 const projectRootsOpen = ref(false)
 
@@ -747,7 +828,7 @@ function applyProjectRoots(ids: string[]) {
 // Add / More / RunMode 三者。后果在真机上可见：先开「执行模式与路由」，再点
 // 「模式与能力」，两个面板会同时挂在输入区上方互相叠压、下缘被裁切。
 // 改成单槽后互斥是**结构性的**（写入即抢占），不再依赖某处补 watch。
-type ComposerPopover = 'add' | 'runMode' | 'more' | 'agent' | 'team' | 'swarm' | 'mode'
+type ComposerPopover = 'add' | 'reference' | 'runMode' | 'more' | 'agent' | 'team' | 'swarm' | 'mode' | 'generate'
 
 const activePopover = ref<ComposerPopover | null>(null)
 
@@ -766,6 +847,7 @@ function popoverOpen(name: ComposerPopover) {
 }
 
 const addMenuOpen = popoverOpen('add')
+const generatePanelOpen = popoverOpen('generate')
 const runModePanelOpen = popoverOpen('runMode')
 const moreActionsOpen = popoverOpen('more')
 // P2·E 编排四面板：子智能体指派 / 团队专家 / 蜂群 / 模式能力。
@@ -780,33 +862,50 @@ const modePanelAnchorEl = ref<HTMLElement | null>(null)
 // P3 打通：模式矩阵 ↔ 编排面板共享同一全局 3×3 状态源（activeUserMode）。
 const { activeUserMode } = useActiveMode()
 
-// ── 「@」引用（对话框内）─────────────────────────────────────────────────
-// 输入 `@` 触发候选浮层：文件/目录/规则/历史会话会登记为本轮引用
-// （随 `chat.send.contextRefs` 上行，由后端渲染成材料）；专家/智能体只插入
-// `@名称` 文本作为角色指向，整队启动仍走专家中心页 team.run。
+// 「+」与「@」共用同一份实体目录；选中的能力/材料都进入统一 chip 状态。
 const mentionPopoverEl = ref<InstanceType<typeof ComposerMentionPopover> | null>(null)
 const mentionQuery = ref<string | null>(null)
+const referenceCategory = ref<ReferenceCategory | null>(null)
+const imeComposing = ref(false)
 
 function updateMentionTrigger() {
+  if (imeComposing.value) {
+    mentionQuery.value = null
+    return
+  }
   const m = /(^|\s)@([^\s@]*)$/.exec(inputText.value)
   mentionQuery.value = m ? m[2] : null
 }
 watch(inputText, updateMentionTrigger)
 
+function onCompositionStart() {
+  imeComposing.value = true
+  mentionQuery.value = null
+  emit('compositionChange', true)
+}
+function onCompositionEnd() {
+  imeComposing.value = false
+  emit('compositionChange', false)
+  // v-model 在 compositionend 同轮还会补发最后一次 input；等它落进响应式状态再判定 @。
+  void nextTick(updateMentionTrigger)
+}
+function syncSelection() {
+  selectionStart.value = textareaEl.value?.selectionStart ?? inputText.value.length
+}
+
+function openReferencePicker(category: ReferenceCategory) {
+  mentionQuery.value = null
+  referenceCategory.value = category
+  activePopover.value = 'reference'
+  mentionPopoverEl.value?.focusSearch()
+}
+
 function onTextareaKeydown(event: KeyboardEvent) {
-  // IME 组字期间 Enter/Tab/方向键属于输入法（确认候选、翻页），不是「选中 @ 候选」
-  // 或「发送」——父级快捷键已挡，但这里的 @ 浮层分支在 emit 之前，必须同样挡掉，
-  // 否则中文输入法里打 `@张三` 一按回车就把半截候选塞进输入框。
-  if (event.isComposing || event.keyCode === 229) return
-  if (mentionQuery.value !== null && mentionPopoverEl.value) {
-    if (event.key === 'ArrowDown') {
+  if (event.isComposing || event.keyCode === 229 || imeComposing.value) return
+  if ((mentionQuery.value !== null || referenceCategory.value !== null) && mentionPopoverEl.value) {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
-      mentionPopoverEl.value.move(1)
-      return
-    }
-    if (event.key === 'ArrowUp') {
-      event.preventDefault()
-      mentionPopoverEl.value.move(-1)
+      mentionPopoverEl.value.move(event.key === 'ArrowDown' ? 1 : -1)
       return
     }
     if ((event.key === 'Enter' || event.key === 'Tab') && mentionPopoverEl.value.hasCandidates()) {
@@ -816,24 +915,38 @@ function onTextareaKeydown(event: KeyboardEvent) {
     }
     if (event.key === 'Escape') {
       event.preventDefault()
-      mentionQuery.value = null
+      closeAllPopovers()
       return
     }
   }
   emit('keydown', event)
 }
 
-function applyMention(payload: { label: string; ref?: ContextRefItem }) {
+function applyMention(payload: { label: string; ref?: ContextRefItem; attachmentId?: number }) {
   const text = inputText.value
   const m = /(^|\s)@([^\s@]*)$/.exec(text)
   if (m) {
-    inputText.value = `${text.slice(0, m.index)}${m[1]}@${payload.label} `
+    inputText.value = payload.attachmentId !== undefined
+      ? `${text.slice(0, m.index)}${m[1]}`
+      : `${text.slice(0, m.index)}${m[1]}@${payload.label} `
   }
-  // 文件/目录/规则/会话：登记为本轮引用（发送时随 chat.send.contextRefs 上行，
-  // 后端把材料拼在用户消息尾部）。专家/智能体只是角色指向，不入引用负载。
   if (payload.ref) addContextRef(payload.ref)
   mentionQuery.value = null
-  void nextTick(() => textareaEl.value?.focus())
+  referenceCategory.value = null
+  activePopover.value = null
+  void nextTick(() => {
+    textareaEl.value?.focus()
+    syncSelection()
+  })
+}
+
+function manageReferences(category: ReferenceCategory) {
+  closeAllPopovers()
+  emit('manageReferences', category)
+}
+function exploreReferences(category: ReferenceCategory) {
+  closeAllPopovers()
+  emit('exploreReferences', category)
 }
 
 const contextRefs = useContextRefs()
@@ -902,7 +1015,10 @@ const anyPopoverOpen = computed(() => activePopover.value !== null)
 
 // 「@」候选与输入区浮层互斥：单槽状态，直接清空即可。
 watch(mentionQuery, (q) => {
-  if (q !== null) activePopover.value = null
+  if (q !== null) {
+    referenceCategory.value = null
+    activePopover.value = null
+  }
 })
 
 function eventInsideRoot(event: PointerEvent, root: HTMLElement | null): boolean {
@@ -913,6 +1029,10 @@ function eventInsideRoot(event: PointerEvent, root: HTMLElement | null): boolean
 }
 
 function closeOpenPopoversFromOutside(event: PointerEvent) {
+  if (referenceCategory.value !== null && !eventInsideRoot(event, composerEl.value)) {
+    referenceCategory.value = null
+    if (activePopover.value === 'reference') activePopover.value = null
+  }
   if (addMenuOpen.value && !eventInsideRoot(event, addMenuAnchorEl.value)) {
     addMenuOpen.value = false
   }
@@ -962,6 +1082,7 @@ function openAdvancedFromPresets() {
 function closeAllPopovers() {
   activePopover.value = null
   mentionQuery.value = null
+  referenceCategory.value = null
 }
 
 /// 发送按钮：先收起所有浮层再提交。
@@ -1005,6 +1126,48 @@ function togglePopover(name: ComposerPopover) {
 
 function toggleAddMenu() {
   togglePopover('add')
+}
+
+/**
+ * 「+」→「生成图片/视频」：`MaterialSourcePicker` 只做前端校验，不发 RPC
+ * （网关没有通用 tools.invoke）。宿主把 launch 载荷组织成一句话填入输入框，
+ * 并立即触发正常发送 —— 真实生成仍由主智能体调用 image_generate / video_generate。
+ */
+function applyMaterialSourceLaunch(payload: {
+  tool: 'image' | 'video'
+  toolName: string
+  source: MaterialSource
+  args: Record<string, string>
+}) {
+  const kindLabel = payload.tool === 'video'
+    ? t('settings.multimodalGen.toolVideo')
+    : t('settings.multimodalGen.toolImage')
+  const sourceKeys: Record<MaterialSource['kind'], string> = {
+    web: 'optionWeb',
+    generate: 'optionGenerate',
+    directory: 'optionDirectory',
+    custom: 'optionCustom',
+  }
+  const sourceLabel = t(`settings.materialSource.${sourceKeys[payload.source.kind]}`)
+  const sourceText = payload.source.value.trim()
+    ? `${sourceLabel}: ${payload.source.value.trim()}`
+    : sourceLabel
+  const extraArgs = Object.entries(payload.args)
+    .filter(([key]) => key !== 'prompt')
+    .map(([key, value]) => `${key}="${value}"`)
+    .join('; ')
+  inputText.value = t('chat.addMenu.generateMedia.instruction', {
+    tool: payload.toolName,
+    kind: kindLabel,
+    prompt: payload.args.prompt ?? '',
+    args: extraArgs || '—',
+    source: sourceText,
+  })
+  generatePanelOpen.value = false
+  nextTick(() => {
+    textareaEl.value?.focus()
+    emit('send')
+  })
 }
 
 // ── P2·E 编排四面板：互斥由单槽状态保证 ─────────────────────────────
@@ -1113,28 +1276,6 @@ function openPromptCacheKeepalive() {
   emit('openPromptCacheKeepalive')
 }
 
-function attachmentIcon(att: Attachment): IconName {
-  return isImageDisplayAttachment(att) ? 'image' : 'fileText'
-}
-
-function attachmentMeta(att: Attachment): string {
-  if (att.kind === 'failed') return att.error ? `FAILED · ${att.error}` : 'FAILED'
-  const mime = att.mime || ''
-  const subtype = mime.includes('/') ? mime.split('/')[1] : mime
-  const label = subtype ? subtype.toUpperCase() : 'FILE'
-  const size = typeof att.size === 'number'
-    ? `${Math.max(1, Math.round(att.size / 1024))} KB`
-    : ''
-  return [label, size].filter(Boolean).join(' · ')
-}
-
-function attachmentTitle(att: Attachment): string {
-  if (att.kind === 'failed') {
-    return att.error ? `${att.name}: ${att.error}` : `${att.name}: failed`
-  }
-  return att.name
-}
-
 function composerElement(): HTMLElement | null {
   return composerEl.value
 }
@@ -1159,8 +1300,21 @@ function focusTextarea() {
   // scheduling and execution (GitHub issue 382).
   if (!documentCanReceiveFocus()) return
   nextTick(() => {
-    if (documentCanReceiveFocus()) textareaEl.value?.focus()
+    if (!documentCanReceiveFocus()) return
+    const textarea = textareaEl.value
+    textarea?.focus()
+    const caret = Math.min(Math.max(0, selectionStart.value), inputText.value.length)
+    textarea?.setSelectionRange(caret, caret)
   })
+}
+
+/**
+ * 对话页唯一的模型可写入口在输入框右侧；顶栏/落地页的只读回显点一下
+ * 就滚到这里并把选择器打开，避免出现第二套可写事实源。
+ */
+function openModelPicker() {
+  composerEl.value?.scrollIntoView?.({ block: 'end', behavior: 'smooth' })
+  nextTick(() => modelPickerRef.value?.open())
 }
 
 function isTextareaFocused(): boolean {
@@ -1182,6 +1336,7 @@ defineExpose<ChatComposerExpose>({
   focusTextarea,
   isTextareaFocused,
   resizeTextarea,
+  openModelPicker,
 })
 </script>
 
@@ -1509,6 +1664,46 @@ defineExpose<ChatComposerExpose>({
   box-shadow: var(--composer-shadow-focus);
 }
 
+.chat-context-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  min-height: 30px;
+  padding: var(--sp-2) var(--sp-3) 0;
+}
+.chat-context-status-row .context-auto-status {
+  flex: 1 1 260px;
+}
+.chat-context-status-row .ctx-meter {
+  flex: 0 0 auto;
+}
+
+/* 缓存指标是上下文条的展开区：默认收起，展开后独占一行，避免挤占主输入。 */
+.chat-context-cache-toggle {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+  line-height: 1.4;
+  cursor: pointer;
+}
+.chat-context-cache-toggle:hover {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+}
+.chat-context-cache-toggle[aria-expanded="true"] {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+}
+.chat-context-cache-detail {
+  padding: var(--sp-1) var(--sp-3) 0;
+}
+
 /* Glass is opt-in. ChatComposer is also reused outside ChatView, where an
    opaque panel remains the compatibility-safe default. */
 .chat-composer--floating .chat-input-panel {
@@ -1739,6 +1934,15 @@ defineExpose<ChatComposerExpose>({
   }
 }
 
+/* 上一轮推理参数的真实回显：一行安静的小字，失败/不支持时由文案本身承担解释。 */
+.chat-effort-wire-hint {
+  margin: 2px 0 0;
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+  line-height: 1.4;
+  text-align: right;
+}
+
 .chat-input-actions--left {
   /* basis 0：让右簇（发送键）留在第一行最右，而不是被左簇的固有宽度整行挤到
      第三行；左簇自己再按内部宽度换行。 */
@@ -1753,6 +1957,26 @@ defineExpose<ChatComposerExpose>({
 .chat-settings-anchor {
   position: relative;
   display: inline-flex;
+}
+
+/* 「生成图片/视频」面板：与「+」菜单同一锚点，向上展开；内容超长时内部滚动。 */
+.chat-generate-panel {
+  position: absolute;
+  z-index: 31;
+  bottom: calc(100% + 8px);
+  left: 0;
+  width: min(640px, calc(100vw - 48px));
+  max-height: min(70vh, 640px);
+  overflow: auto;
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-xl);
+}
+
+.chat-generate-panel__close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1;
 }
 
 .chat-more-actions-menu {

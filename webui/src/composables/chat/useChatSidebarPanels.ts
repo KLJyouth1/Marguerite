@@ -174,9 +174,11 @@ export function useChatSidebarPanels(deps: ChatSidebarPanelsDeps) {
   async function refreshTaskAxisRun() {
     if (!rpc.supportsMethod('plans.list')) return
     // 草稿会话没有 key：此时按会话过滤等于「取全局最近一条」，会把别人的计划搬进来。
-    if (!sessionKey.value) { taskAxisRun.value = null; return }
+    const requestedKey = sessionKey.value
+    if (!requestedKey) { taskAxisRun.value = null; return }
     try {
-      const res = await rpc.call<{ runs?: unknown }>('plans.list', { sessionKey: sessionKey.value })
+      const res = await rpc.call<{ runs?: unknown }>('plans.list', { sessionKey: requestedKey })
+      if (sessionKey.value !== requestedKey) return
       const next = latestPlanRunFrom(res)
       if (next) {
         if (shouldAdoptTaskAxisRun(next, taskAxisRun.value)) taskAxisRun.value = next
@@ -185,6 +187,7 @@ export function useChatSidebarPanels(deps: ChatSidebarPanelsDeps) {
       }
       taskAxisError.value = ''
     } catch (error) {
+      if (sessionKey.value !== requestedKey) return
       // 读取失败如实标注；保留上一份真实快照（它不是编造的，只是可能过期）
       taskAxisError.value = error instanceof Error ? error.message : String(error)
     }
@@ -193,12 +196,14 @@ export function useChatSidebarPanels(deps: ChatSidebarPanelsDeps) {
   async function refreshTaskAxisTeam() {
     if (!rpc.supportsMethod('team.members')) return
     // 空 key 时空参会话快照会落到「全局最近一次运行」，同样不能显示。
-    if (!sessionKey.value) { taskAxisMembers.value = []; taskAxisUpdatedAt.value = null; return }
+    const requestedKey = sessionKey.value
+    if (!requestedKey) { taskAxisMembers.value = []; taskAxisUpdatedAt.value = null; return }
     try {
       const res = await rpc.call<{ ok?: boolean; members?: unknown; updatedAt?: unknown }>(
         'team.members',
-        { session: sessionKey.value },
+        { session: requestedKey },
       )
+      if (sessionKey.value !== requestedKey) return
       if (res?.ok !== true) {
         taskAxisMembers.value = []
         taskAxisUpdatedAt.value = null
@@ -390,7 +395,12 @@ export function useChatSidebarPanels(deps: ChatSidebarPanelsDeps) {
   })
 
   async function reloadSidebarArtifacts() {
-    try { await deps.loadSessionArtifacts() } catch { /* ignore */ }
+    try {
+      await deps.loadSessionArtifacts()
+    } catch (error) {
+      // 后台重拉失败：保留旧索引，但必须留痕，否则「有产物却列表空」无从排查。
+      console.warn('useChatSidebarPanels: reloadSidebarArtifacts failed', error)
+    }
   }
 
   // ── artifact.updated 订阅：后端一旦发出即重拉索引 ──

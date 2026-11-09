@@ -32,6 +32,9 @@ def ensure_added_columns(connection: sqlite3.Connection) -> None:
     tier_columns = {row[1] for row in connection.execute("PRAGMA table_info(license_tiers)")}
     if "feature_keys_json" not in tier_columns:
         connection.execute("ALTER TABLE license_tiers ADD COLUMN feature_keys_json TEXT NOT NULL DEFAULT '[]'")
+    email_columns = {row[1] for row in connection.execute("PRAGMA table_info(email_messages)")}
+    if "base_url_snapshot" not in email_columns:
+        connection.execute("ALTER TABLE email_messages ADD COLUMN base_url_snapshot TEXT NOT NULL DEFAULT ''")
 
 
 def migrate(database_url: str, schema_path: Path, seed_path: Path) -> None:
@@ -46,6 +49,9 @@ def migrate(database_url: str, schema_path: Path, seed_path: Path) -> None:
         for statement in sql_statements(schema):
             connection.execute(statement)
         ensure_added_columns(connection)
+        if os.environ.get("MARGUERITE_MULTITENANT_ENABLED", "false").lower() == "true":
+            from app.multitenant.db import migrate_connection
+            migrate_connection(connection)
         for statement in sql_statements(seed):
             connection.execute(statement)
         connection.commit()

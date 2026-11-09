@@ -223,6 +223,10 @@ impl BloomDecisionCache {
                 if let Some(entry) = inner.get(&key) {
                     if entry.is_expired(now) {
                         inner.remove(&key);
+                        self.order
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .retain(|queued| *queued != key);
                     }
                 }
                 self.stats.lock().unwrap_or_else(|e| e.into_inner()).misses += 1;
@@ -239,10 +243,8 @@ impl BloomDecisionCache {
         let now = crate::cache::now_ms();
         let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         let mut order = self.order.lock().unwrap_or_else(|e| e.into_inner());
-        // 刷新入队位置：已存在则先移除再入队尾（最新优先存活）。
-        if inner.contains_key(&key) {
-            order.retain(|k| *k != key);
-        }
+        // 刷新入队位置；同时清掉过期读取可能留下的历史序号，避免旧序号误删新条目。
+        order.retain(|k| *k != key);
         inner.insert(
             key,
             CachedDecision {
@@ -317,18 +319,22 @@ pub enum CacheQuery {
 /// 语义候选命中条目
 #[derive(Debug, Clone)]
 pub struct SemanticHit {
-    /// 复用的决策文本
+    /// 仅作知识素材的历史方案文本；不得直接作为动作返回。
     pub decision: String,
     /// 语义相似度 ∈ [0,1]
     pub score: f64,
+    /// 生成该素材时的真实 usage 事件，供知识 token 分账核对。
+    pub baseline_usage_event_ids: Vec<i64>,
 }
 
 /// 单条语义缓存条目
 struct SemanticEntry {
     /// 意图原文（用于相似度比对的锚点）
     intent: String,
-    /// 该意图对应的决策文本
+    /// 该意图对应的历史方案，仅供知识召回。
     decision: String,
+    /// 原生生成时的 usage 事件；缺失时不伪造知识 token 节省。
+    baseline_usage_event_ids: Vec<i64>,
 }
 
 /// 语义意图缓存：精确优先、语义可选、零假阳性优先。
@@ -383,12 +389,14 @@ impl SemanticIntentCache {
                     best = Some(SemanticHit {
                         decision: e.decision.clone(),
                         score,
+                        baseline_usage_event_ids: e.baseline_usage_event_ids.clone(),
                     });
                 }
             } else {
                 best = Some(SemanticHit {
                     decision: e.decision.clone(),
                     score,
+                    baseline_usage_event_ids: e.baseline_usage_event_ids.clone(),
                 });
             }
         }
@@ -397,7 +405,7 @@ impl SemanticIntentCache {
 
     /// 决策式查询：命中且 `score >= threshold` 才返回候选，并计入一次语义命中。
     ///
-    /// 这是生产路径最常用的形态——把「阈值裁决」收敛到缓存侧，调用方无需再复核。
+    /// 这是知识召回的阈值裁决；返回的素材只能进入后续原生推理，不能直接执行。
     pub fn get_above_threshold(&self, query: &str) -> Option<SemanticHit> {
         let hit = self.get(query)?;
         if hit.score >= self.threshold {
@@ -414,11 +422,22 @@ impl SemanticIntentCache {
     ///
     /// 容量超限时按插入顺序（FIFO）驱逐最早条目；重放同一意图会刷新其位置。
     pub fn put(&self, intent: &str, decision: String) {
+        self.put_with_provenance(intent, decision, Vec::new());
+    }
+
+    /// 存入知识素材及其真实原生 usage；这些 ID 只允许用于知识分账。
+    pub fn put_with_provenance(
+        &self,
+        intent: &str,
+        decision: String,
+        baseline_usage_event_ids: Vec<i64>,
+    ) {
         let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         inner.retain(|e| e.intent != intent);
         inner.push(SemanticEntry {
             intent: intent.to_string(),
             decision,
+            baseline_usage_event_ids,
         });
         while inner.len() > self.capacity {
             inner.remove(0);
@@ -557,6 +576,23 @@ mod tests {
         let c = BloomDecisionCache::new(4, 0);
         c.put("意图", "决策".into(), 0);
         assert!(c.get("意图").is_none(), "过期条目不算命中");
+    }
+
+    #[test]
+    fn expired_entry_cannot_evict_its_replacement() {
+        let c = BloomDecisionCache::new(1, 60_000);
+        c.put("a", "old".into(), 0);
+        c.inner
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get_mut(&BloomDecisionCache::key("a"))
+            .expect("old entry")
+            .expires_at_ms = 0;
+        assert!(c.get("a").is_none(), "过期条目应被移除");
+        c.put("b", "B".into(), 0);
+        c.put("a", "new".into(), 0);
+        assert_eq!(c.get("a"), Some("new".into()), "重插条目必须移到队尾");
+        assert_eq!(c.get("b"), None, "应驱逐更早的 b，而不是被历史序号误导");
     }
 
     #[test]

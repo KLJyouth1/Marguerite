@@ -210,15 +210,42 @@ pub fn recent_brief(states: &[CompactState], project_path: Option<&str>) -> Rece
 ///
 /// 工作区干净且无其他内容 ⇒ `None`（不注入空块）。
 pub fn inject_block(project_path: Option<&str>) -> Option<String> {
-    let states = recent_compact_states(RECENT_STATE_LIMIT);
+    let states = recent_compact_states(RECENT_STATE_LIMIT, project_path);
     let mut brief = recent_brief(&states, project_path);
     brief.render()
 }
 
+fn normalize_project(path: &str) -> String {
+    let path = path.trim();
+    let normalized = std::fs::canonicalize(path).unwrap_or_else(|_| Path::new(path).to_path_buf());
+    let mut text = normalized.to_string_lossy().replace('\\', "/");
+    while text.len() > 1 && text.ends_with('/') {
+        text.pop();
+    }
+    if cfg!(windows) {
+        text.to_ascii_lowercase()
+    } else {
+        text
+    }
+}
+
+fn belongs_to_project(ctx: &crate::context::session::SessionContext, project: Option<&str>) -> bool {
+    match project.map(str::trim).filter(|p| !p.is_empty()) {
+        Some(project) => {
+            let expected = normalize_project(project);
+            ctx.project_path
+                .iter()
+                .chain(ctx.project_paths.iter())
+                .any(|path| normalize_project(path) == expected)
+        }
+        None => ctx.project_path.is_none() && ctx.project_paths.is_empty(),
+    }
+}
+
 /// 从会话台账目录扫描出最近 `limit` 份 `CompactState`（按 `generated_at_ms` 最新优先）。
 ///
-/// 只读；损坏 / 无此键 / 时间戳为 0 的台账一律跳过（不臆造）。
-pub fn recent_compact_states(limit: usize) -> Vec<CompactState> {
+/// 只读且按项目归属过滤；损坏 / 无此键 / 时间戳为 0 / 其他项目的台账一律跳过。
+pub fn recent_compact_states(limit: usize, project_path: Option<&str>) -> Vec<CompactState> {
     let dir = crate::context::session::context_dir();
     let Ok(rd) = std::fs::read_dir(&dir) else {
         return Vec::new();
@@ -235,6 +262,9 @@ pub fn recent_compact_states(limit: usize) -> Vec<CompactState> {
         let Ok(ctx) = serde_json::from_str::<crate::context::session::SessionContext>(&raw) else {
             continue;
         };
+        if !belongs_to_project(&ctx, project_path) {
+            continue;
+        }
         if let Some(state) = ctx.compact_state {
             if state.generated_at_ms > 0 {
                 states.push(state);
@@ -342,6 +372,28 @@ mod tests {
     use std::path::PathBuf;
     use std::time::{SystemTime, UNIX_EPOCH};
 
+    fn test_context(session: &str) -> crate::context::session::SessionContext {
+        crate::context::session::SessionContext {
+            session: session.to_string(),
+            entries: Vec::new(),
+            budget: 0,
+            compaction_count: 0,
+            last_compact_ms: None,
+            summary: None,
+            last_mode: None,
+            compression_ratio: None,
+            snapshot_count: 0,
+            project_path: None,
+            project_paths: Vec::new(),
+            partial_text: None,
+            overhead_tokens: 0,
+            provider_tokens: 0,
+            provider_tokens_at_ms: None,
+            context_window: 0,
+            compact_state: None,
+        }
+    }
+
     fn temp_repo(tag: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
             "mgt-continuity-{}-{}-{}",
@@ -364,6 +416,51 @@ mod tests {
         run_git(&dir, &["add", "base.txt"]).expect("git add 必须成功");
         run_git(&dir, &["commit", "-m", "init"]).expect("git commit 必须成功");
         dir
+    }
+
+    #[test]
+    fn compact_states_are_filtered_by_project_ownership() {
+        let _serial = crate::tests::test_serialization::lock_blocking();
+        let dir = crate::context::session::context_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        let project_a = "D:/project-a";
+        let project_b = "D:/project-b";
+        let make = |session: &str, project: Option<&str>, goal: &str| {
+            let mut ctx = test_context(session);
+            ctx.project_path = project.map(str::to_string);
+            ctx.compact_state = Some(CompactState {
+                generated_at_ms: 100,
+                active_plan: Some(ActivePlan {
+                    plan_id: goal.to_string(),
+                    title: goal.to_string(),
+                    current_step: None,
+                }),
+                ..Default::default()
+            });
+            let path = dir.join(format!("{session}.json"));
+            std::fs::write(&path, serde_json::to_string(&ctx).unwrap()).unwrap();
+            path
+        };
+        let a = make("continuity-a", Some(project_a), "goal-a");
+        let b = make("continuity-b", Some(project_b), "goal-b");
+        let unbound = make("continuity-unbound", None, "goal-unbound");
+
+        let a_states = recent_compact_states(3, Some(project_a));
+        assert_eq!(a_states.len(), 1, "只能读到项目 A 的交接状态");
+        assert_eq!(
+            a_states[0].active_plan.as_ref().unwrap().title,
+            "goal-a"
+        );
+        let unbound_states = recent_compact_states(3, None);
+        assert!(
+            unbound_states.iter().any(|state| {
+                state.active_plan.as_ref().is_some_and(|plan| plan.title == "goal-unbound")
+            }),
+            "未绑定项目的交接状态只能来自未绑定会话"
+        );
+        for path in [a, b, unbound] {
+            let _ = std::fs::remove_file(path);
+        }
     }
 
     /// 脏工作区：必须有注入，且带上真实未提交路径。

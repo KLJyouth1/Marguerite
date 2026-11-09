@@ -1,6 +1,6 @@
 {
-  "_policy": "只允许减少，不允许新增；条目数不得超过 baseline_cap。扩容须手改 CAP 并填写 raised_by/raised_reason；到期未处理或 renew_count>1 判红。",
-  "baseline_cap": 966,
+  "_policy": "每个 add/prune/update/renew 必须有 change_log 审计；条目数不得超过 baseline_cap。到期未处理或 renew_count>1 判红。",
+  "baseline_cap": 957,
   "entries": [
     {
       "file": "core/src/agent/bloom_cache.rs",
@@ -363,15 +363,6 @@
       "renew_count": 0
     },
     {
-      "file": "core/src/agent/trellis.rs",
-      "line_pattern": "1",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "core",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
       "file": "core/src/agent/turn_budget.rs",
       "line_pattern": "0.3",
       "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
@@ -679,6 +670,15 @@
     },
     {
       "file": "core/src/cli/program.rs",
+      "line_pattern": "100",
+      "reason": "CLI ledger --limit可由调用方覆盖，100仅是输出条数默认值",
+      "owner": "core",
+      "since": "2026-11-07",
+      "expires": "2026-12-07",
+      "renew_count": 0
+    },
+    {
+      "file": "core/src/cli/program.rs",
       "line_pattern": "1200",
       "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
       "owner": "core",
@@ -693,6 +693,15 @@
       "owner": "core",
       "since": "2026-11-04",
       "expires": "2026-12-04",
+      "renew_count": 0
+    },
+    {
+      "file": "core/src/cli/program.rs",
+      "line_pattern": "20",
+      "reason": "usage ledger --limit可由调用方覆盖且有clamp边界，20是展示默认值",
+      "owner": "core",
+      "since": "2026-11-07",
+      "expires": "2026-12-07",
       "renew_count": 0
     },
     {
@@ -744,15 +753,6 @@
       "file": "core/src/cli/program.rs",
       "line_pattern": "https://host:8888",
       "reason": "现存 url 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "core",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "core/src/cli/program.rs",
-      "line_pattern": "models.local",
-      "reason": "现存 domain 字面量；初始全量基线，后续迁移到常量或配置。",
       "owner": "core",
       "since": "2026-11-04",
       "expires": "2026-12-04",
@@ -912,15 +912,6 @@
       "renew_count": 0
     },
     {
-      "file": "core/src/devices/mqtt.rs",
-      "line_pattern": "127.0.0.0",
-      "reason": "现存 ip 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "core",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
       "file": "core/src/doctor/appliance.rs",
       "line_pattern": "127.0.0.1",
       "reason": "现存 ip 字面量；初始全量基线，后续迁移到常量或配置。",
@@ -1066,24 +1057,6 @@
     },
     {
       "file": "core/src/gateway/chat.rs",
-      "line_pattern": "25",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "core",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "core/src/gateway/chat.rs",
-      "line_pattern": "3",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "core",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "core/src/gateway/chat.rs",
       "line_pattern": "50",
       "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
       "owner": "core",
@@ -1095,15 +1068,6 @@
       "file": "core/src/gateway/collab.rs",
       "line_pattern": "127.0.0.1",
       "reason": "现存 ip 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "core",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "core/src/gateway/collab.rs",
-      "line_pattern": "22",
-      "reason": "现存 port 字面量；初始全量基线，后续迁移到常量或配置。",
       "owner": "core",
       "since": "2026-11-04",
       "expires": "2026-12-04",
@@ -1606,15 +1570,6 @@
     },
     {
       "file": "core/src/gateway/ops_dispatch.rs",
-      "line_pattern": "1",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "core",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "core/src/gateway/ops_dispatch.rs",
       "line_pattern": "22",
       "reason": "现存 port 字面量；初始全量基线，后续迁移到常量或配置。",
       "owner": "core",
@@ -2010,15 +1965,6 @@
       "renew_count": 0
     },
     {
-      "file": "core/src/genui/render.rs",
-      "line_pattern": "1",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "core",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
       "file": "core/src/governance/degradation_ladder.rs",
       "line_pattern": "0",
       "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
@@ -2291,15 +2237,6 @@
     {
       "file": "core/src/harness_evo/mod.rs",
       "line_pattern": "60",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "core",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "core/src/intent/rules.rs",
-      "line_pattern": "2",
       "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
       "owner": "core",
       "since": "2026-11-04",
@@ -2659,15 +2596,6 @@
     },
     {
       "file": "core/src/model/llm.rs",
-      "line_pattern": "5",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "core",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "core/src/model/llm.rs",
       "line_pattern": "http://copilot.local",
       "reason": "现存 url 字面量；初始全量基线，后续迁移到常量或配置。",
       "owner": "core",
@@ -2775,15 +2703,6 @@
       "renew_count": 0
     },
     {
-      "file": "core/src/model/router.rs",
-      "line_pattern": "1",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "core",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
       "file": "core/src/model/selector.rs",
       "line_pattern": "https://main.example",
       "reason": "现存 url 字面量；初始全量基线，后续迁移到常量或配置。",
@@ -2813,15 +2732,6 @@
     {
       "file": "core/src/ops/command.rs",
       "line_pattern": "1024",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "core",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "core/src/orchestration/member_registry.rs",
-      "line_pattern": "1",
       "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
       "owner": "core",
       "since": "2026-11-04",
@@ -3361,15 +3271,6 @@
     },
     {
       "file": "core/src/skills/loader.rs",
-      "line_pattern": "2",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "core",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "core/src/skills/loader.rs",
       "line_pattern": "30",
       "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
       "owner": "core",
@@ -3468,15 +3369,6 @@
       "renew_count": 0
     },
     {
-      "file": "core/src/terminal/pty.rs",
-      "line_pattern": "2",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "core",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
       "file": "core/src/tools/baota.rs",
       "line_pattern": "1.2.3.4",
       "reason": "现存 ip 字面量；初始全量基线，后续迁移到常量或配置。",
@@ -3551,15 +3443,6 @@
     {
       "file": "core/src/tools/builtin/browser_actions.rs",
       "line_pattern": "800",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "core",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "core/src/tools/builtin/editor.rs",
-      "line_pattern": "1",
       "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
       "owner": "core",
       "since": "2026-11-04",
@@ -4612,24 +4495,6 @@
     },
     {
       "file": "server/app/extended.py",
-      "line_pattern": "429",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "server",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "server/app/extended.py",
-      "line_pattern": "503",
-      "reason": "现存 port 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "server",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "server/app/extended.py",
       "line_pattern": "587",
       "reason": "现存 port 字面量；初始全量基线，后续迁移到常量或配置。",
       "owner": "server",
@@ -4671,6 +4536,69 @@
       "owner": "server",
       "since": "2026-11-04",
       "expires": "2026-12-04",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/multitenant/db.py",
+      "line_pattern": "5000",
+      "reason": "busy_timeout_ms是带单位且可由调用方覆盖的构造参数",
+      "owner": "server",
+      "since": "2026-11-07",
+      "expires": "2026-12-07",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/multitenant/device.py",
+      "line_pattern": "5",
+      "reason": "设备授权轮询协议默认值，写入interval_seconds并在响应interval返回",
+      "owner": "server",
+      "since": "2026-11-07",
+      "expires": "2026-12-07",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/multitenant/postgres_verify.py",
+      "line_pattern": "127.0.0.1",
+      "reason": "隔离验证虚拟身份client_ip，配合example.invalid与随机schema清理",
+      "owner": "server",
+      "since": "2026-11-07",
+      "expires": "2026-12-07",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/multitenant/postgres_verify.py",
+      "line_pattern": "30000",
+      "reason": "显式隔离PostgreSQL smoke验证的30秒预算，不是生产超时",
+      "owner": "server",
+      "since": "2026-11-07",
+      "expires": "2026-12-07",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/multitenant/postgres_verify.py",
+      "line_pattern": "http://127.0.0.1",
+      "reason": "隔离验证base_url快照，真实DSN仍必须显式来自MT_POSTGRES_DSN",
+      "owner": "server",
+      "since": "2026-11-07",
+      "expires": "2026-12-07",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/multitenant/quality.py",
+      "line_pattern": "30",
+      "reason": "标定协议要求至少30个独立实测样本，不是任意配额",
+      "owner": "server",
+      "since": "2026-11-07",
+      "expires": "2026-12-07",
+      "renew_count": 0
+    },
+    {
+      "file": "server/app/multitenant/quality.py",
+      "line_pattern": "8000",
+      "reason": "质量下限以bp命名的8000默认阈值，属于保守质量协议",
+      "owner": "server",
+      "since": "2026-11-07",
+      "expires": "2026-12-07",
       "renew_count": 0
     },
     {
@@ -6072,15 +6000,6 @@
       "file": "webui/src/components/chat/ChatModelPicker.vue",
       "line_pattern": "groups.local",
       "reason": "现存 domain 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "webui",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "webui/src/components/chat/ComposerMentionPopover.vue",
-      "line_pattern": "180",
-      "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
       "owner": "webui",
       "since": "2026-11-04",
       "expires": "2026-12-04",
@@ -8696,5 +8615,279 @@
       "expires": "2026-12-04",
       "renew_count": 0
     }
-  ]
+  ],
+  "change_log": [
+    {
+      "action": "prune",
+      "file": "core/src/agent/trellis.rs",
+      "line_pattern": "1",
+      "reason": "生产路径已从最近1ms改为history_all有界全量回放，旧字面量只留在注释/测试",
+      "source_check": "core/src/agent/trellis.rs:109-117",
+      "evidence": "docs/audit/2026-11-06-manual-sweep-buildchain.md#14.2",
+      "reviewer": "buildchain-audit",
+      "date": "2026-11-07"
+    },
+    {
+      "action": "prune",
+      "file": "core/src/cli/program.rs",
+      "line_pattern": "models.local",
+      "reason": "models.local.deploy只在注释中，生产已直接调用local_deploy函数",
+      "source_check": "core/src/cli/program.rs:2150-2166",
+      "evidence": "docs/audit/2026-11-06-manual-sweep-buildchain.md#14.2",
+      "reviewer": "buildchain-audit",
+      "date": "2026-11-07"
+    },
+    {
+      "action": "prune",
+      "file": "core/src/devices/mqtt.rs",
+      "line_pattern": "127.0.0.0",
+      "reason": "回环网段只留文档注释，生产统一复用airgap::is_loopback",
+      "source_check": "core/src/devices/mqtt.rs:69-80",
+      "evidence": "docs/audit/2026-11-06-manual-sweep-buildchain.md#14.2",
+      "reviewer": "buildchain-audit",
+      "date": "2026-11-07"
+    },
+    {
+      "action": "prune",
+      "file": "core/src/gateway/collab.rs",
+      "line_pattern": "22",
+      "reason": "SSH默认端口已提取为DEFAULT_SSH_PORT命名常量",
+      "source_check": "core/src/gateway/collab.rs:13-24",
+      "evidence": "docs/audit/2026-11-06-manual-sweep-buildchain.md#14.2",
+      "reviewer": "buildchain-audit",
+      "date": "2026-11-07"
+    },
+    {
+      "action": "prune",
+      "file": "core/src/gateway/ops_dispatch.rs",
+      "line_pattern": "1",
+      "reason": "旧object.len()+1已由RESERVED_REQUEST_FIELDS命名容量替代",
+      "source_check": "core/src/gateway/ops_dispatch.rs:192-223",
+      "evidence": "docs/audit/2026-11-06-manual-sweep-buildchain.md#14.2",
+      "reviewer": "buildchain-audit",
+      "date": "2026-11-07"
+    },
+    {
+      "action": "prune",
+      "file": "server/app/extended.py",
+      "line_pattern": "429",
+      "reason": "429是ApiError的应用频率限制状态码，扫描器已识别HTTP语义",
+      "source_check": "server/app/extended.py:400-408",
+      "evidence": "docs/audit/2026-11-06-manual-sweep-buildchain.md#14.2",
+      "reviewer": "buildchain-audit",
+      "date": "2026-11-07"
+    },
+    {
+      "action": "prune",
+      "file": "server/app/extended.py",
+      "line_pattern": "503",
+      "reason": "503是支付/SMTP未配置的ApiError状态码，扫描器已识别HTTP语义",
+      "source_check": "server/app/extended.py:291-324",
+      "evidence": "docs/audit/2026-11-06-manual-sweep-buildchain.md#14.2",
+      "reviewer": "buildchain-audit",
+      "date": "2026-11-07"
+    },
+    {
+      "action": "add",
+      "file": "core/src/cli/program.rs",
+      "line_pattern": "100",
+      "reason": "CLI ledger --limit可由调用方覆盖，100仅是输出条数默认值",
+      "source_check": "core/src/cli/program.rs:1747-1755",
+      "evidence": "docs/audit/2026-11-06-manual-sweep-buildchain.md#14.1",
+      "reviewer": "buildchain-audit",
+      "date": "2026-11-07"
+    },
+    {
+      "action": "add",
+      "file": "core/src/cli/program.rs",
+      "line_pattern": "20",
+      "reason": "usage ledger --limit可由调用方覆盖且有clamp边界，20是展示默认值",
+      "source_check": "core/src/cli/program.rs:2084-2092",
+      "evidence": "docs/audit/2026-11-06-manual-sweep-buildchain.md#14.1",
+      "reviewer": "buildchain-audit",
+      "date": "2026-11-07"
+    },
+    {
+      "action": "add",
+      "file": "server/app/multitenant/db.py",
+      "line_pattern": "5000",
+      "reason": "busy_timeout_ms是带单位且可由调用方覆盖的构造参数",
+      "source_check": "server/app/multitenant/db.py:96-115",
+      "evidence": "docs/audit/2026-11-06-manual-sweep-buildchain.md#14.1",
+      "reviewer": "buildchain-audit",
+      "date": "2026-11-07"
+    },
+    {
+      "action": "add",
+      "file": "server/app/multitenant/device.py",
+      "line_pattern": "5",
+      "reason": "设备授权轮询协议默认值，写入interval_seconds并在响应interval返回",
+      "source_check": "server/app/multitenant/device.py:19-36",
+      "evidence": "docs/audit/2026-11-06-manual-sweep-buildchain.md#14.1",
+      "reviewer": "buildchain-audit",
+      "date": "2026-11-07"
+    },
+    {
+      "action": "add",
+      "file": "server/app/multitenant/postgres_verify.py",
+      "line_pattern": "30000",
+      "reason": "显式隔离PostgreSQL smoke验证的30秒预算，不是生产超时",
+      "source_check": "server/app/multitenant/postgres_verify.py:27-55",
+      "evidence": "docs/audit/2026-11-06-manual-sweep-buildchain.md#14.1",
+      "reviewer": "buildchain-audit",
+      "date": "2026-11-07"
+    },
+    {
+      "action": "add",
+      "file": "server/app/multitenant/postgres_verify.py",
+      "line_pattern": "127.0.0.1",
+      "reason": "隔离验证虚拟身份client_ip，配合example.invalid与随机schema清理",
+      "source_check": "server/app/multitenant/postgres_verify.py:66-75",
+      "evidence": "docs/audit/2026-11-06-manual-sweep-buildchain.md#14.1",
+      "reviewer": "buildchain-audit",
+      "date": "2026-11-07"
+    },
+    {
+      "action": "add",
+      "file": "server/app/multitenant/postgres_verify.py",
+      "line_pattern": "http://127.0.0.1",
+      "reason": "隔离验证base_url快照，真实DSN仍必须显式来自MT_POSTGRES_DSN",
+      "source_check": "server/app/multitenant/postgres_verify.py:66-75",
+      "evidence": "docs/audit/2026-11-06-manual-sweep-buildchain.md#14.1",
+      "reviewer": "buildchain-audit",
+      "date": "2026-11-07"
+    },
+    {
+      "action": "add",
+      "file": "server/app/multitenant/quality.py",
+      "line_pattern": "8000",
+      "reason": "质量下限以bp命名的8000默认阈值，属于保守质量协议",
+      "source_check": "server/app/multitenant/quality.py:14-22",
+      "evidence": "docs/audit/2026-11-06-manual-sweep-buildchain.md#14.1",
+      "reviewer": "buildchain-audit",
+      "date": "2026-11-07"
+    },
+    {
+      "action": "add",
+      "file": "server/app/multitenant/quality.py",
+      "line_pattern": "30",
+      "reason": "标定协议要求至少30个独立实测样本，不是任意配额",
+      "source_check": "server/app/multitenant/quality.py:14-22",
+      "evidence": "docs/audit/2026-11-06-manual-sweep-buildchain.md#14.1",
+      "reviewer": "buildchain-audit",
+      "date": "2026-11-07"
+    },
+    {
+      "action": "prune",
+      "file": "core/src/genui/render.rs",
+      "line_pattern": "1",
+      "reason": "rule_change：扫描器新增 Vec::with_capacity(len + 1|2) 预分配豁免；字面量仍在 HEAD L246 的 `Vec::with_capacity(... area.width as usize + 1 ...)`，未被修复，不是 vanished。若该豁免被回退，本条会重新变红。取证见文档 §2/§3。",
+      "source_check": "scripts/check-hardcoded-values.py",
+      "evidence": "docs/audit/2026-11-09-gate-hardening.md",
+      "reviewer": "trae-agent",
+      "date": "2026-11-09"
+    },
+    {
+      "action": "prune",
+      "file": "core/src/intent/rules.rs",
+      "line_pattern": "2",
+      "reason": "rule_change：扫描器新增 Vec::with_capacity(len + 1|2) 预分配豁免；字面量仍在 HEAD L195 的 `Vec::with_capacity(pattern.len() + 2)`，未被修复，不是 vanished。若该豁免被回退，本条会重新变红。取证见文档 §2/§3。",
+      "source_check": "scripts/check-hardcoded-values.py",
+      "evidence": "docs/audit/2026-11-09-gate-hardening.md",
+      "reviewer": "trae-agent",
+      "date": "2026-11-09"
+    },
+    {
+      "action": "prune",
+      "file": "core/src/model/router.rs",
+      "line_pattern": "1",
+      "reason": "rule_change：扫描器新增 Vec::with_capacity(len + 1|2) 预分配豁免；字面量仍在 HEAD L424 的 `Vec::with_capacity(backends.len() + 1)`，未被修复，不是 vanished。若该豁免被回退，本条会重新变红。取证见文档 §2/§3。",
+      "source_check": "scripts/check-hardcoded-values.py",
+      "evidence": "docs/audit/2026-11-09-gate-hardening.md",
+      "reviewer": "trae-agent",
+      "date": "2026-11-09"
+    },
+    {
+      "action": "prune",
+      "file": "core/src/orchestration/member_registry.rs",
+      "line_pattern": "1",
+      "reason": "rule_change：扫描器新增 Vec::with_capacity(len + 1|2) 预分配豁免；字面量仍在 HEAD L332 的 `Vec::with_capacity(members.len() + 1)`，未被修复，不是 vanished。若该豁免被回退，本条会重新变红。取证见文档 §2/§3。",
+      "source_check": "scripts/check-hardcoded-values.py",
+      "evidence": "docs/audit/2026-11-09-gate-hardening.md",
+      "reviewer": "trae-agent",
+      "date": "2026-11-09"
+    },
+    {
+      "action": "prune",
+      "file": "core/src/skills/loader.rs",
+      "line_pattern": "2",
+      "reason": "rule_change：扫描器新增 Vec::with_capacity(len + 1|2) 预分配豁免；字面量仍在 HEAD L365 的 `Vec::with_capacity(s.len() + 2)`，未被修复，不是 vanished。若该豁免被回退，本条会重新变红。取证见文档 §2/§3。",
+      "source_check": "scripts/check-hardcoded-values.py",
+      "evidence": "docs/audit/2026-11-09-gate-hardening.md",
+      "reviewer": "trae-agent",
+      "date": "2026-11-09"
+    },
+    {
+      "action": "prune",
+      "file": "core/src/terminal/pty.rs",
+      "line_pattern": "2",
+      "reason": "rule_change：扫描器新增 Vec::with_capacity(len + 1|2) 预分配豁免；字面量仍在 HEAD L328 的 `Vec::with_capacity(data.len() + 2)`，未被修复，不是 vanished。若该豁免被回退，本条会重新变红。取证见文档 §2/§3。",
+      "source_check": "scripts/check-hardcoded-values.py",
+      "evidence": "docs/audit/2026-11-09-gate-hardening.md",
+      "reviewer": "trae-agent",
+      "date": "2026-11-09"
+    },
+    {
+      "action": "prune",
+      "file": "core/src/tools/builtin/editor.rs",
+      "line_pattern": "1",
+      "reason": "rule_change：扫描器新增 Vec::with_capacity(len + 1|2) 预分配豁免；字面量仍在 HEAD L264 的 `Vec::with_capacity(lines.len() + 1)`，未被修复，不是 vanished。若该豁免被回退，本条会重新变红。取证见文档 §2/§3。",
+      "source_check": "scripts/check-hardcoded-values.py",
+      "evidence": "docs/audit/2026-11-09-gate-hardening.md",
+      "reviewer": "trae-agent",
+      "date": "2026-11-09"
+    },
+    {
+      "action": "prune",
+      "file": "core/src/gateway/chat.rs",
+      "line_pattern": "25",
+      "reason": "test_only：from_millis(25) 只在 #[cfg(test)] mod tests（L4536 起）内 L4748，不属于出货代码 magic；工作区扫描器的撇号词法同时屏蔽了该区间，取证见文档 §4。",
+      "source_check": "scripts/check-hardcoded-values.py",
+      "evidence": "docs/audit/2026-11-09-gate-hardening.md",
+      "reviewer": "trae-agent",
+      "date": "2026-11-09"
+    },
+    {
+      "action": "prune",
+      "file": "core/src/gateway/chat.rs",
+      "line_pattern": "3",
+      "reason": "test_only：for attempt in 1..=3 只在 #[cfg(test)] mod tests（L4536 起）内 L4743，不属于出货代码 magic；同上。",
+      "source_check": "scripts/check-hardcoded-values.py",
+      "evidence": "docs/audit/2026-11-09-gate-hardening.md",
+      "reviewer": "trae-agent",
+      "date": "2026-11-09"
+    },
+    {
+      "action": "prune",
+      "file": "core/src/model/llm.rs",
+      "line_pattern": "5",
+      "reason": "test_only：timeout_secs: 5 只在 #[tokio::test]（L5948 起）函数体 L5959 内，按设计被 mask，不属于出货代码 magic。",
+      "source_check": "scripts/check-hardcoded-values.py",
+      "evidence": "docs/audit/2026-11-09-gate-hardening.md",
+      "reviewer": "trae-agent",
+      "date": "2026-11-09"
+    },
+    {
+      "action": "prune",
+      "file": "webui/src/components/chat/ComposerMentionPopover.vue",
+      "line_pattern": "180",
+      "reason": "vanished：HEAD L111 的 setTimeout(..., 180) 已改为命名常量 MENTION_DEBOUNCE_MS = 120（工作区 L43），全文不再出现 180；这是一次未提交的 mention 防抖重构，无 commit 可引，取证见文档 §2 第 11 行。",
+      "source_check": "scripts/check-hardcoded-values.py",
+      "evidence": "docs/audit/2026-11-09-gate-hardening.md",
+      "reviewer": "trae-agent",
+      "date": "2026-11-09"
+    }
+  ],
+  "raised_by": "buildchain-audit",
+  "raised_reason": "2026-11-07逐项语义复核：9条合理新增、7条失效prune；4条真实缺陷提取常量，13条误报由扫描器修复，无整体刷新。"
 }

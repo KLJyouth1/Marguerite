@@ -101,7 +101,9 @@ export function useChatEscalations(options: UseChatEscalationsOptions) {
       const list = (result as { escalations?: unknown[] })?.escalations || []
       for (const raw of list) {
         const event = normalizeEscalation(raw)
-        if (event) enqueue(event)
+        // `escalation.pending` is process-wide; recovery must apply the same
+        // session fence as live frames or another chat's prompt appears here.
+        if (event && (!event.session || event.session === sessionKey.value)) enqueue(event)
       }
     } catch {
       // pending 拉取是兜底恢复，失败不阻塞事件流

@@ -12,6 +12,24 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import i18n, { loadLocaleMessages } from '@/i18n'
 import ChatEffortSlider from '@/components/chat/ChatEffortSlider.vue'
 import type { EffortLevel } from '@/types/effort'
+import type { ModelCapabilityContract } from '@/types/modelCapability'
+
+const FULL_CAPABILITY: ModelCapabilityContract = {
+  thinking: {
+    protocol: 'reasoning_effort',
+    efforts: {
+      off: {}, normal: { effort: 'low' }, deep: { effort: 'medium' },
+      xhigh: { effort: 'high' }, max: { effort: 'high' },
+    },
+  },
+  context: {
+    default_tokens: 128_000,
+    max_tokens: 1_000_000,
+    max_output_tokens: 64_000,
+    activation: { kind: 'automatic' },
+  },
+  cache: { semantics: 'automatic' },
+}
 
 let app: App<Element> | null = null
 
@@ -37,9 +55,9 @@ async function mount(opts: MountOpts = {}) {
   const Comp = {
     components: { ChatEffortSlider },
     setup() {
-      return { level: opts.level ?? 'off', disabled: opts.disabled ?? false }
+      return { level: opts.level ?? 'off', disabled: opts.disabled ?? false, capability: FULL_CAPABILITY }
     },
-    template: `<ChatEffortSlider :model-value="level" :disabled="disabled" @update:model-value="onPick" />`,
+    template: `<ChatEffortSlider :model-value="level" :disabled="disabled" :capability="capability" @update:model-value="onPick" />`,
     data() {
       return { events: [] as EffortLevel[] }
     },
@@ -85,11 +103,11 @@ describe('ChatEffortSlider', () => {
     expect(trigger(el).textContent).toContain('深度')
   })
 
-  it('点开面板后刻度标签反映四档', async () => {
+  it('点开面板后刻度标签反映五档', async () => {
     const { el } = await mount()
     await openPanel(el)
     const labels = [...el.querySelectorAll('.effort-scale__item')].map((n) => n.textContent?.trim())
-    expect(labels).toEqual(['关闭', '常规', '深度', '极限'])
+    expect(labels).toEqual(['关闭', '常规', '深度', '高强度', '极限'])
   })
 
   it('拖动过程中不 emit，松手才吸附到最近档位', async () => {
@@ -191,7 +209,7 @@ describe('ChatEffortSlider', () => {
     const thumb = el.querySelector('.effort-track__thumb') as HTMLElement
     expect(thumb.getAttribute('role')).toBe('slider')
     expect(thumb.getAttribute('aria-valuemin')).toBe('0')
-    expect(thumb.getAttribute('aria-valuemax')).toBe('3')
+    expect(thumb.getAttribute('aria-valuemax')).toBe('4')
     expect(thumb.getAttribute('aria-valuenow')).toBe('2')
     expect(thumb.getAttribute('aria-valuetext')).toBe('深度')
   })

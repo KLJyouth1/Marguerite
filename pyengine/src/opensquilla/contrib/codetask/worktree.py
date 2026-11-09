@@ -119,7 +119,13 @@ def _current_branch(path: Path) -> str:
 
 def _branch_exists(repo: Path, branch: str) -> bool:
     r = _git(["rev-parse", "--verify", "--quiet", f"refs/heads/{branch}"], repo)
-    return r.returncode == 0
+    if r.returncode == 0:
+        return True
+    if r.returncode == 1:
+        return False
+    raise WorktreeError(
+        f"could not inspect task branch {branch}: {(r.stderr or '').strip()[-300:]}"
+    )
 
 
 def _validate_repo(repo: str | Path) -> Path:
@@ -338,36 +344,41 @@ def collect_task_diff(repo: str | Path, task_id: str) -> tuple[int, str, str]:
 
 def _branch_has_new_commits(repo: Path, base_commit: str, branch: str) -> bool:
     r = _git(["rev-list", "--count", f"{base_commit}..{branch}"], repo)
+    if r.returncode != 0:
+        raise WorktreeError(
+            f"could not inspect task branch commits: {(r.stderr or '').strip()[-300:]}"
+        )
     try:
-        return int(r.stdout.strip() or "0") > 0
-    except ValueError:
-        return False
+        return int(r.stdout.strip()) > 0
+    except ValueError as exc:
+        raise WorktreeError("git rev-list returned an invalid commit count") from exc
 
 
 def _cleanup_worktree(repo_path: Path, wt: TaskWorktree) -> bool:
-    """Remove the worktree dir (force, prune-retry) and delete its branch.
-
-    Registry entry is dropped regardless; returns whether the dir removal
-    actually succeeded.
-    """
-    ok = True
+    """Remove the worktree and branch, preserving recovery state on failure."""
     if Path(wt.path).exists():
         r = _git(["worktree", "remove", "--force", str(wt.path)], repo_path)
         if r.returncode != 0:
             # A stale/locked worktree (dead process handle) needs a prune
-            # first; one retry, then report honestly.
+            # first; one retry, then preserve the branch and registry on failure.
             _git(["worktree", "prune"], repo_path)
             r = _git(["worktree", "remove", "--force", str(wt.path)], repo_path)
-        ok = r.returncode == 0
-        if not ok:
+        if r.returncode != 0:
             logger.warning(
                 "worktree remove failed for %s: %s", wt.path, (r.stderr or "").strip()[-200:]
             )
-    _git(["branch", "-D", wt.branch], repo_path)  # already-deleted branch: ignore rc
+            return False
+    if _branch_exists(repo_path, wt.branch):
+        r = _git(["branch", "-D", wt.branch], repo_path)
+        if r.returncode != 0:
+            logger.warning(
+                "branch delete failed for %s: %s", wt.branch, (r.stderr or "").strip()[-200:]
+            )
+            return False
     entries = _load_registry()
     entries.pop(wt.task_id, None)
     _save_registry(entries)
-    return ok
+    return True
 
 
 def _merge_worktree(repo_path: Path, wt: TaskWorktree, cleanup: bool) -> FinishResult:
@@ -393,6 +404,11 @@ def _merge_worktree(repo_path: Path, wt: TaskWorktree, cleanup: bool) -> FinishR
         )
 
     live = Path(wt.path).exists()
+    if live and workspace.is_dirty(Path(wt.path)):
+        raise WorktreeError(
+            "task worktree has uncommitted changes; commit or collect and preserve them "
+            "before merging and cleaning up"
+        )
     # The merge itself works from the branch alone; a lost worktree dir
     # (rescue-merge) is fine because the branch has no checkout anymore.
     m = _git(
@@ -421,45 +437,45 @@ def _merge_worktree(repo_path: Path, wt: TaskWorktree, cleanup: bool) -> FinishR
 
 
 def _abandon_worktree(repo_path: Path, wt: TaskWorktree) -> FinishResult:
-    # Export the diff FIRST, fail-closed on loss: if the branch holds commits
-    # we could not save, refuse to delete anything (keep the scene).
+    # Export every change FIRST. Any collection or write failure keeps the scene,
+    # including when the branch has no commits but the worktree is dirty.
     patch_path: Path | None = None
     has_commits = _branch_has_new_commits(repo_path, wt.base_commit, wt.branch)
-    try:
-        _, _, patch = collect_task_diff(repo_path, wt.task_id)
-        if patch.strip():
-            dest_dir = worktrees_root() / ABANDONED_DIRNAME
-            dest_dir.mkdir(parents=True, exist_ok=True)
-            candidate = dest_dir / f"{wt.task_id}.patch"
-            if len(patch.encode("utf-8")) > MAX_ABANDONED_PATCH_BYTES:
-                if has_commits:
-                    raise WorktreeError(
-                        "abandoned diff exceeds "
-                        f"{MAX_ABANDONED_PATCH_BYTES} bytes and was not saved; "
-                        "branch and worktree kept — export manually before abandoning"
-                    )
-                logger.warning("abandoned diff for %s too large to keep", wt.task_id)
-            else:
-                candidate.write_text(patch, encoding="utf-8")
-                patch_path = candidate
-        elif has_commits:
-            # Commits on the branch but no textual diff: pathological (e.g.
-            # merge-only branch) — keep everything rather than lose history.
+    _, _, patch = collect_task_diff(repo_path, wt.task_id)
+    if patch.strip():
+        dest_dir = worktrees_root() / ABANDONED_DIRNAME
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        candidate = dest_dir / f"{wt.task_id}.patch"
+        if len(patch.encode("utf-8")) > MAX_ABANDONED_PATCH_BYTES:
             raise WorktreeError(
-                "branch has commits but produced an empty diff; "
-                "branch and worktree kept — inspect manually before abandoning"
+                "abandoned diff exceeds "
+                f"{MAX_ABANDONED_PATCH_BYTES} bytes and was not saved; "
+                "branch and worktree kept — export manually before abandoning"
             )
-    except WorktreeError:
-        if has_commits:
-            raise  # never abandon away commits we could not export
-        logger.warning("abandon diff export failed for %s (no commits to lose)", wt.task_id)
+        candidate.write_text(patch, encoding="utf-8")
+        patch_path = candidate
+    elif has_commits:
+        # Commits on the branch but no textual diff: pathological (e.g.
+        # merge-only branch) — keep everything rather than lose history.
+        raise WorktreeError(
+            "branch has commits but produced an empty diff; "
+            "branch and worktree kept — inspect manually before abandoning"
+        )
 
     cleaned = _cleanup_worktree(repo_path, wt)
-    detail = (
-        f"worktree and branch removed; diff kept at {patch_path}"
-        if patch_path
-        else "worktree and branch removed (nothing to keep)"
-    )
+    if cleaned:
+        detail = (
+            f"worktree and branch removed; diff kept at {patch_path}"
+            if patch_path
+            else "worktree and branch removed (nothing to keep)"
+        )
+    else:
+        detail = (
+            f"cleanup incomplete; remaining worktree/branch state kept for retry; "
+            f"diff kept at {patch_path}"
+            if patch_path
+            else "cleanup incomplete; worktree and branch kept for retry"
+        )
     return FinishResult(
         task_id=wt.task_id,
         action="abandon",

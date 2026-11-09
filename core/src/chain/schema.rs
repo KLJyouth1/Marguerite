@@ -158,25 +158,41 @@ impl ChainContext {
 
     /// 字符串插值：`$var` → vars；`{{sN.output}}` / `{{sN.error}}` → 步骤结果
     pub fn interpolate_str(&self, s: &str) -> String {
-        let mut out = s.to_string();
+        let mut replacements: Vec<(String, String)> = Vec::new();
         for (id, output) in &self.outputs {
             let key_out = format!("{{{{{}.output}}}}", id);
             let key_err = format!("{{{{{}.error}}}}", id);
             match (&output.error, &output.value) {
-                (Some(e), _) => {
-                    out = out.replace(&key_out, e);
-                    out = out.replace(&key_err, e);
+                (Some(error), _) => {
+                    replacements.push((key_out, error.clone()));
+                    replacements.push((key_err, error.clone()));
                 }
-                (None, v) => {
-                    let repl = json_to_plain(v);
-                    out = out.replace(&key_out, &repl);
-                    out = out.replace(&key_err, "");
+                (None, value) => {
+                    replacements.push((key_out, json_to_plain(value)));
+                    replacements.push((key_err, String::new()));
                 }
             }
         }
-        for (k, v) in &self.vars {
-            let key = format!("${k}");
-            out = out.replace(&key, &json_to_plain(v));
+        for (key, value) in &self.vars {
+            replacements.push((format!("${key}"), json_to_plain(value)));
+        }
+        // 长键优先 + 单遍消费：$file2 不会被 $file 截断，替换值里的 $file 也不会二次展开。
+        replacements.sort_by_key(|(key, _)| std::cmp::Reverse(key.len()));
+
+        let mut out = String::with_capacity(s.len());
+        let mut pos = 0usize;
+        while pos < s.len() {
+            if let Some((key, value)) = replacements
+                .iter()
+                .find(|(key, _)| s[pos..].starts_with(key))
+            {
+                out.push_str(value);
+                pos += key.len();
+                continue;
+            }
+            let ch = s[pos..].chars().next().expect("pos 必须落在字符边界");
+            out.push(ch);
+            pos += ch.len_utf8();
         }
         out
     }
@@ -232,6 +248,21 @@ mod tests {
         ctx.outputs.insert("s1".into(), StepOutput::failure("boom"));
         assert_eq!(ctx.interpolate_str("{{s1.output}}"), "boom");
         assert_eq!(ctx.interpolate_str("{{s1.error}}"), "boom");
+    }
+
+    #[test]
+    fn test_interpolate_is_single_pass_and_longest_key_first() {
+        let ctx = ChainContext::new(HashMap::from([
+            ("file".into(), serde_json::json!("short.rs")),
+            ("file2".into(), serde_json::json!("long.rs")),
+            ("literal".into(), serde_json::json!("$file must stay literal")),
+        ]));
+        assert_eq!(ctx.interpolate_str("$file2 / $file"), "long.rs / short.rs");
+        assert_eq!(
+            ctx.interpolate_str("$literal"),
+            "$file must stay literal",
+            "替换值里的变量不得被二次展开"
+        );
     }
 
     #[test]

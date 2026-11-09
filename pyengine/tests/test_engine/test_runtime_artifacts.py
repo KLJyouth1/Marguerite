@@ -17,6 +17,7 @@ from pptx import Presentation
 from opensquilla.artifacts import ArtifactStore, artifact_payload
 from opensquilla.engine.artifact_delivery import (
     artifact_delivery_publish_target_key,
+    attached_plan_run_ready_for_auto_publish,
     auto_publish_omitted_workspace_artifacts,
 )
 from opensquilla.engine.runtime import TurnRunner
@@ -1100,6 +1101,131 @@ async def test_repeated_cancel_persists_completed_artifact_and_interrupted_trans
             with contextlib.suppress(asyncio.CancelledError):
                 await task
         await storage.close()
+
+
+@pytest.mark.asyncio
+async def test_plan_run_delivery_phase_auto_publish_current_behavior(tmp_path) -> None:
+    """Record the pre-completion delivery phase before deciding whether it is a defect."""
+
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    target = workspace / "result.html"
+    target.write_text("<title>Verified result</title>", encoding="utf-8")
+    run = SimpleNamespace(
+        run_id="run-delivery-phase",
+        status="running",
+        active_task_id="task-delivery-phase",
+        current_step_id=None,
+        step_states=[{"step_id": "step-1", "status": "completed"}],
+    )
+
+    class _Storage:
+        async def get_plan_run(self, run_id: str):
+            assert run_id == run.run_id
+            return run
+
+    ctx = ToolContext(
+        is_owner=True,
+        caller_kind=CallerKind.WEB,
+        workspace_dir=str(workspace),
+        artifact_media_root=str(tmp_path / "media"),
+        artifact_session_id="session-delivery-phase",
+        session_key="agent:main:webchat:delivery-phase",
+        task_id="task-delivery-phase",
+        plan_run_id=run.run_id,
+        plan_storage=_Storage(),
+    )
+    ctx.workspace_file_writes.append(
+        {
+            "created": True,
+            "path": str(target),
+            "relative_path": target.name,
+            "name": target.name,
+        }
+    )
+
+    ready = await attached_plan_run_ready_for_auto_publish(ctx)
+    result = auto_publish_omitted_workspace_artifacts(
+        ctx,
+        final_text="Created result.html for you.",
+        attached_plan_run_ready=ready,
+    )
+
+    # Characterization only: the final checkpoint deliberately keeps the run
+    # running until TaskRuntime finalizes the turn. Do not silently rewrite this
+    # to the desired behavior before tracing that completion contract.
+    assert ready is True
+    assert len(result.artifacts) == 1
+    assert run.status == "running"
+    print(
+        "PYTHON_PLAN_RUN_CURRENT "
+        f"ready={ready} published={len(result.artifacts)} status={run.status}"
+    )
+
+
+@pytest.mark.asyncio
+async def test_plan_run_auto_publish_preflights_all_artifacts_before_any_commit(tmp_path) -> None:
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    valid = workspace / "valid.pptx"
+    presentation = Presentation()
+    presentation.slides.add_slide(presentation.slide_layouts[1])
+    presentation.save(valid)
+    invalid = workspace / "invalid.pptx"
+    invalid.write_bytes(b"not an OOXML package")
+    run = SimpleNamespace(
+        run_id="run-preflight",
+        status="running",
+        active_task_id="task-preflight",
+        current_step_id=None,
+        step_states=[{"step_id": "step-1", "status": "completed"}],
+    )
+
+    class _Storage:
+        async def get_plan_run(self, run_id: str):
+            assert run_id == run.run_id
+            return run
+
+    ctx = ToolContext(
+        is_owner=True,
+        caller_kind=CallerKind.WEB,
+        workspace_dir=str(workspace),
+        artifact_media_root=str(tmp_path / "media"),
+        artifact_session_id="session-preflight",
+        session_key="agent:main:webchat:preflight",
+        task_id="task-preflight",
+        plan_run_id=run.run_id,
+        plan_storage=_Storage(),
+    )
+    for target in (valid, invalid):
+        ctx.workspace_file_writes.append(
+            {
+                "created": True,
+                "path": str(target),
+                "relative_path": target.name,
+                "name": target.name,
+            }
+        )
+
+    ready = await attached_plan_run_ready_for_auto_publish(ctx)
+    result = auto_publish_omitted_workspace_artifacts(
+        ctx,
+        final_text="Created valid.pptx and invalid.pptx for you.",
+        attached_plan_run_ready=ready,
+    )
+
+    assert ready is True
+    assert result.failure_summaries, "无效 PPTX 必须被预检拒绝"
+    assert result.artifacts == [], (
+        "任何产物未通过验收前不得发布其它产物："
+        f"published={len(result.artifacts)}"
+    )
+    assert ctx.published_artifacts == [], "验收失败时不得留下提前发布的产物"
+    print(
+        "PYTHON_PLAN_RUN_PREFLIGHT "
+        f"ready={ready} published={len(result.artifacts)} "
+        f"failures={len(result.failure_summaries)} status={run.status}"
+    )
 
 
 def test_auto_publish_validates_and_publishes_pptx_from_same_bytes(

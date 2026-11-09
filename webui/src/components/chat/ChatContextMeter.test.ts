@@ -6,10 +6,10 @@ import ChatContextMeter from './ChatContextMeter.vue'
 
 const mounted: App[] = []
 
-function mount(status: unknown) {
+function mount(status: unknown, extra: Record<string, unknown> = {}) {
   const el = document.createElement('div')
   document.body.appendChild(el)
-  const app = createApp(ChatContextMeter, { status })
+  const app = createApp(ChatContextMeter, { status, ...extra })
   app.use(i18n)
   app.mount(el)
   mounted.push(app)
@@ -124,5 +124,56 @@ describe('ChatContextMeter', () => {
     })
     await nextTick()
     expect(el.querySelector('[data-testid="context-meter-window-approx"]')).not.toBeNull()
+  })
+
+  const capability = {
+    thinking: { protocol: 'disabled', efforts: {} },
+    context: {
+      default_tokens: 262_144,
+      max_tokens: 1_048_576,
+      max_output_tokens: 128_000,
+      activation: { kind: 'automatic' },
+    },
+    cache: { semantics: 'automatic' },
+  }
+
+  it('offers one-click expansion to the model maximum and emits the token count', async () => {
+    let activated: number | null = null
+    const el = mount({
+      contextTokens: 10_000,
+      contextWindowTokens: 262_144,
+      tier: 'normal',
+    }, {
+      capability,
+      'onActivate-window': (tokens: number) => { activated = tokens },
+    })
+    await nextTick()
+
+    const button = el.querySelector('[data-testid="context-window-expand"]') as HTMLButtonElement | null
+    expect(button).not.toBeNull()
+    expect(button?.textContent).toContain('1M')
+    button?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await nextTick()
+    expect(activated).toBe(1_048_576)
+  })
+
+  it('does not offer expansion when the session already uses the model maximum', async () => {
+    const el = mount({
+      contextTokens: 10_000,
+      contextWindowTokens: 1_048_576,
+      tier: 'normal',
+    }, { capability })
+    await nextTick()
+    expect(el.querySelector('[data-testid="context-window-expand"]')).toBeNull()
+  })
+
+  it('does not invent an expansion target when the model capability is unknown', async () => {
+    const el = mount({
+      contextTokens: 10_000,
+      contextWindowTokens: 262_144,
+      tier: 'normal',
+    })
+    await nextTick()
+    expect(el.querySelector('[data-testid="context-window-expand"]')).toBeNull()
   })
 })

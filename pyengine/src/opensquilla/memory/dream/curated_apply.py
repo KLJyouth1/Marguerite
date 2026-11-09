@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from opensquilla.memory.archive import atomic_write_text
 from opensquilla.memory.dream.models import (
     ApplyPromotionResult,
     PromotionPatch,
@@ -96,8 +97,7 @@ def apply_promotion_patch(
         )
     changed = next_content != content
     if changed and not dry_run:
-        memory_path.parent.mkdir(parents=True, exist_ok=True)
-        memory_path.write_text(next_content, encoding="utf-8")
+        atomic_write_text(memory_path, next_content)
     return ApplyPromotionResult(
         applied=0 if dry_run else applied,
         skipped=skipped,

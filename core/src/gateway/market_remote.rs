@@ -82,16 +82,17 @@ async fn fetch_text(url: &str) -> Result<String, String> {
 }
 
 /// 生效的索引地址：环境变量 > config.yaml `plugins.registry_url`。
-pub fn registry_url() -> String {
+/// 配置读取或解析失败必须保留原因，不能冒充“未配置”。
+pub fn registry_url() -> Result<String, String> {
     if let Ok(v) = std::env::var("MARGUERITE_PLUGIN_REGISTRY") {
         let t = v.trim().to_string();
         if !t.is_empty() {
-            return t;
+            return Ok(t);
         }
     }
     crate::persistence::config::Config::load()
         .map(|c| c.plugins.registry_url.trim().to_string())
-        .unwrap_or_default()
+        .map_err(|e| format!("读取插件索引配置失败: {e}"))
 }
 
 /// 从索引 JSON 里取出条目数组（容忍 `plugins` / `items` / 裸数组）。
@@ -135,7 +136,17 @@ pub(crate) fn entry_is_contained(manifest_json: &Value) -> Result<(), String> {
 /// params: `{ q?: string }`。未配置索引时**明确告诉用户在哪里配置**，
 /// 不返回空列表冒充"没搜到"。
 pub async fn remote_search(params: &Value) -> Result<Value, RpcError> {
-    let url = registry_url();
+    let url = match registry_url() {
+        Ok(url) => url,
+        Err(e) => {
+            return Ok(json!({
+                "success": false,
+                "code": "REGISTRY_LOAD_FAILED",
+                "message": e,
+                "items": [],
+            }))
+        }
+    };
     if url.is_empty() {
         return Ok(json!({
             "success": false,

@@ -127,7 +127,9 @@ fn declared_or_inferred_timeout(
         .and_then(|value| value.trim().parse::<u64>().ok())
         .filter(|secs| *secs > 0)
     {
-        return Some(Duration::from_secs((secs + MARGIN_SECS).min(MAX_SECS)));
+        return Some(Duration::from_secs(
+            secs.saturating_add(MARGIN_SECS).min(MAX_SECS),
+        ));
     }
     if name == "shell_exec" {
         let command = arguments.get("command")?.to_ascii_lowercase();
@@ -762,6 +764,16 @@ impl ToolCycle {
         // 回合锚点必须跨 `tokio::spawn` 重新注入（task-local 不继承）；
         // 取不到时保持与串行路径一致的旧降级行为。
         let turn_anchor = crate::session::turn_anchor::current();
+        // 思考档位同理：工具内部的 LLM 调用（research / vision 等）在 spawn 出来的
+        // 任务里读 `current_turn_effort()`，不重新注入就会退回构造器兜底档，
+        // 用户本轮拖到哪一档都无效。
+        let turn_effort = crate::model::thinking::current_turn_effort();
+        // 用量/产物归属同理：`SESSION` / `METER_SESSION` / `RUN_ID` 也是 task-local。
+        // 工具内部的 LLM 调用按 `current_session()` 记账、文件工具按它登记产物；
+        // 不重新注入时串行路径能记到本会话，并行路径却落进空会话（产物列表与会话用量都漏）。
+        let usage_session = crate::usage::SESSION.try_with(|s| s.clone()).ok();
+        let usage_meter = crate::usage::METER_SESSION.try_with(|s| s.clone()).ok();
+        let usage_run = crate::usage::current_run();
 
         for call in tool_calls {
             let sem = semaphore.clone();
@@ -775,6 +787,10 @@ impl ToolCycle {
             let cache = self.tool_cache.clone();
             let session_key = self.session_key.clone();
             let anchor = turn_anchor.clone();
+            let effort = turn_effort;
+            let usage_session = usage_session.clone();
+            let usage_meter = usage_meter.clone();
+            let usage_run = usage_run.clone();
             let unattended = self.unattended;
             let approval_gate = self.approval_gate.clone();
             let workspace = self.workspace.clone();
@@ -798,10 +814,31 @@ impl ToolCycle {
                     &args,
                     timeout,
                 );
-                match anchor {
-                    Some(anchor) => crate::session::turn_anchor::scope(anchor, fut).await,
-                    None => fut.await,
-                }
+                let anchored = async move {
+                    match anchor {
+                        Some(anchor) => crate::session::turn_anchor::scope(anchor, fut).await,
+                        None => fut.await,
+                    }
+                };
+                let metered = async move {
+                    match usage_meter {
+                        Some(meter) => crate::usage::METER_SESSION.scope(meter, anchored).await,
+                        None => anchored.await,
+                    }
+                };
+                let attributed = async move {
+                    match usage_session {
+                        Some(session) => crate::usage::SESSION.scope(session, metered).await,
+                        None => metered.await,
+                    }
+                };
+                let costed = async move {
+                    match usage_run {
+                        Some(run) => crate::usage::RUN_ID.scope(run, attributed).await,
+                        None => attributed.await,
+                    }
+                };
+                crate::model::thinking::scoped_effort(effort, costed).await
             });
 
             handles.push(handle);
@@ -1014,7 +1051,7 @@ async fn dispatch_cached(
         let reg = registry.clone();
         let t = timeout;
         let comp = compressor.clone();
-        return cache
+        let result = cache
             .execute_cached(&key_tool, &key_args, move || {
                 let reg = reg.clone();
                 let exec_args = exec_args.clone();
@@ -1043,6 +1080,12 @@ async fn dispatch_cached(
                 }
             })
             .await;
+        if !cache.is_cachable(name) {
+            // 非缓存工具可能改变文件、Git、记忆或远端状态；即使失败也可能部分生效，
+            // 不能让后续只读调用继续命中写入前的缓存。
+            cache.invalidate();
+        }
+        return result;
     }
     // 无缓存：直接超时包装执行 + 压缩
     let raw =
@@ -1736,6 +1779,131 @@ mod tests {
         assert_eq!(results.len(), 1);
         assert!(results[0].is_success());
         assert_eq!(results[0].data(), Some("echo: default"));
+    }
+
+    /// 探针工具：只回报当前任务里看到的 `TURN_EFFORT`。
+    /// 借用 `read_file` 这个只读名，避开审批门（本用例验证的是档位传递，不是审批）。
+    struct EffortProbeTool;
+
+    #[async_trait]
+    impl ToolExecutor for EffortProbeTool {
+        fn name(&self) -> &str {
+            "read_file"
+        }
+
+        fn description(&self) -> &str {
+            "probe the turn effort visible inside a spawned tool task"
+        }
+
+        async fn execute(&self, _args: &HashMap<String, String>) -> Result<ToolResult> {
+            Ok(ToolResult::Success {
+                data: format!("{:?}", crate::model::thinking::current_turn_effort()),
+                metadata: HashMap::new(),
+            })
+        }
+
+        fn input_schema(&self) -> serde_json::Value {
+            serde_json::json!({})
+        }
+    }
+
+    /// `TURN_EFFORT` 是 task-local，`tokio::spawn` 不继承；工具内部的 LLM 调用
+    /// （research / vision）靠它决定请求体档位，必须像回合锚点一样重新注入。
+    #[tokio::test]
+    async fn test_parallel_tools_inherit_turn_effort_across_spawn() {
+        use crate::model::thinking::{scoped_effort, ThinkingEffort};
+
+        let mut registry = ToolRegistry::new();
+        registry.register_local(Box::new(EffortProbeTool));
+        let cycle = ToolCycle::new(Arc::new(registry));
+
+        let results = scoped_effort(Some(ThinkingEffort::Max), async {
+            cycle
+                .execute_parallel(vec![ToolCall::new("read_file", HashMap::new())])
+                .await
+        })
+        .await
+        .unwrap();
+
+        assert!(
+            results[0].is_success(),
+            "探针工具未成功执行：{:?}",
+            results[0]
+        );
+        assert_eq!(
+            results[0].data(),
+            Some("Some(Max)"),
+            "spawn 出来的工具任务必须看得到用户本轮档位"
+        );
+    }
+
+    /// 探针工具：回报并行工具任务里看到的三层归属 task-local。
+    ///
+    /// 借用 `read_file` 只读名，避开审批门（本用例验证归属传递，不是审批）。
+    struct AttributionProbeTool;
+
+    #[async_trait]
+    impl ToolExecutor for AttributionProbeTool {
+        fn name(&self) -> &str {
+            "read_file"
+        }
+
+        fn description(&self) -> &str {
+            "probe SESSION / METER_SESSION / RUN_ID visible inside a spawned tool task"
+        }
+
+        async fn execute(&self, _args: &HashMap<String, String>) -> Result<ToolResult> {
+            let session = crate::usage::SESSION
+                .try_with(|s| s.clone())
+                .unwrap_or_default();
+            let meter = crate::usage::METER_SESSION
+                .try_with(|s| s.clone())
+                .unwrap_or_default();
+            let run = crate::usage::current_run().unwrap_or_default();
+            Ok(ToolResult::Success {
+                data: format!("{session}|{meter}|{run}"),
+                metadata: HashMap::new(),
+            })
+        }
+
+        fn input_schema(&self) -> serde_json::Value {
+            serde_json::json!({})
+        }
+    }
+
+    /// `SESSION` / `METER_SESSION` / `RUN_ID` 也都是 task-local，`tokio::spawn` 不继承。
+    /// 并行工具任务里缺任一层，后果各不相同：产物登记落到默认会话、用量记到错会话、
+    /// 成本无法归到本轮 run。三件必须一起断言，避免以后只补其中一层。
+    #[tokio::test]
+    async fn test_parallel_tools_inherit_usage_attribution_across_spawn() {
+        let mut registry = ToolRegistry::new();
+        registry.register_local(Box::new(AttributionProbeTool));
+        let cycle = ToolCycle::new(Arc::new(registry));
+
+        let results = crate::usage::SESSION
+            .scope(
+                "sess-para".to_string(),
+                crate::usage::METER_SESSION.scope(
+                    "meter-para".to_string(),
+                    crate::usage::RUN_ID.scope(
+                        "run-para".to_string(),
+                        cycle.execute_parallel(vec![ToolCall::new("read_file", HashMap::new())]),
+                    ),
+                ),
+            )
+            .await
+            .unwrap();
+
+        assert!(
+            results[0].is_success(),
+            "探针工具未成功执行：{:?}",
+            results[0]
+        );
+        assert_eq!(
+            results[0].data(),
+            Some("sess-para|meter-para|run-para"),
+            "spawn 出来的工具任务必须同时看得到 SESSION / METER_SESSION / RUN_ID"
+        );
     }
 
     #[tokio::test]
@@ -2820,7 +2988,7 @@ mod approval_gate_tests {
         let _singleton_guard = crate::tests::test_serialization::lock().await;
         let session = "agent:p2-3-bypass-test";
         let elevated = crate::guard::elevated::global();
-        elevated.set(session, Some("bypass"));
+        elevated.set(session, Some("bypass")).unwrap();
 
         let gate = Arc::new(ApprovalGate::new(Duration::from_secs(60)));
         let started = std::time::Instant::now();
@@ -2849,7 +3017,7 @@ mod approval_gate_tests {
         .await;
         assert!(other.is_some(), "未提权会话仍必须 fail-closed");
 
-        elevated.set(session, None);
+        elevated.set(session, None).unwrap();
     }
 
     /// **接线守卫**：闸门必须真的接在 `dispatch_cached` 上，而不是个没人调用的辅助函数。

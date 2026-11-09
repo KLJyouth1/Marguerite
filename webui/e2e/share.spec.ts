@@ -135,7 +135,7 @@ async function openSeededSession(
 ) {
   await seedHistory(page, withMessages, options)
   await page.goto(CONTROL_URL + 'chat?session=' + encodeURIComponent(key))
-  await page.waitForSelector('.conn-pill', { timeout: 10000 })
+  await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
   await page.waitForSelector('.chat-header', { timeout: 10000 })
 }
 
@@ -172,7 +172,7 @@ async function installShareStageProbe(page: Page) {
     new MutationObserver((mutations) => {
       for (const mutation of mutations) {
         mutation.addedNodes.forEach((node) => {
-          if (!(node instanceof HTMLElement) || node.id !== 'opensquilla-share-export-stage') return
+          if (!(node instanceof HTMLElement) || node.id !== 'marguerite-share-export-stage') return
           requestAnimationFrame(() => {
             const clones = Array.from(node.querySelectorAll<HTMLElement>('[data-share-message-id]'))
             const lastClone = clones[clones.length - 1] || null

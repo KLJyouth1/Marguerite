@@ -214,6 +214,25 @@ describe('appStore locale state', () => {
     expect(store.pendingChannelNoticeLocale).toBeNull()
   })
 
+  it('retains a pending locale sync when the gateway reports ok:false', async () => {
+    const rpc = useRpcStore()
+    rpc.state = 'connected'
+    rpc.methods = ['config.patch.safe']
+    const call = vi.spyOn(rpc, 'call').mockResolvedValue({ ok: false, error: 'disk full' })
+    const store = useAppStore()
+
+    await store.setLocale('zh-Hans')
+
+    expect(store.pendingChannelNoticeLocale).toBe('zh-Hans')
+    expect(localStorage.getItem('marguerite-locale-sync-pending')).toBe('zh-Hans')
+    const toasts = useToasts().toasts.value
+    expect(toasts[toasts.length - 1]).toMatchObject({ tone: 'warn' })
+
+    call.mockResolvedValueOnce({ ok: true })
+    await store.syncLocaleToGateway()
+    expect(store.pendingChannelNoticeLocale).toBeNull()
+  })
+
   it('setLocale ignores unsupported codes (no throw, stays en)', async () => {
     const store = useAppStore()
     await store.setLocale('ko' as never)

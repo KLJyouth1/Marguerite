@@ -40,11 +40,19 @@ async function mountPanel(options: {
   ensureState?: 'ready' | 'failed'
   ensureDetail?: string
   ensure?: Promise<unknown>
+  browserCloseError?: string
 } = {}) {
   vi.resetModules()
   document.body.innerHTML = ''
   let currentRunMode: 'safe' | 'full' = 'full'
   const call = vi.fn(async (method: string, params?: Record<string, unknown>) => {
+    if (options.browserCloseError) {
+      if (method === 'browser.status') return { available: true }
+      if (method === 'browser.open') return { sessionId: 'browser-session-1' }
+      if (method === 'browser.evaluate') return { result: 'Synthetic page' }
+      if (method === 'browser.screenshot') return { dataUrl: 'data:image/png;base64,c3ludGhldGlj' }
+      if (method === 'browser.close') throw new Error(options.browserCloseError)
+    }
     if (method === 'sandbox.capability.status') {
       if (typeof options.capability === 'function') return options.capability(params)
       if (options.capability) return options.capability
@@ -521,5 +529,21 @@ describe('SandboxSettingsPanel', () => {
       .not.toContain('windows_setup_helper_cancelled')
     expect(call.mock.calls.some(([method]) => method === 'sandbox.run_mode.preference.set'))
       .toBe(false)
+  })
+
+  it('keeps the browser session available when closing it fails', async () => {
+    const { el } = await mountPanel({ browserCloseError: 'browser process is busy' })
+    el.querySelector<HTMLButtonElement>('[data-testid="sandbox-browser-open"]')!.click()
+    await settle()
+    expect(el.querySelector('[data-testid="sandbox-browser-close"]')).toBeTruthy()
+    expect(el.querySelector('[data-testid="sandbox-browser-screenshot"]')).toBeTruthy()
+
+    el.querySelector<HTMLButtonElement>('[data-testid="sandbox-browser-close"]')!.click()
+    await settle()
+
+    expect(el.querySelector('[data-testid="sandbox-browser-error"]')?.textContent)
+      .toContain('browser process is busy')
+    expect(el.querySelector('[data-testid="sandbox-browser-close"]')).toBeTruthy()
+    expect(el.querySelector('[data-testid="sandbox-browser-screenshot"]')).toBeTruthy()
   })
 })

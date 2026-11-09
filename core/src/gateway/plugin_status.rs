@@ -133,9 +133,12 @@ pub fn assemble() -> PluginAssembly {
 pub fn status_json() -> Value {
     let asm = warm_assembly();
     // 注册表启停状态：只读加载，不初始化插件运行时（避免观测路径触发 DI）。
-    let disabled = crate::gateway::plugins_runtime::disabled_names_from(
+    let (disabled, registry_error) = match crate::gateway::plugins_runtime::disabled_names_from(
         &crate::gateway::plugins_runtime::registry_path(),
-    );
+    ) {
+        Ok(names) => (names, None),
+        Err(e) => (Default::default(), Some(e)),
+    };
 
     let manifests: Vec<Value> = asm
         .manifest_status
@@ -148,7 +151,7 @@ pub fn status_json() -> Value {
                 "entry": m.entry,
                 "activation": m.activation,
                 "assembled": m.assembled,
-                "enabled": !disabled.contains(&m.name),
+                "enabled": if registry_error.is_some() { Value::Null } else { json!(!disabled.contains(&m.name)) },
                 "slots": m.slots,
             })
         })
@@ -161,6 +164,9 @@ pub fn status_json() -> Value {
         .list()
         .iter()
         .filter(|s| {
+            if registry_error.is_some() {
+                return false;
+            }
             s.source
                 .as_deref()
                 .map(|src| !disabled.contains(src))
@@ -192,10 +198,15 @@ pub fn status_json() -> Value {
         "skipped": asm.report.skipped.len(),
         "errors": asm.report.errors.len(),
         // 注册表停用数（热启停可观测；真实计数，不臆造）
-        "disabled_plugins": disabled.len(),
+        "disabled_plugins": if registry_error.is_some() { Value::Null } else { json!(disabled.len()) },
     });
 
     json!({
+        "ok": registry_error.is_none(),
+        "registry": {
+            "ok": registry_error.is_none(),
+            "error": registry_error,
+        },
         "manifests": manifests,
         "slots": slots,
         "report": report,

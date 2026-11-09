@@ -1,0 +1,42 @@
+{
+  "schema_version": "harnessmm-paired-task-set/v1",
+  "demo": false,
+  "description": "同一模型裸最小工具循环 vs 真实 Marguerite gateway 的配对任务；fixture 与 verifier 复用 bench/。",
+  "tasks": [
+    {
+      "id": "01-refactor",
+      "source": "bench/tasks/01-refactor.json",
+      "required_tool_groups": [["read_file"], ["write_file", "replace_file", "str_replace_editor", "edit_file", "apply_patch"], ["shell_exec"]]
+    },
+    {
+      "id": "02-bugfix",
+      "source": "bench/tasks/02-bugfix.json",
+      "required_tool_groups": [["read_file"], ["write_file", "replace_file", "str_replace_editor", "edit_file", "apply_patch"], ["shell_exec"]]
+    },
+    {
+      "id": "03-tool",
+      "source": "bench/tasks/03-tool.json",
+      "required_tool_groups": [["write_file", "replace_file", "str_replace_editor", "edit_file", "apply_patch"], ["shell_exec"]]
+    },
+    {
+      "id": "05-data",
+      "source": "bench/tasks/05-data.json",
+      "required_tool_groups": [["read_file"], ["write_file", "replace_file", "str_replace_editor", "edit_file", "apply_patch"], ["shell_exec"]]
+    },
+    {
+      "id": "08-memory",
+      "source": "bench/tasks/08-memory.json",
+      "required_tool_groups": [["*memory*"]]
+    },
+    {
+      "id": "11-ambiguous",
+      "source": "bench/tasks/11-ambiguous.json",
+      "required_tool_groups": []
+    },
+    {
+      "id": "12-error-recovery",
+      "source": "bench/tasks/12-error-recovery.json",
+      "required_tool_groups": [["shell_exec"], ["write_file", "replace_file", "str_replace_editor", "edit_file", "apply_patch"]]
+    }
+  ]
+}

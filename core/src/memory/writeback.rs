@@ -297,7 +297,18 @@ pub fn remember_fact(project: &str, text: &str, source: &str, now_ms: u64) -> Re
     }
 
     let path = store_path();
-    let mut records = load_from(&path);
+    let mut records = match load_for_update(&path) {
+        Ok(records) => records,
+        Err(error) => {
+            return RememberOutcome {
+                written: false,
+                verdict: verdict_label(verdict),
+                key,
+                superseded: None,
+                reason: format!("读取事实库失败，未写入：{error}"),
+            }
+        }
+    };
     let id = records.iter().map(|r| r.id).max().unwrap_or(0) + 1;
 
     // 同 key 冲突：旧记录不删，只标 superseded_by（与 `promote::WriteGate` 同一语义）。
@@ -385,7 +396,7 @@ pub fn record_by_id(id: u64) -> Option<FactRecord> {
 /// 落盘失败返回 `Err` 且**不改动磁盘** —— 调用方据此告诉用户删除没生效。
 pub fn forget_fact(id: u64) -> Result<bool, String> {
     let path = store_path();
-    let records = load_from(&path);
+    let records = load_for_update(&path)?;
     // 先把日志要用的字段拷出来：`records` 随后会被 `into_iter()` 移走。
     let Some((key, project)) = records
         .iter()
@@ -417,6 +428,23 @@ fn load_from(path: &Path) -> Vec<FactRecord> {
         .collect()
 }
 
+/// 写入前严格读取：读取失败或坏行必须阻止全量重写，否则会把旧库当空库覆盖。
+fn load_for_update(path: &Path) -> Result<Vec<FactRecord>, String> {
+    let raw = match std::fs::read_to_string(path) {
+        Ok(raw) => raw,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(format!("{}: {error}", path.display())),
+    };
+    raw.lines()
+        .enumerate()
+        .filter(|(_, line)| !line.trim().is_empty())
+        .map(|(index, line)| {
+            serde_json::from_str::<FactRecord>(line.trim())
+                .map_err(|error| format!("{} 第 {} 行: {error}", path.display(), index + 1))
+        })
+        .collect()
+}
+
 /// 全量重写（无 BOM）：事实库规模受 [`MAX_RECORDS`] 约束，重写成本可预期。
 fn save_to(path: &Path, records: &[FactRecord]) -> std::io::Result<()> {
     if let Some(dir) = path.parent() {
@@ -429,7 +457,9 @@ fn save_to(path: &Path, records: &[FactRecord]) -> std::io::Result<()> {
         buf.push_str(&line);
         buf.push('\n');
     }
-    std::fs::write(path, buf)
+    let tmp = path.with_extension("jsonl.tmp");
+    std::fs::write(&tmp, buf)?;
+    crate::memory::replace_file(&tmp, path)
 }
 
 /// 超限淘汰：先淘汰最旧的**已被取代**记录（纯留痕），不够再淘汰最旧的活跃记录。

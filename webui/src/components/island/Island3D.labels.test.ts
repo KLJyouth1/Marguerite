@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest'
 import {
+  Island3D,
   anchorFitsCanvas,
   estimateLabelBox,
   separateLabelAnchors,
   type IslandLabelAnchor,
 } from './Island3D'
+import { DEFAULT_ISLAND_SPEC } from './islandSpec'
 
 function anchor(id: string, x: number, y: number, visible = true): IslandLabelAnchor {
   return { id, x, y, visible, selected: false }
@@ -127,3 +129,15 @@ describe('island label separation', () => {
 function sessionBoxHeight(): number {
   return estimateLabelBox('session').height
 }
+
+describe('Island3D construction contract', () => {
+  it('rejects an invalid spec before allocating a WebGL renderer', () => {
+    const spec = structuredClone(DEFAULT_ISLAND_SPEC)
+    spec.terrain.radius = 0
+    expect(() => new Island3D({
+      container: document.createElement('div'),
+      spec,
+      quality: 'high',
+    })).toThrow(/terrain\.radius/)
+  })
+})

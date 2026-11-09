@@ -366,17 +366,22 @@ pub fn evaluate_with_config(
     let mut store = lock_sessions();
     let state = store.entry(session.to_string()).or_default();
     if let Some(fallback) = state.fallback.clone() {
-        return SafetyVerdict {
-            fallback: Some(PromptFallback::SessionFallback),
-            detail: format!(
-                "{}（原回退原因：{}，冷却至 {}ms）",
-                PromptFallback::SessionFallback.as_str(),
-                fallback.reason.as_str(),
-                fallback.until_ms
-            ),
-            triggered: vec![PromptFallback::SessionFallback],
-            diff: None,
-        };
+        if now_ms < fallback.until_ms {
+            return SafetyVerdict {
+                fallback: Some(PromptFallback::SessionFallback),
+                detail: format!(
+                    "{}（原回退原因：{}，冷却至 {}ms）",
+                    PromptFallback::SessionFallback.as_str(),
+                    fallback.reason.as_str(),
+                    fallback.until_ms
+                ),
+                triggered: vec![PromptFallback::SessionFallback],
+                diff: None,
+            };
+        }
+        state.fallback = None;
+        state.previous = None;
+        state.anomaly = AnomalyCounter::default();
     }
 
     let diff = state.previous.as_ref().map(|previous| previous.diff(assembly));
@@ -564,7 +569,10 @@ pub fn report(params: &Value) -> Value {
     let bucket = stable_bucket(session);
     let store = lock_sessions();
     let state = store.get(session);
-    let fallback = state.and_then(|s| s.fallback.clone());
+    let observed_at_ms = now_ms();
+    let fallback = state
+        .and_then(|s| s.fallback.clone())
+        .filter(|fallback| observed_at_ms < fallback.until_ms);
     let assemblies: Vec<AssemblyRecord> = state
         .map(|s| {
             let start = s.recent.len().saturating_sub(limit);
@@ -595,7 +603,9 @@ pub fn note_turn_usage(session: &str, record: ProviderUsageRecord) {
 /// 当前会话最近一次组装的 seq（没有组装时返回 `None`）。
 pub fn last_seq(session: &str) -> Option<u64> {
     let store = lock_sessions();
-    store.get(session).map(|s| s.seq)
+    store
+        .get(session)
+        .and_then(|state| state.recent.back().map(|record| record.seq))
 }
 
 fn report_payload(
@@ -897,6 +907,24 @@ mod tests {
         );
         let plan = plan_with_config(session, &cfg, 1000 + 10);
         assert!(matches!(plan, PromptPlan::Fallback { .. }));
+    }
+
+    #[test]
+    fn last_seq_points_at_the_record_that_was_just_written() {
+        let session = "sess-last-seq";
+        assert_eq!(last_seq(session), None);
+        let assembly = simple_contract().render();
+        let verdict = evaluate_with_config(session, &assembly, 1, &config(true, 50, 3), 1000);
+        assert!(verdict.fallback.is_none());
+        let records = {
+            let store = lock_sessions();
+            store
+                .get(session)
+                .map(|state| state.recent.back().map(|record| record.seq))
+                .unwrap_or_default()
+        };
+        assert_eq!(last_seq(session), records);
+        assert_eq!(last_seq(session), Some(0));
     }
 
     #[test]

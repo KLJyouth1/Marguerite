@@ -82,4 +82,4 @@ def rmtree_scoped(target: Path, *, expected_name: str) -> None:
         log.warning("session_material_cleanup.unsafe_target", target=str(target))
         return
     if target.is_dir() and not target.is_symlink():
-        shutil.rmtree(target, ignore_errors=True)
+        shutil.rmtree(target)

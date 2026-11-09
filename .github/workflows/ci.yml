@@ -97,6 +97,14 @@ jobs:
       - name: Website claims vs the shipping file set
         run: python3 scripts/check-website-claims.py
 
+      # website/ is the Pages publish root: every file in it becomes a public
+      # page on the next successful deploy, and the appearance gate only looks
+      # at the landing page. This one audits the publish surface itself --
+      # untracked candidates, prototypes that got tracked, the corrected paper
+      # id, figures without a source, dead in-site links, remote scripts.
+      - name: Website publish surface audit
+        run: python3 scripts/check-website-publish-surface.py
+
       # The capability registry is what the TUI and the desktop GUI render as
       # "what Marguerite can do". Its prose names functions; a function that exists
       # but has no production caller is a promise the product does not keep. This
@@ -176,10 +184,10 @@ jobs:
           unset NO_COLOR
           cargo build --workspace
 
-      - name: Clippy (marguerite-core, all targets, -D warnings)
+      - name: Clippy (workspace, all targets, -D warnings)
         run: |
           unset NO_COLOR
-          cargo clippy -p marguerite-core --all-targets -- -D warnings
+          cargo clippy --workspace --all-targets -- -D warnings
 
   # ---------------------------------------------------------------------------
   # 3. Web UI: Vue 3 console — typecheck, unit tests, production bundle.

@@ -1,0 +1,162 @@
+[
+  {
+    "stream_requested": true,
+    "stage": "model_write",
+    "response": {
+      "id": "fake-live-adapter",
+      "object": "chat.completion",
+      "created": 1794051152,
+      "model": "scripted-no-model",
+      "choices": [
+        {
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "call-model_write",
+                "type": "function",
+                "function": {
+                  "name": "write_file",
+                  "arguments": "{\"path\": \"typecheck-host.ts\", \"content\": \"import EdgDecisionWorkbench from './EdgDecisionWorkbench.vue'\\n\\ntype Props = InstanceType<typeof EdgDecisionWorkbench>['$props']\\ntype Emit = InstanceType<typeof EdgDecisionWorkbench>['$emit']\\n\\nconst asset: Props['asset'] = {\\n  id: 'edg-typecheck',\\n  name: '类型核对夹具',\\n  tags: ['typecheck'],\\n  summary: '仅用于隔离编译，不连接宿主。',\\n  author: 'typecheck',\\n  visibility: 'personal',\\n  version: '1.0.0',\\n  depends_on_plugins: [{ name: 'fixture-plugin', version: '1.0.0' }],\\n  guard_schema: { guard_version: 'edg-guard/v1' },\\n  success_rate: null,\\n  token_saved_est: null,\\n  verification_status: 'unverified',\\n  source_trace_ref: null,\\n  share_link: null,\\n  highRiskTools: ['process.exec'],\\n  autoReuseEligible: false,\\n  demo: true,\\n  nodes: [],\\n}\\n\\nconst validCard: Props['deliverables'][number] = {\\n  id: 'card-typecheck',\\n  artifactRef: 'mock://artifact/typecheck',\\n  name: '类型核对产物',\\n  summary: '仅检查事件 payload。',\\n  filename: 'typecheck.txt',\\n  mime: 'text/plain',\\n  bytes: 0,\\n  quality: 'passed',\\n  execution: { completed: true },\\n  mandatorySteps: { total: 1, completed: 1 },\\n  verificationSteps: { total: 1, passed: 1 },\\n}\\n\\nconst validProps: Props = {\\n  asset,\\n  trace: [],\\n  threads: [],\\n  deliverables: [validCard],\\n  quality: {\\n    observedHitCount: 0,\\n    qualityPairedHitCount: 0,\\n    pairedStepCount: 0,\\n    pairedNativeTokens: 0,\\n    pairedCachedTokens: 0,\\n    netTokenSavedEst: null,\\n    note: '类型核对，不是指标。',\\n  },\\n  standardMessages: [],\\n  initialCacheEnabled: false,\\n  initialLayer: 'delivery',\\n  busy: false,\\n}\\n\\nconst emit = null as unknown as Emit\\nemit('cache-update', true)\\nemit('layer-change', 'trace')\\nemit('download', validCard)\\nemit('high-risk-confirm', { assetId: asset.id, context: 'reuse' })\\nemit('retry-native', { assetId: asset.id, text: '走标准路径' })\\n\\n// @ts-expect-error 故意传错缓存 payload，必须由类型系统拒绝。\\nemit('cache-update', 'true')\\n// @ts-expect-error 故意使用不存在的视图层，必须由类型系统拒绝。\\nemit('layer-change', 'outside')\\n// @ts-expect-error 故意传错高危确认的 assetId，必须由类型系统拒绝。\\nemit('high-risk-confirm', { assetId: 1, context: 'reuse' })\\n// @ts-expect-error 故意使用不存在的 initialLayer，必须由类型系统拒绝。\\nconst invalidProps: Props = { ...validProps, initialLayer: 'outside' }\\n\\nvoid validProps\\nvoid invalidProps\\n\"}"
+                }
+              }
+            ]
+          },
+          "finish_reason": "tool_calls"
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 110,
+        "completion_tokens": 21,
+        "total_tokens": 131
+      }
+    },
+    "tool_results": [],
+    "ttft_ms": 0.714
+  },
+  {
+    "stream_requested": true,
+    "stage": "model_verify",
+    "response": {
+      "id": "fake-live-adapter",
+      "object": "chat.completion",
+      "created": 1794051152,
+      "model": "scripted-no-model",
+      "choices": [
+        {
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "call-model_verify",
+                "type": "function",
+                "function": {
+                  "name": "shell_exec",
+                  "arguments": "{\"command\": \"node run-vue-tsc.js\", \"timeout_sec\": 90}"
+                }
+              }
+            ]
+          },
+          "finish_reason": "tool_calls"
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 120,
+        "completion_tokens": 22,
+        "total_tokens": 142
+      }
+    },
+    "tool_results": [
+      {
+        "role": "tool",
+        "name": "write_file",
+        "content": "Input: {\"path\": \"typecheck-host.ts\", \"content\": \"import EdgDecisionWorkbench from './EdgDecisionWorkbench.vue'\\n\\ntype Props = InstanceType<typeof EdgDecisionWorkbench>['$props']\\ntype Emit = InstanceType<typeof EdgDecisionWorkbench>['$emit']\\n\\nconst asset: Props['asset'] = {\\n  id: 'edg-typecheck',\\n  name: '类型核对夹具',\\n  tags: ['typecheck'],\\n  summary: '仅用于隔离编译，不连接宿主。',\\n  author: 'typecheck',\\n  visibility: 'personal',\\n  version: '1.0.0',\\n  depends_on_plugins: [{ name: 'fixture-plugin', version: '1.0.0' }],\\n  guard_schema: { guard_version: 'edg-guard/v1' },\\n  success_rate: null,\\n  token_saved_est: null,\\n  verification_status: 'unverified',\\n  source_trace_ref: null,\\n  share_link: null,\\n  highRiskTools: ['process.exec'],\\n  autoReuseEligible: false,\\n  demo: true,\\n  nodes: [],\\n}\\n\\nconst validCard: Props['deliverables'][number] = {\\n  id: 'card-typecheck',\\n  artifactRef: 'mock://artifact/typecheck',\\n  name: '类型核对产物',\\n  summary: '仅检查事件 payload。',\\n  filename: 'typecheck.txt',\\n  mime: 'text/plain',\\n  bytes: 0,\\n  quality: 'passed',\\n  execution: { completed: true },\\n  mandatorySteps: { total: 1, completed: 1 },\\n  verificationSteps: { total: 1, passed: 1 },\\n}\\n\\nconst validProps: Props = {\\n  asset,\\n  trace: [],\\n  threads: [],\\n  deliverables: [validCard],\\n  quality: {\\n    observedHitCount: 0,\\n    qualityPairedHitCount: 0,\\n    pairedStepCount: 0,\\n    pairedNativeTokens: 0,\\n    pairedCachedTokens: 0,\\n    netTokenSavedEst: null,\\n    note: '类型核对，不是指标。',\\n  },\\n  standardMessages: [],\\n  initialCacheEnabled: false,\\n  initialLayer: 'delivery',\\n  busy: false,\\n}\\n\\nconst emit = null as unknown as Emit\\nemit('cache-update', true)\\nemit('layer-change', 'trace')\\nemit('download', validCard)\\nemit('high-risk-confirm', { assetId: asset.id, context: 'reuse' })\\nemit('retry-native', { assetId: asset.id, text: '走标准路径' })\\n\\n// @ts-expect-error 故意传错缓存 payload，必须由类型系统拒绝。\\nemit('cache-update', 'true')\\n// @ts-expect-error 故意使用不存在的视图层，必须由类型系统拒绝。\\nemit('layer-change', 'outside')\\n// @ts-expect-error 故意传错高危确认的 assetId，必须由类型系统拒绝。\\nemit('high-risk-confirm', { assetId: 1, context: 'reuse' })\\n// @ts-expect-error 故意使用不存在的 initialLayer，必须由类型系统拒绝。\\nconst invalidProps: Props = { ...validProps, initialLayer: 'outside' }\\n\\nvoid validProps\\nvoid invalidProps\\n\"}\nOutput: wrote 2423 bytes to typecheck-host.ts"
+      }
+    ],
+    "ttft_ms": 0.323
+  },
+  {
+    "stream_requested": true,
+    "stage": "model_final",
+    "response": {
+      "first": {
+        "id": "fake-final",
+        "object": "chat.completion.chunk",
+        "created": 1794051155,
+        "model": "scripted-no-model",
+        "choices": [
+          {
+            "index": 0,
+            "delta": {
+              "role": "assistant",
+              "content": "SFC 与 props/emits 已通过真实 vue-tsc 校验。"
+            },
+            "finish_reason": null
+          }
+        ]
+      },
+      "final": {
+        "id": "fake-final",
+        "object": "chat.completion.chunk",
+        "created": 1794051155,
+        "model": "scripted-no-model",
+        "choices": [
+          {
+            "index": 0,
+            "delta": {},
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 130,
+          "completion_tokens": 23,
+          "total_tokens": 153
+        }
+      }
+    },
+    "tool_results": [
+      {
+        "role": "tool",
+        "name": "write_file",
+        "content": "Input: {\"path\": \"typecheck-host.ts\", \"content\": \"import EdgDecisionWorkbench from './EdgDecisionWorkbench.vue'\\n\\ntype Props = InstanceType<typeof EdgDecisionWorkbench>['$props']\\ntype Emit = InstanceType<typeof EdgDecisionWorkbench>['$emit']\\n\\nconst asset: Props['asset'] = {\\n  id: 'edg-typecheck',\\n  name: '类型核对夹具',\\n  tags: ['typecheck'],\\n  summary: '仅用于隔离编译，不连接宿主。',\\n  author: 'typecheck',\\n  visibility: 'personal',\\n  version: '1.0.0',\\n  depends_on_plugins: [{ name: 'fixture-plugin', version: '1.0.0' }],\\n  guard_schema: { guard_version: 'edg-guard/v1' },\\n  success_rate: null,\\n  token_saved_est: null,\\n  verification_status: 'unverified',\\n  source_trace_ref: null,\\n  share_link: null,\\n  highRiskTools: ['process.exec'],\\n  autoReuseEligible: false,\\n  demo: true,\\n  nodes: [],\\n}\\n\\nconst validCard: Props['deliverables'][number] = {\\n  id: 'card-typecheck',\\n  artifactRef: 'mock://artifact/typecheck',\\n  name: '类型核对产物',\\n  summary: '仅检查事件 payload。',\\n  filename: 'typecheck.txt',\\n  mime: 'text/plain',\\n  bytes: 0,\\n  quality: 'passed',\\n  execution: { completed: true },\\n  mandatorySteps: { total: 1, completed: 1 },\\n  verificationSteps: { total: 1, passed: 1 },\\n}\\n\\nconst validProps: Props = {\\n  asset,\\n  trace: [],\\n  threads: [],\\n  deliverables: [validCard],\\n  quality: {\\n    observedHitCount: 0,\\n    qualityPairedHitCount: 0,\\n    pairedStepCount: 0,\\n    pairedNativeTokens: 0,\\n    pairedCachedTokens: 0,\\n    netTokenSavedEst: null,\\n    note: '类型核对，不是指标。',\\n  },\\n  standardMessages: [],\\n  initialCacheEnabled: false,\\n  initialLayer: 'delivery',\\n  busy: false,\\n}\\n\\nconst emit = null as unknown as Emit\\nemit('cache-update', true)\\nemit('layer-change', 'trace')\\nemit('download', validCard)\\nemit('high-risk-confirm', { assetId: asset.id, context: 'reuse' })\\nemit('retry-native', { assetId: asset.id, text: '走标准路径' })\\n\\n// @ts-expect-error 故意传错缓存 payload，必须由类型系统拒绝。\\nemit('cache-update', 'true')\\n// @ts-expect-error 故意使用不存在的视图层，必须由类型系统拒绝。\\nemit('layer-change', 'outside')\\n// @ts-expect-error 故意传错高危确认的 assetId，必须由类型系统拒绝。\\nemit('high-risk-confirm', { assetId: 1, context: 'reuse' })\\n// @ts-expect-error 故意使用不存在的 initialLayer，必须由类型系统拒绝。\\nconst invalidProps: Props = { ...validProps, initialLayer: 'outside' }\\n\\nvoid validProps\\nvoid invalidProps\\n\"}\nOutput: wrote 2423 bytes to typecheck-host.ts"
+      },
+      {
+        "role": "tool",
+        "name": "shell_exec",
+        "content": "Input: {\"command\": \"node run-vue-tsc.js\", \"timeout_sec\": 90}\nOutput: [exit 0] [shell default] [cwd D:\\Downloads\\Marguerite\\docs\\design\\harnessmm\\04-bench\\real-results\\adapter-fake-20261107T113226Z\\episodes\\VUE-TYPE-005\\workspace] \n--- stdout ---\n\n--- stderr ---\n"
+      }
+    ],
+    "ttft_ms": 0.244
+  },
+  {
+    "stream_requested": false,
+    "auxiliary": true,
+    "response": {
+      "id": "fake-live-adapter",
+      "object": "chat.completion",
+      "created": 1794051155,
+      "model": "scripted-no-model",
+      "choices": [
+        {
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": ""
+          },
+          "finish_reason": "stop"
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      }
+    },
+    "tool_results": [],
+    "ttft_ms": 0.058
+  }
+]

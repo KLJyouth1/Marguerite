@@ -1081,7 +1081,10 @@ export async function patchReasoningSettings(
     const n = numberValue(patch.contextWindow)
     params.contextWindow = n != null && n > 0 ? n : null
   }
-  const data = await rpc.call<SessionsPatchResponse>('sessions.patch', params)
+  const data = await rpc.call<SessionsPatchResponse & { error?: string }>('sessions.patch', params)
+  if (data?.ok === false) {
+    throw new Error(data.error || 'sessions.patch failed')
+  }
   const effort = textValue(data?.reasoningEffort)
   return {
     reasoningEffort: effort ? effort : null,

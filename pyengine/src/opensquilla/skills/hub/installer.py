@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import shutil
 import time
+import uuid
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -138,41 +139,64 @@ class SkillInstaller:
                 scan=scan_result,
             )
 
-        # 4. Install — move from quarantine to managed dir
+        # 4. Install — preserve the previous version until the new one is locked.
         install_dir = self._managed_dir / name
-        if install_dir.exists():
-            if not _is_relative_to(install_dir, self._managed_dir):
-                shutil.rmtree(q_dir, ignore_errors=True)
-                return InstallResult(
-                    success=False,
-                    name=name,
-                    message=f"Existing install path escapes managed dir: {name}",
-                    scan=scan_result,
-                )
-            shutil.rmtree(install_dir)
+        if install_dir.exists() and not _is_relative_to(install_dir, self._managed_dir):
+            shutil.rmtree(q_dir, ignore_errors=True)
+            return InstallResult(
+                success=False,
+                name=name,
+                message=f"Existing install path escapes managed dir: {name}",
+                scan=scan_result,
+            )
         self._managed_dir.mkdir(parents=True, exist_ok=True)
-        shutil.move(str(q_dir), str(install_dir))
+        backup_dir: Path | None = None
+        try:
+            if install_dir.exists():
+                backup_dir = self._managed_dir / f".{name}.backup-{uuid.uuid4().hex}"
+                shutil.move(str(install_dir), str(backup_dir))
+            shutil.move(str(q_dir), str(install_dir))
 
-        # 5. Update lockfile
-        sha = compute_sha256(install_dir)
-        lockfile = Lockfile.load(self._lockfile_path)
-        lockfile.add(
-            name,
-            LockEntry(
-                source=source_id,
-                identifier=identifier,
-                installed_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                path=str(install_dir),
-                sha256=sha,
-                license=bundle_meta.license if bundle_meta else "",
-                upstream_url=bundle_meta.homepage if bundle_meta else "",
-                source_trust=bundle_meta.trust_level if bundle_meta else "",
-                scan_verdict=scan_result.verdict,
-                scan_strategy=scan_result.strategy,
-                scan_findings=[asdict(finding) for finding in scan_result.findings],
-            ),
-        )
-        lockfile.save(self._lockfile_path)
+            # 5. Update lockfile
+            sha = compute_sha256(install_dir)
+            lockfile = Lockfile.load(self._lockfile_path)
+            lockfile.add(
+                name,
+                LockEntry(
+                    source=source_id,
+                    identifier=identifier,
+                    installed_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                    path=str(install_dir),
+                    sha256=sha,
+                    license=bundle_meta.license if bundle_meta else "",
+                    upstream_url=bundle_meta.homepage if bundle_meta else "",
+                    source_trust=bundle_meta.trust_level if bundle_meta else "",
+                    scan_verdict=scan_result.verdict,
+                    scan_strategy=scan_result.strategy,
+                    scan_findings=[asdict(finding) for finding in scan_result.findings],
+                ),
+            )
+            lockfile.save(self._lockfile_path)
+        except BaseException:
+            if backup_dir is not None:
+                if install_dir.exists():
+                    shutil.rmtree(install_dir)
+                shutil.move(str(backup_dir), str(install_dir))
+            elif install_dir.exists():
+                # A fresh install has no previous version to restore. Keep the
+                # fetched bytes in quarantine instead of leaving an unlocked install.
+                shutil.move(str(install_dir), str(q_dir))
+            raise
+        if backup_dir is not None:
+            try:
+                shutil.rmtree(backup_dir)
+            except OSError as exc:
+                log.warning(
+                    "skill.install_backup_cleanup_failed",
+                    name=name,
+                    path=str(backup_dir),
+                    error=str(exc),
+                )
 
         log.info("skill.installed", name=name, source=source_id, verdict=scan_result.verdict)
         return InstallResult(
@@ -190,8 +214,17 @@ class SkillInstaller:
 
         lockfile = Lockfile.load(self._lockfile_path)
         # Remove from disk (only within managed dir)
-        install_dir = (self._managed_dir / name).resolve()
+        install_candidate = self._managed_dir / name
+        install_dir = install_candidate.resolve()
         managed_root = self._managed_dir.resolve()
+        if (install_dir.exists() or install_candidate.is_symlink()) and not _is_relative_to(
+            install_dir, managed_root
+        ):
+            return InstallResult(
+                success=False,
+                name=name,
+                message=f"Installed skill path escapes managed dir: {name}",
+            )
         if install_dir.exists() and _is_relative_to(install_dir, managed_root):
             shutil.rmtree(install_dir)
 

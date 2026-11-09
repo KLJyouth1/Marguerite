@@ -224,4 +224,7 @@
   ✅ 判别法（12 秒，不碰 cargo）：单独 `cd webui && npm audit --audit-level=moderate` 再跑一次；
   rc=0 且 `found 0 vulnerabilities` ⇒ 门禁那次是环境抖动，重跑门禁即可；仍 rc=1 ⇒ 真实公告，按 §8 铁律先修再声称通过。
   实测：`all-2026-10-30-r3.log` 汇总 25 通过 / 1 失败就是这一条，单独重跑 rc=0。
+- **发布包包含哪些目录必须每次重新实测，不得沿用旧结论**（2026-11-09 记忆瘦身删掉的「发布包只含 `webui/dist` + `pyengine`、不含 `docs/`」即属这类快照）。
+  当前已知的复制清单在 `scripts/package_app.cmd` 与 `gui/src-tauri/tauri.conf.json` 的 `bundle.resources`，但这两处会被改动；
+  每次打包前重新核对这两处并实际解包确认目录树，实测结果才可写进交付说明。
 

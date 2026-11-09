@@ -104,8 +104,9 @@ class _MatrixClient:
         self.sent.append(kwargs)
         return SimpleNamespace(event_id="$event-1")
 
-    async def room_redact(self, *, room_id: str, event_id: str) -> None:
+    async def room_redact(self, *, room_id: str, event_id: str) -> Any:
         self.redacted.append((room_id, event_id))
+        return SimpleNamespace(event_id="$redaction-1")
 
 
 @pytest.mark.asyncio
@@ -225,3 +226,55 @@ async def test_msteams_terminal_operations_use_matching_conversation(
     ]
     assert adapter.calls[0][1].updated[0].text == "canonical"
     assert adapter.calls[1][1].deleted == ["message-1"]
+
+
+@pytest.mark.asyncio
+async def test_msteams_final_fallback_send_failure_is_not_reported_as_success(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class Activity:
+        def __init__(self, **kwargs: Any) -> None:
+            self.__dict__.update(kwargs)
+
+    botbuilder = ModuleType("botbuilder")
+    botbuilder.__path__ = []  # type: ignore[attr-defined]
+    schema = ModuleType("botbuilder.schema")
+    schema.Activity = Activity  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "botbuilder", botbuilder)
+    monkeypatch.setitem(sys.modules, "botbuilder.schema", schema)
+
+    class TurnContext:
+        def __init__(self) -> None:
+            self.send_count = 0
+
+        async def send_activity(self, text: str) -> Any:
+            self.send_count += 1
+            if self.send_count > 1:
+                raise RuntimeError("final send failed")
+            return SimpleNamespace(id="message-1")
+
+        async def update_activity(self, activity: Any) -> None:
+            raise RuntimeError("update not supported")
+
+    class Adapter:
+        async def continue_conversation(
+            self,
+            reference: Any,
+            callback: Any,
+            *,
+            bot_id: str | None,
+        ) -> None:
+            del reference, bot_id
+            await callback(context)
+
+    context = TurnContext()
+    channel = MSTeamsChannel(MSTeamsChannelConfig())
+    channel._adapter = Adapter()
+    channel._references["conversation-a"] = object()
+
+    async def chunks() -> AsyncIterator[str]:
+        yield "first"
+        yield " and final"
+
+    with pytest.raises(RuntimeError, match="final send failed"):
+        await channel.send_streaming(chunks(), reply_to="conversation-a")

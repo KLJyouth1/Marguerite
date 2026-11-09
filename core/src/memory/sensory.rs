@@ -122,18 +122,19 @@ impl SensoryMemory {
         self.messages
             .iter()
             .map(|msg| {
+                let len = |text: &str| text.chars().count();
                 let char_count = match msg {
-                    Message::User { content, .. } => content.len(),
+                    Message::User { content, .. } => len(content),
                     Message::Assistant {
                         content, thinking, ..
-                    } => content.len() + thinking.as_deref().unwrap_or("").len(),
-                    Message::System { content, .. } => content.len(),
+                    } => len(content) + len(thinking.as_deref().unwrap_or("")),
+                    Message::System { content, .. } => len(content),
                     Message::Tool {
                         name,
                         input,
                         output,
                         ..
-                    } => name.len() + input.len() + output.len(),
+                    } => len(name) + len(input) + len(output),
                 };
                 char_count / 4
             })
@@ -149,13 +150,12 @@ impl SensoryMemory {
             .as_ref()
             .ok_or_else(|| anyhow::anyhow!("No database connection"))?;
 
-        // 删除该会话的旧记录
-        db.execute(
+        let tx = db.unchecked_transaction()?;
+        // 删除与重写必须在同一事务里：任何一条插入失败都要保留旧快照。
+        tx.execute(
             "DELETE FROM sensory_memory WHERE session_id = ?1",
             rusqlite::params![self.session_id],
         )?;
-
-        let tx = db.unchecked_transaction()?;
         {
             let mut stmt = tx.prepare(
                 "INSERT INTO sensory_memory (session_id, role, content, thinking, tool_name, tool_input, tool_output, timestamp)
@@ -218,7 +218,7 @@ impl SensoryMemory {
             };
             Ok(msg)
         })?;
-        let messages = rows.filter_map(|r| r.ok()).collect::<Vec<Message>>();
+        let messages = rows.collect::<rusqlite::Result<Vec<Message>>>()?;
         drop(stmt);
 
         Ok(Self {

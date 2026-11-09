@@ -23,8 +23,10 @@ Web Audio API (`src/composables/useAmbientSynth.ts`); it ships no audio file.
 
 ## Adding your own tracks
 
-Drop legally-obtained audio files into this directory and create
-`playlist.local.json` (it fully replaces this manifest when present):
+Set `"localOverlay": true` in `playlist.json` to opt into a personal catalog,
+then drop legally-obtained audio files into this directory and create
+`playlist.local.json`. When that opt-in is enabled and the local file exists,
+it fully replaces the tracks in this manifest:
 
 ```json
 {

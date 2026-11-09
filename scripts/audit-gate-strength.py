@@ -149,6 +149,14 @@ def run(root):
         return 1, 0
 
     print("[INFO] 调度表登记的门禁脚本 %d 个（来源：scripts/verify.sh）" % len(scripts))
+    print("SCANNED=%d" % len(scripts))
+    if not scripts:
+        print(
+            "[FAIL] 扫描面为 0：scripts/verify.sh 里没有抽到任何 scripts/*.py|mjs|sh"
+            "（调度表为空或判据失效）",
+            file=sys.stderr,
+        )
+        return 1, 0
 
     for rel in scripts:
         abs_path = os.path.join(root, rel.replace("/", os.sep))

@@ -11,6 +11,8 @@ key material) never cross the response/error boundary.
 
 from __future__ import annotations
 
+import subprocess
+
 import pytest
 
 from opensquilla.gateway.auth import Principal
@@ -137,7 +139,15 @@ async def test_unsafe_path_is_rejected_before_ssh() -> None:
 
 @pytest.mark.asyncio
 async def test_unsafe_host_address_is_rejected() -> None:
-    for address in ("host;id", "host|id", "host$(whoami)", "host pwd"):
+    for address in (
+        "host;id",
+        "host|id",
+        "host$(whoami)",
+        "host pwd",
+        "-V@host",
+        "root@-V",
+        "-oProxyCommand=/tmp/payload@host",
+    ):
         response = await get_dispatcher().dispatch(
             "req-1", "ops.status", {"host": address}, _ctx()
         )
@@ -216,3 +226,30 @@ async def test_ops_list_hosts_requires_read_scope_even_for_read_op() -> None:
     response = await get_dispatcher().dispatch("req-1", "ops.status", {}, _restricted_ctx())
     assert response.ok is False
     assert response.error.code == ERROR_UNAUTHORIZED
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "failure",
+    [
+        OSError("synthetic-credential"),
+        subprocess.TimeoutExpired(cmd="ssh", timeout=15),
+    ],
+)
+async def test_ops_status_soft_fails_when_ssh_cannot_complete(monkeypatch, failure) -> None:
+    def fail_run(*_args, **_kwargs):
+        raise failure
+
+    monkeypatch.setattr(subprocess, "run", fail_run)
+    response = await get_dispatcher().dispatch(
+        "req-1",
+        "ops.status",
+        {"host": "10.0.0.6"},
+        _ctx(),
+    )
+
+    assert response.ok is True
+    assert response.payload["kind"] == "Status"
+    assert response.payload["data"]["online"] is False
+    assert response.payload["data"]["detail"]
+    assert "synthetic-credential" not in response.model_dump_json()

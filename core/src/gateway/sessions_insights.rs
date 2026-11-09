@@ -107,7 +107,18 @@ fn insights_with(conn: &Connection, params: &Value) -> Value {
             ))
         });
         match rows {
-            Ok(rows) => rows.filter_map(Result::ok).collect(),
+            Ok(rows) => {
+                let mut collected = Vec::new();
+                for row in rows {
+                    match row {
+                        Ok(row) => collected.push(row),
+                        Err(e) => {
+                            return err(format!("读取会话行失败：{e}"), "SESSION_QUERY_FAILED");
+                        }
+                    }
+                }
+                collected
+            }
             Err(e) => return err(format!("读取会话失败：{e}"), "SESSION_QUERY_FAILED"),
         }
     } else {
@@ -125,7 +136,18 @@ fn insights_with(conn: &Connection, params: &Value) -> Value {
             ))
         });
         match rows {
-            Ok(rows) => rows.filter_map(Result::ok).collect(),
+            Ok(rows) => {
+                let mut collected = Vec::new();
+                for row in rows {
+                    match row {
+                        Ok(row) => collected.push(row),
+                        Err(e) => {
+                            return err(format!("读取会话行失败：{e}"), "SESSION_QUERY_FAILED");
+                        }
+                    }
+                }
+                collected
+            }
             Err(e) => return err(format!("读取会话失败：{e}"), "SESSION_QUERY_FAILED"),
         }
     };
@@ -160,7 +182,18 @@ fn insights_with(conn: &Connection, params: &Value) -> Value {
             })
         });
         let rows: Vec<MessageRow> = match rows {
-            Ok(rows) => rows.filter_map(Result::ok).collect(),
+            Ok(rows) => {
+                let mut collected = Vec::new();
+                for row in rows {
+                    match row {
+                        Ok(row) => collected.push(row),
+                        Err(e) => {
+                            return err(format!("读取消息行失败：{e}"), "SESSION_QUERY_FAILED");
+                        }
+                    }
+                }
+                collected
+            }
             Err(e) => return err(format!("读取消息失败：{e}"), "SESSION_QUERY_FAILED"),
         };
 
@@ -228,7 +261,10 @@ fn insights_with(conn: &Connection, params: &Value) -> Value {
                     }
                     pending_tools = 0;
                 }
-                _ => {}
+                _ => {
+                    // system 等边界行同样结束一轮，不能把此前的工具归到下一轮回复。
+                    pending_tools = 0;
+                }
             }
         }
 
@@ -524,6 +560,50 @@ mod tests {
         assert_eq!(tool["avgMs"], 120, "平均应为 (10+20+30+40+500)/5 = 120");
         assert_eq!(tool["p95Ms"], 500, "p95 取排序后 95% 分位");
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn system_rows_end_the_previous_tool_round() {
+        let (dir, path) = temp_db();
+        let mut mgr = SessionManager::new(&path);
+        mgr.init().unwrap();
+        mgr.append_message("s-system", "user", "跑工具", "2026-10-24T10:00:00Z", None)
+            .unwrap();
+        mgr.append_tool_message(
+            "s-system",
+            "shell_exec",
+            "ls",
+            "ok",
+            Some(1),
+            Some(true),
+            "2026-10-24T10:00:01Z",
+        )
+        .unwrap();
+        mgr.append_message(
+            "s-system",
+            "system",
+            "回合中断",
+            "2026-10-24T10:00:02Z",
+            None,
+        )
+        .unwrap();
+        mgr.append_message(
+            "s-system",
+            "assistant",
+            "下一条回复",
+            "2026-10-24T10:00:03Z",
+            None,
+        )
+        .unwrap();
+
+        let conn = Connection::open(&path).unwrap();
+        let out = insights_with(&conn, &json!({ "sessionKey": "s-system" }));
+        assert_eq!(out["totals"]["toolCalls"], 1);
+        assert_eq!(out["taskTypes"]["toolAssisted"], 0);
+        assert_eq!(out["taskTypes"]["directAnswer"], 1);
+        drop(conn);
+        drop(mgr);
+        std::fs::remove_dir_all(dir).expect("清理临时数据库");
     }
 
     /// 旧数据：工具行没有 ok 标记 → 计入 unknown，不臆测成功/失败。

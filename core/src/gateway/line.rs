@@ -20,9 +20,19 @@
 //!    不自建 ToolRegistry、不另设并发闸门 —— 那起「子智能体拿不到任何内置工具」的
 //!    事故根因就是复刻装配路径。
 //! 2. **能串联的阶段才是产线的一个阶段**。所以 `swarm` 形状走 `team.run`（同步会诊、
-//!    按宽度扇出、lead 收口），**不走** `orchestrate.run` 的 `team.run.background`：
-//!    后台蜂群只回 `taskId`，产物拿不到，下一阶段就没输入。这一点在 `line.plan` 里
-//!    如实写出来，而不是含糊成「已启动」。
+//!    按宽度扇出、lead 收口），**不走** `orchestrate.run` 的 `team.run.background`。
+//!
+//!    【2026-11-08 更正】这里的旧理由「后台蜂群只回 `taskId`，产物拿不到」**已过期**：
+//!    [`crate::gateway::team::team_run_background_with`] 现在会 `set_event_bus`、
+//!    把过程与终态回流到 `sessionKey`，并 `record_turn_persisted` 落库（见 `gateway/team.rs`
+//!    该函数的注释块）。真正的原因只剩一条，而且是硬约束：**后台路径的 RPC 返回值不是
+//!    产物**。它立刻返回 `taskId`，结论稍后以消息形式写入对话；而产线的下一阶段需要
+//!    「本阶段产物」作为输入，且要在同一次调用栈里拿到手才能继续。同步 `team.run` 的
+//!    返回值就是产物本身，所以产线只能用它。
+//!
+//!    这条注释曾被误读成「蜂群在对话里看不到结果」——事实不是。观察入口是对话泳道
+//!    （`session.event.progress`，kind=orchestration）与编排卡，不是 RPC 返回值。
+//!    这一点必须在 `line.plan` 里如实写出来，而不是含糊成「已启动」。
 //! 3. **名册解析不到就是错误**，不是警告。空/错名册在旧路径上会静默降级成单个通用
 //!    执行者（DEF-10 同族），产线宁可拒绝派单。
 
@@ -270,13 +280,18 @@ fn resolve_errors(spec: &LineSpec) -> Vec<String> {
         .into_iter()
         .map(|(id, _)| id.to_string())
         .collect();
-    // 用户自定义组合（team.compositions）也在解析范围内：与 selected_rosters 同口径（id 或 name）。
-    for c in composition_ids() {
-        if !known.contains(&c) {
-            known.push(c);
-        }
-    }
     let mut out = Vec::new();
+    // 用户自定义组合（team.compositions）也在解析范围内：与 selected_rosters 同口径（id 或 name）。
+    match composition_ids() {
+        Ok(ids) => {
+            for id in ids {
+                if !known.contains(&id) {
+                    known.push(id);
+                }
+            }
+        }
+        Err(error) => out.push(error),
+    }
     for stage in &spec.stages {
         if stage.pattern != LinePattern::Panel {
             continue;
@@ -295,8 +310,18 @@ fn resolve_errors(spec: &LineSpec) -> Vec<String> {
 }
 
 /// 已保存的专家团组合 id/name（解析候选，不复制内容）。
-fn composition_ids() -> Vec<String> {
-    team::team_compositions_list()
+fn composition_ids() -> Result<Vec<String>, String> {
+    let listing = team::team_compositions_list();
+    if listing.get("ok").and_then(Value::as_bool) == Some(false) {
+        return Err(format!(
+            "无法读取自定义团队名册：{}",
+            listing
+                .get("error")
+                .and_then(Value::as_str)
+                .unwrap_or("未知存储错误")
+        ));
+    }
+    Ok(listing
         .get("items")
         .and_then(Value::as_array)
         .map(|arr| {
@@ -312,7 +337,7 @@ fn composition_ids() -> Vec<String> {
                 })
                 .collect()
         })
-        .unwrap_or_default()
+        .unwrap_or_default())
 }
 
 /// 结构 + 名册两道校验合并成一个结论。
@@ -1137,49 +1162,89 @@ fn persist_run(dir: &Path, record: &Value) -> Value {
         return json!({ "persisted": false, "error": format!("写盘失败: {e}") });
     }
     crate::observability::io_report::tally_write(bytes.len() as u64);
-    let pruned = prune(dir);
+    let (pruned, prune_errors) = prune(dir);
+    if !path.is_file() {
+        return json!({
+            "persisted": false,
+            "error": "运行记录写入后因超过目录保留预算被裁掉",
+            "path": path.display().to_string(),
+            "bytes": bytes.len(),
+            "pruned": pruned,
+            "pruneErrors": prune_errors,
+        });
+    }
     json!({
         "persisted": true,
+        "bounded": prune_errors.is_empty(),
         "path": path.display().to_string(),
         "bytes": bytes.len(),
         "pruned": pruned,
+        "pruneErrors": prune_errors,
     })
 }
 
-/// 先按条数裁、再按目录总量裁（都保留最新）。
-fn prune(dir: &Path) -> usize {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return 0;
+/// 先按条数裁、再按目录总量裁（都保留最新）；删除失败必须进入回执。
+fn prune(dir: &Path) -> (usize, Vec<String>) {
+    let mut errors = Vec::new();
+    let entries = match std::fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(error) => return (0, vec![format!("读取运行记录目录失败: {error}")]),
     };
     let mut files: Vec<(std::time::SystemTime, PathBuf, u64)> = Vec::new();
-    for entry in entries.flatten() {
+    for entry in entries {
+        let entry = match entry {
+            Ok(entry) => entry,
+            Err(error) => {
+                errors.push(format!("读取运行记录目录条目失败: {error}"));
+                continue;
+            }
+        };
         let path = entry.path();
         if path.extension().and_then(|e| e.to_str()) != Some("json") {
             continue;
         }
-        let Ok(meta) = entry.metadata() else { continue };
-        let mtime = meta.modified().unwrap_or(std::time::SystemTime::UNIX_EPOCH);
+        let meta = match entry.metadata() {
+            Ok(meta) => meta,
+            Err(error) => {
+                errors.push(format!("读取 {} 元数据失败: {error}", path.display()));
+                continue;
+            }
+        };
+        let mtime = match meta.modified() {
+            Ok(mtime) => mtime,
+            Err(error) => {
+                errors.push(format!("读取 {} 修改时间失败: {error}", path.display()));
+                continue;
+            }
+        };
         files.push((mtime, path, meta.len()));
     }
     files.sort_by_key(|f| std::cmp::Reverse(f.0));
     let mut removed = 0usize;
     let mut kept_bytes = 0u64;
     for (i, (_, path, size)) in files.iter().enumerate() {
-        if i >= line::LINE_RUN_KEEP || kept_bytes + *size > line::LINE_DIR_BUDGET_BYTES {
-            if std::fs::remove_file(path).is_ok() {
-                removed += 1;
+        if i >= line::LINE_RUN_KEEP || kept_bytes.saturating_add(*size) > line::LINE_DIR_BUDGET_BYTES {
+            match std::fs::remove_file(path) {
+                Ok(()) => removed += 1,
+                Err(error) => errors.push(format!("裁剪 {} 失败: {error}", path.display())),
             }
             continue;
         }
         kept_bytes += size;
     }
-    removed
+    (removed, errors)
 }
 
-fn read_run(dir: &Path, id: &str) -> Option<Value> {
+fn read_run(dir: &Path, id: &str) -> Result<Option<Value>, String> {
     let path = dir.join(format!("{id}.json"));
-    let raw = std::fs::read(&path).ok()?;
-    serde_json::from_slice(&raw).ok()
+    let raw = match std::fs::read(&path) {
+        Ok(raw) => raw,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(format!("读取 {} 失败: {error}", path.display())),
+    };
+    serde_json::from_slice(&raw)
+        .map(Some)
+        .map_err(|error| format!("解析 {} 失败: {error}", path.display()))
 }
 
 // ── `line.retro` ───────────────────────────────────────────────────────────
@@ -1198,12 +1263,22 @@ pub fn line_retro(params: &Value) -> Value {
         return invalid("runId 缺失或非法（只允许字母数字与 - _ .，且不得以 . 开头）");
     };
     let dir = line_dir();
-    let Some(record) = read_run(&dir, &id) else {
-        return json!({
-            "ok": false,
-            "error": format!("运行记录不存在：{}（有界目录只保留最近 {}/{} 条）", dir.display(), line::LINE_RUN_KEEP, line::LINE_RUN_KEEP),
-            "code": "LINE_RUN_NOT_FOUND",
-        });
+    let record = match read_run(&dir, &id) {
+        Ok(Some(record)) => record,
+        Ok(None) => {
+            return json!({
+                "ok": false,
+                "error": format!("运行记录不存在：{}（有界目录最多保留 {} 条 / {} 字节）", dir.display(), line::LINE_RUN_KEEP, line::LINE_DIR_BUDGET_BYTES),
+                "code": "LINE_RUN_NOT_FOUND",
+            })
+        }
+        Err(error) => {
+            return json!({
+                "ok": false,
+                "error": error,
+                "code": "LINE_RUN_UNREADABLE",
+            })
+        }
     };
     let trials = params
         .get("trials")
@@ -1605,6 +1680,16 @@ mod tests {
         // retro 走同一条闸：非法 id 直接 INVALID_REQUEST，不去拼路径。
         let v = line_retro(&json!({ "runId": "../../etc/passwd" }));
         assert_eq!(v["code"], "INVALID_REQUEST", "{v}");
+    }
+
+    #[test]
+    fn unreadable_run_is_not_misreported_as_missing() {
+        let dir = std::env::temp_dir().join(format!("marguerite-line-corrupt-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("line-bad.json"), b"{not json").unwrap();
+        let error = read_run(&dir, "line-bad").expect_err("损坏记录必须报读取错误");
+        assert!(error.contains("解析"), "{error}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

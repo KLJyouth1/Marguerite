@@ -20,23 +20,26 @@ from __future__ import annotations
 
 import argparse
 import base64
+import http.server
 import os
 import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_ROOT = REPO_ROOT / "gui" / "src-tauri" / "resources"
 TOKEN = "verify-sidecar-boot-token"
 
-# Endpoints the desktop console hits on boot. Any 5xx is a dispatch failure; a
-# 404/403 is a legitimate answer (route disabled, or needs a body we are not
-# sending) and is reported but not fatal.
+# Endpoints the desktop console hits on boot. These are all GET probes with a
+# valid bearer token: every route must answer 200. 401/403/404 mean the route is
+# absent or unusable, and 5xx means dispatch failed; none is a healthy fallback.
 PROBES = (
     "/health",
     "/api/config",
@@ -104,11 +107,76 @@ def http_status(port: int, path: str) -> tuple[int | None, str]:
         return None, f"{type(exc).__name__}: {exc}"
 
 
+def self_test() -> int:
+    """A real loopback 404 must fail the probe, never become a PASS."""
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self) -> None:  # noqa: N802 - stdlib handler API
+            status = 200 if self.path == "/health" else 404
+            body = b"ok" if status == 200 else b"missing"
+            self.send_response(status)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_args) -> None:
+            return
+
+    class FakeProcess:
+        def poll(self):
+            return None
+
+        def terminate(self):
+            return None
+
+        def wait(self, timeout: int):
+            return 0
+
+        def kill(self):
+            return None
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        with tempfile.TemporaryDirectory(prefix="sidecar-probe-selftest-") as tmp:
+            root = Path(tmp)
+            (root / "python").mkdir()
+            (root / "python" / "python.exe").write_bytes(b"")
+            (root / "pyengine" / "src" / "opensquilla").mkdir(parents=True)
+            home = root / "home"
+            home.mkdir()
+            port = server.server_address[1]
+            with (
+                mock.patch.object(tempfile, "mkdtemp", return_value=str(home)),
+                mock.patch.object(subprocess, "Popen", return_value=FakeProcess()),
+                mock.patch.object(sys.modules[__name__], "free_port", return_value=port),
+                mock.patch.object(sys.modules[__name__], "PROBES", ("/health", "/api/config")),
+                mock.patch.object(
+                    sys.modules[__name__], "ws_handshake",
+                    return_value=("HTTP/1.1 101 Switching Protocols", True),
+                ),
+            ):
+                rc = main(["--root", str(root), "--timeout", "1"])
+            print(f"SELFTEST_OBSERVED rc={rc} expected=1 endpoint=/api/config status=404")
+            if rc != 1:
+                print("[SELFTEST FAIL] /api/config returned 404 but the boot probe did not fail")
+                return 1
+            print("[SELFTEST OK] /api/config 404 is a hard failure with the status code visible")
+            return 0
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", default=str(DEFAULT_ROOT))
     parser.add_argument("--timeout", type=int, default=180)
+    parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args(argv)
+    if args.self_test:
+        return self_test()
 
     root = Path(args.root).resolve()
     python = root / "python" / "python.exe"
@@ -172,7 +240,7 @@ def main(argv: list[str]) -> int:
         for path in PROBES:
             status, body = http_status(port, path)
             print(f"  {path}: {status if status is not None else body}")
-            if status is None or status >= 500:
+            if status != 200:
                 failures.append(f"{path} -> {status if status is not None else body}")
 
         try:

@@ -662,6 +662,56 @@ describe('SettingsMemoryPanel', () => {
     expect(el.textContent).toContain('Discard import')
   })
 
+  it('keeps the running job and shows an alert when cancellation fails', async () => {
+    const running = importJob({
+      status: 'analyzing',
+      stage: 'model',
+      startedAt: '2020-01-01T00:00:00Z',
+      preview: null,
+    })
+    const call = vi.fn(async (method: string) => {
+      if (method === 'memory.import.info') return importInfo({ draftJob: running })
+      if (method === 'memory.import.cancel') throw new Error('cancel RPC unavailable')
+      if (method === 'memory.import.status') return running
+      return {}
+    })
+    const { el } = await mountPanel({ call })
+    await waitForText(el, 'current model is taking longer than usual')
+
+    el.querySelector<HTMLButtonElement>('[data-testid="memory-import-cancel"]')!.click()
+    await settle()
+
+    expect(el.querySelector('[data-testid="memory-import-action-error"]')?.textContent)
+      .toContain('cancel RPC unavailable')
+    expect(el.querySelector('[data-testid="memory-import-cancel"]')).toBeTruthy()
+    expect(el.textContent).not.toContain('Preview generation cancelled')
+  })
+
+  it('keeps the preview open when discarding its job fails', async () => {
+    const call = vi.fn(async (method: string) => {
+      if (method === 'memory.import.info') return importInfo()
+      if (method === 'memory.import.start') return importJob()
+      if (method === 'memory.import.discard') throw new Error('discard RPC unavailable')
+      return {}
+    })
+    const { el } = await mountPanel({ call })
+    const textarea = el.querySelector<HTMLTextAreaElement>('[data-testid="memory-import-textarea"]')!
+    textarea.value = 'Keep this preview after a failed discard'
+    textarea.dispatchEvent(new Event('input', { bubbles: true }))
+    el.querySelector<HTMLButtonElement>('[data-testid="memory-import-preview"]')!.click()
+    await waitForText(el, 'Review every file change')
+    const back = Array.from(el.querySelectorAll<HTMLButtonElement>('button'))
+      .find(button => button.textContent?.includes('Back to edit'))!
+
+    back.click()
+    await settle()
+
+    expect(el.querySelector('[data-testid="memory-import-action-error"]')?.textContent)
+      .toContain('discard RPC unavailable')
+    expect(el.textContent).toContain('Review every file change')
+    expect(el.querySelector('[data-testid="memory-import-textarea"]')).toBeNull()
+  })
+
   it('explains a failed model result and regenerates a preview from the retained source', async () => {
     const failed = importJob({
       status: 'failed',

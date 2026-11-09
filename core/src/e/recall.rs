@@ -62,11 +62,12 @@ impl Recall for KeywordRecall {
             })
             .collect();
 
-        // 稳定按 score 降序（score 均来自 jaccard，有限非 NaN）。
+        // score 降序；同分按 node_id 升序，避免 HashMap 迭代顺序影响 top_k。
         hits.sort_by(|a, b| {
             b.score
                 .partial_cmp(&a.score)
                 .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| a.node.cmp(&b.node))
         });
         hits.truncate(top_k);
         hits
@@ -111,6 +112,17 @@ mod tests {
         // 只有 n2 命中，n1/n3 零重叠
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0].node, "n2");
+    }
+
+    #[test]
+    fn equal_scores_use_node_id_as_a_deterministic_tiebreak() {
+        let mut r = KeywordRecall::new();
+        for index in (0..8).rev() {
+            r.insert(format!("n{index}"), "相同 文本");
+        }
+        let hits = r.recall("相同 文本", 3);
+        let ids: Vec<&str> = hits.iter().map(|hit| hit.node.as_str()).collect();
+        assert_eq!(ids, vec!["n0", "n1", "n2"]);
     }
 
     #[test]

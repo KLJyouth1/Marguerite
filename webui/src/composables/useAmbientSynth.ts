@@ -175,12 +175,22 @@ export function useAmbientSynth() {
     cancelAnimationFrame(ampRaf)
     ampRaf = requestAnimationFrame(sampleAmplitude)
     const settled = resume && typeof (resume as Promise<void>).then === 'function'
-      ? (resume as Promise<void>).catch(() => {})
+      ? (resume as Promise<void>)
       : Promise.resolve()
     return settled
-      .then(() => true)
+      .then(() => {
+        if (ctx?.state === 'running') return true
+        playing.value = false
+        amplitude.value = 0
+        cancelAnimationFrame(ampRaf)
+        ampRaf = 0
+        return false
+      })
       .catch(() => {
         playing.value = false
+        amplitude.value = 0
+        cancelAnimationFrame(ampRaf)
+        ampRaf = 0
         return false
       })
   }

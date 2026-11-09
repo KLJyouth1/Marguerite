@@ -45,13 +45,14 @@ def merge(items: Iterable[dict[str, str]], out: Path) -> int:
     for item in items:
         path = Path(item["file"])
         if not path.is_file():
-            print(f"warn: missing {path}", file=sys.stderr)
-            continue
+            raise FileNotFoundError(f"input PDF not found: {path}")
         reader = PdfReader(str(path))
         total = len(reader.pages)
         for page_num in parse_ranges(item.get("pages"), total):
             writer.add_page(reader.pages[page_num - 1])
             count += 1
+    if count == 0:
+        raise ValueError("no pages selected for merge")
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("wb") as fh:
         writer.write(fh)

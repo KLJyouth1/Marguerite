@@ -2,23 +2,31 @@
 param(
   [switch]$Apply,
   [switch]$Report,
-  [string]$ReportPath = 'E:\agent-work\disk-hygiene\latest.json',
+  [string]$ReportPath = '',
   [int]$KeepDays = 3
 )
 $ErrorActionPreference = 'Stop'
+if (-not $ReportPath) {
+  $stateBase = if ($env:LOCALAPPDATA) { $env:LOCALAPPDATA } else { Join-Path $env:USERPROFILE '.local\share' }
+  $ReportPath = Join-Path $stateBase 'Marguerite\disk-hygiene\latest.json'
+}
 if ($Apply -and $Report) { throw 'Use -Apply or -Report, not both.' }
 if ($KeepDays -lt 3) { throw 'KeepDays must be at least 3.' }
 $homeDir = $env:USERPROFILE
 $cutoff = (Get-Date).AddDays(-$KeepDays)
 $stateDir = Split-Path -Parent $ReportPath
 $historyDir = Join-Path $stateDir 'history'
+$repoRoot = Split-Path -Parent $PSScriptRoot
 $protectedRoots = @(
   (Join-Path $homeDir '.trae-cn\memory'),
   (Join-Path $homeDir '.trae-cn\attachments'),
   (Join-Path $homeDir 'AppData\Local\Marguerite\.qa-tmp'),
-  'E:\cargo-target',
-  'D:\Downloads\Marguerite\target'
+  (Join-Path $repoRoot 'target')
 )
+foreach ($name in @('MARGUERITE_CARGO_TARGET_ROOT','CARGO_TARGET_DIR')) {
+  $value = [Environment]::GetEnvironmentVariable($name)
+  if ($value) { $protectedRoots += $value }
+}
 $evidenceExtensions = @('.db','.db-wal','.db-shm','.png','.jpg','.jpeg','.webp','.json','.jsonl','.ndjson','.log','.txt','.md','.pdf','.html')
 
 function Test-Protected([string]$Path) {

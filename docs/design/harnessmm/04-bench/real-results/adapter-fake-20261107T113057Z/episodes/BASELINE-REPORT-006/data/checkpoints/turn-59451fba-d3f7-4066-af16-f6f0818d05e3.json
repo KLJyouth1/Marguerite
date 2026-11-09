@@ -1,0 +1,10 @@
+{
+  "task_id": "turn-59451fba-d3f7-4066-af16-f6f0818d05e3",
+  "session_id": "live-baseline-report-006-1794051068891",
+  "title": "本地单步文件任务：先读取工作区 TASK_INSTRUCTION.txt 并完成，不要组队。\n真实结果摘要：\n{\"run_id\": \"model-free-20",
+  "status": "succeeded",
+  "completed_steps": [],
+  "side_effects": [],
+  "total_steps": 0,
+  "updated_at": 1794051070231
+}

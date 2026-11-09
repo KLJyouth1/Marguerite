@@ -1,0 +1,89 @@
+{
+  "task_id": "HumanEval/0",
+  "arm": "edg_off",
+  "model_calls": 1,
+  "actor_tokens": 2048,
+  "prompt_tokens": 7073,
+  "total_tokens": 9121,
+  "usage_estimated": false,
+  "attempts": 0,
+  "repairs": 0,
+  "test_runs": 0,
+  "submit_runs": 0,
+  "skipped_callbacks": 0,
+  "human_interventions": 0,
+  "pass_at_1": false,
+  "compile_pass": false,
+  "test_pass": false,
+  "success": false,
+  "submitted": false,
+  "artifact_complete": false,
+  "required_steps_complete": false,
+  "protocol_errors": [],
+  "guard_events": [
+    {
+      "reason": "DISABLED",
+      "node_id": null,
+      "upstream_calls": 1
+    }
+  ],
+  "test_history": [
+    {
+      "attempt": 0,
+      "reused": false,
+      "solution_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "compile_pass": false,
+      "test_pass": false,
+      "exit_code": null,
+      "stdout": "",
+      "stderr": "NO_SOLUTION"
+    }
+  ],
+  "raw_responses": [],
+  "raw_response_paths": [
+    "raw/edg_off/HumanEval_0/call-001.json"
+  ],
+  "initial_code": "",
+  "final_code": "",
+  "tested_solution_hash": "",
+  "turn": {
+    "accepted": true,
+    "task_id": "turn-64008fec-6aa8-4edf-bed9-31c17a08c879",
+    "workspace_id": "ws-992f80dc5b9c79ce",
+    "terminal": {
+      "type": "event",
+      "event": "session.event.done",
+      "payload": {
+        "text_snapshot": "计划执行结束：计划执行失败：没有可交付的完成步骤。",
+        "text": "计划执行结束：计划执行失败：没有可交付的完成步骤。",
+        "reason": "partial",
+        "strategy": "Solo Agent",
+        "completion_allowed": false,
+        "completeness": {
+          "allowed": false,
+          "verdict": "partial",
+          "blocked_by": [],
+          "warnings": [
+            "任务以 failed 结束"
+          ]
+        },
+        "session_key": "harnessmm.edg_off.HumanEval_0",
+        "key": "harnessmm.edg_off.HumanEval_0",
+        "task_id": "turn-64008fec-6aa8-4edf-bed9-31c17a08c879",
+        "turn_id": "turn-64008fec-6aa8-4edf-bed9-31c17a08c879",
+        "attempt": 1
+      },
+      "meta": {
+        "session": "harnessmm.edg_off.HumanEval_0",
+        "ts": "2026-11-06T16:23:57.675194500+00:00",
+        "trace_id": "b82997bf-1368-43c1-8779-4562c5dff1ba",
+        "v": 1
+      },
+      "seq": 55
+    },
+    "text": "计划执行结束：计划执行失败：没有可交付的完成步骤。"
+  },
+  "wall_seconds": 418.645,
+  "binary_sha256": "ff6038c9a52696679ecbfe0c9a9c9fa8dcc634f435934695143bd131c8e858a5",
+  "workspace": "D:\\Downloads\\Marguerite\\bench\\harnessmm\\results\\product-smoke-20261107-a\\work\\edg_off\\HumanEval_0\\workspace"
+}

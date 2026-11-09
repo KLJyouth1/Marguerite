@@ -173,7 +173,16 @@ pub fn parse_report(text: &str) -> (bool, String) {
         return (true, reason);
     }
     if lower.contains("completed") {
-        return (true, String::new());
+        let negated = lower.match_indices("completed").any(|(pos, _)| {
+            let prefix = lower[..pos].trim_end();
+            prefix.ends_with("not")
+                || prefix.ends_with("not yet")
+                || prefix.ends_with("尚未")
+                || prefix.ends_with("未完成")
+        });
+        if !negated {
+            return (true, String::new());
+        }
     }
     (false, String::new())
 }
@@ -289,6 +298,23 @@ mod tests {
         assert_eq!(reason, "尚未 completed");
 
         // 没有 blocker 时，`completed` 仍判完成。
+        assert_eq!(parse_report("all done, completed"), (true, String::new()));
+    }
+
+    #[test]
+    fn negated_completed_is_not_terminal_success() {
+        for text in [
+            "task not completed",
+            "task is not yet completed",
+            "尚未 completed",
+            "未完成 completed",
+        ] {
+            assert_eq!(
+                parse_report(text),
+                (false, String::new()),
+                "否定完成不得被当成成功终态: {text}"
+            );
+        }
         assert_eq!(parse_report("all done, completed"), (true, String::new()));
     }
 

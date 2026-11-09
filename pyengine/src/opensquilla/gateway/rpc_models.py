@@ -243,7 +243,14 @@ async def _handle_models_list(params: dict | None, ctx: RpcContext) -> dict[str,
                     models = [_model_info_to_wire(m) for m in detailed.models]
                     errors = [_list_error_to_wire(e) for e in detailed.errors]
         except Exception:
-            pass
+            current = getattr(ctx.provider_selector, "current_config", None)
+            errors.append(
+                {
+                    "provider": str(getattr(current, "provider", "") or ""),
+                    "kind": "list_failed",
+                    "detail": "Model listing failed.",
+                }
+            )
 
     if provider_filter:
         models = [m for m in models if m["provider"] == provider_filter]

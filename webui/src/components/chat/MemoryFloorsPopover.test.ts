@@ -8,7 +8,7 @@ const mounted: App[] = []
 
 const LAYERS = [
   { id: 'sensory', floor: 1, name: '感知层', description: '当前会话的历史消息', backend: 'session', enabled: true, locked: true, lockReason: '感知层是会话必需上下文，不允许关闭' },
-  { id: 'short_term', floor: 2, name: '短期层', description: '会话摘要', backend: 'sqlite-fts', enabled: true },
+  { id: 'short_term', floor: 2, name: '短期层', description: '末条消息快照', backend: 'sqlite-fts', enabled: true },
   { id: 'long_term', floor: 3, name: '长期层', description: '向量长时池', backend: 'vector', enabled: true },
   { id: 'recall', floor: 4, name: '召回层', description: '四类持久记忆', backend: 'json', enabled: true },
   { id: 'cross_project', floor: 5, name: '跨项目层', description: '其他项目经验', backend: 'json', enabled: true },

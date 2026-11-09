@@ -29,9 +29,10 @@ class Settings:
         self.admin_token = os.environ.get("ADMIN_TOKEN", "")
         self.admin_password_hash = os.environ.get("ADMIN_PASSWORD_HASH", "")
         self.session_secret = os.environ.get("SESSION_SECRET", "")
-        self.cookie_secure = os.environ.get("COOKIE_SECURE", "false").lower() == "true"
+        self.cookie_secure = os.environ.get("COOKIE_SECURE", "auto").lower()
         self.privacy_salt = os.environ.get("PRIVACY_SALT", "")
-        self.site_base_url = (os.environ.get("SITE_BASE_URL") or "https://mg.gxggm.com").rstrip("/")
+        self.site_base_url = os.environ.get("SITE_BASE_URL", "").strip().rstrip("/")
+        self.multitenant_enabled = os.environ.get("MARGUERITE_MULTITENANT_ENABLED", "false").lower() == "true"
         self.license_private_key = os.environ.get("LICENSE_PRIVATE_KEY", "")
         self.license_public_key = os.environ.get("LICENSE_PUBLIC_KEY", "")
         self.license_key_id = os.environ.get("LICENSE_KEY_ID") or "marguerite-2026-11"

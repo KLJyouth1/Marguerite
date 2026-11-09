@@ -123,6 +123,9 @@
           <p v-if="!browserAvailable && browserUnavailableReason" class="sandbox-browser__reason">
             {{ browserUnavailableReason }}
           </p>
+          <p v-if="browserOperationError" class="sandbox-browser__reason" role="alert" data-testid="sandbox-browser-error">
+            {{ browserOperationError }}
+          </p>
 
           <template v-if="browserAvailable">
             <div class="sandbox-browser__controls">
@@ -389,6 +392,7 @@ const rpc = useRpcStore()
 const browserStatusLoading = ref(false)
 const browserAvailable = ref(false)
 const browserUnavailableReason = ref('')
+const browserOperationError = ref('')
 const browserBusy = ref(false)
 const browserSessionId = ref('')
 const browserUrl = ref('')
@@ -403,9 +407,9 @@ async function loadBrowserStatus(): Promise<void> {
     const report = await rpc.call<{ available?: boolean; reason?: string }>('browser.status')
     browserAvailable.value = report?.available === true
     browserUnavailableReason.value = report?.reason ?? ''
-  } catch {
+  } catch (error) {
     browserAvailable.value = false
-    browserUnavailableReason.value = ''
+    browserUnavailableReason.value = error instanceof Error ? error.message : String(error)
   } finally {
     browserStatusLoading.value = false
   }
@@ -429,16 +433,17 @@ async function refreshBrowserMeta(): Promise<void> {
   }
 }
 
-async function captureBrowser(): Promise<void> {
-  if (!browserSessionId.value || browserBusy.value) return
+async function captureBrowser(fromOpen = false): Promise<void> {
+  if (!browserSessionId.value || (browserBusy.value && !fromOpen)) return
   browserBusy.value = true
+  browserOperationError.value = ''
   try {
     const shot = await rpc.call<{ dataUrl?: string }>('browser.screenshot', {
       sessionId: browserSessionId.value,
     })
     browserScreenshot.value = shot?.dataUrl ?? ''
-  } catch {
-    // best effort
+  } catch (error) {
+    browserOperationError.value = error instanceof Error ? error.message : String(error)
   } finally {
     browserBusy.value = false
   }
@@ -447,6 +452,7 @@ async function captureBrowser(): Promise<void> {
 async function openBrowser(): Promise<void> {
   if (browserBusy.value) return
   browserBusy.value = true
+  browserOperationError.value = ''
   try {
     await rpc.waitForConnection()
     const url = browserUrl.value.trim() || 'https://example.com'
@@ -460,9 +466,10 @@ async function openBrowser(): Promise<void> {
     browserHref.value = ''
     browserScreenshot.value = ''
     await refreshBrowserMeta()
-    await captureBrowser()
-  } catch {
+    await captureBrowser(true)
+  } catch (error) {
     browserAvailable.value = false
+    browserUnavailableReason.value = error instanceof Error ? error.message : String(error)
   } finally {
     browserBusy.value = false
   }
@@ -471,15 +478,16 @@ async function openBrowser(): Promise<void> {
 async function closeBrowser(): Promise<void> {
   if (!browserSessionId.value || browserBusy.value) return
   browserBusy.value = true
+  browserOperationError.value = ''
   try {
     await rpc.call('browser.close', { sessionId: browserSessionId.value })
-  } catch {
-    // best effort
-  } finally {
     browserSessionId.value = ''
     browserTitle.value = ''
     browserHref.value = ''
     browserScreenshot.value = ''
+  } catch (error) {
+    browserOperationError.value = error instanceof Error ? error.message : String(error)
+  } finally {
     browserBusy.value = false
   }
 }

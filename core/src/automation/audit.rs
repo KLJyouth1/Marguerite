@@ -78,30 +78,31 @@ pub fn run_audit(id: &str, base_dir: &Path) -> (RunStatus, String) {
 // ---------------------------------------------------------------------------
 
 /// 递归收集 `base` 下指定扩展名的文件，跳过 `SKIP_DIRS`。
-fn collect_files(base: &Path, ext: &str) -> Vec<PathBuf> {
+/// 任一目录或目录项不可读都报错；调用方不得把「没扫到」当成「扫描通过」。
+fn collect_files(base: &Path, ext: &str) -> Result<Vec<PathBuf>, String> {
     let mut out = Vec::new();
-    collect(base, ext, &mut out);
-    out
+    collect(base, ext, &mut out)?;
+    Ok(out)
 }
 
-fn collect(dir: &Path, ext: &str, out: &mut Vec<PathBuf>) {
-    let entries = match std::fs::read_dir(dir) {
-        Ok(e) => e,
-        Err(_) => return,
-    };
-    for ent in entries.flatten() {
-        let p = ent.path();
+fn collect(dir: &Path, ext: &str, out: &mut Vec<PathBuf>) -> Result<(), String> {
+    let entries = std::fs::read_dir(dir)
+        .map_err(|error| format!("读取审计目录失败 {}：{error}", dir.display()))?;
+    for entry in entries {
+        let entry = entry.map_err(|error| format!("读取审计目录项失败 {}：{error}", dir.display()))?;
+        let p = entry.path();
         if let Some(name) = p.file_name().and_then(|n| n.to_str()) {
             if SKIP_DIRS.contains(&name) {
                 continue;
             }
         }
         if p.is_dir() {
-            collect(&p, ext, out);
+            collect(&p, ext, out)?;
         } else if p.extension().and_then(|e| e.to_str()) == Some(ext) {
             out.push(p);
         }
     }
+    Ok(())
 }
 
 /// 探测外部工具是否可用（仅 `--version`，快速不挂起）。
@@ -122,13 +123,15 @@ fn probe_tool(args: &[&str]) -> bool {
 
 /// 带超时的命令执行（避免外部工具卡死阻塞 cron）。超时返回 `None`。
 fn run_with_timeout(cmd: &mut Command, secs: u64) -> Option<String> {
-    cmd.stdin(Stdio::null())
+    cmd.silent()
+        .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     let child = match cmd.spawn() {
         Ok(c) => c,
         Err(_) => return None,
     };
+    let pid = child.id();
     let (tx, rx) = mpsc::channel();
     let handle = thread::spawn(move || {
         let out = child.wait_with_output();
@@ -136,27 +139,55 @@ fn run_with_timeout(cmd: &mut Command, secs: u64) -> Option<String> {
     });
     match rx.recv_timeout(Duration::from_secs(secs)) {
         Ok(Ok(o)) => {
+            let _ = handle.join();
             let mut s = String::from_utf8_lossy(&o.stdout).into_owned();
             s.push_str(&String::from_utf8_lossy(&o.stderr));
             Some(s)
         }
-        _ => {
-            // 超时：进程可能仍在后台运行（此处不强制 kill，交由周期调度回收）
-            let _ = handle.join();
+        Ok(Err(error)) => {
+            tracing::warn!(pid, %error, "审计子进程等待失败");
+            None
+        }
+        Err(_) => {
+            // 不能再 join：那等于放弃超时并等待子进程自然退出。
+            // 先发起终止，等待线程随子进程退出自行收尸，调度线程立即返回。
+            terminate_process(pid);
             None
         }
     }
 }
 
+#[cfg(windows)]
+fn terminate_process(pid: u32) {
+    match Command::new("taskkill")
+        .silent()
+        .args(["/F", "/T", "/PID", &pid.to_string()])
+        .status()
+    {
+        Ok(status) if status.success() => {}
+        Ok(status) => tracing::warn!(pid, %status, "审计子进程终止失败"),
+        Err(error) => tracing::warn!(pid, %error, "无法启动审计子进程终止命令"),
+    }
+}
+
+#[cfg(unix)]
+fn terminate_process(pid: u32) {
+    // 此处没有为子进程另建 process group，只终止直接子进程，避免误杀同组任务。
+    let rc = unsafe { libc::kill(pid as i32, libc::SIGKILL) };
+    if rc != 0 {
+        tracing::warn!(pid, error = %std::io::Error::last_os_error(), "审计子进程终止失败");
+    }
+}
+
 /// 在 `base` 下定位 Cargo.toml（优先根，否则向下查找第一个）。
-fn find_cargo_toml(base: &Path) -> Option<PathBuf> {
+fn find_cargo_toml(base: &Path) -> Result<Option<PathBuf>, String> {
     let root = base.join("Cargo.toml");
     if root.exists() {
-        return Some(root);
+        return Ok(Some(root));
     }
-    collect_files(base, "toml")
+    Ok(collect_files(base, "toml")?
         .into_iter()
-        .find(|p| p.file_name().map(|n| n == "Cargo.toml").unwrap_or(false))
+        .find(|p| p.file_name().map(|n| n == "Cargo.toml").unwrap_or(false)))
 }
 
 /// 稳定哈希（djb2），用于配置漂移比对（避免引入额外 crypto 依赖）。
@@ -185,16 +216,26 @@ const PLACEHOLDER_MARKERS: &[&str] = &[
 ];
 
 fn audit_placeholders(base: &Path) -> AuditOutcome {
-    let files = collect_files(base, "rs");
+    let files = match collect_files(base, "rs") {
+        Ok(files) => files,
+        Err(error) => return AuditOutcome::fail(format!("零占位门禁：{error}")),
+    };
     let mut hits: Vec<(PathBuf, usize, String)> = Vec::new();
     for f in &files {
-        if let Ok(content) = std::fs::read_to_string(f) {
-            for (i, line) in content.lines().enumerate() {
-                for m in PLACEHOLDER_MARKERS {
-                    if line.contains(m) {
-                        hits.push((f.clone(), i + 1, (*m).to_string()));
-                        break;
-                    }
+        let content = match std::fs::read_to_string(f) {
+            Ok(content) => content,
+            Err(error) => {
+                return AuditOutcome::fail(format!(
+                    "零占位门禁：读取源文件失败 {}：{error}",
+                    f.display()
+                ))
+            }
+        };
+        for (i, line) in content.lines().enumerate() {
+            for m in PLACEHOLDER_MARKERS {
+                if line.contains(m) {
+                    hits.push((f.clone(), i + 1, (*m).to_string()));
+                    break;
                 }
             }
         }
@@ -257,7 +298,15 @@ fn audit_config_drift(base: &Path) -> AuditOutcome {
         }
         return AuditOutcome::ok(format!("配置漂移审计：基线已建立（{}）", cfg.display()));
     }
-    let prev = std::fs::read_to_string(&snap_path).unwrap_or_default();
+    let prev = match std::fs::read_to_string(&snap_path) {
+        Ok(prev) => prev,
+        Err(error) => {
+            return AuditOutcome::fail(format!(
+                "配置漂移审计：既有基线读取失败 {}：{error}；未覆盖原基线",
+                snap_path.display()
+            ))
+        }
+    };
     if prev.trim() == hash.to_string() {
         AuditOutcome::ok(format!("配置漂移审计：未检测到变更（{}）", cfg.display()))
     } else {
@@ -279,30 +328,40 @@ fn audit_config_drift(base: &Path) -> AuditOutcome {
 // ---------------------------------------------------------------------------
 
 fn audit_doc_sync(base: &Path) -> AuditOutcome {
-    let files = collect_files(base, "md");
+    let files = match collect_files(base, "md") {
+        Ok(files) => files,
+        Err(error) => return AuditOutcome::fail(format!("文档同步审计：{error}")),
+    };
     let mut broken: Vec<(PathBuf, String)> = Vec::new();
     for f in &files {
         let dir = f.parent().unwrap_or(base);
-        if let Ok(content) = std::fs::read_to_string(f) {
-            let bytes = content.as_bytes();
-            let mut i = 0;
-            while let Some(open) = find_sub(bytes, b"](", i) {
-                let start = open + 2;
-                let mut j = start;
-                while j < bytes.len() && bytes[j] != b')' {
-                    j += 1;
-                }
-                if j < bytes.len() {
-                    let target = std::str::from_utf8(&bytes[start..j])
-                        .unwrap_or("")
-                        .trim()
-                        .to_string();
-                    if is_relative_file_link(&target) && !dir.join(&target).exists() {
-                        broken.push((f.clone(), target));
-                    }
-                }
-                i = j + 1;
+        let content = match std::fs::read_to_string(f) {
+            Ok(content) => content,
+            Err(error) => {
+                return AuditOutcome::fail(format!(
+                    "文档同步审计：读取文档失败 {}：{error}",
+                    f.display()
+                ))
             }
+        };
+        let bytes = content.as_bytes();
+        let mut i = 0;
+        while let Some(open) = find_sub(bytes, b"](", i) {
+            let start = open + 2;
+            let mut j = start;
+            while j < bytes.len() && bytes[j] != b')' {
+                j += 1;
+            }
+            if j < bytes.len() {
+                let target = std::str::from_utf8(&bytes[start..j])
+                    .unwrap_or("")
+                    .trim()
+                    .to_string();
+                if is_relative_file_link(&target) && !dir.join(&target).exists() {
+                    broken.push((f.clone(), target));
+                }
+            }
+            i = j + 1;
         }
     }
     if broken.is_empty() {
@@ -348,8 +407,10 @@ fn is_relative_file_link(t: &str) -> bool {
 // ---------------------------------------------------------------------------
 
 fn audit_dependencies(base: &Path) -> AuditOutcome {
-    let Some(cargo) = find_cargo_toml(base) else {
-        return AuditOutcome::warn("依赖新鲜度审计：未发现 Cargo.toml".into());
+    let cargo = match find_cargo_toml(base) {
+        Ok(Some(cargo)) => cargo,
+        Ok(None) => return AuditOutcome::warn("依赖新鲜度审计：未发现 Cargo.toml".into()),
+        Err(error) => return AuditOutcome::fail(format!("依赖新鲜度审计：{error}")),
     };
     let content = match std::fs::read_to_string(&cargo) {
         Ok(c) => c,
@@ -459,18 +520,28 @@ fn is_date_file(name: &str) -> bool {
 // ---------------------------------------------------------------------------
 
 fn audit_sandbox(base: &Path) -> AuditOutcome {
-    let files = collect_files(base, "rs");
+    let files = match collect_files(base, "rs") {
+        Ok(files) => files,
+        Err(error) => return AuditOutcome::fail(format!("沙箱完整性审计：{error}")),
+    };
     let mut cmd_count = 0usize;
     let mut unsafe_count = 0usize;
     for f in &files {
-        if let Ok(c) = std::fs::read_to_string(f) {
-            for line in c.lines() {
-                if line.contains("Command::new") {
-                    cmd_count += 1;
-                }
-                if line.contains("unsafe") {
-                    unsafe_count += 1;
-                }
+        let content = match std::fs::read_to_string(f) {
+            Ok(content) => content,
+            Err(error) => {
+                return AuditOutcome::fail(format!(
+                    "沙箱完整性审计：读取源文件失败 {}：{error}",
+                    f.display()
+                ))
+            }
+        };
+        for line in content.lines() {
+            if line.contains("Command::new") {
+                cmd_count += 1;
+            }
+            if line.contains("unsafe") {
+                unsafe_count += 1;
             }
         }
     }
@@ -499,10 +570,20 @@ fn audit_sandbox(base: &Path) -> AuditOutcome {
 // ---------------------------------------------------------------------------
 
 fn audit_performance(base: &Path) -> AuditOutcome {
-    let Some(cargo) = find_cargo_toml(base) else {
-        return AuditOutcome::warn("性能基线审计：未发现 Cargo.toml".into());
+    let cargo = match find_cargo_toml(base) {
+        Ok(Some(cargo)) => cargo,
+        Ok(None) => return AuditOutcome::warn("性能基线审计：未发现 Cargo.toml".into()),
+        Err(error) => return AuditOutcome::fail(format!("性能基线审计：{error}")),
     };
-    let content = std::fs::read_to_string(&cargo).unwrap_or_default();
+    let content = match std::fs::read_to_string(&cargo) {
+        Ok(content) => content,
+        Err(error) => {
+            return AuditOutcome::fail(format!(
+                "性能基线审计：读取 {} 失败：{error}",
+                cargo.display()
+            ))
+        }
+    };
     let has_bench_profile =
         content.contains("[[bench]]") || content.contains("criterion") || content.contains("iai");
     let has_bench_dir = base.join("benches").exists();
@@ -523,22 +604,32 @@ fn audit_performance(base: &Path) -> AuditOutcome {
 // ---------------------------------------------------------------------------
 
 fn audit_test_coverage(base: &Path) -> AuditOutcome {
-    let files = collect_files(base, "rs");
+    let files = match collect_files(base, "rs") {
+        Ok(files) => files,
+        Err(error) => return AuditOutcome::fail(format!("测试覆盖率审计：{error}")),
+    };
     let mut test_fns = 0usize;
     let mut src_fns = 0usize;
     for f in &files {
-        if let Ok(c) = std::fs::read_to_string(f) {
-            for line in c.lines() {
-                if line.contains("#[test]")
-                    || line.contains("#[tokio::test]")
-                    || (line.contains("fn ") && line.contains("test_"))
-                {
-                    test_fns += 1;
-                }
-                let t = line.trim_start();
-                if t.starts_with("fn ") || t.starts_with("pub fn ") || t.starts_with("async fn ") {
-                    src_fns += 1;
-                }
+        let content = match std::fs::read_to_string(f) {
+            Ok(content) => content,
+            Err(error) => {
+                return AuditOutcome::fail(format!(
+                    "测试覆盖率审计：读取源文件失败 {}：{error}",
+                    f.display()
+                ))
+            }
+        };
+        for line in content.lines() {
+            if line.contains("#[test]")
+                || line.contains("#[tokio::test]")
+                || (line.contains("fn ") && line.contains("test_"))
+            {
+                test_fns += 1;
+            }
+            let t = line.trim_start();
+            if t.starts_with("fn ") || t.starts_with("pub fn ") || t.starts_with("async fn ") {
+                src_fns += 1;
             }
         }
     }
@@ -651,14 +742,7 @@ fn audit_security(base: &Path) -> AuditOutcome {
                 .current_dir(base),
             120,
         ) {
-            Some(out) => {
-                let vulns = parse_audit_vulns(&out).unwrap_or(0);
-                if vulns > 0 {
-                    AuditOutcome::fail(format!("安全扫描审计：cargo audit 发现 {vulns} 个漏洞"))
-                } else {
-                    AuditOutcome::ok("安全扫描审计：cargo audit 通过（0 漏洞）".into())
-                }
-            }
+            Some(out) => evaluate_security_output(&out),
             None => AuditOutcome::warn("安全扫描审计：cargo audit 运行超时或无输出，降级".into()),
         }
     } else {
@@ -666,10 +750,23 @@ fn audit_security(base: &Path) -> AuditOutcome {
     }
 }
 
+fn evaluate_security_output(out: &str) -> AuditOutcome {
+    match parse_audit_vulns(out) {
+        Some(vulns) if vulns > 0 => {
+            AuditOutcome::fail(format!("安全扫描审计：cargo audit 发现 {vulns} 个漏洞"))
+        }
+        Some(_) => AuditOutcome::ok("安全扫描审计：cargo audit 通过（0 漏洞）".into()),
+        None => AuditOutcome::warn(
+            "安全扫描审计：cargo audit 输出无法解析，无法证明 0 漏洞，按降级处理".into(),
+        ),
+    }
+}
+
 fn parse_audit_vulns(json: &str) -> Option<usize> {
     // cargo audit --json：{ "vulnerabilities": { "count": N } }
     let pos = json.find("\"count\"")?;
-    let rest = &json[pos + 7..];
+    let rest = json[pos + 7..]
+        .trim_start_matches(|c: char| c == ':' || c.is_whitespace());
     let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
     digits.parse().ok()
 }
@@ -696,6 +793,39 @@ mod tests {
         let (s, r) = run_audit("not-a-real-audit", &dir);
         assert_eq!(s, RunStatus::Failed);
         assert!(r.contains("未注册"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn unreadable_audit_root_is_failed_not_a_clean_scan() {
+        let root = fixture("unreadable-root");
+        std::fs::remove_dir_all(&root).unwrap();
+        std::fs::write(&root, "not a directory").unwrap();
+        type AuditFn = fn(&Path) -> AuditOutcome;
+        let audits: Vec<(&str, AuditFn)> = vec![
+            ("placeholders", audit_placeholders),
+            ("doc-sync", audit_doc_sync),
+            ("dependencies", audit_dependencies),
+            ("sandbox", audit_sandbox),
+            ("performance", audit_performance),
+            ("coverage", audit_test_coverage),
+        ];
+        for (name, audit) in audits {
+            let out = audit(&root);
+            assert_eq!(out.status, RunStatus::Failed, "{name}: {}", out.report);
+            assert!(out.report.contains("读取审计目录失败"), "{name}: {}", out.report);
+        }
+        let _ = std::fs::remove_file(&root);
+    }
+
+    #[test]
+    fn unreadable_source_file_is_failed_not_skipped() {
+        let dir = fixture("unreadable-source");
+        std::fs::create_dir_all(dir.join("src")).unwrap();
+        std::fs::write(dir.join("src/lib.rs"), [0xff, 0xfe, 0xfd]).unwrap();
+        let out = audit_placeholders(&dir);
+        assert_eq!(out.status, RunStatus::Failed, "{}", out.report);
+        assert!(out.report.contains("读取源文件失败"), "{}", out.report);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -748,6 +878,20 @@ mod tests {
         assert_eq!(out.status, RunStatus::Failed, "写基线失败不得报成功: {}", out.report);
         assert!(out.report.contains("基线写入失败"), "错误应说明基线未落盘: {}", out.report);
         assert!(!out.report.contains("基线已建立"), "不得声称基线已建立: {}", out.report);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn config_drift_baseline_read_failure_does_not_rewrite_baseline() {
+        let dir = fixture("drift_read_failure");
+        std::fs::write(dir.join("config.yaml"), "k: v\n").unwrap();
+        let snapshot = dir.join(".marguerite/audit-snapshots/audit-config-drift.sha");
+        std::fs::create_dir_all(&snapshot).unwrap();
+
+        let out = audit_config_drift(&dir);
+        assert_eq!(out.status, RunStatus::Failed, "{}", out.report);
+        assert!(out.report.contains("既有基线读取失败"), "{}", out.report);
+        assert!(snapshot.is_dir(), "读取失败不得把基线路径改写成文件");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -826,6 +970,44 @@ mod tests {
         assert_eq!(out.status, RunStatus::Warning);
         assert!(out.report.contains("Command::new"));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn security_unparseable_output_is_not_zero_vulnerabilities() {
+        let out = evaluate_security_output("cargo audit failed: invalid json");
+        assert_eq!(out.status, RunStatus::Warning, "{}", out.report);
+        assert!(!out.report.contains("通过（0 漏洞）"), "{}", out.report);
+        let clean = evaluate_security_output(r#"{"vulnerabilities":{"count":0}}"#);
+        assert_eq!(clean.status, RunStatus::Success);
+    }
+
+    #[test]
+    fn timeout_returns_without_waiting_for_natural_child_exit() {
+        #[cfg(windows)]
+        let mut cmd = {
+            let ping = std::path::PathBuf::from(
+                std::env::var("SystemRoot").expect("Windows 测试必须提供 SystemRoot"),
+            )
+            .join("System32")
+            .join("PING.EXE");
+            assert!(ping.is_file(), "系统 ping.exe 必须存在，不能依赖 PATH 同名程序");
+            let mut c = Command::new(ping);
+            c.args(["-n", "30", "127.0.0.1"]);
+            c
+        };
+        #[cfg(unix)]
+        let mut cmd = {
+            let mut c = Command::new("/bin/sh");
+            c.args(["-c", "sleep 30"]);
+            c
+        };
+        let started = std::time::Instant::now();
+        assert_eq!(run_with_timeout(&mut cmd, 1), None);
+        assert!(
+            started.elapsed() < Duration::from_secs(10),
+            "超时后仍等待子进程自然退出：{:?}",
+            started.elapsed()
+        );
     }
 
     #[test]

@@ -29,7 +29,23 @@ describe('TurnOutcomeStatus', () => {
         status: 'succeeded',
       },
       presentation: 'completed',
-      label: 'Completed',
+      label: 'Turn ended',
+    },
+    {
+      outcome: {
+        turnId: 'turn-stalled',
+        status: 'stalled',
+      },
+      presentation: 'stalled',
+      label: 'Still running',
+    },
+    {
+      outcome: {
+        turnId: 'turn-started-unverified',
+        status: 'started_unverified',
+      },
+      presentation: 'started_unverified',
+      label: 'Started',
     },
     {
       outcome: {

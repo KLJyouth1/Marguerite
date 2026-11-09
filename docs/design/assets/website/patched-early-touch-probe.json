@@ -1,0 +1,18 @@
+{
+  "viewport": [
+    390,
+    844
+  ],
+  "cpuThrottle": 4,
+  "firstFrameMs": 3991.4000000059605,
+  "interactiveMs": 3994.4000000059605,
+  "firstTouchExitMs": 4184.300000011921,
+  "firstScrollMs": 4324.0999999940395,
+  "scrollBefore": 0,
+  "scrollAfter": 480,
+  "scrollDelta": 480,
+  "splashClosingAfterTouch": true,
+  "splashGoneAfterOriginalExitDuration": true,
+  "splashPointerEvents": "none",
+  "consoleErrors": []
+}

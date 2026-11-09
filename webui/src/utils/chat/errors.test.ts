@@ -7,6 +7,7 @@ import {
   API_KEY_MISSING,
   AUTH_FAILED,
   BUDGET_EXHAUSTED,
+  HOST_EXITED,
   NETWORK,
   OTHER,
   PLAN_COMPLETION_BLOCKED,
@@ -136,6 +137,16 @@ describe('localizedChatErrorMessage — turn budget (A1)', () => {
       i18n.global.t('chat.errors.budgetExhaustedGeneric'),
     )
     expect(localizedChatErrorMessage(BUDGET_EXHAUSTED, 'raw json')).not.toBe('raw json')
+  })
+})
+
+describe('localizedChatErrorMessage — host exit evidence', () => {
+  it('keeps numeric exit code and uptime fields from the backend evidence', () => {
+    i18n.global.locale.value = 'en'
+    const context = { exit_code: 0, uptime_ms: 1250 }
+    expect(localizedChatErrorMessage(HOST_EXITED, 'raw', context)).toBe(
+      i18n.global.t('chat.errors.hostExited', { exit_code: '0', uptime_ms: '1250' }),
+    )
   })
 })
 

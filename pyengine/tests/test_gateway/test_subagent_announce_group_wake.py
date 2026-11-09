@@ -608,3 +608,32 @@ async def test_close_uses_background_completion_manager_for_parent_wake() -> Non
     assert wake["parent_task_id"] == PARENT_TASK
     assert wake["task_runtime"] is runtime
     assert "[SUBAGENT_COMPLETION_GROUP]" in wake["message"]
+
+
+@pytest.mark.asyncio
+async def test_close_does_not_wake_parent_from_partial_group_after_page_failure() -> None:
+    class _SecondPageFailsManager(_SessionManager):
+        async def list_sessions(self, *args, **kwargs):
+            if kwargs.get("offset", 0) >= 100:
+                raise RuntimeError("session page unavailable")
+            return await super().list_sessions(*args, **kwargs)
+
+    manager = _SecondPageFailsManager(
+        [
+            _SessionRow(f"agent:worker:subagent:child-{index}", status="done")
+            for index in range(100)
+        ],
+        tasks_by_session={},
+        transcripts={},
+    )
+    runtime = _TaskRuntime()
+
+    with pytest.raises(RuntimeError, match="session page unavailable"):
+        await close_subagent_spawn_group(
+            PARENT,
+            PARENT_TASK,
+            session_manager=manager,
+            task_runtime=runtime,
+        )
+
+    assert runtime.sent == []

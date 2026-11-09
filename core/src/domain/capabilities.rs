@@ -234,22 +234,25 @@ fn build_capabilities() -> Vec<Capability> {
         cap!("mem.persistent", "跨会话记忆持久化", CapabilityGroup::Memory, CapabilityTier::Enhanced, "User/Feedback/Auto 三类记忆 JSON 落盘，跨会话沉淀", Real, "claude-mem cross-session"),
 
         // ── DSH 二创融合能力（台账口径：按「进了能力清单的族」记账，不是盘上清单数；NFR1 强制登记）──
-        // 8 个族贡献合计 36 条。盘上 `plugins/manifests/` 现有 17 份清单——除下表 8 份外，
-        // dsh-compaction / dsh-goal-round-driver / dsh-plan-mode / dsh-presets / dsh-schedule /
-        // dsh-session-projection / dsh-skill-registry / dsh-workflow-ralph 与 echo-mcp 这 9 份
-        // **不贡献 dsh.* 行**（它们只走 `market.*` 清单面与技能桥），所以「8 ≠ 17」是事实而非漏记；
+        // 8 个族贡献合计 34 条。盘上 `plugins/manifests/` 现有 19 份清单——除下表 8 份外，
+        // dsh-code-review / dsh-compaction / dsh-goal-round-driver / dsh-miniapp / dsh-plan-mode /
+        // dsh-presets / dsh-schedule / dsh-session-projection / dsh-skill-registry /
+        // dsh-workflow-ralph 与 echo-mcp 这 11 份
+        // **不贡献 dsh.* 行**（它们只走 `market.*` 清单面与技能桥），所以「8 ≠ 19」是事实而非漏记；
         // 门禁核的是下表与每节自称的算术自洽，不是清单文件数。
+        // Router 族 2026-11-06 从 3 条撤到 1 条：`dsh.router.set_mode` / `dsh.router.query` 两行已移出清单
+        // （撤下前两行自述「路由档位 profile 只有单测与端到端夹具消费，真实请求链不读」），合计随之 36 → 34。
         // | 来源插件               | 条数 |
         // |---|---|
         // | dsh-harness-core       |  4   |
         // | dsh-modlens            |  4   |
         // | dsh-market             |  5   |
         // | dsh-better-sidebar     |  4   |
-        // | dsh-router-standard    |  3   |
+        // | dsh-router-standard    |  1   |
         // | dsh-usage              |  6   |
         // | dsh-pet-whale          |  5   |
         // | dsh-minigames          |  5   |
-        // | 合计                   | 36   |
+        // | 合计                   | 34   |
 
         // ··· harness-core 锚点（4）
         cap!("dsh.runtime.version",  "DSH 版本查询",        CapabilityGroup::Governance, CapabilityTier::Enhanced, "查询集成的 DSH 版本号：当前零实现（树内没有版本常量、网关没有对应臂）；旧文案印的外部版本号无法核对——vendored 上游目录被 .gitignore 忽略，不随 clone 发布", Narrative, "DeepSeek Harness core"),
@@ -276,7 +279,7 @@ fn build_capabilities() -> Vec<Capability> {
         cap!("dsh.sidebar.refresh",   "Better Sidebar 刷新",   CapabilityGroup::CoreLoop, CapabilityTier::Enhanced, "刷新工作区视图：文件树重新枚举 + FS watcher merge", Real, "DSH plugin: better-sidebar"),
         cap!("dsh.sidebar.open_path", "Better Sidebar 打开路径",CapabilityGroup::CoreLoop, CapabilityTier::Enhanced, "/open 切到文件树并记下目标 path：字段 sidebar_open_path 由 dispatch 写入，当前没有任何渲染消费者（只有单测读它），故「聚焦并展开节点」尚未成立", Partial, "DSH plugin: better-sidebar"),
 
-        // ··· Router 路由套件（3）
+        // ··· Router 路由套件（1）
         cap!("dsh.router.auto_route", "Router 自动路由",   CapabilityGroup::Orchestration, CapabilityTier::Exclusive,"基于意图×复杂度启发式选 plan/execute/weak profile（resolve_model：IntentType×Complexity 规则+平局确定性）", Real, "DSH plugin: dsh-routing-suite"),
 
         // ··· Daily Usage 消费统计（6）

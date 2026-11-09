@@ -44,7 +44,14 @@ fn find_manifest(name: &str) -> Result<(PluginManifest, PathBuf), Value> {
             "code": "PLUGIN_MANIFESTS_UNREADABLE",
         })
     })?;
-    for entry in entries.flatten() {
+    for entry in entries {
+        let entry = entry.map_err(|e| {
+            json!({
+                "ok": false,
+                "error": format!("读取清单目录项失败（{}）: {e}", dir.display()),
+                "code": "PLUGIN_MANIFESTS_UNREADABLE",
+            })
+        })?;
         let path = entry.path();
         let is_manifest = path
             .file_name()
@@ -54,12 +61,20 @@ fn find_manifest(name: &str) -> Result<(PluginManifest, PathBuf), Value> {
         if !is_manifest {
             continue;
         }
-        let Ok(text) = std::fs::read_to_string(&path) else {
-            continue;
-        };
-        let Ok(manifest) = serde_json::from_str::<PluginManifest>(&text) else {
-            continue;
-        };
+        let text = std::fs::read_to_string(&path).map_err(|e| {
+            json!({
+                "ok": false,
+                "error": format!("读取清单 {} 失败：{e}", path.display()),
+                "code": "PLUGIN_MANIFEST_UNREADABLE",
+            })
+        })?;
+        let manifest = serde_json::from_str::<PluginManifest>(&text).map_err(|e| {
+            json!({
+                "ok": false,
+                "error": format!("清单 {} 解析失败：{e}", path.display()),
+                "code": "PLUGIN_MANIFEST_INVALID",
+            })
+        })?;
         if manifest.name == name {
             return Ok((manifest, path));
         }
@@ -164,6 +179,7 @@ pub fn list() -> Value {
         by_name.insert(name, item);
     }
 
+    let mut list_error: Option<(String, String)> = None;
     match plugin_manifest_dir() {
         Some(dir) => match PluginManifest::load_dir(&dir) {
             Ok(manifests) => {
@@ -191,16 +207,32 @@ pub fn list() -> Value {
             Err(e) => {
                 // 清单目录存在但装载失败：运行态仍要返回，失败原因不得静默。
                 tracing::warn!(dir = %dir.display(), error = %e, "plugins.mcp.list: 清单装载失败，仅返回运行态快照");
+                list_error = Some((
+                    "PLUGIN_MANIFESTS_UNREADABLE".to_string(),
+                    format!("清单装载失败，仅返回运行态快照：{e}"),
+                ));
             }
         },
         None => {
             tracing::warn!("plugins.mcp.list: 插件清单目录未解析到，仅返回运行态快照");
+            list_error = Some((
+                "PLUGIN_MANIFESTS_UNAVAILABLE".to_string(),
+                "插件清单目录未解析到，仅返回运行态快照".to_string(),
+            ));
         }
     }
 
     let items: Vec<Value> = by_name.into_values().collect();
     let total = items.len();
-    json!({ "ok": true, "plugins": items, "total": total })
+    let mut payload = json!({ "ok": list_error.is_none(), "plugins": items, "total": total });
+    if let Some((code, message)) = list_error {
+        if let Some(obj) = payload.as_object_mut() {
+            obj.insert("code".to_string(), json!(code));
+            obj.insert("error".to_string(), json!(message));
+            obj.insert("degraded".to_string(), json!(true));
+        }
+    }
+    payload
 }
 
 /// `plugins.mcp.call`

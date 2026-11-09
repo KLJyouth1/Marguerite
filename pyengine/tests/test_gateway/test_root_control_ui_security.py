@@ -64,3 +64,19 @@ def test_root_mounted_ui_keeps_registered_api_and_preview_controls_protected(
 
     assert health.status_code == 200
     assert "content-security-policy" not in health.headers
+
+
+def test_missing_webui_guidance_uses_current_source_directory() -> None:
+    import inspect
+
+    import opensquilla.gateway.control_ui as control_ui
+
+    template = (Path(control_ui.__file__).parent / "templates" / "index.html").read_text(
+        encoding="utf-8"
+    )
+
+    assert "cd webui &amp;&amp; npm ci &amp;&amp; npm run build" in template
+    assert "`cd webui && npm ci && npm run build`" in inspect.getsource(
+        control_ui.create_control_ui_routes
+    )
+    assert "cd opensquilla-webui" not in template

@@ -186,7 +186,9 @@ async function openPage(): Promise<void> {
   error.value = ''
   note.value = ''
   try {
-    const res = await rpc.call<OpenResult>('browser.open', { url: target })
+    const res = sessionId.value
+      ? await rpc.call<OpenResult>('browser.navigate', { sessionId: sessionId.value, url: target })
+      : await rpc.call<OpenResult>('browser.open', { url: target })
     sessionId.value = res?.sessionId || ''
     if (res?.url) url.value = res.url
     pushLog(t('workbench.browserCdp.logOpen'), res?.url || target)

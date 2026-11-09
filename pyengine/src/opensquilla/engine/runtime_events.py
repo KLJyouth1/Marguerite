@@ -20,8 +20,9 @@ def append_runtime_event(path: str | None, event: dict[str, Any]) -> None:
         now = datetime.now(UTC).isoformat()
         payload.setdefault("created_at", now)
         payload.setdefault("timestamp", now)
+        serialized = json.dumps(payload, ensure_ascii=False, sort_keys=True)
         with target.open("a", encoding="utf-8") as handle:
-            handle.write(json.dumps(payload, ensure_ascii=False, sort_keys=True))
+            handle.write(serialized)
             handle.write("\n")
-    except OSError:
+    except (OSError, TypeError, ValueError):
         return

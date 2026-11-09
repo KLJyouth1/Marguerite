@@ -195,6 +195,31 @@
   white-space: nowrap;
 }
 
+/* 转述来源（M3）：本机实测=绿、转述=黄、模型自述=灰，绝不与"已验证"同色。 */
+.chat.chat-surface-v2 .msg-provenance {
+  flex: 0 0 auto;
+  padding: 0 var(--chat-space-2);
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.chat.chat-surface-v2 .msg-provenance--ok {
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 40%, var(--hairline));
+}
+
+.chat.chat-surface-v2 .msg-provenance--warn {
+  color: var(--warn);
+  border-color: color-mix(in srgb, var(--warn) 42%, var(--hairline));
+}
+
+.chat.chat-surface-v2 .msg-provenance--dim {
+  color: var(--text-dim, var(--text-muted));
+}
+
 .chat.chat-surface-v2 .msg-ai-footer {
   margin-top: 0;
   gap: var(--chat-space-2);

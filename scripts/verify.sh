@@ -19,10 +19,23 @@
 #   bash scripts/verify.sh --website       # 仅对外官网（外观证据 + 反例自测）
 #   bash scripts/verify.sh --gui           # 仅 gui（纯 Tauri 壳：无前端源码守卫 + 壳编译 + 壳 clippy）
 #   bash scripts/verify.sh --pyengine      # 仅 Python 侧车栈（tests/unit + tests/test_gateway + 契约族六个目录，无网络/无 LLM）
+#   bash scripts/verify.sh --server        # 仅 server/（授权 + 多租户 HTTP 服务）单测，依赖见 server/requirements.txt
 #   bash scripts/verify.sh --e2e          # 仅 Web 端 Playwright e2e（自起隔离网关，跑确定性子集）
 #   bash scripts/verify.sh --fast          # 提交快闸：core 测试 + clippy + webui typecheck
+#   bash scripts/verify.sh --governance    # 仅治理层：门禁覆盖审计 + 四具名守卫（不依赖 cargo/npm，单独取证用）
 #
+# ⚠️ --governance 只覆盖治理层，不含硬编码门禁 / 编译 / 测试；拿到它的 exit 0
+#    只能说「治理层全绿」，绝不能据此声称全量门禁通过（见 AGENTS.md §8）。
 # 退出码：0 = 全绿；1 = 有检查失败；2 = 参数/环境错误。
+#
+# 证据：每次跑完写 artifacts/verify-stamp.json（模式 / clean / HEAD / 工作区脏 /
+#       每项 check 的 id + 状态 + exit code / 汇总计数）。交付与汇报只引用这份戳记——
+#       退出码不携带模式信息，`--fast` 的 0 和 `--all` 的 0 完全相同。
+# 并发：workspace 单例锁（.git/marguerite-verify.lock）。第二份实例直接 exit 2 并打印
+#       持锁者 PID / 起始时间 / 模式；否则两份 verify.sh 会互相 taskkill /T 掉对方的
+#       e2e 网关，红的是先跑那次。
+# 管道：经 `| tail` / `| grep` 查看的验证命令一律套 bash scripts/run-rc.sh <cmd...>，
+#       它把真实退出码打成 EXIT=n（管道尾部状态不是你被测命令的状态）。
 # =============================================================================
 set -o pipefail
 
@@ -31,7 +44,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$ROOT" || { echo "[FAIL] 无法进入项目根 $ROOT"; exit 1; }
 
-# --- 工具链 PATH（本机 cargo 在 /c/Users/Administrator/.cargo/bin） ---
+# --- 工具链 PATH（Cargo 默认位于当前用户的 ~/.cargo/bin） ---
 #
 # cargo 只被 Rust 层用到：`--workbench` / `--pyengine` / `--webui` 三个纯 Python/Node
 # 层不该因为「这台机器没装 Rust」而 exit 2 —— 那会让 CI 里只能跑 Python 的 job
@@ -44,7 +57,7 @@ if [ $# -gt 0 ]; then
   saw_pure_layer=0
   for arg in "$@"; do
     case "$arg" in
-      --workbench|--pyengine|--webui|--website) saw_pure_layer=1 ;;
+      --workbench|--pyengine|--server|--webui|--website|--governance) saw_pure_layer=1 ;;
       --clean) ;;
       *) cargo_optional=0 ;;
     esac
@@ -53,8 +66,8 @@ if [ $# -gt 0 ]; then
   [ "$saw_pure_layer" -eq 0 ] && cargo_optional=0
 fi
 if ! command -v cargo >/dev/null 2>&1; then
-  if [ -x "/c/Users/Administrator/.cargo/bin/cargo" ]; then
-    export PATH="/c/Users/Administrator/.cargo/bin:$PATH"
+  if [ -n "${HOME:-}" ] && [ -x "$HOME/.cargo/bin/cargo" ]; then
+    export PATH="$HOME/.cargo/bin:$PATH"
   elif [ "$cargo_optional" -eq 0 ]; then
     echo "[FAIL] 找不到 cargo：请将 ~/.cargo/bin 加入 PATH"; exit 2
   fi
@@ -74,7 +87,20 @@ else
 fi
 
 EVIDENCE_LINES=30
-PASSED=(); FAILED=(); SKIPPED=()
+PASSED=(); FAILED=(); SKIPPED=(); NOT_RUN=()
+# 机器可读戳记的逐项记录：每项一行 `<id>\t<status>\t<rc>`。
+# 只在末尾汇总时序列化成 JSON —— 退出码本身不带模式/计数信息，必须另存证据。
+STAMP_ITEMS=()
+PREFLIGHT_FAILED=0
+
+json_escape() {
+  printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/\t/ /g'
+}
+
+# stamp_add <id> <status: pass|fail|skip|not_run> <exit-code 或 null>
+stamp_add() {
+  STAMP_ITEMS+=("$(printf '%s\t%s\t%s' "$1" "$2" "${3:-null}")")
+}
 
 # run_check <名称> <命令...>
 # 运行命令、捕获合并输出与真实退出码，打印尾部证据，登记 PASS/FAIL。
@@ -105,9 +131,11 @@ run_check() {
   if [ "$rc" -eq 0 ]; then
     echo "${C_PASS}[PASS]${C_RST} $name  (${dur}s)"
     PASSED+=("$name")
+    stamp_add "$name" pass 0
   else
     echo "${C_FAIL}[FAIL]${C_RST} $name  (rc=$rc, ${dur}s)"
     FAILED+=("$name")
+    stamp_add "$name" fail "$rc"
   fi
   return "$rc"
 }
@@ -130,12 +158,18 @@ run_tests() {
     export MARGUERITE_CORE_TEST_RESULT="$summary"
   fi
   [ -n "$summary" ] && echo "${C_HEAD}证据:${C_RST}$summary"
+  if [ "$rc" -eq 0 ] && [ -z "$summary" ]; then
+    echo "${C_FAIL}[FAIL]${C_RST} $name — cargo 返回 0 但没有 test result 汇总，不能作为测试证据"
+    rc=1
+  fi
   if [ "$rc" -eq 0 ]; then
     echo "${C_PASS}[PASS]${C_RST} $name  (${dur}s)"
     PASSED+=("$name")
+    stamp_add "$name" pass 0
   else
     echo "${C_FAIL}[FAIL]${C_RST} $name  (rc=$rc, ${dur}s)"
     FAILED+=("$name")
+    stamp_add "$name" fail "$rc"
   fi
   return "$rc"
 }
@@ -150,6 +184,35 @@ skip_check() {
   echo "${C_HEAD}=== [CHECK] $name ===${C_RST}"
   echo "${C_HEAD}[SKIP]${C_RST} $reason"
   SKIPPED+=("$name — $reason")
+  stamp_add "$name" skip null
+}
+
+# NOT_RUN 表示因真实阶段依赖而未执行，与工具缺失导致的 SKIP 分开记账。
+not_run_check() {
+  local name="$1" reason="$2"
+  echo
+  echo "${C_HEAD}=== [NOT_RUN] $name ===${C_RST}"
+  echo "${C_HEAD}原因:${C_RST} $reason"
+  NOT_RUN+=("$name — $reason")
+  stamp_add "$name" not_run null
+}
+
+run_precheck() {
+  "$@"
+  local rc=$?
+  if [ "$rc" -ne 0 ]; then
+    PREFLIGHT_FAILED=1
+  fi
+  return "$rc"
+}
+
+run_dependent() {
+  local name="$1"; shift
+  if [ "$PREFLIGHT_FAILED" -eq 1 ]; then
+    not_run_check "$name" "阶段A来源可信/调度完整性检查失败；为避免在不可信源上构建而阻断"
+  else
+    "$@"
+  fi
 }
 
 # ---------------------------------------------------------------------------
@@ -158,12 +221,36 @@ skip_check() {
 check_core_tests() {
   if [ "$DO_CLEAN" -eq 1 ]; then
     echo "${C_HEAD}--clean: cargo clean -p marguerite-core（破除增量缓存遮蔽）${C_RST}"
-    cargo clean -p marguerite-core 2>&1 | tail -n 5
+    local clean_out clean_rc
+    clean_out="$(cargo clean -p marguerite-core 2>&1)"; clean_rc=$?
+    printf '%s\n' "$clean_out" | tail -n 5
+    if [ "$clean_rc" -ne 0 ]; then
+      fail_check "core 单元测试 (cargo clean -p marguerite-core)" "cargo clean 失败（rc=$clean_rc），不得用增量缓存代替干净验证"
+      return 1
+    fi
   fi
   run_tests "core 单元测试 (cargo test -p marguerite-core --lib)" -p marguerite-core --lib
 }
 
+# report_stale_core_binary [<二进制路径>]
+#
+# 只读比对：二进制 mtime 落后于对应源码最新 mtime → 明确报「二进制过期，结果不可信」。
+# 刻意**不重建、不改产物**（是否重建由调用方决定）；也刻意不登记 FAILED ——
+# 在「随后就会 cargo build」的检查里它只是取证，真正的门禁在跑二进制之前。
+report_stale_core_binary() {
+  local binary="${1:-}" args
+  if ! pick_python; then
+    echo "${C_HEAD}[WARN] 跳过二进制新鲜度检查：未找到可用的 Python 解释器${C_RST}"
+    return 0
+  fi
+  args=(scripts/check-binary-freshness.py --report-only)
+  [ -n "$binary" ] && args+=(--binary "$binary")
+  "$PY" "${args[@]}" || echo "${C_HEAD}[WARN] 二进制新鲜度检查未完成（结论需人工复核）${C_RST}"
+}
+
 check_core_build() {
+  # 先取证：构建前的二进制可能对不上当前源码（旧 exe 骗过验证的真实事故）。
+  report_stale_core_binary
   run_check "core CLI 构建 (cargo build -p marguerite-core --bin marguerite-core)" \
     cargo build -p marguerite-core --bin marguerite-core
 }
@@ -173,16 +260,20 @@ check_core_build() {
 # 发布的 third_party/plugin-examples，缺失时登记 [SKIP]（跳过 ≠ 通过）。
 # macro_live 故意不选（需要真实 API key）；perf 是性能基准，仅手动跑（scripts/bench）。
 check_core_integration_tests() {
-  local tests="e2e plugin_manifest_gate plugin_patch_gate tui_model_panel"
+  # main_agent_capability_upgrade 钉住三态、脱敏与产物真实性；与 Python strict
+  # 用例共用同一个 run_check（不新增顶层检查项，38 项对账不变）。
+  local tests="e2e plugin_manifest_gate plugin_patch_gate tui_model_panel main_agent_capability_upgrade"
   local args=()
   local t
   for t in $tests; do args+=(--test "$t"); done
   if [ -d third_party/plugin-examples ]; then
-    run_check "core 集成测试 (e2e,plugin_manifest_gate,plugin_patch_gate,tui_model_panel,third_party_integration)" \
-      cargo test -p marguerite-core "${args[@]}" --test third_party_integration
+    run_check "core 集成测试 (e2e,plugin_manifest_gate,plugin_patch_gate,tui_model_panel,main_agent_capability_upgrade,third_party_integration)" \
+      bash -c 'py="$1"; shift; cargo test -p marguerite-core "$@" && "$py" scripts/test_main_agent_capability_upgrade.py' \
+      _ "$PY" "${args[@]}" --test third_party_integration
   else
-    run_check "core 集成测试 (e2e,plugin_manifest_gate,plugin_patch_gate,tui_model_panel)" \
-      cargo test -p marguerite-core "${args[@]}"
+    run_check "core 集成测试 (e2e,plugin_manifest_gate,plugin_patch_gate,tui_model_panel,main_agent_capability_upgrade)" \
+      bash -c 'py="$1"; shift; cargo test -p marguerite-core "$@" && "$py" scripts/test_main_agent_capability_upgrade.py' \
+      _ "$PY" "${args[@]}"
     skip_check "core 集成测试 (third_party_integration)" \
       "third_party/plugin-examples 不随仓库发布（AGENTS.md §7）"
   fi
@@ -211,6 +302,7 @@ ensure_webui_dist() {
   fi
   echo "${C_FAIL}[FAIL]${C_RST} 缺少 webui/dist 且 npm 不可用：无法构建 Tauri 资源，$why 无法进行"
   FAILED+=("webui 产物构建 (前置缺失)")
+  stamp_add "webui 产物构建 (前置缺失)" fail 1
   return 1
 }
 
@@ -260,6 +352,9 @@ check_clippy_ws() {
 PYENGINE_PY_MODULES=(pytest anyio httpx structlog typer rich pydantic websockets tomli_w openpyxl reportlab yoyo)
 # workbench/backend/marguerite_workbench/requirements.txt 的硬依赖（可 import 部分）。
 WORKBENCH_PY_MODULES=(pytest fastapi httpx pydantic)
+# server/requirements.txt 的硬依赖（可 import 部分）。`python_multipart` 是分发名
+# `python-multipart` 的模块名：app/main.py 用了 File/Form/UploadFile，缺它建路由即报错。
+SERVER_PY_MODULES=(pytest fastapi starlette pydantic httpx uvicorn cryptography python_multipart)
 
 PY=""
 PY_REASON=""
@@ -272,6 +367,64 @@ fail_check() {
   echo "${C_HEAD}=== [CHECK] $name ===${C_RST}"
   echo "${C_FAIL}[FAIL]${C_RST} $reason"
   FAILED+=("$name")
+  stamp_add "$name" fail 1
+}
+
+# write_stamp — 把本次运行的机器可读证据落盘。
+#
+# 为什么必须有：退出码不携带模式信息。`--fast` 跑了 7 项拿到 0，和 `--all` 跑了 47 项
+# 拿到 0，在 shell 里完全一样 —— 只引用退出码，就能被「跑几项就收工」绕过。
+# 戳记里带 mode / clean / HEAD / 工作区脏 / 逐项 exit code / 汇总计数，交付只能引用它。
+write_stamp() {
+  STAMP_PATH="$ROOT/artifacts/verify-stamp.json"
+  if ! mkdir -p "$ROOT/artifacts" 2>/dev/null; then
+    echo "${C_FAIL}[WARN]${C_RST} 无法创建 artifacts/，运行戳记未落盘 —— 本次结果不可被外部引用"
+    return 0
+  fi
+  local mode_class="full"
+  # 戳记的 mode_class 必须如实：只有「单独 --fast」是快闸，只有「单独 --governance」是治理层，
+  # 其余组合都是全量语义。把治理层记成 full，等于让「只跑 4 个守卫」冒充全量。
+  if [ "$MODE_FAST" -eq 1 ] && [ "$MODE_ALL" -eq 0 ] && [ "$MODE_CORE" -eq 0 ] \
+     && [ "$MODE_WEBUI" -eq 0 ] && [ "$MODE_PYENGINE" -eq 0 ] && [ "$MODE_WORKBENCH" -eq 0 ] \
+     && [ "$MODE_SERVER" -eq 0 ]; then
+    mode_class="fast"
+  elif [ "$MODE_GOVERNANCE" -eq 1 ] && [ "$MODE_ALL" -eq 0 ] && [ "$MODE_FAST" -eq 0 ] \
+     && [ "$MODE_CORE" -eq 0 ] && [ "$MODE_WEBUI" -eq 0 ] && [ "$MODE_WEBSITE" -eq 0 ] \
+     && [ "$MODE_GUI" -eq 0 ] && [ "$MODE_PYENGINE" -eq 0 ] && [ "$MODE_WORKBENCH" -eq 0 ] \
+     && [ "$MODE_SERVER" -eq 0 ] \
+     && [ "$MODE_E2E" -eq 0 ] && [ "$MODE_RELEASE" -eq 0 ]; then
+    mode_class="governance"
+  fi
+  local clean_flag="false"
+  [ "$DO_CLEAN" -eq 1 ] && clean_flag="true"
+  local dirty_json="null"
+  [ "$WORKTREE_DIRTY" != "unknown" ] && dirty_json="$WORKTREE_DIRTY"
+  local item id status rcode sep=""
+  {
+    printf '{\n'
+    printf '  "schema": "marguerite.verify.stamp/1",\n'
+    printf '  "mode": "%s",\n' "$(json_escape "${MODE_LABEL# }")"
+    printf '  "mode_class": "%s",\n' "$mode_class"
+    printf '  "clean": %s,\n' "$clean_flag"
+    printf '  "head": "%s",\n' "$(json_escape "$HEAD_SHA")"
+    printf '  "worktree_dirty": %s,\n' "$dirty_json"
+    printf '  "started": "%s",\n' "$STARTED"
+    printf '  "finished": "%s",\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')"
+    printf '  "summary": {"pass": %d, "failed": %d, "unverified": %d, "not_run": %d},\n' \
+      "${#PASSED[@]}" "${#FAILED[@]}" "${#SKIPPED[@]}" "${#NOT_RUN[@]}"
+    printf '  "checks": ['
+    for item in "${STAMP_ITEMS[@]}"; do
+      id="${item%%$'\t'*}"
+      status="${item#*$'\t'}"
+      rcode="${status#*$'\t'}"
+      status="${status%%$'\t'*}"
+      printf '%s\n    {"id": "%s", "status": "%s", "rc": %s}' \
+        "$sep" "$(json_escape "$id")" "$status" "$rcode"
+      sep=","
+    done
+    printf '\n  ]\n}\n'
+  } > "$STAMP_PATH.tmp.$$" && mv -f "$STAMP_PATH.tmp.$$" "$STAMP_PATH"
+  echo "${C_HEAD}运行戳记: $STAMP_PATH${C_RST}"
 }
 
 # 枚举候选解释器（stdout 每行一个，按优先级）。
@@ -444,7 +597,8 @@ check_readme_claims() {
     scripts/check-readme-claims.py
 }
 
-# 文档中的 core/webui 测试数与当次测试汇总对账；门禁项数同时核对 verify.sh 实际调度。
+# 文档中的 core/webui 测试数与当次测试汇总对账。闸门调度项数（含 AGENTS.md）
+# 已迁到 check_readme_claims：那是 verify.sh 的静态事实，不该依赖测试日志。
 # 放在 check_webui_test 之后调用，复用结果而非重复跑两个套件。
 check_test_baselines() {
   run_py_doc_check "测试基线与文档对账 (check-test-baselines.py)" \
@@ -471,6 +625,26 @@ check_capability_claims() {
 check_setting_readpoints() {
   run_py_doc_check "设置页开关读取点 (check-setting-readpoints.py)" \
     scripts/check-setting-readpoints.py
+}
+
+check_doc_claim_contracts() {
+  run_py_doc_check "文档硬宣称可执行合同 (check-doc-claim-contracts.py)" \
+    scripts/check-doc-claim-contracts.py
+}
+
+check_gate_strength() {
+  run_py_doc_check "门禁强度自审 (audit-gate-strength.py)" \
+    scripts/audit-gate-strength.py
+}
+
+check_design_authority() {
+  run_py_doc_check "设计权威棘轮 (check-design-authority.py)" \
+    scripts/check-design-authority.py
+}
+
+check_doc_size() {
+  run_py_doc_check "文档规模与路径污染 (check-doc-size.py)" \
+    scripts/check-doc-size.py
 }
 
 # cmd.exe 按**字节窗口**啃批处理文件：UTF-8 无 BOM + 中文时窗口会落在多字节字符
@@ -549,10 +723,45 @@ check_website_authority() {
     "$PY" scripts/check-website-authority.py --require-evidence
   run_check "官网门禁反例自测 (check-website-authority.py --self-test)" \
     "$PY" scripts/check-website-authority.py --self-test
+  # website/ 是 Pages 的发布根：里面的每个文件都会变成公开页面，而外观门禁只
+  # 看首页长相。这条审的是发布面本身（未跟踪候选 / 原型被跟踪 / 论文编号勘误 /
+  # 无来源数字 / 站内死链 / 远端脚本）。
+  run_check "官网发布面审计 (check-website-publish-surface.py)" \
+    "$PY" scripts/check-website-publish-surface.py
+  run_check "官网发布面门禁反例自测 (check-website-publish-surface.py --self-test)" \
+    "$PY" scripts/check-website-publish-surface.py --self-test
 }
 
 check_placeholder_data() {
   run_py_doc_check "假数据守卫 (check-placeholder-data.py)" scripts/check-placeholder-data.py
+}
+
+# 官网三条独立门禁（2026-11-09 从「刻意孤儿」接线进 --website）：
+# 之前只在 gate-coverage-baseline.json 里登记为孤儿，文档却把它们当成官网门禁链的一部分，
+# 结果是「文档说在查、调度里没跑」。三者都是纯本地静态检查，不联网、不写工作区。
+check_website_links() {
+  run_py_doc_check "官网站内链接与锚点 (check-website-links.py)" \
+    scripts/check-website-links.py
+}
+
+check_website_prices() {
+  run_py_doc_check "官网价格硬编码 (check-website-prices.py)" \
+    scripts/check-website-prices.py
+}
+
+check_pricing_config() {
+  # 该脚本会用 node 跑 12 条定价解析用例；node 不在是本机缺工具（SKIP），不是通过。
+  if ! command -v node >/dev/null 2>&1; then
+    skip_check "官网定价配置与解析器 (check-pricing-config.py)" "node 不可用"
+    return 0
+  fi
+  run_py_doc_check "官网定价配置与解析器 (check-pricing-config.py)" \
+    scripts/check-pricing-config.py
+}
+
+check_change_ownership() {
+  run_py_doc_check "改动归属标记 (check-change-ownership.py)" \
+    scripts/check-change-ownership.py
 }
 
 check_license_headers() {
@@ -639,11 +848,18 @@ check_dependency_audit() {
 }
 
 check_webui_typecheck() {
+  # 静默失败守卫原本只在 CI（.github/workflows/ci.yml）跑，本机全量门禁查不到它。
+  # 并入同一个 run_check，不新增顶层检查项，38 项对账不变；守卫从仓库根执行，
+  # 因为它读 webui/src 与仓库级的 scripts/silent-failures-baseline.json。
   if command -v npm >/dev/null 2>&1; then
-    run_check "webui 类型+架构门禁 (npm run typecheck)" \
-      bash -c "cd webui && npm run typecheck"
+    # 两条命令必须包在同一个 bash -c 内：否则 run_check 只记录 typecheck 的
+    # 退出码，守卫失败会被记成 PASS（假绿）。
+    # 且不能用 `typecheck && node ...`：typecheck 一红守卫就根本不执行，本地比 CI
+    # （独立 step）更松。这里显式各自执行、分别记账，任一失败即整项红。
+    run_check "webui 类型+架构+静默失败门禁 (typecheck + silent-failures)" \
+      bash -c 'tc=0; sf=0; ( cd webui && npm run typecheck ) || tc=$?; node scripts/check-silent-failures.mjs || sf=$?; if [ "$tc" -ne 0 ] || [ "$sf" -ne 0 ]; then echo "[typecheck exit=$tc, silent-failures exit=$sf]"; exit 1; fi'
   else
-    skip_check "webui 类型+架构门禁 (npm run typecheck)" "npm 不可用"
+    skip_check "webui 类型+架构+静默失败门禁 (typecheck + silent-failures)" "npm 不可用"
   fi
 }
 
@@ -722,6 +938,11 @@ check_webui_e2e() {
     skip_check "$name" "webui/node_modules 未安装（先 npm ci）"
     return 0
   fi
+  require_python "$name" || return 0
+  if [ ! -f scripts/webui_e2e_summary.py ]; then
+    fail_check "$name" "scripts/webui_e2e_summary.py 不存在，无法判定三态结果"
+    return 0
+  fi
   # 网关托管的是 webui/dist，必须是**当前源码**的构建产物。ensure_webui_dist 只在
   # 缺失时构建，于是改完前端后它会静默托管上一次的产物 —— 与「只在缺失时编 core」
   # 同一类假证据（2026-10-26 W0 实测两者并存）。e2e 一律先重建产物。
@@ -732,6 +953,7 @@ check_webui_e2e() {
     tail -n 20 "$dist_log" | sed 's/^/    /'
     rm -f "$dist_log"
     FAILED+=("$name")
+    stamp_add "$name" fail 1
     echo "${C_FAIL}[FAIL]${C_RST} $name — webui/dist 构建失败（e2e 拒绝跑陈旧产物）"
     return 1
   fi
@@ -748,6 +970,7 @@ check_webui_e2e() {
     tail -n 20 "$build_log" | sed 's/^/    /'
     rm -f "$build_log"
     FAILED+=("$name")
+    stamp_add "$name" fail 1
     echo "${C_FAIL}[FAIL]${C_RST} $name — 网关二进制构建失败（e2e 拒绝跑陈旧二进制）"
     return 1
   fi
@@ -755,7 +978,16 @@ check_webui_e2e() {
   [ -x "$bin.exe" ] && bin="$bin.exe"
   if [ ! -x "$bin" ]; then
     FAILED+=("$name")
+    stamp_add "$name" fail 1
     echo "${C_FAIL}[FAIL]${C_RST} $name — 构建成功但网关二进制仍不存在"
+    return 1
+  fi
+  # 跑之前再核一次：构建「返回 0」不等于产物就是当前源码（文件占用导致没重链的历史
+  # 事故正是这样骗过验证的）。过期就拒绝跑，避免用旧二进制产出假红/假绿。
+  if ! "$PY" scripts/check-binary-freshness.py --binary "$bin"; then
+    FAILED+=("$name")
+    stamp_add "$name" fail 1
+    echo "${C_FAIL}[FAIL]${C_RST} $name — 二进制过期，结果不可信（拒绝跑陈旧二进制；请先重新构建）"
     return 1
   fi
 
@@ -816,7 +1048,7 @@ check_webui_e2e() {
   [ "$sidecar_ready" -eq 1 ] || echo \
     "${C_HEAD}-- 警告: 侧车 120s 内未接管 /api/config（logs-detail 将按环境跳过，棘轮会因此判红）${C_RST}"
 
-  local out rc passed
+  local out rc
   if [ "$ready" -eq 1 ]; then
     out="$(cd webui && OPENSQUILLA_WEBUI_BASE_URL="http://127.0.0.1:$WEBUI_E2E_PORT" \
       npx playwright test "${WEBUI_E2E_GREEN[@]}" --retries=0 --workers="$WEBUI_E2E_WORKERS" 2>&1)"; rc=$?
@@ -837,19 +1069,33 @@ check_webui_e2e() {
   rm -rf "$home"
 
   printf '%s\n' "$out" | tail -n "$EVIDENCE_LINES"
-  passed="$(printf '%s\n' "$out" | sed -n 's/^  \([0-9]\{1,\}\) passed.*/\1/p' | tail -n 1)"
-  if [ "$rc" -eq 0 ] && [ -n "$passed" ] && [ "$passed" -ge "$WEBUI_E2E_BASELINE" ]; then
-    echo "${C_PASS}[PASS]${C_RST} $name  ($passed passed ≥ 基线 $WEBUI_E2E_BASELINE；${WEBUI_E2E_BACKLOG} 个 spec 文件仍在待修复清单)"
-    PASSED+=("$name")
-  elif [ "$rc" -eq 0 ]; then
-    echo "${C_FAIL}[FAIL]${C_RST} $name — 通过数 ${passed:-?} 低于基线 $WEBUI_E2E_BASELINE（棘轮只许升）"
-    FAILED+=("$name")
-    rc=1
-  else
-    echo "${C_FAIL}[FAIL]${C_RST} $name  (rc=$rc)"
-    FAILED+=("$name")
-  fi
-  return "$rc"
+  # 判定唯一来源：scripts/webui_e2e_summary.py（三态汇总 → 退出码 0/1/2）。
+  # 旧实现抓 `^  N passed`，但 webui/playwright.config.ts 只注册了
+  # three-state-reporter.mjs，那一行根本不存在 ⇒ 全绿也判红（假红＝阻断，不是保守）。
+  # 管道尾段是 python，所以 $? 取到的就是判定的退出码，不是 printf 的。
+  local verdict vcode
+  verdict="$(printf '%s\n' "$out" | "$PY" -B scripts/webui_e2e_summary.py \
+      --min-pass "$WEBUI_E2E_BASELINE" --playwright-rc "$rc" 2>&1)"
+  vcode=$?
+  case "$vcode" in
+    0)
+      echo "${C_PASS}[PASS]${C_RST} $name  ($verdict；${WEBUI_E2E_BACKLOG} 个 spec 文件仍在待修复清单)"
+      PASSED+=("$name")
+      stamp_add "$name" pass 0
+      ;;
+    2)
+      echo "${C_FAIL}[FAIL]${C_RST} $name — 三态汇总契约读不出，读不出≠通过：$verdict"
+      FAILED+=("$name")
+      stamp_add "$name" fail "$vcode"
+      vcode=1
+      ;;
+    *)
+      echo "${C_FAIL}[FAIL]${C_RST} $name — $verdict"
+      FAILED+=("$name")
+      stamp_add "$name" fail 1
+      ;;
+  esac
+  return "$vcode"
 }
 
 check_workspace_build() {
@@ -882,6 +1128,7 @@ check_gui_no_frontend() {
 
 # 守卫 2：壳的类型/借用检查（等价于原 typecheck 的位置，但查的是真生效的 Rust）。
 check_gui_shell_check() {
+  ensure_webui_dist "gui 壳编译会遍历 webui/dist 资源" || return 1
   run_check "gui 壳编译 (cargo check -p marguerite-gui)" \
     cargo check -p marguerite-gui
 }
@@ -1017,10 +1264,12 @@ check_pyengine_contract_tests() {
   if [ "$failures" -eq 0 ]; then
     echo "${C_PASS}[PASS]${C_RST} $name  (${dur}s)"
     PASSED+=("$name")
+    stamp_add "$name" pass 0
     return 0
   fi
   echo "${C_FAIL}[FAIL]${C_RST} $name  ($failures/6 个目录有失败, ${dur}s)"
   FAILED+=("$name")
+  stamp_add "$name" fail 1
   return 1
 }
 
@@ -1099,13 +1348,13 @@ check_shipped_sidecar_boot() {
 # 门禁跑过，而 workbench/ 是**会随提交发布**的（`git ls-files -co` 里 76 个文件）。
 # 与 R24 的 pyengine 同一类问题：对一部分代码库沉默的绿徽章。
 check_workbench_tests() {
-  require_python "workbench 单测 (71 例，离线，无 key)" "${WORKBENCH_PY_MODULES[@]}" || return 0
+  require_python "workbench 单测 (73 例，离线，无 key)" "${WORKBENCH_PY_MODULES[@]}" || return 0
   if [ ! -d workbench/backend/marguerite_workbench/tests ]; then
     skip_check "workbench 单测 (71 例，离线)" "workbench/backend 未随仓库分发"
     return 0
   fi
   # `-p no:cacheprovider`：不写 .pytest_cache，否则跑一次门禁就多一份机器状态。
-  run_check "workbench 单测 (71 例，离线，无 key)" \
+  run_check "workbench 单测 (73 例，离线，无 key)" \
     bash -c "cd workbench/backend && '$PY' -m pytest marguerite_workbench/tests -q --no-header -p no:cacheprovider"
 }
 
@@ -1127,10 +1376,44 @@ check_expert_parity() {
     scripts/check-expert-parity.py
 }
 
+# server/（授权 + 多租户 HTTP 服务）单测 —— 2026-11-09 接入，此前完全没有门禁。
+#
+# 为什么它一直装不上：server/ 没有任何依赖声明，能不能跑取决于机器上碰巧装了哪一组
+# fastapi / starlette。实测（2026-11-09）：fastapi 0.159.1 + starlette 1.9.0 → 76 passed；
+# fastapi 0.115.0 + starlette 1.6.0 → **导入期**就
+#   TypeError: Router.__init__() got an unexpected keyword argument 'on_startup'
+# （starlette 1.x 已移除该参数），0 个用例能跑。组合已钉在 server/requirements.txt（全 ==）。
+#
+# 探针分两级：① 依赖模块能否 import；② fastapi/starlette 这一对能否构造应用。
+# 两级都不通过时按环境问题记 skip_check（[SKIP] 永不算通过），不因为「这台机器没装」
+# 就把一层测试记成绿。目录缺失则 FAIL —— server/tests 随仓库分发，缺了只可能是被删/改名。
+check_server_tests() {
+  require_python "server 单测 (授权 + 多租户，离线)" "${SERVER_PY_MODULES[@]}" || return 0
+  # 只验 import 不够：fastapi 0.115 + starlette 1.x 两个包**都能 import**，
+  # 但一构造应用就 TypeError（on_startup 已被 starlette 1.x 移除）。
+  # 这一步是环境取证，不是代码判定 —— 组合不兼容按 SKIP 记（[SKIP] 永不算通过），
+  # 并直接给出按锁文件重装的命令；绝不把「装错了版本」报成「测试失败」。
+  local pair_out pair_rc
+  pair_out="$("$PY" -c 'import fastapi, starlette; fastapi.FastAPI(); print(fastapi.__version__ + " / starlette " + starlette.__version__)' 2>&1)"; pair_rc=$?
+  if [ "$pair_rc" -ne 0 ]; then
+    skip_check "server 单测 (授权 + 多租户，离线)" \
+      "解释器 $PY 已装的 fastapi/starlette 组合不兼容（能 import，构造 FastAPI() 即失败）——按锁文件重装后再跑本层："$'\n'"  $PY -m pip install -r server/requirements.txt"$'\n'"$(printf '%s' "$pair_out" | tail -n 3)"
+    return 0
+  fi
+  if [ ! -d server/tests ]; then
+    fail_check "server 单测 (授权 + 多租户，离线)" \
+      "server/tests 不存在：该目录随仓库分发，缺失说明被删/改名，不能记成跳过"
+    return 1
+  fi
+  # `-p no:cacheprovider`：不留 .pytest_cache；从 server/ 起跑，与 requirements.txt 里的验证命令一致。
+  run_check "server 单测 (授权 + 多租户，离线)" \
+    bash -c "cd server && '$PY' -m pytest tests -q --no-header -p no:cacheprovider"
+}
+
 # ---------------------------------------------------------------------------
 # 参数解析
 # ---------------------------------------------------------------------------
-MODE_ALL=0; MODE_CORE=0; MODE_WEBUI=0; MODE_WEBSITE=0; MODE_GUI=0; MODE_PYENGINE=0; MODE_WORKBENCH=0; MODE_FAST=0; MODE_RELEASE=0; DO_CLEAN=0; MODE_E2E=0
+MODE_ALL=0; MODE_CORE=0; MODE_WEBUI=0; MODE_WEBSITE=0; MODE_GUI=0; MODE_PYENGINE=0; MODE_WORKBENCH=0; MODE_SERVER=0; MODE_FAST=0; MODE_RELEASE=0; DO_CLEAN=0; MODE_E2E=0; MODE_GOVERNANCE=0
 for arg in "$@"; do
   case "$arg" in
     --all)       MODE_ALL=1;;
@@ -1140,8 +1423,10 @@ for arg in "$@"; do
     --gui)       MODE_GUI=1;;
     --pyengine)  MODE_PYENGINE=1;;
     --workbench) MODE_WORKBENCH=1;;
+    --server)    MODE_SERVER=1;;
     --e2e)       MODE_E2E=1;;
     --fast)      MODE_FAST=1;;
+    --governance) MODE_GOVERNANCE=1;;
     --release)   MODE_RELEASE=1; MODE_ALL=1;;
     --clean)     DO_CLEAN=1;;
     -h|--help)
@@ -1150,15 +1435,66 @@ for arg in "$@"; do
   esac
 done
 # 未指定任何模式 → 默认 --all
-if [ "$MODE_ALL" -eq 0 ] && [ "$MODE_CORE" -eq 0 ] && [ "$MODE_WEBUI" -eq 0 ] && [ "$MODE_WEBSITE" -eq 0 ] && [ "$MODE_GUI" -eq 0 ] && [ "$MODE_PYENGINE" -eq 0 ] && [ "$MODE_WORKBENCH" -eq 0 ] && [ "$MODE_FAST" -eq 0 ] && [ "$MODE_E2E" -eq 0 ]; then
+if [ "$MODE_ALL" -eq 0 ] && [ "$MODE_CORE" -eq 0 ] && [ "$MODE_WEBUI" -eq 0 ] && [ "$MODE_WEBSITE" -eq 0 ] && [ "$MODE_GUI" -eq 0 ] && [ "$MODE_PYENGINE" -eq 0 ] && [ "$MODE_WORKBENCH" -eq 0 ] && [ "$MODE_SERVER" -eq 0 ] && [ "$MODE_FAST" -eq 0 ] && [ "$MODE_E2E" -eq 0 ] && [ "$MODE_GOVERNANCE" -eq 0 ]; then
   MODE_ALL=1
 fi
 
 echo "${C_HEAD}############################################################${C_RST}"
 echo "${C_HEAD}# Marguerite 完成前验证闸门  ($(date '+%Y-%m-%d %H:%M:%S'))${C_RST}"
 echo "${C_HEAD}# 根: $ROOT${C_RST}"
-echo "${C_HEAD}# 模式:$([ $MODE_FAST -eq 1 ] && echo ' fast')$([ $MODE_CORE -eq 1 ] && echo ' core')$([ $MODE_WEBUI -eq 1 ] && echo ' webui')$([ $MODE_WEBSITE -eq 1 ] && echo ' website')$([ $MODE_GUI -eq 1 ] && echo ' gui')$([ $MODE_PYENGINE -eq 1 ] && echo ' pyengine')$([ $MODE_WORKBENCH -eq 1 ] && echo ' workbench')$([ $MODE_E2E -eq 1 ] && echo ' e2e')$([ $MODE_ALL -eq 1 ] && echo ' all')$([ $MODE_RELEASE -eq 1 ] && echo ' release')$([ $DO_CLEAN -eq 1 ] && echo ' +clean')${C_RST}"
+# 模式标签只在这里派生一次：banner 与汇总段的 `MODE=` 共用，避免两处说法漂移。
+MODE_LABEL="$([ $MODE_FAST -eq 1 ] && echo ' fast')$([ $MODE_GOVERNANCE -eq 1 ] && echo ' governance')$([ $MODE_CORE -eq 1 ] && echo ' core')$([ $MODE_WEBUI -eq 1 ] && echo ' webui')$([ $MODE_WEBSITE -eq 1 ] && echo ' website')$([ $MODE_GUI -eq 1 ] && echo ' gui')$([ $MODE_PYENGINE -eq 1 ] && echo ' pyengine')$([ $MODE_WORKBENCH -eq 1 ] && echo ' workbench')$([ $MODE_SERVER -eq 1 ] && echo ' server')$([ $MODE_E2E -eq 1 ] && echo ' e2e')$([ $MODE_ALL -eq 1 ] && echo ' all')$([ $MODE_RELEASE -eq 1 ] && echo ' release')$([ $DO_CLEAN -eq 1 ] && echo ' +clean')"
+echo "${C_HEAD}# 模式:${MODE_LABEL}${C_RST}"
 echo "${C_HEAD}############################################################${C_RST}"
+
+# ---------------------------------------------------------------------------
+# 运行上下文（完成声明必须可外部复核：哪一次、在什么树上跑的）
+# ---------------------------------------------------------------------------
+# 一句「全绿」如果不带 MODE / STARTED / HEAD / WORKTREE_DIRTY 四项，外部复核者
+# 无法判断它是**哪一次**运行、在**哪个工作树**上跑的 —— 这正是「上次绿」被当成
+# 「本次绿」的入口。汇总段开头无条件打印这四项。
+# ⚠️ 工作树脏**不拒跑**，只是必须在汇总里说清「结果对应工作树状态，不对应任何提交」。
+STARTED="$(date '+%Y-%m-%dT%H:%M:%S%z')"
+HEAD_SHA="unknown"
+WORKTREE_DIRTY="unknown"
+if command -v git >/dev/null 2>&1 && git rev-parse --git-dir >/dev/null 2>&1; then
+  HEAD_SHA="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
+  WORKTREE_DIRTY="$(git status --porcelain 2>/dev/null | wc -l | tr -d ' \r')"
+fi
+
+# ---------------------------------------------------------------------------
+# workspace 单例锁
+# ---------------------------------------------------------------------------
+# 并发跑两份 verify.sh 会互相 `taskkill /T` 掉对方的 e2e 网关进程，红的往往是先跑那次，
+# 而且原因看起来毫不相干。锁文件里写清持锁者（PID / 起始时间 / 模式），第二份实例
+# 直接 exit 2 并打印持锁者信息 —— 比「随机红一个」便宜得多。
+# mkdir 在 POSIX 与 Windows 上都是原子的，不需要 flock。
+LOCK_ROOT="$(git rev-parse --absolute-git-dir 2>/dev/null || printf '%s' "$ROOT")"
+VERIFY_LOCK="$LOCK_ROOT/marguerite-verify.lock"
+if ! mkdir "$VERIFY_LOCK" 2>/dev/null; then
+  HOLDER_PID=""; HOLDER_STARTED=""; HOLDER_MODE=""
+  if [ -f "$VERIFY_LOCK/holder" ]; then
+    IFS='|' read -r HOLDER_PID HOLDER_STARTED HOLDER_MODE < "$VERIFY_LOCK/holder" || true
+  fi
+  if [ -n "$HOLDER_PID" ] && kill -0 "$HOLDER_PID" 2>/dev/null; then
+    echo "${C_FAIL}[FAIL]${C_RST} 已有 verify.sh 在跑（workspace 单例锁，拒绝并发）"
+    echo "        持锁 PID  : $HOLDER_PID"
+    echo "        起始时间  : ${HOLDER_STARTED:-unknown}"
+    echo "        模式      : ${HOLDER_MODE:-unknown}"
+    echo "        锁目录    : $VERIFY_LOCK"
+    echo "        等它跑完再跑；强行并发会让两份 e2e 互相 taskkill /T，红的是先跑那次。"
+    exit 2
+  fi
+  # 持锁进程已不在（被 kill / 崩溃时 trap 没来得及执行）：按残留锁回收，不阻塞后续运行。
+  echo "${C_HEAD}[WARN] 回收残留锁（持锁 PID ${HOLDER_PID:-unknown} 已不在运行）: $VERIFY_LOCK${C_RST}"
+  rm -rf "$VERIFY_LOCK"
+  if ! mkdir "$VERIFY_LOCK" 2>/dev/null; then
+    echo "${C_FAIL}[FAIL]${C_RST} 无法获取 workspace 单例锁: $VERIFY_LOCK"
+    exit 2
+  fi
+fi
+printf '%s|%s|%s\n' "$$" "$STARTED" "$MODE_LABEL" > "$VERIFY_LOCK/holder"
+trap 'rm -rf "$VERIFY_LOCK"' EXIT INT TERM
 
 # ---------------------------------------------------------------------------
 # WorkBuddy safe-delete 垫片：检测 + 响亮告知 + 中和（详见 AGENTS.md §4）
@@ -1222,8 +1558,7 @@ check_secrets() {
     run_check "仓库密钥扫描 (check-secrets.py)" \
       "$PY" scripts/check-secrets.py
   else
-    echo "${C_HEAD}[SKIP]${C_RST} check-secrets.py 不可用，跳过"
-    SKIPPED+=("仓库密钥扫描 (check-secrets.py) — python 或脚本不可用")
+    fail_check "仓库密钥扫描 (check-secrets.py)" "scripts/check-secrets.py 不存在 —— 门禁脚本被删/改名，必须同步改 verify.sh"
   fi
 }
 
@@ -1272,57 +1607,109 @@ check_hardcoded_values() {
       "scripts/check-hardcoded-values.py 不存在 —— 门禁脚本被删/改名，必须同步改 verify.sh"
     return 1
   fi
+  run_check "硬编码门禁自检 (check-hardcoded-values.py --self-test)" \
+    "$PY" scripts/check-hardcoded-values.py --self-test
   run_check "硬编码门禁 (check-hardcoded-values.py)" \
     "$PY" scripts/check-hardcoded-values.py
 }
 
-if [ "$MODE_FAST" -eq 1 ]; then
-  check_commit_consistency
-  if [ "$?" -ne 0 ]; then
-    echo "${C_FAIL}闸门结果: 提交一致性审计未通过，停止后续构建与测试。${C_RST}"
-    exit 1
+# ---------------------------------------------------------------------------
+# 治理层四具名守卫（2026-11-07 接线）
+#
+# 名字登记在 scripts/gate-guard-manifest.json；check-gate-coverage.py 会核对
+# 每个名字在本文件的**非注释行**里有引用，摘掉任意一行即判红。四个脚本都是
+# 下划线命名，CHECKER_NAME（^check-）看不见它们，清单是它们唯一的可达性约束。
+#
+# 挂载位置：必须在 check_hardcoded_values 之前。该门禁当前因并发未提交改动为红，
+# 且前置段「失败即停」，挂在后面会被短路而拿不到任何治理层证据。
+# ---------------------------------------------------------------------------
+check_quality_gate() {
+  require_python "质量守恒静态守卫 (check_quality_gate.py)" || return 0
+  if [ ! -f scripts/check_quality_gate.py ]; then
+    fail_check "质量守恒静态守卫 (check_quality_gate.py)" \
+      "具名守卫缺失：scripts/check_quality_gate.py —— 不得通过删清单条目让门禁变绿"
+    return 1
   fi
-  check_license_channel
-  if [ "$?" -ne 0 ]; then
-    echo "${C_FAIL}闸门结果: 许可通道指纹审计未通过，停止后续构建与测试。${C_RST}"
-    exit 1
+  run_check "质量守恒静态守卫 (check_quality_gate.py)" \
+    "$PY" scripts/check_quality_gate.py
+}
+
+check_wiring_claims() {
+  require_python "接线声明对账 (check_wiring_claims.py)" || return 0
+  if [ ! -f scripts/check_wiring_claims.py ]; then
+    fail_check "接线声明对账 (check_wiring_claims.py)" \
+      "具名守卫缺失：scripts/check_wiring_claims.py"
+    return 1
   fi
+  run_check "接线声明对账 (check_wiring_claims.py)" \
+    "$PY" scripts/check_wiring_claims.py
+}
+
+check_calibration_protocol() {
+  require_python "标定协议判据自检 (calibrate_quality_gate.py)" || return 0
+  if [ ! -f scripts/calibrate_quality_gate.py ]; then
+    fail_check "标定协议判据自检 (calibrate_quality_gate.py)" \
+      "具名守卫缺失：scripts/calibrate_quality_gate.py"
+    return 1
+  fi
+  # 只跑 --selftest：无外部实测报告时该脚本恒 rc=2（Uncalibrated 是设计上的
+  # 安全默认，不是失败）。门禁验的是判据形状，绝不代表「标定已达成」。
+  run_check "标定协议判据自检 (calibrate_quality_gate.py --selftest)" \
+    "$PY" scripts/calibrate_quality_gate.py --selftest
+}
+
+check_multitenant_ddl() {
+  require_python "多租户 DDL 可执行验收 (verify_multitenant_ddl.py)" || return 0
+  if [ ! -f scripts/verify_multitenant_ddl.py ]; then
+    fail_check "多租户 DDL 可执行验收 (verify_multitenant_ddl.py)" \
+      "具名守卫缺失：scripts/verify_multitenant_ddl.py"
+    return 1
+  fi
+  run_check "多租户 DDL 可执行验收 (verify_multitenant_ddl.py)" \
+    "$PY" scripts/verify_multitenant_ddl.py
+}
+
+# 治理层单档：不依赖 cargo/npm，用于快速取证「具名守卫都还在且都跑得动」。
+# 刻意不含 check_hardcoded_values / 编译 / 测试 —— 这不是全量门禁的替代品。
+if [ "$MODE_GOVERNANCE" -eq 1 ]; then
   check_gate_coverage
-  if [ "$?" -ne 0 ]; then
-    echo "${C_FAIL}闸门结果: 门禁覆盖审计未通过，停止后续构建与测试。${C_RST}"
-    exit 1
-  fi
+  check_quality_gate
+  check_wiring_claims
+  check_calibration_protocol
+  check_multitenant_ddl
+fi
+
+if [ "$MODE_FAST" -eq 1 ]; then
+  PREFLIGHT_FAILED=0
+  run_precheck check_commit_consistency
+  run_precheck check_license_channel
+  run_precheck check_gate_coverage
+  check_quality_gate
+  check_wiring_claims
+  check_calibration_protocol
+  check_multitenant_ddl
   check_hardcoded_values
-  if [ "$?" -ne 0 ]; then
-    echo "${C_FAIL}闸门结果: 硬编码门禁未通过，停止后续构建与测试。${C_RST}"
-    exit 1
-  fi
-  check_core_tests
-  check_clippy_ws
+  run_dependent "check_core_tests" check_core_tests
+  run_dependent "check_clippy_ws" check_clippy_ws
   check_webui_typecheck
   check_secrets
+  # 三份文档声称的 --all 调度项数 + 同口径测期（纯静态，不依赖测试日志）。
+  check_readme_claims
 fi
 
 if [ "$MODE_CORE" -eq 1 ]; then
-  check_commit_consistency
-  if [ "$?" -ne 0 ]; then
-    echo "${C_FAIL}闸门结果: 提交一致性审计未通过，停止后续构建与测试。${C_RST}"
-    exit 1
-  fi
-  check_gate_coverage
-  if [ "$?" -ne 0 ]; then
-    echo "${C_FAIL}闸门结果: 门禁覆盖审计未通过，停止后续构建与测试。${C_RST}"
-    exit 1
-  fi
+  PREFLIGHT_FAILED=0
+  run_precheck check_commit_consistency
+  run_precheck check_gate_coverage
+  check_quality_gate
+  check_wiring_claims
+  check_calibration_protocol
+  check_multitenant_ddl
   check_hardcoded_values
-  if [ "$?" -ne 0 ]; then
-    echo "${C_FAIL}闸门结果: 硬编码门禁未通过，停止后续构建与测试。${C_RST}"
-    exit 1
-  fi
-  check_core_tests
-  check_core_integration_tests
-  check_core_build
-  check_clippy_core
+  run_dependent "check_core_tests" check_core_tests
+  run_dependent "check_core_integration_tests" check_core_integration_tests
+  run_dependent "check_core_build" check_core_build
+  run_dependent "check_clippy_core" check_clippy_core
   check_doc_drift
   check_rpc_surface
   check_wiring
@@ -1346,6 +1733,9 @@ fi
 
 if [ "$MODE_WEBSITE" -eq 1 ]; then
   check_website_authority
+  check_website_links
+  check_website_prices
+  check_pricing_config
 fi
 
 if [ "$MODE_GUI" -eq 1 ]; then
@@ -1372,67 +1762,69 @@ if [ "$MODE_WORKBENCH" -eq 1 ]; then
   check_expert_parity
 fi
 
+if [ "$MODE_SERVER" -eq 1 ]; then
+  check_server_tests
+fi
+
 if [ "$MODE_ALL" -eq 1 ]; then
-  check_commit_consistency
-  if [ "$?" -ne 0 ]; then
-    echo "${C_FAIL}闸门结果: 提交一致性审计未通过，停止后续构建与测试。${C_RST}"
-    exit 1
-  fi
-  check_license_channel
-  if [ "$?" -ne 0 ]; then
-    echo "${C_FAIL}闸门结果: 许可通道指纹审计未通过，停止后续构建与测试。${C_RST}"
-    exit 1
-  fi
-  check_gate_coverage
-  if [ "$?" -ne 0 ]; then
-    echo "${C_FAIL}闸门结果: 门禁覆盖审计未通过，停止后续构建与测试。${C_RST}"
-    exit 1
-  fi
+  PREFLIGHT_FAILED=0
+  echo "${C_HEAD}=== 阶段A：来源可信与调度完整性 ===${C_RST}"
+  run_precheck check_commit_consistency
+  run_precheck check_license_channel
+  run_precheck check_gate_coverage
+
+  # 阶段B全部是独立静态证据。任何一项失败都不得阻断其它静态检查或阶段C。
+  echo "${C_HEAD}=== 阶段B：独立静态检查（失败继续取证） ===${C_RST}"
+  check_quality_gate
+  check_wiring_claims
+  check_calibration_protocol
+  check_multitenant_ddl
   check_hardcoded_values
-  if [ "$?" -ne 0 ]; then
-    echo "${C_FAIL}闸门结果: 硬编码门禁未通过，停止后续构建与测试。${C_RST}"
-    exit 1
-  fi
-  check_core_tests
-  check_core_integration_tests
-  check_core_build
-  check_clippy_ws
   check_doc_drift
   check_rpc_surface
   check_wiring
   check_version_sync
-  # ⚠️ 这四项必须留在 --all 里：R27 曾把 check_secrets 只接进 --fast/--core，
-  # 于是 --all 少跑一项而文档仍写 18/18。check_readme_claims 现在会核对这个总数。
   check_secrets
   check_doc_links
   check_capability_claims
+  check_setting_readpoints
+  check_doc_claim_contracts
+  check_gate_strength
+  check_design_authority
+  check_doc_size
   check_readme_claims
   check_batch_parse
-  # 2026-11-03 静态治理四守卫（只在 --all；各自 --self-check 单跑取证）。
-  # 挂在这里而不是 --fast：它们扫全仓，不适合每次提交快闸。
   check_assertion_strength
   check_page_budget
   check_placeholder_data
   check_license_headers
   check_tokens_sync
-  check_pyengine_tests
-  check_pyengine_gateway_tests
-  check_pyengine_contract_tests
-  # workbench 是第五个入口，也会随提交发布（commit set 里 76 个文件），
-  # 所以它的 71 个测试与版本门禁必须和 pyengine 一样进 --all。
-  check_workbench_tests
-  check_workbench_version
-  check_webui_typecheck
-  check_webui_test
-  check_test_baselines
-  check_webui_e2e
   check_webui_lockfile_sync
   check_dependency_audit
   check_gui_no_frontend
-  check_gui_shell_check
   check_gui_shell_config
   check_gui_lockfile_sync
-  check_workspace_build
+  check_workbench_version
+  check_expert_parity
+  check_change_ownership
+
+  # 阶段C只依赖阶段A；B 的硬编码/文档/静态失败不会让这些项目 NOT_RUN。
+  echo "${C_HEAD}=== 阶段C：构建与测试（仅阶段A可阻断） ===${C_RST}"
+  run_dependent "check_core_tests" check_core_tests
+  run_dependent "check_core_integration_tests" check_core_integration_tests
+  run_dependent "check_core_build" check_core_build
+  run_dependent "check_clippy_ws" check_clippy_ws
+  run_dependent "check_pyengine_tests" check_pyengine_tests
+  run_dependent "check_pyengine_gateway_tests" check_pyengine_gateway_tests
+  run_dependent "check_pyengine_contract_tests" check_pyengine_contract_tests
+  run_dependent "check_workbench_tests" check_workbench_tests
+  run_dependent "check_server_tests" check_server_tests
+  run_dependent "check_webui_typecheck" check_webui_typecheck
+  run_dependent "check_webui_test" check_webui_test
+  run_dependent "check_test_baselines" check_test_baselines
+  run_dependent "check_webui_e2e" check_webui_e2e
+  run_dependent "check_gui_shell_check" check_gui_shell_check
+  run_dependent "check_workspace_build" check_workspace_build
 fi
 
 if [ "$MODE_RELEASE" -eq 1 ]; then
@@ -1443,13 +1835,34 @@ if [ "$MODE_RELEASE" -eq 1 ]; then
 fi
 
 # ---------------------------------------------------------------------------
+# 机器可读运行戳记：在汇总之前落盘，任何 exit 路径都能带着这份证据
+# ---------------------------------------------------------------------------
+write_stamp
+
+# ---------------------------------------------------------------------------
 # 汇总（铁证）
 # ---------------------------------------------------------------------------
 echo
 echo "${C_HEAD}==================== 验证汇总 ====================${C_RST}"
+# 四项运行上下文放在最前：没有它们，外部的「全绿」复核无从判断是哪次、在什么树上跑的。
+# ${VAR:-unknown} 的写法是有意的 —— scripts/test_main_agent_capability_upgrade.py 会把
+# 本段单独截出来 eval，那里没有 MODE_*/STARTED 等变量，缺省值保证它仍然只读输出。
+echo "MODE=${MODE_LABEL:-unknown}"
+echo "STARTED=${STARTED:-unknown}"
+echo "HEAD=${HEAD_SHA:-unknown}"
+echo "WORKTREE_DIRTY=${WORKTREE_DIRTY:-unknown}"
+echo "STAMP=${STAMP_PATH:-unknown}"
+echo "EVIDENCE: 交付与汇报只能引用上面这份戳记（含模式 / clean / HEAD / 逐项 exit code）；单看退出码分不清 --fast 与 --all。"
+if [ "${WORKTREE_DIRTY:-unknown}" != "0" ]; then
+  echo "NOTE: 工作树有 ${WORKTREE_DIRTY:-unknown} 处未提交改动 —— 本次结果对应「工作树状态」，不对应任何提交（HEAD=${HEAD_SHA:-unknown} 只是基线）。"
+fi
 if [ "${#PASSED[@]}" -gt 0 ]; then
   echo "${C_PASS}通过 (${#PASSED[@]}):${C_RST}"
   for p in "${PASSED[@]}"; do echo "  ${C_PASS}✓${C_RST} $p"; done
+fi
+if [ "${#NOT_RUN[@]}" -gt 0 ]; then
+  echo "${C_HEAD}未执行 NOT_RUN (${#NOT_RUN[@]}) —— 因真实阶段依赖而阻断，不是 SKIP:${C_RST}"
+  for item in "${NOT_RUN[@]}"; do echo "  ${C_HEAD}-${C_RST} $item"; done
 fi
 if [ "${#SKIPPED[@]}" -gt 0 ]; then
   echo "${C_HEAD}跳过 (${#SKIPPED[@]}) —— 未验证，不计入通过:${C_RST}"
@@ -1458,18 +1871,44 @@ fi
 if [ "${#FAILED[@]}" -gt 0 ]; then
   echo "${C_FAIL}失败 (${#FAILED[@]}):${C_RST}"
   for f in "${FAILED[@]}"; do echo "  ${C_FAIL}✗${C_RST} $f"; done
-  echo
+fi
+echo
+# PASS / FAILED / UNVERIFIED / NOT_RUN 四态分列；任何一类缺失证据都不能叫全绿。
+unverified=${#SKIPPED[@]}
+if [ "${#PASSED[@]}" -eq 0 ] && [ "$unverified" -eq 0 ]; then
+  unverified=1
+fi
+not_run_count=${#NOT_RUN[@]}
+echo "${C_HEAD}SUMMARY PASS=${#PASSED[@]} FAILED=${#FAILED[@]} UNVERIFIED=${unverified} NOT_RUN=${not_run_count}${C_RST}"
+if [ "${#FAILED[@]}" -gt 0 ]; then
   echo "${C_FAIL}闸门结果: 未通过 —— 禁止声称「完成/通过/已修复」。先修复上述失败项。${C_RST}"
   exit 1
 fi
-echo
+if [ "$not_run_count" -gt 0 ]; then
+  echo "${C_FAIL}闸门结果: 未完整验证（NOT_RUN=${not_run_count}）—— 阻断项已具名列出，不得据此声称完成。${C_RST}"
+  exit 1
+fi
+if [ "$unverified" -gt 0 ]; then
+  echo "${C_FAIL}闸门结果: UNVERIFIED（PASS=${#PASSED[@]} FAILED=${#FAILED[@]} UNVERIFIED=${unverified}）—— 任何跳过都不是全绿，禁止据此声称完成。${C_RST}"
+  exit 1
+fi
 if [ "${#PASSED[@]}" -eq 0 ] && [ "${#SKIPPED[@]}" -gt 0 ]; then
-  # 0 项通过 = 本层没有取得任何新鲜证据。工具缺失不该判红（故意 SKIP 而非 FAIL），
-  # 但也绝不能叫「全绿」——§8：跳过 ≠ 通过，不得据此声称完成。
   echo "${C_HEAD}闸门结果: 无有效结论 (0 项通过，${#SKIPPED[@]} 项跳过) —— 跳过项未获验证，不得声称完成。${C_RST}"
 elif [ "${#SKIPPED[@]}" -gt 0 ]; then
-  echo "${C_PASS}闸门结果: 全绿 (${#PASSED[@]} 项通过，${#SKIPPED[@]} 项跳过)。可据此声称完成——但跳过项未获验证。${C_RST}"
+  echo "${C_HEAD}闸门结果: 有限通过 (${#PASSED[@]} 项通过，${#SKIPPED[@]} 项跳过) —— 跳过项未获验证，不得称为全绿或据此声称完成。${C_RST}"
 else
-  echo "${C_PASS}闸门结果: 全绿 (${#PASSED[@]} 项通过)。可据此声称完成。${C_RST}"
+  if [ "${MODE_GOVERNANCE:-0}" -eq 1 ] && [ "${MODE_ALL:-0}" -eq 0 ] && [ "${MODE_FAST:-0}" -eq 0 ] && [ "${MODE_CORE:-0}" -eq 0 ] && [ "${MODE_WEBUI:-0}" -eq 0 ] && [ "${MODE_WEBSITE:-0}" -eq 0 ] && [ "${MODE_GUI:-0}" -eq 0 ] && [ "${MODE_PYENGINE:-0}" -eq 0 ] && [ "${MODE_WORKBENCH:-0}" -eq 0 ] && [ "${MODE_E2E:-0}" -eq 0 ] && [ "${MODE_RELEASE:-0}" -eq 0 ]; then
+    echo "${C_HEAD}闸门结果: 治理层全绿 (${#PASSED[@]} 项通过)。该档不含编译 / 测试 / 硬编码门禁，不得据此声称完成。${C_RST}"
+  elif [ "${MODE_SERVER:-0}" -eq 1 ] && [ "${MODE_ALL:-0}" -eq 0 ] && [ "${MODE_FAST:-0}" -eq 0 ] && [ "${MODE_CORE:-0}" -eq 0 ] && [ "${MODE_WEBUI:-0}" -eq 0 ] && [ "${MODE_WEBSITE:-0}" -eq 0 ] && [ "${MODE_GUI:-0}" -eq 0 ] && [ "${MODE_PYENGINE:-0}" -eq 0 ] && [ "${MODE_WORKBENCH:-0}" -eq 0 ] && [ "${MODE_E2E:-0}" -eq 0 ] && [ "${MODE_RELEASE:-0}" -eq 0 ]; then
+    # 单独 --server 只验一层：说「全绿」会让一份单层证据冒充全量（AGENTS.md §8）。
+    echo "${C_HEAD}闸门结果: server 层全绿 (${#PASSED[@]} 项通过)。该档只跑 server/ 单测，不含 Rust / webui / 治理层，不得据此声称完成。${C_RST}"
+  else
+    echo "${C_PASS}闸门结果: 全绿 (${#PASSED[@]} 项通过)。可据此声称完成。${C_RST}"
+  fi
+fi
+# --fast 的语义边界必须写在**输出里**，不能只写在注释里：它是提交快闸，不含集成测试 /
+# 构建产物 / 全量静态检查，拿到它的全绿只能说明「可以提交」，撑不起「完成 / 可发布」。
+if [ "${MODE_FAST:-0}" = "1" ]; then
+  echo "${C_HEAD}[--fast] 本档仅支撑可提交，不得用于完成/可发布声明。完成声明须跑: bash scripts/verify.sh --clean --all${C_RST}"
 fi
 exit 0

@@ -574,6 +574,7 @@ def tap_add(owner_repo: str = typer.Argument(..., help="GitHub owner/repo")) -> 
         console.print(f"[green]Added tap:[/] {tap.full_name} ({tap.url})")
     except ValueError as e:
         console.print(f"[red]Error:[/] {e}")
+        raise typer.Exit(2) from e
 
 
 @tap_app.command("list")
@@ -621,6 +622,7 @@ def skills_publish(
             console.print(f"[green]OK:[/] {result.message}")
         else:
             console.print(f"[red]Failed:[/] {result.message}")
+            raise typer.Exit(1)
 
     asyncio.run(_publish())
 

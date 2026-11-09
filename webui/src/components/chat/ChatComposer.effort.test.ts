@@ -10,7 +10,21 @@ import { createPinia } from 'pinia'
 import i18n from '@/i18n'
 import ChatComposer from './ChatComposer.vue'
 
+const FULL_CAPABILITY = {
+  thinking: {
+    protocol: 'reasoning_effort',
+    efforts: {
+      off: {},
+      normal: { effort: 'low' },
+      deep: { effort: 'medium' },
+      xhigh: { effort: 'high' },
+      max: { effort: 'high' },
+    },
+  },
+}
+
 const BASE_PROPS = {
+  capability: FULL_CAPABILITY,
   modelValue: '',
   'onUpdate:modelValue': () => {},
   attachments: [],
@@ -70,7 +84,7 @@ describe('ChatComposer reasoning effort wiring', () => {
     ;(el.querySelector('.effort-picker__trigger') as HTMLButtonElement).click()
     await nextTick()
     const items = [...el.querySelectorAll('.effort-scale__item')] as HTMLButtonElement[]
-    expect(items).toHaveLength(4)
+    expect(items).toHaveLength(5)
     items[2].click()
     await nextTick()
     expect(onSetEffort).toHaveBeenCalledWith('deep')
@@ -86,5 +100,78 @@ describe('ChatComposer reasoning effort wiring', () => {
     items[3].click()
     await nextTick()
     expect(onSetEffort).not.toHaveBeenCalled()
+  })
+
+  it('defaults to normal instead of off', async () => {
+    const el = await mount()
+    expect(el.querySelector('.effort-picker__trigger')?.textContent).toContain(
+      i18n.global.t('chat.effort.levelNormal'),
+    )
+  })
+
+  it('disables levels not declared by the active model', async () => {
+    const el = await mount({
+      effort: 'normal',
+      capability: {
+        thinking: {
+          protocol: 'reasoning_effort',
+          efforts: { off: {}, normal: { effort: 'low' } },
+        },
+      },
+    })
+    ;(el.querySelector('.effort-picker__trigger') as HTMLButtonElement).click()
+    await nextTick()
+    const items = [...el.querySelectorAll('.effort-scale__item')] as HTMLButtonElement[]
+    expect(items[0].disabled).toBe(false)
+    expect(items[1].disabled).toBe(false)
+    expect(items[2].disabled).toBe(true)
+    expect(items[3].disabled).toBe(true)
+    expect(items[4].disabled).toBe(true)
+  })
+
+  it('shows when the model cannot disable thinking and blocks the off level', async () => {
+    const el = await mount({
+      effort: 'off',
+      capability: {
+        thinking: {
+          protocol: 'glm_thinking',
+          efforts: {
+            normal: { effort: 'low' },
+            deep: { effort: 'high' },
+            max: { effort: 'max' },
+          },
+        },
+      },
+    })
+    expect(el.textContent).toContain(i18n.global.t('chat.effort.cannotDisable'))
+    ;(el.querySelector('.effort-picker__trigger') as HTMLButtonElement).click()
+    await nextTick()
+    const items = [...el.querySelectorAll('.effort-scale__item')] as HTMLButtonElement[]
+    expect(items[0].disabled).toBe(true)
+  })
+
+  // 「自动升档被静默关掉」的可见性：不能只体现在行为上，用户必须能读到原因。
+  it('explains why auto upgrade is off when the user turned it off', async () => {
+    const el = await mount({ effortAutoUpgrade: false })
+    ;(el.querySelector('.effort-picker__trigger') as HTMLButtonElement).click()
+    await nextTick()
+    const reason = el.querySelector('[data-testid="effort-auto-upgrade-reason"]')
+    expect(reason?.textContent).toContain(i18n.global.t('chat.effort.autoUpgradeOffManual'))
+  })
+
+  it('tells the user that a migrated legacy origin no longer suppresses auto upgrade', async () => {
+    const el = await mount({ effortOrigin: 'legacy' })
+    ;(el.querySelector('.effort-picker__trigger') as HTMLButtonElement).click()
+    await nextTick()
+    const reason = el.querySelector('[data-testid="effort-auto-upgrade-reason"]')
+    expect(reason?.textContent).toContain(i18n.global.t('chat.effort.autoUpgradeMigrated'))
+  })
+
+  it('states that a manually picked level wins while auto upgrade stays on', async () => {
+    const el = await mount({ effortOrigin: 'user' })
+    ;(el.querySelector('.effort-picker__trigger') as HTMLButtonElement).click()
+    await nextTick()
+    const reason = el.querySelector('[data-testid="effort-auto-upgrade-reason"]')
+    expect(reason?.textContent).toContain(i18n.global.t('chat.effort.autoUpgradeUserPriority'))
   })
 })

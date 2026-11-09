@@ -1,0 +1,108 @@
+{
+  "record_type": "episode",
+  "schema_version": "harnessmm-real-task-episode/v1",
+  "run_id": "model-free-20261107-v7",
+  "episode_id": "model-free-20261107-v7-HTML-INTERACT-003",
+  "task_id": "HTML-INTERACT-003",
+  "demo": false,
+  "status": "completed",
+  "started_at": "2026-11-07T03:33:20.198817Z",
+  "terminal_at": "2026-11-07T03:33:25.256313Z",
+  "duration_ms": 5057.491,
+  "judgment": {
+    "status": "passed",
+    "method": "headless_chromium_dom_assertions",
+    "reason": "TITLE=HarnessMM · EDG 决策资产原型\nTRACE_ROWS=5\nPATCH_DEPENDENCIES=定位相关文件 + 形成修复假设\nGUARD_SCHEMA_AND_FALLBACK=present"
+  },
+  "tool_calls": [
+    {
+      "key": "open",
+      "tool": "browser_open",
+      "expected": {
+        "entry": "docs/design/harnessmm/03-edg-page/index.html"
+      },
+      "actual": {
+        "entry": "docs/design/harnessmm/03-edg-page/index.html"
+      },
+      "match": "correct",
+      "execution_status": "succeeded",
+      "duration_ms": 529.373,
+      "output_excerpt": "<Response url='file:///D:/Downloads/Marguerite/docs/design/harnessmm/03-edg-page/index.html' request=<Request url='file:///D:/Downloads/Marguerite/docs/design/harnessmm/03-edg-page/index.html' method='GET'>>",
+      "exit_code": null
+    },
+    {
+      "key": "trace",
+      "tool": "browser_click",
+      "expected": {
+        "target": "trace_layer"
+      },
+      "actual": {
+        "target": "trace_layer"
+      },
+      "match": "correct",
+      "execution_status": "succeeded",
+      "duration_ms": 173.647,
+      "output_excerpt": "TRACE_ROWS=5",
+      "exit_code": null
+    },
+    {
+      "key": "dag",
+      "tool": "browser_click",
+      "expected": {
+        "target": "dag_layer"
+      },
+      "actual": {
+        "target": "dag_layer"
+      },
+      "match": "correct",
+      "execution_status": "succeeded",
+      "duration_ms": 113.069,
+      "output_excerpt": "DAG_NODES=5",
+      "exit_code": null
+    },
+    {
+      "key": "node",
+      "tool": "browser_click",
+      "expected": {
+        "target": "patch_node"
+      },
+      "actual": {
+        "target": "patch_node"
+      },
+      "match": "correct",
+      "execution_status": "succeeded",
+      "duration_ms": 316.738,
+      "output_excerpt": "NODE_INSPECTOR=patch | 生成最小补丁 | 已验证 | 动作 | 依据定位与假设生成最小补丁；执行前仍需真实审批。 | 工具 | fs.edit | 前置依赖 | 定位相关文件 → 形成修复假设 | 参数哈希 | sha256:4444444444444444444444444444444444444444444444444444444444444444 | 参数 schema | { |   \"type\": \"object\", |   \"additionalProperties\": false, |   \"properties\": { |     \"path\": { |       \"type\": \"string\" |     }, |     \"expected_sha256\": { |       \"type\": \"string\" |     }, |     \"patch\": { |       \"type\": \"string\" |     } |   }, |   \"required\": [ |     \"path\", |     \"expected_sha256\", |     \"patch\" |   ] | } | 节点守卫 | 目标 hash 与读取时一致 | 两个前置节点均有可用结论 | 写盘审批在本地重新获得 | 失败兜底 | 前置失效或 hash 漂移时放弃补丁，不覆盖",
+      "exit_code": null
+    }
+  ],
+  "missing_required_calls": [],
+  "unjudged_calls": 0,
+  "model": {
+    "call_count": 0,
+    "usage_complete": null,
+    "ttft_ms": []
+  },
+  "token": {
+    "prompt": null,
+    "completion": null,
+    "total": null,
+    "usage_complete": null
+  },
+  "output_excerpt": "TITLE=HarnessMM · EDG 决策资产原型\nTRACE_ROWS=5\nPATCH_DEPENDENCIES=定位相关文件 + 形成修复假设\nGUARD_SCHEMA_AND_FALLBACK=present",
+  "artifacts": [
+    {
+      "path": "interact-trace.png",
+      "sha256": "72babf3aceafba2de032bf962cfeb77fd054ff448da39b5a8c4d21a8ce1f03bb"
+    },
+    {
+      "path": "interact-dag.png",
+      "sha256": "6c321479c8e5d73dd5dd9b6bbf8a03b79d2a74328c0a3c95e29f41c1a825f999"
+    }
+  ],
+  "bad_case": {
+    "is_bad_case": false,
+    "category": null,
+    "reason": ""
+  }
+}

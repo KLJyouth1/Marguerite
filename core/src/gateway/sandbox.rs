@@ -226,18 +226,57 @@ pub async fn sandbox_snapshot_restore(params: &Value) -> Value {
         Err(e) => return json!({"ok": false, "code": "RESTORE_FAILED", "message": e}),
     };
     match provider.restore(&handle, &snapshot_path).await {
-        Ok(report) => json!({
-            "ok": true,
-            "verified": report.mismatches.is_empty(),
-            "restore": report,
-        }),
+        Ok(report) => restore_payload(report),
         Err(e) => json!({"ok": false, "code": "RESTORE_FAILED", "message": e.to_string()}),
+    }
+}
+
+fn restore_payload(report: crate::sandbox::RestoreReport) -> Value {
+    let verified = report.archive_sha256_verified && report.mismatches.is_empty();
+    if verified {
+        json!({"ok": true, "verified": true, "restore": report})
+    } else {
+        json!({
+            "ok": false,
+            "code": "RESTORE_VERIFICATION_FAILED",
+            "message": "恢复后的文件或归档未通过完整性校验；restore 中含真实报告",
+            "verified": false,
+            "restore": report,
+        })
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn restore_payload_never_claims_success_when_verification_fails() {
+        let report = crate::sandbox::RestoreReport {
+            files_restored: 1,
+            bytes_restored: 4,
+            verified_files: 0,
+            mismatches: vec!["hello.txt: expected=x actual=y".into()],
+            archive_sha256_verified: true,
+            duration_ms: 1,
+        };
+        let failed = restore_payload(report);
+        assert_eq!(failed["ok"], false, "{failed}");
+        assert_eq!(failed["code"], "RESTORE_VERIFICATION_FAILED", "{failed}");
+        assert_eq!(failed["verified"], false, "{failed}");
+        assert_eq!(failed["restore"]["filesRestored"], 1, "{failed}");
+
+        let clean = restore_payload(crate::sandbox::RestoreReport {
+            files_restored: 1,
+            bytes_restored: 4,
+            verified_files: 1,
+            mismatches: Vec::new(),
+            archive_sha256_verified: true,
+            duration_ms: 1,
+        });
+        assert_eq!(clean["ok"], true, "{clean}");
+        assert_eq!(clean["verified"], true, "{clean}");
+    }
 
     #[test]
     fn capability_status_reports_local_and_docker_honestly() {

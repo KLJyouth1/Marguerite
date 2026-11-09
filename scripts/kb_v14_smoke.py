@@ -1,5 +1,5 @@
 """v14 冒烟：kb.* RPC + config.get 离线兜底 + sessions.list 台账合并。"""
-import asyncio, json
+import asyncio, json, sys
 
 URL = "ws://127.0.0.1:18790/ws"
 
@@ -18,24 +18,28 @@ async def probe(method, params):
             if r.get("ok") is True:
                 p = r.get("payload")
                 print(f"[OK  ] {method} -> {json.dumps(p, ensure_ascii=False)[:220]}")
-            else:
-                err = r.get("error") or {}
-                print(f"[FAIL] {method} -> {err.get('code')} {err.get('message')}")
+                return True
+            err = r.get("error") or {}
+            print(f"[FAIL] {method} -> {err.get('code')} {err.get('message')}")
     except asyncio.TimeoutError:
         print(f"[TIMEOUT] {method}")
     except Exception as e:
         print(f"[ERR] {method} -> {type(e).__name__}: {e}")
+    return False
 
 async def main():
-    await probe("kb.status", {})
+    results = []
+    results.append(await probe("kb.status", {}))
     await asyncio.sleep(0.5)
-    await probe("kb.search", {"query": "配置 模型 密钥"})
+    results.append(await probe("kb.search", {"query": "配置 模型 密钥"}))
     await asyncio.sleep(0.5)
-    await probe("kb.ingest", {"text": "冒烟测试文档：验证 kb.ingest 灌入链路。", "source": "smoke-v14"})
+    results.append(await probe("kb.ingest", {"text": "冒烟测试文档：验证 kb.ingest 灌入链路。", "source": "smoke-v14"}))
     await asyncio.sleep(0.5)
-    await probe("config.get", {})
+    results.append(await probe("config.get", {}))
     await asyncio.sleep(0.5)
-    await probe("sessions.list", {})
-    print("DONE")
+    results.append(await probe("sessions.list", {}))
+    ok = all(results)
+    print("DONE" if ok else "FAILED")
+    return 0 if ok else 1
 
-asyncio.run(asyncio.wait_for(main(), 120))
+sys.exit(asyncio.run(asyncio.wait_for(main(), 120)))

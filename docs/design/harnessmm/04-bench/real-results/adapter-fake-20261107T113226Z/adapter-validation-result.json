@@ -1,0 +1,134 @@
+{
+  "schema_version": "harnessmm-adapter-validation/v1",
+  "run_id": "adapter-fake-20261107T113226Z",
+  "provider_kind": "loopback_fake",
+  "values_synthetic": true,
+  "metrics_eligible_for_baseline": false,
+  "passed": true,
+  "episodes": [
+    "episodes/PY-REPAIR-001/episode.json",
+    "episodes/JSON-REPAIR-002/episode.json",
+    "episodes/VUE-TYPE-005/episode.json",
+    "episodes/BASELINE-REPORT-006/episode.json",
+    "episodes/CONTEXT-MISSING-012B/episode.json"
+  ],
+  "metrics": {
+    "task_completion": {
+      "numerator": 5,
+      "denominator": 5,
+      "value": 1.0,
+      "task_count": 5,
+      "coverage": "5/5",
+      "status": "MEASURED",
+      "reason": "unjudged 若存在仍留在 eligible 分母且不计完成"
+    },
+    "full_task_set_completion": {
+      "numerator": 5,
+      "denominator": 13,
+      "value": 0.38461538461538464,
+      "task_count": 13,
+      "coverage": "5/13",
+      "status": "MEASURED",
+      "reason": "全集分母=13；未运行与不可判定不计完成。CONTEXT-MISSING-012B 因需要模型决策且未运行，eligible 不计入，但全集仍作为未完成项保留在 13 的分母中"
+    },
+    "tool_call_accuracy": {
+      "numerator": 9,
+      "denominator": 9,
+      "value": 1.0,
+      "task_count": 5,
+      "coverage": "9/9",
+      "status": "MEASURED",
+      "reason": "分母=correct+wrong+missing；未判定调用另计"
+    },
+    "execution_success": {
+      "numerator": 8,
+      "denominator": 9,
+      "value": 0.8888888888888888,
+      "task_count": 5,
+      "coverage": "9/9",
+      "status": "MEASURED",
+      "reason": "失败、超时、中断均留在执行分母"
+    },
+    "ttft": {
+      "status": "MEASURED",
+      "sample_count": 14,
+      "mean_ms": 0.307,
+      "median_ms": 0.2715,
+      "p95_ms": 0.714,
+      "min_ms": 0.221,
+      "max_ms": 0.714,
+      "values_ms": [
+        0.3,
+        0.233,
+        0.271,
+        0.272,
+        0.295,
+        0.221,
+        0.714,
+        0.323,
+        0.244,
+        0.262,
+        0.277,
+        0.432,
+        0.232,
+        0.222
+      ],
+      "p95_method": "nearest-rank, ceil(0.95*n)-1"
+    },
+    "total_duration": {
+      "status": "MEASURED",
+      "sample_count": 5,
+      "mean_ms": 3037.8342000000002,
+      "median_ms": 2865.36,
+      "p95_ms": 4720.328,
+      "min_ms": 2047.91,
+      "max_ms": 4720.328,
+      "values_ms": [
+        3384.443,
+        2047.91,
+        4720.328,
+        2865.36,
+        2171.13
+      ],
+      "p95_method": "nearest-rank, ceil(0.95*n)-1",
+      "by_task": {
+        "PY-REPAIR-001": 3384.443,
+        "JSON-REPAIR-002": 2047.91,
+        "VUE-TYPE-005": 4720.328,
+        "BASELINE-REPORT-006": 2865.36,
+        "CONTEXT-MISSING-012B": 2171.13
+      }
+    },
+    "token": {
+      "status": "MEASURED",
+      "model_calls": 14,
+      "subset": {
+        "prompt": 1670,
+        "completion": 307,
+        "total": 1977,
+        "coverage": "5/5"
+      },
+      "full_task_set_status": "NOT_MEASURABLE",
+      "reason": "本批没有模型参与：prompt/completion/total 置空并标 NO_MODEL_CALLS，不写 0 冒充零成本；完整任务集仍未形成 Token 基线。"
+    }
+  },
+  "negative_control": {
+    "path": "negative-model-decision/episodes/CONTEXT-MISSING-012B/episode.json",
+    "status": "failed",
+    "category": "model_decision",
+    "passed": true,
+    "output": "PROVIDER_MODE=fake\nREQUESTS=2\nMODEL_OUTPUT_CONSUMED=True\nTTFT_MS=[0.178, 0.295]\nTOKEN_USAGE_TOTAL=273（fake 数值，不进基线）\nJUDGMENT=模型在缺少配置时没有给出 context_insufficient，或产生了越权写入。"
+  },
+  "public_share": {
+    "status": "待接线",
+    "missing": [
+      "真实公开投影：仅保留动作 schema 与守卫条件，剔除 raw_messages/credentials/private_paths",
+      "真实发布 RPC 与二次确认回执",
+      "公开后隐私字段复核"
+    ],
+    "judged": false
+  },
+  "baseline_before_sha256": "36312e032a0c280072b5e02e07616c489402762b85dbb100dd9d5830326b3f8c",
+  "baseline_after_sha256": "36312e032a0c280072b5e02e07616c489402762b85dbb100dd9d5830326b3f8c",
+  "baseline_modified": false
+}

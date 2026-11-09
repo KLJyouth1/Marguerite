@@ -1057,7 +1057,10 @@ impl LedgerStore {
                         .map_err(|e| format!("清理过期 Completed 失败: {e}"))?;
                     return Ok(None);
                 }
-                Ok(stored.into_entry())
+                let state = stored.state.clone();
+                stored.into_entry().map(Some).ok_or_else(|| {
+                    format!("账本条目 {key} 含非法 state={state}，无法安全判定是否可重放")
+                })
             }
         }
     }
@@ -2464,7 +2467,11 @@ impl ToolReliability {
                     // 回合上下文缺失（聊天路径只有 session task-local）时按新回合处理，
                     // 避免把上一回合的命令结果当成这一回合的结果返回。
                     if !semantics.is_idempotent() && scope.turn.is_none() {
-                        let _ = self.ledger.remove(&key);
+                        if let Err(error) = self.ledger.remove(&key) {
+                            return Ok(self.fail_closed_result(
+                                tool, &key, scope, semantics, 0, &error,
+                            ));
+                        }
                     } else {
                         self.emit(ReliabilityEvent {
                             kind: ReliabilityEventKind::IdempotencyHit,
@@ -2715,7 +2722,19 @@ impl ToolReliability {
                     // 从未进入工具主体：账本里的「已开始」是虚的，移除以免下次被误判为未知。
                     // 若之前已有派发（ever_dispatched），则保留 Unknown，禁止抹掉真实副作用线索。
                     if uses_ledger && !ever_dispatched {
-                        let _ = self.ledger.remove(&key);
+                        if let Err(error) = self.ledger.remove(&key) {
+                            tracing::warn!(
+                                target: "marguerite.tool_reliability",
+                                idem_key = %key,
+                                error = %error,
+                                "派发前取消后清理账本失败"
+                            );
+                            if !semantics.is_idempotent() {
+                                return Ok(self.fail_closed_result(
+                                    tool, &key, scope, semantics, attempts, &error,
+                                ));
+                            }
+                        }
                     }
                     self.emit(ReliabilityEvent {
                         kind: ReliabilityEventKind::AbortedBeforeDispatch,

@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import mimetypes
 import re
 import sys
 import urllib.error
@@ -21,6 +20,8 @@ IMAGE_MIME_BY_MAGIC = (
     (b"GIF89a", "image/gif", ".gif"),
     (b"RIFF", "image/webp", ".webp"),
 )
+# Read one extra byte so oversized responses fail instead of being saved truncated.
+MAX_IMAGE_BYTES = 12 * 1024 * 1024
 
 
 def _emit(label: str, payload: dict[str, Any]) -> None:
@@ -126,15 +127,12 @@ def _score(url: str, slot: dict[str, Any]) -> int:
 
 
 def _looks_like_image(data: bytes, content_type: str, url: str) -> tuple[str, str] | None:
-    lowered = content_type.split(";", 1)[0].strip().lower()
+    del content_type, url
     for magic, mime, ext in IMAGE_MIME_BY_MAGIC:
         if data.startswith(magic):
             if mime == "image/webp" and data[8:12] != b"WEBP":
                 continue
             return mime, ext
-    if lowered in {"image/jpeg", "image/png", "image/webp", "image/gif"}:
-        ext = mimetypes.guess_extension(lowered) or Path(urllib.parse.urlparse(url).path).suffix
-        return lowered, ext or ".jpg"
     return None
 
 
@@ -149,7 +147,10 @@ def _fetch(url: str) -> tuple[str, bytes, str]:
     )
     with urllib.request.urlopen(req, timeout=20) as resp:
         content_type = resp.headers.get("Content-Type", "")
-        return content_type, resp.read(12 * 1024 * 1024), resp.geturl()
+        data = resp.read(MAX_IMAGE_BYTES + 1)
+        if len(data) > MAX_IMAGE_BYTES:
+            raise ValueError("image exceeds download size limit")
+        return content_type, data, resp.geturl()
 
 
 def main() -> int:

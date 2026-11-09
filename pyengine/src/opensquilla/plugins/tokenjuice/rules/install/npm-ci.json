@@ -3,7 +3,7 @@
   "family": "dependency-install",
   "description": "Compact npm ci output while preserving warnings and audit summaries.",
   "onEmpty": "npm ci: ok",
-  "matchOutput": [
+  "outputMatches": [
     {
       "pattern": "up to date, audited \\d+ package",
       "message": "npm ci: up to date",

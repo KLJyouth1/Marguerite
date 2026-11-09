@@ -12,9 +12,9 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::Mutex;
 
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 
 use crate::agent::tool_cycle::ToolResult;
-use crate::cache::hash_text;
 use crate::cache::prefix_cache_tracker;
 
 /// 压缩可观测性（KV-Cache 原则 P3：命中率/压缩比必须可观测，否则是黑箱）。
@@ -64,7 +64,10 @@ impl OriginalStore {
 
     /// 写入原文并返回 16 位十六进制指纹；已存在则复用既有指纹（确定性）。
     fn store(&mut self, text: &str) -> String {
-        let h = hash_text(text);
+        let digest = Sha256::digest(text.as_bytes());
+        let mut fingerprint_bytes = [0u8; 8];
+        fingerprint_bytes.copy_from_slice(&digest[..8]);
+        let h = u64::from_be_bytes(fingerprint_bytes);
         if !self.map.contains_key(&h) {
             self.order.push_back(h);
             self.map.insert(
@@ -162,7 +165,11 @@ impl ToolCompressor {
         //   \n[compressed sha256:<16hex> — retrieve full via tool_compress.retrieve(<16hex>)]
         // 防御性：仅当「压缩串 + 指纹后缀」真正短于原文才采用压缩，否则保留原文——
         // 避免小输出因附加管理开销反而膨胀，违背 W-4「缩小上下文、放大前缀缓存命中率」目标。
-        const SUFFIX_LEN: usize = 19 + 16 + 40 + 16 + 2;
+        const SUFFIX_LEN: usize = "\n[compressed sha256:".len()
+            + 16
+            + " — retrieve full via tool_compress.retrieve(".len()
+            + 16
+            + ")]".len();
         if compressed.len() + SUFFIX_LEN >= original.len() {
             return result.clone();
         }

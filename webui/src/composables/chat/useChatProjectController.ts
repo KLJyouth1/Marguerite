@@ -10,7 +10,7 @@
 // 被解构进配置之前」统一接线；provisionalDraftUsed 以 setter 注入（enterDraft 复位，
 // composer 发送路径读取，属跨批次共享可变 let）。draftProjectHydrationIsCurrent
 // 仅被 syncDraftProjectFromRoute 调用，作为内部助手不导出。
-import { type ComputedRef, type Ref } from 'vue'
+import { type ComputedRef, type Ref, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useToasts } from '@/composables/useToasts'
 import type { ChatViewState } from '../../views/chat/useChatViewState'
@@ -144,6 +144,10 @@ export function useChatProjectController(
   // 仅被本控制器内的 validateActiveProjectBeforeSend / cancelActiveProjectValidation
   // 使用，随控制器迁移（不再留在 ChatView 顶层 let）。
   let activeProjectValidationController: AbortController | null = null
+  // 发送前工作区门禁：未绑定项目时不再静默落进 AppData，而是先把选择器打开，
+  // 并允许用户显式选择「使用默认工作区」继续（按会话记忆，切会话即失效）。
+  const workspaceGateOpen = ref(false)
+  const defaultWorkspaceAllowedFor = ref('')
 
   /* ── Project picker ──────────────────────────────────────────────── */
 
@@ -154,7 +158,16 @@ export function useChatProjectController(
 
   function openProjectPicker() {
     if (!rpc.canChooseProject) return
+    // 普通入口（工具栏「选择工作区」）不展示门禁文案。
+    workspaceGateOpen.value = false
     projectPickerOpen.value = true
+  }
+
+  /** 用户在门禁里明确选择「使用默认/临时工作区」：本会话后续发送不再拦截。 */
+  function allowDefaultWorkspaceForSend() {
+    defaultWorkspaceAllowedFor.value = sessionKey.value
+    workspaceGateOpen.value = false
+    projectPickerOpen.value = false
   }
 
   async function chooseProjectPath(path: string) {
@@ -226,7 +239,20 @@ export function useChatProjectController(
         }
         workspaceId = boundWorkspaceId.value
       }
-      if (!workspaceId) return activeWorkspaceSendBlockedReason.value
+      if (!workspaceId) {
+        if (defaultWorkspaceAllowedFor.value === key) return null
+        if (rpc.canChooseProject) {
+          // 第一次发送就打开选择器，避免用户在不知情的情况下把文件写进
+          // 应用数据目录；关闭选择器不会自动放行，必须显式点「使用默认工作区」。
+          workspaceGateOpen.value = true
+          projectPickerOpen.value = true
+          return 'workspace-required'
+        }
+        return activeWorkspaceSendBlockedReason.value
+      }
+      if (defaultWorkspaceAllowedFor.value === key) {
+        defaultWorkspaceAllowedFor.value = ''
+      }
       if (!rpc.canManageProjectWorkspaces) {
         return activeWorkspaceSendBlockedReason.value
       }
@@ -368,6 +394,10 @@ export function useChatProjectController(
     chooseProjectPath,
     closeProjectDraft,
     validateActiveProjectBeforeSend,
+    /** 门禁是否处于「需要用户选择工作区」状态（选择器据此展示默认工作区出口）。 */
+    workspaceGateOpen,
+    /** 显式允许本会话使用默认/临时工作区。 */
+    allowDefaultWorkspaceForSend,
     consumeDraftPrefill,
     syncDraftProjectFromRoute,
     enterDraft,

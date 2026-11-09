@@ -9,33 +9,74 @@
       "kind": "cloud",
       "builtin": true,
       "temperature": 0.7,
-      "max_tokens": 4096,
+      "max_tokens": 131072,
       "tier": "flagship",
       "tier_caps": {
         "context_window": 1000000,
-        "multimodal": { "text": true, "image": false, "audio": false, "video": false },
+        "multimodal": {
+          "text": true,
+          "image": false,
+          "audio": false,
+          "video": false
+        },
         "max_reasoning": "Max",
         "ttft_budget_ms": 15000,
         "cost_per_m_in": 1.32,
         "cost_per_m_out": 3.96,
         "streaming_stable": true
       },
-      "tier_caps_declared": true
+      "tier_caps_declared": true,
+      "capability": {
+        "thinking": {
+          "protocol": "reasoning_effort",
+          "efforts": {
+            "off": {
+              "effort": "none"
+            },
+            "normal": {
+              "effort": "low"
+            },
+            "deep": {
+              "effort": "high"
+            },
+            "max": {
+              "effort": "max"
+            }
+          },
+          "reasoning_billing": "included_in_output"
+        },
+        "context": {
+          "default_tokens": 128000,
+          "max_tokens": 1000000,
+          "max_output_tokens": 384000,
+          "activation": {
+            "kind": "automatic"
+          }
+        },
+        "cache": {
+          "semantics": "automatic"
+        }
+      }
     },
     "deepseek-flash": {
       "id": "deepseek-flash",
       "label": "DeepSeek V4.1 Flash",
       "provider": "deepseek",
       "base_url": "https://api.deepseek.com",
-      "model": "deepseek-flash",
+      "model": "deepseek-v4.1-flash",
       "kind": "cloud",
       "builtin": true,
       "temperature": 0.7,
-      "max_tokens": 4096,
+      "max_tokens": 65536,
       "tier": "flagship",
       "tier_caps": {
         "context_window": 1000000,
-        "multimodal": { "text": true, "image": true, "audio": false, "video": false },
+        "multimodal": {
+          "text": true,
+          "image": true,
+          "audio": false,
+          "video": false
+        },
         "max_reasoning": "Max",
         "ttft_budget_ms": 15000,
         "cost_per_m_in": 0.3,
@@ -54,7 +95,27 @@
       "builtin": true,
       "temperature": 0.7,
       "max_tokens": 4096,
-      "tier": "balanced"
+      "tier": "balanced",
+      "capability": {
+        "thinking": {
+          "protocol": "reasoning_effort",
+          "efforts": {
+            "off": {
+              "effort": "none"
+            },
+            "normal": {
+              "effort": "low"
+            },
+            "deep": {
+              "effort": "high"
+            },
+            "max": {
+              "effort": "max"
+            }
+          },
+          "reasoning_billing": "included_in_output"
+        }
+      }
     },
     "deepseek-v4-flash-vision-exp": {
       "id": "deepseek-v4-flash-vision-exp",
@@ -78,7 +139,11 @@
       "builtin": true,
       "temperature": 0.7,
       "max_tokens": 4096,
-      "tier": "balanced"
+      "tier": "balanced",
+      "deprecated": {
+        "since": "2026-07-24",
+        "note": "DeepSeek 官方公告：deepseek-chat / deepseek-reasoner 于 2026-07-24 15:59 UTC 完全停用。"
+      }
     },
     "openai-gpt-5-5": {
       "id": "openai-gpt-5-5",
@@ -89,18 +154,53 @@
       "kind": "cloud",
       "builtin": true,
       "temperature": 0.7,
-      "max_tokens": 4096,
+      "max_tokens": 131072,
       "tier": "flagship",
       "tier_caps": {
         "context_window": 1000000,
-        "multimodal": { "text": true, "image": true, "audio": false, "video": false },
+        "multimodal": {
+          "text": true,
+          "image": true,
+          "audio": false,
+          "video": false
+        },
         "max_reasoning": "Max",
         "ttft_budget_ms": 3000,
         "cost_per_m_in": 5.0,
         "cost_per_m_out": 30.0,
         "streaming_stable": true
       },
-      "tier_caps_declared": true
+      "tier_caps_declared": true,
+      "wire_api": "responses",
+      "capability": {
+        "thinking": {
+          "protocol": "responses_reasoning",
+          "efforts": {
+            "off": {},
+            "normal": {
+              "effort": "low"
+            },
+            "deep": {
+              "effort": "medium"
+            },
+            "max": {
+              "effort": "high"
+            }
+          },
+          "reasoning_billing": "included_in_output"
+        },
+        "context": {
+          "default_tokens": 128000,
+          "max_tokens": 1000000,
+          "max_output_tokens": 65536,
+          "activation": {
+            "kind": "automatic"
+          }
+        },
+        "cache": {
+          "semantics": "automatic"
+        }
+      }
     },
     "openai-gpt-4o-mini": {
       "id": "openai-gpt-4o-mini",
@@ -123,18 +223,52 @@
       "kind": "cloud",
       "builtin": true,
       "temperature": 0.7,
-      "max_tokens": 4096,
+      "max_tokens": 65536,
       "tier": "balanced",
       "tier_caps": {
         "context_window": 1000000,
-        "multimodal": { "text": true, "image": true, "audio": false, "video": false },
+        "multimodal": {
+          "text": true,
+          "image": true,
+          "audio": false,
+          "video": false
+        },
         "max_reasoning": "Max",
         "ttft_budget_ms": 3000,
         "cost_per_m_in": 3.0,
         "cost_per_m_out": 15.0,
         "streaming_stable": true
       },
-      "tier_caps_declared": true
+      "tier_caps_declared": true,
+      "capability": {
+        "thinking": {
+          "protocol": "anthropic_thinking",
+          "efforts": {
+            "off": {},
+            "normal": {
+              "budget_tokens": 2048
+            },
+            "deep": {
+              "budget_tokens": 16384
+            },
+            "max": {
+              "budget_tokens": 32768
+            }
+          },
+          "reasoning_billing": "included_in_output"
+        },
+        "context": {
+          "default_tokens": 200000,
+          "max_tokens": 1000000,
+          "max_output_tokens": 64000,
+          "activation": {
+            "kind": "automatic"
+          }
+        },
+        "cache": {
+          "semantics": "explicit_breakpoints"
+        }
+      }
     },
     "anthropic-claude-opus-4-7": {
       "id": "anthropic-claude-opus-4-7",
@@ -145,11 +279,16 @@
       "kind": "cloud",
       "builtin": true,
       "temperature": 0.7,
-      "max_tokens": 4096,
+      "max_tokens": 65536,
       "tier": "flagship",
       "tier_caps": {
         "context_window": 1000000,
-        "multimodal": { "text": true, "image": true, "audio": false, "video": false },
+        "multimodal": {
+          "text": true,
+          "image": true,
+          "audio": false,
+          "video": false
+        },
         "max_reasoning": "Deep",
         "ttft_budget_ms": 15000,
         "cost_per_m_in": 5.0,
@@ -157,6 +296,89 @@
         "streaming_stable": true
       },
       "tier_caps_declared": true
+    },
+    "anthropic-claude-sonnet-5-5": {
+      "id": "anthropic-claude-sonnet-5-5",
+      "label": "Anthropic Claude Sonnet 5.5",
+      "provider": "anthropic",
+      "base_url": "https://api.anthropic.com",
+      "model": "claude-sonnet-5-5",
+      "kind": "cloud",
+      "builtin": true,
+      "temperature": 0.7,
+      "max_tokens": 131072,
+      "tier": "balanced",
+      "tier_caps": {
+        "context_window": 1000000,
+        "multimodal": {
+          "text": true,
+          "image": true,
+          "audio": false,
+          "video": false
+        },
+        "max_reasoning": "Max",
+        "ttft_budget_ms": 3000,
+        "cost_per_m_in": 2.0,
+        "cost_per_m_out": 10.0,
+        "streaming_stable": true
+      },
+      "tier_caps_declared": true
+    },
+    "anthropic-claude-opus-5-5": {
+      "id": "anthropic-claude-opus-5-5",
+      "label": "Anthropic Claude Opus 5.5",
+      "provider": "anthropic",
+      "base_url": "https://api.anthropic.com",
+      "model": "claude-opus-5-5",
+      "kind": "cloud",
+      "builtin": true,
+      "temperature": 0.7,
+      "max_tokens": 131072,
+      "tier": "flagship",
+      "tier_caps": {
+        "context_window": 1000000,
+        "multimodal": {
+          "text": true,
+          "image": true,
+          "audio": false,
+          "video": false
+        },
+        "max_reasoning": "Max",
+        "ttft_budget_ms": 15000,
+        "cost_per_m_in": 5.0,
+        "cost_per_m_out": 25.0,
+        "streaming_stable": true
+      },
+      "tier_caps_declared": true,
+      "capability": {
+        "thinking": {
+          "protocol": "anthropic_thinking",
+          "efforts": {
+            "off": {},
+            "normal": {
+              "budget_tokens": 2048
+            },
+            "deep": {
+              "budget_tokens": 16384
+            },
+            "max": {
+              "budget_tokens": 32768
+            }
+          },
+          "reasoning_billing": "included_in_output"
+        },
+        "context": {
+          "default_tokens": 200000,
+          "max_tokens": 1000000,
+          "max_output_tokens": 64000,
+          "activation": {
+            "kind": "automatic"
+          }
+        },
+        "cache": {
+          "semantics": "explicit_breakpoints"
+        }
+      }
     },
     "openrouter": {
       "id": "openrouter",
@@ -215,18 +437,51 @@
       "kind": "cloud",
       "builtin": true,
       "temperature": 0.7,
-      "max_tokens": 4096,
+      "max_tokens": 131072,
       "tier": "balanced",
       "tier_caps": {
         "context_window": 1000000,
-        "multimodal": { "text": true, "image": false, "audio": false, "video": false },
+        "multimodal": {
+          "text": true,
+          "image": false,
+          "audio": false,
+          "video": false
+        },
         "max_reasoning": "Deep",
         "ttft_budget_ms": 3000,
         "cost_per_m_in": 1.11,
         "cost_per_m_out": 3.89,
         "streaming_stable": true
       },
-      "tier_caps_declared": true
+      "tier_caps_declared": true,
+      "capability": {
+        "thinking": {
+          "protocol": "glm_thinking",
+          "efforts": {
+            "normal": {
+              "effort": "low"
+            },
+            "deep": {
+              "effort": "high"
+            },
+            "max": {
+              "effort": "max"
+            }
+          },
+          "reasoning_billing": "included_in_output"
+        },
+        "context": {
+          "default_tokens": 128000,
+          "max_tokens": 1000000,
+          "max_output_tokens": 65536,
+          "activation": {
+            "kind": "automatic"
+          }
+        },
+        "cache": {
+          "semantics": "automatic"
+        }
+      }
     },
     "zhipu-glm-5-3-flash": {
       "id": "zhipu-glm-5-3-flash",
@@ -237,11 +492,16 @@
       "kind": "cloud",
       "builtin": true,
       "temperature": 0.7,
-      "max_tokens": 2048,
+      "max_tokens": 65536,
       "tier": "flagship",
       "tier_caps": {
         "context_window": 1000000,
-        "multimodal": { "text": true, "image": true, "audio": false, "video": true },
+        "multimodal": {
+          "text": true,
+          "image": true,
+          "audio": false,
+          "video": false
+        },
         "max_reasoning": "Deep",
         "ttft_budget_ms": 15000,
         "cost_per_m_in": 0.11,
@@ -260,7 +520,11 @@
       "builtin": true,
       "temperature": 0.7,
       "max_tokens": 4096,
-      "tier": "balanced"
+      "tier": "balanced",
+      "deprecated": {
+        "since": "2026-05-25",
+        "note": "Moonshot 官方公告：Kimi K2 系列（含 kimi-k2-0711-preview）于 2026-05-25 下线。"
+      }
     },
     "moonshot-kimi-vision": {
       "id": "moonshot-kimi-vision",
@@ -272,7 +536,10 @@
       "builtin": true,
       "temperature": 0.7,
       "max_tokens": 2048,
-      "tier": "balanced"
+      "tier": "balanced",
+      "deprecated": {
+        "note": "家族级依据（无该变体单独日期）：Moonshot 官方已将 v1 系列（含 moonshot-v1-32k-vision-preview）整体标注为「已下线」，未给出这一变体的独立下线日期。"
+      }
     },
     "gemini-2-5-flash": {
       "id": "gemini-2-5-flash",
@@ -284,7 +551,11 @@
       "builtin": true,
       "temperature": 0.7,
       "max_tokens": 8192,
-      "tier": "balanced"
+      "tier": "balanced",
+      "deprecated": {
+        "since": "2026-10-20",
+        "note": "Google 官方公告：Gemini 2.5 Flash 于 2026-10-20 停用。"
+      }
     },
     "gemini-2-5-pro": {
       "id": "gemini-2-5-pro",
@@ -296,7 +567,11 @@
       "builtin": true,
       "temperature": 0.7,
       "max_tokens": 8192,
-      "tier": "flagship"
+      "tier": "flagship",
+      "deprecated": {
+        "since": "2026-10-20",
+        "note": "Google 官方公告：Gemini 2.5 Pro 于 2026-10-20 停用。"
+      }
     },
     "openai-gpt-5-4-mini": {
       "id": "openai-gpt-5-4-mini",
@@ -311,7 +586,12 @@
       "tier": "balanced",
       "tier_caps": {
         "context_window": 400000,
-        "multimodal": { "text": true, "image": true, "audio": false, "video": false },
+        "multimodal": {
+          "text": true,
+          "image": true,
+          "audio": false,
+          "video": false
+        },
         "max_reasoning": "Max",
         "ttft_budget_ms": 800,
         "cost_per_m_in": 0.75,
@@ -333,7 +613,12 @@
       "tier": "turbo",
       "tier_caps": {
         "context_window": 200000,
-        "multimodal": { "text": true, "image": true, "audio": false, "video": false },
+        "multimodal": {
+          "text": true,
+          "image": true,
+          "audio": false,
+          "video": false
+        },
         "max_reasoning": "Max",
         "ttft_budget_ms": 800,
         "cost_per_m_in": 1.0,
@@ -369,5 +654,5 @@
   },
   "active": "deepseek-v4-pro",
   "copilot": null,
-  "seed_revision": 5
+  "seed_revision": 7
 }

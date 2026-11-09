@@ -6,13 +6,17 @@
  */
 
 export type ReceiptVerificationStatus = 'passed' | 'failed' | 'unverified' | 'unknown'
-export type ReceiptTone = 'ok' | 'danger' | 'warn' | 'muted'
+export type ReceiptDeliveryStatus = 'delivered' | 'not_delivered'
+/** `accepted` 是人工终态（接受未验证），颜色与 `ok` 永远区分。 */
+export type ReceiptTone = 'ok' | 'accepted' | 'danger' | 'warn' | 'muted'
 
 export interface ReceiptCheck {
   tool: string
   command: string
   /** null = 旧数据缺少成败标记，既不算通过也不算失败 */
   ok: boolean | null
+  /** 交付裁决只接受明确的进程退出码 0，不接受工具自述 */
+  exitCode?: number | null
   elapsedMs: number
 }
 
@@ -33,6 +37,11 @@ export interface ReceiptArtifact {
   size: number
   ts: number
   present: boolean
+  actualSize?: number | null
+  validationError?: string | null
+  registeredSha256?: string | null
+  actualSha256?: string | null
+  hashMatches?: boolean
 }
 
 export interface ReceiptGap {
@@ -40,6 +49,7 @@ export interface ReceiptGap {
   count?: number
   detail?: string
   paths?: string[]
+  status?: string
 }
 
 export interface ReceiptCounts {
@@ -63,6 +73,15 @@ export interface ReceiptBudget {
   runsElapsedMs: number | null
 }
 
+export interface ReceiptAcceptance {
+  status: string
+  acceptedBy?: string
+  acceptedAt?: string
+  missing?: string[]
+  mode?: string | null
+  note?: string | null
+}
+
 export interface TaskReceipt {
   ok: boolean
   error?: string
@@ -72,17 +91,28 @@ export interface TaskReceipt {
   counts?: ReceiptCounts
   changes?: ReceiptChange[]
   artifacts?: ReceiptArtifact[]
+  delivery?: { status?: ReceiptDeliveryStatus; reasons?: ReceiptGap[] }
   verification?: { status?: ReceiptVerificationStatus; passedChecks?: number; checks?: ReceiptCheck[] }
+  /** Q2：人工「接受（未验证）」记录；旧后端没有该字段 → undefined（按原样降级）。 */
+  acceptance?: ReceiptAcceptance | null
+  /** 终态：verified 只由机器证据产生；accepted_unverified 永不等于 verified。 */
+  terminalStatus?: 'verified' | 'accepted_unverified' | 'failed' | 'unverified'
   budget?: ReceiptBudget
   unattested?: ReceiptGap[]
 }
 
-/** 验证状态 → 视觉基调（只用于配色，不改变语义）。 */
+/** 验证 / 交付状态 → 视觉基调（只用于配色，不改变语义）。 */
 export function receiptTone(status: string | undefined): ReceiptTone {
   switch (status) {
     case 'passed':
+    case 'delivered':
+    case 'verified':
       return 'ok'
+    case 'accepted_unverified':
+      // 人工接受：既不是绿（完成），也不是红（失败），用独立的中性蓝灰。
+      return 'accepted'
     case 'failed':
+    case 'not_delivered':
       return 'danger'
     case 'unknown':
       return 'warn'
@@ -107,11 +137,19 @@ export function receiptCounts(receipt: TaskReceipt | null): {
   }
 }
 
-/** 是否值得展开成一张卡：纯对话（无改动/无产物/无工具）就不打扰用户。 */
+/** 是否值得展开成一张卡：纯对话（无改动/无产物/无工具/无验证）就不打扰用户。 */
 export function hasReceiptContent(receipt: TaskReceipt | null): boolean {
   if (!receipt || !receipt.ok) return false
   const c = receiptCounts(receipt)
-  return c.changes > 0 || c.artifacts > 0 || c.tools > 0
+  // 跑过门禁的回合可能一行代码都没改 —— 验证本身就是回执内容，不能因此把卡片藏掉。
+  const checks = receipt.verification?.checks?.length ?? 0
+  const accepted = Boolean(receipt.acceptance)
+  return c.changes > 0 || c.artifacts > 0 || c.tools > 0 || checks > 0 || accepted
+}
+
+/** 是否处于「已接受（未验证）」终态（与完成互斥）。 */
+export function isAcceptedUnverified(receipt: TaskReceipt | null): boolean {
+  return Boolean(receipt?.acceptance) || receipt?.terminalStatus === 'accepted_unverified'
 }
 
 /**
@@ -122,6 +160,13 @@ const GAP_ORDER = [
   'no_verification',
   'changes_without_verification',
   'artifact_missing_on_disk',
+  'artifact_ledger_missing',
+  'artifact_empty',
+  'artifact_invalid',
+  'artifact_hash_unrecorded',
+  'artifact_hash_mismatch',
+  'verification_not_passed',
+  'verification_unattested',
   'tool_result_unknown',
   'usage_ledger_unavailable',
   'session_db_unavailable',

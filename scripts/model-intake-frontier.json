@@ -1,0 +1,92 @@
+{
+  "as_of": "2026-11-07",
+  "disclaimer": "只收录有公开来源的型号与规格；leak/传闻单列，不进入覆盖判定。context/output 为官方或主流媒体口径，单位 token。",
+  "models": [
+    {
+      "family": "glm-5.3",
+      "vendor": "智谱",
+      "label": "GLM-5.3",
+      "released": "2026-08-14",
+      "context_window": 1000000,
+      "max_output_tokens": 131072,
+      "effort_levels": ["low", "high", "max"],
+      "multimodal": { "image": false, "video": false },
+      "wire_patterns": ["glm-5.3", "glm-5-3"],
+      "confidence": "official",
+      "source": "智谱发布 + 国盛/交银研报（1M 上下文、128K 输出、Low/High/Max）"
+    },
+    {
+      "family": "deepseek-v4.1-flash",
+      "vendor": "DeepSeek",
+      "label": "DeepSeek V4.1 Flash",
+      "released": "2026-09-10",
+      "context_window": 1000000,
+      "max_output_tokens": null,
+      "effort_levels": ["high", "max"],
+      "multimodal": { "image": true, "video": false },
+      "wire_patterns": ["deepseek-v4.1-flash", "deepseek-v4-1-flash", "deepseek-v4.1-flash-1017"],
+      "confidence": "official",
+      "source": "界面新闻/腾讯新闻 2026-09-10；峰谷定价，原生多模态"
+    },
+    {
+      "family": "claude-sonnet-5.5",
+      "vendor": "Anthropic",
+      "label": "Claude Sonnet 5.5",
+      "released": "2026-09-28",
+      "context_window": 1000000,
+      "max_output_tokens": 128000,
+      "effort_levels": ["low", "medium", "high", "max"],
+      "multimodal": { "image": true, "video": false },
+      "wire_patterns": ["claude-sonnet-5-5", "claude-sonnet-5.5"],
+      "confidence": "official",
+      "source": "Anthropic 公告（36氪/掘金转述）：原生 1M、128K 输出、Max effort、$2/$10"
+    },
+    {
+      "family": "claude-opus-5.5",
+      "vendor": "Anthropic",
+      "label": "Claude Opus 5.5",
+      "released": "2026-09-22",
+      "context_window": 1000000,
+      "max_output_tokens": 128000,
+      "effort_levels": ["low", "medium", "high", "max"],
+      "multimodal": { "image": true, "video": false },
+      "wire_patterns": ["claude-opus-5-5", "claude-opus-5.5"],
+      "confidence": "official",
+      "source": "Anthropic 5.5 系列发布（Sonnet 5.5 报道中交叉确认）"
+    },
+    {
+      "family": "gemini-4",
+      "vendor": "Google",
+      "label": "Gemini 4",
+      "released": "2026-10-01",
+      "context_window": null,
+      "max_output_tokens": 1000000,
+      "effort_levels": [],
+      "multimodal": { "image": true, "video": true },
+      "wire_patterns": ["gemini-4", "gemini-4.0"],
+      "confidence": "reported",
+      "source": "华泰计算机纪要（腾讯新闻）：最大输出 100 万 token，上下文未公布，限可信机构"
+    },
+    {
+      "family": "qwen4-preview",
+      "vendor": "阿里",
+      "label": "Qwen3.8-Flash-Next（Qwen4 架构预览）",
+      "released": "2026-08-27",
+      "context_window": 1000000,
+      "max_output_tokens": null,
+      "effort_levels": [],
+      "multimodal": { "image": true, "video": true },
+      "wire_patterns": ["qwen3.8-flash-next", "qwen3-8-flash-next", "qwen4"],
+      "confidence": "official-preview",
+      "source": "Qwen 官方模型卡 + 腾讯新闻/CSDN 架构解读：125B/A6B、QSA、1M"
+    }
+  ],
+  "leaks": [
+    {
+      "family": "glm-5.5",
+      "label": "智谱 5.5 / 32B·122B·256B / RSI",
+      "status": "unverified",
+      "note": "公开检索不到官方或可信媒体来源；仅可作为压力测试假设，不得写入能力表或对外文案。"
+    }
+  ]
+}

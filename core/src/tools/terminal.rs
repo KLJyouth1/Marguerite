@@ -548,12 +548,12 @@ pub fn resolve_terminal_cwd(
     };
     let req = Path::new(raw);
     if req.is_relative() {
-        if let Ok(joined) = safe_resolve(default, raw) {
+        if let Some(joined) = safe_resolve(default, raw).ok().filter(|p| p.is_dir()) {
             return (strip_verbatim_prefix(&joined), None);
         }
     }
     for root in roots {
-        if let Ok(p) = safe_resolve(root, raw) {
+        if let Some(p) = safe_resolve(root, raw).ok().filter(|p| p.is_dir()) {
             return (strip_verbatim_prefix(&p), None);
         }
     }

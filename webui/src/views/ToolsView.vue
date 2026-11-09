@@ -216,7 +216,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onActivated, ref, watch } from 'vue'
+import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import Icon from '@/components/Icon.vue'
@@ -227,6 +227,8 @@ import {
   computeNextDisabled,
   disabledNames,
 } from '@/utils/tools/toolPatch'
+import { registerWorkflowSelectionAdapter } from '@/workbench/commands/adapters'
+import { CommandFailure } from '@/workbench/commands/types'
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
@@ -578,6 +580,47 @@ onActivated(() => {
   void loadAll()
   if (ledgerOpen.value) void loadLedger()
 })
+
+let unregisterSelection: (() => void) | null = null
+onMounted(() => {
+  unregisterSelection = registerWorkflowSelectionAdapter({
+    getState: () => ({
+      query: search.value,
+      source: sourceFilter.value,
+      status: statusFilter.value,
+      activeTool: activeTool.value,
+    }),
+    setState: async next => {
+      const previous = {
+        query: search.value,
+        source: sourceFilter.value,
+        status: statusFilter.value,
+        activeTool: activeTool.value,
+      }
+      search.value = next.query
+      sourceFilter.value = next.source
+      statusFilter.value = next.status
+      await nextTick()
+      if (next.activeTool) {
+        const found = filtered.value.find(tool => tool.name === next.activeTool!.name)
+        if (!found) {
+          search.value = previous.query
+          sourceFilter.value = previous.source
+          statusFilter.value = previous.status
+          activeTool.value = previous.activeTool
+          await nextTick()
+          throw new CommandFailure('OBJECT_NOT_FOUND', next.activeTool.name)
+        }
+        activeTool.value = found
+      } else {
+        activeTool.value = null
+      }
+      await nextTick()
+      return { selected: activeTool.value?.name ?? null, matched: filtered.value.length }
+    },
+  })
+})
+onBeforeUnmount(() => { unregisterSelection?.() })
 </script>
 
 <style scoped>

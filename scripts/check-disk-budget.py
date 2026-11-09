@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from datetime import datetime
 import json
+import os
 from pathlib import Path
 import sys
 
@@ -60,14 +61,19 @@ def evaluate(report: dict, minimum_free_bytes: int, maximum_growth: int) -> tupl
     return failures, unverified
 
 
+def default_report_path() -> Path:
+    base = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / ".local" / "share"))
+    return base / "Marguerite" / "disk-hygiene" / "latest.json"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--report", default=r"E:\agent-work\disk-hygiene\latest.json")
+    parser.add_argument("--report", type=Path, default=None)
     parser.add_argument("--minimum-free-gb", type=float, default=30.0)
     parser.add_argument("--max-growth-gb", type=float, default=2.0)
     args = parser.parse_args()
     try:
-        report = json.loads(Path(args.report).read_text(encoding="utf-8-sig"))
+        report = json.loads((args.report or default_report_path()).read_text(encoding="utf-8-sig"))
         failures, unverified = evaluate(
             report,
             int(args.minimum_free_gb * GIB),

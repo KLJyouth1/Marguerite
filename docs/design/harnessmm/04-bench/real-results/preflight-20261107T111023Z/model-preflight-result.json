@@ -1,0 +1,88 @@
+{
+  "schema_version": "harnessmm-model-preflight/v1",
+  "run_id": "preflight-20261107T111023Z",
+  "demo": false,
+  "measurement_class": "real_gateway_and_product_code_with_loopback_fake_provider",
+  "external_network_used": false,
+  "real_credentials_used": false,
+  "fake_key_sha256_prefix": "45c65cb372dd",
+  "reject_invalid_key": {
+    "passed": true,
+    "session": "preflight-reject-1794049823140",
+    "provider_request_count": 1,
+    "provider_http_status": 401,
+    "fake_key_reached_provider": true,
+    "terminal_event": "session.event.error",
+    "terminal": {
+      "type": "event",
+      "event": "session.event.error",
+      "payload": {
+        "message": "AUTH_FAILED: The model provider rejected the API key. Check the key in Settings and retry. (HTTP 401)",
+        "code": "AUTH_FAILED",
+        "session_key": "preflight-reject-1794049823140",
+        "key": "preflight-reject-1794049823140",
+        "task_id": "turn-52aa98d7-aa8b-4984-be1d-56d9b1798cbb",
+        "turn_id": "turn-52aa98d7-aa8b-4984-be1d-56d9b1798cbb"
+      },
+      "meta": {
+        "session": "preflight-reject-1794049823140",
+        "ts": "2026-11-07T11:10:23.964996300+00:00",
+        "trace_id": "31afaebf-2c08-4709-8c84-54ddd989d219",
+        "v": 1
+      },
+      "seq": 5
+    },
+    "verdict": "REAL_WIRE_REACHED_LOOPBACK_PROVIDER"
+  },
+  "stream_usage": {
+    "passed": true,
+    "session": "preflight-stream-1794049824469",
+    "provider_request_count": 2,
+    "stream_request_count": 1,
+    "nonstream_auxiliary_request_count": 1,
+    "terminal_event": "session.event.done",
+    "ttft_ms": 545.482,
+    "ttft_status": "MEASURED",
+    "ttft_measurement_point": "adapter: chat.send call start -> first session.event.text_delta with non-empty text",
+    "first_token_event": {
+      "type": "event",
+      "event": "session.event.text_delta",
+      "payload": {
+        "text": "FAKE_FIRST_TOKEN",
+        "presentation": "answer",
+        "session_key": "preflight-stream-1794049824469",
+        "key": "preflight-stream-1794049824469",
+        "task_id": "turn-5633b133-b390-4cb2-8ff6-f6764ae13c5c",
+        "turn_id": "turn-5633b133-b390-4cb2-8ff6-f6764ae13c5c"
+      },
+      "meta": {
+        "session": "preflight-stream-1794049824469",
+        "ts": "2026-11-07T11:10:25.225641900+00:00",
+        "trace_id": "622f8746-6c25-4100-a2cf-3e10f68ce68c",
+        "v": 1
+      },
+      "seq": 6
+    },
+    "fake_provider_first_token_emitted_at": "2026-11-07T11:10:25Z",
+    "usage_db_rows": [
+      {
+        "session": "preflight-stream-1794049824469",
+        "model": "scripted-no-model",
+        "prompt_tokens": 11,
+        "completion_tokens": 7,
+        "total_tokens": 18
+      }
+    ],
+    "token": {
+      "session": "preflight-stream-1794049824469",
+      "model": "scripted-no-model",
+      "prompt_tokens": 11,
+      "completion_tokens": 7,
+      "total_tokens": 18
+    },
+    "token_usage_source": "real product usage.db, fed by fake provider stream usage; values synthetic",
+    "verdict": "TTFT_AND_USAGE_CAPTURED"
+  },
+  "baseline_metrics_modified": false,
+  "passed": true
+}

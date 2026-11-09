@@ -63,6 +63,22 @@ describe('timeline response normalization', () => {
     expect(response.events[0].id).toBe('ok')
   })
 
+  it('keeps missing timestamps and elapsed times unknown instead of coercing them to zero', () => {
+    const response = normalizeTimelineResponse({
+      ok: true,
+      events: [
+        { id: 'missing-ts', ts: null },
+        { id: 'ok', ts: 1, elapsedMs: null },
+      ],
+      scope: { scoped: true, sinceMs: null, untilMs: null },
+    })
+
+    expect(response.events.map(event => event.id)).toEqual(['ok'])
+    expect(response.events[0].elapsedMs).toBeNull()
+    expect(response.scope.sinceMs).toBeNull()
+    expect(response.scope.untilMs).toBeNull()
+  })
+
   it('surfaces an explicit failure instead of an empty success', () => {
     const response = normalizeTimelineResponse({ ok: false, code: 'INVALID_REQUEST', error: 'missing' })
     expect(response.ok).toBe(false)
@@ -83,6 +99,8 @@ describe('timeline geometry', () => {
   it('clamps the selection to the domain in either drag direction', () => {
     expect(clampRange(3000, 1000, 0, 5000)).toEqual({ sinceMs: 1000, untilMs: 3000 })
     expect(clampRange(-10, 9000, 0, 5000)).toEqual({ sinceMs: 0, untilMs: 5000 })
+    expect(clampRange(-200, -100, 0, 5000)).toEqual({ sinceMs: 0, untilMs: 0 })
+    expect(clampRange(6000, 7000, 0, 5000)).toEqual({ sinceMs: 5000, untilMs: 5000 })
   })
 
   it('keeps a non-zero domain for a single event', () => {

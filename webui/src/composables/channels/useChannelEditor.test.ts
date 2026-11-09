@@ -55,6 +55,12 @@ function catalogCalls(): number {
   return rpcCall.mock.calls.filter(([method]) => method === 'onboarding.catalog').length
 }
 
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((done) => { resolve = done })
+  return { promise, resolve }
+}
+
 beforeEach(() => {
   rpcCall.mockReset()
   _resetChannelCatalogForTests()
@@ -270,6 +276,36 @@ describe('useChannelEditor', () => {
     ])
   })
 
+  it('does not let a slower previous open replace the latest selected channel', async () => {
+    const first = deferred<Record<string, unknown>>()
+    const second = deferred<Record<string, unknown>>()
+    rpcCall.mockImplementation(async (method: string, params?: Record<string, unknown>) => {
+      if (method === 'onboarding.catalog') return { channels: [SLACK_SPEC] }
+      if (method === 'channels.get') {
+        return params?.name === 'first' ? first.promise : second.promise
+      }
+      throw new Error(`unexpected rpc method: ${method}`)
+    })
+    const editor = useChannelEditor()
+
+    const openingFirst = editor.open('first')
+    const openingSecond = editor.open('second')
+    second.resolve({
+      entry: { ...STORED_ENTRY, name: 'second' },
+      secretFields: ['token', 'signing_secret'],
+    })
+    await openingSecond
+    first.resolve({
+      entry: { ...STORED_ENTRY, name: 'first' },
+      secretFields: ['token', 'signing_secret'],
+    })
+    await openingFirst
+
+    expect(editor.loadedName.value).toBe('second')
+    expect(editor.loadedEntry.value?.name).toBe('second')
+    expect(editor.phase.value).toBe('active')
+  })
+
   it('surfaces a load failure and recovers on the next open', async () => {
     mockRpc({
       'channels.get': () => {
@@ -302,5 +338,15 @@ describe('suggestChannelName', () => {
     const taken = ['qq', ...Array.from({ length: 40 }, (_, i) => `qq-${i + 2}`)]
     const suggestion = suggestChannelName('qq', taken)
     expect(taken).not.toContain(suggestion)
+  })
+
+  it('does not reuse the length-derived fallback when that name is already taken', () => {
+    const taken = [
+      'qq',
+      ...Array.from({ length: 98 }, (_, i) => `qq-${i + 2}`),
+      'qq-101',
+    ]
+    expect(taken).toHaveLength(100)
+    expect(suggestChannelName('qq', taken)).toBe('qq-100')
   })
 })

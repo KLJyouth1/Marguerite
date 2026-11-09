@@ -14,7 +14,7 @@
         :aria-expanded="expanded"
         :title="t('chat.turnChangeset.toggle')"
         data-testid="turn-changeset-toggle"
-        @click="expanded = !expanded"
+        @click="toggleExpanded"
       >
         <Icon name="fileText" :size="12" aria-hidden="true" />
         <span class="tcs__title">{{ headline }}</span>
@@ -139,9 +139,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
+import { useTurnSurface } from '@/composables/chat/turnSurfaceExclusion'
 import type { ChangeSetEntry, ChangeSetSummary } from './model'
 import { formatSizeLabel } from './model'
 import type {
@@ -157,6 +158,8 @@ const props = defineProps<{
   canRevert: boolean
   reverting: boolean
   failures: ChangeSetRevertFailure[]
+  /** 同一回合的展开互斥键；缺省时退化为本组件内部折叠，不影响他人。 */
+  exclusiveKey?: string
 }>()
 
 const emit = defineEmits<{
@@ -167,6 +170,21 @@ const { t } = useI18n()
 const expanded = ref(false)
 const confirming = ref(false)
 const confirmingPath = ref('')
+const surface = useTurnSurface(() => props.exclusiveKey || '', 'changeset')
+watch(surface.isActive, (active) => {
+  if (!active && expanded.value) expanded.value = false
+})
+
+/** 展开任一证据面时，把同一回合的其余证据面收起来。 */
+function toggleExpanded() {
+  if (expanded.value) {
+    expanded.value = false
+    surface.release()
+    return
+  }
+  expanded.value = true
+  if (props.exclusiveKey) surface.claim()
+}
 
 const headline = computed(() => {
   if (props.state === 'loading') return t('chat.turnChangeset.loading')

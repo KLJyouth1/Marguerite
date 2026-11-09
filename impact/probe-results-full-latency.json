@@ -1,0 +1,144 @@
+{
+  "allocator": "TrackingAllocator wrapping System; net live bytes = alloc - dealloc",
+  "build": {
+    "full_build_ms": 21284.564599999998,
+    "stats": {
+      "edges": 147661,
+      "files": 5437,
+      "symbols": 85863
+    }
+  },
+  "cache": {
+    "bytes": 53275703,
+    "mib": 50.8076696395874
+  },
+  "graph_fingerprint": "a1d66d59613e720ff8fdc4ed2d833a905ac3cc54551f699d6bd8f593abd00a36",
+  "heap": {
+    "alloc_calls": 82043425,
+    "baseline_live_bytes": 955,
+    "expansion_ratio_vs_cache_json": 2.892096646758467,
+    "load_ms": 405.9953,
+    "net_increase_bytes": 154078482,
+    "net_increase_mib": 146.9406909942627,
+    "note": "net live bytes = 本进程 Rust 堆，不是 Windows Working Set（后者含栈/模块映射/CRT）"
+  },
+  "latency": {
+    "clean_checkpoint_query": {
+      "max_ms": 208.7139,
+      "mean_ms": 196.07941000000002,
+      "min_ms": 183.4312,
+      "n": 10,
+      "p50_ms": 192.62560000000002,
+      "p95_ms": 208.7139,
+      "p99_ms": 208.7139
+    },
+    "cold_query_after_edit": {
+      "max_ms": 622.2845,
+      "mean_ms": 581.6031550000001,
+      "min_ms": 555.0589,
+      "n": 40,
+      "p50_ms": 578.5468999999999,
+      "p95_ms": 610.7858,
+      "p99_ms": 622.2845
+    },
+    "cold_refreshed_observed": 40,
+    "cold_samples": 40,
+    "hot_query": {
+      "max_ms": 202.8026,
+      "mean_ms": 1.0274089552238808,
+      "min_ms": 0.017900000000000003,
+      "n": 201,
+      "p50_ms": 0.0184,
+      "p95_ms": 0.0192,
+      "p99_ms": 0.023200000000000002
+    },
+    "refresh_interval_ms": 1000,
+    "target": {
+      "depth": 2,
+      "file": "impact/probe_target.rs",
+      "name": "probe_target"
+    }
+  },
+  "measurement": "impact-engine-probe-v1",
+  "memory_breakdown": {
+    "fields": [
+      {
+        "content_bytes": 29718391,
+        "content_mib": 28.341666221618652,
+        "elements": 2672434,
+        "field": "symbols"
+      },
+      {
+        "content_bytes": 7005769,
+        "content_mib": 6.681221961975098,
+        "elements": 483859,
+        "field": "by_key"
+      },
+      {
+        "content_bytes": 4859151,
+        "content_mib": 4.634047508239746,
+        "elements": 438344,
+        "field": "file_imports"
+      },
+      {
+        "content_bytes": 3600026,
+        "content_mib": 3.4332523345947266,
+        "elements": 231340,
+        "field": "resolved_imports"
+      },
+      {
+        "content_bytes": 1122017,
+        "content_mib": 1.0700387954711914,
+        "elements": 233525,
+        "field": "outgoing"
+      },
+      {
+        "content_bytes": 1120655,
+        "content_mib": 1.068739891052246,
+        "elements": 233525,
+        "field": "incoming"
+      },
+      {
+        "content_bytes": 930636,
+        "content_mib": 0.8875236511230469,
+        "elements": 43497,
+        "field": "file_metadata"
+      },
+      {
+        "content_bytes": 771533,
+        "content_mib": 0.7357912063598633,
+        "elements": 95758,
+        "field": "by_file"
+      },
+      {
+        "content_bytes": 265565,
+        "content_mib": 0.2532625198364258,
+        "elements": 5438,
+        "field": "files"
+      },
+      {
+        "content_bytes": 28335,
+        "content_mib": 0.027022361755371094,
+        "elements": 324,
+        "field": "diagnostics"
+      },
+      {
+        "content_bytes": 2051,
+        "content_mib": 0.0019559860229492188,
+        "elements": 109,
+        "field": "failed_files"
+      },
+      {
+        "content_bytes": 173,
+        "content_mib": 0.00016498565673828125,
+        "elements": 21,
+        "field": "stats"
+      }
+    ],
+    "method": "serde_json::Value 递归统计各顶层字段的实测序列化内容字节",
+    "total_content_bytes": 49424302,
+    "total_content_mib": 47.134687423706055,
+    "unattributed_bytes": 104654180
+  },
+  "root": "\\\\?\\D:\\Downloads\\Marguerite"
+}

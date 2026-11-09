@@ -1,0 +1,292 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://marguerite.local/schemas/model-capability-manifest.schema.json",
+  "title": "Marguerite Model Capability Manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["manifest_version", "generated_at", "accessed_at", "models"],
+  "properties": {
+    "manifest_version": {"const": "1.0.0"},
+    "generated_at": {"$ref": "#/$defs/date"},
+    "accessed_at": {"$ref": "#/$defs/date"},
+    "models": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/model"}
+    }
+  },
+  "$defs": {
+    "date": {"type": "string", "format": "date"},
+    "nullableDate": {
+      "anyOf": [{"$ref": "#/$defs/date"}, {"type": "null"}]
+    },
+    "nullableString": {"type": ["string", "null"]},
+    "nullableNumber": {"type": ["number", "null"], "minimum": 0},
+    "stringArray": {
+      "type": "array",
+      "items": {"type": "string"},
+      "uniqueItems": true
+    },
+    "tokenLimit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "display"],
+      "properties": {
+        "value": {"type": ["integer", "null"], "minimum": 0},
+        "display": {"$ref": "#/$defs/nullableString"}
+      }
+    },
+    "protocol": {
+      "enum": ["openai_chat", "openai_responses", "anthropic_messages", "dashscope"]
+    },
+    "modalityList": {
+      "type": ["array", "null"],
+      "items": {"enum": ["text", "image", "video", "audio", "file"]},
+      "uniqueItems": true
+    },
+    "lifecycle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "availability", "deprecated_at", "retirement_date", "retirement_not_before", "recommended_replacement"],
+      "properties": {
+        "status": {"enum": ["active", "deprecated", "retired"]},
+        "availability": {"enum": ["general", "restricted", "unknown"]},
+        "deprecated_at": {"$ref": "#/$defs/nullableDate"},
+        "retirement_date": {"$ref": "#/$defs/nullableDate"},
+        "retirement_not_before": {"$ref": "#/$defs/nullableDate"},
+        "recommended_replacement": {"$ref": "#/$defs/nullableString"}
+      }
+    },
+    "context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["default", "max", "max_input", "expansion_mechanism", "notes"],
+      "properties": {
+        "default": {"$ref": "#/$defs/tokenLimit"},
+        "max": {"$ref": "#/$defs/tokenLimit"},
+        "max_input": {"$ref": "#/$defs/tokenLimit"},
+        "expansion_mechanism": {
+          "enum": ["none", "yarn", "version_upgrade", "provider_native", "client_unknown", "not_applicable", "unknown"]
+        },
+        "notes": {"$ref": "#/$defs/nullableString"}
+      }
+    },
+    "thinkingBehavior": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocol", "toggle_parameter", "toggle_options", "omission_behavior", "effort_parameter", "effort_options", "default_effort", "notes"],
+      "properties": {
+        "protocol": {"$ref": "#/$defs/protocol"},
+        "toggle_parameter": {"$ref": "#/$defs/nullableString"},
+        "toggle_options": {"$ref": "#/$defs/stringArray"},
+        "omission_behavior": {"enum": ["on", "off", "always_on", "unknown"]},
+        "effort_parameter": {"$ref": "#/$defs/nullableString"},
+        "effort_options": {"$ref": "#/$defs/stringArray"},
+        "default_effort": {"$ref": "#/$defs/nullableString"},
+        "notes": {"$ref": "#/$defs/nullableString"}
+      }
+    },
+    "thinking": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "protocol_behaviors", "notes"],
+      "properties": {
+        "mode": {"enum": ["none", "hybrid", "always_on", "adaptive", "extended", "unknown"]},
+        "protocol_behaviors": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/thinkingBehavior"}
+        },
+        "notes": {"$ref": "#/$defs/nullableString"}
+      }
+    },
+    "toolDialect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocol", "request", "assistant", "result"],
+      "properties": {
+        "protocol": {"$ref": "#/$defs/protocol"},
+        "request": {"type": "string", "minLength": 1},
+        "assistant": {"type": "string", "minLength": 1},
+        "result": {"type": "string", "minLength": 1}
+      }
+    },
+    "toolCalling": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["supported", "dialects", "notes"],
+      "properties": {
+        "supported": {"type": ["boolean", "null"]},
+        "dialects": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/toolDialect"}
+        },
+        "notes": {"$ref": "#/$defs/nullableString"}
+      }
+    },
+    "computerUse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["supported", "tool_versions", "notes"],
+      "properties": {
+        "supported": {"type": ["boolean", "null"]},
+        "tool_versions": {"$ref": "#/$defs/stringArray"},
+        "notes": {"$ref": "#/$defs/nullableString"}
+      }
+    },
+    "cacheWrite": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ttl", "price"],
+      "properties": {
+        "ttl": {"enum": ["5m", "1h", "explicit"]},
+        "price": {"$ref": "#/$defs/nullableNumber"}
+      }
+    },
+    "pricePoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tier", "condition", "input", "output", "cache_read", "explicit_cache_read", "cache_writes", "notes"],
+      "properties": {
+        "tier": {
+          "enum": ["standard", "peak", "off_peak", "batch", "flex", "fast", "priority", "long_context", "legacy", "unknown"]
+        },
+        "condition": {"$ref": "#/$defs/nullableString"},
+        "input": {"$ref": "#/$defs/nullableNumber"},
+        "output": {"$ref": "#/$defs/nullableNumber"},
+        "cache_read": {"$ref": "#/$defs/nullableNumber"},
+        "explicit_cache_read": {"$ref": "#/$defs/nullableNumber"},
+        "cache_writes": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/cacheWrite"}
+        },
+        "notes": {"$ref": "#/$defs/nullableString"}
+      }
+    },
+    "priceSchedule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["currency", "region", "cache_storage_price", "cache_storage_unit", "points"],
+      "properties": {
+        "currency": {"enum": ["USD", "CNY"]},
+        "region": {"$ref": "#/$defs/nullableString"},
+        "cache_storage_price": {"$ref": "#/$defs/nullableNumber"},
+        "cache_storage_unit": {"enum": ["1M_tokens_hour", null]},
+        "points": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/pricePoint"}
+        }
+      }
+    },
+    "pricing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["unit", "batch_discount_multiplier", "schedules", "notes"],
+      "properties": {
+        "unit": {"const": "1M_tokens"},
+        "batch_discount_multiplier": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        "schedules": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/priceSchedule"}
+        },
+        "notes": {"$ref": "#/$defs/nullableString"}
+      }
+    },
+    "tokenizer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version", "notes"],
+      "properties": {
+        "name": {"$ref": "#/$defs/nullableString"},
+        "version": {"$ref": "#/$defs/nullableString"},
+        "notes": {"$ref": "#/$defs/nullableString"}
+      }
+    },
+    "training": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["summary", "positioning"],
+      "properties": {
+        "summary": {"$ref": "#/$defs/nullableString"},
+        "positioning": {"$ref": "#/$defs/stringArray"}
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["level", "source_refs", "inferred_fields", "unpublished_fields", "unverified_fields", "notes"],
+      "properties": {
+        "level": {"enum": ["official_confirmed", "multi_source", "single_rumor", "unverifiable"]},
+        "source_refs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"type": "string", "minLength": 1},
+          "uniqueItems": true
+        },
+        "inferred_fields": {"$ref": "#/$defs/stringArray"},
+        "unpublished_fields": {"$ref": "#/$defs/stringArray"},
+        "unverified_fields": {"$ref": "#/$defs/stringArray"},
+        "notes": {"$ref": "#/$defs/nullableString"}
+      }
+    },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entry_id",
+        "provider",
+        "official_name",
+        "api_id",
+        "aliases",
+        "related_model_ids",
+        "version_or_snapshot",
+        "release_date",
+        "release_date_notes",
+        "lifecycle",
+        "context",
+        "max_output",
+        "modalities",
+        "thinking",
+        "tool_calling",
+        "computer_use",
+        "pricing",
+        "tokenizer",
+        "training",
+        "evidence",
+        "notes"
+      ],
+      "properties": {
+        "entry_id": {"type": "string", "minLength": 1},
+        "provider": {
+          "enum": ["DeepSeek", "Moonshot AI", "Xiaomi MiMo", "MiniMax", "ByteDance Seed", "StepFun", "Z.ai", "Alibaba Qwen", "Anthropic"]
+        },
+        "official_name": {"type": "string", "minLength": 1},
+        "api_id": {"type": "string", "minLength": 1},
+        "aliases": {"$ref": "#/$defs/stringArray"},
+        "related_model_ids": {"$ref": "#/$defs/stringArray"},
+        "version_or_snapshot": {"$ref": "#/$defs/nullableString"},
+        "release_date": {"$ref": "#/$defs/nullableDate"},
+        "release_date_notes": {"$ref": "#/$defs/nullableString"},
+        "lifecycle": {"$ref": "#/$defs/lifecycle"},
+        "context": {"$ref": "#/$defs/context"},
+        "max_output": {"$ref": "#/$defs/tokenLimit"},
+        "modalities": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["input", "output"],
+          "properties": {
+            "input": {"$ref": "#/$defs/modalityList"},
+            "output": {"$ref": "#/$defs/modalityList"}
+          }
+        },
+        "thinking": {"$ref": "#/$defs/thinking"},
+        "tool_calling": {"$ref": "#/$defs/toolCalling"},
+        "computer_use": {"$ref": "#/$defs/computerUse"},
+        "pricing": {"$ref": "#/$defs/pricing"},
+        "tokenizer": {"$ref": "#/$defs/tokenizer"},
+        "training": {"$ref": "#/$defs/training"},
+        "evidence": {"$ref": "#/$defs/evidence"},
+        "notes": {"$ref": "#/$defs/nullableString"}
+      }
+    }
+  }
+}

@@ -2,6 +2,7 @@ import html
 import json
 import os
 import re
+import shutil
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -10,6 +11,14 @@ project_dir = project_root / "project"
 index_path = project_dir / "index.html"
 style_path = project_dir / "style.css"
 script_path = project_dir / "script.js"
+
+
+def write_with_backup(path, text):
+    backup_path = path.with_suffix(path.suffix + ".bak")
+    if path.is_file() and not backup_path.exists():
+        shutil.copy2(path, backup_path)
+    path.write_text(text, encoding="utf-8")
+
 
 def requested(name):
     return os.environ.get(f"INCLUDE_{name.upper()}", "YES") == "YES"
@@ -340,8 +349,8 @@ if repair_map:
   }
 }
 """
-    index_path.write_text(index_html, encoding="utf-8")
-    style_path.write_text(style_css, encoding="utf-8")
+    write_with_backup(index_path, index_html)
+    write_with_backup(style_path, style_css)
 
 index_html = index_path.read_text(encoding="utf-8")
 style_css = style_path.read_text(encoding="utf-8")

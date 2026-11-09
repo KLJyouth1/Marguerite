@@ -1575,3 +1575,103 @@ async def test_agent_preserves_signature_only_thinking_block_for_next_provider_c
     assert thinking_blocks
     assert thinking_blocks[0].thinking == ""
     assert thinking_blocks[0].signature == "gemini-signature-only"
+
+
+@pytest.mark.parametrize("payload", ["{not json", "[]", "{}"])
+def test_tokenjuice_rule_loader_rejects_invalid_resources(
+    tmp_path,
+    payload: str,
+) -> None:
+    from opensquilla.plugins.tokenjuice.rules import _load_rule
+
+    path = tmp_path / "broken.json"
+    path.write_text(payload, encoding="utf-8")
+
+    with pytest.raises(ValueError, match="broken.json"):
+        _load_rule(path)
+
+
+def test_tokenjuice_adapter_logs_backend_failure_and_preserves_raw_result(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    def fail_reduction(**_kwargs: Any) -> Any:
+        raise ValueError("broken rule.json")
+
+    monkeypatch.setattr(
+        tokenjuice_adapter_mod,
+        "_reduce_tool_result_backend",
+        fail_reduction,
+    )
+    caplog.set_level("WARNING", logger="opensquilla.engine.tokenjuice_adapter")
+
+    result = tokenjuice_adapter_mod.reduce_tool_result_with_tokenjuice(
+        tool_name="exec_command",
+        content="raw output",
+        is_error=False,
+        tool_use_id="tool-1",
+    )
+
+    assert result is None
+    assert "broken rule.json" in caplog.text
+    assert "preserving raw tool result" in caplog.text
+
+
+def test_python_backend_applies_install_output_match_flags() -> None:
+    result = backend_reduce_tool_result(
+        tool_name="exec_command",
+        tool_use_id="tool-1",
+        command="npm install",
+        content="UP TO DATE, AUDITED 3 packages in 1s\n",
+        is_error=False,
+    )
+
+    assert result is not None
+    assert result.reducer == "install/npm-install"
+    assert result.inline_text == "npm install: up to date"
+
+
+def test_python_backend_does_not_claim_up_to_date_for_failed_install() -> None:
+    result = backend_reduce_tool_result(
+        tool_name="exec_command",
+        tool_use_id="tool-1",
+        command="npm install",
+        content=(
+            "up to date, audited 3 packages in 1s\n"
+            + "\n".join(f"dependency details {index}" for index in range(40))
+            + "\nnpm ERR! synthetic install failure\n"
+        ),
+        is_error=True,
+    )
+
+    assert result is not None
+    assert result.reducer == "install/npm-install"
+    assert result.inline_text != "npm install: up to date"
+    assert "npm ERR! synthetic install failure" in result.inline_text
+
+
+def test_python_backend_does_not_claim_clean_tree_for_failed_git_status() -> None:
+    result = backend_reduce_tool_result(
+        tool_name="exec_command",
+        tool_use_id="tool-1",
+        command="git status",
+        content="nothing to commit, working tree clean\n",
+        is_error=True,
+    )
+
+    assert result is None
+
+
+def test_tokenjuice_invalid_filter_regex_is_not_silently_ignored() -> None:
+    from opensquilla.plugins.tokenjuice.reducer import _patterns
+
+    with pytest.raises(ValueError, match="invalid tokenjuice filter regex"):
+        _patterns(["["])
+
+
+def test_tokenjuice_invalid_output_match_regex_is_not_silently_ignored() -> None:
+    from opensquilla.plugins.tokenjuice.reducer import _apply_output_matches
+
+    rule = SimpleNamespace(output_matches=({"pattern": "[", "message": "matched"},))
+    with pytest.raises(ValueError, match="invalid tokenjuice output-match regex"):
+        _apply_output_matches(rule, "raw output")

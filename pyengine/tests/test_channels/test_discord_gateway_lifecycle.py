@@ -13,7 +13,7 @@ from opensquilla.channels.discord import (
     DiscordChannel,
     DiscordChannelConfig,
 )
-from opensquilla.channels.types import IncomingMessage
+from opensquilla.channels.types import IncomingMessage, OutgoingMessage
 from opensquilla.gateway.config import DiscordChannelEntry
 from opensquilla.onboarding.channel_specs import get_channel_setup_spec
 
@@ -355,3 +355,88 @@ def test_interaction_reply_metadata_is_only_added_after_successful_defer() -> No
     reply = channel.build_reply_message("No defer", message)
 
     assert "interaction_token" not in reply.metadata
+
+
+@pytest.mark.anyio
+async def test_send_typing_surfaces_http_failure() -> None:
+    async def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(503, json={"message": "unavailable"})
+
+    channel = DiscordChannel(DiscordChannelConfig(token="token"))
+    channel._client = httpx.AsyncClient(
+        base_url="https://discord.com/api/v10",
+        transport=httpx.MockTransport(handler),
+    )
+    try:
+        with pytest.raises(httpx.HTTPStatusError):
+            await channel.send_typing("channel-1")
+    finally:
+        await channel.stop()
+
+
+@pytest.mark.anyio
+async def test_failed_original_interaction_patch_is_retried_as_original() -> None:
+    requests: list[httpx.Request] = []
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if len(requests) == 1:
+            return httpx.Response(500, json={"message": "failed"})
+        return httpx.Response(200, json={"id": "response-1"})
+
+    channel = DiscordChannel(DiscordChannelConfig(token="token"))
+    channel._client = httpx.AsyncClient(
+        base_url="https://discord.com/api/v10",
+        transport=httpx.MockTransport(handler),
+    )
+    try:
+        with pytest.raises(httpx.HTTPStatusError):
+            await channel._send_interaction_response(
+                OutgoingMessage(content="Done"),
+                application_id="app-1",
+                interaction_token="interaction-token",
+                target_id="channel-1",
+            )
+        assert "interaction-token" not in channel._resolved_interactions
+
+        result = await channel._send_interaction_response(
+            OutgoingMessage(content="Done"),
+            application_id="app-1",
+            interaction_token="interaction-token",
+            target_id="channel-1",
+        )
+    finally:
+        await channel.stop()
+
+    assert result.provider_message_id == "response-1"
+    assert "interaction-token" in channel._resolved_interactions
+    assert [request.method for request in requests] == ["PATCH", "PATCH"]
+    assert all(request.url.path.endswith("/messages/@original") for request in requests)
+
+
+@pytest.mark.anyio
+async def test_failed_stream_interaction_patch_does_not_mark_resolved() -> None:
+    async def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(500, json={"message": "failed"})
+
+    async def chunks() -> AsyncIterator[str]:
+        yield "partial"
+
+    channel = DiscordChannel(DiscordChannelConfig(token="token"))
+    channel._client = httpx.AsyncClient(
+        base_url="https://discord.com/api/v10",
+        transport=httpx.MockTransport(handler),
+    )
+    try:
+        with pytest.raises(httpx.HTTPStatusError):
+            await channel.send_streaming(
+                chunks(),
+                channel_id="channel-1",
+                application_id="app-1",
+                interaction_token="interaction-token",
+                update_interval_ms=0,
+            )
+    finally:
+        await channel.stop()
+
+    assert "interaction-token" not in channel._resolved_interactions

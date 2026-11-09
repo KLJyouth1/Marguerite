@@ -276,10 +276,15 @@ fn transport_plan(class: ProviderErrorClass) -> FailurePlan {
             0,
             true,
         ),
-        // 政策拒绝不是瞬时故障：换重试次数没有意义，必须如实上报。
+        // 政策拒绝不是瞬时故障：必须保留 PolicyRefused 类型与稳定码，
+        // 让 is_policy_refusal() 的最后一道守卫仍然成立。
         ProviderErrorClass::RefusedByPolicy => plan(
-            FailureClass::Transport,
-            vec![Remediation::ReportToUser],
+            FailureClass::PolicyRefused,
+            vec![
+                Remediation::RewriteCompliantSubtask,
+                Remediation::RequestUserInput,
+                Remediation::ReportToUser,
+            ],
             false,
             0,
             true,
@@ -518,6 +523,18 @@ mod tests {
         let auth = classify(&FailureSignal::Transport(ProviderErrorClass::AuthFailed));
         assert!(!auth.allows_automatic_retry());
         assert!(auth.must_report_user);
+    }
+
+    #[test]
+    fn transport_policy_refusal_keeps_policy_class_and_guard() {
+        let p = classify(&FailureSignal::Transport(
+            ProviderErrorClass::RefusedByPolicy,
+        ));
+        assert_eq!(p.class, FailureClass::PolicyRefused);
+        assert_eq!(p.code(), "POLICY_REFUSED");
+        assert!(p.is_policy_refusal());
+        assert!(!p.allows_automatic_retry());
+        assert!(p.must_report_user);
     }
 
     #[test]

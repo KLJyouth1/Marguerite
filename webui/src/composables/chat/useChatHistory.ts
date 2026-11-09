@@ -350,6 +350,13 @@ export interface ChatHistoryState {
   lastLoadSource: 'network' | 'cache' | null
 }
 
+export interface HistoryFailureInfo {
+  /** The concrete failure, when the read threw. `undefined` for a DB-degraded response. */
+  error: unknown
+  /** `canonical_available` as reported by the response, when known. */
+  canonicalAvailable: boolean | null
+}
+
 interface HistoryLoadParams {
   before?: string | number | null
   prepend?: boolean
@@ -404,6 +411,11 @@ export function useChatHistory(options: UseChatHistoryOptions) {
     recoveryError: false,
     lastLoadSource: null,
   })
+  // The most recent failed read, kept beside `historyState` (not inside it) so
+  // recovery consumers can ask "was this failure transient?" without widening a
+  // state object that many call sites spread. Cleared when a read starts and
+  // rewritten on both failure paths below.
+  const lastHistoryFailure = ref<HistoryFailureInfo | null>(null)
   registerChatHistoryCacheOwner(options.messages)
 
   function cancelAnchorStabilization() {
@@ -653,6 +665,7 @@ export function useChatHistory(options: UseChatHistoryOptions) {
       loadEarlierError: false,
       recoveryError: params.prepend ? historyState.value.recoveryError : false,
     }
+    lastHistoryFailure.value = null
     const isCurrentRequest = () => key === options.sessionKey.value && requestSeq === historyRequestSeq
     try {
       await options.rpc.waitForConnection(
@@ -695,6 +708,7 @@ export function useChatHistory(options: UseChatHistoryOptions) {
               prepend: Boolean(params.prepend),
             }
         if (params.prepend || hasLoadedEarlier) {
+          lastHistoryFailure.value = { error: undefined, canonicalAvailable: false }
           historyState.value = {
             ...historyState.value,
             canonicalAvailable: false,
@@ -957,6 +971,10 @@ export function useChatHistory(options: UseChatHistoryOptions) {
       }
       if (isCurrentRequest()) {
         const initialLoadFailed = isInitialLoad && !bridgeAttempted
+        lastHistoryFailure.value = {
+          error,
+          canonicalAvailable: historyState.value.canonicalAvailable,
+        }
         failedHistoryRequest = bridgeAttempted
           ? { kind: 'bridge', key }
           : {
@@ -1109,6 +1127,7 @@ export function useChatHistory(options: UseChatHistoryOptions) {
   return {
     historySessionKey,
     historyState,
+    lastHistoryFailure,
     loadHistory,
     loadEarlierHistory,
     retryHistory,

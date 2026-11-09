@@ -112,6 +112,67 @@ describe('OrchestrationRunCard —— 完成度必须如实（成员失败不得
  * 用户要求：每个蜂群一张卡，点进去能看见代理的分工、动作、调用、输出。
  * 此前成员只是扁平列表，工具行只有「名字 + 参数」，输出完全不渲染。
  */
+describe('OrchestrationRunCard —— 真实产出文件', () => {
+  it('只列成功写入调用，并支持 path: 非 JSON 参数', () => {
+    const writer = member('writer', 'ok')
+    writer.tools = [
+      tool({ tool: 'write_file', argsPreview: '{"path":"src/ok.ts"}', status: 'ok' }),
+      tool({ tool: 'write_file', argsPreview: '{"path":"src/running.ts"}', status: 'running' }),
+      tool({ tool: 'write_file', argsPreview: '{"path":"src/failed.ts"}', status: 'error' }),
+      tool({ tool: 'edit_file', argsPreview: 'path: src/fallback.ts', status: 'ok' }),
+    ]
+    const { app, el } = mount(run({ members: [writer] }))
+
+    const paths = Array.from(el.querySelectorAll('.orch-run__file-path')).map(node => node.textContent)
+    expect(paths).toEqual(['src/ok.ts', 'src/fallback.ts'])
+    expect(el.textContent).not.toContain('src/running.ts')
+    expect(el.textContent).not.toContain('src/failed.ts')
+    app.unmount()
+  })
+
+  it('权威来源优先：后端给了 artifacts 就不再用参数正则猜路径', () => {
+    // 后端解析的是**完整**工具参数 JSON，正则只能看 500 字符的 argsPreview。
+    // 冲突时以后端为准 —— 否则会凭空多出一个并不存在的交付物。
+    const writer = member('writer', 'ok')
+    writer.artifacts = ['src/real.ts', 'docs/plan.md']
+    writer.tools = [
+      tool({ tool: 'write_file', argsPreview: '{"path":"src/ghost.ts"}', status: 'ok' }),
+    ]
+    const { app, el } = mount(run({ members: [writer] }))
+    const paths = Array.from(el.querySelectorAll('.orch-run__file-path')).map(node => node.textContent)
+    expect(paths).toEqual(['src/real.ts', 'docs/plan.md'])
+    expect(el.textContent).not.toContain('src/ghost.ts')
+    app.unmount()
+  })
+
+  it('旧帧兼容：没有 artifacts 字段时仍按参数回退，升级不能让产物凭空消失', () => {
+    const writer = member('writer', 'ok')
+    writer.tools = [
+      tool({ tool: 'write_file', argsPreview: '{"path":"src/legacy.ts"}', status: 'ok' }),
+    ]
+    const { app, el } = mount(run({ members: [writer] }))
+    expect(el.textContent).toContain('src/legacy.ts')
+    app.unmount()
+  })
+
+  it('成员卡显示交付条数：分工协同要能一眼看出谁真的交了东西', () => {
+    // 一个写了两个文件的成员 + 一个还在跑、什么都没交的成员：只有前者带标记。
+    // 「调了 20 次工具但一个文件没写」不该看起来跟真交付一样。
+    // 用 running 状态：卡体只在运行中默认展开（已结束的默认收起，见 `open` 的注释）。
+    const coder = member('coder', 'ok')
+    coder.artifacts = ['a.rs', 'b.rs']
+    const talker = member('talker', 'running')
+    talker.elapsedMs = null
+    const { app, el } = mount(run({ status: 'running', endedAtMs: null, members: [coder, talker] }))
+    const marks = el.querySelectorAll('[data-testid="agent-artifacts"]')
+    expect(marks).toHaveLength(1)
+    expect(marks[0].textContent).toContain(
+      i18n.global.t('chat.orchestration.runFileCount', { n: 2 }),
+    )
+    app.unmount()
+  })
+})
+
 describe('OrchestrationRunCard —— 分工网格与代理详情', () => {
   function runningRun(): OrchestrationRun {
     const researcher = member('researcher', 'ok')

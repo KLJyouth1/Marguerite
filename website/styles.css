@@ -322,9 +322,11 @@ body.motion .reveal-up.in{opacity:1;transform:none;}
   .stats{grid-template-columns:1fr;}
   .foot__grid{grid-template-columns:1fr;}
   .hero__actions .btn{justify-content:center;width:100%;}
-  /* 公告条在窄屏只留一句话：去掉跳转链接，避免撑成三行 */
-  .notice{padding:.45rem 2.4rem .45rem .9rem;}
-  .notice__text{flex-wrap:nowrap;gap:.4rem;font-size:.78rem;}
+  /* 公告条在窄屏改为单列块级排版：标题/说明/倒计时按行折行，
+     不再用 nowrap 把三段文字挤成互相对不齐的三列（375px 会裁字）。 */
+  .notice{padding:.55rem 2.4rem .55rem .9rem;}
+  .notice__text{display:block;width:100%;font-size:.78rem;line-height:1.55;text-align:left;overflow-wrap:anywhere;}
+  .notice__text strong{display:inline;margin-right:.3rem;}
   .notice__text a{display:none;}
   /* 命令在窄屏按空格折行（不在包名中间断开），不做横向裁切 */
   .dl__card .code{padding-right:.8rem;}

@@ -561,6 +561,24 @@ describe('useLineWorkflow', () => {
     expect(wf.retroLoading.value).toBe(false)
   })
 
+  it('复盘重试成功后清掉上一轮错误，不留下假错误态', async () => {
+    const wf = await mountWorkflow({
+      'line.retro': () => ({ ok: false, error: '运行记录暂不可读' }),
+    })
+
+    await wf.loadRetro('line-run-retry')
+    expect(wf.lastRunError.value).toBe('运行记录暂不可读')
+
+    armRpc({
+      'line.retro': () => ({ ok: true, runId: 'line-run-retry', claims: [] }),
+    })
+    await wf.loadRetro('line-run-retry')
+
+    expect(wf.retro.value?.ok).toBe(true)
+    expect(wf.lastRunError.value).toBe(null)
+    expect(wf.retroLoading.value).toBe(false)
+  })
+
   it('持久化：setSpec 落盘并可被下一个实例读回；setItem 抛错不得打断 setSpec', async () => {
     const wf = await mountWorkflow()
     wf.setSpec(specOf('要留下目标', [stageOf('swarm', 3), stageOf('solo')]))

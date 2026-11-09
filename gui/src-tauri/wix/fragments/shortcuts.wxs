@@ -16,7 +16,7 @@
         <Shortcut Id="DesktopShortcut"
                   Name="Marguerite"
                   Description="Marguerite Workbench"
-                  Target="[INSTALLDIR]Marguerite.exe"
+                  Target="[INSTALLDIR]marguerite-gui.exe"
                   WorkingDirectory="INSTALLDIR"
                   Icon="ProductIcon"
                   IconIndex="0"
@@ -32,7 +32,7 @@
         <Shortcut Id="StartMenuShortcut"
                   Name="Marguerite"
                   Description="Marguerite Workbench"
-                  Target="[INSTALLDIR]Marguerite.exe"
+                  Target="[INSTALLDIR]marguerite-gui.exe"
                   WorkingDirectory="INSTALLDIR"
                   Icon="ProductIcon"
                   IconIndex="0"
@@ -49,8 +49,8 @@
     </ComponentGroup>
 
     <!--
-      Registry entries for per-user data path (APPDATA-based).
-      The application uses %APPDATA%\Marguerite\data for writable data,
+      Registry entries for per-user data path (LOCALAPPDATA-based).
+      The application uses %LOCALAPPDATA%\Marguerite for writable data,
       so Program Files is read-only. The data directory is NOT removed
       on uninstall (user data preservation), but we register the path
       so future upgrades can reference it.
@@ -60,7 +60,7 @@
         <RegistryValue Root="HKCU"
                        Key="Software\Marguerite\Install"
                        Name="DataPath"
-                       Value="[LocalAppDataFolder]Marguerite\data"
+                       Value="[LocalAppDataFolder]Marguerite"
                        Type="string" />
         <RegistryValue Root="HKCU"
                        Key="Software\Marguerite\Install"

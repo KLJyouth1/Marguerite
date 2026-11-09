@@ -55,9 +55,9 @@ export interface PetOverlayToggleResult {
 /**
  * 切换桌面悬浮窗显隐。
  *
- * 真壳的 `pet_overlay_toggle`（gui/src-tauri/src/lib.rs）语义：窗口可见时执行 hide 并返回
- * `created: false`；否则执行 show（新建或置前）并返回 `created: true`。
- * 旧壳只有 show/hide：按上次意图取反后走既有 `setPetOverlayEnabled`，失败如实返回原因。
+ * 真壳的 `pet_overlay_toggle`（gui/src-tauri/src/lib.rs）在 `visible` 中返回命令后的
+ * 真实可见状态；`created` 只表示是否新建窗口。旧壳没有 `visible`，兼容其曾用
+ * `created` 表示显隐的返回；更旧壳只有 show/hide 时按上次意图取反。
  */
 export async function togglePetOverlay(): Promise<PetOverlayToggleResult> {
   const api = desktopApi()
@@ -65,7 +65,7 @@ export async function togglePetOverlay(): Promise<PetOverlayToggleResult> {
   try {
     if (typeof api?.petOverlayToggle === 'function') {
       const res = await api.petOverlayToggle()
-      const visible = Boolean(res?.created)
+      const visible = typeof res?.visible === 'boolean' ? res.visible : Boolean(res?.created)
       try { localStorage.setItem(OVERLAY_KEY, String(visible)) } catch { /* private mode */ }
       return { ok: true, visible }
     }

@@ -3,7 +3,6 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { readFileSync } from 'fs'
 import { resolve } from 'path'
-import { createConnection } from 'net'
 
 const APP_VERSION = (
   JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf8')) as { version: string }
@@ -23,20 +22,22 @@ const APP_VERSION = (
 // 改端口须同步该真源 + gui/src-tauri/tauri.conf.json（由 gui/src-tauri/build.rs 构建期强制校验）。
 const CONVENTIONAL_GATEWAY_PORT = 18790
 const DISCOVERY_RANGE = 24 // 18790..18813 — covers ad-hoc `--port 188xx` instances
+const FONT_ASSET_EXTENSION = /\.(woff2?|ttf|otf|eot)$/i
+// 非字体资产保留 Vite 默认 4 KiB 内联策略；字体必须始终发独立文件，
+// 否则小字体会被打进 eager CSS，绕过 manifest 的按需加载与字体目录卫生检查。
+const DEFAULT_ASSET_INLINE_LIMIT_BYTES = 4096
 
-function portAccepts(port: number, timeoutMs = 180): Promise<boolean> {
-  return new Promise((done) => {
-    const sock = createConnection({ host: '127.0.0.1', port })
-    const finish = (ok: boolean) => {
-      sock.removeAllListeners()
-      sock.destroy()
-      done(ok)
-    }
-    sock.setTimeout(timeoutMs)
-    sock.once('connect', () => finish(true))
-    sock.once('timeout', () => finish(false))
-    sock.once('error', () => finish(false))
-  })
+async function portAccepts(port: number, timeoutMs = 180): Promise<boolean> {
+  try {
+    const response = await fetch(`http://127.0.0.1:${port}/api/health`, {
+      signal: AbortSignal.timeout(timeoutMs),
+    })
+    if (!response.ok) return false
+    const health = await response.json() as { status?: unknown; engine?: unknown }
+    return health.status === 'ok' && health.engine === 'rust'
+  } catch {
+    return false
+  }
 }
 
 /** Resolve the gateway origin to proxy to. Only probes while serving (`npm run dev`). */
@@ -98,6 +99,9 @@ export default defineConfig(async ({ command }) => {
       // together on the user's disk, and this build ships inside the installer.
       // Measured on the published 0.2.17 MSI: 206/206 maps carried sources.
       sourcemap: false,
+      assetsInlineLimit: (filePath) => (
+        FONT_ASSET_EXTENSION.test(filePath) ? false : DEFAULT_ASSET_INLINE_LIMIT_BYTES
+      ),
       rollupOptions: {
         output: {
           assetFileNames: (assetInfo) => {
@@ -106,7 +110,7 @@ export default defineConfig(async ({ command }) => {
             if (/\.(png|jpe?g|gif|svg|webp|ico)$/i.test(assetInfo.name || '')) {
               return `assets/img/[name]-[hash][extname]`
             }
-            if (/\.(woff2?|ttf|otf|eot)$/i.test(assetInfo.name || '')) {
+            if (FONT_ASSET_EXTENSION.test(assetInfo.name || '')) {
               return `assets/fonts/[name]-[hash][extname]`
             }
             return `assets/[name]-[hash][extname]`

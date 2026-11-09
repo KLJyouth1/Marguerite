@@ -92,8 +92,9 @@ impl PagingEngine {
         for (idx, msg) in messages.iter().enumerate() {
             let text = render_message(msg);
             // 单条消息超限 → 立即独立分页
-            if text.len() > self.options.max_chars {
-                self.flush(&mut pages, &mut buffer, buffer_start, idx, &text);
+            if char_count(&text) > self.options.max_chars {
+                // 先只冲刷此前的小消息；超长原文归摘要页，不能再留一份全文页。
+                self.flush(&mut pages, &mut buffer, buffer_start, idx, "");
                 pages.push(self.summary_page(pages.len(), idx, &text));
                 buffer_start = idx + 1;
                 continue;
@@ -110,7 +111,7 @@ impl PagingEngine {
             buffer.push_str(&text);
             buffer.push('\n');
             // 缓冲超限 → 分页
-            if buffer.len() >= self.options.max_chars {
+            if char_count(&buffer) >= self.options.max_chars {
                 self.flush(&mut pages, &mut buffer, buffer_start, idx, "");
                 buffer_start = idx + 1;
             }
@@ -139,21 +140,25 @@ impl PagingEngine {
 
     /// 汇总全部页的 token 估算
     pub fn total_chars(&self, pages: &[ContextPage]) -> usize {
-        pages.iter().map(|p| p.effective().len()).sum()
+        pages.iter().map(|p| char_count(p.effective())).sum()
     }
 
     /// 折叠超过阈值的页（预算压缩入口）
     pub fn collapse_excess(&self, pages: &mut [ContextPage], max_total: usize) {
         let mut total = self.total_chars(pages);
         // 优先折叠大页
-        pages.sort_by_key(|p| std::cmp::Reverse(p.content.len()));
+        pages.sort_by_key(|p| std::cmp::Reverse(char_count(&p.content)));
         for page in pages.iter_mut().filter(|p| p.expanded) {
             if total <= max_total {
                 break;
             }
             if let Some(summary) = &page.summary {
-                page.expanded = false;
-                total = total.saturating_sub(page.content.len() - summary.len());
+                let before = char_count(&page.content);
+                let after = char_count(summary);
+                if after < before {
+                    page.expanded = false;
+                    total = total.saturating_sub(before - after);
+                }
             }
         }
         pages.sort_by_key(|p| p.id);
@@ -175,7 +180,7 @@ impl PagingEngine {
     /// 本地摘要：保留开头与结尾
     fn local_summary(text: &str) -> String {
         let limit = 200;
-        if text.len() <= limit * 2 {
+        if char_count(text) <= limit * 2 {
             return text.to_string();
         }
         let head: String = text.chars().take(limit).collect();
@@ -217,6 +222,11 @@ impl PagingEngine {
             buffer.push_str(extra);
         }
     }
+}
+
+/// 统一按 Unicode 字符计数，避免多字节文本把字节数误当字符预算。
+fn char_count(text: &str) -> usize {
+    text.chars().count()
 }
 
 /// 将消息渲染为文本
@@ -282,6 +292,43 @@ mod tests {
         let pages = engine.paginate(&messages);
         assert!(pages.iter().any(|p| p.kind == PageKind::Summary));
         assert!(pages.iter().any(|p| !p.expanded));
+    }
+
+    #[test]
+    fn overlong_message_has_one_summary_page_without_duplicate_full_text() {
+        let engine = PagingEngine::new(PagingOptions::default());
+        let big = "x".repeat(10_000);
+        let pages = engine.paginate(&[user(&big)]);
+        assert_eq!(pages.len(), 1, "不得同时留下摘要页和完整页: {pages:?}");
+        assert_eq!(pages[0].kind, PageKind::Summary);
+        assert!(engine.total_chars(&pages) < char_count(&big));
+    }
+
+    #[test]
+    fn budgets_use_characters_not_utf8_bytes() {
+        let engine = PagingEngine::new(PagingOptions {
+            max_chars: 9,
+            semantic_split: false,
+        });
+        // `[user] 你好` 是 9 字符但 13 字节，不应被误判为超长。
+        let pages = engine.paginate(&[user("你好")]);
+        assert!(pages.iter().all(|p| p.kind == PageKind::Content));
+    }
+
+    #[test]
+    fn collapse_skips_summary_that_does_not_save_space() {
+        let engine = PagingEngine::new(PagingOptions::default());
+        let mut pages = vec![ContextPage {
+            id: 0,
+            kind: PageKind::Summary,
+            content: "abc".into(),
+            summary: Some("abc".into()),
+            title: None,
+            expanded: true,
+        }];
+        engine.collapse_excess(&mut pages, 0);
+        assert!(pages[0].expanded, "无节省的摘要不得触发下溢或假折叠");
+        assert_eq!(engine.total_chars(&pages), 3);
     }
 
     #[test]

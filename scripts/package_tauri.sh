@@ -25,7 +25,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 2
 
 WIX_DIR="/c/Program Files (x86)/WiX Toolset v3.14/bin"
-NSIS_DIR="/c/Users/Administrator/AppData/Local/tauri/NSIS"
+NSIS_DIR="$HOME/AppData/Local/tauri/NSIS"
 CARGO_BIN="$HOME/.cargo/bin"
 
 MODE="both"
@@ -72,8 +72,9 @@ fi
 
 # ── 步骤 1：移走累积的包内前端（避免旧 index-*.js 混进安装包）──────────────
 if [ -d target/release/webui/dist ]; then
-  stale="/d/marg_audit_target/stale/webui-dist-$(date +%H%M%S)"
-  mkdir -p /d/marg_audit_target/stale
+  stale_root="target/stale"
+  stale="$stale_root/webui-dist-$(date +%Y%m%d-%H%M%S)-$$"
+  mkdir -p "$stale_root" || fail "无法创建 $stale_root"
   mv target/release/webui/dist "$stale" || fail "无法移走 target/release/webui/dist"
   echo "[STEP] 已把累积的包内前端移到 $stale"
 fi
@@ -93,13 +94,24 @@ dst_asset=$(grep -o 'assets/index-[A-Za-z0-9_-]*\.js' "$dst/index.html" | head -
 [ "$dst_count" = "$src_count" ] || fail "包内前端 $dst_count 文件 ≠ 仓库 $src_count（仍有累积或漏拷）"
 ok "包内前端: $dst_count 文件 · $dst_asset（与仓库逐项一致）"
 
-# ── 步骤 4：指纹 ────────────────────────────────────────────────────────────
+# ── 步骤 4：产物存在性 + 指纹 ────────────────────────────────────────────────
 echo
 echo "===== 安装包指纹 ====="
+nsis_count=0
+msi_count=0
 for f in target/release/bundle/nsis/*.exe target/release/bundle/msi/*.msi; do
   [ -f "$f" ] || continue
   case "$f" in *0.2.13*|*0.2.12*|*0.2.16*) continue;; esac
+  [ -s "$f" ] || fail "安装包为空: $f"
+  case "$f" in
+    target/release/bundle/nsis/*) nsis_count=$((nsis_count + 1)) ;;
+    target/release/bundle/msi/*) msi_count=$((msi_count + 1)) ;;
+  esac
   size=$(stat -c %s "$f")
   hash=$(sha256sum "$f" | cut -d' ' -f1)
   printf '%s\n  %s B  sha256=%s\n' "$f" "$size" "$hash"
 done
+[ "$nsis_count" -gt 0 ] || fail "tauri 返回成功但没有 NSIS 安装包"
+if [ "$MODE" = "both" ]; then
+  [ "$msi_count" -gt 0 ] || fail "tauri 返回成功但没有 MSI 安装包"
+fi

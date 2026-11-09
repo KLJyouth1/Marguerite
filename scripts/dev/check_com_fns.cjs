@@ -1,6 +1,8 @@
+const path = require('path');
+const REPO_ROOT = path.resolve(__dirname, '..', '..').replace(/\\/g, '/');
 // 检查 com.rs 的 generate 函数签名与循环结构（找进度事件注入点）
 const fs = require('fs');
-const src = fs.readFileSync('D:/Downloads/Marguerite/core/src/desktop_automation/com.rs', 'utf8');
+const src = fs.readFileSync(REPO_ROOT + '/core/src/desktop_automation/com.rs', 'utf8');
 // 找 pub fn
 const fns = [...src.matchAll(/pub fn \w+\([^)]*\)/g)].map(m => m[0]);
 console.log('公开函数:');

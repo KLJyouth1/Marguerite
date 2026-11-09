@@ -284,13 +284,13 @@ async fn handle_jsonrpc_request(body: &str, registry: &ToolRegistry) -> String {
 
 /// 处理 tools/list 方法
 fn handle_tools_list(id: Option<serde_json::Value>, registry: &ToolRegistry) -> String {
-    let tool_names = registry.list_tools();
-    let tools: Vec<McpTool> = tool_names
-        .iter()
-        .map(|name| McpTool {
-            name: name.clone(),
-            description: String::new(),
-            input_schema: serde_json::Value::Null,
+    let tools: Vec<McpTool> = registry
+        .describe_local_tools()
+        .into_iter()
+        .map(|(name, description, input_schema)| McpTool {
+            name,
+            description,
+            input_schema,
         })
         .collect();
 
@@ -484,6 +484,27 @@ mod tests {
         let tools = json["result"]["tools"].as_array().unwrap();
         assert!(!tools.is_empty());
         assert!(tools.iter().any(|t| t["name"] == "echo"));
+    }
+
+    #[test]
+    fn test_tools_list_contains_only_dispatchable_local_metadata() {
+        let mut registry = ToolRegistry::new();
+        registry.register_local(Box::new(EchoTool));
+        let mut client = crate::mcp::client::McpClient::new("http://localhost:8080");
+        client.tools_cache = vec![McpTool {
+            name: "remote".to_string(),
+            description: "not dispatchable through this server".to_string(),
+            input_schema: serde_json::json!({"type":"object"}),
+        }];
+        registry.add_mcp_client(Arc::new(client));
+
+        let response = handle_tools_list(Some(serde_json::json!(1)), &registry);
+        let json: serde_json::Value = serde_json::from_str(&response).unwrap();
+        let tools = json["result"]["tools"].as_array().unwrap();
+        assert_eq!(tools.len(), 1, "远端 MCP 名称不能经本地执行入口派发");
+        assert_eq!(tools[0]["name"], "echo");
+        assert_eq!(tools[0]["description"], "Echo tool for testing");
+        assert_eq!(tools[0]["input_schema"]["type"], "object");
     }
 
     #[test]

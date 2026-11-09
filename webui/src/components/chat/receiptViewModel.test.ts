@@ -5,6 +5,7 @@ import {
   missingArtifacts,
   receiptCounts,
   receiptTone,
+  isAcceptedUnverified,
   sortGaps,
   verificationCounts,
   type TaskReceipt,
@@ -43,8 +44,32 @@ describe('receiptTone', () => {
     expect(receiptTone('failed')).toBe('danger')
     expect(receiptTone('unknown')).toBe('warn')
     expect(receiptTone('unverified')).toBe('muted')
+    expect(receiptTone('delivered')).toBe('ok')
+    expect(receiptTone('not_delivered')).toBe('danger')
     // 缺失状态一律按「未验证」处理，绝不默认成通过
     expect(receiptTone(undefined)).toBe('muted')
+  })
+
+  it('never folds a human acceptance into the completion tone', () => {
+    // Q2：人工接受是独立终态，视觉上必须与「通过/已交付」区分。
+    expect(receiptTone('accepted_unverified')).toBe('accepted')
+  })
+})
+
+describe('isAcceptedUnverified', () => {
+  it('recognises the acceptance record and the terminal status', () => {
+    expect(isAcceptedUnverified(receipt())).toBe(false)
+    expect(isAcceptedUnverified(receipt({
+      terminalStatus: 'accepted_unverified',
+      acceptance: {
+        status: 'accepted_unverified',
+        acceptedBy: 'owner',
+        acceptedAt: '2026-11-09T10:00:00Z',
+        missing: ['no_verification'],
+      },
+    }))).toBe(true)
+    // 字段缺席（旧会话）→ 不推断、不回填
+    expect(isAcceptedUnverified(receipt({ terminalStatus: undefined, acceptance: undefined }))).toBe(false)
   })
 })
 
@@ -63,8 +88,33 @@ describe('hasReceiptContent', () => {
       },
       changes: [],
       artifacts: [],
+      // 纯聊天回合也没有验证记录；有 checks 的回合由下面那条用例覆盖。
+      verification: { status: 'unverified', passedChecks: 0, checks: [] },
     })
     expect(hasReceiptContent(quiet)).toBe(false)
+  })
+
+  it('keeps a verification-only turn visible so the acceptance can be shown', () => {
+    const verificationOnly = receipt({
+      counts: {
+        userTurns: 1,
+        assistantTurns: 1,
+        toolCalls: 0,
+        toolFailures: 0,
+        toolUnknown: 0,
+        changes: 0,
+        artifacts: 0,
+        artifactsPresent: 0,
+      },
+      changes: [],
+      artifacts: [],
+      verification: {
+        status: 'failed',
+        passedChecks: 0,
+        checks: [{ tool: 'shell_exec', command: 'bash scripts/verify.sh', ok: false, elapsedMs: 1200 }],
+      },
+    })
+    expect(hasReceiptContent(verificationOnly)).toBe(true)
   })
 
   it('shows the card when anything was touched', () => {

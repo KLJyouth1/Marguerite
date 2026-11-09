@@ -124,8 +124,7 @@ def self_test() -> int:
     import shutil
     import tempfile
 
-    root = Path(r"E:/temp")
-    scratch = Path(tempfile.mkdtemp(prefix="check-doc-size-selftest-", dir=root if root.is_dir() else None))
+    scratch = Path(tempfile.mkdtemp(prefix="check-doc-size-selftest-"))
     print(f"[INFO] self-test scratch: {scratch}")
     try:
         big = scratch / "docs" / "agents" / "gotchas"
@@ -134,21 +133,21 @@ def self_test() -> int:
         oversize.write_bytes(b"# t\n" + b"x" * (LIMIT + 1))
         undersize = big / "fine.md"
         undersize.write_text("# t\nok\n", encoding="utf-8")
-        c, bad = check_volumes([oversize, undersize])
-        r1 = "PASS" if (c == 2 and bad == 1) else "FAIL"
-        print(f"[{r1}] self-test axis1: oversized volume detected ({bad}/2)")
-
-        scar_dir = scratch / "docs"
-        scar_dir.mkdir(parents=True, exist_ok=True)
-        broken = scar_dir / "broken.md"
-        broken.write_text("config lives at $1marguerite/config\n", encoding="utf-8")
-        clean = scar_dir / "clean.md"
-        clean.write_text("a laptop costs $1299 and revenue is $1.2M -- no path word\n"
-                         "uses `lang.$1` in code, which is also fine\n", encoding="utf-8")
-        names = [str(broken.relative_to(scratch)), str(clean.relative_to(scratch))]
         old_root = globals()["REPO_ROOT"]
         globals()["REPO_ROOT"] = scratch
         try:
+            c, bad = check_volumes([oversize, undersize])
+            r1 = "PASS" if (c == 2 and bad == 1) else "FAIL"
+            print(f"[{r1}] self-test axis1: oversized volume detected ({bad}/2)")
+
+            scar_dir = scratch / "docs"
+            scar_dir.mkdir(parents=True, exist_ok=True)
+            broken = scar_dir / "broken.md"
+            broken.write_text("config lives at $1marguerite/config\n", encoding="utf-8")
+            clean = scar_dir / "clean.md"
+            clean.write_text("a laptop costs $1299 and revenue is $1.2M -- no path word\n"
+                             "uses `lang.$1` in code, which is also fine\n", encoding="utf-8")
+            names = [str(broken.relative_to(scratch)), str(clean.relative_to(scratch))]
             _, hits, _ = check_scar(names)
         finally:
             globals()["REPO_ROOT"] = old_root
@@ -168,10 +167,12 @@ def main(argv: list[str]) -> int:
     # ---- axis 1: volume size -------------------------------------------------
     if not VOLUME_ROOT.is_dir():
         print(f"[FAIL] could-not-verify {VOLUME_ROOT} is missing")
+        print("SCANNED=0")
         return 2
     volumes = [p for p in VOLUME_ROOT.rglob("*.md") if p.is_file()]
     if not volumes:
         print("[FAIL] could-not-verify no markdown volumes under docs/agents/")
+        print("SCANNED=0")
         return 2
     count, vol_bad = check_volumes(volumes)
     print(f"[INFO] volume-scope files={count} root=docs/agents/**/*.md "
@@ -191,13 +192,16 @@ def main(argv: list[str]) -> int:
     if proc.returncode != 0:
         print("[FAIL] could-not-verify git ls-files failed: "
               + proc.stderr.decode("utf-8", "replace").strip()[:200])
+        print("SCANNED=0")
         return 2
     names = [n.decode("utf-8", "surrogateescape") for n in proc.stdout.split(b"\x00") if n]
     if not names:
         print("[FAIL] could-not-verify git ls-files returned no markdown -- not a pass")
+        print("SCANNED=0")
         return 2
     files_checked, hits, scar_bad = check_scar(names)
     bad_total += scar_bad
+    print(f"SCANNED={files_checked}")
     if files_checked == 0:
         print("[FAIL] path-substitution could-not-verify 0 readable files out of the listing")
         return 2

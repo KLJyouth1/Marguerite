@@ -1,0 +1,10 @@
+{
+  "task_id": "turn-a16af9c2-aa9d-4fbf-9e5b-d973faac0d6a",
+  "session_id": "preflight-reject-1794049739036",
+  "title": "模型接入预检：请返回一段短文本。",
+  "status": "failed",
+  "completed_steps": [],
+  "side_effects": [],
+  "total_steps": 0,
+  "updated_at": 1794049739715
+}

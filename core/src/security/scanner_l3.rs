@@ -213,21 +213,20 @@ impl GuardrailScanner {
             ));
         }
 
-        // 3) 凭证目录（按组件名）：.ssh/.aws/.gnupg 直接拒绝；.git 需审批
-        if writing {
-            for comp in target.components() {
-                let name = comp.as_os_str().to_string_lossy();
-                if CREDENTIAL_DIRS.contains(&name.as_ref()) {
-                    return GuardrailVerdict::deny(&format!(
-                        "target under credential dir: {}",
-                        name
-                    ));
-                }
-                if name == ".git" {
-                    return GuardrailVerdict::approve(
-                        "writing inside .git workspace metadata requires approval",
-                    );
-                }
+        // 3) 凭证目录（按组件名）：.ssh/.aws/.gnupg 读与写都直接拒绝；
+        // .git 的内容不当然等于密钥，只有写入才需审批。目录名在 Windows 可任意大小写。
+        for comp in target.components() {
+            let name = comp.as_os_str().to_string_lossy().to_ascii_lowercase();
+            if CREDENTIAL_DIRS.contains(&name.as_str()) {
+                return GuardrailVerdict::deny(&format!(
+                    "target under credential dir: {}",
+                    name
+                ));
+            }
+            if writing && name == ".git" {
+                return GuardrailVerdict::approve(
+                    "writing inside .git workspace metadata requires approval",
+                );
             }
         }
 
@@ -437,6 +436,20 @@ mod tests {
             p("/home/u/proj"),
         );
         assert_eq!(v.severity, GuardrailSeverity::Deny);
+    }
+
+    #[test]
+    fn denies_reading_credential_directories_case_insensitively() {
+        for target in [
+            "/home/u/proj/.ssh/id_rsa",
+            "/home/u/proj/.aws/credentials",
+            "/home/u/proj/.gnupg/secring.gpg",
+            "/home/u/proj/.SSH/id_rsa",
+            "/home/u/proj/.AWS/credentials",
+        ] {
+            let v = g().check(OpKind::Read, p(target), p("/home/u/proj"));
+            assert_eq!(v.severity, GuardrailSeverity::Deny, "应拒绝读取 {target}");
+        }
     }
 
     #[test]

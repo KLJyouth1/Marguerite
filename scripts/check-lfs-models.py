@@ -71,8 +71,8 @@ def verify_against_manifest(
         return [], [f"manifest unreadable/non-JSON: {manifest}: {exc}"]
 
     entries = spec.get("files") or []
-    if not isinstance(entries, list):
-        return [], [f"manifest has no 'files' list: {manifest}"]
+    if not isinstance(entries, list) or not entries:
+        return [], [f"manifest has no non-empty 'files' list: {manifest}"]
 
     ok: list[str] = []
     problems: list[str] = []
@@ -132,17 +132,16 @@ def main(argv: list[str] | None = None) -> int:
     any_problem = False
     for root in normalized:
         print(f"[router-guard] bundle root: {root}")
-        manifest = (
-            Path(args.manifest) if args.manifest else find_manifest(root)
-        )
+        if not root.is_dir():
+            print(f"[router-guard]   ERROR: bundle root does not exist: {root}", file=sys.stderr)
+            any_problem = True
+            continue
+        manifest = Path(args.manifest) if args.manifest else find_manifest(root)
         if manifest is None or not manifest.is_file():
-            print(f"[router-guard]   no {MANIFEST_NAME} found — falling back to pointer scan")
-            still_bad = any(_is_pointer(p) for p in root.rglob("*") if p.is_file())
-            if still_bad:
-                print("[router-guard]   ERROR: LFS pointer files present", file=sys.stderr)
-                any_problem = True
-            else:
-                print("[router-guard]   OK (no pointers found)")
+            # No manifest means sizes and hashes cannot be verified. A pointer-only
+            # scan of an empty or partial directory is not evidence of completeness.
+            print(f"[router-guard]   ERROR: no readable {MANIFEST_NAME} found", file=sys.stderr)
+            any_problem = True
             continue
 
         ok, problems = verify_against_manifest(manifest, root, size_only=args.size_only)

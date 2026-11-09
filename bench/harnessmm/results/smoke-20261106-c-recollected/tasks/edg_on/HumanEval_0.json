@@ -1,0 +1,59 @@
+{
+  "task_id": "HumanEval/0",
+  "arm": "edg_on",
+  "model_calls": 2,
+  "actor_tokens": 3945,
+  "prompt_tokens": 1115,
+  "total_tokens": 5060,
+  "usage_estimated": false,
+  "attempts": 1,
+  "repairs": 0,
+  "test_runs": 1,
+  "submit_runs": 1,
+  "skipped_callbacks": 2,
+  "human_interventions": 0,
+  "pass_at_1": true,
+  "compile_pass": true,
+  "test_pass": true,
+  "success": true,
+  "submitted": true,
+  "artifact_complete": true,
+  "required_steps_complete": true,
+  "protocol_errors": [
+    "INVALID_TOOL_CALL"
+  ],
+  "guard_events": [
+    {
+      "node_id": "edg-1-run-tests",
+      "action": "run_tests",
+      "hit": true,
+      "reason": "HIT"
+    },
+    {
+      "node_id": "edg-2-submit",
+      "action": "submit",
+      "hit": true,
+      "reason": "HIT"
+    }
+  ],
+  "test_history": [
+    {
+      "attempt": 1,
+      "reused": true,
+      "compile_pass": true,
+      "test_pass": true,
+      "exit_code": 0,
+      "stdout": "HUMANEVAL_TEST_PASS\n",
+      "stderr": "",
+      "duration_ms": 126.372,
+      "solution_sha256": "fbdd4ada847e8d0db176852fceb8b8d184163ab44207e1ae0e49521c6b2ba63a"
+    }
+  ],
+  "initial_code": "from typing import List\n\ndef has_close_elements(numbers: List[float], threshold: float) -> bool:\n    sorted_numbers = sorted(numbers)\n    for i in range(1, len(sorted_numbers)):\n        if sorted_numbers[i] - sorted_numbers[i-1] < threshold:\n            return True\n    return False",
+  "final_code": "from typing import List\n\ndef has_close_elements(numbers: List[float], threshold: float) -> bool:\n    sorted_numbers = sorted(numbers)\n    for i in range(1, len(sorted_numbers)):\n        if sorted_numbers[i] - sorted_numbers[i-1] < threshold:\n            return True\n    return False",
+  "raw_response_paths": [
+    "raw/edg_on/HumanEval_0/call-001.json",
+    "raw/edg_on/HumanEval_0/call-002.json"
+  ],
+  "tested_solution_hash": "fbdd4ada847e8d0db176852fceb8b8d184163ab44207e1ae0e49521c6b2ba63a"
+}

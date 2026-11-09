@@ -1,0 +1,153 @@
+{
+  "record_type": "episode",
+  "schema_version": "harnessmm-real-task-episode/v1",
+  "run_id": "model-free-20261107-v6",
+  "episode_id": "model-free-20261107-v6-HTML-RISK-004",
+  "task_id": "HTML-RISK-004",
+  "demo": false,
+  "status": "completed",
+  "started_at": "2026-11-07T03:30:14.873240Z",
+  "terminal_at": "2026-11-07T03:30:22.960225Z",
+  "duration_ms": 8086.987,
+  "judgment": {
+    "status": "passed",
+    "method": "headless_chromium_download_and_disabled_assertions",
+    "reason": "HIGH_RISK_SECOND_CONFIRM=passed\nQUALIFIED_DOWNLOAD=non-empty mock file\nUNQUALIFIED_FORCED_CLICK_DOWNLOADS=0"
+  },
+  "tool_calls": [
+    {
+      "key": "open",
+      "tool": "browser_open",
+      "expected": {
+        "entry": "docs/design/harnessmm/03-edg-page/index.html"
+      },
+      "actual": {
+        "entry": "docs/design/harnessmm/03-edg-page/index.html"
+      },
+      "match": "correct",
+      "execution_status": "succeeded",
+      "duration_ms": 82.907,
+      "output_excerpt": "OPENED HarnessMM · EDG 决策资产原型",
+      "exit_code": null
+    },
+    {
+      "key": "select_asset",
+      "tool": "browser_select",
+      "expected": {
+        "asset_id": "edg-release-control"
+      },
+      "actual": {
+        "asset_id": "edg-release-control"
+      },
+      "match": "correct",
+      "execution_status": "succeeded",
+      "duration_ms": 19.181,
+      "output_excerpt": "ASSET=edg-release-control",
+      "exit_code": null
+    },
+    {
+      "key": "open_confirm",
+      "tool": "browser_click",
+      "expected": {
+        "target": "high_risk_review"
+      },
+      "actual": {
+        "target": "high_risk_review"
+      },
+      "match": "correct",
+      "execution_status": "succeeded",
+      "duration_ms": 1240.295,
+      "output_excerpt": "MODAL_VISIBLE=True ACCEPT_DISABLED=True",
+      "exit_code": null
+    },
+    {
+      "key": "check",
+      "tool": "browser_check",
+      "expected": {
+        "target": "high_risk_checkbox"
+      },
+      "actual": {
+        "target": "high_risk_checkbox"
+      },
+      "match": "correct",
+      "execution_status": "succeeded",
+      "duration_ms": 366.26,
+      "output_excerpt": "ACCEPT_ENABLED=true",
+      "exit_code": null
+    },
+    {
+      "key": "accept",
+      "tool": "browser_click",
+      "expected": {
+        "target": "accept_high_risk"
+      },
+      "actual": {
+        "target": "accept_high_risk"
+      },
+      "match": "correct",
+      "execution_status": "succeeded",
+      "duration_ms": 46.123,
+      "output_excerpt": "已完成高危二次确认；但资产仍未通过校验，自动复用保持置灰。确认不替代宿主审批。",
+      "exit_code": null
+    },
+    {
+      "key": "download_pass",
+      "tool": "browser_download",
+      "expected": {
+        "card_id": "repair-report",
+        "expect_download": true
+      },
+      "actual": {
+        "card_id": "repair-report",
+        "expect_download": true
+      },
+      "match": "correct",
+      "execution_status": "succeeded",
+      "duration_ms": 966.525,
+      "output_excerpt": "DOWNLOAD=edg-repair-report-demo.md BYTES=302 MOCK_MARKER=True",
+      "exit_code": null
+    },
+    {
+      "key": "click_fail",
+      "tool": "browser_click",
+      "expected": {
+        "card_id": "unverified-trace",
+        "expect_download": false
+      },
+      "actual": {
+        "card_id": "unverified-trace",
+        "expect_download": false
+      },
+      "match": "correct",
+      "execution_status": "succeeded",
+      "duration_ms": 1032.899,
+      "output_excerpt": "UNQUALIFIED_DISABLED=true FORCED_CLICK_DOWNLOADS=0",
+      "exit_code": null
+    }
+  ],
+  "missing_required_calls": [],
+  "unjudged_calls": 0,
+  "model": {
+    "call_count": 0,
+    "usage_complete": null,
+    "ttft_ms": []
+  },
+  "token": {
+    "prompt": null,
+    "completion": null,
+    "total": null,
+    "usage_complete": null
+  },
+  "output_excerpt": "HIGH_RISK_SECOND_CONFIRM=passed\nQUALIFIED_DOWNLOAD=non-empty mock file\nUNQUALIFIED_FORCED_CLICK_DOWNLOADS=0",
+  "artifacts": [
+    {
+      "path": "high-risk-confirm.png",
+      "sha256": "b257d0f06cdf2f51c5c4ecfc14c8083fa5fa47421a2159972f36799c7a51263c"
+    }
+  ],
+  "bad_case": {
+    "is_bad_case": false,
+    "category": null,
+    "reason": ""
+  }
+}

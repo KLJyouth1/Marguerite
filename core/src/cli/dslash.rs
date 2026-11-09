@@ -231,7 +231,7 @@ pub enum SlashParseError {
 
 /// 解析一条斜杠命令（纯函数，无 I/O）。
 ///
-/// 非 DSH 7 类命令（如 `/exit` `/help` 等）返回 `Err(SlashParseError::NotDsh)`，
+/// 非 DSH 8 类命令（如 `/exit` `/help` 等）返回 `Err(SlashParseError::NotDsh)`，
 /// 由上层（repl.handle_slash）继续走原有分支。
 pub fn parse_dslash(input: &str) -> Result<DshSlashCommand, SlashParseError> {
     let raw = input.trim().to_string();
@@ -618,7 +618,7 @@ pub fn publish_dslash_event(bus: &EventBus, cmd: &DshSlashCommand, session: &str
 mod tests {
     use super::*;
 
-    /// T-1.3 TR-R1：10 个 case 覆盖 7 条命令 + 默认值变体
+    /// T-1.3 TR-R1：覆盖 8 条命令 + 默认值与参数变体
     #[test]
     fn parse_8_slash_commands_all_kinds() {
         // modlens
@@ -753,6 +753,7 @@ mod tests {
 
         // schedule
         let c = parse_dslash("/schedule").unwrap();
+        assert_eq!(c.kind, DshSlashKind::Schedule);
         assert_eq!(c.payload, DshSlashPayload::Schedule(ScheduleCmd::List));
         let c = parse_dslash("/schedule after 600 休息一下").unwrap();
         assert_eq!(

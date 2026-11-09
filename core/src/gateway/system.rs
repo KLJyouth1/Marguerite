@@ -22,7 +22,10 @@ pub fn health(ctx: &GatewayContext) -> Value {
         .unwrap_or(Value::Null);
     // 密钥是否已配置必须按**生效档案**判断（与 `config.get.llm` 同源），
     // 否则切换 provider 后 health 仍按启动快照报「已配置 / 未配置」，又是一处双源。
-    let cfg = Config::load().unwrap_or_else(|_| ctx.config.clone());
+    let (cfg, config_error) = match Config::load() {
+        Ok(cfg) => (cfg, None),
+        Err(e) => (ctx.config.clone(), Some(e.to_string())),
+    };
     let effective = crate::model::selector::apply_effective_model(&cfg);
     json!({
         "status": "ok",
@@ -32,6 +35,8 @@ pub fn health(ctx: &GatewayContext) -> Value {
         "uptime_ms": ctx.started_at.elapsed().as_millis(),
         "data_dir": Config::data_dir().to_string_lossy(),
         "api_key_configured": !effective.model.api_key.is_empty(),
+        "config_degraded": config_error.is_some(),
+        "config_error": config_error,
         "sidecar": sidecar,
         // W7：写入量自观测。放在 health 而不是心跳上 —— 它要开三个只读库连接
         // 回读 journal 模式，秒级轮询它本身就是新的噪声。
@@ -48,9 +53,17 @@ pub fn health(ctx: &GatewayContext) -> Value {
 /// 两枚互相矛盾的胶囊 —— 一个读 `config.get`（active 档案），一个读启动快照
 /// （`config.yaml` / 旧档案）。这里统一到 `effective_model_fields`。
 pub fn system_status(ctx: &GatewayContext) -> Value {
-    // 读磁盘最新配置（切换模型后立即可见），读不到时回退启动快照。
-    let cfg = Config::load().unwrap_or_else(|_| ctx.config.clone());
+    // 读磁盘最新配置（切换模型后立即可见）；失败时可以展示启动快照，但必须标明降级。
+    let (cfg, config_error) = match Config::load() {
+        Ok(cfg) => (cfg, None),
+        Err(e) => (ctx.config.clone(), Some(e.to_string())),
+    };
     let (provider, model_name, base_url) = crate::model::selector::effective_model_fields(&cfg);
+    let model_source = if Config::active_profile_identity().is_some() {
+        "models.json:active"
+    } else {
+        "config.yaml"
+    };
     json!({
         "status": "ok",
         "version": env!("CARGO_PKG_VERSION"),
@@ -59,7 +72,9 @@ pub fn system_status(ctx: &GatewayContext) -> Value {
         "model": model_name,
         "base_url": base_url,
         // 让前端/诊断能说清「这个值从哪来」，而不是再猜第二个来源。
-        "model_source": "models.json:active",
+        "model_source": model_source,
+        "config_degraded": config_error.is_some(),
+        "config_error": config_error,
         "engine": "rust",
     })
 }
@@ -87,7 +102,7 @@ pub fn system_status(ctx: &GatewayContext) -> Value {
 /// 本函数因此直接 await [`crate::doctor::run_doctor_with_config_probe_async`]：
 /// 探针由当前 slow runtime 驱动，全程无 `block_on`，因此既能跑在 worker 线程上，
 /// 又不会拖住承载 WebSocket 的那个 runtime（见 `server.rs` 的 `SLOW_RUNTIME`）。
-pub async fn doctor_status(ctx: &GatewayContext, params: &Value) -> Value {
+pub async fn doctor_status(_ctx: &GatewayContext, params: &Value) -> Value {
     let probe = params
         .get("probe")
         .and_then(Value::as_bool)
@@ -98,7 +113,20 @@ pub async fn doctor_status(ctx: &GatewayContext, params: &Value) -> Value {
     } else {
         crate::doctor::connectivity::AuthProbeTier::Off
     };
-    let report = crate::doctor::run_doctor_with_config_probe_async(&ctx.config, tier).await;
+    let cfg = match Config::load() {
+        Ok(cfg) => cfg,
+        Err(e) => {
+            return json!({
+                "status": "DEGRADED",
+                "ok": false,
+                "code": "CONFIG_LOAD_FAILED",
+                "detail": format!("配置读取失败，未使用启动旧快照冒充当前诊断对象: {e}"),
+                "items": [],
+            })
+        }
+    };
+    let effective = crate::model::selector::apply_effective_model(&cfg);
+    let report = crate::doctor::run_doctor_with_config_probe_async(&effective, tier).await;
     // run_doctor 输出的是可解析 JSON 字符串；解析失败时按诚实原则回退为错误对象，
     // 而非静默返回空/假成功。
     serde_json::from_str(&report).unwrap_or_else(|e| {
@@ -347,6 +375,29 @@ mod tests {
         assert!(value.get("status").and_then(Value::as_str).is_some());
     }
 
+    #[tokio::test]
+    async fn config_read_failure_is_visible_and_doctor_does_not_use_stale_config() {
+        let _serial = crate::tests::test_serialization::lock().await;
+        let dir =
+            std::env::temp_dir().join(format!("mgt-config-read-failure-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        Config::set_config_dir_override(dir.clone());
+        std::fs::write(dir.join("config.yaml"), b"{ not yaml").unwrap();
+        let gateway_ctx = ctx();
+
+        let status = system_status(&gateway_ctx);
+        assert_eq!(status["config_degraded"], true);
+        assert!(!status["config_error"].as_str().unwrap().is_empty());
+        let health = health(&gateway_ctx);
+        assert_eq!(health["config_degraded"], true);
+        let doctor = doctor_status(&gateway_ctx, &json!({})).await;
+        assert_eq!(doctor["ok"], false);
+        assert_eq!(doctor["code"], "CONFIG_LOAD_FAILED");
+        assert_eq!(doctor["status"], "DEGRADED");
+
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
     /// 2026-11-02 根因验收（provider 双源）：真机顶栏同时出现
     /// 「deepseek-v4-flash · deepseek」与「deepseek-v4-flash · dsh」。
     /// 前者读 `config.get`（models.json active），后者读启动快照（config.yaml）。
@@ -381,7 +432,8 @@ mod tests {
                     "label": "deepseek",
                     "provider": "deepseek",
                     "base_url": "https://api.deepseek.com",
-                    "model": "deepseek-v4-flash"
+                    "model": "deepseek-v4-flash",
+                    "wire_api": "responses"
                 }
             }
         });
@@ -416,6 +468,7 @@ mod tests {
         );
         assert_eq!(status["model"], "deepseek-v4-flash");
         assert_eq!(status["model_source"], "models.json:active");
+        assert_eq!(cfg["llm"]["wire_api"], "responses");
         assert_eq!(models_list["current"]["source"], "models.json:active");
         let _ = std::fs::remove_dir_all(dir);
     }

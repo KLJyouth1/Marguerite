@@ -1,5 +1,7 @@
 import { computed, ref } from 'vue'
 import { useRpcStore } from '@/stores/rpc'
+import { useToasts } from '@/composables/useToasts'
+import { saveFailedMessage } from '@/lib/rpcErrors'
 
 /** Config slice + status consumed by the Settings › Advanced
  *  "memory & self-learning" group. Dream and self-learning are separate
@@ -14,6 +16,8 @@ interface MemoryLearningConfig {
 }
 
 interface PatchResponse {
+  ok?: boolean
+  error?: string
   restartRequired?: boolean
   linked?: string[]
   linkedLive?: boolean
@@ -46,8 +50,10 @@ export interface SelfLearningStatus {
 
 export function useMemoryLearningSettings() {
   const rpc = useRpcStore()
+  const { pushToast } = useToasts()
 
   const loaded = ref(false)
+  const loadError = ref('')
   const dreamEnabled = ref(false)
   const dreamAutoSchedule = ref(false)
   const selfLearningEnabled = ref(false)
@@ -74,6 +80,7 @@ export function useMemoryLearningSettings() {
 
   async function load(): Promise<void> {
     const epoch = ++loadEpoch
+    loadError.value = ''
     try {
       await rpc.waitForConnection()
       const cfg = await rpc.call<MemoryLearningConfig>('config.get')
@@ -83,9 +90,12 @@ export function useMemoryLearningSettings() {
       dreamAutoSchedule.value = cfg?.memory?.dream?.auto_schedule === true
       selfLearningEnabled.value = cfg?.squilla_router?.self_learning?.enabled === true
       if (selfLearningEnabled.value) void refreshStatus()
-    } catch {
+    } catch (error) {
       if (epoch !== loadEpoch) return
-      // Older gateways without these keys: leave the group at defaults (off).
+      // Missing keys already have safe defaults in config.get. A rejected read
+      // is a real transport/gateway failure, not evidence that learning is off.
+      loadError.value = error instanceof Error ? error.message : String(error)
+      pushToast(loadError.value, { tone: 'danger' })
     }
   }
 
@@ -111,6 +121,7 @@ export function useMemoryLearningSettings() {
       const res = await rpc.call<PatchResponse>('config.patch.safe', {
         patches: { 'squilla_router.self_learning.enabled': on },
       })
+      if (res?.ok === false) throw new Error(res.error || 'config.patch.safe failed')
       if (res?.linked?.length) {
         // The backend enabled the dream chain alongside; mirror it.
         dreamEnabled.value = true
@@ -122,8 +133,9 @@ export function useMemoryLearningSettings() {
       if (on) void refreshStatus()
       else status.value = null
       return true
-    } catch {
+    } catch (error) {
       selfLearningEnabled.value = prev
+      pushToast(saveFailedMessage(error), { tone: 'danger' })
       return false
     } finally {
       busy.value = false
@@ -143,12 +155,14 @@ export function useMemoryLearningSettings() {
       const res = await rpc.call<PatchResponse>('config.patch.safe', {
         patches: { 'memory.dream.enabled': on, 'memory.dream.auto_schedule': on },
       })
+      if (res?.ok === false) throw new Error(res.error || 'config.patch.safe failed')
       if (res?.restartRequired) restartRequired.value = true
       if (selfLearningEnabled.value) void refreshStatus()
       return true
-    } catch {
+    } catch (error) {
       dreamEnabled.value = prevEnabled
       dreamAutoSchedule.value = prevSchedule
+      pushToast(saveFailedMessage(error), { tone: 'danger' })
       return false
     } finally {
       busy.value = false
@@ -157,6 +171,7 @@ export function useMemoryLearningSettings() {
 
   return {
     loaded,
+    loadError,
     dreamEnabled,
     dreamAutoSchedule,
     dreamLinkedOn,

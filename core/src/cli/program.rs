@@ -44,6 +44,9 @@ use chrono::Utc;
 use serde_json::Value;
 use std::sync::Arc;
 
+const DOCTOR_TCP_CONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(3);
+const DOCTOR_AUTH_PROBE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(8);
+
 /// 主程序
 pub struct Program {
     /// 路由表
@@ -122,6 +125,13 @@ impl Program {
         if args.help {
             print_top_help();
             std::process::exit(0);
+        }
+        if !args.usage_errors.is_empty() {
+            for error in &args.usage_errors {
+                eprintln!("错误: {error}");
+            }
+            eprintln!("运行 'marguerite --help' 查看完整用法。");
+            std::process::exit(2);
         }
         if !args.unknown_flags.is_empty() {
             for f in &args.unknown_flags {
@@ -247,11 +257,25 @@ impl Program {
         // 附加文件内容（-f）
         let mut prompt = raw_prompt.clone();
         if let Some(path) = &args.file {
-            if path.exists() {
-                let content = std::fs::read_to_string(path)?;
-                prompt = format!("{prompt}\n\n文件 {} 内容：\n{content}", path.display());
-            } else {
-                eprintln!("警告：文件不存在，已忽略: {}", path.display());
+            match read_direct_input_file(path) {
+                Ok(content) => {
+                    prompt = format!("{prompt}\n\n文件 {} 内容：\n{content}", path.display());
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                    let message = format!("输入文件不存在: {}", path.display());
+                    if args.json {
+                        print_json_err(
+                            ExitCode::NotFound,
+                            &message,
+                            Some("请检查 -f/--file 路径，或移除该选项"),
+                            false,
+                        );
+                    } else {
+                        eprintln!("错误: {message}");
+                    }
+                    std::process::exit(ExitCode::NotFound.code());
+                }
+                Err(e) => return Err(e.into()),
             }
         }
 
@@ -281,7 +305,7 @@ impl Program {
 
         // 3) 配置了密钥 → 真实模型执行
         let result = rt.block_on(async {
-            // 克隆：`config` 之后仍需在鉴权失败降级路径（print_offline_echo_with_hint）复用。
+            // 生效模型档案需要单独叠加；原始 config 仍用于错误与输出分支。
             // 生效模型以 `models.json` 的 active 档案为准（`model use` 写的就是它）：
             // 否则命令行里 `model use X` 之后跑任务仍走 config.yaml 里的旧模型。
             let effective = crate::model::selector::apply_effective_model(&config);
@@ -294,15 +318,21 @@ impl Program {
         match result {
             Ok(resp) => print_direct_response(args, &resp),
             Err(e) => {
-                // P0-1d：密钥存在但被上游拒绝（401/403 → AUTH_FAILED）时，把离线降级的触发条件
-                // 从「没有 Key」扩展到「鉴权失败」——与无密钥同属「本次无法得到真实模型回答」，
-                // 应走正常的离线降级路径（退出码 0）而非裸报错；同时以「鉴权失败」专用提示行
-                // 如实说明密钥被拒（不谎称「未配置」）。
-                // 分支条件收敛在 [`auth_failure_echo_hint`]（表驱动护栏锁死，见
-                // `test_auth_failure_offline_echo_branch_condition`），防止判定被人
-                // 无声改坏而门禁全绿（QA 变异 M6 的教训）。
-                if let Some(hint) = auth_failure_echo_hint(&e) {
-                    return print_offline_echo_with_hint(args, &config, &raw_prompt, hint);
+                // 密钥存在但被上游拒绝不是一次成功命令：保留无密钥时的离线回显，
+                // 但 AUTH_FAILED 必须输出结构化 Auth 错误并以退出码 3 结束。
+                // 上游正文可能含敏感信息，用户可见输出只使用固定脱敏文案。
+                if is_auth_failure(&e) {
+                    if args.json {
+                        print_json_err(
+                            ExitCode::Auth,
+                            AUTH_FAILURE_MESSAGE,
+                            Some(AUTH_FAILURE_HINT),
+                            false,
+                        );
+                    } else {
+                        eprintln!("{AUTH_FAILURE_MESSAGE}\n{AUTH_FAILURE_HINT}");
+                    }
+                    std::process::exit(ExitCode::Auth.code());
                 }
                 if args.json {
                     print_json_err(
@@ -341,6 +371,11 @@ impl Program {
     }
 }
 
+/// 单指令输入文件的 I/O 边界；缺失与其它读取错误由调用方分别映射。
+fn read_direct_input_file(path: &Path) -> std::io::Result<String> {
+    std::fs::read_to_string(path)
+}
+
 /// 判断是否应走离线回显：模型密钥缺失或仅剩空白即视为「未配置」。
 ///
 /// 单指令模式只经 `AgentRuntime::new(config)` 取密钥（不查凭证台账），因此这里的判据
@@ -371,24 +406,14 @@ fn measured_ratio() -> Option<f64> {
     crate::usage::tightest_budget_snapshot().map(|b| b.remaining_ratio)
 }
 
-/// P0-1d 分支判定（纯函数）：该稳定错误码是否应触发「鉴权失败 → 离线降级」。
-///
-/// 这是 [`auth_failure_echo_hint`]（`handle_direct` Err 分支的判定入口）引用的
-/// **唯一条件出处**；`test_auth_failure_offline_echo_branch_condition` 表驱动锁死——
-/// 把这里的判定改掉（例如换成永不相等的字面量）护栏测试必然变红。
-fn should_offline_echo_on_auth_failure(code: Option<&str>) -> bool {
+/// 鉴权失败分类（纯函数）：只有稳定的 `AUTH_FAILED` 错误码进入 Auth 退出分支。
+fn is_auth_failure_code(code: Option<&str>) -> bool {
     code == Some("AUTH_FAILED")
 }
 
-/// 单指令模式真实执行失败后的降级决策：仅当错误归类为 `AUTH_FAILED` 时返回
-/// 鉴权失败专用提示行（走离线回显），否则 `None`（按普通失败处理）。
-///
-/// 收敛为函数的原因（QA 变异 M6）：此前分支条件内联在 `handle_direct` 里，
-/// 把 `== Some("AUTH_FAILED")` 改掉后全部既有测试仍然通过——只测渲染函数
-/// 保护不了调用点。现调用点只允许经由本函数分流，由行为护栏测试直接驱动。
-fn auth_failure_echo_hint(e: &anyhow::Error) -> Option<&'static str> {
-    should_offline_echo_on_auth_failure(crate::model::error_taxonomy::code_of(e))
-        .then_some(OFFLINE_ECHO_AUTH_HINT)
+/// 单指令模式真实执行失败后的鉴权判定；限流、网络与服务端错误不得混入 Auth。
+fn is_auth_failure(e: &anyhow::Error) -> bool {
+    is_auth_failure_code(crate::model::error_taxonomy::code_of(e))
 }
 
 /// 单指令模式的统一成功输出（文本 / `--json` 契约共用）。
@@ -404,12 +429,10 @@ fn print_direct_response(args: &Args, resp: &str) {
 pub const OFFLINE_ECHO_HINT: &str =
     "未配置模型密钥，已离线回显；配置方法：`marguerite model add ...` 或设置 `MARGUERITE_API_KEY`。";
 
-/// 鉴权失败的离线回显提示行（P0-1d：把离线降级触发条件从「没有 Key」扩展到「鉴权失败」）。
-///
-/// 与「未配置密钥」区分：这里密钥**存在但被上游拒绝**（401/403），文案必须如实说明，
-/// 不得谎称「未配置」（诚实性边界）。
-pub const OFFLINE_ECHO_AUTH_HINT: &str =
-    "模型密钥被上游拒绝（鉴权失败 401/403），已离线回显；请检查密钥是否有效：`marguerite model add ...` 或设置 `MARGUERITE_API_KEY`。";
+/// 鉴权失败的固定脱敏文案：不回显上游正文，也不声称命令已离线成功。
+pub const AUTH_FAILURE_MESSAGE: &str = "模型密钥被上游拒绝（鉴权失败 401/403）";
+pub const AUTH_FAILURE_HINT: &str =
+    "请检查密钥是否有效：`marguerite model add ...` 或设置 `MARGUERITE_API_KEY`。";
 
 /// 渲染离线回显块（纯函数，便于单测）——使用默认「未配置密钥」提示行。
 fn render_offline_echo(prompt: &str, analysis: &TaskAnalysis, config_path: &Path) -> String {
@@ -492,8 +515,7 @@ fn print_offline_echo(args: &Args, config: &Config, raw_prompt: &str) -> Result<
     print_offline_echo_with_hint(args, config, raw_prompt, OFFLINE_ECHO_HINT)
 }
 
-/// 打印离线回显（可指定首行提示）：P0-1d 的「鉴权失败」降级复用同一渲染路径，
-/// 只把首行换成 [`OFFLINE_ECHO_AUTH_HINT`]，其余（编排判定 / 配置指引 / 未调用模型声明）不变。
+/// 打印离线回显并指定首行提示；当前仅用于「未配置密钥」的离线降级路径。
 fn print_offline_echo_with_hint(
     args: &Args,
     config: &Config,
@@ -1402,7 +1424,7 @@ fn probe_model_endpoint(config: &Config) -> DoctorCheck {
     };
     let result = rt.block_on(async {
         tokio::time::timeout(
-            std::time::Duration::from_secs(3),
+            DOCTOR_TCP_CONNECT_TIMEOUT,
             tokio::net::TcpStream::connect((host.as_str(), port)),
         )
         .await
@@ -1483,7 +1505,7 @@ fn auth_probe_check(config: &Config, probe: bool) -> DoctorCheck {
     let base = config.model.base_url.trim();
     let url = format!("{}/models", base.trim_end_matches('/'));
     // 与 RPC `doctor.status{probe:true}` 同源：唯一的探测实现在 doctor::auth_probe。
-    match probe_auth(config, std::time::Duration::from_secs(8)) {
+    match probe_auth(config, DOCTOR_AUTH_PROBE_TIMEOUT) {
         AuthProbeOutcome::Valid => DoctorCheck {
             name: "auth",
             state: CheckState::Ok,
@@ -1991,7 +2013,7 @@ fn model_handler(args: &Args, config: &Config) -> Result<()> {
                     other => Some(ModelTier::parse(other)),
                 };
             }
-            let _ = state.save();
+            state.save()?;
             crate::usage::init();
             let budget = measured_budget(&state);
             println!(
@@ -2044,7 +2066,7 @@ fn model_handler(args: &Args, config: &Config) -> Result<()> {
             if let Some(u) = flags.get("usd").and_then(|v| v.parse::<f64>().ok()) {
                 state.budget.usd_cap = u;
             }
-            let _ = state.save();
+            state.save()?;
             crate::usage::init();
             let budget = measured_budget(&state);
             println!(
@@ -2137,9 +2159,11 @@ fn model_handler(args: &Args, config: &Config) -> Result<()> {
                 .ok_or_else(|| anyhow!("用法: marguerite model deploy <id> [--activate]"))?;
             let activate = args.sub_args.iter().any(|a| a == "--activate");
             let ctx = cli_gateway_context(config);
-            let out = crate::gateway::local_models::local_deploy(
-                &ctx,
-                &serde_json::json!({ "id": id, "activate": activate }),
+            let out = tokio::runtime::Runtime::new()?.block_on(
+                crate::gateway::local_models::local_deploy(
+                    &ctx,
+                    &serde_json::json!({ "id": id, "activate": activate }),
+                ),
             );
             if out.get("ok").and_then(Value::as_bool) != Some(true) {
                 let err = out
@@ -3453,13 +3477,9 @@ fn browser_handler(args: &Args, _config: &Config) -> Result<()> {
                     .unwrap_or_else(|e| format!("<读取失败: {e}>"));
                 println!("[browser] 页面标题: {title}");
 
-                let png = match page.session.screenshot_png().await {
-                    Ok(b) => b,
-                    Err(e) => {
-                        eprintln!("[browser] 截图失败: {e}");
-                        return Ok(());
-                    }
-                };
+                let png = page.session.screenshot_png().await.map_err(|e| {
+                    anyhow::anyhow!("浏览器截图失败: {e}")
+                })?;
                 std::fs::write(&out, &png)?;
                 println!("[browser] 截图已保存: {out} ({} bytes)", png.len());
 
@@ -3493,9 +3513,7 @@ fn browser_handler(args: &Args, _config: &Config) -> Result<()> {
                     Err(e) => eprintln!("[browser] DOM 坐标提取失败: {e}"),
                 }
             }
-            Err(e) => {
-                eprintln!("[browser] 打开失败: {e}");
-            }
+            Err(e) => return Err(anyhow::anyhow!("浏览器打开失败: {e}")),
         }
         Ok(())
     });
@@ -3597,17 +3615,26 @@ fn deploy_handler(_args: &Args, _config: &Config) -> Result<()> {
     } else {
         let transport = SystemSshTransport::new(&target);
         let report = SshDeployer::deploy(&transport, &target, &opts, &bin)?;
-        println!("=== SSH 部署完成 ===");
+        println!("=== SSH 部署结果 ===");
         println!("目标    : {}", target.endpoint());
         println!("二进制 sha256: {}", report.binary_sha256);
         println!("健康检查: {}", if report.success { "通过" } else { "失败" });
-        if report.rollback_available {
-            println!("[回滚] 健康未通过，已回滚到上一版本");
-        } else {
-            println!("服务已上线: {}", opts.service);
+        if !report.success && report.rollback_available {
+            eprintln!("[回滚] 健康未通过，已回滚到上一版本");
         }
+        ensure_deployment_healthy(report.success)?;
+        println!("服务已上线: {}", opts.service);
     }
     Ok(())
+}
+
+/// 部署命令的成功边界：传输完成但健康检查失败仍是一次失败部署。
+fn ensure_deployment_healthy(success: bool) -> Result<()> {
+    if success {
+        Ok(())
+    } else {
+        bail!("部署失败：健康检查未通过")
+    }
 }
 
 /// 宝塔部署分支
@@ -3664,9 +3691,10 @@ fn deploy_baota(cli: &DeployCli) -> Result<()> {
         let transport = ReqwestBaotaTransport::new(panel);
         let rt = tokio::runtime::Runtime::new()?;
         let report = rt.block_on(crate::deploy::baota::deploy(&transport, &opts, &bin))?;
-        println!("=== 宝塔部署完成 ===");
+        println!("=== 宝塔部署结果 ===");
         println!("服务    : {}", report.service);
         println!("健康检查: {}", if report.success { "通过" } else { "失败" });
+        ensure_deployment_healthy(report.success)?;
         if report.ssl_applied {
             println!("SSL     : 已申请");
         }
@@ -4315,8 +4343,28 @@ mod tests {
 
     #[test]
     fn test_handlers_succeed() {
+        // MARGUERITE_CONFIG_DIR / MARGUERITE_DATA_DIR 是进程级环境变量：不持串行闸时，
+        // 并发的 mode / rules / plan 用例会把根目录改成自己的临时目录，本用例的
+        // handler 就会读到另一份配置。EnvVarGuard 的契约是「持闸使用」。
+        let _singleton = crate::tests::test_serialization::lock_blocking();
+        let root = std::env::temp_dir().join(format!(
+            "marguerite-cli-handlers-{}-{}",
+            std::process::id(),
+            uuid::Uuid::new_v4()
+        ));
+        std::fs::create_dir_all(root.join("data")).expect("创建隔离 CLI 测试目录");
+        let _config_dir = crate::tests::test_serialization::EnvVarGuard::set(
+            "MARGUERITE_CONFIG_DIR",
+            root.as_os_str(),
+        );
+        let _data_dir = crate::tests::test_serialization::EnvVarGuard::set(
+            "MARGUERITE_DATA_DIR",
+            root.join("data").as_os_str(),
+        );
         let args = Args::default();
-        let config = Config::default();
+        let mut config = Config::default();
+        // 文本 doctor 会做 TCP 连通性探测；固定回环拒绝地址，绝不访问真实 provider。
+        config.model.base_url = "http://127.0.0.1:9".to_string();
         assert!(doctor_handler(&args, &config).is_ok());
         assert!(model_handler(&args, &config).is_ok());
         assert!(mcp_handler(&args, &config).is_ok());
@@ -4359,6 +4407,7 @@ mod tests {
             ..Args::default()
         };
         assert!(games_handler(&games_play, &config).is_ok());
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
@@ -4776,36 +4825,17 @@ mod tests {
     }
 
     #[test]
-    fn test_render_offline_echo_with_auth_hint_is_honest() {
-        // P0-1d：鉴权失败降级复用离线回显，但首行必须如实说「鉴权失败」，
-        // 不得谎称「未配置模型密钥」（诚实性边界）。
-        let prompt = "帮我把这个目录按类型整理";
-        let analysis = Orchestrator::new(Config::default()).analyze(prompt);
-        let text = render_offline_echo_with_hint(
-            prompt,
-            &analysis,
-            Path::new("C:/tmp/config.yaml"),
-            OFFLINE_ECHO_AUTH_HINT,
-        );
-        assert!(text.contains("[OFFLINE]"), "必须保留离线标记: {text}");
-        assert!(text.contains("鉴权失败"), "必须说明鉴权失败: {text}");
-        assert!(
-            !text.contains("未配置模型密钥"),
-            "鉴权失败不得谎称未配置密钥: {text}"
-        );
-        assert!(
-            text.contains("未调用任何模型"),
-            "必须声明未调用模型: {text}"
-        );
+    fn auth_failure_message_is_an_error_not_offline_success() {
+        assert!(AUTH_FAILURE_MESSAGE.contains("鉴权失败"));
+        assert!(!AUTH_FAILURE_MESSAGE.contains("离线回显"));
+        assert!(!AUTH_FAILURE_HINT.contains("离线回显"));
+        assert_eq!(ExitCode::Auth.code(), 3);
+        assert_ne!(ExitCode::Auth, ExitCode::Success);
     }
 
-    /// P0-1d 护栏（变异自检配套）：表驱动锁死「鉴权失败 → 离线降级」分支条件。
-    ///
-    /// 背景（QA 变异 M6）：此前条件内联在 `handle_direct`，改成永不相等的字面量后
-    /// 全部既有测试仍绿。现把条件收敛到 [`should_offline_echo_on_auth_failure`]，
-    /// 本测试保证「AUTH_FAILED → true，其余全部 → false」——把判定改掉必然变红。
+    /// 表驱动锁死鉴权错误分类：只有 AUTH_FAILED 进入 Auth 退出分支。
     #[test]
-    fn test_auth_failure_offline_echo_branch_condition() {
+    fn test_auth_failure_code_classification() {
         const CASES: &[(&str, bool)] = &[
             ("AUTH_FAILED", true),
             ("RATE_LIMITED", false),
@@ -4815,83 +4845,46 @@ mod tests {
         ];
         for (code, expected) in CASES {
             assert_eq!(
-                should_offline_echo_on_auth_failure(Some(code)),
+                is_auth_failure_code(Some(code)),
                 *expected,
-                "错误码 {code} 的降级判定不符"
+                "错误码 {code} 的鉴权判定不符"
             );
         }
-        // 无归类错误（如编排层自身错误）不触发鉴权降级。
-        assert!(
-            !should_offline_echo_on_auth_failure(None),
-            "None 不得触发鉴权失败降级"
-        );
+        assert!(!is_auth_failure_code(None), "None 不得触发 Auth 退出");
     }
 
-    /// P0-1d 行为护栏：用真实构造的 401 归类错误驱动 `handle_direct` Err 分支
-    /// 所用的决策函数 [`auth_failure_echo_hint`]，并锁死三条行为语义——
-    /// ① 走离线回显且提示「鉴权失败」（不谎称「未配置」）；
-    /// ② `--json` 契约下 `offline: true`（正常降级路径，非错误）；
-    /// ③ 上游原始正文（`****gEni`）不得出现在任何用户可见输出中（锁 P0-4 成果）。
+    /// 真实 401 归类错误必须进入 Auth 失败分支，且固定用户文案不带上游正文。
     #[test]
-    fn test_auth_failure_branch_drives_offline_echo_and_hides_upstream_body() {
-        // 与真实 DeepSeek 401 同形的上游正文（P0-4 场景复刻）。
+    fn test_auth_failure_is_an_error_and_hides_upstream_body() {
         let raw_upstream = "Your api key: ****gEni is invalid";
         let err = anyhow::Error::new(crate::model::ProviderError::from_status(401, raw_upstream));
-
-        // 分支决策：AUTH_FAILED → 专用提示行（这正是 Err 分支的分流条件）。
-        let hint = auth_failure_echo_hint(&err).unwrap_or_else(|| {
-            panic!("AUTH_FAILED 错误必须触发鉴权失败离线降级分支");
-        });
-        assert_eq!(hint, OFFLINE_ECHO_AUTH_HINT);
-
-        let prompt = prompt_without_chain_template();
-        let analysis = Orchestrator::new(Config::default()).analyze(prompt);
-        let path = Path::new("C:/tmp/config.yaml");
-
-        // 语义①：文本输出如实说明「鉴权失败」，不得谎称「未配置」。
-        let text = render_offline_echo_with_hint(prompt, &analysis, path, hint);
-        assert!(text.contains("鉴权失败"), "必须如实说明鉴权失败: {text}");
-        assert!(
-            !text.contains("未配置模型密钥"),
-            "鉴权失败不得谎称未配置密钥: {text}"
-        );
-
-        // 语义②：--json 契约 offline: true，且 hint 同步为鉴权失败文案。
-        let payload = offline_echo_payload_with_hint(prompt, &analysis, path, hint);
-        assert_eq!(payload["offline"], serde_json::json!(true));
-        assert_eq!(payload["hint"], serde_json::json!(OFFLINE_ECHO_AUTH_HINT));
-        let response = payload["response"].as_str().expect("response 必须是字符串");
-        assert!(
-            response.contains("鉴权失败"),
-            "JSON response 必须如实: {response}"
-        );
-
-        // 语义③：上游原始正文不得泄漏到用户可见输出（文本与 JSON 均查）。
-        assert!(
-            !text.contains("****gEni"),
-            "文本输出不得回显上游正文: {text}"
-        );
-        let payload_str = payload.to_string();
-        assert!(
-            !payload_str.contains("****gEni"),
-            "JSON 输出不得回显上游正文: {payload_str}"
-        );
+        assert!(is_auth_failure(&err), "401 必须归类为 AUTH_FAILED");
+        assert_eq!(ExitCode::Auth.code(), 3, "鉴权失败不得映射为成功退出");
+        assert!(!AUTH_FAILURE_MESSAGE.contains("****gEni"));
+        assert!(!AUTH_FAILURE_HINT.contains("****gEni"));
+        assert!(!AUTH_FAILURE_MESSAGE.contains("ok\":true"));
     }
 
-    /// 反向护栏：非 AUTH_FAILED 的归类错误不得触发离线降级——否则限流 / 网络抖动
-    /// 也会被静默降级成离线回显，掩盖真实故障。
+    /// 反向护栏：限流、网络与服务端错误不得误归类为鉴权失败。
     #[test]
-    fn test_non_auth_failures_do_not_trigger_offline_echo() {
+    fn test_non_auth_failures_do_not_trigger_auth_exit() {
         for status in [429_u16, 500, 503, 400] {
             let err = anyhow::Error::new(crate::model::ProviderError::from_status(
                 status,
                 "upstream body",
             ));
             assert!(
-                auth_failure_echo_hint(&err).is_none(),
-                "HTTP {status} 不得触发鉴权失败降级分支"
+                !is_auth_failure(&err),
+                "HTTP {status} 不得触发 Auth 退出分支"
             );
         }
+    }
+
+    #[test]
+    fn deployment_health_failure_is_not_a_successful_command() {
+        assert!(ensure_deployment_healthy(true).is_ok());
+        let err = ensure_deployment_healthy(false).expect_err("健康失败必须向上传播");
+        assert!(err.to_string().contains("健康检查未通过"));
     }
 
     #[test]
@@ -4991,15 +4984,14 @@ mod tests {
     }
 
     #[test]
-    fn test_direct_with_missing_file_warns() {
-        let program = Program::default();
-        let args = Args {
-            mode: CliMode::Direct,
-            prompt: Some("解释这个文件".to_string()),
-            file: Some(std::path::PathBuf::from("__nonexistent__.rs")),
-            ..Args::default()
-        };
-        // 文件不存在 → 警告后继续（无 API Key 时提示并正常返回）
-        assert!(program.handle_direct(&args).is_ok());
+    fn test_direct_with_missing_file_is_not_found() {
+        let path = std::env::temp_dir().join(format!(
+            "marguerite-missing-input-{}-{}.rs",
+            std::process::id(),
+            uuid::Uuid::new_v4()
+        ));
+        let err = read_direct_input_file(&path).expect_err("显式输入文件缺失必须失败");
+        assert_eq!(err.kind(), std::io::ErrorKind::NotFound);
+        assert_eq!(ExitCode::NotFound.code(), 4);
     }
 }

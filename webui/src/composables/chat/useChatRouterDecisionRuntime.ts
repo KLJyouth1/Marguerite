@@ -117,6 +117,16 @@ export function useChatRouterDecisionRuntime(options: UseChatRouterDecisionRunti
     if (last?.messageId === messageId) return
 
     const turnId = payloadTurnId(payload)
+    const upgradeReason = String(decision.effort_upgrade_reason || '').trim()
+    if (upgradeReason) {
+      for (let i = options.messages.value.length - 1; i >= 0; i--) {
+        const candidate = options.messages.value[i]
+        if (candidate.role === 'assistant') {
+          candidate.effortNotice = upgradeReason
+          break
+        }
+      }
+    }
     if (options.isStreaming.value) {
       const message = findRouterMessageForTurn(turnId)
       if (message) {

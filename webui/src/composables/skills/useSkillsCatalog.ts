@@ -1,6 +1,7 @@
 import { computed, ref, type ComputedRef, type Ref } from 'vue'
 import i18n from '@/i18n'
 import type { useRpcStore } from '@/stores/rpc'
+import { useToasts } from '@/composables/useToasts'
 import type {
   AutoEnabledSkill,
   ProposalsSettings,
@@ -42,6 +43,7 @@ export interface SkillsCatalog {
   installedEmpty: ComputedRef<boolean>
   emptyMessage: ComputedRef<string>
   statTiles: ComputedRef<SkillStatTile[]>
+  loadError: Ref<string>
   loadData: () => Promise<boolean>
   setStatusFilter: (key: string) => void
 }
@@ -358,8 +360,10 @@ export function useSkillsCatalog(
   options: SkillsCatalogOptions,
 ): SkillsCatalog {
   const t = i18n.global.t
+  const { pushToast } = useToasts()
   const allSkills = ref<Skill[]>([])
   const disabledSkills = ref<DisabledSkill[]>([])
+  const loadError = ref('')
   const filterText = ref('')
   const statusFilter = ref('all')
 
@@ -410,6 +414,7 @@ export function useSkillsCatalog(
   })
 
   const emptyMessage = computed(() => {
+    if (loadError.value) return `${t('cronSkills.skillsView.reloadListFailed')}: ${loadError.value}`
     if (filterText.value) return t('cronSkills.skills.emptyFilter')
     if (statusFilter.value === 'ready') return t('cronSkills.skills.emptyReady')
     if (statusFilter.value === 'needs-setup') return t('cronSkills.skills.emptyNeedsSetup')
@@ -436,11 +441,19 @@ export function useSkillsCatalog(
     statusFilter.value = key
   }
 
+  function failLoad(err: unknown): false {
+    loadError.value = err instanceof Error ? err.message : String(err)
+    pushToast(`${t('cronSkills.skillsView.reloadListFailed')}: ${loadError.value}`, { tone: 'danger' })
+    return false
+  }
+
   async function loadData() {
+    loadError.value = ''
     try {
       await rpc.waitForConnection()
-    } catch {
-      return false
+    } catch (err) {
+      console.warn('[skills-catalog] 等待连接失败，列表进入错误态', err)
+      return failLoad(err)
     }
     try {
       const data = await rpc.call<SkillsListData>('skills.list')
@@ -449,8 +462,8 @@ export function useSkillsCatalog(
       await options.loadProposals()
       return true
     } catch (err) {
-      console.warn('Failed to load skills:', (err as Error).message)
-      return false
+      console.warn('[skills-catalog] skills.list 加载失败，列表进入错误态', err)
+      return failLoad(err)
     }
   }
 
@@ -465,6 +478,7 @@ export function useSkillsCatalog(
     installedEmpty,
     emptyMessage,
     statTiles,
+    loadError,
     loadData,
     setStatusFilter,
   }

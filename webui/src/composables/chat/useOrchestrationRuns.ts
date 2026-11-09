@@ -53,6 +53,18 @@ export interface OrchestrationMember {
   tools: OrchestrationToolRow[]
   /** 子代理各轮真实思考（后端 `member_thinking` 帧）。旧快照没有该字段。 */
   thinkingRounds?: OrchestrationThinkingRound[]
+  /**
+   * 本成员**成功写出**的文件路径（后端 `member_completed.artifacts`，已去重）。
+   *
+   * 为什么单独存：摘要（`summary`）是模型自述，产物是账。分工协同能不能被核对，
+   * 取决于「这一棒到底交出了什么」——没有这份清单，四个成员跑完只剩四段话，
+   * 用户看不出谁真的交了东西、谁只是说了句"已完成"。
+   *
+   * 旧快照没有该字段，缺省为空数组（不是 undefined），渲染层不必到处判空。
+   */
+  artifacts?: string[]
+  /** 产物超出上报上限被截断（后端 `artifactsTruncated`）。 */
+  artifactsTruncated?: boolean
 }
 
 export interface OrchestrationRun {
@@ -327,6 +339,12 @@ export function useOrchestrationRuns(sessionKey: { readonly value: string }) {
       member.status = payload.ok === true ? 'ok' : 'error'
       member.elapsedMs = num(payload.elapsedMs)
       member.summary = str(payload.summary)
+      // 产物清单：后端只上报**成功写类工具**的真实路径（已去重）。旧版本没有这两个
+      // 字段，缺省成空数组 + 未截断 —— 不能把「旧帧没带」显示成「他什么都没交」。
+      member.artifacts = Array.isArray(payload.artifacts)
+        ? payload.artifacts.filter((a): a is string => typeof a === 'string')
+        : (member.artifacts ?? [])
+      member.artifactsTruncated = payload.artifactsTruncated === true
       // 成员结束时仍标 running 的工具行统一收口，避免出现「永远转圈」的假运行态。
       member.tools = member.tools.map(t =>
         t.status === 'running' ? { ...t, status: member.status === 'ok' ? 'ok' : 'error' } : t,

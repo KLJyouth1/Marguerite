@@ -494,7 +494,9 @@ function formatTime(raw: string): string {
       hour: '2-digit',
       minute: '2-digit',
     }).format(new Date(parsed))
-  } catch {
+  } catch (error) {
+    // 非标准时间格式时原样显示；留痕便于发现上游产物格式漂移。
+    console.warn('MediaEditPanel: unparseable timestamp, showing raw value', error)
     return raw
   }
 }

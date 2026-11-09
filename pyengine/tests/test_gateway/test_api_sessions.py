@@ -66,3 +66,30 @@ def test_api_sessions_without_query_params_keeps_default_rpc_params() -> None:
     _request_id, method, params, _ctx = dispatcher.calls[-1]
     assert method == "sessions.list"
     assert params is None
+
+
+def test_api_cron_returns_rpc_error_instead_of_empty_success() -> None:
+    from types import SimpleNamespace
+
+    class _FailingDispatcher:
+        async def dispatch(self, _request_id, _method, _params, _ctx):
+            return SimpleNamespace(
+                ok=False,
+                payload=None,
+                error=SimpleNamespace(code="UNAVAILABLE", message="cron store unavailable"),
+            )
+
+    import opensquilla.gateway.app as gateway_app
+
+    original = gateway_app.get_dispatcher
+    gateway_app.get_dispatcher = lambda: _FailingDispatcher()
+    try:
+        app = create_gateway_app(GatewayConfig())
+    finally:
+        gateway_app.get_dispatcher = original
+
+    with TestClient(app) as client:
+        response = client.get("/api/cron")
+
+    assert response.status_code == 503
+    assert response.json() == {"error": "cron store unavailable"}

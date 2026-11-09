@@ -28,13 +28,22 @@ fn token_path(data_dir: &std::path::Path) -> PathBuf {
 pub fn load_or_create_token(data_dir: &std::path::Path) -> Result<String> {
     fs::create_dir_all(data_dir)?;
     let path = token_path(data_dir);
-    if let Ok(raw) = fs::read_to_string(&path) {
-        let t = raw.trim();
-        if !t.is_empty() {
-            // 旧版本用默认 umask 落盘（同机其他用户可读）；这里对既有安装补一次收紧。
-            let _ = crate::persistence::harden_private_file(&path);
-            return Ok(t.to_string());
+    match fs::read_to_string(&path) {
+        Ok(raw) => {
+            let t = raw.trim();
+            if !t.is_empty() {
+                // 旧版本用默认 umask 落盘（同机其他用户可读）；这里对既有安装补一次收紧。
+                // 权限收紧保持 best-effort，但失败必须可见，不能静默宣称已经收紧。
+                if let Err(e) = crate::persistence::harden_private_file(&path) {
+                    tracing::warn!(path = %path.display(), err = %e, "既有网关 token 权限收紧失败");
+                }
+                return Ok(t.to_string());
+            }
         }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        // 读取失败不等于文件不存在：权限错误、非法 UTF-8、临时 I/O 故障都不能
+        // 触发重新生成并覆盖原 token，否则重启会无故让所有客户端失效。
+        Err(e) => return Err(e.into()),
     }
     let token = generate_token();
     // R13：原子写。此处虽是短文本，但 `fs::write` 先截断——若在截断与写入之间
@@ -42,7 +51,9 @@ pub fn load_or_create_token(data_dir: &std::path::Path) -> Result<String> {
     // （用户看到的是「刚打开就要求重新配对」）。
     crate::persistence::write_json_atomic(&path, &token)?;
     // 这个 token 等于本机网关的 bearer 凭据（拿到即可驱动引擎），必须属主独占。
-    let _ = crate::persistence::harden_private_file(&path);
+    if let Err(e) = crate::persistence::harden_private_file(&path) {
+        tracing::warn!(path = %path.display(), err = %e, "新建网关 token 权限收紧失败");
+    }
     Ok(token)
 }
 
@@ -149,6 +160,26 @@ mod tests {
             & 0o777;
         assert_eq!(mode, 0o600, "gateway-token 必须只有属主可读写");
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn invalid_existing_token_is_reported_without_overwrite() {
+        let dir = std::env::temp_dir().join(format!(
+            "marguerite-gw-invalid-token-{}",
+            uuid::Uuid::new_v4()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(TOKEN_FILE);
+        let original = [0xff, 0xfe, 0xfd];
+        fs::write(&path, original).unwrap();
+
+        load_or_create_token(&dir).expect_err("既有 token 读取失败必须显式报错");
+        assert_eq!(
+            fs::read(&path).unwrap(),
+            original,
+            "读取失败不得被当成文件不存在而重新生成并覆盖"
+        );
+        fs::remove_dir_all(&dir).expect("清理临时目录");
     }
 
     #[test]

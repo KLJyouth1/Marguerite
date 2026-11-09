@@ -1,0 +1,2 @@
+{"seq":1,"at_ms":1794049824686,"session":"preflight-stream-1794049824469","kind":"user_message","detail":"模型接入预检：请返回一段短文本。"}
+{"seq":2,"at_ms":1794049825239,"session":"preflight-stream-1794049824469","kind":"assistant_reply","detail":"FAKE_FIRST_TOKEN"}

@@ -116,11 +116,11 @@ namespace MargueriteDownloader
                     Tag = tag
                 };
 
-                if (Regex.IsMatch(name, @"^Marguerite_.+_x64-setup\.exe$", RegexOptions.IgnoreCase))
+                if (Regex.IsMatch(name, ChannelInfo.InstallerNamePattern, RegexOptions.IgnoreCase))
                 {
                     info.Installer = entry;
                 }
-                else if (string.Equals(name, "MargueriteSetup.exe", StringComparison.OrdinalIgnoreCase))
+                else if (string.Equals(name, ChannelInfo.SetupAsset, StringComparison.OrdinalIgnoreCase))
                 {
                     info.SetupShell = entry;
                 }
@@ -132,6 +132,39 @@ namespace MargueriteDownloader
             }
 
             return info;
+        }
+
+        internal static string ResolveExpectedSha256(string digest, bool directPayload)
+        {
+            if (string.IsNullOrWhiteSpace(digest))
+            {
+                if (directPayload)
+                {
+                    throw new InvalidOperationException(
+                        "发布记录没有 SHA256，且当前没有可校验载荷的安装界面。为避免启动未校验的安装包，下载已停止。");
+                }
+
+                return null;
+            }
+
+            var trimmed = digest.Trim();
+            var colon = trimmed.IndexOf(':');
+            if (colon >= 0)
+            {
+                if (!string.Equals(trimmed.Substring(0, colon), "sha256", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException("发布记录中的摘要算法不是 SHA256。");
+                }
+
+                trimmed = trimmed.Substring(colon + 1).Trim();
+            }
+
+            if (!Regex.IsMatch(trimmed, @"^[0-9a-fA-F]{64}$", RegexOptions.CultureInvariant))
+            {
+                throw new InvalidOperationException("发布记录中的 SHA256 格式无效。");
+            }
+
+            return trimmed.ToLowerInvariant();
         }
 
         public async Task DownloadAsync(
@@ -238,10 +271,10 @@ namespace MargueriteDownloader
                     }
 
                     int read;
-                    while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
+                    while ((read = await input.ReadAsync(buffer, 0, buffer.Length, cancellationToken)) > 0)
                     {
                         cancellationToken.ThrowIfCancellationRequested();
-                        output.Write(buffer, 0, read);
+                        await output.WriteAsync(buffer, 0, read, cancellationToken);
                         received += read;
 
                         var seconds = stopwatch.Elapsed.TotalSeconds;

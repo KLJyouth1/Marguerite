@@ -21,7 +21,7 @@ pub mod task_state;
 use chrono::{DateTime, Utc};
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
@@ -39,6 +39,8 @@ use crate::governance::completion_gate::{
     CompletionGate, CompletionVerdict, RealShellRunner, ShellRunner,
 };
 use crate::governance::{ActionIntent, GateDecision, PlanGate, ProposedPlan};
+use crate::harness::decision_guard::{fnv1a64_hex, ModelIdentity};
+use crate::harness::edg::{EdgController, EdgStore};
 use crate::intent::classifier::{Classifier, IntentType as ClassifierIntent};
 use crate::kb::KnowledgeBase;
 use crate::mcp::registry::ToolRegistry;
@@ -338,6 +340,7 @@ fn vision_from_config(config: &Config) -> Arc<VisionCapability> {
         thinking: crate::model::thinking::ThinkingEffort::Off,
         context_window: crate::model::thinking::CONTEXT_WINDOW_DEFAULT,
         wire_api: m.wire_api,
+        capability: Default::default(),
     };
     cap.set_transport(Box::new(LlmVisionTransport::new(llm)));
     cap.set_resolver(Box::new(VisionModelResolver(m.model_name.clone())));
@@ -623,7 +626,13 @@ impl Orchestrator {
             Arc::new(ResearchCapability::new(
                 KnowledgeBase::default(),
                 Arc::new(LlmResearch::new(LLMClient::new(
-                    LLMConfig::from_model_config(&config),
+                    // 研究工具在回合作用域内执行（工具循环会把 `TURN_EFFORT` 重新注入
+                    // spawn 出来的任务），请求体档位以用户本轮选择为准；`Normal` 只作用于
+                    // 没有作用域的路径（CLI / 后台），不是固定高档。
+                    LLMConfig::from_model_config(
+                        &config,
+                        crate::model::thinking::ThinkingEffort::Normal,
+                    ),
                 ))),
             ))
         };
@@ -764,6 +773,11 @@ impl Orchestrator {
             .ok()
             .and_then(|slot| slot.as_ref().map(|guard| guard.signal().is_cancelled()))
             .unwrap_or(false)
+    }
+
+    /// 等待本编排器派生的成员进入终态；由外层超时在发出取消信号后调用。
+    pub async fn wait_for_members(&self) {
+        let _ = self.subagents.wait_all().await;
     }
 
     /// 设置当前运行模式（决定 [`dispatch`] 的编排路由）。
@@ -1071,10 +1085,21 @@ impl Orchestrator {
         mgr.set_ledger_root(root);
     }
 
+    /// 测试辅助：覆盖审计源码根目录，避免 wiring 用例依赖真实工作树。
+    #[cfg(test)]
+    pub fn set_automation_audit_base_for_test(&self, root: PathBuf) {
+        self.automation.lock().unwrap().audit_base_dir = Some(root);
+    }
+
     /// 已注册的原生工具数量（含命令护栏 / SSRF 防护 / 版本管理），
     /// 供可观测性与前端只读展示「agent 当前可调用 N 个原生工具」。
     pub fn tool_count(&self) -> usize {
         self.tool_registry.local_tool_count()
+    }
+
+    /// 本轮显式技能/插件引用的本地工具白名单；同一注册表共享给 lead 与子体。
+    pub fn set_turn_allowed_tools(&self, allowed: Option<std::collections::BTreeSet<String>>) {
+        self.tool_registry.set_turn_allowed_tools(allowed);
     }
 
     /// 构建 LLM function calling 所需的工具定义（本地 + 已接入 MCP）。
@@ -2658,6 +2683,89 @@ impl Orchestrator {
         Ok(result.final_answer.unwrap_or_default())
     }
 
+    fn edg_endpoint(config: &LLMConfig) -> String {
+        let raw = config.base_url.trim();
+        if let Ok(mut url) = reqwest::Url::parse(raw) {
+            url.set_query(None);
+            url.set_fragment(None);
+            let _ = url.set_username("");
+            let _ = url.set_password(None);
+            return url.to_string();
+        }
+        raw.split(['?', '#']).next().unwrap_or("").to_string()
+    }
+
+    fn edg_provider(config: &LLMConfig) -> String {
+        match &config.provider {
+            LLMProvider::OpenAI => "openai".into(),
+            LLMProvider::DeepSeek => "deepseek".into(),
+            LLMProvider::Anthropic => "anthropic".into(),
+            LLMProvider::AnthropicCompatible => "anthropic_compatible".into(),
+            LLMProvider::Custom { .. } => format!("custom:{}", Self::edg_endpoint(config)),
+        }
+    }
+
+    /// Build the exact identity of the whole Captain/Copilot ensemble. A change in
+    /// either model or its context is a new decision environment, never a reuse hit.
+    fn ensemble_model_identity(captain: &LLMConfig, copilot: &LLMConfig) -> ModelIdentity {
+        let mut context = std::collections::BTreeMap::from([
+            ("context_window".into(), captain.context_window.to_string()),
+            ("max_tokens".into(), captain.max_tokens.to_string()),
+            ("thinking".into(), format!("{:?}", captain.thinking)),
+            ("wire_api".into(), format!("{:?}", captain.wire_api)),
+        ]);
+        context.insert("copilot.model".into(), copilot.model.clone());
+        context.insert(
+            "copilot.context_window".into(),
+            copilot.context_window.to_string(),
+        );
+        context.insert("copilot.max_tokens".into(), copilot.max_tokens.to_string());
+        context.insert("copilot.thinking".into(), format!("{:?}", copilot.thinking));
+        context.insert("copilot.wire_api".into(), format!("{:?}", copilot.wire_api));
+        ModelIdentity {
+            provider: Self::edg_provider(captain),
+            model: format!("{}+{}", captain.model, copilot.model),
+            revision: format!(
+                "surrogate:{}|{}",
+                Self::edg_endpoint(captain),
+                Self::edg_endpoint(copilot)
+            ),
+            quantization: "provider-managed".into(),
+            context,
+        }
+    }
+
+    fn open_ensemble_edg(
+        captain: &LLMConfig,
+        copilot: &LLMConfig,
+        session: Option<String>,
+    ) -> Option<Arc<EdgController>> {
+        let store = EdgStore::open(
+            Config::data_dir().join("edg.db"),
+            Config::config_dir().join("usage.db"),
+        )
+        .map_err(|error| {
+            tracing::warn!(%error, "EDG store unavailable; using native ensemble only");
+            error
+        })
+        .ok()?;
+        let workspace = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+        Some(Arc::new(EdgController::new(
+            Arc::new(store),
+            session.unwrap_or_default(),
+            crate::usage::current_run(),
+            Self::ensemble_model_identity(captain, copilot),
+            fnv1a64_hex(&workspace.to_string_lossy()),
+        )))
+    }
+
+    fn bloom_knowledge_cache() -> Arc<crate::agent::SemanticIntentCache> {
+        static CACHE: OnceLock<Arc<crate::agent::SemanticIntentCache>> = OnceLock::new();
+        CACHE
+            .get_or_init(|| Arc::new(crate::agent::SemanticIntentCache::with_default_policy()))
+            .clone()
+    }
+
     /// Bloom 双模型文本推理（无工具时的退化路径）：Captain + Copilot 并行/四阶段打磨。
     ///
     /// 保留既有 `BloomOrchestrator` 的并行预取、事件回流与四阶段深度推理；作为
@@ -2682,18 +2790,23 @@ impl Orchestrator {
         );
         let temperature = spec.temperature as f32;
 
-        let client = LLMClient::new(LLMConfig::from_model_config(self.lead.config()))
-            .with_thinking(effort)
-            .with_temperature(temperature);
+        let client = LLMClient::new(LLMConfig::from_model_config(
+            self.lead.config(),
+            effort,
+        ))
+        .with_temperature(temperature);
         let captain_model = self.lead.config().model.model_name.clone();
         let copilot_model = LLMConfig::copilot_from_config(self.lead.config())
             .map(|c| c.model)
             .unwrap_or_else(|| captain_model.clone());
+        let edg_captain_config = client.config.clone();
+        let mut edg_copilot_config = edg_captain_config.clone();
         let orch = match LLMConfig::copilot_from_config(self.lead.config()) {
             Some(cop) => {
                 let copilot = LLMClient::new(cop)
                     .with_thinking(effort)
                     .with_temperature(temperature);
+                edg_copilot_config = copilot.config.clone();
                 crate::model::ensemble::BloomOrchestrator::with_copilot(client, copilot)
                     .with_deep_plan(deep_plan)
                     .with_model_names(&captain_model, &copilot_model)
@@ -2705,14 +2818,14 @@ impl Orchestrator {
         if let (Some(bus), Some(sess)) = (&self.events, &self.session) {
             orch = orch.with_events(bus.clone(), sess.clone());
         }
-        // 注入决策缓存：相同意图命中即复用既有编排决策，跳过重复的双模型调用。
-        orch = orch.with_decision_cache(Arc::new(
-            crate::agent::BloomDecisionCache::with_default_policy(),
-        ));
-        // 注入语义意图缓存（W-7a）：精确 miss 后高置信相似意图复用既有决策。
-        orch = orch.with_semantic_cache(Arc::new(
-            crate::agent::SemanticIntentCache::with_default_policy(),
-        ));
+        if let Some(controller) = Self::open_ensemble_edg(
+            &edg_captain_config,
+            &edg_copilot_config,
+            self.session.clone(),
+        ) {
+            orch = orch.with_edg_controller(controller);
+        }
+        orch = orch.with_semantic_cache(Self::bloom_knowledge_cache());
         let result = orch.run(text).await?;
         Ok(result.merged)
     }
@@ -5125,6 +5238,25 @@ mod tests {
         let ledger_root = std::env::temp_dir().join(format!("mar_auto_{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&ledger_root).unwrap();
         o.set_automation_ledger_root_for_test(ledger_root.clone());
+        let audit_base = ledger_root.join("fixture");
+        std::fs::create_dir_all(audit_base.join("src")).unwrap();
+        std::fs::create_dir_all(audit_base.join(".cargo")).unwrap();
+        std::fs::write(
+            audit_base.join("Cargo.toml"),
+            "[package]\nname = \"mar-automation-wiring-fixture\"\nversion = \"0.0.0\"\nedition = \"2021\"\n\n[workspace]\n",
+        )
+        .unwrap();
+        std::fs::write(
+            audit_base.join("src/lib.rs"),
+            "pub fn wiring_fixture() -> u32 { 0 }\n",
+        )
+        .unwrap();
+        std::fs::write(
+            audit_base.join(".cargo/config.toml"),
+            "[build]\ntarget-dir = \"target\"\n",
+        )
+        .unwrap();
+        o.set_automation_audit_base_for_test(audit_base);
 
         // 内置 10 维审计轮转自动化已就绪
         let list = o.list_automations();
@@ -5159,8 +5291,9 @@ mod tests {
         // 仅当真实返回 FAILED 才是回归（说明审计本身出错或维度检查崩溃）。
         assert!(
             run.status == "DONE" || run.status == "WARN",
-            "内置审计运行应成功(DONE)或不致命告警(WARN)，实际 {}",
-            run.status
+            "内置审计运行应成功(DONE)或不致命告警(WARN)，实际 {}，结果 {}",
+            run.status,
+            run.result.as_deref().unwrap_or("<无>")
         );
         let ledger_path = ledger_root.join("audit-code-quality").join("memory.md");
         assert!(ledger_path.exists(), "台账应落盘到隔离目录");

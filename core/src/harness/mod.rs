@@ -15,14 +15,17 @@
 //! `run_isolated()` 把钩子、预算、并发、路由四者串成一次完整的隔离执行。
 
 pub mod checkpoint;
+pub mod decision_guard;
 pub mod dispatch;
 pub mod distill;
 pub mod dsh_bridge;
+pub mod edg;
 pub mod eval;
 pub mod evolve;
 pub mod hooks;
 pub mod ledger;
 pub mod meta;
+pub mod quality_gate;
 pub mod registry;
 pub mod routing;
 pub mod subagent;

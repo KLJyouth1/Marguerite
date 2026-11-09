@@ -53,7 +53,11 @@ export async function restartDesktopSidecar(): Promise<SidecarRestartResult> {
       // 未在运行时 stop 会失败，属正常路径，不阻断后续 start。
     }
     const started = (await invoke('sidecar_start')) as SidecarStatusPayload | null
-    return { ok: true, action: 'restarted', status: String(started?.status ?? '') }
+    const startedStatus = String(started?.status ?? '')
+    if (startedStatus === 'failed' || startedStatus === 'degraded') {
+      return { ok: false, reason: 'failed', error: `sidecar_start: ${startedStatus}` }
+    }
+    return { ok: true, action: 'restarted', status: startedStatus }
   } catch (error) {
     return {
       ok: false,

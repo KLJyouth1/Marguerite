@@ -1,0 +1,10 @@
+{
+  "task_id": "turn-1879dab4-3986-4b64-b8d0-dcadfd1ade47",
+  "session_id": "live-vue-type-005-1794051063276",
+  "title": "本地单步文件任务：先读取工作区 TASK_INSTRUCTION.txt 并完成，不要组队。",
+  "status": "succeeded",
+  "completed_steps": [],
+  "side_effects": [],
+  "total_steps": 0,
+  "updated_at": 1794051067923
+}

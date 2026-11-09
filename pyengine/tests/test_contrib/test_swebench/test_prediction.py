@@ -67,3 +67,16 @@ def test_validate_expected_ids_coverage(tmp_path):
     append_prediction(format_prediction("inst-1", "p", "m"), path)
     errors = validate_prediction_file(path, expected_ids={"inst-1", "inst-2"})
     assert any("Missing 1 instance" in e for e in errors)
+
+
+def test_unicode_predictions_roundtrip_as_utf8(tmp_path):
+    path = tmp_path / "predictions.jsonl"
+    first = format_prediction("实例-1", "修复：你好，世界", "模型-测试")
+    second = format_prediction("实例-2", "修复：再见，世界", "模型-测试")
+
+    write_predictions([first], path)
+    append_prediction(second, path)
+
+    assert validate_prediction_file(path) == []
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    assert rows == [first, second]

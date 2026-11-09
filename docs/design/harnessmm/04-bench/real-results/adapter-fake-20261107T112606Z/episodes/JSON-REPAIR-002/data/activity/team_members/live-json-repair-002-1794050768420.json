@@ -1,0 +1,55 @@
+{
+  "ok": true,
+  "session": "live-json-repair-002-1794050768420",
+  "runId": "orch-1794050769032-76004210",
+  "form": "swarm",
+  "updatedAt": 1794050769130,
+  "members": [
+    {
+      "id": "lead:orch-1794050769032-76004210",
+      "label": "主智能体",
+      "role": "lead",
+      "kind": "lead",
+      "status": "finished",
+      "currentStep": "已完成",
+      "toolCalls": 0,
+      "lastActivityMs": 1794050769130,
+      "tokensUsed": null
+    },
+    {
+      "id": "a0c5a300-3fc2-48af-8bf7-8edc4f7e41d9",
+      "label": "并行集群中的一个 Worker，从「实现视角」角…",
+      "role": "并行集群中的一个 Worker，从「实现视角」角…",
+      "kind": "subagent",
+      "status": "finished",
+      "currentStep": "已完成",
+      "toolCalls": 0,
+      "lastActivityMs": 1794050769065,
+      "tokensUsed": null
+    },
+    {
+      "id": "f10c20b6-1865-425b-a33b-33a736e26f80",
+      "label": "并行集群中的一个 Worker，从「文档视角」角…",
+      "role": "并行集群中的一个 Worker，从「文档视角」角…",
+      "kind": "subagent",
+      "status": "finished",
+      "currentStep": "已完成",
+      "toolCalls": 0,
+      "lastActivityMs": 1794050769086,
+      "tokensUsed": null
+    },
+    {
+      "id": "0b638e6e-8fb2-4355-a18f-52801741859e",
+      "label": "并行集群中的一个 Worker，从「测试视角」角…",
+      "role": "并行集群中的一个 Worker，从「测试视角」角…",
+      "kind": "subagent",
+      "status": "finished",
+      "currentStep": "已完成",
+      "toolCalls": 0,
+      "lastActivityMs": 1794050769109,
+      "tokensUsed": null
+    }
+  ],
+  "memberLimit": 512,
+  "dropped": 0
+}

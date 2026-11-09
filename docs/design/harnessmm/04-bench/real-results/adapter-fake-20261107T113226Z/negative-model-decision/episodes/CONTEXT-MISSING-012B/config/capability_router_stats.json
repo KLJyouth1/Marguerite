@@ -1,0 +1,133 @@
+{
+  "schema": 1,
+  "stats": {
+    "tool:apply_patch": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1794051162308,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "tool:code_exec": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1794051162308,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "tool:codebase_search": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1794051162308,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "tool:find_files": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1794051162308,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "tool:git": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1794051162308,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "tool:glob_file_search": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1794051162308,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "tool:list_dir": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1794051162308,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "tool:list_skills": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1794051162308,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "tool:read_file": {
+      "calls": 1,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": 1794051162512,
+      "last_selected_ms": 1794051162308,
+      "day_calls": {
+        "2026-11-07": 1
+      },
+      "day_successes": {}
+    },
+    "tool:search_skills": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1794051162308,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "tool:shell_exec": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1794051162308,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "tool:str_replace_editor": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1794051162308,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "tool:use_skill": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1794051162308,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "tool:write_file": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 1,
+      "last_used_ms": null,
+      "last_selected_ms": 1794051162308,
+      "day_calls": {},
+      "day_successes": {}
+    }
+  }
+}

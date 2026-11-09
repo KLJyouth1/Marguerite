@@ -75,14 +75,24 @@ describe('meta discard outbox', () => {
     }])
   })
 
-  it('存储读取抛错时提示用户，而不是静默当作「没有墓碑」', () => {
+  it('存储读取抛错时提示用户，并且任何操作都不覆盖或删除墓碑', () => {
+    const setItem = vi.fn()
+    const removeItem = vi.fn()
     const storage: MetaDiscardStorage = {
       getItem: () => { throw new Error('storage denied') },
-      setItem: () => {},
-      removeItem: () => {},
+      setItem,
+      removeItem,
     }
 
     expect(listPendingMetaDiscards(undefined, storage)).toEqual([])
+    expect(persistPendingMetaDiscard({
+      sessionKey: 'agent:main:webchat:denied',
+      clientRequestId: 'must-not-overwrite',
+    }, storage)).toBe(false)
+    removePendingMetaDiscard('agent:main:webchat:denied', 'must-not-delete', storage)
+
+    expect(setItem).not.toHaveBeenCalled()
+    expect(removeItem).not.toHaveBeenCalled()
     expect(notifyReadFailure).toHaveBeenCalledWith(
       'meta-discard',
       'shared.storage.metaDiscardReadFailed',

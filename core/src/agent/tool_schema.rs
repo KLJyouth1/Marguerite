@@ -5,7 +5,8 @@
 //!
 //! ## W4.2：会话级稳定工具面
 //!
-//! 同一会话内模型可见的工具数组**只增不减**，且按工具名排序返回确定性数组。
+//! 同一会话内模型可见的工具数组按工具名排序返回确定性数组；发现只增不减，
+//! 但目录热插拔后已不存在的工具必须移除，避免放行失效调用。
 //! 工具面由 [`SessionToolFace`] 持有（`AgentRuntime` 按会话键保存），
 //! 不再随每轮用户文本重选——工具数组逐轮变化会让服务端 KV 前缀从 `tools` 处失配。
 //! [`ToolDisclosure`] 只是这一轮的操作句柄：`discover()` / `permits()` 读写同一个面。
@@ -34,7 +35,7 @@ pub const TOOL_SCHEMA_CONTEXT_WINDOW: usize = 128 * 1024;
 pub const TOOL_SCHEMA_BUDGET_FRACTION: usize = 4;
 /// 首轮至多暴露的真实工具数（另加一个轻量发现工具）。
 ///
-/// W4.3：从 12 提到 18，并**只**放固定高频面（不再按本轮请求词预热）——
+/// W4.3：固定为 20，并**只**放固定高频面（不再按本轮请求词预热）——
 /// 工具面逐轮变化会破坏 KV 前缀，也让模型无法形成稳定的「我有哪些工具」心智模型。
 const MAX_INITIAL_TOOLS: usize = 20;
 
@@ -76,8 +77,9 @@ const MAX_DISCOVERED_TOOLS: usize = 8;
 /// 会话级稳定工具面（W4.2）。
 ///
 /// 契约（违反即缺陷）：
-/// 1. **只增不减**：同一会话内 [`SessionToolFace::active_tools`] 返回的工具名集合
-///    只会在发现/目录扩展时增长；既有工具的相对顺序由「按名字排序」天然保持。
+/// 1. **发现只增不减**：同一会话内 [`SessionToolFace::active_tools`] 返回的工具名集合
+///    只在发现/目录扩展时增长；目录热插拔后已消失的工具例外，必须撤回。
+///    既有工具的相对顺序由「按名字排序」天然保持。
 /// 2. **确定性**：数组按工具名排序，同一面无论查询多少次都逐字节相同。
 /// 3. **会话边界**：面只在首次 turn、会话切换、`AgentRuntime::reset()` /
 ///    模式切换时重建；重建后从头开始（不携带上一会话的发现结果）。
@@ -302,8 +304,8 @@ impl SessionToolFace {
     /// 用最新工具目录/模式对齐可用面（同一会话内调用）。
     ///
     /// 只做两件事：① 目录里消失的工具从可见面移除（否则 `permits` 会放行不存在的工具）；
-    /// ② 目录里新出现的**固定面**工具追加进可见面。**绝不因目录变化撤回已暴露的工具**
-    /// ——撤回会让工具数组缩短，破坏会话内单调契约。预算守卫只在 `bootstrap` 做一次。
+    /// ② 目录里新出现的**固定面**工具追加进可见面。目录仍存在的已暴露工具绝不撤回，
+    /// 避免无谓的数组缩短与 KV 前缀漂移。预算守卫只在 `bootstrap` 做一次。
     pub(crate) fn reconcile(&mut self, available: Vec<ToolDef>, mode: ModeKind) {
         let previously_discovery = self.discovery_enabled;
         let before = self.visible.clone();
@@ -318,19 +320,20 @@ impl SessionToolFace {
                 .iter()
                 .map(|tool| tool.name.clone())
                 .collect();
-        } else if previously_discovery {
-            // 稀疏激活后只补核心工具；已可见的可选工具由 `visible.retain` 保留，
-            // 不再一次性把整个固定面（20 个）重新塞回来。
-            for name in crate::agent::sparse_activation::CORE_TOOL_NAMES
-                .iter()
-                .copied()
-            {
+        } else {
+            // 稀疏激活只补核心工具；legacy 路径补固定高频面。两条路径都要覆盖
+            // 「目录后新增的固定工具」，否则它们会被发现器意外隐藏。
+            let preferred: &[&str] = if crate::agent::sparse_activation::enabled() {
+                crate::agent::sparse_activation::CORE_TOOL_NAMES
+            } else {
+                FIXED_FACE
+            };
+            for name in preferred.iter().copied() {
                 if self.available.iter().any(|tool| tool.name == name) {
                     self.visible.insert(name.to_string());
                 }
             }
         }
-        // previously_discovery == false 且现在需要发现器：保持现状（全部可见），不回撤。
 
         // W5.3：`tools.patch` / MCP 热插拔 / 技能目录变化最终都表现为「目录变了」。
         // 只在可见面真的变化时留一条 `face_changed`（稳态轮次零噪声），
@@ -363,9 +366,10 @@ impl SessionToolFace {
                 .any(|tool| tool.name == DISCOVER_TOOLS_NAME)
     }
 
-    /// 首轮 schema 不得超出工具回路上下文预算（含发现工具）。
+    /// 首轮 schema 不得超出本轮实际上下文预算（含发现工具）。
     fn fit_budget(&mut self) {
-        let budget = TOOL_SCHEMA_CONTEXT_WINDOW / TOOL_SCHEMA_BUDGET_FRACTION;
+        let budget = crate::agent::turn_budget::context_window_tokens() as usize
+            / TOOL_SCHEMA_BUDGET_FRACTION;
         loop {
             if estimate_tool_schema_tokens(&self.active_tools()) <= budget {
                 return;
@@ -622,7 +626,8 @@ impl ToolDisclosure {
             initially_exposed_tools: exposed,
             full_estimated_tokens: estimate_tool_schema_tokens(&available),
             initial_estimated_tokens: estimate_tool_schema_tokens(&active),
-            budget_tokens: TOOL_SCHEMA_CONTEXT_WINDOW / TOOL_SCHEMA_BUDGET_FRACTION,
+            budget_tokens: crate::agent::turn_budget::context_window_tokens() as usize
+                / TOOL_SCHEMA_BUDGET_FRACTION,
             direct_answer,
         };
 

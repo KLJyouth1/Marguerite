@@ -12,8 +12,21 @@
 //! 与 `model::prompt_layout` 的分工：那边负责**装配**（固定顺序 + 指纹），
 //! 这边负责**诊断**（两次装配之间差在哪）。不重复计算指纹。
 //!
-//! **尚未接线**：本模块只提供诊断纯函数，运行时不参与提示装配，因此**不提供开关**
-//! （不存在「设了环境变量就会改变行为」的假承诺）。接入前缀缓存装配链路时再补开关与门禁。
+//! WIRING_STATE: wired
+//!
+//! **接线状态：声明面已对账**（2026-11-06 复核更正；**运行时生效未证实**）。本模块的
+//! 判定由 `model::prompt_contract::PromptAssembly::diff()` 消费，产出 `CacheDiffReport` 的
+//! `audit_verdict` / `audit_first_divergence` / `prefix_reusable`。装配链路的灰度开关常量
+//! 见 `model::prompt_contract::FEATURE_ENV`，由 `gateway/chat.rs` 读取且**默认关闭**。
+//!
+//! 本模块**自身仍是纯诊断函数**：不持有开关、不参与提示装配、不改变运行时行为，
+//! 因此这里依然不存在「设了环境变量就改变本模块行为」的假承诺。开关属于装配层，
+//! 不属于诊断层，这层分工不要因为接线而抹掉。
+//!
+//! **边界（独立评审回修）**：`WIRING_STATE: wired` 只表示「存在生产引用点」，
+//! **不等于运行时已生效** —— 灰度默认关、开启率无遥测、未实测分桶命中。
+//! 这条注释由 `scripts/check_wiring_claims.py` 对账；历史漂移与剩余候选见
+//! `docs/audit/2026-11-06-measurement-gap-register.md` G6 / G8。
 
 use crate::model::prompt_layout::PromptSegmentKind;
 

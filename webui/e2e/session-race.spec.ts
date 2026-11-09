@@ -13,8 +13,8 @@ function wsResponse(id: string, payload: unknown) {
 async function readSessionDiag(page: Page): Promise<Array<{ source?: string; to?: string }>> {
   return page.evaluate(() => {
     const helper = (window as unknown as {
-      OpenSquillaSessionDiag?: { read?: () => Array<{ source?: string; to?: string }> }
-    }).OpenSquillaSessionDiag
+      MargueriteSessionDiag?: { read?: () => Array<{ source?: string; to?: string }> }
+    }).MargueriteSessionDiag
     return helper?.read?.() ?? []
   })
 }
@@ -100,7 +100,7 @@ test('late chat.send response cannot navigate away from the current session', as
   })
 
   await page.goto(CONTROL_URL + 'chat?session=' + encodeURIComponent(SESSION_A))
-  await page.waitForSelector('.conn-pill', { timeout: 10000 })
+  await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
   await expect(page.locator('.chat-textarea')).toBeVisible()
 
   await page.locator('.chat-textarea').fill('hello from A')

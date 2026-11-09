@@ -39,6 +39,7 @@ export function useFormationLab() {
   )
 
   let compileSeq = 0
+  let runSeq = 0
   let compileTimer: ReturnType<typeof setTimeout> | null = null
   let approvalTimer: ReturnType<typeof setInterval> | null = null
 
@@ -88,8 +89,9 @@ export function useFormationLab() {
   async function refreshApprovals() {
     try {
       pendingApprovals.value = await listFormationApprovals()
-    } catch {
-      // 审批查询失败不改写运行结果；页面保留「运行中」并等待下次轮询。
+    } catch (error) {
+      // 审批查询失败不改写运行结果；页面保留「运行中」并等待下次轮询，但必须留痕。
+      console.warn('useFormationLab: refreshApprovals failed, keeping previous state', error)
     }
   }
 
@@ -112,6 +114,7 @@ export function useFormationLab() {
       await compileNow()
     }
     if (!compiled.value) return
+    const seq = ++runSeq
     const sessionKey = `formation-${Date.now().toString(36)}`
     phase.value = 'running'
     error.value = null
@@ -120,15 +123,19 @@ export function useFormationLab() {
     startApprovalPoll()
     try {
       const result = await requestRun({ ...config }, goal.value.trim(), nodeApproval.value, sessionKey)
+      if (seq !== runSeq) return
       run.value = result
       phase.value = 'done'
     } catch (err) {
+      if (seq !== runSeq) return
       run.value = null
       phase.value = 'error'
       error.value = errorMessage(err)
     } finally {
-      stopApprovalPoll()
-      void refreshApprovals()
+      if (seq === runSeq) {
+        stopApprovalPoll()
+        void refreshApprovals()
+      }
     }
   }
 
@@ -174,6 +181,9 @@ export function useFormationLab() {
       if (connected) {
         void compileNow()
       } else {
+        compileSeq += 1
+        runSeq += 1
+        clearCompileTimer()
         phase.value = 'disconnected'
         compiled.value = null
         stopApprovalPoll()

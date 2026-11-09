@@ -104,8 +104,8 @@ pub(crate) struct TestGuard {
 #[cfg(test)]
 impl Drop for TestGuard {
     fn drop(&mut self) {
-        // 出口隔离：绝不在 acquire 清库；测试结束后仍有异步写入会被下一轮审计捕获。
-        reset_for_test();
+        // panic unwind 同样经过 Drop：内存、持久化路径与 SQLite 侧车一并复位。
+        reset_after_test();
     }
 }
 
@@ -135,6 +135,34 @@ pub(crate) fn reset_for_test() {
     *g = TieredMemory::with_capacity(MAX_PER_TIER);
     let mut persistent = persistent_cell().lock().unwrap_or_else(|e| e.into_inner());
     *persistent = None;
+}
+
+/// 测试作用域结束后的完整复位：清内存、持久化句柄与隔离 SQLite 文件。
+/// 只在 guard Drop / 串行闸复位时调用；测试开始时的 `reset_for_test` 不删除库，
+/// 以免把同用例随后要验证的持久化写入抹掉。
+#[cfg(test)]
+pub(crate) fn reset_after_test() {
+    reset_for_test();
+    let path = test_persistent_path()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .take();
+    if let Some(path) = path {
+        for candidate in [
+            path.clone(),
+            path.with_extension("sqlite-wal"),
+            path.with_extension("sqlite-shm"),
+        ] {
+            if let Err(error) = std::fs::remove_file(&candidate) {
+                if error.kind() != std::io::ErrorKind::NotFound {
+                    eprintln!(
+                        "TEST_PERSISTENT_CLEANUP_FAILED path={} error={error}",
+                        candidate.display()
+                    );
+                }
+            }
+        }
+    }
 }
 
 /// 把一段文本写入分层记忆（幂等：完全相同的文本不重复入库）。

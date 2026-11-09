@@ -8,6 +8,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+from opensquilla.memory.archive import atomic_write_text
 from opensquilla.memory.dream.models import (
     PromotionEvidenceEntry,
     PromotionEvidenceStore,
@@ -101,15 +102,21 @@ def load_evidence_store(workspace: Path) -> PromotionEvidenceStore:
 
 def write_evidence_store(workspace: Path, store: PromotionEvidenceStore) -> None:
     path = promotion_evidence_path(workspace)
-    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.exists():
+        try:
+            existing = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise RuntimeError(
+                f"refusing to overwrite unreadable promotion evidence: {path}"
+            ) from exc
+        if not isinstance(existing, dict) or not isinstance(existing.get("entries"), dict):
+            raise RuntimeError(f"refusing to overwrite invalid promotion evidence: {path}")
     payload = {
         "version": store.version,
         "updated_at": store.updated_at,
         "entries": {key: asdict(entry) for key, entry in store.entries.items()},
     }
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(payload, sort_keys=True, indent=2) + "\n", encoding="utf-8")
-    tmp.replace(path)
+    atomic_write_text(path, json.dumps(payload, sort_keys=True, indent=2) + "\n")
 
 
 def _increment_signal(entry: PromotionEvidenceEntry, signal_kind: str) -> None:

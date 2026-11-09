@@ -3313,16 +3313,30 @@ function providerConfigurePayload(includeProviderModelDraft = false): Record<str
   return payload
 }
 
+interface ConfigPatchResponse {
+  ok?: boolean
+  error?: string
+  restartRequired?: boolean
+}
+
+// Rust reports local persistence failures as a resolved ok:false envelope;
+// Python reports them as rejected RPCs. Treat both as failures before any
+// caller emits a success toast or advances its saved baseline.
+function configPatchRestartRequired(res: ConfigPatchResponse | null | undefined): boolean {
+  if (res?.ok === false) throw new Error(res.error || 'config patch failed')
+  return res?.restartRequired === true
+}
+
 async function patchConfig(patches: Record<string, unknown>): Promise<boolean> {
   if (!Object.keys(patches).length) return false
-  const res = await rpc.call<{ restartRequired?: boolean }>('config.patch', { patches })
-  return res?.restartRequired === true
+  const res = await rpc.call<ConfigPatchResponse>('config.patch', { patches })
+  return configPatchRestartRequired(res)
 }
 
 async function safePatchConfig(patches: Record<string, unknown>): Promise<boolean> {
   if (!Object.keys(patches).length) return false
-  const res = await rpc.call<{ restartRequired?: boolean }>('config.patch.safe', { patches })
-  return res?.restartRequired === true
+  const res = await rpc.call<ConfigPatchResponse>('config.patch.safe', { patches })
+  return configPatchRestartRequired(res)
 }
 
 // Deep-merge form of config.patch: `patch` is a nested object merged into the
@@ -3331,8 +3345,8 @@ async function safePatchConfig(patches: Record<string, unknown>): Promise<boolea
 // misparse as path separators.
 async function deepPatchConfig(patch: Record<string, unknown>): Promise<boolean> {
   if (!Object.keys(patch).length) return false
-  const res = await rpc.call<{ restartRequired?: boolean }>('config.patch', { patch })
-  return res?.restartRequired === true
+  const res = await rpc.call<ConfigPatchResponse>('config.patch', { patch })
+  return configPatchRestartRequired(res)
 }
 
 interface SaveOptions {

@@ -54,6 +54,13 @@ pub fn skips_approval(mode: Option<&str>) -> bool {
 struct Inner {
     loaded: bool,
     modes: BTreeMap<String, String>,
+    /// 全局默认档位（来自 `config.permissions.default_mode`）。
+    ///
+    /// 为什么需要：前端一直有「完全权限」开关，写的是 `config.permissions.default_mode`，
+    /// 但后端 `Config` 从来没这个字段 —— serde 反序列化直接丢弃、保存时也不再写回，
+    /// 于是「开了完全权限」既不持久、也不影响审批，工具照样弹确认（2026-11-08 真机）。
+    /// 这里让没有显式会话档位时回落到这个默认值；显式档位（含 `off`）优先。
+    default_mode: Option<String>,
 }
 
 /// 提权模式台账。生产实例落盘；单测用 [`ElevatedStore::in_memory`] 隔离。
@@ -121,46 +128,79 @@ impl ElevatedStore {
     }
 
     /// 写入（`None` = 清除）并落盘；空 session key 静默忽略（调用方已做 400）。
-    pub fn set(&self, session: &str, mode: Option<&str>) {
+    /// 内存变更与落盘在同一把锁内完成，失败恢复旧内存，调用方必须处理错误。
+    pub fn set(&self, session: &str, mode: Option<&str>) -> Result<(), String> {
         let key = session.trim();
         if key.is_empty() {
-            return;
+            return Ok(());
         }
-        self.with_inner(|inner| match mode {
-            Some(mode) => {
-                inner.modes.insert(key.to_string(), mode.to_string());
+        self.with_inner(|inner| {
+            let previous = inner.modes.get(key).cloned();
+            match mode {
+                Some(mode) => {
+                    inner.modes.insert(key.to_string(), mode.to_string());
+                }
+                None => {
+                    inner.modes.remove(key);
+                }
             }
-            None => {
-                inner.modes.remove(key);
+            if let Err(error) = self.persist_to(&inner.modes) {
+                match previous {
+                    Some(previous) => {
+                        inner.modes.insert(key.to_string(), previous);
+                    }
+                    None => {
+                        inner.modes.remove(key);
+                    }
+                }
+                return Err(error);
             }
-        });
-        self.persist();
+            Ok(())
+        })
     }
 
     /// 该会话是否跳过人工审批确认。
+    ///
+    /// 会话显式档位优先（用户单独关掉某会话的提权必须生效，哪怕全局默认是 bypass）；
+    /// 会话没有档位时才回落到 `config.permissions.default_mode`。
     pub fn skips_approval_for(&self, session: Option<&str>) -> bool {
-        let mode = session.and_then(|key| self.mode(key));
+        let mode = session
+            .and_then(|key| self.mode(key))
+            .or_else(|| self.default_mode());
         skips_approval(mode.as_deref())
     }
 
-    fn persist(&self) {
-        let Some(path) = &self.path else { return };
-        let sessions = self.with_inner(|inner| inner.modes.clone());
-        if let Some(dir) = path.parent() {
-            let _ = std::fs::create_dir_all(dir);
-        }
-        match serde_json::to_vec_pretty(&serde_json::json!({ "sessions": sessions })) {
-            Ok(bytes) => {
-                if let Err(e) = std::fs::write(path, bytes) {
-                    tracing::warn!(
-                        err = %e,
-                        path = %path.display(),
-                        "elevated-mode.json 落盘失败（本次仍在本进程生效）"
-                    );
-                }
+    /// 注入全局默认档位（启动时从 config 读一次；`config.patch` 后可再调）。
+    ///
+    /// 非法值按「不设置」处理并告警 —— 提权相关的解析失败绝不能猜一个放行状态。
+    pub fn set_default_mode(&self, mode: Option<String>) {
+        let normalized = mode.and_then(|raw| match parse_mode(raw.trim()) {
+            Ok(value) => value.map(str::to_string),
+            Err(error) => {
+                tracing::warn!(err = %error, "忽略非法的 permissions.default_mode");
+                None
             }
-            Err(e) => tracing::warn!(err = %e, "elevated-mode.json 序列化失败"),
+        });
+        self.with_inner(|inner| inner.default_mode = normalized);
+    }
+
+    /// 当前全局默认档位（供诊断面板读取）。
+    pub fn default_mode(&self) -> Option<String> {
+        self.with_inner(|inner| inner.default_mode.clone())
+    }
+
+    fn persist_to(&self, sessions: &BTreeMap<String, String>) -> Result<(), String> {
+        let Some(path) = &self.path else {
+            return Ok(());
+        };
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)
+                .map_err(|error| format!("创建提权台账目录失败 {}：{error}", dir.display()))?;
         }
+        let raw = serde_json::to_string_pretty(&serde_json::json!({ "sessions": sessions }))
+            .map_err(|error| format!("提权台账序列化失败：{error}"))?;
+        crate::persistence::write_json_atomic(path, &raw)
+            .map_err(|error| format!("提权台账落盘失败 {}：{error}", path.display()))
     }
 
     /// 测试辅助：清空内存台账（生产全局单例在 cfg(test) 下同样走内存实现）。
@@ -184,9 +224,21 @@ pub fn global() -> &'static ElevatedStore {
     {
         static STORE: OnceLock<ElevatedStore> = OnceLock::new();
         STORE.get_or_init(|| {
-            ElevatedStore::on_disk(
+            let store = ElevatedStore::on_disk(
                 crate::persistence::config::Config::config_dir().join("elevated-mode.json"),
-            )
+            );
+            // 「完全权限」是设置里的**全局默认档位**：会话台账里没有显式档位时才回落。
+            // 读盘失败按「未设置」处理（保守方向：继续要求审批）。
+            match crate::persistence::config::Config::load() {
+                Ok(cfg) => {
+                    let raw = cfg.permissions.default_mode.trim().to_string();
+                    store.set_default_mode(if raw.is_empty() { None } else { Some(raw) });
+                }
+                Err(error) => {
+                    tracing::warn!(err = %error, "读取 permissions.default_mode 失败，按未设置处理");
+                }
+            }
+            store
         })
     }
 }
@@ -207,6 +259,26 @@ mod tests {
         assert!(parse_mode("true").is_err());
     }
 
+    /// 回归：「完全权限」是全局默认档位，会话没显式档位时必须生效；
+    /// 但会话显式 `off` 要能压过默认（用户单独关掉某会话的提权必须被尊重）。
+    #[test]
+    fn default_mode_fills_in_for_sessions_without_explicit_mode() {
+        let store = ElevatedStore::in_memory();
+        assert!(!store.skips_approval_for(Some("s1")), "默认未设置时不跳过");
+        assert!(!store.skips_approval_for(None), "无会话键时不跳过");
+
+        store.set_default_mode(Some("bypass".into()));
+        assert!(store.skips_approval_for(Some("s1")), "全局默认 bypass 必须生效");
+        assert!(store.skips_approval_for(Some("any-other")), "默认对所有会话生效");
+
+        store.set("s1", Some("off")).unwrap();
+        assert!(!store.skips_approval_for(Some("s1")), "会话显式 off 必须压过全局默认");
+
+        store.set_default_mode(Some("乱写的值".into()));
+        assert_eq!(store.default_mode(), None, "非法默认值按未设置处理，绝不能猜成放行");
+        assert!(!store.skips_approval_for(Some("s2")));
+    }
+
     #[test]
     fn only_bypass_and_full_skip_approval() {
         assert!(!skips_approval(None));
@@ -219,17 +291,36 @@ mod tests {
     fn set_mode_is_session_scoped_and_clearable() {
         let store = ElevatedStore::in_memory();
         assert!(!store.skips_approval_for(Some("agent:a")));
-        store.set("agent:a", Some("bypass"));
-        store.set("agent:b", Some("on"));
+        store.set("agent:a", Some("bypass")).unwrap();
+        store.set("agent:b", Some("on")).unwrap();
         assert!(store.skips_approval_for(Some("agent:a")));
         assert!(!store.skips_approval_for(Some("agent:b")));
         assert!(!store.skips_approval_for(None));
         assert!(!store.skips_approval_for(Some("agent:c")));
 
-        store.set("agent:a", None);
+        store.set("agent:a", None).unwrap();
         assert!(!store.skips_approval_for(Some("agent:a")));
-        store.set("   ", Some("full"));
+        store.set("   ", Some("full")).unwrap();
         assert!(!store.skips_approval_for(Some("")));
+    }
+
+    #[test]
+    fn persist_failure_returns_error_and_rolls_back_memory() {
+        let dir = std::env::temp_dir().join(format!(
+            "marguerite-elevated-fail-{}-{}",
+            std::process::id(),
+            uuid::Uuid::new_v4()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("blocked.json");
+        std::fs::create_dir(&path).unwrap();
+        let store = ElevatedStore::on_disk(path);
+        let error = store
+            .set("agent:persist", Some("bypass"))
+            .expect_err("台账路径是目录时必须报错");
+        assert!(error.contains("落盘失败"), "{error}");
+        assert!(!store.skips_approval_for(Some("agent:persist")));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -243,7 +334,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
 
         let store = ElevatedStore::on_disk(path.clone());
-        store.set("agent:persist", Some("bypass"));
+        store.set("agent:persist", Some("bypass")).unwrap();
         assert!(path.is_file(), "set 后必须落盘");
 
         // 新实例（模拟网关重启）应从同一文件恢复。

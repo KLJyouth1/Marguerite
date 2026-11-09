@@ -62,7 +62,9 @@ pub(crate) enum ProxyTimeoutTier {
 /// P0-3：判定请求落在哪个超时档（纯函数）。
 pub(crate) fn proxy_timeout_tier(path: &str, content_type: Option<&str>) -> ProxyTimeoutTier {
     const STREAM_PREFIXES: &[&str] = &[
-        "/api/v1/files/upload",
+        // 覆盖 upload（POST）与 `GET /api/v1/files/<uuid>`：取回暂存附件字节
+        // 和上传一样是"搬大块数据"，30s 的 JSON 档会让 20-30MB 附件超时。
+        "/api/v1/files/",
         "/api/v1/artifacts",
         "/api/v1/artifact-preview",
         "/api/v1/attachments",
@@ -135,8 +137,18 @@ pub(crate) fn forward_response_header(name: &HeaderName) -> bool {
 /// 这类 URL 由 `<iframe>` / `<img>` 等浏览器子资源**直载**，无法附加
 /// `Authorization` 头；鉴权由 URL 里的一次性 capability token 承担（侧车校验）。
 /// 若在这里强求网关 token，HTML 产物预览会整体白屏。
-fn capability_preview_path(path: &str) -> bool {
-    path.starts_with("/api/v1/artifact-preview/")
+fn capability_preview_request(method: &axum::http::Method, path: &str) -> bool {
+    if !matches!(method, &axum::http::Method::GET | &axum::http::Method::HEAD) {
+        return false;
+    }
+    let Some(rest) = path.strip_prefix("/api/v1/artifact-preview/") else {
+        return false;
+    };
+    let token = rest.split('/').next().unwrap_or("");
+    token.len() == 32
+        && token
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || matches!(byte, b'a'..=b'f'))
 }
 
 /// `/api/{*path}` 的处理器：侧车在线 → 转发；离线 → 501（既有契约）。
@@ -154,7 +166,7 @@ pub(crate) async fn api_proxy(State(state): State<Arc<GatewayState>>, req: Reque
     // 侧车代理会把请求连同 `state.token` 一起转发给 Python —— 若不校验调用方，
     // 本机任意进程可借这条通道零凭据驱动侧车全部 REST（上传/配置/诊断…）。
     // 与 WS、审批、产物下载使用同一 token 口径。
-    if !capability_preview_path(req.uri().path())
+    if !capability_preview_request(req.method(), req.uri().path())
         && !crate::gateway::auth::rest_authorized(req.headers(), Some(req.uri()), &state.token)
     {
         return (
@@ -182,16 +194,36 @@ pub(crate) async fn forward_get(
     headers: &HeaderMap,
 ) -> Option<Response> {
     let base = sidecar_base()?;
+    let timeout = match proxy_timeout_tier(uri.path(), None) {
+        ProxyTimeoutTier::Json => PROXY_JSON_TIMEOUT,
+        ProxyTimeoutTier::Stream => PROXY_STREAM_TIMEOUT,
+    };
     let mut builder = sidecar_client()
         .get(target_url(&base, uri))
-        .bearer_auth(&state.token);
+        .bearer_auth(&state.token)
+        .timeout(timeout);
     for (name, value) in headers.iter() {
         if forward_request_header(name) {
             builder = builder.header(name, value);
         }
     }
-    let resp = builder.send().await.ok()?;
-    Some(relay(resp))
+    match builder.send().await {
+        Ok(resp) => Some(relay(resp)),
+        Err(error) => {
+            // 只有「未登记/侧车未启动」才能由调用方翻译成 404；连接失败与超时
+            // 必须保留 502，不能把暂时不可达伪装成产物不存在。
+            let reason = if error.is_timeout() {
+                format!(
+                    "请求侧车超时（{}s）：{}",
+                    timeout.as_secs(),
+                    error_chain(&error)
+                )
+            } else {
+                error_chain(&error)
+            };
+            Some(sidecar_unreachable(&reason))
+        }
+    }
 }
 
 /// 侧车基址（未启动 = `None`）。
@@ -402,6 +434,22 @@ mod tests {
             let name = HeaderName::from_bytes(dropped.as_bytes()).unwrap();
             assert!(!forward_response_header(&name), "`{dropped}` 是逐跳头");
         }
+    }
+
+    #[test]
+    fn capability_bypass_requires_a_read_method_and_real_token_shape() {
+        let path = "/api/v1/artifact-preview/0123456789abcdef0123456789abcdef/index.html";
+        assert!(capability_preview_request(&axum::http::Method::GET, path));
+        assert!(capability_preview_request(&axum::http::Method::HEAD, path));
+        assert!(!capability_preview_request(&axum::http::Method::POST, path));
+        assert!(!capability_preview_request(
+            &axum::http::Method::GET,
+            "/api/v1/artifact-preview/not-a-capability/index.html"
+        ));
+        assert!(!capability_preview_request(
+            &axum::http::Method::GET,
+            "/api/v1/artifact-preview-leases/0123456789abcdef0123456789abcdef"
+        ));
     }
 
     #[test]
@@ -846,7 +894,7 @@ mod tests {
         let raw = raw_http(
             addr,
             "GET",
-            "/api/v1/artifact-preview/cap-token/index.html",
+            "/api/v1/artifact-preview/0123456789abcdef0123456789abcdef/index.html",
             "",
         )
         .await;

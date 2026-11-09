@@ -49,8 +49,8 @@ function detectCodecs(buf) {
 }
 
 if (!existsSync(splashDir)) {
-  console.log('[check-splash-media] public/splash 不存在，跳过')
-  process.exit(0)
+  console.error('[check-splash-media] public/splash 不存在，无法验证启动动画素材')
+  process.exit(1)
 }
 
 const videos = readdirSync(splashDir).filter((f) => /\.(mp4|webm|mov)$/i.test(f))
@@ -83,7 +83,9 @@ if (!hasH264) {
 }
 
 // 3. 首选 source 必须是 H.264
-if (existsSync(splashView)) {
+if (!existsSync(splashView)) {
+  failures.push('SplashView.vue 不存在，无法验证启动动画首选源')
+} else {
   const src = readFileSync(splashView, 'utf8')
   const m = src.match(/BG_VIDEO_SOURCES\s*=\s*\[([\s\S]*?)\]/)
   if (!m) {
@@ -116,7 +118,7 @@ if (existsSync(musicDir)) {
     if (codecs.has('hvc1') || codecs.has('hev1')) {
       failures.push(
         `public/music/${name} 是 HEVC/H.265 —— WebView2 默认解不了，音乐背景视频会静默黑屏。` +
-          `请转成 H.264：ffmpeg -i ${name} -c:v libx264 -pix_fmt yuv420p -crf 24 ${name}`,
+          `请转成 H.264：ffmpeg -i ${name} -c:v libx264 -pix_fmt yuv420p -crf 24 ${name.replace(/\.mp4$/i, '-h264.mp4')}`,
       )
     }
   }

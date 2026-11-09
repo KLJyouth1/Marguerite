@@ -102,12 +102,12 @@
           </h4>
           <ol class="plan-card__step-list">
             <li
-              v-for="(step, stepIndex) in plan.steps"
+              v-for="step in plan.steps"
               :key="step.stepId"
               class="plan-card__step"
+              :class="{ 'plan-card__step--editing': editing }"
               :data-step-id="step.stepId"
             >
-              <span class="plan-card__step-index" aria-hidden="true">{{ stepIndex + 1 }}</span>
               <span class="plan-card__step-copy">
                 <!-- M2-C2：行内重命名（执行前编辑子任务） -->
                 <template v-if="editing && renamingStepId === step.stepId">
@@ -763,6 +763,10 @@ onBeforeUnmount(() => {
   font-weight: 600;
   line-height: 1.45;
   text-align: end;
+}
+
+.plan-card__step--editing {
+  grid-template-columns: minmax(2rem, auto) minmax(0, 1fr) auto;
 }
 
 .plan-card__step-copy {

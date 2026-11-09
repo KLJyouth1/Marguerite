@@ -18,8 +18,9 @@ impl CommandGuard {
     /// 构造默认护栏（内置高危模式集）
     pub fn new() -> Self {
         let builtin = [
-            // 递归强制删除
+            // 递归强制删除（短选项与 GNU 长选项等价覆盖）
             r"(?i)\brm\s+(-[a-z]*\s+)*(-r|-rf|-fr)\b",
+            r"(?i)\brm\s+(?:-{1,2}[a-z]+\s+)*--recursive\b",
             // 提权
             r"(?i)\bsudo\b",
             r"(?i)\bsu\b\s",
@@ -108,6 +109,8 @@ mod tests {
     fn blocks_rm_rf() {
         assert!(g().check("rm -rf /").is_err());
         assert!(g().check("rm -fr node_modules").is_err());
+        assert!(g().check("rm --recursive --force /tmp/victim").is_err());
+        assert!(g().check("rm --force --recursive /tmp/victim").is_err());
         // 非递归删除允许
         assert!(g().check("rm file.txt").is_ok());
     }

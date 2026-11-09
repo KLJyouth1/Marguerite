@@ -1,0 +1,26 @@
+{
+  "session_key": "live-json-repair-002-1794051061065",
+  "effort": "Off",
+  "updated_at": 1794051061,
+  "history": [
+    {
+      "effort": "Off",
+      "source": "session",
+      "at": 1794051061,
+      "note": "chat.send effort"
+    },
+    {
+      "effort": "Off",
+      "source": "request",
+      "at": 1794051061,
+      "note": "model=scripted-no-model task=turn-ee7c7f03-1f2f-440a-965c-072b2cd62041"
+    }
+  ],
+  "anchors": {
+    "mode": "agent",
+    "workspace": "D:\\Downloads\\Marguerite\\docs\\design\\harnessmm\\04-bench\\real-results\\adapter-fake-20261107T113057Z\\episodes\\JSON-REPAIR-002\\workspace",
+    "last_request_at": 1794051061,
+    "tool_schema_digest": null
+  },
+  "version": 1
+}

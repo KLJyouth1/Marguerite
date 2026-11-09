@@ -8,6 +8,44 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use tracing::info;
 
+#[cfg(test)]
+thread_local! {
+    /// 线程局部故障注入：前 N 次保存放行，下一次保存返回错误。
+    static CONFIG_SAVE_FAIL_AFTER: std::cell::Cell<Option<usize>> =
+        const { std::cell::Cell::new(None) };
+}
+
+#[cfg(test)]
+pub(crate) struct ConfigSaveFailureGuard;
+
+#[cfg(test)]
+impl Drop for ConfigSaveFailureGuard {
+    fn drop(&mut self) {
+        CONFIG_SAVE_FAIL_AFTER.with(|remaining| remaining.set(None));
+    }
+}
+
+#[cfg(test)]
+pub(crate) fn fail_config_save_after_successes_for_test(successes: usize) -> ConfigSaveFailureGuard {
+    CONFIG_SAVE_FAIL_AFTER.with(|remaining| remaining.set(Some(successes)));
+    ConfigSaveFailureGuard
+}
+
+#[cfg(test)]
+fn should_fail_config_save_for_test() -> bool {
+    CONFIG_SAVE_FAIL_AFTER.with(|remaining| match remaining.get() {
+        Some(0) => {
+            remaining.set(None);
+            true
+        }
+        Some(n) => {
+            remaining.set(Some(n - 1));
+            false
+        }
+        None => false,
+    })
+}
+
 /// 日志配置
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LogConfig {
@@ -156,6 +194,12 @@ pub struct MemoryConfig {
     /// 超出的会话连内容带索引一起静默消失（消失后检索只会回「没有」，无人起疑）。
     #[serde(default = "default_short_term_max_sessions")]
     pub short_term_max_sessions: usize,
+    /// 短期层滚动会话摘要：覆盖上一份摘要与当前完整窗口，并保留消息来源 ref。
+    /// 默认关闭：45 条版本化 prompt 实测中，无界与 600 字符有界摘要均未同时达到
+    /// hit@5、注入精度、负向误注入三项开启门槛。
+    /// 关闭后仍写入调用方传入的末条快照，字段与升级前一致；生成/校验失败也逐字回退。
+    #[serde(default)]
+    pub short_term_rolling_summary_enabled: bool,
     /// 记忆自动捕获开关（webui `memory.auto_capture_enabled`；纯 Rust 离线模式持久化用）
     #[serde(default = "default_true")]
     pub auto_capture_enabled: bool,
@@ -198,6 +242,7 @@ impl Default for MemoryConfig {
             sensory_path: default_sensory_path(),
             short_term_path: default_short_term_path(),
             short_term_max_sessions: default_short_term_max_sessions(),
+            short_term_rolling_summary_enabled: false,
             auto_capture_enabled: default_true(),
             synapse_enabled: default_true(),
             tiered_enabled: false,
@@ -212,6 +257,12 @@ pub struct SkillsConfig {
     /// 技能目录
     #[serde(default = "default_skills_dir")]
     pub skills_dir: String,
+    /// 编码模式开关（前端 `useChatFeatureToggles.ts` 写入 `skills.coding_mode`）。
+    ///
+    /// 此前 Rust 侧没有这个字段：`config.patch` 写进来即被 serde 静默丢弃，
+    /// `config.get` 也读不回来，开关表现为「保存成功但一刷新就回弹」。
+    #[serde(default)]
+    pub coding_mode: bool,
 }
 
 fn default_skills_dir() -> String {
@@ -222,6 +273,7 @@ impl Default for SkillsConfig {
     fn default() -> Self {
         Self {
             skills_dir: default_skills_dir(),
+            coding_mode: false,
         }
     }
 }
@@ -427,14 +479,32 @@ pub struct DreamConfig {
     pub auto_schedule: bool,
 }
 
+/// 路由自学习的独立开关（JSON 键 `squilla_router.self_learning.*`）。
+///
+/// 与 [`RouterSelfLearningConfig::enabled`] **是两条不同的轴**：顶层 `enabled` 是
+/// 老 YAML / 侧车契约里的路由自学习总开关，`self_learning.enabled` 是前端新写入的
+/// 自学习开关。两者互不覆盖，只做各自投影。
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct SelfLearningConfig {
+    #[serde(default)]
+    pub enabled: bool,
+}
+
 /// 路由自学习配置（设置页 › 高级 › 记忆与自学习组）
 ///
 /// 真训练由 Python 侧车 + dream cadence 提供；Rust 离线模式保留「启用但无数据/
 /// 不训练」基线（self-learning 状态 RPC 显示 disabled/no_data）。
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct RouterSelfLearningConfig {
+    /// 老契约的总开关（旧 YAML 只写这一项）；缺键即 false，零迁移。
     #[serde(default)]
     pub enabled: bool,
+    /// 视觉模式（前端 `squilla_router.visual_mode`）；空串 = 未设置。
+    #[serde(default)]
+    pub visual_mode: String,
+    /// 前端新写入的自学习开关；缺键即默认关闭（老 YAML 无此子表也能解析）。
+    #[serde(default)]
+    pub self_learning: SelfLearningConfig,
 }
 
 /// 嵌入后端配置（JSON 键 embeddings.*）
@@ -546,6 +616,9 @@ pub struct CompactionConfig {
     /// 触发比例 `(0, 1]`；触发点还会被「窗口 − 输出预留 − 余量」压住。
     #[serde(default = "default_compaction_threshold_ratio")]
     pub threshold_ratio: f64,
+    /// auto 扩张最大窗口的触发比例；默认 0.60，可按模型与成本调整。
+    #[serde(default = "default_auto_expand_ratio")]
+    pub auto_expand_ratio: f64,
     /// 输出预留之外的额外余量（token）。小窗口必须显式调低，否则解析会拒绝。
     #[serde(default = "default_compaction_headroom_tokens")]
     pub headroom_tokens: u64,
@@ -559,6 +632,9 @@ pub struct CompactionConfig {
 
 fn default_compaction_threshold_ratio() -> f64 {
     0.80
+}
+fn default_auto_expand_ratio() -> f64 {
+    crate::context::auto_expand::DEFAULT_AUTO_EXPAND_RATIO
 }
 fn default_compaction_headroom_tokens() -> u64 {
     8_192
@@ -576,6 +652,7 @@ impl Default for CompactionConfig {
             enabled: true,
             auto: true,
             threshold_ratio: default_compaction_threshold_ratio(),
+            auto_expand_ratio: default_auto_expand_ratio(),
             headroom_tokens: default_compaction_headroom_tokens(),
             retain_ratio: default_compaction_retain_ratio(),
             output_reserve_tokens: default_compaction_output_reserve(),
@@ -633,6 +710,13 @@ impl Default for ContextConfig {
     }
 }
 
+/// 权限档位配置。`default_mode` 取值 `off` / `on` / `bypass` / `full`，空串表示未设置。
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PermissionsConfig {
+    #[serde(default)]
+    pub default_mode: String,
+}
+
 /// 主配置结构体
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct Config {
@@ -660,6 +744,12 @@ pub struct Config {
     /// 护栏配置
     #[serde(default)]
     pub guard: crate::guard::GuardConfig,
+    /// 权限档位（`permissions.default_mode`）。
+    ///
+    /// 此前后端没有这个字段：前端「完全权限」开关写的键被 serde 静默丢弃，
+    /// 既存不住也读不回，表现为「开了完全权限仍然弹审批」（2026-11-08 真机）。
+    #[serde(default)]
+    pub permissions: PermissionsConfig,
     /// 日志配置
     #[serde(default)]
     pub log: LogConfig,
@@ -695,6 +785,15 @@ pub struct Config {
     /// 插件远程源（DSH 开源生态接入）：`market.remote.search` / `market.install_url`
     #[serde(default)]
     pub plugins: PluginsConfig,
+    /// 未声明的配置键兜底（`ui.*` / `audio.*` / `models.*` 等前端或侧车自有段）。
+    ///
+    /// 为什么必须有：`serde_yaml` 默认**丢弃**未知键，而 [`Config::save_to`] 是
+    /// `to_string(self)` 的**全量覆盖写** —— 用户手写/其它进程写入的段会在每次
+    /// Rust 保存时被物理删除，接口却回 `ok:true`（静默丢配置）。
+    /// `flatten` 让读盘时把这些键收进来，写盘时再**平铺回父对象**（不会包成
+    /// `extra:` 子键），从而 Rust 只改自己认识的键。
+    #[serde(flatten, default)]
+    pub extra: std::collections::BTreeMap<String, serde_yaml::Value>,
 }
 
 /// 插件市场配置（远程索引）。
@@ -748,7 +847,11 @@ impl Config {
 
     /// 覆盖配置根目录（测试辅助）。线程局部、可重复覆盖：每个用例线程注入各自的
     /// 临时目录，并行测试互不串扰（取代 OnceLock「设一次」语义，根除跨用例 flaky）。
-    #[cfg(test)]
+    ///
+    /// **不挂 `#[cfg(test)]`**：`core/tests/*` 是独立 crate，链接的是非 test 构建的
+    /// 库产物，`cfg(test)` 下的辅助函数在那边根本不存在 —— 集成测试一旦调用就整体
+    /// 编译失败（`cargo test --all-targets` 直接挂掉，不只是少跑几个用例）。
+    /// 生产代码除测试外不会调用它，留下无副作用。
     pub fn set_config_dir_override(path: PathBuf) {
         crate::persistence::OVERRIDE_CONFIG_DIR.with(|c| *c.borrow_mut() = Some(path));
     }
@@ -930,6 +1033,10 @@ impl Config {
 
     /// 保存配置到指定路径（同样受 `skip_serializing` 护栏保护，密钥不落盘）
     pub fn save_to(&self, path: &PathBuf) -> Result<()> {
+        #[cfg(test)]
+        if should_fail_config_save_for_test() {
+            return Err(anyhow::anyhow!("测试注入的配置保存失败"));
+        }
         // 确保目录存在
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
@@ -1541,5 +1648,98 @@ mod tests {
         );
 
         let _ = fs::remove_dir_all(&tmp_dir);
+    }
+
+    /// 第一优先级回归：**未声明键不得在保存时被物理删除**。
+    ///
+    /// 缺陷背景：`Config` 20 个字段全有 `#[serde(default)]`，但未知键没有兜底，
+    /// 而 `save_to` 用 `serde_yaml::to_string(self)` 全量覆盖写 —— 用户手写的
+    /// `ui:` / `audio:` 等段每次 Rust 保存都被抹掉，接口却回 `ok:true`。
+    /// `#[serde(flatten)]` 必须把它们平铺回**顶层**（不是嵌套成 `extra:`）。
+    #[test]
+    fn unknown_config_keys_survive_roundtrip() {
+        let raw = r#"
+model:
+  provider: openai
+ui:
+  theme: dark
+audio:
+  tts:
+    enabled: true
+"#;
+        let cfg: Config = serde_yaml::from_str(raw).expect("含未知键的 YAML 必须能解析");
+        // 已知字段照常落位，且不被吞进 extra
+        assert_eq!(cfg.model.provider, "openai");
+        assert!(cfg.extra.contains_key("ui"), "未知键 ui 应进入 extra");
+        assert!(cfg.extra.contains_key("audio"), "未知键 audio 应进入 extra");
+        assert!(
+            !cfg.extra.contains_key("model"),
+            "已知字段绝不能被抓进 extra: {:?}",
+            cfg.extra.keys().collect::<Vec<_>>()
+        );
+
+        let written = serde_yaml::to_string(&cfg).expect("配置序列化必须成功");
+        // 平铺：顶层直接出现 ui/audio，而不是 extra: 子键
+        assert!(
+            !written.contains("extra:"),
+            "flatten 必须平铺到父对象，不能落成 extra 子键:\n{written}"
+        );
+        let reparsed: Config = serde_yaml::from_str(&written).expect("回写结果必须可再解析");
+        let ui = reparsed.extra.get("ui").expect("ui 键必须保留");
+        assert_eq!(
+            ui.get("theme").and_then(|v| v.as_str()),
+            Some("dark"),
+            "ui.theme 原值被改写: {ui:?}"
+        );
+        let tts_enabled = reparsed
+            .extra
+            .get("audio")
+            .and_then(|v| v.get("tts"))
+            .and_then(|v| v.get("enabled"))
+            .and_then(|v| v.as_bool());
+        assert_eq!(tts_enabled, Some(true), "audio.tts.enabled 原值被改写");
+
+        // 再写一次仍稳定（幂等，不因二次读改写而丢键）
+        let again = serde_yaml::to_string(&reparsed).unwrap();
+        assert!(again.contains("theme: dark"), "{again}");
+        assert!(again.contains("enabled: true"), "{again}");
+    }
+
+    /// 老 YAML 只有 `squilla_router.enabled`（无 `self_learning` 子表）必须能读；
+    /// 新旧键共存时互不覆盖（两条独立轴）。
+    #[test]
+    fn squilla_router_legacy_and_new_keys_coexist() {
+        let legacy: Config =
+            serde_yaml::from_str("squilla_router:\n  enabled: true\n").expect("老配置必须可读");
+        assert!(legacy.squilla_router.enabled);
+        assert!(
+            !legacy.squilla_router.self_learning.enabled,
+            "缺 self_learning 子表时默认关闭，不得被顶层 enabled 覆盖"
+        );
+        assert_eq!(legacy.squilla_router.visual_mode, "");
+
+        let mixed: Config = serde_yaml::from_str(
+            "squilla_router:\n  enabled: true\n  visual_mode: graph\n  self_learning:\n    enabled: false\n",
+        )
+        .expect("新旧键共存必须可读");
+        assert!(mixed.squilla_router.enabled, "顶层 enabled 不得被子表覆盖");
+        assert!(
+            !mixed.squilla_router.self_learning.enabled,
+            "子表 enabled 不得被顶层覆盖"
+        );
+        assert_eq!(mixed.squilla_router.visual_mode, "graph");
+
+        // 反向：顶层 false + 子表 true，两值都必须原样保留
+        let flipped: Config = serde_yaml::from_str(
+            "squilla_router:\n  enabled: false\n  self_learning:\n    enabled: true\n",
+        )
+        .unwrap();
+        assert!(!flipped.squilla_router.enabled);
+        assert!(flipped.squilla_router.self_learning.enabled);
+
+        let written = serde_yaml::to_string(&flipped).unwrap();
+        let reparsed: Config = serde_yaml::from_str(&written).unwrap();
+        assert!(!reparsed.squilla_router.enabled);
+        assert!(reparsed.squilla_router.self_learning.enabled);
     }
 }

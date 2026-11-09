@@ -4065,4 +4065,18 @@ describe('chat.send reasoning effort payload', () => {
     expect(payload?.thinking).toBe(true)
     expect(payload?.effort).toBeUndefined()
   })
+
+  it('sends automatic-upgrade and manual-override state with the level', async () => {
+    const { api, rpc } = makeOptions({
+      reasoningEffort: ref<EffortLevel>('normal'),
+      effortAutoUpgrade: ref(true),
+      effortManual: ref(false),
+    })
+    await api.onSend()
+    expect(sendPayload(rpc)).toMatchObject({
+      effort: 'normal',
+      effortAutoUpgrade: true,
+      effortManual: false,
+    })
+  })
 })

@@ -1,0 +1,27 @@
+{
+  "schema": "harnessmm-aborted/v1",
+  "run_id": "live-20261106-10-a",
+  "status": "aborted",
+  "completed_task_pairs": 1,
+  "requested_task_pairs": 10,
+  "reason": "Baseline raw responses exposed a protocol-schema mismatch: code arrived as {type:string,content:string} and the old evaluator rejected it as EMPTY_CODE, causing 15 native calls without any real test. The run was stopped after the first complete pair so the remaining tasks would be run with the same normalization fix on both arms.",
+  "main_conclusion_eligible": false,
+  "actor_reduction_eligible": false,
+  "first_pair": {
+    "task_id": "HumanEval/0",
+    "baseline_actor_tokens": 28992,
+    "edg_actor_tokens": 1942,
+    "baseline_test_runs": 0,
+    "edg_test_runs": 1,
+    "baseline_success": false,
+    "edg_success": true,
+    "note": "The apparent token difference is not a valid reduction because the baseline never completed required execution/validation."
+  },
+  "fix": "Normalize only the exact {type:string,content:string} wrapper in both arms; all other malformed code remains an error. Real compile/test/submit requirements are unchanged.",
+  "preserved_evidence": [
+    "tasks/edg_off/HumanEval_0.json",
+    "tasks/edg_on/HumanEval_0.json",
+    "raw/edg_off/HumanEval_0/",
+    "raw/edg_on/HumanEval_0/"
+  ]
+}

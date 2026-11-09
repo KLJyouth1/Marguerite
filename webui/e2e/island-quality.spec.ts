@@ -48,10 +48,11 @@ async function readApplied(page: import('@playwright/test').Page): Promise<Appli
   return canvas.first().evaluate((el: HTMLCanvasElement) => {
     const gl = (el.getContext('webgl2') || el.getContext('webgl')) as WebGLRenderingContext | null
     const attrs = gl ? gl.getContextAttributes() : null
+    if (!gl || !attrs) return null
     const box = el.getBoundingClientRect()
     return {
       ratio: box.width ? +(el.width / box.width).toFixed(3) : 0,
-      antialias: attrs ? !!attrs.antialias : false,
+      antialias: !!attrs.antialias,
       dpr: window.devicePixelRatio,
     }
   })

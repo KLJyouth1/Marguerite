@@ -37,7 +37,17 @@
           :stroke-width="Math.min(3, 0.6 + e.weight * 0.7)"
           :opacity="selected ? (e.from === selected || e.to === selected ? 0.95 : 0.12) : 0.55"
         />
-        <g v-for="n in sortedNodes" :key="n.id" class="graph-node" @click="pick(n.id)">
+        <g
+          v-for="n in sortedNodes"
+          :key="n.id"
+          class="graph-node"
+          role="button"
+          tabindex="0"
+          :aria-label="n.id"
+          @click="pick(n.id)"
+          @keydown.enter.prevent="pick(n.id)"
+          @keydown.space.prevent="pick(n.id)"
+        >
           <circle
             :cx="posOf(n.id).x" :cy="posOf(n.id).y" :r="posOf(n.id).r"
             :fill="selected === n.id ? 'var(--accent)' : (relatedSet.has(n.id) ? 'var(--info)' : 'var(--bg-hover)')"
@@ -62,7 +72,15 @@
       <div class="graph-detail__name">{{ selected }}</div>
       <div class="graph-detail__hint">{{ related.length > 0 ? t('graph.relatedCount', { count: related.length }) : t('graph.noRelated') }}</div>
       <div class="graph-detail__tags">
-        <span v-for="r in related" :key="r" class="graph-detail__tag" @click="pick(r)">{{ r }}</span>
+        <button
+          v-for="r in related"
+          :key="r"
+          type="button"
+          class="graph-detail__tag"
+          @click="pick(r)"
+          @keydown.enter.prevent="pick(r)"
+          @keydown.space.prevent="pick(r)"
+        >{{ r }}</button>
       </div>
       <div class="graph-detail__legend">{{ t('graph.legend') }}</div>
     </section>
@@ -113,9 +131,11 @@ import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
 import { useRpcStore } from '@/stores/rpc'
+import { useConfirm } from '@/composables/useConfirm'
 
 const { t } = useI18n()
 const rpc = useRpcStore()
+const { confirm } = useConfirm()
 
 interface GraphNode { id: string; degree: number }
 interface GraphEdge { from: string; to: string; kind: string; weight: number }
@@ -266,6 +286,12 @@ async function deleteCurrentProjectGraph() {
 }
 
 async function removeProjectGraph(project: string) {
+  const approved = await confirm({
+    title: t('chat.rightSidebar.explorer.deleteTitle'),
+    body: t('chat.rightSidebar.explorer.deleteFileBody', { name: project }),
+    primaryLabel: t('common.delete'),
+  })
+  if (!approved) return
   busy.value = true
   try {
     const r = await rpc.call<{ ok: boolean; error?: string }>('graph.project.delete', { project })
@@ -289,13 +315,15 @@ onMounted(() => { void loadSavedProjects() })
 .graph-canvas { margin-top: 16px; padding: 8px; background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); overflow: auto; }
 .graph-svg { width: 100%; height: 420px; display: block; }
 .graph-node { cursor: pointer; }
+.graph-node:focus { outline: none; }
+.graph-node:focus-visible circle { stroke: var(--accent); stroke-width: 3; }
 .graph-node-label { font-size: var(--fs-2xs); }
 .graph-empty { margin-top: 16px; padding: 32px; text-align: center; color: var(--text-muted); font-size: var(--fs-xs); background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); }
 .graph-detail { margin-top: 16px; padding: 16px; background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); }
 .graph-detail__name { font-weight: 700; font-size: var(--fs-sm); color: var(--accent); }
 .graph-detail__hint { font-size: var(--fs-2xs); color: var(--text-dim); margin-top: 4px; }
 .graph-detail__tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
-.graph-detail__tag { font-size: var(--fs-2xs); padding: 3px 8px; border-radius: var(--radius-pill); background: var(--bg-hover); border: 1px solid var(--hairline); cursor: pointer; }
+.graph-detail__tag { font: inherit; font-size: var(--fs-2xs); color: var(--text); padding: 3px 8px; border-radius: var(--radius-pill); background: var(--bg-hover); border: 1px solid var(--hairline); cursor: pointer; }
 .graph-detail__legend { font-size: var(--fs-2xs); color: var(--text-dim); margin-top: 10px; }
 .graph-project { margin-top: 16px; padding: 16px; background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); }
 .graph-project__title { font-size: var(--fs-xs); font-weight: 700; }

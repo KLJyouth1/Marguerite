@@ -311,13 +311,17 @@ export const useAppStore = defineStore('app', () => {
         }
         const target = pendingChannelNoticeLocale.value
         try {
-          await rpcStore.call('config.patch.safe', {
+          const result = await rpcStore.call<{ ok?: boolean; error?: string }>('config.patch.safe', {
             patches: { 'control_ui.default_locale': target },
           })
+          if (result?.ok === false) {
+            throw new Error(result.error || 'config.patch.safe failed')
+          }
           clearPendingLocaleSync(target)
           localeSyncWarningShown = false
-        } catch {
+        } catch (error) {
           // Keep the latest explicit selection for the next successful connection.
+          console.warn('[App] locale synchronization failed:', error)
           if (warnOnUnavailable) notifyLocaleSyncPending()
           return
         }

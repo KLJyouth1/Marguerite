@@ -43,24 +43,23 @@ function normalize(value: unknown): PendingMetaDiscard | null {
   }
 }
 
-function read(storage: MetaDiscardStorage | null): PendingMetaDiscard[] {
-  if (!storage) return []
+function read(storage: MetaDiscardStorage | null): PendingMetaDiscard[] | null {
+  if (!storage) return null
   try {
     const raw = storage.getItem(STORAGE_KEY)
     if (!raw) return []
     const parsed = JSON.parse(raw)
     if (!Array.isArray(parsed)) {
       notifyReadFailure('meta-discard', 'shared.storage.metaDiscardReadFailed')
-      return []
+      return null
     }
     return parsed
       .map(value => normalize(value))
       .filter((value): value is PendingMetaDiscard => value !== null)
   } catch {
-    // 丢弃墓碑读不出来 = 已被取消的草稿可能又变成「可以启动」。
-    // 可恢复（覆盖坏键即可），用 toast 明确告知一次。
+    // 读取失败不能当成空清单，否则后续写入会删除仍然有效的取消墓碑。
     notifyReadFailure('meta-discard', 'shared.storage.metaDiscardReadFailed')
-    return []
+    return null
   }
 }
 
@@ -82,6 +81,7 @@ export function persistPendingMetaDiscard(
   const normalized = normalize({ ...item, createdAtMs: item.createdAtMs ?? Date.now() })
   if (!normalized || !storage) return false
   const items = read(storage)
+  if (items === null) return false
   const existing = items.find(candidate => (
     candidate.sessionKey === normalized.sessionKey
     && candidate.clientRequestId === normalized.clientRequestId
@@ -98,6 +98,7 @@ export function listPendingMetaDiscards(
   storage: MetaDiscardStorage | null = defaultStorage(),
 ): PendingMetaDiscard[] {
   const items = read(storage)
+  if (items === null) return []
   write(storage, items)
   const target = String(sessionKey || '').trim()
   return target ? items.filter(item => item.sessionKey === target) : items
@@ -109,6 +110,7 @@ export function removePendingMetaDiscard(
   storage: MetaDiscardStorage | null = defaultStorage(),
 ): void {
   const items = read(storage)
+  if (items === null) return
   write(storage, items.filter(item => !(
     item.sessionKey === sessionKey
     && item.clientRequestId === clientRequestId

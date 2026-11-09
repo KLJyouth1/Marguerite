@@ -279,6 +279,13 @@ class SchedulerTimer:
             # reservation after its execution task has been cancelled.
             await self._store.release_reservation(job.id, reservation.token)
             raise
+        except Exception:
+            logger.exception("scheduler_run_persistence_failed id=%s", job.id)
+            try:
+                await self._store.release_reservation(job.id, reservation.token)
+            except Exception:
+                logger.exception("scheduler_reservation_release_failed id=%s", job.id)
+            raise
 
     # ------------------------------------------------------------------
     # Main loop

@@ -94,6 +94,9 @@ pub(crate) fn poker_do_action(params: &Value) -> Value {
     ok_or_err(hub.act(room_id, seat, kind, amount))
 }
 
+/// 单次自动行牌调用的最大步数，防止房间状态异常时无限循环。
+const MAX_AUTO_STEPS: usize = 64;
+
 /// `poker.auto`：AI 自动行牌至人类回合/牌局结束（有对加注、无对弃牌的朴素策略）。
 pub(crate) fn poker_auto(params: &Value) -> Value {
     use crate::poker::{evaluate_7, ActionKind};
@@ -102,7 +105,7 @@ pub(crate) fn poker_auto(params: &Value) -> Value {
         Ok(h) => h,
         Err(_) => return json!({ "ok": false, "error": "大厅锁获取失败" }),
     };
-    for _ in 0..64 {
+    for _ in 0..MAX_AUTO_STEPS {
         let (hand_over, cur, is_human, to_call, tokens, has_pair, street_high, min_raise) = {
             let room = match hub.room(room_id) {
                 Some(r) => r,
@@ -157,7 +160,11 @@ pub(crate) fn poker_auto(params: &Value) -> Value {
             return json!({ "ok": false, "error": e });
         }
     }
-    json!({ "ok": true })
+    json!({
+        "ok": false,
+        "code": "AUTO_STEP_LIMIT",
+        "error": format!("自动行牌已达到 {MAX_AUTO_STEPS} 步上限，尚未到人类回合或牌局结束"),
+    })
 }
 
 // ── 内置小游戏 ──

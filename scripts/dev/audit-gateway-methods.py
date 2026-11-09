@@ -25,7 +25,7 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 PROTOCOL = ROOT / "core" / "src" / "gateway" / "protocol.rs"
 METHODS = ROOT / "core" / "src" / "gateway" / "methods.rs"
 
@@ -93,6 +93,8 @@ def main() -> int:
     rust_first = extract_list(meth, "RUST_FIRST_METHODS")
     py_first = extract_list(meth, "PY_FIRST_METHODS")
     async_only = extract_list(meth, "ASYNC_ONLY_METHODS")
+    py_prefixes = extract_list(meth, "PY_ENGINE_PREFIXES")
+    rust_owned = set(extract_list(meth, "RUST_OWNED_METHODS"))
 
     l_async = line_of(meth, FN_DISPATCH_ASYNC)
     l_rust = line_of(meth, FN_DISPATCH_RUST)
@@ -102,11 +104,16 @@ def main() -> int:
     arms_async = match_arms(meth, l_async, l_rust)
     arms_rust = match_arms(meth, l_rust, l_sync)
     arms_sync_fn = match_arms(meth, l_sync, total)
-    # dispatch_sync 会转调 dispatch_rust，故同步可达 = 两者并集
-    reachable_sync = arms_rust | arms_sync_fn
-    reachable_any = reachable_sync | arms_async
-
+    # dispatch_sync 会转调 dispatch_rust，另有独立 adapter 与 Python 前缀转发。
     sup = set(supported)
+    sync_adapters = {m for m in sup if m.startswith(("goal.", "ops."))}
+    async_adapters = {m for m in sup if m.startswith("selfevolve.")}
+    python_routed = {
+        m for m in sup
+        if m in py_first or (m not in rust_owned and any(m.startswith(p) for p in py_prefixes))
+    }
+    reachable_sync = arms_rust | arms_sync_fn | sync_adapters
+    reachable_any = reachable_sync | arms_async | async_adapters | python_routed
     print(f"SUPPORTED_METHODS   = {len(supported)} 条（去重 {len(sup)}）")
     print(f"RUST_FIRST_METHODS  = {len(rust_first)} 条")
     print(f"PY_FIRST_METHODS    = {len(py_first)} 条")
@@ -134,7 +141,7 @@ def main() -> int:
         report("B  SUPPORTED 登记但 dispatch 不可达（疑似假能力）", b)
         gaps += len(b)
 
-    c = sorted(m for m in supported if m not in reachable_sync and m not in async_only)
+    c = sorted(m for m in supported if m not in reachable_sync and m not in async_only and m not in python_routed)
     if c:
         report("C  仅异步可达但未登记 ASYNC_ONLY_METHODS（Rust 子集单测会失败）", c)
         gaps += len(c)

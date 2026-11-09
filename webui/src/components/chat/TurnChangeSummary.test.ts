@@ -27,7 +27,9 @@ beforeEach(() => {
   rpc.supportsMethod.mockReset()
   rpc.call.mockReset()
   rpc.supportsMethod.mockImplementation((method: string) =>
-    method === 'sessions.fileChanges' || method === 'workspace.file_changes.list')
+    method === 'sessions.fileChanges'
+    || method === 'workspace.file_changes.list'
+    || method === 'workspace.file_changes.revert')
 })
 
 async function settle() {

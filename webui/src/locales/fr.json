@@ -873,6 +873,9 @@
       "context": {
         "usage": "Fenêtre utilisée",
         "usageValue": "{percent} ({used} / {budget} tokens)",
+        "estimateBadge": "estimation",
+        "estimateMethod": "CJK 1,6 token/caractère · latin 0,25 token/caractère · espace 0,3 token/caractère",
+        "estimateTitle": "Base de l'estimation locale : {method} (pas un comptage exact du tokenizer)",
         "compressions": "Compactions",
         "compactionsValue": "{n} fois",
         "alertUnknown": "inconnu",
@@ -1191,6 +1194,186 @@
     "modeMatrix": "Mode : intensité × style de travail"
   },
   "settings": {
+    "multimodalCaps": {
+      "deprecatedSince": "Obsolète ({since})",
+      "deprecatedNoDate": "Obsolète (aucune date propre à cette variante)",
+      "deprecatedNoteFallback": "Ce modèle a été retiré par le fournisseur.",
+      "deprecatedBody": "Les paramètres de capacités et les sondes d’accès sont désactivés ; aucun basculement automatique. Ajoutez un modèle de remplacement dans « Profils de modèles » puis configurez-le."
+    },
+    "modelAccess": {
+      "title": "Access contract & measurements",
+      "subtitle": "Declarations decide what may be sent; fresh measurements decide what a pairing can use. Untested is not the same as unsupported.",
+      "section": {
+        "required": "Required · request & cache identity",
+        "optional": "Optional · thinking, cache & pricing",
+        "candidates": "Probe candidates · minimal requests, in order, after text passes",
+        "evidence": "Evidence"
+      },
+      "hint": {
+        "candidates": "Modal candidates follow the “multimodal capabilities” toggles above; this section only adds non-text protocol capabilities. Unselected candidates send no request.",
+        "probeRunning": "A text failure stops immediately; a bad credential is never reused."
+      },
+      "field": {
+        "wireApi": "Protocol",
+        "model": "Upstream model ID",
+        "schemaVersion": "Contract version",
+        "quantization": "Quantization semantics",
+        "contextDefault": "Default window",
+        "contextMax": "Max window",
+        "outputMax": "Max output",
+        "ttl": "Evidence TTL (seconds)",
+        "apiKey": "API key (leave empty to reuse stored credential)",
+        "thinkingProtocol": "Thinking protocol",
+        "thinkingBilling": "Thinking token billing",
+        "cacheSemantics": "Cache semantics",
+        "currency": "Currency",
+        "priceInput": "Input / M",
+        "priceOutput": "Output / M",
+        "priceCacheRead": "Cache read / M",
+        "priceCacheWrite": "Cache write / M",
+        "priceWindows": "Time-of-day pricing JSON (applies to matching windows; empty array = flat)"
+      },
+      "option": {
+        "thinkingDisabled": "Undeclared / disabled",
+        "unknown": "Unknown",
+        "billingIncluded": "Included in output",
+        "billingSeparate": "Billed separately",
+        "cacheAutomatic": "Automatic prefix cache",
+        "cacheExplicit": "Explicit cache breakpoints",
+        "disabled": "Disabled"
+      },
+      "placeholder": {
+        "wireEffort": "wire effort (optional)",
+        "budgetTokens": "budget tokens (optional)"
+      },
+      "action": {
+        "probing": "Probing…",
+        "probe": "Validate locally & probe",
+        "saving": "Saving…",
+        "save": "Save as current verification state"
+      },
+      "aria": {
+        "textProbe": "Text probe result",
+        "matrix": "Capability measurement matrix"
+      },
+      "textPrereq": "Text hard prerequisite",
+      "evidenceExpiredTag": "evidence expired",
+      "row": {
+        "requestedModel": "Requested model",
+        "actualModel": "Actual model",
+        "routed": "Routed",
+        "firstToken": "First token",
+        "totalDuration": "Total duration"
+      },
+      "common": {
+        "notReturned": "Not returned"
+      },
+      "matrix": {
+        "title": "Declared vs measured",
+        "hint": "Pairing reads fresh measurements only"
+      },
+      "evidence": {
+        "noCode": "no key error code",
+        "notSampled": "not sampled",
+        "accepted": "Accepted value: ",
+        "none": "No probe was run, so there is no evidence."
+      },
+      "status": {
+        "connected": "Connected",
+        "unverified": "Unverified",
+        "routedYes": "Yes",
+        "routedNo": "No",
+        "fixRequired": "Unverified · fix required fields and syntax",
+        "validating": "Unverified · validating locally",
+        "invalid": "Unverified · local validation failed",
+        "probing": "Unverified · probing text and candidates",
+        "probeUnsuccessful": "Unverified · probe did not pass, still saveable",
+        "unverifiedError": "Unverified · {message}",
+        "saved": "Unverified · saved",
+        "saveFailed": "Save failed",
+        "saveFailedError": "Save failed · {message}"
+      },
+      "usage": "in {input} · out {output} · cached {cached} · reasoning {reasoning}",
+      "validation": {
+        "modelRequired": "Model ID is required",
+        "providerRequired": "Provider is required",
+        "baseUrlRequired": "Base URL is required",
+        "scheme": "Only HTTP(S) is allowed",
+        "invalidUrl": "Not a valid URL",
+        "revisionRequired": "Revision is required — it determines cache identity",
+        "quantizationRequired": "Quantization semantics is required — unknown cannot reuse the cache",
+        "defaultTokens": "Default window must be greater than 0",
+        "maxTokens": "Max window must not be smaller than the default window",
+        "maxOutput": "Max output must be greater than 0",
+        "ttl": "TTL must be between 60 seconds and 7 days",
+        "pricingJson": "Time-of-day pricing must be a JSON array",
+        "localFailed": "Local validation failed",
+        "probeFailed": "Probe failed"
+      },
+      "state": {
+        "supported": "Supported",
+        "unsupported": "Unsupported",
+        "untested": "Untested"
+      },
+      "failure": {
+        "explicit": "Explicitly unsupported",
+        "auth": "Auth / quota",
+        "network": "Network / gateway",
+        "invalid": "Insufficient evidence",
+        "skipped": "Skipped"
+      },
+      "duration": {
+        "none": "not measured",
+        "value": "{value} ms"
+      },
+      "time": {
+        "none": "no probe time"
+      },
+      "capability": {
+        "thinkingEffort": "Thinking {effort}",
+        "tool_calls": "Tool calls",
+        "parallel_tool_calls": "Parallel tool calls",
+        "strict_schema": "Strict schema",
+        "cache_breakpoints": "Explicit cache breakpoints",
+        "thinking": "Thinking",
+        "image_input": "Image input",
+        "image_output": "Image output",
+        "audio_input": "Audio input",
+        "audio_output": "Speech output",
+        "video_input": "Video input",
+        "video_output": "Video output"
+      },
+      "candidate": {
+        "tool_calls": {
+          "label": "Tool calls",
+          "impact": "Decides tool fields and the no-tool fallback"
+        },
+        "parallel_tool_calls": {
+          "label": "Parallel tool calls",
+          "impact": "Decides whether one turn can call several tools"
+        },
+        "strict_schema": {
+          "label": "Strict schema",
+          "impact": "Decides structured fields and retry policy"
+        },
+        "cache_breakpoints": {
+          "label": "Explicit cache breakpoints",
+          "impact": "Decides prefix reuse and cache billing"
+        },
+        "thinking": {
+          "label": "Thinking effort",
+          "impact": "Decides thinking fields and thinking token cost"
+        }
+      },
+      "modality": {
+        "image_input": "Image input · 32×32",
+        "image_output": "Image output · 32×32",
+        "audio_input": "Audio input · 1 s",
+        "audio_output": "Speech output · minimal text",
+        "video_input": "Video input · single frame",
+        "video_output": "Video output · single frame"
+      }
+    },
     "customProviders": {
       "title": "Fournisseurs personnalisés",
       "description": "Connectez n'importe quel point de terminaison compatible OpenAI ou Anthropic. La configuration reste locale et est utilisable dans le sélecteur de modèles dès l'enregistrement.",
@@ -1554,7 +1737,7 @@
     },
     "memoryLayers": {
       "title": "Couches mémoire",
-      "description": "Auditez les sept couches mémoire et recherchez les quatre couches désormais accessibles via RPC.",
+      "description": "Auditez sept couches mémoire plus l'expérience (8 au total), puis recherchez les quatre couches accessibles via RPC.",
       "unsupported": "Cette passerelle n'expose pas l'audit des couches mémoire.",
       "loadFailed": "Impossible de charger les couches mémoire.",
       "reachable": "accessible",
@@ -1570,7 +1753,9 @@
         "idle": "Aucune injection enregistrée ; envoyez d'abord un message.",
         "failed": "Impossible de lire le journal d'injection.",
         "summary": "{hits} rappelés · {kept} retenus · {tokens}/{budget} tokens",
-        "trimmed": "{count} éléments coupés faute de budget"
+        "trimmed": "{count} éléments coupés faute de budget",
+        "truncated": "{count} entrées tronquées à la limite de {limit} jetons par élément (conservées comme indice, pas en texte intégral)",
+        "truncatedMark": "{count} tronquées"
       },
       "layers": {
         "sensory": "Sensorielle",
@@ -1579,12 +1764,29 @@
         "experience": "Expérience",
         "recall": "Rappel",
         "behavior": "Comportement",
-        "cross_project": "Inter-projet"
+        "cross_project": "Inter-projet",
+        "knowledge": "Connaissances",
+        "tiered": "Sparsité hiérarchique"
       }
+    },
+    "capabilityUsage": {
+      "title": "Contribution nette des capacités",
+      "desc": "Installée n'est pas utilisée : les sélections viennent du registre du routeur, les appels d'exécutions réelles. Sélections > 0 et appels = 0 signifie proposée mais jamais utilisée.",
+      "refresh": "Actualiser",
+      "loaded": "installées",
+      "called": "appels sur {days} j",
+      "selectedNeverUsed": "sélectionnées sans appel",
+      "colName": "Capacité",
+      "colSelections": "Sélections",
+      "colCalls": "Appels {days} j",
+      "colHitRate": "Succès",
+      "neverUsed": "Sélectionnées et jamais appelées : {names}",
+      "unsupported": "Cette passerelle n'expose pas l'usage des capacités.",
+      "failed": "Impossible de charger l'usage des capacités."
     },
     "memoryFloors": {
       "title": "Étages de mémoire",
-      "subtitle": "7 couches de mémoire + l'expérience, 8 au total",
+      "subtitle": "7 couches de mémoire + connaissances + l'expérience, 9 au total",
       "close": "Fermer",
       "loading": "Chargement…",
       "retry": "Réessayer",
@@ -1618,7 +1820,7 @@
       },
       "floorDescriptions": {
         "sensory": "Historique de la session en cours ; contexte obligatoire, verrouillé (le désactiver briserait les conversations multi-tours)",
-        "short_term": "Résumés de session (résultats de recherche plein texte SQLite)",
+        "short_term": "Instantané du dernier message (par défaut) ; résumé continu optionnel (désactivé, repli uniquement si la recherche originale est vide)",
         "long_term": "Pool vectoriel de long terme, rappelé par similarité sémantique",
         "recall": "Quatre catégories persistantes : utilisateur / retour / auto / projet",
         "cross_project": "Expériences similaires accumulées dans d'autres projets",
@@ -2176,14 +2378,14 @@
     },
     "trust": {
       "title": "Calibrage de la confiance",
-      "description": "Confirmation par défaut : les tâches à fort impact demandent confirmation à chaque fois ; accordez ci-dessous une confiance d’outil pour l’éviter. La confiance a trois niveaux low / medium / high, couvre les cinq modes d’exécution, persiste entre les sessions et peut être révoquée à tout moment.",
+      "description": "Confirmation par défaut : les tâches à fort impact demandent confirmation à chaque fois ; accordez ci-dessous une confiance d’outil pour l’éviter. La confiance a trois niveaux low / medium / high et couvre les cinq modes d’exécution. Low et high persistent entre les sessions ; medium est limité à la session. Chaque niveau peut être révoqué à tout moment.",
       "grantTitle": "Accorder la confiance",
       "grantDesc": "Choisissez un niveau, un nom d’outil (avec jokers *) et un mode facultatif ; les outils à fort impact correspondants n’affichent plus de carte de confirmation.",
       "levelAria": "Niveau de confiance",
-      "optLow": "low (non persistant)",
+      "optLow": "low (persistant, entre les sessions)",
       "optMedium": "medium (limité à la session)",
       "optHigh": "high (persistant définitivement)",
-      "hintLow": "Faible — mémorisé pour cette session seulement ; perdu à la fermeture (non persistant)",
+      "hintLow": "Faible — autorisation mémorisée, enregistrée sur disque et valable entre les sessions, révocable à tout moment",
       "hintMedium": "Moyen — mémorise l’autorisation pour la session en cours",
       "hintHigh": "Élevé — confiance permanente, enregistrée sur disque, révocable à tout moment",
       "toolPlaceholder": "tool ou *",
@@ -2838,7 +3040,7 @@
       "runtimeStrategyTitle": "Stratégie d'exécution",
       "runtimeStrategyDesc": "Seuil de réussite, repli et limites de temps",
       "successThresholdLabel": "Réponses réussies requises",
-      "successThresholdAuto": "Automatique · {quorum} sur {proposers}",
+      "successThresholdAuto": "Automatique · au moins {quorum} sur {proposers} répondent normalement (1 échec autorisé)",
       "successThresholdExact": "{quorum} sur {proposers}",
       "failurePolicyLabel": "Si l'agrégation ne peut pas aboutir",
       "runtimeLimitsLabel": "Limites de temps",
@@ -3097,7 +3299,7 @@
     "runtime": {
       "license": {
         "title": "Licence commerciale",
-        "desc": "L'autorisation ne concerne que le marché privé et les services d'organisation. Le moteur local, BYOK et le marché public de plugins restent sans restriction.",
+        "desc": "L'autorisation ne concerne que le marché privé et la visibilité des actifs d'organisation ; aucun service d'organisation ni de membres n'est fourni. Le moteur local, BYOK et le marché public de plugins restent sans restriction.",
         "channel": "Canal de build",
         "tier": "Niveau de licence",
         "expires": "Expiration de l'autorisation",
@@ -3332,6 +3534,9 @@
       "agentConfigLabel": "Configuration des agents (avancée)",
       "agentConfigDesc": "Gérez les configurations d'agents existantes. Cette zone évoluera lors d'une future refonte multi-agent.",
       "agentConfigAction": "Ouvrir",
+      "devToolsLabel": "Outils de développement (version interne)",
+      "devToolsDesc": "Ouvrez l’inspecteur WebView pour diagnostiquer les problèmes de mise en page, d’IPC et de réseau. Réservé au canal interne.",
+      "devToolsAction": "Ouvrir les DevTools",
       "dataMaintenanceLabel": "Maintenance des données",
       "dataMaintenanceDesc": "Consultez les imports et sauvegardes. Sur ordinateur, vous pouvez aussi réinitialiser ou supprimer les données du profil local.",
       "dataMaintenanceAction": "Gérer",
@@ -3728,7 +3933,9 @@
       "running": "En cours",
       "queued": "En file d'attente",
       "failed": "Échec",
-      "timeout": "Expiré",
+      "timeout": "Délai expiré (ancienne règle)",
+      "stalled": "Toujours en cours — aucune nouvelle sortie",
+      "startedUnverified": "Démarré — disponibilité non vérifiée",
       "interrupted": "Interrompu",
       "cancelled": "Arrêté",
       "outputInterrupted": "Sortie interrompue",
@@ -5103,8 +5310,8 @@
     },
     "cache": {
       "hitRate": "Taux de réussite du cache",
-      "hitRateHint": "cache_read {cached} / (prompt {prompt} + cache_read)",
-      "hitRateFormula": "Définition : cache_read / (prompt_tokens + cache_read)",
+      "hitRateHint": "cache_read {cached} / prompt {prompt}",
+      "hitRateFormula": "Définition : cache_read / prompt_tokens (prompt_tokens inclut déjà cache_read). Pour les anciennes lignes où cache_read dépasse prompt_tokens, le dénominateur vaut prompt_tokens + cache_read.",
       "hitRateUnavailable": "Aucune lecture de cache enregistrée"
     }
   },
@@ -5215,6 +5422,8 @@
     },
     "modelPicker": {
       "title": "Choisir le modèle",
+      "deprecated": "Retiré · choisissez un remplacement",
+      "deprecatedSince": "Retiré le {date} · choisissez un remplacement",
       "cloud": "Fournisseurs cloud",
       "custom": "Personnalisé",
       "local": "Modèles locaux",
@@ -5238,7 +5447,57 @@
       "customSubmit": "Enregistrer et utiliser",
       "customCancel": "Réduire",
       "customRequired": "Le point de terminaison et le modèle sont obligatoires.",
-      "close": "Fermer"
+      "close": "Fermer",
+      "readonlyTitle": "Voir le modèle et ses capacités (modification via l'entrée modèle près du champ de saisie)",
+      "caps": {
+        "aria": "Modalités, contexte 1M, intensité de raisonnement",
+        "cardAria": "Profil de capacités de {model}",
+        "contextTitle": "Contexte",
+        "thinkingTitle": "Intensité de raisonnement",
+        "modalityTitle": "Modalités",
+        "modalInputs": "Entrée",
+        "modalOutputs": "Sortie",
+        "windowValue": "Fenêtre {window}",
+        "modalUnknown": "Non déclaré",
+        "oneMOn": "1M activé",
+        "oneMOff": "1M désactivé",
+        "oneMReady": "Disponible : le contexte 1M peut être activé ; cliquez pour l'activer.",
+        "oneMOpened": "Le contexte 1M est activé.",
+        "oneMNeedModel": "Sélectionnez d'abord ce modèle pour modifier le 1M.",
+        "oneMNeedSession": "Ouvrez d'abord une session pour modifier le 1M.",
+        "oneMUnsupported": "La fenêtre de ce modèle plafonne à {window} ; le 1M n'est pas pris en charge.",
+        "oneMUndeclared": "1M non déclaré : le profil n'indique pas la taille de fenêtre (peut-être simplement non enregistré).",
+        "oneMToggleOn": "Passer à la fenêtre {window}",
+        "oneMToggleOff": "Revenir à la fenêtre {window}",
+        "oneMSessionOnly": "Valable uniquement pour cette session ; changer de session rétablit la fenêtre par défaut.",
+        "windowBusy": "Écriture de la fenêtre…",
+        "ctxNative": "Le 1M est la fenêtre native du modèle ; aucun réglage requis.",
+        "ctxHeader": "L'extension s'active via l'en-tête {name}.",
+        "ctxField": "L'extension s'active via le champ {name}.",
+        "ctxAlias": "L'extension s'active via l'alias de modèle {model}.",
+        "effortShort": { "off": "Off", "normal": "Faible", "deep": "Moyen", "xhigh": "Élevé", "max": "Max" },
+        "originUser": "Intensité choisie par vous.",
+        "originAuto": "Intensité augmentée automatiquement par le système.",
+        "originLegacy": "Intensité héritée d'un ancien réglage.",
+        "originDefault": "Intensité par défaut.",
+        "thinkingUndeclared": "Raisonnement non déclaré : le profil n'indique pas les niveaux (peut-être simplement non enregistré).",
+        "thinkingDisabled": "Ce modèle a le raisonnement désactivé.",
+        "thinkingEmpty": "Ce modèle ne déclare aucun niveau pris en charge.",
+        "wireReasoningEffort": "Transmis via reasoning_effort.",
+        "wireResponses": "Transmis via le paramètre Responses reasoning.",
+        "wireAnthropic": "Transmis via thinking.budget_tokens.",
+        "wireQwen": "Transmis via les paramètres Qwen thinking.",
+        "wireGlm": "Transmis via les paramètres GLM thinking.",
+        "modalOn": "Déclaré et actif",
+        "modalAuto": "Non enregistré mais utilisable",
+        "modalOff": "Non déclaré",
+        "modalUnknownNote": "Le profil ne déclare pas cette modalité (peut-être simplement non enregistré).",
+        "modalNoProfile": "Aucun profil de capacités pour ce modèle ; modalités non confirmables.",
+        "modalText": "Texte",
+        "modalImage": "Image",
+        "modalVideo": "Vidéo",
+        "modalAudio": "Audio"
+      }
     },
     "sendQueues": "Envoyer (mise en file après la réponse actuelle)",
     "sendSteers": "Envoyer (réoriente la réponse actuelle maintenant)",
@@ -5292,9 +5551,36 @@
       "fileTree": "Fichiers de l'espace de travail",
       "fileTreeHint": "Parcourir l'espace de travail actuel",
       "skills": "Compétences",
-      "skillsHint": "Voir et activer/désactiver les compétences",
+      "skillsHint": "Rechercher et référencer des compétences sans quitter",
+      "mcp": "Services MCP",
+      "mcpHint": "Limiter les services MCP de ce tour",
       "plugins": "Plugins",
-      "pluginsHint": "Gérer les plugins et les outils MCP"
+      "pluginsHint": "Référencer les compétences déclarées par les plugins",
+      "generateMedia": {
+        "menuTitle": "Générer une image / vidéo",
+        "menuHint": "Choisissez une source et des paramètres, puis remplissez le champ de saisie",
+        "instruction": "Utilisez l'outil {tool} pour générer un {kind}. Invite : {prompt}. Autres paramètres : {args}. Source du matériau : {source}."
+      }
+    },
+    "references": {
+      "all": "Référencer des capacités et du contexte",
+      "searchPlaceholder": "Rechercher par nom ou description",
+      "loading": "Chargement…",
+      "empty": "Aucun élément référençable correspondant",
+      "showMore": "+{hidden} autres · {total} au total",
+      "showLess": "Réduire",
+      "unavailableSendBlocked": "La référence {label} est indisponible : {reason}. Supprimez-la ou choisissez une référence valide avant l’envoi.",
+      "manage": "Gérer",
+      "manageSkills": "Gérer les compétences",
+      "exploreSkills": "Explorer plus de compétences",
+      "categories": {
+        "all": "Toutes les références",
+        "skill": "Compétences",
+        "mcp": "Services MCP",
+        "plugin": "Plugins",
+        "artifact": "Mes artefacts",
+        "attachment": "Pièces jointes"
+      }
     },
     "attachFilesTitle": "Joindre des fichiers : tout type de fichier (images, PDF, Office et texte sont lus directement ; les autres vont dans l'espace de travail de l'agent)",
     "dropOverlayTitle": "Déposez pour joindre",
@@ -5387,6 +5673,9 @@
     "contextMeter": {
       "tool": "outils {k}k",
       "windowApprox": "fenêtre estimée",
+      "estimateBadge": "estimation",
+      "estimateMethod": "CJK 1,6 token/caractère · latin 0,25 token/caractère · espace 0,3 token/caractère",
+      "estimateTitle": "Base de l'estimation locale : {method} (pas un comptage exact du tokenizer)",
       "aria": "Utilisation du contexte : {used}k / {window}k ({pct} %), {tier}",
       "tier": {
         "normal": "normal",
@@ -5395,7 +5684,12 @@
         "compact": "compactage imminent"
       },
       "usedLabel": "Ce tour",
-      "windowLabel": "Limite de contexte"
+      "windowLabel": "Limite de contexte",
+      "activate": "Activer {window}",
+      "activateTitle": "La fenêtre de session est {current} ; le modèle prend en charge jusqu’à {max}. Cliquez pour enregistrer ce réglage de session.",
+      "activateBusy": "Activation…",
+      "activateDone": "Contexte de {window} activé",
+      "activateFailed": "Impossible d’activer la fenêtre de contexte : {error}"
     },
     "sessionDeliverables": "Livrables de la session",
     "noDeliverables": "Aucun livrable pour l'instant.",
@@ -5500,6 +5794,11 @@
       "default": "L’agent a signalé un avertissement."
     },
     "provenance": {
+      "localExec": "Exécuté en local",
+      "toolReceipt": "Reçu d’outil",
+      "agentRelay": "Relayé par un agent",
+      "agentRelayHint": "Ce résultat a été relayé par un sous-agent ; la session principale ne l’a pas exécuté elle-même.",
+      "modelClaim": "Affirmation du modèle",
       "cron": "Cron",
       "scheduled": "Planifié",
       "cronSource": "Planifié par {tool}"
@@ -5512,11 +5811,25 @@
       "noReceipt": "Aucun reçu n'a été généré pour ce tour.",
       "refresh": "Actualiser",
       "verdict": {
-        "passed": "Vérifié",
-        "failed": "Vérification échouée",
-        "unverified": "Non vérifié",
-        "unknown": "Non concluant",
+        "delivered": "Livré",
+        "notDelivered": "Non livré",
         "unavailable": "Reçu indisponible"
+      },
+      "accept": {
+        "label": "Accepté (non vérifié)",
+        "evidence": "Accepté par un humain, sans vérification",
+        "title": "Accepté (non vérifié)",
+        "detail": "Vous avez accepté ce tour sans vérification machine. Il reste hors du décompte des réalisations.",
+        "hint": "Accepter enregistre votre décision. Cela ne devient jamais une réussite et ne compte jamais dans le taux de réalisation.",
+        "action": "Accepter comme non vérifié",
+        "saving": "Enregistrement…",
+        "failed": "Impossible d’enregistrer l’acceptation",
+        "revoke": "Révoquer l’acceptation",
+        "revokeFailed": "Impossible de révoquer l’acceptation",
+        "unsupported": "Cette passerelle ne prend pas encore en charge l’acceptation.",
+        "by": "par {who}",
+        "missingCount": "{n} écarts restants",
+        "notCompletion": "non compté comme terminé"
       },
       "metric": {
         "changes": "{n} fichiers",
@@ -5525,12 +5838,41 @@
       },
       "verification": "Ce qui a été vérifié",
       "noVerification": "Aucune commande de build, de test ou de vérification de types n'a été exécutée dans ce tour : rien ici n'est vérifié par la machine.",
+      "evidence": {
+        "verified": "Vérifié",
+        "partial": "Partiellement vérifié",
+        "failed": "Échec de vérification",
+        "unverified": "Non vérifié",
+        "noStamp": "aucun sceau de vérification",
+        "notCompletionTier": "niveau non concluant",
+        "skipped": "{n} non comptés",
+        "scanned": "{n} vérifiés"
+      },
+      "criteria": {
+        "version": "Version des critères {version}",
+        "versionUnknown": "Version des critères inconnue",
+        "none": "Aucun critère déclaré",
+        "items": "Critères : {n} ({source})",
+        "sourceStamp": "sceau de vérification",
+        "sourceReceipt": "commandes du reçu",
+        "reverseUnknown": "Preuve inverse non déclarée"
+      },
+      "degradation": {
+        "count": "{n} dégradés"
+      },
+      "external": {
+        "count": "{n} modifications hors de ce reçu",
+        "expand": "Afficher les chemins",
+        "collapse": "Masquer les chemins",
+        "note": "issues du registre global ; non attribuées à ce reçu"
+      },
       "checkPassed": "réussi",
       "checkFailed": "échoué",
       "checkUnknown": "résultat inconnu",
       "changes": "Ce qui a changé ({n})",
       "artifacts": "Ce qui a été produit ({n})",
       "missingOnDisk": "absent du disque",
+      "hashNotReconciled": "empreinte non concordante",
       "budget": "Ce qu'il a coûté",
       "budgetUnavailable": "Le registre d'usage est indisponible : la consommation de jetons de ce tour ne peut pas être attribuée.",
       "tokens": "{in} entrée / {out} sortie de jetons",
@@ -5544,6 +5886,13 @@
         "no_verification": "Aucune commande de vérification n'a été enregistrée pour ce tour.",
         "changes_without_verification": "{n} fichiers ont été modifiés sans aucune commande de vérification.",
         "artifact_missing_on_disk": "{n} livrables enregistrés ne sont plus sur le disque.",
+        "artifact_ledger_missing": "Aucun livrable n'a été enregistré dans le registre pour ce tour.",
+        "artifact_empty": "{n} livrables sont des fichiers vides et ne comptent pas comme des écritures terminées.",
+        "artifact_invalid": "{n} livrables ont échoué au contrôle de conteneur Office/PDF.",
+        "artifact_hash_unrecorded": "{n} livrables n'ont pas de SHA256 enregistré : leur contenu ne peut pas être rapproché.",
+        "artifact_hash_mismatch": "Pour {n} livrables, le SHA256 actuel diffère de la valeur enregistrée ou est illisible.",
+        "verification_not_passed": "La vérification automatique n'a pas réussi : ce tour ne peut pas être marqué comme livré.",
+        "verification_unattested": "Les validations n'ont pas de code de sortie 0 explicite ; les déclarations des outils ou composants ne constituent pas une preuve de livraison.",
         "tool_result_unknown": "{n} résultats d'outil n'ont pas de marque de succès/échec (données anciennes).",
         "usage_ledger_unavailable": "Le registre d'usage est indisponible : le coût en jetons ne peut pas être attribué.",
         "session_db_unavailable": "La base des sessions n'a pas pu être ouverte : l'historique des outils manque.",
@@ -5625,7 +5974,7 @@
       "lifecycle": {
         "working": "En cours",
         "answering": "Rédaction de la réponse",
-        "settled": "Terminé",
+        "settled": "Tour terminé",
         "interrupted": "Interrompu",
         "failed": "Échec"
       },
@@ -5770,7 +6119,7 @@
       "removeStep": "Supprimer l'étape",
       "addStep": "Ajouter une étape",
       "stepTitlePlaceholder": "Titre de l'étape",
-      "saveStep": "Ajouter",
+      "saveStep": "Enregistrer",
       "cancel": "Annuler",
       "reuseLast": "Continuer le plan précédent « {title} »",
       "cancelStep": "Annuler",
@@ -6368,6 +6717,7 @@
       "runStateLost": "État perdu : la passerelle a probablement redémarré ou la tâche d'arrière-plan a été interrompue.",
       "runReply": "Afficher la réponse finale",
       "runFiles": "Fichiers produits / modifiés ({n})",
+      "runFileCount": "{n} fichiers",
       "runFilesMore": "{n} de plus non listés",
       "runNoMembers": "Préparation des membres…",
       "runExpand": "Développer l'exécution",
@@ -6423,16 +6773,49 @@
       "levelOff": "Désactivé",
       "levelNormal": "Normal",
       "levelDeep": "Approfondi",
+      "levelXHigh": "Élevé+",
       "levelMax": "Maximal",
       "hintOff": "Aucune chaîne de raisonnement — le plus rapide et le moins coûteux.",
       "hintNormal": "Raisonnement léger pour les questions courantes ; le nombre d’étapes et la durée ne sont pas limités — le budget de tokens du tour est le compteur « Ce tour / Limite de contexte » en bas à droite du compositeur.",
       "hintDeep": "Raisonnement approfondi pour le code et les tâches multi-étapes.",
-      "hintMax": "Réflexion maximale pour les problèmes difficiles et les longues vérifications.",
+      "hintXHigh": "Réflexion intensive : couvre toutes les contraintes connues et attaque sa propre conclusion par des contre-exemples, sans épuiser tous les chemins. Partage reasoning_effort=\"high\" avec Max ; seuls le budget de réflexion de 24K et l'invite système diffèrent.",
+      "hintMax": "Réflexion maximale pour les problèmes difficiles et les longues vérifications. Partage reasoning_effort=\"high\" avec High+ ; seuls le budget de réflexion de 64K et l'invite système diffèrent.",
+      "sharedWireNote": "High+ et Max envoient tous deux reasoning_effort=\"high\" au fournisseur. Seuls le budget de réflexion (24K / 64K) et l'invite système changent.",
+      "budget": "· budget de réflexion ~{tokens} jetons",
       "routingOn": "Le modèle automatique est actif : le routage choisit le modèle selon la tâche, ce niveau fixe la profondeur.",
       "appliesNextTurn": "Prend effet au tour suivant.",
       "wireInjected": "{field}={value} injecté dans {model}",
       "wireOff": "Aucun paramètre de raisonnement envoyé à {model} ce tour (niveau désactivé)",
-      "wireUnsupported": "{model} n'est pas dans la liste prise en charge ; ce niveau est sans effet"
+      "wireUnsupported": "{model} n'est pas dans la liste prise en charge ; ce niveau est sans effet",
+      "alwaysThinking": "Ce modèle ne permet pas de désactiver la réflexion",
+      "unsupportedLevel": "Le modèle ne déclare pas le niveau {level}",
+      "undeclared": "Non déclaré",
+      "undeclaredHint": "Ce modèle n’a pas déclaré ses niveaux de réflexion ; les choix restent en lecture seule jusqu’à l’arrivée du contrat.",
+      "cannotDisable": "Non désactivable",
+      "cannotDisableHint": "La réflexion ne peut pas être désactivée pour ce modèle.",
+      "levelNotDeclared": "Le niveau {level} n’est pas déclaré pour ce modèle.",
+      "protocolDisabled": "La réflexion est désactivée pour ce modèle.",
+      "unsupportedShort": "Indisponible",
+      "autoUpgrade": "Autoriser les tâches longues ou de code à passer à Profond",
+      "autoUpgradeOffManual": "Le passage automatique est désactivé — vous l’avez désactivé manuellement.",
+      "autoUpgradeUserPriority": "Le passage automatique est activé, mais le niveau choisi manuellement reste prioritaire.",
+      "autoUpgradeMigrated": "Anciens réglages migrés — le passage automatique est rétabli ; le niveau enregistré n’est plus considéré comme un choix manuel.",
+      "autoUpgradeNormalized": "Le passage automatique est activé — le niveau actuel a été défini par le système (mappage du modèle ou restauration de session), pas par vous."
+    },
+    "contextAuto": {
+      "waiting": "1M auto · estimation du tour en attente",
+      "unsupported": "1M inactif · le modèle ne déclare pas de fenêtre étendue",
+      "active": "1M activé",
+      "inactive": "1M inactif",
+      "local_estimate": "estimation locale (CJK 1,6/caractère · latin 0,25/caractère)",
+      "local_estimate_conservative": "estimation locale prudente ({raw} brut × {factor})",
+      "provider_usage": "usage du fournisseur",
+      "estimateMethod": "Base de l'estimation locale : CJK 1,6 token/caractère · latin 0,25 token/caractère · espace 0,3 token/caractère",
+      "providerUsageTitle": "Utilisation réelle renvoyée par le fournisseur (borne inférieure), pas une estimation locale",
+      "conservativeTitle": "Estimation prudente : estimation locale × {factor} ; cette famille a des preuves officielles de plus de tokens pour le même texte",
+      "window": "fenêtre",
+      "thresholdTrigger": "seuil atteint",
+      "reasoning": "raisonnement "
     },
     "reasoning": {
       "metrics": "{chars} car.",
@@ -6502,6 +6885,9 @@
       "restart": "Redémarrer le moteur auxiliaire"
     },
     "errorActions": {
+      "rerunTurn": "Relancer ce tour",
+      "resendMessage": "Modifier et renvoyer",
+      "rerunStage": "Relancer l’étape échouée",
       "viewLogs": "Voir les journaux",
       "replan": "Réviser le plan",
       "openSettings": "Ouvrir les paramètres",
@@ -6535,7 +6921,8 @@
       "legacyCoverage": "Taux de réussite du cache (ancien)",
       "legacyBadge": "ancien",
       "legacyHint": "La passerelle ne fournit pas les nouveaux champs de couverture ; il s'agit de l'ancien taux de réussite.",
-      "unavailable": "Indicateurs de cache indisponibles"
+      "unavailable": "Indicateurs de cache indisponibles",
+      "toggle": "Indicateurs de cache"
     },
     "workEvidence": {
       "steps": "{count} étapes",
@@ -6635,7 +7022,8 @@
         "deleted": "{name} supprimé",
         "copied": "Chemin copié",
         "working": "Traitement…",
-        "failed": "Échec de l'opération"
+        "failed": "Échec de l'opération",
+        "unbound": "Aucun projet lie - ce panneau affiche le dossier par defaut de l application, pas votre projet. Liez un dossier de projet a cette session."
       },
       "widen": "Panneau étroit",
       "narrow": "Panneau large",
@@ -6906,6 +7294,8 @@
       "assistant": "Assistant"
     },
     "errorCard": {
+      "unknownTitle": "Ce tour a échoué sans raison lisible",
+      "resendFilled": "Votre message est revenu dans la zone de saisie. Modifiez-le si besoin, puis envoyez.",
       "deliverySaved": "Votre message est enregistré. Ce tour n’a pas reçu de réponse — pas besoin de le renvoyer.",
       "deliveryNotSent": "Votre message n’a pas été envoyé. Le brouillon est toujours dans la zone de saisie — modifiez-le puis renvoyez.",
       "deliveryUnknown": "Impossible de confirmer si ce message a été enregistré. Si la zone de saisie est vide, ne le renvoyez pas.",
@@ -7399,6 +7789,11 @@
       "openArtifact": "Ouvrir le livrable",
       "hint": "Les verdicts de vérification sont donnés manuellement et stockés localement ; ils ne mettent pas encore la chaîne backend en pause."
     },
+    "writeDomain": {
+      "waitingClaim": "En attente du domaine d’écriture",
+      "gateQueued": "En file derrière un portail",
+      "undeclared": "Aucun domaine d’écriture déclaré"
+    },
     "runStatus": {
       "idle": "Inactif",
       "running": "En cours",
@@ -7860,6 +8255,7 @@
       "scopeJsonExits": "compte uniquement les sorties JSON/ajout ; transactions SQLite exclues",
       "note": "Le nombre d’écritures s’accumule depuis le démarrage du processus et repart à zéro au redémarrage ; le mode journal et les tailles de répertoire sont lus en direct sur disque à chaque actualisation."
     },
+    "liveReportEmpty": "Le backend n'a renvoyé aucune donnée",
     "diagnostics": {
       "title": "Diagnostic de câblage (lectures en direct via RPC en lecture seule)",
       "note": "Chaque lecture provient de la réponse réelle du RPC ; si une passerelle plus ancienne n'a pas la méthode, elle est marquée non prise en charge au lieu d'afficher un chiffre inventé.",
@@ -7959,6 +8355,16 @@
     "verdictFail": "Bloqué"
   },
   "localModels": {
+    "coverageTitle": "Couverture des capacités",
+    "coverageRunning": "{running}/{total} en cours",
+    "coverageInstalled": "{installed}/{total} installés, non démarrés",
+    "coverageNone": "0/{total} démarré",
+    "readiness": {
+      "ready": "Prêt",
+      "started_unverified": "Démarré, non vérifié",
+      "unknown": "Non démarré",
+      "hint": "La disponibilité ne compte que les preuves vérifiées ; un processus démarré sans première image reste non vérifié."
+    },
     "title": "Hub de modèles locaux",
     "subtitle": "Sources agrégées · recommandations intelligentes · téléchargement / déploiement / démarrage-arrêt en un clic · marquage du routage local/cloud",
     "refresh": "Actualiser",
@@ -8388,6 +8794,17 @@
       }
     }
   },
+  "coverage": {
+    "summary": "{covered}/{total} classes de capacités couvertes",
+    "sourceUnknown": "source non indiquée",
+    "freshness": "Chargé {time} · {source}",
+    "freshnessUnknown": "Aucun horodatage · {source}",
+    "status": {
+      "covered": "Couvert",
+      "partial": "Partiellement couvert",
+      "missing": "Non couvert"
+    }
+  },
   "skills": {
     "hub": {
       "coverageTitle": "Couverture des compétences",
@@ -8786,6 +9203,12 @@
     "statePreserved": "La mise à jour ne réinitialise ni le thème, ni la disposition, ni les enregistrements de tâches.",
     "retry": "Réessayer",
     "logPathLabel": "Journal de mise à jour"
+  },
+  "startupDiagnostics": {
+    "title": "Les réglages de modèle ont été réinitialisés au démarrage",
+    "body": "Le fichier de configuration des modèles (models.json) est illisible ou corrompu.",
+    "advice": "Le fichier précédent a été sauvegardé à côté de l'original et l'application a démarré avec les réglages par défaut. Si vous aviez des modèles personnalisés, restaurez-les depuis la sauvegarde ou reconfigurez-les dans Réglages → Modèles.",
+    "dismiss": "Fermer"
   },
   "gatewayFailure": {
     "gatewayNotRunningTitle": "La passerelle locale n’est pas démarrée",
@@ -9284,7 +9707,7 @@
       "configured": "Configuré {shards} / {subExperts}",
       "builtinDefault": "valeur intégrée",
       "note": "Agents / équipes / experts se répartissent sous ce plafond lors du lancement d'un essaim (lu en direct par orchestration run_bloom_swarm) ; persisté dans data_dir/swarm_config.json et conservé après redémarrage.",
-      "missingNote": "Plafonds indisponibles (échec de mode.swarm.get ou passerelle non prête) — aucune valeur devinée n'est affichée ici, afin de ne jamais déguiser « inconnu » en « valeur intégrée 11 / 5 ».",
+      "missingNote": "Plafonds d'essaim non rapportés (échec de mode.swarm.get ou passerelle non prête) — aucune valeur devinée n'est affichée ici, afin de ne jamais déguiser « inconnu » en « valeur intégrée 11 / 5 ».",
       "retry": "Réessayer",
       "incomplete": "mode.swarm.get a renvoyé une charge utile incomplète",
       "incompleteSet": "mode.swarm.set a renvoyé une charge utile incomplète",

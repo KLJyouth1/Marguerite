@@ -1,0 +1,14 @@
+{
+  "command": "C:\\Python314\\python.exe D:\\Downloads\\Marguerite\\bench\\harnessmm\\product_live.py --limit 1 --run-id product-smoke-20261107-b",
+  "model": "qwen3:4b",
+  "model_digest": "359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7",
+  "seed": 42,
+  "temperature": 0.0,
+  "max_tokens": 4096,
+  "dataset": "D:\\Downloads\\Marguerite\\bench\\harnessmm\\data\\humaneval-first20.jsonl",
+  "dataset_tasks": 1,
+  "dataset_total": 164,
+  "binary": "E:\\mgt-compile-target\\debug\\marguerite-core.exe",
+  "binary_sha256": "ff6038c9a52696679ecbfe0c9a9c9fa8dcc634f435934695143bd131c8e858a5",
+  "execution_surface": "real Marguerite gateway + bench-local provider proxy"
+}

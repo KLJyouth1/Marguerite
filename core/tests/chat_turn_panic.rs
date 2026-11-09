@@ -136,6 +136,87 @@ async fn panic_emits_terminal_and_closes_all_checkpoints_without_poison_cascade(
 }
 
 #[tokio::test]
+async fn cancelled_turn_uses_the_same_resource_finalization_as_panic() {
+    let root = isolated_root("cancelled");
+    let session = "agent:main:webchat:cancel-terminal";
+    let turn = "turn-1";
+    let task_id = "task-cancel-terminal";
+    let bus = Arc::new(EventBus::default());
+    let mut rx = bus.subscribe("**");
+
+    let task_store = CheckpointStore::open(root.join("tasks")).unwrap();
+    task_store
+        .record(TaskCheckpoint::new(task_id, session, "cancel probe"))
+        .unwrap();
+    let turn_db = root.join("turn-checkpoints.db");
+    let mut turn_store = TurnCheckpointStore::open(Some(turn_db.clone())).unwrap();
+    assert!(matches!(
+        turn_store.claim(session, turn, task_id),
+        Claim::Fresh { .. }
+    ));
+    marguerite_core::agent::energy_budget::begin_turn(
+        session,
+        &marguerite_core::agent::turn_budget::TurnBudgetLimits::for_tier(
+            marguerite_core::agent::turn_budget::BudgetTier::Chat,
+        ),
+    );
+
+    let attempt = Arc::new(Mutex::new(Vec::<(String, String)>::new()));
+    let attempt_in_cleanup = attempt.clone();
+    let running = Arc::new(AtomicBool::new(true));
+    let running_in_cleanup = running.clone();
+    let recovery = TurnRecovery::new(bus.clone(), session, Some(turn), task_id)
+        .with_task_checkpoint(task_store)
+        .with_turn_checkpoint_db(turn_db.clone())
+        .with_finish_attempt(move |code| {
+            attempt_in_cleanup
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .push((code.to_string(), "interrupted".to_string()));
+        })
+        .with_on_exit(move || {
+            running_in_cleanup.store(false, Ordering::SeqCst);
+        });
+
+    let inner = tokio::spawn(async {
+        std::future::pending::<()>().await;
+    });
+    inner.abort();
+    assert_eq!(
+        observe_turn(inner, recovery).await,
+        TurnObservation::Cancelled
+    );
+
+    let task_store = CheckpointStore::open(root.join("tasks")).unwrap();
+    assert_eq!(task_store.get(task_id).unwrap().status, "interrupted");
+    assert_eq!(
+        turn_store.load(session, turn).unwrap().status,
+        "interrupted"
+    );
+    assert_eq!(
+        attempt.lock().unwrap().as_slice(),
+        &[("TURN_ABORTED".to_string(), "interrupted".to_string())]
+    );
+    assert!(!running.load(Ordering::SeqCst));
+    let energy = marguerite_core::agent::energy_budget::report(&serde_json::json!({
+        "sessionKey": session
+    }));
+    assert_eq!(energy["finished"], true, "abort 后能量台账必须收口");
+
+    let events = drain_events(&mut rx);
+    assert!(events.iter().any(|env| {
+        env.r#type == EventType::Done && env.payload["reason"] == "aborted"
+    }));
+    assert!(events.iter().any(|env| {
+        env.r#type == EventType::SessionsChanged
+            && env.payload["run_status"] == "idle"
+            && env.payload["occasion"] == "turn_end"
+    }));
+
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[tokio::test]
 async fn next_turn_after_panic_runs_without_restart() {
     let session = "agent:main:webchat:panic-next";
     let bus = Arc::new(EventBus::default());

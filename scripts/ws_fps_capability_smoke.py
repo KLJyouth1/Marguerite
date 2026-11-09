@@ -49,6 +49,7 @@ async def main():
 
         await ws.send(json.dumps({"type": "ping"}))
         pong = json.loads(await asyncio.wait_for(ws.recv(), 5))
+        assert pong.get("type") == "pong", f"ping 未返回 pong: {pong}"
         print("OK  ping ->", pong.get("type"))
 
         # sandbox.path.pick 路由探测：Rust 原生对话框会等待用户选择（无头会话挂起）。

@@ -877,6 +877,37 @@ impl AgentRuntime {
         model_messages
     }
 
+    fn enforce_context_budget(&self, session: &str, messages: &[Message], tools: &[ToolDef]) -> Result<()> {
+        let retrieval_tokens = self.stable_prefix.as_ref().map_or(0, |prefix| match prefix {
+            Message::System { content, .. }
+            | Message::User { content, .. }
+            | Message::Assistant { content, .. } => crate::context::session::estimate_tokens(content),
+            Message::Tool { output, .. } => crate::context::session::estimate_tokens(output),
+        }) + self.experience_hint.as_ref().map_or(0, |hint| {
+            crate::context::session::estimate_tokens(hint)
+        });
+        crate::context::budget_ledger::record_model_messages(
+            session,
+            messages,
+            crate::agent::tool_schema::estimate_tool_schema_tokens(tools) as u64,
+            retrieval_tokens,
+            self.config.context.compaction.output_reserve_tokens,
+        );
+        let Some(ledger) = crate::context::budget_ledger::current(session) else {
+            return Ok(());
+        };
+        match ledger.evaluate(crate::agent::turn_budget::context_window_tokens() as u64) {
+            crate::context::budget_ledger::BudgetAction::Fit => Ok(()),
+            crate::context::budget_ledger::BudgetAction::Reject { user_message } => {
+                Err(anyhow!(user_message))
+            }
+            crate::context::budget_ledger::BudgetAction::Compact { user_message, .. } => {
+                let boundary = crate::context::session::turn_boundary(session, self.events.as_deref(), None);
+                Err(anyhow!("{user_message}；已执行上下文压缩，请重试本轮：{boundary}"))
+            }
+        }
+    }
+
     /// 发布事件（若已注册事件总线）
     fn emit(&self, env: Envelope) {
         if let Some(bus) = &self.events {
@@ -1046,7 +1077,7 @@ impl AgentRuntime {
                 ));
                 // `.context()` 保留 anyhow 源链；上下文串里带上安全文案，让 CLI/TUI
                 // 仍能看到「NETWORK: 无法连接」这类可行动说明（原始正文仍只在 detail）。
-                let context_message = format!("Chat completion failed: {e}");
+                let context_message = format!("Chat completion failed: {message}");
                 Err(e.context(context_message))
             }
         }
@@ -1191,6 +1222,9 @@ impl AgentRuntime {
             //（旧实现漏装配稳定前缀，与其余入口不一致，且工具指引非最前）
             let mut model_messages =
                 self.build_model_messages(history, tool_guide.as_deref(), Some(&capability_brief));
+            if let Some(session) = self.event_session.as_deref() {
+                self.enforce_context_budget(session, &model_messages, &active_tools)?;
+            }
             // A1-4：接近软上限但无进展时，给模型一次「该收口」的系统提示。
             // 只注进本轮请求，不写进历史（一次性提醒不该固化成永久上下文）。
             if let Some(hint) = pending_warn {
@@ -1213,6 +1247,18 @@ impl AgentRuntime {
             };
             // A1-4：累计本 turn 已用 token（服务端 usage；缺省时按 0 累加）。
             budget.record_tokens(resp.usage.total_tokens as u64);
+            if let Some(session) = self.event_session.as_deref() {
+                crate::context::budget_ledger::reconcile_and_store(
+                    session,
+                    crate::context::budget_ledger::ProviderUsage {
+                        prompt_tokens: resp.usage.prompt_tokens as u64,
+                        completion_tokens: resp.usage.completion_tokens as u64,
+                        cache_read_tokens: resp.usage.cache_read_input_tokens as u64,
+                        cache_creation_tokens: resp.usage.cache_creation_input_tokens as u64,
+                        reasoning_tokens: resp.usage.reasoning_tokens as u64,
+                    },
+                );
+            }
             // 非流式回路**不发** Thinking 事件：把本轮 reasoning_content 攒进共享缓冲，
             // assistant 行落盘时写进 `thinking` 列（复盘要能读到「智能体思路」）。
             if let (Some(sess), Some(thought)) =
@@ -1514,9 +1560,11 @@ impl AgentRuntime {
                             "智能体工具回路",
                         )
                     });
-                let message = format!(
-                    "工具回路已暂停（可回滚）：checkpoint_id={checkpoint_id}；原因：{reason}"
-                );
+                let message = if paused.is_some() {
+                    format!("工具回路已暂停（可回滚）：checkpoint_id={checkpoint_id}；原因：{reason}")
+                } else {
+                    format!("工具回路已暂停，但回滚点写入失败：checkpoint_id={checkpoint_id}；原因：{reason}")
+                };
                 // 沿用既有 Error 帧（稳定码 CIRCUIT_TRIPPED），前端即能看到暂停态与回滚点；
                 // 不新造事件类型、不新增 RPC。
                 if let Some((bus, sess)) = &event_sink {
@@ -1535,11 +1583,19 @@ impl AgentRuntime {
                         }),
                     ));
                 }
-                tracing::warn!(
-                    checkpoint_id = %checkpoint_id,
-                    %reason,
-                    "工具回路熔断：已暂停并落回滚点，等待操作员回滚/重放"
-                );
+                if paused.is_some() {
+                    tracing::warn!(
+                        checkpoint_id = %checkpoint_id,
+                        %reason,
+                        "工具回路熔断：已暂停并落回滚点，等待操作员回滚/重放"
+                    );
+                } else {
+                    tracing::warn!(
+                        checkpoint_id = %checkpoint_id,
+                        %reason,
+                        "工具回路熔断：已暂停，但回滚点写入失败"
+                    );
+                }
                 return Err(anyhow!("circuit_tripped: {message}"));
             } else if circuit.tripped {
                 // 同参数重复（RepeatedParameters）交由前面的 doom-loop 两档机制处理：
@@ -1760,6 +1816,9 @@ impl AgentRuntime {
                     Some(&capability_brief),
                 );
                 async move {
+                    if let Some(session) = self.event_session.as_deref() {
+                        self.enforce_context_budget(session, &model_messages, &active_tools)?;
+                    }
                     router
                         .chat_stream_with_tools(&model_messages, &active_tools)
                         .await

@@ -125,10 +125,10 @@ def _git_dirty_paths(root: Path) -> list[str]:
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
         )
-    except OSError:
-        return []
+    except OSError as exc:
+        raise RuntimeError("cannot inspect workspace git status") from exc
     if completed.returncode != 0:
-        return []
+        raise RuntimeError(f"git status failed with exit code {completed.returncode}")
     return _parse_git_status_z(completed.stdout.decode("utf-8", errors="replace"))
 
 

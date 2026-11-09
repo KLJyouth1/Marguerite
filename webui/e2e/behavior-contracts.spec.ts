@@ -169,8 +169,8 @@ async function installMockGateway(page: Page, options: MockGatewayOptions = {}) 
 
 async function openChat(page: Page) {
   await page.goto(CONTROL_URL + 'chat?session=' + encodeURIComponent(SESSION_KEY))
-  // 旧选择器 .conn-pill.connected 已改名为 readiness state 类，改为 .ready 类断言。
-  await expect(page.locator('.conn-pill.ready')).toBeVisible({ timeout: 10000 })
+  // 芯片自 0716efd7 起为 .status-band__chip--conn；就绪态由根 .status-band 的 data-connection 表达。
+  await expect(page.locator('.status-band[data-connection="ready"] .status-band__chip--conn')).toBeVisible({ timeout: 10000 })
   await expect(page.locator('.chat-header')).toBeVisible({ timeout: 10000 })
 }
 
@@ -205,10 +205,10 @@ test.describe('Vue behavior contracts', () => {
     const abortCalls: Array<Record<string, unknown>> = []
     await page.addInitScript(() => {
       const featureWindow = window as typeof window & {
-        OPENSQUILLA_FEATURES?: Record<string, boolean>
+        Marguerite_FEATURES?: Record<string, boolean>
       }
-      featureWindow.OPENSQUILLA_FEATURES = {
-        ...(featureWindow.OPENSQUILLA_FEATURES || {}),
+      featureWindow.Marguerite_FEATURES = {
+        ...(featureWindow.Marguerite_FEATURES || {}),
         artifactWorkbench: false,
       }
     })

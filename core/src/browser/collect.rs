@@ -40,11 +40,14 @@ pub struct PageLink {
 impl PageDigest {
     /// 截断正文到 `max_chars`（用于深读 / 摘要场景）。
     pub fn summarize(&self, max_chars: usize) -> String {
-        if self.text.len() <= max_chars {
-            self.text.clone()
-        } else {
-            format!("{}…", &self.text[..max_chars.saturating_sub(1)])
+        if self.text.chars().count() <= max_chars {
+            return self.text.clone();
         }
+        if max_chars == 0 {
+            return String::new();
+        }
+        let head: String = self.text.chars().take(max_chars - 1).collect();
+        format!("{head}…")
     }
 }
 
@@ -291,6 +294,11 @@ pub(crate) async fn browser_search(
             break;
         }
     }
+    if res.is_empty() {
+        return Err(anyhow!(
+            "搜索引擎未返回可解析结果，调用方应回退到直连抓取"
+        ));
+    }
     res.truncate(max);
     Ok(res)
 }
@@ -432,6 +440,20 @@ mod tests {
         assert_eq!(d.links.len(), 1);
         assert_eq!(d.links[0].href, "https://baidu.com");
         assert!(d.summarize(4).ends_with('…'));
+    }
+
+    #[test]
+    fn summarize_counts_unicode_characters_without_splitting_utf8() {
+        let digest = PageDigest {
+            title: String::new(),
+            url: String::new(),
+            text: "甲乙丙丁戊".to_string(),
+            headings: Vec::new(),
+            links: Vec::new(),
+        };
+        assert_eq!(digest.summarize(3), "甲乙…");
+        assert_eq!(digest.summarize(0), "");
+        assert_eq!(digest.summarize(5), "甲乙丙丁戊");
     }
 
     #[test]

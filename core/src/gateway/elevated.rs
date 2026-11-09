@@ -78,7 +78,22 @@ pub(crate) async fn elevated_mode(
         }
     };
 
-    crate::guard::elevated::global().set(session_key, mode);
+    // fail-closed：提权台账落盘失败必须让调用方看见，不能回 200 假装已生效。
+    // set() 内部在持久化失败时会回滚内存态（见 guard::elevated::set），故此处
+    // 直接返回 5xx 且带上原因，避免「开关显示已开、重启后失效」的静默漏报。
+    if let Err(error) = crate::guard::elevated::global().set(session_key, mode) {
+        // 完整 error 含本机绝对路径与底层 OS 错误文本（见 guard::elevated::persist_to），
+        // 只能进服务端日志，不能回客户端（CWE-209 信息泄露）。
+        tracing::error!(session = %session_key, %error, "elevated mode persistence failed");
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            axum::Json(json!({
+                "error": "elevated mode persistence failed",
+                "detail": "persistence unavailable",
+            })),
+        )
+            .into_response();
+    }
 
     (
         StatusCode::OK,

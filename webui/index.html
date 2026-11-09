@@ -13,39 +13,7 @@
          'opensquilla-theme' fallback; 'system'/absent → OS preference). The
          eager per-theme token block then paints correctly on the very first
          frame; the store re-applies the same value on mount. -->
-    <script>
-      (function () {
-        try {
-          var t = localStorage.getItem('marguerite-theme') || localStorage.getItem('opensquilla-theme')
-          // Renamed ids persisted before the rename resolve to their current id
-          // (kept in sync with LEGACY_THEME_IDS in src/themes/registry.ts) so a
-          // legacy choice paints correctly on the very first frame.
-          var legacy = { nord: 'arctic', phosphor: 'crt-green' }
-          if (t && legacy[t]) t = legacy[t]
-          if (!t || t === 'system') {
-            t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
-          }
-          document.documentElement.setAttribute('data-theme', t)
-        } catch (e) {
-          /* private-mode / disabled storage: fall through to the :root default */
-        }
-        // Boot splash mode — mirrors the app store's 'marguerite-boot-animation'
-        // key ('system'/absent → 'full'). prefers-reduced-motion always wins and
-        // downgrades to 'minimal', so motion-sensitive users never see the
-        // animation even before the store loads. Stamped before first paint so
-        // src/assets/boot.css can branch on it.
-        try {
-          var b = localStorage.getItem('marguerite-boot-animation')
-          if (b !== 'off' && b !== 'minimal' && b !== 'full') b = 'full'
-          if (b === 'full' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            b = 'minimal'
-          }
-          document.documentElement.setAttribute('data-boot', b)
-        } catch (e) {
-          document.documentElement.setAttribute('data-boot', 'minimal')
-        }
-      })()
-    </script>
+    <script src="./theme-boot.js"></script>
   </head>
   <body>
     <div id="app">
@@ -86,11 +54,11 @@
           <div class="mq-boot-bar" aria-hidden="true"><span></span></div>
         </div>
         <ul class="mq-boot-log" aria-hidden="true">
-          <li><span class="mq-boot-log__ok">ok</span> dual-engine core online</li>
-          <li><span class="mq-boot-log__ok">ok</span> agent fleet linked</li>
-          <li><span class="mq-boot-log__ok">ok</span> memory + retrieval warm</li>
-          <li><span class="mq-boot-log__ok">ok</span> tool runtime attached</li>
-          <li><span class="mq-boot-log__ok">ok</span> knowledge graph ready</li>
+          <li>dual-engine core</li>
+          <li>agent fleet</li>
+          <li>memory + retrieval</li>
+          <li>tool runtime</li>
+          <li>knowledge graph</li>
         </ul>
       </div>
     </div>

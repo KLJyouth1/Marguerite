@@ -1,0 +1,51 @@
+{
+  "task_id": "HumanEval/0",
+  "arm": "edg_on",
+  "model_calls": 0,
+  "actor_tokens": 0,
+  "prompt_tokens": 0,
+  "total_tokens": 0,
+  "usage_estimated": false,
+  "attempts": 0,
+  "repairs": 0,
+  "test_runs": 0,
+  "submit_runs": 0,
+  "skipped_callbacks": 0,
+  "human_interventions": 0,
+  "pass_at_1": false,
+  "compile_pass": false,
+  "test_pass": false,
+  "success": false,
+  "submitted": false,
+  "artifact_complete": false,
+  "required_steps_complete": false,
+  "protocol_errors": [
+    "PRODUCT_TURN_ERROR"
+  ],
+  "guard_events": [],
+  "test_history": [
+    {
+      "attempt": 0,
+      "reused": false,
+      "solution_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "compile_pass": false,
+      "test_pass": false,
+      "exit_code": null,
+      "stdout": "",
+      "stderr": "NO_SOLUTION"
+    }
+  ],
+  "raw_responses": [],
+  "raw_response_paths": [],
+  "initial_code": "",
+  "final_code": "",
+  "tested_solution_hash": "",
+  "turn": {
+    "accepted": false,
+    "text": "",
+    "error": "ConnectionRefusedError: [WinError 1225] 远程计算机拒绝网络连接。"
+  },
+  "wall_seconds": 33.531,
+  "binary_sha256": "ff6038c9a52696679ecbfe0c9a9c9fa8dcc634f435934695143bd131c8e858a5",
+  "workspace": "D:\\Downloads\\Marguerite\\bench\\harnessmm\\results\\product-smoke-20261107-b\\work\\edg_on\\HumanEval_0\\workspace"
+}

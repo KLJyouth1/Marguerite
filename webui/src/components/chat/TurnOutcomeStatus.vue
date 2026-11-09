@@ -27,6 +27,8 @@ const label = computed(() => t({
   completed: 'chat.activity.lifecycle.settled',
   stopped: 'sessions.status.cancelled',
   interrupted: 'sessions.status.interrupted',
+  stalled: 'sessions.status.stalled',
+  started_unverified: 'sessions.status.startedUnverified',
   timeout: 'sessions.status.timeout',
   failed: 'sessions.status.failed',
 }[presentation.value]))
@@ -60,6 +62,12 @@ const durationLabel = computed(() => {
 .turn-outcome--failed,
 .turn-outcome--timeout {
   color: var(--danger);
+}
+
+/* 还在跑、已启动未验证：用警示色而不是失败红，避免把"没结论"读成"出错"。 */
+.turn-outcome--stalled,
+.turn-outcome--started_unverified {
+  color: var(--warn);
 }
 
 .turn-outcome__duration {

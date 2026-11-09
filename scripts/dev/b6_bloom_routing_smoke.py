@@ -41,36 +41,40 @@ async def main():
 
         # 0) 记录初始模式，冒烟结束后恢复（无副作用）
         ok, initial, err = await rpc(ws, "g0", "models.routing.get", {})
-        initial_mode = initial.get("mode", "direct")
+        initial_mode = initial.get("mode")
         check("models.routing.get 初始", ok and isinstance(initial_mode, str), initial)
+        if not ok or not isinstance(initial_mode, str):
+            print("初始模式未知，中止且不修改路由")
+            sys.exit(1)
 
-        # 1) set bloom：快照应为 bloom + 编排 auto + 融合/Router 双开
-        ok, snap, err = await rpc(ws, "b1", "models.routing.set", {"mode": "bloom"})
-        check(
-            "set bloom 快照",
-            ok
-            and snap.get("mode") == "bloom"
-            and snap.get("orchestration_mode") == "auto"
-            and snap.get("ensemble_enabled") is True
-            and snap.get("router_enabled") is True,
-            snap,
-        )
+        try:
+            # 1) set bloom：快照应为 bloom + 编排 auto + 融合/Router 双开
+            ok, snap, err = await rpc(ws, "b1", "models.routing.set", {"mode": "bloom"})
+            check(
+                "set bloom 快照",
+                ok
+                and snap.get("mode") == "bloom"
+                and snap.get("orchestration_mode") == "auto"
+                and snap.get("ensemble_enabled") is True
+                and snap.get("router_enabled") is True,
+                snap,
+            )
 
-        # 2) get 持久化确认（跨请求）
-        ok, snap2, err = await rpc(ws, "b2", "models.routing.get", {})
-        check("get 持久化 bloom", ok and snap2.get("mode") == "bloom" and snap2.get("orchestration_mode") == "auto", snap2)
+            # 2) get 持久化确认（跨请求）
+            ok, snap2, err = await rpc(ws, "b2", "models.routing.get", {})
+            check("get 持久化 bloom", ok and snap2.get("mode") == "bloom" and snap2.get("orchestration_mode") == "auto", snap2)
 
-        # 3) set ensemble：编排应回落 off（bloom 与普通融合路由互斥）
-        ok3, snap3, err = await rpc(ws, "b3", "models.routing.set", {"mode": "ensemble"})
-        check(
-            "set ensemble 回落",
-            ok3 and snap3.get("mode") == "ensemble" and snap3.get("orchestration_mode") == "off",
-            snap3,
-        )
-
-        # 4) 恢复初始模式
-        ok, restored, err = await rpc(ws, "b4", "models.routing.set", {"mode": initial_mode})
-        check("恢复初始模式", ok and restored.get("mode") == initial_mode, restored)
+            # 3) set ensemble：编排应回落 off（bloom 与普通融合路由互斥）
+            ok3, snap3, err = await rpc(ws, "b3", "models.routing.set", {"mode": "ensemble"})
+            check(
+                "set ensemble 回落",
+                ok3 and snap3.get("mode") == "ensemble" and snap3.get("orchestration_mode") == "off",
+                snap3,
+            )
+        finally:
+            # 任一探针失败或连接中断也必须尝试恢复，不得把用户留在测试模式。
+            ok, restored, err = await rpc(ws, "b4", "models.routing.set", {"mode": initial_mode})
+            check("恢复初始模式", ok and restored.get("mode") == initial_mode, restored)
 
         print(f"\nBloom 融合路由冒烟: {passed} passed, {failed} failed")
         sys.exit(1 if failed else 0)

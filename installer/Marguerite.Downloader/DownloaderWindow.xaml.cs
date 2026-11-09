@@ -47,6 +47,8 @@ namespace MargueriteDownloader
         public DownloaderWindow()
         {
             InitializeComponent();
+            // 版本来自 build.ps1 生成的 ChannelInfo，XAML 里不再写死。
+            KickerText.Text = "MARGUERITE · " + ChannelInfo.Version;
             FitToWorkArea();
 
             // If the media stack silently refuses the film (missing codecs are
@@ -297,6 +299,10 @@ namespace MargueriteDownloader
 
         private async Task RunAsync(CancellationToken cancellationToken)
         {
+            // Retry must not reuse the previous hand-off decision or a deleted shell path.
+            _directPayload = false;
+            _installerPath = null;
+
             if (DownloaderOptions.Demo)
             {
                 await RunDemoAsync(cancellationToken);
@@ -332,12 +338,14 @@ namespace MargueriteDownloader
                 _installerPath = FindLocalSetupShell();
             }
 
-            // 拿不到电影式安装界面不算失败：下载完成后直接启动 NSIS 安装包。
+            // 拿不到电影式安装界面时可以直接启动 NSIS，但此时没有安装器的
+            // 版本 + 内置 hash 双校验，发布记录提供的 SHA256 就成为强制门槛。
             if (string.IsNullOrWhiteSpace(_installerPath))
             {
                 _directPayload = true;
             }
 
+            var expectedPayloadHash = DownloadEngine.ResolveExpectedSha256(installer.Sha256, _directPayload);
             var destination = string.IsNullOrWhiteSpace(DownloaderOptions.Output)
                 ? Path.Combine(work, installer.Name)
                 : Path.GetFullPath(DownloaderOptions.Output);
@@ -348,16 +356,27 @@ namespace MargueriteDownloader
             var progress = new Progress<DownloadProgressInfo>(OnDownloadProgress);
             await _engine.DownloadAsync(installer.Url, destination, progress, cancellationToken);
 
-            if (!string.IsNullOrWhiteSpace(installer.Sha256))
+            if (expectedPayloadHash != null)
             {
                 SetPhase("正在校验安装包…", 99);
-                var expected = NormalizeDigest(installer.Sha256);
                 var actual = await _engine.ComputeSha256Async(destination, cancellationToken);
-                if (!string.Equals(expected, actual, StringComparison.OrdinalIgnoreCase))
+                if (!string.Equals(expectedPayloadHash, actual, StringComparison.OrdinalIgnoreCase))
                 {
-                    TryDelete(destination);
+                    var cleanupDetail = "已删除损坏文件";
+                    try
+                    {
+                        if (File.Exists(destination))
+                        {
+                            File.Delete(destination);
+                        }
+                    }
+                    catch (Exception cleanupException)
+                    {
+                        cleanupDetail = "未能删除损坏文件 " + destination + "：" + cleanupException.Message;
+                    }
+
                     throw new InvalidOperationException(
-                        "安装包校验失败：下载内容与发布记录不一致。已删除文件，请重试。");
+                        "安装包校验失败：下载内容与发布记录不一致。" + cleanupDetail + "，请重试。");
                 }
             }
 
@@ -397,9 +416,9 @@ namespace MargueriteDownloader
                 return null;
             }
 
-            var target = Path.Combine(work, "MargueriteSetup.exe");
+            var target = Path.Combine(work, ChannelInfo.SetupAsset);
             SetPhase("正在准备安装界面…", 0);
-            StatusText.Text = "MargueriteSetup.exe";
+            StatusText.Text = ChannelInfo.SetupAsset;
 
             var progress = new Progress<DownloadProgressInfo>(info =>
             {
@@ -415,13 +434,13 @@ namespace MargueriteDownloader
 
         private static string FindLocalSetupShell()
         {
-            var beside = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "MargueriteSetup.exe");
+            var beside = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ChannelInfo.SetupAsset);
             if (File.Exists(beside))
             {
                 return beside;
             }
 
-            var work = Path.Combine(DownloaderOptions.WorkingDirectory, "MargueriteSetup.exe");
+            var work = Path.Combine(DownloaderOptions.WorkingDirectory, ChannelInfo.SetupAsset);
             if (File.Exists(work))
             {
                 return work;
@@ -433,9 +452,10 @@ namespace MargueriteDownloader
         private async Task RunDemoAsync(CancellationToken cancellationToken)
         {
             _sourceLabel = "演示";
-            _installerPath = "MargueriteSetup.exe";
+            _installerPath = ChannelInfo.SetupAsset;
             SetPhase("演示模式：模拟下载…", 0);
-            StatusText.Text = "Marguerite_" + DemoVersionText() + "_x64-setup.exe · 演示";
+            StatusText.Text = (ChannelInfo.Channel == "internal" ? "Marguerite-Internal_" : "Marguerite_")
+                + DemoVersionText() + "_x64-setup.exe · 演示";
 
             const long total = 369904918L;
             for (var i = 0; i <= 100; i++)
@@ -530,6 +550,12 @@ namespace MargueriteDownloader
             UpdatePercent(100);
 
             await Task.Delay(520);
+
+            if (_closing)
+            {
+                _launching = false;
+                return;
+            }
 
             if (DownloaderOptions.Demo || DownloaderOptions.NoLaunch)
             {
@@ -737,18 +763,6 @@ namespace MargueriteDownloader
             return version == null ? "0.0.0" : version.ToString(3);
         }
 
-        private static string NormalizeDigest(string digest)
-        {
-            if (string.IsNullOrWhiteSpace(digest))
-            {
-                return string.Empty;
-            }
-
-            var trimmed = digest.Trim();
-            var colon = trimmed.IndexOf(':');
-            return colon >= 0 ? trimmed.Substring(colon + 1).Trim() : trimmed;
-        }
-
         private static string FormatBytes(long bytes)
         {
             if (bytes < 1024)
@@ -767,20 +781,6 @@ namespace MargueriteDownloader
 
             var format = value >= 100 ? "0" : value >= 10 ? "0.0" : "0.00";
             return value.ToString(format, CultureInfo.InvariantCulture) + " " + units[unit];
-        }
-
-        private static void TryDelete(string path)
-        {
-            try
-            {
-                if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
-                {
-                    File.Delete(path);
-                }
-            }
-            catch
-            {
-            }
         }
 
         [DllImport("dwmapi.dll")]

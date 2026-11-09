@@ -15,7 +15,7 @@
 这个事实在仓库里没有任何自动化守卫，只靠 AGENTS.md 的一段注释提醒。
 注释会被忽略，守卫不会。
 
-# 本脚本断言的七条不变量
+# 本脚本断言的八条不变量
 
 1. 主窗口 `url` 指向网关 `/control/`，或指向 `splash.html` 且 `lib.rs` 具备
    「就绪后 navigate 到 /control/」的完整链路（2026-10-23 起的真实启动流程）；
@@ -24,7 +24,8 @@
 4. `beforeDevCommand` 不再启动一个已不存在的前端 dev server；
 5. `gui/src` 目录不存在（前端已归档，见 docs/prd/2026-10-21-gui-react-retire.md）；
 6. splash 页的「跳过」入口必须首帧可见（不得延迟到 N 秒才显示）；
-7. splash 的品牌额外停留上限不超过 1.2s，且禁止恢复 2026-10-29 的 6–30s 随机纯等待。
+7. splash 的品牌额外停留上限不超过 1.2s，且禁止恢复 2026-10-29 的 6–30s 随机纯等待；
+8. `script-src` 不得含 `unsafe-inline`，splash/index 不得含内联脚本或内联事件属性。
 
 退出码：0 = 全部成立；1 = 有不变量被破坏（逐条打印原因）。
 `--self-check`：用合成夹具验证判定函数本身（不依赖当前工作区），0 = 自检通过。
@@ -41,6 +42,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CONF = ROOT / "gui" / "src-tauri" / "tauri.conf.json"
 LIB_RS = ROOT / "gui" / "src-tauri" / "src" / "lib.rs"
 SPLASH_PAGE = ROOT / "webui" / "public" / "splash.html"
+INDEX_PAGE = ROOT / "webui" / "index.html"
 
 # 网关托管前端的位置。桌面端是"壳 + 网关托管"架构，不是"壳 + 本地 dist"。
 GATEWAY_CONTROL_PATH = "/control/"
@@ -126,12 +128,30 @@ def check_main_window_url(url: str, lib_src: str) -> list[str]:
     ]
 
 
+def check_inline_script_html(html: str) -> list[str]:
+    """拒绝 inline script 与 inline event handler；同源外置脚本允许。"""
+    failures: list[str] = []
+    if re.search(r"<script\b(?![^>]*\bsrc\s*=)[^>]*>", html, re.I):
+        failures.append("存在内联 <script>；CSP script-src 'self' 下它不会执行，必须外置")
+    if re.search(r"\son[a-z]+\s*=", html, re.I):
+        failures.append("存在内联事件属性（如 onerror）；必须改为 addEventListener")
+    return failures
+
+
+def check_script_csp(csp: str) -> list[str]:
+    """只收紧 script-src；样式与远程 WS 策略属于另外的迁移决策。"""
+    match = re.search(r"(?:^|;)\s*script-src\s+([^;]+)", csp, re.I)
+    if match and "'unsafe-inline'" in match.group(1):
+        return ["script-src 不得包含 'unsafe-inline'；启动脚本必须同源外置"]
+    return []
+
+
 def check_splash_page(html: str) -> list[str]:
     """splash 页自身的不变量：跳过入口首帧可用，且没有「养鱼式」延迟显示。
 
     纯函数，便于用合成夹具自检。
     """
-    failures: list[str] = []
+    failures: list[str] = check_inline_script_html(html)
     if 'id="enter"' not in html:
         failures.append('splash.html 缺少跳过入口（id="enter"）')
     if "@media (prefers-reduced-motion: reduce)" in html and ".panel { animation: none; }" not in html:
@@ -165,6 +185,13 @@ def main() -> int:
         if not LIB_RS.exists():
             failures.append(f"找不到 {LIB_RS.relative_to(ROOT)}（splash 模式无法校验导航链路）")
         failures.extend(check_main_window_url(url, lib_src))
+
+    csp = str(conf.get("app", {}).get("security", {}).get("csp", "") or "")
+    failures.extend(check_script_csp(csp))
+    if not INDEX_PAGE.exists():
+        failures.append(f"找不到 {INDEX_PAGE.relative_to(ROOT)}（首屏脚本 CSP 无法校验）")
+    else:
+        failures.extend(check_inline_script_html(INDEX_PAGE.read_text(encoding="utf-8")))
 
     build = conf.get("build", {})
     # 3. 前端产物只有一个来源
@@ -279,6 +306,14 @@ fn branch(last: ControlProbe, handle: Handle) {
         ("splash 页首帧可跳过", good_page, 0),
         ("splash 页跳过入口被隐藏", good_page.replace("display: inline-block", "display: none"), 1),
         ("splash 页跳过入口延迟 8s", good_page + "<script>if (sec >= 8) x();</script>", 1),
+        ("splash 内联脚本必须拒绝", good_page + "<script>window.__CSP_PROBE__ = true;</script>", 1),
+        ("splash 内联事件属性必须拒绝", good_page.replace("<a ", "<a onerror=\"window.__CSP_PROBE__=true\" "), 1),
+        ("splash 外置脚本允许", good_page + "<script src=\"/splash.js\"></script>", 0),
+    ]
+
+    csp_cases: list[tuple[str, str, int]] = [
+        ("CSP 同源脚本允许", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'", 0),
+        ("CSP 内联脚本拒绝", "default-src 'self'; script-src 'self' 'unsafe-inline'", 1),
     ]
 
     failed = 0
@@ -295,7 +330,14 @@ fn branch(last: ControlProbe, handle: Handle) {
         if not ok:
             failed += 1
 
-    total = len(cases) + len(page_cases)
+    for name, csp, expected in csp_cases:
+        got = len(check_script_csp(csp))
+        ok = (got == 0) if expected == 0 else (got > 0)
+        print(f"[{'PASS' if ok else 'FAIL'}] self-check: {name}（预期{'通过' if expected == 0 else '拒绝'}，实际失败项 {got}）")
+        if not ok:
+            failed += 1
+
+    total = len(cases) + len(page_cases) + len(csp_cases)
     if failed:
         print(f"\n自检失败：{failed}/{total} 条夹具不符合预期。")
         return 1
@@ -306,11 +348,8 @@ fn branch(last: ControlProbe, handle: Handle) {
 if __name__ == "__main__":
     # 结论行是 ASCII 的 [PASS]/[FAIL]，失败原因却是中文：Windows 控制台代码页 cp936 会把
     # 重定向到文件的原因写成乱码（AGENTS.md §4）。先固定 UTF-8，再分派。
-    try:
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
-    except (OSError, ValueError):
-        pass
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     if "--self-check" in sys.argv[1:]:
         sys.exit(self_check())
     sys.exit(main())

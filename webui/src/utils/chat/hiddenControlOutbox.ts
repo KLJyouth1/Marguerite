@@ -140,8 +140,9 @@ export function listHiddenControls(
   sessionKey: string,
   storage: HiddenControlStorage | null = defaultStorage(),
 ): HiddenControlOutboxItem[] {
-  const items = read(storage)
+  const result = readResult(storage)
+  if (!result.ok) return []
   // Also rewrite after validation so expired/corrupt entries cannot accumulate.
-  write(storage, items)
-  return items.filter(candidate => candidate.sessionKey === sessionKey)
+  write(storage, result.items)
+  return result.items.filter(candidate => candidate.sessionKey === sessionKey)
 }

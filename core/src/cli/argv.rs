@@ -39,6 +39,8 @@ pub struct Args {
     pub unknown_flags: Vec<String>,
     /// 未知子命令（非 `-` 开头、不在 SUBCOMMANDS 中的裸词），供调用方按 AC-02 报错
     pub unknown_subcommand: Option<String>,
+    /// 已识别选项的缺值或非法值；与未知选项分开，供调用方给出准确的用法错误
+    pub usage_errors: Vec<String>,
     /// 子命令级 `--help` / `-h`（如 `marguerite doctor --help`，AC-01 子命令级），
     /// 仅在 `--` 分隔符之前出现时生效（`exec -- -h` 透传给命令本身，不触发帮助）
     pub subcommand_help: bool,
@@ -72,6 +74,7 @@ impl Default for Args {
             json: false,
             unknown_flags: Vec::new(),
             unknown_subcommand: None,
+            usage_errors: Vec::new(),
             subcommand_help: false,
             health: false,
             port: None,
@@ -222,16 +225,22 @@ fn parse_args_from(raw: &[String]) -> Args {
                 }
             }
             "-p" | "--prompt" => {
-                i += 1;
-                if i < raw.len() {
-                    args.mode = CliMode::Direct;
-                    args.prompt = Some(raw[i].clone());
+                match raw.get(i + 1) {
+                    Some(value) if !value.starts_with('-') => {
+                        args.mode = CliMode::Direct;
+                        args.prompt = Some(value.clone());
+                        i += 1;
+                    }
+                    _ => args.usage_errors.push(format!("{} 需要 <指令> 参数", raw[i])),
                 }
             }
             "-f" | "--file" => {
-                i += 1;
-                if i < raw.len() {
-                    args.file = Some(PathBuf::from(&raw[i]));
+                match raw.get(i + 1) {
+                    Some(value) if !value.starts_with('-') => {
+                        args.file = Some(PathBuf::from(value));
+                        i += 1;
+                    }
+                    _ => args.usage_errors.push(format!("{} 需要 <文件> 参数", raw[i])),
                 }
             }
             "--pipe" => {
@@ -291,12 +300,20 @@ fn parse_args_from(raw: &[String]) -> Args {
                                 continue;
                             }
                             if raw[j] == "--port" {
-                                // 端口旗标：被 serve 等消费，不进入 sub_args
-                                if let Some(v) = raw.get(j + 1).and_then(|s| s.parse::<u16>().ok())
-                                {
-                                    args.port = Some(v);
+                                // 端口旗标：被 serve 等消费，不进入 sub_args。
+                                // 缺值、0、超范围与非数字都是用法错误，不能改用默认端口冒充成功。
+                                match raw.get(j + 1) {
+                                    Some(value) => match value.parse::<u16>() {
+                                        Ok(port) if port > 0 => args.port = Some(port),
+                                        _ => args.usage_errors.push(format!(
+                                            "--port 需要 1..=65535 的整数，实际为 '{value}'"
+                                        )),
+                                    },
+                                    None => args
+                                        .usage_errors
+                                        .push("--port 需要 1..=65535 的整数".to_string()),
                                 }
-                                j += 2;
+                                j += if raw.get(j + 1).is_some() { 2 } else { 1 };
                                 continue;
                             }
                             if raw[j] == "--json" {
@@ -496,6 +513,31 @@ mod tests {
         let args = parse_args_with(&["marguerite", "-p"]);
         assert_eq!(args.mode, CliMode::Interactive);
         assert!(args.prompt.is_none());
+        assert_eq!(args.usage_errors.len(), 1);
+        assert!(args.usage_errors[0].contains("-p"));
+    }
+
+    #[test]
+    fn missing_file_value_is_a_usage_error_and_does_not_swallow_next_flag() {
+        let args = parse_args_with(&["marguerite", "-f", "--json"]);
+        assert!(args.file.is_none());
+        assert!(args.json, "缺值不得把下一个选项吞成文件路径");
+        assert_eq!(args.usage_errors.len(), 1);
+        assert!(args.usage_errors[0].contains("-f"));
+    }
+
+    #[test]
+    fn invalid_or_missing_port_is_a_usage_error_not_the_default_port() {
+        for raw in [
+            &["marguerite", "serve", "--port"][..],
+            &["marguerite", "serve", "--port", "abc"][..],
+            &["marguerite", "serve", "--port", "0"][..],
+            &["marguerite", "serve", "--port", "65536"][..],
+        ] {
+            let args = parse_args_with(raw);
+            assert_eq!(args.port, None, "非法输入不得落到默认端口: {raw:?}");
+            assert_eq!(args.usage_errors.len(), 1, "应给出准确用法错误: {raw:?}");
+        }
     }
 
     #[test]

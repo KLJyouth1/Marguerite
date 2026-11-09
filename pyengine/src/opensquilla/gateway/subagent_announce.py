@@ -714,18 +714,13 @@ async def _list_spawn_group_sessions(
             )
         except TypeError:
             # Backstop for stub managers that don't accept the new kwargs.
-            try:
-                rows = await list_sessions(limit=200)
-            except Exception:
-                return group
+            rows = await list_sessions(limit=200)
             for row in rows:
                 if _row_value(row, "spawned_by") != parent_session_key:
                     continue
                 origin = _origin_from_session(row)
                 if origin.get("parent_task_id") == parent_task_id:
                     group.append(row)
-            return group
-        except Exception:
             return group
         if not rows:
             return group

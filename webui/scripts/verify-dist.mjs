@@ -213,11 +213,11 @@ function referencedEntryAssets(indexHtml) {
     .filter((value) => !value.startsWith('//'))
     .filter((value) => !value.startsWith('#'))
     .map((value) => value.split(/[?#]/, 1)[0])
-    .map((value) => value.replace(/^\.\//, ''))
+    .map((value) => value.replace(/\\/g, '/').replace(/^\.\//, ''))
     .filter(Boolean)
 
   for (const value of references) {
-    if (value.startsWith('/') || value.split('/').includes('..')) {
+    if (value.startsWith('/') || /^[A-Za-z]:/.test(value) || value.split('/').includes('..')) {
       throw new Error(`Web UI entry asset must stay inside dist: ${value}`)
     }
   }
@@ -364,9 +364,8 @@ export function verifyDist(
         .map((track, index) => {
           const src = typeof track === 'object' && track !== null ? track.src : undefined
           if (typeof src !== 'string' || src.length === 0) return `track[${index}] missing src`
-          if (/^https?:\/\//i.test(src)) return null
-          const rel = src.replace(/^\.\//, '')
-          return officialMusicFiles.has(`music/${rel}`) ? null : `track[${index}]: ${src}`
+          if (/^https:\/\//i.test(src)) return null
+          return officialMusicFiles.has(`music/${src}`) ? null : `track[${index}]: ${src}`
         })
         .filter((entry) => entry !== null)
       if (badTracks.length > 0) {

@@ -293,16 +293,10 @@ pub async fn run(ctx: &GatewayContext, params: &Value) -> Result<Value, RpcError
         session_key.to_string()
     };
 
-    // 【2026-10-23 修复】编排入口必须自己落一次**用户消息**。
-    //
-    // 实证：从对话页发「只回复两个字：收到」→ 触发蜂群确认 → `orchestrate.run`；
-    // 执行结束只有 assistant 回复进了 `session_messages`（team.rs 里那条），
-    // 用户消息**一条都没有**。后果是重开应用后对话里只剩答案、问题消失，
-    // 且会话标题永远是 "Empty session"（`append_message` 的标题种子取首条 user 文本）。
-    //
-    // `chat.send` 路径在 chat.rs 里已自己做同样的事；这里是另一条入口，必须对齐。
-    // 先记后跑：即使执行失败/超时，用户输入的上下文也不该丢（与 chat.rs 同口径）。
-    crate::gateway::chat::record_turn_persisted(&session, "user", &message);
+    // 非 single 形态由本入口落用户消息；single 交给 chat.send 自己落。
+    // 必须先过权限门再写：未授权的请求不能留下一条看似已接受的对话轮次。
+    // single 若在这里预写，chat.send 会把新请求误判为「失败轮次重试」，
+    // 跳过行为捕获并把首次 attempt 记成 2。
 
     let capabilities: Vec<String> = params
         .get("capabilities")
@@ -340,6 +334,10 @@ pub async fn run(ctx: &GatewayContext, params: &Value) -> Result<Value, RpcError
 
     // 先过权限门：未授权的多智能体/蜂群形态不进入执行（能力↑ → 控制↑）。
     gate_form(form, user_mode, confirmed)?;
+    if form != OrchestrateForm::Single {
+        // 先记后跑：即使执行失败/超时，已授权用户输入的上下文也不该丢。
+        crate::gateway::chat::record_turn_persisted(&session, "user", &message);
+    }
 
     // 统一事件面：agent.started（webui 事件订阅面可见编排入口）。
     publish_agent_event(
@@ -402,6 +400,23 @@ pub(crate) struct OrchestrationRequest<'a> {
     pub(crate) swarm_size: usize,
 }
 
+fn ensure_backend_ok(value: Value, default_code: &str) -> Result<Value, RpcError> {
+    if value.get("ok").and_then(Value::as_bool) == Some(false) {
+        let code = value
+            .get("code")
+            .and_then(Value::as_str)
+            .unwrap_or(default_code)
+            .to_string();
+        let message = value
+            .get("error")
+            .and_then(Value::as_str)
+            .unwrap_or("后端执行失败")
+            .to_string();
+        return Err(RpcError::new(code, message).with_details(value));
+    }
+    Ok(value)
+}
+
 /// 按形态真实分发到对应 backend。
 pub(crate) async fn dispatch_form(
     ctx: &GatewayContext,
@@ -446,7 +461,20 @@ pub(crate) async fn dispatch_form(
                     (role, prompt)
                 })
                 .collect();
-            let (ids, summaries) = run_subagents(ctx, message, session, &role_prompts).await?;
+            // 思考档位：`TURN_EFFORT` 是 task-local，子代理在独立任务里执行；
+            // 入口解析一次并 scope，成员内工具/模型调用才与顶层同档（无持久档位回落 Normal）。
+            let (effort, effort_source) = crate::gateway::team::entry_effort(session);
+            tracing::info!(
+                session = %session,
+                effort = effort.as_key(),
+                source = effort_source,
+                "orchestrate.subagent 入口思考档位"
+            );
+            let (ids, summaries) = crate::model::thinking::scoped_effort(
+                Some(effort),
+                run_subagents(ctx, message, session, &role_prompts),
+            )
+            .await?;
             Ok(json!({
                 "backend": "SubAgentManager.spawn_with_spec",
                 // 兼容旧契约：`agentId` 给第一个，完整列表在 `agentIds`。
@@ -467,17 +495,20 @@ pub(crate) async fn dispatch_form(
             // 按名册逐成员分派职责（此前只转发 goal，选项被完全忽略）。
             // `members` 也必须一并下发：并行规模是用户显式选择，名册模式下它是
             // 「至少几路并行」的下限（名册成员不会被它截断）。
-            let mut v = crate::gateway::team::team_run_with(
-                &json!({
-                    "goal": message,
-                    "sessionKey": session,
-                    "teams": teams,
-                    "members": swarm_size,
-                    "form": form.as_key(),
-                }),
-                Some(ctx.bus.clone()),
-            )
-            .await;
+            let mut v = ensure_backend_ok(
+                crate::gateway::team::team_run_with(
+                    &json!({
+                        "goal": message,
+                        "sessionKey": session,
+                        "teams": teams,
+                        "members": swarm_size,
+                        "form": form.as_key(),
+                    }),
+                    Some(ctx.bus.clone()),
+                )
+                .await,
+                "TEAM_RUN_FAILED",
+            )?;
             v["backend"] = json!("team.run");
             v["agents"] = json!(agents);
             v["teams"] = json!(teams);
@@ -491,17 +522,20 @@ pub(crate) async fn dispatch_form(
         OrchestrateForm::Swarm => {
             // 必须把 sessionKey 一并交给后台任务：进程内的蜂群进度与最终结论都要
             // 回写到**用户当前这条对话**，否则前端只能拿到一个 taskId（黑盒）。
-            let mut v = crate::gateway::team::team_run_background_with(
-                &json!({
-                    "goal": message,
-                    "sessionKey": session,
-                    "members": swarm_size,
-                    "teams": teams,
-                    "form": "swarm",
-                }),
-                Some(ctx.bus.clone()),
-            )
-            .await;
+            let mut v = ensure_backend_ok(
+                crate::gateway::team::team_run_background_with(
+                    &json!({
+                        "goal": message,
+                        "sessionKey": session,
+                        "members": swarm_size,
+                        "teams": teams,
+                        "form": "swarm",
+                    }),
+                    Some(ctx.bus.clone()),
+                )
+                .await,
+                "TEAM_BACKGROUND_START_FAILED",
+            )?;
             v["backend"] = json!("team.run.background");
             v["swarm_on"] = json!(swarm_on);
             v["agents"] = json!(agents);
@@ -701,6 +735,20 @@ mod tests {
         let v = route_meta(OrchestrateForm::Swarm, "全网调研", &agents, &caps, true);
         assert_eq!(v["backend"], "team.run.background");
         assert_eq!(v["args"]["swarm_on"], true);
+    }
+
+    #[test]
+    fn backend_failure_is_not_an_orchestration_success() {
+        let error = ensure_backend_ok(
+            json!({ "ok": false, "code": "TEAM_TIMEOUT", "error": "成员未收口" }),
+            "TEAM_RUN_FAILED",
+        )
+        .unwrap_err();
+        assert_eq!(error.code, "TEAM_TIMEOUT");
+        assert!(error.message.contains("成员未收口"));
+        let fallback = ensure_backend_ok(json!({ "ok": false, "error": "boom" }), "FALLBACK")
+            .unwrap_err();
+        assert_eq!(fallback.code, "FALLBACK");
     }
 
     #[test]

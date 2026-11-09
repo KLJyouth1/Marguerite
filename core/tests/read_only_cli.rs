@@ -26,6 +26,7 @@ impl IsolatedCli {
             .env("MARGUERITE_DATA_DIR", self.root.join("data"))
             .env("MARGUERITE_UPGRADE_BACKUP_ROOT", &self.backups)
             .env("OPENSQUILLA_STATE_DIR", self.root.join("python-state"))
+            .env("RUST_LOG", "warn")
             .output()
             .expect("运行 marguerite-core")
     }
@@ -101,6 +102,56 @@ fn top_level_and_subcommand_help_never_write_preflight_files() {
             cli.files()
         );
     }
+}
+
+#[test]
+fn malformed_options_exit_with_usage_before_preflight_writes() {
+    let cases: &[(&[&str], i32)] = &[
+        (&["-p"], 2),
+        (&["-f", "--json"], 2),
+        (&["serve", "--port"], 2),
+        (&["serve", "--port", "abc"], 2),
+        (&["serve", "--port", "0"], 2),
+        (&["serve", "--port", "65536"], 2),
+        (&["--not-a-real-option"], 2),
+    ];
+    for (args, expected) in cases {
+        let cli = IsolatedCli::new("usage");
+        let output = cli.run(args);
+        assert_eq!(
+            output.status.code(),
+            Some(*expected),
+            "{args:?} 的退出码不符\nstdout={}\nstderr={}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(
+            cli.files().is_empty(),
+            "用法错误不得触发预检写链: {args:?} → {:?}",
+            cli.files()
+        );
+    }
+}
+
+#[test]
+fn explicitly_missing_input_file_is_structured_not_found() {
+    let cli = IsolatedCli::new("missing-input");
+    let args = ["-p", "explain", "--json", "-f", "missing.rs"];
+    let output = cli.run(&args);
+    assert_eq!(output.status.code(), Some(4), "缺失显式输入文件不得成功");
+    assert!(
+        output.stdout.is_empty(),
+        "JSON 错误不得混入 stdout 人读文本: {}",
+        String::from_utf8_lossy(&output.stdout)
+    );
+    let payload: serde_json::Value = serde_json::from_slice(&output.stderr).unwrap_or_else(|e| {
+        panic!(
+            "stderr 应为单个 JSON 错误对象: {e}\n{}",
+            String::from_utf8_lossy(&output.stderr)
+        )
+    });
+    assert_eq!(payload["ok"], serde_json::json!(false));
+    assert_eq!(payload["error"]["code"], serde_json::json!(4));
 }
 
 #[test]

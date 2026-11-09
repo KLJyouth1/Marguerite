@@ -103,10 +103,13 @@ export function useSandboxSettings() {
     try {
       await rpc.waitForConnection()
       const [policyPayload, defaultsPayload, runModePayload] = await Promise.all([
-        rpc.call<SandboxPolicy>('sandbox.policy.get'),
+        rpc.call<SandboxPolicy & { ok?: boolean; error?: string }>('sandbox.policy.get'),
         rpc.call<Partial<SandboxPolicyDefaults>>('sandbox.policy.defaults'),
         rpc.call<{ runMode?: unknown }>('sandbox.run_mode.preference.get'),
       ])
+      if (policyPayload.ok === false) {
+        throw new Error(policyPayload.error || 'sandbox.policy.get failed')
+      }
       baseline.value = clonePolicy(policyPayload)
       draft.value = clonePolicy(policyPayload)
       builtinDenyWritePaths.value = Array.isArray(defaultsPayload.builtinDenyWritePaths)
@@ -235,10 +238,13 @@ export function useSandboxSettings() {
     defaultRunModePending.value = true
     return queueSave(async () => {
       try {
-        const payload = await rpc.call<{ runMode?: unknown }>(
-        'sandbox.run_mode.preference.set',
+        const payload = await rpc.call<{ ok?: boolean; error?: string; runMode?: unknown }>(
+          'sandbox.run_mode.preference.set',
           { runMode: mode },
         )
+        if (payload.ok === false) {
+          throw new Error(payload.error || 'sandbox.run_mode.preference.set failed')
+        }
         if (sequence === defaultRunModeSequence) {
           const savedMode: SandboxRunMode = payload.runMode === 'full' ? 'full' : 'safe'
           defaultRunModeBaseline.value = savedMode

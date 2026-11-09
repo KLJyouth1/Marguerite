@@ -162,6 +162,14 @@ def _baseline_invalid_reason(baseline: dict[str, Any]) -> str:
     return ""
 
 
+def _meta_invalid_reason(meta: dict[str, Any]) -> str:
+    if str(meta.get("error") or "").strip():
+        return "meta_error"
+    if meta.get("ok") is False:
+        return "meta_failed"
+    return ""
+
+
 async def run_runtime_e2e_gate(
     *,
     skill_md: str,
@@ -190,6 +198,18 @@ async def run_runtime_e2e_gate(
             skill_md=skill_md,
             baseline_model=baseline_model,
         )
+        invalid_meta = _meta_invalid_reason(meta)
+        if invalid_meta:
+            winners.append("invalid")
+            cases.append({
+                "prompt": prompt,
+                "winner": "invalid",
+                "regression": invalid_meta,
+                "reason": "Candidate meta-skill execution failed before comparison.",
+                "meta": meta,
+                "baseline": baseline,
+            })
+            continue
         invalid_baseline = _baseline_invalid_reason(baseline)
         if invalid_baseline:
             winners.append("invalid")
@@ -490,11 +510,11 @@ def make_runtime_e2e_context(
         try:
             parsed = json.loads(text)
         except json.JSONDecodeError:
-            lowered = text.lower()
-            winner = "meta" if "meta" in lowered else (
-                "tie" if "tie" in lowered else "baseline"
-            )
-            return {"winner": winner, "regression": "", "reason": text[:500]}
+            return {
+                "winner": "baseline",
+                "regression": "runtime judge returned invalid JSON",
+                "reason": text[:500],
+            }
         return parsed if isinstance(parsed, dict) else {"winner": "baseline"}
 
     return {

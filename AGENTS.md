@@ -44,8 +44,8 @@
 
 1. **无新鲜验证证据，不得声称完成。** `bash scripts/verify.sh --clean --all` 全绿（每条 `[PASS]` + exit 0）才算数；
    `[SKIP]` **永远不算通过**。见 §8（若被截断，按此句执行）。
-2. **旧的「头号发布阻塞」已解除**（2026-10-28 复测）：`git ls-files LICENSE .github` = **8**（含**三个** workflow：
-   ci / pages / release）、`git ls-files '*.rs'` = **554**、HEAD == `origin/master` —— clone 拿得到 LICENSE、CI 与全部 Rust 源文件。
+2. **旧的「头号发布阻塞」已解除**（2026-11-07 复测）：`git ls-files LICENSE .github` = **8**（含**三个** workflow：
+   ci / pages / release）、`git ls-files '*.rs'` = **691**；HEAD 与 `origin/master` 已分叉（领先/落后以 `git rev-list --left-right --count HEAD...origin/master` 实测为准）—— clone 拿得到 LICENSE、CI 与全部 Rust 源文件。
    现在唯一挡在「可发布」前面的不是提交树，而是 §8 那次新鲜的全绿门禁。
 3. **动手前先看 §2（权威命令与基线）与 §4（已知坑）**：那里每一条都是踩过的坑，含「GBK 乱码伪装成合法 UTF-8」、
    「作者本机路径会随代码发布」、「`sk-` 既是密钥前缀也是本仓 CSS 类名前缀」等。
@@ -68,12 +68,12 @@
 - `webui/`：Vue3 控制台（Vite + Pinia + vue-i18n，原 opensquilla-webui 全量迁入并品牌化为 Marguerite），构建产物出 `webui/dist`，由统一网关回环托管。
 - `pyengine/`：Python 引擎侧车（OpenSquilla Python 微内核迁入，含 migrations/tests），经网关代理方法组，UI 无需感知双引擎。
 - `workbench/`：**独立子项目**（R28 实测补录）—— 文件智能 + LLM 实验台 + 智能体循环：
-  Python 后端 `backend/marguerite_workbench/`（engine · api · cli · llmlab · ttc · agentloop，**71 个离线用例**）、
+  Python 后端 `backend/marguerite_workbench/`（engine · api · cli · llmlab · ttc · agentloop，**73 个离线用例**）、
   由 FastAPI 在 `:8011` 同源托管的 React SPA `frontend/`、打包流水线 `packaging/`（`package_workbench.py` /
   `check_version_sync.py`）、产物 `dist/`。
   ⚠️ **三条容易误判的事实**：① 它**不是** Rust 引擎的第五个前端 —— `marguerite_workbench` 在 core/tui/webui/gui 里
   **0 引用**，它经 `core_bridge` 桥接核心 store，思路同 `pyengine/`；② 它有**自己的版本线**
-  （`workbench/VERSION`，实测 `1.1.0`），与引擎的 `0.2.17` 相互独立，`check-version-sync.py` 那 9 处**不含它**；
+  （`workbench/VERSION`，实测 `1.1.0`），与引擎的 `0.2.22` 相互独立，`check-version-sync.py` 那 9 处**不含它**；
   ③ 它**会随提交发布**（`git ls-files -co` 里 76 个文件），所以在 R28 之前「无门禁跑过它的 71 个用例」
   属于真实缺口，现已由 `verify.sh --workbench` 覆盖并纳入 `--all`。
 - `docs/`：文档（`cli-reference.md` 为 CLI 权威手册；`mcp.md` / `development.md` 为技术指南）。
@@ -86,6 +86,9 @@
 ## 8. 完成前验证铁律（Verification Before Completion）
 
 > 源自 superpowers `verification-before-completion` 技能。本项目曾出现「伪完成」：调用了搜索/构建工具即声称任务完成，却未校验结果含真实内容、未校验产物落盘（例如声称产出 HTML/PPT，实则只调了工具、停在输入框）。本仓库因此固化以下**强制门禁**，任何完成声明都须先过此闸。
+
+> **判定细则在 [开工契约（20 条）](docs/agents/08-kickoff-contract.md)**：本节保留权威命令与闸门分层，契约册逐条给出「什么时候触发 / 违反判据 / 载体」。开工时由 `.trae/skills/marguerite-kickoff-contract` 技能命中。
+> 并发会话抢 target 锁时按契约 R9 用独立 `CARGO_TARGET_DIR` 隔离，**不得**以此为由跳过 `--clean --all`；旧记忆里与之冲突的「禁止运行完整 `--clean --all`」已于 2026-11-09 随记忆瘦身删除。
 
 **铁律（Iron Law）**
 ```
@@ -107,13 +110,15 @@ NO COMPLETION CLAIMS WITHOUT FRESH VERIFICATION EVIDENCE
 **闸门分层（`scripts/verify.sh`）**
 | 模式 | 范围 | 用途 |
 |---|---|---|
-| `--fast` | **提交一致性审计（首项，失败即停）** + **门禁覆盖审计（第二项，失败即停）** + core 测试 + clippy(workspace) + webui typecheck + 密钥扫描 | git pre-commit 快闸 |
-| `--core` | **提交一致性审计（首项，失败即停）** + **门禁覆盖审计（第二项，失败即停）** + core 测试 + core 集成测试 + core bin 构建 + clippy(core+gui) + 文档/CLI 漂移 + RPC 契约对账 + 版本同步 + 密钥 + 文档链接 + **能力声明·机制宣称·台账对账** + README 事实 | Rust 栈隔离 |
+| `--fast` | **提交一致性审计（首项，失败即停）** + **门禁覆盖审计（第二项，失败即停）** + **治理层四守卫（早于硬编码门禁，见下）** + core 测试 + clippy(workspace) + webui typecheck + 密钥扫描 | git pre-commit 快闸 |
+| `--core` | **提交一致性审计（首项，失败即停）** + **门禁覆盖审计（第二项，失败即停）** + **治理层四守卫** + core 测试 + core 集成测试 + core bin 构建 + clippy(core+gui) + 文档/CLI 漂移 + RPC 契约对账 + 版本同步 + 密钥 + 文档链接 + **能力声明·机制宣称·台账对账** + README 事实 | Rust 栈隔离 |
 | `--webui` | webui typecheck + webui 单测 + **令牌登记** + **lockfile 自洽** + **依赖审计** | 前端栈隔离 |
-| `--website` | 对外官网外观/移动/离线证据（`check-website-authority.py --require-evidence`）+ 六类反例自测 | 独立静态官网，不触碰产品页面 |
+| `--website` | 对外官网外观/移动/离线证据（`check-website-authority.py --require-evidence`）+ 六类反例自测 + 站内链接/锚点（`check-website-links.py`）+ HTML 硬编码价格（`check-website-prices.py`）+ 定价配置与生成物漂移（`check-pricing-config.py`） | 独立静态官网，不触碰产品页面 |
 | `--gui` | 桌面壳守卫（`verify:no-frontend`：`gui/src` 不得重现 + `shell:check` + shell 配置对账）+ **lockfile 自洽** | 纯 Tauri 壳，React 前端已归档、不再构建 |
 | `--pyengine` | Python 侧车三层：`tests/unit`（按 marker 排除网络/LLM/浏览器/真实终端）+ `tests/test_gateway` + 契约族 `tests/test_{ci,migrations,sandbox,onboarding,tools,recovery}` | Python 栈隔离 |
-| `--all`（默认） | **提交一致性审计（首项，失败即停）** + **门禁覆盖审计（第二项，失败即停）** + `--core` + `--webui` + `--gui` + `--pyengine` + `--workbench` + `cargo build --workspace` + clippy(workspace) = **36 项检查**（2026-11-02 新增接线审计 `audit-wiring.py`；2026-11-03 新增断言强度/页面预算/假数据/许可证四守卫与测试基线对账；2026-11-04 新增提交一致性审计与门禁覆盖审计；对外官网外观门禁在原稿通过前不进 `--all`） | 日常全量 |
+| `--server` | `server/tests`（授权 + 多租户 HTTP 服务，76 用例）：先探依赖模块，再验 `fastapi.FastAPI()` 能否构造（fastapi↔starlette 必须成对，见 `server/requirements.txt`）；模块缺失或组合不兼容记 `[SKIP]` 并给出重装命令 | 单层取证；**其 exit 0 不得当作完成声明** |
+| `--governance` | 门禁覆盖审计 + 治理层四守卫（`check_quality_gate` / `check_wiring_claims` / `check_calibration_protocol` / `check_multitenant_ddl`），**不依赖 cargo/npm**；具名守卫清单在 `scripts/gate-guard-manifest.json`，覆盖审计核对每个守卫的**真实执行行**与 `--all` dispatch，摘任一处即判红 | 治理层单独取证；**不含编译 / 测试 / 硬编码门禁，其 exit 0 不得当作完成声明**（§8 只认 `--clean --all`） |
+| `--all`（默认） | **提交一致性审计（首项，失败即停）** + **门禁覆盖审计（第二项，失败即停）** + **治理层四守卫** + `--core` + `--webui` + `--gui` + `--pyengine` + `--workbench` + `--server` + `cargo build --workspace` + clippy(workspace) = **50 项检查**（2026-11-09 由 `python scripts/check-readme-claims.py` 实测；较 2026-11-07 的 47 项新增 3 项：`check_expert_parity` 原先只在 `--workbench`、现接入 `--all`；`check_change_ownership` 为新增的改动归属校验；`check_server_tests` 把此前完全无门禁的 `server/tests` 接入（依赖锁在 `server/requirements.txt`）；较 2026-11-06 的 43 项新增 4 项治理守卫；对外官网外观门禁在原稿通过前不进 `--all`） | 日常全量 |
 | `--clean --all` | 上述 + 先 clean core | **完成声明用此档** |
 | `--release` | `--all` + `cargo tauri build` + 资源卫生（staged/物化两遍）+ **侧车启动冒烟**（`check-sidecar-boot.py`：真启动打包侧车，打 `/health`、`/api/config`、`/ws`） | 发版门禁 |
 

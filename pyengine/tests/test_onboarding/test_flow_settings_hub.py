@@ -440,6 +440,37 @@ def test_rerun_fork_start_fresh_backs_up_config_and_restarts_walk(
     assert list(tmp_path.glob("c.toml.backup.*")) == []
 
 
+def test_start_fresh_restores_config_after_unexpected_walk_failure(tmp_path, monkeypatch):
+    target = tmp_path / "c.toml"
+    _seed_configured_install(target)
+    original = target.read_bytes()
+    monkeypatch.setattr(flow, "_is_tty", lambda: True)
+    monkeypatch.setattr(flow, "_wait_for_setup_start", lambda: None)
+    monkeypatch.setattr(flow, "_ensure_config_dir_writable", lambda _path: None)
+
+    def _failing_walk(*_args, **_kwargs):
+        raise RuntimeError("simulated walk failure")
+
+    monkeypatch.setattr(flow, "_run_onboard_walk", _failing_walk)
+
+    class _Questionary(_BaseQuestionary):
+        def select(self, message: str, **kwargs: Any) -> _Answer:
+            assert message.startswith("This install is already configured")
+            return _Answer(flow._ONBOARD_RESET_CHOICE)
+
+        def confirm(self, message: str, **kwargs: Any) -> _Answer:
+            assert message.startswith("Back up")
+            return _Answer(True)
+
+    monkeypatch.setitem(sys.modules, "questionary", _Questionary())
+
+    with pytest.raises(RuntimeError, match="simulated walk failure"):
+        flow.run_interactive_onboard(OnboardOptions(config_path=target))
+
+    assert target.read_bytes() == original
+    assert list(tmp_path.glob("c.toml.backup.*")) == []
+
+
 def test_restore_reset_backup_keeps_a_newly_persisted_config(tmp_path):
     """When the fresh walk already persisted a new config, a late cancel must
     keep the operator's new answers — the restore only fills a hole, it never

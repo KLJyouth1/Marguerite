@@ -179,9 +179,11 @@ describe('PlanCard', () => {
     await nextTick()
 
     expect(host.querySelectorAll('.plan-card__step-copy')).toHaveLength(10)
+    expect(host.querySelector('.plan-card__step-index')).toBeNull()
     expect(planCardSource).toContain('counter-reset: plan-step')
     expect(planCardSource).toContain('counter-increment: plan-step')
     expect(planCardSource).toContain('grid-template-columns: minmax(2rem, auto) minmax(0, 1fr)')
+    expect(planCardSource).toContain('.plan-card__step--editing')
     expect(planCardSource).not.toContain('.plan-card__step::marker')
   })
 

@@ -345,6 +345,12 @@
       "description": "Permission identifier",
       "oneOf": [
         {
+          "description": "Enables the app_startup_diagnostics command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-app-startup-diagnostics",
+          "markdownDescription": "Enables the app_startup_diagnostics command without any pre-configured scope."
+        },
+        {
           "description": "Enables the app_version_info command without any pre-configured scope.",
           "type": "string",
           "const": "allow-app-version-info",
@@ -565,6 +571,12 @@
           "type": "string",
           "const": "allow-update-recovery-state",
           "markdownDescription": "Enables the update_recovery_state command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the app_startup_diagnostics command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-app-startup-diagnostics",
+          "markdownDescription": "Denies the app_startup_diagnostics command without any pre-configured scope."
         },
         {
           "description": "Denies the app_version_info command without any pre-configured scope.",

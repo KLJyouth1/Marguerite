@@ -117,7 +117,7 @@ struct UndoSnapshot {
     target: String,
     absolute_path: String,
     was_existing: bool,
-    previous_content: String, // 空表示之前不存在（undo 时删文件）
+    previous_content: String, // 已存在的空文件也会为空；是否存在以 was_existing 为准
 }
 
 // 运行时台账（进程单例；jobs/receipts 也会 JSON 落盘到 data_dir/memory/imports）
@@ -129,6 +129,7 @@ struct ImportStore {
     store_path: PathBuf,
     #[allow(dead_code)]
     imports_root: PathBuf,
+    storage_error: Option<String>,
     next_seq: u64,
 }
 
@@ -136,7 +137,9 @@ fn store() -> &'static Mutex<ImportStore> {
     static STORE: OnceLock<Mutex<ImportStore>> = OnceLock::new();
     STORE.get_or_init(|| {
         let root = Config::data_dir().join("memory").join("imports");
-        let _ = std::fs::create_dir_all(&root);
+        let storage_error = std::fs::create_dir_all(&root)
+            .err()
+            .map(|e| format!("创建导入台账目录 {} 失败: {e}", root.display()));
         let path = root.join("receipts.json");
         let mut s = ImportStore {
             jobs: HashMap::new(),
@@ -144,31 +147,45 @@ fn store() -> &'static Mutex<ImportStore> {
             receipts: HashMap::new(),
             store_path: path,
             imports_root: root,
+            storage_error,
             next_seq: 1,
         };
-        s.load_receipts();
+        if s.storage_error.is_none() {
+            if let Err(error) = s.load_receipts() {
+                s.storage_error = Some(error);
+            }
+        }
         Mutex::new(s)
     })
 }
 
 impl ImportStore {
-    fn load_receipts(&mut self) {
+    fn load_receipts(&mut self) -> Result<(), String> {
         let raw = match std::fs::read_to_string(&self.store_path) {
-            Ok(r) => r,
-            Err(_) => return,
-        };
-        if let Ok(list) = serde_json::from_str::<Vec<RecentImport>>(&raw) {
-            for r in list {
-                self.receipts.insert(r.receipt_id.clone(), r);
+            Ok(raw) => raw,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(e) => {
+                return Err(format!(
+                    "读取导入回执 {} 失败: {e}",
+                    self.store_path.display()
+                ))
             }
+        };
+        let list = serde_json::from_str::<Vec<RecentImport>>(&raw).map_err(|e| {
+            format!("解析导入回执 {} 失败: {e}", self.store_path.display())
+        })?;
+        for receipt in list {
+            self.receipts
+                .insert(receipt.receipt_id.clone(), receipt);
         }
+        Ok(())
     }
 
     fn save_receipts(&self) -> std::io::Result<()> {
         let list: Vec<&RecentImport> = self.receipts.values().collect();
         let raw = serde_json::to_string_pretty(&list)
             .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
-        std::fs::write(&self.store_path, raw)
+        crate::persistence::write_json_atomic(&self.store_path, &raw)
     }
 
     fn most_recent_receipt(&self) -> Option<RecentImport> {
@@ -182,6 +199,13 @@ impl ImportStore {
         self.next_seq += 1;
         let t = now_ms();
         format!("{prefix}-{t:016x}-{n:06x}")
+    }
+}
+
+fn ensure_store_available(store: &ImportStore) -> Result<(), (String, String)> {
+    match &store.storage_error {
+        Some(error) => Err(("MEMORY_IMPORT_STORE_UNAVAILABLE".to_string(), error.clone())),
+        None => Ok(()),
     }
 }
 
@@ -328,8 +352,15 @@ fn classify(raw: &str) -> Classification {
     }
 }
 
-fn read_if_exists(p: &Path) -> Option<String> {
-    std::fs::read_to_string(p).ok()
+fn read_if_exists(path: &Path) -> std::io::Result<Option<String>> {
+    match std::fs::read_to_string(path) {
+        Ok(content) => Ok(Some(content)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(std::io::Error::new(
+            e.kind(),
+            format!("读取 {} 失败: {e}", path.display()),
+        )),
+    }
 }
 
 fn unified_diff(a_name: &str, b_name: &str, old: &str, new: &str) -> String {
@@ -390,7 +421,7 @@ fn count_additions_del(diff: &str) -> (u64, u64) {
     (a, d)
 }
 
-fn build_files(c: &Classification) -> Vec<ImportDiffFile> {
+fn build_files(c: &Classification) -> std::io::Result<Vec<ImportDiffFile>> {
     let mut files = Vec::new();
     let targets: [(&str, &str, &[String]); 3] = [
         ("USER", "user_profile.md", &c.user_profile_lines),
@@ -403,7 +434,7 @@ fn build_files(c: &Classification) -> Vec<ImportDiffFile> {
         }
         let new_content = lines.join("\n\n") + "\n";
         let abs = target_absolute_path(target, rel);
-        let existing = read_if_exists(&abs).unwrap_or_default();
+        let existing = read_if_exists(&abs)?.unwrap_or_default();
         let status = if existing.is_empty() {
             "created"
         } else {
@@ -427,7 +458,7 @@ fn build_files(c: &Classification) -> Vec<ImportDiffFile> {
             proposed_content: new_content,
         });
     }
-    files
+    Ok(files)
 }
 
 fn build_summary(files: &[ImportDiffFile]) -> Vec<String> {
@@ -464,6 +495,21 @@ pub fn info(params: &Value) -> Value {
         });
     }
     let guard = store().lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(error) = &guard.storage_error {
+        return json!({
+            "schemaVersion": SCHEMA_VERSION,
+            "available": false,
+            "provider": PROVIDER,
+            "model": MODEL_LABEL,
+            "isLocal": true,
+            "maxInputBytes": MAX_INPUT_BYTES,
+            "promptVersion": "profile-export-v1",
+            "recentImport": Value::Null,
+            "draftJob": Value::Null,
+            "errorCode": "MEMORY_IMPORT_STORE_UNAVAILABLE",
+            "error": error,
+        });
+    }
     let recent = guard.most_recent_receipt();
     json!({
         "schemaVersion": SCHEMA_VERSION,
@@ -522,11 +568,17 @@ pub fn start(params: &Value) -> Result<Value, (String, String)> {
         .to_string();
     let candidate_hash = stable_hash(&raw);
     let mut guard = store().lock().unwrap_or_else(|e| e.into_inner());
+    ensure_store_available(&guard)?;
     let job_id = guard.next_id("job");
     let batch_id = guard.next_id("bat");
     // 同步完成分析（reading -> model -> diff -> ready）
     let classification = classify(&raw);
-    let files = build_files(&classification);
+    let files = build_files(&classification).map_err(|e| {
+        (
+            "MEMORY_IMPORT_READ_FAILED".to_string(),
+            format!("读取现有画像文件失败: {e}"),
+        )
+    })?;
     let preview_id = guard.next_id("prev");
     let summary = build_summary(&files);
     let applied_files = files.len() as u64;
@@ -718,6 +770,7 @@ pub fn retry(params: &Value) -> Result<Value, (String, String)> {
         .unwrap_or("")
         .to_string();
     let mut guard = store().lock().unwrap_or_else(|e| e.into_inner());
+    ensure_store_available(&guard)?;
     let old = guard.jobs.get(&job_id).cloned().ok_or_else(|| {
         (
             "MEMORY_IMPORT_INVALID_OUTPUT".to_string(),
@@ -734,7 +787,12 @@ pub fn retry(params: &Value) -> Result<Value, (String, String)> {
     let locale = old.ui_locale.clone();
     let candidate_hash = stable_hash(&old.raw_text);
     let classification = classify(&old.raw_text);
-    let files = build_files(&classification);
+    let files = build_files(&classification).map_err(|e| {
+        (
+            "MEMORY_IMPORT_READ_FAILED".to_string(),
+            format!("读取现有画像文件失败: {e}"),
+        )
+    })?;
     let batch_id = old.batch_id.clone();
     let preview_id = guard.next_id("prev");
     let summary = build_summary(&files);
@@ -754,6 +812,15 @@ pub fn retry(params: &Value) -> Result<Value, (String, String)> {
         },
         files,
     };
+    let stale_previews: Vec<String> = guard
+        .previews
+        .iter()
+        .filter(|(_, candidate)| candidate.batch_id == batch_id)
+        .map(|(id, _)| id.clone())
+        .collect();
+    for stale_id in stale_previews {
+        guard.previews.remove(&stale_id);
+    }
     guard.previews.insert(preview_id.clone(), preview);
     let job = guard.jobs.get_mut(&job_id).unwrap();
     job.job_status = "ready".to_string();
@@ -761,6 +828,7 @@ pub fn retry(params: &Value) -> Result<Value, (String, String)> {
     job.error_code.clear();
     job.can_retry = true;
     job.started_at = now_rfc3339();
+    job.created_at_ms = now_ms();
     job.candidate_hash = candidate_hash.clone();
     let _ = locale;
     Ok(json!({
@@ -807,6 +875,105 @@ fn ensure_parent(path: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
+fn rollback_import_files(snapshots: &[UndoSnapshot]) -> Result<(), String> {
+    let mut errors = Vec::new();
+    for snapshot in snapshots.iter().rev() {
+        let path = PathBuf::from(&snapshot.absolute_path);
+        let result = if snapshot.was_existing {
+            ensure_parent(&path)
+                .and_then(|()| std::fs::write(&path, &snapshot.previous_content))
+        } else {
+            match std::fs::remove_file(&path) {
+                Ok(()) => Ok(()),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                Err(e) => Err(e),
+            }
+        };
+        if let Err(error) = result {
+            errors.push(format!("{}: {error}", path.display()));
+        }
+    }
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(errors.join("；"))
+    }
+}
+
+fn apply_write_failed(message: String, snapshots: &[UndoSnapshot]) -> (String, String) {
+    let message = match rollback_import_files(snapshots) {
+        Ok(()) => message,
+        Err(rollback_error) => format!("{message}；回滚失败: {rollback_error}"),
+    };
+    ("MEMORY_IMPORT_WRITE_FAILED".to_string(), message)
+}
+
+fn write_import_files(
+    files: &[ImportDiffFile],
+    absolute_paths: &[PathBuf],
+) -> Result<(Vec<UndoSnapshot>, std::collections::HashSet<String>), (String, String)> {
+    if files.len() != absolute_paths.len() {
+        return Err((
+            "MEMORY_IMPORT_WRITE_FAILED".to_string(),
+            "导入文件路径数量不一致".to_string(),
+        ));
+    }
+    // 先取得全部旧内容；任何读取失败都发生在首次写入之前。
+    let mut undo_snaps = Vec::with_capacity(files.len());
+    for (file, absolute_path) in files.iter().zip(absolute_paths) {
+        let previous = read_if_exists(absolute_path).map_err(|e| {
+            (
+                "MEMORY_IMPORT_WRITE_FAILED".to_string(),
+                format!("读取导入目标 {} 失败: {e}", absolute_path.display()),
+            )
+        })?;
+        undo_snaps.push(UndoSnapshot {
+            target: file.target.clone(),
+            absolute_path: absolute_path.to_string_lossy().to_string(),
+            was_existing: previous.is_some(),
+            previous_content: previous.unwrap_or_default(),
+        });
+    }
+
+    let mut targets_seen = std::collections::HashSet::new();
+    for (index, (file, snapshot)) in files.iter().zip(&undo_snaps).enumerate() {
+        let absolute_path = PathBuf::from(&snapshot.absolute_path);
+        if let Err(error) = ensure_parent(&absolute_path) {
+            return Err(apply_write_failed(
+                format!("无法创建目录 {}：{error}", absolute_path.display()),
+                &undo_snaps[..=index],
+            ));
+        }
+        if let Err(error) = std::fs::write(&absolute_path, &file.proposed_content) {
+            return Err(apply_write_failed(
+                format!("写盘失败 {}：{error}", absolute_path.display()),
+                &undo_snaps[..=index],
+            ));
+        }
+        targets_seen.insert(file.target.clone());
+    }
+    Ok((undo_snaps, targets_seen))
+}
+
+fn persist_import_receipt(
+    store: &mut ImportStore,
+    receipt: RecentImport,
+) -> Result<(), (String, String)> {
+    let receipt_id = receipt.receipt_id.clone();
+    store.receipts.insert(receipt_id.clone(), receipt.clone());
+    if let Err(error) = store.save_receipts() {
+        store.receipts.remove(&receipt_id);
+        return Err(apply_write_failed(
+            format!(
+                "保存导入回执失败 {}：{error}",
+                store.store_path.display()
+            ),
+            &receipt.undo_snapshots,
+        ));
+    }
+    Ok(())
+}
+
 /// `memory.import.apply` — 写盘并生成 receipt（含 undo 快照）
 pub fn apply(params: &Value) -> Result<Value, (String, String)> {
     let schema = params.get("schemaVersion").and_then(Value::as_u64);
@@ -833,6 +1000,7 @@ pub fn apply(params: &Value) -> Result<Value, (String, String)> {
         ));
     }
     let mut guard = store().lock().unwrap_or_else(|e| e.into_inner());
+    ensure_store_available(&guard)?;
     let preview = guard.previews.get(&preview_id).cloned().ok_or_else(|| {
         (
             "MEMORY_IMPORT_PREVIEW_EXPIRED".to_string(),
@@ -845,52 +1013,40 @@ pub fn apply(params: &Value) -> Result<Value, (String, String)> {
             "candidateHash 与 preview 不匹配".into(),
         ));
     }
-    if now_ms().saturating_sub(preview.files.len() as u64) > 0 {
-        // 用 preview 创建时的 TTL：存 jobs 表中由 job.created_at_ms 推断；此处拿不到 → 改为简化策略：TTL 不阻塞
-    }
     let batch_id = preview.batch_id.clone();
-    let job_for_created = guard.jobs.values().find(|j| j.batch_id == batch_id);
-    let created_at_ms = job_for_created
-        .map(|j| j.created_at_ms)
-        .unwrap_or_else(now_ms);
-    if now_ms().saturating_sub(created_at_ms) > PREVIEW_TTL_MS {
+    let job = guard
+        .jobs
+        .values()
+        .find(|job| job.batch_id == batch_id)
+        .ok_or_else(|| {
+            (
+                "MEMORY_IMPORT_STALE_PREVIEW".to_string(),
+                "preview 对应的 job 不存在".to_string(),
+            )
+        })?;
+    if job.job_status != "ready" || job.candidate_hash != preview.candidate_hash {
+        return Err((
+            "MEMORY_IMPORT_STALE_PREVIEW".to_string(),
+            format!("job 当前状态为 {}，不可应用 preview", job.job_status),
+        ));
+    }
+    if now_ms().saturating_sub(job.created_at_ms) > PREVIEW_TTL_MS {
         return Err((
             "MEMORY_IMPORT_PREVIEW_EXPIRED".into(),
             "preview 已过期（超过 10 分钟）".into(),
         ));
     }
-    // 写盘 + 收集 undo 快照
-    let mut undo_snaps: Vec<UndoSnapshot> = Vec::new();
-    let mut targets_seen: std::collections::HashSet<String> = std::collections::HashSet::new();
-    for f in &preview.files {
-        let abs = target_absolute_path(&f.target, &f.relative_path);
-        let was_existing = abs.exists();
-        let previous_content = read_if_exists(&abs).unwrap_or_default();
-        ensure_parent(&abs).map_err(|e| {
-            (
-                "MEMORY_IMPORT_WRITE_FAILED".to_string(),
-                format!("无法创建目录 {}：{}", abs.display(), e),
-            )
-        })?;
-        std::fs::write(&abs, &f.proposed_content).map_err(|e| {
-            (
-                "MEMORY_IMPORT_WRITE_FAILED".to_string(),
-                format!("写盘失败 {}：{}", abs.display(), e),
-            )
-        })?;
-        undo_snaps.push(UndoSnapshot {
-            target: f.target.clone(),
-            absolute_path: abs.to_string_lossy().to_string(),
-            was_existing,
-            previous_content,
-        });
-        targets_seen.insert(f.target.clone());
-    }
-    // 生成 receipt
+
+    let absolute_paths: Vec<PathBuf> = preview
+        .files
+        .iter()
+        .map(|file| target_absolute_path(&file.target, &file.relative_path))
+        .collect();
+    let (undo_snaps, targets_seen) = write_import_files(&preview.files, &absolute_paths)?;
+
     let receipt_id = guard.next_id("rcp");
-    let targets: Vec<String> = targets_seen.into_iter().collect();
     let receipt = RecentImport {
-        receipt_id: receipt_id.clone(),
+        receipt_id,
         batch_id: batch_id.clone(),
         applied_at: now_rfc3339(),
         summary: preview.summary.clone(),
@@ -899,18 +1055,11 @@ pub fn apply(params: &Value) -> Result<Value, (String, String)> {
         status: "applied".to_string(),
         index_status: "ok".to_string(),
         file_count: preview.files.len() as u64,
-        targets,
+        targets: targets_seen.into_iter().collect(),
         undo_snapshots: undo_snaps,
     };
-    guard.receipts.insert(receipt_id.clone(), receipt.clone());
-    if let Err(e) = guard.save_receipts() {
-        guard.receipts.remove(&receipt_id);
-        return Err((
-            "MEMORY_IMPORT_WRITE_FAILED".to_string(),
-            format!("保存导入回执失败 {}：{}", guard.store_path.display(), e),
-        ));
-    }
-    // 清理 job / preview
+    persist_import_receipt(&mut guard, receipt.clone())?;
+
     if let Some(job) = guard.jobs.values_mut().find(|j| j.batch_id == batch_id) {
         job.job_status = "applied".to_string();
     }
@@ -957,6 +1106,7 @@ pub fn undo(params: &Value) -> Result<Value, (String, String)> {
         .unwrap_or("")
         .to_string();
     let mut guard = store().lock().unwrap_or_else(|e| e.into_inner());
+    ensure_store_available(&guard)?;
     let receipt = guard.receipts.get(&receipt_id).cloned().ok_or_else(|| {
         (
             "MEMORY_IMPORT_INVALID_OUTPUT".to_string(),
@@ -1063,6 +1213,31 @@ pub fn discard(params: &Value) -> Value {
 mod tests {
     use super::*;
 
+    fn empty_store(store_path: PathBuf) -> ImportStore {
+        ImportStore {
+            jobs: HashMap::new(),
+            previews: HashMap::new(),
+            receipts: HashMap::new(),
+            imports_root: store_path.parent().unwrap_or(Path::new("")).to_path_buf(),
+            store_path,
+            storage_error: None,
+            next_seq: 1,
+        }
+    }
+
+    fn diff_file(target: &str, relative_path: &str, proposed: &str) -> ImportDiffFile {
+        ImportDiffFile {
+            target: target.to_string(),
+            display_name: target.to_string(),
+            relative_path: relative_path.to_string(),
+            status: "modified".to_string(),
+            additions: 1,
+            deletions: 1,
+            diff: String::new(),
+            proposed_content: proposed.to_string(),
+        }
+    }
+
     #[test]
     fn test_info_says_available_v1() {
         let v = info(&json!({"schemaVersion": 1, "agentId": "main"}));
@@ -1092,7 +1267,7 @@ mod tests {
             import_notes_lines: vec!["测试备注".into()],
         };
         // USER 目标写 ~/.trae-cn/memory，沙箱里通常不存在；用 exists 检查后断言
-        let files = build_files(&c);
+        let files = build_files(&c).expect("构建导入 diff 失败");
         assert!(files.len() >= 2);
         let user_f = files.iter().find(|f| f.target == "USER").unwrap();
         // 如果真实环境已有 user_profile.md，则是 modified，否则 created；两种都合法
@@ -1292,5 +1467,250 @@ mod tests {
         let error = result.expect_err("回执保存失败必须如实报错");
         assert_eq!(error.0, "MEMORY_IMPORT_UNDO_FAILED");
         assert_eq!(status.as_deref(), Some("applied"));
+    }
+
+    #[test]
+    fn test_write_failure_rolls_back_already_written_files() {
+        let tmp = crate::tests::test_serialization::unique_temp_path("memory-apply-write");
+        std::fs::create_dir_all(&tmp).unwrap();
+        let first = tmp.join("first.md");
+        std::fs::write(&first, "before-first").unwrap();
+        let files = vec![
+            diff_file("USER", "first.md", "after-first"),
+            diff_file("IMPORT", "unwritable.md", "after-second"),
+        ];
+        // 空路径在快照阶段按不存在处理，在写盘阶段确定性失败；第一个文件此时已写入。
+        let result = write_import_files(&files, &[first.clone(), PathBuf::new()]);
+        let error = match result {
+            Err(error) => error,
+            Ok(_) => panic!("第二个目标写盘失败必须返回错误"),
+        };
+        assert_eq!(error.0, "MEMORY_IMPORT_WRITE_FAILED");
+        assert_eq!(std::fs::read_to_string(&first).unwrap(), "before-first");
+        std::fs::remove_dir_all(&tmp).unwrap();
+    }
+
+    #[test]
+    fn test_receipt_save_failure_rolls_back_files_and_memory_receipt() {
+        let tmp = crate::tests::test_serialization::unique_temp_path("memory-apply-receipt");
+        std::fs::create_dir_all(&tmp).unwrap();
+        let existing = tmp.join("existing.md");
+        let created = tmp.join("created.md");
+        std::fs::write(&existing, "after-existing").unwrap();
+        std::fs::write(&created, "after-created").unwrap();
+        let snapshots = vec![
+            UndoSnapshot {
+                target: "USER".into(),
+                absolute_path: existing.to_string_lossy().to_string(),
+                was_existing: true,
+                previous_content: "before-existing".into(),
+            },
+            UndoSnapshot {
+                target: "IMPORT".into(),
+                absolute_path: created.to_string_lossy().to_string(),
+                was_existing: false,
+                previous_content: String::new(),
+            },
+        ];
+        let receipt = RecentImport {
+            receipt_id: "receipt-save-failure".into(),
+            batch_id: "batch".into(),
+            applied_at: now_rfc3339(),
+            summary: Vec::new(),
+            provider: PROVIDER.into(),
+            model: MODEL_LABEL.into(),
+            status: "applied".into(),
+            index_status: "ok".into(),
+            file_count: 2,
+            targets: vec!["USER".into(), "IMPORT".into()],
+            undo_snapshots: snapshots,
+        };
+        let blocked_store_path = tmp.join("receipts.json");
+        std::fs::create_dir_all(&blocked_store_path).unwrap();
+        let mut store = empty_store(blocked_store_path);
+        let result = persist_import_receipt(&mut store, receipt);
+        let error = match result {
+            Err(error) => error,
+            Ok(()) => panic!("回执保存失败必须返回错误"),
+        };
+        assert_eq!(error.0, "MEMORY_IMPORT_WRITE_FAILED");
+        assert_eq!(
+            std::fs::read_to_string(&existing).unwrap(),
+            "before-existing"
+        );
+        assert!(!created.exists());
+        assert!(!store.receipts.contains_key("receipt-save-failure"));
+        std::fs::remove_dir_all(&tmp).unwrap();
+    }
+
+    #[test]
+    fn test_corrupt_receipts_are_an_explicit_load_error() {
+        let tmp = crate::tests::test_serialization::unique_temp_path("memory-receipt-load");
+        std::fs::create_dir_all(&tmp).unwrap();
+        let path = tmp.join("receipts.json");
+        std::fs::write(&path, "{not-json").unwrap();
+        let mut store = empty_store(path);
+        let error = match store.load_receipts() {
+            Err(error) => error,
+            Ok(()) => panic!("损坏回执必须返回错误"),
+        };
+        assert!(error.contains("解析导入回执"), "{error}");
+        assert!(store.receipts.is_empty());
+        std::fs::remove_dir_all(&tmp).unwrap();
+    }
+
+    #[test]
+    fn test_retry_refreshes_preview_expiry_clock() {
+        let _serial = crate::tests::test_serialization::lock_blocking();
+        let suffix = uuid::Uuid::new_v4().to_string();
+        let job_id = format!("job-retry-expiry-{suffix}");
+        let batch_id = format!("batch-retry-expiry-{suffix}");
+        let old_created_at = now_ms().saturating_sub(PREVIEW_TTL_MS + 1_000);
+        let original_storage_error = {
+            let mut guard = store().lock().unwrap_or_else(|e| e.into_inner());
+            let original = guard.storage_error.clone();
+            guard.storage_error = None;
+            guard.jobs.insert(
+                job_id.clone(),
+                ImportJob {
+                    schema_version: SCHEMA_VERSION,
+                    job_id: job_id.clone(),
+                    batch_id: batch_id.clone(),
+                    job_status: "failed".into(),
+                    stage: "diff".into(),
+                    provider: PROVIDER.into(),
+                    model: MODEL_LABEL.into(),
+                    started_at: now_rfc3339(),
+                    can_retry: true,
+                    error_code: "previous failure".into(),
+                    preview: None,
+                    raw_text: "导入备注：重试后应得到新的预览有效期。".into(),
+                    ui_locale: "zh-CN".into(),
+                    candidate_hash: String::new(),
+                    created_at_ms: old_created_at,
+                },
+            );
+            original
+        };
+
+        let retry_result = retry(&json!({"schemaVersion": 1, "jobId": job_id}));
+        let preview_id = retry_result
+            .as_ref()
+            .ok()
+            .and_then(|value| value["preview"]["previewId"].as_str())
+            .map(str::to_string);
+        let refreshed_created_at = store()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .jobs
+            .get(&job_id)
+            .map(|job| job.created_at_ms);
+        {
+            let mut guard = store().lock().unwrap_or_else(|e| e.into_inner());
+            guard.jobs.remove(&job_id);
+            if let Some(preview_id) = preview_id {
+                guard.previews.remove(&preview_id);
+            }
+            guard.storage_error = original_storage_error;
+        }
+
+        assert!(retry_result.is_ok(), "retry 应成功: {retry_result:?}");
+        let refreshed = refreshed_created_at.expect("retry 后 job 仍存在");
+        assert!(refreshed > old_created_at, "retry 必须刷新预览创建时间");
+        assert!(
+            now_ms().saturating_sub(refreshed) <= PREVIEW_TTL_MS,
+            "旧 job 重试产生的新 preview 不得立即过期"
+        );
+    }
+
+    #[test]
+    fn test_cancelled_job_cannot_apply_preview() {
+        let _serial = crate::tests::test_serialization::lock_blocking();
+        let tmp = crate::tests::test_serialization::unique_temp_path("memory-cancel-apply");
+        std::fs::create_dir_all(&tmp).unwrap();
+        let suffix = uuid::Uuid::new_v4().to_string();
+        let job_id = format!("job-{suffix}");
+        let preview_id = format!("preview-{suffix}");
+        let batch_id = format!("batch-{suffix}");
+        let candidate_hash = "candidate".to_string();
+        let original_state = {
+            let mut guard = store().lock().unwrap_or_else(|e| e.into_inner());
+            let original = (
+                guard.store_path.clone(),
+                guard.receipts.clone(),
+                guard.storage_error.clone(),
+            );
+            guard.store_path = tmp.join("receipts.json");
+            guard.receipts = HashMap::new();
+            guard.storage_error = None;
+            guard.jobs.insert(
+                job_id.clone(),
+                ImportJob {
+                    schema_version: SCHEMA_VERSION,
+                    job_id: job_id.clone(),
+                    batch_id: batch_id.clone(),
+                    job_status: "ready".into(),
+                    stage: "diff".into(),
+                    provider: PROVIDER.into(),
+                    model: MODEL_LABEL.into(),
+                    started_at: now_rfc3339(),
+                    can_retry: true,
+                    error_code: String::new(),
+                    preview: None,
+                    raw_text: "raw".into(),
+                    ui_locale: "zh-CN".into(),
+                    candidate_hash: candidate_hash.clone(),
+                    created_at_ms: now_ms(),
+                },
+            );
+            guard.previews.insert(
+                preview_id.clone(),
+                ImportPreview {
+                    schema_version: SCHEMA_VERSION,
+                    preview_id: preview_id.clone(),
+                    batch_id: batch_id.clone(),
+                    candidate_hash: candidate_hash.clone(),
+                    provider: PROVIDER.into(),
+                    model: MODEL_LABEL.into(),
+                    summary: Vec::new(),
+                    decision_counts: DecisionCounts {
+                        applied: 0,
+                        duplicate: 0,
+                        unresolved: 0,
+                    },
+                    files: Vec::new(),
+                },
+            );
+            original
+        };
+
+        let cancelled = cancel(&json!({"jobId": job_id}));
+        let apply_result = apply(&json!({
+            "schemaVersion": SCHEMA_VERSION,
+            "previewId": preview_id,
+            "candidateHash": candidate_hash,
+        }));
+        let receipt_count = store()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .receipts
+            .len();
+        {
+            let mut guard = store().lock().unwrap_or_else(|e| e.into_inner());
+            guard.jobs.remove(&job_id);
+            guard.previews.remove(&preview_id);
+            guard.store_path = original_state.0;
+            guard.receipts = original_state.1;
+            guard.storage_error = original_state.2;
+        }
+        std::fs::remove_dir_all(&tmp).unwrap();
+
+        assert!(cancelled.is_ok(), "cancel 本身应成功: {cancelled:?}");
+        let error = match apply_result {
+            Err(error) => error,
+            Ok(value) => panic!("cancelled job 不得 apply: {value}"),
+        };
+        assert_eq!(error.0, "MEMORY_IMPORT_STALE_PREVIEW");
+        assert_eq!(receipt_count, 0);
     }
 }

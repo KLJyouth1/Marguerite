@@ -670,9 +670,11 @@ async function runMigration(): Promise<void> {
 
 async function dismissLastResult(): Promise<void> {
   try {
-    await desktopBridge?.migrationDismissLastResult?.()
-  } finally {
+    const result = await desktopBridge?.migrationDismissLastResult?.()
+    if (result && !result.ok) throw new Error('migration result dismiss failed')
     lastResult.value = null
+  } catch (error) {
+    inlineError.value = presentationError(error)
   }
 }
 
@@ -728,8 +730,10 @@ async function restartAfterMigration(): Promise<void> {
 }
 
 async function revealBackups(): Promise<void> {
+  inlineError.value = ''
   try {
-    await desktopBridge?.revealRecoveryPath?.({ target: 'backups' })
+    const revealed = await desktopBridge?.revealRecoveryPath?.({ target: 'backups' })
+    if (revealed === false) inlineError.value = presentationError(new Error('reveal failed'))
   } catch (error) {
     inlineError.value = presentationError(error)
   }
@@ -847,7 +851,8 @@ async function presentCleanupResult(result: CleanupResult): Promise<void> {
 async function revealCleanupLocation(): Promise<void> {
   if (!desktopBridge?.revealDesktopUserData) return
   try {
-    await desktopBridge.revealDesktopUserData()
+    const revealed = await desktopBridge.revealDesktopUserData()
+    if (!revealed) throw new Error('reveal failed')
   } catch (error) {
     pushToast(t('setup.runtime.cleanup.revealFailed', {
       detail: error instanceof Error ? error.message : String(error),

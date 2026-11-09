@@ -185,6 +185,33 @@ def test_execute_unregister_service_removes_unit(monkeypatch, tmp_path: Path) ->
     assert not unit.exists()
 
 
+def test_execute_unregister_service_surfaces_command_failure(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    unit = tmp_path / ".config/systemd/user/opensquilla.service"
+    unit.parent.mkdir(parents=True)
+    unit.write_text("[Unit]")
+    monkeypatch.setattr(
+        actions,
+        "_quiesce_gateway",
+        lambda inv, _ls=None: ActionResult("stop-gateway", "ok", ok=True),
+    )
+    monkeypatch.setattr(actions, "_run_one", lambda cmd: 1)
+    plan = UninstallPlan(method="pip", home=str(tmp_path / "home"))
+    plan.actions = [
+        Action("stop-gateway", "stop"),
+        Action(
+            "unregister-service",
+            "Unregister systemd",
+            paths=[str(unit)],
+            commands=[["systemctl", "--user", "disable", "--now", "opensquilla.service"]],
+        ),
+    ]
+    result = execute(plan, _bare_inventory(tmp_path / "home"))
+    assert result.ok is False
+    assert result.results[1].ok is False
+    assert "systemctl=1" in result.results[1].detail
+
+
 def test_quiesce_fails_closed_on_live_gateway_pidfile(monkeypatch, tmp_path: Path) -> None:
     """A live gateway.pid (any port, written by `gateway run`) must block deletion."""
     import json

@@ -370,6 +370,8 @@ class TerminalWorkbenchRuntime implements WorkbenchPanelRuntime {
       this.appendSystemLine(
         `[错误] ${error instanceof Error ? error.message : String(error)}`,
       )
+      // 终端里已可见；控制台补上下文与堆栈，便于定位 RPC 侧失败原因。
+      console.warn('[workbench-terminal] 终端 RPC 调用失败', this.terminalId, error)
     }
   }
 
@@ -377,9 +379,19 @@ class TerminalWorkbenchRuntime implements WorkbenchPanelRuntime {
     if (!this.terminalId) return
     const rpc = useRpcStore()
     try {
-      await rpc.call('sandbox.terminal.key', { terminalId: this.terminalId, sequence })
-    } catch {
-      // 中断失败不破坏会话
+      const res = await rpc.call<{ ok?: boolean; error?: string }>('sandbox.terminal.key', {
+        terminalId: this.terminalId,
+        sequence,
+      })
+      if (res?.ok === false) {
+        this.appendSystemLine(`[拒绝] ${res.error || '控制键未被接受'}`)
+      }
+    } catch (error) {
+      this.appendSystemLine(
+        `[错误] ${error instanceof Error ? error.message : String(error)}`,
+      )
+      // 终端里已可见；控制台补上下文与堆栈，便于定位 RPC 侧失败原因。
+      console.warn('[workbench-terminal] 终端 RPC 调用失败', this.terminalId, error)
     }
   }
 

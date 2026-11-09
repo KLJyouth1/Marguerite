@@ -456,6 +456,8 @@ export interface ChatMessage {
   clientId?: string
   reasoning?: ChatReasoning
   routerDecision?: import('./rpc').RouterDecisionPayload | null
+  /** 自动升档原因；只读展示，不改写用户的手动档位。 */
+  effortNotice?: string
   artifacts?: ArtifactPayload[]
   tool_calls?: RawToolCallPayload[]
   planRevisions?: import('./plans').PlanRevisionSnapshot[]
@@ -558,6 +560,8 @@ export interface ChatRenderedMessage {
   turnOutcome?: ChatTurnOutcome
   /** 本轮小结的真实指标；缺失时组件按历史事实降级，计时显示 `—`。 */
   turnMetrics?: ChatTurnMetrics
+  /** 自动升档原因；仅展示，不改变用户的手动档位。 */
+  effortNotice?: string
   hasAttachments?: boolean
   attachments?: DisplayAttachment[]
   toolCalls?: ChatToolCall[]

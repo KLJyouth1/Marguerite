@@ -140,10 +140,20 @@ fn recovery_copy(error: &GuardError) -> RecoveryCopy {
             )
         }
     };
+    let originals = match recovery.repair_status {
+        marguerite_core::persistence::upgrade_guard::RepairStatus::AttemptedSucceeded => {
+            "部分 SQLite 原始数据已被修复替换；修复前冷备份已保留。"
+        }
+        marguerite_core::persistence::upgrade_guard::RepairStatus::AttemptedFailed => {
+            "修复曾尝试执行；原始数据状态以技术详情和备份清单为准，请勿假定其未被改动。"
+        }
+        _ => "原始数据未改动",
+    }
+    .into();
     RecoveryCopy {
         heading: "数据异常".into(),
         mode: "已进入只读模式".into(),
-        originals: "原始数据未改动".into(),
+        originals,
         backup_path,
         manifest_path,
         backup_status,

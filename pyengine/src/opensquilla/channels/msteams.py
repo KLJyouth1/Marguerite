@@ -660,6 +660,7 @@ class MSTeamsChannel:
                         message_id=message_id,
                         error=str(retry_exc),
                     )
+                    raise
 
         return message_id
 

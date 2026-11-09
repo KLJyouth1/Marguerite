@@ -80,4 +80,32 @@ describe('metaRibbon rescue actions', () => {
       'show-detail',
     ])
   })
+
+  it('uses a registered fallback action when the backend provides no rescue actions', () => {
+    const ribbon = createRibbon({
+      run_id: 'run-1',
+      meta_skill_name: 'meta-paper-write',
+      language: 'en',
+      total: 1,
+      steps: [{ id: 'compile', label: 'Compile', kind: 'skill_exec', depends_on: [] }],
+    })
+    updateStep(ribbon, {
+      run_id: 'run-1',
+      step_id: 'compile',
+      state: 'failed',
+      error: 'Compilation failed',
+    })
+    completeRun(ribbon, {
+      run_id: 'run-1',
+      outcome: 'failed',
+      completed_steps: [],
+      failed_steps: ['compile'],
+      recovered_steps: [],
+      skipped_steps: [],
+    })
+
+    const actions = failSummary(ribbon, ribbonCopy('en')).buttons.map((button) => button.action)
+    expect(actions).toEqual(['retry-run', 'switch-meta-skill', 'show-detail'])
+    expect(RESCUE_ACTION_IDS.has(actions[1])).toBe(true)
+  })
 })

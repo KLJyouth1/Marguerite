@@ -97,7 +97,7 @@ bash smoke.sh
 
 ## 6. 绑定域名与静态站点
 
-1. **改域名只改 `.env` 的 `SITE_BASE_URL` 这一处**，不要全局搜索替换，也不要直接编辑 nginx 模板。留空时使用服务端内置默认域名。
+1. **改域名只改 `.env` 的 `SITE_BASE_URL` 这一处**，不要全局搜索替换，也不要直接编辑 nginx 模板。默认为空，空值按请求的 `Host` 与 `X-Forwarded-Proto` 推导；支持 IP、端口与路径前缀。空、非法或填错均不阻止启动，只在后台提示。
 2. 执行 `.venv/bin/python scripts/render_nginx.py`（`install.sh` 与 `start.sh` 也会自动执行），从该值生成 `nginx-site.conf`；模板里的 `__MARGUERITE_SERVER_NAME__` 是唯一替换点。
 3. 在宝塔「网站」添加站点，绑定同一个 `SITE_BASE_URL` 中的域名；网站根目录设置为 `/www/wwwroot/marguerite-site/static`。
 4. 不需要 Node、npm 或前端构建。将生成的 `nginx-site.conf` 中对应 `location /api/` 与 `location /admin/` 两段合并到站点配置；根目录与 SSL 由宝塔管理，不要盲目覆盖整个配置。

@@ -107,6 +107,48 @@ def test_sub_agent_tool_list_excludes_meta_invoke() -> None:
     )
 
 
+@pytest.mark.asyncio
+async def test_sub_agent_config_uses_live_tool_context_workspace(tmp_path) -> None:
+    from opensquilla.engine.types import AgentConfig
+    from opensquilla.skills.meta.orchestrator import make_agent_runner_from_parent
+    from opensquilla.tools.types import ToolContext, current_tool_context
+
+    stale = tmp_path / "stale"
+    live = tmp_path / "live"
+    stale.mkdir()
+    live.mkdir()
+    captured: dict[str, Any] = {}
+
+    def agent_factory(**kwargs: Any):
+        captured.update(kwargs)
+
+        class _DummyAgent:
+            async def run_turn(self, _msg: str):
+                if False:
+                    yield None  # pragma: no cover
+
+        return _DummyAgent()
+
+    runner = make_agent_runner_from_parent(
+        provider=None,
+        base_config=AgentConfig(model_id="stub"),
+        tool_definitions=[],
+        tool_handler=None,
+        agent_factory=agent_factory,
+        workspace_dir=str(stale),
+    )
+    token = current_tool_context.set(
+        ToolContext(workspace_dir=str(live), is_owner=True)
+    )
+    try:
+        async for _ in runner("sys", "user"):
+            pass
+    finally:
+        current_tool_context.reset(token)
+
+    assert captured["config"].workspace_dir == str(live)
+
+
 def test_meta_sub_agent_reuses_explicit_provider_request_correlation() -> None:
     from opensquilla.engine.types import AgentConfig
     from opensquilla.provider.correlation_context import (

@@ -8,6 +8,8 @@ be recorded, and container cleanup must only touch untracked files.
 import json
 import subprocess
 
+import pytest
+
 from opensquilla.contrib.swebench import agent as agent_mod
 from opensquilla.contrib.swebench import orchestrator, workspace
 from opensquilla.contrib.swebench.types import InstanceState
@@ -91,3 +93,36 @@ def test_cleanup_swallows_timeout(monkeypatch):
     monkeypatch.setattr(agent_mod.subprocess, "run", hangs)
     # Must not raise.
     agent_mod._cleanup_opensquilla_metadata("some-container")
+
+
+def test_get_git_diff_raises_when_staging_fails(monkeypatch):
+    monkeypatch.setattr(
+        workspace.SWEBenchWorkspace,
+        "run_in_container",
+        lambda *_args, **_kwargs: workspace.ExecResult(
+            stdout="", stderr="index lock denied", exit_code=128
+        ),
+    )
+    ws = object.__new__(workspace.SWEBenchWorkspace)
+
+    with pytest.raises(RuntimeError, match="git add -A failed"):
+        ws.get_git_diff("base-commit")
+
+
+def test_get_git_diff_raises_instead_of_returning_empty_patch(monkeypatch):
+    results = iter(
+        [
+            workspace.ExecResult(stdout="", stderr="", exit_code=0),
+            workspace.ExecResult(stdout="", stderr="", exit_code=0),
+            workspace.ExecResult(stdout="", stderr="bad base revision", exit_code=128),
+        ]
+    )
+    monkeypatch.setattr(
+        workspace.SWEBenchWorkspace,
+        "run_in_container",
+        lambda *_args, **_kwargs: next(results),
+    )
+    ws = object.__new__(workspace.SWEBenchWorkspace)
+
+    with pytest.raises(RuntimeError, match="bad base revision"):
+        ws.get_git_diff("base-commit")

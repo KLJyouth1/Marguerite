@@ -97,6 +97,16 @@ function toggleMenu() {
   open.value = !open.value
 }
 
+/**
+ * 每格的自解释 tooltip：标签 + 该格真实语义（强度轴 × 工作态）。
+ * 用户不该靠猜「极简·方案」和「标准·方案」差在哪。
+ */
+function cellTitle(key: string): string {
+  // 保留原始 key 作为第一段：它是与网关日志对齐的稳定标识（既有测试与高级
+  // 用户都依赖它），后面再接人话标签与真实语义。
+  return [key, userModeLabel(key), userModeHint(key)].filter(Boolean).join(' · ')
+}
+
 function closeMenu() {
   open.value = false
 }
@@ -188,7 +198,7 @@ onUnmounted(() => {
             :class="{ 'mode-menu__item--active': cell.key === currentKey }"
             role="menuitemradio"
             :aria-checked="cell.key === currentKey"
-            :title="`${cell.key} · ${userModeHint(cell.key)}`"
+            :title="cellTitle(cell.key)"
             @click="pick(cell.key)"
           >
             <span class="mode-menu__item-dot" :class="`mode-badge__dot--${cell.working}`" />

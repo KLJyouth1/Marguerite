@@ -160,7 +160,7 @@ onMounted(refresh)
         <time class="activity-time" :datetime="entry.ts">{{ fmtTime(entry.ts) }}</time>
       </li>
     </ol>
-    <div v-else class="activity-empty">{{ t('settings.recentActivity.empty') }}</div>
+    <div v-else-if="!error" class="activity-empty">{{ t('settings.recentActivity.empty') }}</div>
   </section>
 </template>
 

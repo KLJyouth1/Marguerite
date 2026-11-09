@@ -167,7 +167,7 @@ impl CdpSession {
     }
 
     /// 截图，返回 PNG 字节（base64 解码）。
-    /// 若首帧可疑（空白/未 ready），等待 300ms 后重试一次；仍可疑则返回该结果并告警，不报错。
+    /// 若首帧可疑（空白/未 ready），等待 300ms 后重试一次；仍可疑则明确失败，不交付伪产物。
     pub async fn screenshot_png(&mut self) -> Result<Vec<u8>> {
         if let Some(bytes) = self.capture_once().await {
             if !is_suspicious_screenshot(&bytes) {
@@ -176,15 +176,14 @@ impl CdpSession {
         }
         tokio::time::sleep(Duration::from_millis(300)).await;
         match self.capture_once().await {
-            Some(bytes) => {
-                if is_suspicious_screenshot(&bytes) {
-                    warn!(
-                        bytes = bytes.len(),
-                        "截图疑似空白帧，二次重试后仍可疑（返回当前结果）"
-                    );
-                }
-                Ok(bytes)
+            Some(bytes) if is_suspicious_screenshot(&bytes) => {
+                warn!(
+                    bytes = bytes.len(),
+                    "截图疑似空白帧，二次重试后仍可疑（拒绝作为成功产物）"
+                );
+                Err(anyhow!("截图疑似空白或未渲染完成，已拒绝返回伪产物"))
             }
+            Some(bytes) => Ok(bytes),
             None => Err(anyhow!("无法从 Page.captureScreenshot 提取数据")),
         }
     }
@@ -430,6 +429,8 @@ impl BrowserBridge {
 
         let mut page = CdpSession::from_existing(browser, session_id);
         page.enable_domains().await?;
+        // 与 open 同理：createTarget 的 url 不保证发生真实导航。
+        page.navigate(url).await?;
         Ok(PageSession {
             endpoint: None,
             session: page,

@@ -241,9 +241,11 @@ import { useInlineMediaArtifact } from '@/composables/chat/useInlineMediaArtifac
 import { fetchArtifactBlob } from '@/utils/chat/artifactAccess'
 import { readAuthToken } from '@/views/chat/read-auth-token'
 import { observeRpcCalls } from '@/lib/rpc'
+import { useToasts } from '@/composables/useToasts'
 import type { ArtifactPayload } from '@/types/rpc'
 
 const { t } = useI18n()
+const { pushToast } = useToasts()
 const packs = useCapabilityPacks()
 const result = computed(() => packs.state.value.result)
 
@@ -292,11 +294,14 @@ function packNameKey(id: string): string {
 
 /**
  * 下载产出文件：与预览同一条鉴权链路（fetch + blob），不拼裸链。
- * 没有 artifactId 的（未登记）不给下载按钮的语义 —— 直接忽略点击。
+ * 未登记产物、HTTP 失败与传输异常都必须给用户可见反馈，不能让按钮看似可用却点了没反应。
  */
 async function downloadFile(file: PackFile) {
   const artifact = toArtifact(file)
-  if (!artifact.id) return
+  if (!artifact.id) {
+    pushToast(t('chat.toast.downloadFailed'), { tone: 'danger' })
+    return
+  }
   try {
     const fetched = await fetchArtifactBlob(artifact, {
       baseOrigin: window.location.origin,
@@ -304,7 +309,12 @@ async function downloadFile(file: PackFile) {
       authToken: readAuthToken(),
       requireSameOrigin: true,
     })
-    if (!fetched.ok) return
+    if (!fetched.ok) {
+      pushToast(t(fetched.status > 0 ? 'chat.toast.downloadFailedHttp' : 'chat.toast.downloadFailed', {
+        status: fetched.status,
+      }), { tone: 'danger' })
+      return
+    }
     const url = URL.createObjectURL(fetched.blob)
     const anchor = document.createElement('a')
     anchor.href = url
@@ -312,10 +322,17 @@ async function downloadFile(file: PackFile) {
     anchor.rel = 'noopener'
     anchor.click()
     setTimeout(() => {
-      try { URL.revokeObjectURL(url) } catch {}
+      try {
+        URL.revokeObjectURL(url)
+      } catch (error) {
+        // 释放 blob URL 失败只影响浏览器内存回收，不影响已完成的下载；留痕便于排查。
+        console.warn('PackPanel: revokeObjectURL failed', error)
+      }
     }, 60_000)
-  } catch {
-    // 下载失败保持静默：预览仍在，用户可重试。
+  } catch (error) {
+    // 控制台保留技术细节，toast 给用户可重试的可见失败状态。
+    console.warn('PackPanel: preview download failed', error)
+    pushToast(t('chat.toast.downloadFailed'), { tone: 'danger' })
   }
 }
 

@@ -756,6 +756,16 @@ def main(argv: list[str]) -> int:
     roots: list[tuple[str, Path]] = [(root.relative_to(TAURI_ROOT).as_posix(), root) for root in STAGED_ROOTS]
     roots.extend(("resources", root) for root in extra_roots)
 
+    required = extra_roots if extra_roots else STAGED_ROOTS
+    missing = [root for root in required if not root.is_dir()]
+    if missing:
+        print(
+            "check-shipped-resources: required resource tree(s) missing: "
+            + ", ".join(str(root) for root in missing),
+            file=sys.stderr,
+        )
+        return 2
+
     present = [root for _, root in roots if root.is_dir()]
     if not present:
         print(

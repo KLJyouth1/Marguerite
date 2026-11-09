@@ -21,6 +21,7 @@ def _fetch(
     method: str,
     body: bytes,
     timeout: float,
+    max_bytes: int,
 ) -> tuple[int, bytes, str]:
     """Return ``(status, body_bytes, reason)``. Raises on network errors."""
     req = urllib.request.Request(  # noqa: S310 — URL is operator-supplied per turn
@@ -34,10 +35,10 @@ def _fetch(
         req.headers.pop("Content-length", None)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
-            return resp.status, resp.read(), resp.reason
+            return resp.status, resp.read(max_bytes + 1), resp.reason
     except urllib.error.HTTPError as exc:
         # Non-2xx: still return the body so callers can inspect.
-        return exc.code, (exc.read() if hasattr(exc, "read") else b""), exc.reason
+        return exc.code, (exc.read(max_bytes + 1) if hasattr(exc, "read") else b""), exc.reason
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -47,6 +48,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--timeout", type=float, default=30.0)
     parser.add_argument("--max-bytes", type=int, default=2_000_000)
     args = parser.parse_args(argv)
+    if args.max_bytes <= 0:
+        print("--max-bytes must be positive", file=sys.stderr)
+        return 2
 
     method = (args.method or "GET").upper()
     valid_methods = {"GET", "POST", "PUT", "DELETE", "HEAD", "PATCH"}
@@ -69,7 +73,7 @@ def main(argv: list[str] | None = None) -> int:
     body = sys.stdin.buffer.read() if not sys.stdin.isatty() else b""
 
     try:
-        status, raw, reason = _fetch(url, method, body, args.timeout)
+        status, raw, reason = _fetch(url, method, body, args.timeout, args.max_bytes)
     except urllib.error.URLError as exc:
         print(f"URLError: {exc.reason}", file=sys.stderr)
         return 2
@@ -81,7 +85,10 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     if len(raw) > args.max_bytes:
-        raw = raw[: args.max_bytes - 1] + b"\xe2\x80\xa6"  # … (truncation marker)
+        if args.max_bytes < 3:
+            raw = raw[: args.max_bytes]
+        else:
+            raw = raw[: args.max_bytes - 3] + b"\xe2\x80\xa6"  # … (truncation marker)
 
     # Lossy decode — meta-skill DAGs need string output for templating.
     text = raw.decode("utf-8", errors="replace")

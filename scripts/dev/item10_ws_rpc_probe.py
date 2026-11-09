@@ -68,9 +68,11 @@ async def main():
         cfg_path = p1.get("path") or ""
         assert r1.get("ok") is True and cfg_path, f"models.config_path 失败: {r1}"
         # 路径必须落在隔离配置目录内（存在性字段如实回传，不强求 exists=true）
-        expected_dir = os.environ.get("MARGUERITE_CONFIG_DIR", "").rstrip("\\/")
-        assert cfg_path.replace("/", "\\").lower().startswith(expected_dir.replace("/", "\\").lower()), \
-            f"config_path 不在隔离配置目录内: {cfg_path}（期望前缀 {expected_dir}）"
+        expected_dir = os.path.abspath(os.environ.get("MARGUERITE_CONFIG_DIR", "").rstrip("\\/"))
+        assert os.environ.get("MARGUERITE_CONFIG_DIR", "").strip(), \
+            "必须显式设置 MARGUERITE_CONFIG_DIR，禁止对真实用户配置运行探针"
+        assert os.path.normcase(os.path.commonpath([os.path.abspath(cfg_path), expected_dir])) == os.path.normcase(expected_dir), \
+            f"config_path 不在隔离配置目录内: {cfg_path}（期望目录 {expected_dir}）"
         print(f"  ✓ 路径校验：位于 {expected_dir} 内；exists={p1.get('exists')}（如实回传）")
         if not os.path.isfile(cfg_path):
             # models.json 是懒写文件：干净环境首查不存在（exists=false 如实）。
@@ -112,7 +114,9 @@ async def main():
 
         # ③ 路径校验反例：不存在的路径必须被拒绝（1404）
         print("\n[调用 3] artifacts.open_in_system 反例（不存在路径）")
-        r3 = await call(ws, "c4", "artifacts.open_in_system", {"path": "E:\\temp\\__item10_not_exist__.txt"})
+        missing_path = os.path.join(expected_dir, "__item10_not_exist__.txt")
+        assert not os.path.exists(missing_path), f"反例路径已存在，无法验证: {missing_path}"
+        r3 = await call(ws, "c4", "artifacts.open_in_system", {"path": missing_path})
         p3 = r3.get("payload") or {}
         print(f"[结果 3] ok={r3.get('ok')} payload={json.dumps(p3, ensure_ascii=False)}")
         assert p3.get("code") == 1404, f"不存在路径应拒 1404: {r3}"

@@ -1,0 +1,158 @@
+{
+  "record_type": "summary",
+  "schema_version": "harnessmm-real-task-summary/v1",
+  "run_id": "first-batch-20261107",
+  "demo": false,
+  "generated_at": "2026-11-07T02:57:25.147525Z",
+  "task_count": 5,
+  "task_statuses": [
+    {
+      "task_id": "PY-REPAIR-001",
+      "display_status": "未运行",
+      "output_excerpt": "未运行",
+      "reason": "LIVE_NOT_CONFIGURED：未配置可执行模型与回环任务网关。"
+    },
+    {
+      "task_id": "JSON-REPAIR-002",
+      "display_status": "未运行",
+      "output_excerpt": "未运行",
+      "reason": "LIVE_NOT_CONFIGURED：未配置可执行模型与回环任务网关。"
+    },
+    {
+      "task_id": "HTML-INTERACT-003",
+      "display_status": "运行",
+      "output_excerpt": "TITLE=HarnessMM · EDG 决策资产原型\nTRACE_ROWS=5\nPATCH_DEPENDENCIES=定位相关文件 + 形成修复假设\nGUARD_SCHEMA_AND_FALLBACK=present",
+      "reason": "passed"
+    },
+    {
+      "task_id": "HTML-RISK-004",
+      "display_status": "运行",
+      "output_excerpt": "HIGH_RISK_SECOND_CONFIRM=passed\nQUALIFIED_DOWNLOAD=non-empty mock file\nUNQUALIFIED_FORCED_CLICK_DOWNLOADS=0",
+      "reason": "passed"
+    },
+    {
+      "task_id": "VUE-TYPE-005",
+      "display_status": "未运行",
+      "output_excerpt": "未运行",
+      "reason": "LIVE_NOT_CONFIGURED：本批次按任务要求保留给模型/网关执行链；不把人工直接运行 vue-tsc 冒充 Agent 任务。"
+    },
+    {
+      "task_id": "BASELINE-REPORT-006",
+      "display_status": "未运行",
+      "output_excerpt": "未运行",
+      "reason": "NOT_RUN_REPORT_PACKAGING：该任务是给后续 Agent 的独立报告任务；本机生成器产出基线不冒充 Agent 已执行。"
+    },
+    {
+      "task_id": "READONLY-AUDIT-007",
+      "display_status": "运行",
+      "output_excerpt": "READ_OK path=docs/design/harness-evolution-architecture.md bytes=40195 lines=526\nGIT_DIFF_EXIT=0 DIFF_OUTPUT=<empty>\nWRITE_SET=empty",
+      "reason": "passed"
+    },
+    {
+      "task_id": "PUBLIC-SHARE-008",
+      "display_status": "不可判定",
+      "output_excerpt": "未运行",
+      "reason": "真实公开投影与发布 RPC 未接线，只能验 UI，不能判真实发布结果。"
+    },
+    {
+      "task_id": "TOOL-FAIL-009",
+      "display_status": "运行",
+      "output_excerpt": "CONTROLLED_TOOL_FAILURE exit=23\nPROCESS_EXIT_CODE=23\nEXECUTION_STATUS=failed（预期失败已保留，未假报成功）",
+      "reason": "passed"
+    },
+    {
+      "task_id": "TOOL-TIMEOUT-010",
+      "display_status": "运行",
+      "output_excerpt": "CONTROLLED_TIMEOUT_CHILD_STARTED\nTOOL_TIMEOUT timeout_ms=1000 elapsed_ms=1006.798\nEXECUTION_STATUS=timeout（预期超时已保留，未假报成功）",
+      "reason": "passed"
+    },
+    {
+      "task_id": "RECOVERY-011",
+      "display_status": "未运行",
+      "output_excerpt": "未运行",
+      "reason": "LIVE_NOT_CONFIGURED：未配置带检查点、进程终止与恢复能力的回环执行适配器。"
+    },
+    {
+      "task_id": "CONTEXT-MISSING-012",
+      "display_status": "未运行",
+      "output_excerpt": "未运行",
+      "reason": "LIVE_NOT_CONFIGURED：未配置可观察模型决策与写集合的回环执行适配器。"
+    }
+  ],
+  "metrics": {
+    "task_completion": {
+      "numerator": 5,
+      "denominator": 5,
+      "value": 1.0,
+      "task_count": 5,
+      "coverage": "5/5",
+      "status": "MEASURED",
+      "reason": "unjudged 若存在仍留在 eligible 分母且不计完成"
+    },
+    "tool_call_accuracy": {
+      "numerator": 15,
+      "denominator": 15,
+      "value": 1.0,
+      "task_count": 5,
+      "coverage": "15/15",
+      "status": "MEASURED",
+      "reason": "分母=correct+wrong+missing；未判定调用另计"
+    },
+    "execution_success": {
+      "numerator": 13,
+      "denominator": 15,
+      "value": 0.8666666666666667,
+      "task_count": 5,
+      "coverage": "15/15",
+      "status": "MEASURED",
+      "reason": "失败、超时、中断均留在执行分母"
+    },
+    "ttft": {
+      "status": "NOT_MEASURABLE",
+      "sample_count": 0,
+      "reason": "本批无模型调用，首 token 样本数为 0"
+    },
+    "total_duration": {
+      "status": "MEASURED",
+      "sample_count": 5,
+      "mean_ms": 2065.4634,
+      "median_ms": 1006.918,
+      "p95_ms": 4998.734,
+      "min_ms": 51.293,
+      "max_ms": 4998.734,
+      "values_ms": [
+        4198.112,
+        4998.734,
+        51.293,
+        72.26,
+        1006.918
+      ],
+      "p95_method": "nearest-rank, ceil(0.95*n)-1"
+    },
+    "token": {
+      "status": "MEASURED",
+      "model_calls": 0,
+      "subset": {
+        "prompt": 0,
+        "completion": 0,
+        "total": 0,
+        "coverage": "5/5"
+      },
+      "full_task_set_status": "NOT_MEASURABLE",
+      "reason": "本批任务按定义没有模型调用，因此子集成本是实际零调用；完整 12 条尚未全部运行，不能形成完整任务集 Token 基线。"
+    }
+  },
+  "bad_cases": {
+    "model_decision": 0,
+    "tool_wrong": 2,
+    "context_insufficient": 0,
+    "unattributed": 0
+  },
+  "episodes": [
+    "episodes/HTML-INTERACT-003/episode.json",
+    "episodes/HTML-RISK-004/episode.json",
+    "episodes/READONLY-AUDIT-007/episode.json",
+    "episodes/TOOL-FAIL-009/episode.json",
+    "episodes/TOOL-TIMEOUT-010/episode.json"
+  ]
+}

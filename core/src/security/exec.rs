@@ -211,8 +211,12 @@ pub(crate) async fn exec_direct(req: &ExecRequest<'_>) -> Result<ExecOutput> {
 
     match tokio::time::timeout(req.timeout, child.wait()).await {
         Ok(Ok(status)) => {
-            let (stdout, out_trunc) = out_task.await.unwrap_or_default();
-            let (stderr, err_trunc) = err_task.await.unwrap_or_default();
+            let (stdout, out_trunc) = out_task
+                .await
+                .map_err(|error| anyhow!("stdout read task failed: {error}"))??;
+            let (stderr, err_trunc) = err_task
+                .await
+                .map_err(|error| anyhow!("stderr read task failed: {error}"))??;
             Ok(ExecOutput {
                 stdout: decode_console(&stdout),
                 stderr: decode_console(&stderr),
@@ -223,15 +227,26 @@ pub(crate) async fn exec_direct(req: &ExecRequest<'_>) -> Result<ExecOutput> {
         }
         Ok(Err(e)) => Err(anyhow!("command execution error: {}", e)),
         Err(_) => {
-            // 超时：直接子进程 + 子进程树一起终止（Windows 用 taskkill /T）。
-            kill_process_tree(pid).await;
-            // 收尸：避免 zombie，并给管道一个短暂窗口把已产生的输出排空。
-            let _ = tokio::time::timeout(Duration::from_secs(3), child.wait()).await;
-            let _ = tokio::time::timeout(Duration::from_millis(500), out_task).await;
-            let _ = tokio::time::timeout(Duration::from_millis(500), err_task).await;
+            // 超时：先终止进程树，再收尸。读取任务必须显式 abort；
+            // 孙进程若继承管道，等待它自然 EOF 会绕过原超时预算。
+            let killed = kill_process_tree(pid).await;
+            let reaped = matches!(
+                tokio::time::timeout(Duration::from_secs(3), child.wait()).await,
+                Ok(Ok(_))
+            );
+            out_task.abort();
+            err_task.abort();
+            let _ = out_task.await;
+            let _ = err_task.await;
+            let termination = if killed && reaped {
+                "process tree terminated"
+            } else {
+                "process tree termination unverified"
+            };
             Err(anyhow!(
-                "command timed out after {:?} (process tree terminated): {}",
+                "command timed out after {:?} ({}): {}",
                 req.timeout,
+                termination,
                 req.cmd
             ))
         }
@@ -498,12 +513,12 @@ fn decode_oem_codepage(bytes: &[u8]) -> Option<String> {
 }
 
 /// 有界读取：超过 `cap` 后继续把管道读空（否则子进程会阻塞在写端），但不再累积。
-async fn read_capped<R>(reader: Option<R>, cap: usize) -> (Vec<u8>, bool)
+async fn read_capped<R>(reader: Option<R>, cap: usize) -> std::io::Result<(Vec<u8>, bool)>
 where
     R: AsyncRead + Unpin,
 {
     let Some(mut reader) = reader else {
-        return (Vec::new(), false);
+        return Ok((Vec::new(), false));
     };
     let mut out: Vec<u8> = Vec::new();
     let mut truncated = false;
@@ -520,44 +535,77 @@ where
                     truncated = true;
                 }
             }
-            Err(_) => break,
+            Err(error) => return Err(error),
         }
     }
-    (out, truncated)
+    Ok((out, truncated))
 }
 
 /// 终止进程树。
 ///
 /// Windows 用 `taskkill /T /F`：`kill_on_drop` 只杀直接子进程，`cmd /C npm run dev`
 /// 的 `node` 孙进程会继续占端口。Unix 走进程组信号（找不到组时退回 `kill`）。
-async fn kill_process_tree(pid: Option<u32>) {
+async fn kill_process_tree(pid: Option<u32>) -> bool {
+    let Some(pid) = pid else {
+        tracing::warn!("进程 ID 缺失，无法核实进程树是否终止");
+        return false;
+    };
     #[cfg(windows)]
     {
-        if let Some(pid) = pid {
-            let _ = tokio::task::spawn_blocking(move || {
-                use crate::proc::SilentCommand;
-                let mut c = std::process::Command::new("taskkill");
-                c.silent()
-                    .args(["/F", "/T", "/PID", &pid.to_string()])
-                    .stdin(Stdio::null())
-                    .stdout(Stdio::null())
-                    .stderr(Stdio::null())
-                    .status()
-            })
-            .await;
+        match tokio::task::spawn_blocking(move || {
+            use crate::proc::SilentCommand;
+            let mut c = std::process::Command::new("taskkill");
+            c.silent()
+                .args(["/F", "/T", "/PID", &pid.to_string()])
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status()
+        })
+        .await
+        {
+            Ok(Ok(status)) if status.success() => true,
+            Ok(Ok(status)) => {
+                tracing::warn!(pid, %status, "taskkill 未能终止进程树");
+                false
+            }
+            Ok(Err(error)) => {
+                tracing::warn!(pid, %error, "taskkill 启动失败");
+                false
+            }
+            Err(error) => {
+                tracing::warn!(pid, %error, "taskkill 等待任务失败");
+                false
+            }
         }
     }
     #[cfg(unix)]
     {
-        if let Some(pid) = pid {
+        match tokio::task::spawn_blocking(move || unsafe {
             // 进程组组长（`process_group(0)`）→ 组内全部进程。
-            let _ = tokio::task::spawn_blocking(move || unsafe {
-                libc::kill(-(pid as i32), libc::SIGKILL);
-            })
-            .await;
+            libc::kill(-(pid as i32), libc::SIGKILL)
+        })
+        .await
+        {
+            Ok(Ok(0)) => true,
+            Ok(Ok(_)) => {
+                tracing::warn!(pid, error = %std::io::Error::last_os_error(), "进程组终止失败");
+                false
+            }
+            Ok(Err(error)) => {
+                tracing::warn!(pid, %error, "进程组终止调用失败");
+                false
+            }
+            Err(error) => {
+                tracing::warn!(pid, %error, "进程组终止等待任务失败");
+                false
+            }
         }
     }
-    let _ = pid;
+    #[cfg(not(any(windows, unix)))]
+    {
+        false
+    }
 }
 
 #[cfg(test)]
@@ -567,6 +615,26 @@ mod tests {
 
     fn ws() -> std::path::PathBuf {
         std::env::temp_dir().join(format!("marguerite_exec_{}", uuid::Uuid::new_v4()))
+    }
+
+    struct FailingReader;
+
+    impl tokio::io::AsyncRead for FailingReader {
+        fn poll_read(
+            self: std::pin::Pin<&mut Self>,
+            _cx: &mut std::task::Context<'_>,
+            _buf: &mut tokio::io::ReadBuf<'_>,
+        ) -> std::task::Poll<std::io::Result<()>> {
+            std::task::Poll::Ready(Err(std::io::Error::other("fixture read failure")))
+        }
+    }
+
+    #[tokio::test]
+    async fn read_capped_propagates_read_failures() {
+        let err = read_capped(Some(FailingReader), 1024)
+            .await
+            .expect_err("读取失败不得被压成空输出");
+        assert!(err.to_string().contains("fixture read failure"));
     }
 
     #[tokio::test]

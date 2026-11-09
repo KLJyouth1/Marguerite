@@ -64,10 +64,13 @@ pub async fn run_direct_chain(
     }
     // 按运行时配置构建技能引擎：配置了模型密钥则真实调 LLM 执行技能（F1 修复），
     // 否则退化为离线渲染（不联网、不报假）。
+    // CLI 一次性执行没有档位入口；若上层已建立 `TURN_EFFORT` 作用域，请求体仍以作用域
+    // 为准，这里的 `Normal` 只是「没有用户选择」时的中性兜底（旧实现是 Max）。
     let skills = Arc::new(SkillEngine::with_config(
         Arc::new(skill_registry),
         Arc::clone(&tools),
         config,
+        crate::model::thinking::ThinkingEffort::Normal,
     ));
 
     let router = Arc::new(ModelRouter::new(config));
@@ -153,15 +156,16 @@ fn format_outcome(outcome: &crate::chain::ChainOutcome) -> String {
                 .collect::<Vec<_>>()
                 .join("；")
         };
-        lines.push(format!(
-            "  护栏：{}（{}）",
+        let label = if report.has_error() {
             if outcome.repaired {
-                "已自动修复"
+                "自动修复后仍有错误"
             } else {
-                "检查通过"
-            },
-            issues
-        ));
+                "检查未通过"
+            }
+        } else {
+            "检查通过"
+        };
+        lines.push(format!("  护栏：{label}（{issues}）"));
     }
     lines.join("\n")
 }
@@ -187,14 +191,16 @@ mod tests {
         fn bypass(session: &'static str) -> Self {
             let elevated = crate::guard::elevated::global();
             let previous = elevated.mode(session);
-            elevated.set(session, Some("bypass"));
+            elevated.set(session, Some("bypass")).unwrap();
             Self { session, previous }
         }
     }
 
     impl Drop for ElevatedSessionGuard {
         fn drop(&mut self) {
-            crate::guard::elevated::global().set(self.session, self.previous.as_deref());
+            if let Err(error) = crate::guard::elevated::global().set(self.session, self.previous.as_deref()) {
+                tracing::warn!(session = self.session, %error, "恢复提权档位失败");
+            }
         }
     }
 

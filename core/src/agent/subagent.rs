@@ -55,7 +55,7 @@ pub fn subagent_timeout() -> Duration {
 /// 子代理工具回路的最大轮数（无任务文本时的兜底值）。
 ///
 /// 真实调用点用 [`crate::agent::budget_policy::resolve`] 按任务体量给出轮数
-/// （Simple 8 → Deep 48，可被模型 `[[budget:...]]` 声明升降档）；
+/// （Simple 12 → Deep 64，可被模型 `[[budget:...]]` 声明升降档）；
 /// 这里保留 Standard 档作为默认，`MARGUERITE_SUBAGENT_TOOL_ROUNDS` 可覆盖。
 pub fn subagent_tool_rounds() -> usize {
     crate::agent::budget_policy::resolve("[[budget:standard]]", 1, 0).tool_rounds
@@ -89,6 +89,10 @@ pub enum SubAgentStatus {
     Failed { error: String },
     /// 超时
     TimedOut,
+}
+
+fn is_cancelled_by_user(status: &SubAgentStatus) -> bool {
+    matches!(status, SubAgentStatus::Failed { error } if error == "Cancelled by user")
 }
 
 /// 子代理
@@ -141,7 +145,42 @@ pub struct ProgressReporter {
     run_id: String,
     member_id: String,
     role: String,
+    /// 本成员通过写类工具产出的文件路径（按首次写入顺序去重）。
+    ///
+    /// 为什么必须有：`member_completed` 此前只带 1200 字摘要，**没有产物**。于是
+    /// 「分工协同」在界面上只剩「几个人各说了一段话」——谁把文件交给了下一棒、
+    /// 谁什么都没交，都看不出来（真机反馈「开了团队看不出分工协作」）。
+    /// 摘要可以写得很漂亮却是空的，产物清单不能。
+    ///
+    /// 作用域是**成员级**：`for_member` 必须新建一个空表，不能共享 run 的那份，
+    /// 否则四个成员的产物会混成一张谁也认领不了的清单。
+    artifacts: Arc<std::sync::Mutex<Vec<String>>>,
 }
+
+/// 会产出交付物的工具名（参数里带 `path`）。
+///
+/// **必须与 `webui/src/components/chat/OrchestrationRunCard.vue` 的
+/// `FILE_WRITE_TOOLS` 保持一致**（本清单是超集）。两边一度不同步：前端有
+/// `file.write` / `file.edit` / `str_replace_editor` / `artifact.create`，后端只有
+/// 三个 —— 后果是「权威来源（后端）比回退来源（前端正则）看到的产物更少」，
+/// 升级后用户会觉得产物凭空变少了。改任何一侧都要同步另一侧。
+///
+/// 只收「写」类，不收 `bash` / `python`：那两类能间接写文件，但工具参数里没有
+/// 可核的路径，硬猜会造出假产物 —— 而假的产物清单比没有更坏。
+const WRITE_TOOLS: &[&str] = &[
+    "write_file",
+    "edit_file",
+    "apply_patch",
+    "str_replace",
+    "str_replace_editor",
+    "write",
+    "file.write",
+    "file.edit",
+    "artifact.create",
+];
+
+/// 单个成员上报的产物条数上限（超出由 `artifactsTruncated` 如实标注）。
+const MAX_MEMBER_ARTIFACTS: usize = 32;
 
 impl ProgressReporter {
     /// 编排级（run）上报器：member_id 为空，用于 run_started / lead_synthesizing / 终态。
@@ -152,10 +191,13 @@ impl ProgressReporter {
             run_id: run_id.to_string(),
             member_id: String::new(),
             role: "orchestrator".to_string(),
+            artifacts: Arc::new(std::sync::Mutex::new(Vec::new())),
         }
     }
 
     /// 成员级上报器：在 run 上报器基础上绑定一个子代理。
+    ///
+    /// 产物表**必须新建**（不继承 run 的那份），理由见 [`Self::artifacts`] 字段注释。
     pub fn for_member(&self, member_id: &str, role: &str) -> Self {
         Self {
             bus: self.bus.clone(),
@@ -163,7 +205,52 @@ impl ProgressReporter {
             run_id: self.run_id.clone(),
             member_id: member_id.to_string(),
             role: role.to_string(),
+            artifacts: Arc::new(std::sync::Mutex::new(Vec::new())),
         }
+    }
+
+    /// 本成员已登记的产物路径快照，返回（路径, 是否因显示上限被截断）。
+    ///
+    /// 上限只在**上报**时生效：登记阶段全收（内部分析需要完整清单），上报阶段
+    /// 取前 [`MAX_MEMBER_ARTIFACTS`] 条并如实标注截断——泳道卡片放不下上百行，
+    /// 但「截断了」必须写在数据里，不能让前端以为这就是全部。
+    pub fn artifacts_snapshot(&self) -> (Vec<String>, bool) {
+        let guard = match self.artifacts.lock() {
+            Ok(g) => g,
+            Err(e) => e.into_inner(),
+        };
+        let truncated = guard.len() > MAX_MEMBER_ARTIFACTS;
+        let items = guard.iter().take(MAX_MEMBER_ARTIFACTS).cloned().collect();
+        (items, truncated)
+    }
+
+    /// 登记一次写类工具的真实产物。
+    ///
+    /// 只在工具**成功**时调用（失败的工具没有产物），且只认参数里显式给出的 `path`。
+    fn note_artifact(&self, tool: &str, arguments: &str) {
+        // 工具名大小写不统一（`write_file` / `File.Write` / `WRITE_FILE` 都出现过），
+        // 与前端 `tool.tool.toLowerCase()` 保持同一套归一。
+        if !WRITE_TOOLS.contains(&tool.to_ascii_lowercase().as_str()) {
+            return;
+        }
+        let Ok(v) = serde_json::from_str::<serde_json::Value>(arguments) else {
+            return;
+        };
+        let Some(path) = v.get("path").and_then(|p| p.as_str()) else {
+            return;
+        };
+        let path = path.trim();
+        if path.is_empty() {
+            return;
+        }
+        let mut guard = match self.artifacts.lock() {
+            Ok(g) => g,
+            Err(e) => e.into_inner(),
+        };
+        if guard.iter().any(|p| p == path) {
+            return;
+        }
+        guard.push(path.to_string());
     }
 
     /// 同一逻辑模型调用在 usage 与工具事件间共享的关联键。
@@ -228,6 +315,10 @@ impl ProgressReporter {
             serde_json::json!(truncate_chars(output, 500)),
         );
         self.emit("tool_result", payload);
+        // 成功的写类工具才登记产物：失败的工具没写出东西，登记了就是假账。
+        if ok {
+            self.note_artifact(&tc.name, &tc.arguments);
+        }
     }
 
     /// 发布一条编排进度事件（`session.event.progress`，payload.kind = orchestration）。
@@ -536,8 +627,14 @@ impl SubAgentManager {
         // 思考档位同理：`TURN_EFFORT` 是 task-local，spawn 后子代理会退回“自适应档”，
         // 表现为“用户拖到 max，子代理/团队仍然不深思”。在父任务里取值，进子任务再 scope。
         let inherited_effort = crate::model::thinking::current_turn_effort();
+        // run 归因同理：成员内工具/模型调用要记到与顶层同一个 run（成本可归集）。
+        let inherited_run = crate::usage::current_run();
         let metric_session = session_for_task.clone().unwrap_or_default();
         let queued_at = std::time::Instant::now();
+        // 「停止」/团队超时要把**在飞的模型请求**也停掉：只有 drop 掉请求 future 才会
+        // 关闭 TCP 连接。`cancel` 字段注释写着「成员执行会与它 select!」，但这条 spawn
+        // 路径此前没有 select —— 声明与实现脱节，实测团队超时后残留连接 1 条。
+        let cancel_for_task = self.cancel.clone();
         tokio::spawn(async move {
             // 并发闸门：限制同时运行的子代理数量（修复 SubAgentConfig.max_concurrent 此前未生效）
             let _permit = concurrency_gate
@@ -552,7 +649,12 @@ impl SubAgentManager {
             );
             let _active = crate::agent::energy_budget::concurrency_enter(&metric_session);
 
-            // 更新状态为 Running
+            // 与 `spawn_with_spec` 同源：spawn 现场取一次快照，「停止」/团队超时才能
+            // 中断在飞的模型请求（drop future = 关连接），而不是等它自己超时。
+            let cancel_signal = cancel_for_task
+                .read()
+                .unwrap_or_else(|e| e.into_inner())
+                .clone();
             {
                 let mut agents = agents.lock().await;
                 if let Some(agent) = agents.get_mut(&agent_id_clone) {
@@ -573,7 +675,7 @@ impl SubAgentManager {
                     &tool_registry,
                     session_for_task.as_deref(),
                 );
-                // 内层：会话作用域（产物归因）；外层：思考档位作用域（与主智能体同档）
+                // 内层：会话/计量作用域（产物归因）；中层：run 归因；外层：思考档位作用域
                 let session_scoped = async move {
                     let scoped = async move {
                         match session_for_scope {
@@ -586,25 +688,51 @@ impl SubAgentManager {
                         None => scoped.await,
                     }
                 };
-                match inherited_effort {
-                    Some(effort) => {
-                        crate::model::thinking::TURN_EFFORT
-                            .scope(Some(effort), session_scoped)
-                            .await
+                // run 归因：与顶层同一个 run，成员内工具/模型调用才能被成本归集。
+                let costed = async move {
+                    match inherited_run {
+                        Some(run) => crate::usage::RUN_ID.scope(run, session_scoped).await,
+                        None => session_scoped.await,
                     }
-                    None => session_scoped.await,
+                };
+                let run = async move {
+                    match inherited_effort {
+                        Some(effort) => {
+                            crate::model::thinking::TURN_EFFORT
+                                .scope(Some(effort), costed)
+                                .await
+                        }
+                        None => costed.await,
+                    }
+                };
+                match cancel_signal.as_ref() {
+                    // `biased`：已取消时优先走取消分支，不再让新请求抢跑一轮。
+                    Some(signal) => tokio::select! {
+                        biased;
+                        _ = signal.cancelled() => {
+                            Err(anyhow::anyhow!("成员执行已被取消（模型调用中止，连接已释放）"))
+                        }
+                        result = run => result,
+                    },
+                    None => run.await,
                 }
             })
             .await;
 
             // 更新结果
-            let (ok, summary) = match &result {
+            let (mut ok, mut summary) = match &result {
                 Ok(Ok(o)) => (true, o.clone()),
                 Ok(Err(e)) => (false, e.to_string()),
                 Err(_) => (false, "timeout".to_string()),
             };
             let mut agents = agents.lock().await;
-            if let Some(agent) = agents.get_mut(&agent_id_clone) {
+            if agents
+                .get(&agent_id_clone)
+                .is_some_and(|agent| is_cancelled_by_user(&agent.status))
+            {
+                ok = false;
+                summary = "Cancelled by user".to_string();
+            } else if let Some(agent) = agents.get_mut(&agent_id_clone) {
                 // 记录终态时刻：此前只在 cancel() 里写，正常完成/失败/超时都留空，
                 // 导致「子代理完成时间」在上层永远拿不到。
                 agent.completed_at = Some(Utc::now());
@@ -616,12 +744,13 @@ impl SubAgentManager {
                         agent.result = Some(output);
                     }
                     Ok(Err(e)) => {
-                        agent.status = SubAgentStatus::Failed {
-                            error: e.to_string(),
-                        };
+                        let msg = format!("[子专家执行失败] {e}");
+                        agent.status = SubAgentStatus::Failed { error: msg.clone() };
+                        agent.result = Some(msg);
                     }
                     Err(_) => {
                         agent.status = SubAgentStatus::TimedOut;
+                        agent.result = Some("[子专家执行超时]".to_string());
                     }
                 }
             }
@@ -712,6 +841,8 @@ impl SubAgentManager {
         // 思考档位同理：`TURN_EFFORT` 是 task-local，spawn 后子代理会退回“自适应档”，
         // 表现为“用户拖到 max，子代理/团队仍然不深思”。在父任务里取值，进子任务再 scope。
         let inherited_effort = crate::model::thinking::current_turn_effort();
+        // run 归因同理：成员内工具/模型调用要记到与顶层同一个 run（成本可归集）。
+        let inherited_run = crate::usage::current_run();
         // P2·E：成员级可见性上报器（角色标签取人设首句，避免把整段 prompt 塞给前端）
         // 先从共享槽里克隆出 Option，再映射 —— 读锁不能跨进 spawned task。
         let member_progress = self
@@ -779,7 +910,7 @@ impl SubAgentManager {
                             unattended,
                             approval_gate,
                         );
-                        // 内层：会话作用域（产物归因）；外层：思考档位作用域
+                        // 内层：会话/计量作用域（产物归因）；中层：run 归因；外层：思考档位作用域
                         let session_scoped = async move {
                             let scoped = async move {
                                 match session_for_scope {
@@ -792,13 +923,20 @@ impl SubAgentManager {
                                 None => scoped.await,
                             }
                         };
+                        // run 归因：与顶层同一个 run，成员内工具/模型调用才能被成本归集。
+                        let costed = async move {
+                            match inherited_run {
+                                Some(run) => crate::usage::RUN_ID.scope(run, session_scoped).await,
+                                None => session_scoped.await,
+                            }
+                        };
                         match inherited_effort {
                             Some(effort) => {
                                 crate::model::thinking::TURN_EFFORT
-                                    .scope(Some(effort), session_scoped)
+                                    .scope(Some(effort), costed)
                                     .await
                             }
-                            None => session_scoped.await,
+                            None => costed.await,
                         }
                     })
                     .await
@@ -816,26 +954,43 @@ impl SubAgentManager {
                 }
             };
 
-            let (ok, summary) = match &result {
+            let (mut ok, mut summary) = match &result {
                 None => (false, "已取消".to_string()),
                 Some(Ok(Ok(o))) => (true, o.clone()),
                 Some(Ok(Err(e))) => (false, e.to_string()),
                 Some(Err(_)) => (false, "timeout".to_string()),
             };
+            let cancelled_by_user = {
+                let agents = agents.lock().await;
+                agents
+                    .get(&agent_id_clone)
+                    .is_some_and(|agent| is_cancelled_by_user(&agent.status))
+            };
+            if cancelled_by_user {
+                ok = false;
+                summary = "Cancelled by user".to_string();
+            }
             if let Some(p) = &member_progress {
+                // 产物清单是「分工协同」唯一可核的交接证据：摘要可以写得漂亮却是空的，
+                // 文件路径不能。截断与否如实上报，前端不得把「条数少」当成「没交付」。
+                let (artifacts, artifacts_truncated) = p.artifacts_snapshot();
                 p.emit(
                     "member_completed",
                     serde_json::json!({
                         "ok": ok,
                         "elapsedMs": member_started_ms.elapsed().as_millis() as u64,
                         "summary": truncate_chars(&summary, 1200),
-                        "timedOut": matches!(result, Some(Err(_))),
-                        "cancelled": cancelled,
+                        "timedOut": !cancelled_by_user && matches!(result, Some(Err(_))),
+                        "cancelled": cancelled || cancelled_by_user,
+                        "artifacts": artifacts,
+                        "artifactsTruncated": artifacts_truncated,
                     }),
                 );
             }
             let mut agents = agents.lock().await;
-            if let Some(agent) = agents.get_mut(&agent_id_clone) {
+            if cancelled_by_user {
+                // cancel() 已写入终态；执行体迟到返回不得把它翻成成功或覆盖取消原因。
+            } else if let Some(agent) = agents.get_mut(&agent_id_clone) {
                 // 记录终态时刻：此前只在 cancel() 里写，正常完成/失败/超时都留空，
                 // 导致「子代理完成时间」在上层永远拿不到。
                 agent.completed_at = Some(Utc::now());
@@ -948,32 +1103,30 @@ impl SubAgentManager {
 
     /// 等待任一子代理完成
     pub async fn wait_any(&self) -> Result<Option<(String, SubAgentStatus)>> {
-        // 先检查是否有已经完成的，或者没有活跃的 agent
+        // 先订阅再查快照：状态检查与订阅之间完成的 agent 也会经广播被观察到。
+        let mut rx = self.completion_tx.subscribe();
         {
             let agents = self.agents.lock().await;
+            // 已有终态就立即返回，即使其他 agent 仍在运行。
+            if let Some(done) = agents.iter().find_map(|(id, agent)| {
+                matches!(
+                    agent.status,
+                    SubAgentStatus::Completed { .. }
+                        | SubAgentStatus::Failed { .. }
+                        | SubAgentStatus::TimedOut
+                )
+                .then(|| (id.clone(), agent.status.clone()))
+            }) {
+                return Ok(Some(done));
+            }
             let has_active = agents
                 .values()
                 .any(|a| matches!(a.status, SubAgentStatus::Pending | SubAgentStatus::Running));
             if !has_active {
-                // 没有活跃 agent，返回第一个已完成的状态或 None
-                return Ok(agents.iter().find_map(|(id, agent)| {
-                    if matches!(
-                        agent.status,
-                        SubAgentStatus::Completed { .. }
-                            | SubAgentStatus::Failed { .. }
-                            | SubAgentStatus::TimedOut
-                    ) {
-                        Some((id.clone(), agent.status.clone()))
-                    } else {
-                        None
-                    }
-                }));
+                return Ok(None);
             }
         }
 
-        let mut rx = self.completion_tx.subscribe();
-
-        // 等待下一个完成信号
         match rx.recv().await {
             Ok(agent_id) => {
                 let agents = self.agents.lock().await;
@@ -992,18 +1145,25 @@ impl SubAgentManager {
         let agent = agents
             .get_mut(agent_id)
             .ok_or_else(|| anyhow!("Agent '{}' not found", agent_id))?;
+        if !matches!(agent.status, SubAgentStatus::Pending | SubAgentStatus::Running) {
+            return Ok(());
+        }
 
         agent.status = SubAgentStatus::Failed {
             error: "Cancelled by user".to_string(),
         };
+        agent.result = Some("[子专家已取消]".to_string());
         agent.completed_at = Some(Utc::now());
+        drop(agents);
+        let _ = self.completion_tx.send(agent_id.to_string());
         Ok(())
     }
 
     /// 取消所有子代理
     pub async fn cancel_all(&self) {
         let mut agents = self.agents.lock().await;
-        for agent in agents.values_mut() {
+        let mut cancelled = Vec::new();
+        for (id, agent) in agents.iter_mut() {
             if matches!(
                 agent.status,
                 SubAgentStatus::Pending | SubAgentStatus::Running
@@ -1011,8 +1171,14 @@ impl SubAgentManager {
                 agent.status = SubAgentStatus::Failed {
                     error: "Cancelled by user".to_string(),
                 };
+                agent.result = Some("[子专家已取消]".to_string());
                 agent.completed_at = Some(Utc::now());
+                cancelled.push(id.clone());
             }
+        }
+        drop(agents);
+        for id in cancelled {
+            let _ = self.completion_tx.send(id);
         }
     }
 
@@ -1060,7 +1226,7 @@ async fn execute_disclosed_tool_calls(
 ) -> Result<Vec<ToolResult>> {
     let mut results = Vec::with_capacity(tool_calls.len());
     for tool_call in tool_calls {
-        if tool_call.name == DISCOVER_TOOLS_NAME {
+        if disclosure.is_discovery_tool(&tool_call.name) {
             let args = serde_json::from_str::<serde_json::Value>(&tool_call.arguments)
                 .unwrap_or(serde_json::Value::Null);
             let output = discovery_query(&args)
@@ -1575,6 +1741,58 @@ mod tests {
     /// 团队看板数据源回归：`emit` 必须**先补齐** `runId` / `memberId` / `role`，再投影给
     /// `member_registry`。此前投影发生在补齐之前，注册表看到的每一帧都「没有成员」，
     /// 成员帧全被丢弃 —— 真机表现是团队看板永远只有一张主智能体卡。
+    /// 产物清单：只有**成功**的写类工具才登记，且成员之间不串味。
+    ///
+    /// 这是「分工协同」可核的那一半：成员说「我做完了」不算交付，交出路径才算。
+    /// 反例同样重要 —— 只读工具、非文件工具、坏参数都不得进清单，否则清单会退化成
+    /// 「什么都干过」的假账，比没有清单更坏。
+    #[test]
+    fn member_artifacts_only_record_successful_writes_and_stay_per_member() {
+        let bus = Arc::new(EventBus::default());
+        let run = ProgressReporter::for_run(bus, "agent:main:webchat:artifacts", "run-a");
+        let a = run.for_member("m-a", "编码");
+        let b = run.for_member("m-b", "测试");
+
+        let args = |p: &str| serde_json::json!({ "path": p }).to_string();
+        a.note_artifact("write_file", &args("src/lib.rs"));
+        a.note_artifact("edit_file", &args("src/lib.rs")); // 同一文件二次写：只留一条
+        a.note_artifact("apply_patch", &args("core/src/main.rs"));
+        a.note_artifact("read_file", &args("README.md")); // 只读：不登记
+        a.note_artifact("bash", &args("build.sh")); // 参数里没有可核路径：不登记
+        a.note_artifact("write_file", "not-json"); // 坏参数：不 panic、不登记
+
+        let (items, truncated) = a.artifacts_snapshot();
+        assert_eq!(
+            items,
+            vec!["src/lib.rs".to_string(), "core/src/main.rs".to_string()],
+            "只登记成功写类工具的去重路径"
+        );
+        assert!(!truncated);
+
+        // 成员之间不得串味：b 什么都没写，就必须是空的。
+        let (b_items, _) = b.artifacts_snapshot();
+        assert!(b_items.is_empty(), "成员的产物表必须独立: {b_items:?}");
+    }
+
+    /// 上限只在**上报**时生效：登记阶段全收，上报取前 N 条并如实标注截断。
+    ///
+    /// 反过来做（登记时就丢）会让「产物很多」和「产物刚好 N 条」不可区分，
+    /// 前端也就无法诚实地写「还有更多」。
+    #[test]
+    fn member_artifacts_truncate_at_report_time_not_registration_time() {
+        let bus = Arc::new(EventBus::default());
+        let run = ProgressReporter::for_run(bus, "agent:main:webchat:artifacts-cap", "run-b");
+        let m = run.for_member("m-cap", "执行者");
+        let total = MAX_MEMBER_ARTIFACTS + 5;
+        for i in 0..total {
+            m.note_artifact("write_file", &serde_json::json!({ "path": format!("f-{i}.txt") }).to_string());
+        }
+        let (items, truncated) = m.artifacts_snapshot();
+        assert_eq!(items.len(), MAX_MEMBER_ARTIFACTS);
+        assert!(truncated, "超出上限必须如实标注，不能静默截断");
+        assert_eq!(items[0], "f-0.txt");
+    }
+
     #[tokio::test]
     async fn progress_frames_feed_team_board_member_projection() {
         let bus = Arc::new(EventBus::default());

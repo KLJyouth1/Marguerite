@@ -1,4 +1,5 @@
-import { ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { registerPreferenceAdapter, type PreferenceAdapter } from '@/workbench/commands/adapters'
 
 const CURRENCY_KEY = 'marguerite-currency'
 const RANGE_KEY = 'Marguerite-usage-range'
@@ -8,20 +9,41 @@ export function normalizeUsageRange(range: string | null): string {
   return ['all', '7', '14', '30'].includes(value) ? value : '7'
 }
 
+export function storedUsagePreferences(): PreferenceAdapter {
+  return {
+    getRange: () => normalizeUsageRange(localStorage.getItem(RANGE_KEY)),
+    getCurrency: () => localStorage.getItem(CURRENCY_KEY) === 'CNY' ? 'CNY' : 'USD',
+    setRange: value => localStorage.setItem(RANGE_KEY, normalizeUsageRange(value)),
+    setCurrency: value => {
+      if (value === 'USD' || value === 'CNY') localStorage.setItem(CURRENCY_KEY, value)
+    },
+  }
+}
+
 export function useUsagePreferences() {
-  const currency = ref(localStorage.getItem(CURRENCY_KEY) || 'USD')
-  const range = ref(normalizeUsageRange(localStorage.getItem(RANGE_KEY)))
+  const stored = storedUsagePreferences()
+  const currency = ref(stored.getCurrency())
+  const range = ref(stored.getRange())
 
   function setCurrency(cur: string) {
-    if (cur !== 'USD' && cur !== 'CNY') return
-    currency.value = cur
-    localStorage.setItem(CURRENCY_KEY, currency.value)
+    stored.setCurrency(cur)
+    currency.value = stored.getCurrency()
   }
 
   function setRange(nextRange: string) {
-    range.value = normalizeUsageRange(nextRange)
-    localStorage.setItem(RANGE_KEY, range.value)
+    stored.setRange(nextRange)
+    range.value = stored.getRange()
   }
+
+  onMounted(() => {
+    const unregister = registerPreferenceAdapter({
+      getRange: () => range.value,
+      getCurrency: () => currency.value,
+      setRange,
+      setCurrency,
+    })
+    onBeforeUnmount(unregister)
+  })
 
   return {
     currency,

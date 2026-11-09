@@ -51,12 +51,41 @@ namespace MargueriteDownloader
             DownloaderOptions.Parse(new[] { "--url=https://example.com/b.exe" });
             Check("parse --url= form", DownloaderOptions.Url == "https://example.com/b.exe", DownloaderOptions.Url);
 
+            var upperHash = new string('A', 64);
+            var lowerHash = new string('a', 64);
+            Check("hash raw form", DownloadEngine.ResolveExpectedSha256(upperHash, false) == lowerHash, null);
+            Check("hash GitHub form", DownloadEngine.ResolveExpectedSha256("sha256:" + upperHash, false) == lowerHash, null);
+            Check("setup shell owns verification without digest",
+                DownloadEngine.ResolveExpectedSha256(null, false) == null, null);
+
+            string directHashProblem = null;
+            try
+            {
+                DownloadEngine.ResolveExpectedSha256(null, true);
+            }
+            catch (InvalidOperationException ex)
+            {
+                directHashProblem = ex.Message;
+            }
+            Check("direct payload requires SHA256", !string.IsNullOrWhiteSpace(directHashProblem), directHashProblem);
+
+            string malformedHashProblem = null;
+            try
+            {
+                DownloadEngine.ResolveExpectedSha256("md5:" + lowerHash, false);
+            }
+            catch (InvalidOperationException ex)
+            {
+                malformedHashProblem = ex.Message;
+            }
+            Check("non-SHA256 digest rejected", !string.IsNullOrWhiteSpace(malformedHashProblem), malformedHashProblem);
+
             // Working directory must stay inside the per-user profile.
             var work = DownloaderOptions.WorkingDirectory;
             var expectedRoot = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "Marguerite",
-                "downloader");
+                ChannelInfo.WorkingSubdirectory);
             Check("working directory", string.Equals(work, expectedRoot, StringComparison.OrdinalIgnoreCase), work);
 
             lines.Add("RESULT=" + (ok ? "PASS" : "FAIL"));

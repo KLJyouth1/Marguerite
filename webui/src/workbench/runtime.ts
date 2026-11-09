@@ -256,6 +256,15 @@ export class WorkbenchRuntimeManager {
       reportError: error => this.reportError(error, item),
     }
     const runtime = await definition.createRuntime(item, context)
+    const stillAvailable = expectedEpoch === undefined
+      ? this.isCurrentDescriptor(item)
+      : this.itemEpochs.get(item.id) === expectedEpoch
+    if (!stillAvailable) {
+      // 只有同 id 已换到另一个 epoch 时才在这里销毁：普通的 close 仍由
+      // 队列里后续的 dispose 事件按原原因清理，不能吞掉前序生命周期。
+      await runtime.dispose?.('runtime-detached')
+      return null
+    }
     this.runtimes.set(item.id, runtime)
     return runtime
   }

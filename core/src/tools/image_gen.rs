@@ -286,6 +286,12 @@ impl ToolExecutor for ImageGenerateTool {
                 }
             }
         };
+        if bytes.is_empty() {
+            return Ok(ToolResult::Error {
+                message: "上游返回了空图片内容，未创建输出文件".to_string(),
+                code: "IMAGE_GENERATE_EMPTY_RESPONSE".to_string(),
+            });
+        }
 
         let rel = args
             .get("out")

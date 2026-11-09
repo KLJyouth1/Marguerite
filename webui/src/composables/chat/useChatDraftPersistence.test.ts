@@ -1,16 +1,23 @@
 // @vitest-environment happy-dom
 
 import { afterEach, describe, expect, it } from 'vitest'
-import { effectScope, nextTick, ref } from 'vue'
+import { effectScope, nextTick, ref, type Ref } from 'vue'
 
-import { useChatDraftPersistence } from './useChatDraftPersistence'
+import { useChatDraftPersistence, type UseChatDraftPersistenceOptions } from './useChatDraftPersistence'
+import type { ContextRefItem } from './contextRefs'
+import type { Attachment } from '@/types/chat'
 
-function mount(sessionKey: ReturnType<typeof ref<string>>, inputText: ReturnType<typeof ref<string>>) {
+function mount(
+  sessionKey: Ref<string>,
+  inputText: Ref<string>,
+  extras: Partial<Omit<UseChatDraftPersistenceOptions, 'sessionKey' | 'inputText'>> = {},
+) {
   const scope = effectScope()
   const api = scope.run(() =>
     useChatDraftPersistence({
-      sessionKey: sessionKey as ReturnType<typeof ref<string>> & { value: string },
-      inputText: inputText as ReturnType<typeof ref<string>> & { value: string },
+      sessionKey,
+      inputText,
+      ...extras,
     }),
   )!
   return { api, scope }
@@ -87,5 +94,100 @@ describe('useChatDraftPersistence', () => {
     mount(sessionKey2, inputText2)
     await nextTick()
     expect(inputText2.value).toBe('user is already typing')
+  })
+
+  it('restores text, reference entities, uploaded attachments and caret per session', async () => {
+    const sessionKey = ref('agent:main:webchat:a')
+    const inputText = ref('')
+    const references = ref<ContextRefItem[]>([])
+    const attachments = ref<Attachment[]>([])
+    const selectionStart = ref(0)
+    const first = mount(sessionKey, inputText, { references, attachments, selectionStart })
+
+    inputText.value = 'inspect @pdf-processing'
+    references.value = [{ kind: 'skill', id: 'pdf-processing', label: 'pdf-processing', description: 'PDF tools' }]
+    attachments.value = [{
+      kind: 'staged',
+      local_id: 7,
+      name: 'input.pdf',
+      mime: 'application/pdf',
+      file_uuid: 'file-7',
+      expires_at: 4_000_000_000,
+    }]
+    selectionStart.value = 9
+    await nextTick()
+    first.scope.stop()
+
+    const restoredRefs = ref<ContextRefItem[]>([])
+    const restoredAttachments = ref<Attachment[]>([])
+    const restoredCaret = ref(0)
+    mount(ref<string>('agent:main:webchat:a'), ref<string>(''), {
+      references: restoredRefs,
+      attachments: restoredAttachments,
+      selectionStart: restoredCaret,
+    })
+    await nextTick()
+
+    expect(restoredRefs.value).toEqual([
+      expect.objectContaining({ kind: 'skill', id: 'pdf-processing' }),
+    ])
+    expect(restoredAttachments.value).toEqual([
+      expect.objectContaining({ kind: 'staged', local_id: 7, file_uuid: 'file-7' }),
+    ])
+    expect(restoredAttachments.value[0]?.file).toBeUndefined()
+    expect(restoredCaret.value).toBe(9)
+  })
+
+  it('keeps reference drafts isolated when switching sessions', async () => {
+    const sessionKey = ref('agent:main:webchat:a')
+    const inputText = ref('')
+    const references = ref<ContextRefItem[]>([])
+    mount(sessionKey, inputText, { references })
+    references.value = [{ kind: 'mcp', id: 'filesystem', label: 'filesystem' }]
+    await nextTick()
+
+    sessionKey.value = 'agent:main:webchat:b'
+    await nextTick()
+    expect(references.value).toEqual([])
+
+    references.value = [{ kind: 'plugin', id: 'office', label: 'office' }]
+    await nextTick()
+    sessionKey.value = 'agent:main:webchat:a'
+    await nextTick()
+    expect(references.value).toEqual([
+      expect.objectContaining({ kind: 'mcp', id: 'filesystem' }),
+    ])
+  })
+
+  it('marks deleted reference targets explicitly after restoration instead of dropping them', async () => {
+    const sessionKey = ref('agent:main:webchat:a')
+    const inputText = ref('')
+    const references = ref<ContextRefItem[]>([])
+    const first = mount(sessionKey, inputText, { references })
+    references.value = [{ kind: 'skill', id: 'deleted-skill', label: 'deleted-skill' }]
+    await nextTick()
+    first.scope.stop()
+
+    const restored = ref<ContextRefItem[]>([])
+    mount(ref<string>('agent:main:webchat:a'), ref<string>(''), {
+      references: restored,
+      validateReferences: async refs => refs.map(ref => ({
+        ...ref,
+        unavailable: ref.id === 'deleted-skill',
+        unavailableReason: ref.id === 'deleted-skill' ? 'Skill no longer exists' : undefined,
+      })),
+    })
+    await nextTick()
+    await Promise.resolve()
+    await nextTick()
+
+    expect(restored.value).toEqual([
+      expect.objectContaining({
+        kind: 'skill',
+        id: 'deleted-skill',
+        unavailable: true,
+        unavailableReason: 'Skill no longer exists',
+      }),
+    ])
   })
 })

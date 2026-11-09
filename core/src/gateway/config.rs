@@ -19,6 +19,36 @@ use crate::persistence::config::Config;
 /// 后者能看到前者的结果，不再互相覆盖。
 static CONFIG_WRITE_LOCK: Mutex<()> = Mutex::new(());
 
+fn persist_api_key_patch(provider: &str, value: &str) -> Result<(), String> {
+    if !value.is_empty() {
+        return Config::write_env_key_for_active(provider, value)
+            .map(|_| ())
+            .ok_or_else(|| "API Key 写入 .env 失败，配置未保存".to_string());
+    }
+
+    let active = Config::active_profile_identity()
+        .filter(|(_, active_provider, _)| active_provider.eq_ignore_ascii_case(provider.trim()));
+    let (slot, existed, removed) = if let Some((id, _, _)) = active {
+        let slot = Config::env_slot_name(&id);
+        let existed = Config::read_env_vars()
+            .get(&slot)
+            .is_some_and(|value| !value.is_empty());
+        let removed = Config::remove_env_key_slot(&id);
+        (slot, existed, removed)
+    } else {
+        let slot = "MARGUERITE_API_KEY".to_string();
+        let existed = Config::read_env_vars()
+            .get(&slot)
+            .is_some_and(|value| !value.is_empty());
+        let removed = Config::remove_env_key();
+        (slot, existed, removed)
+    };
+    if existed && !removed {
+        return Err(format!("API Key 从 .env 的 {slot} 槽删除失败，配置未保存"));
+    }
+    Ok(())
+}
+
 /// 改写**进程级全局**配置目录的用例必须串行。
 ///
 /// `Config::set_config_dir_override` 是全局状态，而 libtest 默认多线程并行：
@@ -35,11 +65,114 @@ fn lock_config_dir_for_test() -> std::sync::MutexGuard<'static, ()> {
         .unwrap_or_else(|e| e.into_inner())
 }
 
+/// 超时值的健壮解析：前端可能发 number，也可能发表单字符串（`"120"`）。
+///
+/// 非正数/无法解析一律返回 `None`（不改配置），绝不用 0 表示「无超时」——
+/// 执行侧 `model::llm` 里 0 表示走默认值，用户显式清空不应被误读成无限等待。
+fn parse_timeout_secs(raw: &Value) -> Option<u64> {
+    let secs = raw
+        .as_u64()
+        .or_else(|| raw.as_str().and_then(|s| s.trim().parse::<u64>().ok()))?;
+    (secs > 0).then_some(secs)
+}
+
+/// Rust 侧**真正认识**的补丁叶子键（点路径）。
+///
+/// 只服务于 `changed=false` 时诚实回报 `ignoredKeys`：前端/侧车可以据此区分
+/// 「已落地但值没变」与「Rust 根本没认这个键」。新增接收分支时必须同步这里，
+/// 否则会把已生效的键误报为忽略（宁缺勿滥：只列确定没认的）。
+const RECOGNIZED_PATCH_KEYS: &[&str] = &[
+    "naming.enabled",
+    "privacy.disable_network_observability",
+    "memory.auto_capture_enabled",
+    "memory.dream.enabled",
+    "memory.dream.auto_schedule",
+    "memory.embedding.backend",
+    "memory.embedding.model",
+    "context.compaction.enabled",
+    "context.compaction.auto",
+    "context.compaction.threshold_ratio",
+    "context.compaction.headroom_tokens",
+    "context.compaction.retain_ratio",
+    "context.compaction.output_reserve_tokens",
+    "context.handoff.enabled",
+    "context.handoff.new_session_inject",
+    "context.handoff.ratio",
+    "squilla_router.enabled",
+    "squilla_router.visual_mode",
+    "squilla_router.self_learning.enabled",
+    "model.provider",
+    "model.model_name",
+    "model.base_url",
+    "model.api_key",
+    "model.timeout_secs",
+    "guard.syntax",
+    "guard.semantic",
+    "guard.fact",
+    "guard.contract",
+    "bloom.parallel_enabled",
+    "plan.auto_decompose",
+    "plan.require_approval",
+    "plan.max_steps",
+    "plan.checkpoint_interval_steps",
+    "plan.heartbeat_interval_s",
+    "plan.step_timeout_secs",
+    "model_routing.mode",
+    "model_routing.fusionModel",
+    "model_routing.fusion_model",
+    "model_routing.crossProviderTiers",
+    "model_routing.cross_provider_tiers",
+    "model_routing.candidateModels",
+    "model_routing.candidate_models",
+    "log.level",
+    "control_ui.default_locale",
+    "permissions.default_mode",
+    "skills.coding_mode",
+    "llm_request_timeout_seconds",
+];
+
+/// 把嵌套补丁对象摊平成点路径叶子（`{a:{b:1}}` → `["a.b"]`）。
+fn collect_patch_leaves(
+    patches: &serde_json::Map<String, Value>,
+    prefix: &str,
+    out: &mut Vec<String>,
+) {
+    for (key, value) in patches {
+        let path = if prefix.is_empty() {
+            key.clone()
+        } else {
+            format!("{prefix}.{key}")
+        };
+        match value {
+            Value::Object(map) if !map.is_empty() => collect_patch_leaves(map, &path, out),
+            _ => out.push(path),
+        }
+    }
+}
+
+/// 本次补丁里 Rust 没认的键（点路径）。`changed=false` 时用于诚实回报。
+fn ignored_patch_keys(patches: &serde_json::Map<String, Value>) -> Vec<String> {
+    let mut leaves = Vec::new();
+    collect_patch_leaves(patches, "", &mut leaves);
+    leaves
+        .into_iter()
+        .filter(|path| !RECOGNIZED_PATCH_KEYS.contains(&path.as_str()))
+        .collect()
+}
+
 /// `config.get`（Rust 离线回退）：返回当前配置快照。
 ///
 /// 每次读取都从磁盘重载，保证 `config.patch.safe` 落盘后立即可见。
 pub(crate) fn config_get(ctx: &GatewayContext) -> Value {
     let cfg = Config::load().unwrap_or_else(|_| ctx.config.clone());
+    let mut effective = crate::model::selector::apply_effective_model(&cfg);
+    if Config::active_profile_identity().is_some() {
+        if let Ok(selector) = crate::model::selector::ModelSelector::load() {
+            if let Some(profile) = selector.registry().active_profile() {
+                effective.model.wire_api = profile.wire_api;
+            }
+        }
+    }
     // 生效模型以 models.json 的 active 档案为准（与 `ModelRouter` 同一口径）：
     // 否则控制台显示的是 config.yaml 里的旧模型，用户切完看到「没变化」。
     let (eff_provider, eff_model, eff_base_url) =
@@ -82,6 +215,16 @@ pub(crate) fn config_get(ctx: &GatewayContext) -> Value {
                 // 前端只能看到最后一份，于是聊天输入框根本无法提供「云端厂商 /
                 // 自定义 / 本地模型」三档选择。`kind` 是分档的唯一依据，
                 // 此前也从未回传前端（序列化为 cloud/local/custom）。
+                // 有效契约：与 `ModelRouter::build_template_config` 共用同一解析口径。
+                // 同一 provider+model+base_url 可能有多份档案（用户自建 + 内置种子），
+                // 直接回传档案自身的 `capability` 会让前端与真实请求体看到不同契约。
+                let effective_capability = crate::model::selector::resolve_declared_capability_in(
+                    sel.registry(),
+                    &p.provider,
+                    &p.model,
+                    &p.base_url,
+                )
+                .unwrap_or_else(|| p.capability.clone());
                 rows.push(json!({
                     "id": p.id,
                     "provider": p.provider,
@@ -90,8 +233,12 @@ pub(crate) fn config_get(ctx: &GatewayContext) -> Value {
                     "label": p.label,
                     "kind": p.kind,
                     "wire_api": p.wire_api.as_key(),
+                    "capability": effective_capability,
                     "builtin": p.builtin,
                     "active": p.id == active_id,
+                    // 官方下线标注（只读）：前端据此置灰并给出原因，
+                    // 不把已下线模型当作正常可选项。
+                    "deprecated": p.deprecated,
                 }));
             }
         }
@@ -105,7 +252,7 @@ pub(crate) fn config_get(ctx: &GatewayContext) -> Value {
             "provider": eff_provider,
             "model_name": eff_model,
             "base_url": eff_base_url,
-            "api_key_configured": !cfg.model.api_key.is_empty(),
+            "api_key_configured": !effective.model.api_key.is_empty(),
         },
         "llm": {
             "provider": eff_provider,
@@ -113,10 +260,10 @@ pub(crate) fn config_get(ctx: &GatewayContext) -> Value {
             "base_url": eff_base_url,
             // 密钥绝不回传前端：仅暴露是否已配置（E3/K1 凭证护栏）
             "api_key": "",
-            "api_key_configured": !cfg.model.api_key.is_empty(),
+            "api_key_configured": !effective.model.api_key.is_empty(),
             // 当前请求协议（`chat` / `responses`）。前端与 doctor 据此解释
             // "为什么请求打到了 /v1/responses"；不暴露它就只能靠翻配置文件。
-            "wire_api": cfg.model.wire_api.as_key(),
+            "wire_api": effective.model.wire_api.as_key(),
         },
         "llm_profiles": llm_profiles,
         // 附加（非破坏性）：按档案 id 列的完整清单，供聊天输入框的模型选择器分档。
@@ -145,15 +292,28 @@ pub(crate) fn config_get(ctx: &GatewayContext) -> Value {
                 "enabled": cfg.dream.enabled,
                 "auto_schedule": cfg.dream.auto_schedule,
             },
+            // 前端写的是 `memory.embedding.backend/model`（useSetupCapabilitiesForm），
+            // 而引擎读的是 `embeddings.backend/model`（kb::gateway / memory::embedding）。
+            // 这里给一个**只读镜像**，让前端读到的一定等于自己写进去的，不再两套名字永不同源。
+            "embedding": {
+                "backend": cfg.embeddings.backend,
+                "model": cfg.embeddings.model,
+            },
+        },
+        // 顶层 dream 与 memory.dream 并存：两处都给，避免前端读哪个键的行为分叉。
+        "dream": {
+            "enabled": cfg.dream.enabled,
+            "auto_schedule": cfg.dream.auto_schedule,
         },
         "squilla_router": {
             "self_learning": {
-                "enabled": cfg.squilla_router.enabled,
+                "enabled": cfg.squilla_router.self_learning.enabled,
             },
             "enabled": cfg.squilla_router.enabled,
             "preset_binding": "follow_primary",
             "default_tier": "",
-            "visual_mode": "",
+            // 回读真实写入值（此前硬编码 ""，前端保存后重载永远是空串）。
+            "visual_mode": cfg.squilla_router.visual_mode,
             // 离线回退必须回读自己写入的镜像值，否则设置页保存后重载会回弹为 false。
             "cross_provider_tiers": cfg.model_routing.cross_provider_tiers,
             "tiers": {},
@@ -169,6 +329,7 @@ pub(crate) fn config_get(ctx: &GatewayContext) -> Value {
         },
         "skills": {
             "skills_dir": cfg.skills.skills_dir,
+            "coding_mode": cfg.skills.coding_mode,
         },
         "log": {
             "level": cfg.log.level,
@@ -215,6 +376,18 @@ pub(crate) fn config_get(ctx: &GatewayContext) -> Value {
             "candidateModels": cfg.model_routing.candidate_models,
             "crossProviderTiers": cfg.model_routing.cross_provider_tiers,
         },
+        // 权限档位（前端「完全权限」开关写 `permissions.default_mode`）。
+        // 此前 config.get 完全没有这段投影 → 前端读不回、只能靠默认值假装成功。
+        "permissions": {
+            "default_mode": cfg.permissions.default_mode,
+        },
+        // 以下段此前只有写侧/patch 侧认识，config.get 的 json! 投影整段缺失，
+        // 设置页读到的永远是 undefined（保存后重载回弹的根因之一）。
+        // 直接复用结构体自身的 Serialize，避免手写投影再次漂移。
+        "context": serde_json::to_value(&cfg.context).unwrap_or(Value::Null),
+        "embeddings": serde_json::to_value(&cfg.embeddings).unwrap_or(Value::Null),
+        "gateway": serde_json::to_value(&cfg.gateway).unwrap_or(Value::Null),
+        "plugins": serde_json::to_value(&cfg.plugins).unwrap_or(Value::Null),
         // 计划执行配置（WebUI 设置页「计划与审批」据此渲染；`require_approval`
         // 是计划执行前的硬审批闸门开关，见 `core/src/plan/runner.rs`）
         "plan": plan_json(&cfg),
@@ -240,8 +413,14 @@ pub(crate) fn plan_json(cfg: &Config) -> Value {
 /// `~/.marguerite/config.yaml`**。两者不是同一个文件，于是设置页会「读到 A、改到 B」，
 /// 开关看起来生效、引擎毫无变化。这里给出一对**同源**的 Rust 读写口。
 pub(crate) fn config_plan_get(_ctx: &GatewayContext) -> Value {
-    let cfg = Config::load().unwrap_or_default();
-    json!({ "ok": true, "plan": plan_json(&cfg), "source": "config.yaml" })
+    match Config::load() {
+        Ok(cfg) => json!({ "ok": true, "plan": plan_json(&cfg), "source": "config.yaml" }),
+        Err(error) => json!({
+            "ok": false,
+            "error": format!("计划配置读取失败: {error}"),
+            "source": "config.yaml",
+        }),
+    }
 }
 
 /// `config.plan.set`：写计划执行配置到 `~/.marguerite/config.yaml`（Rust-first）。
@@ -251,11 +430,24 @@ pub(crate) fn config_plan_get(_ctx: &GatewayContext) -> Value {
 /// 演化出不同的「改没改」判定。
 pub(crate) fn config_plan_set(ctx: &GatewayContext, params: &Value) -> Value {
     let mut out = config_patch_local(ctx, &json!({ "patches": { "plan": params } }));
-    if let Some(obj) = out.as_object_mut() {
-        obj.insert(
-            "plan".to_string(),
-            plan_json(&Config::load().unwrap_or_default()),
-        );
+    match Config::load() {
+        Ok(cfg) => {
+            if let Some(obj) = out.as_object_mut() {
+                obj.insert("plan".to_string(), plan_json(&cfg));
+            }
+        }
+        Err(error) => {
+            if let Some(obj) = out.as_object_mut() {
+                obj.insert("planReadError".to_string(), json!(error.to_string()));
+                if obj.get("ok").and_then(Value::as_bool) == Some(true) {
+                    obj.insert("ok".to_string(), json!(false));
+                    obj.insert(
+                        "error".to_string(),
+                        json!(format!("配置已保存，但计划配置回读失败: {error}")),
+                    );
+                }
+            }
+        }
     }
     out
 }
@@ -263,11 +455,19 @@ pub(crate) fn config_plan_set(ctx: &GatewayContext, params: &Value) -> Value {
 /// `config.patch` / `config.patch.safe` 的 Rust 本地实现。
 ///
 /// 将 dot-path 补丁落到内存 Config 并持久化到 `config.yaml`。
-pub(crate) fn config_patch_local(ctx: &GatewayContext, params: &Value) -> Value {
+pub(crate) fn config_patch_local(_ctx: &GatewayContext, params: &Value) -> Value {
     // 写锁必须先于 `Config::load()`：整段读改写（load → 改 → save）串行化后，
     // 后到的写能看到前一个写的落盘结果，不再互相整份覆盖。
     let _guard = CONFIG_WRITE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let mut cfg = Config::load().unwrap_or_else(|_| ctx.config.clone());
+    let mut cfg = match Config::load() {
+        Ok(cfg) => cfg,
+        Err(error) => {
+            return json!({
+                "ok": false,
+                "error": format!("配置读取失败，未应用补丁: {error}"),
+            })
+        }
+    };
     let changed = Cell::new(false);
     let mut linked: Vec<String> = Vec::new();
     let mut restart_required = false;
@@ -351,6 +551,24 @@ pub(crate) fn config_patch_local(ctx: &GatewayContext, params: &Value) -> Value 
             apply_bool(dream, "enabled", &mut cfg.dream.enabled);
             apply_bool(dream, "auto_schedule", &mut cfg.dream.auto_schedule);
         }
+        // 前端契约名 `memory.embedding.*` → 引擎真源 `embeddings.*`（两套名字必须同源）。
+        if let Some(embedding) = memory.get("embedding").and_then(Value::as_object) {
+            apply_str(embedding, "backend", &mut cfg.embeddings.backend);
+            if let Some(v) = embedding.get("model") {
+                let next = match v {
+                    Value::Null => Some(None),
+                    Value::String(s) if s.trim().is_empty() => Some(None),
+                    Value::String(s) => Some(Some(s.clone())),
+                    _ => None,
+                };
+                if let Some(next) = next {
+                    if cfg.embeddings.model != next {
+                        cfg.embeddings.model = next;
+                        changed.set(true);
+                    }
+                }
+            }
+        }
     }
     // 上下文压缩/交接（`context.compaction.*` / `context.handoff.*`）。
     // 阈值全部是**窗口比例**，不写固定 token 数：固定硬数会扼杀长上下文模型。
@@ -390,10 +608,14 @@ pub(crate) fn config_patch_local(ctx: &GatewayContext, params: &Value) -> Value 
         }
     }
     if let Some(router) = patches.get("squilla_router").and_then(Value::as_object) {
+        // 顶层 `enabled` 与 `self_learning.enabled` 是两条独立轴：各自写各自的槽，
+        // 老 YAML（只有 enabled）与新前端（只写 self_learning）都能读回自己那份。
+        apply_bool(router, "enabled", &mut cfg.squilla_router.enabled);
+        apply_str(router, "visual_mode", &mut cfg.squilla_router.visual_mode);
         if let Some(sl) = router.get("self_learning").and_then(Value::as_object) {
-            let prev = cfg.squilla_router.enabled;
-            apply_bool(sl, "enabled", &mut cfg.squilla_router.enabled);
-            if !prev && cfg.squilla_router.enabled {
+            let prev = cfg.squilla_router.self_learning.enabled;
+            apply_bool(sl, "enabled", &mut cfg.squilla_router.self_learning.enabled);
+            if !prev && cfg.squilla_router.self_learning.enabled {
                 if !cfg.dream.enabled {
                     cfg.dream.enabled = true;
                     changed.set(true);
@@ -424,9 +646,19 @@ pub(crate) fn config_patch_local(ctx: &GatewayContext, params: &Value) -> Value 
         // 否则写带归属标记的全局槽；单槽写入会让第二家 provider 覆盖第一家。
         if let Some(v) = model.get("api_key").and_then(Value::as_str) {
             if cfg.model.api_key != v {
+                if let Err(error) = persist_api_key_patch(&cfg.model.provider, v) {
+                    return json!({ "ok": false, "error": error });
+                }
                 cfg.model.api_key = v.to_string();
                 changed.set(true);
-                Config::write_env_key_for_active(&cfg.model.provider, v);
+            }
+        }
+        if let Some(raw) = model.get("timeout_secs") {
+            if let Some(secs) = parse_timeout_secs(raw) {
+                if cfg.model.timeout_secs != secs {
+                    cfg.model.timeout_secs = secs;
+                    changed.set(true);
+                }
             }
         }
     }
@@ -502,6 +734,28 @@ pub(crate) fn config_patch_local(ctx: &GatewayContext, params: &Value) -> Value 
     if let Some(ui) = patches.get("control_ui").and_then(Value::as_object) {
         apply_str(ui, "default_locale", &mut cfg.control_ui.default_locale);
     }
+    // 权限档位（前端「完全权限」开关）：此前完全没有接收分支，patch 命中
+    // changed=false 早退 —— 接口回 ok，但什么也没写（2026-11-08 真机）。
+    if let Some(perms) = patches.get("permissions").and_then(Value::as_object) {
+        apply_str(
+            perms,
+            "default_mode",
+            &mut cfg.permissions.default_mode,
+        );
+    }
+    if let Some(skills) = patches.get("skills").and_then(Value::as_object) {
+        apply_bool(skills, "coding_mode", &mut cfg.skills.coding_mode);
+    }
+    // 前端 `llm_request_timeout_seconds` → 执行侧真源 `model.timeout_secs`。
+    // 前端既可能发 number 也可能发字符串（表单输入），两种都要认。
+    if let Some(raw) = patches.get("llm_request_timeout_seconds") {
+        if let Some(secs) = parse_timeout_secs(raw) {
+            if cfg.model.timeout_secs != secs {
+                cfg.model.timeout_secs = secs;
+                changed.set(true);
+            }
+        }
+    }
 
     // dot-path 形态
     apply_bool(&patches, "naming.enabled", &mut cfg.naming.enabled);
@@ -574,6 +828,50 @@ pub(crate) fn config_patch_local(ctx: &GatewayContext, params: &Value) -> Value 
         "control_ui.default_locale",
         &mut cfg.control_ui.default_locale,
     );
+    apply_str(
+        &patches,
+        "permissions.default_mode",
+        &mut cfg.permissions.default_mode,
+    );
+    apply_bool(&patches, "skills.coding_mode", &mut cfg.skills.coding_mode);
+    apply_str(
+        &patches,
+        "squilla_router.visual_mode",
+        &mut cfg.squilla_router.visual_mode,
+    );
+    apply_bool(
+        &patches,
+        "squilla_router.enabled",
+        &mut cfg.squilla_router.enabled,
+    );
+    apply_str(
+        &patches,
+        "memory.embedding.backend",
+        &mut cfg.embeddings.backend,
+    );
+    if let Some(v) = patches.get("memory.embedding.model") {
+        let next = match v {
+            Value::Null => Some(None),
+            Value::String(s) if s.trim().is_empty() => Some(None),
+            Value::String(s) => Some(Some(s.clone())),
+            _ => None,
+        };
+        if let Some(next) = next {
+            if cfg.embeddings.model != next {
+                cfg.embeddings.model = next;
+                changed.set(true);
+            }
+        }
+    }
+    // 执行侧也接受 `model.timeout_secs`（含字符串形态），与前端别名同源。
+    if let Some(raw) = patches.get("model.timeout_secs") {
+        if let Some(secs) = parse_timeout_secs(raw) {
+            if cfg.model.timeout_secs != secs {
+                cfg.model.timeout_secs = secs;
+                changed.set(true);
+            }
+        }
+    }
 
     // plan.* 的 dot-path 形态（前端既可能发嵌套对象，也可能发扁平点路径）
     {
@@ -610,13 +908,13 @@ pub(crate) fn config_patch_local(ctx: &GatewayContext, params: &Value) -> Value 
     }
 
     {
-        let prev = cfg.squilla_router.enabled;
+        let prev = cfg.squilla_router.self_learning.enabled;
         apply_bool(
             &patches,
             "squilla_router.self_learning.enabled",
-            &mut cfg.squilla_router.enabled,
+            &mut cfg.squilla_router.self_learning.enabled,
         );
-        if !prev && cfg.squilla_router.enabled {
+        if !prev && cfg.squilla_router.self_learning.enabled {
             if !cfg.dream.enabled {
                 cfg.dream.enabled = true;
                 changed.set(true);
@@ -632,7 +930,15 @@ pub(crate) fn config_patch_local(ctx: &GatewayContext, params: &Value) -> Value 
     }
 
     if !changed.get() {
-        return json!({ "ok": true, "restartRequired": false, "changed": false, "linked": [] });
+        // `changed=false` 不等于「全部落地」：前端可能发来 Rust 根本没认的键。
+        // 如实列出它们，让上层（mirror_config_write）能区分「已落地」与「被忽略」。
+        return json!({
+            "ok": true,
+            "restartRequired": false,
+            "changed": false,
+            "linked": [],
+            "ignoredKeys": ignored_patch_keys(&patches),
+        });
     }
 
     match cfg.save() {
@@ -643,6 +949,16 @@ pub(crate) fn config_patch_local(ctx: &GatewayContext, params: &Value) -> Value 
             // 这些走 `config.patch.safe` 的设置全部表现为「保存成功、重启才生效」。
             // 与 `onboarding.*` / `models.routing.set` 保持同一纪律：写盘 + 发布。
             crate::gateway::chat::publish_effective_config(cfg.clone());
+            // 权限档位不能等「下一轮 chat.send」：提权台账是按需读取的，这里同步
+            // 刷新全局默认档位，否则改完权限仍需重启网关才生效。仅当本次补丁确实
+            // 涉及 permissions 时刷新，避免无关写入清掉已有档位。
+            if patches.contains_key("permissions")
+                || patches.contains_key("permissions.default_mode")
+            {
+                let raw = cfg.permissions.default_mode.trim().to_string();
+                crate::guard::elevated::global()
+                    .set_default_mode(if raw.is_empty() { None } else { Some(raw) });
+            }
             let mut res = json!({
                 "ok": true,
                 "restartRequired": restart_required,
@@ -747,6 +1063,15 @@ mod tests {
         let s = serde_json::to_string(&v).unwrap();
         assert!(!s.contains("sk-patch-test-key"), "回读泄露: {s}");
         assert_eq!(v["model"]["api_key_configured"], true);
+
+        let cleared = config_patch_local(
+            &ctx,
+            &json!({ "patches": { "model": { "api_key": "" } } }),
+        );
+        assert_eq!(cleared["ok"], true, "{cleared}");
+        let env = std::fs::read_to_string(tmp_dir.join(".env")).unwrap_or_default();
+        assert!(!env.contains("sk-patch-test-key"), "清空后 .env 仍保留旧密钥");
+        assert_eq!(config_get(&ctx)["model"]["api_key_configured"], false);
 
         let _ = std::fs::remove_dir_all(&tmp_dir);
     }
@@ -1025,6 +1350,336 @@ mod tests {
         assert!(!published.naming.enabled, "生效快照未反映本次修改");
 
         crate::gateway::chat::clear_effective_config();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 每个用例独立的配置目录（避免读写真实 `~/.marguerite`）。
+    fn isolated_dir(tag: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "mgt-{tag}-{}-{}",
+            std::process::id(),
+            uuid::Uuid::new_v4()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    /// `permissions.default_mode`：patch 必须真落盘、config_get 必须读回。
+    ///
+    /// 缺陷背景：`PermissionsConfig` 已存在，但 `config_patch_local` 没有 permissions
+    /// 分支 → patch 命中 `changed=false` 早退，返回 ok 却什么都没写。
+    #[test]
+    fn permissions_default_mode_patch_then_get() {
+        // 本用例会经 config_patch_local 改**进程级**提权全局默认档位（bypass/full）。
+        // 只持 CONFIG_DIR_TEST_LOCK 时，team_kernel_e2e 与提权端点用例读到的
+        // skips_approval_for(...) 会临时变 true（2026-11-09 快闸实测 3 个失败）。
+        let _serial = crate::tests::test_serialization::lock_blocking();
+        let dir = isolated_dir("perm");
+        let _g = lock_config_dir_for_test();
+        Config::set_config_dir_override(dir.clone());
+        let ctx = test_ctx();
+
+        // dot-path 形态（前端实际写法）
+        let res = config_patch_local(
+            &ctx,
+            &json!({ "patches": { "permissions.default_mode": "bypass" } }),
+        );
+        assert_eq!(res["ok"], true, "{res}");
+        assert_eq!(res["changed"], true, "之前这里永远是 false（无接收分支）: {res}");
+        assert_eq!(
+            config_get(&ctx)["permissions"]["default_mode"],
+            "bypass",
+            "config_get 必须投影 permissions 段"
+        );
+        let yaml = std::fs::read_to_string(dir.join("config.yaml")).unwrap();
+        assert!(yaml.contains("default_mode: bypass"), "未落盘: {yaml}");
+
+        // 嵌套对象形态
+        let res = config_patch_local(
+            &ctx,
+            &json!({ "patches": { "permissions": { "default_mode": "full" } } }),
+        );
+        assert_eq!(res["changed"], true, "{res}");
+        assert_eq!(config_get(&ctx)["permissions"]["default_mode"], "full");
+
+        // 同值重复写 → 无变更
+        let res = config_patch_local(
+            &ctx,
+            &json!({ "patches": { "permissions.default_mode": "full" } }),
+        );
+        assert_eq!(res["changed"], false, "{res}");
+
+        // 复位全局单例：不清掉 full，后续持闸用例会读到「默认放行」。
+        crate::guard::elevated::global().set_default_mode(None);
+        assert_eq!(crate::guard::elevated::global().default_mode(), None);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 权限档位必须**保存即生效**：patch 后提权台账的全局默认档位同步刷新，
+    /// 而不是等网关重启（旧实现只在进程启动时读一次 Config）。
+    #[test]
+    fn elevated_default_mode_applies_after_patch() {
+        // 与 permissions_default_mode_patch_then_get 一样写进程级提权默认档位：
+        // 不持串行闸时，「置 full → 断言 → 复位」这段窗口会泄漏给并发用例。
+        let _serial = crate::tests::test_serialization::lock_blocking();
+        let dir = isolated_dir("perm-live");
+        let _g = lock_config_dir_for_test();
+        Config::set_config_dir_override(dir.clone());
+        let ctx = test_ctx();
+
+        let res = config_patch_local(
+            &ctx,
+            &json!({ "patches": { "permissions.default_mode": "full" } }),
+        );
+        assert_eq!(res["ok"], true, "{res}");
+        assert_eq!(
+            crate::guard::elevated::global().default_mode().as_deref(),
+            Some("full"),
+            "patch 后提权默认档位必须立即生效"
+        );
+        assert!(
+            crate::guard::elevated::global().skips_approval_for(Some("no-explicit-mode")),
+            "全局默认 full 应让无显式档位的会话跳过审批"
+        );
+
+        // 复位全局单例（进程级，避免污染其它用例）
+        let _ = config_patch_local(
+            &ctx,
+            &json!({ "patches": { "permissions.default_mode": "" } }),
+        );
+        assert_eq!(crate::guard::elevated::global().default_mode(), None);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// `skills.coding_mode`：前端写入必须能存能读。
+    #[test]
+    fn skills_coding_mode_patch_then_get() {
+        let dir = isolated_dir("skills");
+        let _g = lock_config_dir_for_test();
+        Config::set_config_dir_override(dir.clone());
+        let ctx = test_ctx();
+
+        let res = config_patch_local(
+            &ctx,
+            &json!({ "patches": { "skills.coding_mode": true } }),
+        );
+        assert_eq!(res["ok"], true, "{res}");
+        assert_eq!(res["changed"], true, "{res}");
+        assert_eq!(config_get(&ctx)["skills"]["coding_mode"], true);
+        assert_eq!(
+            config_get(&ctx)["skills"]["skills_dir"],
+            "skills",
+            "既有字段不得被新增字段挤掉"
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// `squilla_router.visual_mode` 不得再硬编码成 ""；self_learning 与顶层
+    /// `enabled` 是两条独立轴，patch 一条不得改写另一条。
+    #[test]
+    fn squilla_router_visual_mode_and_self_learning_are_independent() {
+        let dir = isolated_dir("router");
+        let _g = lock_config_dir_for_test();
+        Config::set_config_dir_override(dir.clone());
+        let ctx = test_ctx();
+
+        let res = config_patch_local(
+            &ctx,
+            &json!({ "patches": { "squilla_router": { "visual_mode": "graph" } } }),
+        );
+        assert_eq!(res["changed"], true, "{res}");
+        assert_eq!(
+            config_get(&ctx)["squilla_router"]["visual_mode"],
+            "graph",
+            "visual_mode 必须回读真实值（此前恒为空串）"
+        );
+
+        // 打开 self_learning，顶层 enabled 不得被连带改写
+        let res = config_patch_local(
+            &ctx,
+            &json!({ "patches": { "squilla_router.self_learning.enabled": true } }),
+        );
+        assert_eq!(res["changed"], true, "{res}");
+        let snapshot = config_get(&ctx);
+        assert_eq!(
+            snapshot["squilla_router"]["self_learning"]["enabled"], true,
+            "{snapshot}"
+        );
+        assert_eq!(
+            snapshot["squilla_router"]["enabled"], false,
+            "self_learning 不得覆盖顶层 enabled（不同轴）: {snapshot}"
+        );
+
+        // 老键单独写，不得连带改写 self_learning
+        let res = config_patch_local(
+            &ctx,
+            &json!({ "patches": { "squilla_router.enabled": true } }),
+        );
+        assert_eq!(res["changed"], true, "{res}");
+        let snapshot = config_get(&ctx);
+        assert_eq!(snapshot["squilla_router"]["enabled"], true, "{snapshot}");
+        assert_eq!(
+            snapshot["squilla_router"]["self_learning"]["enabled"], true,
+            "{snapshot}"
+        );
+        assert_eq!(snapshot["squilla_router"]["visual_mode"], "graph");
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// `llm_request_timeout_seconds` 必须写进执行侧真源 `model.timeout_secs`，
+    /// 且 number / string 两种载荷都认。
+    #[test]
+    fn llm_request_timeout_alias_patches_model_timeout() {
+        let dir = isolated_dir("timeout");
+        let _g = lock_config_dir_for_test();
+        Config::set_config_dir_override(dir.clone());
+        let ctx = test_ctx();
+
+        let res = config_patch_local(
+            &ctx,
+            &json!({ "patches": { "llm_request_timeout_seconds": 150 } }),
+        );
+        assert_eq!(res["changed"], true, "{res}");
+        assert_eq!(config_get(&ctx)["llm_request_timeout_seconds"], 150);
+
+        // 字符串形态（表单输入）
+        let res = config_patch_local(
+            &ctx,
+            &json!({ "patches": { "llm_request_timeout_seconds": "240" } }),
+        );
+        assert_eq!(res["changed"], true, "{res}");
+        assert_eq!(config_get(&ctx)["llm_request_timeout_seconds"], 240);
+        assert_eq!(
+            Config::load().unwrap().model.timeout_secs,
+            240,
+            "必须写到 model.timeout_secs（执行侧唯一真源）"
+        );
+
+        // 非法值（0 / 非数字）不得改配置
+        let res = config_patch_local(
+            &ctx,
+            &json!({ "patches": { "llm_request_timeout_seconds": "abc" } }),
+        );
+        assert_eq!(res["changed"], false, "{res}");
+        assert_eq!(config_get(&ctx)["llm_request_timeout_seconds"], 240);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 前端 `memory.embedding.*` 必须与引擎真源 `embeddings.*` 同源。
+    #[test]
+    fn memory_embedding_alias_patches_embeddings_section() {
+        let dir = isolated_dir("embed");
+        let _g = lock_config_dir_for_test();
+        Config::set_config_dir_override(dir.clone());
+        let ctx = test_ctx();
+
+        let res = config_patch_local(
+            &ctx,
+            &json!({ "patches": {
+                "memory.embedding.backend": "model",
+                "memory.embedding.model": "all-minilm-l6-v2",
+            } }),
+        );
+        assert_eq!(res["ok"], true, "{res}");
+        assert_eq!(res["changed"], true, "{res}");
+        let snapshot = config_get(&ctx);
+        assert_eq!(snapshot["embeddings"]["backend"], "model", "{snapshot}");
+        assert_eq!(
+            snapshot["embeddings"]["model"], "all-minilm-l6-v2",
+            "{snapshot}"
+        );
+        // 只读镜像：前端读自己写的那套名字也拿到同一份值
+        assert_eq!(
+            snapshot["memory"]["embedding"]["backend"], "model",
+            "{snapshot}"
+        );
+        assert_eq!(
+            snapshot["memory"]["embedding"]["model"], "all-minilm-l6-v2",
+            "{snapshot}"
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// config_get 必须补上此前整段缺失的投影：permissions/context/embeddings/
+    /// gateway/plugins/顶层 dream（否则设置页读不到 = 保存后回弹）。
+    #[test]
+    fn config_get_projects_previously_missing_sections() {
+        let dir = isolated_dir("sections");
+        let _g = lock_config_dir_for_test();
+        Config::set_config_dir_override(dir.clone());
+
+        let mut cfg = Config::default();
+        cfg.permissions.default_mode = "on".to_string();
+        cfg.context.compaction.enabled = false;
+        cfg.embeddings.backend = "model".to_string();
+        cfg.embeddings.model = Some("m1".to_string());
+        cfg.gateway.origin_allowlist = vec!["app://custom".to_string()];
+        cfg.plugins.registry_url = "https://example.invalid/index.json".to_string();
+        cfg.dream.enabled = true;
+        cfg.save().unwrap();
+
+        let v = config_get(&test_ctx());
+        assert_eq!(v["permissions"]["default_mode"], "on", "{v}");
+        assert_eq!(v["context"]["compaction"]["enabled"], false, "{v}");
+        assert!(
+            v["context"]["ladder"].is_array(),
+            "context.ladder 应原样序列化: {v}"
+        );
+        assert_eq!(v["embeddings"]["backend"], "model", "{v}");
+        assert_eq!(
+            v["gateway"]["origin_allowlist"][0], "app://custom",
+            "{v}"
+        );
+        assert_eq!(
+            v["plugins"]["registry_url"], "https://example.invalid/index.json",
+            "{v}"
+        );
+        assert_eq!(v["dream"]["enabled"], true, "顶层 dream 必须提供: {v}");
+        assert_eq!(
+            v["memory"]["dream"]["enabled"], true,
+            "memory.dream 镜像保留: {v}"
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// `changed=false` 时必须如实列出 Rust 没认的键（上层据此区分「已落地」与「被忽略」）。
+    #[test]
+    fn ignored_patch_keys_are_reported_when_nothing_changes() {
+        let dir = isolated_dir("ignored");
+        let _g = lock_config_dir_for_test();
+        Config::set_config_dir_override(dir.clone());
+        let ctx = test_ctx();
+
+        let res = config_patch_local(
+            &ctx,
+            &json!({ "patches": {
+                "ui": { "theme": "dark" },
+                "audio.tts.enabled": true,
+            } }),
+        );
+        assert_eq!(res["changed"], false, "{res}");
+        let ignored: Vec<&str> = res["ignoredKeys"]
+            .as_array()
+            .expect("changed=false 必须带 ignoredKeys")
+            .iter()
+            .filter_map(Value::as_str)
+            .collect();
+        assert!(ignored.contains(&"ui.theme"), "{ignored:?}");
+        assert!(ignored.contains(&"audio.tts.enabled"), "{ignored:?}");
+
+        // 未识别键不得被当成「已变更」写入
+        assert!(
+            !dir.join("config.yaml").exists() || !Config::load().unwrap().extra.contains_key("ui"),
+            "忽略键不得被静默写进配置"
+        );
+
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

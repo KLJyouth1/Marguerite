@@ -569,6 +569,28 @@ def test_upload_route_accepts_text_above_inline_threshold() -> None:
     assert response.json()["mime"] == "text/plain"
 
 
+def test_upload_route_bounds_read_by_store_cap(monkeypatch) -> None:
+    from starlette.datastructures import UploadFile
+
+    original_read = UploadFile.read
+    read_sizes: list[int] = []
+    store = UploadStore(marker_dir=None, ttl_seconds=600, max_file_bytes=1024, max_total_bytes=2048)
+
+    async def bounded_read(self, size=-1):
+        read_sizes.append(size)
+        return await original_read(self, size)
+
+    monkeypatch.setattr(UploadFile, "read", bounded_read)
+    with _route_client(store=store) as client:
+        response = client.post(
+            "/api/v1/files/upload",
+            files={"file": ("small.txt", b"small", "text/plain")},
+        )
+
+    assert response.status_code == 200
+    assert read_sizes == [1025]
+
+
 def test_upload_route_rejects_text_above_staged_ceiling() -> None:
     pytest.importorskip("starlette.testclient")
     from starlette.applications import Starlette

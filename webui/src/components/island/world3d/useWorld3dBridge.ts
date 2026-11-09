@@ -4,7 +4,7 @@
  * 方向一（游戏 → Agent）：拾取道具 → agentPromptFor(ctx) → outbox 排队 →
  *   连接就绪后逐条 chat.send（带 clientRequestId/clientMessageId 幂等去重）。
  *   断线不丢：outbox 常驻内存，reconnect 后 flush。
- *   sessionKey 来源：优先显式传入，否则尝试 `session.list` 取首个活跃会话；
+ *   sessionKey 来源：优先显式传入，否则尝试 `sessions.list` 取首个活跃会话；
  *   两者都拿不到 → outbox 保留并诚实上报 pending，**绝不向不存在的会话发送**。
  *
  * 方向二（Agent → 游戏）：ISLAND_TRACKED_EVENTS 逐事件订阅 → scenePulseFor
@@ -93,13 +93,13 @@ export function useWorld3dBridge(options: { sessionKey?: () => string | null } =
 
   // ───────── 方向一：游戏 → Agent（拾取 → chat.send） ─────────
 
-  /** 解析 sessionKey：显式来源优先，否则 session.list 取首个活跃会话。 */
+  /** 解析 sessionKey：显式来源优先，否则 sessions.list 取首个活跃会话。 */
   async function resolveSessionKey(): Promise<string | null> {
     const explicit = options.sessionKey?.() ?? sessionKey.value
     if (explicit) return explicit
     try {
       const list = await rpc.call<{ sessions?: Array<{ sessionKey?: string; session_key?: string; key?: string }> }>(
-        'session.list',
+        'sessions.list',
         {},
       )
       const first = list?.sessions?.[0]
@@ -121,27 +121,40 @@ export function useWorld3dBridge(options: { sessionKey?: () => string | null } =
     void flush()
   }
 
+  let activeFlush: Promise<void> | null = null
+
   async function flush(): Promise<void> {
-    if (outbox.value.length === 0) return
-    const key = await resolveSessionKey()
-    if (!key || !rpc.isConnected) return // 诚实：拿不到会话就不发
-    const pending = [...outbox.value]
-    outbox.value = []
-    for (const item of pending) {
-      try {
-        await rpc.call<ChatSendResult>('chat.send', {
-          message: item.prompt,
-          sessionKey: key,
-          clientRequestId: createClientRequestId(),
-          clientMessageId: item.id,
-          _source: 'island-world3d',
-        })
-        deliveredCount.value += 1
-      } catch {
-        failedCount.value += 1
-        // 失败回队（保持顺序），下次 flush 重试
-        outbox.value = [...outbox.value, item]
+    if (activeFlush) return activeFlush
+    activeFlush = (async () => {
+      if (outbox.value.length === 0) return
+      const key = await resolveSessionKey()
+      if (!key || !rpc.isConnected) return // 诚实：拿不到会话就不发
+      while (outbox.value.length > 0) {
+        const item = outbox.value[0]
+        if (!item) break
+        try {
+          await rpc.call<ChatSendResult>('chat.send', {
+            message: item.prompt,
+            sessionKey: key,
+            clientRequestId: createClientRequestId(),
+            clientMessageId: item.id,
+            _source: 'island-world3d',
+          })
+          // 仅在真实送达后出队；并发 flush 共享同一 Promise，不会重复发送或乱序。
+          outbox.value = outbox.value.filter(candidate => candidate.id !== item.id)
+          deliveredCount.value += 1
+        } catch (error) {
+          failedCount.value += 1
+          console.warn('[island-world3d] chat.send 失败，拾取委托留在队首等待重试', error)
+          // 失败保留在队首，后续 flush 再试；后续条目不得越过它。
+          break
+        }
       }
+    })()
+    try {
+      await activeFlush
+    } finally {
+      activeFlush = null
     }
   }
 

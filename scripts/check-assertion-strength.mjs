@@ -354,6 +354,7 @@ function runCheck(opts) {
   console.log(`[scan] 测试文件: TS ${totals.ts.files} / Python ${totals.py.files} / Rust ${totals.rust.files}`)
   console.log(`[scan] 断言: TS ${totals.ts.assertions} / Python ${totals.py.assertions} / Rust ${totals.rust.assertions}`)
   console.log(`[scan] 用例: TS ${totals.ts.cases} / Python ${totals.py.cases} / Rust ${totals.rust.cases}`)
+  console.log(`SCANNED=${files.length}`)
 
   if (langs.size === 0) {
     console.error('[FAIL] 一个测试文件都没扫到：扫描根或判据失效（拒绝静默通过）')

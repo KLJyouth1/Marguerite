@@ -3,6 +3,12 @@
 > 依据项目 SOP（memory 系统 · 通道二）维护。只追加 + 就地关闭（OPEN → RESOLVED，补 Resolution）。
 > 每次 Phase 开始时自动复现未决项到工作上下文最前面，逐条判断能否关闭。
 
+## 2026-11-06 用户拍板（就地关闭）
+
+| Date | Decision | Constraints | Resolution | Status |
+|------|----------|-------------|------------|--------|
+| 2026-11-06 | 把「单机桌面 + 静态官网」扩展为带登录 / 支付 / 配额的多租户后端 | 原 `session-asset-architecture.md:13/:166` 静态官网红线；HarnessMM 硬条件：省 token 但不省必要部署 / 执行效果，产出质量还要提高 | 本地优先 + 云端控制面混合；tenant 三层 RLS 隔离；质量守恒写成不可交易的硬约束 I1/I2/I3 | RESOLVED（见 [质量守恒架构设计 §0](../design/2026-11-06-multitenant-quality-harness.md)） |
+
 | Date | Source | Open Item | Related Constraints | Current Leaning | Blocked By | Resolves When | Status |
 |------|--------|-----------|---------------------|-----------------|------------|---------------|--------|
 | 2026-08-07 | Phase E 收尾 | A 桶：KB 三件套(graph/denoiser/integrity) + security L2/L3(malware/guardrail) 落地登记 | 治理双闭环 + 编排器离线 analyze | 已实装并补登记到能力注册表 | — | 代码勘察 + 测试判定完成 | RESOLVED |
@@ -96,6 +102,23 @@
 - **M2（降本内核）**：契约完成（usage 40 / omni 20 / dev 8 / routing 8 / prompt_layout 6 / hitcache 6 / bloom_failover 6 / selfcheck 3），但**核心价值 −40% 降耗不可证明**——`bench-30.json`（30 条/25 编程）与 `bench-30-runner.cjs --validate` 均就绪、校验通过，但**零 baseline/optimized 实测数据**（无测量记录）。属**测量缺口**，非代码缺口。
 - **M3（运维闭环）**：契约很强（ops 64 / rollback_policy 8 / ops_dispatch 6），但剩余缺口为**真实 SSH/WS 传输 + 主机池**——需真实主机（外部前置条件）。
 - **综上**：M2、M3 的主价值均被**外部/难证因子**卡住（M2 需真实 LLM 测量运行；M3 需真实主机）。**当前最有价值、纯代码、立即可证的增量**是第二批 backlog **F22 左栏 workspace（分组/新建任务/ pin/archive）**——已基本实装（SidebarConversations.workspaces 13 + ProjectWorkspaceCreateDialog 3 + PickerDialog 20 = 36 passed），方向定为「补齐 F22 收口 + 复验」。
+
+### 待拍板：多租户双实现收敛与证据更正（2026-11-06 23:05 新增）
+
+> 状态：**待主控 / 用户裁决**。只读对比见 `docs/audit/2026-11-06-multitenant-design-convergence.md`；测量缺口登记见 `docs/audit/2026-11-06-measurement-gap-register.md`。
+
+**证据更正**：此前「仓库确无任何多租户代码」的结论只在 Rust `core/` 层成立 —— 侦察漏扫了 `server/`，那里已有 FastAPI（`server/app/main.py`）、`server/db/schema.sql`、`server/app/auth.py`、`server/scripts/migrate.py` 与 `server/tests/multitenant/`。登录 / 支付 / 配额应**复用既有 FastAPI 扩展**，而非「从零建」。另：`prompt_cache_audit` 的判定早已由 `prompt_contract.rs::PromptAssembly::diff()` 消费，「未接线」为声明漂移，已由 `scripts/check_wiring_claims.py` 对账守卫修复。
+
+同一概念现有两套落盘设计：本会话上轮 `docs/design/multitenant-v1.sql`（Rust core / SQLite 十表）与并行会话 `docs/design/multitenant/00–08` + 既有 `server/`（`mt_*` 表）。四项待拍板：
+
+1. 租户主键以 `mt_orgs.id` 还是另立全局 `tenant_id` 为准？质量回执域如何映射？
+2. `quota_ledger` 的「验证预算」并入 `mt_quota_ledger` 的方式（新增 unit / 独立列 / 独立账本）？
+3. 本会话 DDL 的前五表是「废弃」还是「保留为本地离线降级态」？离线时本地执行是否需要最小租户标识？
+4. 支付渠道与结算主体、付费锚点组合、断网时推理算力来源与权益吊销窗口（沿用上轮未拍板项）。
+
+**裁决前不得**：把任一套表作为全量租户模型提交、让官网或 RPC 引用其中一套、合并成第三套「统一 schema」（那只会制造第三份权威）。
+
+**另需主控裁决（独立评审 D2，2026-11-06 23:05 追加）**：本轮新增的 `scripts/check_wiring_claims.py`、`scripts/calibrate_quality_gate.py`、`scripts/check_quality_gate.py`、`scripts/verify_multitenant_ddl.py` **均未接入 `scripts/verify.sh` 的任何模式**，当前靠一次性人工执行，把声明改回去时 `--all` 全绿也不会发现。是否接入共享门禁、或以「新增 H 轴」方式并入 `audit-wiring.py` 棘轮（会改 `RATCHET_KEYS` 与 `--update-baseline` payload），属共享门禁变更，需主控裁决；裁决前不得把守卫称作「持续生效的硬闸」。见 `docs/audit/2026-11-06-measurement-gap-register.md` G9。
 
 ## 相关 ADR
 - ADR-001: 原生 egui 桌面 + ratatui TUI 双前端（Phase D，已 Accepted）

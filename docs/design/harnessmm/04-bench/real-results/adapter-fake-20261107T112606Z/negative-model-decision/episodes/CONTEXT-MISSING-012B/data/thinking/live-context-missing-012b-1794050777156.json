@@ -1,0 +1,26 @@
+{
+  "session_key": "live-context-missing-012b-1794050777156",
+  "effort": "Off",
+  "updated_at": 1794050777,
+  "history": [
+    {
+      "effort": "Off",
+      "source": "session",
+      "at": 1794050777,
+      "note": "chat.send effort"
+    },
+    {
+      "effort": "Off",
+      "source": "request",
+      "at": 1794050777,
+      "note": "model=scripted-no-model task=turn-07ecd3a9-f571-4073-9764-5a1358f27fbd"
+    }
+  ],
+  "anchors": {
+    "mode": "agent",
+    "workspace": "D:\\Downloads\\Marguerite\\docs\\design\\harnessmm\\04-bench\\real-results\\adapter-fake-20261107T112606Z\\negative-model-decision\\episodes\\CONTEXT-MISSING-012B\\workspace",
+    "last_request_at": 1794050777,
+    "tool_schema_digest": null
+  },
+  "version": 1
+}

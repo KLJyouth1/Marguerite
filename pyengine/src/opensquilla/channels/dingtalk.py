@@ -20,6 +20,7 @@ import socket
 import time
 from collections import OrderedDict
 from collections.abc import AsyncIterator
+from concurrent.futures import Future
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
@@ -83,6 +84,7 @@ FATAL_ERROR_CLASSES: tuple[str, ...] = (
 
 _DINGTALK_AUTH_INVALID_MESSAGE = "凭证无效：检查 DingTalk AppKey/AppSecret"
 _STREAM_STOP_TIMEOUT_S = 5.0
+_CALLBACK_ENQUEUE_TIMEOUT_S = 10.0
 _STREAM_CANCEL_GRACE_S = 0.25
 
 
@@ -908,13 +910,25 @@ def _build_callback_handler_class() -> type:
             super().__init__()
             self._channel = channel
 
+        async def raw_process(self, callback_message: Any) -> Any:  # type: ignore[override]
+            # dingtalk-stream 0.24's base implementation discards process()'s
+            # return value and always ACKs STATUS_OK. Preserve its worker-thread
+            # behavior while propagating parse/enqueue failure to the provider.
+            code, message = await asyncio.to_thread(self.process, callback_message)
+            ack = AckMessage()
+            ack.code = code
+            ack.headers.message_id = callback_message.headers.message_id
+            ack.headers.content_type = "application/json"
+            ack.message = message
+            ack.data = callback_message.data
+            return ack
+
         def process(self, callback_message: Any) -> Any:  # type: ignore[override]
-            """SDK contract: ``AsyncChatbotHandler.raw_process`` submits this
-            method to a ``ThreadPoolExecutor`` and never awaits it.
-            The method MUST therefore be sync.
-            We hop back to the channel's event loop via
-            ``call_soon_threadsafe`` to deliver the parsed message into
-            the asyncio queue safely from the worker thread.
+            """Run in a worker thread, then enqueue on the channel's event loop.
+
+            ``raw_process`` waits for the worker result. When a loop is present,
+            this method also waits for the scheduled enqueue to finish so an
+            actual queue failure is reflected in the provider ACK.
             """
             try:
                 msg = ChatbotMessage.from_dict(callback_message.data)
@@ -923,13 +937,25 @@ def _build_callback_handler_class() -> type:
                 if parsed is not None:
                     loop = self._channel._loop
                     if loop is not None:
-                        loop.call_soon_threadsafe(self._channel.enqueue, parsed)
+                        delivered: Future[None] = Future()
+
+                        def _enqueue() -> None:
+                            try:
+                                self._channel.enqueue(parsed)
+                            except BaseException as exc:
+                                delivered.set_exception(exc)
+                            else:
+                                delivered.set_result(None)
+
+                        loop.call_soon_threadsafe(_enqueue)
+                        delivered.result(timeout=_CALLBACK_ENQUEUE_TIMEOUT_S)
                     else:
                         # Same-thread fallback (covers tests that invoke the
                         # handler directly without going through ``start_forever``).
                         self._channel.enqueue(parsed)
-            except Exception as exc:  # pragma: no cover — defensive
+            except Exception as exc:
                 log.error("dingtalk.dispatch_error", error=str(exc))
+                return AckMessage.STATUS_SYSTEM_EXCEPTION, "callback processing failed"
             return AckMessage.STATUS_OK, "OK"
 
     return _Handler

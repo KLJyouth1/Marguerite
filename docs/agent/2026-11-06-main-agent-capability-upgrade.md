@@ -617,3 +617,51 @@ cargo test -p marguerite-core --lib governance::completion_gate::tests
 5. 先跑目标集成测试，再跑相关模块测试与 core lib；只有这些证据都绿后才运行 `VERIFY_STRICT=1 bash scripts/verify.sh --core`。strict 下任何 SKIP 都必须具名处理，不能用“跳过不算失败”继续放行。
 
 P0-1 与 P0-2/P0-3 没有类型级依赖，以上顺序不是架构强迫，而是为了**先止泄漏、再堵假产物、最后改报告口径，并始终避免把未完成用例提前接入全量门禁**。
+
+## 12. Agent Chat UI 七类能力对照（只读评审）
+
+> 本节按用户列出的 Agent Chat UI 能力项核对当前工作树，不把截图里的存在性当成 Marguerite 已具备。
+> 本轮只读与补设计，没有继续 A/B 代码接线，也没有 commit。状态只描述代码与入口是否真实可达，不用测试数量代替产品能力。
+
+### 12.1 对照表
+
+| 能力项 | 现状 | 可核对证据 | 缺口性质 |
+|---|---|---|---|
+| Thread 独立状态 / 上下文 / 工具执行快照 | **部分实现** | 分支实现声明父会话只读并复制转录/上下文：`core/src/session/fork.rs:4-21`；按会话隔离的工作区 SideGit：`core/src/session/rollback.rs:60-76`。但分支明确不复制预压缩快照：`core/src/session/fork.rs:351`，且未复制 SideGit / 未完成工具批次。 | **产品语义未闭合**：独立转录与上下文有，完整工具执行现场没有；不能把 fork 当成带副作用现场的确定性分支。 |
+| fork / 回溯 / 重放 / 断点续跑 | **部分实现；其中 resume/replay 入口只有形式动作** | Rust RPC 与 dispatch：`core/src/gateway/assistant.rs:195-297`、`core/src/gateway/methods.rs:2642-2645`；fork 后真实导航到子会话：`webui/src/composables/chat/useChatForkController.ts:221-234`。真正的工具级断点恢复：`core/src/agent/turn_checkpoint.rs:5-29`、`core/src/agent/stream_loop.rs:454-489`。但抽屉里的 resume/replay 只发 RPC 后弹 toast，没有恢复 UI 状态或播放器：`webui/src/components/sessions/SessionInspectDrawer.vue:280-307`。 | **后端有、产品动作不完整**。fork 与 `chat.retry` 是真能力；resume/replay 的可视化动作未闭环；任意节点重跑也不存在，时间轴明确 `rerun=false`：`core/src/gateway/session_timeline.rs:20-28`。 |
+| 工具调用可视化分层 | **部分实现** | 思考原文、复制与折叠：`webui/src/components/chat/parts/ReasoningPart.vue:1-47`；工具入参/输出/耗时/详情展开：`webui/src/components/run/RunTrace.vue:149-205`；转录导出保留 `thinking/tool_input/tool_output/elapsed_ms`：`core/src/gateway/sessions_portability.rs:67-76`。 | **不是缺底层数据，而是缺分层契约**：没有普通/高级两套明确呈现策略，也没有完整错误栈/因果链视图；普通用户和高级用户看到的是同一套可展开原始信息。 |
+| 完成后自动返回可下载资源链接（交付卡） | **已实现** | 助手消息自动挂产物列表：`webui/src/components/chat/AssistantMessage.vue:198-207`；卡片提供 Open/Download：`webui/src/components/chat/ArtifactChip.vue:47-98`；实际下载带同源会话头与 Bearer：`webui/src/composables/chat/useChatArtifactShareController.ts:99-125`；交付回执：`webui/src/components/chat/DeliveryReceiptCard.vue:35-121`。 | 无阻断性缺口。应继续保证只列真实落盘文件，不能退化为模型自报路径。 |
+| 「新建助手」绑定 Skill / 权限 / 缓存 / 配额 | **部分实现** | 记录有 tools/skills/system_prompt/workspace/model：`core/src/agent/store.rs:20-44`；现有抽屉可编辑：`webui/src/views/AgentsView.vue:189-228`。关键限制：tools 只是提示词里的偏好，不是可用性/权限裁决：`core/src/agent/store.rs:572-575`。 | **产品能力缺失，不只是 UI 缺字段**：没有独立 permission policy、cache policy、quota 字段与执行期裁决。新增输入框不会自动变成权限或预算。 |
+| 全链路 Trace | **部分实现** | 时间轴聚合工具、审批、编排、失败与耗时：`core/src/gateway/session_timeline.rs:109-145`；预算记录 prompt/completion/tool/steps：`core/src/agent/energy_budget.rs:411-441`、`core/src/agent/energy_budget.rs:527-568`；UI 有 RunTrace：`webui/src/components/run/RunTrace.vue:10-58`。但 `Envelope::new` 每条事件生成新的随机 trace_id：`core/src/events/envelope.rs:310-320`。 | **缺因果关联模型**：有事件流和会话时间轴，没有贯穿 turn/round/tool 的稳定 traceId/spanId/parentSpanId；也没有逐步 token 的统一 span 台账。 |
+| 文件上传 | **已实现（依赖 Python 侧车在线）** | 前端 multipart POST：`webui/src/composables/chat/useChatAttachments.ts:228-243`；Rust 通配代理：`core/src/gateway/server.rs:304-310`；上传走流式超时档：`core/src/gateway/sidecar_proxy.rs:62-79`；新旧会话头都接受：`pyengine/src/opensquilla/gateway/session_key.py:14-36`。 | 不是只有界面。侧车离线时必须如实显示不可用，不能把 501 包装成上传成功；不需要为“原生 Rust”再写一套重复实现。 |
+| SSE 流式输出 | **零实现（作为 Marguerite 服务端输出协议）；WebSocket 流式已实现** | 只有通用 `Envelope::to_sse/from_sse` 序列化工具：`core/src/events/envelope.rs:328-340`，生产没有 `Sse::new` 或 `text/event-stream` 路由。真实前端事件经 WS 映射：`core/src/gateway/events.rs:68-97`。 | **协议兼容缺口，不是流式能力缺口**。不应为截图相似而把 WS 重写掉；若第三方客户端必须 SSE，再增加薄适配层。 |
+| MCP 协议接入 | **已实现** | URL/stdio 配置、探测、启停与工具目录：`core/src/gateway/mcp.rs:171-181`、`core/src/gateway/mcp.rs:212-241`、`core/src/gateway/mcp.rs:405-448`；MCP 工具进入真实执行注册表：`core/src/mcp/registry.rs:565-585`、`core/src/mcp/registry.rs:614-639`；完整管理界面：`webui/src/views/McpView.vue:38-100`、`webui/src/views/McpView.vue:125-147`。 | 无需为“支持 MCP”重复建设。后续只补真实 server 互操作与权限回归，不能把管理面 `plugins.mcp.list` 误当模型工具本身。 |
+
+### 12.2 「门禁有、产品点不到」的假绿项
+
+| 假绿项 | 真相 | 优先处理 |
+|---|---|---|
+| `sessions.resume` / `sessions.replay` | 后端与测试存在，抽屉按钮也存在，但按钮只 toast；不恢复工作台状态、不播放帧，用户没有获得对应结果。 | **P0：接通真实动作，或先改成准确的“读取帧”文案，禁止伪 resume/replay。** |
+| SSE | `to_sse` 有 roundtrip 测试，但生产没有 SSE endpoint。 | 不宣称支持 SSE；确需兼容时再做协议适配。 |
+| Agent 的 tools 列表 | UI 能编辑，数据能落盘，但执行期只是提示词偏好，不是权限集。 | 若要叫“权限”，必须接 `guard::approval_policy` 与 ToolCycle；否则改名“工具偏好”。 |
+| 全链路 Trace 的 `trace_id` | 每条事件都有 ID，看似可追踪，实际每条随机，无法把同一 turn 的模型、工具、异常串起来。 | 先修因果 ID，再谈 Trace 可视化增强。 |
+| MemoryHooks | 当前生产构造点不存在；已有测试只能证明直接调用时的脱敏行为。 | 先完成真实会话接线与开/关零写入证据，再记能力。 |
+| PDF 容器校验 | 单测能识别伪 PDF，不等于真实交付链已经拒绝它；本轮工作树的接线尚缺新的四次生产终态证据。 | 不以单测绿宣布交付，先完成真实 runId/终态闭环。 |
+
+### 12.3 改造顺序与影响面
+
+| 优先级 | 改法 | 影响面与验收 |
+|---|---|---|
+| **P0-1 先消灭已知假绿** | 先完成 PDF 必需产物、MemoryHooks 的真实生产接线；不扩新能力。 | `completion_gate.rs` / `plan/runner.rs` / `memory/hooks.rs` 与真实会话调用点。验收必须含伪 PDF 非完成终态、hooks 开关零写入与脱敏 JSONL，不能只跑单测。 |
+| **P0-2 建立因果 Trace** | 给 Envelope 增加显式继承/派生 trace 的构造方式，而不是每次随机；以现有 `session + turn_anchor + round + tool_call_id` 为关联键，把模型请求、工具调用、用量和异常写入同一时间轴。 | `events/envelope.rs`、`agent/stream_loop.rs`、`persistence/session.rs`、`gateway/session_timeline.rs`。UI 复用 `RunTrace.vue` 与 Logs/SessionInspect，不新增页面。验收：同一 turn 的模型/工具/异常共享 traceId，span 有父子关系，token 来自真实 usage。 |
+| **P0-3 让 resume/replay 真产生结果** | `resume` 在现有 SessionInspectDrawer 内恢复消息帧、压缩交接和可继续状态，再跳到既有 ChatView；`replay` 在同一抽屉内做只读逐帧播放，不执行工具、不重新发送。运行中会话必须先确认，避免双 writer。 | `SessionInspectDrawer.vue`、`useSessionInspect.ts`、`session/fork.rs`。验收：不是 toast；断点恢复不重复副作用，回放期间写 RPC 为零。 |
+| **P1-1 补齐助手策略而不仅是人设** | AgentRecord 增加可选 permission/cache/quota 策略（`serde(default)`，不新增既有字面量必填字段）；执行时分别映射到 `guard::approval_policy`、现有 PrefixCache/ToolCache 与 `energy_budget`。 | `agent/store.rs`、ToolCycle、缓存与预算入口、现有 `AgentsView.vue` 抽屉。验收：超限工具被真实拒绝、缓存按策略命中/旁路、配额超限停止并给出原因。 |
+| **P1-2 明确 Thread 的执行现场语义** | fork 默认复制转录与上下文、开启全新工具执行现场；只有显式“带现场分支”才复制 SideGit/turn checkpoint，并先冻结父会话 writer。不得复制审批凭据或重放副作用。 | `session/fork.rs`、`session/rollback.rs`、`agent/turn_checkpoint.rs`。验收：默认 fork 不重放工具；带现场 fork 有唯一 writer 与可核对快照边界。 |
+| **P2 协议兼容按需补 SSE** | 仅当外部客户端确实要求 SSE 时，在现有 WS 事件发布点加一层 `Envelope::to_sse` 适配；不重写主循环、不替换 WS。 | 网关事件出口与协议契约。验收：同一 turn 的 token/tool/done 帧与 WS 语义一致，断连可取消，不能只有 `to_sse` 单测。 |
+
+### 12.4 明确不做
+
+- 不为截图相似度新建 Thread、Trace、Assistant、MCP 页面或路由；全部复用 ChatView、SessionInspectDrawer、LogsView、AgentsView、McpView。
+- 不把 `Envelope::to_sse` 当成 SSE 产品能力，不把随机 trace_id 当成全链路 Trace，不把 tools 文案当成权限。
+- 不为“原生 Rust 文件上传”再造第二套附件库；现有侧车代理已是完整链路，重点是健康状态如实反馈。
+- 不在 Trace 中默认暴露完整秘密、凭据或未脱敏工具入参；高级视图也沿用统一脱敏规则。

@@ -185,6 +185,7 @@ impl LicenseManager {
     }
 
     fn load(&self) {
+        let store_present = Self::snapshot_path().exists() || Self::access_token_path().exists();
         let snapshot = std::fs::read_to_string(Self::snapshot_path())
             .ok()
             .and_then(|raw| serde_json::from_str::<EntitlementSnapshot>(&raw).ok());
@@ -208,6 +209,7 @@ impl LicenseManager {
             }
             Some((snapshot, credential))
         });
+        let loaded_valid = loaded.is_some();
         if let Ok(mut state) = self.lock() {
             if let Some((snapshot, credential)) = loaded {
                 state.snapshot = Some(snapshot);
@@ -218,7 +220,14 @@ impl LicenseManager {
                 state.access_token = None;
                 state.compact_jws = None;
             }
-            state.last_error = None;
+            state.last_error = if !loaded_valid && store_present {
+                Some(LicenseError::new(
+                    "LICENSE_STORE_INVALID",
+                    "本地授权快照不可读或校验失败，请重新激活",
+                ))
+            } else {
+                None
+            };
         }
     }
 
@@ -417,11 +426,13 @@ impl LicenseManager {
         if let Some(invite_code) = invite_code {
             body.insert("invite_code", Value::String(invite_code));
         }
+        let body = serde_json::to_string(&body)
+            .map_err(|error| LicenseError::new("REQUEST_SERIALIZE_FAILED", error.to_string()))?;
         let response = match http_json(
             "POST",
             &format!("{SITE_BASE_URL}/api/license/activate"),
             None,
-            Some(serde_json::to_string(&body).expect("激活请求序列化")),
+            Some(body),
         ) {
             Ok(response) => response,
             Err(failure) => return self.degrade(failure),
@@ -472,7 +483,16 @@ impl LicenseManager {
             return Err(LicenseError::new("AUTH_REVOKED", "授权已失效，请重新激活"));
         }
         let offline_eligible = failure.offline_eligible();
-        self.lock()?.offline_failure_observed = offline_eligible;
+        let error = if offline_eligible {
+            LicenseError::new("NETWORK_UNAVAILABLE", "授权服务暂时不可用")
+        } else {
+            LicenseError::new("HTTP_REJECTED", "授权请求被服务端拒绝")
+        };
+        {
+            let mut state = self.lock()?;
+            state.offline_failure_observed = offline_eligible;
+            state.last_error = Some(error.clone());
+        }
         if offline_eligible {
             let status = self.status()?;
             let state = status
@@ -489,12 +509,7 @@ impl LicenseManager {
                 }));
             }
         }
-        let code = if failure.offline_eligible() {
-            "NETWORK_UNAVAILABLE"
-        } else {
-            "HTTP_REJECTED"
-        };
-        Err(LicenseError::new(code, "授权请求被拒绝或网络不可用"))
+        Err(error)
     }
 
     fn asset_error(&self, failure: HttpFailure) -> LicenseError {
@@ -512,6 +527,12 @@ impl LicenseManager {
             .as_ref()
             .and_then(|body| body.get("code"))
             .and_then(Value::as_str);
+        if server_code == Some("ASSET_TOO_LARGE") {
+            return LicenseError::new(
+                "ASSET_TOO_LARGE",
+                "私有资产超过 64 MiB，已拒绝不完整下载",
+            );
+        }
         if failure.status == Some(403)
             || matches!(
                 server_code,
@@ -633,14 +654,15 @@ fn http_json(
     };
     match response {
         Ok(response) => {
+            let status = response.status();
             let body = response.into_string().map_err(|_| HttpFailure {
-                status: None,
-                transport: true,
+                status: Some(status),
+                transport: false,
                 body: None,
             })?;
             serde_json::from_str(&body).map_err(|_| HttpFailure {
-                status: None,
-                transport: true,
+                status: Some(status),
+                transport: false,
                 body: None,
             })
         }
@@ -684,13 +706,20 @@ fn http_bytes(method: &str, url: &str, bearer: Option<&str>) -> Result<Vec<u8>, 
             let mut bytes = Vec::new();
             response
                 .into_reader()
-                .take(64 * 1024 * 1024)
+                .take(64 * 1024 * 1024 + 1)
                 .read_to_end(&mut bytes)
                 .map_err(|_| HttpFailure {
                     status: None,
                     transport: true,
                     body: None,
                 })?;
+            if bytes.len() > 64 * 1024 * 1024 {
+                return Err(HttpFailure {
+                    status: None,
+                    transport: false,
+                    body: Some(json!({ "code": "ASSET_TOO_LARGE" })),
+                });
+            }
             Ok(bytes)
         }
         Err(ureq::Error::Status(status, response)) => {

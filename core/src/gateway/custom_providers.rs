@@ -127,11 +127,15 @@ pub(crate) fn models_path() -> PathBuf {
 }
 
 fn load_store_from(path: &Path) -> Result<CustomProviderStore, String> {
-    let Ok(text) = std::fs::read_to_string(path) else {
-        return Ok(CustomProviderStore {
-            version: STORE_VERSION,
-            providers: Vec::new(),
-        });
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(CustomProviderStore {
+                version: STORE_VERSION,
+                providers: Vec::new(),
+            });
+        }
+        Err(error) => return Err(format!("自定义服务商配置读取失败: {error}")),
     };
     if text.trim().is_empty() {
         return Ok(CustomProviderStore {
@@ -156,7 +160,33 @@ fn save_store_to(path: &Path, store: &CustomProviderStore) -> Result<(), String>
         serde_json::to_string_pretty(store).map_err(|e| format!("自定义服务商序列化失败: {e}"))?;
     let tmp = path.with_extension("json.tmp");
     std::fs::write(&tmp, payload).map_err(|e| format!("自定义服务商写入失败: {e}"))?;
-    std::fs::rename(&tmp, path).map_err(|e| format!("自定义服务商替换失败: {e}"))?;
+    let backup = path.with_extension("json.bak");
+    if path.exists() {
+        if backup.exists() {
+            std::fs::remove_file(&backup)
+                .map_err(|e| format!("自定义服务商旧备份清理失败: {e}"))?;
+        }
+        std::fs::rename(path, &backup)
+            .map_err(|e| format!("自定义服务商原文件备份失败: {e}"))?;
+    }
+    if let Err(error) = std::fs::rename(&tmp, path) {
+        let rollback = if backup.exists() {
+            std::fs::rename(&backup, path).err()
+        } else {
+            None
+        };
+        return Err(match rollback {
+            Some(rollback) => format!(
+                "自定义服务商替换失败: {error}；恢复原文件也失败: {rollback}"
+            ),
+            None => format!("自定义服务商替换失败: {error}"),
+        });
+    }
+    if backup.exists() {
+        if let Err(error) = std::fs::remove_file(&backup) {
+            tracing::warn!(%error, "自定义服务商备份清理失败");
+        }
+    }
     crate::persistence::harden_private_file(path)
         .map_err(|e| format!("自定义服务商文件权限收紧失败: {e}"))?;
     Ok(())
@@ -409,10 +439,16 @@ fn materialize_profiles(
         .filter(|p| p.provider.eq_ignore_ascii_case(&provider_id) && !p.builtin)
         .map(|p| p.id.clone())
         .collect();
+    let mut deferred_last_stale = None;
     for id in stale {
-        // 可能删到只剩一条（极少见）；remove 的「至少保留一个」错误在这里只影响
-        // 清理完整性，不应阻断新建，故忽略并继续。
-        let _ = selector.registry_mut().remove(&id);
+        if selector.registry().profiles.len() == 1 {
+            deferred_last_stale = Some(id);
+            break;
+        }
+        selector
+            .registry_mut()
+            .remove(&id)
+            .map_err(|e| format!("旧模型档案删除失败: {e}"))?;
     }
 
     let api_key_env = provider.env_slot();
@@ -438,9 +474,17 @@ fn materialize_profiles(
             // 自定义 OpenAI 兼容端点默认 Chat；Anthropic 协议同样只能 chat。
             wire_api: crate::model::wire::WireApi::Chat,
             capabilities: ModelCapabilities::default(),
+            capability: Default::default(),
+            deprecated: None,
         };
         selector.registry_mut().upsert(profile);
         ids.push(id);
+    }
+    if let Some(id) = deferred_last_stale {
+        selector
+            .registry_mut()
+            .remove(&id)
+            .map_err(|e| format!("最后一条旧模型档案删除失败: {e}"))?;
     }
     selector
         .save()
@@ -708,7 +752,16 @@ pub(crate) fn custom_upsert(
                 .with_details(json!({ "layer": "store" }))
         })?;
     } else if clear_api_key {
-        Config::remove_env_key_slot(&slot_owner);
+        let slot = Config::env_slot_name(&slot_owner);
+        let exists = Config::read_env_vars()
+            .get(&slot)
+            .is_some_and(|value| !value.is_empty());
+        if exists && !Config::remove_env_key_slot(&slot_owner) {
+            return Err(RpcError::new(
+                "CUSTOM_KEY_REMOVE_FAILED",
+                "API Key 从 .env 删除失败，服务商配置未保存",
+            ));
+        }
     }
     // 协议切换会改变 provider id（Anthropic 家族靠 `_anthropic` 后缀判定），
     // 分槽名也随之变化。未重新输入密钥时必须把旧槽迁到新槽，否则「只改协议」
@@ -717,17 +770,26 @@ pub(crate) fn custom_upsert(
         if !previous
             .provider_id()
             .eq_ignore_ascii_case(&slot_owner)
-            && (key_param.is_empty() || is_redacted_key(key_param))
-            && !clear_api_key
         {
-            if let Some(value) = Config::read_env_vars()
-                .get(&previous.env_slot())
+            let previous_slot = previous.env_slot();
+            let previous_value = Config::read_env_vars()
+                .get(&previous_slot)
                 .cloned()
-                .filter(|value| !value.trim().is_empty())
-            {
-                Config::write_env_key_slot(&slot_owner, &value);
+                .filter(|value| !value.trim().is_empty());
+            if (key_param.is_empty() || is_redacted_key(key_param)) && !clear_api_key {
+                if let Some(value) = &previous_value {
+                    Config::write_env_key_slot(&slot_owner, value).ok_or_else(|| {
+                        RpcError::new("CUSTOM_KEY_WRITE_FAILED", "协议切换时 API Key 迁移失败，旧密钥已保留")
+                            .with_details(json!({ "layer": "store" }))
+                    })?;
+                }
             }
-            Config::remove_env_key_slot(&previous.provider_id());
+            if previous_value.is_some() && !Config::remove_env_key_slot(&previous.provider_id()) {
+                return Err(RpcError::new(
+                    "CUSTOM_KEY_REMOVE_FAILED",
+                    "协议切换时旧 API Key 分槽删除失败，服务商配置未保存",
+                ));
+            }
         }
     }
 
@@ -810,6 +872,8 @@ pub(crate) fn custom_upsert(
                     Ok(()) => activated = true,
                     Err(error) => activation_error = error,
                 }
+            } else {
+                activation_error = "服务商已保存，但没有可激活的模型档案".to_string();
             }
         }
         crate::events::product::emit(
@@ -817,10 +881,16 @@ pub(crate) fn custom_upsert(
             "",
             json!({ "reason": "custom_provider_upsert", "provider_id": provider.provider_id() }),
         );
+        let activation_required = activate || was_active;
         return Ok(json!({
-            "ok": true,
+            "ok": !activation_required || activated,
             "saved": true,
             "activated": activated,
+            "error": if activation_required && !activated {
+                format!("服务商已保存，但主模型激活失败: {activation_error}")
+            } else {
+                String::new()
+            },
             "activationError": activation_error,
             "provider": provider_row(&provider),
             "storePath": store_path().display().to_string(),
@@ -918,7 +988,17 @@ pub(crate) fn custom_remove(
         .map_err(|e| RpcError::new("CUSTOM_STORE_SAVE_FAILED", e).with_details(json!({ "layer": "store" })))?;
     let removed_profiles = remove_profiles(&provider.provider_id())
         .map_err(|e| RpcError::new("CUSTOM_PROFILES_SAVE_FAILED", e).with_details(json!({ "layer": "profiles" })))?;
-    Config::remove_env_key_slot(&provider.provider_id());
+    let slot = provider.env_slot();
+    let key_existed = Config::read_env_vars()
+        .get(&slot)
+        .is_some_and(|value| !value.is_empty());
+    let key_removed = Config::remove_env_key_slot(&provider.provider_id());
+    if key_existed && !key_removed {
+        return Err(RpcError::new(
+            "CUSTOM_KEY_REMOVE_FAILED",
+            "服务商与模型档案已删除，但 API Key 从 .env 删除失败",
+        ));
+    }
     crate::events::product::emit(
         "models.changed",
         "",
@@ -1360,21 +1440,41 @@ pub(crate) async fn custom_validate(params: &Value) -> Value {
             .map(str::trim)
             .filter(|s| !s.is_empty())
         {
-            if let Ok(store) = load_store() {
-                if let Some(provider) = store
-                    .providers
-                    .iter()
-                    .find(|p| p.provider_id().eq_ignore_ascii_case(provider_id))
-                {
-                    api_key = crate::model::byok::resolve_api_key(
-                        &provider.provider_id(),
-                        &provider.provider_id(),
-                        "",
-                        &provider.env_slot(),
-                        None,
-                    );
+            let store = match load_store() {
+                Ok(store) => store,
+                Err(error) => {
+                    return json!({
+                        "ok": false,
+                        "valid": false,
+                        "code": "CUSTOM_STORE_LOAD_FAILED",
+                        "error": error,
+                        "category": "store_unavailable",
+                        "advice": "check_fields",
+                        "attempts": [],
+                    })
                 }
-            }
+            };
+            let Some(provider) = store
+                .providers
+                .iter()
+                .find(|p| p.provider_id().eq_ignore_ascii_case(provider_id))
+            else {
+                return json!({
+                    "ok": true,
+                    "valid": false,
+                    "category": "unknown",
+                    "advice": "check_fields",
+                    "detail": "找不到用于读取已存密钥的自定义服务商，请刷新后重试",
+                    "attempts": [],
+                });
+            };
+            api_key = crate::model::byok::resolve_api_key(
+                &provider.provider_id(),
+                &provider.provider_id(),
+                "",
+                &provider.env_slot(),
+                None,
+            );
         }
     }
     if let Err(blocked) = crate::sandbox::policy_store::egress_guard::check() {
@@ -1466,7 +1566,7 @@ pub(crate) async fn custom_validate(params: &Value) -> Value {
                 }));
                 // 列表能拿到且**明确没有**目标模型时，不能凭「网络可达」判成功：
                 // 继续做一次最小 chat，把「模型名写错」与「端点正常」区分开。
-                if model_listed || ids.is_empty() {
+                if model_listed {
                     return json!({
                         "ok": true,
                         "valid": true,
@@ -1610,6 +1710,35 @@ pub(crate) async fn custom_validate(params: &Value) -> Value {
         Ok(Ok(response)) => {
             let status = response.status().as_u16();
             if response.status().is_success() {
+                let body = tokio::select! {
+                    biased;
+                    _ = cancel_signal.cancelled() => {
+                        return cancelled_validation(&request_id, &attempts, models_count, &model);
+                    }
+                    body = response.text() => body.unwrap_or_default(),
+                };
+                let payload = serde_json::from_str::<Value>(&body).unwrap_or(Value::Null);
+                if !crate::gateway::onboarding::probe_response_has_model_payload(&payload) {
+                    attempts.push(json!({
+                        "step": "chat",
+                        "url": target.url,
+                        "status": status,
+                        "durationMs": latency_ms,
+                        "error": "invalid_response",
+                    }));
+                    return json!({
+                        "ok": true,
+                        "valid": false,
+                        "category": "unknown",
+                        "advice": "check_fields",
+                        "httpStatus": status,
+                        "latencyMs": latency_ms,
+                        "modelsCount": models_count,
+                        "hitModel": model,
+                        "detail": "服务商返回 HTTP 2xx，但响应不是可识别的模型结果",
+                        "attempts": attempts,
+                    });
+                }
                 attempts.push(json!({
                     "step": "chat",
                     "url": target.url,
@@ -1720,6 +1849,23 @@ mod tests {
         assert_eq!(server.hits(), before_blocked, "开启后 provider 探测不得发请求");
     }
 
+    #[tokio::test(flavor = "current_thread")]
+    async fn empty_model_list_and_non_model_200_are_not_false_success() {
+        use crate::tests::mock_http::{CountingHttpServer, EgressPolicyGuard};
+
+        let _policy = EgressPolicyGuard::new(false);
+        let server = CountingHttpServer::start(200, r#"{"data":[]}"#, "application/json").await;
+        let result = custom_validate(&json!({
+            "baseUrl": server.url(""),
+            "model": "missing-model",
+            "timeoutSecs": 2,
+        }))
+        .await;
+        assert_eq!(result["valid"], false, "{result}");
+        assert!(server.hits() >= 2, "空列表必须继续真实 chat 探测: {result}");
+        assert_eq!(result["attempts"][1]["error"], "invalid_response");
+    }
+
     #[test]
     fn slug_and_provider_id_are_stable_and_protocol_aware() {
         assert_eq!(slugify("My Endpoint!!"), "my-endpoint");
@@ -1797,10 +1943,20 @@ mod tests {
             }],
         };
         save_store_to(&path, &store).unwrap();
+        save_store_to(&path, &store).unwrap();
         let raw = std::fs::read_to_string(&path).unwrap();
         assert!(!raw.contains("apiKey"));
         let loaded = load_store_from(&path).unwrap();
         assert_eq!(loaded.providers[0].models, vec!["gpt-4o-mini"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn store_read_errors_are_not_treated_as_an_empty_store() {
+        let dir = std::env::temp_dir().join(format!("custom-providers-read-error-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let error = load_store_from(&dir).expect_err("目录不是可读配置文件，必须报错");
+        assert!(error.contains("读取失败"), "{error}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

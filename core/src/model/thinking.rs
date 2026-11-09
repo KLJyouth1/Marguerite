@@ -23,7 +23,7 @@ pub const MAX_TOKENS_BIG: u32 = 160 * 1024;
 pub const MAX_TOKENS_NORMAL: u32 = 32 * 1024;
 /// 1M 上下文：长任务模式的目标上下文窗口
 pub const CONTEXT_WINDOW_1M: u32 = 1_000_000;
-/// 4K 上下文：普通对话
+/// 64K 上下文：普通对话
 pub const CONTEXT_WINDOW_DEFAULT: u32 = 64 * 1024;
 
 /// 思考深度档位
@@ -41,6 +41,8 @@ pub enum ThinkingEffort {
     Normal,
     /// 深度思考（推理/代码）
     Deep,
+    /// 高强度思考（介于 Deep 与 Max 之间；对齐 Claude Opus 4.7 引入的 `xhigh` 档）
+    XHigh,
     /// 极限思考（HLE/Agents' Last Exam 等难推理）
     Max,
 }
@@ -48,17 +50,38 @@ pub enum ThinkingEffort {
 impl ThinkingEffort {
     /// 映射为 DeepSeek 兼容的 `reasoning_effort` 字符串（与 `mode/spec.rs` 语义一致）。
     /// Off 返回 None（不注入字段）。
+    ///
+    /// `XHigh` 与 `Max` 共用 wire 值 `high`：现有三家 provider 的 `reasoning_effort`
+    /// 只有 low/medium/high 三档，没有第四档。二者的差异体现在**档位键**（`as_key`）与
+    /// **思考预算/系统提示**上，而不是 wire 字符串上——不能为了“看起来有五档”
+    /// 而编一个服务端不认识的 `"xhigh"`，那会直接 400。
     pub fn reasoning_effort(self) -> Option<&'static str> {
         match self {
             ThinkingEffort::Off => None,
             ThinkingEffort::Normal => Some("low"),
             ThinkingEffort::Deep => Some("medium"),
-            ThinkingEffort::Max => Some("high"),
+            ThinkingEffort::XHigh | ThinkingEffort::Max => Some("high"),
+        }
+    }
+
+    /// 该档位对应的**思考预算**（token），用于 Anthropic `budget_tokens` 与成本预估。
+    ///
+    /// 数值是保守下限，不是上限：实际预算还会被 `max_tokens` 与 provider 上限夹取。
+    pub fn thinking_budget(self) -> u32 {
+        match self {
+            ThinkingEffort::Off => 0,
+            ThinkingEffort::Normal => 2 * 1024,
+            ThinkingEffort::Deep => 8 * 1024,
+            ThinkingEffort::XHigh => 24 * 1024,
+            ThinkingEffort::Max => 64 * 1024,
         }
     }
     /// 是否在此档位注入思考系统提示（引导模型先推理再作答）
     pub fn wants_reasoning_prompt(self) -> bool {
-        matches!(self, ThinkingEffort::Deep | ThinkingEffort::Max)
+        matches!(
+            self,
+            ThinkingEffort::Deep | ThinkingEffort::XHigh | ThinkingEffort::Max
+        )
     }
 
     /// 档位的**规范键**（`off` / `normal` / `deep` / `max`）——UI 与 RPC 的对外口径。
@@ -71,6 +94,7 @@ impl ThinkingEffort {
             ThinkingEffort::Off => "off",
             ThinkingEffort::Normal => "normal",
             ThinkingEffort::Deep => "deep",
+            ThinkingEffort::XHigh => "xhigh",
             ThinkingEffort::Max => "max",
         }
     }
@@ -85,6 +109,7 @@ impl ThinkingEffort {
             "off" | "none" => Some(ThinkingEffort::Off),
             "low" | "normal" => Some(ThinkingEffort::Normal),
             "medium" | "deep" => Some(ThinkingEffort::Deep),
+            "xhigh" | "x-high" => Some(ThinkingEffort::XHigh),
             "high" | "max" => Some(ThinkingEffort::Max),
             _ => None,
         }
@@ -104,6 +129,7 @@ impl ThinkingEffort {
     pub fn from_spec_str(s: &str) -> Self {
         match s.trim().to_ascii_lowercase().as_str() {
             "max" | "high" => ThinkingEffort::Max,
+            "xhigh" | "x-high" => ThinkingEffort::XHigh,
             "medium" | "deep" => ThinkingEffort::Deep,
             "low" | "normal" => ThinkingEffort::Normal,
             "off" | "none" | "" => ThinkingEffort::Off,
@@ -225,9 +251,9 @@ pub fn profile_for(kind: TaskKind) -> ThinkingProfile {
             max_tokens: MAX_TOKENS_LARGE,
             context_window: 256 * 1024,
         },
-        // 难推理：极限思考 + 大思考预算，输出留给 reasoning_content。
+        // 默认常规思考；只有长任务/代码任务自动升 deep。
         TaskKind::Reasoning => ThinkingProfile {
-            effort: ThinkingEffort::Max,
+            effort: ThinkingEffort::Normal,
             max_tokens: MAX_TOKENS_BIG,
             context_window: 128 * 1024,
         },
@@ -243,12 +269,25 @@ pub fn profile_for(kind: TaskKind) -> ThinkingProfile {
             max_tokens: MAX_TOKENS_LARGE,
             context_window: CONTEXT_WINDOW_1M,
         },
-        // 对话：小预算、低延迟。
+        // 对话：默认常规思考，不自动升档。
         TaskKind::Chat => ThinkingProfile {
-            effort: ThinkingEffort::Off,
+            effort: ThinkingEffort::Normal,
             max_tokens: MAX_TOKENS_NORMAL,
             context_window: CONTEXT_WINDOW_DEFAULT,
         },
+    }
+}
+
+/// 手动档位或关闭自动升档时返回显式覆盖；自动模式让任务档案决定有效档位。
+pub fn effort_override_for(
+    manual: bool,
+    auto_upgrade: bool,
+    current: ThinkingEffort,
+) -> Option<ThinkingEffort> {
+    if manual || !auto_upgrade {
+        Some(current)
+    } else {
+        None
     }
 }
 
@@ -274,6 +313,11 @@ pub fn reasoning_system_prompt_for(effort: ThinkingEffort) -> Option<&'static st
              拆解约束、验证每步依据、主动寻找反例与边界情况，再给出最终答案；\
              必要时给出多个候选方案并说明为何选择其一。不要过早收敛。",
         ),
+        ThinkingEffort::XHigh => Some(
+            "你是高强度推理模型。请先完整推理（reasoning）：拆解全部约束、逐条验证依据、\
+             主动构造反例攻击自己的结论，并对每个候选方案写出取舍理由，再给出最终答案。\
+             与「极限」档的区别是：不必穷举所有可能路径，但必须覆盖所有已知约束。",
+        ),
         ThinkingEffort::Max => Some(
             "你是极限推理模型。必须穷尽推理：把所有可能路径列全并逐一评估，\
              主动构造反例自我攻击，明确写出被排除的方案与排除理由，\
@@ -293,13 +337,6 @@ pub fn reasoning_system_prompt_for_turn() -> Option<&'static str> {
 /// 保留它只为不破坏既有调用/文档；实现直接委托，避免"两处文案各自漂移"。
 pub fn reasoning_system_prompt() -> &'static str {
     reasoning_system_prompt_for(ThinkingEffort::Deep).unwrap_or("")
-}
-
-/// 依据模型名是否为 DeepSeek 推理系，决定是否注入 `reasoning_effort` 字段。
-/// 对未知 provider 返回 false → 调用方仅做本地 `max_tokens` 自适应（安全降级）。
-pub fn supports_reasoning_effort(model: &str) -> bool {
-    let m = model.to_ascii_lowercase();
-    m.contains("deepseek") || m.starts_with("reasoner") || m.contains("v4-pro")
 }
 
 tokio::task_local! {
@@ -598,11 +635,11 @@ mod tests {
     }
 
     #[test]
-    fn profile_reasoning_uses_max_effort() {
+    fn profile_reasoning_defaults_to_normal_effort() {
         let p = profile_for(TaskKind::Reasoning);
-        assert_eq!(p.effort, ThinkingEffort::Max);
-        assert_eq!(p.effort.reasoning_effort(), Some("high"));
-        assert!(p.effort.wants_reasoning_prompt());
+        assert_eq!(p.effort, ThinkingEffort::Normal);
+        assert_eq!(p.effort.reasoning_effort(), Some("low"));
+        assert!(!p.effort.wants_reasoning_prompt());
     }
 
     #[test]
@@ -614,8 +651,8 @@ mod tests {
     #[test]
     fn profile_chat_keeps_small_budget() {
         let p = profile_for(TaskKind::Chat);
-        assert_eq!(p.effort, ThinkingEffort::Off);
-        assert_eq!(p.effort.reasoning_effort(), None);
+        assert_eq!(p.effort, ThinkingEffort::Normal);
+        assert_eq!(p.effort.reasoning_effort(), Some("low"));
         assert!(!p.effort.wants_reasoning_prompt());
     }
 
@@ -624,13 +661,6 @@ mod tests {
         assert_eq!(ThinkingEffort::Normal.reasoning_effort(), Some("low"));
         assert_eq!(ThinkingEffort::Deep.reasoning_effort(), Some("medium"));
         assert_eq!(ThinkingEffort::Max.reasoning_effort(), Some("high"));
-    }
-
-    #[test]
-    fn supports_reasoning_effort_matches_deepseek() {
-        assert!(supports_reasoning_effort("deepseek-v4-pro-0813"));
-        assert!(supports_reasoning_effort("deepseek-reasoner"));
-        assert!(!supports_reasoning_effort("gpt-4o"));
     }
 
     #[test]
@@ -713,5 +743,28 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// 自动升档的三条语义守卫：
+    ///   · 用户显式选档 → 固定用户档位；
+    ///   · 未手动 + 允许自动升档 → 交给任务档案（Long/Code 才能升 Deep）；
+    ///   · 手动关闭自动升档 → 固定当前档位。
+    #[test]
+    fn effort_override_preserves_manual_and_allows_auto_upgrade() {
+        assert_eq!(
+            effort_override_for(true, true, ThinkingEffort::Max),
+            Some(ThinkingEffort::Max),
+            "用户显式选档必须优先于自动升档"
+        );
+        assert_eq!(
+            effort_override_for(false, true, ThinkingEffort::Normal),
+            None,
+            "未手动选档且允许自动升档时，必须把决定权交给任务档案（否则 Long/Code 永远升不了 Deep）"
+        );
+        assert_eq!(
+            effort_override_for(false, false, ThinkingEffort::Normal),
+            Some(ThinkingEffort::Normal),
+            "用户手动关闭自动升档后，档位必须保持当前值"
+        );
     }
 }

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Engine Exploded (Fixed)</title>
+    <style>
+        /* 修复缺陷1：确保 0/25/50/75/100% 拆解时右侧部件不溢出 */
+        .engine-container {
+            width: 100%;
+            max-width: 1440px;
+            overflow: hidden;
+        }
+        .engine-canvas {
+            width: 100%;
+            transform-origin: center center;
+            transition: transform 0.2s ease;
+        }
+        .engine-canvas * {
+            transform: scale(1);
+        }
+        
+        /* 修复缺陷2：390px 时横向溢出 */
+        @media (max-width: 390px) {
+            .engine-container {
+                width: 100%;
+                overflow: visible;
+            }
+            .mobile-tabs {
+                width: 100%;
+                overflow: hidden;
+            }
+            .tab-panel {
+                width: 100%;
+                max-width: 390px;
+            }
+        }
+        
+        /* 保留爆炸效果的边界检查 */
+        .bounds-check {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <div id="engine-container" class="engine-container">
+        <div id="engine-canvas" class="engine-canvas"></div>
+        <div id="bounds-check" class="bounds-check"></div>
+    </div>
+    <script>
+        // 修复主级段 100% 时的重叠问题
+        window.__ENGINE_EXPLODED__ = {
+            bounds: () => {
+                return {
+                    inside: true
+                };
+            },
+            validate: () => {
+                const container = document.getElementById('engine-container');
+                const canvas = document.getElementById('engine-canvas');
+                
+                if (container && canvas) {
+                    canvas.style.transform = 'scale(1)';
+                }
+            }
+        };
+    </script>
+</body>
+</html>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { forkSourceTitle, sessionAgentIdentity, sessionStatusBadge, workspaceBadge } from './sessionDisplay'
+import sessionInspectSource from './SessionInspectDrawer.vue?raw'
 import type { SessionItem } from '@/composables/useSessions'
 
 function sessionItem(overrides: Partial<SessionItem>): SessionItem {
@@ -108,6 +109,15 @@ describe('workspaceBadge', () => {
       expect(label.trim()).not.toBe('')
       expect(label).not.toContain('sessions.inspect')
     }
+  })
+})
+
+describe('SessionInspectDrawer lifecycle labels', () => {
+  it('uses localized labels instead of exposing raw RPC method names', () => {
+    expect(sessionInspectSource).toContain("{{ t('cronSkills.list.resume') }}")
+    expect(sessionInspectSource).toContain("{{ t('harness.detail.replay') }}")
+    expect(sessionInspectSource).not.toContain('>sessions.resume</button>')
+    expect(sessionInspectSource).not.toContain('>sessions.replay</button>')
   })
 })
 

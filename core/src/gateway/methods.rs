@@ -163,6 +163,11 @@ static RUST_OWNED_METHODS: &[&str] = &[
     // 被 check-rpc-contract 的双实现守卫判为"新增双实现"——而它本就只该由 Rust 回答，
     // 因为路径真值来自 Rust 的 Config::config_dir()。
     "models.config_path",
+    "models.access.validate",
+    "models.access.save",
+    // 接入探针：真实发一次最小请求（含模态/工具/缓存/思考档矩阵），
+    // 必须只由 Rust 回答，禁止代理到 Python 侧车。
+    "models.access.probe",
     // 澄清问卷：RPC 面由 Rust 独占（`gateway/clarify.rs`）。它命中 `chat.` 前缀，不登记会
     // 被双实现守卫判为「新增双实现」。注意：独占的是**RPC 面**——模块内部在「本地无队列」
     // 时仍会显式转发侧车（forward-on-miss），那是实现细节，不经过通用代理。
@@ -385,8 +390,12 @@ pub(crate) const ASYNC_ONLY_METHODS: &[&str] = &[
     // 实时 Ollama 枚举 / 部署：真实 HTTP（GET /api/tags，3s 超时），只能由异步
     // dispatch 提供；dispatch_sync 无网络 I/O 能力。deploy 的档案写入/激活走同步路径，
     // 但因前置枚举是 async，整个方法归 async-only。
+    "models.local.deploy",
     "models.local.ollama",
     "models.local.ollama.deploy",
+    // 接入探针：真实 HTTP（可能多轮：文本 → 工具/缓存/思考档/各模态），
+    // 必须走异步 dispatch；同步路径返回 ASYNC_ONLY。
+    "models.access.probe",
     // 对话编排统一入口（P2·E）：single/subagent/team/expert/swarm 分发走 async
     // （subagent spawn、team.run、team.run.background 均需 async 上下文）
     "orchestrate.run",
@@ -453,6 +462,9 @@ static RUST_FIRST_METHODS: &[&str] = &[
     "models.profiles.remove",
     // 多模态能力声明（用户勾选/自定义端点/输入输出参数）
     "models.profiles.set_capabilities",
+    "models.access.validate",
+    "models.access.save",
+    "models.access.probe",
     "model.deepseek.render",
     "model.deepseek.parse",
     "model.tokenizer.status",
@@ -722,6 +734,11 @@ static RUST_FIRST_METHODS: &[&str] = &[
     // 会话推理等级（输入框拖动条的数据源；与 chat.send 的 effort 参数同源）
     "session.thinking.get",
     "session.thinking.set",
+    // 人工「接受（未验证）」（Q2）：会话终态字段 + 动作，Rust 原生落盘。
+    "session.acceptance.get",
+    "session.acceptance.set",
+    "session.acceptance.clear",
+    "session.acceptance.stats",
     // 上一次请求实际发出的思考参数：进程内快照（`model/llm.rs` 的 effort_wire_slot），
     // 侧车没有同名实现 —— 必须 Rust-first，否则侧车在线时前端永远读到 NOT_IMPLEMENTED，
     // 「推理档位到底发没发出去」这件事就又变成不可自查。
@@ -810,6 +827,12 @@ pub async fn dispatch(
         // 故与 memory.import 一样在同步/异步两处显式分派，实现只在 sessions 模块一份。
         "session.thinking.get" => return crate::gateway::sessions::thinking_get(&params),
         "session.thinking.set" => return crate::gateway::sessions::thinking_set(&params),
+        // 人工接受「未验证」：与回执同一回合键（since/until 经 parse_bound 归一化），
+        // 故与 thinking 一样必须 Rust-first + 显式分派。
+        "session.acceptance.get" => return crate::gateway::sessions::acceptance_get(&params),
+        "session.acceptance.set" => return crate::gateway::sessions::acceptance_set(&params),
+        "session.acceptance.clear" => return crate::gateway::sessions::acceptance_clear(&params),
+        "session.acceptance.stats" => return crate::gateway::sessions::acceptance_stats(&params),
         // P3 单一事实源：能力注册表（capabilities_groups）经 RPC 下发给所有消费
         // 方（对话编排能力面板 / CapabilitiesHubView / 舰队页能力探测），前端不再维护镜像。
         "capabilities.groups" => {
@@ -1304,6 +1327,10 @@ pub async fn dispatch(
         if method == "onboarding.provider.probe" {
             return Ok(onboarding::onboarding_provider_probe(&params).await);
         }
+        // 接入探针：真实 HTTP（顺序探测：文本先行，失败即停）。只能在此异步分派。
+        if method == "models.access.probe" {
+            return Ok(crate::gateway::model_access::model_access_probe(&params).await);
+        }
         // 服务商档案（v3.1）：upsert 校验失败返回结构化 RpcError（带 code），
         // activate/remove 返回 Value。dispatch_rust 的同步映射用 _value 版本兜底。
         if method == "onboarding.llmProfile.upsert" {
@@ -1316,6 +1343,10 @@ pub async fn dispatch(
         }
         if method == "onboarding.llmProfile.active.remove" {
             return Ok(llm_profile::llm_profile_active_remove(ctx, &params));
+        }
+        // 目录模型部署同样先打 GET /api/tags，再事务式写档案/激活/候选/ready。
+        if method == "models.local.deploy" {
+            return Ok(local_models::local_deploy(ctx, &params).await);
         }
         // 实时 Ollama 枚举（GET /api/tags，3s 超时）：async HTTP，直接 await。
         if method == "models.local.ollama" {
@@ -1610,10 +1641,26 @@ fn plans_rollback_value(ctx: &GatewayContext, params: &Value) -> Value {
     res
 }
 
+/// 从后台执行错误中保留稳定计划错误码；非结构化错误使用通用失败码。
+fn parallel_run_error_code(error: &anyhow::Error) -> String {
+    let detail = error.to_string();
+    serde_json::from_str::<Value>(&detail)
+        .ok()
+        .and_then(|value| {
+            value
+                .get("code")
+                .or_else(|| value.get("error"))
+                .and_then(Value::as_str)
+                .map(str::to_string)
+        })
+        .filter(|code| code.starts_with("PLAN_"))
+        .unwrap_or_else(|| "PLAN_PARALLEL_EXECUTION_FAILED".to_string())
+}
+
 /// `plans.parallel.run` 网关入口（v19 真执行化）。
 ///
 /// 配置了 `model.api_key` 时：后台 spawn [`run_plan_steps_parallel`] 有界并发
-/// 真执行，立即返回当前运行视图（`executed=true`，进度经事件回流）。
+/// 真执行，立即返回当前运行视图（`accepted=true`，进度经事件回流）。
 /// 离线（无 Key）时：回退确定性扇出标记（`simulated=true`），如实声明未真正执行。
 async fn plans_parallel_run_dispatch(
     ctx: &GatewayContext,
@@ -1648,23 +1695,58 @@ async fn plans_parallel_run_dispatch(
         let bus = ctx.bus.clone();
         let rid = run_id.clone();
         let sk = session_key.clone();
+        // 思考档位：`TURN_EFFORT` 是 task-local，spawn 出来的执行体不继承。
+        // 入口解析一次并记录来源（用户持久值 / 本轮显式值 / 默认回落 Normal）。
+        let (effort, effort_source) = crate::gateway::team::entry_effort(&sk);
+        tracing::info!(
+            session = %sk,
+            effort = effort.as_key(),
+            source = effort_source,
+            "plans.parallel.run 入口思考档位"
+        );
         tokio::spawn(async move {
-            if let Err(e) = crate::plan::runner::run_plan_steps_parallel(
-                config,
-                rid.clone(),
-                sk.clone(),
-                bus,
-                step_ids,
+            if let Err(e) = crate::model::thinking::scoped_effort(
+                Some(effort),
+                crate::plan::runner::run_plan_steps_parallel(
+                    config,
+                    rid.clone(),
+                    sk.clone(),
+                    bus.clone(),
+                    step_ids,
+                ),
             )
             .await
             {
+                let code = parallel_run_error_code(&e);
+                if plan::fail_run_after_runner_error(&rid, &code).is_some() {
+                    if let Some(run) =
+                        plan::plans_checklist(&json!({ "runId": rid })).get("run")
+                    {
+                        crate::plan::runner::publish_plan(
+                            &bus,
+                            &sk,
+                            EventType::PlanRun,
+                            json!({ "plan_run": run.clone() }),
+                        );
+                    }
+                }
+                bus.publish(crate::events::Envelope::error_structured(
+                    &sk,
+                    &code,
+                    "Parallel plan execution failed.",
+                    json!({
+                        "source": "plan_parallel_runner",
+                        "run_id": rid,
+                        "detail": e.to_string(),
+                    }),
+                ));
                 tracing::warn!(run_id = %rid, err = %e, "并行子任务真执行失败");
             }
         });
         // 立即回当前运行快照（前端据 PlanRun 事件跟进终态）
         let view = plan::plans_checklist(&json!({ "runId": run_id }));
         if view.get("run").is_some() {
-            return Ok(json!({ "run": view["run"], "executed": true }));
+            return Ok(json!({ "run": view["run"], "accepted": true }));
         }
         return Err(RpcError::new(
             "PLAN_RUN_NOT_FOUND",
@@ -1681,6 +1763,186 @@ async fn plans_parallel_run_dispatch(
         ));
     }
     Ok(json!({ "run": res["run"], "simulated": true }))
+}
+
+#[cfg(test)]
+mod plan_parallel_terminal_tests {
+    use super::*;
+    use crate::tests::test_serialization::{self, EnvVarGuard};
+
+    /// 刻意不可达的回环地址（端口 1 无服务）：让"在线"网关上下文的模型调用快速失败，
+    /// 从而在无网络环境下驱动终端态投影。
+    const UNREACHABLE_MODEL_BASE_URL: &str = "http://127.0.0.1:1";
+    /// 等待派发后的 plan run 进入终端态时的轮询间隔（毫秒）。
+    const TERMINAL_STATUS_POLL_INTERVAL_MS: u64 = 20;
+
+    fn start_multi_step_run(session: &str) -> String {
+        let created = plan::plans_create(&json!({
+            "prompt": "帮我做一个完整的 FPS 射击游戏",
+            "session": session,
+        }));
+        let revision_id = created["revision"]["revisionId"]
+            .as_str()
+            .expect("应产出规划修订");
+        let started = plan::plans_run(&json!({
+            "revisionId": revision_id,
+            "sessionKey": session,
+        }));
+        let run = &started["run"];
+        assert!(
+            run["steps"].as_array().is_some_and(|steps| steps.len() > 1),
+            "本用例至少需要两个步骤：{run}"
+        );
+        run["runId"].as_str().expect("应产出 runId").to_string()
+    }
+
+    fn online_ctx() -> (GatewayContext, Arc<EventBus>) {
+        let mut config = Config::default();
+        config.model.provider = "custom".to_string();
+        config.model.model_name = "offline-test".to_string();
+        config.model.api_key = "offline-test".to_string();
+        config.model.base_url = UNREACHABLE_MODEL_BASE_URL.to_string();
+        let bus = Arc::new(EventBus::default());
+        (
+            GatewayContext {
+                config,
+                token: "test".to_string(),
+                started_at: Instant::now(),
+                bus: bus.clone(),
+            },
+            bus,
+        )
+    }
+
+    async fn terminal_status_after_dispatch(run_id: &str) -> Option<String> {
+        for _ in 0..50 {
+            let status = plan::run_status(run_id);
+            if status.as_deref() != Some("running") {
+                return status;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(
+                TERMINAL_STATUS_POLL_INTERVAL_MS,
+            ))
+            .await;
+        }
+        plan::run_status(run_id)
+    }
+
+    fn assert_terminal_event(
+        rx: &mut tokio::sync::mpsc::Receiver<crate::events::Envelope>,
+        run_id: &str,
+        expected_status: &str,
+    ) {
+        let mut saw_terminal = false;
+        let mut saw_error = false;
+        while let Ok(env) = rx.try_recv() {
+            if env.r#type == EventType::PlanRun
+                && env.payload["plan_run"]["runId"] == run_id
+                && env.payload["plan_run"]["status"] == expected_status
+            {
+                saw_terminal = true;
+                assert_eq!(
+                    env.payload["plan_run"]["terminalReason"],
+                    "PLAN_STEP_NOT_FOUND"
+                );
+            }
+            if env.r#type == EventType::Error
+                && env.payload["code"] == "PLAN_STEP_NOT_FOUND"
+            {
+                saw_error = true;
+            }
+        }
+        assert!(saw_terminal, "应广播 {expected_status} 终态");
+        assert!(saw_error, "应保留 PLAN_STEP_NOT_FOUND 错误帧");
+    }
+
+    #[tokio::test]
+    async fn parallel_unknown_step_settles_run_as_failed() {
+        let _singleton = test_serialization::lock().await;
+        let root = test_serialization::unique_temp_path("parallel-unknown-failed");
+        let _config = EnvVarGuard::set("MARGUERITE_CONFIG_DIR", root.join("config"));
+        let _data = EnvVarGuard::set("MARGUERITE_DATA_DIR", root.join("data"));
+        let session = format!("ws.parallel-unknown-{}", uuid::Uuid::new_v4());
+        let run_id = start_multi_step_run(&session);
+        let (ctx, bus) = online_ctx();
+        let mut rx = bus.subscribe("**");
+
+        plans_parallel_run_dispatch(
+            &ctx,
+            &json!({"runId": run_id, "sessionKey": session, "stepIds": ["ghost"]}),
+        )
+        .await
+        .expect("未知步骤的后台失败不应撤销已接受响应");
+
+        let status = terminal_status_after_dispatch(&run_id).await;
+        assert_eq!(status.as_deref(), Some("failed"), "未知步骤必须收口 run");
+        let view = plan::plans_checklist(&json!({"runId": run_id}));
+        assert_eq!(view["run"]["terminalReason"], "PLAN_STEP_NOT_FOUND");
+        assert!(view["run"]["steps"].as_array().is_some_and(|steps| {
+            steps.iter().all(|step| {
+                !matches!(step["status"].as_str(), Some("pending" | "in_progress"))
+            })
+        }));
+        assert_terminal_event(&mut rx, &run_id, "failed");
+    }
+
+    #[tokio::test]
+    async fn parallel_unknown_step_with_completed_step_settles_run_as_partial() {
+        let _singleton = test_serialization::lock().await;
+        let root = test_serialization::unique_temp_path("parallel-unknown-partial");
+        let _config = EnvVarGuard::set("MARGUERITE_CONFIG_DIR", root.join("config"));
+        let _data = EnvVarGuard::set("MARGUERITE_DATA_DIR", root.join("data"));
+        let session = format!("ws.parallel-partial-{}", uuid::Uuid::new_v4());
+        let run_id = start_multi_step_run(&session);
+        let advanced = plan::plans_run_advance(&json!({"runId": run_id, "advance": true}));
+        assert_eq!(advanced["run"]["status"], "running");
+        let (ctx, bus) = online_ctx();
+        let mut rx = bus.subscribe("**");
+
+        plans_parallel_run_dispatch(
+            &ctx,
+            &json!({"runId": run_id, "sessionKey": session, "stepIds": ["ghost"]}),
+        )
+        .await
+        .expect("未知步骤的后台失败不应撤销已接受响应");
+
+        let status = terminal_status_after_dispatch(&run_id).await;
+        assert_eq!(
+            status.as_deref(),
+            Some("partial"),
+            "已有真实完成步骤时不得一律写成 failed"
+        );
+        let view = plan::plans_checklist(&json!({"runId": run_id}));
+        assert!(view["run"]["steps"].as_array().is_some_and(|steps| {
+            steps.iter().any(|step| step["status"] == "completed")
+        }));
+        assert_terminal_event(&mut rx, &run_id, "partial");
+    }
+
+    #[tokio::test]
+    async fn parallel_run_immediate_response_is_acceptance_not_execution() {
+        let _singleton = test_serialization::lock().await;
+        let root = test_serialization::unique_temp_path("parallel-accepted");
+        let _config = EnvVarGuard::set("MARGUERITE_CONFIG_DIR", root.join("config"));
+        let _data = EnvVarGuard::set("MARGUERITE_DATA_DIR", root.join("data"));
+        let session = format!("ws.parallel-accepted-{}", uuid::Uuid::new_v4());
+        let run_id = start_multi_step_run(&session);
+        let (ctx, _bus) = online_ctx();
+
+        let response = plans_parallel_run_dispatch(
+            &ctx,
+            &json!({"runId": run_id, "sessionKey": session, "stepIds": ["ghost"]}),
+        )
+        .await
+        .expect("后台任务已接受");
+
+        assert_eq!(response["accepted"], true, "立即响应只能表示已接受");
+        assert!(
+            response.get("executed").is_none(),
+            "立即响应不得冒充执行完成：{response}"
+        );
+        let _ = terminal_status_after_dispatch(&run_id).await;
+    }
 }
 
 /// `config.get` / `config.effective` 的**读侧覆盖**（R72，与 `mirror_config_write`
@@ -1824,6 +2086,11 @@ fn mirror_config_write(
         return Ok(py);
     };
     obj.insert("mirrored".to_string(), json!(mirror_ok));
+    if mirror.get("changed").and_then(Value::as_bool) == Some(false) {
+        if let Some(keys) = mirror.get("ignoredKeys") {
+            obj.insert("ignoredKeys".to_string(), keys.clone());
+        }
+    }
     if !mirror_ok {
         obj.insert(
             "mirrorError".to_string(),
@@ -2229,6 +2496,8 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         "models.profiles.add" => models::models_profiles_add(params),
         "models.profiles.remove" => models::models_profiles_remove(params),
         "models.profiles.set_capabilities" => models::models_profiles_set_capabilities(params),
+        "models.access.validate" => models::models_access_validate(params),
+        "models.access.save" => models::models_access_save(params),
         "model.deepseek.render" => models::deepseek_render_prompt(params),
         "model.deepseek.parse" => models::deepseek_parse_response(params),
         "model.tokenizer.status" => crate::model::tokenizer::status(),
@@ -2240,7 +2509,6 @@ fn dispatch_rust(ctx: &GatewayContext, method: &str, params: &Value) -> Value {
         "models.local.catalog" => local_models::local_catalog_rpc(params),
         "models.local.recommend" => local_models::local_recommend(params),
         "models.local.download" => local_models::local_download(params),
-        "models.local.deploy" => local_models::local_deploy(ctx, params),
         "models.local.start" => local_models::local_set_started(params, true),
         "models.local.stop" => local_models::local_set_started(params, false),
         "models.local.remove" => local_models::local_remove(params),
@@ -3322,6 +3590,10 @@ pub fn dispatch_sync(
         "memory.import.discard" => return Ok(crate::gateway::memory_import::discard(params)),
         "session.thinking.get" => return crate::gateway::sessions::thinking_get(params),
         "session.thinking.set" => return crate::gateway::sessions::thinking_set(params),
+        "session.acceptance.get" => return crate::gateway::sessions::acceptance_get(params),
+        "session.acceptance.set" => return crate::gateway::sessions::acceptance_set(params),
+        "session.acceptance.clear" => return crate::gateway::sessions::acceptance_clear(params),
+        "session.acceptance.stats" => return crate::gateway::sessions::acceptance_stats(params),
         _ => {}
     }
     // Goal Round Driver：同步调用同样经独立 adapter，保持错误码一致。

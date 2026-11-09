@@ -12,15 +12,15 @@ pub fn queue_list() -> Value {
         .lock()
         .unwrap_or_else(|e| e.into_inner());
     let items: Vec<Value> = q.list().iter().map(|i| item_view(i)).collect();
-    json!({ "items": items, "total": items.len() })
+    json!({ "ok": true, "items": items, "total": items.len() })
 }
 
 /// `queue.enqueue`：入队（排队等待）
 /// params: { title, goal, mode?, session?, priority? }
 pub fn queue_enqueue(params: &Value) -> Value {
     let title = params.get("title").and_then(Value::as_str).unwrap_or("");
-    if title.is_empty() {
-        return json!({ "error": "title 不可为空" });
+    if title.trim().is_empty() {
+        return json!({ "ok": false, "code": "INVALID_REQUEST", "error": "title 不可为空" });
     }
     let goal = params.get("goal").and_then(Value::as_str).unwrap_or(title);
     let mode = params
@@ -36,8 +36,19 @@ pub fn queue_enqueue(params: &Value) -> Value {
         .lock()
         .unwrap_or_else(|e| e.into_inner());
     let id = q.enqueue(title, goal, mode, session, priority);
-    let _ = q.persist();
-    json!({ "id": id, "item": item_view(q.get(&id).unwrap()) })
+    let item = item_view(q.get(&id).expect("刚入队的任务必须存在"));
+    if let Err(error) = q.persist() {
+        return json!({
+            "ok": false,
+            "code": "QUEUE_PERSIST_FAILED",
+            "error": format!("任务已写入内存，但持久化失败：{error}"),
+            "id": id,
+            "item": item,
+            "memoryChanged": true,
+            "persisted": false,
+        });
+    }
+    json!({ "ok": true, "id": id, "item": item, "persisted": true })
 }
 
 fn task_id_of(params: &Value) -> Result<String, &'static str> {
@@ -55,17 +66,34 @@ where
 {
     let id = match task_id_of(params) {
         Ok(id) => id,
-        Err(e) => return json!({ "error": e }),
+        Err(e) => return json!({ "ok": false, "code": "INVALID_REQUEST", "error": e }),
     };
     let mut q = task_queue::global()
         .lock()
         .unwrap_or_else(|e| e.into_inner());
-    let ok = op(&mut q, &id);
-    let _ = q.persist();
-    match q.get(&id) {
-        Some(item) => json!({ "ok": ok, "item": item_view(item) }),
-        None => json!({ "ok": false, "error": "任务不存在" }),
+    if !op(&mut q, &id) {
+        return match q.get(&id) {
+            Some(item) => json!({
+                "ok": false,
+                "code": "QUEUE_INVALID_STATE",
+                "error": "任务当前状态不允许该操作",
+                "item": item_view(item),
+            }),
+            None => json!({ "ok": false, "code": "QUEUE_NOT_FOUND", "error": "任务不存在" }),
+        };
     }
+    let item = item_view(q.get(&id).expect("成功操作的任务必须存在"));
+    if let Err(error) = q.persist() {
+        return json!({
+            "ok": false,
+            "code": "QUEUE_PERSIST_FAILED",
+            "error": format!("任务状态已写入内存，但持久化失败：{error}"),
+            "item": item,
+            "memoryChanged": true,
+            "persisted": false,
+        });
+    }
+    json!({ "ok": true, "item": item, "persisted": true })
 }
 
 /// `queue.start`：开始执行
@@ -93,7 +121,7 @@ pub fn queue_cancel(params: &Value) -> Value {
 pub fn queue_move(params: &Value) -> Value {
     let id = match task_id_of(params) {
         Ok(id) => id,
-        Err(e) => return json!({ "error": e }),
+        Err(e) => return json!({ "ok": false, "code": "INVALID_REQUEST", "error": e }),
     };
     let dir = params
         .get("direction")
@@ -102,15 +130,32 @@ pub fn queue_move(params: &Value) -> Value {
     let up = match dir {
         "up" => true,
         "down" => false,
-        _ => return json!({ "error": "direction 须为 up/down" }),
+        _ => return json!({ "ok": false, "code": "INVALID_REQUEST", "error": "direction 须为 up/down" }),
     };
     let mut q = task_queue::global()
         .lock()
         .unwrap_or_else(|e| e.into_inner());
-    let ok = q.move_step(&id, up);
-    let _ = q.persist();
-    match q.get(&id) {
-        Some(item) => json!({ "ok": ok, "item": item_view(item) }),
-        None => json!({ "ok": false, "error": "任务不存在" }),
+    if !q.move_step(&id, up) {
+        return match q.get(&id) {
+            Some(item) => json!({
+                "ok": false,
+                "code": "QUEUE_INVALID_STATE",
+                "error": "任务不可移动（仅排队中且存在相邻任务时可调整）",
+                "item": item_view(item),
+            }),
+            None => json!({ "ok": false, "code": "QUEUE_NOT_FOUND", "error": "任务不存在" }),
+        };
     }
+    let item = item_view(q.get(&id).expect("成功移动的任务必须存在"));
+    if let Err(error) = q.persist() {
+        return json!({
+            "ok": false,
+            "code": "QUEUE_PERSIST_FAILED",
+            "error": format!("调度顺序已写入内存，但持久化失败：{error}"),
+            "item": item,
+            "memoryChanged": true,
+            "persisted": false,
+        });
+    }
+    json!({ "ok": true, "item": item, "persisted": true })
 }

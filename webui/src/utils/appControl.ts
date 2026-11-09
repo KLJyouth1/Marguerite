@@ -23,6 +23,7 @@
 
 import { reactive, ref } from 'vue'
 import type { Router } from 'vue-router'
+import { installWorkbenchCommandBus } from '@/workbench/commands/install'
 
 export interface AppControlElement {
   /** 稳定 id：优先 data-testid，其次 id，再次 无障碍名 */
@@ -233,6 +234,9 @@ export function clickTarget(target: string, root: ParentNode = document): AppCon
   if (!el) return { ok: false, error: `找不到元素：${target}` }
   const selector = selectorFor(el)
   const name = accessibleName(el)
+  if (el.matches(':disabled') || el.getAttribute('aria-disabled') === 'true') {
+    return { ok: false, selector, name, error: `元素已禁用：${target}` }
+  }
   try {
     el.scrollIntoView?.({ block: 'center' })
     el.dispatchEvent(mouseEvent('pointerdown', el))
@@ -526,4 +530,5 @@ export function installAppControl(router: Router): void {
     state: () => scanState,
   }
   ;(window as unknown as { MargueriteAppControl?: AppControlApi }).MargueriteAppControl = api
+  installWorkbenchCommandBus(router)
 }

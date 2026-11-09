@@ -1,0 +1,72 @@
+{
+  "generatedAt": "2026-11-03T12:38:37.478Z",
+  "viewport": [
+    390,
+    844
+  ],
+  "cpuThrottle": 4,
+  "before": {
+    "scrollTop": 0,
+    "bodyOverflow": "hidden",
+    "splashPointerEvents": "auto",
+    "splashPresent": true,
+    "videoPaused": false,
+    "videoCurrentTime": 0.426513,
+    "playsInline": true,
+    "fullscreen": false,
+    "performanceNow": 7791.9000000059605
+  },
+  "after": {
+    "scrollTop": 480,
+    "bodyOverflow": "hidden",
+    "splashPresent": true,
+    "videoPaused": false,
+    "videoCurrentTime": 6.836707,
+    "fullscreen": false,
+    "touchAudit": {
+      "touchmove": [
+        {
+          "defaultPrevented": false,
+          "time": 11196.40000000596
+        },
+        {
+          "defaultPrevented": false,
+          "time": 12297.800000011921
+        },
+        {
+          "defaultPrevented": false,
+          "time": 12556.40000000596
+        },
+        {
+          "defaultPrevented": false,
+          "time": 12790
+        },
+        {
+          "defaultPrevented": false,
+          "time": 12866.800000011921
+        },
+        {
+          "defaultPrevented": false,
+          "time": 12911.200000017881
+        },
+        {
+          "defaultPrevented": false,
+          "time": 12996.90000000596
+        },
+        {
+          "defaultPrevented": false,
+          "time": 13030.700000017881
+        }
+      ],
+      "wheel": []
+    },
+    "performanceNow": 13963.800000011921
+  },
+  "scrollDelta": 480,
+  "touchmoveCount": 8,
+  "touchmoveDefaultPreventedValues": [
+    false
+  ],
+  "videoAdvancedDuringGesture": true,
+  "consoleErrors": []
+}

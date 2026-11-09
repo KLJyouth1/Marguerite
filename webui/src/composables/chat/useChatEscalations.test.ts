@@ -20,10 +20,10 @@ function event(overrides: Partial<EscalationEvent> = {}): EscalationEvent {
   }
 }
 
-function harness(sessionKey = SESSION) {
+function harness(sessionKey = SESSION, pendingResult: unknown = { ok: true }) {
   const handlers = new Map<string, (...args: unknown[]) => void>()
   const rpc = {
-    call: vi.fn().mockResolvedValue({ ok: true }),
+    call: vi.fn().mockResolvedValue(pendingResult),
     on: vi.fn((eventName: string, handler: (...args: unknown[]) => void) => {
       handlers.set(eventName, handler)
       return vi.fn()
@@ -130,5 +130,20 @@ describe('useChatEscalations', () => {
     // asserting an explicit `undefined` would only pin JS arity, not behaviour.
     expect(rpc.call).toHaveBeenCalledWith('escalation.pending')
     expect(composable).toBeDefined()
+  })
+
+  it('filters pre-socket recovery to the current session', async () => {
+    const { composable } = harness(SESSION, {
+      ok: true,
+      escalations: [
+        event({ id: 'own-pending' }),
+        event({ id: 'foreign-pending', session: 'agent:main:webchat:other' }),
+      ],
+    })
+
+    await vi.waitFor(() => expect(composable.pending.value?.id).toBe('own-pending'))
+
+    expect(composable.queue.value).toEqual([])
+    expect(composable.pending.value?.session).toBe(SESSION)
   })
 })

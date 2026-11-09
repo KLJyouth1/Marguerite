@@ -274,45 +274,41 @@ pub fn recent(limit: usize) -> Value {
         Err(e) => return recent_error(format!("audit lock: {e}")),
     };
     let mut stmt = match conn.prepare(
-        "SELECT id, timestamp, actor, method, target, result FROM audit_log ORDER BY id DESC LIMIT ?1",
+        "SELECT id, timestamp, actor, method, target, result FROM audit_log WHERE method LIKE 'event.%' ORDER BY id DESC LIMIT ?1",
     ) {
         Ok(st) => st,
         Err(e) => return recent_error(e.to_string()),
     };
-    let rows = stmt
-        .query_map([&limit], |row| {
-            Ok(serde_json::json!({
-                "id": row.get::<_, i64>(0)?,
-                "ts": row.get::<_, String>(1)?,
-                "session": row.get::<_, String>(2)?,
-                "method": row.get::<_, String>(3)?,
-                "target": row.get::<_, String>(4)?,
-                "result": row.get::<_, String>(5)?,
-            }))
-        })
-        .map(|it| it.filter_map(Result::ok).collect::<Vec<_>>())
-        .unwrap_or_default();
-    // 解析 target 中的 event 字段，归类为产品事件
-    let entries: Vec<Value> = rows
-        .into_iter()
-        .filter(|r| {
-            r["method"]
-                .as_str()
-                .map(|m| m.starts_with("event."))
-                .unwrap_or(false)
-        })
-        .take(limit as usize)
-        .map(|mut r| {
-            let target = r["target"].as_str().unwrap_or("{}");
-            let ev = serde_json::from_str::<Value>(target).unwrap_or_default();
-            r["event"] = ev.get("event").cloned().unwrap_or(Value::Null);
-            if let Value::Object(m) = &mut r {
-                m.remove("target");
-                m.remove("result");
-            }
-            r
-        })
-        .collect();
+    let rows = match stmt.query_map([&limit], |row| {
+        Ok(serde_json::json!({
+            "id": row.get::<_, i64>(0)?,
+            "ts": row.get::<_, String>(1)?,
+            "session": row.get::<_, String>(2)?,
+            "method": row.get::<_, String>(3)?,
+            "target": row.get::<_, String>(4)?,
+            "result": row.get::<_, String>(5)?,
+        }))
+    }) {
+        Ok(rows) => rows,
+        Err(error) => return recent_error(error.to_string()),
+    };
+    // 解析 target 中的 event 字段，归类为产品事件；行读取失败必须显式上报，
+    // 不得把损坏行静默丢掉后让调用方误以为时间线完整。
+    let mut entries: Vec<Value> = Vec::new();
+    for row in rows {
+        let mut r = match row {
+            Ok(row) => row,
+            Err(error) => return recent_error(error.to_string()),
+        };
+        let target = r["target"].as_str().unwrap_or("{}");
+        let ev = serde_json::from_str::<Value>(target).unwrap_or_default();
+        r["event"] = ev.get("event").cloned().unwrap_or(Value::Null);
+        if let Value::Object(m) = &mut r {
+            m.remove("target");
+            m.remove("result");
+        }
+        entries.push(r);
+    }
     json!({
         "entries": entries,
         "total": entries.len(),
@@ -425,6 +421,29 @@ mod tests {
         );
 
         // 先释放句柄再删文件（Windows 下锁定文件不能被删除）
+        reset_store();
+        let _ = std::fs::remove_file(&db);
+    }
+
+    #[test]
+    fn non_event_rows_cannot_crowd_out_product_events() {
+        let _g = TEST_LOCK.lock().unwrap();
+        let db = with_fresh_audit_db();
+        let store = store().expect("打开隔离审计库");
+        store
+            .append(AuditRecord::new(
+                Utc::now().to_rfc3339(),
+                "ws.other".to_string(),
+                "other.method".to_string(),
+                "{}".to_string(),
+                "ok".to_string(),
+            ))
+            .expect("写入非产品事件行");
+        emit(TASK_COMPLETED, "ws.s1", json!({ "task_id": "t1" }));
+
+        let entries = recent(1)["entries"].as_array().unwrap().clone();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0]["event"], "task.completed");
         reset_store();
         let _ = std::fs::remove_file(&db);
     }

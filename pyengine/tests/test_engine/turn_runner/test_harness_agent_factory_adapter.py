@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 
 from opensquilla.engine.turn_runner.harness import (
+    _build_capability_state_block,
     _coerce_flush_triggers,
     _TurnRunnerAgentFactoryAdapter,
 )
@@ -29,6 +30,45 @@ def test_harness_flush_triggers_normalize_comma_delimited_aliases() -> None:
 def test_harness_flush_triggers_reject_unknown_aliases() -> None:
     with pytest.raises(ValueError, match="unknown flush trigger"):
         _coerce_flush_triggers(["manual", "bogus"])
+
+
+@pytest.mark.parametrize("failure", ["skills", "mcp_connected", "mcp_configured"])
+def test_capability_state_discovery_failure_drops_block(
+    monkeypatch: pytest.MonkeyPatch,
+    failure: str,
+) -> None:
+    def resolve_skill_catalog() -> Any:
+        if failure == "skills":
+            raise RuntimeError("skill catalog unavailable")
+        return SimpleNamespace(skills=())
+
+    class _McpConfig:
+        enabled = True
+
+        @property
+        def servers(self) -> list[Any]:
+            if failure == "mcp_configured":
+                raise RuntimeError("MCP config unavailable")
+            return []
+
+    runner = SimpleNamespace(
+        _resolve_skill_catalog=resolve_skill_catalog,
+        _config=SimpleNamespace(mcp=_McpConfig()),
+        _last_capability_state={"skills": ["previous-skill"]},
+    )
+
+    import opensquilla.mcp.discovery as discovery
+
+    def active_clients_snapshot() -> list[Any]:
+        if failure == "mcp_connected":
+            raise RuntimeError("MCP clients unavailable")
+        return []
+
+    monkeypatch.setattr(discovery, "active_clients_snapshot", active_clients_snapshot)
+    previous = runner._last_capability_state
+
+    assert _build_capability_state_block(runner, "main") is None
+    assert runner._last_capability_state is previous
 
 
 def test_agent_factory_adapter_passes_runner_tool_registry(monkeypatch) -> None:

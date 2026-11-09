@@ -6,9 +6,9 @@ const UUID_PATTERN = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 
 async function openHub(page: Page) {
   await page.goto(CONTROL_URL + 'sessions')
-  await page.waitForSelector('.conn-pill', { timeout: 10000 })
-  // 旧选择器 .conn-pill.connected 已改名为 readiness state 类，改为 .ready 类断言。
-  await page.waitForSelector('.conn-pill.ready', { timeout: 10000 }).catch(() => {})
+  await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
+  // 芯片自 0716efd7 起为 .status-band__chip--conn；就绪态由根 .status-band 的 data-connection 表达。
+  await page.waitForSelector('.status-band[data-connection="ready"] .status-band__chip--conn', { timeout: 10000 }).catch(() => {})
   // Let the session ledger settle before inspecting it.
   await page.waitForTimeout(800)
   await expect(page.locator('.hub-ledger, .hub-state').first()).toBeVisible()
@@ -17,7 +17,7 @@ async function openHub(page: Page) {
 test.describe('Sessions Hub', () => {
   test('desktop / redirects to the Sessions Hub', async ({ page }) => {
     await page.goto(CONTROL_URL)
-    await page.waitForSelector('.conn-pill', { timeout: 10000 })
+    await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
     await expect(page).toHaveURL(/\/sessions$/)
     await expect(page.locator('.hub-task__input')).toBeVisible()
   })
@@ -25,7 +25,7 @@ test.describe('Sessions Hub', () => {
   test('mobile / still lands on chat', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 })
     await page.goto(CONTROL_URL)
-    await page.waitForSelector('.conn-pill', { timeout: 10000 })
+    await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
     await expect(page).toHaveURL(/\/chat/)
   })
 

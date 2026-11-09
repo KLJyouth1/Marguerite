@@ -109,6 +109,27 @@ impl ProjectionStore {
             .map(|v| v as u32)
     }
 
+    fn persisted_state(
+        &self,
+        key: &str,
+        session_id: &str,
+    ) -> Result<Option<(u32, String)>, String> {
+        match self.conn.query_row(
+            "SELECT state_version, state_json FROM session_projection_state
+             WHERE projection_key = ?1 AND session_id = ?2",
+            rusqlite::params![key, session_id],
+            |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)),
+        ) {
+            Ok((version, state_json)) => {
+                let version = u32::try_from(version)
+                    .map_err(|_| format!("投影状态版本无效({key}): {version}"))?;
+                Ok(Some((version, state_json)))
+            }
+            Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+            Err(e) => Err(format!("读取投影状态失败({key}): {e}")),
+        }
+    }
+
     /// 折叠一批事件并把状态持久化（版本不一致时弃旧重建）。
     ///
     /// 返回折叠后的状态（JSON 整值）。`as_of_seq` 以事件数推进（调用方
@@ -120,11 +141,9 @@ impl ProjectionStore {
         events: &[Value],
         base_seq: u64,
     ) -> Result<Value, String> {
-        let mut state: U::State = match self.state_of(unit.key(), session_id) {
-            Some(json)
-                if self.state_version_of(unit.key(), session_id) == Some(unit.state_version()) =>
-            {
-                serde_json::from_value(json)
+        let mut state: U::State = match self.persisted_state(unit.key(), session_id)? {
+            Some((version, state_json)) if version == unit.state_version() => {
+                serde_json::from_str(&state_json)
                     .map_err(|e| format!("投影状态反序列化失败({}): {e}", unit.key()))?
             }
             _ => unit.init(),
@@ -461,6 +480,40 @@ mod tests {
             .unwrap();
         assert_eq!(state["turns"], 1, "版本不一致应弃旧重建");
         assert_eq!(store.state_version_of(TurnCounterUnit.key(), "s1"), Some(1));
+    }
+
+    #[test]
+    fn corrupt_persisted_state_is_not_silently_rebuilt() {
+        let mut store = ProjectionStore::open(None).unwrap();
+        store
+            .project(&TurnCounterUnit, "s1", &[turn("user/message")], 0)
+            .unwrap();
+        store
+            .conn
+            .execute(
+                "UPDATE session_projection_state SET state_json = '{broken'
+                 WHERE projection_key = 'turnCount' AND session_id = 's1'",
+                [],
+            )
+            .unwrap();
+
+        let err = store
+            .project(&TurnCounterUnit, "s1", &[turn("assistant/message")], 1)
+            .unwrap_err();
+        assert!(
+            err.contains("投影状态") && err.contains("turnCount"),
+            "损坏状态应返回带投影键的诊断，实际: {err}"
+        );
+        let raw: String = store
+            .conn
+            .query_row(
+                "SELECT state_json FROM session_projection_state
+                 WHERE projection_key = 'turnCount' AND session_id = 's1'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(raw, "{broken", "失败投影不得覆盖原损坏行");
     }
 
     #[test]

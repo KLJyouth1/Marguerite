@@ -148,6 +148,8 @@ pub struct RealEngine {
     /// v3.3.1 steer 提供者（可选）：网关注入；每轮 dispatch 前 drain 运行中插话
     /// 并转发给 lead 运行时，使插话在工具循环边界并入模型消息、影响生成本身。
     steer_provider: Option<Arc<dyn Fn() -> Vec<String> + Send + Sync>>,
+    /// 本轮显式技能/插件引用对应的本地工具白名单（仅网关引用路径注入）。
+    turn_allowed_tools: Option<std::collections::BTreeSet<String>>,
 }
 
 impl RealEngine {
@@ -165,6 +167,7 @@ impl RealEngine {
             credentials: None,
             cache: None,
             steer_provider: None,
+            turn_allowed_tools: None,
         }
     }
 
@@ -236,6 +239,14 @@ impl RealEngine {
         self
     }
 
+    pub fn with_turn_allowed_tools(
+        mut self,
+        allowed: Option<std::collections::BTreeSet<String>>,
+    ) -> Self {
+        self.turn_allowed_tools = allowed;
+        self
+    }
+
     /// 运行一轮并返回编排结果（网关 / 桌面端复用；事件经总线回流）
     ///
     /// 与 [`EngineRunner::run_turn`] 共享同一执行体，额外返回 lead 综合后的答复与
@@ -304,6 +315,7 @@ impl RealEngine {
                 self.cache.clone(),
             ),
         };
+        orch.set_turn_allowed_tools(self.turn_allowed_tools.clone());
         // 关键：把进程级运行时模式（前端 mode.switch 切换的 Plan/Agent/Bloom）
         // 应用到本次编排，否则模式切换形同虚设。
         orch.set_mode(crate::mode::runtime_mode());
@@ -378,6 +390,7 @@ impl EngineRunner for RealEngine {
         let credentials = self.credentials.clone();
         let cache = self.cache.clone();
         let steer_provider = self.steer_provider.clone();
+        let turn_allowed_tools = self.turn_allowed_tools.clone();
         Box::pin(async move {
             Self {
                 config,
@@ -391,6 +404,7 @@ impl EngineRunner for RealEngine {
                 credentials,
                 cache,
                 steer_provider,
+                turn_allowed_tools,
             }
             .execute_turn(text, session, bus)
             .await
@@ -421,6 +435,7 @@ fn llm_config_for_extraction(config: &Config) -> LLMConfig {
         thinking: crate::model::thinking::ThinkingEffort::Off,
         context_window: crate::model::thinking::CONTEXT_WINDOW_DEFAULT,
         wire_api: config.model.wire_api,
+        capability: Default::default(),
     }
 }
 
@@ -954,10 +969,10 @@ impl WorkbenchApp {
         let set_notice = |s: &mut Self, msg: String| s.state.notice = Some(msg);
         match op {
             ModelOp::Deploy(id, activate) => {
-                let out = crate::gateway::local_models::local_deploy(
+                let out = self.rt.block_on(crate::gateway::local_models::local_deploy(
                     &ctx,
                     &serde_json::json!({ "id": id, "activate": activate }),
-                );
+                ));
                 if out.get("ok").and_then(Value::as_bool) == Some(true) {
                     let pid = out.get("profile_id").and_then(Value::as_str).unwrap_or("");
                     let activated = out.get("activated").and_then(Value::as_bool).unwrap_or(false);

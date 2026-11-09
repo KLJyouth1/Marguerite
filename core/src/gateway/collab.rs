@@ -20,59 +20,140 @@ struct CollabSshEntry {
     key: Option<String>,
 }
 
+const DEFAULT_SSH_PORT: u16 = 22;
+
 fn collab_ssh_path() -> PathBuf {
     Config::data_dir().join("collab_ssh.json")
 }
 
-fn collab_ssh_load() -> Vec<CollabSshEntry> {
-    std::fs::read_to_string(collab_ssh_path())
-        .ok()
-        .and_then(|raw| serde_json::from_str::<Vec<CollabSshEntry>>(&raw).ok())
-        .unwrap_or_default()
+fn collab_ssh_load_from(path: &std::path::Path) -> Result<Vec<CollabSshEntry>, String> {
+    let raw = match std::fs::read_to_string(path) {
+        Ok(raw) => raw,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(format!("读取 SSH 主机台账 {} 失败: {e}", path.display())),
+    };
+    serde_json::from_str(&raw).map_err(|e| format!("解析 SSH 主机台账 {} 失败: {e}", path.display()))
 }
 
-fn collab_ssh_save(entries: &[CollabSshEntry]) {
-    let p = collab_ssh_path();
-    if let Some(parent) = p.parent() {
-        let _ = std::fs::create_dir_all(parent);
+fn collab_ssh_load() -> Result<Vec<CollabSshEntry>, String> {
+    collab_ssh_load_from(&collab_ssh_path())
+}
+
+fn collab_ssh_save_to(
+    path: &std::path::Path,
+    entries: &[CollabSshEntry],
+) -> Result<(), String> {
+    let raw = serde_json::to_string_pretty(entries)
+        .map_err(|e| format!("序列化 SSH 主机台账失败: {e}"))?;
+    crate::persistence::write_json_atomic(path, &raw)
+        .map_err(|e| format!("保存 SSH 主机台账 {} 失败: {e}", path.display()))
+}
+
+fn collab_ssh_save(entries: &[CollabSshEntry]) -> Result<(), String> {
+    collab_ssh_save_to(&collab_ssh_path(), entries)
+}
+
+fn ledger_error(code: &str, error: String) -> Value {
+    json!({ "ok": false, "code": code, "error": error, "entries": [] })
+}
+
+fn parse_ssh_port(params: &Value) -> Result<u16, String> {
+    let raw = match params.get("port") {
+        None | Some(Value::Null) => return Ok(DEFAULT_SSH_PORT),
+        Some(Value::Number(number)) => number
+            .as_u64()
+            .ok_or_else(|| "port 必须是 1..=65535 的整数".to_string())?,
+        Some(Value::String(text)) => text
+            .trim()
+            .parse::<u64>()
+            .map_err(|_| "port 必须是 1..=65535 的整数".to_string())?,
+        Some(_) => return Err("port 必须是 1..=65535 的整数".to_string()),
+    };
+    u16::try_from(raw)
+        .ok()
+        .filter(|port| *port > 0)
+        .ok_or_else(|| "port 必须是 1..=65535 的整数".to_string())
+}
+
+/// user/host 会直接拼进 ssh argv（`user@host`）：以 `-` 开头会被 ssh 解析为选项
+/// （如 `-oProxyCommand=…` → 本地命令执行），空白/控制字符破坏参数边界，`@` 破坏 destination 结构。
+fn validate_ssh_fields(user: &str, host: &str) -> Result<(), String> {
+    for (label, value) in [("user", user), ("host", host)] {
+        if value.starts_with('-') {
+            return Err(format!("SSH {label} 不得以 - 开头（会被 ssh 解析为选项）"));
+        }
+        if value.chars().any(|c| c.is_whitespace() || c.is_control()) {
+            return Err(format!("SSH {label} 不得含空白或控制字符"));
+        }
+        if value.contains('@') {
+            return Err(format!("SSH {label} 不得含 @"));
+        }
     }
-    let _ = std::fs::write(
-        &p,
-        serde_json::to_string_pretty(entries).unwrap_or_default(),
-    );
+    Ok(())
+}
+
+/// 台账里可能已有旧版本写入的非法条目：probe/exec 使用前必须重新校验，不能只靠 add 入口。
+fn validate_ssh_entry(entry: &CollabSshEntry) -> Result<(), String> {
+    validate_ssh_fields(&entry.user, &entry.host)
 }
 
 /// collab.ssh.list：企业协同 SSH 主机台账。
 pub fn collab_ssh_list() -> Value {
-    let entries = collab_ssh_load();
-    json!({ "ok": true, "entries": entries })
+    match collab_ssh_load() {
+        Ok(entries) => json!({ "ok": true, "entries": entries }),
+        Err(error) => ledger_error("COLLAB_LEDGER_UNAVAILABLE", error),
+    }
 }
 
 /// collab.ssh.add：新增/替换 SSH 主机（name 唯一）。
 pub fn collab_ssh_add(params: &Value) -> Value {
+    let entry = match parse_ssh_add_entry(params) {
+        Ok(entry) => entry,
+        Err(error) => return error,
+    };
+    let mut entries = match collab_ssh_load() {
+        Ok(entries) => entries,
+        Err(error) => return ledger_error("COLLAB_LEDGER_UNAVAILABLE", error),
+    };
+    entries.retain(|e| e.name != entry.name);
+    entries.push(entry);
+    if let Err(error) = collab_ssh_save(&entries) {
+        return ledger_error("COLLAB_LEDGER_WRITE_FAILED", error);
+    }
+    json!({ "ok": true, "entries": entries })
+}
+
+/// 解析并校验 add 参数（不触碰台账，便于单测拒绝分支）。
+fn parse_ssh_add_entry(params: &Value) -> Result<CollabSshEntry, Value> {
     let name = param_str(params, "name", "name", "").trim().to_string();
     let host = param_str(params, "host", "host", "").trim().to_string();
     let user = param_str(params, "user", "user", "").trim().to_string();
     if name.is_empty() || host.is_empty() || user.is_empty() {
-        return json!({ "ok": false, "error": "name/host/user 均不可为空" });
+        return Err(json!({ "ok": false, "error": "name/host/user 均不可为空" }));
     }
-    let port = params.get("port").and_then(Value::as_u64).unwrap_or(22) as u16;
+    if let Err(error) = validate_ssh_fields(&user, &host) {
+        return Err(json!({ "ok": false, "code": "INVALID_PARAMS", "error": error }));
+    }
+    let port = parse_ssh_port(params)
+        .map_err(|error| json!({ "ok": false, "code": "INVALID_PARAMS", "error": error }))?;
     let key = params
         .get("key")
         .and_then(Value::as_str)
         .map(String::from)
         .filter(|s| !s.is_empty());
-    let mut entries = collab_ssh_load();
-    entries.retain(|e| e.name != name);
-    entries.push(CollabSshEntry {
+    Ok(CollabSshEntry {
         name,
         host,
         port,
         user,
         key,
-    });
-    collab_ssh_save(&entries);
-    collab_ssh_list()
+    })
+}
+
+fn remove_named_entry(entries: &mut Vec<CollabSshEntry>, name: &str) -> bool {
+    let previous_len = entries.len();
+    entries.retain(|entry| entry.name != name);
+    entries.len() != previous_len
 }
 
 /// collab.ssh.remove：删除 SSH 主机。
@@ -81,31 +162,68 @@ pub fn collab_ssh_remove(params: &Value) -> Value {
     if name.is_empty() {
         return json!({ "ok": false, "error": "缺少 name" });
     }
-    let mut entries = collab_ssh_load();
-    entries.retain(|e| e.name != name);
-    collab_ssh_save(&entries);
-    collab_ssh_list()
+    let mut entries = match collab_ssh_load() {
+        Ok(entries) => entries,
+        Err(error) => return ledger_error("COLLAB_LEDGER_UNAVAILABLE", error),
+    };
+    if !remove_named_entry(&mut entries, name) {
+        return json!({
+            "ok": false,
+            "code": "COLLAB_HOST_NOT_FOUND",
+            "error": "主机不存在",
+            "entries": entries,
+        });
+    }
+    if let Err(error) = collab_ssh_save(&entries) {
+        return ledger_error("COLLAB_LEDGER_WRITE_FAILED", error);
+    }
+    json!({ "ok": true, "entries": entries })
 }
 
 /// collab.ssh.probe：真实 ssh CLI 探测（BatchMode 非交互，不弹密码）。
 pub async fn collab_ssh_probe(params: &Value) -> Value {
     let name = param_str(params, "name", "name", "");
-    let Some(entry) = collab_ssh_load().into_iter().find(|e| e.name == name) else {
+    let entries = match collab_ssh_load() {
+        Ok(entries) => entries,
+        Err(error) => return ledger_error("COLLAB_LEDGER_UNAVAILABLE", error),
+    };
+    let Some(entry) = entries.into_iter().find(|e| e.name == name) else {
         return json!({ "ok": false, "error": "主机不存在" });
     };
-    let mut cmd = tokio::process::Command::new("ssh");
-    cmd.silent()
-        .arg("-o")
-        .arg("BatchMode=yes")
-        .arg("-o")
-        .arg("ConnectTimeout=4")
-        .arg("-p")
-        .arg(entry.port.to_string())
-        .arg(format!("{}@{}", entry.user, entry.host))
-        .arg("echo ok");
-    if let Some(k) = &entry.key {
-        cmd.arg("-i").arg(k);
+    probe_ssh_entry(&entry).await
+}
+
+/// ssh 选项语义：`-i` 必须在 destination 之前，否则会被当成远程命令的一部分。
+fn build_ssh_args(entry: &CollabSshEntry, command: &str, connect_timeout: u64) -> Vec<String> {
+    let mut args = vec![
+        "-o".to_string(),
+        "BatchMode=yes".to_string(),
+        "-o".to_string(),
+        format!("ConnectTimeout={connect_timeout}"),
+        "-p".to_string(),
+        entry.port.to_string(),
+    ];
+    if let Some(key) = &entry.key {
+        args.push("-i".to_string());
+        args.push(key.clone());
     }
+    args.push(format!("{}@{}", entry.user, entry.host));
+    args.push(command.to_string());
+    args
+}
+
+/// probe 同样会在远端执行命令（`echo ok`）：与 exec 共用审批门，审批通过之前绝不 spawn。
+async fn probe_ssh_entry(entry: &CollabSshEntry) -> Value {
+    if let Err(error) = validate_ssh_entry(entry) {
+        return json!({ "ok": false, "code": "INVALID_PARAMS", "error": error });
+    }
+    if let Some(blocked) =
+        remote_command_approval_blocked(entry, "collab.ssh.probe", "echo ok").await
+    {
+        return blocked;
+    }
+    let mut cmd = tokio::process::Command::new("ssh");
+    cmd.silent().args(build_ssh_args(entry, "echo ok", 4));
     match cmd.output().await {
         Ok(o) if o.status.success() => json!({ "ok": true, "message": "SSH 连接成功" }),
         Ok(o) => {
@@ -123,55 +241,61 @@ pub async fn collab_ssh_exec(params: &Value) -> Value {
     if command.is_empty() {
         return json!({ "ok": false, "error": "collab.ssh.exec 需要 command" });
     }
-    let Some(entry) = collab_ssh_load().into_iter().find(|e| e.name == name) else {
+    let entries = match collab_ssh_load() {
+        Ok(entries) => entries,
+        Err(error) => return ledger_error("COLLAB_LEDGER_UNAVAILABLE", error),
+    };
+    let Some(entry) = entries.into_iter().find(|e| e.name == name) else {
         return json!({ "ok": false, "error": "主机不存在" });
     };
     exec_ssh_entry(&entry, command, params).await
 }
 
-/// 执行单个台账条目（审批 → spawn ssh）。抽成独立函数便于单测验证
-/// 「审批未通过时绝不 spawn」——测试不必写真实用户数据目录的台账文件。
-async fn exec_ssh_entry(entry: &CollabSshEntry, command: &str, params: &Value) -> Value {
-    // W3.1：远程命令一律先过审批 —— 与工具回路共用同一条链路
-    // （ApprovalGate → 全局注册表 → 控制台审批卡 → 裁决）。无宿主 / 拒绝 /
-    // 超时都 fail-closed：**审批通过之前绝不 spawn ssh**。
+/// W3.1：远程命令一律先过审批 —— 与工具回路共用同一条链路
+/// （ApprovalGate → 全局注册表 → 控制台审批卡 → 裁决）。无宿主 / 拒绝 /
+/// 超时都 fail-closed：**审批通过之前绝不 spawn ssh**。
+async fn remote_command_approval_blocked(
+    entry: &CollabSshEntry,
+    method: &str,
+    command: &str,
+) -> Option<Value> {
     let mut approval_args = std::collections::HashMap::new();
     approval_args.insert("host".to_string(), entry.host.clone());
     approval_args.insert("user".to_string(), entry.user.clone());
     approval_args.insert("command".to_string(), command.to_string());
-    if let Some(blocked) = crate::agent::tool_cycle::suspend_for_remote_command(
+    let blocked = crate::agent::tool_cycle::suspend_for_remote_command(
         crate::guard::gateway::agent_gate(),
         crate::guard::gateway::agent_approval_host_present(),
         None,
-        "collab.ssh.exec",
+        method,
         &approval_args,
     )
-    .await
+    .await?;
+    Some(match blocked {
+        crate::agent::tool_cycle::ToolResult::Error { message, code } => {
+            json!({ "ok": false, "code": code, "error": message })
+        }
+        _ => json!({
+            "ok": false,
+            "code": "APPROVAL_BLOCKED",
+            "error": "审批未通过，未执行远程命令",
+        }),
+    })
+}
+
+/// 执行单个台账条目（审批 → spawn ssh）。抽成独立函数便于单测验证
+/// 「审批未通过时绝不 spawn」——测试不必写真实用户数据目录的台账文件。
+async fn exec_ssh_entry(entry: &CollabSshEntry, command: &str, params: &Value) -> Value {
+    if let Err(error) = validate_ssh_entry(entry) {
+        return json!({ "ok": false, "code": "INVALID_PARAMS", "error": error });
+    }
+    if let Some(blocked) =
+        remote_command_approval_blocked(entry, "collab.ssh.exec", command).await
     {
-        return match blocked {
-            crate::agent::tool_cycle::ToolResult::Error { message, code } => {
-                json!({ "ok": false, "code": code, "error": message })
-            }
-            _ => json!({
-                "ok": false,
-                "code": "APPROVAL_BLOCKED",
-                "error": "审批未通过，未执行远程命令",
-            }),
-        };
+        return blocked;
     }
     let mut cmd = tokio::process::Command::new("ssh");
-    cmd.silent()
-        .arg("-o")
-        .arg("BatchMode=yes")
-        .arg("-o")
-        .arg("ConnectTimeout=8")
-        .arg("-p")
-        .arg(entry.port.to_string())
-        .arg(format!("{}@{}", entry.user, entry.host))
-        .arg(command);
-    if let Some(k) = &entry.key {
-        cmd.arg("-i").arg(k);
-    }
+    cmd.silent().args(build_ssh_args(entry, command, 8));
     let fut = cmd.output();
     // 超时可由调用方声明（模型给出的 `timeoutSec` / `timeout_sec`），
     // 未声明时按自适应预算的 Standard 档（300s）；仍钳制在 5s..1800s。
@@ -212,10 +336,41 @@ mod approval_guard_tests {
         CollabSshEntry {
             name: "probe".into(),
             host: "127.0.0.1".into(),
-            port: 22,
+            port: DEFAULT_SSH_PORT,
             user: "nobody".into(),
             key: None,
         }
+    }
+
+    #[test]
+    fn ssh_port_rejects_zero_and_u16_overflow() {
+        assert_eq!(parse_ssh_port(&json!({})), Ok(DEFAULT_SSH_PORT));
+        assert_eq!(parse_ssh_port(&json!({"port": "2222"})), Ok(2222));
+        assert!(parse_ssh_port(&json!({"port": 0})).is_err());
+        assert!(parse_ssh_port(&json!({"port": u64::from(u16::MAX) + 1})).is_err());
+    }
+
+    #[test]
+    fn corrupt_ledger_is_an_error_not_an_empty_host_list() {
+        let dir = crate::tests::test_serialization::unique_temp_path("collab-corrupt-ledger");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("collab_ssh.json");
+        std::fs::write(&path, "{not-json").unwrap();
+        let error = match collab_ssh_load_from(&path) {
+            Err(error) => error,
+            Ok(_) => panic!("损坏台账必须返回错误"),
+        };
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(error.contains("解析 SSH 主机台账"), "{error}");
+    }
+
+    #[test]
+    fn removing_an_unknown_name_does_not_report_a_change() {
+        let mut entries = vec![fake_entry()];
+        assert!(!remove_named_entry(&mut entries, "missing"));
+        assert_eq!(entries.len(), 1);
+        assert!(remove_named_entry(&mut entries, "probe"));
+        assert!(entries.is_empty());
     }
 
     /// W3.1：远程命令在批准之前**绝不 spawn ssh**。
@@ -238,5 +393,83 @@ mod approval_guard_tests {
             !out["error"].as_str().unwrap_or("").contains("命令执行超时"),
             "不应走到 spawn 后的超时分支: {out}"
         );
+    }
+
+    #[test]
+    fn ssh_add_rejects_option_injection_and_bad_characters() {
+        let cases = [
+            json!({"name": "h", "host": "example.invalid", "user": "-oProxyCommand=touch pwned"}),
+            json!({"name": "h", "host": "-oProxyCommand=touch pwned", "user": "alice"}),
+            json!({"name": "h", "host": "example.invalid", "user": "alice@evil"}),
+            json!({"name": "h", "host": "example.invalid@evil", "user": "alice"}),
+            json!({"name": "h", "host": "bad host", "user": "alice"}),
+            json!({"name": "h", "host": "example.invalid", "user": "bad\tuser"}),
+            json!({"name": "h", "host": "bad\nhost", "user": "alice"}),
+        ];
+        for params in cases {
+            let out = match parse_ssh_add_entry(&params) {
+                Err(out) => out,
+                Ok(_) => panic!("非法参数必须被拒绝: {params}"),
+            };
+            assert_eq!(out["ok"], false, "{out}");
+            assert_eq!(out["code"], "INVALID_PARAMS", "{out}");
+        }
+        let valid = json!({"name": "h", "host": "example.invalid", "user": "alice"});
+        assert!(parse_ssh_add_entry(&valid).is_ok());
+    }
+
+    #[test]
+    fn build_ssh_args_places_identity_before_destination_and_command_last() {
+        let mut entry = fake_entry();
+        entry.key = Some("id_ed25519".into());
+        let args = build_ssh_args(&entry, "echo ok", 4);
+        let destination = format!("{}@{}", entry.user, entry.host);
+        let dest_pos = args
+            .iter()
+            .position(|a| *a == destination)
+            .expect("destination 必须在参数里");
+        let key_flag = args.iter().position(|a| a == "-i").expect("-i 必须在参数里");
+        assert_eq!(args[key_flag + 1], "id_ed25519");
+        assert!(key_flag + 1 < dest_pos, "-i 必须在 destination 之前: {args:?}");
+        assert_eq!(args.last().unwrap(), "echo ok");
+        assert!(dest_pos < args.len() - 1, "destination 必须在 command 之前: {args:?}");
+        let no_key = build_ssh_args(&fake_entry(), "echo ok", 4);
+        assert!(!no_key.iter().any(|a| a == "-i"));
+    }
+
+    #[tokio::test]
+    async fn illegal_ledger_entry_is_rejected_before_probe_spawn() {
+        let _singleton_guard = crate::tests::test_serialization::lock().await;
+        let mut entry = fake_entry();
+        entry.user = "-oProxyCommand=touch pwned".into();
+        let out = probe_ssh_entry(&entry).await;
+        assert_eq!(out["ok"], false, "{out}");
+        assert_eq!(out["code"], "INVALID_PARAMS", "{out}");
+        assert!(out.get("stdout").is_none(), "{out}");
+    }
+
+    #[tokio::test]
+    async fn illegal_ledger_entry_is_rejected_before_exec_spawn() {
+        let _singleton_guard = crate::tests::test_serialization::lock().await;
+        let mut entry = fake_entry();
+        entry.host = "bad host".into();
+        let out = exec_ssh_entry(&entry, "echo should-not-run", &json!({})).await;
+        assert_eq!(out["ok"], false, "{out}");
+        assert_eq!(out["code"], "INVALID_PARAMS", "{out}");
+        assert!(out.get("exitCode").is_none(), "{out}");
+    }
+
+    /// probe 与 exec 同契约：审批未通过时绝不 spawn ssh。
+    #[tokio::test]
+    async fn remote_probe_is_blocked_before_ssh_spawn_without_approval() {
+        let _singleton_guard = crate::tests::test_serialization::lock().await;
+        let out = probe_ssh_entry(&fake_entry()).await;
+        assert_eq!(out["ok"], false, "{out}");
+        let code = out["code"].as_str().unwrap_or("");
+        assert!(
+            ["APPROVAL_TIMEOUT", "APPROVAL_DENIED", "APPROVAL_PENDING"].contains(&code),
+            "必须由审批分支拒绝，实际: {out}"
+        );
+        assert!(out.get("stdout").is_none(), "{out}");
     }
 }

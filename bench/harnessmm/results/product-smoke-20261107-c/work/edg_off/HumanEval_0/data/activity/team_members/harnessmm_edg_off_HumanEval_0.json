@@ -1,0 +1,66 @@
+{
+  "ok": true,
+  "session": "harnessmm.edg_off.HumanEval_0",
+  "runId": "orch-1793983399571-6cb7e2ee",
+  "form": "expert",
+  "updatedAt": 1793984226306,
+  "members": [
+    {
+      "id": "lead:orch-1793983399571-6cb7e2ee",
+      "label": "主智能体",
+      "role": "lead",
+      "kind": "lead",
+      "status": "failed",
+      "currentStep": "失败：Chat completion failed: NETWORK: Could not reach the model provider (network error).",
+      "toolCalls": 0,
+      "lastActivityMs": 1793984226306,
+      "tokensUsed": null
+    },
+    {
+      "id": "94c3f0dd-3a28-4d1b-8a56-3b4eb0a993f2",
+      "label": "缺陷修复专家",
+      "role": "缺陷修复专家",
+      "kind": "expert",
+      "status": "failed",
+      "currentStep": "失败",
+      "toolCalls": 0,
+      "lastActivityMs": 1793984218438,
+      "tokensUsed": null
+    },
+    {
+      "id": "370f9a04-aee6-4920-bd31-d1119dfa6a36",
+      "label": "编码实现专家",
+      "role": "编码实现专家",
+      "kind": "expert",
+      "status": "failed",
+      "currentStep": "失败",
+      "toolCalls": 0,
+      "lastActivityMs": 1793984223058,
+      "tokensUsed": null
+    },
+    {
+      "id": "0123d52f-158f-421e-b29f-6716dd9adfd9",
+      "label": "文档专家",
+      "role": "文档专家",
+      "kind": "expert",
+      "status": "failed",
+      "currentStep": "失败",
+      "toolCalls": 0,
+      "lastActivityMs": 1793984224155,
+      "tokensUsed": null
+    },
+    {
+      "id": "264fcf75-ffa2-4c2d-8c93-2ddcaf501931",
+      "label": "测试专家",
+      "role": "测试专家",
+      "kind": "expert",
+      "status": "failed",
+      "currentStep": "失败",
+      "toolCalls": 0,
+      "lastActivityMs": 1793984225284,
+      "tokensUsed": null
+    }
+  ],
+  "memberLimit": 512,
+  "dropped": 0
+}
