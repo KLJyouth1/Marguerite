@@ -31,10 +31,7 @@ import tempfile
 from pathlib import Path
 
 for stream in (sys.stdout, sys.stderr):
-    try:
-        stream.reconfigure(encoding="utf-8", errors="replace")
-    except (OSError, ValueError):
-        pass
+    stream.reconfigure(encoding="utf-8", errors="replace")
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -193,6 +190,7 @@ def run_check(root: Path, contracts_path: Path) -> int:
         cli_module = load_cli_parser()
     except (OSError, KeyError, TypeError, ValueError, RuntimeError, json.JSONDecodeError) as exc:
         print(f"[FAIL] CONTRACTS {contracts_path}: 无法读取合同或测量器: {exc}")
+        print("SCANNED=0")
         return 2
 
     errors: list[str] = []
@@ -203,6 +201,7 @@ def run_check(root: Path, contracts_path: Path) -> int:
             errors.append(f"[FAIL] {claim.get('id', '?')} {claim.get('document', '?')}: 无法测量: {exc}")
     for line in errors:
         print(line)
+    print(f"SCANNED={len(claims)}")
     if errors:
         print(f"[FAIL] DOC_CLAIMS {len(errors)} 条失真（共 {len(claims)} 条合同）")
         return 1

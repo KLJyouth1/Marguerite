@@ -27,7 +27,7 @@ const railTab = (page: import('@playwright/test').Page, name: string) =>
 
 async function openFromSidebar(page: import('@playwright/test').Page) {
   await page.goto(CONTROL_URL)
-  await page.waitForSelector('.conn-pill', { timeout: 10000 })
+  await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
   await settingsRow(page).click()
   await expect(dialog(page)).toBeVisible()
 }
@@ -216,7 +216,7 @@ test.describe('Settings modal', () => {
 
   test('opens Settings without applying the app route fade to the overlay', async ({ page }) => {
     await page.goto(CONTROL_URL)
-    await page.waitForSelector('.conn-pill', { timeout: 10000 })
+    await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
     await page.evaluate(() => {
       const state = {
         overlaySeen: false,
@@ -357,7 +357,7 @@ test.describe('Settings modal', () => {
 
   test('closing Settings restores the previous route view without blanking the outlet', async ({ page }) => {
     await page.goto(CONTROL_URL + 'chat/new')
-    await page.waitForSelector('.conn-pill', { timeout: 10000 })
+    await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
     await expect(page.getByLabel('Message to send')).toBeVisible()
 
     await settingsRow(page).click()
@@ -372,7 +372,7 @@ test.describe('Settings modal', () => {
   test('cold deep link to /settings/connection closes home and moves focus to the sidebar', async ({ page }) => {
     // Land directly on a section with no in-app invoker.
     await page.goto(CONTROL_URL + 'settings/connection')
-    await page.waitForSelector('.conn-pill', { timeout: 10000 })
+    await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
     await expect(dialog(page)).toBeVisible()
     await expect(railTab(page, 'Connection')).toHaveAttribute('aria-selected', 'true')
     // Connection renders even before/without a loaded config gate.
@@ -387,7 +387,7 @@ test.describe('Settings modal', () => {
 
   test('/config deep link redirects into the settings overlay', async ({ page }) => {
     await page.goto(CONTROL_URL + 'config')
-    await page.waitForSelector('.conn-pill', { timeout: 10000 })
+    await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
 
     await expect(dialog(page)).toBeVisible()
     // /config now redirects to /settings (default section).
@@ -398,7 +398,7 @@ test.describe('Settings modal', () => {
   test('/setup deep link redirects into the overlay on the first not-ready section', async ({ page }) => {
     test.setTimeout(60000)
     await page.goto(CONTROL_URL + 'setup')
-    await page.waitForSelector('.conn-pill', { timeout: 15000 })
+    await page.waitForSelector('.status-band__chip--conn', { timeout: 15000 })
 
     await expect(dialog(page)).toBeVisible()
     // /setup redirects to /settings/auto (first not-ready section).
@@ -530,7 +530,7 @@ test.describe('Settings modal', () => {
 
   test('viewport opts out of horizontal overscroll so a trackpad swipe cannot pop history', async ({ page }) => {
     await page.goto(CONTROL_URL)
-    await page.waitForSelector('.conn-pill', { timeout: 10000 })
+    await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
     // Chromium turns a two-finger horizontal overscroll into history navigation;
     // with Settings and chat sessions living on the history stack that gesture
     // would dismiss them wholesale. Both propagation roots must opt out.
@@ -560,7 +560,7 @@ test.describe('Settings modal', () => {
 
     // Reload: the persisted value must survive a fresh modal.
     await page.reload()
-    await page.waitForSelector('.conn-pill', { timeout: 15000 })
+    await page.waitForSelector('.status-band__chip--conn', { timeout: 15000 })
     await expect(dialog(page)).toBeVisible()
     await railTab(page, 'Privacy').click()
     await expect(capture()).toBeVisible()
@@ -571,7 +571,7 @@ test.describe('Settings modal', () => {
     await dirtybar().getByRole('button', { name: 'Save' }).click()
     await expect(dirtybar()).toBeHidden({ timeout: 15000 })
     await page.reload()
-    await page.waitForSelector('.conn-pill', { timeout: 15000 })
+    await page.waitForSelector('.status-band__chip--conn', { timeout: 15000 })
     await expect(dialog(page)).toBeVisible()
     await railTab(page, 'Privacy').click()
     await expect(capture()).toBeVisible()
@@ -581,7 +581,7 @@ test.describe('Settings modal', () => {
   test('mobile: full-screen dialog with horizontal section chips', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto(CONTROL_URL + 'config')
-    await page.waitForSelector('.conn-pill', { timeout: 10000 })
+    await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
     await expect(dialog(page)).toBeVisible()
 
     const modalBox = await dialog(page).boundingBox()
@@ -691,7 +691,7 @@ test.describe('Settings modal', () => {
     ))).toBe('compact')
 
     await page.reload()
-    await page.waitForSelector('.conn-pill', { timeout: 10000 })
+    await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
     await expect(dialog(page)).toBeVisible()
     await expect(dialog(page).getByRole('radio', { name: 'Compact', exact: true })).toBeChecked()
 

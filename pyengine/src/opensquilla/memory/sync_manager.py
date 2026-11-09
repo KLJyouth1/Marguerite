@@ -86,6 +86,7 @@ class MemorySyncManager:
         self._mtimes: dict[str, float] = {}
         self._pending_changes: set[str] = set()
         self._pending_deletes: set[str] = set()
+        self._sync_lock = asyncio.Lock()
         self._last_change_time: float = 0.0
 
         self._poll_task: asyncio.Task[None] | None = None
@@ -151,54 +152,60 @@ class MemorySyncManager:
         the queue regardless of outcome and orphan SQLite chunks for any
         path whose retry also failed.
         """
-        is_search_reason = reason == "search" or reason.startswith("search:")
-        session_delta_pending = self._delta.has_pending()
-        if is_search_reason and not self._dirty and not force and not session_delta_pending:
-            return
-        if reason == "session-delta" and not self._delta.should_sync() and not force:
-            return
+        async with self._sync_lock:
+            is_search_reason = reason == "search" or reason.startswith("search:")
+            session_delta_pending = self._delta.has_pending()
+            if (
+                is_search_reason
+                and not self._dirty
+                and not force
+                and not session_delta_pending
+            ):
+                return
+            if reason == "session-delta" and not self._delta.should_sync() and not force:
+                return
 
-        logger.info("sync_manager.sync", reason=reason, force=force)
-        if reason == "watch" and (self._pending_changes or self._pending_deletes):
-            # Snapshot AND clear before sync so that re-enqueued failures
-            # land in a clean set (they survive into the next tick rather
-            # than getting wiped by a post-sync .clear()).
-            changes = set(self._pending_changes)
-            deletes = set(self._pending_deletes)
-            self._pending_changes.clear()
-            self._pending_deletes.clear()
-            failed_deletes = await self._do_file_sync(
-                changes=changes, deletes=deletes
-            )
-        else:
-            failed_deletes = await self._do_file_sync(force=force)
+            logger.info("sync_manager.sync", reason=reason, force=force)
+            if self._pending_changes or self._pending_deletes:
+                # Snapshot AND clear before sync so that re-enqueued failures
+                # land in a clean set (they survive into the next tick rather
+                # than getting wiped by a post-sync .clear()).
+                changes = set(self._pending_changes)
+                deletes = set(self._pending_deletes)
+                self._pending_changes.clear()
+                self._pending_deletes.clear()
+                failed_deletes = await self._do_file_sync(
+                    changes=changes, deletes=deletes
+                )
+            else:
+                failed_deletes = await self._do_file_sync(force=force)
 
-        session_sync_failed = await self._do_session_sync(reason=reason, force=force)
+            session_sync_failed = await self._do_session_sync(reason=reason, force=force)
 
-        if failed_deletes:
-            self._pending_deletes.update(failed_deletes)
-            self._dirty = True
-            logger.warning(
-                "sync_manager.deletes_requeued",
-                reason=reason,
-                paths=sorted(failed_deletes),
-            )
-        else:
-            # Don't clobber _dirty=True set by a concurrent _do_ttl_sweep
-            # (separate background task). If anything is still queued,
-            # leave _dirty truthy so the next search-time sync retries
-            # without waiting for poll.
-            self._dirty = bool(
-                self._pending_changes or self._pending_deletes or session_sync_failed
-            )
+            if failed_deletes:
+                self._pending_deletes.update(failed_deletes)
+                self._dirty = True
+                logger.warning(
+                    "sync_manager.deletes_requeued",
+                    reason=reason,
+                    paths=sorted(failed_deletes),
+                )
+            else:
+                # Don't clobber _dirty=True set by a concurrent _do_ttl_sweep
+                # (separate background task). If anything is still queued,
+                # leave _dirty truthy so the next search-time sync retries
+                # without waiting for poll.
+                self._dirty = bool(
+                    self._pending_changes or self._pending_deletes or session_sync_failed
+                )
 
-        if reason == "session-delta" or (
-            is_search_reason
-            and session_delta_pending
-            and self._session_indexer is not None
-            and not session_sync_failed
-        ):
-            self._delta.reset()
+            if reason == "session-delta" or (
+                is_search_reason
+                and session_delta_pending
+                and self._session_indexer is not None
+                and not session_sync_failed
+            ):
+                self._delta.reset()
 
     async def warm_session(self, session_key: str) -> None:
         """Trigger 1: sync on first session access."""
@@ -247,8 +254,8 @@ class MemorySyncManager:
         Returns the set of delete paths whose ``store.remove_file`` raised
         (anything other than success). Caller is expected to re-enqueue
         them so a transient SQLite lock does not orphan chunks. Index
-        failures stay log-only because the file is still on disk and the
-        next watcher tick will rediscover it via mtime.
+        failures are re-enqueued immediately because their mtimes have
+        already been recorded and will not be rediscovered by a later scan.
         """
         if changes is None or deletes is None:
             current = self._scan_files()
@@ -289,6 +296,8 @@ class MemorySyncManager:
                 if n > 0:
                     logger.info("sync_manager.indexed", path=rel_path, chunks=n)
             except Exception:
+                self._pending_changes.add(rel_path)
+                self._dirty = True
                 logger.warning("sync_manager.index_failed", path=rel_path)
 
         return failed_deletes

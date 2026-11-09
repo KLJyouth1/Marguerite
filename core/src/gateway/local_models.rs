@@ -308,13 +308,16 @@ impl LocalModelStore {
         }
     }
 
-    fn save(&self) {
-        if let Some(dir) = store_path().parent() {
-            let _ = std::fs::create_dir_all(dir);
+    fn save(&self) -> Result<(), String> {
+        let path = store_path();
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)
+                .map_err(|e| format!("创建本地模型台账目录失败 {}：{}", dir.display(), e))?;
         }
-        if let Ok(s) = serde_json::to_string_pretty(self) {
-            let _ = std::fs::write(store_path(), s);
-        }
+        let raw = serde_json::to_string_pretty(self)
+            .map_err(|e| format!("序列化本地模型台账失败：{e}"))?;
+        std::fs::write(&path, raw)
+            .map_err(|e| format!("保存本地模型台账失败 {}：{}", path.display(), e))
     }
 
     fn managed_json(&self) -> Vec<Value> {
@@ -329,6 +332,8 @@ impl LocalModelStore {
                     "deployed": m.deployed,
                     "profile_id": m.profile_id,
                     "started": m.started,
+                    "running_marked": m.started,
+                    "managed": false,
                     "added_ms": m.added_ms,
                 })
             })
@@ -858,13 +863,16 @@ impl LocalFinetuneStore {
             Err(_) => Self::default(),
         }
     }
-    fn save(&self) {
-        if let Some(dir) = finetune_store_path().parent() {
-            let _ = std::fs::create_dir_all(dir);
+    fn save(&self) -> Result<(), String> {
+        let path = finetune_store_path();
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)
+                .map_err(|e| format!("创建微调台账目录失败 {}：{}", dir.display(), e))?;
         }
-        if let Ok(s) = serde_json::to_string_pretty(self) {
-            let _ = std::fs::write(finetune_store_path(), s);
-        }
+        let raw = serde_json::to_string_pretty(self)
+            .map_err(|e| format!("序列化微调台账失败：{e}"))?;
+        std::fs::write(&path, raw)
+            .map_err(|e| format!("保存微调台账失败 {}：{}", path.display(), e))
     }
 }
 
@@ -936,16 +944,78 @@ fn spawn_finetune(
     ))
 }
 
-#[cfg(not(test))]
-fn kill_pid(pid: i64) {
-    let _ = std::process::Command::new(if cfg!(windows) { "taskkill" } else { "kill" })
+#[cfg(all(not(test), windows))]
+fn kill_pid(pid: i64) -> std::io::Result<()> {
+    let pid_text = pid.to_string();
+    let status = std::process::Command::new("taskkill")
         .silent()
-        .args(if cfg!(windows) {
-            vec!["/PID".to_string(), pid.to_string(), "/F".to_string()]
-        } else {
-            vec!["-TERM".to_string(), pid.to_string()]
-        })
-        .spawn();
+        .args(["/PID", &pid_text, "/F"])
+        .status()?;
+    if !status.success() {
+        return Err(std::io::Error::other(format!(
+            "taskkill 未能终止进程 {pid}：{status}"
+        )));
+    }
+    let filter = format!("PID eq {pid}");
+    let output = std::process::Command::new("tasklist")
+        .silent()
+        .args(["/FI", &filter, "/FO", "CSV", "/NH"])
+        .output()?;
+    if !output.status.success() {
+        return Err(std::io::Error::other(format!(
+            "无法核验进程 {pid} 是否退出：{}",
+            output.status
+        )));
+    }
+    let expected = format!("\"{pid}\"");
+    let still_running = String::from_utf8_lossy(&output.stdout).lines().any(|line| {
+        line.split(',').nth(1).map(str::trim) == Some(expected.as_str())
+    });
+    if still_running {
+        return Err(std::io::Error::other(format!("进程 {pid} 尚未退出")));
+    }
+    Ok(())
+}
+
+#[cfg(all(not(test), not(windows)))]
+fn kill_pid(pid: i64) -> std::io::Result<()> {
+    let pid_text = pid.to_string();
+    let status = std::process::Command::new("kill")
+        .silent()
+        .args(["-TERM", &pid_text])
+        .status()?;
+    if !status.success() {
+        return Err(std::io::Error::other(format!(
+            "无法向进程 {pid} 发送 TERM：{status}"
+        )));
+    }
+    // 轮询次数由总窗口除以间隔计算，保证实际等待与超时文案始终一致。
+    const POLL_INTERVAL: std::time::Duration = std::time::Duration::from_millis(100);
+    const POLL_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+    const POLL_ATTEMPTS: usize = (POLL_TIMEOUT.as_millis() / POLL_INTERVAL.as_millis()) as usize;
+
+    for _ in 0..POLL_ATTEMPTS {
+        let alive = std::process::Command::new("kill")
+            .silent()
+            .args(["-0", &pid_text])
+            .status()?;
+        if !alive.success() {
+            return Ok(());
+        }
+        std::thread::sleep(POLL_INTERVAL);
+    }
+    Err(std::io::Error::new(
+        std::io::ErrorKind::TimedOut,
+        format!("进程 {pid} 在 {} 秒内未退出", POLL_TIMEOUT.as_secs()),
+    ))
+}
+
+#[cfg(test)]
+fn kill_pid(_pid: i64) -> std::io::Result<()> {
+    Err(std::io::Error::new(
+        std::io::ErrorKind::Unsupported,
+        "测试态不发送真实终止信号",
+    ))
 }
 
 fn job_to_json(j: &FinetuneJob) -> Value {
@@ -1040,23 +1110,6 @@ pub fn local_download(params: &Value) -> Value {
     let mut store = LocalModelStore::load();
     let ollama = ollama_present();
 
-    let status = if ollama && !entry.ollama_tag.is_empty() {
-        // 后台拉取（不阻塞）：fire-and-forget 子进程。测试态绝不真实拉取（避免下载大模型副作用）。
-        #[cfg(not(test))]
-        {
-            let tag = entry.ollama_tag.clone();
-            std::thread::spawn(move || {
-                let _ = std::process::Command::new("ollama")
-                    .silent()
-                    .args(["pull", &tag])
-                    .spawn();
-            });
-        }
-        "downloading"
-    } else {
-        "not_installed"
-    };
-
     let m = store
         .managed
         .entry(entry.id.clone())
@@ -1070,28 +1123,120 @@ pub fn local_download(params: &Value) -> Value {
             started: false,
             added_ms: now_ms(),
         });
-    m.status = status.into();
+    // 当前实现不管理下载进程：清除旧版永远悬挂的 downloading，保留已确认 ready。
+    if m.status != "ready" {
+        m.status = "not_installed".into();
+    }
     m.label = entry.label.clone();
-    store.save();
+    let status = m.status.clone();
+    if let Err(error) = store.save() {
+        return json!({ "ok": false, "code": "local_model.save_failed", "error": error });
+    }
 
     json!({
         "ok": true,
         "status": status,
+        "managed": false,
         "ollama_present": ollama,
         "entry": entry.to_json(),
         "action": if ollama && !entry.ollama_tag.is_empty() {
-            format!("已发起 ollama pull {}（后台进行）", entry.ollama_tag)
+            format!(
+                "未启动下载；当前版本不管理 Ollama 下载进程。请手动执行 `ollama pull {}`，或从 {} 下载",
+                entry.ollama_tag, entry.hf_repo
+            )
         } else {
             format!(
-                "Ollama 不可用：请安装 Ollama 后 `ollama pull {}`，或从 {} 手动下载",
+                "未启动下载；Ollama 不可用。请安装 Ollama 后手动执行 `ollama pull {}`，或从 {} 下载",
                 entry.ollama_tag, entry.hf_repo
             )
         },
     })
 }
 
-/// `models.local.deploy`：把本地模型注册为模型路由档案（kind=Local），标记为本地。
-pub fn local_deploy(ctx: &crate::gateway::methods::GatewayContext, params: &Value) -> Value {
+struct LocalDeploySnapshot {
+    files: Vec<(PathBuf, Option<Vec<u8>>)>,
+    effective_config: Option<Config>,
+}
+
+fn read_optional_file(path: &std::path::Path) -> Result<Option<Vec<u8>>, String> {
+    match std::fs::read(path) {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(format!("读取部署快照失败 {}：{e}", path.display())),
+    }
+}
+
+impl LocalDeploySnapshot {
+    fn capture() -> Result<Self, String> {
+        let paths = [
+            store_path(),
+            Config::config_dir().join("models.json"),
+            Config::config_path(),
+        ];
+        let mut files = Vec::with_capacity(paths.len());
+        for path in paths {
+            let bytes = read_optional_file(&path)?;
+            files.push((path, bytes));
+        }
+        Ok(Self {
+            files,
+            effective_config: crate::gateway::chat::effective_config(),
+        })
+    }
+
+    fn restore(&self) -> Result<(), String> {
+        let mut errors = Vec::new();
+        for (path, original) in &self.files {
+            match read_optional_file(path) {
+                Ok(current) if &current == original => continue,
+                Ok(current) => {
+                    let result = match (original, current) {
+                        (Some(bytes), _) => std::fs::write(path, bytes)
+                            .map_err(|e| format!("恢复 {} 失败：{e}", path.display())),
+                        (None, Some(_)) => std::fs::remove_file(path)
+                            .map_err(|e| format!("移除新建文件 {} 失败：{e}", path.display())),
+                        (None, None) => Ok(()),
+                    };
+                    if let Err(error) = result {
+                        errors.push(error);
+                    }
+                }
+                Err(error) => errors.push(error),
+            }
+        }
+        match crate::gateway::chat::effective_config_cell().write() {
+            Ok(mut cell) => match &self.effective_config {
+                Some(cfg) => {
+                    cell.insert(Config::config_dir(), cfg.clone());
+                }
+                None => {
+                    cell.remove(&Config::config_dir());
+                }
+            },
+            Err(_) => errors.push("恢复进程内生效配置失败：快照锁已中毒".into()),
+        }
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(errors.join("；"))
+        }
+    }
+}
+
+fn local_deploy_failure(snapshot: &LocalDeploySnapshot, code: &str, error: String) -> Value {
+    match snapshot.restore() {
+        Ok(()) => json!({ "ok": false, "code": code, "error": error }),
+        Err(rollback_error) => json!({
+            "ok": false,
+            "code": code,
+            "error": format!("{error}；回滚失败：{rollback_error}"),
+            "rollback_error": rollback_error,
+        }),
+    }
+}
+
+/// `models.local.deploy`：验证真实 Ollama tag 后，事务式注册并激活本地路由档案。
+pub async fn local_deploy(ctx: &crate::gateway::methods::GatewayContext, params: &Value) -> Value {
     let id = params.get("id").and_then(Value::as_str).unwrap_or("");
     let entry = local_catalog().into_iter().find(|e| e.id == id);
     let Some(entry) = entry else {
@@ -1109,22 +1254,115 @@ pub fn local_deploy(ctx: &crate::gateway::methods::GatewayContext, params: &Valu
             "gate_blocking": gate.blocking.iter().map(|e| e.name()).collect::<Vec<_>>(),
         });
     }
-    // 兜底 base_url（默认 Ollama OpenAI 兼容端点的**根地址**，不含 /v1）。
-    // ⚠️ 旧值写成 `http://localhost:11434/v1`，而 LLMClient::chat_url 会再拼一段
-    // `/v1/chat/completions` → `/v1/v1/...` 404。根地址由 build_chat_url 归一化。
-    let base_url = params
-        .get("baseUrl")
-        .and_then(Value::as_str)
-        .map(String::from)
-        .unwrap_or_else(|| "http://localhost:11434".into());
+    let base_url = resolve_ollama_base_url(params);
     let provider = params
         .get("provider")
         .and_then(Value::as_str)
         .map(String::from)
         .unwrap_or_else(|| "ollama".into());
+    let model_tag = if entry.ollama_tag.is_empty() {
+        entry.id.clone()
+    } else {
+        entry.ollama_tag.clone()
+    };
 
-    let mut store = LocalModelStore::load();
+    // 1. 在任何写盘之前，验证 Ollama 真实持有该 tag。
+    let models = match fetch_ollama_tags(&base_url).await {
+        Ok(models) => models,
+        Err(error) => {
+            return json!({
+                "ok": false,
+                "code": "local_model.offline",
+                "error": format!("Ollama 不可达，无法验证 {model_tag}：{error}"),
+            });
+        }
+    };
+    let tag_present = models.iter().any(|m| {
+        m.get("name").and_then(Value::as_str) == Some(model_tag.as_str())
+            || m.get("model").and_then(Value::as_str) == Some(model_tag.as_str())
+    });
+    if !tag_present {
+        return json!({
+            "ok": false,
+            "code": "local_model.model_not_found",
+            "error": format!("Ollama 中没有 tag \"{model_tag}\"，请先拉取模型或核对名称"),
+        });
+    }
+
+    // 2. 所有受影响的文件与进程内生效配置先抓快照；快照失败则尚未产生副作用。
+    let snapshot = match LocalDeploySnapshot::capture() {
+        Ok(snapshot) => snapshot,
+        Err(error) => {
+            return json!({ "ok": false, "code": "local_model.snapshot_failed", "error": error });
+        }
+    };
     let profile_id = format!("local-{}", entry.id);
+    let activate = params
+        .get("activate")
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
+
+    // 3a. 写入 selector；失败立即按快照回滚。
+    let deploy_res = crate::model::selector::ModelSelector::load().and_then(|mut sel| {
+        let p = crate::model::registry::ModelProfile {
+            id: profile_id.clone(),
+            label: format!("本地 · {}", entry.label),
+            provider,
+            base_url,
+            api_key: String::new(),
+            api_key_env: String::new(),
+            model: model_tag,
+            kind: crate::model::registry::ProfileKind::Local,
+            builtin: false,
+            temperature: 0.7,
+            max_tokens: 4096,
+            tier: crate::model::tier::ModelTier::Balanced,
+            tier_caps: crate::model::tier::TierCaps::default(),
+            tier_caps_declared: false,
+            // 本地运行时只实现 Chat Completions，显式写死而非依赖默认值。
+            wire_api: crate::model::wire::WireApi::Chat,
+            capabilities: Default::default(),
+            capability: Default::default(),
+            deprecated: None,
+        };
+        sel.registry_mut().upsert(p);
+        sel.save()
+    });
+    if let Err(error) = deploy_res {
+        return local_deploy_failure(
+            &snapshot,
+            "local_model.deploy_failed",
+            format!("档案写入失败：{error}"),
+        );
+    }
+
+    // 3b. 可选激活；use_active、config 镜像或生效发布任一步失败都不得保留半套状态。
+    let mut activated = false;
+    if activate {
+        if let Err(error) = crate::gateway::llm_profile::activate_profile_by_id(ctx, &profile_id) {
+            return local_deploy_failure(
+                &snapshot,
+                "local_model.activate_failed",
+                format!("激活失败：{error}"),
+            );
+        }
+        activated = true;
+    }
+
+    // 3c. reconcile 必须真实成功；不得再用 let _ 把失败伪装成已接入路由。
+    let reconciled = match crate::gateway::llm_profile::reconcile_routing_candidates(ctx) {
+        Ok(cfg) => cfg,
+        Err(error) => {
+            return local_deploy_failure(
+                &snapshot,
+                "local_model.reconcile_failed",
+                format!("路由候选接入失败：{error}"),
+            );
+        }
+    };
+
+    // 4. 只有验证、档案、激活与 reconcile 全部成功后，才把台账写为 ready。
+    let mut store = LocalModelStore::load();
     let m = store
         .managed
         .entry(entry.id.clone())
@@ -1142,102 +1380,37 @@ pub fn local_deploy(ctx: &crate::gateway::methods::GatewayContext, params: &Valu
     m.profile_id = profile_id.clone();
     m.status = "ready".into();
     m.label = entry.label.clone();
-    store.save();
-
-    // 写入 ModelSelector（kind=Local → 路由中标记为本地模型）
-    let deploy_res = crate::model::selector::ModelSelector::load().and_then(|mut sel| {
-        let p = crate::model::registry::ModelProfile {
-            id: profile_id.clone(),
-            label: format!("本地 · {}", entry.label),
-            provider,
-            base_url,
-            api_key: String::new(),
-            api_key_env: String::new(),
-            model: if entry.ollama_tag.is_empty() {
-                entry.id.clone()
-            } else {
-                entry.ollama_tag.clone()
-            },
-            kind: crate::model::registry::ProfileKind::Local,
-            builtin: false,
-            temperature: 0.7,
-            max_tokens: 4096,
-            tier: crate::model::tier::ModelTier::Balanced,
-            tier_caps: crate::model::tier::TierCaps::default(),
-            tier_caps_declared: false,
-            // 本地运行时（Ollama / 本地权重目录）只实现 Chat Completions，
-            // 显式写死而非留默认值：将来若默认值变化，本地档案不应被牵连。
-            wire_api: crate::model::wire::WireApi::Chat,
-            // 不声明能力 → 交给 `recognize` 按模型名保守识别（llava 判能读图，
-            // 普通权重判纯文本）。用户仍可在设置页手动勾选覆盖。
-            capabilities: Default::default(),
-        };
-        sel.registry_mut().upsert(p);
-        sel.save()
-    });
-
-    match deploy_res {
-        Ok(()) => {
-            // 默认激活（闭环核心）：部署即把该本地档案置为 active，并经
-            // `activate_profile_by_id` 完成 use_active + 镜像 config.model +
-            // 发布生效快照，路由引擎下一轮即走回环本地端点（见 ModelRouter::pin_active_model）。
-            let activate = params
-                .get("activate")
-                .and_then(Value::as_bool)
-                .unwrap_or(true);
-            let mut activated = false;
-            if activate {
-                if let Err(e) =
-                    crate::gateway::llm_profile::activate_profile_by_id(ctx, &profile_id)
-                {
-                    return json!({
-                        "ok": false,
-                        "error": format!("激活失败: {e}"),
-                        "code": "local_model.activate_failed",
-                    });
-                }
-                activated = true;
-            }
-            // 部署/激活即并入路由候选并发布生效快照（候选列表即时对 UI/引擎可见）。
-            let _ = crate::gateway::llm_profile::reconcile_routing_candidates(ctx);
-            // 广播模型变更事件，供前端被动刷新（P3 复用）。
-            crate::events::product::emit(
-                "models.changed",
-                "",
-                json!({ "reason": "local_deploy", "profile_id": profile_id, "activated": activated }),
-            );
-            let cand = Config::load()
-                .map(|c| c.model_routing.candidate_models.len())
-                .unwrap_or(0);
-            let mode = Config::load()
-                .map(|c| c.model_routing.mode.clone())
-                .unwrap_or_default();
-            json!({
-                "ok": true,
-                "deployed": true,
-                "activated": activated,
-                "profile_id": profile_id,
-                "kind": "local",
-                "candidate_count": cand,
-                "routing_mode": mode,
-                "gate": {
-                    "passed": gate.passed,
-                    "blocking": gate.blocking.iter().map(|e| e.name()).collect::<Vec<_>>(),
-                },
-                "note": if activated {
-                    "已自动激活并接入路由"
-                } else {
-                    "已注册为本地模型路由档案，可在模型选择器切换主模型"
-                },
-            })
-        }
-        Err(e) => {
-            json!({ "ok": false, "error": e.to_string(), "code": "local_model.deploy_failed" })
-        }
+    if let Err(error) = store.save() {
+        return local_deploy_failure(&snapshot, "local_model.save_failed", error);
     }
+
+    // 5. 所有持久化步骤均已成功，才广播模型变更。
+    crate::events::product::emit(
+        "models.changed",
+        "",
+        json!({ "reason": "local_deploy", "profile_id": profile_id, "activated": activated }),
+    );
+    json!({
+        "ok": true,
+        "deployed": true,
+        "activated": activated,
+        "profile_id": profile_id,
+        "kind": "local",
+        "candidate_count": reconciled.model_routing.candidate_models.len(),
+        "routing_mode": reconciled.model_routing.mode,
+        "gate": {
+            "passed": gate.passed,
+            "blocking": gate.blocking.iter().map(|e| e.name()).collect::<Vec<_>>(),
+        },
+        "note": if activated {
+            "已验证模型、自动激活并接入路由"
+        } else {
+            "已验证模型并注册为本地路由档案，可在模型选择器切换主模型"
+        },
+    })
 }
 
-/// `models.local.start` / `models.local.stop`：启停开关。
+/// `models.local.start` / `models.local.stop`：记录运行标记，不管理真实进程。
 pub fn local_set_started(params: &Value, started: bool) -> Value {
     let id = params.get("id").and_then(Value::as_str).unwrap_or("");
     let mut store = LocalModelStore::load();
@@ -1248,16 +1421,16 @@ pub fn local_set_started(params: &Value, started: bool) -> Value {
         return json!({ "ok": false, "error": "请先部署该模型", "code": "local_model.not_deployed" });
     }
     m.started = started;
-    store.save();
+    if let Err(error) = store.save() {
+        return json!({ "ok": false, "code": "local_model.save_failed", "error": error });
+    }
     json!({
         "ok": true,
         "started": started,
+        "running_marked": started,
+        "managed": false,
         "ollama_present": ollama_present(),
-        "note": if started {
-            "已置为运行态；确保本地推理服务（如 Ollama）已启动。"
-        } else {
-            "已停止（本地推理进程由用户/服务管理）。"
-        },
+        "note": "仅记录运行标记；未执行进程启动、停止或健康检查，真实进程仍由用户/服务管理。",
     })
 }
 
@@ -1272,29 +1445,52 @@ pub fn local_remove(params: &Value) -> Value {
     let Some(m) = store.managed.remove(id) else {
         return json!({ "ok": false, "error": "未管理该模型", "code": "local_model.not_managed" });
     };
-    store.save();
-
-    let mut profile_removed = false;
-    if remove_profile && !m.profile_id.is_empty() {
-        profile_removed = crate::model::selector::ModelSelector::load()
-            .map(|mut sel| {
-                // 仅保护「最后一个非本地档案」：本地档案由用户主动部署/移除，允许删空；
-                // 内置/云端档案始终保留至少一个，避免路由无可用模型。
-                let last_is_builtin = sel.registry().list().len() <= 1
-                    && sel
-                        .registry()
-                        .list()
-                        .iter()
-                        .all(|p| p.kind != crate::model::registry::ProfileKind::Local);
-                if last_is_builtin {
-                    return false;
-                }
-                let removed = sel.registry_mut().remove(&m.profile_id).is_ok();
-                let _ = sel.save();
-                removed
-            })
-            .unwrap_or(false);
+    if let Err(error) = store.save() {
+        return json!({ "ok": false, "code": "local_model.save_failed", "error": error });
     }
+
+    let profile_result: Result<bool, String> = if remove_profile && !m.profile_id.is_empty() {
+        (|| {
+            let mut sel = crate::model::selector::ModelSelector::load()
+                .map_err(|e| format!("模型档案加载失败：{e}"))?;
+            // 仅保护「最后一个非本地档案」：本地档案由用户主动部署/移除，允许删空；
+            // 内置/云端档案始终保留至少一个，避免路由无可用模型。
+            let last_is_builtin = sel.registry().list().len() <= 1
+                && sel
+                    .registry()
+                    .list()
+                    .iter()
+                    .all(|p| p.kind != crate::model::registry::ProfileKind::Local);
+            if last_is_builtin {
+                return Ok(false);
+            }
+            sel.registry_mut()
+                .remove(&m.profile_id)
+                .map_err(|e| format!("删除路由档案失败：{e}"))?;
+            sel.save().map_err(|e| format!("保存路由档案失败：{e}"))?;
+            Ok(true)
+        })()
+    } else {
+        Ok(false)
+    };
+    let profile_removed = match profile_result {
+        Ok(removed) => removed,
+        Err(error) => {
+            store.managed.insert(id.to_string(), m.clone());
+            let rollback = store.save();
+            let message = match rollback {
+                Ok(()) => error,
+                Err(rollback_error) => {
+                    format!("{error}；回滚本地台账失败：{rollback_error}")
+                }
+            };
+            return json!({
+                "ok": false,
+                "code": "local_model.profile_remove_failed",
+                "error": message,
+            });
+        }
+    };
     json!({
         "ok": true,
         "removed": id,
@@ -1574,6 +1770,8 @@ fn upsert_ollama_profile(
             wire_api: crate::model::wire::WireApi::Chat,
             // 同上：留给名字识别（llava 等能读图的本地权重不被误判为纯文本）。
             capabilities: Default::default(),
+            capability: Default::default(),
+            deprecated: None,
         };
         sel.registry_mut().upsert(p);
         sel.save()
@@ -1723,7 +1921,9 @@ pub fn local_finetune(params: &Value) -> Value {
     };
     let mut store = LocalFinetuneStore::load();
     store.jobs.insert(id.clone(), job);
-    store.save();
+    if let Err(error) = store.save() {
+        return json!({ "ok": false, "code": "finetune.save_failed", "error": error });
+    }
 
     json!({
         "ok": true,
@@ -1748,7 +1948,7 @@ pub fn local_finetune_list(_params: &Value) -> Value {
     json!({ "ok": true, "jobs": jobs })
 }
 
-/// `models.local.finetune.cancel`：取消微调任务（已派发的子进程尽力 kill）。
+/// `models.local.finetune.cancel`：确认进程退出后才把任务标为 cancelled。
 pub fn local_finetune_cancel(params: &Value) -> Value {
     let id = params
         .get("id")
@@ -1760,16 +1960,21 @@ pub fn local_finetune_cancel(params: &Value) -> Value {
         return json!({ "ok": false, "error": "无此微调任务", "code": "finetune.unknown" });
     };
     if j.pid != 0 {
-        #[cfg(not(test))]
-        {
-            kill_pid(j.pid);
+        if let Err(error) = kill_pid(j.pid) {
+            return json!({
+                "ok": false,
+                "code": "finetune.cancel_failed",
+                "error": format!("未能确认训练进程已退出，任务保持 running：{error}"),
+                "status": "running",
+            });
         }
-        let _ = j.pid; // 测试态不真实 kill
     }
     j.status = "cancelled".into();
     j.finished_ms = now_ms();
     store.jobs.insert(id.clone(), j);
-    store.save();
+    if let Err(error) = store.save() {
+        return json!({ "ok": false, "code": "finetune.save_failed", "error": error });
+    }
     json!({ "ok": true, "cancelled": id })
 }
 
@@ -1798,6 +2003,58 @@ mod tests {
         let _ = std::fs::remove_file(dir.join("models.json"));
         let _ = std::fs::remove_file(dir.join("local_models.json"));
         dir
+    }
+
+    /// 与 `#[tokio::test]` 默认运行时等价（current-thread + enable_all）。
+    ///
+    /// 把异步体交给 `block_on` 驱动，std `MutexGuard` 便只跨阻塞调用而不跨 await 点
+    /// （clippy `await_holding_lock` 的真实修复方向，而非压制告警）。
+    fn block_on_test<F: std::future::Future>(fut: F) -> F::Output {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("current_thread runtime")
+            .block_on(fut)
+    }
+
+    fn deploy_storage_snapshot() -> BTreeMap<PathBuf, Option<Vec<u8>>> {
+        [
+            store_path(),
+            Config::config_dir().join("models.json"),
+            Config::config_path(),
+        ]
+        .into_iter()
+        .map(|path| {
+            let bytes = match std::fs::read(&path) {
+                Ok(bytes) => Some(bytes),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+                Err(e) => panic!("读取部署快照失败 {}：{e}", path.display()),
+            };
+            (path, bytes)
+        })
+        .collect()
+    }
+
+    fn seed_deploy_storage() -> Config {
+        crate::model::selector::ModelSelector::load()
+            .unwrap()
+            .save()
+            .unwrap();
+        LocalModelStore::default().save().unwrap();
+        let mut cfg = Config::default();
+        cfg.model.provider = "before-provider".into();
+        cfg.model.model_name = "before-model".into();
+        cfg.model.base_url = "http://localhost:11434".into();
+        cfg.model_routing.candidate_models = vec!["before-profile".into()];
+        cfg.save().unwrap();
+        cfg
+    }
+
+    fn effective_config_yaml() -> String {
+        serde_yaml::to_string(
+            &crate::gateway::chat::effective_config().expect("测试应已播种生效配置"),
+        )
+        .unwrap()
     }
 
     #[test]
@@ -1861,76 +2118,298 @@ mod tests {
     }
 
     #[test]
-    fn deploy_registers_local_profile_and_marks_source() {
+    fn remove_reports_profile_save_failure_and_restores_local_entry() {
         let _g = lock_home();
-        let v = local_deploy(
-            &test_ctx(),
-            &json!({ "id": "qwen3-4b", "baseUrl": "http://localhost:11434/v1" }),
+        let mut store = LocalModelStore::default();
+        store.managed.insert(
+            "qwen3-4b".into(),
+            ManagedLocalModel {
+                id: "qwen3-4b".into(),
+                label: "Qwen".into(),
+                ollama_tag: "qwen3:4b".into(),
+                status: "ready".into(),
+                deployed: true,
+                profile_id: "local-qwen3-4b".into(),
+                started: false,
+                added_ms: now_ms(),
+            },
         );
-        assert_eq!(v["ok"], true, "{v}");
-        assert_eq!(v["kind"], "local");
+        std::fs::write(
+            store_path(),
+            serde_json::to_string_pretty(&store).unwrap(),
+        )
+        .unwrap();
+        let mut selector = crate::model::selector::ModelSelector::load().unwrap();
+        selector.registry_mut().upsert(crate::model::registry::ModelProfile {
+            id: "local-qwen3-4b".into(),
+            label: "Local Qwen".into(),
+            provider: "ollama".into(),
+            base_url: "http://localhost:11434".into(),
+            api_key: String::new(),
+            api_key_env: String::new(),
+            model: "qwen3:4b".into(),
+            kind: crate::model::registry::ProfileKind::Local,
+            builtin: false,
+            temperature: 0.7,
+            max_tokens: 4096,
+            tier: crate::model::tier::ModelTier::Balanced,
+            tier_caps: crate::model::tier::TierCaps::default(),
+            tier_caps_declared: false,
+            wire_api: crate::model::wire::WireApi::Chat,
+            capabilities: Default::default(),
+            capability: Default::default(),
+            deprecated: None,
+        });
+        selector.save().unwrap();
+        let models_path = Config::config_dir().join("models.json");
+        let original_permissions = std::fs::metadata(&models_path).unwrap().permissions();
+        let mut blocked_permissions = original_permissions.clone();
+        blocked_permissions.set_readonly(true);
+        std::fs::set_permissions(&models_path, blocked_permissions).unwrap();
+        let result = local_remove(&json!({ "id": "qwen3-4b", "removeProfile": true }));
+        std::fs::set_permissions(&models_path, original_permissions).unwrap();
+        let selector = crate::model::selector::ModelSelector::load().unwrap();
+        let store = LocalModelStore::load();
 
-        // 路由档案应存在且 kind=Local
-        let st = local_status(&Value::Null);
-        let profiles = st["local_profiles"].as_array().unwrap();
-        assert!(
-            profiles
+        assert_eq!(result["ok"], false, "档案保存失败不得返回 ok:true：{result}");
+        assert_eq!(result["code"], "local_model.profile_remove_failed");
+        assert!(selector.registry().get("local-qwen3-4b").is_some());
+        assert!(store.managed.contains_key("qwen3-4b"));
+    }
+
+    #[test]
+    fn deploy_missing_tag_keeps_storage_and_effective_config_unchanged() {
+        let _effective_guard = crate::gateway::chat::effective_config_test_lock();
+        let _g = lock_home();
+        block_on_test(async {
+            crate::gateway::chat::clear_effective_config();
+            crate::gateway::chat::publish_effective_config(seed_deploy_storage());
+            let before = deploy_storage_snapshot();
+            let before_effective = effective_config_yaml();
+            let server = crate::tests::mock_http::CountingHttpServer::start(
+                200,
+                r#"{"models":[]}"#,
+                "application/json",
+            )
+            .await;
+
+            let result = local_deploy(
+                &test_ctx(),
+                &json!({ "id": "qwen3-4b", "baseUrl": server.url("") }),
+            )
+            .await;
+
+            assert_eq!(result["ok"], false, "缺少真实 tag 不得部署成功：{result}");
+            assert_eq!(result["code"], "local_model.model_not_found");
+            assert_eq!(deploy_storage_snapshot(), before);
+            assert_eq!(effective_config_yaml(), before_effective);
+            assert_eq!(server.hits(), 1);
+            crate::gateway::chat::clear_effective_config();
+        });
+    }
+
+    #[test]
+    fn deploy_tags_request_failure_keeps_storage_and_effective_config_unchanged() {
+        let _effective_guard = crate::gateway::chat::effective_config_test_lock();
+        let _g = lock_home();
+        block_on_test(async {
+            crate::gateway::chat::clear_effective_config();
+            crate::gateway::chat::publish_effective_config(seed_deploy_storage());
+            let before = deploy_storage_snapshot();
+            let before_effective = effective_config_yaml();
+            let server = crate::tests::mock_http::CountingHttpServer::start(
+                500,
+                r#"{"error":"tags unavailable"}"#,
+                "application/json",
+            )
+            .await;
+
+            let result = local_deploy(
+                &test_ctx(),
+                &json!({ "id": "qwen3-4b", "baseUrl": server.url("") }),
+            )
+            .await;
+
+            assert_eq!(result["ok"], false, "tags 请求失败不得部署成功：{result}");
+            assert_eq!(result["code"], "local_model.offline");
+            assert_eq!(deploy_storage_snapshot(), before);
+            assert_eq!(effective_config_yaml(), before_effective);
+            assert_eq!(server.hits(), 1);
+            crate::gateway::chat::clear_effective_config();
+        });
+    }
+
+    #[test]
+    fn deploy_activation_failure_rolls_back_selector_store_and_effective_config() {
+        let _effective_guard = crate::gateway::chat::effective_config_test_lock();
+        let _g = lock_home();
+        block_on_test(async {
+            crate::gateway::chat::clear_effective_config();
+            crate::gateway::chat::publish_effective_config(seed_deploy_storage());
+            let before = deploy_storage_snapshot();
+            let before_effective = effective_config_yaml();
+            let server = crate::tests::mock_http::CountingHttpServer::start(
+                200,
+                r#"{"models":[{"name":"qwen3:4b","model":"qwen3:4b"}]}"#,
+                "application/json",
+            )
+            .await;
+            let config_path = Config::config_path();
+            let original_permissions = std::fs::metadata(&config_path).unwrap().permissions();
+            let mut blocked_permissions = original_permissions.clone();
+            blocked_permissions.set_readonly(true);
+            std::fs::set_permissions(&config_path, blocked_permissions).unwrap();
+
+            let result = local_deploy(
+                &test_ctx(),
+                &json!({ "id": "qwen3-4b", "baseUrl": server.url("") }),
+            )
+            .await;
+            std::fs::set_permissions(&config_path, original_permissions).unwrap();
+
+            assert_eq!(result["ok"], false, "激活失败不得部署成功：{result}");
+            assert_eq!(result["code"], "local_model.activate_failed");
+            assert_eq!(deploy_storage_snapshot(), before);
+            assert_eq!(effective_config_yaml(), before_effective);
+            crate::gateway::chat::clear_effective_config();
+        });
+    }
+
+    #[test]
+    fn deploy_reconcile_failure_rolls_back_selector_without_marking_ready() {
+        let _effective_guard = crate::gateway::chat::effective_config_test_lock();
+        let _g = lock_home();
+        block_on_test(async {
+            crate::gateway::chat::clear_effective_config();
+            crate::gateway::chat::publish_effective_config(seed_deploy_storage());
+            let before = deploy_storage_snapshot();
+            let before_effective = effective_config_yaml();
+            let server = crate::tests::mock_http::CountingHttpServer::start(
+                200,
+                r#"{"models":[{"name":"qwen3:4b","model":"qwen3:4b"}]}"#,
+                "application/json",
+            )
+            .await;
+            let config_path = Config::config_path();
+            let original_permissions = std::fs::metadata(&config_path).unwrap().permissions();
+            let mut blocked_permissions = original_permissions.clone();
+            blocked_permissions.set_readonly(true);
+            std::fs::set_permissions(&config_path, blocked_permissions).unwrap();
+
+            let result = local_deploy(
+                &test_ctx(),
+                &json!({ "id": "qwen3-4b", "baseUrl": server.url(""), "activate": false }),
+            )
+            .await;
+            std::fs::set_permissions(&config_path, original_permissions).unwrap();
+
+            assert_eq!(result["ok"], false, "reconcile 失败不得部署成功：{result}");
+            assert_eq!(result["code"], "local_model.reconcile_failed");
+            assert_eq!(deploy_storage_snapshot(), before);
+            assert_eq!(effective_config_yaml(), before_effective);
+            crate::gateway::chat::clear_effective_config();
+        });
+    }
+
+    #[test]
+    fn deploy_registers_local_profile_and_marks_source() {
+        let _effective_guard = crate::gateway::chat::effective_config_test_lock();
+        let _g = lock_home();
+        block_on_test(async {
+            crate::gateway::chat::clear_effective_config();
+            let server = crate::tests::mock_http::CountingHttpServer::start(
+                200,
+                r#"{"models":[{"name":"qwen3:4b","model":"qwen3:4b"}]}"#,
+                "application/json",
+            )
+            .await;
+            let v = local_deploy(
+                &test_ctx(),
+                &json!({ "id": "qwen3-4b", "baseUrl": server.url("/v1") }),
+            )
+            .await;
+            assert_eq!(v["ok"], true, "{v}");
+            assert_eq!(v["kind"], "local");
+
+            // 路由档案应存在且 kind=Local
+            let st = local_status(&Value::Null);
+            let profiles = st["local_profiles"].as_array().unwrap();
+            assert!(
+                profiles
+                    .iter()
+                    .any(|p| p["id"].as_str() == Some("local-qwen3-4b")),
+                "本地档案应出现在路由中: {profiles:?}"
+            );
+            let managed = LocalModelStore::load();
+            assert_eq!(managed.managed["qwen3-4b"].status, "ready");
+            assert!(managed.managed["qwen3-4b"].deployed);
+
+            // remove 应清理台账 + 档案
+            let r = local_remove(&json!({ "id": "qwen3-4b", "removeProfile": true }));
+            assert_eq!(r["ok"], true);
+            let st2 = local_status(&Value::Null);
+            assert!(st2["managed"].as_array().unwrap().is_empty());
+            assert!(!st2["local_profiles"]
+                .as_array()
+                .unwrap()
                 .iter()
-                .any(|p| p["id"].as_str() == Some("local-qwen3-4b")),
-            "本地档案应出现在路由中: {profiles:?}"
-        );
-
-        // remove 应清理台账 + 档案
-        let r = local_remove(&json!({ "id": "qwen3-4b", "removeProfile": true }));
-        assert_eq!(r["ok"], true);
-        let st2 = local_status(&Value::Null);
-        assert!(st2["managed"].as_array().unwrap().is_empty());
-        assert!(!st2["local_profiles"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|p| p["id"].as_str() == Some("local-qwen3-4b")));
+                .any(|p| p["id"].as_str() == Some("local-qwen3-4b")));
+            crate::gateway::chat::clear_effective_config();
+        });
     }
 
     #[test]
     fn local_deploy_activates_and_reconciles_candidates() {
+        let _effective_guard = crate::gateway::chat::effective_config_test_lock();
         let _g = lock_home();
-        let ctx = test_ctx();
-        let v = local_deploy(
-            &ctx,
-            &json!({ "id": "qwen3-4b", "baseUrl": "http://localhost:11434" }),
-        );
-        assert_eq!(v["ok"], true, "{v}");
-        // 闭环核心：部署默认即激活，并返回候选计数
-        assert_eq!(v["activated"], true, "部署默认应激活: {v}");
-        assert!(
-            v["candidate_count"].as_u64().unwrap_or(0) >= 1,
-            "候选应 ≥1: {v}"
-        );
+        block_on_test(async {
+            crate::gateway::chat::clear_effective_config();
+            let server = crate::tests::mock_http::CountingHttpServer::start(
+                200,
+                r#"{"models":[{"name":"qwen3:4b","model":"qwen3:4b"}]}"#,
+                "application/json",
+            )
+            .await;
+            let ctx = test_ctx();
+            let v = local_deploy(
+                &ctx,
+                &json!({ "id": "qwen3-4b", "baseUrl": server.url("") }),
+            )
+            .await;
+            assert_eq!(v["ok"], true, "{v}");
+            // 闭环核心：部署默认即激活，并返回候选计数
+            assert_eq!(v["activated"], true, "部署默认应激活: {v}");
+            assert!(
+                v["candidate_count"].as_u64().unwrap_or(0) >= 1,
+                "候选应 ≥1: {v}"
+            );
 
-        // 执行侧真相源 1：models.json 的 active 必须是新本地档案
-        let sel = crate::model::selector::ModelSelector::load().unwrap();
-        assert_eq!(sel.registry().active, "local-qwen3-4b");
+            // 执行侧真相源 1：models.json 的 active 必须是新本地档案
+            let sel = crate::model::selector::ModelSelector::load().unwrap();
+            assert_eq!(sel.registry().active, "local-qwen3-4b");
 
-        // 执行侧真相源 2/3：candidate_models 并入 + base_url 回环（直接读 YAML，
-        // 不过 Config::load，避免 CWD .env 的 MARGUERITE_BASE_URL 覆盖断言）
-        let raw = std::fs::read_to_string(Config::config_path()).unwrap();
-        let cfg: Config = serde_yaml::from_str(&raw).unwrap();
-        assert!(
-            cfg.model_routing
-                .candidate_models
-                .contains(&"local-qwen3-4b".to_string()),
-            "候选列表应含部署的本地档案: {:?}",
-            cfg.model_routing.candidate_models
-        );
+            // 执行侧真相源 2/3：candidate_models 并入 + base_url 回环（直接读 YAML，
+            // 不过 Config::load，避免 CWD .env 的 MARGUERITE_BASE_URL 覆盖断言）
+            let raw = std::fs::read_to_string(Config::config_path()).unwrap();
+            let cfg: Config = serde_yaml::from_str(&raw).unwrap();
+            assert!(
+                cfg.model_routing
+                    .candidate_models
+                    .contains(&"local-qwen3-4b".to_string()),
+                "候选列表应含部署的本地档案: {:?}",
+                cfg.model_routing.candidate_models
+            );
 
-        // 激活后 config.model.base_url 指向回环本地端点
-        // → ModelRouter::pin_active_model=true，路由引擎下一轮即走本地模型（无需重启）
-        assert!(
-            cfg.model.base_url.contains("localhost") || cfg.model.base_url.contains("127.0.0.1"),
-            "激活后 base_url 应为回环: {}",
-            cfg.model.base_url
-        );
+            // 激活后 config.model.base_url 指向回环本地端点
+            // → ModelRouter::pin_active_model=true，路由引擎下一轮即走本地模型（无需重启）
+            assert!(
+                cfg.model.base_url.contains("localhost")
+                    || cfg.model.base_url.contains("127.0.0.1"),
+                "激活后 base_url 应为回环: {}",
+                cfg.model.base_url
+            );
+            crate::gateway::chat::clear_effective_config();
+        });
     }
 
     #[test]
@@ -1963,6 +2442,86 @@ mod tests {
             code == "local_model.not_managed" || code == "local_model.not_deployed",
             "意外错误码: {code}"
         );
+    }
+
+    #[test]
+    fn download_is_explicitly_unmanaged_instead_of_fake_downloading() {
+        let _g = lock_home();
+        let v = local_download(&json!({ "id": "qwen3-4b" }));
+        assert_eq!(v["ok"], true, "{v}");
+        assert_eq!(v["managed"], false);
+        assert_eq!(v["status"], "not_installed");
+        assert!(v["action"]
+            .as_str()
+            .unwrap_or("")
+            .contains("未启动下载"));
+    }
+
+    #[test]
+    fn start_stop_are_explicitly_unmanaged_markers() {
+        let _g = lock_home();
+        let mut store = LocalModelStore::default();
+        store.managed.insert(
+            "qwen3-4b".into(),
+            ManagedLocalModel {
+                id: "qwen3-4b".into(),
+                label: "Qwen".into(),
+                ollama_tag: "qwen3:4b".into(),
+                status: "ready".into(),
+                deployed: true,
+                profile_id: "local-qwen3-4b".into(),
+                started: false,
+                added_ms: now_ms(),
+            },
+        );
+        std::fs::write(
+            store_path(),
+            serde_json::to_string_pretty(&store).unwrap(),
+        )
+        .unwrap();
+        let started = local_set_started(&json!({ "id": "qwen3-4b" }), true);
+        let stopped = local_set_started(&json!({ "id": "qwen3-4b" }), false);
+        assert_eq!(started["ok"], true, "{started}");
+        assert_eq!(started["managed"], false);
+        assert_eq!(started["running_marked"], true);
+        assert!(started["note"].as_str().unwrap_or("").contains("仅记录"));
+        assert_eq!(stopped["managed"], false);
+        assert_eq!(stopped["running_marked"], false);
+        assert!(stopped["note"].as_str().unwrap_or("").contains("仅记录"));
+    }
+
+    #[test]
+    fn started_save_failure_is_reported() {
+        let _g = lock_home();
+        let mut store = LocalModelStore::default();
+        store.managed.insert(
+            "qwen3-4b".into(),
+            ManagedLocalModel {
+                id: "qwen3-4b".into(),
+                label: "Qwen".into(),
+                ollama_tag: "qwen3:4b".into(),
+                status: "ready".into(),
+                deployed: true,
+                profile_id: "local-qwen3-4b".into(),
+                started: false,
+                added_ms: now_ms(),
+            },
+        );
+        std::fs::write(
+            store_path(),
+            serde_json::to_string_pretty(&store).unwrap(),
+        )
+        .unwrap();
+        let original_permissions = std::fs::metadata(store_path()).unwrap().permissions();
+        let mut blocked_permissions = original_permissions.clone();
+        blocked_permissions.set_readonly(true);
+        std::fs::set_permissions(store_path(), blocked_permissions).unwrap();
+        let result = local_set_started(&json!({ "id": "qwen3-4b" }), true);
+        std::fs::set_permissions(store_path(), original_permissions).unwrap();
+        let persisted = LocalModelStore::load();
+        assert_eq!(result["ok"], false, "台账保存失败不得返回 ok:true：{result}");
+        assert_eq!(result["code"], "local_model.save_failed");
+        assert!(!persisted.managed["qwen3-4b"].started);
     }
 
     // ── 真实宿主系统探测 ──
@@ -2119,6 +2678,44 @@ mod tests {
         let store = LocalFinetuneStore::load();
         let job = store.jobs.get(&job_id).expect("微调任务应仍在台账中");
         assert_eq!(job.status, "cancelled");
+    }
+
+    #[test]
+    fn finetune_cancel_failure_keeps_job_running() {
+        let _g = lock_home();
+        let id = format!("ft-cancel-{}", uuid::Uuid::new_v4());
+        let mut store = LocalFinetuneStore::default();
+        store.jobs.insert(
+            id.clone(),
+            FinetuneJob {
+                id: id.clone(),
+                base_id: "qwen3-4b".into(),
+                base_label: "Qwen".into(),
+                method: "lora".into(),
+                dataset_path: "/tmp/ds.jsonl".into(),
+                output_dir: "/tmp/out".into(),
+                epochs: 1,
+                learning_rate: 0.0002,
+                status: "running".into(),
+                backend: "test".into(),
+                pid: 424_242,
+                needs_backend: false,
+                error: String::new(),
+                created_ms: now_ms(),
+                finished_ms: 0,
+            },
+        );
+        std::fs::write(
+            finetune_store_path(),
+            serde_json::to_string_pretty(&store).unwrap(),
+        )
+        .unwrap();
+        let result = local_finetune_cancel(&json!({ "id": id }));
+        let persisted = LocalFinetuneStore::load();
+        let status = persisted.jobs.get(&id).map(|job| job.status.clone());
+        assert_eq!(result["ok"], false, "未确认进程退出不得报告取消成功：{result}");
+        assert_eq!(result["code"], "finetune.cancel_failed");
+        assert_eq!(status.as_deref(), Some("running"));
     }
 
     #[test]

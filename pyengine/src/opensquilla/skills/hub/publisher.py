@@ -115,7 +115,13 @@ async def publish_skill(
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
-        await proc.wait()
+        returncode = await proc.wait()
+        if returncode != 0:
+            return PublishResult(
+                success=False,
+                message=f"GitHub CLI (gh) repo fork failed with exit code {returncode}.",
+                skill_name=skill_name,
+            )
 
         log.info("publish.fork_created", repo=target_repo, skill=skill_name)
         return PublishResult(

@@ -946,13 +946,12 @@ class DiscordChannel:
         data: dict[str, Any] = {}
         original_pending = interaction_token not in self._resolved_interactions
         for chunk in chunks:
-            if original_pending:
+            resolving_original = original_pending
+            if resolving_original:
                 resp = await client.patch(
                     f"/webhooks/{application_id}/{interaction_token}/messages/@original",
                     json={"content": chunk},
                 )
-                original_pending = False
-                self._resolved_interactions.add(interaction_token)
             else:
                 # Follow-up creation isn't blindly retried: after a transport
                 # timeout Discord may already have accepted it.
@@ -961,6 +960,9 @@ class DiscordChannel:
                     json={"content": chunk},
                 )
             resp.raise_for_status()
+            if resolving_original:
+                original_pending = False
+                self._resolved_interactions.add(interaction_token)
             if resp.content:
                 data = resp.json()
         return ChannelSendResult.sent(
@@ -1111,10 +1113,11 @@ class DiscordChannel:
                 reason="no channel target",
             )
         client = self._get_client()
-        await client.post(
+        resp = await client.post(
             f"/channels/{target}/typing",
             headers=self._auth_headers(),
         )
+        resp.raise_for_status()
         return ChannelSendResult.sent(
             capability=ChannelCapabilities.TYPING_INDICATOR,
             target_id=target,
@@ -1155,7 +1158,6 @@ class DiscordChannel:
                     f"/webhooks/{application_id}/{interaction_token}/messages/@original",
                     json={"content": text},
                 )
-                self._resolved_interactions.add(interaction_token)
             else:
                 resp = await retry_request(
                     client.post,
@@ -1164,6 +1166,8 @@ class DiscordChannel:
                     headers=self._auth_headers(),
                 )
             resp.raise_for_status()
+            if interaction_token and application_id:
+                self._resolved_interactions.add(interaction_token)
             message_id = resp.json().get("id") if resp.content else None
             if message_id:
                 self._sent_messages[str(message_id)] = str(target)

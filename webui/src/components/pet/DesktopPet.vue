@@ -1438,6 +1438,8 @@ function unmountNow() {
 }
 
 onUnmounted(() => {
+  // 让仍在动态 import / 建模中的构建失效；其返回结果会走 token 不匹配分支并 dispose。
+  sceneToken += 1
   window.removeEventListener('storage', onStorage)
   window.removeEventListener('pet-skin-changed', onSkinChanged)
   window.removeEventListener('pet-task', onTaskEvent)

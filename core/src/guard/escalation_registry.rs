@@ -65,7 +65,9 @@ impl EscalationRegistry {
     /// 登记一条挂起升级（发布后调用）；返回 escalation ID（幂等：同 id 直接忽略）。
     pub fn register(&self, event: &EscalationEvent) -> String {
         let mut slots = self.pending.lock().unwrap();
-        slots.insert(event.id.clone(), event.clone());
+        slots
+            .entry(event.id.clone())
+            .or_insert_with(|| event.clone());
         event.id.clone()
     }
 
@@ -155,6 +157,22 @@ mod tests {
         let evs = reg.pending();
         assert_eq!(evs[0].id, id);
         assert_eq!(evs[0].trigger, EscalationTrigger::HighImpactSideEffect);
+    }
+
+    #[test]
+    fn duplicate_registration_keeps_the_original_event() {
+        let reg = EscalationRegistry::new();
+        let original = sample_event();
+        let mut replacement = original.clone();
+        replacement.reason = "不应覆盖首次登记".to_string();
+        reg.register(&original);
+        reg.register(&replacement);
+        assert_eq!(reg.len(), 1);
+        assert_eq!(
+            reg.event_for(&original.id).unwrap().reason,
+            original.reason,
+            "同 id 重发不得覆盖原升级事件"
+        );
     }
 
     #[test]

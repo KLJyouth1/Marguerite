@@ -78,12 +78,14 @@ def main() -> int:
         return 2
 
     broken: list[tuple[str, int, str]] = []
+    unreadable: list[str] = []
     checked = 0
     for rel in scoped:
         path = REPO_ROOT / rel
         try:
             text = path.read_text(encoding="utf-8")
-        except (UnicodeDecodeError, OSError):
+        except (UnicodeDecodeError, OSError) as exc:
+            unreadable.append(f"{rel}: {exc}")
             continue
         in_fence = False
         for lineno, line in enumerate(text.splitlines(), 1):
@@ -102,6 +104,16 @@ def main() -> int:
                 checked += 1
                 if not (path.parent / unquote(target_path)).exists():
                     broken.append((rel, lineno, target))
+
+    # 扫描面：进入本次检查的一手文档数。空集合下面已有红色判定（checked==0 -> rc 2），
+    # 这里把「到底扫了多少文档」显式打出来，避免报告里只有结论没有规模。
+    print(f"SCANNED={len(scoped)}")
+
+    if unreadable:
+        print(f"[FAIL] not verified: {len(unreadable)} scoped document(s) could not be read", file=sys.stderr)
+        for item in unreadable[:20]:
+            print(f"       {item}", file=sys.stderr)
+        return 2
 
     if checked == 0:
         # Every link matching attempt failing would silently "pass" forever.

@@ -739,6 +739,7 @@ fn grounding_metadata(
 /// 读取 capture 写入的「真实屏幕区域设备像素」侧车文件（`<截图>.dim`，内容 `"w h"`）。
 /// capture 在 Windows 路径以设备像素（含 DPI 修正）写入；缺失/损坏时返回 `None`，
 /// 由调用方退化为截图像素（scale=1）。
+#[cfg(test)]
 fn read_dim_sidecar(path: &str) -> Option<(u32, u32)> {
     read_dim_sidecar_full(path).map(|(w, h, _, _)| (w, h))
 }
@@ -1792,30 +1793,42 @@ pub async fn dispatch(
                 // 如实回报产物路径：否则调用方拿到「成功」却无从使用这张图
                 ToolResult::Success { data, mut metadata } => {
                     metadata.insert("screenshot.path".to_string(), p.clone());
+                    let bytes = match std::fs::read(&path) {
+                        Ok(bytes) if !bytes.is_empty() => bytes,
+                        Ok(_) => {
+                            return Ok(ToolResult::Error {
+                                message: format!("截图命令退出成功，但产物为空: {p}"),
+                                code: "screenshot_empty".to_string(),
+                            })
+                        }
+                        Err(e) => {
+                            return Ok(ToolResult::Error {
+                                message: format!("截图命令退出成功，但读取产物失败: {p}: {e}"),
+                                code: "screenshot_read".to_string(),
+                            })
+                        }
+                    };
                     // 坐标契约 + 帧指纹：模型据前者决定「能不能直接照用图里的像素」，
                     // 据后者知道自己是不是盯着同一帧在重复推理。
-                    let mut contract = String::new();
-                    if let Ok(bytes) = std::fs::read(&path) {
-                        let meta = image_metadata(&bytes);
-                        let delivered = (meta.width.unwrap_or(0), meta.height.unwrap_or(0));
-                        let (cw, ch, ox, oy) = read_dim_sidecar_full(&format!("{p}.dim"))
-                            .unwrap_or((delivered.0, delivered.1, 0, 0));
-                        contract = pilot::scale_contract((cw, ch), delivered, (ox, oy));
-                        metadata.insert("screenshot.contract".to_string(), contract.clone());
-                        let hash = pilot::frame_hash(&bytes);
-                        let unchanged = last_frame_hash()
-                            .lock()
-                            .map(|mut g| {
-                                let same = g.as_deref() == Some(hash.as_str());
-                                *g = Some(hash.clone());
-                                same
-                            })
-                            .unwrap_or(false);
-                        metadata.insert("screenshot.hash".to_string(), hash);
-                        metadata.insert("screenshot.unchanged".to_string(), unchanged.to_string());
-                        if unchanged {
-                            contract.push_str("；与上一帧逐字节相同（unchanged=true），坐标继续有效，无需重复推理");
-                        }
+                    let meta = image_metadata(&bytes);
+                    let delivered = (meta.width.unwrap_or(0), meta.height.unwrap_or(0));
+                    let (cw, ch, ox, oy) = read_dim_sidecar_full(&format!("{p}.dim"))
+                        .unwrap_or((delivered.0, delivered.1, 0, 0));
+                    let mut contract = pilot::scale_contract((cw, ch), delivered, (ox, oy));
+                    metadata.insert("screenshot.contract".to_string(), contract.clone());
+                    let hash = pilot::frame_hash(&bytes);
+                    let unchanged = last_frame_hash()
+                        .lock()
+                        .map(|mut g| {
+                            let same = g.as_deref() == Some(hash.as_str());
+                            *g = Some(hash.clone());
+                            same
+                        })
+                        .unwrap_or(false);
+                    metadata.insert("screenshot.hash".to_string(), hash);
+                    metadata.insert("screenshot.unchanged".to_string(), unchanged.to_string());
+                    if unchanged {
+                        contract.push_str("；与上一帧逐字节相同（unchanged=true），坐标继续有效，无需重复推理");
                     }
                     let mut out = format!("截图已保存: {p}");
                     if !contract.is_empty() {
@@ -1987,8 +2000,8 @@ pub async fn dispatch(
                         let meta = image_metadata(&bytes);
                         let shot_w = meta.width.unwrap_or(0) as f64;
                         let shot_h = meta.height.unwrap_or(0) as f64;
-                        let (rw, rh) = read_dim_sidecar(&format!("{p}.dim"))
-                            .unwrap_or((meta.width.unwrap_or(0), meta.height.unwrap_or(0)));
+                        let (rw, rh, ox, oy) = read_dim_sidecar_full(&format!("{p}.dim"))
+                            .unwrap_or((meta.width.unwrap_or(0), meta.height.unwrap_or(0), 0, 0));
                         // 分块 grounding 的编排（2026-11-01 重排）：**先整图、后分块**。
                         // 原顺序是分块优先，于是开着 `patch_grounding` 的每一次定位都要
                         // 为高分辨率付满一网格的模型调用；而整图一次调用通常就够。
@@ -2016,7 +2029,7 @@ pub async fn dispatch(
                                     };
                                     if beats_direct {
                                         // 分块候选已在 `ground_via_patches` 内缝回全图像素。
-                                        let (cx, cy) = map_locate_coords(
+                                        let (rx, ry) = map_locate_coords(
                                             top.x,
                                             top.y,
                                             CoordSpace::Pixels,
@@ -2025,6 +2038,7 @@ pub async fn dispatch(
                                             rw as f64,
                                             rh as f64,
                                         );
+                                        let (cx, cy) = (rx + ox as f64, ry + oy as f64);
                                         let low_conf = top.confidence < threshold;
                                         let clicked = auto_click
                                             && !low_conf
@@ -2081,15 +2095,18 @@ pub async fn dispatch(
                                 // 单位由 `LocateResult.space` 声明；越界/非有限坐标直接
                                 // 报错，绝不按数值范围猜归一化（4K 图上的像素 0.7 会被猜成图中心）。
                                 let (cx, cy) = match r.pixels(shot_w, shot_h) {
-                                    Some((px, py)) => map_locate_coords(
-                                        px,
-                                        py,
-                                        CoordSpace::Pixels,
-                                        shot_w,
-                                        shot_h,
-                                        rw as f64,
-                                        rh as f64,
-                                    ),
+                                    Some((px, py)) => {
+                                        let (rx, ry) = map_locate_coords(
+                                            px,
+                                            py,
+                                            CoordSpace::Pixels,
+                                            shot_w,
+                                            shot_h,
+                                            rw as f64,
+                                            rh as f64,
+                                        );
+                                        (rx + ox as f64, ry + oy as f64)
+                                    }
                                     None => {
                                         return Ok(ToolResult::Error {
                                             message: format!(

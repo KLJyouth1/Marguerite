@@ -108,6 +108,57 @@ describe('workbench runtime registry', () => {
     expect(runtimes[1]?.resume).toHaveBeenCalledOnce()
   })
 
+  it('disposes a runtime whose async creation finishes after the item closes', async () => {
+    const registry = new WorkbenchPanelRegistry()
+    let resolveRuntime!: (runtime: WorkbenchPanelRuntime) => void
+    const lateRuntime: WorkbenchPanelRuntime = { dispose: vi.fn() }
+    registry.register({
+      kind: 'artifact-preview',
+      createRuntime: () => new Promise<WorkbenchPanelRuntime>(resolve => {
+        resolveRuntime = resolve
+      }),
+    })
+    const manager = new WorkbenchRuntimeManager(registry)
+    const descriptor = item('late-create')
+
+    manager.handle({ type: 'open', item: descriptor })
+    manager.handle({ type: 'dispose', item: descriptor, reason: 'closed' })
+    await vi.waitFor(() => expect(resolveRuntime).toBeTypeOf('function'))
+    resolveRuntime(lateRuntime)
+    await manager.flush()
+
+    expect(lateRuntime.dispose).toHaveBeenCalledWith('closed')
+    expect(manager.hasRuntime(descriptor.id)).toBe(false)
+  })
+
+  it('detaches an old runtime when same-id reopen has already advanced the epoch', async () => {
+    const registry = new WorkbenchPanelRegistry()
+    const resolvers: Array<(runtime: WorkbenchPanelRuntime) => void> = []
+    const staleRuntime: WorkbenchPanelRuntime = { dispose: vi.fn() }
+    const currentRuntime: WorkbenchPanelRuntime = { dispose: vi.fn() }
+    registry.register({
+      kind: 'artifact-preview',
+      createRuntime: () => new Promise<WorkbenchPanelRuntime>(resolve => {
+        resolvers.push(resolve)
+      }),
+    })
+    const manager = new WorkbenchRuntimeManager(registry)
+    const first = item('same-id-late')
+    const reopened = { ...first, title: 'reopened' }
+
+    manager.handle({ type: 'open', item: first })
+    await vi.waitFor(() => expect(resolvers).toHaveLength(1))
+    manager.handle({ type: 'dispose', item: first, reason: 'closed' })
+    manager.handle({ type: 'open', item: reopened })
+    resolvers[0]?.(staleRuntime)
+    await vi.waitFor(() => expect(resolvers).toHaveLength(2))
+    resolvers[1]?.(currentRuntime)
+    await manager.flush()
+
+    expect(staleRuntime.dispose).toHaveBeenCalledWith('runtime-detached')
+    expect(manager.hasRuntime(reopened.id)).toBe(true)
+  })
+
   it('contains provider failures and reports the affected descriptor', async () => {
     const registry = new WorkbenchPanelRegistry()
     const failure = new Error('failed')

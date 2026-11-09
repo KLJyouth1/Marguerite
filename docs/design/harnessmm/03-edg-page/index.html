@@ -1,0 +1,1724 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'">
+  <meta name="description" content="HarnessMM EDG 可执行决策图资产详情与发布表单离线交互原型。全部数据为 mock，不连接真实后端。">
+  <title>HarnessMM · EDG 决策资产原型</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f4f3ee;
+      --surface: #fffefa;
+      --surface-muted: #eceee8;
+      --ink: #17231f;
+      --ink-soft: #64716b;
+      --line: #d9ded8;
+      --line-strong: #b8c3bb;
+      --accent: #116b55;
+      --accent-soft: #dcece4;
+      --accent-ink: #0b4a3b;
+      --warning: #a45a12;
+      --warning-soft: #f7ead9;
+      --danger: #b44436;
+      --danger-soft: #f7e5e1;
+      --disabled: #8a948f;
+      --shadow-float: 0 20px 60px rgba(23, 35, 31, 0.18);
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 16px;
+      --font-display: "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", "SimSun", serif;
+      --font-body: "Segoe UI Variable", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+      --font-mono: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      /* 仅控制原型反馈节奏，不代表真实接口或性能指标。 */
+      --motion-fast: 160ms;
+      --motion-medium: 260ms;
+      /* 减少动态效果偏好下的最小非零时长，仅用于可访问性。 */
+      --motion-reduced: 1ms;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      min-width: 320px;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 88% 4%, rgba(17, 107, 85, 0.09), transparent 28rem),
+        linear-gradient(rgba(23, 35, 31, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(23, 35, 31, 0.025) 1px, transparent 1px),
+        var(--paper);
+      background-size: auto, 32px 32px, 32px 32px, auto;
+      font-family: var(--font-body);
+      font-size: 14px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, textarea, select { font: inherit; }
+    button, select, input[type="checkbox"], input[type="radio"] { cursor: pointer; }
+    button:disabled, select:disabled, input:disabled, textarea:disabled { cursor: not-allowed; }
+    a { color: var(--accent-ink); }
+    code, pre { font-family: var(--font-mono); }
+    [hidden] { display: none !important; }
+
+    .skip-link {
+      position: fixed;
+      top: 8px;
+      left: 8px;
+      z-index: 20;
+      padding: 8px 12px;
+      color: var(--surface);
+      background: var(--ink);
+      border-radius: var(--radius-sm);
+      transform: translateY(-160%);
+    }
+    .skip-link:focus { transform: translateY(0); }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+      pointer-events: none;
+    }
+
+    .icon {
+      width: 18px;
+      height: 18px;
+      flex: 0 0 auto;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      vertical-align: -3px;
+    }
+    .icon-sm { width: 15px; height: 15px; }
+    .icon-lg { width: 22px; height: 22px; }
+
+    .shell { width: min(1480px, calc(100% - 48px)); margin: 0 auto; }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      min-height: 88px;
+      border-bottom: 1px solid var(--line-strong);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 40px;
+      height: 40px;
+      color: var(--surface);
+      background: var(--ink);
+      border-radius: 50% 50% 50% 12%;
+    }
+    .brand-name { font-family: var(--font-display); font-size: 21px; font-weight: 700; letter-spacing: 0.02em; }
+    .brand-sub { color: var(--ink-soft); font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }
+    .demo-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 9px;
+      color: var(--warning);
+      background: var(--warning-soft);
+      border: 1px solid rgba(164, 90, 18, 0.28);
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .view-nav { display: flex; gap: 4px; padding: 20px 0 0; }
+    .view-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 11px 16px;
+      color: var(--ink-soft);
+      background: transparent;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      font-weight: 650;
+      transition: color var(--motion-fast), border-color var(--motion-fast), background var(--motion-fast);
+    }
+    .view-tab:hover { color: var(--ink); background: rgba(255, 254, 250, 0.56); }
+    .view-tab[aria-selected="true"] { color: var(--accent-ink); border-bottom-color: var(--accent); }
+
+    main { padding: 32px 0 64px; }
+    .view-panel { animation: enter var(--motion-medium) ease-out both; }
+    @keyframes enter {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .eyebrow {
+      margin: 0 0 8px;
+      color: var(--accent);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+    h1, h2, h3, p { margin-top: 0; }
+    h1 { margin-bottom: 12px; font-family: var(--font-display); font-size: clamp(30px, 4vw, 48px); line-height: 1.18; letter-spacing: -0.025em; }
+    h2 { margin-bottom: 4px; font-family: var(--font-display); font-size: 21px; line-height: 1.35; }
+    h3 { margin-bottom: 8px; font-size: 15px; line-height: 1.4; }
+    .lede { max-width: 760px; margin-bottom: 0; color: var(--ink-soft); font-size: 15px; }
+
+    .asset-context {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 28px;
+    }
+    .asset-picker { min-width: min(100%, 320px); }
+    .asset-picker label { display: block; margin-bottom: 6px; color: var(--ink-soft); font-size: 12px; font-weight: 700; }
+    select, input[type="text"], input[type="url"], textarea {
+      width: 100%;
+      color: var(--ink);
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius-sm);
+      outline: none;
+      transition: border-color var(--motion-fast), box-shadow var(--motion-fast), background var(--motion-fast);
+    }
+    select, input[type="text"], input[type="url"] { min-height: 42px; padding: 8px 11px; }
+    textarea { min-height: 240px; padding: 12px; resize: vertical; font-family: var(--font-mono); font-size: 12px; line-height: 1.6; }
+    select:hover, input[type="text"]:hover, input[type="url"]:hover, textarea:hover { border-color: var(--ink-soft); }
+    select:focus, input[type="text"]:focus, input[type="url"]:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(17, 107, 85, 0.13); }
+    input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--danger); background: #fffafa; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 40px;
+      padding: 8px 14px;
+      color: var(--ink);
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius-sm);
+      font-weight: 700;
+      transition: transform var(--motion-fast), background var(--motion-fast), border-color var(--motion-fast), color var(--motion-fast);
+    }
+    .btn:hover:not(:disabled) { border-color: var(--ink); transform: translateY(-1px); }
+    .btn:active:not(:disabled) { transform: translateY(0); }
+    .btn-primary { color: var(--surface); background: var(--accent-ink); border-color: var(--accent-ink); }
+    .btn-primary:hover:not(:disabled) { color: var(--surface); background: var(--accent); border-color: var(--accent); }
+    .btn-danger { color: var(--surface); background: var(--danger); border-color: var(--danger); }
+    .btn-quiet { background: transparent; border-color: transparent; }
+    .btn:disabled { opacity: 0.48; }
+    :focus-visible { outline: 3px solid rgba(17, 107, 85, 0.35); outline-offset: 3px; }
+
+    .card {
+      background: rgba(255, 254, 250, 0.94);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+    }
+    .card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 20px 22px 16px;
+      border-bottom: 1px solid var(--line);
+    }
+    .card-body { padding: 22px; }
+    .section-kicker { color: var(--ink-soft); font-size: 12px; }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-height: 24px;
+      padding: 2px 8px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: var(--ink-soft);
+      background: var(--surface);
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .tag-verified { color: var(--accent-ink); background: var(--accent-soft); border-color: rgba(17, 107, 85, 0.25); }
+    .tag-unverified { color: var(--warning); background: var(--warning-soft); border-color: rgba(164, 90, 18, 0.25); }
+    .tag-withdrawn { color: var(--danger); background: var(--danger-soft); border-color: rgba(180, 68, 54, 0.25); }
+    .tag-list { display: flex; flex-wrap: wrap; gap: 6px; }
+
+    .asset-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; }
+    .asset-title-row h1 { margin: 0; }
+    .asset-meta { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 20px; color: var(--ink-soft); font-size: 12px; }
+    .asset-meta code { color: var(--ink); }
+
+    .metric-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      margin: 28px 0;
+      background: var(--ink);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+    .metric { min-width: 0; padding: 18px 20px; color: var(--surface); border-right: 1px solid rgba(255, 255, 255, 0.14); }
+    .metric:last-child { border-right: 0; }
+    .metric-label { display: block; margin-bottom: 5px; color: #b8c8c0; font-size: 11px; letter-spacing: 0.04em; }
+    .metric-value { display: block; overflow: hidden; font-family: var(--font-mono); font-size: 18px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+    .metric-note { display: block; margin-top: 2px; color: #b8c8c0; font-size: 10px; }
+
+    .detail-grid { display: grid; grid-template-columns: minmax(0, 1.85fr) minmax(280px, 0.8fr); gap: 20px; align-items: start; }
+    .dag-wrap { overflow-x: auto; padding: 12px; background: linear-gradient(135deg, rgba(17, 107, 85, 0.025), transparent); }
+    #dagSvg { display: block; width: 100%; min-width: 760px; height: auto; }
+    .dag-edge { fill: none; stroke: var(--line-strong); stroke-width: 1.6; transition: stroke var(--motion-fast), stroke-width var(--motion-fast), opacity var(--motion-fast); }
+    .dag-edge.is-related { stroke: var(--accent); stroke-width: 2.4; }
+    .dag-edge.is-muted { opacity: 0.25; }
+    .dag-node { cursor: pointer; outline: none; }
+    .dag-node rect { stroke-width: 1.5; transition: stroke-width var(--motion-fast), filter var(--motion-fast), opacity var(--motion-fast); }
+    .dag-node:hover rect, .dag-node:focus-visible rect { stroke-width: 3; filter: drop-shadow(0 3px 5px rgba(23, 35, 31, 0.14)); }
+    .dag-node.is-selected rect { stroke: var(--ink); stroke-width: 3; }
+    .dag-node.is-muted { opacity: 0.42; }
+    .dag-node text { pointer-events: none; font-family: var(--font-body); fill: var(--ink); }
+    .dag-node .node-index { font-family: var(--font-mono); font-size: 10px; font-weight: 700; letter-spacing: 0.08em; }
+    .dag-node .node-label { font-size: 13px; font-weight: 700; }
+    .dag-node .node-tool { font-family: var(--font-mono); font-size: 10px; fill: var(--ink-soft); }
+    .node-verified rect { fill: #e2efe8; stroke: #5b927e; }
+    .node-unverified rect { fill: #faeddb; stroke: #c68b4b; }
+    .node-withdrawn rect { fill: #f5e5e2; stroke: #c7776c; }
+    .legend { display: flex; flex-wrap: wrap; gap: 16px; padding: 12px 10px 4px; color: var(--ink-soft); font-size: 11px; }
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+    .legend-dot { width: 10px; height: 10px; border: 1px solid; border-radius: 3px; }
+    .legend-dot.verified { background: #e2efe8; border-color: #5b927e; }
+    .legend-dot.unverified { background: #faeddb; border-color: #c68b4b; }
+    .legend-dot.withdrawn { background: #f5e5e2; border-color: #c7776c; }
+
+    .inspector-empty { padding: 32px 8px; color: var(--ink-soft); text-align: center; }
+    .node-number { color: var(--accent); font-family: var(--font-mono); font-size: 11px; }
+    .inspector-title { margin: 4px 0 12px; font-family: var(--font-display); font-size: 24px; }
+    .definition-list { display: grid; grid-template-columns: minmax(92px, 0.42fr) minmax(0, 1fr); gap: 10px 14px; margin: 0; }
+    .definition-list dt { color: var(--ink-soft); font-size: 12px; }
+    .definition-list dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+    .code-block {
+      max-height: 230px;
+      margin: 8px 0 0;
+      padding: 12px;
+      overflow: auto;
+      color: #dcece4;
+      background: var(--ink);
+      border-radius: var(--radius-sm);
+      font-size: 11px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .hash { font-family: var(--font-mono); font-size: 11px; overflow-wrap: anywhere; }
+    .plain-list { margin: 6px 0 0; padding-left: 18px; }
+    .plain-list li + li { margin-top: 5px; }
+    .subsection { padding-top: 18px; margin-top: 18px; border-top: 1px solid var(--line); }
+
+    .lower-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(300px, 1fr); gap: 20px; margin-top: 20px; align-items: start; }
+    .guard-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    .guard-section-wide { grid-column: 1 / -1; }
+    .fallback-box, .notice {
+      padding: 12px 14px;
+      color: var(--warning);
+      background: var(--warning-soft);
+      border-left: 3px solid var(--warning);
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    }
+    .notice-danger { color: var(--danger); background: var(--danger-soft); border-left-color: var(--danger); }
+    .notice-neutral { color: var(--ink-soft); background: var(--surface-muted); border-left-color: var(--line-strong); }
+
+    .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .switch-control { position: relative; display: inline-flex; align-items: center; flex: 0 0 auto; }
+    .switch-control input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+    .switch-track {
+      position: relative;
+      width: 46px;
+      height: 26px;
+      background: var(--line-strong);
+      border-radius: 999px;
+      transition: background var(--motion-fast);
+    }
+    .switch-track::after {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 20px;
+      height: 20px;
+      content: "";
+      background: var(--surface);
+      border-radius: 50%;
+      box-shadow: 0 1px 3px rgba(23, 35, 31, 0.25);
+      transition: transform var(--motion-fast);
+    }
+    .switch-control input:checked + .switch-track { background: var(--accent); }
+    .switch-control input:checked + .switch-track::after { transform: translateX(20px); }
+    .switch-control input:focus-visible + .switch-track { outline: 3px solid rgba(17, 107, 85, 0.35); outline-offset: 3px; }
+    .switch-control input:disabled + .switch-track { opacity: 0.45; cursor: not-allowed; }
+    .switch-state { margin-top: 14px; font-weight: 700; }
+    .switch-explain { margin: 4px 0 0; color: var(--ink-soft); font-size: 12px; }
+
+    .token-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .token-source { padding: 14px; background: var(--surface-muted); border-radius: var(--radius-sm); }
+    .token-source.observed { background: var(--accent-soft); }
+    .token-label { display: block; color: var(--ink-soft); font-size: 11px; font-weight: 700; }
+    .token-value { display: block; margin: 8px 0 4px; font-family: var(--font-mono); font-size: 20px; font-weight: 700; line-height: 1.25; }
+    .token-note { color: var(--ink-soft); font-size: 11px; }
+    .estimate-caption { display: inline-flex; align-items: center; gap: 5px; color: var(--warning); font-size: 11px; font-weight: 700; }
+
+    .publish-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; margin-top: 28px; align-items: start; }
+    .form-section { padding: 24px; }
+    .form-section + .form-section { margin-top: 16px; }
+    .form-section-head { display: flex; gap: 12px; margin-bottom: 20px; }
+    .section-index { display: grid; place-items: center; flex: 0 0 auto; width: 28px; height: 28px; color: var(--surface); background: var(--ink); border-radius: 50%; font-family: var(--font-mono); font-size: 11px; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 16px; }
+    .field { min-width: 0; }
+    .field-wide { grid-column: 1 / -1; }
+    .field label, .field-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; font-size: 12px; font-weight: 700; }
+    .required { color: var(--danger); }
+    .field-help { display: block; margin-top: 5px; color: var(--ink-soft); font-size: 11px; }
+    .field-error { display: block; min-height: 18px; margin-top: 4px; color: var(--danger); font-size: 11px; font-weight: 650; }
+    .radio-group { display: flex; flex-wrap: wrap; gap: 8px; }
+    .radio-option { position: relative; flex: 1 1 110px; }
+    .radio-option input { position: absolute; opacity: 0; }
+    .radio-option span { display: block; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); text-align: center; }
+    .radio-option input:checked + span { color: var(--accent-ink); background: var(--accent-soft); border-color: var(--accent); font-weight: 700; }
+    .radio-option input:focus-visible + span { outline: 3px solid rgba(17, 107, 85, 0.35); outline-offset: 3px; }
+
+    .verification-track { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .verification-step { padding: 12px; color: var(--ink-soft); background: var(--surface-muted); border: 1px solid transparent; border-radius: var(--radius-sm); }
+    .verification-step strong { display: block; color: inherit; }
+    .verification-step small { font-size: 10px; }
+    .verification-step.current { color: var(--warning); background: var(--warning-soft); border-color: rgba(164, 90, 18, 0.28); }
+
+    .plugin-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+    .chip-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .plugin-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 6px 5px 10px; color: var(--accent-ink); background: var(--accent-soft); border-radius: 999px; font-family: var(--font-mono); font-size: 11px; }
+    .chip-remove { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; color: inherit; background: transparent; border: 0; border-radius: 50%; }
+    .chip-remove:hover { background: rgba(17, 107, 85, 0.12); }
+    .empty-inline { color: var(--ink-soft); font-size: 12px; }
+
+    .risk-check { display: flex; align-items: flex-start; gap: 10px; margin-top: 12px; }
+    .risk-check input { width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--danger); }
+    .risk-check label { font-weight: 700; }
+    .risk-detail { margin: 10px 0 0 28px; color: var(--danger); font-size: 12px; }
+
+    .publish-aside { position: sticky; top: 20px; }
+    .privacy-list { margin: 14px 0 0; padding: 0; list-style: none; }
+    .privacy-list li { display: flex; gap: 9px; padding: 10px 0; border-top: 1px solid var(--line); }
+    .privacy-list li:first-child { border-top: 0; }
+    .privacy-list .icon { margin-top: 3px; color: var(--accent); }
+    .form-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+    .error-summary { margin-bottom: 16px; padding: 14px 16px; color: var(--danger); background: var(--danger-soft); border: 1px solid rgba(180, 68, 54, 0.3); border-radius: var(--radius-sm); }
+    .error-summary ul { margin: 8px 0 0; padding-left: 20px; }
+    .result-panel { margin-top: 20px; border-color: rgba(17, 107, 85, 0.35); }
+    .result-panel .card-head { background: var(--accent-soft); }
+    .result-json { max-height: 420px; overflow: auto; font-size: 11px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: rgba(23, 35, 31, 0.56);
+    }
+    .modal {
+      width: min(560px, 100%);
+      max-height: calc(100vh - 40px);
+      overflow: auto;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-float);
+      animation: enter var(--motion-medium) ease-out both;
+    }
+    .modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 24px 24px 12px; }
+    .modal-body { padding: 0 24px 24px; }
+    .modal-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+    .confirm-check { display: flex; align-items: flex-start; gap: 10px; margin-top: 18px; font-weight: 700; }
+    .confirm-check input { width: 18px; height: 18px; margin-top: 3px; accent-color: var(--accent); }
+
+    .toast {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      z-index: 40;
+      max-width: min(420px, calc(100vw - 48px));
+      padding: 12px 16px;
+      color: var(--surface);
+      background: var(--ink);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-float);
+    }
+    .footer { padding: 20px 0 28px; color: var(--ink-soft); border-top: 1px solid var(--line); font-size: 11px; }
+
+    .cache-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      margin-bottom: 20px;
+      padding: 16px 18px;
+      background: var(--ink);
+      color: var(--surface);
+      border-radius: var(--radius-md);
+    }
+    .cache-banner .switch-explain { color: #b8c8c0; }
+    .cache-banner .switch-track { background: #71837a; }
+    .cache-banner .switch-control input:checked + .switch-track { background: #63b99a; }
+    .cache-state { font-family: var(--font-mono); font-size: 12px; font-weight: 700; }
+    .layer-nav { display: flex; gap: 4px; margin-bottom: 20px; border-bottom: 1px solid var(--line-strong); }
+    .layer-tab { flex: 0 0 auto; }
+    .workbench-layer { animation: enter var(--motion-medium) ease-out both; }
+    .quality-pair {
+      display: grid;
+      grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(120px, 0.6fr));
+      gap: 1px;
+      margin: 20px 0;
+      overflow: hidden;
+      background: var(--line);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+    }
+    .quality-pair > div { padding: 16px 18px; background: var(--surface); }
+    .quality-pair strong { display: block; font-family: var(--font-mono); font-size: 18px; }
+    .quality-pair span { color: var(--ink-soft); font-size: 11px; }
+    .quality-pair .quality-lead { background: var(--accent-soft); }
+    .quality-pair .quality-lead strong { color: var(--accent-ink); font-family: var(--font-body); font-size: 14px; }
+    .delivery-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .delivery-card { display: flex; flex-direction: column; min-width: 0; padding: 18px; }
+    .delivery-card h3 { margin: 8px 0; font-family: var(--font-display); font-size: 18px; }
+    .delivery-card p { color: var(--ink-soft); font-size: 12px; }
+    .delivery-card .btn { margin-top: auto; }
+    .delivery-meta { display: flex; flex-wrap: wrap; gap: 5px 12px; margin: 10px 0 16px; color: var(--ink-soft); font-family: var(--font-mono); font-size: 10px; }
+    .thread-list { display: grid; gap: 8px; }
+    .thread-item { display: grid; grid-template-columns: minmax(130px, 1fr) minmax(140px, 1.4fr) auto; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+    .thread-item:first-child { border-top: 0; }
+    .thread-title { font-weight: 700; }
+    .thread-sub { display: block; color: var(--ink-soft); font-size: 10px; }
+    .hit-meter { height: 6px; overflow: hidden; background: var(--surface-muted); border-radius: 999px; }
+    .hit-meter > span { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
+    .hit-rate { font-family: var(--font-mono); font-size: 12px; font-weight: 700; white-space: nowrap; }
+    .trace-table-wrap { overflow-x: auto; }
+    .trace-table { width: 100%; min-width: 940px; border-collapse: collapse; font-size: 12px; }
+    .trace-table th { padding: 10px 12px; color: var(--ink-soft); background: var(--surface-muted); font-size: 10px; letter-spacing: 0.04em; text-align: left; }
+    .trace-table td { padding: 13px 12px; border-top: 1px solid var(--line); vertical-align: top; }
+    .trace-table code { font-size: 10px; }
+    .quality-fail { color: var(--danger); }
+    .quality-pass { color: var(--accent-ink); }
+    .chat-shell { max-width: 920px; margin: 0 auto; }
+    .chat-messages { display: grid; gap: 16px; min-height: 280px; padding: 24px; }
+    .chat-message { max-width: 78%; padding: 12px 15px; border: 1px solid var(--line); border-radius: var(--radius-md); }
+    .chat-message.user { justify-self: end; background: var(--accent-soft); border-bottom-right-radius: 2px; }
+    .chat-message.assistant { justify-self: start; background: var(--surface); border-bottom-left-radius: 2px; }
+    .chat-message small { display: block; margin-bottom: 4px; color: var(--ink-soft); }
+    .chat-composer { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding: 16px; border-top: 1px solid var(--line); }
+    .high-risk-review { margin-top: 14px; }
+    .download-note { margin: 12px 0 0; color: var(--ink-soft); font-size: 11px; }
+
+    @media (max-width: 1080px) {
+      .detail-grid, .lower-grid { grid-template-columns: 1fr; }
+      .publish-layout { grid-template-columns: minmax(0, 1fr) 280px; }
+      .metric-strip { grid-template-columns: 1fr 1fr; }
+      .metric:nth-child(2) { border-right: 0; }
+      .metric:nth-child(-n+2) { border-bottom: 1px solid rgba(255, 255, 255, 0.14); }
+      .delivery-grid { grid-template-columns: 1fr 1fr; }
+      .quality-pair { grid-template-columns: 1fr 1fr; }
+      .quality-pair .quality-lead { grid-column: 1 / -1; }
+    }
+    @media (max-width: 780px) {
+      .shell { width: min(100% - 32px, 1480px); }
+      .topbar { align-items: flex-start; min-height: 80px; padding: 16px 0; }
+      .brand-sub { display: none; }
+      .asset-context { align-items: stretch; flex-direction: column; }
+      .asset-picker { min-width: 0; }
+      .publish-layout { grid-template-columns: 1fr; }
+      .publish-aside { position: static; }
+      .guard-grid { grid-template-columns: 1fr; }
+      .guard-section-wide { grid-column: auto; }
+      .delivery-grid { grid-template-columns: 1fr; }
+      .thread-item { grid-template-columns: 1fr auto; }
+      .thread-item .hit-meter { grid-column: 1 / -1; grid-row: 2; }
+    }
+    @media (max-width: 520px) {
+      .shell { width: min(100% - 24px, 1480px); }
+      main { padding-top: 24px; }
+      .topbar { gap: 12px; }
+      .brand-mark { width: 34px; height: 34px; }
+      .brand-name { font-size: 17px; }
+      .demo-badge { padding: 4px 7px; font-size: 10px; }
+      .view-tab { flex: 1; justify-content: center; padding-inline: 8px; }
+      .view-nav { width: 100%; }
+      .metric-strip { grid-template-columns: 1fr; }
+      .metric { border-right: 0; border-bottom: 1px solid rgba(255, 255, 255, 0.14); }
+      .metric:last-child { border-bottom: 0; }
+      .form-grid, .token-grid { grid-template-columns: 1fr; }
+      .verification-track { grid-template-columns: 1fr; }
+      .card-head, .card-body, .form-section { padding: 18px; }
+      .definition-list { grid-template-columns: 1fr; gap: 4px; }
+      .definition-list dd { margin-bottom: 10px; }
+      .form-actions .btn { width: 100%; }
+      .plugin-add { grid-template-columns: 1fr; }
+      .cache-banner { align-items: flex-start; flex-direction: column; }
+      .layer-nav { overflow-x: auto; }
+      .quality-pair { grid-template-columns: 1fr; }
+      .quality-pair .quality-lead { grid-column: auto; }
+      .chat-composer { grid-template-columns: 1fr; }
+      .chat-message { max-width: 95%; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: var(--motion-reduced) !important; transition-duration: var(--motion-reduced) !important; }
+    }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute;overflow:hidden">
+    <defs>
+      <symbol id="i-network" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M12 8v4M5 16v-2a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V5l8-3 8 3z"/><path d="m9 12 2 2 4-4"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12"/><circle cx="12" cy="12" r="3"/></symbol>
+      <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M4 15v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5"/></symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.7 2.2 18a2 2 0 0 0 1.7 3h16.2a2 2 0 0 0 1.7-3L13.7 3.7a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+      <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 9-3 3 3 3m8-6 3 3-3 3m-2-9-4 12"/></symbol>
+      <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></symbol>
+    </defs>
+  </svg>
+
+  <a class="skip-link" href="#mainContent">跳到主要内容</a>
+  <header class="shell topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true"><svg class="icon icon-lg"><use href="#i-network"></use></svg></div>
+      <div>
+        <div class="brand-name">HarnessMM <span style="font-weight:400">/ EDG Studio</span></div>
+        <div class="brand-sub">Executable decision assets · offline prototype</div>
+      </div>
+    </div>
+    <span class="demo-badge"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-info"></use></svg>演示 mock · 非真实资产</span>
+  </header>
+
+  <div class="shell">
+    <nav class="view-nav" role="tablist" aria-label="原型视图">
+      <button class="view-tab" id="detailTab" type="button" role="tab" aria-selected="true" aria-controls="detailView" data-view="detail">
+        <svg class="icon" aria-hidden="true"><use href="#i-eye"></use></svg>资产详情
+      </button>
+      <button class="view-tab" id="publishTab" type="button" role="tab" aria-selected="false" aria-controls="publishView" data-view="publish" tabindex="-1">
+        <svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg>发布资产
+      </button>
+    </nav>
+  </div>
+
+  <main class="shell" id="mainContent">
+    <section class="view-panel" id="detailView" role="tabpanel" aria-labelledby="detailTab">
+      <div class="cache-banner">
+        <div>
+          <p class="eyebrow">Cache fallback / 标准降级</p>
+          <strong>EDG 只替代推理，不替代执行与校验</strong>
+          <p class="switch-explain">关闭缓存后，此工作台立即降级为标准 Agent Chat；不读取候选动作，也不省略真实执行与验证。</p>
+        </div>
+        <div class="switch-row">
+          <span class="cache-state" id="cacheState">EDG 辅助已开启</span>
+          <label class="switch-control">
+            <input id="cacheEnabled" type="checkbox" role="switch" checked aria-describedby="cacheState">
+            <span class="switch-track" aria-hidden="true"></span>
+            <span class="sr-only">启用 EDG 缓存辅助</span>
+          </label>
+        </div>
+      </div>
+
+      <section class="chat-shell card" id="standardAgentChat" aria-labelledby="standardChatTitle" hidden>
+        <div class="card-head"><div><p class="eyebrow">Standard agent chat</p><h2 id="standardChatTitle">标准 Agent Chat</h2><span class="section-kicker">当前无 EDG 缓存参与；每次请求都走完整推理、执行与校验。</span></div><span class="tag">降级形态</span></div>
+        <div class="chat-messages" id="chatMessages" aria-live="polite">
+          <div class="chat-message assistant"><small>助手 · 标准路径</small>缓存已关闭。我会按标准 Agent 流程处理，不复用 EDG 决策，也不会跳过工具执行或结果校验。</div>
+        </div>
+        <form class="chat-composer" id="chatComposer">
+          <label class="sr-only" for="chatInput">发送标准 Agent 消息</label>
+          <input id="chatInput" type="text" placeholder="输入一条演示消息…" required>
+          <button class="btn btn-primary" type="submit">发送 mock 消息<svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg></button>
+        </form>
+      </section>
+
+      <div id="edgWorkspace">
+        <nav class="layer-nav" role="tablist" aria-label="EDG 三层视图">
+          <button class="view-tab layer-tab" id="deliveryLayerTab" type="button" role="tab" data-layer="delivery" aria-selected="true" aria-controls="deliveryLayer">简洁交付</button>
+          <button class="view-tab layer-tab" id="traceLayerTab" type="button" role="tab" data-layer="trace" aria-selected="false" aria-controls="traceLayer" tabindex="-1">执行 Trace</button>
+          <button class="view-tab layer-tab" id="dagLayerTab" type="button" role="tab" data-layer="dag" aria-selected="false" aria-controls="dagLayer" tabindex="-1">EDG DAG</button>
+        </nav>
+
+        <section class="workbench-layer" id="deliveryLayer" data-layer-panel="delivery" role="tabpanel" aria-labelledby="deliveryLayerTab">
+      <div class="asset-context">
+        <div>
+          <p class="eyebrow">Decision asset / 资产检查器</p>
+          <p class="lede">沿因果依赖检查每一步动作与守卫。只有全部前提匹配，候选路径才具备自动复用资格；本原型不执行任何工具。</p>
+        </div>
+        <div class="asset-picker">
+          <label for="assetSelect">切换演示资产</label>
+          <select id="assetSelect" aria-describedby="assetSelectHelp"></select>
+          <span class="field-help" id="assetSelectHelp">三份 mock 资产用于演示不同校验与风险状态。</span>
+        </div>
+      </div>
+
+      <div class="asset-title-row">
+        <h1 id="assetName"></h1>
+        <span id="assetVerification"></span>
+      </div>
+      <p class="lede" id="assetSummary"></p>
+      <div class="asset-meta" id="assetMeta"></div>
+
+      <div class="metric-strip" aria-label="资产摘要指标">
+        <div class="metric"><span class="metric-label">录制成功率 · mock</span><span class="metric-value" id="successRate"></span><span class="metric-note" id="successSamples"></span></div>
+        <div class="metric"><span class="metric-label">本资产 token 差值 · 估算</span><span class="metric-value" id="savedTokens"></span><span class="metric-note" id="savedSamples"></span></div>
+        <div class="metric"><span class="metric-label">DAG 节点 / 依赖边</span><span class="metric-value" id="graphSize"></span><span class="metric-note">由当前 mock 图实时计数</span></div>
+        <div class="metric"><span class="metric-label">默认复用策略</span><span class="metric-value">仅参考</span><span class="metric-note">任何资产都不默认自动执行</span></div>
+      </div>
+
+      <div class="quality-pair" id="qualityPairedSummary" aria-label="质量配对摘要">
+        <div class="quality-lead"><strong>收益只取质量配对命中</strong><span>执行完成 + mandatory 完整 + verification 全通过 + 结果一致；token 与质量永远成对出现。</span></div>
+        <div><strong id="pairedHitSummary">—</strong><span>质量配对命中 / 已观察命中 · mock</span></div>
+        <div><strong id="pairedTokenSummary">—</strong><span>质量配对净 token · 估算</span></div>
+        <div><strong id="pairedVerificationSummary">—</strong><span>执行与校验配对覆盖 · mock</span></div>
+      </div>
+
+      <article class="card">
+        <div class="card-head"><div><p class="eyebrow">Deliverables</p><h2>交付下载卡片</h2><span class="section-kicker">下载的是本页生成的演示文本；每张卡同时显示执行与校验状态，不只展示 token。</span></div><span class="tag">本地下载 · mock</span></div>
+        <div class="card-body"><div class="delivery-grid" id="deliveryCards"></div><p class="download-note" id="downloadNote">文件由浏览器本地 Blob 生成，无网络上传、无真实产物声明。</p></div>
+      </article>
+
+      <article class="card" style="margin-top:20px">
+        <div class="card-head"><div><p class="eyebrow">Thread markers</p><h2>线程命中率标记</h2><span class="section-kicker">命中率旁强制展示质量配对数；样本少时只作描述，不外推。</span></div></div>
+        <div class="card-body"><div class="thread-list" id="threadHitMarkers"></div></div>
+      </article>
+        </section>
+
+        <section class="workbench-layer" id="traceLayer" data-layer-panel="trace" role="tabpanel" aria-labelledby="traceLayerTab" hidden>
+          <article class="card">
+            <div class="card-head"><div><p class="eyebrow">Execution trace</p><h2>执行 Trace</h2><span class="section-kicker">推理复用与真实执行、mandatory steps、verification 分列。失败或结果不一致不进入收益。</span></div><span class="tag tag-unverified">演示轨迹</span></div>
+            <div class="trace-table-wrap">
+              <table class="trace-table">
+                <thead><tr><th>步骤 / 回执</th><th>决策</th><th>推理 token</th><th>真实执行</th><th>Mandatory</th><th>Verification</th><th>质量配对</th><th>校验耗时</th></tr></thead>
+                <tbody id="traceTableBody"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <section class="workbench-layer" id="dagLayer" data-layer-panel="dag" role="tabpanel" aria-labelledby="dagLayerTab" hidden>
+      <div class="detail-grid">
+        <article class="card">
+          <div class="card-head">
+            <div><p class="eyebrow">Causal graph</p><h2>可执行决策图</h2><span class="section-kicker">点击节点查看动作、参数 schema、守卫与前置依赖。</span></div>
+            <button class="btn btn-quiet" id="resetNode" type="button"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-reset"></use></svg>定位入口</button>
+          </div>
+          <div class="dag-wrap">
+            <svg id="dagSvg" viewBox="0 0 960 440" role="group" aria-labelledby="dagTitle dagDesc">
+              <title id="dagTitle">可执行决策图因果依赖</title>
+              <desc id="dagDesc">从左到右排列的决策节点，箭头表示前置依赖。可使用 Tab 选择节点，按回车查看详情。</desc>
+            </svg>
+          </div>
+          <div class="legend" aria-label="节点状态图例">
+            <span class="legend-item"><span class="legend-dot verified"></span>已验证</span>
+            <span class="legend-item"><span class="legend-dot unverified"></span>未校验</span>
+            <span class="legend-item"><span class="legend-dot withdrawn"></span>已下架</span>
+            <span class="legend-item">高亮边 = 当前节点的直接因果依赖</span>
+          </div>
+        </article>
+
+        <aside class="card" aria-live="polite" aria-atomic="true">
+          <div class="card-head"><div><p class="eyebrow">Node inspector</p><h2>节点检查器</h2></div><svg class="icon" aria-hidden="true"><use href="#i-code"></use></svg></div>
+          <div class="card-body" id="nodeInspector"></div>
+        </aside>
+      </div>
+
+      <div class="lower-grid">
+        <article class="card">
+          <div class="card-head"><div><p class="eyebrow">Guard contract</p><h2>守卫条件</h2><span class="section-kicker">任一必要条件不满足，都应回到完整推理路径。</span></div><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg></div>
+          <div class="card-body guard-grid" id="guardDetails"></div>
+        </article>
+
+        <div>
+          <article class="card">
+            <div class="card-head"><div><p class="eyebrow">Reuse policy</p><h2>复用方式</h2></div><span class="tag">默认仅参考</span></div>
+            <div class="card-body">
+              <div class="switch-row">
+                <div><strong>仅参考 / 启用自动复用</strong><p class="switch-explain">切换只改变本页 mock 状态，不触发真实工具。</p></div>
+                <label class="switch-control">
+                  <input id="reuseToggle" type="checkbox" role="switch" aria-describedby="reuseReason">
+                  <span class="switch-track" aria-hidden="true"></span>
+                  <span class="sr-only">启用自动复用</span>
+                </label>
+              </div>
+              <div class="switch-state" id="reuseState"></div>
+              <p class="switch-explain" id="reuseReason"></p>
+              <button class="btn high-risk-review" id="reviewHighRisk" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg>高危工具二次确认</button>
+            </div>
+          </article>
+
+          <article class="card" style="margin-top:20px">
+            <div class="card-head"><div><p class="eyebrow">Token ledger</p><h2>Token 节省 <span class="estimate-caption"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-alert"></use></svg>估算</span></h2></div></div>
+            <div class="card-body">
+              <div class="token-grid">
+                <div class="token-source"><span class="token-label">论文报告值</span><strong class="token-value" id="paperTokenValue"></strong><span class="token-note" id="paperTokenNote"></span></div>
+                <div class="token-source observed"><span class="token-label">本资产轨迹差值 · mock</span><strong class="token-value" id="assetTokenValue"></strong><span class="token-note" id="assetTokenNote"></span></div>
+              </div>
+              <p class="field-help">两个字段独立呈现，不合成为一个比例。本资产数值来自 mock 轨迹的「无缓存 − 有缓存」差值，既非线上保证，也不是论文复现结果。</p>
+            </div>
+          </article>
+        </div>
+      </div>
+        </section>
+      </div>
+    </section>
+
+    <section class="view-panel" id="publishView" role="tabpanel" aria-labelledby="publishTab" hidden>
+      <p class="eyebrow">Publish draft / 作者确认</p>
+      <h1>把决策路径整理为资产</h1>
+      <p class="lede">这里演示字段校验、公开二次确认与高危工具警示。提交只生成可见的 mock JSON 草稿，不上传、不上架，也不产生真实分享链接。</p>
+
+      <div class="publish-layout">
+        <form id="publishForm" novalidate>
+          <div class="error-summary" id="errorSummary" tabindex="-1" role="alert" hidden></div>
+
+          <section class="card form-section">
+            <div class="form-section-head"><span class="section-index">01</span><div><h2>资产身份</h2><span class="section-kicker">冻结字段名与另一路交付共用；带 * 为必填。</span></div></div>
+            <div class="form-grid">
+              <div class="field"><label for="assetId">资产 ID <span class="required">*</span></label><input id="assetId" name="id" type="text" autocomplete="off" required><span class="field-help">以 edg- 开头，仅小写字母、数字与连字符。</span><span class="field-error" id="assetIdError"></span></div>
+              <div class="field"><label for="assetVersion">版本 <span class="required">*</span></label><input id="assetVersion" name="version" type="text" inputmode="numeric" required><span class="field-help">严格 SemVer，例如 1.0.0。</span><span class="field-error" id="assetVersionError"></span></div>
+              <div class="field field-wide"><label for="assetNameInput">名称 <span class="required">*</span></label><input id="assetNameInput" name="name" type="text" required><span class="field-error" id="assetNameInputError"></span></div>
+              <div class="field field-wide"><label for="assetSummaryInput">摘要 <span class="required">*</span></label><input id="assetSummaryInput" name="summary" type="text" required><span class="field-help">写清适用任务与边界，不使用“万能”“零风险”等宣称。</span><span class="field-error" id="assetSummaryInputError"></span></div>
+              <div class="field"><label for="assetAuthor">作者 <span class="required">*</span></label><input id="assetAuthor" name="author" type="text" required><span class="field-error" id="assetAuthorError"></span></div>
+              <div class="field"><label for="assetTags">标签 <span class="required">*</span></label><input id="assetTags" name="tags" type="text" required><span class="field-help">用英文逗号分隔，至少一个。</span><span class="field-error" id="assetTagsError"></span></div>
+              <div class="field"><label for="assetType">资产类型 <span class="required">*</span></label><select id="assetType" name="asset_type" required><option value="executable_decision_graph">可执行决策图</option><option value="skill" disabled>技能包（本原型不演示）</option><option value="plugin" disabled>插件包（本原型不演示）</option></select><span class="field-error" id="assetTypeError"></span></div>
+              <div class="field"><label for="sourceTraceRef">来源轨迹引用 <span class="required">*</span></label><input id="sourceTraceRef" name="source_trace_ref" type="text" required><span class="field-help">仅记录脱敏轨迹引用，不粘贴原始聊天。</span><span class="field-error" id="sourceTraceRefError"></span></div>
+              <fieldset class="field field-wide" style="padding:0;border:0;margin:0"><legend class="field-label">可见范围 <span class="required">*</span></legend><div class="radio-group">
+                <label class="radio-option"><input type="radio" name="visibility" value="personal" checked><span>个人</span></label>
+                <label class="radio-option"><input type="radio" name="visibility" value="organization"><span>组织</span></label>
+                <label class="radio-option"><input type="radio" name="visibility" value="public"><span>公开</span></label>
+              </div><span class="field-help">选择“公开”后，提交前必须再次明确确认。</span></fieldset>
+            </div>
+          </section>
+
+          <section class="card form-section">
+            <div class="form-section-head"><span class="section-index">02</span><div><h2>依赖与校验</h2><span class="section-kicker">插件依赖可增删；校验状态由证据决定，不能由作者自封为“赛马通过”。</span></div></div>
+            <div class="field">
+              <label for="pluginInput">依赖插件列表</label>
+              <div class="plugin-add"><input id="pluginInput" type="text" placeholder="例如 python-tools@2.4.1" autocomplete="off"><button class="btn" id="addPlugin" type="button"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-plus"></use></svg>添加依赖</button></div>
+              <span class="field-help">格式：插件 ID@SemVer。可留空，但不能添加无效版本。</span>
+              <span class="field-error" id="pluginInputError"></span>
+              <div class="chip-list" id="pluginChips"></div>
+            </div>
+            <div class="field" style="margin-top:20px">
+              <span class="field-label">校验状态标签</span>
+              <div class="verification-track" aria-label="校验状态，当前为未校验">
+                <div class="verification-step current"><strong>未校验 · 当前</strong><small>新草稿从这里开始</small></div>
+                <div class="verification-step"><strong>赛马通过</strong><small>需要独立对照证据</small></div>
+                <div class="verification-step"><strong>已下架</strong><small>停止新复用，保留记录</small></div>
+              </div>
+            </div>
+            <div class="field" style="margin-top:20px">
+              <label for="guardSchemaInput">守卫 schema <span class="required">*</span></label>
+              <textarea id="guardSchemaInput" name="guard_schema" spellcheck="false" required></textarea>
+              <span class="field-help">必须是 JSON object，并包含 environment_fingerprint、tool_versions、params_schema_hash、preconditions、failure_fallback。</span>
+              <span class="field-error" id="guardSchemaInputError"></span>
+            </div>
+          </section>
+
+          <section class="card form-section">
+            <div class="form-section-head"><span class="section-index">03</span><div><h2>执行风险</h2><span class="section-kicker">高危能力是一项显式风险声明，不是默认权限。</span></div></div>
+            <div class="notice notice-danger"><strong><svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg> 高危工具默认关闭</strong><br>写盘、进程执行、网络与外发等动作可能造成真实副作用。即使开启此声明，也不代表接收者授予自动执行权限。</div>
+            <div class="risk-check"><input id="allowHighRisk" type="checkbox"><label for="allowHighRisk">允许草稿声明「包含高危工具的自动复用策略」</label></div>
+            <p class="risk-detail" id="highRiskDetail">当前关闭：高危节点只能作为人工参考，不进入自动复用草稿。</p>
+          </section>
+
+          <div class="form-actions">
+            <button class="btn btn-primary" id="submitDraft" type="submit"><svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg>校验并生成发布草稿</button>
+            <button class="btn" id="resetForm" type="button"><svg class="icon" aria-hidden="true"><use href="#i-reset"></use></svg>重置为当前资产</button>
+          </div>
+        </form>
+
+        <aside class="publish-aside">
+          <article class="card">
+            <div class="card-head"><div><p class="eyebrow">Privacy boundary</p><h2>公开边界</h2></div><svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg></div>
+            <div class="card-body">
+              <strong>公开不等于导出整段会话。</strong>
+              <ul class="privacy-list">
+                <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>保留动作 schema、依赖关系与守卫条件。</span></li>
+                <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>保留脱敏来源引用与可复核校验状态。</span></li>
+                <li><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg><span>不携带原始聊天、凭据、记忆库、审批记录与本机路径。</span></li>
+              </ul>
+            </div>
+          </article>
+          <div class="notice notice-neutral" style="margin-top:16px"><strong>原型终态</strong><br>生成草稿 ≠ 已上传；已上传 ≠ 已上架；作者自测 ≠ 赛马通过。</div>
+        </aside>
+      </div>
+
+      <article class="card result-panel" id="resultPanel" aria-live="polite" hidden>
+        <div class="card-head"><div><p class="eyebrow">Mock result</p><h2>已生成本页演示草稿</h2><span class="section-kicker">未上传、未上架、未启用自动复用；share_link 保持 null。</span></div><span class="tag tag-verified"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"></use></svg>本地反馈</span></div>
+        <div class="card-body"><pre class="result-json" id="resultJson"></pre></div>
+      </article>
+    </section>
+  </main>
+
+  <footer class="shell footer">HarnessMM EDG consumer-side prototype · 无 CDN、无网络请求、无真实工具执行 · 论文：arXiv:2610.28123（本页未转录论文数值）</footer>
+
+  <div class="modal-backdrop" id="publicConfirmModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmDescription">
+      <div class="modal-head"><div><p class="eyebrow">Public confirmation</p><h2 id="confirmTitle">再次确认公开范围</h2></div><button class="btn btn-quiet" id="closeConfirm" type="button" aria-label="关闭公开确认"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button></div>
+      <div class="modal-body">
+        <p id="confirmDescription">公开后，资产投影可能对任何人可见。<strong>不会携带原始聊天内容，只保留动作 schema 与守卫条件。</strong></p>
+        <div class="notice"><span id="publicRiskSummary">请核对你填写的名称、作者、依赖与守卫条件。此原型只生成 mock 草稿，不会真实公开。</span></div>
+        <label class="confirm-check"><input id="confirmPublicCheck" type="checkbox"><span>我确认可见范围选择为「公开」，并已检查上述隐私边界。</span></label>
+        <div class="modal-actions"><button class="btn" id="cancelConfirm" type="button">返回修改</button><button class="btn btn-danger" id="acceptPublic" type="button" disabled>确认公开并生成 mock 草稿</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="highRiskConfirmModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="highRiskTitle" aria-describedby="highRiskDescription">
+      <div class="modal-head"><div><p class="eyebrow">Mandatory second confirmation</p><h2 id="highRiskTitle">高危工具强制二次确认</h2></div><button class="btn btn-quiet" id="closeHighRisk" type="button" aria-label="关闭高危确认"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button></div>
+      <div class="modal-body">
+        <p id="highRiskDescription">此动作声明可能涉及写盘、进程执行、网络或外发。<strong>EDG 只替代推理，不替代执行与校验；确认风险不等于授予权限，真实宿主仍须独立审批。</strong></p>
+        <div class="notice notice-danger">简洁交付、执行 Trace、EDG DAG 与发布表单共用这一确认门；任何视图都不得绕过。</div>
+        <label class="confirm-check"><input id="confirmHighRiskCheck" type="checkbox"><span>我已核对高危工具、参数与副作用，并确认仅在当前 mock 流程中继续。</span></label>
+        <div class="modal-actions"><button class="btn" id="cancelHighRisk" type="button">取消并保持关闭</button><button class="btn btn-danger" id="acceptHighRisk" type="button" disabled>二次确认并继续 mock</button></div>
+      </div>
+    </div>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <noscript><div class="shell notice notice-danger">此离线原型需要浏览器启用 JavaScript 才能切换视图、检查 DAG 与校验表单。</div></noscript>
+
+  <script>
+    "use strict";
+
+    // 只用于展示提交中的 loading 状态，不是网关延迟、SLA 或性能测量。
+    const MOCK_PUBLISH_DELAY_MS = 650;
+    // 仅延迟释放本地下载的临时 Blob URL，不是业务超时或性能指标。
+    const DOWNLOAD_URL_RELEASE_MS = 1000;
+    // 以下为原型输入规则阈值，不是 EDG 命中率或论文验收阈值。
+    const FORM_RULES = Object.freeze({ SUMMARY_MIN: 10, ID_MIN: 6, ID_MAX: 50 });
+    const STATUS_LABELS = Object.freeze({ raced_passed: "赛马通过", unverified: "未校验", retired: "已下架" });
+    const NODE_STATUS_LABELS = Object.freeze({ verified: "已验证", unverified: "未校验", withdrawn: "已下架" });
+    const VISIBILITY_LABELS = Object.freeze({ personal: "个人", organization: "组织", public: "公开", private: "个人" });
+    const SVG_NS = "http://www.w3.org/2000/svg";
+    const schemaHash = (digit) => `sha256:${digit.repeat(64)}`;
+
+    const ASSETS = [
+      {
+        id: "edg-python-repair",
+        name: "Python 缺陷定位与回归",
+        tags: ["python", "repo-repair", "pytest"],
+        summary: "从失败摘要定位相关文件，形成最小修复假设，并在写盘前后分别执行定向回归。适用于已有测试入口的 Python 仓库。",
+        author: "本地演示作者（mock）",
+        visibility: "personal",
+        version: "1.0.0",
+        depends_on_plugins: [{ id: "python-tools", version: "2.4.1" }, { id: "workspace-fs", version: "1.3.0" }],
+        guard_schema: {
+          environment_fingerprint: { os: "windows-11", arch: "x86_64", runtime: "python-3.12", shell: "powershell-5" },
+          tool_versions: { "fs.read": "1.3.0", "process.exec": "2.1.0", "python.pytest": "2.4.1" },
+          params_schema_hash: schemaHash("a"),
+          preconditions: ["workspace.is_git_repo == true", "tests.entry_detected == true", "writes.require_approval == true"],
+          failure_fallback: "任一守卫不匹配即回到完整推理路径；不得执行缓存中的写盘或测试动作。"
+        },
+        success_rate: { value: 0.9167, sample_size: 12, source: "mock_replay" },
+        token_saved_est: {
+          paper_reported: { value: null, unit: null, source: "arXiv:2610.28123", note: "本原型未转录论文数值，请查原文。" },
+          asset_measured: { value: 1840, unit: "tokens / 命中", sample_size: 12, source: "mock_replay", note: "12 条演示轨迹差值均值，非生产实测。" }
+        },
+        verification_status: "raced_passed",
+        source_trace_ref: "mock://traces/python-repair/12",
+        share_link: null,
+        high_risk: false,
+        nodes: [
+          { id: "intake", label: "读取失败现场", tool: "fs.read", action: "读取测试失败摘要、变更清单与仓库状态，不恢复原始聊天。", status: "verified", depends_on: [], x: 40, y: 180, params_schema_hash: schemaHash("1"), params_schema: { type: "object", additionalProperties: false, properties: { path: { type: "string" }, max_bytes: { type: "integer" } }, required: ["path"] }, guards: ["path 位于已授权 workspace", "max_bytes 不超过调用方预算"], fallback: "读取失败则请求重新采集失败摘要。" },
+          { id: "locate", label: "定位相关文件", tool: "repo.search", action: "按错误符号与变更交集收敛候选文件，保留命中依据。", status: "verified", depends_on: ["intake"], x: 265, y: 52, params_schema_hash: schemaHash("2"), params_schema: { type: "object", additionalProperties: false, properties: { symbol: { type: "string" }, include_globs: { type: "array", items: { type: "string" } } }, required: ["symbol"] }, guards: ["符号来自当前失败摘要", "搜索范围不越过 workspace"], fallback: "无命中时扩大一次只读搜索，不进入写盘。" },
+          { id: "hypothesis", label: "形成修复假设", tool: "reasoning.step", action: "组合错误栈与相关代码，输出最小可证伪修复假设。", status: "unverified", depends_on: ["intake"], x: 265, y: 294, params_schema_hash: schemaHash("3"), params_schema: { type: "object", additionalProperties: false, properties: { failure_id: { type: "string" }, evidence_refs: { type: "array", items: { type: "string" } } }, required: ["failure_id", "evidence_refs"] }, guards: ["每条假设至少关联一个证据引用", "证据不足时返回 unknown"], fallback: "未校验节点永不自动复用，转交完整推理。" },
+          { id: "patch", label: "生成最小补丁", tool: "fs.edit", action: "依据定位与假设生成最小补丁；执行前仍需真实审批。", status: "verified", depends_on: ["locate", "hypothesis"], x: 520, y: 172, params_schema_hash: schemaHash("4"), params_schema: { type: "object", additionalProperties: false, properties: { path: { type: "string" }, expected_sha256: { type: "string" }, patch: { type: "string" } }, required: ["path", "expected_sha256", "patch"] }, guards: ["目标 hash 与读取时一致", "两个前置节点均有可用结论", "写盘审批在本地重新获得"], fallback: "前置失效或 hash 漂移时放弃补丁，不覆盖文件。" },
+          { id: "verify", label: "执行定向回归", tool: "python.pytest", action: "运行选定测试并记录退出码、产物摘要与真实 token 用量。", status: "verified", depends_on: ["patch"], x: 765, y: 172, params_schema_hash: schemaHash("5"), params_schema: { type: "object", additionalProperties: false, properties: { test_targets: { type: "array", items: { type: "string" } }, timeout_ms: { type: "integer" } }, required: ["test_targets", "timeout_ms"] }, guards: ["仅执行白名单测试入口", "保留原始退出码", "失败不得改写为成功"], fallback: "测试失败或超时则标记失败并回到定位节点。" }
+        ]
+      },
+      {
+        id: "edg-release-control",
+        name: "发布前高风险变更检查",
+        tags: ["release", "shell", "approval-required"],
+        summary: "演示包含进程执行与写盘步骤的高危 EDG。资产尚未通过校验，因此自动复用开关必须锁定。",
+        author: "风险演示夹具（mock）",
+        visibility: "organization",
+        version: "0.3.0",
+        depends_on_plugins: [{ id: "process-runner", version: "2.1.0" }, { id: "release-notes", version: "0.8.2" }],
+        guard_schema: {
+          environment_fingerprint: { os: "windows-11", arch: "x86_64", runtime: "node-24", shell: "powershell-5" },
+          tool_versions: { "fs.read": "1.3.0", "process.exec": "2.1.0", "fs.write": "1.3.0" },
+          params_schema_hash: schemaHash("b"),
+          preconditions: ["release.branch_protected == true", "approval.high_risk == 'granted-per-call'", "workspace.clean == true"],
+          failure_fallback: "高危工具不设自动兜底执行；任一失败立即停止并保留人工接管点。"
+        },
+        success_rate: { value: 0.6, sample_size: 5, source: "mock_replay" },
+        token_saved_est: {
+          paper_reported: { value: null, unit: null, source: "arXiv:2610.28123", note: "本原型未转录论文数值，请查原文。" },
+          asset_measured: { value: 620, unit: "tokens / 命中", sample_size: 5, source: "mock_replay", note: "仅 5 条演示样本，置信不足。" }
+        },
+        verification_status: "unverified",
+        source_trace_ref: "mock://traces/release-control/5",
+        share_link: null,
+        high_risk: true,
+        nodes: [
+          { id: "manifest", label: "读取发布清单", tool: "fs.read", action: "读取版本、变更范围与发布前检查项。", status: "verified", depends_on: [], x: 58, y: 180, params_schema_hash: schemaHash("6"), params_schema: { type: "object", properties: { manifest_path: { type: "string" } }, required: ["manifest_path"], additionalProperties: false }, guards: ["manifest_path 必须在 release/ 内"], fallback: "清单缺失则终止。" },
+          { id: "command", label: "构造检查命令", tool: "process.exec", action: "生成只读检查命令，仍需逐步审批与环境核验。", status: "unverified", depends_on: ["manifest"], x: 305, y: 62, params_schema_hash: schemaHash("7"), params_schema: { type: "object", properties: { executable: { type: "string" }, argv: { type: "array", items: { type: "string" } } }, required: ["executable", "argv"], additionalProperties: false }, guards: ["executable 在本地白名单", "argv 不经 shell 拼接", "当前调用已获高危审批"], fallback: "未获审批则停留 pending，不执行。" },
+          { id: "notes", label: "生成发布说明", tool: "fs.write", action: "根据已核验变更生成发布说明草稿。", status: "unverified", depends_on: ["manifest"], x: 305, y: 292, params_schema_hash: schemaHash("8"), params_schema: { type: "object", properties: { output_path: { type: "string" }, content: { type: "string" } }, required: ["output_path", "content"], additionalProperties: false }, guards: ["output_path 不覆盖已有文件", "写盘前单独审批"], fallback: "写盘失败保留草稿，不假报成功。" },
+          { id: "gate", label: "人工发布闸门", tool: "approval.wait", action: "聚合检查证据，等待人工决定是否继续。", status: "verified", depends_on: ["command", "notes"], x: 652, y: 180, params_schema_hash: schemaHash("9"), params_schema: { type: "object", properties: { evidence_refs: { type: "array", items: { type: "string" } } }, required: ["evidence_refs"], additionalProperties: false }, guards: ["两个前置步骤均有终态", "任何失败都不能被聚合为通过"], fallback: "证据不完整则拒绝发布。" }
+        ]
+      },
+      {
+        id: "edg-legacy-export",
+        name: "旧版文档导出路径",
+        tags: ["legacy", "docs", "withdrawn"],
+        summary: "用于演示已下架资产的只读检查。工具版本已过期，不能开启自动复用，也不能作为当前收益证据。",
+        author: "历史演示快照（mock）",
+        visibility: "personal",
+        version: "0.9.1",
+        depends_on_plugins: [{ id: "legacy-docs", version: "0.6.0" }],
+        guard_schema: {
+          environment_fingerprint: { os: "windows-10", arch: "x86_64", runtime: "python-3.10", shell: "powershell-5" },
+          tool_versions: { "fs.read": "0.9.0", "docs.export": "0.6.0" },
+          params_schema_hash: schemaHash("c"),
+          preconditions: ["legacy_plugin.available == true"],
+          failure_fallback: "资产已下架，只保留审计记录，不进入任何执行路径。"
+        },
+        success_rate: { value: null, sample_size: 0, source: "not_measured" },
+        token_saved_est: {
+          paper_reported: { value: null, unit: null, source: "arXiv:2610.28123", note: "本原型未转录论文数值，请查原文。" },
+          asset_measured: { value: null, unit: "tokens / 命中", sample_size: 0, source: "not_measured", note: "下架资产没有可用实测样本。" }
+        },
+        verification_status: "retired",
+        source_trace_ref: "mock://traces/legacy-export/0",
+        share_link: null,
+        high_risk: false,
+        nodes: [
+          { id: "read", label: "读取旧版文档", tool: "fs.read", action: "只读展示历史输入契约。", status: "withdrawn", depends_on: [], x: 82, y: 180, params_schema_hash: schemaHash("d"), params_schema: { type: "object", properties: { path: { type: "string" } }, required: ["path"], additionalProperties: false }, guards: ["仅用于历史审计"], fallback: "不执行。" },
+          { id: "convert", label: "旧版格式转换", tool: "docs.export", action: "展示已下架转换动作，不提供调用入口。", status: "withdrawn", depends_on: ["read"], x: 392, y: 180, params_schema_hash: schemaHash("e"), params_schema: { type: "object", properties: { format: { type: "string", enum: ["docx"] } }, required: ["format"], additionalProperties: false }, guards: ["legacy-docs 0.6.0 已过期"], fallback: "不执行。" },
+          { id: "archive", label: "保留下架记录", tool: "audit.record", action: "只保留下架原因和来源引用。", status: "withdrawn", depends_on: ["convert"], x: 700, y: 180, params_schema_hash: schemaHash("f"), params_schema: { type: "object", properties: { reason: { type: "string" } }, required: ["reason"], additionalProperties: false }, guards: ["不得删除历史审计"], fallback: "保持只读。" }
+        ]
+      }
+    ];
+
+    const DEMO_WORKBENCH = {
+      qualityByAsset: {
+        "edg-python-repair": { observedHits: 8, pairedHits: 5, netTokens: 1840, pairedSteps: 5, totalSteps: 6 },
+        "edg-release-control": { observedHits: 3, pairedHits: 0, netTokens: null, pairedSteps: 0, totalSteps: 4 },
+        "edg-legacy-export": { observedHits: 0, pairedHits: 0, netTokens: null, pairedSteps: 0, totalSteps: 0 }
+      },
+      deliverables: [
+        { id: "repair-report", name: "缺陷修复报告", filename: "edg-repair-report-demo.md", mime: "text/markdown", summary: "结论、执行证据与验证边界同页交付。", execution: "已完成", mandatory: "2/2", verification: "2/2", quality: "passed", content: "# EDG 演示修复报告\n\n资产：{asset}\n\n这是本页生成的 mock 文档，不是真实工作区产物。\n\n- 推理复用：仅作为演示\n- 真实执行：2/2 完成（mock）\n- 结果校验：2/2 通过（mock）\n- 边界：EDG 只替代推理，不替代执行与校验\n" },
+        { id: "patch-draft", name: "最小补丁说明", filename: "edg-patch-note-demo.txt", mime: "text/plain", summary: "只含变更说明，不包含私有路径或原始聊天。", execution: "已完成", mandatory: "2/2", verification: "1/1", quality: "passed", content: "EDG mock patch note\nAsset: {asset}\nNo real file was modified.\nExecution and verification are reported separately from inference reuse.\n" },
+        { id: "unverified-trace", name: "未校验执行摘要", filename: "edg-unverified-trace-demo.md", mime: "text/markdown", summary: "缺少完整验证，不提供交付下载按钮。", execution: "已完成", mandatory: "2/2", verification: "0/1", quality: "failed", content: "# 未校验 mock 摘要\n\n此文件没有通过质量门，原型不提供下载。\n" }
+      ],
+      threads: [
+        { id: "thread-repair", title: "仓库修复线程", lookups: 8, hits: 5, pairedHits: 4, pairedSteps: 4, totalSteps: 5 },
+        { id: "thread-docs", title: "文档交付线程", lookups: 4, hits: 3, pairedHits: 2, pairedSteps: 2, totalSteps: 4 },
+        { id: "thread-new", title: "新任务冷启动", lookups: 0, hits: 0, pairedHits: 0, pairedSteps: 0, totalSteps: 0 }
+      ],
+      trace: [
+        { id: "locate", receipt: "sha256:" + "1".repeat(64), action: "repo.search", decision: "精确命中", nativeTokens: 820, cachedTokens: 164, execution: "已完成", mandatory: "2/2", verification: "1/1", resultMatch: true, paired: true, validationMs: 5 },
+        { id: "hypothesis", receipt: "sha256:" + "2".repeat(64), action: "reasoning.step", decision: "守卫未通过", nativeTokens: 640, cachedTokens: 646, execution: "已完成", mandatory: "2/2", verification: "1/1", resultMatch: true, paired: true, validationMs: 3 },
+        { id: "patch", receipt: "sha256:" + "3".repeat(64), action: "fs.edit", decision: "精确命中", nativeTokens: 910, cachedTokens: 1120, execution: "已回退原生", mandatory: "2/2", verification: "1/1", resultMatch: false, paired: false, validationMs: 7 },
+        { id: "verify", receipt: "sha256:" + "4".repeat(64), action: "python.pytest", decision: "精确命中", nativeTokens: 380, cachedTokens: 92, execution: "已完成", mandatory: "2/2", verification: "0/1", resultMatch: true, paired: false, validationMs: 4 },
+        { id: "cold-read", receipt: "sha256:" + "5".repeat(64), action: "fs.read", decision: "命中未观察", nativeTokens: 460, cachedTokens: null, execution: "未确认", mandatory: "—", verification: "—", resultMatch: false, paired: false, validationMs: 2 }
+      ]
+    };
+
+    const state = {
+      view: "detail",
+      layer: "delivery",
+      cacheEnabled: true,
+      assetId: ASSETS[0].id,
+      selectedNodeId: ASSETS[0].nodes[0].id,
+      reuseByAsset: Object.fromEntries(ASSETS.map((asset) => [asset.id, false])),
+      highRiskConfirmedByAsset: Object.fromEntries(ASSETS.map((asset) => [asset.id, false])),
+      plugins: [],
+      publicConfirmOpen: false,
+      highRiskConfirmOpen: false,
+      highRiskContext: null,
+      lastFocusedElement: null,
+      lastHighRiskFocusedElement: null
+    };
+
+    const $ = (selector) => document.querySelector(selector);
+    const $$ = (selector) => Array.from(document.querySelectorAll(selector));
+    const currentAsset = () => ASSETS.find((asset) => asset.id === state.assetId);
+    const currentNode = () => currentAsset().nodes.find((node) => node.id === state.selectedNodeId);
+    const icon = (id, className = "icon") => `<svg class="${className}" aria-hidden="true"><use href="#${id}"></use></svg>`;
+    const escapeHtml = (value) => String(value).replace(/[&<>'"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[char]);
+    const formatNumber = (value) => new Intl.NumberFormat("zh-CN").format(value);
+
+    function statusTag(status) {
+      const tagClass = status === "raced_passed" || status === "verified" ? "tag-verified" : status === "retired" || status === "withdrawn" ? "tag-withdrawn" : "tag-unverified";
+      const label = STATUS_LABELS[status] || NODE_STATUS_LABELS[status];
+      return `<span class="tag ${tagClass}">${escapeHtml(label)}</span>`;
+    }
+
+    function switchView(view, focusTab = false) {
+      state.view = view;
+      $$(".view-tab[data-view]").forEach((tab) => {
+        const active = tab.dataset.view === view;
+        tab.setAttribute("aria-selected", String(active));
+        tab.tabIndex = active ? 0 : -1;
+        if (active && focusTab) tab.focus();
+      });
+      $("#detailView").hidden = view !== "detail";
+      $("#publishView").hidden = view !== "publish";
+      if (view === "publish" && !$("#assetId").value) resetPublishForm();
+    }
+
+    function switchLayer(layer, focusTab = false) {
+      state.layer = layer;
+      $$(".layer-tab").forEach((tab) => {
+        const active = tab.dataset.layer === layer;
+        tab.setAttribute("aria-selected", String(active));
+        tab.tabIndex = active ? 0 : -1;
+        if (active && focusTab) tab.focus();
+      });
+      $$('[data-layer-panel]').forEach((panel) => { panel.hidden = panel.dataset.layerPanel !== layer; });
+    }
+
+    function setCacheEnabled(enabled) {
+      state.cacheEnabled = enabled;
+      $("#cacheEnabled").checked = enabled;
+      $("#cacheEnabled").setAttribute("aria-checked", String(enabled));
+      $("#edgWorkspace").hidden = !enabled;
+      $("#standardAgentChat").hidden = enabled;
+      $("#cacheState").textContent = enabled ? "EDG 辅助已开启" : "标准 Agent Chat · 无缓存";
+    }
+
+    function renderQualityPair() {
+      const quality = DEMO_WORKBENCH.qualityByAsset[state.assetId];
+      $("#pairedHitSummary").textContent = `${quality.pairedHits} / ${quality.observedHits}`;
+      $("#pairedTokenSummary").textContent = quality.netTokens === null ? "未计算" : `${formatNumber(quality.netTokens)} tokens`;
+      $("#pairedVerificationSummary").textContent = quality.totalSteps === 0 ? "无样本" : `${quality.pairedSteps} / ${quality.totalSteps} 步`;
+    }
+
+    function deliverableContent(item) {
+      return item.content.replaceAll("{asset}", currentAsset().name);
+    }
+
+    function renderDeliveryCards() {
+      const container = $("#deliveryCards");
+      container.innerHTML = DEMO_WORKBENCH.deliverables.map((item) => {
+        const bytes = new TextEncoder().encode(deliverableContent(item)).length;
+        const passed = item.quality === "passed";
+        return `<section class="card delivery-card">
+          ${passed ? '<span class="tag tag-verified">质量配对通过 · mock</span>' : '<span class="tag tag-unverified">校验未通过 · 不交付</span>'}
+          <h3>${escapeHtml(item.name)}</h3><p>${escapeHtml(item.summary)}</p>
+          <div class="delivery-meta"><span>执行 ${escapeHtml(item.execution)}</span><span>mandatory ${escapeHtml(item.mandatory)}</span><span>verification ${escapeHtml(item.verification)}</span><span>${bytes} bytes</span></div>
+          <button class="btn ${passed ? "btn-primary" : ""}" type="button" data-download-id="${escapeHtml(item.id)}" ${passed ? "" : "disabled"}>${icon("i-download", "icon")}${passed ? "下载演示文件" : "质量门未通过"}</button>
+        </section>`;
+      }).join("");
+      container.querySelectorAll("[data-download-id]").forEach((button) => button.addEventListener("click", () => downloadDeliverable(button.dataset.downloadId)));
+    }
+
+    function downloadDeliverable(id) {
+      const item = DEMO_WORKBENCH.deliverables.find((candidate) => candidate.id === id);
+      if (!item || item.quality !== "passed") { showToast("质量门未通过，不能作为交付下载。 "); return; }
+      const content = deliverableContent(item);
+      const blob = new Blob([content], { type: `${item.mime};charset=utf-8` });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = item.filename;
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), DOWNLOAD_URL_RELEASE_MS);
+      const bytes = new TextEncoder().encode(content).length;
+      $("#downloadNote").textContent = `已请求下载 ${item.filename}（${bytes} bytes）；仅为本页 mock 文本，未上传。`;
+      showToast("已生成本地演示下载；不是实际工作区产物。 ");
+    }
+
+    function renderThreadHitMarkers() {
+      $("#threadHitMarkers").innerHTML = DEMO_WORKBENCH.threads.map((thread) => {
+        const rate = thread.lookups === 0 ? null : thread.hits / thread.lookups;
+        const percent = rate === null ? "暂无命中率" : `${(rate * 100).toFixed(1)}%`;
+        return `<div class="thread-item">
+          <div><span class="thread-title">${escapeHtml(thread.title)}</span><span class="thread-sub">命中 ${thread.hits}/${thread.lookups} · 质量配对 ${thread.pairedHits} · 配对步骤 ${thread.pairedSteps}/${thread.totalSteps}</span></div>
+          <div class="hit-meter" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${rate === null ? 0 : (rate * 100).toFixed(1)}" aria-label="${escapeHtml(thread.title)}命中率"><span style="width:${rate === null ? 0 : rate * 100}%"></span></div>
+          <span class="hit-rate">${percent}<span class="thread-sub">mock · 样本少</span></span>
+        </div>`;
+      }).join("");
+    }
+
+    function renderTrace() {
+      $("#traceTableBody").innerHTML = DEMO_WORKBENCH.trace.map((step) => `<tr>
+        <td><strong>${escapeHtml(step.id)}</strong><br><code>${escapeHtml(step.action)}</code><br><code title="${escapeHtml(step.receipt)}">${escapeHtml(step.receipt.slice(0, 19))}…</code></td>
+        <td>${escapeHtml(step.decision)}</td>
+        <td><code>${step.nativeTokens} → ${step.cachedTokens === null ? "未观察" : step.cachedTokens}</code></td>
+        <td>${escapeHtml(step.execution)}</td><td>${escapeHtml(step.mandatory)}</td><td>${escapeHtml(step.verification)}</td>
+        <td class="${step.paired ? "quality-pass" : "quality-fail"}">${step.paired ? "通过，计收益" : "不配对，不计收益"}<br><span class="thread-sub">${step.cachedTokens === null ? "无缓存观察" : step.resultMatch ? "结果一致" : "结果不一致"}</span></td>
+        <td>${step.validationMs} ms</td>
+      </tr>`).join("");
+    }
+
+    function renderWorkbench() {
+      renderQualityPair();
+      renderDeliveryCards();
+      renderThreadHitMarkers();
+      renderTrace();
+    }
+
+    function renderAssetPicker() {
+      const select = $("#assetSelect");
+      select.replaceChildren();
+      ASSETS.forEach((asset) => {
+        const option = document.createElement("option");
+        option.value = asset.id;
+        option.textContent = `${asset.name} · ${STATUS_LABELS[asset.verification_status]}${asset.high_risk ? " · 高危" : ""}`;
+        select.append(option);
+      });
+      select.value = state.assetId;
+    }
+
+    function renderAssetSummary() {
+      const asset = currentAsset();
+      $("#assetName").textContent = asset.name;
+      $("#assetVerification").innerHTML = statusTag(asset.verification_status);
+      $("#assetSummary").textContent = asset.summary;
+      const metaItems = [
+        ["ID", asset.id], ["版本", asset.version], ["作者", asset.author],
+        ["可见范围", VISIBILITY_LABELS[asset.visibility]], ["来源", asset.source_trace_ref],
+        ["分享链接", asset.share_link || "null（未生成真实链接）"]
+      ];
+      $("#assetMeta").innerHTML = metaItems.map(([label, value]) => `<span>${escapeHtml(label)} <code>${escapeHtml(value)}</code></span>`).join("") + `<span class="tag-list">${asset.tags.map((tag) => `<span class="tag">${escapeHtml(tag)}</span>`).join("")}</span>`;
+      $("#successRate").textContent = asset.success_rate.value === null ? "未测量" : `${(asset.success_rate.value * 100).toFixed(1)}%`;
+      $("#successSamples").textContent = asset.success_rate.sample_size > 0 ? `${asset.success_rate.sample_size} 条 mock 样本` : "无可用样本";
+      $("#savedTokens").textContent = asset.token_saved_est.asset_measured.value === null ? "未测量" : formatNumber(asset.token_saved_est.asset_measured.value);
+      $("#savedSamples").textContent = asset.token_saved_est.asset_measured.sample_size > 0 ? `${asset.token_saved_est.asset_measured.sample_size} 条 mock 样本 · tokens/命中` : "无可用样本";
+      const edgeCount = asset.nodes.reduce((sum, node) => sum + node.depends_on.length, 0);
+      $("#graphSize").textContent = `${asset.nodes.length} / ${edgeCount}`;
+      $("#paperTokenValue").textContent = asset.token_saved_est.paper_reported.value === null ? "未转录" : `${asset.token_saved_est.paper_reported.value}${asset.token_saved_est.paper_reported.unit || ""}`;
+      $("#paperTokenNote").textContent = `${asset.token_saved_est.paper_reported.source} · ${asset.token_saved_est.paper_reported.note}`;
+      $("#assetTokenValue").textContent = asset.token_saved_est.asset_measured.value === null ? "未测量" : `${formatNumber(asset.token_saved_est.asset_measured.value)} tokens`;
+      $("#assetTokenNote").textContent = `${asset.token_saved_est.asset_measured.sample_size} 条样本 · ${asset.token_saved_est.asset_measured.note}`;
+    }
+
+    function svgElement(tag, attributes = {}, text = null) {
+      const element = document.createElementNS(SVG_NS, tag);
+      Object.entries(attributes).forEach(([key, value]) => element.setAttribute(key, String(value)));
+      if (text !== null) element.textContent = text;
+      return element;
+    }
+
+    function renderDag() {
+      const asset = currentAsset();
+      const svg = $("#dagSvg");
+      svg.querySelectorAll("defs, path.dag-edge, g.dag-node").forEach((element) => element.remove());
+      const defs = svgElement("defs");
+      const marker = svgElement("marker", { id: "dagArrow", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" });
+      marker.append(svgElement("path", { d: "M 0 0 L 10 5 L 0 10 z", fill: "#8a9a91" }));
+      defs.append(marker);
+      svg.append(defs);
+      const nodeById = Object.fromEntries(asset.nodes.map((node) => [node.id, node]));
+      const selected = currentNode();
+      const relatedNodeIds = new Set([selected.id, ...selected.depends_on]);
+      asset.nodes.forEach((node) => { if (node.depends_on.includes(selected.id)) relatedNodeIds.add(node.id); });
+
+      asset.nodes.forEach((node) => {
+        node.depends_on.forEach((dependencyId) => {
+          const from = nodeById[dependencyId];
+          const startX = from.x + 156;
+          const startY = from.y + 42;
+          const endX = node.x - 8;
+          const endY = node.y + 42;
+          const bend = Math.max(48, (endX - startX) / 2);
+          const isRelated = selected.id === node.id || selected.id === from.id;
+          const path = svgElement("path", {
+            d: `M ${startX} ${startY} C ${startX + bend} ${startY}, ${endX - bend} ${endY}, ${endX} ${endY}`,
+            class: `dag-edge${isRelated ? " is-related" : " is-muted"}`,
+            "marker-end": "url(#dagArrow)",
+            "data-from": from.id,
+            "data-to": node.id
+          });
+          svg.append(path);
+        });
+      });
+
+      asset.nodes.forEach((node, index) => {
+        const group = svgElement("g", {
+          class: `dag-node node-${node.status}${node.id === selected.id ? " is-selected" : relatedNodeIds.has(node.id) ? "" : " is-muted"}`,
+          transform: `translate(${node.x}, ${node.y})`,
+          tabindex: "0",
+          role: "button",
+          "aria-label": `${node.label}，${NODE_STATUS_LABELS[node.status]}，工具 ${node.tool}，前置依赖 ${node.depends_on.join("、") || "无"}`,
+          "aria-pressed": String(node.id === selected.id),
+          "data-node-id": node.id
+        });
+        group.append(svgElement("rect", { width: 156, height: 84, rx: 9 }));
+        group.append(svgElement("text", { x: 14, y: 20, class: "node-index" }, `${String(index + 1).padStart(2, "0")} / ${NODE_STATUS_LABELS[node.status]}`));
+        group.append(svgElement("text", { x: 14, y: 46, class: "node-label" }, node.label));
+        group.append(svgElement("text", { x: 14, y: 68, class: "node-tool" }, node.tool));
+        group.addEventListener("click", () => selectNode(node.id));
+        group.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            selectNode(node.id);
+          }
+        });
+        svg.append(group);
+      });
+    }
+
+    function renderNodeInspector() {
+      const asset = currentAsset();
+      const node = currentNode();
+      const dependencies = node.depends_on.map((id) => asset.nodes.find((candidate) => candidate.id === id)?.label || id);
+      $("#nodeInspector").innerHTML = `
+        <span class="node-number">${escapeHtml(node.id)}</span>
+        <h3 class="inspector-title">${escapeHtml(node.label)}</h3>
+        ${statusTag(node.status)}
+        <dl class="definition-list subsection">
+          <dt>动作</dt><dd>${escapeHtml(node.action)}</dd>
+          <dt>工具</dt><dd><code>${escapeHtml(node.tool)}</code></dd>
+          <dt>前置依赖</dt><dd>${dependencies.length ? dependencies.map(escapeHtml).join(" → ") : "无（入口节点）"}</dd>
+          <dt>参数哈希</dt><dd class="hash">${escapeHtml(node.params_schema_hash)}</dd>
+        </dl>
+        <div class="subsection"><h3>参数 schema</h3><pre class="code-block">${escapeHtml(JSON.stringify(node.params_schema, null, 2))}</pre></div>
+        <div class="subsection"><h3>节点守卫</h3><ul class="plain-list">${node.guards.map((guard) => `<li>${escapeHtml(guard)}</li>`).join("")}</ul></div>
+        <div class="subsection"><h3>失败兜底</h3><div class="fallback-box">${escapeHtml(node.fallback)}</div></div>`;
+    }
+
+    function renderGuards() {
+      const guard = currentAsset().guard_schema;
+      const environmentRows = Object.entries(guard.environment_fingerprint).map(([key, value]) => `<div><dt>${escapeHtml(key)}</dt><dd><code>${escapeHtml(value)}</code></dd></div>`).join("");
+      const toolRows = Object.entries(guard.tool_versions).map(([tool, version]) => `<div><dt><code>${escapeHtml(tool)}</code></dt><dd>${escapeHtml(version)}</dd></div>`).join("");
+      $("#guardDetails").innerHTML = `
+        <section><h3>环境指纹</h3><dl class="definition-list">${environmentRows}</dl></section>
+        <section><h3>工具版本</h3><dl class="definition-list">${toolRows}</dl></section>
+        <section class="guard-section-wide"><h3>params_schema_hash</h3><div class="hash">${escapeHtml(guard.params_schema_hash)}</div></section>
+        <section><h3>前置条件</h3><ul class="plain-list">${guard.preconditions.map((item) => `<li><code>${escapeHtml(item)}</code></li>`).join("")}</ul></section>
+        <section><h3>失败兜底</h3><div class="fallback-box">${escapeHtml(guard.failure_fallback)}</div></section>`;
+    }
+
+    function renderReuse() {
+      const asset = currentAsset();
+      const toggle = $("#reuseToggle");
+      const highRiskConfirmed = state.highRiskConfirmedByAsset[asset.id];
+      const blockedReason = asset.high_risk
+        ? highRiskConfirmed
+          ? "已完成高危二次确认；但资产仍未通过校验，自动复用保持置灰。确认不替代宿主审批。"
+          : "包含高危工具且未通过校验；自动复用置灰。继续前必须完成独立二次确认，真实执行仍须宿主审批。"
+        : asset.verification_status === "retired"
+          ? "资产已下架，只保留只读审计，不能启用自动复用。"
+          : asset.verification_status !== "raced_passed"
+            ? "资产尚未通过校验，只能作为参考。"
+            : "可演示启用；真实环境仍须逐项满足守卫并重新审批写类动作。";
+      const blocked = asset.high_risk || asset.verification_status !== "raced_passed";
+      if (blocked) state.reuseByAsset[asset.id] = false;
+      toggle.disabled = blocked;
+      toggle.checked = state.reuseByAsset[asset.id];
+      toggle.setAttribute("aria-checked", String(toggle.checked));
+      $("#reuseState").textContent = toggle.checked ? "启用自动复用（mock）" : "仅参考";
+      $("#reuseReason").textContent = blockedReason;
+      const review = $("#reviewHighRisk");
+      review.hidden = !asset.high_risk;
+      review.disabled = highRiskConfirmed;
+      review.innerHTML = `${icon("i-alert")}${highRiskConfirmed ? "高危风险已二次确认" : "高危工具二次确认"}`;
+    }
+
+    function renderDetail() {
+      renderAssetSummary();
+      renderDag();
+      renderNodeInspector();
+      renderGuards();
+      renderReuse();
+      renderWorkbench();
+    }
+
+    function selectNode(nodeId) {
+      state.selectedNodeId = nodeId;
+      renderDag();
+      renderNodeInspector();
+    }
+
+    function selectAsset(assetId) {
+      state.assetId = assetId;
+      state.selectedNodeId = currentAsset().nodes[0].id;
+      $("#assetSelect").value = assetId;
+      $("#resultPanel").hidden = true;
+      renderDetail();
+      resetPublishForm();
+    }
+
+    function resetPublishForm() {
+      const asset = currentAsset();
+      $("#publishForm").reset();
+      $("#assetId").value = `${asset.id}-draft`;
+      $("#assetVersion").value = asset.version;
+      $("#assetNameInput").value = `${asset.name} 副本`;
+      $("#assetSummaryInput").value = asset.summary;
+      $("#assetAuthor").value = asset.author;
+      $("#assetTags").value = asset.tags.join(", ");
+      $("#assetType").value = "executable_decision_graph";
+      $("#sourceTraceRef").value = asset.source_trace_ref;
+      $("#guardSchemaInput").value = JSON.stringify(asset.guard_schema, null, 2);
+      $("input[name='visibility'][value='personal']").checked = true;
+      $("#allowHighRisk").checked = false;
+      state.plugins = asset.depends_on_plugins.map((plugin) => ({ ...plugin }));
+      $("#resultPanel").hidden = true;
+      clearValidation();
+      renderPlugins();
+      updateHighRiskCopy();
+    }
+
+    function clearValidation() {
+      $$(".field-error").forEach((element) => { element.textContent = ""; });
+      $$("#publishForm [aria-invalid='true']").forEach((element) => element.removeAttribute("aria-invalid"));
+      $("#errorSummary").hidden = true;
+      $("#errorSummary").replaceChildren();
+    }
+
+    function setFieldError(inputId, message) {
+      const input = $(`#${inputId}`);
+      const error = $(`#${inputId}Error`);
+      if (error) error.textContent = message;
+      if (input) input.setAttribute("aria-invalid", "true");
+      return { inputId, message };
+    }
+
+    function parseGuardSchema(raw) {
+      let value;
+      try {
+        value = JSON.parse(raw);
+      } catch (error) {
+        return { error: `JSON 解析失败：${error.message}` };
+      }
+      if (!value || Array.isArray(value) || typeof value !== "object") return { error: "guard_schema 必须是 JSON object。" };
+      const required = ["environment_fingerprint", "tool_versions", "params_schema_hash", "preconditions", "failure_fallback"];
+      const missing = required.filter((key) => !(key in value));
+      if (missing.length) return { error: `缺少必填键：${missing.join("、")}。` };
+      if (!value.environment_fingerprint || Array.isArray(value.environment_fingerprint) || typeof value.environment_fingerprint !== "object" || !Object.keys(value.environment_fingerprint).length) return { error: "environment_fingerprint 必须是非空 object。" };
+      if (!value.tool_versions || Array.isArray(value.tool_versions) || typeof value.tool_versions !== "object" || !Object.keys(value.tool_versions).length) return { error: "tool_versions 必须是非空 object。" };
+      if (typeof value.params_schema_hash !== "string" || !/^sha256:[0-9a-f]{64}$/.test(value.params_schema_hash)) return { error: "params_schema_hash 必须是 sha256: + 64 位小写十六进制。" };
+      if (!Array.isArray(value.preconditions) || !value.preconditions.length || value.preconditions.some((item) => typeof item !== "string" || !item.trim())) return { error: "preconditions 必须是至少一项的非空字符串数组。" };
+      if (typeof value.failure_fallback !== "string" || !value.failure_fallback.trim()) return { error: "failure_fallback 必须是非空字符串。" };
+      return { value };
+    }
+
+    function validateForm() {
+      clearValidation();
+      const errors = [];
+      const id = $("#assetId").value.trim();
+      if (!/^edg-[a-z0-9][a-z0-9-]*$/.test(id) || id.length < FORM_RULES.ID_MIN || id.length > FORM_RULES.ID_MAX) errors.push(setFieldError("assetId", `ID 需以 edg- 开头，总长 ${FORM_RULES.ID_MIN}–${FORM_RULES.ID_MAX} 字符，仅含小写字母、数字与连字符。`));
+      if (!$("#assetNameInput").value.trim()) errors.push(setFieldError("assetNameInput", "请填写资产名称。"));
+      if ($("#assetSummaryInput").value.trim().length < FORM_RULES.SUMMARY_MIN) errors.push(setFieldError("assetSummaryInput", `摘要至少 ${FORM_RULES.SUMMARY_MIN} 个字符，并说明适用边界。`));
+      if (!$("#assetAuthor").value.trim()) errors.push(setFieldError("assetAuthor", "请填写作者或组织名。"));
+      if (!$("#assetTags").value.split(",").map((tag) => tag.trim()).filter(Boolean).length) errors.push(setFieldError("assetTags", "至少填写一个标签。"));
+      if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test($("#assetVersion").value.trim())) errors.push(setFieldError("assetVersion", "版本必须是严格 SemVer，例如 1.0.0。"));
+      if ($("#assetType").value !== "executable_decision_graph") errors.push(setFieldError("assetType", "本原型只接受可执行决策图。"));
+      if (!$("#sourceTraceRef").value.trim()) errors.push(setFieldError("sourceTraceRef", "请填写脱敏来源轨迹引用。"));
+      const guard = parseGuardSchema($("#guardSchemaInput").value);
+      if (guard.error) errors.push(setFieldError("guardSchemaInput", guard.error));
+      if (errors.length) {
+        const summary = $("#errorSummary");
+        summary.innerHTML = `<strong>还有 ${errors.length} 处需要修正：</strong><ul>${errors.map((error) => `<li>${escapeHtml(error.message)}</li>`).join("")}</ul>`;
+        summary.hidden = false;
+        summary.focus();
+        const firstInput = $(`#${errors[0].inputId}`);
+        if (firstInput) firstInput.scrollIntoView({ behavior: "smooth", block: "center" });
+        return null;
+      }
+      return { guard: guard.value };
+    }
+
+    function renderPlugins() {
+      const container = $("#pluginChips");
+      container.replaceChildren();
+      if (!state.plugins.length) {
+        const empty = document.createElement("span");
+        empty.className = "empty-inline";
+        empty.textContent = "未声明插件依赖。";
+        container.append(empty);
+        return;
+      }
+      state.plugins.forEach((plugin, index) => {
+        const chip = document.createElement("span");
+        chip.className = "plugin-chip";
+        const label = document.createElement("span");
+        label.textContent = `${plugin.id}@${plugin.version}`;
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "chip-remove";
+        remove.setAttribute("aria-label", `移除依赖 ${plugin.id}@${plugin.version}`);
+        remove.innerHTML = icon("i-x", "icon icon-sm");
+        remove.addEventListener("click", () => {
+          state.plugins.splice(index, 1);
+          renderPlugins();
+          showToast(`已移除 ${plugin.id}，草稿尚未提交。`);
+        });
+        chip.append(label, remove);
+        container.append(chip);
+      });
+    }
+
+    function addPlugin() {
+      const input = $("#pluginInput");
+      const raw = input.value.trim();
+      const error = $("#pluginInputError");
+      error.textContent = "";
+      input.removeAttribute("aria-invalid");
+      const match = raw.match(/^([a-z][a-z0-9-]*)@(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)$/);
+      if (!match) {
+        error.textContent = "依赖格式无效，请使用 plugin-id@1.2.3。";
+        input.setAttribute("aria-invalid", "true");
+        input.focus();
+        return;
+      }
+      if (state.plugins.some((plugin) => plugin.id === match[1])) {
+        error.textContent = `依赖 ${match[1]} 已存在；请先移除旧版本再添加。`;
+        input.setAttribute("aria-invalid", "true");
+        input.focus();
+        return;
+      }
+      state.plugins.push({ id: match[1], version: match[2] });
+      input.value = "";
+      renderPlugins();
+      input.focus();
+    }
+
+    function updateHighRiskCopy() {
+      const enabled = $("#allowHighRisk").checked;
+      $("#highRiskDetail").textContent = enabled
+        ? "当前开启：只表示草稿声明了高危自动复用策略；真实运行仍须环境匹配、策略放行与逐次审批。"
+        : "当前关闭：高危节点只能作为人工参考，不进入自动复用草稿。";
+    }
+
+    function selectedVisibility() {
+      return $("input[name='visibility']:checked").value;
+    }
+
+    function openPublicConfirm() {
+      state.publicConfirmOpen = true;
+      state.lastFocusedElement = document.activeElement;
+      $("#confirmPublicCheck").checked = false;
+      $("#acceptPublic").disabled = true;
+      const riskNote = $("#allowHighRisk").checked ? " 草稿还声明了高危自动复用策略，公开不会免除接收者审批。" : "";
+      $("#publicRiskSummary").textContent = `资产「${$("#assetNameInput").value.trim()}」将按公开范围生成 mock 投影。请核对名称、作者、依赖与守卫条件。${riskNote}此原型不会真实公开。`;
+      $("#publicConfirmModal").hidden = false;
+      document.body.style.overflow = "hidden";
+      $("#closeConfirm").focus();
+    }
+
+    function closePublicConfirm() {
+      state.publicConfirmOpen = false;
+      $("#publicConfirmModal").hidden = true;
+      document.body.style.overflow = "";
+      if (state.lastFocusedElement) state.lastFocusedElement.focus();
+    }
+
+    function openHighRiskConfirm(context) {
+      state.highRiskConfirmOpen = true;
+      state.highRiskContext = { kind: context, assetId: state.assetId };
+      state.lastHighRiskFocusedElement = document.activeElement;
+      $("#confirmHighRiskCheck").checked = false;
+      $("#acceptHighRisk").disabled = true;
+      $("#highRiskConfirmModal").hidden = false;
+      document.body.style.overflow = "hidden";
+      $("#closeHighRisk").focus();
+    }
+
+    function closeHighRiskConfirm() {
+      state.highRiskConfirmOpen = false;
+      state.highRiskContext = null;
+      $("#highRiskConfirmModal").hidden = true;
+      document.body.style.overflow = "";
+      if (state.lastHighRiskFocusedElement) state.lastHighRiskFocusedElement.focus();
+    }
+
+    function confirmHighRisk() {
+      if (!$("#confirmHighRiskCheck").checked) return;
+      const context = state.highRiskContext;
+      closeHighRiskConfirm();
+      if (!context) return;
+      if (context.kind === "publish") {
+        $("#allowHighRisk").checked = true;
+        updateHighRiskCopy();
+      } else {
+        state.highRiskConfirmedByAsset[context.assetId] = true;
+        renderReuse();
+      }
+      showToast("已记录 mock 高危二次确认；未授予真实执行权限。 ");
+    }
+
+    function buildDraft(guard) {
+      return {
+        id: $("#assetId").value.trim(),
+        name: $("#assetNameInput").value.trim(),
+        tags: $("#assetTags").value.split(",").map((tag) => tag.trim()).filter(Boolean),
+        summary: $("#assetSummaryInput").value.trim(),
+        author: $("#assetAuthor").value.trim(),
+        visibility: selectedVisibility(),
+        version: $("#assetVersion").value.trim(),
+        depends_on_plugins: state.plugins.map((plugin) => ({ ...plugin })),
+        guard_schema: guard,
+        success_rate: { value: null, sample_size: 0, source: "not_measured" },
+        token_saved_est: {
+          paper_reported: { value: null, unit: null, source: "arXiv:2610.28123", note: "未转录论文数值" },
+          asset_measured: { value: null, unit: "tokens / 命中", sample_size: 0, source: "not_measured", note: "新草稿没有实测值" }
+        },
+        verification_status: "unverified",
+        source_trace_ref: $("#sourceTraceRef").value.trim(),
+        share_link: null,
+        asset_type: $("#assetType").value,
+        allows_high_risk_auto_reuse: $("#allowHighRisk").checked,
+        demo: true,
+        submission: { uploaded: false, published: false, execution_enabled: false }
+      };
+    }
+
+    async function generateDraft(guard) {
+      const button = $("#submitDraft");
+      button.disabled = true;
+      button.innerHTML = `${icon("i-info")}正在本地校验与组装…`;
+      // 固定已校验快照，避免 loading 期间的后续编辑混入本次草稿。
+      const draft = buildDraft(guard);
+      await new Promise((resolve) => setTimeout(resolve, MOCK_PUBLISH_DELAY_MS));
+      $("#resultJson").textContent = JSON.stringify(draft, null, 2);
+      $("#resultPanel").hidden = false;
+      button.disabled = false;
+      button.innerHTML = `${icon("i-upload")}校验并生成发布草稿`;
+      $("#resultPanel").scrollIntoView({ behavior: "smooth", block: "start" });
+      showToast("mock 草稿已生成；未上传、未上架。 ");
+    }
+
+    function showToast(message) {
+      const toast = $("#toast");
+      toast.textContent = message;
+      toast.hidden = false;
+      // 仅控制提示可见时长，不是业务超时或性能阈值。
+      const TOAST_VISIBLE_MS = 2600;
+      window.clearTimeout(showToast.timer);
+      showToast.timer = window.setTimeout(() => { toast.hidden = true; }, TOAST_VISIBLE_MS);
+    }
+
+    $$(".view-tab[data-view]").forEach((tab, index, tabs) => {
+      tab.addEventListener("click", () => switchView(tab.dataset.view));
+      tab.addEventListener("keydown", (event) => {
+        if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+        event.preventDefault();
+        const nextIndex = event.key === "ArrowRight" ? (index + 1) % tabs.length : (index - 1 + tabs.length) % tabs.length;
+        switchView(tabs[nextIndex].dataset.view, true);
+      });
+    });
+    $$(".layer-tab").forEach((tab, index, tabs) => {
+      tab.addEventListener("click", () => switchLayer(tab.dataset.layer));
+      tab.addEventListener("keydown", (event) => {
+        if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+        event.preventDefault();
+        const nextIndex = event.key === "ArrowRight" ? (index + 1) % tabs.length : (index - 1 + tabs.length) % tabs.length;
+        switchLayer(tabs[nextIndex].dataset.layer, true);
+      });
+    });
+    $("#cacheEnabled").addEventListener("change", (event) => setCacheEnabled(event.target.checked));
+    $("#chatComposer").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const input = $("#chatInput");
+      const text = input.value.trim();
+      if (!text) return;
+      const user = document.createElement("div");
+      user.className = "chat-message user";
+      user.textContent = text;
+      const assistant = document.createElement("div");
+      assistant.className = "chat-message assistant";
+      assistant.textContent = "标准 Agent Chat（mock）：未使用 EDG 缓存；后续仍需完整推理、真实执行与校验。";
+      $("#chatMessages").append(user, assistant);
+      input.value = "";
+      $("#chatMessages").scrollTop = $("#chatMessages").scrollHeight;
+    });
+    $("#assetSelect").addEventListener("change", (event) => selectAsset(event.target.value));
+    $("#resetNode").addEventListener("click", () => selectNode(currentAsset().nodes[0].id));
+    $("#reuseToggle").addEventListener("change", (event) => {
+      state.reuseByAsset[state.assetId] = event.target.checked;
+      renderReuse();
+      showToast(event.target.checked ? "已在本页 mock 中启用自动复用；未执行工具。" : "已切回仅参考。 ");
+    });
+    $("#addPlugin").addEventListener("click", addPlugin);
+    $("#pluginInput").addEventListener("keydown", (event) => {
+      if (event.key === "Enter") { event.preventDefault(); addPlugin(); }
+    });
+    $("#allowHighRisk").addEventListener("change", (event) => {
+      if (event.target.checked) {
+        event.target.checked = false;
+        openHighRiskConfirm("publish");
+      }
+      updateHighRiskCopy();
+    });
+    $("#resetForm").addEventListener("click", () => { resetPublishForm(); showToast("已重置为当前资产的 mock 草稿。 "); });
+    $("#publishForm").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const validated = validateForm();
+      if (!validated) return;
+      if (selectedVisibility() === "public") openPublicConfirm();
+      else generateDraft(validated.guard);
+    });
+    $$("input[name='visibility']").forEach((input) => input.addEventListener("change", () => {
+      if (state.publicConfirmOpen) closePublicConfirm();
+      $("#resultPanel").hidden = true;
+    }));
+    $("#closeConfirm").addEventListener("click", closePublicConfirm);
+    $("#cancelConfirm").addEventListener("click", closePublicConfirm);
+    $("#confirmPublicCheck").addEventListener("change", (event) => { $("#acceptPublic").disabled = !event.target.checked; });
+    $("#acceptPublic").addEventListener("click", () => {
+      const validated = validateForm();
+      if (!validated || selectedVisibility() !== "public") { closePublicConfirm(); return; }
+      closePublicConfirm();
+      generateDraft(validated.guard);
+    });
+    $("#publicConfirmModal").addEventListener("click", (event) => { if (event.target === $("#publicConfirmModal")) closePublicConfirm(); });
+    $("#reviewHighRisk").addEventListener("click", () => openHighRiskConfirm("reuse"));
+    $("#closeHighRisk").addEventListener("click", closeHighRiskConfirm);
+    $("#cancelHighRisk").addEventListener("click", closeHighRiskConfirm);
+    $("#confirmHighRiskCheck").addEventListener("change", (event) => { $("#acceptHighRisk").disabled = !event.target.checked; });
+    $("#acceptHighRisk").addEventListener("click", confirmHighRisk);
+    $("#highRiskConfirmModal").addEventListener("click", (event) => { if (event.target === $("#highRiskConfirmModal")) closeHighRiskConfirm(); });
+    document.addEventListener("keydown", (event) => {
+      if (state.highRiskConfirmOpen) {
+        if (event.key === "Escape") { event.preventDefault(); closeHighRiskConfirm(); return; }
+        if (event.key !== "Tab") return;
+        const highRiskFocusable = Array.from($("#highRiskConfirmModal").querySelectorAll("button:not(:disabled), input:not(:disabled)"));
+        const highRiskFirst = highRiskFocusable[0];
+        const highRiskLast = highRiskFocusable[highRiskFocusable.length - 1];
+        if (event.shiftKey && document.activeElement === highRiskFirst) { event.preventDefault(); highRiskLast.focus(); }
+        else if (!event.shiftKey && document.activeElement === highRiskLast) { event.preventDefault(); highRiskFirst.focus(); }
+        return;
+      }
+      if (!state.publicConfirmOpen) return;
+      if (event.key === "Escape") { event.preventDefault(); closePublicConfirm(); return; }
+      if (event.key !== "Tab") return;
+      const focusable = Array.from($("#publicConfirmModal").querySelectorAll("button:not(:disabled), input:not(:disabled)"));
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    });
+
+    renderAssetPicker();
+    setCacheEnabled(true);
+    switchLayer("delivery");
+    renderDetail();
+    resetPublishForm();
+  </script>
+</body>
+</html>

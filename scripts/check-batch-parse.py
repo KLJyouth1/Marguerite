@@ -21,28 +21,54 @@ import sys
 import tempfile
 from pathlib import Path
 
-# Tokens that would actually do something if the dry run executed them.
-NEUTER = (
-    r"cargo|python|powershell|robocopy|xcopy|copy|move|del|erase|rd|rmdir|mkdir|"
-    r"md|pushd|popd|cd|call|start|taskkill|reg|sc|msiexec|curl|wget|tar|zip|unzip|"
-    r"git|npm|npx|node|goto|exit|pause|cls|chcp|setlocal|endlocal|title|echo"
-)
-LINE_COMMAND = re.compile(r"^(\s*)(" + NEUTER + r")\b", re.IGNORECASE)
-# `if exist "x" cmd` / `if errorlevel 1 (` — the `if` must stay so the block structure
-# (and therefore the byte offsets cmd reads) is preserved exactly.
-INLINE_COMMAND = re.compile(r"^(\s*if\b[^\(]*?)\b(" + NEUTER + r")\b", re.IGNORECASE)
+# Every command position is handled below, so an unknown executable cannot slip through.
+LINE_COMMAND = re.compile(r"^(\s*@?)([A-Za-z_][\w.-]*)\b", re.IGNORECASE)
+SEPARATOR_COMMAND = re.compile(r"([&|]\s*@?)([A-Za-z_][\w.-]*)\b", re.IGNORECASE)
+IF_BLOCK_COMMAND = re.compile(r"^(\s*if\b.*?\(\s*@?)([A-Za-z_][\w.-]*)\b", re.IGNORECASE)
+ELSE_BLOCK_COMMAND = re.compile(r"^(\s*else\b.*?\(\s*@?)([A-Za-z_][\w.-]*)\b", re.IGNORECASE)
+GROUP_COMMAND = re.compile(r"^(\s*\(\s*@?)([A-Za-z_][\w.-]*)\b", re.IGNORECASE)
+SINGLE_LINE_IF = re.compile(r"^(\s*)if\b", re.IGNORECASE)
+FOR_BLOCK = re.compile(r"^(\s*)for\b.*\bdo\s*\(\s*$", re.IGNORECASE)
+UNESCAPED_REDIRECT = re.compile(r"(?<!\^)[<>]")
 
 
 def neuter(text: str) -> str:
+    """Turn every executable command into echo and disable redirection.
+
+    Block-form `if` is retained so parentheses keep the same shape. A single-line
+    `if` becomes echo as a whole: parsing its condition is unnecessary for this
+    validator and leaving it executable would let an arbitrary command through.
+    """
     out = []
     for line in text.splitlines():
         stripped = line.strip()
         if stripped.upper().startswith("REM") or stripped.startswith(":"):
             out.append(line)
             continue
-        line, hits = LINE_COMMAND.subn(r"\1echo", line, count=1)
-        if hits == 0:
-            line = INLINE_COMMAND.sub(r"\1 echo", line, count=1)
+        if FOR_BLOCK.match(line):
+            # Keep the group but remove the loop. Its body is independently
+            # neutered, so a plain true condition executes only echo commands.
+            line = FOR_BLOCK.sub(r"\1if 1==1 (", line, count=1)
+        elif SINGLE_LINE_IF.match(line) and "(" not in line:
+            line = SINGLE_LINE_IF.sub(r"\1echo", line, count=1)
+        else:
+            match = LINE_COMMAND.match(line)
+            command_name = match.group(2).lower() if match else ""
+            if match and command_name not in {"if", "else"}:
+                # Includes for/set and unknown executables. Everything after the
+                # first token is inert text once that token becomes echo.
+                line = LINE_COMMAND.sub(r"\1echo", line, count=1)
+            elif command_name == "else" and "(" not in line:
+                line = LINE_COMMAND.sub(r"\1echo", line, count=1)
+            else:
+                line = IF_BLOCK_COMMAND.sub(r"\1echo", line)
+                line = ELSE_BLOCK_COMMAND.sub(r"\1echo", line)
+            # Neutralize commands after &, &&, ||, | and a line-opening group.
+            line = GROUP_COMMAND.sub(r"\1echo", line)
+            line = SEPARATOR_COMMAND.sub(r"\1echo", line)
+        # Redirection is never needed for parser validation. Escape both forms so
+        # even an echo cannot create, truncate or read a file as a side effect.
+        line = UNESCAPED_REDIRECT.sub(lambda match: "^" + match.group(0), line)
         out.append(line)
     return "\n".join(out)
 
@@ -81,6 +107,11 @@ def check(path: Path, log: Path) -> int:
             return 1
         stderr = proc.stderr.strip()
         total = len(text.splitlines())
+        if proc.returncode != 0 and not stderr:
+            with log.open("a", encoding="utf-8") as handle:
+                handle.write(f"=== {path} ({enc}) ===\ncmd exited {proc.returncode} without stderr\n")
+            print(f"[FAIL] {path}: cmd.exe exited {proc.returncode} without stderr")
+            return 1
         if stderr:
             bad = [ln for ln in stderr.splitlines() if ln.strip()]
             # The lines a mis-parse produces are mojibake by construction, so the
@@ -98,8 +129,50 @@ def check(path: Path, log: Path) -> int:
         return 0
 
 
+def self_test() -> int:
+    """Prove the dry run cannot delete files or create redirected output."""
+    if shutil.which("cmd") is None:
+        print("[SELFTEST FAIL] cmd.exe is unavailable")
+        return 2
+    with tempfile.TemporaryDirectory(prefix="bat-parse-selftest-") as tmp:
+        root = Path(tmp)
+        victims = [root / f"victim-{index}.txt" for index in range(1, 4)]
+        for victim in victims:
+            victim.write_text("keep", encoding="ascii")
+        effect = root / "redirected-effect.txt"
+        script = root / "side-effect.cmd"
+        script.write_text(
+            "@echo off\n"
+            f'echo start & del "{victims[0]}" & echo SIDE_EFFECT>"{effect}"\n'
+            f'if exist "{victims[1]}" del "{victims[1]}"\n'
+            'echo pipe 2^>nul | find /v "" >nul\n'
+            'for %x in (1) do (\n'
+            f'  del "{victims[2]}"\n'
+            ')\n',
+            encoding="ascii",
+        )
+        rc = check(script, root / "details.log")
+        remaining = [path.exists() for path in victims]
+        redirected = effect.exists()
+        print(
+            "SELFTEST_OBSERVED "
+            f"rc={rc} victims_remaining={remaining} redirected_effect_exists={redirected}"
+        )
+        if not all(remaining) or redirected:
+            print("[SELFTEST FAIL] dry-run executed a delete or redirection side effect")
+            return 1
+        if rc != 0:
+            print(f"[SELFTEST FAIL] neutered script was not parse-clean: rc={rc}")
+            return 1
+        print("[SELFTEST OK] dry-run only prints; all sentinels remain and no output file was created")
+        return 0
+
+
 def main(argv: list[str]) -> int:
+    if len(argv) == 2 and argv[1] == "--self-test":
+        return self_test()
     if len(argv) < 2:
+        print("SCANNED=0")
         print("usage: python scripts/check-batch-parse.py <file.cmd> [...]", file=sys.stderr)
         return 2
     # A cp936 console cannot encode the U+FFFD / rare CJK marks that a mis-parse emits;
@@ -109,7 +182,9 @@ def main(argv: list[str]) -> int:
             stream.reconfigure(errors="backslashreplace")
     log = Path(tempfile.gettempdir()) / "batch-parse-details.txt"
     log.write_text("", encoding="utf-8")
-    codes = [check(Path(p), log) for p in argv[1:]]
+    files = argv[1:]
+    print(f"SCANNED={len(files)}")
+    codes = [check(Path(p), log) for p in files]
     return 1 if any(codes) else 0
 
 

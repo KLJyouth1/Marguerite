@@ -52,15 +52,15 @@ impl QueueStatus {
         }
     }
 
-    pub fn from_key(s: &str) -> QueueStatus {
+    pub fn from_key(s: &str) -> Result<QueueStatus, String> {
         match s {
-            "queued" => QueueStatus::Queued,
-            "running" => QueueStatus::Running,
-            "paused" => QueueStatus::Paused,
-            "cancelled" => QueueStatus::Cancelled,
-            "completed" => QueueStatus::Completed,
-            "failed" => QueueStatus::Failed,
-            _ => QueueStatus::Queued,
+            "queued" => Ok(QueueStatus::Queued),
+            "running" => Ok(QueueStatus::Running),
+            "paused" => Ok(QueueStatus::Paused),
+            "cancelled" => Ok(QueueStatus::Cancelled),
+            "completed" => Ok(QueueStatus::Completed),
+            "failed" => Ok(QueueStatus::Failed),
+            _ => Err(format!("未知队列状态 `{s}`，拒绝按 queued 恢复")),
         }
     }
 
@@ -423,13 +423,21 @@ impl TaskQueue {
              FROM queue_items",
         )?;
         let rows = stmt.query_map([], |row| {
+            let raw_status = row.get::<_, String>(5)?;
+            let status = QueueStatus::from_key(&raw_status).map_err(|error| {
+                rusqlite::Error::FromSqlConversionFailure(
+                    5,
+                    rusqlite::types::Type::Text,
+                    Box::new(std::io::Error::new(std::io::ErrorKind::InvalidData, error)),
+                )
+            })?;
             Ok(QueueItem {
                 id: row.get::<_, String>(0)?,
                 title: row.get::<_, String>(1)?,
                 goal: row.get::<_, String>(2)?,
                 mode: row.get::<_, String>(3)?,
                 session: row.get::<_, String>(4)?,
-                status: QueueStatus::from_key(&row.get::<_, String>(5)?),
+                status,
                 priority: row.get::<_, i32>(6)?,
                 created_at_ms: row.get::<_, i64>(7)?,
                 updated_at_ms: row.get::<_, i64>(8)?,
@@ -463,10 +471,16 @@ pub fn global() -> &'static Mutex<TaskQueue> {
     QUEUE.get_or_init(|| Mutex::new(TaskQueue::new()))
 }
 
-/// 启动时恢复跨会话 Backlog（best-effort）
+/// 启动时恢复跨会话 Backlog（best-effort；失败留下可观测日志）。
 pub fn restore_global() -> usize {
     let mut g = global().lock().unwrap_or_else(|e| e.into_inner());
-    g.restore().unwrap_or(0)
+    match g.restore() {
+        Ok(count) => count,
+        Err(error) => {
+            tracing::warn!(%error, "任务队列恢复失败，本次按空队列启动");
+            0
+        }
+    }
 }
 
 /// 任务视图（供 RPC / WebUI）
@@ -627,6 +641,27 @@ mod tests {
         // 恢复后可继续生命周期
         assert!(q2.resume("q_1"));
         assert_eq!(q2.get("q_1").unwrap().status, QueueStatus::Queued);
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn restore_rejects_unknown_status_instead_of_requeueing_it() {
+        let _g = lock_tests();
+        let (path, _db_env) = with_temp_db("queue-unknown-status");
+        {
+            let mut q = TaskQueue::new();
+            q.enqueue("不能悄悄重排", "goal", "agent", "s", 0);
+            q.persist().unwrap();
+        }
+        let conn = db::open().unwrap();
+        conn.execute("UPDATE queue_items SET status = 'mystery'", [])
+            .unwrap();
+        drop(conn);
+
+        let mut restored = TaskQueue::new();
+        let err = restored.restore().expect_err("未知状态必须使恢复失败");
+        assert!(format!("{err:?}").contains("未知队列状态"), "{err:?}");
+        assert!(restored.is_empty());
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 

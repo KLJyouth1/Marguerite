@@ -144,7 +144,16 @@ def print_baseline():
 
 
 def run_check():
-    views, routes, problems, infos = evaluate(ROOT, BUDGET_PATH)
+    try:
+        views, routes, problems, infos = evaluate(ROOT, BUDGET_PATH)
+    except SystemExit:
+        print("SCANNED=0")
+        raise
+    scanned = len(views) + len(routes)
+    print(f"SCANNED={scanned}")
+    if scanned == 0:
+        print("[FAIL] 扫描面为 0：没有枚举到任何视图或路由条目", file=sys.stderr)
+        return 1
     budget = load_budget(BUDGET_PATH)
     va = len(approved_names(budget["views"]))
     ra = len(approved_names(budget["routes"]))

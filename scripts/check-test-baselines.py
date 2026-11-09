@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """Compare documented core/webui test counts with fresh test measurements.
 
+Scope: test counts only. The "how many checks does --all dispatch" axis moved to
+`check-readme-claims.py` (2026-11-09) because it is a static fact about verify.sh,
+not a measurement — keeping it here made it depend on test logs, so it silently
+disappeared whenever this script ran without `--core-log/--webui-log`.
+
 Standalone usage:
   python scripts/check-test-baselines.py --core-log core.log --webui-log webui.log
 
@@ -24,18 +29,14 @@ ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 CORE_RESULT = re.compile(
     r"test result:\s+\w+\.\s+(\d+) passed;\s*(\d+) failed;\s*(\d+) ignored;"
 )
-DISPATCH = re.compile(r"^\s{2}(check_\w+)\s*$")
-
 DOCUMENT_PATTERNS = {
     "README.md": {
         "core": [re.compile(r"`cargo test -p marguerite-core --lib` \| (\d+) passed / (\d+) failed / (\d+) ignored")],
         "webui": [re.compile(r"`webui` unit tests \(Vitest\) \| (\d+) passed / (\d+) failed \((\d+) files\)")],
-        "gate": [re.compile(r"full gate dispatches \*\*(\d+) checks\*\*")],
     },
     "README.zh-Hans.md": {
         "core": [re.compile(r"`cargo test -p marguerite-core --lib` \| (\d+) passed / (\d+) failed / (\d+) ignored")],
         "webui": [re.compile(r"`webui` 单测（Vitest） \| (\d+) passed / (\d+) failed（(\d+) 个文件）")],
-        "gate": [re.compile(r"整道闸门调度 \*\*(\d+) 项\*\*检查")],
     },
     "docs/agents/02-build-and-test.md": {
         "core": [re.compile(r"marguerite-core` lib \*\*(\d+) passed \+ (\d+) failed \+ (\d+) ignored\*\*")],
@@ -43,12 +44,6 @@ DOCUMENT_PATTERNS = {
             re.compile(r"npm run test:unit\s+# Vitest 单测（当前 (\d+) passed / (\d+) failed / (\d+) files"),
             re.compile(r"`webui` \*\*(\d+) passed \+ (\d+) failed（(\d+) files）\*\*"),
         ],
-        "gate": [],
-    },
-    "AGENTS.md": {
-        "core": [],
-        "webui": [],
-        "gate": [re.compile(r"\| `--all`（默认） .*?= \*\*(\d+) 项检查\*\*")],
     },
 }
 
@@ -85,30 +80,13 @@ def parse_webui(text: str) -> tuple[int, int, int] | None:
     )
 
 
-def dispatched_gate_count() -> int | None:
-    lines = (REPO_ROOT / "scripts" / "verify.sh").read_text(encoding="utf-8").splitlines()
-    start = next(
-        (index for index, line in enumerate(lines) if line.startswith('if [ "$MODE_ALL" -eq 1 ]')),
-        None,
-    )
-    if start is None:
-        return None
-    count = 0
-    for line in lines[start + 1:]:
-        if line.startswith("fi"):
-            break
-        if DISPATCH.match(line):
-            count += 1
-    return count or None
-
-
 def audit_document(
-    name: str, text: str, measurements: dict[str, tuple[int, ...]], gate_count: int
+    name: str, text: str, measurements: dict[str, tuple[int, ...]]
 ) -> tuple[list[str], list[str]]:
     mismatches: list[str] = []
     missing: list[str] = []
     for kind, patterns in DOCUMENT_PATTERNS[name].items():
-        expected = gate_count if kind == "gate" else measurements.get(kind)
+        expected = measurements.get(kind)
         for pattern in patterns:
             matches = list(pattern.finditer(text))
             if not matches:
@@ -119,11 +97,10 @@ def audit_document(
                 continue
             for match in matches:
                 documented = tuple(int(value) for value in match.groups())
-                actual = (expected,) if kind == "gate" else expected
-                if documented != actual:
+                if documented != expected:
                     line = text.count("\n", 0, match.start()) + 1
                     mismatches.append(
-                        f"{name}:{line}: {kind} documents {documented}, measured {actual}"
+                        f"{name}:{line}: {kind} documents {documented}, measured {expected}"
                     )
     return mismatches, missing
 
@@ -154,19 +131,18 @@ def self_test() -> int:
         ]["webui"][1].search("`webui` **4902 passed + 0 failed（496 files）**") is not None,
     }
     sample = (
-        "Current baseline — the full gate dispatches **34 checks**.\n"
         "| `cargo test -p marguerite-core --lib` | 4949 passed / 0 failed / 25 ignored |\n"
         "| `webui` unit tests (Vitest) | 4902 passed / 0 failed (496 files) |\n"
     )
     measurements = {"core": (4949, 0, 25), "webui": (4902, 0, 496)}
-    mismatches, missing = audit_document("README.md", sample, measurements, 34)
+    mismatches, missing = audit_document("README.md", sample, measurements)
     checks["matching document accepted"] = mismatches == [] and missing == []
     mismatches, missing = audit_document(
-        "README.md", sample.replace("4902 passed", "4898 passed"), measurements, 34
+        "README.md", sample.replace("4902 passed", "4898 passed"), measurements
     )
     checks["stale webui count rejected"] = any("4898" in item and "4902" in item for item in mismatches)
     _, missing = audit_document(
-        "README.md", sample, {"core": None, "webui": (4902, 0, 496)}, 34
+        "README.md", sample, {"core": None, "webui": (4902, 0, 496)}
     )
     checks["missing measurement rejected"] = any("core" in item for item in missing)
     failed = [name for name, ok in checks.items() if not ok]
@@ -202,28 +178,33 @@ def main() -> int:
             }
         except OSError as exc:
             print(f"[SKIP] cannot read measurement logs: {exc}", file=sys.stderr)
+            print("SCANNED=0")
             return 2
     else:
         print("[SKIP] provide both --core-log and --webui-log, or --from-environment", file=sys.stderr)
+        print("SCANNED=0")
         return 2
 
-    gate_count = dispatched_gate_count()
-    if gate_count is None:
-        print("[SKIP] cannot count verify.sh --all dispatches", file=sys.stderr)
-        return 2
     all_mismatches: list[str] = []
     all_missing: list[str] = []
+    scanned = 0
     for name in DOCUMENT_PATTERNS:
         path = REPO_ROOT / name
         try:
             text = path.read_text(encoding="utf-8")
         except OSError as exc:
             print(f"[SKIP] cannot read {name}: {exc}", file=sys.stderr)
+            print(f"SCANNED={scanned}")
             return 2
-        mismatches, missing = audit_document(name, text, measurements, gate_count)
+        scanned += 1
+        mismatches, missing = audit_document(name, text, measurements)
         all_mismatches.extend(mismatches)
         all_missing.extend(missing)
 
+    print(f"SCANNED={scanned}")
+    if scanned == 0:
+        print("[FAIL] 扫描面为 0：没有任何文档被读取比对", file=sys.stderr)
+        return 1
     for item in all_mismatches:
         print(f"[DRIFT] {item}")
     if all_missing:
@@ -231,14 +212,15 @@ def main() -> int:
             print(f"[SKIP] {item}", file=sys.stderr)
         return 2
     if all_mismatches:
-        print(f"[FAIL] {len(all_mismatches)} documented test/gate baseline(s) drifted", file=sys.stderr)
+        print(f"[FAIL] {len(all_mismatches)} documented test baseline(s) drifted", file=sys.stderr)
         return 1
     core = measurements["core"]
     webui = measurements["webui"]
     print(
         f"[PASS] documented baselines match fresh measurements: "
         f"core={core[0]}/{core[1]}/{core[2]}; "
-        f"webui={webui[0]}/{webui[1]} in {webui[2]} files; gate={gate_count}"
+        f"webui={webui[0]}/{webui[1]} in {webui[2]} files "
+        f"(dispatch-count axis lives in check-readme-claims.py)"
     )
     return 0
 

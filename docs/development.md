@@ -34,7 +34,7 @@
                                        ▼
                          Rust 核心引擎 (core/)
           CLI路由 · 意图分类 · Agent运行时 · 模型路由 · Pet RPC
-          MCP · 三层记忆 · 四层护栏 · 上下文 · 技能/插件
+          MCP · 7+1 记忆楼层 · 四层护栏 · 上下文 · 技能/插件
           模式系统(plan/agent/ensemble/bloom/omni) · 编排器
           Bloom 三段锚定 Anchored→PTC→Full（单调扩展，不回退）
                                        ▼

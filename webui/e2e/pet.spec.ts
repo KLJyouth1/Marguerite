@@ -18,7 +18,7 @@ test.describe('Pet 3D 页面握手（/control/pet）', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto(CONTROL_URL + 'pet')
     // 等待 WebSocket 就绪（RPC 通道）
-    await page.waitForSelector('.conn-pill', { timeout: 15000 })
+    await page.waitForSelector('.status-band__chip--conn', { timeout: 15000 })
     await expect(page.locator('.pet3d-stage')).toBeVisible()
     await expect(rendererOf(page.locator('.pet3d-stage'))).toHaveCount(1, { timeout: 15000 })
   })
@@ -150,8 +150,8 @@ test.describe('Pet Overlay 悬浮窗握手（/pet-overlay）', () => {
     })
     await page.goto(CONTROL_URL + 'pet-overlay')
     // 悬浮窗刻意隐藏整个应用外壳（topbar 不可见是设计），所以只等连接点挂载，
-    // 不能等它可见 —— 旧写法等「可见 .conn-pill」在这条路由上永不成立。
-    await page.waitForSelector('.conn-pill', { state: 'attached', timeout: 15000 })
+    // 不能等它可见 —— 旧写法等「可见的连接芯片」在这条路由上永不成立。
+    await page.waitForSelector('.status-band__chip--conn', { state: 'attached', timeout: 15000 })
     await expect(page.locator('.pet-overlay__stage')).toBeVisible()
     await expect(rendererOf(page.locator('.pet-overlay__stage'))).toHaveCount(1, { timeout: 15000 })
   })

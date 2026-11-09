@@ -129,7 +129,13 @@ pub async fn sandbox_path_list(
     let mut entries: Vec<Value> = Vec::new();
     match std::fs::read_dir(&target) {
         Ok(rd) => {
-            for entry in rd.filter_map(Result::ok) {
+            for entry in rd {
+                let entry = entry.map_err(|e| {
+                    RpcError::new(
+                        "READ_DIR_FAILED",
+                        format!("读取目录条目失败 {}：{e}", target.to_string_lossy()),
+                    )
+                })?;
                 let fname = entry.file_name().to_string_lossy().to_string();
                 let fpath = entry.path();
                 let is_dir = fpath.is_dir();
@@ -272,8 +278,8 @@ struct SearchHit {
 /// - 最多扫描 [`SEARCH_MAX_SCANNED`] 个条目；`limit` 默认 20、夹紧到 `1..=100`；
 ///   命中数达到 `limit * 4` 即停止遍历（先多收再排序截断）。
 ///
-/// `truncated` 只在**结果可能不全**时为 true：命中数超过 `limit`、或扫描 / 收集
-/// 达到上限提前停止。被跳过的目录与超深子树属于既定策略，不计入 truncated。
+/// `truncated` 只在**结果可能不全**时为 true：命中数超过 `limit`、扫描 / 收集
+/// 达到上限提前停止，或目录条目 / 类型读取失败。被策略跳过的目录与超深子树不计入。
 pub async fn sandbox_path_search(
     params: &Value,
 ) -> Result<Value, crate::gateway::protocol::RpcError> {
@@ -352,17 +358,32 @@ fn search_walk(base: &Path, query_lower: &str, limit: usize) -> (Vec<Value>, boo
     'walk: while let Some((dir, depth)) = stack.pop() {
         let rd = match std::fs::read_dir(&dir) {
             Ok(rd) => rd,
-            // 单个目录不可读（权限 / 竞态删除）不应让整次搜索失败
-            Err(_) => continue,
+            // 单个目录不可读（权限 / 竞态删除）不应让整次搜索失败，
+            // 但必须告诉调用方结果可能不全。
+            Err(_) => {
+                truncated = true;
+                continue;
+            }
         };
-        for entry in rd.filter_map(Result::ok) {
+        for entry in rd {
             if scanned >= SEARCH_MAX_SCANNED {
                 truncated = true;
                 break 'walk;
             }
             scanned += 1;
-            let Ok(file_type) = entry.file_type() else {
-                continue;
+            let entry = match entry {
+                Ok(entry) => entry,
+                Err(_) => {
+                    truncated = true;
+                    continue;
+                }
+            };
+            let file_type = match entry.file_type() {
+                Ok(file_type) => file_type,
+                Err(_) => {
+                    truncated = true;
+                    continue;
+                }
             };
             // 不跟随链接：Windows junction 的 file_type 也报 symlink，一并跳过
             if file_type.is_symlink() {
@@ -593,6 +614,17 @@ mod tests {
             .await
             .expect_err("非绝对 basePath 必须报错");
         assert_eq!(err.code, "PATH_NOT_FOUND", "{err:?}");
+    }
+
+    #[test]
+    fn search_walk_marks_directory_read_failures_as_truncated() {
+        let missing = std::env::temp_dir().join(format!(
+            "marguerite-sandbox-search-missing-{}",
+            uuid::Uuid::new_v4()
+        ));
+        let (items, truncated) = search_walk(&missing, "needle", 20);
+        assert!(items.is_empty(), "{items:?}");
+        assert!(truncated, "目录读取失败不得伪装成完整空结果");
     }
 
     #[tokio::test]

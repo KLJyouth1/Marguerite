@@ -11,7 +11,7 @@
     assets: {title:'资产上传与审核', description:'上传默认 public 且进入 pending；审核后仍按 visibility 逐请求校验 entitlement。下载前再次核对磁盘 SHA256。', empty:'暂无资产。上传真实 bundle 后会出现在审核队列。', fields:[['file','≤200 MiB，.marguerite-bundle / .zip'],['metadata','id、kind、license、min_kernel、name、version、description'],['status / visibility','审核状态与 public / private / organization']], operations:'上传、批准、拒绝、设置可见性；私有读取与下载分别要求对应 feature key。'},
     stats: {title:'下载与统计', description:'计数直接来自 SQLite，不使用估算；IP 与 User-Agent 只保存加盐摘要。', empty:'暂无下载记录。资产公开下载后，这里会出现真实记录。', fields:[['assets_total','全部资产记录数'],['downloads_total','通过哈希校验的下载次数'],['campaigns_active','当前时间窗口内活动数']], operations:'查看汇总与最近 200 条下载。'},
     email: {title:'邮件配置与发送记录', description:'SMTP 未配置时发送返回 SMTP_NOT_CONFIGURED；营销邮件仅发给当前已同意收件人并带退订链接。', empty:'暂无发送记录。每次成功、未配置或失败都会追加记录。', fields:[['host / port / TLS','SMTP 连接参数'],['username / password','账号与仅写入 .env 的密码'],['from / reply_to','发件人与回信地址'],['type','注册验证、审核通知、邀请码、营销']], operations:'保存配置、发送邮件、查看结果与失败原因。'},
-    payment: {title:'支付参数预留', description:'仅保存微信支付参数，不创建真实交易。未配置返回 PAYMENT_NOT_CONFIGURED；即使填全也明确返回未实现。', empty:'尚未配置支付参数；这是预留页，不代表支付已开通。', fields:[['mchid / appid','商户号与应用 ID'],['APIv3 key / cert','密钥只写 .env；证书路径与序列号'],['notify_url','回调 URL']], operations:'保存预留参数、查看脱敏状态；无支付成功按钮。'},
+    payment: {title:'站点与支付', description:'站点基址可空并立即生效；空值按当前访问地址推导。微信支付仍仅保存参数，不创建真实交易。', empty:'尚未配置支付参数；这是预留页，不代表支付已开通。', fields:[['site_base_url','可空；支持 IP、端口与路径前缀；订单和邮件保存创建时快照'],['mchid / appid','商户号与应用 ID'],['APIv3 key / cert','密钥只写 .env；证书路径与序列号'],['notify_url','回调 URL']], operations:'保存站点基址或支付预留参数；无真实支付成功按钮。'},
     applications: {title:'申请、邀请码与试用', description:'状态机：pending → approved/rejected；审核通过按所选档位生成一次性邀请码，可用于授权激活；试用记录与正式授权分开。', empty:'暂无申请。公开申请入口提交后会出现在这里。', fields:[['application','邮箱、理由、状态、审核备注与通知'],['invite','一次性、7 天有效、可吊销、绑定四档之一'],['trial','兑换后 14 天展示试用记录，不代替正式授权']], operations:'选档审核、发送审核/邀请通知、吊销未使用邀请码、查看试用状态。'},
     audit: {title:'审计日志', description:'记录管理操作时间、动作、目标、结果与非敏感详情。', empty:'暂无审计记录。执行管理操作后会追加记录。', fields:[['at / action','时间与动作'],['target / result','目标与结果'],['detail','JSON 详情，不记录密钥明文']], operations:'查看最近 200 条；不提供篡改或删除。'}
   };
@@ -24,7 +24,8 @@
     const opts = {...options, headers:{...(options.headers||{})}};
     if (options.method && !['GET','HEAD'].includes(options.method.toUpperCase()) && csrf) opts.headers['X-Admin-CSRF'] = csrf;
     if (options.json !== undefined) { opts.headers['Content-Type']='application/json'; opts.body=JSON.stringify(options.json); delete opts.json; }
-    const response = await fetch(path, opts);
+    const requestPath = path.startsWith('/api/') ? new URL(`../${path.slice(1)}`, document.baseURI).pathname : path;
+    const response = await fetch(requestPath, opts);
     const type = response.headers.get('content-type') || '';
     const body = type.includes('json') ? await response.json() : await response.text();
     if (!response.ok) throw new Error(body.error || body.code || `HTTP ${response.status}`);
@@ -96,8 +97,9 @@
     },
     async stats() {
       const [summary,rows]=await Promise.all([api('/api/stats/summary'),api('/api/admin/downloads')]);
-      $('view-actions').innerHTML=`<div class="stats">${[['assets_total','资产总数'],['downloads_total','下载总数'],['campaigns_active','当前活动']].map(x=>`<div class="stat"><b>${summary[x[0]]}</b>${x[1]}</div>`).join('')}</div><p class="hint">source=${summary.source}</p>`;
-      $('view-content').innerHTML=table(rows,[['at','时间'],['asset_id','资产'],[r=>`<span class="code">${r.ip_hash}</span>`,'IP 摘要']]);
+      $('view-actions').innerHTML=`<div class="stats">${[['assets_total','资产总数'],['downloads_total','下载总数'],['campaigns_active','当前活动']].map(x=>`<div class="stat"><b>${summary[x[0]]}</b>${x[1]}</div>`).join('')}</div><p class="hint">source=${summary.source}</p>`+form('metering-form',[{name:'org_id',label:'组织 ID',required:true},{name:'unit',label:'计费单元',type:'select',options:['token','edg_cache']}], '查询计量');
+      $('view-content').innerHTML='<div id="metering-result" class="panel hint">内测功能默认关闭；开启后可输入组织查询。UNMETERED 只显示未知，不显示 0。</div>'+table(rows,[['at','时间'],['asset_id','资产'],[r=>`<span class="code">${r.ip_hash}</span>`,'IP 摘要']]);
+      bind('metering-form',async f=>{const d=dataOf(f);const r=await api(`/api/v1/admin/orgs/${encodeURIComponent(d.org_id)}/metering/${d.unit}`);const savings=r.savings_display==='UNKNOWN_PARTIAL_COVERAGE'?'未知（存在未计量路径）':r.savings_display==='NO_DATA'?'无数据':r.savings_display;$('metering-result').textContent=`节省：${savings}；host 已知轮次：${r.host_known_model_tool_rounds}；UNMETERED：${r.unmetered_events}；未接线：${r.not_evaluated_events}；无决策：${r.native_no_decision_events}`;});
     },
     async email() {
       const [config,logs]=await Promise.all([api('/api/admin/smtp'),api('/api/admin/email/logs')]);
@@ -109,9 +111,9 @@
       if(!config.configured){sendButton.disabled=true;$('email-form').insertAdjacentHTML('beforeend','<p class="error">SMTP_NOT_CONFIGURED：先填写 SMTP 主机、端口和发件地址；当前不会发送邮件。</p>');}else{$('email-form').insertAdjacentHTML('beforeend','<p class="hint">配置已保存但尚未验证；成功仅表示 SMTP 服务器已接受。</p>');}
     },
     async payment() {
-      const config=await api('/api/admin/payment');
-      $('view-actions').innerHTML=`<p class="panel hint">当前：${config.configured?'参数已填全，但交易仍未实现':'参数未填全'}；mode=${config.mode}</p>`+form('payment-form',[{name:'mchid',label:'商户号',value:config.mchid},{name:'appid',label:'AppID',value:config.appid},{name:'api_v3_key',label:'APIv3 密钥（留空不变）',type:'password'},{name:'cert_path',label:'证书路径',value:config.cert_path},{name:'cert_serial',label:'证书序列号',value:config.cert_serial},{name:'notify_url',label:'回调 URL',wide:true,value:config.notify_url}], '保存预留参数');
-      $('view-content').innerHTML=empty(views.payment.empty)+`<div class="panel"><button disabled>创建支付订单（不可用）</button><p class="error">${config.configured?'PAYMENT_NOT_IMPLEMENTED：当前版本未接入微信支付交易，不会创建订单。':'PAYMENT_NOT_CONFIGURED：参数未填全，不会创建支付订单。'}</p></div>`;bind('payment-form',async f=>{await api('/api/admin/payment',{method:'PUT',json:dataOf(f)});});
+      const [config,site]=await Promise.all([api('/api/admin/payment'),api('/api/admin/site')]);
+      $('view-actions').innerHTML=`<p class="panel hint">当前：${config.configured?'参数已填全，但交易仍未实现':'参数未填全'}；mode=${config.mode}</p>`+form('site-form',[{name:'site_base_url',label:'站点域名 / 对外基址（可空）',wide:true,value:site.site_base_url}], '保存站点基址')+`<p class="panel hint">生效地址：${site.effective_base_url}${site.warning?`；${site.warning}`:''}</p>`+form('payment-form',[{name:'mchid',label:'商户号',value:config.mchid},{name:'appid',label:'AppID',value:config.appid},{name:'api_v3_key',label:'APIv3 密钥（留空不变）',type:'password'},{name:'cert_path',label:'证书路径',value:config.cert_path},{name:'cert_serial',label:'证书序列号',value:config.cert_serial},{name:'notify_url',label:'回调 URL',wide:true,value:config.notify_url}], '保存预留参数');
+      $('view-content').innerHTML=empty(views.payment.empty)+`<div class="panel"><button disabled>创建支付订单（不可用）</button><p class="error">${config.configured?'PAYMENT_NOT_IMPLEMENTED：当前版本未接入微信支付交易，不会创建订单。':'PAYMENT_NOT_CONFIGURED：参数未填全，不会创建支付订单。'}</p></div>`;bind('site-form',async f=>{await api('/api/admin/site',{method:'PUT',json:dataOf(f)});});bind('payment-form',async f=>{await api('/api/admin/payment',{method:'PUT',json:dataOf(f)});});
     },
     async applications() {
       const [apps,invites,trials,tiers]=await Promise.all([api('/api/admin/applications'),api('/api/admin/invites'),api('/api/admin/trials'),api('/api/license-tiers')]);

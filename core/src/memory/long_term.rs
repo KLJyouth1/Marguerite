@@ -191,6 +191,8 @@ impl LongTermMemory {
     /// 初始化数据库
     pub fn init(&mut self) -> Result<()> {
         let db = Connection::open(&self.db_path)?;
+        // 跨进程并发前置条件（WAL + 等锁 5s）：详见 [`crate::memory::tune_connection`]。
+        crate::memory::tune_connection(&db)?;
         db.execute_batch(
             "CREATE TABLE IF NOT EXISTS long_term_memory (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -281,13 +283,48 @@ impl LongTermMemory {
     ) -> Result<()> {
         let agent_id = agent_id.map(str::trim).filter(|s| !s.is_empty());
         let db = self.db()?;
+        let now = Utc::now().to_rfc3339();
+        // ── 同一事实只留一条（2026-11-08）─────────────────────────────────
+        // 本表是 `id AUTOINCREMENT` + 裸 INSERT，**没有 UNIQUE 约束**：N 个 Agent
+        // 各自把同一条事实写一遍，库里就是 N 条近重复。检索按 top-K 取，
+        // 结果是「一句话占满整个召回窗口」，看起来像记忆很丰富，实际信息量为 1。
+        //
+        // 这里的取舍不是「后写覆盖前写」（那会丢时间信息），而是
+        // **去重 + 刷新时间戳**：同一作用域内内容完全相同 → 只更新时间，
+        // 让它按 recency 重新排到前面；内容不同的照旧各留一条。
+        // 去重必须在算向量之前：命中重复时那一次 embedding 是纯浪费。
+        let existing: Option<i64> = db
+            .query_row(
+                "SELECT id FROM long_term_memory WHERE content = ?1 AND agent_id IS ?2
+                 ORDER BY id LIMIT 1",
+                rusqlite::params![content, agent_id],
+                |r| r.get(0),
+            )
+            .optional()?;
+        if let Some(id) = existing {
+            db.execute(
+                "UPDATE long_term_memory SET timestamp = ?1 WHERE id = ?2",
+                rusqlite::params![now, id],
+            )?;
+            // 内存索引与库同步（否则 recency 排序会继续读到旧时间戳）。
+            if let Ok(mut idx) = self.index.try_borrow_mut() {
+                if let Some((_, rows)) = idx.as_mut() {
+                    if let Some(row) = rows
+                        .iter_mut()
+                        .find(|r| r.content == content && r.agent_id.as_deref() == agent_id)
+                    {
+                        row.timestamp = now;
+                    }
+                }
+            }
+            return Ok(());
+        }
         let vec = EmbeddingProvider::global().embed(content);
         let vector = vec
             .iter()
             .map(|v| v.to_string())
             .collect::<Vec<_>>()
             .join(",");
-        let now = Utc::now().to_rfc3339();
         db.execute(
             "INSERT INTO long_term_memory (content, meta, vector, timestamp, agent_id) VALUES (?1, ?2, ?3, ?4, ?5)",
             rusqlite::params![content, meta, vector, now, agent_id],
@@ -409,7 +446,8 @@ impl LongTermMemory {
         })?;
         let mut rows = Vec::new();
         let mut skipped = 0usize;
-        for item in iter.flatten() {
+        for item in iter {
+            let item = item?;
             let vec: Vec<f64> = item
                 .2
                 .split(',')
@@ -643,6 +681,74 @@ mod tests {
         assert!(!results.is_empty());
         assert!(results[0].content.contains("tokio"));
         assert!(results[0].score > 0.5);
+
+        let _ = std::fs::remove_file(&path);
+    }
+
+    /// 同一事实被重复/并发写入时只留一条，不同作用域各留一条。
+    ///
+    /// 这张表是 `id AUTOINCREMENT` + 裸 INSERT、**没有 UNIQUE 约束**：修之前，
+    /// N 个 Agent 把同一句话各写一遍就是 N 行近重复，检索 top-K 被同一句话占满
+    /// ——「记忆很丰富」是假象，信息量只有 1 条。
+    #[test]
+    fn test_store_dedupes_identical_content_within_scope() {
+        let path = temp_db("dedupe_scoped");
+        let _ = std::fs::remove_file(&path);
+        let mut mem = LongTermMemory::new(&path);
+        mem.init().unwrap();
+        mem.store_scoped("部署前必须先跑 verify.sh", "s1", Some("botA"))
+            .unwrap();
+        mem.store_scoped("部署前必须先跑 verify.sh", "s2", Some("botA"))
+            .unwrap();
+        // 无 bot 的旧共享作用域：与 botA 的内容相同，但作用域不同，必须各留一条。
+        mem.store_scoped("部署前必须先跑 verify.sh", "s3", None)
+            .unwrap();
+
+        // 用嵌套 fn 而不是闭包：闭包会在定义处就借住 `mem`，后面还要写。
+        fn count_rows(mem: &LongTermMemory, sql: &str) -> i64 {
+            mem.db().unwrap().query_row(sql, [], |r| r.get(0)).unwrap()
+        }
+        assert_eq!(
+            count_rows(&mem, "SELECT COUNT(*) FROM long_term_memory"),
+            2,
+            "同作用域重复只留一条；不同作用域互不影响"
+        );
+        assert_eq!(
+            count_rows(
+                &mem,
+                "SELECT COUNT(*) FROM long_term_memory WHERE agent_id = 'botA'"
+            ),
+            1
+        );
+        // 时间戳刷新到最近一次写入：recency 排序据此把它重新排到前面。
+        // 用「写前 / 重复写后」两次取值比较，而不是跟全局 MAX 比 ——
+        // 全局 MAX 是后写入的 None 作用域那行，跟本行的刷新无关。
+        let ts_of_bot_a = |mem: &LongTermMemory| -> String {
+            mem.db()
+                .unwrap()
+                .query_row(
+                    "SELECT timestamp FROM long_term_memory WHERE agent_id = 'botA'",
+                    [],
+                    |r| r.get(0),
+                )
+                .unwrap()
+        };
+        let before = ts_of_bot_a(&mem);
+        mem.store_scoped("部署前必须先跑 verify.sh", "s4", Some("botA"))
+            .unwrap();
+        let after = ts_of_bot_a(&mem);
+        assert!(
+            after > before,
+            "去重时要刷新时间戳（同格式 RFC3339 可直接字符串比较）：before={before} after={after}"
+        );
+        assert_eq!(
+            count_rows(
+                &mem,
+                "SELECT COUNT(*) FROM long_term_memory WHERE agent_id = 'botA'"
+            ),
+            1,
+            "刷新时间戳不得新增行"
+        );
 
         let _ = std::fs::remove_file(&path);
     }

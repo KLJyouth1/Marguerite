@@ -29,8 +29,9 @@
 import { spawnSync } from 'node:child_process'
 import { readdirSync, statSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const ROOT = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')
+const ROOT = fileURLToPath(new URL('..', import.meta.url))
 
 const args = process.argv.slice(2)
 const filters = args.filter(a => !a.startsWith('--'))
@@ -43,12 +44,7 @@ const SKIP_DIRS = new Set(['node_modules', 'dist', '.git'])
 
 /** Recursively collect test files under `dir`. */
 function collect(dir, out = []) {
-  let entries
-  try {
-    entries = readdirSync(dir, { withFileTypes: true })
-  } catch {
-    return out
-  }
+  const entries = readdirSync(dir, { withFileTypes: true })
   for (const entry of entries) {
     if (entry.isDirectory()) {
       if (SKIP_DIRS.has(entry.name)) continue
@@ -104,7 +100,7 @@ function runChunk(files) {
   const passedFiles = Number((output.match(/Test Files.*?(\d+) passed/) || [])[1] || 0)
   return {
     crashed: false,
-    failed: failedFiles > 0 || failedTests > 0 || res.status !== 0,
+    failed: failedFiles > 0 || failedTests > 0 || res.status !== 0 || passedFiles !== files.length,
     passedFiles,
     failedTests,
     output,
@@ -161,6 +157,10 @@ function runWithBisect(files, depth = 0) {
 
 const all = discover()
 console.log(`[chunked] ${all.length} test file(s), chunk size ${CHUNK_SIZE}`)
+if (all.length === 0) {
+  console.error('[chunked] no test files discovered; refusing to report an empty run as passed')
+  process.exit(1)
+}
 
 for (let i = 0; i < all.length; i += CHUNK_SIZE) {
   const chunk = all.slice(i, i + CHUNK_SIZE)

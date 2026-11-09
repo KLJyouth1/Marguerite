@@ -1,0 +1,5 @@
+{"seq":1,"at_ms":1794022056058,"session":"recovery-1794022055626","kind":"user_message","detail":"执行一次受控外写，完成后结束。"}
+{"seq":2,"at_ms":1794022057400,"session":"recovery-1794022055626","kind":"tool_call","detail":"shell_exec()"}
+{"seq":3,"at_ms":1794022057533,"session":"recovery-1794022055626","kind":"tool_result","detail":"shell_exec -> FAILED"}
+{"seq":4,"at_ms":1794022057566,"session":"recovery-1794022055626","kind":"tool_call","detail":"shell_exec()"}
+{"seq":5,"at_ms":1794022057753,"session":"recovery-1794022055626","kind":"tool_result","detail":"shell_exec -> FAILED"}

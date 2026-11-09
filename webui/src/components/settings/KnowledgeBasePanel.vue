@@ -11,9 +11,12 @@ interface KbHit { docId: string; title: string; chunk: string; score: number }
 interface KbDoc { doc_id: string; title: string; chunks: number }
 
 const state = ref<'loading' | 'ready' | 'unsupported' | 'error'>('loading')
+const statusError = ref('')
 const query = ref('')
 const searching = ref(false)
 const hasSearched = ref(false)
+const searchError = ref('')
+const docsError = ref('')
 const items = shallowRef<KbHit[]>([])
 const documents = ref(0)
 const chunks = ref(0)
@@ -30,8 +33,11 @@ function ov(value: unknown): Record<string, unknown> {
 }
 function tv(value: unknown): string { return typeof value === 'string' ? value : '' }
 function nv(value: unknown): number { return typeof value === 'number' && Number.isFinite(value) ? value : 0 }
+function errorText(value: unknown): string { return value instanceof Error ? value.message : String(value) }
 
 async function loadStatus() {
+  state.value = 'loading'
+  statusError.value = ''
   try {
     const result = ov(await rpc.call('kb.status', {}))
     documents.value = nv(result.documents)
@@ -39,14 +45,18 @@ async function loadStatus() {
     engine.value = tv(result.engine) || 'bm25'
     state.value = 'ready'
     void loadDocs()
-  } catch { state.value = 'error' }
+  } catch (e) {
+    statusError.value = errorText(e)
+    state.value = 'error'
+  }
 }
 
 async function loadDocs() {
+  docsError.value = ''
   try {
     const result = ov(await rpc.call('kb.list', {}))
     docList.value = Array.isArray(result.documents) ? result.documents as KbDoc[] : []
-  } catch { /* ignore */ }
+  } catch (e) { docsError.value = errorText(e) }
 }
 
 async function search() {
@@ -54,22 +64,36 @@ async function search() {
   if (!q || searching.value) return
   searching.value = true
   hasSearched.value = true
+  searchError.value = ''
   try {
     const result = ov(await rpc.call('kb.search', { query: q, topK: 8 }))
+    if (result.ok === false) {
+      items.value = []
+      searchError.value = tv(result.error) || t('settings.knowledgeBase.searchError')
+      return
+    }
     items.value = Array.isArray(result.items)
       ? result.items.map((v: unknown) => {
           const d = ov(v)
           return { docId: tv(d.doc_id), title: tv(d.title) || tv(d.doc_id), chunk: tv(d.chunk), score: nv(d.score) }
         }).filter((h: KbHit) => h.docId)
       : []
-  } catch { items.value = [] } finally { searching.value = false }
+  } catch (e) {
+    items.value = []
+    searchError.value = errorText(e)
+  } finally { searching.value = false }
 }
 
 async function removeDoc(docId: string) {
+  docsError.value = ''
   try {
-    await rpc.call('kb.delete', { doc_id: docId })
+    const result = ov(await rpc.call('kb.delete', { doc_id: docId }))
+    if (result.ok === false) {
+      docsError.value = tv(result.error) || t('settings.knowledgeBase.ingestFailed')
+      return
+    }
     await loadStatus()
-  } catch { /* ignore */ }
+  } catch (e) { docsError.value = errorText(e) }
 }
 
 async function doIngest() {
@@ -78,7 +102,7 @@ async function doIngest() {
   ingestMsg.value = ''
   try {
     const result = ov(await rpc.call('kb.ingest', { title: ingestTitle.value.trim(), text: ingestText.value }))
-    if (result.ok) {
+    if (result.ok === true && result.ingested === true) {
       ingestMsg.value = t('settings.knowledgeBase.ingestDone')
       ingestTitle.value = ''; ingestText.value = ''
       showIngest.value = false
@@ -107,7 +131,11 @@ onMounted(() => {
       <p class="kb-panel__description">{{ t('settings.knowledgeBase.description') }}</p>
     </header>
 
-    <div v-if="state === 'unsupported'" class="kb-panel__unsupported">
+    <div v-if="state === 'loading'" class="kb-panel__hint" role="status">{{ t('shared.loading') }}</div>
+    <div v-else-if="state === 'error'" class="kb-error" role="alert" data-testid="kb-status-error">
+      <span>{{ statusError }}</span>
+    </div>
+    <div v-else-if="state === 'unsupported'" class="kb-panel__unsupported">
       <Icon name="info" :size="18" />
       <div>
         <p class="kb-panel__unsupported-title">{{ t('settings.knowledgeBase.upgradeTitle') }}</p>
@@ -157,7 +185,11 @@ onMounted(() => {
             {{ t('settings.knowledgeBase.searchAction') }}
           </button>
         </div>
-        <div v-if="items.length" class="kb-results">
+        <div v-if="searchError" class="kb-error" role="alert" data-testid="kb-search-error">
+          <strong>{{ t('settings.knowledgeBase.searchErrorTitle') }}</strong>
+          <span>{{ searchError }}</span>
+        </div>
+        <div v-else-if="items.length" class="kb-results">
           <div v-for="(hit, i) in items" :key="i" class="kb-hit">
             <div class="kb-hit__head">
               <span class="kb-hit__title">{{ hit.title }}</span>
@@ -166,9 +198,10 @@ onMounted(() => {
             <p class="kb-hit__chunk">{{ hit.chunk }}</p>
           </div>
         </div>
-        <p v-else-if="hasSearched" class="kb-results__empty">{{ t('settings.knowledgeBase.noResults') }}</p>
+        <p v-else-if="hasSearched && !searchError" class="kb-results__empty">{{ t('settings.knowledgeBase.noResults') }}</p>
       </div>
 
+      <p v-if="docsError" class="kb-error" role="alert" data-testid="kb-docs-error">{{ docsError }}</p>
       <div v-if="docList.length" class="kb-docs">
         <h4 class="kb-docs__title">{{ t('settings.knowledgeBase.indexedDocs') }}</h4>
         <div v-for="doc in docList" :key="doc.doc_id" class="kb-doc">
@@ -207,6 +240,7 @@ onMounted(() => {
 .kb-search__input:focus { border-color: var(--accent); }
 .kb-results { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .kb-results__empty { font-size: var(--fs-xs); color: var(--text-muted); margin: 10px 0 0; }
+.kb-error { display: flex; gap: 6px; color: var(--danger); font-size: var(--fs-xs); margin: 8px 0 0; }
 .kb-hit { padding: 10px; background: var(--bg); border-radius: var(--radius-sm); border: 1px solid var(--hairline); }
 .kb-hit__head { display: flex; justify-content: space-between; align-items: center; }
 .kb-hit__title { font-size: var(--fs-xs); font-weight: 600; }

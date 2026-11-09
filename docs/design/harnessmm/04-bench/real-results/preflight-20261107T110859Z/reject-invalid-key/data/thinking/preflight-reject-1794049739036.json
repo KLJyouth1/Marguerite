@@ -1,0 +1,26 @@
+{
+  "session_key": "preflight-reject-1794049739036",
+  "effort": "Off",
+  "updated_at": 1794049739,
+  "history": [
+    {
+      "effort": "Off",
+      "source": "session",
+      "at": 1794049739,
+      "note": "chat.send effort"
+    },
+    {
+      "effort": "Off",
+      "source": "request",
+      "at": 1794049739,
+      "note": "model=scripted-no-model task=turn-a16af9c2-aa9d-4fbf-9e5b-d973faac0d6a"
+    }
+  ],
+  "anchors": {
+    "mode": "agent",
+    "workspace": "D:\\Downloads\\Marguerite\\docs\\design\\harnessmm\\04-bench\\real-results\\preflight-20261107T110859Z\\reject-invalid-key\\workspace",
+    "last_request_at": 1794049739,
+    "tool_schema_digest": null
+  },
+  "version": 1
+}

@@ -177,7 +177,14 @@ impl AutomationLedger {
         }
         let text = std::fs::read_to_string(&self.memory_path)
             .map_err(|e| anyhow::anyhow!("读取记忆文件失败 {}: {e}", self.memory_path.display()))?;
-        self.runs = parse_runs_from_md(&text).unwrap_or_default();
+        // 解析失败必须冒泡，不能当成空历史：下面的 mark_legacy_placeholders_invalid
+        // 一旦返回 true 就会 save()，用空表覆盖掉原本损坏但仍有内容的 memory.md，
+        // 造成不可逆的数据丢失。调用方（automation/mod.rs）会 warn 并保留原文件。
+        match parse_runs_from_md(&text)? {
+            Some(runs) => self.runs = runs,
+            // 没有结构化块（手写/旧格式）：合法空历史，不清空也不覆盖。
+            None => self.runs.clear(),
+        }
         // 历史「占位完成」记录必须被识别为无效：它们从未执行真实工作，却曾以
         // Success 留在用户可见的 memory.md 里。加载时就地改写为 FAILED + 原因，
         // 并回写磁盘，避免下一次打开时又看到一条假成功。
@@ -299,13 +306,28 @@ fn is_placeholder_result(result: &str) -> bool {
         .any(|m| result.contains(m))
 }
 
-/// 从 memory.md 中提取结构化运行记录（解析 ```json 代码块）
-fn parse_runs_from_md(text: &str) -> Option<Vec<RunRecord>> {
-    let start = text.find("```json")? + "```json".len();
+/// 从 memory.md 中提取结构化运行记录（解析 ```json 代码块）。
+///
+/// 三态而不是二态，是为了区分「本来就没有块」与「有块但坏了」：
+/// - `Ok(None)`：没有结构化块（手写文件或旧格式），合法空历史；
+/// - `Ok(Some(runs))`：解析成功；
+/// - `Err`：块存在却未闭合/JSON 损坏 —— 调用方不得当空历史，否则下一次
+///   `save()` 会用空表覆盖原文件，把还能人工抢救的历史永久抹掉。
+fn parse_runs_from_md(text: &str) -> Result<Option<Vec<RunRecord>>> {
+    let Some(found) = text.find("```json") else {
+        return Ok(None);
+    };
+    let start = found + "```json".len();
     let rest = &text[start..];
-    let end = rest.find("```")?;
+    let Some(end) = rest.find("```") else {
+        return Err(anyhow::anyhow!(
+            "结构化运行记录块未闭合：找到 ```json 起始但缺少结束围栏"
+        ));
+    };
     let json = rest[..end].trim();
-    serde_json::from_str(json).ok()
+    let runs = serde_json::from_str(json)
+        .map_err(|e| anyhow::anyhow!("结构化运行记录解析失败（原文件已保留，未覆盖）: {e}"))?;
+    Ok(Some(runs))
 }
 
 #[cfg(test)]
@@ -334,6 +356,51 @@ mod tests {
                     .unwrap_or(false)
         );
         let _ = std::fs::remove_dir_all(home.join(".marguerite/automations/__probe__"));
+    }
+
+    /// 损坏的结构化块必须报错，且**不得覆盖原文件**（否则历史被静默抹掉）。
+    #[test]
+    fn corrupt_json_block_fails_load_without_overwriting_history() {
+        let mut ledger = temp_ledger("corrupt_json");
+        let path = ledger.memory_path().clone();
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        // 块存在但 JSON 被截断：这正是"读到坏文件"的现场。
+        let corrupt = "# automations memory\n\n```json\n[{\"run_id\": \"r1\", \"status\": \n```\n";
+        std::fs::write(&path, corrupt).unwrap();
+
+        let err = ledger
+            .load()
+            .expect_err("损坏的 json 块必须返回 Err，不能当空历史");
+        assert!(
+            format!("{err}").contains("解析失败"),
+            "错误须点明解析失败: {err}"
+        );
+
+        // 关键：原文件必须一字未动，留给人工抢救。
+        let after = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(after, corrupt, "load 失败时不得回写覆盖原文件");
+
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    /// 没有结构化块（手写/旧格式）是合法空历史：load 成功且不覆盖文件。
+    #[test]
+    fn missing_json_block_is_legal_empty_history() {
+        let mut ledger = temp_ledger("no_json_block");
+        let path = ledger.memory_path().clone();
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let handwritten = "# automations memory\n\n## 运行机制\n\n- 手工记录\n";
+        std::fs::write(&path, handwritten).unwrap();
+
+        ledger.load().expect("没有 json 块不算损坏");
+        assert!(ledger.runs().is_empty());
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            handwritten,
+            "合法空历史同样不应被改写"
+        );
+
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 
     #[test]

@@ -20,6 +20,15 @@ def test_extract_stops_at_shell_separator():
     assert not any(t.endswith("bar") for t in targets)
 
 
+def test_extracts_each_rm_invocation(tmp_path):
+    first = tmp_path / "first"
+    second = tmp_path / "second"
+    intents = _extract_intents(f"rm {first}; rm {second}", base_dir=tmp_path)
+    targets = {target for _kind, target in intents}
+    assert str(first.resolve()) in targets
+    assert str(second.resolve()) in targets
+
+
 def test_extract_python_deletes():
     intents = _extract_intents("shutil.rmtree('a'); os.remove('b')")
     assert len(intents) == 2

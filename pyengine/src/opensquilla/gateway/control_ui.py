@@ -319,7 +319,7 @@ def create_control_ui_routes(config: GatewayConfig) -> list[Route | Mount]:
                 "The built Vue console was not found, so the Control UI will "
                 "serve an 'assets are unavailable' notice instead of the "
                 "console. From a source checkout, build it with "
-                "`cd opensquilla-webui && npm ci && npm run build` "
+                "`cd webui && npm ci && npm run build` "
                 "(Node.js 22.12+ with npm) and restart or reload the page. "
                 "Release-wheel and Desktop installs should reinstall an "
                 "official package."

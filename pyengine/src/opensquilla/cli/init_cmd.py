@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import shutil
+from datetime import UTC, datetime
+from pathlib import Path
+
 import questionary
 import tomli_w
 import typer
@@ -19,6 +23,15 @@ def _default_model_for_provider(provider: str) -> str:
     if normalized == "deepseek":
         return "deepseek-v4-flash"
     return "openai/gpt-4o-mini"
+
+
+def _backup_existing_file(path: Path) -> Path | None:
+    if not path.exists():
+        return None
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
+    backup = path.with_name(f"{path.name}.bak-{stamp}")
+    shutil.copy2(path, backup)
+    return backup
 
 
 def run_init() -> None:
@@ -49,6 +62,8 @@ def run_init() -> None:
         raise typer.Exit(1)
 
     key_name = f"{provider.upper()}_API_KEY" if provider != "custom" else "OPENSQUILLA_LLM_API_KEY"
+    env_backup = _backup_existing_file(env_path)
+    config_backup = _backup_existing_file(config_path)
     existing_env = env_path.read_text(encoding="utf-8") if env_path.exists() else ""
     lines = [line for line in existing_env.splitlines() if not line.startswith(f"{key_name}=")]
     lines.append(f"{key_name}={api_key}")
@@ -65,6 +80,9 @@ def run_init() -> None:
 
     console.print(f"[green]Wrote[/green] {env_path}")
     console.print(f"[green]Wrote[/green] {config_path}")
+    for backup in (env_backup, config_backup):
+        if backup is not None:
+            console.print(f"[dim]Backup:[/dim] {backup}")
     console.print("[dim]Tip: enable shell completion with `opensquilla --install-completion`[/dim]")
 
 

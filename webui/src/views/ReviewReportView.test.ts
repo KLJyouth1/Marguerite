@@ -337,11 +337,9 @@ describe('ReviewReportView', () => {
       session: 'agent:main:webchat:r1',
       ids: ['i1'],
     })
-    // applied=true 时会 await load() 重拉最新报告。
-    // 注意（如实记录，非本工作包修）：load() 开头会清空 applyNote，
-    // 因此 review.applied 文案被重拉立即覆盖，实际不可见（.review-note 不渲染）——
-    // 反馈由「报告刷新」承担。视图行为变更时应同步改这条断言。
-    expect(el.querySelector('.review-note')).toBeNull()
+    // applied=true 时会 await load() 重拉最新报告；成功提示必须在重拉后恢复，
+    // 不能被 load() 开头的 applyNote 清空操作抹掉。
+    expect(el.querySelector('.review-note')?.textContent).toContain('Fix applied')
     expect(rpcMocks.call).toHaveBeenCalledWith('review.diff', {
       session: 'agent:main:webchat:r1',
     })
@@ -381,6 +379,42 @@ describe('ReviewReportView', () => {
     await flush()
 
     expect(el.querySelector('.review-note')?.textContent).toContain('Review action failed')
+  })
+
+  it('applyFix 业务失败（ok:false）：显示后端 error，不读取空 applied 数组', async () => {
+    const el = await mountView()
+
+    rpcMocks.call.mockImplementation(async (method: string) => {
+      if (method === 'review.applyFix') return { ok: false, code: 'NOT_FOUND', error: 'issue no longer exists' }
+      return {}
+    })
+    clickButton(el, 'Apply fix')
+    await flush()
+    await flush()
+
+    expect(el.querySelector('.review-note')?.textContent).toContain('Review action failed')
+    expect(el.querySelector('.review-note')?.textContent).toContain('issue no longer exists')
+    expect(reviewCalls()).toHaveLength(1)
+  })
+
+  it('applyFix 落盘失败（failed[]）：显示真实错误而不是误报 skipped', async () => {
+    const el = await mountView()
+
+    rpcMocks.call.mockImplementation(async (method: string) => {
+      if (method === 'review.applyFix') {
+        return { ok: true, applied: [], skipped: [], failed: [{ id: 'i1', error: 'permission denied' }] }
+      }
+      return {}
+    })
+    clickButton(el, 'Apply fix')
+    await flush()
+    await flush()
+
+    const note = el.querySelector('.review-note')?.textContent ?? ''
+    expect(note).toContain('Review action failed')
+    expect(note).toContain('permission denied')
+    expect(note).not.toContain('Fix skipped')
+    expect(reviewCalls()).toHaveLength(1)
   })
 
   it('applyFix 提交中：按钮禁用防重复提交，完成后恢复', async () => {

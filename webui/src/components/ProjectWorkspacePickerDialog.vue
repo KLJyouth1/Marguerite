@@ -53,7 +53,10 @@
               </span>
               <span class="project-picker__root-copy">
                 <span class="project-picker__root-name">{{ workspace.name }}</span>
-                <span class="project-picker__root-path">{{ workspace.path }}</span>
+                <span
+                  class="project-picker__root-path"
+                  :title="workspace.path"
+                >{{ formatPathForDisplay(workspace.path) }}</span>
               </span>
               <span
                 v-if="workspace.id === primaryId"
@@ -144,7 +147,10 @@
               </span>
               <span class="project-picker__root-copy">
                 <span class="project-picker__root-name">{{ workspace.name }}</span>
-                <span class="project-picker__root-path">{{ workspace.path }}</span>
+                <span
+                  class="project-picker__root-path"
+                  :title="workspace.path"
+                >{{ formatPathForDisplay(workspace.path) }}</span>
               </span>
               <span
                 v-if="workspace.pinned"
@@ -164,6 +170,13 @@
           <footer class="project-picker__footer">
             <button class="btn btn--ghost" @click="closeDialog">
               {{ t('common.cancel') }}
+            </button>
+            <button
+              v-if="allowDefault"
+              class="btn btn--ghost project-picker__action"
+              @click="emit('use-default')"
+            >
+              {{ t('workspaces.closeProjectDraft') }}
             </button>
             <button
               class="btn btn--ghost project-picker__action"
@@ -324,6 +337,7 @@ import {
 } from '@/composables/useProjectWorkspaces'
 import { getPlatform } from '@/platform'
 import { useRpcStore } from '@/stores/rpc'
+import { formatPathForDisplay } from '@/utils/displayPath'
 import type {
   ProjectWorkspaceItem,
   ProjectWorkspacesResponse,
@@ -356,6 +370,8 @@ const props = withDefaults(defineProps<{
   workspaces?: ProjectWorkspaceItem[]
   /** 创建项目时传 true：直接进入目录浏览器，不展示「最近打开」（旧目录不是新项目源）。 */
   startInBrowser?: boolean
+  /** 发送前的工作区门禁：允许用户明确选择「使用默认/临时工作区」继续。 */
+  allowDefault?: boolean
 }>(), {
   enabled: true,
   sessionKey: '',
@@ -364,12 +380,15 @@ const props = withDefaults(defineProps<{
   primaryId: '',
   workspaces: () => [],
   startInBrowser: false,
+  allowDefault: false,
 })
 const emit = defineEmits<{
   close: []
   choose: [path: string]
   /** 多选模式确认：完整的附加项目 id 集合（不含主根）。 */
   apply: [ids: string[]]
+  /** 用户明确选择默认工作区（不绑定项目）继续发送。 */
+  'use-default': []
 }>()
 const { t } = useI18n()
 const rpc = useRpcStore()

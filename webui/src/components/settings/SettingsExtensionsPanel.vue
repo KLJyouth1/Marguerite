@@ -93,6 +93,7 @@
           {{ copied ? t('settings.ext.collabSsh.copied') : t('settings.ext.collabSsh.copy') }}
         </button>
       </div>
+      <p v-if="copyError" class="ext-error" role="alert" data-testid="collab-ssh-copy-error">{{ copyError }}</p>
 
       <h4 class="ext-subtitle">{{ t('settings.ext.collabSsh.securityTitle') }}</h4>
       <ul class="ext-security">
@@ -178,15 +179,18 @@ const ctas = computed(() =>
 // ---- Collab & SSH：示例命令 + 复制回执（纯前端能力，不伪造后端 SSH RPC）----
 const sshSampleCommand = computed(() => t('settings.ext.collabSsh.sampleComment'))
 const copied = ref(false)
+const copyError = ref('')
 let copiedTimer: ReturnType<typeof setTimeout> | null = null
 async function copySshCommand() {
+  copyError.value = ''
   try {
     await navigator.clipboard.writeText(sshSampleCommand.value)
     copied.value = true
     if (copiedTimer) clearTimeout(copiedTimer)
     copiedTimer = setTimeout(() => { copied.value = false }, 1500)
-  } catch {
-    /* 剪贴板权限被拒时静默保留原文案（无敏感数据） */
+  } catch (error) {
+    copied.value = false
+    copyError.value = error instanceof Error ? error.message : String(error)
   }
 }
 

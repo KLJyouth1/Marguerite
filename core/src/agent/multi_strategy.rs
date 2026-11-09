@@ -153,7 +153,7 @@ pub async fn run_multi_strategy<B: ChatBackend>(
                     .map(|(i, r)| format!("候选 {}：\n{}", i + 1, r))
                     .collect::<Vec<_>>()
                     .join("\n\n---\n\n");
-                let sel = sel
+                match sel
                     .chat(&[
                         Message::System {
                             content: "你是择优者。从下列候选结果中选出质量最高、最符合任务要求的一个。只输出该候选的内容，不要解释。".into(),
@@ -164,8 +164,15 @@ pub async fn run_multi_strategy<B: ChatBackend>(
                             timestamp: Utc::now(),
                         },
                     ])
-                    .await?;
-                Some(sel.content)
+                    .await
+                {
+                    Ok(sel) => Some(sel.content),
+                    Err(error) => {
+                        // 择优是增强步骤；它失败不得抹掉已经成功完成的候选结果。
+                        tracing::warn!(%error, "多策略择优失败，改为保留全部成功候选");
+                        Some(aggregated.join("\n\n---\n"))
+                    }
+                }
             }
         }
         None => {

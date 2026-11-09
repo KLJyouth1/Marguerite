@@ -56,7 +56,9 @@ function hasData(event: FormationEvent): boolean {
 function prettyData(event: FormationEvent): string {
   try {
     return JSON.stringify(event.data, null, 2)
-  } catch {
+  } catch (error) {
+    // 循环引用等无法序列化时降级为字符串；留痕便于发现异常事件载荷。
+    console.warn('FormationTimeline: event data is not serializable', error)
     return String(event.data)
   }
 }

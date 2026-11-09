@@ -49,7 +49,12 @@ impl TokenBudget {
         if self.max_tokens == 0 {
             return Err(TokenBudgetError::ZeroBudget);
         }
-        self.used += tokens;
+        let Some(next) = self.used.checked_add(tokens) else {
+            // 回绕会把超限伪装成很小的正常值；用饱和超限量保留失败事实。
+            self.used = self.max_tokens.saturating_add(1);
+            return Err(TokenBudgetError::OverBudget);
+        };
+        self.used = next;
         if self.used > self.max_tokens {
             Err(TokenBudgetError::OverBudget)
         } else {
@@ -60,7 +65,7 @@ impl TokenBudget {
     /// 当前告警级别
     pub fn alert(&self) -> BudgetAlert {
         if self.max_tokens == 0 {
-            return BudgetAlert::Normal;
+            return BudgetAlert::Exceeded;
         }
         let ratio = self.used as f64 / self.max_tokens as f64;
         if ratio >= 1.0 {
@@ -118,6 +123,24 @@ mod tests {
             budget.record(1),
             Err(TokenBudgetError::ZeroBudget)
         ));
+    }
+
+    #[test]
+    fn test_budget_zero_alert_is_not_normal() {
+        let budget = TokenBudget::new(0);
+        assert_eq!(budget.alert(), BudgetAlert::Exceeded);
+    }
+
+    #[test]
+    fn test_budget_add_overflow_cannot_wrap_to_normal() {
+        let mut budget = TokenBudget::new(u64::MAX);
+        budget.used = u64::MAX - 1;
+        assert!(matches!(
+            budget.record(2),
+            Err(TokenBudgetError::OverBudget)
+        ));
+        assert_eq!(budget.alert(), BudgetAlert::Exceeded);
+        assert_eq!(budget.used, u64::MAX);
     }
 
     #[test]

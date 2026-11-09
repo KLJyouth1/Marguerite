@@ -180,6 +180,28 @@ describe('UpdateDialog update failure paths', () => {
     expect(mocks.invoke).toHaveBeenCalledWith('rollback_update', undefined)
   })
 
+  it('keeps recovery visible as an error when its dismissal cannot be persisted', async () => {
+    mocks.invoke.mockImplementation(async (command: string) => {
+      if (command === 'update_recovery_state') {
+        return { pending: true, completed: false, phase: 'install_failed', failureMessage: 'install failed' }
+      }
+      if (command === 'dismiss_update_recovery') {
+        return { ok: false, error: 'archive is read-only' }
+      }
+      return desktopInvoke()(command)
+    })
+    await mountDialog()
+
+    button('update-dismiss-recovery').click()
+    await flush()
+
+    expect(mocks.invoke).toHaveBeenCalledWith('dismiss_update_recovery', undefined)
+    expect(document.body.textContent).toContain('archive is read-only')
+    expect(document.body.querySelector('[data-testid="update-dismiss-recovery"]')).toBeNull()
+    expect(document.body.querySelector('.update-dialog')).not.toBeNull()
+    expect(document.body.querySelector('[data-testid="update-retry"]')).toBeTruthy()
+  })
+
   it('snapshots the theme and layout before installing', async () => {
     localStorage.setItem('marguerite-theme', 'ink')
     localStorage.setItem('marguerite-locale', 'zh-Hans')

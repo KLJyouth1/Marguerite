@@ -154,9 +154,34 @@ impl TrashStore {
             kind: kind.to_string(),
             source_tool: source_tool.to_string(),
         };
-        write_json_atomic(&entry_dir.join("entry.json"), &entry)?;
-        index.entries.push(entry.clone());
-        self.save_index(&index)?;
+        let mut finalize = || -> Result<()> {
+            write_json_atomic(&entry_dir.join("entry.json"), &entry)?;
+            index.entries.push(entry.clone());
+            self.save_index(&index)
+        };
+        if let Err(error) = finalize() {
+            match self.move_into_payload(&payload, target, kind) {
+                Ok(()) => {
+                    if let Err(cleanup) = std::fs::remove_dir_all(&entry_dir) {
+                        tracing::warn!(
+                            path = %entry_dir.display(),
+                            error = %cleanup,
+                            "回收站元数据提交失败后，孤儿条目目录清理失败"
+                        );
+                    }
+                    return Err(error.context(
+                        "trash metadata/index commit failed; payload was moved back to its original path",
+                    ));
+                }
+                Err(rollback) => {
+                    return Err(anyhow!(
+                        "trash metadata/index commit failed: {error:#}; \
+                         moving payload back to {} also failed: {rollback:#}",
+                        target.display()
+                    ));
+                }
+            }
+        }
         Ok(entry)
     }
 
@@ -232,7 +257,17 @@ impl TrashStore {
         })?;
 
         index.entries.retain(|e| e.id != entry.id);
-        self.save_index(&index)?;
+        if let Err(error) = self.save_index(&index) {
+            if let Err(rollback) = self.move_into_payload(&restored_to, &payload, &entry.kind) {
+                return Err(anyhow!(
+                    "restore index commit failed: {error:#}; \
+                     moving restored payload back to trash also failed: {rollback:#}"
+                ));
+            }
+            return Err(error.context(
+                "restore index commit failed; payload was returned to the trash entry",
+            ));
+        }
         let _ = std::fs::remove_dir(self.root.join(entry.id.to_string()));
         Ok(RestoreOutcome {
             restored_to,
@@ -244,15 +279,36 @@ impl TrashStore {
     pub fn empty(&self) -> Result<usize> {
         let _guard = trash_lock(&self.root);
         let mut index = self.load_index()?;
-        let n = index.entries.len();
-        for e in &index.entries {
+        let entries = std::mem::take(&mut index.entries);
+        let mut removed = 0usize;
+        for e in entries {
             let dir = self.root.join(e.id.to_string());
-            let _ = clear_readonly_recursively(&dir);
-            let _ = std::fs::remove_dir_all(&dir);
+            if !dir.exists() {
+                removed += 1;
+                continue;
+            }
+            let result = clear_readonly_recursively(&dir).and_then(|()| {
+                std::fs::remove_dir_all(&dir)
+                    .with_context(|| format!("remove trash entry {}", dir.display()))
+            });
+            match result {
+                Ok(()) => removed += 1,
+                Err(error) => {
+                    tracing::warn!(
+                        path = %dir.display(),
+                        error = %error,
+                        "回收站条目删除失败，保留其索引"
+                    );
+                    index.entries.push(e);
+                }
+            }
         }
-        index.entries.clear();
+        let failed = index.entries.len();
         self.save_index(&index)?;
-        Ok(n)
+        if failed > 0 {
+            bail!("emptied {removed} trash entries; {failed} failed and remain indexed");
+        }
+        Ok(removed)
     }
 
     // ── 内部 ──

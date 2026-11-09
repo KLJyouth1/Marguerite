@@ -1,4 +1,4 @@
-"""Report free disk space on D: and the size of each target* dir under the workspace."""
+"""Report workspace-drive free space and the size of each target* directory."""
 import ctypes
 import os
 
@@ -6,16 +6,18 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def free_space(drive):
-    k = ctypes.windll.kernel32
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
     avail = ctypes.c_ulonglong(0)
     total = ctypes.c_ulonglong(0)
     free = ctypes.c_ulonglong(0)
-    k.GetDiskFreeSpaceExW(
+    ok = k.GetDiskFreeSpaceExW(
         ctypes.c_wchar_p(drive),
         ctypes.byref(avail),
         ctypes.byref(total),
         ctypes.byref(free),
     )
+    if not ok:
+        raise ctypes.WinError(ctypes.get_last_error())
     return total.value, avail.value
 
 
@@ -32,8 +34,9 @@ def dir_size(path):
 
 
 def main():
-    total, avail = free_space("D:\\")
-    print("D: total %.1f GB  free %.1f GB" % (total / 1e9, avail / 1e9))
+    drive = os.path.splitdrive(ROOT)[0] + "\\"
+    total, avail = free_space(drive)
+    print("%s total %.1f GB  free %.1f GB" % (drive, total / 1e9, avail / 1e9))
     print("--- target dirs under %s ---" % ROOT)
     grand = 0
     for name in sorted(os.listdir(ROOT)):

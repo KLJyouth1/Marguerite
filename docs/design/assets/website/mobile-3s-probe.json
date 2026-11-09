@@ -1,0 +1,42 @@
+{
+  "generatedAt": "2026-11-03T12:49:26.338Z",
+  "viewport": [
+    390,
+    844
+  ],
+  "cpuThrottle": 4,
+  "normal": {
+    "reducedMotion": false,
+    "startMs": 762.5,
+    "closingMs": 3516.2999999821186,
+    "doneMs": 3834.699999988079,
+    "startToDoneWallMs": 3072.199999988079,
+    "startToClosingWallMs": 2753.7999999821186,
+    "playbackRate": 4.472222333333334,
+    "currentTimeAtClosing": 12.16958,
+    "duration": 13.416667,
+    "readyStateAtClosing": 4,
+    "scrollBefore": 0,
+    "scrollAfter": 480,
+    "scrollDelta": 480,
+    "screenshot": "mobile-3s-exited.png",
+    "consoleErrors": []
+  },
+  "reducedMotion": {
+    "reducedMotion": true,
+    "startMs": 731.0999999940395,
+    "closingMs": 3439.300000011921,
+    "doneMs": 3738.0999999940395,
+    "startToDoneWallMs": 3007,
+    "startToClosingWallMs": 2708.2000000178814,
+    "playbackRate": 4.472222333333334,
+    "currentTimeAtClosing": 0,
+    "duration": 13.416667,
+    "readyStateAtClosing": 4,
+    "scrollBefore": 0,
+    "scrollAfter": 480,
+    "scrollDelta": 480,
+    "screenshot": "mobile-3s-exited-reduced.png",
+    "consoleErrors": []
+  }
+}

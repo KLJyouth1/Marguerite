@@ -166,8 +166,9 @@
 // 组件是哑的：spec / catalog / preflight / 闸门裁决全部由父级（useLineWorkflow）喂进来，
 // 这里唯一合法的本地状态是"哪个抽屉开着"——那是视口，不是规格。
 // 数字一律来自后端：预演为 null 就说"尚无预演"，绝不本地补零。
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { registerWorkflowAdapter } from '@/workbench/commands/adapters'
 
 import Icon from '@/components/Icon.vue'
 import CriteriaSheet from '@/components/chat/line/CriteriaSheet.vue'
@@ -320,6 +321,19 @@ function writeStage(next: LineStage): void {
     stages: props.spec.stages.map((s) => (s.id === next.id ? next : s)),
   })
 }
+
+const commandRevision = ref(0)
+watch(() => props.spec, () => { commandRevision.value += 1 }, { deep: true })
+let unregisterWorkflow: (() => void) | null = null
+onMounted(() => {
+  unregisterWorkflow = registerWorkflowAdapter({
+    getSpec: () => props.spec,
+    setSpec: next => emit('update:spec', next),
+    getCatalog: () => props.catalog,
+    getRevision: () => commandRevision.value,
+  })
+})
+onBeforeUnmount(() => { unregisterWorkflow?.() })
 </script>
 
 <style scoped>

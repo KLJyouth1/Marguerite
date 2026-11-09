@@ -177,15 +177,9 @@ impl ReplStore {
         self.manager.is_some()
     }
 
-    /// 落盘当前历史。失败仅提示一次，不中断对话。
+    /// 自动落盘当前历史。失败仅提示一次，不中断对话。
     pub fn persist(&mut self, history: &[Message]) {
-        if history.is_empty() {
-            return;
-        }
-        let Some(manager) = self.manager.as_ref() else {
-            return;
-        };
-        if let Err(e) = manager.save_snapshot(&self.session_id, SESSION_STATE, history, 0) {
+        if let Err(e) = self.persist_checked(history) {
             if !self.warned {
                 eprintln!("[repl] 会话落盘失败：{e}（后续不再重复提示）");
                 self.warned = true;
@@ -193,12 +187,26 @@ impl ReplStore {
         }
     }
 
-    /// 列出最近会话
-    pub fn list(&self, limit: usize) -> Vec<SessionInfo> {
-        self.manager
+    /// 显式保存：把真实结果交给 `/save`，只有成功落盘才能显示“已保存”。
+    pub fn persist_checked(&self, history: &[Message]) -> Result<()> {
+        if history.is_empty() {
+            return Ok(());
+        }
+        let manager = self
+            .manager
             .as_ref()
-            .and_then(|m| m.list_sessions(limit).ok())
-            .unwrap_or_default()
+            .ok_or_else(|| anyhow::anyhow!("会话存储不可用（纯内存模式）"))?;
+        manager.save_snapshot(&self.session_id, SESSION_STATE, history, 0)?;
+        Ok(())
+    }
+
+    /// 列出最近会话；存储不可用或查询失败都显式返回错误，不冒充空列表。
+    pub fn list(&self, limit: usize) -> Result<Vec<SessionInfo>> {
+        let manager = self
+            .manager
+            .as_ref()
+            .ok_or_else(|| anyhow::anyhow!("会话存储不可用（纯内存模式）"))?;
+        manager.list_sessions(limit)
     }
 
     /// 切换到指定会话，返回其历史。
@@ -449,16 +457,24 @@ pub fn handle_slash(
                 // 空历史不落盘（避免产生无内容的会话记录），提示需与实际行为一致
                 println!("当前会话暂无消息，无需保存。");
             } else {
-                store.persist(history);
-                println!(
-                    "已保存会话 {}（{} 条消息）。",
-                    ReplStore::short_id(store.session_id()),
-                    history.len()
-                );
+                match store.persist_checked(history) {
+                    Ok(()) => println!(
+                        "已保存会话 {}（{} 条消息）。",
+                        ReplStore::short_id(store.session_id()),
+                        history.len()
+                    ),
+                    Err(e) => println!("保存失败：{e}"),
+                }
             }
         }
         "/sessions" => {
-            let sessions = store.list(10);
+            let sessions = match store.list(10) {
+                Ok(sessions) => sessions,
+                Err(e) => {
+                    println!("会话查询失败：{e}");
+                    return SlashOutcome::Continue;
+                }
+            };
             if sessions.is_empty() {
                 println!("暂无会话记录。");
             } else {
@@ -745,7 +761,7 @@ mod tests {
         let db = temp_db();
         let (mut store, _) = ReplStore::open_at(&db, None, false);
         store.persist(&[]);
-        assert!(store.list(10).is_empty(), "空历史不应产生会话记录");
+        assert!(store.list(10).unwrap().is_empty(), "空历史不应产生会话记录");
     }
 
     #[test]
@@ -783,7 +799,7 @@ mod tests {
         let (mut store, _) = ReplStore::open_at(&db, None, false);
         let mut history = vec![user("需要保存")];
         handle_slash("/save", &mut store, &mut history);
-        let sessions = store.list(10);
+        let sessions = store.list(10).unwrap();
         assert_eq!(sessions.len(), 1);
         assert_eq!(sessions[0].session_id, store.session_id());
     }
@@ -795,7 +811,7 @@ mod tests {
         let (mut store, _) = ReplStore::open_at(&db, None, false);
         let mut history: Vec<Message> = Vec::new();
         handle_slash("/save", &mut store, &mut history);
-        assert!(store.list(10).is_empty(), "空历史不应产生会话记录");
+        assert!(store.list(10).unwrap().is_empty(), "空历史不应产生会话记录");
     }
 
     #[test]
@@ -922,6 +938,23 @@ mod tests {
         handle_slash("/history", &mut store, &mut history);
         handle_slash("/sessions", &mut store, &mut history);
         assert_eq!(history.len(), 2, "只读命令不应改动历史");
+    }
+
+    #[test]
+    fn storage_failures_are_not_an_empty_list_or_a_successful_save() {
+        let store = ReplStore {
+            manager: None,
+            session_id: "memory-only".to_string(),
+            warned: false,
+        };
+        assert!(
+            store.list(10).is_err(),
+            "存储不可用不得伪装成暂无会话记录"
+        );
+        assert!(
+            store.persist_checked(&[user("未落盘")]).is_err(),
+            "未写 SQLite 不得返回保存成功"
+        );
     }
 
     #[test]

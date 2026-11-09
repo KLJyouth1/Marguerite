@@ -39,11 +39,14 @@ const CONTENT_EVENTS = new Set([
 const APPROVAL_REQUESTED_EVENTS = new Set([
   'exec.approval.requested',
   'plugin.approval.requested',
+  // Rust publishes the same pending/resolved payload on this envelope.
+  'session.event.approval',
 ])
 
 const APPROVAL_RESOLVED_EVENTS = new Set([
   'exec.approval.resolved',
   'plugin.approval.resolved',
+  'session.event.approval',
 ])
 
 export type StallSuspendReason = 'tool-running' | 'approval-pending' | 'ensemble-running' | null
@@ -252,12 +255,17 @@ export function useChatStallWatchdog(options: UseChatStallWatchdogOptions) {
     if (typeof eventName !== 'string' || !eventName) return
     const record = (payload && typeof payload === 'object' ? payload : {}) as Record<string, unknown>
 
-    if (APPROVAL_REQUESTED_EVENTS.has(eventName)) {
-      addApproval(payloadApprovalId(record))
+    const hasResolution = typeof record.resolution === 'string'
+      || typeof record.approved === 'boolean'
+    if (
+      APPROVAL_RESOLVED_EVENTS.has(eventName)
+      && (eventName !== 'session.event.approval' || hasResolution)
+    ) {
+      removeApproval(payloadApprovalId(record))
       return
     }
-    if (APPROVAL_RESOLVED_EVENTS.has(eventName)) {
-      removeApproval(payloadApprovalId(record))
+    if (APPROVAL_REQUESTED_EVENTS.has(eventName)) {
+      addApproval(payloadApprovalId(record))
       return
     }
 

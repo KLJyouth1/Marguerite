@@ -327,7 +327,15 @@ impl CredentialsStore {
         std::fs::rename(&tmp, &self.path).map_err(|e| format!("台账落盘失败: {e}"))?;
         // 台账里有加密后的密钥与**明文**的 Grant 载荷（授权范围/租约等），
         // 与 `.env` 同级看待：只有属主可读写。
-        let _ = crate::persistence::harden_private_file(&self.path);
+        // 台账含加密密钥与**明文** Grant 载荷，权限加固失败必须留痕：
+        // 静默放过会让文件保持默认 ACL（可能对同组/其他用户可读）。
+        if let Err(error) = crate::persistence::harden_private_file(&self.path) {
+            tracing::warn!(
+                path = %self.path.display(),
+                error = %error,
+                "凭据台账权限加固失败：文件可能仍对同组或其他用户可读"
+            );
+        }
         Ok(())
     }
 }

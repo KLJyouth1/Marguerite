@@ -64,14 +64,22 @@ function taskCostState() {
 
 function queueState() {
   return [
-    { id: 'q-1', title: '写周报', status: 'running', step: 2, total: 4 },
-    { id: 'q-2', title: '整理发票', status: 'queued' },
-    { id: 'q-3', title: '生成图表', status: 'paused' },
+    { id: 'q-1', title: '写周报', goal: '完成周报', mode: 'safe', session: 's1', status: 'running', priority: 5, created_at_ms: 1, updated_at_ms: 2, error: null },
+    { id: 'q-2', title: '整理发票', goal: '整理发票', mode: 'safe', session: 's1', status: 'queued', priority: 4, created_at_ms: 2, updated_at_ms: 2, error: null },
+    { id: 'q-3', title: '生成图表', goal: '生成图表', mode: 'full', session: 's2', status: 'paused', priority: 3, created_at_ms: 3, updated_at_ms: 3, error: null },
   ]
 }
 
 function trustState() {
-  return { ok: true, current: 'medium', persist: false, levels: ['low', 'medium', 'high'] }
+  return [{
+    id: 'trust-1',
+    level: 'high',
+    level_label: '永久信任',
+    tool: 'shell_exec',
+    mode: null,
+    session: 'default',
+    granted_at_ms: 1,
+  }]
 }
 
 function tierState() {
@@ -105,12 +113,10 @@ function makeRpcCall() {
         return budgetState()
       case 'usage.taskCost':
         return taskCostState()
-      case 'task.queue.list':
-      case 'task_queue.list':
+      case 'queue.list':
         return { items: queueState() }
-      case 'trust.get':
-      case 'trust.current':
-        return trustState()
+      case 'trust.list':
+        return { entries: trustState() }
       case 'model.tier.get':
         return tierState()
       case 'model.tier.set':
@@ -178,8 +184,8 @@ const M3_COMPONENTS: Array<{ file: string; methods: string[] }> = [
   { file: 'RecentActivityPanel', methods: ['activity.recent'] },
   { file: 'BudgetPanel', methods: ['usage.budget.get', 'usage.budget.set'] },
   { file: 'TaskCostPanel', methods: ['usage.taskCost', 'activity.recent'] },
-  { file: 'TaskQueuePanel', methods: ['task.queue.list', 'activity.recent'] },
-  { file: 'TrustCalibrationPanel', methods: ['trust.get', 'trust.set'] },
+  { file: 'TaskQueuePanel', methods: ['queue.list'] },
+  { file: 'TrustCalibrationPanel', methods: ['trust.list'] },
   { file: 'TierLedgerPanel', methods: ['model.tier.get', 'model.tier.set'] },
 ]
 
@@ -211,6 +217,14 @@ describe('M3-E3 WebUI axe 合规扫描 (WCAG A/AA)', () => {
       })
     })
   }
+
+  it('队列与信任夹具走真实 RPC 并渲染非空表格', async () => {
+    const queue = await mountComponent('TaskQueuePanel', ['queue.list'])
+    expect(queue.el.querySelectorAll('.queue-table tbody tr')).toHaveLength(3)
+
+    const trust = await mountComponent('TrustCalibrationPanel', ['trust.list'])
+    expect(trust.el.querySelectorAll('.trust-table tbody tr')).toHaveLength(1)
+  })
 
   it('M3 时间线组件渲染语义结构（ol + time + role=alert 错误提示）', async () => {
     const { el } = await mountComponent('RecentActivityPanel', ['activity.recent'])

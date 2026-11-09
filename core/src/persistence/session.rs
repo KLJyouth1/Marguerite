@@ -332,11 +332,16 @@ impl SessionManager {
 
         let tx = db.unchecked_transaction()?;
         {
-            // COALESCE 保留已有 project_path：无归属的调用（INSERT OR REPLACE 会重置未列出的列）
-            // 不得把曾绑定的项目会话抹成 NULL，否则会话重启后掉进「最近」栏。
+            // INSERT OR REPLACE 会重置未列出的列；项目归属与会话级预算必须沿用旧行。
             tx.execute(
-                "INSERT OR REPLACE INTO sessions (session_id, summary, state, message_count, tokens_used, created_at, updated_at, project_path, agent_id)
-                 VALUES (?1, ?2, ?3, ?4, ?5, COALESCE((SELECT created_at FROM sessions WHERE session_id = ?1), ?6), ?6, COALESCE((SELECT project_path FROM sessions WHERE session_id = ?1), NULL), COALESCE((SELECT agent_id FROM sessions WHERE session_id = ?1), NULL))",
+                "INSERT OR REPLACE INTO sessions (session_id, summary, state, message_count, tokens_used, created_at, updated_at, project_path, project_paths, agent_id, reasoning_effort, context_window)
+                 VALUES (?1, ?2, ?3, ?4, ?5,
+                         COALESCE((SELECT created_at FROM sessions WHERE session_id = ?1), ?6), ?6,
+                         COALESCE((SELECT project_path FROM sessions WHERE session_id = ?1), NULL),
+                         COALESCE((SELECT project_paths FROM sessions WHERE session_id = ?1), NULL),
+                         COALESCE((SELECT agent_id FROM sessions WHERE session_id = ?1), NULL),
+                         COALESCE((SELECT reasoning_effort FROM sessions WHERE session_id = ?1), NULL),
+                         COALESCE((SELECT context_window FROM sessions WHERE session_id = ?1), NULL))",
                 rusqlite::params![session_id, summary, state, message_count as i32, tokens, now],
             )?;
 
@@ -390,8 +395,13 @@ impl SessionManager {
         let tx = db.unchecked_transaction()?;
         {
             tx.execute(
-                "INSERT OR REPLACE INTO sessions (session_id, summary, state, message_count, tokens_used, created_at, updated_at, project_path, agent_id)
-                 VALUES (?1, ?2, ?3, ?4, ?5, COALESCE((SELECT created_at FROM sessions WHERE session_id = ?1), ?6), ?6, ?7, COALESCE((SELECT agent_id FROM sessions WHERE session_id = ?1), NULL))",
+                "INSERT OR REPLACE INTO sessions (session_id, summary, state, message_count, tokens_used, created_at, updated_at, project_path, project_paths, agent_id, reasoning_effort, context_window)
+                 VALUES (?1, ?2, ?3, ?4, ?5,
+                         COALESCE((SELECT created_at FROM sessions WHERE session_id = ?1), ?6), ?6, ?7,
+                         COALESCE((SELECT project_paths FROM sessions WHERE session_id = ?1), NULL),
+                         COALESCE((SELECT agent_id FROM sessions WHERE session_id = ?1), NULL),
+                         COALESCE((SELECT reasoning_effort FROM sessions WHERE session_id = ?1), NULL),
+                         COALESCE((SELECT context_window FROM sessions WHERE session_id = ?1), NULL))",
                 rusqlite::params![session_id, summary, state, message_count as i32, tokens, now, project_path],
             )?;
 
@@ -1766,12 +1776,11 @@ mod tests {
     /// manager 仍持有 sessions.db，收尾的 `remove_dir_all` 静默失败，下一轮就把
     /// 上一轮的数据当成自己的初始状态（实测 `touch_session` 之后读到旧标题）。
     fn setup_manager(name: &str) -> (SessionManager, PathBuf) {
-        static SEQ: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        // 独立 UUID 目录：PID 可能被复用，而失败展开时旧连接会让目录清理失败。
         let tmp_dir = std::env::temp_dir().join(format!(
-            "marguerite_test_{}_{}_{}",
+            "marguerite_test_{}_{}",
             name,
-            std::process::id(),
-            SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+            uuid::Uuid::new_v4()
         ));
         std::fs::create_dir_all(&tmp_dir).unwrap();
         let db_path = tmp_dir.join("sessions.db");
@@ -2180,6 +2189,52 @@ mod tests {
         assert_eq!(info.message_count, 1); // 消息被覆盖重建，仍为 1 条
         assert_eq!(info.summary, "b");
 
+        std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
+    }
+
+    #[test]
+    fn save_snapshots_preserve_workspace_and_reasoning_settings() {
+        let (mut manager, tmp_dir) = setup_manager("ss_preserve_settings");
+
+        manager.save_snapshot("plain", "idle", &[], 0).unwrap();
+        manager
+            .bind_projects("plain", &["D:/proj/a".into(), "D:/proj/b".into()])
+            .unwrap();
+        manager
+            .set_reasoning_settings("plain", Some("deep"), Some(65_536))
+            .unwrap();
+        manager.save_snapshot("plain", "idle", &[], 0).unwrap();
+        assert_eq!(
+            manager.project_paths_of("plain").unwrap(),
+            vec!["D:/proj/a".to_string(), "D:/proj/b".to_string()]
+        );
+        assert_eq!(
+            manager.get_reasoning_settings("plain").unwrap(),
+            (Some("deep".into()), Some(65_536))
+        );
+
+        manager
+            .save_snapshot_for_project("scoped", "D:/proj/c", "idle", &[], 0)
+            .unwrap();
+        manager
+            .bind_projects("scoped", &["D:/proj/c".into(), "D:/proj/d".into()])
+            .unwrap();
+        manager
+            .set_reasoning_settings("scoped", Some("max"), Some(131_072))
+            .unwrap();
+        manager
+            .save_snapshot_for_project("scoped", "D:/proj/c", "idle", &[], 0)
+            .unwrap();
+        assert_eq!(
+            manager.project_paths_of("scoped").unwrap(),
+            vec!["D:/proj/c".to_string(), "D:/proj/d".to_string()]
+        );
+        assert_eq!(
+            manager.get_reasoning_settings("scoped").unwrap(),
+            (Some("max".into()), Some(131_072))
+        );
+
+        drop(manager);
         std::fs::remove_dir_all(&tmp_dir).unwrap_or(());
     }
 

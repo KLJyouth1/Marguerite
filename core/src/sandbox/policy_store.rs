@@ -35,6 +35,32 @@ pub const POLICY_VERSION_CONFLICT: &str = "POLICY_VERSION_CONFLICT";
 
 /// 执行层专用段落键（webui 忽略未知键；`to_typed` 优先读它）。
 pub const EXECUTION_SECTION: &str = "execution";
+/// 既有策略不可读或不是合法 JSON；不得用默认允许策略顶替。
+pub const POLICY_READ_FAILED: &str = "SANDBOX_POLICY_READ_FAILED";
+/// 默认策略或更新后的策略未能真实落盘。
+pub const POLICY_SAVE_FAILED: &str = "SANDBOX_POLICY_SAVE_FAILED";
+
+#[derive(Debug)]
+struct PolicyReadError {
+    code: &'static str,
+    message: String,
+}
+
+impl PolicyReadError {
+    fn read(path: &Path, error: impl std::fmt::Display) -> Self {
+        Self {
+            code: POLICY_READ_FAILED,
+            message: format!("读取沙箱策略失败 {}：{}", path.display(), error),
+        }
+    }
+
+    fn save(path: &Path, error: impl std::fmt::Display) -> Self {
+        Self {
+            code: POLICY_SAVE_FAILED,
+            message: format!("保存默认沙箱策略失败 {}：{}", path.display(), error),
+        }
+    }
+}
 
 /// 默认策略（对齐 webui `SandboxPolicy` 契约）
 fn default_policy() -> Value {
@@ -48,7 +74,6 @@ fn default_policy() -> Value {
         },
         "commands": {
             "requireApprovalPrefixes": [],
-            "autoAllowPrefixes": [],
             "systemTools": "auto",
         },
         "network": {
@@ -63,6 +88,13 @@ fn default_policy() -> Value {
             "gitBash": true,
         },
     })
+}
+
+fn without_auto_allow_prefixes(mut policy: Value) -> Value {
+    if let Some(commands) = policy.get_mut("commands").and_then(Value::as_object_mut) {
+        commands.remove("autoAllowPrefixes");
+    }
+    policy
 }
 
 /// 被 `runtimes` 段管理的解释器/工具链名（与 webui `runtimes` 键一一对应）。
@@ -211,7 +243,7 @@ pub fn from_typed(tier: &SandboxPolicy, tight: &SandboxTightening, base: Option<
         "policy": serde_json::to_value(tier).unwrap_or(Value::Null),
         "extraWritableRoots": json!(from_pathbufs(&tight.extra_writable_roots)),
     });
-    out
+    without_auto_allow_prefixes(out)
 }
 
 fn to_pathbufs(arr: &[Value]) -> Vec<PathBuf> {
@@ -263,10 +295,13 @@ impl SandboxPolicyStore {
         }
     }
 
-    fn load(&self) -> Value {
+    fn load(&self) -> Result<Value, PolicyReadError> {
         match std::fs::read_to_string(&self.path) {
-            Ok(raw) => serde_json::from_str(&raw).unwrap_or_else(|_| default_policy()),
-            Err(_) => default_policy(),
+            Ok(raw) => serde_json::from_str(&raw)
+                .map(without_auto_allow_prefixes)
+                .map_err(|error| PolicyReadError::read(&self.path, error)),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(default_policy()),
+            Err(error) => Err(PolicyReadError::read(&self.path, error)),
         }
     }
 
@@ -277,26 +312,45 @@ impl SandboxPolicyStore {
         std::fs::write(&self.path, serde_json::to_string_pretty(policy)?)
     }
 
-    /// 读取当前策略（未落盘时返回默认并写盘）
-    pub fn read(&self) -> Value {
-        let policy = self.load();
+    /// 读取当前策略；只有文件确实不存在时才物化默认策略。
+    /// 既有文件不可读/损坏与默认策略落盘失败都保留为不同错误，绝不静默换成默认放行。
+    fn try_read(&self) -> Result<Value, PolicyReadError> {
+        let policy = self.load()?;
         if !self.path.exists() {
-            let _ = self.save(&policy);
+            self.save(&policy)
+                .map_err(|error| PolicyReadError::save(&self.path, error))?;
         }
-        policy
+        Ok(policy)
     }
 
-    /// 无条件保存策略（返回新的 policyVersion）
-    pub fn save_policy(&self, mut policy: Value) -> Value {
+    /// 读取策略或返回显式结构化错误。执行出网闸门使用 `try_read` 并 fail-closed；
+    /// 版本更新也使用 `try_read`，避免把损坏文件覆盖成一份看似成功的新策略。
+    pub fn read(&self) -> Value {
+        match self.try_read() {
+            Ok(policy) => policy,
+            Err(error) => json!({
+                "ok": false,
+                "code": error.code,
+                "error": error.message,
+            }),
+        }
+    }
+
+    /// 无条件保存策略；只有落盘成功才返回新的 policyVersion。
+    pub fn save_policy(&self, mut policy: Value) -> Result<Value, String> {
+        policy = without_auto_allow_prefixes(policy);
         let version = policy["policyVersion"].as_u64().unwrap_or(1) + 1;
         policy["policyVersion"] = json!(version);
-        let _ = self.save(&policy);
-        policy
+        self.save(&policy)
+            .map_err(|e| format!("保存沙箱策略失败 {}：{}", self.path.display(), e))?;
+        Ok(policy)
     }
 
     /// 版本化更新：basePolicyVersion 不匹配 → POLICY_VERSION_CONFLICT（携带 currentPolicy）
     pub fn update(&self, base_version: u64, policy: Value) -> Result<Value, String> {
-        let current = self.read();
+        let current = self
+            .try_read()
+            .map_err(|error| format!("{}|{}", error.code, error.message))?;
         let current_version = current["policyVersion"].as_u64().unwrap_or(1);
         if current_version != base_version {
             return Err(format!(
@@ -304,7 +358,7 @@ impl SandboxPolicyStore {
                 serde_json::to_string(&current).unwrap_or_else(|_| "{}".into())
             ));
         }
-        Ok(self.save_policy(policy))
+        self.save_policy(policy)
     }
 
     /// defaults 视图（builtinDenyWritePaths / runtimeTarget / runtimeVersions）
@@ -317,30 +371,135 @@ impl SandboxPolicyStore {
     }
 }
 
-fn store() -> &'static Mutex<SandboxPolicyStore> {
-    static STORE: OnceLock<Mutex<SandboxPolicyStore>> = OnceLock::new();
-    STORE.get_or_init(|| Mutex::new(SandboxPolicyStore::new(&Config::data_dir())))
+fn store_lock() -> &'static Mutex<()> {
+    static STORE_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+    STORE_LOCK.get_or_init(|| Mutex::new(()))
 }
 
 /// `sandbox.policy.get`
 pub fn policy_get() -> Value {
-    store().lock().unwrap_or_else(|e| e.into_inner()).read()
+    let _guard = store_lock().lock().unwrap_or_else(|e| e.into_inner());
+    let store = SandboxPolicyStore::new(&Config::data_dir());
+    match store.try_read() {
+        Ok(policy) => policy,
+        Err(error) => json!({
+            "ok": false,
+            "code": error.code,
+            "error": error.message,
+        }),
+    }
 }
 
 /// `sandbox.policy.defaults`
 pub fn policy_defaults() -> Value {
-    store()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .defaults_view()
+    let _guard = store_lock().lock().unwrap_or_else(|e| e.into_inner());
+    SandboxPolicyStore::new(&Config::data_dir()).defaults_view()
 }
 
 /// `sandbox.policy.update`：成功返回新策略；版本冲突返回含 `POLICY_VERSION_CONFLICT` 前缀的 Err
 pub fn policy_update(base_version: u64, policy: Value) -> Result<Value, String> {
-    store()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .update(base_version, policy)
+    let _guard = store_lock().lock().unwrap_or_else(|e| e.into_inner());
+    SandboxPolicyStore::new(&Config::data_dir()).update(base_version, policy)
+}
+
+/// Rust 模型与工具请求的统一出网闸门。
+///
+/// 每次请求都重新读取策略，不能只在 HTTP client 创建时判断：共享 client 缓存、
+/// 长连接与运行中修改开关都必须遵守同一份当前策略。
+pub mod egress_guard {
+    use super::{Config, SandboxPolicyStore};
+
+    pub const CODE: &str = "SANDBOX_NETWORK_BLOCKED";
+    pub const MESSAGE: &str =
+        "网络访问已被沙箱策略禁用；请在设置 → 沙箱 → 网络中调整策略后重试";
+
+    pub const POLICY_UNAVAILABLE_CODE: &str = "SANDBOX_POLICY_UNAVAILABLE";
+    pub const POLICY_UNAVAILABLE_MESSAGE: &str =
+        "沙箱策略读取或默认物化失败；已按失败关闭阻止出网，请先修复策略文件";
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct NetworkBlocked {
+        code: &'static str,
+        message: &'static str,
+    }
+
+    impl NetworkBlocked {
+        const fn network_disabled() -> Self {
+            Self {
+                code: CODE,
+                message: MESSAGE,
+            }
+        }
+
+        const fn policy_unavailable() -> Self {
+            Self {
+                code: POLICY_UNAVAILABLE_CODE,
+                message: POLICY_UNAVAILABLE_MESSAGE,
+            }
+        }
+
+        pub const fn code(self) -> &'static str {
+            self.code
+        }
+
+        pub const fn message(self) -> &'static str {
+            self.message
+        }
+    }
+
+    impl std::fmt::Display for NetworkBlocked {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            write!(f, "{}: {}", self.code, self.message)
+        }
+    }
+
+    impl std::error::Error for NetworkBlocked {}
+
+    #[cfg(test)]
+    thread_local! {
+        static DATA_DIR_OVERRIDE: std::cell::RefCell<Option<std::path::PathBuf>> = const { std::cell::RefCell::new(None) };
+    }
+
+    /// 测试线程独立的策略目录；避免临时 `blockAllNetwork` 经进程环境变量误伤其它用例。
+    #[cfg(test)]
+    pub(crate) fn set_data_dir_for_test(
+        path: Option<std::path::PathBuf>,
+    ) -> Option<std::path::PathBuf> {
+        DATA_DIR_OVERRIDE.with(|cell| std::mem::replace(&mut *cell.borrow_mut(), path))
+    }
+
+    fn data_dir() -> std::path::PathBuf {
+        #[cfg(test)]
+        if let Some(dir) = DATA_DIR_OVERRIDE.with(|cell| cell.borrow().clone()) {
+            return dir;
+        }
+        Config::data_dir()
+    }
+
+    /// 在真实请求发送前调用；开启或策略不可信时返回统一错误，不发起 DNS/TCP 请求。
+    pub fn check() -> Result<(), NetworkBlocked> {
+        let store = SandboxPolicyStore::new(&data_dir());
+        let policy = match store.try_read() {
+            Ok(policy) => policy,
+            Err(error) => {
+                tracing::warn!(
+                    code = error.code,
+                    error = %error.message,
+                    "沙箱策略不可用，出网按失败关闭处理"
+                );
+                return Err(NetworkBlocked::policy_unavailable());
+            }
+        };
+        let blocked = policy
+            .pointer("/network/blockAllNetwork")
+            .and_then(serde_json::Value::as_bool)
+            .unwrap_or(false);
+        if blocked {
+            Err(NetworkBlocked::network_disabled())
+        } else {
+            Ok(())
+        }
+    }
 }
 
 /// `sandbox.run_mode.preference.get / set` 落盘（`data_dir/run-mode.json`）
@@ -358,10 +517,22 @@ pub fn run_mode_set(mode: &str) -> Value {
     let mode = if mode == "safe" { "safe" } else { "full" };
     let path = Config::data_dir().join("run-mode.json");
     if let Some(dir) = path.parent() {
-        let _ = std::fs::create_dir_all(dir);
+        if let Err(e) = std::fs::create_dir_all(dir) {
+            return json!({
+                "ok": false,
+                "code": "SANDBOX_RUN_MODE_SAVE_FAILED",
+                "error": format!("创建运行模式目录失败 {}：{}", dir.display(), e),
+            });
+        }
     }
-    let _ = std::fs::write(&path, json!({ "runMode": mode }).to_string());
-    json!({ "runMode": mode, "source": "config" })
+    if let Err(e) = std::fs::write(&path, json!({ "runMode": mode }).to_string()) {
+        return json!({
+            "ok": false,
+            "code": "SANDBOX_RUN_MODE_SAVE_FAILED",
+            "error": format!("保存运行模式失败 {}：{}", path.display(), e),
+        });
+    }
+    json!({ "ok": true, "runMode": mode, "source": "config" })
 }
 
 #[cfg(test)]
@@ -401,6 +572,108 @@ mod tests {
         // 再读应持久化
         let s2 = SandboxPolicyStore::new(&dir);
         assert_eq!(s2.read()["policyVersion"], 2);
+    }
+
+    #[test]
+    fn auto_allow_prefixes_are_removed_from_policy_surface() {
+        let mut policy = default_policy();
+        policy["commands"]["autoAllowPrefixes"] = json!([["git", "push"]]);
+        assert!(default_policy()["commands"].get("autoAllowPrefixes").is_none());
+
+        let dir = std::env::temp_dir().join(format!("mgt-pstore-auto-{}", uuid::Uuid::new_v4()));
+        let store = SandboxPolicyStore::new(&dir);
+        let saved = store.update(1, policy.clone()).unwrap();
+        assert!(saved["commands"].get("autoAllowPrefixes").is_none());
+        let raw = std::fs::read_to_string(dir.join("sandbox-policy.json")).unwrap();
+        assert!(!raw.contains("autoAllowPrefixes"));
+        assert!(SandboxPolicyStore::new(&dir).read()["commands"]
+            .get("autoAllowPrefixes")
+            .is_none());
+
+        let projected = from_typed(
+            &crate::sandbox::policy::SandboxPolicy::default(),
+            &crate::sandbox::policy::SandboxTightening::default(),
+            Some(&policy),
+        );
+        assert!(projected["commands"].get("autoAllowPrefixes").is_none());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn test_update_read_failure_does_not_bump_version() {
+        let dir = crate::tests::test_serialization::unique_temp_path("policy-save-failure");
+        std::fs::create_dir_all(dir.join("sandbox-policy.json")).unwrap();
+        let store = SandboxPolicyStore::new(&dir);
+        let result = store.update(1, default_policy());
+        assert!(result.is_err(), "读取失败不得返回递增后的策略：{result:?}");
+        let current = store.read();
+        assert_eq!(current["ok"], false);
+        assert_eq!(current["code"], POLICY_READ_FAILED);
+        assert!(current["policyVersion"].is_null(), "失败面不得伪造版本：{current}");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn policy_get_reports_default_materialization_failure() {
+        let _serial = crate::tests::test_serialization::lock_blocking();
+        let dir = crate::tests::test_serialization::unique_temp_path("policy-read-save");
+        std::fs::write(&dir, "not a directory").unwrap();
+        let data_dir = crate::tests::test_serialization::EnvVarGuard::set("MARGUERITE_DATA_DIR", &dir);
+        let result = policy_get();
+        drop(data_dir);
+        std::fs::remove_file(&dir).unwrap();
+
+        assert_eq!(result["ok"], false, "默认策略落盘失败不得被静默吞掉：{result}");
+        assert_eq!(result["code"], "SANDBOX_POLICY_SAVE_FAILED");
+        assert!(result["error"].as_str().is_some_and(|e| !e.is_empty()));
+    }
+
+    #[test]
+    fn corrupt_policy_is_an_error_and_update_does_not_overwrite_it() {
+        let dir = crate::tests::test_serialization::unique_temp_path("policy-corrupt");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("sandbox-policy.json");
+        std::fs::write(&path, "{not-json").unwrap();
+        let store = SandboxPolicyStore::new(&dir);
+
+        let current = store.read();
+        assert_eq!(current["ok"], false);
+        assert_eq!(current["code"], POLICY_READ_FAILED);
+        let err = store.update(1, default_policy()).unwrap_err();
+        assert!(err.starts_with(POLICY_READ_FAILED), "{err}");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "{not-json");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn egress_fails_closed_when_policy_is_unreadable() {
+        let dir = crate::tests::test_serialization::unique_temp_path("policy-egress-corrupt");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("sandbox-policy.json"), "{not-json").unwrap();
+        let previous = egress_guard::set_data_dir_for_test(Some(dir.clone()));
+        let rejection = egress_guard::check().expect_err("策略不可读时不得发起出网");
+        egress_guard::set_data_dir_for_test(previous);
+
+        assert_eq!(rejection.code(), egress_guard::POLICY_UNAVAILABLE_CODE);
+        assert!(rejection.to_string().contains("失败关闭"));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn run_mode_set_reports_write_failure() {
+        let _serial = crate::tests::test_serialization::lock_blocking();
+        let dir = crate::tests::test_serialization::unique_temp_path("run-mode-save");
+        std::fs::create_dir_all(&dir).unwrap();
+        let data_dir = crate::tests::test_serialization::EnvVarGuard::set("MARGUERITE_DATA_DIR", &dir);
+        std::fs::create_dir_all(dir.join("run-mode.json")).unwrap();
+        let result = run_mode_set("safe");
+        let persisted = run_mode_get();
+        drop(data_dir);
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        assert_eq!(result["ok"], false, "写盘失败不得冒充成功：{result}");
+        assert_eq!(result["code"], "SANDBOX_RUN_MODE_SAVE_FAILED");
+        assert_eq!(persisted["runMode"], "full");
     }
 
     /// Windows 专属：`builtin_deny_write_paths()` 按 `USERPROFILE` 拼 Windows 相对路径，

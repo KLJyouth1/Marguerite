@@ -343,7 +343,7 @@ fn ensure_column(
     let existing: Vec<String> = {
         let mut stmt = db.prepare("PRAGMA table_info(trust_entries)")?;
         let rows = stmt.query_map([], |row| row.get::<_, String>(1))?;
-        rows.filter_map(Result::ok).collect()
+        rows.collect::<Result<Vec<_>, _>>()?
     };
     if !existing.iter().any(|c| c == name) {
         db.execute_batch(&format!("ALTER TABLE trust_entries ADD COLUMN {name} {ty}"))?;
@@ -362,17 +362,16 @@ fn mode_inner(m: &Option<String>) -> Option<&str> {
 impl TrustStore {
     /// 持久化全部条目到 SQLite（Low/High 落盘；Medium 仅内存不落盘）。
     pub fn persist(&self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        let db = open_db()?;
+        let mut db = open_db()?;
+        let tx = db.transaction()?;
+        // 全量镜像而非只 upsert：否则 revoke/revoke_all 之后旧授权仍会被恢复。
+        // 任一插入失败都会回滚事务，磁盘保持写入前状态。
+        tx.execute("DELETE FROM trust_entries", [])?;
         for e in self.entries.iter().filter(|e| e.level.persists()) {
-            db.execute(
+            tx.execute(
                 "INSERT INTO trust_entries
                     (id, level, tool, mode, session, granted_at_ms, args_fingerprint, expires_at_ms)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
-                 ON CONFLICT(id) DO UPDATE SET
-                    level=excluded.level, tool=excluded.tool, mode=excluded.mode,
-                    session=excluded.session, granted_at_ms=excluded.granted_at_ms,
-                    args_fingerprint=excluded.args_fingerprint,
-                    expires_at_ms=excluded.expires_at_ms",
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
                 rusqlite::params![
                     e.id,
                     level_str(e.level),
@@ -385,6 +384,7 @@ impl TrustStore {
                 ],
             )?;
         }
+        tx.commit()?;
         Ok(())
     }
 
@@ -398,10 +398,20 @@ impl TrustStore {
                  FROM trust_entries",
             )?;
             let rows = stmt.query_map([], |row| {
+                let raw_level = row.get::<_, String>(1)?;
+                let level = TrustLevel::from_key(&raw_level).ok_or_else(|| {
+                    rusqlite::Error::FromSqlConversionFailure(
+                        1,
+                        rusqlite::types::Type::Text,
+                        Box::new(std::io::Error::new(
+                            std::io::ErrorKind::InvalidData,
+                            format!("未知信任档位 `{raw_level}`"),
+                        )),
+                    )
+                })?;
                 Ok(TrustEntry {
                     id: row.get::<_, String>(0)?,
-                    level: TrustLevel::from_key(&row.get::<_, String>(1)?)
-                        .unwrap_or(TrustLevel::Low),
+                    level,
                     tool: row.get::<_, String>(2)?,
                     mode: row.get::<_, Option<String>>(3)?,
                     session: row.get::<_, String>(4)?,
@@ -410,7 +420,7 @@ impl TrustStore {
                     expires_at_ms: row.get::<_, Option<i64>>(7)?,
                 })
             })?;
-            rows.filter_map(Result::ok).collect()
+            rows.collect::<Result<Vec<_>, _>>()?
         };
         let now = chrono::Utc::now().timestamp_millis();
         let mut loaded = 0usize;
@@ -533,6 +543,39 @@ mod tests {
         assert_eq!(s2.is_trusted("delete_folder", "agent", "other_sess"), Some(TrustLevel::High));
         let _ = tdb;
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn revoke_persist_removes_authorization_from_database() {
+        let _g = lock_tests();
+        let (_tdb, _path, _db_env) = with_temp_db("revoke-persist");
+        let mut s = TrustStore::new();
+        let id = s.grant(TrustLevel::High, "delete", None, "sess_revoke");
+        s.persist().unwrap();
+        assert!(s.revoke(&id));
+        s.persist().unwrap();
+
+        let mut restored = TrustStore::new();
+        assert_eq!(restored.restore().unwrap(), 0, "撤销后不得再从数据库恢复授权");
+        assert!(restored.is_trusted("delete", "agent", "sess_revoke").is_none());
+    }
+
+    #[test]
+    fn unknown_trust_level_is_an_error_not_a_low_grant() {
+        let _g = lock_tests();
+        let (_tdb, path, _db_env) = with_temp_db("unknown-level");
+        let mut s = TrustStore::new();
+        s.grant(TrustLevel::High, "delete", None, "sess_bad");
+        s.persist().unwrap();
+        let db = rusqlite::Connection::open(&path).unwrap();
+        db.execute("UPDATE trust_entries SET level = 'mystery'", [])
+            .unwrap();
+        drop(db);
+
+        let mut restored = TrustStore::new();
+        let err = restored.restore().expect_err("未知档位必须使恢复失败");
+        assert!(format!("{err:?}").contains("未知信任档位"), "{err:?}");
+        assert!(restored.is_empty());
     }
 
     #[test]

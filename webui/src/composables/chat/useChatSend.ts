@@ -28,7 +28,11 @@ import type {
   PendingQueueOwnerContext,
 } from '@/composables/chat/useChatPendingQueue'
 import { recordSessionNavigationDiag } from '@/utils/chat/sessionNavigationDiag'
-import { clearContextRefs, snapshotContextRefs } from '@/composables/chat/contextRefs'
+import {
+  clearContextRefs,
+  snapshotCapabilityRefs,
+  snapshotMaterialRefs,
+} from '@/composables/chat/contextRefs'
 import {
   hasSendableModelInputImageAttachment,
   isSendableAttachment,
@@ -390,6 +394,10 @@ export interface UseChatSendOptions {
    * 表现为「关了还在深度思考」。显式每轮覆盖是唯一不会留残留的写法。
    */
   reasoningEffort?: Readonly<Ref<EffortLevel>>
+  /** Long/Code 自动升 deep；手动档始终优先。 */
+  effortAutoUpgrade?: Readonly<Ref<boolean>>
+  /** 用户是否显式调过档位；false 才允许自动升档。 */
+  effortManual?: Readonly<Ref<boolean>>
   elevatedMode: Ref<string>
   runMode: Ref<SandboxRunMode>
   pendingAttachments: Ref<Attachment[]>
@@ -1252,6 +1260,29 @@ export function useChatSend(options: UseChatSendOptions) {
     })
   }
 
+  /** 进程重开后没有内存 SendAttempt：走服务端真实续跑，不新造用户消息。 */
+  async function resumeInterruptedTurn(): Promise<ChatSendOutcome> {
+    const key = options.sessionKey.value
+    if (!key) return 'not_sent'
+    try {
+      const response = await options.rpc.call('chat.retry', { sessionKey: key }) as ChatSendResponse
+      const taskId = String(response?.task_id || response?.taskId || '').trim()
+      if (taskId) options.activeStreamTaskId.value = taskId
+      options.activeStreamSessionKey.value = key
+      options.aborted.value = false
+      options.onTurnStarted?.()
+      options.stream.startStreaming()
+      options.stream.showThinkingIndicator()
+      options.scheduleHistorySync()
+      return 'accepted'
+    } catch (error) {
+      // 断点仍保留在服务端；调用方展示失败并允许再次点击，绝不重发用户消息。
+      // 留痕是为了区分「用户主动取消」与「恢复请求真失败」。
+      console.warn('useChatSend: resume interrupted turn failed', error)
+      return 'retryable_failure'
+    }
+  }
+
   async function onSend(invocation: {
     bypassSlashCommand?: boolean
     composerText?: string
@@ -1677,6 +1708,8 @@ export function useChatSend(options: UseChatSendOptions) {
       if (forkBeforeMessageId) params.forkBeforeMessageId = forkBeforeMessageId
       if (options.reasoningEffort?.value) {
         params.effort = options.reasoningEffort.value
+        params.effortAutoUpgrade = options.effortAutoUpgrade?.value ?? true
+        params.effortManual = options.effortManual?.value ?? true
         // `thinking` 与 `effort` 同源冗余：保留它只为兼容仍读 `thinking` 的旧编排路径
         // （服务端优先级 effort > thinking，两值一致时无副作用）。
         params.thinking = options.reasoningEffort.value !== 'off'
@@ -1687,8 +1720,11 @@ export function useChatSend(options: UseChatSendOptions) {
         params.displayText = userText
         params.attachments = attachmentsToSend.map(serializeSendableAttachment)
       }
-      // 「@」引用：快照进本轮参数。发送成功后清空（失败保留，重试沿用同一份 params）。
-      const contextRefs = snapshotContextRefs()
+      // 能力与材料引用共用输入框实体，但走不同协议字段和 core 消费路径。
+      // 发送成功后统一清空；失败保留，重试沿用同一份 params。
+      const capabilityRefs = snapshotCapabilityRefs()
+      if (capabilityRefs.length > 0) params.capabilityRefs = capabilityRefs
+      const contextRefs = snapshotMaterialRefs()
       if (contextRefs.length > 0) params.contextRefs = contextRefs
       attempt = {
         clientRequestId: params.clientRequestId!,
@@ -2643,6 +2679,7 @@ export function useChatSend(options: UseChatSendOptions) {
   return {
     onSend,
     retryLastSend,
+    resumeInterruptedTurn,
     onStop,
     sendQueuedSteer,
     sendQueuedFollowup,

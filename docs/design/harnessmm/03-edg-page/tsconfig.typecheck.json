@@ -1,0 +1,16 @@
+{
+  "extends": "../../../../webui/tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "baseUrl": "../../../../webui",
+    "paths": {
+      "vue": ["./node_modules/vue"],
+      "@/*": ["./src/*"]
+    }
+  },
+  "include": [
+    "EdgDecisionWorkbench.vue",
+    "typecheck-host.ts"
+  ],
+  "references": []
+}

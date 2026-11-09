@@ -18,16 +18,16 @@ def _as_tuple_of_dicts(value: Any) -> tuple[dict[str, Any], ...]:
     return tuple(item for item in value if isinstance(item, dict))
 
 
-def _load_rule(path: resources.abc.Traversable) -> Rule | None:
+def _load_rule(path: resources.abc.Traversable) -> Rule:
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
-    except Exception:
-        return None
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"could not load tokenjuice rule resource: {path}") from exc
     if not isinstance(raw, dict):
-        return None
+        raise ValueError(f"tokenjuice rule resource must contain an object: {path}")
     rule_id = raw.get("id")
     if not isinstance(rule_id, str) or not rule_id:
-        return None
+        raise ValueError(f"tokenjuice rule resource is missing a non-empty id: {path}")
     family = raw.get("family")
     on_empty = raw.get("onEmpty")
     counter_source = raw.get("counterSource")
@@ -60,7 +60,7 @@ def _iter_json_files(root: resources.abc.Traversable):
 @lru_cache(maxsize=1)
 def load_rules() -> tuple[Rule, ...]:
     root = resources.files("opensquilla.plugins.tokenjuice").joinpath("rules")
-    rules = [rule for path in _iter_json_files(root) if (rule := _load_rule(path)) is not None]
+    rules = [_load_rule(path) for path in _iter_json_files(root)]
     return tuple(
         sorted(
             rules,

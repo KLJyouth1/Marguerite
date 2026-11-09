@@ -1,0 +1,10 @@
+{
+  "task_id": "turn-03b98167-520b-45fa-b83f-ef32bd0f1347",
+  "session_id": "live-json-repair-002-1794051552714",
+  "title": "本地单步文件任务：先读取工作区 TASK_INSTRUCTION.txt 并完成，不要组队。",
+  "status": "succeeded",
+  "completed_steps": [],
+  "side_effects": [],
+  "total_steps": 0,
+  "updated_at": 1794051554103
+}

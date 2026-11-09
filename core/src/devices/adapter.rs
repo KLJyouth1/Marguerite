@@ -12,6 +12,8 @@ use async_trait::async_trait;
 use super::{Capability, HazardLevel, Transport};
 use crate::audit_store::airgap::OutboundPolicy;
 
+const HA_REQUEST_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
+
 /// 单个设备条目（注册表值）。
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct DeviceEntry {
@@ -143,6 +145,15 @@ pub trait HttpClient: Send + Sync + 'static {
 #[derive(Default)]
 pub struct ReqwestClient;
 
+impl ReqwestClient {
+    fn client() -> Result<reqwest::Client, AdapterError> {
+        reqwest::Client::builder()
+            .timeout(HA_REQUEST_TIMEOUT)
+            .build()
+            .map_err(|e| AdapterError::Http(e.to_string()))
+    }
+}
+
 #[async_trait]
 impl HttpClient for ReqwestClient {
     async fn get_json(
@@ -150,7 +161,7 @@ impl HttpClient for ReqwestClient {
         url: &str,
         token: &str,
     ) -> Result<serde_json::Value, AdapterError> {
-        let resp = reqwest::Client::new()
+        let resp = Self::client()?
             .get(url)
             .bearer_auth(token)
             .send()
@@ -171,7 +182,7 @@ impl HttpClient for ReqwestClient {
         token: &str,
         body: serde_json::Value,
     ) -> Result<serde_json::Value, AdapterError> {
-        let resp = reqwest::Client::new()
+        let resp = Self::client()?
             .post(url)
             .bearer_auth(token)
             .json(&body)

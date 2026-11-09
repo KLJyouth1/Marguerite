@@ -1,0 +1,454 @@
+{
+  "pages": [
+    {
+      "name": "index.html",
+      "label": "desktop-1440",
+      "metrics": {
+        "campaignDom": 1,
+        "banner": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 43.65625
+        },
+        "video": {
+          "x": 0,
+          "y": 110.046875,
+          "width": 1440,
+          "height": 929.8125
+        },
+        "tiers": 0,
+        "badges": 0,
+        "marketCards": 0,
+        "summary": true,
+        "overflowX": false,
+        "intersectionArea": 0
+      },
+      "external": [],
+      "errors": [],
+      "requestCount": 12
+    },
+    {
+      "name": "index.en.html",
+      "label": "desktop-1440",
+      "metrics": {
+        "campaignDom": 0,
+        "banner": null,
+        "video": null,
+        "tiers": 0,
+        "badges": 0,
+        "marketCards": 0,
+        "summary": false,
+        "overflowX": false
+      },
+      "external": [],
+      "errors": [],
+      "requestCount": 6
+    },
+    {
+      "name": "docs.html",
+      "label": "desktop-1440",
+      "metrics": {
+        "campaignDom": 0,
+        "banner": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 43.65625
+        },
+        "video": null,
+        "tiers": 0,
+        "badges": 0,
+        "marketCards": 0,
+        "summary": false,
+        "overflowX": false
+      },
+      "external": [],
+      "errors": [],
+      "requestCount": 15
+    },
+    {
+      "name": "omnipilot.html",
+      "label": "desktop-1440",
+      "metrics": {
+        "campaignDom": 0,
+        "banner": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 43.65625
+        },
+        "video": null,
+        "tiers": 0,
+        "badges": 0,
+        "marketCards": 0,
+        "summary": false,
+        "overflowX": false
+      },
+      "external": [],
+      "errors": [],
+      "requestCount": 7
+    },
+    {
+      "name": "field-notes.html",
+      "label": "desktop-1440",
+      "metrics": {
+        "campaignDom": 0,
+        "banner": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 43.65625
+        },
+        "video": null,
+        "tiers": 0,
+        "badges": 0,
+        "marketCards": 0,
+        "summary": false,
+        "overflowX": false
+      },
+      "external": [],
+      "errors": [],
+      "requestCount": 7
+    },
+    {
+      "name": "changelog.html",
+      "label": "desktop-1440",
+      "metrics": {
+        "campaignDom": 0,
+        "banner": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 43.65625
+        },
+        "video": null,
+        "tiers": 0,
+        "badges": 0,
+        "marketCards": 0,
+        "summary": false,
+        "overflowX": false
+      },
+      "external": [],
+      "errors": [],
+      "requestCount": 7
+    },
+    {
+      "name": "download.html",
+      "label": "desktop-1440",
+      "metrics": {
+        "campaignDom": 0,
+        "banner": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 43.65625
+        },
+        "video": null,
+        "tiers": 0,
+        "badges": 0,
+        "marketCards": 0,
+        "summary": false,
+        "overflowX": false
+      },
+      "external": [],
+      "errors": [],
+      "requestCount": 7
+    },
+    {
+      "name": "license.html",
+      "label": "desktop-1440",
+      "metrics": {
+        "campaignDom": 1,
+        "banner": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 43.65625
+        },
+        "video": null,
+        "tiers": 4,
+        "badges": 3,
+        "marketCards": 0,
+        "summary": false,
+        "overflowX": false
+      },
+      "external": [],
+      "errors": [],
+      "requestCount": 5
+    },
+    {
+      "name": "market.html",
+      "label": "desktop-1440",
+      "metrics": {
+        "campaignDom": 1,
+        "banner": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 43.65625
+        },
+        "video": null,
+        "tiers": 0,
+        "badges": 0,
+        "marketCards": 5,
+        "summary": false,
+        "overflowX": false
+      },
+      "external": [],
+      "errors": [],
+      "requestCount": 5
+    },
+    {
+      "name": "index.html",
+      "label": "mobile-390",
+      "metrics": {
+        "campaignDom": 1,
+        "banner": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 79.03125
+        },
+        "video": {
+          "x": 0,
+          "y": 144.40625,
+          "width": 390,
+          "height": 845.734375
+        },
+        "tiers": 0,
+        "badges": 0,
+        "marketCards": 0,
+        "summary": true,
+        "overflowX": false,
+        "intersectionArea": 0
+      },
+      "external": [],
+      "errors": [],
+      "requestCount": 12
+    },
+    {
+      "name": "docs.html",
+      "label": "mobile-390",
+      "metrics": {
+        "campaignDom": 0,
+        "banner": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 57.8125
+        },
+        "video": null,
+        "tiers": 0,
+        "badges": 0,
+        "marketCards": 0,
+        "summary": false,
+        "overflowX": false
+      },
+      "external": [],
+      "errors": [],
+      "requestCount": 14
+    },
+    {
+      "name": "license.html",
+      "label": "mobile-390",
+      "metrics": {
+        "campaignDom": 1,
+        "banner": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 79.03125
+        },
+        "video": null,
+        "tiers": 4,
+        "badges": 3,
+        "marketCards": 0,
+        "summary": false,
+        "overflowX": false
+      },
+      "external": [],
+      "errors": [],
+      "requestCount": 5
+    },
+    {
+      "name": "market.html",
+      "label": "mobile-390",
+      "metrics": {
+        "campaignDom": 1,
+        "banner": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 79.03125
+        },
+        "video": null,
+        "tiers": 0,
+        "badges": 0,
+        "marketCards": 5,
+        "summary": false,
+        "overflowX": false
+      },
+      "external": [],
+      "errors": [],
+      "requestCount": 5
+    }
+  ],
+  "checks": {
+    "closePersistence": {
+      "closed": {
+        "dom": 0,
+        "stored": "{\"early_bird_202611\":true}"
+      },
+      "afterReload": 0
+    },
+    "expiredCampaignDom": 0
+  },
+  "requests": {
+    "index.html@desktop-1440": [
+      "file:///D:/Downloads/Marguerite/website/index.html?splash=0",
+      "file:///D:/Downloads/Marguerite/website/styles.css",
+      "file:///D:/Downloads/Marguerite/website/assets/video/splash-poster.jpg",
+      "file:///D:/Downloads/Marguerite/website/assets/brand/logo-mark.svg",
+      "file:///D:/Downloads/Marguerite/website/assets/video/hero-poster.jpg",
+      "file:///D:/Downloads/Marguerite/website/site-config.js",
+      "file:///D:/Downloads/Marguerite/website/pricing.js",
+      "file:///D:/Downloads/Marguerite/website/motion.js",
+      "file:///D:/Downloads/Marguerite/website/main.js",
+      "file:///D:/Downloads/Marguerite/website/assets/video/splash.mp4",
+      "file:///D:/Downloads/Marguerite/website/assets/video/clip-promo-bg.mp4",
+      "file:///D:/Downloads/Marguerite/website/assets/music/focus-pulse.mp3",
+      "file:///D:/Downloads/Marguerite/website/index.html?splash=0",
+      "file:///D:/Downloads/Marguerite/website/styles.css",
+      "file:///D:/Downloads/Marguerite/website/assets/video/splash-poster.jpg",
+      "file:///D:/Downloads/Marguerite/website/assets/brand/logo-mark.svg",
+      "file:///D:/Downloads/Marguerite/website/assets/video/hero-poster.jpg",
+      "file:///D:/Downloads/Marguerite/website/site-config.js",
+      "file:///D:/Downloads/Marguerite/website/pricing.js",
+      "file:///D:/Downloads/Marguerite/website/motion.js",
+      "file:///D:/Downloads/Marguerite/website/main.js",
+      "file:///D:/Downloads/Marguerite/website/assets/video/splash.mp4",
+      "file:///D:/Downloads/Marguerite/website/assets/video/clip-promo-bg.mp4",
+      "file:///D:/Downloads/Marguerite/website/assets/music/focus-pulse.mp3"
+    ],
+    "index.en.html@desktop-1440": [
+      "file:///D:/Downloads/Marguerite/website/index.en.html",
+      "file:///D:/Downloads/Marguerite/website/styles.css",
+      "file:///D:/Downloads/Marguerite/website/assets/brand/logo-mark.png",
+      "file:///D:/Downloads/Marguerite/website/assets/ui/chat.webp",
+      "file:///D:/Downloads/Marguerite/website/motion.js",
+      "file:///D:/Downloads/Marguerite/website/main.js"
+    ],
+    "docs.html@desktop-1440": [
+      "file:///D:/Downloads/Marguerite/website/docs.html",
+      "file:///D:/Downloads/Marguerite/website/styles.css",
+      "file:///D:/Downloads/Marguerite/website/assets/brand/logo-mark.svg",
+      "file:///D:/Downloads/Marguerite/website/assets/video/band-poster.jpg",
+      "file:///D:/Downloads/Marguerite/website/site-config.js",
+      "file:///D:/Downloads/Marguerite/website/pricing.js",
+      "file:///D:/Downloads/Marguerite/website/motion.js",
+      "file:///D:/Downloads/Marguerite/website/main.js",
+      "file:///D:/Downloads/Marguerite/website/beat-map.js",
+      "file:///D:/Downloads/Marguerite/website/cine.js",
+      "file:///D:/Downloads/Marguerite/website/assets/ui/chat.webp",
+      "file:///D:/Downloads/Marguerite/website/assets/ui/settings.webp",
+      "file:///D:/Downloads/Marguerite/website/assets/ui/wallpaper.webp",
+      "file:///D:/Downloads/Marguerite/website/assets/downloader-waiting.webp",
+      "file:///D:/Downloads/Marguerite/website/assets/setup-welcome.webp"
+    ],
+    "omnipilot.html@desktop-1440": [
+      "file:///D:/Downloads/Marguerite/website/omnipilot.html",
+      "file:///D:/Downloads/Marguerite/website/styles.css",
+      "file:///D:/Downloads/Marguerite/website/assets/brand/logo-mark.svg",
+      "file:///D:/Downloads/Marguerite/website/site-config.js",
+      "file:///D:/Downloads/Marguerite/website/pricing.js",
+      "file:///D:/Downloads/Marguerite/website/motion.js",
+      "file:///D:/Downloads/Marguerite/website/main.js"
+    ],
+    "field-notes.html@desktop-1440": [
+      "file:///D:/Downloads/Marguerite/website/field-notes.html",
+      "file:///D:/Downloads/Marguerite/website/styles.css",
+      "file:///D:/Downloads/Marguerite/website/assets/brand/logo-mark.svg",
+      "file:///D:/Downloads/Marguerite/website/site-config.js",
+      "file:///D:/Downloads/Marguerite/website/pricing.js",
+      "file:///D:/Downloads/Marguerite/website/motion.js",
+      "file:///D:/Downloads/Marguerite/website/main.js"
+    ],
+    "changelog.html@desktop-1440": [
+      "file:///D:/Downloads/Marguerite/website/changelog.html",
+      "file:///D:/Downloads/Marguerite/website/styles.css",
+      "file:///D:/Downloads/Marguerite/website/assets/brand/logo-mark.svg",
+      "file:///D:/Downloads/Marguerite/website/site-config.js",
+      "file:///D:/Downloads/Marguerite/website/pricing.js",
+      "file:///D:/Downloads/Marguerite/website/motion.js",
+      "file:///D:/Downloads/Marguerite/website/main.js"
+    ],
+    "download.html@desktop-1440": [
+      "file:///D:/Downloads/Marguerite/website/download.html",
+      "file:///D:/Downloads/Marguerite/website/styles.css",
+      "file:///D:/Downloads/Marguerite/website/assets/brand/logo-mark.svg",
+      "file:///D:/Downloads/Marguerite/website/site-config.js",
+      "file:///D:/Downloads/Marguerite/website/pricing.js",
+      "file:///D:/Downloads/Marguerite/website/motion.js",
+      "file:///D:/Downloads/Marguerite/website/main.js"
+    ],
+    "license.html@desktop-1440": [
+      "file:///D:/Downloads/Marguerite/website/license.html",
+      "file:///D:/Downloads/Marguerite/website/styles.css",
+      "file:///D:/Downloads/Marguerite/website/assets/brand/logo-mark.svg",
+      "file:///D:/Downloads/Marguerite/website/site-config.js",
+      "file:///D:/Downloads/Marguerite/website/pricing.js"
+    ],
+    "market.html@desktop-1440": [
+      "file:///D:/Downloads/Marguerite/website/market.html",
+      "file:///D:/Downloads/Marguerite/website/styles.css",
+      "file:///D:/Downloads/Marguerite/website/assets/brand/logo-mark.svg",
+      "file:///D:/Downloads/Marguerite/website/site-config.js",
+      "file:///D:/Downloads/Marguerite/website/pricing.js"
+    ],
+    "index.html@mobile-390": [
+      "file:///D:/Downloads/Marguerite/website/index.html?splash=0",
+      "file:///D:/Downloads/Marguerite/website/styles.css",
+      "file:///D:/Downloads/Marguerite/website/assets/video/splash-poster.jpg",
+      "file:///D:/Downloads/Marguerite/website/assets/brand/logo-mark.svg",
+      "file:///D:/Downloads/Marguerite/website/assets/video/hero-poster.jpg",
+      "file:///D:/Downloads/Marguerite/website/site-config.js",
+      "file:///D:/Downloads/Marguerite/website/pricing.js",
+      "file:///D:/Downloads/Marguerite/website/motion.js",
+      "file:///D:/Downloads/Marguerite/website/main.js",
+      "file:///D:/Downloads/Marguerite/website/assets/video/splash.mp4",
+      "file:///D:/Downloads/Marguerite/website/assets/video/clip-promo-bg.mp4",
+      "file:///D:/Downloads/Marguerite/website/assets/music/focus-pulse.mp3"
+    ],
+    "docs.html@mobile-390": [
+      "file:///D:/Downloads/Marguerite/website/docs.html",
+      "file:///D:/Downloads/Marguerite/website/styles.css",
+      "file:///D:/Downloads/Marguerite/website/assets/brand/logo-mark.svg",
+      "file:///D:/Downloads/Marguerite/website/assets/video/band-poster.jpg",
+      "file:///D:/Downloads/Marguerite/website/site-config.js",
+      "file:///D:/Downloads/Marguerite/website/pricing.js",
+      "file:///D:/Downloads/Marguerite/website/motion.js",
+      "file:///D:/Downloads/Marguerite/website/main.js",
+      "file:///D:/Downloads/Marguerite/website/beat-map.js",
+      "file:///D:/Downloads/Marguerite/website/cine.js",
+      "file:///D:/Downloads/Marguerite/website/assets/ui/chat.webp",
+      "file:///D:/Downloads/Marguerite/website/assets/ui/settings.webp",
+      "file:///D:/Downloads/Marguerite/website/assets/ui/wallpaper.webp",
+      "file:///D:/Downloads/Marguerite/website/assets/downloader-waiting.webp"
+    ],
+    "license.html@mobile-390": [
+      "file:///D:/Downloads/Marguerite/website/license.html",
+      "file:///D:/Downloads/Marguerite/website/styles.css",
+      "file:///D:/Downloads/Marguerite/website/assets/brand/logo-mark.svg",
+      "file:///D:/Downloads/Marguerite/website/site-config.js",
+      "file:///D:/Downloads/Marguerite/website/pricing.js"
+    ],
+    "market.html@mobile-390": [
+      "file:///D:/Downloads/Marguerite/website/market.html",
+      "file:///D:/Downloads/Marguerite/website/styles.css",
+      "file:///D:/Downloads/Marguerite/website/assets/brand/logo-mark.svg",
+      "file:///D:/Downloads/Marguerite/website/site-config.js",
+      "file:///D:/Downloads/Marguerite/website/pricing.js"
+    ]
+  }
+}

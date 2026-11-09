@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import pytest
+
 from opensquilla.sandbox.backend import linux_exec_wrapper
 
 
@@ -29,3 +31,16 @@ def test_exec_wrapper_limits_skip_address_space_cap(monkeypatch) -> None:
         (0, (7, -1)),
         (2, (23, -1)),
     ]
+
+
+def test_exec_wrapper_limit_failures_are_not_swallowed(monkeypatch) -> None:
+    fake_resource = SimpleNamespace(
+        RLIMIT_CPU=0,
+        RLIMIT_NPROC=1,
+        RLIM_INFINITY=-1,
+        getrlimit=lambda _resource_id: (_ for _ in ()).throw(OSError("rlimit unavailable")),
+    )
+    monkeypatch.setattr(linux_exec_wrapper, "resource", fake_resource)
+
+    with pytest.raises(OSError, match="rlimit unavailable"):
+        linux_exec_wrapper._apply_limits({"cpuSeconds": 7})

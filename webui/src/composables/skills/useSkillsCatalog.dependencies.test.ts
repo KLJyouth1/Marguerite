@@ -1,10 +1,17 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { ref } from 'vue'
 import {
   installActionsForCurrentDependencies,
   normalizeSkill,
   skillDependencyCounts,
   skillDependencySummary,
+  useSkillsCatalog,
 } from './useSkillsCatalog'
+
+const pushToast = vi.hoisted(() => vi.fn())
+vi.mock('@/composables/useToasts', () => ({
+  useToasts: () => ({ pushToast }),
+}))
 
 describe('skill dependency summary normalization', () => {
   it('preserves declared, OR-group, advisory, and meta-skill rollup diagnostics', () => {
@@ -113,5 +120,34 @@ describe('skill dependency summary normalization', () => {
 
     expect(installActionsForCurrentDependencies({ ...skill, status: 'ready' }).map(action => action.id))
       .toEqual(['ffmpeg'])
+  })
+})
+
+describe('useSkillsCatalog load failures', () => {
+  it('surfaces skills.list failure instead of presenting it as an empty catalog', async () => {
+    pushToast.mockClear()
+    const catalog = useSkillsCatalog({
+      waitForConnection: vi.fn(async () => undefined),
+      call: vi.fn(async () => { throw new Error('skills list blocked') }),
+    } as never, {
+      proposals: ref([]),
+      autoEnabledSkills: ref([]),
+      proposalsSettings: ref({
+        available: false,
+        enabled: false,
+        on_dream_complete: false,
+        auto_enable: false,
+        auto_enable_max_risk: 'low' as const,
+      }),
+      loadProposals: vi.fn(async () => undefined),
+    })
+
+    expect(await catalog.loadData()).toBe(false)
+    expect(catalog.loadError.value).toBe('skills list blocked')
+    expect(catalog.emptyMessage.value).toContain('skills list blocked')
+    expect(pushToast).toHaveBeenCalledWith(
+      expect.stringContaining('skills list blocked'),
+      { tone: 'danger' },
+    )
   })
 })

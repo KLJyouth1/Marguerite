@@ -1,0 +1,160 @@
+{
+ "accounted_bytes": 81112078,
+ "adjacency": {
+  "edge_payload_bytes": 2362592,
+  "edges_in": 147662,
+  "edges_out": 147662,
+  "empty_outgoing_sets": 33187,
+  "incoming_array_bytes": 3145728,
+  "outgoing_array_bytes": 3145728,
+  "outgoing_len": 85995
+ },
+ "by_file": {
+  "array_bytes": 401424,
+  "capacity": 7168,
+  "len": 4946,
+  "strings": {
+   "capacity_bytes": 237759,
+   "count": 4946,
+   "len_bytes": 237759
+  },
+  "vec_bytes": 975552
+ },
+ "by_key": {
+  "array_bytes": 9568272,
+  "buckets": 131072,
+  "capacity": 114688,
+  "ids": 85863,
+  "len": 79599,
+  "strings": {
+   "capacity_bytes": 5626103,
+   "count": 159198,
+   "len_bytes": 5626103
+  },
+  "vec_bytes": 2577696
+ },
+ "diagnostics": {
+  "array_bytes": 12288,
+  "len": 323,
+  "strings": {
+   "capacity_bytes": 28010,
+   "count": 323,
+   "len_bytes": 28010
+  }
+ },
+ "failed_files": {
+  "len": 9,
+  "strings": {
+   "capacity_bytes": 1304,
+   "count": 27,
+   "len_bytes": 1304
+  }
+ },
+ "file_imports": {
+  "array_bytes": 401424,
+  "capacity": 7168,
+  "imports": 61066,
+  "len": 5436,
+  "strings": {
+   "capacity_bytes": 2750210,
+   "count": 188634,
+   "len_bytes": 2750210
+  },
+  "vec_bytes": 6185952
+ },
+ "file_metadata": {
+  "array_bytes": 532496,
+  "capacity": 7168,
+  "len": 5436,
+  "strings": {
+   "capacity_bytes": 608008,
+   "count": 10872,
+   "len_bytes": 608008
+  }
+ },
+ "files": {
+  "strings": {
+   "capacity_bytes": 260104,
+   "count": 5436,
+   "len_bytes": 260104
+  }
+ },
+ "fingerprint": "cd2e8ccba87610c1f19f84a16d5fdf8ecef4c663703a1c362d66e6db29781f7c",
+ "remainder_note": "进程 RSS 减去 accounted_bytes 的差额 = BTreeSet/BTreeMap 内部节点开销 + 分配器元数据/碎片 + 解析临时峰值未归还部分",
+ "report_serialize_bytes": 2129,
+ "resolved_imports": {
+  "array_bytes": 401424,
+  "capacity": 7168,
+  "imports": 27544,
+  "len": 5436,
+  "strings": {
+   "capacity_bytes": 2382875,
+   "count": 88181,
+   "len_bytes": 2382875
+  },
+  "target_vec_bytes": 2644224,
+  "targets": 27657,
+  "vec_bytes": 2902176
+ },
+ "rss": {
+  "after_drop": {
+   "peak_working_set": 193359872,
+   "private": 3723264,
+   "working_set": 5865472
+  },
+  "after_fingerprint": {
+   "peak_working_set": 193359872,
+   "private": 200192000,
+   "working_set": 190439424
+  },
+  "after_load": {
+   "peak_working_set": 185348096,
+   "private": 194920448,
+   "working_set": 185348096
+  },
+  "before_load": {
+   "peak_working_set": 4030464,
+   "private": 765952,
+   "working_set": 4030464
+  }
+ },
+ "stats": {
+  "cache_hit": true,
+  "edges": 147662,
+  "elapsed_ms": 434,
+  "files": 5436,
+  "parsed_files": 1,
+  "removed_files": 0,
+  "reused_files": 5444,
+  "skipped_files": 9,
+  "symbols": 85863,
+  "unresolved_imports": 314
+ },
+ "struct_sizes": {
+  "BTreeSet<usize>": 24,
+  "FileMetadata": 40,
+  "Import": 72,
+  "IndexStats": 80,
+  "Option<Symbol>": 112,
+  "ResolvedImport": 72,
+  "String": 24,
+  "Symbol": 112
+ },
+ "symbols": {
+  "array_bytes": 14680064,
+  "reference_strings": {
+   "capacity_bytes": 13035687,
+   "count": 1212798,
+   "len_bytes": 13035687
+  },
+  "references_count": 1212798,
+  "strings": {
+   "capacity_bytes": 6244978,
+   "count": 188662,
+   "len_bytes": 6244978
+  },
+  "tombstones": 132,
+  "vec_capacity": 131072,
+  "vec_len": 85995
+ }
+}

@@ -173,6 +173,8 @@ interface ReviewCallResult extends ReviewReport {
   error?: string
 }
 interface ApplyResult {
+  ok?: boolean
+  error?: string
   applied: string[]
   skipped: Array<{ id: string; reason: string }>
   failed: Array<{ id: string; error: string }>
@@ -331,11 +333,21 @@ async function applyOne(id: string): Promise<void> {
       session,
       ids: [id],
     })
-    const ok = res.applied.includes(id)
-    applyNote.value = ok
-      ? t('review.applied')
-      : t('review.skipped') + (res.skipped[0]?.reason ? `: ${res.skipped[0].reason}` : '')
-    if (ok) await load()
+    if (res.ok === false) {
+      applyNote.value = `${t('review.failed')}: ${res.error || 'unknown'}`
+      return
+    }
+    const failure = res.failed.find(entry => entry.id === id)
+    if (failure) {
+      applyNote.value = `${t('review.failed')}: ${failure.error}`
+      return
+    }
+    if (res.applied.includes(id)) {
+      await load()
+      applyNote.value = t('review.applied')
+      return
+    }
+    applyNote.value = t('review.skipped') + (res.skipped[0]?.reason ? `: ${res.skipped[0].reason}` : '')
   } catch (e) {
     // 用户点了“应用修复”就必须知道失败原因，不能只留一句“失败”。
     applyNote.value = `${t('review.failed')}: ${e instanceof Error ? e.message : String(e)}`

@@ -1,0 +1,24 @@
+{
+  "schema": "harnessmm-product-aborted/v1",
+  "run_id": "product-smoke-20261107-a",
+  "status": "aborted",
+  "completed_arms": ["edg_off"],
+  "main_conclusion_eligible": false,
+  "reason": "The real product request took 328 seconds while the custom provider client abandoned the proxy connection before completion. The old run also enabled plan.auto_decompose, so four plan steps failed with no completed deliverable. No EDG comparison is allowed.",
+  "evidence": {
+    "binary_sha256": "ff6038c9a52696679ecbfe0c9a9c9fa8dcc634f435934695143bd131c8e858a5",
+    "baseline_actor_tokens": 2048,
+    "baseline_prompt_tokens": 7073,
+    "baseline_test_runs": 0,
+    "baseline_success": false,
+    "first_upstream_finish_reason": "length",
+    "proxy_connection_error": "WinError 10053",
+    "step_failure": "budget_exhausted / no_progress"
+  },
+  "fix_for_next_run": [
+    "Set plan.auto_decompose=false on both arms",
+    "Write custom_providers.json with timeoutSecs=600 for the proxy base URL on both arms",
+    "Persist every upstream request/response immediately",
+    "Use a larger max_tokens budget on both arms"
+  ]
+}

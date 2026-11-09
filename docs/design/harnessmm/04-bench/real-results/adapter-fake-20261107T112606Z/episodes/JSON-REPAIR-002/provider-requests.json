@@ -1,0 +1,137 @@
+[
+  {
+    "stream_requested": false,
+    "auxiliary": true,
+    "response": {
+      "id": "fake-live-adapter",
+      "object": "chat.completion",
+      "created": 1794050769,
+      "model": "scripted-no-model",
+      "choices": [
+        {
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": ""
+          },
+          "finish_reason": "stop"
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      }
+    },
+    "tool_results": [],
+    "ttft_ms": 0.313
+  },
+  {
+    "stream_requested": false,
+    "auxiliary": true,
+    "response": {
+      "id": "fake-live-adapter",
+      "object": "chat.completion",
+      "created": 1794050769,
+      "model": "scripted-no-model",
+      "choices": [
+        {
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": ""
+          },
+          "finish_reason": "stop"
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      }
+    },
+    "tool_results": [],
+    "ttft_ms": 0.178
+  },
+  {
+    "stream_requested": false,
+    "auxiliary": true,
+    "response": {
+      "id": "fake-live-adapter",
+      "object": "chat.completion",
+      "created": 1794050769,
+      "model": "scripted-no-model",
+      "choices": [
+        {
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": ""
+          },
+          "finish_reason": "stop"
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      }
+    },
+    "tool_results": [],
+    "ttft_ms": 0.185
+  },
+  {
+    "stream_requested": false,
+    "auxiliary": true,
+    "response": {
+      "id": "fake-live-adapter",
+      "object": "chat.completion",
+      "created": 1794050769,
+      "model": "scripted-no-model",
+      "choices": [
+        {
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": ""
+          },
+          "finish_reason": "stop"
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      }
+    },
+    "tool_results": [],
+    "ttft_ms": 0.05
+  },
+  {
+    "stream_requested": false,
+    "auxiliary": true,
+    "response": {
+      "id": "fake-live-adapter",
+      "object": "chat.completion",
+      "created": 1794050769,
+      "model": "scripted-no-model",
+      "choices": [
+        {
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": ""
+          },
+          "finish_reason": "stop"
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      }
+    },
+    "tool_results": [],
+    "ttft_ms": 0.05
+  }
+]

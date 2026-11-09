@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
 import { DEFAULT_PET_SPEC, ELF_SPECS, PET_TOON_RAMP_WIDTH } from '../petSpec'
 import { buildPet3D, disposePet3D, toonGradientMap } from './buildPet3D'
@@ -67,6 +68,35 @@ describe('buildPet3D — 参数化建模', () => {
       expect(box.min.y).toBeGreaterThan(-0.05)
       disposePet3D(parts)
     }
+  })
+
+  it('人形鞋网格挂在各自足部动画组内，且站立基准位置不变', () => {
+    const parts = buildPet3D(ELF_SPECS.blue)
+    const shoeL = parts.footL.children.find(child => child.name === 'shoeL')
+    const shoeR = parts.footR.children.find(child => child.name === 'shoeR')
+
+    expect(shoeL).toBeDefined()
+    expect(shoeR).toBeDefined()
+    expect(parts.body.children).not.toContain(shoeL)
+    expect(parts.body.children).not.toContain(shoeR)
+    expect(shoeL?.position.y).toBe(0)
+    expect(shoeR?.position.y).toBe(0)
+    expect(parts.footL.position.y + (shoeL?.position.y ?? Number.NaN)).toBeCloseTo(0.09 * 0.7, 6)
+    expect(parts.footR.position.y + (shoeR?.position.y ?? Number.NaN)).toBeCloseTo(0.09 * 0.7, 6)
+    expect(parts.footL.position.y).toBeCloseTo(0.09 * 0.7, 6)
+    expect(parts.footR.position.y).toBeCloseTo(0.09 * 0.7, 6)
+    const box = new THREE.Box3().setFromObject(parts.root)
+    expect(box.min.y).toBeGreaterThan(-0.05)
+    disposePet3D(parts)
+  })
+
+  it('舞台从站立基准驱动左右足部，不累加步态位移', () => {
+    const source = readFileSync(new URL('./Pet3DScene.ts', import.meta.url), 'utf8')
+
+    expect(source).toContain('p.footL.position.y = footBaseL + pose.footPosYL + 0.44')
+    expect(source).toContain('p.footR.position.y = footBaseR + pose.footPosYR + 0.44')
+    expect(source).toContain('p.footL.userData.baseY = footBaseL')
+    expect(source).toContain('p.footR.userData.baseY = footBaseR')
   })
 
   it('背面是真实几何：后发/裙背有实体（非镜像贴图）', () => {

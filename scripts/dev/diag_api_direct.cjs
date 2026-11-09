@@ -1,7 +1,9 @@
+const path = require('path');
+const REPO_ROOT = path.resolve(__dirname, '..', '..').replace(/\\/g, '/');
 // 模拟拆解步骤请求（带 tools + 大 max_tokens），定位 120s 挂起
 const https = require('https');
 const fs = require('fs');
-const key = fs.readFileSync('D:/Downloads/Marguerite/marguerite/.env', 'utf8').match(/MARGUERITE_API_KEY=(.+)/)[1].trim();
+const key = fs.readFileSync(REPO_ROOT + '/marguerite/.env', 'utf8').match(/MARGUERITE_API_KEY=(.+)/)[1].trim();
 const body = JSON.stringify({
   model: 'deepseek-v4-flash',
   messages: [

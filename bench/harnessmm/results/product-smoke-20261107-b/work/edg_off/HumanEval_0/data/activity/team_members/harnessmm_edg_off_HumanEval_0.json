@@ -1,0 +1,66 @@
+{
+  "ok": true,
+  "session": "harnessmm.edg_off.HumanEval_0",
+  "runId": "orch-1793982543624-c5028d99",
+  "form": "swarm",
+  "updatedAt": 1793982602757,
+  "members": [
+    {
+      "id": "lead:orch-1793982543624-c5028d99",
+      "label": "主智能体",
+      "role": "lead",
+      "kind": "lead",
+      "status": "failed",
+      "currentStep": "失败：Chat completion failed: NETWORK: Could not reach the model provider (network error).",
+      "toolCalls": 0,
+      "lastActivityMs": 1793982602757,
+      "tokensUsed": null
+    },
+    {
+      "id": "f473a1e9-dd13-44b7-bad5-7c665b31e32c",
+      "label": "并行集群中的一个 Worker",
+      "role": "并行集群中的一个 Worker",
+      "kind": "subagent",
+      "status": "failed",
+      "currentStep": "失败",
+      "toolCalls": 0,
+      "lastActivityMs": 1793982601623,
+      "tokensUsed": null
+    },
+    {
+      "id": "d966409c-e533-40a9-8a59-80e750c9bb5d",
+      "label": "并行集群中的一个 Worker",
+      "role": "并行集群中的一个 Worker",
+      "kind": "subagent",
+      "status": "failed",
+      "currentStep": "失败",
+      "toolCalls": 0,
+      "lastActivityMs": 1793982601652,
+      "tokensUsed": null
+    },
+    {
+      "id": "c1741aa4-400a-4873-a5b9-38ee40ee225f",
+      "label": "并行集群中的一个 Worker",
+      "role": "并行集群中的一个 Worker",
+      "kind": "subagent",
+      "status": "failed",
+      "currentStep": "失败",
+      "toolCalls": 0,
+      "lastActivityMs": 1793982601705,
+      "tokensUsed": null
+    },
+    {
+      "id": "d075b203-401f-40d2-ba01-4ce17b530dfe",
+      "label": "并行集群中的一个 Worker",
+      "role": "并行集群中的一个 Worker",
+      "kind": "subagent",
+      "status": "failed",
+      "currentStep": "失败",
+      "toolCalls": 0,
+      "lastActivityMs": 1793982601680,
+      "tokensUsed": null
+    }
+  ],
+  "memberLimit": 512,
+  "dropped": 0
+}

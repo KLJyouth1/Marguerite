@@ -1,0 +1,14 @@
+{
+  "evidence_scope": "该结果来自同海报、停用主动效的受控 A/B，只能证明版式未位移，不证明视频播放行为未变。",
+  "video_playback_behavior_verified": false,
+  "desktop-1440": {
+    "diffPixelsExcludingBanner": 0,
+    "mode": "identical poster, main/motion disabled, pricing enabled",
+    "scope": "该结果来自同海报、停用主动效的受控 A/B，只能证明版式未位移，不证明视频播放行为未变。"
+  },
+  "mobile-390": {
+    "diffPixelsExcludingBanner": 0,
+    "mode": "identical poster, main/motion disabled, pricing enabled",
+    "scope": "该结果来自同海报、停用主动效的受控 A/B，只能证明版式未位移，不证明视频播放行为未变。"
+  }
+}

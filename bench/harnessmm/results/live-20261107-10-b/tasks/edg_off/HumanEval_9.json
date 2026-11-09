@@ -1,0 +1,52 @@
+{
+  "task_id": "HumanEval/9",
+  "arm": "edg_off",
+  "model_calls": 3,
+  "actor_tokens": 2814,
+  "prompt_tokens": 2082,
+  "total_tokens": 4896,
+  "usage_estimated": false,
+  "attempts": 1,
+  "repairs": 0,
+  "test_runs": 1,
+  "submit_runs": 1,
+  "skipped_callbacks": 0,
+  "human_interventions": 0,
+  "pass_at_1": true,
+  "compile_pass": true,
+  "test_pass": true,
+  "success": true,
+  "submitted": true,
+  "artifact_complete": true,
+  "required_steps_complete": true,
+  "protocol_errors": [],
+  "guard_events": [
+    {
+      "node_id": "edg-1-run-tests",
+      "action": "run_tests",
+      "hit": false,
+      "reason": "DISABLED"
+    }
+  ],
+  "test_history": [
+    {
+      "attempt": 1,
+      "reused": false,
+      "solution_sha256": "025b0f09b37a38e6249b890011a81c0083b0c0f2f9d7f5cd4750442a4f570f33",
+      "compile_pass": true,
+      "test_pass": true,
+      "exit_code": 0,
+      "stdout": "HUMANEVAL_TEST_PASS\n",
+      "stderr": "",
+      "duration_ms": 67.267
+    }
+  ],
+  "initial_code": "def rolling_max(numbers: List[int]) -> List[int]:\n    if not numbers:\n        return []\n    current_max = numbers[0]\n    result = [current_max]\n    for num in numbers[1:]:\n        current_max = max(current_max, num)\n        result.append(current_max)\n    return result",
+  "final_code": "def rolling_max(numbers: List[int]) -> List[int]:\n    if not numbers:\n        return []\n    current_max = numbers[0]\n    result = [current_max]\n    for num in numbers[1:]:\n        current_max = max(current_max, num)\n        result.append(current_max)\n    return result",
+  "tested_solution_hash": "025b0f09b37a38e6249b890011a81c0083b0c0f2f9d7f5cd4750442a4f570f33",
+  "raw_response_paths": [
+    "raw/edg_off/HumanEval_9/call-001.json",
+    "raw/edg_off/HumanEval_9/call-002.json",
+    "raw/edg_off/HumanEval_9/call-003.json"
+  ]
+}

@@ -34,7 +34,7 @@ pub fn dispatch(method: &str, params: &Value) -> Result<Value, RpcError> {
         "selfevolve.status" => Ok(agent().status()),
         "selfevolve.signals" => Ok(signals_json(params)),
         "selfevolve.analyze" => Ok(analyze_json(params)),
-        "selfevolve.history" => Ok(history_json()),
+        "selfevolve.history" => history_json(),
         "selfevolve.sweep" => sweep(params),
         "selfevolve.cycle" => cycle(params),
         "selfevolve.approve" => approve(params),
@@ -113,15 +113,21 @@ fn analyze_json(params: &Value) -> Value {
 }
 
 /// `selfevolve.history`：折叠后的版本史 + 原始记录（审计用）
-fn history_json() -> Value {
+fn history_json() -> Result<Value, RpcError> {
     let ledger = MetaLedger::new(Config::data_dir());
+    let records = ledger.history().map_err(|error| {
+        RpcError::new(
+            "META_LEDGER_UNREADABLE",
+            format!("读取自迭代台账失败：{error}"),
+        )
+    })?;
     let folded = ledger.folded();
-    json!({
+    Ok(json!({
         "versions": folded.iter().map(snapshot_json).collect::<Vec<_>>(),
-        "records": ledger.history().unwrap_or_default().iter().map(snapshot_json).collect::<Vec<_>>(),
+        "records": records.iter().map(snapshot_json).collect::<Vec<_>>(),
         "active_version": ledger.active().map(|s| s.version),
         "rollback_target": ledger.rollback_target().map(|s| s.version),
-    })
+    }))
 }
 
 fn snapshot_json(s: &VersionSnapshot) -> Value {
@@ -206,9 +212,14 @@ fn cycle(params: &Value) -> Result<Value, RpcError> {
 fn parse_outcome(v: Option<&Value>) -> Option<EvalOutcome> {
     let v = v?;
     let get = |k: &str| v.get(k).and_then(Value::as_u64);
+    let passed = get("passed")? as usize;
+    let total = get("total")? as usize;
+    if total == 0 || passed > total {
+        return None;
+    }
     Some(EvalOutcome {
-        passed: get("passed")? as usize,
-        total: get("total")? as usize,
+        passed,
+        total,
         tokens: get("tokens")?,
         ms: get("ms")?,
     })
@@ -303,6 +314,18 @@ mod tests {
         .expect("四字段齐全应可解析");
         assert_eq!((ok.passed, ok.total, ok.tokens, ok.ms), (1, 2, 3, 4));
         assert!(parse_outcome(None).is_none());
+    }
+
+    #[test]
+    fn outcome_parsing_rejects_impossible_or_empty_measurements() {
+        assert!(parse_outcome(Some(&json!({
+            "passed": 3, "total": 2, "tokens": 3, "ms": 4
+        })))
+        .is_none());
+        assert!(parse_outcome(Some(&json!({
+            "passed": 0, "total": 0, "tokens": 0, "ms": 0
+        })))
+        .is_none());
     }
 
     #[test]

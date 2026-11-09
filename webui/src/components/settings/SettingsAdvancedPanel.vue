@@ -16,6 +16,30 @@ const tauriInvoke = getTauriInvoke()
 const autostartOn = ref(false)
 const autostartError = ref('')
 
+// ── 内测调试入口（buildChannel === 'internal' 才渲染）──
+// 公测包未启用 tauri/devtools，命令会如实返回错误，不做假成功。
+const buildChannel = ref<'public' | 'internal'>('public')
+const devToolsError = ref('')
+
+async function loadBuildChannel() {
+  try {
+    const channel = await usePlatform().license.getBuildChannel?.()
+    buildChannel.value = channel === 'internal' ? 'internal' : 'public'
+  } catch {
+    buildChannel.value = 'public'
+  }
+}
+
+async function openDevTools() {
+  if (!tauriInvoke) return
+  devToolsError.value = ''
+  try {
+    await tauriInvoke('open_devtools')
+  } catch (e) {
+    devToolsError.value = e instanceof Error ? e.message : String(e)
+  }
+}
+
 async function loadAutostart() {
   if (!tauriInvoke) return
   try {
@@ -49,6 +73,7 @@ async function setAutostart(next: boolean) {
 
 onMounted(() => {
   void loadAutostart()
+  void loadBuildChannel()
 })
 const emit = defineEmits<{
   'open-agent-configuration': []
@@ -274,6 +299,19 @@ const agentConfigAriaLabel = computed(() =>
         <ControlSwitch name="labs_fps_assistant" :checked="fpsAssistant" :aria-label="t('setup.advanced.fpsAssistantAria')" :disabled="false" @change="setFpsAssistant" />
       </div>
     </label>
+
+    <div v-if="desktopShell && buildChannel === 'internal'" class="control-row">
+      <div class="control-row__label-block">
+        <span class="control-row__label">{{ t('setup.advanced.devToolsLabel') }}</span>
+        <span class="control-row__desc">{{ t('setup.advanced.devToolsDesc') }}</span>
+        <span v-if="devToolsError" class="control-row__desc">{{ devToolsError }}</span>
+      </div>
+      <div class="control-row__control">
+        <button type="button" class="btn btn--ghost" @click="openDevTools">
+          {{ t('setup.advanced.devToolsAction') }}
+        </button>
+      </div>
+    </div>
 
     <div class="control-row">
       <div class="control-row__label-block">

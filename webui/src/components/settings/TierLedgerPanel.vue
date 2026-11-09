@@ -118,8 +118,10 @@ async function lock(tier: TierName | 'auto') {
   error.value = null
   try {
     await rpc.waitForConnection()
-    await rpc.call('model.tier.set', { tier })
+    const result = await rpc.call<{ ok?: boolean; error?: string }>('model.tier.set', { tier })
+    const failure = result.ok === false ? result.error ?? 'model.tier.set failed' : null
     await load()
+    if (failure) error.value = failure
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e)
   } finally {

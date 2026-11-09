@@ -78,7 +78,7 @@
           </div>
 
           <div class="rules-actions">
-            <button class="btn btn--primary" :disabled="saving || !draft.name.trim()" @click="save">
+            <button class="btn btn--primary" :disabled="saving || !draft.name.trim()" :title="!draft.name.trim() ? t('mcp.page.requiredName') : (saving ? t('rules.saving') : '')" @click="save">
               <Icon name="save" :size="15" /><span>{{ saving ? t('rules.saving') : t('rules.save') }}</span>
             </button>
             <button v-if="selectedId" class="btn btn--ghost rules-danger" :disabled="saving" @click="remove">
@@ -103,7 +103,7 @@
  *
  * 诚实边界：删除不可恢复，前端二次确认；保存失败就地显示错误，不假装成功。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
 import { useRpcStore } from '@/stores/rpc'
@@ -136,6 +136,55 @@ const busy = ref(false)
 const saving = ref(false)
 const note = ref('')
 const savedAt = ref(false)
+const savedSnapshot = ref('')
+const STORAGE_KEY = 'marguerite.rules.editor'
+
+function snapshot(value: Draft | null): string {
+  return value ? JSON.stringify(value) : ''
+}
+
+const draftDirty = computed(() => snapshot(draft.value) !== savedSnapshot.value)
+
+try {
+  const stored = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || 'null') as {
+    selectedId?: unknown
+    draft?: Partial<Draft> | null
+    savedSnapshot?: unknown
+  } | null
+  if (stored && typeof stored === 'object') {
+    if (typeof stored.selectedId === 'string') selectedId.value = stored.selectedId
+    if (stored.draft && typeof stored.draft.name === 'string' && typeof stored.draft.content === 'string') {
+      draft.value = {
+        id: typeof stored.draft.id === 'string' ? stored.draft.id : undefined,
+        name: stored.draft.name,
+        scope: stored.draft.scope === 'project' ? 'project' : 'personal',
+        enabled: stored.draft.enabled !== false,
+        content: stored.draft.content,
+      }
+    }
+    if (typeof stored.savedSnapshot === 'string') savedSnapshot.value = stored.savedSnapshot
+  }
+} catch (error) {
+  // 存储不可用时仍保持编辑器可用，只是不跨页恢复；原因留痕。
+  console.warn('[rules-view] 恢复上次编辑内容失败，按空白草稿处理', error)
+}
+
+let draftPersistWarned = false
+watch([selectedId, draft, savedSnapshot], () => {
+  try {
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify({
+      selectedId: selectedId.value,
+      draft: draft.value,
+      savedSnapshot: savedSnapshot.value,
+    }))
+  } catch (error) {
+    // 隐私模式或额度不足不影响当前编辑；只提示一次，避免每次按键都刷屏。
+    if (!draftPersistWarned) {
+      draftPersistWarned = true
+      console.warn('[rules-view] 草稿无法写入 sessionStorage，本次会话不再重试提示', error)
+    }
+  }
+}, { deep: true, flush: 'sync' })
 
 const selected = computed(() => rules.value.find((r) => r.id === selectedId.value) ?? null)
 
@@ -154,12 +203,13 @@ async function load() {
     }
     rules.value = res.rules ?? []
     activeChars.value = res.activeChars ?? 0
-    // 选中项仍在列表里就刷新正文，否则清空选择。
+    // 刷新列表不能用服务端旧快照覆盖未保存修改；干净草稿仍重新读取。
     if (selectedId.value && rules.value.some((r) => r.id === selectedId.value)) {
-      await select(selectedId.value)
+      if (!draft.value || !draftDirty.value) await select(selectedId.value)
     } else if (selectedId.value) {
       selectedId.value = ''
       draft.value = null
+      savedSnapshot.value = ''
     }
   } catch (e) {
     note.value = e instanceof Error ? e.message : String(e)
@@ -169,6 +219,7 @@ async function load() {
 }
 
 async function select(id: string) {
+  if (id !== selectedId.value && draftDirty.value && !window.confirm(`${draft.value?.name || id}: ${t('settings.dialog.discardBody')}`)) return
   selectedId.value = id
   savedAt.value = false
   try {
@@ -187,15 +238,18 @@ async function select(id: string) {
       enabled: res.rule.enabled,
       content: res.content ?? '',
     }
+    savedSnapshot.value = snapshot(draft.value)
   } catch (e) {
     note.value = e instanceof Error ? e.message : String(e)
   }
 }
 
 function startNew() {
+  if (draftDirty.value && !window.confirm(`${draft.value?.name || t('rules.newRule')}: ${t('settings.dialog.discardBody')}`)) return
   selectedId.value = ''
   savedAt.value = false
   draft.value = { name: '', scope: 'personal', enabled: true, content: '' }
+  savedSnapshot.value = snapshot(draft.value)
 }
 
 async function save() {
@@ -217,6 +271,7 @@ async function save() {
     }
     savedAt.value = true
     selectedId.value = res.rule.id
+    savedSnapshot.value = snapshot(draft.value)
     await load()
   } catch (e) {
     note.value = e instanceof Error ? e.message : String(e)
@@ -238,6 +293,7 @@ async function remove() {
     }
     selectedId.value = ''
     draft.value = null
+    savedSnapshot.value = ''
     await load()
   } catch (e) {
     note.value = e instanceof Error ? e.message : String(e)

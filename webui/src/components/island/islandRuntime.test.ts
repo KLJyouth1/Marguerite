@@ -58,6 +58,31 @@ describe('islandRuntime — 工具归约', () => {
     expect(state.tools[0]).toMatchObject({ id: 't9', name: 'tool', isRunning: false })
   })
 
+  it('识别真实工具别名、ok:false 与嵌套执行错误', () => {
+    let state = applyIslandEvent(
+      fresh(),
+      'session.event.tool_use_start',
+      { session_key: KEY, tool_use_id: 't-error', tool: 'read_file' },
+      OPTIONS,
+    )
+    expect(state.tools[0].name).toBe('read_file')
+    state = applyIslandEvent(
+      state,
+      'session.event.tool_result',
+      { session_key: KEY, tool_use_id: 't-error', execution_status: { status: 'error' } },
+      OPTIONS,
+    )
+    expect(state.tools[0].isError).toBe(true)
+
+    state = applyIslandEvent(
+      state,
+      'session.event.tool_result',
+      { session_key: KEY, tool_use_id: 't-error', ok: false },
+      OPTIONS,
+    )
+    expect(state.tools[0].isError).toBe(true)
+  })
+
   it('工具列表有上限，保留最近的一批', () => {
     let state = fresh()
     for (let i = 0; i < ISLAND_STATE_LIMITS.tools + 5; i++) {
@@ -108,6 +133,18 @@ describe('islandRuntime — 子代理 / 产物 / 计划', () => {
     state = applyIslandEvent(state, 'session.event.artifact', { session_key: KEY, id: 'a1', name: 'report.md' }, OPTIONS)
     expect(state.artifacts).toHaveLength(1)
     expect(state.artifacts[0].name).toBe('report.md')
+  })
+
+  it('归约 Rust 顶层 artifact.updated，并从真实 path 提取展示名', () => {
+    const state = applyIslandEvent(
+      fresh(),
+      'artifact.updated',
+      { id: 'a-rust', session_key: KEY, kind: 'created', path: 'D:/workspace/report.md', ts: 42 },
+      OPTIONS,
+    )
+    expect(state.artifacts).toEqual([
+      { id: 'a-rust', name: 'report.md', kind: 'created' },
+    ])
   })
 
   it('plan_run 全量替换步骤；缺失状态视为 pending', () => {

@@ -76,7 +76,14 @@
         <h4 class="rt__title">{{ t('workbench.runtime.section.context') }}</h4>
         <dl class="rt__grid">
           <dt>{{ t('workbench.runtime.context.usage') }}</dt>
-          <dd>{{ contextUsageText }}</dd>
+          <dd>
+            {{ contextUsageText }}
+            <span
+              v-if="contextIsEstimate"
+              class="rt__estimate"
+              :title="contextEstimateTitle"
+            >{{ t('workbench.runtime.context.estimateBadge') }}</span>
+          </dd>
           <dt>{{ t('workbench.runtime.context.compressions') }}</dt>
           <dd>{{ compactionText }}</dd>
         </dl>
@@ -182,6 +189,11 @@ interface ContextStatus {
   alert?: string
   compaction_count?: number
   last_mode?: string | null
+  token_estimate?: {
+    used_tokens_is_estimate?: boolean
+    method?: string
+    method_id?: string
+  }
 }
 interface ToolCatalog {
   items?: Array<{ name?: string; enabled?: boolean }>
@@ -257,6 +269,21 @@ const contextUsageText = computed(() => {
     percent: formatPercent(percent.value),
     used,
     budget,
+  })
+})
+// `used_tokens` 是本地启发式估算；旧网关没有 `token_estimate` 时按估算处理。
+const contextIsEstimate = computed(() => {
+  const declared = contextStatus.value?.token_estimate?.used_tokens_is_estimate
+  return typeof declared === 'boolean'
+    ? declared
+    : typeof contextStatus.value?.used_tokens === 'number'
+})
+const contextEstimateTitle = computed(() => {
+  const method = contextStatus.value?.token_estimate?.method
+  return t('workbench.runtime.context.estimateTitle', {
+    method: typeof method === 'string' && method
+      ? method
+      : t('workbench.runtime.context.estimateMethod'),
   })
 })
 const compactionText = computed(() => {
@@ -481,6 +508,17 @@ onBeforeUnmount(() => { stopPolling() })
   color: var(--text-muted);
   font-size: var(--fs-2xs);
   line-height: 1.55;
+}
+
+/* 估算徽标：`used_tokens` 是本地启发式估算，不能与精确用量混同显示。 */
+.rt__estimate {
+  margin-left: 4px;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+  font-size: var(--fs-2xs);
+  cursor: help;
 }
 
 .rt__verdict {

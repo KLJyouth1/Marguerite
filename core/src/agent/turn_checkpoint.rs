@@ -31,7 +31,7 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 
-use serde::{Deserialize, Serialize};
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::json;
 
 use crate::types::Message;
@@ -268,7 +268,8 @@ impl TurnCheckpointStore {
             None => rusqlite::Connection::open_in_memory()
                 .map_err(|e| format!("创建内存回合断点库失败: {e}"))?,
         };
-        let _ = conn.busy_timeout(std::time::Duration::from_secs(5));
+        conn.busy_timeout(std::time::Duration::from_secs(5))
+            .map_err(|e| format!("设置回合断点库 busy timeout 失败: {e}"))?;
         conn.execute_batch(
             "CREATE TABLE IF NOT EXISTS turn_checkpoints (
                session_id TEXT NOT NULL,
@@ -300,6 +301,16 @@ impl TurnCheckpointStore {
     }
 
     fn row_to_checkpoint(row: &rusqlite::Row<'_>) -> rusqlite::Result<TurnCheckpoint> {
+        fn parse_json<T: DeserializeOwned>(raw: &str, column: usize) -> rusqlite::Result<T> {
+            serde_json::from_str(raw).map_err(|error| {
+                rusqlite::Error::FromSqlConversionFailure(
+                    column,
+                    rusqlite::types::Type::Text,
+                    Box::new(error),
+                )
+            })
+        }
+
         let messages_json: String = row.get(6)?;
         let batch_json: Option<String> = row.get(7)?;
         let effects_json: String = row.get(8)?;
@@ -310,11 +321,12 @@ impl TurnCheckpointStore {
             fence: row.get::<_, i64>(3)? as u64,
             status: row.get(4)?,
             round: row.get::<_, i64>(5)? as u32,
-            messages: serde_json::from_str(&messages_json).unwrap_or_default(),
+            messages: parse_json(&messages_json, 6)?,
             batch: batch_json
                 .as_deref()
-                .and_then(|s| serde_json::from_str::<BatchState>(s).ok()),
-            effects: serde_json::from_str(&effects_json).unwrap_or_default(),
+                .map(|raw| parse_json(raw, 7))
+                .transpose()?,
+            effects: parse_json(&effects_json, 8)?,
             updated_at_ms: row.get(9)?,
         })
     }
@@ -643,6 +655,30 @@ mod tests {
         assert!(store.list_running().is_empty());
         // 迟到的完成/保存都不得让已完成回合复活
         assert_eq!(store.save(&cp), SaveOutcome::StaleFence);
+    }
+
+    #[test]
+    fn corrupt_checkpoint_payload_is_not_resumed_as_empty_history() {
+        let db = isolated();
+        let mut store = TurnCheckpointStore::open(Some(db)).unwrap();
+        let Claim::Fresh { fence } = store.claim("s1", "turn-corrupt", "t1") else {
+            panic!("Fresh");
+        };
+        let cp = TurnCheckpoint::empty("s1", "turn-corrupt", "t1", fence);
+        assert_eq!(store.save(&cp), SaveOutcome::Saved);
+        store
+            .conn
+            .execute(
+                "UPDATE turn_checkpoints SET messages_json = '{broken', effects_json = '{also broken'
+                 WHERE session_id = 's1' AND turn = 'turn-corrupt'",
+                [],
+            )
+            .unwrap();
+        assert!(store.load("s1", "turn-corrupt").is_none());
+        assert!(matches!(
+            store.claim("s1", "turn-corrupt", "t1"),
+            Claim::Stale
+        ));
     }
 
     #[test]

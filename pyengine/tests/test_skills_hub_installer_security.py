@@ -222,3 +222,92 @@ async def test_lockfile_records_source_trust_and_scan_strategy(tmp_path: Path) -
     assert entry is not None
     assert entry.source_trust == "community"
     assert entry.scan_strategy == "bundle-v1"
+
+
+@pytest.mark.asyncio
+async def test_reinstall_restores_previous_skill_when_lockfile_save_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    managed = tmp_path / "managed"
+    install_dir = managed / "demo"
+    install_dir.mkdir(parents=True)
+    (install_dir / "SKILL.md").write_text("old skill", encoding="utf-8")
+    lock_path = tmp_path / "lock.json"
+    Lockfile().save(lock_path)
+
+    def fail_save(self, path: Path) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(Lockfile, "save", fail_save)
+    installer = SkillInstaller(
+        router=FakeRouter(
+            _bundle(files={
+                "SKILL.md": "---\nname: demo\ndescription: New skill.\n---\n\n# New\n",
+            })
+        ),
+        managed_dir=managed,
+        quarantine_dir=tmp_path / "quarantine",
+        lockfile_path=lock_path,
+    )
+
+    with pytest.raises(OSError, match="disk full"):
+        await installer.install("demo", "clawhub")
+
+    assert (install_dir / "SKILL.md").read_text(encoding="utf-8") == "old skill"
+    assert list(managed.glob(".demo.backup-*")) == []
+
+
+@pytest.mark.asyncio
+async def test_fresh_install_returns_to_quarantine_when_lockfile_save_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    managed = tmp_path / "managed"
+    quarantine = tmp_path / "quarantine"
+
+    def fail_save(self, path: Path) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(Lockfile, "save", fail_save)
+    installer = SkillInstaller(
+        router=FakeRouter(_bundle()),
+        managed_dir=managed,
+        quarantine_dir=quarantine,
+        lockfile_path=tmp_path / "lock.json",
+    )
+
+    with pytest.raises(OSError, match="disk full"):
+        await installer.install("demo", "clawhub")
+
+    assert not (managed / "demo").exists()
+    assert (quarantine / "demo" / "SKILL.md").is_file()
+
+
+@pytest.mark.asyncio
+async def test_uninstall_refuses_escaping_existing_path_without_removing_lock_entry(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    managed = tmp_path / "managed"
+    install_dir = managed / "demo"
+    install_dir.mkdir(parents=True)
+    (install_dir / "SKILL.md").write_text("keep me", encoding="utf-8")
+    lock_path = tmp_path / "lock.json"
+    lockfile = Lockfile()
+    lockfile.add("demo", LockEntry(source="clawhub", identifier="demo"))
+    lockfile.save(lock_path)
+    monkeypatch.setattr(
+        "opensquilla.skills.hub.installer._is_relative_to",
+        lambda *_args: False,
+    )
+    installer = SkillInstaller(
+        router=FakeRouter(None),
+        managed_dir=managed,
+        quarantine_dir=tmp_path / "quarantine",
+        lockfile_path=lock_path,
+    )
+
+    result = await installer.uninstall("demo")
+
+    assert result.success is False
+    assert "escapes managed dir" in result.message
+    assert (install_dir / "SKILL.md").is_file()
+    assert Lockfile.load(lock_path).get("demo") is not None

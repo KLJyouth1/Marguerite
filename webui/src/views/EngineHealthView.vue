@@ -115,6 +115,38 @@
       <pre v-if="contractReport" class="engine-note">{{ contractReport }}</pre>
     </section>
 
+    <!-- 能力路由报告：后端有真实决策与历史摘要，此前前端零引用。 -->
+    <section class="engine-card" data-testid="engine-capability-router-report">
+      <div class="engine-card__title">capability.router.report</div>
+      <div class="engine-form__row">
+        <input v-model="routerSession" class="engine-input" type="text" placeholder="sessionKey" aria-label="capability.router.report session" />
+        <button class="btn btn--sm btn--ghost" :disabled="routerBusy || !routerSession.trim()" @click="loadRouterReport">
+          capability.router.report
+        </button>
+      </div>
+      <pre v-if="hasLiveReport(routerReport)" class="engine-note">{{ JSON.stringify(routerReport).slice(0, 800) }}</pre>
+      <div v-else-if="routerError" class="engine-note">{{ routerError }}</div>
+      <div v-else-if="routerLoaded" class="engine-note" data-testid="engine-capability-router-report-empty">
+        {{ t('engineHealth.liveReportEmpty') }}
+      </div>
+    </section>
+
+    <!-- 能量预算报告：按会话读固定/边际/后台开销；缺省返回全部会话。 -->
+    <section class="engine-card" data-testid="engine-budget-energy-report">
+      <div class="engine-card__title">budget.energy.report</div>
+      <div class="engine-form__row">
+        <input v-model="energySession" class="engine-input" type="text" placeholder="sessionKey (optional)" aria-label="budget.energy.report session" />
+        <button class="btn btn--sm btn--ghost" :disabled="energyBusy" @click="loadEnergyReport">
+          budget.energy.report
+        </button>
+      </div>
+      <pre v-if="hasLiveReport(energyReport)" class="engine-note">{{ JSON.stringify(energyReport).slice(0, 800) }}</pre>
+      <div v-else-if="energyError" class="engine-note">{{ energyError }}</div>
+      <div v-else-if="energyLoaded" class="engine-note" data-testid="engine-budget-energy-report-empty">
+        {{ t('engineHealth.liveReportEmpty') }}
+      </div>
+    </section>
+
     <!-- 写入量自观测（W7）。这一轮「少写盘」的收益没有功能症状——撤掉照样跑得对，
          于是会在下次重构里悄悄流失，所以唯一守住它的办法是把读数摆在界面上。
          读数缺失（旧网关不带 io 段）时整块不渲染，不摆一片「—」冒充有数据。 -->
@@ -215,7 +247,7 @@
     <section v-if="mcp" class="engine-card">
       <div class="engine-card__title">{{ t('engineHealth.mcpTitle') }}</div>
       <div v-if="!mcp.ok" class="engine-note">{{ mcp.error }}</div>
-      <table v-if="mcp.servers.length" class="engine-table">
+      <table v-if="mcp.servers?.length" class="engine-table">
         <thead>
           <tr>
             <th>{{ t('engineHealth.colName') }}</th>
@@ -224,7 +256,7 @@
           </tr>
         </thead>
         <tbody>
-          <tr v-for="s in mcp.servers" :key="s.name">
+          <tr v-for="s in mcp.servers || []" :key="s.name">
             <td><b>{{ s.name }}</b></td>
             <td>{{ s.url || (s.command + ' ' + s.args.join(' ')) }}</td>
             <td class="engine-actions">
@@ -326,7 +358,7 @@ interface ProfilesAddResult extends ModelsPayload { code?: string; gate?: GateRe
 interface CapStats { total: number; real: number; partial: number; implemented: number; narrative: number }
 interface CapabilitiesPayload { stats?: CapStats; narrativeIds?: string[] }
 interface McpServer { name: string; command: string; args: string[]; env: string[]; url?: string | null }
-interface McpPayload { ok: boolean; servers: McpServer[]; error?: string }
+interface McpPayload { ok: boolean; servers?: McpServer[]; error?: string }
 interface ProbePayload { ok: boolean; server: string; url: string; tools?: Array<{ name: string; description: string }>; error?: string }
 interface LongTask { taskId: string; goal: string; status: string; startedAtMs: number; lastHeartbeatMs: number; retryCount: number; maxRetries: number; checkpoints: Array<{ stage: string; state: unknown; timestampMs: number }> }
 interface LongTasksPayload { tasks: LongTask[] }
@@ -533,17 +565,84 @@ async function registryOp(method: 'registry.register' | 'registry.unregister' | 
   } finally { registryBusy.value = false }
 }
 
+/** 只读报告的预览条数：两条报告共用同一上限，避免各写一处魔法数。 */
+const REPORT_LIMIT = 10
+
 async function loadContractReport() {
   const session = contractSession.value.trim()
   if (!session || contractBusy.value) return
   contractBusy.value = true
   contractReport.value = ''
   try {
-    const data = await rpc.call<Record<string, unknown>>('prompt.contract.report', { session, limit: 10 })
+    const data = await rpc.call<Record<string, unknown>>('prompt.contract.report', { session, limit: REPORT_LIMIT })
     contractReport.value = JSON.stringify(data).slice(0, 600)
   } catch (e) {
     contractReport.value = `prompt.contract.report 失败：${e instanceof Error ? e.message : String(e)}`
   } finally { contractBusy.value = false }
+}
+
+/** 只读报告是否有可展示内容；`null` / `{}` 都算「后端未返回」。 */
+function hasLiveReport(value: unknown): boolean {
+  if (value == null) return false
+  if (typeof value !== 'object') return true
+  return Object.keys(value as Record<string, unknown>).length > 0
+}
+
+const routerSession = ref('')
+const routerBusy = ref(false)
+const routerLoaded = ref(false)
+const routerReport = ref<unknown>(null)
+const routerError = ref('')
+
+async function loadRouterReport() {
+  const session = routerSession.value.trim()
+  if (!session || routerBusy.value) return
+  if (!rpc.supportsMethod('capability.router.report')) {
+    routerError.value = t('engineHealth.diagnostics.unsupported')
+    routerLoaded.value = true
+    return
+  }
+  routerBusy.value = true
+  routerError.value = ''
+  routerReport.value = null
+  try {
+    routerReport.value = await rpc.call<unknown>('capability.router.report', { session, limit: REPORT_LIMIT })
+  } catch (e) {
+    routerError.value = `capability.router.report 失败：${e instanceof Error ? e.message : String(e)}`
+  } finally {
+    routerBusy.value = false
+    routerLoaded.value = true
+  }
+}
+
+const energySession = ref('')
+const energyBusy = ref(false)
+const energyLoaded = ref(false)
+const energyReport = ref<unknown>(null)
+const energyError = ref('')
+
+async function loadEnergyReport() {
+  if (energyBusy.value) return
+  if (!rpc.supportsMethod('budget.energy.report')) {
+    energyError.value = t('engineHealth.diagnostics.unsupported')
+    energyLoaded.value = true
+    return
+  }
+  energyBusy.value = true
+  energyError.value = ''
+  energyReport.value = null
+  try {
+    const session = energySession.value.trim()
+    energyReport.value = await rpc.call<unknown>(
+      'budget.energy.report',
+      session ? { sessionKey: session } : {},
+    )
+  } catch (e) {
+    energyError.value = `budget.energy.report 失败：${e instanceof Error ? e.message : String(e)}`
+  } finally {
+    energyBusy.value = false
+    energyLoaded.value = true
+  }
 }
 
 /** 只展示可读的少量关键字段；没有已知键时退回截断 JSON，不铺满整屏。 */
@@ -620,6 +719,8 @@ async function loadDiagnostics() {
           elapsedMs: Math.round(performance.now() - started),
         }
       } catch (e) {
+        // 失败已通过返回值 { ok:false, reason } 呈现；补日志便于按 method 聚合诊断失败。
+        console.warn(`EngineHealthView: diagnostic ${method} failed`, e)
         const elapsedMs = Math.round(performance.now() - started)
         const timedOut = e instanceof DiagnosticTimeoutError
         const reason = timedOut
@@ -734,10 +835,14 @@ async function openModelConfig() {
       return
     }
     const opened = await safe(
-      () => rpc.call('artifacts.open_in_system', { path: info.path }),
+      () => rpc.call<{ code?: number; message?: string }>('artifacts.open_in_system', { path: info.path }),
       t('engineHealth.openConfigFailed'),
     )
-    if (opened) error.value = ''
+    if (opened && typeof opened.code === 'number' && opened.code !== 0) {
+      error.value = opened.message || t('engineHealth.openConfigFailed')
+    } else if (opened) {
+      error.value = ''
+    }
   } finally {
     busy.value = false
   }
@@ -789,14 +894,17 @@ async function removeModel(id: string) {
 async function addMcp() {
   busy.value = true
   const r = await safe(() => rpc.call<McpPayload>('mcp.servers.add', { name: newMcp.value.name, url: newMcp.value.url, command: newMcp.value.command }))
-  if (r) { mcp.value = r; newMcp.value = { name: '', url: '', command: '' } }
+  if (r) {
+    mcp.value = { ...r, servers: r.servers ?? mcp.value?.servers ?? [] }
+    if (r.ok) newMcp.value = { name: '', url: '', command: '' }
+  }
   busy.value = false
 }
 
 async function removeMcp(name: string) {
   busy.value = true
   const r = await safe(() => rpc.call<McpPayload>('mcp.servers.remove', { name }))
-  if (r) mcp.value = r
+  if (r) mcp.value = { ...r, servers: r.servers ?? mcp.value?.servers ?? [] }
   busy.value = false
 }
 

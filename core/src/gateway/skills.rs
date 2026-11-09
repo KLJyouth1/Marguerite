@@ -82,20 +82,21 @@ fn skill_view_with_origin(
 /// 技能目录 + 插件清单声明的技能（目录优先，插件不覆盖同名真实实现）。
 ///
 /// 返回 `(合并后的技能, 技能名 → 插件名, 桥接报告)`。
-fn merged_skills(
+pub(crate) fn merged_skills(
     ctx: &GatewayContext,
 ) -> (
     Vec<crate::skills::registry::Skill>,
     HashMap<String, String>,
     BridgeReport,
+    Option<String>,
 ) {
     let loader = SkillLoader::new(&skills_dir(ctx));
     // 索引扫描：列表/选择只需要元数据 + 正文摘要，完整正文留给 `use_skill` 按需加载。
-    let base = match loader.scan_index() {
-        Ok(scan) => scan.skills,
+    let (base, load_error) = match loader.scan_index() {
+        Ok(scan) => (scan.skills, None),
         Err(e) => {
             tracing::warn!(err = %e, "技能目录加载失败（插件技能仍会尝试桥接）");
-            Vec::new()
+            (Vec::new(), Some(e.to_string()))
         }
     };
     let mut seen: HashSet<String> = base.iter().map(|s| s.name.clone()).collect();
@@ -110,11 +111,11 @@ fn merged_skills(
         plugins.insert(entry.skill.name.clone(), entry.plugin.clone());
         out.push(entry.skill);
     }
-    (out, plugins, report)
+    (out, plugins, report, load_error)
 }
 
 pub fn skills_list(ctx: &GatewayContext) -> Value {
-    let (skills, plugins, _) = merged_skills(ctx);
+    let (skills, plugins, _, load_error) = merged_skills(ctx);
     let items: Vec<Value> = skills
         .iter()
         .map(|s| match plugins.get(&s.name) {
@@ -128,7 +129,13 @@ pub fn skills_list(ctx: &GatewayContext) -> Value {
         .into_iter()
         .map(|(name, path)| json!({ "name": name, "file_path": path, "enabled": false }))
         .collect();
-    json!({ "skills": items, "disabledSkills": disabled })
+    json!({
+        "ok": load_error.is_none(),
+        "skills": items,
+        "disabledSkills": disabled,
+        "error": load_error,
+        "degraded": load_error.is_some(),
+    })
 }
 
 pub fn skills_get(ctx: &GatewayContext, params: &Value) -> Value {
@@ -144,13 +151,31 @@ pub fn skills_get(ctx: &GatewayContext, params: &Value) -> Value {
         Ok(s) => skill_view_with_origin(&s, "directory", None, true),
         Err(e) => {
             // 目录里没有 → 回退到插件声明（引用型也可能被 `skill.get` 查到）
-            let (skills, plugins, _) = merged_skills(ctx);
+            let (skills, plugins, _, load_error) = merged_skills(ctx);
             match skills.iter().find(|s| s.name == name) {
                 Some(s) => {
                     let plugin = plugins.get(name).map(String::as_str);
-                    skill_view_with_origin(s, "plugin", plugin, true)
+                    let mut view = skill_view_with_origin(s, "plugin", plugin, true);
+                    if let Some(error) = load_error {
+                        if let Some(obj) = view.as_object_mut() {
+                            obj.insert("ok".to_string(), json!(false));
+                            obj.insert("degraded".to_string(), json!(true));
+                            obj.insert(
+                                "error".to_string(),
+                                json!(format!("技能目录扫描失败：{error}")),
+                            );
+                        }
+                    }
+                    view
                 }
                 None => {
+                    if let Some(error) = load_error {
+                        return json!({
+                            "ok": false,
+                            "code": "SKILL_SCAN_FAILED",
+                            "error": format!("技能目录扫描失败：{error}；按名读取也失败：{e}"),
+                        });
+                    }
                     tracing::warn!(err = %e, "skills.get 未找到 {name}");
                     json!({ "error": format!("技能 {name} 不存在") })
                 }
@@ -167,7 +192,19 @@ pub fn skills_reload(ctx: &GatewayContext) -> Value {
     static SNAPSHOT: OnceLock<std::sync::Mutex<Vec<String>>> = OnceLock::new();
     let gen = GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     // 与 `skills.list` 同源：目录技能 + 插件声明技能，避免刷新后插件技能"消失"。
-    let (list, _, _) = merged_skills(ctx);
+    let (list, _, _, load_error) = merged_skills(ctx);
+    if let Some(error) = load_error {
+        return json!({
+            "success": false,
+            "changed": false,
+            "partial": true,
+            "generation": gen,
+            "added": [],
+            "removed": [],
+            "modified": [],
+            "errors": [format!("技能目录扫描失败：{error}")],
+        });
+    }
     let names: Vec<String> = list.iter().map(|s| s.name.clone()).collect();
     let snapshot = SNAPSHOT.get_or_init(|| std::sync::Mutex::new(Vec::new()));
     let mut prev = match snapshot.lock() {
@@ -221,7 +258,13 @@ pub fn skills_coverage(ctx: &GatewayContext) -> Value {
             // 否则"插件声明了技能但页面没有"依然无法诊断。
             let manifests = crate::gateway::market::plugin_manifest_dir();
             let (bridged, bridge) = plugin_bridge::collect(manifests.as_deref());
-            let merged_count = scan.skills.len() + bridged.len();
+            let directory_names: HashSet<&str> =
+                scan.skills.iter().map(|s| s.name.as_str()).collect();
+            let merged_count = scan.skills.len()
+                + bridged
+                    .iter()
+                    .filter(|entry| !directory_names.contains(entry.skill.name.as_str()))
+                    .count();
             json!({
                 "ok": true,
                 "root": dir.display().to_string(),
@@ -254,7 +297,7 @@ pub fn skills_search(ctx: &GatewayContext, params: &Value) -> Value {
     if query.is_empty() {
         return json!({ "results": [] });
     }
-    let (merged, _, _) = merged_skills(ctx);
+    let (merged, _, _, load_error) = merged_skills(ctx);
     let results = merged
         .iter()
         .filter(|s| {
@@ -273,7 +316,12 @@ pub fn skills_search(ctx: &GatewayContext, params: &Value) -> Value {
             })
         })
         .collect::<Vec<_>>();
-    json!({ "results": results })
+    json!({
+        "ok": load_error.is_none(),
+        "results": results,
+        "error": load_error,
+        "degraded": load_error.is_some(),
+    })
 }
 
 pub fn skills_uninstall(ctx: &GatewayContext, params: &Value) -> Value {
@@ -327,6 +375,21 @@ pub fn skills_set_enabled(ctx: &GatewayContext, params: &Value) -> Value {
     }
 }
 
+fn read_triggers(params: &Value) -> Result<Vec<String>, String> {
+    match params.get("triggers") {
+        None => Ok(Vec::new()),
+        Some(Value::Array(items)) => items
+            .iter()
+            .map(|item| {
+                item.as_str()
+                    .map(str::to_string)
+                    .ok_or_else(|| "triggers 必须是字符串数组".to_string())
+            })
+            .collect(),
+        Some(_) => Err("triggers 必须是字符串数组".to_string()),
+    }
+}
+
 /// `skills.update`：编辑一个 YAML 技能的描述 / 触发词 / 正文。
 ///
 /// 只支持用户技能目录里的顶层 YAML（SKILL.md 目录型技能由第三方包管理，
@@ -369,16 +432,10 @@ pub fn skills_update(ctx: &GatewayContext, params: &Value) -> Value {
             "message": format!("技能 {safe_name} 不是可编辑的 YAML 技能（SKILL.md 目录型技能请在外部编辑）"),
         });
     }
-    let triggers: Vec<String> = params
-        .get("triggers")
-        .and_then(Value::as_array)
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|v| v.as_str())
-                .map(str::to_string)
-                .collect()
-        })
-        .unwrap_or_default();
+    let triggers = match read_triggers(params) {
+        Ok(triggers) => triggers,
+        Err(e) => return json!({ "success": false, "message": e }),
+    };
     let content = crate::tools::skill_tools::render_create_skill_yaml(
         &safe_name,
         description,
@@ -431,16 +488,10 @@ pub fn skills_create(ctx: &GatewayContext, params: &Value) -> Value {
     if path.exists() {
         return json!({ "success": false, "message": format!("技能 '{safe_name}' 已存在") });
     }
-    let triggers: Vec<String> = params
-        .get("triggers")
-        .and_then(Value::as_array)
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|v| v.as_str())
-                .map(str::to_string)
-                .collect()
-        })
-        .unwrap_or_default();
+    let triggers = match read_triggers(params) {
+        Ok(triggers) => triggers,
+        Err(e) => return json!({ "success": false, "message": e }),
+    };
     // 复用 create_skill 工具的渲染器（含 YAML 转义），再走 install_yaml 的
     // L2 落盘扫描 —— 直接 `fs::write` 会绕过「安装前恶意扫描」这道闸门。
     let content = crate::tools::skill_tools::render_create_skill_yaml(
@@ -505,6 +556,17 @@ mod tests {
             started_at: Instant::now(),
             bus: Arc::new(EventBus::default()),
         }
+    }
+
+    #[test]
+    fn trigger_arrays_reject_non_string_entries() {
+        assert_eq!(read_triggers(&json!({})).unwrap(), Vec::<String>::new());
+        assert_eq!(
+            read_triggers(&json!({ "triggers": ["a", "b"] })).unwrap(),
+            vec!["a".to_string(), "b".to_string()]
+        );
+        assert!(read_triggers(&json!({ "triggers": ["a", 1] })).is_err());
+        assert!(read_triggers(&json!({ "triggers": "a" })).is_err());
     }
 
     /// `skills.uninstall` 的技能名直接参与路径拼装：必须拒绝越界名，

@@ -128,6 +128,31 @@ export function shouldRetrySessionPhase(error: unknown): boolean {
   )
 }
 
+/**
+ * Whether a failed history read is worth an *automatic* retry.
+ *
+ * The recovery banner offers a manual button regardless; this predicate only
+ * decides whether the bounded self-heal budget should be spent. `off`-like
+ * failures (abort, rejected request, validation) would fail again identically,
+ * so retrying them silently is just wasted work and hides the real cause.
+ *
+ * Order matters:
+ *  1. `canonicalAvailable === false` — the DB degraded and reported no
+ *     canonical store. That is exactly the transient condition the auto-retry
+ *     exists for (the gateway may finish opening/recovering the store).
+ *  2. A concrete error object defers to the shared phase-retry policy.
+ *  3. No error and no canonical signal — conservatively treat it as transient:
+ *     the first cold start is the most common source of this shape.
+ */
+export function isTransientHistoryFailure(input: {
+  error?: unknown
+  canonicalAvailable?: boolean | null
+}): boolean {
+  if (input.canonicalAvailable === false) return true
+  if (input.error != null) return shouldRetrySessionPhase(input.error)
+  return true
+}
+
 export function autoSendDraftIsUnchanged(
   expectedText: string,
   currentText: string,

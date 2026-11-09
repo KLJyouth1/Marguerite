@@ -1,0 +1,67 @@
+{
+  "task_id": "HumanEval/6",
+  "arm": "edg_on",
+  "model_calls": 6,
+  "actor_tokens": 12213,
+  "prompt_tokens": 3765,
+  "total_tokens": 15978,
+  "usage_estimated": false,
+  "attempts": 1,
+  "repairs": 0,
+  "test_runs": 1,
+  "submit_runs": 1,
+  "skipped_callbacks": 2,
+  "human_interventions": 0,
+  "pass_at_1": true,
+  "compile_pass": true,
+  "test_pass": true,
+  "success": true,
+  "submitted": true,
+  "artifact_complete": true,
+  "required_steps_complete": true,
+  "protocol_errors": [
+    "INVALID_TOOL_CALL",
+    "INVALID_TOOL_CALL",
+    "INVALID_TOOL_CALL",
+    "INVALID_TOOL_CALL",
+    "INVALID_TOOL_CALL"
+  ],
+  "guard_events": [
+    {
+      "node_id": "edg-1-run-tests",
+      "action": "run_tests",
+      "hit": true,
+      "reason": "HIT"
+    },
+    {
+      "node_id": "edg-2-submit",
+      "action": "submit",
+      "hit": true,
+      "reason": "HIT"
+    }
+  ],
+  "test_history": [
+    {
+      "attempt": 1,
+      "reused": true,
+      "solution_sha256": "f5166aa62952fbfb33719033d44d684c6b228e1942e247287d276210de1e0304",
+      "compile_pass": true,
+      "test_pass": true,
+      "exit_code": 0,
+      "stdout": "HUMANEVAL_TEST_PASS\n",
+      "stderr": "",
+      "duration_ms": 89.887
+    }
+  ],
+  "initial_code": "from typing import List\n\ndef parse_nested_parens(paren_string: str) -> List[int]:\n    groups = paren_string.split()\n    result = []\n    for group in groups:\n        current_depth = 0\n        max_depth = 0\n        for char in group:\n            if char == '(': \n                current_depth += 1\n                if current_depth > max_depth:\n                    max_depth = current_depth\n            elif char == ')':\n                current_depth -= 1\n        result.append(max_depth)\n    return result",
+  "final_code": "from typing import List\n\ndef parse_nested_parens(paren_string: str) -> List[int]:\n    groups = paren_string.split()\n    result = []\n    for group in groups:\n        current_depth = 0\n        max_depth = 0\n        for char in group:\n            if char == '(': \n                current_depth += 1\n                if current_depth > max_depth:\n                    max_depth = current_depth\n            elif char == ')':\n                current_depth -= 1\n        result.append(max_depth)\n    return result",
+  "tested_solution_hash": "f5166aa62952fbfb33719033d44d684c6b228e1942e247287d276210de1e0304",
+  "raw_response_paths": [
+    "raw/edg_on/HumanEval_6/call-001.json",
+    "raw/edg_on/HumanEval_6/call-002.json",
+    "raw/edg_on/HumanEval_6/call-003.json",
+    "raw/edg_on/HumanEval_6/call-004.json",
+    "raw/edg_on/HumanEval_6/call-005.json",
+    "raw/edg_on/HumanEval_6/call-006.json"
+  ]
+}

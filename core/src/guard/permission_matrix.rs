@@ -249,8 +249,8 @@ pub fn matrix_status() -> serde_json::Value {
 
 /// 工具自主档位内置分类表（真实注册名 + 历史别名，与 `mode::classify_tool` 同一张表口径）。
 ///
-/// 默认只读（安全）；写 / 高自主需显式声明。高自主 = 命令执行（写类）/ 出网 / 桌面控制
-/// / 安装；写 = 文件与代码修改。
+/// 已知只读工具显式登记；写 / 高自主同样显式声明，未知工具按高自主处理。
+/// 高自主 = 命令执行（写类）/ 出网 / 桌面控制 / 安装；写 = 文件与代码修改。
 pub fn classify_tool_autonomy(tool: &str) -> ToolAutonomy {
     match tool {
         // 桌面 / 系统级控制（高自主）
@@ -269,13 +269,17 @@ pub fn classify_tool_autonomy(tool: &str) -> ToolAutonomy {
         "run_tests" | "git_status" | "git_diff" | "git_log" | "diff" | "doctor" => {
             ToolAutonomy::ReadOnly
         }
+        // 文件、代码与记忆只读查询（只读）
+        "read_file" | "list_dir" | "grep" | "find_files" | "codebase_search"
+        | "count_lines" | "file_info" | "json_query" | "read_env" | "memory_list"
+        | "memory_search" => ToolAutonomy::ReadOnly,
         // 写操作（Mutating）
         "write_file" | "append_file" | "edit_file" | "write_code" | "create_file"
         | "delete_file" | "rename_file" | "copy_file" | "move_file" | "make_dir"
         | "apply_patch" | "rollback" | "git_commit" | "str_replace_editor" | "todo_write"
         | "memory_save" => ToolAutonomy::Mutating,
-        // 其它默认只读（read_file / list_dir / grep / find_files / memory_search …）
-        _ => ToolAutonomy::ReadOnly,
+        // 未登记工具不能按只读放行：未知一律按高自主进入审批面。
+        _ => ToolAutonomy::HighAutonomy,
     }
 }
 
@@ -590,6 +594,14 @@ mod tests {
                 "{t} 应归类只读"
             );
         }
+    }
+
+    #[test]
+    fn unknown_tools_are_not_downgraded_to_read_only() {
+        assert_eq!(
+            classify_tool_autonomy("brand_new_write_plugin"),
+            ToolAutonomy::HighAutonomy
+        );
     }
 
     #[test]

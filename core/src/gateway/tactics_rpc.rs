@@ -38,6 +38,15 @@ fn unavailable(err: impl std::fmt::Display) -> Value {
     })
 }
 
+fn query_failed(err: impl std::fmt::Display) -> Value {
+    json!({
+        "ok": false,
+        "enabled": true,
+        "error": err.to_string(),
+        "code": "LEDGER_UNAVAILABLE",
+    })
+}
+
 /// 把可序列化对象摊成 `{ ok: true, ...fields }`，与其余 RPC 的扁平形状一致。
 fn ok_with<T: serde::Serialize>(value: &T) -> Value {
     match serde_json::to_value(value) {
@@ -108,7 +117,7 @@ pub fn tactics_replay(params: &Value) -> Value {
     };
     let (runs, _) = match l.query_filtered(None, Some(run_id), None, 1) {
         Ok(v) => v,
-        Err(e) => return unavailable(format!("查询运行台账失败: {e}")),
+        Err(e) => return query_failed(format!("查询运行台账失败: {e}")),
     };
     let Some(run) = runs.into_iter().next() else {
         return json!({
@@ -120,12 +129,20 @@ pub fn tactics_replay(params: &Value) -> Value {
 
     // 只做投影，不改台账语义：run 级 token 优先，条目级 token 作为回退；
     // 缺 name 的条目退到 item_type，绝不补一个看似真实的假名字。
+    let run_tokens = run.prompt_tokens.saturating_add(run.output_tokens);
+    let item_tokens = run.items.iter().fold(0i64, |total, item| {
+        total.saturating_add(item.tokens_in.saturating_add(item.tokens_out))
+    });
     let observed = tactics::ObservedRun {
         run_id: run.run_id.clone(),
         target: run.target.clone(),
         status: run.status.clone(),
         elapsed_ms: run.elapsed_ms.unwrap_or(0).max(0) as f64,
-        tokens: (run.prompt_tokens + run.output_tokens).max(0) as f64,
+        tokens: if run_tokens > 0 {
+            run_tokens as f64
+        } else {
+            item_tokens.max(0) as f64
+        },
         ok: run.status == "ok",
         items: run
             .items

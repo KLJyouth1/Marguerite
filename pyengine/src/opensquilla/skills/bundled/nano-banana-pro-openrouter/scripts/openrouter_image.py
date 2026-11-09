@@ -351,9 +351,9 @@ def _ready_slots(text: str) -> set[str]:
             payload = json.loads(match.group(1))
         except Exception:
             continue
-        slot_id = _clean_slot(str(payload.get("slot_id") or ""))
-        if slot_id:
-            found.add(slot_id)
+        raw_slot_id = str(payload.get("slot_id") or "").strip()
+        if raw_slot_id and re.search(r"[A-Za-z0-9]", raw_slot_id):
+            found.add(_clean_slot(raw_slot_id))
     return found
 
 

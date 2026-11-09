@@ -1,9 +1,12 @@
 """Inspect the most recent messages in the Rust gateway message store."""
-import json
 import os
 import sqlite3
+from pathlib import Path
 
-con = sqlite3.connect(os.path.expandvars(r"%USERPROFILE%\.marguerite\sessions.db"))
+DB = Path(os.environ.get("MARGUERITE_CONFIG_DIR", str(Path.home() / ".marguerite"))) / "sessions.db"
+if not DB.is_file():
+    raise SystemExit(f"database not found: {DB}")
+con = sqlite3.connect(f"{DB.resolve().as_uri()}?mode=ro", uri=True)
 cur = con.cursor()
 cur.execute("SELECT id, session_id, role, content, thinking, tool_name, tool_input, tool_output, timestamp FROM session_messages ORDER BY id DESC LIMIT 12")
 for r in cur.fetchall():

@@ -189,10 +189,19 @@ pub fn mcp_servers_remove(params: &Value) -> Value {
     if name.is_empty() {
         return json!({ "ok": false, "error": "缺少 name" });
     }
-    match Config::load().and_then(|mut cfg| {
-        cfg.mcp.servers.retain(|s| s.name != name);
-        cfg.save()
-    }) {
+    let mut cfg = match Config::load() {
+        Ok(cfg) => cfg,
+        Err(e) => return json!({ "ok": false, "error": e.to_string() }),
+    };
+    if !cfg.mcp.servers.iter().any(|s| s.name == name) {
+        return json!({
+            "ok": false,
+            "error": format!("MCP 服务器不存在: {name}"),
+            "code": "MCP_SERVER_NOT_FOUND",
+        });
+    }
+    cfg.mcp.servers.retain(|s| s.name != name);
+    match cfg.save() {
         Ok(()) => mcp_servers_list(),
         Err(e) => json!({ "ok": false, "error": e.to_string() }),
     }

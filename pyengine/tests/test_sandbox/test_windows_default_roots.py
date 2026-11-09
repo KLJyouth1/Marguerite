@@ -145,3 +145,15 @@ def test_windows_system_roots_are_write_sensitive() -> None:
         windows_sensitive_marker(Path("C:/Program Files/App"), home=Path("C:/Users/me"))
         == "windows_system"
     )
+
+
+def test_windows_system_roots_use_host_environment(monkeypatch, tmp_path: Path) -> None:
+    from opensquilla.sandbox.backend.windows_default_roots import windows_sensitive_marker
+
+    monkeypatch.setenv("SystemRoot", "D:/WinNT")
+    monkeypatch.setenv("ProgramFiles", "D:/Programs")
+    monkeypatch.setenv("ProgramFiles(x86)", "D:/Programs-x86")
+
+    assert windows_sensitive_marker(Path("D:/WinNT/System32"), home=tmp_path) == "windows_system"
+    assert windows_sensitive_marker(Path("D:/Programs/App"), home=tmp_path) == "windows_system"
+    assert windows_sensitive_marker(Path("D:/Programs-x86/App"), home=tmp_path) == "windows_system"

@@ -5,7 +5,7 @@
 //! （builtin）与用户自定义智能体（custom）统一落盘，供 `agents.list/create/update/delete`
 //! 网关方法与对话人设注入（`personality_hint`）消费。
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
 use serde::{Deserialize, Serialize};
@@ -71,9 +71,11 @@ impl AgentRecord {
 }
 
 /// 智能体台账（单例 + 落盘 `data_dir/agents.json`）
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct AgentStore {
     pub agents: Vec<AgentRecord>,
+    #[serde(skip)]
+    load_error: Option<String>,
 }
 
 impl AgentStore {
@@ -82,10 +84,21 @@ impl AgentStore {
     }
 
     fn load() -> Self {
-        std::fs::read_to_string(Self::path())
-            .ok()
-            .and_then(|raw| serde_json::from_str(&raw).ok())
-            .unwrap_or_default()
+        let path = Self::path();
+        match std::fs::read_to_string(&path) {
+            Ok(raw) => match serde_json::from_str::<AgentStore>(&raw) {
+                Ok(store) => store,
+                Err(error) => Self {
+                    agents: Vec::new(),
+                    load_error: Some(format!("解析智能体台账 {} 失败：{error}", path.display())),
+                },
+            },
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Self::default(),
+            Err(error) => Self {
+                agents: Vec::new(),
+                load_error: Some(format!("读取智能体台账 {} 失败：{error}", path.display())),
+            },
+        }
     }
 
     /// 落盘（原子写，走 `persistence::write_json_atomic`）。
@@ -94,14 +107,45 @@ impl AgentStore {
     /// 再写**，进程在写入中途被杀/断电就留下半截 JSON；`load()` 解析失败走
     /// `unwrap_or_default()`，于是**用户自建智能体被静默清空**（内置会被 seed
     /// 补回，表面看不出丢过东西，丢的是用户数据）。
-    fn save(&self) {
-        let path = Self::path();
+    fn save(&self) -> Result<(), String> {
+        self.save_to(&Self::path())
+    }
+
+    fn save_to(&self, path: &Path) -> Result<(), String> {
         if let Some(dir) = path.parent() {
-            let _ = std::fs::create_dir_all(dir);
+            std::fs::create_dir_all(dir).map_err(|e| {
+                format!(
+                    "创建智能体台账目录失败 {}（目标 {}）: {e}",
+                    dir.display(),
+                    path.display()
+                )
+            })?;
         }
-        if let Ok(raw) = serde_json::to_string_pretty(self) {
-            let _ = crate::persistence::write_json_atomic(&path, &raw);
+        let raw = serde_json::to_string_pretty(self)
+            .map_err(|e| format!("序列化智能体台账失败 {}: {e}", path.display()))?;
+        crate::persistence::write_json_atomic(path, &raw)
+            .map_err(|e| format!("写入智能体台账失败 {}: {e}", path.display()))
+    }
+
+    fn ensure_writable(&self) -> Result<(), String> {
+        match &self.load_error {
+            Some(error) => Err(format!(
+                "{error}；已停止写入，避免用空台账覆盖用户自定义智能体"
+            )),
+            None => Ok(()),
         }
+    }
+
+    /// 先修改内存再落盘；任何一步失败都恢复修改前快照并向上报错。
+    fn commit<T>(&mut self, path: &Path, mutate: impl FnOnce(&mut Self) -> T) -> Result<T, String> {
+        self.ensure_writable()?;
+        let before = self.clone();
+        let outcome = mutate(self);
+        if let Err(error) = self.save_to(path) {
+            *self = before;
+            return Err(error);
+        }
+        Ok(outcome)
     }
 
     fn seed_builtins(&mut self) {
@@ -129,16 +173,16 @@ impl AgentStore {
             }
         }
         if changed {
-            self.save();
+            if let Some(error) = &self.load_error {
+                tracing::warn!(error = %error, "台账损坏：仅在内存重建内置智能体，禁止覆盖原文件");
+            } else if let Err(error) = self.save() {
+                tracing::warn!(error = %error, "内置智能体台账落盘失败");
+            }
         }
     }
 
     fn find(&self, id: &str) -> Option<&AgentRecord> {
         self.agents.iter().find(|a| a.id == id)
-    }
-
-    fn find_mut(&mut self, id: &str) -> Option<&mut AgentRecord> {
-        self.agents.iter_mut().find(|a| a.id == id)
     }
 }
 
@@ -489,7 +533,7 @@ pub fn list() -> Value {
     let guard = store().lock().unwrap_or_else(|e| e.into_inner());
     let mut items: Vec<Value> = guard.agents.iter().map(AgentRecord::to_value).collect();
     items.sort_by_key(|v| v["is_builtin"].as_bool() != Some(true)); // 内置在前
-    json!({ "agents": items, "items": items })
+    json!({ "agents": items, "items": items, "loadError": guard.load_error.clone() })
 }
 
 /// `agents.get`：按 id 查单个智能体；不存在返回 None。
@@ -565,6 +609,7 @@ pub fn create(params: &Value) -> Result<Value, String> {
         .filter(|s| !s.is_empty())
         .ok_or_else(|| "id 不可为空".to_string())?;
     let mut guard = store().lock().unwrap_or_else(|e| e.into_inner());
+    guard.ensure_writable()?;
     if guard.find(id).is_some() {
         return Err("agent.exists".to_string());
     }
@@ -592,8 +637,8 @@ pub fn create(params: &Value) -> Result<Value, String> {
             record.system_prompt = auto_profile(&history).system_prompt();
         }
     }
-    guard.agents.push(record.clone());
-    guard.save();
+    let new_record = record.clone();
+    guard.commit(&AgentStore::path(), |s| s.agents.push(new_record))?;
     Ok(record.to_value())
 }
 
@@ -605,26 +650,7 @@ pub fn update(params: &Value) -> Result<Value, String> {
         .and_then(Value::as_str)
         .ok_or_else(|| "id 不可为空".to_string())?;
     let mut guard = store().lock().unwrap_or_else(|e| e.into_inner());
-    let record = guard
-        .find_mut(id)
-        .ok_or_else(|| "agent.not_found".to_string())?;
-    if record.is_builtin {
-        return Err("agent.builtin_immutable".to_string());
-    }
-    apply_patch(record, params);
-    if record.workspace.trim().is_empty() {
-        if let Ok(path) = crate::bot::workspace::ensure_bot_workspace(&record.id) {
-            record.workspace = path.to_string_lossy().to_string();
-        }
-    }
-    let cloned = record.clone();
-    guard.save();
-    Ok(cloned.to_value())
-}
-
-/// `agents.delete`：删除自定义智能体。内置不可删（`agent.builtin_immutable`）。
-pub fn delete(id: &str) -> Result<Value, String> {
-    let mut guard = store().lock().unwrap_or_else(|e| e.into_inner());
+    guard.ensure_writable()?;
     let idx = guard
         .agents
         .iter()
@@ -633,8 +659,34 @@ pub fn delete(id: &str) -> Result<Value, String> {
     if guard.agents[idx].is_builtin {
         return Err("agent.builtin_immutable".to_string());
     }
-    guard.agents.remove(idx);
-    guard.save();
+    let cloned = guard.commit(&AgentStore::path(), |s| {
+        let record = &mut s.agents[idx];
+        apply_patch(record, params);
+        if record.workspace.trim().is_empty() {
+            if let Ok(path) = crate::bot::workspace::ensure_bot_workspace(&record.id) {
+                record.workspace = path.to_string_lossy().to_string();
+            }
+        }
+        record.clone()
+    })?;
+    Ok(cloned.to_value())
+}
+
+/// `agents.delete`：删除自定义智能体。内置不可删（`agent.builtin_immutable`）。
+pub fn delete(id: &str) -> Result<Value, String> {
+    let mut guard = store().lock().unwrap_or_else(|e| e.into_inner());
+    guard.ensure_writable()?;
+    let idx = guard
+        .agents
+        .iter()
+        .position(|a| a.id == id)
+        .ok_or_else(|| "agent.not_found".to_string())?;
+    if guard.agents[idx].is_builtin {
+        return Err("agent.builtin_immutable".to_string());
+    }
+    guard.commit(&AgentStore::path(), |s| {
+        s.agents.remove(idx);
+    })?;
     Ok(json!({ "deleted": true, "id": id }))
 }
 
@@ -871,6 +923,82 @@ mod tests {
             intake_pos < first_capability,
             "读题条款必须排在「核心能力」之前，否则模型会先动手后读题"
         );
+    }
+
+    #[test]
+    fn failed_persistence_rolls_back_create_update_and_delete() {
+        let root = std::env::temp_dir().join(format!(
+            "mgt-agent-store-rollback-{}-{}",
+            std::process::id(),
+            uuid::Uuid::new_v4()
+        ));
+        std::fs::create_dir_all(&root).expect("创建测试目录");
+        let blocker = root.join("not-a-directory");
+        std::fs::write(&blocker, "file blocks agents.json parent").expect("创建写入阻挡文件");
+        let path = blocker.join("agents.json");
+        let original = AgentRecord {
+            id: "custom-1".into(),
+            name: "原始名称".into(),
+            ..Default::default()
+        };
+
+        let mut created = AgentStore::default();
+        let create_err = created
+            .commit(&path, |s| s.agents.push(original.clone()))
+            .expect_err("建目录失败必须向上返回");
+        assert!(create_err.contains("agents.json"), "错误应带路径: {create_err}");
+        assert!(created.agents.is_empty(), "创建落盘失败后必须回滚内存");
+
+        let mut updated = AgentStore {
+            agents: vec![original.clone()],
+            ..Default::default()
+        };
+        updated
+            .commit(&path, |s| s.agents[0].name = "被修改".into())
+            .expect_err("更新落盘失败必须向上返回");
+        assert_eq!(updated.agents[0].name, "原始名称", "更新失败后必须回滚");
+
+        let mut deleted = AgentStore {
+            agents: vec![original],
+            ..Default::default()
+        };
+        deleted
+            .commit(&path, |s| {
+                s.agents.remove(0);
+            })
+            .expect_err("删除落盘失败必须向上返回");
+        assert_eq!(deleted.agents.len(), 1, "删除失败后必须回滚");
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn corrupt_load_state_blocks_overwriting_user_agents() {
+        let root = std::env::temp_dir().join(format!(
+            "mgt-agent-store-corrupt-{}",
+            uuid::Uuid::new_v4()
+        ));
+        std::fs::create_dir_all(&root).expect("创建测试目录");
+        let path = root.join("agents.json");
+        let mut damaged = AgentStore {
+            agents: vec![AgentRecord {
+                id: "keep-me".into(),
+                ..Default::default()
+            }],
+            load_error: Some("corrupt fixture".to_string()),
+        };
+        let error = damaged
+            .commit(&path, |s| {
+                s.agents.push(AgentRecord {
+                    id: "new-agent".into(),
+                    ..Default::default()
+                });
+            })
+            .expect_err("损坏台账必须拒绝写入");
+        assert!(error.contains("停止写入"), "{error}");
+        assert!(!path.exists(), "损坏状态不得生成覆盖文件");
+        assert_eq!(damaged.agents.len(), 1, "失败前不得执行内存变更");
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

@@ -1,0 +1,26 @@
+{
+  "session_key": "live-py-repair-001-1794051146227",
+  "effort": "Off",
+  "updated_at": 1794051147,
+  "history": [
+    {
+      "effort": "Off",
+      "source": "session",
+      "at": 1794051147,
+      "note": "chat.send effort"
+    },
+    {
+      "effort": "Off",
+      "source": "request",
+      "at": 1794051147,
+      "note": "model=scripted-no-model task=turn-24275ef4-bd3a-4afa-ada1-56d48d9b9aff"
+    }
+  ],
+  "anchors": {
+    "mode": "agent",
+    "workspace": "D:\\Downloads\\Marguerite\\docs\\design\\harnessmm\\04-bench\\real-results\\adapter-fake-20261107T113226Z\\episodes\\PY-REPAIR-001\\workspace",
+    "last_request_at": 1794051147,
+    "tool_schema_digest": null
+  },
+  "version": 1
+}

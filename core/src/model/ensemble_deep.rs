@@ -219,7 +219,7 @@ impl<B: ChatBackend> DeepReasoning<B> {
         let critique = critiques.last().cloned().unwrap_or_default();
 
         // Phase 4 · Verify 循环（第 1 遍 = Select 择优；其后为独立复核遍）
-        let mut final_answer = self
+        let selected = self
             .critic
             .chat(&[
                 Self::sys("你是在『原答案』与『重写稿』之间做选择。若重写稿相对于原答案有实质改进（修复了缺陷/更完整/更准确），返回重写稿；否则返回原答案。只输出最终选择的内容，不要解释。"),
@@ -227,6 +227,12 @@ impl<B: ChatBackend> DeepReasoning<B> {
             ])
             .await?
             .content;
+        // Select 的空输出同样不得抹掉已有稿件；与 Rewrite/Verify 的防退化口径一致。
+        let mut final_answer = if selected.trim().is_empty() {
+            rewritten.clone()
+        } else {
+            selected
+        };
         let mut verify_rounds_run = 1usize;
         for pass in 1..self.plan.verify_rounds.max(1) {
             let verified = self
@@ -348,6 +354,13 @@ mod tests {
         let dr = DeepReasoning::dual(Fake::ok("好答案"), Fake::ok("无改进点"));
         let r = dr.run("问题").await.unwrap();
         assert_eq!(r.draft, r.rewritten, "无改进点时应跳过重写");
+    }
+
+    #[tokio::test]
+    async fn empty_select_output_falls_back_to_existing_draft() {
+        let dr = DeepReasoning::dual(Fake::ok("保留这份草稿"), Fake::ok(""));
+        let r = dr.run("问题").await.unwrap();
+        assert_eq!(r.final_answer, "保留这份草稿");
     }
 
     #[tokio::test]

@@ -248,10 +248,7 @@ def _existing_specs(ctx: RpcContext) -> list[Any]:
     loader = getattr(ctx, "skill_loader", None)
     if loader is None:
         return []
-    try:
-        return list(loader.load_all())
-    except Exception:  # noqa: BLE001 - draft conflict detection is advisory
-        return []
+    return list(loader.load_all())
 
 
 async def _record_or_404(writer: Any, run_id: str) -> RunRecord:

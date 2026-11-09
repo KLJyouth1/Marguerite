@@ -47,6 +47,7 @@ import { useConfirm } from '@/composables/useConfirm'
 import { useDocumentEvent } from '@/composables/useDocumentEvent'
 import { shouldShowAgentFilterBadge } from '@/utils/sidebarConversations'
 import { sessionListTime } from '@/utils/messageTime'
+import { formatPathForDisplay } from '@/utils/displayPath'
 
 const props = withDefaults(defineProps<{
   sections: SidebarSection[]
@@ -998,15 +999,18 @@ function onSelectRow(row: SidebarConversationItem) {
                   class="sidebar-project-info"
                   data-testid="project-workspace-info"
                   :aria-label="t('workspaces.projectInfo', {
-                    path: row.workspaceDisplayPath || row.workspace || row.title,
+                    path: formatPathForDisplay(row.workspaceDisplayPath || row.workspace || row.title),
                     count: row.workspaceTaskCount ?? 0,
                   })"
                 >
                   <Icon name="folder" :size="15" />
                 </button>
                 <div class="sidebar-project-info-popover" role="tooltip">
-                  <span class="sidebar-project-info-path">
-                    {{ row.workspaceDisplayPath || row.workspace || row.title }}
+                  <span
+                    class="sidebar-project-info-path"
+                    :title="row.workspaceDisplayPath || row.workspace || row.title"
+                  >
+                    {{ formatPathForDisplay(row.workspaceDisplayPath || row.workspace || row.title) }}
                   </span>
                   <span>{{ t('workspaces.taskCount', { count: row.workspaceTaskCount ?? 0 }) }}</span>
                   <span v-if="row.workspaceAvailable === false" class="sidebar-project-unavailable">

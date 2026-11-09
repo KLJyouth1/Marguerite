@@ -24,6 +24,9 @@ bash scripts/verify.sh --webui            # front-end stack only
 | [`check-page-budget.py`](check-page-budget.py) | Counts `webui/src/views/*.vue` and static route registrations, caps them at [`page-budget.json`](page-budget.json), and fails any new view/route not explicitly approved with a reason. Swapping an old page for a new one still fails because the baseline is a name list, not just a total. `--self-check` proves both cases. |
 | [`check-placeholder-data.py`](check-placeholder-data.py) | Flags placeholder names (`张三`/`李四`), `Agent A/B/C`, `lorem`, `TODO 数据`, hard-coded member arrays and fixed fake usage numbers. Hits under `webui/src/views` or `webui/src/components` fail; test fixtures and docs are reported as info. `--self-check` proves product-path hits fail while fixtures pass. |
 | [`check-license-headers.py`](check-license-headers.py) | Requires a root LICENSE and the real `THIRD_PARTY_NOTICES.md` inventories at the root and under `pyengine/`; new `third_party/` or `vendor/` directories must carry a LICENSE file and a root-inventory source entry. Existing directories are frozen debt (WARN only). It also reports SPDX/Copyright header coverage. **It does not judge license compatibility** — that stays a human review. `--self-check` proves missing inventories and unlicensed new directories fail. |
+| [`check-website-links.py`](check-website-links.py) | Every internal `href`/`#anchor` in `website/` resolves. Wired into `--website` on 2026-11-09; it complements `check-website-publish-surface.py` (which only checks file existence and strips fragments). |
+| [`check-website-prices.py`](check-website-prices.py) | No hard-coded price strings left in `website/` HTML — prices must come from the pricing config. Wired into `--website` on 2026-11-09. |
+| [`check-pricing-config.py`](check-pricing-config.py) | The pricing JSON, its generator and `website/site-config.js` agree (12 parser cases included). Compare-only by default; `--write-loader` rewrites. Wired into `--website` on 2026-11-09. |
 
 ## Packaging and release
 
@@ -38,14 +41,22 @@ bash scripts/verify.sh --webui            # front-end stack only
 ## Standalone guards
 
 Not wired into `verify.sh`, but real assertions you can run on demand.
+The authoritative per-script disposition table lives in
+[`docs/agents/02-build-and-test.md`](../docs/agents/02-build-and-test.md);
+the rows below are the ones this file names directly.
 
 | Script | What it proves |
 |---|---|
 | [`assert-deliverables.sh`](assert-deliverables.sh) | Named deliverable files exist and are non-empty (AGENTS.md §8 step 2). |
 | [`check_package_redlines.py`](check_package_redlines.py) | Packaging red lines — no secrets or local paths baked into a bundle. |
 | [`check_visual_redlines.py`](check_visual_redlines.py) | Visual/design red lines. |
-| [`check_plan_revision.py`](check_plan_revision.py) | Plan-revision contract. |
-| [`check-pyengine-collection.py`](check-pyengine-collection.py) | A bare `pytest` over `pyengine/` collects cleanly (**0 collection errors**), and the un-migrated-scaffolding skip list has not quietly become a place where broken tests hide. Exits `2` — never `0` — when it cannot verify. Deliberately **not** in `verify.sh`: a full `--collect-only` imports *every* test module, whereas the gate confines itself to `pyengine/tests/unit`. See AGENTS.md §2. |
+| [`check-pyengine-collection.py`](check-pyengine-collection.py) | A bare `pytest` over `pyengine/` collects cleanly (**0 collection errors**), and the un-migrated-scaffolding skip list has not quietly become a place where broken tests hide. Exits `2` — never `0` — when it cannot verify. Deliberately **not** in `verify.sh`: a full `--collect-only` imports *every* test module, whereas the gate confines itself to `pyengine/tests/unit`. It runs as its own step in `.github/workflows/ci.yml`, and the local gate does not repeat it. See AGENTS.md §2. |
+| [`check-disk-budget.py`](check-disk-budget.py) | C: free space ≥ 30 GiB and daily growth ≤ 2 GiB, read from consecutive snapshots. **Manual daily disk-hygiene tool**, not a `verify.sh` check: a clean clone and CI have no snapshot history, so wiring it in would be permanently "unverified" there. |
+| [`check-doc-quality.py`](check-doc-quality.py) | Structural quality of explicitly named documents (`--docs` + type). Manual tool: it has no repo-wide default scope. |
+| [`check-effective-chain.py`](check-effective-chain.py) | The installed build, its artifacts and the running process line up. Manual tool: needs this machine's install directory, so CI can only report `UNVERIFIED`. |
+| [`check-installed-build.py`](check-installed-build.py) | The version this machine has installed matches the repository. Manual tool: reads the local registry/install state. |
+| [`check-simple-task-latency.mjs`](check-simple-task-latency.mjs) | First-token latency of a simple task. Manual runtime probe: needs a live gateway on `ws://127.0.0.1:18790/ws` and a real model. |
+
 
 ## Subdirectories
 

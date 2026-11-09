@@ -101,6 +101,54 @@ static LOG_PATH: std::sync::RwLock<Option<Option<PathBuf>>> = std::sync::RwLock:
 /// 已打开的审计库句柄（进程级单例；`reset_store` 在测试中清空以切换文件）。
 static STORE: Mutex<Option<Result<Arc<AuditStore>, String>>> = Mutex::new(None);
 
+#[derive(Default)]
+struct AuditPersistenceHealth {
+    healthy: bool,
+    failure_count: u64,
+    last_error: Option<String>,
+}
+
+static AUDIT_PERSISTENCE_HEALTH: Mutex<AuditPersistenceHealth> =
+    Mutex::new(AuditPersistenceHealth {
+        healthy: true,
+        failure_count: 0,
+        last_error: None,
+    });
+
+fn persistence_health() -> Value {
+    let health = AUDIT_PERSISTENCE_HEALTH
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    json!({
+        "healthy": health.healthy,
+        "failure_count": health.failure_count,
+        "last_error": health.last_error,
+    })
+}
+
+fn observe_audit_result(result: Result<(), String>) {
+    let mut health = AUDIT_PERSISTENCE_HEALTH
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    match result {
+        Ok(()) => {
+            health.healthy = true;
+            health.last_error = None;
+        }
+        Err(error) => {
+            health.healthy = false;
+            health.failure_count = health.failure_count.saturating_add(1);
+            health.last_error = Some(error.clone());
+            drop(health);
+            tracing::warn!(error = %error, "产品行为审计落盘失败");
+        }
+    }
+}
+
+fn recent_error(error: String) -> Value {
+    json!({ "error": error, "persistence": persistence_health() })
+}
+
 /// 注入审计日志路径（生产：幂等，仅首次生效；测试：每次调用都生效，便于逐用例隔离）。
 /// 测试/嵌入式场景在首次 `emit` 前调用。
 pub fn configure_log_path(path: Option<PathBuf>) {
@@ -188,13 +236,13 @@ pub fn emit(kind: &str, session: &str, fields: Value) {
     if let Some(bus) = crate::events::global_bus() {
         bus.publish(Envelope::new(envelope_type(kind), /* status-kind: none */ payload.clone(), session));
     }
-    let _ = append_audit(kind, session, &payload);
+    observe_audit_result(append_audit(kind, session, &payload));
 }
 
 /// 仅落盘审计（事件总线已由调用方发布，避免 `mode.changed` 等重复广播）。
 pub fn audit(kind: &str, session: &str, fields: Value) {
     let payload = json!({ "event": kind, "fields": fields });
-    let _ = append_audit(kind, session, &payload);
+    observe_audit_result(append_audit(kind, session, &payload));
 }
 
 fn append_audit(kind: &str, session: &str, payload: &Value) -> Result<(), String> {
@@ -219,53 +267,53 @@ pub fn recent(limit: usize) -> Value {
     let limit = limit.clamp(1, 200) as i64;
     let s = match store() {
         Ok(s) => s,
-        Err(e) => return json!({ "error": e }),
+        Err(e) => return recent_error(e),
     };
     let conn = match s.conn().lock() {
         Ok(c) => c,
-        Err(e) => return json!({ "error": format!("audit lock: {e}") }),
+        Err(e) => return recent_error(format!("audit lock: {e}")),
     };
     let mut stmt = match conn.prepare(
-        "SELECT id, timestamp, actor, method, target, result FROM audit_log ORDER BY id DESC LIMIT ?1",
+        "SELECT id, timestamp, actor, method, target, result FROM audit_log WHERE method LIKE 'event.%' ORDER BY id DESC LIMIT ?1",
     ) {
         Ok(st) => st,
-        Err(e) => return json!({ "error": e.to_string() }),
+        Err(e) => return recent_error(e.to_string()),
     };
-    let rows = stmt
-        .query_map([&limit], |row| {
-            Ok(serde_json::json!({
-                "id": row.get::<_, i64>(0)?,
-                "ts": row.get::<_, String>(1)?,
-                "session": row.get::<_, String>(2)?,
-                "method": row.get::<_, String>(3)?,
-                "target": row.get::<_, String>(4)?,
-                "result": row.get::<_, String>(5)?,
-            }))
-        })
-        .map(|it| it.filter_map(Result::ok).collect::<Vec<_>>())
-        .unwrap_or_default();
-    // 解析 target 中的 event 字段，归类为产品事件
-    let entries: Vec<Value> = rows
-        .into_iter()
-        .filter(|r| {
-            r["method"]
-                .as_str()
-                .map(|m| m.starts_with("event."))
-                .unwrap_or(false)
-        })
-        .take(limit as usize)
-        .map(|mut r| {
-            let target = r["target"].as_str().unwrap_or("{}");
-            let ev = serde_json::from_str::<Value>(target).unwrap_or_default();
-            r["event"] = ev.get("event").cloned().unwrap_or(Value::Null);
-            if let Value::Object(m) = &mut r {
-                m.remove("target");
-                m.remove("result");
-            }
-            r
-        })
-        .collect();
-    json!({ "entries": entries, "total": entries.len() })
+    let rows = match stmt.query_map([&limit], |row| {
+        Ok(serde_json::json!({
+            "id": row.get::<_, i64>(0)?,
+            "ts": row.get::<_, String>(1)?,
+            "session": row.get::<_, String>(2)?,
+            "method": row.get::<_, String>(3)?,
+            "target": row.get::<_, String>(4)?,
+            "result": row.get::<_, String>(5)?,
+        }))
+    }) {
+        Ok(rows) => rows,
+        Err(error) => return recent_error(error.to_string()),
+    };
+    // 解析 target 中的 event 字段，归类为产品事件；行读取失败必须显式上报，
+    // 不得把损坏行静默丢掉后让调用方误以为时间线完整。
+    let mut entries: Vec<Value> = Vec::new();
+    for row in rows {
+        let mut r = match row {
+            Ok(row) => row,
+            Err(error) => return recent_error(error.to_string()),
+        };
+        let target = r["target"].as_str().unwrap_or("{}");
+        let ev = serde_json::from_str::<Value>(target).unwrap_or_default();
+        r["event"] = ev.get("event").cloned().unwrap_or(Value::Null);
+        if let Value::Object(m) = &mut r {
+            m.remove("target");
+            m.remove("result");
+        }
+        entries.push(r);
+    }
+    json!({
+        "entries": entries,
+        "total": entries.len(),
+        "persistence": persistence_health(),
+    })
 }
 
 #[cfg(test)]
@@ -375,6 +423,53 @@ mod tests {
         // 先释放句柄再删文件（Windows 下锁定文件不能被删除）
         reset_store();
         let _ = std::fs::remove_file(&db);
+    }
+
+    #[test]
+    fn non_event_rows_cannot_crowd_out_product_events() {
+        let _g = TEST_LOCK.lock().unwrap();
+        let db = with_fresh_audit_db();
+        let store = store().expect("打开隔离审计库");
+        store
+            .append(AuditRecord::new(
+                Utc::now().to_rfc3339(),
+                "ws.other".to_string(),
+                "other.method".to_string(),
+                "{}".to_string(),
+                "ok".to_string(),
+            ))
+            .expect("写入非产品事件行");
+        emit(TASK_COMPLETED, "ws.s1", json!({ "task_id": "t1" }));
+
+        let entries = recent(1)["entries"].as_array().unwrap().clone();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0]["event"], "task.completed");
+        reset_store();
+        let _ = std::fs::remove_file(&db);
+    }
+
+    #[test]
+    fn audit_write_failure_is_visible_in_recent_health() {
+        let _g = TEST_LOCK.lock().unwrap();
+        let db = tmp_db();
+        std::fs::create_dir(&db).expect("用目录占据审计库路径，强制打开失败");
+        configure_log_path(Some(db.clone()));
+        reset_store();
+
+        let before = recent(5)["persistence"]["failure_count"]
+            .as_u64()
+            .unwrap_or(0);
+        emit(TASK_FAILED, "ws.audit-write-failure", json!({ "reason": "probe" }));
+        let health = recent(5)["persistence"].clone();
+        let after = health["failure_count"].as_u64().unwrap_or(0);
+        assert!(
+            after > before,
+            "审计写失败必须增加持久化失败计数；recent={}",
+            recent(5)
+        );
+
+        reset_store();
+        let _ = std::fs::remove_dir(&db);
     }
 
     #[test]

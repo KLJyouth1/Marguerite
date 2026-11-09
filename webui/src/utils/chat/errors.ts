@@ -39,10 +39,11 @@ export const HOST_EXITED = 'HOST_EXITED'
  */
 export type ChatErrorContext = unknown
 
-/** 安全读取结构化上下文中的字符串字段（非对象 / 非字符串一律回退）。 */
+/** 安全读取结构化上下文中的字符串或有限数值字段。 */
 function contextField(context: ChatErrorContext, key: string): string {
   if (!context || typeof context !== 'object') return ''
   const value = (context as Record<string, unknown>)[key]
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value)
   return typeof value === 'string' && value.trim() ? value.trim() : ''
 }
 

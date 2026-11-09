@@ -1,0 +1,166 @@
+[
+  {
+    "viewport": "1024x550",
+    "metrics": {
+      "viewport": {
+        "width": 1024,
+        "height": 550
+      },
+      "shell": {
+        "x": 69,
+        "width": 955,
+        "height": 416
+      },
+      "thread": {
+        "width": 955,
+        "height": 405
+      },
+      "visibleRows": 1,
+      "totalRows": 5,
+      "inkFillRatio": 0.87,
+      "whitespaceRatio": 0.13,
+      "fontSizes": {
+        "12px": 1,
+        "13px": 7,
+        "14px": 12
+      },
+      "maxTextWidthPx": 857,
+      "approxCharsPerLine": 108,
+      "rowGaps": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "jumpOverlapsComposer": false,
+      "jumpOverlapsLastRow": false,
+      "messageCentreDelta": 15,
+      "rootClass": "chat chat--composer-floating",
+      "errors": []
+    },
+    "consoleErrors": []
+  },
+  {
+    "viewport": "1280x600",
+    "metrics": {
+      "viewport": {
+        "width": 1280,
+        "height": 600
+      },
+      "shell": {
+        "x": 265,
+        "width": 1015,
+        "height": 466
+      },
+      "thread": {
+        "width": 1015,
+        "height": 435
+      },
+      "visibleRows": 1,
+      "totalRows": 5,
+      "inkFillRatio": 0.877,
+      "whitespaceRatio": 0.123,
+      "fontSizes": {
+        "12px": 1,
+        "13px": 7,
+        "14px": 14
+      },
+      "maxTextWidthPx": 917,
+      "approxCharsPerLine": 115,
+      "rowGaps": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "jumpOverlapsComposer": false,
+      "jumpOverlapsLastRow": false,
+      "messageCentreDelta": 15,
+      "rootClass": "chat chat--composer-floating",
+      "errors": []
+    },
+    "consoleErrors": []
+  },
+  {
+    "viewport": "1440x900",
+    "metrics": {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "shell": {
+        "x": 265,
+        "width": 1175,
+        "height": 738
+      },
+      "thread": {
+        "width": 1175,
+        "height": 707
+      },
+      "visibleRows": 1,
+      "totalRows": 5,
+      "inkFillRatio": 0.79,
+      "whitespaceRatio": 0.21,
+      "fontSizes": {
+        "12px": 1,
+        "13px": 21,
+        "14px": 26
+      },
+      "maxTextWidthPx": 980,
+      "approxCharsPerLine": 123,
+      "rowGaps": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "jumpOverlapsComposer": false,
+      "jumpOverlapsLastRow": false,
+      "messageCentreDelta": 34,
+      "rootClass": "chat chat--composer-floating",
+      "errors": []
+    },
+    "consoleErrors": []
+  },
+  {
+    "viewport": "390x844",
+    "metrics": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "shell": {
+        "x": 5,
+        "width": 385,
+        "height": 662
+      },
+      "thread": {
+        "width": 385,
+        "height": 633
+      },
+      "visibleRows": 1,
+      "totalRows": 5,
+      "inkFillRatio": 0.771,
+      "whitespaceRatio": 0.229,
+      "fontSizes": {
+        "12px": 1,
+        "13px": 7,
+        "14px": 12
+      },
+      "maxTextWidthPx": 303,
+      "approxCharsPerLine": 38,
+      "rowGaps": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "jumpOverlapsComposer": false,
+      "jumpOverlapsLastRow": false,
+      "messageCentreDelta": 5,
+      "rootClass": "chat chat--composer-floating",
+      "errors": []
+    },
+    "consoleErrors": []
+  }
+]

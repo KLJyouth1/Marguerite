@@ -65,6 +65,7 @@
       :can-revert="changeSet.canRevert.value"
       :reverting="changeSet.reverting.value"
       :failures="changeSet.failures.value"
+      :exclusive-key="surfaceKey"
       @revert="onRevert"
     />
   </div>
@@ -106,6 +107,11 @@ const { pushToast } = useToasts()
 const changeListRef = ref<InstanceType<typeof TurnChangeSetList> | null>(null)
 
 const view = computed(() => buildTurnSummary(props.metrics, props.fallback || {}))
+
+/** 与回执卡使用同一回合键：证据明细 / 变更清单 / 缓存指标同一时刻只展开一个。 */
+const surfaceKey = computed(() =>
+  `${props.sessionKey || ''}|${String(props.since ?? '')}|${String(props.until ?? '')}`,
+)
 
 const changeSet = useTurnChangeSet({
   rpc,

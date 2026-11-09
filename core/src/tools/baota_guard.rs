@@ -64,7 +64,7 @@ pub(crate) trait RemoteFiles: Send + Sync {
     /// 写入远端文件（覆盖）。
     async fn write(&self, path: &str, content: &str) -> Result<()>;
 
-    /// 删除远端文件（仅用于清理过期备份，失败不影响主流程）。
+    /// 删除远端文件（用于清理过期备份，以及回滚已确认原本不存在的新文件）。
     async fn remove(&self, path: &str) -> Result<()>;
 }
 
@@ -248,7 +248,7 @@ impl BackupLedger {
 /// 一次受保护写入的结果收据。字段严格反映**实际发生了什么**，不做乐观标注。
 #[derive(Debug, Clone, Default, Serialize)]
 pub(crate) struct GuardedWriteReport {
-    /// 备份文件远端路径；`None` 表示目标是新建文件（无原文可备）
+    /// 备份文件远端路径；`None` 表示没有可用原文备份（新建文件或显式允许无备份写入）
     pub backup: Option<String>,
     /// 是否完成了写入后的读回校验（被 `BAOTA_SKIP_WRITE_VERIFY` 关闭时为 false）
     pub verified: bool,
@@ -285,8 +285,8 @@ fn normalize_newlines(s: &str) -> String {
 /// 失败语义（全部 fail-closed）：
 /// - 原文读取失败（无法确认能否恢复）→ 拒绝写入，除非 `BAOTA_ALLOW_UNBACKED_WRITE=1`
 /// - 备份写入失败或备份读回不一致 → 拒绝写入
-/// - 主写入失败 → 用原文回滚，报告 `rolled_back=true`
-/// - 读回校验不一致（且非纯换行差异）→ 用原文回滚，报告 `rolled_back=true`
+/// - 主写入失败 → 恢复原文；已确认原本不存在的新文件则删除，报告 `rolled_back=true`
+/// - 读回校验不一致（且非纯换行差异）→ 同上；原文状态未知时绝不擅自删除
 pub(crate) async fn guarded_write<F: RemoteFiles + ?Sized>(
     files: &F,
     path: &str,
@@ -297,22 +297,27 @@ pub(crate) async fn guarded_write<F: RemoteFiles + ?Sized>(
     let allow_unbacked = env_bool("BAOTA_ALLOW_UNBACKED_WRITE", false);
 
     // 1) 取原文。读不到 ≠ 不存在：无法确认时 fail-closed。
-    let original: Option<String> = match files.read(path).await {
-        Ok(v) => v,
-        Err(e) => {
-            if !allow_unbacked {
-                return Err(format!(
-                    "写入被拒绝：无法读取远端原文以创建备份（{e}）。\
-                     这可能是权限不足或面板不可达；确认无需回滚保护时可设 \
-                     BAOTA_ALLOW_UNBACKED_WRITE=1 后重试。"
-                ));
+    let (original, remove_new_file_on_rollback): (Option<String>, bool) =
+        match files.read(path).await {
+            Ok(v) => {
+                let confirmed_absent = v.is_none();
+                (v, confirmed_absent)
             }
-            report
-                .warnings
-                .push(format!("跳过备份（原文读取失败且已显式放行）：{e}"));
-            None
-        }
-    };
+            Err(e) => {
+                if !allow_unbacked {
+                    return Err(format!(
+                        "写入被拒绝：无法读取远端原文以创建备份（{e}）。\
+                         这可能是权限不足或面板不可达；确认无需回滚保护时可设 \
+                         BAOTA_ALLOW_UNBACKED_WRITE=1 后重试。"
+                    ));
+                }
+                report
+                    .warnings
+                    .push(format!("跳过备份（原文读取失败且已显式放行）：{e}"));
+                // 读错误不等于文件不存在：后续失败不能删除可能存在的用户原文。
+                (None, false)
+            }
+        };
 
     // 2) 有原文才需要备份；新建文件天然无可回滚对象。
     if let Some(orig) = original.as_deref() {
@@ -367,11 +372,25 @@ pub(crate) async fn guarded_write<F: RemoteFiles + ?Sized>(
                     ));
                 }
             }
+        } else if remove_new_file_on_rollback {
+            match files.remove(path).await {
+                Ok(()) => report.rolled_back = true,
+                Err(re) => {
+                    return Err(format!(
+                        "写入失败（{e}），且新建文件清理失败（{re}）。\
+                         远端可能残留半写入文件 {path}，请立即人工检查。"
+                    ));
+                }
+            }
         }
         return Err(format!(
             "写入失败：{e}{}",
             if report.rolled_back {
-                "；已用原文回滚，远端内容保持写入前状态"
+                if original.is_some() {
+                    "；已用原文回滚，远端内容保持写入前状态"
+                } else {
+                    "；已删除本次新建文件，远端保持写入前不存在状态"
+                }
             } else {
                 ""
             }
@@ -409,11 +428,25 @@ pub(crate) async fn guarded_write<F: RemoteFiles + ?Sized>(
                             ));
                         }
                     }
+                } else if remove_new_file_on_rollback {
+                    match files.remove(path).await {
+                        Ok(()) => report.rolled_back = true,
+                        Err(re) => {
+                            return Err(format!(
+                                "写入后校验失败（{detail}），且新建文件清理失败（{re}）。\
+                                 远端残留文件 {path} 不可信，请立即人工检查。"
+                            ));
+                        }
+                    }
                 }
                 return Err(format!(
                     "写入后校验失败：{detail}{}",
                     if report.rolled_back {
-                        "；已回滚到写入前内容"
+                        if original.is_some() {
+                            "；已回滚到写入前内容"
+                        } else {
+                            "；已删除本次新建文件，恢复写入前不存在状态"
+                        }
                     } else {
                         ""
                     }

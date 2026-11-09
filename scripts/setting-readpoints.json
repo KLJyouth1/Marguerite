@@ -139,6 +139,17 @@
       ],
       "note": "经验层：自进化台账，关闭时不查 experience.db 不注入"
     },
+    "tui.legacy_ui.enabled": {
+      "status": "wired",
+      "ui": "env MARGUERITE_LEGACY_UI（无 WebUI 控件，仅排障）",
+      "aliases": ["MARGUERITE_LEGACY_UI"],
+      "readpoints": [
+        {"file": "tui/src/main.rs", "pattern": "MARGUERITE_LEGACY_UI"},
+        {"file": "core/src/main.rs", "pattern": "MARGUERITE_LEGACY_UI"},
+        {"file": "core/src/cli/program.rs", "pattern": "MARGUERITE_LEGACY_UI"}
+      ],
+      "note": "仅值 1 应回退旧版单栏界面；cli/program.rs 仍按变量是否存在判定，已登记为跨界缺陷"
+    },
     "prompt.contract.enabled": {
       "status": "wired",
       "ui": "env MARGUERITE_FEATURE_PROMPT_CONTRACT（无 WebUI 控件）",
@@ -320,6 +331,15 @@
         {"file": "core/src/team/debate.rs", "pattern": "MARGUERITE_TEAM_DEBATE"}
       ],
       "note": "P1-02 编队辩论独立开关；默认关闭，关闭时零额外模型调用；开启后受轮数/token/时限三重硬上界"
+    },
+    "skills.coding_mode": {
+      "status": "ui_only",
+      "ui": "webui/src/composables/chat/useChatFeatureToggles.ts",
+      "aliases": ["skills.coding_mode"],
+      "readpoints": [
+        {"file": "webui/src/composables/chat/useChatFeatureToggles.ts", "pattern": "skills\\?\\.coding_mode"}
+      ],
+      "note": "编码模式开关目前只驱动 Composer 界面呈现（useChatFeatureToggles 自读自写），引擎侧无读取点；在引擎真正消费前不得对外宣称它改变编码行为"
     }
   },
   "deleted_symbols": [

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, beforeEach } from 'vitest'
 import i18n, { loadLocaleMessages } from '@/i18n'
-import { localizeRpcError, saveFailedMessage } from '@/lib/rpcErrors'
+import { desktopActionFailure, localizeRpcError, requireRpcSuccess, saveFailedMessage } from '@/lib/rpcErrors'
 
 beforeEach(() => {
   i18n.global.locale.value = 'en'
@@ -41,5 +41,39 @@ describe('saveFailedMessage', () => {
     await loadLocaleMessages('zh-Hans')
     i18n.global.locale.value = 'zh-Hans'
     expect(saveFailedMessage(rpcErr(undefined, 'oops'))).toBe('保存失败: oops')
+  })
+})
+
+describe('requireRpcSuccess', () => {
+  it('throws the backend error for ok:false', () => {
+    expect(() => requireRpcSuccess({ ok: false, error: 'read-only store' }, 'rename failed'))
+      .toThrow('read-only store')
+  })
+
+  it('throws a backend error code even when ok is omitted', () => {
+    expect(() => requireRpcSuccess({ code: 'local_model.save_failed' }, 'download failed'))
+      .toThrow('local_model.save_failed')
+  })
+
+  it('accepts an explicit success response', () => {
+    expect(() => requireRpcSuccess({ ok: true, code: 0 }, 'ignored')).not.toThrow()
+  })
+})
+
+describe('desktopActionFailure', () => {
+  it('returns the real receipt failure and nested detail', () => {
+    expect(desktopActionFailure({
+      action: 'click',
+      receipt: { ok: false, detail: { error: 'target is disabled' } },
+    })).toBe('click: target is disabled')
+  })
+
+  it('recognizes a top-level error code', () => {
+    expect(desktopActionFailure({ action: 'focus', code: 'WINDOW_NOT_FOUND' }))
+      .toBe('focus: WINDOW_NOT_FOUND')
+  })
+
+  it('does not turn a successful receipt into a failure', () => {
+    expect(desktopActionFailure({ action: 'click', receipt: { ok: true } })).toBeNull()
   })
 })

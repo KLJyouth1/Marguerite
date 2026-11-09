@@ -1,0 +1,106 @@
+{
+  "schema": 1,
+  "stats": {
+    "tool:artifacts": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 2,
+      "last_used_ms": null,
+      "last_selected_ms": 1794049175777,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "tool:computer_use": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 2,
+      "last_used_ms": null,
+      "last_selected_ms": 1794049175777,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "tool:desktop_action": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 2,
+      "last_used_ms": null,
+      "last_selected_ms": 1794049175777,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "tool:list_dir": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 2,
+      "last_used_ms": null,
+      "last_selected_ms": 1794049175777,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "tool:list_skills": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 2,
+      "last_used_ms": null,
+      "last_selected_ms": 1794049175777,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "tool:read_file": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 2,
+      "last_used_ms": null,
+      "last_selected_ms": 1794049175777,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "tool:search_skills": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 2,
+      "last_used_ms": null,
+      "last_selected_ms": 1794049175777,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "tool:shell_exec": {
+      "calls": 1,
+      "successes": 0,
+      "selections": 2,
+      "last_used_ms": 1794049175832,
+      "last_selected_ms": 1794049175777,
+      "day_calls": {
+        "2026-11-07": 1
+      },
+      "day_successes": {}
+    },
+    "tool:str_replace_editor": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 2,
+      "last_used_ms": null,
+      "last_selected_ms": 1794049175777,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "tool:use_skill": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 2,
+      "last_used_ms": null,
+      "last_selected_ms": 1794049175777,
+      "day_calls": {},
+      "day_successes": {}
+    },
+    "tool:write_file": {
+      "calls": 0,
+      "successes": 0,
+      "selections": 2,
+      "last_used_ms": null,
+      "last_selected_ms": 1794049175777,
+      "day_calls": {},
+      "day_successes": {}
+    }
+  }
+}

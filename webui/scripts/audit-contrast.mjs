@@ -68,6 +68,11 @@ const themes = readdirSync(themesDir, { withFileTypes: true })
   .filter(name => existsSync(join(themesDir, name, 'tokens.css')))
   .sort()
 
+if (themes.length === 0) {
+  console.error('[FAIL] 未找到任何主题 tokens.css，无法验证对比度')
+  process.exit(1)
+}
+
 const rows = []
 let failures = 0
 for (const theme of themes) {

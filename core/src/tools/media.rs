@@ -1349,6 +1349,15 @@ impl ToolExecutor for MediaTool {
                     Ok(out) if out.exit_code == 0 => {
                         // 只回传摘要字段，避免把整份 streams JSON 塞进上下文
                         let summary = summarize_probe(&out.stdout);
+                        if summary.get("ok").and_then(|v| v.as_bool()) == Some(false) {
+                            return Ok(ToolResult::Error {
+                                message: format!(
+                                    "ffprobe 退出码为 0，但输出无法解析：{}",
+                                    summary
+                                ),
+                                code: "MEDIA_PROBE_BAD_OUTPUT".into(),
+                            });
+                        }
                         Ok(ToolResult::Success {
                             data: summary.to_string(),
                             metadata: HashMap::new(),
@@ -1400,7 +1409,7 @@ impl ToolExecutor for MediaTool {
                     num!("start"),
                     num!("duration"),
                 );
-                self.finish_file_op("ffmpeg", &args_v, &output, timeout, "MEDIA_CONVERT_FAILED")
+                self.finish_file_op("ffmpeg", &args_v, &output, false, timeout, "MEDIA_CONVERT_FAILED")
             }
             "thumbnail" => {
                 let output = match self.resolve_arg(args, "output") {
@@ -1423,7 +1432,7 @@ impl ToolExecutor for MediaTool {
                     "1".into(),
                     output.to_string_lossy().into_owned(),
                 ];
-                self.finish_file_op("ffmpeg", &args_v, &output, timeout, "MEDIA_THUMBNAIL_FAILED")
+                self.finish_file_op("ffmpeg", &args_v, &output, false, timeout, "MEDIA_THUMBNAIL_FAILED")
             }
             "frames" => {
                 let output = match self.resolve_arg(args, "output") {
@@ -1435,6 +1444,15 @@ impl ToolExecutor for MediaTool {
                         })
                     }
                 };
+                if frame_sequence_path(&output, 1).is_none() {
+                    return Ok(ToolResult::Error {
+                        message: format!(
+                            "frames 的 output 必须包含序号模板（如 frames_%03d.png）：{}",
+                            output.display()
+                        ),
+                        code: "MEDIA_BAD_PATH".into(),
+                    });
+                }
                 let fps = num!("fps").unwrap_or(1.0);
                 let count = num!("count").unwrap_or(9.0).max(1.0) as u32;
                 let args_v: Vec<String> = vec![
@@ -1447,7 +1465,7 @@ impl ToolExecutor for MediaTool {
                     format!("{count}"),
                     output.to_string_lossy().into_owned(),
                 ];
-                self.finish_file_op("ffmpeg", &args_v, &output, timeout, "MEDIA_FRAMES_FAILED")
+                self.finish_file_op("ffmpeg", &args_v, &output, true, timeout, "MEDIA_FRAMES_FAILED")
             }
             // 理论上不可达（前面已返回），但**绝不能**用 `unreachable!()`：
             // 白名单与分派一旦再次漂移，这里必须是可行动的结构化错误，而不是进程 panic。
@@ -1462,6 +1480,41 @@ impl ToolExecutor for MediaTool {
     }
 }
 
+/// 把 ffmpeg image2 序号模板展开为某一帧的真实路径（支持 `%d` / `%3d` / `%03d`）。
+fn frame_sequence_path(template: &Path, index: u32) -> Option<PathBuf> {
+    let name = template.file_name()?.to_str()?;
+    let percent = name.find('%')?;
+    let spec_start = percent + 1;
+    let spec_end = name[spec_start..].find('d')? + spec_start;
+    let spec = &name[spec_start..spec_end];
+    let number = if spec.is_empty() {
+        index.to_string()
+    } else {
+        let (zero_padded, digits) = match spec.strip_prefix('0') {
+            Some(rest) => (true, rest),
+            None => (false, spec),
+        };
+        if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        let width = digits.parse::<usize>().ok()?;
+        if width == 0 || width > 32 {
+            return None;
+        }
+        if zero_padded {
+            format!("{:0width$}", index, width = width)
+        } else {
+            format!("{:width$}", index, width = width)
+        }
+    };
+    Some(template.with_file_name(format!(
+        "{}{}{}",
+        &name[..percent],
+        number,
+        &name[spec_end + 1..]
+    )))
+}
+
 impl MediaTool {
     /// 产出文件的公共收尾：跑命令 → 校验产物真的存在 → 回报真实体积。
     fn finish_file_op(
@@ -1469,28 +1522,35 @@ impl MediaTool {
         program: &str,
         args: &[String],
         output: &Path,
+        frame_sequence: bool,
         timeout: Duration,
         err_code: &str,
     ) -> Result<ToolResult> {
         match self.runner.run(program, args, timeout) {
             Ok(out) if out.exit_code == 0 => {
-                // ffmpeg 有时 exit 0 但没写文件（如 frames 的 %03d 模板路径不匹配）。
-                // 不校验就等于「报告成功但用户拿不到文件」。
-                let size = std::fs::metadata(output).map(|m| m.len()).unwrap_or(0);
+                // 抽帧产物是 `frames_001.png` 等真实文件，不能检查模板字面量。
+                let delivered = if frame_sequence {
+                    frame_sequence_path(output, 1).unwrap_or_else(|| output.to_path_buf())
+                } else {
+                    output.to_path_buf()
+                };
+                let size = std::fs::metadata(&delivered).map(|m| m.len()).unwrap_or(0);
                 if size == 0 {
                     return Ok(ToolResult::Error {
                         message: format!(
-                            "{program} 退出码为 0，但产物为空或不存在：{}。\
-                             frames 动作的 output 需带序号模板（如 frames_%03d.png）。",
-                            output.display()
+                            "{program} 退出码为 0，但产物为空或不存在：{}",
+                            delivered.display()
                         ),
                         code: "MEDIA_EMPTY_OUTPUT".into(),
                     });
                 }
+                let first_output = frame_sequence
+                    .then(|| delivered.to_string_lossy().to_string());
                 Ok(ToolResult::Success {
                     data: json!({
                         "ok": true,
                         "output": output.to_string_lossy(),
+                        "first_output": first_output,
                         "bytes": size,
                         "action_args": args,
                     })

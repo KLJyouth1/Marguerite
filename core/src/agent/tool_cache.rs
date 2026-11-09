@@ -107,7 +107,6 @@ pub fn default_is_idempotent(tool: &str) -> bool {
             | "web_fetch"
             | "web_search"
             | "web_research"
-            | "http_request"
             | "research"
             | "vision"
             // 代码智能 / 环境 / 记忆只读
@@ -210,7 +209,9 @@ impl ToolCache {
             return; // 仅缓存成功，避免掩盖瞬时失败
         }
         let key = Self::cache_key(tool, args);
-        let expires = self.ttl_ms.map_or(u64::MAX, |t| crate::cache::now_ms() + t);
+        let expires = self
+            .ttl_ms
+            .map_or(u64::MAX, |t| crate::cache::now_ms().saturating_add(t));
         let mut g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         if !g.map.contains_key(&key) {
             g.order.push_back(key); // 新键入队尾（FIFO 序）
@@ -256,6 +257,13 @@ impl ToolCache {
 
     pub fn stats(&self) -> ToolCacheStats {
         self.inner.lock().unwrap_or_else(|e| e.into_inner()).stats
+    }
+
+    /// 使缓存条目失效，但保留累计统计。用于写操作后避免读到旧状态。
+    pub fn invalidate(&self) {
+        let mut g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        g.map.clear();
+        g.order.clear();
     }
 
     /// 清空缓存（含统计）。
@@ -465,11 +473,34 @@ mod tests {
             "system_control",
             "browser",
             "apply_patch",
+            "http_request",
         ] {
             assert!(!default_is_idempotent(t), "{t} 有副作用，不得缓存");
         }
         // 未知工具 → 默认不缓存（安全方向：宁可少缓存，不可缓存写操作）。
         assert!(!default_is_idempotent("some_future_tool"));
+    }
+
+    #[test]
+    fn invalidate_drops_entries_but_preserves_stats() {
+        let cache = ToolCache::with_default_policy(8, None);
+        let a = args(&[("q", "rust")]);
+        cache.put(
+            "search",
+            &a,
+            ToolResult::Success {
+                data: "old".into(),
+                metadata: HashMap::new(),
+            },
+        );
+        assert!(cache.get("search", &a).is_some());
+        cache.invalidate();
+        assert!(cache.get("search", &a).is_none());
+        let stats = cache.stats();
+        assert_eq!(stats.lookups, 2);
+        assert_eq!(stats.hits, 1);
+        assert_eq!(stats.misses, 1);
+        assert_eq!(stats.puts, 1);
     }
 
     #[test]

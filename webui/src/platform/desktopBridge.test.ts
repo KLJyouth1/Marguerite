@@ -193,4 +193,51 @@ describe('installDesktopBridge', () => {
     await expect(api.isAutoUpdateEnabled()).resolves.toBe(true)
     await expect(api.isDesktopUpdateManaged()).resolves.toBe(true)
   })
+
+  it('restarts the app after a downloaded update installs successfully', async () => {
+    const calls: string[] = []
+    installTauri(async (cmd) => {
+      calls.push(cmd)
+      if (cmd === 'install_downloaded_update') return { ok: true }
+      return null
+    })
+    installDesktopBridge()
+    const api = window.MargueriteDesktop as unknown as {
+      relaunchToUpdate: () => Promise<{ status: string }>
+    }
+
+    await expect(api.relaunchToUpdate()).resolves.toMatchObject({ status: 'applying' })
+    expect(calls).toEqual(['install_downloaded_update', 'restart_app'])
+  })
+
+  it('allows update progress listener registration to retry after an asynchronous ACL failure', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const listen = vi.fn()
+      .mockRejectedValueOnce(new Error('event listen denied'))
+      .mockResolvedValueOnce(() => {})
+    installTauri(async () => null)
+    ;(window as unknown as { __TAURI__: { event: unknown } }).__TAURI__.event = { listen }
+    installDesktopBridge()
+    const api = window.MargueriteDesktop as unknown as {
+      onUpdateState: (callback: (payload: unknown) => void) => () => void
+    }
+
+    const firstOff = api.onUpdateState(() => {})
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(warn).toHaveBeenCalledWith(
+      'Desktop update progress listener registration failed',
+      expect.objectContaining({ message: 'event listen denied' }),
+    )
+
+    const secondOff = api.onUpdateState(() => {})
+    expect(listen).toHaveBeenCalledTimes(2)
+    secondOff()
+    firstOff()
+    await Promise.resolve()
+    expect(warn).not.toHaveBeenCalledWith(
+      'Desktop update progress listener cleanup failed',
+      expect.anything(),
+    )
+  })
 })

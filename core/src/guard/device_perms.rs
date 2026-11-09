@@ -151,7 +151,15 @@ impl DevicePermissionPolicy {
             PermissionTier::ReadOnly => AuthDecision::Deny {
                 reason: DenyReason::ReadOnlyViolation,
             },
-            PermissionTier::Auto => AuthDecision::Allow,
+            PermissionTier::Auto
+                if requested_level == crate::devices::registry::HazardLevel::SafeAuto =>
+            {
+                AuthDecision::Allow
+            }
+            PermissionTier::Auto => AuthDecision::RequireApproval {
+                human_in_loop: requested_level
+                    == crate::devices::registry::HazardLevel::PhysicalActuation,
+            },
             PermissionTier::ApprovalRequired => AuthDecision::RequireApproval {
                 human_in_loop: requested_level
                     == crate::devices::registry::HazardLevel::PhysicalActuation,
@@ -278,6 +286,35 @@ mod tests {
         let d = p.authorize("light.living_room", "turn_on", HazardLevel::SafeAuto);
         assert_eq!(d, AuthDecision::Allow);
         assert!(d.is_auto_allowed());
+    }
+
+    #[test]
+    fn auto_tier_only_auto_allows_safe_auto_writes() {
+        let mut p = DevicePermissionPolicy::default();
+        p.grant("lamp", PermissionTier::Auto);
+        let p = p;
+        assert!(matches!(
+            p.authorize("lamp", "on", crate::devices::registry::HazardLevel::SafeAuto),
+            AuthDecision::Allow
+        ));
+        assert!(matches!(
+            p.authorize(
+                "lamp",
+                "hvac",
+                crate::devices::registry::HazardLevel::RequiresApproval
+            ),
+            AuthDecision::RequireApproval {
+                human_in_loop: false
+            }
+        ));
+        assert!(matches!(
+            p.authorize(
+                "lamp",
+                "actuate",
+                crate::devices::registry::HazardLevel::PhysicalActuation
+            ),
+            AuthDecision::RequireApproval { human_in_loop: true }
+        ));
     }
 
     #[test]

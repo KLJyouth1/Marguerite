@@ -64,6 +64,8 @@ export type TurnOutcomePresentation =
   | 'completed'
   | 'stopped'
   | 'interrupted'
+  | 'stalled'
+  | 'started_unverified'
   | 'timeout'
   | 'failed'
 
@@ -73,6 +75,15 @@ export function turnOutcomePresentation(
   const status = text(outcome?.status).toLowerCase()
   const kind = text(outcome?.kind).toLowerCase()
   const source = text(outcome?.cancellationSource).toLowerCase()
+  // 新口径：无新输出但进程仍在 ≠ 失败；已启动 ≠ 可用。
+  if (status === 'stalled' || kind === 'stalled') return 'stalled'
+  if (
+    status === 'started_unverified'
+    || status === 'started-unverified'
+    || kind === 'started_unverified'
+    || kind === 'started-unverified'
+  ) return 'started_unverified'
+  // `timeout` 一律按旧口径呈现：历史消息不回填、不推断；只有新消息才可能带上面两个状态。
   if (status === 'timeout' || kind === 'timeout') return 'timeout'
   if (status === 'failed' || kind === 'failed' || kind === 'error') return 'failed'
   if (

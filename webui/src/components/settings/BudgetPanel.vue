@@ -54,6 +54,11 @@ async function refresh() {
   }
 }
 
+async function refreshAfterWrite(failure: string | null) {
+  await refresh()
+  if (failure) error.value = failure
+}
+
 async function save() {
   if (saving.value) return
   saving.value = true
@@ -64,12 +69,8 @@ async function save() {
     if (formTokens.value != null) params.thresholdTokens = formTokens.value
     if (formUsd.value != null) params.thresholdUsd = formUsd.value
     const data = await rpc.call<{ ok: boolean; error?: string }>('usage.budget.set', params)
-    if (data.ok) {
-      message.value = t('settings.budget.saved')
-    } else {
-      error.value = data.error ?? t('settings.budget.saveFailed')
-    }
-    await refresh()
+    if (data.ok) message.value = t('settings.budget.saved')
+    await refreshAfterWrite(data.ok ? null : data.error ?? t('settings.budget.saveFailed'))
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e)
   } finally {
@@ -87,12 +88,8 @@ async function clearBudget() {
       thresholdTokens: 0,
       thresholdUsd: 0,
     })
-    if (data.ok) {
-      message.value = t('settings.budget.cleared')
-    } else {
-      error.value = data.error ?? t('settings.budget.clearFailed')
-    }
-    await refresh()
+    if (data.ok) message.value = t('settings.budget.cleared')
+    await refreshAfterWrite(data.ok ? null : data.error ?? t('settings.budget.clearFailed'))
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e)
   } finally {

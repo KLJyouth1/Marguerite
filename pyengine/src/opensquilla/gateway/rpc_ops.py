@@ -83,13 +83,22 @@ def _run_remote(target: Target, command: str) -> str:
     """
     import subprocess
 
-    proc = subprocess.run(
-        ["ssh", "-o", "BatchMode=yes", "-p", str(target.port), target.to_ssh_host(), command],
-        capture_output=True,
-        text=True,
-        timeout=15,
-        check=False,
-    )
+    try:
+        proc = subprocess.run(
+            ["ssh", "-o", "BatchMode=yes", "-p", str(target.port), target.to_ssh_host(), command],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise RpcHandlerError(
+            code="OPS_CONNECTION_FAILED", message="SSH operation timed out"
+        ) from exc
+    except OSError as exc:
+        raise RpcHandlerError(
+            code="OPS_CONNECTION_FAILED", message="SSH client could not be started"
+        ) from exc
     if proc.returncode != 0:
         raise RpcHandlerError(
             code="OPS_CONNECTION_FAILED", message=sanitize(proc.stderr or proc.stdout)

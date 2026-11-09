@@ -604,8 +604,29 @@ pub(crate) fn mirror_router_configure(ctx: &GatewayContext, params: &Value) -> V
     router_configure_value(ctx, params, false)
 }
 
-fn router_configure_value(ctx: &GatewayContext, params: &Value, offline: bool) -> Value {
-    let mut cfg = Config::load().unwrap_or_else(|_| ctx.config.clone());
+fn router_configure_value(_ctx: &GatewayContext, params: &Value, offline: bool) -> Value {
+    let unsupported_fields: Vec<&str> = ["defaultTier", "tiers"]
+        .into_iter()
+        .filter(|key| params.get(*key).is_some())
+        .collect();
+    let has_supported_fields = ["mode", "fusionModel", "candidateModels", "crossProviderTiers"]
+        .into_iter()
+        .any(|key| params.get(key).is_some());
+    if offline && !unsupported_fields.is_empty() && !has_supported_fields {
+        return json!({
+            "ok": false,
+            "code": "UNSUPPORTED_OFFLINE_FIELDS",
+            "error": format!(
+                "侧车离线时 {:?} 没有 Rust 执行器，未保存也未生效",
+                unsupported_fields
+            ),
+            "unsupportedFields": unsupported_fields,
+        });
+    }
+    let mut cfg = match Config::load() {
+        Ok(cfg) => cfg,
+        Err(error) => return json!({ "ok": false, "error": format!("路由配置读取失败，未保存: {error}") }),
+    };
     if let Some(mode) = params.get("mode").and_then(Value::as_str) {
         cfg.model_routing.mode = match mode {
             "disabled" => "direct".to_string(),
@@ -625,9 +646,10 @@ fn router_configure_value(ctx: &GatewayContext, params: &Value, offline: bool) -
     if let Some(v) = params.get("crossProviderTiers").and_then(Value::as_bool) {
         cfg.model_routing.cross_provider_tiers = v;
     }
-    if offline && (params.get("defaultTier").is_some() || params.get("tiers").is_some()) {
+    if offline && !unsupported_fields.is_empty() {
         tracing::warn!(
-            "onboarding.router.configure 侧车离线：defaultTier/tiers 无 Rust 执行器，未保存"
+            fields = ?unsupported_fields,
+            "onboarding.router.configure 侧车离线：部分字段无 Rust 执行器，未保存"
         );
     }
     match cfg.save() {
@@ -641,7 +663,13 @@ fn router_configure_value(ctx: &GatewayContext, params: &Value, offline: bool) -
                 "",
                 json!({ "reason": "router_configure" }),
             );
-            json!({ "ok": true, "saved": true, "restart_required": false })
+            let mut out = json!({ "ok": true, "saved": true, "restart_required": false });
+            if offline && !unsupported_fields.is_empty() {
+                out["partial"] = json!(true);
+                out["unsupportedFields"] = json!(unsupported_fields);
+                out["warning"] = json!("侧车离线：unsupportedFields 中的字段未保存也未生效；其余路由字段已保存");
+            }
+            out
         }
         Err(e) => json!({ "ok": false, "error": format!("保存路由配置失败: {e}") }),
     }
@@ -663,10 +691,13 @@ pub(crate) fn mirror_ensemble_configure(ctx: &GatewayContext, params: &Value) ->
     ensemble_configure_value(ctx, params, false)
 }
 
-fn ensemble_configure_value(ctx: &GatewayContext, params: &Value, offline: bool) -> Value {
+fn ensemble_configure_value(_ctx: &GatewayContext, params: &Value, offline: bool) -> Value {
     // 读盘而不是用启动快照：设置页可能已改过其它段，镜像只应更新 Bloom 字段，
     // 不能把整个旧快照写回去。
-    let mut cfg = Config::load().unwrap_or_else(|_| ctx.config.clone());
+    let mut cfg = match Config::load() {
+        Ok(cfg) => cfg,
+        Err(error) => return json!({ "ok": false, "error": format!("集成配置读取失败，未保存: {error}") }),
+    };
     let mut mirror_only = Vec::new();
     if let Some(v) = params.get("enabled").and_then(Value::as_bool) {
         cfg.bloom.parallel_enabled = v;
@@ -693,7 +724,13 @@ fn ensemble_configure_value(ctx: &GatewayContext, params: &Value, offline: bool)
         Ok(()) => {
             // R72+：保存即生效 —— 同步进程级生效配置快照（Bloom 并行编排开关即时可用）。
             crate::gateway::chat::publish_effective_config(cfg.clone());
-            json!({ "ok": true, "saved": true, "restart_required": false })
+            let mut out = json!({ "ok": true, "saved": true, "restart_required": false });
+            if offline && !mirror_only.is_empty() {
+                out["partial"] = json!(true);
+                out["ineffectiveFields"] = json!(mirror_only);
+                out["warning"] = json!("侧车离线：ineffectiveFields 仅作镜像保存，不参与 Rust 决策；enabled 开关仍会即时生效");
+            }
+            out
         }
         Err(e) => json!({ "ok": false, "error": format!("保存集成配置失败: {e}") }),
     }
@@ -718,6 +755,9 @@ pub(crate) fn onboarding_provider_configure(ctx: &GatewayContext, params: &Value
         "api_key",
         "apiKeyEnv",
         "api_key_env",
+        "wireApi",
+        "wire_api",
+        "capabilities",
     ]
     .iter()
     .any(|k| params.get(*k).is_some());
@@ -834,6 +874,14 @@ pub(crate) fn probe_target(
     Ok(ProbeTarget { url, auth, body })
 }
 
+pub(crate) fn probe_response_has_model_payload(body: &Value) -> bool {
+    body.as_object().is_some_and(|object| {
+        ["choices", "content", "output", "output_text"]
+            .into_iter()
+            .any(|key| object.get(key).is_some_and(|value| !value.is_null()))
+    })
+}
+
 /// `onboarding.provider.probe`：验证 API Key 并尝试连接模型服务商。
 pub(crate) async fn onboarding_provider_probe(params: &Value) -> Value {
     let api_key = params
@@ -913,20 +961,29 @@ pub(crate) async fn onboarding_provider_probe(params: &Value) -> Value {
         Ok(resp) => {
             let status = resp.status();
             if status.is_success() {
-                json!({
-                    "ok": true,
-                    "connected": true,
-                    "provider": provider,
-                    "model": model_name,
-                    "message": "连接成功"
-                })
+                let body = resp.text().await.unwrap_or_default();
+                let payload = serde_json::from_str::<Value>(&body).unwrap_or(Value::Null);
+                if probe_response_has_model_payload(&payload) {
+                    json!({
+                        "ok": true,
+                        "connected": true,
+                        "provider": provider,
+                        "model": model_name,
+                        "message": "连接成功"
+                    })
+                } else {
+                    json!({
+                        "ok": false,
+                        "connected": false,
+                        "error": format!(
+                            "服务商返回 HTTP {}，但响应不是可识别的模型结果",
+                            status.as_u16()
+                        ),
+                    })
+                }
             } else {
                 let text = resp.text().await.unwrap_or_default();
-                let detail = if text.len() > 200 {
-                    &text[..200]
-                } else {
-                    &text
-                };
+                let detail: String = text.chars().take(200).collect();
                 json!({
                     "ok": false,
                     "connected": false,
@@ -1150,6 +1207,21 @@ mod tests {
             checked >= 10,
             "目录条目过少（{checked}），这条守卫已失去意义"
         );
+    }
+
+    #[test]
+    fn probe_success_requires_a_model_payload() {
+        use super::probe_response_has_model_payload;
+        use serde_json::json;
+
+        assert!(probe_response_has_model_payload(&json!({ "choices": [] })));
+        assert!(probe_response_has_model_payload(&json!({ "content": [] })));
+        assert!(probe_response_has_model_payload(&json!({ "output": [] })));
+        assert!(!probe_response_has_model_payload(&json!({ "error": "bad gateway" })));
+        assert!(!probe_response_has_model_payload(&json!({ "error": "bad gateway", "choices": null })));
+        assert!(!probe_response_has_model_payload(&json!({ "output_text": null })));
+        assert!(!probe_response_has_model_payload(&json!({})));
+        assert!(!probe_response_has_model_payload(&serde_json::Value::Null));
     }
 
     /// 「测试连接」必须按端点的**真实协议**发请求。

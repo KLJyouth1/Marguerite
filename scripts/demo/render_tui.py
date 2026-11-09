@@ -198,7 +198,7 @@ def main() -> int:
 
     with tempfile.TemporaryDirectory(prefix="mgt-tui-") as tmp:
         tmpdir = Path(tmp)
-        raw = tmpdir / "frame.ansi"
+        raw = Path(tempfile.gettempdir()) / "marguerite-tui-frame.ansi"
         if not args.no_run:
             print("[1/2] rendering a real frame via the tui_frame example ...")
             capture_frame(raw)
@@ -216,7 +216,10 @@ def main() -> int:
         for row, col, ch, _f, _b, _bo in glyphs:
             per_row[row] = max(per_row.get(row, 0), col + max(cell_width(ch), 1))
         widths = sorted(set(per_row.values()))
-        print(f"[2/2] parsed {rows} rows; widths {widths} (expected {args.cols})")
+        print(f"[2/2] parsed {rows} rows; widths {widths} (expected {args.rows} rows, {args.cols} cols)")
+        if rows != args.rows:
+            print(f"[FAIL] row count disagrees with {args.rows}: {rows}", file=sys.stderr)
+            return 1
         if widths != [args.cols]:
             offenders = {r: w for r, w in per_row.items() if w != args.cols}
             print(f"[FAIL] row widths disagree with {args.cols}: {offenders}", file=sys.stderr)
@@ -240,7 +243,11 @@ def main() -> int:
             page.locator("#t").screenshot(path=str(out))
             browser.close()
 
-    print(f"saved {out} ({out.stat().st_size / 1024:,.0f} KB)")
+    size = out.stat().st_size
+    if size <= 0:
+        print(f"[FAIL] rendered image is empty: {out}", file=sys.stderr)
+        return 1
+    print(f"saved {out} ({size / 1024:,.0f} KB)")
     return 0
 
 

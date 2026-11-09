@@ -371,8 +371,17 @@ impl CapabilityMatrix {
     /// 从 `models.json` 的注册表全量推导。
     pub fn from_registry(registry: &ModelRegistry) -> Self {
         let mut matrix = Self::default();
+        let access = crate::model::access::ModelAccessStore::load_from(
+            &crate::model::access::store_path(),
+        )
+        .unwrap_or_default();
+        let now_ms = crate::model::access::now_ms();
         for profile in registry.list() {
-            matrix.insert(ModelCapabilityEntry::from_profile(profile));
+            let mut entry = ModelCapabilityEntry::from_profile(profile);
+            if let Some(record) = access.profiles.get(&profile.id) {
+                record.apply_to_capability_entry(profile, &mut entry, now_ms);
+            }
+            matrix.insert(entry);
         }
         matrix
     }
@@ -912,6 +921,8 @@ mod tests {
             tier_caps_declared: true,
             wire_api: crate::model::wire::WireApi::Chat,
             capabilities: Default::default(),
+            capability: Default::default(),
+            deprecated: None,
         }
     }
 

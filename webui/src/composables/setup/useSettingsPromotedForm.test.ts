@@ -173,6 +173,7 @@ describe('parseContextWindowInput', () => {
     expect(parseContextWindowInput('32768.9')).toBe(32768)
     expect(parseContextWindowInput('')).toBeNull()
     expect(parseContextWindowInput('0')).toBeNull()
+    expect(parseContextWindowInput('0.5')).toBeNull()
     expect(parseContextWindowInput('-5')).toBeNull()
     expect(parseContextWindowInput('abc')).toBeNull()
   })

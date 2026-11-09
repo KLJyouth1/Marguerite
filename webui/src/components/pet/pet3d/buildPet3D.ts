@@ -421,14 +421,17 @@ function buildHumanoid(spec: PetModelSpec): Pet3DParts {
   const shoeR = mesh(shoeGeo.clone(), toonMaterial(app.shoeColor), 'shoeR')
   shoeR.scale.set(1, 0.62, 1.5)
   shoeR.position.set(0.10, shoeH * 0.7, 0.045)
-  body.add(shoeL, shoeR)
 
   const footL = new THREE.Group()
   footL.name = 'footL'
   footL.position.copy(shoeL.position)
+  shoeL.position.set(0, 0, 0)
+  footL.add(shoeL)
   const footR = new THREE.Group()
   footR.name = 'footR'
   footR.position.copy(shoeR.position)
+  shoeR.position.set(0, 0, 0)
+  footR.add(shoeR)
   body.add(footL, footR)
 
   // 花瓣嫁裙（主裙 + 下摆薄纱 + 腰带）

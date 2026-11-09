@@ -114,6 +114,7 @@ const promptCopied = ref(false)
 const submitAttempted = ref(false)
 const busy = ref(false)
 const errorCode = ref('')
+const actionError = ref('')
 const previewErrorVisible = ref(false)
 const retryErrorVisible = ref(false)
 const lastOperation = ref<Operation>('info')
@@ -599,6 +600,7 @@ async function cancelImport() {
   const current = importJob.value
   if (!current || busy.value) return
   busy.value = true
+  actionError.value = ''
   try {
     const result = normalizeJob(await rpc.call(CANCEL_METHOD, {
       schemaVersion: CLIENT_SCHEMA_VERSION,
@@ -607,6 +609,8 @@ async function cancelImport() {
       clientRequestId: createRequestId(),
     }))
     if (result) await handleJob(result)
+  } catch (error) {
+    actionError.value = error instanceof Error ? error.message : String(error)
   } finally {
     busy.value = false
   }
@@ -640,10 +644,11 @@ async function retryImport() {
   }
 }
 
-async function discardJob() {
+async function discardJob(): Promise<boolean> {
   const current = importJob.value
-  if (!current || busy.value) return
+  if (!current || busy.value) return false
   busy.value = true
+  actionError.value = ''
   try {
     await rpc.call(DISCARD_METHOD, {
       schemaVersion: CLIENT_SCHEMA_VERSION,
@@ -656,6 +661,10 @@ async function discardJob() {
     previewRequestId.value = ''
     retryErrorVisible.value = false
     state.value = 'input'
+    return true
+  } catch (error) {
+    actionError.value = error instanceof Error ? error.message : String(error)
+    return false
   } finally {
     busy.value = false
   }
@@ -676,8 +685,12 @@ async function discardPreview() {
 }
 
 async function backFromPreview() {
-  if (previewMode.value === 'import' && importJob.value) await discardJob()
-  else await discardPreview()
+  if (previewMode.value === 'import' && importJob.value) {
+    if (!(await discardJob())) return
+  } else {
+    await discardPreview()
+  }
+  actionError.value = ''
   preview.value = null
   previewRequestId.value = ''
   applyIdempotencyKey.value = ''
@@ -896,6 +909,10 @@ onUnmounted(() => {
       <h3 class="memory-import__title">{{ t('settings.memoryImport.title') }}</h3>
       <p class="memory-import__description">{{ t('settings.memoryImport.description') }}</p>
     </header>
+
+    <p v-if="actionError" class="memory-import__notice memory-import__notice--error" role="alert" data-testid="memory-import-action-error">
+      {{ actionError }}
+    </p>
 
     <div v-if="state === 'loading'" class="memory-import__center" aria-live="polite">
       <LoadingSpinner />

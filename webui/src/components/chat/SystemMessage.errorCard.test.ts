@@ -18,10 +18,18 @@ function errorMessage(overrides: Partial<ChatRenderedMessage> = {}): ChatRendere
   }
 }
 
-async function mount(message: ChatRenderedMessage) {
+async function mount(
+  message: ChatRenderedMessage,
+  props: { canReplan?: boolean; onRetry?: () => void; onResendMessage?: () => void } = {},
+) {
   const el = document.createElement('div')
   document.body.appendChild(el)
-  const app = createApp(SystemMessage, { message, onRetry: vi.fn() })
+  const app = createApp(SystemMessage, {
+    message,
+    canReplan: props.canReplan ?? false,
+    onRetry: props.onRetry ?? vi.fn(),
+    onResendMessage: props.onResendMessage ?? vi.fn(),
+  })
   app.use(i18n)
   app.mount(el)
   await nextTick()
@@ -65,7 +73,7 @@ describe('SystemMessage provider error card', () => {
     }))
     expect(el.querySelector('.msg-error-card')?.getAttribute('data-failure-kind')).toBe('timeout')
     expect(el.querySelector('.msg-error-card__delivery')?.textContent).toContain('not sent')
-    expect(el.querySelector('.msg-error-card__action--primary')?.textContent).toContain('Retry')
+    expect(el.querySelector('.msg-error-card__action--primary')?.textContent).toContain('Rerun this turn')
     app.unmount()
   })
 
@@ -77,6 +85,39 @@ describe('SystemMessage provider error card', () => {
     const actionLabels = Array.from(el.querySelectorAll('.msg-error-card__action'))
       .map(node => node.textContent?.trim() ?? '')
     expect(actionLabels).toContain('Open Settings')
+    app.unmount()
+  })
+
+  // T3：三个出口语义分开 —— 重跑本轮（主）/ 编辑后重发（回填输入框）/ 只重跑失败阶段。
+  it('offers edit-and-resend as a separate exit from rerunning the turn', async () => {
+    const onRetry = vi.fn()
+    const onResend = vi.fn()
+    const { app, el } = await mount(
+      errorMessage({ errorCode: 'agent_step_failed', text: 'agent_step_failed', errorDetail: { delivery: 'saved' } }),
+      { canReplan: true, onRetry, onResendMessage: onResend },
+    )
+    const resend = el.querySelector('[data-testid="error-resend-message"]') as HTMLButtonElement
+    expect(resend?.textContent).toContain('Edit and resend')
+    resend.click()
+    expect(onResend).toHaveBeenCalledTimes(1)
+    expect(onRetry).not.toHaveBeenCalled()
+    const labels = Array.from(el.querySelectorAll('.msg-error-card__actions button'))
+      .map(node => node.textContent?.trim() ?? '')
+    expect(labels).toContain('Rerun the failed stage')
+    app.unmount()
+  })
+
+  // T5：裸错误码不是人话 —— 换成可读标题，原始码仍留在技术细节里。
+  it('replaces a bare error code with a readable title but keeps the raw code', async () => {
+    const { app, el } = await mount(errorMessage({
+      errorCode: 'agent_step_failed',
+      text: 'agent_step_failed',
+      errorDetail: { delivery: 'saved', rawMessage: 'agent_step_failed' },
+    }))
+    const title = el.querySelector('.msg-error-card__title')?.textContent ?? ''
+    expect(title).toContain('without a readable reason')
+    expect(title).not.toContain('agent_step_failed')
+    expect(el.querySelector('.msg-error-card__raw')?.textContent).toContain('agent_step_failed')
     app.unmount()
   })
 })

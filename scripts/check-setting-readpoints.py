@@ -316,9 +316,11 @@ def main(argv: list[str]) -> int:
 
     if not REGISTRY.is_file():
         print("REGISTRY_MISSING", file=sys.stderr)
+        print("SCANNED=0")
         return 2
     if not CONFIG_RS.is_file() or not PERSIST_RS.is_file():
         print("CONFIG_SOURCE_MISSING", file=sys.stderr)
+        print("SCANNED=0")
         return 2
 
     try:
@@ -330,6 +332,7 @@ def main(argv: list[str]) -> int:
         _sections = config_sections()  # parsed for diagnostics / future axes
     except Exception as exc:  # noqa: BLE001 - report, never fake a pass
         print(f"PARSE_ERROR: {exc}", file=sys.stderr)
+        print("SCANNED=0")
         return 2
 
     failures: list[str] = []
@@ -411,12 +414,14 @@ def main(argv: list[str]) -> int:
             failures.append("DELETED_SYMBOL_SELFTEST_FAILED")
 
     if as_json:
+        print(f"SCANNED={len(keys)}", file=sys.stderr)
         print(json.dumps(
             {"rows": rows, "deleted_symbols": len(deleted_symbols), "failures": failures},
             ensure_ascii=False,
             indent=2,
         ))
     else:
+        print(f"SCANNED={len(keys)}")
         print(f"SETTING READPOINT AUDIT switches={len(keys)} registered={len(registry)}")
         for row in rows:
             print(
@@ -427,6 +432,9 @@ def main(argv: list[str]) -> int:
         for failure in failures:
             print(f"[FAIL] {failure}")
 
+    if not keys:
+        print("[FAIL] 扫描面为 0：config.rs 未解析出任何 apply_bool 布尔键", file=sys.stderr)
+        return 1
     if failures:
         print(f"AUDIT_NAME=setting-readpoints FAILED ({len(failures)} issue(s))")
         return 1

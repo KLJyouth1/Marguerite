@@ -1,0 +1,170 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://marguerite.local/schema/guard-contract-v1.schema.json",
+  "title": "Marguerite GuardContract v1",
+  "description": "Metadata extension for core::agent::BloomDecisionCache::CachedDecision. A GuardSpec does NOT store the decision payload; it only answers whether a previously resolved decision may be reused. Runtime payload stays in BloomDecisionCache.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "node_id",
+    "intent_fingerprint",
+    "action_name",
+    "model_identity",
+    "env_fingerprint",
+    "args_schema_hash",
+    "tool_versions",
+    "hazard_class",
+    "isolation_scope",
+    "min_confidence",
+    "confidence",
+    "expires_at_ms",
+    "fallback_on_miss"
+  ],
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "node_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Hex digest of BloomDecisionCache::key(intent)."
+    },
+    "intent_fingerprint": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{16}$",
+      "description": "FNV-1a 64 over the literal intent text. Byte-exact, not semantic."
+    },
+    "action_name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Concrete action. Delete/external-submit/payment/shell/code actions are permanently blocked even when mislabeled ReadOnly."
+    },
+    "model_identity": { "$ref": "#/$defs/ModelIdentity" },
+    "env_fingerprint": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{16}$",
+      "description": "FNV-1a 64 over exact model identity, sorted tool/plugin versions and workspace digest. Any model/context change is a miss."
+    },
+    "args_schema_hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{16}$",
+      "description": "FNV-1a 64 over the deterministic serialization of the argument schema. Caller owns byte stability."
+    },
+    "tool_versions": {
+      "type": "object",
+      "description": "Canonical key-sorted map. Serialization MUST be deterministic.",
+      "additionalProperties": { "type": "string", "minLength": 1 }
+    },
+    "hazard_class": {
+      "type": "string",
+      "enum": ["ReadOnly", "IdempotentWrite", "Destructive", "NetworkSideEffect", "Credentialed"]
+    },
+    "isolation_scope": {
+      "type": "string",
+      "enum": ["Personal", "Org", "Community"],
+      "default": "Personal"
+    },
+    "min_confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0.95
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Historical success rate of this node. Below min_confidence => recommend-only, never auto-reuse."
+    },
+    "expires_at_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Same epoch basis as CachedDecision::expires_at_ms (crate::cache::now_ms)."
+    },
+    "fallback_on_miss": {
+      "type": "string",
+      "enum": ["InvokeActor", "RecommendOnly"]
+    }
+  },
+  "$defs": {
+    "ModelIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["provider", "model", "revision", "quantization", "context"],
+      "properties": {
+        "provider": { "type": "string", "minLength": 1 },
+        "model": { "type": "string", "minLength": 1 },
+        "revision": {
+          "type": "string",
+          "pattern": "^(weights-sha256:[0-9a-f]{64}|provider:.+|surrogate:.+)$",
+          "description": "weights-sha256 is strongest; provider is a declared version; surrogate is an explicitly weaker stable identifier. Unknown is invalid."
+        },
+        "quantization": {
+          "type": "string",
+          "minLength": 1,
+          "not": { "enum": ["unknown", "unavailable"] },
+          "description": "Exact quantization label or none when known unquantized. Unknown cannot auto-reuse."
+        },
+        "context": {
+          "type": "object",
+          "required": ["context_window", "max_tokens", "thinking", "wire_api"],
+          "properties": {
+            "context_window": { "type": "string", "pattern": "^[1-9][0-9]*$" },
+            "max_tokens": { "type": "string", "pattern": "^[1-9][0-9]*$" },
+            "thinking": { "type": "string", "minLength": 1 },
+            "wire_api": { "type": "string", "minLength": 1 }
+          },
+          "additionalProperties": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "Receipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observed_model_identity",
+        "observed_env_fingerprint",
+        "observed_args_schema_hash",
+        "observed_tool_versions",
+        "observed_scope",
+        "now_ms",
+        "new_evidence",
+        "selector_abstain"
+      ],
+      "properties": {
+        "observed_model_identity": { "$ref": "#/$defs/ModelIdentity" },
+        "observed_env_fingerprint": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+        "observed_args_schema_hash": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+        "observed_tool_versions": { "type": "object", "additionalProperties": { "type": "string" } },
+        "observed_scope": { "$ref": "#/$defs/isolation_scope_value" },
+        "now_ms": { "type": "integer", "minimum": 0 },
+        "new_evidence": { "type": "boolean" },
+        "selector_abstain": { "type": "boolean" }
+      }
+    },
+    "isolation_scope_value": {
+      "type": "string",
+      "enum": ["Personal", "Org", "Community"]
+    },
+    "GuardVerdict": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["decision", "reason", "hit_kind", "confidence"],
+      "properties": {
+        "decision": { "type": "string", "enum": ["Reuse", "Miss"] },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "None", "ModelDrift", "EnvDrift", "SchemaDrift", "VersionDrift", "Expired",
+            "HazardBlocked", "ScopeMismatch", "LowConfidence", "NewEvidence", "SelectorAbstain"
+          ]
+        },
+        "hit_kind": {
+          "type": "string",
+          "enum": ["ExactHit", "SemanticHit", "CallbackBypass", "None"]
+        },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    }
+  }
+}

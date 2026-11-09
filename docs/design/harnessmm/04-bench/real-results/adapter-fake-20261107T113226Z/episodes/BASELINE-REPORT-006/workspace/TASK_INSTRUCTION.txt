@@ -1,0 +1,4 @@
+报告包含逐任务状态、五指标分子分母、判定覆盖率、输出片段和 Bad Case。
+预期工具步骤：
+- write_file: {"path": "baseline-report.md"}
+- shell_exec: {"command": "python verify_baseline.py", "expected_exit_code": 0}

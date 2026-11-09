@@ -230,8 +230,6 @@ impl TurnBudgetLimits {
         }
         if forced {
             self.max_expansions = 0;
-            self.no_progress_secs = 0;
-            self.max_idle_rounds = 0;
         }
         self
     }
@@ -761,39 +759,47 @@ pub fn budget_code_of(err: &anyhow::Error) -> Option<&'static str> {
 
 /// 预算耗尽的用户可读文案（含类别与用量/上限）。
 pub fn budget_message_of(err: &anyhow::Error) -> Option<String> {
-    let text = err.to_string();
-    let marker = "budget_exhausted:";
-    let body = text.get(text.find(marker)? + marker.len()..)?.trim();
-    let value: serde_json::Value = serde_json::from_str(body).ok()?;
-    let kind = value
-        .get("budget")
-        .and_then(|b| b.get("kind"))
-        .and_then(serde_json::Value::as_str)
-        .unwrap_or("");
-    let label = match kind {
-        "steps" => "步数",
-        "tool_calls" => "工具调用次数",
-        "tokens" => "token",
-        "no_progress" => "停滞",
-        "idle_rounds" => "空转",
-        "capped" => "弹性额度",
-        "pathological_repeat" => "病态重复",
-        "approval_retry" => "审批后重试",
-        _ => "回合",
-    };
-    let used = value
-        .get("budget")
-        .and_then(|b| b.get("used"))
-        .and_then(serde_json::Value::as_u64)
-        .unwrap_or(0);
-    let limit = value
-        .get("budget")
-        .and_then(|b| b.get("limit"))
-        .and_then(serde_json::Value::as_u64)
-        .unwrap_or(0);
-    Some(format!(
-        "本轮{label}预算已耗尽（已用 {used} / 上限 {limit}），已终止本轮。"
-    ))
+    for cause in err.chain() {
+        let text = cause.to_string();
+        let marker = "budget_exhausted:";
+        let Some(start) = text.find(marker) else {
+            continue;
+        };
+        let body = text.get(start + marker.len()..)?.trim();
+        let Ok(value) = serde_json::from_str::<serde_json::Value>(body) else {
+            continue;
+        };
+        let kind = value
+            .get("budget")
+            .and_then(|b| b.get("kind"))
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("");
+        let label = match kind {
+            "steps" => "步数",
+            "tool_calls" => "工具调用次数",
+            "tokens" => "token",
+            "no_progress" => "停滞",
+            "idle_rounds" => "空转",
+            "capped" => "弹性额度",
+            "pathological_repeat" => "病态重复",
+            "approval_retry" => "审批后重试",
+            _ => "回合",
+        };
+        let used = value
+            .get("budget")
+            .and_then(|b| b.get("used"))
+            .and_then(serde_json::Value::as_u64)
+            .unwrap_or(0);
+        let limit = value
+            .get("budget")
+            .and_then(|b| b.get("limit"))
+            .and_then(serde_json::Value::as_u64)
+            .unwrap_or(0);
+        return Some(format!(
+            "本轮{label}预算已耗尽（已用 {used} / 上限 {limit}），已终止本轮。"
+        ));
+    }
+    None
 }
 
 /// 无模式上下文的入口（CLI / 单测）：Coding 档 + env 覆盖。
@@ -817,6 +823,7 @@ fn env_f64(key: &str) -> Option<f64> {
     std::env::var(key)
         .ok()
         .and_then(|value| value.trim().parse::<f64>().ok())
+        .filter(|value| value.is_finite())
 }
 
 /// 同一工具 + 同参连续出现到该次数即判定病态（A1-4：3 次）。
@@ -829,6 +836,9 @@ pub fn detect_repeated_call(
 ) -> Option<(String, usize)> {
     if limit == 0 || call_log.len() < limit {
         return None;
+    }
+    if limit == 1 {
+        return call_log.first().map(|call| (call.0.clone(), 1));
     }
     let mut run = 1usize;
     for idx in 1..call_log.len() {
@@ -1017,6 +1027,22 @@ mod tests {
         assert!(is_approval_blocked("APPROVAL_TIMEOUT"));
         assert!(!is_approval_blocked("EXECUTION_ERROR"));
         assert_eq!(call_signature("shell", "{}"), "shell\u{1f}{}");
+    }
+
+    #[test]
+    fn wrapped_budget_error_keeps_structured_user_message() {
+        let body = serde_json::json!({
+            "status": "budget_exhausted",
+            "budget": {"kind": "tokens", "used": 20, "limit": 10},
+            "partial_text": "",
+            "task_id": null,
+        });
+        let error = anyhow::anyhow!("budget_exhausted: {body}").context("outer tool loop");
+        assert_eq!(budget_code_of(&error), Some("budget_exhausted"));
+        let message = budget_message_of(&error).expect("wrapped budget message");
+        assert!(message.contains("token"), "{message}");
+        assert!(message.contains("20"), "{message}");
+        assert!(message.contains("10"), "{message}");
     }
 
     #[test]

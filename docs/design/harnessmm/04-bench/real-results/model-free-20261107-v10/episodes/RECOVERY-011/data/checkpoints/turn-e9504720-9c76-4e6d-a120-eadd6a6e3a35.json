@@ -1,0 +1,10 @@
+{
+  "task_id": "turn-e9504720-9c76-4e6d-a120-eadd6a6e3a35",
+  "session_id": "recovery-1794022720268",
+  "title": "执行一次受控外写，完成后结束。",
+  "status": "running",
+  "completed_steps": [],
+  "side_effects": [],
+  "total_steps": 0,
+  "updated_at": 1794022720901
+}

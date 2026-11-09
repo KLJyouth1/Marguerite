@@ -264,8 +264,10 @@ export function buildSearchPayload(values: SearchFormValues): Record<string, unk
 export function buildMemoryPayload(values: MemoryFormValues): Record<string, unknown> {
   const params: Record<string, unknown> = { providerId: values.providerId }
   if (values.model) params.model = values.model
-  if (values.apiKey) params.apiKey = values.apiKey
-  if (values.apiKeyEnv) params.apiKeyEnv = values.apiKeyEnv
+  // The gateway rejects apiKey + apiKeyEnv together. Keep a direct key as the
+  // final guard; updateField clears the opposite field for last-input-wins UI.
+  if (values.apiKey.trim()) params.apiKey = values.apiKey
+  else if (values.apiKeyEnv.trim()) params.apiKeyEnv = values.apiKeyEnv
   if (values.baseUrl) params.baseUrl = values.baseUrl
   if (values.onnxDir) params.onnxDir = values.onnxDir
   return params
@@ -661,9 +663,13 @@ export function useSetupCapabilitiesForm() {
     if (group === 'memory') {
       if (key === 'provider') memoryProvider.value = String(value)
       else if (key === 'model') memoryModel.value = String(value)
-      else if (key === 'apiKey') memoryApiKey.value = String(value)
-      else if (key === 'apiKeyEnv') memoryApiKeyEnv.value = String(value)
-      else if (key === 'baseUrl') memoryBaseUrl.value = String(value)
+      else if (key === 'apiKey') {
+        memoryApiKey.value = String(value)
+        if (memoryApiKey.value.trim()) memoryApiKeyEnv.value = ''
+      } else if (key === 'apiKeyEnv') {
+        memoryApiKeyEnv.value = String(value)
+        if (memoryApiKeyEnv.value.trim()) memoryApiKey.value = ''
+      } else if (key === 'baseUrl') memoryBaseUrl.value = String(value)
       else if (key === 'onnxDir') memoryOnnxDir.value = String(value)
       return
     }

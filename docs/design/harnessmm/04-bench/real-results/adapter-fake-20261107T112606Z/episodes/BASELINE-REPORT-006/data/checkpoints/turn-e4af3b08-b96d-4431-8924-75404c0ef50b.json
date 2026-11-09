@@ -1,0 +1,10 @@
+{
+  "task_id": "turn-e4af3b08-b96d-4431-8924-75404c0ef50b",
+  "session_id": "live-baseline-report-006-1794050774063",
+  "title": "执行任务 BASELINE-REPORT-006：报告包含逐任务状态、五指标分子分母、判定覆盖率、输出片段和 Bad Case。\n真实结果 JSON：\n{\"re",
+  "status": "succeeded",
+  "completed_steps": [],
+  "side_effects": [],
+  "total_steps": 0,
+  "updated_at": 1794050774792
+}

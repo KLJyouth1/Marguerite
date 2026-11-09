@@ -291,6 +291,31 @@ async def test_models_list_envelope_keys_are_frozen() -> None:
     ]
 
 
+async def test_models_list_reports_unexpected_listing_failure_without_leaking_details() -> None:
+    class _FailingSelector:
+        current_config = SimpleNamespace(provider="test-provider")
+
+        async def list_models_detailed(self):
+            raise RuntimeError("synthetic-provider-credential")
+
+    envelope = await _handle_models_list(
+        {},
+        RpcContext(conn_id="test", provider_selector=_FailingSelector()),
+    )
+
+    assert envelope == {
+        "models": [],
+        "errors": [
+            {
+                "provider": "test-provider",
+                "kind": "list_failed",
+                "detail": "Model listing failed.",
+            }
+        ],
+    }
+    assert "synthetic-provider-credential" not in repr(envelope)
+
+
 async def test_tokenrhythm_models_list_is_snapshot_only(monkeypatch) -> None:
     from opensquilla.gateway import model_catalog_refresh
 

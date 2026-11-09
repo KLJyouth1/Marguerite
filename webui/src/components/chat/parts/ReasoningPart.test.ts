@@ -1,7 +1,10 @@
 // @vitest-environment happy-dom
-import { createApp, h } from 'vue'
+import { createApp, h, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const copyTextWithFallback = vi.hoisted(() => vi.fn())
+vi.mock('@/utils/browser', () => ({ copyTextWithFallback }))
 
 import ReasoningPart from './ReasoningPart.vue'
 import reasoningPartSource from './ReasoningPart.vue?raw'
@@ -57,6 +60,8 @@ function mount(props: {
 
 beforeEach(() => {
   document.body.innerHTML = ''
+  copyTextWithFallback.mockReset()
+  copyTextWithFallback.mockResolvedValue(undefined)
 })
 
 afterEach(() => {
@@ -184,6 +189,24 @@ describe('ReasoningPart thinking visualisation', () => {
   it('hides copy affordance while streaming, offers it once settled', () => {
     expect(mount({ part: part('abc', 2), live: true }).querySelector('.thinking-copy')).toBeNull()
     expect(mount({ part: part('abc', 2) }).querySelector('.thinking-copy')).not.toBeNull()
+  })
+
+  it('uses the copy fallback and only shows success after it resolves', async () => {
+    copyTextWithFallback.mockRejectedValueOnce(new Error('denied'))
+    const host = mount({ part: part('abc', 2) })
+    const button = host.querySelector<HTMLButtonElement>('.thinking-copy')!
+
+    button.click()
+    await Promise.resolve()
+    await nextTick()
+    expect(copyTextWithFallback).toHaveBeenCalledWith('abc')
+    expect(button.getAttribute('aria-label')).toBe('Copy reasoning')
+
+    copyTextWithFallback.mockResolvedValueOnce(undefined)
+    button.click()
+    await Promise.resolve()
+    await nextTick()
+    expect(button.getAttribute('aria-label')).toBe('Copied')
   })
 
   it('renders nothing for an empty trace (no blank thinking fold)', () => {

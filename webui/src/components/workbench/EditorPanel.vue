@@ -113,8 +113,7 @@
     <footer class="pet-editor__foot">
       <span>{{ t('workbench.editor.linesBytes', { lines: lineCount, bytes: byteCount }) }}</span>
       <span>{{ languageLabel }}</span>
-      <span v-if="absoluteTarget">{{ t('workbench.editor.root', { root: absoluteTarget.root }) }}</span>
-      <span v-else-if="resolvedProjectPath">{{ t('workbench.editor.root', { root: resolvedProjectPath }) }}</span>
+      <span v-if="rootPath" :title="rootPath">{{ t('workbench.editor.root', { root: rootPathDisplay }) }}</span>
       <span v-else>{{ t('workbench.editor.rootUnbound') }}</span>
     </footer>
   </div>
@@ -126,6 +125,7 @@ import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
 import { useRpcStore } from '@/stores/rpc'
 import { diffLines, diffSummary, type DiffRow } from '@/utils/workbench/lineDiff'
+import { formatPathForDisplay } from '@/utils/displayPath'
 import { normalizeEditorPath } from '@/workbench/editorItems'
 import CodeMirrorEditor from './CodeMirrorEditor.vue'
 
@@ -197,6 +197,9 @@ function splitAbsolute(raw: string): { root: string; rel: string } | null {
 }
 
 const absoluteTarget = computed(() => splitAbsolute(filePath.value))
+/** 显示用根路径：脱敏后的值进 i18n 文案，原始值留在 `title` 里可复制、可核对。 */
+const rootPath = computed(() => absoluteTarget.value?.root || resolvedProjectPath.value)
+const rootPathDisplay = computed(() => formatPathForDisplay(rootPath.value))
 
 function params() {
   const p: Record<string, unknown> = { path: filePath.value }
@@ -337,7 +340,11 @@ async function save(options: { force?: boolean } = {}): Promise<void> {
   try {
     if (!options.force) {
       const current = await rpc.call<ReadResult>('workspace.file.read', params())
-      if (current && current.ok !== false && String(current.content ?? '') !== base.value) {
+      if (!current || current.ok === false) {
+        statusNote.value = current?.error || t('workbench.editor.saveFailed')
+        return
+      }
+      if (String(current.content ?? '') !== base.value) {
         diskChanged.value = true
         statusNote.value = t('workbench.editor.saveBlocked')
         return

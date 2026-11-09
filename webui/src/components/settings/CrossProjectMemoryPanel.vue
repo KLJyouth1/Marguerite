@@ -56,6 +56,7 @@ const errorCode = ref('')
 const behaviorSummary = shallowRef<BehaviorSummary | null>(null)
 const timeline = shallowRef<BehaviorItem[]>([])
 const behaviorState = ref<'loading' | 'ready' | 'unsupported' | 'error'>('loading')
+const behaviorError = ref('')
 
 const behaviorCount = computed(() => behaviorSummary.value?.events ?? 0)
 const toolStats = computed(() => behaviorSummary.value?.tool_uses ?? [])
@@ -197,6 +198,7 @@ async function loadBehavior() {
     return
   }
   behaviorState.value = 'loading'
+  behaviorError.value = ''
   try {
     if (summarySupported) {
       const summary = objectValue(await rpc.call(BEHAVIOR_SUMMARY_METHOD, {}))
@@ -233,6 +235,7 @@ async function loadBehavior() {
       behaviorState.value = 'unsupported'
       return
     }
+    behaviorError.value = error instanceof Error ? error.message : String(error)
     behaviorState.value = 'error'
   }
 }
@@ -369,6 +372,9 @@ onMounted(() => {
         <h4 class="cross-memory__behavior-title">{{ t('settings.crossProjectMemory.behaviorTitle') }}</h4>
         <p v-if="behaviorState === 'unsupported'" class="cross-memory__empty">
           {{ t('settings.crossProjectMemory.upgradeDescription') }}
+        </p>
+        <p v-else-if="behaviorState === 'error'" class="cross-memory__context-error" role="alert" data-testid="cross-memory-behavior-error">
+          {{ behaviorError || t('settings.crossProjectMemory.searchError') }}
         </p>
         <template v-else-if="behaviorState === 'ready'">
           <dl v-if="behaviorSummary" class="cross-memory__stats">

@@ -1,0 +1,1 @@
+{"session":"live-py-repair-001-1794051146227","path":"solution.py","kind":"create","tool":"write_file","ts":1794051148,"before":"","after":"def normalize_workspace_path(value):\n    value = value.strip().replace('\\\\', '/')\n    return value or '.'\n"}

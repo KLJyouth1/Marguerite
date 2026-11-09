@@ -6,6 +6,12 @@
       </span>
       <span class="agent-card__title">{{ t('chat.subagentCard.title') }}</span>
       <span class="agent-card__badge" :class="`agent-card__badge--${tone}`">{{ statusLabel }}</span>
+      <!-- 子代理回报天然是转述：固定标注「未抽查」，避免被当成主会话本机实测。 -->
+      <span
+        class="agent-card__provenance"
+        data-testid="subagent-provenance"
+        :title="t('chat.provenance.agentRelayHint')"
+      >{{ t('chat.provenance.agentRelay') }}</span>
       <time v-if="timeIso" class="agent-card__time" :datetime="timeIso" :title="timeFull">{{ timeAbs }}</time>
       <button
         type="button"
@@ -193,6 +199,17 @@ const timeFull = computed(() => fullTime(props.message.ts))
   font-size: var(--fs-xs);
   font-weight: 650;
   line-height: 1.4;
+}
+
+/* 转述标注：与状态徽章并列，但不使用状态色（避免与"完成"混淆）。 */
+.agent-card__provenance {
+  border: 1px dashed color-mix(in srgb, var(--warn) 45%, var(--border));
+  border-radius: var(--radius-full);
+  color: var(--warn);
+  flex-shrink: 0;
+  font-size: var(--fs-2xs);
+  padding: 0 6px;
+  white-space: nowrap;
 }
 
 .agent-card__badge {

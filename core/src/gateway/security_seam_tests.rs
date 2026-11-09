@@ -1,4 +1,3 @@
-
 use super::*;
 use crate::rbac::roles::Role;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -93,6 +92,54 @@ fn approve_then_callback_runs_and_audits() {
     assert_eq!(value["done"], true);
     assert_eq!(seam.audit_store().len().unwrap(), 2);
     seam.audit_store().verify_chain().unwrap();
+}
+
+#[test]
+fn changed_params_cannot_reuse_an_approval() {
+    let seam = seam();
+    let actor = Actor::new("admin-1", Role::Admin);
+    let original = json!({"path":"doc-1","content":"approved text"});
+    let err = seam
+        .request(
+            actor.clone(),
+            "ops.file.write",
+            "doc-1",
+            original.clone(),
+            || Ok::<_, String>(json!("deferred")),
+        )
+        .unwrap_err();
+    let approval_id = err.approval_id().unwrap().to_string();
+    let called = std::sync::Arc::new(AtomicBool::new(false));
+    let marker = called.clone();
+    let changed = seam
+        .approve_and_execute(
+            &approval_id,
+            actor.clone(),
+            "ops.file.write",
+            "doc-1",
+            json!({"path":"doc-1","content":"unapproved replacement"}),
+            move || {
+                marker.store(true, Ordering::SeqCst);
+                Ok::<_, String>(json!("ran"))
+            },
+        )
+        .unwrap_err();
+    assert_eq!(changed.code(), OPS_CONFIRM_DENIED);
+    assert!(!called.load(Ordering::SeqCst));
+
+    // A mismatch does not consume the original approval; the exact approved
+    // params can still proceed through the normal path.
+    let value = seam
+        .approve_and_execute(
+            &approval_id,
+            actor,
+            "ops.file.write",
+            "doc-1",
+            original,
+            || Ok::<_, String>(json!({"done":true})),
+        )
+        .unwrap();
+    assert_eq!(value["done"], true);
 }
 
 #[test]

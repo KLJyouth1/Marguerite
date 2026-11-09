@@ -13,7 +13,7 @@
 
 import * as THREE from 'three'
 import { ISLAND_KIND_META } from './islandContract'
-import type { IslandModelSpec, IslandQualityTier } from './islandSpec'
+import { validateIslandSpec, type IslandModelSpec, type IslandQualityTier } from './islandSpec'
 import type { IslandEntity, IslandWorld } from './islandWorld'
 import { plotFor } from './islandWorld'
 import {
@@ -293,6 +293,10 @@ export class Island3D {
   private motionQuery?: MediaQueryList
 
   constructor(opts: Island3DOptions) {
+    const specErrors = validateIslandSpec(opts.spec)
+    if (specErrors.length > 0) {
+      throw new Error(`Island3D: 非法 IslandModelSpec：${specErrors.join('；')}`)
+    }
     this.container = opts.container
     this.spec = opts.spec
     this.quality = opts.quality

@@ -67,7 +67,10 @@ pub fn workspace_file_write(params: &Value) -> Value {
     if raw.is_empty() {
         return json!({ "ok": false, "error": "缺少 path" });
     }
-    let content = params.get("content").and_then(Value::as_str).unwrap_or("");
+    let content = match params.get("content").and_then(Value::as_str) {
+        Some(content) => content,
+        None => return json!({ "ok": false, "error": "缺少 content 或 content 不是字符串" }),
+    };
     let root = workspace_file_root(params);
     // 越界即拒绝，且**必须先于**任何 `create_dir_all`：旧实现用
     // `!parent_ok && !abs.starts_with(root)` 串判定，`root/../escape.txt` 这类
@@ -291,6 +294,9 @@ fn default_workspace() -> PathBuf {
 ///
 /// 参数（均可选）：
 /// - `path` / `projectPath`：调用方已知的会话绑定目录；缺省 = 进程默认根。
+/// - `sessionKey` / `session_key`：会话键。带它时会先查会话的项目绑定
+///   （`chat::resolve_session_project`），避免「会话其实已绑定、前端只拿到空
+///   rootPath」时 `resolve_for_session(None)` 恒返回默认落点、UI 永远误报未绑定。
 ///
 /// 只读、无副作用。
 pub fn workspace_status(params: &Value) -> Value {
@@ -298,7 +304,18 @@ pub fn workspace_status(params: &Value) -> Value {
         .trim()
         .to_string();
     let explicit = (!raw.is_empty()).then_some(raw.as_str());
-    crate::workspace::resolve_for_session(explicit).status_json()
+    let session = param_str(params, "sessionKey", "session_key", "");
+    let resolved = if session.is_empty() {
+        crate::workspace::resolve_for_session(explicit)
+    } else {
+        match crate::gateway::chat::resolve_session_project(session) {
+            // 绑定存在但目录已失效时，Workspace::resolve 会标 Missing → bound=false，
+            // 这正是文件面板需要如实显示的「绑定失效」状态。
+            Some(ref project) => crate::workspace::resolve_for_session(Some(project.as_str())),
+            None => crate::workspace::resolve_for_session(explicit),
+        }
+    };
+    resolved.status_json()
 }
 
 /// 目录快照的**可注入**实现：补丁与工作区都从参数来。
@@ -418,11 +435,18 @@ pub fn tools_patch_set(params: &Value) -> Value {
 fn parse_disabled_param(params: &Value) -> Result<Vec<String>, Value> {
     match params.get("disabled") {
         None | Some(Value::Null) => Ok(Vec::new()),
-        Some(Value::Array(items)) => Ok(items
+        Some(Value::Array(items)) => items
             .iter()
-            .filter_map(Value::as_str)
-            .map(str::to_string)
-            .collect()),
+            .map(|item| {
+                item.as_str().map(str::to_string).ok_or_else(|| {
+                    json!({
+                        "ok": false,
+                        "code": "BAD_PARAM",
+                        "error": format!("disabled 的每一项都必须是字符串，实际收到：{item}"),
+                    })
+                })
+            })
+            .collect(),
         Some(other) => Err(json!({
             "ok": false,
             "code": "BAD_PARAM",

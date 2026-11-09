@@ -2,12 +2,15 @@
 import json
 import os
 import sqlite3
+from pathlib import Path
 
 TARGET = "rev-573410db-428b-40d5-b1e9-aaee0a7881f3"
 
-DB = os.path.expandvars(r"%LOCALAPPDATA%\Marguerite\pyengine-home\default\state\sessions.db")
+DB = Path(os.path.expandvars(r"%LOCALAPPDATA%\Marguerite\pyengine-home\default\state\sessions.db"))
+if not DB.is_file():
+    raise SystemExit(f"database not found: {DB}")
 print("DB:", DB)
-con = sqlite3.connect(DB)
+con = sqlite3.connect(f"{DB.resolve().as_uri()}?mode=ro", uri=True)
 cur = con.cursor()
 cur.execute("PRAGMA table_info(transcript_entries)")
 print("transcript_entries columns:", [r[1] for r in cur.fetchall()])

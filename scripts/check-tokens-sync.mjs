@@ -224,6 +224,11 @@ if (ARCHIVED_GAPS.length) {
   console.log('[ARCHIVED] 以下真源字段当前**无运行时消费者**（GUI 归档所致），登记待办而非静默删除：')
   for (const g of ARCHIVED_GAPS) console.log(`  · ${g}`)
 }
+console.log(`SCANNED=${checks.length}`)
+if (checks.length === 0) {
+  console.error('[FAIL] 扫描面为 0：没有生成任何令牌同步断言')
+  process.exit(1)
+}
 console.log('')
 console.log(
   failed === 0

@@ -91,6 +91,37 @@ describe('useOrchestrationRuns', () => {
     expect(model.runs.value[0].members[0].tools[0].status).toBe('error')
   })
 
+  it('成员的产物清单来自 member_completed.artifacts，非字符串条目一律丢弃', () => {
+    // 这是「分工协同」可核的那一半：后端把成功的写类工具路径按成员上报。
+    // 消费端必须原样接住，并且只留字符串 —— 上游若混进对象，界面会渲染成
+    // "[object Object]" 这种既不像路径也不像错误的鬼东西。
+    const sessionKey = ref(SESSION)
+    const model = useOrchestrationRuns(sessionKey)
+    model.handleFrame(frame('run_started', {}))
+    model.handleFrame(frame('member_started', { memberId: 'm1', roleLabel: '工程师' }))
+    model.handleFrame(frame('member_completed', {
+      memberId: 'm1',
+      ok: true,
+      summary: '改完',
+      artifacts: ['src/a.ts', 42, 'src/b.ts'],
+      artifactsTruncated: true,
+    }))
+    const m = model.runs.value[0].members[0]
+    expect(m.artifacts).toEqual(['src/a.ts', 'src/b.ts'])
+    expect(m.artifactsTruncated).toBe(true)
+  })
+
+  it('旧帧没有 artifacts 字段时保留原值，不把「没上报」写成「没交付」', () => {
+    const sessionKey = ref(SESSION)
+    const model = useOrchestrationRuns(sessionKey)
+    model.handleFrame(frame('run_started', {}))
+    model.handleFrame(frame('member_started', { memberId: 'm1', roleLabel: '研究员' }))
+    model.handleFrame(frame('member_completed', { memberId: 'm1', ok: true, summary: '完成' }))
+    const m = model.runs.value[0].members[0]
+    expect(m.artifacts).toEqual([])
+    expect(m.artifactsTruncated).toBe(false)
+  })
+
   it('run_failed 保留错误文案并结束计时', () => {
     const sessionKey = ref(SESSION)
     const model = useOrchestrationRuns(sessionKey)

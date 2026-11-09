@@ -25,6 +25,20 @@ fn rules_dir() -> PathBuf {
     Config::config_dir().join("rules")
 }
 
+/// 规则 ID 只能表示 rules 目录内的单个 `.md` 文件名，不能接受路径或 ADS。
+fn rule_path(id: &str) -> Result<PathBuf, String> {
+    let valid = !id.is_empty()
+        && id.chars().count() <= 128
+        && id != "."
+        && id != ".."
+        && !id.contains(['/', '\\', ':'])
+        && !id.chars().any(char::is_control);
+    if !valid {
+        return Err(format!("规则 id 非法：{id}"));
+    }
+    Ok(rules_dir().join(format!("{id}.md")))
+}
+
 fn err(msg: impl Into<String>, code: &str) -> Value {
     json!({ "ok": false, "error": msg.into(), "code": code })
 }
@@ -179,7 +193,7 @@ pub fn list() -> Vec<RuleEntry> {
 
 /// 读取单条规则的正文。
 pub fn get(id: &str) -> Option<(RuleEntry, String)> {
-    let path = rules_dir().join(format!("{id}.md"));
+    let path = rule_path(id).ok()?;
     if !path.is_file() {
         return None;
     }
@@ -198,6 +212,9 @@ pub fn save(
     if name.is_empty() {
         return Err("规则名称不能为空".to_string());
     }
+    if name.contains(['\r', '\n']) {
+        return Err("规则名称不能包含换行".to_string());
+    }
     if content.chars().count() > MAX_RULE_CHARS {
         return Err(format!("规则正文超过 {MAX_RULE_CHARS} 字符上限"));
     }
@@ -210,9 +227,9 @@ pub fn save(
         .filter(|s| !s.is_empty())
         .map(str::to_string)
         .unwrap_or_else(|| slug(name));
+    let path = rule_path(&id)?;
     let dir = rules_dir();
     std::fs::create_dir_all(&dir).map_err(|e| format!("创建规则目录失败：{e}"))?;
-    let path = dir.join(format!("{id}.md"));
     let updated = chrono::Utc::now().to_rfc3339();
     let body = format!(
         "---\nname: {name}\nscope: {scope}\nenabled: {enabled}\nupdated: {updated}\n---\n\n{}\n",
@@ -224,8 +241,10 @@ pub fn save(
 
 /// 删除一条规则；返回是否真的删掉了文件。
 pub fn delete(id: &str) -> bool {
-    let path = rules_dir().join(format!("{id}.md"));
-    std::fs::remove_file(path).is_ok()
+    match rule_path(id) {
+        Ok(path) => std::fs::remove_file(path).is_ok(),
+        Err(_) => false,
+    }
 }
 
 /// 生效文本缓存：(取样时刻, 注入文本)。2 秒内复用，避免每轮读盘。
@@ -269,12 +288,23 @@ fn build_active_text() -> Option<String> {
     let mut out = String::from(
         "【用户规则——必须遵守，优先级高于默认风格；与系统安全策略冲突时以安全策略为准】\n",
     );
+    const TRUNCATED: &str = "\n（其余规则因长度上限未注入）";
     for (name, body) in parts {
-        if out.chars().count() >= MAX_INJECT_CHARS {
-            out.push_str("\n（其余规则因长度上限未注入）");
+        let segment = format!("\n## {name}\n{body}\n");
+        let used = out.chars().count();
+        let remaining = MAX_INJECT_CHARS.saturating_sub(used);
+        let segment_chars = segment.chars().count();
+        if segment_chars > remaining {
+            // 截断正文与标记共享同一总预算，不能在超限后再追加完整标记。
+            if remaining <= TRUNCATED.chars().count() {
+                out.extend(TRUNCATED.chars().take(remaining));
+            } else {
+                out.extend(segment.chars().take(remaining - TRUNCATED.chars().count()));
+                out.push_str(TRUNCATED);
+            }
             break;
         }
-        out.push_str(&format!("\n## {name}\n{body}\n"));
+        out.push_str(&segment);
     }
     Some(out)
 }
@@ -384,5 +414,51 @@ mod tests {
         assert_eq!(slug("   "), slug("   "));
         assert!(slug("中文名").starts_with("rule-"));
         assert_eq!(slug("a/b\\\\c"), "a-b-c");
+    }
+
+    #[test]
+    fn explicit_ids_cannot_escape_rules_directory() {
+        // MARGUERITE_CONFIG_DIR 是进程级环境变量：本用例与同模块的
+        // active_text_hard_cap_includes_truncation_marker 各自设成不同临时根，
+        // 不持串行闸就会互相把对方的根还原/删除。EnvVarGuard 的契约是「持闸使用」。
+        let _serial = crate::tests::test_serialization::lock_blocking();
+        let root = std::env::temp_dir().join(format!("marguerite-rules-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&root).unwrap();
+        let _config = crate::tests::test_serialization::EnvVarGuard::set(
+            "MARGUERITE_CONFIG_DIR",
+            root.as_os_str(),
+        );
+        let outside_name = format!("marguerite-rule-escape-{}", uuid::Uuid::new_v4());
+        let malicious = format!("../{outside_name}");
+        assert!(save(Some(&malicious), "bad", "personal", true, "x").is_err());
+        assert!(get(&malicious).is_none());
+        assert!(!delete(&malicious));
+        assert!(
+            !root
+                .parent()
+                .expect("临时目录有父目录")
+                .join(format!("{outside_name}.md"))
+                .exists(),
+            "非法 id 不得在 rules 目录外创建文件"
+        );
+        assert!(save(Some("newline"), "bad\nenabled: false", "personal", true, "x").is_err());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn active_text_hard_cap_includes_truncation_marker() {
+        // 同上：与 explicit_ids_cannot_escape_rules_directory 争同一个环境变量。
+        let _serial = crate::tests::test_serialization::lock_blocking();
+        let root = std::env::temp_dir().join(format!("marguerite-rules-cap-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&root).unwrap();
+        let _config = crate::tests::test_serialization::EnvVarGuard::set(
+            "MARGUERITE_CONFIG_DIR",
+            root.as_os_str(),
+        );
+        save(Some("long"), "long", "personal", true, &"规".repeat(MAX_RULE_CHARS)).unwrap();
+        let text = build_active_text().expect("长规则仍应有有界注入文本");
+        assert!(text.chars().count() <= MAX_INJECT_CHARS);
+        assert!(text.contains("其余规则因长度上限未注入"));
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

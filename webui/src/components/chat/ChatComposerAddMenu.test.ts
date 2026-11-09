@@ -24,8 +24,15 @@ const i18n = createI18n({
           fileTreeHint: 'Browse the workspace',
           skills: 'Skills',
           skillsHint: 'View and toggle skills',
+          mcp: 'MCP services',
+          mcpHint: 'Scope MCP services for this turn',
           plugins: 'Plugins',
           pluginsHint: 'Manage plugins',
+          generateMedia: {
+            menuTitle: 'Generate image / video',
+            menuHint: 'Pick a source and parameters',
+            instruction: 'Use {tool} to generate a {kind}',
+          },
         },
         planMode: {
           label: 'Plan mode',
@@ -44,7 +51,9 @@ function mountMenu(overrides: Record<string, unknown> = {}) {
   const openArtifacts = vi.fn()
   const openFileTree = vi.fn()
   const openSkills = vi.fn()
+  const openMcp = vi.fn()
   const openPlugins = vi.fn()
+  const openGenerate = vi.fn()
   const close = vi.fn()
   const host = document.createElement('div')
   document.body.appendChild(host)
@@ -60,7 +69,9 @@ function mountMenu(overrides: Record<string, unknown> = {}) {
       onOpenArtifacts: openArtifacts,
       onOpenFileTree: openFileTree,
       onOpenSkills: openSkills,
+      onOpenMcp: openMcp,
       onOpenPlugins: openPlugins,
+      onOpenGenerate: openGenerate,
       onClose: close,
       ...overrides,
     }),
@@ -75,7 +86,9 @@ function mountMenu(overrides: Record<string, unknown> = {}) {
     openArtifacts,
     openFileTree,
     openSkills,
+    openMcp,
     openPlugins,
+    openGenerate,
     close,
     host,
   }
@@ -88,18 +101,20 @@ afterEach(() => {
 
 describe('ChatComposerAddMenu', () => {
   it('offers attachment, commands, artifacts, workspace files, skills and plugins', async () => {
-    const { host, openCommands, openArtifacts, openPlugins, close } = mountMenu()
+    const { host, openCommands, openArtifacts, openMcp, openPlugins, openGenerate, close } = mountMenu()
     await nextTick()
 
     const items = [...host.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
     const texts = items.map(item => item.textContent?.trim() ?? '')
-    expect(texts).toHaveLength(7)
+    expect(texts).toHaveLength(9)
     expect(texts[0]).toContain('Attach files')
     expect(texts.some(text => text.includes('Commands'))).toBe(true)
     expect(texts.some(text => text.includes('My artifacts'))).toBe(true)
     expect(texts.some(text => text.includes('Workspace files'))).toBe(true)
     expect(texts.some(text => text.includes('Skills'))).toBe(true)
+    expect(texts.some(text => text.includes('MCP services'))).toBe(true)
     expect(texts.some(text => text.includes('Plugins'))).toBe(true)
+    expect(texts.some(text => text.includes('Generate image / video'))).toBe(true)
 
     const byText = (needle: string) =>
       items.find(item => item.textContent?.includes(needle)) as HTMLButtonElement
@@ -107,9 +122,13 @@ describe('ChatComposerAddMenu', () => {
     expect(openCommands).toHaveBeenCalledOnce()
     byText('My artifacts').click()
     expect(openArtifacts).toHaveBeenCalledOnce()
+    byText('MCP services').click()
+    expect(openMcp).toHaveBeenCalledOnce()
     byText('Plugins').click()
     expect(openPlugins).toHaveBeenCalledOnce()
-    expect(close).toHaveBeenCalledTimes(3)
+    byText('Generate image / video').click()
+    expect(openGenerate).toHaveBeenCalledOnce()
+    expect(close).toHaveBeenCalledTimes(5)
   })
 
   it('offers an on-demand Plan mode entry that is disabled while active', async () => {
@@ -133,7 +152,7 @@ describe('ChatComposerAddMenu', () => {
     const { host } = mountMenu({ planModeAvailable: false })
     await nextTick()
 
-    expect(host.querySelectorAll('[role="menuitem"]')).toHaveLength(6)
+    expect(host.querySelectorAll('[role="menuitem"]')).toHaveLength(8)
     expect(host.textContent).not.toContain('Plan mode')
   })
 })

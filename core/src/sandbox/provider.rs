@@ -123,10 +123,13 @@ impl SandboxProvider for LocalProcessProvider {
         }
         let mut roots = vec![workspace.clone()];
         for extra in &spec.extra_roots {
-            if let Ok(canonical) = std::fs::canonicalize(extra) {
-                if canonical.is_dir() && !roots.contains(&canonical) {
-                    roots.push(canonical);
-                }
+            let canonical = std::fs::canonicalize(extra)
+                .with_context(|| format!("额外允许根不可访问：{}", extra.display()))?;
+            if !canonical.is_dir() {
+                return Err(anyhow!("额外允许根不是目录：{}", canonical.display()));
+            }
+            if !roots.contains(&canonical) {
+                roots.push(canonical);
             }
         }
         Ok(SandboxHandle {
@@ -300,6 +303,23 @@ mod tests {
         let (backend, warn) = backend_from_value(Some("klingon"));
         assert_eq!(backend, ConfiguredBackend::Off, "未知值不得擅自启用隔离");
         assert!(warn.unwrap().contains("未知沙箱后端"));
+    }
+
+    #[tokio::test]
+    async fn invalid_extra_root_is_an_error_not_a_silent_omission() {
+        let ws = temp_dir("invalid-extra-root");
+        let missing = ws.join("missing-extra-root");
+        let err = LocalProcessProvider::default()
+            .provision(&SandboxSpec {
+                workspace: ws.clone(),
+                extra_roots: vec![missing.clone()],
+                ..Default::default()
+            })
+            .await
+            .expect_err("调用方声明的额外根不可读时必须整体失败");
+        assert!(err.to_string().contains("额外允许根"), "{err}");
+        assert!(err.to_string().contains("missing-extra-root"), "{err}");
+        let _ = std::fs::remove_dir_all(&ws);
     }
 
     /// 越界写逐项探针：`..` / 盘符跳转 / 工作区外绝对路径 / 符号链接跳转。

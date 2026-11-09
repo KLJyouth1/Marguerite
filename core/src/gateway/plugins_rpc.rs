@@ -82,10 +82,23 @@ fn manifest_writable(path: &std::path::Path) -> bool {
             // 文件不存在时看目录是否可写（新建场景）
             path.parent()
                 .map(|dir| {
-                    let probe = dir.join(".marguerite-write-probe");
-                    let ok = std::fs::write(&probe, b"probe").is_ok();
-                    let _ = std::fs::remove_file(&probe);
-                    ok
+                    let nanos = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_nanos())
+                        .unwrap_or(0);
+                    let probe = dir.join(format!(
+                        ".marguerite-write-probe-{}-{nanos}",
+                        std::process::id()
+                    ));
+                    let probed = std::fs::OpenOptions::new()
+                        .write(true)
+                        .create_new(true)
+                        .open(&probe)
+                        .is_ok();
+                    if !probed {
+                        return false;
+                    }
+                    std::fs::remove_file(&probe).is_ok()
                 })
                 .unwrap_or(false)
         }
@@ -104,12 +117,42 @@ pub fn plugins_detail(params: &Value) -> Value {
     let manifest_path = manifest_dir
         .as_ref()
         .map(|dir| dir.join(format!("{name}.plugin.json")));
-    let raw = manifest_path
-        .as_ref()
-        .and_then(|p| std::fs::read_to_string(p).ok());
-    let manifest = raw
-        .as_ref()
-        .and_then(|text| crate::plugins::manifest::PluginManifest::from_json(text).ok());
+    let raw = match manifest_path.as_ref() {
+        Some(path) => match path.try_exists() {
+            Ok(true) => match std::fs::read_to_string(path) {
+                Ok(text) => Some(text),
+                Err(e) => {
+                    return json!({
+                        "ok": false,
+                        "code": "PLUGIN_MANIFEST_UNREADABLE",
+                        "error": format!("读取插件清单 {} 失败：{e}", path.display()),
+                    })
+                }
+            },
+            Ok(false) => None,
+            Err(e) => {
+                return json!({
+                    "ok": false,
+                    "code": "PLUGIN_MANIFEST_UNREADABLE",
+                    "error": format!("检查插件清单 {} 失败：{e}", path.display()),
+                })
+            }
+        },
+        None => None,
+    };
+    let manifest = match raw.as_ref() {
+        Some(text) => match crate::plugins::manifest::PluginManifest::from_json(text) {
+            Ok(manifest) => Some(manifest),
+            Err(e) => {
+                return json!({
+                    "ok": false,
+                    "code": "PLUGIN_MANIFEST_INVALID",
+                    "error": format!("插件清单解析失败：{e}"),
+                })
+            }
+        },
+        None => None,
+    };
     let rt = plugins_runtime::global()
         .lock()
         .unwrap_or_else(|e| e.into_inner());
@@ -168,14 +211,24 @@ pub fn plugins_delete(params: &Value) -> Value {
         .lock()
         .unwrap_or_else(|e| e.into_inner());
     match rt.remove(name, manifest_dir.as_deref()) {
-        Ok(outcome) => json!({
-            "ok": true,
-            "name": outcome.name,
-            "removedManifest": outcome.removed_manifest,
-            "removedRegistry": outcome.removed_registry,
-            "order": outcome.order,
-            "note": "已删除清单与注册表条目并重跑 DI；如清单位于安装包资源目录，升级后可能重新出现",
-        }),
+        Ok(outcome) => {
+            let note = match (outcome.removed_manifest, outcome.removed_registry) {
+                (true, true) => {
+                    "已删除清单与注册表条目并重跑 DI；如清单位于安装包资源目录，升级后可能重新出现"
+                }
+                (true, false) => "已删除清单并重跑 DI；注册表原本没有对应条目",
+                (false, true) => "已删除注册表条目并重跑 DI；没有可删除的清单文件",
+                (false, false) => "没有清单或注册表条目被删除；已重跑 DI",
+            };
+            json!({
+                "ok": true,
+                "name": outcome.name,
+                "removedManifest": outcome.removed_manifest,
+                "removedRegistry": outcome.removed_registry,
+                "order": outcome.order,
+                "note": note,
+            })
+        }
         Err(e) => json!({ "ok": false, "error": e.message(), "code": e.code() }),
     }
 }

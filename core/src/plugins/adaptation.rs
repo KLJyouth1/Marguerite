@@ -340,15 +340,9 @@ mod tests {
     fn every_mapped_ui_route_exists() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../webui/src/router/sharedRoutes.ts");
-        let Ok(src) = std::fs::read_to_string(&path) else {
-            // 只装 core 的构建环境没有 webui：不误报，但也**不能报成通过**——
-            // 静默 `return` 会让「这条守卫存在」被读成「路由都核对过了」（AGENTS.md §8：跳过 ≠ 通过）。
-            eprintln!(
-                "[未验证] every_mapped_ui_route_exists：读不到 {}，本环境没有 webui 源码",
-                path.display()
-            );
-            return;
-        };
+        let src = std::fs::read_to_string(&path).unwrap_or_else(|error| {
+            panic!("共享路由 {} 读取失败：{error}；缺前置是 UNVERIFIED，不得记 PASS", path.display())
+        });
         let mut checked = 0usize;
         let mut missing = Vec::new();
         for a in ADAPTATIONS {
@@ -382,14 +376,9 @@ mod tests {
         // 目录在仓库根 `plugins/manifests`；测试运行在 core/ 下。
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../plugins/manifests");
-        let Ok(rd) = std::fs::read_dir(&dir) else {
-            // 同上一条守卫：读不到就**明说是没验证**，而不是 `return` 后与真通过共享同一条 `[PASS]`。
-            eprintln!(
-                "[未验证] covers_all_bundled_dsh_manifests：读不到 {}，本环境没有随源码的插件清单",
-                dir.display()
-            );
-            return;
-        };
+        let rd = std::fs::read_dir(&dir).unwrap_or_else(|error| {
+            panic!("插件清单目录 {} 读取失败：{error}；缺前置是 UNVERIFIED，不得记 PASS", dir.display())
+        });
         let mut checked = 0usize;
         for entry in rd.flatten() {
             let name = entry.file_name().to_string_lossy().to_string();
@@ -410,5 +399,22 @@ mod tests {
             );
         }
         assert!(checked > 0, "{}/ 下没有任何 .plugin.json，这条守卫在核什么？", dir.display());
+    }
+
+    #[test]
+    fn required_sources_cannot_fall_through_as_pass() {
+        let src = include_str!("adaptation.rs");
+        let legacy_tests = src
+            .split("fn required_sources_cannot_fall_through_as_pass")
+            .next()
+            .unwrap_or(src);
+        assert!(
+            !legacy_tests.contains("let Ok(src) = std::fs::read_to_string(&path) else"),
+            "共享路由读不到时不得提前 return 并记 PASS"
+        );
+        assert!(
+            !legacy_tests.contains("let Ok(rd) = std::fs::read_dir(&dir) else"),
+            "插件清单读不到时不得提前 return 并记 PASS"
+        );
     }
 }

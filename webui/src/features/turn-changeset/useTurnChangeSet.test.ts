@@ -91,6 +91,23 @@ describe('useTurnChangeSet', () => {
     expect(store.entries.value).toEqual([])
   })
 
+  it('surfaces an artifact ledger failure instead of showing a partial success', async () => {
+    const rpc = {
+      supportsMethod: () => true,
+      call: vi.fn(async (method: string) => (
+        method === 'artifacts.list'
+          ? { ok: false, error: 'artifact ledger unavailable' }
+          : { ok: true, changes: [{ path: 'src/a.ts', kind: 'modify', ts: 1001 }] }
+      )),
+    }
+    const store = useTurnChangeSet({ rpc, sessionKey: () => 's1', since: () => 1000 })
+    await store.load()
+
+    expect(store.state.value).toBe('error')
+    expect(store.errorMessage.value).toBe('artifact ledger unavailable')
+    expect(store.entries.value).toEqual([])
+  })
+
   it('refuses to attribute changes without a turn window', async () => {
     const rpc = { supportsMethod: () => true, call: vi.fn() }
     const store = useTurnChangeSet({ rpc, sessionKey: () => 's1', since: () => null })

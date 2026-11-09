@@ -187,10 +187,19 @@ impl ModelProfile {
     ///
     /// 声明优先、否则自动识别；两者都不成立时只保留文本（对话是唯一保底）。
     pub fn effective_capabilities(&self) -> ModelCapabilities {
-        if self.capabilities.declared {
-            return self.capabilities.sanitized();
+        let access = crate::model::access::record_for(&self.id);
+        let mut effective = if self.capabilities.declared {
+            self.capabilities.sanitized()
+        } else if access.is_some() {
+            // 新接入走声明/实测契约；名字识别只保留给没有接入元数据的旧档案。
+            ModelCapabilities { text: true, ..Default::default() }
+        } else {
+            ModelCapabilities { declared: false, ..recognize(&self.provider, &self.model) }
+        };
+        if let Some(access) = access {
+            access.apply_observed_modalities(self, &mut effective, crate::model::access::now_ms());
         }
-        ModelCapabilities { declared: false, ..recognize(&self.provider, &self.model) }
+        effective
     }
 }
 
@@ -259,6 +268,24 @@ pub fn recognize(provider: &str, model: &str) -> ModelCapabilities {
     c
 }
 
+/// 官方下线标注（只读）。
+///
+/// # 为什么需要它（2026-11-09）
+///
+/// 种子里挂着若干已被供应商正式下线的模型（`deepseek-chat` 于 2026-07-24 停用、
+/// Kimi K2 系列 2026-05-25 下线、Gemini 2.5 系列 2026-10-20 停用）。用户填了密钥后
+/// 这些档案会出现在模型选择器里，选中即「激活成功」，直到发第一条消息才 404 ——
+/// 错误被推迟、归因错位。此标注只做两件事：**如实告知**与**阻止激活**；
+/// 它**绝不自动把模型名换成新模型**（换线意味着供应商/协议/能力全变，属于接入决策）。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ModelDeprecation {
+    /// 官方下线日期（`YYYY-MM-DD`）。只有家族级证据、没有该变体单独日期时为 `None`。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub since: Option<String>,
+    /// 依据说明：必须能追溯到官方公告或家族级下线声明，不得虚构精确日期。
+    pub note: String,
+}
+
 /// 模型档案（一个命名的接入点）
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ModelProfile {
@@ -321,6 +348,16 @@ pub struct ModelProfile {
     /// 多模态能力声明（2026-10-23）。缺省 = 未声明 = 走自动识别。
     #[serde(default)]
     pub capabilities: ModelCapabilities,
+    /// 思考、上下文与缓存的协议级能力声明；缺省 = 未声明，不按模型名猜测。
+    #[serde(default)]
+    pub capability: crate::model::capability_contract::ModelCapabilityContract,
+    /// 官方下线标注（只读：仅种子写入，用户新增/编辑档案恒为 `None`）。
+    ///
+    /// `#[serde(default)]` → 旧 `models.json` 无该字段时零漂移加载；
+    /// 迁移期由 [`backfill_seed_deprecation`] 把种子的标注补进已存在的内置档案
+    /// （`merge_seeds` 只补缺失 id，不补已知 id 的新字段，这是必须单独处理的原因）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deprecated: Option<ModelDeprecation>,
 }
 
 impl ModelProfile {
@@ -333,7 +370,9 @@ impl ModelProfile {
         // 上下文窗口必须来自档案自己的声明：此前后端硬编码 64K，
         // 让 1M 窗口的旗舰模型在 ~109K 就被判定「该压缩」，
         // 长任务的关键中间结论被摘要掉 → 越聊越差。
-        let context_window = if self.tier_caps_declared && self.tier_caps.context_window > 0 {
+        let context_window = if self.capability.context.default_tokens > 0 {
+            self.capability.context.default_tokens
+        } else if self.tier_caps_declared && self.tier_caps.context_window > 0 {
             self.tier_caps.context_window
         } else {
             self.tier.caps().context_window
@@ -356,6 +395,11 @@ impl ModelProfile {
             // 档案自己声明的协议：这是 models.json → LLMClient 的**唯一**传递点，
             // 漏了它就会"配置写了 responses、请求仍打 chat/completions"。
             wire_api: self.wire_api,
+            capability: crate::model::access::record_for(&self.id)
+                .map(|access| {
+                    access.runtime_contract(self, &self.capability, crate::model::access::now_ms())
+                })
+                .unwrap_or_else(|| self.capability.clone()),
         }
     }
 }
@@ -460,7 +504,12 @@ pub struct ModelRegistry {
 /// v4：+1 → 腾讯混元 Hunyuan（Hy3 Preview / 2.0 Instruct）静态档案
 /// v5：+1 → 三档模型分层（5c）：给全部种子标注 tier（旗舰/均衡/极速），
 ///        ModelProfile 增加 tier/tier_caps（serde default，旧文件无损加载）。
-const SEED_REVISION: u32 = 5;
+/// v6：+1 → deepseek-v4-flash 补 `reasoning_effort` 四档；迁移逻辑从
+///        「只补缺失 ID」改为「同时补未声明的能力」（见 [`backfill_seed_capability`]）。
+/// v7：+1 → 给 5 个已下线模型打 `deprecated` 标注（`deepseek-chat` / `moonshot-kimi-k2`
+///        / `moonshot-kimi-vision` / `gemini-2-5-flash` / `gemini-2-5-pro`），
+///        并把标注补进已存在的内置档案（见 [`backfill_seed_deprecation`]）。
+const SEED_REVISION: u32 = 7;
 
 /// 内嵌种子模型数据（数据驱动，不再硬编码版本号到 Rust 源码）。
 ///
@@ -468,6 +517,44 @@ const SEED_REVISION: u32 = 5;
 /// 改该数据文件（或运行时经 `models.seed.json` 覆盖层热更新，见
 /// [`ModelSelector::reload_seeds`](crate::model::selector::ModelSelector::reload_seeds)）。
 const SEED_MODELS_JSON: &str = include_str!("seed_models.json");
+
+/// 旧文件迁移：把种子里**新声明**的能力补进已存在的内置档案。
+///
+/// 为什么必须单独做：`merge_seeds` 用 `entry().or_insert()`，只补缺失的 ID，
+/// 绝不覆盖已有档案——这是为了不抹掉用户编辑。代价是**种子里的新能力永远到不了老档案**：
+/// 实测 2026-11-08，用户 `~/.marguerite/models.json` 里 43 个档案全是
+/// `thinking.protocol = disabled` + `efforts = {}`，而 `seed_models.json` 里
+/// `deepseek-v4-pro` 早就声明了 `reasoning_effort` 四档。结果推理等级滑杆五档全灰，
+/// 用户看到的是「功能好像没做」。
+///
+/// 边界（宁可少补，不可误伤）：
+/// - 只在 `protocol = Disabled` **且** `efforts` 为空时补 —— 即「从未声明过」；
+/// - 用户一旦手动声明（哪怕只勾一档），这里就完全不再触碰；
+/// - 只补 `thinking`，不碰上下文窗口、价格、tier 这些可能被用户改过的字段。
+fn backfill_seed_capability(existing: &mut ModelProfile, seed: &ModelProfile) {
+    use crate::model::capability_contract::ThinkingProtocol;
+    let unconfigured = existing.capability.thinking.protocol == ThinkingProtocol::Disabled
+        && existing.capability.thinking.efforts.is_empty();
+    let seed_declares = seed.capability.thinking.protocol != ThinkingProtocol::Disabled
+        && !seed.capability.thinking.efforts.is_empty();
+    if unconfigured && seed_declares {
+        existing.capability.thinking = seed.capability.thinking.clone();
+    }
+}
+
+/// 旧文件迁移：把种子的「官方下线标注」补进已存在的内置档案。
+///
+/// 为什么不能指望 `merge_seeds`：它用 `entry().or_insert()` 只补**缺失 id**，
+/// 而这 5 个档案在用户 `models.json` 里早已存在（seed_revision=6 时就被写入了）。
+/// 只升版本号而不补字段，等于「标注写在种子里、运行时永远看不到」——
+/// 用户仍能选中死模型，本次修复就落空了。
+///
+/// 边界：只在档案**尚无标注**时补；不删除档案、不改 model 名、不动用户编辑过的其他字段。
+fn backfill_seed_deprecation(existing: &mut ModelProfile, seed: &ModelProfile) {
+    if existing.deprecated.is_none() {
+        existing.deprecated = seed.deprecated.clone();
+    }
+}
 
 impl ModelRegistry {
     /// 种子：仅云端便利模板，不内置任何本地模型（D-03 决议）。
@@ -491,9 +578,13 @@ impl ModelRegistry {
     /// 用于旧版 `models.json` 增量迁移（`load`）与运行时覆盖层热更新（`reload_seeds`）。
     pub fn merge_seeds(&mut self, other: &ModelRegistry) {
         for (id, profile) in &other.profiles {
-            self.profiles
-                .entry(id.clone())
-                .or_insert_with(|| profile.clone());
+            match self.profiles.get_mut(id) {
+                // 已存在：只补「动态标注」（下线标注），绝不覆盖用户编辑。
+                Some(existing) => backfill_seed_deprecation(existing, profile),
+                None => {
+                    self.profiles.insert(id.clone(), profile.clone());
+                }
+            }
         }
         if self.seed_revision < other.seed_revision {
             self.seed_revision = other.seed_revision;
@@ -514,7 +605,16 @@ impl ModelRegistry {
             if reg.seed_revision < SEED_REVISION {
                 let seeds = Self::with_seeds();
                 for (id, profile) in seeds.profiles {
-                    reg.profiles.entry(id).or_insert(profile);
+                    match reg.profiles.get_mut(&id) {
+                        // 老档案：只补「从未声明过」的能力与「官方下线标注」，不动用户已声明的
+                        Some(existing) => {
+                            backfill_seed_capability(existing, &profile);
+                            backfill_seed_deprecation(existing, &profile);
+                        }
+                        None => {
+                            reg.profiles.insert(id, profile);
+                        }
+                    }
                 }
                 reg.seed_revision = SEED_REVISION;
                 // 防旧文件 active 指向已删档案：迁移后回退到第一个存在档案
@@ -563,7 +663,7 @@ impl ModelRegistry {
         if let Some(p) = path.parent() {
             std::fs::create_dir_all(p)?;
         }
-        std::fs::write(path, serde_json::to_string_pretty(self)?)?;
+        crate::persistence::write_json_atomic(path, &serde_json::to_string_pretty(self)?)?;
         Ok(())
     }
 
@@ -699,6 +799,30 @@ mod tests {
         assert!(eff.text, "声明态下 text 恒为 true");
     }
 
+    #[test]
+    fn access_record_disables_name_based_modality_inference() {
+        let dir = std::env::temp_dir().join(format!("mgt-access-no-name-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::persistence::config::Config::set_config_dir_override(dir.clone());
+        let mut profile = custom_profile("gpt-image-access", "https://api.example.com/v1");
+        profile.model = "gpt-image-1".into();
+        profile.capabilities = ModelCapabilities::default();
+        let access = crate::model::access::ModelAccessRecord {
+            revision: "provider:2026-11-08".into(),
+            quantization: "provider-managed".into(),
+            ..Default::default()
+        };
+        let store = crate::model::access::ModelAccessStore {
+            profiles: std::collections::BTreeMap::from([(profile.id.clone(), access)]),
+        };
+        store.save_to(&crate::model::access::store_path()).unwrap();
+        assert!(
+            !profile.effective_capabilities().image_output,
+            "有接入契约时不得再按模型名猜出图能力"
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
     /// 端点与参数：空串/null 视为未填，空对象视为未填。
     #[test]
     fn capabilities_from_json_normalizes_empty_values() {
@@ -740,6 +864,8 @@ mod tests {
             tier_caps_declared: false,
             wire_api: crate::model::wire::WireApi::Chat,
             capabilities: Default::default(),
+            capability: Default::default(),
+            deprecated: None,
         }
     }
 
@@ -960,8 +1086,13 @@ mod tests {
         let ds = reg.get("deepseek-v4-pro").unwrap();
         let cfg = ds.to_llm_config();
         assert!(matches!(cfg.provider, LLMProvider::DeepSeek));
-        // 档案声明的 1M 窗口必须传到 LLMConfig（此前硬编码 64K）
-        assert_eq!(cfg.context_window, 1_000_000);
+        // 默认只使用档案声明的常规窗口；达到 auto 阈值后才扩到声明的 1M。
+        assert_eq!(cfg.context_window, ds.capability.context.default_tokens);
+        assert!(!cfg.capability.context.expanded);
+        assert_eq!(ds.capability.context.max_tokens, 1_000_000);
+        let expanded = crate::model::LLMClient::new(cfg).with_context_expansion(true);
+        assert_eq!(expanded.config.context_window, 1_000_000);
+        assert!(expanded.config.capability.context.expanded);
         let oc = reg.get("openai-compatible").unwrap();
         let cfg2 = oc.to_llm_config();
         assert!(matches!(cfg2.provider, LLMProvider::Custom { .. }));
@@ -978,6 +1109,7 @@ mod tests {
         reg.add(custom_profile("ll", "http://ll/v1")).unwrap();
         reg.set_copilot(Some("ll".into())).unwrap();
         reg.save(&tmp).unwrap();
+        reg.save(&tmp).unwrap();
         let loaded = ModelRegistry::load(&tmp).unwrap();
         assert_eq!(loaded.profiles.len(), reg.profiles.len());
         assert_eq!(loaded.copilot.as_deref(), Some("ll"));
@@ -990,6 +1122,71 @@ mod tests {
         let missing = std::env::temp_dir().join("marguerite_reg_missing/models.json");
         let reg = ModelRegistry::load(&missing).unwrap();
         assert!(reg.profiles.contains_key("deepseek-v4-pro"));
+    }
+
+    /// 回归：种子新声明的推理能力必须能到达**已存在**的老档案。
+    ///
+    /// 旧实现 `entry().or_insert()` 只补缺失 ID，老档案永远停在 `protocol=disabled`，
+    /// 表现为推理等级滑杆五档全灰（2026-11-08 真机）。
+    #[test]
+    fn seed_upgrade_backfills_thinking_for_existing_profiles() {
+        let dir = std::env::temp_dir().join(format!("mg-reg-backfill-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("models.json");
+
+        let mut legacy = ModelRegistry::with_seeds();
+        // 模拟老文件：能力被清空、种子版本落后
+        {
+            let p = legacy.profiles.get_mut("deepseek-v4-flash").expect("种子档案存在");
+            p.capability.thinking = Default::default();
+        }
+        legacy.seed_revision = 0;
+        legacy.save(&path).unwrap();
+
+        let loaded = ModelRegistry::load(&path).unwrap();
+        let think = &loaded
+            .profiles
+            .get("deepseek-v4-flash")
+            .expect("档案仍在")
+            .capability
+            .thinking;
+        assert_eq!(
+            think.protocol,
+            crate::model::capability_contract::ThinkingProtocol::ReasoningEffort,
+            "老档案必须补上种子里已声明的协议"
+        );
+        for key in ["off", "normal", "deep", "max"] {
+            assert!(think.efforts.contains_key(key), "缺档位 {key}: {:?}", think.efforts.keys().collect::<Vec<_>>());
+        }
+        assert_eq!(loaded.seed_revision, SEED_REVISION);
+
+        // 反向：用户手动声明过的档位不得被种子覆盖
+        let mut edited = ModelRegistry::with_seeds();
+        {
+            let p = edited.profiles.get_mut("deepseek-v4-flash").unwrap();
+            p.capability.thinking.efforts.clear();
+            p.capability.thinking.protocol =
+                crate::model::capability_contract::ThinkingProtocol::ReasoningEffort;
+            p.capability.thinking.efforts.insert(
+                "normal".into(),
+                crate::model::capability_contract::ThinkingEffortMapping {
+                    effort: Some("low".into()),
+                    budget_tokens: None,
+                },
+            );
+        }
+        edited.seed_revision = 0;
+        edited.save(&path).unwrap();
+        let reloaded = ModelRegistry::load(&path).unwrap();
+        let kept = &reloaded.profiles.get("deepseek-v4-flash").unwrap().capability.thinking;
+        assert_eq!(
+            kept.efforts.len(),
+            1,
+            "用户只声明一档时必须原样保留，不得被种子补成四档：{:?}",
+            kept.efforts.keys().collect::<Vec<_>>()
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -1016,6 +1213,8 @@ mod tests {
                 tier_caps_declared: false,
                 wire_api: crate::model::wire::WireApi::Chat,
                 capabilities: Default::default(),
+                capability: Default::default(),
+                deprecated: None,
             },
         );
         reg.active = "my-custom".into();
@@ -1067,7 +1266,7 @@ mod tests {
         // M1 门禁：22 个内置档全部标了档位；旗舰/极速示例与设计稿一致。
         use crate::model::tier::ModelTier;
         let reg = ModelRegistry::with_seeds();
-        assert_eq!(reg.seed_revision, 5, "seed_revision 必须升到 5");
+        assert_eq!(reg.seed_revision, SEED_REVISION, "seed_revision 必须升到当前种子版本");
         // 旗舰示例
         for id in ["deepseek-v4-pro", "anthropic-claude-opus-4-7", "gemini-2-5-pro"] {
             assert_eq!(
@@ -1096,6 +1295,35 @@ mod tests {
         for p in reg.list() {
             let _ = p.tier_caps.context_window;
         }
+    }
+
+    #[test]
+    fn test_seed_profiles_mark_official_deprecations() {
+        // 5 个已下线模型必须带只读标注；未下线的档案不得被误标。
+        // `moonshot-kimi-vision` 只有家族级证据，`since` 必须为空而不是编一个日期。
+        let reg = ModelRegistry::with_seeds();
+        for id in [
+            "deepseek-chat",
+            "moonshot-kimi-k2",
+            "moonshot-kimi-vision",
+            "gemini-2-5-flash",
+            "gemini-2-5-pro",
+        ] {
+            let profile = reg.get(id).unwrap_or_else(|| panic!("{id} 应存在于种子"));
+            let deprecation = profile
+                .deprecated
+                .as_ref()
+                .unwrap_or_else(|| panic!("{id} 应带下线标注"));
+            assert!(!deprecation.note.trim().is_empty(), "{id} 的下线依据不能为空");
+        }
+        assert!(
+            reg.get("moonshot-kimi-vision").unwrap().deprecated.as_ref().unwrap().since.is_none(),
+            "该变体无单独下线日期，不得伪装成精确日期"
+        );
+        assert!(
+            reg.get("deepseek-v4-pro").unwrap().deprecated.is_none(),
+            "未下线模型不得被误标"
+        );
     }
 
     #[test]
@@ -1156,6 +1384,8 @@ mod tests {
                 tier_caps_declared: declared,
                 wire_api: crate::model::wire::WireApi::Chat,
                 capabilities: Default::default(),
+                capability: Default::default(),
+                deprecated: None,
             }
         }
         let mut reg = ModelRegistry::default();

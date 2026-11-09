@@ -819,8 +819,7 @@ fn compute_decision(
         let exploration = if candidate.always_on {
             0.0
         } else {
-            ((inner.total_selections as f64 + 2.0) / (selections as f64 + 1.0))
-                .ln()
+            ((inner.total_selections as f64 + 2.0).ln() / (selections as f64 + 1.0))
                 .max(0.0)
                 .sqrt()
         };
@@ -831,7 +830,7 @@ fn compute_decision(
         let reason = if candidate.always_on {
             "always_on:安全/审批/可靠性/身份约束或执行回路必需".to_string()
         } else if matched.is_empty() {
-            format!("relevance=0.00（未命中任务词）；exploration={exploration:.2}（历史选中 {selections} 次）")
+            format!("relevance={relevance:.2}（未命中任务词）；exploration={exploration:.2}（历史选中 {selections} 次）")
         } else {
             format!(
                 "relevance={relevance:.2}（命中: {}）；usage={usage:.2}；hit={hit_rate:.2}；exploration={exploration:.2}（历史选中 {selections} 次）",
@@ -1100,16 +1099,19 @@ fn historical_usage(days: u64) -> Option<HistoricalUsage> {
     // `use_skill` 的 tool_input 里带技能名：按技能单独记账。
     let mut stmt = conn
         .prepare(
-            "SELECT tool_input FROM session_messages
+            "SELECT tool_input, COALESCE(tool_ok, 0) FROM session_messages
              WHERE role = 'tool' AND tool_name = 'use_skill'
                AND tool_input IS NOT NULL
                AND substr(timestamp, 1, 10) >= date('now', ?1)",
         )
         .ok()?;
     let rows = stmt
-        .query_map(rusqlite::params![&offset], |row| row.get::<_, String>(0))
+        .query_map(rusqlite::params![&offset], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
+        })
         .ok()?;
-    for input in rows.flatten() {
+    for row in rows.flatten() {
+        let (input, tool_ok) = row;
         if let Ok(value) = serde_json::from_str::<Value>(&input) {
             if let Some(name) = value.get("name").and_then(Value::as_str) {
                 let entry = by_id.entry(format!("skill:{name}")).or_insert(UsageCount {
@@ -1117,7 +1119,9 @@ fn historical_usage(days: u64) -> Option<HistoricalUsage> {
                     successes: 0,
                 });
                 entry.calls = entry.calls.saturating_add(1);
-                entry.successes = entry.successes.saturating_add(1);
+                if tool_ok > 0 {
+                    entry.successes = entry.successes.saturating_add(1);
+                }
             }
         }
     }
@@ -1169,14 +1173,26 @@ fn day_key(ms: u64) -> String {
 }
 
 fn candidate_fingerprint(candidates: &[Candidate]) -> u64 {
+    fn mix(hash: &mut u64, bytes: &[u8]) {
+        for byte in bytes {
+            *hash ^= u64::from(*byte);
+            *hash = hash.wrapping_mul(1_099_511_628_211);
+        }
+        *hash ^= 0xff;
+        *hash = hash.wrapping_mul(1_099_511_628_211);
+    }
+
     let mut hash = 1_469_598_103_934_665_603u64;
     for candidate in candidates {
-        for byte in candidate.id.as_bytes() {
-            hash ^= *byte as u64;
-            hash = hash.wrapping_mul(1_099_511_628_211);
+        mix(&mut hash, candidate.id.as_bytes());
+        mix(&mut hash, candidate.kind.as_str().as_bytes());
+        mix(&mut hash, candidate.title.as_bytes());
+        mix(&mut hash, candidate.description.as_bytes());
+        mix(&mut hash, candidate.always_on.to_string().as_bytes());
+        mix(&mut hash, candidate.estimated_tokens.to_string().as_bytes());
+        for tag in &candidate.tags {
+            mix(&mut hash, tag.as_bytes());
         }
-        hash ^= 0xff;
-        hash = hash.wrapping_mul(1_099_511_628_211);
     }
     hash
 }
@@ -1647,6 +1663,37 @@ mod tests {
             Candidate::skill("rust-fix", "定位 Rust 编译错误并修复代码"),
             Candidate::skill("security-audit", "安全审计与合规检查，常驻核心"),
         ]
+    }
+
+    #[test]
+    fn fingerprint_changes_when_candidate_content_changes() {
+        let original = Candidate::skill("demo", "旧描述");
+        let mut changed = original.clone();
+        changed.description = "新描述".to_string();
+        assert_ne!(
+            candidate_fingerprint(&[original]),
+            candidate_fingerprint(&[changed]),
+            "同名候选的描述变化也必须触发 catalog_changed"
+        );
+    }
+
+    #[test]
+    fn exploration_uses_documented_ucb_formula() {
+        let router = temp_router("ucb-formula");
+        router.seed_stat("skill:demo", 0, 0, 2);
+        let decision = router.route(
+            "sess-ucb-formula",
+            "演示",
+            &[Candidate::skill("demo", "演示")],
+            1,
+        );
+        let item = decision
+            .selected
+            .iter()
+            .find(|item| item.id == "skill:demo")
+            .expect("demo should be selected");
+        let expected = (4.0f64.ln() / 3.0).sqrt();
+        assert!((item.exploration - expected).abs() < 1e-12);
     }
 
     #[test]

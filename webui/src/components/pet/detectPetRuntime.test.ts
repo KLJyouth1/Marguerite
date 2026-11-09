@@ -127,4 +127,13 @@ describe('detectPetRuntime —— 能力诚实探测', () => {
     mockCanvas('webgl1'); expect(detectWebGL()).toBe('webgl1')
     mockCanvas('webgl2'); expect(detectWebGL()).toBe('webgl2')
   })
+
+  it('卸载先让异步渲染构建失效，再释放已持有实例', () => {
+    const hook = desktopPetSource.match(/onUnmounted\(\(\) => \{([\s\S]*?)\n\}\)/)?.[1] ?? ''
+    const invalidate = hook.indexOf('sceneToken += 1')
+    const dispose = hook.indexOf('petScene?.dispose()')
+
+    expect(invalidate).toBeGreaterThanOrEqual(0)
+    expect(dispose).toBeGreaterThan(invalidate)
+  })
 })

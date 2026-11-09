@@ -7,11 +7,11 @@ test.describe('Chat Page', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto(CONTROL_URL)
     // Wait for WebSocket connection
-    await page.waitForSelector('.conn-pill', { timeout: 10000 })
+    await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
   })
 
   test('page loads with correct title', async ({ page }) => {
-    await expect(page).toHaveTitle(/OpenSquilla/)
+    await expect(page).toHaveTitle(/Marguerite/)
   })
 
   test('sidebar core shows the flat primary navigation', async ({ page }) => {
@@ -151,8 +151,8 @@ test.describe('Chat Page', () => {
     await expect(page.locator('.sidebar-filter-chip')).toHaveCount(0)
 
     // Let the session list settle before inspecting sidebar text.
-    // 旧选择器 .conn-pill.connected 已改名为 readiness state 类，改为 .ready 类断言。
-    await page.waitForSelector('.conn-pill.ready', { timeout: 10000 }).catch(() => {})
+    // 芯片自 0716efd7 起为 .status-band__chip--conn；就绪态由根 .status-band 的 data-connection 表达。
+    await page.waitForSelector('.status-band[data-connection="ready"] .status-band__chip--conn', { timeout: 10000 }).catch(() => {})
     await page.waitForTimeout(800)
     await expect(page.locator('.sidebar-history-list, .sidebar-onboarding, .sidebar-history-empty').first()).toBeVisible()
 
@@ -169,7 +169,7 @@ test.describe('Chat Page', () => {
 
     await page.evaluate(() => localStorage.setItem('marguerite-theme', 'light'))
     await page.reload()
-    await page.waitForSelector('.topbar .conn-pill', { timeout: 10000 })
+    await page.waitForSelector('.topbar .status-band__chip--conn', { timeout: 10000 })
     await expect(html).toHaveAttribute('data-theme', 'light')
 
     const themeButton = page.getByRole('button', { name: 'Theme', exact: true })
@@ -197,7 +197,7 @@ test.describe('Chat Page', () => {
   })
 
   test('connection status shows a unified readiness label', async ({ page }) => {
-    const connPill = page.locator('.topbar .conn-pill')
+    const connPill = page.locator('.topbar .status-band__chip--conn')
     await expect(connPill).toBeVisible()
 
     // 顶栏徽标渲染统一就绪态（App.vue connectionStateLabel =
@@ -234,7 +234,7 @@ test.describe('Chat Page', () => {
 test.describe('Chat Interaction', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto(CONTROL_URL + 'chat')
-    await page.waitForSelector('.conn-pill', { timeout: 10000 })
+    await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
   })
 
   test('can type in chat input', async ({ page }) => {
@@ -272,7 +272,7 @@ test.describe('Visual Regression', () => {
 
   test('chat page screenshot matches baseline', async ({ page }) => {
     await page.goto(CONTROL_URL + 'chat')
-    await page.waitForSelector('.conn-pill', { timeout: 10000 })
+    await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
     await page.waitForTimeout(500) // Let animations settle
 
     await expect(page).toHaveScreenshot('chat-page.png', {
@@ -283,7 +283,7 @@ test.describe('Visual Regression', () => {
 
   test('dark mode screenshot', async ({ page }) => {
     await page.goto(CONTROL_URL + 'chat')
-    await page.waitForSelector('.conn-pill', { timeout: 10000 })
+    await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
 
     // Force dark theme
     await page.evaluate(() => {

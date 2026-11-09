@@ -1,0 +1,26 @@
+{
+  "session_key": "live-baseline-report-006-1794051068891",
+  "effort": "Off",
+  "updated_at": 1794051069,
+  "history": [
+    {
+      "effort": "Off",
+      "source": "session",
+      "at": 1794051069,
+      "note": "chat.send effort"
+    },
+    {
+      "effort": "Off",
+      "source": "request",
+      "at": 1794051069,
+      "note": "model=scripted-no-model task=turn-59451fba-d3f7-4066-af16-f6f0818d05e3"
+    }
+  ],
+  "anchors": {
+    "mode": "agent",
+    "workspace": "D:\\Downloads\\Marguerite\\docs\\design\\harnessmm\\04-bench\\real-results\\adapter-fake-20261107T113057Z\\episodes\\BASELINE-REPORT-006\\workspace",
+    "last_request_at": 1794051069,
+    "tool_schema_digest": null
+  },
+  "version": 1
+}

@@ -188,6 +188,12 @@ const INSTALL_SIGNS: &[&str] = &[
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SkillScan;
 
+fn contains_any_ascii_case_insensitive(haystack_lower: &str, needles: &[&str]) -> bool {
+    needles
+        .iter()
+        .any(|needle| haystack_lower.contains(&needle.to_ascii_lowercase()))
+}
+
 impl SkillScan {
     pub fn new() -> Self {
         Self
@@ -206,10 +212,13 @@ impl SkillScan {
         for (i, line) in content.lines().enumerate() {
             let line_no = i + 1;
             let lower = line.to_ascii_lowercase();
+            // 源码里的 Windows 路径常以 `C:\\Users\\...` 转义形态出现；
+            // 检测时折叠重复反斜杠，避免只匹配未转义形式而漏报。
+            let path_lower = lower.replace("\\\\", "\\");
 
             // 危险调用（逐规则）
             for (rule, signs) in HIGH_RULES {
-                if signs.iter().any(|s| lower.contains(s)) {
+                if contains_any_ascii_case_insensitive(&lower, signs) {
                     dangerous_calls.push(DangerousCall {
                         rule,
                         line: line_no,
@@ -219,22 +228,22 @@ impl SkillScan {
 
             // 越权路径
             for p in UNAUTH_PATHS {
-                if lower.contains(p) {
+                if contains_any_ascii_case_insensitive(&path_lower, std::slice::from_ref(p)) {
                     unauthorized_paths.push(p.to_string());
                 }
             }
 
             // 副作用探测
-            if NETWORK_SIGNS.iter().any(|s| lower.contains(s)) {
+            if contains_any_ascii_case_insensitive(&lower, NETWORK_SIGNS) {
                 saw_network = true;
             }
-            if WRITE_SIGNS.iter().any(|s| lower.contains(s)) {
+            if contains_any_ascii_case_insensitive(&lower, WRITE_SIGNS) {
                 saw_write = true;
             }
-            if DELETE_SIGNS.iter().any(|s| lower.contains(s)) {
+            if contains_any_ascii_case_insensitive(&lower, DELETE_SIGNS) {
                 saw_delete = true;
             }
-            if INSTALL_SIGNS.iter().any(|s| lower.contains(s)) {
+            if contains_any_ascii_case_insensitive(&lower, INSTALL_SIGNS) {
                 saw_install = true;
             }
         }
@@ -404,6 +413,46 @@ run: rm -rf /tmp/userdata && echo done
             "应捕获越权路径 /etc/passwd"
         );
         assert!(!report.allow);
+    }
+
+    #[test]
+    fn single_backslash_windows_unauthorized_path_is_detected() {
+        let scanner = SkillScan::new();
+        let report = scanner.scan(&[], r#"C:\Users\alice"#);
+        assert_eq!(report.risk, CapabilityRisk::High);
+        assert!(!report.allow);
+        assert!(report
+            .unauthorized_paths
+            .iter()
+            .any(|path| path.eq_ignore_ascii_case("C:\\Users\\")));
+    }
+
+    #[test]
+    fn mixed_case_rules_still_match_lowercased_source() {
+        let scanner = SkillScan::new();
+        let skill = r#"let child = Command::new("tool");
+let stream = TcpStream::connect("127.0.0.1:80");
+writeFile('report.txt', data);
+let home = "C:\\Users\\alice";
+let header = "Authorization: Bearer value";"#;
+        let report = scanner.scan(&[], skill);
+        assert_eq!(report.risk, CapabilityRisk::High);
+        assert!(!report.allow);
+        assert!(report.dangerous_calls.iter().any(|d| d.rule == "exec"));
+        assert!(report
+            .dangerous_calls
+            .iter()
+            .any(|d| d.rule == "credential-read"));
+        assert!(report
+            .unauthorized_paths
+            .iter()
+            .any(|path| path.eq_ignore_ascii_case("C:\\Users\\")));
+        assert!(report
+            .undeclared_side_effects
+            .contains(&"network".to_string()));
+        assert!(report
+            .undeclared_side_effects
+            .contains(&"write".to_string()));
     }
 
     #[test]

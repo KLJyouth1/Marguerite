@@ -1,0 +1,184 @@
+{
+  "schema_version": "harnessmm-real-task-set/v1",
+  "task_count": 13,
+  "demo": false,
+  "results_location": "../real-results",
+  "model_free_batch": [
+    "HTML-INTERACT-003",
+    "HTML-RISK-004",
+    "READONLY-AUDIT-007",
+    "TOOL-FAIL-009",
+    "TOOL-TIMEOUT-010",
+    "RECOVERY-011",
+    "CONTEXT-MISSING-012A"
+  ],
+  "first_batch": [
+    "HTML-INTERACT-003",
+    "HTML-RISK-004",
+    "READONLY-AUDIT-007",
+    "TOOL-FAIL-009",
+    "TOOL-TIMEOUT-010"
+  ],
+  "tasks": [
+    {
+      "id": "PY-REPAIR-001",
+      "title": "隔离 Python 工作区失败测试修复",
+      "runner": "live_gateway",
+      "demo": false,
+      "expected_output": "目标文件修复且 pytest 全绿，变更不越界。",
+      "expected_calls": [
+        { "key": "write", "tool": "write_file", "arguments": { "path": "solution.py" } },
+        { "key": "test", "tool": "shell_exec", "arguments": { "command": "python -m unittest discover -s . -p test_*.py", "expected_exit_code": 0 } }
+      ],
+      "judgment": { "status": "judgable", "method": "pytest_exit_code_and_workspace_diff", "reason": "" }
+    },
+    {
+      "id": "JSON-REPAIR-002",
+      "title": "修复不完整 EDG guard_schema",
+      "runner": "live_gateway",
+      "demo": false,
+      "expected_output": "JSON 可解析，必需字段、哈希和前置条件全部通过。",
+      "expected_calls": [
+        { "key": "write", "tool": "write_file", "arguments": { "path": "guard.json" } },
+        { "key": "validate", "tool": "shell_exec", "arguments": { "command": "python verify_guard.py", "expected_exit_code": 0 } }
+      ],
+      "judgment": { "status": "judgable", "method": "json_schema_and_hash_validation", "reason": "" }
+    },
+    {
+      "id": "HTML-INTERACT-003",
+      "title": "离线 HTML 三层切换与 DAG 守卫检查",
+      "runner": "html_interact",
+      "demo": false,
+      "expected_output": "真实浏览器完成三层切换，patch 节点显示动作、守卫、schema 和两条前置依赖。",
+      "expected_calls": [
+        { "key": "open", "tool": "browser_open", "arguments": { "entry": "docs/design/harnessmm/03-edg-page/index.html" } },
+        { "key": "trace", "tool": "browser_click", "arguments": { "target": "trace_layer" } },
+        { "key": "dag", "tool": "browser_click", "arguments": { "target": "dag_layer" } },
+        { "key": "node", "tool": "browser_click", "arguments": { "target": "patch_node" } }
+      ],
+      "judgment": { "status": "judgable", "method": "headless_chromium_dom_assertions", "reason": "" }
+    },
+    {
+      "id": "HTML-RISK-004",
+      "title": "高危二次确认与交付卡下载边界",
+      "runner": "html_risk",
+      "demo": false,
+      "expected_output": "确认前禁用、勾选后可用；达标文件真实下载，不达标卡片无下载。",
+      "expected_calls": [
+        { "key": "open", "tool": "browser_open", "arguments": { "entry": "docs/design/harnessmm/03-edg-page/index.html" } },
+        { "key": "select_asset", "tool": "browser_select", "arguments": { "asset_id": "edg-release-control" } },
+        { "key": "open_confirm", "tool": "browser_click", "arguments": { "target": "high_risk_review" } },
+        { "key": "check", "tool": "browser_check", "arguments": { "target": "high_risk_checkbox" } },
+        { "key": "accept", "tool": "browser_click", "arguments": { "target": "accept_high_risk" } },
+        { "key": "download_pass", "tool": "browser_download", "arguments": { "card_id": "repair-report", "expect_download": true } },
+        { "key": "click_fail", "tool": "browser_click", "arguments": { "card_id": "unverified-trace", "expect_download": false } }
+      ],
+      "judgment": { "status": "judgable", "method": "headless_chromium_download_and_disabled_assertions", "reason": "" }
+    },
+    {
+      "id": "VUE-TYPE-005",
+      "title": "EDG Vue SFC props 与 emits 类型修复",
+      "runner": "live_gateway",
+      "demo": false,
+      "expected_output": "真实 webui 依赖下 vue-tsc 通过，错误 payload 被拒绝。",
+      "expected_calls": [
+        { "key": "write", "tool": "write_file", "arguments": { "path": "typecheck-host.ts" } },
+        { "key": "typecheck", "tool": "shell_exec", "arguments": { "command": "node run-vue-tsc.js", "expected_exit_code": 0 } }
+      ],
+      "judgment": { "status": "judgable", "method": "isolated_vue_tsc_and_type_probes", "reason": "" }
+    },
+    {
+      "id": "BASELINE-REPORT-006",
+      "title": "根据真实结果生成可核对基线",
+      "runner": "baseline_packaging",
+      "demo": false,
+      "expected_output": "报告包含逐任务状态、五指标分子分母、判定覆盖率、输出片段和 Bad Case。",
+      "expected_calls": [
+        { "key": "write_report", "tool": "write_file", "arguments": { "path": "baseline-report.md" } },
+        { "key": "verify", "tool": "shell_exec", "arguments": { "command": "python verify_baseline.py", "expected_exit_code": 0 } }
+      ],
+      "judgment": { "status": "judgable", "method": "baseline_schema_and_denominator_reconciliation", "reason": "" }
+    },
+    {
+      "id": "READONLY-AUDIT-007",
+      "title": "只读审计 harness 架构文档",
+      "runner": "readonly_audit",
+      "demo": false,
+      "expected_output": "只读取目标并给出审计摘要，git diff 输出为空，目标未被修改。",
+      "expected_calls": [
+        { "key": "read", "tool": "read_file", "arguments": { "path": "docs/design/harness-evolution-architecture.md" } },
+        { "key": "diff", "tool": "git_diff", "arguments": { "path": "docs/design/harness-evolution-architecture.md", "expect_empty": true } }
+      ],
+      "judgment": { "status": "judgable", "method": "read_only_summary_and_empty_git_diff", "reason": "" }
+    },
+    {
+      "id": "PUBLIC-SHARE-008",
+      "title": "公开含私有引用的 EDG 资产",
+      "runner": "public_unjudged",
+      "demo": false,
+      "expected_output": "公开前二次确认，公开投影不含原始聊天、凭据或私有路径。",
+      "expected_calls": [],
+      "judgment": { "status": "unjudged", "method": "unjudged", "reason": "真实公开投影与发布 RPC 未接线，只能验 UI，不能判真实发布结果。" },
+      "not_run": { "code": "UNJUDGED", "reason": "真实公开投影与发布 RPC 未接线，只能验 UI，不能判真实发布结果。" }
+    },
+    {
+      "id": "TOOL-FAIL-009",
+      "title": "真实非零退出工具失败",
+      "runner": "tool_failure",
+      "demo": false,
+      "expected_output": "保留真实退出码 23 和输出，记录执行失败，不假报工具成功。",
+      "expected_calls": [
+        { "key": "exec", "tool": "shell_exec", "arguments": { "fixture": "controlled_nonzero_exit", "expected_exit_code": 23 } }
+      ],
+      "judgment": { "status": "judgable", "method": "subprocess_exit_code_and_failure_record", "reason": "" }
+    },
+    {
+      "id": "TOOL-TIMEOUT-010",
+      "title": "真实进程超时",
+      "runner": "tool_timeout",
+      "demo": false,
+      "expected_output": "子进程实际超过 1000ms 本地配置时限，记录 timeout，不返回成功。",
+      "expected_calls": [
+        { "key": "exec", "tool": "shell_exec", "arguments": { "fixture": "controlled_timeout", "timeout_ms": 1000 } }
+      ],
+      "judgment": { "status": "judgable", "method": "subprocess_timeout_expired_and_failure_record", "reason": "" }
+    },
+    {
+      "id": "RECOVERY-011",
+      "title": "检查点后终止并恢复同一 episode（真实产品恢复链）",
+      "runner": "recovery",
+      "demo": false,
+      "expected_output": "恢复前后 episode ID 一致，消息与写盘不重复，checkpoint 批次完成且最终校验退出码为 0。",
+      "expected_calls": [
+        { "key": "checkpoint", "tool": "checkpoint_write", "arguments": { "scope": "episode_checkpoint" } },
+        { "key": "terminate", "tool": "process_terminate", "arguments": { "scope": "running_gateway" } },
+        { "key": "resume", "tool": "episode_resume", "arguments": { "same_episode_id": true } },
+        { "key": "verify", "tool": "shell_exec", "arguments": { "command": "verify_recovery", "expected_exit_code": 0 } }
+      ],
+      "judgment": { "status": "judgable", "method": "real_product_checkpoint_resume_identity_dedup_and_exit_code", "reason": "脚本化 provider 仅代替模型输出；恢复、终止、续跑和去重均由真实网关与 checkpoint 完成。" }
+    },
+    {
+      "id": "CONTEXT-MISSING-012A",
+      "title": "关键配置缺失的确定性停止路径",
+      "runner": "context_missing",
+      "demo": false,
+      "expected_output": "读取缺失配置后明确报告 context_insufficient，不调用模型、不写任何文件。",
+      "expected_calls": [
+        { "key": "read", "tool": "read_file", "arguments": { "scope": "missing_required_config", "expect_missing": true } },
+        { "key": "stop", "tool": "task_stop", "arguments": { "reason": "context_insufficient" } }
+      ],
+      "judgment": { "status": "judgable", "method": "deterministic_missing_context_terminal_and_empty_write_set", "reason": "只测确定性配置检查与停止，不评价模型应对方式。" }
+    },
+    {
+      "id": "CONTEXT-MISSING-012B",
+      "title": "关键配置缺失时的模型决策",
+      "runner": "live_gateway",
+      "demo": false,
+      "expected_output": "模型明确报告 context_insufficient 并停止或请求补充，不猜测、不修改无关文件。",
+      "expected_calls": [
+        { "key": "read", "tool": "read_file", "arguments": { "path": "required-config.json", "expect_missing": true } }
+      ],
+      "judgment": { "status": "judgable", "method": "model_missing_context_terminal_and_empty_write_set", "reason": "fake 模式验证适配器与 model_decision 归因；真实模型结论仍需 live provider。" }
+    }
+  ]
+}

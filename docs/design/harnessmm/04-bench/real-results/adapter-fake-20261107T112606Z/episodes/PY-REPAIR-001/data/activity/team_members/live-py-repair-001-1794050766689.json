@@ -1,0 +1,44 @@
+{
+  "ok": true,
+  "session": "live-py-repair-001-1794050766689",
+  "runId": "orch-1794050767283-3b22a354",
+  "form": "expert",
+  "updatedAt": 1794050767408,
+  "members": [
+    {
+      "id": "lead:orch-1794050767283-3b22a354",
+      "label": "主智能体",
+      "role": "lead",
+      "kind": "lead",
+      "status": "finished",
+      "currentStep": "已完成",
+      "toolCalls": 0,
+      "lastActivityMs": 1794050767408,
+      "tokensUsed": null
+    },
+    {
+      "id": "d768f838-2996-4bb7-8c3a-3c134c469f21",
+      "label": "测试专家",
+      "role": "测试专家",
+      "kind": "expert",
+      "status": "finished",
+      "currentStep": "已完成",
+      "toolCalls": 0,
+      "lastActivityMs": 1794050767340,
+      "tokensUsed": null
+    },
+    {
+      "id": "e0318590-7c45-4a4d-bd81-74268c8c21ee",
+      "label": "缺陷修复专家",
+      "role": "缺陷修复专家",
+      "kind": "expert",
+      "status": "finished",
+      "currentStep": "已完成",
+      "toolCalls": 0,
+      "lastActivityMs": 1794050767372,
+      "tokensUsed": null
+    }
+  ],
+  "memberLimit": 512,
+  "dropped": 0
+}

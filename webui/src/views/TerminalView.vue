@@ -43,7 +43,7 @@
 
     <section class="terminal-shell">
       <div class="terminal-shell__head">
-        <code v-if="cwd">{{ cwd }}</code>
+        <code v-if="cwd" :title="cwd">{{ formatPathForDisplay(cwd) }}</code>
         <code v-else>sandbox shell</code>
         <span
           v-if="roots.length > 1"
@@ -109,6 +109,7 @@ import Icon from '@/components/Icon.vue'
 import { useRpcStore } from '@/stores/rpc'
 import { useSessions } from '@/composables/useSessions'
 import { notifyReadFailure } from '@/utils/readFailureNotice'
+import { formatPathForDisplay } from '@/utils/displayPath'
 
 interface SpawnResult {
   ok?: boolean
@@ -438,7 +439,10 @@ async function send(): Promise<void> {
 async function interrupt(): Promise<void> {
   if (!terminalId || !running.value) return
   try {
-    await rpc.call('sandbox.terminal.key', { terminalId, sequence: 'ctrl-c' })
+    const res = await rpc.call<{ ok?: boolean; error?: string }>('sandbox.terminal.key', { terminalId, sequence: 'ctrl-c' })
+    if (res?.ok === false) {
+      error.value = `中断失败：${res.error || 'unknown'}。终端仍在运行，可重试或直接终止。`
+    }
   } catch (e) {
     // 中断失败不破坏会话，但用户按了 Ctrl-C 必须知道它没生效。
     error.value = `中断失败：${e instanceof Error ? e.message : String(e)}。终端仍在运行，可重试或直接终止。`

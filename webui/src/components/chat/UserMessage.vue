@@ -227,7 +227,7 @@ const isLongText = computed(() => {
 // A reused instance (virtual scroll / key reuse) must not carry the expanded
 // state onto a different message.
 watch(
-  () => props.message.messageId,
+  () => props.shareMessageId,
   () => {
     expanded.value = false
   },

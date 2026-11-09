@@ -1,0 +1,26 @@
+{
+  "session_key": "preflight-stream-1794049740202",
+  "effort": "Off",
+  "updated_at": 1794049740,
+  "history": [
+    {
+      "effort": "Off",
+      "source": "session",
+      "at": 1794049740,
+      "note": "chat.send effort"
+    },
+    {
+      "effort": "Off",
+      "source": "request",
+      "at": 1794049740,
+      "note": "model=scripted-no-model task=turn-725b80a3-94fc-462d-9e86-4d20156bfecb"
+    }
+  ],
+  "anchors": {
+    "mode": "agent",
+    "workspace": "D:\\Downloads\\Marguerite\\docs\\design\\harnessmm\\04-bench\\real-results\\preflight-20261107T110859Z\\stream-usage\\workspace",
+    "last_request_at": 1794049740,
+    "tool_schema_digest": null
+  },
+  "version": 1
+}

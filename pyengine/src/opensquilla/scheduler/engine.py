@@ -231,11 +231,19 @@ class SchedulerEngine:
         )
         if isinstance(reservation, JobReservationRejected):
             return _manual_result_from_rejection(reservation)
-        exe = await execute_with_timeout(job, handler)
-        await self._store.save_execution(exe)
-        await apply_reserved_result(job.id, reservation.token, exe, self._store)
-        await notify_terminal_result(job, exe)
-        return ManualRunResult(status=ManualRunStatus.ACCEPTED, execution=exe)
+        try:
+            exe = await execute_with_timeout(job, handler)
+            await self._store.save_execution(exe)
+            await apply_reserved_result(job.id, reservation.token, exe, self._store)
+            await notify_terminal_result(job, exe)
+            return ManualRunResult(status=ManualRunStatus.ACCEPTED, execution=exe)
+        except Exception:
+            logger.exception("scheduler_manual_persistence_failed id=%s", job.id)
+            try:
+                await self._store.release_reservation(job.id, reservation.token)
+            except Exception:
+                logger.exception("scheduler_reservation_release_failed id=%s", job.id)
+            raise
 
     # ------------------------------------------------------------------
     # Query — delegates to ops

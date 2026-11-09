@@ -10,7 +10,9 @@ verdict.
 
 from __future__ import annotations
 
+import hashlib
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -26,6 +28,9 @@ GIT_LFS_POINTER_PREFIX = b"version https://git-lfs.github.com/spec/v1"
 
 #: Files the bundle layout must contain before anything else is worth checking.
 REQUIRED_BUNDLE_FILES = ("runtime_src", "router.runtime.yaml")
+
+#: Bound hashing memory use while reading potentially multi-gigabyte model weights.
+_HASH_CHUNK_SIZE_BYTES = 1024 * 1024
 
 
 def default_bundle_dir() -> Path:
@@ -54,9 +59,9 @@ class ManifestScan:
 def scan_manifest(bundle_dir: Path) -> ManifestScan:
     """Verify every manifest entry against the bytes on disk.
 
-    Distinguishes the three failure shapes that used to collapse into one
-    opaque "incomplete bundle" error: file absent, Git LFS pointer standing in
-    for the real artifact, and size drift against the manifest.
+    Distinguishes the failure shapes that used to collapse into one opaque
+    "incomplete bundle" error: file absent, Git LFS pointer standing in for
+    the real artifact, size drift, and same-size content drift.
     """
 
     manifest_path = bundle_dir / "artifact_manifest.json"
@@ -102,6 +107,25 @@ def scan_manifest(bundle_dir: Path) -> ManifestScan:
         if isinstance(expected_size, int) and actual_size != expected_size:
             problems.append(f"{raw_path}: size {actual_size} != manifest {expected_size}")
             continue
+
+        expected_sha256 = entry.get("sha256")
+        if "sha256" in entry and (
+            not isinstance(expected_sha256, str)
+            or re.fullmatch(r"[0-9a-fA-F]{64}", expected_sha256) is None
+        ):
+            problems.append(f"{raw_path}: invalid sha256 in manifest")
+            continue
+        if expected_sha256 is not None:
+            digest = hashlib.sha256()
+            with path.open("rb") as handle:
+                for chunk in iter(lambda: handle.read(_HASH_CHUNK_SIZE_BYTES), b""):
+                    digest.update(chunk)
+            actual_sha256 = digest.hexdigest()
+            if actual_sha256 != expected_sha256.lower():
+                problems.append(
+                    f"{raw_path}: sha256 {actual_sha256} != manifest {expected_sha256}"
+                )
+                continue
 
         checked += 1
 

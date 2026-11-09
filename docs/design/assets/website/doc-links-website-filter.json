@@ -1,0 +1,14 @@
+{
+  "command": "python scripts/check-doc-links.py",
+  "scanExitCode": 1,
+  "totalFailures": 672,
+  "websitePatterns": [
+    "website/",
+    "check-website",
+    "docs/design/website",
+    "website-authority"
+  ],
+  "websiteMatchCount": 0,
+  "websiteMatches": [],
+  "interpretation": "check-doc-links.py scans first-party Markdown relative links, not website HTML; website gates are check-website-authority.py and check-website-claims.py"
+}

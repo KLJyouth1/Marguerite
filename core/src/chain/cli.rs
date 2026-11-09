@@ -64,10 +64,13 @@ pub async fn run_direct_chain(
     }
     // 按运行时配置构建技能引擎：配置了模型密钥则真实调 LLM 执行技能（F1 修复），
     // 否则退化为离线渲染（不联网、不报假）。
+    // CLI 一次性执行没有档位入口；若上层已建立 `TURN_EFFORT` 作用域，请求体仍以作用域
+    // 为准，这里的 `Normal` 只是「没有用户选择」时的中性兜底（旧实现是 Max）。
     let skills = Arc::new(SkillEngine::with_config(
         Arc::new(skill_registry),
         Arc::clone(&tools),
         config,
+        crate::model::thinking::ThinkingEffort::Normal,
     ));
 
     let router = Arc::new(ModelRouter::new(config));
@@ -153,15 +156,16 @@ fn format_outcome(outcome: &crate::chain::ChainOutcome) -> String {
                 .collect::<Vec<_>>()
                 .join("；")
         };
-        lines.push(format!(
-            "  护栏：{}（{}）",
+        let label = if report.has_error() {
             if outcome.repaired {
-                "已自动修复"
+                "自动修复后仍有错误"
             } else {
-                "检查通过"
-            },
-            issues
-        ));
+                "检查未通过"
+            }
+        } else {
+            "检查通过"
+        };
+        lines.push(format!("  护栏：{label}（{issues}）"));
     }
     lines.join("\n")
 }
@@ -178,36 +182,51 @@ fn truncate(s: &str, max: usize) -> String {
 mod tests {
     use super::*;
 
+    struct ElevatedSessionGuard {
+        session: &'static str,
+        previous: Option<String>,
+    }
+
+    impl ElevatedSessionGuard {
+        fn bypass(session: &'static str) -> Self {
+            let elevated = crate::guard::elevated::global();
+            let previous = elevated.mode(session);
+            elevated.set(session, Some("bypass")).unwrap();
+            Self { session, previous }
+        }
+    }
+
+    impl Drop for ElevatedSessionGuard {
+        fn drop(&mut self) {
+            if let Err(error) = crate::guard::elevated::global().set(self.session, self.previous.as_deref()) {
+                tracing::warn!(session = self.session, %error, "恢复提权档位失败");
+            }
+        }
+    }
+
     fn temp_file(name: &str, content: &str) -> std::path::PathBuf {
-        let path = std::env::temp_dir().join(name);
+        let path = crate::tests::test_serialization::unique_temp_path(name);
         std::fs::write(&path, content).unwrap();
         path
     }
 
     #[tokio::test]
     async fn test_run_direct_chain_explain_succeeds() {
-        // 夹具必须留在当前工作区并使用相对路径：绝对临时路径会命中跨领地审批，
-        // 没有交互宿主时 s1 超时，根本走不到 s2。
-        let file_name = format!(
-            "marguerite_chain_cli_test_{}.rs",
-            uuid::Uuid::new_v4().simple()
-        );
-        let tmp = std::env::current_dir().unwrap().join(&file_name);
+        let _singleton_guard = crate::tests::test_serialization::lock().await;
+        // 绝对夹具路径会触发跨领地确认；仅在测试会话内临时提权，panic 时也恢复。
+        let _elevated = ElevatedSessionGuard::bypass("cli-chain");
+        let tmp_root = crate::tests::test_serialization::unique_temp_path("chain_cli_explain");
+        std::fs::create_dir_all(&tmp_root).unwrap();
+        let tmp = tmp_root.join("fixture.rs");
         std::fs::write(&tmp, "fn main() { println!(\"hi\"); }\n").unwrap();
         let config = Config::default();
-        let out = run_direct_chain(
-            &config,
-            "解释这段代码的含义",
-            Some(std::path::Path::new(&file_name)),
-            None,
-        )
-        .await
-        .expect("explain 意图应有链输出");
+        let out = run_direct_chain(&config, "解释这段代码的含义", Some(&tmp), None).await;
+        let out = out.expect("explain 意图应有链输出");
         assert!(out.contains("调用链"));
         assert!(out.contains("s1"));
         assert!(out.contains("✓ s2"), "第二步必须真实执行成功: {out}");
         assert!(!out.contains("✗"), "explain 链应全部成功: {out}");
-        let _ = std::fs::remove_file(&tmp);
+        let _ = std::fs::remove_dir_all(&tmp_root);
     }
 
     #[tokio::test]
@@ -233,6 +252,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_run_direct_chain_injects_builtin_agent_persona() {
+        let _singleton_guard = crate::tests::test_serialization::lock().await;
         // 生产接线点回归：--agent <id> 必须把该智能体人设注入技能执行输出（关闭 F7 C 类待办根）。
         // 用自定义智能体做密封测试，避免依赖全局台账里内置智能体是否被 seed（机器相关、非密封）。
         use crate::agent::store as agent_store;
@@ -244,28 +264,20 @@ mod tests {
             "system_prompt": "F7B_PROBE_PERSONA_你以量子视角审视代码",
         }));
 
-        // 与 explain 夹具同理：使用工作区内唯一相对路径，避免绝对临时路径
-        // 命中 args.cross-territory-write 后在无宿主环境里等待审批超时。
-        let file_name = format!(
-            "marguerite_chain_cli_persona_{}.rs",
-            uuid::Uuid::new_v4().simple()
-        );
-        let tmp = std::env::current_dir().unwrap().join(&file_name);
+        // 绝对夹具路径会触发跨领地确认；仅在测试会话内临时提权，panic 时也恢复。
+        let _elevated = ElevatedSessionGuard::bypass("cli-chain");
+        let tmp_root = crate::tests::test_serialization::unique_temp_path("chain_cli_persona");
+        std::fs::create_dir_all(&tmp_root).unwrap();
+        let tmp = tmp_root.join("fixture.rs");
         std::fs::write(&tmp, "fn find_target() {}\n").unwrap();
         let config = Config::default();
-        let out = run_direct_chain(
-            &config,
-            "解释这段代码",
-            Some(std::path::Path::new(&file_name)),
-            Some(probe_id),
-        )
-        .await
-        .expect("explain 意图应有链输出");
+        let out = run_direct_chain(&config, "解释这段代码", Some(&tmp), Some(probe_id)).await;
+        let out = out.expect("explain 意图应有链输出");
         let _ = agent_store::delete(probe_id);
         assert!(
             out.contains("F7B_PROBE_PERSONA_"),
             "--agent 人设未注入技能执行输出: {out}"
         );
-        let _ = std::fs::remove_file(&tmp);
+        let _ = std::fs::remove_dir_all(&tmp_root);
     }
 }

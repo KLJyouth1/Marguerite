@@ -95,17 +95,45 @@ impl BehaviorLedger {
         };
         self.next_seq += 1;
         // 追加写盘（行级 append，崩溃最多丢一条；先序列化再入内存）
-        if let Ok(line) = serde_json::to_string(&ev) {
-            use std::io::Write;
-            if let Some(parent) = self.path.parent() {
-                let _ = std::fs::create_dir_all(parent);
+        // 落盘失败不能零留痕：行为台账是「有产物但列表空」类问题的唯一线索。
+        // 失败时本条事件仍留在内存（下方 push），只是重启后不可回溯。
+        match serde_json::to_string(&ev) {
+            Ok(line) => {
+                use std::io::Write;
+                if let Some(parent) = self.path.parent() {
+                    if let Err(error) = std::fs::create_dir_all(parent) {
+                        tracing::warn!(
+                            path = %parent.display(),
+                            error = %error,
+                            "行为台账目录创建失败：本次事件仅在内存中可见"
+                        );
+                    }
+                }
+                match std::fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(&self.path)
+                {
+                    Ok(mut f) => {
+                        if let Err(error) = writeln!(f, "{line}") {
+                            tracing::warn!(
+                                path = %self.path.display(),
+                                error = %error,
+                                "行为台账追加写入失败：本次事件仅在内存中可见"
+                            );
+                        }
+                    }
+                    Err(error) => {
+                        tracing::warn!(
+                            path = %self.path.display(),
+                            error = %error,
+                            "行为台账打开失败：本次事件仅在内存中可见"
+                        );
+                    }
+                }
             }
-            if let Ok(mut f) = std::fs::OpenOptions::new()
-                .create(true)
-                .append(true)
-                .open(&self.path)
-            {
-                let _ = writeln!(f, "{line}");
+            Err(error) => {
+                tracing::warn!(error = %error, "行为事件序列化失败，已跳过落盘（内存中仍保留）");
             }
         }
         self.events.push(ev);
@@ -233,6 +261,16 @@ pub fn recent_events(limit: usize) -> Vec<BehaviorEvent> {
         .timeline(None, limit)
 }
 
+/// 当前会话最近 `limit` 条行为事件（按 seq 升序）。
+///
+/// 对话与角色上下文注入必须走这里，不能把全局监控快照带进别的会话。
+pub fn recent_session_events(session: &str, limit: usize) -> Vec<BehaviorEvent> {
+    ledger()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .timeline(Some(session), limit)
+}
+
 /// `memory.behavior.list`：行为时间线（timeline）
 ///
 /// params: `{ sessionKey?: string, limit?: number }`（无 sessionKey 时返回全局最近事件）
@@ -347,6 +385,46 @@ fn truncate(s: &str, max: usize) -> String {
     }
     let head: String = s.chars().take(max).collect();
     format!("{head}…")
+}
+
+#[cfg(test)]
+pub(crate) struct BehaviorLedgerTestGuard {
+    previous: Option<BehaviorLedger>,
+    _serial: std::sync::MutexGuard<'static, ()>,
+}
+
+#[cfg(test)]
+impl Drop for BehaviorLedgerTestGuard {
+    fn drop(&mut self) {
+        let previous = self.previous.take().expect("测试台账只恢复一次");
+        let mut global = ledger().lock().unwrap_or_else(|e| e.into_inner());
+        *global = previous;
+    }
+}
+
+/// 把进程台账暂时切到测试目录，Drop 时恢复原路径与事件，避免测试写真实用户数据。
+#[cfg(test)]
+pub(crate) fn isolate_ledger_for_test(path: PathBuf) -> BehaviorLedgerTestGuard {
+    static TEST_ISOLATION: OnceLock<Mutex<()>> = OnceLock::new();
+    let serial = TEST_ISOLATION
+        .get_or_init(|| Mutex::new(()))
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let previous = {
+        let mut global = ledger().lock().unwrap_or_else(|e| e.into_inner());
+        std::mem::replace(
+            &mut *global,
+            BehaviorLedger {
+                path,
+                events: Vec::new(),
+                next_seq: 1,
+            },
+        )
+    };
+    BehaviorLedgerTestGuard {
+        previous: Some(previous),
+        _serial: serial,
+    }
 }
 
 #[cfg(test)]

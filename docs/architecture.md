@@ -17,7 +17,7 @@ marguerite/
 │   │   ├── model/        # LLM 封装（llm / router / dual 双模型）
 │   │   ├── intent/       # 意图系统（classifier / router / rules）
 │   │   ├── mcp/          # MCP 客户端与服务端（client / server / registry）
-│   │   ├── memory/       # 三层记忆（sensory / short_term / long_term）
+│   │   ├── memory/       # 7+1 记忆楼层（三层沉淀骨架 + 五个扩展层）
 │   │   ├── guard/        # 幻觉护栏（syntax / semantic / fact / contract / repair）
 │   │   ├── context/      # 上下文引擎（paging / cache / budget）
 │   │   ├── skills/       # 技能系统（engine / loader / registry）
@@ -129,10 +129,12 @@ marguerite/
 
 ### 6. 记忆层（`memory/`）
 
-三层记忆，分层检索（感知 → 短期 → 长期），带置信度与自动降级：
-- `sensory.rs` — 当前会话上下文，SQLite 快速读写。
-- `short_term.rs` — FTS5 全文检索，最近 N 个会话索引。
-- `long_term.rs` — 本地特征哈希向量化（无外部 embedding 依赖默认），余弦检索、自动摘要索引。
+对外是 **7 层记忆 + 1 层经验，共 8 层**。其中感知 → 短期 → 长期构成三层沉淀骨架，主对话按楼层开关并行召回并受总预算约束：
+- `sensory.rs` + `context/session.rs` — 当前会话历史，必需层、锁定开启。
+- `short_term.rs` / `long_term.rs` — SQLite FTS5 末条消息快照（默认）与可选来源可追溯滚动摘要（默认关闭、仅原文零命中兜底），以及本地向量长时池。
+- `recall.rs` / `cross_project.rs` / `behavior.rs` — 四类持久召回、跨项目经验、真实行为台账。
+- `inject.rs` / `tiered.rs` / `tiered_store.rs` — 默认关闭的分层稀疏检索。
+- `experience.rs` — 踩坑、决策、模式经验台账。
 
 ### 7. 质量保障（`guard/`）
 
@@ -199,7 +201,7 @@ Agent 运行时 (agent/) ── 工具循环 → MCP 工具 / 技能（subagent 
 上下文引擎 (context/) ── 分页 / 缓存 / 预算压缩
   │
   ▼
-记忆沉淀 (memory/) ── 感知 → 短期 → 长期
+记忆沉淀 (memory/) ── 感知 → 短期 → 长期；召回/跨项目/行为/分层稀疏/经验按开关参与注入
   │
   ▼
 输出（TUI / GUI / WebUI / 管道）

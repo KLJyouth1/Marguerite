@@ -24,11 +24,9 @@ pub struct MqttMessage {
 }
 
 impl MqttMessage {
-    /// payload 按 UTF-8 字符串读取（MQTT 报文多为 JSON 文本）。
-    pub fn payload_str(&self) -> &str {
-        // 骨架阶段 payload 一律由 serde_json::to_vec 产出，必为合法 UTF-8；
-        // 非法时回退为_lossy_视图，但测试只走合法路径。
-        std::str::from_utf8(&self.payload).unwrap_or("")
+    /// payload 按 UTF-8 字符串读取；非法序列显式以 U+FFFD 替换，不伪装成空报文。
+    pub fn payload_str(&self) -> std::borrow::Cow<'_, str> {
+        String::from_utf8_lossy(&self.payload)
     }
 }
 
@@ -326,9 +324,19 @@ mod tests {
         .unwrap();
         let msg = adapter.build_publish("light.living_room", "turn_on");
         assert_eq!(msg.topic, "home/light/living_room/set");
-        let body: serde_json::Value = serde_json::from_str(msg.payload_str()).unwrap();
+        let body: serde_json::Value = serde_json::from_str(msg.payload_str().as_ref()).unwrap();
         assert_eq!(body["action"], "turn_on");
         assert_eq!(body["entity_id"], "light.living_room");
+    }
+
+    #[test]
+    fn invalid_utf8_payload_is_lossy_not_empty() {
+        let msg = MqttMessage {
+            topic: "home/light/a/set".to_string(),
+            payload: vec![b'a', 0xff, b'b'],
+        };
+        assert_eq!(msg.payload_str().as_ref(), "a�b");
+        assert!(!msg.payload_str().is_empty());
     }
 
     #[test]

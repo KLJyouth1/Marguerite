@@ -29,8 +29,9 @@ let app: App<Element> | null = null
 
 const flush = () => new Promise(resolve => setTimeout(resolve, 0))
 
-async function mountPanel(entries: unknown[]): Promise<HTMLElement> {
-  h.call.mockResolvedValue({ entries, total: entries.length })
+async function mountPanel(entries: unknown[], failure?: Error): Promise<HTMLElement> {
+  if (failure) h.call.mockRejectedValue(failure)
+  else h.call.mockResolvedValue({ entries, total: entries.length })
   const el = document.createElement('div')
   document.body.appendChild(el)
   app = createApp(RecentActivityPanel)
@@ -99,6 +100,14 @@ describe('RecentActivityPanel — 切换模式前后值', () => {
     expect(row?.textContent).toContain('core')
     expect(el.querySelector('.activity-detail')).toBeNull()
     expect(row?.textContent).not.toContain('—')
+    app?.unmount()
+  })
+
+  it('读取失败时只显示错误，不把失败伪装成空时间线', async () => {
+    const el = await mountPanel([], new Error('activity store unavailable'))
+
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain('activity store unavailable')
+    expect(el.querySelector('.activity-empty')).toBeNull()
     app?.unmount()
   })
 })

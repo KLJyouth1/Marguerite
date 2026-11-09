@@ -167,9 +167,23 @@ function ensureProgressListener(): void {
         progress: Math.min(100, Math.round((payload.chunk / payload.total) * 100)),
       })
     })
-    progressUnlisten = () => { void unlistenPromise.then((fn) => fn()) }
-  } catch {
+    progressUnlisten = () => {
+      void unlistenPromise
+        .then((fn) => fn())
+        .catch((error: unknown) => {
+          console.warn('Desktop update progress listener cleanup failed', error)
+        })
+    }
+    void unlistenPromise.catch((error: unknown) => {
+      // ACL / shell registration can fail asynchronously. Keep the rejection
+      // observable and allow the next subscription to retry instead of latching
+      // a non-null progressUnlisten forever.
+      progressUnlisten = null
+      console.warn('Desktop update progress listener registration failed', error)
+    })
+  } catch (error) {
     progressUnlisten = null
+    console.warn('Desktop update progress listener setup failed', error)
   }
 }
 
@@ -267,6 +281,9 @@ async function bridgeRelaunchToUpdate(): Promise<DesktopUpdateState> {
     error?: string
   }
   if (result?.ok) {
+    // Windows 安装会直接退出；其他平台返回成功后必须真正重启，不能停留在
+    // applying 让按钮看似完成却仍运行旧版本。
+    await invoke('restart_app')
     return patchUpdateState({ status: 'applying', error: null, errorCode: null })
   }
   const message = result?.error || 'install failed'
@@ -395,7 +412,7 @@ function buildBridge() {
     petOverlayShow: async () => {
       const invoke = getTauriInvoke()
       if (!invoke) throw new Error('desktop bridge unavailable')
-      return await invoke('pet_overlay_show') as { created: boolean; label: string }
+      return await invoke('pet_overlay_show') as { created: boolean; visible?: boolean; label: string }
     },
     petOverlayHide: async () => {
       const invoke = getTauriInvoke()
@@ -405,7 +422,7 @@ function buildBridge() {
     petOverlayToggle: async () => {
       const invoke = getTauriInvoke()
       if (!invoke) throw new Error('desktop bridge unavailable')
-      return await invoke('pet_overlay_toggle') as { created: boolean; label: string }
+      return await invoke('pet_overlay_toggle') as { created: boolean; visible?: boolean; label: string }
     },
     // WebGL 上下文丢失后，WebView2 合成面会变不透明黑底；CSS 改不了原生控制器，
     // 只能由壳重设 DefaultBackgroundColor。失败如实抛给调用方，由调用方留日志。

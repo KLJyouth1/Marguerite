@@ -175,6 +175,13 @@ pub fn context_status_from_readings_with_provider(
     } else {
         "session_context_tokens"
     };
+    // provider 总量还包含 system/schema/completion 等非聊天部分；此时不能把
+    // `effective_used - overhead` 冒充聊天分项，未知就应返回 null。
+    let chat_tokens = if provider_tokens > used_tokens {
+        Value::Null
+    } else {
+        json!(effective_used.saturating_sub(overhead_tokens))
+    };
     Some(json!({
         "contextTokens": effective_used,
         "contextWindowTokens": window,
@@ -185,6 +192,14 @@ pub fn context_status_from_readings_with_provider(
         "warningRatio": WARNING_RATIO,
         "compactionCount": compaction_count,
         "tokenSource": token_source,
+        // 口径声明：`contextTokens` 在 `session_context_tokens` 下是本地启发式估算，
+        // 在 `provider_usage` 下是 provider 返回的真实用量（下界）。前端必须按此标注，
+        // 不能把估算值显示成精确值。
+        "tokenEstimate": {
+            "isEstimate": token_source == "session_context_tokens",
+            "method": crate::context::session::TOKEN_ESTIMATE_METHOD,
+            "methodId": crate::context::session::TOKEN_ESTIMATE_METHOD_ID,
+        },
         "windowSource": window_source,
         "context_tokens": effective_used,
         "context_window_tokens": window,
@@ -192,13 +207,18 @@ pub fn context_status_from_readings_with_provider(
         "warning_ratio": WARNING_RATIO,
         "compaction_count": compaction_count,
         "token_source": token_source,
+        "token_estimate": {
+            "is_estimate": token_source == "session_context_tokens",
+            "method": crate::context::session::TOKEN_ESTIMATE_METHOD,
+            "method_id": crate::context::session::TOKEN_ESTIMATE_METHOD_ID,
+        },
         "window_source": window_source,
         // provider 返回的真实用量（0 = 尚未观测到）。前端可选择展示「真实 / 估算」。
         "providerTokens": provider_tokens,
         // 以下三键是 Rust 侧**附加**的（侧车没有，前端按可选处理）：
         // 分项来自台账里两个真实计数，不是猜出来的 —— 芯片要能拆出
         // 「聊天 vs 工具」才有行动价值（工具输出才是该截流的那一半）。
-        "chatTokens": effective_used.saturating_sub(overhead_tokens),
+        "chatTokens": chat_tokens,
         "toolTokens": overhead_tokens,
         "session": session,
     }))
@@ -337,6 +357,7 @@ mod tests {
             with_provider["contextTokens"], 24_000,
             "真实用量必须覆盖过低的估算值：{with_provider}"
         );
+        assert!(with_provider["chatTokens"].is_null(), "provider 占优时聊天分项未知，不得伪造");
         assert_eq!(with_provider["tokenSource"], "provider_usage");
         assert_eq!(with_provider["providerTokens"], 24_000);
         let p = with_provider["pressure"].as_f64().unwrap();

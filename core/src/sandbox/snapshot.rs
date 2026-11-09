@@ -245,7 +245,9 @@ pub fn restore_snapshot(workspace: &Path, source: &Path) -> Result<super::Restor
                 raw_path.display()
             )
         })?;
-        let target = root.join(&rel);
+        // 目标文件通常尚不存在，但它的祖先可能已是链接。解析最长已存在祖先，
+        // 防止 `root/link -> outside` 把看似合法的相对条目写到工作区外。
+        let target = crate::sandbox::path_guard::canonicalize_best_effort(&root.join(&rel));
         if !crate::sandbox::policy::path_is_within(&target, &root) {
             return Err(anyhow!("拒绝越界归档条目：{}", target.display()));
         }
@@ -340,8 +342,8 @@ fn scan_dir(
 ) -> Result<()> {
     let mut children: Vec<_> = std::fs::read_dir(dir)
         .with_context(|| format!("读取目录失败：{}", dir.display()))?
-        .filter_map(|e| e.ok())
-        .collect();
+        .map(|entry| entry.with_context(|| format!("读取目录项失败：{}", dir.display())))
+        .collect::<Result<Vec<_>>>()?;
     children.sort_by_key(|e| e.file_name());
 
     for child in children {
@@ -679,6 +681,53 @@ mod tests {
         // 盘符路径只在 Windows 上是 Prefix；Unix 上 `C:\x` 是合法文件名。
         #[cfg(windows)]
         assert!(safe_rel_path(Path::new("C:\\x")).is_none());
+    }
+
+    #[test]
+    fn restore_rejects_preexisting_directory_link_escape() {
+        let source = temp_ws("link-source");
+        let restore_root = temp_ws("link-restore");
+        let outside = temp_ws("link-outside");
+        let snapshots = temp_ws("link-snapshots");
+        write(&source.join("linked/escape.txt"), "must stay inside");
+        let info = create_snapshot(
+            &source,
+            &SnapshotOptions {
+                dest_dir: snapshots.clone(),
+                ..Default::default()
+            },
+            "local-process",
+        )
+        .unwrap();
+
+        let link = restore_root.join("linked");
+        #[cfg(windows)]
+        {
+            use crate::proc::SilentCommand;
+            let status = std::process::Command::new("cmd")
+                .silent()
+                .args(["/C", "mklink", "/J"])
+                .arg(&link)
+                .arg(&outside)
+                .status()
+                .expect("应能启动 mklink /J");
+            assert!(status.success(), "无法创建目录联接，测试前提不成立");
+        }
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(&outside, &link).unwrap();
+
+        let err = restore_snapshot(&restore_root, Path::new(&info.archive_path))
+            .expect_err("预存目录链接不得把恢复条目带出工作区");
+        assert!(err.to_string().contains("越界"), "{err}");
+        assert!(
+            !outside.join("escape.txt").exists(),
+            "拒绝前不得已经写出越界文件"
+        );
+
+        let _ = std::fs::remove_dir_all(&source);
+        let _ = std::fs::remove_dir_all(&restore_root);
+        let _ = std::fs::remove_dir_all(&outside);
+        let _ = std::fs::remove_dir_all(&snapshots);
     }
 
     /// 1GB 级实测（显式运行）：

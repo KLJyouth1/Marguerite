@@ -185,6 +185,23 @@ describe('TaskOverlayView · 浮球交互', () => {
     expect(el.querySelector('[data-testid="task-overlay-pulse"]')).toBeNull()
   })
 
+  it('打开结果失败：保留未读角标且不伪装成已读', async () => {
+    rpcMocks.call.mockImplementation(async (method: string) => {
+      if (method === 'taskBall.status') return statusPayload()
+      if (method === 'taskBall.openResult') throw new Error('receipt unavailable')
+      return {}
+    })
+    const el = await mount()
+    await openMenu(el)
+
+    menuItems(el)[1].click()
+    await flush()
+
+    expect(rpcMocks.call).toHaveBeenCalledWith('taskBall.openResult', { session: NOTIFY_SESSION })
+    expect(calledMethods()).not.toContain('taskBall.focusConversation')
+    expect(el.querySelector('[data-testid="task-overlay-pulse"]')).not.toBeNull()
+  })
+
   it('新建任务：只唤浮窗、不带 session（浮窗自己出表单）', async () => {
     const el = await mount()
     await openMenu(el)

@@ -22,7 +22,7 @@ use crate::events::{Envelope, EventBus};
 use crate::guard::gateway::{ApprovalOutcome, RiskLevel};
 use crate::guard::repair::{RepairConfig, RepairLoop};
 use crate::guard::syntax::Language;
-use crate::guard::{GuardGateway, Severity};
+use crate::guard::{GuardGateway, GuardLayer, Severity};
 use crate::intent::classifier::IntentType;
 use crate::intent::router::IntentContext;
 use crate::mcp::registry::ToolRegistry;
@@ -73,6 +73,10 @@ impl ChainOutcome {
     /// 是否全部步骤成功（无 Failed）
     pub fn succeeded(&self) -> bool {
         self.steps.iter().all(|s| s.status != StepStatus::Failed)
+            && self
+                .guard_report
+                .as_ref()
+                .is_none_or(|report| !report.has_error())
     }
 }
 
@@ -410,13 +414,21 @@ impl ChainExecutor {
                 }
             }
             if !code.trim().is_empty() {
-                let lang = ctx
-                    .vars
-                    .get("lang")
-                    .and_then(|v| v.as_str())
-                    .and_then(Language::from_name)
-                    .unwrap_or(Language::JavaScript);
+                let lang = language_from_inputs(ctx.vars.get("lang"), ctx.vars.get("file"))
+                    .ok_or_else(|| anyhow!("无法从 lang 或 file 扩展名确定护栏语言"))?;
                 let result = self.repair.repair(&code, lang);
+                if result.fixed && result.attempts > 0 {
+                    if let Some(path) = ctx.vars.get("file").and_then(|v| v.as_str()) {
+                        crate::persistence::write_json_atomic(Path::new(path), &result.code)
+                            .map_err(|error| anyhow!("修复写回失败 {path}：{error}"))?;
+                    } else if guarded.len() == 1 {
+                        if let Some(out) = ctx.outputs.get_mut(&guarded[0]) {
+                            out.value = serde_json::Value::String(result.code.clone());
+                        }
+                    } else {
+                        return Err(anyhow!("修复完成但无法确定唯一写回目标"));
+                    }
+                }
                 outcome.repaired = result.attempts > 0;
                 outcome.guard_report = Some(result.report);
             }
@@ -674,7 +686,7 @@ impl ChainExecutor {
                 false,
                 &last_err,
             ));
-            (vec![exec], false)
+            (vec![exec], true)
         })
     }
 
@@ -786,12 +798,17 @@ impl ChainExecutor {
                     .and_then(|v| v.as_str())
                     .unwrap_or_default()
                     .to_string();
-                let lang = params
-                    .get("lang")
-                    .and_then(|v| v.as_str())
-                    .and_then(Language::from_name)
-                    .unwrap_or(Language::JavaScript);
-                let report = self.guards.check(&code, lang);
+                let lang = language_from_inputs(
+                    params.get("lang"),
+                    params.get("path").or_else(|| params.get("file")),
+                )
+                .ok_or_else(|| anyhow!("无法从 lang 或文件扩展名确定护栏语言"))?;
+                let layer = match step.target.as_str() {
+                    "syntax" => GuardLayer::Syntax,
+                    "semantic" => GuardLayer::Semantic,
+                    other => return Err(anyhow!("未知护栏层 `{other}`")),
+                };
+                let report = self.guards.check_layer(&code, lang, layer);
                 if report.has_error() {
                     let msgs: Vec<String> = report
                         .issues
@@ -837,6 +854,20 @@ impl ChainExecutor {
             .collect();
         join_all(futs).await
     }
+}
+
+fn language_from_inputs(
+    lang: Option<&serde_json::Value>,
+    file: Option<&serde_json::Value>,
+) -> Option<Language> {
+    lang.and_then(|v| v.as_str())
+        .and_then(Language::from_name)
+        .or_else(|| {
+            file.and_then(|v| v.as_str())
+                .and_then(|path| Path::new(path).extension())
+                .and_then(|ext| ext.to_str())
+                .and_then(Language::from_extension)
+        })
 }
 
 /// 插值步骤参数（含 fallback 递归插值）
@@ -957,6 +988,7 @@ fn split_parallel_groups(steps: &[ChainStep]) -> Vec<Vec<ChainStep>> {
 /// 步骤参数是否引用前序输出
 fn has_dependency(s: &ChainStep) -> bool {
     s.params.values().any(|v| v.to_string().contains("{{s"))
+        || s.fallback.as_deref().is_some_and(has_dependency)
 }
 
 #[cfg(test)]
@@ -1493,6 +1525,8 @@ mod tests {
         let mut s1 = tool_step("s1", "read_file", HashMap::new());
         s1.guard = true;
         let mut ctx = ChainContext::default();
+        ctx.vars
+            .insert("lang".into(), serde_json::json!("javascript"));
         let out = fx
             .executor
             .execute(plan(vec![s1], vec![]), &mut ctx)
@@ -1505,6 +1539,8 @@ mod tests {
             "修复后不应有 Error 级问题: {:?}",
             report.issues
         );
+        let fixed = ctx.outputs.get("s1").unwrap().value.as_str().unwrap();
+        assert!(fixed.contains('}'), "修复结果必须写回输出：{fixed}");
     }
 
     #[tokio::test]
@@ -1515,6 +1551,8 @@ mod tests {
         let mut s1 = tool_step("s1", "read_file", HashMap::new());
         s1.guard = true;
         let mut ctx = ChainContext::default();
+        ctx.vars
+            .insert("lang".into(), serde_json::json!("javascript"));
         let out = fx
             .executor
             .execute(plan(vec![s1], vec![]), &mut ctx)
@@ -1544,6 +1582,32 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(out.steps.len(), 1, "s1 拒绝后 s2/s3 应跳过");
+        assert_eq!(out.steps[0].status, StepStatus::Failed);
+    }
+
+    #[tokio::test]
+    async fn c7b_dispatch_failure_is_fatal_and_skips_rest() {
+        let _c1_guard = c1_registry_lock().await;
+        let state = Arc::new(MockState::default());
+        state.failures.store(1, Ordering::SeqCst);
+        let read = MockTool::new("read_file", "ok", &state);
+        let fx = build(&state, vec![Box::new(read)], vec![], bloom_mode());
+        let mut ctx = ChainContext::default();
+        let out = fx
+            .executor
+            .execute(
+                plan(
+                    vec![
+                        tool_step("s1", "read_file", HashMap::new()),
+                        tool_step("s2", "read_file", HashMap::new()),
+                    ],
+                    vec![],
+                ),
+                &mut ctx,
+            )
+            .await
+            .unwrap();
+        assert_eq!(out.steps.len(), 1, "最终失败后不得继续后续步骤");
         assert_eq!(out.steps[0].status, StepStatus::Failed);
     }
 
@@ -1595,6 +1659,12 @@ mod tests {
         assert_eq!(groups[0].len(), 2);
         assert_eq!(groups[1][0].step_id, "s3");
         assert_eq!(groups[2].len(), 1);
+
+        let mut with_fallback = mk("with-fallback", None);
+        with_fallback.fallback = Some(Box::new(mk("dependent-fallback", Some("{{s2.output}}"))));
+        let groups = split_parallel_groups(&[mk("s1", None), mk("s2", None), with_fallback, mk("s4", None)]);
+        assert_eq!(groups.len(), 3, "fallback 含依赖也必须独占一组");
+        assert_eq!(groups[1][0].step_id, "with-fallback");
     }
 
     // ---------- C8：A4 事件流埋点（chain → bus）----------

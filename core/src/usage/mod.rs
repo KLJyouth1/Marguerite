@@ -50,6 +50,19 @@ impl UsageLedger {
 
 static LEDGER: OnceLock<Arc<UsageLedger>> = OnceLock::new();
 
+/// 一次 provider 调用的无正文 trace 归因。只携带标识、轮次与字节数；
+/// 工具参数、结果和消息正文永远不进入该结构。
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TraceAttribution {
+    pub run_id: Option<String>,
+    pub member_id: Option<String>,
+    pub call_id: Option<String>,
+    pub messages_bytes: Option<u64>,
+    pub tool_result_bytes: Option<u64>,
+    pub tool_name: Option<String>,
+    pub step_index: Option<usize>,
+}
+
 // 当前会话（chat turn 内经 task-local 注入，供记录归会话）。
 tokio::task_local! {
     pub static SESSION: String;
@@ -58,6 +71,8 @@ tokio::task_local! {
     pub static METER_SESSION: String;
     /// Optional run context. Missing context is preserved as NULL, never fabricated.
     pub static RUN_ID: String;
+    /// 当前模型调用的成员与步数；tokio::spawn 前必须显式取出并携带。
+    pub static TRACE_ATTRIBUTION: TraceAttribution;
 }
 
 pub(crate) fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
@@ -72,6 +87,7 @@ pub(crate) fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
             total_tokens INTEGER NOT NULL DEFAULT 0,
             cache_read_tokens INTEGER NOT NULL DEFAULT 0,
             cache_creation_tokens INTEGER NOT NULL DEFAULT 0,
+            latency_ms INTEGER,
             created_ms INTEGER NOT NULL
         );
         CREATE TABLE IF NOT EXISTS budget_meta (
@@ -92,6 +108,9 @@ pub(crate) fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
         ("run_id", "TEXT"),
         ("cache_read_tokens", "INTEGER NOT NULL DEFAULT 0"),
         ("cache_creation_tokens", "INTEGER NOT NULL DEFAULT 0"),
+        // 首 token 时延。**可空**是刻意的：拿不到真实值时写 NULL，
+        // 绝不用「整个请求耗时」或工具耗时冒充。
+        ("latency_ms", "INTEGER"),
     ] {
         if !columns.contains(name) {
             conn.execute(&format!("ALTER TABLE usage_events ADD COLUMN {name} {definition}"), [])?;
@@ -152,6 +171,18 @@ impl UsageLedger {
         model: &str,
         usage: &TokenUsage,
     ) -> rusqlite::Result<()> {
+        self.record_attributed_with_latency(run_id, session, model, usage, None)
+    }
+
+    /// 同上，并写入首 token 时延（`None` = 本次调用拿不到真实首 token 时刻）。
+    pub fn record_attributed_with_latency(
+        &self,
+        run_id: Option<&str>,
+        session: &str,
+        model: &str,
+        usage: &TokenUsage,
+        latency_ms: Option<u64>,
+    ) -> rusqlite::Result<()> {
         let attribution = crate::usage::attribution::UsageAttribution::from_token_usage(
             run_id.unwrap_or(""), session, model, usage,
         )
@@ -162,8 +193,8 @@ impl UsageLedger {
             .unwrap_or(0);
         let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
         conn.execute(
-            "INSERT INTO usage_events (run_id, session, model, prompt_tokens, completion_tokens, total_tokens, cache_read_tokens, cache_creation_tokens, created_ms)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            "INSERT INTO usage_events (run_id, session, model, prompt_tokens, completion_tokens, total_tokens, cache_read_tokens, cache_creation_tokens, latency_ms, created_ms)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
             rusqlite::params![
                 run_id,
                 session,
@@ -173,6 +204,7 @@ impl UsageLedger {
                 attribution.total_tokens as i64,
                 attribution.cache_read_tokens.unwrap_or(0) as i64,
                 usage.cache_creation_input_tokens as i64,
+                latency_ms.map(|v| v as i64),
                 now_ms
             ],
         )?;
@@ -345,7 +377,7 @@ impl UsageLedger {
         let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
         let mut stmt = conn.prepare(
             "SELECT run_id, session, model, prompt_tokens, completion_tokens, total_tokens,
-                    cache_read_tokens, cache_creation_tokens, created_ms
+                    cache_read_tokens, cache_creation_tokens, latency_ms, created_ms
              FROM usage_events ORDER BY id DESC LIMIT ?1",
         )?;
         let rows = stmt.query_map(rusqlite::params![limit], |r| {
@@ -358,7 +390,8 @@ impl UsageLedger {
                 "total_tokens": r.get::<_, i64>(5)?,
                 "cache_read_tokens": r.get::<_, i64>(6)?,
                 "cache_creation_tokens": r.get::<_, i64>(7)?,
-                "ts": r.get::<_, i64>(8)?,
+                "latency_ms": r.get::<_, Option<i64>>(8)?,
+                "ts": r.get::<_, i64>(9)?,
             }))
         })?;
         let items = rows.collect::<Result<Vec<_>, _>>()?;
@@ -1036,15 +1069,45 @@ pub fn current_run() -> Option<String> {
         .filter(|r| !r.trim().is_empty())
 }
 
+/// 当前模型调用的无正文归因；未注入时返回全空，绝不伪造成员或轮次。
+pub fn current_trace_attribution() -> TraceAttribution {
+    TRACE_ATTRIBUTION.try_with(|t| t.clone()).unwrap_or_default()
+}
+
 /// 记录一次 LLM 调用用量。台账未初始化或无真实用量时为 no-op，绝不阻塞调用方。
 pub fn record(model: &str, usage: &TokenUsage) {
+    record_with_trace(model, usage, current_trace_attribution());
+}
+
+/// 带请求标识与序列化字节数的计量入口；SQLite 字段与写入语义保持不变。
+pub fn record_with_trace(model: &str, usage: &TokenUsage, trace: TraceAttribution) {
+    record_with_trace_latency(model, usage, trace, None);
+}
+
+/// 同 [`record_with_trace`]，并携带**真实**首 token 时延（拿不到时传 `None`）。
+pub fn record_with_trace_latency(
+    model: &str,
+    usage: &TokenUsage,
+    mut trace: TraceAttribution,
+    latency_ms: Option<u64>,
+) {
     // 编队节点把计量归到「会话#节点」；其余路径与历史完全一致。
     let session = current_session().unwrap_or_default();
     let run_id = RUN_ID
         .try_with(|r| r.clone())
         .ok()
         .filter(|r| !r.trim().is_empty());
-    record_attributed(run_id.as_deref(), &session, model, usage);
+    if trace.run_id.is_none() {
+        trace.run_id = run_id.clone();
+    }
+    record_attributed_with_trace_latency(
+        run_id.as_deref(),
+        &session,
+        model,
+        usage,
+        &trace,
+        latency_ms,
+    );
 }
 
 /// 单个计量会话的真实用量（编队节点级成本卡的唯一数据源）。
@@ -1125,6 +1188,33 @@ pub fn record_attributed(
     model: &str,
     usage: &TokenUsage,
 ) {
+    let mut trace = current_trace_attribution();
+    if trace.run_id.is_none() {
+        trace.run_id = run_id.map(str::to_string);
+    }
+    record_attributed_with_trace(run_id, session, model, usage, &trace);
+}
+
+/// 归因事件入口：只扩展实时事件载荷，不改变 `usage_events` 的持久化结构或内容。
+pub fn record_attributed_with_trace(
+    run_id: Option<&str>,
+    session: &str,
+    model: &str,
+    usage: &TokenUsage,
+    trace: &TraceAttribution,
+) {
+    record_attributed_with_trace_latency(run_id, session, model, usage, trace, None);
+}
+
+/// 同 [`record_attributed_with_trace`]，并把首 token 时延写进台账（`None` → NULL）。
+pub fn record_attributed_with_trace_latency(
+    run_id: Option<&str>,
+    session: &str,
+    model: &str,
+    usage: &TokenUsage,
+    trace: &TraceAttribution,
+    latency_ms: Option<u64>,
+) {
     if usage.total_tokens == 0 && usage.prompt_tokens == 0 && usage.completion_tokens == 0 {
         return;
     }
@@ -1144,13 +1234,17 @@ pub fn record_attributed(
         usage.cache_read_input_tokens as u64,
     );
     if let Some(ledger) = LEDGER.get() {
-        if let Err(e) = ledger.record_attributed(run_id, session, model, usage) {
+        if let Err(e) = ledger.record_attributed_with_latency(run_id, session, model, usage, latency_ms) {
             tracing::warn!(err = %e, "用量台账记录失败");
         }
         // 用量实时事件：发布 `session.event.usage` 让前端即时刷新（替代 15s 轮询）。
         // 网关总线未注册（CLI / 测试）时静默跳过。
         if let Some(bus) = global_bus() {
-            bus.publish(Envelope::usage(
+            let mut event_trace = trace.clone();
+            if event_trace.run_id.is_none() {
+                event_trace.run_id = run_id.map(str::to_string);
+            }
+            bus.publish(Envelope::usage_with_trace(
                 session,
                 model,
                 usage.prompt_tokens,
@@ -1158,6 +1252,7 @@ pub fn record_attributed(
                 usage.total_tokens,
                 usage.cache_read_input_tokens,
                 usage.cache_creation_input_tokens,
+                &event_trace,
             ));
         }
     }
@@ -1227,7 +1322,7 @@ pub fn status(params: &Value) -> Value {
 fn query_recent(conn: &Connection, limit: i64) -> rusqlite::Result<Value> {
     let mut stmt = conn.prepare(
         "SELECT run_id, session, model, prompt_tokens, completion_tokens, total_tokens,
-                cache_read_tokens, cache_creation_tokens, created_ms
+                cache_read_tokens, cache_creation_tokens, latency_ms, created_ms
          FROM usage_events ORDER BY id DESC LIMIT ?1",
     )?;
     let rows = stmt.query_map(rusqlite::params![limit], |r| {
@@ -1240,7 +1335,10 @@ fn query_recent(conn: &Connection, limit: i64) -> rusqlite::Result<Value> {
             "total_tokens": r.get::<_, i64>(5)?,
             "cache_read_tokens": r.get::<_, i64>(6)?,
             "cache_creation_tokens": r.get::<_, i64>(7)?,
-            "ts": r.get::<_, i64>(8)?,
+            // NULL = 本次调用没有可用的首 token 时刻（非流式 / 归属缺失），
+            // 不是 0ms。
+            "latency_ms": r.get::<_, Option<i64>>(8)?,
+            "ts": r.get::<_, i64>(9)?,
         }))
     })?;
     let items = rows.collect::<Result<Vec<_>, _>>()?;
@@ -1679,7 +1777,7 @@ mod tests {
     }
 
     fn tmp_db(name: &str) -> UsageLedger {
-        let dir = std::env::temp_dir().join(format!("marguerite-usage-test-{name}"));
+        let dir = crate::tests::test_serialization::unique_temp_path(name);
         let _ = std::fs::remove_dir_all(&dir); // 清掉上次运行残留，避免累计污染
         let _ = std::fs::create_dir_all(&dir);
         let db = dir.join("usage.db");
@@ -1694,7 +1792,28 @@ mod tests {
             cache_read_input_tokens: 0,
             cache_creation_input_tokens: 0,
             cache_reported: false,
+            reasoning_tokens: 0,
         }
+    }
+
+    /// 首 token 时延必须能往返，且「拿不到」持久化为 NULL 而不是 0。
+    #[test]
+    fn latency_ms_roundtrips_and_stays_null_when_unreported() {
+        let ledger = tmp_db("usage-latency");
+        ledger
+            .record_attributed_with_latency(Some("run-1"), "s1", "m", &usage(10, 5), Some(742))
+            .unwrap();
+        ledger
+            .record_attributed(Some("run-2"), "s2", "m", &usage(1, 1))
+            .unwrap();
+        let v = ledger.query(10).unwrap();
+        let items = v["items"].as_array().expect("items 必须是数组");
+        assert_eq!(items[1]["latency_ms"], json!(742));
+        assert_eq!(
+            items[0]["latency_ms"],
+            json!(null),
+            "未上报时延必须是 NULL，不能补 0"
+        );
     }
 
     /// 打开进程级台账（测试构建下固定落在 `%TEMP%\marguerite-usage-test-<pid>.db`，
@@ -2027,6 +2146,7 @@ mod tests {
             cache_read_input_tokens: 5,
             cache_creation_input_tokens: 0,
             cache_reported: true,
+            reasoning_tokens: 0,
         };
         ledger
             .record_attributed(Some("run-1"), "session-1", "model-a", &usage)
@@ -2052,6 +2172,7 @@ mod tests {
             cache_read_input_tokens: 5,
             cache_creation_input_tokens: 0,
             cache_reported: true,
+            reasoning_tokens: 0,
         };
         ledger.record("session-legacy", "model-a", &usage).unwrap();
         let item = ledger.query(1).unwrap()["items"][0].clone();

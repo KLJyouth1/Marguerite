@@ -1,0 +1,26 @@
+{
+  "session_key": "harnessmm.edg_off.HumanEval_0",
+  "effort": "Off",
+  "updated_at": 1793983397,
+  "history": [
+    {
+      "effort": "Off",
+      "source": "session",
+      "at": 1793983397,
+      "note": "chat.send effort"
+    },
+    {
+      "effort": "Off",
+      "source": "request",
+      "at": 1793983398,
+      "note": "model=qwen3:4b task=turn-3c5aa11c-1165-49b8-ad4a-a910702b6103"
+    }
+  ],
+  "anchors": {
+    "mode": "agent",
+    "workspace": "D:\\Downloads\\Marguerite\\bench\\harnessmm\\results\\product-smoke-20261107-c\\work\\edg_off\\HumanEval_0\\workspace",
+    "last_request_at": 1793983398,
+    "tool_schema_digest": null
+  },
+  "version": 1
+}

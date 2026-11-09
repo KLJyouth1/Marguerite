@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from opensquilla.provider.codex_auth import _persist_refreshed_tokens
+from opensquilla.provider.codex_auth import CodexAuthError, _persist_refreshed_tokens
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX mode bits only apply on Unix")
@@ -128,3 +128,38 @@ def test_persist_refreshed_tokens_cleans_tmp_on_write_failure(
         if p.name.startswith(".auth-") and p.is_file()
     ]
     assert leftovers == [], f"tmp auth file leaked: {leftovers}"
+
+
+def test_persist_refreshed_tokens_rejects_corrupt_auth_without_overwrite(
+    tmp_path: Path,
+) -> None:
+    auth = tmp_path / "auth.json"
+    original = b"{not json\n"
+    auth.write_bytes(original)
+
+    with pytest.raises(CodexAuthError, match="Could not read ChatGPT credentials"):
+        _persist_refreshed_tokens(auth, {"access_token": "tok-new"})
+
+    assert auth.read_bytes() == original
+    assert list(tmp_path.glob(".auth-*")) == []
+
+
+def test_persist_refreshed_tokens_read_error_preserves_auth(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    auth = tmp_path / "auth.json"
+    original = b'{"tokens":{"access_token":"tok-old","account_id":"acct-old"}}'
+    auth.write_bytes(original)
+    real_read_text = Path.read_text
+
+    def fail_read(path: Path, *args: str | None, **kwargs: str | None) -> str:
+        if path == auth:
+            raise OSError("read blocked")
+        return real_read_text(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", fail_read)
+    with pytest.raises(CodexAuthError, match="Could not read ChatGPT credentials"):
+        _persist_refreshed_tokens(auth, {"access_token": "tok-new"})
+
+    assert auth.read_bytes() == original
+    assert list(tmp_path.glob(".auth-*")) == []

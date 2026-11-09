@@ -80,6 +80,7 @@ fn artifact_value(a: &ArtifactEntry) -> Value {
         "mime": a.mime.as_deref().unwrap_or(""),
         "session_key": a.session_key,
         "sha256": a.sha256.as_deref().unwrap_or(""),
+        "present": std::path::Path::new(&a.path).is_file(),
     })
 }
 
@@ -217,14 +218,40 @@ pub fn artifacts_edit_inline(params: &Value) -> Value {
     if !is_text {
         return rpc_err(1503, "仅支持文本类产物内联编辑");
     }
-    if let Err(e) = std::fs::write(&art.path, content.as_bytes()) {
-        return rpc_err(1502, &format!("写入失败: {e}"));
+    let original = match std::fs::read(&art.path) {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            return rpc_err(1503, &format!("无法读取现有产物，未执行写入: {error}"));
+        }
+    };
+    if let Err(error) = std::fs::write(&art.path, content.as_bytes()) {
+        let rollback_error = std::fs::write(&art.path, &original)
+            .err()
+            .map(|rollback| rollback.to_string());
+        return rpc_err(
+            1503,
+            &format!(
+                "内联编辑写入失败: {error}；恢复原内容结果: {}",
+                rollback_error.as_deref().unwrap_or("已恢复")
+            ),
+        );
     }
     let sess = art.session_key.clone();
     crate::tools::file_change::record_artifact_with_session(&sess, &art.path, "modified");
     match crate::tools::file_change::get_artifact(id) {
         Some(a) => rpc_ok(artifact_value(&a)),
-        None => rpc_err(1404, "登记失败"),
+        None => {
+            let rollback_error = std::fs::write(&art.path, &original)
+                .err()
+                .map(|rollback| rollback.to_string());
+            rpc_err(
+                1404,
+                &format!(
+                    "登记失败；恢复原内容结果: {}",
+                    rollback_error.as_deref().unwrap_or("已恢复")
+                ),
+            )
+        }
     }
 }
 
@@ -261,6 +288,23 @@ pub async fn artifact_download(
     uri: axum::http::Uri,
     headers: axum::http::HeaderMap,
 ) -> Response {
+    if !crate::gateway::approvals::origin_allowed(
+        headers
+            .get(header::ORIGIN)
+            .and_then(|value| value.to_str().ok()),
+        headers
+            .get(header::HOST)
+            .and_then(|value| value.to_str().ok()),
+    ) {
+        return (
+            StatusCode::FORBIDDEN,
+            axum::Json(json!({
+                "error": "cross-origin requests are not allowed",
+                "code": "FORBIDDEN_ORIGIN",
+            })),
+        )
+            .into_response();
+    }
     // 产物字节是本地文件内容：必须与 WS/审批同一 token，否则本机任意进程
     // 只要猜中 id 就能读走用户产物（id 含路径，容易被枚举）。
     if !crate::gateway::auth::rest_authorized(&headers, Some(&uri), &state.token) {
@@ -292,24 +336,32 @@ pub async fn artifact_download(
         return artifact_not_found();
     }
     let path = std::path::PathBuf::from(&entry.path);
-    // 目录类产物 / 已被删除的文件：都是「取不到」→ 404，而不是 500 或空响应
-    match tokio::fs::metadata(&path).await {
-        Ok(meta) if meta.is_file() => {}
-        _ => return artifact_not_found(),
-    }
     let Ok(file) = tokio::fs::File::open(&path).await else {
         return artifact_not_found();
     };
+    // 目录类产物 / 已被删除的文件：都是「取不到」→ 404，而不是 500 或空响应。
+    // 从同一文件句柄取长度，避免台账 size 过期，也避免 metadata/open 之间的替换竞态。
+    let content_length = match file.metadata().await {
+        Ok(meta) if meta.is_file() => meta.len(),
+        _ => return artifact_not_found(),
+    };
     // 流式返回：产物可能是几十上百 MB，整块读进内存会顶高网关占用（`Content-Length` 仍如实给出，
     // 前端据此在解码前拦掉超大文本）。
-    let stream = futures_util::stream::unfold(file, |mut file| async move {
+    let stream = futures_util::stream::unfold((file, false), |(mut file, failed)| async move {
         use tokio::io::AsyncReadExt;
+        if failed {
+            return None;
+        }
         let mut buf = vec![0u8; 64 * 1024];
         match file.read(&mut buf).await {
-            Ok(0) | Err(_) => None,
+            Ok(0) => None,
             Ok(n) => {
                 buf.truncate(n);
-                Some((Ok::<_, std::io::Error>(AxumBytes::from(buf)), file))
+                Some((Ok::<_, std::io::Error>(AxumBytes::from(buf)), (file, false)))
+            }
+            Err(error) => {
+                // 把读取失败交给 HTTP body stream，不能把中途 I/O 错误伪装成正常 EOF。
+                Some((Err(error), (file, true)))
             }
         }
     });
@@ -320,7 +372,7 @@ pub async fn artifact_download(
     Response::builder()
         .status(StatusCode::OK)
         .header(header::CONTENT_TYPE, mime)
-        .header(header::CONTENT_LENGTH, entry.size.to_string())
+        .header(header::CONTENT_LENGTH, content_length.to_string())
         .header(
             header::CONTENT_DISPOSITION,
             format!("attachment; filename=\"{}\"", ascii_filename(&entry.name)),
@@ -429,6 +481,38 @@ fn ascii_filename(name: &str) -> String {
 #[cfg(test)]
 mod rest_tests {
     use super::*;
+
+    #[test]
+    fn inline_edit_writes_content_and_refreshes_the_registered_entry() {
+        let dir = std::env::temp_dir().join(format!("mgt-inline-edit-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).expect("创建临时目录");
+        let path = dir.join("note.txt");
+        std::fs::write(&path, "old").expect("写入原始产物");
+        let session = format!("agent:main:webchat:inline-{}", uuid::Uuid::new_v4());
+        crate::tools::file_change::record_artifact_with_session(
+            &session,
+            path.to_str().expect("UTF-8 路径"),
+            "created",
+        );
+        let id = format!("artifact:{}:{}", session, path.to_string_lossy());
+
+        let out = artifacts_edit_inline(&json!({
+            "id": id,
+            "content": "new content",
+            "expectedSha256": crate::tools::file_change::sha256_of(path.to_str().unwrap()),
+        }));
+        assert_eq!(out["code"], 0, "{out}");
+        assert_eq!(
+            std::fs::read_to_string(&path).expect("读取新内容"),
+            "new content"
+        );
+        let entry = crate::tools::file_change::get_artifact(&id).expect("重新登记后可回读");
+        assert_eq!(entry.kind, "modified");
+        assert_eq!(entry.size, 11);
+
+        crate::tools::file_change::clear_artifacts(&session);
+        std::fs::remove_dir_all(dir).expect("清理临时目录");
+    }
 
     #[test]
     fn requested_session_key_prefers_brand_header_then_legacy_then_query() {

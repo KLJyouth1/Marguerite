@@ -1,0 +1,2 @@
+{"seq":1,"at_ms":1794050774288,"session":"live-baseline-report-006-1794050774063","kind":"user_message","detail":"执行任务 BASELINE-REPORT-006：报告包含逐任务状态、五指标分子分母、判定覆盖率、输出片段和 Bad Case。\n真实结果 JSON：\n{\"record_type\": \"summary\", \"schema_version\": \"harnessmm-real-task-summary/v1\", \"run_id\": \"model-free-20261107-v12\", \"demo\": …"}
+{"seq":2,"at_ms":1794050774744,"session":"live-baseline-report-006-1794050774063","kind":"assistant_reply","detail":""}

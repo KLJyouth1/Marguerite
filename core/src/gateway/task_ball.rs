@@ -979,6 +979,8 @@ mod tests {
 
     #[test]
     fn install_bus_subscription_is_safe_without_a_runtime() {
+        // ctx() 会清全局宿主；必须与 methods 的 taskBall 契约测试共用同一把锁。
+        let _g = gate();
         // 单测线程通常没有 tokio 运行时：这里必须**静默跳过**而不是 panic。
         let bus = std::sync::Arc::new(EventBus::default());
         install_bus_subscription(&bus);

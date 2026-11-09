@@ -43,15 +43,17 @@ use crate::pyengine::sidecar::PyEngineSidecar;
 ///
 /// 由 [`maybe_bootstrap_pyengine`] 在 `run()` 调用前写入一次（幂等）。
 /// dispatch 方法路由直接通过 [`py_client()`] 取客户端转发 §5.2 调用。
-static PY_SIDECAR_REG: std::sync::OnceLock<Arc<PyEngineSidecar>> = std::sync::OnceLock::new();
-static PY_CLIENT_REG: std::sync::OnceLock<Arc<PyGatewayClient>> = std::sync::OnceLock::new();
+// 侧车与客户端必须作为一对原子注册：拆成两个 OnceLock 会在并发初始化时留下
+// 「sidecar 已写入、client 未写入」的半注册状态，随后却被标成 Ready。
+static PY_REGISTRY: std::sync::OnceLock<(Arc<PyEngineSidecar>, Arc<PyGatewayClient>)> =
+    std::sync::OnceLock::new();
 
 /// 取 Python WS 客户端单例（双引擎模式启用时存在）
 pub fn py_client() -> Option<&'static Arc<PyGatewayClient>> {
-    PY_CLIENT_REG.get()
+    PY_REGISTRY.get().map(|(_, client)| client)
 }
 pub fn py_sidecar() -> Option<&'static Arc<PyEngineSidecar>> {
-    PY_SIDECAR_REG.get()
+    PY_REGISTRY.get().map(|(sidecar, _)| sidecar)
 }
 
 /// 侧车启动阶段。
@@ -98,9 +100,11 @@ fn set_sidecar_phase(phase: SidecarPhase) {
 }
 
 async fn set_py_registry(sidecar: Arc<PyEngineSidecar>, client: Arc<PyGatewayClient>) {
-    let _ = PY_SIDECAR_REG.set(sidecar);
-    let _ = PY_CLIENT_REG.set(client);
-    // 注册即就绪：此后 Python 方法可正常转发。
+    if PY_REGISTRY.set((sidecar, client)).is_err() {
+        // 并发初始化的败者丢弃自己新建的侧车；既有的完整注册对继续服务。
+        tracing::warn!("Python 侧车已被并发初始化注册，本次重复注册已丢弃");
+    }
+    // 无论本次写入还是复用并发胜者，注册表现在都持有完整的一对句柄。
     set_sidecar_phase(SidecarPhase::Ready);
 }
 
@@ -159,7 +163,7 @@ pub async fn maybe_bootstrap_pyengine(state: Arc<GatewayState>) {
     use crate::pyengine::event_bridge;
     use crate::pyengine::sidecar::SidecarConfig;
 
-    if PY_SIDECAR_REG.get().is_some() {
+    if PY_REGISTRY.get().is_some() {
         return; // 已初始化，幂等退出
     }
     let cfg = match SidecarConfig::detect(state.token.clone()) {
@@ -235,12 +239,19 @@ pub async fn maybe_bootstrap_pyengine(state: Arc<GatewayState>) {
             }
         }
     };
-    if let Some(handle) = event_bridge::bridge(state.bus.clone()).await {
+    let event_bridged = if let Some(handle) = event_bridge::bridge(state.bus.clone()).await {
         // 事件桥与进程同生共死，leak 句柄避免 drop
         std::mem::forget(handle);
-    }
+        true
+    } else {
+        false
+    };
     set_py_registry(sidecar, client).await;
-    tracing::info!("双引擎模式：Python 侧车 + WS 桥接入完成");
+    if event_bridged {
+        tracing::info!("双引擎模式：Python 侧车 + WS 桥接入完成");
+    } else {
+        tracing::warn!("Python 侧车 RPC 已注册，但事件 sink 不可用，本次 WS 事件桥未建立");
+    }
 }
 
 /// 从常见相对位置探测 Web UI 产物目录（`webui/dist` / `../webui/dist`）
@@ -366,15 +377,22 @@ pub async fn run(state: Arc<GatewayState>, port: u16) -> anyhow::Result<()> {
 
     // 回合级断点启动诊断：告诉用户「有几轮可续跑」，而不是静默丢弃。
     // 真正的续跑发生在同一回合重试时（`turn-<n>` 键相同），这里不自动重放。
-    if let Ok(store) = crate::agent::turn_checkpoint::TurnCheckpointStore::open_default() {
-        let running = store.list_running();
-        if !running.is_empty() {
-            tracing::warn!(
-                target: "marguerite.turn_checkpoint",
-                count = running.len(),
-                "发现未完成回合断点：同一回合重试时将从断点续跑（已发生副作用不重放）"
-            );
+    match crate::agent::turn_checkpoint::TurnCheckpointStore::open_default() {
+        Ok(store) => {
+            let running = store.list_running();
+            if !running.is_empty() {
+                tracing::warn!(
+                    target: "marguerite.turn_checkpoint",
+                    count = running.len(),
+                    "发现未完成回合断点：同一回合重试时将从断点续跑（已发生副作用不重放）"
+                );
+            }
         }
+        Err(e) => tracing::warn!(
+            target: "marguerite.turn_checkpoint",
+            err = %e,
+            "回合断点存储打开失败，本次无法诊断未完成回合"
+        ),
     }
 
     // 工具失败防线：启动即初始化账本（仅开关开启时）。
@@ -438,19 +456,43 @@ async fn api_health(State(state): State<Arc<GatewayState>>) -> impl IntoResponse
 /// 侧车离线（纯 Rust 托管，即打包环境）时回 501，于是**每次页面加载都在浏览器控制台
 /// 留下一条 501**（真机实测 25 次导航 = 25 条）。
 ///
-/// 修法：本路由**先问侧车**（保持双引擎下更新检查的真值不回退），侧车不可用/不支持时
-/// 如实回一份「本部署无更新通道」的契约（`available:false`），前端据此不显示横幅、
-/// 也不再有 501 噪声。这不是伪造「无更新」，而是把「Rust 网关不承担更新检查」这一
-/// 事实显式化 —— 更新由桌面壳或侧车负责。
+/// 修法：本路由**先问侧车**（保持双引擎下更新检查的真值不回退）。只有侧车未注册，
+/// 或明确回答 404/501（没有该能力）时，才回「本部署无更新通道」。侧车传输失败与
+/// 4xx/5xx 必须原样失败，不能伪装成 `available:false` —— 前端会把后者当成一次
+/// 成功的「无更新」检查并清除已知更新提示，而对非 2xx 会保留最后已知状态。
 async fn api_system_update(
     State(state): State<Arc<GatewayState>>,
     uri: axum::http::Uri,
     headers: HeaderMap,
 ) -> Response {
-    if let Some(resp) = crate::gateway::sidecar_proxy::forward_get(&state, &uri, &headers).await {
-        if resp.status().is_success() {
-            return resp;
+    // 本路由独立注册、不经 api_proxy 的鉴权：缺这道校验时本机任意进程可零凭据
+    // 触发侧车更新检查。与 api_proxy 同一 token 口径，fail-closed。
+    if !auth::rest_authorized(&headers, Some(&uri), &state.token) {
+        return (
+            StatusCode::UNAUTHORIZED,
+            axum::Json(serde_json::json!({
+                "error": "UNAUTHORIZED",
+                "code": "UNAUTHORIZED",
+                "message": "缺少或错误的本地网关 token",
+            })),
+        )
+            .into_response();
+    }
+    match crate::gateway::sidecar_proxy::forward_get(&state, &uri, &headers).await {
+        Some(resp) if update_status_indicates_missing_capability(resp.status()) => {}
+        Some(resp) => return resp,
+        None if py_sidecar().is_some() => {
+            return (
+                StatusCode::BAD_GATEWAY,
+                axum::Json(serde_json::json!({
+                    "ok": false,
+                    "error": "update_check_unavailable",
+                    "message": "更新通道已注册，但侧车请求失败；本次未能完成更新检查。",
+                })),
+            )
+                .into_response();
         }
+        None => {}
     }
     (
         StatusCode::OK,
@@ -463,6 +505,11 @@ async fn api_system_update(
         })),
     )
         .into_response()
+}
+
+/// 仅 404/501 表示侧车没有更新检查能力；其它状态都属于必须透传的真实结果。
+fn update_status_indicates_missing_capability(status: StatusCode) -> bool {
+    matches!(status, StatusCode::NOT_FOUND | StatusCode::NOT_IMPLEMENTED)
 }
 
 /// 未实现的 `/api/*` 端点：**明确**回 501 + JSON，而不是落进 SPA 静态回退。
@@ -893,9 +940,14 @@ fn parse_origin(value: &str) -> Option<OriginParts> {
         // IPv6 字面量：`[::1]` 或 `[::1]:8080`。
         let end = rest_ipv6.find(']')?;
         let host = format!("[{}]", &rest_ipv6[..end]);
-        let port = rest_ipv6[end + 1..]
-            .strip_prefix(':')
-            .and_then(|p| p.parse().ok());
+        let suffix = &rest_ipv6[end + 1..];
+        let port = if suffix.is_empty() {
+            None
+        } else {
+            // `]` 后只能是可选的 `:port`；旧写法把 `[::1]attacker` 当成
+            // 无端口 IPv6，错误命中回环白名单。
+            Some(suffix.strip_prefix(':')?.parse().ok()?)
+        };
         (host, port)
     } else if let Some((host, port)) = authority.rsplit_once(':') {
         if host.is_empty() {
@@ -977,7 +1029,17 @@ async fn await_connect(socket: &mut WebSocket, state: &GatewayState) -> bool {
                     continue;
                 }
                 let id = frame.id.unwrap_or_default();
-                let params = parse_connect_params(&frame.params);
+                let params = match parse_connect_params(&frame.params) {
+                    Ok(params) => params,
+                    Err(message) => {
+                        let err = RpcError::new("INVALID_REQUEST", message);
+                        let frame = err_frame(&id, &err).to_string();
+                        if let Err(e) = send_text(socket, &frame).await {
+                            tracing::debug!(err = %e, "协议参数错误响应发送失败");
+                        }
+                        return false;
+                    }
+                };
                 // F-T4-01（P0）修复：token **已配置**（`state.token` 非空）时强制校验——
                 // 缺失 token 与错误 token 走同一条 UNAUTHORIZED 拒绝路径。
                 //
@@ -1000,9 +1062,28 @@ async fn await_connect(socket: &mut WebSocket, state: &GatewayState) -> bool {
                 if !token_ok {
                     let err = RpcError::unauthorized();
                     let frame = err_frame(&id, &err).to_string();
-                    let _ = send_text(socket, &frame).await;
+                    if let Err(e) = send_text(socket, &frame).await {
+                        tracing::debug!(err = %e, "未授权响应发送失败");
+                    }
                     tracing::warn!("网关连接被拒绝：token 校验失败");
                     audit_ws_rejection("ws.connect", "loopback", "unauthorized");
+                    return false;
+                }
+                // 只有在客户端声明的范围包含本服务端版本时才能发 HelloOk。
+                // 此前 min/max 被解析后完全未使用，任何不兼容客户端都会收到 ok:true。
+                let server_protocol = crate::gateway::protocol::PROTOCOL_VERSION;
+                if params.min_protocol > server_protocol || params.max_protocol < server_protocol {
+                    let err = RpcError::new(
+                        "INVALID_REQUEST",
+                        format!(
+                            "不支持的协议版本范围：客户端 {}..={}，服务端版本 {}",
+                            params.min_protocol, params.max_protocol, server_protocol
+                        ),
+                    );
+                    let frame = err_frame(&id, &err).to_string();
+                    if let Err(e) = send_text(socket, &frame).await {
+                        tracing::debug!(err = %e, "协议版本拒绝响应发送失败");
+                    }
                     return false;
                 }
                 // 握手成功：回 HelloOk
@@ -1252,7 +1333,7 @@ async fn serve_rel(
         )
             .into_response();
         set_cache_policy(&mut resp, &file);
-        maybe_inject_index(&mut resp, state, accept_language);
+        maybe_inject_index(&mut resp, state, accept_language, &file);
         return resp;
     }
 
@@ -1275,7 +1356,7 @@ async fn serve_rel(
                     .into_response();
                 resp.headers_mut()
                     .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
-                maybe_inject_index(&mut resp, state, accept_language);
+                maybe_inject_index(&mut resp, state, accept_language, &index);
                 resp
             }
             // WebUI 产物整体缺失（index.html 都读不到）：**不再回空白 404**，
@@ -1452,7 +1533,12 @@ fn escape_html_attr(value: &str) -> String {
 /// 首屏语言按 [`resolve_ui_locale`] 解析（配置钉死 > Accept-Language > en）并同时写进
 /// `data-locale` 与 `<html lang>`。**不再硬编码 `zh-Hans`**：旧实现让英语浏览器首访
 /// 也被强制中文，与 pyengine 网关契约不一致（也是 webui e2e 语言不确定的根因）。
-fn maybe_inject_index(resp: &mut Response, state: &GatewayState, accept_language: Option<&str>) {
+fn maybe_inject_index(
+    resp: &mut Response,
+    state: &GatewayState,
+    accept_language: Option<&str>,
+    served_file: &Path,
+) {
     if resp
         .headers()
         .get(header::CONTENT_TYPE)
@@ -1460,8 +1546,9 @@ fn maybe_inject_index(resp: &mut Response, state: &GatewayState, accept_language
     {
         return;
     }
-    let path = state.webui_dir.join("index.html");
-    let Ok(raw) = std::fs::read_to_string(&path) else {
+    // 必须改写本次实际 served 的文件。旧实现无论请求哪个 HTML 都重读并替换成
+    // 根 index.html，导致同目录的其它 HTML 文档被静默换壳。
+    let Ok(raw) = std::fs::read_to_string(served_file) else {
         return;
     };
     // ⚠️ The id MUST be `Marguerite-data`: that is what every frontend consumer
@@ -1605,7 +1692,7 @@ async fn control_ui_security_headers_layer(
 /// - `/api/health` 永远豁免：限流不得影响存活探测（生存性优先，见 R61 的看门狗教训）；
 /// - WS 升级（`/ws`）与 `/control/*` 静态资源根本不走该中间件的路径集合。
 fn rate_limit_applies(path: &str) -> bool {
-    path.starts_with("/api") && path != "/api/health"
+    is_at_or_below(path, "/api") && path != "/api/health"
 }
 
 /// W3.4：生产限流。超限回 HTTP 429 + `rate_limit::RateLimitError` 的 JSON-RPC 错误体。
@@ -1757,6 +1844,75 @@ mod tests {
     use crate::gateway::protocol::PROTOCOL_VERSION;
     use futures_util::SinkExt;
     use std::net::SocketAddr;
+
+    #[test]
+    fn update_fallback_only_covers_missing_sidecar_capability() {
+        assert!(update_status_indicates_missing_capability(
+            StatusCode::NOT_FOUND
+        ));
+        assert!(update_status_indicates_missing_capability(
+            StatusCode::NOT_IMPLEMENTED
+        ));
+        for status in [
+            StatusCode::UNAUTHORIZED,
+            StatusCode::BAD_GATEWAY,
+            StatusCode::SERVICE_UNAVAILABLE,
+            StatusCode::INTERNAL_SERVER_ERROR,
+        ] {
+            assert!(
+                !update_status_indicates_missing_capability(status),
+                "{status} 是真实失败，不得伪装成无更新通道"
+            );
+        }
+    }
+
+    /// `/api/system/update` 独立注册、不经 api_proxy：必须自带 token 校验，
+    /// 否则本机任意进程可零凭据触发侧车更新检查。
+    #[tokio::test]
+    async fn test_system_update_requires_gateway_token() {
+        let state = Arc::new(GatewayState {
+            config: Config::default(),
+            bus: EventBus::default(),
+            token: "api-probe-token".to_string(),
+            started_at: Instant::now(),
+            webui_dir: test_webui_dir(),
+            rate_limiter: std::sync::Arc::new(crate::gateway::rate_limit::RateLimiter::new(
+                crate::gateway::rate_limit::BucketConfig::new(240, 40.0),
+                crate::gateway::rate_limit::BucketConfig::new(240, 40.0),
+            )),
+            rate_limit_enabled: false,
+        });
+        let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+            .await
+            .unwrap();
+        let addr = listener.local_addr().unwrap();
+        let router = build_router(Arc::clone(&state));
+        tokio::spawn(async move {
+            axum::serve(listener, router).await.unwrap();
+        });
+
+        // 无 token → 401（fail-closed，不得触达侧车/更新逻辑）
+        let unauth = http_request(addr, "GET", "/api/system/update", None).await;
+        assert!(
+            unauth.starts_with("HTTP/1.1 401"),
+            "匿名更新检查应 401: {unauth}"
+        );
+        assert!(unauth.contains("\"code\":\"UNAUTHORIZED\""), "{unauth}");
+
+        // 错误 token → 同样 401
+        let wrong =
+            http_request_auth(addr, "GET", "/api/system/update", None, "wrong-token").await;
+        assert!(
+            wrong.starts_with("HTTP/1.1 401"),
+            "错误 token 应 401: {wrong}"
+        );
+
+        // 正确 token → 200（单测进程未注册侧车，如实回「无更新通道」）
+        let ok =
+            http_request_auth(addr, "GET", "/api/system/update", None, "api-probe-token").await;
+        assert!(ok.starts_with("HTTP/1.1 200"), "合法请求应 200: {ok}");
+        assert!(ok.contains("\"available\":false"), "{ok}");
+    }
 
     #[test]
     fn test_traversal_detection() {
@@ -1921,6 +2077,9 @@ mod tests {
     /// 该 session key 名下，`off` 能清除。
     #[tokio::test]
     async fn test_elevated_mode_endpoint_has_real_semantics() {
+        // 读进程级提权台账；不持串行闸时，另一个用例把全局默认档位设成
+        // full/bypass 的窗口里，这里的 skips_approval_for 会被误判为 true。
+        let _serial = crate::tests::test_serialization::lock().await;
         let state = Arc::new(GatewayState {
             config: Config::default(),
             bus: EventBus::default(),
@@ -2891,6 +3050,49 @@ mod tests {
         }
     }
 
+    #[tokio::test]
+    async fn e2e_ws_rejects_invalid_or_incompatible_protocol_before_hello() {
+        let (addr, state) = spawn_gateway().await;
+        for params in [
+            serde_json::json!({
+                "minProtocol": 4,
+                "maxProtocol": 4,
+                "auth": { "token": state.token.clone() }
+            }),
+            serde_json::json!({
+                "minProtocol": 1,
+                "maxProtocol": 2,
+                "auth": { "token": state.token.clone() }
+            }),
+            serde_json::json!({
+                "minProtocol": "3",
+                "maxProtocol": 3,
+                "auth": { "token": state.token.clone() }
+            }),
+        ] {
+            let (mut ws, _challenge) = connect_ws(addr).await;
+            ws.send(tokio_tungstenite::tungstenite::Message::Text(
+                serde_json::json!({
+                    "type": "req",
+                    "id": "proto-check",
+                    "method": "connect",
+                    "params": params,
+                })
+                .to_string(),
+            ))
+            .await
+            .unwrap();
+            let raw = ws.next().await.unwrap().unwrap();
+            let response: serde_json::Value = serde_json::from_str(raw.to_text().unwrap()).unwrap();
+            assert_eq!(
+                response["ok"], false,
+                "不得对不兼容握手回 HelloOk: {response}"
+            );
+            assert_eq!(response["error"]["code"], "INVALID_REQUEST");
+            assert!(response.get("protocol").is_none());
+        }
+    }
+
     /// F-T4-01（P0）四态矩阵：token 已配置时的三种连接形态 + token 未配置的
     /// 开箱即用放行。修复前「已配置 + 无 token」被 `unwrap_or(true)` 放行
     /// （QA 实测 `ok=True`），本用例把该态钉死在拒绝上。
@@ -3143,6 +3345,21 @@ mod tests {
         );
     }
 
+    #[test]
+    fn ws_origin_rejects_ipv6_authority_suffix_garbage() {
+        let none: Vec<String> = Vec::new();
+        for malformed in [
+            "http://[::1]attacker.example",
+            "http://[::1]:18790 trailing",
+            "http://[::1]::18790",
+        ] {
+            assert!(
+                !ws_origin_allowed(Some(malformed), &none),
+                "畸形 IPv6 authority 不得命中回环白名单: {malformed}"
+            );
+        }
+    }
+
     #[tokio::test]
     async fn e2e_static_serves_index_with_injection_and_guards_traversal() {
         let (addr, _state) = spawn_gateway().await;
@@ -3197,6 +3414,27 @@ mod tests {
         assert!(
             !missing_asset.contains(r#"<div id="app">"#),
             "资产 404 不应包含 SPA 页面: {missing_asset}"
+        );
+    }
+
+    #[tokio::test]
+    async fn e2e_non_index_html_is_not_replaced_by_spa_index() {
+        let (addr, state) = spawn_gateway().await;
+        std::fs::write(
+            state.webui_dir.join("secondary.html"),
+            "<!doctype html><html><head><title>secondary</title></head><body>secondary-document-marker</body></html>",
+        )
+        .unwrap();
+
+        let page = http_get_raw(addr, "/control/secondary.html").await;
+        assert!(page.contains("200 OK"), "{page}");
+        assert!(
+            page.contains("secondary-document-marker"),
+            "其它 HTML 必须保留自己的响应体，不得被根 index 替换: {page}"
+        );
+        assert!(
+            !page.contains("Marguerite-data"),
+            "不带 SPA 挂载点的普通 HTML 不应被注入控制台元数据: {page}"
         );
     }
 
@@ -3731,5 +3969,15 @@ mod rate_limit_surface_tests {
         assert!(!rate_limit_applies("/ws"));
         assert!(!rate_limit_applies("/control/"));
         assert!(!rate_limit_applies("/control/static/app.js"));
+    }
+
+    #[test]
+    fn limiter_does_not_cover_api_prefix_lookalikes() {
+        for path in ["/apix", "/apiary", "/api-v2/config"] {
+            assert!(
+                !rate_limit_applies(path),
+                "只有 /api 及其子路径应限流，普通前缀相似路径不受误伤: {path}"
+            );
+        }
     }
 }

@@ -292,11 +292,23 @@ pub fn extract_ax_nodes(result: &Value) -> Vec<AxNodeBrief> {
         }
         let bb = node.get("boundingBox");
         let bbox = if let Some(bb) = bb {
-            let x = bb.get(0).and_then(|v| v.as_f64()).unwrap_or(0.0);
-            let y = bb.get(1).and_then(|v| v.as_f64()).unwrap_or(0.0);
-            let w = bb.get(2).and_then(|v| v.as_f64()).unwrap_or(0.0);
-            let h = bb.get(3).and_then(|v| v.as_f64()).unwrap_or(0.0);
-            [x, y, w, h]
+            if bb.is_object() {
+                // CDP DOM.Rect 的标准形状是 {x,y,width,height}，不是位置数组。
+                [
+                    bb.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0),
+                    bb.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0),
+                    bb.get("width").and_then(|v| v.as_f64()).unwrap_or(0.0),
+                    bb.get("height").and_then(|v| v.as_f64()).unwrap_or(0.0),
+                ]
+            } else {
+                // 兼容早期测试与少数桥接实现输出的 [x,y,width,height]。
+                [
+                    bb.get(0).and_then(|v| v.as_f64()).unwrap_or(0.0),
+                    bb.get(1).and_then(|v| v.as_f64()).unwrap_or(0.0),
+                    bb.get(2).and_then(|v| v.as_f64()).unwrap_or(0.0),
+                    bb.get(3).and_then(|v| v.as_f64()).unwrap_or(0.0),
+                ]
+            }
         } else {
             [0.0; 4]
         };
@@ -435,6 +447,22 @@ mod tests {
         assert_eq!(nodes[0].backend_node_id, 11);
         assert_eq!(nodes[0].bbox, [1.0, 2.0, 80.0, 32.0]);
         assert_eq!(nodes[1].role, "textbox");
+    }
+
+    #[test]
+    fn extract_ax_nodes_reads_standard_dom_rect_object() {
+        let result: Value = serde_json::from_str(
+            r#"{"nodes":[{
+                "role":{"value":"button"},
+                "name":{"value":"确定"},
+                "backendDOMNodeId":21,
+                "boundingBox":{"x":10,"y":20,"width":120,"height":40}
+            }]}"#,
+        )
+        .unwrap();
+        let nodes = extract_ax_nodes(&result);
+        assert_eq!(nodes.len(), 1);
+        assert_eq!(nodes[0].bbox, [10.0, 20.0, 120.0, 40.0]);
     }
 
     #[test]

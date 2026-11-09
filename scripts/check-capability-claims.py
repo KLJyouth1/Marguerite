@@ -973,11 +973,8 @@ def main() -> int:
     # the ledger's own vocabulary (合计, the `···` section labels) is Chinese, and on
     # Windows an un-reconfigured stdout would write those bytes in the console's cp936
     # while every log reader downstream assumes UTF-8 (AGENTS.md §4 has this exact trap)
-    try:
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
-    except (OSError, ValueError):
-        pass
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     if "--self-test" in sys.argv[1:]:
         return self_test()
     # The mask layer IS the verdict's trustworthiness: a mask that over-blanks real
@@ -990,15 +987,18 @@ def main() -> int:
         return mask_code
     if not REGISTRY.is_file():
         print(f"[FAIL] registry not found: {REGISTRY}")
+        print("SCANNED=0")
         return 2
     registry_text = read(REGISTRY)
     caps = parse_capabilities(registry_text)
     if len(caps) < 50:
         print(f"[FAIL] parsed only {len(caps)} cap!() rows -- parser broke, not a pass")
+        print("SCANNED=0")
         return 2
 
     if not CHARTER.is_file():
         print(f"[FAIL] master charter not found: {CHARTER}")
+        print("SCANNED=0")
         return 2
     try:
         charter_text = read(CHARTER)
@@ -1008,6 +1008,7 @@ def main() -> int:
         if binding:
             for problem in binding:
                 print(f"[FAIL] {problem}")
+            print("SCANNED=0")
             return 2
         external_docs = yaml_json(f9_block, "external_docs")
         allowlist = yaml_json(f9_block, "allowlist")
@@ -1026,6 +1027,7 @@ def main() -> int:
         routing_problems = p11_problems(read(routing_path), p11_block)
     except (ValueError, json.JSONDecodeError) as exc:
         print(f"[FAIL] charter gate configuration is unreadable: {exc}")
+        print("SCANNED=0")
         return 2
 
     # the ledger axis runs first: if the registry cannot count its own DSH rows, the
@@ -1036,9 +1038,11 @@ def main() -> int:
     if not measurable:
         print("[SKIP] not verified: the DSH ledger block is absent or unreadable, "
               "so nobody counted its counts", file=sys.stderr)
+        print("SCANNED=0")
         return 2
 
     rust_files = sorted(p for p in SRC_ROOT.rglob("*.rs") if p.is_file())
+    print(f"SCANNED={len(rust_files)}")
     if len(rust_files) < 100:
         print(f"[FAIL] found only {len(rust_files)} .rs under {SRC_ROOT}")
         return 2

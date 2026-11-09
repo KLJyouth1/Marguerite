@@ -17,6 +17,10 @@ const METHODS: &[(&str, &str)] = &[
     ("ops.inspect_process", "inspect_process"),
 ];
 
+/// Extra map slots reserved by `request_from_params` for injected fields:
+/// the gateway-controlled `operation` and the `process` -> `path` alias.
+const RESERVED_REQUEST_FIELDS: usize = 2;
+
 /// Dispatch one supported `ops.*` method through the injected executor.
 ///
 /// `None` means this is not an ops method and lets the outer gateway continue
@@ -81,11 +85,10 @@ pub fn dispatch(method: &str, params: &Value) -> Option<Result<Value, RpcError>>
 ///   [`ReadOnlyRequest::validate`] (unsafe-path rejection), the write-op block,
 ///   and [`redact_credentials`] (no `credential_ref`/secret leak) all apply.
 ///
-/// The transport is only built from an address that already passed
-/// [`crate::ops::resolver::reject_shell_metachar`] inside `resolve_address`, so
-/// a shell-metachar injection is impossible here. If the host address is absent
-/// for a per-host op, the executor returns the standard structured error instead
-/// of ssh-ing anywhere.
+/// The transport is only built from a configured registry address that already
+/// passed [`crate::ops::resolver::reject_shell_metachar`] inside `resolve_address`,
+/// so a shell-metachar injection is impossible here. Missing, unregistered, or
+/// malformed hosts return a structured error before any transport is built.
 pub fn dispatch_with_config(
     method: &str,
     params: &Value,
@@ -110,18 +113,37 @@ pub fn dispatch_with_config(
         return dispatch_with_executor(method, params, &executor);
     }
 
-    // Per-host read-only ops: resolve the target host from params, build a real
-    // system transport for *that* host. Unresolvable/absent host → structured
-    // error (never ssh to a wrong host).
-    let address = params
-        .get("host")
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|s| !s.is_empty());
-    let target = address.and_then(|a| crate::ops::resolver::resolve_address(a).ok());
-    let executor = crate::ops::build_system_transport(&target.unwrap_or_else(default_target));
-    let executor = crate::ops::SshOpsExecutor::with_hosts(executor, hosts);
-    dispatch_with_executor(method, params, &executor)
+    // Unknown/write operations are rejected before an executor is invoked; do
+    // not even construct a host transport for them.
+    let Some(operation) = operation else {
+        return dispatch(method, params);
+    };
+
+    // The WebUI sends the configured host id. Resolve that id (or a registered
+    // address for backwards compatibility) back to the registry entry so the
+    // request, credential reference, and SSH transport all describe the same
+    // host. Unknown or malformed hosts fail before any localhost fallback.
+    let request = match request_from_config_params(operation, params, &hosts) {
+        Ok(request) => request,
+        Err(error) => return Some(Err(to_rpc_error(error))),
+    };
+    let Some(host) = request.host.as_ref() else {
+        return Some(Err(to_rpc_error(OpsError::invalid(
+            "host is required for this operation",
+        ))));
+    };
+    let target = match crate::ops::resolver::resolve_address(&host.address) {
+        Ok(target) => target,
+        Err(error) => return Some(Err(to_rpc_error(error))),
+    };
+    let executor =
+        crate::ops::SshOpsExecutor::with_hosts(crate::ops::build_system_transport(&target), hosts);
+    Some(
+        executor
+            .execute(&request)
+            .map(serialize_response)
+            .map_err(to_rpc_error),
+    )
 }
 
 /// Fallback `SshTarget` (localhost) used only to satisfy the transport
@@ -139,11 +161,48 @@ fn default_target() -> crate::deploy::ssh::target::SshTarget {
         })
 }
 
+fn request_from_config_params(
+    operation: &str,
+    params: &Value,
+    hosts: &[crate::ops::HostRef],
+) -> Result<ReadOnlyRequest, OpsError> {
+    let object = params
+        .as_object()
+        .ok_or_else(|| OpsError::invalid("params must be an object"))?;
+    let selector = object
+        .get("host")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| OpsError::invalid("host is required for this operation"))?;
+    let host = hosts
+        .iter()
+        .find(|host| host.id == selector)
+        .or_else(|| hosts.iter().find(|host| host.address == selector))
+        .ok_or_else(|| OpsError::invalid("host is not present in the configured registry"))?;
+
+    let mut normalized = object.clone();
+    normalized.insert(
+        "host".into(),
+        serde_json::to_value(host).map_err(|_| OpsError::invalid("invalid configured host"))?,
+    );
+    request_from_params(operation, &Value::Object(normalized))
+}
+
 fn request_from_params(operation: &str, params: &Value) -> Result<ReadOnlyRequest, OpsError> {
     let object = params
         .as_object()
         .ok_or_else(|| OpsError::invalid("params must be an object"))?;
-    let mut input = Map::with_capacity(object.len() + 1);
+    let process = (operation == "inspect_process")
+        .then(|| object.get("process"))
+        .flatten();
+    if process.is_some() && object.contains_key("path") {
+        return Err(OpsError::invalid(
+            "process and path are aliases; provide only one",
+        ));
+    }
+
+    let mut input = Map::with_capacity(object.len() + RESERVED_REQUEST_FIELDS);
     for (key, value) in object {
         // The operation is selected by the authenticated gateway method, not
         // by user input, so a conflicting field is rejected rather than used.
@@ -152,7 +211,13 @@ fn request_from_params(operation: &str, params: &Value) -> Result<ReadOnlyReques
                 "operation is controlled by gateway method",
             ));
         }
+        if key == "process" && operation == "inspect_process" {
+            continue;
+        }
         input.insert(key.clone(), value.clone());
+    }
+    if let Some(process) = process {
+        input.insert("path".into(), process.clone());
     }
     input.insert("operation".into(), Value::String(operation.into()));
     let request: ReadOnlyRequest = serde_json::from_value(Value::Object(input))
@@ -293,6 +358,50 @@ mod tests {
         // credential_ref 绝不跨响应边界泄露
         assert!(!result.to_string().contains("cred-ref"));
         assert!(!result.to_string().contains("credential_ref"));
+    }
+
+    #[test]
+    fn configured_host_id_binds_the_registry_entry_and_process_alias() {
+        let hosts =
+            vec![crate::ops::HostRef::new("node-1", "deploy@10.0.0.5:22", "cred-ref-1").unwrap()];
+        let request = request_from_config_params(
+            "inspect_process",
+            &serde_json::json!({ "host": "node-1", "process": "python" }),
+            &hosts,
+        )
+        .expect("registered host id and WebUI process field must deserialize");
+        let host = request.host.as_ref().expect("resolved host");
+        assert_eq!(host.id, "node-1");
+        assert_eq!(host.address, "deploy@10.0.0.5:22");
+        assert_eq!(host.credential_ref, "cred-ref-1");
+        assert_eq!(request.path.as_deref(), Some("python"));
+
+        let by_address = request_from_config_params(
+            "status",
+            &serde_json::json!({ "host": "deploy@10.0.0.5:22" }),
+            &hosts,
+        )
+        .expect("registered address remains accepted");
+        assert_eq!(
+            by_address.host.as_ref().map(|host| host.id.as_str()),
+            Some("node-1")
+        );
+    }
+
+    #[test]
+    fn unregistered_or_missing_host_fails_before_transport_resolution() {
+        let hosts =
+            vec![crate::ops::HostRef::new("node-1", "deploy@10.0.0.5:22", "cred-ref-1").unwrap()];
+        for params in [
+            serde_json::json!({}),
+            serde_json::json!({ "host": "root@localhost:22" }),
+            serde_json::json!({ "host": "not-configured" }),
+        ] {
+            let error = request_from_config_params("status", &params, &hosts)
+                .expect_err("host must come from the configured registry");
+            assert_eq!(error.code, crate::ops::OPS_INVALID_REQUEST);
+            assert!(!error.message.contains("cred-ref-1"));
+        }
     }
 
     #[test]

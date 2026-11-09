@@ -229,6 +229,10 @@ class HeartbeatService:
             if kind == "done":
                 done_text_present, done_text = done_text_snapshot(event)
                 continue
+            if kind == "error":
+                message = getattr(event, "message", "") or "heartbeat turn failed"
+                code = getattr(event, "code", "")
+                raise RuntimeError(f"{message} ({code})" if code else message)
             if kind not in {"state_change", "tool_use_start", "tool_result"}:
                 text = getattr(event, "text", "")
                 if text:

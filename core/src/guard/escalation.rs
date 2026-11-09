@@ -204,7 +204,7 @@ impl EscalationPolicy {
             EscalationTrigger::Timeout => 3,
             EscalationTrigger::BudgetExceeded => 2,
         };
-        let reason = build_reason(primary, signal, self.cost_budget_usd);
+        let reason = build_reason(primary, signal, self.step_timeout_secs, self.cost_budget_usd);
         let context = json!({
             "operation": signal.operation,
             "triggers": triggers.iter().map(|t| t.as_str()).collect::<Vec<_>>(),
@@ -238,6 +238,7 @@ impl EscalationPolicy {
 fn build_reason(
     primary: EscalationTrigger,
     signal: &EscalationSignal,
+    step_timeout_secs: u64,
     cost_budget_usd: f64,
 ) -> String {
     match primary {
@@ -253,7 +254,7 @@ fn build_reason(
             "操作「{}」耗时 {:.1}s，超过护栏阈值 {:.0}s，需确认是否继续等待",
             signal.operation,
             signal.elapsed.as_secs_f64(),
-            signal.elapsed.as_secs(),
+            step_timeout_secs,
         ),
         EscalationTrigger::BudgetExceeded => format!(
             "操作「{}」预计成本 ${:.2} 超出预算上限 ${:.2}，需确认是否继续",
@@ -321,6 +322,20 @@ mod tests {
         let (decision, event) = policy.evaluate(&signal);
         assert_eq!(decision, EscalationDecision::NeedsEscalation);
         assert_eq!(event.unwrap().trigger, EscalationTrigger::Timeout);
+    }
+
+    #[test]
+    fn timeout_reason_uses_the_configured_threshold_not_elapsed_time() {
+        let policy = EscalationPolicy {
+            step_timeout_secs: 7,
+            ..Default::default()
+        };
+        let mut signal = default_signal();
+        signal.elapsed = Duration::from_secs(8);
+        let (_, event) = policy.evaluate(&signal);
+        let reason = event.unwrap().reason;
+        assert!(reason.contains("阈值 7s"), "{reason}");
+        assert!(!reason.contains("阈值 120s"), "{reason}");
     }
 
     #[test]

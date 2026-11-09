@@ -315,6 +315,8 @@ class VideoMerger:
             ]
             subprocess.run(cmd_final, capture_output=True, check=True)
 
+            if not os.path.isfile(output_path) or os.path.getsize(output_path) <= 0:
+                raise RuntimeError("输出文件生成失败")
             return True
 
         finally:

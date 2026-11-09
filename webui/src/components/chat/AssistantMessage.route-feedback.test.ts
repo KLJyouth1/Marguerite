@@ -119,4 +119,12 @@ describe('AssistantMessage routing feedback buttons', () => {
     expect(up.title).toBe(i18n.global.t('chat.routeFeedback.upEnsemble'))
     app.unmount()
   })
+
+  it('shows an automatic effort upgrade reason on the assistant bubble', async () => {
+    const { app, el } = await mountMessage(
+      assistantMessage({ effortNotice: '因命中长任务升档为深度思考' }),
+    )
+    expect(el.textContent).toContain('因命中长任务升档为深度思考')
+    app.unmount()
+  })
 })

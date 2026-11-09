@@ -109,6 +109,15 @@ def main() -> int:
     n_errors = int(errors.group(1)) if errors else 0
     n_skipped = int(skipped.group(1)) if skipped else 0
 
+    if result.returncode != 0 and not causes and not n_errors:
+        print(f"[FAIL] pytest collection exited {result.returncode} without a parsed error summary", file=sys.stderr)
+        print(footer, file=sys.stderr)
+        return 1
+    if collected is None:
+        print("[FAIL] no pytest collection count was printed -- cannot verify", file=sys.stderr)
+        print(footer, file=sys.stderr)
+        return 2
+
     if causes or n_errors:
         print(f"[FAIL] {len(causes) or n_errors} collection error(s) in pyengine/tests")
         for path, cause in causes:

@@ -6,9 +6,9 @@ const MOBILE_VIEWPORT = { width: 390, height: 844 }
 async function openMobileChat(page: Page) {
   await page.setViewportSize(MOBILE_VIEWPORT)
   await page.goto(CONTROL_URL + 'chat')
-  await page.waitForSelector('.conn-pill', { timeout: 10000 })
-  // 旧选择器 .conn-pill.connected 已改名为 readiness state 类，改为 .ready 类断言。
-  await page.waitForSelector('.conn-pill.ready', { timeout: 10000 }).catch(() => {})
+  await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
+  // 芯片自 0716efd7 起为 .status-band__chip--conn；就绪态由根 .status-band 的 data-connection 表达。
+  await page.waitForSelector('.status-band[data-connection="ready"] .status-band__chip--conn', { timeout: 10000 }).catch(() => {})
 }
 
 test.describe('Mobile bottom tab bar', () => {
@@ -110,7 +110,7 @@ test.describe('Mobile bottom tab bar', () => {
   test('the chat composer sits above the tab bar, not behind it', async ({ page }) => {
     await page.setViewportSize(MOBILE_VIEWPORT)
     await page.goto(CONTROL_URL + 'chat/new')
-    await page.waitForSelector('.conn-pill', { timeout: 10000 })
+    await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
 
     const composer = page.locator('.chat-composer')
     await expect(composer).toBeVisible()
@@ -125,7 +125,7 @@ test.describe('Mobile bottom tab bar', () => {
   test('desktop shows no tab bar', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto(CONTROL_URL + 'chat')
-    await page.waitForSelector('.conn-pill', { timeout: 10000 })
+    await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
 
     await expect(page.locator('.mobile-tabbar')).toBeHidden()
   })

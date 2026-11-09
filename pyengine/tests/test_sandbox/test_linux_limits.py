@@ -49,3 +49,21 @@ def test_resource_preexec_from_policy_sets_cpu_and_pid_limits_without_address_sp
 
 def test_resource_preexec_from_policy_returns_none_without_limits() -> None:
     assert resource_preexec_from_policy({}) is None
+
+
+def test_resource_limit_failures_are_not_swallowed(monkeypatch) -> None:
+    fake_resource = SimpleNamespace(
+        RLIMIT_CPU=0,
+        RLIMIT_NPROC=1,
+        RLIM_INFINITY=-1,
+        getrlimit=lambda _resource_id: (_ for _ in ()).throw(OSError("rlimit unavailable")),
+    )
+    monkeypatch.setattr(
+        "opensquilla.sandbox.backend.linux_limits.resource",
+        fake_resource,
+    )
+    preexec = resource_preexec_from_policy({"cpuSeconds": 7})
+
+    assert preexec is not None
+    with pytest.raises(OSError, match="rlimit unavailable"):
+        preexec()

@@ -197,8 +197,10 @@ function stopValidationRequest() {
   void rpc.call('providers.validate.cancel', { requestId }, {
     queue: false,
     timeoutMs: 5000,
-  }).catch(() => {
+  }).catch((error) => {
     // 取消是尽力而为：后端任务本身也有超时兜底；不能让取消失败反过来卡住 UI。
+    // 但取消请求失败必须留痕，否则无法区分「已取消」与「仍在后台占用额度」。
+    console.warn('CustomProvidersSection: providers.validate.cancel failed', error)
   })
 }
 
@@ -296,7 +298,9 @@ function validateForm(): boolean {
       if (!['http:', 'https:'].includes(parsed.protocol)) {
         errors.baseUrl = t('settings.customProviders.errors.baseUrlScheme')
       }
-    } catch {
+    } catch (error) {
+      // 内联错误已通过 errors.baseUrl 展示；同时留痕便于定位非法 URL 来源。
+      console.warn('CustomProvidersSection: invalid baseUrl', error)
       errors.baseUrl = t('settings.customProviders.errors.baseUrlInvalid')
     }
   }

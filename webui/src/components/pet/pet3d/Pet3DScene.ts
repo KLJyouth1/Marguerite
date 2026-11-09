@@ -680,6 +680,14 @@ export class Pet3DScene {
       p.armR.rotation.z = 0.34 - pose.armLift * 0.85
     }
 
+    // 足部：computePose 以 -0.44 为站立基准，正增量才是抬脚；每帧从基准重算，禁止累加。
+    const footBaseL = (p.footL.userData.baseY as number | undefined) ?? p.footL.position.y
+    const footBaseR = (p.footR.userData.baseY as number | undefined) ?? p.footR.position.y
+    p.footL.userData.baseY = footBaseL
+    p.footR.userData.baseY = footBaseR
+    p.footL.position.y = footBaseL + pose.footPosYL + 0.44
+    p.footR.position.y = footBaseR + pose.footPosYR + 0.44
+
     // 影子随跳跃缩小变淡
     const jump = Math.max(0, this.jumpY)
     const s = 1 - Math.min(0.35, jump * 0.5)

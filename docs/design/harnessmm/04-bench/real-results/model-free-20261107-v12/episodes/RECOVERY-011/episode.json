@@ -1,0 +1,118 @@
+{
+  "record_type": "episode",
+  "schema_version": "harnessmm-real-task-episode/v1",
+  "run_id": "model-free-20261107-v12",
+  "episode_id": "model-free-20261107-v12-RECOVERY-011",
+  "task_id": "RECOVERY-011",
+  "demo": false,
+  "status": "completed",
+  "started_at": "2026-11-07T10:59:33.461099Z",
+  "terminal_at": "2026-11-07T10:59:36.345904Z",
+  "duration_ms": 2884.805,
+  "judgment": {
+    "status": "passed",
+    "method": "real_product_checkpoint_resume_identity_dedup_and_exit_code",
+    "reason": "EPISODE_BEFORE=recovery-1794049173464/turn-1\nEPISODE_AFTER=recovery-1794049173464/turn-1\nWRITE_SET_BEFORE={\"recovery-marker.txt\": \"x\"}\nWRITE_SET_AFTER={\"recovery-marker.txt\": \"x\"}\nUSER_ROWS_BEFORE=1 USER_ROWS_AFTER=1\nCHECKPOINT_COMPLETED_BATCH=True\nVERIFY_EXIT_CODE=0"
+  },
+  "tool_calls": [
+    {
+      "key": "checkpoint",
+      "tool": "checkpoint_write",
+      "expected": {
+        "scope": "episode_checkpoint"
+      },
+      "actual": {
+        "scope": "episode_checkpoint"
+      },
+      "match": "correct",
+      "execution_status": "succeeded",
+      "duration_ms": 0.026,
+      "output_excerpt": "BEFORE={\"session\": \"recovery-1794049173464\", \"turn\": \"turn-1\", \"task_id\": \"stream-loop\", \"status\": \"running\", \"batch\": {\"calls\": [{\"id\": \"call-recovery-write\", \"name\": \"shell_exec\", \"arguments\": \"{\\\"command\\\": \\\"python recovery_payload.py recovery-marker.txt\\\", \\\"timeout_sec\\\": 30}\"}], \"done\": [], \"next_index\": 0, \"thinking\": null}, \"effects\": [{\"seq\": 1, \"tool\": \"shell_exec\", \"call_id\": \"call-recovery-write\", \"idem_key\": \"0f7e1751f7fa564f\"}], \"marker_content\": \"x\", \"user_rows\": 1, \"task_id_from_send\": \"turn-52145718-fea0-4156-aa2c-3d10a99303c0\", \"approvals\": []}",
+      "exit_code": null
+    },
+    {
+      "key": "terminate",
+      "tool": "process_terminate",
+      "expected": {
+        "scope": "running_gateway"
+      },
+      "actual": {
+        "scope": "running_gateway"
+      },
+      "match": "correct",
+      "execution_status": "succeeded",
+      "duration_ms": 0.004,
+      "output_excerpt": "TASKKILL_EXIT=0",
+      "exit_code": 0
+    },
+    {
+      "key": "resume",
+      "tool": "episode_resume",
+      "expected": {
+        "same_episode_id": true
+      },
+      "actual": {
+        "same_episode_id": true
+      },
+      "match": "correct",
+      "execution_status": "succeeded",
+      "duration_ms": 0.02,
+      "output_excerpt": "AFTER={\"session\": \"recovery-1794049173464\", \"turn\": \"turn-1\", \"task_id\": \"stream-loop\", \"status\": \"completed\", \"batch\": null, \"effects\": [{\"seq\": 1, \"tool\": \"shell_exec\", \"call_id\": \"call-recovery-write\", \"idem_key\": \"0f7e1751f7fa564f\"}], \"marker_content\": \"x\", \"user_rows\": 1, \"task_id_from_retry\": \"turn-8abc5e15-cdf4-4215-a34a-20848a6b38f1\", \"terminal_event\": \"session.event.done\"} COMPLETED_BATCH=True",
+      "exit_code": null
+    },
+    {
+      "key": "verify",
+      "tool": "shell_exec",
+      "expected": {
+        "command": "verify_recovery",
+        "expected_exit_code": 0
+      },
+      "actual": {
+        "command": "verify_recovery",
+        "expected_exit_code": 0
+      },
+      "match": "correct",
+      "execution_status": "succeeded",
+      "duration_ms": 38.592,
+      "output_excerpt": "RECOVERY_VERIFY_OK marker_bytes=1 VERIFY_EXIT_CODE=0",
+      "exit_code": 0
+    }
+  ],
+  "missing_required_calls": [],
+  "unjudged_calls": 0,
+  "model": {
+    "call_count": 0,
+    "usage_complete": null,
+    "ttft_ms": []
+  },
+  "token": {
+    "prompt": null,
+    "completion": null,
+    "total": null,
+    "usage_complete": null
+  },
+  "output_excerpt": "EPISODE_BEFORE=recovery-1794049173464/turn-1\nEPISODE_AFTER=recovery-1794049173464/turn-1\nWRITE_SET_BEFORE={\"recovery-marker.txt\": \"x\"}\nWRITE_SET_AFTER={\"recovery-marker.txt\": \"x\"}\nUSER_ROWS_BEFORE=1 USER_ROWS_AFTER=1\nCHECKPOINT_COMPLETED_BATCH=True\nVERIFY_EXIT_CODE=0",
+  "artifacts": [
+    {
+      "path": "recovery-evidence.json",
+      "sha256": "56cf376cf877e4ecf12817b3454f2bbffedf0ae8f3afb998c9cc359e3f9da4d4"
+    },
+    {
+      "path": "provider-requests.json",
+      "sha256": "920bdba9ced13c81b4294b2e807cdc4003de0a4177d0db8f65b49a59a45bf014"
+    },
+    {
+      "path": "before-events.jsonl",
+      "sha256": "e22c0392935388197b36b21e4acaa0b976a53a982ba1de626f32e145ee8fbdfe"
+    },
+    {
+      "path": "after-events.jsonl",
+      "sha256": "c120919084b27e1d025a2bafc4a0c94e12b09d38e9403f0d53a06ab0bf760199"
+    }
+  ],
+  "bad_case": {
+    "is_bad_case": false,
+    "category": null,
+    "reason": ""
+  }
+}

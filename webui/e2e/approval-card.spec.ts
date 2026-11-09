@@ -67,7 +67,7 @@ async function mockApprovalsRoute(page: Page, getPending: () => MockApproval[]) 
 
 async function openMockedChat(page: Page) {
   await page.goto(CONTROL_URL + 'chat?session=' + encodeURIComponent(SESSION_KEY))
-  await page.waitForSelector('.conn-pill', { timeout: 10000 })
+  await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
 }
 
 test.describe('In-thread approval card (mocked snapshot)', () => {
@@ -280,8 +280,8 @@ test.describe('Approval flow (live gateway, Standard execution mode)', () => {
   test('blocked shell command surfaces a card; Allow once resumes the run', async ({ page }) => {
     test.slow()
     await page.goto(CONTROL_URL + 'chat/new')
-    // 旧选择器 .conn-pill.connected 已改名为 readiness state 类，改为 .ready 类断言。
-    await page.waitForSelector('.conn-pill.ready', { timeout: 15000 })
+    // 芯片自 0716efd7 起为 .status-band__chip--conn；就绪态由根 .status-band 的 data-connection 表达。
+    await page.waitForSelector('.status-band[data-connection="ready"] .status-band__chip--conn', { timeout: 15000 })
 
     const textarea = page.locator('.chat-textarea')
     // `rm` is on the shell warnlist, so this command blocks on approval; the
@@ -301,8 +301,8 @@ test.describe('Approval flow (live gateway, Standard execution mode)', () => {
   test('Deny terminates the command without scheduling another agent turn', async ({ page }) => {
     test.slow()
     await page.goto(CONTROL_URL + 'chat/new')
-    // 旧选择器 .conn-pill.connected 已改名为 readiness state 类，改为 .ready 类断言。
-    await page.waitForSelector('.conn-pill.ready', { timeout: 15000 })
+    // 芯片自 0716efd7 起为 .status-band__chip--conn；就绪态由根 .status-band 的 data-connection 表达。
+    await page.waitForSelector('.status-band[data-connection="ready"] .status-band__chip--conn', { timeout: 15000 })
 
     const textarea = page.locator('.chat-textarea')
     // Warnlisted command (see the Allow-once test): guaranteed to raise an approval.

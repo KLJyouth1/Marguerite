@@ -1,9 +1,11 @@
+const path = require('path');
+const REPO_ROOT = path.resolve(__dirname, '..', '..').replace(/\\/g, '/');
 // 打包脚本分析：package_app.cmd 如何组装 zip（pets 是否被复制）
 const fs = require('fs');
 const candidates = [
-  'D:/Downloads/Marguerite/scripts/package_app.cmd',
-  'D:/Downloads/Marguerite/scripts/package_app.cmd',
-  'D:/Downloads/Marguerite/gui/scripts/package_app.cmd',
+  REPO_ROOT + '/scripts/package_app.cmd',
+  REPO_ROOT + '/scripts/package_app.cmd',
+  REPO_ROOT + '/gui/scripts/package_app.cmd',
 ];
 for (const c of candidates) {
   if (fs.existsSync(c)) {

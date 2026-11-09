@@ -160,6 +160,9 @@ async def execute_with_timeout(job: CronJob, handler: HandlerFn) -> JobExecution
             execution.summary = result.summary[:500] if result.summary else None
             execution.session_key = result.session_key
             execution.delivery_status = result.delivery_status
+            if result.delivery_status == "failed":
+                execution.success = False
+                execution.error = result.summary or "handler failed"
         elif isinstance(result, tuple) and len(result) >= 2:
             execution.summary = result[0][:500] if isinstance(result[0], str) else None
             execution.session_key = result[1] or ""

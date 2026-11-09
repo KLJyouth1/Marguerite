@@ -437,6 +437,9 @@ def create_app() -> FastAPI:
 
     app.include_router(extended_router)
     app.include_router(license_router)
+    if settings.multitenant_enabled:
+        from .multitenant.api import router as multitenant_router
+        app.include_router(multitenant_router, prefix="/api/v1")
     app.mount("/admin", StaticFiles(directory=ROOT / "app" / "admin_static", html=True), name="admin-console")
     return app
 

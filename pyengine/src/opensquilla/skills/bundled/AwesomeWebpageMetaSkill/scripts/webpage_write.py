@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -10,6 +11,14 @@ from .webpage_source import (
     load_source_payload,
     missing_required_keys,
 )
+
+
+def write_with_backup(path, text):
+    backup_path = path.with_suffix(path.suffix + ".bak")
+    if path.is_file() and not backup_path.exists():
+        shutil.copy2(path, backup_path)
+    path.write_text(text, encoding="utf-8")
+
 
 workspace = Path(os.environ["WORKSPACE_DIR"]).expanduser().resolve()
 project_root = Path(os.environ["PROJECT_ROOT"]).expanduser().resolve()
@@ -44,7 +53,7 @@ written = []
 for key, filename in REQUIRED_SOURCE_KEYS.items():
     target = (project_dir / filename).resolve()
     target.relative_to(project_dir.resolve())
-    target.write_text(str(data[key]), encoding="utf-8")
+    write_with_backup(target, str(data[key]))
     written.append(str(target))
 
 print(json.dumps({

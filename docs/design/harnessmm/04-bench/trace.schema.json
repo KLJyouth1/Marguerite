@@ -1,0 +1,342 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://marguerite.local/schemas/harnessmm-edg-trace-v1.json",
+  "title": "HarnessMM EDG replay trace step v1",
+  "description": "One recorded native step and, when observed, its cached replay counterpart. Hashes must be produced by the recorder using the EDG canonicalization contract; the benchmark compares them exactly.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "trace_id",
+    "step_id",
+    "demo",
+    "receipt",
+    "tool",
+    "action",
+    "environment_fingerprint",
+    "causal_dependency_hashes",
+    "cache_candidate",
+    "native",
+    "cache_replay",
+    "overhead"
+  ],
+  "properties": {
+    "schema_version": { "const": "harnessmm-edg-trace/v1" },
+    "trace_id": { "type": "string", "minLength": 1 },
+    "step_id": { "type": "string", "minLength": 1 },
+    "demo": {
+      "type": "boolean",
+      "description": "True for synthetic fixtures. Demo traces never establish product performance."
+    },
+    "receipt": { "$ref": "#/$defs/receipt" },
+    "tool": { "$ref": "#/$defs/tool" },
+    "action": { "$ref": "#/$defs/action" },
+    "environment_fingerprint": { "$ref": "#/$defs/environmentFingerprint" },
+    "causal_dependency_hashes": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/sha256" },
+      "uniqueItems": true
+    },
+    "cache_candidate": {
+      "anyOf": [
+        { "$ref": "#/$defs/cacheCandidate" },
+        { "type": "null" }
+      ]
+    },
+    "native": { "$ref": "#/$defs/nativeResult" },
+    "cache_replay": { "$ref": "#/$defs/cacheReplay" },
+    "overhead": { "$ref": "#/$defs/overhead" }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "nonNegativeInt": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "receipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["receipt_hash", "receipt_ref", "recorded_at_ms", "result_hash"],
+      "properties": {
+        "receipt_hash": { "$ref": "#/$defs/sha256" },
+        "receipt_ref": {
+          "type": "string",
+          "description": "Private or mock logical reference. Public reports emit only receipt_hash."
+        },
+        "recorded_at_ms": { "$ref": "#/$defs/nonNegativeInt" },
+        "result_hash": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version", "plugin_version", "high_risk"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "minLength": 1 },
+        "plugin_version": { "type": "string", "minLength": 1 },
+        "high_risk": { "type": "boolean" }
+      }
+    },
+    "action": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "params", "params_schema", "params_schema_hash", "action_params_hash"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "params": {
+          "type": "object",
+          "description": "Recorded private parameters. Replay matching uses action_params_hash, not approximate similarity."
+        },
+        "params_schema": { "type": "object" },
+        "params_schema_hash": { "$ref": "#/$defs/sha256" },
+        "action_params_hash": {
+          "anyOf": [
+            { "$ref": "#/$defs/sha256" },
+            { "type": "null" }
+          ]
+        }
+      }
+    },
+    "modelIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["provider", "model", "revision", "quantization", "context"],
+      "properties": {
+        "provider": { "type": "string", "minLength": 1 },
+        "model": { "type": "string", "minLength": 1 },
+        "revision": {
+          "type": "string",
+          "pattern": "^(weights-sha256:[0-9a-f]{64}|provider:.+|surrogate:.+)$",
+          "description": "Exact weights hash when available; otherwise an explicitly weaker provider version or surrogate. Unknown is invalid."
+        },
+        "quantization": {
+          "type": "string",
+          "minLength": 1,
+          "not": { "enum": ["unknown", "unavailable"] },
+          "description": "Exact quantization label, or none when known unquantized. Unknown quantization cannot auto-reuse."
+        },
+        "context": {
+          "type": "object",
+          "required": ["context_window", "max_tokens", "thinking", "wire_api"],
+          "properties": {
+            "context_window": { "type": "string", "pattern": "^[1-9][0-9]*$" },
+            "max_tokens": { "type": "string", "pattern": "^[1-9][0-9]*$" },
+            "thinking": { "type": "string", "minLength": 1 },
+            "wire_api": { "type": "string", "minLength": 1 }
+          },
+          "additionalProperties": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "environmentFingerprint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["os", "working_dir", "key_files", "tool_versions", "model"],
+      "properties": {
+        "model": { "$ref": "#/$defs/modelIdentity" },
+        "os": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["system", "release", "arch"],
+          "properties": {
+            "system": { "type": "string", "minLength": 1 },
+            "release": { "type": "string", "minLength": 1 },
+            "arch": { "type": "string", "minLength": 1 }
+          }
+        },
+        "working_dir": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mode", "normalized_hash"],
+          "properties": {
+            "mode": { "enum": ["absolute", "workspace_relative"] },
+            "normalized_hash": { "$ref": "#/$defs/sha256" }
+          }
+        },
+        "key_files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "sha256"],
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$)).+$"
+              },
+              "sha256": { "$ref": "#/$defs/sha256" }
+            }
+          }
+        },
+        "tool_versions": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "cacheCandidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "asset_id",
+        "tool_name",
+        "action_name",
+        "params_schema_hash",
+        "action_params_hash",
+        "environment_fingerprint",
+        "tool_version",
+        "plugin_version",
+        "causal_dependency_hashes",
+        "verification_status",
+        "auto_reuse_eligible",
+        "high_risk"
+      ],
+      "properties": {
+        "asset_id": { "type": "string", "minLength": 1 },
+        "tool_name": { "type": "string", "minLength": 1 },
+        "action_name": { "type": "string", "minLength": 1 },
+        "params_schema_hash": { "$ref": "#/$defs/sha256" },
+        "action_params_hash": {
+          "anyOf": [
+            { "$ref": "#/$defs/sha256" },
+            { "type": "null" }
+          ]
+        },
+        "environment_fingerprint": { "$ref": "#/$defs/environmentFingerprint" },
+        "tool_version": { "type": "string", "minLength": 1 },
+        "plugin_version": { "type": "string", "minLength": 1 },
+        "causal_dependency_hashes": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/sha256" },
+          "uniqueItems": true
+        },
+        "verification_status": { "enum": ["unverified", "raced_passed", "retired"] },
+        "auto_reuse_eligible": {
+          "type": "boolean",
+          "description": "Eligibility computed by the recorder from its own policy. This script does not turn design defaults or paper numbers into pass thresholds."
+        },
+        "high_risk": { "type": "boolean" }
+      }
+    },
+    "nativeResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["actual_model_tokens", "duration_ms", "success", "result_hash", "quality"],
+      "properties": {
+        "actual_model_tokens": { "$ref": "#/$defs/nonNegativeInt" },
+        "duration_ms": { "$ref": "#/$defs/nonNegativeInt" },
+        "success": { "type": "boolean" },
+        "result_hash": { "$ref": "#/$defs/sha256" },
+        "quality": { "$ref": "#/$defs/quality" }
+      }
+    },
+    "cacheReplay": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["observed", "actual_model_tokens", "duration_ms", "success", "result_hash", "fallback_to_native", "quality"],
+      "properties": {
+        "observed": { "type": "boolean" },
+        "actual_model_tokens": {
+          "anyOf": [{ "$ref": "#/$defs/nonNegativeInt" }, { "type": "null" }]
+        },
+        "duration_ms": {
+          "anyOf": [{ "$ref": "#/$defs/nonNegativeInt" }, { "type": "null" }]
+        },
+        "success": {
+          "anyOf": [{ "type": "boolean" }, { "type": "null" }]
+        },
+        "result_hash": {
+          "anyOf": [{ "$ref": "#/$defs/sha256" }, { "type": "null" }]
+        },
+        "fallback_to_native": {
+          "anyOf": [{ "type": "boolean" }, { "type": "null" }],
+          "description": "When true, accounting adds the recorded native tokens and latency after the failed or mismatched cache attempt."
+        },
+        "quality": {
+          "anyOf": [{ "$ref": "#/$defs/quality" }, { "type": "null" }],
+          "description": "Final execution and verification evidence for the cached path, including any native fallback. Token benefit is excluded unless this quality evidence passes."
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "observed": { "const": true },
+            "actual_model_tokens": { "$ref": "#/$defs/nonNegativeInt" },
+            "duration_ms": { "$ref": "#/$defs/nonNegativeInt" },
+            "success": { "type": "boolean" },
+            "result_hash": { "$ref": "#/$defs/sha256" },
+            "fallback_to_native": { "type": "boolean" },
+            "quality": { "$ref": "#/$defs/quality" }
+          }
+        },
+        {
+          "properties": {
+            "observed": { "const": false },
+            "actual_model_tokens": { "type": "null" },
+            "duration_ms": { "type": "null" },
+            "success": { "type": "null" },
+            "result_hash": { "type": "null" },
+            "fallback_to_native": { "type": "null" },
+            "quality": { "type": "null" }
+          }
+        }
+      ]
+    },
+    "quality": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["execution", "mandatory_steps", "verification_steps"],
+      "properties": {
+        "execution": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["attempted", "completed"],
+          "properties": {
+            "attempted": { "type": "boolean" },
+            "completed": { "type": "boolean" }
+          }
+        },
+        "mandatory_steps": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["total", "completed"],
+          "properties": {
+            "total": { "$ref": "#/$defs/nonNegativeInt" },
+            "completed": { "$ref": "#/$defs/nonNegativeInt" }
+          }
+        },
+        "verification_steps": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["total", "passed"],
+          "properties": {
+            "total": { "$ref": "#/$defs/nonNegativeInt" },
+            "passed": { "$ref": "#/$defs/nonNegativeInt" }
+          }
+        }
+      },
+      "description": "EDG can replace repeated inference only. A passing quality record requires real completed execution, all mandatory steps, and at least one fully passed verification step."
+    },
+    "overhead": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lookup_duration_ms", "guard_duration_ms", "lookup_tokens", "guard_tokens", "retrieval_tokens"],
+      "properties": {
+        "lookup_duration_ms": { "$ref": "#/$defs/nonNegativeInt" },
+        "guard_duration_ms": { "$ref": "#/$defs/nonNegativeInt" },
+        "lookup_tokens": { "$ref": "#/$defs/nonNegativeInt" },
+        "guard_tokens": { "$ref": "#/$defs/nonNegativeInt" },
+        "retrieval_tokens": {
+          "$ref": "#/$defs/nonNegativeInt",
+          "description": "Additional prompt tokens caused by retrieval or candidate injection. Never infer tokens from milliseconds."
+        }
+      }
+    }
+  }
+}

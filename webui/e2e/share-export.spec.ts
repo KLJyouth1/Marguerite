@@ -75,7 +75,7 @@ test.describe('Share export', () => {
       new MutationObserver((mutations) => {
         for (const mutation of mutations) {
           mutation.addedNodes.forEach((node) => {
-            if (!(node instanceof HTMLElement) || node.id !== 'opensquilla-share-export-stage') return
+            if (!(node instanceof HTMLElement) || node.id !== 'marguerite-share-export-stage') return
             requestAnimationFrame(() => {
               const clones = Array.from(node.querySelectorAll<HTMLElement>('[data-share-message-id]'))
               const lastClone = clones[clones.length - 1] || null
@@ -119,7 +119,7 @@ test.describe('Share export', () => {
     })
 
     await page.goto(CONTROL_URL + 'chat/new')
-    await page.waitForSelector('.conn-pill', { timeout: 10000 })
+    await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
 
     // One real turn so there are two bubbles to share. The prompt is CJK on
     // purpose: the title (and thus the filename slug) derives from the first
@@ -184,12 +184,12 @@ test.describe('Share export', () => {
     await dialog.getByRole('button', { name: 'Download image' }).click()
     const download = await downloadPromise
 
-    // Filename contract: opensquilla-{slug}-{YYYY-MM-DD}.png, no duplicated
-    // adjacent segments (the old template emitted "opensquilla-chat-chat-…").
+    // Filename contract: marguerite-{slug}-{YYYY-MM-DD}.png, no duplicated
+    // adjacent segments (the old template emitted "marguerite-chat-chat-…").
     const filename = download.suggestedFilename()
-    expect(filename).toMatch(/^opensquilla-[^/\\]+-\d{4}-\d{2}-\d{2}\.png$/)
+    expect(filename).toMatch(/^marguerite-[^/\\]+-\d{4}-\d{2}-\d{2}\.png$/)
     expect(filename).not.toContain('chat-chat')
-    const slugPart = filename.replace(/^opensquilla-/, '').replace(/-\d{4}-\d{2}-\d{2}\.png$/, '')
+    const slugPart = filename.replace(/^marguerite-/, '').replace(/-\d{4}-\d{2}-\d{2}\.png$/, '')
     expect(slugPart.length).toBeGreaterThan(0)
     expect(slugPart).not.toMatch(/(^|-)([^-]+)-\2(-|$)/)
     // The CJK title must survive into the slug, not collapse to the fallback.

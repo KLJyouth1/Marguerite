@@ -125,10 +125,15 @@ impl SkillEngine {
     ///
     /// 仅当 `model.api_key` 非空时才构建客户端；否则 `llm` 为 `None`，
     /// 技能回到离线渲染降级模式——保证无密钥环境（测试 / 离线）依旧可用且不联网。
+    ///
+    /// `fallback_effort` 只在**没有本轮 `TURN_EFFORT` 作用域**时生效。技能执行是一次性
+    /// 内容生成，不是「必须最大思考」的路径；旧实现写死 `Max` 等于让 CLI 等无档位入口
+    /// 静默按最高预算发请求。调用方必须显式声明兜底意图。
     pub fn with_config(
         registry: Arc<SkillRegistry>,
         tool_registry: Arc<ToolRegistry>,
         config: &Config,
+        fallback_effort: crate::model::thinking::ThinkingEffort,
     ) -> Self {
         // KV-cache 极简实践：每个引擎实例持有独立缓存（不污染其他实例 / 测试），
         // 已配密钥时挂载到 LLM 客户端 → 技能执行走精确前缀命中，省去重复预填充。
@@ -146,7 +151,10 @@ impl SkillEngine {
             None
         } else {
             let cache = Arc::new(PrefixCache::open(&cache_path));
-            Some(LLMClient::new(LLMConfig::from_model_config(config)).with_cache(cache))
+            Some(
+                LLMClient::new(LLMConfig::from_model_config(config, fallback_effort))
+                    .with_cache(cache),
+            )
         };
 
         Self {
@@ -741,8 +749,12 @@ mod tests {
         let mut registry = SkillRegistry::new();
         let skill = create_test_skill("greet", "你好, {{text}}!");
         registry.register(skill).unwrap();
-        let engine =
-            SkillEngine::with_config(Arc::new(registry), Arc::new(ToolRegistry::new()), &config);
+        let engine = SkillEngine::with_config(
+            Arc::new(registry),
+            Arc::new(ToolRegistry::new()),
+            &config,
+            crate::model::thinking::ThinkingEffort::Normal,
+        );
         let ctx = create_test_context("世界", vec![]);
         // 后端不可达 → 应返回 failure（真实错误），而非静默回显假成功。
         let output = engine.execute("greet", &ctx).await.unwrap();
@@ -751,6 +763,56 @@ mod tests {
             !output.result.contains("你好, 世界!"),
             "失败路径不应回显 prompt"
         );
+    }
+
+    /// 技能路径：用户本轮的显式档位必须赢过构造兜底（旧实现是常量 `Max`）。
+    #[tokio::test]
+    async fn skill_client_prefers_turn_effort_over_constructor_fallback() {
+        use crate::model::thinking::{scoped_effort, ThinkingEffort};
+        use crate::persistence::config::ModelConfig;
+
+        let base = std::env::temp_dir().join(format!(
+            "marguerite_skill_effort_{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        crate::persistence::config::Config::set_config_dir_override(base.clone());
+
+        let config = Config {
+            model: ModelConfig {
+                provider: "deepseek".to_string(),
+                api_key: "sk-test-fake".to_string(),
+                base_url: "https://api.deepseek.com".to_string(),
+                model_name: "deepseek-v4-flash".to_string(),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+
+        // 故意用旧行为 `Max` 作兜底：若作用域没有生效，请求体会是 "max"。
+        let engine = SkillEngine::with_config(
+            Arc::new(SkillRegistry::new()),
+            Arc::new(ToolRegistry::new()),
+            &config,
+            ThinkingEffort::Max,
+        );
+        let client = engine.llm.as_ref().expect("配了密钥应构建真实客户端");
+        let messages = [crate::types::Message::User {
+            content: "hi".to_string(),
+            timestamp: chrono::Utc::now(),
+        }];
+
+        let body = scoped_effort(Some(ThinkingEffort::Normal), async {
+            client.build_request_body(&messages)
+        })
+        .await;
+        assert_eq!(
+            body["reasoning_effort"], "low",
+            "用户选 low 时技能请求体必须是 low，而不是构造兜底的 max"
+        );
+
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[tokio::test]
@@ -905,8 +967,12 @@ mod tests {
         registry
             .register(create_test_skill("greet", "你好, {{text}}!"))
             .unwrap();
-        let engine =
-            SkillEngine::with_config(Arc::new(registry), Arc::new(ToolRegistry::new()), &config);
+        let engine = SkillEngine::with_config(
+            Arc::new(registry),
+            Arc::new(ToolRegistry::new()),
+            &config,
+            crate::model::thinking::ThinkingEffort::Normal,
+        );
         let ctx = create_test_context("世界", vec![]);
         // 即使带 persona，后端不可达也应真实失败（persona 不能把假密钥救活）
         let output = engine

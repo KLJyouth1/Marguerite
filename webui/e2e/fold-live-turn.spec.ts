@@ -61,7 +61,7 @@ test.describe('Fold-authoritative live turn', () => {
     })
     const page = await context.newPage()
     await page.goto(CONTROL_URL + 'chat/new')
-    await page.waitForSelector('.conn-pill', { timeout: 10000 })
+    await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
     const flag = await page.evaluate(key => window.localStorage.getItem(key), FOLD_FLAG_KEY)
     expect(flag).toBeNull()
     await context.close()
@@ -72,7 +72,7 @@ test.describe('Fold-authoritative live turn', () => {
     test.setTimeout(240000)
 
     await page.goto(CONTROL_URL + 'chat/new')
-    await page.waitForSelector('.conn-pill', { timeout: 10000 })
+    await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
 
     // Confirm the flag took effect for this build (a DEV build pins SHADOW and
     // never flips ON; the orchestrator runs this against a built bundle).

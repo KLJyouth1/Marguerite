@@ -107,7 +107,7 @@ async function openCrowdedHeaderSession(page: Page, width: number) {
   await page.goto(`${CONTROL_URL}chat?session=${encodeURIComponent(`${SESSION_KEY}-${width}`)}`)
 
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-Hans')
-  await expect(page.locator('.conn-pill')).toBeVisible({ timeout: 10000 })
+  await expect(page.locator('.status-band__chip--conn')).toBeVisible({ timeout: 10000 })
   await expect(page.locator('.msg-ai-main').last()).toBeVisible({ timeout: 10000 })
   await expect(page.locator('.chat-header')).toBeVisible({ timeout: 10000 })
   await expect(page.getByTestId('bgm-toggle')).toBeVisible()
@@ -212,7 +212,7 @@ test.describe('Responsive chat header actions', () => {
     await page.goto(`${CONTROL_URL}chat?session=${encodeURIComponent(`${SESSION_KEY}-approval`)}`)
 
     await expect(page.locator('.approval-inline')).toBeVisible({ timeout: 10000 })
-    await expect(page.locator('.conn-pill')).toBeHidden()
+    await expect(page.locator('.status-band__chip--conn')).toBeHidden()
     await expect(page.getByTestId('bgm-toggle')).toBeHidden()
     await expect(page.getByTestId('chat-session-actions-trigger')).toBeVisible()
     await expectGeometryIsUsable(

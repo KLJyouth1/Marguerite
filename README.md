@@ -10,15 +10,15 @@ memory. No account, no cloud relay, no telemetry.
 
 **A desktop agent that can prove what it actually did.**
 
-- **Verified:** commit-consistency and README guards, plus the pure-cmd Chinese-path packaging fixture.
-- **Not verified:** the full clean 34-check gate, a refreshed core baseline, and a real installer build.
-- **Known red in latest local runs:** core tests (38 failures), clippy (32 errors), wiring audit (9 items), webui (55 failures), silent-failure guard (15 items).
+- **Verified on 2026-11-06:** fresh core/webui measurements, 73 passing workbench tests, four-document baseline reconciliation, 14 architecture guards, the CLI drift guard, and the document-size guard.
+- **Not verified:** the complete clean 50-check gate, clippy, web e2e, pyengine gateway contracts, and a real installer build.
+- **Known red in this run:** core tests (7 failures), webui (10 failures), pyengine unit tests (1 failure), pyengine contract family (12 failures), pyengine collection (1 error), and the wiring audit (9 new methods without shipped consumers plus 1 additional orphan module).
 
 [![CI](https://github.com/KLJyouth1/Marguerite/actions/workflows/ci.yml/badge.svg)](https://github.com/KLJyouth1/Marguerite/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Rust 1.95+](https://img.shields.io/badge/rust-1.95%2B-blue.svg)](rust-toolchain.toml)
 [![Node 22.12+](https://img.shields.io/badge/node-22.12%2B-green.svg)](webui/.node-version)
-[![Tests](https://img.shields.io/badge/core%20tests-4720%20passing%20%28last%20green%202026--11--01%29-lightgrey.svg)](#-quality-gates)
+[![Tests](https://img.shields.io/badge/core%20tests-5594%20passing%20%2F%207%20failed%20%282026--11--06%29-red.svg)](#-quality-gates)
 [![Web UI: loopback only](https://img.shields.io/badge/web%20UI-loopback%20only-critical.svg)](#-security-model)
 [![Self-improvement: gated](https://img.shields.io/badge/self--improvement-gated%20%C2%B7%20never%20auto--shipped-blueviolet.svg)](#-recursive-self-improvement)
 
@@ -85,7 +85,7 @@ session store, same local memory.
 
 | | Interface | What it's for |
 |---|---|---|
-| ⌨️ | **CLI** (`marguerite-core`) | Scriptable single-shot and pipe modes, 20 subcommands, `--json` contracts |
+| ⌨️ | **CLI** (`marguerite-core`) | Scriptable single-shot and pipe modes, 21 subcommands, `--json` contracts |
 | 🖥️ | **TUI** (`marguerite-tui`) | Full-screen ratatui workbench for long sessions |
 | 🪟 | **Desktop** (`marguerite-gui`) | Tauri 2 shell with tray, global hotkey and a floating desktop pet |
 | 🌐 | **Web console** | Vue 3 SPA served by the gateway on `127.0.0.1:18790` |
@@ -115,7 +115,7 @@ every day".
 | **2023 · Working solo** | Client work, project lead, teaching. Tools changed every few months; the conclusion did not: every assistant only knows the window you have open. Switch away and it forgets, close it and it scatters, change machines and you start from zero. |
 | **2024 · Trying all of it** | Chat models at home and abroad, IDEs, agent workbenches, editor plugins — wire one in, take it apart, move to the next. I also configured LoRA runs myself and wrote a set of skills and agents for each assistant; all of it ended up scattered across folders. The archive still holds what I dismantled: `archived-claude-code-source`, `archived-LLaMA-Factory`, `archived-hermes-telegram`, `agentpot`, `gui-agent`. None of them kept *my process*. |
 | **2025 · Writing the core** | First agent loop, first tool protocol, first MCP subprocess. The goal moved from "it works" to "it can be re-checked": every step leaves a receipt, every conclusion can be re-run, and it still starts offline. |
-| **2026 · Closing the loop, no cut-down build** | In 32 days it went from 0.2.7 to 0.2.17, packing a 204.9 MB offline WebView2, a 209.6 MB bundled Python 3.12 and all-green gates into one installer. Some call that over-engineering; the answer is one line: I use this machine every day too. |
+| **2026 · Closing the loop, no cut-down build** | In 32 days it went from 0.2.7 to 0.2.17, packing a 204.9 MB offline WebView2 and a 209.6 MB bundled Python 3.12 into one installer. The gates are not in that installer — they run in the repo; dispatch has since grown to 50 checks, and this reconciliation did not complete a clean run of the current matrix, so no all-green claim is made. Some call that over-engineering; the answer is one line: I use this machine every day too. |
 
 **Three numbers, three different kinds of claim:**
 
@@ -163,7 +163,7 @@ flowchart TB
     ACP["ACP server<br/>127.0.0.1 only"]
     SIDE["Python sidecar<br/>optional · proxied per method group"]
     GOV{{"Governance closed loop<br/>PlanGate → run → CompletionGate"}}
-    MEM[("Three-layer memory<br/>sensory · short-term · long-term")]
+    MEM[("7+1 memory floors<br/>sensory · short-term · long-term · recall · cross-project · behavior · tiered · experience")]
     SURF["Tools · skills · MCP client and server<br/>computer use · sandbox · snapshots"]
 
     CLI --> CORE
@@ -290,7 +290,7 @@ Sanity-check the install at any point:
 
 ```bash
 ./target/debug/marguerite-core doctor       # 10-point environment self-check
-./target/debug/marguerite-core --help       # all 20 subcommands
+./target/debug/marguerite-core --help       # all 21 subcommands
 ```
 
 ### Connect a model
@@ -327,8 +327,10 @@ The parts worth your attention:
 - **A mode system that is a trust dial.** `plan` / `agent` / `ensemble` / `bloom` /
   `omni` map onto how much autonomy the agent gets, with anchoring stages that
   **only ever add** tools mid-session, never retract them.
-- **Three-layer memory, on disk.** Sensory → short-term → long-term, with local
-  embeddings by default and an optional real-model backend behind a feature flag.
+- **7+1 memory floors, on disk.** Sensory → short-term → long-term is the three-layer
+  consolidation backbone; recall, cross-project, behavior, opt-in tiered sparse retrieval,
+  and experience complete the eight-floor surface. Local embeddings are the default,
+  with an optional real-model backend behind a feature flag.
 - **Skills and plugins, JIT.** YAML skills triggered by intent; manifests bridge
   external harnesses into the same plugin registry the built-ins use.
 - **Snapshot and rollback.** Every session gets tar+sha256 snapshots, so an agent
@@ -378,38 +380,38 @@ bash scripts/verify.sh --all          # core + webui + gui + pyengine + workspac
 bash scripts/verify.sh --clean --all  # same, after clearing incremental caches
 bash scripts/verify.sh --fast         # pre-commit: commit consistency + tests + clippy + typecheck
 bash scripts/verify.sh --pyengine     # Python sidecar only (tests/unit + tests/test_gateway + the contract family, no network, no LLM)
-bash scripts/verify.sh --workbench    # workbench sub-project only (71 offline tests + version sync)
+bash scripts/verify.sh --workbench    # workbench sub-project only (73 offline tests + version sync)
 bash scripts/verify.sh --website      # public website evidence + six negative fixtures
 bash scripts/verify.sh --release      # adds the Tauri release bundle
 ```
 
-Current baseline — the full gate dispatches **37 checks** (the wiring audit
-`audit-wiring.py` joined on 2026-11-02; four static-governance guards — assertion
-strength, page budget, placeholder data, license headers — and the test-baseline
-reconciler joined on 2026-11-03; commit consistency, gate coverage and hardcoded values joined on 2026-11-04).
-The last complete clean run measured **28/28** on 2026-11-01 (exit 0, no `[SKIP]`).
-Checks 29–37 were added later and have not had a full clean rerun; check 29
-(`audit-wiring.py`) currently fails. The new commit-consistency check also fails on the
-active worktree with 13 referenced-untracked findings across 11 targets; this is a
-current closure blocker, not a passing baseline. The core row remains the 2026-11-01 measurement
-because the latest core attempt stops at `context/compaction.rs` E0308 before running tests. The table below contains layer baselines,
-not a claim that all 37 checks currently pass. The original public website was restored byte-for-byte;
-its new authority gate is temporarily detached from `--all` and CI until the original
-passes it, while the optional `--website` mode retains the failure baseline. Every layer
-below runs in CI (`.github/workflows/ci.yml`) except the web e2e layer, which is
-**local-gate-only for now**: CI would need a Playwright browser cache and a
-Rust-built gateway in the same job (tracked as follow-up, not silently claimed).
+Current baseline — the full gate dispatches **50 checks**, measured on 2026-11-09 by
+`python scripts/check-readme-claims.py`. The web e2e three-state verdict did not add a
+top-level check; the expert-parity check moved from `--workbench` only into `--all`, a
+change-ownership manifest check was added, and `server/tests` (previously gated by nothing)
+was wired in with its dependencies pinned in `server/requirements.txt`, on 2026-11-09 (+3).
+This reconciliation did **not**
+run `verify.sh --clean --all`, so there is
+no all-green claim for the current 50-check matrix. Fresh targeted results are core **5594 passed / 7 failed /
+34 ignored**, webui **5700 passed / 10 failed / 2 skipped (605 files)**, and a failing
+`audit-wiring.py` (9 new implemented methods without a shipped consumer plus 1 additional
+orphan Rust module). The table below contains layer results, not a claim that all 50 checks
+currently pass. The original public website authority gate remains detached from `--all`
+and CI, while the optional `--website` mode retains its failure baseline. Every layer below
+runs in CI (`.github/workflows/ci.yml`) except the web e2e layer, which is
+**local-gate-only for now**: CI would need a Playwright browser cache and a Rust-built
+gateway in the same job (tracked as follow-up, not silently claimed).
 
 | Gate | Result |
 |---|---|
-| `cargo test -p marguerite-core --lib` | 4720 passed / 0 failed / 25 ignored |
+| `cargo test -p marguerite-core --lib` | 5594 passed / 7 failed / 34 ignored (measured 2026-11-06) |
 | core integration tests (`core/tests/{e2e,plugin_manifest_gate,plugin_patch_gate,tui_model_panel}`) | offline and deterministic; `third_party_integration` is `[SKIP]` when `third_party/` is absent (a skip is never counted as a pass) |
-| `webui` unit tests (Vitest) | 5505 passed / 55 failed (575 files), measured 2026-11-03; 52 timeouts and 3 assertion failures |
-| `pyengine` unit tests (pytest, `tests/unit`) | 823 passed / 0 failed / 7 skipped |
-| `pyengine` gateway contracts (pytest, `tests/test_gateway`) | 2956 passed / 0 failed / 11 skipped |
-| `pyengine` contract family (pytest, `tests/test_{ci,migrations,sandbox,onboarding,tools,recovery}`) | 4387 passed / 0 failed / 390 skipped |
-| `cargo clippy --workspace --all-targets -- -D warnings` | zero warnings |
-| `npm run check:architecture` | 13 architecture guards green |
+| `webui` unit tests (Vitest) | 5854 passed / 6 failed (627 files), measured 2026-11-09; 5862 tests total with 2 skipped; file-level 622 passed + 3 failed + 2 skipped |
+| `pyengine` unit tests (pytest, `tests/unit`) | 834 passed / 1 failed / 7 skipped (15.02s, measured 2026-11-06) |
+| `pyengine` gateway contracts (pytest, `tests/test_gateway`) | unverified in this run: progress stopped at 55% without a pytest summary; no current pass/fail/skip counts |
+| `pyengine` contract family (pytest, `tests/test_{ci,migrations,sandbox,onboarding,tools,recovery}`) | 4445 passed / 12 failed / 391 skipped (six suites measured separately, 2026-11-06) |
+| `cargo clippy --workspace --all-targets -- -D warnings` | not rerun in this reconciliation; current result unverified |
+| `npm run check:architecture` | 14 architecture guards green (measured 2026-11-06, exit 0) |
 | `scripts/check-doc-cli-drift.py` | every documented CLI token resolves to real code |
 | `scripts/audit_rpc_surface2.py` | declared RPC methods ↔ dispatched arms ↔ front-end calls, in both directions: a method implemented but never declared is unreachable from the console (`supportsMethod()` hides it), a method declared but never implemented fails the moment it is called. Both sets must stay empty; the event and sidecar surfaces are reported, not gated |
 | `scripts/check-version-sync.py` | core / tui / gui / webui versions pinned to `core/Cargo.toml`, incl. both npm lockfile self-entries |
@@ -419,11 +421,11 @@ Rust-built gateway in the same job (tracked as follow-up, not silently claimed).
 | `scripts/check-secrets.py` | no real-looking API key in any file that would ship — a fixture must label itself (`sk-fake-…`) or it fails |
 | `scripts/check-doc-links.py` | every relative link in this project's own docs resolves (vendored skill packs are out of scope) |
 | `scripts/check-capability-claims.py` | the capability registry (`core/src/domain/capabilities.rs`, what the TUI and the desktop GUI render) may only name a function that is actually on a chain: a symbol defined in this tree with zero production call sites — no `use` re-export, no comment, no `#[cfg(test)]` body counted — fails; a clause that asserts a mechanism (a hook, auto-injection, something 「供渲染消费」, a second signature check, an upstream version pin) without naming a countable symbol fails too, and so does a DSH fusion ledger whose self-declared row counts no longer match the rows under it. Runs its own 19 fixtures (7 mask-layer + 6 ledger + 6 mechanism) before every audit |
-| `scripts/check-readme-claims.py` | the English and Chinese READMEs agree on every hard fact, and every N/N all-green claim has a same-date exit-0 measurement record |
-| `scripts/check-test-baselines.py` | core/webui counts in both READMEs and `docs/agents/02-build-and-test.md`, plus the dispatched gate count here and in `AGENTS.md`, match the same run's test summaries |
+| `scripts/check-readme-claims.py` | the English and Chinese READMEs agree on every hard fact, every N/N all-green claim has a same-date exit-0 measurement record, and all three documents (both READMEs + `AGENTS.md`) state the number of checks `verify.sh --all` actually dispatches, each with a recorded measurement date |
+| `scripts/check-test-baselines.py` | core/webui counts in both READMEs and `docs/agents/02-build-and-test.md` match the same run's test summaries |
 | `scripts/check-batch-parse.py` | every tracked `.cmd`/`.bat` is dry-run through `cmd.exe` with its commands neutered to `echo`; a UTF-8-without-BOM Chinese script gets its lines split mid-character into phantom commands (measured: 71 stderr lines from `package_full.cmd`), so the packaging scripts ship as GBK + CRLF and this proves the parser agrees |
 | `scripts/check-website-claims.py` | the landing page's 23 printed numbers (code lines, architecture guards, RPC declarations, CLI routes, test baselines, BPM) are re-measured from the shipping file set, every path it cites exists, and it links no source repository — runs in CI, not in `verify.sh`, so the gate total above stays the dispatched count |
-| `workbench` backend tests (pytest) | 71 offline tests — this sub-project ships, so it is gated like the rest |
+| `workbench` backend tests (pytest) | 73 passed / 0 failed (13.68s, measured 2026-11-06) — this sub-project ships, so it is gated like the rest |
 | `workbench` version sync | its own `VERSION` line matches the backend and frontend declarations |
 | web e2e (Playwright) | an isolated gateway (temp HOME + `MARGUERITE_CONFIG_DIR`, dedicated port) runs the deterministic spec subset; its pass count is a ratchet that may only rise, and the not-yet-deterministic specs are listed as a backlog instead of being called green |
 
@@ -490,7 +492,7 @@ Marguerite is **pre-1.0 and moving fast**. Honest notes:
 
 - Version numbers across the four front ends are now pinned to `core/Cargo.toml`
   and enforced by `scripts/check-version-sync.py` in CI. The engine version is
-  authoritative (`marguerite-core --version`; currently `0.2.22`).
+  authoritative (`marguerite-core --version`; currently `0.2.23`).
 - The desktop app expects the web console bundle next to it. Run it from a packaged
   installer or from the repository — a bare copied `.exe` cannot serve a console it
   does not have. Since this round it no longer fails silently in that case: the
@@ -502,8 +504,8 @@ Marguerite is **pre-1.0 and moving fast**. Honest notes:
   its own Python backend (`engine` · `api` · `cli` · `llmlab` · `ttc` · `agentloop`),
   its own React SPA served by FastAPI on `:8011`, its own packaging pipeline, and
   **its own version line** (`workbench/VERSION`, currently `1.1.0` — independent of the
-  engine's `0.2.22`). It bridges the core store through `core_bridge`, in the same spirit
-  as `pyengine/`; the Rust binaries do not import it. Its 71 offline tests and its
+  engine's `0.2.23`). It bridges the core store through `core_bridge`, in the same spirit
+  as `pyengine/`; the Rust binaries do not import it. Its 73 offline tests and its
   version gate had never been run by any gate until this round, even though the
   sub-project ships — `verify.sh --workbench` now covers both.
 - `gui/src` — the React front end that CI built but the product UI never showed — **has
@@ -537,11 +539,9 @@ Marguerite is **pre-1.0 and moving fast**. Honest notes:
 - The Python sidecar's test suite was, until recently, **not run by any gate at all**
   and could not even be collected: a missing `pythonpath` entry meant a bare `pytest`
   resolved `1553 tests / 1146 errors`, which reads like mass breakage but was one config
-  line. A bare `pytest` now collects **`20668 tests / 0 errors`**, and the gate runs
-  `tests/unit` (823 passing), `tests/test_gateway` (2956 passing) and the contract family
-  as a third layer. Collection being
-  clean is not the same as the suite being green, and the difference is now enumerated
-  rather than assumed:
+  line. A bare `pytest` now collects **`20609 tests / 1 error`**, and the gate runs
+  `tests/unit` (834 passing / 1 failed), `tests/test_gateway` (unverified in this run: no pytest summary) and the contract family
+  as a third layer. A collection count proves neither clean collection nor a green suite; the current import-file mismatch and the layer results are enumerated rather than assumed:
   `pyengine/tests/conftest.py` refuses to collect **45 modules** and names the reason for
   each in the terminal summary. Forty-one are **missing prerequisites** — developer/release
   tooling never migrated into this tree (`pyengine/scripts/*`, `pyengine/.github/scripts/*`)
@@ -605,6 +605,13 @@ This is the **source** repository. Two sibling repositories carry the binaries a
 Just want to **run** Marguerite? Download an installer from
 [Marguerite-Releases](https://github.com/KLJyouth1/Marguerite-Releases/releases/latest).
 Build from source only if you intend to change the engine or the UI.
+
+> **Unsigned builds (current public channel):** installer file names carry an
+> `-unsigned` suffix. Windows SmartScreen will warn on first launch — choose
+> **More info → Run anyway**. Treat `SHA256SUMS.txt` in the same release as the
+> authoritative integrity check and verify it before running. Once an
+> Authenticode certificate is configured, the same pipeline emits signed builds
+> with no file-name change beyond dropping the suffix.
 
 ## 🤝 Contributing
 

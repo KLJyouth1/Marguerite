@@ -153,8 +153,9 @@ impl Workspace {
                 },
             ),
             WorkspaceSource::Missing => format!(
-                "【工作区】{root}（已指定，但该目录当前不存在：可能被移动、删除或从未创建）。\n\
-                 - 所有文件工具仍以这个目录为工作区根：首次写入时会自动创建它。\n\
+                "【工作区】{root}（已指定，但该路径不是可用目录：可能不存在，也可能是普通文件）。\n\
+                 - 若路径不存在，所有文件工具仍以它为工作区根，首次写入时会创建目录；\
+                 若它是普通文件，写入会失败，请重新绑定目录。\n\
                  - 请只在这个目录内读写；如果它对应的项目已经不在原处，\
                  请让用户重新绑定项目目录后再继续，**不要猜测**其它目录顶替。",
             ),
@@ -319,8 +320,8 @@ mod tests {
         let primary = PathBuf::from("/proj/main");
         let extra = vec![
             PathBuf::from("/proj/extra"),
-            PathBuf::from("/proj/main"),   // 与主根重复 → 丢弃
-            PathBuf::from("/proj/extra"),  // 自身重复 → 丢弃
+            PathBuf::from("/proj/main"),  // 与主根重复 → 丢弃
+            PathBuf::from("/proj/extra"), // 自身重复 → 丢弃
             PathBuf::from("/proj/third"),
         ];
         let ws = Workspace::with_roots(primary.clone(), extra, WorkspaceSource::Bound);
@@ -478,8 +479,14 @@ mod tests {
         let branches = v["git"]["branches"].as_array().cloned().unwrap_or_default();
         let names: Vec<&str> = branches.iter().filter_map(Value::as_str).collect();
         assert!(names.contains(&"main"), "实际分支：{names:?}");
-        assert!(names.contains(&"feature/chat"), "嵌套分支必须保留全名：{names:?}");
-        assert!(names.contains(&"release"), "packed-refs 里的分支必须读出：{names:?}");
+        assert!(
+            names.contains(&"feature/chat"),
+            "嵌套分支必须保留全名：{names:?}"
+        );
+        assert!(
+            names.contains(&"release"),
+            "packed-refs 里的分支必须读出：{names:?}"
+        );
 
         // detached HEAD：没有 ref，只有提交号。
         std::fs::write(git.join("HEAD"), "0123456789abcdef\n").unwrap();
@@ -514,6 +521,31 @@ mod tests {
         assert_eq!(v2["source"], json!("missing"));
         assert_eq!(v2["root"], json!(ghost.display().to_string()));
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn existing_file_workspace_guidance_does_not_claim_a_missing_directory() {
+        let path = std::env::temp_dir().join(format!(
+            "mgt_ws_existing_file_{}_{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("系统时间应有效")
+                .as_nanos()
+        ));
+        std::fs::write(&path, b"not a directory").expect("应创建普通文件夹具");
+        let ws = Workspace::resolve(Some(&path));
+        assert_eq!(ws.source, WorkspaceSource::Missing);
+        let guidance = ws.guidance();
+        assert!(
+            guidance.contains("普通文件"),
+            "应说明真实阻断原因：{guidance}"
+        );
+        assert!(
+            !guidance.contains("该目录当前不存在"),
+            "存在的普通文件不能被描述成不存在：{guidance}"
+        );
+        std::fs::remove_file(path).expect("应清理普通文件夹具");
     }
 
     #[test]

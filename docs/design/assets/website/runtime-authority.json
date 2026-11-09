@@ -1,0 +1,233 @@
+{
+  "generatedAt": "2026-11-03T11:04:37.998Z",
+  "cpuThrottle": 4,
+  "viewports": [
+    {
+      "name": "390",
+      "viewport": [
+        390,
+        844
+      ],
+      "lcpMs": 776,
+      "cls": 0,
+      "firstFrameMs": 247.2,
+      "interactiveMs": 232.5,
+      "overflowX": false,
+      "scrollWidth": 390,
+      "bodyOverflowY": "visible",
+      "bodyFontSize": 16,
+      "staticIntro": true,
+      "occluded": [],
+      "consoleErrors": [],
+      "pass": true
+    },
+    {
+      "name": "768",
+      "viewport": [
+        768,
+        1024
+      ],
+      "lcpMs": 592,
+      "cls": 0,
+      "firstFrameMs": 56,
+      "interactiveMs": 44.2,
+      "overflowX": false,
+      "scrollWidth": 768,
+      "bodyOverflowY": "visible",
+      "bodyFontSize": 16,
+      "staticIntro": false,
+      "occluded": [],
+      "consoleErrors": [],
+      "pass": true
+    },
+    {
+      "name": "1024x550",
+      "viewport": [
+        1024,
+        550
+      ],
+      "lcpMs": 624,
+      "cls": 0,
+      "firstFrameMs": 603.6,
+      "interactiveMs": 39.3,
+      "overflowX": false,
+      "scrollWidth": 1024,
+      "bodyOverflowY": "visible",
+      "bodyFontSize": 16,
+      "staticIntro": false,
+      "occluded": [],
+      "consoleErrors": [],
+      "pass": true
+    },
+    {
+      "name": "1440",
+      "viewport": [
+        1440,
+        1000
+      ],
+      "lcpMs": 712,
+      "cls": 0,
+      "firstFrameMs": 686.7,
+      "interactiveMs": 35.2,
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "bodyOverflowY": "visible",
+      "bodyFontSize": 16,
+      "staticIntro": false,
+      "occluded": [],
+      "consoleErrors": [],
+      "pass": true
+    },
+    {
+      "name": "1920",
+      "viewport": [
+        1920,
+        1080
+      ],
+      "lcpMs": 600,
+      "cls": 0,
+      "firstFrameMs": 55.5,
+      "interactiveMs": 45.2,
+      "overflowX": false,
+      "scrollWidth": 1920,
+      "bodyOverflowY": "visible",
+      "bodyFontSize": 16,
+      "staticIntro": false,
+      "occluded": [],
+      "consoleErrors": [],
+      "pass": true
+    }
+  ],
+  "mobileHero": {
+    "emulation": "390x844 / isMobile / hasTouch / 4x CPU",
+    "firstFrameMs": 502.6,
+    "interactiveMs": 37,
+    "firstInteractionMs": 581.9,
+    "scrollableMs": 605.7,
+    "scrollBefore": 0,
+    "scrollAfter": 480,
+    "scrollDelta": 480,
+    "introExited": true,
+    "introHidden": true,
+    "dismissReason": "pointerdown",
+    "staticIntro": true,
+    "touchAction": "auto",
+    "pointerEvents": "none",
+    "bodyOverflowY": "visible",
+    "overflowX": false,
+    "consoleErrors": [],
+    "before": {
+      "introPresent": true,
+      "pointerEvents": "none"
+    },
+    "pass": true
+  },
+  "offline": {
+    "offline": true,
+    "viewport": [
+      390,
+      844
+    ],
+    "requests": [
+      {
+        "url": "file:///D:/Downloads/Marguerite/website/index.html",
+        "resourceType": "document"
+      },
+      {
+        "url": "file:///D:/Downloads/Marguerite/website/styles.css",
+        "resourceType": "stylesheet"
+      },
+      {
+        "url": "file:///D:/Downloads/Marguerite/website/main.js",
+        "resourceType": "script"
+      },
+      {
+        "url": "file:///D:/Downloads/Marguerite/website/assets/brand/logo-mark.svg",
+        "resourceType": "image"
+      },
+      {
+        "url": "file:///D:/Downloads/Marguerite/website/assets/ui/evidence-chat.png",
+        "resourceType": "image"
+      }
+    ],
+    "externalRequests": [],
+    "requestCount": 5,
+    "localAssets": {
+      "logoLoaded": true,
+      "localFontFallback": true,
+      "fontFamily": "\"PingFang SC\", \"Microsoft YaHei\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "fontRequests": 0
+    },
+    "introInitiallyPresent": true,
+    "introExited": true,
+    "firstFrameMs": 531.4,
+    "interactiveMs": 35.3,
+    "lcpMs": 544,
+    "cls": 0,
+    "overflowX": false,
+    "consoleErrors": [],
+    "pass": true
+  },
+  "keyboard": {
+    "expected": 21,
+    "reached": 21,
+    "first": "skip-link",
+    "focusFailures": [],
+    "pass": true
+  },
+  "reducedMotion": {
+    "staticIntro": true,
+    "animationName": "none",
+    "revealOpacity": "1",
+    "scrollBehavior": "auto",
+    "pass": true
+  },
+  "english": {
+    "viewports": [
+      {
+        "name": "390",
+        "overflowX": false,
+        "interactiveMs": 38.6,
+        "occluded": [],
+        "consoleErrors": [],
+        "pass": true
+      },
+      {
+        "name": "768",
+        "overflowX": false,
+        "interactiveMs": 35.6,
+        "occluded": [],
+        "consoleErrors": [],
+        "pass": true
+      },
+      {
+        "name": "1024x550",
+        "overflowX": false,
+        "interactiveMs": 35.3,
+        "occluded": [],
+        "consoleErrors": [],
+        "pass": true
+      },
+      {
+        "name": "1440",
+        "overflowX": false,
+        "interactiveMs": 32.3,
+        "occluded": [],
+        "consoleErrors": [],
+        "pass": true
+      },
+      {
+        "name": "1920",
+        "overflowX": false,
+        "interactiveMs": 32.6,
+        "occluded": [],
+        "consoleErrors": [],
+        "pass": true
+      }
+    ],
+    "pass": true
+  },
+  "errors": [],
+  "pass": true,
+  "exitCode": 0
+}

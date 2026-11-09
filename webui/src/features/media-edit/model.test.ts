@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   buildTimeline,
   findArtifactByPath,
+  formatBytes,
   formatDuration,
+  formatMs,
   formatPercent,
   formatSeconds,
   segmentReferenceText,
@@ -61,6 +63,19 @@ describe('media edit model', () => {
     expect(formatDuration(61)).toBe('1m01s')
     expect(formatPercent(0.625)).toBe('62.5%')
     expect(shortSha('abcdef0123456789')).toBe('abcdef0123')
+  })
+
+  it('does not format missing measurements as zero', () => {
+    for (const value of [null, undefined]) {
+      expect(formatSeconds(value)).toBe('—')
+      expect(formatDuration(value)).toBe('—')
+      expect(formatBytes(value)).toBe('—')
+      expect(formatMs(value)).toBe('—')
+      expect(formatPercent(value)).toBe('—')
+    }
+    expect(formatSeconds(0)).toBe('0:00')
+    expect(formatBytes(0)).toBe('0 B')
+    expect(formatPercent(0)).toBe('0.0%')
   })
 
   it('finds the artifact by normalized path', () => {

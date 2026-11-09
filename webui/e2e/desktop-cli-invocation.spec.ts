@@ -12,7 +12,7 @@ const PREFIX =
 async function installDesktopBridge(page: Page) {
   await page.addInitScript((prefix: string) => {
     const w = window as unknown as Record<string, unknown>
-    w.opensquillaDesktop = {
+    w.MargueriteDesktop = {
       getOsLocale: async () => 'en-US',
       isAutoUpdateEnabled: async () => false,
       getGatewayStatus: async () => ({ url: '', port: 0, owned: true, status: 'ready', logPath: '' }),
@@ -68,7 +68,8 @@ test.describe('desktop shell CLI invocation', () => {
     await page.goto('/control/settings/connection')
     const dialog = page.getByRole('dialog', { name: 'Settings' })
     await expect(dialog).toBeVisible({ timeout: 15000 })
-    await expect(dialog.locator('.settings-banner')).toBeVisible({ timeout: 15000 })
+    await expect(dialog.locator('.settings-rail')).toBeVisible({ timeout: 15000 })
+    await expect(dialog.getByRole('heading', { name: 'Connection' })).toBeVisible()
     await expect(dialog.getByRole('button', { name: 'CLI handoff' })).toHaveCount(0)
   })
 

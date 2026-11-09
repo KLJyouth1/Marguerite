@@ -1,0 +1,46 @@
+{
+  "offline": true,
+  "viewport": [
+    390,
+    844
+  ],
+  "requests": [
+    {
+      "url": "file:///D:/Downloads/Marguerite/website/index.html",
+      "resourceType": "document"
+    },
+    {
+      "url": "file:///D:/Downloads/Marguerite/website/styles.css",
+      "resourceType": "stylesheet"
+    },
+    {
+      "url": "file:///D:/Downloads/Marguerite/website/main.js",
+      "resourceType": "script"
+    },
+    {
+      "url": "file:///D:/Downloads/Marguerite/website/assets/brand/logo-mark.svg",
+      "resourceType": "image"
+    },
+    {
+      "url": "file:///D:/Downloads/Marguerite/website/assets/ui/evidence-chat.png",
+      "resourceType": "image"
+    }
+  ],
+  "externalRequests": [],
+  "requestCount": 5,
+  "localAssets": {
+    "logoLoaded": true,
+    "localFontFallback": true,
+    "fontFamily": "\"PingFang SC\", \"Microsoft YaHei\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+    "fontRequests": 0
+  },
+  "introInitiallyPresent": true,
+  "introExited": true,
+  "firstFrameMs": 531.4,
+  "interactiveMs": 35.3,
+  "lcpMs": 544,
+  "cls": 0,
+  "overflowX": false,
+  "consoleErrors": [],
+  "pass": true
+}

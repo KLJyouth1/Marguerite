@@ -11,6 +11,7 @@ import Icon from '@/components/Icon.vue'
 import { useToasts } from '@/composables/useToasts'
 import { toolIconName } from '@/utils/chat/toolDisplay'
 import { diffLineTone, summarizeToolArgs, viewToolPayload } from '@/utils/chat/toolPayload'
+import { copyTextWithFallback } from '@/utils/browser'
 
 const props = defineProps<{
   tool: string
@@ -44,7 +45,7 @@ const { pushToast } = useToasts()
 async function copyBlock(kind: 'args' | 'output', text: string): Promise<void> {
   if (!text) return
   try {
-    await navigator.clipboard?.writeText(text)
+    await copyTextWithFallback(text)
     copied.value = kind
     setTimeout(() => {
       if (copied.value === kind) copied.value = null

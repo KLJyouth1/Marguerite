@@ -156,14 +156,17 @@ async function openWorkbenchSession(
   artifacts = ARTIFACTS,
 ) {
   await page.addInitScript(() => {
-    window.OPENSQUILLA_FEATURES = {
-      ...(window.OPENSQUILLA_FEATURES || {}),
+    const featureWindow = window as typeof window & {
+      Marguerite_FEATURES?: Record<string, boolean>
+    }
+    featureWindow.Marguerite_FEATURES = {
+      ...(featureWindow.Marguerite_FEATURES || {}),
       artifactWorkbench: true,
     }
   })
   await installWorkbenchGateway(page, requests, artifacts)
   await page.goto(CONTROL_URL + 'chat?session=' + encodeURIComponent(SESSION_KEY))
-  await expect(page.locator('.conn-pill')).toBeVisible({ timeout: 10000 })
+  await expect(page.locator('.status-band__chip--conn')).toBeVisible({ timeout: 10000 })
   await expect(page.locator([
     '.msg-artifact-chip',
     '.msg-media-card',
@@ -315,10 +318,10 @@ async function installDesktopWorkbenchV2Bridge(
     }
     const testWindow = window as unknown as {
       __opensquillaNativeWorkbenchProbe: typeof probe
-      opensquillaDesktop: typeof bridge
+      MargueriteDesktop: typeof bridge
     }
     testWindow.__opensquillaNativeWorkbenchProbe = probe
-    testWindow.opensquillaDesktop = bridge
+    testWindow.MargueriteDesktop = bridge
   }, { previewMode: mode })
 }
 

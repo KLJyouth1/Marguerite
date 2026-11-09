@@ -15,6 +15,7 @@ function makeRpc(overrides: {
   runs?: unknown[]
   members?: unknown[]
   supported?: string[]
+  onCall?: (method: string, params?: Record<string, unknown>) => Promise<unknown>
 } = {}) {
   const handlers = new Map<string, Set<Handler>>()
   const supported = new Set(overrides.supported ?? ['plans.list', 'team.members'])
@@ -22,6 +23,7 @@ function makeRpc(overrides: {
   const rpc = {
     call: vi.fn(async (method: string, params?: Record<string, unknown>): Promise<unknown> => {
       calls.push({ method, params })
+      if (overrides.onCall) return overrides.onCall(method, params)
       if (method === 'plans.list') return { runs: overrides.runs ?? [] }
       if (method === 'team.members') {
         return { ok: true, members: overrides.members ?? [], updatedAt: 1000 }
@@ -63,6 +65,7 @@ function mountPanels(options: {
   members?: unknown[]
   messages?: ChatMessage[]
   supported?: string[]
+  onCall?: (method: string, params?: Record<string, unknown>) => Promise<unknown>
 }) {
   const { rpc, emit, calls } = makeRpc(options)
   const sessionKey = ref('agent:main:webchat:main')
@@ -205,6 +208,53 @@ describe('任务轴读真实计划运行', () => {
     })
     await flush()
     expect(panels.sidebarTasks.value).toEqual([])
+    scope.stop()
+  })
+})
+
+describe('任务轴会话切换竞态', () => {
+  it('旧会话的 plans.list / team.members 迟到响应不得覆盖新会话', async () => {
+    let resolveOldPlans!: (value: unknown) => void
+    let resolveOldMembers!: (value: unknown) => void
+    const oldPlans = new Promise(resolve => { resolveOldPlans = resolve })
+    const oldMembers = new Promise(resolve => { resolveOldMembers = resolve })
+    const { panels, sessionKey, scope } = mountPanels({
+      onCall: async (method, params) => {
+        if (method === 'plans.list' && params?.sessionKey === 'agent:main:webchat:main') return oldPlans
+        if (method === 'team.members' && params?.session === 'agent:main:webchat:main') return oldMembers
+        if (method === 'plans.list') return { runs: [planRun({
+          runId: 'run-new',
+          steps: [{ stepId: 'new-step', title: '新会话步骤', status: 'in_progress', deps: [] }],
+        })] }
+        if (method === 'team.members') return {
+          ok: true,
+          members: [{ id: 'new-member', label: '新会话成员', role: '工程师', status: 'running' }],
+          updatedAt: 2000,
+        }
+        return {}
+      },
+    })
+
+    sessionKey.value = 'agent:main:webchat:new'
+    await flush()
+    expect(panels.sidebarTasks.value.some(node => node.title === '新会话步骤')).toBe(true)
+    expect(panels.sidebarTasks.value.some(node => node.title === '新会话成员')).toBe(true)
+
+    resolveOldPlans({ runs: [planRun({
+      runId: 'run-old',
+      steps: [{ stepId: 'old-step', title: '旧会话步骤', status: 'in_progress', deps: [] }],
+    })] })
+    resolveOldMembers({
+      ok: true,
+      members: [{ id: 'old-member', label: '旧会话成员', role: '研究员', status: 'running' }],
+      updatedAt: 1000,
+    })
+    await flush()
+
+    expect(panels.sidebarTasks.value.some(node => node.title === '旧会话步骤')).toBe(false)
+    expect(panels.sidebarTasks.value.some(node => node.title === '旧会话成员')).toBe(false)
+    expect(panels.sidebarTasks.value.some(node => node.title === '新会话步骤')).toBe(true)
+    expect(panels.sidebarTasks.value.some(node => node.title === '新会话成员')).toBe(true)
     scope.stop()
   })
 })

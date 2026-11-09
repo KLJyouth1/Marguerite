@@ -21,9 +21,6 @@ from opensquilla.cli.url_utils import normalize_gateway_url
 
 app = typer.Typer(help="Manage chat sessions.")
 
-_CLIENT_UNAVAILABLE = object()
-_ACTION_FAILED = object()
-
 
 def _resolved_key(payload: dict[str, Any], fallback: str) -> str:
     value = payload.get("session_key") or payload.get("key") or fallback
@@ -82,7 +79,9 @@ def _filter_sessions(
 ) -> list[dict[str, Any]]:
     filtered: list[dict[str, Any]] = []
     for row in rows:
-        if agent and str(row.get("agent_id") or row.get("agentId") or "") != agent:
+        if agent and str(
+            row.get("agent_id") or row.get("agentId") or row.get("effectiveAgentId") or ""
+        ) != agent:
             continue
         if status and str(row.get("status") or "").lower() != status.lower():
             continue
@@ -93,6 +92,7 @@ def _filter_sessions(
                 str(row.get("lastChannel") or ""),
                 str(row.get("source_channel") or ""),
                 str(row.get("sourceChannel") or ""),
+                str(row.get("surface") or ""),
             }
             if channel not in channel_values:
                 continue
@@ -115,10 +115,10 @@ async def _with_client(action):
         return await action(client)
     except SystemExit as exc:
         console.print(f"[dim]{exc}[/dim]")
-        return _CLIENT_UNAVAILABLE
+        raise typer.Exit(1) from exc
     except GatewayRPCError as exc:
         console.print(error_panel(str(exc)))
-        return _ACTION_FAILED
+        raise typer.Exit(1) from exc
     finally:
         await client.close()
 
@@ -163,10 +163,17 @@ def sessions_list(
     for row in rows:
         table.add_row(
             str(row.get("key") or ""),
-            str(row.get("agent_id") or row.get("agentId") or ""),
+            str(
+                row.get("agent_id") or row.get("agentId") or row.get("effectiveAgentId") or ""
+            ),
             str(row.get("status") or ""),
             str(row.get("model") or ""),
-            str(row.get("message_count") or row.get("entry_count") or 0),
+            str(
+                row.get("message_count")
+                or row.get("messageCount")
+                or row.get("entry_count")
+                or 0
+            ),
         )
     console.print(table)
 
@@ -221,11 +228,6 @@ def sessions_resume(session_id: str = typer.Argument(..., help="Session ID to re
         return await client.resolve_session(session_id)
 
     result = asyncio.run(_with_client(_run))
-    if result is _CLIENT_UNAVAILABLE:
-        console.print(f"[dim]Session {session_id!r} requires a running gateway.[/dim]")
-        return
-    if result is _ACTION_FAILED:
-        return
     run_chat(session_id=_resolved_key(result, session_id))
 
 
@@ -270,11 +272,6 @@ def sessions_delete(
         return await client.delete_sessions([key])
 
     result = asyncio.run(_with_client(_run))
-    if result is _CLIENT_UNAVAILABLE:
-        console.print("[dim]Session deletion requires a running gateway.[/dim]")
-        return
-    if result is _ACTION_FAILED:
-        return
     console.print_json(data=result)
 
 
@@ -301,14 +298,9 @@ def sessions_export(
         return {"resolved": resolved, "preview": preview, "history": history}
 
     result: dict[str, Any] | None = asyncio.run(_with_client(_run))
-    if result is _CLIENT_UNAVAILABLE:
-        console.print("[dim]Session export requires a running gateway.[/dim]")
-        return
-    if result is _ACTION_FAILED:
-        return
     if result is None:
         console.print("[red]Session export returned no data.[/red]")
-        return
+        raise typer.Exit(1)
     target = output or Path(f"{session_id.replace(':', '-')}.{format}")
     if format == "json":
         target.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")

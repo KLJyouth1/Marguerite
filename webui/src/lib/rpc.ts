@@ -151,6 +151,8 @@ interface OutboxEntry {
 
 const GUEST_SESSION_STORAGE_KEY = 'marguerite.guestSessionKey';
 const GUEST_SESSION_KEY_PATTERN = /^osqg_[A-Za-z0-9_-]{43}$/;
+/** tick 看门狗的巡视间隔上限（毫秒）；实际周期是 min(tick_interval_ms, 此值)，不是空闲超时阈值。 */
+const TICK_WATCH_INTERVAL_CAP_MS = 10_000;
 
 function persistGuestSessionKey(value: string): void {
   if (!GUEST_SESSION_KEY_PATTERN.test(value)) return;
@@ -958,8 +960,11 @@ export class RpcClient {
       this._emit('_gap', [{ reason: 'tick_timeout', idleMs }]);
       try {
         this._ws.close();
-      } catch {}
-    }, Math.min(tickMs, 10000));
+      } catch (error) {
+        // 连接已处于异常态时 close 可能抛错；_gap 已上报，这里补一条日志便于排查僵尸连接。
+        console.warn('RpcClient: closing stale websocket after tick timeout failed', error);
+      }
+    }, Math.min(tickMs, TICK_WATCH_INTERVAL_CAP_MS));
   }
 
   private _stopTickWatch(): void {

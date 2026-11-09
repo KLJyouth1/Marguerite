@@ -195,20 +195,23 @@ async fn probe_auth_item_async(config: &Config, provider: &str) -> DoctorItem {
 
 /// 解析 `https://host:port/path` 或 `host:port` → `(host, port)`。
 fn parse_host_port(url: &str) -> Option<(String, u16)> {
-    let s = url
-        .trim_start_matches("https://")
-        .trim_start_matches("http://")
-        .split('/')
-        .next()
-        .unwrap_or(url)
-        .to_string();
+    let (without_scheme, default_port) = if let Some(rest) = url.strip_prefix("https://") {
+        (rest, 443)
+    } else if let Some(rest) = url.strip_prefix("http://") {
+        (rest, 80)
+    } else {
+        (url, 443)
+    };
+    let s = without_scheme.split('/').next().unwrap_or("").to_string();
+    if s.is_empty() {
+        return None;
+    }
     if let Some((h, p)) = s.rsplit_once(':') {
         if let Ok(port) = p.parse::<u16>() {
             return Some((h.to_string(), port));
         }
     }
-    // 无显式端口：https 默认 443。
-    Some((s, 443))
+    Some((s, default_port))
 }
 
 /// TCP 短超时探活的**纯异步**实现（方案 B）。
@@ -232,5 +235,27 @@ async fn tcp_probe_async(host: &str, port: u16) -> std::io::Result<()> {
             std::io::ErrorKind::TimedOut,
             "探测超时 (3s)",
         )),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_host_port;
+
+    #[test]
+    fn host_port_uses_scheme_defaults_and_explicit_port() {
+        assert_eq!(
+            parse_host_port("http://127.0.0.1/v1"),
+            Some(("127.0.0.1".to_string(), 80))
+        );
+        assert_eq!(
+            parse_host_port("https://example.com/v1"),
+            Some(("example.com".to_string(), 443))
+        );
+        assert_eq!(
+            parse_host_port("http://127.0.0.1:18080/v1"),
+            Some(("127.0.0.1".to_string(), 18080))
+        );
+        assert_eq!(parse_host_port("http://"), None);
     }
 }

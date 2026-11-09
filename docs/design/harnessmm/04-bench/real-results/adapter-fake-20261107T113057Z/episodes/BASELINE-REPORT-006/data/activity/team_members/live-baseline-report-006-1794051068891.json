@@ -1,0 +1,44 @@
+{
+  "ok": true,
+  "session": "live-baseline-report-006-1794051068891",
+  "runId": "orch-1794051069668-6389bf86",
+  "form": "expert",
+  "updatedAt": 1794051070172,
+  "members": [
+    {
+      "id": "lead:orch-1794051069668-6389bf86",
+      "label": "主智能体",
+      "role": "lead",
+      "kind": "lead",
+      "status": "finished",
+      "currentStep": "已完成",
+      "toolCalls": 0,
+      "lastActivityMs": 1794051070172,
+      "tokensUsed": null
+    },
+    {
+      "id": "d7de0009-b173-48c4-9294-b8eec0b8ebb4",
+      "label": "编码实现专家",
+      "role": "编码实现专家",
+      "kind": "expert",
+      "status": "finished",
+      "currentStep": "已完成",
+      "toolCalls": 0,
+      "lastActivityMs": 1794051070031,
+      "tokensUsed": null
+    },
+    {
+      "id": "f9c17076-3823-4e98-a093-40a6f02d2b57",
+      "label": "测试专家",
+      "role": "测试专家",
+      "kind": "expert",
+      "status": "finished",
+      "currentStep": "已完成",
+      "toolCalls": 0,
+      "lastActivityMs": 1794051070084,
+      "tokensUsed": null
+    }
+  ],
+  "memberLimit": 512,
+  "dropped": 0
+}

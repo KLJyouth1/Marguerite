@@ -147,9 +147,9 @@ declare global {
      * 只有真壳才提供；Web 端缺席时 UI 必须如实降级（按钮 disabled + 说明），
      * 不能假装已显示。
      */
-    petOverlayShow?: () => Promise<{ created: boolean; label: string }>
+    petOverlayShow?: () => Promise<{ created: boolean; visible?: boolean; label: string }>
     petOverlayHide?: () => Promise<void>
-    petOverlayToggle?: () => Promise<{ created: boolean; label: string }>
+    petOverlayToggle?: () => Promise<{ created: boolean; visible?: boolean; label: string }>
     /** 上下文丢失回退后，请求壳把 WebView2 控制器背景重设为全透明。 */
     petOverlayResetBackground?: () => Promise<void>
     /**

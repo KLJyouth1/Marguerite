@@ -51,6 +51,32 @@ def _fsync_directory(path: Path) -> None:
         os.close(fd)
 
 
+def atomic_write_text(target: Path, content: str) -> None:
+    """Publish UTF-8 text atomically without exposing a partial target file."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=f".{target.name}.",
+        suffix=".tmp",
+        dir=str(target.parent),
+    )
+    descriptor = fd
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            descriptor = -1
+            handle.write(content.encode("utf-8"))
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_name, target)
+        _fsync_directory(target.parent)
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+        try:
+            os.unlink(tmp_name)
+        except FileNotFoundError:
+            pass
+
+
 def raw_fallback_relative_path(
     *,
     reason: str,

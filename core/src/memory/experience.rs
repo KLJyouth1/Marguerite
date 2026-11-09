@@ -174,6 +174,8 @@ impl ExperienceLedger {
 
     pub fn init(&mut self) -> Result<()> {
         let db = Connection::open(&self.db_path)?;
+        // 跨进程并发前置条件（WAL + 等锁 5s）：详见 [`crate::memory::tune_connection`]。
+        crate::memory::tune_connection(&db)?;
         db.execute_batch(
             "CREATE TABLE IF NOT EXISTS experience_ledger (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -574,8 +576,8 @@ impl ExperienceLedger {
             ))
         })?;
         let mut rows = Vec::new();
-        for item in iter.flatten() {
-            let (mut row, raw_vec) = item;
+        for item in iter {
+            let (mut row, raw_vec) = item?;
             let vec: Vec<f64> = raw_vec
                 .split(',')
                 .filter_map(|s| s.parse::<f64>().ok())
@@ -601,7 +603,7 @@ impl ExperienceLedger {
             rusqlite::params![kind.as_str(), limit as i64],
             row_to_experience,
         )?;
-        Ok(rows.filter_map(|r| r.ok()).collect())
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
     }
 
     /// 列出最近条目（全类型，最新在前；网关 `memory.list` 默认路径）
@@ -613,7 +615,7 @@ impl ExperienceLedger {
              ORDER BY created_at DESC LIMIT ?1"
         ))?;
         let rows = stmt.query_map([limit as i64], row_to_experience)?;
-        Ok(rows.filter_map(|r| r.ok()).collect())
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
     }
 
     /// 管理面分页查询：按 kind / status 过滤（`None` = 不过滤），最新在前。
@@ -646,7 +648,7 @@ impl ExperienceLedger {
         binds.push(SqlValue::Integer(offset as i64));
         let mut stmt = db.prepare(&sql)?;
         let rows = stmt.query_map(rusqlite::params_from_iter(binds), row_to_experience)?;
-        Ok(rows.filter_map(|r| r.ok()).collect())
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
     }
 
     /// 按 id 取单条（管理面 validate / delete 回读用；已软删的条目视为不存在）。
@@ -657,7 +659,10 @@ impl ExperienceLedger {
              WHERE id = ?1 AND deleted_at IS NULL"
         ))?;
         let mut rows = stmt.query_map([id], row_to_experience)?;
-        Ok(rows.next().and_then(|r| r.ok()))
+        match rows.next() {
+            Some(row) => Ok(Some(row?)),
+            None => Ok(None),
+        }
     }
 
     /// 标记某条经验已验证（踩坑闭环：修法被真实运行验证通过）
@@ -790,6 +795,63 @@ fn row_to_experience(row: &rusqlite::Row<'_>) -> rusqlite::Result<Experience> {
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty()),
     })
+}
+
+/// 把早期主对话使用的 `data_dir/memory/experience.db` 并入统一权威库。
+///
+/// 只导入权威库中不存在的 `(agent_id, signature)`；冲突时保留权威库版本，
+/// 不用旧库覆盖新数据。完成后旧文件改名保留为 `experience.migrated.db`
+/// （若已存在则追加时间戳），不会删除。任一步失败都保留原文件并向上返回错误。
+pub fn migrate_legacy_experience_db(data_dir: &Path) -> Result<Option<PathBuf>> {
+    let legacy_path = data_dir.join("memory").join("experience.db");
+    if !legacy_path.is_file() {
+        return Ok(None);
+    }
+
+    let canonical_path = data_dir.join("marguerite_experience.db");
+    // 两个库都先走既有幂等迁移，保证 governance / agent_id 列齐全。
+    let mut legacy = ExperienceLedger::new(&legacy_path);
+    legacy.init()?;
+    let mut canonical = ExperienceLedger::new(&canonical_path);
+    canonical.init()?;
+
+    let imported = {
+        let db = canonical.db()?;
+        let legacy_text = legacy_path.to_string_lossy().to_string();
+        db.execute(
+            "ATTACH DATABASE ?1 AS legacy_experience",
+            rusqlite::params![legacy_text],
+        )?;
+        let imported = db.execute(
+            "INSERT INTO main.experience_ledger (
+                kind, title, body, tags, signature, vector, validated, created_at,
+                source, actor, confidence, status, session_key, deleted_at, agent_id
+             )
+             SELECT old.kind, old.title, old.body, old.tags, old.signature, old.vector,
+                    old.validated, old.created_at, old.source, old.actor, old.confidence,
+                    old.status, old.session_key, old.deleted_at, old.agent_id
+             FROM legacy_experience.experience_ledger AS old
+             WHERE old.signature = '' OR NOT EXISTS (
+                 SELECT 1 FROM main.experience_ledger AS current
+                 WHERE current.signature = old.signature
+                   AND COALESCE(current.agent_id, '') = COALESCE(old.agent_id, '')
+                   AND current.deleted_at IS NULL
+             )",
+            [],
+        )?;
+        db.execute("DETACH DATABASE legacy_experience", [])?;
+        imported
+    };
+    drop(legacy);
+    drop(canonical);
+
+    let mut backup = legacy_path.with_extension("migrated.db");
+    if backup.exists() {
+        backup = legacy_path.with_extension(format!("migrated-{}.db", crate::cache::now_ms()));
+    }
+    std::fs::rename(&legacy_path, &backup)?;
+    tracing::info!(imported, backup = %backup.display(), "旧经验库已并入权威库并保留迁移备份");
+    Ok(Some(backup))
 }
 
 /// 自进化编排器：沉淀 + 召回闭环

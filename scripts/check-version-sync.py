@@ -220,6 +220,8 @@ def main() -> int:
     drifted.extend(readme_drifted)
     broken.extend(readme_broken)
 
+    print(f"SCANNED={len(rows)}")
+
     if do_print:
         print(f"单一事实源 {CANON} = {canon}")
         for path, current, _nhits in rows:
@@ -283,6 +285,15 @@ def main() -> int:
         still.extend(rstill)
         if rbroken:
             still.extend(p for p, _ in rbroken)
+        # WEBSITE_FILES participate in drift detection above but are not rewritten
+        # by --fix. Re-check them instead of claiming every location was unified.
+        for site_rel in WEBSITE_FILES:
+            html = io.open(os.path.join(ROOT, site_rel), encoding="utf-8").read()
+            found = re.findall(r'data-ver[^>]*?>([^<]*)<', html)
+            found += [m for m in re.findall(r'data-ver[^>]*>([^<]{0,80})', html) if m not in found]
+            vers = sorted({v for v in re.findall(r'\d+\.\d+\.\d+', " ".join(found))})
+            if vers != [canon]:
+                still.append(f"{site_rel} data-ver")
         if still:
             print(f"[check-version-sync] FAIL: --fix 后仍漂移: {still}", file=sys.stderr)
             return 1

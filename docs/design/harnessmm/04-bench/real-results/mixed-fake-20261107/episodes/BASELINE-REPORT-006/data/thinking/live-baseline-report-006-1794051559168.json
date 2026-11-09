@@ -1,0 +1,26 @@
+{
+  "session_key": "live-baseline-report-006-1794051559168",
+  "effort": "Off",
+  "updated_at": 1794051559,
+  "history": [
+    {
+      "effort": "Off",
+      "source": "session",
+      "at": 1794051559,
+      "note": "chat.send effort"
+    },
+    {
+      "effort": "Off",
+      "source": "request",
+      "at": 1794051559,
+      "note": "model=scripted-no-model task=turn-094b3a57-f732-4f61-b7ad-259cec1dad5d"
+    }
+  ],
+  "anchors": {
+    "mode": "agent",
+    "workspace": "D:\\Downloads\\Marguerite\\docs\\design\\harnessmm\\04-bench\\real-results\\mixed-fake-20261107\\episodes\\BASELINE-REPORT-006\\workspace",
+    "last_request_at": 1794051559,
+    "tool_schema_digest": null
+  },
+  "version": 1
+}

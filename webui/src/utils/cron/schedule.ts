@@ -119,34 +119,39 @@ export function explainCron(expr: string): string {
 function parseField(field: string, min: number, max: number, names?: Record<string, number>): ParsedField {
   if (field === '*' || field === '?') return { all: true }
   const out = new Set<number>()
-  field.split(',').forEach(part => {
+  for (const part of field.split(',')) {
     let stepStr = '1'
     let core = part
     const slash = part.indexOf('/')
     if (slash >= 0) {
+      if (part.indexOf('/', slash + 1) >= 0) throw new Error('invalid cron step')
       core = part.slice(0, slash)
       stepStr = part.slice(slash + 1)
     }
-    const step = Math.max(1, parseInt(stepStr, 10) || 1)
+    if (!/^\d+$/.test(stepStr)) throw new Error('invalid cron step')
+    const step = Number(stepStr)
+    if (!Number.isSafeInteger(step) || step < 1) throw new Error('invalid cron step')
     let lo: number | null = min
     let hi: number | null = max
-    if (core === '*' || core === '') {
+    if (core === '*') {
       lo = min
       hi = max
     } else if (core.includes('-')) {
-      const [a, b] = core.split('-')
-      lo = toNum(a, names)
-      hi = toNum(b, names)
+      const bounds = core.split('-')
+      if (bounds.length !== 2) throw new Error('invalid cron range')
+      lo = toNum(bounds[0], names)
+      hi = toNum(bounds[1], names)
     } else {
       const n = toNum(core, names)
       lo = n
       hi = n
     }
-    if (lo === null || hi === null || lo > max || hi < min) return
-    lo = Math.max(min, lo)
-    hi = Math.min(max, hi)
+    if (lo === null || hi === null || lo < min || hi > max || lo > hi) {
+      throw new Error('cron value out of range')
+    }
     for (let v = lo; v <= hi; v += step) out.add(v)
-  })
+  }
+  if (out.size === 0) throw new Error('empty cron field')
   return { all: false, set: out }
 }
 
@@ -155,8 +160,9 @@ function toNum(token: string | null, names?: Record<string, number>): number | n
   const t = String(token).trim().toLowerCase()
   if (!t) return null
   if (names && names[t] !== undefined) return names[t]
-  const n = parseInt(t, 10)
-  return Number.isNaN(n) ? null : n
+  if (!/^\d+$/.test(t)) return null
+  const n = Number(t)
+  return Number.isSafeInteger(n) ? n : null
 }
 
 function matches(field: ParsedField, v: number): boolean {

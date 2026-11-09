@@ -80,7 +80,7 @@ def register_audio_transcription_routes(
                 status_code=415,
             )
 
-        payload = await upload.read()
+        payload = await upload.read(_MAX_TRANSCRIPTION_BYTES + 1)
         if not isinstance(payload, bytes) or len(payload) == 0:
             return JSONResponse({"error": "empty upload"}, status_code=400)
         if len(payload) > _MAX_TRANSCRIPTION_BYTES:

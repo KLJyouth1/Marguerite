@@ -121,11 +121,12 @@ export function suggestChannelName(type: string, existingNames: string[]): strin
   const taken = new Set(existingNames.map(name => name.trim().toLowerCase()).filter(Boolean))
   const base = type.trim() || 'channel'
   if (!taken.has(base.toLowerCase())) return base
-  for (let n = 2; n < 100; n += 1) {
+  // The input list is finite, so this always terminates with a free suffix.
+  // Never fall back to a guessed, possibly taken name.
+  for (let n = 2; ; n += 1) {
     const candidate = `${base}-${n}`
     if (!taken.has(candidate.toLowerCase())) return candidate
   }
-  return `${base}-${existingNames.length + 1}`
 }
 
 export function useChannelEditor() {
@@ -147,6 +148,7 @@ export function useChannelEditor() {
   const probe = ref<DraftProbeState>({ phase: 'idle', rows: [] })
   const fieldErrors = ref<Record<string, string>>({})
   const saving = ref(false)
+  let selectionGeneration = 0
 
   const spec = computed<ChannelEditorSpec | null>(
     () => catalog.value.find(s => s.type === entryType.value) || null,
@@ -209,6 +211,7 @@ export function useChannelEditor() {
    * (post-save baseline reset) without flashing the loading skeleton.
    */
   async function open(name: string, opts: { quiet?: boolean } = {}): Promise<void> {
+    const generation = ++selectionGeneration
     if (!opts.quiet) phase.value = 'loading'
     loadError.value = ''
     fieldErrors.value = {}
@@ -221,6 +224,7 @@ export function useChannelEditor() {
           name,
         }),
       ])
+      if (generation !== selectionGeneration) return
       const entry = res?.entry
       if (!entry) throw new Error(i18n.global.t('console.channels.editor.entryMissing', { name }))
       entryType.value = String(entry.type || '')
@@ -234,6 +238,7 @@ export function useChannelEditor() {
       loadedName.value = name
       phase.value = 'active'
     } catch (err) {
+      if (generation !== selectionGeneration) return
       phase.value = 'error'
       loadError.value = errorMessage(err)
     }
@@ -262,6 +267,7 @@ export function useChannelEditor() {
     type: string,
     opts: { existingNames?: string[] } = {},
   ): Promise<void> {
+    const generation = ++selectionGeneration
     phase.value = 'loading'
     loadError.value = ''
     fieldErrors.value = {}
@@ -271,6 +277,7 @@ export function useChannelEditor() {
     loadedSecretFields.value = []
     try {
       const channels = await ensureCatalog()
+      if (generation !== selectionGeneration) return
       entryType.value = type
       const found = channels.find(s => s.type === type) || null
       form.selectChannelType(type)
@@ -281,6 +288,7 @@ export function useChannelEditor() {
       captureBaseline(found?.fields ?? [], seed ?? {})
       phase.value = 'active'
     } catch (err) {
+      if (generation !== selectionGeneration) return
       phase.value = 'error'
       loadError.value = errorMessage(err)
     }
@@ -288,6 +296,7 @@ export function useChannelEditor() {
 
   /** Full clear when the selection changes or the aside closes. */
   function reset(): void {
+    selectionGeneration += 1
     phase.value = 'idle'
     loadedName.value = ''
     loadError.value = ''
@@ -396,17 +405,21 @@ export function useChannelEditor() {
   }
 
   async function commit(entry: Record<string, unknown>): Promise<ChannelSaveResult> {
+    const editingName = loadedName.value
     try {
       const res = await upsertChannelEntry(rpc, entry)
       const outcome = parseUpsertOutcome(entry.name, res)
-      if (form.isEditing.value) {
-        // Reseed from the server so a just-replaced secret flips back to its
-        // masked row, the plaintext leaves memory, and the baseline resets.
-        await open(outcome.name || loadedName.value, { quiet: true })
-      } else {
-        // Compose: the caller dismisses the takeover and selects the new
-        // channel — no reseed, just drop the stale probe verdict.
-        resetProbe()
+      if (loadedName.value === editingName) {
+        if (form.isEditing.value) {
+          // Reseed only the entry that was actually saved. If the operator opened
+          // another channel while the write was in flight, its newer selection
+          // must not be replaced by this completion handler.
+          await open(outcome.name || editingName, { quiet: true })
+        } else {
+          // Compose: the caller dismisses the takeover and selects the new
+          // channel — no reseed, just drop the stale probe verdict.
+          resetProbe()
+        }
       }
       return { status: 'saved', outcome }
     } catch (err) {

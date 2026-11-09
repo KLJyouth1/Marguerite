@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 from types import SimpleNamespace
 
+import pytest
+
 import opensquilla.gateway.rpc_meta_runs as meta_rpc
 from opensquilla.gateway.rpc.registry import RpcContext
 from opensquilla.gateway.rpc_meta_runs import _handle_meta_list
@@ -162,3 +164,14 @@ def test_meta_list_does_not_expose_active_openrouter_config_to_untrusted_meta(
     assert payload["skills"][0]["missing_provider_capabilities"] == []
     assert payload["skills"][0]["manual_setup_actions"] == []
     assert "synthetic-openrouter-config-key" not in repr(payload)
+
+
+def test_meta_list_does_not_turn_loader_failure_into_empty_success() -> None:
+    class _FailingLoader:
+        def load_all(self):
+            raise RuntimeError("skill catalog unavailable")
+
+    ctx = RpcContext(conn_id="test", skill_loader=_FailingLoader())
+
+    with pytest.raises(RuntimeError, match="skill catalog unavailable"):
+        asyncio.run(_handle_meta_list(None, ctx))

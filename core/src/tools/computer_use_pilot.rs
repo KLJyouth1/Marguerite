@@ -635,15 +635,20 @@ pub fn scale_contract(capture: (u32, u32), delivered: (u32, u32), origin: (i64, 
         return "capture=unknown delivered=unknown scale=1（无法确认尺寸，坐标仅供参考）".to_string();
     }
     if dw == cw && dh == ch {
+        if origin == (0, 0) {
+            return format!(
+                "capture={cw}x{ch} delivered={dw}x{dh} scale=1（图内读数即屏幕像素，原点 0,0）"
+            );
+        }
         return format!(
-            "capture={cw}x{ch} delivered={dw}x{dh} scale=1（图内读数即屏幕像素，原点 {},{})",
+            "capture={cw}x{ch} delivered={dw}x{dh} scale=1（图内读数是采集区域像素，需加原点 {},{} 才是屏幕像素）",
             origin.0, origin.1
         );
     }
     let sx = cw as f64 / dw as f64;
     let sy = ch as f64 / dh as f64;
     format!(
-        "capture={cw}x{ch} delivered={dw}x{dh} scale={:.3}（图内读数需乘 {:.3}x/{:.3}y 才是屏幕像素；原点 {},{})",
+        "capture={cw}x{ch} delivered={dw}x{dh} scale={:.3}（图内读数需乘 {:.3}x/{:.3}y，再加原点 {},{} 才是屏幕像素）",
         dw as f64 / cw as f64,
         sx,
         sy,

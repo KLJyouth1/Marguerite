@@ -2,7 +2,7 @@
   "id": "install/yarn-install",
   "family": "dependency-install",
   "description": "Compact yarn install output while preserving warnings and summary lines.",
-  "matchOutput": [
+  "outputMatches": [
     {
       "pattern": "Already up-to-date\\.",
       "message": "yarn install: up to date"

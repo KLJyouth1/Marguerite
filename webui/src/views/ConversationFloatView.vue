@@ -56,6 +56,7 @@
         class="conv-float__primary"
         data-testid="conv-float-create-submit"
         :disabled="!canCreate"
+        :title="creating ? t('taskBall.conversation.loading') : (!newTitle.trim() ? t('settings.taskQueue.enqueueDesc') : t('taskBall.form.submit'))"
       >
         {{ t('taskBall.form.submit') }}
       </button>
@@ -365,16 +366,17 @@ async function onSend(): Promise<void> {
   draft.value = ''
   failed.value = ''
   streaming.value = true
+  const optimisticId = createClientMessageId()
   messages.value = [
     ...messages.value,
-    { id: createClientMessageId(), role: 'user', text, status: 'done' },
+    { id: optimisticId, role: 'user', text, status: 'done' },
   ]
   try {
     await rpc.call('chat.send', {
       sessionKey: key,
       message: text,
       clientRequestId: createClientRequestId(),
-      clientMessageId: createClientMessageId(),
+      clientMessageId: optimisticId,
       queueMode: 'followup',
     })
     // 成功与否由 WS 帧决定（done/error），这里不追加任何内容。
@@ -382,6 +384,9 @@ async function onSend(): Promise<void> {
     streaming.value = false
     settleAssistant('done')
     failed.value = error instanceof Error ? error.message : String(error ?? '')
+    // 后端未接受时恢复草稿并撤掉乐观气泡，重试不会重复一条“已发送”消息。
+    messages.value = messages.value.filter(message => message.id !== optimisticId)
+    draft.value = text
   }
 }
 

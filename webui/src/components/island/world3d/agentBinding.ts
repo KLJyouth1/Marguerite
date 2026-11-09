@@ -82,6 +82,7 @@ const EVENT_PULSES: Record<string, Omit<ScenePulse, 'intensity'>> = {
   'session.event.progress': { type: 'spawn', label: 'progress' },
   'session.event.subagent_completion': { type: 'bloom', label: 'subagent' },
   'session.event.artifact': { type: 'bloom', label: 'artifact' },
+  'artifact.updated': { type: 'bloom', label: 'artifact' },
   'session.event.memory_recall': { type: 'aurora', label: 'memory' },
   'session.event.state_change': { type: 'bloom', label: 'state' },
   'task.queued': { type: 'spawn', label: 'queued' },

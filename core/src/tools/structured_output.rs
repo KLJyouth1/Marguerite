@@ -188,18 +188,17 @@ fn walk(value: &Value, schema: &Value, path: &str, out: &mut Vec<RepairHint>) {
                 }
             }
         }
-        if let Some(Value::Object(props)) = obj.get("properties") {
-            for (k, v) in map {
-                if let Some(sub) = props.get(k) {
-                    walk(v, sub, &child_path(path, Some(k), None), out);
-                } else if obj.get("additionalProperties") == Some(&Value::Bool(false)) {
-                    out.push(RepairHint::new(
-                        &child_path(path, Some(k), None),
-                        "no-additional-properties",
-                        "present",
-                        format!("删掉未声明字段 {k}（schema 不允许额外字段）"),
-                    ));
-                }
+        let props = obj.get("properties").and_then(Value::as_object);
+        for (k, v) in map {
+            if let Some(sub) = props.and_then(|fields| fields.get(k)) {
+                walk(v, sub, &child_path(path, Some(k), None), out);
+            } else if obj.get("additionalProperties") == Some(&Value::Bool(false)) {
+                out.push(RepairHint::new(
+                    &child_path(path, Some(k), None),
+                    "no-additional-properties",
+                    "present",
+                    format!("删掉未声明字段 {k}（schema 不允许额外字段）"),
+                ));
             }
         }
     }

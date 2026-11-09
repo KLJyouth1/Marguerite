@@ -5,9 +5,9 @@ const RAW_KEY_PATTERN = /agent:[a-z0-9_-]+:[a-z0-9_-]+:/i
 
 async function openHub(page: Page) {
   await page.goto(CONTROL_URL + 'sessions')
-  await page.waitForSelector('.conn-pill', { timeout: 10000 })
-  // 旧选择器 .conn-pill.connected 已改名为 readiness state 类，改为 .ready 类断言。
-  await page.waitForSelector('.conn-pill.ready', { timeout: 10000 }).catch(() => {})
+  await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
+  // 芯片自 0716efd7 起为 .status-band__chip--conn；就绪态由根 .status-band 的 data-connection 表达。
+  await page.waitForSelector('.status-band[data-connection="ready"] .status-band__chip--conn', { timeout: 10000 }).catch(() => {})
   // Let the session ledger settle before inspecting it.
   await page.waitForTimeout(800)
   await expect(page.locator('.hub-ledger, .hub-state').first()).toBeVisible()

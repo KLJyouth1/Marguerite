@@ -162,4 +162,69 @@ describe('交付回执真实渲染边界', () => {
     expect(host.querySelectorAll('.receipt')).toHaveLength(1)
     expect(host.textContent).toContain('No receipt was generated for this turn.')
   })
+
+  it('验证通过但产物对账失败时，顶栏必须显示未交付', async () => {
+    rpc.call.mockResolvedValue({
+      ok: true,
+      delivery: {
+        status: 'not_delivered',
+        reasons: [{ code: 'artifact_missing', paths: ['D:/ws/deleted.txt'] }],
+      },
+      counts: { toolCalls: 1, changes: 1, artifacts: 1, artifactsPresent: 0 },
+      changes: [],
+      artifacts: [
+        { id: 'a1', name: 'deleted.txt', path: 'D:/ws/deleted.txt', kind: 'delivered', size: 7, ts: 1, present: false },
+      ],
+      verification: { status: 'passed', passedChecks: 1, checks: [{ tool: 'shell_exec', command: 'cargo test', ok: true, elapsedMs: 5 }] },
+      budget: { available: false, runs: 0 },
+      unattested: [{ code: 'artifact_missing_on_disk', count: 1 }],
+    })
+
+    const host = mountEmptyReceipt()
+    await settle()
+
+    expect(host.querySelector('.receipt__verdict')?.textContent).toBe('Not delivered')
+    expect(host.querySelector('.receipt__body')).not.toBeNull()
+    expect(host.textContent).toContain('1 registered artifacts are no longer on disk.')
+  })
+
+  it('三方证据齐全时才显示已交付', async () => {
+    rpc.call.mockResolvedValue({
+      ok: true,
+      delivery: { status: 'delivered', reasons: [] },
+      counts: { toolCalls: 1, changes: 1, artifacts: 1, artifactsPresent: 1 },
+      changes: [],
+      artifacts: [
+        { id: 'a1', name: 'good.txt', path: 'D:/ws/good.txt', kind: 'delivered', size: 4, ts: 1, present: true, hashMatches: true },
+      ],
+      verification: { status: 'passed', passedChecks: 1, checks: [{ tool: 'shell_exec', command: 'cargo test', ok: true, elapsedMs: 5 }] },
+      budget: { available: false, runs: 0 },
+      unattested: [],
+    })
+
+    const host = mountEmptyReceipt()
+    await settle()
+
+    expect(host.querySelector('.receipt__verdict')?.textContent).toBe('Delivered')
+  })
+
+  it('旧回执缺少统一裁决字段时必须失败可见，不能沿用已验证冒充已交付', async () => {
+    rpc.call.mockResolvedValue({
+      ok: true,
+      counts: { toolCalls: 1, changes: 1, artifacts: 1, artifactsPresent: 1 },
+      changes: [],
+      artifacts: [
+        { id: 'a1', name: 'legacy.txt', path: 'D:/ws/legacy.txt', kind: 'delivered', size: 4, ts: 1, present: true },
+      ],
+      verification: { status: 'passed', passedChecks: 1, checks: [{ tool: 'shell_exec', command: 'cargo test', ok: true, elapsedMs: 5 }] },
+      budget: { available: false, runs: 0 },
+      unattested: [],
+    })
+
+    const host = mountEmptyReceipt()
+    await settle()
+
+    expect(host.querySelector('.receipt__verdict')?.textContent).toBe('Not delivered')
+    expect(host.querySelector('.receipt')?.classList.contains('receipt--danger')).toBe(true)
+  })
 })

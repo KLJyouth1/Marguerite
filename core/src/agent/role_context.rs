@@ -122,7 +122,7 @@ pub fn resolve_effort(session: Option<&str>, overrides: &RoleOverrides) -> Optio
 /// * `tiered` → [`crate::memory::inject::recall`] + `render`（第六路，默认关）
 /// * `cross_project` → [`crate::memory::cross_project::recall_stable_prefix`]
 /// * `experience` → [`crate::memory::experience::ExperienceLedger::search`]
-/// * `behavior` → [`crate::memory::behavior::recent_events`]
+/// * `behavior` → [`crate::memory::behavior::recent_session_events`]
 ///
 /// `sensory`（当前会话历史）与 `short_term` / `long_term` / `recall` 三路仍然只在
 /// 主对话回合注入：它们的读取点在 `gateway::chat` 的私有函数里，跨模块复用需要
@@ -169,9 +169,9 @@ pub fn memory_block(query: &str, session: Option<&str>, layers: &ResolvedLayers)
         }
     }
 
-    // 第六路之外最轻的一路：最近真实执行过的动作（进程内台账，无磁盘检索）。
+    // 第六路之外最轻的一路：当前会话最近真实执行过的动作（进程内台账，无磁盘检索）。
     if layers.behavior {
-        for ev in crate::memory::behavior::recent_events(3) {
+        for ev in crate::memory::behavior::recent_session_events(session_key, 3) {
             lines.push(format!("[行为] {}：{}", ev.kind, ev.detail.trim()));
         }
     }
@@ -378,6 +378,7 @@ mod tests {
             long_term: false,
             recall: false,
             cross_project: false,
+            knowledge: false,
             behavior: false,
             tiered: false,
             experience: false,
@@ -420,6 +421,31 @@ mod tests {
             "楼层关闭时不得注入任何记忆文本"
         );
         assert!(memory_block("  ", Some("s-off"), &ResolvedLayers::load()).is_none());
+    }
+
+    #[test]
+    fn memory_dispute_role_context_behavior_is_session_scoped() {
+        let dir = std::env::temp_dir().join(format!(
+            "marguerite-role-behavior-isolation-{}",
+            uuid::Uuid::new_v4()
+        ));
+        let _behavior =
+            crate::memory::behavior::isolate_ledger_for_test(dir.join("behavior.jsonl"));
+        let marker_a = "ROLE_SESSION_A_PRIVATE_1f8a20";
+        let marker_b = "ROLE_SESSION_B_PRIVATE_6c4e91";
+        crate::memory::behavior::record_behavior("role-a", "tool_call", marker_a);
+        crate::memory::behavior::record_behavior("role-b", "tool_call", marker_b);
+        let mut layers = all_off();
+        layers.behavior = true;
+
+        let block_a = memory_block("inspect", Some("role-a"), &layers).expect("A 有自己的行为");
+        let block_b = memory_block("inspect", Some("role-b"), &layers).expect("B 有自己的行为");
+        assert!(block_a.contains(marker_a), "{block_a}");
+        assert!(block_b.contains(marker_b), "{block_b}");
+        assert!(!block_a.contains(marker_b), "角色路径 A 串读 B: {block_a}");
+        assert!(!block_b.contains(marker_a), "角色路径 B 串读 A: {block_b}");
+        drop(_behavior);
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     /// tiered 开启时，只读召回能落地成带来源标记的块（进程内单例，离线确定性）。

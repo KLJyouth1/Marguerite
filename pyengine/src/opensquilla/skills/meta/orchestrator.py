@@ -2199,7 +2199,7 @@ def make_agent_runner_from_parent(
             # workspace rather than falling back to process cwd. Without
             # this, sub-Agents trip workspace_strict ToolError loops in the
             # persist / publish_artifact steps of multi-step DAGs.
-            workspace_dir=workspace_dir,
+            workspace_dir=effective_workspace_dir,
         )
 
         # Strip meta_invoke from the sub-Agent's tool surface so a step

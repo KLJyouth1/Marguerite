@@ -86,6 +86,7 @@ function nullableText(value: unknown): string | null {
 }
 
 function finiteNumber(value: unknown): number | null {
+  if (value === null || value === undefined) return null
   const n = Number(value)
   return Number.isFinite(n) ? n : null
 }
@@ -211,8 +212,8 @@ export function timelineDomain(events: SessionTimelineEvent[]): { start: number,
 }
 
 export function clampRange(start: number, end: number, domainStart: number, domainEnd: number): SelectionRange {
-  const since = Math.max(domainStart, Math.min(start, end))
-  const until = Math.min(domainEnd, Math.max(start, end))
+  const since = Math.min(domainEnd, Math.max(domainStart, Math.min(start, end)))
+  const until = Math.max(domainStart, Math.min(domainEnd, Math.max(start, end)))
   return { sinceMs: since, untilMs: until }
 }
 

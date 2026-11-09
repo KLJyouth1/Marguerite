@@ -18,6 +18,11 @@ pub fn models_list() -> Value {
     // 2026-11-02：`current` 必须与 `config.get.llm` / `system.status` 同一个事实源
     // （models.json 的 active 档案）。此前这里读 `config.yaml`，切换档案后会与
     // `config.get` 互相矛盾（真机顶栏出现 `deepseek` 与 `dsh` 两枚胶囊）。
+    let model_source = if crate::persistence::config::Config::active_profile_identity().is_some() {
+        "models.json:active"
+    } else {
+        "config.yaml"
+    };
     let current = cfg.as_ref().map(|c| {
         let (provider, model, base_url) =
             crate::model::selector::effective_model_fields(c);
@@ -27,7 +32,7 @@ pub fn models_list() -> Value {
             "model": model,
             "baseUrl": base_url,
             "apiKeyConfigured": !effective.model.api_key.is_empty(),
-            "source": "models.json:active",
+            "source": model_source,
         })
     });
     let profiles: Vec<Value> = match ModelSelector::load() {
@@ -46,7 +51,16 @@ pub fn models_list() -> Value {
                 })
             })
             .collect(),
-        Err(_) => Vec::new(),
+        Err(error) => {
+            return json!({
+                "ok": false,
+                "source": "rust",
+                "error": error.to_string(),
+                "current": current,
+                "models": [],
+                "profiles": [],
+            })
+        }
     };
     json!({
         "ok": true,
@@ -88,10 +102,16 @@ pub fn models_profiles_list() -> Value {
     match ModelSelector::load() {
         Ok(sel) => {
             let reg = sel.registry();
+            let access_store = crate::model::access::ModelAccessStore::load_from(
+                &crate::model::access::store_path(),
+            )
+            .unwrap_or_default();
+            let now_ms = crate::model::access::now_ms();
             let profiles: Vec<Value> = reg
                 .list()
                 .iter()
                 .map(|p| {
+                    let access = access_store.profiles.get(&p.id);
                     json!({
                         "id": p.id,
                         "label": p.label,
@@ -103,7 +123,12 @@ pub fn models_profiles_list() -> Value {
                         "active": reg.active == p.id,
                         "copilot": reg.copilot.as_deref() == Some(&p.id),
                         "capabilities": p.capabilities,
+                        "capability": p.capability,
                         "effectiveCapabilities": p.effective_capabilities(),
+                        "access": access,
+                        "accessConnected": access.is_some_and(|record| record.connected(p, now_ms)),
+                        // 官方下线标注（只读）：能力面板据此禁用编辑并标注「已下线」。
+                        "deprecated": p.deprecated,
                     })
                 })
                 .collect();
@@ -158,9 +183,12 @@ pub fn models_profiles_set_capabilities(params: &Value) -> Value {
     if let Err(e) = selector.save() {
         return json!({ "ok": false, "error": e.to_string() });
     }
-    let mut out = models_profiles_list();
-    out["ok"] = json!(true);
-    out
+    crate::events::product::emit(
+        "models.changed",
+        "",
+        json!({ "reason": "profile_capabilities", "profile_id": id }),
+    );
+    models_profiles_list()
 }
 
 /// `model.deepseek.render`：把一段对话按 DeepSeek 官方 recipe 渲染成 V4.1 prompt。
@@ -240,19 +268,62 @@ pub fn deepseek_parse_response(params: &Value) -> Value {
     }
 }
 
-/// models.profiles.set_active：切换主模型（persist models.json 后回读列表）。
+/// models.profiles.set_active：切换主模型，镜像 config.yaml 并发布生效快照后回读列表。
 pub fn models_profiles_set_active(params: &Value) -> Value {
     let id = params.get("id").and_then(Value::as_str).unwrap_or("");
     if id.is_empty() {
         return json!({ "ok": false, "error": "缺少 id" });
     }
-    match crate::model::selector::ModelSelector::load().and_then(|mut s| {
-        s.use_active(id)?;
-        Ok(())
-    }) {
-        Ok(()) => models_profiles_list(),
-        Err(e) => json!({ "ok": false, "error": e.to_string() }),
+    let mut selector = match crate::model::selector::ModelSelector::load() {
+        Ok(selector) => selector,
+        Err(error) => return json!({ "ok": false, "error": error.to_string() }),
+    };
+    let previous_active = selector.registry().active.clone();
+    let Some(profile) = selector.registry().get(id).cloned() else {
+        return json!({ "ok": false, "error": format!("档案不存在: {id}") });
+    };
+    if let Err(error) = selector.use_active(id) {
+        return json!({ "ok": false, "error": error.to_string() });
     }
+
+    let mirrored = (|| -> Result<crate::persistence::config::Config, String> {
+        let mut cfg = crate::persistence::config::Config::load()
+            .map_err(|e| format!("配置读取失败: {e}"))?;
+        cfg.model.provider = profile.provider.clone();
+        cfg.model.model_name = profile.model.clone();
+        cfg.model.base_url = profile.base_url.clone();
+        cfg.model.wire_api = profile.wire_api;
+        cfg.model.api_key = crate::model::byok::resolve_api_key(
+            &profile.id,
+            &profile.provider,
+            &profile.api_key,
+            &profile.api_key_env,
+            None,
+        );
+        cfg.save().map_err(|e| format!("配置保存失败: {e}"))?;
+        Ok(cfg)
+    })();
+    match mirrored {
+        Ok(cfg) => crate::gateway::chat::publish_effective_config(cfg),
+        Err(error) => {
+            let rollback = crate::model::selector::ModelSelector::load()
+                .and_then(|mut selector| selector.use_active(&previous_active))
+                .err();
+            return json!({
+                "ok": false,
+                "error": match rollback {
+                    Some(rollback) => format!("{error}；恢复原主档案失败: {rollback}"),
+                    None => format!("{error}；已恢复原主档案"),
+                },
+            });
+        }
+    }
+    crate::events::product::emit(
+        "models.changed",
+        "",
+        json!({ "reason": "profile_activate", "profile_id": id }),
+    );
+    models_profiles_list()
 }
 
 /// models.profiles.set_copilot：设置 / 关闭 Bloom 副模型（id 缺省/空 = 关闭）。
@@ -263,10 +334,17 @@ pub fn models_profiles_set_copilot(params: &Value) -> Value {
         .map(String::from)
         .filter(|s| !s.is_empty());
     match crate::model::selector::ModelSelector::load().and_then(|mut s| {
-        s.use_copilot(id)?;
+        s.use_copilot(id.clone())?;
         Ok(())
     }) {
-        Ok(()) => models_profiles_list(),
+        Ok(()) => {
+            crate::events::product::emit(
+                "models.changed",
+                "",
+                json!({ "reason": "profile_copilot", "profile_id": id }),
+            );
+            models_profiles_list()
+        }
         Err(e) => json!({ "ok": false, "error": e.to_string() }),
     }
 }
@@ -413,12 +491,19 @@ pub fn models_profiles_add(params: &Value) -> Value {
             Some(v) => crate::model::registry::ModelCapabilities::from_json(v),
             None => Default::default(),
         },
+        capability: Default::default(),
+        deprecated: None,
     };
     match crate::model::selector::ModelSelector::load().and_then(|mut s| {
         s.add(profile)?;
         Ok(())
     }) {
         Ok(()) => {
+            crate::events::product::emit(
+                "models.changed",
+                "",
+                json!({ "reason": "profile_add", "profile_id": id }),
+            );
             let mut out = models_profiles_list();
             // 命中目录项时把 gate 校验结论一并回传，前端可透明展示放行状态。
             if let Some(gp) = &gate_payload {
@@ -436,19 +521,255 @@ pub fn models_profiles_remove(params: &Value) -> Value {
     if id.is_empty() {
         return json!({ "ok": false, "error": "缺少 id" });
     }
-    match crate::model::selector::ModelSelector::load().and_then(|mut s| {
-        s.remove(id)?;
-        Ok(())
-    }) {
-        Ok(()) => models_profiles_list(),
-        Err(e) => json!({ "ok": false, "error": e.to_string() }),
+    let mut selector = match crate::model::selector::ModelSelector::load() {
+        Ok(selector) => selector,
+        Err(error) => return json!({ "ok": false, "error": error.to_string() }),
+    };
+    let removed_active = selector.registry().active == id;
+    if let Err(error) = selector.remove(id) {
+        return json!({ "ok": false, "error": error.to_string() });
     }
+    if removed_active {
+        let next_active = selector.registry().active.clone();
+        let mut out = models_profiles_set_active(&json!({ "id": next_active }));
+        if out["ok"] != true {
+            let detail = out["error"].as_str().unwrap_or("未知错误").to_string();
+            out["error"] = json!(format!("档案已删除，但新主模型配置发布失败: {detail}"));
+        }
+        return out;
+    }
+    crate::events::product::emit(
+        "models.changed",
+        "",
+        json!({ "reason": "profile_remove", "profile_id": id }),
+    );
+    models_profiles_list()
+}
+
+fn parse_access_input(
+    params: &Value,
+) -> Result<(crate::model::registry::ModelProfile, crate::model::access::ModelAccessRecord), Value> {
+    let profile = serde_json::from_value(params.get("profile").cloned().unwrap_or(Value::Null))
+        .map_err(|error| json!({
+            "ok": false,
+            "code": "model_access.invalid_profile",
+            "error": format!("profile 语法错误：{error}"),
+        }))?;
+    let access = serde_json::from_value(params.get("access").cloned().unwrap_or(Value::Null))
+        .map_err(|error| json!({
+            "ok": false,
+            "code": "model_access.invalid_access",
+            "error": format!("access 语法错误：{error}"),
+        }))?;
+    Ok((profile, access))
+}
+
+/// `models.access.validate`：只做本地语法/必填校验，不发起网络请求。
+pub fn models_access_validate(params: &Value) -> Value {
+    let (profile, access) = match parse_access_input(params) {
+        Ok(input) => input,
+        Err(error) => return error,
+    };
+    let issues = crate::model::access::validate_profile(&profile, &access);
+    let connected = issues.is_empty() && access.connected(&profile, crate::model::access::now_ms());
+    json!({
+        "ok": true,
+        "valid": issues.is_empty(),
+        "issues": issues,
+        "connected": connected,
+        "status": if connected { "connected" } else { "unverified" },
+    })
+}
+
+/// `models.access.save`：保存档案与版本化接入证据；未验证也允许保存。
+pub fn models_access_save(params: &Value) -> Value {
+    let (mut profile, access) = match parse_access_input(params) {
+        Ok(input) => input,
+        Err(error) => return error,
+    };
+    let issues = crate::model::access::validate_profile(&profile, &access);
+    if !issues.is_empty() {
+        return json!({
+            "ok": false,
+            "saved": false,
+            "code": "model_access.invalid",
+            "error": "接入档案校验失败",
+            "issues": issues,
+            "connected": false,
+            "status": "unverified",
+        });
+    }
+    let mut selector = match crate::model::selector::ModelSelector::load() {
+        Ok(selector) => selector,
+        Err(error) => return json!({ "ok": false, "saved": false, "code": "model_access.load_failed", "error": error.to_string() }),
+    };
+    let mut access_store = match crate::model::access::ModelAccessStore::load_from(
+        &crate::model::access::store_path(),
+    ) {
+        Ok(store) => store,
+        Err(error) => return json!({ "ok": false, "saved": false, "code": "model_access.load_failed", "error": error }),
+    };
+    let models_path = crate::model::selector::models_path();
+    let access_path = crate::model::access::store_path();
+    let snapshot = |path: &std::path::Path| -> Result<Option<Vec<u8>>, String> {
+        match std::fs::read(path) {
+            Ok(bytes) => Ok(Some(bytes)),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(format!("读取保存前快照 {} 失败：{error}", path.display())),
+        }
+    };
+    let snapshots = match (snapshot(&models_path), snapshot(&access_path)) {
+        (Ok(models), Ok(access)) => (models, access),
+        (Err(error), _) | (_, Err(error)) => {
+            return json!({ "ok": false, "saved": false, "code": "model_access.snapshot_failed", "error": error });
+        }
+    };
+    let rollback = || -> Result<(), String> {
+        for (path, bytes) in [(&models_path, &snapshots.0), (&access_path, &snapshots.1)] {
+            match bytes {
+                Some(bytes) => std::fs::write(path, bytes)
+                    .map_err(|error| format!("回滚 {} 失败：{error}", path.display()))?,
+                None if path.exists() => std::fs::remove_file(path)
+                    .map_err(|error| format!("回滚删除 {} 失败：{error}", path.display()))?,
+                None => {}
+            }
+        }
+        Ok(())
+    };
+    let fail = |code: &str, error: String| -> Value {
+        match rollback() {
+            Ok(()) => json!({ "ok": false, "saved": false, "code": code, "error": error, "status": "unverified" }),
+            Err(rollback_error) => json!({
+                "ok": false,
+                "saved": false,
+                "code": code,
+                "error": format!("{error}；{rollback_error}"),
+                "rollback_error": rollback_error,
+                "status": "unverified",
+            }),
+        }
+    };
+
+    let previous = selector.registry().get(&profile.id).cloned();
+    let explicit_key = params
+        .get("apiKey")
+        .or_else(|| params.get("api_key"))
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .unwrap_or("");
+    if explicit_key.is_empty() && params.get("keepCurrentSecret").and_then(Value::as_bool).unwrap_or(true) {
+        if let Some(previous) = previous {
+            profile.api_key = previous.api_key;
+            if profile.api_key_env.is_empty() {
+                profile.api_key_env = previous.api_key_env;
+            }
+        }
+    } else {
+        profile.api_key = explicit_key.to_string();
+    }
+
+    selector.registry_mut().upsert(profile.clone());
+    if let Err(error) = selector.save() {
+        return fail("model_access.profile_save_failed", error.to_string());
+    }
+    access_store.profiles.insert(profile.id.clone(), access.clone());
+    if let Err(error) = access_store.save_to(&access_path) {
+        return fail("model_access.evidence_save_failed", error);
+    }
+    if !explicit_key.is_empty()
+        && crate::persistence::config::Config::write_env_key_slot(&profile.id, explicit_key).is_none()
+    {
+        return fail("model_access.credential_save_failed", "API Key 写入 .env 失败，档案与证据已回滚".into());
+    }
+
+    let connected = access.connected(&profile, crate::model::access::now_ms());
+    crate::events::product::emit(
+        "models.changed",
+        "",
+        json!({ "reason": "model_access_save", "profile_id": profile.id, "connected": connected }),
+    );
+    let mut public_profile = profile;
+    public_profile.api_key.clear();
+    json!({
+        "ok": true,
+        "saved": true,
+        "connected": connected,
+        "status": if connected { "connected" } else { "unverified" },
+        "profile": public_profile,
+        "access": access,
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::model::registry::ProfileKind;
+
+    const MOCK_BASE_URL: &str = "http://localhost:18080/v1";
+
+    fn access_save_params(id: &str) -> Value {
+        json!({
+            "profile": {
+                "id": id,
+                "label": "接入测试",
+                "provider": "custom",
+                "base_url": MOCK_BASE_URL,
+                "model": "m",
+                "capability": {
+                    "context": {
+                        "default_tokens": 4096,
+                        "max_tokens": 4096,
+                        "max_output_tokens": 128,
+                        "activation": { "kind": "automatic" }
+                    }
+                }
+            },
+            "access": {
+                "schema_version": crate::model::access::MODEL_ACCESS_SCHEMA_VERSION,
+                "revision": "provider:2026-11-08",
+                "quantization": "provider-managed",
+                "probe_ttl_secs": 3600
+            },
+            "apiKey": "sk-access-test-secret"
+        })
+    }
+
+    #[test]
+    fn access_validate_rejects_invalid_without_network_or_files() {
+        let dir = std::env::temp_dir().join(format!("mgt-access-validate-{}", uuid::Uuid::new_v4()));
+        crate::persistence::config::Config::set_config_dir_override(dir.clone());
+        let mut params = access_save_params("invalid");
+        params["access"]["revision"] = json!("");
+        let result = models_access_validate(&params);
+        assert_eq!(result["ok"], true);
+        assert_eq!(result["valid"], false);
+        assert!(result["issues"].as_array().unwrap().iter().any(|issue| issue["field"] == "revision"));
+        assert!(!dir.join("models.json").exists());
+        assert!(!dir.join("model_access.json").exists());
+    }
+
+    #[test]
+    fn access_save_allows_unverified_and_persists_versioned_metadata_without_secret() {
+        let dir = std::env::temp_dir().join(format!("mgt-access-save-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::persistence::config::Config::set_config_dir_override(dir.clone());
+        let result = models_access_save(&access_save_params("saved"));
+        assert_eq!(result["ok"], true, "{result}");
+        assert_eq!(result["saved"], true);
+        assert_eq!(result["connected"], false);
+        assert_eq!(result["status"], "unverified");
+        let access_raw = std::fs::read_to_string(dir.join("model_access.json")).unwrap();
+        assert!(access_raw.contains("provider:2026-11-08"));
+        assert!(access_raw.contains("provider-managed"));
+        let models_raw = std::fs::read_to_string(dir.join("models.json")).unwrap();
+        assert!(!models_raw.contains("sk-access-test-secret"));
+        assert!(!access_raw.contains("sk-access-test-secret"));
+        let listed = models_profiles_list();
+        let row = listed["profiles"].as_array().unwrap().iter()
+            .find(|profile| profile["id"] == "saved").unwrap();
+        assert_eq!(row["access"]["revision"], "provider:2026-11-08");
+        assert_eq!(row["accessConnected"], false);
+    }
 
     #[test]
     fn item10_chain_config_path_then_open_in_system() {
@@ -619,6 +940,65 @@ mod tests {
         assert_eq!(resolve_base_url("unknown", &json!({})), None);
     }
 
+    #[test]
+    fn profiles_set_active_mirrors_config_and_publishes_wire_api() {
+        let _guard = crate::gateway::chat::effective_config_test_lock();
+        crate::gateway::chat::clear_effective_config();
+        let dir = std::env::temp_dir().join(format!("mgt-models-active-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::persistence::config::Config::set_config_dir_override(dir.clone());
+
+        let mut stale = crate::persistence::config::Config::default();
+        stale.model.provider = "stale".to_string();
+        stale.model.model_name = "stale-model".to_string();
+        stale.model.base_url = "https://stale.example.test".to_string();
+        stale.save().unwrap();
+        let models = json!({
+            "active": "old",
+            "profiles": {
+                "old": {
+                    "id": "old",
+                    "label": "Old",
+                    "provider": "deepseek",
+                    "base_url": "https://api.deepseek.com",
+                    "model": "deepseek-chat"
+                },
+                "new": {
+                    "id": "new",
+                    "label": "New",
+                    "provider": "custom",
+                    "base_url": "https://gateway.example.test/v1",
+                    "model": "gpt-4o",
+                    "wire_api": "responses"
+                }
+            }
+        });
+        std::fs::write(dir.join("models.json"), serde_json::to_vec_pretty(&models).unwrap()).unwrap();
+
+        let result = models_profiles_set_active(&json!({ "id": "new" }));
+        assert_eq!(result["ok"], true, "{result}");
+        let yaml = std::fs::read_to_string(dir.join("config.yaml")).unwrap();
+        let mirrored: crate::persistence::config::Config = serde_yaml::from_str(&yaml).unwrap();
+        assert_eq!(mirrored.model.provider, "custom");
+        assert_eq!(mirrored.model.model_name, "gpt-4o");
+        assert_eq!(mirrored.model.base_url, "https://gateway.example.test/v1");
+        assert_eq!(mirrored.model.wire_api, crate::model::wire::WireApi::Responses);
+        let published = crate::gateway::chat::effective_config().expect("必须发布生效快照");
+        assert_eq!(published.model.provider, "custom");
+        assert_eq!(published.model.wire_api, crate::model::wire::WireApi::Responses);
+
+        let _fail_save = crate::persistence::config::fail_config_save_after_successes_for_test(0);
+        let failed = models_profiles_set_active(&json!({ "id": "old" }));
+        assert_eq!(failed["ok"], false, "{failed}");
+        let registry = crate::model::registry::ModelRegistry::load(&dir.join("models.json")).unwrap();
+        assert_eq!(registry.active, "new", "镜像失败后必须恢复原 active");
+        let published = crate::gateway::chat::effective_config().expect("失败不得清空既有快照");
+        assert_eq!(published.model.provider, "custom", "失败不得发布未激活的配置");
+
+        crate::gateway::chat::clear_effective_config();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
 }
 
 // ---------------------------------------------------------------------------
@@ -699,7 +1079,7 @@ pub async fn precheck_local_model(method: &str, params: &Value) -> Option<Value>
                 .trim()
                 .to_string(),
             param_str(params, "model", "model", "").trim().to_string(),
-            param_str(params, "baseUrl", "base_url", "")
+            param_str_keys(params, &["baseUrl", "baseUri", "base_url"], "")
                 .trim()
                 .to_string(),
         ),

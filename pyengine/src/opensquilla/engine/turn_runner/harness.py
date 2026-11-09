@@ -226,7 +226,7 @@ def _build_capability_state_block(runner: "TurnRunner", agent_id: str) -> dict[s
                 if name:
                     skills.append(name)
         except Exception:
-            skills = []
+            return None
 
         # --- MCP (connected + configured) ---
         mcp_connected: list[str] = []
@@ -239,7 +239,7 @@ def _build_capability_state_block(runner: "TurnRunner", agent_id: str) -> dict[s
                 if getattr(c, "server_name", None)
             )
         except Exception:
-            mcp_connected = []
+            return None
         mcp_configured: list[str] = []
         try:
             mcp_cfg = getattr(runner._config, "mcp", None)
@@ -249,7 +249,7 @@ def _build_capability_state_block(runner: "TurnRunner", agent_id: str) -> dict[s
                 if getattr(s, "name", None)
             )
         except Exception:
-            mcp_configured = []
+            return None
 
         # --- Settings (selected effective subset) ---
         cfg = runner._config

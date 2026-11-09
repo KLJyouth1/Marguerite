@@ -46,6 +46,10 @@ describe('scenePulseFor（Agent → 游戏）', () => {
     }
     expect(scenePulseFor('session.event.unknown', 'efficient')).toBeNull()
     expect(scenePulseFor('', 'efficient')).toBeNull()
+    expect(scenePulseFor('artifact.updated', 'efficient')).toMatchObject({
+      type: 'bloom',
+      label: 'artifact',
+    })
   })
 
   it('脉冲强度随档位预算缩放', () => {

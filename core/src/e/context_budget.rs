@@ -43,7 +43,7 @@ impl ContextBudget {
     /// 退化窗口（`max_tokens == 0`）视为已满 -> `MustEvict`（无法再接受任何 token）。
     #[must_use]
     pub fn assess(&self) -> BudgetState {
-        if self.max_tokens == 0 {
+        if self.max_tokens == 0 || self.used > self.max_tokens {
             return BudgetState::MustEvict;
         }
         let ratio = self.used as f64 / self.max_tokens as f64;
@@ -93,6 +93,15 @@ mod tests {
         assert_eq!(mk(950).assess(), BudgetState::OverLimit); // 95.0%
         assert_eq!(mk(1000).assess(), BudgetState::OverLimit); // 100.0%
         assert_eq!(mk(1010).assess(), BudgetState::MustEvict); // 101.0%
+    }
+
+    #[test]
+    fn assess_large_integer_hard_overflow_is_not_rounded_back_to_the_limit() {
+        let b = ContextBudget {
+            max_tokens: u64::MAX - 1,
+            used: u64::MAX,
+        };
+        assert_eq!(b.assess(), BudgetState::MustEvict);
     }
 
     #[test]

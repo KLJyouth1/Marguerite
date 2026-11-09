@@ -59,9 +59,9 @@ def _git(args: list[str], cwd: Path, timeout: int = 120) -> subprocess.Completed
 
 
 def is_dirty(path: Path) -> bool:
-    """True if the given checkout has uncommitted changes."""
+    """True unless the checkout is proven to have no uncommitted changes."""
     r = _git(["status", "--porcelain"], path)
-    return r.returncode == 0 and bool(r.stdout.strip())
+    return r.returncode != 0 or bool(r.stdout.strip())
 
 
 def prepare_scratch_repo(run_id: str, *, slug: str = "task") -> PreparedRepo:

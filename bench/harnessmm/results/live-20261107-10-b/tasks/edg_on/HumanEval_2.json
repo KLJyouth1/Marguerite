@@ -1,0 +1,32 @@
+{
+  "task_id": "HumanEval/2",
+  "arm": "edg_on",
+  "model_calls": 0,
+  "actor_tokens": 0,
+  "prompt_tokens": 0,
+  "total_tokens": 0,
+  "usage_estimated": true,
+  "attempts": 0,
+  "repairs": 0,
+  "test_runs": 0,
+  "submit_runs": 0,
+  "skipped_callbacks": 0,
+  "human_interventions": 0,
+  "pass_at_1": false,
+  "compile_pass": false,
+  "test_pass": false,
+  "success": false,
+  "submitted": false,
+  "artifact_complete": false,
+  "required_steps_complete": false,
+  "protocol_errors": [
+    "PROVIDER_OR_RUNNER_ERROR"
+  ],
+  "guard_events": [],
+  "test_history": [],
+  "initial_code": "",
+  "final_code": "",
+  "tested_solution_hash": "",
+  "error": "TimeoutError: timed out",
+  "raw_response_paths": []
+}

@@ -488,8 +488,18 @@ fn path_escapes(raw: &str, workspace: Option<&Path>) -> bool {
     }
     let candidate = Path::new(text);
     if candidate.is_absolute() {
+        if candidate
+            .components()
+            .any(|component| matches!(component, std::path::Component::ParentDir))
+        {
+            return true;
+        }
         return match workspace {
-            Some(root) => !candidate.starts_with(root),
+            Some(root) => {
+                let root = crate::sandbox::path_guard::canonicalize_best_effort(root);
+                let candidate = crate::sandbox::path_guard::canonicalize_best_effort(candidate);
+                !candidate.starts_with(root)
+            }
             // 没有工作区根 → 无法证明在领地内 → 按跨领地处理
             None => true,
         };
@@ -771,7 +781,7 @@ fn default_rules() -> Vec<ApprovalRule> {
     }
 
     // ── 第二层：参数模式（升级为 ask）──
-    let write_tools = "write*|edit*|append*|apply_patch|str_replace_editor|git|*_file";
+    let write_tools = "write*|edit*|append*|apply_patch|str_replace_editor|git|fs_write|*_file";
     rules.push(ApprovalRule::with_arg(
         "args.overwrite-flag",
         write_tools,
@@ -786,7 +796,7 @@ fn default_rules() -> Vec<ApprovalRule> {
     ));
     rules.push(ApprovalRule::with_arg(
         "args.cross-territory-write",
-        "write*|edit*|append*|apply_patch|str_replace_editor|copy*|move*|delete*|make_dir|create*|*_file",
+        "write*|edit*|append*|apply_patch|str_replace_editor|copy*|move*|delete*|make_dir|create*|fs_write|*_file",
         ArgMatch::PathOutsideWorkspace {
             keys: [
                 "path",
@@ -950,6 +960,27 @@ mod tests {
         assert_eq!(overwrite.level, ApprovalLevel::Ask);
         assert_eq!(overwrite.rule.as_deref(), Some("args.overwrite-flag"));
         assert_eq!(overwrite.layer, Some(RuleLayer::Args));
+    }
+
+    #[test]
+    fn fs_write_rules_and_dotdot_absolute_paths_cannot_bypass_approval() {
+        let p = policy();
+        let overwrite = p.evaluate(&ApprovalInput::new(
+            "fs_write",
+            &json!({ "path": "a.md", "overwrite": true }),
+        ));
+        assert_eq!(overwrite.level, ApprovalLevel::Ask);
+        assert_eq!(overwrite.rule.as_deref(), Some("args.overwrite-flag"));
+
+        let outside = p.evaluate(&ApprovalInput {
+            tool: "fs_write",
+            args: &json!({ "path": "/tmp/work/../outside.md" }),
+            unattended: false,
+            workspace: Some(Path::new("/tmp/work")),
+        });
+        assert_eq!(outside.level, ApprovalLevel::Ask);
+        assert_eq!(outside.rule.as_deref(), Some("args.cross-territory-write"));
+        assert!(path_escapes("/tmp/work/../outside.md", Some(Path::new("/tmp/work"))));
     }
 
     /// 未命中默认 ask（fail-closed），且明确说明「未命中」。

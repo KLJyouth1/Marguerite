@@ -10,15 +10,21 @@
 //      这类“吞掉 Promise 拒绝”的写法（导航类的 router.push/replace 除外）。
 //
 // 历史存量用 `scripts/silent-failures-baseline.json` 作为棘轮基线：基线内的旧账
-// 不拦，新增一处就红。这样既不会因为一次性清理 200 处旧债而让门禁恒红，也不会
-// 让新代码继续制造“点了没反应”。
+// 不拦，新增一处就红；**修好一处但基线没同步收紧也红**（棘轮只许往回走）。
+// 这样既不会因为一次性清理 200 处旧债而让门禁恒红，也不会让新代码继续制造「点了没反应」，
+// 更不会出现「修了一处、基线仍记 405 条」这种在门禁眼里完全合规的「半修」。
 //
 // 用法：
 //   node scripts/check-silent-failures.mjs                 # 按基线检查（CI/本地）
-//   node scripts/check-silent-failures.mjs --write-baseline # 重新生成基线（仅人工）
+//   node scripts/check-silent-failures.mjs --write-baseline # 收紧基线（只许减少，不许新增条目/计数）
+//   node scripts/check-silent-failures.mjs --tighten        # 只收紧已修好的条目（有无关新债时也能用）
 //   node scripts/check-silent-failures.mjs --self-test      # 自测检测器
 //
-// 退出码：0 = 无新增；1 = 有新增；2 = 脚本/参数错误。
+// `--write-baseline` 与 `--tighten` 的区别：前者在「存在新增/增长」时整体拒绝（不允许一条
+// 命令把红刷绿）；后者只把「已修好」的条目不写回，新增/增长的条目保持原样（仍判红）。
+// 前者用于「债务只减不增」的干净收敛，后者用于「别人的新债还挂着、我这边确实修好了」。
+//
+// 退出码：0 = 无新增且基线已收紧；1 = 有新增 / 有已修复但基线未收紧；2 = 脚本/参数错误。
 // =============================================================================
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, extname, relative, resolve } from 'node:path'
@@ -238,24 +244,21 @@ function requireF10Binding() {
 function collect() {
   const files = walk(SCAN_DIR)
   const hits = []
+  const readErrors = []
   for (const file of files) {
     let text
     try {
       text = readFileSync(file, 'utf8')
-    } catch {
+    } catch (error) {
+      readErrors.push({ file, error })
       continue
     }
     hits.push(...scanFile(file, text))
   }
-  return { files, hits }
+  return { files, hits, readErrors }
 }
 
-function writeBaseline(hits) {
-  const counts = new Map()
-  for (const hit of hits) {
-    const key = keyOf(hit)
-    counts.set(key, (counts.get(key) || 0) + 1)
-  }
+function persist(counts, note) {
   const entries = [...counts.entries()]
     .map(([key, count]) => {
       const [file, rule, snippet] = JSON.parse(key)
@@ -264,12 +267,92 @@ function writeBaseline(hits) {
     .sort((a, b) => a.file.localeCompare(b.file) || a.rule.localeCompare(b.rule) || a.snippet.localeCompare(b.snippet))
   const payload = {
     version: 1,
-    note: 'Baseline of pre-existing silent catches. New occurrences fail the guard; regenerate only after fixing or consciously accepting debt.',
+    note,
     generatedAt: new Date().toISOString(),
     entries,
   }
   writeFileSync(BASELINE_PATH, JSON.stringify(payload, null, 2) + '\n', 'utf8')
-  console.log(`[F10][silent-failures] baseline written: ${entries.length} entries -> ${relative(ROOT, BASELINE_PATH)}`)
+  const total = entries.reduce((sum, entry) => sum + entry.count, 0)
+  console.log(`[F10][silent-failures] baseline tightened: ${entries.length} entries / ${total} hits -> ${relative(ROOT, BASELINE_PATH)}`)
+}
+
+function countHits(hits) {
+  const counts = new Map()
+  for (const hit of hits) {
+    const key = keyOf(hit)
+    counts.set(key, (counts.get(key) || 0) + 1)
+  }
+  return counts
+}
+
+function writeBaseline(hits) {
+  const counts = countHits(hits)
+  // 只许减少：基线条目可以消失、计数可以变小，但不允许新增条目或把计数调大。
+  // 真需要接受新债时，必须人工改 JSON 并在评审里解释 —— 不能靠一条命令把红刷成绿。
+  if (existsSync(BASELINE_PATH)) {
+    const previous = loadBaseline()
+    const grown = []
+    for (const [key, count] of counts.entries()) {
+      const before = previous.get(key) || 0
+      if (count > before) grown.push({ key: JSON.parse(key), before, after: count })
+    }
+    if (grown.length > 0) {
+      console.error(
+        `[F10][silent-failures] REFUSE — --write-baseline 只允许收紧，检测到 ${grown.length} 条新增/增长：`,
+      )
+      for (const { key, before, after } of grown.slice(0, 30)) {
+        console.error(`  [F10] ${key[0]}:${key[1]}  ${before} -> ${after}  ${key[2]}`)
+      }
+      if (grown.length > 30) console.error(`  ... ${grown.length - 30} more`)
+      console.error('[F10][silent-failures] 新债请人工处理：修掉，或人工改基线并在评审里写明理由。')
+      console.error('[F10][silent-failures] 只想收紧已修好的条目（不动新债）→ 用 --tighten。')
+      process.exit(1)
+    }
+  }
+  persist(
+    counts,
+    'Baseline of pre-existing silent catches. Only shrinks: fix a hit and re-run --write-baseline to tighten. New occurrences fail the guard.',
+  )
+}
+
+/**
+ * 只收紧已修好的条目：逐 key 取 min(基线, 现实)，新增/增长的 key 原样保留（继续判红）。
+ * 存在的意义：别人的新债还挂着时，`--write-baseline` 会整体拒绝，导致「我确实修好了」
+ * 也无法收紧棘轮 —— 那样 C 项就退化成永远收紧不了。--tighten 把两件事解耦：
+ * 能收紧的收紧，收不紧的保持红。
+ */
+function tightenBaseline(hits) {
+  const counts = countHits(hits)
+  const previous = loadBaseline()
+  const next = new Map(previous)
+  let tightened = 0
+  let dropped = 0
+  for (const [key, before] of previous.entries()) {
+    const now = counts.get(key) || 0
+    if (now < before) {
+      tightened += 1
+      if (now === 0) {
+        next.delete(key)
+        dropped += 1
+      } else {
+        next.set(key, now)
+      }
+    }
+  }
+  const stillOver = [...counts.entries()].filter(([key, now]) => now > (previous.get(key) || 0)).length
+  persist(
+    next,
+    'Baseline of pre-existing silent catches. Only shrinks: fixed hits are tightened away; new occurrences fail the guard.',
+  )
+  console.log(
+    `[F10][silent-failures] --tighten: ${tightened} key(s) tightened (${dropped} fully fixed and removed)`,
+  )
+  if (stillOver > 0) {
+    console.error(
+      `[F10][silent-failures] 仍有 ${stillOver} 个 key 高于基线（新增/增长），未写入基线 —— 该门禁仍会判红。`,
+    )
+    process.exit(1)
+  }
 }
 
 function selfTest() {
@@ -310,13 +393,30 @@ if (args.includes('--self-test')) {
 
 if (!existsSync(SCAN_DIR)) {
   console.error(`[F10][silent-failures] scan dir missing: ${SCAN_DIR}`)
+  console.log('SCANNED=0')
   process.exit(2)
 }
 
-const { files, hits } = collect()
+const { files, hits, readErrors } = collect()
 const fileCount = files.length
+console.log(`SCANNED=${fileCount}`)
+if (fileCount === 0) {
+  console.error('[FAIL] 扫描面为 0：webui/src 下没有枚举到任何前端文件')
+  process.exit(1)
+}
+if (readErrors.length > 0) {
+  console.error(`[F10][silent-failures] ERROR — ${readErrors.length} file(s) could not be read; refusing to treat unscanned files as verified:`)
+  for (const { file, error } of readErrors) {
+    console.error(`  ${file}: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  process.exit(2)
+}
 if (args.includes('--write-baseline')) {
   writeBaseline(hits)
+  process.exit(0)
+}
+if (args.includes('--tighten')) {
+  tightenBaseline(hits)
   process.exit(0)
 }
 
@@ -331,21 +431,47 @@ for (const hit of hits) {
 }
 
 const debt = [...baseline.values()].reduce((a, b) => a + b, 0)
-if (newHits.length === 0) {
+
+// 棘轮的反方向：基线记了 N 条、现在只剩 M 条（M < N）说明确实修了，但基线没同步收紧。
+// 不收紧就等于允许「只修一处、剩 404 条继续留在基线」——那半修在门禁眼里完全合规，
+// 所以这里也判红，要求跑 --write-baseline（只允许减少）。
+const loosened = []
+for (const [key, recorded] of baseline.entries()) {
+  const now = seen.get(key) || 0
+  if (now < recorded) loosened.push({ key: JSON.parse(key), recorded, now })
+}
+
+if (newHits.length === 0 && loosened.length === 0) {
   console.log(
-    `[F10][silent-failures] OK — scanned ${fileCount} files; ${hits.length} existing silent catch(es) are in the baseline (${debt} recorded), 0 new.`,
+    `[F10][silent-failures] OK — scanned ${fileCount} files; ${hits.length} existing silent catch(es) are in the baseline (${debt} recorded), 0 new, 0 already-fixed.`,
   )
   process.exit(0)
 }
 
-console.error(
-  `[F10][silent-failures] FAIL — scanned ${fileCount} files; ${newHits.length} NEW silent failure pattern(s) not in baseline:`,
-)
-for (const hit of newHits.slice(0, 50)) {
-  console.error(`  [F10] ${hit.file}:${hit.line}  [${hit.rule}]  ${hit.snippet}`)
+if (newHits.length > 0) {
+  console.error(
+    `[F10][silent-failures] FAIL — scanned ${fileCount} files; ${newHits.length} NEW silent failure pattern(s) not in baseline:`,
+  )
+  for (const hit of newHits.slice(0, 50)) {
+    console.error(`  [F10] ${hit.file}:${hit.line}  [${hit.rule}]  ${hit.snippet}`)
+  }
+  if (newHits.length > 50) console.error(`  ... ${newHits.length - 50} more`)
+  console.error('')
 }
-if (newHits.length > 50) console.error(`  ... ${newHits.length - 50} more`)
-console.error('')
+
+if (loosened.length > 0) {
+  const fixed = loosened.reduce((a, b) => a + (b.recorded - b.now), 0)
+  console.error(
+    `[F10][silent-failures] FAIL — ${loosened.length} baseline entr(ies) are looser than reality (${fixed} hit(s) already fixed but the ratchet was not tightened):`,
+  )
+  for (const { key, recorded, now } of loosened.slice(0, 30)) {
+    console.error(`  [F10] ${key[0]}:${key[1]}  baseline ${recorded} -> now ${now}  ${key[2]}`)
+  }
+  if (loosened.length > 30) console.error(`  ... ${loosened.length - 30} more`)
+  console.error('[F10][silent-failures] 跑 `node scripts/check-silent-failures.mjs --tighten` 收紧基线（只允许减少；有新债挂着时也能用）。')
+  console.error('')
+}
+
 console.error('[F10][silent-failures] 用户触发的失败必须冒泡成 toast / 内联错误；后台任务至少 console.error/warn + 状态位。')
 console.error('[F10][silent-failures] 如确属可忽略的探测，请在块内写明上报方式，或人工更新基线。')
 process.exit(1)

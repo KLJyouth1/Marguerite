@@ -179,13 +179,14 @@ def _bounded_find(root: str, patterns: tuple[str, ...], maxdepth: int = 6) -> li
 
 def discover() -> dict[str, str]:
     found = {"exe": None, "msi": None, "nsis": None}
-    candidates = [
+    candidates = []
+    if os.environ.get("CARGO_TARGET_DIR"):
+        candidates.append(os.path.join(os.environ["CARGO_TARGET_DIR"], "release"))
+    candidates.extend([
         os.path.join(ROOT, "target", "release"),
         os.path.join(ROOT, "target", "release", "bundle", "msi"),
         os.path.join(ROOT, "release"),
-        os.path.join(ROOT, "..", "c", "marg_build_target", "release"),
-        "D:/c/marg_build_target/release",
-    ]
+    ])
     for cand in candidates:
         if not os.path.isdir(cand):
             continue

@@ -1216,6 +1216,7 @@ mod tests {
                 cache_read_input_tokens: 0,
                 cache_creation_input_tokens: 0,
                 cache_reported: false,
+                reasoning_tokens: 0,
             },
         );
         let out = execute_slash("s1", "/usage");
@@ -1242,6 +1243,7 @@ mod tests {
                 cache_read_input_tokens: 0,
                 cache_creation_input_tokens: 0,
                 cache_reported: false,
+                reasoning_tokens: 0,
             },
         );
         let out = execute_slash("s1", "/usage heatmap");

@@ -128,6 +128,9 @@ def main() -> int:
         sys.stderr.write(proc.stderr.decode("utf-8", "replace")[-2000:])
         print(f"Error: ffmpeg exited {proc.returncode}", file=sys.stderr)
         return 1
+    if not out.is_file() or out.stat().st_size <= 0:
+        print("Error: ffmpeg did not produce a non-empty output MP4", file=sys.stderr)
+        return 1
     print(str(out))
     return 0
 

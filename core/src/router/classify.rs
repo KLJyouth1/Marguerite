@@ -85,7 +85,8 @@ pub fn classify_with(input: &ClassifyInput, catalog: &PersonaCatalog) -> RouteDe
     // 规则路由此前对「无 persona 命中」或「只命中弱关键词」的输入一律落 General/T0
     // （实测决策日志 2140 条中 2138 条为 General、2115 条为 T0）。这里用可测的复杂度
     // 信号把**复杂任务**提升到更高档 + T1；简单闲聊保持 General/T0（阈值与依据见下方常量）。
-    if decision.tier == PersonaTier::General
+    if input.runtime_available
+        && decision.tier == PersonaTier::General
         && decision.thinking_mode == ThinkingMode::T0
         && estimate_complexity(input) >= TaskComplexity::Medium
     {
@@ -292,10 +293,10 @@ fn decision_for(
     source: DecisionSource,
     reason: &str,
 ) -> RouteDecision {
-    let (tm, pp) = catalog
-        .lookup(tier)
-        .map(|p| (p.default_thinking_mode, p.default_prompt_policy))
-        .unwrap_or((ThinkingMode::T0, PromptPolicy::P0));
+    let Some(persona) = catalog.lookup(tier) else {
+        return default_decision(catalog, source, "persona_disabled");
+    };
+    let (tm, pp) = (persona.default_thinking_mode, persona.default_prompt_policy);
     RouteDecision {
         tier,
         confidence: conf,

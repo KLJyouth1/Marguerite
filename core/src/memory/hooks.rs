@@ -87,6 +87,7 @@ struct MemoryHooksInner {
     started_at: Instant,
     turn_count: usize,
     tool_calls: Vec<ToolCallRecord>,
+    total_tool_calls: usize,
     /// 当前回合累积的观察文本
     observations: Vec<String>,
 }
@@ -105,6 +106,7 @@ impl MemoryHooks {
                 started_at: Instant::now(),
                 turn_count: 0,
                 tool_calls: Vec::new(),
+                total_tool_calls: 0,
                 observations: Vec::new(),
             })),
             data_dir,
@@ -121,6 +123,7 @@ impl MemoryHooks {
                 started_at: Instant::now(),
                 turn_count: 0,
                 tool_calls: Vec::new(),
+                total_tool_calls: 0,
                 observations: Vec::new(),
             })),
             data_dir: PathBuf::new(),
@@ -185,6 +188,7 @@ impl MemoryHooks {
             output_preview: preview.clone(),
             duration_ms,
         });
+        inner.total_tool_calls += 1;
         // 记录失败的工具调用作为观察（供经验账本学习）
         if !success {
             inner
@@ -242,7 +246,7 @@ impl MemoryHooks {
         }
         let inner = self.inner.lock().await;
         let total_turns = inner.turn_count;
-        let total_tools = inner.tool_calls.len();
+        let total_tools = inner.total_tool_calls;
         let elapsed = inner.started_at.elapsed().as_secs();
         let event = MemoryHookEvent::SessionEnd {
             session_id: inner.session_id.clone(),
@@ -291,8 +295,11 @@ impl MemoryHooks {
             Ok(mut f) => {
                 if let Err(e) = f.write_all(line.as_bytes()).await {
                     warn!("memory hooks: 写入失败: {e}");
+                    return;
                 }
-                let _ = f.write_all(b"\n").await;
+                if let Err(e) = f.write_all(b"\n").await {
+                    warn!("memory hooks: 写入换行失败: {e}");
+                }
             }
             Err(e) => warn!("memory hooks: 打开文件失败: {e}"),
         }

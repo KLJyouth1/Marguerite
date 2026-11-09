@@ -208,11 +208,27 @@ pub fn gate_local_model(
     }
 }
 
+fn deployment_facts(id: &str) -> (bool, bool) {
+    let path = crate::persistence::config::Config::config_dir().join("local_models.json");
+    let store = std::fs::read_to_string(path).ok().and_then(|raw| {
+        serde_json::from_str::<crate::gateway::local_models::LocalModelStore>(&raw).ok()
+    });
+    let managed = store
+        .as_ref()
+        .and_then(|store| store.managed.get(id))
+        .filter(|managed| managed.id == id);
+    let weights_present = managed.is_some_and(|managed| managed.status == "ready");
+    // `ready` 只在真实 Ollama tag 校验成功后写入；`deployed` 则证明运行时
+    // 档案也已注册。其它调用方布尔值不能替代这份部署台账。
+    let runtime_supports = weights_present && managed.is_some_and(|managed| managed.deployed);
+    (weights_present, runtime_supports)
+}
+
 /// `models.gate.check`：按目录 id 校验 shipped gate 六要素。
 ///
-/// 可选覆盖（默认：无实际权重落地 = `false`、运行时支持 = `true`）：
-/// - `weightsPresent`：权重文件是否已实际下载/存在；
-/// - `runtimeSupports`：本地运行时是否支持该模型格式/架构。
+/// 权重与运行时事实来自 `local_models.json` 部署台账。可选参数只能进一步收紧：
+/// - `weightsPresent`：缺省 `false`；为 `false` 时强制权重项失败，`true` 也不能伪造落地；
+/// - `runtimeSupports`：缺省 `true`；为 `false` 时强制兼容性失败，`true` 也不能伪造支持。
 pub fn gate_check(params: &Value) -> Value {
     let id = params
         .get("id")
@@ -228,14 +244,17 @@ pub fn gate_check(params: &Value) -> Value {
     let Some(entry) = entry else {
         return json!({ "ok": false, "error": "目录无此模型", "code": "gate.unknown" });
     };
-    let weights_present = params
-        .get("weightsPresent")
-        .and_then(Value::as_bool)
-        .unwrap_or(false);
-    let runtime_supports = params
-        .get("runtimeSupports")
-        .and_then(Value::as_bool)
-        .unwrap_or(true);
+    let (deployed_weights, supported_runtime) = deployment_facts(&id);
+    let weights_present = deployed_weights
+        && params
+            .get("weightsPresent")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+    let runtime_supports = supported_runtime
+        && params
+            .get("runtimeSupports")
+            .and_then(Value::as_bool)
+            .unwrap_or(true);
     let report = gate_local_model(&entry, weights_present, runtime_supports);
     json!({
         "ok": true,
@@ -320,6 +339,30 @@ mod tests {
 
     #[test]
     fn gate_check_rpc_resolves_catalog_id() {
+        let _guard = crate::tests::test_serialization::lock_blocking();
+        let dir = crate::tests::test_serialization::unique_temp_path("shipped-gate-rpc");
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::persistence::config::Config::set_config_dir_override(dir.clone());
+        let mut store = crate::gateway::local_models::LocalModelStore::default();
+        store.managed.insert(
+            "qwen3-4b".into(),
+            crate::gateway::local_models::ManagedLocalModel {
+                id: "qwen3-4b".into(),
+                label: "Qwen3-4B".into(),
+                ollama_tag: "qwen3:4b".into(),
+                status: "ready".into(),
+                deployed: true,
+                profile_id: "local-qwen3-4b".into(),
+                started: false,
+                added_ms: 0,
+            },
+        );
+        std::fs::write(
+            dir.join("local_models.json"),
+            serde_json::to_string(&store).unwrap(),
+        )
+        .unwrap();
+
         let v = gate_check(&json!({ "id": "qwen3-4b", "weightsPresent": true }));
         assert_eq!(v["ok"], true, "{v}");
         assert_eq!(v["model"], "qwen3-4b");
@@ -333,5 +376,26 @@ mod tests {
         let v3 = gate_check(&json!({ "id": "nope" }));
         assert_eq!(v3["ok"], false);
         assert_eq!(v3["code"], "gate.unknown");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn gate_check_rpc_cannot_fabricate_weights_or_runtime_support() {
+        let _guard = crate::tests::test_serialization::lock_blocking();
+        let dir = crate::tests::test_serialization::unique_temp_path("shipped-gate-unmanaged");
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::persistence::config::Config::set_config_dir_override(dir.clone());
+
+        let value = gate_check(&json!({
+            "id": "qwen3-4b",
+            "weightsPresent": true,
+            "runtimeSupports": true,
+        }));
+        assert_eq!(value["ok"], true, "{value}");
+        assert_eq!(value["passed"], false, "{value}");
+        let blocking = value["blocking"].as_array().unwrap();
+        assert!(blocking.contains(&json!("权重")), "{value}");
+        assert!(blocking.contains(&json!("兼容性")), "{value}");
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

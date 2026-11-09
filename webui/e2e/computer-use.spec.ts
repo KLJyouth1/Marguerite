@@ -12,7 +12,7 @@ const CONTROL_URL = '/control/'
 test.describe('Computer Use（/control/computer-use）', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto(CONTROL_URL + 'computer-use')
-    await page.waitForSelector('.conn-pill', { timeout: 15000 })
+    await page.waitForSelector('.status-band__chip--conn', { timeout: 15000 })
   })
 
   test('动作表覆盖三层能力，且视觉定位入口存在', async ({ page }) => {

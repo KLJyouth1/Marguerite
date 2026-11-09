@@ -12,6 +12,7 @@
 
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
 
 /// 单文件读取上限：8 KiB（超出截断并标注）。
 pub const MAX_FILE_BYTES: usize = 8 * 1024;
@@ -152,6 +153,30 @@ fn single_line(text: &str) -> String {
     out
 }
 
+fn progress_lock() -> &'static Mutex<()> {
+    static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+    LOCK.get_or_init(|| Mutex::new(()))
+}
+
+/// 从尾部按真实 UTF-8 字节预算保留记录；长行按整行取舍，绝不切出半个字符。
+fn cap_progress_to_budget(text: &str) -> String {
+    let mut kept = std::collections::VecDeque::new();
+    let mut bytes = 0usize;
+    for line in text.lines().rev() {
+        let cost = line.len().saturating_add(1);
+        if bytes.saturating_add(cost) > MAX_PROGRESS_BYTES as usize {
+            break;
+        }
+        kept.push_front(line);
+        bytes = bytes.saturating_add(cost);
+    }
+    let mut out = kept.into_iter().collect::<Vec<_>>().join("\n");
+    if !out.is_empty() {
+        out.push('\n');
+    }
+    out
+}
+
 /// 追加一条进度记录：`- [YYYY-MM-DD HH:MM] <session>/<agent>：<summary>`。
 ///
 /// - 只写主根；
@@ -165,8 +190,12 @@ pub fn append_progress(
     summary: &str,
 ) -> io::Result<()> {
     let Some(primary) = roots.first() else {
-        return Ok(());
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "没有主工作区，无法写入项目进度",
+        ));
     };
+    let _guard = progress_lock().lock().unwrap_or_else(|e| e.into_inner());
     let dir = primary.join(".marguerite");
     std::fs::create_dir_all(&dir)?;
     let path = dir.join(PROGRESS_FILE);
@@ -207,10 +236,20 @@ pub fn append_progress(
         out.push('\n');
     }
     out.push_str(&line);
+    if out.len() as u64 > MAX_PROGRESS_BYTES {
+        out = cap_progress_to_budget(&out);
+    }
 
-    let tmp = dir.join("progress.md.tmp");
+    // 唯一 tmp 防止并发写者互相覆盖；进程内读改写由同一把锁串行化。
+    let tmp = dir.join(format!("progress.md.{}.tmp", uuid::Uuid::new_v4()));
     std::fs::write(&tmp, out)?;
-    std::fs::rename(&tmp, &path)
+    match std::fs::rename(&tmp, &path) {
+        Ok(()) => Ok(()),
+        Err(error) => {
+            let _ = std::fs::remove_file(&tmp);
+            Err(error)
+        }
+    }
 }
 
 #[cfg(test)]
@@ -420,8 +459,41 @@ mod tests {
     }
 
     #[test]
-    fn append_progress_without_roots_is_noop() {
-        assert!(append_progress(&[], "s", "a", "x").is_ok());
+    fn append_progress_without_roots_is_an_explicit_error() {
+        let err = append_progress(&[], "s", "a", "x").expect_err("没有主根不得假装已写入");
+        assert_eq!(err.kind(), io::ErrorKind::InvalidInput);
+    }
+
+    #[test]
+    fn append_progress_serializes_concurrent_read_modify_write() {
+        let base = temp_root("concurrent");
+        let root = base.join("project");
+        fs::create_dir_all(&root).unwrap();
+        let mut workers = Vec::new();
+        for worker in 0..4 {
+            let root = root.clone();
+            workers.push(std::thread::spawn(move || {
+                for i in 0..10 {
+                    append_progress(
+                        std::slice::from_ref(&root),
+                        &format!("s-{worker}"),
+                        "main",
+                        &format!("record-{i}"),
+                    )
+                    .unwrap();
+                }
+            }));
+        }
+        for worker in workers {
+            worker.join().expect("并发写入不得 panic");
+        }
+        let text = fs::read_to_string(root.join(".marguerite").join(PROGRESS_FILE)).unwrap();
+        assert_eq!(
+            text.lines().filter(|line| line.starts_with("- [")).count(),
+            40,
+            "进程内并发读改写不得丢记录"
+        );
+        let _ = fs::remove_dir_all(&base);
     }
 
     #[test]

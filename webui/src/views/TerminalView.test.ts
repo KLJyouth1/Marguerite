@@ -110,4 +110,35 @@ describe('TerminalView', () => {
       vi.useRealTimers()
     }
   })
+
+  it('Ctrl-C 后端 ok:false 时显示失败，不把拒绝当成已中断', async () => {
+    rpcHandler.impl = (method: string) => {
+      if (method === 'sandbox.terminal.spawn') {
+        return { ok: true, terminal: { id: 't-key', cwd: 'C:/ws', cursor: 0, running: true } }
+      }
+      if (method === 'sandbox.terminal.key') return { ok: false, error: 'control rejected' }
+      if (method === 'sandbox.terminal.read') return { ok: true, output: '', cursor: 0, running: true }
+      return { ok: true, roots: [] }
+    }
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    const app = createApp(TerminalView)
+    app.mount(root)
+    try {
+      await nextTick()
+      await new Promise(resolve => setTimeout(resolve, 0))
+      const button = [...root.querySelectorAll('button')]
+        .find(candidate => candidate.textContent?.includes('terminal.interrupt'))
+      expect(button).toBeTruthy()
+      button!.click()
+      await new Promise(resolve => setTimeout(resolve, 0))
+
+      expect(root.textContent).toContain('中断失败：control rejected')
+      expect(root.textContent).toContain('终端仍在运行')
+    } finally {
+      app.unmount()
+      root.remove()
+      rpcHandler.impl = null
+    }
+  })
 })

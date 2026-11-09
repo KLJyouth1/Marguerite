@@ -111,15 +111,19 @@ pub(crate) fn llm_profile_upsert(params: &Value) -> Result<Value, RpcError> {
     let existing_wire = existing.as_ref().map(|p| p.wire_api);
     // 同理先取出多模态声明：重配服务商不该把用户勾过的能力悄悄清空。
     let existing_caps = existing.as_ref().map(|p| p.capabilities.clone());
+    let existing_contract = existing.as_ref().map(|p| p.capability.clone());
     let (api_key, api_key_env) = if keep_current {
         existing
             .map(|p| (p.api_key, p.api_key_env))
             .unwrap_or_default()
     } else if !explicit_key.is_empty() {
-        Config::write_env_key_slot(&profile_id, &explicit_key);
+        Config::write_env_key_slot(&profile_id, &explicit_key).ok_or_else(|| {
+            RpcError::new("PROFILE_KEY_WRITE_FAILED", "API Key 写入 .env 失败，档案未保存")
+        })?;
         (explicit_key.clone(), String::new())
     } else if !api_key_env_param.is_empty() {
-        Config::remove_env_key_slot(&profile_id);
+        remove_profile_key_slot(&profile_id)
+            .map_err(|e| RpcError::new("PROFILE_KEY_REMOVE_FAILED", e))?;
         (String::new(), api_key_env_param)
     } else {
         (String::new(), String::new())
@@ -153,6 +157,14 @@ pub(crate) fn llm_profile_upsert(params: &Value) -> Result<Value, RpcError> {
             Some(v) => crate::model::registry::ModelCapabilities::from_json(v),
             None => existing_caps.unwrap_or_default(),
         },
+        capability: match params.get("capability") {
+            Some(value) => serde_json::from_value(value.clone()).map_err(|error| {
+                RpcError::new("INVALID_CAPABILITY", format!("capability 声明非法: {error}"))
+            })?,
+            None => existing_contract.unwrap_or_default(),
+        },
+        // 下线标注是只读的种子数据：用户新增/编辑的档案不带，也不允许经此接口写入。
+        deprecated: None,
     };
     reg.upsert(profile);
     selector
@@ -262,6 +274,26 @@ pub(crate) fn llm_profile_activate(
         }
         profile_id_param
     };
+    // 已下线档案硬拒绝：**写盘前**就拦，避免「激活成功、发第一条消息才 404」的晚到错误。
+    // 不自动换线 —— 换供应商/协议/能力属于接入决策，这里只如实告知下线依据，
+    // 由用户自己选择替代模型。
+    if let Some(profile) = selector.registry().get(&target) {
+        if let Some(deprecated) = &profile.deprecated {
+            let when = deprecated
+                .since
+                .as_deref()
+                .map(|date| format!("已于 {date} 下线"))
+                .unwrap_or_else(|| "已被官方标注为下线（该变体无单独下线日期）".to_string());
+            return Err(RpcError::new(
+                "onboarding.llmProfile.deprecated",
+                format!(
+                    "档案 {}（{} / {}）{}：{}。不自动换线，请选择替代模型。",
+                    profile.label, profile.provider, profile.model, when, deprecated.note
+                ),
+            ));
+        }
+    }
+    let previous_active = selector.registry().active.clone();
     selector
         .use_active(&target)
         .map_err(|e| RpcError::new("PROFILE_SAVE_FAILED", e.to_string()))?;
@@ -271,8 +303,19 @@ pub(crate) fn llm_profile_activate(
         .cloned()
         .ok_or_else(|| RpcError::new("PROFILE_LOAD_FAILED", format!("档案消失: {target}")))?;
 
-    let mirrored = mirror_active_into_config(ctx, &profile)
-        .map_err(|e| RpcError::new("CONFIG_SAVE_FAILED", format!("激活失败: {e}")))?;
+    let mirrored = match mirror_active_into_config(ctx, &profile) {
+        Ok(config) => config,
+        Err(error) => {
+            let rollback = restore_active_profile(&previous_active).err();
+            return Err(RpcError::new(
+                "CONFIG_SAVE_FAILED",
+                match rollback {
+                    Some(rollback) => format!("激活失败: {error}；{rollback}"),
+                    None => format!("激活失败: {error}；已恢复原主档案"),
+                },
+            ));
+        }
+    };
     // 「保存即生效」：镜像只改了**文件**，而运行中的引擎读的是
     // `publish_effective_config` 维护的进程级生效快照 —— 不发布的话，接口回
     // `activated:true`、`config.yaml` 也确实写对了，但引擎下一轮照旧拿旧的
@@ -355,6 +398,14 @@ fn resolve_activation_profile(
     best.map(|(_, id)| id)
 }
 
+fn restore_active_profile(profile_id: &str) -> Result<(), String> {
+    let mut selector = crate::model::selector::ModelSelector::load()
+        .map_err(|e| format!("回滚时模型档案加载失败: {e}"))?;
+    selector
+        .use_active(profile_id)
+        .map_err(|e| format!("回滚主档案失败: {e}"))
+}
+
 /// 把生效档案的三要素镜像回 `config.yaml`（模型段的唯一职责就是「与档案一致」），
 /// 并**返回写盘后的配置**，供调用方发布进程级生效快照。
 ///
@@ -363,13 +414,20 @@ fn resolve_activation_profile(
 /// 已激活、引擎照旧跑旧模型」的静默失效。故这里把「刚写盘的那一份」交回调用方，
 /// 由调用方决定何时发布 —— 避免两边各自 `Config::load()` 出两份不一致的真相。
 fn mirror_active_into_config(
-    ctx: &GatewayContext,
+    _ctx: &GatewayContext,
     profile: &crate::model::registry::ModelProfile,
 ) -> Result<Config> {
-    let mut cfg = Config::load().unwrap_or_else(|_| ctx.config.clone());
+    let mut cfg = Config::load()?;
     cfg.model.provider = profile.provider.clone();
     cfg.model.model_name = profile.model.clone();
     cfg.model.base_url = profile.base_url.clone();
+    cfg.model.api_key = crate::model::byok::resolve_api_key(
+        &profile.id,
+        &profile.provider,
+        &profile.api_key,
+        &profile.api_key_env,
+        None,
+    );
     // 协议也属于「三要素」：漏镜像时，任何走 config.yaml 的构造路径
     // （`LLMConfig::from_app_config`）都会拿到旧的 chat，而档案写的是
     // responses —— 同一份配置两个真相源，正是本文件反复在修的那类缺陷。
@@ -392,11 +450,20 @@ pub(crate) fn activate_profile_by_id(ctx: &GatewayContext, profile_id: &str) -> 
         .get(profile_id)
         .cloned()
         .ok_or_else(|| format!("模型档案中不存在 id={profile_id}"))?;
+    let previous_active = selector.registry().active.clone();
     selector
         .use_active(profile_id)
         .map_err(|e| format!("激活失败: {e}"))?;
-    let mirrored =
-        mirror_active_into_config(ctx, &profile).map_err(|e| format!("配置镜像失败: {e}"))?;
+    let mirrored = match mirror_active_into_config(ctx, &profile) {
+        Ok(config) => config,
+        Err(error) => {
+            let rollback = restore_active_profile(&previous_active).err();
+            return Err(match rollback {
+                Some(rollback) => format!("配置镜像失败: {error}；{rollback}"),
+                None => format!("配置镜像失败: {error}；已恢复原主档案"),
+            });
+        }
+    };
     crate::gateway::chat::publish_effective_config(mirrored);
     Ok(())
 }
@@ -421,8 +488,15 @@ pub(crate) fn reconcile_routing_candidates(ctx: &GatewayContext) -> Result<Confi
     // 从**原始 YAML**读取（不经 Config::load 的 apply_env_overrides）：避免 .env 的
     // MARGUERITE_BASE_URL/PROVIDER/MODEL 覆盖内存 cfg 后整体 `save()` 把 model 段
     // 回写成云端值——否则本地激活刚被 mirror 写盘的回环端点，又被这里冲掉（静默失效）。
-    let raw = std::fs::read_to_string(Config::config_path()).unwrap_or_default();
-    let mut cfg: Config = serde_yaml::from_str(&raw).unwrap_or_else(|_| ctx.config.clone());
+    let raw = match std::fs::read_to_string(Config::config_path()) {
+        Ok(raw) => raw,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            serde_yaml::to_string(&ctx.config).map_err(|e| format!("候选默认配置序列化失败: {e}"))?
+        }
+        Err(error) => return Err(format!("候选配置读取失败: {error}")),
+    };
+    let mut cfg: Config = serde_yaml::from_str(&raw)
+        .map_err(|e| format!("候选配置解析失败，未写盘: {e}"))?;
     // 保留仍指向有效档案的既有人工选择（用户经 patch 维护的子集）。
     for id in &cfg.model_routing.candidate_models {
         if known.contains(id) {
@@ -435,9 +509,21 @@ pub(crate) fn reconcile_routing_candidates(ctx: &GatewayContext) -> Result<Confi
         cfg.model_routing.candidate_models = merged;
         cfg.save().map_err(|e| format!("候选列表落盘失败: {e}"))?;
     }
-    // 发布进程级生效快照：候选列表即时对 UI/引擎可见，无需重启。
-    crate::gateway::chat::publish_effective_config(cfg.clone());
-    Ok(cfg)
+    // 原始 YAML 只用于避免把环境覆盖写回磁盘；发布必须重新加载生效配置，
+    // 否则这里会把 activate 刚发布的含凭据快照覆盖成无密钥的裸 YAML。
+    let mut live = Config::load().map_err(|e| format!("候选生效配置读取失败: {e}"))?;
+    if let Some(profile) = registry.active_profile() {
+        live.model.api_key = crate::model::byok::resolve_api_key(
+            &profile.id,
+            &profile.provider,
+            &profile.api_key,
+            &profile.api_key_env,
+            None,
+        );
+        live.model.wire_api = profile.wire_api;
+    }
+    crate::gateway::chat::publish_effective_config(live.clone());
+    Ok(live)
 }
 
 /// `onboarding.llmProfile.active.remove`：移除当前主档案（回退默认直连）。
@@ -446,44 +532,89 @@ pub(crate) fn reconcile_routing_candidates(ctx: &GatewayContext) -> Result<Confi
 /// `api_key` 带 `skip_serializing`、YAML 结构性不落钥，而下一次 `Config::load()`
 /// 的 `apply_env_overrides` 会从 `.env` 原样读回来。此前这里正是如此：返回
 /// `removed: true`，可引擎下一轮仍然拿着旧钥鉴权（UI 说移除、实际没移除）。
-pub(crate) fn llm_profile_active_remove(ctx: &GatewayContext, _params: &Value) -> Value {
+pub(crate) fn llm_profile_active_remove(_ctx: &GatewayContext, _params: &Value) -> Value {
     const FALLBACK_PROVIDER: &str = "deepseek";
     const FALLBACK_MODEL: &str = "deepseek-v4-pro";
 
-    // 先记下当前 active 档案再回退：分槽名基于档案 id，切走之后就查不到了。
-    // 旧实现只删全局槽，而 upsert 写入的是分槽 →「移除」后引擎仍拿旧钥鉴权。
-    let active_id = Config::active_profile_identity().map(|(id, _, _)| id);
-    let slot_removed = active_id
-        .as_deref()
-        .map(Config::remove_env_key_slot)
-        .unwrap_or(false);
+    let mut selector = match crate::model::selector::ModelSelector::load() {
+        Ok(selector) => selector,
+        Err(error) => return json!({ "ok": false, "error": format!("移除失败: 模型档案加载失败: {error}") }),
+    };
+    let previous_active = selector.registry().active.clone();
+    let fallback_id = match resolve_activation_profile(
+        selector.registry(),
+        FALLBACK_PROVIDER,
+        FALLBACK_MODEL,
+    ) {
+        Some(id) => id,
+        None => {
+            return json!({
+                "ok": false,
+                "error": "移除失败: 找不到内置回退档案，原主档案与密钥均未改动",
+            })
+        }
+    };
+    let fallback_profile = match selector.registry().get(&fallback_id).cloned() {
+        Some(profile) => profile,
+        None => {
+            return json!({
+                "ok": false,
+                "error": "移除失败: 内置回退档案内容缺失，原主档案与密钥均未改动",
+            })
+        }
+    };
+    if let Err(error) = selector.use_active(&fallback_id) {
+        return json!({ "ok": false, "error": format!("移除失败: 回退主档案失败: {error}") });
+    }
+
+    let mut cfg = match Config::load() {
+        Ok(cfg) => cfg,
+        Err(error) => {
+            let rollback = restore_active_profile(&previous_active).err();
+            return json!({
+                "ok": false,
+                "error": match rollback {
+                    Some(rollback) => format!("移除失败: 配置读取失败: {error}；{rollback}"),
+                    None => format!("移除失败: 配置读取失败: {error}；已恢复原主档案"),
+                },
+            });
+        }
+    };
+    cfg.model.api_key.clear();
+    cfg.model.provider = fallback_profile.provider.clone();
+    cfg.model.model_name = fallback_profile.model.clone();
+    cfg.model.base_url = fallback_profile.base_url.clone();
+    cfg.model.wire_api = fallback_profile.wire_api;
+    if let Err(error) = cfg.save() {
+        let rollback = restore_active_profile(&previous_active).err();
+        return json!({
+            "ok": false,
+            "error": match rollback {
+                Some(rollback) => format!("移除失败: {error}；{rollback}"),
+                None => format!("移除失败: {error}；已恢复原主档案"),
+            },
+        });
+    }
+
+    let slot_removed = Config::remove_env_key_slot(&previous_active);
     let global_removed = Config::remove_env_key();
     let key_removed = slot_removed || global_removed;
+    crate::gateway::chat::publish_effective_config(cfg);
+    json!({ "ok": true, "removed": true, "keyRemoved": key_removed })
+}
 
-    // **档案侧必须一并回落到内置默认档案**（不是可选的美化）：执行侧生效模型取自
-    // `models.json` 的 active，只改 `config.yaml` 会让界面说「已移除」而引擎照旧。
-    let fallback_profile = (|| -> Option<crate::model::registry::ModelProfile> {
-        let mut sel = crate::model::selector::ModelSelector::load().ok()?;
-        let id = resolve_activation_profile(sel.registry(), FALLBACK_PROVIDER, FALLBACK_MODEL)?;
-        sel.use_active(&id).ok()?;
-        sel.registry().get(&id).cloned()
-    })();
-
-    let mut cfg = Config::load().unwrap_or_else(|_| ctx.config.clone());
-    cfg.model.api_key.clear();
-    cfg.model.provider = FALLBACK_PROVIDER.to_string();
-    cfg.model.model_name = FALLBACK_MODEL.to_string();
-    if let Some(p) = &fallback_profile {
-        cfg.model.base_url = p.base_url.clone();
+fn remove_profile_key_slot(profile_id: &str) -> Result<bool, String> {
+    let slot = Config::env_slot_name(profile_id);
+    let exists = Config::read_env_vars()
+        .get(&slot)
+        .is_some_and(|value| !value.is_empty());
+    if !exists {
+        return Ok(false);
     }
-    match cfg.save() {
-        Ok(()) => {
-            // 与激活同款补发布：只落盘不发布时，引擎下一轮仍拿旧 provider / 旧密钥
-            // （`.env` 分槽已删，但内存快照里那把钥还在）。
-            crate::gateway::chat::publish_effective_config(cfg);
-            json!({ "ok": true, "removed": true, "keyRemoved": key_removed })
-        }
-        Err(e) => json!({ "ok": false, "error": format!("移除失败: {e}") }),
+    if Config::remove_env_key_slot(profile_id) {
+        Ok(true)
+    } else {
+        Err(format!("旧 API Key 分槽 {slot} 删除失败"))
     }
 }
 
@@ -677,6 +808,9 @@ pub(crate) fn configure_primary_provider(
             wire_api: explicit_wire.unwrap_or_default(),
             // 新建档案走自动识别；就地更新路径 clone 已有档案，保住用户勾过的能力。
             capabilities: Default::default(),
+            capability: Default::default(),
+            // 用户新建的档案永不携带下线标注（标注只由种子给出）。
+            deprecated: None,
         });
 
     profile.provider = provider.clone();
@@ -702,11 +836,14 @@ pub(crate) fn configure_primary_provider(
     let explicit_key = str_param(params, &["apiKey", "api_key"]).unwrap_or_default();
     let api_key_env = str_param(params, &["apiKeyEnv", "api_key_env"]).unwrap_or_default();
     if !explicit_key.is_empty() {
-        Config::write_env_key_slot(&target_id, &explicit_key);
+        Config::write_env_key_slot(&target_id, &explicit_key).ok_or_else(|| {
+            RpcError::new("PROFILE_KEY_WRITE_FAILED", "API Key 写入 .env 失败，档案未保存")
+        })?;
         profile.api_key = explicit_key;
         profile.api_key_env = String::new();
     } else if !api_key_env.is_empty() {
-        Config::remove_env_key_slot(&target_id);
+        remove_profile_key_slot(&target_id)
+            .map_err(|e| RpcError::new("PROFILE_KEY_REMOVE_FAILED", e))?;
         profile.api_key_env = api_key_env;
         profile.api_key = String::new();
     }
@@ -733,7 +870,12 @@ pub(crate) fn configure_primary_provider(
     );
     let candidate_models = reconcile_routing_candidates(ctx)
         .map(|c| c.model_routing.candidate_models.len())
-        .unwrap_or(0);
+        .map_err(|e| {
+            RpcError::new(
+                "ROUTING_RECONCILE_FAILED",
+                format!("主模型已保存并生效，但路由候选更新失败: {e}"),
+            )
+        })?;
 
     Ok(json!({
         "ok": true,
@@ -794,6 +936,12 @@ mod tests {
         p.api_key = String::new();
         p.kind = ProfileKind::Cloud;
         p.builtin = false;
+        // 夹具是从内置种子里 clone 出来的模板，会把种子档案的「官方下线标注」一起带过来。
+        // 但 `ModelProfile::deprecated` 的契约是「只读：仅种子写入，用户新增/编辑档案恒为
+        // None」——本用例新增的是**用户档案**，所以必须清零；否则激活会被
+        // `onboarding.llmProfile.deprecated` 正当拒绝（2026-11-09 全量并行实测偶发，
+        // 取决于当时 clone 到的种子是谁）。
+        p.deprecated = None;
         sel.add(p).unwrap();
         sel.use_active("deepseek-chat").unwrap();
     }
@@ -1020,6 +1168,12 @@ mod tests {
         assert_eq!(provider, "deepseek", "引擎仍会用旧档案 —— 保存等于没生效");
         assert_eq!(model, "deepseek-v4-flash");
         assert_eq!(base_url, "https://api.deepseek.com");
+        let published = crate::gateway::chat::effective_config()
+            .expect("保存后必须存在进程级生效快照");
+        assert_eq!(
+            published.model.api_key, "sk-test-legacy",
+            "候选重算不得用裸 YAML 覆盖含凭据的生效快照"
+        );
     }
 
     /// 未提供 apiKey 时**不得**清空已有密钥（前端 `preserveApiKey` 的语义）。

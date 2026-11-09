@@ -152,6 +152,13 @@ export function useCronForm(options: UseCronFormOptions) {
   }
 
   function renderCronExplain(expr: string) {
+    if (previewTimer) {
+      clearTimeout(previewTimer)
+      previewTimer = null
+    }
+    // The previous expression's delayed preview must never leak into a new,
+    // empty, or invalid input state.
+    cronExplainUpcoming.value = []
     const trimmed = expr.trim()
     if (!trimmed) {
       cronExplainValid.value = false

@@ -154,7 +154,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onActivated, onDeactivated, onUnmounted, ref } from 'vue'
+import { computed, onActivated, onDeactivated, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useRpcStore } from '@/stores/rpc'
@@ -235,6 +235,31 @@ const initialLoading = computed(() => isLoading.value && allSessions.value.lengt
 
 const filter = ref<FilterId>('all')
 const search = ref('')
+const FILTER_STORAGE_KEY = 'marguerite.sessions.filters'
+
+try {
+  const stored = JSON.parse(sessionStorage.getItem(FILTER_STORAGE_KEY) || 'null') as { filter?: unknown; search?: unknown } | null
+  if (stored && typeof stored === 'object') {
+    if (FILTER_CHIPS.some(chip => chip.id === stored.filter)) filter.value = stored.filter as FilterId
+    if (typeof stored.search === 'string') search.value = stored.search
+  }
+} catch (error) {
+  // 存储不可用时退回默认筛选；原因留痕。
+  console.warn('[sessions-view] 恢复筛选条件失败，按默认筛选处理', error)
+}
+
+let filterPersistWarned = false
+watch([filter, search], () => {
+  try {
+    sessionStorage.setItem(FILTER_STORAGE_KEY, JSON.stringify({ filter: filter.value, search: search.value }))
+  } catch (error) {
+    // 隐私模式或额度不足不影响筛选本身；只提示一次，避免每次输入都刷屏。
+    if (!filterPersistWarned) {
+      filterPersistWarned = true
+      console.warn('[sessions-view] 筛选条件无法写入 sessionStorage，本次会话不再重试提示', error)
+    }
+  }
+}, { flush: 'sync' })
 
 // ── 会话可移植性（导出 / 分享 / 导入）──────────────────────────────
 // 导出走 Rust `sessions.export`（行级无损）；分享生成 Markdown 并复制；
@@ -344,6 +369,7 @@ async function onImportFile(event: Event) {
       ok: boolean
       total?: number
       skipped?: unknown[]
+      partial?: boolean
       error?: string
       code?: string
     }>('sessions.import', { payload })
@@ -353,7 +379,8 @@ async function onImportFile(event: Event) {
     }
     pushToast(
       t('sessions.io.importDone', { n: r.total ?? 0, skipped: r.skipped?.length ?? 0 }),
-      { tone: 'ok' },
+      // 部分成功（有跳过/截断）不能显示成完全成功
+      { tone: r.partial ? 'warn' : 'ok' },
     )
     await loadAll()
   } catch (e) {
@@ -491,8 +518,9 @@ async function refreshApprovals() {
     pendingApprovals.value = (data.pending || [])
       .map(item => String(item.sessionKey || '').trim())
       .filter(Boolean)
-  } catch {
-    // Strip keeps the last known count.
+  } catch (error) {
+    // 保留上一次已知的待审批数量；失败原因进控制台（该轮询每 5s 一次，不刷屏提示）。
+    console.warn('[sessions-view] /api/approvals 轮询失败，保留上次计数', error)
   }
 }
 

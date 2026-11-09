@@ -189,6 +189,7 @@ const WRITE_TOOLS: &[&str] = &[
     "cp",
     "update_file",
     "overwrite",
+    "truncate",
 ];
 
 /// 只读类工具名（list/get/read/status/search/query 等）
@@ -332,6 +333,16 @@ pub fn command_is_destructive(command: &str) -> bool {
     HIGH_RISK_COMMAND_TOKENS
         .iter()
         .any(|tok| low.contains(&tok.to_lowercase()))
+        || has_delete_command(&low)
+}
+
+/// 识别每段命令开头的删除动词；`rm important.txt` 不需要 -rf 也属于删除。
+/// 仅看首个 token，避免 `echo "rm file"` 被误判为真实删除。
+fn has_delete_command(command: &str) -> bool {
+    command
+        .split([';', '|', '\n'])
+        .filter_map(|segment| segment.split_whitespace().next())
+        .any(|verb| matches!(verb, "rm" | "del" | "erase" | "remove-item" | "rmdir" | "rd"))
 }
 
 /// 对 (工具名, 参数) 做结构化意图识别。
@@ -650,7 +661,10 @@ mod tests {
             Case { tool: "exec", args: json!({"command": "rm -rf /"}), kind: IntentKind::Execute, high: true, irreversible: true },
             Case { tool: "exec", args: json!({"command": "del /f /s *.tmp"}), kind: IntentKind::Execute, high: true, irreversible: true },
             Case { tool: "exec", args: json!({"command": "Remove-Item -Recurse D:\\old"}), kind: IntentKind::Execute, high: true, irreversible: true },
+            Case { tool: "exec", args: json!({"command": "rm important.txt"}), kind: IntentKind::Execute, high: true, irreversible: true },
+            Case { tool: "exec", args: json!({"command": "del important.txt"}), kind: IntentKind::Execute, high: true, irreversible: true },
             Case { tool: "exec", args: json!({"command": "echo hello"}), kind: IntentKind::Execute, high: false, irreversible: false },
+            Case { tool: "exec", args: json!({"command": "echo rm important.txt"}), kind: IntentKind::Execute, high: false, irreversible: false },
             Case { tool: "terminal", args: json!({"command": "ls -la"}), kind: IntentKind::Execute, high: false, irreversible: false },
         ]);
     }
@@ -681,6 +695,14 @@ mod tests {
             Case { tool: "fs_write", args: json!({"path": "a.md", "content": "x", "truncate": true}), kind: IntentKind::Overwrite, high: true, irreversible: true },
             Case { tool: "append", args: json!({"path": "log.txt", "text": "line"}), kind: IntentKind::Write, high: false, irreversible: false },
         ]);
+    }
+
+    #[test]
+    fn truncate_is_a_write_tool_not_unknown() {
+        let result = analyze("truncate", &json!({"path": "a.txt"}));
+        assert_eq!(result.kind, IntentKind::Overwrite);
+        assert!(result.high_risk);
+        assert!(result.irreversible);
     }
 
     #[test]

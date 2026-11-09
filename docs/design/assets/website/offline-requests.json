@@ -1,0 +1,26 @@
+{
+  "offline": true,
+  "requestCount": 5,
+  "requests": [
+    {
+      "url": "file:///D:/Downloads/Marguerite/website/index.html",
+      "resourceType": "document"
+    },
+    {
+      "url": "file:///D:/Downloads/Marguerite/website/styles.css",
+      "resourceType": "stylesheet"
+    },
+    {
+      "url": "file:///D:/Downloads/Marguerite/website/main.js",
+      "resourceType": "script"
+    },
+    {
+      "url": "file:///D:/Downloads/Marguerite/website/assets/brand/logo-mark.svg",
+      "resourceType": "image"
+    },
+    {
+      "url": "file:///D:/Downloads/Marguerite/website/assets/ui/evidence-chat.png",
+      "resourceType": "image"
+    }
+  ]
+}

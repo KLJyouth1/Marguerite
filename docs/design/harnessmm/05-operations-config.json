@@ -1,0 +1,221 @@
+{
+  "schema_version": "harnessmm-operations/v1",
+  "revision": 1,
+  "defaults_source": "D",
+  "feature": {
+    "controller_enabled": false,
+    "organization_edg_library_enabled": false,
+    "public_edg_library_enabled": false,
+    "offline_mode_preferred": true,
+    "auto_ingest_successful_traces": false,
+    "allow_guard_relaxation": false
+  },
+  "execution_contract": {
+    "mandatory_steps_required": true,
+    "verification_plan_required": true,
+    "plan_completeness_required": true,
+    "quality_metric_required": true,
+    "quality_baseline_required": true,
+    "output_quality_score_required": true,
+    "regression_case_retention_required": true
+  },
+  "matching": {
+    "priority": ["thread", "personal", "organization", "community"],
+    "exact_only": true,
+    "allow_vector_similarity_for_execution": false,
+    "lookup_timeout_ms": 25,
+    "guard_timeout_ms": 50,
+    "decision_budget_ms": 100,
+    "candidate_cap": 4,
+    "max_reused_actions_per_turn": 8,
+    "case_recommendation_cap": 1,
+    "min_reuse_attempts": 20,
+    "min_success_rate": 0.98,
+    "max_misuse_rate": 0.01,
+    "min_confidence": 0.95
+  },
+  "safety": {
+    "high_risk_reuse_lock": true,
+    "require_second_confirmation_all_views": true,
+    "second_confirmation_ttl_seconds": 120,
+    "permission_tags_required": true,
+    "unknown_tool_policy": "deny_reuse",
+    "allowed_side_effect_class": "read_only_deterministic",
+    "write_ahead_audit_required": true
+  },
+  "storage_quotas": {
+    "thread": {
+      "max_active_nodes_per_thread": 256,
+      "max_asset_bytes_per_thread": 8388608,
+      "max_threads_per_user": 64
+    },
+    "personal": {
+      "max_active_nodes_per_user": 4096,
+      "max_asset_bytes_per_user": 67108864
+    },
+    "organization": {
+      "max_active_nodes_per_user": 1024,
+      "max_asset_bytes_per_user": 16777216,
+      "max_active_nodes_per_org": 20000,
+      "max_asset_bytes_per_org": 1073741824
+    },
+    "community": {
+      "max_active_nodes_per_author": 512,
+      "max_asset_bytes_per_author": 8388608,
+      "max_active_nodes_total": 100000,
+      "max_asset_bytes_total": 10737418240
+    },
+    "over_quota_policy": "deny_new_assets_keep_existing_readable",
+    "archive_order": ["retired", "expired_unverified", "user_approved_cold_archive"]
+  },
+  "usage_quotas": {
+    "couple_token_and_cache_quotas": false,
+    "token": {
+      "personal_daily_model_tokens": 100000,
+      "organization_daily_model_tokens_per_member": 200000,
+      "community_download_does_not_grant_model_tokens": true,
+      "creator_reward_monthly_cap_tokens": 50000
+    },
+    "cache": {
+      "personal_daily_lookups": 5000,
+      "personal_daily_reused_actions": 1000,
+      "organization_daily_lookups_per_member": 10000,
+      "organization_daily_reused_actions_per_member": 2000,
+      "community_daily_lookups_per_member": 2000,
+      "community_daily_reused_actions_per_member": 500,
+      "over_quota_policy": "fallback_to_native_with_cost_confirmation"
+    }
+  },
+  "billing": {
+    "mode": "usage_only",
+    "currency": "CNY",
+    "charge_on_cache_hit": false,
+    "cache_hit_price_micros": 0,
+    "charge_on_cache_miss_provider_usage": true,
+    "charge_on_case_recommendation_tokens": true,
+    "controller_local_compute_price_micros": 0,
+    "provider_price_table": {}
+  },
+  "campaigns": {
+    "timezone": "Asia/Shanghai",
+    "new_user_cache_trial": {
+      "enabled": false,
+      "starts_at": "2026-11-01T00:00:00+08:00",
+      "ends_at": "2026-12-01T00:00:00+08:00",
+      "duration_days_per_user": 7,
+      "unlimited_cache_hit_operations": true,
+      "cache_hit_fee_micros": 0,
+      "grant_model_tokens": 100000,
+      "storage_quotas_still_apply": true,
+      "rate_limits_still_apply": true,
+      "safety_guards_still_apply": true
+    },
+    "creator_rewards": {
+      "enabled": false,
+      "minimum_independent_reviews": 2,
+      "model_tokens_per_approved_asset": 1000,
+      "monthly_cap_tokens_per_author": 50000,
+      "same_content_variants_count_once": true
+    }
+  },
+  "public_library": {
+    "read_enabled": false,
+    "publish_enabled": false,
+    "require_public_library_master_switch": true,
+    "require_signature": true,
+    "require_raced_passed": true,
+    "minimum_models": 2,
+    "minimum_replays_per_model": 10,
+    "minimum_independent_reviews": 2,
+    "allow_action_params_export": false,
+    "allow_absolute_paths": false,
+    "allow_raw_chat_export": false,
+    "allow_credentials_export": false
+  },
+  "rate_limits": {
+    "timezone": "Asia/Shanghai",
+    "unknown_window_policy": "deny_public_reuse_and_require_private_cost_confirmation",
+    "windows": [
+      {
+        "name": "off_peak",
+        "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+        "start": "00:00",
+        "end": "08:00",
+        "lookups_per_minute_per_user": 120,
+        "reused_actions_per_minute_per_user": 60,
+        "concurrent_guard_jobs_per_user": 4
+      },
+      {
+        "name": "peak",
+        "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+        "start": "08:00",
+        "end": "23:00",
+        "lookups_per_minute_per_user": 60,
+        "reused_actions_per_minute_per_user": 30,
+        "concurrent_guard_jobs_per_user": 2
+      },
+      {
+        "name": "maintenance",
+        "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+        "start": "23:00",
+        "end": "24:00",
+        "lookups_per_minute_per_user": 30,
+        "reused_actions_per_minute_per_user": 15,
+        "concurrent_guard_jobs_per_user": 1
+      }
+    ]
+  },
+  "retirement": {
+    "window_days": 30,
+    "min_lookups": 100,
+    "min_hit_rate": 0.05,
+    "min_attempts_for_confidence": 20,
+    "min_confidence": 0.9,
+    "min_attempts_for_success_rate": 50,
+    "min_success_rate": 0.9,
+    "min_attempts_for_misuse_rate": 20,
+    "max_misuse_rate": 0.05,
+    "max_consecutive_misuse": 3,
+    "unverified_archive_after_days": 90,
+    "healthy_node_auto_delete_on_quota": false
+  },
+  "quality": {
+    "require_paired_token_and_quality": true,
+    "min_quality_samples": 20,
+    "on_below_baseline": "recommend_only",
+    "allow_unpaired_benefit_accounting": false,
+    "retain_regression_cases": true,
+    "regression_case_retention_days": 365
+  },
+  "privacy": {
+    "export_format": "share_staging_json",
+    "require_column_allowlist": true,
+    "require_physical_staging_isolation": true,
+    "require_additional_properties_false": true,
+    "require_second_export_confirmation": true,
+    "staging_ttl_hours": 24,
+    "incident_bundle_retention_days": 30,
+    "audit_retention_days": 90
+  },
+  "observability": {
+    "record_every_hit_miss": true,
+    "disable_reuse_on_audit_failure": true,
+    "unmetered_policy": "report_unknown_not_zero",
+    "coverage_denominator": "host_known_model_tool_rounds",
+    "metrics": [
+      "lookup_ms",
+      "guard_ms",
+      "file_hash_ms",
+      "audit_ms",
+      "candidate_rows",
+      "hit_count",
+      "misuse_count",
+      "token_saved_est",
+      "instrumented_rounds",
+      "not_evaluated_count",
+      "native_no_decision_count",
+      "unmetered_count"
+    ],
+    "token_estimate_requires_sample_coverage": true
+  }
+}

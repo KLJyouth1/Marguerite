@@ -426,7 +426,7 @@ mod tests {
         let later = born + 30 * day;
         assert!(
             retention(stale.importance, stale.last_hit, later) < FORGET_THRESHOLD,
-            "夹具前提：30 个半衰期后保留度必须低于退场线"
+            "夹具前提：30 天（约 4.3 个半衰期）后保留度必须低于退场线"
         );
         assert_eq!(gate.sweep(later), 1, "过期记录应当被降级一次");
 

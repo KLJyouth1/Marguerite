@@ -1,4 +1,4 @@
-import { computed, ref, type Ref } from 'vue'
+import { computed, ref, watch, type Ref } from 'vue'
 import i18n from '@/i18n'
 import type {
   ChatMessage,
@@ -709,6 +709,23 @@ export function useChatStream(options: UseChatStreamOptions) {
     if (streamIdleTimer.value) { clearTimeout(streamIdleTimer.value); streamIdleTimer.value = null }
   }
 
+  const stopRunStatusWatch = watch(
+    () => options.runStatus?.value.status,
+    status => {
+      const paused = status === 'approval_pending'
+      if (streamIdlePausedForApproval.value === paused) return
+      streamIdlePausedForApproval.value = paused
+      if (paused) {
+        clearStreamIdleTimer()
+      } else {
+        // A human decision is not provider silence. Re-arm only after the
+        // approval closes; waiting on a person must never trigger the timeout.
+        resetStreamIdleTimer()
+      }
+    },
+    { immediate: true },
+  )
+
   // The server-stamped tool start time (epoch ms), or null when absent/invalid.
   // 0 is the backend's "unstamped" sentinel and is treated as absent.
   //
@@ -1054,6 +1071,7 @@ export function useChatStream(options: UseChatStreamOptions) {
   }
 
   function cleanup() {
+    stopRunStatusWatch()
     clearRenderTimer()
     clearStreamIdleTimer()
     hideThinkingIndicator()

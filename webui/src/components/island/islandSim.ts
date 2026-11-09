@@ -363,7 +363,9 @@ export function islandCameraLimits(spec: IslandModelSpec): IslandCameraLimits {
     maxDistance: r * 4.4,
     minPitch: 0.12,
     maxPitch: 1.34,
-    maxTargetRadius: r * 0.7,
+    // 外环哨所/灯塔与浅滩仓库也必须可成为聚焦目标；只夹到内环会让
+    // focusCamera 把它们的实际落点悄悄移到别的位置。
+    maxTargetRadius: r + spec.terrain.beachWidth,
   }
 }
 

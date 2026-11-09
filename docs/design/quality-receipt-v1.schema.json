@@ -1,0 +1,197 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://marguerite.local/schemas/quality-receipt-v1.json",
+  "title": "Marguerite QualityReceipt v1",
+  "description": "质量守恒判定凭证。VerifiedReuse 只有在质量不降、部署真实执行且冒烟通过、确有 token 节省时才合法。与 docs/design/multitenant-v1.sql 的 CHECK 约束逐字段对齐。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "receipt_id",
+    "tenant_id",
+    "node_id",
+    "guard_version",
+    "tool_versions_hash",
+    "model_version",
+    "actor_q_bp",
+    "reuse_q_bp",
+    "delta_q_bp",
+    "saved_tokens",
+    "verdict",
+    "quality_floor_bp",
+    "baseline_receipt_id",
+    "calibration_state"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1,
+      "description": "契约版本；变更即触发证据版本失效"
+    },
+    "receipt_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "凭证主键，append-only"
+    },
+    "tenant_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "租户标识，全链路必传；缺失即拒，不回落默认租户"
+    },
+    "node_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "被复用的决策节点标识"
+    },
+    "guard_version": {
+      "type": "string",
+      "minLength": 1,
+      "description": "守卫契约版本；三元组之一"
+    },
+    "tool_versions_hash": {
+      "type": "string",
+      "minLength": 1,
+      "description": "工具 / 插件版本指纹；三元组之一"
+    },
+    "model_version": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Actor 与 verifier 模型版本指纹；三元组之一"
+    },
+    "actor_q_bp": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10000,
+      "description": "原生推理基线质量，basis point"
+    },
+    "reuse_q_bp": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10000,
+      "description": "复用路径观测质量，basis point"
+    },
+    "delta_q_bp": {
+      "type": "integer",
+      "minimum": -10000,
+      "maximum": 10000,
+      "description": "reuse_q_bp 减 actor_q_bp；VerifiedReuse 下必须大于等于 0"
+    },
+    "saved_tokens": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "本次复用省下的 Actor token"
+    },
+    "verification_budget": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "I3：saved_tokens 乘 rho_bp 后的验证再投资预算"
+    },
+    "verification_spent": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "verifier 实际消耗；不得超过 verification_budget"
+    },
+    "verifier_kind": {
+      "type": "string",
+      "enum": ["DeterministicRule", "IndependentModel", "RegressionSuite"],
+      "description": "评估者分离证据；VerifiedReuse 禁止仅用确定性规则"
+    },
+    "verifier_conf_bp": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10000,
+      "description": "verifier 置信度；低于 min_conf_bp 回退 Actor"
+    },
+    "deployment_executed": {
+      "type": "boolean",
+      "description": "I1：部署类副作用是否真实执行"
+    },
+    "deployment_smoke_passed": {
+      "type": "boolean",
+      "description": "I1：部署后冒烟是否通过"
+    },
+    "hit_kind": {
+      "type": "string",
+      "enum": ["ExactHit", "SemanticHit", "CallbackBypass"],
+      "description": "命中口径三分，禁止与 verdict 相加"
+    },
+    "verdict": {
+      "type": "string",
+      "enum": ["VerifiedReuse", "RejectToActor", "RecommendOnly"],
+      "description": "质量守恒判定结果，不是第四种命中口径"
+    },
+    "quality_floor_bp": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10000,
+      "description": "I4：离线基线显式下发的质量下界，basis point；由独立裁判产生，禁止执行者自评"
+    },
+    "baseline_receipt_id": {
+      "type": "string",
+      "description": "I4：所绑定离线基线快照的回执 ID；VerifiedReuse 下不得为空"
+    },
+    "calibration_state": {
+      "type": "string",
+      "enum": ["Uncalibrated", "Calibrated"],
+      "description": "I4：标定状态快照；Uncalibrated 时自动复用默认关闭"
+    },
+    "recorded_at_ms": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "verdict": { "const": "VerifiedReuse" } },
+        "required": ["verdict"]
+      },
+      "then": {
+        "required": [
+          "verification_budget",
+          "verifier_kind",
+          "verifier_conf_bp",
+          "deployment_executed",
+          "deployment_smoke_passed",
+          "quality_floor_bp",
+          "baseline_receipt_id",
+          "calibration_state"
+        ],
+        "properties": {
+          "delta_q_bp": { "minimum": 0 },
+          "saved_tokens": { "minimum": 1 },
+          "deployment_executed": { "const": true },
+          "deployment_smoke_passed": { "const": true },
+          "verifier_kind": { "const": "IndependentModel" },
+          "calibration_state": { "const": "Calibrated" },
+          "baseline_receipt_id": { "minLength": 1 },
+          "quality_floor_bp": { "type": "integer", "minimum": 0, "maximum": 10000 }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "calibration_state": { "const": "Uncalibrated" } },
+        "required": ["calibration_state"]
+      },
+      "then": {
+        "properties": {
+          "verdict": { "enum": ["RejectToActor", "RecommendOnly"] }
+        },
+        "description": "I4：未标定只允许拒绝或仅推荐，自动复用默认关闭"
+      }
+    },
+    {
+      "if": {
+        "properties": { "verification_spent": { "type": "integer" } },
+        "required": ["verification_spent", "verification_budget"]
+      },
+      "then": {
+        "description": "I3：验证实耗不得超预算（数据库侧另有 CHECK 强制）"
+      }
+    },
+    {
+      "description": "I2/I4 的 reuse_q_bp >= quality_floor_bp 与 delta_q_bp = reuse_q_bp - actor_q_bp 属跨字段比较；JSON Schema 2020-12 无 $data，无法在此表达。由 DDL CHECK、Rust evaluate_reuse 与 verify_multitenant_ddl.py 三层强制，此处不假装能强制。"
+    }
+  ]
+}

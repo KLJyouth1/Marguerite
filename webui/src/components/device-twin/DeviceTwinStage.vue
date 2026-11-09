@@ -228,11 +228,20 @@ let scene: DeviceTwinScene | null = null
 function handleSelect(partId: string | null): void {
   if (!partId) {
     selectedMeta.value = null
+    scene?.select(null)
+    if (vsm.snapshot().inspectReturnTo) {
+      vsm.exitInspect()
+      snapshot.value = vsm.snapshot()
+    }
     return
   }
   const meta = catalog.get(partId)
   selectedMeta.value = meta
   scene?.select(partId)
+  if (!vsm.snapshot().inspectReturnTo) {
+    const result = vsm.enterInspect(partId)
+    if (result.ok) snapshot.value = vsm.snapshot()
+  }
 }
 
 function mountScene(): void {

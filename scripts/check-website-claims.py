@@ -31,6 +31,7 @@ import io
 import json
 import os
 import re
+import runpy
 import subprocess
 import sys
 
@@ -134,6 +135,13 @@ def measure(files: list[str]) -> dict[str, int]:
         raise RuntimeError("解析不出 SUPPORTED_METHODS 数组")
     body = re.sub(r"^\s*//.*$", "", block.group(1), flags=re.M)
     m["rpc_methods"] = len(set(re.findall(r'"([^"]+)"', body)))
+    # 英文页与 docs.html 还宣称「幽灵声明 0 条」，复用接线审计的同一判据，
+    # 不把方法声明数当成实现完整性的替代品。
+    wiring = runpy.run_path(rel("scripts", "audit-wiring.py"))
+    declared = wiring["declared_methods"]()
+    rust_impl = wiring["rust_implemented"]()
+    py_impl = wiring["py_implemented"]()
+    m["rpc_ghosts"] = len([name for name in declared if name not in rust_impl and name not in py_impl])
 
     # 版本号同步处数：check-version-sync.py 自己报的那一行
     # 子进程必须显式要 UTF-8 —— 本机控制台是 cp936，中文输出按 utf-8 解码会得到乱码，
@@ -145,6 +153,11 @@ def measure(files: list[str]) -> dict[str, int]:
         capture_output=True,
         env=env,
     )
+    if vs.returncode != 0:
+        detail = (vs.stderr or vs.stdout).decode("utf-8", "replace").strip()
+        raise RuntimeError(
+            "check-version-sync.py --print 失败（rc=%d）：%s" % (vs.returncode, detail[-500:])
+        )
     mm = re.search(r"(\d+)\s*\u5904\u7248\u672c", vs.stdout.decode("utf-8", "replace"))
     if not mm:
         raise RuntimeError("check-version-sync.py --print 没报出同步处数（rc=%d）" % vs.returncode)
@@ -155,14 +168,20 @@ def measure(files: list[str]) -> dict[str, int]:
 
     # 测试基线以 README 的质量闸门表为单一事实源（官网不得各自漂移）
     readme = read(rel("README.md"))
-    mm = re.search(r"`cargo test -p marguerite-core --lib` \| ([\d,]+) passed / 0 failed", readme)
+    mm = re.search(r"`cargo test -p marguerite-core --lib` \| ([\d,]+) passed / ([\d,]+) failed", readme)
     if not mm:
         raise RuntimeError("README.md 的质量闸门表里找不到核心测试基线")
     m["core_tests"] = int(mm.group(1).replace(",", ""))
-    mm = re.search(r"`webui` unit tests \(Vitest\) \| ([\d,]+) passed / 0 failed", readme)
+    m["core_failed"] = int(mm.group(2).replace(",", ""))
+    # 旧正则写死了 `passed / 0 failed`：README 一旦如实报出失败数（2026-11-03 起就是
+    # `5505 passed / 55 failed`），这里就抛异常、整条检查退成 2 —— 于是「官网印着
+    # 5142 passed / 0 failed」这种真漂移永远报不出来，因为它前面先崩了。
+    # 如实读两个数，漂移才会以 exit 1 的形式露出来（不是放宽基线，是读得懂基线）。
+    mm = re.search(r"`webui` unit tests \(Vitest\) \| ([\d,]+) passed / ([\d,]+) failed", readme)
     if not mm:
         raise RuntimeError("README.md 的质量闸门表里找不到控制台测试基线")
     m["webui_tests"] = int(mm.group(1).replace(",", ""))
+    m["webui_failed"] = int(mm.group(2).replace(",", ""))
 
     # 配乐拍点：beat-map.json 是唯一事实源
     beats = json.loads(read(rel("website", "beat-map.json")))
@@ -252,18 +271,163 @@ def main() -> int:
         files = commit_set()
         measured = measure(files)
         site = read(rel("website", "index.html"))
+        field_notes = read(rel("website", "field-notes.html"))
+        docs = read(rel("website", "docs.html"))
+        english = read(rel("website", "index.en.html"))
     except (RuntimeError, OSError, KeyError, ValueError, json.JSONDecodeError) as exc:
         print("[FAIL] 无法验证（按未通过处理）：%s" % exc)
         return 2
 
     claims = site_claims(site)
+    field_claims = site_claims(field_notes)
+    docs_claims = site_claims(docs)
+    # 首页迁移后，代码量台账在 field-notes.html，技术数据卡在 docs.html。
+    # 按现在的实际落点取数，不能把「迁走」误报成「缺失」。
+    field_keys = {
+        "rust_lines", "rust_files", "fe_lines", "fe_files", "py_lines", "py_files",
+        "skills_md", "tool_modules",
+    }
+    docs_keys = {
+        "views", "core_dirs", "rpc_methods", "cjk_lines", "version_sync", "gate_checks",
+        "core_tests", "webui_tests", "phase_ms",
+    }
     bad: list[str] = []
-    for key, want in claims.items():
+    for key in claims:
+        if key in field_keys:
+            want, source = field_claims[key], "website/field-notes.html"
+        elif key in docs_keys:
+            want, source = docs_claims[key], "website/docs.html"
+        elif key == "cli_routes":
+            mm = re.search(r'data-proof="cli-routes"[^>]*>?.*?data-count="([\d,]+)"', docs)
+            want = None if mm is None else int(mm.group(1).replace(",", ""))
+            source = "website/docs.html"
+        else:
+            want, source = claims[key], "website/index.html"
         have = measured.get(key)
         if want is None:
-            bad.append(f"{key}: 官网里找不到这条数字（结构变了，检查器需要跟着改）")
+            bad.append(f"{key}: {source} 里找不到这条数字（结构变了，检查器需要跟着改）")
         elif want != have:
-            bad.append(f"{key}: 官网宣称 {want:,} · 实测 {have:,}")
+            bad.append(f"{key}: {source} 宣称 {want:,} · 实测 {have:,}")
+
+    # docs.html 的每张 data-proof 数字卡都与同一实测值对账；测试卡连失败数也核对。
+    for proof, key, label in (
+        ("views", "views", "控制台视图数"),
+        ("core-modules", "core_dirs", "内核子系统模块数"),
+        ("rpc", "rpc_methods", "RPC 方法声明数"),
+        ("cli-routes", "cli_routes", "CLI 路由数"),
+        ("core-tests", "core_tests", "核心测试通过数"),
+        ("webui-tests", "webui_tests", "控制台单测通过数"),
+        ("gate", "gate_checks", "全量门禁检查项数"),
+    ):
+        # 不加 re.S：data-count 必须落在同一行，否则会串到下一张卡上。
+        mm = re.search(r'data-proof="%s"[^>]*>?.*?data-count="([\d,]+)"' % proof, docs)
+        if mm is None:
+            bad.append(f"website/docs.html: 找不到 {label} 的数据卡（结构变了，检查器要跟着改）")
+        elif int(mm.group(1).replace(",", "")) != measured[key]:
+            bad.append(
+                f"website/docs.html {proof}: 官网宣称 {int(mm.group(1).replace(',', '')):,} · "
+                f"实测 {measured[key]:,}"
+            )
+    for proof, key, label in (
+        ("core-tests", "core_failed", "核心测试失败数"),
+        ("webui-tests", "webui_failed", "控制台单测失败数"),
+    ):
+        mm = re.search(
+            r'data-proof="%s".*?<span class="stat__l">[^<]*· ([\d,]+) 失败' % proof, docs
+        )
+        if mm is None:
+            bad.append(f"website/docs.html: 找不到 {label}（数据卡文案改了，检查器要跟着改）")
+        elif int(mm.group(1).replace(",", "")) != measured[key]:
+            bad.append(
+                f"website/docs.html {proof}: 官网宣称 {int(mm.group(1).replace(',', '')):,} 失败 · "
+                f"实测 {measured[key]:,} 失败"
+            )
+    # 闸门终端块里的 `webui tests · N passed / M failed` 是同一条宣称的第二处落点：
+    # 它曾经印着 README 任何版本里都没有过的 5142/0，所以也必须钉在同一份基线上。
+    mm = re.search(r"webui tests · ([\d,]+) passed / ([\d,]+) failed", docs)
+    if mm is None:
+        bad.append("website/docs.html: 终端块里找不到 webui tests 那一行（结构变了，检查器要跟着改）")
+    elif (int(mm.group(1).replace(",", "")), int(mm.group(2).replace(",", ""))) != (
+        measured["webui_tests"], measured["webui_failed"]
+    ):
+        bad.append(
+            f"website/docs.html: 终端块宣称 {int(mm.group(1).replace(',', '')):,} passed / "
+            f"{int(mm.group(2).replace(',', '')):,} failed · README 质量闸门表是 "
+            f"{measured['webui_tests']:,} passed / {measured['webui_failed']:,} failed"
+        )
+
+    # 英文落地页也有独立的硬数字，不能只核对中文首页。
+    english_plain = re.sub(r"<[^>]+>", " ", english)
+    english_plain = re.sub(r"\s+", " ", english_plain)
+    for key, pattern in (
+        ("gate_checks", r"([\d,]+) release gates"),
+        ("rpc_methods", r"([\d,]+) RPC methods"),
+        ("rpc_ghosts", r"([\d,]+) phantom"),
+    ):
+        mm = re.search(pattern, english_plain)
+        if mm is None:
+            bad.append(f"website/index.en.html: 找不到 {key}（页面结构变了，检查器要跟着改）")
+        elif int(mm.group(1).replace(",", "")) != measured[key]:
+            bad.append(
+                f"website/index.en.html {key}: 宣称 {int(mm.group(1).replace(',', '')):,} · "
+                f"实测 {measured[key]:,}"
+            )
+    mm = re.search(r"\b([A-Za-z-]+) routes behind one command surface", english_plain)
+    words = {"Twenty": 20, "Twenty-one": 21, "Twenty-two": 22}
+    if mm is None or mm.group(1) not in words:
+        bad.append("website/index.en.html: 找不到英文 CLI 路由数（结构变了，检查器要跟着改）")
+    elif words[mm.group(1)] != measured["cli_routes"]:
+        bad.append(
+            f"website/index.en.html cli_routes: 宣称 {words[mm.group(1)]:,} · "
+            f"实测 {measured['cli_routes']:,}"
+        )
+    mm = re.search(r"幽灵声明\s*([\d,]+)\s*条", docs)
+    if mm is None:
+        bad.append("website/docs.html: 找不到 RPC 幽灵声明数")
+    elif int(mm.group(1).replace(",", "")) != measured["rpc_ghosts"]:
+        bad.append(f"website/docs.html rpc_ghosts: 宣称 {mm.group(1)} · 实测 {measured['rpc_ghosts']}")
+
+    # field-notes.html 的开发史同时保留历史 28/28 与当前调度数；只核对后者，
+    # 不把明确标注日期的历史记录当成当前基线。
+    mm = re.search(r"此后调度扩到\s*([\d,]+)\s*项", field_notes)
+    if mm is None:
+        bad.append("website/field-notes.html: 找不到当前门禁调度数")
+    elif int(mm.group(1).replace(",", "")) != measured["gate_checks"]:
+        bad.append(
+            f"website/field-notes.html gate_checks: 宣称 {int(mm.group(1).replace(',', '')):,} · "
+            f"实测 {measured['gate_checks']:,}"
+        )
+
+    # 门禁总数在同一页面里还有其它句式与重复落点。只核对上面的主锚点和
+    # data-count，会留下「一处改成 47、另一处仍是 43」的同页漂移盲区。
+    # 每类文案的落点数也钉住：整句被删掉时必须报结构变化，不能静默少查。
+    for page, raw, patterns in (
+        ("website/field-notes.html", field_notes, (("当前门禁", r"当前\s*([\d,]+)\s*项", 1),)),
+        (
+            "website/docs.html",
+            docs,
+            (
+                ("全量门禁机制", r"([\d,]+)\s*项全量门禁", 1),
+                ("当前门禁", r"当前\s*([\d,]+)\s*项", 2),
+                ("全量门禁卡片正文", r"([\d,]+)\s+全量门禁检查项", 1),
+            ),
+        ),
+    ):
+        plain = re.sub(r"<[^>]+>", " ", raw)
+        plain = re.sub(r"\s+", " ", plain)
+        for label, pattern, expected_count in patterns:
+            matches = list(re.finditer(pattern, plain))
+            if len(matches) != expected_count:
+                bad.append(
+                    f"{page} {label}: 应有 {expected_count} 处，实得 {len(matches)} 处"
+                    "（文案结构变了，检查器要跟着改）"
+                )
+            for match in matches:
+                claimed = int(match.group(1).replace(",", ""))
+                if claimed != measured["gate_checks"]:
+                    bad.append(
+                        f"{page} {label}: 宣称 {claimed:,} · 实测 {measured['gate_checks']:,}"
+                    )
 
     # 版本号：`core/Cargo.toml` 是单一事实源（AGENTS.md §2）。
     # 只比对「当前版本」会出现的固定位置 —— 开发史里那句「32 天里从 0.2.7 走到 0.2.17」
@@ -274,6 +438,16 @@ def main() -> int:
         print("[FAIL] 无法验证（按未通过处理）：core/Cargo.toml 里读不到 version")
         return 2
     canon = mm.group(1)
+    for page in ("index.en.html", "docs.html", "changelog.html"):
+        body = read(rel("website", page))
+        found = re.findall(r"data-ver[^>]*?>([^<]*)<", body)
+        found += [m for m in re.findall(r"data-ver[^>]*>([^<]{0,80})", body) if m not in found]
+        versions = sorted({v for v in re.findall(r"\d+\.\d+\.\d+", " ".join(found))})
+        if not versions:
+            bad.append(f"website/{page}: 找不到当前版本 data-ver 标记")
+        elif versions != [canon]:
+            bad.append(f"website/{page}: 当前版本宣称 {versions} · core/Cargo.toml 是 {canon}")
+
     current = re.findall(
         r"(?:版本 (?:<code>)?|Marguerite |MARGUERITE · |notice__tag\">|开发到 )(\d+\.\d+\.\d+)",
         site,
@@ -311,13 +485,12 @@ def main() -> int:
         elif int(mm.group(1)) != len(claims):
             bad.append(f"{doc}: 宣称核对 {mm.group(1)} 项 · 本脚本实际核对 {len(claims)} 项")
 
-    # 官网自己那句「本页 N 个代码台账数字」也钉住：台账外的数字必须写明来源，
-    # 否则「每个数字都对应一条命令」这句话会在新增一节宣传时悄悄失真。
-    mm = re.search(r"本页 (\d+) 个代码台账数字", site)
+    # 这句话已随技术台账迁到 docs.html；仍须等于本脚本实际核对的指标数。
+    mm = re.search(r"本页 (\d+) 个台账数字", docs)
     if mm is None:
-        bad.append("website/index.html: 找不到「本页 N 个代码台账数字」这句话（结构变了，检查器要跟着改）")
+        bad.append("website/docs.html: 找不到「本页 N 个台账数字」这句话（结构变了，检查器要跟着改）")
     elif int(mm.group(1)) != len(claims):
-        bad.append(f"website/index.html: 宣称 {mm.group(1)} 个 · 本脚本实际核对 {len(claims)} 项")
+        bad.append(f"website/docs.html: 宣称 {mm.group(1)} 个 · 本脚本实际核对 {len(claims)} 项")
 
     # 路径指针必须真实存在（core/src/provider 就是这么被抓出来的）。
     # 只判「纯路径」的 code 片段：命令行、glob、带参数的示例一律放过，否则全是假阳性。

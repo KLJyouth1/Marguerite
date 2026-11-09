@@ -1,26 +1,33 @@
 #!/usr/bin/env python3
 """Fail when tracked source references files that a fresh checkout cannot use.
 
-Two defect classes are reported:
+Three defect classes are reported:
   referenced_untracked      a tracked source imports a file that exists only locally
   tracked_reference_missing a tracked source imports a file absent from the worktree
+  staged_empty              a referenced path is absent from HEAD and its staged blob
+                            is empty (intent-to-add or an actually staged empty file),
+                            so there is no real staged content to stand on
 
-The audit covers Rust ``mod name;`` declarations (including ``#[path = ...]``)
-and webui static/dynamic imports, re-exports, and ``require`` calls. Only tracked
+The audit covers Rust ``mod name;`` declarations (including ``#[path = ...]``),
+webui static/dynamic imports, re-exports, and ``require`` calls, plus literal
+``scripts/...`` dependencies in ``verify.sh``. Only tracked
 referrers are parsed; that is deliberate: the question is whether the committed
 surface can stand on its own, not whether untracked code is internally complete.
 
 Exit codes: 0 = consistent, 1 = inconsistencies found, 2 = audit could not run.
-``--self-test`` uses synthetic references and never changes the git index.
+``--self-test`` uses synthetic references plus a temporary Git repository; it never
+changes the current repository's index.
 """
 
 from __future__ import annotations
 
 import argparse
+import os
 import posixpath
 import re
 import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
@@ -54,6 +61,11 @@ IMPORT_FROM = re.compile(
 IMPORT_SIDE_EFFECT = re.compile(r"^[ \t]*import\s*['\"]([^'\"]+)['\"]", re.MULTILINE)
 IMPORT_DYNAMIC = re.compile(r"\bimport\s*\(\s*['\"]([^'\"]+)['\"]\s*\)")
 REQUIRE_CALL = re.compile(r"\brequire\s*\(\s*['\"]([^'\"]+)['\"]\s*\)")
+AUTOMATION_SCRIPT_REF = re.compile(
+    r"(?<![A-Za-z0-9_.-])"
+    r"scripts/[A-Za-z0-9_./-]+\.(?:py|mjs|cjs|sh|cmd|ps1|json)"
+    r"(?![A-Za-z0-9_.-])"
+)
 
 
 @dataclass(frozen=True)
@@ -257,18 +269,57 @@ def frontend_references(source: str, text: str) -> list[Reference]:
     return refs
 
 
+def automation_references(source: str, text: str) -> list[Reference]:
+    """Find literal script dependencies in the unified gate."""
+    refs: list[Reference] = []
+    for line, content in enumerate(text.splitlines(), start=1):
+        if content.lstrip().startswith("#"):
+            continue
+        for match in AUTOMATION_SCRIPT_REF.finditer(content):
+            target = match.group(0)
+            refs.append(
+                Reference(source, line, target, "automation-script", (target,))
+            )
+    return refs
+
+
 def classify_reference(
-    reference: Reference, tracked: set[str], existing: set[str]
+    reference: Reference, tracked: set[str], existing: set[str],
+    staged_empty: set[str] | None = None,
+    staged: set[str] | None = None,
 ) -> Finding | None:
     present = tuple(path for path in reference.candidates if path in existing)
     if not present:
         return Finding("tracked_reference_missing", reference, ())
-    if not any(path in tracked for path in present):
-        return Finding("referenced_untracked", reference, present)
-    return None
+    # `tracked` is HEAD, while `staged` is the real index. A path missing from
+    # the index is a staged deletion or untracked file, not fresh-checkout proof.
+    candidates = present if staged is None else tuple(path for path in present if path in staged)
+    empty = staged_empty or set()
+    empty_new: list[str] = []
+    for path in candidates:
+        if path in empty and path not in tracked:
+            empty_new.append(path)
+            continue
+        if path in tracked or (staged is not None and path in staged):
+            return None
+    if empty_new:
+        return Finding("staged_empty", reference, tuple(empty_new))
+    return Finding("referenced_untracked", reference, present)
+
+
+EMPTY_BLOB = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
 
 
 def git_tracked() -> set[str]:
+    """Paths present in HEAD, not merely named by the index."""
+    result = subprocess.run(
+        ["git", "ls-tree", "-r", "--name-only", "-z", "HEAD"], cwd=REPO_ROOT,
+        check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    )
+    return {item for item in result.stdout.decode("utf-8").split("\0") if item}
+
+
+def git_staged() -> set[str]:
     result = subprocess.run(
         ["git", "ls-files", "-z"], cwd=REPO_ROOT,
         check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -276,36 +327,160 @@ def git_tracked() -> set[str]:
     return {item for item in result.stdout.decode("utf-8").split("\0") if item}
 
 
-def collect_references(tracked: set[str]) -> list[Reference]:
+def git_staged_empty() -> set[str]:
+    """Paths tracked in the index whose staged blob is the empty blob.
+
+    ``git add -N`` records a path with the empty blob, so the path shows up in
+    ``git ls-files`` while a plain ``git commit`` still drops it. A fresh
+    checkout of that commit then lacks the file a tracked source imports.
+    """
+    result = subprocess.run(
+        ["git", "ls-files", "--stage", "-z"], cwd=REPO_ROOT,
+        check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    )
+    empty: set[str] = set()
+    for record in result.stdout.decode("utf-8").split("\0"):
+        if not record:
+            continue
+        meta, _, path = record.partition("\t")
+        if meta.split()[1:2] == [EMPTY_BLOB]:
+            empty.add(path)
+    return empty
+
+
+def collect_references(tracked: set[str]) -> tuple[list[Reference], int]:
+    """Return (references, scanned) where ``scanned`` is the number of source files
+    actually parsed. A zero count is a blind audit, not a clean one: the previous
+    implementation reported ``referenced_untracked=0`` for a tree where the audited
+    sources were absent from HEAD and the index held only empty blobs — an empty
+    set and an unscanned set looked identical in the report.
+    """
     refs: list[Reference] = []
+    scanned = 0
     for source in sorted(tracked):
         path = REPO_ROOT / source
         if not path.is_file():
             continue
         is_rust = source.endswith(RUST_SUFFIX)
         is_webui = source.startswith("webui/") and PurePosixPath(source).suffix in WEBUI_SUFFIXES
-        if not (is_rust or is_webui):
+        is_automation = source == "scripts/verify.sh"
+        if not (is_rust or is_webui or is_automation):
             continue
         text = path.read_text(encoding="utf-8-sig")
+        scanned += 1
         if is_rust:
             refs.extend(rust_references(source, text))
         if is_webui:
             refs.extend(frontend_references(source, text))
-    return refs
+        if is_automation:
+            refs.extend(automation_references(source, text))
+    return refs, scanned
 
 
-def audit() -> tuple[list[Reference], list[Finding], int]:
-    tracked = git_tracked()
-    references = collect_references(tracked)
+def audit() -> tuple[list[Reference], list[Finding], int, int]:
+    head = git_tracked()
+    staged = git_staged()
+    staged_empty = git_staged_empty()
+    references, scanned = collect_references(head | staged)
     findings: list[Finding] = []
     untracked_targets: set[str] = set()
     for reference in references:
         existing = {path for path in reference.candidates if (REPO_ROOT / path).is_file()}
-        finding = classify_reference(reference, tracked, existing)
+        finding = classify_reference(reference, head, existing, staged_empty, staged)
         if finding is not None:
             findings.append(finding)
             untracked_targets.update(finding.targets)
-    return references, findings, len(untracked_targets)
+    return references, findings, len(untracked_targets), scanned
+
+
+def real_git_self_test() -> int:
+    """Exercise intent-to-add and empty/nonempty staged blobs in a temp repo."""
+    original_root = REPO_ROOT
+
+    def git(repo: Path, *args: str) -> None:
+        env = {
+            key: value for key, value in os.environ.items()
+            if key not in {"GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE"}
+        }
+        subprocess.run(
+            ["git", *args], cwd=repo, env=env, check=True,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        )
+
+    def findings_by_module() -> dict[str, str]:
+        _, findings, _, _ = audit()
+        return {
+            finding.reference.specifier: finding.category
+            for finding in findings
+        }
+
+    try:
+        with tempfile.TemporaryDirectory(prefix="commit-consistency-git-") as tmp:
+            repo = Path(tmp)
+            git(repo, "init", "--quiet")
+            git(repo, "config", "user.name", "Gate Self Test")
+            git(repo, "config", "user.email", "gate-selftest@example.invalid")
+            source = repo / "core" / "src"
+            source.mkdir(parents=True)
+            (source / "lib.rs").write_text("pub mod head_empty;\n", encoding="utf-8")
+            (source / "head_empty.rs").write_bytes(b"")
+            git(repo, "add", ".")
+            git(repo, "commit", "--quiet", "-m", "baseline")
+
+            (source / "lib.rs").write_text(
+                "pub mod head_empty;\npub mod ita;\npub mod staged;\npub mod empty;\n",
+                encoding="utf-8",
+            )
+            (source / "ita.rs").write_text("pub fn ita() {}\n", encoding="utf-8")
+            (source / "staged.rs").write_text("pub fn staged() {}\n", encoding="utf-8")
+            (source / "empty.rs").write_bytes(b"")
+            git(repo, "add", "-N", "core/src/ita.rs", "core/src/empty.rs")
+            git(repo, "add", "core/src/staged.rs")
+
+            globals()["REPO_ROOT"] = repo
+            observed = findings_by_module()
+            print(f"SELFTEST_GIT_INTENT_TO_ADD findings={observed}")
+            expected = {"ita": "staged_empty", "empty": "staged_empty"}
+            if observed != expected:
+                print(f"[SELFTEST FAIL] intent-to-add/HEAD-empty mismatch: expected {expected}")
+                return 1
+
+            git(repo, "add", "core/src/ita.rs")
+            observed = findings_by_module()
+            print(f"SELFTEST_GIT_NONEMPTY_STAGED findings={observed}")
+            expected = {"empty": "staged_empty"}
+            if observed != expected:
+                print(f"[SELFTEST FAIL] nonempty staged content was not accepted: expected {expected}")
+                return 1
+
+            git(repo, "add", "core/src/empty.rs")
+            observed = findings_by_module()
+            print(f"SELFTEST_GIT_EMPTY_STAGED findings={observed}")
+            if observed != expected:
+                print(f"[SELFTEST FAIL] empty staged content must remain visible: expected {expected}")
+                return 1
+
+            # 盲扫必须与「扫过且干净」长得不一样：换成一个只有非源码文件的仓库，
+            # SCANNED 必须为 0，而不是因为「没有发现任何引用」而报一致。
+            blind = repo / "blind"
+            blind.mkdir()
+            (blind / "README.md").write_text("no auditable sources here\n", encoding="utf-8")
+            git(blind, "init", "--quiet")
+            git(blind, "config", "user.name", "Gate Self Test")
+            git(blind, "config", "user.email", "gate-selftest@example.invalid")
+            git(blind, "add", ".")
+            git(blind, "commit", "--quiet", "-m", "docs only")
+            globals()["REPO_ROOT"] = blind
+            _, _, _, scanned = audit()
+            print(f"SELFTEST_GIT_BLIND_SCAN scanned={scanned}")
+            if scanned != 0:
+                print(f"[SELFTEST FAIL] blind scan must report scanned=0, got {scanned}")
+                return 1
+
+            print("[SELFTEST OK] real Git HEAD/index states match the consistency contract")
+            return 0
+    finally:
+        globals()["REPO_ROOT"] = original_root
 
 
 def self_test() -> int:
@@ -332,8 +507,18 @@ def self_test() -> int:
     categories = [item.category if item else "ok" for item in got]
     expected = ["referenced_untracked", "ok", "tracked_reference_missing",
                 "referenced_untracked", "ok"]
+    staged_empty = {"core/src/team/mod.rs"}
+    staged = tracked | {"core/src/team/mod.rs"}
+    got_staged = [
+        classify_reference(ref, tracked, existing, staged_empty, staged)
+        for ref in refs
+    ]
+    staged_categories = [item.category if item else "ok" for item in got_staged]
+    staged_expected = ["staged_empty", "ok",
+                        "tracked_reference_missing", "referenced_untracked", "ok"]
     checks = {
         "two defect classes and valid targets": categories == expected,
+        "staged empty blob is its own defect class": staged_categories == staged_expected,
         "rust mod.rs resolution": rust_mod_candidates("core/src/lib.rs", "team") ==
             ("core/src/team.rs", "core/src/team/mod.rs"),
         "rust nested module resolution": rust_mod_candidates("core/src/team.rs", "debate") ==
@@ -357,6 +542,14 @@ def self_test() -> int:
         "rust inline module resolution": rust_references(
             "core/src/lib.rs", "pub mod tests {\n  pub mod dsh_e2e;\n}\n"
         )[0].candidates == ("core/src/tests/dsh_e2e.rs", "core/src/tests/dsh_e2e/mod.rs"),
+        "automation scripts parsed without comment false positives": [
+            ref.specifier
+            for ref in automation_references(
+                "scripts/verify.sh",
+                "# scripts/ignored.py\n"
+                "  \"$PY\" scripts/webui_e2e_summary.py --playwright-rc \"$rc\"\n",
+            )
+        ] == ["scripts/webui_e2e_summary.py"],
     }
     failed = [name for name, ok in checks.items() if not ok]
     for name, ok in checks.items():
@@ -366,7 +559,7 @@ def self_test() -> int:
         print(f"[FAIL] commit-consistency self-test: {len(failed)} failed", file=sys.stderr)
         return 1
     print(f"[PASS] commit-consistency self-test: {len(checks)} checks; counterexamples blocked")
-    return 0
+    return real_git_self_test()
 
 
 def main() -> int:
@@ -379,7 +572,7 @@ def main() -> int:
     if args.self_test:
         return self_test()
     try:
-        references, findings, unique_untracked = audit()
+        references, findings, unique_untracked, scanned = audit()
     except (OSError, UnicodeError, subprocess.CalledProcessError) as exc:
         print(f"[SKIP] commit consistency could not be verified: {exc}", file=sys.stderr)
         return 2
@@ -390,14 +583,23 @@ def main() -> int:
         print(f"[{finding.category}] {ref.source}:{ref.line} {ref.kind} {ref.specifier!r} -> {targets}")
     counts = {
         category: sum(1 for finding in findings if finding.category == category)
-        for category in ("referenced_untracked", "tracked_reference_missing")
+        for category in ("referenced_untracked", "tracked_reference_missing", "staged_empty")
     }
     print(
-        f"SUMMARY references={len(references)} "
+        f"SUMMARY SCANNED={scanned} references={len(references)} "
         f"referenced_untracked={counts['referenced_untracked']} "
         f"tracked_reference_missing={counts['tracked_reference_missing']} "
+        f"staged_empty={counts['staged_empty']} "
         f"unique_untracked_targets={unique_untracked}"
     )
+    # 空集合与「没扫到」必须长得不一样：一个文件都没解析的审计不是「一致」，是盲的。
+    if scanned == 0:
+        print(
+            "[FAIL] 扫描面为空：HEAD/index 里没有任何可审的 Rust / webui / verify.sh 源文件"
+            "（路径不存在或集合为空），空集合不等于一致",
+            file=sys.stderr,
+        )
+        return 1
     if findings:
         print("[FAIL] tracked source is not self-consistent for a fresh checkout", file=sys.stderr)
         return 1

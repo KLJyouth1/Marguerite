@@ -2,9 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const rpcCall = vi.fn()
 const waitForConnection = vi.fn().mockResolvedValue(undefined)
+const pushToast = vi.fn()
 
 vi.mock('@/stores/rpc', () => ({
   useRpcStore: () => ({ call: rpcCall, waitForConnection }),
+}))
+vi.mock('@/composables/useToasts', () => ({
+  useToasts: () => ({ pushToast }),
 }))
 
 import { useMemoryLearningSettings } from './useMemoryLearningSettings'
@@ -12,6 +16,7 @@ import { useMemoryLearningSettings } from './useMemoryLearningSettings'
 describe('useMemoryLearningSettings', () => {
   beforeEach(() => {
     rpcCall.mockReset()
+    pushToast.mockClear()
   })
 
   it('loads toggle state from config.get', async () => {
@@ -30,6 +35,17 @@ describe('useMemoryLearningSettings', () => {
     expect(ml.dreamEnabled.value).toBe(true)
     expect(ml.selfLearningEnabled.value).toBe(false)
     expect(ml.trainingPaused.value).toBe(false)
+  })
+
+  it('surfaces a config read failure instead of presenting learning as knowingly off', async () => {
+    rpcCall.mockRejectedValue(new Error('config read blocked'))
+    const ml = useMemoryLearningSettings()
+
+    await ml.load()
+
+    expect(ml.loadError.value).toBe('config read blocked')
+    expect(ml.loaded.value).toBe(false)
+    expect(pushToast).toHaveBeenCalledWith('config read blocked', { tone: 'danger' })
   })
 
   it('mirrors the backend dream linkage when enabling self-learning', async () => {
@@ -107,6 +123,21 @@ describe('useMemoryLearningSettings', () => {
 
     expect(ok).toBe(false)
     expect(ml.selfLearningEnabled.value).toBe(false)
+  })
+
+  it('treats a resolved ok:false patch as failure and surfaces the backend reason', async () => {
+    rpcCall.mockImplementation(async (method: string) => {
+      if (method === 'config.patch.safe') return { ok: false, error: 'dream disk blocked' }
+      return {}
+    })
+    const ml = useMemoryLearningSettings()
+
+    const ok = await ml.setSelfLearning(true)
+
+    expect(ok).toBe(false)
+    expect(ml.selfLearningEnabled.value).toBe(false)
+    expect(ml.dreamEnabled.value).toBe(false)
+    expect(pushToast).toHaveBeenCalledWith('Save failed: dream disk blocked', { tone: 'danger' })
   })
 
   it('does not let a slow initial config.get revert a user toggle', async () => {

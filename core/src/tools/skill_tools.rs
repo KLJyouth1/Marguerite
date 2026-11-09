@@ -505,9 +505,16 @@ pub fn register_skill_tools(registry: &mut ToolRegistry, skills_dir: PathBuf) {
                                 let title = item.get("title").and_then(|v| v.as_str()).unwrap_or("");
                                 let chunk = item.get("chunk").and_then(|v| v.as_str()).unwrap_or("");
                                 let score = item.get("score").and_then(|v| v.as_f64()).unwrap_or(0.0);
-                                format!("{}. [{}] (相关度:{:.0}) {}", i+1, title, score*100.0, chunk)
+                                let citation = item.get("citation").and_then(|v| v.as_str()).unwrap_or("");
+                                let source_path = item.get("source_path").and_then(|v| v.as_str()).unwrap_or("");
+                                let source = if source_path.is_empty() {
+                                    citation.to_string()
+                                } else {
+                                    format!("{citation} · {source_path}")
+                                };
+                                format!("[S{}] [{}] (相关度:{:.0}) {}\n  引用: {}", i+1, title, score*100.0, chunk, source)
                             }).collect();
-                            ok(format!("知识库检索结果（{}条）:\n{}", items.len(), lines.join("\n---\n")))
+                            ok(format!("知识库检索结果（{}条；回答引用时请保留对应的 [Sx] 标号）:\n{}", items.len(), lines.join("\n---\n")))
                         }
                         _ => ok("知识库中未找到相关内容。可用 kb_ingest 灌入文档。".into()),
                     }
@@ -536,12 +543,20 @@ pub fn register_skill_tools(registry: &mut ToolRegistry, skills_dir: PathBuf) {
                         _ => return err("kb_ingest 需要非空 text".into(), "INVALID_PARAMS"),
                     };
                     let result = crate::kb::gateway::ingest(&json!({"title": title, "text": text}));
-                    if result.get("ok").and_then(|v| v.as_bool()).unwrap_or(false) {
-                        ok(format!("文档已灌入知识库（总计{}篇，{}个分块）",
-                            result.get("documents").and_then(|v| v.as_u64()).unwrap_or(0),
-                            result.get("chunks").and_then(|v| v.as_u64()).unwrap_or(0)))
+                    if !result.get("ok").and_then(|v| v.as_bool()).unwrap_or(false) {
+                        return err(result.get("error").and_then(|v| v.as_str()).unwrap_or("灌入失败").to_string(), "KB_INGEST_ERROR");
+                    }
+                    let documents = result.get("documents").and_then(|v| v.as_u64()).unwrap_or(0);
+                    let chunks = result.get("chunks").and_then(|v| v.as_u64()).unwrap_or(0);
+                    if result.get("ingested").and_then(|v| v.as_bool()).unwrap_or(false) {
+                        ok(format!("文档已灌入知识库（总计{documents}篇，{chunks}个分块）"))
+                    } else if result.get("duplicate").and_then(|v| v.as_bool()).unwrap_or(false) {
+                        let doc_id = result.get("doc_id").and_then(|v| v.as_str()).unwrap_or("未知");
+                        ok(format!("未新增：知识库已有重复文档 {doc_id}（总计{documents}篇，{chunks}个分块）"))
+                    } else if result.get("rejectedByDenoiser").and_then(|v| v.as_bool()).unwrap_or(false) {
+                        ok("未新增：正文被去噪关卡拒绝，未写入知识库索引。".into())
                     } else {
-                        err(result.get("error").and_then(|v| v.as_str()).unwrap_or("灌入失败").to_string(), "KB_INGEST_ERROR")
+                        ok("未新增：摄取关卡未产生新文档。".into())
                     }
                 })
             }),
@@ -622,6 +637,84 @@ mod tests {
         let v = crate::security::skill_scan::SkillInstallScanner::new().scan(&content);
         assert!(v.blocked, "含 eval 的 create_skill 内容应被拒绝");
         assert_eq!(v.code(), crate::security::skill_scan::SKILL_MALWARE_BLOCKED);
+    }
+
+    #[tokio::test]
+    async fn kb_search_injects_stable_citations_into_tool_context() {
+        let skills_dir = std::env::temp_dir().join(format!("mgt-kb-tool-cite-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&skills_dir).unwrap();
+        let mut registry = ToolRegistry::new();
+        register_skill_tools(&mut registry, skills_dir.clone());
+        let title = format!("citation-{}", uuid::Uuid::new_v4());
+        let token = format!("zqxv{}", uuid::Uuid::new_v4().simple());
+        let mut ingest_args = HashMap::new();
+        ingest_args.insert("title".to_string(), title);
+        ingest_args.insert(
+            "text".to_string(),
+            format!("Knowledge retrieval preserves source identity for audits. Unique marker {token}."),
+        );
+        let ingested = registry.execute_local_tool("kb_ingest", &ingest_args).await.unwrap();
+        assert!(matches!(ingested, ToolResult::Success { .. }), "{ingested:?}");
+
+        let mut search_args = HashMap::new();
+        search_args.insert("query".to_string(), token);
+        let searched = registry.execute_local_tool("kb_search", &search_args).await.unwrap();
+        match searched {
+            ToolResult::Success { data, .. } => {
+                assert!(data.contains("[S1]"), "工具上下文必须含稳定引用标号: {data}");
+                assert!(data.contains("kb://doc_"), "工具上下文必须含 KB 回链: {data}");
+                assert!(data.contains("/chunk/0"), "工具上下文必须含 chunk 位置: {data}");
+            }
+            other => panic!("kb_search 应成功: {other:?}"),
+        }
+        let _ = std::fs::remove_dir_all(&skills_dir);
+    }
+
+    #[tokio::test]
+    async fn duplicate_kb_ingest_does_not_claim_a_new_document_was_ingested() {
+        let skills_dir = std::env::temp_dir().join(format!("mgt-kb-tool-dup-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&skills_dir).unwrap();
+        let mut registry = ToolRegistry::new();
+        register_skill_tools(&mut registry, skills_dir.clone());
+        let mut args = HashMap::new();
+        args.insert("title".to_string(), format!("duplicate-{}", uuid::Uuid::new_v4()));
+        args.insert(
+            "text".to_string(),
+            "Duplicate ingestion reports the existing document instead of claiming a new index entry.".to_string(),
+        );
+        let first = registry.execute_local_tool("kb_ingest", &args).await.unwrap();
+        assert!(matches!(first, ToolResult::Success { .. }), "{first:?}");
+        let second = registry.execute_local_tool("kb_ingest", &args).await.unwrap();
+        match second {
+            ToolResult::Success { data, .. } => {
+                assert!(data.contains("未新增"), "重复摄取必须说明未新增: {data}");
+                assert!(data.contains("重复"), "重复摄取必须说明原因: {data}");
+                assert!(!data.contains("文档已灌入知识库"), "不得谎报新增: {data}");
+            }
+            other => panic!("重复摄取仍应返回可处理结果: {other:?}"),
+        }
+        let _ = std::fs::remove_dir_all(&skills_dir);
+    }
+
+    #[tokio::test]
+    async fn denoised_kb_ingest_does_not_claim_a_new_document_was_ingested() {
+        let skills_dir = std::env::temp_dir().join(format!("mgt-kb-tool-noise-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&skills_dir).unwrap();
+        let mut registry = ToolRegistry::new();
+        register_skill_tools(&mut registry, skills_dir.clone());
+        let mut args = HashMap::new();
+        args.insert("title".to_string(), format!("noise-{}", uuid::Uuid::new_v4()));
+        args.insert("text".to_string(), "hi".to_string());
+        let rejected = registry.execute_local_tool("kb_ingest", &args).await.unwrap();
+        match rejected {
+            ToolResult::Success { data, .. } => {
+                assert!(data.contains("未新增"), "判噪必须说明未新增: {data}");
+                assert!(data.contains("去噪"), "判噪必须说明原因: {data}");
+                assert!(!data.contains("文档已灌入知识库"), "不得谎报新增: {data}");
+            }
+            other => panic!("判噪结果应可由模型处理: {other:?}"),
+        }
+        let _ = std::fs::remove_dir_all(&skills_dir);
     }
 
     /// 三个真实场景走完整工具链（不是只测策略函数）：

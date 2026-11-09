@@ -3,7 +3,7 @@
 //! 冻结的 `memory::hooks` 只负责事件生成、脱敏和追加写；本模块决定真实会话
 //! 何时启用，并由后台 worker 裁剪最旧记录，避免阻塞会话关键路径和审计无限增长。
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use crate::memory::MemoryHooks;
@@ -50,6 +50,46 @@ struct HookWorker {
     max_file_bytes: u64,
 }
 
+fn atomic_temp_path(path: &Path) -> PathBuf {
+    let mut name = path
+        .file_name()
+        .map(|name| name.to_os_string())
+        .unwrap_or_else(|| std::ffi::OsString::from("hooks"));
+    name.push(format!(".{}.tmp", std::process::id()));
+    path.with_file_name(name)
+}
+
+/// 裁剪是整文件替换，不能像追加事件一样直接截断目标后重写。
+/// 临时文件写失败或 rename 失败时都保留原文件；清理失败只追加告警，不覆盖主错误。
+async fn replace_file_atomically(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let tmp = atomic_temp_path(path);
+    if let Err(error) = tokio::fs::write(&tmp, bytes).await {
+        if let Err(cleanup_error) = tokio::fs::remove_file(&tmp).await {
+            if cleanup_error.kind() != std::io::ErrorKind::NotFound {
+                tracing::warn!(path = %tmp.display(), error = %cleanup_error, "memory hooks 临时文件清理失败");
+            }
+        }
+        return Err(error);
+    }
+    let replace_tmp = tmp.clone();
+    let replace_path = path.to_path_buf();
+    let replace_result = tokio::task::spawn_blocking(move || {
+        crate::memory::replace_file(&replace_tmp, &replace_path)
+    })
+    .await
+    .map_err(std::io::Error::other)
+    .and_then(|result| result);
+    if let Err(error) = replace_result {
+        if let Err(cleanup_error) = tokio::fs::remove_file(&tmp).await {
+            if cleanup_error.kind() != std::io::ErrorKind::NotFound {
+                tracing::warn!(path = %tmp.display(), error = %cleanup_error, "memory hooks 临时文件清理失败");
+            }
+        }
+        return Err(error);
+    }
+    Ok(())
+}
+
 impl HookWorker {
     fn file_path(&self) -> PathBuf {
         let date = chrono::Utc::now().format("%Y-%m-%d").to_string();
@@ -62,14 +102,23 @@ impl HookWorker {
     /// 保留末尾完整 JSONL 行；单条事件超过上限时宁可丢弃该条，也不写半截 JSON。
     async fn enforce_file_cap(&self) {
         let path = self.file_path();
-        let Ok(metadata) = tokio::fs::metadata(&path).await else {
-            return;
+        let metadata = match tokio::fs::metadata(&path).await {
+            Ok(metadata) => metadata,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return,
+            Err(error) => {
+                tracing::warn!(path = %path.display(), %error, "memory hooks 上限检查失败");
+                return;
+            }
         };
         if metadata.len() <= self.max_file_bytes {
             return;
         }
-        let Ok(bytes) = tokio::fs::read(&path).await else {
-            return;
+        let bytes = match tokio::fs::read(&path).await {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                tracing::warn!(path = %path.display(), %error, "memory hooks 上限裁剪读取失败");
+                return;
+            }
         };
         let mut start = bytes.len();
         let mut kept = 0u64;
@@ -80,8 +129,8 @@ impl HookWorker {
             kept += line.len() as u64;
             start -= line.len();
         }
-        if let Err(error) = tokio::fs::write(&path, &bytes[start..]).await {
-            tracing::warn!(path = %path.display(), %error, "memory hooks 上限截断失败");
+        if let Err(error) = replace_file_atomically(&path, &bytes[start..]).await {
+            tracing::warn!(path = %path.display(), %error, "memory hooks 上限截断失败；原文件保持不变");
         }
     }
 
@@ -255,6 +304,41 @@ mod tests {
                 .expect("截断后每行仍必须是完整 JSON");
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn cap_replacement_overwrites_an_existing_file() {
+        let dir = crate::tests::test_serialization::unique_temp_path("memory-hooks-replace");
+        std::fs::create_dir_all(&dir).expect("创建临时目录");
+        let path = dir.join("hooks.jsonl");
+        replace_file_atomically(&path, b"first\n")
+            .await
+            .expect("首次写入");
+        replace_file_atomically(&path, b"second\n")
+            .await
+            .expect("Windows 也必须覆盖既有文件");
+        assert_eq!(std::fs::read(&path).expect("读取替换结果"), b"second\n");
+        assert!(!atomic_temp_path(&path).exists(), "不得残留临时文件");
+        std::fs::remove_dir_all(&dir).expect("清理临时目录");
+    }
+
+    #[tokio::test]
+    async fn failed_cap_replacement_preserves_the_original_file() {
+        let dir = crate::tests::test_serialization::unique_temp_path("memory-hooks-atomic");
+        std::fs::create_dir_all(&dir).expect("创建临时目录");
+        let path = dir.join("hooks.jsonl");
+        std::fs::write(&path, b"old-complete-line\n").expect("写入原始完整 JSONL");
+        // 同目录临时路径被目录占用时，write 必然失败；不得先截断原文件。
+        std::fs::create_dir(atomic_temp_path(&path)).expect("制造临时文件写入冲突");
+        replace_file_atomically(&path, b"new-partial-line\n")
+            .await
+            .expect_err("临时文件写入失败必须向上返回");
+        assert_eq!(
+            std::fs::read(&path).expect("读取原文件"),
+            b"old-complete-line\n".to_vec(),
+            "替换失败不得破坏原有审计内容"
+        );
+        std::fs::remove_dir_all(&dir).expect("清理临时目录");
     }
 
     #[test]

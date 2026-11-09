@@ -228,9 +228,14 @@ fn strip_uuids(s: &str) -> String {
         if let Some(end) = match_uuid(b, i) {
             out.push_str("<uuid>");
             i = end;
-        } else {
+        } else if b[i].is_ascii() {
             out.push(b[i] as char);
             i += 1;
+        } else {
+            // ASCII 规则按字节扫描，但原文必须按 UTF-8 字符边界复制。
+            let ch = s[i..].chars().next().expect("i 位于字符边界");
+            out.push(ch);
+            i += ch.len_utf8();
         }
     }
     out
@@ -275,9 +280,13 @@ fn strip_epoch_runs(s: &str) -> String {
             } else {
                 out.push_str(&s[start..i]);
             }
-        } else {
+        } else if b[i].is_ascii() {
             out.push(b[i] as char);
             i += 1;
+        } else {
+            let ch = s[i..].chars().next().expect("i 位于字符边界");
+            out.push(ch);
+            i += ch.len_utf8();
         }
     }
     out
@@ -298,7 +307,9 @@ fn strip_volatile_keys(s: &str) -> String {
     ];
     let mut s = s.to_string();
     for k in keys {
-        if let Some(idx) = find_case_insensitive(&s, k) {
+        if let Some(idx) = find_case_insensitive(&s, k)
+            .filter(|idx| is_volatile_key_boundary(&s, *idx))
+        {
             let after = idx + k.len();
             let mut j = after;
             while j < s.len() && (s.as_bytes()[j] == b' ' || s.as_bytes()[j] == b'\t') {
@@ -326,6 +337,20 @@ fn find_case_insensitive(haystack: &str, needle: &str) -> Option<usize> {
     let h = haystack.to_ascii_lowercase();
     let n = needle.to_ascii_lowercase();
     h.find(&n)
+}
+
+/// 易变键必须始于独立字段边界，避免把 runtime / candidate 等普通单词误判为 time / date。
+fn is_volatile_key_boundary(text: &str, index: usize) -> bool {
+    if index == 0 {
+        return true;
+    }
+    matches!(
+        text.as_bytes().get(index - 1),
+        Some(
+            b' ' | b'\t' | b'\r' | b'\n' | b'{' | b'[' | b'(' | b',' | b';' | b'?' | b'&'
+                | b'"' | b'\''
+        )
+    )
 }
 
 /// 单条语义索引条目（保留原始 prompt，供持久化后由 embedder 重嵌入）。
@@ -964,6 +989,22 @@ mod tests {
         let e1 = normalize_prompt("step 3 of 5");
         let e2 = normalize_prompt("step 4 of 5");
         assert_ne!(e1, e2, "短数字（非纪元）应保留，避免 Tier1 假阳性");
+    }
+
+    #[test]
+    fn normalization_preserves_non_ascii_text_and_real_key_names() {
+        let chinese = "请修复这个函数：返回 2 + 2";
+        assert_eq!(normalize_prompt(chinese), chinese, "UTF-8 原文不得逐字节损坏");
+
+        let runtime_100 = normalize_prompt("runtime=100");
+        let runtime_200 = normalize_prompt("runtime=200");
+        assert_eq!(runtime_100, "runtime=100");
+        assert_eq!(runtime_200, "runtime=200");
+        assert_ne!(runtime_100, runtime_200, "普通字段不得被 time 规则错误归一");
+
+        let a = normalize_prompt("?timestamp=2026");
+        let b = normalize_prompt("?timestamp=2027");
+        assert_eq!(a, b, "查询参数中的独立易变字段仍应规范化");
     }
 
     #[test]

@@ -233,6 +233,33 @@ describe('constructionSystem — 工程车辆', () => {
     expect(v.phase).toBe('stop')
     expect(v.speed).toBe(0)
   })
+
+  it('加速/巡航/减速边界的里程连续且车轮不倒转', () => {
+    const routeLen = 20
+    const accelTime = 2.2 / 1.4
+    const cruiseTime = routeLen / 2.2
+    const boundaries = [accelTime, accelTime + cruiseTime, 2 * accelTime + cruiseTime]
+    for (const boundary of boundaries) {
+      const before = vehiclePoseAt(boundary - 1e-5, 0, route)
+      const at = vehiclePoseAt(boundary, 0, route)
+      const after = vehiclePoseAt(boundary + 1e-5, 0, route)
+      expect(at.wheelSpin).toBeCloseTo(before.wheelSpin, 3)
+      expect(after.wheelSpin).toBeCloseTo(at.wheelSpin, 3)
+      expect(after.wheelSpin).toBeGreaterThanOrEqual(before.wheelSpin)
+      expect(Math.hypot(at.x - before.x, at.z - before.z)).toBeLessThan(0.001)
+      expect(Math.hypot(after.x - at.x, after.z - at.z)).toBeLessThan(0.001)
+    }
+  })
+
+  it('短环线使用可达峰值速度，不在相位交界处跳变', () => {
+    const shortRoute = [{ x: 0, z: 0 }, { x: 1, z: 0 }]
+    for (let t = 0; t < 8; t += 0.01) {
+      const pose = vehiclePoseAt(t, 0, shortRoute)
+      expect(Number.isFinite(pose.wheelSpin)).toBe(true)
+      expect(pose.wheelSpin).toBeGreaterThanOrEqual(0)
+      expect(pose.wheelSpin).toBeLessThanOrEqual(2 / 0.35 + 1e-6)
+    }
+  })
 })
 
 describe('constructionSystem — 重复件 InstancedMesh 数据', () => {

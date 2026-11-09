@@ -38,8 +38,8 @@ def _patterns(values: Any) -> list[re.Pattern[str]]:
             continue
         try:
             patterns.append(re.compile(value))
-        except re.error:
-            continue
+        except re.error as exc:
+            raise ValueError(f"invalid tokenjuice filter regex: {value}") from exc
     return patterns
 
 
@@ -49,11 +49,12 @@ def _apply_output_matches(rule: Rule, text: str) -> str | None:
         message = entry.get("message")
         if not isinstance(pattern, str) or not isinstance(message, str):
             continue
+        flags = _compile_flags(str(entry.get("flags") or "")) | re.MULTILINE
         try:
-            if re.search(pattern, text, re.MULTILINE):
+            if re.search(pattern, text, flags):
                 return message
-        except re.error:
-            continue
+        except re.error as exc:
+            raise ValueError(f"invalid tokenjuice output-match regex: {pattern}") from exc
     return None
 
 
@@ -70,7 +71,7 @@ def _summarize_window(rule: Rule, *, exit_code: int) -> tuple[int, int]:
 
 def reduce_with_rule(rule: Rule, raw_text: str, *, exit_code: int) -> tuple[str, dict[str, int]]:
     text = strip_ansi(raw_text) if rule.transforms.get("stripAnsi") else raw_text
-    output_match = _apply_output_matches(rule, text)
+    output_match = _apply_output_matches(rule, text) if exit_code == 0 else None
     if output_match is not None:
         return output_match, {}
 
@@ -95,7 +96,7 @@ def reduce_with_rule(rule: Rule, raw_text: str, *, exit_code: int) -> tuple[str,
         if kept:
             lines = kept
 
-    if not lines and rule.on_empty:
+    if not lines and rule.on_empty and exit_code == 0:
         return rule.on_empty, {}
 
     fact_source = counter_lines if rule.counter_source == "preKeep" else lines

@@ -31,16 +31,25 @@ What is compared
 ----------------
 Only language-independent facts. `webui unit tests` vs `webui 单测` is a
 translation, not a discrepancy, so row *labels* are not compared -- only the
-numbers, the set of gated scripts, the heading shape, the gate total, and the
-capability self-audit counts.
+numbers, the set of gated scripts, the heading shape, the gate total, the
+dispatch count, and the capability self-audit counts.
+
+The dispatch count ("--all dispatches N checks") is the one figure whose truth
+source is neither a test run nor a document: it is recomputed from verify.sh's
+`--all` block on every run. It is checked in three documents (both READMEs and
+AGENTS.md) and, because the claim is "N checks on date D", it needs a dated line
+stating the same count in docs/agents/02-build-and-test.md -- not an exit-0 run,
+which would mean something stronger than the sentence claims.
 
 Exit codes
 ----------
 0  both READMEs agree, every N/N gate claim has a same-date exit-0 record in
-   docs/agents/02-build-and-test.md, and the self-audit counts match the registry
+   docs/agents/02-build-and-test.md, every dispatch-count claim matches verify.sh
+   and carries a recorded measurement date, and the self-audit counts match the
+   registry
 1  a discrepancy (each is printed)
-2  could not verify (a README or evidence file missing, a pattern matched nothing,
-   verify.sh unreadable, or the registry unparseable) -- never a pass
+2  could not verify (a README, AGENTS.md or evidence file missing, a pattern
+   matched nothing, verify.sh unreadable, or the registry unparseable) -- never a pass
 """
 
 from __future__ import annotations
@@ -67,11 +76,25 @@ ENGINE_VERSION = re.compile(r"`(\d+\.\d+\.\d+)`")
 GATE_TOTAL = re.compile(r"(?<![\d/])(\d{1,3})/(\d{1,3})(?![\d/])")
 MEASUREMENT_DATE = re.compile(r"20\d{2}-\d{2}-\d{2}")
 EVIDENCE_TOTAL = re.compile(r"(?<![\d/])(\d{1,3})/(\d{1,3})(?![\d/])[^\n；;]{0,80}?exit\s*0", re.I)
+# The dispatch-count claim ("--all dispatches N checks" / "整道闸门调度 N 项检查" /
+# AGENTS' table cell). One exact pattern per document: a loose pattern could match
+# a different number on the same page and stay green while the real claim rotted.
+GATE_COUNT_CLAIMS = {
+    "README.md": re.compile(r"full gate dispatches \*\*(\d+) checks\*\*"),
+    "README.zh-Hans.md": re.compile(r"整道闸门调度 \*\*(\d+) 项\*\*检查"),
+    "AGENTS.md": re.compile(r"\| `--all`（默认） .*?= \*\*(\d+) 项检查\*\*"),
+}
 HEADING = re.compile(r"^(#{2,3})\s+(\S+)", re.M)
 EMOJI = re.compile("[\U0001F300-\U0001FAFF\u2600-\u27BF]")
 GATED_SCRIPT = re.compile(r"`(scripts/[\w.\-]+)`")
+# Facts a README may legitimately omit in **both** languages. Today that is only
+# the N/N gate claim: declining to claim "all green" is honest, and the gate
+# below still rejects an N/N that no dated exit-0 record backs.
+OPTIONAL_FACTS = {"gate_total"}
 # A dispatched check inside the `--all` block, e.g. `  check_core_tests`.
-DISPATCH = re.compile(r"^\s{2}(check_\w+)\s*$")
+DISPATCH = re.compile(
+    r'^\s{2}(?:(check_\w+)\s*$|run_precheck\s+(check_\w+)\s*$|run_dependent\s+"[^"]+"\s+(check_\w+)\s*$)'
+)
 # The self-audit line `marguerite-core capabilities` prints. Two shapes because the
 # two READMEs are translations, but they must normalise to the SAME five numbers --
 # and those five numbers come from the registry, not from a human's memory: the
@@ -164,11 +187,72 @@ def dispatched_checks() -> list[str]:
             break
         m = DISPATCH.match(line)
         if m:
-            calls.append(m.group(1))
+            calls.append(next(group for group in m.groups() if group))
     return calls
 
 
-def gate_claim_violations(text: str, evidence_text: str) -> list[str]:
+def gate_count_claim(name: str, text: str) -> tuple[int, str | None, int] | None:
+    """(documented dispatch count, same-line measurement date, line), or None.
+
+    `None` means the document does not carry exactly one count claim: silence or
+    ambiguity is not a fact this axis can police, so the caller reports it.
+    """
+    matches = list(GATE_COUNT_CLAIMS[name].finditer(text))
+    if len(matches) != 1:
+        return None
+    match = matches[0]
+    line_start = text.rfind("\n", 0, match.start()) + 1
+    line_end = text.find("\n", match.end())
+    if line_end < 0:
+        line_end = len(text)
+    # First date *after* the number, not the last date on the line: AGENTS' row
+    # carries historical "较 2026-11-07 的 47 项" notes further right.
+    dates = MEASUREMENT_DATE.findall(text[match.end():line_end])
+    return int(match.group(1)), (dates[0] if dates else None), text.count("\n", 0, match.start()) + 1
+
+
+def count_record_dates(evidence_text: str, count: int) -> set[str]:
+    """Dates of evidence lines that state this dispatch count (e.g. `49 项`)."""
+    pattern = re.compile(rf"(?<![\d]){count}(?![\d])\s*(?:项|checks)", re.IGNORECASE)
+    dates: set[str] = set()
+    for line in evidence_text.splitlines():
+        if pattern.search(line):
+            dates.update(MEASUREMENT_DATE.findall(line))
+    return dates
+
+
+def gate_count_violations(
+    name: str, text: str, actual_count: int, evidence_text: str
+) -> list[str]:
+    """Reject a dispatch-count claim that is unstated, stale, undated or unrecorded.
+
+    Unlike an N/N claim, a count claim is not an all-green claim: the READMEs
+    explicitly decline to assert that all N checks pass. What it does assert is
+    "on date D the gate dispatched N checks", so the record it needs is a dated
+    line stating the same count — not an exit-0 run.
+    """
+    found = gate_count_claim(name, text)
+    if found is None:
+        return [f"{name}: 调度项数声明的匹配数不是 1（/{GATE_COUNT_CLAIMS[name].pattern}/）"]
+    documented, date, line = found
+    if documented != actual_count:
+        return [f"{name}:{line}: 声称 {documented} 项，verify.sh --all 实际调度 {actual_count} 项"]
+    if not date:
+        return [f"{name}:{line}: 项数声明缺同日测期"]
+    recorded = count_record_dates(evidence_text, documented)
+    if not recorded:
+        return [
+            f"{name}:{line}: 测期 {date} 无依据：{GATE_EVIDENCE.relative_to(REPO_ROOT)} 里"
+            f"没有『{documented} 项』的带日期记录"
+        ]
+    if date not in recorded:
+        return [f"{name}:{line}: 测期 {date} 与记录日期 {sorted(recorded)} 不一致"]
+    return []
+
+
+def gate_claim_violations(
+    text: str, evidence_text: str, actual_count: int | None = None
+) -> list[str]:
     """Reject N/N gate claims without a same-date exit-0 measurement record."""
     evidence: dict[str, set[str]] = {}
     for line in evidence_text.splitlines():
@@ -186,6 +270,11 @@ def gate_claim_violations(text: str, evidence_text: str) -> list[str]:
         if passed != total:
             continue
         claim = f"{passed}/{total}"
+        if actual_count is not None and int(total) != actual_count:
+            violations.append(
+                f"claims {claim}, but verify.sh --all actually dispatches {actual_count} checks"
+            )
+            continue
         line_start = text.rfind("\n", 0, match.start()) + 1
         line_end = text.find("\n", match.end())
         if line_end < 0:
@@ -209,6 +298,19 @@ def gate_claim_violations(text: str, evidence_text: str) -> list[str]:
     return violations
 
 
+def optional_fact_gaps(left: dict, right: dict) -> list[str]:
+    """Optional facts that one README states and the other omits.
+
+    A README may decline to make the N/N gate claim, but the two languages
+    must not disagree about whether the claim exists.
+    """
+    return [
+        key
+        for key in sorted(OPTIONAL_FACTS)
+        if bool(left.get(key)) != bool(right.get(key))
+    ]
+
+
 def self_test() -> int:
     evidence = (
         "2026-11-01 verify.sh --clean --all 全绿（当时 28/28，exit 0）；"
@@ -223,6 +325,10 @@ def self_test() -> int:
             "measured **28/28** on 2026-11-01", evidence) == [],
         "matching dated Chinese claim is accepted": gate_claim_violations(
             "2026-11-01 实测 **28/28 全绿**", evidence) == [],
+        "dispatch count mismatch is rejected": len(gate_claim_violations(
+            "measured **28/28** on 2026-11-01", evidence, actual_count=29)) == 1,
+        "matching dispatch count is accepted": gate_claim_violations(
+            "measured **28/28** on 2026-11-01", evidence, actual_count=28) == [],
         "wrong claim date is rejected": len(gate_claim_violations(
             "measured **28/28** on 2026-11-02", evidence)) == 1,
         "undated claim is rejected": len(gate_claim_violations(
@@ -233,6 +339,29 @@ def self_test() -> int:
             "measured **28/28** on 2026-11-01",
             "core 编译受阻，4720/0/25 仍为旧值。历史记录：2026-11-01 全绿（当时 28/28，exit 0）"
         ) == [],
+        "both READMEs may omit the N/N claim": optional_fact_gaps(
+            {"gate_total": []}, {"gate_total": []}) == [],
+        "one README claiming N/N while the other omits it is a gap": optional_fact_gaps(
+            {"gate_total": []}, {"gate_total": ["28/28"]}) == ["gate_total"],
+        "both READMEs claiming the same N/N is no gap": optional_fact_gaps(
+            {"gate_total": ["28/28"]}, {"gate_total": ["28/28"]}) == [],
+        "dispatch count without a record is rejected": len(gate_count_violations(
+            "README.md", "the full gate dispatches **49 checks**, measured on 2026-11-09 by x",
+            49, "2026-11-06 当前完整调度为 43 项")) == 1,
+        "dispatch count with a same-date record is accepted": gate_count_violations(
+            "README.md", "the full gate dispatches **49 checks**, measured on 2026-11-09 by x",
+            49, "2026-11-09 静态重算 `verify.sh` 的 `--all` 块得 49 项") == [],
+        "stale dispatch count is rejected": len(gate_count_violations(
+            "README.md", "the full gate dispatches **49 checks**, measured on 2026-11-09 by x",
+            50, "2026-11-09 静态重算 49 项")) == 1,
+        "undated dispatch count is rejected": len(gate_count_violations(
+            "README.md", "the full gate dispatches **49 checks**", 49, "2026-11-09 静态重算 49 项")) == 1,
+        "wrong dispatch date is rejected": len(gate_count_violations(
+            "README.md", "the full gate dispatches **49 checks**, measured on 2026-11-10 by x",
+            49, "2026-11-09 静态重算 49 项")) == 1,
+        "AGENTS table cell is recognised": gate_count_claim(
+            "AGENTS.md", "| `--all`（默认） | 三层 = **49 项检查**（2026-11-09 实测）"
+        ) == (49, "2026-11-09", 1),
     }
     failed = [name for name, ok in checks.items() if not ok]
     for name, ok in checks.items():
@@ -248,19 +377,47 @@ def main() -> int:
     missing = [name for name, p in READMES.items() if not p.is_file()]
     if missing:
         print(f"[SKIP] not verified: missing {missing}", file=sys.stderr)
+        print("SCANNED=0")
         return 2
 
     per = {name: facts(p) for name, p in READMES.items()}
+    scanned = len(per)
+    print(f"SCANNED={scanned}")
+    if scanned == 0:
+        print("[FAIL] 扫描面为 0：没有可比对的 README", file=sys.stderr)
+        return 1
     names = list(READMES)
     left, right = per[names[0]], per[names[1]]
     bad = 0
 
     # Honesty guard: a pattern that silently stops matching would make this check
     # vacuous (the failure mode this repository calls a "fake gate").
-    empty = [k for k, v in left.items() if not v]
+    #
+    # `gate_total` is the one exempt fact. A README is allowed to make **no** N/N
+    # gate claim at all: on 2026-11-06 the dispatch count moved to 43 without a
+    # clean run of the current matrix, so "43/43" would be a lie and the old
+    # "28/28" was staler than the sentence around it. Absence of a claim is not
+    # "cannot measure" — the claim policing below still rejects any N/N that has
+    # no dated exit-0 record, and the EN/ZH cross-check still rejects one README
+    # claiming N/N while the other stays silent.
+    OPTIONAL_FACTS = {"gate_total"}
+    empty = [k for k, v in left.items() if not v and k not in OPTIONAL_FACTS]
     if empty:
         print(f"[SKIP] not verified: no data extracted for {empty}", file=sys.stderr)
         return 2
+    gaps = optional_fact_gaps(left, right)
+    if gaps:
+        bad = 1
+        print(
+            "  MISMATCH optional facts: one README states %s and the other does not"
+            % ", ".join(gaps)
+        )
+    elif not left["gate_total"]:
+        print(
+            "  note: neither README states an N/N gate claim — there is no "
+            "all-green claim to police (an N/N without a dated exit-0 record "
+            "would still fail)"
+        )
 
     print(f"comparing {names[0]} vs {names[1]}")
     for key in left:
@@ -279,11 +436,41 @@ def main() -> int:
         return 2
     evidence_text = GATE_EVIDENCE.read_text(encoding="utf-8")
     for name in names:
-        violations = gate_claim_violations(READMES[name].read_text(encoding="utf-8"), evidence_text)
+        violations = gate_claim_violations(
+            READMES[name].read_text(encoding="utf-8"), evidence_text, actual_count=len(calls)
+        )
         for violation in violations:
             bad = 1
             print(f"  MISMATCH unsupported gate claim in {name}: {violation}")
             print(f"    required record: {GATE_EVIDENCE.relative_to(REPO_ROOT)} (same date, N/N, exit 0)")
+
+    # Dispatch-count axis: a static fact about verify.sh, so it must not ride on
+    # test logs (2026-11-09 moved here from check-test-baselines.py, which skipped
+    # the whole script when no --core-log/--webui-log was supplied). Docs are only
+    # the object under check; the number is always recomputed from verify.sh.
+    gate_docs = {**READMES, "AGENTS.md": REPO_ROOT / "AGENTS.md"}
+    gate_dates: dict[str, str] = {}
+    gate_scanned = 0
+    for name, path in gate_docs.items():
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError as exc:
+            print(f"[SKIP] not verified: cannot read {name}: {exc}", file=sys.stderr)
+            return 2
+        gate_scanned += 1
+        found = gate_count_claim(name, text)
+        if found and found[1]:
+            gate_dates[name] = found[1]
+        for violation in gate_count_violations(name, text, len(calls), evidence_text):
+            bad = 1
+            print(f"  MISMATCH dispatch-count claim: {violation}")
+    print(f"GATE_SCANNED={gate_scanned}")
+    if gate_scanned == 0:
+        print("[FAIL] 扫描面为 0：没有任何文档参与调度项数对账", file=sys.stderr)
+        return 1
+    if len(set(gate_dates.values())) > 1:
+        bad = 1
+        print(f"  MISMATCH 三份文档的调度项数测期不一致：{gate_dates}")
 
     # The self-audit numbers are the only figures in the READMEs that no Rust test
     # can recompute at doc-build time, so they are reconciled against the registry
@@ -328,7 +515,9 @@ def main() -> int:
         return 1
     print(
         f"[PASS] both READMEs agree on every hard fact; "
-        f"N/N gate claims have dated exit-0 records; verify.sh --all dispatches {len(calls)} checks; "
+        f"N/N gate claims have dated exit-0 records; "
+        f"verify.sh --all dispatches {len(calls)} checks and all {gate_scanned} documents state it "
+        f"with the same dated measurement record; "
         f"capability self-audit matches the registry ({truth[0]} total / {truth[1]} implemented)"
     )
     return 0

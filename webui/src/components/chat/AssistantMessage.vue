@@ -34,7 +34,22 @@
         <time v-if="timeIso" class="msg-role-time" :datetime="timeIso" :title="timeFull">{{ timeRel || timeAbs }}</time>
         <!-- 模型 / token 以小号元信息跟在角色行，不打断正文；完整明细仍在信息按钮里。 -->
         <span v-if="compactMeta" class="msg-role-meta" :title="compactMeta">{{ compactMeta }}</span>
+        <!--
+          转述来源（M3）：只认后端声明的 provenanceKind；缺失就不显示，
+          绝不因为「这条没有工具调用」推断成模型自述。
+        -->
+        <span
+          v-if="provenance"
+          class="msg-provenance"
+          :class="`msg-provenance--${provenance.tone}`"
+          data-testid="msg-provenance"
+          :data-provenance="provenance.kind"
+          :title="provenanceTitle"
+        >
+          {{ provenanceLabel }}
+        </span>
       </div>
+      <p v-if="message.effortNotice" class="msg-effort-note">{{ message.effortNotice }}</p>
       <TurnOutcomeStatus
         v-if="
           showTurnOutcome
@@ -221,6 +236,7 @@
           :session-key="sessionKey || ''"
           :since="turnStartedAt ?? null"
           :until="message.ts ?? null"
+          :stamp-path="verifyStampPath"
         />
       </div>
 
@@ -430,6 +446,8 @@ import type { TurnSummaryFallback } from '@/features/turn-summary/turnMetrics'
 import { useChatRouteFeedback } from '@/composables/chat/useChatRouteFeedback'
 import { useCopyFeedback } from '@/composables/chat/useCopyFeedback'
 import { useRelativeNow } from '@/composables/useRelativeNow'
+import { extractStampPath, stampWorkspacePath } from '@/utils/chat/verifyStamp'
+import { provenanceBadge } from '@/utils/chat/provenance'
 import type {
   ChatRenderedMessage,
   ChatStreamTimelineItem,
@@ -683,6 +701,17 @@ const turnToolCalls = computed(() => {
   return [...timelineCalls, ...(props.message.toolCalls ?? [])]
 })
 
+/** 本回合的 `verify.sh` 戳记路径；没有就返回空串，回执显示「无戳记」。 */
+const verifyStampPath = computed(() => {
+  for (let i = turnToolCalls.value.length - 1; i >= 0; i -= 1) {
+    const raw = extractStampPath(turnToolCalls.value[i]?.result)
+    if (!raw) continue
+    const path = stampWorkspacePath(raw)
+    if (path) return path
+  }
+  return ''
+})
+
 /** 一回合内聚合的 computer_use 监管事件；空数组时卡片不渲染。 */
 const computerUseEvents = computed(() =>
   computerUseEventsFromToolCalls(turnToolCalls.value),
@@ -751,6 +780,14 @@ const compactMeta = computed(() => {
     parts.push(`↑${props.fmtTok(meta.input)} ↓${props.fmtTok(meta.output)}`)
   }
   return parts.join(' · ')
+})
+
+/** 转述来源徽标：只认后端声明的 provenanceKind（缺失即不显示）。 */
+const provenance = computed(() => provenanceBadge(props.message.provenanceKind))
+const provenanceLabel = computed(() => (provenance.value ? t(provenance.value.labelKey) : ''))
+const provenanceTitle = computed(() => {
+  const source = props.message.provenanceSourceTool || props.message.provenanceSourceSessionKey
+  return source ? `${provenanceLabel.value} · ${source}` : provenanceLabel.value
 })
 
 const ensembleSummary = computed(() => {
@@ -823,6 +860,8 @@ const legacyTimelineItems = computed<ChatStreamTimelineItem[]>(() => {
 const activityLifecycle = computed<AssistantActivityLifecycle>(() => {
   if (outcomePresentation.value === 'stopped') return 'interrupted'
   if (outcomePresentation.value === 'interrupted') return 'interrupted'
+  // 无新输出但进程仍在：不是失败，活动面板继续按"进行中"呈现，避免折叠成红点。
+  if (outcomePresentation.value === 'stalled') return 'working'
   if (outcomePresentation.value === 'timeout') return 'failed'
   if (outcomePresentation.value === 'failed') return 'failed'
   if (props.message.interrupted) return 'interrupted'
@@ -1065,6 +1104,8 @@ const activitySummaryLabel = computed(() => {
     const label = String(t({
       stopped: 'sessions.status.cancelled',
       interrupted: 'sessions.status.interrupted',
+      stalled: 'sessions.status.stalled',
+      started_unverified: 'sessions.status.startedUnverified',
       timeout: 'sessions.status.timeout',
       failed: 'sessions.status.failed',
       completed: 'chat.activity.lifecycle.settled',
@@ -1226,6 +1267,12 @@ function ensembleRole(role: string, label: string): string {
   color: var(--text-dim);
   font-size: var(--fs-xs);
   line-height: 1.4;
+}
+
+.msg-effort-note {
+  margin: 0 0 0.375rem;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
 }
 
 .msg-role-name {

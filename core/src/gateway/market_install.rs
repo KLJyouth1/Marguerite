@@ -32,6 +32,7 @@ use futures_util::StreamExt;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
+use crate::gateway::market::safe_plugin_name;
 use crate::gateway::market_remote;
 use crate::gateway::plugins_runtime::{self, PluginRuntime};
 use crate::plugins::di::{PluginRegistryEntry, PluginRegistryFile};
@@ -46,6 +47,8 @@ const DEFAULT_MAX_MANIFEST_BYTES: u64 = 512 * 1024;
 const DEFAULT_MAX_TAR_BYTES: u64 = 8 * 1024 * 1024;
 const DEFAULT_MAX_UNPACKED_BYTES: u64 = 32 * 1024 * 1024;
 const DEFAULT_MAX_TAR_FILES: usize = 128;
+/// 单次批量安装的最大项数；超限必须拒绝，不能静默截断请求。
+const MAX_BATCH_ITEMS: usize = 64;
 
 /// 工件格式白名单（不做"猜协议"）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -105,6 +108,8 @@ pub(crate) struct InstallTarget {
     pub manifest_dir: Option<PathBuf>,
     /// 已登记的索引地址（http(s) / file:// / 绝对路径）。
     pub registry_url: String,
+    /// 索引配置读取失败原因；存在时安装必须失败，不能按“未配置”处理。
+    pub registry_error: Option<String>,
     /// 是否允许回环 HTTP 与 `file://` 源（离线镜像/测试开关）。
     pub allow_local_source: bool,
     pub limits: InstallLimits,
@@ -113,11 +118,16 @@ pub(crate) struct InstallTarget {
 impl InstallTarget {
     /// 网关默认目标：用户的插件根目录 + 配置里的索引地址。
     pub(crate) fn from_defaults() -> Self {
+        let (registry_url, registry_error) = match market_remote::registry_url() {
+            Ok(url) => (url, None),
+            Err(e) => (String::new(), Some(e)),
+        };
         Self {
             plugins_root: plugins_runtime::plugins_root(),
             registry_path: plugins_runtime::registry_path(),
             manifest_dir: crate::gateway::market::plugin_manifest_dir(),
-            registry_url: market_remote::registry_url(),
+            registry_url,
+            registry_error,
             allow_local_source: env_truthy("MARGUERITE_PLUGIN_ALLOW_LOCAL_SOURCE"),
             limits: InstallLimits::default(),
         }
@@ -148,6 +158,7 @@ fn env_truthy(key: &str) -> bool {
 pub(crate) enum InstallError {
     InvalidRequest(String),
     RegistryNotConfigured,
+    RegistryLoadFailed(String),
     IndexInvalid(String),
     SourceDisallowed(String),
     SourceUnreachable(String),
@@ -183,6 +194,7 @@ impl InstallError {
         match self {
             Self::InvalidRequest(_) => "INVALID_REQUEST",
             Self::RegistryNotConfigured => "REGISTRY_NOT_CONFIGURED",
+            Self::RegistryLoadFailed(_) => "REGISTRY_LOAD_FAILED",
             Self::IndexInvalid(_) => "INDEX_INVALID",
             Self::SourceDisallowed(_) => "SOURCE_DISALLOWED",
             Self::SourceUnreachable(_) => "SOURCE_UNREACHABLE",
@@ -208,6 +220,7 @@ impl InstallError {
                 "尚未配置插件索引来源（config.yaml plugins.registry_url 或环境变量 MARGUERITE_PLUGIN_REGISTRY）"
                     .to_string()
             }
+            Self::RegistryLoadFailed(m) => m.clone(),
             Self::IndexInvalid(m) => format!("索引不可用：{m}"),
             Self::SourceDisallowed(m) => m.clone(),
             Self::SourceUnreachable(m) => format!("来源不可达：{m}"),
@@ -340,6 +353,9 @@ fn parse_index_entry(v: &Value) -> Option<IndexEntry> {
 
 /// 读取已登记索引（http(s) 或本地源；本地源需显式开关）。
 async fn load_index(target: &InstallTarget) -> Result<Vec<IndexEntry>, InstallError> {
+    if let Some(e) = &target.registry_error {
+        return Err(InstallError::RegistryLoadFailed(e.clone()));
+    }
     if target.registry_url.trim().is_empty() {
         return Err(InstallError::RegistryNotConfigured);
     }
@@ -400,15 +416,6 @@ fn numeric_version(v: &str) -> Option<Vec<u64>> {
         out.push(seg.parse::<u64>().ok()?);
     }
     Some(out)
-}
-
-fn safe_plugin_name(name: &str) -> bool {
-    !name.is_empty()
-        && name.len() <= 64
-        && !name.contains("..")
-        && name
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
 }
 
 fn sha256_hex(bytes: &[u8]) -> String {
@@ -875,16 +882,20 @@ fn existing_install(
 ) -> Option<ExistingInstall> {
     let managed = target.final_dir(name);
     let managed_manifest = managed.join("plugin.json");
-    if managed_manifest.is_file() {
-        if let Ok(text) = std::fs::read_to_string(&managed_manifest) {
-            if let Ok(m) = PluginManifest::from_json(&text) {
-                return Some(ExistingInstall {
-                    version: m.version,
-                    dir: managed,
-                    enabled: registry.entries.get(name).map(|e| e.enabled),
-                });
+    if managed.exists() {
+        if managed_manifest.is_file() {
+            if let Ok(text) = std::fs::read_to_string(&managed_manifest) {
+                if let Ok(m) = PluginManifest::from_json(&text) {
+                    return Some(ExistingInstall {
+                        version: m.version,
+                        dir: managed,
+                        enabled: registry.entries.get(name).map(|e| e.enabled),
+                    });
+                }
             }
         }
+        // managed 目录存在但清单缺失/不可读/不可解析时，不能退回注册表记录冒充完整安装。
+        return None;
     }
     if let Some(entry) = registry.entries.get(name) {
         if entry.entry.exists() {
@@ -921,6 +932,13 @@ fn precheck_existing(
         return Ok(None);
     };
     if version_eq(&existing.version, &entry.version) {
+        if existing.enabled.is_none() {
+            return Err(InstallError::RegistryFailed(format!(
+                "插件 '{}' 的同版本文件已存在于 {}，但注册表没有对应条目；这不是可用的已安装状态，请移除残留目录或修复注册表后重试",
+                entry.name,
+                existing.dir.display()
+            )));
+        }
         return Ok(Some(PrepareOutcome::Noop(NoopInstall {
             name: entry.name.clone(),
             version: existing.version.clone(),
@@ -967,7 +985,14 @@ fn check_dependencies(
                 {
                     if let Ok(text) = std::fs::read_to_string(&path) {
                         if let Ok(m) = PluginManifest::from_json(&text) {
-                            known.insert(m.name);
+                            let enabled = registry
+                                .entries
+                                .get(&m.name)
+                                .map(|entry| entry.enabled)
+                                .unwrap_or(true);
+                            if enabled {
+                                known.insert(m.name);
+                            }
                         }
                     }
                 }
@@ -1196,6 +1221,13 @@ async fn prepare_entry(
     if let Some(existing) = existing_install(&entry.name, target, &registry) {
         let _ = std::fs::remove_dir_all(&staging);
         if version_eq(&existing.version, &manifest.version) {
+            if existing.enabled.is_none() {
+                return Err(InstallError::RegistryFailed(format!(
+                    "插件 '{}' 的同版本文件已存在于 {}，但注册表没有对应条目；未将残留文件冒充已注册插件",
+                    manifest.name,
+                    existing.dir.display()
+                )));
+            }
             return Ok(PrepareOutcome::Noop(NoopInstall {
                 name: manifest.name.clone(),
                 version: existing.version.clone(),
@@ -1415,6 +1447,13 @@ pub(crate) fn commit_install(
     let registry = load_registry(target)?;
     if let Some(existing) = existing_install(&prepared.name, target, &registry) {
         if version_eq(&existing.version, &prepared.version) {
+            if existing.enabled.is_none() {
+                return Err(InstallError::RegistryFailed(format!(
+                    "插件 '{}' 的同版本文件已存在于 {}，但注册表没有对应条目；未将残留文件冒充已注册插件",
+                    prepared.name,
+                    existing.dir.display()
+                )));
+            }
             return Ok(PreparedInstallOutcome {
                 noop: true,
                 enabled: existing.enabled,
@@ -1469,10 +1508,13 @@ pub(crate) fn commit_install(
             installed_dir: prepared.final_dir.clone(),
             prepared: Some(prepared),
         }),
-        Err(e) => {
-            let _ = std::fs::remove_dir_all(&prepared.final_dir);
-            Err(InstallError::RegistryFailed(e))
-        }
+        Err(e) => match std::fs::remove_dir_all(&prepared.final_dir) {
+            Ok(()) => Err(InstallError::RegistryFailed(e)),
+            Err(rollback) => Err(InstallError::RegistryFailed(format!(
+                "{e}；回滚删除 {} 也失败：{rollback}。该目录可能仍有未注册文件，请检查后重试",
+                prepared.final_dir.display()
+            ))),
+        },
     }
 }
 
@@ -1639,24 +1681,59 @@ pub(crate) async fn install_batch(params: &Value, target: &InstallTarget) -> Val
         return InstallError::InvalidRequest("market.install.batch 需要 names 数组".to_string())
             .to_json();
     };
+    if names.len() > MAX_BATCH_ITEMS {
+        return InstallError::InvalidRequest(format!(
+            "market.install.batch 最多接受 {MAX_BATCH_ITEMS} 项，收到 {} 项；未执行任何安装",
+            names.len()
+        ))
+        .to_json();
+    }
     let mut results: Vec<Value> = Vec::new();
     let mut ok_all = true;
-    for item in names.iter().take(64) {
-        let (name, version) = match item {
-            Value::String(s) => (s.trim().to_string(), None),
-            Value::Object(o) => (
-                o.get("name")
+    for item in names {
+        let parsed = match item {
+            Value::String(s) => {
+                let name = s.trim().to_string();
+                if name.is_empty() {
+                    Err((name, "插件名不能为空".to_string()))
+                } else {
+                    Ok((name, None))
+                }
+            }
+            Value::Object(o) => {
+                let name = o
+                    .get("name")
                     .and_then(Value::as_str)
                     .unwrap_or("")
                     .trim()
-                    .to_string(),
-                o.get("version").and_then(Value::as_str).map(str::to_string),
-            ),
-            _ => continue,
+                    .to_string();
+                if name.is_empty() {
+                    Err((name, "对象项需要非空 name".to_string()))
+                } else {
+                    Ok((
+                        name,
+                        o.get("version").and_then(Value::as_str).map(str::to_string),
+                    ))
+                }
+            }
+            _ => Err((
+                String::new(),
+                "每项必须是插件名字符串或含 name 的对象".to_string(),
+            )),
         };
-        if name.is_empty() {
-            continue;
-        }
+        let (name, version) = match parsed {
+            Ok(parsed) => parsed,
+            Err((name, message)) => {
+                ok_all = false;
+                results.push(json!({
+                    "name": name,
+                    "success": false,
+                    "code": "INVALID_REQUEST",
+                    "message": message,
+                }));
+                continue;
+            }
+        };
         let v = install_by_name(&json!({ "name": name, "version": version }), target).await;
         let success = v["success"].as_bool().unwrap_or(false);
         ok_all = ok_all && success;

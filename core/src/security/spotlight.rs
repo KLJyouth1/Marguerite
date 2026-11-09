@@ -19,6 +19,7 @@
 const UNTRUSTED_TOOLS: &[&str] = &[
     "browser",
     "web_fetch",
+    "http_request",
     "web_search",
     "web_research",
     "research",
@@ -74,7 +75,15 @@ mod tests {
 
     #[test]
     fn untrusted_tools_are_wrapped_with_both_markers() {
-        for tool in ["browser", "web_fetch", "web_search", "web_research", "research", "vision"] {
+        for tool in [
+            "browser",
+            "web_fetch",
+            "http_request",
+            "web_search",
+            "web_research",
+            "research",
+            "vision",
+        ] {
             let out = wrap_if_untrusted(tool, "页面正文");
             assert!(out.starts_with(UNTRUSTED_OPEN), "{tool}: {out}");
             assert!(out.ends_with(UNTRUSTED_CLOSE), "{tool}: {out}");

@@ -463,6 +463,7 @@
              不覆盖任何面板；App.vue 持有唯一实例（provide/inject），跨路由存活。 -->
         <GatewayFailureBanner class="app-gateway-failure" />
         <HostExitCard class="app-host-exit" />
+        <StartupDiagnosticsBanner class="app-startup-diagnostics" />
         <AppRouterView />
       </main>
       <AppWorkbench
@@ -600,6 +601,7 @@ import DesktopUpdateIndicator from './components/DesktopUpdateIndicator.vue'
 import SidebarConversations from './components/SidebarConversations.vue'
 import SidebarSetupBanner from './components/SidebarSetupBanner.vue'
 import HostExitCard from './components/HostExitCard.vue'
+import StartupDiagnosticsBanner from './components/StartupDiagnosticsBanner.vue'
 import GatewayFailureBanner from './components/GatewayFailureBanner.vue'
 import SlotHost from './shell/slots/SlotHost.vue'
 import SidebarResizer from './components/SidebarResizer.vue'
@@ -638,6 +640,7 @@ import { useSurfaceSkin } from './themes/useSurfaceSkin'
 import { normalizeAgentId } from './utils/chat/sessionKeys'
 import { installSessionNavigationDiagConsole, recordSessionNavigationDiag } from './utils/chat/sessionNavigationDiag'
 import type { RpcEventHandler } from '@/lib/rpc'
+import { desktopActionFailure, requireRpcSuccess } from '@/lib/rpcErrors'
 import { isMacPlatform } from './utils/browser'
 import { useShortcutsStore } from './stores/shortcuts'
 import { useShellLayoutStore } from './stores/shellLayout'
@@ -966,6 +969,11 @@ function handleDesktopActionDone(payload: unknown) {
   const row = payload as Record<string, unknown>
   const action = String(row.action || row.method || '').trim()
   if (!action) return
+  const failure = desktopActionFailure(payload)
+  if (failure) {
+    pushToast(failure, { tone: 'danger' })
+    return
+  }
   pushToast(t('events.desktopActionDone', { action }), { tone: 'ok' })
 }
 
@@ -1771,6 +1779,12 @@ async function onProjectDeleteHistory(workspaceId: string) {
     forgetSessions(result.deletedSessionKeys)
     await loadSessions()
     if (leaveDeletedTask) void openDefaultDraft()
+    if (result.ok === false) {
+      pushToast(t('workspaces.deleteHistoryFailed', {
+        error: result.error || result.code || 'WORKSPACE_HISTORY_DELETE_FAILED',
+      }), { tone: 'danger' })
+      return
+    }
     pushToast(t('workspaces.historyDeleted'), { tone: 'ok' })
   } catch (err) {
     pushToast(t('workspaces.deleteHistoryFailed', { error: errorMessage(err) }), { tone: 'danger' })
@@ -1876,7 +1890,11 @@ async function onRenameSession({ key, title }: { key: string; title: string }) {
   const local = localChatSessions.value[key]
   if (local) localChatSessions.value[key] = { ...local, title: next }
   try {
-    await rpcStore.call('sessions.patch', { key, displayName: next })
+    const result = await rpcStore.call<{ ok?: boolean; error?: string; code?: string | number }>(
+      'sessions.patch',
+      { key, displayName: next },
+    )
+    requireRpcSuccess(result, t('shared.sidebar.renameSessionFailed'))
     pushToast(t('shared.sidebar.renameSessionDone'), { tone: 'ok' })
   } catch (err: unknown) {
     console.warn('[App] sessions.patch error:', errorMessage(err))
@@ -2734,6 +2752,31 @@ onUnmounted(() => {
   width: max-content;
   max-width: min(56rem, calc(100% - 2 * var(--sp-4)));
   transform: translateX(-50%);
+}
+
+/* 启动期诊断条：与上面两条同一例外（聊天路由里不参与 `.chat` 的布局高度），
+   并在网关失败条 / 宿主退出卡显示时依次下移，避免相互覆盖。 */
+.app-startup-diagnostics {
+  flex: 0 0 auto;
+  margin: 0 0 var(--sp-2);
+  max-width: 56rem;
+}
+
+.content--chat > .app-startup-diagnostics {
+  position: absolute;
+  top: var(--sp-2);
+  left: 50%;
+  z-index: 5;
+  width: min(56rem, calc(100% - (2 * var(--sp-4))));
+  transform: translateX(-50%);
+}
+
+.content--chat > .app-gateway-failure ~ .app-startup-diagnostics {
+  top: 5.5rem;
+}
+
+.content--chat > .app-host-exit ~ .app-startup-diagnostics {
+  top: 9.5rem;
 }
 </style>
 

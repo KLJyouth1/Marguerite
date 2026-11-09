@@ -298,7 +298,12 @@ class GatewayLifecycleManager:
 
         record = self._record(process.pid, argv, started_at)
         self._write_pidfile(record)
-        if self._wait_for_health():
+        poll = getattr(process, "poll", None)
+        healthy = (
+            self._wait_for_health(process) if callable(poll) else self._wait_for_health()
+        )
+        returncode = process.poll() if callable(poll) else None
+        if healthy and returncode is None:
             return self._result(
                 "start",
                 "running",
@@ -310,14 +315,20 @@ class GatewayLifecycleManager:
 
         self._terminate_pid(process.pid)
         self._remove_pidfile()
+        process_exited = returncode is not None
         return self._result(
             "start",
             "start_failed",
             ok=False,
             pid=process.pid,
             managed=True,
-            code="HEALTH_TIMEOUT",
-            message="Gateway did not become ready before the timeout.",
+            code="GATEWAY_PROCESS_EXITED" if process_exited else "HEALTH_TIMEOUT",
+            message=(
+                f"Gateway process exited with code {returncode} before startup completed."
+                if process_exited
+                else "Gateway did not become ready before the timeout."
+            ),
+            details={"returncode": returncode} if process_exited else {},
             exit_code_value=1,
         )
 
@@ -666,9 +677,11 @@ class GatewayLifecycleManager:
             return False
         return self._probe_health()
 
-    def _wait_for_health(self) -> bool:
+    def _wait_for_health(self, process: subprocess.Popen[Any] | None = None) -> bool:
         deadline = time.monotonic() + max(self.health_timeout, 0.0)
         while time.monotonic() <= deadline:
+            if process is not None and process.poll() is not None:
+                return False
             if self._probe_ready():
                 return True
             time.sleep(self.poll_interval)

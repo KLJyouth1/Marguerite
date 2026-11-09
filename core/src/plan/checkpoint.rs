@@ -98,15 +98,26 @@ fn record_ledger(cp: &StepCheckpoint<'_>) {
     }
 }
 
-/// 检查点里已完成的步骤 id（去重）；存储不可用时返回空。
+/// 检查点里已完成的步骤 id（去重）；存储不可用时回退账本。
 pub fn completed_step_ids(run_id: &str) -> Vec<String> {
     let Ok(store) = default_store() else {
         return ledger_completed_step_ids(run_id);
     };
+    // 检查点文件只保留每步最新记录；这些步骤必须以文件为准，不能被账本里的
+    // 历史成功记录重新标成完成（例如「成功 → 重试失败」）。
+    let recorded_step_ids: Vec<String> = store
+        .get(run_id)
+        .map(|task| {
+            task.completed_steps
+                .iter()
+                .filter_map(|step| step["stepId"].as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default();
     let mut ids = completed_step_ids_in(&store, run_id);
-    // 账本 append-only：检查点文件损坏/丢失时仍能恢复「已提交的步骤」。
+    // 账本 append-only：只补足检查点文件里没有记录的步骤；文件损坏/丢失时仍能恢复。
     for sid in ledger_completed_step_ids(run_id) {
-        if !ids.contains(&sid) {
+        if !recorded_step_ids.contains(&sid) && !ids.contains(&sid) {
             ids.push(sid);
         }
     }
@@ -141,11 +152,17 @@ fn ledger_completed_step_ids(run_id: &str) -> Vec<String> {
     };
     let mut ids: Vec<String> = Vec::new();
     for item in items {
-        if item.item_type != LEDGER_ITEM_TYPE || !item.ok || item.name.is_empty() {
+        if item.item_type != LEDGER_ITEM_TYPE || item.name.is_empty() {
             continue;
         }
-        if !ids.iter().any(|x| x == &item.name) {
-            ids.push(item.name);
+        // items_for_run 按自增 id 升序返回：同一步以最后一次状态为准。
+        // 否则「成功 → 重试失败」会被历史成功记录误判为可跳过。
+        if item.ok {
+            if !ids.iter().any(|x| x == &item.name) {
+                ids.push(item.name);
+            }
+        } else if let Some(pos) = ids.iter().position(|x| x == &item.name) {
+            ids.remove(pos);
         }
     }
     ids

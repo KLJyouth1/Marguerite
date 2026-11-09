@@ -1,5 +1,6 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRpcStore } from '@/stores/rpc'
+import type { ModelCapabilityContract } from '@/types/modelCapability'
 
 export interface LlmProfile {
   model?: string
@@ -9,6 +10,14 @@ export interface LlmProfile {
 }
 
 export type LlmProfiles = Record<string, LlmProfile>
+
+/** 官方下线标注（只读，由内核种子给出；用户档案不带）。 */
+export interface ModelDeprecation {
+  /** 官方下线日期（`YYYY-MM-DD`）；仅有家族级证据时为 null/缺省。 */
+  since?: string | null
+  /** 依据说明（官方公告或家族级下线声明）。 */
+  note?: string
+}
 
 /** 单条档案行（`config.get.llm_profile_rows`，按档案 id 列，不与 provider 归并）。 */
 export interface LlmProfileRow {
@@ -20,8 +29,11 @@ export interface LlmProfileRow {
   /** cloud / custom / local —— 输入框模型选择器分三档的唯一依据 */
   kind?: string
   wire_api?: string
+  capability?: ModelCapabilityContract
   builtin?: boolean
   active?: boolean
+  /** 已下线标注：存在即代表该模型被官方下线，选择器必须置灰并给出原因。 */
+  deprecated?: ModelDeprecation | null
 }
 
 interface ConfigSnapshot {

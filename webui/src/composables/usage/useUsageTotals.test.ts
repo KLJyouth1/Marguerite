@@ -178,12 +178,33 @@ describe('usage total native billing presentation', () => {
     expect(result.costHintText.value).toBe('≈ $1.0000 USD')
   })
 
-  it('derives the cache hit rate from prompt + cache_read only', () => {
+  it('derives the cache hit rate from prompt_tokens, which already contains cache_read', () => {
+    // 现代台账：prompt_tokens 是总量、cache_read 是它的子集。
+    // 750 prompt 里 250 命中 → 33%，不是 250/(750+250)=25%。
     const result = summary(totals({ input: 750, cacheRead: 250 }), 'USD')
-    expect(result.cacheHitRatePct.value).toBe(25)
-    expect(result.cacheHitRateDisplay.value).toBe('25%')
+    expect(result.cacheHitRatePct.value).toBe(33)
+    expect(result.cacheHitRateDisplay.value).toBe('33%')
     expect(result.cacheHitRateHint.value).toContain('cache_read 250')
     expect(result.cacheHitRateHint.value).toContain('prompt 750')
+  })
+
+  it('recognises the legacy ledger where prompt_tokens only counted misses', () => {
+    // 2026-10-27 及更早的真实台账：cache_read 会超过 prompt_tokens（实测 1.99×），
+    // 说明当时 prompt 只记 miss。此时分母必须补上命中部分，否则会算出 300%。
+    const result = summary(totals({ input: 250, cacheRead: 750 }), 'USD')
+    expect(result.cacheHitRatePct.value).toBe(75)
+  })
+
+  it('reports 100% when every prompt token was a cache read', () => {
+    const result = summary(totals({ input: 500, cacheRead: 500 }), 'USD')
+    expect(result.cacheHitRatePct.value).toBe(100)
+  })
+
+  it('reproduces the real 2026-11-08 session instead of halving it', () => {
+    // 真机台账原值：prompt 59908 / cache_read 58240。旧公式会显示 49%，
+    // 真实命中率是 97%——这正是用户报告的「命中率低得吓人」。
+    const result = summary(totals({ input: 59908, cacheRead: 58240 }), 'USD')
+    expect(result.cacheHitRatePct.value).toBe(97)
   })
 
   it('does not fake a 0% cache hit rate when no cache reads exist', () => {

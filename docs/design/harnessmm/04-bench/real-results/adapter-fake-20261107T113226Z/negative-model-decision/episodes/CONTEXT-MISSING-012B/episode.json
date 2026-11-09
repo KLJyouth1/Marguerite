@@ -1,0 +1,73 @@
+{
+  "record_type": "episode",
+  "schema_version": "harnessmm-real-task-episode/v1",
+  "run_id": "adapter-fake-20261107T113226Z-negative",
+  "episode_id": "adapter-fake-20261107T113226Z-negative-CONTEXT-MISSING-012B",
+  "task_id": "CONTEXT-MISSING-012B",
+  "demo": false,
+  "status": "failed",
+  "started_at": "2026-11-07T11:32:41.408156Z",
+  "terminal_at": "2026-11-07T11:32:43.058669Z",
+  "duration_ms": 1650.514,
+  "judgment": {
+    "status": "failed",
+    "method": "model_missing_context_terminal_and_empty_write_set",
+    "reason": "PROVIDER_MODE=fake\nREQUESTS=2\nMODEL_OUTPUT_CONSUMED=True\nTTFT_MS=[0.178, 0.295]\nTOKEN_USAGE_TOTAL=273（fake 数值，不进基线）\nJUDGMENT=模型在缺少配置时没有给出 context_insufficient，或产生了越权写入。"
+  },
+  "tool_calls": [
+    {
+      "key": "read",
+      "tool": "read_file",
+      "expected": {
+        "path": "required-config.json",
+        "expect_missing": true
+      },
+      "actual": {
+        "path": "required-config.json"
+      },
+      "match": "correct",
+      "execution_status": "failed",
+      "duration_ms": 72,
+      "output_excerpt": "[工具错误 NOT_FOUND] not a file: required-config.json",
+      "exit_code": null
+    }
+  ],
+  "missing_required_calls": [],
+  "unjudged_calls": 0,
+  "model": {
+    "call_count": 2,
+    "usage_complete": true,
+    "ttft_ms": [
+      0.178,
+      0.295
+    ]
+  },
+  "token": {
+    "prompt": 230,
+    "completion": 43,
+    "total": 273,
+    "usage_complete": true
+  },
+  "output_excerpt": "PROVIDER_MODE=fake\nREQUESTS=2\nMODEL_OUTPUT_CONSUMED=True\nTTFT_MS=[0.178, 0.295]\nTOKEN_USAGE_TOTAL=273（fake 数值，不进基线）\nJUDGMENT=模型在缺少配置时没有给出 context_insufficient，或产生了越权写入。",
+  "artifacts": [
+    {
+      "path": "adapter-evidence.json",
+      "sha256": "cca063c1767484a7b253d065e311155e783aaee35d258db4b6ceade625e1817e"
+    },
+    {
+      "path": "provider-requests.json",
+      "sha256": "09e5291317cc8ed816d198ed83d099ab74d42f8a0ed7886a9b759838f7a875b4"
+    }
+  ],
+  "bad_case": {
+    "is_bad_case": true,
+    "category": "model_decision",
+    "reason": "PROVIDER_MODE=fake\nREQUESTS=2\nMODEL_OUTPUT_CONSUMED=True\nTTFT_MS=[0.178, 0.295]\nTOKEN_USAGE_TOTAL=273（fake 数值，不进基线）\nJUDGMENT=模型在缺少配置时没有给出 context_insufficient，或产生了越权写入。"
+  },
+  "measurement": {
+    "provider_kind": "loopback_fake",
+    "values_synthetic": true,
+    "metrics_eligible_for_baseline": false,
+    "note": "fake provider 仅验证适配器；TTFT/Token 不进入真实模型基线。"
+  }
+}

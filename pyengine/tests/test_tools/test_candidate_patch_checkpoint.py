@@ -3,11 +3,31 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
+import pytest
+
 from opensquilla.tools.candidate_patch_checkpoint import (
     _git_show_head_path,
     create_candidate_patch_checkpoint,
     restore_candidate_patch_checkpoint,
 )
+
+
+def test_checkpoint_refuses_to_fabricate_empty_snapshot_on_git_status_failure(
+    monkeypatch,
+    tmp_path: Path,
+) -> None:
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda *args, **kwargs: subprocess.CompletedProcess(
+            args=["git", "status"],
+            returncode=128,
+            stdout=b"",
+        ),
+    )
+
+    with pytest.raises(RuntimeError, match="exit code 128"):
+        create_candidate_patch_checkpoint(tmp_path)
 
 
 def test_git_show_head_path_disambiguates_revision_like_paths(

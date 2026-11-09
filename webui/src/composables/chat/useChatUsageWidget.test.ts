@@ -46,6 +46,36 @@ describe('useChatUsageWidget background reads', () => {
     expect(api.usageAccum.value).toMatchObject({ input: 12, output: 8 })
   })
 
+  it('clears a previous session pressure warning when the new session has no row', async () => {
+    const sessionKey = ref('agent:main:webchat:pressured')
+    const rpc = {
+      waitForConnection: vi.fn().mockResolvedValue(undefined),
+      call: vi.fn(),
+    }
+    rpc.call.mockImplementation(async (_method: string, params?: Record<string, unknown>) => ({
+      sessions: params?.sessionKey === 'agent:main:webchat:pressured'
+        ? [{
+            session: 'agent:main:webchat:pressured',
+            contextStatus: {
+              contextTokens: 9_000,
+              contextWindowTokens: 10_000,
+              pressure: 0.9,
+              warningRatio: 0.85,
+            },
+          }]
+        : [],
+    }))
+    const api = useChatUsageWidget({ rpc, sessionKey, tokenVizEnabled: () => false })
+    await api.loadCurrentSessionUsage()
+    expect(api.contextWarning.value).not.toBeNull()
+
+    sessionKey.value = 'agent:main:webchat:unknown'
+    await api.loadCurrentSessionUsage()
+
+    expect(api.contextStatus.value).toBeNull()
+    expect(api.contextWarning.value).toBeNull()
+  })
+
   // 回归：页脚 token 会「倒流」。实时累加已经到 111k，`usage.status` 轮询拿回台账里的
   // 旧值（102）时，旧实现直接赋值把数字改小，用户看到 111552→102→再涨。
   // 两个来源都是本会话的**累计量**，合并必须逐字段取大。

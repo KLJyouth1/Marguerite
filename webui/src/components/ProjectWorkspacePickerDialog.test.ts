@@ -80,6 +80,7 @@ function i18n() {
           retryDirectoryPicker: 'Retry',
           directoryPickerFailed: 'Directory picker failed: {error}',
           chooseSelectedDirectory: 'Choose selected directory',
+          closeProjectDraft: 'Use the default workspace',
           newDirectory: 'New folder',
           newDirectoryName: 'Folder name',
           createDirectory: 'Create',
@@ -141,8 +142,9 @@ async function mountPicker(options: {
   initialPath?: string
   enabled?: boolean
   startInBrowser?: boolean
+  allowDefault?: boolean
 } = {}) {
-  const events = { close: vi.fn(), choose: vi.fn() }
+  const events = { close: vi.fn(), choose: vi.fn(), useDefault: vi.fn() }
   const open = ref(true)
   const enabled = ref(options.enabled ?? true)
   const host = document.createElement('div')
@@ -153,8 +155,10 @@ async function mountPicker(options: {
     initialPath: options.initialPath,
     enabled: enabled.value,
     startInBrowser: options.startInBrowser === true,
+    allowDefault: options.allowDefault === true,
     onClose: events.close,
     onChoose: events.choose,
+    onUseDefault: events.useDefault,
   }))
   const app = createApp(Root)
   app.use(i18n())
@@ -523,6 +527,37 @@ describe('ProjectWorkspacePickerDialog', () => {
     // 卸载后迟到的空列表不得触发「首次使用」的原生选择器。
     expect(nativePicker).not.toHaveBeenCalled()
     expect(callsFor('sandbox.path.list')).toHaveLength(0)
+  })
+
+  it('offers the default-workspace exit only when the send gate requests it', async () => {
+    respond('workspaces.list', {
+      workspaces: [{
+        id: 'a',
+        name: 'Alpha',
+        path: '/repos/alpha',
+        taskCount: 0,
+        pinned: false,
+        available: true,
+        lastOpenedAt: '2026-10-26T09:00:00+00:00',
+      }],
+    })
+
+    const { events } = await mountPicker({ allowDefault: true })
+    await flushPromises()
+
+    expect(document.body.textContent).toContain('Use the default workspace')
+    button('Use the default workspace').click()
+    await nextTick()
+    expect(events.useDefault).toHaveBeenCalledTimes(1)
+  })
+
+  it('hides the default-workspace exit for an ordinary project picker', async () => {
+    respond('workspaces.list', { workspaces: [] })
+
+    await mountPicker()
+    await flushPromises()
+
+    expect(document.body.textContent).not.toContain('Use the default workspace')
   })
 
   it('opens the native picker from the recent list and stays open on cancel', async () => {

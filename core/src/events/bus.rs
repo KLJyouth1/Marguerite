@@ -23,10 +23,8 @@ pub const SUBSCRIBER_BUFFER_CAPACITY: usize = 1024;
 /// 事件总线
 #[derive(Debug, Clone)]
 pub struct EventBus {
-    /// 历史回放缓冲（LRU 裁剪，最旧出队）
-    history: Arc<Mutex<VecDeque<Envelope>>>,
-    /// 各信封的发布时刻（与 `history` 同步，用于 `history(since)` 回放）
-    pub_at: Arc<Mutex<VecDeque<Instant>>>,
+    /// 历史回放缓冲（信封与发布时刻在同一锁内成对写入，杜绝回放错位）
+    history: Arc<Mutex<VecDeque<(Envelope, Instant)>>>,
     /// 主题 → 订阅者发送端列表（有界 `mpsc::Sender`，提供反压）
     subs: Arc<Mutex<HashMap<String, Vec<mpsc::Sender<Envelope>>>>>,
     /// 因订阅者缓冲满而丢弃的事件计数（可观测性）
@@ -41,7 +39,6 @@ impl EventBus {
         let cap = capacity.max(1);
         Self {
             history: Arc::new(Mutex::new(VecDeque::with_capacity(cap))),
-            pub_at: Arc::new(Mutex::new(VecDeque::with_capacity(cap))),
             subs: Arc::new(Mutex::new(HashMap::new())),
             dropped: Arc::new(AtomicU64::new(0)),
             capacity: cap,
@@ -68,12 +65,9 @@ impl EventBus {
         // 1) 历史回放缓冲（与发布时刻同步入队，超容量 LRU 裁剪最旧）
         {
             let mut h = self.history.lock().unwrap_or_else(|e| e.into_inner());
-            let mut t = self.pub_at.lock().unwrap_or_else(|e| e.into_inner());
-            h.push_back(env.clone());
-            t.push_back(Instant::now());
+            h.push_back((env.clone(), Instant::now()));
             while h.len() > self.capacity {
                 h.pop_front();
-                t.pop_front();
             }
         }
 
@@ -127,11 +121,9 @@ impl EventBus {
     /// 回放 `since` 之后发布的事件（断线重连补全）
     pub fn history(&self, since: Instant) -> Vec<Envelope> {
         let h = self.history.lock().unwrap_or_else(|e| e.into_inner());
-        let t = self.pub_at.lock().unwrap_or_else(|e| e.into_inner());
         h.iter()
-            .zip(t.iter())
-            .filter(|(_, ti)| **ti >= since)
-            .map(|(e, _)| e.clone())
+            .filter(|(_, published_at)| *published_at >= since)
+            .map(|(envelope, _)| envelope.clone())
             .collect()
     }
 
@@ -144,7 +136,7 @@ impl EventBus {
     /// 再按 `Envelope::ts`（墙钟）过滤，就不会被开机时长截断。
     pub fn history_all(&self) -> Vec<Envelope> {
         let h = self.history.lock().unwrap_or_else(|e| e.into_inner());
-        h.iter().cloned().collect()
+        h.iter().map(|(envelope, _)| envelope.clone()).collect()
     }
 
     /// 主题通配匹配
@@ -342,6 +334,31 @@ mod tests {
     }
 
     // ---- E5 回放缓冲上限 ----
+
+    #[test]
+    fn concurrent_history_writes_keep_envelope_and_timestamp_pairs() {
+        let bus = std::sync::Arc::new(EventBus::new(64));
+        let mut workers = Vec::new();
+        for worker in 0..4 {
+            let bus = bus.clone();
+            workers.push(std::thread::spawn(move || {
+                for i in 0..8 {
+                    bus.publish(env(
+                        &format!("worker-{worker}-{i}"),
+                        EventType::Progress,
+                    ));
+                }
+            }));
+        }
+        for worker in workers {
+            worker.join().expect("并发发布不得 panic");
+        }
+        let all = bus.history_all();
+        assert_eq!(all.len(), 32);
+        let unique: std::collections::BTreeSet<String> =
+            all.into_iter().map(|envelope| envelope.session).collect();
+        assert_eq!(unique.len(), 32, "信封与时间错位不得吞掉事件");
+    }
 
     #[test]
     fn test_history_capacity_trim() {

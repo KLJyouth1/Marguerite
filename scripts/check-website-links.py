@@ -27,7 +27,10 @@ def parse(path):
     parser = Page(); parser.feed(path.read_text(encoding="utf-8")); return parser
 
 def check(site):
-    files = sorted(site.glob("*.html"))
+    files = sorted(site.glob("*.html")) if site.is_dir() else []
+    if not files:
+        print(f"[FAIL] LINK_CHECK no HTML pages found under {site}")
+        return 2
     pages = {path.resolve(): parse(path) for path in files}
     errors = []; count = 0
     for path, page in pages.items():

@@ -152,3 +152,66 @@ def test_probe_reports_available_bwrap_without_proc_mount_support(
     assert probe.reason == "ready"
     assert probe.supports_proc is False
     assert any("--proc" in call for call in calls)
+
+
+def test_probe_rejects_unrecognized_namespace_probe_failure(monkeypatch, tmp_path: Path) -> None:
+    fake_bwrap = tmp_path / "bwrap"
+    fake_bwrap.write_text("#!/bin/sh\n", encoding="utf-8")
+
+    def fake_run(argv, **kwargs):
+        if "--help" in argv:
+            return subprocess.CompletedProcess(
+                args=argv,
+                returncode=0,
+                stdout=b"--argv0\n--perms\n",
+                stderr=b"",
+            )
+        return subprocess.CompletedProcess(
+            args=argv,
+            returncode=1,
+            stdout=b"",
+            stderr=b"unexpected bwrap failure",
+        )
+
+    monkeypatch.setattr(mod.shutil, "which", lambda name: str(fake_bwrap))
+    monkeypatch.setattr(mod, "is_wsl1", lambda: False)
+    monkeypatch.setattr(mod.subprocess, "run", fake_run)
+
+    probe = mod.probe_bwrap()
+
+    assert not probe.available
+    assert probe.reason == "namespace_probe_failed"
+    assert "unexpected bwrap failure" in probe.message
+
+
+def test_probe_rejects_unrecognized_proc_probe_failure(monkeypatch, tmp_path: Path) -> None:
+    fake_bwrap = tmp_path / "bwrap"
+    fake_bwrap.write_text("#!/bin/sh\n", encoding="utf-8")
+
+    def fake_run(argv, **kwargs):
+        if "--help" in argv:
+            return subprocess.CompletedProcess(
+                args=argv,
+                returncode=0,
+                stdout=b"--argv0\n--perms\n",
+                stderr=b"",
+            )
+        if "--proc" in argv:
+            return subprocess.CompletedProcess(
+                args=argv,
+                returncode=1,
+                stdout=b"",
+                stderr=b"unexpected proc failure",
+            )
+        return subprocess.CompletedProcess(args=argv, returncode=0, stdout=b"", stderr=b"")
+
+    monkeypatch.setattr(mod.shutil, "which", lambda name: str(fake_bwrap))
+    monkeypatch.setattr(mod, "is_wsl1", lambda: False)
+    monkeypatch.setattr(mod.subprocess, "run", fake_run)
+
+    probe = mod.probe_bwrap()
+
+    assert not probe.available
+    assert probe.reason == "proc_probe_failed"
+    assert probe.supports_proc is False
+    assert "unexpected proc failure" in probe.message

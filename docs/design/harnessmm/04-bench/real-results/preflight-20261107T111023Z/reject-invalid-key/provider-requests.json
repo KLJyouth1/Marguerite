@@ -1,0 +1,11 @@
+[
+  {
+    "path": "/v1/chat/completions",
+    "authorization_present": true,
+    "fake_key_match": true,
+    "content_type": "application/json",
+    "request_model": "scripted-no-model",
+    "stream_requested": true,
+    "received_unix": 1794049823.96324
+  }
+]

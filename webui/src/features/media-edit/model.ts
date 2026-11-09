@@ -204,6 +204,7 @@ export function buildTimeline(plan: MediaEditPlan | null | undefined): TimelineC
 }
 
 export function formatSeconds(value: number | null | undefined): string {
+  if (value === null || value === undefined) return '—'
   const seconds = Number(value)
   if (!Number.isFinite(seconds) || seconds < 0) return '—'
   const whole = Math.floor(seconds)
@@ -215,6 +216,7 @@ export function formatSeconds(value: number | null | undefined): string {
 }
 
 export function formatDuration(value: number | null | undefined): string {
+  if (value === null || value === undefined) return '—'
   const seconds = Number(value)
   if (!Number.isFinite(seconds) || seconds < 0) return '—'
   if (seconds < 60) return `${seconds.toFixed(1)}s`
@@ -224,6 +226,7 @@ export function formatDuration(value: number | null | undefined): string {
 }
 
 export function formatBytes(value: number | null | undefined): string {
+  if (value === null || value === undefined) return '—'
   const bytes = Number(value)
   if (!Number.isFinite(bytes) || bytes < 0) return '—'
   if (bytes < 1024) return `${Math.round(bytes)} B`
@@ -232,12 +235,14 @@ export function formatBytes(value: number | null | undefined): string {
 }
 
 export function formatMs(value: number | null | undefined): string {
+  if (value === null || value === undefined) return '—'
   const ms = Number(value)
   if (!Number.isFinite(ms) || ms < 0) return '—'
   return ms < 1000 ? `${Math.round(ms)}ms` : `${(ms / 1000).toFixed(2)}s`
 }
 
 export function formatPercent(value: number | null | undefined): string {
+  if (value === null || value === undefined) return '—'
   const ratio = Number(value)
   if (!Number.isFinite(ratio)) return '—'
   return `${(ratio * 100).toFixed(1)}%`

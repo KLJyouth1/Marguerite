@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 
 // The synth pad is a procedurally-generated ambient drone (no audio file is
 // ever bundled). It must degrade gracefully where the Web Audio API is missing
@@ -8,6 +8,10 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 // false, and `amplitude` stays 0, so callers fall back to a silent state
 // instead of throwing. (happy-dom does not implement AudioContext; we also
 // stub it away to make the degradation deterministic across environments.)
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
 describe('useAmbientSynth — graceful degradation', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
@@ -49,5 +53,51 @@ describe('useAmbientSynth — graceful degradation', () => {
     // Volume changes must not surface a non-zero level without a running graph.
     synth.setVolume(0.8)
     expect(synth.amplitude.value).toBe(0)
+  })
+
+  it('does not report playback when AudioContext.resume is rejected', async () => {
+    const param = () => ({
+      value: 0,
+      setValueAtTime: vi.fn(),
+      setTargetAtTime: vi.fn(),
+    })
+    const resume = vi.fn(() => Promise.reject(new Error('autoplay blocked')))
+    const ctx = {
+      state: 'suspended',
+      currentTime: 0,
+      destination: {},
+      resume,
+      createGain: () => ({ gain: param(), connect: vi.fn() }),
+      createBiquadFilter: () => ({
+        frequency: param(),
+        Q: param(),
+        connect: vi.fn(),
+      }),
+      createAnalyser: () => ({
+        fftSize: 0,
+        connect: vi.fn(),
+        getByteTimeDomainData: vi.fn(),
+      }),
+      createOscillator: () => ({
+        frequency: param(),
+        detune: param(),
+        connect: vi.fn(),
+        start: vi.fn(),
+      }),
+    }
+    vi.stubGlobal('AudioContext', function () {
+      return ctx as unknown as AudioContext
+    })
+    vi.stubGlobal('requestAnimationFrame', vi.fn(() => 1))
+    vi.stubGlobal('cancelAnimationFrame', vi.fn())
+    const { useAmbientSynth } = await import('./useAmbientSynth')
+    const synth = useAmbientSynth()
+
+    await expect(synth.play()).resolves.toBe(false)
+
+    expect(resume).toHaveBeenCalledTimes(1)
+    expect(synth.playing.value).toBe(false)
+    expect(synth.amplitude.value).toBe(0)
+    synth.dispose()
   })
 })

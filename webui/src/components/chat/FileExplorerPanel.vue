@@ -26,9 +26,20 @@
       <button type="button" class="fx__icon" :title="t('chat.rightSidebar.explorer.collapseAll')" @click="collapseAll">
         <Icon name="collapse" :size="13" />
       </button>
-      <span class="fx__root" :title="rootAbs">{{ rootLabel }}</span>
+      <span
+        class="fx__root"
+        :class="{ 'is-unbound': !rootBound }"
+        :title="rootTitle"
+        data-testid="explorer-root"
+      >{{ rootLabel }}</span>
     </div>
 
+    <!-- 未绑定项目目录时，workspace.status 给的是应用默认落点（C 盘 / AppData），
+         不是用户的项目。以前只取 root 字段、把 bound/source/guidance 全丢掉，
+         于是侧边栏静默列出 C 盘内容，用户和模型都以为那就是工作区。 -->
+    <p v-if="!rootBound" class="fx__hint fx__hint--unbound" data-testid="explorer-unbound">
+      {{ t('chat.rightSidebar.explorer.unbound') }}
+    </p>
     <p v-if="error" class="fx__error">{{ error }}</p>
     <p v-else-if="!rootAbs" class="fx__hint">{{ t('chat.rightSidebar.explorer.loading') }}</p>
 
@@ -170,6 +181,10 @@ const rpc = useRpcStore()
 const workbench = useWorkbenchStore()
 
 const rootAbs = ref('')
+/** 会话是否绑定了真实项目目录。props.rootPath 来自会话绑定，缺省时由 workspace.status 权威判定。 */
+const rootBound = ref(true)
+/** 后端 guidance：未绑定时明确写「这不是用户的项目目录」，用作 root 的 tooltip。 */
+const rootGuidance = ref('')
 const loading = ref(false)
 const error = ref('')
 const children = ref<Record<string, SandboxPathEntry[]>>({})
@@ -195,6 +210,10 @@ const rootLabel = computed(() => {
   if (!root) return ''
   return root.replace(/\\/g, '/').split('/').filter(Boolean).pop() || root
 })
+
+const rootTitle = computed(() => (
+  !rootBound.value && rootGuidance.value ? rootGuidance.value : rootAbs.value
+))
 
 interface VisibleRow { entry: SandboxPathEntry; depth: number }
 const visibleRows = computed<VisibleRow[]>(() => {
@@ -246,15 +265,48 @@ async function callRpc<T>(method: string, params?: Record<string, unknown>): Pro
 }
 
 async function ensureRoot(): Promise<void> {
-  if (props.rootPath.trim()) {
+  // 必须以 workspace.status 的 bound 为唯一判据。早期实现用「props.rootPath 是否非空」
+  // 代理绑定状态，且不传任何参数：后端 workspace_status 只看 path/projectPath，
+  // 于是 resolve_for_session(None) 恒返回默认落点、bound 恒为 false —— 面板会永远
+  // 误报「未绑定」，哪怕会话其实已经绑定了项目目录。
+  const params: Record<string, unknown> = {}
+  if (props.rootPath.trim()) params.projectPath = props.rootPath.trim()
+  if (props.scopeId.trim()) params.sessionKey = props.scopeId.trim()
+
+  rootAbs.value = ''
+  rootBound.value = false
+  rootGuidance.value = ''
+
+  if (!rpc.supportsMethod('workspace.status')) {
+    // 旧网关无权威判定：只回显已知路径，不谎称已绑定。
     rootAbs.value = props.rootPath.trim()
     return
   }
-  rootAbs.value = ''
-  if (!rpc.supportsMethod('workspace.status')) return
   try {
-    const res = await callRpc<{ root?: string }>('workspace.status')
-    rootAbs.value = String(res?.root || '')
+    // 不能只读 root：未绑定时返回应用数据目录或进程 cwd（用户看到的就是 C 盘 / AppData）。
+    // bound / source / guidance 一起读，才能把「这不是你的项目」显式告诉用户。
+    const res = await callRpc<{
+      root?: string
+      bound?: boolean
+      source?: string
+      guidance?: string
+    }>('workspace.status', params)
+    // 路径优先级：**会话绑定优先，workspace.status 只作兜底**。
+    //
+    // 为什么不能反过来：未绑定项目时 `workspace.status` 会返回应用数据目录或进程
+    // cwd（用户打开侧边栏看到的就是 C 盘 / AppData）。一旦让它覆盖已知的绑定路径，
+    // 「已绑定项目却显示 AppData」就会复现（RightSidebar 的
+    // `uses the bound project path as the explorer root` 锁的就是这条）。
+    rootAbs.value = String(props.rootPath.trim() || res?.root || '')
+    // bound：**有权威字段就信权威，没有才回退到代理判据**。
+    // - 后端明确给出 `bound` → 以它为准（它能区分「显式绑定」与「回落默认落点」，
+    //   这是上一轮加 `bound`/`source`/`guidance` 的全部目的）；
+    // - 旧网关没这个字段（undefined）→ 用「会话是否给了路径」代理，并且不因此
+    //   挂上误导性的「未绑定」警告条。
+    rootBound.value = res?.bound === undefined
+      ? props.rootPath.trim().length > 0
+      : res.bound === true
+    rootGuidance.value = String(res?.guidance || '')
   } catch {
     /* 保持空：下方会显示加载失败/空态，不猜路径 */
   }
@@ -443,10 +495,20 @@ function isWithin(parent: string, child: string): boolean {
   return c === p || c.startsWith(`${p}/`)
 }
 
+function pathSeparator(path: string): '/' | '\\' {
+  return path.includes('/') ? '/' : '\\'
+}
+
 function parentOf(path: string): string {
-  const norm = path.replace(/\\/g, '/')
+  const separator = pathSeparator(path)
+  const norm = path.replace(/\\/g, '/').replace(/\/+$/, '')
   const idx = norm.lastIndexOf('/')
-  return idx <= 0 ? rootAbs.value : norm.slice(0, idx).replace(/\//g, '\\')
+  if (idx < 0) return rootAbs.value
+  let parent = idx === 0 ? '/' : norm.slice(0, idx)
+  if (/^[A-Za-z]:$/.test(parent)) parent += '/'
+  const rootNorm = rootAbs.value.replace(/\\/g, '/').replace(/\/+$/, '')
+  if (parent.replace(/\/+$/, '') === rootNorm) return rootAbs.value
+  return separator === '\\' ? parent.replace(/\//g, '\\') : parent
 }
 
 async function refreshParent(path: string): Promise<void> {
@@ -514,13 +576,14 @@ async function submitDialog(): Promise<void> {
         return
       }
       const renamed = new Set<string>()
-      const oldPrefix = entry.path.replace(/\//g, '\\').replace(/\\+$/, '')
-      const parent = parentOf(entry.path).replace(/\\+$/, '')
-      const newPrefix = `${parent}\\${name}`
+      const separator = pathSeparator(entry.path)
+      const oldPrefix = entry.path.replace(/[\\/]/g, separator).replace(/[\\/]+$/, '')
+      const parent = parentOf(entry.path).replace(/[\\/]+$/, '')
+      const newPrefix = `${parent}${separator}${name}`
       for (const dir of expanded.value) {
-        const norm = dir.replace(/\//g, '\\').replace(/\\+$/, '')
+        const norm = dir.replace(/[\\/]/g, separator).replace(/[\\/]+$/, '')
         renamed.add(
-          norm === oldPrefix || norm.startsWith(`${oldPrefix}\\`)
+          norm === oldPrefix || norm.startsWith(`${oldPrefix}${separator}`)
             ? `${newPrefix}${norm.slice(oldPrefix.length)}`
             : dir,
         )
@@ -545,7 +608,7 @@ async function submitDialog(): Promise<void> {
           return
         }
       } else {
-        const target = `${dir.replace(/[\\/]+$/, '')}\\${name}`
+        const target = `${dir.replace(/[\\/]+$/, '')}${pathSeparator(dir)}${name}`
         const res = await rpc.call<{ ok?: boolean; error?: string }>('workspace.file.write', {
           path: target,
           content: '',
@@ -631,6 +694,11 @@ onBeforeUnmount(() => {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.fx__root.is-unbound {
+  font-style: italic;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
 
 .fx__list {
   min-height: 0;
@@ -662,6 +730,13 @@ onBeforeUnmount(() => {
 .fx__empty { padding: 12px; color: var(--text-dim); font-size: var(--fs-2xs); }
 .fx__error { margin: 8px; color: var(--danger); font-size: var(--fs-2xs); line-height: 1.5; }
 .fx__hint { margin: 8px; color: var(--text-dim); font-size: var(--fs-2xs); }
+.fx__hint--unbound {
+  margin: 4px 8px;
+  padding: 5px 7px;
+  border-left: 2px solid var(--accent-warn, var(--text-dim));
+  background: var(--surface-2, transparent);
+  line-height: 1.45;
+}
 .fx__foot {
   margin: 0;
   padding: 4px 8px;

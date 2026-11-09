@@ -207,7 +207,7 @@ impl VersionManager {
                 .and_then(|n| n.to_str())
                 .unwrap_or("")
                 .to_string();
-            if !name.starts_with(&enc) || !name.ends_with(".bak") {
+            if extract_ts(&name, &enc).is_none() {
                 continue;
             }
             let mtime = std::fs::metadata(&p)?
@@ -221,7 +221,8 @@ impl VersionManager {
         files.sort_by_key(|(_, t)| *t);
         let excess = files.len() - KEEP_VERSIONS;
         for (p, _) in files.iter().take(excess) {
-            let _ = std::fs::remove_file(p);
+            std::fs::remove_file(p)
+                .with_context(|| format!("remove old version {}", p.display()))?;
         }
         Ok(())
     }

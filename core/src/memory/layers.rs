@@ -1,4 +1,4 @@
-//! 记忆楼层（Memory Floors）：**7 层记忆 + 1 层经验 = 8 层**的开关模型。
+//! 记忆楼层（Memory Floors）：**7 层记忆 + 1 层知识 + 1 层经验 = 9 层**的开关模型。
 //!
 //! # 为什么需要（2026-10-23）
 //!
@@ -16,13 +16,19 @@
 //! | 楼层 | id | 注入内容 | 实现位置 |
 //! |---|---|---|---|
 //! | 1 感知 | `sensory` | 当前会话历史消息 | `gateway::chat::session_history_messages` |
-//! | 2 短期 | `short_term` | 会话摘要（SQLite FTS） | 同上 `memory_stable_prefix` 第二路 |
+//! | 2 短期 | `short_term` | 末条快照（默认）/滚动摘要（可选、原文零命中兜底） | 同上 `memory_stable_prefix` 第二路 |
 //! | 3 长期 | `long_term` | 向量长时池 | 同上 |
 //! | 4 召回 | `recall` | user/feedback/auto/project 四类 | 同上第三路 |
 //! | 5 跨项目 | `cross_project` | 其他项目的经验 | 同上第一路 |
-//! | 6 行为 | `behavior` | 最近动作台账（本轮新增注入） | `memory::behavior::recent_events` |
-//! | 7 分层稀疏 | `tiered` | flyhash 近邻（原 `memory.tiered_enabled`） | `memory::inject` |
-//! | 8 经验 | `experience` | 踩坑/决策/模式台账 | 同上第四路 |
+//! | 6 知识 | `knowledge` | 知识库里与当前问题相关的资料片段 | `kb::gateway::auto_recall` |
+//! | 7 行为 | `behavior` | 当前会话最近动作台账（本轮新增注入） | `memory::behavior::recent_session_events` |
+//! | 8 分层稀疏 | `tiered` | flyhash 近邻（原 `memory.tiered_enabled`） | `memory::inject` |
+//! | 9 经验 | `experience` | 踩坑/决策/模式台账 | 同上第四路 |
+//!
+//! `knowledge` 是 2026-11-08 新增的一层：此前知识库只有 `kb.search` RPC 与被动
+//! 工具 `kb_search`，**没有任何自动召回路径**——实测 329 篇文档、`kb_search`
+//! 真实调用 0 次。接线后知识库与记忆走同一条预算/快照，才能回答
+//! 「它到底进没进上下文」。
 //!
 //! **`tiered` 不新开配置字段**：它继续由 `memory.tiered_enabled` 控制。
 //! 两层真相会让「界面显示开、实际没开」——这类分歧在记忆系统里极难排查。
@@ -35,12 +41,13 @@ use crate::persistence::config::Config;
 /// 楼层顺序（从下到上：越靠下越是"底座"，越靠上越是"提炼"）。
 ///
 /// 顺序是 UI 与文档的公共契约：前端按此顺序绘制堆叠方框，改动会直接改变用户看到的楼层。
-pub const FLOOR_ORDER: [&str; 8] = [
+pub const FLOOR_ORDER: [&str; 9] = [
     "sensory",
     "short_term",
     "long_term",
     "recall",
     "cross_project",
+    "knowledge",
     "behavior",
     "tiered",
     "experience",
@@ -64,7 +71,7 @@ pub fn lock_reason(id: &str) -> Option<&'static str> {
     }
 }
 
-/// 参与持久化的 7 个开关（`tiered` 由 `memory.tiered_enabled` 承担，不在此结构里）。
+/// 参与持久化的 8 个开关（`tiered` 由 `memory.tiered_enabled` 承担，不在此结构里）。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LayerSwitches {
     #[serde(default = "on")]
@@ -77,6 +84,12 @@ pub struct LayerSwitches {
     pub recall: bool,
     #[serde(default = "on")]
     pub cross_project: bool,
+    /// 知识库自动召回（`kb::gateway::auto_recall`）。
+    ///
+    /// 默认**开**：知识库为空的机器上这一层命中 0 条、不占预算，等于无害；
+    /// 真有资料的机器上，默认关就等于「装了但永远不用」——那正是本次要修的病。
+    #[serde(default = "on")]
+    pub knowledge: bool,
     #[serde(default = "on")]
     pub behavior: bool,
     #[serde(default = "on")]
@@ -95,13 +108,14 @@ impl Default for LayerSwitches {
             long_term: true,
             recall: true,
             cross_project: true,
+            knowledge: true,
             behavior: true,
             experience: true,
         }
     }
 }
 
-/// 运行时解析结果：7 个持久化开关 + `tiered`（来自 `memory.tiered_enabled`）。
+/// 运行时解析结果：8 个持久化开关 + `tiered`（来自 `memory.tiered_enabled`）。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResolvedLayers {
     pub sensory: bool,
@@ -109,6 +123,7 @@ pub struct ResolvedLayers {
     pub long_term: bool,
     pub recall: bool,
     pub cross_project: bool,
+    pub knowledge: bool,
     pub behavior: bool,
     pub tiered: bool,
     pub experience: bool,
@@ -130,6 +145,7 @@ impl ResolvedLayers {
             long_term: s.long_term,
             recall: s.recall,
             cross_project: s.cross_project,
+            knowledge: s.knowledge,
             behavior: s.behavior,
             tiered: cfg.memory.tiered_enabled,
             experience: s.experience,
@@ -146,6 +162,7 @@ impl ResolvedLayers {
                 long_term: true,
                 recall: true,
                 cross_project: true,
+                knowledge: true,
                 behavior: true,
                 tiered: false,
                 experience: true,
@@ -160,6 +177,7 @@ impl ResolvedLayers {
             "long_term" => self.long_term,
             "recall" => self.recall,
             "cross_project" => self.cross_project,
+            "knowledge" => self.knowledge,
             "behavior" => self.behavior,
             "tiered" => self.tiered,
             "experience" => self.experience,
@@ -176,7 +194,11 @@ pub fn floor_meta(id: &str) -> Option<(&'static str, &'static str, &'static str)
             "当前会话的历史消息；必需上下文，锁定开启（关闭会让多轮对话断线）",
             "session",
         ),
-        "short_term" => ("短期层", "会话摘要（SQLite 全文检索命中）", "sqlite-fts"),
+        "short_term" => (
+            "短期层",
+            "末条快照（默认）；可选滚动摘要（默认关闭，原文零命中兜底）",
+            "sqlite-fts",
+        ),
         "long_term" => ("长期层", "向量长时池，按语义相似度召回", "vector"),
         "recall" => (
             "召回层",
@@ -184,6 +206,11 @@ pub fn floor_meta(id: &str) -> Option<(&'static str, &'static str, &'static str)
             "json",
         ),
         "cross_project" => ("跨项目层", "其他项目里沉淀过的同类经验", "json"),
+        "knowledge" => (
+            "知识层",
+            "知识库里与当前问题相关的资料片段（此前只有被动 kb_search，0 次调用）",
+            "kb/store.json",
+        ),
         "behavior" => ("行为层", "最近真实执行过的动作（工具调用台账）", "ledger"),
         "tiered" => (
             "分层稀疏层",
@@ -272,6 +299,7 @@ pub fn switches_set(params: &Value) -> Value {
             "long_term" => cfg.memory.layers.long_term = enabled,
             "recall" => cfg.memory.layers.recall = enabled,
             "cross_project" => cfg.memory.layers.cross_project = enabled,
+            "knowledge" => cfg.memory.layers.knowledge = enabled,
             "behavior" => cfg.memory.layers.behavior = enabled,
             "experience" => cfg.memory.layers.experience = enabled,
             "tiered" => cfg.memory.tiered_enabled = enabled,
@@ -319,13 +347,17 @@ mod tests {
     }
 
     #[test]
-    fn floor_order_has_eight_unique_floors_ending_with_experience() {
-        assert_eq!(FLOOR_ORDER.len(), 8, "7 层记忆 + 1 层经验");
+    fn floor_order_has_nine_unique_floors_ending_with_experience() {
+        assert_eq!(FLOOR_ORDER.len(), 9, "7 层记忆 + 1 层知识 + 1 层经验");
         let mut ids: Vec<&str> = FLOOR_ORDER.to_vec();
         ids.sort_unstable();
         ids.dedup();
-        assert_eq!(ids.len(), 8, "楼层 id 不得重复");
-        assert_eq!(FLOOR_ORDER[7], "experience", "经验永远是最上面那一层");
+        assert_eq!(ids.len(), 9, "楼层 id 不得重复");
+        assert_eq!(FLOOR_ORDER[8], "experience", "经验永远是最上面那一层");
+        assert!(
+            FLOOR_ORDER.contains(&"knowledge"),
+            "知识层必须真的在册：它此前只有被动 kb_search，0 次调用"
+        );
     }
 
     #[test]
@@ -344,6 +376,7 @@ mod tests {
         let s = LayerSwitches::default();
         assert!(s.sensory && s.short_term && s.long_term && s.recall);
         assert!(s.cross_project && s.behavior && s.experience);
+        assert!(s.knowledge, "知识层默认开：默认关等于「装了但永远不用」");
     }
 
     #[test]
@@ -363,7 +396,7 @@ mod tests {
     fn switches_get_shape_matches_ui_contract() {
         let v = switches_get(&Value::Null);
         let layers = v["layers"].as_array().expect("layers 数组");
-        assert_eq!(layers.len(), 8);
+        assert_eq!(layers.len(), 9);
         for (i, l) in layers.iter().enumerate() {
             assert_eq!(l["floor"], i as u64 + 1, "楼层号必须连续");
             for key in ["id", "name", "description", "backend", "enabled"] {

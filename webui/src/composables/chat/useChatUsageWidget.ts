@@ -60,16 +60,28 @@ export interface ContextStatus {
   tool_tokens?: number
   tier?: string
   ladder?: number[]
+  tokenSource?: string
+  token_source?: string
+  // 口径声明：session_context_tokens 下 contextTokens 是本地启发式估算。
+  tokenEstimate?: { isEstimate?: boolean; method?: string; methodId?: string }
+  token_estimate?: { is_estimate?: boolean; method?: string; method_id?: string }
+  providerTokens?: number
   windowSource?: string
   window_source?: string
   compactionCount?: number
   compaction_count?: number
+  auto_1m?: import('@/types/modelCapability').AutoContextStatus
+  budget_ledger?: import('@/types/modelCapability').LedgerRecord
 }
 
 export interface ContextWarning {
   pct: number
   usedK: number
   windowK: number
+  /** `contextTokens` 是否为本地启发式估算（provider_usage 下为真实用量）。 */
+  isEstimate: boolean
+  /** 估算口径文案；后端未下发时为空，由前端回退到 i18n 默认口径。 */
+  estimateMethod: string
 }
 
 interface UsageStatusSession {
@@ -125,10 +137,16 @@ export function useChatUsageWidget(options: UseChatUsageWidgetOptions) {
     const windowTokens = Number(cs.contextWindowTokens ?? cs.context_window_tokens ?? 0)
     if (!(ratio > 0) || !(windowTokens > 0) || pressure < ratio) return null
     const used = Number(cs.contextTokens ?? cs.context_tokens ?? 0)
+    const declaredEstimate = cs.tokenEstimate?.isEstimate ?? cs.token_estimate?.is_estimate
+    const tokenSource = String(cs.tokenSource ?? cs.token_source ?? '')
     return {
       pct: Math.round(Math.min(1, pressure) * 100),
       usedK: Math.round(used / 1000),
       windowK: Math.round(windowTokens / 1000),
+      isEstimate: typeof declaredEstimate === 'boolean'
+        ? declaredEstimate
+        : tokenSource !== 'provider_usage',
+      estimateMethod: String(cs.tokenEstimate?.method ?? cs.token_estimate?.method ?? ''),
     }
   })
 
@@ -170,10 +188,14 @@ export function useChatUsageWidget(options: UseChatUsageWidgetOptions) {
   }
 
   async function loadCurrentSessionUsage() {
-    if (!options.sessionKey.value) return
+    const requestedKey = options.sessionKey.value
+    if (!requestedKey) {
+      contextStatus.value = null
+      return
+    }
     try {
       await waitForSessionRpcConnection(options.rpc, options.readCallOptions)
-      const params = { sessionKey: options.sessionKey.value }
+      const params = { sessionKey: requestedKey }
       const usage = options.readCallOptions
         ? await options.rpc.call<UsageStatusResponse>(
             'usage.status',
@@ -181,8 +203,15 @@ export function useChatUsageWidget(options: UseChatUsageWidgetOptions) {
             options.readCallOptions,
           )
         : await options.rpc.call<UsageStatusResponse>('usage.status', params)
+      if (options.sessionKey.value !== requestedKey) return
       const sessions = usage?.sessions || []
-      const current = sessions.find(s => (s.session || s.sessionKey || s.key) === options.sessionKey.value)
+      const current = sessions.find(s => (s.session || s.sessionKey || s.key) === requestedKey)
+      if (!current) {
+        // Unknown/new sessions have no pressure row. Do not leave the previous
+        // session's warning painted above this one.
+        contextStatus.value = null
+        return
+      }
       if (current) {
         const backendInput = Number(current.input_tokens || current.inputTokens || 0)
         const backendOutput = Number(current.output_tokens || current.outputTokens || 0)

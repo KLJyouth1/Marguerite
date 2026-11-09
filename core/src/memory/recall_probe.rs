@@ -34,7 +34,7 @@ use super::scoring::{self, WEAK_EVIDENCE};
 use super::short_term::{self, ShortTermMemory};
 use super::tiered::{MemoryTierVariant, TieredMemory};
 
-/// 离线夹具（15 族 × 5 条语料入库；60 条查询永不入库）。
+/// 离线夹具（15 族 × 5 条语料入库；45 条查询永不入库）。
 pub(crate) const FIXTURE: &str = include_str!("fixtures/recall_probe.json");
 
 /// 与线上 `inject` 链路口径一致的 K。
@@ -691,6 +691,166 @@ fn print_offline_probe_table() {
     let fixture = load_fixture();
     let report = measure(&fixture);
     eprintln!("{}", render_table(&report));
+}
+
+#[derive(Default, Debug)]
+struct TieredPromptCell {
+    queries: usize,
+    true_hit_prompts: usize,
+    prompts_with_injection: usize,
+    injected_rows: usize,
+    correct_rows: usize,
+    wrong_rows: usize,
+    precision_sum: f64,
+    precision_scored: usize,
+    negative_false_prompts: usize,
+    negative_false_rows: usize,
+    fragment_chars: usize,
+    tokens: u64,
+    calibrated_tokens: u64,
+}
+
+/// 生产 top_k=3 / 1200 字符预算下的 tiered 开关注入 A/B。
+/// off 与 chat 一样整段省略；on 直接走 `inject::recall_with_plan + render`。
+#[test]
+fn print_tiered_prompt_ab() {
+    const NEGATIVES: &[&str] = &[
+        "How do I center a flex item in CSS",
+        "Write a SQL query for the top ten customers",
+        "Why is my React component re-rendering",
+        "How to reverse a linked list in Rust",
+        "Explain gradient descent learning rate",
+        "How do I bake sourdough bread",
+        "What is the capital of Norway",
+        "Translate good morning into Japanese",
+        "How to configure a printer on macOS",
+        "Best exercises for lower back mobility",
+        "怎么做红烧肉",
+        "解释光合作用",
+    ];
+    let fixture = load_fixture();
+    let (docs, _base) = build_library(&fixture);
+    let dir = std::env::temp_dir().join(format!(
+        "marguerite-tiered-prompt-ab-{}",
+        uuid::Uuid::new_v4()
+    ));
+    std::fs::create_dir_all(&dir).expect("隔离 tiered 测量目录");
+    crate::persistence::config::Config::set_config_dir_override(dir.clone());
+    let _guard = crate::memory::inject::test_guard_blocking();
+    crate::memory::inject::set_persistent_path_for_test(None);
+    crate::memory::inject::reset_for_test();
+    let mut inserted = 0usize;
+    for doc in &docs {
+        if crate::memory::inject::remember(&doc.text, "tiered-prompt-ab") {
+            inserted += 1;
+        }
+    }
+    assert_eq!(inserted, 75, "75 条语料必须全部进入生产后端");
+    assert_eq!(crate::memory::inject::tier_counts().2, 75);
+
+    let plan = crate::memory::retrieval_intent::RetrievalPlan::legacy();
+    let mut positive = TieredPromptCell::default();
+    let mut negative = TieredPromptCell::default();
+    let measure = |query: &str, expected: Option<usize>, cell: &mut TieredPromptCell| {
+        let lines = crate::memory::inject::recall_with_plan(query, &plan).unwrap_or_default();
+        let fragment = if lines.is_empty() {
+            String::new()
+        } else {
+            crate::memory::inject::render(&lines)
+        };
+        cell.queries += 1;
+        cell.fragment_chars += fragment.chars().count();
+        cell.tokens += crate::context::session::estimate_tokens(&fragment);
+        cell.calibrated_tokens += crate::context::session::estimate_tokens_calibrated(&fragment);
+        if lines.is_empty() {
+            return;
+        }
+        cell.prompts_with_injection += 1;
+        cell.injected_rows += lines.len();
+        if expected.is_none() {
+            cell.negative_false_prompts += 1;
+            cell.negative_false_rows += lines.len();
+        }
+        let mut correct = 0usize;
+        for line in &lines {
+            let body = line
+                .strip_prefix("[分层记忆] ")
+                .and_then(|text| text.strip_prefix("(弱相关) ").or(Some(text)))
+                .expect("生产注入行必须带分层来源");
+            let doc = docs
+                .iter()
+                .find(|doc| doc.text.trim() == body)
+                .unwrap_or_else(|| panic!("注入行必须能映射回语料: {line}"));
+            if expected == Some(doc.family) {
+                correct += 1;
+                cell.correct_rows += 1;
+            } else {
+                cell.wrong_rows += 1;
+            }
+        }
+        if correct > 0 {
+            cell.true_hit_prompts += 1;
+        }
+        cell.precision_sum += correct as f64 / lines.len() as f64;
+        cell.precision_scored += 1;
+    };
+    for (family_index, family) in fixture.families.iter().enumerate() {
+        for query in &family.queries {
+            measure(&query.text, Some(family_index), &mut positive);
+        }
+    }
+    for query in NEGATIVES {
+        measure(query, None, &mut negative);
+    }
+    assert_eq!(positive.queries, 45);
+    assert_eq!(negative.queries, NEGATIVES.len());
+
+    let report = |cell: &TieredPromptCell| {
+        serde_json::json!({
+            "queries": cell.queries,
+            "true_hit_prompts": cell.true_hit_prompts,
+            "hit_at_3": cell.true_hit_prompts as f64 / cell.queries.max(1) as f64,
+            "prompts_with_injection": cell.prompts_with_injection,
+            "injected_rows": cell.injected_rows,
+            "correct_rows": cell.correct_rows,
+            "wrong_rows": cell.wrong_rows,
+            "row_true_rate": cell.correct_rows as f64 / cell.injected_rows.max(1) as f64,
+            "macro_precision": cell.precision_sum / cell.precision_scored.max(1) as f64,
+            "negative_false_prompts": cell.negative_false_prompts,
+            "negative_false_rows": cell.negative_false_rows,
+            "fragment_chars": cell.fragment_chars,
+            "prompt_tokens_estimate": cell.tokens,
+            "prompt_tokens_calibrated_estimate": cell.calibrated_tokens,
+        })
+    };
+    let on_positive = report(&positive);
+    let on_negative = report(&negative);
+    // off 与生产一致：整段 tiered 前缀不存在，因此条目、误注入和 token 增量全为 0。
+    let off = serde_json::json!({
+        "injected_rows": 0,
+        "true_hit_prompts": 0,
+        "wrong_rows": 0,
+        "negative_false_prompts": 0,
+        "negative_false_rows": 0,
+        "prompt_tokens_estimate": 0,
+        "prompt_tokens_calibrated_estimate": 0,
+    });
+    assert_eq!(off["injected_rows"], 0);
+    eprintln!(
+        "TIERED_PROMPT_AB {}",
+        serde_json::json!({
+            "corpus": 75,
+            "production_top_k": 3,
+            "production_char_budget": 1200,
+            "off": off,
+            "on_positive_45": on_positive,
+            "on_negative_12": on_negative,
+            "token_delta_estimate": positive.tokens + negative.tokens,
+            "token_delta_calibrated_estimate": positive.calibrated_tokens + negative.calibrated_tokens,
+        })
+    );
+    crate::memory::inject::reset_after_test();
+    let _ = std::fs::remove_dir_all(dir);
 }
 
 /// 表格列宽：单元格是「命中率·饿死数·注入精度·预算利用率」，24 列够放。

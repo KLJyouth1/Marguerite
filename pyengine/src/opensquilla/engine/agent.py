@@ -18752,8 +18752,7 @@ class Agent:
                 yield ev
         except Exception as exc:  # noqa: BLE001
             logger.warning("agent.meta_resume_failed", extra={"error": str(exc)})
-            yield DoneEvent(text="", input_tokens=0, output_tokens=0, iterations=0)
-            return
+            raise
 
         # Build the final assistant text. If the DAG re-paused, use the
         # rendered form text; otherwise use the orchestrator's final_text.
@@ -19132,8 +19131,7 @@ class Agent:
             logger.warning(
                 "agent.meta_launch_failed", extra={"error": str(exc), "name": name}
             )
-            yield DoneEvent(text="", input_tokens=0, output_tokens=0, iterations=0)
-            return
+            raise
         finally:
             reset_smoke_fixture_context(smoke_fixture_token)
             reset_runtime_e2e_context(runtime_e2e_token)

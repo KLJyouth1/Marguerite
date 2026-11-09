@@ -6,9 +6,7 @@
   ],
   "permissions": [
     "core:default",
-    "core:window:allow-start-dragging",
-    "allow-task-overlay-move",
-    "allow-task-overlay-hide"
+    "core:window:allow-start-dragging"
   ],
   "remote": {
     "urls": [

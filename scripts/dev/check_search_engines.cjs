@@ -1,6 +1,8 @@
+const path = require('path');
+const REPO_ROOT = path.resolve(__dirname, '..', '..').replace(/\\/g, '/');
 // 检查 run_web_search 的完整引擎列表（可能还有第三回退：搜狗/百度）
 const fs = require('fs');
-const src = fs.readFileSync('D:/Downloads/Marguerite/core/src/tools/builtin.rs', 'utf8');
+const src = fs.readFileSync(REPO_ROOT + '/core/src/tools/builtin.rs', 'utf8');
 // 提取 run_web_search 函数全文（2351-2410 行附近）
 const lines = src.split('\n');
 const seg = lines.slice(2350, 2460).join('\n');

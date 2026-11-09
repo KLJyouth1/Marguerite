@@ -632,6 +632,13 @@ def _parse(tokens: list[Token], *, skill_name: str) -> SOPDocument:
                 span=tok.span,
                 reason="phase contains no invocations",
             )
+        if for_each_var is not None and not for_each_seen:
+            raise SOPCompileError(
+                skill_name=skill_name,
+                phase_index=phase_index,
+                span=tok.span,
+                reason="parallel for_each requires a fenced 'yaml for_each' block",
+            )
 
         phases.append(
             SOPPhase(

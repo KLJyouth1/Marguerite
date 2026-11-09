@@ -13,8 +13,9 @@
 // 用法：node scripts/audit-routes.mjs [--base http://127.0.0.1:18791] [--out dir]
 
 import { chromium } from 'playwright'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const argv = process.argv.slice(2)
 const argOf = (name, fallback) => {
@@ -25,17 +26,36 @@ const base = argOf('--base', 'http://127.0.0.1:18791').replace(/\/$/, '')
 const outDir = argOf('--out', 'route-audit')
 const token = argOf('--token', '')
 
-// 与 router/sharedRoutes.ts 同源的路由清单。刻意手写而非解析源码：
-// 解析器一旦跟不上源码形态就会静默漏页，而这正是本脚本要防的事。
+// 保留明确的浏览器巡检顺序，同时与真实路由表对账；任何一侧漂移都在启动
+// 浏览器前失败，避免手工清单悄悄漏页。桌面专属悬浮窗不属于本轮主窗口巡检。
 const ROUTES = [
   '/splash', '/', '/chat', '/chat/new', '/task', '/sessions', '/overview', '/usage',
   '/logs', '/approvals', '/agents', '/skills', '/channels', '/cron', '/changelog',
   '/health', '/computer-use', '/fleet', '/evolve', '/plugins', '/graph', '/poker',
-  '/games', '/brain', '/engine', '/ops', '/expert-center', '/editor',
-  '/browser-cockpit', '/terminal', '/ssh-collab', '/capabilities-hub',
-  '/control-center', '/local-models', '/knowledge', '/island', '/island-game',
-  '/pet', '/wallpaper', '/device-twin',
+  '/games', '/brain', '/engine', '/mcp', '/tools', '/ops', '/harness', '/tactics',
+  '/team-board', '/artifacts', '/review', '/miniapp', '/rules', '/memory',
+  '/expert-center', '/editor', '/browser-cockpit', '/app-control', '/terminal',
+  '/ssh-collab', '/capabilities-hub', '/control-center', '/local-models', '/knowledge',
+  '/island', '/island-game', '/pet', '/wallpaper', '/device-twin',
+  '/settings', '/settings/auto', '/config', '/setup', '/models', '/capabilities', '/cache',
 ]
+const routerDir = fileURLToPath(new URL('../src/router/', import.meta.url))
+const declaredRoutes = new Set(
+  ['sharedRoutes.ts', 'webRoutes.ts', 'index.ts']
+    .flatMap((file) => {
+      const source = readFileSync(join(routerDir, file), 'utf8')
+      return [...source.matchAll(/\bpath:\s*(['"])([^'"]+)\1/g)].map((m) => m[2])
+    })
+    .map((route) => route === '/settings/:section' ? '/settings/auto' : route)
+    .filter((route) => !route.startsWith('/:pathMatch')),
+)
+const missingRoutes = [...declaredRoutes].filter((route) => !ROUTES.includes(route))
+const staleRoutes = ROUTES.filter((route) => !declaredRoutes.has(route))
+if (missingRoutes.length || staleRoutes.length) {
+  throw new Error(
+    `Route audit list drifted: missing=[${missingRoutes.join(', ')}], stale=[${staleRoutes.join(', ')}]`,
+  )
+}
 
 // 已知噪声：这些错误与"页面能不能用"无关，计入会淹没真问题。
 // 每条都写明为什么可以忽略，避免"为了报告好看而屏蔽"。
@@ -106,7 +126,12 @@ async function main() {
       detail = String(err && err.message ? err.message : err).slice(0, 200)
     }
 
-    await page.screenshot({ path: join(outDir, `${slug(route)}.png`), fullPage: false }).catch(() => {})
+    try {
+      await page.screenshot({ path: join(outDir, `${slug(route)}.png`), fullPage: false })
+    } catch (err) {
+      status = 'capture-failed'
+      detail = String(err && err.message ? err.message : err).slice(0, 200)
+    }
     results.push({
       route,
       status,
@@ -145,6 +170,7 @@ async function main() {
     for (const e of r.consoleErrors) console.log(`  console:   ${e}`)
     for (const e of r.failedRequests) console.log(`  request:   ${e}`)
   }
+  if (bad.length > 0) process.exitCode = 1
 }
 
 main().catch((err) => {

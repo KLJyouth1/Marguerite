@@ -58,19 +58,21 @@ pub async fn trellis_wait_all(
     let bus = match bus {
         Some(b) => b,
         None => {
-            // 回退：直接用 manager.wait_all；但我们仍过滤结果到 wait_for 集合
-            let all = manager.wait_all().await?;
-            let set: HashSet<String> = wait_for.into_iter().collect();
-            return Ok(all
-                .into_iter()
-                .filter(|(id, _)| set.contains(id))
-                .map(|(id, status)| TrellisDone {
-                    subagent_id: id,
+            let waits = wait_for.into_iter().map(|id| async move {
+                let status = manager.wait_for(&id).await?;
+                Ok::<_, anyhow::Error>(TrellisDone {
                     ok: matches!(status, SubAgentStatus::Completed { .. }),
                     summary: summarize_status(&status),
+                    subagent_id: id,
                     status,
                 })
-                .collect());
+            });
+            let mut done: Vec<TrellisDone> = futures_util::future::join_all(waits)
+                .await
+                .into_iter()
+                .collect::<Result<_, _>>()?;
+            done.sort_by(|a, b| a.subagent_id.cmp(&b.subagent_id));
+            return Ok(done);
         }
     };
 
@@ -100,18 +102,13 @@ pub async fn trellis_wait_all(
             }
         }
         if p.is_empty() {
-            let mut d = done.lock().await;
             return Ok(take_sorted(&mut d));
         }
     }
 
-    // 历史回放：把自「订阅前一瞬」以来的 subagent_end 事件扫一遍（避免订阅前
-    // 发布、订阅后漏掉的边界）。这里用最近 1ms 的回放——Instant::now 与 publish
-    // 时间的微小差值是安全的。
-    let recent_since = std::time::Instant::now()
-        .checked_sub(std::time::Duration::from_millis(1))
-        .unwrap_or_else(std::time::Instant::now);
-    for env in bus.history(recent_since) {
+    // 历史回放：遍历有界缓冲，不能只取“最近 1ms”。并行调度可能让 publish 与
+    // wait 之间超过 1ms；事件仍在缓冲中却被时间窗漏掉时，下面的 recv 会永久等待。
+    for env in bus.history_all() {
         try_handle_end_env(&env, &pending, &done, manager).await;
         if pending.lock().await.is_empty() {
             let mut guard = done.lock().await;
@@ -150,42 +147,44 @@ pub async fn trellis_wait_any(
     let bus = match bus {
         Some(b) => b,
         None => {
-            // 回退：manager 的 wait_any，然后过滤到 wait_for
-            let res = manager.wait_any().await?;
-            let set: HashSet<String> = wait_for.into_iter().collect();
-            return Ok(res.and_then(|(id, status)| {
-                if set.contains(&id) {
-                    Some(TrellisDone {
-                        subagent_id: id,
-                        ok: matches!(status, SubAgentStatus::Completed { .. }),
-                        summary: summarize_status(&status),
-                        status,
-                    })
-                } else {
-                    None
-                }
+            let waits = wait_for.into_iter().map(|id| {
+                Box::pin(async move {
+                    let status = manager.wait_for(&id).await?;
+                    Ok::<_, anyhow::Error>((id, status))
+                })
+            });
+            let (res, _, _) = futures_util::future::select_all(waits).await;
+            let (id, status) = res?;
+            return Ok(Some(TrellisDone {
+                ok: matches!(status, SubAgentStatus::Completed { .. }),
+                summary: summarize_status(&status),
+                subagent_id: id,
+                status,
             }));
         }
     };
 
-    // 先做初始快照：若 wait_for 里有任何已完成的，直接返回第一个
-    {
-        for id in wait_for.iter() {
-            if let Some(st) = manager.get_status(id).await {
-                if is_terminal(&st) {
-                    return Ok(Some(TrellisDone {
-                        subagent_id: id.clone(),
-                        ok: matches!(st, SubAgentStatus::Completed { .. }),
-                        summary: summarize_status(&st),
-                        status: st,
-                    }));
-                }
+    // 先订阅再查状态，随后回放有界历史，覆盖「状态检查前后事件已经完成」的窗口。
+    let mut rx = bus.subscribe("**.tool_result");
+    for id in wait_for.iter() {
+        if let Some(st) = manager.get_status(id).await {
+            if is_terminal(&st) {
+                return Ok(Some(TrellisDone {
+                    subagent_id: id.clone(),
+                    ok: matches!(st, SubAgentStatus::Completed { .. }),
+                    summary: summarize_status(&st),
+                    status: st,
+                }));
             }
         }
     }
 
-    let mut rx = bus.subscribe("**.tool_result");
     let set: HashSet<String> = wait_for.into_iter().collect();
+    for env in bus.history_all() {
+        if let Some(td) = extract_matching(&env, &set, manager).await {
+            return Ok(Some(td));
+        }
+    }
     loop {
         let env = match rx.recv().await {
             Some(e) => e,
@@ -400,6 +399,75 @@ mod tests {
         assert_eq!(out[0].subagent_id, sid);
         assert!(out[0].ok);
         assert_eq!(out[0].summary, "done!");
+    }
+
+    #[tokio::test]
+    async fn event_driven_replay_survives_scheduler_delay_over_one_ms() {
+        let mgr = make_manager();
+        let bus = Arc::new(EventBus::new(64));
+        let sid = "demo_sub_delayed";
+        bus.publish(Envelope::subagent_end(sid, true, "delayed done"));
+
+        // 并行调度下，publish 到 wait 之间可能超过 1ms；历史事件不能因此消失。
+        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        let all = bus.history_all();
+        let recent = bus.history(
+            std::time::Instant::now()
+                .checked_sub(std::time::Duration::from_millis(1))
+                .unwrap_or_else(std::time::Instant::now),
+        );
+        eprintln!(
+            "TRELLIS_REPLAY history_all={} recent_1ms={}",
+            all.len(),
+            recent.len()
+        );
+        assert_eq!(all.len(), 1, "事件必须仍在有界历史缓冲中");
+
+        let out = tokio::time::timeout(
+            std::time::Duration::from_millis(100),
+            trellis_wait_all(&mgr, Some(bus), vec![sid.to_string()]),
+        )
+        .await
+        .expect("超过 1ms 的调度延迟不得让等待永久卡在 rx.recv()")
+        .unwrap();
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].subagent_id, sid);
+        assert!(out[0].ok);
+        assert_eq!(out[0].summary, "delayed done");
+    }
+
+    #[tokio::test]
+    async fn duplicate_replayed_subagent_end_is_collected_at_most_once() {
+        let mgr = make_manager();
+        let bus = Arc::new(EventBus::new(64));
+        let sid = "demo_sub_duplicate";
+        let other = "demo_sub_other";
+        let terminal = Envelope::subagent_end(sid, true, "done once");
+        assert!(!terminal.trace_id.is_empty());
+
+        // 同一信封被重复发布：历史里会有两条，但 trace_id 完全相同。
+        // B 最后发布，保证第二条 A 会在 pending 仍非空时进入去重分支。
+        bus.publish(terminal.clone());
+        bus.publish(terminal.clone());
+        bus.publish(Envelope::subagent_end(other, true, "other done"));
+        let replay = bus.history_all();
+        assert_eq!(replay.len(), 3);
+        assert_eq!(replay[0].trace_id, replay[1].trace_id);
+
+        let out = trellis_wait_all(
+            &mgr,
+            Some(bus),
+            vec![sid.to_string(), other.to_string()],
+        )
+        .await
+        .unwrap();
+        assert_eq!(out.len(), 2, "重复 A 不得制造第三个 done: {out:?}");
+        assert_eq!(
+            out.iter().filter(|item| item.subagent_id == sid).count(),
+            1,
+            "同一 subagent 的重复终态只能推进一次 done: {out:?}"
+        );
+        assert!(out.iter().any(|item| item.subagent_id == other));
     }
 
     #[tokio::test]

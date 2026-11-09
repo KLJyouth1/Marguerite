@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use anyhow::{anyhow, Result};
+use anyhow::{anyhow, Context, Result};
 use serde::{Deserialize, Serialize};
 
 /// 命名检查点（标签 → 快照 ID 的持久映射）
@@ -44,7 +44,9 @@ impl RecoveryManager {
             .join("recovery-index.json");
         let index = if index_path.exists() {
             let raw = std::fs::read(&index_path)?;
-            serde_json::from_slice(&raw).unwrap_or_default()
+            serde_json::from_slice(&raw).with_context(|| {
+                format!("解析检查点索引失败（{}）", index_path.display())
+            })?
         } else {
             CheckpointIndex::default()
         };
@@ -55,11 +57,11 @@ impl RecoveryManager {
         })
     }
 
-    fn persist(&self) -> Result<()> {
+    fn persist_index(&self, index: &CheckpointIndex) -> Result<()> {
         if let Some(parent) = self.index_path.parent() {
-            std::fs::create_dir_all(parent).ok();
+            std::fs::create_dir_all(parent)?;
         }
-        let raw = serde_json::to_vec(&self.index)?;
+        let raw = serde_json::to_vec(index)?;
         let mut f = std::fs::File::create(&self.index_path)?;
         f.write_all(&raw)?;
         Ok(())
@@ -68,7 +70,8 @@ impl RecoveryManager {
     /// 打一个命名检查点（底层走 SideGit 增量快照）
     pub fn checkpoint(&mut self, label: &str, message: &str) -> Result<String> {
         let snap = self.engine.snapshot_before_turn(message)?;
-        self.index.map.insert(
+        let mut next = self.index.clone();
+        next.map.insert(
             label.to_string(),
             Checkpoint {
                 label: label.to_string(),
@@ -76,7 +79,8 @@ impl RecoveryManager {
                 message: message.to_string(),
             },
         );
-        self.persist()?;
+        self.persist_index(&next)?;
+        self.index = next;
         Ok(snap.id)
     }
 
@@ -145,6 +149,41 @@ mod tests {
         let ws = tmp_ws("ck2");
         let mgr = RecoveryManager::new(&ws, "sess2").unwrap();
         assert!(mgr.restore_by_label("nope").is_err());
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn corrupt_checkpoint_index_is_an_error_not_an_empty_index() {
+        let ws = tmp_ws("corrupt-index");
+        let dir = ws.join(".marguerite-sidegit").join("sess-corrupt");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("recovery-index.json"), b"{broken").unwrap();
+
+        let err = RecoveryManager::new(&ws, "sess-corrupt")
+            .err()
+            .expect("损坏索引必须返回错误");
+        assert!(
+            err.to_string().contains("recovery-index.json"),
+            "错误应指出损坏索引路径，实际: {err}"
+        );
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn failed_index_persist_does_not_leave_a_phantom_label() {
+        let ws = tmp_ws("persist-failure");
+        let mut mgr = RecoveryManager::new(&ws, "sess-persist").unwrap();
+        std::fs::create_dir(ws.join(".marguerite-sidegit/sess-persist/recovery-index.json"))
+            .unwrap();
+
+        let err = mgr
+            .checkpoint("not-persisted", "force index write failure")
+            .expect_err("索引路径是目录时落盘必须失败");
+        assert!(!err.to_string().is_empty());
+        assert!(
+            !mgr.has("not-persisted"),
+            "落盘失败的标签不得留在内存索引中"
+        );
         let _ = std::fs::remove_dir_all(&ws);
     }
 }

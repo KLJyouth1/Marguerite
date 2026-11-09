@@ -167,8 +167,10 @@ def run_check(root: Path):
     hard_found = []
     info_found = []
     total_files = 0
+    scanned = 0
     for rel, path in walk_files(root):
         text = path.read_text(encoding="utf-8", errors="replace")
+        scanned += 1
         hits, level, reason = scan_file(rel, text)
         if hits is None:
             continue
@@ -180,6 +182,10 @@ def run_check(root: Path):
             else:
                 info_found.append(entry)
 
+    print(f"SCANNED={scanned}")
+    if scanned == 0:
+        print("[FAIL] 扫描面为 0：扫描目录下没有枚举到任何源文件", file=sys.stderr)
+        return 1
     print(f"[scan] 扫描 {total_files} 个源文件；硬拦 {len(hard_found)} 处，仅报告 {len(info_found)} 处")
 
     for rel, name, lines in info_found:

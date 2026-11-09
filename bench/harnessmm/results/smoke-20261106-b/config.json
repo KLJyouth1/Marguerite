@@ -1,0 +1,21 @@
+{
+  "run_id": "smoke-20261106-b",
+  "command": "C:\\Python314\\python.exe D:\\Downloads\\Marguerite\\bench\\harnessmm\\run.py live --limit 1 --actor-budget 5120 --run-id smoke-20261106-b",
+  "mode": "live",
+  "endpoint": "http://127.0.0.1:11434",
+  "model": "qwen3:4b",
+  "model_digest": "359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7",
+  "seed": 42,
+  "temperature": 0.0,
+  "max_tokens": 512,
+  "max_attempts": 3,
+  "actor_token_budget": 5120,
+  "dataset": "D:\\Downloads\\Marguerite\\bench\\harnessmm\\data\\humaneval-first20.jsonl",
+  "dataset_tasks": 1,
+  "dataset_total": 164,
+  "dataset_manifest_sha256": "3c4cfce3a8c3abf636d3c4d1c912ae90e68cbf1cee8d49b1958ca874f48c673d",
+  "dataset_subset_sha256": "d031d89344dc6614df96be4595c57999e7e93ae83c378cde06ae0be36cd076bc",
+  "harnessmm_py_sha256": "37089178e094291718fd0b28d940d3286456288b43fdea2c486fa5d7235b098f",
+  "run_py_sha256": "cd87efa690d48d687a10f3db3ab1fcb3f648d6a7abf753229ab375fbdeb58ec6",
+  "console_log": "console.log"
+}

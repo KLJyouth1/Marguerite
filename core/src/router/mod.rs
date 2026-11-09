@@ -117,6 +117,7 @@ impl RouteDecision {
                 crate::model::thinking::ThinkingEffort::Off => ThinkingMode::T0,
                 crate::model::thinking::ThinkingEffort::Normal => ThinkingMode::T0,
                 crate::model::thinking::ThinkingEffort::Deep => ThinkingMode::T1,
+                crate::model::thinking::ThinkingEffort::XHigh => ThinkingMode::T1,
                 crate::model::thinking::ThinkingEffort::Max => ThinkingMode::T1,
             };
         }

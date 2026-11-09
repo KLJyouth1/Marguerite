@@ -20,6 +20,19 @@ describe('compaction maintenance presentation', () => {
     expect(chatViewStyles).not.toContain('compactGaugeIndeterminate')
   })
 
+  it('context.rollback 只在 rolled_back=true 时提示成功，并展示无快照原因', () => {
+    const start = chatViewSource.indexOf('async function requestContextRollback')
+    const end = chatViewSource.indexOf('watch(compactStatus', start)
+    const body = chatViewSource.slice(start, end)
+
+    expect(start).toBeGreaterThan(-1)
+    expect(end).toBeGreaterThan(start)
+    expect(body).toContain('rolled_back?: boolean')
+    expect(body).toContain('message?: string')
+    expect(body).toContain("if (res?.rolled_back !== true)")
+    expect(body).toContain('res?.error || res?.message')
+  })
+
   it('uses only a small running marker and respects reduced motion', () => {
     // The transcript event is rendered through ChatMessageList, outside
     // ChatView's scoped-style boundary, so the component must own these rules.

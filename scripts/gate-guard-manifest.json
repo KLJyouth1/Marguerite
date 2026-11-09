@@ -1,0 +1,68 @@
+{
+  "_policy": "本清单登记『必须是硬闸』的治理守卫。通用逻辑在 check-gate-coverage.py，对每个条目检查两件事，缺一即判红：(1) name 在 verify.sh 里存在真实执行行（以解释器/命令起始并含 scripts/<name>，标签字符串、-f 存在性检查、注释均不算；`run_py_doc_check \"<label>\" \\` + `scripts/<name>` 这种调用算，因为该 helper 最后一行就是 run_check \"$PY\" \"$script\"）；(2) dispatch 函数确实出现在 verify.sh 的 --all 执行链里。文件不存在、清单缩水（对照 index 版本）也判红。新增守卫只往这里加一行，不要改审计逻辑，更不要通过删条目让门禁变绿。不带 check- 前缀的脚本（下划线命名、audit-*）不在 CHECKER_NAME 视野内，本清单是它们唯一的可达性约束。",
+  "guards": [
+    {
+      "name": "check_quality_gate.py",
+      "dispatch": "check_quality_gate",
+      "reason": "U2 硬约束 I1/I2/I3/I4 的静态守卫：防止为了更省 token 摘掉 verifier、把 Provisioning 放进可复用白名单、或把质量守恒降级成可关闭软阈值。",
+      "owner": "harness-quality",
+      "since": "2026-11-06"
+    },
+    {
+      "name": "check_wiring_claims.py",
+      "dispatch": "check_wiring_claims",
+      "reason": "接线声明面与生产引用点对账：防止注释自称『尚未接线』而代码其实已在调用（或反向漂移）。与 audit-wiring.py 的符号面互补，不扩展其棘轮基线。",
+      "owner": "harness-wiring",
+      "since": "2026-11-06"
+    },
+    {
+      "name": "calibrate_quality_gate.py",
+      "dispatch": "check_calibration_protocol",
+      "reason": "质量闸门标定协议。门禁只跑 --selftest（判据形状），无外部实测报告时恒 Uncalibrated 且 rc=2 是设计上的安全默认，绝不代表标定已达成；也绝不代表判定逻辑未被改松。",
+      "owner": "harness-calibration",
+      "since": "2026-11-06"
+    },
+    {
+      "name": "verify_multitenant_ddl.py",
+      "dispatch": "check_multitenant_ddl",
+      "reason": "多租户 DDL 可执行验收：在内存 SQLite 真建表并逐条断言非法写入被拒，保证 I1/I2/I3/I4 在 DDL 层不是纸面 CHECK。",
+      "owner": "harness-ddl",
+      "since": "2026-11-06"
+    },
+    {
+      "name": "check-change-ownership.py",
+      "dispatch": "check_change_ownership",
+      "reason": "2026-11-09 双向对账补登记：它虽被机制 1（check- 前缀）看见，但那里只做子串匹配，标签或 -f 提及也算可达；登记后才能强制「真实执行行 + --all dispatch」双条件。",
+      "owner": "gate-coverage",
+      "since": "2026-11-09"
+    },
+    {
+      "name": "audit_rpc_surface2.py",
+      "dispatch": "check_rpc_surface",
+      "reason": "RPC/事件契约双向对账。名字不带 check- 前缀，机制 1 完全看不见；此前只在 --all dispatch 里跑、无人约束，摘掉调用不会变红。",
+      "owner": "rpc-contract",
+      "since": "2026-11-09"
+    },
+    {
+      "name": "audit-wiring.py",
+      "dispatch": "check_wiring",
+      "reason": "接线审计（幽灵声明硬闸 + 棘轮）。同属机制 1 盲区，补登记以约束真实执行行与 --all dispatch。",
+      "owner": "harness-wiring",
+      "since": "2026-11-09"
+    },
+    {
+      "name": "audit-gate-strength.py",
+      "dispatch": "check_gate_strength",
+      "reason": "门禁强度自审。同属机制 1 盲区，补登记以约束真实执行行与 --all dispatch。",
+      "owner": "gate-coverage",
+      "since": "2026-11-09"
+    },
+    {
+      "name": "check_gui_shell_config.py",
+      "dispatch": "check_gui_shell_config",
+      "reason": "gui 壳架构不变量（下划线命名，机制 1 的 ^check- 不匹配），此前仅在 --all dispatch 里跑、无人约束。",
+      "owner": "harness-gui-shell",
+      "since": "2026-11-09"
+    }
+  ]
+}

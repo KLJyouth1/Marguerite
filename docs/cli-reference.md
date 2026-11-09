@@ -8,7 +8,7 @@
 
 ## 1. 概览
 
-Marguerite 是终端优先的智能体工作台：单 Rust 引擎（`marguerite-core`）+ 双原生前端（ratatui TUI / egui 桌面），**无 Web 端**。未配置 API Key 时自动降级为离线回显。
+Marguerite 是终端优先的智能体工作台：单 Rust 引擎（`marguerite-core`）+ 四入口（CLI / ratatui TUI / Tauri 桌面端 / Vue3 Web 控制台）。桌面端是加载网关地址的 Tauri 壳；Web 控制台仅由回环网关（`127.0.0.1`）托管，不开放公网。未配置 API Key 时可走本地离线编排路径。
 
 | 形态 | 启动方式 | 说明 |
 |------|----------|------|
@@ -334,9 +334,9 @@ marguerite games play snake up left down
 
 ## 6. 交互模式速览
 
-启动 `marguerite` 进入三栏工作台（ratatui）。编排内核根据任务自动选择形态，用户输入指令即可，无需选择模式。常用交互：输入指令回车执行；`Ctrl+C` 中断；未配置 API Key 时自动离线回显。
+启动 `marguerite` 进入三栏工作台（ratatui）。编排内核根据任务自动选择形态，用户输入指令即可，无需选择模式。常用交互：输入指令回车执行；`Ctrl+C` 退出；未配置 API Key 时可走本地离线编排路径。
 
-> 完整交互键位与面板说明见工作台内 `?` 帮助（如已实现）或 TUI 源码 `core/src/tui/`。
+> 输入 `/help` 打开帮助；`Tab` 打开命令面板，`Esc` 关闭帮助或命令面板。全局绑定表见 `core/src/tui/workbench/shortcut.rs`，实际按键归约见 `core/src/tui/workbench/state.rs`。
 
 ---
 
@@ -351,4 +351,4 @@ marguerite games play snake up left down
 
 ---
 
-*本手册由 `docs/cli-tui-optimization-plan.md` Phase 2 落地生成；`serve`（§4.8）与 `chat`（§4.9）由 CLI 核心重构 Phase B / B-P1 增补。对应代码 `core/src/cli/{argv,program,output,repl,mod}.rs`。不引入任何 Web GUI，符合项目锁定决策。*
+*本手册由 `docs/cli-tui-optimization-plan.md` Phase 2 落地生成；`serve`（§4.8）与 `chat`（§4.9）由 CLI 核心重构 Phase B / B-P1 增补。对应代码 `core/src/cli/{argv,program,output,repl,mod}.rs`。桌面端使用 Tauri 壳加载回环 Vue Web 控制台；CLI、TUI 与 Web 控制台共用同一核心。*

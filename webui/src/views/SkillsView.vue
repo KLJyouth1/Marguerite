@@ -475,7 +475,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onActivated, onDeactivated, onUnmounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import Icon from '@/components/Icon.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ControlSwitch from '@/components/ControlSwitch.vue'
@@ -524,9 +524,13 @@ const { pushToast } = useToasts()
 const { confirm } = useConfirm()
 const rpc = useRpcStore()
 const router = useRouter()
+const route = useRoute()
 const isDesktop = usePlatform().capabilities.isDesktop
 type SkillsTabId = 'skills' | 'tools' | 'proposals' | 'community'
-const activeTab = ref<SkillsTabId>('skills')
+const activeTab = ref<SkillsTabId>(route?.query?.tab === 'community' ? 'community' : 'skills')
+onActivated(() => {
+  if (route?.query?.tab === 'community') activeTab.value = 'community'
+})
 const hubTabs: Array<{ id: SkillsTabId; labelKey: string; icon: IconName }> = [
   { id: 'skills', labelKey: 'skills.hub.tabSkills', icon: 'skills' },
   { id: 'tools', labelKey: 'skills.hub.tabTools', icon: 'terminal' },

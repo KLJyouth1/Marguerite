@@ -42,7 +42,8 @@ Tier 2 (FAIL) -- for subcommands that dispatch on nested verbs (a handler that
 
 Scan scope
 ----------
-  * `docs/*.md`            -> Tier 0 + Tier 1 + Tier 2
+  * `ROOT_DOC_FILES`      -> Tier 0 + Tier 1 + Tier 2 (authoritative root manuals;
+                              generated session exports living beside them are excluded)
   * `docs/agents/*.md`     -> Tier 0 + Tier 1   (the split-out AGENTS.md volumes
                               restate the route contract -- that is precisely
                               where the 19-vs-20 contradiction lived -- but
@@ -95,6 +96,23 @@ ROOT = Path(__file__).resolve().parents[1]  # marguerite/ workspace root
 CLI_DIR = ROOT / "core" / "src" / "cli"
 DOCS_DIR = ROOT / "docs"
 
+#: Root-level manuals that are authoritative for the CLI. Other root-level files
+#: are dated task/session exports, reports or working notes, not running contract.
+ROOT_DOC_FILES = {
+    "PRODUCT.md",
+    "architecture.md",
+    "cli-reference.md",
+    "commands-and-modes-reference.md",
+    "development.md",
+    "goal.md",
+    "heavy-runtime-guide.md",
+    "mcp.md",
+    "memory.md",
+    "ollama-local-models-e2e.md",
+    "overview.md",
+    "skills.md",
+}
+
 #: Sub-trees of `docs/` that restate the CLI contract and must be scanned.
 SCANNED_SUBDIRS = {"agents"}
 
@@ -134,6 +152,30 @@ EXCLUDED_SUBDIRS = {
     # `marguerite <verb>` invocations, so Tier 1 has nothing to check; they are
     # point-in-time personalization working documents, not the CLI contract's home.
     "persona",
+    # Added 2026-11-06: implementation/design notes, creative scripts, demo
+    # receipts, website deployment API notes and strategy blueprints respectively.
+    # Their contents are not the running CLI contract (unlike docs/agents/).
+    "agent",
+    "creative",
+    "demo",
+    "deploy",
+    "strategy",
+    # Added 2026-11-09, verified per file (not assumed): `architecture/` holds the
+    # dated architecture audit + collaboration/target designs, and `knowledge/` is
+    # the KB corpus (`kb.ingest_file` sources, digested external Trae docs). Read
+    # every markdown file in both trees: zero `marguerite <verb>` invocations and
+    # no `--flag` CLI lines anywhere; the only "CLI" occurrences are prose ("跨
+    # CLI/TUI/Web 的统一上下文块 schema", "可从浏览器、VS Code、CLI 接入"). A probe
+    # that scanned them for real took SCANNED from 27 to 33 and still reported 0
+    # drift, so Tier 1 would have nothing to check. They record design decisions
+    # and external knowledge -- they do not restate the CLI contract. Excluded
+    # because they are not the contract's home, not because they are red.
+    # When adding another sub-directory of this kind, verify it the same way
+    # (grep `marguerite <verb>` in fenced snippets, and scan it once via a probe
+    # before deciding). A directory that *does* restate the CLI contract belongs
+    # in SCANNED_SUBDIRS, never here.
+    "architecture",
+    "knowledge",
 }
 
 #: `NAME` chars: lowercase, digits, `_`, and `-` (for `export-diagnostics`).
@@ -150,7 +192,8 @@ AUTH_TABLE_HEADING = re.compile(r"^###\s*权威子命令表.*$", re.M)
 
 
 def read(p: Path) -> str:
-    return p.read_text(encoding="utf-8", errors="ignore")
+    # Undecodable manuals must fail the gate, not lose the clauses being checked.
+    return p.read_text(encoding="utf-8")
 
 
 def parse_subcommands(argv: str) -> set[str]:
@@ -240,8 +283,9 @@ def doc_targets() -> list[tuple[Path, bool]]:
     for path in sorted(DOCS_DIR.rglob("*.md")):
         rel = path.relative_to(DOCS_DIR)
         if rel.parent == Path("."):
-            targets.append((path, True))  # shipped manual: Tier 1 + Tier 2
-            continue
+            if path.name in ROOT_DOC_FILES:
+                targets.append((path, True))  # authoritative manual: Tier 1 + Tier 2
+            continue  # generated session export / point-in-time root report
         root = rel.parts[0]
         if root not in SCANNED_SUBDIRS:
             continue  # excluded, or reported by unclassified_dirs()
@@ -300,7 +344,9 @@ def main() -> int:
     doc_top: dict[str, set[str]] = {}
     doc_nested: dict[tuple[str, str], set[str]] = {}
 
-    for path, strict_nested in doc_targets():
+    targets = doc_targets()
+    scanned = len(targets)
+    for path, strict_nested in targets:
         text = read(path)
         rel = path.relative_to(ROOT).as_posix()
 
@@ -376,6 +422,7 @@ def main() -> int:
             )
 
     if drift:
+        print(f"SCANNED={scanned}")
         print("DOC/CODE CLI DRIFT DETECTED:")
         for d in drift:
             print("  - " + d)
@@ -384,12 +431,16 @@ def main() -> int:
         print(f"verb-dispatchers = {sorted(dispatchers)}")
         return 1
 
-    scanned = doc_targets()
+    scanned = len(targets)
+    print(f"SCANNED={scanned}")
+    if scanned == 0:
+        print("[FAIL] 扫描面为 0：docs 下没有任何进入 CLI 合同扫描的文档", file=sys.stderr)
+        return 1
     print(
         f"OK: {len(routes)} routes consistent across argv.rs, program.rs and the "
         f"authoritative tables.\n"
         f"{len(doc_top)} top-level + {len(doc_nested)} nested documented CLI "
-        f"tokens all resolve to real CLI code ({len(scanned)} docs scanned).\n"
+        f"tokens all resolve to real CLI code ({len(targets)} docs scanned).\n"
         f"registered routes = {sorted(routes)}\n"
         f"verb-dispatchers = {sorted(dispatchers)}"
     )

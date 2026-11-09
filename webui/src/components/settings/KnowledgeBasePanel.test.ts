@@ -113,4 +113,71 @@ describe('KnowledgeBasePanel', () => {
     const { el } = await mountPanel({ methods: [] })
     await waitForText(el, 'Knowledge base unavailable')
   })
+
+  it('shows a status failure instead of rendering zeroed statistics as real data', async () => {
+    const call = vi.fn(async () => { throw new Error('status store unavailable') })
+    const { el } = await mountPanel({ call })
+    await settle()
+
+    expect(el.querySelector('[data-testid="kb-status-error"]')?.textContent)
+      .toContain('status store unavailable')
+    expect(el.querySelector('.kb-panel__stats')).toBeNull()
+  })
+
+  it('reports a failed search instead of presenting it as an empty result set', async () => {
+    const call = vi.fn(async (method: string) => {
+      if (method === 'kb.status') return statusResult()
+      if (method === 'kb.search') throw new Error('index unavailable')
+      return {}
+    })
+    const { el } = await mountPanel({ call })
+    await typeAndSearch(el, '三缓冲')
+
+    const error = el.querySelector('[data-testid="kb-search-error"]')
+    expect(error?.getAttribute('role')).toBe('alert')
+    expect(error?.textContent).toContain('index unavailable')
+    expect(el.textContent).not.toContain('No matching entries found')
+  })
+
+  it('keeps a rejected document deletion visible without refreshing it away', async () => {
+    const call = vi.fn(async (method: string) => {
+      if (method === 'kb.status') return statusResult()
+      if (method === 'kb.list') return { documents: [{ doc_id: 'doc_1', title: 'fps-guide', chunks: 2 }] }
+      if (method === 'kb.delete') return { ok: false, error: 'RBAC denied' }
+      return {}
+    })
+    const { el } = await mountPanel({ call })
+    el.querySelector<HTMLButtonElement>('.kb-doc__del')!.click()
+    await settle()
+
+    expect(el.querySelector('[data-testid="kb-docs-error"]')?.textContent).toContain('RBAC denied')
+    expect(el.querySelector('.kb-doc__title')?.textContent).toBe('fps-guide')
+    expect(call.mock.calls.filter(([method]) => method === 'kb.list')).toHaveLength(1)
+  })
+
+  it('does not claim a deduplicated or denoised submission was ingested', async () => {
+    const call = vi.fn(async (method: string) => {
+      if (method === 'kb.status') return statusResult()
+      if (method === 'kb.ingest') return { ok: true, ingested: false, deduped: true }
+      return {}
+    })
+    const { el } = await mountPanel({ call })
+    const open = Array.from(el.querySelectorAll<HTMLButtonElement>('button'))
+      .find(button => button.textContent?.includes('Ingest document'))!
+    open.click()
+    await settle()
+    const title = el.querySelector<HTMLInputElement>('.kb-input')!
+    const text = el.querySelector<HTMLTextAreaElement>('.kb-textarea')!
+    title.value = 'duplicate'
+    title.dispatchEvent(new Event('input'))
+    text.value = 'already indexed'
+    text.dispatchEvent(new Event('input'))
+    el.querySelector<HTMLButtonElement>('.kb-ingest .btn--primary')!.click()
+    await settle()
+
+    expect(el.querySelector('.kb-ingest__msg')?.textContent).toBe('Failed')
+    expect(el.textContent).not.toContain('Ingested')
+    expect(title.value).toBe('duplicate')
+    expect(text.value).toBe('already indexed')
+  })
 })

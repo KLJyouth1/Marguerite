@@ -47,10 +47,12 @@ export function useCronJobs() {
   const sortAsc = ref(true)
   const now = ref(Date.now())
 
-  const { data: cronData, loading, error, refresh } = useRequest<CronListResponse | CronJob[]>(
+  const { data: cronData, loading, error, refresh, execute } = useRequest<CronListResponse | CronJob[]>(
     'cron.list',
     undefined,
-    { errorLabel: t('cronSkills.jobs.errLoad') },
+    // onActivated owns the initial fetch as well as keep-alive revisits; an
+    // immediate useRequest fetch would issue cron.list twice on first paint.
+    { errorLabel: t('cronSkills.jobs.errLoad'), immediate: false },
   )
 
   const jobs = computed<CronJob[]>(() => normalizeCronJobs(cronData.value))
@@ -136,7 +138,7 @@ export function useCronJobs() {
         return
       }
     }
-    await loadData()
+    await (jobs.value.length === 0 ? execute() : loadData())
   }
 
   function scheduleReload() {
@@ -213,11 +215,9 @@ export function useCronJobs() {
   // CronView is kept-alive (route meta.keepAlive), so the clock tick, the cron
   // subscription, and the run-finished listener are bound on activation and
   // released on deactivation — they must not keep firing while the view is
-  // cached off-screen. onActivated also runs on first display; loadData() runs
-  // the silent background refresh on every (re)entry so a revisit is never
-  // stale (the initial loading skeleton is driven by useRequest's own onMounted
-  // execute(), so this silent refresh never flashes a spinner). onUnmounted is a
-  // final safety net for the rare case the KeepAlive cache evicts this instance.
+  // cached off-screen. onActivated also runs on first display: the first empty
+  // load uses execute() for the skeleton, while every populated revisit uses a
+  // silent refresh. onUnmounted is a final safety net for KeepAlive eviction.
   function teardownLive() {
     if (tickInterval) { clearInterval(tickInterval); tickInterval = null }
     if (reloadTimer) { clearTimeout(reloadTimer); reloadTimer = null }

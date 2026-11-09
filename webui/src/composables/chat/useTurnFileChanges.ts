@@ -176,6 +176,7 @@ export function useTurnFileChanges(options: UseTurnFileChangesOptions) {
         return false
       }
       canRevert.value = options.rpc.supportsMethod('workspace.file_changes.list')
+        && options.rpc.supportsMethod('workspace.file_changes.revert')
     } else {
       canRevert.value = true
     }

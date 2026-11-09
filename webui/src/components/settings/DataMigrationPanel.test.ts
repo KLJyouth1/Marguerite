@@ -341,6 +341,60 @@ describe('DataMigrationPanel desktop provider', () => {
     expect(el.querySelector('.data-migration__result')).toBeNull()
   })
 
+  it('keeps the terminal result visible when dismissing it fails', async () => {
+    const migrationDismissLastResult = vi.fn(async () => ({ ok: false }))
+    const { el } = await mountPanel({
+      desktopApi: {
+        getOsLocale: async () => 'en',
+        migrationSummary: vi.fn(async () => ({ ok: true, candidates: [], candidate: null, report: null })),
+        migrationRun: vi.fn(),
+        migrationPeekLastResult: async () => ({
+          ok: true,
+          migrationApplied: true,
+          restartOk: true,
+          source: '/synthetic/migration-source/old-profile',
+          sourceKind: 'cli-home',
+        }),
+        migrationDismissLastResult,
+      },
+    })
+
+    const result = el.querySelector<HTMLElement>('.data-migration__result')!
+    const dismiss = Array.from(result.querySelectorAll<HTMLButtonElement>('button'))
+      .find(button => button.textContent?.includes('Dismiss'))!
+    dismiss.click()
+    await settle()
+
+    expect(migrationDismissLastResult).toHaveBeenCalledTimes(1)
+    expect(el.querySelector('.data-migration__result')).toBeTruthy()
+    expect(el.querySelector('[data-testid="data-migration-error"]')).toBeTruthy()
+  })
+
+  it('shows an error when the shell cannot reveal the backup location', async () => {
+    const { el } = await mountPanel({
+      desktopApi: {
+        getOsLocale: async () => 'en',
+        migrationSummary: vi.fn(async () => ({ ok: true, candidates: [], candidate: null, report: null })),
+        migrationRun: vi.fn(),
+        migrationPeekLastResult: async () => ({
+          ok: true,
+          migrationApplied: true,
+          restartOk: true,
+          targetReplaced: true,
+        }),
+        revealRecoveryPath: vi.fn(async () => false),
+      },
+    })
+
+    const result = el.querySelector<HTMLElement>('.data-migration__result')!
+    const reveal = Array.from(result.querySelectorAll<HTMLButtonElement>('button'))
+      .find(button => button.textContent?.toLowerCase().includes('backup'))!
+    reveal.click()
+    await settle()
+
+    expect(el.querySelector('[data-testid="data-migration-error"]')).toBeTruthy()
+  })
+
   it('keeps a migration restart failure visible when the desktop retry is rejected', async () => {
     const migrationDismissLastResult = vi.fn(async () => ({ ok: true }))
     const retryStartup = vi.fn(async () => ({
@@ -494,6 +548,33 @@ describe('DataMigrationPanel desktop cleanup', () => {
     expect(el.querySelector('[data-testid="data-migration-cleanup-apply"]')).toBeNull()
     expect(summary?.querySelector('input[type="checkbox"]')).toBeNull()
     expect(summary?.querySelector('input[type="text"]')).toBeNull()
+  })
+
+  it('reports a rejected cleanup-location reveal instead of a dead button', async () => {
+    const { el } = await mountPanel({
+      desktopApi: desktopMaintenanceApi({
+        inspectDesktopCleanup: vi.fn(async () => ({
+          ok: true,
+          previewId: 'reveal-preview',
+          report: cleanupReport('delete-current-profile'),
+          profile: { kind: 'primary' as const, recoveryId: null },
+        })),
+        discardDesktopCleanup: vi.fn(async () => true),
+        applyDesktopCleanup: vi.fn(),
+        revealDesktopUserData: vi.fn(async () => false),
+      }),
+    })
+    const { toasts } = (await import('@/composables/useToasts')).useToasts()
+    toasts.value = []
+    el.querySelector<HTMLButtonElement>('[data-testid="data-migration-cleanup-profile"]')!.click()
+    await settle()
+    const reveal = Array.from(el.querySelectorAll<HTMLButtonElement>('[data-testid="data-migration-cleanup-summary"] button'))
+      .find(button => button.textContent?.includes('Show data location'))!
+    reveal.click()
+    await settle()
+
+    expect(toasts.value[toasts.value.length - 1]).toMatchObject({ tone: 'danger' })
+    expect(toasts.value[toasts.value.length - 1]?.message).toContain('reveal failed')
   })
 
   it('discards the main-process preview and returns focus to the trigger on cancel', async () => {

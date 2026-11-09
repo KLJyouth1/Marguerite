@@ -53,6 +53,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
 import type { ChatPart } from '@/types/parts'
+import { copyTextWithFallback } from '@/utils/browser'
 
 const { t } = useI18n()
 
@@ -116,7 +117,7 @@ let copiedTimer: ReturnType<typeof setTimeout> | null = null
 
 async function copyTrace() {
   try {
-    await navigator.clipboard?.writeText(props.part.text)
+    await copyTextWithFallback(props.part.text)
     copied.value = true
     if (copiedTimer) clearTimeout(copiedTimer)
     copiedTimer = setTimeout(() => {

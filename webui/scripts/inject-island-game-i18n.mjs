@@ -312,7 +312,9 @@ for (const [name, obj] of Object.entries(translations)) {
   }
   const block = JSON.stringify(obj, null, 2).split('\n').join('\n  ')
   // Insert right after the opening brace: { \n  "islandGame": {...},
-  text = text.replace(/^\{\r?\n/, `{\n  "islandGame": ${block},\n`)
+  const opening = /^\{\r?\n/
+  if (!opening.test(text)) throw new Error(`${name}.json: expected an opening brace followed by a newline`)
+  text = text.replace(opening, `{\n  "islandGame": ${block},\n`)
   writeFileSync(file, text, 'utf8')
   console.log(`injected islandGame into ${name}.json`)
 }

@@ -17,6 +17,8 @@
 //!
 //! - 「验证通过」只在**确有验证命令记录且全部成功**时给出；没有验证记录就是
 //!   `unverified`，绝不因为「模型说跑过了」而变成 `passed`；
+//! - `delivery.status=delivered` 只在产物台账、非空合法文件、登记/当前 SHA256、
+//!   以及明确的进程 `exitCode=0` 全部对齐时给出；任一缺失均为 `not_delivered` + reasons；
 //! - `tool_ok` 为 NULL 的旧数据计入 `unknown`，既不算成功也不算失败；
 //! - 回执按**时间窗**（本回合起始用户消息 → 本条助手消息）裁剪，窗口缺失时退化为
 //!   整个会话，并在 `scope.degraded` 里如实说明。
@@ -98,7 +100,7 @@ impl Window {
             }
         }
         if let Some(u) = self.until {
-            if ts > u {
+            if ts >= u {
                 return false;
             }
         }
@@ -154,10 +156,26 @@ pub fn task_receipt(params: &Value) -> Value {
     let Some(session) = session else {
         return err("缺少 sessionKey", "INVALID_REQUEST");
     };
-    let window = Window {
-        since: parse_bound(params.get("since")),
-        until: parse_bound(params.get("until")),
-    };
+    for key in ["since", "until"] {
+        if params.get(key).is_some_and(|value| {
+            !value.is_null() && parse_bound(Some(value)).is_none()
+        }) {
+            return err(
+                format!("{key} 必须是合法 RFC3339 时间或 epoch 秒/毫秒"),
+                "INVALID_REQUEST",
+            );
+        }
+    }
+    let since = parse_bound(params.get("since"));
+    let until = parse_bound(params.get("until"));
+    if since
+        .as_ref()
+        .zip(until.as_ref())
+        .is_some_and(|(since, until)| since > until)
+    {
+        return err("since 不可晚于 until", "INVALID_REQUEST");
+    }
+    let window = Window { since, until };
     let limit = params
         .get("limit")
         .and_then(Value::as_u64)
@@ -168,6 +186,21 @@ pub fn task_receipt(params: &Value) -> Value {
     // 只是「会话元信息 + 工具行」缺失，在 gaps 里如实说明。
     let conn = Connection::open_with_flags(db_path(), OpenFlags::SQLITE_OPEN_READ_ONLY).ok();
     receipt_with(conn.as_ref(), session, &window, limit)
+}
+
+/// 回合键：把原始参数归一化成与 `session.acceptance.set` 完全一致的字符串。
+///
+/// 人工接受（Q2）是按回合存的，前端写和回执读必须落在同一个键上；
+/// 两侧都走 `parse_bound` → RFC3339，避免 epoch 毫秒与 ISO 串各写一份。
+pub(crate) fn window_key_for(params: &Value) -> String {
+    window_key(parse_bound(params.get("since")), parse_bound(params.get("until")))
+}
+
+fn window_key(since: Option<DateTime<Utc>>, until: Option<DateTime<Utc>>) -> String {
+    crate::session::acceptance::turn_key(
+        &since.map(|t| t.to_rfc3339()).unwrap_or_default(),
+        &until.map(|t| t.to_rfc3339()).unwrap_or_default(),
+    )
 }
 
 /// 可测形态：连接可注入（`None` 表示 sessions.db 不可用）。
@@ -191,8 +224,12 @@ fn receipt_with(conn: Option<&Connection>, session: &str, window: &Window, limit
             "detail": format!("无法以只读方式打开 {}", db_path().display()),
         })),
         Some(c) => {
-            if let Ok(meta) = session_row(c, session) {
-                session_meta = meta;
+            match session_row(c, session) {
+                Ok(meta) => session_meta = meta,
+                Err(error) => gaps.push(json!({
+                    "code": "session_meta_unreadable",
+                    "detail": format!("读取会话元信息失败：{error}"),
+                })),
             }
             match message_rows(c, session) {
                 Err(e) => gaps.push(json!({
@@ -222,10 +259,8 @@ fn receipt_with(conn: Option<&Connection>, session: &str, window: &Window, limit
                                 if let Some(ms) = row.elapsed_ms.filter(|v| *v >= 0) {
                                     tool_ms += ms as u64;
                                 }
-                                if checks.len() < MAX_CHECKS {
-                                    if let Some(check) = verification_check(&row) {
-                                        checks.push(check);
-                                    }
+                                if let Some(check) = verification_check(&row) {
+                                    checks.push(check);
                                 }
                             }
                             _ => {}
@@ -237,7 +272,9 @@ fn receipt_with(conn: Option<&Connection>, session: &str, window: &Window, limit
     }
 
     // ── 2) 文件改动（按会话精确归因，再按时间窗裁剪）─────────────────────
-    let changes: Vec<Value> = crate::tools::file_change::list_file_changes_for(session, MAX_ITEMS)
+    let change_rows = crate::tools::file_change::list_file_changes_for(session, MAX_ITEMS);
+    let changes_truncated = change_rows.len() == MAX_ITEMS;
+    let changes: Vec<Value> = change_rows
         .into_iter()
         .filter(|c| window.contains(Utc.timestamp_opt(c.ts, 0).single().unwrap_or_else(Utc::now)))
         .take(limit)
@@ -253,17 +290,34 @@ fn receipt_with(conn: Option<&Connection>, session: &str, window: &Window, limit
         })
         .collect();
 
-    // ── 3) 产物（并回查磁盘是否还在——不假设「登记过就等于还在」）──────────
-    let (artifact_rows, _has_more, _) =
+    // ── 3) 产物（回查磁盘与内容哈希——登记过 / ok:true 都不等于已交付）─────
+    let (artifact_rows, artifacts_truncated, _) =
         crate::tools::file_change::list_artifacts(session, None, MAX_ITEMS);
     let mut present = 0u64;
     let mut missing_paths: Vec<String> = Vec::new();
     let artifacts: Vec<Value> = artifact_rows
         .into_iter()
         .filter(|a| window.contains(Utc.timestamp_opt(a.ts, 0).single().unwrap_or_else(Utc::now)))
-        .take(limit)
         .map(|a| {
-            let on_disk = std::path::Path::new(&a.path).is_file();
+            let path = std::path::Path::new(&a.path);
+            let on_disk = path.is_file();
+            let actual_size = std::fs::metadata(path)
+                .ok()
+                .filter(|metadata| metadata.is_file())
+                .map(|metadata| metadata.len());
+            let actual_sha256 = crate::tools::file_change::sha256_of(&a.path);
+            let validation_error = if on_disk && actual_size.is_some_and(|size| size > 0) {
+                crate::tools::ooxml::validate_office_container(path)
+                    .err()
+                    .map(|error| error.to_string())
+            } else {
+                None
+            };
+            let hash_matches = on_disk
+                && matches!(
+                    (a.sha256.as_deref(), actual_sha256.as_deref()),
+                    (Some(expected), Some(actual)) if expected == actual
+                );
             if on_disk {
                 present += 1;
             } else {
@@ -277,12 +331,27 @@ fn receipt_with(conn: Option<&Connection>, session: &str, window: &Window, limit
                 "size": a.size,
                 "ts": a.ts,
                 "present": on_disk,
+                "actualSize": actual_size,
+                "validationError": validation_error,
+                "registeredSha256": a.sha256,
+                "actualSha256": actual_sha256,
+                "hashMatches": hash_matches,
             })
         })
         .collect();
 
     // ── 4) 用量（harness 台账；关闭时不编造）──────────────────────────────
     let (ledger, ledger_available) = ledger_budget(session, window);
+    if ledger
+        .get("truncated")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+    {
+        gaps.push(json!({
+            "code": "usage_window_maybe_incomplete",
+            "detail": "harness 仅扫描最近 50 条运行，更早运行未纳入，当前时间窗可能漏计",
+        }));
+    }
     if !ledger_available {
         gaps.push(json!({
             "code": "usage_ledger_unavailable",
@@ -292,6 +361,44 @@ fn receipt_with(conn: Option<&Connection>, session: &str, window: &Window, limit
 
     // ── 5) 验证状态（证据优先：没有命令记录就是 unverified）────────────────
     let (status, verified_count) = verification_status(&checks);
+    let acceptance = crate::session::acceptance::get(
+        session,
+        &window_key(window.since, window.until),
+    );
+    let verification_attested = !checks.is_empty()
+        && checks
+            .iter()
+            .all(|check| check["exitCode"].as_i64() == Some(0));
+    let delivery = reconcile_delivery(
+        &artifacts,
+        artifacts_truncated,
+        status,
+        verification_attested,
+    );
+    // 终态只做「三选一」，且人工接受**永远不等于验证通过**：
+    // verified 只看机器证据；accepted_unverified 单独一档；其余 unverified / failed。
+    let terminal_status = if status == "passed"
+        && delivery.get("status").and_then(Value::as_str) == Some("delivered")
+    {
+        "verified"
+    } else if acceptance.is_some() {
+        "accepted_unverified"
+    } else if status == "failed" {
+        "failed"
+    } else {
+        "unverified"
+    };
+    let artifacts: Vec<Value> = artifacts.into_iter().take(limit).collect();
+    let total_checks = checks.len();
+    let checks_truncated = total_checks > MAX_CHECKS;
+    if checks_truncated {
+        gaps.push(json!({
+            "code": "verification_checks_truncated",
+            "count": total_checks - MAX_CHECKS,
+            "detail": "验证裁决已统计全部检查，展示列表仅保留最早 50 条",
+        }));
+        checks.truncate(MAX_CHECKS);
+    }
     if checks.is_empty() {
         gaps.push(json!({
             "code": "no_verification",
@@ -320,11 +427,39 @@ fn receipt_with(conn: Option<&Connection>, session: &str, window: &Window, limit
             "detail": "产物台账里有登记，但文件已不在磁盘（被移动 / 删除 / 由外部清理）",
         }));
     }
-    if changes.is_empty() && artifacts.is_empty() && tool_calls == 0 {
+    if changes_truncated {
+        gaps.push(json!({
+            "code": "changes_maybe_truncated",
+            "detail": "文件改动先按最近 200 条裁剪再套时间窗，窗口内可能存在未返回的旧改动",
+        }));
+    }
+    if artifacts_truncated {
+        gaps.push(json!({
+            "code": "artifacts_maybe_truncated",
+            "detail": "产物先按最近 200 条裁剪再套时间窗，窗口内可能存在未返回的旧产物",
+        }));
+    }
+    if changes.is_empty()
+        && artifacts.is_empty()
+        && tool_calls == 0
+        && !changes_truncated
+        && !artifacts_truncated
+    {
         gaps.push(json!({
             "code": "no_deliverables",
             "detail": "本回合没有文件改动、产物或工具调用（纯对话）",
         }));
+    }
+    if let Some(reasons) = delivery["reasons"].as_array() {
+        for reason in reasons {
+            let code = reason["code"].as_str().unwrap_or_default();
+            let already_covered =
+                matches!(code, "artifact_missing" | "artifact_evidence_truncated")
+                    || (code == "verification_not_passed" && checks.is_empty());
+            if !already_covered {
+                gaps.push(reason.clone());
+            }
+        }
     }
 
     json!({
@@ -350,14 +485,22 @@ fn receipt_with(conn: Option<&Connection>, session: &str, window: &Window, limit
             "thinkingChars": thinking_chars,
             "toolMs": tool_ms,
             "changes": changes.len(),
+            "changesTruncated": changes_truncated,
             "artifacts": artifacts.len(),
+            "artifactsTruncated": artifacts_truncated,
             "artifactsPresent": present,
         },
         "changes": changes,
         "artifacts": artifacts,
+        "delivery": delivery,
+        // Q2：人工「接受（未验证）」——独立字段，绝不并入 delivery / verification。
+        "acceptance": acceptance,
+        "terminalStatus": terminal_status,
         "verification": {
             "status": status,
             "passedChecks": verified_count,
+            "totalChecks": total_checks,
+            "truncated": checks_truncated,
             "checks": checks,
         },
         "budget": ledger,
@@ -394,6 +537,7 @@ struct MsgRow {
     thinking: Option<String>,
     tool_name: Option<String>,
     tool_input: Option<String>,
+    tool_output: Option<String>,
     elapsed_ms: Option<i64>,
     tool_ok: Option<i64>,
     timestamp: String,
@@ -401,7 +545,7 @@ struct MsgRow {
 
 fn message_rows(conn: &Connection, session: &str) -> rusqlite::Result<Vec<MsgRow>> {
     let mut stmt = conn.prepare(
-        "SELECT role, thinking, tool_name, tool_input, elapsed_ms, tool_ok, timestamp
+        "SELECT role, thinking, tool_name, tool_input, tool_output, elapsed_ms, tool_ok, timestamp
          FROM session_messages WHERE session_id = ?1 ORDER BY id ASC",
     )?;
     let rows = stmt.query_map([session], |r| {
@@ -410,12 +554,13 @@ fn message_rows(conn: &Connection, session: &str) -> rusqlite::Result<Vec<MsgRow
             thinking: r.get::<_, Option<String>>(1)?,
             tool_name: r.get::<_, Option<String>>(2)?,
             tool_input: r.get::<_, Option<String>>(3)?,
-            elapsed_ms: r.get::<_, Option<i64>>(4)?,
-            tool_ok: r.get::<_, Option<i64>>(5)?,
-            timestamp: r.get::<_, String>(6)?,
+            tool_output: r.get::<_, Option<String>>(4)?,
+            elapsed_ms: r.get::<_, Option<i64>>(5)?,
+            tool_ok: r.get::<_, Option<i64>>(6)?,
+            timestamp: r.get::<_, String>(7)?,
         })
     })?;
-    Ok(rows.filter_map(Result::ok).collect())
+    rows.collect()
 }
 
 /// 时间戳不可解析时**保留**该行：丢掉证据比留一条不精确的证据更危险。
@@ -424,6 +569,86 @@ fn in_window(timestamp: &str, window: &Window) -> bool {
         Ok(dt) => window.contains(dt.with_timezone(&Utc)),
         Err(_) => true,
     }
+}
+
+fn command_text(input: &str) -> String {
+    if let Ok(value) = serde_json::from_str::<Value>(input) {
+        for key in ["command", "cmd", "code", "data", "input"] {
+            if let Some(command) = value.get(key).and_then(Value::as_str) {
+                return command.to_string();
+            }
+        }
+    }
+    input.to_string()
+}
+
+fn executable_token(token: &str) -> &str {
+    let token = token.trim_matches(|ch| ch == '\'' || ch == '"');
+    let leaf = token.rsplit(['/', '\\']).next().unwrap_or(token);
+    leaf.strip_suffix(".exe").unwrap_or(leaf)
+}
+
+fn segment_invokes_verifier(segment: &str) -> bool {
+    let tokens: Vec<&str> = segment.split_whitespace().collect();
+    let mut start = 0usize;
+    while start < tokens.len() {
+        let token = executable_token(tokens[start]);
+        if matches!(token, "command" | "env" | "time" | "nohup" | "cross-env")
+            || (token.contains('=') && !token.starts_with('-'))
+        {
+            start += 1;
+            continue;
+        }
+        break;
+    }
+    let actual = &tokens[start..];
+    VERIFY_HINTS.iter().any(|hint| {
+        let expected: Vec<&str> = hint.split_whitespace().collect();
+        actual.len() >= expected.len()
+            && expected.iter().enumerate().all(|(index, expected)| {
+                let token = executable_token(actual[index]);
+                token == *expected
+                    || (*expected == "test" && token.starts_with("test:"))
+            })
+    })
+}
+
+fn has_verification_invocation(input: &str) -> bool {
+    let command = command_text(input);
+    let command = command.trim();
+    // 管道、分号与多行脚本的进程退出码只代表末尾命令，不能给其中的验证命令背书。
+    if command.contains('|') || command.contains(';') || command.contains(['\r', '\n']) {
+        return false;
+    }
+    command.split("&&").any(segment_invokes_verifier)
+}
+
+fn process_exit_code(row: &MsgRow) -> Option<i32> {
+    let output = row.tool_output.as_deref()?.trim();
+    if let Some(start) = output.find("[exit ") {
+        return output[start + "[exit ".len()..]
+            .split(']')
+            .next()?
+            .trim()
+            .parse::<i32>()
+            .ok();
+    }
+    output.split("exitCode=").nth(1)?.split_whitespace().next()?.trim().parse::<i32>().ok()
+}
+
+fn verification_success(row: &MsgRow) -> Option<bool> {
+    if row.tool_ok == Some(0) {
+        return Some(false);
+    }
+    if let Some(exit_code) = process_exit_code(row) {
+        return Some(exit_code == 0);
+    }
+    // terminal 的 input 成功只代表写入 PTY，不能证明命令已经跑完。
+    if row.tool_name.as_deref() == Some("terminal") {
+        return None;
+    }
+    // 兼容展示区：旧记录沿用工具成败标记；交付裁决另要求 exitCode=0，不采信该自述。
+    row.tool_ok.map(|ok| ok != 0)
 }
 
 /// 一条工具行是否构成「验证命令」；构成则返回可展示的检查项。
@@ -436,18 +661,14 @@ fn verification_check(row: &MsgRow) -> Option<Value> {
     if input.is_empty() {
         return None;
     }
-    let lower = input.to_lowercase();
-    if !VERIFY_HINTS.iter().any(|h| lower.contains(h)) {
+    if !has_verification_invocation(input) {
         return None;
     }
     Some(json!({
         "tool": tool,
         "command": truncate_chars(input, MAX_COMMAND_CHARS),
-        "ok": match row.tool_ok {
-            Some(0) => Some(false),
-            Some(_) => Some(true),
-            None => None,
-        },
+        "ok": verification_success(row),
+        "exitCode": process_exit_code(row),
         "elapsedMs": row.elapsed_ms.filter(|v| *v >= 0).unwrap_or(0),
     }))
 }
@@ -477,6 +698,135 @@ fn verification_status(checks: &[Value]) -> (&'static str, u64) {
     }
 }
 
+fn push_delivery_reason(
+    reasons: &mut Vec<Value>,
+    code: &str,
+    detail: impl Into<String>,
+    paths: Vec<String>,
+) {
+    let count = paths.len();
+    let mut reason = json!({ "code": code, "detail": detail.into() });
+    if !paths.is_empty() {
+        reason["paths"] = json!(paths);
+        reason["count"] = json!(count);
+    }
+    reasons.push(reason);
+}
+
+/// 交付唯一裁决：登记账本、当前文件/哈希与机器验证必须同时对齐。
+/// 输入只含本函数上方从台账与磁盘现算的事实，不读取 artifact.kind 或助手文本。
+fn reconcile_delivery(
+    artifacts: &[Value],
+    artifacts_truncated: bool,
+    verification_status: &str,
+    verification_attested: bool,
+) -> Value {
+    let mut reasons = Vec::new();
+    if artifacts.is_empty() {
+        push_delivery_reason(
+            &mut reasons,
+            "artifact_ledger_missing",
+            "产物台账没有记录，不能仅凭工具成功或助手自述宣布交付",
+            Vec::new(),
+        );
+    }
+
+    let mut missing = Vec::new();
+    let mut empty = Vec::new();
+    let mut invalid = Vec::new();
+    let mut hash_unrecorded = Vec::new();
+    let mut hash_mismatch = Vec::new();
+    for artifact in artifacts {
+        let path = artifact["path"].as_str().unwrap_or_default().to_string();
+        if artifact["present"] != true {
+            missing.push(path.clone());
+        }
+        if artifact["actualSize"].as_u64() == Some(0) {
+            empty.push(path.clone());
+        }
+        if artifact["validationError"].as_str().is_some() {
+            invalid.push(path.clone());
+        }
+        match (
+            artifact["registeredSha256"].as_str(),
+            artifact["actualSha256"].as_str(),
+        ) {
+            (None, _) => hash_unrecorded.push(path),
+            (Some(_), None) => hash_mismatch.push(path),
+            (Some(expected), Some(actual)) if expected != actual => hash_mismatch.push(path),
+            _ => {}
+        }
+    }
+    if !missing.is_empty() {
+        push_delivery_reason(
+            &mut reasons,
+            "artifact_missing",
+            "已登记产物未在磁盘上找到",
+            missing,
+        );
+    }
+    if !empty.is_empty() {
+        push_delivery_reason(
+            &mut reasons,
+            "artifact_empty",
+            "已登记产物是空文件，不能视为完成写入",
+            empty,
+        );
+    }
+    if !invalid.is_empty() {
+        push_delivery_reason(
+            &mut reasons,
+            "artifact_invalid",
+            "产物未通过既有 Office/PDF 容器校验，详细错误见 validationError",
+            invalid,
+        );
+    }
+    if !hash_unrecorded.is_empty() {
+        push_delivery_reason(
+            &mut reasons,
+            "artifact_hash_unrecorded",
+            "产物台账缺少登记时 SHA256，无法对账",
+            hash_unrecorded,
+        );
+    }
+    if !hash_mismatch.is_empty() {
+        push_delivery_reason(
+            &mut reasons,
+            "artifact_hash_mismatch",
+            "产物当前 SHA256 与登记值不一致，或文件不可读",
+            hash_mismatch,
+        );
+    }
+    if artifacts_truncated {
+        push_delivery_reason(
+            &mut reasons,
+            "artifact_evidence_truncated",
+            "产物证据超过读取上限，无法完整对账",
+            Vec::new(),
+        );
+    }
+    if verification_status != "passed" {
+        reasons.push(json!({
+            "code": "verification_not_passed",
+            "detail": format!("对外验证状态为 {verification_status}，不是 passed"),
+            "status": verification_status,
+            "count": 1,
+        }));
+    } else if !verification_attested {
+        reasons.push(json!({
+            "code": "verification_unattested",
+            "detail": "验证记录缺少明确的进程退出码 0，工具或组件自述不能作为交付证据",
+            "status": verification_status,
+            "count": 1,
+        }));
+    }
+
+    json!({
+        "status": if reasons.is_empty() { "delivered" } else { "not_delivered" },
+        "reasons": reasons,
+    })
+}
+
 /// 从 harness 台账取本会话（及时间窗内）的 token / 模型 / 策略。
 ///
 /// 返回 `(json, 台账是否可用)`；台账关闭时返回全 null，绝不编造用量。
@@ -495,7 +845,7 @@ fn ledger_budget(session: &str, window: &Window) -> (Value, bool) {
             false,
         );
     };
-    let Ok((runs, _truncated)) = l.query(Some(session), None, 50) else {
+    let Ok((runs, truncated)) = l.query(Some(session), None, 50) else {
         return (
             json!({
                 "available": false,
@@ -543,6 +893,7 @@ fn ledger_budget(session: &str, window: &Window) -> (Value, bool) {
             "model": last_model,
             "policy": last_policy,
             "runsElapsedMs": elapsed,
+            "truncated": truncated,
         }),
         true,
     )
@@ -747,6 +1098,350 @@ mod tests {
         assert!(
             !paths.contains(&"theirs.txt"),
             "其它会话的改动不得混入: {paths:?}"
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn verification_uses_process_exit_and_never_drops_checks_after_display_cap() {
+        let (dir, path) = temp_db();
+        let mut mgr = SessionManager::new(&path);
+        mgr.init().unwrap();
+        let sk = format!("rcpt-many-checks-{}", uuid::Uuid::new_v4());
+        for index in 0..=MAX_CHECKS {
+            mgr.append_tool_message(
+                &sk,
+                "shell_exec",
+                "cargo test",
+                &if index == MAX_CHECKS {
+                    "[exit 1]".to_string()
+                } else {
+                    "[exit 0]".to_string()
+                },
+                Some(5),
+                Some(true),
+                "2026-10-25T10:00:00Z",
+            )
+            .unwrap();
+        }
+        let conn = Connection::open(&path).unwrap();
+        let out = receipt_with(Some(&conn), &sk, &Window::default(), 50);
+        assert_eq!(out["verification"]["status"], "failed");
+        assert_eq!(out["verification"]["passedChecks"], MAX_CHECKS);
+        assert_eq!(out["verification"]["totalChecks"], MAX_CHECKS + 1);
+        assert_eq!(out["verification"]["truncated"], true);
+        assert_eq!(out["verification"]["checks"].as_array().unwrap().len(), MAX_CHECKS);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn verification_intent_rejects_echo_and_ambiguous_pipelines() {
+        assert!(has_verification_invocation("cargo test --workspace"));
+        assert!(has_verification_invocation("npm run test:unit"));
+        assert!(has_verification_invocation(r#"{"command":"cargo test"}"#));
+        assert!(!has_verification_invocation("echo cargo test"));
+        assert!(!has_verification_invocation("printf 'cargo test'"));
+        assert!(!has_verification_invocation("cargo test | tail -5"));
+    }
+
+    #[test]
+    fn invalid_window_is_rejected_and_until_is_exclusive() {
+        let out = task_receipt(&json!({"sessionKey":"s", "since":"not-a-time"}));
+        assert_eq!(out["ok"], false);
+        assert_eq!(out["code"], "INVALID_REQUEST");
+        let until = parse_bound(Some(&json!("2026-10-25T10:00:00Z"))).unwrap();
+        let window = Window {
+            since: None,
+            until: Some(until),
+        };
+        assert!(!window.contains(until));
+    }
+
+    #[test]
+    fn delivery_requires_registered_matching_artifacts_and_passed_verification() {
+        let (dir, path) = temp_db();
+        let mut mgr = SessionManager::new(&path);
+        mgr.init().unwrap();
+        let good = format!("rcpt-delivery-good-{}", uuid::Uuid::new_v4());
+        let mismatch = format!("rcpt-delivery-mismatch-{}", uuid::Uuid::new_v4());
+        let unrecorded_hash = format!("rcpt-delivery-unrecorded-hash-{}", uuid::Uuid::new_v4());
+        let unregistered = format!("rcpt-delivery-unregistered-{}", uuid::Uuid::new_v4());
+        let unverified = format!("rcpt-delivery-unverified-{}", uuid::Uuid::new_v4());
+        for sk in [&good, &mismatch, &unrecorded_hash, &unregistered] {
+            mgr.append_tool_message(
+                sk,
+                "shell_exec",
+                "cargo test",
+                "[exit 0]",
+                Some(5),
+                Some(true),
+                "2026-10-25T10:00:00Z",
+            )
+            .unwrap();
+        }
+
+        let good_file = dir.join("good.txt");
+        std::fs::write(&good_file, "good").unwrap();
+        crate::tools::file_change::record_artifact_with_session(
+            &good,
+            &good_file.to_string_lossy(),
+            "delivered",
+        );
+
+        let mismatch_file = dir.join("mismatch.txt");
+        std::fs::write(&mismatch_file, "before").unwrap();
+        crate::tools::file_change::record_artifact_with_session(
+            &mismatch,
+            &mismatch_file.to_string_lossy(),
+            "delivered",
+        );
+        std::fs::write(&mismatch_file, "after").unwrap();
+
+        let unrecorded_file = dir.join("unrecorded.txt");
+        crate::tools::file_change::record_artifact_with_session(
+            &unrecorded_hash,
+            &unrecorded_file.to_string_lossy(),
+            "delivered",
+        );
+        std::fs::write(&unrecorded_file, "created after registration").unwrap();
+
+        let unverified_file = dir.join("unverified.txt");
+        std::fs::write(&unverified_file, "unverified").unwrap();
+        crate::tools::file_change::record_artifact_with_session(
+            &unverified,
+            &unverified_file.to_string_lossy(),
+            "delivered",
+        );
+
+        let conn = Connection::open(&path).unwrap();
+        let delivered = receipt_with(Some(&conn), &good, &Window::default(), 50);
+        assert_eq!(delivered["delivery"]["status"], "delivered");
+        assert_eq!(delivered["delivery"]["reasons"], json!([]));
+        assert_eq!(delivered["artifacts"][0]["hashMatches"], true);
+
+        let changed = receipt_with(Some(&conn), &mismatch, &Window::default(), 50);
+        assert_eq!(changed["delivery"]["status"], "not_delivered");
+        assert!(changed["delivery"]["reasons"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|reason| reason["code"] == "artifact_hash_mismatch"));
+
+        let no_hash = receipt_with(Some(&conn), &unrecorded_hash, &Window::default(), 50);
+        assert_eq!(no_hash["delivery"]["status"], "not_delivered");
+        assert!(no_hash["delivery"]["reasons"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|reason| reason["code"] == "artifact_hash_unrecorded"));
+
+        let no_ledger = receipt_with(Some(&conn), &unregistered, &Window::default(), 50);
+        assert_eq!(no_ledger["delivery"]["status"], "not_delivered");
+        assert!(no_ledger["delivery"]["reasons"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|reason| reason["code"] == "artifact_ledger_missing"));
+
+        let no_verification = receipt_with(Some(&conn), &unverified, &Window::default(), 50);
+        assert_eq!(no_verification["delivery"]["status"], "not_delivered");
+        assert!(no_verification["delivery"]["reasons"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|reason| reason["code"] == "verification_not_passed"));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn delivery_rejects_self_reported_verification_without_process_exit_code() {
+        let (dir, path) = temp_db();
+        let mut mgr = SessionManager::new(&path);
+        mgr.init().unwrap();
+        let sk = format!("rcpt-delivery-self-report-{}", uuid::Uuid::new_v4());
+        let artifact = dir.join("self-report.txt");
+        std::fs::write(&artifact, "payload").unwrap();
+        crate::tools::file_change::record_artifact_with_session(
+            &sk,
+            &artifact.to_string_lossy(),
+            "delivered",
+        );
+        mgr.append_tool_message(
+            &sk,
+            "shell_exec",
+            "cargo test",
+            "ok",
+            Some(5),
+            Some(true),
+            "2026-10-25T10:00:00Z",
+        )
+        .unwrap();
+
+        let conn = Connection::open(&path).unwrap();
+        let out = receipt_with(Some(&conn), &sk, &Window::default(), 50);
+        assert_eq!(
+            out["verification"]["status"], "passed",
+            "旧记录口径保持兼容"
+        );
+        assert_eq!(out["delivery"]["status"], "not_delivered");
+        assert!(out["delivery"]["reasons"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|reason| reason["code"] == "verification_unattested"));
+        crate::tools::file_change::clear_artifacts(&sk);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn delivery_rejects_empty_artifact_with_matching_hash() {
+        let (dir, path) = temp_db();
+        let mut mgr = SessionManager::new(&path);
+        mgr.init().unwrap();
+        let sk = format!("rcpt-delivery-empty-{}", uuid::Uuid::new_v4());
+        let artifact = dir.join("empty.txt");
+        std::fs::write(&artifact, "").unwrap();
+        crate::tools::file_change::record_artifact_with_session(
+            &sk,
+            &artifact.to_string_lossy(),
+            "delivered",
+        );
+        mgr.append_tool_message(
+            &sk,
+            "shell_exec",
+            "cargo test",
+            "[exit 0]",
+            Some(5),
+            Some(true),
+            "2026-10-25T10:00:00Z",
+        )
+        .unwrap();
+
+        let conn = Connection::open(&path).unwrap();
+        let out = receipt_with(Some(&conn), &sk, &Window::default(), 50);
+        assert_eq!(out["artifacts"][0]["hashMatches"], true);
+        assert_eq!(out["delivery"]["status"], "not_delivered");
+        assert!(out["delivery"]["reasons"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|reason| reason["code"] == "artifact_empty"));
+        crate::tools::file_change::clear_artifacts(&sk);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn delivery_rejects_fake_office_artifact_with_matching_hash() {
+        let (dir, path) = temp_db();
+        let mut mgr = SessionManager::new(&path);
+        mgr.init().unwrap();
+        let sk = format!("rcpt-delivery-invalid-office-{}", uuid::Uuid::new_v4());
+        let artifact = dir.join("fake.pdf");
+        std::fs::write(&artifact, "not a pdf").unwrap();
+        crate::tools::file_change::record_artifact_with_session(
+            &sk,
+            &artifact.to_string_lossy(),
+            "delivered",
+        );
+        mgr.append_tool_message(
+            &sk,
+            "shell_exec",
+            "cargo test",
+            "[exit 0]",
+            Some(5),
+            Some(true),
+            "2026-10-25T10:00:00Z",
+        )
+        .unwrap();
+
+        let conn = Connection::open(&path).unwrap();
+        let out = receipt_with(Some(&conn), &sk, &Window::default(), 50);
+        assert_eq!(out["artifacts"][0]["hashMatches"], true);
+        assert_eq!(out["delivery"]["status"], "not_delivered");
+        assert!(out["delivery"]["reasons"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|reason| reason["code"] == "artifact_invalid"));
+        crate::tools::file_change::clear_artifacts(&sk);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn delivery_truncated_artifact_evidence_cannot_pass() {
+        let (dir, path) = temp_db();
+        let mut mgr = SessionManager::new(&path);
+        mgr.init().unwrap();
+        let sk = format!("rcpt-delivery-truncated-{}", uuid::Uuid::new_v4());
+        mgr.append_tool_message(
+            &sk,
+            "shell_exec",
+            "cargo test",
+            "[exit 0]",
+            Some(5),
+            Some(true),
+            "2026-10-25T10:00:00Z",
+        )
+        .unwrap();
+        for index in 0..=MAX_ITEMS {
+            let artifact = dir.join(format!("artifact-{index}.txt"));
+            std::fs::write(&artifact, "payload").unwrap();
+            crate::tools::file_change::record_artifact_with_session(
+                &sk,
+                &artifact.to_string_lossy(),
+                "delivered",
+            );
+        }
+
+        let conn = Connection::open(&path).unwrap();
+        let out = receipt_with(Some(&conn), &sk, &Window::default(), 50);
+        assert_eq!(out["counts"]["artifactsTruncated"], true);
+        assert_eq!(out["delivery"]["status"], "not_delivered");
+        assert!(out["delivery"]["reasons"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|reason| reason["code"] == "artifact_evidence_truncated"));
+        crate::tools::file_change::clear_artifacts(&sk);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn delivery_missing_artifact_is_not_delivered_even_when_verification_passed() {
+        let (dir, path) = temp_db();
+        let mut mgr = SessionManager::new(&path);
+        mgr.init().unwrap();
+        let sk = format!("rcpt-delivery-missing-{}", uuid::Uuid::new_v4());
+        let artifact = dir.join("deleted-deliverable.txt");
+        std::fs::write(&artifact, "payload").unwrap();
+        crate::tools::file_change::record_artifact_with_session(
+            &sk,
+            &artifact.to_string_lossy(),
+            "delivered",
+        );
+        mgr.append_tool_message(
+            &sk,
+            "shell_exec",
+            "cargo test",
+            "[exit 0]",
+            Some(5),
+            Some(true),
+            "2026-10-25T10:00:00Z",
+        )
+        .unwrap();
+        std::fs::remove_file(&artifact).unwrap();
+
+        let conn = Connection::open(&path).unwrap();
+        let out = receipt_with(Some(&conn), &sk, &Window::default(), 50);
+        assert_eq!(out["ok"], true, "RPC 读取成功不等于交付成功");
+        assert_eq!(out["verification"]["status"], "passed");
+        assert_eq!(out["delivery"]["status"], "not_delivered");
+        let reasons = out["delivery"]["reasons"].as_array().unwrap();
+        assert!(
+            reasons
+                .iter()
+                .any(|reason| reason["code"] == "artifact_missing"),
+            "必须明确指出产物缺失：{reasons:?}"
         );
         let _ = std::fs::remove_dir_all(dir);
     }

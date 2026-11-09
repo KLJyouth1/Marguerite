@@ -158,7 +158,7 @@ fn thinking_dir() -> PathBuf {
 
 /// session key → 安全文件名（与 context/session.rs 同口径的字符白名单）。
 fn safe_key(session: &str) -> String {
-    session
+    let cleaned: String = session
         .chars()
         .map(|c| {
             if c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.' {
@@ -167,18 +167,45 @@ fn safe_key(session: &str) -> String {
                 '_'
             }
         })
-        .collect()
+        .collect();
+    if cleaned == session {
+        return cleaned;
+    }
+    let digest = crate::context::prefix_guard::sha256_hex(session);
+    format!("{}-{}", cleaned, &digest[..16])
 }
 
 fn path_for(session: &str) -> PathBuf {
     thinking_dir().join(format!("{}.json", safe_key(session)))
 }
 
+fn legacy_path_for(session: &str) -> PathBuf {
+    let cleaned: String = session
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    thinking_dir().join(format!("{cleaned}.json"))
+}
+
 /// 读取会话思考偏好（不存在返回 None；文件损坏按 None 处理并告警——
 /// 思考档位缺失只降级为自适应，不阻断对话）。
 pub fn load(session: &str) -> Option<SessionThinkingPrefs> {
-    let path = path_for(session);
-    match std::fs::read_to_string(&path) {
+    let current = path_for(session);
+    if current.exists() {
+        read_from(&current)
+    } else {
+        read_from(&legacy_path_for(session))
+    }
+}
+
+fn read_from(path: &std::path::Path) -> Option<SessionThinkingPrefs> {
+    match std::fs::read_to_string(path) {
         Ok(raw) => match serde_json::from_str::<SessionThinkingPrefs>(&raw) {
             Ok(p) => Some(p),
             Err(e) => {
@@ -330,6 +357,25 @@ mod tests {
         let loaded = load(&sk).unwrap();
         assert_eq!(loaded.history.len(), HISTORY_CAP, "历史必须封顶");
 
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn session_file_names_are_injective_and_legacy_files_still_load() {
+        let _g = test_guard();
+        let dir = ensure_test_dir();
+        assert_ne!(path_for("a:b"), path_for("a_b"));
+
+        let session = "legacy:a";
+        let legacy = legacy_path_for(session);
+        std::fs::create_dir_all(thinking_dir()).unwrap();
+        std::fs::write(
+            &legacy,
+            serde_json::to_vec_pretty(&SessionThinkingPrefs::new(session)).unwrap(),
+        )
+        .unwrap();
+        assert!(load(session).is_some(), "旧文件名必须仍能读取");
+        let _ = std::fs::remove_file(legacy);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

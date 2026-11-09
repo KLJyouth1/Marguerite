@@ -23,6 +23,7 @@ from .db import connect
 from .email_templates import render_email
 from .envfile import update_env
 from .errors import ApiError
+from .multitenant.base_url import base_url_warning, cookie_secure_for_request, public_base_url
 from .storage import export_license_tiers, tier_dict
 
 router = APIRouter()
@@ -73,6 +74,10 @@ class SmtpInput(BaseModel):
     password: str = Field(default="", max_length=500)
     from_address: str = Field(default="", max_length=300)
     reply_to: str = Field(default="", max_length=300)
+
+
+class SiteInput(BaseModel):
+    site_base_url: str = Field(default="", max_length=2000)
 
 
 class PaymentInput(BaseModel):
@@ -152,9 +157,37 @@ def login(payload: LoginInput, request: Request):
     response = JSONResponse({"authenticated": True, "csrf_token": csrf, "admin_role": user["admin_role"]})
     response.set_cookie(
         COOKIE_NAME, raw_session_id, max_age=8 * 3600, httponly=True,
-        secure=settings.cookie_secure, samesite="lax", path="/",
+        secure=cookie_secure_for_request(request, settings), samesite="lax", path="/",
     )
     return response
+
+
+def site_payload(request: Request) -> dict:
+    settings = request.app.state.settings
+    return {
+        "site_base_url": settings.site_base_url,
+        "effective_base_url": public_base_url(request, settings),
+        "warning": base_url_warning(settings.site_base_url),
+        "cookie_secure": cookie_secure_for_request(request, settings),
+    }
+
+
+@router.get("/api/admin/site")
+def get_site(request: Request, _: None = Depends(require_admin)):
+    return site_payload(request)
+
+
+@router.put("/api/admin/site")
+def put_site(payload: SiteInput, request: Request, _: dict = Depends(require_roles("owner"))):
+    settings = request.app.state.settings
+    previous = settings.site_base_url
+    value = payload.site_base_url.strip().rstrip("/")
+    update_env({"SITE_BASE_URL": value})
+    settings.site_base_url = value
+    with closing(connect(settings.database_url)) as connection:
+        audit(connection, request, "site.base_url.update", "site", "updated", {"previous": previous, "current": value})
+        connection.commit()
+    return site_payload(request)
 
 
 @router.post("/api/admin/logout")
@@ -271,11 +304,11 @@ def wechat_notify_placeholder():
     payment_unavailable()
 
 
-def record_email(settings, kind: str, recipient: str, result: str, reason: str = "") -> None:
+def record_email(settings, kind: str, recipient: str, result: str, reason: str = "", base_url_snapshot: str = "") -> None:
     with closing(connect(settings.database_url)) as connection:
         connection.execute(
-            "INSERT INTO email_messages (at, type, recipient, template, result, failure_reason, retry_count, provider_message_id) VALUES (?, ?, ?, ?, ?, ?, 0, NULL)",
-            (timestamp(), kind, recipient, kind, result, reason),
+            "INSERT INTO email_messages (at, type, recipient, template, result, failure_reason, retry_count, provider_message_id, base_url_snapshot) VALUES (?, ?, ?, ?, ?, ?, 0, NULL, ?)",
+            (timestamp(), kind, recipient, kind, result, reason, base_url_snapshot),
         )
         connection.commit()
 
@@ -283,10 +316,11 @@ def record_email(settings, kind: str, recipient: str, result: str, reason: str =
 @router.post("/api/admin/email/send")
 def send_email(payload: EmailSendInput, request: Request, _: dict = Depends(require_roles("owner", "operator"))):
     settings = request.app.state.settings
+    snapshot = public_base_url(request, settings)
     host = os.environ.get("SMTP_HOST", "")
     from_address = os.environ.get("SMTP_FROM", "")
     if not host or not os.environ.get("SMTP_PORT") or not from_address:
-        record_email(settings, payload.type, payload.recipient, "failed", "SMTP_NOT_CONFIGURED")
+        record_email(settings, payload.type, payload.recipient, "failed", "SMTP_NOT_CONFIGURED", snapshot)
         raise ApiError(503, "SMTP_NOT_CONFIGURED", "SMTP 未配置，未发送邮件")
     data = dict(payload.data)
     if payload.type == "marketing":
@@ -295,9 +329,9 @@ def send_email(payload: EmailSendInput, request: Request, _: dict = Depends(requ
                 "SELECT * FROM email_consent_events WHERE email=? ORDER BY id DESC LIMIT 1", (payload.recipient,)
             ).fetchone()
         if consent is None or consent["status"] != "subscribed":
-            record_email(settings, payload.type, payload.recipient, "failed", "EMAIL_NOT_SUBSCRIBED")
+            record_email(settings, payload.type, payload.recipient, "failed", "EMAIL_NOT_SUBSCRIBED", snapshot)
             raise ApiError(422, "EMAIL_NOT_SUBSCRIBED", "收件人当前未同意营销邮件")
-        data["unsubscribe_url"] = f"{settings.site_base_url}/api/unsubscribe/{consent['unsubscribe_token']}"
+        data["unsubscribe_url"] = f"{snapshot}/api/unsubscribe/{consent['unsubscribe_token']}"
     rendered = render_email(payload.type, payload.recipient, data)
     message = EmailMessage()
     message["Subject"] = rendered["subject"]
@@ -315,9 +349,9 @@ def send_email(payload: EmailSendInput, request: Request, _: dict = Depends(requ
                 smtp.login(username, os.environ.get("SMTP_PASSWORD", ""))
             smtp.send_message(message)
     except (OSError, smtplib.SMTPException) as exc:
-        record_email(settings, payload.type, payload.recipient, "failed", type(exc).__name__)
+        record_email(settings, payload.type, payload.recipient, "failed", type(exc).__name__, snapshot)
         raise ApiError(502, "SMTP_SEND_FAILED", "SMTP 发送失败，详见发送记录") from exc
-    record_email(settings, payload.type, payload.recipient, "sent")
+    record_email(settings, payload.type, payload.recipient, "sent", base_url_snapshot=snapshot)
     return {"result": "sent"}
 
 
@@ -325,7 +359,7 @@ def send_email(payload: EmailSendInput, request: Request, _: dict = Depends(requ
 def email_logs(request: Request, _: None = Depends(require_admin)):
     with closing(connect(request.app.state.settings.database_url)) as connection:
         rows = connection.execute(
-            "SELECT id, at, type, recipient, template, result, failure_reason, retry_count, provider_message_id FROM email_messages ORDER BY id DESC LIMIT 200"
+            "SELECT id, at, type, recipient, template, result, failure_reason, retry_count, provider_message_id, base_url_snapshot FROM email_messages ORDER BY id DESC LIMIT 200"
         ).fetchall()
     return [dict(row) for row in rows]
 

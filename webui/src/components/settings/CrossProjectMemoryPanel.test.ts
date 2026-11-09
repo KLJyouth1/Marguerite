@@ -187,4 +187,16 @@ describe('CrossProjectMemoryPanel', () => {
     await waitForText(el, 'Cross-project memory unavailable')
     expect(call).not.toHaveBeenCalled()
   })
+
+  it('surfaces a behavior-timeline read failure instead of leaving a blank section', async () => {
+    const call = vi.fn(async (method: string) => {
+      if (method === 'memory.behavior.summary') throw new Error('behavior store unavailable')
+      return {}
+    })
+    const { el } = await mountPanel({ call })
+
+    const error = el.querySelector('[data-testid="cross-memory-behavior-error"]')
+    expect(error?.getAttribute('role')).toBe('alert')
+    expect(error?.textContent).toContain('behavior store unavailable')
+  })
 })

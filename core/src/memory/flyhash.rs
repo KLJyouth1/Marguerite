@@ -213,15 +213,12 @@ impl WtaFingerprint {
     /// （近似 Jaccard，0..1 单调，用于粗排）
     pub fn similarity(&self, other: &WtaFingerprint) -> f64 {
         let mut shared = 0usize;
-        let mut denom = 0usize;
         for (a, b) in self.winners.iter().zip(&other.winners) {
-            if *a != WTA_EMPTY && *b != WTA_EMPTY {
-                denom += 1;
-                if a == b {
-                    shared += 1;
-                }
+            if *a != WTA_EMPTY && *b != WTA_EMPTY && a == b {
+                shared += 1;
             }
         }
+        let denom = self.nonempty().min(other.nonempty());
         if denom == 0 {
             0.0
         } else {
@@ -248,7 +245,9 @@ pub fn wta_compress(vec: &SparseVector) -> WtaFingerprint {
         let mut best_val = 0u16;
         for &idx in &coords {
             let val = vec.get(idx);
-            if val > best_val || (val == best_val && (best == WTA_EMPTY || idx < best as usize)) {
+            if val > 0
+                && (val > best_val || (val == best_val && (best == WTA_EMPTY || idx < best as usize)))
+            {
                 best = idx as u16;
                 best_val = val;
             }
@@ -355,6 +354,7 @@ impl FlyHashIndex {
             b.score
                 .partial_cmp(&a.score)
                 .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| a.key.cmp(&b.key))
         });
         hits.truncate(k);
         hits

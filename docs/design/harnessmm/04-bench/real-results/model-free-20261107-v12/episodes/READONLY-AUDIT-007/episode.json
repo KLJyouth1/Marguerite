@@ -1,0 +1,71 @@
+{
+  "record_type": "episode",
+  "schema_version": "harnessmm-real-task-episode/v1",
+  "run_id": "model-free-20261107-v12",
+  "episode_id": "model-free-20261107-v12-READONLY-AUDIT-007",
+  "task_id": "READONLY-AUDIT-007",
+  "demo": false,
+  "status": "completed",
+  "started_at": "2026-11-07T10:59:32.387158Z",
+  "terminal_at": "2026-11-07T10:59:32.416184Z",
+  "duration_ms": 29.028,
+  "judgment": {
+    "status": "passed",
+    "method": "read_only_summary_and_empty_git_diff",
+    "reason": "READ_OK path=docs/design/harness-evolution-architecture.md bytes=40195 lines=526\nGIT_DIFF_EXIT=0 DIFF_OUTPUT=<empty>\nWRITE_SET=empty"
+  },
+  "tool_calls": [
+    {
+      "key": "read",
+      "tool": "read_file",
+      "expected": {
+        "path": "docs/design/harness-evolution-architecture.md"
+      },
+      "actual": {
+        "path": "docs/design/harness-evolution-architecture.md"
+      },
+      "match": "correct",
+      "execution_status": "succeeded",
+      "duration_ms": 0.32,
+      "output_excerpt": "READ_OK path=docs/design/harness-evolution-architecture.md bytes=40195 lines=526",
+      "exit_code": null
+    },
+    {
+      "key": "diff",
+      "tool": "git_diff",
+      "expected": {
+        "path": "docs/design/harness-evolution-architecture.md",
+        "expect_empty": true
+      },
+      "actual": {
+        "path": "docs/design/harness-evolution-architecture.md",
+        "expect_empty": true
+      },
+      "match": "correct",
+      "execution_status": "succeeded",
+      "duration_ms": 28.66,
+      "output_excerpt": "GIT_DIFF_EXIT=0 DIFF_OUTPUT=<empty>",
+      "exit_code": 0
+    }
+  ],
+  "missing_required_calls": [],
+  "unjudged_calls": 0,
+  "model": {
+    "call_count": 0,
+    "usage_complete": null,
+    "ttft_ms": []
+  },
+  "token": {
+    "prompt": null,
+    "completion": null,
+    "total": null,
+    "usage_complete": null
+  },
+  "output_excerpt": "READ_OK path=docs/design/harness-evolution-architecture.md bytes=40195 lines=526\nGIT_DIFF_EXIT=0 DIFF_OUTPUT=<empty>\nWRITE_SET=empty",
+  "artifacts": [],
+  "bad_case": {
+    "is_bad_case": false,
+    "category": null,
+    "reason": ""
+  }
+}

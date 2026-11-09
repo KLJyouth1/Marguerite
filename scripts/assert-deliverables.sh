@@ -12,11 +12,45 @@
 # 规则：
 #   - 文件不存在        → [MISSING] 非零退出
 #   - 文件存在但为空    → [EMPTY]   非零退出
+#   - 路径是目录        → [NOT-A-FILE] 非零退出（本闸只验收具名文件）
 #   - 全部存在且非空    → [OK] + 退出码 0
 #
 # 配合 AGENTS.md §8：在 present_files / 声称「已交付」之前必须先过此闸。
 # =============================================================================
 set -o pipefail
+
+self_test() {
+  tmp=$(mktemp -d)
+  mkdir "$tmp/empty-dir"
+  : > "$tmp/empty-file"
+  printf 'ok\n' > "$tmp/nonempty-file"
+  rc=0
+  echo "SELFTEST_FIXTURE=$tmp"
+  if "$0" "$tmp/empty-dir"; then
+    echo "[SELFTEST FAIL] empty directory was accepted as a deliverable"
+    rc=1
+  else
+    echo "[SELFTEST OK] empty directory rejected"
+  fi
+  if "$0" "$tmp/empty-file"; then
+    echo "[SELFTEST FAIL] empty file was accepted"
+    rc=1
+  else
+    echo "[SELFTEST OK] empty file rejected"
+  fi
+  if "$0" "$tmp/nonempty-file"; then
+    echo "[SELFTEST OK] nonempty file accepted"
+  else
+    echo "[SELFTEST FAIL] nonempty file was rejected"
+    rc=1
+  fi
+  return "$rc"
+}
+
+if [ "${1:-}" = "--self-test" ]; then
+  self_test
+  exit $?
+fi
 
 if [ "$#" -eq 0 ]; then
   echo "用法: assert-deliverables.sh <file> [<file> ...]"
@@ -29,7 +63,8 @@ for f in "$@"; do
     echo "[MISSING] $f"
     fail=1
   elif [ -d "$f" ]; then
-    echo "[OK-DIR] $f (目录)"
+    echo "[NOT-A-FILE] $f  (目录不是具名文件交付物)"
+    fail=1
   elif [ ! -s "$f" ]; then
     echo "[EMPTY]   $f  (存在但 0 字节)"
     fail=1

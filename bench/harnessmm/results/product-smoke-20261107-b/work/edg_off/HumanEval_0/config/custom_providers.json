@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "providers": [
+    {
+      "id": "local-edg-bench",
+      "label": "Local EDG bench",
+      "protocol": "custom",
+      "baseUrl": "http://127.0.0.1:50984",
+      "models": [
+        "qwen3:4b"
+      ],
+      "headers": {},
+      "proxy": "",
+      "timeoutSecs": 600,
+      "enabled": true,
+      "createdAt": "",
+      "updatedAt": ""
+    }
+  ]
+}

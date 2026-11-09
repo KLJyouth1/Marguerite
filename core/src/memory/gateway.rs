@@ -36,7 +36,15 @@ fn short_term() -> &'static Mutex<ShortTermMemory> {
     ST.get_or_init(|| {
         let mut m = ShortTermMemory::new(&Config::data_dir().join("marguerite_short_term.db"))
             .with_max_sessions(max_sessions_from_config());
-        let _ = m.init();
+        // init 失败后检索会诚实返回空结果，但**不能零留痕**：否则运维只看到
+        // 「记忆像不存在」，查不出是数据库打不开还是本来没有数据。
+        if let Err(error) = m.init() {
+            tracing::warn!(
+                db = %Config::data_dir().join("marguerite_short_term.db").display(),
+                error = %error,
+                "短期记忆初始化失败：本进程内的短期检索将返回空结果"
+            );
+        }
         Mutex::new(m)
     })
 }
@@ -49,7 +57,13 @@ fn long_term() -> &'static Mutex<LongTermMemory> {
     static LT: OnceLock<Mutex<LongTermMemory>> = OnceLock::new();
     LT.get_or_init(|| {
         let mut m = LongTermMemory::new(&Config::data_dir().join("marguerite_ltm_gw.db"));
-        let _ = m.init();
+        if let Err(error) = m.init() {
+            tracing::warn!(
+                db = %Config::data_dir().join("marguerite_ltm_gw.db").display(),
+                error = %error,
+                "长期记忆初始化失败：本进程内的语义检索将返回空结果"
+            );
+        }
         Mutex::new(m)
     })
 }
@@ -298,10 +312,10 @@ pub fn tiered_status(_params: &Value) -> Value {
     })
 }
 
-/// `memory.layers.status`：7 层记忆端到端审计视图（真实计数 + RPC 可达性）。
+/// `memory.layers.status`：7 层记忆 + 1 层经验的端到端审计视图（真实计数 + RPC 可达性）。
 ///
-/// sensory / short_term / long_term / recall 四层返回真实计数（本轮补齐的 RPC）；
-/// experience / behavior / cross_project 此前已暴露 RPC，此处标注可达性。
+/// sensory / short_term / long_term / recall / tiered 返回真实计数；
+/// experience / behavior / cross_project 标注已有 RPC 的可达性。
 pub fn layers_status(_params: &Value) -> Value {
     // 自动捕获开关的真实生效值（关闭后：每轮抽取 / tiered remember / 长期短期沉淀全部停写，
     // 但显式 memory.save / memory_save 仍允许）。放在这里供设置页核对「开关确实生效」。
@@ -321,6 +335,8 @@ pub fn layers_status(_params: &Value) -> Value {
         + recall().count(MemoryCategory::Feedback)
         + recall().count(MemoryCategory::Auto)
         + recall().count(MemoryCategory::Project);
+    let (tiered_sensory, tiered_short, tiered_long, _) = crate::memory::inject::tier_counts();
+    let tiered_count = tiered_sensory + tiered_short + tiered_long;
 
     let layer = |id: &str, name: &str, module: &str, rpc: &[&str], count: Option<usize>| {
         json!({
@@ -344,6 +360,7 @@ pub fn layers_status(_params: &Value) -> Value {
             layer("recall", "召回/回忆", "memory::recall", &["memory.recall.search"], Some(recall_count)),
             layer("behavior", "行为记忆", "memory::behavior", &["memory.behavior.list", "memory.behavior.summary"], None),
             layer("cross_project", "跨项目记忆", "memory::cross_project", &["memory.cross_project.search", "memory.cross_project.expand"], None),
+            layer("tiered", "分层稀疏记忆", "memory::inject", &["memory.tiered.status"], Some(tiered_count)),
         ],
     })
 }
@@ -363,12 +380,20 @@ mod tests {
     }
 
     #[test]
-    fn layers_status_marks_all_seven_reachable_after_this_round() {
+    fn layers_status_marks_all_eight_reachable() {
         let v = layers_status(&Value::Null);
         let layers = v["layers"].as_array().expect("layers 数组");
-        assert_eq!(layers.len(), 7, "7 层记忆");
-        // 本轮补齐的四层必须都有 RPC 且 reachable
-        for id in ["sensory", "short_term", "long_term", "recall"] {
+        assert_eq!(layers.len(), 8, "7 层记忆 + 1 层经验");
+        for id in [
+            "sensory",
+            "short_term",
+            "long_term",
+            "experience",
+            "recall",
+            "behavior",
+            "cross_project",
+            "tiered",
+        ] {
             let l = layers.iter().find(|l| l["id"] == id).expect(id);
             assert_eq!(l["reachable"], true, "{id} 应已暴露 RPC: {l}");
             assert!(
@@ -404,7 +429,7 @@ mod tests {
                 l["count"]
             );
         }
-        // 前端按 `settings.memoryLayers.layers.<id>` 取标签，故 7 个 id 必须齐全
+        // 前端按 `settings.memoryLayers.layers.<id>` 取标签，故 8 个 id 必须齐全
         let ids: Vec<&str> = layers.iter().filter_map(|l| l["id"].as_str()).collect();
         for expected in [
             "sensory",
@@ -414,6 +439,7 @@ mod tests {
             "recall",
             "behavior",
             "cross_project",
+            "tiered",
         ] {
             assert!(
                 ids.contains(&expected),

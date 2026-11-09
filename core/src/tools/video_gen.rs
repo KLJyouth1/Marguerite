@@ -590,7 +590,7 @@ impl ToolExecutor for VideoGenerateTool {
             "status_url":{"type":"string","description":"异步任务的状态查询地址，用 {id} 占位；留空按 /generations → /{id} 推导"},
             "status_method":{"type":"string","description":"状态查询方法：GET（默认）或 POST"},
             "poll_interval_ms":{"type":"number","description":"轮询间隔毫秒（默认 5000，范围 500–30000）"},
-            "poll_timeout_s":{"type":"number","description":"轮询总预算秒（默认 480，范围 10–900）"}
+            "poll_timeout_s":{"type":"number","description":"轮询总预算秒（默认 480，范围 1–900）"}
         },"required":["prompt"]})
     }
 
@@ -678,6 +678,12 @@ impl ToolExecutor for VideoGenerateTool {
                 }
             }
         };
+        if bytes.is_empty() {
+            return Ok(ToolResult::Error {
+                message: "上游返回了空视频内容，未创建输出文件".to_string(),
+                code: "VIDEO_GENERATE_EMPTY_RESPONSE".to_string(),
+            });
+        }
 
         let rel = args
             .get("out")

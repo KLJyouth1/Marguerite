@@ -59,11 +59,17 @@ function onOpenArtifact(path: string): void {
   if (!path) return
   // 台账 RPC：裸 path 只允许工作区根目录内的普通文件（core W3.2 越界拒绝）。
   if (!rpc.supportsMethod('artifacts.open_in_system')) return
-  void rpc.call('artifacts.open_in_system', { path }).catch((e: unknown) => {
-    // 打开失败不伪造成功，但必须让用户知道“这次没打开”——清单上的路径仍可手动复核。
-    const reason = e instanceof Error ? e.message : String(e)
-    pushToast(`打开产物失败：${reason}。可在产物清单中手动复制路径后重试。`, { tone: 'danger' })
-  })
+  void rpc.call<{ code?: number; message?: string }>('artifacts.open_in_system', { path })
+    .then((result) => {
+      if (typeof result.code === 'number' && result.code !== 0) {
+        pushToast(`打开产物失败：${result.message || 'unknown'}。可在产物清单中手动复制路径后重试。`, { tone: 'danger' })
+      }
+    })
+    .catch((e: unknown) => {
+      // 打开失败不伪造成功，但必须让用户知道“这次没打开”——清单上的路径仍可手动复核。
+      const reason = e instanceof Error ? e.message : String(e)
+      pushToast(`打开产物失败：${reason}。可在产物清单中手动复制路径后重试。`, { tone: 'danger' })
+    })
 }
 
 const reviewHint = computed(() => String(t('task.review.hint')))

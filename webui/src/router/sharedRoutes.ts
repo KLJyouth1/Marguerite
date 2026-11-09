@@ -155,7 +155,7 @@ export const sharedRoutes: RouteRecordRaw[] = [
   { path: '/engine', name: 'engine', component: EngineHealthView, meta: { title: 'Engine Health', group: 'Observe', icon: 'gauge', nav: 'primary', navOrder: 84, platforms: ['web', 'desktop'] } },
   // ── MCP 服务器 / 工具 / 插件进程独立管理页（mcp.servers.* + mcp.tools.list + plugins.mcp.*）──
   // 与 /engine 同组，navOrder 紧随其后（84.5），避免重排既有条目。
-  { path: '/mcp', name: 'mcp', component: McpView, meta: { title: 'MCP', titleKey: 'mcp.page.title', group: 'Observe', icon: 'plugin', nav: 'primary', navOrder: 84.5, navLabelKey: 'nav.mcp', platforms: ['web', 'desktop'] } },
+  { path: '/mcp', name: 'mcp', component: McpView, meta: { title: 'MCP', titleKey: 'mcp.page.title', group: 'Observe', icon: 'plugin', nav: 'primary', navOrder: 84.5, navLabelKey: 'nav.mcp', platforms: ['web', 'desktop'], keepAlive: true } },
   // ── 工具管理（tools.catalog + tools.patch.get/set）──
   // 内置工具与 MCP 工具的统一清单：搜索、来源筛选、逐项启停（下一轮生效）。
   { path: '/tools', name: 'tools', component: ToolsView, meta: { title: 'Tools', titleKey: 'tools.page.title', group: 'Operate', icon: 'boxes', nav: 'primary', navOrder: 86.5, navLabelKey: 'nav.tools', platforms: ['web', 'desktop'], keepAlive: true } },

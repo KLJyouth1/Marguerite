@@ -207,6 +207,15 @@ mod tests {
     }
 
     #[test]
+    fn resetting_master_passphrase_replaces_the_persisted_key() {
+        let _dir = tmp_dir("reset");
+        let first = set_master_passphrase("first-secret").unwrap();
+        let second = set_master_passphrase("second-secret").unwrap();
+        assert_ne!(first, second);
+        assert_eq!(load_master_key().unwrap(), second);
+    }
+
+    #[test]
     fn empty_passphrase_is_rejected() {
         let _ = tmp_dir("empty");
         assert!(set_master_passphrase("   ").is_err());

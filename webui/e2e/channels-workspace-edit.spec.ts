@@ -13,7 +13,7 @@ const NAME = 'e2e-edit-telegram'
 
 async function openChannels(page: Page, suffix = ''): Promise<void> {
   await page.goto(`${CONTROL_URL}channels${suffix}`)
-  await expect(page.locator('.conn-pill')).toBeVisible({ timeout: 15000 })
+  await expect(page.locator('.status-band__chip--conn')).toBeVisible({ timeout: 15000 })
 }
 
 test.describe.serial('channel workspace compose + edit', () => {
@@ -96,13 +96,12 @@ test.describe.serial('channel workspace compose + edit', () => {
   test('cleanup: remove the e2e channel', async ({ page }) => {
     await openChannels(page, `?channel=${NAME}`)
     const detail = page.locator('.chd')
-    if (await detail.count()) {
-      await detail.locator('.chd__remove').click()
-      await page
-        .getByRole('dialog', { name: 'Remove this channel?' })
-        .getByRole('button', { name: 'Remove' })
-        .click()
-      await expect(page.locator('.chb-ledger').getByText(NAME)).toHaveCount(0, { timeout: 15000 })
-    }
+    await expect(detail).toBeVisible({ timeout: 15000 })
+    await detail.locator('.chd__remove').click()
+    await page
+      .getByRole('dialog', { name: 'Remove this channel?' })
+      .getByRole('button', { name: 'Remove' })
+      .click()
+    await expect(page.locator('.chb-ledger').getByText(NAME)).toHaveCount(0, { timeout: 15000 })
   })
 })

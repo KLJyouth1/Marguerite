@@ -1,7 +1,7 @@
 //! 记忆层 RPC（ExperienceLedger 直连）：语义检索 / 写入 / 校验 / 删除 / 管理面列表。
 //!
 //! 数据源：`marguerite_experience.db`（SQLite，由 `ExperienceLedger` 托管）。
-//! 所有方法在台账不可用时静默降级返回空结果，不阻塞前端。
+//! 台账不可用或查询失败时返回显式错误，绝不把故障伪装成空结果或零计数。
 //!
 //! 写入治理：`memory.save` 记录 `source`（user/agent/tool/import）、`actor`、
 //! `confidence`、`status`（draft/active）；`memory.validate` / `memory.delete`
@@ -80,25 +80,40 @@ fn bot_owner(params: &Value) -> Option<String> {
 pub fn memory_search(params: &Value) -> Value {
     let query = params.get("query").and_then(Value::as_str).unwrap_or("");
     if query.is_empty() {
-        return json!({ "items": [] });
+        return json!({ "ok": true, "items": [] });
     }
     let limit = params.get("limit").and_then(Value::as_u64).unwrap_or(20) as usize;
     let owner = bot_owner(params);
-    let items = match open_ledger() {
-        Some(l) => match l.search_scoped(
-            query,
-            limit,
-            crate::bot::RecallScope::from_owner(owner.as_deref()),
-        ) {
-            Ok(list) => list.iter().map(experience_view).collect::<Vec<_>>(),
-            Err(e) => {
-                tracing::warn!(err = %e, "memory.search 失败");
-                Vec::new()
-            }
-        },
-        None => Vec::new(),
+    let ledger = match open_ledger() {
+        Some(ledger) => ledger,
+        None => {
+            return json!({
+                "ok": false,
+                "code": "MEMORY_UNAVAILABLE",
+                "message": "记忆台账不可用",
+                "items": [],
+            })
+        }
     };
-    json!({ "items": items })
+    match ledger.search_scoped(
+        query,
+        limit,
+        crate::bot::RecallScope::from_owner(owner.as_deref()),
+    ) {
+        Ok(list) => {
+            let items = list.iter().map(experience_view).collect::<Vec<_>>();
+            json!({ "ok": true, "items": items })
+        }
+        Err(e) => {
+            tracing::warn!(err = %e, "memory.search 失败");
+            json!({
+                "ok": false,
+                "code": "MEMORY_READ_FAILED",
+                "message": format!("检索记忆失败: {e}"),
+                "items": [],
+            })
+        }
+    }
 }
 
 /// `memory.save`：写入一条经验（支持自动 signature 防重复）。
@@ -228,24 +243,37 @@ pub fn memory_save(params: &Value) -> Value {
 pub fn memory_list(params: &Value) -> Value {
     let limit = params.get("limit").and_then(Value::as_u64).unwrap_or(50) as usize;
     let kind = params.get("kind").and_then(Value::as_str);
-    let items = match open_ledger() {
-        Some(l) => {
-            let res = if let Some(k) = kind {
-                l.list_by_kind(ExperienceKind::from_kind_str(k), limit)
-            } else {
-                l.list_recent(limit)
-            };
-            match res {
-                Ok(list) => list.iter().map(experience_view).collect::<Vec<_>>(),
-                Err(e) => {
-                    tracing::warn!(err = %e, "memory.list 失败");
-                    Vec::new()
-                }
-            }
+    let ledger = match open_ledger() {
+        Some(ledger) => ledger,
+        None => {
+            return json!({
+                "ok": false,
+                "code": "MEMORY_UNAVAILABLE",
+                "message": "记忆台账不可用",
+                "items": [],
+            })
         }
-        None => Vec::new(),
     };
-    json!({ "items": items })
+    let result = if let Some(kind) = kind {
+        ledger.list_by_kind(ExperienceKind::from_kind_str(kind), limit)
+    } else {
+        ledger.list_recent(limit)
+    };
+    match result {
+        Ok(list) => {
+            let items = list.iter().map(experience_view).collect::<Vec<_>>();
+            json!({ "ok": true, "items": items })
+        }
+        Err(e) => {
+            tracing::warn!(err = %e, "memory.list 失败");
+            json!({
+                "ok": false,
+                "code": "MEMORY_READ_FAILED",
+                "message": format!("读取记忆列表失败: {e}"),
+                "items": [],
+            })
+        }
+    }
 }
 
 /// `memory.entries`：管理面只读分页（`kind?` / `status?` / `limit=50` / `offset=0`）。
@@ -420,15 +448,36 @@ pub fn memory_delete(params: &Value) -> Value {
     }
 }
 
+#[derive(Debug)]
+struct ExperienceCounts {
+    total: usize,
+    pending: usize,
+    deleted: usize,
+    pitfall: usize,
+    decision: usize,
+    pattern: usize,
+}
+
+fn experience_counts(ledger: &ExperienceLedger) -> anyhow::Result<ExperienceCounts> {
+    Ok(ExperienceCounts {
+        total: ledger.count()?,
+        pending: ledger.count_pending_validation()?,
+        deleted: ledger.count_deleted()?,
+        pitfall: ledger.count_by_kind(ExperienceKind::Pitfall)?,
+        decision: ledger.count_by_kind(ExperienceKind::Decision)?,
+        pattern: ledger.count_by_kind(ExperienceKind::Pattern)?,
+    })
+}
+
 /// `memory.stats`：记忆管控面板概览（各层真实计数 + 待验证 + 已软删）。
 ///
-/// 计数全部来自真实数据源（SQLite / 各层存储），读不到时如实给 `null`/0，
-/// 不编造「看起来健康」的数字。
+/// 计数全部来自真实数据源（SQLite / 各层存储），经验计数失败时显式报错，
+/// 不编造「看起来健康」的零计数。
 pub fn memory_stats(_params: &Value) -> Value {
     let auto_capture_enabled = Config::load()
         .map(|c| c.memory.auto_capture_enabled)
         .unwrap_or(true);
-    let Some(l) = open_ledger() else {
+    let Some(ledger) = open_ledger() else {
         return json!({
             "ok": false,
             "code": "MEMORY_UNAVAILABLE",
@@ -436,11 +485,18 @@ pub fn memory_stats(_params: &Value) -> Value {
             "autoCaptureEnabled": auto_capture_enabled,
         });
     };
-    let total = l.count().unwrap_or(0);
-    let pending = l.count_pending_validation().unwrap_or(0);
-    let deleted = l.count_deleted().unwrap_or(0);
-    let validated = total.saturating_sub(pending);
-    let by_kind = |kind: ExperienceKind| l.count_by_kind(kind).unwrap_or(0);
+    let counts = match experience_counts(&ledger) {
+        Ok(counts) => counts,
+        Err(e) => {
+            return json!({
+                "ok": false,
+                "code": "MEMORY_STATS_FAILED",
+                "message": format!("读取记忆统计失败: {e}"),
+                "autoCaptureEnabled": auto_capture_enabled,
+            })
+        }
+    };
+    let validated = counts.total.saturating_sub(counts.pending);
     // 其余楼层：复用 layers_status 的真实计数（读失败时为 null）。
     let layer_counts = crate::memory::gateway::layers_status(&Value::Null);
     let mut layers = serde_json::Map::new();
@@ -454,19 +510,41 @@ pub fn memory_stats(_params: &Value) -> Value {
             }
         }
     }
-    layers.insert("experience".to_string(), json!(total));
+    layers.insert("experience".to_string(), json!(counts.total));
     json!({
         "ok": true,
-        "total": total,
+        "total": counts.total,
         "validated": validated,
-        "pendingValidation": pending,
-        "deleted": deleted,
+        "pendingValidation": counts.pending,
+        "deleted": counts.deleted,
         "byKind": {
-            "pitfall": by_kind(ExperienceKind::Pitfall),
-            "decision": by_kind(ExperienceKind::Decision),
-            "pattern": by_kind(ExperienceKind::Pattern),
+            "pitfall": counts.pitfall,
+            "decision": counts.decision,
+            "pattern": counts.pattern,
         },
         "layers": layers,
         "autoCaptureEnabled": auto_capture_enabled,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn experience_count_failures_are_not_converted_to_zero() {
+        let path = crate::tests::test_serialization::unique_temp_path("memory-count-failure")
+            .with_extension("db");
+        let mut ledger = ExperienceLedger::new(&path);
+        ledger.init().unwrap();
+        let connection = rusqlite::Connection::open(&path).unwrap();
+        connection
+            .execute_batch("DROP TABLE experience_ledger")
+            .unwrap();
+        let error = experience_counts(&ledger).unwrap_err();
+        drop(connection);
+        drop(ledger);
+        std::fs::remove_file(&path).unwrap();
+        assert!(error.to_string().contains("experience_ledger"), "{error}");
+    }
 }

@@ -190,7 +190,13 @@
             :detached="workspaceGit?.detached === true"
           >
             <template #model>
-              <ChatModelPicker variant="compact" panel-placement="below" />
+              <!-- 只读回显：对话页唯一的模型可写入口在输入框右侧。 -->
+              <ChatModelPicker
+                variant="compact"
+                panel-placement="below"
+                readonly
+                @request-edit="openComposerModelPicker"
+              />
             </template>
           </LandingHero>
           <div class="chat-landing-brand" :aria-label="t('chat.newChatBrand')">
@@ -304,6 +310,7 @@
           @resume-sandbox="resumeSandbox"
           @open-auth-settings="openAuthSettings"
           @retry-auth-failure="retryAuthFailure"
+          @resend-message="resendLastMessage"
           @replan-failed-turn="replanFromFailedTurn"
           @view-turn-logs="openTurnLogs"
           @plan-implement-current="implementCurrentPlan"
@@ -756,6 +763,8 @@
     <ChatComposer
       ref="composerRef"
       v-model="inputText"
+      v-model:selection-start="composerSelectionStart"
+      :session-key="sessionKey"
       :attachments="pendingAttachments"
       :busy-send-mode="busySendMode"
       :has-send-content="composerHasSendContent"
@@ -776,7 +785,11 @@
       :model-routing-mode="modelRoutingMode"
       :model-routing-settings-busy="modelRoutingSettingsBusy"
       :context-status="contextStatus"
+      :context-window-busy="contextWindowBusy"
       :effort="composerEffort"
+      :capability="activeModelCapability"
+      :effort-auto-upgrade="effortAutoUpgrade"
+      :effort-origin="composerEffortOrigin"
       :effort-wire-hint="effortWireHint"
       :orchestration="orchestration"
       :coding-mode-enabled="codingModeEnabled"
@@ -819,6 +832,8 @@
       @set-run-mode="setComposerRunMode"
       @set-model-routing-mode="setComposerModelRoutingMode"
       @set-effort="setComposerEffort"
+      @set-effort-auto-upgrade="setEffortAutoUpgrade"
+      @activate-context-window="activateContextWindow"
       @update-orchestration="applyOrchestrationPatch"
       @set-coding-mode-enabled="setComposerCodingModeEnabled"
       @set-collaboration-mode="setCollaborationMode"
@@ -836,8 +851,8 @@
       @open-commands="openComposerCommands"
       @open-artifacts="focusSidebarTab('artifacts')"
       @open-file-tree="focusSidebarTab('files')"
-      @open-skills="void router.push('/skills')"
-      @open-plugins="void router.push('/plugins')"
+      @manage-references="openReferenceManager"
+      @explore-references="exploreReferenceCatalog"
       @open-prompt-cache-keepalive="promptCacheKeepaliveOpen = true"
       @refresh-prompt-cache-keepalive="void refreshPromptCacheKeepaliveStatus()"
     >
@@ -881,7 +896,9 @@
       :enabled="rpc.canChooseProject"
       :session-key="sessionKey"
       :initial-path="activeWorkspace?.path"
+      :allow-default="workspaceGateOpen"
       @close="projectPickerOpen = false"
+      @use-default="allowDefaultWorkspaceForSend"
       @choose="chooseProjectPath"
     />
     </div>
@@ -1031,7 +1048,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, nextTick, ref, watch, watchEffect } from 'vue'
+import { computed, onActivated, onMounted, onUnmounted, nextTick, ref, watch, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
@@ -1126,6 +1143,12 @@ import { useChatAttachments } from '@/composables/chat/useChatAttachments'
 import { useChatCompaction } from '@/composables/chat/useChatCompaction'
 import { useChatComposerShortcuts } from '@/composables/chat/useChatComposerShortcuts'
 import { useChatDraftPersistence } from '@/composables/chat/useChatDraftPersistence'
+import { useContextRefs } from '@/composables/chat/contextRefs'
+import {
+  validateReferencesWithRpc,
+  type ReferenceCategory,
+} from '@/composables/chat/referenceCatalog'
+import { consumeComposerReturn, rememberComposerReturn } from '@/composables/chat/composerReturn'
 import { useChatElevatedMode, isApprovalBypassMode } from '@/composables/chat/useChatElevatedMode'
 import { useChatFeatureToggles } from '@/composables/chat/useChatFeatureToggles'
 import { useChatHistory } from '@/composables/chat/useChatHistory'
@@ -1169,7 +1192,10 @@ import {
 } from '@/composables/chat/useChatSessionRoute'
 import { useChatRunModePreference } from '@/composables/chat/useChatRunModePreference'
 import { useChatSessionBootstrap } from '@/composables/chat/useChatSessionBootstrap'
-import { autoSendDraftIsUnchanged } from '@/composables/chat/sessionBootstrapContract'
+import {
+  autoSendDraftIsUnchanged,
+  isTransientHistoryFailure,
+} from '@/composables/chat/sessionBootstrapContract'
 import { normalizeRunStatus, sessionRunStatus } from '@/composables/chat/useChatRunStatus'
 import {
   isSubagentCompletionMessage,
@@ -1194,6 +1220,7 @@ import { useChatStream } from '@/composables/chat/useChatStream'
 import { useComposerFloatingPreference } from '@/composables/useComposerFloatingPreference'
 import { useChatTextRendering } from '@/composables/chat/useChatTextRendering'
 import { useChatUsageWidget } from '@/composables/chat/useChatUsageWidget'
+import { patchReasoningSettings } from '@/composables/useSessions'
 import { createTurnMetricsRecorder } from '@/features/turn-summary/turnMetrics'
 import { useWorkPhase } from '@/composables/shell/useWorkPhase'
 import { useSessionArtifacts } from '@/composables/chat/useSessionArtifacts'
@@ -1251,11 +1278,20 @@ import type {
 } from '@/types/rpc'
 import type { ModelRoutingMode } from '@/types/modelRouting'
 import {
-  effortFromThinking,
   isEffortLevel,
   thinkingFromEffort,
   type EffortLevel,
 } from '@/types/effort'
+import {
+  COMPOSER_EFFORT_KEY,
+  COMPOSER_EFFORT_ORIGIN_KEY,
+  LEGACY_COMPOSER_THINKING_KEY,
+  isManualEffortOrigin,
+  readComposerEffortState,
+  type ComposerEffortOrigin,
+} from '@/composables/chat/composerEffortState'
+import { lowestSupportedEffort, supportsEffort } from '@/types/modelCapability'
+import { useLlmProfiles } from '@/composables/useLlmProfiles'
 import {
   isRecognizedSandboxRunMode,
   normalizeSandboxRunMode,
@@ -1314,6 +1350,7 @@ import {
   type ChatWorkbenchOpenDetail,
 } from '@/composables/chat/chatWorkbenchEntry'
 import { useCopyFeedback } from '@/composables/chat/useCopyFeedback'
+import { cacheHitRate } from '@/composables/usage/useUsageTotals'
 import { recordSessionNavigationDiag } from '@/utils/chat/sessionNavigationDiag'
 import {
   toolCallGroups,
@@ -1629,9 +1666,6 @@ const copySupported = shareCopyImageSupported()
 const chatElevatedMode = useChatElevatedMode({
   sessionKey,
 })
-// Persist the composer draft per session so a refresh / session switch / crash
-// before the backend accepts a send cannot silently lose typed text (issue 248).
-useChatDraftPersistence({ sessionKey, inputText })
 const {
   elevatedMode,
   effectiveElevatedMode,
@@ -1878,6 +1912,53 @@ const {
   hasPendingAttachmentWork,
   prepareAttachmentsForSend,
 } = chatAttachments
+
+const composerSelectionStart = ref(0)
+const contextRefs = useContextRefs()
+useChatDraftPersistence({
+  sessionKey,
+  inputText,
+  references: contextRefs,
+  attachments: pendingAttachments,
+  selectionStart: composerSelectionStart,
+  validateReferences: refs => validateReferencesWithRpc(rpc, refs, {
+    workspaceId: activeWorkspace.value?.id,
+    sessionKey: sessionKey.value,
+  }),
+})
+
+function openReferenceManager(category: ReferenceCategory) {
+  rememberComposerReturn({
+    fullPath: router.currentRoute.value.fullPath,
+    selectionStart: composerSelectionStart.value,
+  })
+  const path = category === 'mcp'
+    ? '/mcp'
+    : category === 'plugin'
+      ? '/plugins'
+      : category === 'artifact'
+        ? '/artifacts'
+        : '/skills'
+  void router.push(path)
+}
+
+function exploreReferenceCatalog(category: ReferenceCategory) {
+  rememberComposerReturn({
+    fullPath: router.currentRoute.value.fullPath,
+    selectionStart: composerSelectionStart.value,
+  })
+  void router.push(category === 'skill' ? '/skills?tab=community' : '/skills')
+}
+
+function restoreComposerAfterManagement() {
+  const restored = consumeComposerReturn(router.currentRoute.value.fullPath)
+  if (!restored) return
+  composerSelectionStart.value = restored.selectionStart
+  void nextTick(() => composerRef.value?.focusTextarea())
+}
+onActivated(restoreComposerAfterManagement)
+onMounted(restoreComposerAfterManagement)
+
 watch(
   [inputText, pendingAttachments],
   () => {
@@ -2117,11 +2198,11 @@ async function requestManualCompact() {
 async function requestContextRollback() {
   if (!sessionKey.value) return
   try {
-    const res = await rpc.call<{ ok?: boolean; restored?: boolean; error?: string }>('context.rollback', {
+    const res = await rpc.call<{ rolled_back?: boolean; message?: string; error?: string }>('context.rollback', {
       sessionKey: sessionKey.value,
     })
-    if (res?.error) {
-      pushToast(`上下文回滚失败：${res.error}`, { tone: 'danger' })
+    if (res?.rolled_back !== true) {
+      pushToast(`上下文回滚失败：${res?.error || res?.message || '无可用快照'}`, { tone: 'danger' })
       return
     }
     pushToast('已回滚到最近一次预压缩快照，请重新加载对话查看结果。', { tone: 'ok' })
@@ -2180,6 +2261,28 @@ const {
   loadCurrentSessionUsage,
 } = chatUsageWidget
 
+/** 输入框窗口胶囊：写入会话级 contextWindow，再用 usage.status 复读确认。 */
+const contextWindowBusy = ref(false)
+async function activateContextWindow(tokens: number) {
+  const key = sessionKey.value
+  if (!key || !Number.isFinite(tokens) || tokens <= 0 || contextWindowBusy.value) return
+  contextWindowBusy.value = true
+  try {
+    await patchReasoningSettings(key, { contextWindow: Math.floor(tokens) })
+    await loadCurrentSessionUsage()
+    const label = tokens >= 1_000_000
+      ? `${Math.round(tokens / 100_000) / 10}M`
+      : `${Math.round(tokens / 1000)}k`
+    pushToast(t('chat.contextMeter.activateDone', { window: label }), { tone: 'ok' })
+  } catch (err) {
+    pushToast(t('chat.contextMeter.activateFailed', {
+      error: err instanceof Error ? err.message : String(err),
+    }), { tone: 'danger' })
+  } finally {
+    contextWindowBusy.value = false
+  }
+}
+
 /**
  * 底部计量条：token 来自 `session.event.usage` 帧的实时累加（每次真实 LLM 调用
  * 一条），轮次按本会话已完成的回答数计。
@@ -2202,16 +2305,19 @@ const sessionUsage = computed(() => {
     cached,
     turns,
     total: input + output,
-    // 与用量页同口径：cache_read / (prompt_tokens + cache_read)，避免两处显示不同命中率。
+    // 与用量页同源：复用 `cacheHitRate`，避免两处各自算一遍分子分母。
+    //
+    // 【2026-11-08 修】原公式写死 `cached / (input + cached)`，那是**旧台账**语义
+    // （当时 prompt_tokens 只记 miss）。DeepSeek/OpenAI 的 prompt_tokens 已包含
+    // cache_read，写死旧公式会把真实 97% 显示成 49%（实测同轮 prompt=59908 /
+    // cache=58240 → 97.2% 被算成 49.3%）。判据与推导见 useUsageTotals.cacheHitRate。
     //
     // ⚠️【2026-10-29】这个百分比是**服务商侧前缀缓存**的命中率（usage 帧里 provider 回报的
     // cache_read）。智能中枢那张「三层语义缓存」卡片走的是 `cache.status`，量的是**本地**
     // T0/T1/T2 命中 —— 两套完全不同的东西。真机审计把两者当成"同一指标两个数字"报了
     // 一条口径不一致，其实不是 bug。处置是**把文案改名**（页脚 →「服务商缓存命中」），
     // 而不是把数字对齐：强行统一等于伪造一个两个子系统都没有的值。
-    cacheHitPct: cached > 0 && input + cached > 0
-      ? Math.round(Math.min(1, cached / (input + cached)) * 100)
-      : null,
+    cacheHitPct: cacheHitRate(input, cached),
   }
 })
 
@@ -2462,6 +2568,7 @@ const chatHistory = useChatHistory({
 const {
   historySessionKey,
   historyState,
+  lastHistoryFailure,
   loadHistory,
   loadEarlierHistory,
   retryHistory: retryHistoryRequest,
@@ -2847,6 +2954,8 @@ const {
   chooseProjectPath,
   closeProjectDraft,
   validateActiveProjectBeforeSend,
+  workspaceGateOpen,
+  allowDefaultWorkspaceForSend,
   consumeDraftPrefill,
   syncDraftProjectFromRoute,
   enterDraft,
@@ -3074,26 +3183,56 @@ const {
 resetComposerInputHistory = chatComposerShortcuts.resetInputHistory
 
 // 推理等级（reasoning effort）：输入框拖动条的唯一状态源。
-// 旧实现只有二值 `thinking`（localStorage），表达不了后端的四档；
-// 现在档位既写本地（新会话默认值），也写服务端 `session.thinking.*`（跨设备/重装可恢复）。
-const COMPOSER_EFFORT_KEY = 'chat.composer.effort'
-/** 旧键：仅用于一次性迁移（开=深度、关=关闭），迁移后不再写入。 */
-const LEGACY_COMPOSER_THINKING_KEY = 'chat.composer.thinking'
-
-function readInitialEffort(): EffortLevel {
+// 档位既写本地（新会话默认值），也写服务端 `session.thinking.*`（跨设备/重装可恢复）。
+// 来源单独记录：用户显式选择 / 系统归一化 / 旧数据迁移 / 从未设置。
+// 不再用一个布尔承担三种语义，否则归一化与旧键会让自动升档被静默关闭。
+const initialEffortState = (() => {
   try {
-    const stored = localStorage.getItem(COMPOSER_EFFORT_KEY)
-    if (stored && isEffortLevel(stored)) return stored
-    if (localStorage.getItem(LEGACY_COMPOSER_THINKING_KEY) === 'true') {
-      return effortFromThinking(true)
-    }
-  } catch {
-    // localStorage 不可用（隐私模式/配额满）→ 用默认档位，不阻断输入。
+    return readComposerEffortState(localStorage)
+  } catch (error) {
+    console.warn('[chat-view] localStorage 不可读，推理档位按默认值处理', error)
+    return { level: 'normal' as EffortLevel, origin: 'unset' as const, migrated: false }
   }
-  return 'off'
-}
+})()
 
-const composerEffort = ref<EffortLevel>(readInitialEffort())
+const composerEffort = ref<EffortLevel>(initialEffortState.level)
+const composerEffortOrigin = ref<ComposerEffortOrigin>(initialEffortState.origin)
+/** 只有用户显式选档才钉死档位；归一化/迁移/未设置都必须保持自动升档可用。 */
+const composerEffortManual = computed(() => isManualEffortOrigin(composerEffortOrigin.value))
+const COMPOSER_EFFORT_AUTO_KEY = 'chat.composer.effort.autoUpgrade'
+const effortAutoUpgrade = ref((() => {
+  try {
+    return localStorage.getItem(COMPOSER_EFFORT_AUTO_KEY) !== 'false'
+  } catch (error) {
+    console.warn('[chat-view] 自动升档开关读取失败，按启用处理', error)
+    return true
+  }
+})())
+const { rows: llmProfileRows } = useLlmProfiles()
+const activeModelCapability = computed(() => (
+  llmProfileRows.value.find(row => row.active)?.capability ?? null
+))
+
+watch(activeModelCapability, capability => {
+  if (!capability || supportsEffort(capability, 'off') || composerEffort.value !== 'off') return
+  const normalized = lowestSupportedEffort(capability)
+  composerEffort.value = normalized
+  // 归一化是系统写入：不得据此关闭自动升档。只有本会话用户显式选过档才保留 manual。
+  if (composerEffortOrigin.value !== 'user') {
+    composerEffortOrigin.value = 'normalized'
+    persistEffortOrigin('normalized')
+  }
+  persistEffortLocally(normalized)
+}, { immediate: true })
+
+function setEffortAutoUpgrade(enabled: boolean) {
+  effortAutoUpgrade.value = enabled
+  try {
+    localStorage.setItem(COMPOSER_EFFORT_AUTO_KEY, String(enabled))
+  } catch {
+    // 仅本次会话生效。
+  }
+}
 
 /**
  * 上一轮请求实际发出的思考参数（`model.effort.last`）。
@@ -3143,6 +3282,14 @@ function persistEffortLocally(level: EffortLevel) {
   }
 }
 
+function persistEffortOrigin(origin: ComposerEffortOrigin) {
+  try {
+    localStorage.setItem(COMPOSER_EFFORT_ORIGIN_KEY, origin)
+  } catch {
+    // 静默降级：仅本次会话有效。
+  }
+}
+
 /**
  * 把档位写回服务端（best-effort）。
  *
@@ -3162,7 +3309,10 @@ function pushEffortToServer(level: EffortLevel) {
 
 function setComposerEffort(level: EffortLevel) {
   composerEffort.value = level
+  // 只有真正拖动/点选滑块才会走到这里 —— 这是唯一可以把档位钉死为「用户手动」的入口。
+  composerEffortOrigin.value = 'user'
   persistEffortLocally(level)
+  persistEffortOrigin('user')
   pushEffortToServer(level)
 }
 
@@ -3177,9 +3327,20 @@ async function syncEffortFromServer() {
     const serverEffort = res?.effort
     // `null/undefined` = 该会话从未设过档位：**不能**当成 off 覆盖用户偏好。
     if (!serverEffort || !isEffortLevel(serverEffort)) return
-    if (serverEffort === composerEffort.value) return
+    if (serverEffort === composerEffort.value) {
+      // 值一致时保留本会话的用户来源标记；仅把「未设置/旧迁移」升级为系统来源。
+      if (composerEffortOrigin.value === 'unset' || composerEffortOrigin.value === 'legacy') {
+        composerEffortOrigin.value = 'normalized'
+        persistEffortOrigin('normalized')
+      }
+      return
+    }
     composerEffort.value = serverEffort
+    // 服务端值同样是系统来源：`chat.send` 会把自动升档后的档位写回，
+    // 无法据此证明用户显式选过档，因此不能置 manual，否则又会静默关闭自动升档。
+    composerEffortOrigin.value = 'normalized'
     persistEffortLocally(serverEffort)
+    persistEffortOrigin('normalized')
   } catch {
     // 读取失败保持现状（离线/侧车未起都能正常对话）。
   }
@@ -3215,6 +3376,8 @@ const chatSend = useChatSend({
   modelRoutingSettingsBusy,
   enableThinking: composerThinking,
   reasoningEffort: composerEffort,
+  effortAutoUpgrade,
+  effortManual: composerEffortManual,
   elevatedMode,
   runMode,
   pendingAttachments,
@@ -4411,8 +4574,12 @@ async function dispatchOrchestratedSend(
     orchestration.value = { ...orchestration.value, confirmed: false }
     inputText.value = ''
     autoResizeTextarea()
-    // 编排结果的正文不会回写到对话流（蜂群写入 long_running 台账），必须显式告诉
-    // 用户「已提交 + taskId」，否则界面看起来与没发送完全一样。
+    // 蜂群是**异步**的：这里拿到的是 `taskId`，不是结论。结论稍后由后台任务
+    // `record_turn_persisted` 写回本会话（`gateway/team.rs::team_run_background_with`），
+    // 过程则走 `session.event.progress`（kind=orchestration）进泳道卡片。
+    // 【2026-11-08 更正】旧注释写「编排结果的正文不会回写到对话流」——已过期，会让人
+    // 误以为蜂群是个黑盒。仍要弹这条提示，是因为**异步**：提交那一刻对话里还什么都没有，
+    // 不说「已提交 + taskId」，界面看起来与没发送完全一样。
     pushToast(
       t('chat.orchestration.submitted', {
         form: t(FORM_LABEL_KEY[orch.form]),
@@ -4741,9 +4908,15 @@ const visibleHistoryRecoveryState = computed(() => (
 // 历史恢复失败态的有界自愈：初次读失败（首启瞬时不可用）不该只能等用户手点
 // 「重新加载历史」。重连路径由 bootstrap 的 handleConnectionState 兜底，这里
 // 补齐「连接从未掉线、读请求自身失败」这一窗口；预算耗尽仍是诚实的手动重试。
-const HISTORY_AUTO_RETRY_DELAYS_MS = [4_000, 15_000] as const
+// 指数退避 5 档：1s → 3s → 8s → 20s → 45s，覆盖冷启动 / DB 恢复的常见窗口。
+const HISTORY_AUTO_RETRY_DELAYS_MS = [1_000, 3_000, 8_000, 20_000, 45_000] as const
 let historyAutoRetryTimer: ReturnType<typeof setTimeout> | null = null
 let historyAutoRetryAttempt = 0
+let observedHistoryFailure = false
+// 每次「从非 error 进入 error」+1：视为一次新的故障会话，预算随之复位，
+// 避免一次永久失败把后续所有真实故障也一起永久停住。
+let historyFailureSeq = 0
+let appliedHistoryFailureSeq = 0
 
 function cancelHistoryAutoRetry() {
   if (!historyAutoRetryTimer) return
@@ -4752,11 +4925,34 @@ function cancelHistoryAutoRetry() {
 }
 
 watch(visibleHistoryRecoveryState, state => {
-  if (state === 'history-error') {
+  const failing = state === 'history-error'
+  if (failing && !observedHistoryFailure) {
+    observedHistoryFailure = true
+    historyFailureSeq += 1
+  } else if (!failing) {
+    observedHistoryFailure = false
+  }
+  if (historyFailureSeq !== appliedHistoryFailureSeq) {
+    appliedHistoryFailureSeq = historyFailureSeq
+    historyAutoRetryAttempt = 0
+  }
+  if (failing) {
     if (
       historyAutoRetryTimer
       || historyAutoRetryAttempt >= HISTORY_AUTO_RETRY_DELAYS_MS.length
     ) return
+    // 只有瞬时失败才消耗自动重试预算；永久失败（参数/协议被拒等）重跑也是
+    // 同一个结果，直接留给手动按钮，并把预算标记为用尽，别用无意义的请求
+    // 掩盖真实原因。
+    const failure = lastHistoryFailure.value
+    const transient = isTransientHistoryFailure({
+      error: failure?.error,
+      canonicalAvailable: failure?.canonicalAvailable ?? historyState.value.canonicalAvailable,
+    })
+    if (!transient) {
+      historyAutoRetryAttempt = HISTORY_AUTO_RETRY_DELAYS_MS.length
+      return
+    }
     const delay = HISTORY_AUTO_RETRY_DELAYS_MS[historyAutoRetryAttempt]
     historyAutoRetryAttempt += 1
     historyAutoRetryTimer = setTimeout(() => {
@@ -4916,6 +5112,16 @@ const activeProjectComposerBlockMessage = computed(() => {
   }
 })
 
+const unavailableReferenceMessage = computed(() => {
+  const unavailable = contextRefs.value.find(ref => ref.unavailable)
+  return unavailable
+    ? t('chat.references.unavailableSendBlocked', {
+        label: unavailable.label,
+        reason: unavailable.unavailableReason || unavailable.id,
+      })
+    : ''
+})
+
 const composerSendBlockedMessage = computed(() =>
   (forkTransition.value
     ? t(
@@ -4928,6 +5134,7 @@ const composerSendBlockedMessage = computed(() =>
               : 'chat.forkOpening',
       )
     : '')
+  || unavailableReferenceMessage.value
   || modelImageSendBlockedMessage.value
   || liveSendBlockedReason.value
   || activeProjectComposerBlockMessage.value,
@@ -4999,6 +5206,11 @@ const currentChatTitle = computed(() => {
 
 function focusComposer() {
   composerRef.value?.focusTextarea?.()
+}
+
+/** 落地页顶部的模型回显是只读的：点击后滚到输入框并打开唯一可写入口。 */
+function openComposerModelPicker() {
+  composerRef.value?.openModelPicker?.()
 }
 
 /**
@@ -5133,6 +5345,20 @@ async function retryAuthFailure() {
   inputText.value = text
   autoResizeTextarea()
   pushToast(t('chat.errorCard.retryNeedsManualResend'), { tone: 'warn', duration: 7000 })
+}
+
+/**
+ * T3：失败轮次的第三个出口 —— 「重发消息」。只把上一条用户消息原文回填输入框
+ * （供编辑），**不自动发送**：刷新后的历史无法幂等重放，静默重发只会在服务端
+ * 多出一条用户记录。与「重跑本轮」的区别是它不申请新的请求幂等键。
+ */
+function resendLastMessage() {
+  const lastUser = [...messages.value].reverse().find((m) => m.role === 'user')
+  const text = (lastUser?.text ?? '').trim()
+  if (!text) return
+  inputText.value = text
+  autoResizeTextarea()
+  pushToast(t('chat.errorCard.resendFilled'), { tone: 'info', duration: 6000 })
 }
 
 /**
@@ -5778,8 +6004,9 @@ onMounted(async () => {
           orchestrationRunsModel.markRunLost(run.runId, t('chat.orchestration.runStateLost'))
         }
       }
-    } catch {
+    } catch (error) {
       // 对账失败不打断对话：下一轮再试；旧网关不支持该方法时也会落到这里。
+      console.warn('[chat-view] 编排状态对账失败，下一轮重试', error)
     }
   }
   orchestrationReconcileTimer = setInterval(() => { void reconcileOrchestration() }, 20_000)

@@ -466,4 +466,7 @@ class Dream:
 
     async def run(self) -> DreamResult:
         """Run the single evidence-gated Dream consolidation path."""
-        return await self._run_evidence_consolidation()
+        if self.session_lock is None:
+            return await self._run_evidence_consolidation()
+        async with self.session_lock:
+            return await self._run_evidence_consolidation()

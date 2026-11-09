@@ -24,10 +24,13 @@ pub struct LearningCandidate {
 /// 是否应提升该候选进入缓存/回模型。
 ///
 /// AND-gate（镜像 opensquilla "every gate must pass" 的训练就绪链）：
-/// 质量分过阈值 **且** 观测样本达标 **且** 尚未提升。三者任一不满足即不提升。
+/// 质量分为有限值且过阈值 **且** 观测样本达标 **且** 尚未提升。任一不满足即不提升。
 #[must_use]
 pub fn should_promote(c: &LearningCandidate) -> bool {
-    c.score >= PROMOTE_THRESHOLD && c.seen >= MIN_SAMPLES && !c.promoted
+    c.score.is_finite()
+        && c.score >= PROMOTE_THRESHOLD
+        && c.seen >= MIN_SAMPLES
+        && !c.promoted
 }
 
 /// 是否应闸门拦截（不进缓存 / 不回模型）。
@@ -74,6 +77,13 @@ mod tests {
         let c = cand(0.5, 100, false);
         assert!(!should_gate(&c));
         assert!(!should_promote(&c));
+    }
+
+    #[test]
+    fn non_finite_scores_are_never_promoted() {
+        assert!(!should_promote(&cand(f64::INFINITY, 100, false)));
+        assert!(!should_promote(&cand(f64::NAN, 100, false)));
+        assert!(!should_promote(&cand(f64::NEG_INFINITY, 100, false)));
     }
 
     #[test]

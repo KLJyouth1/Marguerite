@@ -47,12 +47,13 @@ impl GoalPhase {
         }
     }
 
-    pub fn from_name(s: &str) -> Self {
+    pub fn from_name(s: &str) -> Option<Self> {
         match s {
-            "paused" => GoalPhase::Paused,
-            "blocked" => GoalPhase::Blocked,
-            "complete" => GoalPhase::Complete,
-            _ => GoalPhase::Active,
+            "active" => Some(GoalPhase::Active),
+            "paused" => Some(GoalPhase::Paused),
+            "blocked" => Some(GoalPhase::Blocked),
+            "complete" => Some(GoalPhase::Complete),
+            _ => None,
         }
     }
 }
@@ -122,6 +123,20 @@ impl GoalRegistry {
             .ok_or_else(|| anyhow!("尚无目标，请先 goal create"))
     }
 
+    /// 状态迁移与 SQLite 写入同成败；失败时恢复内存与 armed，不假报提交成功。
+    fn commit(&mut self, goal: Goal, armed: bool) -> Result<Goal> {
+        let previous_goal = self.goal.clone();
+        let previous_armed = self.armed;
+        self.goal = Some(goal.clone());
+        self.armed = armed;
+        if let Err(error) = self.persist() {
+            self.goal = previous_goal;
+            self.armed = previous_armed;
+            return Err(error);
+        }
+        Ok(goal)
+    }
+
     pub fn create(&mut self, objective: &str, max_goal_rounds: Option<u32>) -> Result<Goal> {
         if let Some(g) = &self.goal {
             if matches!(g.phase, GoalPhase::Active | GoalPhase::Paused) {
@@ -137,7 +152,7 @@ impl GoalRegistry {
         }
         let now = Utc::now().timestamp_millis();
         let goal = Goal {
-            id: format!("goal-{now}"),
+            id: format!("goal-{now}-{}", uuid::Uuid::new_v4()),
             revision: 1,
             objective: trimmed.to_string(),
             phase: GoalPhase::Active,
@@ -147,10 +162,7 @@ impl GoalRegistry {
             created_at_ms: now,
             updated_at_ms: now,
         };
-        self.goal = Some(goal.clone());
-        self.armed = true;
-        self.persist_quiet();
-        Ok(goal)
+        self.commit(goal, true)
     }
 
     pub fn edit(&mut self, objective: &str) -> Result<Goal> {
@@ -165,9 +177,7 @@ impl GoalRegistry {
             updated_at_ms: Utc::now().timestamp_millis(),
             ..g
         };
-        self.goal = Some(updated.clone());
-        self.persist_quiet();
-        Ok(updated)
+        self.commit(updated, self.armed)
     }
 
     pub fn pause(&mut self) -> Result<Goal> {
@@ -181,10 +191,7 @@ impl GoalRegistry {
             updated_at_ms: Utc::now().timestamp_millis(),
             ..g
         };
-        self.goal = Some(updated.clone());
-        self.armed = false;
-        self.persist_quiet();
-        Ok(updated)
+        self.commit(updated, false)
     }
 
     pub fn resume(&mut self) -> Result<Goal> {
@@ -196,10 +203,7 @@ impl GoalRegistry {
             updated_at_ms: Utc::now().timestamp_millis(),
             ..g
         };
-        self.goal = Some(updated.clone());
-        self.armed = true;
-        self.persist_quiet();
-        Ok(updated)
+        self.commit(updated, true)
     }
 
     pub fn complete(&mut self) -> Result<Goal> {
@@ -211,10 +215,7 @@ impl GoalRegistry {
             updated_at_ms: Utc::now().timestamp_millis(),
             ..g
         };
-        self.goal = Some(updated.clone());
-        self.armed = false;
-        self.persist_quiet();
-        Ok(updated)
+        self.commit(updated, false)
     }
 
     pub fn block(&mut self, reason: &str) -> Result<Goal> {
@@ -236,10 +237,7 @@ impl GoalRegistry {
             updated_at_ms: Utc::now().timestamp_millis(),
             ..g
         };
-        self.goal = Some(updated.clone());
-        self.armed = false;
-        self.persist_quiet();
-        Ok(updated)
+        self.commit(updated, false)
     }
 
     pub fn can_continue(&self) -> bool {
@@ -272,14 +270,13 @@ impl GoalRegistry {
             return false;
         }
         let g = self.goal.clone().unwrap();
-        self.goal = Some(Goal {
+        let updated = Goal {
             rounds_started: g.rounds_started + 1,
             revision: g.revision + 1,
             updated_at_ms: Utc::now().timestamp_millis(),
             ..g
-        });
-        self.persist_quiet();
-        true
+        };
+        self.commit(updated, self.armed).is_ok()
     }
 
     /// 预留一轮续轮（以当前修订号；单驱动兼容入口）。
@@ -372,11 +369,14 @@ impl GoalRegistry {
         )?;
         let mut rows = stmt.query([])?;
         if let Some(row) = rows.next()? {
+            let phase_name = row.get::<_, String>(3)?;
+            let phase = GoalPhase::from_name(&phase_name)
+                .ok_or_else(|| anyhow!("目标数据库包含未知阶段：{phase_name}"))?;
             self.goal = Some(Goal {
                 id: row.get(0)?,
                 revision: row.get(1)?,
                 objective: row.get(2)?,
-                phase: GoalPhase::from_name(&row.get::<_, String>(3)?),
+                phase,
                 rounds_started: row.get(4)?,
                 max_goal_rounds: row.get(5)?,
                 blocked_reason: row.get(6)?,
@@ -388,11 +388,6 @@ impl GoalRegistry {
         Ok(())
     }
 
-    pub fn persist_quiet(&self) {
-        if let Err(e) = self.persist() {
-            tracing::warn!(err = %e, "目标持久化失败（忽略，继续内存态）");
-        }
-    }
 }
 
 pub fn global() -> &'static std::sync::Mutex<GoalRegistry> {
@@ -628,6 +623,67 @@ mod tests {
         let r = GoalRegistry::new();
         assert!(r.is_stale(0), "无目标时任何持有号都过期");
         assert_eq!(r.revision(), None);
+    }
+
+    #[test]
+    fn goal_ids_remain_unique_across_immediate_recreation() {
+        let _g = lock_tests();
+        isolated_db("unique_ids");
+        let mut r = GoalRegistry::new();
+        let mut ids = std::collections::HashSet::new();
+        for index in 0..16 {
+            let goal = r.create(&format!("目标 {index}"), None).unwrap();
+            assert!(ids.insert(goal.id), "目标 id 不得因同毫秒创建而碰撞");
+            r.complete().unwrap();
+        }
+    }
+
+    #[test]
+    fn unknown_sqlite_phase_is_an_error_not_active_goal() {
+        let _g = lock_tests();
+        let db = isolated_db("unknown_phase");
+        let mut r = GoalRegistry::new();
+        r.create("真实阶段", None).unwrap();
+        let connection = open_db().unwrap();
+        connection
+            .execute("UPDATE goals SET phase = 'unexpected'", [])
+            .unwrap();
+        drop(connection);
+        let mut restored = GoalRegistry::new();
+        assert!(restored.restore_from_sqlite().is_err());
+        assert!(restored.get().is_none(), "损坏阶段不得恢复成 Active");
+        assert_eq!(GoalPhase::from_name("unexpected"), None);
+        let _ = std::fs::remove_dir_all(db.parent().unwrap());
+    }
+
+    #[test]
+    fn persistence_failure_rolls_back_memory_and_armed_state() {
+        let _g = lock_tests();
+        let db = isolated_db("commit_rollback");
+        let bad_db = db.parent().unwrap().join("database-is-a-directory");
+        std::fs::create_dir_all(&bad_db).unwrap();
+        let _bad = crate::tests::test_serialization::EnvVarGuard::set(
+            "MARGUERITE_GOAL_DB",
+            bad_db.as_os_str(),
+        );
+
+        let mut fresh = GoalRegistry::new();
+        assert!(fresh.create("不能落盘", None).is_err());
+        assert!(fresh.get().is_none());
+        assert!(!fresh.is_armed());
+        drop(_bad);
+
+        let mut existing = GoalRegistry::new();
+        existing.create("先落盘", None).unwrap();
+        let _bad_again = crate::tests::test_serialization::EnvVarGuard::set(
+            "MARGUERITE_GOAL_DB",
+            bad_db.as_os_str(),
+        );
+        assert!(existing.pause().is_err());
+        assert_eq!(existing.get().unwrap().phase, GoalPhase::Active);
+        assert!(existing.is_armed());
+        drop(_bad_again);
+        let _ = std::fs::remove_dir_all(db.parent().unwrap());
     }
 
     #[test]

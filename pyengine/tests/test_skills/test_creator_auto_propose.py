@@ -970,3 +970,51 @@ def test_try_auto_enable_proposal_refuses_under_kill_switch(
     assert decision["decision"] == "refused"
     assert decision["reason"] == "kill_switch_disabled"
     assert decision["kill_switch"] is True
+
+
+def test_auto_enable_does_not_accept_when_decision_cannot_be_persisted(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from opensquilla.skills.creator import auto_propose as auto_propose_module
+
+    monkeypatch.delenv("OPENSQUILLA_AUTO_PROPOSE_DISABLED", raising=False)
+    proposals_dir = tmp_path / "proposals"
+    proposal_dir = proposals_dir / "abcd1234"
+    proposal_dir.mkdir(parents=True)
+    (proposal_dir / "SKILL.md").write_text(
+        "---\nname: synth-skill\nkind: meta\n---\n", encoding="utf-8"
+    )
+    (proposal_dir / "gates.json").write_text(
+        json.dumps({"auto_enable_eligible": True}), encoding="utf-8"
+    )
+    monkeypatch.setattr(
+        auto_propose_module,
+        "_evaluate_auto_enable_risk",
+        lambda *_args, **_kwargs: {
+            "allowed": True,
+            "risk_level": "low",
+            "max_risk": "low",
+            "skills": [],
+            "tools": [],
+            "reasons": [],
+            "validation_profile": "static-safety-v2",
+        },
+    )
+    monkeypatch.setattr(
+        auto_propose_module, "_patch_gates_auto_enable", lambda *_args, **_kwargs: False
+    )
+    accept = MagicMock()
+    monkeypatch.setattr(auto_propose_module, "accept_proposal", accept)
+
+    decision = try_auto_enable_proposal(
+        proposals_dir=proposals_dir,
+        proposal_id="abcd1234",
+        skill_loader=MagicMock(),
+        triggered_by="manual",
+        max_risk="low",
+    )
+
+    assert decision["status"] == "error"
+    assert decision["reason"] == "auto_enable_state_persist_failed"
+    accept.assert_not_called()
+    assert proposal_dir.is_dir()

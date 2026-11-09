@@ -29,8 +29,10 @@ def main() -> int:
     add_tree(entries, REPO / "server" / "app", "app")
     add_tree(entries, REPO / "server" / "db", "db")
     add_tree(entries, REPO / "server" / "config", "config")
-    add_tree(entries, REPO / "server" / "scripts", "scripts")
+    # 先入 baota 特有脚本（render_nginx / smoke_license），再入 server/scripts 权威版：
+    # 同名文件以 server 为准，防止 baota 陈旧副本覆盖权威脚本（2026-11-07 审计 P1-3）。
     add_tree(entries, ROOT / "scripts", "scripts")
+    add_tree(entries, REPO / "server" / "scripts", "scripts")
     add_tree(entries, ROOT / "wheels", "wheels")
     entries["VERSION"] = f"{version}\n".encode("utf-8")
     for name in SUPPORT_FILES:

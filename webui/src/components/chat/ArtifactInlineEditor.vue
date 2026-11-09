@@ -168,8 +168,11 @@ const basename = computed(() => {
   const p = String(props.artifact.path || props.artifact.name || 'file')
   return p.split(/[\\/]/).pop()?.split(/[?#]/)[0] || 'file'
 })
-const kind: ArtifactKindDescriptor = classifyArtifact(props.artifact.name || basename.value, props.artifact.mime || props.artifact.content_type)
-const blockedReason = artifactEditBlockedReason(kind)
+const kind = computed<ArtifactKindDescriptor>(() => classifyArtifact(
+  props.artifact.name || basename.value,
+  props.artifact.mime || props.artifact.content_type,
+))
+const blockedReason = computed(() => artifactEditBlockedReason(kind.value))
 
 const actions = useArtifactActions({
   rpc: props.rpc,
@@ -198,27 +201,31 @@ function buildOutline(text: string) {
   const lines = text.split('\n')
   const codeExt = ['ts', 'tsx', 'js', 'mjs', 'jsx', 'vue', 'py', 'rs', 'go', 'java', 'c', 'cpp', 'h', 'cs', 'rb', 'php', 'sql', 'sh', 'json', 'yaml', 'yml']
   const ext = basename.value.split('.').pop()?.toLowerCase() || ''
-  if (kind.key === 'doc') {
+  if (kind.value.key === 'doc') {
     lines.forEach((line, i) => {
       const m = /^(#{1,4})\s+(.*)$/.exec(line.trim())
       if (m) nodes.push({ level: m[1].length, label: m[2].slice(0, 48), line: i })
     })
-  } else if (kind.key === 'code' && codeExt.includes(ext)) {
+  } else if (kind.value.key === 'code' && codeExt.includes(ext)) {
     lines.forEach((line, i) => {
       const m = /^(?:export\s+)?(?:async\s+)?function\s+([A-Za-z0-9_]+)|^class\s+([A-Za-z0-9_]+)|^(?:def|fn|func|pub\s+fn)\s+([A-Za-z0-9_]+)/.exec(line)
       if (m) nodes.push({ level: 1, label: (m[1] || m[2] || m[3]), line: i })
     })
-  } else if (kind.key === 'sheet') {
+  } else if (kind.value.key === 'sheet') {
     const head = lines[0]?.split(/[,;\t]/).map(c => c.trim()).filter(Boolean) || []
     head.slice(0, 8).forEach((h, i) => nodes.push({ level: 1, label: h || `列${i + 1}`, line: 0 }))
   }
   outline.value = nodes
 }
 
+let loadSequence = 0
 async function loadContent() {
+  const sequence = ++loadSequence
+  const artifact = props.artifact
   loadState.value = 'loading'
   loadMessage.value = ''
-  const res = await actions.loadTextContent(props.artifact)
+  const res = await actions.loadTextContent(artifact)
+  if (sequence !== loadSequence) return
   if (res.status !== 'ok') {
     loadState.value = res.status === 'unsupported' ? 'unsupported' : 'error'
     loadMessage.value = res.message || '读取失败'
@@ -241,15 +248,19 @@ function resetDraft() {
 
 async function save() {
   if (!isDirty.value || saving.value) return
+  const artifact = props.artifact
+  const content = draft.value
+  const sequence = loadSequence
   saving.value = true
   saveMessage.value = ''
-  const res = await actions.saveTextContent(props.artifact, draft.value)
+  const res = await actions.saveTextContent(artifact, content)
   saving.value = false
+  if (sequence !== loadSequence || artifact !== props.artifact) return
   if (res.status === 'ok') {
-    original.value = draft.value
+    original.value = content
     saveStatus.value = 'ok'
     saveMessage.value = '已保存'
-    emit('saved', props.artifact)
+    emit('saved', artifact)
   } else {
     saveStatus.value = 'error'
     saveMessage.value = res.message || '保存失败'

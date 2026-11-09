@@ -8,7 +8,7 @@ import re
 import sys
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from pathlib import Path, PurePosixPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 from urllib.parse import urlparse
 
@@ -54,7 +54,8 @@ def _required_text(value: Any, field: str) -> str:
 def _safe_relative_path(value: Any, field: str, *, allow_dot: bool = False) -> str:
     text = _required_text(value, field).replace("\\", "/")
     path = PurePosixPath(text)
-    if path.is_absolute() or ".." in path.parts:
+    windows_path = PureWindowsPath(text)
+    if path.is_absolute() or windows_path.drive or ".." in path.parts:
         raise RuntimeManifestError(f"{field} must be a safe relative path")
     if not allow_dot and path == PurePosixPath("."):
         raise RuntimeManifestError(f"{field} must not be '.'")

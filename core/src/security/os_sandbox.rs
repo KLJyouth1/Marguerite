@@ -4,7 +4,8 @@
 //! 路径护栏的命令级沙箱（`sandbox/` 模块）。本模块按平台真实落地：
 //!
 //! - **Linux**：Landlock LSM（`landlock` crate，仅 linux target 依赖），以最小权限
-//!   限制进程的文件系统访问面（工作区可读写，系统库可读执行，网络/越界路径默认拒绝）。
+//!   限制进程的文件系统访问面（工作区可读写，系统库可读执行，越界路径默认拒绝）。
+//!   网络不由 Landlock ABI V1 的访问规则覆盖，必须由统一 egress 闸门另行约束。
 //! - **macOS**：Seatbelt（`sandbox_init` FFI），以 deny-default 配置限制网络与文件访问。
 //! - **Windows**：当前构建**显式 `Unsupported`**——Windows 无 Landlock/Seatbelt 等价物，
 //!   内核级隔离需走 Job Object / AppContainer（重型原生桥，单独排期）。本模块**绝不静默
@@ -226,7 +227,7 @@ pub fn apply_for_current_platform(workspace: &Path) -> OsSandboxVerdict {
     match platform_sandbox() {
         Some(s) => match s.apply(workspace) {
             Ok(v) => v,
-            Err(e) => OsSandboxVerdict::partial(format!(
+            Err(e) => OsSandboxVerdict::unsupported(format!(
                 "{} 内核隔离建立失败（{}）；回退命令级 sandbox/",
                 s.platform(),
                 e

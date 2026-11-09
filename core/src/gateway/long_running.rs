@@ -17,24 +17,39 @@ pub fn long_running_list() -> Value {
         .iter()
         .map(|t| long_running::task_view(t))
         .collect();
-    json!({ "tasks": tasks })
+    json!({ "ok": true, "tasks": tasks })
+}
+
+fn saved_task(g: &long_running::LongRunningScheduler, task_id: &str) -> Value {
+    let Some(task) = g.get(task_id) else {
+        return json!({ "ok": false, "code": "LONG_RUNNING_NOT_FOUND", "error": "任务不存在" });
+    };
+    let view = long_running::task_view(task);
+    if let Err(error) = g.persist() {
+        return json!({
+            "ok": false,
+            "code": "LONG_RUNNING_PERSIST_FAILED",
+            "error": format!("任务状态已写入内存，但持久化失败：{error}"),
+            "task": view,
+            "memoryChanged": true,
+            "persisted": false,
+        });
+    }
+    json!({ "ok": true, "task": view, "persisted": true })
 }
 
 /// `long_running.pause`：显式暂停（running/resumed → paused，等待续跑）
 pub fn long_running_pause(params: &Value) -> Value {
     let task_id = params.get("taskId").and_then(Value::as_str).unwrap_or("");
     if task_id.is_empty() {
-        return json!({ "error": "taskId 不可为空" });
+        return json!({ "ok": false, "code": "INVALID_REQUEST", "error": "taskId 不可为空" });
     }
     let mut g = long_running::global()
         .lock()
         .unwrap_or_else(|e| e.into_inner());
     match g.pause(task_id) {
-        Ok(()) => match g.get(task_id) {
-            Some(t) => json!({ "task": long_running::task_view(t) }),
-            None => json!({ "error": "任务不存在" }),
-        },
-        Err(e) => json!({ "error": e.to_string() }),
+        Ok(()) => saved_task(&g, task_id),
+        Err(e) => json!({ "ok": false, "code": "LONG_RUNNING_INVALID_STATE", "error": e.to_string() }),
     }
 }
 
@@ -42,17 +57,14 @@ pub fn long_running_pause(params: &Value) -> Value {
 pub fn long_running_resume(params: &Value) -> Value {
     let task_id = params.get("taskId").and_then(Value::as_str).unwrap_or("");
     if task_id.is_empty() {
-        return json!({ "error": "taskId 不可为空" });
+        return json!({ "ok": false, "code": "INVALID_REQUEST", "error": "taskId 不可为空" });
     }
     let mut g = long_running::global()
         .lock()
         .unwrap_or_else(|e| e.into_inner());
     match g.resume(task_id) {
-        Ok(()) => match g.get(task_id) {
-            Some(t) => json!({ "task": long_running::task_view(t) }),
-            None => json!({ "error": "任务不存在" }),
-        },
-        Err(e) => json!({ "error": e.to_string() }),
+        Ok(()) => saved_task(&g, task_id),
+        Err(e) => json!({ "ok": false, "code": "LONG_RUNNING_INVALID_STATE", "error": e.to_string() }),
     }
 }
 
@@ -60,7 +72,7 @@ pub fn long_running_resume(params: &Value) -> Value {
 pub fn long_running_checkpoint(params: &Value) -> Value {
     let task_id = params.get("taskId").and_then(Value::as_str).unwrap_or("");
     if task_id.is_empty() {
-        return json!({ "error": "taskId 不可为空" });
+        return json!({ "ok": false, "code": "INVALID_REQUEST", "error": "taskId 不可为空" });
     }
     let stage = match params
         .get("stage")
@@ -71,17 +83,21 @@ pub fn long_running_checkpoint(params: &Value) -> Value {
         "plan" => Stage::Plan,
         "aggregate" => Stage::Aggregate,
         "refine" => Stage::Refine,
-        _ => Stage::Execute,
+        "execute" => Stage::Execute,
+        other => {
+            return json!({
+                "ok": false,
+                "code": "INVALID_REQUEST",
+                "error": format!("stage='{other}' 非法；合法值: analyze|plan|execute|aggregate|refine"),
+            })
+        }
     };
     let state = params.get("state").cloned().unwrap_or_else(|| json!({}));
     let mut g = long_running::global()
         .lock()
         .unwrap_or_else(|e| e.into_inner());
     match g.save_checkpoint(task_id, stage, state) {
-        Ok(()) => match g.get(task_id) {
-            Some(t) => json!({ "task": long_running::task_view(t) }),
-            None => json!({ "error": "任务不存在" }),
-        },
-        Err(e) => json!({ "error": e.to_string() }),
+        Ok(()) => saved_task(&g, task_id),
+        Err(e) => json!({ "ok": false, "code": "LONG_RUNNING_INVALID_STATE", "error": e.to_string() }),
     }
 }

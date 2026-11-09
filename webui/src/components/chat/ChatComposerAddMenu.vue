@@ -71,6 +71,16 @@
       </span>
     </button>
 
+    <button type="button" class="composer-add-menu__item" role="menuitem" @click="run('openMcp')">
+      <span class="composer-add-menu__icon" aria-hidden="true">
+        <Icon name="plugin" :size="17" />
+      </span>
+      <span class="composer-add-menu__copy">
+        <strong>{{ t('chat.addMenu.mcp') }}</strong>
+        <span>{{ t('chat.addMenu.mcpHint') }}</span>
+      </span>
+    </button>
+
     <button type="button" class="composer-add-menu__item" role="menuitem" @click="run('openPlugins')">
       <span class="composer-add-menu__icon" aria-hidden="true">
         <Icon name="plugin" :size="17" />
@@ -78,6 +88,16 @@
       <span class="composer-add-menu__copy">
         <strong>{{ t('chat.addMenu.plugins') }}</strong>
         <span>{{ t('chat.addMenu.pluginsHint') }}</span>
+      </span>
+    </button>
+
+    <button type="button" class="composer-add-menu__item" role="menuitem" @click="run('openGenerate')">
+      <span class="composer-add-menu__icon" aria-hidden="true">
+        <Icon name="image" :size="17" />
+      </span>
+      <span class="composer-add-menu__copy">
+        <strong>{{ t('chat.addMenu.generateMedia.menuTitle') }}</strong>
+        <span>{{ t('chat.addMenu.generateMedia.menuHint') }}</span>
       </span>
     </button>
 
@@ -123,7 +143,9 @@ type MenuAction =
   | 'openArtifacts'
   | 'openFileTree'
   | 'openSkills'
+  | 'openMcp'
   | 'openPlugins'
+  | 'openGenerate'
   | 'activatePlanMode'
 
 const emit = defineEmits<{
@@ -132,7 +154,9 @@ const emit = defineEmits<{
   openArtifacts: []
   openFileTree: []
   openSkills: []
+  openMcp: []
   openPlugins: []
+  openGenerate: []
   activatePlanMode: []
   close: []
 }>()
@@ -147,7 +171,9 @@ function run(action: Exclude<MenuAction, 'activatePlanMode'>) {
     case 'openArtifacts': emit('openArtifacts'); break
     case 'openFileTree': emit('openFileTree'); break
     case 'openSkills': emit('openSkills'); break
+    case 'openMcp': emit('openMcp'); break
     case 'openPlugins': emit('openPlugins'); break
+    case 'openGenerate': emit('openGenerate'); break
   }
   emit('close')
 }

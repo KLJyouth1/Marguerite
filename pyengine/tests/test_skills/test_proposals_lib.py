@@ -270,6 +270,40 @@ def test_full_gated_acceptance_blocks_low_weighted_quality_score(tmp_path: Path)
     assert "quality score below 0.80" in shown["gates"]["acceptance_compare"]["diagnostics"]
 
 
+def test_full_gated_acceptance_rejects_non_numeric_quality_score(tmp_path: Path) -> None:
+    home = tmp_path / ".opensquilla"
+    result = proposals_lib.write_proposal(
+        home,
+        SAMPLE_SKILL_MD,
+        GATES_PASSING,
+        SMOKE_PASSING,
+        creator_mode="FULL_GATED",
+        acceptance_result={
+            "raw": (
+                "WINNER: orchestrated\n"
+                "QUALITY_SCORE: not-a-number\n"
+                "REQUIRED_IMPROVEMENTS:\n"
+                "- none\n"
+            ),
+        },
+        runtime_e2e_result={
+            "status": "ok",
+            "passed": True,
+            "winner": "meta",
+            "cases": [{"winner": "meta", "regression": ""}],
+        },
+        collision_result="PASS: no trigger collision",
+        risk_result="RISK: low\nCAPABILITIES:\n- read-only",
+    )
+
+    assert result["auto_enable_eligible"] is False
+    shown = proposals_lib.show_proposal(home, result["proposal_id"])
+    acceptance = shown["gates"]["acceptance_compare"]
+    assert acceptance["passed"] is False
+    assert acceptance["quality_score"] is None
+    assert "quality score is not numeric" in acceptance["diagnostics"]
+
+
 def test_full_gated_blocks_collision_and_high_risk_results(tmp_path: Path) -> None:
     home = tmp_path / ".opensquilla"
     result = proposals_lib.write_proposal(

@@ -363,5 +363,70 @@ fn session_thinking_get_set_roundtrip_and_rejects_unknown_effort() {
     assert_eq!(no_key.code, "INVALID_REQUEST", "{no_key:?}");
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// 人工「接受（未验证）」（`session.acceptance.*`）—— Q2 的会话终态动作
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// 契约：未接受 → null；接受后可读回；**永不返回完成**；撤销后回到 null。
+#[test]
+fn session_acceptance_is_human_decision_not_completion() {
+    let bus = Arc::new(EventBus::default());
+    let ctx = ctx_with_bus(bus);
+    let key = format!("loopback.acceptance.{}", uuid::Uuid::new_v4());
+    let window = json!({
+        "sessionKey": key,
+        "since": "2026-11-09T10:00:00+00:00",
+        "until": "2026-11-09T10:05:00+00:00",
+    });
+
+    let fresh = dispatch_sync(&ctx, "session.acceptance.get", &window).expect("get 应可调用");
+    assert!(
+        fresh["acceptance"].is_null(),
+        "从未接受时必须回 null（不得回填成已接受）: {fresh}"
+    );
+
+    let set = dispatch_sync(
+        &ctx,
+        "session.acceptance.set",
+        &json!({
+            "sessionKey": key,
+            "since": "2026-11-09T10:00:00+00:00",
+            "until": "2026-11-09T10:05:00+00:00",
+            "missing": ["verification.status=partial"],
+            "mode": "fast",
+        }),
+    )
+    .expect("set 应成功");
+    assert_eq!(set["acceptance"]["status"], "accepted_unverified", "{set}");
+    assert_eq!(
+        set["countsAsCompletion"], false,
+        "接受未验证永远不得被计成完成: {set}"
+    );
+    assert_eq!(set["terminalStatus"], "accepted_unverified", "{set}");
+
+    let read_back =
+        dispatch_sync(&ctx, "session.acceptance.get", &window).expect("get 应可调用");
+    assert_eq!(
+        read_back["acceptance"]["status"], "accepted_unverified",
+        "落盘后必须读回同一记录: {read_back}"
+    );
+    assert_eq!(
+        read_back["acceptance"]["missing"][0], "verification.status=partial",
+        "接受时的缺口必须原样留存: {read_back}"
+    );
+
+    // 没有 since/until 无法定位回合 → 响亮拒绝，不写垃圾记录。
+    let no_window =
+        dispatch_sync(&ctx, "session.acceptance.set", &json!({ "sessionKey": key }))
+            .expect_err("缺时间窗必须被拒绝");
+    assert_eq!(no_window.code, "INVALID_REQUEST", "{no_window:?}");
+
+    let cleared = dispatch_sync(&ctx, "session.acceptance.clear", &window).expect("clear 应成功");
+    assert_eq!(cleared["removed"], true, "{cleared}");
+    assert_eq!(cleared["countsAsCompletion"], false, "{cleared}");
+    let after = dispatch_sync(&ctx, "session.acceptance.get", &window).expect("get 应可调用");
+    assert!(after["acceptance"].is_null(), "撤销后必须回到未接受: {after}");
+}
+
 #[path = "loopback_event_tests.rs"]
 mod event_tests;

@@ -1,0 +1,50 @@
+{
+  "source": "HEAD:526c0a7463fa42ea0f116a48577ef66a3aadf551",
+  "files": [
+    {
+      "file": "website/_verify.cjs",
+      "beforeSha256": "a8f2c83268f15bfd7652ffd7491edd89a6bd50db8f6d6849690f8b16ba99d277",
+      "headSha256": "ca127ac9c7a670be47efa00952b2e64fa1dc8f5c6fd2587d94e7466e8061042a",
+      "beforeBytes": 17186,
+      "headBytes": 34632,
+      "afterSha256": "ca127ac9c7a670be47efa00952b2e64fa1dc8f5c6fd2587d94e7466e8061042a",
+      "matchesHead": true
+    },
+    {
+      "file": "website/index.en.html",
+      "beforeSha256": "7e0359c64435cefdf96f3c979bfd3cdf06c354d3ac5cabca1adba5fce3b8730d",
+      "headSha256": "dbaa269d3a3dfb8eb8690e1bc37badc3317c8bd67a5fd05523507e790d7a7052",
+      "beforeBytes": 14296,
+      "headBytes": 17739,
+      "afterSha256": "dbaa269d3a3dfb8eb8690e1bc37badc3317c8bd67a5fd05523507e790d7a7052",
+      "matchesHead": true
+    },
+    {
+      "file": "website/index.html",
+      "beforeSha256": "782f740d13a1caff1c9cd34466a7784e7f700a63159d39e6f41cc795571dc362",
+      "headSha256": "c97e942f0d025c0ba9bcf29b785922b81ff765b12f0cba41b4fbccc39c5df3ca",
+      "beforeBytes": 14494,
+      "headBytes": 155699,
+      "afterSha256": "c97e942f0d025c0ba9bcf29b785922b81ff765b12f0cba41b4fbccc39c5df3ca",
+      "matchesHead": true
+    },
+    {
+      "file": "website/main.js",
+      "beforeSha256": "9604510780c694c60520ca8537e78a9dd8b1ee0ba3fe57a40d2bf9058e1a0dbb",
+      "headSha256": "5601fc5e1fb35ae5cbbd9a96863572661c8c038e95a97dbc63138c0c576b6577",
+      "beforeBytes": 4824,
+      "headBytes": 44650,
+      "afterSha256": "5601fc5e1fb35ae5cbbd9a96863572661c8c038e95a97dbc63138c0c576b6577",
+      "matchesHead": true
+    },
+    {
+      "file": "website/styles.css",
+      "beforeSha256": "68e92a4975ef0a9fd170314c77fd467a47299b49456f8fc94a236b61519e12f2",
+      "headSha256": "5533eee047a97a3c26326e911f848e5851c819d910e8170aef8b297f6fe0331c",
+      "beforeBytes": 16495,
+      "headBytes": 106066,
+      "afterSha256": "5533eee047a97a3c26326e911f848e5851c819d910e8170aef8b297f6fe0331c",
+      "matchesHead": true
+    }
+  ]
+}

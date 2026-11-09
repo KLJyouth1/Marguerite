@@ -101,7 +101,6 @@ impl ContractChecker {
             .split(|c: char| !c.is_alphanumeric() && c != '_')
             .find(|s| !s.is_empty() && !is_number(s))
             .unwrap_or(cond);
-        // 检查断言类关键字 + 关键标识符是否同时出现
         let assert_keywords = [
             "assert",
             "debug_assert",
@@ -111,15 +110,22 @@ impl ContractChecker {
             "check(",
             "guard ",
         ];
-        let has_assert = assert_keywords.iter().any(|kw| code.contains(kw));
-        if !has_assert {
-            return false;
-        }
-        // 断言所在行附近应包含条件关键词
+        // 必须是同一条非注释语句同时包含校验关键字和条件标识符。
+        // 否则契约注释本身、或其它无关 if/assert 都会形成假覆盖。
         let body: Vec<&str> = code.lines().collect();
-        let window_start = entry.line.saturating_sub(3);
+        let window_start = entry.line.saturating_add(1);
         let window_end = (entry.line + 8).min(body.len());
-        body[window_start..window_end].join("\n").contains(key)
+        body[window_start..window_end].iter().any(|line| {
+            let trimmed = line.trim_start();
+            if trimmed.starts_with("//")
+                || trimmed.starts_with('#')
+                || trimmed.starts_with("/*")
+                || trimmed.starts_with('*')
+            {
+                return false;
+            }
+            assert_keywords.iter().any(|kw| line.contains(kw)) && line.contains(key)
+        })
     }
 }
 
@@ -177,6 +183,23 @@ fn abs(x: i32) -> i32 {
 ";
         let issues = checker.check(code, Language::Rust);
         assert!(issues.is_empty(), "expected no issues, got {issues:?}");
+    }
+
+    #[test]
+    fn test_contract_comment_and_unrelated_if_do_not_prove_coverage() {
+        let checker = ContractChecker::new();
+        let code = "\
+// @pre x > 0
+fn abs(x: i32) -> i32 {
+    if true {
+        x
+    } else {
+        -x
+    }
+}
+";
+        let issues = checker.check(code, Language::Rust);
+        assert!(!issues.is_empty(), "无关 if 和契约注释本身不得证明覆盖");
     }
 
     #[test]

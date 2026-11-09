@@ -222,6 +222,8 @@ pub struct ContextLedger {
     /// 代价是有意的：进程崩溃最多丢一个窗口内的部分文本，而**已提交的 entries 不受影响**
     /// —— 部分文本只是「这一轮还没说完的话」的恢复态，不是历史。
     partial_flushed_at: HashMap<String, u64>,
+    /// 最近一次压缩因预压缩快照写失败而中止的错误（按会话隔离）。
+    compact_errors: HashMap<String, String>,
     /// 整档落盘次数（**只在测试里存在**）。
     ///
     /// W1 的回归网要按「一轮对话把整份台账重写了多少次」下断言，而 `io_report` 的计数是
@@ -370,6 +372,7 @@ impl ContextLedger {
             sessions,
             recent_tool_keys: HashMap::new(),
             partial_flushed_at: HashMap::new(),
+            compact_errors: HashMap::new(),
             #[cfg(test)]
             persist_calls: std::cell::Cell::new(0),
             #[cfg(test)]
@@ -451,9 +454,12 @@ impl ContextLedger {
         if loaded.is_none() && legacy != self.path(session) {
             loaded = Self::read_ctx(&legacy, session);
             if let Some(ctx) = loaded.as_ref() {
-                // 迁移到单射文件名：否则 `context_sessions()` 会把同一会话扫出两行。
-                self.persist(ctx);
-                let _ = std::fs::remove_file(&legacy);
+                // 只有新文件真实落盘后才能删除旧文件；失败时两份都保留，绝不丢历史。
+                if let Err(error) = self.persist_checked(ctx) {
+                    tracing::warn!(session = %session, error = %error, "会话迁移落盘失败，旧文件已保留");
+                } else if let Err(error) = std::fs::remove_file(&legacy) {
+                    tracing::warn!(session = %session, error = %error, "迁移后旧文件删除失败，保留双份供人工核对");
+                }
             }
         }
         let ctx = loaded.unwrap_or_else(|| SessionContext::new(session));
@@ -466,6 +472,7 @@ impl ContextLedger {
         self.sessions.remove(session);
         self.recent_tool_keys.remove(session);
         self.partial_flushed_at.remove(session);
+        self.compact_errors.remove(session);
         let mut removed = false;
         for path in [self.path(session), self.legacy_path(session)] {
             if std::fs::remove_file(&path).is_ok() {
@@ -496,7 +503,9 @@ impl ContextLedger {
         let had_content = !ctx.entries.is_empty()
             || ctx.summary.is_some()
             || ctx.partial_text.is_some()
-            || ctx.overhead_tokens > 0;
+            || ctx.overhead_tokens > 0
+            || ctx.provider_tokens > 0
+            || ctx.compact_state.is_some();
         let snapshots_removed = [
             self.snapshots_dir(session),
             self.legacy_snapshots_dir(session),
@@ -513,8 +522,12 @@ impl ContextLedger {
         ctx.last_mode = None;
         ctx.compression_ratio = None;
         ctx.snapshot_count = 0;
+        ctx.provider_tokens = 0;
+        ctx.provider_tokens_at_ms = None;
+        ctx.compact_state = None;
         self.recent_tool_keys.remove(session);
         self.partial_flushed_at.remove(session);
+        self.compact_errors.remove(session);
         self.persist(&ctx);
         self.sessions.insert(session.to_string(), ctx);
         had_content || snapshots_removed > 0
@@ -535,33 +548,31 @@ impl ContextLedger {
     /// 单轮最多被重写 `3 + 2K` 次）。`serde_json::from_str` 与是否 pretty 无关，
     /// 读侧与损坏隔离逻辑都不受影响。
     fn persist(&self, ctx: &SessionContext) {
-        let raw = match serde_json::to_string(ctx) {
-            Ok(raw) => raw,
-            Err(err) => {
-                tracing::warn!(session = %ctx.session, error = %err, "会话台账序列化失败，本轮未落盘");
-                return;
-            }
-        };
+        if let Err(error) = self.persist_checked(ctx) {
+            // 普通聊天允许内存继续前进，但落盘失败必须留痕。
+            tracing::warn!(
+                path = %self.path(&ctx.session).display(),
+                session = %ctx.session,
+                entries = ctx.entries.len(),
+                error = %error,
+                "会话台账落盘失败"
+            );
+        }
+    }
+
+    /// 把「已保存」当成功条件的调用方使用：失败必须返回错误，不得只告警后推进。
+    fn persist_checked(&self, ctx: &SessionContext) -> Result<(), String> {
+        let raw = serde_json::to_string(ctx)
+            .map_err(|error| format!("会话台账序列化失败 {}：{error}", ctx.session))?;
         let path = self.path(&ctx.session);
         // 计数点放在序列化之后：序列化失败根本没有写盘，不算一次写入。
         #[cfg(test)]
         self.persist_calls.set(self.persist_calls.get() + 1);
-        // 字节数也记一份：W1 的收益要用「写了多少字节」验收，只数次数会漏掉
-        // 「文件越写越大」这半个平方项。
         #[cfg(test)]
         self.persist_bytes
             .set(self.persist_bytes.get() + raw.len() as u64);
-        if let Err(err) = crate::persistence::write_json_atomic(&path, &raw) {
-            // 曾经这里连 `NotFound`（父目录缺失）都被吞掉，台账静默永远为空；
-            // 任何落盘失败都必须留痕，否则「聊完重开历史没了」在日志里零证据。
-            tracing::warn!(
-                path = %path.display(),
-                session = %ctx.session,
-                entries = ctx.entries.len(),
-                error = %err,
-                "会话台账落盘失败"
-            );
-        }
+        crate::persistence::write_json_atomic(&path, &raw)
+            .map_err(|error| format!("会话台账落盘失败 {}：{error}", path.display()))
     }
 
     /// 流式帧到达时的写入：**内存即时、磁盘限流**（口径见 [`Self::partial_flushed_at`]）。
@@ -762,22 +773,29 @@ impl ContextLedger {
         files.into_iter().map(|(_, p)| p).collect()
     }
 
-    /// 保存预压缩快照（供 `/compact undo` 回滚；超过 5 份清理最旧）
-    fn save_snapshot(&self, ctx: &SessionContext, compaction_id: &str) {
+    /// 保存预压缩快照（供 `/compact undo` 回滚；超过 5 份清理最旧）。
+    /// 写入未成功就返回错误，调用方不得继续压缩或增加快照计数。
+    fn save_snapshot(&self, ctx: &SessionContext, compaction_id: &str) -> Result<usize, String> {
         let dir = self.snapshots_dir(&ctx.session);
-        let _ = std::fs::create_dir_all(&dir);
+        std::fs::create_dir_all(&dir)
+            .map_err(|e| format!("创建预压缩快照目录失败 {}: {e}", dir.display()))?;
         let mut snap = ctx.clone();
         snap.snapshot_count = 0; // 快照内不递归计数
-        if let Ok(raw) = serde_json::to_string(&snap) {
-            let _ = std::fs::write(dir.join(format!("{compaction_id}.json")), raw);
-        }
+        let raw = serde_json::to_string(&snap)
+            .map_err(|e| format!("序列化预压缩快照失败 {}: {e}", ctx.session))?;
+        let path = dir.join(format!("{compaction_id}.json"));
+        std::fs::write(&path, raw)
+            .map_err(|e| format!("写入预压缩快照失败 {}: {e}", path.display()))?;
         // 清理：只保留最近 5 份（按 mtime 判新旧，见 snapshot_files_by_mtime）
         let files = Self::snapshot_files_by_mtime(&dir);
         if files.len() > 5 {
             for oldest in files.iter().take(files.len() - 5) {
-                let _ = std::fs::remove_file(oldest);
+                if let Err(error) = std::fs::remove_file(oldest) {
+                    tracing::warn!(path = %oldest.display(), error = %error, "旧预压缩快照清理失败");
+                }
             }
         }
+        Ok(Self::snapshot_files_by_mtime(&dir).len())
     }
 
     /// 恢复最近一次预压缩快照；成功返回 true
@@ -801,14 +819,20 @@ impl ContextLedger {
         let Ok(restored) = serde_json::from_str::<SessionContext>(&raw) else {
             return false;
         };
-        let _ = std::fs::remove_file(latest); // 回滚一次即消费一份快照
         ctx.entries = restored.entries;
         ctx.summary = None; // 摘要回到压缩前状态
         ctx.last_mode = None;
         ctx.compression_ratio = None;
-        // 让计数与**磁盘上真实剩余**的快照数一致，避免 status 报告不存在的快照。
-        ctx.snapshot_count = Self::snapshot_files_by_mtime(&dir).len() as u32;
-        self.persist(&ctx);
+        // 先让恢复后的台账真实落盘，再消费快照；失败时快照仍可供下次恢复。
+        ctx.snapshot_count = files.len().saturating_sub(1) as u32;
+        if let Err(error) = self.persist_checked(&ctx) {
+            tracing::warn!(session = %session, error = %error, "回滚台账落盘失败，快照已保留");
+            return false;
+        }
+        if let Err(error) = std::fs::remove_file(latest) {
+            tracing::warn!(session = %session, error = %error, "回滚后快照消费失败");
+            return false;
+        }
         self.sessions.insert(session.to_string(), ctx);
         true
     }
@@ -822,14 +846,18 @@ impl ContextLedger {
         compaction_id: &str,
         llm_summary: Option<String>,
     ) -> Option<CompactReport> {
+        self.compact_errors.remove(session);
         let mut ctx = self.load(session);
         // 跳过条件必须基于**真实 token 压力**，而非仅条目数：条目少但 token 压力高
         // （少数几条巨大工具输出）同样必须压缩，否则会撞上 provider 上下文窗口。
         if ctx.entries.len() <= KEEP_RECENT_TURNS * 2 && ctx.ratio() < COMPACT_SKIP_RATIO {
             return None; // 条目少且压力低 → 无多少可回收，跳过
         }
-        // 第 4 层：保存预压缩快照（回滚目标）
-        self.save_snapshot(&ctx, compaction_id);
+        // 第 4 层：保存预压缩快照（回滚目标）。快照未落盘时禁止压缩。
+        if let Err(error) = self.save_snapshot(&ctx, compaction_id) {
+            self.compact_errors.insert(session.to_string(), error);
+            return None;
+        }
         let tokens_before = ctx.used_tokens();
         // 第 1 层：压缩前折叠（超长条目保留头尾，供摘要与保留窗口使用）
         let folded: Vec<ContextEntry> = ctx
@@ -861,6 +889,16 @@ impl ContextLedger {
             });
         }
         ctx.entries.extend(tail);
+        let tokens_after_entries = ctx.used_tokens();
+        // 工具文本没有逐条归属，不能精确重算；按历史 token 收缩比例缩放是**估算**，
+        // 总比原样保留全部已删除工具输出更符合实际，也保证压缩后开销不反升。
+        ctx.overhead_tokens = if tokens_before == 0 {
+            0
+        } else {
+            let scaled =
+                (ctx.overhead_tokens as u128 * tokens_after_entries as u128) / tokens_before as u128;
+            scaled.min(u64::MAX as u128) as u64
+        };
         let tokens_after = ctx.used_tokens();
         ctx.compaction_count += 1;
         ctx.last_compact_ms = Some(now_ms());
@@ -875,7 +913,7 @@ impl ContextLedger {
         } else {
             Some(1.0 - tokens_after as f64 / tokens_before as f64)
         };
-        ctx.snapshot_count = ctx.snapshot_count.saturating_add(1);
+        ctx.snapshot_count = Self::snapshot_files_by_mtime(&self.snapshots_dir(session)).len() as u32;
         // M1 Task 4：结构化交接状态。**只用已经持有的 ctx** —— `collect_for` 里绝不能再
         // 走 `context_status()` / `session_project()`，它们各自再取一次 `ledger()` 互斥锁，
         // 而本函数正是拿着那把锁被调进来的（自死锁）。
@@ -884,7 +922,10 @@ impl ContextLedger {
             ctx.project_path.as_deref(),
             ctx.snapshot_count,
         ));
-        self.persist(&ctx);
+        if let Err(error) = self.persist_checked(&ctx) {
+            self.compact_errors.insert(session.to_string(), error);
+            return None;
+        }
         self.sessions.insert(session.to_string(), ctx);
         Some(CompactReport {
             summary,
@@ -893,6 +934,12 @@ impl ContextLedger {
             tokens_after,
             compression_ratio: 1.0 - tokens_after as f64 / tokens_before.max(1) as f64,
         })
+    }
+}
+
+impl ContextLedger {
+    fn compact_error(&self, session: &str) -> Option<String> {
+        self.compact_errors.get(session).cloned()
     }
 }
 
@@ -917,6 +964,16 @@ fn now_ms() -> u64 {
 pub fn estimate_tokens(text: &str) -> u64 {
     estimate_tokens_precise(text)
 }
+
+/// 预算与上下文占用所用启发式估算的**可见口径文案**。
+///
+/// 注意：这不是 tokenizer 精确计数，也不含模型家族词表差异；因此所有展示给用户的
+/// token 数字都必须带上它，不能把估算值伪装成精确值。
+pub const TOKEN_ESTIMATE_METHOD: &str =
+    "CJK 1.6 token/字 · 拉丁 0.25 token/字符 · 空白 0.3 token/字符";
+
+/// [`TOKEN_ESTIMATE_METHOD`] 的稳定机器标识（前端不必解析中文文案）。
+pub const TOKEN_ESTIMATE_METHOD_ID: &str = "heuristic_cjk_1_6_latin_0_25";
 
 /// 高精度 Token 估算：区分 CJK 与拉丁字符，避免「字节/3」对中文严重低估。
 ///
@@ -1017,6 +1074,7 @@ fn llm_config() -> Option<LLMConfig> {
         thinking: crate::model::thinking::ThinkingEffort::Off,
         context_window: crate::model::thinking::CONTEXT_WINDOW_DEFAULT,
         wire_api: m.wire_api,
+        capability: Default::default(),
     })
 }
 
@@ -2014,13 +2072,21 @@ pub fn turn_boundary(session: &str, bus: Option<&EventBus>, prefix: Option<&Pref
             reason = "已有有效交接包且未到硬上界：跳过压缩（交接优先）".to_string();
             publish_handoff(bus, session, "handoff_required", &pack_json);
         } else {
-            context_compact(session, bus);
-            action = "compact";
-            reason = if pressure >= hard_tokens {
-                "已到硬压缩上界，必须压缩".to_string()
+            let outcome = context_compact(session, bus);
+            if outcome["compacted"].as_bool().unwrap_or(false) {
+                action = "compact";
+                reason = if pressure >= hard_tokens {
+                    "已到硬压缩上界，必须压缩".to_string()
+                } else {
+                    "没有有效交接包，回落压缩".to_string()
+                };
+            } else if let Some(error) = outcome["error"].as_str() {
+                action = "compact_failed";
+                reason = format!("压缩失败：{error}");
             } else {
-                "没有有效交接包，回落压缩".to_string()
-            };
+                action = "compact_skipped";
+                reason = "压缩被跳过：当前未达到实际执行条件".to_string();
+            }
         }
     }
 
@@ -2033,7 +2099,12 @@ pub fn turn_boundary(session: &str, bus: Option<&EventBus>, prefix: Option<&Pref
         "prefix_sha_before": before_sha,
         "prefix_sha_after": after_sha,
         "prefix_chars": prefix.map(|p| p.chars()).unwrap_or(0),
-        "prefix_unchanged": before_sha == after_sha && prefix.map(|p| p.verify()).unwrap_or(true),
+        // 这里只能校验调用方冻结 pin 的自洽性，不能代替压缩后重新装配前缀的对比；
+        // 没有 pin 时必须返回 null，不能无条件宣称 unchanged=true。
+        "prefix_unchanged": match prefix {
+            Some(pin) => json!(before_sha == after_sha && pin.verify()),
+            None => Value::Null,
+        },
     })
 }
 
@@ -2076,6 +2147,14 @@ pub fn context_status(session: &str) -> Value {
     json!({
         "session": ctx.session,
         "used_tokens": ctx.used_tokens(),
+        // 口径声明：`used_tokens` 是本地启发式估算，不是 tokenizer 精确计数。
+        // 前端所有展示该数字的位置都必须带「估算」标记与 `method`，不能装成精确值。
+        "token_estimate": {
+            "used_tokens_is_estimate": true,
+            "provider_tokens_is_estimate": false,
+            "method": TOKEN_ESTIMATE_METHOD,
+            "method_id": TOKEN_ESTIMATE_METHOD_ID,
+        },
         "overhead_tokens": ctx.overhead_tokens,
         // 真实用量下界（provider 返回的 total_tokens）。0 = 尚未观测到。
         "provider_tokens": ctx.provider_tokens,
@@ -2084,6 +2163,16 @@ pub fn context_status(session: &str) -> Value {
         // 原始窗口（0 = 从未设置）。`ratio` 用的是**预算**口径，芯片用的是**窗口**口径
         // —— 两者必须各自可见，否则前端只能拿不可逆的预算反推窗口（那是假的）。
         "context_window": ctx.context_window,
+        "budget_ledger": crate::context::budget_ledger::status(session),
+        "auto_1m": crate::context::auto_expand::current_decision(session).map(|decision| {
+            if ctx.provider_tokens > 0
+                && ctx.provider_tokens_at_ms.unwrap_or(0) >= decision.started_at_ms
+            {
+                decision.calibrate(ctx.provider_tokens)
+            } else {
+                decision
+            }
+        }),
         "ratio": ratio,
         "window_ratio": if ctx.context_window > 0 {
             Some(effective.pressure_tokens as f64 / ctx.context_window as f64)
@@ -2122,7 +2211,7 @@ pub fn budget_for_window(context_window: u64) -> u64 {
     if context_window == 0 {
         return DEFAULT_BUDGET;
     }
-    ((context_window * 3) / 4).clamp(32_000, 1_500_000)
+    (context_window.saturating_mul(3) / 4).clamp(32_000, 1_500_000)
 }
 
 /// 按当前生效模型窗口设置本会话上下文预算（写台账并持久化）。
@@ -2202,11 +2291,43 @@ fn compact_and_publish(
     compaction_id: &str,
     llm_summary: Option<String>,
 ) -> Value {
-    let report = ledger().lock().unwrap_or_else(|e| e.into_inner()).compact(
-        session,
-        compaction_id,
-        llm_summary,
-    );
+    let (report, compact_error) = {
+        let mut ledger = ledger().lock().unwrap_or_else(|e| e.into_inner());
+        let report = ledger.compact(session, compaction_id, llm_summary);
+        let compact_error = ledger.compact_error(session);
+        (report, compact_error)
+    };
+    if let Some(error) = compact_error {
+        if let Some(b) = bus {
+            b.publish(Envelope::new(
+                EventType::Compaction,
+                json!({
+                    "status": "failed",
+                    "compacted": false,
+                    "phase": "done",
+                    "compaction_id": compaction_id,
+                    "compactionId": compaction_id,
+                    "session_key": session,
+                    "key": session,
+                    "safe_to_send": false,
+                    "snapshot_persisted": false,
+                    "rollback_available": false,
+                    "error": error,
+                }),
+                session,
+            ));
+        }
+        return json!({
+            "compaction_id": compaction_id,
+            "compactionId": compaction_id,
+            "compacted": false,
+            "safe_to_send": false,
+            "snapshot_persisted": false,
+            "rollback_available": false,
+            "error": error,
+            "session_key": session,
+        });
+    }
     match report {
         Some(r) => {
             if let Some(b) = bus {
@@ -2226,6 +2347,8 @@ fn compact_and_publish(
                         "session_key": session,
                         "key": session,
                         "safe_to_send": true,
+                        "snapshot_persisted": true,
+                        "rollback_available": true,
                     }),
                     session,
                 ));
@@ -2234,6 +2357,8 @@ fn compact_and_publish(
                 "compaction_id": compaction_id,
                 "compactionId": compaction_id,
                 "compacted": true,
+                "snapshot_persisted": true,
+                "rollback_available": true,
                 "mode": r.mode,
                 "compression_ratio": r.compression_ratio,
                 "tokens_before": r.tokens_before,
@@ -2791,7 +2916,7 @@ mod tests {
         let (mut l, dir) = tmp_ledger("remove");
         l.record("s-del", "user", "bye");
         let ctx = l.status("s-del");
-        l.save_snapshot(&ctx, "cmp-x");
+        l.save_snapshot(&ctx, "cmp-x").expect("测试快照必须落盘");
         assert!(l.path("s-del").exists());
         assert!(l.snapshots_dir("s-del").exists());
 
@@ -2823,7 +2948,10 @@ mod tests {
             ctx.compaction_count = 2;
             ctx.last_mode = Some("deterministic".into());
             ctx.compression_ratio = Some(0.5);
-            l.save_snapshot(&ctx, "cmp-test");
+            ctx.provider_tokens = 12_345;
+            ctx.provider_tokens_at_ms = Some(999);
+            ctx.compact_state = Some(crate::context::compact_state::collect_for("s-reset", None, 1));
+            l.save_snapshot(&ctx, "cmp-test").expect("测试快照必须落盘");
             l.persist(&ctx);
             l.sessions.insert("s-reset".to_string(), ctx);
         }
@@ -2837,6 +2965,9 @@ mod tests {
         assert!(ctx.summary.is_none(), "压缩摘要属于被清空的那段对话");
         assert_eq!(ctx.compaction_count, 0);
         assert_eq!(ctx.snapshot_count, 0);
+        assert_eq!(ctx.provider_tokens, 0, "旧 provider 压力不得复活");
+        assert!(ctx.provider_tokens_at_ms.is_none());
+        assert!(ctx.compact_state.is_none(), "旧交接状态不得复活");
         assert_eq!(
             ctx.projects(),
             vec!["D:/proj/a".to_string()],
@@ -2852,6 +2983,73 @@ mod tests {
         assert_eq!(reread.projects("s-reset"), vec!["D:/proj/a".to_string()]);
 
         assert!(!l.reset("s-reset"), "已经清空 → 第二次应回报未清到东西");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn migration_write_failure_keeps_legacy_file() {
+        let (mut l, dir) = tmp_ledger("migration-write-failure");
+        let session = "a:b";
+        let new_path = l.path(session);
+        std::fs::create_dir_all(&new_path).unwrap();
+        let legacy = l.legacy_path(session);
+        let ctx = SessionContext::new(session);
+        std::fs::write(&legacy, serde_json::to_string(&ctx).unwrap()).unwrap();
+
+        let _ = l.load(session);
+        assert!(legacy.exists(), "新文件写不进时旧台账不得被删除");
+        assert!(new_path.is_dir(), "失败夹具必须仍是目录而非被覆盖");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn rollback_write_failure_keeps_snapshot_for_retry() {
+        let (mut l, dir) = tmp_ledger("rollback-write-failure");
+        let session = "rollback-write-failure";
+        l.record(session, "user", "需要恢复的历史");
+        let ctx = l.status(session);
+        l.save_snapshot(&ctx, "cmp-rollback").unwrap();
+        let path = l.path(session);
+        std::fs::remove_file(&path).unwrap();
+        std::fs::create_dir_all(&path).unwrap();
+
+        assert!(!l.rollback(session), "台账写不进不得报告回滚成功");
+        let snapshots = ContextLedger::snapshot_files_by_mtime(&l.snapshots_dir(session));
+        assert_eq!(snapshots.len(), 1, "失败后快照必须保留供重试");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn compact_write_failure_is_not_a_completed_compaction() {
+        let (mut l, dir) = tmp_ledger("compact-write-failure");
+        let session = "compact-write-failure";
+        for i in 0..20 {
+            l.record(session, "user", &format!("第 {i} 条需要压缩的长文本"));
+        }
+        let path = l.path(session);
+        std::fs::remove_file(&path).unwrap();
+        std::fs::create_dir_all(&path).unwrap();
+
+        let report = l.compact(session, "cmp-persist-fail", None);
+        assert!(report.is_none(), "台账写失败不得返回压缩报告");
+        assert!(l.compact_error(session).is_some());
+        assert_eq!(ContextLedger::snapshot_files_by_mtime(&l.snapshots_dir(session)).len(), 1);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn snapshot_count_reflects_pruned_files_on_disk() {
+        let (l, dir) = tmp_ledger("snapshot-count");
+        let ctx = SessionContext::new("snapshot-count");
+        for i in 0..6 {
+            let count = l.save_snapshot(&ctx, &format!("cmp-{i}")).unwrap();
+            if i < 5 {
+                assert_eq!(count, i + 1);
+            } else {
+                assert_eq!(count, 5, "超过上限后应按实际文件数封顶");
+            }
+        }
+        assert_eq!(ContextLedger::snapshot_files_by_mtime(&l.snapshots_dir("snapshot-count")).len(), 5);
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -2895,6 +3093,7 @@ mod tests {
 
     #[test]
     fn budget_follows_model_window_with_output_reserve() {
+        assert_eq!(budget_for_window(u64::MAX), 1_500_000, "饱和乘不得回绕");
         // 1M 窗口：预留 25% 输出空间，而不是固定 128K 提早丢历史
         assert_eq!(budget_for_window(1_000_000), 750_000);
         // 均衡档 64K：预算 48K
@@ -2973,6 +3172,32 @@ mod tests {
     }
 
     #[test]
+    fn compact_aborts_when_precompact_snapshot_cannot_be_written() {
+        let (mut l, dir) = tmp_ledger("snapshot-write-failure");
+        for i in 0..20 {
+            l.record("s-snapshot-fail", "user", &format!("第 {i} 步的原始上下文"));
+            l.record("s-snapshot-fail", "assistant", &format!("第 {i} 步的原始回复"));
+        }
+        let before = l.status("s-snapshot-fail");
+        std::fs::write(dir.join("context").join("snapshots"), "blocks snapshot directory")
+            .expect("创建快照目录阻挡文件");
+
+        let report = l.compact("s-snapshot-fail", "cmp-must-not-complete", None);
+        assert!(report.is_none(), "快照写失败时必须禁止压缩，不得返回成功报告");
+        assert!(
+            l.compact_error("s-snapshot-fail")
+                .as_deref()
+                .is_some_and(|e| e.contains("快照")),
+            "调用方必须能读到快照失败原因"
+        );
+        let after = l.status("s-snapshot-fail");
+        assert_eq!(after.compaction_count, before.compaction_count);
+        assert_eq!(after.snapshot_count, before.snapshot_count);
+        assert_eq!(after.entries.len(), before.entries.len());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn test_compact_keeps_tail_and_summary() {
         let (mut l, _d) = tmp_ledger("tail");
         // 20 轮 user/assistant 交替
@@ -2980,6 +3205,8 @@ mod tests {
             l.record("s3", "user", &format!("关键任务：实现第 {i} 步功能"));
             l.record("s3", "assistant", &format!("下一步，继续第 {} 项", i + 1));
         }
+        l.record_overhead("s3", 1_000);
+        let overhead_before = l.status("s3").overhead_tokens;
         let report = l.compact("s3", "cmp-1", None).expect("长会话应压缩");
         assert!(report.summary.contains("## 会话摘要"));
         assert!(report.summary.contains("关键决策"));
@@ -3013,6 +3240,7 @@ mod tests {
             !tail.iter().any(|t| t.contains("第 0 步")),
             "已压缩的早期条目不应再以原文出现：{tail:?}"
         );
+        assert!(ctx.overhead_tokens < overhead_before, "工具开销必须随历史收缩");
         assert!(ctx.summary.is_some());
         assert_eq!(ctx.last_mode.as_deref(), Some("deterministic"));
         assert!(ctx.compression_ratio.unwrap_or(0.0) > 0.0);
@@ -3125,6 +3353,13 @@ mod tests {
             hit.title
         );
         let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn turn_boundary_without_prefix_pin_reports_unknown_not_true() {
+        let session = format!("no-prefix-{}", uuid::Uuid::new_v4());
+        let value = turn_boundary(&session, None, None);
+        assert!(value["prefix_unchanged"].is_null());
     }
 
     #[test]

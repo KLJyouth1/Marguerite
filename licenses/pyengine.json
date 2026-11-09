@@ -1,0 +1,588 @@
+{
+  "schema_version": 1,
+  "stack": "pyengine",
+  "source_inputs": [
+    "scripts/pyengine-runtime-requirements.txt",
+    "gui/src-tauri/resources/python/Lib/site-packages/*.dist-info/METADATA"
+  ],
+  "resolution_note": "仓库没有 uv.lock；版本与许可证只读安装包专用 CPython 的 dist-info，不读取全局 Python 环境。",
+  "lockfile": {
+    "path": "scripts/pyengine-runtime-requirements.txt",
+    "sha256": "add1e413b696f235263776a099628bf3de6a90b8c65c250e31adf9e95d660aaa"
+  },
+  "package_count": 95,
+  "unknown_license_count": 0,
+  "packages": [
+    {
+      "name": "aiohappyeyeballs",
+      "version": "2.7.1",
+      "license": "PSF-2.0",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/aiohappyeyeballs-2.7.1.dist-info/METADATA"
+    },
+    {
+      "name": "aiohttp",
+      "version": "3.14.5",
+      "license": "Apache-2.0 AND MIT",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/aiohttp-3.14.5.dist-info/METADATA"
+    },
+    {
+      "name": "aiosignal",
+      "version": "1.4.0",
+      "license": "Apache 2.0",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/aiosignal-1.4.0.dist-info/METADATA"
+    },
+    {
+      "name": "aiosqlite",
+      "version": "0.22.1",
+      "license": "classifier:MIT License",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/aiosqlite-0.22.1.dist-info/METADATA"
+    },
+    {
+      "name": "annotated-doc",
+      "version": "0.0.5",
+      "license": "MIT",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/annotated_doc-0.0.5.dist-info/METADATA"
+    },
+    {
+      "name": "annotated-types",
+      "version": "0.8.0",
+      "license": "MIT",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/annotated_types-0.8.0.dist-info/METADATA"
+    },
+    {
+      "name": "anyio",
+      "version": "4.15.1",
+      "license": "MIT",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/anyio-4.15.1.dist-info/METADATA"
+    },
+    {
+      "name": "APScheduler",
+      "version": "3.11.3",
+      "license": "MIT",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/apscheduler-3.11.3.dist-info/METADATA"
+    },
+    {
+      "name": "attrs",
+      "version": "26.1.0",
+      "license": "MIT",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/attrs-26.1.0.dist-info/METADATA"
+    },
+    {
+      "name": "beautifulsoup4",
+      "version": "4.15.0",
+      "license": "MIT License",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/beautifulsoup4-4.15.0.dist-info/METADATA"
+    },
+    {
+      "name": "brotli",
+      "version": "1.2.1",
+      "license": "MIT",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/brotli-1.2.1.dist-info/METADATA"
+    },
+    {
+      "name": "cachetools",
+      "version": "7.2.6",
+      "license": "MIT",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/cachetools-7.2.6.dist-info/METADATA"
+    },
+    {
+      "name": "certifi",
+      "version": "2026.10.23",
+      "license": "MPL-2.0",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/certifi-2026.10.23.dist-info/METADATA"
+    },
+    {
+      "name": "cffi",
+      "version": "2.1.1",
+      "license": "MIT-0",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/cffi-2.1.1.dist-info/METADATA"
+    },
+    {
+      "name": "chardet",
+      "version": "5.2.0",
+      "license": "LGPL",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/chardet-5.2.0.dist-info/METADATA"
+    },
+    {
+      "name": "charset-normalizer",
+      "version": "3.5.2",
+      "license": "MIT",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/charset_normalizer-3.5.2.dist-info/METADATA"
+    },
+    {
+      "name": "click",
+      "version": "8.5.0",
+      "license": "BSD-3-Clause",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/click-8.5.0.dist-info/METADATA"
+    },
+    {
+      "name": "colorama",
+      "version": "0.4.6",
+      "license": "classifier:BSD License",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/colorama-0.4.6.dist-info/METADATA"
+    },
+    {
+      "name": "croniter",
+      "version": "6.2.4",
+      "license": "MIT",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/croniter-6.2.4.dist-info/METADATA"
+    },
+    {
+      "name": "cryptography",
+      "version": "50.0.2",
+      "license": "Apache-2.0 OR BSD-3-Clause",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/cryptography-50.0.2.dist-info/METADATA"
+    },
+    {
+      "name": "cssselect",
+      "version": "1.3.0",
+      "license": "BSD",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/cssselect-1.3.0.dist-info/METADATA"
+    },
+    {
+      "name": "dingtalk-stream",
+      "version": "0.24.3",
+      "license": "MIT",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/dingtalk_stream-0.24.3.dist-info/METADATA"
+    },
+    {
+      "name": "duckduckgo_search",
+      "version": "8.1.1",
+      "license": "MIT License",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/duckduckgo_search-8.1.1.dist-info/METADATA"
+    },
+    {
+      "name": "et_xmlfile",
+      "version": "2.0.0",
+      "license": "MIT",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/et_xmlfile-2.0.0.dist-info/METADATA"
+    },
+    {
+      "name": "frozenlist",
+      "version": "1.8.0",
+      "license": "Apache-2.0",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/frozenlist-1.8.0.dist-info/METADATA"
+    },
+    {
+      "name": "h11",
+      "version": "0.16.0",
+      "license": "MIT",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/h11-0.16.0.dist-info/METADATA"
+    },
+    {
+      "name": "html2text",
+      "version": "2025.4.15",
+      "license": "GPL-3.0-or-later",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/html2text-2025.4.15.dist-info/METADATA"
+    },
+    {
+      "name": "httpcore",
+      "version": "1.0.9",
+      "license": "BSD-3-Clause",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/httpcore-1.0.9.dist-info/METADATA"
+    },
+    {
+      "name": "httptools",
+      "version": "0.9.0",
+      "license": "MIT",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/httptools-0.9.0.dist-info/METADATA"
+    },
+    {
+      "name": "httpx",
+      "version": "0.28.1",
+      "license": "BSD-3-Clause",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/httpx-0.28.1.dist-info/METADATA"
+    },
+    {
+      "name": "idna",
+      "version": "3.20",
+      "license": "BSD-3-Clause",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/idna-3.20.dist-info/METADATA"
+    },
+    {
+      "name": "importlib_metadata",
+      "version": "10.1.0",
+      "license": "Apache-2.0",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/importlib_metadata-10.1.0.dist-info/METADATA"
+    },
+    {
+      "name": "Jinja2",
+      "version": "3.1.6",
+      "license": "classifier:BSD License",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/jinja2-3.1.6.dist-info/METADATA"
+    },
+    {
+      "name": "lark-oapi",
+      "version": "1.7.5",
+      "license": "MIT",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/lark_oapi-1.7.5.dist-info/METADATA"
+    },
+    {
+      "name": "lxml",
+      "version": "6.1.3",
+      "license": "BSD-3-Clause",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/lxml-6.1.3.dist-info/METADATA"
+    },
+    {
+      "name": "lxml_html_clean",
+      "version": "0.4.6",
+      "license": "BSD-3-Clause",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/lxml_html_clean-0.4.6.dist-info/METADATA"
+    },
+    {
+      "name": "markdown-it-py",
+      "version": "4.2.0",
+      "license": "classifier:MIT License",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/markdown_it_py-4.2.0.dist-info/METADATA"
+    },
+    {
+      "name": "MarkupSafe",
+      "version": "3.0.4",
+      "license": "BSD-3-Clause",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/markupsafe-3.0.4.dist-info/METADATA"
+    },
+    {
+      "name": "mdurl",
+      "version": "0.1.2",
+      "license": "classifier:MIT License",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/mdurl-0.1.2.dist-info/METADATA"
+    },
+    {
+      "name": "multidict",
+      "version": "7.2.1",
+      "license": "Apache-2.0",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/multidict-7.2.1.dist-info/METADATA"
+    },
+    {
+      "name": "openpyxl",
+      "version": "3.1.5",
+      "license": "MIT",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/openpyxl-3.1.5.dist-info/METADATA"
+    },
+    {
+      "name": "pdfminer.six",
+      "version": "20260107",
+      "license": "MIT",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/pdfminer_six-20260107.dist-info/METADATA"
+    },
+    {
+      "name": "pdfplumber",
+      "version": "0.11.10",
+      "license": "classifier:MIT License",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/pdfplumber-0.11.10.dist-info/METADATA"
+    },
+    {
+      "name": "pillow",
+      "version": "13.0.0",
+      "license": "MIT-CMU",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/pillow-13.0.0.dist-info/METADATA"
+    },
+    {
+      "name": "pip",
+      "version": "26.2.1",
+      "license": "MIT",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/pip-26.2.1.dist-info/METADATA"
+    },
+    {
+      "name": "primp",
+      "version": "2.0.1",
+      "license": "MIT License",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/primp-2.0.1.dist-info/METADATA"
+    },
+    {
+      "name": "prompt_toolkit",
+      "version": "3.0.53",
+      "license": "classifier:BSD License",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/prompt_toolkit-3.0.53.dist-info/METADATA"
+    },
+    {
+      "name": "propcache",
+      "version": "0.5.4",
+      "license": "Apache-2.0",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/propcache-0.5.4.dist-info/METADATA"
+    },
+    {
+      "name": "pycparser",
+      "version": "3.12",
+      "license": "BSD-3-Clause",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/pycparser-3.12.dist-info/METADATA"
+    },
+    {
+      "name": "pycryptodome",
+      "version": "4.2.0",
+      "license": "BSD-2-Clause AND Unlicense AND MIT",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/pycryptodome-4.2.0.dist-info/METADATA"
+    },
+    {
+      "name": "pydantic",
+      "version": "2.14.1",
+      "license": "MIT",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/pydantic-2.14.1.dist-info/METADATA"
+    },
+    {
+      "name": "pydantic-settings",
+      "version": "2.16.2",
+      "license": "MIT",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/pydantic_settings-2.16.2.dist-info/METADATA"
+    },
+    {
+      "name": "pydantic_core",
+      "version": "2.50.1",
+      "license": "MIT",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/pydantic_core-2.50.1.dist-info/METADATA"
+    },
+    {
+      "name": "Pygments",
+      "version": "2.21.0",
+      "license": "BSD-2-Clause",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/pygments-2.21.0.dist-info/METADATA"
+    },
+    {
+      "name": "pypdf",
+      "version": "6.21.3",
+      "license": "BSD-3-Clause",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/pypdf-6.21.3.dist-info/METADATA"
+    },
+    {
+      "name": "pypdfium2",
+      "version": "5.14.0",
+      "license": "BSD-3-Clause, Apache-2.0, dependency licenses",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/pypdfium2-5.14.0.dist-info/METADATA"
+    },
+    {
+      "name": "python-dateutil",
+      "version": "3.0.0",
+      "license": "Dual License",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/python_dateutil-3.0.0.dist-info/METADATA"
+    },
+    {
+      "name": "python-docx",
+      "version": "1.2.0",
+      "license": "MIT",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/python_docx-1.2.0.dist-info/METADATA"
+    },
+    {
+      "name": "python-dotenv",
+      "version": "1.2.4",
+      "license": "BSD-3-Clause",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/python_dotenv-1.2.4.dist-info/METADATA"
+    },
+    {
+      "name": "python-multipart",
+      "version": "0.0.32",
+      "license": "Apache-2.0",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/python_multipart-0.0.32.dist-info/METADATA"
+    },
+    {
+      "name": "python-pptx",
+      "version": "1.0.2",
+      "license": "MIT",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/python_pptx-1.0.2.dist-info/METADATA"
+    },
+    {
+      "name": "python-telegram-bot",
+      "version": "22.8",
+      "license": "LGPL-3.0-only",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/python_telegram_bot-22.8.dist-info/METADATA"
+    },
+    {
+      "name": "PyYAML",
+      "version": "6.0.3",
+      "license": "MIT",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/pyyaml-6.0.3.dist-info/METADATA"
+    },
+    {
+      "name": "qq-botpy",
+      "version": "1.2.1",
+      "license": "Tencent",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/qq_botpy-1.2.1.dist-info/METADATA"
+    },
+    {
+      "name": "questionary",
+      "version": "2.1.1",
+      "license": "MIT",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/questionary-2.1.1.dist-info/METADATA"
+    },
+    {
+      "name": "readability-lxml",
+      "version": "0.9",
+      "license": "Apache-2.0",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/readability_lxml-0.9.dist-info/METADATA"
+    },
+    {
+      "name": "reportlab",
+      "version": "5.1.0",
+      "license": "BSD license (see license.txt for details), Copyright (c) 2000-2025, ReportLab Inc.",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/reportlab-5.1.0.dist-info/METADATA"
+    },
+    {
+      "name": "requests",
+      "version": "2.34.2",
+      "license": "Apache-2.0",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/requests-2.34.2.dist-info/METADATA"
+    },
+    {
+      "name": "requests-toolbelt",
+      "version": "1.0.0",
+      "license": "Apache 2.0",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/requests_toolbelt-1.0.0.dist-info/METADATA"
+    },
+    {
+      "name": "rich",
+      "version": "15.0.0",
+      "license": "MIT",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/rich-15.0.0.dist-info/METADATA"
+    },
+    {
+      "name": "shellingham",
+      "version": "1.5.4",
+      "license": "ISC License",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/shellingham-1.5.4.dist-info/METADATA"
+    },
+    {
+      "name": "six",
+      "version": "1.17.0",
+      "license": "MIT",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/six-1.17.0.dist-info/METADATA"
+    },
+    {
+      "name": "soupsieve",
+      "version": "3.0.4",
+      "license": "MIT",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/soupsieve-3.0.4.dist-info/METADATA"
+    },
+    {
+      "name": "SQLAlchemy",
+      "version": "2.1.6",
+      "license": "MIT",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/sqlalchemy-2.1.6.dist-info/METADATA"
+    },
+    {
+      "name": "sqlite-vec",
+      "version": "0.1.9",
+      "license": "MIT License, Apache License, Version 2.0",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/sqlite_vec-0.1.9.dist-info/METADATA"
+    },
+    {
+      "name": "sqlmodel",
+      "version": "0.0.48",
+      "license": "MIT",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/sqlmodel-0.0.48.dist-info/METADATA"
+    },
+    {
+      "name": "sqlparse",
+      "version": "0.6.0",
+      "license": "classifier:BSD License",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/sqlparse-0.6.0.dist-info/METADATA"
+    },
+    {
+      "name": "starlette",
+      "version": "1.10.0",
+      "license": "BSD-3-Clause",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/starlette-1.10.0.dist-info/METADATA"
+    },
+    {
+      "name": "structlog",
+      "version": "26.1.0",
+      "license": "MIT OR Apache-2.0",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/structlog-26.1.0.dist-info/METADATA"
+    },
+    {
+      "name": "tabulate",
+      "version": "0.10.0",
+      "license": "MIT",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/tabulate-0.10.0.dist-info/METADATA"
+    },
+    {
+      "name": "tomli_w",
+      "version": "1.2.0",
+      "license": "classifier:MIT License",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/tomli_w-1.2.0.dist-info/METADATA"
+    },
+    {
+      "name": "typer",
+      "version": "0.27.3",
+      "license": "MIT",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/typer-0.27.3.dist-info/METADATA"
+    },
+    {
+      "name": "typing-inspection",
+      "version": "0.4.4",
+      "license": "MIT",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/typing_inspection-0.4.4.dist-info/METADATA"
+    },
+    {
+      "name": "typing_extensions",
+      "version": "4.16.0",
+      "license": "PSF-2.0",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/typing_extensions-4.16.0.dist-info/METADATA"
+    },
+    {
+      "name": "tzdata",
+      "version": "2026.6",
+      "license": "Apache-2.0",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/tzdata-2026.6.dist-info/METADATA"
+    },
+    {
+      "name": "tzlocal",
+      "version": "5.4.5",
+      "license": "MIT",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/tzlocal-5.4.5.dist-info/METADATA"
+    },
+    {
+      "name": "urllib3",
+      "version": "2.8.0",
+      "license": "MIT",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/urllib3-2.8.0.dist-info/METADATA"
+    },
+    {
+      "name": "uvicorn",
+      "version": "0.54.0",
+      "license": "BSD-3-Clause",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/uvicorn-0.54.0.dist-info/METADATA"
+    },
+    {
+      "name": "watchfiles",
+      "version": "1.3.0",
+      "license": "MIT",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/watchfiles-1.3.0.dist-info/METADATA"
+    },
+    {
+      "name": "wcwidth",
+      "version": "0.9.4",
+      "license": "classifier:MIT License",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/wcwidth-0.9.4.dist-info/METADATA"
+    },
+    {
+      "name": "websockets",
+      "version": "15.0.1",
+      "license": "BSD-3-Clause",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/websockets-15.0.1.dist-info/METADATA"
+    },
+    {
+      "name": "xlsxwriter",
+      "version": "3.3.0",
+      "license": "BSD-2-Clause",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/xlsxwriter-3.3.0.dist-info/METADATA"
+    },
+    {
+      "name": "yarl",
+      "version": "1.25.1",
+      "license": "Apache-2.0",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/yarl-1.25.1.dist-info/METADATA"
+    },
+    {
+      "name": "yoyo-migrations",
+      "version": "9.0.0",
+      "license": "Apache",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/yoyo_migrations-9.0.0.dist-info/METADATA"
+    },
+    {
+      "name": "zipp",
+      "version": "4.1.2",
+      "license": "MIT",
+      "source": "gui/src-tauri/resources/python/Lib/site-packages/zipp-4.1.2.dist-info/METADATA"
+    }
+  ],
+  "unknown_licenses": []
+}

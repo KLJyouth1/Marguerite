@@ -10,7 +10,7 @@
       <input v-model="form.title" :placeholder="t('knowledgePages.add.titlePlaceholder')" />
       <input v-model="form.tags" :placeholder="t('knowledgePages.add.tagsPlaceholder')" />
       <textarea v-model="form.content" rows="4" :placeholder="t('knowledgePages.add.contentPlaceholder')"></textarea>
-      <button :disabled="!form.title.trim() || saving" @click="addPage">{{ t('knowledgePages.add.submit') }}</button>
+      <button :disabled="!form.title.trim() || saving" :title="!form.title.trim() ? t('mcp.page.requiredName') : (saving ? t('rules.saving') : '')" @click="addPage">{{ t('knowledgePages.add.submit') }}</button>
       <p v-if="notice" :class="noticeOK ? 'ok' : 'err'">{{ notice }}</p>
     </section>
 
@@ -18,7 +18,7 @@
       <h2>{{ t('knowledgePages.search.title') }}</h2>
       <div class="row">
         <input v-model="query" :placeholder="t('knowledgePages.search.placeholder')" @keyup.enter="doSearch" />
-        <button :disabled="!query.trim()" @click="doSearch">{{ t('knowledgePages.search.submit') }}</button>
+        <button :disabled="!query.trim()" :title="!query.trim() ? t('knowledgePages.search.placeholder') : ''" @click="doSearch">{{ t('knowledgePages.search.submit') }}</button>
       </div>
       <p v-if="searchError" class="err" role="alert">{{ searchError }}</p>
       <ul v-if="searched">
@@ -34,7 +34,7 @@
       <h2>{{ t('knowledgePages.hybrid.title') }}</h2>
       <div class="row">
         <input v-model="hybridQuery" :placeholder="t('knowledgePages.hybrid.placeholder')" @keyup.enter="doHybridSearch" />
-        <button :disabled="!hybridQuery.trim() || hybridBusy" @click="doHybridSearch">{{ t('knowledgePages.hybrid.submit') }}</button>
+        <button :disabled="!hybridQuery.trim() || hybridBusy" :title="!hybridQuery.trim() ? t('knowledgePages.hybrid.placeholder') : ''" @click="doHybridSearch">{{ t('knowledgePages.hybrid.submit') }}</button>
       </div>
       <p v-if="hybridEngine" class="kb-sub">{{ t('knowledgePages.hybrid.engine', { engine: hybridEngine }) }}</p>
       <p v-if="hybridError" class="err" role="alert">{{ hybridError }}</p>
@@ -103,6 +103,7 @@
           />
           <button
             :disabled="!importPath.trim() || importing || !rpc.supportsMethod('kb.ingest_file')"
+            :title="!rpc.supportsMethod('kb.ingest_file') ? t('kb.quality.unsupported') : (!importPath.trim() ? t('kb.quality.importPlaceholder') : '')"
             @click="importFile"
           >
             {{ t('kb.quality.import') }}
@@ -126,22 +127,26 @@
 
     <section class="kb-card">
       <h2>{{ t('knowledgePages.all.title', { count: pages.length }) }}</h2>
-      <p v-if="pagesError" class="err" role="alert">{{ pagesError }}</p>
+      <ErrorState v-if="pagesError" :message="pagesError" :on-retry="load" />
       <ul>
-        <li v-for="p in pages" :key="p.id">
+        <li v-for="p in visiblePages" :key="p.id">
           <strong>{{ p.title }}</strong>
           <span class="tags">{{ (p.tags || []).join(', ') }}</span>
           <span class="meta">{{ t('knowledgePages.all.usage', { count: p.useCount ?? 0 }) }}</span>
         </li>
         <li v-if="pages.length === 0">{{ t('knowledgePages.all.empty') }}</li>
       </ul>
+      <button v-if="visibleCount < pages.length" type="button" @click="visibleCount += 20">
+        {{ t('artifacts.loadMore') }}
+      </button>
     </section>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import ErrorState from '@/components/ErrorState.vue'
 import { useRpcStore } from '@/stores/rpc'
 
 const { t } = useI18n()
@@ -158,6 +163,8 @@ interface PageInfo {
 
 const rpc = useRpcStore()
 const pages = ref<PageInfo[]>([])
+const visibleCount = ref(20)
+const visiblePages = computed(() => pages.value.slice(0, visibleCount.value))
 const pagesError = ref('')
 const results = ref<PageInfo[]>([])
 const searchError = ref('')
@@ -237,6 +244,47 @@ const importPath = ref('')
 const importing = ref(false)
 const importNotice = ref('')
 const importOK = ref(true)
+const STORAGE_KEY = 'marguerite.knowledge.workspace'
+
+try {
+  const stored = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || 'null') as {
+    form?: Partial<typeof form>
+    query?: unknown
+    hybridQuery?: unknown
+    importPath?: unknown
+  } | null
+  if (stored && typeof stored === 'object') {
+    if (stored.form && typeof stored.form === 'object') {
+      if (typeof stored.form.title === 'string') form.title = stored.form.title
+      if (typeof stored.form.tags === 'string') form.tags = stored.form.tags
+      if (typeof stored.form.content === 'string') form.content = stored.form.content
+    }
+    if (typeof stored.query === 'string') query.value = stored.query
+    if (typeof stored.hybridQuery === 'string') hybridQuery.value = stored.hybridQuery
+    if (typeof stored.importPath === 'string') importPath.value = stored.importPath
+  }
+} catch (error) {
+  // 存储不可用时保留当前挂载内的编辑能力；原因留痕。
+  console.warn('[knowledge-pages] 恢复上次编辑内容失败，按空白表单处理', error)
+}
+
+let draftPersistWarned = false
+watch([form, query, hybridQuery, importPath], () => {
+  try {
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify({
+      form: { title: form.title, tags: form.tags, content: form.content },
+      query: query.value,
+      hybridQuery: hybridQuery.value,
+      importPath: importPath.value,
+    }))
+  } catch (error) {
+    // 隐私模式或额度不足不影响当前编辑；只提示一次，避免每次按键都刷屏。
+    if (!draftPersistWarned) {
+      draftPersistWarned = true
+      console.warn('[knowledge-pages] 编辑内容无法写入 sessionStorage，本次会话不再重试提示', error)
+    }
+  }
+}, { deep: true, flush: 'sync' })
 
 function obj(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' ? value as Record<string, unknown> : {}

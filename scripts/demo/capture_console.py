@@ -58,23 +58,27 @@ def repo_root() -> Path:
 
 
 def dismiss_overlays(page) -> None:
+    from playwright.sync_api import TimeoutError as PWTimeout
+
     for sel in DISMISS_SELECTORS:
         try:
             el = page.locator(sel).first
             if el.is_visible(timeout=600):
                 el.click()
                 page.wait_for_timeout(300)
-        except Exception:
-            pass
+        except PWTimeout as exc:
+            print(f"WARN: 提示条关闭超时 {sel}: {exc}")
 
 
 def find_composer(page):
+    from playwright.sync_api import TimeoutError as PWTimeout
+
     for sel in COMPOSER_SELECTORS:
         try:
             loc = page.locator(sel).first
             if loc.is_visible(timeout=2500):
                 return loc, sel
-        except Exception:
+        except PWTimeout:
             continue
     return None, None
 
@@ -84,10 +88,7 @@ def settle(page, max_seconds: int = 90) -> int:
     last, stable = 0, 0
     for _ in range(max_seconds):
         page.wait_for_timeout(1000)
-        try:
-            n = len(page.inner_text("body"))
-        except Exception:
-            break
+        n = len(page.inner_text("body"))
         if n == last:
             stable += 1
             if stable >= 4:
@@ -119,6 +120,7 @@ def main() -> int:
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     saved, failed = [], []
+    conversation_ok = False
 
     with sync_playwright() as p:
         browser = p.chromium.launch()
@@ -127,9 +129,9 @@ def main() -> int:
         if args.locale:
             # 必须在应用代码读取之前写入，否则会被已持久化的旧语言覆盖
             page.add_init_script(
-                "try{localStorage.setItem('marguerite-locale',"
+                "localStorage.setItem('marguerite-locale',"
                 f"{json.dumps(args.locale)}"
-                ")}catch(e){}"
+                ")"
             )
         errors = []
         page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
@@ -139,7 +141,10 @@ def main() -> int:
             name = f"{stem}{args.suffix}.{ext}" if dot else f"{name}{args.suffix}"
             path = out / name
             page.screenshot(path=str(path))
-            saved.append((name, path.stat().st_size))
+            size = path.stat().st_size
+            if size <= 0:
+                raise RuntimeError(f"截图为空: {path}")
+            saved.append((name, size))
 
         # 1) 首屏空态：新用户打开控制台看到的第一眼
         print("[1/3] first-run empty state ...")
@@ -167,9 +172,25 @@ def main() -> int:
 
         # 3) 真实对话：经网关 -> 引擎 -> 模型，渲染出计划卡与执行态
         print("[3/3] drive a real conversation and wait for it to settle ...")
+        assistant = page.locator(".msg-ai")
+        before_assistant_count = assistant.count()
         composer.press("Enter")
         n = settle(page)
-        print(f"      body settled at {n} chars")
+        after_conversation = page.inner_text("body")
+        after_assistant_count = assistant.count()
+        new_assistant_text = " ".join(
+            text
+            for index in range(before_assistant_count, after_assistant_count)
+            for text in assistant.nth(index).locator(".msg-ai-text").all_inner_texts()
+        ).strip()
+        conversation_ok = (
+            after_assistant_count > before_assistant_count
+            and bool(new_assistant_text)
+            and args.prompt in after_conversation
+        )
+        print(f"      body settled at {n} chars; conversation visible={conversation_ok}")
+        if not conversation_ok:
+            print("FAIL: 提交后页面未出现可核验的对话内容")
         page.mouse.move(0, 0)
         page.wait_for_timeout(500)
         shoot("console-conversation.png")
@@ -186,7 +207,7 @@ def main() -> int:
         for e in errors[:8]:
             print("  -", e[:200])
 
-    return 0 if saved else 1
+    return 0 if saved and conversation_ok and not errors else 1
 
 
 if __name__ == "__main__":

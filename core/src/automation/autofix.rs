@@ -92,7 +92,10 @@ impl AutoFix {
         let resp = self.client.chat_complete(&self.prompt(ctx)).await?;
         let (new_content, explanation) = parse_fix(&resp.content);
         let applied = if let Some(content) = &new_content {
-            self.applier.apply(&ctx.file, content).is_ok()
+            // 生成成功不等于落盘成功；应用器失败必须带着真实原因返回，
+            // 不能压成一次没有错误详情的 applied=false。
+            self.applier.apply(&ctx.file, content)?;
+            true
         } else {
             false
         };
@@ -185,6 +188,14 @@ mod tests {
                 .unwrap()
                 .push((file.to_string(), new_content.to_string()));
             Ok(())
+        }
+    }
+
+    struct FailingApplier;
+
+    impl FixApplier for FailingApplier {
+        fn apply(&self, file: &str, _new_content: &str) -> Result<()> {
+            Err(anyhow::anyhow!("写入 {file} 失败：磁盘只读"))
         }
     }
 
@@ -282,6 +293,24 @@ mod tests {
         assert_eq!(recorded.len(), 1);
         assert_eq!(recorded[0].0, "src/math.rs");
         assert_eq!(recorded[0].1, new_src);
+    }
+
+    #[tokio::test]
+    async fn autofix_apply_failure_is_an_error_not_a_quiet_false() {
+        let body = fix_llm_body("fn fixed() {}", "修复");
+        let url = mock_server(vec![(200, body)]).await;
+        let config = crate::model::llm::LLMConfig {
+            base_url: url,
+            api_key: "k".to_string(),
+            timeout_secs: 5,
+            ..Default::default()
+        };
+        let engine = AutoFix::new(LLMClient::new(config), Box::new(FailingApplier));
+        let err = engine
+            .fix(&FixContext::new("src/broken.rs", "compile error"))
+            .await
+            .expect_err("落盘失败必须向调用方返回真实错误");
+        assert!(err.to_string().contains("磁盘只读"), "{err}");
     }
 
     #[tokio::test]

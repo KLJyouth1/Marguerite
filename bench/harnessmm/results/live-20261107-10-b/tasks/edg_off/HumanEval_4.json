@@ -1,0 +1,52 @@
+{
+  "task_id": "HumanEval/4",
+  "arm": "edg_off",
+  "model_calls": 3,
+  "actor_tokens": 3914,
+  "prompt_tokens": 2062,
+  "total_tokens": 5976,
+  "usage_estimated": false,
+  "attempts": 1,
+  "repairs": 0,
+  "test_runs": 1,
+  "submit_runs": 1,
+  "skipped_callbacks": 0,
+  "human_interventions": 0,
+  "pass_at_1": true,
+  "compile_pass": true,
+  "test_pass": true,
+  "success": true,
+  "submitted": true,
+  "artifact_complete": true,
+  "required_steps_complete": true,
+  "protocol_errors": [],
+  "guard_events": [
+    {
+      "node_id": "edg-1-run-tests",
+      "action": "run_tests",
+      "hit": false,
+      "reason": "DISABLED"
+    }
+  ],
+  "test_history": [
+    {
+      "attempt": 1,
+      "reused": false,
+      "solution_sha256": "49e6b6cbdde86c69f1246276acf1e907136f2b09bde27c76caf3bf2bfe696b53",
+      "compile_pass": true,
+      "test_pass": true,
+      "exit_code": 0,
+      "stdout": "HUMANEVAL_TEST_PASS\n",
+      "stderr": "",
+      "duration_ms": 67.444
+    }
+  ],
+  "initial_code": "from typing import List\n\ndef mean_absolute_deviation(numbers: List[float]) -> float:\n    mean = sum(numbers) / len(numbers)\n    total = sum(abs(x - mean) for x in numbers)\n    return total / len(numbers)",
+  "final_code": "from typing import List\n\ndef mean_absolute_deviation(numbers: List[float]) -> float:\n    mean = sum(numbers) / len(numbers)\n    total = sum(abs(x - mean) for x in numbers)\n    return total / len(numbers)",
+  "tested_solution_hash": "49e6b6cbdde86c69f1246276acf1e907136f2b09bde27c76caf3bf2bfe696b53",
+  "raw_response_paths": [
+    "raw/edg_off/HumanEval_4/call-001.json",
+    "raw/edg_off/HumanEval_4/call-002.json",
+    "raw/edg_off/HumanEval_4/call-003.json"
+  ]
+}

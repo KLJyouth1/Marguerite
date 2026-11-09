@@ -97,6 +97,7 @@
         @resume="$emit('resumeSandbox')"
         @open-settings="$emit('openAuthSettings')"
         @retry="$emit('retryAuthFailure')"
+        @resend-message="$emit('resendMessage')"
         @replan="$emit('replanFailedTurn')"
         @view-logs="$emit('viewTurnLogs')"
         @focus-subagent="$emit('focusSubagent', $event)"
@@ -170,6 +171,8 @@ defineEmits<{
   resumeSandbox: []
   openAuthSettings: []
   retryAuthFailure: []
+  /** T3：重发消息 —— 只把原文回填输入框，由用户确认后再发。 */
+  resendMessage: []
   /** B2：失败轮次的次级出口 —— 改计划 / 看日志。 */
   replanFailedTurn: []
   viewTurnLogs: []

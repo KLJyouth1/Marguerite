@@ -1,0 +1,18 @@
+{
+  "profiles": {
+    "local-edg-bench": {
+      "id": "local-edg-bench",
+      "label": "Local EDG bench",
+      "provider": "custom",
+      "base_url": "http://127.0.0.1:59456",
+      "model": "qwen3:4b",
+      "kind": "custom",
+      "temperature": 0.0,
+      "max_tokens": 2048,
+      "wire_api": "chat"
+    }
+  },
+  "active": "local-edg-bench",
+  "copilot": null,
+  "seed_revision": 0
+}

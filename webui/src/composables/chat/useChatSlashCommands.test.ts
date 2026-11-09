@@ -32,6 +32,7 @@ function harness(
   const dispatchHidden = vi.fn()
   const dispatchPlanPrompt = vi.fn()
   const notify = vi.fn()
+  const resetCurrentSession = vi.fn()
   const api = useChatSlashCommands({
     rpc,
     catalogCallOptions,
@@ -39,7 +40,7 @@ function harness(
     sessionKey: ref('agent:main:webchat:test'),
     autoResizeTextarea: vi.fn(),
     newSession: vi.fn(),
-    resetCurrentSession: vi.fn(),
+    resetCurrentSession,
     setCompactInFlight: vi.fn(),
     showCompactStatus: vi.fn(),
     showCompactionToast: vi.fn(),
@@ -59,6 +60,7 @@ function harness(
     dispatchPlanPrompt,
     inputText,
     notify,
+    resetCurrentSession,
     rpc,
     setCodingModeEnabled,
   }
@@ -352,6 +354,29 @@ describe('useChatSlashCommands Coding mode', () => {
 
     expect(setCodingModeEnabled).toHaveBeenCalledWith(true)
     expect(inputText.value).toBe('')
+  })
+})
+
+describe('useChatSlashCommands session reset', () => {
+  it('does not clear local history when the gateway reports ok:false', async () => {
+    const { api, rpc, notify, resetCurrentSession } = harness(false, [{
+      name: '/reset',
+      aliases: [],
+      execution: { action: 'sessions.reset' },
+    }])
+    rpc.call.mockImplementation(async (method: string) => {
+      if (method === 'commands.list_for_surface') {
+        return { commands: [{ name: '/reset', aliases: [], execution: { action: 'sessions.reset' } }] }
+      }
+      if (method === 'sessions.reset') return { ok: false, error: 'storage is read-only' }
+      return {}
+    })
+
+    await api.executeSlashCommand('/reset')
+    await Promise.resolve()
+
+    expect(resetCurrentSession).not.toHaveBeenCalled()
+    expect(notify).toHaveBeenCalledWith('Reset failed: storage is read-only')
   })
 })
 

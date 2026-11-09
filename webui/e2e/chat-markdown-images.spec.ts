@@ -76,7 +76,7 @@ async function seedAssistantMarkdown(page: Page) {
 test('assistant markdown keeps safe images and drops script-bearing ones', async ({ page }) => {
   await seedAssistantMarkdown(page)
   await page.goto(CONTROL_URL + 'chat?session=' + encodeURIComponent(SESSION_KEY))
-  await page.waitForSelector('.conn-pill', { timeout: 10000 })
+  await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
 
   const markdown = page.locator('.msg-ai-text').first()
   await expect(markdown).toContainText('Remote image:')

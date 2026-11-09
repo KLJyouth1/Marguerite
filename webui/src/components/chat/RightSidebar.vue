@@ -331,7 +331,10 @@
               <Icon :name="classify(a).icon" :size="16" :style="{ color: classify(a).colorVar }" />
               <div class="rs-artifact__info">
                 <div class="rs-artifact__name" :title="a.name || a.path">{{ a.name || artifactBasename(a.path) }}</div>
-                <div class="rs-artifact__path">{{ a.path || formatLabel(a) }}</div>
+                <div
+                  class="rs-artifact__path"
+                  :title="a.path || undefined"
+                >{{ a.path ? formatPathForDisplay(a.path) : formatLabel(a) }}</div>
               </div>
               <span class="rs-artifact__format" :style="{ color: classify(a).colorVar }">
                 {{ formatLabel(a) }}
@@ -452,6 +455,7 @@ import type { ContextStatus } from '@/composables/chat/useChatUsageWidget'
 import type { SubagentPanelEntry, SubagentTone } from '@/utils/chat/subagent'
 import type { TaskAxisNode, TaskAxisStatus } from '@/utils/chat/taskAxis'
 import { absoluteTime, isoTime } from '@/utils/messageTime'
+import { formatPathForDisplay } from '@/utils/displayPath'
 import { classifyArtifact, type ArtifactKindDescriptor } from '@/utils/artifactKind'
 import { useToasts } from '@/composables/useToasts'
 import {
@@ -501,10 +505,18 @@ const props = withDefaults(defineProps<{
   /** 后端已有更新版本、侧边栏仍指向旧内容的产物 key 集合。 */
   staleKeys?: string[]
   /**
-   * 当前会话的工作区根目录。
-   * 文件树此前只发 `{ path: '' }`，后端按 `USERPROFILE` → `HOME` 回退，
+   * 当前会话绑定的项目根目录；空字符串 = 未绑定。
+   *
+   * 历史缺陷：文件树此前只发 `{ path: '' }`，后端按 `USERPROFILE` → `HOME` 回退，
    * 于是「工作区目录」实际列的是 C:\Users\<user>（AppData/Cookies/Desktop…），
-   * 不是用户正在做的项目。这里把真实根目录透给 `sandbox.path.list` 的 `basePath`。
+   * 不是用户正在做的项目。现在的真实链路是：本 prop 透传给
+   * `FileExplorerPanel` 的 `rootPath`；面板 `sandbox.path.list` 只发 `{ path: rootAbs }`
+   * （`sandbox.path.create-directory` 才另发 `basePath`），后端 `sandbox_path_root()`
+   * 已收敛到 `Workspace::resolve(None).root`（不再是 USERPROFILE）。
+   * 绑定状态不靠本 prop 推断：`FileExplorerPanel.ensureRoot()` 会带
+   * `sessionKey` + `projectPath` 调 `workspace.status`，以返回的 `bound` / `guidance`
+   * 为唯一判据，未绑定时显式提示「这是应用默认落点，不是你的项目」。
+   * 旧注释里「把真实根透给 list 的 basePath」的说法已失效，勿据此改实现。
    */
   rootPath?: string
   /** 当前会话键（项目树打开文件时归属到该会话作用域） */

@@ -25,6 +25,7 @@ fn config(wire: WireApi) -> LLMConfig {
         thinking: ThinkingEffort::Off,
         context_window: 128_000,
         wire_api: wire,
+        capability: Default::default(),
     }
 }
 

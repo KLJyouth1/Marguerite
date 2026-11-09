@@ -129,7 +129,7 @@ def _evaluate_acceptance_compare(
             required_improvements = _first_section_item(raw, "REQUIRED_IMPROVEMENTS")
         if quality_score_raw is None:
             score_match = re.search(
-                r"^QUALITY_SCORE:\s*([0-9]+(?:\.[0-9]+)?)",
+                r"^QUALITY_SCORE:\s*([^\n]+)",
                 raw,
                 re.MULTILINE | re.IGNORECASE,
             )
@@ -139,12 +139,15 @@ def _evaluate_acceptance_compare(
     required_improvements_norm = required_improvements.strip().lower()
     has_required_improvements = required_improvements_norm not in _NO_REQUIRED_IMPROVEMENTS
     quality_score: float | None = None
+    quality_score_invalid = False
     if quality_score_raw not in (None, ""):
         try:
             quality_score = float(str(quality_score_raw))
         except (TypeError, ValueError):
-            quality_score = None
-    quality_passed = quality_score is None or quality_score >= 0.80
+            quality_score_invalid = True
+    quality_passed = not quality_score_invalid and (
+        quality_score is None or quality_score >= 0.80
+    )
     passed = (
         not required
         or (
@@ -160,7 +163,9 @@ def _evaluate_acceptance_compare(
         diagnostics.append(f"winner is not orchestrated/tie: {winner or 'missing'}")
     if required and has_required_improvements:
         diagnostics.append("required improvements are present")
-    if required and not quality_passed:
+    if required and quality_score_invalid:
+        diagnostics.append("quality score is not numeric")
+    elif required and not quality_passed:
         diagnostics.append("quality score below 0.80")
 
     return {

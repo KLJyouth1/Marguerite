@@ -134,19 +134,32 @@ function pathFromToolArgs(preview: string): string {
   } catch {
     // 非 JSON：走下面的行内 key: value 兜底
   }
-  const match = raw.match(/"?file_?path"?\s*[:=]\s*"?([^"\n,}]+)/i)
+  const match = raw.match(/"?(?:path|file_?path|filename|target_file|file)"?\s*[:=]\s*"?([^"\n,}]+)/i)
   return match ? match[1].trim() : ''
 }
 
 const producedFiles = computed<ProducedFile[]>(() => {
   const byPath = new Map<string, ProducedFile>()
   for (const member of props.run.members) {
+    const label = member.roleLabel || member.role || member.id
+    // 权威来源：后端 `member_completed.artifacts`。它解析的是**完整**工具参数 JSON，
+    // 且只在工具成功时登记、按成员去重 —— 比下面的正则回退准确两个量级。
+    const authoritative = member.artifacts ?? []
+    if (authoritative.length) {
+      for (const path of authoritative) {
+        if (!byPath.has(path)) byPath.set(path, { path, member: label })
+      }
+      continue
+    }
+    // 回退：旧帧 / 旧 localStorage 快照没有 `artifacts`。此时沿用正则从 `argsPreview`
+    // （500 字符截断）里猜路径 —— 会漏（path 在截断之后）也会误（正则撞上非路径键），
+    // 所以只作为没有权威数据时的兜底，不再作为主路径。
     for (const tool of member.tools) {
-      if (!FILE_WRITE_TOOLS.has(tool.tool.toLowerCase())) continue
+      if (tool.status !== 'ok' || !FILE_WRITE_TOOLS.has(tool.tool.toLowerCase())) continue
       const path = pathFromToolArgs(tool.argsPreview)
       if (!path) continue
       if (!byPath.has(path)) {
-        byPath.set(path, { path, member: member.roleLabel || member.role || member.id })
+        byPath.set(path, { path, member: label })
       }
     }
   }
@@ -389,6 +402,16 @@ function shortTask(text: string, max = 90): string {
                 >
                   · {{ t('chat.orchestration.runThinkingRounds', { n: m.thinkingRounds!.length }) }}
                 </span>
+                <!-- 交付物条数：分工协同里「这一棒交了什么」的直接读数。
+                     没有它，成员卡只能靠"几次工具调用"间接猜，而调 20 次工具
+                     一个文件都没写出来的成员看起来跟真交付了一样忙。 -->
+                <span
+                  v-if="(m.artifacts?.length ?? 0) > 0"
+                  class="orch-agent__calls orch-agent__calls--delivered"
+                  data-testid="agent-artifacts"
+                >
+                  · {{ t('chat.orchestration.runFileCount', { n: m.artifacts!.length }) }}
+                </span>
                 <span class="orch-agent__state">{{ memberStateText(m.status) }}</span>
                 <Icon name="chevronRight" :size="11" class="orch-agent__go" aria-hidden="true" />
               </span>
@@ -424,9 +447,9 @@ function shortTask(text: string, max = 90): string {
       <div v-if="openReply" class="orch-run__reply-body msg-ai-text" v-html="replyHtml" />
     </div>
 
-    <!-- 产出文件：只认工具调用参数里**真实出现**的路径，不做任何推测。
-         用户要求「会话任务结束怎么显示整理总结、文件增删改查与产出怎么显示」——
-         蜂群/团队跑完后，成员各自写了哪些文件此前完全不可见。 -->
+    <!-- 产出文件：权威来源是后端 `member_completed.artifacts`（解析完整工具参数 JSON、
+         只在写类工具**成功**时登记、按成员去重）；旧帧没有该字段才回退到 argsPreview
+         正则。两条路径都不做任何推测。 -->
     <section v-if="producedFiles.length" class="orch-run__files">
       <div class="orch-run__files-title">
         {{ t('chat.orchestration.runFiles', { n: producedFiles.length }) }}

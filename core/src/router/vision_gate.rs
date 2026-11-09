@@ -139,10 +139,17 @@ fn text_requests_previous_image(text: &str) -> bool {
 /// 复用最近图片；否则需要一张新图。
 pub fn resolve_unknown(ctx: &VisionGateContext) -> GateDecision {
     if ctx.has_recent_image && ctx.recent_turns <= FALLBACK_RECENT_TURNS {
-        GateDecision::UseRecentImage(ctx.recent_turn_id.clone().unwrap_or_default())
-    } else {
-        GateDecision::NeedImage
+        if let Some(id) = usable_recent_turn_id(ctx) {
+            return GateDecision::UseRecentImage(id);
+        }
     }
+    GateDecision::NeedImage
+}
+
+fn usable_recent_turn_id(ctx: &VisionGateContext) -> Option<String> {
+    ctx.recent_turn_id
+        .clone()
+        .filter(|id| !id.trim().is_empty())
 }
 
 /// 评估当前文本是否需要对图片取证（纯决策，无 LLM / 无 IO）。
@@ -156,7 +163,9 @@ pub fn evaluate_vision_need(ctx: &VisionGateContext) -> GateDecision {
     }
     if text_requests_previous_image(&ctx.message) {
         if ctx.has_recent_image {
-            return GateDecision::UseRecentImage(ctx.recent_turn_id.clone().unwrap_or_default());
+            if let Some(id) = usable_recent_turn_id(ctx) {
+                return GateDecision::UseRecentImage(id);
+            }
         }
         return GateDecision::NeedImage;
     }
@@ -280,6 +289,14 @@ mod tests {
     #[test]
     fn timeout_constant_is_three() {
         assert_eq!(VISION_GATE_TIMEOUT_SECS, 3.0);
+    }
+
+    #[test]
+    fn missing_recent_turn_id_needs_image_instead_of_empty_reuse() {
+        let unknown = ctx("随便聊聊", true, None, 1);
+        assert_eq!(resolve_unknown(&unknown), GateDecision::NeedImage);
+        let explicit = ctx("上一张图片是什么颜色？", true, None, 1);
+        assert_eq!(evaluate_vision_need(&explicit), GateDecision::NeedImage);
     }
 
     #[test]

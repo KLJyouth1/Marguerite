@@ -632,6 +632,12 @@ impl ToolExecutor for AutoReplayTool {
             .get("action")
             .map(|s| s.as_str())
             .unwrap_or("run");
+        if !matches!(action, "run" | "dry_run" | "show") {
+            return Ok(ToolResult::Error {
+                message: format!("未知 action: {action}（支持 run/dry_run/show）"),
+                code: "INVALID_PARAMS".to_string(),
+            });
+        }
         let name = match safe_name(args.get("name").map(String::as_str).unwrap_or("")) {
             Some(n) => n,
             None => {
@@ -674,6 +680,11 @@ impl ToolExecutor for AutoReplayTool {
             .get("speed")
             .and_then(|v| v.parse::<f64>().ok())
             .unwrap_or(1.0);
+        let speed = if speed.is_finite() && speed > 0.0 {
+            speed.clamp(0.1, 10.0)
+        } else {
+            1.0
+        };
         let loops = args
             .get("loops")
             .and_then(|v| v.parse::<u32>().ok())

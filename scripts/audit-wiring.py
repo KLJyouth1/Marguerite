@@ -683,6 +683,26 @@ def ratchet(name: str, now: list[str], base: list[str]) -> bool:
     return True
 
 
+RATCHET_KEYS = (
+    "A_ghost_declared",
+    "B_implemented_no_shipped_consumer",
+    "C_implemented_test_only_consumer",
+    "D_orphan_rust_modules",
+    "E1_adapter_never_registered",
+    "E2_entry_model_without_module",
+    "E3_registered_but_not_in_ui_order",
+    "E4_markdown_hint_without_module",
+    "E5_adapter_zero_references",
+    "F1_tui_rail_rendered_unreachable",
+    "F2_tui_sidebar_rendered_unreachable",
+    "F3_cli_subcommand_without_help_arm",
+    "F4_tui_slash_stub_advertised",
+    "F5_tui_overlay_never_opened",
+    "G1_event_never_published",
+    "G2_event_published_unconsumed",
+)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--json", action="store_true", help="输出完整清单 JSON 到 stdout")
@@ -697,10 +717,50 @@ def main() -> int:
     if not selftest():
         return 1
 
-    base = json.loads(read(os.path.join(ROOT, BASELINE_REL)) or "{}")
+    baseline_path = os.path.join(ROOT, BASELINE_REL)
+    raw_baseline = read(baseline_path)
+    if not raw_baseline.strip():
+        print(f"[FAIL] baseline missing or unreadable: {BASELINE_REL}")
+        return 2
+    try:
+        base = json.loads(raw_baseline)
+    except json.JSONDecodeError as exc:
+        print(f"[FAIL] baseline is not valid JSON: {exc}")
+        return 2
+    if not isinstance(base, dict):
+        print("[FAIL] baseline must be a JSON object")
+        return 2
+    missing_keys = [
+        key for key in RATCHET_KEYS
+        if key not in base or not isinstance(base[key], list)
+    ]
+    if missing_keys:
+        # Removing an axis from the baseline must not reset its ratchet to WARN.
+        print("[FAIL] baseline lacks required ratchet axis/axes: " + ", ".join(missing_keys))
+        return 2
     res = audit(base.get("module_allowlist", MODULE_ALLOWLIST))
 
+    if res["declared"] == 0:
+        print("SCANNED=0")
+        print("[FAIL] 扫描面为 0：protocol.rs 的 SUPPORTED_METHODS 解析为空", file=sys.stderr)
+        return 1
+
     if args.update_baseline:
+        added = {
+            key: sorted(set(res[key]) - set(base[key]))
+            for key in RATCHET_KEYS
+            if set(res[key]) - set(base[key])
+        }
+        anchors_missing = (
+            res["registry_anchors_missing"]
+            + res["terminal_anchors_missing"]
+            + res["event_anchors_missing"]
+        )
+        if res["A_ghost_declared"] or anchors_missing or added:
+            print("[FAIL] refusing to ratchet baseline upward or while the audit is blind/red")
+            for key, items in sorted(added.items()):
+                print(f"        {key}: +{len(items)}")
+            return 1
         payload = {
             "_comment": "接线债务棘轮基线。只准减不准增；减少后用 --update-baseline 重生成。",
             "A_ghost_declared": sorted(res["A_ghost_declared"]),
@@ -735,6 +795,7 @@ def main() -> int:
           f"rust_impl={res['impl_rust']} py_impl={res['impl_py']} "
           f"modules={res['modules_total']} "
           f"webui_ship_files={res['webui_ship_files']} webui_test_files={res['webui_test_files']}")
+    print(f"SCANNED={res['declared']}")
     ok = True
 
     if base:

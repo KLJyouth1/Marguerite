@@ -46,14 +46,27 @@ export const useSandboxSetupStore = defineStore('sandboxSetup', () => {
         return false
       }
       if (intendedMode.value === 'safe') {
-        await rpc.call('sandbox.run_mode.preference.set', { runMode: 'safe' })
+        const preference = await rpc.call<{ ok?: boolean; error?: string }>(
+          'sandbox.run_mode.preference.set',
+          { runMode: 'safe' },
+        )
+        if (preference?.ok === false) {
+          throw new Error(preference.error || 'sandbox.run_mode.preference.set failed')
+        }
       }
       pushToast(String(i18n.global.t('settings.sandbox.setup.readyToast')), {
         tone: 'ok',
       })
       return true
-    } catch {
+    } catch (error) {
       outcome.value = 'failed'
+      if (status.value) {
+        status.value = {
+          ...status.value,
+          state: 'failed',
+          message: error instanceof Error ? error.message : String(error),
+        }
+      }
       pushToast(String(i18n.global.t('settings.sandbox.setup.failedToast')), {
         tone: 'danger',
       })

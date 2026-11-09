@@ -122,8 +122,16 @@ def _persist_refreshed_tokens(auth_path: Path, refreshed: dict[str, Any]) -> Non
     """Merge refreshed token fields into auth.json atomically."""
     try:
         payload = json.loads(auth_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+    except FileNotFoundError:
         payload = {}
+    except (OSError, json.JSONDecodeError) as exc:
+        raise CodexAuthError(
+            f"Could not read ChatGPT credentials at {auth_path}: {exc}"
+        ) from exc
+    if not isinstance(payload, dict):
+        raise CodexAuthError(
+            f"Could not update ChatGPT credentials at {auth_path}: invalid JSON payload"
+        )
     tokens = payload.get("tokens")
     if not isinstance(tokens, dict):
         tokens = {}

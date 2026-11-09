@@ -91,7 +91,16 @@ fn is_blocked_ip(ip: &IpAddr) -> bool {
             || v4.octets()[0] == 100 // CGNAT 100.64.0.0/10
             || *v4 == IpAddr::V4(std::net::Ipv4Addr::new(169, 254, 169, 254)) // 云元数据
         }
-        IpAddr::V6(v6) => v6.is_loopback() || v6.is_unspecified() || v6.is_unique_local(),
+        IpAddr::V6(v6) => {
+            // IPv4-mapped IPv6 必须复用 IPv4 规则，否则 ::ffff:127.0.0.1 会绕过回环拦截。
+            if let Some(v4) = v6.to_ipv4_mapped() {
+                return is_blocked_ip(&IpAddr::V4(v4));
+            }
+            v6.is_loopback()
+                || v6.is_unspecified()
+                || v6.is_unique_local()
+                || v6.is_unicast_link_local()
+        }
     }
 }
 
@@ -129,6 +138,14 @@ mod tests {
         assert!(g()
             .check("http://169.254.169.254/latest/meta-data/")
             .is_err());
+    }
+
+    #[test]
+    fn blocks_ipv6_link_local_and_ipv4_mapped_addresses() {
+        assert!(g().check("http://[fe80::1]/").is_err());
+        assert!(g().check("http://[::ffff:127.0.0.1]/").is_err());
+        assert!(g().check("http://[::ffff:10.0.0.1]/").is_err());
+        assert!(g().check("http://[::ffff:93.184.216.34]/").is_ok());
     }
 
     #[test]

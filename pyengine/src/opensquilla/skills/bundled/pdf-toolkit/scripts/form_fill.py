@@ -34,12 +34,12 @@ def fill(path: Path, data: dict[str, str], out: Path) -> int:
     reader = PdfReader(str(path))
     writer = PdfWriter(clone_from=reader)
     filled = 0
-    for page in writer.pages:
+    for page_number, page in enumerate(writer.pages, start=1):
         try:
             writer.update_page_form_field_values(page, data)
             filled += 1
-        except Exception as exc:  # pragma: no cover — defensive against pypdf API drift
-            print(f"warn: page update failed: {exc}", file=sys.stderr)
+        except Exception as exc:
+            raise RuntimeError(f"form field update failed on page {page_number}") from exc
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("wb") as fh:
         writer.write(fh)

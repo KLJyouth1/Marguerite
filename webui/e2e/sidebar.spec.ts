@@ -7,11 +7,11 @@ const UUID_PATTERN = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 
 async function openControl(page: Page, path = '') {
   await page.goto(CONTROL_URL + path)
-  await page.waitForSelector('.conn-pill', { timeout: 10000 })
+  await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
   // Let the session list settle before inspecting the sidebar.
-  // 旧选择器 .conn-pill.connected 已改名为 readiness state 类（disconnected|connecting|not_ready|ready），
+  // 芯片自 0716efd7 起为 .status-band__chip--conn，状态在根 .status-band 上（disconnected|connecting|not_ready|ready），
   // 改为 .ready 类断言。
-  await page.waitForSelector('.conn-pill.ready', { timeout: 10000 }).catch(() => {})
+  await page.waitForSelector('.status-band[data-connection="ready"] .status-band__chip--conn', { timeout: 10000 }).catch(() => {})
   await page.waitForTimeout(800)
   await expect(
     page.locator('.sidebar-history-list, .sidebar-history-empty, .sidebar-onboarding').first(),
@@ -149,7 +149,7 @@ test.describe('Sidebar', () => {
     })
     const page = await context.newPage()
     await page.goto(CONTROL_URL)
-    await page.waitForSelector('.conn-pill', { timeout: 10000 })
+    await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
 
     const sidebar = page.locator('.sidebar')
     await expect(sidebar).not.toHaveClass(/docked/)
@@ -205,7 +205,7 @@ test.describe('Sidebar', () => {
       })
       const page = await context.newPage()
       await page.goto(CONTROL_URL)
-      await page.waitForSelector('.conn-pill', { timeout: 10000 })
+      await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
       await page.getByTestId('sidebar-toggle-collapsed').click()
 
       await expect(page.getByTestId('sidebar-resizer')).toHaveCount(0)
@@ -470,9 +470,9 @@ test.describe('Sidebar', () => {
 
   test('footer pins Settings; connection state shows in the topbar', async ({ page }) => {
     await page.goto(CONTROL_URL)
-    await page.waitForSelector('.conn-pill', { timeout: 10000 })
-    // 旧选择器 .conn-pill.connected 已改名为 readiness state 类，改为 .ready 类断言。
-    await page.waitForSelector('.conn-pill.ready', { timeout: 10000 }).catch(() => {})
+    await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
+    // 芯片自 0716efd7 起为 .status-band__chip--conn；就绪态由根 .status-band 的 data-connection 表达。
+    await page.waitForSelector('.status-band[data-connection="ready"] .status-band__chip--conn', { timeout: 10000 }).catch(() => {})
     await page.waitForTimeout(800)
 
     const foot = page.locator('.sidebar-foot')
@@ -498,7 +498,7 @@ test.describe('Sidebar', () => {
     // chrome.connectionState.<readiness>（Ready / Connecting / Setup needed /
     // Disconnected）。旧断言 /connected|connecting/ 既匹配已退休的裸 WS
     // “Connected”，又会把 “Disconnected” 误判为通过（子串含 connected）。
-    const connPill = page.locator('.topbar .conn-pill')
+    const connPill = page.locator('.topbar .status-band__chip--conn')
     await expect(connPill).toHaveClass(/\b(disconnected|connecting|not_ready|ready)\b/)
     const conn = (await connPill.innerText()).toLowerCase()
     expect(conn).toMatch(/^(disconnected|connecting|setup needed|ready)$/)

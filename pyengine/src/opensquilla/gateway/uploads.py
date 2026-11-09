@@ -1,12 +1,18 @@
-"""Bridge upload endpoint + in-memory store for the file_uuid path.
+"""Bridge upload endpoint + staged store for the file_uuid path.
 
 The store maps an opaque ``file_uuid`` to the bytes of an uploaded file.
-A ``.meta`` marker file is written to disk at insert time so that, after
-a gateway restart, ``get(file_uuid)`` for an entry whose bytes are gone
-returns the specific :class:`AttachmentLostInRestartError` instead of the
-generic :class:`AttachmentNotFoundError`. That lets clients show
-"uploaded file lost in restart, please re-upload" instead of
-"unknown uuid".
+Each insert writes two sibling artefacts under ``marker_dir``:
+
+- ``<uuid>.bin`` — the payload itself, so a sidecar restart no longer loses
+  the file (the store used to be RAM-only, which made every restart turn a
+  staged attachment into ``ATTACHMENT_LOST_IN_RESTART``);
+- ``<uuid>.meta`` — name / mime / sha256 / size / expires_at.
+
+``get()`` prefers the in-memory entry, falls back to rehydrating from
+``.bin`` (verifying sha256 and size against ``.meta``), and only then
+reports :class:`AttachmentLostInRestartError` — i.e. "marker survived but
+bytes are gone", which is now a genuine corruption signal rather than the
+normal post-restart path.
 
 Per-uuid ``asyncio.Lock`` protects the resolver/sweeper race: both the
 resolver and the sweeper acquire the lock; the sweeper skips locked uuids
@@ -31,7 +37,7 @@ from typing import Any, cast
 
 from starlette.applications import Starlette
 from starlette.requests import Request
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
 from opensquilla.contracts.attachment_sniff import sniff_mime_from_bytes
@@ -150,6 +156,71 @@ class UploadStore:
             return None
         return self.marker_dir / f"{file_uuid}.meta"
 
+    def _blob_path(self, file_uuid: str) -> Path | None:
+        """On-disk payload copy (sibling of the ``.meta`` marker)."""
+        if self.marker_dir is None:
+            return None
+        return self.marker_dir / f"{file_uuid}.bin"
+
+    def _write_blob(self, file_uuid: str, payload: bytes) -> None:
+        path = self._blob_path(file_uuid)
+        if path is None:
+            return
+        try:
+            native_io_path(path).write_bytes(payload)
+        except OSError as exc:  # pragma: no cover - filesystem failure path
+            log.warning("uploads.blob_write_failed uuid=%s err=%s", file_uuid, exc)
+
+    def _read_blob(self, file_uuid: str) -> bytes | None:
+        path = self._blob_path(file_uuid)
+        if path is None:
+            return None
+        try:
+            native_path = native_io_path(path)
+            if not native_path.exists():
+                return None
+            return native_path.read_bytes()
+        except OSError as exc:  # pragma: no cover - filesystem failure path
+            log.warning("uploads.blob_read_failed uuid=%s err=%s", file_uuid, exc)
+            return None
+
+    def _restore_from_blob(self, file_uuid: str, marker: dict[str, Any]) -> _Entry | None:
+        """Rebuild an ``_Entry`` from ``.bin`` + ``.meta`` after a restart.
+
+        Both the digest and the size are re-verified: a truncated or swapped
+        ``.bin`` must not be handed to the model as if it were the original.
+        """
+
+        payload = self._read_blob(file_uuid)
+        if payload is None:
+            return None
+        expected_sha = marker.get("sha256")
+        actual_sha = hashlib.sha256(payload).hexdigest()
+        if isinstance(expected_sha, str) and expected_sha and expected_sha != actual_sha:
+            log.warning("uploads.blob_hash_mismatch uuid=%s", file_uuid)
+            return None
+        expected_size = marker.get("size")
+        if isinstance(expected_size, int) and expected_size != len(payload):
+            log.warning("uploads.blob_size_mismatch uuid=%s", file_uuid)
+            return None
+        raw_expires = marker.get("expires_at")
+        try:
+            expires_at = (
+                float(raw_expires)
+                if isinstance(raw_expires, (int, float, str))
+                else self._now() + self.ttl_seconds
+            )
+        except ValueError:
+            expires_at = self._now() + self.ttl_seconds
+        return _Entry(
+            name=str(marker.get("name") or "attachment"),
+            mime=str(marker.get("mime") or OPAQUE_MIME),
+            sha256=actual_sha,
+            size=len(payload),
+            bytes=payload,
+            expires_at=expires_at,
+        )
+
     def _read_marker(self, file_uuid: str) -> dict[str, Any] | None:
         path = self._marker_path(file_uuid)
         if path is None:
@@ -179,13 +250,14 @@ class UploadStore:
             log.warning("uploads.marker_write_failed uuid=%s err=%s", file_uuid, exc)
 
     def _delete_marker(self, file_uuid: str) -> None:
-        path = self._marker_path(file_uuid)
-        if path is None:
-            return
-        try:
-            native_io_path(path).unlink(missing_ok=True)
-        except OSError:  # pragma: no cover
-            pass
+        """Remove every on-disk artefact for a uuid (marker + payload copy)."""
+        for path in (self._marker_path(file_uuid), self._blob_path(file_uuid)):
+            if path is None:
+                continue
+            try:
+                native_io_path(path).unlink(missing_ok=True)
+            except OSError:  # pragma: no cover
+                pass
 
     def _now(self) -> float:
         return time.time()
@@ -268,6 +340,10 @@ class UploadStore:
             else:
                 admitted = True
                 self._entries[file_uuid] = entry
+                # Payload first, marker second: a crash between the two leaves
+                # an orphan .bin (harmless, swept by TTL) instead of a marker
+                # that promises bytes which never landed.
+                self._write_blob(file_uuid, payload)
                 self._write_marker(
                     file_uuid,
                     {
@@ -304,8 +380,16 @@ class UploadStore:
                     self._delete_marker(file_uuid)
                     raise AttachmentNotFoundError(file_uuid)
                 if marker is not None:
-                    raise AttachmentLostInRestartError(file_uuid)
-                raise AttachmentNotFoundError(file_uuid)
+                    # Restart path: the payload copy is still on disk, so the
+                    # client's staged uuid keeps working instead of turning
+                    # into "lost in restart, please re-upload".
+                    entry = self._restore_from_blob(file_uuid, marker)
+                    if entry is not None:
+                        self._entries[file_uuid] = entry
+                if entry is None:
+                    if marker is not None:
+                        raise AttachmentLostInRestartError(file_uuid)
+                    raise AttachmentNotFoundError(file_uuid)
             if entry.expires_at < self._now():
                 self._entries.pop(file_uuid, None)
                 self._delete_marker(file_uuid)
@@ -376,6 +460,22 @@ def _extract_authorization_token(request: Request) -> str | None:
     return request.headers.get("x-opensquilla-token")
 
 
+def _header_safe_filename(name: str) -> str:
+    """ASCII-only, quote-free filename for a ``Content-Disposition`` header.
+
+    Header values must not carry raw non-ASCII or a stray ``"`` — a CJK
+    filename would otherwise corrupt the header. The authoritative filename
+    travels in ``.meta`` (JSON), so degrading here loses nothing.
+    """
+
+    base = Path(name).name or "attachment"
+    cleaned = "".join(
+        ch if ch.isascii() and ch.isprintable() and ch not in '"\\;' else "_"
+        for ch in base
+    ).strip("_")
+    return cleaned or "attachment"
+
+
 def register_upload_routes(
     app: Starlette,
     *,
@@ -427,10 +527,19 @@ def register_upload_routes(
                 {"error": "missing or invalid 'mime' / content-type"}, status_code=400
             )
 
-        payload = await upload.read()
+        read_cap = min(store.max_file_bytes, store.max_total_bytes)
+        payload = await upload.read(read_cap + 1)
         if not isinstance(payload, bytes) or len(payload) == 0:
             return JSONResponse(
                 {"error": "empty upload"}, status_code=400
+            )
+        if len(payload) > read_cap:
+            return JSONResponse(
+                {
+                    "error": f"upload exceeds {read_cap} byte staged-upload cap",
+                    "code": "TOO_LARGE",
+                },
+                status_code=413,
             )
 
         if not accept_opaque:
@@ -504,6 +613,72 @@ def register_upload_routes(
 
     app.router.routes.append(
         Route("/api/v1/files/upload", upload_handler, methods=["POST"])
+    )
+
+    async def download_handler(request: Request) -> Response:
+        """Serve the staged bytes back by uuid.
+
+        Why this endpoint has to exist: the engine (Rust `chat.send`) only
+        receives ``file_uuid`` for staged attachments — anything above the
+        2MB inline threshold never arrives as base64. To hand the model a
+        real absolute path on disk, the engine must be able to read those
+        bytes back out of the sidecar. Without it, staged attachments are
+        structurally unreadable by the turn that references them.
+        """
+
+        if not request_origin_allowed(request, config):
+            return forbidden_origin_response()
+        if config.auth.mode == "token":
+            if config.auth.token and _extract_authorization_token(request) != config.auth.token:
+                return JSONResponse(
+                    {
+                        "error": (
+                            "Authorization header (Bearer …) required for "
+                            "/api/v1/files/{file_uuid}"
+                        ),
+                        "code": "UNAUTHORIZED",
+                    },
+                    status_code=401,
+                )
+        file_uuid = str(request.path_params.get("file_uuid", "")).strip()
+        if not file_uuid:
+            return JSONResponse(
+                {"error": "missing file_uuid", "code": "INVALID_REQUEST"},
+                status_code=400,
+            )
+        try:
+            payload, meta = await store.get(file_uuid)
+        except AttachmentNotFoundError:
+            return JSONResponse(
+                {"error": f"no staged upload for {file_uuid}", "code": "NOT_FOUND"},
+                status_code=404,
+            )
+        except AttachmentLostInRestartError:
+            return JSONResponse(
+                {
+                    # Old builds never wrote .bin, so this is reachable only for
+                    # pre-upgrade staged uuids: actionable = upload again.
+                    "error": "staged upload bytes are gone; please re-upload",
+                    "code": "ATTACHMENT_LOST_IN_RESTART",
+                    "retryable": True,
+                },
+                status_code=410,
+            )
+        name = str(meta.get("name") or "attachment")
+        return Response(
+            content=payload,
+            media_type=str(meta.get("mime") or OPAQUE_MIME),
+            headers={
+                "Content-Disposition": (
+                    f'attachment; filename="{_header_safe_filename(name)}"'
+                ),
+                "X-Attachment-Sha256": str(meta.get("sha256") or ""),
+                "Cache-Control": "no-store",
+            },
+        )
+
+    app.router.routes.append(
+        Route("/api/v1/files/{file_uuid}", download_handler, methods=["GET", "HEAD"])
     )
 
 

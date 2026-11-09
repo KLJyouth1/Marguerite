@@ -86,17 +86,23 @@ fn refactor() -> Vec<ChainStep> {
         ),
         step(
             "s4",
+            ChainStepType::Tool,
+            "read_file",
+            mk_params! {"path" => "$file"},
+        ),
+        step(
+            "s5",
             ChainStepType::Guard,
             "syntax",
-            mk_params! {"code" => "{{s3.output}}", "lang" => "$lang"},
+            mk_params! {"code" => "{{s4.output}}", "lang" => "$lang"},
         ),
         step_fallback(
-            "s5",
+            "s6",
             ChainStepType::Tool,
             "run_tests",
             mk_params! {"file" => "$file"},
             step(
-                "s6",
+                "s7",
                 ChainStepType::Tool,
                 "debug",
                 mk_params! {"file" => "$file"},
@@ -134,17 +140,23 @@ fn fix() -> Vec<ChainStep> {
         ),
         step(
             "s5",
+            ChainStepType::Tool,
+            "read_file",
+            mk_params! {"path" => "$file"},
+        ),
+        step(
+            "s6",
             ChainStepType::Guard,
             "syntax",
-            mk_params! {"code" => "{{s4.output}}", "lang" => "$lang"},
+            mk_params! {"code" => "{{s5.output}}", "lang" => "$lang"},
         ),
         step_fallback(
-            "s6",
+            "s7",
             ChainStepType::Tool,
             "run_tests",
             mk_params! {"file" => "$file"},
             step(
-                "s7",
+                "s8",
                 ChainStepType::Tool,
                 "debug",
                 mk_params! {"file" => "$file"},

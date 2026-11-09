@@ -1,0 +1,30 @@
+{
+  "exitCode": 0,
+  "failures": {},
+  "notes": {
+    "TYPE_SCALE": [
+      "字阶 [12.0, 14.0, 16.0, 20.0, 32.0, 64.0]"
+    ],
+    "CONTRAST_AA": [
+      "--ink/--paper=15.52:1",
+      "--muted/--paper=6.02:1",
+      "--accent/--paper=6.05:1",
+      "--paper/--ink=15.52:1",
+      "--paper/--accent=6.05:1",
+      "--dark-muted/--ink=9.26:1"
+    ],
+    "JS_BUDGET": [
+      "gzip=1849B"
+    ],
+    "MOBILE_PROBE": [
+      "五档运行时与移动触摸探针已核对"
+    ],
+    "OFFLINE_PROBE": [
+      "离线请求、开屏与本地资源已核对"
+    ],
+    "EVIDENCE_FILES": [
+      "五档截图、开屏前后图、离线请求与原始 JSON 已核对"
+    ]
+  },
+  "requireEvidence": true
+}

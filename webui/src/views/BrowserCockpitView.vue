@@ -151,7 +151,8 @@ async function loadStatus() {
 async function openPage() {
   busy.value = true; error.value = ''
   try {
-    const r = await rpc.call<OpenResult>('browser.open', { url: url.value || 'about:blank' })
+    const r = await safe(() => rpc.call<OpenResult>('browser.open', { url: url.value || 'about:blank' }))
+    if (!r) return
     sessionId.value = r.sessionId
     title.value = r.title || ''
     url.value = r.url || url.value
@@ -162,7 +163,8 @@ async function openPage() {
 async function navigate() {
   busy.value = true; error.value = ''
   try {
-    const r = await rpc.call<OpenResult>('browser.navigate', { sessionId: sessionId.value, url: url.value })
+    const r = await safe(() => rpc.call<OpenResult>('browser.navigate', { sessionId: sessionId.value, url: url.value }))
+    if (!r) return
     title.value = r.title || ''
     url.value = r.url || url.value
     await refreshShot()
@@ -217,8 +219,10 @@ async function onShotClick(e: MouseEvent) {
 
 async function closeSession() {
   busy.value = true
-  await safe(() => rpc.call('browser.close', { sessionId: sessionId.value }))
-  sessionId.value = ''; screenshot.value = ''; consoleOut.value = ''; domDump.value = ''; a11yNodes.value = []
+  const result = await safe(() => rpc.call<{ ok?: boolean }>('browser.close', { sessionId: sessionId.value }))
+  if (result?.ok) {
+    sessionId.value = ''; screenshot.value = ''; consoleOut.value = ''; domDump.value = ''; a11yNodes.value = []
+  }
   busy.value = false
 }
 

@@ -1,0 +1,26 @@
+{
+  "session_key": "live-context-missing-012b-1794051561681",
+  "effort": "Off",
+  "updated_at": 1794051561,
+  "history": [
+    {
+      "effort": "Off",
+      "source": "session",
+      "at": 1794051561,
+      "note": "chat.send effort"
+    },
+    {
+      "effort": "Off",
+      "source": "request",
+      "at": 1794051562,
+      "note": "model=scripted-no-model task=turn-40aaf97e-3463-4ba4-af7c-2cb0deb56d1e"
+    }
+  ],
+  "anchors": {
+    "mode": "agent",
+    "workspace": "D:\\Downloads\\Marguerite\\docs\\design\\harnessmm\\04-bench\\real-results\\mixed-fake-20261107\\episodes\\CONTEXT-MISSING-012B\\workspace",
+    "last_request_at": 1794051562,
+    "tool_schema_digest": null
+  },
+  "version": 1
+}

@@ -89,3 +89,29 @@ def test_audio_transcription_route_transcribes_multipart_audio() -> None:
             model_id="scribe_v2",
         )
     ]
+
+
+def test_audio_transcription_route_bounds_upload_read(monkeypatch) -> None:
+    from starlette.datastructures import UploadFile
+
+    from opensquilla.gateway.audio_transcription import _MAX_TRANSCRIPTION_BYTES
+
+    original_read = UploadFile.read
+    read_sizes: list[int] = []
+
+    async def bounded_read(self, size=-1):
+        read_sizes.append(size)
+        return await original_read(self, size)
+
+    monkeypatch.setattr(UploadFile, "read", bounded_read)
+    fake = _FakeProvider()
+    client = _client(fake)
+
+    response = client.post(
+        "/api/audio/transcribe",
+        headers={"Authorization": "Bearer token-123"},
+        files={"file": ("voice.webm", b"spoken", "audio/webm")},
+    )
+
+    assert response.status_code == 200
+    assert read_sizes == [_MAX_TRANSCRIPTION_BYTES + 1]

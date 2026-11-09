@@ -331,14 +331,16 @@ function restHeaders(): Record<string, string> {
   let token = ''
   try {
     token = sessionStorage.getItem('marguerite.wsToken') || ''
-  } catch {
-    /* private mode */
+  } catch (error) {
+    // 隐私模式下 sessionStorage 不可读，改走下方 DOM 注入的 token；留痕便于定位鉴权失败。
+    console.warn('formation/api: sessionStorage unavailable, falling back to DOM token', error)
   }
   if (!token) {
     try {
       token = document.getElementById('Marguerite-data')?.getAttribute('data-ws-token') || ''
-    } catch {
-      /* non-DOM */
+    } catch (error) {
+      // 非 DOM 环境（SSR/测试渲染）：保持无 token，REST 会明确返回鉴权错误而非静默成功。
+      console.warn('formation/api: DOM token lookup unavailable', error)
     }
   }
   return token ? { 'x-marguerite-token': token } : {}

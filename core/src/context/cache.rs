@@ -95,11 +95,15 @@ impl SummaryCache {
         let heap_node = (Reverse(entry.accessed), key, entry.gen);
         self.entries.insert(key, entry);
         self.lru_heap.push(heap_node);
+        self.compact_lru_heap_if_needed();
         Some(summary)
     }
 
     /// 写入摘要（超容量时淘汰最久未访问项）
     pub fn put(&mut self, key: u64, summary: String) {
+        if self.max_entries == 0 {
+            return;
+        }
         if let Some(existing) = self.entries.get(&key) {
             if existing.accessed.elapsed() <= self.ttl {
                 return; // 内容寻址：同键新鲜条目直接复用
@@ -122,6 +126,26 @@ impl SummaryCache {
             },
         );
         self.lru_heap.push((Reverse(now), key, gen));
+        self.compact_lru_heap_if_needed();
+    }
+
+    /// 堆只保存有效代节点；超过阈值即重建，防止反复命中让过期节点无限增长。
+    fn compact_lru_heap_if_needed(&mut self) {
+        const HEAP_COMPACT_FACTOR: usize = 2;
+        const HEAP_MIN_COMPACT_LEN: usize = 16;
+        let threshold = self
+            .entries
+            .len()
+            .saturating_mul(HEAP_COMPACT_FACTOR)
+            .max(HEAP_MIN_COMPACT_LEN);
+        if self.lru_heap.len() <= threshold {
+            return;
+        }
+        let entries = &self.entries;
+        self.lru_heap = std::mem::take(&mut self.lru_heap)
+            .into_iter()
+            .filter(|(_, key, gen)| entries.get(key).is_some_and(|entry| entry.gen == *gen))
+            .collect();
     }
 
     /// 淘汰最久未访问项（O(log n) 摊还）
@@ -159,6 +183,28 @@ impl SummaryCache {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn zero_capacity_rejects_insertion() {
+        let mut cache = SummaryCache::new(0, 60);
+        cache.put(1, "must-not-live".into());
+        assert!(cache.is_empty());
+        assert!(cache.lru_heap.is_empty());
+    }
+
+    #[test]
+    fn repeated_hits_compact_stale_heap_nodes() {
+        let mut cache = SummaryCache::new(1, 60);
+        cache.put(7, "summary".into());
+        for _ in 0..128 {
+            assert!(cache.get(7).is_some());
+        }
+        assert!(
+            cache.lru_heap.len() <= 16,
+            "过期堆节点不得随命中次数无界增长：{}",
+            cache.lru_heap.len()
+        );
+    }
 
     #[test]
     fn test_cache_get_put() {

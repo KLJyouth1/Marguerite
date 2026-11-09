@@ -1,0 +1,136 @@
+{
+ "accounted_bytes": 81112021,
+ "adjacency": {
+  "edge_payload_bytes": 2362576,
+  "edges_in": 147661,
+  "edges_out": 147661,
+  "empty_outgoing_sets": 33054,
+  "incoming_array_bytes": 3145728,
+  "outgoing_array_bytes": 3145728,
+  "outgoing_len": 85863
+ },
+ "by_file": {
+  "array_bytes": 401424,
+  "capacity": 7168,
+  "len": 4947,
+  "strings": {
+   "capacity_bytes": 237781,
+   "count": 4947,
+   "len_bytes": 237781
+  },
+  "vec_bytes": 975584
+ },
+ "by_key": {
+  "array_bytes": 9568272,
+  "buckets": 131072,
+  "capacity": 114688,
+  "ids": 85863,
+  "len": 79599,
+  "strings": {
+   "capacity_bytes": 5626110,
+   "count": 159198,
+   "len_bytes": 5626110
+  },
+  "vec_bytes": 2577696
+ },
+ "diagnostics": {
+  "array_bytes": 12288,
+  "len": 323,
+  "strings": {
+   "capacity_bytes": 28010,
+   "count": 323,
+   "len_bytes": 28010
+  }
+ },
+ "failed_files": {
+  "len": 9,
+  "strings": {
+   "capacity_bytes": 1304,
+   "count": 27,
+   "len_bytes": 1304
+  }
+ },
+ "file_imports": {
+  "array_bytes": 401424,
+  "capacity": 7168,
+  "imports": 61067,
+  "len": 5437,
+  "strings": {
+   "capacity_bytes": 2750249,
+   "count": 188638,
+   "len_bytes": 2750249
+  },
+  "vec_bytes": 6185952
+ },
+ "file_metadata": {
+  "array_bytes": 532496,
+  "capacity": 7168,
+  "len": 5437,
+  "strings": {
+   "capacity_bytes": 608094,
+   "count": 10874,
+   "len_bytes": 608094
+  }
+ },
+ "files": {
+  "strings": {
+   "capacity_bytes": 260126,
+   "count": 5437,
+   "len_bytes": 260126
+  }
+ },
+ "remainder_note": "进程 RSS 减去 accounted_bytes 的差额 = BTreeSet/BTreeMap 内部节点开销 + 分配器元数据/碎片 + 解析临时峰值未归还部分",
+ "resolved_imports": {
+  "array_bytes": 401424,
+  "capacity": 7168,
+  "imports": 27544,
+  "len": 5437,
+  "strings": {
+   "capacity_bytes": 2382897,
+   "count": 88182,
+   "len_bytes": 2382897
+  },
+  "target_vec_bytes": 2644224,
+  "targets": 27657,
+  "vec_bytes": 2902176
+ },
+ "stats": {
+  "cache_hit": false,
+  "edges": 147661,
+  "elapsed_ms": 0,
+  "files": 5437,
+  "parsed_files": 5437,
+  "removed_files": 0,
+  "reused_files": 0,
+  "skipped_files": 9,
+  "symbols": 85863,
+  "unresolved_imports": 314
+ },
+ "struct_sizes": {
+  "BTreeSet<usize>": 24,
+  "FileMetadata": 40,
+  "Import": 72,
+  "IndexStats": 80,
+  "Option<Symbol>": 112,
+  "ResolvedImport": 72,
+  "String": 24,
+  "Symbol": 112
+ },
+ "symbols": {
+  "array_bytes": 14680064,
+  "reference_strings": {
+   "capacity_bytes": 13035409,
+   "count": 1212762,
+   "len_bytes": 13035409
+  },
+  "references_count": 1212762,
+  "strings": {
+   "capacity_bytes": 6244985,
+   "count": 188662,
+   "len_bytes": 6244985
+  },
+  "tombstones": 0,
+  "vec_capacity": 131072,
+  "vec_len": 85863
+ }
+}

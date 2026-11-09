@@ -623,11 +623,17 @@ async function activateModel(row: PaletteModelRow): Promise<void> {
   try {
     // Same activation RPC the chat model picker uses; it writes models.json and
     // mirrors config.yaml, then publishes `models.changed` app-wide.
-    await rpcStore.call('onboarding.llmProfile.activate', {
-      ...(row.profileId ? { profileId: row.profileId } : {}),
-      providerId: row.provider,
-      model: row.model,
-    })
+    const result = await rpcStore.call<{ ok?: boolean; error?: string; code?: string }>(
+      'onboarding.llmProfile.activate',
+      {
+        ...(row.profileId ? { profileId: row.profileId } : {}),
+        providerId: row.provider,
+        model: row.model,
+      },
+    )
+    if (result?.ok === false) {
+      throw new Error(result.error || result.code || 'model activation failed')
+    }
   } catch (err) {
     pushToast(t('shared.cmdp.modelSwitchFailed', { error: errorText(err) }), { tone: 'danger' })
   }

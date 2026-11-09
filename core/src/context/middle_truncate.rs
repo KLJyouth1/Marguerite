@@ -129,21 +129,34 @@ pub fn truncate_for_context(tool: &str, output: &str) -> String {
     if !entry_truncation_enabled() {
         return output.to_string();
     }
-    let probe = middle_truncate_default(output);
+    let window = crate::agent::turn_budget::context_window_tokens();
+    let scale = window as f64 / (128.0 * 1024.0);
+    let head = ((DEFAULT_HEAD_CHARS as f64 * scale).round() as usize)
+        .clamp(DEFAULT_HEAD_CHARS, 80 * 1024);
+    let tail = ((DEFAULT_TAIL_CHARS as f64 * scale).round() as usize)
+        .clamp(DEFAULT_TAIL_CHARS, 16 * 1024);
+    let probe = middle_truncate(output, head, tail);
     let Some(omitted) = probe.omitted_chars else {
         return probe.text;
     };
-    let hint = match super::spool::spool(output) {
-        Some(fp) => format!("原文全文可用 tool_output_retrieve(\"{fp}\") 取回"),
-        None => "原文留底不可用（超过留底上限或磁盘不可写）".to_string(),
+    let (hint, spooled) = match super::spool::spool(output) {
+        Some(fp) => (
+            format!("原文全文可用 tool_output_retrieve(\"{fp}\") 取回"),
+            true,
+        ),
+        None => (
+            "原文留底不可用（超过留底上限或磁盘不可写）".to_string(),
+            false,
+        ),
     };
     let truncated =
-        middle_truncate_with_hint(output, DEFAULT_HEAD_CHARS, DEFAULT_TAIL_CHARS, &hint);
+        middle_truncate_with_hint(output, head, tail, &hint);
     tracing::info!(
         tool = %tool,
         omitted_chars = omitted,
         kept_chars = truncated.text.chars().count(),
-        "工具输出超过上下文预算，已中间截断（原文已留底，可按指纹取回）"
+        spooled,
+        "工具输出超过上下文预算，已中间截断（留底状态见返回标记）"
     );
     truncated.text
 }

@@ -162,9 +162,15 @@ async function clear() {
   busy.value = true
   try {
     const res = await rpc.call<{ ok?: boolean; msg?: string }>('baota.credentials.clear')
-    pushToast(res?.msg || t('baotaCredentials.cleared'), { tone: res?.ok ? 'ok' : 'warn' })
+    if (!res?.ok) {
+      pushToast(res?.msg || t('baotaCredentials.failed'), { tone: 'danger' })
+      return
+    }
+    pushToast(res?.msg || t('baotaCredentials.cleared'), { tone: 'ok' })
     status.value = { configured: false }
     form.password = ''
+  } catch {
+    pushToast(t('baotaCredentials.failed'), { tone: 'danger' })
   } finally {
     busy.value = false
   }

@@ -153,8 +153,8 @@ async function openMockedChat(page: Page, capturedSends: CapturedSend[], options
   await mockRpc(page, capturedSends, options)
   await page.goto(CONTROL_URL)
   await expect(page.locator('.chat-textarea')).toBeVisible()
-  // 旧选择器 .conn-pill.connected 已改名为 readiness state 类，改为 .ready 类断言。
-  await expect(page.locator('.conn-pill.ready')).toBeVisible()
+  // 芯片自 0716efd7 起为 .status-band__chip--conn；就绪态由根 .status-band 的 data-connection 表达。
+  await expect(page.locator('.status-band[data-connection="ready"] .status-band__chip--conn')).toBeVisible()
 }
 
 async function dropFiles(page: Page, files: Array<{ name: string; type: string; text?: string; size?: number }>) {

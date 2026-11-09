@@ -92,3 +92,23 @@ describe('App sidebar chrome contract', () => {
     }
   })
 })
+
+describe('App business failure honesty', () => {
+  it('checks the sessions.patch response before reporting a rename', () => {
+    const start = appSource.indexOf('async function onRenameSession')
+    const end = appSource.indexOf('function removeLocalSessions', start)
+    const body = appSource.slice(start, end)
+
+    expect(body).toContain('const result = await rpcStore.call')
+    expect(body).toContain('requireRpcSuccess(result')
+  })
+
+  it('routes failed desktop receipts to the danger toast instead of completed', () => {
+    const start = appSource.indexOf('function handleDesktopActionDone')
+    const end = appSource.indexOf('function handleReviewDone', start)
+    const body = appSource.slice(start, end)
+
+    expect(body).toContain('desktopActionFailure')
+    expect(body).toContain("tone: 'danger'")
+  })
+})

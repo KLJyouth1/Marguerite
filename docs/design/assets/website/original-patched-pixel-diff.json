@@ -1,0 +1,61 @@
+{
+  "method": "Pillow ImageChops.difference on RGBA pixels; count any pixel with a non-zero channel",
+  "results": [
+    {
+      "name": "desktop-splash",
+      "before": "original-desktop-splash-1440x1080.png",
+      "after": "patched-desktop-splash-1440x1080.png",
+      "size": [
+        1440,
+        1080
+      ],
+      "diffPixels": 0,
+      "pass": true
+    },
+    {
+      "name": "desktop-hero",
+      "before": "original-desktop-hero-1440x1080.png",
+      "after": "patched-desktop-hero-1440x1080.png",
+      "size": [
+        1440,
+        1080
+      ],
+      "diffPixels": 0,
+      "pass": true
+    },
+    {
+      "name": "desktop-band",
+      "before": "original-desktop-band-1440x1080.png",
+      "after": "patched-desktop-band-1440x1080.png",
+      "size": [
+        1440,
+        1080
+      ],
+      "diffPixels": 0,
+      "pass": true
+    },
+    {
+      "name": "mobile-first-frame",
+      "before": "original-mobile-first-frame.png",
+      "after": "patched-mobile-first-frame.png",
+      "size": [
+        390,
+        844
+      ],
+      "diffPixels": 0,
+      "pass": true
+    },
+    {
+      "name": "mobile-reduced-static",
+      "before": "original-mobile-first-frame.png",
+      "after": "patched-mobile-static-reduced.png",
+      "size": [
+        390,
+        844
+      ],
+      "diffPixels": 0,
+      "pass": true
+    }
+  ],
+  "pass": true
+}

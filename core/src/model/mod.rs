@@ -3,11 +3,15 @@
 //! 提供统一的 LLM API 调用接口、基于任务类型的模型路由能力，
 //! 以及规划/执行双模型协作。
 
+pub mod access;
 pub mod bloom_failover;
 pub mod byok;
 pub mod cap;
+pub mod capability_contract;
 pub mod capability_matrix;
 pub mod deepseek_recipe;
+/// DSML 工具调用解码：模型把调用写进正文时，主链路必须能还原成 `ToolCall`。
+pub mod dsml;
 pub mod dual;
 pub mod ensemble;
 pub mod error_taxonomy;
@@ -19,6 +23,7 @@ pub mod media_capability;
 pub mod omni;
 pub mod tokenizer;
 pub mod omni_execution;
+pub mod pairing;
 pub mod persona;
 pub mod prefetch;
 pub mod prompt_cache_audit;

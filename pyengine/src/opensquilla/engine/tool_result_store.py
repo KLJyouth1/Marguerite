@@ -372,10 +372,9 @@ class ToolResultStore:
         cutoff = datetime.now(UTC) - timedelta(seconds=max(0, int(retention_seconds)))
         survivors: list[_StoredMeta] = []
         for record in records:
-            if record.created_at < cutoff:
-                _remove_record_dir(record.record_dir)
-            else:
-                survivors.append(record)
+            if record.created_at < cutoff and _remove_record_dir(record.record_dir):
+                continue
+            survivors.append(record)
         return survivors
 
     def _prune_to_fit(
@@ -385,20 +384,24 @@ class ToolResultStore:
         disk_budget_bytes: int,
     ) -> None:
         budget = max(0, int(disk_budget_bytes))
-        records = sorted(records, key=lambda item: item.created_at)
-        current = sum(record.size_bytes for record in records)
-        if current + incoming_bytes <= budget:
-            return
-        for record in records:
-            _remove_record_dir(record.record_dir)
-            current = max(0, current - record.size_bytes)
-            if current + incoming_bytes <= budget:
-                return
         if incoming_bytes > budget:
             raise ToolResultStoreBudgetError(
                 "tool result snapshot exceeds disk budget "
                 f"({incoming_bytes} > {budget})"
             )
+        records = sorted(records, key=lambda item: item.created_at)
+        current = sum(record.size_bytes for record in records)
+        if current + incoming_bytes <= budget:
+            return
+        for record in records:
+            if not _remove_record_dir(record.record_dir):
+                raise ToolResultStoreBudgetError(
+                    "tool result store could not prune an existing record "
+                    f"for disk budget ({record.record_dir})"
+                )
+            current = max(0, current - record.size_bytes)
+            if current + incoming_bytes <= budget:
+                return
 
 
 def _validate_handle(value: str) -> str:
@@ -421,13 +424,15 @@ def _safe_token(value: str) -> str:
     return token[:80] or "session"
 
 
-def _remove_record_dir(record_dir: Path) -> None:
+def _remove_record_dir(record_dir: Path) -> bool:
+    removed = True
     for path in sorted(record_dir.glob("*"), reverse=True):
         try:
             path.unlink(missing_ok=True)
         except OSError:
-            pass
+            removed = False
     try:
         record_dir.rmdir()
     except OSError:
-        pass
+        removed = False
+    return removed

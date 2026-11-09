@@ -200,7 +200,10 @@ impl EnergyConversions {
             "tokens_per_step": self.tokens_per_step,
             "tokens_per_sec": self.tokens_per_sec,
             "cache_read_weight": self.cache_read_weight,
-            "formula": "EU = (prompt-cached) + cached*w + completion + tool_calls*800 + steps*3000 + wall_secs*40",
+            "formula": format!(
+                "EU = (prompt-cached) + cached*w + completion + tool_calls*{} + steps*{} + wall_secs*{}",
+                self.tokens_per_tool_call, self.tokens_per_step, self.tokens_per_sec
+            ),
         })
     }
 }
@@ -829,7 +832,7 @@ pub fn finish_turn(session: &str, quality: Option<f64>) -> Option<Value> {
     let mut map = registry().lock().unwrap_or_else(|e| e.into_inner());
     let state = map.get_mut(session)?;
     state.finished = true;
-    state.last_quality = quality.or(state.last_quality);
+    state.last_quality = quality;
     if let Some(score) = state.last_quality {
         // 本回合内发生的每次档位变化都补上同一质量分：降级与恢复都要能前后对照。
         for event in &mut state.degradations {
@@ -1034,7 +1037,10 @@ fn env_u64(key: &str) -> Option<u64> {
 }
 
 fn env_f64(key: &str) -> Option<f64> {
-    std::env::var(key).ok().and_then(|v| v.trim().parse::<f64>().ok())
+    std::env::var(key)
+        .ok()
+        .and_then(|v| v.trim().parse::<f64>().ok())
+        .filter(|value| value.is_finite())
 }
 
 #[cfg(test)]

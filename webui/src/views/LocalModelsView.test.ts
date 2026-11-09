@@ -35,6 +35,10 @@ vi.mock('@/stores/rpc', async () => {
   return { useRpcStore: () => store }
 })
 
+vi.mock('@/composables/useConfirm', () => ({
+  useConfirm: () => ({ confirm: async () => true }),
+}))
+
 import LocalModelsView from '@/views/LocalModelsView.vue'
 
 let app: App<Element> | null = null
@@ -136,6 +140,77 @@ describe('LocalModelsView connection timing', () => {
     expect(el.textContent).toContain('Load failed')
     expect(el.textContent).toContain('boom')
     expect(el.textContent).not.toContain('not connected')
+  })
+})
+
+describe('LocalModelsView deployment failures', () => {
+  it('后端 ok:false 时展示错误且不刷新成功状态', async () => {
+    h.state.value = 'connected'
+    h.wait.mockResolvedValue(undefined)
+    mockRpcData()
+    const defaultCall = h.call.getMockImplementation()! as (method: string) => Promise<unknown>
+    h.call.mockImplementation(async (method: string) => {
+      if (method === 'models.local.deploy') {
+        return { ok: false, error: 'model tag not found', code: 'local_model.model_not_found' }
+      }
+      return defaultCall(method)
+    })
+    const el = await mountView()
+    await flush()
+    await flush()
+    const statusCallsBefore = h.call.mock.calls.filter(([method]) => method === 'models.local.status').length
+    const configCallsBefore = h.call.mock.calls.filter(([method]) => method === 'config.get').length
+    const deployButton = [...el.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Deploy')
+    expect(deployButton).toBeDefined()
+    deployButton!.click()
+    await flush()
+    await flush()
+
+    expect(el.textContent).toContain('model tag not found')
+    expect(h.call.mock.calls.filter(([method]) => method === 'models.local.status')).toHaveLength(statusCallsBefore)
+    expect(h.call.mock.calls.filter(([method]) => method === 'config.get')).toHaveLength(configCallsBefore)
+  })
+})
+
+describe('LocalModelsView removal failures', () => {
+  it('后端 ok:false 时展示错误且不刷新成功状态', async () => {
+    h.state.value = 'connected'
+    h.wait.mockResolvedValue(undefined)
+    h.call.mockImplementation(async (method: string) => {
+      switch (method) {
+        case 'models.local.system':
+          return { os: 'linux', ram_gb: 16, cores: 8, gpu: false, gpu_name: '' }
+        case 'models.local.catalog':
+          return { items: [entry] }
+        case 'models.local.status':
+          return {
+            ollama_present: true,
+            managed: [{ id: entry.id, label: entry.label, status: 'ready', deployed: true, profile_id: 'p-qwen', started: false }],
+            local_profiles: [],
+          }
+        case 'usage.cost':
+        case 'models.local.finetune.list':
+          return {}
+        case 'models.local.recommend':
+          return { tier: 'T1', max_billions: 7, reason: '', picks: [] }
+        case 'models.local.remove':
+          return { ok: false, error: 'disk full', code: 'local_model.profile_remove_failed' }
+        default:
+          return {}
+      }
+    })
+    const el = await mountView()
+    await flush()
+    await flush()
+    const statusCallsBefore = h.call.mock.calls.filter(([method]) => method === 'models.local.status').length
+    const removeButton = [...el.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Remove')
+    expect(removeButton).toBeDefined()
+    removeButton!.click()
+    await flush()
+    await flush()
+
+    expect(el.textContent).toContain('disk full')
+    expect(h.call.mock.calls.filter(([method]) => method === 'models.local.status')).toHaveLength(statusCallsBefore)
   })
 })
 
@@ -476,5 +551,113 @@ describe('LocalModelsView gate report i18n', () => {
     expect(report?.textContent).toContain('未通过 shipped gate')
     expect(report?.textContent).toContain('阻断项：weights')
     expect(report?.textContent).toContain('阻断')
+  })
+})
+
+describe('LocalModelsView write and system-probe failures', () => {
+  it('download keeps canonical status and shows the backend failure', async () => {
+    h.state.value = 'connected'
+    h.wait.mockResolvedValue(undefined)
+    mockRpcData()
+    const defaultCall = h.call.getMockImplementation()! as (method: string) => Promise<unknown>
+    h.call.mockImplementation(async (method: string) => {
+      if (method === 'models.local.download') {
+        return { ok: false, error: 'download store is read-only', code: 'local_model.save_failed' }
+      }
+      return defaultCall(method)
+    })
+    const el = await mountView()
+    await flush()
+    await flush()
+    const statusCallsBefore = h.call.mock.calls.filter(([method]) => method === 'models.local.status').length
+    const button = [...el.querySelectorAll('button')].find(item => item.textContent?.trim() === 'Download')!
+
+    button.click()
+    await flush()
+    await flush()
+
+    expect(el.textContent).toContain('download store is read-only')
+    expect(h.call.mock.calls.filter(([method]) => method === 'models.local.status')).toHaveLength(statusCallsBefore)
+  })
+
+  it('start keeps the previous stopped state and shows the backend failure', async () => {
+    h.state.value = 'connected'
+    h.wait.mockResolvedValue(undefined)
+    mockRpcData()
+    const defaultCall = h.call.getMockImplementation()! as (method: string) => Promise<unknown>
+    h.call.mockImplementation(async (method: string) => {
+      if (method === 'models.local.status') {
+        return {
+          ollama_present: true,
+          managed: [{ id: entry.id, label: entry.label, status: 'ready', deployed: true, profile_id: 'p-qwen', started: false }],
+          local_profiles: [],
+        }
+      }
+      if (method === 'models.local.start') {
+        return { ok: false, error: 'start marker could not be saved', code: 'local_model.save_failed' }
+      }
+      return defaultCall(method)
+    })
+    const el = await mountView()
+    await flush()
+    await flush()
+    const statusCallsBefore = h.call.mock.calls.filter(([method]) => method === 'models.local.status').length
+    const button = [...el.querySelectorAll('button')].find(item => item.textContent?.trim() === 'Start')!
+
+    button.click()
+    await flush()
+    await flush()
+
+    expect(el.textContent).toContain('start marker could not be saved')
+    expect(h.call.mock.calls.filter(([method]) => method === 'models.local.status')).toHaveLength(statusCallsBefore)
+    expect([...el.querySelectorAll('button')].some(item => item.textContent?.trim() === 'Start')).toBe(true)
+  })
+
+  it('cancel keeps the running job and shows the backend failure', async () => {
+    h.state.value = 'connected'
+    h.wait.mockResolvedValue(undefined)
+    mockRpcData()
+    const defaultCall = h.call.getMockImplementation()! as (method: string) => Promise<unknown>
+    h.call.mockImplementation(async (method: string) => {
+      if (method === 'models.local.finetune.list') {
+        return { jobs: [{ id: 'ft-1', base_label: 'Qwen', method: 'lora', epochs: 1, status: 'running' }] }
+      }
+      if (method === 'models.local.finetune.cancel') {
+        return { ok: false, error: 'process exit could not be confirmed', code: 'finetune.cancel_failed' }
+      }
+      return defaultCall(method)
+    })
+    const el = await mountView()
+    await flush()
+    await flush()
+    const listCallsBefore = h.call.mock.calls.filter(([method]) => method === 'models.local.finetune.list').length
+    const button = [...el.querySelectorAll('button')].find(item => item.textContent?.trim() === 'Cancel')!
+
+    button.click()
+    await flush()
+    await flush()
+
+    expect(el.textContent).toContain('process exit could not be confirmed')
+    expect(el.textContent).toContain('running')
+    expect(h.call.mock.calls.filter(([method]) => method === 'models.local.finetune.list')).toHaveLength(listCallsBefore)
+  })
+
+  it('shows a system probe error instead of normal-looking zero specs and skips recommendation', async () => {
+    h.state.value = 'connected'
+    h.wait.mockResolvedValue(undefined)
+    mockRpcData()
+    const defaultCall = h.call.getMockImplementation()! as (method: string) => Promise<unknown>
+    h.call.mockImplementation(async (method: string) => {
+      if (method === 'models.local.system') throw new Error('WMI permission denied')
+      return defaultCall(method)
+    })
+    const el = await mountView()
+    await flush()
+    await flush()
+
+    expect(el.textContent).toContain('System probe failed')
+    expect(el.textContent).toContain('WMI permission denied')
+    expect(el.querySelector('.lm-sys-rows')).toBeNull()
+    expect(h.call.mock.calls.some(([method]) => method === 'models.local.recommend')).toBe(false)
   })
 })

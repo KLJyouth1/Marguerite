@@ -90,6 +90,44 @@ describe('useSandboxSettings 开关持久化', () => {
     scope.stop()
   })
 
+  it('policy.get 返回 ok:false 时展示读取错误且不建立草稿', async () => {
+    mockReads()
+    mocks.rpcCall.mockImplementation((method: string) => {
+      if (method === 'sandbox.policy.get') {
+        return Promise.resolve({ ok: false, code: 'SANDBOX_POLICY_SAVE_FAILED', error: 'policy disk blocked' })
+      }
+      return mockReadsAndGet(method)
+    })
+    const { api, scope } = makeHarness()
+    await api.load()
+    expect(api.loadError.value).toContain('policy disk blocked')
+    expect(api.draft.value).toBeNull()
+    expect(api.baseline.value).toBeNull()
+    scope.stop()
+  })
+
+  it('run mode 返回 ok:false 时回滚选择并展示保存错误', async () => {
+    mockReads()
+    mocks.rpcCall.mockImplementation((method: string) => {
+      if (method === 'sandbox.run_mode.preference.set') {
+        return Promise.resolve({ ok: false, error: 'run mode disk blocked' })
+      }
+      return mockReadsAndGet(method)
+    })
+    const { api, scope } = makeHarness()
+    await api.load()
+
+    const ok = await api.setDefaultRunMode('safe')
+
+    expect(ok).toBe(false)
+    expect(api.defaultRunMode.value).toBe('full')
+    expect(api.defaultRunModeBaseline.value).toBe('full')
+    expect(api.defaultRunModePending.value).toBe(false)
+    expect(api.defaultRunModeError.value).toContain('run mode disk blocked')
+    expect(mocks.pushToast).toHaveBeenCalled()
+    scope.stop()
+  })
+
   it('保存成功后开关状态保持（不回弹）', async () => {
     mockReads()
     mocks.rpcCall.mockImplementation((method: string, params?: { policy?: typeof DEFAULT_POLICY }) => {

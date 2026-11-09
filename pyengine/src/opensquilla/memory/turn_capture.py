@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from opensquilla.engine.steps.inject_time_prefix import TIME_PREFIX_RE
+from opensquilla.memory.archive import atomic_write_text
 
 _SESSION_SLUG_RE = re.compile(r"[^a-z0-9]+")
 _TRUNCATION_SUFFIX = "\n... (truncated)"
@@ -228,19 +229,10 @@ class TurnCaptureService:
             assistant_text=cleaned_assistant,
             source=source,
         )
-        rel_path, abs_path, previous_content, new_content = self._select_turn_target(
+        rel_path, abs_path, _previous_content, new_content = self._select_turn_target(
             session_key=session_key,
             captured_at=captured_at,
             entry=entry,
         )
-        abs_path.parent.mkdir(parents=True, exist_ok=True)
-        had_existing = previous_content is not None
-        try:
-            abs_path.write_text(new_content, encoding="utf-8")
-        except Exception:
-            if had_existing and previous_content is not None:
-                abs_path.write_text(previous_content, encoding="utf-8")
-            elif abs_path.exists():
-                abs_path.unlink()
-            raise
+        atomic_write_text(abs_path, new_content)
         return rel_path

@@ -17,6 +17,20 @@ const isLoading = ref(false)
 const error = ref<string | null>(null)
 const hasLoaded = ref(false)
 
+interface WorkspaceMutationResponse {
+  ok?: boolean
+  error?: unknown
+  code?: string
+  workspace?: unknown
+}
+
+function assertWorkspaceSuccess(response: WorkspaceMutationResponse | null | undefined, method: string): void {
+  const failure = typeof response?.error === 'string' ? response.error.trim() : ''
+  if (response?.ok === false || failure) {
+    throw new Error(failure || response?.code || `${method} failed`)
+  }
+}
+
 function textField(value: unknown): string {
   return typeof value === 'string' ? value.trim() : ''
 }
@@ -113,7 +127,8 @@ export function useProjectWorkspaces() {
     requireOwnerMethod(method)
     error.value = null
     try {
-      await rpc.call(method, params)
+      const response = await rpc.call<WorkspaceMutationResponse>(method, params)
+      assertWorkspaceSuccess(response, method)
       await loadWorkspaces()
     } catch (cause) {
       error.value = cause instanceof Error ? cause.message : String(cause)
@@ -123,24 +138,24 @@ export function useProjectWorkspaces() {
 
   async function openWorkspace(path: string): Promise<ProjectWorkspaceItem | null> {
     requireOwnerMethod('workspaces.open')
-    const response = await rpc.call<{ workspace?: unknown; error?: unknown }>('workspaces.open', {
+    const response = await rpc.call<WorkspaceMutationResponse>('workspaces.open', {
       path,
       trusted: true,
     })
     // 老网关把失败放在成功信封里（`{ok:true, ...}` + `{error}`）：只看
     // `workspace` 会拿到 null，调用方于是静默当成功。把原因抛出去，让上层
     // 的 toast/错误态如实显示「目录不存在」之类的原因。
-    const failure = typeof response?.error === 'string' ? response.error.trim() : ''
-    if (failure) throw new Error(failure)
+    assertWorkspaceSuccess(response, 'workspaces.open')
     await loadWorkspaces()
     return normalizeWorkspace(response?.workspace)
   }
 
   async function createWorkspace(name: string): Promise<ProjectWorkspaceItem | null> {
     requireOwnerMethod('workspaces.create')
-    const response = await rpc.call<{ workspace?: unknown }>('workspaces.create', {
+    const response = await rpc.call<WorkspaceMutationResponse>('workspaces.create', {
       name,
     })
+    assertWorkspaceSuccess(response, 'workspaces.create')
     await loadWorkspaces()
     return normalizeWorkspace(response?.workspace)
   }
@@ -168,10 +183,16 @@ export function useProjectWorkspaces() {
       // loadWorkspaces records its own error for the UI/retry path.
     }
     return {
+      ok: response?.ok !== false,
+      error: response?.error || '',
+      code: response?.code || '',
       workspaceId: response?.workspaceId || workspaceId,
       deletedTaskCount: Math.max(0, Number(response?.deletedTaskCount) || 0),
       deletedSessionKeys: Array.isArray(response?.deletedSessionKeys)
         ? response.deletedSessionKeys.filter(key => typeof key === 'string' && key.length > 0)
+        : [],
+      failedSessionKeys: Array.isArray(response?.failedSessionKeys)
+        ? response.failedSessionKeys.filter(key => typeof key === 'string' && key.length > 0)
         : [],
     }
   }
@@ -180,7 +201,8 @@ export function useProjectWorkspaces() {
     requireOwnerMethod('workspaces.remove')
     error.value = null
     try {
-      await rpc.call('workspaces.remove', { workspaceId })
+      const response = await rpc.call<WorkspaceMutationResponse>('workspaces.remove', { workspaceId })
+      assertWorkspaceSuccess(response, 'workspaces.remove')
     } catch (cause) {
       error.value = cause instanceof Error ? cause.message : String(cause)
       throw cause

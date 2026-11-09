@@ -123,3 +123,36 @@ def test_default_gateway_router_exposes_github_without_token(monkeypatch) -> Non
         assert "github" in router.source_ids
     finally:
         defaults._default_router = None
+
+
+@pytest.mark.asyncio
+async def test_publish_reports_gh_fork_nonzero_exit(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    from opensquilla.skills.hub.publisher import publish_skill
+
+    skill_dir = tmp_path / "demo"
+    skill_dir.mkdir()
+    (skill_dir / "SKILL.md").write_text(
+        "---\nname: demo\ndescription: Demo skill\n---\n\n"
+        "This skill body is long enough to publish.\n",
+        encoding="utf-8",
+    )
+
+    class _FailedProcess:
+        returncode = 1
+
+        async def wait(self) -> int:
+            return self.returncode
+
+    async def fake_create_subprocess_exec(*args, **kwargs):
+        return _FailedProcess()
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_create_subprocess_exec)
+
+    result = await publish_skill(skill_dir, "acme/skills")
+
+    assert result.success is False
+    assert "exit code 1" in result.message

@@ -1,0 +1,34 @@
+{
+  "id": "chatcmpl-18",
+  "object": "chat.completion",
+  "created": 1794026217,
+  "model": "qwen3:4b",
+  "system_fingerprint": "fp_ollama",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "",
+        "reasoning": "Okay, let's see. I need to solve this HumanEval task. The function is filter_by_substring, which takes a list of strings and a substring, and returns the list of strings that contain the substring.\n\nFirst, I should think about how to implement this. The problem says that for each string in the input list, we need to check if the substring is present. If it is, we include it in the result.\n\nSo, the straightforward approach would be to iterate through each string in the list and use the 'in' operator to check if the substring is part of the string. Then collect those strings into a new list.\n\nLet me write that in Python. The function should return a list of strings from the input list that have the substring.\n\nWait, the example given: filter_by_substring(['abc', 'bacd', 'cde', 'array'], 'a') returns ['abc', 'bacd', 'array']. Let's check. 'abc' has 'a', 'bacd' has 'a' (the first character is 'b', but 'a' is in there?), wait 'bacd' is 'b', 'a', 'c', 'd' so yes, it contains 'a'. 'array' has 'a' as well. 'cde' doesn't have 'a', so it's excluded. So the example works.\n\nSo the code would be something like:\n\ndef filter_by_substring(strings: List[str], substring: str) -> List[str]:\n    return [s for s in strings if substring in s]\n\nWait, but in Python, the 'in' operator for strings checks if the substring is present. So this list comprehension should work.\n\nLet me test with the examples. For the empty list, it returns empty list. For the example list, it returns the three strings. So this should be correct.\n\nWait, but the problem says \"Filter an input list of strings only for ones that contain given substring\". So the code is correct.\n\nSo the solution is a list comprehension that checks each string for the substring.\n\nI need to write this as a standalone Python code. The function is already defined with the correct type hints.\n\nWait, the user provided the function signature and the docstring with examples. So the code should be written as per the problem.\n\nSo the code is:\n\nfrom typing import List\n\ndef filter_by_substring(strings: List[str], substring: str) -> List[str]:\n    return [s for s in strings if substring in s]\n\nWait, but in Python, the 'in' operator for strings does a substring check. So this should work.\n\nLet me check if there's any edge case. For example, if the substring is empty string. But the problem's examples don't specify that, but the problem statement says \"given substring\", so maybe the substring can be empty. However, the problem's test cases probably handle that. But according to the problem statement, the user just needs to solve the task as per the examples.\n\nThe examples given are:\n\nfilter_by_substring([], 'a') → []\n\nfilter_by_substring(['abc', 'bacd', 'cde', 'array'], 'a') → ['abc', 'bacd', 'array']\n\nSo the code should pass those.\n\nSo the correct code is the list comprehension.\n\nTherefore, I should call write_solution with this code and the continuation [run_tests, submit].\n\nWait, the instructions say: \"Call exactly one tool per assistant turn. First call write_solution with complete standalone Python code and continuation [run_tests, submit].\"\n\nSo the first step is to write the solution code. The continuation is [run_tests, submit], as per the problem's instruction.\n\nSo the tool call is write_solution with the code and the continuation.\n\nThe code is:\n\nfrom typing import List\n\ndef filter_by_substring(strings: List[str], substring: str) -> List[str]:\n    return [s for s in strings if substring in s]\n\nWait, but the problem says \"Do not include tests, examples, prints, or markdown in the solution code.\" So the code should be clean.\n\nYes, this code is correct.\n\nSo the tool call is write_solution with that code and continuation [run_tests, submit].\n\nThen, after that, if the tests pass, call submit. But the user says to return only the tool calls. Since the first step is to call write_solution, that's the first tool call.\n\nSo the answer is a tool call for write_solution with the code and the continuation.\n",
+        "tool_calls": [
+          {
+            "id": "call_qps2tahn",
+            "index": 0,
+            "type": "function",
+            "function": {
+              "name": "write_solution",
+              "arguments": "{\"continuation\":[\"run_tests\",\"submit\"],\"code\":\"from typing import List\\n\\ndef filter_by_substring(strings: List[str], substring: str) -\\u003e List[str]:\\n    return [s for s in strings if substring in s\"}"
+            }
+          }
+        ]
+      },
+      "finish_reason": "tool_calls"
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 506,
+    "completion_tokens": 995,
+    "total_tokens": 1501
+  }
+}

@@ -10,6 +10,13 @@ fn intent_routing_is_deterministic_and_unknown_is_general() {
 }
 
 #[test]
+fn english_intent_keywords_do_not_match_inside_other_words() {
+    assert_eq!(classify_intent("show this prefix"), DevIntent::General);
+    assert_eq!(classify_intent("please fix this"), DevIntent::Coding);
+    assert_eq!(classify_intent("show how this works"), DevIntent::Reasoning);
+}
+
+#[test]
 fn budget_allocation_stays_within_total_and_is_auditable() {
     let allocation = BudgetAllocation::allocate(1000, [100, 200, 300, 400]).unwrap();
     assert_eq!(allocation.total, 1000);
@@ -39,4 +46,8 @@ fn pipeline_returns_structured_template() {
 fn template_rejects_empty_goal_and_unknown_fields() {
     assert!(matches!(render_template(TemplateInput::new("")), Err(TemplateError::EmptyGoal)));
     assert!(matches!(TemplateInput::new("goal").with_unknown_field("x"), Err(TemplateError::InvalidField { .. })));
+    assert!(
+        serde_json::from_str::<TemplateInput>(r#"{"goal":"goal","mystery":true}"#).is_err(),
+        "真实结构化输入中的未知字段也必须拒绝"
+    );
 }

@@ -321,16 +321,16 @@ def _patch_gates_provenance(
         _log.warning("auto_propose.gates_write_failed: %s", exc)
 
 
-def _patch_gates_auto_enable(proposal_dir: Path, payload: dict[str, object]) -> None:
-    """Record the auto-enable decision on the proposal/accepted gates file."""
+def _patch_gates_auto_enable(proposal_dir: Path, payload: dict[str, object]) -> bool:
+    """Record the auto-enable decision and report whether it was persisted."""
     gates_path = proposal_dir / "gates.json"
     if not gates_path.is_file():
-        return
+        return False
     try:
         gates = json.loads(gates_path.read_text(encoding="utf-8"))
     except (json.JSONDecodeError, OSError) as exc:
         _log.warning("auto_propose.auto_enable_gates_read_failed: %s", exc)
-        return
+        return False
     gates["auto_enable"] = dict(payload)
     try:
         gates_path.write_text(
@@ -339,6 +339,8 @@ def _patch_gates_auto_enable(proposal_dir: Path, payload: dict[str, object]) -> 
         )
     except OSError as exc:
         _log.warning("auto_propose.auto_enable_gates_write_failed: %s", exc)
+        return False
+    return True
 
 
 def _load_proposal_spec(proposal_dir: Path):
@@ -596,7 +598,13 @@ def _try_auto_enable_proposal(
         "enabled_at_ms": int(time.time() * 1000),
         "details": risk,
     }
-    _patch_gates_auto_enable(proposal_dir, decision)
+    if not _patch_gates_auto_enable(proposal_dir, decision):
+        return {
+            "status": "error",
+            "proposal_id": proposal_id,
+            "reason": "auto_enable_state_persist_failed",
+            "triggered_by": triggered_by,
+        }
     accepted = accept_proposal(home, proposal_id, force=False)
     if accepted.get("status") != "ok":
         failed: dict[str, object] = {

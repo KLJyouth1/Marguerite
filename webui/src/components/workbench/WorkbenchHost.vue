@@ -138,6 +138,19 @@
               aria-hidden="true"
             />
           </slot>
+          <!--
+            空渲染断言：面板"注册了但没实现"时页面是一片空白，用户会以为没数据。
+            这里只加一层覆盖提示，**不卸载插槽** —— 异步加载的面板仍有机会渲染，渲染出来提示自动消失。
+          -->
+          <div
+            v-if="item.hostKind === 'dom' && unavailableItems[item.id]"
+            class="workbench-host__unavailable"
+            data-testid="workbench-panel-unavailable"
+            data-workbench-unavailable="true"
+            role="status"
+          >
+            {{ unavailableLabelFor(item) }}
+          </div>
         </div>
       </template>
     </section>
@@ -176,6 +189,7 @@ const props = withDefaults(defineProps<{
   coarseOnly?: boolean
   ariaLabel?: string
   emptyLabel?: string
+  unavailableLabel?: string
   openItemsLabel?: string
   collapseLabel?: string
   closeItemLabel?: string
@@ -189,6 +203,7 @@ const props = withDefaults(defineProps<{
   coarseOnly: undefined,
   ariaLabel: 'Workbench',
   emptyLabel: 'No preview is available for this item.',
+  unavailableLabel: 'This panel is unavailable: no implementation registered.',
   openItemsLabel: 'Open workbench items',
   collapseLabel: 'Collapse workbench',
   closeItemLabel: 'Close tab',
@@ -220,6 +235,52 @@ let surfaceMutationObserver: MutationObserver | null = null
 let rectFrame = 0
 let lastNativeItemId: string | null = null
 const nativeSurfaceSlotSelector = '[data-workbench-native-surface-slot]'
+/** 已判定"注册了但渲染为空"的面板 id。 */
+const unavailableItems = ref<Record<string, boolean>>({})
+let probeTimer = 0
+
+function unavailableLabelFor(item: { id: string }): string {
+  return `${props.unavailableLabel} (${item.id})`
+}
+
+function panelLayer(itemId: string): HTMLElement | null {
+  const layers = surfaceRef.value?.querySelectorAll<HTMLElement>('[data-workbench-item-id]')
+  if (!layers) return null
+  for (const layer of layers) {
+    if (layer.dataset.workbenchItemId === itemId) return layer
+  }
+  return null
+}
+
+/** 面板是否真的渲染了内容；覆盖层自身不计入，避免"提示即内容"的自证。 */
+function panelHasContent(layer: HTMLElement): boolean {
+  return Array.from(layer.children).some((child) => {
+    const element = child as HTMLElement
+    if (element.dataset.workbenchUnavailable) return false
+    return element.childElementCount > 0 || (element.textContent ?? '').trim().length > 0
+  })
+}
+
+function probeActivePanel() {
+  const item = store.activeItem
+  const next: Record<string, boolean> = {}
+  if (item && item.hostKind === 'dom' && runtimeAvailable.value) {
+    const layer = panelLayer(item.id)
+    if (layer && !panelHasContent(layer)) next[item.id] = true
+  }
+  const current = unavailableItems.value
+  const changed = Object.keys(next).length !== Object.keys(current).length
+    || Object.keys(next).some(key => !current[key])
+  if (changed) unavailableItems.value = next
+}
+
+function scheduleProbe() {
+  if (probeTimer) window.clearTimeout(probeTimer)
+  probeTimer = window.setTimeout(() => {
+    probeTimer = 0
+    void nextTick(probeActivePanel)
+  }, 320)
+}
 
 const measuredAvailableWidth = computed(() => {
   const supplied = props.availableWidth
@@ -335,6 +396,11 @@ function updateViewportWidth() {
   scheduleSurfaceRect()
 }
 
+function updateContainerPosition() {
+  measureContainer()
+  scheduleSurfaceRect()
+}
+
 function measureContainer() {
   const parent = hostRef.value?.parentElement
   if (!parent) return
@@ -382,6 +448,7 @@ function containsNativeSurfaceSlot(nodes: NodeList): boolean {
 }
 
 function onSurfaceMutation(records: MutationRecord[]) {
+  scheduleProbe()
   // Native panels can add or remove their surface slot after async resource loading
   // without changing the Workbench border box, so ResizeObserver alone cannot detect it.
   const nativeSlotChanged = records.some(record =>
@@ -447,11 +514,16 @@ watch(layoutMode, mode => {
 watch(runtimeAvailable, available => {
   store.setHostAvailable(available)
   void nextTick(scheduleSurfaceRect)
+  scheduleProbe()
 }, { immediate: true })
 
 watch(() => props.modalBlocked, () => void nextTick(scheduleSurfaceRect))
-watch(() => store.activeItem?.id, () => void nextTick(scheduleSurfaceRect))
+watch(() => store.activeItem?.id, () => {
+  void nextTick(scheduleSurfaceRect)
+  scheduleProbe()
+})
 watch(() => store.activeItem?.hostKind, () => void nextTick(scheduleSurfaceRect))
+watch(() => store.items.map(item => item.id).join('|'), scheduleProbe)
 watch(effectiveWidth, scheduleSurfaceRect)
 watch([hostRef, surfaceRef], () => {
   reconnectObservers()
@@ -466,7 +538,7 @@ watch(shouldRender, (visible, previous) => {
 
 onMounted(() => {
   window.addEventListener('resize', updateViewportWidth)
-  window.addEventListener('scroll', measureContainer, true)
+  window.addEventListener('scroll', updateContainerPosition, true)
   coarseQuery = window.matchMedia?.('(pointer: coarse) and (hover: none)') ?? null
   if (coarseQuery) {
     updateCoarseOnly(coarseQuery)
@@ -484,16 +556,18 @@ onMounted(() => {
   }
   reconnectObservers()
   scheduleSurfaceRect()
+  scheduleProbe()
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', updateViewportWidth)
-  window.removeEventListener('scroll', measureContainer, true)
+  window.removeEventListener('scroll', updateContainerPosition, true)
   coarseQuery?.removeEventListener?.('change', updateCoarseOnly)
   surfaceObserver?.disconnect()
   containerObserver?.disconnect()
   surfaceMutationObserver?.disconnect()
   if (rectFrame) cancelAnimationFrame(rectFrame)
+  if (probeTimer) window.clearTimeout(probeTimer)
   if (lastNativeItemId) emit('surface-rect', hiddenRect(lastNativeItemId))
   store.setHostAvailable(false)
 })
@@ -672,6 +746,19 @@ onBeforeUnmount(() => {
   min-height: 100%;
   place-items: center;
   padding: var(--sp-5);
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+  text-align: center;
+}
+
+.workbench-host__unavailable {
+  position: absolute;
+  display: grid;
+  z-index: 1;
+  place-items: center;
+  padding: var(--sp-5);
+  inset: 0;
+  background: var(--bg);
   color: var(--text-dim);
   font-size: var(--fs-sm);
   text-align: center;

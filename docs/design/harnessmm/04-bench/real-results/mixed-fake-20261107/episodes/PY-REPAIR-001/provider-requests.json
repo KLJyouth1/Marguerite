@@ -1,0 +1,162 @@
+[
+  {
+    "stream_requested": true,
+    "stage": "model_write",
+    "response": {
+      "id": "fake-live-adapter",
+      "object": "chat.completion",
+      "created": 1794051551,
+      "model": "scripted-no-model",
+      "choices": [
+        {
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "call-model_write",
+                "type": "function",
+                "function": {
+                  "name": "write_file",
+                  "arguments": "{\"path\": \"solution.py\", \"content\": \"def normalize_workspace_path(value):\\n    value = value.strip().replace('\\\\\\\\', '/')\\n    return value or '.'\\n\"}"
+                }
+              }
+            ]
+          },
+          "finish_reason": "tool_calls"
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 110,
+        "completion_tokens": 21,
+        "total_tokens": 131
+      }
+    },
+    "tool_results": [],
+    "ttft_ms": 0.259
+  },
+  {
+    "stream_requested": true,
+    "stage": "model_verify",
+    "response": {
+      "id": "fake-live-adapter",
+      "object": "chat.completion",
+      "created": 1794051551,
+      "model": "scripted-no-model",
+      "choices": [
+        {
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "call-model_verify",
+                "type": "function",
+                "function": {
+                  "name": "shell_exec",
+                  "arguments": "{\"command\": \"python -m unittest discover -s . -p test_*.py\", \"timeout_sec\": 90}"
+                }
+              }
+            ]
+          },
+          "finish_reason": "tool_calls"
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 120,
+        "completion_tokens": 22,
+        "total_tokens": 142
+      }
+    },
+    "tool_results": [
+      {
+        "role": "tool",
+        "name": "write_file",
+        "content": "Input: {\"path\": \"solution.py\", \"content\": \"def normalize_workspace_path(value):\\n    value = value.strip().replace('\\\\\\\\', '/')\\n    return value or '.'\\n\"}\nOutput: wrote 106 bytes to solution.py"
+      }
+    ],
+    "ttft_ms": 0.296
+  },
+  {
+    "stream_requested": true,
+    "stage": "model_final",
+    "response": {
+      "first": {
+        "id": "fake-final",
+        "object": "chat.completion.chunk",
+        "created": 1794051552,
+        "model": "scripted-no-model",
+        "choices": [
+          {
+            "index": 0,
+            "delta": {
+              "role": "assistant",
+              "content": "已修复 solution.py，unittest 全部通过。"
+            },
+            "finish_reason": null
+          }
+        ]
+      },
+      "final": {
+        "id": "fake-final",
+        "object": "chat.completion.chunk",
+        "created": 1794051552,
+        "model": "scripted-no-model",
+        "choices": [
+          {
+            "index": 0,
+            "delta": {},
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 130,
+          "completion_tokens": 23,
+          "total_tokens": 153
+        }
+      }
+    },
+    "tool_results": [
+      {
+        "role": "tool",
+        "name": "write_file",
+        "content": "Input: {\"path\": \"solution.py\", \"content\": \"def normalize_workspace_path(value):\\n    value = value.strip().replace('\\\\\\\\', '/')\\n    return value or '.'\\n\"}\nOutput: wrote 106 bytes to solution.py"
+      },
+      {
+        "role": "tool",
+        "name": "shell_exec",
+        "content": "Input: {\"command\": \"python -m unittest discover -s . -p test_*.py\", \"timeout_sec\": 90}\nOutput: [exit 0] [shell default] [cwd D:\\Downloads\\Marguerite\\docs\\design\\harnessmm\\04-bench\\real-results\\mixed-fake-20261107\\episodes\\PY-REPAIR-001\\workspace] \n--- stdout ---\n\n--- stderr ---\n..\r\n----------------------------------------------------------------------\r\nRan 2 tests in 0.000s\r\n\r\nOK\r\n"
+      }
+    ],
+    "ttft_ms": 0.208
+  },
+  {
+    "stream_requested": false,
+    "auxiliary": true,
+    "response": {
+      "id": "fake-live-adapter",
+      "object": "chat.completion",
+      "created": 1794051552,
+      "model": "scripted-no-model",
+      "choices": [
+        {
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": ""
+          },
+          "finish_reason": "stop"
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      }
+    },
+    "tool_results": [],
+    "ttft_ms": 0.055
+  }
+]

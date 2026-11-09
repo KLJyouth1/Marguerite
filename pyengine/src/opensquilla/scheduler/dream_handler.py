@@ -91,6 +91,14 @@ def make_memory_dream_handler(
                 "dream.run.complete",
                 extra={"agent_id": agent_id, "summary": summary},
             )
+            result_error = getattr(result, "error", None)
+            if result_error or "error" in {
+                getattr(result, "evidence_status", None),
+                getattr(result, "apply_status", None),
+            }:
+                if result_error:
+                    summary = f"{summary} error={result_error}"
+                return HandlerResult(summary=summary, delivery_status="failed")
             if post_dream_hook is not None:
                 try:
                     await post_dream_hook(agent_id, summary)
@@ -102,6 +110,6 @@ def make_memory_dream_handler(
             return HandlerResult(summary=summary)
         except Exception as exc:
             logger.exception("dream.run.failed", extra={"agent_id": agent_id})
-            return HandlerResult(summary=f"dream failed: {exc}")
+            return HandlerResult(summary=f"dream failed: {exc}", delivery_status="failed")
 
     return handle_memory_dream

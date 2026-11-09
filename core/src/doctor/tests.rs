@@ -81,14 +81,25 @@ fn parse_python_version_variants() {
     assert_eq!(crate::pyengine::parse_python_version(""), None);
 }
 
-/// 数据目录读写探针：可写目录 → OK。
+/// 数据目录读写探针：可写目录 → OK；普通文件冒充目录 → MISSING。
 #[test]
-fn data_dir_writable_probe_ok() {
-    let config = Config::default();
-    let item = appliance::check_data_dir_write(&config);
-    // 本机 temp_dir 一定可写，应判定 OK。
+fn data_dir_writable_probe_checks_the_actual_target() {
+    let dir = crate::tests::test_serialization::unique_temp_path("doctor-data-dir-ok");
+    let item = appliance::check_data_dir_write_at(&dir);
     assert_eq!(item.status, Status::Ok, "detail: {}", item.detail);
     assert_eq!(item.id, "data_dir");
+    assert!(
+        std::fs::read_dir(&dir).unwrap().next().is_none(),
+        "成功探针清理后不得留下子目录或文件"
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+
+    let file = crate::tests::test_serialization::unique_temp_path("doctor-data-dir-file");
+    std::fs::write(&file, "not a directory").unwrap();
+    let item = appliance::check_data_dir_write_at(&file);
+    std::fs::remove_file(&file).unwrap();
+    assert_eq!(item.status, Status::Missing, "detail: {}", item.detail);
+    assert!(item.detail.contains("写入探针失败"), "detail: {}", item.detail);
 }
 
 /// 磁盘余量：>2G → OK（用 temp_dir 当前盘实测，本机一般满足）。
@@ -513,8 +524,29 @@ fn probe_auth_is_the_single_source_for_both_entry_points() {
 /// 现在探针为纯 async，全程无 `block_on`，因此本测试必须**不 panic** 且给出真实结论。
 #[tokio::test]
 async fn doctor_status_rpc_probe_param_flows_to_model_api_item() {
+    // `doctor.status` 有意**不复用启动快照**（重启后配置可能已改），每次都
+    // `Config::load()` 读盘。所以这里必须把 mock 配置真的落进隔离目录，否则它读的是
+    // 真实用户配置 —— 探针会去连 api.deepseek.com，本机网络一慢就变成
+    // 「TCP 不可达 → DEGRADED」，用例随机红（实测 2026-11-08 连红两次）。
+    let dir = crate::tests::test_serialization::unique_temp_path("doctor-probe-flow");
+    std::fs::create_dir_all(&dir).expect("create isolated config dir");
+    let _serial = crate::tests::test_serialization::lock().await;
+    // `Config::save()` **结构性不落密钥**（`api_key` 带 skip_serializing，E3/K1 凭证护栏），
+    // 所以落盘的配置里没有 key。生产语义是「key 只来自环境变量/.env」，这里照同一路径
+    // 注入 —— 但写**隔离目录的 .env**，不用进程级环境变量：后者是全局副作用，
+    // 会让并行执行的其它用例读到不该有的 key（实测把 `gateway::mode` 与
+    // `agent::store` 两条用例带红，隔离复跑即绿）。
+    std::fs::write(
+        dir.join(".env"),
+        "MARGUERITE_API_KEY=sk-live-fixture\n",
+    )
+    .expect("write isolated .env");
+    let previous = crate::persistence::OVERRIDE_CONFIG_DIR.with(|c| c.borrow().clone());
+    let config = keyed_config(spawn_status_mock(401));
+    Config::set_config_dir_override(dir.clone());
+    config.save().expect("save isolated doctor config");
     let ctx = crate::gateway::methods::GatewayContext {
-        config: keyed_config(spawn_status_mock(401)),
+        config,
         token: "test".into(),
         started_at: std::time::Instant::now(),
         bus: std::sync::Arc::new(crate::events::EventBus::default()),
@@ -524,6 +556,8 @@ async fn doctor_status_rpc_probe_param_flows_to_model_api_item() {
         crate::gateway::system::doctor_status(&ctx, &serde_json::json!({ "probe": true })).await;
     let on_deep =
         crate::gateway::system::doctor_status(&ctx, &serde_json::json!({ "deep": true })).await;
+    crate::persistence::OVERRIDE_CONFIG_DIR.with(|c| *c.borrow_mut() = previous);
+    let _ = std::fs::remove_dir_all(&dir);
 
     let model_item = |v: &serde_json::Value| {
         v["items"]

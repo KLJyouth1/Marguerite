@@ -154,6 +154,13 @@ pub fn cache_status() -> Value {
     })
 }
 
+/// 与 Python 侧车共用的 dream 禁用环境开关；状态必须与侧车实际训练闸门一致。
+const DREAM_DISABLED_ENV: &str = "OPENSQUILLA_MEMORY_DREAM_DISABLED";
+
+fn dream_kill_switch_active() -> bool {
+    std::env::var(DREAM_DISABLED_ENV).is_ok_and(|value| value == "1")
+}
+
 /// `router.selflearning.status`：自学习状态（Rust 兜底路径）。
 ///
 /// **诚实基线**（`persistence::config::RouterSelfLearningConfig` 的文档明确约定）：
@@ -166,14 +173,19 @@ pub fn cache_status() -> Value {
 ///
 /// 字段名与量纲对齐前端 `useMemoryLearningSettings.ts` 的 `SelfLearningStatus`。
 pub fn router_selflearning_status(ctx: &GatewayContext) -> Value {
-    selflearning_status_for(&ctx.config, crate::gateway::server::py_client().is_some())
+    selflearning_status_for(
+        &ctx.config,
+        crate::gateway::server::py_client().is_some(),
+        dream_kill_switch_active(),
+    )
 }
 
-/// `router.selflearning.status` 的纯函数核心：只依赖配置与「侧车是否可达」这一个事实，
-/// 因此两种侧车状态都能被确定性单测覆盖（不必依赖运行环境里侧车是否真的在线）。
+/// `router.selflearning.status` 的纯函数核心：侧车可达性、dream 配置与 kill switch
+/// 都显式入参，因此各训练可达性分支可以被确定性单测覆盖。
 pub fn selflearning_status_for(
     config: &crate::persistence::config::Config,
     sidecar: bool,
+    dream_killed: bool,
 ) -> Value {
     let enabled = config.squilla_router.enabled;
 
@@ -181,11 +193,16 @@ pub fn selflearning_status_for(
         "enabled": enabled,
         // 捕获与训练可达性都必须以侧车真实可达为前提，不得凭配置臆断
         "captureEnabled": sidecar && enabled,
-        "trainingReachable": sidecar,
+        // 训练由 dream cadence 触发：仅「侧车在线」不代表训练真的会运行。
+        "trainingReachable": sidecar
+            && enabled
+            && config.dream.enabled
+            && config.dream.auto_schedule
+            && !dream_killed,
         "dream": {
             "enabled": config.dream.enabled,
             "autoSchedule": config.dream.auto_schedule,
-            "killSwitchActive": false,
+            "killSwitchActive": dream_killed,
         },
         // Rust 无本地训练产物台账：无侧车时为 null（诚实「无数据」），而非编造版本号
         "activeModel": Value::Null,
@@ -201,8 +218,20 @@ pub fn selflearning_status_for(
     })
 }
 
-/// `plans.capabilities`：规划能力描述
+/// `plans.capabilities`：规划能力描述 + 统一能力注册表快照。
+///
+/// `stats` / `narrativeIds` / `list` 与 `capabilities.groups` 共用同一 registry，
+/// 不在网关另造数字或成熟度。`quadrants` 没有权威分组口径，继续不声明，前端按
+/// 既有可选契约回退到 `stats`，不能用编造的四象限计数冒充真实统计。
 pub fn plans_capabilities() -> Value {
+    let stats = crate::domain::capabilities::stats();
+    let narrative_ids = crate::domain::capabilities::registry()
+        .iter()
+        .filter(|capability| {
+            capability.maturity == crate::domain::capabilities::CapabilityMaturity::Narrative
+        })
+        .map(|capability| capability.id.0.clone())
+        .collect::<Vec<_>>();
     json!({
         "version": 2,
         "capabilities": [
@@ -217,12 +246,59 @@ pub fn plans_capabilities() -> Value {
             "parallel.run",
         ],
         "modes": ["default", "plan"],
+        "stats": {
+            "total": stats.total,
+            "real": stats.real,
+            "partial": stats.partial,
+            "implemented": stats.implemented,
+            "narrative": stats.narrative,
+        },
+        "narrativeIds": narrative_ids,
+        "list": crate::domain::capabilities::registry(),
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn plans_capabilities_exposes_registry_backed_frontend_contract() {
+        let value = plans_capabilities();
+        let expected = crate::domain::capabilities::stats();
+
+        assert_eq!(value["stats"]["total"], expected.total);
+        assert_eq!(value["stats"]["real"], expected.real);
+        assert_eq!(value["stats"]["partial"], expected.partial);
+        assert_eq!(value["stats"]["implemented"], expected.implemented);
+        assert_eq!(value["stats"]["narrative"], expected.narrative);
+        assert_eq!(
+            value["stats"]["total"].as_u64().unwrap(),
+            value["stats"]["implemented"].as_u64().unwrap()
+                + value["stats"]["narrative"].as_u64().unwrap()
+        );
+
+        let list = value["list"].as_array().expect("list 必须是能力数组");
+        assert_eq!(list.len(), expected.total, "list 必须覆盖完整注册表");
+        assert!(list.iter().all(|capability| {
+            capability["id"].as_str().is_some_and(|id| !id.is_empty())
+                && capability["maturity"].is_string()
+        }));
+        assert!(list.iter().any(|capability| {
+            capability["id"] == "tool.baota" && capability["maturity"] == json!("real")
+        }));
+
+        let narrative = value["narrativeIds"]
+            .as_array()
+            .expect("narrativeIds 必须是字符串数组");
+        assert_eq!(narrative.len(), expected.narrative);
+        assert!(narrative.iter().all(Value::is_string));
+        assert!(narrative.contains(&json!("model.local")));
+        assert!(
+            value.get("quadrants").is_none(),
+            "没有权威分组口径时不得编造四象限统计"
+        );
+    }
 
     /// 契约守卫：两个前端消费方读取的字段必须全部存在，且量纲正确（百分数）。
     /// 这堵住「字段名漂移导致 UI 恒显示 0」这一曾真实发生的缺陷。
@@ -440,7 +516,7 @@ mod tests {
     #[test]
     fn selflearning_status_satisfies_frontend_contract() {
         let config = crate::persistence::config::Config::default();
-        let v = selflearning_status_for(&config, true);
+        let v = selflearning_status_for(&config, true, false);
 
         for key in [
             "enabled",
@@ -491,7 +567,7 @@ mod tests {
         let config = crate::persistence::config::Config::default();
 
         // 无侧车：训练不可达、样本/门禁为 null、并给出可诊断说明
-        let offline = selflearning_status_for(&config, false);
+        let offline = selflearning_status_for(&config, false, false);
         assert_eq!(
             offline["trainingReachable"], false,
             "无侧车时必须 trainingReachable=false（旧实现硬编码 true，是不实声明）"
@@ -509,10 +585,52 @@ mod tests {
             "无侧车时应给出可诊断的 error 说明"
         );
 
-        // 有侧车：可达性与配置一致，且不再报错
-        let online = selflearning_status_for(&config, true);
+        // 有侧车且训练链已完整启用：可达，且不再报错
+        let mut online_config = crate::persistence::config::Config::default();
+        online_config.squilla_router.enabled = true;
+        online_config.dream.enabled = true;
+        online_config.dream.auto_schedule = true;
+        let online = selflearning_status_for(&online_config, true, false);
         assert_eq!(online["trainingReachable"], true);
         assert!(online["error"].is_null(), "侧车在线时不应有 error");
+    }
+
+    #[test]
+    fn selflearning_training_reachability_requires_complete_dream_chain() {
+        let mut config = crate::persistence::config::Config::default();
+        config.squilla_router.enabled = true;
+
+        for (dream_enabled, auto_schedule, dream_killed) in [
+            (false, false, false),
+            (true, false, false),
+            (false, true, false),
+            (true, true, true),
+        ] {
+            config.dream.enabled = dream_enabled;
+            config.dream.auto_schedule = auto_schedule;
+            let status = selflearning_status_for(&config, true, dream_killed);
+            assert_eq!(
+                status["trainingReachable"], false,
+                "dream={dream_enabled}/schedule={auto_schedule}/killed={dream_killed} 时不得虚报训练可达"
+            );
+            assert_eq!(status["dream"]["killSwitchActive"], dream_killed);
+        }
+
+        config.dream.enabled = true;
+        config.dream.auto_schedule = true;
+        config.squilla_router.enabled = false;
+        assert_eq!(
+            selflearning_status_for(&config, true, false)["trainingReachable"],
+            false,
+            "self-learning 未启用时不得虚报训练可达"
+        );
+
+        config.squilla_router.enabled = true;
+        assert_eq!(
+            selflearning_status_for(&config, false, false)["trainingReachable"],
+            false,
+            "即使配置齐全，侧车离线仍不得虚报训练可达"
+        );
     }
 
     /// 预填充去重计数与工具路径计数：字段齐备，量纲自洽（hits + misses == lookups）。

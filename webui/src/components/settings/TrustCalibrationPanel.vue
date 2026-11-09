@@ -52,16 +52,25 @@ async function refresh() {
   }
 }
 
+async function failMutation(failure: string) {
+  await refresh()
+  error.value = failure
+}
+
 async function grant() {
   if (!grantTool.value.trim()) return
   error.value = null
   message.value = null
   try {
-    await rpc.call('trust.grant', {
+    const data = await rpc.call<{ error?: string }>('trust.grant', {
       level: grantLevel.value,
       tool: grantTool.value.trim(),
       mode: grantMode.value.trim() || undefined,
     })
+    if (data.error) {
+      await failMutation(data.error)
+      return
+    }
     grantTool.value = ''
     grantMode.value = ''
     message.value = t('settings.trust.granted')
@@ -79,8 +88,14 @@ async function revoke(entry: TrustEntry) {
     primaryClass: 'btn--danger',
   })
   if (!ok) return
+  error.value = null
+  message.value = null
   try {
-    await rpc.call('trust.revoke', { id: entry.id })
+    const data = await rpc.call<{ removed: boolean; error?: string }>('trust.revoke', { id: entry.id })
+    if (data.error || !data.removed) {
+      await failMutation(data.error ?? t('errorBoundary.defaultMessage'))
+      return
+    }
     message.value = t('settings.trust.revoked', { tool: entry.tool })
     await refresh()
   } catch (e) {
@@ -96,8 +111,14 @@ async function revokeAll() {
     primaryClass: 'btn--danger',
   })
   if (!ok) return
+  error.value = null
+  message.value = null
   try {
-    const data = await rpc.call<{ removed: number }>('trust.revoke_all')
+    const data = await rpc.call<{ removed: number; error?: string }>('trust.revoke_all')
+    if (data.error) {
+      await failMutation(data.error)
+      return
+    }
     message.value = t('settings.trust.revokedAll', { count: data.removed })
     await refresh()
   } catch (e) {

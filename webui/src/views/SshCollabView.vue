@@ -52,6 +52,7 @@
           <div class="ssh-exec-out__head">{{ t('sshCollab.exitCode', { code: execResult.exitCode ?? '—' }) }} <span :class="execResult.ok ? 'ssh-exec-ok' : 'ssh-exec-fail'">{{ execResult.ok ? t('sshCollab.success') : t('sshCollab.failure') }}</span></div>
           <pre v-if="execResult.stdout">{{ execResult.stdout }}</pre>
           <pre v-if="execResult.stderr" class="ssh-exec-err">{{ execResult.stderr }}</pre>
+          <pre v-if="execResult.error" class="ssh-exec-err">{{ execResult.error }}</pre>
         </div>
       </div>
     </section>
@@ -78,12 +79,22 @@ const error = ref('')
 async function safe<T>(fn: () => Promise<T>): Promise<T | null> { try { return await fn() } catch (e) { error.value = e instanceof Error ? e.message : String(e); return null } }
 async function load() {
   const r = await safe(() => rpc.call<Hosts>('collab.ssh.list', {}))
-  if (r) hosts.value = r.entries || []
+  if (!r) return
+  if (r.ok === false) {
+    error.value = r.error || t('sshCollab.failure')
+    return
+  }
+  hosts.value = r.entries || []
 }
 async function add() {
   busy.value = true
   const r = await safe(() => rpc.call<Hosts>('collab.ssh.add', { name: form.value.name, host: form.value.host, user: form.value.user, port: Number(form.value.port || 22), key: form.value.key }))
-  if (r) { hosts.value = r.entries || []; form.value = { name: '', host: '', user: '', port: '22', key: '' } }
+  if (r?.ok === false) {
+    error.value = r.error || t('sshCollab.failure')
+  } else if (r) {
+    hosts.value = r.entries || []
+    form.value = { name: '', host: '', user: '', port: '22', key: '' }
+  }
   busy.value = false
 }
 async function remove(name: string) {
@@ -99,7 +110,11 @@ async function remove(name: string) {
   if (!approved) return
   busy.value = true
   const r = await safe(() => rpc.call<Hosts>('collab.ssh.remove', { name }))
-  if (r) hosts.value = r.entries || []
+  if (r?.ok === false) {
+    error.value = r.error || t('sshCollab.failure')
+  } else if (r) {
+    hosts.value = r.entries || []
+  }
   busy.value = false
 }
 async function probe(name: string) {

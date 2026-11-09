@@ -633,11 +633,16 @@ export function useChatSlashCommands(options: UseChatSlashCommandsOptions) {
       case 'reset_session':
       case 'sessions.reset':
       case '/reset':
-        options.rpc.call('sessions.reset', { key: options.sessionKey.value })
-          .then(() => {
+        options.rpc.call<{ ok?: boolean; error?: string }>('sessions.reset', { key: options.sessionKey.value })
+          .then((result) => {
+            if (result?.ok === false) throw new Error(result.error || 'Reset failed')
             options.resetCurrentSession()
           })
-          .catch((err: unknown) => console.warn('Reset failed:', err instanceof Error ? err.message : String(err)))
+          .catch((err: unknown) => {
+            const detail = err instanceof Error ? err.message : String(err)
+            console.warn('Reset failed:', detail)
+            options.notify(`Reset failed: ${detail}`)
+          })
         break
       case 'handoff.write':
       case '/handoff': {

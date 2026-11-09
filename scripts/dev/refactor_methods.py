@@ -8,6 +8,7 @@
 """
 
 import re
+import shutil
 from pathlib import Path
 
 # scripts/dev/ -> scripts/ -> 仓库根
@@ -15,7 +16,10 @@ BASE = Path(__file__).resolve().parents[2] / "core" / "src" / "gateway"
 METHODS_RS = BASE / "methods.rs"
 
 def main():
-    content = METHODS_RS.read_text(encoding="utf-8")
+    if not METHODS_RS.is_file():
+        raise SystemExit(f"目标文件不存在: {METHODS_RS}")
+    original = METHODS_RS.read_text(encoding="utf-8")
+    content = original
     
     # 1. 添加新模块导入
     new_imports = """use crate::gateway::fleet;
@@ -26,10 +30,10 @@ use crate::gateway::workspace;
 """
     
     # 找到 use crate::gateway::team; 后面，添加新导入
-    content = content.replace(
-        "use crate::gateway::team;\n",
-        "use crate::gateway::team;\n" + new_imports
-    )
+    anchor = "use crate::gateway::team;\n"
+    if content.count(anchor) != 1 or any(line in content for line in new_imports.splitlines() if line):
+        raise RuntimeError("模块导入锚点缺失或脚本已经应用过；拒绝继续改写")
+    content = content.replace(anchor, anchor + new_imports, 1)
     
     # 2. 替换系统方法实现为转发器
     content = _replace_function(content, "health", "system::health(ctx)")
@@ -89,12 +93,18 @@ use crate::gateway::workspace;
         '"tools.catalog" => tools_catalog()': '"tools.catalog" => workspace::tools_catalog()',
     }
     for old, new in dispatch_replacements.items():
-        content = content.replace(old, new)
+        if content.count(old) != 1:
+            raise RuntimeError(f"dispatch 锚点不是恰好一处: {old}")
+        content = content.replace(old, new, 1)
     
     # 9. 更新 dispatch_sync 中的调用
+    old = '"artifacts.list" => return Ok(artifacts_list(params))'
+    if content.count(old) != 1:
+        raise RuntimeError("artifacts.list 锚点缺失；拒绝继续改写")
     content = content.replace(
-        '"artifacts.list" => return Ok(artifacts_list(params))',
-        '"artifacts.list" => return Ok(artifacts::artifacts_list(params))'
+        old,
+        '"artifacts.list" => return Ok(artifacts::artifacts_list(params))',
+        1,
     )
     
     # 10. 删除不再需要的本地 forwarder 函数（保持以避免编译错误，但替换为简单形式）
@@ -102,10 +112,10 @@ use crate::gateway::workspace;
     # 但简化它们
     
     # 11. 修复测试模块的未使用导入警告
-    content = content.replace(
-        "use crate::gateway::config::config_patch_local;\n    use crate::gateway::mode::{mode_switch, mode_spec, mode_get};\n    use crate::gateway::onboarding::{onboarding_catalog, onboarding_status};",
-        "use crate::gateway::mode::mode_switch;"
-    )
+    old = "use crate::gateway::config::config_patch_local;\n    use crate::gateway::mode::{mode_switch, mode_spec, mode_get};\n    use crate::gateway::onboarding::{onboarding_catalog, onboarding_status};"
+    if content.count(old) != 1:
+        raise RuntimeError("测试模块导入锚点缺失；拒绝继续改写")
+    content = content.replace(old, "use crate::gateway::mode::mode_switch;", 1)
     
     # 12. 删除 mcp_servers_probe 的 forwarder（它走 async 分支，不需要在 methods.rs 中）
     # 保留以兼容
@@ -118,8 +128,18 @@ use crate::gateway::workspace;
         # 如果只有定义没有外部引用，可以保留但标记为已弃用
         pass
     
-    METHODS_RS.write_text(content, encoding="utf-8")
-    print("✅ methods.rs 重构完成")
+    if content == original:
+        raise RuntimeError("没有产生任何改动；拒绝报告重构完成")
+    backup = METHODS_RS.with_name(METHODS_RS.name + ".bak")
+    if backup.exists():
+        raise RuntimeError(f"备份已存在，拒绝覆盖: {backup}")
+    shutil.copy2(METHODS_RS, backup)
+    try:
+        METHODS_RS.write_text(content, encoding="utf-8")
+    except Exception:
+        shutil.copy2(backup, METHODS_RS)
+        raise
+    print(f"✅ methods.rs 重构完成；原文件备份: {backup}")
 
 def _replace_function(content: str, fn_name: str, replacement: str) -> str:
     """替换一个函数的实现为转发器。"""
@@ -133,13 +153,12 @@ def _replace_function(content: str, fn_name: str, replacement: str) -> str:
     
     match = pattern.search(content)
     if not match:
-        print(f"⚠️  未找到函数: {fn_name}")
-        return content
+        raise RuntimeError(f"未找到函数: {fn_name}；拒绝部分改写")
     
     # 找到函数体的结束位置（大括号匹配）
     start = match.end() - 1  # 指向 {
     depth = 0
-    end = start
+    end = None
     for i in range(start, len(content)):
         if content[i] == '{':
             depth += 1
@@ -149,6 +168,9 @@ def _replace_function(content: str, fn_name: str, replacement: str) -> str:
                 end = i + 1
                 break
     
+    if end is None:
+        raise RuntimeError(f"函数 {fn_name} 的大括号不完整；拒绝截断文件")
+
     # 获取函数签名
     full_match = match.group(0)
     # 提取文档注释

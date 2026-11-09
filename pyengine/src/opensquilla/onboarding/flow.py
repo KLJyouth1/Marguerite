@@ -2867,9 +2867,9 @@ def run_interactive_onboard(options: OnboardOptions) -> PersistResult:
                 return _run_onboard_walk(
                     questionary, cfg, status, options, config_path=config_path
                 )
-            except (UserCancelledError, KeyboardInterrupt):
-                # Cancelling after "Start fresh" must leave the previous
-                # config active, not an unconfigured install.
+            except BaseException:
+                # Any aborted fresh walk must leave the previous config active
+                # when no replacement was persisted, not an unconfigured install.
                 _restore_reset_backup(reset_backup)
                 raise
 

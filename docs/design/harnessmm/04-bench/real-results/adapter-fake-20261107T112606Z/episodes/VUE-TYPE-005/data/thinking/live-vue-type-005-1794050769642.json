@@ -1,0 +1,26 @@
+{
+  "session_key": "live-vue-type-005-1794050769642",
+  "effort": "Off",
+  "updated_at": 1794050769,
+  "history": [
+    {
+      "effort": "Off",
+      "source": "session",
+      "at": 1794050769,
+      "note": "chat.send effort"
+    },
+    {
+      "effort": "Off",
+      "source": "request",
+      "at": 1794050769,
+      "note": "model=scripted-no-model task=turn-782455d9-1b62-4f81-a361-022050721659"
+    }
+  ],
+  "anchors": {
+    "mode": "agent",
+    "workspace": "D:\\Downloads\\Marguerite\\docs\\design\\harnessmm\\04-bench\\real-results\\adapter-fake-20261107T112606Z\\episodes\\VUE-TYPE-005\\workspace",
+    "last_request_at": 1794050769,
+    "tool_schema_digest": null
+  },
+  "version": 1
+}

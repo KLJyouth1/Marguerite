@@ -32,7 +32,7 @@ def write_predictions(predictions: list[dict], output_path: str | Path) -> None:
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
-    with open(output_path, "w") as f:
+    with open(output_path, "w", encoding="utf-8") as f:
         for pred in predictions:
             f.write(json.dumps(pred, ensure_ascii=False) + "\n")
 
@@ -44,7 +44,7 @@ def append_prediction(prediction: dict, output_path: str | Path) -> None:
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
-    with open(output_path, "a") as f:
+    with open(output_path, "a", encoding="utf-8") as f:
         f.write(json.dumps(prediction, ensure_ascii=False) + "\n")
 
 

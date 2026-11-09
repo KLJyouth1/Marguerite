@@ -65,9 +65,18 @@ def validate(name):
         return "not a target dir"
     if name in PROTECTED:
         return "protected / in use"
-    full = os.path.join(ROOT, name)
-    if os.path.dirname(os.path.abspath(full)) != ROOT:
+    # Only a single direct child is accepted. Without this check,
+    # `target-old\..\target` normalized onto the protected directory.
+    if name != os.path.basename(name) or name in (".", ".."):
+        return "not a single direct child of the workspace"
+    full = os.path.abspath(os.path.join(ROOT, name))
+    resolved = os.path.realpath(full)
+    if os.path.dirname(resolved) != ROOT:
         return "escapes workspace root"
+    if os.path.basename(resolved) in PROTECTED:
+        return "protected / in use"
+    if os.path.normcase(resolved) != os.path.normcase(full):
+        return "symlink/junction is not allowed"
     if not os.path.isdir(full):
         return "does not exist"
     return None
@@ -80,10 +89,12 @@ def main():
         print("usage: purge_stale_targets.py <dir> [<dir>...] [--apply]")
         return 2
 
+    exit_code = 0
     for name in argv:
         err = validate(name)
         if err:
             print("REFUSED %-20s (%s)" % (name, err))
+            exit_code = 1
             continue
         full = os.path.join(ROOT, name)
         if not apply:
@@ -94,7 +105,9 @@ def main():
         print("%-10s %-20s files=%-7d dirs=%-6d %s" % (status, name, files, dirs, status == "OK" and "" or ""))
         for fp, code in failures[:5]:
             print("    FAIL err=%-4s %s" % (code, fp))
-    return 0
+        if failures:
+            exit_code = 1
+    return exit_code
 
 
 if __name__ == "__main__":

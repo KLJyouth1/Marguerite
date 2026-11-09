@@ -113,7 +113,11 @@ impl HttpFailure {
             return true;
         }
         self.status == Some(409)
-            && self.body.as_ref().and_then(|body| body.get("code")).and_then(Value::as_str)
+            && self
+                .body
+                .as_ref()
+                .and_then(|body| body.get("code"))
+                .and_then(Value::as_str)
                 .is_some_and(|code| matches!(code, "LICENSE_REVOKED" | "LICENSE_TIER_REVOKED"))
     }
 }
@@ -142,6 +146,8 @@ struct LicenseState {
     access_token: Option<String>,
     compact_jws: Option<String>,
     last_error: Option<LicenseError>,
+    /// 本进程本次确实观察到传输失败或 5xx；不落盘，重启后必须重新观察。
+    offline_failure_observed: bool,
 }
 
 #[cfg(feature = "public")]
@@ -179,6 +185,7 @@ impl LicenseManager {
     }
 
     fn load(&self) {
+        let store_present = Self::snapshot_path().exists() || Self::access_token_path().exists();
         let snapshot = std::fs::read_to_string(Self::snapshot_path())
             .ok()
             .and_then(|raw| serde_json::from_str::<EntitlementSnapshot>(&raw).ok());
@@ -195,12 +202,14 @@ impl LicenseManager {
             }
             // 在 token 的 issued_at 时点重验签名与稳定字段；是否过期/宽限交给
             // evaluate_snapshot，避免把合法离线宽限误当验签失败。
-            let verified = verify_entitlement(&credential.entitlement_token, snapshot.issued_at).ok()?;
+            let verified =
+                verify_entitlement(&credential.entitlement_token, snapshot.issued_at).ok()?;
             if !same_entitlement(&verified.snapshot, &snapshot) {
                 return None;
             }
             Some((snapshot, credential))
         });
+        let loaded_valid = loaded.is_some();
         if let Ok(mut state) = self.lock() {
             if let Some((snapshot, credential)) = loaded {
                 state.snapshot = Some(snapshot);
@@ -211,7 +220,14 @@ impl LicenseManager {
                 state.access_token = None;
                 state.compact_jws = None;
             }
-            state.last_error = None;
+            state.last_error = if !loaded_valid && store_present {
+                Some(LicenseError::new(
+                    "LICENSE_STORE_INVALID",
+                    "本地授权快照不可读或校验失败，请重新激活",
+                ))
+            } else {
+                None
+            };
         }
     }
 
@@ -248,11 +264,9 @@ impl LicenseManager {
         let current = {
             let state = self.lock()?;
             match (&state.snapshot, &state.access_token, &state.compact_jws) {
-                (Some(snapshot), Some(access_token), Some(compact_jws)) => Some((
-                    snapshot.clone(),
-                    access_token.clone(),
-                    compact_jws.clone(),
-                )),
+                (Some(snapshot), Some(access_token), Some(compact_jws)) => {
+                    Some((snapshot.clone(), access_token.clone(), compact_jws.clone()))
+                }
                 _ => None,
             }
         };
@@ -273,6 +287,7 @@ impl LicenseManager {
         state.access_token = Some(access_token);
         state.compact_jws = Some(verified.compact_jws);
         state.last_error = None;
+        state.offline_failure_observed = false;
         Ok(())
     }
 
@@ -282,6 +297,7 @@ impl LicenseManager {
         state.access_token = None;
         state.compact_jws = None;
         state.last_error = None;
+        state.offline_failure_observed = false;
         Ok(())
     }
 
@@ -289,8 +305,9 @@ impl LicenseManager {
         self.clear_memory()?;
         for path in [Self::snapshot_path(), Self::access_token_path()] {
             if path.exists() {
-                std::fs::remove_file(path)
-                    .map_err(|error| LicenseError::new("LICENSE_CLEAR_FAILED", error.to_string()))?;
+                std::fs::remove_file(path).map_err(|error| {
+                    LicenseError::new("LICENSE_CLEAR_FAILED", error.to_string())
+                })?;
             }
         }
         Ok(())
@@ -299,9 +316,10 @@ impl LicenseManager {
     fn status(&self) -> Result<Value, LicenseError> {
         let now = unix_now();
         let mut state = self.lock()?;
+        let online = !state.offline_failure_observed;
         let (evaluation, features, kid, tier, exp, advanced) = match state.snapshot.as_mut() {
             Some(snapshot) => {
-                let evaluation = evaluate_snapshot(snapshot, now, false);
+                let evaluation = evaluate_snapshot(snapshot, now, online);
                 let advanced = now > snapshot.max_seen_unix;
                 snapshot.max_seen_unix = snapshot.max_seen_unix.max(now);
                 (
@@ -313,7 +331,14 @@ impl LicenseManager {
                     advanced,
                 )
             }
-            None => (Evaluation::Restricted, BTreeSet::new(), None, None, None, false),
+            None => (
+                Evaluation::Restricted,
+                BTreeSet::new(),
+                None,
+                None,
+                None,
+                false,
+            ),
         };
         let last_error = state.last_error.clone();
         drop(state);
@@ -338,10 +363,11 @@ impl LicenseManager {
         }
         let now = unix_now();
         let mut state = self.lock()?;
+        let online = !state.offline_failure_observed;
         let Some(snapshot) = state.snapshot.as_mut() else {
             return Ok(false);
         };
-        let evaluation = evaluate_snapshot(snapshot, now, false);
+        let evaluation = evaluate_snapshot(snapshot, now, online);
         let advanced = now > snapshot.max_seen_unix;
         snapshot.max_seen_unix = snapshot.max_seen_unix.max(now);
         let allowed = matches!(evaluation, Evaluation::Active | Evaluation::OfflineGrace)
@@ -380,7 +406,12 @@ impl LicenseManager {
         })
     }
 
-    fn activate_blocking(&self, email: String, password: Option<String>, invite_code: Option<String>) -> Result<Value, LicenseError> {
+    fn activate_blocking(
+        &self,
+        email: String,
+        password: Option<String>,
+        invite_code: Option<String>,
+    ) -> Result<Value, LicenseError> {
         if password.is_some() == invite_code.is_some() {
             return Err(LicenseError::new(
                 "CREDENTIAL_REQUIRED",
@@ -395,11 +426,13 @@ impl LicenseManager {
         if let Some(invite_code) = invite_code {
             body.insert("invite_code", Value::String(invite_code));
         }
+        let body = serde_json::to_string(&body)
+            .map_err(|error| LicenseError::new("REQUEST_SERIALIZE_FAILED", error.to_string()))?;
         let response = match http_json(
             "POST",
             &format!("{SITE_BASE_URL}/api/license/activate"),
             None,
-            Some(serde_json::to_string(&body).expect("激活请求序列化")),
+            Some(body),
         ) {
             Ok(response) => response,
             Err(failure) => return self.degrade(failure),
@@ -412,9 +445,11 @@ impl LicenseManager {
     }
 
     fn refresh_blocking(&self) -> Result<Value, LicenseError> {
-        let access_token = self.lock()?.access_token.clone().ok_or_else(|| {
-            LicenseError::new("NOT_ACTIVATED", "尚未激活授权")
-        })?;
+        let access_token = self
+            .lock()?
+            .access_token
+            .clone()
+            .ok_or_else(|| LicenseError::new("NOT_ACTIVATED", "尚未激活授权"))?;
         let response = match http_json(
             "GET",
             &format!("{SITE_BASE_URL}/api/license/entitlement"),
@@ -434,7 +469,11 @@ impl LicenseManager {
         self.degrade_inner(failure, true)
     }
 
-    fn degrade_inner(&self, failure: HttpFailure, remove_files: bool) -> Result<Value, LicenseError> {
+    fn degrade_inner(
+        &self,
+        failure: HttpFailure,
+        remove_files: bool,
+    ) -> Result<Value, LicenseError> {
         if failure.revoke() {
             if remove_files {
                 self.clear()?;
@@ -443,9 +482,23 @@ impl LicenseManager {
             }
             return Err(LicenseError::new("AUTH_REVOKED", "授权已失效，请重新激活"));
         }
-        if failure.offline_eligible() {
+        let offline_eligible = failure.offline_eligible();
+        let error = if offline_eligible {
+            LicenseError::new("NETWORK_UNAVAILABLE", "授权服务暂时不可用")
+        } else {
+            LicenseError::new("HTTP_REJECTED", "授权请求被服务端拒绝")
+        };
+        {
+            let mut state = self.lock()?;
+            state.offline_failure_observed = offline_eligible;
+            state.last_error = Some(error.clone());
+        }
+        if offline_eligible {
             let status = self.status()?;
-            let state = status.get("state").and_then(Value::as_str).unwrap_or("restricted");
+            let state = status
+                .get("state")
+                .and_then(Value::as_str)
+                .unwrap_or("restricted");
             if matches!(state, "active" | "offline_grace") {
                 return Ok(json!({
                     "buildChannel": BUILD_CHANNEL,
@@ -456,12 +509,7 @@ impl LicenseManager {
                 }));
             }
         }
-        let code = if failure.offline_eligible() {
-            "NETWORK_UNAVAILABLE"
-        } else {
-            "HTTP_REJECTED"
-        };
-        Err(LicenseError::new(code, "授权请求被拒绝或网络不可用"))
+        Err(error)
     }
 
     fn asset_error(&self, failure: HttpFailure) -> LicenseError {
@@ -479,12 +527,24 @@ impl LicenseManager {
             .as_ref()
             .and_then(|body| body.get("code"))
             .and_then(Value::as_str);
+        if server_code == Some("ASSET_TOO_LARGE") {
+            return LicenseError::new(
+                "ASSET_TOO_LARGE",
+                "私有资产超过 64 MiB，已拒绝不完整下载",
+            );
+        }
         if failure.status == Some(403)
-            || matches!(server_code, Some("ASSET_ENTITLEMENT_REQUIRED" | "ASSET_FEATURE_REQUIRED"))
+            || matches!(
+                server_code,
+                Some("ASSET_ENTITLEMENT_REQUIRED" | "ASSET_FEATURE_REQUIRED")
+            )
         {
             return LicenseError::upgrade("ENTITLEMENT_REQUIRED", "私有资产授权不足");
         }
-        LicenseError::new(server_code.unwrap_or("HTTP_REJECTED"), "私有资产请求被服务端拒绝")
+        LicenseError::new(
+            server_code.unwrap_or("HTTP_REJECTED"),
+            "私有资产请求被服务端拒绝",
+        )
     }
 
     fn assets_blocking(&self) -> Result<Value, LicenseError> {
@@ -512,7 +572,10 @@ impl LicenseManager {
             None,
         )
         .map_err(|failure| self.asset_error(failure))?;
-        let visibility = detail.get("visibility").and_then(Value::as_str).unwrap_or("private");
+        let visibility = detail
+            .get("visibility")
+            .and_then(Value::as_str)
+            .unwrap_or("private");
         self.require_feature("market.private.download")?;
         if visibility == "organization" {
             self.require_feature("organization.workspace")?;
@@ -561,33 +624,64 @@ fn http_agent() -> ureq::Agent {
 }
 
 #[cfg(feature = "public")]
-fn http_json(method: &str, url: &str, bearer: Option<&str>, body: Option<String>) -> Result<Value, HttpFailure> {
+fn http_json(
+    method: &str,
+    url: &str,
+    bearer: Option<&str>,
+    body: Option<String>,
+) -> Result<Value, HttpFailure> {
     let agent = http_agent();
     let mut request = match method {
         "GET" => agent.get(url),
         "POST" => agent.post(url),
-        _ => return Err(HttpFailure { status: None, transport: true, body: None }),
+        _ => {
+            return Err(HttpFailure {
+                status: None,
+                transport: true,
+                body: None,
+            })
+        }
     };
     if let Some(token) = bearer {
         request = request.set("Authorization", &format!("Bearer {token}"));
     }
     let response = if let Some(body) = body {
-        request.set("Content-Type", "application/json").send_string(&body)
+        request
+            .set("Content-Type", "application/json")
+            .send_string(&body)
     } else {
         request.call()
     };
     match response {
         Ok(response) => {
-            let body = response
-                .into_string()
-                .map_err(|_| HttpFailure { status: None, transport: true, body: None })?;
-            serde_json::from_str(&body).map_err(|_| HttpFailure { status: None, transport: true, body: None })
+            let status = response.status();
+            let body = response.into_string().map_err(|_| HttpFailure {
+                status: Some(status),
+                transport: false,
+                body: None,
+            })?;
+            serde_json::from_str(&body).map_err(|_| HttpFailure {
+                status: Some(status),
+                transport: false,
+                body: None,
+            })
         }
         Err(ureq::Error::Status(status, response)) => {
-            let body = response.into_string().ok().and_then(|raw| serde_json::from_str(&raw).ok());
-            Err(HttpFailure { status: Some(status), transport: false, body })
+            let body = response
+                .into_string()
+                .ok()
+                .and_then(|raw| serde_json::from_str(&raw).ok());
+            Err(HttpFailure {
+                status: Some(status),
+                transport: false,
+                body,
+            })
         }
-        Err(ureq::Error::Transport(_)) => Err(HttpFailure { status: None, transport: true, body: None }),
+        Err(ureq::Error::Transport(_)) => Err(HttpFailure {
+            status: None,
+            transport: true,
+            body: None,
+        }),
     }
 }
 
@@ -596,7 +690,13 @@ fn http_bytes(method: &str, url: &str, bearer: Option<&str>) -> Result<Vec<u8>, 
     use std::io::Read;
     let mut request = match method {
         "GET" => http_agent().get(url),
-        _ => return Err(HttpFailure { status: None, transport: true, body: None }),
+        _ => {
+            return Err(HttpFailure {
+                status: None,
+                transport: true,
+                body: None,
+            })
+        }
     };
     if let Some(token) = bearer {
         request = request.set("Authorization", &format!("Bearer {token}"));
@@ -606,30 +706,56 @@ fn http_bytes(method: &str, url: &str, bearer: Option<&str>) -> Result<Vec<u8>, 
             let mut bytes = Vec::new();
             response
                 .into_reader()
-                .take(64 * 1024 * 1024)
+                .take(64 * 1024 * 1024 + 1)
                 .read_to_end(&mut bytes)
-                .map_err(|_| HttpFailure { status: None, transport: true, body: None })?;
+                .map_err(|_| HttpFailure {
+                    status: None,
+                    transport: true,
+                    body: None,
+                })?;
+            if bytes.len() > 64 * 1024 * 1024 {
+                return Err(HttpFailure {
+                    status: None,
+                    transport: false,
+                    body: Some(json!({ "code": "ASSET_TOO_LARGE" })),
+                });
+            }
             Ok(bytes)
         }
         Err(ureq::Error::Status(status, response)) => {
-            let body = response.into_string().ok().and_then(|raw| serde_json::from_str(&raw).ok());
-            Err(HttpFailure { status: Some(status), transport: false, body })
+            let body = response
+                .into_string()
+                .ok()
+                .and_then(|raw| serde_json::from_str(&raw).ok());
+            Err(HttpFailure {
+                status: Some(status),
+                transport: false,
+                body,
+            })
         }
-        Err(ureq::Error::Transport(_)) => Err(HttpFailure { status: None, transport: true, body: None }),
+        Err(ureq::Error::Transport(_)) => Err(HttpFailure {
+            status: None,
+            transport: true,
+            body: None,
+        }),
     }
 }
 
 #[cfg(feature = "public")]
 fn public_keys() -> Result<BTreeMap<String, Vec<u8>>, LicenseError> {
-    let records: Vec<PublicKeyRecord> = serde_json::from_str(include_str!("../entitlement-public-keys.json"))
-        .map_err(|error| LicenseError::new("TRUST_ROOT_INVALID", error.to_string()))?;
+    let records: Vec<PublicKeyRecord> =
+        serde_json::from_str(include_str!("../entitlement-public-keys.json"))
+            .map_err(|error| LicenseError::new("TRUST_ROOT_INVALID", error.to_string()))?;
     let mut keys = BTreeMap::new();
     for record in records {
         let bytes = URL_SAFE_NO_PAD
             .decode(&record.public_key)
             .map_err(|_| LicenseError::new("TRUST_ROOT_INVALID", "公钥不是合法 Base64URL"))?;
         if bytes.len() != 32 || record.kid.trim().is_empty() || keys.contains_key(&record.kid) {
-            return Err(LicenseError::new("TRUST_ROOT_INVALID", "公钥长度或 kid 非法"));
+            return Err(LicenseError::new(
+                "TRUST_ROOT_INVALID",
+                "公钥长度或 kid 非法",
+            ));
         }
         keys.insert(record.kid, bytes);
     }
@@ -642,9 +768,12 @@ fn verify_entitlement(compact: &str, now: i64) -> Result<VerifiedEntitlement, Li
         return Err(LicenseError::new("TOKEN_MALFORMED", "授权令牌过长"));
     }
     let mut segments = compact.split('.');
-    let (Some(header_segment), Some(payload_segment), Some(signature_segment), None) =
-        (segments.next(), segments.next(), segments.next(), segments.next())
-    else {
+    let (Some(header_segment), Some(payload_segment), Some(signature_segment), None) = (
+        segments.next(),
+        segments.next(),
+        segments.next(),
+        segments.next(),
+    ) else {
         return Err(LicenseError::new("TOKEN_MALFORMED", "授权令牌必须恰好三段"));
     };
     if header_segment.is_empty() || payload_segment.is_empty() || signature_segment.is_empty() {
@@ -664,10 +793,16 @@ fn verify_entitlement(compact: &str, now: i64) -> Result<VerifiedEntitlement, Li
     let payload: Value = serde_json::from_slice(&payload_bytes)
         .map_err(|_| LicenseError::new("TOKEN_MALFORMED", "payload 不是合法 JSON"))?;
     if !header.is_object() || !payload.is_object() {
-        return Err(LicenseError::new("TOKEN_MALFORMED", "header/payload 必须是对象"));
+        return Err(LicenseError::new(
+            "TOKEN_MALFORMED",
+            "header/payload 必须是对象",
+        ));
     }
     if header.get("alg").and_then(Value::as_str) != Some("EdDSA") {
-        return Err(LicenseError::new("TOKEN_ALG_INVALID", "授权算法必须为 EdDSA"));
+        return Err(LicenseError::new(
+            "TOKEN_ALG_INVALID",
+            "授权算法必须为 EdDSA",
+        ));
     }
     if header.get("typ").and_then(Value::as_str) != Some("JWT") {
         return Err(LicenseError::new("TOKEN_TYP_INVALID", "授权类型必须为 JWT"));
@@ -678,7 +813,10 @@ fn verify_entitlement(compact: &str, now: i64) -> Result<VerifiedEntitlement, Li
         .filter(|kid| !kid.trim().is_empty())
         .ok_or_else(|| LicenseError::new("TOKEN_MALFORMED", "缺少 kid"))?;
     if payload.get("kid").and_then(Value::as_str) != Some(kid) {
-        return Err(LicenseError::new("TOKEN_KEY_UNKNOWN", "header 与 payload 的 kid 不一致"));
+        return Err(LicenseError::new(
+            "TOKEN_KEY_UNKNOWN",
+            "header 与 payload 的 kid 不一致",
+        ));
     }
     let public_key = public_keys()?
         .remove(kid)
@@ -702,10 +840,16 @@ fn verify_entitlement(compact: &str, now: i64) -> Result<VerifiedEntitlement, Li
         .and_then(Value::as_i64)
         .ok_or_else(|| LicenseError::new("TOKEN_MALFORMED", "exp 必须为整数"))?;
     if exp <= issued_at {
-        return Err(LicenseError::new("TOKEN_MALFORMED", "exp 必须晚于 issued_at"));
+        return Err(LicenseError::new(
+            "TOKEN_MALFORMED",
+            "exp 必须晚于 issued_at",
+        ));
     }
     if issued_at > now {
-        return Err(LicenseError::new("TOKEN_ISSUED_AT_FUTURE", "授权签发时间在未来"));
+        return Err(LicenseError::new(
+            "TOKEN_ISSUED_AT_FUTURE",
+            "授权签发时间在未来",
+        ));
     }
     if now >= exp {
         return Err(LicenseError::new("TOKEN_EXPIRED", "授权已过期"));
@@ -721,7 +865,10 @@ fn verify_entitlement(compact: &str, now: i64) -> Result<VerifiedEntitlement, Li
             .filter(|feature| !feature.trim().is_empty())
             .ok_or_else(|| LicenseError::new("TOKEN_MALFORMED", "features 含空值"))?;
         if feature == "*" {
-            return Err(LicenseError::new("TOKEN_FEATURE_WILDCARD", "public 禁止通配授权"));
+            return Err(LicenseError::new(
+                "TOKEN_FEATURE_WILDCARD",
+                "public 禁止通配授权",
+            ));
         }
         normalized.insert(feature.to_owned());
     }
@@ -826,7 +973,9 @@ pub async fn license_activate() -> Result<Value, LicenseError> {
 
 #[cfg(feature = "public")]
 #[tauri::command]
-pub async fn license_refresh(manager: tauri::State<'_, LicenseManager>) -> Result<Value, LicenseError> {
+pub async fn license_refresh(
+    manager: tauri::State<'_, LicenseManager>,
+) -> Result<Value, LicenseError> {
     let manager = manager.inner().clone();
     tokio::task::spawn_blocking(move || manager.refresh_blocking())
         .await
@@ -854,7 +1003,9 @@ pub fn license_logout() -> Result<Value, LicenseError> {
 
 #[cfg(feature = "public")]
 #[tauri::command]
-pub async fn license_assets_list(manager: tauri::State<'_, LicenseManager>) -> Result<Value, LicenseError> {
+pub async fn license_assets_list(
+    manager: tauri::State<'_, LicenseManager>,
+) -> Result<Value, LicenseError> {
     let manager = manager.inner().clone();
     tokio::task::spawn_blocking(move || manager.assets_blocking())
         .await
@@ -921,7 +1072,10 @@ mod tests {
     fn verifies_original_segments_and_features() {
         let verified = verify_entitlement(VALID, NOW).expect("valid dev token");
         assert!(verified.snapshot.features.contains("market.private.read"));
-        assert!(verified.snapshot.features.contains("organization.workspace"));
+        assert!(verified
+            .snapshot
+            .features
+            .contains("organization.workspace"));
         assert_eq!(verified.compact_jws, VALID);
         let mut parts = VALID.split('.');
         let header = parts.next().unwrap();
@@ -931,24 +1085,45 @@ mod tests {
         let tampered_text = payload_text.replacen("dev-user", "dev-useR", 1);
         let tampered_payload = URL_SAFE_NO_PAD.encode(tampered_text.as_bytes());
         let tampered = format!("{header}.{tampered_payload}.{signature}");
-        assert_eq!(verify_entitlement(&tampered, NOW).unwrap_err().code, "TOKEN_SIGNATURE_INVALID");
+        assert_eq!(
+            verify_entitlement(&tampered, NOW).unwrap_err().code,
+            "TOKEN_SIGNATURE_INVALID"
+        );
     }
 
     #[cfg(feature = "public")]
     #[test]
     fn rejects_unknown_kid_alg_typ_future_and_bad_signature() {
-        assert_eq!(verify_entitlement(UNKNOWN_KID, NOW).unwrap_err().code, "TOKEN_KEY_UNKNOWN");
-        assert_eq!(verify_entitlement(ALG_INVALID, NOW).unwrap_err().code, "TOKEN_ALG_INVALID");
-        assert_eq!(verify_entitlement(TYP_INVALID, NOW).unwrap_err().code, "TOKEN_TYP_INVALID");
-        assert_eq!(verify_entitlement(FUTURE, NOW).unwrap_err().code, "TOKEN_ISSUED_AT_FUTURE");
+        assert_eq!(
+            verify_entitlement(UNKNOWN_KID, NOW).unwrap_err().code,
+            "TOKEN_KEY_UNKNOWN"
+        );
+        assert_eq!(
+            verify_entitlement(ALG_INVALID, NOW).unwrap_err().code,
+            "TOKEN_ALG_INVALID"
+        );
+        assert_eq!(
+            verify_entitlement(TYP_INVALID, NOW).unwrap_err().code,
+            "TOKEN_TYP_INVALID"
+        );
+        assert_eq!(
+            verify_entitlement(FUTURE, NOW).unwrap_err().code,
+            "TOKEN_ISSUED_AT_FUTURE"
+        );
         let bad = format!("{}A", &VALID[..VALID.len() - 1]);
-        assert_eq!(verify_entitlement(&bad, NOW).unwrap_err().code, "TOKEN_SIGNATURE_INVALID");
+        assert_eq!(
+            verify_entitlement(&bad, NOW).unwrap_err().code,
+            "TOKEN_SIGNATURE_INVALID"
+        );
     }
 
     #[cfg(feature = "public")]
     #[test]
     fn missing_or_empty_features_never_unlock() {
-        assert_eq!(verify_entitlement(FEATURES_MISSING, NOW).unwrap_err().code, "TOKEN_FEATURES_MISSING");
+        assert_eq!(
+            verify_entitlement(FEATURES_MISSING, NOW).unwrap_err().code,
+            "TOKEN_FEATURES_MISSING"
+        );
         let manager = LicenseManager::empty();
         let verified = verify_entitlement(EMPTY_FEATURES, NOW).expect("valid empty token");
         manager.lock().unwrap().snapshot = Some(verified.snapshot);
@@ -960,9 +1135,15 @@ mod tests {
         let mut value = snapshot();
         value.exp = NOW + 100;
         value.max_seen_unix = NOW + 50;
-        assert_eq!(evaluate_snapshot(&value, NOW - 10_000, false), Evaluation::Active);
+        assert_eq!(
+            evaluate_snapshot(&value, NOW - 10_000, false),
+            Evaluation::Active
+        );
         value.max_seen_unix = value.exp + OFFLINE_GRACE_SECONDS;
-        assert_eq!(evaluate_snapshot(&value, NOW - 10_000, false), Evaluation::Restricted);
+        assert_eq!(
+            evaluate_snapshot(&value, NOW - 10_000, false),
+            Evaluation::Restricted
+        );
     }
 
     #[test]
@@ -993,9 +1174,15 @@ mod tests {
     fn offline_without_previous_valid_snapshot_never_unlocks() {
         let mut value = snapshot();
         value.exp = NOW - 1;
-        assert_eq!(evaluate_snapshot(&value, NOW, false), Evaluation::OfflineGrace);
+        assert_eq!(
+            evaluate_snapshot(&value, NOW, false),
+            Evaluation::OfflineGrace
+        );
         value.exp = NOW - OFFLINE_GRACE_SECONDS;
-        assert_eq!(evaluate_snapshot(&value, NOW, false), Evaluation::Restricted);
+        assert_eq!(
+            evaluate_snapshot(&value, NOW, false),
+            Evaluation::Restricted
+        );
     }
 
     #[test]
@@ -1003,8 +1190,14 @@ mod tests {
         let mut value = snapshot();
         value.exp = NOW;
         value.max_seen_unix = NOW - 1;
-        assert_eq!(evaluate_snapshot(&value, NOW - 1, false), Evaluation::Active);
-        assert_eq!(evaluate_snapshot(&value, NOW, false), Evaluation::OfflineGrace);
+        assert_eq!(
+            evaluate_snapshot(&value, NOW - 1, false),
+            Evaluation::Active
+        );
+        assert_eq!(
+            evaluate_snapshot(&value, NOW, false),
+            Evaluation::OfflineGrace
+        );
         assert_eq!(
             evaluate_snapshot(&value, NOW + OFFLINE_GRACE_SECONDS - 1, false),
             Evaluation::OfflineGrace,
@@ -1013,6 +1206,87 @@ mod tests {
             evaluate_snapshot(&value, NOW + OFFLINE_GRACE_SECONDS, false),
             Evaluation::Restricted,
         );
+    }
+
+    #[test]
+    fn snapshot_without_observed_offline_failure_never_enters_grace() {
+        let manager = LicenseManager::empty();
+        let now = unix_now();
+        let mut value = snapshot();
+        value.exp = now - 1;
+        value.max_seen_unix = now;
+        manager.lock().unwrap().snapshot = Some(value);
+
+        assert_eq!(manager.status().unwrap()["state"], "restricted");
+        assert!(!manager.has_feature("market.private.read").unwrap());
+    }
+
+    #[test]
+    fn observed_transport_failure_enters_grace_only_within_fourteen_days() {
+        for elapsed_days in [13, 14] {
+            let manager = LicenseManager::empty();
+            let now = unix_now();
+            let expected_exp = now - elapsed_days * 24 * 3600;
+            let mut value = snapshot();
+            value.exp = expected_exp;
+            value.max_seen_unix = now;
+            manager.lock().unwrap().snapshot = Some(value);
+            let failure = HttpFailure {
+                status: None,
+                transport: true,
+                body: None,
+            };
+
+            let result = manager.degrade_inner(failure, false);
+            if elapsed_days < 14 {
+                let status = result.expect("第 13 天仍应处于离线宽限");
+                assert_eq!(status["state"], "offline_grace");
+                assert_eq!(
+                    manager.status().unwrap()["exp"].as_i64(),
+                    Some(expected_exp)
+                );
+            } else {
+                assert_eq!(result.unwrap_err().code, "NETWORK_UNAVAILABLE");
+                assert_eq!(manager.status().unwrap()["state"], "restricted");
+            }
+        }
+    }
+
+    #[test]
+    fn transport_failure_without_snapshot_is_rejected() {
+        let manager = LicenseManager::empty();
+        let failure = HttpFailure {
+            status: None,
+            transport: true,
+            body: None,
+        };
+
+        assert_eq!(
+            manager.degrade_inner(failure, false).unwrap_err().code,
+            "NETWORK_UNAVAILABLE"
+        );
+        assert_eq!(manager.status().unwrap()["state"], "restricted");
+    }
+
+    #[test]
+    fn observed_failure_with_clock_rollback_never_extends_grace() {
+        let manager = LicenseManager::empty();
+        let now = unix_now();
+        let mut value = snapshot();
+        value.exp = now - 3600;
+        value.max_seen_unix = value.exp + OFFLINE_GRACE_SECONDS;
+        manager.lock().unwrap().snapshot = Some(value);
+        let failure = HttpFailure {
+            status: None,
+            transport: true,
+            body: None,
+        };
+
+        assert_eq!(
+            manager.degrade_inner(failure, false).unwrap_err().code,
+            "NETWORK_UNAVAILABLE"
+        );
+        assert_eq!(manager.status().unwrap()["state"], "restricted");
     }
 
     #[test]
@@ -1028,7 +1302,10 @@ mod tests {
     fn commercial_support_is_explicitly_not_integrated() {
         let manager = LicenseManager::empty();
         assert!(!manager.has_feature("support.commercial").unwrap());
-        assert_eq!(manager.status().unwrap().get("supportCommercial").unwrap(), "not_integrated");
+        assert_eq!(
+            manager.status().unwrap().get("supportCommercial").unwrap(),
+            "not_integrated"
+        );
     }
 
     #[test]
@@ -1044,11 +1321,20 @@ mod internal_tests {
     #[tokio::test]
     async fn internal_channel_is_explicit_and_commands_not_applicable() {
         assert_eq!(BUILD_CHANNEL, "internal");
-        assert_eq!(license_status().get("state").unwrap(), "internal_unrestricted");
+        assert_eq!(
+            license_status().get("state").unwrap(),
+            "internal_unrestricted"
+        );
         assert_eq!(license_activate().await.unwrap_err().code, "NOT_APPLICABLE");
         assert_eq!(license_refresh().await.unwrap_err().code, "NOT_APPLICABLE");
         assert_eq!(license_logout().unwrap_err().code, "NOT_APPLICABLE");
-        assert_eq!(license_assets_list().await.unwrap_err().code, "NOT_APPLICABLE");
-        assert_eq!(license_asset_download().await.unwrap_err().code, "NOT_APPLICABLE");
+        assert_eq!(
+            license_assets_list().await.unwrap_err().code,
+            "NOT_APPLICABLE"
+        );
+        assert_eq!(
+            license_asset_download().await.unwrap_err().code,
+            "NOT_APPLICABLE"
+        );
     }
 }

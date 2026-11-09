@@ -1,0 +1,254 @@
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+
+from app.errors import ApiError
+
+from .resources import require_membership
+from .util import new_id, now_ms
+
+
+def _datetime(at_ms: int) -> datetime:
+    return datetime.fromtimestamp(at_ms / 1000, timezone.utc)
+
+
+def _ms(value: datetime) -> int:
+    return int(value.timestamp() * 1000)
+
+
+def period_bounds(period: str, at_ms: int) -> tuple[int, int]:
+    current = _datetime(at_ms)
+    if period == "day":
+        start = current.replace(hour=0, minute=0, second=0, microsecond=0)
+        end = start + timedelta(days=1)
+    elif period == "week":
+        midnight = current.replace(hour=0, minute=0, second=0, microsecond=0)
+        start = midnight - timedelta(days=midnight.weekday())
+        end = start + timedelta(days=7)
+    elif period == "month":
+        start = current.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        end = start.replace(year=start.year + 1, month=1) if start.month == 12 else start.replace(month=start.month + 1)
+    else:
+        raise ValueError("未知配额周期")
+    return _ms(start), _ms(end)
+
+
+def _balance_dict(row) -> dict:
+    result = dict(row)
+    result["available"] = row["granted"] - row["consumed"]
+    return result
+
+
+class QuotaService:
+    def __init__(self, db) -> None:
+        self.db = db
+
+    @staticmethod
+    def ensure_period(connection, org_id: str, unit: str, at_ms: int) -> dict:
+        entitlements = connection.execute(
+            """SELECT e.id AS entitlement_id,e.source_order_id,p.* FROM mt_entitlements e
+            JOIN mt_plans p ON p.code=e.plan_code AND p.version=e.plan_version
+            WHERE e.org_id=? AND e.status='active' AND e.starts_at_ms<=?
+              AND (e.ends_at_ms IS NULL OR e.ends_at_ms>?)
+            ORDER BY e.created_at_ms DESC,e.id DESC""",
+            (org_id, at_ms, at_ms),
+        ).fetchall()
+        if not entitlements:
+            raise ApiError(409, "QUOTA_NOT_CONFIGURED", "当前周期没有有效配额权益")
+        period = entitlements[0]["quota_period"]
+        start, end = period_bounds(period, at_ms)
+        prefix = "token" if unit == "token" else "edg"
+        connection.execute(
+            """INSERT INTO mt_quota_balances
+            (org_id,unit,period_start_ms,period_end_ms,granted,consumed,soft_limit,hard_limit,overage_policy,updated_at_ms)
+            VALUES(?,?,?,?,0,0,?,?,?,?) ON CONFLICT DO NOTHING""",
+            (org_id, unit, start, end, entitlements[0][f"{prefix}_soft_limit"],
+             entitlements[0][f"{prefix}_hard_limit"], entitlements[0][f"{prefix}_overage_policy"], at_ms),
+        )
+        for entitlement in entitlements:
+            amount = entitlement[f"{prefix}_quota"]
+            source_id = f"{entitlement['source_order_id']}:{start}"
+            cursor = connection.execute(
+                """INSERT INTO mt_quota_ledger
+                (id,org_id,unit,period_start_ms,reason,source_type,source_id,
+                 granted_delta,consumed_delta,delta,created_at_ms)
+                VALUES(?,?,?,?, 'grant','period',?,?,0,?,?) ON CONFLICT DO NOTHING""",
+                (new_id(), org_id, unit, start, source_id, amount, amount, at_ms),
+            )
+            if cursor.rowcount == 1:
+                connection.execute(
+                    """UPDATE mt_quota_balances SET granted=granted+?,updated_at_ms=?
+                    WHERE org_id=? AND unit=? AND period_start_ms=?""",
+                    (amount, at_ms, org_id, unit, start),
+                )
+        row = connection.execute(
+            "SELECT * FROM mt_quota_balances WHERE org_id=? AND unit=? AND period_start_ms=?",
+            (org_id, unit, start),
+        ).fetchone()
+        return _balance_dict(row)
+
+    @staticmethod
+    def _record_metering(connection, *, org_id: str, unit: str, period_start_ms: int,
+                         state: str, traffic_class: str, source_id: str, usage_amount: int | None,
+                         saved_amount: int | None, host_rounds: int | None, at_ms: int) -> None:
+        cursor = connection.execute(
+            """INSERT INTO mt_metering_ledger
+            (id,org_id,unit,period_start_ms,state,traffic_class,source_id,
+             usage_amount,saved_amount,host_known_model_tool_rounds,created_at_ms)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING""",
+            (new_id(), org_id, unit, period_start_ms, state, traffic_class, source_id,
+             usage_amount, saved_amount, host_rounds, at_ms),
+        )
+        if cursor.rowcount == 0:
+            row = connection.execute(
+                """SELECT * FROM mt_metering_ledger WHERE org_id=? AND unit=? AND traffic_class=? AND source_id=?""",
+                (org_id, unit, traffic_class, source_id),
+            ).fetchone()
+            actual = (row["state"], row["usage_amount"], row["saved_amount"], row["host_known_model_tool_rounds"])
+            expected = (state, usage_amount, saved_amount, host_rounds)
+            if actual != expected:
+                raise ApiError(409, "IDEMPOTENCY_CONFLICT", "同一计量来源对应了不同事实")
+
+    def consume(self, user_id: str, org_id: str, unit: str, amount: int | None, usage_id: str, *,
+                now_ms: int | None = None, metering_state: str = "METERED",
+                saved_amount: int | None = None, host_known_model_tool_rounds: int | None = None,
+                traffic_class: str = "production", checkpoint_id: str | None = None) -> dict:
+        if unit not in {"token", "edg_cache"} or not usage_id:
+            raise ApiError(422, "QUOTA_USAGE_INVALID", "计费单元与 usage_id 必须有效")
+        if metering_state not in {"METERED", "NOT_EVALUATED", "NATIVE_NO_DECISION", "UNMETERED"}:
+            raise ApiError(422, "METERING_STATE_INVALID", "未知计量状态")
+        if traffic_class not in {"production", "asset_download", "public_race"}:
+            raise ApiError(422, "TRAFFIC_CLASS_INVALID", "未知流量类型")
+        if traffic_class != "production" and (saved_amount is not None or host_known_model_tool_rounds is not None):
+            raise ApiError(422, "PRODUCTION_METRIC_FORBIDDEN", "非生产流量不得携带生产节省或覆盖分母")
+        if saved_amount is not None and saved_amount < 0:
+            raise ApiError(422, "SAVED_AMOUNT_INVALID", "节省量不能为负")
+        if host_known_model_tool_rounds is not None and host_known_model_tool_rounds < 0:
+            raise ApiError(422, "HOST_ROUNDS_INVALID", "宿主已知轮次不能为负")
+        at = now_ms if now_ms is not None else globals()["now_ms"]()
+        source_id = checkpoint_id or usage_id
+        with self.db.transaction() as connection:
+            require_membership(connection, user_id, org_id)
+            if metering_state != "METERED":
+                if amount is not None:
+                    raise ApiError(422, "UNMETERED_AMOUNT_FORBIDDEN", "非计量状态不得把未知用量写成数字")
+                entitlement = connection.execute(
+                    """SELECT p.quota_period FROM mt_entitlements e JOIN mt_plans p ON p.code=e.plan_code
+                    WHERE e.org_id=? ORDER BY e.created_at_ms DESC LIMIT 1""", (org_id,),
+                ).fetchone()
+                start, _ = period_bounds(entitlement["quota_period"] if entitlement else "month", at)
+                previous = connection.execute(
+                    "SELECT * FROM mt_metering_ledger WHERE org_id=? AND unit=? AND traffic_class=? AND source_id=?",
+                    (org_id, unit, traffic_class, source_id),
+                ).fetchone()
+                if previous is not None:
+                    if previous["state"] != metering_state:
+                        raise ApiError(409, "IDEMPOTENCY_CONFLICT", "同一计量来源对应了不同状态")
+                    return {**dict(previous), "effect": metering_state, "billed": False, "duplicate": True}
+                self._record_metering(
+                    connection, org_id=org_id, unit=unit, period_start_ms=start, state=metering_state,
+                    traffic_class=traffic_class, source_id=source_id, usage_amount=None,
+                    saved_amount=None, host_rounds=None, at_ms=at,
+                )
+                return {"effect": metering_state, "billed": False, "duplicate": False,
+                        "period_start_ms": start, "usage_amount": None, "saved_amount": None}
+            if amount is None or amount <= 0:
+                raise ApiError(422, "QUOTA_USAGE_INVALID", "正常计量的用量必须为正整数")
+            balance = self.ensure_period(connection, org_id, unit, at)
+            previous = connection.execute(
+                """SELECT consumed_delta FROM mt_quota_ledger
+                WHERE org_id=? AND unit=? AND period_start_ms=? AND source_type='usage' AND source_id=?""",
+                (org_id, unit, balance["period_start_ms"], usage_id),
+            ).fetchone()
+            if previous is not None:
+                if previous["consumed_delta"] != amount:
+                    raise ApiError(409, "IDEMPOTENCY_CONFLICT", "同一 usage_id 对应了不同用量")
+                measurement = connection.execute(
+                    """SELECT state,usage_amount,saved_amount,host_known_model_tool_rounds FROM mt_metering_ledger
+                    WHERE org_id=? AND unit=? AND traffic_class=? AND source_id=?""",
+                    (org_id, unit, traffic_class, source_id),
+                ).fetchone()
+                expected = ("METERED", amount, saved_amount, host_known_model_tool_rounds)
+                if measurement is None or (
+                    measurement["state"], measurement["usage_amount"], measurement["saved_amount"],
+                    measurement["host_known_model_tool_rounds"],
+                ) != expected:
+                    raise ApiError(409, "IDEMPOTENCY_CONFLICT", "同一 usage_id 对应了不同计量事实")
+                return {**balance, "effect": "allow", "billed": True, "duplicate": True}
+            enough = balance["available"] >= amount and balance["consumed"] + amount <= balance["hard_limit"]
+            if not enough:
+                policy = balance["overage_policy"]
+                if policy == "reject":
+                    raise ApiError(409, "QUOTA_EXCEEDED", "配额不足，未执行也未扣减")
+                if policy == "throttle":
+                    return {**balance, "effect": "throttle", "billed": False, "retry_after_ms": balance["period_end_ms"] - at}
+                return {**balance, "effect": "degrade", "billed": False, "route": "local"}
+            cursor = connection.execute(
+                """UPDATE mt_quota_balances SET consumed=consumed+?,updated_at_ms=?
+                WHERE org_id=? AND unit=? AND period_start_ms=?
+                  AND granted-consumed>=? AND consumed+?<=hard_limit""",
+                (amount, at, org_id, unit, balance["period_start_ms"], amount, amount),
+            )
+            if cursor.rowcount != 1:
+                raise ApiError(409, "QUOTA_EXCEEDED", "并发扣减后配额不足")
+            connection.execute(
+                """INSERT INTO mt_quota_ledger
+                (id,org_id,unit,period_start_ms,reason,source_type,source_id,
+                 granted_delta,consumed_delta,delta,created_at_ms)
+                VALUES(?,?,?,?, 'consumption','usage',?,0,?,?,?)""",
+                (new_id(), org_id, unit, balance["period_start_ms"], usage_id, amount, -amount, at),
+            )
+            self._record_metering(
+                connection, org_id=org_id, unit=unit, period_start_ms=balance["period_start_ms"],
+                state=metering_state, traffic_class=traffic_class, source_id=source_id,
+                usage_amount=amount, saved_amount=saved_amount,
+                host_rounds=host_known_model_tool_rounds, at_ms=at,
+            )
+            updated = connection.execute(
+                "SELECT * FROM mt_quota_balances WHERE org_id=? AND unit=? AND period_start_ms=?",
+                (org_id, unit, balance["period_start_ms"]),
+            ).fetchone()
+            return {**_balance_dict(updated), "effect": "allow", "billed": True, "duplicate": False,
+                    "soft_limit_exceeded": updated["consumed"] > updated["soft_limit"]}
+
+    def report(self, org_id: str, unit: str) -> dict:
+        with self.db.connection() as connection:
+            row = connection.execute(
+                """SELECT * FROM mt_metering_report WHERE org_id=? AND unit=?
+                ORDER BY period_start_ms DESC LIMIT 1""", (org_id, unit),
+            ).fetchone()
+        if row is None:
+            return {"usage_amount": None, "saved_amount": None, "savings_display": "NO_DATA",
+                    "host_known_model_tool_rounds": 0, "unmetered_events": 0}
+        result = dict(row)
+        result["savings_display"] = (
+            "UNKNOWN_PARTIAL_COVERAGE" if row["unmetered_events"] else (row["saved_amount"] or 0)
+        )
+        return result
+
+    @staticmethod
+    def recover_grant(connection, order, plan, at_ms: int) -> None:
+        for unit, prefix in (("token", "token"), ("edg_cache", "edg")):
+            start, _ = period_bounds(plan["quota_period"], at_ms)
+            balance = connection.execute(
+                "SELECT * FROM mt_quota_balances WHERE org_id=? AND unit=? AND period_start_ms=?",
+                (order["org_id"], unit, start),
+            ).fetchone()
+            if balance is None:
+                continue
+            amount = plan[f"{prefix}_quota"]
+            cursor = connection.execute(
+                """INSERT INTO mt_quota_ledger
+                (id,org_id,unit,period_start_ms,reason,source_type,source_id,
+                 granted_delta,consumed_delta,delta,created_at_ms)
+                VALUES(?,?,?,?, 'refund','refund',?,?,0,?,?) ON CONFLICT DO NOTHING""",
+                (new_id(), order["org_id"], unit, start, order["id"], -amount, -amount, at_ms),
+            )
+            if cursor.rowcount == 1:
+                updated = connection.execute(
+                    """UPDATE mt_quota_balances SET granted=granted-?,updated_at_ms=?
+                    WHERE org_id=? AND unit=? AND period_start_ms=? AND granted>=?""",
+                    (amount, at_ms, order["org_id"], unit, start, amount),
+                )
+                if updated.rowcount != 1:
+                    raise ApiError(409, "QUOTA_REFUND_CONFLICT", "退款回收会破坏账本，请走人工冲正")

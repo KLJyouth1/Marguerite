@@ -181,7 +181,8 @@ impl LongRunningScheduler {
 
     /// 注册长时任务，返回 task_id
     pub fn register(&mut self, goal: &str, heartbeat_interval_s: i64) -> String {
-        let id = format!("lrt-{}", Utc::now().timestamp_millis());
+        // 同一毫秒可能注册多个任务；时间戳不是唯一键，碰撞会覆盖在途任务。
+        let id = format!("lrt-{}", uuid::Uuid::new_v4());
         let task = LongRunningTask::new(&id, goal, heartbeat_interval_s);
         self.tasks.insert(id.clone(), task);
         self.persist_quiet();
@@ -407,16 +408,16 @@ fn status_str(s: TaskStatus) -> &'static str {
     s.as_str()
 }
 
-fn status_from_str(s: &str) -> TaskStatus {
+fn status_from_str(s: &str) -> Result<TaskStatus> {
     match s {
-        "pending" => TaskStatus::Pending,
-        "running" => TaskStatus::Running,
-        "paused" => TaskStatus::Paused,
-        "completed" => TaskStatus::Completed,
-        "failed" => TaskStatus::Failed,
-        "resumed" => TaskStatus::Resumed,
-        "interrupted" => TaskStatus::Interrupted,
-        _ => TaskStatus::Pending,
+        "pending" => Ok(TaskStatus::Pending),
+        "running" => Ok(TaskStatus::Running),
+        "paused" => Ok(TaskStatus::Paused),
+        "completed" => Ok(TaskStatus::Completed),
+        "failed" => Ok(TaskStatus::Failed),
+        "resumed" => Ok(TaskStatus::Resumed),
+        "interrupted" => Ok(TaskStatus::Interrupted),
+        _ => Err(anyhow!("未知长时任务状态 `{s}`，拒绝按 pending 恢复")),
     }
 }
 
@@ -425,7 +426,16 @@ fn checkpoint_json(cps: &[Checkpoint]) -> String {
 }
 
 fn checkpoint_from_json(s: &str) -> Vec<Checkpoint> {
-    serde_json::from_str(s).unwrap_or_default()
+    // 解析失败不能静默降级成空断点：那会让「任务有断点但恢复不了」看起来像
+    // 「本来没有断点」。只读路径不改库，原始记录仍在 SQLite 里可人工抢救。
+    serde_json::from_str(s).unwrap_or_else(|error| {
+        tracing::warn!(
+            error = %error,
+            raw_len = s.len(),
+            "长任务断点反序列化失败，本次按空断点恢复（原始记录仍保留在库中）"
+        );
+        Vec::new()
+    })
 }
 
 impl LongRunningScheduler {
@@ -494,7 +504,7 @@ impl LongRunningScheduler {
                 row.get::<_, String>(9)?,
             ))
         })?;
-        for row in rows.flatten() {
+        for row in rows {
             let (
                 task_id,
                 goal,
@@ -506,10 +516,11 @@ impl LongRunningScheduler {
                 retry,
                 max_retries,
                 cps,
-            ) = row;
+            ) = row?;
             if self.tasks.contains_key(&task_id) {
                 continue; // 不覆盖内存中已在运行的任务
             }
+            let status = status_from_str(&status)?;
             self.tasks.insert(
                 task_id.clone(),
                 LongRunningTask {
@@ -517,7 +528,7 @@ impl LongRunningScheduler {
                     goal,
                     started_at_ms: started,
                     last_heartbeat_ms: heartbeat,
-                    status: status_from_str(&status),
+                    status,
                     checkpoints: checkpoint_from_json(&cps),
                     heartbeat_interval_s: interval,
                     max_duration_hours: max_hours,
@@ -785,6 +796,28 @@ mod tests {
         }
 
         std::env::remove_var("MARGUERITE_LONG_RUNNING_DB");
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn sqlite_restore_rejects_unknown_status_and_does_not_skip_it() {
+        let _g = lock_tests();
+        let (tmp, _db_path, _db_env) = with_temp_db("long-running-unknown-status");
+        {
+            let mut s = LongRunningScheduler::new();
+            s.register("不能变成 pending", 30);
+        }
+        let db = open_db().unwrap();
+        db.execute("UPDATE long_running_tasks SET status = 'mystery'", [])
+            .unwrap();
+        drop(db);
+
+        let mut restored = LongRunningScheduler::new();
+        let err = restored
+            .restore_from_sqlite()
+            .expect_err("未知状态不得被 flatten 跳过或改成 pending");
+        assert!(err.to_string().contains("未知长时任务状态"), "{err}");
+        assert!(restored.tasks.is_empty());
         let _ = std::fs::remove_dir_all(&tmp);
     }
 

@@ -2,7 +2,7 @@
   "id": "install/bun-install",
   "family": "dependency-install",
   "description": "Compact bun install output while preserving warnings and package counts.",
-  "matchOutput": [
+  "outputMatches": [
     {
       "pattern": "Checked \\d+ installs? across \\d+ packages? \\(no changes\\)",
       "message": "bun install: up to date",

@@ -141,9 +141,8 @@ async def test_models_rpc_list_without_provider_selector_returns_empty() -> None
 
 @pytest.mark.asyncio
 async def test_models_rpc_list_selector_crash_returns_empty() -> None:
-    # A selector whose list_models_detailed itself raises (as opposed to
-    # per-provider failures, which it reports in ``errors``) still yields an
-    # empty envelope rather than an RPC error.
+    # A selector whose list_models_detailed itself raises yields no model rows
+    # or RPC error; the listing failure stays visible in the classified envelope.
     result = await get_dispatcher().dispatch(
         "r1",
         "models.list",
@@ -152,7 +151,17 @@ async def test_models_rpc_list_selector_crash_returns_empty() -> None:
     )
 
     assert result.error is None, result.error
-    assert result.payload == {"models": [], "errors": []}
+    assert result.payload == {
+        "models": [],
+        "errors": [
+            {
+                "provider": "",
+                "kind": "list_failed",
+                "detail": "Model listing failed.",
+            }
+        ],
+    }
+    assert "provider unavailable" not in repr(result.payload)
 
 
 class _DetailedModelSelector:

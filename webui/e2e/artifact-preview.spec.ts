@@ -79,14 +79,17 @@ async function openSeeded(
   options: { workbenchEnabled?: boolean } = {},
 ) {
   await page.addInitScript(({ workbenchEnabled }) => {
-    window.OPENSQUILLA_FEATURES = {
-      ...(window.OPENSQUILLA_FEATURES || {}),
+    const featureWindow = window as typeof window & {
+      Marguerite_FEATURES?: Record<string, boolean>
+    }
+    featureWindow.Marguerite_FEATURES = {
+      ...(featureWindow.Marguerite_FEATURES || {}),
       artifactWorkbench: workbenchEnabled,
     }
   }, { workbenchEnabled: options.workbenchEnabled !== false })
   await seedHistory(page, artifacts)
   await page.goto(CONTROL_URL + 'chat?session=' + encodeURIComponent(SESSION_KEY))
-  await page.waitForSelector('.conn-pill', { timeout: 10000 })
+  await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
   await page.waitForSelector('.chat-header', { timeout: 10000 })
 }
 

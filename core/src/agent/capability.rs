@@ -74,7 +74,13 @@ pub fn selfcheck(params: &Value) -> Value {
 }
 
 fn build(workspace: &std::path::Path) -> Value {
-    let config = crate::persistence::config::Config::load().unwrap_or_default();
+    let (config, config_load_error) = match crate::persistence::config::Config::load() {
+        Ok(config) => (config, Value::Null),
+        Err(error) => (
+            crate::persistence::config::Config::default(),
+            json!(error.to_string()),
+        ),
+    };
 
     // ── 人设：证明"定义真的被读进来了" ──
     let persona_text = crate::agent::store::main_agent_prompt();
@@ -193,6 +199,7 @@ fn build(workspace: &std::path::Path) -> Value {
 
     json!({
         "ok": true,
+        "configLoadError": config_load_error,
         "persona": persona,
         "tools": {
             "count": names.len(),

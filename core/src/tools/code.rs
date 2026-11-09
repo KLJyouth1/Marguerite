@@ -141,7 +141,12 @@ pub fn code_exec_tool() -> Box<dyn crate::mcp::registry::ToolExecutor> {
         }),
         Arc::new(move |args: &HashMap<String, String>| {
             let code = args.get("code").cloned().unwrap_or_default();
-            let language = args.get("language").cloned().unwrap_or_else(|| "python".into());
+            let language = args
+                .get("language")
+                .cloned()
+                .unwrap_or_else(|| "python".into())
+                .trim()
+                .to_ascii_lowercase();
             let timeout = match args.get("timeout_sec").and_then(|t| t.parse::<u64>().ok()) {
                 Some(s) => Duration::from_secs(s.min(120)),
                 None => DEFAULT_TIMEOUT,
@@ -152,6 +157,13 @@ pub fn code_exec_tool() -> Box<dyn crate::mcp::registry::ToolExecutor> {
                 if code.trim().is_empty() {
                     return Ok(ToolResult::Error {
                         message: "code_exec 需要非空 code".into(),
+                        code: "INVALID_PARAMS".into(),
+                    });
+                }
+
+                if !matches!(language.as_str(), "python" | "js" | "javascript" | "node") {
+                    return Ok(ToolResult::Error {
+                        message: format!("不支持的语言 `{language}`；仅支持 python / js"),
                         code: "INVALID_PARAMS".into(),
                     });
                 }

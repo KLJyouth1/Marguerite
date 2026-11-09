@@ -345,47 +345,98 @@ pub struct PlanRun {
 
 /// 计划读写线程（惰性启动）。
 ///
-/// 计划执行路径上 `PlanStore::save()` 被高频调用，而每次都是整份会话快照重写
-/// （历史曾无界增长，实测 463KB / 194 runs；现由 `prune_runs` 封顶，见 W4②）。
-/// 同步 `std::fs::write` 会把 tokio
-/// worker 占住，连带同 runtime 的 WebSocket 事件循环停摆——用户侧就是「一跑任务
-/// 就和后端断连」（tick 停发 → 前端心跳超时 → 被动重连）。
-///
-/// 这里用一条专用线程做磁盘 IO，并**按文件合并连续快照**（同一会话只落最后一份），
-/// 既移出关键路径，又避免并发写把文件写裂。
-static PLAN_WRITE_TX: std::sync::OnceLock<std::sync::mpsc::Sender<(PathBuf, String)>> =
+/// 磁盘 IO 仍在专用线程中合并执行，但每个会话都有明确的待写、已落盘或失败状态。
+/// 终态视图在快照尚未确认时必须返回 `persisted:false`，不能把「已投递」当成「已落盘」。
+#[derive(Debug)]
+struct PlanWriteRequest {
+    session: String,
+    path: PathBuf,
+    raw: String,
+}
+
+#[derive(Debug, Clone, Default)]
+struct PlanPersistenceStatus {
+    persisted: bool,
+    pending: bool,
+    error: Option<String>,
+}
+
+static PLAN_WRITE_TX: std::sync::OnceLock<std::sync::mpsc::Sender<PlanWriteRequest>> =
     std::sync::OnceLock::new();
 
-fn plan_write_tx() -> Option<&'static std::sync::mpsc::Sender<(PathBuf, String)>> {
+fn plan_persistence_registry() -> &'static Mutex<HashMap<String, PlanPersistenceStatus>> {
+    static REGISTRY: OnceLock<Mutex<HashMap<String, PlanPersistenceStatus>>> = OnceLock::new();
+    REGISTRY.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn set_plan_persistence(session: &str, persisted: bool, pending: bool, error: Option<String>) {
+    plan_persistence_registry()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(
+            session.to_string(),
+            PlanPersistenceStatus {
+                persisted,
+                pending,
+                error,
+            },
+        );
+}
+
+fn plan_persistence(session: &str) -> PlanPersistenceStatus {
+    plan_persistence_registry()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(session)
+        .cloned()
+        .unwrap_or_else(|| PlanPersistenceStatus {
+            // 启动后读到的既有计划确实来自磁盘；新会话则由 save 先登记 pending。
+            persisted: PlanStore::session_path(session).is_file(),
+            pending: false,
+            error: None,
+        })
+}
+
+fn write_plan_snapshot(session: &str, path: &Path, raw: &str) -> Result<(), String> {
+    let result = (|| {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)
+                .map_err(|e| format!("创建计划快照目录失败 {}: {e}", dir.display()))?;
+        }
+        crate::persistence::write_json_atomic(path, raw)
+            .map_err(|e| format!("写入计划快照失败 {}: {e}", path.display()))
+    })();
+    match &result {
+        Ok(()) => set_plan_persistence(session, true, false, None),
+        Err(error) => {
+            set_plan_persistence(session, false, false, Some(error.clone()));
+        }
+    }
+    result
+}
+
+fn plan_write_tx() -> Option<&'static std::sync::mpsc::Sender<PlanWriteRequest>> {
     Some(PLAN_WRITE_TX.get_or_init(|| {
-        let (tx, rx) = std::sync::mpsc::channel::<(PathBuf, String)>();
+        let (tx, rx) = std::sync::mpsc::channel::<PlanWriteRequest>();
         let spawned = std::thread::Builder::new()
             .name("marguerite-plan-writer".to_string())
             .spawn(move || {
                 while let Ok(first) = rx.recv() {
                     // 合并连续快照：同一文件只落最后一份，更早的中间态已被后续状态覆盖。
-                    // 不同会话的文件互不覆盖（按 PathBuf 分组）。
-                    let mut pending: HashMap<PathBuf, String> = HashMap::new();
-                    pending.insert(first.0, first.1);
-                    while let Ok((path, raw)) = rx.try_recv() {
-                        pending.insert(path, raw);
+                    let mut pending: HashMap<PathBuf, (String, String)> = HashMap::new();
+                    pending.insert(first.path, (first.session, first.raw));
+                    while let Ok(request) = rx.try_recv() {
+                        pending.insert(request.path, (request.session, request.raw));
                     }
-                    for (path, raw) in pending {
-                        if let Some(dir) = path.parent() {
-                            let _ = std::fs::create_dir_all(dir);
-                        }
-                        // 先写临时文件再原子替换，避免读者看到半份 JSON。
-                        let tmp = path.with_extension("json.tmp");
-                        if std::fs::write(&tmp, &raw).is_ok() {
-                            let _ = std::fs::rename(&tmp, &path);
-                        } else {
-                            let _ = std::fs::write(&path, &raw);
+                    for (path, (session, raw)) in pending {
+                        if let Err(error) = write_plan_snapshot(&session, &path, &raw) {
+                            tracing::warn!(session = %session, error = %error, "计划快照异步落盘失败");
                         }
                     }
                 }
             });
         if spawned.is_err() {
-            tracing::warn!("计划库写线程启动失败，退回同步落盘");
+            tracing::warn!("计划库写线程启动失败，发送方会记录持久化失败");
         }
         tx
     }))
@@ -423,6 +474,136 @@ pub struct PlanStore {
     /// 本项目明令禁止这种「不知道/不存在」冒充（见 R57）。
     #[serde(default)]
     pub runs_pruned: u64,
+}
+
+/// 显式并行步骤的硬依赖尚未满足。
+pub const PLAN_STEP_DEPENDENCY_NOT_READY: &str = "PLAN_STEP_DEPENDENCY_NOT_READY";
+/// 显式指定的步骤不存在；不得静默返回空批成功。
+pub const PLAN_STEP_NOT_FOUND: &str = "PLAN_STEP_NOT_FOUND";
+/// 显式 opt-in 后，隐式纳入依赖的审计事件。
+pub const PLAN_PARALLEL_DEPENDENCIES_INCLUDED: &str = "plan.parallel.dependencies_included";
+const PLAN_DEPENDENCY_AUDIT_FAILED: &str = "PLAN_DEPENDENCY_AUDIT_FAILED";
+
+/// 一次并行调用的授权范围与拓扑执行波次。
+#[derive(Debug)]
+pub(crate) struct ParallelTargetSelection {
+    pub waves: Vec<Vec<(String, String)>>,
+    pub included_dependencies: Vec<String>,
+    pub dependencies: HashMap<String, Vec<String>>,
+}
+
+fn dependency_not_ready_error(
+    run: &PlanRun,
+    requested: &[String],
+    relations: &[(String, String)],
+    include_dependencies: bool,
+) -> Value {
+    let mut missing: Vec<Value> = Vec::new();
+    for (target, dependency) in relations {
+        if let Some(existing) = missing
+            .iter_mut()
+            .find(|item| item["step_id"].as_str() == Some(dependency))
+        {
+            if let Some(blocked_by) = existing["blocked_by"].as_array_mut() {
+                blocked_by.push(json!(target));
+            }
+            continue;
+        }
+        let step = run
+            .steps
+            .iter()
+            .find(|step| step["stepId"].as_str() == Some(dependency));
+        let status = step
+            .and_then(|step| step["status"].as_str())
+            .unwrap_or("missing");
+        let result = step
+            .and_then(|step| step["result"].as_str())
+            .unwrap_or_default();
+        let (reason, detail) = if status == "failed"
+            && (result.contains("产物缺失") || result.contains("产物未通过"))
+        {
+            ("artifact_missing", "产物缺失")
+        } else if status == "failed" {
+            ("failed", "跑了但失败")
+        } else {
+            ("not_run", "没跑")
+        };
+        missing.push(json!({
+            "step_id": dependency,
+            "title": step
+                .and_then(|step| step["title"].as_str())
+                .unwrap_or("未知依赖步骤"),
+            "reason": reason,
+            "detail": detail,
+            "blocked_by": [target],
+        }));
+    }
+    let blocked_by: Vec<Value> = relations
+        .iter()
+        .map(|(target, dependency)| {
+            let title = run
+                .steps
+                .iter()
+                .find(|step| step["stepId"].as_str() == Some(target))
+                .and_then(|step| step["title"].as_str())
+                .unwrap_or("未知目标步骤");
+            json!({ "step_id": target, "title": title, "missing_step_id": dependency })
+        })
+        .collect();
+    let hint = if include_dependencies {
+        "依赖关系存在环或缺失步骤，请先修正计划后重试"
+    } else {
+        "先把上述步骤跑完，或传 include_dependencies=true 显式授权本次一并执行"
+    };
+    json!({
+        "error": PLAN_STEP_DEPENDENCY_NOT_READY,
+        "code": PLAN_STEP_DEPENDENCY_NOT_READY,
+        "requested": requested,
+        "missing": missing,
+        "blocked_by": blocked_by,
+        "hint": hint,
+    })
+}
+
+fn parallel_dependency_audit_record(
+    run_id: &str,
+    session: &str,
+    requested: &[String],
+    included: &[String],
+) -> crate::audit_store::AuditRecord {
+    let target = json!({
+        "event": PLAN_PARALLEL_DEPENDENCIES_INCLUDED,
+        "run_id": run_id,
+        "requested": requested,
+        "included": included,
+        "triggered_by": session,
+    });
+    crate::audit_store::AuditRecord::new(
+        chrono::Utc::now().to_rfc3339(),
+        session,
+        format!("event.{PLAN_PARALLEL_DEPENDENCIES_INCLUDED}"),
+        target.to_string(),
+        "ok",
+    )
+}
+
+pub(crate) fn audit_parallel_dependency_inclusions(
+    run_id: &str,
+    session: &str,
+    requested: &[String],
+    included: &[String],
+) -> Result<(), String> {
+    if included.is_empty() {
+        return Ok(());
+    }
+    let store =
+        crate::audit_store::AuditStore::open_default().map_err(|error| error.to_string())?;
+    store
+        .append(parallel_dependency_audit_record(
+            run_id, session, requested, included,
+        ))
+        .map(|_| ())
+        .map_err(|error| error.to_string())
 }
 
 impl PlanStore {
@@ -745,24 +926,30 @@ impl PlanStore {
                     .collect(),
                 runs_pruned: self.runs_pruned,
             };
-            let Ok(raw) = serde_json::to_string_pretty(&snapshot) else {
-                continue;
-            };
             let path = Self::session_path(&session);
-            // 落盘卸载到专用线程：`save()` 在计划执行的关键路径上被高频调用
-            // （每步多次），而每次都是整份快照重写。
-            // 同步 `std::fs::write` 会把 tokio worker 占住数十毫秒到数秒，
-            // 连带同 runtime 的 WS 事件循环停摆——表现为长任务期间 tick 停发、
-            // 前端心跳超时后被动重连（「运行任务就和后端断连」的根因之一）。
-            // 这里只做序列化 + 投递，磁盘 IO 与并发合并在写线程里完成。
-            if let Some(tx) = plan_write_tx() {
-                let _ = tx.send((path, raw));
-            } else {
-                // 写线程尚未启动（极早期/测试）：直接同步写，保证不丢状态。
-                if let Some(dir) = path.parent() {
-                    let _ = std::fs::create_dir_all(dir);
+            let raw = match serde_json::to_string_pretty(&snapshot) {
+                Ok(raw) => raw,
+                Err(error) => {
+                    let message = format!("序列化计划快照失败 {session}: {error}");
+                    set_plan_persistence(&session, false, false, Some(message.clone()));
+                    tracing::warn!(session = %session, error = %message, "计划快照序列化失败");
+                    continue;
                 }
-                let _ = std::fs::write(&path, raw);
+            };
+            set_plan_persistence(&session, false, true, None);
+            if let Some(tx) = plan_write_tx() {
+                let request = PlanWriteRequest {
+                    session: session.clone(),
+                    path,
+                    raw,
+                };
+                if let Err(error) = tx.send(request) {
+                    let message = format!("计划快照写入任务投递失败: {error}");
+                    set_plan_persistence(&session, false, false, Some(message.clone()));
+                    tracing::warn!(session = %session, error = %message, "计划快照写入任务投递失败");
+                }
+            } else if let Err(error) = write_plan_snapshot(&session, &path, &raw) {
+                tracing::warn!(session = %session, error = %error, "计划快照同步落盘失败");
             }
         }
     }
@@ -771,19 +958,16 @@ impl PlanStore {
     /// 否则「标记已写但数据没落盘」会导致下次启动既不能读旧文件、也没有新文件）。
     fn persist_session_file(&self, plans_dir: &Path, session: &str) -> bool {
         let snapshot = self.snapshot_for(session);
-        let Ok(raw) = serde_json::to_string_pretty(&snapshot) else {
-            return false;
+        let raw = match serde_json::to_string_pretty(&snapshot) {
+            Ok(raw) => raw,
+            Err(error) => {
+                let message = format!("序列化计划快照失败 {session}: {error}");
+                set_plan_persistence(session, false, false, Some(message));
+                return false;
+            }
         };
-        if std::fs::create_dir_all(plans_dir).is_err() {
-            return false;
-        }
         let path = plans_dir.join(Self::session_file_name(session));
-        let tmp = path.with_extension("json.tmp");
-        if std::fs::write(&tmp, &raw).is_ok() {
-            std::fs::rename(&tmp, &path).is_ok()
-        } else {
-            false
-        }
+        write_plan_snapshot(session, &path, &raw).is_ok()
     }
 
     /// 指定会话的快照（会话文件写入/单测分组验证共用）。
@@ -1060,6 +1244,7 @@ impl PlanStore {
         step_id: Option<&str>,
         checked: Option<bool>,
         advance: bool,
+        hold_for_completion_gate: bool,
     ) -> Option<PlanRun> {
         let idx = self.runs.iter().position(|r| r.run_id == run_id)?;
         let deps = self.dep_map(&self.runs[idx]);
@@ -1081,7 +1266,22 @@ impl PlanStore {
                 // 上游修复/完成后，因它而 blocked 的下游重新回到 pending（依赖序恢复）。
                 unblock_satisfied(run, &deps);
                 run.current_step_id = first_runnable(run);
-                settle_run_status(run);
+                let awaiting_completion_gate = hold_for_completion_gate
+                    && !run.steps.is_empty()
+                    && run
+                        .steps
+                        .iter()
+                        .all(|step| step["status"] == "completed");
+                if awaiting_completion_gate {
+                    // 自动计划的步骤事实已齐，但完成门禁尚未裁决：事件与轮询都必须
+                    // 继续看到 running，不能提前把 completed 暴露给复用/交付消费者。
+                    run.status = RunStatus::Running;
+                    run.current_step_id = None;
+                    run.finished_at = None;
+                    run.terminal_reason = None;
+                } else {
+                    settle_run_status(run);
+                }
             }
             // 清单勾选与步骤状态严格一致（仅 completed 步骤勾选；skipped/blocked 不勾）
             sync_checklist(run);
@@ -1720,53 +1920,248 @@ impl PlanStore {
             .collect()
     }
 
-    /// 并行目标快照（`step_ids` 缺省取全部 pending；指定则按存在的步骤取）
-    fn parallel_targets(&self, run_id: &str, step_ids: &[String]) -> Option<Vec<(String, String)>> {
-        let snapshot = self.runs.iter().find(|r| r.run_id == run_id)?;
-        let targets: Vec<(String, String)> = if step_ids.is_empty() {
+    /// 并行目标快照。缺省只取硬依赖已满足的 pending 步骤；显式步骤默认不扩大授权范围。
+    fn parallel_targets(
+        &self,
+        run_id: &str,
+        step_ids: &[String],
+        include_dependencies: bool,
+    ) -> Result<ParallelTargetSelection, Value> {
+        let snapshot = self
+            .runs
+            .iter()
+            .find(|run| run.run_id == run_id)
+            .ok_or_else(|| json!({ "error": "运行不存在", "code": "PLAN_RUN_NOT_FOUND" }))?;
+        let dependencies = self.dep_map(snapshot);
+        let is_completed = |step_id: &str| {
+            snapshot.steps.iter().any(|step| {
+                step["stepId"].as_str() == Some(step_id)
+                    && step["status"].as_str() == Some("completed")
+            })
+        };
+        let target = |step_id: &str| {
             snapshot
                 .steps
                 .iter()
-                .filter(|st| st["status"].as_str() == Some("pending"))
-                .map(|st| {
+                .find(|step| step["stepId"].as_str() == Some(step_id))
+                .map(|step| {
                     (
-                        st["stepId"].as_str().unwrap_or_default().to_string(),
-                        st["title"].as_str().unwrap_or_default().to_string(),
+                        step_id.to_string(),
+                        step["title"].as_str().unwrap_or_default().to_string(),
                     )
                 })
-                .collect()
-        } else {
-            step_ids
-                .iter()
-                .filter_map(|sid| {
-                    snapshot
-                        .steps
-                        .iter()
-                        .find(|st| st["stepId"].as_str() == Some(sid))
-                        .map(|st| {
-                            (
-                                sid.clone(),
-                                st["title"].as_str().unwrap_or_default().to_string(),
-                            )
-                        })
-                })
-                .collect()
         };
-        Some(targets)
+
+        if step_ids.is_empty() {
+            let targets: Vec<(String, String)> = snapshot
+                .steps
+                .iter()
+                .filter(|step| step["status"].as_str() == Some("pending"))
+                .filter(|step| {
+                    let step_id = step["stepId"].as_str().unwrap_or_default();
+                    dependencies
+                        .get(step_id)
+                        .is_none_or(|deps| deps.iter().all(|dependency| is_completed(dependency)))
+                })
+                .filter_map(|step| target(step["stepId"].as_str().unwrap_or_default()))
+                .collect();
+            return Ok(ParallelTargetSelection {
+                waves: if targets.is_empty() {
+                    Vec::new()
+                } else {
+                    vec![targets]
+                },
+                included_dependencies: Vec::new(),
+                dependencies,
+            });
+        }
+
+        let requested = step_ids.to_vec();
+        let unknown: Vec<String> = requested
+            .iter()
+            .filter(|step_id| target(step_id).is_none())
+            .cloned()
+            .collect();
+        if !unknown.is_empty() {
+            return Err(json!({
+                "error": PLAN_STEP_NOT_FOUND,
+                "code": PLAN_STEP_NOT_FOUND,
+                "requested": requested,
+                "unknown": unknown,
+                "hint": "请只传当前运行中实际存在的步骤 ID",
+            }));
+        }
+        if !include_dependencies {
+            let mut relations = Vec::new();
+            for step_id in &requested {
+                for dependency in dependencies.get(step_id).into_iter().flatten() {
+                    if !is_completed(dependency) {
+                        relations.push((step_id.clone(), dependency.clone()));
+                    }
+                }
+            }
+            if !relations.is_empty() {
+                return Err(dependency_not_ready_error(
+                    snapshot, &requested, &relations, false,
+                ));
+            }
+            return Ok(ParallelTargetSelection {
+                waves: vec![requested.iter().filter_map(|id| target(id)).collect()],
+                included_dependencies: Vec::new(),
+                dependencies,
+            });
+        }
+
+        fn append_uncompleted(
+            step_id: &str,
+            run: &PlanRun,
+            dependencies: &HashMap<String, Vec<String>>,
+            selected: &mut Vec<String>,
+            visiting: &mut HashSet<String>,
+        ) {
+            let Some(step) = run
+                .steps
+                .iter()
+                .find(|step| step["stepId"].as_str() == Some(step_id))
+            else {
+                return;
+            };
+            if step["status"].as_str() == Some("completed")
+                || selected.iter().any(|id| id == step_id)
+            {
+                return;
+            }
+            if !visiting.insert(step_id.to_string()) {
+                return;
+            }
+            for dependency in dependencies.get(step_id).into_iter().flatten() {
+                append_uncompleted(dependency, run, dependencies, selected, visiting);
+            }
+            visiting.remove(step_id);
+            selected.push(step_id.to_string());
+        }
+
+        let mut selected = Vec::new();
+        for step_id in &requested {
+            for dependency in dependencies.get(step_id).into_iter().flatten() {
+                append_uncompleted(
+                    dependency,
+                    snapshot,
+                    &dependencies,
+                    &mut selected,
+                    &mut HashSet::new(),
+                );
+            }
+            if !selected.contains(step_id) {
+                selected.push(step_id.clone());
+            }
+        }
+        let included_dependencies: Vec<String> = selected
+            .iter()
+            .filter(|step_id| !requested.contains(step_id))
+            .cloned()
+            .collect();
+
+        let mut completed: HashSet<String> = snapshot
+            .steps
+            .iter()
+            .filter(|step| step["status"].as_str() == Some("completed"))
+            .filter_map(|step| step["stepId"].as_str().map(str::to_string))
+            .collect();
+        let mut remaining = selected;
+        let mut waves = Vec::new();
+        while !remaining.is_empty() {
+            let ready: Vec<String> = remaining
+                .iter()
+                .filter(|step_id| {
+                    dependencies.get(*step_id).is_none_or(|deps| {
+                        deps.iter().all(|dependency| completed.contains(dependency))
+                    })
+                })
+                .cloned()
+                .collect();
+            if ready.is_empty() {
+                let target_id = remaining[0].clone();
+                let relations: Vec<(String, String)> = dependencies
+                    .get(&target_id)
+                    .into_iter()
+                    .flatten()
+                    .filter(|dependency| !completed.contains(*dependency))
+                    .map(|dependency| (target_id.clone(), dependency.clone()))
+                    .collect();
+                return Err(dependency_not_ready_error(
+                    snapshot, &requested, &relations, true,
+                ));
+            }
+            completed.extend(ready.iter().cloned());
+            remaining.retain(|step_id| !ready.contains(step_id));
+            waves.push(ready.iter().filter_map(|id| target(id)).collect());
+        }
+        Ok(ParallelTargetSelection {
+            waves,
+            included_dependencies,
+            dependencies,
+        })
     }
 
     /// 并行子任务（B4）：确定性扇出聚合——**离线回退路径，非真执行**。
-    ///
-    /// 对 `step_ids`（缺省取全部 pending 步骤）逐一标记并聚合结果写
-    /// `run.parallel_batch`（`simulated=true` 显式声明未真正干活，绝不冒充）；
-    /// 显式命中 `fail_step_ids` 的子项标记 failed，其余 completed。
     fn parallel_run(
         &mut self,
         run_id: &str,
         step_ids: &[String],
         fail_step_ids: &[String],
-    ) -> Option<PlanRun> {
-        let targets = self.parallel_targets(run_id, step_ids)?;
+        include_dependencies: bool,
+    ) -> Result<PlanRun, Value> {
+        self.parallel_run_with_audit_sink(
+            run_id,
+            step_ids,
+            fail_step_ids,
+            include_dependencies,
+            |record| {
+                let store = crate::audit_store::AuditStore::open_default()
+                    .map_err(|error| error.to_string())?;
+                store
+                    .append(record)
+                    .map(|_| ())
+                    .map_err(|error| error.to_string())
+            },
+        )
+    }
+
+    fn parallel_run_with_audit_sink<F>(
+        &mut self,
+        run_id: &str,
+        step_ids: &[String],
+        fail_step_ids: &[String],
+        include_dependencies: bool,
+        audit_sink: F,
+    ) -> Result<PlanRun, Value>
+    where
+        F: FnOnce(crate::audit_store::AuditRecord) -> Result<(), String>,
+    {
+        let selection = self.parallel_targets(run_id, step_ids, include_dependencies)?;
+        let session = self
+            .runs
+            .iter()
+            .find(|run| run.run_id == run_id)
+            .map(|run| run.session_id.clone())
+            .ok_or_else(|| json!({ "error": "运行不存在", "code": "PLAN_RUN_NOT_FOUND" }))?;
+        if !selection.included_dependencies.is_empty() {
+            audit_sink(parallel_dependency_audit_record(
+                run_id,
+                &session,
+                step_ids,
+                &selection.included_dependencies,
+            ))
+            .map_err(|error| {
+                json!({
+                    "error": "隐式依赖审计写入失败，本次未执行任何步骤",
+                    "code": PLAN_DEPENDENCY_AUDIT_FAILED,
+                    "detail": error,
+                })
+            })?;
+        }
+        let targets: Vec<(String, String)> = selection.waves.into_iter().flatten().collect();
         let mut results = Vec::with_capacity(targets.len());
         let mut successful = 0usize;
         let mut failed = 0usize;
@@ -1788,19 +2183,25 @@ impl PlanStore {
                 },
             }));
         }
-        let run = self.runs.iter_mut().find(|r| r.run_id == run_id)?;
+        let run = self
+            .runs
+            .iter_mut()
+            .find(|run| run.run_id == run_id)
+            .ok_or_else(|| json!({ "error": "运行不存在", "code": "PLAN_RUN_NOT_FOUND" }))?;
         run.parallel_batch = Some(json!({
             "status": if failed == 0 { "completed" } else { "failed" },
             "successful": successful,
             "failed": failed,
             "total": results.len(),
             "results": results,
+            "requested": step_ids,
+            "includedDependencies": selection.included_dependencies,
             "simulated": true,
         }));
         bump_state(run);
         let run = run.clone();
         self.save();
-        Some(run)
+        Ok(run)
     }
 
     /// 并行真执行结果回填（v19 真执行化）：应用 runner 各步骤真实执行产物。
@@ -2339,6 +2740,7 @@ fn decompose(prompt: &str) -> Decomposition {
 }
 
 fn revision_view(r: &PlanRevision) -> Value {
+    let persistence = plan_persistence(&r.session_id);
     json!({
         "revisionId": r.revision_id,
         "planId": r.plan_id,
@@ -2355,10 +2757,14 @@ fn revision_view(r: &PlanRevision) -> Value {
         "supersededBy": r.superseded_by,
         "current": r.current,
         "createdAt": r.created_at,
+        "persisted": persistence.persisted,
+        "persistencePending": persistence.pending,
+        "persistence_error": persistence.error,
     })
 }
 
 fn run_view(r: &PlanRun) -> Value {
+    let persistence = plan_persistence(&r.session_id);
     json!({
         "runId": r.run_id,
         "planRevisionId": r.revision_id,
@@ -2382,6 +2788,9 @@ fn run_view(r: &PlanRun) -> Value {
         "createdAt": r.created_at,
         "startedAt": r.started_at,
         "finishedAt": r.finished_at,
+        "persisted": persistence.persisted,
+        "persistencePending": persistence.pending,
+        "persistence_error": persistence.error,
     })
 }
 
@@ -2868,6 +3277,15 @@ pub fn plan_run_progress(run_id: &str) -> (usize, usize) {
 
 /// `plans.run.advance`（B4）：勾选清单项 / 完成当前步骤并推进
 pub fn plans_run_advance(params: &Value) -> Value {
+    plans_run_advance_with_hold(params, false)
+}
+
+/// 自动计划专用：最后一步完成后保持 running，等待完成门禁作最终裁决。
+pub(crate) fn plans_run_advance_for_verification(params: &Value) -> Value {
+    plans_run_advance_with_hold(params, true)
+}
+
+fn plans_run_advance_with_hold(params: &Value, hold_for_completion_gate: bool) -> Value {
     let run_id = params.get("runId").and_then(Value::as_str).unwrap_or("");
     if run_id.is_empty() {
         return json!({ "error": "runId 不可为空" });
@@ -2889,7 +3307,7 @@ pub fn plans_run_advance(params: &Value) -> Value {
             return json!({ "error": "运行不存在" });
         }
     }
-    match s.advance_run(run_id, step_id, checked, advance) {
+    match s.advance_run(run_id, step_id, checked, advance, hold_for_completion_gate) {
         Some(run) => json!({ "run": run_view(&run) }),
         None => json!({ "error": "运行不存在" }),
     }
@@ -3033,11 +3451,16 @@ pub fn handoff_summary(session: &str) -> Option<PlanHandoff> {
     Some(out)
 }
 
+/// 上下文用量达到这个比例就触发重规划。分子/分母必须成对修改。
+const REPLAN_USED_NUMERATOR: usize = 3;
+const REPLAN_USED_DENOMINATOR: usize = 4;
+
 /// 预算是否已接近上限（≥ 75%）：runner 在硬停前触发一次自动重规划。
 ///
 /// 纯函数，便于单测钉住「接近」的定义；`max=0` 时永不触发（没有预算就没有上限）。
 pub fn budget_near_limit(used: usize, max: usize) -> bool {
-    max > 0 && used.saturating_mul(4) >= max.saturating_mul(3)
+    max > 0
+        && used.saturating_mul(REPLAN_USED_DENOMINATOR) >= max.saturating_mul(REPLAN_USED_NUMERATOR)
 }
 
 /// 自动重规划入口（runner 用）：加锁 + 调用 [`PlanStore::auto_replan`]。
@@ -3082,6 +3505,102 @@ pub(crate) fn settle_run(run_id: &str) -> Option<String> {
     sync_checklist(&mut s.runs[idx]);
     bump_state(&mut s.runs[idx]);
     let status = s.runs[idx].status.to_string();
+    s.save();
+    Some(status)
+}
+
+/// 自动计划是否处于「步骤全完成、等待完成门禁」的内部阶段。
+pub(crate) fn run_awaits_completion_gate(run_id: &str) -> bool {
+    let s = store().lock().unwrap_or_else(|e| e.into_inner());
+    s.runs.iter().any(|run| {
+        run.run_id == run_id
+            && run.status == RunStatus::Running
+            && run.current_step_id.is_none()
+            && !run.steps.is_empty()
+            && run
+                .steps
+                .iter()
+                .all(|step| step["status"] == "completed")
+    })
+}
+
+/// 完成门禁后的唯一运行终态提交点。
+///
+/// 待验收运行先按真实步骤结算；只有门禁放行才保留 completed，否决则写 partial。
+/// 步骤完成事实不被改写，事件和 plans.list/checklist 在裁决前只能看到 running。
+pub(crate) fn finalize_run_with_verdict(
+    run_id: &str,
+    completion_allowed: bool,
+    reason_code: &str,
+) -> Option<String> {
+    let mut s = store().lock().unwrap_or_else(|e| e.into_inner());
+    let idx = s.runs.iter().position(|r| r.run_id == run_id)?;
+    let run = &mut s.runs[idx];
+    settle_run_status(run);
+    if !completion_allowed && run.status == RunStatus::Completed {
+        run.status = RunStatus::Partial;
+        run.terminal_reason = Some(reason_code.to_string());
+    }
+    sync_checklist(run);
+    bump_state(run);
+    let status = run.status.to_string();
+    s.save();
+    Some(status)
+}
+
+/// 执行体在任何步骤启动前失败时，显式收掉已经创建的 run。
+///
+/// `settle_run` 看到 pending/in_progress 会有意保持 running（供正常执行与续跑），
+/// 因而不能处理「修订在启动后、派发前消失」这类入口失败。这里保留外部取消等
+/// 既有终态，只把尚未启动的步骤标为 blocked，并把运行按事实收为 failed。
+pub(crate) fn fail_run_before_start(run_id: &str, reason_code: &str) -> Option<String> {
+    let mut s = store().lock().unwrap_or_else(|e| e.into_inner());
+    let idx = s.runs.iter().position(|r| r.run_id == run_id)?;
+    let run = &mut s.runs[idx];
+    if run.status.is_terminal() {
+        return Some(run.status.to_string());
+    }
+    run.status = RunStatus::Failed;
+    run.current_step_id = None;
+    run.finished_at = Some(now_ms());
+    run.terminal_reason = Some(reason_code.to_string());
+    for step in &mut run.steps {
+        if matches!(step["status"].as_str(), Some("pending" | "in_progress")) {
+            step["status"] = json!("blocked");
+            step["reason"] = json!(format!("执行体在步骤启动前退出：{reason_code}"));
+        }
+    }
+    sync_checklist(run);
+    bump_state(run);
+    let status = run.status.to_string();
+    s.save();
+    Some(status)
+}
+
+/// 后台执行体返回 Err 时的幂等终态兜底。
+///
+/// 与 `fail_run_before_start` 不同，这里允许执行体已经有真实完成步骤：
+/// 未执行/未完成的步骤只标记 blocked，由统一步骤裁决得到 partial 或 failed。
+/// 已有终态返回 None，晚到错误不得覆盖用户取消或已提交结果。
+pub(crate) fn fail_run_after_runner_error(run_id: &str, reason_code: &str) -> Option<String> {
+    let mut s = store().lock().unwrap_or_else(|e| e.into_inner());
+    let idx = s.runs.iter().position(|r| r.run_id == run_id)?;
+    let run = &mut s.runs[idx];
+    if run.status.is_terminal() {
+        return None;
+    }
+    for step in &mut run.steps {
+        if matches!(step["status"].as_str(), Some("pending" | "in_progress")) {
+            step["status"] = json!("blocked");
+            step["reason"] = json!(format!("后台执行体提前退出：{reason_code}"));
+        }
+    }
+    run.current_step_id = None;
+    settle_run_status(run);
+    run.terminal_reason = Some(reason_code.to_string());
+    sync_checklist(run);
+    bump_state(run);
+    let status = run.status.to_string();
     s.save();
     Some(status)
 }
@@ -3183,15 +3702,16 @@ pub fn plans_replan(params: &Value) -> Value {
     }
 }
 
-/// 并行执行目标快照（runner 真执行用）：缺省取全部 pending 步骤。
+/// 并行执行目标快照（runner 真执行用）：缺省只取硬依赖已满足的 pending 步骤。
 pub(crate) fn parallel_snapshot(
     run_id: &str,
     step_ids: &[String],
-) -> Option<Vec<(String, String)>> {
+    include_dependencies: bool,
+) -> Result<ParallelTargetSelection, Value> {
     store()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
-        .parallel_targets(run_id, step_ids)
+        .parallel_targets(run_id, step_ids, include_dependencies)
 }
 
 /// 并行真执行结果回填（runner 真执行用）：写步骤终态 + `run.parallel_batch`。
@@ -3239,9 +3759,13 @@ pub fn plans_parallel_run(params: &Value) -> Value {
             return json!({ "error": "运行不存在" });
         }
     }
-    match s.parallel_run(run_id, &step_ids, &fail_step_ids) {
-        Some(run) => json!({ "run": run_view(&run) }),
-        None => json!({ "error": "运行不存在" }),
+    let include_dependencies = params
+        .get("include_dependencies")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    match s.parallel_run(run_id, &step_ids, &fail_step_ids, include_dependencies) {
+        Ok(run) => json!({ "run": run_view(&run) }),
+        Err(error) => error,
     }
 }
 
@@ -3464,14 +3988,14 @@ mod tests {
 
         // 勾选第一项清单
         let checked = s
-            .advance_run(&run.run_id, Some(&first_step), Some(true), false)
+            .advance_run(&run.run_id, Some(&first_step), Some(true), false, false)
             .unwrap();
         assert!(checked.checklist[0].checked);
 
         // 逐步推进：每轮完成当前步骤，直到全部完成
         let mut run = checked;
         while run.current_step_id.is_some() {
-            run = s.advance_run(&run.run_id, None, None, true).unwrap();
+            run = s.advance_run(&run.run_id, None, None, true, false).unwrap();
         }
         assert_eq!(run.status.to_string(), "completed");
         assert!(run.current_step_id.is_none());
@@ -3762,7 +4286,7 @@ mod tests {
         assert!(!ids.is_empty());
 
         // 全部成功：聚合 completed、successful=总数；离线路径显式 simulated=true
-        let ok = s.parallel_run(&run.run_id, &ids, &[]).unwrap();
+        let ok = s.parallel_run(&run.run_id, &ids, &[], false).unwrap();
         let batch = ok.parallel_batch.expect("应记录 parallel_batch");
         assert_eq!(batch["status"], "completed");
         assert_eq!(batch["successful"], ids.len() as u64);
@@ -3772,7 +4296,7 @@ mod tests {
 
         // 指定失败：聚合 failed、results 逐项 summary 完整
         let fail = vec![ids[0].clone()];
-        let mixed = s.parallel_run(&run.run_id, &ids, &fail).unwrap();
+        let mixed = s.parallel_run(&run.run_id, &ids, &fail, false).unwrap();
         let batch = mixed.parallel_batch.unwrap();
         assert_eq!(batch["status"], "failed");
         assert_eq!(batch["successful"], (ids.len() - 1) as u64);
@@ -3790,7 +4314,8 @@ mod tests {
         let rev = s.create_revision("测试计划：重构并优化", None, None);
         let run = s.start_run(&rev.revision_id).unwrap();
         // start_run 后：step-1 in_progress、其余 pending → 快照应取全部 pending（排除 in_progress）
-        let targets = s.parallel_targets(&run.run_id, &[]).unwrap();
+        let selection = s.parallel_targets(&run.run_id, &[], false).unwrap();
+        let targets: Vec<(String, String)> = selection.waves.into_iter().flatten().collect();
         let pending_ids: Vec<&String> = targets.iter().map(|(sid, _)| sid).collect();
         assert!(pending_ids.iter().all(|sid| *sid != "step-1"));
         assert!(!targets.is_empty());
@@ -3800,10 +4325,131 @@ mod tests {
             .iter()
             .filter_map(|st| st["stepId"].as_str().map(str::to_string))
             .collect();
-        let explicit = s.parallel_targets(&run.run_id, &all).unwrap();
+        let explicit = s.parallel_targets(&run.run_id, &all, false).unwrap();
+        let explicit: Vec<(String, String)> = explicit.waves.into_iter().flatten().collect();
         assert_eq!(explicit.len(), run.steps.len());
-        // 运行不存在 → None
-        assert!(s.parallel_targets("run-missing", &[]).is_none());
+        assert!(s.parallel_targets("run-missing", &[], false).is_err());
+    }
+
+    #[test]
+    fn parallel_explicit_step_rejects_unready_hard_dependency_with_actionable_error() {
+        let (mut s, run) = store_with_steps(vec![
+            step("s1", "准备数据", vec![]),
+            step("s2", "生成页面", vec!["s1"]),
+            step("s3", "渲染素材", vec![]),
+            step("s4", "合成视频", vec!["s3"]),
+            step("s5", "生成文档", vec![]),
+            step("s6", "发布文档", vec!["s5"]),
+        ]);
+        s.runs[0].steps[2]["status"] = json!("failed");
+        s.runs[0].steps[4]["status"] = json!("failed");
+        s.runs[0].steps[4]["result"] = json!("产物缺失：output.html");
+
+        let error = s
+            .parallel_targets(
+                &run.run_id,
+                &["s2".to_string(), "s4".to_string(), "s6".to_string()],
+                false,
+            )
+            .expect_err("未就绪硬依赖必须拒绝");
+        assert_eq!(error["code"], "PLAN_STEP_DEPENDENCY_NOT_READY");
+        assert_eq!(error["requested"], json!(["s2", "s4", "s6"]));
+        let missing = error["missing"].as_array().expect("missing 必须非空");
+        assert_eq!(missing.len(), 3);
+        assert_eq!(missing[0]["step_id"], "s1");
+        assert_eq!(missing[0]["reason"], "not_run");
+        assert_eq!(missing[1]["step_id"], "s3");
+        assert_eq!(missing[1]["reason"], "failed");
+        assert_eq!(missing[2]["step_id"], "s5");
+        assert_eq!(missing[2]["reason"], "artifact_missing");
+        assert!(missing.iter().all(|item| {
+            item["title"]
+                .as_str()
+                .is_some_and(|title| !title.is_empty())
+                && item["blocked_by"]
+                    .as_array()
+                    .is_some_and(|ids| !ids.is_empty())
+        }));
+        assert!(error["blocked_by"]
+            .as_array()
+            .is_some_and(|items| !items.is_empty()));
+        let hint = error["hint"].as_str().expect("必须有可操作 hint");
+        assert!(hint.contains("先把上述步骤跑完"));
+        assert!(hint.contains("include_dependencies=true"));
+    }
+
+    #[test]
+    fn parallel_include_dependencies_expands_in_order_and_persists_audit() {
+        let (mut s, run) = store_with_steps(vec![
+            step("s1", "准备数据", vec![]),
+            step("s2", "生成页面", vec!["s1"]),
+            step("s3", "发布页面", vec!["s2"]),
+        ]);
+        let path = std::env::temp_dir().join(format!(
+            "marguerite-plan-dependency-audit-{}-{}.db",
+            std::process::id(),
+            Uuid::new_v4()
+        ));
+        let audit = crate::audit_store::AuditStore::open(&path).expect("临时审计库可创建");
+        let applied = s
+            .parallel_run_with_audit_sink(&run.run_id, &["s3".to_string()], &[], true, |record| {
+                audit.append(record).map(|_| ()).map_err(|e| e.to_string())
+            })
+            .expect("显式 opt-in 后应补齐硬依赖");
+        let batch = applied.parallel_batch.expect("应有运行轨迹");
+        assert_eq!(batch["includedDependencies"], json!(["s1", "s2"]));
+        let ids: Vec<&str> = batch["results"]
+            .as_array()
+            .expect("应有步骤结果")
+            .iter()
+            .filter_map(|result| result["stepId"].as_str())
+            .collect();
+        assert_eq!(ids, vec!["s1", "s2", "s3"]);
+
+        let conn = audit.conn().lock().expect("审计库锁可用");
+        let (method, actor, target): (String, String, String) = conn
+            .query_row("SELECT method, actor, target FROM audit_log", [], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+            })
+            .expect("隐式依赖审计必须真实落盘");
+        assert_eq!(method, "event.plan.parallel.dependencies_included");
+        assert_eq!(actor, run.session_id);
+        let target: Value = serde_json::from_str(&target).expect("审计载荷应为 JSON");
+        assert_eq!(target["requested"], json!(["s3"]));
+        assert_eq!(target["included"], json!(["s1", "s2"]));
+        assert_eq!(target["triggered_by"], json!(run.session_id));
+        drop(conn);
+        drop(audit);
+        std::fs::remove_file(path).expect("临时审计库应清理");
+    }
+
+    #[test]
+    fn parallel_explicit_step_without_dependencies_runs_without_audit_or_expansion() {
+        let (mut s, run) = store_with_steps(vec![step("s1", "独立步骤", vec![])]);
+        let applied = s
+            .parallel_run_with_audit_sink(
+                &run.run_id,
+                &["s1".to_string()],
+                &[],
+                false,
+                |_record| -> Result<(), String> { panic!("无隐式依赖时不应写审计") },
+            )
+            .expect("无依赖步骤不受影响");
+        let batch = applied.parallel_batch.expect("应有运行轨迹");
+        assert_eq!(batch["includedDependencies"], json!([]));
+        assert_eq!(batch["successful"], 1);
+        assert_eq!(batch["results"][0]["stepId"], "s1");
+    }
+
+    #[test]
+    fn parallel_explicit_unknown_step_is_not_a_silent_success() {
+        let (s, run) = store_with_steps(vec![step("s1", "独立步骤", vec![])]);
+        let error = s
+            .parallel_targets(&run.run_id, &["ghost".to_string()], false)
+            .expect_err("不存在的显式步骤不得返回空批成功");
+        assert_eq!(error["code"], "PLAN_STEP_NOT_FOUND");
+        assert_eq!(error["requested"], json!(["ghost"]));
+        assert_eq!(error["unknown"], json!(["ghost"]));
     }
 
     #[test]
@@ -3912,6 +4558,73 @@ mod tests {
         );
         // 不同需求指纹无候选；旧修订无指纹（None）不参与。
         assert!(s.find_latest_by_fingerprint("deadbeefdeadbeef").is_none());
+    }
+
+    #[tokio::test]
+    async fn verification_hold_hides_completed_from_polling_and_reuse() {
+        let _singleton = crate::tests::test_serialization::lock().await;
+        let root = crate::tests::test_serialization::unique_temp_path("verification-hold-poll");
+        let _config = crate::tests::test_serialization::EnvVarGuard::set(
+            "MARGUERITE_CONFIG_DIR",
+            root.join("config"),
+        );
+        let _data = crate::tests::test_serialization::EnvVarGuard::set(
+            "MARGUERITE_DATA_DIR",
+            root.join("data"),
+        );
+        let prompt = format!("待验收复用隔离 {}", Uuid::new_v4());
+        let session = format!("ws.verification-hold-{}", Uuid::new_v4());
+        let created = plans_create(&json!({"prompt": prompt, "session": session}));
+        let revision_id = created["revision"]["revisionId"]
+            .as_str()
+            .expect("应创建修订");
+        let started = plans_run(&json!({"revisionId": revision_id, "sessionKey": session}));
+        let run_id = started["run"]["runId"].as_str().expect("runId").to_string();
+        let mut held_revision = 0;
+        for _ in 0..16 {
+            let advanced = plans_run_advance_for_verification(
+                &json!({"runId": run_id, "advance": true}),
+            );
+            let run = &advanced["run"];
+            if run["status"] == "running"
+                && run["steps"].as_array().is_some_and(|steps| {
+                    !steps.is_empty()
+                        && steps.iter().all(|step| step["status"] == "completed")
+                })
+            {
+                held_revision = run["stateRevision"].as_u64().unwrap_or(0);
+                break;
+            }
+        }
+        assert!(held_revision > 0, "用例必须进入内部待验收阶段");
+        assert_eq!(
+            plans_checklist(&json!({"runId": run_id}))["run"]["status"],
+            "running"
+        );
+        let listed = plans_list_for_session(&json!({"sessionKey": session}));
+        assert!(listed["runs"].as_array().is_some_and(|runs| {
+            runs.iter().any(|run| run["runId"] == run_id && run["status"] == "running")
+        }));
+        let during = plans_create(&json!({"prompt": prompt, "session": session}));
+        assert!(
+            during.get("reuseCandidate").is_none(),
+            "待验收 running 不得生成继续上次计划候选"
+        );
+
+        let final_status = finalize_run_with_verdict(&run_id, true, "completion_gate_blocked")
+            .expect("门禁放行后应提交终态");
+        assert_eq!(final_status, "completed");
+        let final_view = plans_checklist(&json!({"runId": run_id}));
+        assert_eq!(final_view["run"]["status"], "completed");
+        assert!(final_view["run"]["stateRevision"].as_u64().unwrap_or(0) > held_revision);
+        assert!(final_view["run"]["steps"].as_array().is_some_and(|steps| {
+            steps.iter().all(|step| step["status"] == "completed")
+        }));
+        let after = plans_create(&json!({"prompt": prompt, "session": session}));
+        assert_eq!(
+            after["reuseCandidate"]["revisionId"], revision_id,
+            "只有最终 completed 才允许成为复用候选"
+        );
     }
 
     /// D-05/T08 真实入口：`plans.create` 同需求第二次提交时返回 `reuseCandidate`
@@ -4214,6 +4927,32 @@ mod tests {
         }
     }
 
+    #[test]
+    fn terminal_run_view_reports_snapshot_write_failure() {
+        let root = std::env::temp_dir().join(format!("mgt-plan-persist-fail-{}", Uuid::new_v4()));
+        std::fs::create_dir_all(&root).expect("创建测试根目录");
+        std::fs::write(root.join("plans"), "blocks plans directory").expect("创建写入阻挡文件");
+        let session = format!("persist-fail-{}", Uuid::new_v4());
+        let mut run = run_of("run-persist-fail", RunStatus::Completed, Some(1));
+        run.session_id = session.clone();
+        let mut store = PlanStore::default();
+        store.runs.push(run.clone());
+
+        assert!(
+            !store.persist_session_file(&root.join("plans"), &session),
+            "夹具前提：计划快照必须写入失败"
+        );
+        let view = run_view(&run);
+        assert_eq!(view["persisted"], false, "终态不得假称已落盘: {view}");
+        assert!(
+            view["persistence_error"]
+                .as_str()
+                .is_some_and(|e| !e.is_empty()),
+            "终态必须携带持久化失败原因: {view}"
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     fn ids(store: &PlanStore) -> Vec<String> {
         store.runs.iter().map(|r| r.run_id.clone()).collect()
     }
@@ -4476,7 +5215,7 @@ mod tests {
 
         // 前三步成功（advance 使用 current_step_id 推进）。
         for _ in 0..3 {
-            s.advance_run(&run.run_id, None, None, true).unwrap();
+            s.advance_run(&run.run_id, None, None, true, false).unwrap();
         }
         assert_eq!(
             s.runs[0].current_step_id.as_deref(),
@@ -4491,7 +5230,7 @@ mod tests {
             Some("s6"),
             "无关旁支 s6 必须继续可运行（失败只阻塞下游）"
         );
-        s.advance_run(&run.run_id, None, None, true).unwrap();
+        s.advance_run(&run.run_id, None, None, true, false).unwrap();
         let settled = &s.runs[0];
         assert_eq!(
             settled.status,
@@ -4519,10 +5258,10 @@ mod tests {
         assert_eq!(resumed.steps[2]["status"], "completed");
 
         // 第四步完成后自动解锁第五步，最终 completed。
-        s.advance_run(&run.run_id, None, None, true).unwrap();
+        s.advance_run(&run.run_id, None, None, true, false).unwrap();
         assert_eq!(s.runs[0].current_step_id.as_deref(), Some("s5"));
         assert_eq!(s.runs[0].steps[4]["status"], "pending");
-        s.advance_run(&run.run_id, None, None, true).unwrap();
+        s.advance_run(&run.run_id, None, None, true, false).unwrap();
         assert_eq!(s.runs[0].status, RunStatus::Completed);
     }
 
@@ -4548,7 +5287,7 @@ mod tests {
             step("step-2", "实施与产出", vec!["step-1"]),
             step("step-3", "验证与收尾", vec!["step-2"]),
         ]);
-        s.advance_run(&run.run_id, None, None, true).unwrap();
+        s.advance_run(&run.run_id, None, None, true, false).unwrap();
         let old_revision = s.runs[0].revision_id.clone();
         let old_steps = s.runs[0].steps.clone();
 
@@ -4612,7 +5351,7 @@ mod tests {
             step("step-2", "实施与产出", vec!["step-1"]),
             step("step-3", "验证与收尾", vec!["step-2"]),
         ]);
-        s.advance_run(&run.run_id, None, None, true).unwrap();
+        s.advance_run(&run.run_id, None, None, true, false).unwrap();
         let original_revision = s.runs[0].revision_id.clone();
         let report = s
             .auto_replan(

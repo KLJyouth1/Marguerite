@@ -276,8 +276,7 @@ def make_agent_run_handler(
                     session_key=session_key,
                     exc_info=True,
                 )
-                if isinstance(workspace_id, str) and workspace_id:
-                    raise
+                raise
 
         # Emit cron.run.start (pre-execution notification, best-effort)
         await delivery_chain.notify_start(job, task)
@@ -495,8 +494,12 @@ async def _read_transcript_rows(sm: Any, session_key: str) -> list[Any]:
     try:
         rows = await read_transcript(session_key)
     except Exception:
-        log.warning("agent_run_handler.read_transcript_failed", session_key=session_key)
-        return []
+        log.warning(
+            "agent_run_handler.read_transcript_failed",
+            session_key=session_key,
+            exc_info=True,
+        )
+        raise
     return list(rows or [])
 
 

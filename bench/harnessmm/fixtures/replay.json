@@ -1,0 +1,16 @@
+{
+  "schema": "harnessmm-replay/v1",
+  "synthetic_usage": true,
+  "task": {
+    "task_id": "HumanEval/replay",
+    "prompt": "def add_one(x: int) -> int:\n    \"\"\"Return x + 1.\"\"\"\n",
+    "entry_point": "add_one",
+    "test": "def check(candidate):\n    assert candidate(1) == 2\n    assert candidate(-1) == 0\n"
+  },
+  "code": "def add_one(x: int) -> int:\n    return x + 1\n",
+  "continuation": ["run_tests", "submit"],
+  "recorded_usage": {
+    "write": {"actor_tokens": 30, "prompt_tokens": 100, "total_tokens": 130},
+    "action": {"actor_tokens": 10, "prompt_tokens": 100, "total_tokens": 110}
+  }
+}

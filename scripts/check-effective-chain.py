@@ -44,6 +44,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSET_RE = re.compile(r"assets/index-[A-Za-z0-9_-]+\.js")
@@ -172,6 +173,30 @@ def pid_exe_path(pid: int) -> Path | None:
     return Path(out) if out else None
 
 
+def resolve_running_exe(pid: int) -> tuple[Path | None, str | None]:
+    path = pid_exe_path(pid)
+    if path is None:
+        return None, f"无法取得运行进程 PID {pid} 的实际路径，禁止用安装目录代替进程事实"
+    return path, None
+
+
+def self_test() -> int:
+    with mock.patch.object(sys.modules[__name__], "pid_exe_path", return_value=None):
+        path, error = resolve_running_exe(4321)
+    print(f"SELFTEST_UNKNOWN_PATH path={path} error={error}")
+    if path is not None or not error:
+        print("[SELFTEST FAIL] process path failure fell back to the installed executable")
+        return 1
+    expected = Path("D:/running/marguerite-gui.exe")
+    with mock.patch.object(sys.modules[__name__], "pid_exe_path", return_value=expected):
+        path, error = resolve_running_exe(4321)
+    if path != expected or error is not None:
+        print("[SELFTEST FAIL] a real process path was not preserved")
+        return 1
+    print("[SELFTEST OK] process path failure is unknown; a real path is preserved")
+    return 0
+
+
 def newest_installer() -> Path | None:
     roots = [ROOT / "deliverables" / "installers", ROOT / "release"]
     best: tuple[float, Path] | None = None
@@ -198,12 +223,15 @@ def version() -> str:
 def main() -> int:
     ap = argparse.ArgumentParser(add_help=True)
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--self-test", action="store_true")
     ap.add_argument(
         "--strict-installer",
         action="store_true",
         help="要求最新安装包不旧于运行中的二进制（发版前使用）",
     )
     args = ap.parse_args()
+    if args.self_test:
+        return self_test()
 
     drift: list[str] = []
     unknown: list[str] = []
@@ -222,6 +250,8 @@ def main() -> int:
         unknown.append("仓库 webui/dist 缺失或 index.html 无资源引用（先 npm run build）")
 
     build_exe = ROOT / "target" / "release" / "marguerite-gui.exe"
+    if not build_exe.is_file():
+        unknown.append("target/release/marguerite-gui.exe 缺失，无法对账构建产物层")
     facts["build_exe"] = {
         "path": str(build_exe),
         "exists": build_exe.is_file(),
@@ -239,6 +269,8 @@ def main() -> int:
         inst_exe = root / "marguerite-gui.exe"
         inst_dist = root / "webui" / "dist"
         inst_asset = read_index_asset(inst_dist)
+        if not inst_asset:
+            unknown.append("安装目录 webui/dist 缺失或 index.html 无资源引用")
         facts["installed"] = {
             "exe": str(inst_exe),
             "exe_bytes": inst_exe.stat().st_size,
@@ -270,9 +302,13 @@ def main() -> int:
         if not pids:
             unknown.append("marguerite-gui.exe 未在运行，无法对账「运行进程」层")
         else:
-            exe_path = pid_exe_path(pids[0]) or inst_exe
-            facts["running"]["exe_path"] = str(exe_path)
-            if exe_path.is_file():
+            exe_path, path_error = resolve_running_exe(pids[0])
+            facts["running"]["exe_path"] = str(exe_path) if exe_path is not None else None
+            if path_error:
+                unknown.append(path_error)
+            elif not exe_path.is_file():
+                unknown.append(f"运行进程路径不是有效文件: {exe_path}")
+            else:
                 run_sha = sha256(exe_path)
                 facts["running"]["exe_sha256"] = run_sha
                 facts["running"]["exe_mtime"] = exe_path.stat().st_mtime
@@ -321,14 +357,14 @@ def main() -> int:
 
     # ---- 输出 ----
     if args.json:
-        print(json.dumps({"ok": not drift, "drift": drift, "unknown": unknown, "facts": facts},
+        print(json.dumps({"ok": not drift and not unknown, "drift": drift, "unknown": unknown, "facts": facts},
                          ensure_ascii=False, indent=2, default=str))
     else:
         _print_human(facts, drift, unknown)
 
     if drift:
         return 1
-    if unknown and not facts.get("installer"):
+    if unknown:
         return 2
     return 0
 
@@ -389,6 +425,8 @@ def _print_human(facts: dict, drift: list[str], unknown: list[str]) -> None:
         print(f"结论：DRIFT（{len(drift)} 条）")
         for i, d in enumerate(drift, 1):
             print(f"  [{i}] {d}")
+    elif unknown:
+        print("结论：UNVERIFIED — 存在无法对账的层")
     else:
         print("结论：OK — 四层一致")
     if unknown:

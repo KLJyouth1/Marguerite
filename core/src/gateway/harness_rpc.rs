@@ -24,6 +24,15 @@ fn unavailable(err: impl std::fmt::Display) -> Value {
     })
 }
 
+fn query_failed(err: impl std::fmt::Display) -> Value {
+    json!({
+        "ok": false,
+        "enabled": true,
+        "error": err.to_string(),
+        "code": "LEDGER_UNAVAILABLE",
+    })
+}
+
 /// `harness.status`：原生 harness 的一次性可观测快照。
 /// 为什么需要它：此前 harness 对外只有 `harness.ledger.*` 三条台账接口 —— 页面能看
 /// 「跑了什么」，却看不到「harness 本身长什么样」（钩子有没有注册、能力成熟度、
@@ -170,7 +179,7 @@ pub fn harness_ledger_status() -> Value {
             // 验收结论分布（四个取值都在，缺的报 0；不把 ok 冒充成 passed）
             "verdicts": st.verdicts,
         }),
-        Err(e) => unavailable(format!("读取台账总览失败: {e}")),
+        Err(e) => query_failed(format!("读取台账总览失败: {e}")),
     }
 }
 
@@ -255,7 +264,7 @@ pub fn harness_ledger_query(params: &Value) -> Value {
                 .collect();
             json!({ "ok": true, "runs": runs, "truncated": truncated })
         }
-        Err(e) => unavailable(format!("查询运行台账失败: {e}")),
+        Err(e) => query_failed(format!("查询运行台账失败: {e}")),
     }
 }
 
@@ -288,14 +297,14 @@ pub fn harness_ledger_replay(params: &Value) -> Value {
                 "deterministic": true,
                 "note": "SHA-256 over seq|type|name|status|tokens_in|tokens_out|elapsed_ms 按 id 升序串接；时间戳不入摘要，同一输入序列必须得到同一摘要",
             }),
-            Err(e) => unavailable(format!("计算回放摘要失败: {e}")),
+            Err(e) => query_failed(format!("计算回放摘要失败: {e}")),
         },
         Ok(false) => json!({
             "ok": false,
             "error": format!("运行记录不存在: {run_id}"),
             "code": "LEDGER_RUN_NOT_FOUND",
         }),
-        Err(e) => unavailable(format!("查询运行记录失败: {e}")),
+        Err(e) => query_failed(format!("查询运行记录失败: {e}")),
     }
 }
 
@@ -346,7 +355,7 @@ pub fn harness_ledger_verdict(params: &Value) -> Value {
             "error": format!("运行记录不存在: {run_id}"),
             "code": "LEDGER_RUN_NOT_FOUND",
         }),
-        Err(e) => unavailable(format!("写入验收结论失败: {e}")),
+        Err(e) => query_failed(format!("写入验收结论失败: {e}")),
     }
 }
 

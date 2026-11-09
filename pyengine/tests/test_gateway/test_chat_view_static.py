@@ -37,7 +37,12 @@ def test_chat_view_wires_middle_edit_branch_fork_id() -> None:
     send_end = view.index("\n})", send_start)
     assert "pendingForkBeforeMessageId," in view[send_start:send_end]
 
-    assert "watch(sessionKey, () => {\n  pendingForkBeforeMessageId.value = null" in view
+    session_reset_start = view.index(
+        "watch(sessionKey, () => {\n  providerNetworkState.value = null"
+    )
+    session_reset_end = view.index("\n})", session_reset_start)
+    session_reset = view[session_reset_start:session_reset_end]
+    assert "pendingForkBeforeMessageId.value = null" in session_reset
 
     assert "pendingForkBeforeMessageId: Ref<string | null>" in send
     assert "params.forkBeforeMessageId = forkBeforeMessageId" in send

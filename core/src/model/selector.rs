@@ -8,6 +8,7 @@ use std::path::PathBuf;
 use anyhow::{anyhow, Result};
 
 use crate::model::byok;
+use crate::model::capability_contract::{ModelCapabilityContract, ThinkingProtocol};
 use crate::model::llm::LLMConfig;
 use crate::model::registry::{ModelProfile, ModelRegistry, ProfileKind};
 use crate::model::tier::{ModelTier, TierCaps};
@@ -63,6 +64,50 @@ pub fn effective_model_fields_at(
         Some(p) => (p.provider.clone(), p.model.clone(), p.base_url.clone()),
         None => fallback(),
     }
+}
+
+/// 按 `provider + model + base_url` 解析**有效声明契约**（前端与请求体共用的唯一口径）。
+///
+/// 同一三要素可能命中多份档案。本机实测形态：用户自建的 `deepseek-primary` 与内置
+/// `deepseek-v4-flash` 指向同一端点、同一模型名，前者 `capability` 是 `protocol:"disabled"`。
+/// `ModelRegistry::list()` 按 id 排序，`deepseek-primary` 排在种子前，所以旧实现
+/// （`list().into_iter().find(...)`）会取到那份未声明的档案 —— 前端 `llm.profiles` 又各自
+/// 读档案自身的 `capability`，两边都表现为「模型没声明思考协议」，滑块被禁用。
+///
+/// 解析规则（与 `ModelRegistry::backfill_seed_capability` 对「未声明」的定义一致）：
+/// 1. 优先返回**显式声明过思考协议**（`protocol != Disabled` 或 `efforts` 非空）的匹配档案；
+/// 2. 都没有声明时返回首个匹配档案的契约（通常是全 disabled，前端据此禁用并说明原因）；
+/// 3. 完全不匹配返回 `None`。
+pub fn resolve_declared_capability(
+    provider: &str,
+    model: &str,
+    base_url: &str,
+) -> Option<ModelCapabilityContract> {
+    let selector = ModelSelector::load().ok()?;
+    resolve_declared_capability_in(selector.registry(), provider, model, base_url)
+}
+
+/// 注册表可注入的 [`resolve_declared_capability`]（单测用，绝不触碰真实 `~/.marguerite`）。
+pub fn resolve_declared_capability_in(
+    registry: &ModelRegistry,
+    provider: &str,
+    model: &str,
+    base_url: &str,
+) -> Option<ModelCapabilityContract> {
+    let mut fallback = None;
+    for profile in registry.list() {
+        if profile.provider != provider || profile.model != model || profile.base_url != base_url {
+            continue;
+        }
+        if fallback.is_none() {
+            fallback = Some(profile.capability.clone());
+        }
+        let thinking = &profile.capability.thinking;
+        if thinking.protocol != ThinkingProtocol::Disabled || !thinking.efforts.is_empty() {
+            return Some(profile.capability.clone());
+        }
+    }
+    fallback
 }
 
 /// 供**会话入口**调用：返回把「用户选择的模型」叠加进 `model` 段之后的配置。
@@ -185,6 +230,18 @@ impl ModelSelector {
     pub fn with_path(path: PathBuf) -> Result<Self> {
         let registry = ModelRegistry::load(&path)?;
         Ok(Self { registry, path })
+    }
+
+    /// 用种子默认值重建，但**保留原路径**（「现有文件损坏 → 备份后重建」专用）。
+    ///
+    /// 不读写磁盘：调用方必须先把损坏内容备份出去，再调用 [`Self::save`] 落盘。
+    /// 历史缺陷：GUI 启动时对 `models.json` 损坏只做了 `.expect()`，用户侧表现为
+    /// 双击闪退且没有任何提示（`models.json` 是用户可手改文件，损坏概率不低）。
+    pub fn recovered_at(path: PathBuf) -> Self {
+        Self {
+            registry: ModelRegistry::with_seeds(),
+            path,
+        }
     }
 
     /// 持久化（写后收紧 0600）
@@ -326,6 +383,11 @@ pub fn profile_from_flags(
         .unwrap_or_else(|| "custom".into());
     let label = flags.get("label").cloned().unwrap_or_else(|| id.clone());
     let api_key = flags.get("api-key").cloned().unwrap_or_default();
+    let wire_api = match flags.get("wire-api") {
+        Some(raw) => crate::model::wire::WireApi::from_key(raw)
+            .ok_or_else(|| anyhow!("未知 wire-api: {raw}（可选 chat / responses）"))?,
+        None => crate::model::wire::WireApi::default(),
+    };
     let kind = match flags.get("kind").map(String::as_str) {
         Some("local") => ProfileKind::Local,
         Some("custom") => ProfileKind::Custom,
@@ -346,13 +408,12 @@ pub fn profile_from_flags(
         tier: ModelTier::Balanced,
         tier_caps: TierCaps::default(),
         tier_caps_declared: false,
-        // CLI `--wire-api` 可显式声明；缺省 chat（与全部内置/本地端点一致）。
-        wire_api: flags
-            .get("wire-api")
-            .and_then(|v| crate::model::wire::WireApi::from_key(v))
-            .unwrap_or_default(),
+        // CLI `--wire-api` 可显式声明；缺省 chat，非法值已在上方响亮拒绝。
+        wire_api,
         // 未声明 → 按 provider/model 名保守识别（见 registry::recognize）。
         capabilities: Default::default(),
+        capability: Default::default(),
+        deprecated: None,
     })
 }
 
@@ -386,6 +447,8 @@ mod tests {
             tier_caps_declared: false,
             wire_api: crate::model::wire::WireApi::Chat,
             capabilities: Default::default(),
+            capability: Default::default(),
+            deprecated: None,
         };
         sel.add(prof).unwrap();
         sel.use_active("local-llama").unwrap();
@@ -417,6 +480,8 @@ mod tests {
             tier_caps_declared: false,
             wire_api: crate::model::wire::WireApi::Chat,
             capabilities: Default::default(),
+            capability: Default::default(),
+            deprecated: None,
         })
         .unwrap();
         sel.use_copilot(Some("cop".into())).unwrap();
@@ -443,6 +508,17 @@ mod tests {
         assert_eq!(p.id, "my-openai");
         assert_eq!(p.kind, ProfileKind::Cloud);
         assert_eq!(p.api_key, "");
+    }
+
+    #[test]
+    fn test_profile_from_flags_rejects_invalid_wire_api() {
+        let mut flags = std::collections::HashMap::new();
+        flags.insert("id".into(), "broken-wire".into());
+        flags.insert("base-url".into(), "https://api.openai.com/v1".into());
+        flags.insert("model".into(), "gpt-4o".into());
+        flags.insert("wire-api".into(), "respones".into());
+        let err = profile_from_flags(&flags).unwrap_err();
+        assert!(err.to_string().contains("wire-api"), "{err}");
     }
 
     /// **生效模型以 models.json 为准**：这是「切换了模型却不生效」的根因修复守卫。
@@ -824,6 +900,8 @@ mod tests {
             tier_caps_declared: false,
             wire_api: crate::model::wire::WireApi::Chat,
             capabilities: Default::default(),
+            capability: Default::default(),
+            deprecated: None,
         })
         .unwrap();
         sel.use_active("mine").unwrap();
@@ -882,5 +960,120 @@ mod tests {
         assert_eq!(added, 0);
         assert_eq!(sel.registry().profiles.len(), before);
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    fn capability_profile(id: &str, capability: ModelCapabilityContract) -> ModelProfile {
+        ModelProfile {
+            id: id.into(),
+            label: id.into(),
+            provider: "deepseek".into(),
+            base_url: "https://api.deepseek.com".into(),
+            api_key: String::new(),
+            api_key_env: String::new(),
+            model: "deepseek-v4-flash".into(),
+            kind: ProfileKind::Cloud,
+            builtin: false,
+            temperature: 0.7,
+            max_tokens: 4096,
+            tier: ModelTier::Balanced,
+            tier_caps: TierCaps::default(),
+            tier_caps_declared: false,
+            wire_api: crate::model::wire::WireApi::Chat,
+            capabilities: Default::default(),
+            capability,
+            deprecated: None,
+        }
+    }
+
+    fn declared_effort_contract() -> ModelCapabilityContract {
+        use crate::model::capability_contract::{ThinkingCapability, ThinkingEffortMapping};
+        let mut efforts = std::collections::BTreeMap::new();
+        efforts.insert(
+            "normal".to_string(),
+            ThinkingEffortMapping {
+                effort: Some("low".into()),
+                budget_tokens: None,
+            },
+        );
+        efforts.insert(
+            "deep".to_string(),
+            ThinkingEffortMapping {
+                effort: Some("medium".into()),
+                budget_tokens: None,
+            },
+        );
+        ModelCapabilityContract {
+            thinking: ThinkingCapability {
+                protocol: ThinkingProtocol::ReasoningEffort,
+                efforts,
+                ..Default::default()
+            },
+            ..Default::default()
+        }
+    }
+
+    /// 本机形态复现：自建 `deepseek-primary` 与种子 `deepseek-v4-flash` 三要素相同，
+    /// 前者未声明、且 `list()` 按 id 排在前面。解析必须取到**已声明**的那份，
+    /// 否则前端禁用滑块、后端也不发 effort —— 正是「滑杆是玩具」的根因。
+    #[test]
+    fn resolve_declared_capability_prefers_declared_over_earlier_disabled() {
+        let mut reg = ModelRegistry::default();
+        reg.upsert(capability_profile(
+            "deepseek-primary",
+            ModelCapabilityContract::default(),
+        ));
+        let declared = declared_effort_contract();
+        reg.upsert(capability_profile("deepseek-v4-flash", declared.clone()));
+
+        let got = resolve_declared_capability_in(
+            &reg,
+            "deepseek",
+            "deepseek-v4-flash",
+            "https://api.deepseek.com",
+        )
+        .expect("同三要素必须命中档案");
+        assert_eq!(
+            got, declared,
+            "必须返回已声明契约，而不是排序更靠前的 protocol=disabled 档案"
+        );
+        assert!(got
+            .thinking
+            .supports(crate::model::thinking::ThinkingEffort::Deep));
+    }
+
+    /// 都未声明时仍返回首个匹配档案的契约（前端据此禁用并解释原因），
+    /// 三要素完全不匹配则返回 `None`（不臆造能力）。
+    #[test]
+    fn resolve_declared_capability_falls_back_to_disabled_and_none_when_unmatched() {
+        let mut reg = ModelRegistry::default();
+        reg.upsert(capability_profile(
+            "aaa-custom",
+            ModelCapabilityContract::default(),
+        ));
+        reg.upsert(capability_profile(
+            "bbb-custom",
+            ModelCapabilityContract::default(),
+        ));
+
+        let got = resolve_declared_capability_in(
+            &reg,
+            "deepseek",
+            "deepseek-v4-flash",
+            "https://api.deepseek.com",
+        )
+        .expect("都未声明时仍应返回档案契约以供前端说明原因");
+        assert_eq!(got.thinking.protocol, ThinkingProtocol::Disabled);
+        assert!(got.thinking.efforts.is_empty());
+
+        assert!(
+            resolve_declared_capability_in(
+                &reg,
+                "deepseek",
+                "deepseek-v4-flash",
+                "https://other.example",
+            )
+            .is_none(),
+            "base_url 不同不得误命中"
+        );
     }
 }

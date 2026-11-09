@@ -37,7 +37,7 @@ export function useFreshTaskDraft() {
 
   function confirmMaterializedProjectTask(sessionKey: string, workspaceId?: string | null) {
     const optimisticWorkspaceId = materializedWorkspaceBySession.value[sessionKey]
-    if (!optimisticWorkspaceId || !workspaceId) return
+    if (!optimisticWorkspaceId || !workspaceId || optimisticWorkspaceId !== workspaceId) return
     const { [sessionKey]: _confirmed, ...remaining } = materializedWorkspaceBySession.value
     materializedWorkspaceBySession.value = remaining
   }

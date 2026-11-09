@@ -123,6 +123,27 @@ describe('useSetupCatalog privacy settings', () => {
     app.unmount()
   })
 
+  it('treats a resolved ok:false safe patch as a failed save without a success toast', async () => {
+    rpcCall.mockImplementation(async (method: string) => {
+      if (method === 'onboarding.catalog') return {}
+      if (method === 'onboarding.status') return {}
+      if (method === 'channels.status') return { channels: [] }
+      if (method === 'config.get') return { privacy: { disable_network_observability: false } }
+      if (method === 'config.effective') return { fields: {} }
+      if (method === 'config.patch.safe') return { ok: false, error: 'privacy disk blocked' }
+      throw new Error(`Unexpected RPC method: ${method}`)
+    })
+    const { api, app } = await mountCatalog()
+    api.setDisableNetworkObservability(true)
+
+    expect(await api.savePrivacy()).toBe(false)
+
+    expect(api.sectionDirty('privacy')).toBe(true)
+    expect(pushToast).toHaveBeenCalledWith('Save failed: privacy disk blocked', { tone: 'danger' })
+    expect(pushToast).not.toHaveBeenCalledWith('Privacy saved.')
+    app.unmount()
+  })
+
   it('keeps the privacy intent visible when dirty-bar privacy save fails alongside another section', async () => {
     const configQueue = [
       { privacy: { disable_network_observability: false }, naming: { enabled: false } },
@@ -1407,6 +1428,33 @@ describe('useSetupCatalog model strategy IA', () => {
     )
     expect(api.modelStrategyPanel.value.single.model).toBe('deepseek/deepseek-v4-pro')
     expect(api.sectionDirty('modelStrategy')).toBe(false)
+    app.unmount()
+  })
+
+  it('keeps a fixed-model draft dirty when config.patch resolves ok:false', async () => {
+    rpcCall.mockImplementation(async (method: string) => {
+      if (method === 'onboarding.catalog') return {}
+      if (method === 'onboarding.status') return {}
+      if (method === 'channels.status') return { channels: [] }
+      if (method === 'config.get') {
+        return {
+          llm: { provider: 'openrouter', model: 'openrouter/auto' },
+          squilla_router: { enabled: false },
+          llm_ensemble: { enabled: false },
+        }
+      }
+      if (method === 'onboarding.models.discover') return { ok: false, source: 'none', models: [] }
+      if (method === 'config.effective') return { fields: {} }
+      if (method === 'config.patch') return { ok: false, error: 'model disk blocked' }
+      throw new Error(`Unexpected RPC method: ${method}`)
+    })
+    const { api, app } = await mountCatalog()
+    api.setFixedModel('deepseek/deepseek-v4-pro')
+
+    expect(await api.saveModelStrategy()).toBe(false)
+
+    expect(api.sectionDirty('modelStrategy')).toBe(true)
+    expect(pushToast).toHaveBeenCalledWith('Save failed: model disk blocked', { tone: 'danger' })
     app.unmount()
   })
 

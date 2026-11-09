@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use super::DevIntent;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct TemplateInput {
     pub goal: String,
     pub intent: Option<DevIntent>,

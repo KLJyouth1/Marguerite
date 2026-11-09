@@ -304,11 +304,16 @@ pub fn evaluate(cards: &[Card]) -> HandValue {
             }
         }
         (2, 2) => {
-            let mut kickers: Vec<u8> = groups.iter().filter(|x| x.0 == 1).map(|x| x.1).collect();
-            kickers.sort_unstable_by(|a, b| b.cmp(a));
+            // 第三对也是踢脚候选，不能只从单张里挑。
+            let kicker = groups
+                .iter()
+                .filter(|x| x.1 != g(0) && x.1 != g(1))
+                .map(|x| x.1)
+                .max()
+                .unwrap_or(0);
             HandValue {
                 category: 2,
-                tie: [g(0), g(1), kickers.first().copied().unwrap_or(0), 0, 0],
+                tie: [g(0), g(1), kicker, 0, 0],
             }
         }
         (2, _) => {
@@ -394,6 +399,9 @@ pub struct Player {
     pub street_committed: i64,
     pub folded: bool,
     pub all_in: bool,
+    /// 本街是否已经完成一次动作；盲注不算主动行动，旧数据默认 false。
+    #[serde(default)]
+    pub has_acted: bool,
     pub hole: [Option<Card>; 2],
     pub is_human: bool,
 }
@@ -408,6 +416,7 @@ impl Player {
             street_committed: 0,
             folded: false,
             all_in: false,
+            has_acted: false,
             hole: [None, None],
             is_human,
         }
@@ -481,6 +490,12 @@ impl PokerRoom {
 
     /// 发牌并开局：清空上局状态、盲注、发底牌、预留公共牌、定位行动
     pub fn start_hand(&mut self, rng: &mut LcgRng) -> Result<(), String> {
+        if self.small_blind < 0 || self.big_blind < 0 {
+            return Err("盲注不得为负数".into());
+        }
+        if self.players.iter().any(|player| player.tokens < 0) {
+            return Err("玩家 Token 不得为负数".into());
+        }
         if self.players.len() < 2 {
             return Err("至少需要 2 名玩家".into());
         }
@@ -493,6 +508,7 @@ impl PokerRoom {
             p.street_committed = 0;
             p.folded = false;
             p.all_in = false;
+            p.has_acted = false;
         }
         self.board.clear();
         self.pending_board.clear();
@@ -543,6 +559,9 @@ impl PokerRoom {
         self.min_raise = self.big_blind;
         self.current_seat = (bb_seat + 1) % n;
         self.started = true;
+        if !self.active(&self.players[self.current_seat as usize]) {
+            self.advance();
+        }
         Ok(())
     }
 
@@ -553,6 +572,9 @@ impl PokerRoom {
         action: ActionKind,
         amount: Option<i64>,
     ) -> Result<(), String> {
+        if !self.started {
+            return Err("牌局尚未开始".into());
+        }
         if self.hand_over {
             return Err("本手已结束".into());
         }
@@ -625,6 +647,7 @@ impl PokerRoom {
             }
         }
 
+        self.players[idx].has_acted = true;
         self.advance();
         Ok(())
     }
@@ -642,15 +665,23 @@ impl PokerRoom {
             return;
         }
 
-        let betting_done = self
+        // 未弃牌且未全下（还能行动）的玩家数
+        let can_bet = alive.iter().filter(|&&i| !self.players[i].all_in).count();
+        let amounts_settled = self
             .players
             .iter()
             .filter(|p| self.not_folded(p))
             .all(|p| p.all_in || p.street_committed == self.street_high);
+        let actions_settled = self
+            .players
+            .iter()
+            .filter(|p| self.not_folded(p))
+            .all(|p| p.all_in || p.has_acted);
+        // 多人轮次必须人人行动过，大盲也不能因注额相等而被跳过；
+        // 只剩一人可行动且无需跟注时，则无需强迫其做一次空动作。
+        let betting_done = amounts_settled && (can_bet <= 1 || actions_settled);
 
         if betting_done {
-            // 未弃牌且未全下（还能行动）的玩家数
-            let can_bet = alive.iter().filter(|&&i| !self.players[i].all_in).count();
             if can_bet <= 1 {
                 // 无人能再下注 → 直接发完剩余公共牌并摊牌（全下跑板）
                 self.run_out_board();
@@ -707,6 +738,7 @@ impl PokerRoom {
         self.street = street;
         for p in &mut self.players {
             p.street_committed = 0;
+            p.has_acted = false;
         }
         self.street_high = 0;
         self.current_seat = self.first_active_after_dealer();
@@ -781,7 +813,13 @@ impl PokerRoom {
     }
 
     fn compute_side_pots(&self, alive: &[usize]) -> Vec<Pot> {
-        let mut levels: Vec<i64> = alive.iter().map(|&i| self.players[i].committed).collect();
+        // 弃牌玩家只失去获奖资格，不会撤回已经投入底池的筹码。
+        let mut levels: Vec<i64> = self
+            .players
+            .iter()
+            .map(|player| player.committed)
+            .filter(|committed| *committed > 0)
+            .collect();
         levels.sort_unstable();
         levels.dedup();
 
@@ -797,9 +835,10 @@ impl PokerRoom {
                 .filter(|&&i| self.players[i].committed >= level)
                 .map(|&i| i as Seat)
                 .collect();
-            let contributors = alive
+            let contributors = self
+                .players
                 .iter()
-                .filter(|&&i| self.players[i].committed >= level)
+                .filter(|player| player.committed >= level)
                 .count() as i64;
             let amount = diff * contributors;
             if amount > 0 {
@@ -862,6 +901,9 @@ impl PokerHub {
         let room = self.rooms.get_mut(room_id).ok_or("房间不存在")?;
         if room.started {
             return Err("牌局已开始，不能加入".into());
+        }
+        if tokens < 0 {
+            return Err("玩家 Token 不得为负数".into());
         }
         Ok(room.add_player(name, tokens, is_human))
     }
@@ -979,6 +1021,14 @@ mod tests {
     }
 
     #[test]
+    fn third_pair_can_be_the_two_pair_kicker() {
+        let three_pairs = cards("As Ah Kc Kd Qh Qs 2c");
+        let value = evaluate(&three_pairs);
+        assert_eq!(value.category, 2);
+        assert_eq!(value.tie[2], Rank::Queen as u8);
+    }
+
+    #[test]
     fn wheel_straight_detected() {
         let wheel = cards("Ah 2d 3c 4s 5h");
         assert_eq!(evaluate(&wheel).category, 4);
@@ -1010,6 +1060,63 @@ mod tests {
         assert_eq!(room.players[2].committed, 2);
         assert_eq!(room.street_high, 2);
         assert_eq!(room.pending_board.len(), 5);
+    }
+
+    #[test]
+    fn folded_players_chips_remain_in_the_showdown_pot() {
+        let mut hub = PokerHub::new();
+        let rid = hub.create_room("t".into(), 1, 2);
+        hub.join_room(&rid, "A".into(), 100, true).unwrap();
+        hub.join_room(&rid, "B".into(), 100, false).unwrap();
+        hub.join_room(&rid, "C".into(), 100, false).unwrap();
+        hub.start_room(&rid).unwrap();
+        hub.act(&rid, 0, ActionKind::Call, None).unwrap();
+        hub.act(&rid, 1, ActionKind::Call, None).unwrap();
+        hub.act(&rid, 2, ActionKind::Fold, None).unwrap();
+        for _ in 0..3 {
+            hub.act(&rid, 1, ActionKind::Check, None).unwrap();
+            hub.act(&rid, 0, ActionKind::Check, None).unwrap();
+        }
+        let room = hub.room(&rid).unwrap();
+        assert!(room.hand_over);
+        assert_eq!(room.pots.iter().map(|pot| pot.amount).sum::<i64>(), 6);
+        assert_eq!(room.players.iter().map(|p| p.tokens).sum::<i64>(), 300);
+    }
+
+    #[test]
+    fn invalid_blinds_and_negative_bankrolls_are_rejected() {
+        let mut hub = PokerHub::new();
+        let rid = hub.create_room("t".into(), -1, 2);
+        hub.join_room(&rid, "A".into(), 100, true).unwrap();
+        hub.join_room(&rid, "B".into(), 100, false).unwrap();
+        assert!(hub.start_room(&rid).is_err());
+
+        let rid = hub.create_room("t2".into(), 1, 2);
+        assert!(hub.join_room(&rid, "A".into(), -100, true).is_err());
+    }
+
+    #[test]
+    fn actions_are_rejected_before_the_hand_starts() {
+        let mut hub = PokerHub::new();
+        let rid = hub.create_room("t".into(), 1, 2);
+        hub.join_room(&rid, "A".into(), 100, true).unwrap();
+        hub.join_room(&rid, "B".into(), 100, false).unwrap();
+        assert!(hub.act(&rid, 0, ActionKind::Fold, None).is_err());
+    }
+
+    #[test]
+    fn short_small_blind_all_in_does_not_require_a_zero_chip_action() {
+        let mut hub = PokerHub::new();
+        let rid = hub.create_room("t".into(), 1, 2);
+        hub.join_room(&rid, "A".into(), 100, true).unwrap();
+        hub.join_room(&rid, "B".into(), 1, false).unwrap();
+        hub.start_room(&rid).unwrap();
+        let room = hub.room(&rid).unwrap();
+        assert!(
+            room.hand_over,
+            "唯一还能行动的玩家已无需跟注，应直接跑板摊牌"
+        );
+        assert_eq!(room.board.len(), 5);
     }
 
     #[test]

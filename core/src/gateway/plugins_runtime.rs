@@ -147,6 +147,8 @@ pub struct PluginRuntime {
     pub container: ServiceContainer,
     pub last_order: Vec<String>,
     pub last_error: Option<String>,
+    /// 初始注册表读取/解析失败；存在时禁止任何写操作覆盖原文件。
+    registry_load_error: Option<String>,
 }
 
 impl PluginRuntime {
@@ -167,9 +169,12 @@ impl PluginRuntime {
         let registry_path = registry_path.as_ref().to_path_buf();
         let mut loader = PluginLoader::create(&root);
         let mut last_error: Option<String> = None;
+        let mut registry_load_error = None;
 
         if let Err(e) = loader.load_registry_file(&registry_path) {
-            last_error = Some(format!("加载注册表失败：{e}"));
+            let message = format!("加载注册表失败：{e}");
+            registry_load_error = Some(message.clone());
+            last_error = Some(message);
         }
         // 发现 managed symlink（只改内存注册表；显式写操作才落盘）
         if let Err(e) = loader.discover(true) {
@@ -188,6 +193,7 @@ impl PluginRuntime {
             container: ServiceContainer::new(),
             last_order: Vec::new(),
             last_error,
+            registry_load_error,
         };
         // 声明式清单补建：`resources/plugins/manifests` 里已装配的插件
         // 也必须可启停，否则「热启停」在真实安装版上没有任何可操作对象。
@@ -289,12 +295,24 @@ impl PluginRuntime {
         Ok(order)
     }
 
+    fn ensure_registry_writable(&self) -> Result<(), String> {
+        match &self.registry_load_error {
+            Some(e) => Err(format!(
+                "{e}；为避免用不完整状态覆盖 {}，本次写操作已拒绝",
+                self.registry_path.display()
+            )),
+            None => Ok(()),
+        }
+    }
+
     /// 热启用/停用：改写注册表 → 落盘 → 整体重跑 DI。失败回滚。
     pub fn set_enabled(&mut self, name: &str, enabled: bool) -> Result<ToggleOutcome, ToggleError> {
         let name = name.trim();
         if name.is_empty() {
             return Err(ToggleError::NotFound(String::new()));
         }
+        self.ensure_registry_writable()
+            .map_err(ToggleError::Persist)?;
         if !self.loader.registry.entries.contains_key(name) {
             return Err(ToggleError::NotFound(name.to_string()));
         }
@@ -334,11 +352,15 @@ impl PluginRuntime {
                 op: "toggle",
             }),
             Err(e) => {
-                // 重载失败：回滚标记并重新落盘 + 恢复旧加载结果
+                // 重载失败：回滚标记并重新落盘 + 恢复旧加载结果；回滚本身失败也必须可见。
                 self.loader.registry.set_enabled(name, before);
-                let _ = self.loader.save_registry_file(&self.registry_path);
-                let _ = self.reload_all_internal();
-                Err(ToggleError::Load(e.to_string()))
+                let persist = self.loader.save_registry_file(&self.registry_path).err();
+                let reload = self.reload_all_internal().err();
+                Err(ToggleError::Load(rollback_message(
+                    e.to_string(),
+                    persist,
+                    reload,
+                )))
             }
         }
     }
@@ -384,6 +406,7 @@ impl PluginRuntime {
         &mut self,
         entry: crate::plugins::di::PluginRegistryEntry,
     ) -> Result<Vec<String>, String> {
+        self.ensure_registry_writable()?;
         let previous = self.loader.registry.entries.get(&entry.name).cloned();
         let name = entry.name.clone();
         self.loader.registry.upsert(entry);
@@ -395,9 +418,13 @@ impl PluginRuntime {
             Ok(order) => Ok(order),
             Err(e) => {
                 self.restore_registry_entry(&name, previous);
-                let _ = self.loader.save_registry_file(&self.registry_path);
-                let _ = self.reload_all_internal();
-                Err(format!("注册后重新加载失败：{e}"))
+                let persist = self.loader.save_registry_file(&self.registry_path).err();
+                let reload = self.reload_all_internal().err();
+                Err(rollback_message(
+                    format!("注册后重新加载失败：{e}"),
+                    persist,
+                    reload,
+                ))
             }
         }
     }
@@ -432,6 +459,8 @@ impl PluginRuntime {
         if name.is_empty() {
             return Err(RemoveError::NotFound(String::new()));
         }
+        self.ensure_registry_writable()
+            .map_err(RemoveError::Persist)?;
         let registered = self.loader.registry.entries.contains_key(name);
         let manifest_path = manifest_dir
             .map(|dir| dir.join(format!("{name}.plugin.json")))
@@ -452,9 +481,12 @@ impl PluginRuntime {
             return Err(RemoveError::InUse(name.to_string(), dependents));
         }
 
-        let manifest_raw = manifest_path
-            .as_ref()
-            .and_then(|p| std::fs::read_to_string(p).ok());
+        let manifest_raw = match &manifest_path {
+            Some(path) => Some(std::fs::read_to_string(path).map_err(|e| {
+                RemoveError::Io(format!("读取待删除清单 {} 失败：{e}", path.display()))
+            })?),
+            None => None,
+        };
         let mut removed_manifest = false;
         if let Some(path) = &manifest_path {
             if let Err(e) = remove_file_forgiving(path) {
@@ -466,13 +498,19 @@ impl PluginRuntime {
         let previous_entry = self.loader.registry.entries.remove(name);
         let removed_registry = previous_entry.is_some();
         if let Err(e) = self.loader.save_registry_file(&self.registry_path) {
-            self.restore_removed(
-                name,
-                manifest_path.as_deref(),
-                &manifest_raw,
-                previous_entry,
-            );
-            return Err(RemoveError::Persist(e.to_string()));
+            let restore = self
+                .restore_removed(
+                    name,
+                    manifest_path.as_deref(),
+                    &manifest_raw,
+                    previous_entry,
+                )
+                .err();
+            let mut message = e.to_string();
+            if let Some(restore) = restore {
+                message.push_str(&format!("；恢复待删除清单失败：{restore}"));
+            }
+            return Err(RemoveError::Persist(message));
         }
 
         match self.reload_all_internal() {
@@ -483,32 +521,46 @@ impl PluginRuntime {
                 order,
             }),
             Err(e) => {
-                self.restore_removed(
-                    name,
-                    manifest_path.as_deref(),
-                    &manifest_raw,
-                    previous_entry,
-                );
-                let _ = self.loader.save_registry_file(&self.registry_path);
-                let _ = self.reload_all_internal();
-                Err(RemoveError::Load(e.to_string()))
+                let restore = self
+                    .restore_removed(
+                        name,
+                        manifest_path.as_deref(),
+                        &manifest_raw,
+                        previous_entry,
+                    )
+                    .err();
+                let persist = self.loader.save_registry_file(&self.registry_path).err();
+                let reload = self.reload_all_internal().err();
+                let mut message = rollback_message(e.to_string(), persist, reload);
+                if let Some(restore) = restore {
+                    message.push_str(&format!("；恢复待删除清单失败：{restore}"));
+                }
+                Err(RemoveError::Load(message))
             }
         }
     }
 
-    /// 删除失败时的回滚：恢复清单原文与注册表条目（尽力而为，不掩盖原始错误）。
+    /// 删除失败时的回滚：恢复清单原文与注册表条目，并返回恢复失败原因。
     fn restore_removed(
         &mut self,
         name: &str,
         manifest_path: Option<&Path>,
         manifest_raw: &Option<String>,
         previous_entry: Option<crate::plugins::di::PluginRegistryEntry>,
-    ) {
+    ) -> Result<(), String> {
+        let mut errors = Vec::new();
         if let (Some(path), Some(raw)) = (manifest_path, manifest_raw.as_ref()) {
-            let _ = std::fs::write(path, raw);
+            if let Err(e) = std::fs::write(path, raw) {
+                errors.push(format!("写回 {} 失败：{e}", path.display()));
+            }
         }
         if let Some(entry) = previous_entry {
             self.loader.registry.entries.insert(name.to_string(), entry);
+        }
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(errors.join("；"))
         }
     }
 
@@ -646,6 +698,7 @@ impl PluginRuntime {
                 "symlinks": managed.symlinks,
                 "localFallback": managed.local,
                 "brokenLinks": managed.broken,
+                "errors": managed.errors,
             },
             "registry": {
                 "entries": registry.entries.len(),
@@ -667,6 +720,20 @@ impl PluginRuntime {
             "lastError": self.last_error,
         })
     }
+}
+
+fn rollback_message(
+    mut primary: String,
+    persist: Option<anyhow::Error>,
+    reload: Option<anyhow::Error>,
+) -> String {
+    if let Some(e) = persist {
+        primary.push_str(&format!("；回滚注册表落盘失败：{e}"));
+    }
+    if let Some(e) = reload {
+        primary.push_str(&format!("；回滚 DI 重载失败：{e}"));
+    }
+    primary
 }
 
 /// 删除文件：Windows 上安装包清单可能带只读属性，先清只读再删。
@@ -705,6 +772,7 @@ struct ManagedScan {
     symlinks: usize,
     local: usize,
     broken: Vec<String>,
+    errors: Vec<Value>,
 }
 
 fn scan_managed(dir: &Path) -> ManagedScan {
@@ -713,17 +781,45 @@ fn scan_managed(dir: &Path) -> ManagedScan {
         symlinks: 0,
         local: 0,
         broken: Vec::new(),
+        errors: Vec::new(),
     };
-    let Ok(rd) = std::fs::read_dir(dir) else {
-        return scan;
+    let rd = match std::fs::read_dir(dir) {
+        Ok(rd) => rd,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return scan,
+        Err(e) => {
+            scan.errors.push(json!({
+                "path": dir.display().to_string(),
+                "reason": format!("managed-dir-unreadable: {e}"),
+            }));
+            return scan;
+        }
     };
-    for entry in rd.flatten() {
+    for entry in rd {
+        let entry = match entry {
+            Ok(entry) => entry,
+            Err(e) => {
+                scan.errors.push(json!({
+                    "path": dir.display().to_string(),
+                    "reason": format!("managed-entry-unreadable: {e}"),
+                }));
+                continue;
+            }
+        };
         let name = entry.file_name().to_string_lossy().to_string();
         if name.starts_with('.') {
             continue;
         }
         scan.total += 1;
-        let is_symlink = entry.file_type().map(|ft| ft.is_symlink()).unwrap_or(false);
+        let is_symlink = match entry.file_type() {
+            Ok(ft) => ft.is_symlink(),
+            Err(e) => {
+                scan.errors.push(json!({
+                    "path": entry.path().display().to_string(),
+                    "reason": format!("managed-entry-type-unreadable: {e}"),
+                }));
+                continue;
+            }
+        };
         if is_symlink {
             scan.symlinks += 1;
             if std::fs::read_link(entry.path()).is_err() {
@@ -751,7 +847,17 @@ fn scan_manifests(dir: Option<&Path>) -> (Vec<PluginManifest>, Vec<Value>) {
     };
     let mut out = Vec::new();
     let mut skipped = Vec::new();
-    for entry in rd.flatten() {
+    for entry in rd {
+        let entry = match entry {
+            Ok(entry) => entry,
+            Err(e) => {
+                skipped.push(json!({
+                    "path": dir.display().to_string(),
+                    "reason": format!("manifest-entry-unreadable: {e}"),
+                }));
+                continue;
+            }
+        };
         let path = entry.path();
         let name = path
             .file_name()
@@ -780,7 +886,7 @@ fn scan_manifests(dir: Option<&Path>) -> (Vec<PluginManifest>, Vec<Value>) {
 }
 
 /// 当前注册表里被停用的插件名（供 `plugins.status` 只读过滤，不初始化运行时）。
-pub fn disabled_names_from(path: &Path) -> HashSet<String> {
+pub fn disabled_names_from(path: &Path) -> Result<HashSet<String>, String> {
     PluginRegistryFile::load(path)
         .map(|r| {
             r.entries
@@ -789,7 +895,7 @@ pub fn disabled_names_from(path: &Path) -> HashSet<String> {
                 .map(|e| e.name)
                 .collect()
         })
-        .unwrap_or_default()
+        .map_err(|e| format!("读取插件注册表 {} 失败：{e}", path.display()))
 }
 
 /// 进程级默认插件根目录（**用户可写**）。
@@ -955,9 +1061,49 @@ mod tests {
         let (root, registry) = temp_root("disabled");
         seed(&registry, "on", true);
         seed(&registry, "off", false);
-        let names = disabled_names_from(&registry);
+        let names = disabled_names_from(&registry).unwrap();
         assert!(names.contains("off"));
         assert!(!names.contains("on"));
+        std::fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
+    fn disabled_names_from_rejects_corrupt_registry() {
+        let (root, registry) = temp_root("corrupt-registry");
+        std::fs::write(&registry, b"{ not json").unwrap();
+        let err = disabled_names_from(&registry).expect_err("损坏注册表不得变成空停用集合");
+        assert!(err.contains("registry.json"));
+        std::fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
+    fn corrupt_registry_blocks_all_mutations_without_overwriting_source() {
+        let (root, registry) = temp_root("corrupt-registry-writes");
+        let original = b"{ not json";
+        std::fs::write(&registry, original).unwrap();
+        let mut rt = PluginRuntime::open_without_seed(&root, &registry);
+        assert_eq!(
+            rt.set_enabled("any", true).unwrap_err().code(),
+            "PLUGIN_PERSIST_FAILED"
+        );
+        let entry = PluginRegistryEntry {
+            name: "any".to_string(),
+            version: "1.0.0".to_string(),
+            entry: root.join("managed").join("any"),
+            enabled: true,
+            depends_on: vec![],
+            source: "market".to_string(),
+            declarative: true,
+        };
+        assert!(rt
+            .register_installed(entry)
+            .unwrap_err()
+            .contains("本次写操作已拒绝"));
+        assert_eq!(
+            rt.remove("any", None).unwrap_err().code(),
+            "PLUGIN_PERSIST_FAILED"
+        );
+        assert_eq!(std::fs::read(&registry).unwrap(), original.as_slice());
         std::fs::remove_dir_all(root).ok();
     }
 
@@ -970,6 +1116,13 @@ mod tests {
         let scan = scan_managed(&managed);
         assert_eq!(scan.total, 1);
         assert_eq!(scan.local, 1);
+        assert!(scan.errors.is_empty());
+
+        let not_a_dir = root.join("not-a-dir");
+        std::fs::write(&not_a_dir, b"x").unwrap();
+        let scan = scan_managed(&not_a_dir);
+        assert_eq!(scan.total, 0);
+        assert_eq!(scan.errors.len(), 1, "目录读取失败必须进入 errors");
         std::fs::remove_dir_all(root).ok();
     }
 
@@ -1050,6 +1203,28 @@ mod tests {
         assert!(out.removed_registry);
         assert!(!manifests.join("gone.plugin.json").exists());
         assert!(!rt.loader.registry.entries.contains_key("gone"));
+        std::fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
+    fn remove_refuses_unreadable_manifest_before_deleting_anything() {
+        let (root, registry) = temp_root("remove-unreadable");
+        seed(&registry, "bad-utf8", true);
+        let manifests = root.join("manifests");
+        std::fs::create_dir_all(&manifests).unwrap();
+        let manifest = manifests.join("bad-utf8.plugin.json");
+        std::fs::write(&manifest, [0xff, 0xfe, 0xfd]).unwrap();
+        let mut rt = PluginRuntime::open_without_seed(&root, &registry);
+
+        let err = rt.remove("bad-utf8", Some(&manifests)).unwrap_err();
+        assert_eq!(err.code(), "PLUGIN_IO_FAILED");
+        assert!(err.message().contains("读取待删除清单"));
+        assert!(manifest.exists(), "读取失败时不得继续删除原清单");
+        assert!(rt.loader.registry.entries.contains_key("bad-utf8"));
+        assert!(PluginRegistryFile::load(&registry)
+            .unwrap()
+            .entries
+            .contains_key("bad-utf8"));
         std::fs::remove_dir_all(root).ok();
     }
 

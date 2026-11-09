@@ -205,8 +205,11 @@ def _resolve_provider_from_config() -> tuple[str | None, str | None, str | None,
 
         if provider_name and model:
             return (provider_name, model, api_key, base_url)
-    except Exception:
-        pass
+    except Exception as exc:  # noqa: BLE001 - preserve the environment fallback, but expose why it was needed
+        _log.warning(
+            "meta_skill_fill_slots.config_resolution_failed",
+            error_type=type(exc).__name__,
+        )
     return (None, None, None, None)
 
 

@@ -1,0 +1,1340 @@
+{
+  "schema_version": 1,
+  "stack": "webui",
+  "source_inputs": [
+    "webui/package-lock.json"
+  ],
+  "resolution_note": "包含直接与传递依赖；dev/optional 标记原样保留，不靠 node_modules 补猜许可证。",
+  "lockfile": {
+    "path": "webui/package-lock.json",
+    "sha256": "9527c085e285272851ad28a0c8339494ee2ae7e0c16b6a71ee1bc68da1634073"
+  },
+  "package_count": 166,
+  "unknown_license_count": 5,
+  "packages": [
+    {
+      "name": "@babel/helper-string-parser",
+      "version": "7.29.7",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@babel/helper-string-parser/-/helper-string-parser-7.29.7.tgz",
+      "lockfile_path": "node_modules/@babel/helper-string-parser"
+    },
+    {
+      "name": "@babel/helper-validator-identifier",
+      "version": "7.29.7",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@babel/helper-validator-identifier/-/helper-validator-identifier-7.29.7.tgz",
+      "lockfile_path": "node_modules/@babel/helper-validator-identifier"
+    },
+    {
+      "name": "@babel/parser",
+      "version": "7.29.9",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@babel/parser/-/parser-7.29.9.tgz",
+      "lockfile_path": "node_modules/@babel/parser"
+    },
+    {
+      "name": "@babel/types",
+      "version": "7.29.8",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@babel/types/-/types-7.29.8.tgz",
+      "lockfile_path": "node_modules/@babel/types"
+    },
+    {
+      "name": "@codemirror/autocomplete",
+      "version": "6.20.4",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@codemirror/autocomplete/-/autocomplete-6.20.4.tgz",
+      "lockfile_path": "node_modules/@codemirror/autocomplete"
+    },
+    {
+      "name": "@codemirror/commands",
+      "version": "6.11.1",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@codemirror/commands/-/commands-6.11.1.tgz",
+      "lockfile_path": "node_modules/@codemirror/commands"
+    },
+    {
+      "name": "@codemirror/lang-css",
+      "version": "6.3.1",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@codemirror/lang-css/-/lang-css-6.3.1.tgz",
+      "lockfile_path": "node_modules/@codemirror/lang-css"
+    },
+    {
+      "name": "@codemirror/lang-html",
+      "version": "6.4.12",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@codemirror/lang-html/-/lang-html-6.4.12.tgz",
+      "lockfile_path": "node_modules/@codemirror/lang-html"
+    },
+    {
+      "name": "@codemirror/lang-javascript",
+      "version": "6.2.5",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@codemirror/lang-javascript/-/lang-javascript-6.2.5.tgz",
+      "lockfile_path": "node_modules/@codemirror/lang-javascript"
+    },
+    {
+      "name": "@codemirror/lang-json",
+      "version": "6.0.2",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@codemirror/lang-json/-/lang-json-6.0.2.tgz",
+      "lockfile_path": "node_modules/@codemirror/lang-json"
+    },
+    {
+      "name": "@codemirror/lang-markdown",
+      "version": "6.5.2",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@codemirror/lang-markdown/-/lang-markdown-6.5.2.tgz",
+      "lockfile_path": "node_modules/@codemirror/lang-markdown"
+    },
+    {
+      "name": "@codemirror/lang-python",
+      "version": "6.2.1",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@codemirror/lang-python/-/lang-python-6.2.1.tgz",
+      "lockfile_path": "node_modules/@codemirror/lang-python"
+    },
+    {
+      "name": "@codemirror/lang-rust",
+      "version": "6.0.2",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@codemirror/lang-rust/-/lang-rust-6.0.2.tgz",
+      "lockfile_path": "node_modules/@codemirror/lang-rust"
+    },
+    {
+      "name": "@codemirror/lang-yaml",
+      "version": "6.1.3",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@codemirror/lang-yaml/-/lang-yaml-6.1.3.tgz",
+      "lockfile_path": "node_modules/@codemirror/lang-yaml"
+    },
+    {
+      "name": "@codemirror/language",
+      "version": "6.13.1",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@codemirror/language/-/language-6.13.1.tgz",
+      "lockfile_path": "node_modules/@codemirror/language"
+    },
+    {
+      "name": "@codemirror/lint",
+      "version": "6.9.7",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@codemirror/lint/-/lint-6.9.7.tgz",
+      "lockfile_path": "node_modules/@codemirror/lint"
+    },
+    {
+      "name": "@codemirror/search",
+      "version": "6.7.2",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@codemirror/search/-/search-6.7.2.tgz",
+      "lockfile_path": "node_modules/@codemirror/search"
+    },
+    {
+      "name": "@codemirror/state",
+      "version": "6.7.6",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@codemirror/state/-/state-6.7.6.tgz",
+      "lockfile_path": "node_modules/@codemirror/state"
+    },
+    {
+      "name": "@codemirror/streamparser",
+      "version": "6.0.0",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@codemirror/streamparser/-/streamparser-6.0.0.tgz",
+      "lockfile_path": "node_modules/@codemirror/streamparser"
+    },
+    {
+      "name": "@codemirror/view",
+      "version": "6.43.15",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@codemirror/view/-/view-6.43.15.tgz",
+      "lockfile_path": "node_modules/@codemirror/view"
+    },
+    {
+      "name": "@dimforge/rapier3d-compat",
+      "version": "0.12.0",
+      "license": "Apache-2.0",
+      "source": "https://registry.npmmirror.com/@dimforge/rapier3d-compat/-/rapier3d-compat-0.12.0.tgz",
+      "lockfile_path": "node_modules/@dimforge/rapier3d-compat"
+    },
+    {
+      "name": "@intlify/core-base",
+      "version": "11.4.16",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@intlify/core-base/-/core-base-11.4.16.tgz",
+      "lockfile_path": "node_modules/@intlify/core-base"
+    },
+    {
+      "name": "@intlify/devtools-types",
+      "version": "11.4.16",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@intlify/devtools-types/-/devtools-types-11.4.16.tgz",
+      "lockfile_path": "node_modules/@intlify/devtools-types"
+    },
+    {
+      "name": "@intlify/message-compiler",
+      "version": "11.4.16",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@intlify/message-compiler/-/message-compiler-11.4.16.tgz",
+      "lockfile_path": "node_modules/@intlify/message-compiler"
+    },
+    {
+      "name": "@intlify/shared",
+      "version": "11.4.16",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@intlify/shared/-/shared-11.4.16.tgz",
+      "lockfile_path": "node_modules/@intlify/shared"
+    },
+    {
+      "name": "@jridgewell/sourcemap-codec",
+      "version": "1.5.5",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@jridgewell/sourcemap-codec/-/sourcemap-codec-1.5.5.tgz",
+      "lockfile_path": "node_modules/@jridgewell/sourcemap-codec"
+    },
+    {
+      "name": "@lezer/common",
+      "version": "1.5.4",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@lezer/common/-/common-1.5.4.tgz",
+      "lockfile_path": "node_modules/@lezer/common"
+    },
+    {
+      "name": "@lezer/css",
+      "version": "1.3.9",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@lezer/css/-/css-1.3.9.tgz",
+      "lockfile_path": "node_modules/@lezer/css"
+    },
+    {
+      "name": "@lezer/highlight",
+      "version": "1.2.5",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@lezer/highlight/-/highlight-1.2.5.tgz",
+      "lockfile_path": "node_modules/@lezer/highlight"
+    },
+    {
+      "name": "@lezer/html",
+      "version": "1.3.13",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@lezer/html/-/html-1.3.13.tgz",
+      "lockfile_path": "node_modules/@lezer/html"
+    },
+    {
+      "name": "@lezer/javascript",
+      "version": "1.5.6",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@lezer/javascript/-/javascript-1.5.6.tgz",
+      "lockfile_path": "node_modules/@lezer/javascript"
+    },
+    {
+      "name": "@lezer/json",
+      "version": "1.0.3",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@lezer/json/-/json-1.0.3.tgz",
+      "lockfile_path": "node_modules/@lezer/json"
+    },
+    {
+      "name": "@lezer/lr",
+      "version": "1.4.11",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@lezer/lr/-/lr-1.4.11.tgz",
+      "lockfile_path": "node_modules/@lezer/lr"
+    },
+    {
+      "name": "@lezer/markdown",
+      "version": "1.8.1",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@lezer/markdown/-/markdown-1.8.1.tgz",
+      "lockfile_path": "node_modules/@lezer/markdown"
+    },
+    {
+      "name": "@lezer/python",
+      "version": "1.1.19",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@lezer/python/-/python-1.1.19.tgz",
+      "lockfile_path": "node_modules/@lezer/python"
+    },
+    {
+      "name": "@lezer/rust",
+      "version": "1.0.3",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@lezer/rust/-/rust-1.0.3.tgz",
+      "lockfile_path": "node_modules/@lezer/rust"
+    },
+    {
+      "name": "@lezer/yaml",
+      "version": "1.0.4",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@lezer/yaml/-/yaml-1.0.4.tgz",
+      "lockfile_path": "node_modules/@lezer/yaml"
+    },
+    {
+      "name": "@marijn/find-cluster-break",
+      "version": "1.0.4",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@marijn/find-cluster-break/-/find-cluster-break-1.0.4.tgz",
+      "lockfile_path": "node_modules/@marijn/find-cluster-break"
+    },
+    {
+      "name": "@oxc-project/types",
+      "version": "0.154.0",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@oxc-project/types/-/types-0.154.0.tgz",
+      "lockfile_path": "node_modules/@oxc-project/types",
+      "dev": true
+    },
+    {
+      "name": "@playwright/test",
+      "version": "1.60.0",
+      "license": "Apache-2.0",
+      "source": "https://registry.npmjs.org/@playwright/test/-/test-1.60.0.tgz",
+      "lockfile_path": "node_modules/@playwright/test",
+      "dev": true
+    },
+    {
+      "name": "@rolldown/binding-android-arm-eabi",
+      "version": "1.2.14",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@rolldown/binding-android-arm-eabi/-/binding-android-arm-eabi-1.2.14.tgz",
+      "lockfile_path": "node_modules/@rolldown/binding-android-arm-eabi",
+      "dev": true,
+      "optional": true
+    },
+    {
+      "name": "@rolldown/binding-android-arm64",
+      "version": "1.2.14",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@rolldown/binding-android-arm64/-/binding-android-arm64-1.2.14.tgz",
+      "lockfile_path": "node_modules/@rolldown/binding-android-arm64",
+      "dev": true,
+      "optional": true
+    },
+    {
+      "name": "@rolldown/binding-darwin-arm64",
+      "version": "1.2.14",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@rolldown/binding-darwin-arm64/-/binding-darwin-arm64-1.2.14.tgz",
+      "lockfile_path": "node_modules/@rolldown/binding-darwin-arm64",
+      "dev": true,
+      "optional": true
+    },
+    {
+      "name": "@rolldown/binding-darwin-x64",
+      "version": "1.2.14",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@rolldown/binding-darwin-x64/-/binding-darwin-x64-1.2.14.tgz",
+      "lockfile_path": "node_modules/@rolldown/binding-darwin-x64",
+      "dev": true,
+      "optional": true
+    },
+    {
+      "name": "@rolldown/binding-freebsd-x64",
+      "version": "1.2.14",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@rolldown/binding-freebsd-x64/-/binding-freebsd-x64-1.2.14.tgz",
+      "lockfile_path": "node_modules/@rolldown/binding-freebsd-x64",
+      "dev": true,
+      "optional": true
+    },
+    {
+      "name": "@rolldown/binding-linux-arm-gnueabihf",
+      "version": "1.2.14",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@rolldown/binding-linux-arm-gnueabihf/-/binding-linux-arm-gnueabihf-1.2.14.tgz",
+      "lockfile_path": "node_modules/@rolldown/binding-linux-arm-gnueabihf",
+      "dev": true,
+      "optional": true
+    },
+    {
+      "name": "@rolldown/binding-linux-arm64-gnu",
+      "version": "1.2.14",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@rolldown/binding-linux-arm64-gnu/-/binding-linux-arm64-gnu-1.2.14.tgz",
+      "lockfile_path": "node_modules/@rolldown/binding-linux-arm64-gnu",
+      "dev": true,
+      "optional": true
+    },
+    {
+      "name": "@rolldown/binding-linux-arm64-musl",
+      "version": "1.2.14",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@rolldown/binding-linux-arm64-musl/-/binding-linux-arm64-musl-1.2.14.tgz",
+      "lockfile_path": "node_modules/@rolldown/binding-linux-arm64-musl",
+      "dev": true,
+      "optional": true
+    },
+    {
+      "name": "@rolldown/binding-linux-ppc64-gnu",
+      "version": "1.2.14",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@rolldown/binding-linux-ppc64-gnu/-/binding-linux-ppc64-gnu-1.2.14.tgz",
+      "lockfile_path": "node_modules/@rolldown/binding-linux-ppc64-gnu",
+      "dev": true,
+      "optional": true
+    },
+    {
+      "name": "@rolldown/binding-linux-s390x-gnu",
+      "version": "1.2.14",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@rolldown/binding-linux-s390x-gnu/-/binding-linux-s390x-gnu-1.2.14.tgz",
+      "lockfile_path": "node_modules/@rolldown/binding-linux-s390x-gnu",
+      "dev": true,
+      "optional": true
+    },
+    {
+      "name": "@rolldown/binding-linux-x64-gnu",
+      "version": "1.2.14",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@rolldown/binding-linux-x64-gnu/-/binding-linux-x64-gnu-1.2.14.tgz",
+      "lockfile_path": "node_modules/@rolldown/binding-linux-x64-gnu",
+      "dev": true,
+      "optional": true
+    },
+    {
+      "name": "@rolldown/binding-linux-x64-musl",
+      "version": "1.2.14",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@rolldown/binding-linux-x64-musl/-/binding-linux-x64-musl-1.2.14.tgz",
+      "lockfile_path": "node_modules/@rolldown/binding-linux-x64-musl",
+      "dev": true,
+      "optional": true
+    },
+    {
+      "name": "@rolldown/binding-openharmony-arm64",
+      "version": "1.2.14",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@rolldown/binding-openharmony-arm64/-/binding-openharmony-arm64-1.2.14.tgz",
+      "lockfile_path": "node_modules/@rolldown/binding-openharmony-arm64",
+      "dev": true,
+      "optional": true
+    },
+    {
+      "name": "@rolldown/binding-win32-arm64-msvc",
+      "version": "1.2.14",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@rolldown/binding-win32-arm64-msvc/-/binding-win32-arm64-msvc-1.2.14.tgz",
+      "lockfile_path": "node_modules/@rolldown/binding-win32-arm64-msvc",
+      "dev": true,
+      "optional": true
+    },
+    {
+      "name": "@rolldown/binding-win32-x64-msvc",
+      "version": "1.2.14",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@rolldown/binding-win32-x64-msvc/-/binding-win32-x64-msvc-1.2.14.tgz",
+      "lockfile_path": "node_modules/@rolldown/binding-win32-x64-msvc",
+      "dev": true,
+      "optional": true
+    },
+    {
+      "name": "@rolldown/pluginutils",
+      "version": "1.0.1",
+      "license": "UNKNOWN",
+      "source": "https://registry.npmjs.org/@rolldown/pluginutils/-/pluginutils-1.0.1.tgz",
+      "lockfile_path": "node_modules/@rolldown/pluginutils",
+      "dev": true
+    },
+    {
+      "name": "@standard-schema/spec",
+      "version": "1.1.0",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@standard-schema/spec/-/spec-1.1.0.tgz",
+      "lockfile_path": "node_modules/@standard-schema/spec",
+      "dev": true
+    },
+    {
+      "name": "@tweenjs/tween.js",
+      "version": "23.1.3",
+      "license": "MIT",
+      "source": "https://registry.npmmirror.com/@tweenjs/tween.js/-/tween.js-23.1.3.tgz",
+      "lockfile_path": "node_modules/@tweenjs/tween.js"
+    },
+    {
+      "name": "@types/chai",
+      "version": "5.2.3",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@types/chai/-/chai-5.2.3.tgz",
+      "lockfile_path": "node_modules/@types/chai",
+      "dev": true
+    },
+    {
+      "name": "@types/deep-eql",
+      "version": "4.0.2",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@types/deep-eql/-/deep-eql-4.0.2.tgz",
+      "lockfile_path": "node_modules/@types/deep-eql",
+      "dev": true
+    },
+    {
+      "name": "@types/dompurify",
+      "version": "3.0.5",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@types/dompurify/-/dompurify-3.0.5.tgz",
+      "lockfile_path": "node_modules/@types/dompurify"
+    },
+    {
+      "name": "@types/estree",
+      "version": "1.0.9",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@types/estree/-/estree-1.0.9.tgz",
+      "lockfile_path": "node_modules/@types/estree",
+      "dev": true
+    },
+    {
+      "name": "@types/node",
+      "version": "26.0.1",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@types/node/-/node-26.0.1.tgz",
+      "lockfile_path": "node_modules/@types/node",
+      "dev": true
+    },
+    {
+      "name": "@types/stats.js",
+      "version": "0.17.4",
+      "license": "MIT",
+      "source": "https://registry.npmmirror.com/@types/stats.js/-/stats.js-0.17.4.tgz",
+      "lockfile_path": "node_modules/@types/stats.js"
+    },
+    {
+      "name": "@types/three",
+      "version": "0.185.4",
+      "license": "MIT",
+      "source": "https://registry.npmmirror.com/@types/three/-/three-0.185.4.tgz",
+      "lockfile_path": "node_modules/@types/three"
+    },
+    {
+      "name": "@types/trusted-types",
+      "version": "2.0.7",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@types/trusted-types/-/trusted-types-2.0.7.tgz",
+      "lockfile_path": "node_modules/@types/trusted-types"
+    },
+    {
+      "name": "@types/webxr",
+      "version": "0.5.24",
+      "license": "MIT",
+      "source": "https://registry.npmmirror.com/@types/webxr/-/webxr-0.5.24.tgz",
+      "lockfile_path": "node_modules/@types/webxr"
+    },
+    {
+      "name": "@types/whatwg-mimetype",
+      "version": "3.0.2",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@types/whatwg-mimetype/-/whatwg-mimetype-3.0.2.tgz",
+      "lockfile_path": "node_modules/@types/whatwg-mimetype",
+      "dev": true
+    },
+    {
+      "name": "@types/ws",
+      "version": "8.18.1",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@types/ws/-/ws-8.18.1.tgz",
+      "lockfile_path": "node_modules/@types/ws",
+      "dev": true
+    },
+    {
+      "name": "@vitejs/plugin-vue",
+      "version": "6.0.7",
+      "license": "UNKNOWN",
+      "source": "https://registry.npmjs.org/@vitejs/plugin-vue/-/plugin-vue-6.0.7.tgz",
+      "lockfile_path": "node_modules/@vitejs/plugin-vue",
+      "dev": true
+    },
+    {
+      "name": "@vitest/expect",
+      "version": "4.1.12",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@vitest/expect/-/expect-4.1.12.tgz",
+      "lockfile_path": "node_modules/@vitest/expect",
+      "dev": true
+    },
+    {
+      "name": "@vitest/mocker",
+      "version": "4.1.12",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@vitest/mocker/-/mocker-4.1.12.tgz",
+      "lockfile_path": "node_modules/@vitest/mocker",
+      "dev": true
+    },
+    {
+      "name": "@vitest/pretty-format",
+      "version": "4.1.12",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@vitest/pretty-format/-/pretty-format-4.1.12.tgz",
+      "lockfile_path": "node_modules/@vitest/pretty-format",
+      "dev": true
+    },
+    {
+      "name": "@vitest/runner",
+      "version": "4.1.12",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@vitest/runner/-/runner-4.1.12.tgz",
+      "lockfile_path": "node_modules/@vitest/runner",
+      "dev": true
+    },
+    {
+      "name": "@vitest/snapshot",
+      "version": "4.1.12",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@vitest/snapshot/-/snapshot-4.1.12.tgz",
+      "lockfile_path": "node_modules/@vitest/snapshot",
+      "dev": true
+    },
+    {
+      "name": "@vitest/spy",
+      "version": "4.1.12",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@vitest/spy/-/spy-4.1.12.tgz",
+      "lockfile_path": "node_modules/@vitest/spy",
+      "dev": true
+    },
+    {
+      "name": "@vitest/utils",
+      "version": "4.1.12",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@vitest/utils/-/utils-4.1.12.tgz",
+      "lockfile_path": "node_modules/@vitest/utils",
+      "dev": true
+    },
+    {
+      "name": "@volar/language-core",
+      "version": "2.4.28",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@volar/language-core/-/language-core-2.4.28.tgz",
+      "lockfile_path": "node_modules/@volar/language-core",
+      "dev": true
+    },
+    {
+      "name": "@volar/source-map",
+      "version": "2.4.28",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@volar/source-map/-/source-map-2.4.28.tgz",
+      "lockfile_path": "node_modules/@volar/source-map",
+      "dev": true
+    },
+    {
+      "name": "@volar/typescript",
+      "version": "2.4.28",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@volar/typescript/-/typescript-2.4.28.tgz",
+      "lockfile_path": "node_modules/@volar/typescript",
+      "dev": true
+    },
+    {
+      "name": "@vue/compiler-core",
+      "version": "3.5.43",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@vue/compiler-core/-/compiler-core-3.5.43.tgz",
+      "lockfile_path": "node_modules/@vue/compiler-core"
+    },
+    {
+      "name": "@vue/compiler-dom",
+      "version": "3.5.43",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@vue/compiler-dom/-/compiler-dom-3.5.43.tgz",
+      "lockfile_path": "node_modules/@vue/compiler-dom"
+    },
+    {
+      "name": "@vue/compiler-sfc",
+      "version": "3.5.43",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@vue/compiler-sfc/-/compiler-sfc-3.5.43.tgz",
+      "lockfile_path": "node_modules/@vue/compiler-sfc"
+    },
+    {
+      "name": "@vue/compiler-ssr",
+      "version": "3.5.43",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@vue/compiler-ssr/-/compiler-ssr-3.5.43.tgz",
+      "lockfile_path": "node_modules/@vue/compiler-ssr"
+    },
+    {
+      "name": "@vue/devtools-api",
+      "version": "6.6.4",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@vue/devtools-api/-/devtools-api-6.6.4.tgz",
+      "lockfile_path": "node_modules/@vue/devtools-api"
+    },
+    {
+      "name": "@vue/language-core",
+      "version": "3.3.9",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@vue/language-core/-/language-core-3.3.9.tgz",
+      "lockfile_path": "node_modules/@vue/language-core",
+      "dev": true
+    },
+    {
+      "name": "@vue/reactivity",
+      "version": "3.5.43",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@vue/reactivity/-/reactivity-3.5.43.tgz",
+      "lockfile_path": "node_modules/@vue/reactivity"
+    },
+    {
+      "name": "@vue/runtime-core",
+      "version": "3.5.43",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@vue/runtime-core/-/runtime-core-3.5.43.tgz",
+      "lockfile_path": "node_modules/@vue/runtime-core"
+    },
+    {
+      "name": "@vue/runtime-dom",
+      "version": "3.5.43",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@vue/runtime-dom/-/runtime-dom-3.5.43.tgz",
+      "lockfile_path": "node_modules/@vue/runtime-dom"
+    },
+    {
+      "name": "@vue/server-renderer",
+      "version": "3.5.43",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@vue/server-renderer/-/server-renderer-3.5.43.tgz",
+      "lockfile_path": "node_modules/@vue/server-renderer"
+    },
+    {
+      "name": "@vue/shared",
+      "version": "3.5.43",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@vue/shared/-/shared-3.5.43.tgz",
+      "lockfile_path": "node_modules/@vue/shared"
+    },
+    {
+      "name": "alien-signals",
+      "version": "3.2.1",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/alien-signals/-/alien-signals-3.2.1.tgz",
+      "lockfile_path": "node_modules/alien-signals",
+      "dev": true
+    },
+    {
+      "name": "assertion-error",
+      "version": "2.0.1",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/assertion-error/-/assertion-error-2.0.1.tgz",
+      "lockfile_path": "node_modules/assertion-error",
+      "dev": true
+    },
+    {
+      "name": "axe-core",
+      "version": "4.13.0",
+      "license": "MPL-2.0",
+      "source": "https://registry.npmjs.org/axe-core/-/axe-core-4.13.0.tgz",
+      "lockfile_path": "node_modules/axe-core",
+      "dev": true
+    },
+    {
+      "name": "buffer-image-size",
+      "version": "0.6.4",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/buffer-image-size/-/buffer-image-size-0.6.4.tgz",
+      "lockfile_path": "node_modules/buffer-image-size",
+      "dev": true
+    },
+    {
+      "name": "chai",
+      "version": "6.3.0",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/chai/-/chai-6.3.0.tgz",
+      "lockfile_path": "node_modules/chai",
+      "dev": true
+    },
+    {
+      "name": "commander",
+      "version": "15.0.0",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/commander/-/commander-15.0.0.tgz",
+      "lockfile_path": "node_modules/commander"
+    },
+    {
+      "name": "convert-source-map",
+      "version": "2.0.0",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/convert-source-map/-/convert-source-map-2.0.0.tgz",
+      "lockfile_path": "node_modules/convert-source-map",
+      "dev": true
+    },
+    {
+      "name": "crelt",
+      "version": "1.0.7",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/crelt/-/crelt-1.0.7.tgz",
+      "lockfile_path": "node_modules/crelt"
+    },
+    {
+      "name": "csstype",
+      "version": "3.2.3",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/csstype/-/csstype-3.2.3.tgz",
+      "lockfile_path": "node_modules/csstype"
+    },
+    {
+      "name": "detect-libc",
+      "version": "2.1.2",
+      "license": "Apache-2.0",
+      "source": "https://registry.npmjs.org/detect-libc/-/detect-libc-2.1.2.tgz",
+      "lockfile_path": "node_modules/detect-libc",
+      "dev": true
+    },
+    {
+      "name": "dompurify",
+      "version": "3.4.17",
+      "license": "(MPL-2.0 OR Apache-2.0)",
+      "source": "https://registry.npmjs.org/dompurify/-/dompurify-3.4.17.tgz",
+      "lockfile_path": "node_modules/dompurify"
+    },
+    {
+      "name": "entities",
+      "version": "7.0.1",
+      "license": "BSD-2-Clause",
+      "source": "https://registry.npmjs.org/entities/-/entities-7.0.1.tgz",
+      "lockfile_path": "node_modules/entities"
+    },
+    {
+      "name": "es-module-lexer",
+      "version": "2.1.0",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/es-module-lexer/-/es-module-lexer-2.1.0.tgz",
+      "lockfile_path": "node_modules/es-module-lexer",
+      "dev": true
+    },
+    {
+      "name": "estree-walker",
+      "version": "2.0.2",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/estree-walker/-/estree-walker-2.0.2.tgz",
+      "lockfile_path": "node_modules/estree-walker"
+    },
+    {
+      "name": "estree-walker",
+      "version": "3.0.3",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/estree-walker/-/estree-walker-3.0.3.tgz",
+      "lockfile_path": "node_modules/@vitest/mocker/node_modules/estree-walker",
+      "dev": true
+    },
+    {
+      "name": "expect-type",
+      "version": "1.3.0",
+      "license": "Apache-2.0",
+      "source": "https://registry.npmjs.org/expect-type/-/expect-type-1.3.0.tgz",
+      "lockfile_path": "node_modules/expect-type",
+      "dev": true
+    },
+    {
+      "name": "fdir",
+      "version": "6.5.0",
+      "license": "UNKNOWN",
+      "source": "https://registry.npmjs.org/fdir/-/fdir-6.5.0.tgz",
+      "lockfile_path": "node_modules/fdir",
+      "dev": true
+    },
+    {
+      "name": "fflate",
+      "version": "0.8.3",
+      "license": "MIT",
+      "source": "https://registry.npmmirror.com/fflate/-/fflate-0.8.3.tgz",
+      "lockfile_path": "node_modules/fflate"
+    },
+    {
+      "name": "fsevents",
+      "version": "2.3.2",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/fsevents/-/fsevents-2.3.2.tgz",
+      "lockfile_path": "node_modules/playwright/node_modules/fsevents",
+      "dev": true,
+      "optional": true
+    },
+    {
+      "name": "fsevents",
+      "version": "2.3.3",
+      "license": "UNKNOWN",
+      "source": "https://registry.npmjs.org/fsevents/-/fsevents-2.3.3.tgz",
+      "lockfile_path": "node_modules/fsevents",
+      "dev": true,
+      "optional": true
+    },
+    {
+      "name": "happy-dom",
+      "version": "21.0.4",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/happy-dom/-/happy-dom-21.0.4.tgz",
+      "lockfile_path": "node_modules/happy-dom",
+      "dev": true
+    },
+    {
+      "name": "highlight.js",
+      "version": "11.11.1",
+      "license": "BSD-3-Clause",
+      "source": "https://registry.npmjs.org/highlight.js/-/highlight.js-11.11.1.tgz",
+      "lockfile_path": "node_modules/highlight.js"
+    },
+    {
+      "name": "html-to-image",
+      "version": "1.11.13",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/html-to-image/-/html-to-image-1.11.13.tgz",
+      "lockfile_path": "node_modules/html-to-image"
+    },
+    {
+      "name": "katex",
+      "version": "0.19.0",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/katex/-/katex-0.19.0.tgz",
+      "lockfile_path": "node_modules/katex"
+    },
+    {
+      "name": "lightningcss",
+      "version": "1.33.0",
+      "license": "MPL-2.0",
+      "source": "https://registry.npmjs.org/lightningcss/-/lightningcss-1.33.0.tgz",
+      "lockfile_path": "node_modules/lightningcss",
+      "dev": true
+    },
+    {
+      "name": "lightningcss-android-arm64",
+      "version": "1.33.0",
+      "license": "MPL-2.0",
+      "source": "https://registry.npmjs.org/lightningcss-android-arm64/-/lightningcss-android-arm64-1.33.0.tgz",
+      "lockfile_path": "node_modules/lightningcss-android-arm64",
+      "dev": true,
+      "optional": true
+    },
+    {
+      "name": "lightningcss-darwin-arm64",
+      "version": "1.33.0",
+      "license": "MPL-2.0",
+      "source": "https://registry.npmjs.org/lightningcss-darwin-arm64/-/lightningcss-darwin-arm64-1.33.0.tgz",
+      "lockfile_path": "node_modules/lightningcss-darwin-arm64",
+      "dev": true,
+      "optional": true
+    },
+    {
+      "name": "lightningcss-darwin-x64",
+      "version": "1.33.0",
+      "license": "MPL-2.0",
+      "source": "https://registry.npmjs.org/lightningcss-darwin-x64/-/lightningcss-darwin-x64-1.33.0.tgz",
+      "lockfile_path": "node_modules/lightningcss-darwin-x64",
+      "dev": true,
+      "optional": true
+    },
+    {
+      "name": "lightningcss-freebsd-x64",
+      "version": "1.33.0",
+      "license": "MPL-2.0",
+      "source": "https://registry.npmjs.org/lightningcss-freebsd-x64/-/lightningcss-freebsd-x64-1.33.0.tgz",
+      "lockfile_path": "node_modules/lightningcss-freebsd-x64",
+      "dev": true,
+      "optional": true
+    },
+    {
+      "name": "lightningcss-linux-arm-gnueabihf",
+      "version": "1.33.0",
+      "license": "MPL-2.0",
+      "source": "https://registry.npmjs.org/lightningcss-linux-arm-gnueabihf/-/lightningcss-linux-arm-gnueabihf-1.33.0.tgz",
+      "lockfile_path": "node_modules/lightningcss-linux-arm-gnueabihf",
+      "dev": true,
+      "optional": true
+    },
+    {
+      "name": "lightningcss-linux-arm64-gnu",
+      "version": "1.33.0",
+      "license": "MPL-2.0",
+      "source": "https://registry.npmjs.org/lightningcss-linux-arm64-gnu/-/lightningcss-linux-arm64-gnu-1.33.0.tgz",
+      "lockfile_path": "node_modules/lightningcss-linux-arm64-gnu",
+      "dev": true,
+      "optional": true
+    },
+    {
+      "name": "lightningcss-linux-arm64-musl",
+      "version": "1.33.0",
+      "license": "MPL-2.0",
+      "source": "https://registry.npmjs.org/lightningcss-linux-arm64-musl/-/lightningcss-linux-arm64-musl-1.33.0.tgz",
+      "lockfile_path": "node_modules/lightningcss-linux-arm64-musl",
+      "dev": true,
+      "optional": true
+    },
+    {
+      "name": "lightningcss-linux-x64-gnu",
+      "version": "1.33.0",
+      "license": "MPL-2.0",
+      "source": "https://registry.npmjs.org/lightningcss-linux-x64-gnu/-/lightningcss-linux-x64-gnu-1.33.0.tgz",
+      "lockfile_path": "node_modules/lightningcss-linux-x64-gnu",
+      "dev": true,
+      "optional": true
+    },
+    {
+      "name": "lightningcss-linux-x64-musl",
+      "version": "1.33.0",
+      "license": "MPL-2.0",
+      "source": "https://registry.npmjs.org/lightningcss-linux-x64-musl/-/lightningcss-linux-x64-musl-1.33.0.tgz",
+      "lockfile_path": "node_modules/lightningcss-linux-x64-musl",
+      "dev": true,
+      "optional": true
+    },
+    {
+      "name": "lightningcss-win32-arm64-msvc",
+      "version": "1.33.0",
+      "license": "MPL-2.0",
+      "source": "https://registry.npmjs.org/lightningcss-win32-arm64-msvc/-/lightningcss-win32-arm64-msvc-1.33.0.tgz",
+      "lockfile_path": "node_modules/lightningcss-win32-arm64-msvc",
+      "dev": true,
+      "optional": true
+    },
+    {
+      "name": "lightningcss-win32-x64-msvc",
+      "version": "1.33.0",
+      "license": "MPL-2.0",
+      "source": "https://registry.npmjs.org/lightningcss-win32-x64-msvc/-/lightningcss-win32-x64-msvc-1.33.0.tgz",
+      "lockfile_path": "node_modules/lightningcss-win32-x64-msvc",
+      "dev": true,
+      "optional": true
+    },
+    {
+      "name": "magic-string",
+      "version": "0.30.21",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/magic-string/-/magic-string-0.30.21.tgz",
+      "lockfile_path": "node_modules/magic-string"
+    },
+    {
+      "name": "marked",
+      "version": "18.0.4",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/marked/-/marked-18.0.4.tgz",
+      "lockfile_path": "node_modules/marked"
+    },
+    {
+      "name": "meshoptimizer",
+      "version": "1.1.1",
+      "license": "MIT",
+      "source": "https://registry.npmmirror.com/meshoptimizer/-/meshoptimizer-1.1.1.tgz",
+      "lockfile_path": "node_modules/meshoptimizer"
+    },
+    {
+      "name": "muggle-string",
+      "version": "0.4.1",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/muggle-string/-/muggle-string-0.4.1.tgz",
+      "lockfile_path": "node_modules/muggle-string",
+      "dev": true
+    },
+    {
+      "name": "nanoid",
+      "version": "3.3.20",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/nanoid/-/nanoid-3.3.20.tgz",
+      "lockfile_path": "node_modules/nanoid"
+    },
+    {
+      "name": "obug",
+      "version": "2.1.3",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/obug/-/obug-2.1.3.tgz",
+      "lockfile_path": "node_modules/obug",
+      "dev": true
+    },
+    {
+      "name": "path-browserify",
+      "version": "1.0.1",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/path-browserify/-/path-browserify-1.0.1.tgz",
+      "lockfile_path": "node_modules/path-browserify",
+      "dev": true
+    },
+    {
+      "name": "pathe",
+      "version": "2.0.3",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/pathe/-/pathe-2.0.3.tgz",
+      "lockfile_path": "node_modules/pathe",
+      "dev": true
+    },
+    {
+      "name": "picocolors",
+      "version": "1.1.1",
+      "license": "ISC",
+      "source": "https://registry.npmjs.org/picocolors/-/picocolors-1.1.1.tgz",
+      "lockfile_path": "node_modules/picocolors"
+    },
+    {
+      "name": "picomatch",
+      "version": "4.0.7",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/picomatch/-/picomatch-4.0.7.tgz",
+      "lockfile_path": "node_modules/picomatch",
+      "dev": true
+    },
+    {
+      "name": "pinia",
+      "version": "2.3.1",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/pinia/-/pinia-2.3.1.tgz",
+      "lockfile_path": "node_modules/pinia"
+    },
+    {
+      "name": "playwright",
+      "version": "1.60.0",
+      "license": "Apache-2.0",
+      "source": "https://registry.npmjs.org/playwright/-/playwright-1.60.0.tgz",
+      "lockfile_path": "node_modules/playwright",
+      "dev": true
+    },
+    {
+      "name": "playwright-core",
+      "version": "1.60.0",
+      "license": "Apache-2.0",
+      "source": "https://registry.npmjs.org/playwright-core/-/playwright-core-1.60.0.tgz",
+      "lockfile_path": "node_modules/playwright-core",
+      "dev": true
+    },
+    {
+      "name": "postcss",
+      "version": "8.5.31",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/postcss/-/postcss-8.5.31.tgz",
+      "lockfile_path": "node_modules/postcss"
+    },
+    {
+      "name": "rolldown",
+      "version": "1.2.14",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/rolldown/-/rolldown-1.2.14.tgz",
+      "lockfile_path": "node_modules/rolldown",
+      "dev": true
+    },
+    {
+      "name": "siginfo",
+      "version": "2.0.0",
+      "license": "ISC",
+      "source": "https://registry.npmjs.org/siginfo/-/siginfo-2.0.0.tgz",
+      "lockfile_path": "node_modules/siginfo",
+      "dev": true
+    },
+    {
+      "name": "source-map-js",
+      "version": "1.2.2",
+      "license": "BSD-3-Clause",
+      "source": "https://registry.npmjs.org/source-map-js/-/source-map-js-1.2.2.tgz",
+      "lockfile_path": "node_modules/source-map-js"
+    },
+    {
+      "name": "stackback",
+      "version": "0.0.2",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/stackback/-/stackback-0.0.2.tgz",
+      "lockfile_path": "node_modules/stackback",
+      "dev": true
+    },
+    {
+      "name": "std-env",
+      "version": "4.1.0",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/std-env/-/std-env-4.1.0.tgz",
+      "lockfile_path": "node_modules/std-env",
+      "dev": true
+    },
+    {
+      "name": "style-mod",
+      "version": "4.1.4",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/style-mod/-/style-mod-4.1.4.tgz",
+      "lockfile_path": "node_modules/style-mod"
+    },
+    {
+      "name": "three",
+      "version": "0.185.1",
+      "license": "MIT",
+      "source": "https://registry.npmmirror.com/three/-/three-0.185.1.tgz",
+      "lockfile_path": "node_modules/three"
+    },
+    {
+      "name": "tinybench",
+      "version": "2.9.0",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/tinybench/-/tinybench-2.9.0.tgz",
+      "lockfile_path": "node_modules/tinybench",
+      "dev": true
+    },
+    {
+      "name": "tinyexec",
+      "version": "1.2.4",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/tinyexec/-/tinyexec-1.2.4.tgz",
+      "lockfile_path": "node_modules/tinyexec",
+      "dev": true
+    },
+    {
+      "name": "tinyglobby",
+      "version": "0.2.17",
+      "license": "UNKNOWN",
+      "source": "https://registry.npmjs.org/tinyglobby/-/tinyglobby-0.2.17.tgz",
+      "lockfile_path": "node_modules/tinyglobby",
+      "dev": true
+    },
+    {
+      "name": "tinyrainbow",
+      "version": "3.2.0",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/tinyrainbow/-/tinyrainbow-3.2.0.tgz",
+      "lockfile_path": "node_modules/tinyrainbow",
+      "dev": true
+    },
+    {
+      "name": "typescript",
+      "version": "5.9.3",
+      "license": "Apache-2.0",
+      "source": "https://registry.npmjs.org/typescript/-/typescript-5.9.3.tgz",
+      "lockfile_path": "node_modules/typescript"
+    },
+    {
+      "name": "undici-types",
+      "version": "8.3.0",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/undici-types/-/undici-types-8.3.0.tgz",
+      "lockfile_path": "node_modules/undici-types",
+      "dev": true
+    },
+    {
+      "name": "vite",
+      "version": "8.3.5",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/vite/-/vite-8.3.5.tgz",
+      "lockfile_path": "node_modules/vite",
+      "dev": true
+    },
+    {
+      "name": "vitest",
+      "version": "4.1.12",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/vitest/-/vitest-4.1.12.tgz",
+      "lockfile_path": "node_modules/vitest",
+      "dev": true
+    },
+    {
+      "name": "vscode-uri",
+      "version": "3.1.0",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/vscode-uri/-/vscode-uri-3.1.0.tgz",
+      "lockfile_path": "node_modules/vscode-uri",
+      "dev": true
+    },
+    {
+      "name": "vue",
+      "version": "3.5.43",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/vue/-/vue-3.5.43.tgz",
+      "lockfile_path": "node_modules/vue"
+    },
+    {
+      "name": "vue-demi",
+      "version": "0.14.10",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/vue-demi/-/vue-demi-0.14.10.tgz",
+      "lockfile_path": "node_modules/vue-demi"
+    },
+    {
+      "name": "vue-i18n",
+      "version": "11.4.16",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/vue-i18n/-/vue-i18n-11.4.16.tgz",
+      "lockfile_path": "node_modules/vue-i18n"
+    },
+    {
+      "name": "vue-router",
+      "version": "4.6.4",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/vue-router/-/vue-router-4.6.4.tgz",
+      "lockfile_path": "node_modules/vue-router"
+    },
+    {
+      "name": "vue-tsc",
+      "version": "3.3.9",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/vue-tsc/-/vue-tsc-3.3.9.tgz",
+      "lockfile_path": "node_modules/vue-tsc",
+      "dev": true
+    },
+    {
+      "name": "w3c-keyname",
+      "version": "2.2.8",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/w3c-keyname/-/w3c-keyname-2.2.8.tgz",
+      "lockfile_path": "node_modules/w3c-keyname"
+    },
+    {
+      "name": "whatwg-mimetype",
+      "version": "3.0.0",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/whatwg-mimetype/-/whatwg-mimetype-3.0.0.tgz",
+      "lockfile_path": "node_modules/whatwg-mimetype",
+      "dev": true
+    },
+    {
+      "name": "why-is-node-running",
+      "version": "2.3.0",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/why-is-node-running/-/why-is-node-running-2.3.0.tgz",
+      "lockfile_path": "node_modules/why-is-node-running",
+      "dev": true
+    },
+    {
+      "name": "ws",
+      "version": "8.21.0",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/ws/-/ws-8.21.0.tgz",
+      "lockfile_path": "node_modules/ws",
+      "dev": true
+    }
+  ],
+  "unknown_licenses": [
+    {
+      "name": "@rolldown/pluginutils",
+      "version": "1.0.1",
+      "license": "UNKNOWN",
+      "source": "https://registry.npmjs.org/@rolldown/pluginutils/-/pluginutils-1.0.1.tgz",
+      "lockfile_path": "node_modules/@rolldown/pluginutils",
+      "dev": true,
+      "reason": "权威元数据未提供可确定的许可证"
+    },
+    {
+      "name": "@vitejs/plugin-vue",
+      "version": "6.0.7",
+      "license": "UNKNOWN",
+      "source": "https://registry.npmjs.org/@vitejs/plugin-vue/-/plugin-vue-6.0.7.tgz",
+      "lockfile_path": "node_modules/@vitejs/plugin-vue",
+      "dev": true,
+      "reason": "权威元数据未提供可确定的许可证"
+    },
+    {
+      "name": "fdir",
+      "version": "6.5.0",
+      "license": "UNKNOWN",
+      "source": "https://registry.npmjs.org/fdir/-/fdir-6.5.0.tgz",
+      "lockfile_path": "node_modules/fdir",
+      "dev": true,
+      "reason": "权威元数据未提供可确定的许可证"
+    },
+    {
+      "name": "fsevents",
+      "version": "2.3.3",
+      "license": "UNKNOWN",
+      "source": "https://registry.npmjs.org/fsevents/-/fsevents-2.3.3.tgz",
+      "lockfile_path": "node_modules/fsevents",
+      "dev": true,
+      "optional": true,
+      "reason": "权威元数据未提供可确定的许可证"
+    },
+    {
+      "name": "tinyglobby",
+      "version": "0.2.17",
+      "license": "UNKNOWN",
+      "source": "https://registry.npmjs.org/tinyglobby/-/tinyglobby-0.2.17.tgz",
+      "lockfile_path": "node_modules/tinyglobby",
+      "dev": true,
+      "reason": "权威元数据未提供可确定的许可证"
+    }
+  ]
+}

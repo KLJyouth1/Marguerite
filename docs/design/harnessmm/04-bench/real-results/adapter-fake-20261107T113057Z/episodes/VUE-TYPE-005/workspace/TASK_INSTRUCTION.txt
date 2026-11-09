@@ -1,0 +1,4 @@
+真实 webui 依赖下 vue-tsc 通过，错误 payload 被拒绝。
+预期工具步骤：
+- write_file: {"path": "typecheck-host.ts"}
+- shell_exec: {"command": "node run-vue-tsc.js", "expected_exit_code": 0}

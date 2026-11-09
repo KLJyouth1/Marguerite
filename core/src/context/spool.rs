@@ -60,9 +60,14 @@ pub fn spool(output: &str) -> Option<String> {
 /// 模型侧的取回入口。非法指纹 / 已被淘汰 / 读失败 ⇒ `None`
 /// （绝不回一个空的 `Some`，那会被模型读成「原文就是空的」）。
 pub fn retrieve(fp: &str) -> Option<String> {
-    let path = spool_path(&spool_dir(), fp)?;
-    let bytes = std::fs::read(path).ok()?;
-    String::from_utf8(bytes).ok()
+    read_verified(&spool_dir(), fp)
+}
+
+/// 只有内容与文件名指纹完全一致才承认留底命中；同名坏文件不得冒充原文。
+fn read_verified(dir: &Path, fp: &str) -> Option<String> {
+    let path = spool_path(dir, fp)?;
+    let text = std::fs::read_to_string(path).ok()?;
+    (fingerprint(&text) == fp).then_some(text)
 }
 
 /// 内容指纹：sha256 前 16 字节的十六进制（32 字符，正好当文件名）。
@@ -106,7 +111,7 @@ fn write_into(dir: &Path, fp: &str, output: &str) -> bool {
     //
     // ⚠️ 淘汰照跑：预算回收只发生在这里，重复内容多的负载如果连 `evict_in` 一起跳过，
     // 目录就会长期超限（那是「省写入」省成了「不清理」）。
-    if path.is_file() {
+    if path.is_file() && read_verified(dir, fp).is_some() {
         evict_in(dir);
         return true;
     }
@@ -118,10 +123,10 @@ fn write_into(dir: &Path, fp: &str, output: &str) -> bool {
         return false;
     }
     // 并发写同一份内容时 rename 可能被另一个写者抢先（Windows 上会失败）——
-    // 目标已存在且大小一致就视为成功，别把一个取得回的文件标成「不可用」。
+    // 只有目标内容指纹一致才视为成功，不把同名不同内容的文件当成可用留底。
     if std::fs::rename(&tmp, &path).is_err() {
         let _ = std::fs::remove_file(&tmp);
-        if !path.is_file() {
+        if read_verified(dir, fp).is_none() {
             return false;
         }
     }
@@ -232,7 +237,7 @@ mod tests {
     }
 
     /// W5：同一份内容重复留底**不得**再走一遍 tmp 写 + rename。
-    /// 用哨兵字节验证「有没有碰盘」，比看返回值严格得多（两条路径返回值都是 true）。
+    /// 用修改时间验证「有没有碰盘」，比看返回值严格得多。
     #[test]
     fn a_duplicate_spool_does_not_rewrite_the_file() {
         let dir = std::env::temp_dir().join(format!("mgt-spool-dup-{}", std::process::id()));
@@ -240,20 +245,34 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let body = format!("重复留底-{}", "w".repeat(5_000));
         let fp = fingerprint(&body);
-        // 先在命中路径上放一份**不同**的字节：短路生效的话它一定原样保留。
         let path = spool_path(&dir, &fp).unwrap();
-        std::fs::write(&path, b"SENTINEL").unwrap();
+        std::fs::write(&path, &body).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        let before = path.metadata().unwrap().modified().unwrap();
 
         assert!(write_into(&dir, &fp, &body), "命中已存在的留底仍要报告成功");
-        assert_eq!(
-            std::fs::read_to_string(&path).unwrap(),
-            "SENTINEL",
-            "内容寻址命中后不得整档重写 —— 同形缺陷见 Codex #35401（全量重写、64% 字节相同）"
-        );
+        let after = path.metadata().unwrap().modified().unwrap();
+        assert_eq!(before, after, "完全相同的留底不得整档重写");
         assert!(
             !dir.join(format!("{fp}.tmp")).exists(),
             "残留的 .tmp 说明真的走了写入路径"
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn mismatched_duplicate_is_rewritten_and_retrieval_verifies_hash() {
+        let dir = std::env::temp_dir().join(format!("mgt-spool-mismatch-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let body = format!("真实原文-{}", "w".repeat(5_000));
+        let fp = fingerprint(&body);
+        let path = spool_path(&dir, &fp).unwrap();
+        std::fs::write(&path, b"DIFFERENT-BYTES").unwrap();
+
+        assert!(write_into(&dir, &fp, &body));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), body);
+        assert_eq!(read_verified(&dir, &fp).as_deref(), Some(body.as_str()));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

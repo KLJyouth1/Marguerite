@@ -258,6 +258,7 @@ def main() -> int:
 
     print("== 专家定义自洽性检查 ==")
     if not os.path.isfile(SPEC_FILE):
+        print("SCANNED=0")
         print("  [SKIP] 找不到 %s —— 无法验证" % SPEC_FILE)
         return 2
     print("  源文件：%s" % SPEC_FILE)
@@ -265,6 +266,7 @@ def main() -> int:
     try:
         team_defs, agent_specs, a_order = parse_specs(SPEC_FILE)
     except SyntaxError as e:
+        print("SCANNED=0")
         print("  [SKIP] 解析失败（语法错误）：%s —— 无法验证" % e)
         return 2
 
@@ -280,6 +282,7 @@ def main() -> int:
             rc = 2
 
     print("\nRESULT: %s" % {0: "PASS", 1: "FAIL", 2: "UNVERIFIABLE"}[rc])
+    print("SCANNED=%d" % len(agent_specs))
     return rc
 
 

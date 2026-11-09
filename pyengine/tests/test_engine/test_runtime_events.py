@@ -41,6 +41,14 @@ def test_append_runtime_event_ignores_missing_path(tmp_path) -> None:
     assert list(tmp_path.iterdir()) == []
 
 
+def test_append_runtime_event_ignores_non_json_payload(tmp_path) -> None:
+    path = tmp_path / "nested" / "runtime_events.jsonl"
+
+    append_runtime_event(str(path), {"details": object()})
+
+    assert not path.exists()
+
+
 def test_tool_loop_observer_mode_env(monkeypatch) -> None:
     monkeypatch.setenv("OPENSQUILLA_TOOL_LOOP_OBSERVER_MODE", "log")
     assert _tool_loop_observer_mode_from_env() == "log"

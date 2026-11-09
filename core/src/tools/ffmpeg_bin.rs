@@ -45,12 +45,17 @@ pub fn resolve_or_error(name: &str) -> Result<PathBuf, String> {
 /// 找不到二进制时的用户可见文案（统一口径，避免各工具各写一套）。
 pub fn missing_message(name: &str) -> String {
     if name == "ffmpeg" || name == "ffprobe" {
+        let env_name = if name == "ffprobe" {
+            "MARGUERITE_FFPROBE"
+        } else {
+            "MARGUERITE_FFMPEG"
+        };
         format!(
             "找不到 {name}。\n\
              修复方式（任选其一）：\n\
              ① 重新安装 Marguerite（安装包已内置 ffmpeg）；\n\
              ② Windows: winget install Gyan.FFmpeg 或 choco install ffmpeg；\n\
-             ③ 设置环境变量 MARGUERITE_FFMPEG 指向 ffmpeg.exe 的绝对路径。"
+             ③ 设置环境变量 {env_name} 指向 {name} 可执行文件的绝对路径。"
         )
     } else {
         format!("找不到 {name}。请确认它已安装并在 PATH 中，或用环境变量指定绝对路径。")
@@ -134,6 +139,9 @@ pub fn bin_dir_candidates(exe_dir: &Path, cwd: &Path) -> Vec<PathBuf> {
     if !cwd.as_os_str().is_empty() {
         push(cwd.join("gui").join("src-tauri").join("resources").join("bin"));
         push(cwd.join("resources").join("bin"));
+        for anc in cwd.ancestors().skip(1).take(3) {
+            push(anc.join("gui").join("src-tauri").join("resources").join("bin"));
+        }
     }
     out
 }

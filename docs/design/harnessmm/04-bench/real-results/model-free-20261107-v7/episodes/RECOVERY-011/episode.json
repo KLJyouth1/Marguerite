@@ -1,0 +1,58 @@
+{
+  "record_type": "episode",
+  "schema_version": "harnessmm-real-task-episode/v1",
+  "run_id": "model-free-20261107-v7",
+  "episode_id": "model-free-20261107-v7-RECOVERY-011",
+  "task_id": "RECOVERY-011",
+  "demo": false,
+  "status": "failed",
+  "started_at": "2026-11-07T03:33:32.674344Z",
+  "terminal_at": "2026-11-07T03:34:10.320484Z",
+  "duration_ms": 37646.141,
+  "judgment": {
+    "status": "failed",
+    "method": "real_product_checkpoint_resume_identity_dedup_and_exit_code",
+    "reason": "TASK_EXECUTION_ERROR TaskAssertion: BEFORE={\"marker_content\": null, \"user_rows\": 1, \"task_id_from_send\": \"turn-340a1fed-60bd-4957-89db-dbc0070bcc44\", \"approvals\": []}"
+  },
+  "tool_calls": [
+    {
+      "key": "checkpoint",
+      "tool": "checkpoint_write",
+      "expected": {
+        "scope": "episode_checkpoint"
+      },
+      "actual": {
+        "scope": "episode_checkpoint"
+      },
+      "match": "correct",
+      "execution_status": "failed",
+      "duration_ms": 0.041,
+      "output_excerpt": "BEFORE={\"marker_content\": null, \"user_rows\": 1, \"task_id_from_send\": \"turn-340a1fed-60bd-4957-89db-dbc0070bcc44\", \"approvals\": []}",
+      "exit_code": null
+    }
+  ],
+  "missing_required_calls": [
+    "terminate",
+    "resume",
+    "verify"
+  ],
+  "unjudged_calls": 0,
+  "model": {
+    "call_count": 0,
+    "usage_complete": null,
+    "ttft_ms": []
+  },
+  "token": {
+    "prompt": null,
+    "completion": null,
+    "total": null,
+    "usage_complete": null
+  },
+  "output_excerpt": "TASK_EXECUTION_ERROR TaskAssertion: BEFORE={\"marker_content\": null, \"user_rows\": 1, \"task_id_from_send\": \"turn-340a1fed-60bd-4957-89db-dbc0070bcc44\", \"approvals\": []}",
+  "artifacts": [],
+  "bad_case": {
+    "is_bad_case": true,
+    "category": "tool_wrong",
+    "reason": "checkpoint 实际执行终态=failed；BEFORE={\"marker_content\": null, \"user_rows\": 1, \"task_id_from_send\": \"turn-340a1fed-60bd-4957-89db-dbc0070bcc44\", \"approvals\": []}"
+  }
+}

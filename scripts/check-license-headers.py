@@ -71,17 +71,11 @@ def find_license(directory: Path, max_depth: int = 2):
     """在目录自身及一层子目录里找许可证文件。只查直接文件，不遍历整棵树。"""
     hits = []
     candidates = [directory]
-    try:
-        candidates += [p for p in directory.iterdir() if p.is_dir() and not is_ignored(p.name)]
-    except OSError:
-        pass
+    candidates += [p for p in directory.iterdir() if p.is_dir() and not is_ignored(p.name)]
     for base in candidates:
-        try:
-            for p in base.iterdir():
-                if p.is_file() and any(fnmatch.fnmatch(p.name.upper(), g.upper()) for g in LICENSE_FILE_GLOBS):
-                    hits.append(p.relative_to(directory).as_posix())
-        except OSError:
-            continue
+        for p in base.iterdir():
+            if p.is_file() and any(fnmatch.fnmatch(p.name.upper(), g.upper()) for g in LICENSE_FILE_GLOBS):
+                hits.append(p.relative_to(directory).as_posix())
     return hits
 
 
@@ -178,8 +172,14 @@ def evaluate(root: Path, baseline_path: Path, emit=True):
         infos.append(f"忽略本地非发布目录 {rel}（垃圾/日志，不在第三方代码基线内）")
 
     total, spdx, copyright_hits = scan_spdx(root)
+    if emit:
+        print(f"SCANNED={total}")
     if total == 0:
-        warnings.append("SPDX 扫描一个源文件都没读到（扫描根可能缺失；仅报告，不阻断）")
+        if emit:
+            print("[FAIL] 扫描面为 0：SPDX 扫描未读到任何源文件（扫描根可能缺失）", file=sys.stderr)
+            problems.append("SPDX 扫描一个源文件都没读到（扫描根可能缺失）")
+        else:
+            warnings.append("SPDX 扫描一个源文件都没读到（扫描根可能缺失；仅报告，不阻断）")
     else:
         cov = len(spdx) / total * 100
         infos.append(
@@ -216,7 +216,11 @@ def print_baseline():
 
 
 def run_check():
-    problems, warnings, infos = evaluate(ROOT, BASELINE_PATH)
+    try:
+        problems, warnings, infos = evaluate(ROOT, BASELINE_PATH)
+    except SystemExit:
+        print("SCANNED=0")
+        raise
     if problems:
         print(f"[FAIL] 许可证门禁发现 {len(problems)} 处问题（注意：本脚本只查来源与许可证文件，不判断兼容性）")
         return 1

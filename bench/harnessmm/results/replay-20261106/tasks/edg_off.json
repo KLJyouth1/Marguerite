@@ -1,0 +1,85 @@
+[
+  {
+    "task_id": "HumanEval/replay",
+    "arm": "edg_off",
+    "model_calls": 3,
+    "actor_tokens": 50,
+    "prompt_tokens": 300,
+    "total_tokens": 350,
+    "usage_estimated": true,
+    "attempts": 1,
+    "repairs": 0,
+    "test_runs": 1,
+    "submit_runs": 1,
+    "skipped_callbacks": 0,
+    "human_interventions": 0,
+    "pass_at_1": true,
+    "compile_pass": true,
+    "test_pass": true,
+    "success": true,
+    "submitted": true,
+    "artifact_complete": true,
+    "required_steps_complete": true,
+    "protocol_errors": [],
+    "guard_events": [
+      {
+        "node_id": "edg-1-run-tests",
+        "action": "run_tests",
+        "hit": false,
+        "reason": "DISABLED"
+      }
+    ],
+    "test_history": [
+      {
+        "attempt": 1,
+        "reused": false,
+        "compile_pass": true,
+        "test_pass": true,
+        "exit_code": 0,
+        "stdout": "HUMANEVAL_TEST_PASS\n",
+        "stderr": "",
+        "duration_ms": 51.358
+      }
+    ],
+    "raw_responses": [
+      {
+        "call": 1,
+        "response": {
+          "recorded": true,
+          "index": 1,
+          "usage": {
+            "actor_tokens": 30,
+            "prompt_tokens": 100,
+            "total_tokens": 130
+          }
+        }
+      },
+      {
+        "call": 2,
+        "response": {
+          "recorded": true,
+          "index": 2,
+          "usage": {
+            "actor_tokens": 10,
+            "prompt_tokens": 100,
+            "total_tokens": 110
+          }
+        }
+      },
+      {
+        "call": 3,
+        "response": {
+          "recorded": true,
+          "index": 3,
+          "usage": {
+            "actor_tokens": 10,
+            "prompt_tokens": 100,
+            "total_tokens": 110
+          }
+        }
+      }
+    ],
+    "initial_code": "def add_one(x: int) -> int:\n    return x + 1\n",
+    "final_code": "def add_one(x: int) -> int:\n    return x + 1\n"
+  }
+]

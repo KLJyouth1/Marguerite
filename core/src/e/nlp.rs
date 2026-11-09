@@ -65,10 +65,13 @@ pub fn cosine(a: &[f64], b: &[f64]) -> f64 {
     let dot: f64 = a.iter().zip(b).map(|(x, y)| x * y).sum();
     let na: f64 = a.iter().map(|x| x * x).sum::<f64>().sqrt();
     let nb: f64 = b.iter().map(|x| x * x).sum::<f64>().sqrt();
-    if na == 0.0 || nb == 0.0 {
+    if na == 0.0 || nb == 0.0 || !dot.is_finite() || !na.is_finite() || !nb.is_finite() {
         return 0.0;
     }
     let c = dot / (na * nb);
+    if !c.is_finite() {
+        return 0.0;
+    }
     c.clamp(-1.0, 1.0)
 }
 
@@ -96,6 +99,13 @@ mod tests {
         let c = vec!["y".into(), "z".into()];
         let expected = 1.0 / 3.0;
         assert!((jaccard(&a, &c) - expected).abs() < 1e-9); // 部分重叠
+    }
+
+    #[test]
+    fn cosine_non_finite_inputs_return_zero_instead_of_nan() {
+        assert_eq!(cosine(&[f64::NAN], &[1.0]), 0.0);
+        assert_eq!(cosine(&[f64::INFINITY], &[1.0]), 0.0);
+        assert_eq!(cosine(&[1e308, 1e308], &[1e308, 1e308]), 0.0);
     }
 
     #[test]

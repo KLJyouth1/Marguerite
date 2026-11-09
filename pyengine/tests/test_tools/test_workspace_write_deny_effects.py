@@ -19,7 +19,7 @@ import pytest
 
 from opensquilla.sandbox.config import SandboxSettings
 from opensquilla.sandbox.integration import configure_runtime, reset_runtime
-from opensquilla.tools import write_policy
+from opensquilla.tools import write_policy, write_tracking
 from opensquilla.tools.builtin import shell
 from opensquilla.tools.builtin.code_exec import execute_code
 from opensquilla.tools.builtin.shell import exec_command
@@ -307,6 +307,28 @@ async def test_staged_new_protected_file_falls_back_to_unstage_and_unlink(
     )
     assert "test_staged" not in status.stdout
     assert _effect_events(events)[0]["reverted_paths"] == ["tests/test_staged.py"]
+
+
+def test_staged_new_file_is_not_unlinked_when_unstage_fails(monkeypatch, tmp_path: Path) -> None:
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    target = workspace / "tests" / "test_staged.py"
+    target.parent.mkdir()
+    target.write_text("keep me\n", encoding="utf-8")
+
+    def fake_run(argv, **kwargs):
+        if argv[:2] == ["git", "checkout"]:
+            return subprocess.CompletedProcess(argv, 1, stdout="", stderr="")
+        if argv[:2] == ["git", "ls-tree"]:
+            return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+        if argv[:3] == ["git", "rm", "--cached"]:
+            return subprocess.CompletedProcess(argv, 1, stdout="", stderr="")
+        raise AssertionError(f"unexpected command: {argv}")
+
+    monkeypatch.setattr(write_tracking.subprocess, "run", fake_run)
+
+    assert write_tracking._revert_workspace_path(workspace, "tests/test_staged.py", "A ") is False
+    assert target.read_text(encoding="utf-8") == "keep me\n"
 
 
 @pytest.mark.asyncio

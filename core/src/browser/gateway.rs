@@ -155,7 +155,10 @@ pub async fn navigate(params: &Value) -> Result<Value, RpcError> {
         // P2-9：SSRF 预检（与 open 同策略；about:blank 显式放行）
         .map(str::to_string)
         .unwrap_or_default();
-    if !url.is_empty() && url != "about:blank" {
+    if url.trim().is_empty() {
+        return Err(RpcError::new("INVALID_REQUEST", "url 不能为空"));
+    }
+    if url != "about:blank" {
         crate::security::ssrf_guard::SsrfGuard::new()
             .check(&url)
             .map_err(|e| RpcError::new("SSRF_BLOCKED", format!("目标地址被安全策略拒绝: {e}")))?;
@@ -205,7 +208,7 @@ pub async fn evaluate(params: &Value) -> Result<Value, RpcError> {
         .session
         .evaluate(expression, await_promise)
         .await
-        .unwrap_or_default();
+        .map_err(|e| RpcError::new("BROWSER_EVALUATE_FAILED", format!("JS 求值失败: {e}")))?;
     Ok(json!({ "sessionId": session_id, "result": result }))
 }
 
@@ -225,10 +228,13 @@ pub async fn screenshot(params: &Value) -> Result<Value, RpcError> {
         .map_err(|e| RpcError::new("BROWSER_SCREENSHOT_FAILED", format!("截图失败: {e}")))?;
     use base64::Engine;
     let b64 = base64::engine::general_purpose::STANDARD.encode(&png);
+    let metadata = crate::vision::image_metadata(&png);
     Ok(json!({
         "sessionId": session_id,
         "mime": "image/png",
-        "width": png.len(),
+        "width": metadata.width,
+        "height": metadata.height,
+        "bytes": png.len(),
         "dataUrl": format!("data:image/png;base64,{b64}"),
     }))
 }
@@ -242,7 +248,12 @@ pub async fn a11y(params: &Value) -> Result<Value, RpcError> {
     let max = params.get("max").and_then(Value::as_u64).unwrap_or(50) as usize;
     let mut map = sessions().lock().await;
     let entry = take_session(&mut map, session_id).await?;
-    let nodes = entry.page.session.a11y_nodes().await.unwrap_or_default();
+    let nodes = entry
+        .page
+        .session
+        .a11y_nodes()
+        .await
+        .map_err(|e| RpcError::new("BROWSER_A11Y_FAILED", format!("无障碍树读取失败: {e}")))?;
     let briefs: Vec<Value> = nodes
         .into_iter()
         .take(max)

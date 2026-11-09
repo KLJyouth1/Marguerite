@@ -55,4 +55,18 @@ describe('hidden control durable outbox', () => {
     removeHiddenControl(original.sessionKey, original.clientRequestId, storage)
     expect(listHiddenControls(original.sessionKey, storage)).toEqual([])
   })
+
+  it('does not clear durable controls when storage cannot be read', () => {
+    const setItem = vi.fn()
+    const removeItem = vi.fn()
+    const storage = {
+      getItem: () => { throw new Error('storage denied') },
+      setItem,
+      removeItem,
+    }
+
+    expect(listHiddenControls('agent:main:chat-1', storage)).toEqual([])
+    expect(setItem).not.toHaveBeenCalled()
+    expect(removeItem).not.toHaveBeenCalled()
+  })
 })

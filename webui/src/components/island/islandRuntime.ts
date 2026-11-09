@@ -25,6 +25,7 @@ export const ISLAND_TRACKED_EVENTS = [
   'session.event.state_change',
   'session.event.subagent_completion',
   'session.event.artifact',
+  'artifact.updated',
   'session.event.router_decision',
   'session.event.ensemble_progress',
   'session.event.plan_run',
@@ -158,12 +159,17 @@ export function applyIslandEvent(
       if (!id) return state
       const isResult = event === 'session.event.tool_result'
       const existing = state.tools.find((tool) => tool.id === id)
+      const executionStatus = asRecord(record.execution_status)
+      const executionStatusCamel = asRecord(record.executionStatus)
       const tool: IslandToolInput = {
         id,
-        name: pickString(record, ['tool_name', 'name']) || existing?.name || 'tool',
+        name: pickString(record, ['tool_name', 'name', 'tool']) || existing?.name || 'tool',
         isRunning: !isResult,
         isError: isResult
-          ? pickBoolean(record, ['is_error', 'isError']) || pickString(record, ['execution_status']) === 'error'
+          ? pickBoolean(record, ['is_error', 'isError'])
+            || record.ok === false
+            || pickString(executionStatus, ['status']) === 'error'
+            || pickString(executionStatusCamel, ['status']) === 'error'
           : false,
         startedAt: pickNumber(record, ['started_at']) ?? existing?.startedAt,
         endedAt: isResult ? options.now : undefined,
@@ -198,15 +204,22 @@ export function applyIslandEvent(
       }
     }
 
-    case 'session.event.artifact': {
+    case 'session.event.artifact':
+    case 'artifact.updated': {
       const id = pickString(record, ['id', 'key'])
       if (!id) return state
+      const path = pickString(record, ['path'])
+      const pathName = path.split(/[\\/]/).filter(Boolean).pop() || ''
       return {
         ...base,
         artifacts: upsertBy(
           state.artifacts,
           (item) => item.id === id,
-          { id, name: pickString(record, ['name', 'filename']) || id, kind: pickString(record, ['kind']) || undefined },
+          {
+            id,
+            name: pickString(record, ['name', 'filename']) || pathName || id,
+            kind: pickString(record, ['kind']) || undefined,
+          },
           ISLAND_STATE_LIMITS.artifacts,
         ),
       }

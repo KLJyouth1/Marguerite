@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from typing import Any
 
 from opensquilla.plugins.tokenjuice import reduce_tool_result as _reduce_tool_result_backend
+
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -59,7 +62,8 @@ def reduce_tool_result_with_tokenjuice(
             cwd=cwd,
             max_inline_chars=max_inline_chars,
         )
-    except Exception:
+    except Exception as exc:  # Projection is best-effort; preserve the agent turn.
+        log.warning("tokenjuice projection failed; preserving raw tool result: %s", exc)
         return None
     if reduction is None:
         return None

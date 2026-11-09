@@ -517,9 +517,19 @@ pub fn brain_psi_cycle(params: &Value) -> Value {
 
 /// `brain.circadian`：设置昼夜节律（夜间触发离线整合）
 pub fn brain_set_circadian(params: &Value) -> Value {
-    let phase = match params.get("phase").and_then(Value::as_str) {
-        Some("night") => CircadianPhase::Night,
-        _ => CircadianPhase::Day,
+    let phase = match params.get("phase") {
+        None => CircadianPhase::Day,
+        Some(value) => match value.as_str() {
+            Some("day") => CircadianPhase::Day,
+            Some("night") => CircadianPhase::Night,
+            _ => {
+                return json!({
+                    "ok": false,
+                    "code": "INVALID_PARAMS",
+                    "error": "phase 仅支持 day/night"
+                });
+            }
+        },
     };
     let b = brain();
     let mut guard = b.lock().unwrap_or_else(|e| e.into_inner());
@@ -529,10 +539,19 @@ pub fn brain_set_circadian(params: &Value) -> Value {
 
 /// `brain.interact`：记录一次用户交互的情感影响（viky 连接感来源）
 pub fn brain_interact(params: &Value) -> Value {
-    let positive = params
-        .get("positive")
-        .and_then(Value::as_bool)
-        .unwrap_or(true);
+    let positive = match params.get("positive") {
+        None => true,
+        Some(value) => match value.as_bool() {
+            Some(positive) => positive,
+            None => {
+                return json!({
+                    "ok": false,
+                    "code": "INVALID_PARAMS",
+                    "error": "positive 必须是布尔值"
+                });
+            }
+        },
+    };
     let b = brain();
     let mut guard = b.lock().unwrap_or_else(|e| e.into_inner());
     guard.note_user_interaction(positive);
@@ -582,6 +601,30 @@ mod tests {
         let cf = g.counterfactual("rain", "wet");
         assert!(cf < 0.5);
         assert_eq!(g.edge_count(), 2);
+    }
+
+    #[test]
+    fn invalid_circadian_phase_is_rejected_instead_of_reporting_day_success() {
+        let _serial = crate::tests::test_serialization::lock_blocking();
+        let before = brain().lock().unwrap_or_else(|e| e.into_inner()).circadian;
+        let response = brain_set_circadian(&json!({ "phase": "night-typo" }));
+        let restore = match before {
+            CircadianPhase::Day => "day",
+            CircadianPhase::Night => "night",
+        };
+        brain_set_circadian(&json!({ "phase": restore }));
+        assert_eq!(response["ok"], false);
+        assert_eq!(response["code"], "INVALID_PARAMS");
+    }
+
+    #[test]
+    fn non_boolean_interaction_polarity_is_rejected_without_mutating_emotion() {
+        let _serial = crate::tests::test_serialization::lock_blocking();
+        let before = brain().lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let response = brain_interact(&json!({ "positive": "yes" }));
+        *brain().lock().unwrap_or_else(|e| e.into_inner()) = before;
+        assert_eq!(response["ok"], false);
+        assert_eq!(response["code"], "INVALID_PARAMS");
     }
 
     impl PsiBrain {

@@ -664,10 +664,8 @@ impl SessionState {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        let raw = serde_json::to_vec_pretty(self)?;
-        let tmp = path.with_extension(format!("tmp.{}", std::process::id()));
-        std::fs::write(&tmp, &raw)?;
-        std::fs::rename(&tmp, path)?;
+        let raw = serde_json::to_string_pretty(self)?;
+        crate::persistence::write_json_atomic(path, &raw)?;
         Ok(())
     }
 
@@ -838,6 +836,8 @@ mod tests {
             ..SessionState::default()
         };
         s.budget.record_usage(50_000, 0.5);
+        s.save_to(&path).unwrap();
+        // 覆盖既有文件也必须成功（Windows rename 不能直接覆盖目标是历史坑）。
         s.save_to(&path).unwrap();
 
         let loaded = SessionState::load_from(&path);

@@ -238,6 +238,22 @@ describe('useChatStallWatchdog', () => {
     h.scope.stop()
   })
 
+  it('tracks the Rust session.event.approval envelope too', async () => {
+    const h = harness()
+    await startStreaming(h)
+
+    h.api.noteEvent('session.event.approval', { approval_id: 'rust-approval' })
+    expect(h.api.suspendReason.value).toBe('approval-pending')
+
+    h.api.noteEvent('session.event.approval', {
+      approval_id: 'rust-approval',
+      approved: true,
+      resolution: 'approved',
+    })
+    expect(h.api.suspendReason.value).toBe(null)
+    h.scope.stop()
+  })
+
   it('tracks plugin-namespace approvals too', async () => {
     const h = harness()
     await startStreaming(h)

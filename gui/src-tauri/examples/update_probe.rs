@@ -38,14 +38,28 @@ fn write_heartbeat_and_run() {
             .map(|d| d.as_millis() as u64)
             .unwrap_or(0),
     });
-    if let Some(parent) = path.parent() {
-        let _ = std::fs::create_dir_all(parent);
+    let write_result = (|| -> Result<(), String> {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)
+                .map_err(|error| format!("创建心跳目录失败: {error}"))?;
+        }
+        let text = serde_json::to_string_pretty(&body)
+            .map_err(|error| format!("序列化心跳失败: {error}"))?;
+        std::fs::write(&path, text).map_err(|error| format!("写入心跳文件失败: {error}"))
+    })();
+    match write_result {
+        Ok(()) => println!("{}", serde_json::to_string_pretty(&body).unwrap_or_default()),
+        Err(error) => println!(
+            "{}",
+            serde_json::json!({
+                "ok": false,
+                "kind": "heartbeat",
+                "code": "heartbeat_write_failed",
+                "error": error,
+                "path": path.display().to_string(),
+            })
+        ),
     }
-    let _ = std::fs::write(
-        &path,
-        serde_json::to_string_pretty(&body).unwrap_or_else(|_| "{}".to_string()),
-    );
-    println!("{}", serde_json::to_string_pretty(&body).unwrap_or_default());
     // 保持存活 5 秒：启动器/回滚脚本有机会在线程表里看到这个进程。
     std::thread::sleep(std::time::Duration::from_secs(5));
 }
@@ -76,14 +90,19 @@ fn main() {
             plugin["dangerousInsecureTransportProtocol"] = json!(true);
         }
         if let Ok(raw) = std::env::var("MARGUERITE_UPDATE_PROBE_INSTALLER_ARGS_JSON") {
-            if let Ok(args) = serde_json::from_str::<Vec<String>>(&raw) {
-                if let Some(obj) = plugin.as_object_mut() {
-                    let windows = obj
-                        .entry("windows".to_string())
-                        .or_insert_with(|| json!({}));
-                    if let Some(windows) = windows.as_object_mut() {
-                        windows.insert("installerArgs".to_string(), json!(args));
-                    }
+            let args = match serde_json::from_str::<Vec<String>>(&raw) {
+                Ok(args) => args,
+                Err(error) => {
+                    eprintln!("[probe] MARGUERITE_UPDATE_PROBE_INSTALLER_ARGS_JSON 无效: {error}");
+                    std::process::exit(2);
+                }
+            };
+            if let Some(obj) = plugin.as_object_mut() {
+                let windows = obj
+                    .entry("windows".to_string())
+                    .or_insert_with(|| json!({}));
+                if let Some(windows) = windows.as_object_mut() {
+                    windows.insert("installerArgs".to_string(), json!(args));
                 }
             }
         }

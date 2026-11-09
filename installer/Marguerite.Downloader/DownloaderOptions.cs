@@ -10,14 +10,17 @@ namespace MargueriteDownloader
     /// </summary>
     public static class DownloaderOptions
     {
-        public const string DownloaderUrl =
-            "https://github.com/KLJyouth1/Marguerite-Releases/releases/latest/download/MargueriteDownloader.exe";
+        // 仓库、版本与资产名由 installer/build.ps1 生成的 ChannelInfo.g.cs 注入。
+        // public 通道拼出的三个 URL 与历史常量逐字符一致；internal 走独立仓库与
+        // MargueriteInternalXxx.exe 资产名，不会和公测包同名互相覆盖。
+        public static readonly string DownloaderUrl =
+            "https://github.com/" + ChannelInfo.ReleaseRepo + "/releases/latest/download/" + ChannelInfo.DownloaderAsset;
 
-        public const string SetupUrl =
-            "https://github.com/KLJyouth1/Marguerite-Releases/releases/latest/download/MargueriteSetup.exe";
+        public static readonly string SetupUrl =
+            "https://github.com/" + ChannelInfo.ReleaseRepo + "/releases/latest/download/" + ChannelInfo.SetupAsset;
 
-        public const string LatestReleaseApi =
-            "https://api.github.com/repos/KLJyouth1/Marguerite-Releases/releases/latest";
+        public static readonly string LatestReleaseApi =
+            "https://api.github.com/repos/" + ChannelInfo.ReleaseRepo + "/releases/latest";
 
         public static bool Demo { get; private set; }
 
@@ -131,10 +134,12 @@ namespace MargueriteDownloader
         {
             get
             {
+                // public 仍是 %LOCALAPPDATA%\Marguerite\downloader；internal 追加一层
+                // 通道目录，避免同一台机器上的两个通道共用下载缓存。
                 return Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                     "Marguerite",
-                    "downloader");
+                    ChannelInfo.WorkingSubdirectory);
             }
         }
     }

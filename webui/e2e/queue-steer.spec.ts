@@ -7,7 +7,7 @@ const LONG_TASK = 'Write a detailed essay of at least 500 words about the histor
 
 async function openDraft(page: Page) {
   await page.goto(CONTROL_URL + 'chat/new')
-  await page.waitForSelector('.conn-pill', { timeout: 10000 })
+  await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
 }
 
 async function startLongRun(page: Page) {

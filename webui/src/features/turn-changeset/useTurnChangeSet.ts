@@ -108,6 +108,12 @@ export function useTurnChangeSet(options: UseTurnChangeSetOptions) {
         entries.value = []
         return
       }
+      if (artifactResponse && artifactResponse.ok === false) {
+        state.value = 'error'
+        errorMessage.value = String(artifactResponse.error || '')
+        entries.value = []
+        return
+      }
       const artifacts = Array.isArray(artifactResponse?.artifacts)
         ? artifactResponse.artifacts as ArtifactPayload[]
         : []
@@ -134,6 +140,8 @@ export function useTurnChangeSet(options: UseTurnChangeSetOptions) {
       if (result?.ok === true || result?.reverted === true) return null
       return result?.error || ''
     } catch (error) {
+      // 错误消息会返回给调用方展示；这里补日志，避免回退失败只出现在 UI 而无从追溯。
+      console.warn('useTurnChangeSet: revertPath failed', error)
       return error instanceof Error ? error.message : String(error)
     }
   }
@@ -173,7 +181,9 @@ export function useTurnChangeSet(options: UseTurnChangeSetOptions) {
             { kind: item.kind, before: item.before },
           ]),
         )
-      } catch {
+      } catch (error) {
+        // 状态位已置 ledgerUnavailable；补日志便于区分「账本不存在」与「账本损坏」。
+        console.warn('useTurnChangeSet: change ledger unavailable', error)
         ledgerUnavailable = true
       }
 

@@ -1,0 +1,31 @@
+{
+  "generatedAt": "2026-11-03T12:34:34.919Z",
+  "viewport": [
+    390,
+    844
+  ],
+  "cpuThrottle": 4,
+  "firstFrameMs": 3012.699999988079,
+  "interactiveMs": 2709,
+  "firstTouchExitMs": 3681,
+  "firstScrollMs": 3727.0999999940395,
+  "scrollBefore": 0,
+  "scrollAfter": 480,
+  "scrollDelta": 480,
+  "splashPointerEvents": "none",
+  "splashClosingAfterTouch": true,
+  "splashGoneAfterOriginalExitDuration": true,
+  "scrollTopAfterExit": 480,
+  "touchmoveCount": 7,
+  "touchmoveDefaultPreventedValues": [
+    false
+  ],
+  "videoAdvancedDuringGesture": true,
+  "playsInline": true,
+  "fullscreen": false,
+  "hiddenVisibilityProbe": {
+    "paused": true,
+    "currentTime": 0.642969
+  },
+  "consoleErrors": []
+}

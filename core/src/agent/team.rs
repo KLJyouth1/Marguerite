@@ -204,6 +204,23 @@ impl Default for Team {
     }
 }
 
+async fn wait_for_member_ids<E>(
+    subagents: &SubAgentManager,
+    spawned: &[(usize, Result<String, E>)],
+) {
+    let waits = spawned.iter().filter_map(|(_, result)| {
+        result
+            .as_ref()
+            .ok()
+            .map(|id| subagents.wait_for(id))
+    });
+    for outcome in futures_util::future::join_all(waits).await {
+        if let Err(error) = outcome {
+            tracing::warn!(%error, "等待团队成员终态失败");
+        }
+    }
+}
+
 impl Team {
     pub fn new() -> Self {
         Self::default()
@@ -320,8 +337,8 @@ impl Team {
                 .await;
             spawned.push((i, r.map_err(|e| e.to_string())));
         }
-        // 2) 等待全部完成
-        let _ = subagents.wait_all().await;
+        // 2) 只等待本团队 spawn 的成员，不被同一 manager 的其它任务拖住。
+        wait_for_member_ids(subagents, &spawned).await;
         // 3) 收集每个成员结论（成功结论或失败原因）
         let mut member_results: Vec<(String, String)> = Vec::with_capacity(spawned.len());
         for (i, r) in &spawned {
@@ -369,9 +386,9 @@ impl Team {
         // 同 `run`：并发闸门按成员数抬升，避免「大团队被默认 5 并发卡住」。
         subagents.ensure_concurrency(self.members.len());
         let mut mailbox = Mailbox::new();
-        // 调度身份用「成员索引」而非「角色名」：避免两个同角色但依赖集不同的成员，
-        // 因 done 以角色为键而在 retain 阶段被整批误删（静默丢弃未 spawn 的成员）。
+        // done 只表示「已结束」（成功、失败或被阻断），succeeded 才允许唤醒依赖者。
         let mut done: std::collections::HashSet<usize> = std::collections::HashSet::new();
+        let mut succeeded: std::collections::HashSet<usize> = std::collections::HashSet::new();
         let mut remaining: Vec<usize> = (0..self.members.len()).collect();
         let mut member_results: Vec<(String, String)> = Vec::with_capacity(self.members.len());
 
@@ -386,22 +403,36 @@ impl Team {
                         self.members
                             .iter()
                             .enumerate()
-                            .any(|(j, m)| done.contains(&j) && &m.role == d)
+                            .any(|(j, m)| succeeded.contains(&j) && &m.role == d)
                     })
                 })
                 .collect();
             if ready.is_empty() {
-                // 死锁 / 环依赖：剩余成员的前置永远无法达成。如实收集（不丢弃），
-                // 标记环依赖，保持与 `run` 一致的「失败也进 member_results」不变量，
-                // 绝不静默丢失成员（此前此处直接 break 会吞掉环中成员）。
+                // 失败前置与真正的环依赖分开：失败只能向后传播 blocked，不能再进入模型执行。
                 for &i in &remaining {
-                    member_results.push((
-                        self.members[i].role.clone(),
-                        format!(
-                            "[依赖环：成员 {} 的前置未达成，无法调度]",
-                            self.members[i].role
-                        ),
-                    ));
+                    let failed_dep = self.members[i].deps.iter().find(|dep| {
+                        self.members.iter().enumerate().any(|(j, m)| {
+                            done.contains(&j) && !succeeded.contains(&j) && &m.role == *dep
+                        })
+                    });
+                    if let Some(dep) = failed_dep {
+                        done.insert(i);
+                        member_results.push((
+                            self.members[i].role.clone(),
+                            format!(
+                                "[依赖失败：前置角色 {dep} 未成功，成员 {} 未执行]",
+                                self.members[i].role
+                            ),
+                        ));
+                    } else {
+                        member_results.push((
+                            self.members[i].role.clone(),
+                            format!(
+                                "[依赖环：成员 {} 的前置未达成，无法调度]",
+                                self.members[i].role
+                            ),
+                        ));
+                    }
                 }
                 break;
             }
@@ -432,9 +463,18 @@ impl Team {
                 wave.push((i, r));
             }
             // 与本模块 `run` 一致：等待本波全部完成再取结论（真实等待语义）
-            let _ = subagents.wait_all().await;
+            wait_for_member_ids(subagents, &wave).await;
             for (i, r) in wave {
                 let m = &self.members[i];
+                // 先借 `&r` 判定成员是否成功，再消费 `r` 生成结果；否则
+                // `match r` 会部分移动 `r`，后面的 `match &r` 直接编译失败。
+                let member_succeeded = match &r {
+                    Ok(id) => matches!(
+                        subagents.get_status(id).await,
+                        Some(SubAgentStatus::Completed { .. })
+                    ),
+                    Err(_) => false,
+                };
                 let result = match r {
                     Ok(id) => match subagents.get_result(&id).await {
                         Some(res) => res,
@@ -451,9 +491,11 @@ impl Team {
                     },
                     Err(e) => format!("[成员 spawn 失败: {e}]"),
                 };
-                // 广播本成员产出到信箱，供依赖者消费（P2P 直连）
-                mailbox.broadcast(&m.role, &format!("[{}] {}", m.role, result));
-                // 标记「本成员索引」完成，而非角色——同角色的其他成员不受影响。
+                if member_succeeded {
+                    mailbox.broadcast(&m.role, &format!("[{}] {}", m.role, result));
+                    succeeded.insert(i);
+                }
+                // 失败也记为已结束，但只有成功才进入 succeeded 并唤醒下游。
                 done.insert(i);
                 member_results.push((m.role.clone(), result));
             }
@@ -714,7 +756,11 @@ pub fn converge_debate(arguments: &[DebateArgument]) -> DebateOutcome {
         } else {
             ARGUMENT_WEIGHT
         };
-        let evidence = arg.evidence.clamp(0.0, 1.0);
+        let evidence = if arg.evidence.is_finite() {
+            arg.evidence.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
         evaluations.push(ArgumentEvaluation {
             role: arg.role.clone(),
             claim: arg.claim.clone(),
@@ -741,7 +787,7 @@ pub fn converge_debate(arguments: &[DebateArgument]) -> DebateOutcome {
     for (idx, (_, score)) in support.iter().enumerate() {
         let stronger = match best {
             Some((_, top)) => *score > top,
-            None => true,
+            None => *score > 0.0,
         };
         if stronger {
             best = Some((idx, *score));
@@ -1117,6 +1163,44 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn failed_dependency_blocks_downstream_execution() {
+        let subagents = offline_subagents();
+        let team = Team::new()
+            .member(
+                "上游实现",
+                "实现角色。",
+                "实现任务",
+                IntentType::Code,
+                Complexity::Medium,
+            )
+            .member_dep(
+                "下游验证",
+                "验证角色。",
+                "验证任务",
+                IntentType::Code,
+                Complexity::Medium,
+                &["上游实现"],
+            );
+
+        let outcome = team.run_p2p(&subagents, "依赖失败必须阻断").await;
+        let downstream = outcome
+            .member_results
+            .iter()
+            .find(|(role, _)| role == "下游验证")
+            .map(|(_, result)| result.as_str())
+            .expect("下游应以 blocked 结论保留在结果中");
+
+        assert!(
+            downstream.contains("依赖失败"),
+            "上游失败后下游必须标记依赖失败，实际={downstream}"
+        );
+        assert!(
+            !downstream.contains("子专家执行失败"),
+            "下游不得进入自己的模型执行，实际={downstream}"
+        );
+    }
+
+    #[tokio::test]
     async fn test_run_p2p_cycle_marks_unreachable() {
         // A<->B 环依赖：两成员都应被如实收集（带环标记），绝不静默丢弃。
         let subagents = offline_subagents();
@@ -1282,6 +1366,17 @@ mod debate_tests {
             "摘要应给出收敛胜者，实际 {}",
             outcome.summary
         );
+    }
+
+    #[test]
+    fn debate_without_positive_evidence_has_no_winner() {
+        let outcome = converge_debate(&[
+            DebateArgument::new("A", "没有任何证据的主张"),
+            DebateArgument::new("B", "仍是没有证据的另一主张"),
+        ]);
+        assert_eq!(outcome.winner, None);
+        assert!(!outcome.converged);
+        assert!(outcome.summary.contains("无有效论点"));
     }
 
     /// 落败的少数派意见与置信度必须被保留（不被胜者吞掉）。

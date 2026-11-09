@@ -121,7 +121,7 @@ pub fn collect_for(session: &str, project_path: Option<&str>, snapshot_count: u3
             .push("open_files: 本会话还没有文件变更记录".to_string());
     }
 
-    // 本引擎不使用 git stash：回滚走预压缩快照（tar + sha256），
+    // 本引擎不使用 git stash：回滚走预压缩快照（JSON + sha256 内容校验），
     // 所以 spec 里的 `stash` 一栏改由 `snapshot_count` 承载。
     s.source_gaps
         .push("stash: 本引擎不使用 git stash（回滚走预压缩快照）".to_string());
@@ -161,7 +161,10 @@ fn collect_git(s: &mut CompactState, dir: &Path) {
         Ok(out) if out.exit_code == 0 => {
             let branch = out.stdout.trim();
             // 分离头指针时 rev-parse 回 "HEAD" —— 那不是分支名，如实留空。
-            if !branch.is_empty() && branch != "HEAD" {
+            if branch == "HEAD" {
+                s.source_gaps
+                    .push("branch: 当前处于 detached HEAD，没有分支名".to_string());
+            } else if !branch.is_empty() {
                 s.branch = Some(branch.to_string());
             }
         }

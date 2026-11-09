@@ -137,7 +137,7 @@ impl RepairLoop {
             // 2. 规则修复无效 → LLM 修复
             if self.config.use_llm {
                 if let Some(router) = router {
-                    if let Ok(fixed) = Self::llm_repair(router, &current, lang, &report).await {
+                    if let Ok(fixed) = self.llm_repair(router, &current, lang, &report).await {
                         if fixed != current {
                             current = fixed;
                             attempts += 1;
@@ -200,6 +200,7 @@ impl RepairLoop {
 
     /// LLM 修复：将代码与错误反馈给模型，请求修复
     async fn llm_repair(
+        &self,
         router: &ModelRouter,
         code: &str,
         lang: Language,
@@ -226,7 +227,10 @@ impl RepairLoop {
                 timestamp: chrono::Utc::now(),
             },
         ];
-        let resp = tokio::time::timeout(Duration::from_secs(30), router.chat(&messages))
+        let resp = tokio::time::timeout(
+            Duration::from_secs(self.config.llm_timeout_secs),
+            router.chat(&messages),
+        )
             .await
             .map_err(|_| anyhow::anyhow!("LLM repair timeout"))??;
         Ok(resp.content.trim().to_string())

@@ -22,7 +22,7 @@ async function bootShell(page: Page) {
   // The topbar (and its appearance control) render for every route and do not
   // depend on the RPC backend, so the shell is reachable without live data.
   await page.goto(CONTROL + 'chat')
-  await page.waitForSelector('.conn-pill', { timeout: 20000 })
+  await page.waitForSelector('.status-band__chip--conn', { timeout: 20000 })
   // initTheme() applies data-theme on mount; wait until it has.
   await expect
     .poll(() => page.evaluate(() => document.documentElement.getAttribute('data-theme')))
@@ -95,7 +95,7 @@ async function bootWithTheme(page: Page, themeId: string) {
     themeId,
   )
   await page.goto(CONTROL + 'chat')
-  await page.waitForSelector('.conn-pill', { timeout: 20000 })
+  await page.waitForSelector('.status-band__chip--conn', { timeout: 20000 })
   await expect.poll(() => dataTheme(page)).toBe(themeId)
 }
 
@@ -231,7 +231,7 @@ test.describe('Theme engine (P0)', () => {
     // a light/dark ground, whereas this loads straight into the renamed theme.)
     await page.addInitScript((k) => localStorage.setItem(k, 'nord'), THEME_KEY)
     await page.goto(CONTROL + 'chat')
-    await page.waitForSelector('.conn-pill', { timeout: 20000 })
+    await page.waitForSelector('.status-band__chip--conn', { timeout: 20000 })
     await expect.poll(() => dataTheme(page)).toBe('arctic')
     // the canonical id is written back on first load
     await expect
@@ -277,7 +277,7 @@ test.describe('Expressive skin (P2 — Out of Register)', () => {
   test('applies to a skinned route, scoped to the content area only', async ({ page }) => {
     await page.addInitScript((k) => localStorage.setItem(k, 'dark'), THEME_KEY) // force a dark shell
     await page.goto(CONTROL + 'changelog')
-    await page.waitForSelector('.conn-pill', { timeout: 20000 })
+    await page.waitForSelector('.status-band__chip--conn', { timeout: 20000 })
 
     // the content area opts into the skin via meta.skin
     await expect(page.locator('#content')).toHaveAttribute('data-skin', 'out-of-register')
@@ -290,13 +290,13 @@ test.describe('Expressive skin (P2 — Out of Register)', () => {
 
   test('does NOT apply to operational routes', async ({ page }) => {
     await page.goto(CONTROL + 'chat')
-    await page.waitForSelector('.conn-pill', { timeout: 20000 })
+    await page.waitForSelector('.status-band__chip--conn', { timeout: 20000 })
     await expect(page.locator('#content')).not.toHaveAttribute('data-skin')
   })
 
   test('lazily loads its serif face on the skinned route', async ({ page }) => {
     await page.goto(CONTROL + 'changelog')
-    await page.waitForSelector('.conn-pill', { timeout: 20000 })
+    await page.waitForSelector('.status-band__chip--conn', { timeout: 20000 })
     await expect
       .poll(() => page.evaluate(() => document.fonts.check('900 40px Fraunces')))
       .toBe(true)

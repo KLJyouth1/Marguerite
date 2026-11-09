@@ -7,6 +7,7 @@ import i18n from '@/i18n'
 import CommandPalette from './CommandPalette.vue'
 import { useActiveModeStore } from '@/stores/activeMode'
 import { useFreshTaskDraft } from '@/composables/useFreshTaskDraft'
+import { useToasts } from '@/composables/useToasts'
 import { loadStoredOrchestration } from '@/composables/chat/orchestration'
 
 const mock = vi.hoisted(() => {
@@ -58,6 +59,8 @@ describe('CommandPalette live switch providers', () => {
   let app: App<Element> | null = null
 
   beforeEach(() => {
+    const { toasts, dismissToast } = useToasts()
+    for (const toast of toasts.value) dismissToast(toast.id)
     mock.calls.length = 0
     for (const key of Object.keys(mock.responses)) delete mock.responses[key]
     mock.push.mockClear()
@@ -234,6 +237,21 @@ describe('CommandPalette live switch providers', () => {
         model: 'gemma:7b',
       }),
     )).toBe(true)
+  })
+
+  it('surfaces a business failure returned by model activation', async () => {
+    mock.responses['onboarding.llmProfile.activate'] = {
+      ok: false,
+      error: 'models.json is read-only',
+    }
+    const el = await mountPalette()
+    await search(el, 'model')
+
+    clickLabel(el, 'Local Gem')
+    await settle()
+
+    const { toasts } = useToasts()
+    expect(toasts.value.some(toast => toast.message.includes('models.json is read-only'))).toBe(true)
   })
 
   it('lists teams (compositions + expert registry) and selects one for the next task', async () => {

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 import {
   DEFAULT_STREAM_IDLE_TIMEOUT_MS,
   streamIdleTimeoutFromPolicy,
@@ -80,6 +80,22 @@ describe('useChatStream render coalescing', () => {
     policy = { webui_stream_idle_grace_ms: 900_000 }
     api.resetStreamIdleTimer()
     expect(api.streamIdleTimeoutMs.value).toBe(900_000)
+    api.cleanup()
+  })
+
+  it('pauses the hard idle timeout while approval is pending and re-arms after resolution', async () => {
+    const { api, messages, runStatus } = makeStream()
+    api.startStreaming()
+
+    runStatus.value = { ...runStatus.value, status: 'approval_pending' }
+    await nextTick()
+    vi.advanceTimersByTime(DEFAULT_STREAM_IDLE_TIMEOUT_MS + 1_000)
+    expect(messages.value.some(message => message.text.includes('Response timed out'))).toBe(false)
+
+    runStatus.value = { ...runStatus.value, status: 'running' }
+    await nextTick()
+    vi.advanceTimersByTime(DEFAULT_STREAM_IDLE_TIMEOUT_MS + 1_000)
+    expect(messages.value.some(message => message.text.includes('Response timed out'))).toBe(true)
     api.cleanup()
   })
 
