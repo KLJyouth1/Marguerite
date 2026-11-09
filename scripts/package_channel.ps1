@@ -369,6 +369,7 @@ $buildExit = 1
 
 $env:MARGUERITE_TAURI_CONFIG = $overlayPath
 $env:MARGUERITE_CHANNEL = $Channel
+if ($NoMsi) { $env:MARGUERITE_NO_MSI = '1' } else { Remove-Item Env:\MARGUERITE_NO_MSI -ErrorAction SilentlyContinue }
 
 try {
     if ($Channel -eq 'internal') {

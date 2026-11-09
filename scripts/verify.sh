@@ -542,13 +542,17 @@ require_python() {
 # 真要可选脚本，调用方应自己判存在性再 skip_check（见 check_batch_parse）。
 run_py_doc_check() {
   local label="$1" script="$2"
+  shift 2
   require_python "$label" || return 0
   if [ ! -f "$script" ]; then
     fail_check "$label" "调度表登记的门禁脚本不存在：$script
   → 删/改名门禁脚本必须同步改 verify.sh，否则等于静默取消一道闸"
     return 0   # 结论已登记（FAILED），不要重复计数
   fi
-  run_check "$label" "$PY" "$script"
+  # 额外参数必须转发给脚本本体：旧实现只取 label/script 两项、静默丢弃其余参数，
+  # 于是 `--from-environment` 永远传不到 check-test-baselines.py，该检查每轮都
+  # 「[SKIP] 请提供日志」后以 rc=2 变红（2026-11-09 实测）。参数吞掉等于闸门空转。
+  run_check "$label" "$PY" "$script" "$@"
 }
 
 check_doc_drift() {
