@@ -213,7 +213,7 @@ docs/design/guard-contract-v1.schema.json  # 新增
 docs/design/guard-contract-v1.sql          # 新增
 scripts/guard_contract_reference.py        # 新增：Python 对照（不接线）
 scripts/bench/guard_contract_bench.py      # 新增：合成轨迹 benchmark
-website/edg-studio.prototype.html          # 新增：独立原型页（不进主站导航）
+prototypes/edg-studio.prototype.html          # 新增：独立原型页（不进主站导航）
 artifacts/research/harnessmm-frontier-scan-2026-11-06.md  # 新增：核查报告
 docs/design/2026-11-06-decision-reuse-refactor.md          # 本文件
 ```

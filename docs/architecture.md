@@ -33,7 +33,7 @@ marguerite/
 │   ├── tests/            # E2E 与性能基准测试
 │   └── Cargo.toml
 ├── webui/           # Vue3 控制台（Pinia / vue-i18n / vue-router），含侧栏契约测试
-├── gui/             # Tauri GUI 壳（React 18 前端 + Rust 薄封装）
+├── gui/             # Tauri 桌面壳（主窗口加载 webui/ Vue 控制台）
 ├── tui/             # 终端 UI 相关（core 内嵌 TUI 亦复用）
 ├── pyengine/        # Python 侧车能力
 ├── workbench/       # 工作台相关
@@ -52,7 +52,7 @@ marguerite/
 - `dslash.rs` — 工作台 `/` 斜杠命令解析。
 - `output.rs` — 统一输出（JSON 成功/错误、退出码）。
 
-### 权威子命令表（21 个，与 `program.rs` 注册一致）
+### 权威子命令表（22 个，与 `program.rs` 注册一致）
 
 | 子命令 | 处理函数 | 说明 |
 | --- | --- | --- |
@@ -65,6 +65,7 @@ marguerite/
 | `sandbox` | `sandbox_handler` | 沙箱执行与状态 |
 | `subagent` | `subagent_handler` | 子代理团队 DAG 编排 |
 | `team` | `team_handler` | 专家团队并行 spawn（`Team::run`） |
+| `mouse` | `mouse_handler` | 鼠标集群（多指针编排与可视化；`cluster` 默认 dry-run，`--live`/`--clicks` 显式注入，另有 `click`/`move` 单点操作） |
 | `browser` | `browser_handler` | 真实浏览器 CDP 操控 |
 | `deploy` | `deploy_handler` | 一键部署（SSH） |
 | `serve` | `serve_handler` | ACP 服务（回环） |
@@ -100,17 +101,17 @@ marguerite/
 ### 1. CLI 路由层（`cli/`）
 
 - `argv.rs` / `route.rs` / `program.rs` 分工见上。
-- 三种模式：`Interactive`（三栏工作台 TUI）、`Direct`（单指令）、`Subcommand`（19 路由分发）。
+- 三种模式：`Interactive`（三栏工作台 TUI）、`Direct`（单指令）、`Subcommand`（22 路由分发）。
 
 ### 2. 意图系统（`intent/`）
 
 - `classifier.rs` — 本地规则分类器（关键词 + 正则），识别 explain/refactor/fix/test/doc/commit/search 等意图，输出置信度；< 0.6 降级 LLM 消歧。
-- `router.rs` — 意图路由表：注册 `IntentHandler`，意图 → 技能映射，支持热加载。
+- `router.rs` — 意图路由表：注册 `IntentHandler`，意图 → 技能映射。
 - `rules.rs` — 规则引擎，支撑分类器匹配规则。
 
 ### 3. Agent 运行时（`agent/`）
 
-- `runtime.rs` — Agent 状态机 `Init → Ready → Running → Paused → Done → Error`，支持中断与恢复。
+- `runtime.rs` — Agent 状态机 `Init → Ready → Running → Paused → Done → Error`。
 - `tool_cycle.rs` — 工具循环：工具调用 → 归并上下文；并行执行（`tokio::spawn` + `Semaphore`），超时控制。
 - `subagent.rs` / `team.rs` / `trellis.rs` — 子代理、专家团队并行、编排（配合 `marguerite subagent|team`）。
 - `stream_loop.rs` / `multi_strategy.rs` — 流式循环与多策略执行。
@@ -154,7 +155,7 @@ marguerite/
 ### 9. 技能与插件（`skills/` `plugins/`）
 
 - `skills/engine.rs` / `loader.rs` / `registry.rs` — 技能加载（本地 YAML / 远程 GitHub + 签名）/ 执行沙箱 / 注册。
-- `plugins/mod.rs` — 插件契约：`meta()` / `on_load()` / `capabilities()`，原生 trait 静态加载 + `Arc` 注册表热插拔。
+- `plugins/mod.rs` — 插件契约：`meta()` / `on_load()` / `capabilities()`，原生 trait 静态加载 + `Arc` 注册表。
 
 ### 10. 持久化与缓存（`persistence/` `cache/`）
 
@@ -172,7 +173,7 @@ marguerite/
 ### 12. 前端壳层
 
 - **TUI（`core/src/tui/`）** — Ratatui 三栏工作台，CLI 交互 / 直接模式的默认终端界面；`MARGUERITE_LEGACY_UI` 环境变量可回退 v1 单栏。
-- **GUI（`gui/`）** — Tauri 应用：React 18 前端 + Rust 薄封装。导航统一分组（核心 / 治理 / 实验室，实验室默认折叠）；首启无演示假数据（空状态引导）。遵循薄壳原则，逻辑在 core。
+- **GUI（`gui/`）** — Tauri 2 桌面壳，主窗口加载 `webui/` 的 Vue 控制台；原 React 前端已归档移除。遵循薄壳原则，逻辑在 core。
 - **WebUI（`webui/`）** — Vue3 + Pinia + vue-i18n + vue-router 控制台，经 `gateway` / `serve` 回环服务接入 core；侧栏契约由 `App.sidebar-contract.test.ts` 守护。
 
 ## 数据流示例
@@ -181,9 +182,9 @@ marguerite/
 用户输入
   │
   ▼
-CLI 路由 (cli/) ── 交互/直接/子命令 → 19 路由（doctor/model/mcp/skills/session/
+CLI 路由 (cli/) ── 交互/直接/子命令 → 22 路由（doctor/model/mcp/skills/session/
                      exec/sandbox/subagent/team/browser/deploy/serve/chat/
-                     gateway/goal/capabilities/cache/dispatch/games）
+                     gateway/goal/capabilities/cache/dispatch/games/export-diagnostics/ledger）
   │ 交互 / 单指令
   ▼
 意图分类 (intent/) ── 置信度 < 0.6 → LLM 消歧

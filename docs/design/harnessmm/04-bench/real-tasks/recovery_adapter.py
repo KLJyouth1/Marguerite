@@ -166,6 +166,8 @@ class GatewayProcess:
         self.workspace = workspace
         self.api_key = api_key
         self.model_name = model_name
+        # 档案 id 与 models.json 的 active 一致；密钥归属绑定用它（endpoint 绑定仅在无档案时可读）。
+        self.profile_id = "scripted-recovery"
         self.config_dir = episode_dir / "config"
         self.data_dir = episode_dir / "data"
         self.home_dir = episode_dir / "home"
@@ -185,7 +187,7 @@ class GatewayProcess:
         }
         (self.config_dir / "config.yaml").write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8", newline="\n")
         profile = {
-            "id": "scripted-recovery",
+            "id": self.profile_id,
             "label": "Scripted recovery provider (not a model)",
             "provider": "custom",
             "base_url": self.provider_url,
@@ -208,7 +210,8 @@ class GatewayProcess:
             "LOCALAPPDATA": str(self.home_dir / "AppData" / "Local"),
             "APPDATA": str(self.home_dir / "AppData" / "Roaming"),
             "MARGUERITE_API_KEY": self.api_key,
-            "MARGUERITE_API_KEY_PROVIDER": "custom",
+            # 归属绑定（替代已停用的 MARGUERITE_API_KEY_PROVIDER）：与 models.json 的 active 档案一致。
+            "MARGUERITE_API_KEY_BINDING": f"profile:{self.profile_id}",
             "MARGUERITE_SUBAGENT_MAX_CONCURRENT": "1",
             "PYTHONUTF8": "1",
             "PYTHONDONTWRITEBYTECODE": "1",

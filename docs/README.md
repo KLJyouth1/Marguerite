@@ -19,7 +19,9 @@
 |---|---|
 | [MCP integration](mcp.md) | Model Context Protocol on both sides — Marguerite as client *and* as server, plus the tool registry. |
 | [Memory](memory.md) | The three-layer memory model: sensory → short-term → long-term, and how retrieval degrades. |
+| [KB scale evaluation](kb-scale-evaluation.md) | 11k-shard retrieval latency in release/debug, and why sqlite-vec / LanceDB / RAGFlow are not adopted yet. |
 | [Skills](skills.md) | YAML skills, the loader, and just-in-time triggering by intent. |
+| [Computer Use × CLI-Anything](computer-use-cli-anything.md) | How `computer_use(action="app_cli")` maps GUI apps to stateful CLIs, what is verified, and the remaining limits. |
 | [Goals](goal.md) | The goal loop: persistent objectives, autonomous continuation rounds, and blocked gating. |
 | [Heavy runtime guide](heavy-runtime-guide.md) | Optional ASR / local quantized models. Nothing heavy is pre-downloaded or vendored — this explains how to opt in. |
 

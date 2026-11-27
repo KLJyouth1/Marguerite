@@ -1,0 +1,40 @@
+{
+  "startedAt": "2026-11-14T04:34:01.067Z",
+  "apiBase": "http://127.0.0.1:18899",
+  "productId": "mkt_prd_613c976a072042fdbe80",
+  "tierId": "mkt_tier_76d10400429b4bda8c4c",
+  "order": {
+    "no": "MKT20261114123401A5E290",
+    "tokenFromOrderResponse": 43
+  },
+  "tokenKey": "marguerite.market.buyer_token",
+  "tokenLength": 43,
+  "tokenMatchesOrderResponse": true,
+  "licenseId": "mkt_lic_f920fd120b2849068b07",
+  "activationHttp": 200,
+  "active": {
+    "uiBadge": "已激活",
+    "uiText": "已激活许可已激活，可正常使用已购版本 1.1.0 · 最新 1.1.0订单号MKT20261114123401A5E290订单金额¥99.00订单状态paid支付时间2026年11月14日许可状态active许可版本1.1.0设备1 / 1签发时间2026年11月14日可下载版本1.1.0文件名bundle-1.1.0.zip大小142 BSHA-2566db6e34f97aeacfe12fc5def763730eb2ddadd98e0ff6559f1e7c2ef5bb31dde扫描状态passed下载 / 打开桌面端查看订单",
+    "apiState": "active",
+    "apiHttp": 200
+  },
+  "activePass": true,
+  "nextVersion": {
+    "version": "1.2.0",
+    "uploadHttp": 201,
+    "publishHttp": 401
+  },
+  "update": {
+    "uiBadge": "有新版本可用",
+    "uiText": "有新版本可用许可有效，商品已有新版本已购 1.1.0 → 最新 1.2.0订单号MKT20261114123401A5E290订单金额¥99.00订单状态paid支付时间2026年11月14日许可状态active许可版本1.1.0设备1 / 1签发时间2026年11月14日可下载版本1.2.0文件名bundle-next.zip大小22 BSHA-2568739c76e681f900923b900c9df0ef75cf421d39cabb54650c4b9ad19b6a76d85扫描状态passed获取新版本查看订单",
+    "apiState": "update_available",
+    "purchased": "1.1.0",
+    "latest": "1.2.0",
+    "expectedCompare": "已购 1.1.0 → 最新 1.2.0",
+    "uiHasCompare": true
+  },
+  "updatePass": true,
+  "consoleErrors": [],
+  "pass": true,
+  "source": "real order: POST /api/market/orders + /pay + /licenses/{id}/activate (isolated DB), UI via checkout.html"
+}

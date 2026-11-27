@@ -1,5 +1,7 @@
 {
-  "generatedAt": "2026-11-03T11:04:37.998Z",
+  "generatedAt": "2026-11-25T03:54:14.250Z",
+  "source": "http://127.0.0.1:56623/index.html",
+  "loading": "same-origin HTTP (Playwright Chromium); no file:// page",
   "cpuThrottle": 4,
   "viewports": [
     {
@@ -8,17 +10,19 @@
         390,
         844
       ],
-      "lcpMs": 776,
+      "lcpMs": 640,
       "cls": 0,
-      "firstFrameMs": 247.2,
-      "interactiveMs": 232.5,
+      "firstFrameMs": 252,
+      "interactiveMs": 644,
       "overflowX": false,
       "scrollWidth": 390,
-      "bodyOverflowY": "visible",
+      "bodyOverflowY": "auto",
       "bodyFontSize": 16,
-      "staticIntro": true,
+      "splashPresent": false,
       "occluded": [],
       "consoleErrors": [],
+      "httpErrors": [],
+      "environmentalErrors": [],
       "pass": true
     },
     {
@@ -27,17 +31,19 @@
         768,
         1024
       ],
-      "lcpMs": 592,
+      "lcpMs": 884,
       "cls": 0,
-      "firstFrameMs": 56,
-      "interactiveMs": 44.2,
+      "firstFrameMs": 100,
+      "interactiveMs": 92,
       "overflowX": false,
       "scrollWidth": 768,
-      "bodyOverflowY": "visible",
+      "bodyOverflowY": "auto",
       "bodyFontSize": 16,
-      "staticIntro": false,
+      "splashPresent": false,
       "occluded": [],
       "consoleErrors": [],
+      "httpErrors": [],
+      "environmentalErrors": [],
       "pass": true
     },
     {
@@ -46,17 +52,19 @@
         1024,
         550
       ],
-      "lcpMs": 624,
+      "lcpMs": 836,
       "cls": 0,
-      "firstFrameMs": 603.6,
-      "interactiveMs": 39.3,
+      "firstFrameMs": 88,
+      "interactiveMs": 83,
       "overflowX": false,
       "scrollWidth": 1024,
-      "bodyOverflowY": "visible",
+      "bodyOverflowY": "auto",
       "bodyFontSize": 16,
-      "staticIntro": false,
+      "splashPresent": false,
       "occluded": [],
       "consoleErrors": [],
+      "httpErrors": [],
+      "environmentalErrors": [],
       "pass": true
     },
     {
@@ -65,17 +73,19 @@
         1440,
         1000
       ],
-      "lcpMs": 712,
+      "lcpMs": 792,
       "cls": 0,
-      "firstFrameMs": 686.7,
-      "interactiveMs": 35.2,
+      "firstFrameMs": 100,
+      "interactiveMs": 750,
       "overflowX": false,
       "scrollWidth": 1440,
-      "bodyOverflowY": "visible",
+      "bodyOverflowY": "auto",
       "bodyFontSize": 16,
-      "staticIntro": false,
+      "splashPresent": false,
       "occluded": [],
       "consoleErrors": [],
+      "httpErrors": [],
+      "environmentalErrors": [],
       "pass": true
     },
     {
@@ -84,150 +94,478 @@
         1920,
         1080
       ],
-      "lcpMs": 600,
+      "lcpMs": 940,
       "cls": 0,
-      "firstFrameMs": 55.5,
-      "interactiveMs": 45.2,
+      "firstFrameMs": 104,
+      "interactiveMs": 83,
       "overflowX": false,
       "scrollWidth": 1920,
-      "bodyOverflowY": "visible",
+      "bodyOverflowY": "auto",
       "bodyFontSize": 16,
-      "staticIntro": false,
+      "splashPresent": false,
       "occluded": [],
       "consoleErrors": [],
+      "httpErrors": [],
+      "environmentalErrors": [],
       "pass": true
     }
   ],
   "mobileHero": {
     "emulation": "390x844 / isMobile / hasTouch / 4x CPU",
-    "firstFrameMs": 502.6,
-    "interactiveMs": 37,
-    "firstInteractionMs": 581.9,
-    "scrollableMs": 605.7,
+    "probeElapsedMs": 2901,
+    "dismissedBy": "auto-clock (tap did not dismiss within 250ms)",
+    "splashAfterTap": true,
+    "bodyLockedAfterTap": true,
     "scrollBefore": 0,
-    "scrollAfter": 480,
-    "scrollDelta": 480,
-    "introExited": true,
-    "introHidden": true,
-    "dismissReason": "pointerdown",
-    "staticIntro": true,
-    "touchAction": "auto",
-    "pointerEvents": "none",
-    "bodyOverflowY": "visible",
-    "overflowX": false,
-    "consoleErrors": [],
-    "before": {
-      "introPresent": true,
-      "pointerEvents": "none"
-    },
+    "scrollAfter": 225,
+    "scrollDelta": 225,
+    "splashPresentAtRest": false,
     "pass": true
   },
   "offline": {
     "offline": true,
+    "offlineMethod": "context.setOffline(true) after same-origin HTTP load; no file:// page",
     "viewport": [
       390,
       844
     ],
     "requests": [
       {
-        "url": "file:///D:/Downloads/Marguerite/website/index.html",
-        "resourceType": "document"
+        "url": "http://127.0.0.1:56623/index.html",
+        "resourceType": "document",
+        "phase": "initial"
       },
       {
-        "url": "file:///D:/Downloads/Marguerite/website/styles.css",
-        "resourceType": "stylesheet"
+        "url": "http://127.0.0.1:56623/styles.css",
+        "resourceType": "stylesheet",
+        "phase": "initial"
       },
       {
-        "url": "file:///D:/Downloads/Marguerite/website/main.js",
-        "resourceType": "script"
+        "url": "http://127.0.0.1:56623/assets/nav/nav.css",
+        "resourceType": "stylesheet",
+        "phase": "initial"
       },
       {
-        "url": "file:///D:/Downloads/Marguerite/website/assets/brand/logo-mark.svg",
-        "resourceType": "image"
+        "url": "http://127.0.0.1:56623/assets/video/splash-poster.jpg",
+        "resourceType": "image",
+        "phase": "initial"
       },
       {
-        "url": "file:///D:/Downloads/Marguerite/website/assets/ui/evidence-chat.png",
-        "resourceType": "image"
+        "url": "http://127.0.0.1:56623/assets/brand/svg/marguerite-logo-horizontal-dark.svg",
+        "resourceType": "image",
+        "phase": "initial"
+      },
+      {
+        "url": "http://127.0.0.1:56623/assets/video/hero-poster.jpg",
+        "resourceType": "image",
+        "phase": "initial"
+      },
+      {
+        "url": "http://127.0.0.1:56623/assets/cases/pelican-04-give-back.webp",
+        "resourceType": "image",
+        "phase": "initial"
+      },
+      {
+        "url": "http://127.0.0.1:56623/pricing.js",
+        "resourceType": "script",
+        "phase": "initial"
+      },
+      {
+        "url": "http://127.0.0.1:56623/motion.js",
+        "resourceType": "script",
+        "phase": "initial"
+      },
+      {
+        "url": "http://127.0.0.1:56623/main.js",
+        "resourceType": "script",
+        "phase": "initial"
+      },
+      {
+        "url": "http://127.0.0.1:56623/assets/brand/quantum/quantum-mark.js",
+        "resourceType": "script",
+        "phase": "initial"
+      },
+      {
+        "url": "http://127.0.0.1:56623/assets/brand-bloom.js",
+        "resourceType": "script",
+        "phase": "initial"
+      },
+      {
+        "url": "http://127.0.0.1:56623/assets/nav/nav.js",
+        "resourceType": "script",
+        "phase": "initial"
+      },
+      {
+        "url": "http://127.0.0.1:56623/assets/ui/chat.webp",
+        "resourceType": "image",
+        "phase": "initial"
+      },
+      {
+        "url": "http://127.0.0.1:56623/assets/ui/settings.webp",
+        "resourceType": "image",
+        "phase": "initial"
+      },
+      {
+        "url": "http://127.0.0.1:56623/assets/ui/pet.webp",
+        "resourceType": "image",
+        "phase": "initial"
+      },
+      {
+        "url": "http://127.0.0.1:56623/assets/cases/pelican-01-ride.webp",
+        "resourceType": "image",
+        "phase": "initial"
+      },
+      {
+        "url": "http://127.0.0.1:56623/assets/video/splash.mp4",
+        "resourceType": "media",
+        "phase": "initial"
+      },
+      {
+        "url": "http://127.0.0.1:56623/assets/video/clip-promo-bg.mp4",
+        "resourceType": "media",
+        "phase": "initial"
+      },
+      {
+        "url": "http://127.0.0.1:56623/api/health",
+        "resourceType": "fetch",
+        "phase": "initial"
+      },
+      {
+        "url": "http://127.0.0.1:56623/assets/brand/svg/marguerite-mark-dark.svg",
+        "resourceType": "image",
+        "phase": "initial"
       }
     ],
     "externalRequests": [],
-    "requestCount": 5,
-    "localAssets": {
-      "logoLoaded": true,
-      "localFontFallback": true,
-      "fontFamily": "\"PingFang SC\", \"Microsoft YaHei\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
-      "fontRequests": 0
-    },
+    "externalAfterOffline": [],
+    "externalSucceeded": [],
+    "requestCount": 21,
+    "navigatorOnLine": false,
     "introInitiallyPresent": true,
     "introExited": true,
-    "firstFrameMs": 531.4,
-    "interactiveMs": 35.3,
-    "lcpMs": 544,
+    "lcpMs": 808,
     "cls": 0,
     "overflowX": false,
+    "bodyOverflowY": "auto",
     "consoleErrors": [],
+    "environmentalErrors": [],
+    "httpErrors": [],
+    "pass": true
+  },
+  "marketPages": [
+    {
+      "label": "market-1440",
+      "page": "market.html",
+      "viewport": [
+        1440,
+        1000
+      ],
+      "title": "商品市场已升级为生态市场 — Marguerite",
+      "overflowX": false,
+      "navMarket": false,
+      "navAssets": false,
+      "heading": "商品市场已升级为生态市场。",
+      "bridgeLink": true,
+      "canonical": "ecosystem.html",
+      "bridgeHeld": true,
+      "consoleErrors": [],
+      "pass": true
+    },
+    {
+      "label": "market-390",
+      "page": "market.html",
+      "viewport": [
+        390,
+        844
+      ],
+      "title": "商品市场已升级为生态市场 — Marguerite",
+      "overflowX": false,
+      "navMarket": false,
+      "navAssets": false,
+      "heading": "商品市场已升级为生态市场。",
+      "bridgeLink": true,
+      "canonical": "ecosystem.html",
+      "bridgeHeld": true,
+      "consoleErrors": [],
+      "pass": true
+    },
+    {
+      "label": "ecosystem-1440",
+      "page": "ecosystem.html",
+      "viewport": [
+        1440,
+        1000
+      ],
+      "title": "生态市场 — Marguerite",
+      "overflowX": false,
+      "navMarket": true,
+      "navAssets": true,
+      "grid": true,
+      "items": 4,
+      "gridText": "作免费作品v1.0.0石英 · 运营仪表盘原型一块能讲清楚业务的深色数据界面：KPI、趋势、漏斗、留存与商品表都在同一套节奏里。仪表盘数据可视化SaaS免费查看交付 →作免费作品v1.0.0雾岛 · 交互叙事场景一座会随滚动呼吸的雾中岛屿：轻量视差、章节式叙事，没有视频与外部依赖。交互叙事视差场景设计免费查看交付 →设",
+      "bridgeHeld": true,
+      "consoleErrors": [],
+      "pass": true
+    },
+    {
+      "label": "ecosystem-390",
+      "page": "ecosystem.html",
+      "viewport": [
+        390,
+        844
+      ],
+      "title": "生态市场 — Marguerite",
+      "overflowX": false,
+      "navMarket": true,
+      "navAssets": true,
+      "grid": true,
+      "items": 4,
+      "gridText": "作免费作品v1.0.0石英 · 运营仪表盘原型一块能讲清楚业务的深色数据界面：KPI、趋势、漏斗、留存与商品表都在同一套节奏里。仪表盘数据可视化SaaS免费查看交付 →作免费作品v1.0.0雾岛 · 交互叙事场景一座会随滚动呼吸的雾中岛屿：轻量视差、章节式叙事，没有视频与外部依赖。交互叙事视差场景设计免费查看交付 →设",
+      "bridgeHeld": true,
+      "consoleErrors": [],
+      "pass": true
+    },
+    {
+      "label": "assets-1440",
+      "page": "assets.html",
+      "viewport": [
+        1440,
+        1000
+      ],
+      "title": "资产库 — Marguerite",
+      "overflowX": false,
+      "navMarket": true,
+      "navAssets": true,
+      "status": "",
+      "empty": "后台已连接：/api/assets 返回 5 个已审核资产，下载地址直接指向后台。",
+      "emptyVisible": true,
+      "catalogCards": 0,
+      "detailLinks": 0,
+      "assetCards": 5,
+      "bridgeHeld": true,
+      "consoleErrors": [],
+      "pass": true
+    },
+    {
+      "label": "assets-390",
+      "page": "assets.html",
+      "viewport": [
+        390,
+        844
+      ],
+      "title": "资产库 — Marguerite",
+      "overflowX": false,
+      "navMarket": true,
+      "navAssets": true,
+      "status": "",
+      "empty": "后台已连接：/api/assets 返回 5 个已审核资产，下载地址直接指向后台。",
+      "emptyVisible": true,
+      "catalogCards": 0,
+      "detailLinks": 0,
+      "assetCards": 5,
+      "bridgeHeld": true,
+      "consoleErrors": [],
+      "pass": true
+    }
+  ],
+  "productPages": [
+    {
+      "label": "product-1440",
+      "viewport": [
+        1440,
+        1000
+      ],
+      "title": "市场商品 — Marguerite",
+      "status": "数据来自 /api/market/catalog：当前 0 件已上架商品。",
+      "catalogVisible": true,
+      "catalogEmpty": "还没有已上架商品：审核通过并上架后会出现在这里。 回到首页",
+      "errorVisible": false,
+      "notFoundVisible": false,
+      "detailVisible": false,
+      "overflowX": false,
+      "navMarket": true,
+      "navAssets": true,
+      "consoleErrors": [],
+      "pass": true
+    },
+    {
+      "label": "product-390",
+      "viewport": [
+        390,
+        844
+      ],
+      "title": "市场商品 — Marguerite",
+      "status": "数据来自 /api/market/catalog：当前 0 件已上架商品。",
+      "catalogVisible": true,
+      "catalogEmpty": "还没有已上架商品：审核通过并上架后会出现在这里。 回到首页",
+      "errorVisible": false,
+      "notFoundVisible": false,
+      "detailVisible": false,
+      "overflowX": false,
+      "navMarket": true,
+      "navAssets": true,
+      "consoleErrors": [],
+      "pass": true
+    }
+  ],
+  "productStates": {
+    "source": "fixture: artifacts/marketplace-purchase-states-2026-11-14.json + contract §4/§5",
+    "rows": [
+      {
+        "state": "not_purchased",
+        "expected": {
+          "primary": "立即购买",
+          "disabled": true,
+          "files": false
+        },
+        "detailVisible": true,
+        "purchaseTitle": "还没有购买记录",
+        "primaryLabel": "立即购买",
+        "primaryDisabled": true,
+        "primaryHref": "",
+        "hasFiles": false,
+        "hasModelGrants": true,
+        "hasPerks": true,
+        "hasUpdateCompare": false,
+        "hasRebuy": false,
+        "hasUnavailable": false,
+        "consoleErrors": [],
+        "pass": true
+      },
+      {
+        "state": "purchased_inactive",
+        "expected": {
+          "primary": "查看激活指引",
+          "disabled": false,
+          "files": true
+        },
+        "detailVisible": true,
+        "purchaseTitle": "已支付，尚未在设备上激活许可",
+        "primaryLabel": "查看激活指引",
+        "primaryDisabled": false,
+        "primaryHref": "activate.html?license=mkt_lic_0f2d85cb93fa40feb3e7",
+        "hasFiles": true,
+        "hasModelGrants": true,
+        "hasPerks": true,
+        "hasUpdateCompare": false,
+        "hasRebuy": false,
+        "hasUnavailable": false,
+        "consoleErrors": [],
+        "pass": true
+      },
+      {
+        "state": "active",
+        "expected": {
+          "primary": "下载 / 打开桌面端",
+          "disabled": false,
+          "files": true
+        },
+        "detailVisible": true,
+        "purchaseTitle": "许可已激活，可正常使用",
+        "primaryLabel": "下载 / 打开桌面端",
+        "primaryDisabled": false,
+        "primaryHref": "/api/market/products/mkt_prd_contract_fixture/download",
+        "hasFiles": true,
+        "hasModelGrants": true,
+        "hasPerks": true,
+        "hasUpdateCompare": false,
+        "hasRebuy": false,
+        "hasUnavailable": false,
+        "consoleErrors": [],
+        "pass": true
+      },
+      {
+        "state": "update_available",
+        "expected": {
+          "primary": "获取新版本",
+          "disabled": false,
+          "files": true
+        },
+        "detailVisible": true,
+        "purchaseTitle": "许可有效，商品已有新版本",
+        "primaryLabel": "获取新版本",
+        "primaryDisabled": false,
+        "primaryHref": "/api/market/products/mkt_prd_contract_fixture/download",
+        "hasFiles": true,
+        "hasModelGrants": true,
+        "hasPerks": true,
+        "hasUpdateCompare": true,
+        "hasRebuy": false,
+        "hasUnavailable": false,
+        "consoleErrors": [],
+        "pass": true
+      },
+      {
+        "state": "refund_pending",
+        "expected": {
+          "primary": "退款处理中",
+          "disabled": true,
+          "files": false
+        },
+        "detailVisible": true,
+        "purchaseTitle": "退款申请已提交，等待平台处理",
+        "primaryLabel": "退款处理中",
+        "primaryDisabled": true,
+        "primaryHref": "",
+        "hasFiles": false,
+        "hasModelGrants": true,
+        "hasPerks": true,
+        "hasUpdateCompare": false,
+        "hasRebuy": false,
+        "hasUnavailable": false,
+        "consoleErrors": [],
+        "pass": true
+      },
+      {
+        "state": "revoked",
+        "expected": {
+          "primary": "许可已吊销",
+          "disabled": true,
+          "files": false,
+          "rebuy": true
+        },
+        "detailVisible": true,
+        "purchaseTitle": "许可已吊销，不能继续使用或下载",
+        "primaryLabel": "许可已吊销",
+        "primaryDisabled": true,
+        "primaryHref": "",
+        "hasFiles": false,
+        "hasModelGrants": true,
+        "hasPerks": true,
+        "hasUpdateCompare": false,
+        "hasRebuy": true,
+        "hasUnavailable": false,
+        "consoleErrors": [],
+        "pass": true
+      },
+      {
+        "state": "unavailable",
+        "detailVisible": true,
+        "hasUnavailable": true,
+        "hasNotPurchasedCopy": true,
+        "hasLicenseBlock": false,
+        "hasTiers": 1,
+        "consoleErrors": [],
+        "pass": true
+      }
+    ],
     "pass": true
   },
   "keyboard": {
     "expected": 21,
-    "reached": 21,
-    "first": "skip-link",
+    "reached": 30,
+    "first": "a",
     "focusFailures": [],
     "pass": true
   },
   "reducedMotion": {
-    "staticIntro": true,
+    "splashPresent": false,
     "animationName": "none",
     "revealOpacity": "1",
     "scrollBehavior": "auto",
     "pass": true
   },
-  "english": {
-    "viewports": [
-      {
-        "name": "390",
-        "overflowX": false,
-        "interactiveMs": 38.6,
-        "occluded": [],
-        "consoleErrors": [],
-        "pass": true
-      },
-      {
-        "name": "768",
-        "overflowX": false,
-        "interactiveMs": 35.6,
-        "occluded": [],
-        "consoleErrors": [],
-        "pass": true
-      },
-      {
-        "name": "1024x550",
-        "overflowX": false,
-        "interactiveMs": 35.3,
-        "occluded": [],
-        "consoleErrors": [],
-        "pass": true
-      },
-      {
-        "name": "1440",
-        "overflowX": false,
-        "interactiveMs": 32.3,
-        "occluded": [],
-        "consoleErrors": [],
-        "pass": true
-      },
-      {
-        "name": "1920",
-        "overflowX": false,
-        "interactiveMs": 32.6,
-        "occluded": [],
-        "consoleErrors": [],
-        "pass": true
-      }
-    ],
-    "pass": true
-  },
-  "errors": [],
+  "failures": [],
   "pass": true,
   "exitCode": 0
 }

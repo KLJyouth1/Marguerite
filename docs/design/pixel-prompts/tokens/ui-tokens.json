@@ -1,0 +1,322 @@
+{
+  "schemaVersion": "1.0.0",
+  "generatedFor": "Marguerite workbench UI pixel-prompt library",
+  "generatedAt": "2026-11-11",
+  "authorityOrder": [
+    "runtime computed style",
+    "webui source tokens and component styles",
+    "docs/design/ui-overlap-audit.md and docs/design/liquid-glass.md",
+    "this file"
+  ],
+  "measurement": {
+    "screenshot": {
+      "path": "attachments/320728e9-5302-4a74-a098-d4cda5494d98_c176d89b-32a9-4d62-9e98-2471cc0d6675_image.png",
+      "width": 1920,
+      "height": 1080,
+      "devicePixelRatio": 1,
+      "proof": "composer width 704 screenshot px equals --chat-band 704 CSS px"
+    },
+    "tolerancePx": 0.5
+  },
+  "spacing": {
+    "global": {
+      "sp-1": { "value": 4, "unit": "px", "source": "webui/src/assets/foundation.css:140" },
+      "sp-2": { "value": 8, "unit": "px", "source": "webui/src/assets/foundation.css:141" },
+      "sp-3": { "value": 12, "unit": "px", "source": "webui/src/assets/foundation.css:142" },
+      "sp-4": { "value": 18, "unit": "px", "source": "webui/src/assets/foundation.css:143" },
+      "sp-5": { "value": 24, "unit": "px", "source": "webui/src/assets/foundation.css:144" },
+      "sp-6": { "value": 30, "unit": "px", "source": "webui/src/assets/foundation.css:145" },
+      "sp-8": { "value": 40, "unit": "px", "source": "webui/src/assets/foundation.css:146" }
+    },
+    "chat": {
+      "chat-space-1": { "value": 4, "unit": "px", "source": "webui/src/styles/chat-surface-v2.css:21" },
+      "chat-space-2": { "value": 8, "unit": "px", "source": "webui/src/styles/chat-surface-v2.css:22" },
+      "chat-space-3": { "value": 12, "unit": "px", "source": "webui/src/styles/chat-surface-v2.css:23" },
+      "chat-space-4": { "value": 16, "unit": "px", "source": "webui/src/styles/chat-surface-v2.css:24" },
+      "chat-space-5": { "value": 24, "unit": "px", "source": "webui/src/styles/chat-surface-v2.css:25" },
+      "chat-band": { "value": 704, "unit": "px", "source": "webui/src/styles/chat-surface-v2.css:41" },
+      "chat-measure": { "value": "68ch", "unit": "ch", "source": "webui/src/styles/chat-surface-v2.css:42" },
+      "chat-gutter": { "value": 64, "unit": "px", "source": "webui/src/styles/chat-surface-v2.css:43" },
+      "chat-gutter-end": { "value": 24, "unit": "px", "source": "webui/src/styles/chat-surface-v2.css:44" },
+      "chat-right-rail-reserve": { "value": 56, "unit": "px", "source": "webui/src/styles/chat-surface-v2.css:46" },
+      "chat-transcript-bottom": { "value": 48, "unit": "px", "source": "webui/src/styles/chat-surface-v2.css:45" }
+    },
+    "page": {
+      "block-gap": { "values": [40, 44], "unit": "px", "source": "docs/design/ui-overlap-audit.md" },
+      "content-padding": { "value": 18, "unit": "px", "source": "webui/src/assets/base.css:1988" },
+      "content-margin": { "value": 4, "unit": "px", "source": "webui/src/assets/base.css:1988" }
+    }
+  },
+  "typography": {
+    "scale": {
+      "fs-2xs": { "value": 11, "unit": "px", "source": "webui/src/assets/foundation.css:88" },
+      "fs-xs": { "value": 12, "unit": "px", "source": "webui/src/assets/foundation.css:89" },
+      "fs-sm": { "value": 14, "unit": "px", "source": "webui/src/assets/foundation.css:90" },
+      "fs-md": { "value": 16, "unit": "px", "source": "webui/src/assets/foundation.css:91" },
+      "fs-lg": { "value": 19, "unit": "px", "source": "webui/src/assets/foundation.css:92" },
+      "fs-xl": { "value": 26, "unit": "px", "source": "webui/src/assets/foundation.css:93" },
+      "fs-2xl": { "value": 32, "unit": "px", "source": "webui/src/assets/foundation.css:94" },
+      "fs-table": { "value": 13, "unit": "px", "source": "webui/src/assets/foundation.css:95" }
+    },
+    "body": {
+      "selector": ".msg-ai-text",
+      "fontSizePx": 16,
+      "lineHeight": 1.72,
+      "computedLineHeightPx": 27.52,
+      "maxWidth": "68ch",
+      "source": "webui/src/styles/chat-surface-v2.css:30"
+    },
+    "meta": {
+      "fontSizePx": 12,
+      "minLineHeightPx": 16.8
+    },
+    "numeric": {
+      "fontVariantNumeric": "tabular-nums"
+    }
+  },
+  "radius": {
+    "base": {
+      "none": 0,
+      "xs": 4,
+      "sm": 8,
+      "md": 10,
+      "lg": 14,
+      "xl": 18,
+      "2xl": 24,
+      "full": 999
+    },
+    "semantic": {
+      "control": "md",
+      "card": "lg",
+      "panel": "xl",
+      "modal": "2xl",
+      "pill": "full"
+    },
+    "themes": {
+      "baseline": { "control": 10, "card": 14, "panel": 18, "modal": 24 },
+      "marguerite-night": { "control": 12, "card": 20, "panel": 24, "modal": 24, "source": "webui/src/themes/marguerite-night/tokens.css:53-57" },
+      "liquid-glass": { "control": 14, "card": 22, "panel": 26, "modal": 26, "source": "webui/src/themes/liquid-glass/tokens.css" }
+    }
+  },
+  "layers": {
+    "content": 0,
+    "aux": 100,
+    "workbench": 400,
+    "pet": 600,
+    "pet-menu": 610,
+    "drawer-scrim": 700,
+    "drawer": 710,
+    "drawer-menu": 720,
+    "modal-scrim": 800,
+    "modal": 810,
+    "modal-top": 840,
+    "toast": 860,
+    "context-menu": 870,
+    "tip": 880,
+    "boot": 2147483000
+  },
+  "localLayers": {
+    "chat-thread-shell": 1,
+    "chat-fork-transition-overlay": 5,
+    "composer-dock-floating": 10,
+    "chat-more-actions-menu": 20,
+    "plan-run-dock": 25,
+    "chat-slash": 30,
+    "chat-generate-panel": 31,
+    "plan-questionnaire-dock": 35,
+    "message-actions": 100
+  },
+  "motion": {
+    "durationMs": {
+      "fast": 120,
+      "base": 200,
+      "enter": 280,
+      "slow": 1200,
+      "pulse": 1800
+    },
+    "easing": {
+      "standard": "cubic-bezier(.2,0,0,1)",
+      "out": "cubic-bezier(.2,.7,.2,1)",
+      "in": "cubic-bezier(.4,0,1,1)",
+      "spring": "cubic-bezier(.34,1.56,.64,1)"
+    },
+    "allowedProperties": ["background", "background-color", "border-color", "color", "box-shadow", "opacity", "transform", "filter"],
+    "forbiddenProperties": ["width", "height", "margin", "top", "left", "right", "bottom"],
+    "maxInfiniteAnimationsPerViewport": 1
+  },
+  "breakpoints": {
+    "mobileMax": 767.98,
+    "keyhintMax": 640,
+    "rightRailHideMax": 820,
+    "rightRailCompactMax": 1100,
+    "shortViewportMax": 640,
+    "chatLandingColumn": "min(100% - 48px, 45rem)",
+    "composerColumn": 820
+  },
+  "hitTargets": {
+    "desktopButton": 32,
+    "composerIcon": 34,
+    "topbarButton": 36,
+    "touchButton": 44,
+    "messageAction": 28,
+    "lineDockToggleVisible": 22,
+    "lineDockToggleHit": 24,
+    "wcagMinimum": 24
+  },
+  "surfaces": {
+    "cardBorderWidth": 1,
+    "composerBorderWidth": 1,
+    "composerMinHeightDocked": 104,
+    "composerMinHeightLanding": 168,
+    "composerBlurBaselinePx": 16,
+    "composerBlurNightPx": 10,
+    "liquidGlassScrim": { "body": 0.82, "meta": 0.92, "source": "docs/design/liquid-glass.md" }
+  },
+  "colors": {
+    "marguerite-night": {
+      "bg": "#070b1a",
+      "bg-surface": "#0d1430",
+      "bg-surface-2": "#121c42",
+      "bg-elevated": "#182450",
+      "bg-hover": "#1d2a5c",
+      "text": "#eef2ff",
+      "text-muted": "#b9c6ea",
+      "text-dim": "#8a99c4",
+      "border": "#27376d",
+      "border-strong": "#33457f",
+      "border-focus": "#9fd8ff",
+      "accent": "#a8c7ff",
+      "accent-hover": "#c2d8ff",
+      "accent-foreground": "#06122e",
+      "ok": "#7fe0a8",
+      "warn": "#f2cc7a",
+      "danger": "#ff8b9a",
+      "info": "#8fd0ff",
+      "queued": "#c9b3ff",
+      "source": "webui/src/themes/marguerite-night/tokens.css"
+    }
+  },
+  "contrast": {
+    "thresholds": { "text": 4.5, "nonText": 3.0, "focusRing": 3.0 },
+    "measured": {
+      "marguerite-night": {
+        "text-on-composer": 16.99,
+        "text-muted-on-composer": 11.15,
+        "wire-hint-on-composer": 6.47,
+        "accent-on-composer": 11.11,
+        "warn-on-composer": 12.39,
+        "danger-on-composer": 8.51,
+        "ok-on-composer": 11.88,
+        "background": "#080F25",
+        "wire-hint-foreground": "#8796C0"
+      }
+    },
+    "matrixSource": "docs/design/ui-overlap-audit.md#12-theme-matrix"
+  },
+  "components": {
+    "chat": {
+      "container": { "selector": ".chat", "height": "100%", "borderWidth": 1, "radius": "var(--radius-lg)", "shadow": "var(--shadow-sm)" },
+      "band": { "widthPx": 704, "gutterStartPx": 64, "gutterEndPx": 24, "measure": "68ch" },
+      "header": { "selector": ".chat-header", "heightPx": 48, "paddingInlinePx": 20 },
+      "thread": { "selector": ".chat-thread", "paddingBlockStartPx": 24, "paddingBlockEndPx": 48, "scrollbarWidthPx": 10 },
+      "userBubble": { "selector": ".msg-user-bubble", "maxWidth": "min(100%, 66ch)", "padding": "12px 16px", "fontSizePx": 16, "lineHeight": 1.65, "insetAccentPx": 2 },
+      "aiText": { "selector": ".msg-ai-text", "maxWidth": "68ch", "fontSizePx": 16, "lineHeight": 1.72, "paragraphGapPx": 12 },
+      "streamingCaret": { "widthPx": 2, "animation": "none" },
+      "activity": { "selector": ".assistant-activity", "padding": "8px 12px", "borderWidth": 1, "radius": "var(--radius-card)" },
+      "orchRun": { "selector": ".orch-run", "widthMaxPx": 820, "paddingPx": 18, "borderWidthPx": 1, "insetAccentPx": 2, "fontSizePx": 12 },
+      "cardFamily": { "rule": "same column width and same left baseline", "maxLeftDeltaPx": 2, "maxWidthDeltaPx": 2, "members": [".orch-run", ".chat-input-panel", ".msg-user-bubble", ".assistant-activity", ".chat-empty"] },
+      "landing": { "selector": ".chat--new-landing", "column": "min(100% - 48px, 45rem)", "gap": "clamp(8px, 1.8vh, 18px)" },
+      "emptyChipCard": { "selector": ".empty-state__chip-card", "paddingPx": 12, "radius": "var(--radius-card)", "iconSizePx": 28, "minGridPx": 144 }
+    },
+    "composer": {
+      "dock": { "selector": ".chat-composer-dock", "columnPx": 820, "paddingInlinePx": 48, "paddingBlock": "8px 16px" },
+      "panel": { "selector": ".chat-input-panel", "minHeightPx": 104, "minHeightLandingPx": 168, "maxTotalHeightPx": 360, "borderWidthPx": 1, "radiusToken": "--composer-radius", "screenshotWidthPx": 704, "screenshotHeightPx": 504 },
+      "heightBudget": {
+        "statusRow": { "normalPx": 22, "maxPx": 44 },
+        "contextChips": { "normalPx": 32, "maxPx": 32 },
+        "attachmentStrip": { "normalPx": 0, "maxPx": 36 },
+        "effortRow": { "normalPx": 34, "maxPx": 34 },
+        "textarea": { "normalPx": 96, "maxPx": 160 },
+        "toolbar": { "normalPx": 38, "maxPx": 76 },
+        "disclaimer": { "normalPx": 24, "maxPx": 24 },
+        "bordersAndGaps": { "normalPx": 40, "maxPx": 40 },
+        "normalTotalPx": 286,
+        "fullTotalPx": 354,
+        "hardCapPx": 360
+      },
+      "positionPolicy": { "composerAbsolute": false, "allowedPositions": ["relative", "static"], "forbidden": "position:absolute on composer or position:relative !important used to cancel an absolute branch" },
+      "meter": { "selector": ".ctx-meter", "minHeightPx": 22, "paddingInlinePx": 8, "fontSizePx": 12, "radius": "pill" },
+      "cacheToggle": { "selector": ".chat-context-cache-toggle", "padding": "2px 8px", "fontSizePx": 11, "computedHeightPx": 19.4 },
+      "contextChip": { "selector": ".ccc-chip", "minHeightPx": 26, "padding": "2.4px 8px", "fontSizePx": 12, "maxWidthPx": 256 },
+      "affordanceChip": { "selector": ".chat-affordance-chip", "minHeightPx": 24, "fontSizePx": 12 },
+      "textarea": { "selector": ".chat-textarea", "minHeightPx": 68, "minHeightLandingPx": 108, "maxHeightPx": 160, "padding": "16px 16px 6px", "fontSizePx": 16, "lineHeight": 1.5 },
+      "footer": { "selector": ".chat-input-footer", "gapPx": 12, "rowGapPx": 4, "padding": "4px 10px 10px" },
+      "iconButton": { "selector": ".chat-input-footer .btn--icon", "sizePx": 34, "gapPx": 4, "radius": "pill" },
+      "send": { "selector": ".chat-send-btn", "sizePx": 34, "idleBg": "var(--bg-hover)", "readyBg": "var(--accent)", "readyFg": "var(--accent-foreground)" },
+      "modelTrigger": { "selector": ".model-picker__trigger", "minHeightPx": 32, "maxWidthPx": 240, "fontSizePx": 12 },
+      "modelPanel": { "selector": ".model-picker__panel", "width": "min(380px, 100vw - 48px)", "maxHeight": "min(70vh, 520px)", "offsetPx": 8 },
+      "wireHint": { "selector": ".chat-effort-wire-hint", "fontSizePx": 11, "lineHeight": 1.4, "colorToken": "--text-dim", "screenshotWidthPx": 352, "screenshotContrast": 6.47 },
+      "keyhint": { "selector": ".chat-composer-keyhint", "bottomPx": 4, "fontSizePx": 12, "focusOnly": true },
+      "disclaimer": { "selector": ".chat-ai-disclaimer", "fontSizePx": 12, "marginTopPx": 8 },
+      "status": { "fontSizePx": 12, "colorToken": "--text-dim" },
+      "lineDock": { "selector": ".ld", "heightPx": 44, "toggleVisiblePx": 22, "toggleHitMinPx": 24, "screenshotWidthPx": 502 }
+    },
+    "mcp": {
+      "stage": { "selector": ".mcp-stage", "maxWidthPx": 1200, "padding": "24px 28px", "mobilePadding": "18px 14px", "source": "webui/src/views/McpView.vue:801,917" },
+      "card": { "selector": ".mcp-card", "marginTopPx": 16, "paddingPx": 16, "borderWidthPx": 1, "radiusToken": "--radius-md", "radiusNightPx": 12, "source": "webui/src/views/McpView.vue:811-817" },
+      "cardHead": { "selector": ".mcp-card__head", "gapPx": 10, "wrap": true, "titleFontSizePx": 14, "titleFontWeight": 700, "source": "webui/src/views/McpView.vue:818-825" },
+      "note": { "selector": ".mcp-note", "marginTopPx": 8, "fontSizePx": 12, "colorToken": "--text-dim", "source": "webui/src/views/McpView.vue:826-827" },
+      "toolbar": { "selector": ".mcp-toolbar", "marginTopPx": 14, "gapPx": 10, "source": "webui/src/views/McpView.vue:919" },
+      "search": { "selector": ".mcp-search", "minWidthPx": 260, "padding": "7px 11px", "gapPx": 8, "radiusToken": "--radius-md", "fontSizePx": 12, "source": "webui/src/views/McpView.vue:920-921" },
+      "chip": { "selector": ".mcp-chip", "padding": "5px 12px", "radius": "pill", "fontSizePx": 12, "activeBackground": "accent@12%", "activeBorderToken": "--accent", "source": "webui/src/views/McpView.vue:923-925" },
+      "count": { "selector": ".mcp-count", "fontSizePx": 11, "colorToken": "--text-dim", "source": "webui/src/views/McpView.vue:926" },
+      "table": { "selector": ".mcp-table", "marginTopPx": 10, "fontSizePx": 12, "cellPadding": "7px 8px", "headerFontWeight": 600, "borderToken": "--hairline", "source": "webui/src/views/McpView.vue:828-836" },
+      "code": { "selector": ".mcp-code", "fontSizePx": 11, "fontFamily": "mono", "wordBreak": "break-all", "source": "webui/src/views/McpView.vue:837" },
+      "kind": { "selector": ".mcp-kind", "padding": "1px 7px", "fontSizePx": 11, "radius": "pill", "marginRightPx": 6, "source": "webui/src/views/McpView.vue:840-848" },
+      "badge": { "selector": ".mcp-badge", "padding": "1px 8px", "fontSizePx": 11, "radius": "pill", "borderWidthPx": 1, "okBackground": "ok@12%", "okBorder": "ok@45%", "errBackground": "danger@12%", "errBorder": "danger@45%", "source": "webui/src/views/McpView.vue:849-868" },
+      "actions": { "selector": ".mcp-actions", "gapPx": 6, "wrap": true, "dangerColorToken": "--danger", "source": "webui/src/views/McpView.vue:871-872" },
+      "form": { "selector": ".mcp-form", "columns": 2, "gapPx": 10, "marginTopPx": 12, "fieldGapPx": 4, "fieldLabelFontSizePx": 11, "inputPadding": "7px 10px", "inputFontSizePx": 12, "inputRadiusToken": "--radius-sm", "textareaResize": "vertical", "actionsGapPx": 8, "resultPadding": "8px 12px", "source": "webui/src/views/McpView.vue:873-909" },
+      "switch": { "selector": ".control-switch", "widthPx": 36, "heightPx": 20, "thumbPx": 14, "thumbOffsetPx": 3, "travelPx": 16, "checkedBackgroundToken": "--accent", "source": "webui/src/styles/control-visual-system.css:907-941" },
+      "callInput": { "selector": ".mcp-call__input", "minHeightPx": 34, "paddingInlinePx": 8, "radiusToken": "--radius-sm", "flexBasisPx": 180, "source": "webui/src/views/McpView.vue:869-870" },
+      "tools": { "selector": ".mcp-tools", "marginTopPx": 12, "paddingTopPx": 10, "borderTopWidthPx": 1, "listGapPx": 4, "listMarginTopPx": 8, "rowGapPx": 10, "descFontSizePx": 11, "source": "webui/src/views/McpView.vue:910-914" },
+      "empty": { "selector": ".empty-panel", "minHeightPx": 240, "padding": "40px 18px", "gapPx": 12, "iconPx": 28, "titleFontSizePx": 14, "hintFontSizePx": 12, "hintLineHeight": 1.6, "maxWidthPx": 640, "source": "webui/src/components/EmptyState.vue:52-86" },
+      "states": {
+        "M1-unconfigured": { "implementation": "present", "trigger": "servers.length === 0", "testId": "mcp-empty" },
+        "M2-configured-stopped": { "implementation": "present", "trigger": "enabled === false && !probeState", "badgeText": "未探测" },
+        "M3-starting": { "implementation": "partial", "trigger": "probing[name] || pluginBusy", "gap": "only button label changes; row badge stays 未探测" },
+        "M4-ready": { "implementation": "present", "trigger": "probe.ok === true", "badge": "ok", "toolCountField": "count ?? tools.length" },
+        "M5-ready-call-fails": { "implementation": "missing", "target": "warn badge 可连接 · 调用失败 + error + retry" },
+        "M6-disconnected": { "implementation": "present", "trigger": "probe.ok === false", "badge": "danger", "text": "code || probeFailed" },
+        "M7-tools-truncated": { "implementation": "missing", "target": "warn badge shown/total + 已裁剪 + budget reason" },
+        "M8-dsn-required": { "implementation": "missing", "target": "neutral badge 待配置 DSN; probe disabled; secret input never echoed" }
+      }
+    },
+    "buttons": {
+      "primary": { "selector": ".btn--primary", "padding": "7px 14px", "fontSizePx": 14, "fontWeight": 600, "heightPx": 35.6, "radiusToken": "--radius-control" },
+      "ghost": { "selector": ".btn--ghost", "heightPx": 35.6 },
+      "icon": { "selector": ".btn--icon", "sizePx": 32, "radiusToken": "--radius-control" },
+      "danger": { "selector": ".btn--danger", "bgToken": "--danger", "fgToken": "--accent-foreground" }
+    },
+    "shell": {
+      "sidebar": { "widthPx": 260, "railPx": 64, "drawer": "min(280px, 100vw - 24px)" },
+      "topbar": { "heightPx": [52, 48, 40], "insetPx": 12, "contentSafeTopPx": 54, "chatHeaderHeightPx": 48 },
+      "mobileTabbarPx": 56
+    }
+  },
+  "screenshotEvidence": {
+    "theme": "marguerite-night",
+    "composer": { "x": 738, "y": 416, "w": 704, "h": 504, "radiusApproxPx": 20 },
+    "lineDock": { "x": 738, "y": 352, "w": 502, "h": 44, "issue": "narrower than composer by 202px" },
+    "orchRunCard": { "x": 750, "y": 132, "w": 680, "h": 136, "radiusApproxPx": 12, "gapToComposerPx": 148 },
+    "rightRail": { "x": 1860, "y": 0, "w": 60, "h": 1080, "detected": "scrollbar thumb + vertical panel tabs, no 36px text at native resolution" },
+    "wireHint": { "x": 1082, "y": 708, "w": 352, "h": 16, "text": "deepseek-V4.1-flash 不在后端支持名单，该档位对它不生效", "color": "#8796C0" },
+    "statusLine": { "text": "首个令牌 — （客户端实测） 本会话令牌 317719 轮次 2", "y": 948 },
+    "missingBadge": { "claimedText": "缺失 2", "foundInScreenshot": false, "scanRange": "y=850..1050, red-ish text pixels", "note": "not reproduced at native resolution; named gap item retained" }
+  },
+  "unresolved": [
+    "per-page screenshots at 375/768/1024/1440",
+    "computed values for every component under marguerite-night world.css overrides",
+    "pet hitbox and animation frame size",
+    "composer height budget at 1024/960"
+  ]
+}

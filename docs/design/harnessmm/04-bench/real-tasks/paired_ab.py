@@ -375,7 +375,8 @@ class HarnessGateway:
         write_json(self.config_dir / "models.json", {"profiles": {"paired": profile}, "active": "paired", "copilot": None, "seed_revision": 5})
         write_json(self.config_dir / "config.yaml", {"model": {"provider": "custom", "model_name": self.model, "base_url": self.endpoint, "wire_api": "chat"}})
         env = os.environ.copy()
-        env.update({"MARGUERITE_API_KEY": self.key, "MARGUERITE_API_KEY_PROVIDER": "custom", "MARGUERITE_CONFIG_DIR": str(self.config_dir), "MARGUERITE_DATA_DIR": str(self.data_dir), "MARGUERITE_WEBUI_DIST": str(ROOT / "webui" / "dist"), "HOME": str(self.root / "home"), "USERPROFILE": str(self.root / "home"), "LOCALAPPDATA": str(self.root / "home" / "AppData" / "Local"), "APPDATA": str(self.root / "home" / "AppData" / "Roaming"), "PYTHONUTF8": "1", "PYTHONDONTWRITEBYTECODE": "1"})
+        # 归属绑定（替代已停用的 MARGUERITE_API_KEY_PROVIDER）：与 models.json 的 active 档案一致。
+        env.update({"MARGUERITE_API_KEY": self.key, "MARGUERITE_API_KEY_BINDING": "profile:paired", "MARGUERITE_CONFIG_DIR": str(self.config_dir), "MARGUERITE_DATA_DIR": str(self.data_dir), "MARGUERITE_WEBUI_DIST": str(ROOT / "webui" / "dist"), "HOME": str(self.root / "home"), "USERPROFILE": str(self.root / "home"), "LOCALAPPDATA": str(self.root / "home" / "AppData" / "Local"), "APPDATA": str(self.root / "home" / "AppData" / "Roaming"), "PYTHONUTF8": "1", "PYTHONDONTWRITEBYTECODE": "1"})
         self.stdout = (self.root / "logs" / "gateway.out.log").open("wb")
         self.stderr = (self.root / "logs" / "gateway.err.log").open("wb")
         self.proc = subprocess.Popen([str(self.binary), "gateway", "--port", str(self.port)], cwd=self.root, env=env, stdout=self.stdout, stderr=self.stderr)

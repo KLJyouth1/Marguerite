@@ -455,7 +455,7 @@ HarnessMM 的真实编号是 **`arXiv:2610.32813`**（*HarnessMM: Recursive Self
 
 **本批同时修掉的一个「门禁静默失效」** `[run]`：并发会话 2026-11-06 重写 README 时删掉了「28/28 全绿」那句，`check-readme-claims.py` 的「无数据即中止」诚实守卫因此把整条门禁打成 `EXIT=2`（`no data extracted for ['gate_total']`）—— **连其余 12 项中英 README 对账也一起停了**。已改为：`gate_total` 是唯一可选事实，**两份 README 都不声明 N/N 是合法的**（不声明 ≠ 无法测量），但「一份声明一份不声明」仍判 MISMATCH，任何 N/N 仍必须有同日 exit 0 记录。修后 `EXIT=0`，`verify.sh --all dispatches 43 checks`。
 
-**本批修掉的出处错误** `[run]`：`docs/design/harnessmm/04-bench/README.md:5`、`docs/design/harnessmm/04-bench/bench.py:26` 的 `arXiv:2610.28123` → `arXiv:2610.32813`；`website/edg-studio.prototype.html:85` 的「论文里的 87.93%」→ 具名到 `arXiv:2610.32813`（原型页仍是未跟踪状态，**未发布**）。
+**本批修掉的出处错误** `[run]`：`docs/design/harnessmm/04-bench/README.md:5`、`docs/design/harnessmm/04-bench/bench.py:26` 的 `arXiv:2610.28123` → `arXiv:2610.32813`；`prototypes/edg-studio.prototype.html:85` 的「论文里的 87.93%」→ 具名到 `arXiv:2610.32813`（原型页仍是未跟踪状态，**未发布**）。
 
 **仍未闭环**：`docs/design/harnessmm/03-edg-page/index.html` 尚有 5 处 `arXiv:2610.28123`（并发会话正在改该文件，本批未动）；`website/field-notes.html` 的代码量台账落后实测（411,264 vs 411,358 等 3 处，`check-website-claims.py` 报红）。
 

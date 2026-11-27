@@ -2,7 +2,7 @@
 
 > 范围：用户上传的 13 份 Trae 会话导出 + Trae 本机未导出记录 + 仓库真实代码对账。
 > 只读：未改 `webui/src`、`core/src`，未 commit/stash/切分支，未新增依赖，未跑长时间全量构建。
-> 机读版：[`2026-11-02-chat-export-gap-list.json`](2026-11-02-chat-export-gap-list.json)；Trae 探测证据：[`PROBE-EVIDENCE.md`](../../artifacts/trae-export-2026-11-02/PROBE-EVIDENCE.md)。
+> 机读版：[`2026-11-02-chat-export-gap-list.json`](2026-11-02-chat-export-gap-list.json)；Trae 探测证据：`PROBE-EVIDENCE.md`：`trae-export-2026-11-02/PROBE-EVIDENCE.md`（本机工作记录，未随仓库发布）。
 
 ---
 
@@ -15,9 +15,9 @@
 2. **Trae 的逐字会话原文读不出，结论仍成立**：Trae CN `database.db` 9,549,312,000 B、SOLO 库 1,468,579,840 B，
    前 32 字节非 `SQLite format 3`；只读 `sqlite3` 两库均报 `file is not a database`。
    **桌面手动导出也没做成**：Computer Use 能定位到窗口，但点击被 UIPI 拒绝（`HRESULT 0x80070005`，目标进程以管理员权限运行），
-   随后误触 Escape 急停，本回合通道关闭。证据见 [`PROBE-EVIDENCE.md`](../../artifacts/trae-export-2026-11-02/PROBE-EVIDENCE.md)。
+   随后误触 Escape 急停，本回合通道关闭。证据见 `PROBE-EVIDENCE.md`：`trae-export-2026-11-02/PROBE-EVIDENCE.md`（本机工作记录，未随仓库发布）。
 3. **能补的已经补**：从 `.trae-cn/memory` 的 68 个 `session_memory_*.jsonl`（47 个 session）里，减去旧导出已覆盖的 15~16 个，
-   **补导出 32 个仅记忆层的会话** → [`artifacts/trae-export-2026-11-02/memory-only/`](../../artifacts/trae-export-2026-11-02/memory-only)。
+   **补导出 32 个仅记忆层的会话** → `artifacts/trae-export-2026-11-02/memory-only/`：`trae-export-2026-11-02/memory-only`（本机工作记录，未随仓库发布）。
    这些是**摘要不是原话**，文件头已标注。
 4. **对账里最刺眼的一条**：`python scripts/audit-wiring.py` 本次复跑 **FAIL**——
    `declared=493 / rust_impl=626 / py_impl=257`，**已实现但界面零入口 80 条 + 仅测试引用 7 条（≈17.6%）**，
@@ -78,7 +78,7 @@
 | 两个 `database.db` 是不是 SQLite？ | **不是**，加密存储 | 前 32 字节 `32 51 11 A3 98 7B 5E 23 …`；`sqlite3` 只读两库均 `file is not a database` |
 | 有没有明文旁证？ | **有，但只有摘要/元数据** | `.trae-cn/memory` 68 个 jsonl / 47 个 session；`state.vscdb` 561,152 B 只有映射与追问建议 |
 | 旧导出覆盖了多少？ | 18 份逐字 + 16 份记忆 | `artifacts/session-export/README.md` §2、§3 |
-| 本次补了多少？ | **32 个仅记忆层会话** | [`memory-only/`](../../artifacts/trae-export-2026-11-02/memory-only)，文件头标注「摘要不是原话」 |
+| 本次补了多少？ | **32 个仅记忆层会话** | `memory-only/`：`trae-export-2026-11-02/memory-only`（本机工作记录，未随仓库发布），文件头标注「摘要不是原话」 |
 | 桌面手动导出为什么没成？ | 能定位、点不动 | `click` → `HRESULT 0x80070005`（UIPI，管理员进程）；随后误触 Escape 急停 |
 | 产品有没有导出入口？ | **有** | 用户截图 `{4FC181EB-…}.png` 的会话右键菜单含「导出 / 分享 / 复制会话」 |
 
@@ -191,8 +191,8 @@
 | ID | 事项 | 状态 | 证据 | 最小改动 |
 |---|---|---|---|---|
 | T-01 | Trae 逐字原文导出 | 没做（不可读） | 9.55 GB / 1.47 GB 两库头非 SQLite；`sqlite3` 两库 `file is not a database` | 不尝试解密；走产品内导出或用户手工导出 |
-| T-02 | 记忆层补导出 | 已做 | 68 jsonl / 47 session；补出 32 个 → [memory-only/](../../artifacts/trae-export-2026-11-02/memory-only) | 后续把用户手工逐字文件按同 sid 合并，memory 版做交叉校验 |
-| T-03 | 桌面手动导出 | 没做（受阻） | `click` → `HRESULT 0x80070005`；Escape 急停；证据 [desktop-20261102.png](../../artifacts/trae-export-2026-11-02/desktop-20261102.png) | 提权重试，或用户手工导出到 `inbox/` 后本仓解析 |
+| T-02 | 记忆层补导出 | 已做 | 68 jsonl / 47 session；补出 32 个 → memory-only/：`trae-export-2026-11-02/memory-only`（本机工作记录，未随仓库发布） | 后续把用户手工逐字文件按同 sid 合并，memory 版做交叉校验 |
+| T-03 | 桌面手动导出 | 没做（受阻） | `click` → `HRESULT 0x80070005`；Escape 急停；证据 desktop-20261102.png：`trae-export-2026-11-02/desktop-20261102.png`（本机工作记录，未随仓库发布） | 提权重试，或用户手工导出到 `inbox/` 后本仓解析 |
 
 ---
 
@@ -245,7 +245,7 @@
 | P2-06 | 破甲/purge community | 无实现；参照物不可考 | 全仓 grep 无 purge/破甲；仅有 [thinking.rs](../../core/src/model/thinking.rs) |
 | P2-07 | 逆向蒸馏第三方工作台 | 只有研究文档，无「来源→落点→测试」映射 | `artifacts/reverse-competitive-analysis.md`、`docs/plans` |
 | P2-08 | 正式版官网（模仿 doubao） | 无对照验收清单/移动端断点签收 | [website/index.html](../../website/index.html) |
-| T-03 | 提权后桌面导出 | 本轮只恢复窗口，未执行提权助手；UAC 需用户点一次 | [restore.log](../../artifacts/trae-export-2026-11-02/tools/restore.log)；`shots/20261102-201424-after-restore.png` |
+| T-03 | 提权后桌面导出 | 本轮只恢复窗口，未执行提权助手；UAC 需用户点一次 | restore.log：`trae-export-2026-11-02/tools/restore.log`（本机工作记录，未随仓库发布）；`shots/20261102-201424-after-restore.png` |
 
 ### 6.2 本轮已由其他会话关闭 / 推进（7 条）
 
@@ -263,7 +263,7 @@
 
 | ID | 需求 | 外部条件 | 依据 |
 |---|---|---|---|
-| T-01 | Trae 逐字原文导出 | 库加密且不允许解密/镜像 | 9,549,312,000 B / 1,468,579,840 B；头 `32 51 11 A3…`；`sqlite3` 两库 `file is not a database`（[PROBE-EVIDENCE.md](../../artifacts/trae-export-2026-11-02/PROBE-EVIDENCE.md)） |
+| T-01 | Trae 逐字原文导出 | 库加密且不允许解密/镜像 | 9,549,312,000 B / 1,468,579,840 B；头 `32 51 11 A3…`；`sqlite3` 两库 `file is not a database`（PROBE-EVIDENCE.md：`trae-export-2026-11-02/PROBE-EVIDENCE.md`（本机工作记录，未随仓库发布）） |
 | P2-05 | 「100% 缓存命中」「1M+ 上下文」原话指标 | 指标无定义、无基准；`1M` 取决于 provider 实际窗口 | `cache/semantic.rs`、`context/middle_truncate.rs` 在；无阈值断言；ChatContextMeter 只展示 |
 
 ### 6.4 已修（11 条，不变）

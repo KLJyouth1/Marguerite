@@ -1,0 +1,122 @@
+{
+  "generatedAt": "2026-11-25T03:53:59.489Z",
+  "source": "http://127.0.0.1:56623",
+  "apiBase": "http://127.0.0.1:18899",
+  "pages": [
+    {
+      "label": "market-1440",
+      "page": "market.html",
+      "viewport": [
+        1440,
+        1000
+      ],
+      "title": "商品市场已升级为生态市场 — Marguerite",
+      "overflowX": false,
+      "navMarket": false,
+      "navAssets": false,
+      "heading": "商品市场已升级为生态市场。",
+      "bridgeLink": true,
+      "canonical": "ecosystem.html",
+      "bridgeHeld": true,
+      "consoleErrors": [],
+      "pass": true
+    },
+    {
+      "label": "market-390",
+      "page": "market.html",
+      "viewport": [
+        390,
+        844
+      ],
+      "title": "商品市场已升级为生态市场 — Marguerite",
+      "overflowX": false,
+      "navMarket": false,
+      "navAssets": false,
+      "heading": "商品市场已升级为生态市场。",
+      "bridgeLink": true,
+      "canonical": "ecosystem.html",
+      "bridgeHeld": true,
+      "consoleErrors": [],
+      "pass": true
+    },
+    {
+      "label": "ecosystem-1440",
+      "page": "ecosystem.html",
+      "viewport": [
+        1440,
+        1000
+      ],
+      "title": "生态市场 — Marguerite",
+      "overflowX": false,
+      "navMarket": true,
+      "navAssets": true,
+      "grid": true,
+      "items": 4,
+      "gridText": "作免费作品v1.0.0石英 · 运营仪表盘原型一块能讲清楚业务的深色数据界面：KPI、趋势、漏斗、留存与商品表都在同一套节奏里。仪表盘数据可视化SaaS免费查看交付 →作免费作品v1.0.0雾岛 · 交互叙事场景一座会随滚动呼吸的雾中岛屿：轻量视差、章节式叙事，没有视频与外部依赖。交互叙事视差场景设计免费查看交付 →设",
+      "bridgeHeld": true,
+      "consoleErrors": [],
+      "pass": true
+    },
+    {
+      "label": "ecosystem-390",
+      "page": "ecosystem.html",
+      "viewport": [
+        390,
+        844
+      ],
+      "title": "生态市场 — Marguerite",
+      "overflowX": false,
+      "navMarket": true,
+      "navAssets": true,
+      "grid": true,
+      "items": 4,
+      "gridText": "作免费作品v1.0.0石英 · 运营仪表盘原型一块能讲清楚业务的深色数据界面：KPI、趋势、漏斗、留存与商品表都在同一套节奏里。仪表盘数据可视化SaaS免费查看交付 →作免费作品v1.0.0雾岛 · 交互叙事场景一座会随滚动呼吸的雾中岛屿：轻量视差、章节式叙事，没有视频与外部依赖。交互叙事视差场景设计免费查看交付 →设",
+      "bridgeHeld": true,
+      "consoleErrors": [],
+      "pass": true
+    },
+    {
+      "label": "assets-1440",
+      "page": "assets.html",
+      "viewport": [
+        1440,
+        1000
+      ],
+      "title": "资产库 — Marguerite",
+      "overflowX": false,
+      "navMarket": true,
+      "navAssets": true,
+      "status": "",
+      "empty": "后台已连接：/api/assets 返回 5 个已审核资产，下载地址直接指向后台。",
+      "emptyVisible": true,
+      "catalogCards": 0,
+      "detailLinks": 0,
+      "assetCards": 5,
+      "bridgeHeld": true,
+      "consoleErrors": [],
+      "pass": true
+    },
+    {
+      "label": "assets-390",
+      "page": "assets.html",
+      "viewport": [
+        390,
+        844
+      ],
+      "title": "资产库 — Marguerite",
+      "overflowX": false,
+      "navMarket": true,
+      "navAssets": true,
+      "status": "",
+      "empty": "后台已连接：/api/assets 返回 5 个已审核资产，下载地址直接指向后台。",
+      "emptyVisible": true,
+      "catalogCards": 0,
+      "detailLinks": 0,
+      "assetCards": 5,
+      "bridgeHeld": true,
+      "consoleErrors": [],
+      "pass": true
+    }
+  ],
+  "pass": true
+}

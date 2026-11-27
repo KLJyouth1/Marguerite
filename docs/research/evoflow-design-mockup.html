@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>玛格丽特 · EvoFlow 借鉴视觉稿（离线）</title>
+<style>
+/* ==========================================================================
+   玛格丽特 × EvoFlow 借鉴视觉稿 —— 自包含、离线可打开、无外部依赖
+   来源：docs/research/2026-11-10-evoflow-design-research.md
+   原则：借「量化结论」（字阶/间距/边界/组件状态），色沿用玛格丽特 dark 主题
+   ========================================================================== */
+
+/* ---- 玛格丽特 dark 主题 token（保留，来自 themes/dark/tokens.css） ---- */
+:root {
+  --bg-surface: #202022;
+  --bg-app:     #1a1a1c;
+  --bg-elevated:#2a2a2e;
+  --bg-hover:   #2e2e33;
+  --text:       #F5F5F7;
+  --text-2:     #a8a8ad;
+  --text-3:     #6e6e74;
+  --border:     #303034;
+  --border-strong: #3f3f45;
+  --accent:     #60A5FA;   /* 玛格丽特 dark 主色 —— 蓝，保留；非 EvoFlow 紫 */
+  --accent-soft: rgba(96, 165, 250, 0.14);
+  --ok:         #34d399;
+  --ok-soft:    rgba(52, 211, 153, 0.12);
+  --warn:       #fbbf24;
+  --warn-soft:  rgba(251, 191, 36, 0.12);
+  --danger:     #f87171;
+  --danger-soft:rgba(248, 113, 113, 0.12);
+
+  /* ---- 借 EvoFlow 的量化结论（重新实现，见调研记录 §2.2/§2.6） ---- */
+  --space-xs: 4px;  --space-sm: 8px;  --space-md: 12px;
+  --space-lg: 16px; --space-xl: 20px; --space-2xl: 24px;
+  --radius-sm: 6px; --radius-md: 8px; --radius-lg: 10px; --radius-xl: 12px;
+  --dur-fast: 140ms; --dur-base: 200ms; --dur-panel: 300ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  /* 紧凑桌面字阶（EvoFlow 级；玛格丽特同量级） */
+  --ef-font-size: 14px;
+  --text-xs:  calc(var(--ef-font-size) - 4px);  /* 11px 徽章/弱元数据 */
+  --text-sm:  calc(var(--ef-font-size) - 2px);  /* 13px 次级说明 */
+  --text-base: var(--ef-font-size);             /* 14px 正文 */
+  --text-lg:  calc(var(--ef-font-size) + 2px);  /* 16px 二级标题 */
+  --text-xl:  calc(var(--ef-font-size) + 6px);  /* 20px 一级标题 */
+  --text-2xl: calc(var(--ef-font-size) + 10px); /* 24px 页面大标题 */
+  font-synthesis: none;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+html, body { height:100%; }
+body {
+  font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  background: var(--bg-app);
+  color: var(--text);
+  font-size: var(--text-base);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 应用壳：外框固定，滚动在内容区（借 EF 的 overflow:hidden 策略） */
+.app-shell { display:flex; height:100vh; overflow:hidden; }
+
+/* ================= 侧栏 ================= */
+/* 【分歧点标注】EvoFlow 把最近会话列表嵌进侧栏；我们不放 ——
+   玛格丽特有独立 /sessions 任务记录页 + 常驻 rail ≤5 硬约束。 */
+.sidebar {
+  width: 220px; flex-shrink:0;
+  display:flex; flex-direction:column;
+  background: var(--bg-surface);
+  border-right:1px solid var(--border);
+  overflow:hidden;
+}
+.sidebar-head {
+  display:flex; align-items:center; gap:var(--space-sm);
+  padding: var(--space-md) var(--space-lg);
+  height:52px; border-bottom:1px solid var(--border);
+}
+.sidebar-logo {
+  width:24px; height:24px; border-radius:var(--radius-sm);
+  background: var(--accent-soft); display:flex; align-items:center; justify-content:center;
+  font-weight:700; color:var(--accent); font-size:13px;
+}
+.sidebar-title { font-size:var(--text-base); font-weight:600; letter-spacing:-0.01em; }
+
+/* 常驻 rail：只放导航，不放会话列表 */
+.sidebar-nav { flex:1; overflow-y:auto; padding: var(--space-sm) var(--space-xs) 0; }
+.nav-group-title {
+  font-size: var(--text-xs); color:var(--text-3);
+  padding: var(--space-md) var(--space-md) var(--space-xs);
+  text-transform: uppercase; letter-spacing:0.06em;
+}
+.nav-item {
+  display:flex; align-items:center; gap:var(--space-sm);
+  padding: 7px var(--space-md);
+  margin:1px var(--space-xs);
+  border-radius: var(--radius-md);
+  color: var(--text-2); font-size: var(--text-sm);
+  cursor:pointer; border:1px solid transparent;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast);
+}
+.nav-item svg { width:16px; height:16px; flex-shrink:0; opacity:0.85; }
+.nav-item:hover { background: var(--bg-hover); color: var(--text); }
+.nav-item.active {
+  background: var(--accent-soft); color: var(--text);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+/* 选中态加左侧 accent 竖条（借 EF 三重表达之一，自行实现） */
+.nav-item.active::before {
+  content:""; position:absolute; left:-1px; top:6px; bottom:6px; width:3px;
+  border-radius:2px; background: var(--accent);
+}
+.nav-item { position:relative; }
+
+.sidebar-foot {
+  padding: var(--space-sm) var(--space-md);
+  border-top:1px solid var(--border);
+  display:flex; align-items:center; gap:var(--space-sm);
+}
+.foot-btn {
+  display:flex; align-items:center; gap:var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-md); border:1px solid transparent;
+  background:transparent; color:var(--text-2); font-size:var(--text-sm);
+  cursor:pointer; transition: all var(--dur-fast);
+}
+.foot-btn:hover { background:var(--bg-hover); color:var(--text); }
+.foot-btn svg { width:16px; height:16px; }
+
+/* ================= 主区 ================= */
+.main { flex:1; display:flex; flex-direction:column; min-width:0; }
+.topbar {
+  height:52px; flex-shrink:0;
+  display:flex; align-items:center; gap:var(--space-lg);
+  padding: 0 var(--space-xl);
+  background: var(--bg-surface);
+  border-bottom:1px solid var(--border);
+}
+.topbar-title { font-size:var(--text-lg); font-weight:600; }
+.topbar-sub { font-size:var(--text-sm); color:var(--text-3); }
+.topbar-right { margin-left:auto; display:flex; align-items:center; gap:var(--space-md); }
+
+/* 按钮族（借 EF 完整状态：主/次/危险/加载） */
+.btn {
+  display:inline-flex; align-items:center; gap:var(--space-sm);
+  padding: var(--space-sm) var(--space-lg);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm); font-weight:500;
+  border:1px solid transparent; cursor:pointer;
+  transition: all var(--dur-base) var(--ease-out);
+}
+.btn-primary { background: var(--accent); color:#101012; }
+.btn-primary:hover { filter: brightness(1.1); }
+.btn-secondary { background: transparent; color:var(--text); border-color:var(--border-strong); }
+.btn-secondary:hover { background: var(--bg-hover); }
+.btn-danger { background: var(--danger-soft); color:var(--danger); border-color: color-mix(in srgb, var(--danger) 35%, transparent); }
+.btn:disabled { opacity:0.5; cursor:not-allowed; }
+.btn-loading { pointer-events:none; opacity:0.75; }
+.btn-loading::before {
+  content:""; width:12px; height:12px; border:2px solid currentColor;
+  border-top-color:transparent; border-radius:50%;
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ================= 页面 1：任务中心（表格密度） ================= */
+.page { flex:1; overflow-y:auto; padding: var(--space-2xl); }
+
+/* 统计胶囊行 */
+.stat-row { display:flex; gap:var(--space-lg); margin-bottom:var(--space-xl); }
+.stat-card {
+  flex:1; background:var(--bg-surface); border:1px solid var(--border);
+  border-radius:var(--radius-lg); padding:var(--space-lg);
+  display:flex; flex-direction:column; gap:2px;
+  transition: border-color var(--dur-fast);
+}
+.stat-card:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
+.stat-label { font-size:var(--text-xs); color:var(--text-3); }
+.stat-value { font-size:var(--text-xl); font-weight:700; }
+.stat-value.ok { color:var(--ok); }
+.stat-value.warn { color:var(--warn); }
+.stat-value.danger { color:var(--danger); }
+
+/* 表格：两本账 Tab + 数据表 */
+.tabs { display:flex; gap:var(--space-xs); border-bottom:1px solid var(--border); margin-bottom:var(--space-xl); }
+.tab {
+  padding: var(--space-sm) var(--space-lg);
+  font-size:var(--text-sm); color:var(--text-2);
+  border-bottom:2px solid transparent; cursor:pointer;
+  transition: all var(--dur-fast);
+}
+.tab:hover { color:var(--text); }
+.tab.active { color:var(--text); border-bottom-color:var(--accent); }
+
+.table-wrap { background:var(--bg-surface); border:1px solid var(--border); border-radius:var(--radius-lg); overflow:hidden; }
+table { width:100%; border-collapse:collapse; font-size:var(--text-sm); }
+thead th {
+  text-align:left; padding: var(--space-sm) var(--space-lg);
+  font-size:var(--text-xs); color:var(--text-3); font-weight:500;
+  border-bottom:1px solid var(--border); background:var(--bg-app);
+}
+tbody td {
+  padding: var(--space-sm) var(--space-lg);
+  border-bottom:1px solid var(--border);
+  color:var(--text-2); vertical-align:middle;
+}
+tbody tr:last-child td { border-bottom:none; }
+tbody tr { transition: background var(--dur-fast); }
+tbody tr:hover { background:var(--bg-hover); }
+td strong { color:var(--text); font-weight:600; }
+td .mono { font-family: Consolas, monospace; font-size:var(--text-xs); color:var(--text-3); }
+
+/* 徽章 */
+.badge {
+  display:inline-flex; align-items:center; gap:4px;
+  padding: 2px var(--space-sm);
+  border-radius: 999px; font-size:var(--text-xs); font-weight:500;
+}
+.badge-ok    { background:var(--ok-soft);    color:var(--ok); }
+.badge-warn  { background:var(--warn-soft);  color:var(--warn); }
+.badge-danger{ background:var(--danger-soft); color:var(--danger); }
+.badge-accent{ background:var(--accent-soft); color:var(--accent); }
+.badge::before { content:""; width:6px; height:6px; border-radius:50%; background:currentColor; }
+.badge-running { box-shadow: 0 0 6px currentColor; }
+
+/* ================= 页面 2：应用中心（卡片网格密度） ================= */
+.grid-3 { display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:var(--space-lg); }
+.app-card {
+  background:var(--bg-surface); border:1px solid var(--border);
+  border-radius:var(--radius-lg); padding:var(--space-lg);
+  display:flex; flex-direction:column; gap:var(--space-sm);
+  transition: border-color var(--dur-fast), transform var(--dur-panel) var(--ease-out);
+}
+.app-card:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); transform:translateY(-2px); }
+.app-card-head { display:flex; align-items:center; gap:var(--space-sm); }
+.app-icon {
+  width:36px; height:36px; border-radius:var(--radius-md);
+  background:var(--accent-soft); color:var(--accent);
+  display:flex; align-items:center; justify-content:center;
+}
+.app-card h3 { font-size:var(--text-base); font-weight:600; }
+.app-card p { font-size:var(--text-sm); color:var(--text-3); line-height:1.45; flex:1; }
+.app-card-foot { display:flex; gap:var(--space-sm); margin-top:var(--space-sm); }
+.app-card .btn { padding: 5px var(--space-md); }
+
+/* ================= 骨架屏（借 EF 策略） ================= */
+.skeleton {
+  background: linear-gradient(90deg, var(--bg-surface) 25%, var(--bg-elevated) 50%, var(--bg-surface) 75%);
+  background-size:200% 100%; border-radius:var(--radius-sm);
+  animation: shine 1.4s var(--ease-out) infinite;
+}
+@keyframes shine { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+
+/* ================= 空状态 ================= */
+.empty-state {
+  display:flex; flex-direction:column; align-items:center; gap:var(--space-md);
+  padding: 64px var(--space-xl); text-align:center;
+}
+.empty-title { font-size:var(--text-xl); font-weight:700; }
+.empty-sub { font-size:var(--text-sm); color:var(--text-3); max-width:360px; }
+
+/* 分歧点说明条 */
+.divergence {
+  margin-top: var(--space-2xl);
+  border:1px dashed color-mix(in srgb, var(--warn) 50%, var(--border));
+  background: var(--warn-soft);
+  border-radius: var(--radius-lg);
+  padding: var(--space-lg);
+  font-size: var(--text-sm);
+}
+.divergence strong { color: var(--warn); }
+
+/* 页脚注释 */
+.note { margin-top: var(--space-xl); font-size:var(--text-xs); color:var(--text-3); line-height:1.6; }
+</style>
+</head>
+<body>
+<div class="app-shell">
+
+  <!-- ============ 侧栏 ============ -->
+  <aside class="sidebar">
+    <div class="sidebar-head">
+      <div class="sidebar-logo">M</div>
+      <div class="sidebar-title">Marguerite</div>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-group-title">工作</div>
+      <div class="nav-item active">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        对话
+      </div>
+      <div class="nav-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        任务记录
+      </div>
+      <div class="nav-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/></svg>
+        任务工作区
+      </div>
+      <div class="nav-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+        我的文件
+      </div>
+      <div class="nav-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+        定时任务
+      </div>
+
+      <div class="nav-group-title">运营</div>
+      <div class="nav-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+        工具
+      </div>
+      <div class="nav-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4"/></svg>
+        引擎健康
+      </div>
+
+      <div class="nav-group-title">设置</div>
+      <div class="nav-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        设置
+      </div>
+    </nav>
+
+    <div class="sidebar-foot">
+      <button class="foot-btn" title="折叠">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 18l6-6-6-6"/></svg>
+      </button>
+      <button class="foot-btn" title="设置">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ============ 主区 ============ -->
+  <main class="main">
+
+    <!-- 页面 1：任务中心（表格密度） -->
+    <div class="topbar">
+      <div class="topbar-title">任务中心</div>
+      <div class="topbar-sub">协作任务 · 我的事项</div>
+      <div class="topbar-right">
+        <button class="btn btn-secondary">筛选</button>
+        <button class="btn btn-primary">新建任务</button>
+      </div>
+    </div>
+
+    <div class="page">
+      <div class="stat-row">
+        <div class="stat-card">
+          <div class="stat-label">执行中</div>
+          <div class="stat-value ok">3</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">待验收</div>
+          <div class="stat-value warn">2</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">失败</div>
+          <div class="stat-value danger">1</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">已完成 · 本周</div>
+          <div class="stat-value">17</div>
+        </div>
+      </div>
+
+      <div class="tabs">
+        <div class="tab active">协作任务</div>
+        <div class="tab">我的事项</div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>任务</th><th>运行类型</th><th>状态</th><th>执行者</th><th>开始时间</th><th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Q3 市场分析报告</strong><div class="mono">task/7f2a</div></td>
+              <td>工作流</td>
+              <td><span class="badge badge-running badge-ok">执行中</span></td>
+              <td>数据分析员</td>
+              <td>14:32</td>
+              <td><button class="btn btn-secondary">查看</button></td>
+            </tr>
+            <tr>
+              <td><strong>竞品定价爬取</strong><div class="mono">task/9c1e</div></td>
+              <td>Plan</td>
+              <td><span class="badge badge-warn">待验收</span></td>
+              <td>市研员工</td>
+              <td>11:05</td>
+              <td><button class="btn btn-secondary">验收</button></td>
+            </tr>
+            <tr>
+              <td><strong>周报自动生成</strong><div class="mono">task/3b77</div></td>
+              <td>定时</td>
+              <td><span class="badge badge-danger">失败</span></td>
+              <td>文秘员工</td>
+              <td>09:00</td>
+              <td><button class="btn btn-secondary">重试</button></td>
+            </tr>
+            <tr>
+              <td><strong>仓库文档重构</strong><div class="mono">task/e5d0</div></td>
+              <td>工作流</td>
+              <td><span class="badge badge-ok">已完成</span></td>
+              <td>技术作家</td>
+              <td>昨天 16:20</td>
+              <td><button class="btn btn-secondary">查看</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 【分歧点标注】这里我们和它不一样 -->
+      <div class="divergence">
+        <strong>这里我们和它不一样：</strong>EvoFlow 把「最近会话」直接嵌进侧栏导航下方（<code>shell-aside.js:580</code>
+        <code>#shell-chat-panel</code>），一列既当导航又当历史。我们<strong>不放</strong> —— 玛格丽特有独立的
+        <code>/sessions</code> 任务记录页，且左栏常驻入口有 ≤5 条的硬约束（<code>primaryRail.test.ts:22</code>）。
+        侧栏只承载导航，会话历史由专门页面承载，职责更清、不挤占导航空间。
+      </div>
+
+      <p class="note">
+        本视觉稿依据 <code>docs/research/2026-11-10-evoflow-design-research.md</code> 提炼的量化规则重新设计：
+        紧凑字阶（正文 14px/辅助 13px/徽章 11px）、4/8/12/16/20 间距阶、细线+色差分层（圆角 8-10px、
+        阴影极轻）、过渡 140/200/300ms 三档、按钮主/次/危险/加载完整状态、骨架屏、徽章含状态点。
+        配色沿用玛格丽特 dark 主题（主色 <code>#60A5FA</code> 蓝），非 EvoFlow 的 <code>#635bff</code> 紫。
+      </p>
+    </div>
+
+    <!-- 页面 2：应用中心（卡片网格密度） —— 与页面 1 同文件、下方滚动可见 -->
+    <div style="border-top:1px solid var(--border);" class="page">
+      <div class="topbar" style="border:none; padding-left:0;">
+        <div class="topbar-title">应用中心</div>
+        <div class="topbar-sub">把跑通的流程存成模板，填参即可复跑</div>
+        <div class="topbar-right"><button class="btn btn-primary">新建工作流</button></div>
+      </div>
+
+      <div class="grid-3">
+        <div class="app-card">
+          <div class="app-card-head">
+            <div class="app-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg></div>
+            <h3>周报生成</h3>
+            <span class="badge badge-accent">已发布</span>
+          </div>
+          <p>每周末拉取工作记录，汇总为结构化周报，附数据摘要与下一步建议。</p>
+          <div class="app-card-foot">
+            <button class="btn btn-primary">运行</button>
+            <button class="btn btn-secondary">怎么用</button>
+          </div>
+        </div>
+        <div class="app-card">
+          <div class="app-card-head">
+            <div class="app-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z"/></svg></div>
+            <h3>竞品监控</h3>
+            <span class="badge badge-accent">已发布</span>
+          </div>
+          <p>订阅竞品官网与公告，变更即抓取并生成差异摘要，推送至任务中心。</p>
+          <div class="app-card-foot">
+            <button class="btn btn-primary">运行</button>
+            <button class="btn btn-secondary">怎么用</button>
+          </div>
+        </div>
+        <div class="app-card">
+          <div class="app-card-head">
+            <div class="app-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></div>
+            <h3>文档重构</h3>
+            <span class="badge badge-warn">草稿</span>
+          </div>
+          <p>扫描仓库 docs 目录，按目标结构重组章节，生成重构计划与 diff 预览。</p>
+          <div class="app-card-foot">
+            <button class="btn btn-primary">试跑</button>
+            <button class="btn btn-secondary">编辑</button>
+          </div>
+        </div>
+        <div class="app-card">
+          <div class="app-card-head">
+            <div class="app-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></div>
+            <h3>发布检查单</h3>
+            <span class="badge badge-accent">已发布</span>
+          </div>
+          <p>发布前按检查单逐项核验：版本同步、资源完整性、密钥扫描与门禁结果。</p>
+          <div class="app-card-foot">
+            <button class="btn btn-primary">运行</button>
+            <button class="btn btn-secondary">怎么用</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 骨架屏示例：正在加载的新卡片 -->
+      <div style="margin-top: var(--space-xl); display:grid; grid-template-columns:repeat(auto-fill, minmax(240px,1fr)); gap:var(--space-lg);">
+        <div class="app-card"><div class="skeleton" style="width:36px;height:36px;border-radius:8px;"></div><div class="skeleton" style="width:120px;height:14px;margin-top:8px;"></div><div class="skeleton" style="width:100%;height:12px;margin-top:10px;"></div><div class="skeleton" style="width:80%;height:12px;margin-top:6px;"></div></div>
+        <div class="app-card"><div class="skeleton" style="width:36px;height:36px;border-radius:8px;"></div><div class="skeleton" style="width:100px;height:14px;margin-top:8px;"></div><div class="skeleton" style="width:100%;height:12px;margin-top:10px;"></div><div class="skeleton" style="width:70%;height:12px;margin-top:6px;"></div></div>
+      </div>
+
+      <p class="note" style="margin-top:var(--space-lg);">
+        密度策略对比：任务中心用「表格」（一行一条、强结构化、可筛选）；应用中心用「卡片网格」（实体型、可点、可 hover 上浮）。
+        这与 EvoFlow 两页各自的密度选择一致（证据：<code>task-center.png</code> 表格 vs <code>app-center.png</code> 卡片网格）。
+      </p>
+    </div>
+
+  </main>
+</div>
+</body>
+</html>

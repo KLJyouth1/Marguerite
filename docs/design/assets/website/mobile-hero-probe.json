@@ -1,24 +1,12 @@
 {
   "emulation": "390x844 / isMobile / hasTouch / 4x CPU",
-  "firstFrameMs": 502.6,
-  "interactiveMs": 37,
-  "firstInteractionMs": 581.9,
-  "scrollableMs": 605.7,
+  "probeElapsedMs": 2901,
+  "dismissedBy": "auto-clock (tap did not dismiss within 250ms)",
+  "splashAfterTap": true,
+  "bodyLockedAfterTap": true,
   "scrollBefore": 0,
-  "scrollAfter": 480,
-  "scrollDelta": 480,
-  "introExited": true,
-  "introHidden": true,
-  "dismissReason": "pointerdown",
-  "staticIntro": true,
-  "touchAction": "auto",
-  "pointerEvents": "none",
-  "bodyOverflowY": "visible",
-  "overflowX": false,
-  "consoleErrors": [],
-  "before": {
-    "introPresent": true,
-    "pointerEvents": "none"
-  },
+  "scrollAfter": 225,
+  "scrollDelta": 225,
+  "splashPresentAtRest": false,
   "pass": true
 }

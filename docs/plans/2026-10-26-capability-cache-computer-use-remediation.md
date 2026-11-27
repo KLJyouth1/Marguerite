@@ -238,7 +238,7 @@
 | D-21 | `poker.auto` 空房/越界 panic 会毒化全局锁 | `core/src/gateway/native.rs:111-112` `let idx = room.current_seat as usize; let p = &room.players[idx];` 无边界检查 | W3.3 |
 | D-22 | 限流是死代码 | `core/src/gateway/rate_limit.rs` 完整；`core/src/gateway/mod.rs:61` 导出；`server.rs` 0 引用 | W3.4 |
 | D-23 | `computer_use` 只有像素动作，无结构化选择 | `core/src/tools/computer_use.rs:1917` 动作枚举 24 项，无 `a11y`/`invoke`/`set_value`/`toggle`/`select` | W6 |
-| D-24 | UIA 只暴露 snapshot/click，其余能力存在但未接线 | `core/src/desktop_automation/uia_driver.rs:165-187`；`windows_uia.rs:40-56,279-295` 已有 Invoke/Toggle/SelectionItem pattern 与 10s 超时 | W6.1 |
+| D-24 | ~~UIA 只暴露 snapshot/click，其余能力存在但未接线~~ **已修复（2026-11-14 校正）**：已支持 invoke/set_value/type/toggle/select/expand/collapse/scroll/focus/wait/window_activate；`click` 走 Invoke→Toggle→SelectionItem→SetFocus 退化链 | `core/src/desktop_automation/uia_driver.rs:11-24`（能力表）、`:567-575`（`PatternOp` 映射）；2026-11-14 核实 | W6.1 |
 | D-25 | 桌面动作只能用 `desktop_launch` 返回的 handle，不能附着已有前台应用 | `computer_use.rs:1804-1880` 的 `desktop_action` 要求 `handle`；`desktop_launch` 才产生句柄 | W6.2 |
 | D-26 | 动作没有 observe→act→verify，回执无前后状态 | `desktop_automation/driver.rs:127-135` `ActionReceipt` 只有 ok/detail/snapshot_path；`uia_driver.rs:179` 前后快照都是 `None` | W6.3 |
 | D-27 | Policy 按 kind 字符串判断，拦不住"点删除按钮"，却误拦含 `|`/`cmd` 的合法文本 | `desktop_automation/policy.rs:33-45` 只看 kind；`50-72` 对 `action.params.to_string()` 全文子串匹配 | W6.4 |
@@ -1903,3 +1903,9 @@ UIA 不可用 → 像素
 ---
 
 （完）
+
+---
+
+## 2026-11-14 事实校正来源
+
+本文件在 2026-11-14 校正 D-24（UIA 能力）一处：`core/src/desktop_automation/uia_driver.rs:11-24`（能力表）、`:567-575`（`PatternOp` 映射）（2026-11-14 核实）。D-23（`computer_use` 无结构化动作）未改，因为 `core/src/tools/computer_use.rs` 的动作枚举仍未包含 invoke/toggle/select。

@@ -181,6 +181,7 @@
 | `frontend-preview` | `workbench/types.ts` 的 `WorkbenchPanelKind` | 类型里有，仓库里**0 引用**；不要以为已能用 |
 | `CacheStrip` | `components/chat/CacheStrip.vue` | 组件完整，只挂在 `IslandGameView.vue:227`；对话页没有 |
 | `MediaEditPanel` 的守卫 | `features/media-edit/noRoute.guard.test.ts` | 锁死"不得成路由/视图"；任务层复用需**显式修改守卫**（决策 D5） |
+| FPS 视觉循环 | `core/src/tools/computer_use_loop.rs` | `VisualLoop` 只有测试里的 `ScriptedBackend`，**没有任何生产 `LoopBackend` 实现**，也未注册成工具；能力台账 `tool.fps_assistant` 已由 Real 降为 Narrative（生产实现缺失），不要以为射击操作代理已可用 |
 
 ## 8. 分批落地
 

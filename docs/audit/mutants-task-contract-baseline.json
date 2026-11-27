@@ -1,0 +1,3754 @@
+{
+  "outcomes": [
+    {
+      "scenario": "Baseline",
+      "summary": "Success",
+      "log_path": "log/baseline.log",
+      "diff_path": null,
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 186.2628547,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 1.4114268,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:195:9: replace TaskContract::assess -> CompletionAssessment with Default::default()",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 195,
+              "column": 9
+            },
+            "end": {
+              "line": 357,
+              "column": 10
+            }
+          },
+          "replacement": "Default::default()",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/core__src__governance__task_contract.rs_line_195_col_9.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_195_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 89.196304,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:204:49: replace != with == in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 204,
+              "column": 49
+            },
+            "end": {
+              "line": 204,
+              "column": 51
+            }
+          },
+          "replacement": "==",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_204_col_49.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_204_col_49.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 175.7065498,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.8558212,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:207:32: replace += with -= in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 207,
+              "column": 32
+            },
+            "end": {
+              "line": 207,
+              "column": 34
+            }
+          },
+          "replacement": "-=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_207_col_32.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_207_col_32.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 182.3428881,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 1.0586737,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:207:32: replace += with *= in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 207,
+              "column": 32
+            },
+            "end": {
+              "line": 207,
+              "column": 34
+            }
+          },
+          "replacement": "*=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_207_col_32_001.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_207_col_32_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 226.2967895,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 3.8822824000000002,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:208:20: delete ! in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 208,
+              "column": 20
+            },
+            "end": {
+              "line": 208,
+              "column": 21
+            }
+          },
+          "replacement": "",
+          "genre": "UnaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_208_col_20.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_208_col_20.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 230.1333373,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.3657152,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:211:43: replace && with || in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 211,
+              "column": 43
+            },
+            "end": {
+              "line": 211,
+              "column": 45
+            }
+          },
+          "replacement": "||",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_211_col_43.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_211_col_43.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 163.7706637,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 3.8591959,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:211:46: delete ! in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 211,
+              "column": 46
+            },
+            "end": {
+              "line": 211,
+              "column": 47
+            }
+          },
+          "replacement": "",
+          "genre": "UnaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_211_col_46.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_211_col_46.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 232.9616185,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.7133713999999998,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:214:41: replace && with || in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 214,
+              "column": 41
+            },
+            "end": {
+              "line": 214,
+              "column": 43
+            }
+          },
+          "replacement": "||",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_214_col_41.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_214_col_41.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 179.9665458,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.6202147,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:214:44: delete ! in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 214,
+              "column": 44
+            },
+            "end": {
+              "line": 214,
+              "column": 45
+            }
+          },
+          "replacement": "",
+          "genre": "UnaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_214_col_44.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_214_col_44.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 176.715,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.8054955,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:223:32: delete ! in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 223,
+              "column": 32
+            },
+            "end": {
+              "line": 223,
+              "column": 33
+            }
+          },
+          "replacement": "",
+          "genre": "UnaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_223_col_32.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_223_col_32.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 204.1959499,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.0161423,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:229:63: replace && with || in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 229,
+              "column": 63
+            },
+            "end": {
+              "line": 229,
+              "column": 65
+            }
+          },
+          "replacement": "||",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_229_col_63.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_229_col_63.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 266.3052667,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 7.6968962,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:229:66: delete ! in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 229,
+              "column": 66
+            },
+            "end": {
+              "line": 229,
+              "column": 67
+            }
+          },
+          "replacement": "",
+          "genre": "UnaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_229_col_66.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_229_col_66.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 210.6924121,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 5.0880104,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:233:17: replace && with || in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 233,
+              "column": 17
+            },
+            "end": {
+              "line": 233,
+              "column": 19
+            }
+          },
+          "replacement": "||",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_233_col_17.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_233_col_17.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 188.5913326,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 1.1084868,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:232:29: delete ! in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 232,
+              "column": 29
+            },
+            "end": {
+              "line": 232,
+              "column": 30
+            }
+          },
+          "replacement": "",
+          "genre": "UnaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_232_col_29.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_232_col_29.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 171.5603335,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 1.2088638999999999,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:238:17: replace && with || in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 238,
+              "column": 17
+            },
+            "end": {
+              "line": 238,
+              "column": 19
+            }
+          },
+          "replacement": "||",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_238_col_17.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_238_col_17.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 340.8024746,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 1.108663,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:237:27: delete ! in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 237,
+              "column": 27
+            },
+            "end": {
+              "line": 237,
+              "column": 28
+            }
+          },
+          "replacement": "",
+          "genre": "UnaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_237_col_27.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_237_col_27.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 142.6171396,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 1.2106041,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:243:35: replace && with || in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 243,
+              "column": 35
+            },
+            "end": {
+              "line": 243,
+              "column": 37
+            }
+          },
+          "replacement": "||",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_243_col_35.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_243_col_35.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 135.8663335,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.8064823,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:243:65: replace || with && in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 243,
+              "column": 65
+            },
+            "end": {
+              "line": 243,
+              "column": 67
+            }
+          },
+          "replacement": "&&",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_243_col_65.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_243_col_65.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 188.9498245,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.9069781,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:243:39: delete ! in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 243,
+              "column": 39
+            },
+            "end": {
+              "line": 243,
+              "column": 40
+            }
+          },
+          "replacement": "",
+          "genre": "UnaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_243_col_39.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_243_col_39.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 140.4380451,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 1.1085001,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:243:68: delete ! in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 243,
+              "column": 68
+            },
+            "end": {
+              "line": 243,
+              "column": 69
+            }
+          },
+          "replacement": "",
+          "genre": "UnaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_243_col_68.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_243_col_68.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 133.1497806,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.8561918,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:244:33: delete ! in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 244,
+              "column": 33
+            },
+            "end": {
+              "line": 244,
+              "column": 34
+            }
+          },
+          "replacement": "",
+          "genre": "UnaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_244_col_33.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_244_col_33.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 135.0040471,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.856632,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:272:36: replace && with || in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 272,
+              "column": 36
+            },
+            "end": {
+              "line": 272,
+              "column": 38
+            }
+          },
+          "replacement": "||",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_272_col_36.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_272_col_36.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 164.3629177,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 1.359133,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:274:47: replace && with || in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 274,
+              "column": 47
+            },
+            "end": {
+              "line": 274,
+              "column": 49
+            }
+          },
+          "replacement": "||",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_274_col_47.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_274_col_47.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 153.4595643,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 1.0593294,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:274:43: replace > with == in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 274,
+              "column": 43
+            },
+            "end": {
+              "line": 274,
+              "column": 44
+            }
+          },
+          "replacement": "==",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_274_col_43.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_274_col_43.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 145.3230673,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.8565162,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:274:43: replace > with < in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 274,
+              "column": 43
+            },
+            "end": {
+              "line": 274,
+              "column": 44
+            }
+          },
+          "replacement": "<",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_274_col_43_001.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_274_col_43_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 133.9786466,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 1.207794,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:274:43: replace > with >= in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 274,
+              "column": 43
+            },
+            "end": {
+              "line": 274,
+              "column": 44
+            }
+          },
+          "replacement": ">=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_274_col_43_002.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_274_col_43_002.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 185.1406348,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.8569722,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:274:68: replace == with != in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 274,
+              "column": 68
+            },
+            "end": {
+              "line": 274,
+              "column": 70
+            }
+          },
+          "replacement": "!=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_274_col_68.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_274_col_68.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 150.0928429,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.8564971,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:276:32: replace && with || in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 276,
+              "column": 32
+            },
+            "end": {
+              "line": 276,
+              "column": 34
+            }
+          },
+          "replacement": "||",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_276_col_32.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_276_col_32.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 138.5106676,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.8054635,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:276:28: replace > with == in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 276,
+              "column": 28
+            },
+            "end": {
+              "line": 276,
+              "column": 29
+            }
+          },
+          "replacement": "==",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_276_col_28.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_276_col_28.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 339.7123658,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 1.7632851,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:276:28: replace > with < in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 276,
+              "column": 28
+            },
+            "end": {
+              "line": 276,
+              "column": 29
+            }
+          },
+          "replacement": "<",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_276_col_28_001.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_276_col_28_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 126.1709624,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.8584901,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:276:28: replace > with >= in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 276,
+              "column": 28
+            },
+            "end": {
+              "line": 276,
+              "column": 29
+            }
+          },
+          "replacement": ">=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_276_col_28_002.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_276_col_28_002.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 122.6909601,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.8560866,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:280:46: replace && with || in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 280,
+              "column": 46
+            },
+            "end": {
+              "line": 280,
+              "column": 48
+            }
+          },
+          "replacement": "||",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_280_col_46.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_280_col_46.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 124.7404646,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.8083454,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:280:19: delete ! in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 280,
+              "column": 19
+            },
+            "end": {
+              "line": 280,
+              "column": 20
+            }
+          },
+          "replacement": "",
+          "genre": "UnaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_280_col_19.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_280_col_19.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 119.0214035,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.8067501,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:280:67: replace == with != in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 280,
+              "column": 67
+            },
+            "end": {
+              "line": 280,
+              "column": 69
+            }
+          },
+          "replacement": "!=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_280_col_67.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_280_col_67.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 119.7418378,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.8080502,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:282:19: delete ! in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 282,
+              "column": 19
+            },
+            "end": {
+              "line": 282,
+              "column": 20
+            }
+          },
+          "replacement": "",
+          "genre": "UnaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_282_col_19.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_282_col_19.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 121.356019,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.9073404,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:286:37: replace > with == in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 286,
+              "column": 37
+            },
+            "end": {
+              "line": 286,
+              "column": 38
+            }
+          },
+          "replacement": "==",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_286_col_37.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_286_col_37.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 144.7933587,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.7561668,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:286:37: replace > with < in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 286,
+              "column": 37
+            },
+            "end": {
+              "line": 286,
+              "column": 38
+            }
+          },
+          "replacement": "<",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_286_col_37_001.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_286_col_37_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 142.4632077,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.8064468,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:286:37: replace > with >= in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 286,
+              "column": 37
+            },
+            "end": {
+              "line": 286,
+              "column": 38
+            }
+          },
+          "replacement": ">=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_286_col_37_002.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_286_col_37_002.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 143.0616159,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.8564956,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:315:39: replace && with || in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 315,
+              "column": 39
+            },
+            "end": {
+              "line": 315,
+              "column": 41
+            }
+          },
+          "replacement": "||",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_315_col_39.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_315_col_39.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 122.740451,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.8067654,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:315:12: delete ! in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 315,
+              "column": 12
+            },
+            "end": {
+              "line": 315,
+              "column": 13
+            }
+          },
+          "replacement": "",
+          "genre": "UnaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_315_col_12.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_315_col_12.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 150.3624101,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.8577694,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:315:49: replace != with == in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 315,
+              "column": 49
+            },
+            "end": {
+              "line": 315,
+              "column": 51
+            }
+          },
+          "replacement": "==",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_315_col_49.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_315_col_49.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 130.9365422,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.9078546,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:318:38: replace && with || in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 318,
+              "column": 38
+            },
+            "end": {
+              "line": 318,
+              "column": 40
+            }
+          },
+          "replacement": "||",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_318_col_38.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_318_col_38.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 136.5717727,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.9079303,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:318:41: delete ! in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 318,
+              "column": 41
+            },
+            "end": {
+              "line": 318,
+              "column": 42
+            }
+          },
+          "replacement": "",
+          "genre": "UnaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_318_col_41.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_318_col_41.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 116.1093457,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.7563064,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:331:62: replace && with || in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 331,
+              "column": 62
+            },
+            "end": {
+              "line": 331,
+              "column": 64
+            }
+          },
+          "replacement": "||",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_331_col_62.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_331_col_62.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 118.1520316,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.8058559,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:331:54: replace == with != in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 331,
+              "column": 54
+            },
+            "end": {
+              "line": 331,
+              "column": 56
+            }
+          },
+          "replacement": "!=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_331_col_54.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_331_col_54.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 123.2428368,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.8074504,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:341:62: replace && with || in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 341,
+              "column": 62
+            },
+            "end": {
+              "line": 341,
+              "column": 64
+            }
+          },
+          "replacement": "||",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_341_col_62.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_341_col_62.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 125.7946244,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.9078109,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:341:54: replace == with != in TaskContract::assess",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "TaskContract::assess",
+            "return_type": "-> CompletionAssessment",
+            "span": {
+              "start": {
+                "line": 193,
+                "column": 5
+              },
+              "end": {
+                "line": 358,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 341,
+              "column": 54
+            },
+            "end": {
+              "line": 341,
+              "column": 56
+            }
+          },
+          "replacement": "!=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_341_col_54.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_341_col_54.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 125.5884609,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.9568785,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:656:9: replace EvidenceRecord::is_executor_self_passed -> bool with true",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "EvidenceRecord::is_executor_self_passed",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 652,
+                "column": 5
+              },
+              "end": {
+                "line": 661,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 656,
+              "column": 9
+            },
+            "end": {
+              "line": 660,
+              "column": 63
+            }
+          },
+          "replacement": "true",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_656_col_9.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_656_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 117.3350025,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.7578682,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:656:9: replace EvidenceRecord::is_executor_self_passed -> bool with false",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "EvidenceRecord::is_executor_self_passed",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 652,
+                "column": 5
+              },
+              "end": {
+                "line": 661,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 656,
+              "column": 9
+            },
+            "end": {
+              "line": 660,
+              "column": 63
+            }
+          },
+          "replacement": "false",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_656_col_9_001.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_656_col_9_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 122.3994622,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.756874,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:657:13: replace && with || in EvidenceRecord::is_executor_self_passed",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "EvidenceRecord::is_executor_self_passed",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 652,
+                "column": 5
+              },
+              "end": {
+                "line": 661,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 657,
+              "column": 13
+            },
+            "end": {
+              "line": 657,
+              "column": 15
+            }
+          },
+          "replacement": "||",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_657_col_13.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_657_col_13.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 114.5093183,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.7569364,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:656:27: replace == with != in EvidenceRecord::is_executor_self_passed",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "EvidenceRecord::is_executor_self_passed",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 652,
+                "column": 5
+              },
+              "end": {
+                "line": 661,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 656,
+              "column": 27
+            },
+            "end": {
+              "line": 656,
+              "column": 29
+            }
+          },
+          "replacement": "!=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_656_col_27.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_656_col_27.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 112.7994844,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.7571664,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:691:9: replace EvidenceRecord::is_verified -> bool with true",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "EvidenceRecord::is_verified",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 687,
+                "column": 5
+              },
+              "end": {
+                "line": 697,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 691,
+              "column": 9
+            },
+            "end": {
+              "line": 696,
+              "column": 70
+            }
+          },
+          "replacement": "true",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_691_col_9.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_691_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 111.5339359,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.75681,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:691:9: replace EvidenceRecord::is_verified -> bool with false",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "EvidenceRecord::is_verified",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 687,
+                "column": 5
+              },
+              "end": {
+                "line": 697,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 691,
+              "column": 9
+            },
+            "end": {
+              "line": 696,
+              "column": 70
+            }
+          },
+          "replacement": "false",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_691_col_9_001.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_691_col_9_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 136.4516359,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.7596556,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:693:13: replace && with || in EvidenceRecord::is_verified",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "EvidenceRecord::is_verified",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 687,
+                "column": 5
+              },
+              "end": {
+                "line": 697,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 693,
+              "column": 13
+            },
+            "end": {
+              "line": 693,
+              "column": 15
+            }
+          },
+          "replacement": "||",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_693_col_13.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_693_col_13.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 112.9399437,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.7572976,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:692:13: replace && with || in EvidenceRecord::is_verified",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "EvidenceRecord::is_verified",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 687,
+                "column": 5
+              },
+              "end": {
+                "line": 697,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 692,
+              "column": 13
+            },
+            "end": {
+              "line": 692,
+              "column": 15
+            }
+          },
+          "replacement": "||",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_692_col_13.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_692_col_13.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 117.1524679,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.7568274,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/governance/task_contract.rs:692:34: replace == with != in EvidenceRecord::is_verified",
+          "package": "marguerite-core",
+          "file": "core/src/governance/task_contract.rs",
+          "function": {
+            "function_name": "EvidenceRecord::is_verified",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 687,
+                "column": 5
+              },
+              "end": {
+                "line": 697,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 692,
+              "column": 34
+            },
+            "end": {
+              "line": 692,
+              "column": 36
+            }
+          },
+          "replacement": "!=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/core__src__governance__task_contract.rs_line_692_col_34.log",
+      "diff_path": "diff/core__src__governance__task_contract.rs_line_692_col_34.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 113.7859635,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.7575689,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "task_contract::tests"
+          ]
+        }
+      ]
+    }
+  ],
+  "total_mutants": 56,
+  "missed": 44,
+  "caught": 11,
+  "timeout": 0,
+  "unviable": 1,
+  "success": 0,
+  "start_time": "2026-11-09T20:38:09.5891677Z",
+  "end_time": "2026-11-09T23:07:29.8930851Z",
+  "cargo_mutants_version": "27.1.0"
+}

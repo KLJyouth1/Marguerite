@@ -168,7 +168,7 @@
 | PPT 团队本体 | **已存在**：`deck_craft` 名册（`core/src/gateway/team.rs:64`，测试 `:801`），前端已有标签 | 不是从零建 |
 | 前端问答卡 | **已存在**且**已含「其他」自定义输入**：`webui/src/components/chat/ClarifyCard.vue:113` | 不缺 UI |
 | 提交链路 | **已存在**：`useChatApprovals.ts:1025` → `rpc.call('chat.clarify_submit')`（`protocol.rs:556`） | 不缺 |
-| 题库/队列数据结构 | **已存在但是死代码**：`core/src/mode/ask.rs:12-93`（`Question/QuestionOption/Answer/QuestionQueue{ask_many,answer,pending_count}`）**全仓零消费者** | **真缺口在这里** |
+| 题库/队列数据结构 | **已接线（2026-11-14 校正）**：`core/src/mode/ask.rs:12-93` 的 `Question/QuestionOption/Answer/QuestionQueue` 已由 `core/src/gateway/clarify.rs:51,81,164,188` 与 `core/src/gateway/team.rs:286,384,1503` 消费，不再是零消费者 | 原「死代码」判断已过时 |
 | Rust 侧澄清 RPC | `chat.clarify` 落在 **`PY_ENGINE_PREFIXES`**（`gateway/methods.rs:125`）→ 纯 Rust 模式下澄清链**断裂** | 需去 PY-first 依赖 |
 
 **施工**：① 给 `QuestionQueue` 接上消费者（Rust 侧 `chat.clarify` 直接实现，不再前缀转发；侧车在线时保持兼容）；
@@ -324,11 +324,23 @@ P0-2（开关组合守卫与矩阵用例）、P0-3（重新打包）、P1-1（§
 | 澄清问答流（`deck_craft`） | `gateway/clarify.rs`（736 行）+ `mode/ask.rs` `ready_batch()` + `team.rs` 问卷 | `[仅编译]`（14 条新测试**未跑**） |
 | RSI 机制（Trust 锁 + 编辑预算） | `harness/trust.rs`（`trust_gate` / `EditBudget` / `budget_gate`）、`harness/meta.rs` +258 行 | `[仅编译]`（文件内测试**未跑**） |
 | 工作台 ToolExecutor（P0-1b 部分） | `tools/workbench.rs`（产物中心 / 团队看板，只包既有 RPC）、`tools/builtin.rs` 注册 | `[仅编译]`；本轮修掉 6 处 `Ok(...)` 类型错后才编译通过 |
-| 素材源 / 多模态（P1-2 部分） | `tools/media.rs` 素材扩展名与目录枚举、`webui/components/multimodal/*` | `[仅编译]`；`media.rs` 仍有 5 处 dead-code 警告（对应未接线的 slideshow/concat 分支），**属未完成功能，不是已交付** |
+| 素材源 / 多模态（P1-2 部分） | `tools/media.rs` 素材扩展名与目录枚举、`webui/components/multimodal/*` | **已实现（2026-11-14 校正）**：slideshow/concat 已接线——动作表 `core/src/tools/media.rs:663-664`、清单生成 `:735-758`、参数构造 `:763-806`、真实执行 `:1062-1112`；仍是 `[仅编译]`，未见测试运行记录 |
 | 档位 × 记忆全路径（P1-1） | `agent/role_context.rs` 等**半成品**：三个并行子代理在写入中途被限额中断 | ❌ **未完成**：只有类型骨架，四条路径未接线、无测试；不要把它当已修 |
 | 打包 | 见下 | 进行中 |
 
 **已知未完成（必须在下一窗口接手）**：P1-1 档位/记忆四路径、P0-1d 能力族负规则、P0-2 开关组合矩阵、
-P0-3 安装版四项真机核验、`media.rs` 5 处 dead-code、`tools/workbench.rs` 的测试、
+P0-3 安装版四项真机核验、~~`media.rs` 5 处 dead-code~~（2026-11-14 复核：slideshow/concat 已实现，`core/src/tools/media.rs:663-1112`；测试仍未跑）、`tools/workbench.rs` 的测试、
 以及 `docs/assets/*.png` 重生成。**`verify.sh --clean --all` 本窗口未跑 —— 所以本轮不构成「全绿」声明。**
+
+---
+
+## 2026-11-14 事实校正来源
+
+本文件在 2026-11-14 校正 3 处与代码不符的状态：
+
+- `QuestionQueue` 不再是零消费者：`core/src/gateway/clarify.rs:51,81,164,188`、`core/src/gateway/team.rs:286,384,1503`（2026-11-14 核实）。
+- `media.rs` 的 slideshow/concat 已实现：`core/src/tools/media.rs:663-664,735-758,763-806,1062-1112`（2026-11-14 核实）。
+- 「已知未完成」清单中的 `media.rs` 5 处 dead-code 已销项（同上），但测试仍未跑。
+
+未改：`AgentRecord.model` 零消费（仅 `core/src/agent/store.rs:517` 赋值，无路由读取）、subagent 记忆未接线（`core/src/chain/executor.rs` 仅有 `set_event_bus/persona/experience_hint/max_concurrent/backoff`，无 `set_memory`）——两条原判断在 2026-11-14 复核仍成立。
 

@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PRD · Marguerite B2B2C 生态与桌面权益系统</title>
+<style>
+  :root {
+    --bg: #0b0d10; --surface: #12161c; --surface-2: #171c24; --line: rgba(255,255,255,.1);
+    --line-2: rgba(255,255,255,.2); --ink: #eceef2; --ink-2: #a7aeb9; --ink-3: #737b87;
+    --teal: #2dd4bf; --gold: #e8c547; --coral: #ff8a65; --violet: #8b6cff;
+    --mono: "SF Mono", "JetBrains Mono", Consolas, monospace;
+    --sans: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+    --serif: "Songti SC", "Noto Serif SC", Georgia, serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); line-height: 1.75; }
+  a { color: var(--teal); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); max-width: 1280px; margin: 0 auto; }
+  .toc { position: sticky; top: 0; height: 100vh; overflow: auto; padding: 28px 20px; border-right: 1px solid var(--line); background: rgba(10,12,16,.85); backdrop-filter: blur(12px); }
+  .toc__brand { font-family: var(--mono); font-size: 10px; letter-spacing: .18em; color: var(--teal); margin-bottom: 6px; }
+  .toc h2 { font-size: 16px; margin: 0 0 18px; }
+  .toc a { display: block; padding: 5px 0; color: var(--ink-3); font-size: 12px; }
+  .toc a:hover { color: var(--ink); text-decoration: none; }
+  .toc .toc__sub { padding-left: 12px; font-size: 11.5px; }
+  main { padding: 54px 48px 100px; max-width: 980px; }
+  .hero { padding-bottom: 30px; border-bottom: 1px solid var(--line); margin-bottom: 34px; }
+  .eyebrow { font-family: var(--mono); font-size: 10px; letter-spacing: .2em; color: var(--teal); text-transform: uppercase; }
+  h1 { font-family: var(--serif); font-size: clamp(32px, 5vw, 54px); line-height: 1.12; margin: 14px 0 16px; letter-spacing: -.02em; }
+  h1 em { font-style: normal; color: transparent; background: linear-gradient(115deg, #5eead4, #8b6cff 55%, #ff8a65); -webkit-background-clip: text; background-clip: text; }
+  .lede { color: var(--ink-2); font-size: 15px; max-width: 70ch; margin: 0; }
+  .meta { display: flex; gap: 22px; flex-wrap: wrap; margin-top: 22px; font-family: var(--mono); font-size: 10.5px; color: var(--ink-3); }
+  h2 { font-family: var(--serif); font-size: 28px; margin: 46px 0 14px; padding-top: 8px; letter-spacing: -.01em; }
+  h3 { font-size: 17px; margin: 28px 0 10px; }
+  h4 { font-size: 14px; margin: 20px 0 8px; color: var(--ink-2); }
+  p { margin: 0 0 12px; color: var(--ink-2); font-size: 14px; }
+  ul, ol { margin: 0 0 14px; padding-left: 22px; color: var(--ink-2); font-size: 13.5px; }
+  li { margin-bottom: 6px; }
+  strong { color: var(--ink); }
+  code { font-family: var(--mono); font-size: 12px; background: rgba(255,255,255,.06); padding: 1px 5px; border-radius: 4px; color: #9ef3e7; }
+  table { width: 100%; border-collapse: collapse; margin: 14px 0 22px; font-size: 12.5px; }
+  th, td { border: 1px solid var(--line); padding: 9px 10px; vertical-align: top; text-align: left; }
+  th { background: rgba(255,255,255,.04); color: var(--ink-2); font-family: var(--mono); font-size: 10.5px; letter-spacing: .05em; }
+  td { color: var(--ink-2); }
+  td strong { color: var(--ink); }
+  .callout { border: 1px solid var(--line); border-left: 3px solid var(--teal); border-radius: 10px; padding: 14px 16px; background: rgba(45,212,191,.05); margin: 16px 0; }
+  .callout--warn { border-left-color: var(--gold); background: rgba(232,197,71,.05); }
+  .callout--bad { border-left-color: var(--coral); background: rgba(255,138,101,.05); }
+  .callout p:last-child { margin-bottom: 0; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .card { border: 1px solid var(--line); border-radius: 12px; padding: 16px; background: var(--surface); }
+  .card h4 { margin-top: 0; color: var(--ink); }
+  .pill { display: inline-flex; padding: 2px 8px; border: 1px solid var(--line-2); border-radius: 999px; font-family: var(--mono); font-size: 10px; color: var(--ink-2); }
+  .pill--p0 { border-color: rgba(45,212,191,.5); color: #8ff5e7; }
+  .pill--p1 { border-color: rgba(232,197,71,.5); color: #f4df92; }
+  .tbd { color: var(--gold); font-family: var(--mono); font-size: 11px; }
+  footer { margin-top: 60px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--ink-3); font-size: 11px; }
+  @media (max-width: 860px) {
+    .layout { grid-template-columns: 1fr; }
+    .toc { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+    .toc a { display: inline-block; margin-right: 12px; }
+    main { padding: 32px 20px 70px; }
+    .grid2 { grid-template-columns: 1fr; }
+    h2 { font-size: 24px; }
+  }
+  @media print {
+    :root { --bg: #fff; --surface: #fff; --surface-2: #fff; --line: #ddd; --line-2: #bbb; --ink: #111; --ink-2: #333; --ink-3: #666; }
+    body { background: #fff; color: #111; }
+    .layout { display: block; max-width: none; }
+    .toc { display: none; }
+    main { padding: 0; max-width: none; }
+    .card, .callout { break-inside: avoid; }
+    h2 { break-after: avoid; }
+    a { color: #0b6; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="toc">
+    <div class="toc__brand">MARGUERITE · PRD</div>
+    <h2>目录</h2>
+    <a href="#contract">0. 产品合同</a>
+    <a href="#roles">1. 角色与权限</a>
+    <a href="#journey">2. P0 主旅程</a>
+    <a href="#objects">3. 核心对象与状态</a>
+    <a href="#rules">4. 计算与规则</a>
+    <a href="#surfaces">5. 页面与交互</a>
+    <a href="#consent">6. 协议同意矩阵</a>
+    <a href="#game">7. 游戏专区</a>
+    <a href="#desktop">8. 桌面端权益</a>
+    <a href="#exceptions">9. 异常与恢复</a>
+    <a href="#compliance">10. 合规边界</a>
+    <a href="#nongoals">11. 非目标</a>
+    <a href="#open">12. 待定问题</a>
+  </aside>
+
+  <main>
+    <header class="hero">
+      <div class="eyebrow">Product Requirements Document · 2026-11-21</div>
+      <h1>Marguerite <em>B2B2C 生态</em><br>与桌面权益系统</h1>
+      <p class="lede">把技能、工具、插件、提示词、主题、Agent、工作流、设计稿、游戏与作品的展示、协议、购买、许可、桌面安装、退款与结算收进同一条可审计链路。平台不存储文件，只把规则、证据与交付做扎实。</p>
+      <div class="meta">
+        <span>版本 v1.0</span><span>状态：可评审</span><span>范围：官网 + 运营台 + 桌面端 + 游戏</span><span>主旅程：浏览 → 同意 → 购买 → 同步 → 使用 → 售后</span>
+      </div>
+    </header>
+
+    <section id="contract">
+      <h2>0. 产品合同</h2>
+      <table>
+        <tr><th>项目</th><th>定义</th></tr>
+        <tr><td>主要用户</td><td>需要购买或出售数字能力/作品的个人创作者、小型工作室与企业买家；以及进入游戏专区消耗积分的玩家。</td></tr>
+        <tr><td>核心任务</td><td>买家买到能立即在桌面端启用且权利清楚的作品；创作者把能力上架、被审核、被购买并按约结算。</td></tr>
+        <tr><td>触发</td><td>买家在生态市场看到商品；创作者提交作品；玩家选择地图与难度并支付积分。</td></tr>
+        <tr><td>完成条件</td><td>订单支付成功、许可签发、桌面端安装队列出现该作品并完成启用；或创作者完成上架并产生可结算订单。</td></tr>
+        <tr><td>共享对象</td><td><strong>商品（Listing）</strong>：同一份标题、类型、价格、许可、外部链接、版本与审核状态，被买家、创作者、运营共同引用。</td></tr>
+        <tr><td>信任基础</td><td>协议同意证据、订单幂等、许可令牌、设备绑定、账本、退款/吊销记录、反作弊判定、审核记录。</td></tr>
+      </table>
+      <div class="callout">
+        <p><strong>产品判断：</strong>平台不提供文件存储与转存。商品与游戏由作者自行托管外部链接，平台只登记链接、版本、哈希与许可。这样做的代价是链接可用性依赖作者；收益是平台不承担内容分发、版权缓存与存储成本，争议时可用哈希与链接状态作为证据。</p>
+      </div>
+    </section>
+
+    <section id="roles">
+      <h2>1. 角色与权限</h2>
+      <table>
+        <tr><th>角色</th><th>可以做什么</th><th>不可以做什么</th></tr>
+        <tr><td><strong>访客</strong></td><td>浏览市场、游戏、作品与协议全文；查看价格与作者。</td><td>购买、发布、进入积分游戏、写入同意证据。</td></tr>
+        <tr><td><strong>买家</strong></td><td>同意协议、下单、支付、获得许可、同步桌面端、申请退款、评价已购商品。</td><td>转售许可、共享许可、绕过设备上限、批量注册套利。</td></tr>
+        <tr><td><strong>创作者</strong></td><td>申请入驻、提交作品、设置价格/许可/内购、发版、下架、查看销售与结算。</td><td>上传或链接 malware、盗版素材、虚假宣传、诱导站外交易。</td></tr>
+        <tr><td><strong>运营/审核</strong></td><td>审核通过/驳回/下架、处理申诉、查看异常对局、查看结算。</td><td>修改已支付订单金额、绕过协议同意、删除审计记录。</td></tr>
+        <tr><td><strong>平台所有者</strong></td><td>配置服务费、结算周期、积分兑换比例、退款窗口、封禁。</td><td>未经公告改变已生效订单的权利范围。</td></tr>
+      </table>
+      <p><span class="pill">决策</span> 角色按账户而非设备计算；同一账户最多 3 台设备激活，设备解绑后释放名额。</p>
+    </section>
+
+    <section id="journey">
+      <h2>2. P0 主旅程</h2>
+
+      <h3>2.1 注册并同意</h3>
+      <ol>
+        <li>用户填写邮箱、组织/显示名、口令，勾选《账户与平台使用协议》《个人信息保护说明》。</li>
+        <li>未勾选时“创建账户”不可用；服务端同样拒绝缺少同意的注册请求。</li>
+        <li>注册成功后写入同意证据：协议代码、版本、正文 SHA-256、上下文 <code>register</code>、时间、脱敏请求证据。</li>
+        <li>注册失败、邮箱已存在、邮件未验证等状态必须给出可恢复动作，不得静默失败。</li>
+      </ol>
+
+      <h3>2.2 浏览与筛选</h3>
+      <ul>
+        <li>支持按十类筛选：技能、工具、插件、提示词、桌面主题、智能体、工作流、设计稿、游戏、作品。</li>
+        <li>支持搜索标题/简介/标签，按精选、交付量、评分、最新、价格排序。</li>
+        <li>卡片必须显示：类型、价格模式、价格、作者、评分、交付量、是否演示商品。</li>
+        <li>空结果、接口失败、静态预览三种状态必须显式区分，不能用占位商品填充。</li>
+      </ul>
+
+      <h3>2.3 购买</h3>
+      <ol>
+        <li>点击商品进入详情，展示说明、交付方式、许可范围、设备数、退款条件、作者与外部链接。</li>
+        <li>点击购买后弹出协议确认，逐项列出当前版本；未全部勾选不能继续。</li>
+        <li>未登录先登录；登录后回到同一商品与同一确认状态。</li>
+        <li>创建订单：金额、币种、数量、幂等键、同意证据快照。重复提交同一幂等键返回同一订单。</li>
+        <li>支付成功后签发许可令牌，生成桌面安装清单；免费商品直接签发。</li>
+        <li>支付失败、余额不足、协议版本过期、商品下架必须给出不同错误与下一步。</li>
+      </ol>
+
+      <h3>2.4 桌面端同步</h3>
+      <ol>
+        <li>桌面端拉取同步结果：有效许可、安装队列、钱包、待更新版本。</li>
+        <li>技能/工具/插件/提示词/主题/Agent/工作流/设计稿：下载 → 校验哈希 → 安装 → 自动启用。</li>
+        <li>游戏/作品：加入作品库，记录启动链接与许可；不自动下载平台未托管文件。</li>
+        <li>安装失败可重试；设备超限提示解绑；离线宽限 7 天。</li>
+      </ol>
+
+      <h3>2.5 退款与争议</h3>
+      <ol>
+        <li>买家在支付后 7 日内、未实质使用时可申请退款。</li>
+        <li>实质使用以许可激活、运行时长、内购消耗与下载记录为准；累计超过 2 小时不支持无理由退款。</li>
+        <li>链接长期不可用、内容与描述严重不符、含恶意代码：平台可强制退款并下架。</li>
+        <li>退款成功即吊销许可、回滚账本、递减销量；已消耗的内购/积分不退。</li>
+      </ol>
+
+      <h3>2.6 创作者上架与结算</h3>
+      <ol>
+        <li>创作者申请入驻，提交身份/收款/税务信息（脱敏展示）。</li>
+        <li>提交作品：类型、标题、简介、价格模式、许可、外部链接、版本、大小、SHA-256、内购项目。</li>
+        <li>提交前同意创作者协议与知识产权协议；进入待审核。</li>
+        <li>运营通过后上架；驳回必须写原因；申诉进入复核。</li>
+        <li>订单支付且无争议后 T+7 结算；默认平台 20%、创作者 80%。</li>
+      </ol>
+    </section>
+
+    <section id="objects">
+      <h2>3. 核心对象与状态</h2>
+      <table>
+        <tr><th>对象</th><th>关键字段</th><th>状态</th></tr>
+        <tr><td>商品 Listing</td><td>类型、标题、作者、价格模式、价格、许可、外部链接、版本、哈希、审核状态</td><td>草稿 → 待审核 → 已上架 / 已驳回 / 已下架</td></tr>
+        <tr><td>订单 Order</td><td>买家、商品、金额、币种、幂等键、同意快照</td><td>已创建 → 已支付 / 已退款 / 已吊销</td></tr>
+        <tr><td>许可 Entitlement</td><td>订单、商品、许可令牌、范围、设备上限、安装清单</td><td>有效 → 已吊销</td></tr>
+        <tr><td>同意记录</td><td>用户、协议代码、版本、正文哈希、上下文、时间</td><td>只追加，不修改</td></tr>
+        <tr><td>钱包 Wallet</td><td>积分、游戏货币、累计获得、每日产出</td><td>只通过账本变更</td></tr>
+        <tr><td>游戏对局 GameRun</td><td>地图、层级、入场积分、击杀、搜刮、时长、完整性</td><td>进行中 → 已结算 / 已标记</td></tr>
+        <tr><td>结算 Payout</td><td>创作者、周期、成交额、服务费、应收</td><td>待结算 → 已结算 / 冻结</td></tr>
+      </table>
+      <div class="callout callout--warn">
+        <p><strong>一致性规则：</strong>订单金额一旦支付不可修改；退款只能新增退款记录并吊销许可；许可吊销后桌面端下次同步必须移除或标记失效；钱包余额与账本汇总必须可对账。</p>
+      </div>
+    </section>
+
+    <section id="rules">
+      <h2>4. 计算与规则</h2>
+
+      <h3>4.1 价格与分成</h3>
+      <table>
+        <tr><th>项目</th><th>规则</th></tr>
+        <tr><td>价格模式</td><td>免费、买断、订阅、内购；免费商品价格必须为 0；内购项目必须在商品页逐项标价。</td></tr>
+        <tr><td>平台服务费</td><td>默认 20%（2000 bps）；创作者 80%；可按创作者等级调整，但必须在商品页或结算页可见。</td></tr>
+        <tr><td>结算</td><td>已支付且无争议订单，T+7 结算；退款/拒付/侵权成立时冻结并回滚。</td></tr>
+        <tr><td>币种</td><td>默认 CNY；金额以分为单位存储，展示保留两位小数。</td></tr>
+      </table>
+
+      <h3>4.2 许可与设备</h3>
+      <ul>
+        <li>默认个人、非独占、不可转售；最多 3 台设备。</li>
+        <li>团队/商用/扩展授权必须单独标价，不能把个人许可默认扩大为商用。</li>
+        <li>离线宽限 7 天；超期需重新校验；退款/拒付/侵权成立立即吊销。</li>
+      </ul>
+
+      <h3>4.3 积分与游戏货币</h3>
+      <table>
+        <tr><th>项目</th><th>规则</th></tr>
+        <tr><td>积分 → 游戏货币</td><td>100 积分 = ¥1.00 游戏货币（内部计价，不提现）。</td></tr>
+        <tr><td>游戏货币 → 积分</td><td>¥1.00 = 80 积分；双向价差 20%，写入规则页。</td></tr>
+        <tr><td>每日上限</td><td>兑换与游戏产出分别设每日上限；超过上限的收益截断并记录。</td></tr>
+        <tr><td>单局收益</td><td>基础收益 + 击杀 + 搜刮 + 撤离奖励，乘以难度系数；上限 = 入场积分 × 3 + 500。</td></tr>
+        <tr><td>反作弊</td><td>时长过短、击杀效率异常、单杀搜刮值异常、爆头比例异常、数值越界、客户端完整性低、重复结算 → 不计收益并进入复核。</td></tr>
+        <tr><td>现金边界</td><td><strong>积分与游戏货币不得兑换法币、不得提现、不得站外交易。</strong>平台内只用于购买数字商品与游戏内道具。</td></tr>
+      </table>
+
+      <h3>4.4 退款计算</h3>
+      <ul>
+        <li>退款金额 = 订单实付金额；已消耗的内购、已使用的积分入场不退。</li>
+        <li>钱包支付的订单退回游戏货币；第三方支付按原渠道退回。</li>
+        <li>退款后销量递减，但历史账本不删除。</li>
+      </ul>
+    </section>
+
+    <section id="surfaces">
+      <h2>5. 页面与交互</h2>
+      <table>
+        <tr><th>界面</th><th>必须包含</th><th>关键交互</th></tr>
+        <tr><td>生态市场</td><td>十类筛选、搜索、排序、精选、商品卡、权益说明、桌面同步流程</td><td>卡片打开详情；购买弹协议；钱包与账户入口</td></tr>
+        <tr><td>游戏专区</td><td>免费/内购/买断、地图层级、积分入场、收益上限、反作弊、上架规则</td><td>选层级 → 扣积分 → 进入游戏；查看规则</td></tr>
+        <tr><td>作品专区</td><td>体验/收藏/商用三种权利、外部链接说明、作者与授权</td><td>体验链接、买断、商用授权</td></tr>
+        <tr><td>协议中心</td><td>八份协议全文、版本、生效时间、必须同意的时刻、证据说明</td><td>展开全文、打印/导出、从购买弹层深链</td></tr>
+        <tr><td>运营台</td><td>成交额、待审、已上架、异常对局、审核队列、结算</td><td>通过/驳回/下架；查看异常标记</td></tr>
+        <tr><td>桌面端</td><td>钱包、安装队列、作品库、设备管理、协议状态</td><td>同步、安装、启用、重试、解绑</td></tr>
+        <tr><td>游戏内</td><td>钱包、地图层级、补给商店、兑换、协议门槛、结算回执</td><td>入场扣分、结算加积分、兑换、购买道具</td></tr>
+      </table>
+      <p><span class="pill">设计决策</span> 生态市场、游戏专区、作品专区、协议中心各自独立成页，而不是塞进一个长页面；购买与协议确认使用弹层，避免离开当前商品上下文。</p>
+    </section>
+
+    <section id="consent">
+      <h2>6. 协议同意矩阵</h2>
+      <table>
+        <tr><th>上下文</th><th>必须同意的协议</th><th>触发点</th><th>缺少时</th></tr>
+        <tr><td>注册</td><td>账户、隐私</td><td>创建账户按钮</td><td>按钮不可用；服务端拒绝</td></tr>
+        <tr><td>购买</td><td>账户、买家、许可、退款、知识产权</td><td>创建订单前</td><td>返回“必须同意”错误，不创建订单</td></tr>
+        <tr><td>发布</td><td>账户、创作者、知识产权</td><td>提交审核前</td><td>不进入审核队列</td></tr>
+        <tr><td>进入游戏</td><td>账户、游戏、买家、退款</td><td>扣除入场积分前</td><td>不扣积分、不创建对局</td></tr>
+      </table>
+      <h3>同意证据</h3>
+      <ul>
+        <li>协议代码 + 版本 + 正文 SHA-256 + 上下文 + 用户 + 时间 + 脱敏请求证据。</li>
+        <li>协议更新即升版本；旧同意不自动升级；下一次相关操作必须重新同意。</li>
+        <li>同意记录只追加，不修改；后台可按用户/协议/时间检索。</li>
+        <li>不得预勾选、不得默认同意、不得把不同意隐藏在二级页面。</li>
+      </ul>
+    </section>
+
+    <section id="game">
+      <h2>7. 游戏专区</h2>
+      <h3>7.1 商品形态</h3>
+      <ul>
+        <li><strong>免费</strong>：可直接进入或下载，可有内购。</li>
+        <li><strong>内购</strong>：本体免费，补给/皮肤/关卡明码标价；不得出售随机概率且不披露结果的抽奖。</li>
+        <li><strong>买断</strong>：一次付费；后续更新范围写进商品页。</li>
+      </ul>
+
+      <h3>7.2 地图与积分</h3>
+      <table>
+        <tr><th>地图</th><th>层级</th><th>入场积分</th><th>人机伤害</th><th>收益系数</th><th>同场人数</th></tr>
+        <tr><td>沙漠城镇</td><td>侦察</td><td>0</td><td>80%</td><td>0.80×</td><td>12</td></tr>
+        <tr><td>沙漠城镇</td><td>突袭</td><td>200</td><td>110%</td><td>1.20×</td><td>18</td></tr>
+        <tr><td>沙漠城镇</td><td>深渊</td><td>800</td><td>150%</td><td>1.80×</td><td>24</td></tr>
+        <tr><td>航天基地</td><td>侦察</td><td>50</td><td>85%</td><td>0.90×</td><td>12</td></tr>
+        <tr><td>航天基地</td><td>突袭</td><td>300</td><td>120%</td><td>1.40×</td><td>18</td></tr>
+        <tr><td>航天基地</td><td>深渊</td><td>1000</td><td>160%</td><td>2.00×</td><td>24</td></tr>
+      </table>
+      <p>训练场不消耗积分，也不结算平台积分；只有“搜打撤行动”进入积分经济。</p>
+
+      <h3>7.3 道具与兑换</h3>
+      <ul>
+        <li>补给：收益增幅器（+25%）、行动保险（失败返还 50% 入场积分）、深渊合约（+60%，仅深渊层）。</li>
+        <li>道具用游戏货币购买，下一局进入时消耗；未使用可保留。</li>
+        <li>积分与游戏货币双向兑换，存在价差与每日上限；不得提现。</li>
+      </ul>
+
+      <h3>7.4 反作弊与封禁</h3>
+      <ul>
+        <li>服务端对单局结果做上限与合理性校验；异常对局收益为 0 并标记。</li>
+        <li>重复结算、篡改客户端、脚本、团伙套利 → 积分清零、账户封禁、许可吊销。</li>
+        <li>所有标记保留对局 ID、用户、地图、层级、数值与标记原因，供复核。</li>
+      </ul>
+    </section>
+
+    <section id="desktop">
+      <h2>8. 桌面端权益</h2>
+      <h3>8.1 同步与安装</h3>
+      <ol>
+        <li>桌面端登录同一账户，拉取有效许可与安装队列。</li>
+        <li>队列项包含：商品、类型、版本、来源链接、哈希、许可令牌、执行命令、是否自动启用。</li>
+        <li>技能/工具/插件/提示词/主题/Agent/工作流/设计稿：下载 → 校验 → 安装 → 启用。</li>
+        <li>游戏/作品：加入作品库，记录启动链接；不自动下载平台未托管文件。</li>
+        <li>安装失败展示原因与重试；设备超限提示解绑；离线宽限 7 天。</li>
+      </ol>
+      <h3>8.2 权益状态</h3>
+      <table>
+        <tr><th>状态</th><th>桌面端表现</th><th>用户动作</th></tr>
+        <tr><td>有效</td><td>已安装/已启用，可更新</td><td>使用、更新、解绑设备</td></tr>
+        <tr><td>待安装</td><td>安装队列中，显示大小与来源</td><td>立即安装、稍后、取消</td></tr>
+        <tr><td>更新可用</td><td>显示当前版本与最新版本</td><td>更新、查看变更</td></tr>
+        <tr><td>已吊销</td><td>标记失效，禁止启动或启用</td><td>查看原因、重新购买、申诉</td></tr>
+        <tr><td>设备超限</td><td>提示已达 3 台</td><td>解绑旧设备后重试</td></tr>
+      </table>
+      <div class="callout callout--bad">
+        <p><strong>边界：</strong>平台只能签发许可与安装指令，不能保证作者外部链接永久可用。链接失效时，平台负责下架、退款与争议处理，但不代管文件。</p>
+      </div>
+    </section>
+
+    <section id="exceptions">
+      <h2>9. 异常与恢复</h2>
+      <table>
+        <tr><th>场景</th><th>系统行为</th><th>用户看到什么</th></tr>
+        <tr><td>协议版本过期</td><td>拒绝下单，返回需重新同意的协议列表</td><td>“协议已更新，请重新阅读并同意”</td></tr>
+        <tr><td>重复提交订单</td><td>同一幂等键返回同一订单</td><td>不重复扣款，显示原订单</td></tr>
+        <tr><td>余额不足</td><td>不创建支付成功记录</td><td>“余额不足，先充值或兑换”</td></tr>
+        <tr><td>外部链接 404</td><td>允许报告；运营核实后下架/退款</td><td>“链接不可用，已受理”</td></tr>
+        <tr><td>安装失败</td><td>保留队列项与错误原因</td><td>重试、查看日志、联系作者</td></tr>
+        <tr><td>设备超限</td><td>拒绝新设备激活</td><td>解绑旧设备</td></tr>
+        <tr><td>游戏异常对局</td><td>不计收益，保留标记</td><td>“异常对局，收益待复核”</td></tr>
+        <tr><td>支付回调重复</td><td>幂等处理，不重复发许可</td><td>订单状态不变</td></tr>
+        <tr><td>退款后仍在使用</td><td>吊销许可，桌面端下次同步失效</td><td>“许可已失效”与原因</td></tr>
+      </table>
+    </section>
+
+    <section id="compliance">
+      <h2>10. 合规边界</h2>
+      <ul>
+        <li><strong>不提供存储</strong>：平台不保存、不转存作品与游戏文件；作者对链接、哈希、内容合法性负责。</li>
+        <li><strong>禁止内容</strong>：malware、盗版素材、仇恨歧视、色情、赌博、侵犯隐私、规避授权、虚假宣传。</li>
+        <li><strong>未成年人</strong>：游戏标注适龄；未成年人应在监护人同意与时限管理下使用；不提供付费随机抽奖。</li>
+        <li><strong>支付</strong>：生产环境必须使用持牌支付渠道；沙箱支付不得在生产开放；积分/游戏货币不得提现。</li>
+        <li><strong>税务</strong>：创作者自行承担收入税费，平台按法务要求完成身份与税务核验。</li>
+        <li><strong>数据最小化</strong>：只收集邮箱、显示名、会话、设备标识、订单/账本、必要安全日志。</li>
+        <li><strong>争议</strong>：平台在收到完整材料后 5 个工作日内给出结论；保留申诉与反通知。</li>
+      </ul>
+    </section>
+
+    <section id="nongoals">
+      <h2>11. 非目标</h2>
+      <ul>
+        <li>本迭代不做文件托管、CDN 分发、转存与私有存储。</li>
+        <li>本迭代不做法币提现、积分博彩、随机付费抽奖。</li>
+        <li>本迭代不做完整企业 ERP/CRM；运营台只覆盖审核、结算与异常对局。</li>
+        <li>本迭代不做跨设备权威联机；现有游戏联机仍以本机/局域网中继为主。</li>
+        <li>本迭代不做 3D 模型重拓扑与重新烘焙；Blender 只做可验证的减面/贴图/导出优化。</li>
+      </ul>
+    </section>
+
+    <section id="open">
+      <h2>12. 待定问题</h2>
+      <table>
+        <tr><th>问题</th><th>影响</th><th>当前处理</th></tr>
+        <tr><td>真实支付渠道选型（微信/支付宝/Hyperswitch）</td><td>生产收入链路</td><td><span class="tbd">[TBD]</span> 沙箱保留；生产前必须完成</td></tr>
+        <tr><td>创作者身份与税务核验强度</td><td>结算合规</td><td><span class="tbd">[Assumption, TBD]</span> 先脱敏登记，结算前人工核验</td></tr>
+        <tr><td>商用授权模板与价格档位</td><td>作品专区收入</td><td><span class="tbd">[TBD]</span> 当前只区分个人/团队/商用/扩展</td></tr>
+        <tr><td>游戏跨设备联机方案（Nakama/Colyseus）</td><td>同场人数与反作弊</td><td><span class="tbd">[TBD]</span> 下一阶段评估</td></tr>
+        <tr><td>规模化数据库（SQLite → PostgreSQL/Redis）</td><td>多机部署与并发</td><td><span class="tbd">[TBD]</span> 当前单机商业化基线</td></tr>
+        <tr><td>退款窗口是否按商品类型差异化</td><td>买家/卖家权益</td><td>当前统一 7 天 / 2 小时使用阈值</td></tr>
+      </table>
+    </section>
+
+    <footer>
+      <p>本 PRD 与《生态与交易系统 · 开源选型报告（2026-11-21）》配套使用。协议全文以协议中心当前版本为准；金额、积分、分成与退款规则以订单确认页与服务端账本为准。</p>
+    </footer>
+  </main>
+</div>
+</body>
+</html>

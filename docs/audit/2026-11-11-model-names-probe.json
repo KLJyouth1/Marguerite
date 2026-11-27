@@ -1,0 +1,111 @@
+{
+  "generated_at": "2026-11-11T23:03:08+08:00",
+  "purpose": "哪些模型名真的存在：探测结果清单（判定依据见 core/src/model/preflight.rs）",
+  "rule": "以 GET /models 的 data[].id 为存在性依据；POST /chat/completions 的 HTTP 状态码为最终可用性证据。密钥不落盘。",
+  "endpoints": [
+    {
+      "label": "本机回环网关（实测唯一 200 的活路）",
+      "base_url": "http://127.0.0.1:8092/v1",
+      "models_http_status": 200,
+      "model_count": 27,
+      "model_ids": [
+        "Doubao-Seed-2.1-Turbo",
+        "seed-code-pro-0430",
+        "Doubao-Seed-2.1-Pro",
+        "Doubao-Seed-Evolving",
+        "Doubao-Seed-2.0-Code",
+        "glm-5.3-flash",
+        "glm-5.3-flashx",
+        "glm-5.3",
+        "glm-5.2",
+        "glm-5-turbo",
+        "glm-5",
+        "deepseek-v4.1-flash",
+        "DeepSeek-V4-Flash-Official",
+        "DeepSeek-V4-Flash",
+        "DeepSeek-V4-Pro-Official",
+        "DeepSeek-V4-Pro",
+        "kimi-k3.1-pro",
+        "kimi-k3",
+        "kimi-k2.7-code",
+        "kimi-k2.6",
+        "mimo-v2.6-flash",
+        "mimo-v2.6-pro",
+        "minimax-m3.1-flash",
+        "minimax-m3",
+        "step-5-preview",
+        "qwen3.8-max",
+        "qwen-3.7-plus"
+      ],
+      "chat_probes": [
+        {
+          "model": "glm-5.3-flash",
+          "http_status": 200,
+          "response_excerpt": "{\"id\":\"chatcmpl-5dd65a8be717462a9381\",\"object\":\"chat.completion\",\"created\":1794409405,\"model\":\"glm-5.3-flash\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"pong 🏓\"},\"finish_reason\":\"s"
+        },
+        {
+          "model": "deepseek-v4-flash",
+          "http_status": 200,
+          "response_excerpt": "{\"id\":\"chatcmpl-eb9c5966679e417a9ba6\",\"object\":\"chat.completion\",\"created\":1794409421,\"model\":\"DeepSeek-V4-Flash\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"`ping` 是最基础、最常用的**网络诊断命"
+        },
+        {
+          "model": "deepseek-v4.1-flash",
+          "http_status": 200,
+          "response_excerpt": "{\"id\":\"chatcmpl-554f69f7ce9c4d1fa4ce\",\"object\":\"chat.completion\",\"created\":1794409429,\"model\":\"deepseek-v4.1-flash\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"pong 🏓\\n\\nI'm here — "
+        },
+        {
+          "model": "deepseek-v4-pro",
+          "http_status": 200,
+          "response_excerpt": "{\"id\":\"chatcmpl-518462c86aea4a9f87cf\",\"object\":\"chat.completion\",\"created\":1794409432,\"model\":\"DeepSeek-V4-Pro\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"pong\"},\"finish_reason\":\"s"
+        },
+        {
+          "model": "kimi-k3.1-pro",
+          "http_status": 200,
+          "response_excerpt": "{\"id\":\"chatcmpl-072ff8c66faf4a969dea\",\"object\":\"chat.completion\",\"created\":1794409436,\"model\":\"kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"pong\"},\"finish_reason\":\"sto"
+        }
+      ]
+    },
+    {
+      "label": "DeepSeek 官方（当前 key 余额不足）",
+      "base_url": "https://api.deepseek.com",
+      "models_http_status": 200,
+      "model_count": 2,
+      "model_ids": [
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "chat_probes": [
+        {
+          "model": "deepseek-v4-pro",
+          "http_status": 402,
+          "response_excerpt": "{\"error\":{\"message\":\"Insufficient Balance (request_id: 14b4adc4-8367-4888-b294-ea28b48b5d9b)\",\"type\":\"insufficient_balance_error\",\"param\":null,\"code\":\"invalid_request_error\"}}"
+        },
+        {
+          "model": "deepseek-flash",
+          "http_status": 402,
+          "response_excerpt": "{\"error\":{\"message\":\"Insufficient Balance (request_id: 0a78563c-14d1-4323-9163-8f30a84098bf)\",\"type\":\"insufficient_balance_error\",\"param\":null,\"code\":\"invalid_request_error\"}}"
+        },
+        {
+          "model": "deepseek-v4-flash",
+          "http_status": 402,
+          "response_excerpt": "{\"error\":{\"message\":\"Insufficient Balance (request_id: 55bc78f5-7ddf-472a-b3db-b626ec248214)\",\"type\":\"insufficient_balance_error\",\"param\":null,\"code\":\"invalid_request_error\"}}"
+        },
+        {
+          "model": "deepseek-v4.1-flash",
+          "http_status": 402,
+          "response_excerpt": "{\"error\":{\"message\":\"Insufficient Balance (request_id: c2d81454-540f-4908-a393-22b404d8aea0)\",\"type\":\"insufficient_balance_error\",\"param\":null,\"code\":\"invalid_request_error\"}}"
+        },
+        {
+          "model": "deepseek-chat",
+          "http_status": 402,
+          "response_excerpt": "{\"error\":{\"message\":\"Insufficient Balance (request_id: 22f7800f-b0f2-4c80-b28d-677074273064)\",\"type\":\"insufficient_balance_error\",\"param\":null,\"code\":\"invalid_request_error\"}}"
+        }
+      ]
+    }
+  ],
+  "caveats": [
+    "DeepSeek 官方对所有模型名（含真实存在的 deepseek-flash / deepseek-v4-pro）一律先返回 402 Insufficient Balance，即在余额不足时无法用 402/400 区分『模型不存在』与『没钱』；存在性只能以 GET /models 的 data[].id 为准。",
+    "本机 127.0.0.1:8092 会把 deepseek-v4-flash / deepseek-v4.1-flash 归一化到 DeepSeek-V4-Flash 并返回 200，所以这些名字在该线路上『可用』，但在 DeepSeek 官方不在清单内。",
+    "存在性匹配必须忽略大小写与 -_. 分隔符：清单写 DeepSeek-V4-Flash，配置写 deepseek-v4-flash，严格比较会误判为不存在（preflight::normalize_model_id 已处理）。"
+  ]
+}

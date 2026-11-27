@@ -13,7 +13,7 @@
 | 配置项 | 用途 |
 |---|---|
 | `MARGUERITE_API_KEY` | 真实 provider 的凭证；只能注入环境，不写进仓库。Ollama 本地模式可为空。 |
-| `MARGUERITE_API_KEY_PROVIDER` | 本次预检使用 `custom`；真实接入时与实际 provider 对齐。 |
+| `MARGUERITE_API_KEY_BINDING` | 全局密钥的归属绑定（旧 `MARGUERITE_API_KEY_PROVIDER` 已停用）：写 `profile:<models.json 的 active id>`，无档案时写 `endpoint:<归一化 base_url>`。缺省会被 fail-closed 拒绝为 `API_KEY_UNBOUND`。 |
 | `MARGUERITE_CONFIG_DIR` | 隔离配置目录，放 `config.yaml` 与 `models.json`。 |
 | `MARGUERITE_DATA_DIR` | 隔离网关 token 与运行数据目录。 |
 | `HOME` / `USERPROFILE` | 隔离宿主环境，避免读写用户真实目录。 |

@@ -27,13 +27,32 @@ Marguerite 是终端优先的智能体工作台：单 Rust 引擎（`marguerite-
 |------|------|
 | `-h`, `--help` | 显示顶层帮助，退出 0 |
 | `-V`, `--version` | 显示版本号，退出 0 |
-| `-p <指令>`, `--prompt <指令>` | 单指令模式 |
+| `-p <指令>`, `--prompt <指令>` | 单指令模式（非交互一次性执行，见 §2.1） |
 | `-f <文件>`, `--file <文件>` | 将文件内容附加到指令（文件不存在则警告并继续） |
-| `--pipe` | 从 stdin 读取指令 |
+| `--pipe` | 从 stdin 读取指令（有界读取：EOF 即返回，空闲 5s / 总时长 300s 兜底） |
 | `--json`, `--output-format json` | 机器可读输出（见 §5） |
+| `-c`, `--continue` | 接续最近一次会话（对 `-p` 与 `chat` 都生效） |
+| `--resume <session-id>` | 接续指定会话，支持 `session list` 的 8 位短 id |
+| `-t`, `--tools` | 启用工具回路（读写文件 / 执行命令 / 检索） |
+| `--approve ask\|auto\|never` | 工具审批策略；TTY 默认 `ask`，非 TTY 默认 `never` |
 
 未知全局选项（如 `--bogus`）→ 退出码 **2** 并打印用法。
 未知裸词子命令（如 `frobnicate`）→ 退出码 **2** 并打印可用子命令列表。
+
+### 2.1 非交互一次性执行（`-p` / `--pipe`）
+
+`-p` 与 `chat "<问题>"` 现在是**同一套实现**，因此下列旗标两条入口完全一致：
+
+```bash
+marguerite -p "解释 src/main.rs" --json          # stdout 只有 JSON 信封
+marguerite -p "继续补测试" --continue --json     # 接续上次会话，meta 里带 session_id
+marguerite -p "修复 lint" --resume 3f2a1b9c      # 短 id 也可
+marguerite -p "重构 User" --tools --approve ask  # 写文件前先看 diff 再批准
+```
+
+- 裸 `-p`（不带 `-c/--resume`）**不产生**会话记录，一次性查询无副作用。
+- `-c` 在「没有任何已落盘会话」时返回退出码 **4**，不会静默从头开始。
+- `--json` 时 `data.response` 为正文；启用会话时 `meta` 追加 `session_id` 与 `resumed`。
 
 ---
 
@@ -41,15 +60,15 @@ Marguerite 是终端优先的智能体工作台：单 Rust 引擎（`marguerite-
 
 | 码 | 含义 | 典型触发 |
 |----|------|----------|
-| 0 | 成功 | 正常完成；`--help`/`--version` |
-| 1 | 一般错误 | 单指令执行失败；沙箱拒绝写命令；子命令运行期错误 |
-| 2 | 用法错误 | 未知选项 / 未知子命令 / 缺必选参数 |
-| 3 | 认证失败 | API Key 缺失或无效 |
-| 4 | 资源未找到 | 会话/文件等不存在 |
-| 5 | 临时失败（可重试） | 网络错误 / 限流 |
+| 0 | 成功 | 正常完成；`--help`/`--version`；离线回显（未配置密钥时的 `-p`） |
+| 1 | 一般错误 | 子命令运行期错误（非以下具体分类的兜底） |
+| 2 | 用法错误 | 未知选项 / 未知子命令 / 缺必选参数 / 空指令 / `--pipe` 空输入 / `--approve` 取值非法 |
+| 3 | 认证失败 | API Key 缺失或无效（`chat` 需要真实模型时；`-p` 无密钥走离线回显仍为 0） |
+| 4 | 资源未找到 | 会话 id 不存在 / 短 id 前缀歧义 / `session delete` 未命中 / `-c` 无历史 |
+| 5 | 临时失败（可重试） | 网络错误 / 限流 / 上游 5xx |
 | 9 | 冲突 | 并发 / 状态不一致 |
 
-`--json` 模式下，错误信息为 `{"ok":false,"error":{"code","message","hint","retryable"},...}`，`code` 字段与退出码对应。
+`--json` 模式下，错误信息为 `{"ok":false,"error":{"code","message","hint","retryable"},...}`，`code` 字段与退出码**一致**（历史上 `-p` 的 model 失败曾打印 `code=5` 却退出 1，已统一为 5）。
 
 ---
 
@@ -109,8 +128,10 @@ marguerite mcp list | cat   # 脚本中读取服务器清单
 ### 4.4 `skills` — 技能管理
 
 ```
-marguerite skills list           列出已安装技能
-marguerite skills install <url>  从 YAML URL 安装技能
+marguerite skills list                        列出已安装技能（按 rank 升序，标注 SYSTEM/PROJECT/DEFAULT/USER/COMMUNITY 分层）
+marguerite skills ranks                       显示技能等级表与优先级语义（rank 越小优先级越高）
+marguerite skills install <yaml-url>          从 YAML URL 安装技能
+marguerite skills register-batch [dir]        批量注册目录下全部 *.yaml（默认技能目录；解析失败的文件逐个警告跳过，不中断整批）
 ```
 
 示例：
@@ -124,14 +145,23 @@ marguerite skills install https://example.com/skill.yaml
 ### 4.5 `session` — 会话管理
 
 ```
-marguerite session list           列出最近会话
-marguerite session delete <id>    删除指定会话
+marguerite session list [--json]        列出最近会话
+marguerite session show <id> [--json]   查看单个会话的元信息与消息
+marguerite session delete <id>          删除指定会话
 ```
+
+- `<id>` 支持 `session list` 展示的**前 8 位短 id**；前缀匹配到多个会话时报错（不猜）。
+- 未命中 → 退出码 **4**（历史上 `delete` 未命中会打印「删除失败」却仍退出 0，已修正）。
+- `--json` 契约：
+  - `list` → `data{sessions:[{session_id,summary,message_count,state,created_at,updated_at}],count}`
+  - `show` → `data{session:{...同上},messages:[{role,content,timestamp,thinking?,name?,input?,output?}]}`
 
 示例：
 ```
 marguerite session list
-marguerite session delete <前 8 位 ID>
+marguerite session list --json | jq -r '.data.sessions[0].session_id'
+marguerite session show 3f2a1b9c
+marguerite session delete 3f2a1b9c
 ```
 
 ### 4.6 `exec` — 终端沙箱命令执行
@@ -198,7 +228,7 @@ marguerite deploy --target baota://mysite --add-panel --endpoint https://host:88
 | `memory.search` | 按 `category`（user/project/feedback/auto）+ `query` 召回 top_k 条记忆；`project` 走 KB 2.0 BM25，其余走内存映射（claude-mem 融合，Phase C-3） |
 | `memory.remember` | 写入一条记忆（`category` + `key` + `value`），`project` 入 KB 2.0 索引，其余入内存映射 |
 
-> 工具回路仅在 `serve` 注入了工具注册表时启用 `tools.*`；`chat --tools` 与 `serve` 共用同一 `register_builtin_tools`，横幅/计数均动态取自注册表（当前约 24 个内置原生工具）。
+> 工具回路仅在 `serve` 注入了工具注册表时启用 `tools.*`；`chat --tools` 与 `serve` 共用同一 `register_builtin_tools`，横幅/计数均动态取自注册表。内置工具随可选域（媒体/图像/视频/Blender/browser/终端/运维）增减，固定数字必然漂移——实测口径以 `marguerite serve --health` 的 `data.engine.tools` 与 `tools.list` 为准（2026-11-14 实测 102）。
 
 `--health` 的 JSON 字段（`data` 内）：`status`（`ok`/`degraded`）、`loopback_bindable`、`port`、`acp_methods[]`、`engine{tools,research_docs,automations}`、`config{model,provider,api_key_configured}`。
 
@@ -228,9 +258,34 @@ marguerite chat -c "接着上面..."              # 续聊时带初始 prompt
 ```
 
 **会话选项**：
-- `-c`, `--continue`：恢复最近一次会话继续对话。
-- `--resume <session-id>`：恢复指定会话（支持 `session list` 输出的短 id 前缀）。
-- `-t`, `--tools`：启用 LLM function calling 工具回路（21 个内置原生工具）。
+- `-c`, `--continue`：恢复最近一次会话继续对话；**没有任何已落盘会话时退出码 4**（不静默新建）。
+- `--resume <session-id>`：恢复指定会话（支持 `session list` 输出的短 id 前缀；未知/歧义 → 退出码 4）。
+- `-t`, `--tools`：启用 LLM function calling 工具回路（内置原生工具数量随可选域浮动，实测口径见 `serve --health` 的 `data.engine.tools`）。
+
+**审批（`--approve`，仅 `--tools` 时生效）**：
+
+| 取值 | TTY 行为 | 非 TTY 行为 |
+|------|----------|-------------|
+| `ask`（TTY 默认） | 每个写类调用先打印 **unified diff**，输入 `y` 批准、其它一律拒绝 | 降级为 `never` |
+| `auto` | 自动批准，stderr 逐条留审计行 | 同左（脚本慎用） |
+| `never`（非 TTY 默认） | 一律拒绝，fail-closed | 同左 |
+
+审批提示形如（写 `src/main.rs` 前）：
+
+```
+┌─ 需要审批：write_file（风险 medium）
+│ --- a/src/main.rs
+│ +++ b/src/main.rs
+│ @@ -1,3 +1,4 @@
+│  fn main() {
+│ +    println!("hello");
+│  }
+└─ 允许执行？[y/N]
+```
+
+- 预览只读不写：`edit_file` 的 `old_string` 未命中会直接提示「执行将失败」，不会假装有 diff。
+- 非 TTY 上 `ask` 降级为 `never`，避免脚本白等一次必然超时的审批。
+- 一轮对话里的每个 pending 只询问一次；EOF（Ctrl-D）按拒绝处理。
 
 **REPL 内斜杠命令**：
 
@@ -266,7 +321,7 @@ marguerite chat -c "接着上面，补充错误处理"  # 续聊
 marguerite chat --json "一句话解释 tokio runtime" | jq .data.response  # JSON 输出
 ```
 
-> 工具回路（`--tools`）：REPL 与单发均可启用 LLM function calling。`model/llm.rs` 已补齐 function calling（请求体 `tools` 字段 + 流式 `tool_calls` 累积解析），`agent/runtime.rs::run_tool_loop` 驱动 plan→act→observe 闭环，复用 `agent/tool_cycle.rs` 的 `ToolCycle`（顺序执行 + 超时保护）与 `mcp/registry.rs` 的 `ToolRegistry`（经 `describe_local_tools` 生成 `ToolDef`）。启用后模型可在对话中调用 21 个内置原生工具（文件读写/Shell/检索/Git 等），工具调用过程实时打印。详见整合方案 Phase C-1。
+> 工具回路（`--tools`）：REPL 与单发均可启用 LLM function calling。`model/llm.rs` 已补齐 function calling（请求体 `tools` 字段 + 流式 `tool_calls` 累积解析），`agent/runtime.rs::run_tool_loop` 驱动 plan→act→observe 闭环，复用 `agent/tool_cycle.rs` 的 `ToolCycle`（顺序执行 + 超时保护 + 熔断）与 `mcp/registry.rs` 的 `ToolRegistry`（经 `describe_local_tools` 生成 `ToolDef`）。启用后模型可调用全部内置原生工具（文件读写/检索/Git/Shell/终端等，数量见 `serve --health`），工具调用过程实时打印。
 
 ---
 

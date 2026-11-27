@@ -35,7 +35,7 @@
 | 7 | 记忆层 | **半程** | 默认配置启用 7 类，`tiered` 默认关闭；不是默认 8 类全部有效。 |
 | 8 | 上下文装配层 | **半程** | 召回、裁剪和动态注入存在，稳定前缀与跨执行面契约尚未统一。 |
 | 9 | 工具与沙箱层 | **半程** | 工具真实执行，隔离明确未随包提供，资源限制仍有占位项。 |
-| 10 | 证据与账本层 | **半程** | 哈希链、diff、token 与回执存在，但身份、成本、留存和全链关联不足。 |
+| 10 | 证据与账本层 | **半程** | 哈希链、diff、token、回执与局部回放有生产入口；认证身份、真实成本、分级留存与全链关联仍不足。 |
 | 11 | 评测与赛马层 | **半程** | 多策略并行与模型选择存在，统一评分、可复现数据集和统计判定未闭环。 |
 | 横轴 | 治理与演化 | **半程** | 局部版本身份、恢复代码和角色枚举存在；权限继承端到端未建。 |
 
@@ -261,6 +261,27 @@
 | 计量 | 供应商真实成本、失败/重试/降级、缓存节省与 `agent×model` 复合归因的持久化。 |
 | 评测 | 写盘失败、进程崩溃、乱序事件、篡改、裁剪和撤回场景的恢复与重放测试。 |
 
+### 10.1 2026-11-19 复核：能力边界（能支撑 / 不能支撑）
+
+本节只登记能从生产调用链或库层实现复核的能力；没有因为“代码存在”就上调定级。
+
+| 能力 | 能否支撑 | 证据与边界 |
+|---|---|---|
+| 本机 append-only 审计库与 SHA-256 哈希链 | **能** | 独立 `audit.db`，逐行 `prev_hash/hash`，并有禁 UPDATE/DELETE 触发器：[audit_store/mod.rs:87-105](../../core/src/audit_store/mod.rs#L87-L105)、[audit_store/mod.rs:123-197](../../core/src/audit_store/mod.rs#L123-L197)。哈希链校验 `verify_chain` 仅在库层与测试调用，未发现 RPC 入口。 |
+| 审计生产写入 | **能（限已接入事件类）** | 产品事件总线同源落盘、计划并行依赖审计、网关 WS 拒绝、节点事件：[events/product.rs:227-259](../../core/src/events/product.rs#L227-L259)、[plan/mod.rs:599-607](../../core/src/plan/mod.rs#L599-L607)、[server.rs:1419-1432](../../core/src/gateway/server.rs#L1419-L1432)、[node/mod.rs:573-577](../../core/src/node/mod.rs#L573-L577)。CSV 导出仍标 `#[cfg(test)]`，不是生产能力：[audit_store/mod.rs:14-16](../../core/src/audit_store/mod.rs#L14-L16)。 |
+| 文件 diff 台账 | **能（有界）** | 按会话追加 `before/after`；超过 8 MiB 裁剪到最近 2000 行，裁剪失败被忽略：[activity_store.rs:47-50](../../core/src/persistence/activity_store.rs#L47-L50)、[activity_store.rs:89-125](../../core/src/persistence/activity_store.rs#L89-L125)。 |
+| token 台账 | **能（按 session/model/run）** | `usage_events` 持久化 `run_id/session/model/tokens/cache/latency`；`member_id/call_id` 只在实时 trace，不落表：[usage/mod.rs:55-68](../../core/src/usage/mod.rs#L55-L68)、[usage/mod.rs:84-97](../../core/src/usage/mod.rs#L84-L97)。 |
+| 任务回执 | **能（按会话/时间窗）** | `task.receipt` 聚合改动、产物、验证命令与 token，RPC 已注册；它是局部复核，不是跨端签名回执：[task_receipt.rs:142-189](../../core/src/gateway/task_receipt.rs#L142-L189)、[methods.rs:2891](../../core/src/gateway/methods.rs#L2891)。 |
+| harness 台账确定性回放摘要 | **能（限 run 内 items）** | SHA-256 over `seq/type/name/status/tokens_in/tokens_out/elapsed_ms` 按 id 升序串接，时间戳不入摘要；经 `harness.ledger.replay` 暴露：[ledger.rs:680-719](../../core/src/harness/ledger.rs#L680-L719)、[harness_rpc.rs:291-299](../../core/src/gateway/harness_rpc.rs#L291-L299)。 |
+| 工件机械重放 | **能（限 sha256 复读）** | 独立复核按工件路径重读并重算 sha256，生产入口在团队复核桥：[independent_review.rs:251-299](../../core/src/governance/independent_review.rs#L251-L299)、[team/bridge.rs:656](../../core/src/team/bridge.rs#L656)。 |
+| 反事实回放 | **能（限 harness 台账场景）** | `tactics.replay` 把一次真实运行折算成场景做对照：[tactics_rpc.rs:96-165](../../core/src/gateway/tactics_rpc.rs#L96-L165)。 |
+| 完整合规审计 | **不能** | actor 是 session 字符串而非认证自然人；无外部 WORM/时间戳锚、无分级保留与检查点；[product.rs:248-259](../../core/src/events/product.rs#L248-L259)。 |
+| 真实成本结算 | **不能** | `nativeBilling.status=unavailable`、`costSource=Marguerite_estimate`，单价来自静态表而非供应商账单：[usage/mod.rs:524-529](../../core/src/usage/mod.rs#L524-L529)、[usage/mod.rs:586](../../core/src/usage/mod.rs#L586)、[usage/mod.rs:818](../../core/src/usage/mod.rs#L818)。 |
+| 全链确定性重放 | **不能** | 无统一 `trace_id` 贯穿 audit/usage/activity/harness/产物；现有 replay 只覆盖 run items 摘要、工件 sha256 与 tactics 场景，不重演工具副作用、网络与审批。 |
+| 人/团队归因与撤回 | **不能** | `member_id/call_id` 未持久化；无组织→项目→会话的继承账本，也无隐私删除与撤回传播协议。 |
+
+**结论**：第 10 层仍是**半程**。可以讲“本机审计哈希链 + 局部 diff/token/回执 + 局部回放”；不能讲“完整合规审计、真实成本结算、全链确定性重放、自然人/团队归因”。按“不计交付层”的口述编号，本节即第 9 层证据账本。
+
 ## 11. 评测与赛马层
 
 **职责边界**：在相同任务、预算和证据标准下比较模型、配对与编排策略，并给出可复现的质量判定。  
@@ -303,7 +324,7 @@
 |---|---|---|---|---|
 | 决策复用 | **成立，但仅限受 run/usage 等条件约束的 Bloom 文本精确复用子链。** 有生产打开/注入、lookup、guard 和 audit，不能再说空壳。 | “已在特定文本推理路径接入带校验与审计的精确决策复用；命中受运行与用量对账条件约束。” | “HarnessMM 已完整实现”“所有模型和 Agent 都能安全复用”“校准质量守恒已上线”。 | 校准门生产强制接线；统一身份/失效/撤回；非文本与工具轨迹；误复用负例和真实节省账本。 |
 | 记忆 | **成立，但默认有效数是 7 类，tiered 是可选第 8 类。** | “主网关默认接入 7 类记忆/历史来源，具有分层开关、检索和注入预算；分层稀疏检索可单独开启。” | “默认 8 层全部生效”“记忆已被验证为事实”“个人/项目/团队治理与撤回已闭环”。 | 团队作用域和撤回协议；来源与冲突解析；按层效果、错误率、串味和撤回的持续评测。 |
-| 证据账本 | **有局部实现支撑，但完整证据账本对外命题目前撑不住。** | “已有本机审计哈希链、部分文件 diff、token 台账和 session 时间窗任务回执。” | “完整合规审计”“任意任务全链确定性重放”“真实成本已结算”“可归因到自然人与团队”。 | 认证 actor 与统一 trace；可审计的分级留存与防静默裁剪；真实成本与配对归因；写失败语义；崩溃、篡改和重放验收。 |
+| 证据账本 | **有局部实现支撑，但完整证据账本对外命题目前撑不住。** | “已有本机审计哈希链、部分文件 diff、token 台账、session 时间窗任务回执，以及 harness run 摘要与工件 sha256 的局部机械重放。” | “完整合规审计”“任意任务全链确定性重放”“真实成本已结算”“可归因到自然人与团队”。 | 认证 actor 与统一 trace；可审计的分级留存与防静默裁剪；真实成本与配对归因；写失败语义；崩溃、篡改和全链重放验收。 |
 
 **总判断**：三层都不是纯 PPT；决策复用和记忆可以带限定词对外讲，证据账本只能讲“局部证据能力”，不能讲“完整账本”。如果去掉限定词，**三者都撑不住完整平台级宣称**。
 

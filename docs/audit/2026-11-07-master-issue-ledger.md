@@ -21,7 +21,7 @@
 
 | 编号 | 本地材料 | 主要用途 |
 |---|---|---|
-| L1 | `docs/audit/2026-11-07-full-problem-sweep.md` | E6 的本地 40 条基线 |
+| L1 | `docs/audit/2026-11-09-full-problem-sweep.md` | E6 的本地 40 条基线（原 11-07 版已合并） |
 | L2 | `docs/audit/2026-11-07-external-sweep-reconciliation.md` | 静态修复、冲突与热文件归属 |
 | L3 | `docs/audit/2026-11-07-agent-orchestration-and-memory.md` | LOOP/ORCH/MEM 与 R0–R10 归属 |
 | L4 | `docs/audit/2026-11-07-interaction-detail-sweep.md` | I-001～I-011 与界面走查归属 |

@@ -1,0 +1,146 @@
+{
+  "generatedAt": "2026-11-25T03:54:09.213Z",
+  "source": "http://127.0.0.1:56623/product.html?id=<fixture>",
+  "fixture": "fixture: artifacts/marketplace-purchase-states-2026-11-14.json + contract §4/§5",
+  "screenshots": "product-state-<state>-fixture.png",
+  "rows": [
+    {
+      "state": "not_purchased",
+      "expected": {
+        "primary": "立即购买",
+        "disabled": true,
+        "files": false
+      },
+      "detailVisible": true,
+      "purchaseTitle": "还没有购买记录",
+      "primaryLabel": "立即购买",
+      "primaryDisabled": true,
+      "primaryHref": "",
+      "hasFiles": false,
+      "hasModelGrants": true,
+      "hasPerks": true,
+      "hasUpdateCompare": false,
+      "hasRebuy": false,
+      "hasUnavailable": false,
+      "consoleErrors": [],
+      "pass": true
+    },
+    {
+      "state": "purchased_inactive",
+      "expected": {
+        "primary": "查看激活指引",
+        "disabled": false,
+        "files": true
+      },
+      "detailVisible": true,
+      "purchaseTitle": "已支付，尚未在设备上激活许可",
+      "primaryLabel": "查看激活指引",
+      "primaryDisabled": false,
+      "primaryHref": "activate.html?license=mkt_lic_0f2d85cb93fa40feb3e7",
+      "hasFiles": true,
+      "hasModelGrants": true,
+      "hasPerks": true,
+      "hasUpdateCompare": false,
+      "hasRebuy": false,
+      "hasUnavailable": false,
+      "consoleErrors": [],
+      "pass": true
+    },
+    {
+      "state": "active",
+      "expected": {
+        "primary": "下载 / 打开桌面端",
+        "disabled": false,
+        "files": true
+      },
+      "detailVisible": true,
+      "purchaseTitle": "许可已激活，可正常使用",
+      "primaryLabel": "下载 / 打开桌面端",
+      "primaryDisabled": false,
+      "primaryHref": "/api/market/products/mkt_prd_contract_fixture/download",
+      "hasFiles": true,
+      "hasModelGrants": true,
+      "hasPerks": true,
+      "hasUpdateCompare": false,
+      "hasRebuy": false,
+      "hasUnavailable": false,
+      "consoleErrors": [],
+      "pass": true
+    },
+    {
+      "state": "update_available",
+      "expected": {
+        "primary": "获取新版本",
+        "disabled": false,
+        "files": true
+      },
+      "detailVisible": true,
+      "purchaseTitle": "许可有效，商品已有新版本",
+      "primaryLabel": "获取新版本",
+      "primaryDisabled": false,
+      "primaryHref": "/api/market/products/mkt_prd_contract_fixture/download",
+      "hasFiles": true,
+      "hasModelGrants": true,
+      "hasPerks": true,
+      "hasUpdateCompare": true,
+      "hasRebuy": false,
+      "hasUnavailable": false,
+      "consoleErrors": [],
+      "pass": true
+    },
+    {
+      "state": "refund_pending",
+      "expected": {
+        "primary": "退款处理中",
+        "disabled": true,
+        "files": false
+      },
+      "detailVisible": true,
+      "purchaseTitle": "退款申请已提交，等待平台处理",
+      "primaryLabel": "退款处理中",
+      "primaryDisabled": true,
+      "primaryHref": "",
+      "hasFiles": false,
+      "hasModelGrants": true,
+      "hasPerks": true,
+      "hasUpdateCompare": false,
+      "hasRebuy": false,
+      "hasUnavailable": false,
+      "consoleErrors": [],
+      "pass": true
+    },
+    {
+      "state": "revoked",
+      "expected": {
+        "primary": "许可已吊销",
+        "disabled": true,
+        "files": false,
+        "rebuy": true
+      },
+      "detailVisible": true,
+      "purchaseTitle": "许可已吊销，不能继续使用或下载",
+      "primaryLabel": "许可已吊销",
+      "primaryDisabled": true,
+      "primaryHref": "",
+      "hasFiles": false,
+      "hasModelGrants": true,
+      "hasPerks": true,
+      "hasUpdateCompare": false,
+      "hasRebuy": true,
+      "hasUnavailable": false,
+      "consoleErrors": [],
+      "pass": true
+    },
+    {
+      "state": "unavailable",
+      "detailVisible": true,
+      "hasUnavailable": true,
+      "hasNotPurchasedCopy": true,
+      "hasLicenseBlock": false,
+      "hasTiers": 1,
+      "consoleErrors": [],
+      "pass": true
+    }
+  ],
+  "pass": true
+}

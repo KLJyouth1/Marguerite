@@ -1,0 +1,45 @@
+{
+  "generatedAt": "2026-11-25T03:54:02.240Z",
+  "source": "http://127.0.0.1:56623/product.html",
+  "pages": [
+    {
+      "label": "product-1440",
+      "viewport": [
+        1440,
+        1000
+      ],
+      "title": "市场商品 — Marguerite",
+      "status": "数据来自 /api/market/catalog：当前 0 件已上架商品。",
+      "catalogVisible": true,
+      "catalogEmpty": "还没有已上架商品：审核通过并上架后会出现在这里。 回到首页",
+      "errorVisible": false,
+      "notFoundVisible": false,
+      "detailVisible": false,
+      "overflowX": false,
+      "navMarket": true,
+      "navAssets": true,
+      "consoleErrors": [],
+      "pass": true
+    },
+    {
+      "label": "product-390",
+      "viewport": [
+        390,
+        844
+      ],
+      "title": "市场商品 — Marguerite",
+      "status": "数据来自 /api/market/catalog：当前 0 件已上架商品。",
+      "catalogVisible": true,
+      "catalogEmpty": "还没有已上架商品：审核通过并上架后会出现在这里。 回到首页",
+      "errorVisible": false,
+      "notFoundVisible": false,
+      "detailVisible": false,
+      "overflowX": false,
+      "navMarket": true,
+      "navAssets": true,
+      "consoleErrors": [],
+      "pass": true
+    }
+  ],
+  "pass": true
+}

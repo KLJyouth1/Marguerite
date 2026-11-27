@@ -1,0 +1,115 @@
+{
+  "outcomes": [
+    {
+      "scenario": "Baseline",
+      "summary": "Success",
+      "log_path": "log/baseline.log",
+      "diff_path": null,
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 2.3133682,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 8.3528367,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "short_term::tests"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "core/src/memory/short_term.rs:878:33: replace && with || in ShortTermMemory::search_scoped",
+          "package": "marguerite-core",
+          "file": "core/src/memory/short_term.rs",
+          "function": {
+            "function_name": "ShortTermMemory::search_scoped",
+            "return_type": "-> Result<Vec<SessionSummary>>",
+            "span": {
+              "start": {
+                "line": 865,
+                "column": 5
+              },
+              "end": {
+                "line": 889,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 878,
+              "column": 33
+            },
+            "end": {
+              "line": 878,
+              "column": 35
+            }
+          },
+          "replacement": "||",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/core__src__memory__short_term.rs_line_878_col_33.log",
+      "diff_path": "diff/core__src__memory__short_term.rs_line_878_col_33.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 214.1022944,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 7.7503181,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\Administrator\\.rustup\\toolchains\\1.95.0-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=marguerite-core@0.2.23",
+            "--lib",
+            "short_term::tests"
+          ]
+        }
+      ]
+    }
+  ],
+  "total_mutants": 1,
+  "missed": 0,
+  "caught": 1,
+  "timeout": 0,
+  "unviable": 0,
+  "success": 0,
+  "start_time": "2026-11-09T20:33:58.2433962Z",
+  "end_time": "2026-11-09T20:37:50.7782362Z",
+  "cargo_mutants_version": "27.1.0"
+}

@@ -8,7 +8,7 @@
 4. **内部可变性范式**：跨 `await` 共享状态用 `Arc<Mutex<T>>`；克隆锁再跨 await，避免 `MutexGuard` 非 Send。
 5. **治理双闭环**：执行前 `PlanGate`（宪法 C1–C4）、产出后 `CompletionGate`（四检查 + 自报文件落盘核验）。
 6. **CLI 输出契约**：结构化错误走 stderr + 退出码；`--json` 输出 `{ok,data,meta}`；尊重 `NO_COLOR`；文本标记用 ASCII `[OK]/[FAIL]`，**禁止 emoji 图标**。
-7. **路由三处同步**：`cli/argv.rs` 的 `SUBCOMMANDS`、`program.rs` 的 `route_table.register(...)`、`test_program_*` 的路由计数断言必须一致。当前 **21 个路由**：`doctor` / `model` / `ledger` / `mcp` / `skills` / `session` / `exec` / `deploy` / `serve` / `sandbox` / `subagent` / `team` / `browser` / `chat` / `gateway` / `goal` / `capabilities` / `cache` / `dispatch` / `games` / `export-diagnostics`（计数断言在 `program.rs` 的 `test_program_default`）。
+7. **路由三处同步**：`cli/argv.rs` 的 `SUBCOMMANDS`、`program.rs` 的 `route_table.register(...)`、`test_program_*` 的路由计数断言必须一致。当前 **22 个路由**：`doctor` / `model` / `ledger` / `mcp` / `skills` / `session` / `exec` / `deploy` / `serve` / `sandbox` / `subagent` / `team` / `mouse` / `browser` / `chat` / `gateway` / `goal` / `capabilities` / `cache` / `dispatch` / `games` / `export-diagnostics`（计数断言在 `program.rs` 的 `test_program_default`）。
 8. **缓存三层诚实性（Task #5）**：`MultiTierCache` 的 Tier 0 必须与网关 `gateway_prefix_cache()` 共享同一 `Arc<PrefixCache>`（`Arc::ptr_eq` 为真），确保精确命中由共享方统一计量、零重复计数；Tier 2 语义近似默认关闭（`semantic_enabled=false`），且工具路径（`chat_complete_with_tools_cached`）永远走 `ExactOnly` 策略——近似命中会静默丢弃工具调用，是正确性缺陷；`cache.status` 的 `tiers.hit_rate` 由真实计数相除（夹紧 [0,100]），**绝不冒充 100%**。
 9. **WebUI 导航分组契约（Task #6/#7）**：侧栏由 `getWorkNavigationSection()`（平铺核心 rail，仅 group:Work 的 nav:primary 项）与 `getGroupedNavigation()`（可折叠 Work/Operate/Observe/Settings 四组，收纳所有深链能力）共同渲染；新增深链能力必须设 `meta.group`，否则不可见于导航；`/control/control-center`（智能中枢，控制台 base 为 `/control`，故浏览器 URL 需带前缀）为模式/BloomSpec/缓存/能力的统一仪表，数据源仅限既有 RPC（mode.get/switch/spec、cache.status、plans.capabilities），不得新增后端契约。
 
@@ -74,7 +74,7 @@
 | 多彩 | 同屏 ≥3 种非状态色（状态色 = `--ok/--warn/--danger/--info/--queued`） | 语义色被当装饰后，"红色=出错"的约定就失效了（`tokens.css` 状态色分组） |
 | 纯色背景 | `GlassBackdrop` 只剩单色（色块删掉 / 透明度归零） | 纯色底没有可折射的内容，"磨砂玻璃"退化成一块灰板（`GlassBackdrop.vue` 文件头与底色渐变） |
 | 低画质 | 放大截图出现色带（banding）、模糊边缘露方框、图标/插图像素化 | 大半径模糊会把低分辨率素材的锯齿放大成脏边（`GlassBackdrop.vue` 的 `blur(72–96px)`） |
-| 文字不可辨认 | 长段落直接压在玻璃上；或取色发现正文与底 <4.5:1 | 只有白玻璃层（`--glass-tint` 10%）时，背景一亮点就把白字吞掉 —— 必须叠暗纱 `--glass-scrim`（72%），长段落再加 `--glass-text-veil`（58%）（`world.css` §3a/§6） |
+| 文字不可辨认 | 长段落直接压在玻璃上；或取色发现正文与底 <4.5:1 | 阈值判据（机器校验，锚点 `text>=82 meta>=92 decorative>=52`）：承载文字的层 ≥82%（`--glass-scrim-content` / `-chrome` / `--glass-text-veil`）；11px 元信息必须走 ≥92% 实底条（`--glass-meta-veil` / `--glass-scrim-surface`）；不含文字的装饰层不得低于 52% 且必须标注用途。52% 白底实测正文仅 **3.38:1**（不合格），82% 白底为 **12.18 / 7.29 / 4.59**；旧 `--glass-scrim`（文档写 72%、实发 52%）已整体下线（`world.css` §3a/§3g） |
 
 #### 3.2.4 改这个世界层之前，必须先检查的 5 件事
 

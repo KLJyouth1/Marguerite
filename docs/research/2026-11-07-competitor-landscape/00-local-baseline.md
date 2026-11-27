@@ -46,8 +46,8 @@
 
 ### 3.2 不计入主站 IA 的文件
 
-- `console.prototype.html` 明示「独立原型 · 不进主站导航」，含企业版、配额与结算、租户与成员等**示意**内容；同时明示未接 PSP、数字非真实统计。不能当成企业后台已经上线的证据。[console.prototype.html](../../../website/console.prototype.html#L66-L84)、[诚实边界](../../../website/console.prototype.html#L126-L140)
-- `edg-studio.prototype.html` 明示未接主站、无后端，且写明官网是静态站，没有登录/支付/配额后端。不能当成决策图或资产发布生产页。[edg-studio.prototype.html](../../../website/edg-studio.prototype.html#L74-L88)
+- `console.prototype.html` 明示「独立原型 · 不进主站导航」，含企业版、配额与结算、租户与成员等**示意**内容；同时明示未接 PSP、数字非真实统计。不能当成企业后台已经上线的证据。`console.prototype.html`（原型文件已从仓库移除，不再提供可点击链接）、`诚实边界`（同上）
+- `edg-studio.prototype.html` 明示未接主站、无后端，且写明官网是静态站，没有登录/支付/配额后端。不能当成决策图或资产发布生产页。`edg-studio.prototype.html`（原型文件已从仓库移除）
 
 ### 3.3 当前真实转化链
 
@@ -75,7 +75,7 @@
 | 多租户服务端（默认关闭） | `MARGUERITE_MULTITENANT_ENABLED` 默认 false；开启后挂载注册/登录/会话、设备授权、组织资源、成员、订单、权益、配额与审计 API。成员有 owner/admin/member，资源读写按 membership 校验。 | **可选服务端底座存在，但默认未开放**，不能写成主站已提供组织后台。[config.py](../../../server/app/config.py#L22-L41)、[main.py](../../../server/app/main.py#L438-L443)、[multitenant/api.py](../../../server/app/multitenant/api.py#L287-L420) |
 | 沙箱订单与权益 | `PaymentService` 支持幂等订单、plan/campaign 快照、沙箱回调验签、paid/refunded、权益发放/撤销与审计；非 sandbox provider 返回 501。 | **订单状态机可复用，真实 PSP 未配置**；沙箱 paid 不是收入。[payments.py](../../../server/app/multitenant/payments.py#L57-L118)、[回调与权益](../../../server/app/multitenant/payments.py#L128-L234) |
 | 组织配额与超限 | `QuotaService` 有 token/edg_cache 周期配额、并发扣减、幂等计量、软/硬限制；超限策略可 `reject/throttle/degrade`，并区分 METERED 与多种未计量状态。 | **超额行为已有可复用合同**，尚未据此证明与桌面 UsageLedger 或公开套餐完全同源。[quota.py](../../../server/app/multitenant/quota.py#L42-L88)、[消费与超限](../../../server/app/multitenant/quota.py#L112-L212) |
-| 企业控制台 | 目前主站没有生产入口；原型中的配额结算、权益灰度、租户成员是示意数据。 | **原型，不是企业产品事实**；真实可选服务端与这份视觉原型仍需分开。[console.prototype.html](../../../website/console.prototype.html#L126-L140) |
+| 企业控制台 | 目前主站没有生产入口；原型中的配额结算、权益灰度、租户成员是示意数据。 | **原型，不是企业产品事实**；真实可选服务端与这份视觉原型仍需分开。`console.prototype.html`（原型文件已从仓库移除） |
 
 ## 5. 知识库与开发生态底座
 

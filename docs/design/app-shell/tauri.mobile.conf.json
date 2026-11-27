@@ -1,0 +1,57 @@
+{
+  "$comment": "草案（未生效）：玛格丽特 APP 移动薄壳配置。落地时按平台拆为 gui/src-tauri/tauri.android.conf.json 与 tauri.ios.conf.json（Tauri2 平台合并约定），或经 tauri build --config 显式指定。方案 A：移动壳=远程客户端，引擎留在宿主。与桌面 tauri.conf.json 合并后生效，故此处只写差异项。",
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Marguerite",
+  "version": "0.2.24",
+  "identifier": "com.marguerite.workbench",
+  "build": {
+    "$comment": "frontendDist 指向移动入口页（待建，缺口 G3）：本地配对/宿主发现页，配对成功后由壳导航到宿主远程面。禁止沿用 http://localhost:18790/control/ —— 手机上 localhost 指手机自身。devUrl 仅供开发机联调，<DEV_HOST> 为宿主局域网地址占位。",
+    "beforeDevCommand": "",
+    "devUrl": "http://<DEV_HOST>:18790/control/",
+    "beforeBuildCommand": "",
+    "frontendDist": "../mobile-entry/dist"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "$comment_windows": "覆盖桌面三窗定义：移动只保留单窗 main；agent-layer/agent-dock/pet 等置顶透明覆盖窗为 Windows 专属，移动端不承载（Tauri2 移动仅支持单 webview 窗口）。",
+    "windows": [
+      {
+        "label": "main",
+        "title": "Marguerite",
+        "url": "index.html",
+        "decorations": true,
+        "dragDropEnabled": false
+      }
+    ],
+    "security": {
+      "$comment": "在桌面 CSP 基础上放行配对宿主的 LAN TLS 源（remote-control-protocol 的远程业务面，端口以该协议落地为准，此处 18791 为占位）。落地时应收窄为配对时写入的具体 host，不用通配。",
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self' ipc: http://ipc.localhost ws: wss: https://<PAIRED_HOST>:18791; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; worker-src 'self' blob:"
+    }
+  },
+  "bundle": {
+    "$comment": "剥离全部桌面专属项：msi/nsis targets、webui/dist 与 pyengine/btpanel-mcp/scripts 等 resources、offlineInstaller、wix、updater 产物。移动出包走 tauri android build / tauri ios build，更新走商店（缺口 G8）。iOS 禁止 spawn 子进程，任何侧车资源不得进移动包。",
+    "active": true,
+    "createUpdaterArtifacts": false,
+    "resources": [],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "android": {
+      "minSdkVersion": 26
+    },
+    "iOS": {
+      "minimumSystemVersion": "14.0"
+    }
+  },
+  "plugins": {
+    "$comment": "覆盖桌面 updater 配置：移动端禁用应用内更新（商店分发）。tray/global-shortcut/single-instance/autostart 等桌面插件在移动壳 crate 中不应注册（缺口 G4，属壳源码分域，本草案只声明配置侧）。",
+    "updater": {
+      "active": false,
+      "endpoints": []
+    }
+  }
+}

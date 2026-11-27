@@ -1,0 +1,1794 @@
+[
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace TaskContract::assess -> CompletionAssessment with Default::default()\n@@ -187,179 +187,17 @@\n         if required == 0 {\n             return Err(ContractError::NoRequiredCriterion);\n         }\n         Ok(())\n     }\n \n     /// 结束判定：只根据证据与阻断原因落四态；`execution_completed` 不参与判定。\n     pub fn assess(&self, input: CompletionInput<'_>) -> CompletionAssessment {\n-        let mut assessments = Vec::with_capacity(self.criteria.len());\n-        let mut gaps = Vec::new();\n-\n-        for criterion in &self.criteria {\n-            let mut available_kinds = Vec::new();\n-            let mut verified_kinds = Vec::new();\n-            let mut evidence_count = 0usize;\n-\n-            for record in input.evidence {\n-                if record.criterion_id.as_str() != criterion.id {\n-                    continue;\n-                }\n-                evidence_count += 1;\n-                if !criterion.required_evidence.contains(&record.kind) {\n-                    continue;\n-                }\n-                if record.is_admissible() && !available_kinds.contains(&record.kind) {\n-                    available_kinds.push(record.kind);\n-                }\n-                if record.is_verified() && !verified_kinds.contains(&record.kind) {\n-                    verified_kinds.push(record.kind);\n-                }\n-            }\n-\n-            let missing_kinds: Vec<EvidenceKind> = criterion\n-                .required_evidence\n-                .iter()\n-                .copied()\n-                .filter(|kind| !available_kinds.contains(kind))\n-                .collect();\n-            let unverified_kinds: Vec<EvidenceKind> = criterion\n-                .required_evidence\n-                .iter()\n-                .copied()\n-                .filter(|kind| available_kinds.contains(kind) && !verified_kinds.contains(kind))\n-                .collect();\n-\n-            let satisfied = !criterion.required_evidence.is_empty()\n-                && criterion\n-                    .required_evidence\n-                    .iter()\n-                    .all(|kind| verified_kinds.contains(kind));\n-            let claimed = !criterion.required_evidence.is_empty()\n-                && criterion\n-                    .required_evidence\n-                    .iter()\n-                    .all(|kind| available_kinds.contains(kind));\n-\n-            if criterion.required && (!missing_kinds.is_empty() || !unverified_kinds.is_empty()) {\n-                let reason = if !missing_kinds.is_empty() {\n-                    format!(\"缺少声明证据: {}\", join_kinds(&missing_kinds))\n-                } else {\n-                    format!(\"证据未通过核验: {}\", join_kinds(&unverified_kinds))\n-                };\n-                gaps.push(Gap {\n-                    criterion_id: criterion.id.clone(),\n-                    description: criterion.description.clone(),\n-                    missing_evidence: missing_kinds.clone(),\n-                    reason,\n-                });\n-            }\n-\n-            assessments.push(CriterionAssessment {\n-                id: criterion.id.clone(),\n-                description: criterion.description.clone(),\n-                required: criterion.required,\n-                satisfied,\n-                claimed,\n-                missing_kinds,\n-                unverified_kinds,\n-                evidence_count,\n-            });\n-        }\n-\n-        let required_total = assessments.iter().filter(|a| a.required).count();\n-        let verified_required = assessments\n-            .iter()\n-            .filter(|a| a.required && a.satisfied)\n-            .count();\n-        let all_verified = required_total > 0 && verified_required == required_total;\n-        let all_claimed =\n-            required_total > 0 && assessments.iter().filter(|a| a.required).all(|a| a.claimed);\n-\n-        let status = if all_verified {\n-            TaskStatus::DoneVerified\n-        } else if !input.blockers.is_empty() && verified_required == 0 {\n-            TaskStatus::Blocked\n-        } else if !input.blockers.is_empty() {\n-            TaskStatus::Partial\n-        } else if all_claimed {\n-            TaskStatus::DoneUnverified\n-        } else if verified_required > 0 {\n-            TaskStatus::Partial\n-        } else {\n-            TaskStatus::Blocked\n-        };\n-\n-        let mut explanation = match status {\n-            TaskStatus::DoneVerified => {\n-                format!(\"{required_total} 个必需验收点全部有已核验证据\")\n-            }\n-            TaskStatus::DoneUnverified => {\n-                \"任务已结束，但必需验收点中仍有未核验证据；不能视为成功\".to_string()\n-            }\n-            TaskStatus::Partial => {\n-                format!(\n-                    \"{verified_required} / {required_total} 个必需验收点已核验通过，其余存在缺口\"\n-                )\n-            }\n-            TaskStatus::Blocked => {\n-                if input.blockers.is_empty() {\n-                    \"没有任何必需验收点取得可核验证据\".to_string()\n-                } else {\n-                    format!(\n-                        \"任务被阻断（{}），且没有可核验的验收点\",\n-                        join_conditions(input.blockers)\n-                    )\n-                }\n-            }\n-        };\n-        if !input.blockers.is_empty() && status != TaskStatus::DoneVerified {\n-            explanation.push_str(&format!(\"；阻断原因: {}\", join_conditions(input.blockers)));\n-        }\n-        if input.execution_completed && !status.is_success() {\n-            explanation.push_str(\"；执行已跑完，但完成判定只看证据，不把「跑完」当作成功\");\n-        }\n-\n-        let evidence_total = input.evidence.len();\n-        let verified_evidence_total = input.evidence.iter().filter(|e| e.is_verified()).count();\n-        let criteria_with_verified = self\n-            .criteria\n-            .iter()\n-            .filter(|c| {\n-                input\n-                    .evidence\n-                    .iter()\n-                    .any(|e| e.criterion_id.as_str() == c.id && e.is_verified())\n-            })\n-            .count();\n-        let criteria_with_any = self\n-            .criteria\n-            .iter()\n-            .filter(|c| {\n-                input\n-                    .evidence\n-                    .iter()\n-                    .any(|e| e.criterion_id.as_str() == c.id && e.is_admissible())\n-            })\n-            .count();\n-\n-        CompletionAssessment {\n-            task_id: self.task_id.clone(),\n-            status,\n-            explanation,\n-            criteria: assessments,\n-            gaps,\n-            evidence_coverage: ratio(criteria_with_verified, self.criteria.len()),\n-            claimed_coverage: ratio(criteria_with_any, self.criteria.len()),\n-            blockers: input.blockers.to_vec(),\n-            execution_completed: input.execution_completed,\n-            evidence_total,\n-            verified_evidence_total,\n-        }\n+        Default::default() /* ~ changed by cargo-mutants ~ */\n     }\n }\n \n /// 一组已经收集到的证据 + 阻断原因 + 执行是否跑完。\n ///\n /// `execution_completed` 故意作为输入的一部分保留：它让调用方可以明确申报\n /// 「任务跑完了」，同时由引擎证明该字段不会把 `blocked` 抬成成功。\n pub struct CompletionInput<'a> {\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "core/src/governance/task_contract.rs:195:9: replace TaskContract::assess -> CompletionAssessment with Default::default()",
+    "package": "marguerite-core",
+    "replacement": "Default::default()",
+    "span": {
+      "end": {
+        "column": 10,
+        "line": 357
+      },
+      "start": {
+        "column": 9,
+        "line": 195
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace != with == in TaskContract::assess\n@@ -196,17 +196,17 @@\n         let mut gaps = Vec::new();\n \n         for criterion in &self.criteria {\n             let mut available_kinds = Vec::new();\n             let mut verified_kinds = Vec::new();\n             let mut evidence_count = 0usize;\n \n             for record in input.evidence {\n-                if record.criterion_id.as_str() != criterion.id {\n+                if record.criterion_id.as_str() == /* ~ changed by cargo-mutants ~ */ criterion.id {\n                     continue;\n                 }\n                 evidence_count += 1;\n                 if !criterion.required_evidence.contains(&record.kind) {\n                     continue;\n                 }\n                 if record.is_admissible() && !available_kinds.contains(&record.kind) {\n                     available_kinds.push(record.kind);\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "core/src/governance/task_contract.rs:204:49: replace != with == in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "==",
+    "span": {
+      "end": {
+        "column": 51,
+        "line": 204
+      },
+      "start": {
+        "column": 49,
+        "line": 204
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace += with -= in TaskContract::assess\n@@ -199,17 +199,17 @@\n             let mut available_kinds = Vec::new();\n             let mut verified_kinds = Vec::new();\n             let mut evidence_count = 0usize;\n \n             for record in input.evidence {\n                 if record.criterion_id.as_str() != criterion.id {\n                     continue;\n                 }\n-                evidence_count += 1;\n+                evidence_count -= /* ~ changed by cargo-mutants ~ */ 1;\n                 if !criterion.required_evidence.contains(&record.kind) {\n                     continue;\n                 }\n                 if record.is_admissible() && !available_kinds.contains(&record.kind) {\n                     available_kinds.push(record.kind);\n                 }\n                 if record.is_verified() && !verified_kinds.contains(&record.kind) {\n                     verified_kinds.push(record.kind);\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "core/src/governance/task_contract.rs:207:32: replace += with -= in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "-=",
+    "span": {
+      "end": {
+        "column": 34,
+        "line": 207
+      },
+      "start": {
+        "column": 32,
+        "line": 207
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace += with *= in TaskContract::assess\n@@ -199,17 +199,17 @@\n             let mut available_kinds = Vec::new();\n             let mut verified_kinds = Vec::new();\n             let mut evidence_count = 0usize;\n \n             for record in input.evidence {\n                 if record.criterion_id.as_str() != criterion.id {\n                     continue;\n                 }\n-                evidence_count += 1;\n+                evidence_count *= /* ~ changed by cargo-mutants ~ */ 1;\n                 if !criterion.required_evidence.contains(&record.kind) {\n                     continue;\n                 }\n                 if record.is_admissible() && !available_kinds.contains(&record.kind) {\n                     available_kinds.push(record.kind);\n                 }\n                 if record.is_verified() && !verified_kinds.contains(&record.kind) {\n                     verified_kinds.push(record.kind);\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "core/src/governance/task_contract.rs:207:32: replace += with *= in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "*=",
+    "span": {
+      "end": {
+        "column": 34,
+        "line": 207
+      },
+      "start": {
+        "column": 32,
+        "line": 207
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ delete ! in TaskContract::assess\n@@ -200,17 +200,17 @@\n             let mut verified_kinds = Vec::new();\n             let mut evidence_count = 0usize;\n \n             for record in input.evidence {\n                 if record.criterion_id.as_str() != criterion.id {\n                     continue;\n                 }\n                 evidence_count += 1;\n-                if !criterion.required_evidence.contains(&record.kind) {\n+                if  /* ~ changed by cargo-mutants ~ */criterion.required_evidence.contains(&record.kind) {\n                     continue;\n                 }\n                 if record.is_admissible() && !available_kinds.contains(&record.kind) {\n                     available_kinds.push(record.kind);\n                 }\n                 if record.is_verified() && !verified_kinds.contains(&record.kind) {\n                     verified_kinds.push(record.kind);\n                 }\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "UnaryOperator",
+    "name": "core/src/governance/task_contract.rs:208:20: delete ! in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 21,
+        "line": 208
+      },
+      "start": {
+        "column": 20,
+        "line": 208
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace && with || in TaskContract::assess\n@@ -203,17 +203,17 @@\n             for record in input.evidence {\n                 if record.criterion_id.as_str() != criterion.id {\n                     continue;\n                 }\n                 evidence_count += 1;\n                 if !criterion.required_evidence.contains(&record.kind) {\n                     continue;\n                 }\n-                if record.is_admissible() && !available_kinds.contains(&record.kind) {\n+                if record.is_admissible() || /* ~ changed by cargo-mutants ~ */ !available_kinds.contains(&record.kind) {\n                     available_kinds.push(record.kind);\n                 }\n                 if record.is_verified() && !verified_kinds.contains(&record.kind) {\n                     verified_kinds.push(record.kind);\n                 }\n             }\n \n             let missing_kinds: Vec<EvidenceKind> = criterion\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "core/src/governance/task_contract.rs:211:43: replace && with || in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "||",
+    "span": {
+      "end": {
+        "column": 45,
+        "line": 211
+      },
+      "start": {
+        "column": 43,
+        "line": 211
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ delete ! in TaskContract::assess\n@@ -203,17 +203,17 @@\n             for record in input.evidence {\n                 if record.criterion_id.as_str() != criterion.id {\n                     continue;\n                 }\n                 evidence_count += 1;\n                 if !criterion.required_evidence.contains(&record.kind) {\n                     continue;\n                 }\n-                if record.is_admissible() && !available_kinds.contains(&record.kind) {\n+                if record.is_admissible() &&  /* ~ changed by cargo-mutants ~ */available_kinds.contains(&record.kind) {\n                     available_kinds.push(record.kind);\n                 }\n                 if record.is_verified() && !verified_kinds.contains(&record.kind) {\n                     verified_kinds.push(record.kind);\n                 }\n             }\n \n             let missing_kinds: Vec<EvidenceKind> = criterion\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "UnaryOperator",
+    "name": "core/src/governance/task_contract.rs:211:46: delete ! in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 47,
+        "line": 211
+      },
+      "start": {
+        "column": 46,
+        "line": 211
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace && with || in TaskContract::assess\n@@ -206,17 +206,17 @@\n                 }\n                 evidence_count += 1;\n                 if !criterion.required_evidence.contains(&record.kind) {\n                     continue;\n                 }\n                 if record.is_admissible() && !available_kinds.contains(&record.kind) {\n                     available_kinds.push(record.kind);\n                 }\n-                if record.is_verified() && !verified_kinds.contains(&record.kind) {\n+                if record.is_verified() || /* ~ changed by cargo-mutants ~ */ !verified_kinds.contains(&record.kind) {\n                     verified_kinds.push(record.kind);\n                 }\n             }\n \n             let missing_kinds: Vec<EvidenceKind> = criterion\n                 .required_evidence\n                 .iter()\n                 .copied()\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "core/src/governance/task_contract.rs:214:41: replace && with || in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "||",
+    "span": {
+      "end": {
+        "column": 43,
+        "line": 214
+      },
+      "start": {
+        "column": 41,
+        "line": 214
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ delete ! in TaskContract::assess\n@@ -206,17 +206,17 @@\n                 }\n                 evidence_count += 1;\n                 if !criterion.required_evidence.contains(&record.kind) {\n                     continue;\n                 }\n                 if record.is_admissible() && !available_kinds.contains(&record.kind) {\n                     available_kinds.push(record.kind);\n                 }\n-                if record.is_verified() && !verified_kinds.contains(&record.kind) {\n+                if record.is_verified() &&  /* ~ changed by cargo-mutants ~ */verified_kinds.contains(&record.kind) {\n                     verified_kinds.push(record.kind);\n                 }\n             }\n \n             let missing_kinds: Vec<EvidenceKind> = criterion\n                 .required_evidence\n                 .iter()\n                 .copied()\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "UnaryOperator",
+    "name": "core/src/governance/task_contract.rs:214:44: delete ! in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 45,
+        "line": 214
+      },
+      "start": {
+        "column": 44,
+        "line": 214
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ delete ! in TaskContract::assess\n@@ -215,17 +215,17 @@\n                     verified_kinds.push(record.kind);\n                 }\n             }\n \n             let missing_kinds: Vec<EvidenceKind> = criterion\n                 .required_evidence\n                 .iter()\n                 .copied()\n-                .filter(|kind| !available_kinds.contains(kind))\n+                .filter(|kind|  /* ~ changed by cargo-mutants ~ */available_kinds.contains(kind))\n                 .collect();\n             let unverified_kinds: Vec<EvidenceKind> = criterion\n                 .required_evidence\n                 .iter()\n                 .copied()\n                 .filter(|kind| available_kinds.contains(kind) && !verified_kinds.contains(kind))\n                 .collect();\n \n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "UnaryOperator",
+    "name": "core/src/governance/task_contract.rs:223:32: delete ! in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 33,
+        "line": 223
+      },
+      "start": {
+        "column": 32,
+        "line": 223
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace && with || in TaskContract::assess\n@@ -221,17 +221,17 @@\n                 .iter()\n                 .copied()\n                 .filter(|kind| !available_kinds.contains(kind))\n                 .collect();\n             let unverified_kinds: Vec<EvidenceKind> = criterion\n                 .required_evidence\n                 .iter()\n                 .copied()\n-                .filter(|kind| available_kinds.contains(kind) && !verified_kinds.contains(kind))\n+                .filter(|kind| available_kinds.contains(kind) || /* ~ changed by cargo-mutants ~ */ !verified_kinds.contains(kind))\n                 .collect();\n \n             let satisfied = !criterion.required_evidence.is_empty()\n                 && criterion\n                     .required_evidence\n                     .iter()\n                     .all(|kind| verified_kinds.contains(kind));\n             let claimed = !criterion.required_evidence.is_empty()\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "core/src/governance/task_contract.rs:229:63: replace && with || in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "||",
+    "span": {
+      "end": {
+        "column": 65,
+        "line": 229
+      },
+      "start": {
+        "column": 63,
+        "line": 229
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ delete ! in TaskContract::assess\n@@ -221,17 +221,17 @@\n                 .iter()\n                 .copied()\n                 .filter(|kind| !available_kinds.contains(kind))\n                 .collect();\n             let unverified_kinds: Vec<EvidenceKind> = criterion\n                 .required_evidence\n                 .iter()\n                 .copied()\n-                .filter(|kind| available_kinds.contains(kind) && !verified_kinds.contains(kind))\n+                .filter(|kind| available_kinds.contains(kind) &&  /* ~ changed by cargo-mutants ~ */verified_kinds.contains(kind))\n                 .collect();\n \n             let satisfied = !criterion.required_evidence.is_empty()\n                 && criterion\n                     .required_evidence\n                     .iter()\n                     .all(|kind| verified_kinds.contains(kind));\n             let claimed = !criterion.required_evidence.is_empty()\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "UnaryOperator",
+    "name": "core/src/governance/task_contract.rs:229:66: delete ! in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 67,
+        "line": 229
+      },
+      "start": {
+        "column": 66,
+        "line": 229
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace && with || in TaskContract::assess\n@@ -225,17 +225,17 @@\n             let unverified_kinds: Vec<EvidenceKind> = criterion\n                 .required_evidence\n                 .iter()\n                 .copied()\n                 .filter(|kind| available_kinds.contains(kind) && !verified_kinds.contains(kind))\n                 .collect();\n \n             let satisfied = !criterion.required_evidence.is_empty()\n-                && criterion\n+                || /* ~ changed by cargo-mutants ~ */ criterion\n                     .required_evidence\n                     .iter()\n                     .all(|kind| verified_kinds.contains(kind));\n             let claimed = !criterion.required_evidence.is_empty()\n                 && criterion\n                     .required_evidence\n                     .iter()\n                     .all(|kind| available_kinds.contains(kind));\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "core/src/governance/task_contract.rs:233:17: replace && with || in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "||",
+    "span": {
+      "end": {
+        "column": 19,
+        "line": 233
+      },
+      "start": {
+        "column": 17,
+        "line": 233
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ delete ! in TaskContract::assess\n@@ -224,17 +224,17 @@\n                 .collect();\n             let unverified_kinds: Vec<EvidenceKind> = criterion\n                 .required_evidence\n                 .iter()\n                 .copied()\n                 .filter(|kind| available_kinds.contains(kind) && !verified_kinds.contains(kind))\n                 .collect();\n \n-            let satisfied = !criterion.required_evidence.is_empty()\n+            let satisfied =  /* ~ changed by cargo-mutants ~ */criterion.required_evidence.is_empty()\n                 && criterion\n                     .required_evidence\n                     .iter()\n                     .all(|kind| verified_kinds.contains(kind));\n             let claimed = !criterion.required_evidence.is_empty()\n                 && criterion\n                     .required_evidence\n                     .iter()\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "UnaryOperator",
+    "name": "core/src/governance/task_contract.rs:232:29: delete ! in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 30,
+        "line": 232
+      },
+      "start": {
+        "column": 29,
+        "line": 232
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace && with || in TaskContract::assess\n@@ -230,17 +230,17 @@\n                 .collect();\n \n             let satisfied = !criterion.required_evidence.is_empty()\n                 && criterion\n                     .required_evidence\n                     .iter()\n                     .all(|kind| verified_kinds.contains(kind));\n             let claimed = !criterion.required_evidence.is_empty()\n-                && criterion\n+                || /* ~ changed by cargo-mutants ~ */ criterion\n                     .required_evidence\n                     .iter()\n                     .all(|kind| available_kinds.contains(kind));\n \n             if criterion.required && (!missing_kinds.is_empty() || !unverified_kinds.is_empty()) {\n                 let reason = if !missing_kinds.is_empty() {\n                     format!(\"缺少声明证据: {}\", join_kinds(&missing_kinds))\n                 } else {\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "core/src/governance/task_contract.rs:238:17: replace && with || in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "||",
+    "span": {
+      "end": {
+        "column": 19,
+        "line": 238
+      },
+      "start": {
+        "column": 17,
+        "line": 238
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ delete ! in TaskContract::assess\n@@ -229,17 +229,17 @@\n                 .filter(|kind| available_kinds.contains(kind) && !verified_kinds.contains(kind))\n                 .collect();\n \n             let satisfied = !criterion.required_evidence.is_empty()\n                 && criterion\n                     .required_evidence\n                     .iter()\n                     .all(|kind| verified_kinds.contains(kind));\n-            let claimed = !criterion.required_evidence.is_empty()\n+            let claimed =  /* ~ changed by cargo-mutants ~ */criterion.required_evidence.is_empty()\n                 && criterion\n                     .required_evidence\n                     .iter()\n                     .all(|kind| available_kinds.contains(kind));\n \n             if criterion.required && (!missing_kinds.is_empty() || !unverified_kinds.is_empty()) {\n                 let reason = if !missing_kinds.is_empty() {\n                     format!(\"缺少声明证据: {}\", join_kinds(&missing_kinds))\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "UnaryOperator",
+    "name": "core/src/governance/task_contract.rs:237:27: delete ! in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 28,
+        "line": 237
+      },
+      "start": {
+        "column": 27,
+        "line": 237
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace && with || in TaskContract::assess\n@@ -235,17 +235,17 @@\n                     .iter()\n                     .all(|kind| verified_kinds.contains(kind));\n             let claimed = !criterion.required_evidence.is_empty()\n                 && criterion\n                     .required_evidence\n                     .iter()\n                     .all(|kind| available_kinds.contains(kind));\n \n-            if criterion.required && (!missing_kinds.is_empty() || !unverified_kinds.is_empty()) {\n+            if criterion.required || /* ~ changed by cargo-mutants ~ */ (!missing_kinds.is_empty() || !unverified_kinds.is_empty()) {\n                 let reason = if !missing_kinds.is_empty() {\n                     format!(\"缺少声明证据: {}\", join_kinds(&missing_kinds))\n                 } else {\n                     format!(\"证据未通过核验: {}\", join_kinds(&unverified_kinds))\n                 };\n                 gaps.push(Gap {\n                     criterion_id: criterion.id.clone(),\n                     description: criterion.description.clone(),\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "core/src/governance/task_contract.rs:243:35: replace && with || in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "||",
+    "span": {
+      "end": {
+        "column": 37,
+        "line": 243
+      },
+      "start": {
+        "column": 35,
+        "line": 243
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace || with && in TaskContract::assess\n@@ -235,17 +235,17 @@\n                     .iter()\n                     .all(|kind| verified_kinds.contains(kind));\n             let claimed = !criterion.required_evidence.is_empty()\n                 && criterion\n                     .required_evidence\n                     .iter()\n                     .all(|kind| available_kinds.contains(kind));\n \n-            if criterion.required && (!missing_kinds.is_empty() || !unverified_kinds.is_empty()) {\n+            if criterion.required && (!missing_kinds.is_empty() && /* ~ changed by cargo-mutants ~ */ !unverified_kinds.is_empty()) {\n                 let reason = if !missing_kinds.is_empty() {\n                     format!(\"缺少声明证据: {}\", join_kinds(&missing_kinds))\n                 } else {\n                     format!(\"证据未通过核验: {}\", join_kinds(&unverified_kinds))\n                 };\n                 gaps.push(Gap {\n                     criterion_id: criterion.id.clone(),\n                     description: criterion.description.clone(),\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "core/src/governance/task_contract.rs:243:65: replace || with && in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "&&",
+    "span": {
+      "end": {
+        "column": 67,
+        "line": 243
+      },
+      "start": {
+        "column": 65,
+        "line": 243
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ delete ! in TaskContract::assess\n@@ -235,17 +235,17 @@\n                     .iter()\n                     .all(|kind| verified_kinds.contains(kind));\n             let claimed = !criterion.required_evidence.is_empty()\n                 && criterion\n                     .required_evidence\n                     .iter()\n                     .all(|kind| available_kinds.contains(kind));\n \n-            if criterion.required && (!missing_kinds.is_empty() || !unverified_kinds.is_empty()) {\n+            if criterion.required && ( /* ~ changed by cargo-mutants ~ */missing_kinds.is_empty() || !unverified_kinds.is_empty()) {\n                 let reason = if !missing_kinds.is_empty() {\n                     format!(\"缺少声明证据: {}\", join_kinds(&missing_kinds))\n                 } else {\n                     format!(\"证据未通过核验: {}\", join_kinds(&unverified_kinds))\n                 };\n                 gaps.push(Gap {\n                     criterion_id: criterion.id.clone(),\n                     description: criterion.description.clone(),\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "UnaryOperator",
+    "name": "core/src/governance/task_contract.rs:243:39: delete ! in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 40,
+        "line": 243
+      },
+      "start": {
+        "column": 39,
+        "line": 243
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ delete ! in TaskContract::assess\n@@ -235,17 +235,17 @@\n                     .iter()\n                     .all(|kind| verified_kinds.contains(kind));\n             let claimed = !criterion.required_evidence.is_empty()\n                 && criterion\n                     .required_evidence\n                     .iter()\n                     .all(|kind| available_kinds.contains(kind));\n \n-            if criterion.required && (!missing_kinds.is_empty() || !unverified_kinds.is_empty()) {\n+            if criterion.required && (!missing_kinds.is_empty() ||  /* ~ changed by cargo-mutants ~ */unverified_kinds.is_empty()) {\n                 let reason = if !missing_kinds.is_empty() {\n                     format!(\"缺少声明证据: {}\", join_kinds(&missing_kinds))\n                 } else {\n                     format!(\"证据未通过核验: {}\", join_kinds(&unverified_kinds))\n                 };\n                 gaps.push(Gap {\n                     criterion_id: criterion.id.clone(),\n                     description: criterion.description.clone(),\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "UnaryOperator",
+    "name": "core/src/governance/task_contract.rs:243:68: delete ! in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 69,
+        "line": 243
+      },
+      "start": {
+        "column": 68,
+        "line": 243
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ delete ! in TaskContract::assess\n@@ -236,17 +236,17 @@\n                     .all(|kind| verified_kinds.contains(kind));\n             let claimed = !criterion.required_evidence.is_empty()\n                 && criterion\n                     .required_evidence\n                     .iter()\n                     .all(|kind| available_kinds.contains(kind));\n \n             if criterion.required && (!missing_kinds.is_empty() || !unverified_kinds.is_empty()) {\n-                let reason = if !missing_kinds.is_empty() {\n+                let reason = if  /* ~ changed by cargo-mutants ~ */missing_kinds.is_empty() {\n                     format!(\"缺少声明证据: {}\", join_kinds(&missing_kinds))\n                 } else {\n                     format!(\"证据未通过核验: {}\", join_kinds(&unverified_kinds))\n                 };\n                 gaps.push(Gap {\n                     criterion_id: criterion.id.clone(),\n                     description: criterion.description.clone(),\n                     missing_evidence: missing_kinds.clone(),\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "UnaryOperator",
+    "name": "core/src/governance/task_contract.rs:244:33: delete ! in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 34,
+        "line": 244
+      },
+      "start": {
+        "column": 33,
+        "line": 244
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace && with || in TaskContract::assess\n@@ -264,17 +264,17 @@\n                 unverified_kinds,\n                 evidence_count,\n             });\n         }\n \n         let required_total = assessments.iter().filter(|a| a.required).count();\n         let verified_required = assessments\n             .iter()\n-            .filter(|a| a.required && a.satisfied)\n+            .filter(|a| a.required || /* ~ changed by cargo-mutants ~ */ a.satisfied)\n             .count();\n         let all_verified = required_total > 0 && verified_required == required_total;\n         let all_claimed =\n             required_total > 0 && assessments.iter().filter(|a| a.required).all(|a| a.claimed);\n \n         let status = if all_verified {\n             TaskStatus::DoneVerified\n         } else if !input.blockers.is_empty() && verified_required == 0 {\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "core/src/governance/task_contract.rs:272:36: replace && with || in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "||",
+    "span": {
+      "end": {
+        "column": 38,
+        "line": 272
+      },
+      "start": {
+        "column": 36,
+        "line": 272
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace && with || in TaskContract::assess\n@@ -266,17 +266,17 @@\n             });\n         }\n \n         let required_total = assessments.iter().filter(|a| a.required).count();\n         let verified_required = assessments\n             .iter()\n             .filter(|a| a.required && a.satisfied)\n             .count();\n-        let all_verified = required_total > 0 && verified_required == required_total;\n+        let all_verified = required_total > 0 || /* ~ changed by cargo-mutants ~ */ verified_required == required_total;\n         let all_claimed =\n             required_total > 0 && assessments.iter().filter(|a| a.required).all(|a| a.claimed);\n \n         let status = if all_verified {\n             TaskStatus::DoneVerified\n         } else if !input.blockers.is_empty() && verified_required == 0 {\n             TaskStatus::Blocked\n         } else if !input.blockers.is_empty() {\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "core/src/governance/task_contract.rs:274:47: replace && with || in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "||",
+    "span": {
+      "end": {
+        "column": 49,
+        "line": 274
+      },
+      "start": {
+        "column": 47,
+        "line": 274
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace > with == in TaskContract::assess\n@@ -266,17 +266,17 @@\n             });\n         }\n \n         let required_total = assessments.iter().filter(|a| a.required).count();\n         let verified_required = assessments\n             .iter()\n             .filter(|a| a.required && a.satisfied)\n             .count();\n-        let all_verified = required_total > 0 && verified_required == required_total;\n+        let all_verified = required_total == /* ~ changed by cargo-mutants ~ */ 0 && verified_required == required_total;\n         let all_claimed =\n             required_total > 0 && assessments.iter().filter(|a| a.required).all(|a| a.claimed);\n \n         let status = if all_verified {\n             TaskStatus::DoneVerified\n         } else if !input.blockers.is_empty() && verified_required == 0 {\n             TaskStatus::Blocked\n         } else if !input.blockers.is_empty() {\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "core/src/governance/task_contract.rs:274:43: replace > with == in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "==",
+    "span": {
+      "end": {
+        "column": 44,
+        "line": 274
+      },
+      "start": {
+        "column": 43,
+        "line": 274
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace > with < in TaskContract::assess\n@@ -266,17 +266,17 @@\n             });\n         }\n \n         let required_total = assessments.iter().filter(|a| a.required).count();\n         let verified_required = assessments\n             .iter()\n             .filter(|a| a.required && a.satisfied)\n             .count();\n-        let all_verified = required_total > 0 && verified_required == required_total;\n+        let all_verified = required_total < /* ~ changed by cargo-mutants ~ */ 0 && verified_required == required_total;\n         let all_claimed =\n             required_total > 0 && assessments.iter().filter(|a| a.required).all(|a| a.claimed);\n \n         let status = if all_verified {\n             TaskStatus::DoneVerified\n         } else if !input.blockers.is_empty() && verified_required == 0 {\n             TaskStatus::Blocked\n         } else if !input.blockers.is_empty() {\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "core/src/governance/task_contract.rs:274:43: replace > with < in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "<",
+    "span": {
+      "end": {
+        "column": 44,
+        "line": 274
+      },
+      "start": {
+        "column": 43,
+        "line": 274
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace > with >= in TaskContract::assess\n@@ -266,17 +266,17 @@\n             });\n         }\n \n         let required_total = assessments.iter().filter(|a| a.required).count();\n         let verified_required = assessments\n             .iter()\n             .filter(|a| a.required && a.satisfied)\n             .count();\n-        let all_verified = required_total > 0 && verified_required == required_total;\n+        let all_verified = required_total >= /* ~ changed by cargo-mutants ~ */ 0 && verified_required == required_total;\n         let all_claimed =\n             required_total > 0 && assessments.iter().filter(|a| a.required).all(|a| a.claimed);\n \n         let status = if all_verified {\n             TaskStatus::DoneVerified\n         } else if !input.blockers.is_empty() && verified_required == 0 {\n             TaskStatus::Blocked\n         } else if !input.blockers.is_empty() {\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "core/src/governance/task_contract.rs:274:43: replace > with >= in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": ">=",
+    "span": {
+      "end": {
+        "column": 44,
+        "line": 274
+      },
+      "start": {
+        "column": 43,
+        "line": 274
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace == with != in TaskContract::assess\n@@ -266,17 +266,17 @@\n             });\n         }\n \n         let required_total = assessments.iter().filter(|a| a.required).count();\n         let verified_required = assessments\n             .iter()\n             .filter(|a| a.required && a.satisfied)\n             .count();\n-        let all_verified = required_total > 0 && verified_required == required_total;\n+        let all_verified = required_total > 0 && verified_required != /* ~ changed by cargo-mutants ~ */ required_total;\n         let all_claimed =\n             required_total > 0 && assessments.iter().filter(|a| a.required).all(|a| a.claimed);\n \n         let status = if all_verified {\n             TaskStatus::DoneVerified\n         } else if !input.blockers.is_empty() && verified_required == 0 {\n             TaskStatus::Blocked\n         } else if !input.blockers.is_empty() {\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "core/src/governance/task_contract.rs:274:68: replace == with != in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "!=",
+    "span": {
+      "end": {
+        "column": 70,
+        "line": 274
+      },
+      "start": {
+        "column": 68,
+        "line": 274
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace && with || in TaskContract::assess\n@@ -268,17 +268,17 @@\n \n         let required_total = assessments.iter().filter(|a| a.required).count();\n         let verified_required = assessments\n             .iter()\n             .filter(|a| a.required && a.satisfied)\n             .count();\n         let all_verified = required_total > 0 && verified_required == required_total;\n         let all_claimed =\n-            required_total > 0 && assessments.iter().filter(|a| a.required).all(|a| a.claimed);\n+            required_total > 0 || /* ~ changed by cargo-mutants ~ */ assessments.iter().filter(|a| a.required).all(|a| a.claimed);\n \n         let status = if all_verified {\n             TaskStatus::DoneVerified\n         } else if !input.blockers.is_empty() && verified_required == 0 {\n             TaskStatus::Blocked\n         } else if !input.blockers.is_empty() {\n             TaskStatus::Partial\n         } else if all_claimed {\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "core/src/governance/task_contract.rs:276:32: replace && with || in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "||",
+    "span": {
+      "end": {
+        "column": 34,
+        "line": 276
+      },
+      "start": {
+        "column": 32,
+        "line": 276
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace > with == in TaskContract::assess\n@@ -268,17 +268,17 @@\n \n         let required_total = assessments.iter().filter(|a| a.required).count();\n         let verified_required = assessments\n             .iter()\n             .filter(|a| a.required && a.satisfied)\n             .count();\n         let all_verified = required_total > 0 && verified_required == required_total;\n         let all_claimed =\n-            required_total > 0 && assessments.iter().filter(|a| a.required).all(|a| a.claimed);\n+            required_total == /* ~ changed by cargo-mutants ~ */ 0 && assessments.iter().filter(|a| a.required).all(|a| a.claimed);\n \n         let status = if all_verified {\n             TaskStatus::DoneVerified\n         } else if !input.blockers.is_empty() && verified_required == 0 {\n             TaskStatus::Blocked\n         } else if !input.blockers.is_empty() {\n             TaskStatus::Partial\n         } else if all_claimed {\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "core/src/governance/task_contract.rs:276:28: replace > with == in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "==",
+    "span": {
+      "end": {
+        "column": 29,
+        "line": 276
+      },
+      "start": {
+        "column": 28,
+        "line": 276
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace > with < in TaskContract::assess\n@@ -268,17 +268,17 @@\n \n         let required_total = assessments.iter().filter(|a| a.required).count();\n         let verified_required = assessments\n             .iter()\n             .filter(|a| a.required && a.satisfied)\n             .count();\n         let all_verified = required_total > 0 && verified_required == required_total;\n         let all_claimed =\n-            required_total > 0 && assessments.iter().filter(|a| a.required).all(|a| a.claimed);\n+            required_total < /* ~ changed by cargo-mutants ~ */ 0 && assessments.iter().filter(|a| a.required).all(|a| a.claimed);\n \n         let status = if all_verified {\n             TaskStatus::DoneVerified\n         } else if !input.blockers.is_empty() && verified_required == 0 {\n             TaskStatus::Blocked\n         } else if !input.blockers.is_empty() {\n             TaskStatus::Partial\n         } else if all_claimed {\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "core/src/governance/task_contract.rs:276:28: replace > with < in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "<",
+    "span": {
+      "end": {
+        "column": 29,
+        "line": 276
+      },
+      "start": {
+        "column": 28,
+        "line": 276
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace > with >= in TaskContract::assess\n@@ -268,17 +268,17 @@\n \n         let required_total = assessments.iter().filter(|a| a.required).count();\n         let verified_required = assessments\n             .iter()\n             .filter(|a| a.required && a.satisfied)\n             .count();\n         let all_verified = required_total > 0 && verified_required == required_total;\n         let all_claimed =\n-            required_total > 0 && assessments.iter().filter(|a| a.required).all(|a| a.claimed);\n+            required_total >= /* ~ changed by cargo-mutants ~ */ 0 && assessments.iter().filter(|a| a.required).all(|a| a.claimed);\n \n         let status = if all_verified {\n             TaskStatus::DoneVerified\n         } else if !input.blockers.is_empty() && verified_required == 0 {\n             TaskStatus::Blocked\n         } else if !input.blockers.is_empty() {\n             TaskStatus::Partial\n         } else if all_claimed {\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "core/src/governance/task_contract.rs:276:28: replace > with >= in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": ">=",
+    "span": {
+      "end": {
+        "column": 29,
+        "line": 276
+      },
+      "start": {
+        "column": 28,
+        "line": 276
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace && with || in TaskContract::assess\n@@ -272,17 +272,17 @@\n             .filter(|a| a.required && a.satisfied)\n             .count();\n         let all_verified = required_total > 0 && verified_required == required_total;\n         let all_claimed =\n             required_total > 0 && assessments.iter().filter(|a| a.required).all(|a| a.claimed);\n \n         let status = if all_verified {\n             TaskStatus::DoneVerified\n-        } else if !input.blockers.is_empty() && verified_required == 0 {\n+        } else if !input.blockers.is_empty() || /* ~ changed by cargo-mutants ~ */ verified_required == 0 {\n             TaskStatus::Blocked\n         } else if !input.blockers.is_empty() {\n             TaskStatus::Partial\n         } else if all_claimed {\n             TaskStatus::DoneUnverified\n         } else if verified_required > 0 {\n             TaskStatus::Partial\n         } else {\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "core/src/governance/task_contract.rs:280:46: replace && with || in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "||",
+    "span": {
+      "end": {
+        "column": 48,
+        "line": 280
+      },
+      "start": {
+        "column": 46,
+        "line": 280
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ delete ! in TaskContract::assess\n@@ -272,17 +272,17 @@\n             .filter(|a| a.required && a.satisfied)\n             .count();\n         let all_verified = required_total > 0 && verified_required == required_total;\n         let all_claimed =\n             required_total > 0 && assessments.iter().filter(|a| a.required).all(|a| a.claimed);\n \n         let status = if all_verified {\n             TaskStatus::DoneVerified\n-        } else if !input.blockers.is_empty() && verified_required == 0 {\n+        } else if  /* ~ changed by cargo-mutants ~ */input.blockers.is_empty() && verified_required == 0 {\n             TaskStatus::Blocked\n         } else if !input.blockers.is_empty() {\n             TaskStatus::Partial\n         } else if all_claimed {\n             TaskStatus::DoneUnverified\n         } else if verified_required > 0 {\n             TaskStatus::Partial\n         } else {\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "UnaryOperator",
+    "name": "core/src/governance/task_contract.rs:280:19: delete ! in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 20,
+        "line": 280
+      },
+      "start": {
+        "column": 19,
+        "line": 280
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace == with != in TaskContract::assess\n@@ -272,17 +272,17 @@\n             .filter(|a| a.required && a.satisfied)\n             .count();\n         let all_verified = required_total > 0 && verified_required == required_total;\n         let all_claimed =\n             required_total > 0 && assessments.iter().filter(|a| a.required).all(|a| a.claimed);\n \n         let status = if all_verified {\n             TaskStatus::DoneVerified\n-        } else if !input.blockers.is_empty() && verified_required == 0 {\n+        } else if !input.blockers.is_empty() && verified_required != /* ~ changed by cargo-mutants ~ */ 0 {\n             TaskStatus::Blocked\n         } else if !input.blockers.is_empty() {\n             TaskStatus::Partial\n         } else if all_claimed {\n             TaskStatus::DoneUnverified\n         } else if verified_required > 0 {\n             TaskStatus::Partial\n         } else {\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "core/src/governance/task_contract.rs:280:67: replace == with != in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "!=",
+    "span": {
+      "end": {
+        "column": 69,
+        "line": 280
+      },
+      "start": {
+        "column": 67,
+        "line": 280
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ delete ! in TaskContract::assess\n@@ -274,17 +274,17 @@\n         let all_verified = required_total > 0 && verified_required == required_total;\n         let all_claimed =\n             required_total > 0 && assessments.iter().filter(|a| a.required).all(|a| a.claimed);\n \n         let status = if all_verified {\n             TaskStatus::DoneVerified\n         } else if !input.blockers.is_empty() && verified_required == 0 {\n             TaskStatus::Blocked\n-        } else if !input.blockers.is_empty() {\n+        } else if  /* ~ changed by cargo-mutants ~ */input.blockers.is_empty() {\n             TaskStatus::Partial\n         } else if all_claimed {\n             TaskStatus::DoneUnverified\n         } else if verified_required > 0 {\n             TaskStatus::Partial\n         } else {\n             TaskStatus::Blocked\n         };\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "UnaryOperator",
+    "name": "core/src/governance/task_contract.rs:282:19: delete ! in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 20,
+        "line": 282
+      },
+      "start": {
+        "column": 19,
+        "line": 282
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace > with == in TaskContract::assess\n@@ -278,17 +278,17 @@\n         let status = if all_verified {\n             TaskStatus::DoneVerified\n         } else if !input.blockers.is_empty() && verified_required == 0 {\n             TaskStatus::Blocked\n         } else if !input.blockers.is_empty() {\n             TaskStatus::Partial\n         } else if all_claimed {\n             TaskStatus::DoneUnverified\n-        } else if verified_required > 0 {\n+        } else if verified_required == /* ~ changed by cargo-mutants ~ */ 0 {\n             TaskStatus::Partial\n         } else {\n             TaskStatus::Blocked\n         };\n \n         let mut explanation = match status {\n             TaskStatus::DoneVerified => {\n                 format!(\"{required_total} 个必需验收点全部有已核验证据\")\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "core/src/governance/task_contract.rs:286:37: replace > with == in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "==",
+    "span": {
+      "end": {
+        "column": 38,
+        "line": 286
+      },
+      "start": {
+        "column": 37,
+        "line": 286
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace > with < in TaskContract::assess\n@@ -278,17 +278,17 @@\n         let status = if all_verified {\n             TaskStatus::DoneVerified\n         } else if !input.blockers.is_empty() && verified_required == 0 {\n             TaskStatus::Blocked\n         } else if !input.blockers.is_empty() {\n             TaskStatus::Partial\n         } else if all_claimed {\n             TaskStatus::DoneUnverified\n-        } else if verified_required > 0 {\n+        } else if verified_required < /* ~ changed by cargo-mutants ~ */ 0 {\n             TaskStatus::Partial\n         } else {\n             TaskStatus::Blocked\n         };\n \n         let mut explanation = match status {\n             TaskStatus::DoneVerified => {\n                 format!(\"{required_total} 个必需验收点全部有已核验证据\")\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "core/src/governance/task_contract.rs:286:37: replace > with < in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "<",
+    "span": {
+      "end": {
+        "column": 38,
+        "line": 286
+      },
+      "start": {
+        "column": 37,
+        "line": 286
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace > with >= in TaskContract::assess\n@@ -278,17 +278,17 @@\n         let status = if all_verified {\n             TaskStatus::DoneVerified\n         } else if !input.blockers.is_empty() && verified_required == 0 {\n             TaskStatus::Blocked\n         } else if !input.blockers.is_empty() {\n             TaskStatus::Partial\n         } else if all_claimed {\n             TaskStatus::DoneUnverified\n-        } else if verified_required > 0 {\n+        } else if verified_required >= /* ~ changed by cargo-mutants ~ */ 0 {\n             TaskStatus::Partial\n         } else {\n             TaskStatus::Blocked\n         };\n \n         let mut explanation = match status {\n             TaskStatus::DoneVerified => {\n                 format!(\"{required_total} 个必需验收点全部有已核验证据\")\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "core/src/governance/task_contract.rs:286:37: replace > with >= in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": ">=",
+    "span": {
+      "end": {
+        "column": 38,
+        "line": 286
+      },
+      "start": {
+        "column": 37,
+        "line": 286
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace && with || in TaskContract::assess\n@@ -307,17 +307,17 @@\n                 } else {\n                     format!(\n                         \"任务被阻断（{}），且没有可核验的验收点\",\n                         join_conditions(input.blockers)\n                     )\n                 }\n             }\n         };\n-        if !input.blockers.is_empty() && status != TaskStatus::DoneVerified {\n+        if !input.blockers.is_empty() || /* ~ changed by cargo-mutants ~ */ status != TaskStatus::DoneVerified {\n             explanation.push_str(&format!(\"；阻断原因: {}\", join_conditions(input.blockers)));\n         }\n         if input.execution_completed && !status.is_success() {\n             explanation.push_str(\"；执行已跑完，但完成判定只看证据，不把「跑完」当作成功\");\n         }\n \n         let evidence_total = input.evidence.len();\n         let verified_evidence_total = input.evidence.iter().filter(|e| e.is_verified()).count();\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "core/src/governance/task_contract.rs:315:39: replace && with || in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "||",
+    "span": {
+      "end": {
+        "column": 41,
+        "line": 315
+      },
+      "start": {
+        "column": 39,
+        "line": 315
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ delete ! in TaskContract::assess\n@@ -307,17 +307,17 @@\n                 } else {\n                     format!(\n                         \"任务被阻断（{}），且没有可核验的验收点\",\n                         join_conditions(input.blockers)\n                     )\n                 }\n             }\n         };\n-        if !input.blockers.is_empty() && status != TaskStatus::DoneVerified {\n+        if  /* ~ changed by cargo-mutants ~ */input.blockers.is_empty() && status != TaskStatus::DoneVerified {\n             explanation.push_str(&format!(\"；阻断原因: {}\", join_conditions(input.blockers)));\n         }\n         if input.execution_completed && !status.is_success() {\n             explanation.push_str(\"；执行已跑完，但完成判定只看证据，不把「跑完」当作成功\");\n         }\n \n         let evidence_total = input.evidence.len();\n         let verified_evidence_total = input.evidence.iter().filter(|e| e.is_verified()).count();\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "UnaryOperator",
+    "name": "core/src/governance/task_contract.rs:315:12: delete ! in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 13,
+        "line": 315
+      },
+      "start": {
+        "column": 12,
+        "line": 315
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace != with == in TaskContract::assess\n@@ -307,17 +307,17 @@\n                 } else {\n                     format!(\n                         \"任务被阻断（{}），且没有可核验的验收点\",\n                         join_conditions(input.blockers)\n                     )\n                 }\n             }\n         };\n-        if !input.blockers.is_empty() && status != TaskStatus::DoneVerified {\n+        if !input.blockers.is_empty() && status == /* ~ changed by cargo-mutants ~ */ TaskStatus::DoneVerified {\n             explanation.push_str(&format!(\"；阻断原因: {}\", join_conditions(input.blockers)));\n         }\n         if input.execution_completed && !status.is_success() {\n             explanation.push_str(\"；执行已跑完，但完成判定只看证据，不把「跑完」当作成功\");\n         }\n \n         let evidence_total = input.evidence.len();\n         let verified_evidence_total = input.evidence.iter().filter(|e| e.is_verified()).count();\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "core/src/governance/task_contract.rs:315:49: replace != with == in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "==",
+    "span": {
+      "end": {
+        "column": 51,
+        "line": 315
+      },
+      "start": {
+        "column": 49,
+        "line": 315
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace && with || in TaskContract::assess\n@@ -310,17 +310,17 @@\n                         join_conditions(input.blockers)\n                     )\n                 }\n             }\n         };\n         if !input.blockers.is_empty() && status != TaskStatus::DoneVerified {\n             explanation.push_str(&format!(\"；阻断原因: {}\", join_conditions(input.blockers)));\n         }\n-        if input.execution_completed && !status.is_success() {\n+        if input.execution_completed || /* ~ changed by cargo-mutants ~ */ !status.is_success() {\n             explanation.push_str(\"；执行已跑完，但完成判定只看证据，不把「跑完」当作成功\");\n         }\n \n         let evidence_total = input.evidence.len();\n         let verified_evidence_total = input.evidence.iter().filter(|e| e.is_verified()).count();\n         let criteria_with_verified = self\n             .criteria\n             .iter()\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "core/src/governance/task_contract.rs:318:38: replace && with || in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "||",
+    "span": {
+      "end": {
+        "column": 40,
+        "line": 318
+      },
+      "start": {
+        "column": 38,
+        "line": 318
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ delete ! in TaskContract::assess\n@@ -310,17 +310,17 @@\n                         join_conditions(input.blockers)\n                     )\n                 }\n             }\n         };\n         if !input.blockers.is_empty() && status != TaskStatus::DoneVerified {\n             explanation.push_str(&format!(\"；阻断原因: {}\", join_conditions(input.blockers)));\n         }\n-        if input.execution_completed && !status.is_success() {\n+        if input.execution_completed &&  /* ~ changed by cargo-mutants ~ */status.is_success() {\n             explanation.push_str(\"；执行已跑完，但完成判定只看证据，不把「跑完」当作成功\");\n         }\n \n         let evidence_total = input.evidence.len();\n         let verified_evidence_total = input.evidence.iter().filter(|e| e.is_verified()).count();\n         let criteria_with_verified = self\n             .criteria\n             .iter()\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "UnaryOperator",
+    "name": "core/src/governance/task_contract.rs:318:41: delete ! in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 42,
+        "line": 318
+      },
+      "start": {
+        "column": 41,
+        "line": 318
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace && with || in TaskContract::assess\n@@ -323,17 +323,17 @@\n         let verified_evidence_total = input.evidence.iter().filter(|e| e.is_verified()).count();\n         let criteria_with_verified = self\n             .criteria\n             .iter()\n             .filter(|c| {\n                 input\n                     .evidence\n                     .iter()\n-                    .any(|e| e.criterion_id.as_str() == c.id && e.is_verified())\n+                    .any(|e| e.criterion_id.as_str() == c.id || /* ~ changed by cargo-mutants ~ */ e.is_verified())\n             })\n             .count();\n         let criteria_with_any = self\n             .criteria\n             .iter()\n             .filter(|c| {\n                 input\n                     .evidence\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "core/src/governance/task_contract.rs:331:62: replace && with || in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "||",
+    "span": {
+      "end": {
+        "column": 64,
+        "line": 331
+      },
+      "start": {
+        "column": 62,
+        "line": 331
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace == with != in TaskContract::assess\n@@ -323,17 +323,17 @@\n         let verified_evidence_total = input.evidence.iter().filter(|e| e.is_verified()).count();\n         let criteria_with_verified = self\n             .criteria\n             .iter()\n             .filter(|c| {\n                 input\n                     .evidence\n                     .iter()\n-                    .any(|e| e.criterion_id.as_str() == c.id && e.is_verified())\n+                    .any(|e| e.criterion_id.as_str() != /* ~ changed by cargo-mutants ~ */ c.id && e.is_verified())\n             })\n             .count();\n         let criteria_with_any = self\n             .criteria\n             .iter()\n             .filter(|c| {\n                 input\n                     .evidence\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "core/src/governance/task_contract.rs:331:54: replace == with != in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "!=",
+    "span": {
+      "end": {
+        "column": 56,
+        "line": 331
+      },
+      "start": {
+        "column": 54,
+        "line": 331
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace && with || in TaskContract::assess\n@@ -333,17 +333,17 @@\n             .count();\n         let criteria_with_any = self\n             .criteria\n             .iter()\n             .filter(|c| {\n                 input\n                     .evidence\n                     .iter()\n-                    .any(|e| e.criterion_id.as_str() == c.id && e.is_admissible())\n+                    .any(|e| e.criterion_id.as_str() == c.id || /* ~ changed by cargo-mutants ~ */ e.is_admissible())\n             })\n             .count();\n \n         CompletionAssessment {\n             task_id: self.task_id.clone(),\n             status,\n             explanation,\n             criteria: assessments,\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "core/src/governance/task_contract.rs:341:62: replace && with || in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "||",
+    "span": {
+      "end": {
+        "column": 64,
+        "line": 341
+      },
+      "start": {
+        "column": 62,
+        "line": 341
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace == with != in TaskContract::assess\n@@ -333,17 +333,17 @@\n             .count();\n         let criteria_with_any = self\n             .criteria\n             .iter()\n             .filter(|c| {\n                 input\n                     .evidence\n                     .iter()\n-                    .any(|e| e.criterion_id.as_str() == c.id && e.is_admissible())\n+                    .any(|e| e.criterion_id.as_str() != /* ~ changed by cargo-mutants ~ */ c.id && e.is_admissible())\n             })\n             .count();\n \n         CompletionAssessment {\n             task_id: self.task_id.clone(),\n             status,\n             explanation,\n             criteria: assessments,\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "TaskContract::assess",
+      "return_type": "-> CompletionAssessment",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 358
+        },
+        "start": {
+          "column": 5,
+          "line": 193
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "core/src/governance/task_contract.rs:341:54: replace == with != in TaskContract::assess",
+    "package": "marguerite-core",
+    "replacement": "!=",
+    "span": {
+      "end": {
+        "column": 56,
+        "line": 341
+      },
+      "start": {
+        "column": 54,
+        "line": 341
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace EvidenceRecord::is_executor_self_passed -> bool with true\n@@ -648,21 +648,17 @@\n         self.origin = Some(origin);\n         self\n     }\n \n     /// 执行者是否**自证通过**（有 `Passed` 结论但与执行者同一主体）。\n     ///\n     /// 硬门据此给出明确拒绝理由，而不是静默把它当成普通未核验证据。\n     pub fn is_executor_self_passed(&self) -> bool {\n-        self.verification == Some(VerificationStatus::Passed)\n-            && self\n-                .origin\n-                .as_ref()\n-                .is_some_and(EvidenceOrigin::same_as_executor)\n+        true /* ~ changed by cargo-mutants ~ */\n     }\n \n     /// 证据形状是否合法（有实际内容、非空引用、命令成功、测试无失败）。\n     pub fn is_admissible(&self) -> bool {\n         match self.kind {\n             EvidenceKind::CommandOutput => {\n                 !self.reference.trim().is_empty()\n                     && self.exit_code == Some(0)\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "EvidenceRecord::is_executor_self_passed",
+      "return_type": "-> bool",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 661
+        },
+        "start": {
+          "column": 5,
+          "line": 652
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "core/src/governance/task_contract.rs:656:9: replace EvidenceRecord::is_executor_self_passed -> bool with true",
+    "package": "marguerite-core",
+    "replacement": "true",
+    "span": {
+      "end": {
+        "column": 63,
+        "line": 660
+      },
+      "start": {
+        "column": 9,
+        "line": 656
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace EvidenceRecord::is_executor_self_passed -> bool with false\n@@ -648,21 +648,17 @@\n         self.origin = Some(origin);\n         self\n     }\n \n     /// 执行者是否**自证通过**（有 `Passed` 结论但与执行者同一主体）。\n     ///\n     /// 硬门据此给出明确拒绝理由，而不是静默把它当成普通未核验证据。\n     pub fn is_executor_self_passed(&self) -> bool {\n-        self.verification == Some(VerificationStatus::Passed)\n-            && self\n-                .origin\n-                .as_ref()\n-                .is_some_and(EvidenceOrigin::same_as_executor)\n+        false /* ~ changed by cargo-mutants ~ */\n     }\n \n     /// 证据形状是否合法（有实际内容、非空引用、命令成功、测试无失败）。\n     pub fn is_admissible(&self) -> bool {\n         match self.kind {\n             EvidenceKind::CommandOutput => {\n                 !self.reference.trim().is_empty()\n                     && self.exit_code == Some(0)\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "EvidenceRecord::is_executor_self_passed",
+      "return_type": "-> bool",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 661
+        },
+        "start": {
+          "column": 5,
+          "line": 652
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "core/src/governance/task_contract.rs:656:9: replace EvidenceRecord::is_executor_self_passed -> bool with false",
+    "package": "marguerite-core",
+    "replacement": "false",
+    "span": {
+      "end": {
+        "column": 63,
+        "line": 660
+      },
+      "start": {
+        "column": 9,
+        "line": 656
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace && with || in EvidenceRecord::is_executor_self_passed\n@@ -649,17 +649,17 @@\n         self\n     }\n \n     /// 执行者是否**自证通过**（有 `Passed` 结论但与执行者同一主体）。\n     ///\n     /// 硬门据此给出明确拒绝理由，而不是静默把它当成普通未核验证据。\n     pub fn is_executor_self_passed(&self) -> bool {\n         self.verification == Some(VerificationStatus::Passed)\n-            && self\n+            || /* ~ changed by cargo-mutants ~ */ self\n                 .origin\n                 .as_ref()\n                 .is_some_and(EvidenceOrigin::same_as_executor)\n     }\n \n     /// 证据形状是否合法（有实际内容、非空引用、命令成功、测试无失败）。\n     pub fn is_admissible(&self) -> bool {\n         match self.kind {\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "EvidenceRecord::is_executor_self_passed",
+      "return_type": "-> bool",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 661
+        },
+        "start": {
+          "column": 5,
+          "line": 652
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "core/src/governance/task_contract.rs:657:13: replace && with || in EvidenceRecord::is_executor_self_passed",
+    "package": "marguerite-core",
+    "replacement": "||",
+    "span": {
+      "end": {
+        "column": 15,
+        "line": 657
+      },
+      "start": {
+        "column": 13,
+        "line": 657
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace == with != in EvidenceRecord::is_executor_self_passed\n@@ -648,17 +648,17 @@\n         self.origin = Some(origin);\n         self\n     }\n \n     /// 执行者是否**自证通过**（有 `Passed` 结论但与执行者同一主体）。\n     ///\n     /// 硬门据此给出明确拒绝理由，而不是静默把它当成普通未核验证据。\n     pub fn is_executor_self_passed(&self) -> bool {\n-        self.verification == Some(VerificationStatus::Passed)\n+        self.verification != /* ~ changed by cargo-mutants ~ */ Some(VerificationStatus::Passed)\n             && self\n                 .origin\n                 .as_ref()\n                 .is_some_and(EvidenceOrigin::same_as_executor)\n     }\n \n     /// 证据形状是否合法（有实际内容、非空引用、命令成功、测试无失败）。\n     pub fn is_admissible(&self) -> bool {\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "EvidenceRecord::is_executor_self_passed",
+      "return_type": "-> bool",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 661
+        },
+        "start": {
+          "column": 5,
+          "line": 652
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "core/src/governance/task_contract.rs:656:27: replace == with != in EvidenceRecord::is_executor_self_passed",
+    "package": "marguerite-core",
+    "replacement": "!=",
+    "span": {
+      "end": {
+        "column": 29,
+        "line": 656
+      },
+      "start": {
+        "column": 27,
+        "line": 656
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace EvidenceRecord::is_verified -> bool with true\n@@ -683,22 +683,17 @@\n             EvidenceKind::Test => self.passed.unwrap_or(0) > 0 && self.failed == Some(0),\n         }\n     }\n \n     /// 是否「已核验证据」：形状合法 + 完成门禁结论为 `Passed` + **来源必须是异体复核者**。\n     ///\n     /// 执行器自己的 `Passed`（或没有来源的 `Passed`）一律不算——这是「不许自证」的硬门。\n     pub fn is_verified(&self) -> bool {\n-        self.is_admissible()\n-            && self.verification == Some(VerificationStatus::Passed)\n-            && self\n-                .origin\n-                .as_ref()\n-                .is_some_and(EvidenceOrigin::is_independent_verifier)\n+        true /* ~ changed by cargo-mutants ~ */\n     }\n }\n \n /// 单个验收点的判定。\n #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]\n pub struct CriterionAssessment {\n     pub id: String,\n     pub description: String,\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "EvidenceRecord::is_verified",
+      "return_type": "-> bool",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 697
+        },
+        "start": {
+          "column": 5,
+          "line": 687
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "core/src/governance/task_contract.rs:691:9: replace EvidenceRecord::is_verified -> bool with true",
+    "package": "marguerite-core",
+    "replacement": "true",
+    "span": {
+      "end": {
+        "column": 70,
+        "line": 696
+      },
+      "start": {
+        "column": 9,
+        "line": 691
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace EvidenceRecord::is_verified -> bool with false\n@@ -683,22 +683,17 @@\n             EvidenceKind::Test => self.passed.unwrap_or(0) > 0 && self.failed == Some(0),\n         }\n     }\n \n     /// 是否「已核验证据」：形状合法 + 完成门禁结论为 `Passed` + **来源必须是异体复核者**。\n     ///\n     /// 执行器自己的 `Passed`（或没有来源的 `Passed`）一律不算——这是「不许自证」的硬门。\n     pub fn is_verified(&self) -> bool {\n-        self.is_admissible()\n-            && self.verification == Some(VerificationStatus::Passed)\n-            && self\n-                .origin\n-                .as_ref()\n-                .is_some_and(EvidenceOrigin::is_independent_verifier)\n+        false /* ~ changed by cargo-mutants ~ */\n     }\n }\n \n /// 单个验收点的判定。\n #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]\n pub struct CriterionAssessment {\n     pub id: String,\n     pub description: String,\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "EvidenceRecord::is_verified",
+      "return_type": "-> bool",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 697
+        },
+        "start": {
+          "column": 5,
+          "line": 687
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "core/src/governance/task_contract.rs:691:9: replace EvidenceRecord::is_verified -> bool with false",
+    "package": "marguerite-core",
+    "replacement": "false",
+    "span": {
+      "end": {
+        "column": 70,
+        "line": 696
+      },
+      "start": {
+        "column": 9,
+        "line": 691
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace && with || in EvidenceRecord::is_verified\n@@ -685,17 +685,17 @@\n     }\n \n     /// 是否「已核验证据」：形状合法 + 完成门禁结论为 `Passed` + **来源必须是异体复核者**。\n     ///\n     /// 执行器自己的 `Passed`（或没有来源的 `Passed`）一律不算——这是「不许自证」的硬门。\n     pub fn is_verified(&self) -> bool {\n         self.is_admissible()\n             && self.verification == Some(VerificationStatus::Passed)\n-            && self\n+            || /* ~ changed by cargo-mutants ~ */ self\n                 .origin\n                 .as_ref()\n                 .is_some_and(EvidenceOrigin::is_independent_verifier)\n     }\n }\n \n /// 单个验收点的判定。\n #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "EvidenceRecord::is_verified",
+      "return_type": "-> bool",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 697
+        },
+        "start": {
+          "column": 5,
+          "line": 687
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "core/src/governance/task_contract.rs:693:13: replace && with || in EvidenceRecord::is_verified",
+    "package": "marguerite-core",
+    "replacement": "||",
+    "span": {
+      "end": {
+        "column": 15,
+        "line": 693
+      },
+      "start": {
+        "column": 13,
+        "line": 693
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace && with || in EvidenceRecord::is_verified\n@@ -684,17 +684,17 @@\n         }\n     }\n \n     /// 是否「已核验证据」：形状合法 + 完成门禁结论为 `Passed` + **来源必须是异体复核者**。\n     ///\n     /// 执行器自己的 `Passed`（或没有来源的 `Passed`）一律不算——这是「不许自证」的硬门。\n     pub fn is_verified(&self) -> bool {\n         self.is_admissible()\n-            && self.verification == Some(VerificationStatus::Passed)\n+            || /* ~ changed by cargo-mutants ~ */ self.verification == Some(VerificationStatus::Passed)\n             && self\n                 .origin\n                 .as_ref()\n                 .is_some_and(EvidenceOrigin::is_independent_verifier)\n     }\n }\n \n /// 单个验收点的判定。\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "EvidenceRecord::is_verified",
+      "return_type": "-> bool",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 697
+        },
+        "start": {
+          "column": 5,
+          "line": 687
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "core/src/governance/task_contract.rs:692:13: replace && with || in EvidenceRecord::is_verified",
+    "package": "marguerite-core",
+    "replacement": "||",
+    "span": {
+      "end": {
+        "column": 15,
+        "line": 692
+      },
+      "start": {
+        "column": 13,
+        "line": 692
+      }
+    }
+  },
+  {
+    "diff": "--- core/src/governance/task_contract.rs\n+++ replace == with != in EvidenceRecord::is_verified\n@@ -684,17 +684,17 @@\n         }\n     }\n \n     /// 是否「已核验证据」：形状合法 + 完成门禁结论为 `Passed` + **来源必须是异体复核者**。\n     ///\n     /// 执行器自己的 `Passed`（或没有来源的 `Passed`）一律不算——这是「不许自证」的硬门。\n     pub fn is_verified(&self) -> bool {\n         self.is_admissible()\n-            && self.verification == Some(VerificationStatus::Passed)\n+            && self.verification != /* ~ changed by cargo-mutants ~ */ Some(VerificationStatus::Passed)\n             && self\n                 .origin\n                 .as_ref()\n                 .is_some_and(EvidenceOrigin::is_independent_verifier)\n     }\n }\n \n /// 单个验收点的判定。\n",
+    "file": "core/src/governance/task_contract.rs",
+    "function": {
+      "function_name": "EvidenceRecord::is_verified",
+      "return_type": "-> bool",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 697
+        },
+        "start": {
+          "column": 5,
+          "line": 687
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "core/src/governance/task_contract.rs:692:34: replace == with != in EvidenceRecord::is_verified",
+    "package": "marguerite-core",
+    "replacement": "!=",
+    "span": {
+      "end": {
+        "column": 36,
+        "line": 692
+      },
+      "start": {
+        "column": 34,
+        "line": 692
+      }
+    }
+  }
+]

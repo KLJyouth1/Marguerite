@@ -78,3 +78,11 @@
 - 新：**49 → 6 级 UI（11/12/14/16/19/26）+ 1 个 42px 展示例外 = 7 个 CSS 字号值**；<11px UI 声明 0，1 套 `--fs-*` 家族。
 - 7 个 CSS 值逐项编号：① 11px（UI `--fs-2xs`）；② 12px（UI `--fs-xs`）；③ 14px（UI `--fs-sm`）；④ 16px（UI `--fs-md`）；⑤ 19px（UI `--fs-lg`）；⑥ 26px（UI `--fs-xl`）；⑦ 42px（启动页 wordmark 展示例外）。2.6 是 IslandView SVG 用户单位，不属于 CSS 字号，不计入这 7 项。
 - 关键取舍：13px → 12px（正文回到 12 下限）；15px → 16px（聊天正文不压低）；10–10.5px → 11px（次要文字抬到 11 下限）。42px 启动页 wordmark 保留为展示例外（boot gate 会重定向、无法稳定截图，不冒险压缩）。
+
+## 2026-11-13 复核：Nov-10 规范把字阶扩展到 9 值（门禁契约同步）
+
+本表是 Nov-3 P1-1 的收口快照（7 值）。其后 [`2026-11-10-reference-pattern-adoption.md`](../design/2026-11-10-reference-pattern-adoption.md) §2.2 新增 **L0 展示档 32px（仅 KPI 数字，`--fs-2xl`）**、§4.1 新增 **13px 密集表格档（仅表体，`--fs-table`）**，并在 [`pixel-prompts/00-foundations.md`](../design/pixel-prompts/00-foundations.md) §3.1 列为正式令牌、§8.1 实测落地（`.control-stat__value` 32px、表体 13px）。
+
+- 当前权威字阶 = 7 级 UI（11/12/14/16/19/26/**32**）+ **13**px 表格档 + 42px 展示例外 = **9 个 CSS 字号值**。本表 line 33/65 的「13→12、32→26」是 Nov-3 当时的取舍，已被 Nov-10 规范对这两个**角色受限**档位的新增决定取代（13 仅表体、32 仅 KPI，正文 floor 仍 14/12，禁散文/按钮）。
+- `check-design-authority.py` 的 `EXPECTED_FONT_SCALE` 此前停在 Nov-3 的 7 值，属契约漂移；2026-11-13 按「判据严于契约 + 安全方向」对齐到 9 值（cap/baseline 同步 7→9），逐项 exact-set 断言保持严格，任何增删仍判红。
+- 同轮把两处**游离值**修回字阶（不在任何规范内）：`ReasoningPart.vue` `.thinking-copy__err` 0.7rem(11.2px)→`--fs-2xs`(11)；`AgentWindowSummary.vue` `.agent-window__title` 20px→`--fs-lg`(19)。修后实测字阶恰为 11/12/13/14/16/19/26/32/42。

@@ -15,7 +15,7 @@
 2. `TaskKind` 确实只作用于思考档与预算：`model/thinking.rs:142-154` 定义五类，`gateway/chat.rs:827-838` 只用它升思考档，**不参与技能/工具/插件/MCP 选择**。
 3. 能力矩阵（`model/capability_matrix.rs`）本身是模型能力声明，**且明确未接生产路由**（`:38-40` 原文：「模块尚未接生产路由」）。不要把它当成已有的选择依据。
 4. 缓存账本里已经有「三种命中不得相加」的硬约束（`harness/decision_guard.rs:211-218`），但**没有把 `cache_identity` 与真实请求字节做一致性校验**（全仓仅 `model/pairing.rs` 7 处引用，见 §5.2）。
-5. 自动写插件：**只有第 2 步（静态检查）存在**（`plugins/manifest.rs:348-406`），其余四步未建；且插件体系当前是「声明式清单、无 entry、不能动态加载」（`plugins/adaptation.rs:1-13`）。
+5. 自动写插件：**只有第 2 步（静态检查）存在**（`plugins/manifest.rs` 的 `validate()`，`:815-869`），其余四步未建；且插件体系当前是「声明式清单、无 entry、不能动态加载」（`plugins/adaptation.rs:1-13`）。
 
 ---
 
@@ -56,7 +56,7 @@
 | 模型能力矩阵 → 路由 | `core/src/model/capability_matrix.rs:38-40` | **空壳** | 注释明确「尚未接生产路由」 |
 | 技能结构化描述 | `core/src/skills/registry.rs:50-78` | **半程** | 有 name/description/intent/tools/rating/uses；无 IO/副作用/成本 |
 | MCP 工具描述 | `core/src/mcp/registry.rs:128-135` | **半程** | 只有 name/description/source/server + input_schema（`:121-123`） |
-| 插件能力声明 | `core/src/plugins/manifest.rs:195` 起 | **半程** | 有 capabilities/permissions，但清单多无 entry |
+| 插件能力声明 | `core/src/plugins/manifest.rs:404` 起 | **半程** | 有 capabilities/permissions，但清单多无 entry |
 
 > 结论：现链路是「**有召回、弱约束、无选择、无理由**」。要补的不是「再加一个 router」，而是**给候选加结构化元数据**，并**把最终选择权交还模型、同时强制留痕**。
 
@@ -129,7 +129,7 @@ pub struct SideEffect {
 | `summary` | SKILL.md `description` | tool description | server `description` | manifest `description` |
 | `when_to_use` | frontmatter `intent`（已有，`skills/registry.rs:56-57`） | 关键词表 | 名称/描述分词 | manifest `capabilities` |
 | `inputs` | `prompt_template` 里的占位 | tool schema | `input_schema`（`mcp/registry.rs:121`） | manifest `parameters` |
-| `side_effect` | 保守推断 + 人工覆盖 | **需要新增标注**（当前没有） | 名称启发式 + 人工覆盖 | manifest `capabilities` 前缀（`fs.`/`exec.`/`net.`，见 `manifest.rs:348-352`） |
+| `side_effect` | 保守推断 + 人工覆盖 | **需要新增标注**（当前没有） | 名称启发式 + 人工覆盖 | manifest `capabilities` 前缀（`fs.`/`exec.`/`net.`，见 `manifest.rs:828-836`） |
 | `permissions` | 推断 | 同上 | 同上 | `Permission` 枚举 |
 | `cost` | 历史 `rating`/`uses` 冷启动 | 无 → 默认档 | 无 → 默认档 | 无 |
 | `failure_modes` | 无 → 空 | 无 → 从错误信息聚类 | 无 | 无 |
@@ -144,7 +144,7 @@ pub struct SideEffect {
 
 - 工具 description 改了但 schema 没变；
 - MCP server 升级后 `tools/list` 多了/少了字段；
-- 插件 manifest 声明了 `exec.` 但实际没有 entry（`manifest.rs:352` 的 `exec_without_decl` 是反过来的检查，需要补正向）。
+- 插件 manifest 声明了 `exec.` 但实际没有 entry（`manifest.rs:861` 的 `exec_without_decl` 是反过来的检查，需要补正向）。
 
 ---
 
@@ -327,19 +327,21 @@ pub struct CacheKeyAudit {
 | 步 | 动作 | 拒绝条件 | 现有可用件 |
 |---|---|---|---|
 | 1 生成 | 模型产出 `plugin.json` + 代码/`SKILL.md`，写到 `staging/`（**不落插件目录**） | 产物不可解析；无 `capabilities`；无样例输入 | 无 |
-| 2 静态检查 | manifest 校验 + 代码静态检查 | 命中 `manifest.undeclared_side_effect` / `manifest.empty_shell` / `manifest.exec_without_decl` / `manifest.malformed_permission`；schema 不可解析；硬编码密钥；声明 `net.`/`exec.` 但代码里出现未声明的外部调用 | **已有**：`plugins/manifest.rs:348-406` |
+| 2 静态检查 | manifest 校验 + 代码静态检查 | 命中 `manifest.hot_without_entry` / `manifest.undeclared_side_effect` / `manifest.empty_shell` / `manifest.exec_without_decl`；schema 不可解析；硬编码密钥；声明 `net.`/`exec.` 但代码里出现未声明的外部调用 | **已有**：`plugins/manifest.rs` 的 `validate()`（`:815-869`） |
 | 3 沙箱试跑 | 最小权限 profile（只读 FS、无网、无 secret）跑样例输入 | 超时；崩溃；越权访问；输出不符合声明的 `outputs` schema；副作用超出 `side_effect` 声明 | 无（需新建） |
 | 4 人工确认 | 展示 diff + 权限清单 + 试跑证据 | 人不确认；权限清单与能力声明不一致 | 无 |
 | 5 入库 | 写 manifest + `source_hash`，注册进能力索引，标 `enabled:false` | `source_hash` 冲突；与现有 id 重名；灰度失败率超阈值 | 无 |
 
 ### 6.2 每一步的判定细节
 
-**步 2（唯一已存在的）**：`PluginManifest::validate`（`manifest.rs:353`）已实现四条诊断：
+**步 2（唯一已存在的）**：`PluginManifest::validate`（`manifest.rs:815`）已实现四条诊断：
 
-- `undeclared_side_effect`（`:376`）：`capabilities` 出现 `fs.`/`exec.`/`net.` 前缀但未声明对应权限；
-- `empty_shell`（`:389`）：capabilities/hooks/slash_commands/subagents 全空；
-- `exec_without_decl`（`:406`）：声明了 `Permission::Exec` 却无任何 `exec.` 能力；
-- `malformed_permission`。
+- `hot_without_entry`（`:821`）：`activation == hot` 却未声明 `entry`；
+- `undeclared_side_effect`（`:838`）：`capabilities` 出现 `fs.`/`exec.`/`net.` 前缀但未声明对应权限；
+- `empty_shell`（`:847`）：`CONTENT_FIELDS`（`capabilities`/`hooks`/`slash_commands`/`subagents`/`skills`/`events`/`mcp`）全空。
+  口径与门禁 `plugin_manifest_gate::manifests_are_self_consistent` 共用 `declares_content()`；
+  `entry`/`activation`/`permissions`/`dependencies`/`capability_models` 属实现与约束，**不计**为能力块；
+- `exec_without_decl`（`:861`）：声明了 `Permission::Exec` 却无任何 `exec.` 能力。
 
 **缺口**：这四条是「清单自洽」检查，**不检查代码**。步 2 还必须补：
 
@@ -391,7 +393,7 @@ timeout: 30s
 | 前缀稳定性 | `context/optimize.rs:36/71`、`cache/mod.rs:711` | 已有可用 |
 | `cache_identity` 一致性审计 | `model/pairing.rs:166`（无比对） | 未建 |
 | 命中分层账本 | `harness/decision_guard.rs:211-218`（枚举已有） | 半程 |
-| 插件静态检查 | `plugins/manifest.rs:348-406` | 已有可用（仅清单自洽） |
+| 插件静态检查 | `plugins/manifest.rs:815-869` | 已有可用（仅清单自洽） |
 | 插件生成/沙箱/确认/入库 | — | 未建 |
 
 ---

@@ -64,7 +64,7 @@
 **非目标（本轮不做，明确划线）**：
 
 1. 不接真实 PSP、不产生真实订单结算（只给契约与账本）。
-2. 不新增生产官网页面、不改导航计数（只交付独立原型页 `website/console.prototype.html`）。理由：并行会话正在改官网且门禁断言已漂移，改生产页会造成互相踩踏。
+2. 不新增生产官网页面、不改导航计数（只交付独立原型页 `prototypes/console.prototype.html`）。理由：并行会话正在改官网且门禁断言已漂移，改生产页会造成互相踩踏。
 3. 不接线 `core/src/model/prompt_cache_audit.rs` 运行时。上一轮独立评审已裁定「下一轮 P0 第一件事必须是它」，本轮不抢跑、也不再延后，见 §18 D10。
 4. 不实现公共 EDG 社区库与 SSR 赛马流水线（依赖 P2 验证能力）。
 
@@ -275,7 +275,7 @@ scripts/
 ├── check_quality_gate.py                       # 静态守卫：禁止摘 verifier
 └── bench/quality_reuse_bench.py                # 合成轨迹基准
 
-website/console.prototype.html                  # 独立原型页，不进主站导航
+prototypes/console.prototype.html                  # 独立原型页，不进主站导航
 ```
 
 ---

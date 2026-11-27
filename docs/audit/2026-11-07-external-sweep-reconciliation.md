@@ -1,6 +1,6 @@
 # 2026-11-07 外部全仓排查对账（只读）
 
-> 对账对象：`docs/audit/2026-11-07-full-problem-sweep.md`（文件时间 11:46）。
+> 对账对象：`docs/audit/2026-11-09-full-problem-sweep.md`（原 2026-11-07 版已合并至 11-09 版）。
 >
 > 本轮只使用已经取得的报告、三份既有台账、只读 Git 状态/差异、当前源码、ZIP 内容与哈希证据。
 > 未运行 cargo / npm / pytest / verify.sh，未执行 checkout / restore / stash / commit。

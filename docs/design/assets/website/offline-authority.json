@@ -1,46 +1,130 @@
 {
   "offline": true,
+  "offlineMethod": "context.setOffline(true) after same-origin HTTP load; no file:// page",
   "viewport": [
     390,
     844
   ],
   "requests": [
     {
-      "url": "file:///D:/Downloads/Marguerite/website/index.html",
-      "resourceType": "document"
+      "url": "http://127.0.0.1:56623/index.html",
+      "resourceType": "document",
+      "phase": "initial"
     },
     {
-      "url": "file:///D:/Downloads/Marguerite/website/styles.css",
-      "resourceType": "stylesheet"
+      "url": "http://127.0.0.1:56623/styles.css",
+      "resourceType": "stylesheet",
+      "phase": "initial"
     },
     {
-      "url": "file:///D:/Downloads/Marguerite/website/main.js",
-      "resourceType": "script"
+      "url": "http://127.0.0.1:56623/assets/nav/nav.css",
+      "resourceType": "stylesheet",
+      "phase": "initial"
     },
     {
-      "url": "file:///D:/Downloads/Marguerite/website/assets/brand/logo-mark.svg",
-      "resourceType": "image"
+      "url": "http://127.0.0.1:56623/assets/video/splash-poster.jpg",
+      "resourceType": "image",
+      "phase": "initial"
     },
     {
-      "url": "file:///D:/Downloads/Marguerite/website/assets/ui/evidence-chat.png",
-      "resourceType": "image"
+      "url": "http://127.0.0.1:56623/assets/brand/svg/marguerite-logo-horizontal-dark.svg",
+      "resourceType": "image",
+      "phase": "initial"
+    },
+    {
+      "url": "http://127.0.0.1:56623/assets/video/hero-poster.jpg",
+      "resourceType": "image",
+      "phase": "initial"
+    },
+    {
+      "url": "http://127.0.0.1:56623/assets/cases/pelican-04-give-back.webp",
+      "resourceType": "image",
+      "phase": "initial"
+    },
+    {
+      "url": "http://127.0.0.1:56623/pricing.js",
+      "resourceType": "script",
+      "phase": "initial"
+    },
+    {
+      "url": "http://127.0.0.1:56623/motion.js",
+      "resourceType": "script",
+      "phase": "initial"
+    },
+    {
+      "url": "http://127.0.0.1:56623/main.js",
+      "resourceType": "script",
+      "phase": "initial"
+    },
+    {
+      "url": "http://127.0.0.1:56623/assets/brand/quantum/quantum-mark.js",
+      "resourceType": "script",
+      "phase": "initial"
+    },
+    {
+      "url": "http://127.0.0.1:56623/assets/brand-bloom.js",
+      "resourceType": "script",
+      "phase": "initial"
+    },
+    {
+      "url": "http://127.0.0.1:56623/assets/nav/nav.js",
+      "resourceType": "script",
+      "phase": "initial"
+    },
+    {
+      "url": "http://127.0.0.1:56623/assets/ui/chat.webp",
+      "resourceType": "image",
+      "phase": "initial"
+    },
+    {
+      "url": "http://127.0.0.1:56623/assets/ui/settings.webp",
+      "resourceType": "image",
+      "phase": "initial"
+    },
+    {
+      "url": "http://127.0.0.1:56623/assets/ui/pet.webp",
+      "resourceType": "image",
+      "phase": "initial"
+    },
+    {
+      "url": "http://127.0.0.1:56623/assets/cases/pelican-01-ride.webp",
+      "resourceType": "image",
+      "phase": "initial"
+    },
+    {
+      "url": "http://127.0.0.1:56623/assets/video/splash.mp4",
+      "resourceType": "media",
+      "phase": "initial"
+    },
+    {
+      "url": "http://127.0.0.1:56623/assets/video/clip-promo-bg.mp4",
+      "resourceType": "media",
+      "phase": "initial"
+    },
+    {
+      "url": "http://127.0.0.1:56623/api/health",
+      "resourceType": "fetch",
+      "phase": "initial"
+    },
+    {
+      "url": "http://127.0.0.1:56623/assets/brand/svg/marguerite-mark-dark.svg",
+      "resourceType": "image",
+      "phase": "initial"
     }
   ],
   "externalRequests": [],
-  "requestCount": 5,
-  "localAssets": {
-    "logoLoaded": true,
-    "localFontFallback": true,
-    "fontFamily": "\"PingFang SC\", \"Microsoft YaHei\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
-    "fontRequests": 0
-  },
+  "externalAfterOffline": [],
+  "externalSucceeded": [],
+  "requestCount": 21,
+  "navigatorOnLine": false,
   "introInitiallyPresent": true,
   "introExited": true,
-  "firstFrameMs": 531.4,
-  "interactiveMs": 35.3,
-  "lcpMs": 544,
+  "lcpMs": 808,
   "cls": 0,
   "overflowX": false,
+  "bodyOverflowY": "auto",
   "consoleErrors": [],
+  "environmentalErrors": [],
+  "httpErrors": [],
   "pass": true
 }

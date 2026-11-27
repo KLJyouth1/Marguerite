@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marguerite APP · 新版视觉高保真原型（macaron）</title>
+<!--
+  独立运行原型：双击即可打开，无构建、无路由接线。
+  令牌值快照自 webui/src/themes/macaron/tokens.css（2026-11-17）；
+  单一真源仍是 tokens.css / world.css，本文件只做还原度对照。
+  资产相对路径指向 webui/public/brand/（仓库内离线可用）。
+-->
+<style>
+  :root {
+    /* ── macaron L1 色档快照（WCAG 已校验，勿改） ── */
+    --bg: #f5f1ea;
+    --bg-surface: #fbf8f3;
+    --bg-elevated: #ffffff;
+    --text: #3b3a36;
+    --text-muted: #6a675f;
+    --accent: #436c9b;
+    --accent-secondary: #8a5d2c;
+    --ok: #276b4e;
+    --ok-fill: #4e9668;
+    --border: #e3dcd1;
+    --shadow-color: rgba(96, 80, 52, 0.14);
+    /* ── 结构身份快照 ── */
+    --radius-control: 14px;
+    --radius-card: 24px;
+    --radius-panel: 28px;
+    --radius-pill: 999px;
+    --font-display: ui-rounded, 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', 'Quicksand', 'Comfortaa', 'Noto Sans SC', system-ui, sans-serif;
+    --dur-fast: 190ms;
+    --dur-base: 320ms;
+    --ease-standard: cubic-bezier(.22, 1, .36, 1);
+    /* ── 玻璃参数快照 ── */
+    --glass-blur: 28px;
+    --glass-saturate: 160%;
+    --glass-tint: 10%;
+    --glass-scrim-surface: 92%;
+    --glass-edge: 42%;
+    --glass-sheen: 22%;
+    /* ── APP 新版视觉令牌快照（--app-*） ── */
+    --app-sky: #aecde8;
+    --app-lavender: #c9b9e6;
+    --app-sand: #e6d3b3;
+    --app-cream: #f5f1ea;
+    --app-mist: #dce9f5;
+    --app-gradient: linear-gradient(168deg,
+      var(--app-sky) 0%,
+      color-mix(in srgb, var(--app-lavender) 42%, var(--app-mist)) 34%,
+      var(--app-cream) 68%,
+      color-mix(in srgb, var(--app-sand) 55%, var(--app-cream)) 100%);
+    --app-iris-mint: #bfe3d2;
+    --app-iris-pink: #ecc9d8;
+    --app-avatar-ring: conic-gradient(from 210deg,
+      var(--app-sky), var(--app-lavender), var(--app-iris-mint),
+      var(--app-sand), var(--app-iris-pink), var(--app-sky));
+    --app-avatar-ring-width: 3px;
+    --app-avatar-gap: 2px;
+    --app-avatar-size: 72px;
+    --app-pill-bg: #ffffff;
+    --app-pill-ink: var(--text);
+    --app-pill-height: 48px;
+    --app-pill-pad-x: 24px;
+    --app-pill-shadow: 0 1px 2px rgba(96, 80, 52, 0.08), 0 10px 24px -12px rgba(96, 80, 52, 0.18);
+    --app-pill-shadow-hover: 0 2px 4px rgba(96, 80, 52, 0.10), 0 16px 32px -14px rgba(96, 80, 52, 0.24);
+    --app-icon-line: 1.5px;
+    --app-icon-size: 24px;
+    --app-icon-ink: var(--accent);
+    --app-dock-radius: var(--radius-pill);
+    --app-dock-blur: 24px;
+    --app-dock-scrim: 68%;
+    --app-dock-edge: 55%;
+    --app-dock-height: 64px;
+    --app-dock-inset: 16px;
+    --app-dock-item: 48px;
+    --app-dock-shadow: 0 18px 40px -18px rgba(96, 80, 52, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { min-height: 100%; }
+  body {
+    font-family: var(--font-display);
+    color: var(--text);
+    background: var(--bg);
+    display: grid;
+    place-items: center;
+    padding: 48px 24px;
+    position: relative;
+    overflow-x: hidden;
+  }
+  /* 展示页底：hero 资产做大面积柔光背景（虚化 + 低不透明），手机本体仍用纯令牌渐变 */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: -40px;
+    background: url('../../../webui/public/brand/marguerite-app-hero.png') center / cover no-repeat;
+    filter: blur(28px) saturate(1.05);
+    opacity: .38;
+    z-index: -2;
+  }
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: linear-gradient(180deg,
+      color-mix(in srgb, var(--app-sky) 24%, transparent) 0%,
+      color-mix(in srgb, var(--app-cream) 78%, transparent) 60%,
+      color-mix(in srgb, var(--app-sand) 40%, transparent) 100%);
+    z-index: -1;
+  }
+
+  .showcase {
+    display: flex;
+    gap: 40px;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  /* ── 手机壳：白色圆角 bezel + 纸感柔投影 ── */
+  .phone {
+    width: 390px;
+    height: 844px;
+    flex: 0 0 auto;
+    background: var(--bg-elevated);
+    border-radius: 54px;
+    padding: 10px;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, .9),
+      0 0 0 1px var(--border),
+      0 24px 48px -12px rgba(96, 80, 52, .20),
+      0 48px 80px -24px rgba(96, 80, 52, .22);
+  }
+  .screen {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 44px;
+    overflow: hidden;
+    background:
+      radial-gradient(72% 40% at 18% 0%, color-mix(in srgb, var(--app-sky) 55%, transparent) 0%, transparent 64%),
+      radial-gradient(80% 44% at 86% 96%, color-mix(in srgb, var(--app-sand) 46%, transparent) 0%, transparent 66%),
+      radial-gradient(90% 50% at 50% 112%, color-mix(in srgb, var(--app-lavender) 34%, transparent) 0%, transparent 72%),
+      var(--app-gradient);
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* 状态栏 */
+  .statusbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 28px 6px;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: .02em;
+    color: var(--text);
+  }
+  .statusbar .sicons { display: flex; gap: 6px; align-items: center; color: var(--text); }
+
+  .app-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px 20px calc(var(--app-dock-height) + var(--app-dock-inset) + 24px);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    scrollbar-width: none;
+  }
+  .app-body::-webkit-scrollbar { display: none; }
+
+  /* 头部：虹彩头像 + 问候 */
+  .app-header { display: flex; align-items: center; gap: 14px; padding: 6px 2px 2px; }
+  .app-avatar {
+    width: var(--app-avatar-size);
+    height: var(--app-avatar-size);
+    flex: 0 0 auto;
+    padding: var(--app-avatar-ring-width);
+    border-radius: 50%;
+    background: var(--app-avatar-ring);
+    box-shadow: 0 10px 24px -12px var(--shadow-color);
+  }
+  .app-avatar img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+    border: var(--app-avatar-gap) solid var(--bg-elevated);
+    background: color-mix(in srgb, var(--app-lavender) 30%, var(--bg-surface));
+  }
+  .greet { flex: 1; min-width: 0; }
+  .greet .hi { font-size: 13px; color: var(--text-muted); letter-spacing: .04em; }
+  .greet .name { font-size: 22px; font-weight: 700; letter-spacing: -.01em; line-height: 1.25; }
+  .icon-btn {
+    width: 44px; height: 44px;
+    flex: 0 0 auto;
+    display: grid; place-items: center;
+    border-radius: 50%;
+    border: 1px solid color-mix(in srgb, var(--bg-elevated) var(--glass-edge), transparent);
+    background: color-mix(in srgb, var(--bg-elevated) 62%, transparent);
+    -webkit-backdrop-filter: blur(16px) saturate(var(--glass-saturate));
+    backdrop-filter: blur(16px) saturate(var(--glass-saturate));
+    color: var(--app-icon-ink);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6);
+    cursor: pointer;
+  }
+
+  /* thin-line 图标统一纪律 */
+  .app-icon { width: var(--app-icon-size); height: var(--app-icon-size); color: var(--app-icon-ink); }
+  .app-icon svg, svg.app-icon {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: var(--app-icon-line);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* 白玻璃大圆角卡（world.css §4 配方） */
+  .glass-card {
+    position: relative;
+    border-radius: var(--radius-card);
+    border: 1px solid color-mix(in srgb, var(--bg-elevated) calc(var(--glass-edge) * .85), transparent);
+    background:
+      radial-gradient(120% 90% at 6% -8%, color-mix(in srgb, var(--bg-elevated) var(--glass-sheen), transparent) 0%, transparent 44%),
+      radial-gradient(110% 80% at 104% 108%, color-mix(in srgb, var(--accent) calc(var(--glass-sheen) * .5), transparent) 0%, transparent 46%),
+      color-mix(in srgb, var(--bg-elevated) calc(var(--glass-tint) + 2%),
+        color-mix(in srgb, var(--bg-surface) var(--glass-scrim-surface), transparent));
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--bg-elevated) 60%, transparent),
+      inset 0 -1px 0 color-mix(in srgb, var(--bg) 45%, transparent),
+      0 22px 48px -30px var(--shadow-color);
+    padding: 22px;
+  }
+
+  .balance .label { font-size: 13px; color: var(--text-muted); letter-spacing: .06em; }
+  .balance .amount {
+    font-size: 36px; font-weight: 700; letter-spacing: -.02em;
+    font-variant-numeric: tabular-nums;
+    margin-top: 6px;
+  }
+  .balance .delta {
+    display: inline-flex; align-items: center; gap: 6px;
+    margin-top: 8px;
+    font-size: 12px; font-weight: 600;
+    color: var(--ok);
+    background: color-mix(in srgb, var(--ok-fill) 16%, transparent);
+    border-radius: var(--radius-pill);
+    padding: 4px 12px;
+  }
+  .pill-row { display: flex; gap: 10px; margin-top: 18px; }
+  .app-pill {
+    flex: 1;
+    min-height: var(--app-pill-height);
+    padding-inline: var(--app-pill-pad-x);
+    border-radius: var(--radius-pill);
+    border: 1px solid color-mix(in srgb, var(--bg-elevated) var(--glass-edge), transparent);
+    background: var(--app-pill-bg);
+    color: var(--app-pill-ink);
+    font-family: inherit;
+    font-size: 15px; font-weight: 600;
+    box-shadow: var(--app-pill-shadow);
+    cursor: pointer;
+    transition: transform var(--dur-fast) var(--ease-standard), box-shadow var(--dur-fast) var(--ease-standard);
+  }
+  .app-pill:hover { transform: translateY(-1px); box-shadow: var(--app-pill-shadow-hover); }
+  .app-pill:active { transform: translateY(1px); }
+  .app-pill--ghost {
+    background: color-mix(in srgb, var(--bg-elevated) 58%, transparent);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--bg-elevated) 60%, transparent);
+    color: var(--accent);
+  }
+
+  /* 快捷动作：四片薄白玻璃 + thin-line 图标 */
+  .quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .quick .tile {
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    padding: 14px 6px 12px;
+    border-radius: 20px;
+    border: 1px solid color-mix(in srgb, var(--bg-elevated) calc(var(--glass-edge) * .8), transparent);
+    background: color-mix(in srgb, var(--bg-elevated) 56%, transparent);
+    -webkit-backdrop-filter: blur(16px) saturate(var(--glass-saturate));
+    backdrop-filter: blur(16px) saturate(var(--glass-saturate));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 10px 24px -18px var(--shadow-color);
+    font-size: 12px; color: var(--text-muted);
+    cursor: pointer;
+    transition: transform var(--dur-fast) var(--ease-standard);
+  }
+  .quick .tile:hover { transform: translateY(-2px); }
+
+  /* 助手建议卡 */
+  .assist { display: flex; gap: 14px; align-items: center; }
+  .assist .daisy { flex: 0 0 auto; width: 44px; height: 44px; color: var(--accent-secondary); }
+  .assist .txt { flex: 1; min-width: 0; }
+  .assist .txt b { display: block; font-size: 15px; font-weight: 600; }
+  .assist .txt span { font-size: 12.5px; color: var(--text-muted); line-height: 1.6; }
+  .assist .app-pill { flex: 0 0 auto; min-height: 40px; padding-inline: 18px; font-size: 13px; }
+
+  /* 底部悬浮磨砂 dock */
+  .app-dock {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: var(--app-dock-inset);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: var(--app-dock-height);
+    padding-inline: 10px;
+    border-radius: var(--app-dock-radius);
+    border: 1px solid color-mix(in srgb, var(--bg-elevated) var(--app-dock-edge), transparent);
+    background:
+      linear-gradient(180deg,
+        color-mix(in srgb, var(--bg-elevated) calc(var(--glass-tint) + 6%), transparent) 0%,
+        color-mix(in srgb, var(--bg-elevated) var(--glass-tint), transparent) 100%),
+      color-mix(in srgb, var(--bg-surface) var(--app-dock-scrim), transparent);
+    -webkit-backdrop-filter: blur(var(--app-dock-blur)) saturate(var(--glass-saturate));
+    backdrop-filter: blur(var(--app-dock-blur)) saturate(var(--glass-saturate));
+    box-shadow: var(--app-dock-shadow);
+  }
+  .app-dock__item {
+    display: grid; place-items: center;
+    width: var(--app-dock-item); height: var(--app-dock-item);
+    border-radius: 50%;
+    border: 0;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: background-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
+  }
+  .app-dock__item .app-icon { color: inherit; }
+  .app-dock__item.is-active {
+    background: var(--app-pill-bg);
+    color: var(--accent);
+    box-shadow: var(--app-pill-shadow);
+  }
+
+  /* ── 侧栏：资产与令牌对照（设计交付说明，非产品 UI） ── */
+  .notes {
+    width: 320px;
+    flex: 0 1 320px;
+    border-radius: var(--radius-panel);
+    border: 1px solid color-mix(in srgb, var(--bg-elevated) var(--glass-edge), transparent);
+    background: color-mix(in srgb, var(--bg-surface) 88%, transparent);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    box-shadow: 0 22px 48px -30px var(--shadow-color);
+    padding: 24px;
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .notes h1 { font-size: 19px; font-weight: 700; letter-spacing: -.01em; }
+  .notes .badge {
+    align-self: flex-start;
+    font-size: 11px; font-weight: 600; letter-spacing: .06em;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    border-radius: var(--radius-pill);
+    padding: 4px 12px;
+  }
+  .notes p { font-size: 12.5px; color: var(--text-muted); line-height: 1.7; }
+  .asset { display: flex; gap: 12px; align-items: center; }
+  .asset img {
+    width: 64px; height: 64px; object-fit: cover;
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    background: var(--bg-elevated);
+  }
+  .asset .cap { font-size: 12px; color: var(--text-muted); line-height: 1.55; }
+  .asset .cap b { display: block; color: var(--text); font-size: 12.5px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 11px; color: var(--text-muted);
+    border: 1px solid var(--border);
+    background: var(--bg-elevated);
+    border-radius: var(--radius-pill);
+    padding: 4px 10px;
+  }
+  .chip i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .app-pill:hover, .quick .tile:hover { transform: none; }
+  }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .glass-card, .app-dock, .notes { background: color-mix(in srgb, var(--bg-surface) 94%, transparent); }
+  }
+</style>
+</head>
+<body>
+  <div class="showcase">
+    <!-- 手机高保真 mockup -->
+    <div class="phone" role="img" aria-label="Marguerite APP 首页高保真原型">
+      <div class="screen">
+        <div class="statusbar">
+          <span>9:41</span>
+          <span class="sicons">
+            <svg class="app-icon" style="width:17px;height:17px;color:inherit" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18v-3M9 18v-6M14 18V9M19 18V5"/></svg>
+            <svg class="app-icon" style="width:17px;height:17px;color:inherit" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9c5-4.5 13-4.5 18 0M6.5 12.5c3.2-2.8 7.8-2.8 11 0M10 16c1.2-1 2.8-1 4 0"/><circle cx="12" cy="19" r="1"/></svg>
+            <svg class="app-icon" style="width:20px;height:20px;color:inherit" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="8" width="17" height="8" rx="2.5"/><path d="M22 11v2"/><rect x="5" y="10.5" width="10" height="3" rx="1"/></svg>
+          </span>
+        </div>
+
+        <div class="app-body">
+          <header class="app-header">
+            <div class="app-avatar">
+              <img src="../../../webui/public/brand/marguerite-avatar-iridescent.png" alt="玛格丽特公主虹彩头像">
+            </div>
+            <div class="greet">
+              <div class="hi">早上好 · 晨雾晴</div>
+              <div class="name">Marguerite</div>
+            </div>
+            <button class="icon-btn" type="button" aria-label="通知">
+              <svg class="app-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2.5H4.5L6 16Z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/></svg>
+            </button>
+          </header>
+
+          <section class="glass-card balance">
+            <div class="label">总资产 · CNY</div>
+            <div class="amount">¥ 128,560.00</div>
+            <span class="delta">
+              <svg class="app-icon" style="width:14px;height:14px;color:inherit" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l6-6 4 4 6-7"/><path d="M15 8h5v5"/></svg>
+              本月 +2.4%
+            </span>
+            <div class="pill-row">
+              <button class="app-pill" type="button">转入</button>
+              <button class="app-pill" type="button">转出</button>
+              <button class="app-pill app-pill--ghost" type="button">明细</button>
+            </div>
+          </section>
+
+          <nav class="quick" aria-label="快捷动作">
+            <button class="tile" type="button">
+              <svg class="app-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10h10M7 14h6"/><rect x="3.5" y="5.5" width="17" height="13" rx="3"/></svg>
+              账单
+            </button>
+            <button class="tile" type="button">
+              <svg class="app-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9M10 19V5M16 19v-8M21 19H3"/></svg>
+              预算
+            </button>
+            <button class="tile" type="button">
+              <svg class="app-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l1.8 4.6L18.5 10l-4.7 1.4L12 16l-1.8-4.6L5.5 10l4.7-1.4L12 4Z"/><path d="M18.5 16.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2Z"/></svg>
+              助手
+            </button>
+            <button class="tile" type="button">
+              <svg class="app-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="3"/><path d="M8 10V7.5a4 4 0 0 1 8 0V10"/><circle cx="12" cy="15" r="1.4"/></svg>
+              安全
+            </button>
+          </nav>
+
+          <section class="glass-card assist">
+            <svg class="daisy app-icon" style="width:44px;height:44px" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="10" r="2.2"/>
+              <path d="M12 3.2c1.5 1.6 1.5 3.4 0 4.6-1.5-1.2-1.5-3 0-4.6ZM17.8 6.6c-.4 2.1-1.9 3.2-3.8 2.9.3-1.9 1.8-3 3.8-2.9ZM18.6 12.6c-2 1-3.8.6-4.6-1.1 1.6-1.1 3.4-.7 4.6 1.1ZM6.2 6.6c2-.1 3.5 1 3.8 2.9-1.9.3-3.4-.8-3.8-2.9ZM5.4 12.6c1.2-1.8 3-2.2 4.6-1.1-.8 1.7-2.6 2.1-4.6 1.1Z"/>
+              <path d="M12 12.4V21M12 17c-2.4-.4-3.8-1.8-4.2-4 2.4.4 3.8 1.8 4.2 4Z"/>
+            </svg>
+            <div class="txt">
+              <b>本周支出已整理好</b>
+              <span>餐饮比上周少 12%，订阅有 1 笔待续费。</span>
+            </div>
+            <button class="app-pill app-pill--ghost" type="button">查看</button>
+          </section>
+        </div>
+
+        <nav class="app-dock" aria-label="主导航">
+          <button class="app-dock__item is-active" type="button" aria-label="首页" aria-current="page">
+            <svg class="app-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7"/><path d="M6.5 9.5V19h11V9.5"/><path d="M10 19v-5h4v5"/></svg>
+          </button>
+          <button class="app-dock__item" type="button" aria-label="对话">
+            <svg class="app-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H9l-5 4V6.5Z"/><path d="M8.5 9h7M8.5 12.5h4.5"/></svg>
+          </button>
+          <button class="app-dock__item" type="button" aria-label="钱包">
+            <svg class="app-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="6" width="17" height="13" rx="3"/><path d="M3.5 10h17"/><circle cx="16.5" cy="14.5" r="1.2"/></svg>
+          </button>
+          <button class="app-dock__item" type="button" aria-label="我的">
+            <svg class="app-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg>
+          </button>
+        </nav>
+      </div>
+    </div>
+
+    <!-- 设计交付说明 -->
+    <aside class="notes">
+      <span class="badge">原型 · 未接线产品路由</span>
+      <h1>玛格丽特 APP · 新版视觉</h1>
+      <p>soft sky-blue → warm beige cream 渐变 / 磨砂白玻璃 / 大圆角卡 / 暖纸感柔投影 / 白 pill / thin-line 1.5px / 悬浮磨砂 dock / 虹彩头像。令牌单一真源：<code>webui/src/themes/macaron/tokens.css</code>。</p>
+      <div class="asset">
+        <img src="../../../webui/public/brand/marguerite-avatar-iridescent.png" alt="虹彩头像资产">
+        <div class="cap"><b>circular iridescent avatar</b>brand/marguerite-avatar-iridescent.png</div>
+      </div>
+      <div class="asset">
+        <img src="../../../webui/public/brand/marguerite-app-hero.png" alt="首页 hero 插画资产">
+        <div class="cap"><b>home hero illustration</b>brand/marguerite-app-hero.png</div>
+      </div>
+      <div class="asset">
+        <img src="../../../webui/public/brand/marguerite-thinline-icon-sheet.png" alt="thin-line 图标参考表">
+        <div class="cap"><b>thin-line icon sheet</b>brand/marguerite-thinline-icon-sheet.png</div>
+      </div>
+      <div class="chips">
+        <span class="chip"><i style="background:#aecde8"></i>--app-sky</span>
+        <span class="chip"><i style="background:#c9b9e6"></i>--app-lavender</span>
+        <span class="chip"><i style="background:#e6d3b3"></i>--app-sand</span>
+        <span class="chip"><i style="background:#f5f1ea"></i>--app-cream</span>
+        <span class="chip"><i style="background:conic-gradient(from 210deg,#aecde8,#c9b9e6,#bfe3d2,#e6d3b3,#ecc9d8,#aecde8)"></i>avatar ring</span>
+        <span class="chip">stroke 1.5px</span>
+        <span class="chip">dock blur 24px</span>
+      </div>
+      <p>规范与 Do/Don't 见同目录 DESIGN.md。资产右下角含生成器水印，生产使用前需裁切或重导出。</p>
+    </aside>
+  </div>
+</body>
+</html>

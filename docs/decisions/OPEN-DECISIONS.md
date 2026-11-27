@@ -120,6 +120,43 @@
 
 **另需主控裁决（独立评审 D2，2026-11-06 23:05 追加）**：本轮新增的 `scripts/check_wiring_claims.py`、`scripts/calibrate_quality_gate.py`、`scripts/check_quality_gate.py`、`scripts/verify_multitenant_ddl.py` **均未接入 `scripts/verify.sh` 的任何模式**，当前靠一次性人工执行，把声明改回去时 `--all` 全绿也不会发现。是否接入共享门禁、或以「新增 H 轴」方式并入 `audit-wiring.py` 棘轮（会改 `RATCHET_KEYS` 与 `--update-baseline` payload），属共享门禁变更，需主控裁决；裁决前不得把守卫称作「持续生效的硬闸」。见 `docs/audit/2026-11-06-measurement-gap-register.md` G9。
 
+## 待裁决：插件展示元数据 `interface` 块（2026-11-12 新增）
+
+> 状态：**待裁决（本轮明确不做）**。裁决理由：`marguerite.harness/v1` 没有展示元数据语义，硬塞进清单就是新增第二个字段族——正是既定裁决禁止的事。本条只登记，不落代码。
+
+**背景**：B1-05 原卡片写「`PluginManifest` 加 `interface: Option<PluginInterface>`（16 子字段全可选）+ `author` dict」。本轮已按新裁决收口为「`interface` 映射 v1 的 `kind`（八值枚举）+ `author` 兼容 `"str"` / `{"name":...}`」，展示元数据整块留到本条。
+
+**实测字段清单（14 个，不是卡片写的 16）**：从本机 `c:\Users\Administrator\.trae-cn\plugins\trae-remote-official\*\*\".trae-plugin\plugin.json` 实测 `interface` 键并集：
+
+| 字段 | 语义 | v1 现状 |
+|---|---|---|
+| `displayName` | 展示名（可 i18n） | 无对应；v1 只有 `id`/`description` |
+| `shortDescription` / `longDescription` | 短/长描述 | 无；v1 `description` 只有一份 |
+| `developerName` | 开发者展示名 | 无；v1 `author` 是字符串 |
+| `category` | 分类（如 `Developer Tools`） | 无；v1 无分类概念 |
+| `capabilities` | 展示用能力标签（如 `Interactive`/`Read`/`Write`） | **与 v1 `capabilities[]` 对象同名字段冲突**，语义完全不同 |
+| `websiteURL` / `privacyPolicyURL` / `termsOfServiceURL` | 外链 | 无；且 v1 §7 只允许六类内置控件，外链渲染方式需定义 |
+| `defaultPrompt` | 预置提示词数组 | 无；v1 §4.2 Skill `triggers` 语义不同 |
+| `brandColor` | 品牌色（`#RRGGBB`） | 无 |
+| `screenshots` | 截图数组 | 无；图片资源如何受 fs 授权约束未定义 |
+| `composerIcon` / `logo` | 图标资源相对路径 | 无；同样需定资源授权与路径规则 |
+
+**影响消费方（一次裁决要同步的四处）**：
+1. `core/src/plugins/manifest.rs`：新增字段族 + 校验（颜色/URL/路径规则）。
+2. `core/src/gateway/plugins_rpc.rs` + `core/src/gateway/plugin_status.rs`：`plugins.status` / 插件详情要输出该块。
+3. `webui/src/views/PluginsView.vue`（含 `PluginsView.test.ts`）：卡片从纯文字升级为图标/品牌色/分类/截图。
+4. `scripts/validate_plugin_manifest.py`：其 `TOP_LEVEL` 白名单「未知顶层字段一律拒绝」，不同步加键会让带该块的清单整份失败；`docs/design/harness-plugin-interface.md` §1.1 / §12 需写明这是 v1 可选字段还是 v2 破坏性变更。
+
+**为什么值得另立一次裁决**：
+- 现在插件页与市场只有文字，14 个字段里的 `logo`/`composerIcon`/`brandColor`/`category` 直接决定辨识度与分类浏览；
+- 上游生态（Trae `.trae-plugin`）普遍携带该块，将来做清单互转时若没有承接位，只能按 v1 §10「禁止静默丢弃」全部记成 losses，转换产物在视觉上不可用；
+- 但 v1 现在明确「无隐式权限、未知字段拒绝、UI 只允许六类控件」，图片/外链要新增授权与渲染规则，属于会改规范语义的决定，不能由代码侧顺手加。
+
+**裁决前不得**：在 `PluginManifest` 上先加 `display_name`/`brand_color` 之类的平铺字段；也不得把上游 `interface` 块原样透传。
+
 ## 相关 ADR
 - ADR-001: 原生 egui 桌面 + ratatui TUI 双前端（Phase D，已 Accepted）
 - ADR-002: 字母徽标为项目锁定图标方案（替代 SVG 图标库，满足 P0-1 精神；egui 难直嵌 SVG）— 2026-08-08
+
+## 口径变更记录
+- [2026-11-12 B1-01 权限段验收口径变更](2026-11-12-b1-01-permissions-acceptance-change.md)：never 档不再点名 `sandbox_permissions`，改为中文「不要试图绕过」+ 全档位 fail-closed；后续对账不得记为回归。

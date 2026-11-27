@@ -106,3 +106,23 @@
 4. **P1-3/P1-4/P1-5/P1-6 server/baota 面**：修打包覆盖顺序、提交或隔离 multitenant、DDL 守卫指向生产 schema、server 测试入门禁。
 5. **P1-7 Tauri 命令面**：68 条死命令逐条定性（删/接线/授权），清理 task_ball 残留权限。
 6. 其余按 backlog 分诊推进（139 条在诊、29 条高优先级未开工，见 2026-11-06-backlog-triage.md）。
+
+## 批C 剪枝记录（2026-11-09）
+
+> 本节是 `scripts/hardcoded-baseline.json` 里 7 条 `action: "prune"` 的**证据锚点**。
+> 2026-11-10 之前这 7 条指向的是 `docs/audit/2026-11-09-full-problem-sweep.md` —— 那份是**未跟踪的副本**，
+> 副本被删后 evidence 断链、`check-hardcoded-values.py` 判红。现改指本文件，并在此把每条锚点做实：
+> 每条给出的常量都能在 `source_check` 指向的源文件里找到（2026-11-10 逐条 grep 复核）。
+
+| # | 源文件 | 原字面量 | 提取出的常量 | 复核位置 |
+|---|---|---|---|---|
+| <a id="batch-c-1"></a>1 | `server/app/multitenant/db.py` | `5000` | `DEFAULT_BUSY_TIMEOUT_MS` | `db.py:11` |
+| <a id="batch-c-2"></a>2 | `server/app/multitenant/device.py` | `5` | `POLL_INTERVAL_SECONDS` | `device.py:14` |
+| <a id="batch-c-3"></a>3 | `server/app/multitenant/postgres_verify.py` | `127.0.0.1` | `LOOPBACK_IP` | `postgres_verify.py:18` |
+| <a id="batch-c-4"></a>4 | `server/app/multitenant/postgres_verify.py` | `30000` | `VERIFY_BUSY_TIMEOUT_MS` | `postgres_verify.py:17` |
+| <a id="batch-c-5"></a>5 | `server/app/multitenant/postgres_verify.py` | `http://127.0.0.1` | `LOOPBACK_BASE_URL` | `postgres_verify.py:19` |
+| <a id="batch-c-6"></a>6 | `server/app/multitenant/quality.py` | `30` | `MIN_CALIBRATION_SAMPLES` | `quality.py:9` |
+| <a id="batch-c-7"></a>7 | `server/app/multitenant/quality.py` | `8000`（两个默认参） | `DEFAULT_QUALITY_FLOOR_BP` / `DEFAULT_ACTOR_Q_BP`（语义不同，**不合并**） | `quality.py:7-8` |
+
+行为保持：以上全是「同一字面量换成具名常量」，调用点同步替换，无逻辑改动；剪枝理由是原字面量命中消失，
+不是放宽门禁。

@@ -1,0 +1,20 @@
+{
+  "$comment": "草案（未生效）：移动壳能力声明。落地时放 gui/src-tauri/capabilities/mobile.json。刻意不照搬桌面 default.json —— 其 allow-sidecar-*/allow-pet-overlay-*/allow-autostart-* 等 55 条自定义权限对应桌面壳 command，移动壳中不存在，照搬即构建红。移动壳只做「配对 + 加载远程面 + 通知」，桌面操控写动作一律经宿主网关 RPC（remote-control-protocol 会话鉴权），不经 Tauri command。",
+  "identifier": "mobile-default",
+  "description": "玛格丽特 APP 移动薄壳：最小能力面（远程客户端形态）",
+  "platforms": ["android", "iOS"],
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-show",
+    "core:window:allow-hide",
+    "core:webview:allow-internal-toggle-devtools",
+    "opener:default",
+    "dialog:default",
+    "notification:default"
+  ],
+  "remote": {
+    "$comment": "远程 URL 白名单：<PAIRED_HOST>:18791 为 remote-control-protocol 远程业务面占位（该监听器未实现，缺口 G1）。配对流程落地后应把此处收窄为已配对宿主的具体源；本地入口页自身走 'self'，不需要 remote 条目。",
+    "urls": ["https://<PAIRED_HOST>:18791/*"]
+  }
+}

@@ -159,6 +159,8 @@ Web 端仅由回环网关（127.0.0.1）托管，不开放公网。四端共享�
 
 > 旧 `desktop/`（egui）已从工作区移除并删除；旧冻结声明作废。所有桌面新能力统一落在 `gui/src-tauri/` 与 `webui/`。
 
+> **dev 模式跨源限制**：`npm run dev` 时 Vite 在 517x 端口供页面、把 `/api` 与 `/ws` 反代到回环网关，浏览器 Origin（`http://localhost:5174`）与网关 Host 不同源，WS 升级会被拒（`gateway.origin_rejected category=websocket_cross_origin`，握手 403）。此时给网关加 `OPENSQUILLA_CORS_ALLOWED_ORIGINS='["http://localhost:5174"]'` 再启动；同源部署（构建产物由网关托管，`http://127.0.0.1:18790/control/`）不触发，无需任何 CORS 配置。
+
 ### 桌宠悬浮窗（V2.1-P2 + V2.2）与 Tauri 联调
 
 **命令契约**（`gui/src-tauri/src/lib.rs`，已注册进 `generate_handler!`）：

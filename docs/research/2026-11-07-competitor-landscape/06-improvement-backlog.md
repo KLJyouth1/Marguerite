@@ -132,7 +132,7 @@
 
 - **来源与访问日期**：[Trae 企业套餐](https://docs.trae.cn/enterprise_billing-overview-for-trae-enterprise)、[Claude Contact Sales](https://claude.com/contact-sales)、[Kimi Business](https://www.kimi.com/help/kimi-business)，均 **2026-11-07**；证据等级：**官方口径**。
 - **原文摘录**：Trae 团队版“**¥149/席/月，1 席起**”、旗舰“**¥259/席/月，3 席起**”；Claude 复杂部署、**500+ 席位**或 BAA 建议联系销售；Kimi 同时给在线购买与销售邮箱。
-- **Marguerite 当前现状**：[license.html](../../../website/license.html#L21-L36) 只有示例组织价且无联系销售；[console.prototype.html](../../../website/console.prototype.html#L126-L140) 是未接 PSP 的示意原型；[multitenant/api.py](../../../server/app/multitenant/api.py#L193-L284) 已有默认关闭的注册/登录/设备路径。
+- **Marguerite 当前现状**：[license.html](../../../website/license.html#L21-L36) 只有示例组织价且无联系销售；[console.prototype.html]（原型文件已从仓库移除） 是未接 PSP 的示意原型；[multitenant/api.py](../../../server/app/multitenant/api.py#L193-L284) 已有默认关闭的注册/登录/设备路径。
 - **差距类型 / 量级 / 优先级**：商业机制 + 官网与转化；**L / P1**。
 - **是否正面撞车**：**部分**。组织采购是必答题，但不能复制大厂“全企业套件”叙事；只承诺私有部署、证据、审计与可恢复工作流。
 - **排期依赖与退出证据**：依赖 BILL-01/06、TRUST-01。形成组织方案页、预约销售/预登记、部署清单与真实联系回执；访客能区分自助小组织与定制企业，首次部署得到管理员、成员、配额、数据边界和验收步骤。

@@ -1,6 +1,6 @@
 version: "1.0"
 generated_at: "2026-11-02"
-updated_at: "2026-11-03"
+updated_at: "2026-11-13"
 locale: "zh-Hans"
 scope: "本机 WorkBuddy 3 个主会话 + Qoder CN 44 个主会话 + 131 个子会话 + 2026-11-03 本次指令；Trae 聊天库不可解析"
 intent: |
@@ -10,6 +10,8 @@ quote_policy: |
   引文为原句节选；仅统一引号样式、中英文之间补排版空格，未改动词句。完整原文仍在本机 JSONL。
   2026-11-03 本次会话未导出为可解析 JSONL，故新增条款的 locator 为 `current-session/2026-11-03#<锚点>`，
   指向本会话用户消息；不伪造文件行号。
+  2026-11-13 新增条款同样未导出 JSONL，locator 为 `current-session/2026-11-13#<锚点>`，
+  锚点名对应主题（element-audit / unlabeled-control / pixel-audit / bidirectional-wiring / buried-capability / competitor-delta / delivery-gate），不伪造行号。
 
 source_scope:
   parseable:
@@ -57,6 +59,7 @@ principles:
     operational_meaning:
       - "完成声明附命令、退出码、测试计数、产物路径与回读结果。"
       - "代码存在不等于功能可用；编译通过不等于用户能用；单测绿不等于真机可用。"
+      - "宣布任何能力「有 / 已支持 / 能用」时，必须同时给出「入口 → 一次真实动作 → 可见结果」；三条缺一即写「没有」。"
       - "发现伪完成时优先做接线与端到端验证，而不是再加新功能。"
     evidence:
       - quote: |
@@ -137,7 +140,9 @@ principles:
       更不能容忍假实现。
     operational_meaning:
       - "对标落到能力/机制/指标，不抄界面。"
+      - "对标结论必须写清玛格丽特现在比它多什么、少什么；只复述「它有什么」不算分析。"
       - "真实现复用；假实现/空壳/未接线重写。"
+      - "新增能力前先全仓确认是否已有实现；已有就扩展，重复造第二套视为缺陷。"
       - "改进落到可测指标：缓存命中率、token 成本、首 token 时延、工具成功率、端到端完成率。"
     evidence:
       - quote: |
@@ -342,10 +347,10 @@ principles:
       script: "scripts/check-capability-claims.py"
       event_tag: "P11"
       routing_source: "core/src/agent/sparse_activation.rs"
-      core_tool_names: ["read_file", "write_file", "str_replace_editor", "list_dir", "shell_exec", "list_skills", "search_skills", "use_skill"]
+      core_tool_names: ["read_file", "write_file", "append_file", "str_replace_editor", "list_dir", "shell_exec", "terminal", "ssh_exec", "computer_use", "list_skills", "search_skills", "use_skill", "workbench_session", "workbench_task", "workbench_govern"]
       top_k_skills: 10
       top_k_tools: 6
-      explanation: "当前说明：常驻核心 8 个 = read_file / write_file / str_replace_editor / list_dir / shell_exec / list_skills / search_skills / use_skill；TOP_K_SKILLS=10；TOP_K_TOOLS=6。路由常量、本清单与本说明必须同次变更。"
+      explanation: "当前说明：常驻核心 15 个 = read_file / write_file / append_file / str_replace_editor / list_dir / shell_exec / terminal / ssh_exec / computer_use / list_skills / search_skills / use_skill / workbench_session / workbench_task / workbench_govern（append_file 是长产物分块续写的入口；terminal/ssh_exec/computer_use 是对外执行主干，靠 top-k 命中等于随机不可达；workbench_session/workbench_task/workbench_govern 是工作台控制面入口——用户任何一轮都可能要求查会话、停任务、看审批，同样不能靠语义相似度碰运气）；TOP_K_SKILLS=10；TOP_K_TOOLS=6。路由常量、本清单与本说明必须同次变更。"
     execution_points:
       - file: "core/src/agent/sparse_activation.rs"
         lines: "19-30, 60-107"
@@ -450,6 +455,82 @@ principles:
       - file: "scripts/prune_update_residue.py"
         lines: "17-34, 40-51"
         what: "默认 dry-run；只有 --apply 删除；保留最近 N 份；危险根 fail-closed"
+
+  - id: "P16"
+    layer: "mind"
+    name: "元素级与像素级验收"
+    statement: |
+      每个可见元素都是验收对象：无字图标、每行文案、每个弹窗都要能回答
+      「它做什么 / 点了会怎样 / 不能点为什么」；视觉结论只能来自真实渲染截图（含窄屏），
+      不能来自读代码或想象。
+    operational_meaning:
+      - "元素级：逐界面、逐页面、逐弹窗列元素清单，逐项三问；答不出即缺陷。"
+      - "文案按「用户读得懂」判，不按语法正确判。"
+      - "无字控件按背后的功能是否实现判定，不以补标注代替修复。"
+      - "像素级：截图 + 视口尺寸 + 原生像素裁切；窄屏单独验一次。"
+    evidence:
+      - quote: |
+          去看每个界面、每个页面、每个弹窗……反正你能看到的每一行字、每一个字，你都要想怎么美化它。还要确定它的那些功能是否真的实现，包括那些没有字的图标。
+        source: "用户 2026-11-13 本次指令"
+        locator: "current-session/2026-11-13#element-audit"
+        date: "2026-11-13"
+      - quote: |
+          那些没有字的图标的对应功能是否实现，不是让你给人家加字到旁边。
+        source: "用户 2026-11-13 本次指令"
+        locator: "current-session/2026-11-13#unlabeled-control"
+        date: "2026-11-13"
+      - quote: |
+          要像素级全量检查。
+        source: "用户 2026-11-13 本次指令"
+        locator: "current-session/2026-11-13#pixel-audit"
+        date: "2026-11-13"
+
+  - id: "P17"
+    layer: "mind"
+    name: "能力面双向闭合，先捞后建"
+    statement: |
+      前端消费的每个后端能力必须存在，后端提供的每个能力必须有前端入口或明确的非 UI 消费方；
+      新增能力前先确认仓库里是否已有实现，重复造第二套视为缺陷。
+    operational_meaning:
+      - "两个方向都查：前端在用而后端没有；后端有而前端不消费。"
+      - "「后端有前端不消费」必须区分「没入口」与「有入口但字段被丢弃」。"
+      - "前端订阅的事件后端必须真发；只注册订阅不算接线。"
+      - "先捞后建：已有实现只许扩展，不许并排再造一套。"
+    evidence:
+      - quote: |
+          还有一些就是前端已经实现了、消费了，但是后端没有实现，或者说后端实现了相关好了但是前端没有实现。前后端仔细交叉校验、检查。
+        source: "用户 2026-11-13 本次指令"
+        locator: "current-session/2026-11-13#bidirectional-wiring"
+        date: "2026-11-13"
+      - quote: |
+          其实从本项目创立之初我就让加了很多关于电脑操控的功能、技能等等……还有很多很多记忆、知识库、对话、模式等等都在创立之初做了，可能埋得有点深。
+        source: "用户 2026-11-13 本次指令"
+        locator: "current-session/2026-11-13#buried-capability"
+        date: "2026-11-13"
+
+  - id: "P18"
+    layer: "mind"
+    name: "判断失效的五种形态"
+    statement: |
+      结论失效通常不是事实错，而是来源、口径、采样、生命周期、归因五处之一没锁住；
+      判定前先过这五问，再谈结论。
+    operational_meaning:
+      - "来源：搜不到 ≠ 不存在；列来源与查询，静态零引用标候选，旧文档先回当前树复核。"
+      - "口径：target unmet ≠ regression；基线须在 HEAD 可复现；变化中的数字带时间戳。"
+      - "采样：单次请求、重启窗口、开发路径不定论；连续 N 次 + 用户实际运行实例。"
+      - "生命周期：写入者与消费点须同进程/同生命周期；默认关且无 UI 不算交付。"
+      - "归因：测试红先分期望过期/真坏/环境不可判/测试自身坏四类，再决定修什么。"
+    evidence:
+      - quote: |
+          思考一下为什么会出现这种情况，是否要升级优化一下deepseek harness？总结经验不要再出现这种问题了，并把这次的经验用来完善、改进玛格丽特工作台与智能体。
+        source: "2026-11-13 主会话（artifacts/session-export-2026-11-13.md seq 5599）"
+        locator: "artifacts/session-export-2026-11-13.md#L86616"
+        date: "2026-11-13"
+      - quote: |
+          把门禁和纪律、规范加严、优化。
+        source: "2026-11-13 主会话（artifacts/session-export-2026-11-13.md seq 6026）"
+        locator: "artifacts/session-export-2026-11-13.md#L89503"
+        date: "2026-11-13"
 
 decision_rules:
   - id: "D1"
@@ -960,6 +1041,96 @@ forbidden:
       - file: "webui/src/components/chat/SystemMessage.vue"
         lines: "2-5, 187-218"
         what: "错误必须有三层可见面；缺失字段显示未提供，不静默"
+
+  - id: "F11"
+    rule: "不得把测试绿、ok:true、注册表条目、日志或代码存在当成用户能用；汇报「有」必须说出入口、动作和可见结果，说不出就写「没有 / 未验证」。"
+    because: "2026-11-13 实机核查：测试与 RPC 全绿，用户手上的控制台却是 503 错误页。"
+    evidence_ids: ["P1", "D4"]
+  - id: "F12"
+    rule: "不得交付五种假实现：实现未接线、接线但触发条件永不成立、声称有校验而无调用点、只在测试里存在、探测只握手不调真动作；已实现 / 已接线 / 可触发 / 已验证必须分开标注。"
+    because: "2026-11-13 声明与校验对账：多类假成功、假失败反复出现。"
+    evidence_ids: ["P1", "F9"]
+  - id: "F13"
+    rule: "没有通道时必须说「当前没有这个通道」并给替代路径；不得注册永远返回「无通道 / NOT_IMPLEMENTED」的空壳冒充实现，也不得渲染永远提交不回去的卡。"
+    because: "提问链路：Rust 引擎无提问工具，前端却存在点了只报错的入口。"
+    evidence_ids: ["P1", "D4"]
+  - id: "F14"
+    rule: "不得把掩码文本（注释或非目标段被清空）或片段拼接结果写回源文件；批量写回前必须有逐字节副本与写入前置断言，写后逐字节回读。"
+    because: "2026-11-13 事故：掩码文本写回 146 个 webui 文件，32 个文件的未提交改动被清空。"
+    evidence_ids: ["P5"]
+  - id: "F15"
+    rule: "恢复不等于重写：逐字节副本只证明「那时是这样」，不证明「事故前就是最终态」；中间态备份只能当重做起点，恢复后必须与最新测试、调用方、门禁对齐。"
+    because: "2026-11-13 恢复取证：5 个可逐字节恢复、4 个仅中间态、27 个无副本。"
+    evidence_ids: ["P1", "P15"]
+  - id: "F16"
+    rule: "并发纪律：同一时刻只许一条线编译（并行仍允许，只串行化编译位），写前先看目标文件是否被他人改动，共享文件单线写；禁止杀进程、reset --hard、clean -f、覆盖他人未提交改动。"
+    because: "2026-11-13 多会话并行：编译位争用与并发写造成重复劳动和误判。"
+    evidence_ids: ["D17", "P6"]
+  - id: "F17"
+    rule: "不得把竞品功能清单的复述当成对标分析；引用竞品必须写出玛格丽特现在比它多什么、少什么。"
+    because: "P4：只列「它有什么」不产生任何改进，也无法验证我们是否更好。"
+    evidence_ids: ["P4"]
+    evidence:
+      - quote: |
+          我不仅要你照着所有调研分析、逆向的竞品做，更要在他们的基础上开发出更好的东西到玛格丽特里面。
+        source: "用户 2026-11-13 本次指令"
+        locator: "current-session/2026-11-13#competitor-delta"
+        date: "2026-11-13"
+  - id: "F18"
+    rule: "无字控件不得用补 `aria-label`、加 `title` 或旁边加文字冒充功能修复；判定标准是该控件背后的功能是否实现。只有功能已实现、仅缺可访问性标注时才允许补标注，并说明功能在哪里被验证过。"
+    because: "P16：用户要的是图标背后的功能可用，不是给它加一句解释。"
+    evidence_ids: ["P16"]
+    evidence:
+      - quote: |
+          那些没有字的图标的对应功能是否实现，不是让你给人家加字到旁边。
+        source: "用户 2026-11-13 本次指令"
+        locator: "current-session/2026-11-13#unlabeled-control"
+        date: "2026-11-13"
+  - id: "F19"
+    rule: "前后端接线不得只做单向检查；必须同时查「前端在用、后端没有」「后端有、前端不消费」与「前端订阅、后端从不发」，第二种要区分「没入口」与「有入口但字段被丢弃」。"
+    because: "P17：单向检查会把一半的能力缺口漏掉，用户看到的是「有却用不了」。"
+    evidence_ids: ["P17"]
+    evidence:
+      - quote: |
+          还有一些就是前端已经实现了、消费了，但是后端没有实现，或者说后端实现了相关好了但是前端没有实现。前后端仔细交叉校验、检查。
+        source: "用户 2026-11-13 本次指令"
+        locator: "current-session/2026-11-13#bidirectional-wiring"
+        date: "2026-11-13"
+  - id: "F20"
+    rule: "不得在未确认仓库已有实现前另造第二套；已有实现只许扩展或接线，重复造第二套视为缺陷。"
+    because: "P17：用户指出能力早已加过但被埋住，重复建设只会让入口更分散。"
+    evidence_ids: ["P17", "P4"]
+    evidence:
+      - quote: |
+          其实从本项目创立之初我就让加了很多关于电脑操控的功能、技能等等……还有很多很多记忆、知识库、对话、模式等等都在创立之初做了，可能埋得有点深。
+        source: "用户 2026-11-13 本次指令"
+        locator: "current-session/2026-11-13#buried-capability"
+        date: "2026-11-13"
+  - id: "F21"
+    rule: "不满足「主路径可用 + 页面可见 + 无假状态（mock 数据、死入口、永远空的面板）」时，不得声称可打包 / 可交付；打包后必须在安装实例上真装启动一次，未真装不得说可用。"
+    because: "P1：打包是交付承诺，不能建立在假状态、不可见页面或未装过的包上。"
+    evidence_ids: ["P1", "P3"]
+    evidence:
+      - quote: |
+          只要保证玛格丽特真正落地、所有功能可以正常使用、所有页面和界面的设计真正可见与实现、一切完整、正常这种基本要求没问题你就可以帮我打包了。
+        source: "用户 2026-11-13 本次指令"
+        locator: "current-session/2026-11-13#delivery-gate"
+        date: "2026-11-13"
+  - id: "F22"
+    rule: "不得把单次采样、未定义口径、静态零引用、跨生命周期状态或测试红直接当作结论；判定前必须先过「来源 / 口径 / 采样 / 生命周期 / 归因」五问，并给出对应的来源清单、口径定义、采样次数、实例标识与归因类别。"
+    because: "2026-11-12~14 复盘的共同失效点：结论看起来像真的，但取证方式不成立。"
+    evidence_ids: ["P18", "P1"]
+    evidence:
+      - quote: |
+          今天踩了三次「窗口采样」的坑，全部是我方法上的问题。
+        source: "artifacts/pre-package-status-2026-11-13.md"
+        locator: "artifacts/pre-package-status-2026-11-13.md#L35-L44"
+        date: "2026-11-13"
+      - quote: |
+          `pub fn` 次数统计会把「trait 方法、宏生成、跨 crate 公共 API」误判为零引用，故本表统一标「候选，未确认运行时无调用」。
+        source: "artifacts/buried-capabilities-deep-2026-11-14.md"
+        locator: "artifacts/buried-capabilities-deep-2026-11-14.md#L91"
+        date: "2026-11-14"
 
 acceptance_taste:
   quality_bar:

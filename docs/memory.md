@@ -53,6 +53,21 @@ Marguerite 的完整记忆面是 **7 层记忆 + 1 层经验，共 8 层**：感
 4. 非感知记忆共享 **1200 估算 token** 总预算，顺序为跨项目 → 长期/短期 → 召回 → 经验 → 行为 → 分层稀疏；`memory.inject.last` 可查看各层命中、保留与裁剪。
 5. 任一层没有有效命中就只省略该层，不伪造记忆，也不触发额外的 LLM 重新归纳。
 
+### 候选台账（主对话 + 委派）
+
+每次召回先物化为 `MemoryCandidate`（层、层内名次、稳定 id、估算 token、正文预览），
+裁剪后再写 `MemoryRecallLedger`：
+
+- `kept` / `dropped_budget` 逐条归因，不再只有“命中几条、保留几条”；
+- 快照含 `recallId`、`queryHash`、`unit`、`truncatedLayers`，只存预览与哈希，不复制正文；
+- 进程内保留最近 16 批，`memory.candidate::recent_entries` 可查；
+- **主对话**走 `tokens` 预算（`gateway::chat::memory_stable_prefix_with_layers`）；
+- **委派/角色路径**走 `chars` 预算（`agent::role_context::memory_block`），台账 `unit=chars`，
+  不能把两种单位直接比较；每条派单只调用一次 `role_context::build`，即一次召回批次。
+
+这层台账是旁路：记录失败不阻断对话；`report` 未覆盖的候选一律按 `dropped_budget` 处理，
+绝不静默改成“已保留”。
+
 > `tiered` 默认关闭也有 A/B 数据：生产 `top_k=3` 下，45 条正向 prompt 有 33 条真命中，但 104 条注入中 35 条错误；12 条负向 prompt 有 5 条误注入。57 条 prompt 的增量合计为 6929 预算估算 tokens（平均 121.56/条）。在错误率与增量成本下，不建议无差别默认开启；需要高召回且能审查弱相关候选时可显式开启。
 
 `HierarchicalMemory` 仍提供感知 → 短期 → 长期的沉淀/检索抽象；它是上述完整记忆面中的骨架，而不是另外一套层数口径。

@@ -395,7 +395,7 @@ M8 依赖集群设计落地；M7 依赖电脑操控窗口落地
 | M11 | `webui/src/utils/chat/verifyStamp.ts`、`DeliveryReceiptCard.vue` | 读 `criteria_version`（兼容 camelCase）；缺失显示「判据版本未知」，不填默认版本 |
 | T2 | 六份 `webui/src/locales/*.json` | `coverage.summary` = 「已覆盖 N/M 类」，与 M10 同批 |
 | T3/T5 | `SystemMessage.vue`、`ChatMessageList.vue`、`ChatView.vue` | 失败卡三个出口：`重跑本轮` / `编辑后重发`（回填输入框，不自动发送）/ `只重跑失败阶段`；裸错误码换成可读标题，原码留在技术细节 |
-| Q2 core | `core/src/session/acceptance.rs`（新建）、`core/src/gateway/{task_receipt,sessions,methods,protocol}.rs` | 回合级接受记录落盘（每会话一文件，tmp+rename）；动作 `session.acceptance.get/set/clear/stats`；`task.receipt` 增 `acceptance` + `terminalStatus`，`countsAsCompletion` 恒 false |
+| Q2 core | `core/src/session/acceptance.rs`（新建）、`core/src/gateway/{task_receipt,sessions,methods,protocol}.rs` | 回合级接受记录落盘（每会话一文件，tmp+rename）；动作 `session.acceptance.{set,clear,stats}`（`get` 于 2026-11-10 移除，见台账 §7.4）；`task.receipt` 增 `acceptance` + `terminalStatus`，`countsAsCompletion` 恒 false |
 | Q2 前端 | `webui/src/components/chat/{receiptViewModel.ts,DeliveryReceiptCard.vue}` | `accepted` 独立 tone（灰蓝，不用绿）；已接受时头部只读、不折叠；`isAcceptedUnverified` 只认显式字段，缺字段按未验证 |
 
 验证口径（第二轮）：`npm run typecheck` exit 0；`vitest run`（provenance/readiness/receipt/errorCard/结局/变更）6 文件 34 项全过；
@@ -421,10 +421,11 @@ M8 依赖集群设计落地；M7 依赖电脑操控窗口落地
 > 且导出/统计接口要能把它与 `passed` 分开计数；任何把 `accepted` 折算成 `passed` 的实现都视为缺陷。
 >
 > **已落地（2026-11-09 第二轮）**：`core/src/session/acceptance.rs` 按 `sessionKey + turnKey` 落盘
-> （`<data_dir>/acceptance/<sha256 前 16>.json`，tmp + rename）；动作 `session.acceptance.get/set/clear/stats`；
+> （`<data_dir>/acceptance/<sha256 前 16>.json`，tmp + rename）；动作 `session.acceptance.{set,clear,stats}`
+> （`get` 于 2026-11-10 移除：`task.receipt` 已内嵌同一条记录，前端零消费，读回改为直接走存储层）；
 > 回执读取侧与写入侧共用 `window_key_for`（`parse_bound` → RFC3339），避免前端传毫秒、回执按 ISO 对不上。
 > `task.receipt` 新增 `acceptance` 与 `terminalStatus`：`passed + delivered` 才是 `verified`，否则有接受记录即
-> `accepted_unverified`；`countsAsCompletion` 在取/设/清/统计四处**恒为 `false`**。字段可缺席：旧会话（无记录）
+> `accepted_unverified`；`countsAsCompletion` 在设/清/统计三处**恒为 `false`**。字段可缺席：旧会话（无记录）
 > 前端按「未验证」原样降级，不推断、不回填。
 
 ---
