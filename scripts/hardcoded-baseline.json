@@ -1,6 +1,6 @@
 {
   "_policy": "每个 add/prune/update/renew 必须有 change_log 审计；条目数不得超过 baseline_cap。到期未处理或 renew_count>1 判红。",
-  "baseline_cap": 995,
+  "baseline_cap": 986,
   "entries": [
     {
       "file": "core/src/agent/bloom_cache.rs",
@@ -2155,15 +2155,6 @@
     },
     {
       "file": "core/src/harness/subagent.rs",
-      "line_pattern": "127.0.0.1",
-      "reason": "现存 ip 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "core",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "core/src/harness/subagent.rs",
       "line_pattern": "2",
       "reason": "现存 magic 字面量；初始全量基线，后续迁移到常量或配置。",
       "owner": "core",
@@ -2184,15 +2175,6 @@
       "file": "core/src/harness/subagent.rs",
       "line_pattern": "example.com",
       "reason": "现存 domain 字面量；初始全量基线，后续迁移到常量或配置。",
-      "owner": "core",
-      "since": "2026-11-04",
-      "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "core/src/harness/subagent.rs",
-      "line_pattern": "http://127.0.0.1:1",
-      "reason": "现存 url 字面量；初始全量基线，后续迁移到常量或配置。",
       "owner": "core",
       "since": "2026-11-04",
       "expires": "2026-12-04",
@@ -5080,11 +5062,47 @@
     },
     {
       "file": "website/index.html",
+      "line_pattern": "https://cursor.com/",
+      "reason": "定位对照表的来源链接：静态官网没有运行时配置可读，外链只能写在 HTML 里；指向 Cursor 官网，供读者自行核对。",
+      "owner": "website",
+      "since": "2026-11-25",
+      "expires": "2026-12-25",
+      "renew_count": 0
+    },
+    {
+      "file": "website/index.html",
+      "line_pattern": "https://github.com/KLJyouth1/Marguerite-Releases/releases/latest",
+      "reason": "下载区可复制的发布页地址：与同页下载按钮指向同一个发布仓库，不随环境变化。",
+      "owner": "website",
+      "since": "2026-11-25",
+      "expires": "2026-12-25",
+      "renew_count": 0
+    },
+    {
+      "file": "website/index.html",
       "line_pattern": "https://github.com/KLJyouth1/Marguerite-Releases/releases/latest/download/MargueriteDownloader.exe",
       "reason": "现存 url 字面量；初始全量基线，后续迁移到常量或配置。",
       "owner": "website",
       "since": "2026-11-04",
       "expires": "2026-12-04",
+      "renew_count": 0
+    },
+    {
+      "file": "website/index.html",
+      "line_pattern": "https://github.com/anthropics/claude-code",
+      "reason": "定位对照表的来源链接：静态官网没有运行时配置可读，外链只能写在 HTML 里；指向第三方的官方仓库，供读者自行核对。",
+      "owner": "website",
+      "since": "2026-11-25",
+      "expires": "2026-12-25",
+      "renew_count": 0
+    },
+    {
+      "file": "website/index.html",
+      "line_pattern": "https://github.com/getcursor/cursor",
+      "reason": "定位对照表的来源链接：静态官网没有运行时配置可读，外链只能写在 HTML 里；指向 Cursor 的官方仓库，供读者自行核对。",
+      "owner": "website",
+      "since": "2026-11-25",
+      "expires": "2026-12-25",
       "renew_count": 0
     },
     {
@@ -6464,7 +6482,6 @@
       "expires": "2026-12-04",
       "renew_count": 0
     },
-    
     {
       "file": "webui/src/components/chat/SourcesRow.vue",
       "line_pattern": "1200",
@@ -8283,7 +8300,6 @@
       "expires": "2026-12-04",
       "renew_count": 0
     },
-    
     {
       "file": "webui/src/views/CapabilitiesHubView.vue",
       "line_pattern": "35ms",
@@ -8858,42 +8874,6 @@
       "owner": "webui",
       "since": "2026-11-04",
       "expires": "2026-12-04",
-      "renew_count": 0
-    },
-    {
-      "file": "website/index.html",
-      "line_pattern": "https://github.com/anthropics/claude-code",
-      "reason": "定位对照表的来源链接：静态官网没有运行时配置可读，外链只能写在 HTML 里；指向第三方的官方仓库，供读者自行核对。",
-      "owner": "website",
-      "since": "2026-11-25",
-      "expires": "2026-12-25",
-      "renew_count": 0
-    },
-    {
-      "file": "website/index.html",
-      "line_pattern": "https://cursor.com/",
-      "reason": "定位对照表的来源链接：静态官网没有运行时配置可读，外链只能写在 HTML 里；指向 Cursor 官网，供读者自行核对。",
-      "owner": "website",
-      "since": "2026-11-25",
-      "expires": "2026-12-25",
-      "renew_count": 0
-    },
-    {
-      "file": "website/index.html",
-      "line_pattern": "https://github.com/getcursor/cursor",
-      "reason": "定位对照表的来源链接：静态官网没有运行时配置可读，外链只能写在 HTML 里；指向 Cursor 的官方仓库，供读者自行核对。",
-      "owner": "website",
-      "since": "2026-11-25",
-      "expires": "2026-12-25",
-      "renew_count": 0
-    },
-    {
-      "file": "website/index.html",
-      "line_pattern": "https://github.com/KLJyouth1/Marguerite-Releases/releases/latest",
-      "reason": "下载区可复制的发布页地址：与同页下载按钮指向同一个发布仓库，不随环境变化。",
-      "owner": "website",
-      "since": "2026-11-25",
-      "expires": "2026-12-25",
       "renew_count": 0
     }
   ],
@@ -10577,6 +10557,26 @@
       "evidence": "docs/audit/2026-11-22-hardcoded-baseline-ecosystem.md",
       "reviewer": "p0-p3-chat-surface-2026-11-26",
       "date": "2026-11-26"
+    },
+    {
+      "action": "prune",
+      "file": "core/src/harness/subagent.rs",
+      "line_pattern": "127.0.0.1",
+      "reason": "rebase 恢复（origin/master 与 0.2.23 整树合并）后，subagent.rs 的旧测试夹具行已不存在，基线残留失效条目按 --prune-stale 清理",
+      "source_check": "scripts/check-hardcoded-values.py:815",
+      "evidence": "docs/design/2026-11-27-hardcoded-baseline-prune.md",
+      "reviewer": "AutoClaw Agent（本轮恢复执行）",
+      "date": "2026-11-27"
+    },
+    {
+      "action": "prune",
+      "file": "core/src/harness/subagent.rs",
+      "line_pattern": "http://127.0.0.1:1",
+      "reason": "rebase 恢复（origin/master 与 0.2.23 整树合并）后，subagent.rs 的旧测试夹具行已不存在，基线残留失效条目按 --prune-stale 清理",
+      "source_check": "scripts/check-hardcoded-values.py:815",
+      "evidence": "docs/design/2026-11-27-hardcoded-baseline-prune.md",
+      "reviewer": "AutoClaw Agent（本轮恢复执行）",
+      "date": "2026-11-27"
     }
   ],
   "raised_by": "release-gate-2026-11-22",
