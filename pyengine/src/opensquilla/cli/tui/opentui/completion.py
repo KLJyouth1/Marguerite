@@ -1,3 +1,5 @@
+# ruff: noqa: UP047
+# Cython 3.3.1 原生编译不接受 PEP 695 泛型函数参数，本模块保留 TypeVar 写法。
 """Completion catalog and file-reference helpers for the OpenTUI composer."""
 
 from __future__ import annotations
@@ -9,7 +11,7 @@ import subprocess
 import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Protocol, TypeVar
 
 from opensquilla.engine.commands import CommandPresentation, Surface
 from opensquilla.tools.builtin.filesystem import _is_sensitive_access_path
@@ -22,6 +24,9 @@ from .messages import (
 
 _SEGMENT_SEPARATORS = frozenset("/\\._- ")
 _SKIP_DIRS = frozenset({".git", "node_modules", ".venv", "__pycache__"})
+
+# Pre-PEP-695 spelling of `def fuzzy_filter[T]` for Cython 3.3.1.
+T = TypeVar("T")
 
 
 class SkillCompletionLoader(Protocol):
@@ -55,7 +60,7 @@ def fuzzy_rank(query: str, candidates: Sequence[str]) -> list[tuple[int, float]]
     return scored
 
 
-def fuzzy_filter[T](
+def fuzzy_filter(
     query: str,
     items: Sequence[T],
     *,

@@ -1,6 +1,7 @@
 ---
 name: agent-team-orchestration
 description: "Coordinate multiple agents with explicit ownership, dependency-aware delegation, structured handoffs, and independent verification. Use for 多Agent协作开发工作流、混合动态多Agent协作系统 and complex parallel delivery."
+when_to_use: "parallel agents for delivery work"
 provenance:
   origin: opensquilla-original
   license: Apache-2.0
@@ -10,6 +11,9 @@ metadata:
   opensquilla:
     risk: medium
     capabilities: [filesystem-read, filesystem-write]
+    requires_tools:
+      - subagents
+      - agents_list
 ---
 
 # Agent Team Orchestration

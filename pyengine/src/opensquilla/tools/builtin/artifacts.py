@@ -383,6 +383,37 @@ async def publish_artifact(
     target_sha256 = hashlib.sha256(
         target_payload if target_payload is not None else target.read_bytes()
     ).hexdigest()
+
+    # 产物验收：显式发布同样要过闸门。不合格时不写库，把带位置与证据的
+    # findings 直接抛回给模型（RetryableToolInputError），它才能带着证据返工。
+    #
+    # 这里必须是函数内导入：`opensquilla.engine.artifact_delivery` 自己在模块级
+    # 导入 `opensquilla.tools.*`，而 `tools/__init__` 又会导入本模块 —— 放在模块级
+    # 就成环，`import opensquilla.engine.artifact_delivery` 打头的进程里本模块
+    # 会整个导入失败（`artifact.publish` 静默消失，只留一条 warning）。
+    from opensquilla.engine.artifact_delivery import (
+        delivery_acceptance_enabled,
+        run_delivery_acceptance,
+    )
+
+    acceptance_note: str | None = None
+    if delivery_acceptance_enabled():
+        check_payload = (
+            target_payload
+            if target_payload is not None
+            else await asyncio.to_thread(target.read_bytes)
+        )
+        allowed, acceptance_note, _report = await asyncio.to_thread(
+            run_delivery_acceptance,
+            target,
+            payload=check_payload,
+            media_root=Path(ctx.artifact_media_root),
+            session_key=str(ctx.session_key or ""),
+        )
+        if not allowed:
+            raise RetryableToolInputError(
+                acceptance_note or f"artifact acceptance failed: {artifact_name}"
+            )
     try:
         bundle_snapshot = await asyncio.to_thread(
             collect_artifact_bundle,
@@ -531,6 +562,9 @@ async def publish_artifact(
             "artifact": llm_artifact,
             "note": _publish_note(ctx),
     }
+    if acceptance_note:
+        # 没覆盖到的检查项必须露出，不许把「没检查」写成「检查通过」。
+        result["note"] = f"{result['note']} {acceptance_note}".strip()
     if bundle_manifest is not None:
         result["bundle"] = _bundle_result(bundle_manifest)
     return json.dumps(result, ensure_ascii=False)

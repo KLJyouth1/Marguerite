@@ -324,16 +324,25 @@ class DingTalkChannel:
 
     @staticmethod
     def _host_ip() -> str:
-        sock: socket.socket | None = None
+        """本机 IPv4 地址；读不到就返回 `"unknown"`。
+
+        旧实现用 `sock.connect(("8.8.8.8", 80))` 借公网 DNS 探出口地址：在离线 / 纯内网环境里
+        必然失败，且等于把本机的网络探测发给第三方主机。这里只读本机主机名的解析结果，
+        取第一个非回环、非链路本地、非未指定的 IPv4；一个都拿不到就如实返回 `"unknown"`，
+        不拿 127.0.0.1 冒充「本机出口地址」。
+        """
         try:
-            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-            sock.connect(("8.8.8.8", 80))
-            return str(sock.getsockname()[0])
+            infos = socket.getaddrinfo(
+                socket.gethostname(), None, socket.AF_INET, socket.SOCK_STREAM
+            )
         except OSError:
-            return ""
-        finally:
-            if sock is not None:
-                sock.close()
+            return "unknown"
+        for info in infos:
+            addr = str(info[4][0])
+            if addr.startswith("127.") or addr == "0.0.0.0" or addr.startswith("169.254."):
+                continue
+            return addr
+        return "unknown"
 
     @staticmethod
     def _response_json(response: Any) -> dict[str, Any]:

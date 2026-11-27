@@ -45,6 +45,11 @@ def _is_artifact_preview_control_path(path: str) -> bool:
 _CONTROL_PLANE_PATHS = frozenset({"/health", "/healthz", "/ready", "/readyz"})
 #: Liveness probes are never rate limited (see RateLimitMiddleware.dispatch).
 _LIVENESS_PATHS = _CONTROL_PLANE_PATHS | frozenset({"/api/health"})
+#: Studio media is read-only and already token-gated. A single 7-shot canvas
+#: paints ~14 posters plus every asset-library thumbnail; MP4 metadata/range
+#: requests can add dozens more, blowing the generic per-IP API bucket and
+#: leaving gray cards on a cold load.
+_STUDIO_MEDIA_PREFIXES = ("/api/studio/media/", "/api/studio/reviews/")
 
 
 def _path_is_at_or_below(path: str, prefix: str) -> bool:
@@ -236,6 +241,11 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         ):
             return await call_next(request)  # type: ignore[no-any-return]
         if request.method == "GET" and path == "/api/approvals":
+            return await call_next(request)  # type: ignore[no-any-return]
+        if (
+            request.method.upper() in {"GET", "HEAD"}
+            and path.startswith(_STUDIO_MEDIA_PREFIXES)
+        ):
             return await call_next(request)  # type: ignore[no-any-return]
 
         # Liveness/readiness must never be rate limited. A supervisor reads them as

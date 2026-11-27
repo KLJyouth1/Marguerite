@@ -247,7 +247,15 @@ class SkillsConfig(BaseSettings):
     # steers every turn through it. When OFF, code-task is unreachable through
     # every skill API. Default OFF — coding mode is opt-in.
     coding_mode: bool = False
-    max_skills_prompt_chars: int = 8000
+    # Large enough to carry every eligible skill name AND its one-line
+    # ``when_to_use`` trigger (see SkillSpec.when_to_use) without dropping any
+    # entry. Full descriptions remain opt-in via skill_view.
+    # 17000 is the smallest ceiling where all 66 model-invisible-excluded
+    # bundled skills still fit name + trigger + one-sentence gist (16,349 chars
+    # measured). 12000 fit only names + triggers (9,722 chars), which dropped
+    # every routing exclusion. The index lives in the cache-stable prefix, so
+    # this is paid on cache write, not per turn.
+    max_skills_prompt_chars: int = 17000
     filter_enabled: bool = False
     filter_top_k: int = 5
     # "system" = full system prompt (default)
@@ -1008,11 +1016,18 @@ class MemoryConfig(BaseSettings):
     max_total_size_kb: int = 102400  # 100 MB total
     max_files: int = 500  # max number of memory files
 
-    # TTL (0 = disabled, no auto-prune)
-    entry_ttl_days: int = 0
-    # Background TTL sweep cadence (minutes). Set to 0 to opt out of
-    # background sweep while keeping in-line TTL on memory_save. No-op
-    # when entry_ttl_days = 0.
+    # Recall horizon for memory entries. Expiry only removes an entry from
+    # recall; it never deletes the file. 180 days ≈ two quarters of project
+    # context, a full year hides stale decisions, and 365 is the hard ceiling.
+    # Set to 0 to disable the horizon entirely.
+    entry_ttl_days: int = Field(default=180, ge=0, le=365)
+    # Destructive TTL pruning is a separate operator opt-in. While this is
+    # False, expired entries stay on disk and in the index — they simply stop
+    # being recalled once they pass ``entry_ttl_days``.
+    retention_prune_enabled: bool = False
+    # Background TTL sweep cadence (minutes). Set to 0 to opt out of the
+    # background sweep. Only runs when ``retention_prune_enabled`` is True;
+    # no-op when ``entry_ttl_days`` = 0.
     ttl_sweep_interval_minutes: float = Field(default=60.0, ge=0.0)
 
     # Flush (pre-compaction memory save)
@@ -1052,6 +1067,18 @@ class MemoryConfig(BaseSettings):
     capture_roll_max_chars: int = Field(default=50_000, ge=0)
     daily_note_max_chars: int = Field(default=4000, ge=0)
     daily_notes_total_max_chars: int = Field(default=8000, ge=0)
+
+    # Per-turn automatic recall into the volatile prompt suffix. Bounded by
+    # design: top-k and a hard character cap, so it can never grow into a
+    # full-corpus injection. Off means the model must call memory_search.
+    auto_recall_enabled: bool = True
+    auto_recall_top_k: int = Field(default=3, ge=1, le=10)
+    auto_recall_max_chars: int = Field(default=800, ge=200, le=4000)
+    # Injection floor, stricter than the tool path's 0.35 default. Calibrated on
+    # a 33-entry real store (BGE ONNX + FTS + sqlite-vec): correct top hits scored
+    # >= 0.6027, off-topic distractors <= 0.5495. 0.58 sits in that gap and drops
+    # pure-vector matches to unrelated one-word queries, which cluster at 0.35-0.37.
+    auto_recall_min_score: float = Field(default=0.58, ge=0.0, le=1.0)
 
     # Retriever tuning
     temporal_decay_enabled: bool = False
@@ -3226,10 +3253,17 @@ class GatewayConfig(BaseSettings):
 
         target = Path(path)
         with open(native_io_path(target), "rb") as f:
-            try:
-                data = tomllib.load(f)
-            except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
-                raise ConfigParseError(target, exc) from exc
+            raw = f.read()
+        # Tolerate a UTF-8 BOM. Measured 2026-11-11: a config.toml saved by a
+        # BOM-writing editor made the gateway refuse to boot with
+        # "Invalid statement (at line 1, column 1)" and no hint which file.
+        # The BOM only means something at offset 0, so stripping it is lossless.
+        if raw.startswith(b"\xef\xbb\xbf"):
+            raw = raw[3:]
+        try:
+            data = tomllib.loads(raw.decode("utf-8"))
+        except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
+            raise ConfigParseError(target, exc) from exc
         migration = migrate_config_payload(data)
         cfg = cls(**migration.payload)
         cfg._mark_env_absorbed_secrets(data)
@@ -3268,10 +3302,13 @@ class GatewayConfig(BaseSettings):
             native_path = native_io_path(path)
             if native_path.is_file():
                 with open(native_path, "rb") as f:
-                    try:
-                        data = tomllib.load(f)
-                    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
-                        raise ConfigParseError(path, exc) from exc
+                    raw = f.read()
+                if raw.startswith(b"\xef\xbb\xbf"):
+                    raw = raw[3:]
+                try:
+                    data = tomllib.loads(raw.decode("utf-8"))
+                except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
+                    raise ConfigParseError(path, exc) from exc
                 migration = migrate_config_payload(data, emit_diagnostics=not read_only)
                 cfg = cls(**migration.payload)
                 cls._apply_profile_path_overrides(cfg, path)

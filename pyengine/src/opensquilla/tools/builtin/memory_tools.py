@@ -20,6 +20,9 @@ Usage (multi-agent routing):
 
 from __future__ import annotations
 
+import difflib
+import hashlib
+import json
 import re
 from dataclasses import dataclass
 from datetime import datetime
@@ -47,6 +50,63 @@ if TYPE_CHECKING:
 
 logger = structlog.get_logger(__name__)
 
+
+def _mirror_memory_save_to_ledger(r: Any, *, path: str, content: str) -> None:
+    """把会话归属的 ``memory_save`` 镜像进 AgentMemory。
+
+    只镜像真实会话（``ToolContext.session_key``）与 session flush 的写入；
+    单元测试/离线工具调用没有会话归属，不写用户账本。同一路径固定 title，
+    因此重复保存产生修订（version++），而不是重复条目。账本失败只告警，
+    绝不影响已经落盘的记忆文件。
+    """
+    ctx = current_tool_context.get()
+    if ctx is None:
+        return
+    session = (ctx.session_key or "").strip()
+    if not session and (ctx.source_kind or "").strip() != "flush":
+        return
+    # Workspace id is the trusted session/project boundary used by turn-start
+    # recall. Sessions without one keep the historical global behaviour.
+    project = (getattr(ctx, "workspace_id", "") or "").strip()
+    scope = "project" if project else "global"
+
+    body = content
+    workspace = getattr(r, "workspace_dir", None)
+    if workspace:
+        try:
+            body = (Path(workspace) / path).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            body = content
+    body = body.strip()
+    if not body:
+        return
+
+    try:
+        from opensquilla.memory.agent_memory import AgentMemory  # noqa: PLC0415
+
+        result = AgentMemory().put(
+            kind="fact",
+            title=f"memory:{path}",
+            body=body[:8000],
+            scope=scope,
+            project=project,
+            source_kind="session",
+            source_ref=f"memory:{path}",
+            source_session=session or (ctx.channel_id or ctx.source_name or ""),
+            actor="agent",
+            tags=("memory-save",),
+            reason="memory_save 镜像",
+        )
+        logger.info(
+            "memory_save.ledger_mirror",
+            path=path,
+            item_id=result.get("id"),
+            version=result.get("version"),
+            deduped=result.get("deduped"),
+        )
+    except Exception as exc:  # noqa: BLE001 - 账本失败不能回滚已落盘的记忆
+        logger.warning("memory_save.ledger_mirror_failed", path=path, error=str(exc))
+
 # ---------------------------------------------------------------------------
 # Injection scanning
 # ---------------------------------------------------------------------------
@@ -63,6 +123,22 @@ _MEMORY_THREAT_PATTERNS: tuple[re.Pattern[str], ...] = (
 )
 
 _INVISIBLE_CHARS = re.compile(r"[\u200b\u200c\u200d\ufeff\u202a-\u202e]")
+_MEMORY_SAVE_WHITESPACE_RE = re.compile(r"\s+")
+# Similar (but not identical) bodies are still written; the model only gets
+# told about the closest match so it can decide whether the entry is new.
+_MEMORY_SAVE_NEAR_DUPLICATE_THRESHOLD = 0.80
+# Memory files accumulate entries separated by a blank line; duplicate detection
+# compares each entry, not the whole file.
+_MEMORY_ENTRY_SEPARATOR = re.compile(r"\n\s*\n")
+
+
+def _normalize_memory_save_body(text: str) -> str:
+    """Collapse whitespace and casefold so formatting-only edits dedupe."""
+    return _MEMORY_SAVE_WHITESPACE_RE.sub(" ", text.strip()).casefold()
+
+
+def _memory_save_body_hash(normalized: str) -> str:
+    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:16]
 
 
 def _scan_memory_content(content: str) -> str | None:
@@ -440,13 +516,85 @@ def create_memory_tools(
         return redact_memory_text(content)
 
     async def _maybe_prune(r: ResolvedAgent) -> None:
-        if memory_config and getattr(memory_config, "entry_ttl_days", 0) > 0 and r.memory_dir:
+        # Destructive pruning is an explicit operator opt-in. Expiry on its
+        # own only hides entries from recall (see LongTermMemoryStore).
+        if not memory_config or not getattr(memory_config, "retention_prune_enabled", False):
+            return
+        if getattr(memory_config, "entry_ttl_days", 0) > 0 and r.memory_dir:
             await _prune_expired_files(
                 r.memory_dir,
                 r.store,
                 memory_config.entry_ttl_days,
                 workspace_dir=r.workspace_dir,
             )
+
+    def _display_memory_path(r: ResolvedAgent, path: Path) -> str:
+        if r.workspace_dir:
+            try:
+                return path.relative_to(Path(r.workspace_dir)).as_posix()
+            except ValueError:
+                pass
+        return path.as_posix()
+
+    def _iter_existing_memory_files(r: ResolvedAgent) -> list[Path]:
+        if not r.memory_dir:
+            return []
+        root = Path(r.memory_dir)
+        if not root.is_dir():
+            return []
+        files: list[Path] = []
+        for path in root.rglob("*.md"):
+            try:
+                if not path.is_file():
+                    continue
+                rel = path.relative_to(root)
+            except (OSError, ValueError):
+                continue
+            if any(part.startswith(".") for part in rel.parts):
+                continue
+            files.append(path)
+        return files
+
+    def _find_duplicate_memory(
+        r: ResolvedAgent,
+        normalized: str,
+        body_hash: str,
+    ) -> tuple[str | None, dict[str, Any] | None]:
+        """Return (exact duplicate path, closest near-duplicate descriptor).
+
+        Comparison is per *entry*, not per file: a memory file accumulates many
+        entries over a day, so hashing the whole file would miss an identical
+        body saved earlier in the same file.
+        """
+
+        closest: tuple[float, str] | None = None
+        for path in _iter_existing_memory_files(r):
+            try:
+                text = path.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            existing = _normalize_memory_save_body(text)
+            if not existing:
+                continue
+            # Split the raw text: normalisation flattens newlines, so splitting
+            # afterwards would never see the entry boundary.
+            blocks = [existing]
+            for raw_block in _MEMORY_ENTRY_SEPARATOR.split(text):
+                block = _normalize_memory_save_body(raw_block)
+                if block and block not in blocks:
+                    blocks.append(block)
+            for block in blocks:
+                if _memory_save_body_hash(block) == body_hash:
+                    return _display_memory_path(r, path), None
+                ratio = difflib.SequenceMatcher(None, normalized, block).ratio()
+                if (
+                    _MEMORY_SAVE_NEAR_DUPLICATE_THRESHOLD <= ratio < 1.0
+                    and (closest is None or ratio > closest[0])
+                ):
+                    closest = (ratio, _display_memory_path(r, path))
+        if closest is None:
+            return None, None
+        return None, {"path": closest[1], "similarity": round(closest[0], 4)}
 
     async def _enforce_size_limits(
         r: ResolvedAgent,
@@ -722,6 +870,20 @@ def create_memory_tools(
         registry=registry,
     )
     async def memory_save(content: str, path: str = "", mode: str = "append") -> str:
+        """Save content to a memory source file.
+
+        The result is a JSON object string. Keys:
+
+        - ``status``: ``"saved"`` or ``"duplicate"``.
+        - ``path``: workspace-relative target (or the existing entry for a
+          duplicate).
+        - ``entry_id``: only on duplicates; the existing entry's path.
+        - ``chunks`` / ``integrity``: only on saves; index outcome.
+        - ``message``: human-readable summary. Duplicates contain ``已存在``.
+        - ``near_duplicate``: only on saves, when the closest existing entry
+          scores ``0.80 <= similarity < 1.0``. The new entry is still written
+          (never merged); ``{"path": ..., "similarity": 0.xx}`` is advisory.
+        """
         r = _resolve()
         # Default path: today's daily note
         today = datetime.now().strftime("%Y-%m-%d")
@@ -730,6 +892,34 @@ def create_memory_tools(
             mode = "append"
 
         _validate_memory_save_target(path, mode)
+
+        # Idempotency: an identical body (after whitespace/case normalisation)
+        # is never written twice. Near-duplicates are written and only
+        # reported, so the model can decide what to do.
+        normalized = _normalize_memory_save_body(_sanitize_memory_content(content))
+        duplicate_path, near_duplicate = _find_duplicate_memory(
+            r,
+            normalized,
+            _memory_save_body_hash(normalized),
+        )
+        if duplicate_path is not None:
+            logger.info(
+                "memory_save.duplicate",
+                path=duplicate_path,
+                requested_path=path,
+            )
+            return json.dumps(
+                {
+                    "status": "duplicate",
+                    "path": duplicate_path,
+                    "entry_id": duplicate_path,
+                    "chunks": 0,
+                    "integrity": "ok",
+                    "message": f"条目已存在: {duplicate_path}",
+                },
+                ensure_ascii=False,
+            )
+
         chunks = await _apply_memory_writes(
             r,
             [PlannedWrite(path=path, content=content, mode=mode)],
@@ -739,8 +929,20 @@ def create_memory_tools(
             ctx = current_tool_context.get()
             _aid = (ctx.agent_id if ctx else None) or "main"
             on_memory_write(_aid)
+        _mirror_memory_save_to_ledger(r, path=path, content=content)
         integrity = "ok" if chunks[path] > 0 else "missing_chunks"
-        return f"Saved to {path} ({chunks[path]} chunks indexed; integrity={integrity})."
+        payload: dict[str, Any] = {
+            "status": "saved",
+            "path": path,
+            "chunks": chunks[path],
+            "integrity": integrity,
+            "message": (
+                f"Saved to {path} ({chunks[path]} chunks indexed; integrity={integrity})."
+            ),
+        }
+        if near_duplicate is not None:
+            payload["near_duplicate"] = near_duplicate
+        return json.dumps(payload, ensure_ascii=False)
 
     @tool(
         name="memory_get",

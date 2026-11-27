@@ -71,6 +71,15 @@ def classify_command(
 RESOLUTION_APPROVED = "approved"
 RESOLUTION_DENIED = "denied"
 RESOLUTION_EXPIRED = "expired"
+# 工单 PY-05：与 Rust 审批裁决形状对齐的第四种取值。
+#
+# Rust（`core/src/agent/tool_cycle.rs`）在没有可用审批通道时把裁决记为
+# `unavailable` 并回 `APPROVAL_UNAVAILABLE` —— 它既不是用户拒绝（denied），
+# 也不是单纯超时（expired）。侧车此前只有前三种，前端无法区分「没人能批」
+# 与「批了但超时」。现在由网关在启动时注入「当前是否有持审批 scope 的连接」
+# 的探针（见 `ApprovalQueue.set_channel_availability_probe`），超时收尾时
+# 据此选 `unavailable` 或 `expired`。
+RESOLUTION_UNAVAILABLE = "unavailable"
 
 
 @dataclass
@@ -117,6 +126,8 @@ class ApprovalQueue:
         self._node_settings: dict[str, ApprovalSettings] = {}
         self._session_run_modes: dict[str, str] = {}
         self._event_listeners: list[ApprovalEventListener] = []
+        # None = 未接线（测试/独立队列）：超时一律记 expired，保持旧行为。
+        self._channel_availability_probe: Callable[[], bool] | None = None
 
         self._db_path = Path(db_path or os.fspath(_DEFAULT_APPROVAL_QUEUE_PATH))
         native_db_path = _native_db_path(self._db_path)
@@ -333,6 +344,29 @@ class ApprovalQueue:
                 (approval_id,),
             ).fetchone(),
         )
+
+    def set_channel_availability_probe(
+        self,
+        probe: Callable[[], bool] | None,
+    ) -> None:
+        """Wire the「是否有可裁决的审批通道」探针（网关 boot 调用）。
+
+        ``probe`` 返回 True 表示至少有一个持审批 scope 的客户端在线。超时收尾
+        时据此区分：有人也许只是没来得及点（expired） vs 根本没人能批
+        （unavailable）。未接线或探针异常时按旧语义记 expired，避免把
+        「不知道」误报成「不可用」。
+        """
+
+        self._channel_availability_probe = probe
+
+    def _has_live_approval_channel(self) -> bool:
+        probe = self._channel_availability_probe
+        if probe is None:
+            return True
+        try:
+            return bool(probe())
+        except Exception:  # pragma: no cover — 探针是尽力而为
+            return True
 
     def add_event_listener(self, listener: ApprovalEventListener) -> Callable[[], None]:
         """Register a lifecycle listener; returns a remove callable.
@@ -559,7 +593,12 @@ class ApprovalQueue:
             "SET resolved = 1, approved = 0, resolution = ?, "
             "claim_token = NULL, claim_started_at = NULL "
             f"WHERE approval_id = ? AND resolved = 0{claim_guard}",
-            (RESOLUTION_EXPIRED, approval_id),
+            (
+                RESOLUTION_EXPIRED
+                if self._has_live_approval_channel()
+                else RESOLUTION_UNAVAILABLE,
+                approval_id,
+            ),
         )
         self._conn.commit()
         entry = self.get(approval_id)

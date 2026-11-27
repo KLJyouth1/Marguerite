@@ -1,3 +1,5 @@
+# ruff: noqa: UP040
+# Cython 3.3.1 原生编译不接受 PEP 695 `type` 别名，本模块保留 TypeAlias 写法。
 """Trusted normalization of provider text that may encode tool calls.
 
 The normalizer owns the boundary between literal model text and executable
@@ -15,7 +17,7 @@ import re
 from collections import Counter
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Any, Literal, TypeAlias
 
 import structlog
 
@@ -224,7 +226,7 @@ class InertDsmlSegment:
     calls: tuple[DsmlCandidateCall, ...]
 
 
-type TextToolSegment = (
+TextToolSegment: TypeAlias = (
     LiteralTextSegment
     | SyntheticToolSegment
     | RejectedTextToolSegment

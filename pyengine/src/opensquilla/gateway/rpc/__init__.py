@@ -52,6 +52,7 @@ __all__ = [
 # METHOD_NOT_FOUND.
 import opensquilla.gateway.rpc_agents  # noqa: E402, F401
 import opensquilla.gateway.rpc_approvals  # noqa: E402, F401
+import opensquilla.gateway.rpc_artifact_acceptance  # noqa: E402, F401
 import opensquilla.gateway.rpc_artifacts  # noqa: E402, F401
 import opensquilla.gateway.rpc_channels  # noqa: E402, F401
 import opensquilla.gateway.rpc_chat  # noqa: E402, F401
@@ -61,6 +62,8 @@ import opensquilla.gateway.rpc_cron  # noqa: E402, F401
 import opensquilla.gateway.rpc_diagnostics  # noqa: E402, F401
 import opensquilla.gateway.rpc_doctor  # noqa: E402, F401
 import opensquilla.gateway.rpc_events_resync  # noqa: E402, F401
+import opensquilla.gateway.rpc_expert_engine  # noqa: E402, F401
+import opensquilla.gateway.rpc_insight  # noqa: E402, F401
 import opensquilla.gateway.rpc_logs  # noqa: E402, F401
 import opensquilla.gateway.rpc_memory  # noqa: E402, F401
 import opensquilla.gateway.rpc_memory_import  # noqa: E402, F401
@@ -69,6 +72,8 @@ import opensquilla.gateway.rpc_migration  # noqa: E402, F401
 import opensquilla.gateway.rpc_models  # noqa: E402, F401
 import opensquilla.gateway.rpc_onboarding  # noqa: E402, F401
 import opensquilla.gateway.rpc_ops  # noqa: E402, F401
+import opensquilla.gateway.rpc_page_gaps  # noqa: E402, F401
+import opensquilla.gateway.rpc_plugins_models  # noqa: E402, F401
 import opensquilla.gateway.rpc_prompt_cache_keepalive  # noqa: E402, F401
 import opensquilla.gateway.rpc_proposals  # noqa: E402, F401
 import opensquilla.gateway.rpc_router  # noqa: E402, F401

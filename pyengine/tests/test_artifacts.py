@@ -847,6 +847,69 @@ async def test_publish_artifact_tool_allows_workspace_file_only(tmp_path: Path) 
 
 
 @pytest.mark.asyncio
+async def test_publish_artifact_blocks_bad_markdown_with_evidence(
+    tmp_path: Path,
+    artifact_acceptance_gate: None,
+) -> None:
+    """显式发布也要过验收闸门，且抛回的是带位置与代码的返工输入。"""
+
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    (workspace / "draft.md").write_text(
+        "# 一级\n\n### 跳级\n\nTODO: 待补。\n", encoding="utf-8"
+    )
+    ctx = ToolContext(
+        is_owner=True,
+        caller_kind=CallerKind.WEB,
+        workspace_dir=str(workspace),
+        artifact_media_root=str(tmp_path / "media"),
+        artifact_session_id="session-1",
+        session_key="agent:main:webchat:session-1",
+    )
+
+    token = current_tool_context.set(ctx)
+    try:
+        with pytest.raises(RetryableToolInputError) as excinfo:
+            await publish_artifact(path="draft.md")
+    finally:
+        current_tool_context.reset(token)
+
+    message = str(excinfo.value)
+    assert "验收未通过" in message
+    assert "md." in message
+    assert ctx.published_artifacts == []
+
+
+@pytest.mark.asyncio
+async def test_publish_artifact_publishes_clean_markdown(
+    tmp_path: Path,
+    artifact_acceptance_gate: None,
+) -> None:
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    (workspace / "clean.md").write_text(
+        "# 总览\n\n这是一段真实正文，长度足够构成一个章节。\n", encoding="utf-8"
+    )
+    ctx = ToolContext(
+        is_owner=True,
+        caller_kind=CallerKind.WEB,
+        workspace_dir=str(workspace),
+        artifact_media_root=str(tmp_path / "media"),
+        artifact_session_id="session-1",
+        session_key="agent:main:webchat:session-1",
+    )
+
+    token = current_tool_context.set(ctx)
+    try:
+        payload = json.loads(await publish_artifact(path="clean.md"))
+    finally:
+        current_tool_context.reset(token)
+
+    assert payload["status"] == "published"
+    assert payload["artifact"]["name"] == "clean.md"
+
+
+@pytest.mark.asyncio
 async def test_publish_artifact_requires_completed_attached_plan_run(
     tmp_path: Path,
 ) -> None:

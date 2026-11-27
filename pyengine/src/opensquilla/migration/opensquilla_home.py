@@ -323,7 +323,8 @@ def is_valid_opensquilla_home(path: Path) -> bool:
         try:
             if _supported_entry_type(candidate, candidate.lstat()) == expected:
                 return True
-        except OSError:
+        except OSError as exc:
+            log.debug("migration.home_probe_entry_skipped", error=str(exc))
             continue
     return False
 
@@ -476,7 +477,8 @@ def _matching_import_receipt(
                 or not transaction_pattern.fullmatch(candidate.name)
             ):
                 continue
-        except OSError:
+        except OSError as exc:
+            log.debug("migration.import_receipt_dir_skipped", error=str(exc))
             continue
         receipt_path = candidate / _LAYOUT_RECEIPT_FILENAME
         try:
@@ -487,7 +489,8 @@ def _matching_import_receipt(
             ):
                 continue
             receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
+        except (OSError, json.JSONDecodeError) as exc:
+            log.debug("migration.import_receipt_unreadable", error=str(exc))
             continue
         if not _valid_layout_import_receipt(
             receipt,
@@ -2386,7 +2389,8 @@ def enumerate_portable_homes(
         try:
             if _supported_entry_type(portable_root, portable_root.lstat()) != "directory":
                 continue
-        except OSError:
+        except OSError as exc:
+            log.debug("migration.portable_root_skipped", error=str(exc))
             continue
         try:
             with os.scandir(portable_root) as iterator:
@@ -2396,7 +2400,8 @@ def enumerate_portable_homes(
                         break
                     entries.append(entry)
                 entries.sort(key=lambda entry: entry.name)
-        except OSError:
+        except OSError as exc:
+            log.debug("migration.portable_listing_skipped", error=str(exc))
             continue
         for entry in entries:
             candidate_path = Path(entry.path)
@@ -2404,7 +2409,8 @@ def enumerate_portable_homes(
                 result = entry.stat(follow_symlinks=False)
                 if _supported_entry_type(candidate_path, result) != "directory":
                     continue
-            except OSError:
+            except OSError as exc:
+                log.debug("migration.portable_candidate_skipped", error=str(exc))
                 continue
             # Re-stat by path. On Windows ``DirEntry.stat()`` may omit the
             # directory file index even when a direct stat can provide it.
@@ -2475,7 +2481,8 @@ def _home_last_used(home: Path) -> float:
             result = probe.lstat()
             _supported_entry_type(probe, result)
             latest = max(latest, float(result.st_mtime))
-        except OSError:
+        except OSError as exc:
+            log.debug("migration.home_last_used_probe_skipped", error=str(exc))
             continue
     return latest
 
@@ -2619,7 +2626,8 @@ def _tree_size_bytes(root: Path) -> int:
             try:
                 if _supported_entry_type(path, path.lstat()) == "directory":
                     safe_dirnames.append(name)
-            except OSError:
+            except OSError as exc:
+                log.debug("migration.tree_size_dir_skipped", error=str(exc))
                 continue
         dirnames[:] = safe_dirnames
         for name in filenames:
@@ -2628,7 +2636,8 @@ def _tree_size_bytes(root: Path) -> int:
                 result = path.lstat()
                 if _supported_entry_type(path, result) == "file":
                     total += result.st_size
-            except OSError:
+            except OSError as exc:
+                log.debug("migration.tree_size_file_skipped", error=str(exc))
                 continue
     return total
 
@@ -2667,7 +2676,8 @@ def _era_hint(home: Path) -> str:
             if _supported_entry_type(update_check, update_check.lstat()) == "file":
                 has_update_check = True
                 break
-        except OSError:
+        except OSError as exc:
+            log.debug("migration.era_hint_probe_skipped", error=str(exc))
             continue
     if has_update_check:
         return "0.5.0rc2+"
@@ -2707,7 +2717,8 @@ def _candidate_state_roots(home: Path) -> list[Path] | None:
             if _supported_entry_type(root, result) != "directory":
                 continue
             identity = _advisory_identity(result)
-        except OSError:
+        except OSError as exc:
+            log.debug("migration.candidate_state_root_skipped", error=str(exc))
             continue
         if identity is not None and identity in identities:
             continue
@@ -2740,7 +2751,8 @@ def inspect_opensquilla_home_candidate(
             member = sessions_db.with_name(sessions_db.name + suffix)
             try:
                 member_stat = member.lstat()
-            except FileNotFoundError:
+            except FileNotFoundError as exc:
+                log.debug("migration.sessions_sidecar_absent", error=str(exc))
                 continue
             except OSError:
                 bundle_safe = False
@@ -2842,8 +2854,8 @@ def _pid_is_alive_windows(pid: int) -> bool:  # pragma: no cover - Windows-only 
         finally:
             try:
                 kernel32.CloseHandle(handle)
-            except OSError:
-                pass
+            except OSError as exc:
+                log.debug("migration.pid_handle_close_failed", error=str(exc))
     except Exception:  # noqa: BLE001 - liveness probe must never raise
         return False
 
@@ -2870,8 +2882,8 @@ def _migration_dir_candidates() -> list[Path]:
         package_dir = importlib_resources.files("opensquilla").joinpath("_migrations")
         if package_dir.is_dir():
             candidates.append(Path(str(package_dir)))
-    except Exception:  # noqa: BLE001 - packaged resources are best-effort here
-        pass
+    except Exception as exc:  # noqa: BLE001 - packaged resources are best-effort here
+        log.debug("migration.packaged_migrations_unavailable", error=str(exc))
     candidates.append(Path(__file__).resolve().parents[3] / "migrations")
     return candidates
 
@@ -2881,7 +2893,8 @@ def _known_migration_ids() -> set[str]:
     for candidate in _migration_dir_candidates():
         try:
             ids = {entry.stem for entry in candidate.glob("V*.py")}
-        except OSError:
+        except OSError as exc:
+            log.debug("migration.migration_dir_glob_skipped", error=str(exc))
             continue
         if ids:
             return ids
@@ -2989,7 +3002,8 @@ def _copy_sqlite_bundle(
         source_file = source_db.with_name(source_db.name + suffix)
         try:
             result = source_file.lstat()
-        except FileNotFoundError:
+        except FileNotFoundError as exc:
+            log.debug("migration.copy_source_sidecar_absent", error=str(exc))
             continue
         if _supported_entry_type(source_file, result) != "file":
             raise OSError(f"SQLite bundle member is not a regular file: {source_file}")
@@ -3015,7 +3029,8 @@ def _copy_sqlite_bundle(
             if expected is None:
                 try:
                     source_file.lstat()
-                except FileNotFoundError:
+                except FileNotFoundError as exc:
+                    log.debug("migration.copy_recheck_sidecar_absent", error=str(exc))
                     continue
                 raise OSError(f"SQLite bundle changed during snapshot: {source_file}")
             entry, copied_digest = expected
@@ -3886,7 +3901,8 @@ class OpenSquillaHomeMigrator:
                     relative_root = root.resolve(strict=False).relative_to(
                         source.resolve(strict=False)
                     )
-                except (OSError, ValueError):
+                except (OSError, ValueError) as exc:
+                    log.debug("migration.data_root_relative_skipped", error=str(exc))
                     continue
                 if relative_root != Path():
                     top_level_excluded.add(relative_root)
@@ -3895,7 +3911,8 @@ class OpenSquillaHomeMigrator:
                 relative_root = root.resolve(strict=False).relative_to(
                     source.resolve(strict=False)
                 )
-            except (OSError, ValueError):
+            except (OSError, ValueError) as exc:
+                log.debug("migration.workspace_root_relative_skipped", error=str(exc))
                 continue
             if relative_root != Path():
                 top_level_excluded.add(relative_root)
@@ -5120,8 +5137,8 @@ class OpenSquillaHomeMigrator:
                     try:
                         if _is_plain_directory(explicit):
                             continue
-                    except OSError:
-                        pass
+                    except OSError as exc:
+                        log.debug("migration.explicit_root_check_failed", error=str(exc))
                 reason = (
                     f"dotenv-configured {name} directory does not exist"
                     if not os.path.lexists(explicit)
@@ -5642,10 +5659,10 @@ class OpenSquillaHomeMigrator:
             raise OSError(f"staged SQLite path is not a regular file: {path}")
         try:
             os.chmod(path, result.st_mode | stat.S_IRUSR | stat.S_IWUSR)
-        except OSError:
+        except OSError as exc:
             # Some filesystems reject chmod even when the containing directory
             # still permits unlinking. Let unlink remain the authoritative gate.
-            pass
+            log.debug("migration.staged_chmod_failed", error=str(exc))
         path.unlink(missing_ok=True)
 
     def _snapshot_sqlite_stores(self, staging: Path) -> None:
@@ -5703,8 +5720,8 @@ class OpenSquillaHomeMigrator:
             os.replace(_ext(temporary), _ext(destination))
             try:
                 os.chmod(destination, (source_mode & 0o777) | 0o600)
-            except OSError:
-                pass
+            except OSError as exc:
+                log.debug("migration.snapshot_chmod_failed", error=str(exc))
             self._record(
                 "sqlite",
                 source_db,
@@ -6103,8 +6120,8 @@ class OpenSquillaHomeMigrator:
                 try:
                     try:
                         journal.lstat()
-                    except FileNotFoundError:
-                        pass
+                    except FileNotFoundError as exc:
+                        log.debug("migration.rollback_journal_absent", error=str(exc))
                     else:
                         persisted_payload = json.loads(
                             journal_snapshot.data.decode("utf-8")

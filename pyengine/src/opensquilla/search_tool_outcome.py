@@ -1,3 +1,5 @@
+# ruff: noqa: UP040
+# Cython 3.3.1 原生编译不接受 PEP 695 `type` 别名，本模块保留 TypeAlias 写法。
 """Trusted search-tool outcome parsing and semantic request keys.
 
 Only built-in web retrieval tools are allowed to promote a JSON ``ok: false``
@@ -12,12 +14,12 @@ import json
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, TypeAlias
 
 from opensquilla.search.normalize import canonicalize_query_key
 
 WEB_RETRIEVAL_TOOL_NAMES: frozenset[str] = frozenset({"web_search", "web_discover"})
-type WebRetrievalSemanticKey = tuple[
+WebRetrievalSemanticKey: TypeAlias = tuple[
     str,
     str,
     str,

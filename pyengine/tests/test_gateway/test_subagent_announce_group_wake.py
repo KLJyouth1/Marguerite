@@ -407,7 +407,7 @@ async def test_group_payloads_fall_back_when_task_ledger_is_unavailable() -> Non
 
 
 @pytest.mark.asyncio
-async def test_parent_wake_is_deferred_until_yield_and_sent_once() -> None:
+async def test_parent_wake_fires_on_terminal_state_without_yield_and_sent_once() -> None:
     child = "agent:worker:subagent:solo"
     manager = _SessionManager(
         [_SessionRow(child, status="done")],
@@ -438,24 +438,22 @@ async def test_parent_wake_is_deferred_until_yield_and_sent_once() -> None:
         parent_task_id=PARENT_TASK,
     )
 
+    # No sessions_yield happened: the terminal state alone must wake the parent.
     await announce_subagent_completion(
         event,
-        session_manager=manager,
-        task_runtime=runtime,
-    )
-    assert runtime.sent == []
-    assert manager.messages
-
-    assert await close_subagent_spawn_group(
-        PARENT,
-        PARENT_TASK,
         session_manager=manager,
         task_runtime=runtime,
     )
     assert len(runtime.sent) == 1
     assert "[SUBAGENT_COMPLETION_GROUP]" in runtime.sent[0][1]
     assert "task_id=task-child" in runtime.sent[0][1]
+    assert manager.messages
+    # The terminal-state wake must also settle the group: marked woken (delivery
+    # happened) and closed (a later cross-turn sessions_yield cannot hang on it).
+    assert _tracker.is_woken((PARENT, PARENT_TASK))
+    assert _tracker.is_closed(PARENT, PARENT_TASK)
 
+    # Duplicate announces and a late yield must not double-deliver.
     await announce_subagent_completion(
         event,
         session_manager=manager,
@@ -463,6 +461,7 @@ async def test_parent_wake_is_deferred_until_yield_and_sent_once() -> None:
     )
     assert len(runtime.sent) == 1
 
+    # A late yield is a no-op for delivery (already woken) but still reports success.
     assert await close_subagent_spawn_group(
         PARENT,
         PARENT_TASK,
@@ -470,6 +469,41 @@ async def test_parent_wake_is_deferred_until_yield_and_sent_once() -> None:
         task_runtime=runtime,
     )
     assert len(runtime.sent) == 1
+
+
+@pytest.mark.asyncio
+async def test_spawn_group_still_waits_for_every_child_before_waking() -> None:
+    child_done = "agent:worker:subagent:early"
+    child_running = "agent:worker:subagent:still-running"
+    manager = _SessionManager(
+        [
+            _SessionRow(child_done, status="done"),
+            _SessionRow(child_running, status="running"),
+        ],
+        tasks_by_session={},
+        transcripts={child_done: "early output"},
+    )
+    runtime = _TaskRuntime()
+    subagent_announce_module.note_subagent_spawn_group(PARENT, PARENT_TASK)
+    event = SubagentCompletionEvent(
+        parent_session_key=PARENT,
+        child_session_key=child_done,
+        task_id="task-early",
+        status=AgentTaskStatus.SUCCEEDED,
+        terminal_reason="done",
+        agent_id="worker",
+        parent_task_id=PARENT_TASK,
+    )
+
+    await announce_subagent_completion(
+        event,
+        session_manager=manager,
+        task_runtime=runtime,
+    )
+
+    # A sibling is still running: no wake, and the group is still open.
+    assert runtime.sent == []
+    assert PARENT_TASK in subagent_announce_module.open_subagent_spawn_groups(PARENT)
 
 
 @pytest.mark.asyncio

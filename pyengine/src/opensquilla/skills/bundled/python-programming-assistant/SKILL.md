@@ -1,6 +1,7 @@
 ---
 name: python-programming-assistant
 description: "Design, implement, debug, test, and refactor Python programs from small scripts to repository changes. Use for Python全能编程、Python开发、自动化脚本、调试和测试."
+when_to_use: "build, debug, test Python programs"
 provenance:
   origin: opensquilla-original
   license: Apache-2.0

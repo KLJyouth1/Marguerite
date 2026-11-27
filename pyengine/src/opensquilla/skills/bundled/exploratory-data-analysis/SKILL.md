@@ -1,6 +1,7 @@
 ---
 name: exploratory-data-analysis
 description: "Inspect and analyze CSV, TSV, JSON, and spreadsheet data with reproducible profiling, quality checks, descriptive statistics, and honest charts. Use for EDA, 数据探索、数据质量检查、分布与关系分析."
+when_to_use: "profile and analyze CSV/JSON data"
 provenance:
   origin: opensquilla-original
   license: Apache-2.0

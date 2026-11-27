@@ -443,3 +443,57 @@ def test_structured_summary_blocks_when_bounded_replay_still_misses_critical_fac
     assert coverage.blocked is True
     assert coverage.missing_obligations
     assert summary.source_coverage["status"] == "fail_blocked"
+
+
+def test_handoff_checkpoint_text_populates_the_structured_handoff_fields() -> None:
+    """摘要提示词要求的标签必须真的被交接提取器吃进去。
+
+    这条防的是「提示词改了措辞，但下游解析器不认识」：压缩提示词要求模型按
+    ``Decision:`` / ``Next step:`` / ``Do not repeat:`` / ``Open question:`` 出文本，
+    这里用同一形状的模型输出验证这些字段确实进入结构化交接，而不是只留在散文里。
+    """
+
+    checkpoint = "\n".join(
+        (
+            "Goal: make compaction keep the handoff fields.",
+            "Current status: prompt rewritten, tests pending.",
+            "Decision: keep summary_text as the compatibility fallback — old sessions replay it.",
+            "Constraint: do not enable coverage blocking by default.",
+            "Next step: run the targeted session tests.",
+            "File: pyengine/src/opensquilla/session/compaction.py",
+            "Command: pytest tests/test_session/test_compaction.py — 1 passed.",
+            "Failure: earlier attempt used a bare recap and lost the next action.",
+            "Do not repeat: do not summarize without labeled sections.",
+            "Open question: should the labels be localized?",
+        )
+    )
+    obligations = extract_compaction_obligations(
+        [{"role": "assistant", "content": checkpoint}]
+    )
+
+    summary, _coverage = build_structured_summary_from_text(checkpoint, obligations)
+
+    assert summary.decisions_and_rationale == [
+        {
+            "detail": (
+                "keep summary_text as the compatibility fallback — old sessions replay it."
+            )
+        }
+    ]
+    assert summary.next_action is not None
+    assert "run the targeted session tests" in summary.next_action
+    assert summary.do_not_repeat == [
+        "Do not repeat: do not summarize without labeled sections."
+    ]
+    assert summary.unresolved_questions == [
+        "Open question: should the labels be localized?"
+    ]
+    assert any(
+        item.get("path") == "pyengine/src/opensquilla/session/compaction.py"
+        for item in summary.files_and_artifacts
+    )
+    assert any(
+        "pytest tests/test_session/test_compaction.py"
+        in command
+        for command in summary.executed_commands_and_tests
+    )

@@ -22,6 +22,34 @@ AUDIO_DEFAULTS = {
     "voice-conversion-studio",
     "voiceover-studio",
 }
+# 2026-11-14 用户正式承认：以下 23 个随包内置技能进入技能合同集（含 code-review）。
+# 它们随包分发、默认索引进提示；但「承认」不等于「可运行」——缺运行时工具 /
+# 权限 / 依赖 / 只认某个模式档的项，仍在审计报告里单列，不得当作已跑通。
+ACKNOWLEDGED_BUILTIN = {
+    "agent-team-orchestration",
+    "browser-use",
+    "business-logic-reconstruction",
+    "chinese-official-writing",
+    "ci-cd-automation",
+    "code-review",
+    "comfyui",
+    "cua-driver",
+    "defensive-security",
+    "enterprise-rag-knowledge-base",
+    "exploratory-data-analysis",
+    "git-security-collector",
+    "office-automation",
+    "prompt-optimizer",
+    "python-code-review",
+    "python-code-tutoring",
+    "python-programming-assistant",
+    "rag-knowledge-base",
+    "self-reflection",
+    "skill-security-audit",
+    "sqlite-memory",
+    "structured-planning",
+    "vulnerability-bug-analysis",
+}
 DEFAULTS = {
     "AwesomeWebpageMetaSkill",
     "ai-video-script",
@@ -75,7 +103,7 @@ DEFAULTS = {
     "weather",
     "web-search",
     "xlsx",
-} | AUDIO_DEFAULTS
+} | AUDIO_DEFAULTS | ACKNOWLEDGED_BUILTIN
 PROMPT_DEFAULTS_WITHOUT_AUDIO_TOOLS = DEFAULTS - AUDIO_DEFAULTS
 # Gated out of the default prompt unless coding mode is ON (default OFF).
 CODING_MODE_GATED = {"code-task"}
@@ -223,8 +251,13 @@ async def test_default_prompt_only_injects_retained_bundled_skills(
     prompt = ctx.system_prompt[1]
     for name in PROMPT_DEFAULTS_WITHOUT_AUDIO_TOOLS - CODING_MODE_GATED:
         assert f"<name>{name}</name>" in prompt
+    # Audio skills whose host tools are missing stay in the index (discovery is
+    # never budget- or availability-gated) but are explicitly marked unusable.
     for name in AUDIO_DEFAULTS:
-        assert f"<name>{name}</name>" not in prompt
+        assert f"<name>{name}</name>" in prompt
+        block = prompt.split(f"<name>{name}</name>", 1)[0].rsplit("<skill", 1)[1]
+        assert 'available="false"' in block, name
+        assert "missing_tools=" in block, name
     for name in INTERNAL_HELPERS:
         assert f"<name>{name}</name>" not in prompt
     for name in COMPATIBILITY_TOMBSTONES:
@@ -272,7 +305,7 @@ async def test_coding_mode_on_surfaces_code_task(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("missing_tool", ["background_process", "exec_command", "process"])
-async def test_coding_mode_hides_code_task_without_required_launch_tool(
+async def test_coding_mode_marks_code_task_unavailable_without_required_launch_tool(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     missing_tool: str,
@@ -302,7 +335,12 @@ async def test_coding_mode_hides_code_task_without_required_launch_tool(
 
     ctx = await filter_skills(ctx)
 
-    assert "<name>code-task</name>" not in ctx.system_prompt[1]
+    prompt = ctx.system_prompt[1]
+    # Still discoverable, but marked unusable with the exact missing tool.
+    assert "<name>code-task</name>" in prompt
+    block = prompt.split("<name>code-task</name>", 1)[0].rsplit("<skill", 1)[1]
+    assert 'available="false"' in block
+    assert f'missing_tools="{missing_tool}"' in block
 
 
 @pytest.mark.asyncio

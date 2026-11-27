@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import pytest
 
+from opensquilla.engine import model_rewrite_gate as _gate
 from opensquilla.engine.pipeline import TurnContext
 from opensquilla.engine.routing.heuristic import (
     BORDERLINE_CONFIDENCE,
@@ -289,8 +290,17 @@ async def test_failed_v4_load_installs_heuristic_strategy(
 
     monkeypatch.setattr(v4_phase3, "V4Phase3Strategy", ExplodingV4Strategy)
     ctx = make_context("Summarize the meeting notes in two sentences.")
+    # 闸门只允许改写清单里存在的 id：声明 tokenrhythm 提供这两个档位模型。
+    _gate.reset_cache()
+    _gate._store(
+        _gate.endpoint_key("tokenrhythm", ""),
+        available=True,
+        ids=frozenset({"deepseek-v4-pro", "deepseek-v4-flash"}),
+        source="GET /models [tokenrhythm]",
+    )
 
     routed = await apply_squilla_router(ctx)
+    _gate.reset_cache()
 
     assert isinstance(squilla_router_step._strategy, HeuristicRouterStrategy)
     assert routed.metadata["routing_source"] == "heuristic"

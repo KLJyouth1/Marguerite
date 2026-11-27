@@ -1,6 +1,7 @@
 ---
 name: ci-cd-automation
 description: "Design, audit, and troubleshoot CI/CD workflows with reproducible builds, least-privilege permissions, tested deployment gates, and traceable evidence. Use for CI/CD与自动化、GitHub Actions、流水线和发布自动化."
+when_to_use: "CI/CD pipelines and release gates"
 provenance:
   origin: opensquilla-original
   license: Apache-2.0
@@ -10,6 +11,8 @@ metadata:
   opensquilla:
     risk: high
     capabilities: [filesystem-read, filesystem-write, network-read, subprocess]
+    requires_tools:
+      - exec_command
 ---
 
 # CI/CD Automation

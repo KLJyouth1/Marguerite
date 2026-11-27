@@ -276,6 +276,33 @@ def establish_windows_network_setup(path: Path) -> WindowsNetworkSetup:
     )
 
 
+def establish_windows_setup_in_process(path: Path) -> WindowsNetworkSetup:
+    """在**已提权**的同一进程里完成完整安装（账户 + 防火墙 + WFP + 存储目录 + ACL）。
+
+    与 ``elevated_setup_helper_main`` 的差别只是不跨进程。此前直接分支只调
+    :func:`establish_windows_network_setup`，跳过了 ``sandbox``/``sandbox-secrets``/
+    ``sandbox-bin`` 的创建与 ACL 收紧；于是 ``storage_ready`` 恒为 False，
+    ``refresh_runtime_backend_after_setup()`` 抛 "no real sandbox backend"，把一次
+    已经成功的网络安装伪装成 FAILED（2026-11-11 本机实测）。
+    """
+    real_user_sid = _current_windows_user_sid()
+    profile_path = _windows_profile_path_for_sid(real_user_sid)
+    with _windows_setup_process_lock(path):
+        with _secure_setup_directory_lease(path, profile_path) as lease:
+            network = establish_windows_network_setup(path)
+            # 先落 marker（账户轮换后的 DPAPI 密码要对上），再收紧 ACL；
+            # 这样 ACL 失败时 marker 不会指向已经不存在的密码。
+            write_setup_marker(path, network=network)
+            lock_persistent_sandbox_dirs(
+                path,
+                offline_sid=network.offline_user_sid,
+                real_user_sid=real_user_sid,
+                lease=lease,
+            )
+            _validate_setup_directory_lease(lease, recursive=True)
+            return network
+
+
 def run_elevated_setup_helper(path: Path) -> None:
     try:
         setup_helper_report_path(path).unlink()

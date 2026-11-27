@@ -1,3 +1,5 @@
+# ruff: noqa: UP040
+# Cython 3.3.1 原生编译不接受 PEP 695 `type` 别名，本模块保留 TypeAlias 写法。
 """Chat command — interactive chat mode with Rich output.
 
 Two modes:
@@ -8,7 +10,7 @@ Two modes:
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, TypeAlias
 
 import typer
 
@@ -71,4 +73,4 @@ def run_chat(
     )
 
 
-type _ChatCommandLaunchOverridesType = _ChatCommandLaunchOverrides
+_ChatCommandLaunchOverridesType: TypeAlias = _ChatCommandLaunchOverrides

@@ -633,6 +633,8 @@ def test_manifest_exposes_every_operation_schema() -> None:
         "ppt_replace",
         "ppt_export_pdf",
         "ppt_quality_create",
+        "ppt_build",
+        "ppt_check",
     }
     assert all(schema["additionalProperties"] is False for schema in schemas.values())
 

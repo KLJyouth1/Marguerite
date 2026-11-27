@@ -1,3 +1,5 @@
+# ruff: noqa: UP047
+# Cython 3.3.1 原生编译不接受 PEP 695 泛型函数参数，本模块保留 TypeVar 写法。
 """Context window compaction — summarize older messages to free token budget."""
 
 from __future__ import annotations
@@ -10,7 +12,7 @@ import time
 import uuid
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Literal, cast
+from typing import TYPE_CHECKING, Any, Literal, TypeVar, cast
 
 import httpx
 import structlog
@@ -46,6 +48,9 @@ from opensquilla.session.compaction_state import (
     extract_compaction_obligations,
     render_structured_summary,
 )
+
+# Pre-PEP-695 spelling of `await_compaction_phase[T]` for Cython 3.3.1.
+T = TypeVar("T")
 
 if TYPE_CHECKING:
     from opensquilla.provider.types import ProviderRequestCorrelation
@@ -345,7 +350,7 @@ def require_compaction_time(config: CompactionConfig, *, phase: str) -> None:
         raise CompactionTimeoutError(phase, float(config.total_timeout_seconds))
 
 
-async def await_compaction_phase[T](
+async def await_compaction_phase(
     awaitable: Awaitable[T],
     config: CompactionConfig,
     *,
@@ -1308,10 +1313,28 @@ def _build_compaction_prompt(
     custom_instructions: str | None,
 ) -> tuple[str, str]:
     system = (
-        "You are a conversation compactor. Summarize the conversation concisely, "
-        "preserving key facts, decisions, open questions, and action items. "
-        "Write in the same language as the conversation. "
-        "Focus on recent context over older history."
+        "You are performing a CONTEXT CHECKPOINT COMPACTION. Create a handoff "
+        "summary for another LLM that will resume this task. The next context "
+        "window will not include this conversation, so anything you omit is lost.\n\n"
+        "Write plain labeled lines in this order, one item per line, and skip a "
+        "label only when it has no content:\n"
+        "Goal: the user's current objective in one sentence.\n"
+        "Current status: where the work stands now, including what was verified "
+        "and how it was verified.\n"
+        "Decision: <decision> — <why>  (repeat for each decision)\n"
+        "Constraint: <rule or preference that must keep applying>  (repeat)\n"
+        "Next step: the concrete next action to take.\n"
+        "File: <exact path touched or produced>  (repeat)\n"
+        "Command: <exact command run> — <outcome, including pass/fail counts and "
+        "exit codes>  (repeat)\n"
+        "Failure: <error or dead end>  (repeat)\n"
+        "Do not repeat: <what the next window must not try again>  (repeat)\n"
+        "Open question: <unresolved item>  (repeat)\n\n"
+        "Record facts, not narration. Copy identifiers, paths, versions, and "
+        "numbers exactly as they appear. Never invent progress, results, or "
+        "citations; if something is unknown, write it as unknown. Write in the "
+        "same language as the conversation. Focus on recent context over older "
+        "history and prefer fewer, denser lines."
     )
     if identifier_instruction:
         system = f"{system}\n\n{identifier_instruction}"

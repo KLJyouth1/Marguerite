@@ -433,8 +433,14 @@ def _canonicalize_preferences(value: Any) -> Any:
 
 
 class SandboxUpgradeCoordinator:
-    def __init__(self, home: str | Path) -> None:
+    def __init__(
+        self,
+        home: str | Path,
+        *,
+        lock_wait_timeout: float = 600.0,
+    ) -> None:
         self.home = Path(home).expanduser().absolute()
+        self.lock_wait_timeout = max(1.0, float(lock_wait_timeout))
         self.journal_path = self.home / JOURNAL_NAME
         self.snapshot_path = self.home / SNAPSHOT_NAME
 
@@ -541,7 +547,10 @@ class SandboxUpgradeCoordinator:
         from opensquilla.recovery.locking import acquire_profile_locks
 
         self.home.mkdir(parents=True, exist_ok=True)
-        with acquire_profile_locks(self.home, timeout=30.0):
+        # 开机迁移的锁等待预算必须宽：单次迁移常态约 11s，满载实测可超 3 分钟；
+        # 并发启动的第二个实例若预算过紧会以 ProfileLockBusyError 直接判死，
+        # 而这里等待另一个写者完成永远比让侧车启动失败安全（仍是有界等待）。
+        with acquire_profile_locks(self.home, timeout=self.lock_wait_timeout):
             return self._run_locked()
 
     def _run_locked(self) -> UpgradeMigrationReport:

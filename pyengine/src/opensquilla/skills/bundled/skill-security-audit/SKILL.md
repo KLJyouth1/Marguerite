@@ -1,6 +1,7 @@
 ---
 name: skill-security-audit
 description: "Statically audit an agent skill and its scripts, manifests, and dependencies before installation or use. Use for 检查skill是否安全、skill安全扫描、供应链审查 or pre-install vetting."
+when_to_use: "audit a skill before installing"
 provenance:
   origin: opensquilla-original
   license: Apache-2.0

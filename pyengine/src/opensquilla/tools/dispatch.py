@@ -62,6 +62,7 @@ from opensquilla.tools.argument_normalization import (
 )
 from opensquilla.tools.envelope import build_tool_failure_envelope
 from opensquilla.tools.plan_access import preflight_plan_access
+from opensquilla.tools.path_lease import path_write_lease
 from opensquilla.tools.policy import DispatchInput, finalize, run_chain_with_emit
 from opensquilla.tools.projected_arguments import find_projected_tool_argument
 from opensquilla.tools.registry import ToolRegistry
@@ -133,6 +134,36 @@ _DEFAULT_REPEATED_FAILURE_THRESHOLD = 3
 # ---------------------------------------------------------------------------
 # Internal helpers
 # ---------------------------------------------------------------------------
+
+
+_PATH_LEASED_TOOLS = frozenset({"write_file", "edit_file", "edit_source", "create_source"})
+_PATH_ARGUMENT_NAMES = ("path", "file_path")
+
+
+def _with_path_lease(handler: Any, tool_name: str) -> Any:
+    """Serialise mutating file tools per resolved path.
+
+    Concurrent subagents share one working tree; without this, two interleaved
+    read-modify-write cycles silently drop one side's edit.
+    """
+    if tool_name not in _PATH_LEASED_TOOLS:
+        return handler
+
+    async def _leased(**kwargs: Any) -> Any:
+        raw_path = next(
+            (
+                kwargs.get(name)
+                for name in _PATH_ARGUMENT_NAMES
+                if isinstance(kwargs.get(name), str) and kwargs.get(name)
+            ),
+            None,
+        )
+        if not raw_path:
+            return await handler(**kwargs)
+        async with path_write_lease(raw_path):
+            return await handler(**kwargs)
+
+    return _leased
 
 
 def _plan_access_preflight(
@@ -1677,6 +1708,7 @@ def build_tool_handler(
         reservation = reservation_or_control
 
         token = current_tool_context.set(effective_ctx)
+        handler = _with_path_lease(registered.handler, tool_call.tool_name)
         tool_started_at = time.monotonic()
         raw_result: Any = None
         exception: BaseException | None = None
@@ -1708,7 +1740,7 @@ def build_tool_handler(
                     run_mode=getattr(effective_ctx, "run_mode", None),
                 )
                 raw_result = await run_tool_handler_with_operation_guard(
-                    registered.handler,
+                    handler,
                     reservation.arguments,
                     sandbox_guard,
                 )
@@ -1721,7 +1753,7 @@ def build_tool_handler(
                             tool=tool_call.tool_name,
                         )
             else:
-                raw_result = await registered.handler(**reservation.arguments)
+                raw_result = await handler(**reservation.arguments)
             await run_budget_tracker.commit_tool_result(reservation, raw_result)
         except asyncio.CancelledError as exc:
             exception = exc

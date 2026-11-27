@@ -68,7 +68,11 @@ def test_concurrent_direct_update_migrations_serialize_on_profile_lock(
     with ThreadPoolExecutor(max_workers=2) as pool:
         reports = list(
             pool.map(
-                lambda _: SandboxUpgradeCoordinator(tmp_path).run(),
+                # 满载机上一次迁移实测可 >3 分钟（Windows PowerShell ACL 硬化在
+                # 高负载下启动极慢），锁等待预算按量具余量给足；断言本身不变。
+                lambda _: SandboxUpgradeCoordinator(
+                    tmp_path, lock_wait_timeout=1800.0
+                ).run(),
                 range(2),
             )
         )

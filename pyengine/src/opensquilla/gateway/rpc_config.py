@@ -648,6 +648,227 @@ _SAFE_WRITE_PATCH_PATHS = frozenset(
     }
 )
 
+# ── 补丁类型表：与 Rust `core/src/gateway/config.rs::RECOGNIZED_PATCHES` 同口径 ──
+#
+# 为什么需要显式表：`GatewayConfig` 是 pydantic BaseSettings（默认 lax 模式），
+# `{"naming.enabled": "true"}` 这类错类型会被**静默强转**成 `True`，调用方看到
+# 「保存成功」而落盘值与提交值不同。Rust 侧已对同一批键做类型判定并回
+# `ignoredKeys`/`ignoredDetails`；在线（侧车）与离线（Rust）两条写路径必须同口径。
+#
+# 边界：Python 实际接受任意 pydantic 字段路径，本表只登记「已知叶子的精确类型」，
+# 因此**不**对表外键臆造 `unrecognized_key`（那会把合法键误报成被忽略）。表外键仍按
+# 原逻辑交给 pydantic 校验。`check-setting-readpoints.py` 会核对本表与 Rust 表的
+# 交集键类型，新增 Rust 接收分支时必须两边同步。
+_PATCH_KINDS: dict[str, str] = {
+    # —— 与 Rust RECOGNIZED_PATCHES 一一对应（同名同类型）——
+    "naming.enabled": "bool",
+    "privacy.disable_network_observability": "bool",
+    "memory.auto_capture_enabled": "bool",
+    "memory.dream.enabled": "bool",
+    "memory.dream.auto_schedule": "bool",
+    "memory.embedding.backend": "str",
+    "memory.embedding.model": "str_or_null",
+    "context.compaction.enabled": "bool",
+    "context.compaction.auto": "bool",
+    "context.compaction.threshold_ratio": "float",
+    "context.compaction.headroom_tokens": "uint",
+    "context.compaction.retain_ratio": "float",
+    "context.compaction.output_reserve_tokens": "uint",
+    "context.handoff.enabled": "bool",
+    "context.handoff.new_session_inject": "bool",
+    "context.handoff.ratio": "float",
+    "squilla_router.enabled": "bool",
+    "squilla_router.visual_mode": "str",
+    "squilla_router.self_learning.enabled": "bool",
+    "model.provider": "str",
+    "model.model_name": "str",
+    "model.base_url": "str",
+    "model.api_key": "str",
+    "model.timeout_secs": "duration",
+    "guard.syntax": "bool",
+    "guard.semantic": "bool",
+    "guard.fact": "bool",
+    "guard.contract": "bool",
+    "bloom.parallel_enabled": "bool",
+    "plan.auto_decompose": "bool",
+    "plan.require_approval": "bool",
+    "plan.max_steps": "uint",
+    "plan.checkpoint_interval_steps": "uint",
+    "plan.heartbeat_interval_s": "int",
+    "plan.step_timeout_secs": "uint",
+    "model_routing.mode": "str",
+    "model_routing.fusionModel": "str",
+    "model_routing.fusion_model": "str",
+    "model_routing.crossProviderTiers": "bool",
+    "model_routing.cross_provider_tiers": "bool",
+    "model_routing.candidateModels": "array",
+    "model_routing.candidate_models": "array",
+    "log.level": "str",
+    "control_ui.default_locale": "str",
+    "permissions.default_mode": "str",
+    "skills.coding_mode": "bool",
+    "llm_request_timeout_seconds": "duration",
+    # —— Python safe 白名单额外键（侧车实际接收，类型取自 config.py 字段）——
+    "skills.filter_enabled": "bool",
+    "skills.filter_lexical_top_n": "uint",
+    "skills.filter_semantic_top_n": "uint",
+    "skills.filter_rrf_k": "uint",
+    "skills.disabled": "array",
+    "llm_ensemble.enabled": "bool",
+    "llm_ensemble.selection_mode": "str",
+    "llm_ensemble.candidates": "array",
+    "llm_ensemble.orchestration_mode": "str",
+    "prompt_cache.mode": "str",
+    "squilla_router.rollout_phase": "str",
+    "squilla_router.strategy": "str",
+    "squilla_router.default_tier": "str",
+    "squilla_router.confidence_threshold": "float",
+}
+
+# 与 Rust `PatchKind::expected_label` 完全一致的措辞，跨路径回包才能逐字对照。
+_PATCH_KIND_LABELS: dict[str, str] = {
+    "bool": "boolean",
+    "str": "string",
+    "str_or_null": "string|null",
+    "uint": "unsigned integer",
+    "int": "integer",
+    "float": "number",
+    "array": "array",
+    "duration": "number|numeric string",
+}
+
+
+def _parse_timeout_secs(value: Any) -> int | None:
+    """镜像 Rust `parse_timeout_secs`：正整数或正整数数字字符串。"""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value if value > 0 else None
+    if isinstance(value, str):
+        try:
+            secs = int(value.strip())
+        except ValueError:
+            return None
+        return secs if secs > 0 else None
+    return None
+
+
+def _patch_value_matches(kind: str, value: Any) -> bool:
+    """严格类型判定（不做 pydantic 式强转），逐条对应 Rust `patch_value_matches`。"""
+    if kind == "bool":
+        return isinstance(value, bool)
+    if kind == "str":
+        return isinstance(value, str)
+    if kind == "str_or_null":
+        return value is None or isinstance(value, str)
+    if kind == "uint":
+        return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+    if kind == "int":
+        return isinstance(value, int) and not isinstance(value, bool)
+    if kind == "float":
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
+    if kind == "array":
+        return isinstance(value, list)
+    if kind == "duration":
+        return _parse_timeout_secs(value) is not None
+    return True
+
+
+def _patch_got_label(value: Any) -> str:
+    """收到值的类型标签，与 Rust `got_label` 完全一致。"""
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "boolean"
+    if isinstance(value, (int, float)):
+        return "number"
+    if isinstance(value, str):
+        return "string"
+    if isinstance(value, list):
+        return "array"
+    return "object"
+
+
+def _collect_patch_leaves(payload: Any, prefix: str = "") -> list[tuple[str, Any]]:
+    """摊平补丁叶子（非空 dict 递归，其余含空 dict 算叶子），镜像 Rust 同名函数。"""
+    if not isinstance(payload, dict):
+        return [(prefix, payload)] if prefix else []
+    leaves: list[tuple[str, Any]] = []
+    for key, value in payload.items():
+        path = f"{prefix}.{key}" if prefix else str(key)
+        if isinstance(value, dict) and value:
+            leaves.extend(_collect_patch_leaves(value, path))
+        else:
+            leaves.append((path, value))
+    return leaves
+
+
+def _classify_patch_keys(
+    dot_patches: dict[str, Any],
+    patch_data: dict[str, Any],
+) -> tuple[list[str], list[dict[str, Any]]]:
+    """把类型不符/值非法的叶子点名出来（不应用、不静默强转）。
+
+    返回 `(ignored_keys, ignored_details)`：`ignored_keys` 是键名列表，`details`
+    逐条带 `reason`（`type_mismatch` | `invalid_value`）、`expected`、`got`，
+    字段与 Rust 侧 `classify_patch_keys` 一致。
+    """
+    leaves: list[tuple[str, Any]] = []
+    for path, value in dot_patches.items():
+        leaves.extend(_collect_patch_leaves(value, str(path)))
+    leaves.extend(_collect_patch_leaves(patch_data))
+
+    seen: set[str] = set()
+    ignored_keys: list[str] = []
+    ignored_details: list[dict[str, Any]] = []
+    for path, value in leaves:
+        if path in seen:
+            continue
+        seen.add(path)
+        kind = _PATCH_KINDS.get(path)
+        if kind is None or _patch_value_matches(kind, value):
+            continue
+        # 数字/数字字符串都算「类型对」；`0`、`"abc"` 能对上类型但解析不出正整数的，
+        # 标 `invalid_value`，避免「期望 number，收到 number」的自相矛盾点名。
+        if kind == "duration" and (
+            isinstance(value, (int, float, str)) and not isinstance(value, bool)
+        ):
+            reason = "invalid_value"
+            expected = "positive integer|numeric string"
+        else:
+            reason = "type_mismatch"
+            expected = _PATCH_KIND_LABELS[kind]
+        ignored_keys.append(path)
+        ignored_details.append(
+            {
+                "key": path,
+                "reason": reason,
+                "expected": expected,
+                "got": _patch_got_label(value),
+            }
+        )
+    return ignored_keys, ignored_details
+
+
+def _prune_ignored_patch_leaves(
+    payload: dict[str, Any],
+    prefix: str,
+    ignored: set[str],
+) -> dict[str, Any]:
+    """剪掉被点名的叶子；容器剪空则丢弃，防止把错类型值交给 pydantic 强转。"""
+    pruned: dict[str, Any] = {}
+    for key, value in payload.items():
+        path = f"{prefix}.{key}" if prefix else str(key)
+        if isinstance(value, dict) and value:
+            nested = _prune_ignored_patch_leaves(value, path, ignored)
+            if nested:
+                pruned[key] = nested
+            continue
+        if path in ignored:
+            continue
+        pruned[key] = value
+    return pruned
+
 
 def _resolve_path(obj: dict, path: str) -> Any:
     """Walk a dot-separated path into a nested dict."""
@@ -894,6 +1115,16 @@ async def _handle_config_patch(
     if ctx.config is None:
         raise ValueError("No config available")
 
+    # 类型不符/值非法的叶子一律不应用：pydantic 的 lax 强转会把它写成一个与提交值
+    # 不同的值（`"true"` → `True`），调用方却看到「保存成功」。先点名、再剪枝，
+    # 让响应与 Rust 侧 `ignoredKeys`/`ignoredDetails` 同口径。
+    ignored_keys, ignored_details = _classify_patch_keys(dot_patches, patch_data)
+    if ignored_keys:
+        ignored_set = set(ignored_keys)
+        dot_patches = _prune_ignored_patch_leaves(dot_patches, "", ignored_set)
+        if patch_data:
+            patch_data = _prune_ignored_patch_leaves(patch_data, "", ignored_set)
+
     previous_config = ctx.config.model_copy(deep=True)
     old_model_routing = model_routing_snapshot(ctx.config)
     old_live_catalog_fingerprint = _live_catalog_fingerprint(ctx.config)
@@ -1011,6 +1242,10 @@ async def _handle_config_patch(
     )
     response: dict[str, Any] = {
         "patched": list(dot_patches.keys()) + (["(merge)"] if patch_data else []),
+        # 与 Rust 同口径：同批合法键成功也**不能**省掉被丢弃的键，否则一个键的
+        # 成功会掩盖另一个键的类型错误；`patched` 只列真正应用了的键。
+        "ignoredKeys": ignored_keys,
+        "ignoredDetails": ignored_details,
         **change_meta,
     }
     if linked_paths:
@@ -1091,6 +1326,24 @@ async def _handle_config_apply(params: dict | None, ctx: RpcContext) -> dict[str
     old_model_routing = model_routing_snapshot(ctx.config)
     config_payload, redacted_paths = _restore_redacted_values(config_payload, old_payload)
     config_payload = _strip_public_derived_config_fields(config_payload)
+
+    # 全量替换没有「部分成功」语义：把错类型叶子悄悄丢掉等于让该字段回默认值，
+    # 比拒绝更危险。这里用与 `config.patch` 相同的类型表逐键点名后显式报错，
+    # 而不是交给 pydantic 强转（`"true"` → `True`）。
+    #
+    # 只拒绝 `type_mismatch`：`invalid_value` 是补丁语义（`0` = 走默认值，
+    # Rust 的 `parse_timeout_secs` 不接受），而全量 dump 里 `0`/`120.0` 是合法存量值，
+    # 不能因为「补丁不接受」就拒绝整份配置。这条差异是刻意的，报告里单列。
+    _ignored_keys, ignored_details = _classify_patch_keys({}, config_payload)
+    type_errors = [
+        item for item in ignored_details if item["reason"] == "type_mismatch"
+    ]
+    if type_errors:
+        named = "; ".join(
+            f"{item['key']} (expected {item['expected']}, got {item['got']})"
+            for item in type_errors
+        )
+        raise ValueError(f"config.apply rejected invalid value types: {named}")
 
     # Validate and persist the full replacement config
     validate_compaction_deployment_write(config_payload)

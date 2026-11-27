@@ -1,6 +1,7 @@
 ---
 name: defensive-security
 description: "Perform authorized defensive security review, hardening, secret exposure checks, dependency review, and incident evidence triage. Use for 网安技能、安全加固、漏洞排查和防御性审计."
+when_to_use: "security hardening and secret checks"
 provenance:
   origin: opensquilla-original
   license: Apache-2.0

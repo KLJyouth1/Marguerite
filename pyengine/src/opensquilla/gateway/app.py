@@ -6,6 +6,7 @@ import functools
 import json
 import time
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 from typing import Any, TypeVar
 
 import structlog
@@ -20,6 +21,7 @@ from starlette.websockets import WebSocket
 from opensquilla import __version__
 from opensquilla.gateway.approval_events import build_approval_snapshot_item
 from opensquilla.gateway.approval_queue import get_approval_queue
+from opensquilla.gateway.code_freshness import CachedProbe as _CodeFreshnessProbe
 from opensquilla.gateway.config import GatewayConfig
 from opensquilla.gateway.control_ui import create_control_ui_routes
 from opensquilla.gateway.loop_heartbeat import stall_threshold_secs, staleness
@@ -42,6 +44,10 @@ from opensquilla.gateway.websocket import handle_ws_connection
 log = structlog.get_logger(__name__)
 
 _start_time = time.time()
+# 桌面壳会复用已在运行的侧车（不抢锁），代价是：改了 pyengine 的 RPC、重启了壳，
+# 新接口依旧不生效 —— 因为回答请求的还是跑着旧字节的老进程。这里把「磁盘比进程新」
+# 变成 /ready 上的一个字段，由壳负责播报（见 core/src/pyengine/sidecar.rs）。
+_code_freshness = _CodeFreshnessProbe(Path(__file__).resolve().parents[1], _start_time)
 _HTTP_GUEST_COOKIE = "opensquilla_guest_session"
 _HTTP_GUEST_COOKIE_MAX_AGE = 365 * 24 * 60 * 60
 _ResponseT = TypeVar("_ResponseT", bound=Response)
@@ -119,7 +125,7 @@ def create_gateway_app(
             return 409
         if code == "QUEUE_FULL":
             return 429
-        if code in {"UNAVAILABLE", "STORAGE_BUSY"}:
+        if code in {"UNAVAILABLE", "SIDECAR_UNAVAILABLE", "STORAGE_BUSY"}:
             return 503
         return default
 
@@ -185,6 +191,14 @@ def create_gateway_app(
         }
         if verdict["stalled"] and verdict["age_secs"] is not None:
             payload["stall_secs"] = round(verdict["age_secs"], 1)
+        # 进程活着 ≠ 跑的是磁盘上这份代码：复用旧侧车时新接口不会生效。
+        # 只报事实，不自动重启（进程里可能有在飞的 turn）。
+        freshness = _code_freshness.get()
+        payload["started_at"] = freshness["started_at"]
+        payload["code_stale"] = freshness["stale"]
+        if freshness["stale"]:
+            payload["code_newest_mtime"] = freshness["code_newest_mtime"]
+            payload["code_newer_files"] = freshness["newer_files"]
         return JSONResponse(payload, status_code=200 if loop_ok else 503)
 
     async def api_config(request: Request) -> JSONResponse:
@@ -784,6 +798,11 @@ def create_gateway_app(
         *root_routes,
         Route("/health", health, methods=["GET"]),
         Route("/healthz", health, methods=["GET"]),
+        # Web 控制台轮询的是 `/api/health`（Rust core 网关也提供该路径并返回 200）。
+        # 侧车仅有 `/health` 端点时，同一份 UI 在 pyengine 后端上每 5s 打一次 404
+        # （2026-11-17 运行时审计 P2-1）。两个后端必须同构，否则换后端就「永远 404」。
+        Route("/api/health", health, methods=["GET"]),
+        Route("/api/healthz", health, methods=["GET"]),
         Route("/ready", ready, methods=["GET"]),
         Route("/readyz", ready, methods=["GET"]),
         Route("/api/config", api_config, methods=["GET"]),
@@ -924,6 +943,21 @@ def create_gateway_app(
         config=config,
         session_manager=session_manager,
     )
+    # 制片台（/api/studio/*）：剧本→分镜→场务→提示词→生成→资产→画布。
+    # 独立模块注册，避免继续膨胀 app.py 的 boot 路径。
+    from opensquilla.gateway.memory_routes import register_memory_routes  # noqa: PLC0415
+    from opensquilla.gateway.search_routes import register_search_routes  # noqa: PLC0415
+    from opensquilla.gateway.studio import register_studio_routes  # noqa: PLC0415
+
+    register_studio_routes(app, config=config)
+    # 设计稿画布（/api/design/*）：CRDT op 日志、版本、presence、智能体生命周期。
+    from opensquilla.gateway.design import register_design_routes  # noqa: PLC0415
+
+    register_design_routes(app, config=config)
+    # 统一内容索引（/api/search/*）：技能案例、插件、代码、媒体、画布同一份索引。
+    register_search_routes(app, config=config)
+    # Agent 记忆子系统（/api/memory/*）：溯源、版本、过期、任务驻留、依赖图与影响域。
+    register_memory_routes(app, config=config)
     from opensquilla.gateway.artifact_preview import (  # noqa: PLC0415
         register_artifact_preview_routes,
     )
@@ -937,6 +971,12 @@ def create_gateway_app(
     from opensquilla.gateway.bundle_routes import register_bundle_routes  # noqa: PLC0415
 
     register_bundle_routes(app, config=config)
+
+    # 办公文档工作台（/api/office/*）：块模型 → 真 docx/xlsx/pptx。
+    # 这是该接口唯一的注册点。
+    from opensquilla.gateway.office_routes import register_office_routes  # noqa: PLC0415
+
+    register_office_routes(app, config=config, session_manager=session_manager)
 
     # Keep the SPA catch-all last.  This is required when the Control UI is
     # mounted at "/" so dynamically registered API routes are still reachable.

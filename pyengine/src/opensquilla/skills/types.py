@@ -95,12 +95,21 @@ class SkillSpec:
     # front-matter ``description_zh`` field, mirroring the ``_zh/_en``
     # convention already used by meta-skill clarify prompts.
     description_zh: str = ""
+    # Compact one-line trigger ("when should this skill be used?"), rendered
+    # immediately after the skill name in the index so every eligible skill is
+    # discoverable without spending a full description's budget. Authoring
+    # contract: one sentence, at most 60 characters, no generic filler.
+    when_to_use: str = ""
     homepage: str = ""
     file_path: str = ""
     base_dir: str = ""
     # Conditional activation metadata
     requires_tools: list[str] = field(default_factory=list)
     fallback_for_toolsets: list[str] = field(default_factory=list)
+    # Host tools that are declared but missing in the current session. The skill
+    # stays in the index (never silently disappears) and is rendered as
+    # ``available="false"`` with the missing tool names.
+    unavailable_tools: list[str] = field(default_factory=list)
     # Meta-Skill metadata (MVP — non-meta skills keep defaults)
     kind: str = "skill"
     meta_priority: int = 0

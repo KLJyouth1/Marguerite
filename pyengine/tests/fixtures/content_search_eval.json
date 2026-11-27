@@ -1,0 +1,443 @@
+{
+  "version": 1,
+  "notes": "统一内容索引的离线评测集。dev 用于调权重/加分项，test 只在最终跑一次；查询为改写后的自然语言，不直接抄文件名。expect 可含多个可接受文档（同一内容的多条产物）。",
+  "split": { "dev": 32, "test": 28 },
+  "queries": [
+    {
+      "id": "s01",
+      "split": "dev",
+      "type": "skill",
+      "query": "管理后台怎么防止假控件和误操作",
+      "expect": ["skill:admin-console-design"]
+    },
+    {
+      "id": "s02",
+      "split": "dev",
+      "type": "skill",
+      "query": "子代理分派失控、预算护栏和断点续跑",
+      "expect": ["skill:agent-team-debug"]
+    },
+    {
+      "id": "s03",
+      "split": "test",
+      "type": "skill",
+      "query": "素材按内容哈希去重并查历史版本",
+      "expect": ["skill:asset-library"]
+    },
+    {
+      "id": "s04",
+      "split": "dev",
+      "type": "skill",
+      "query": "接口幂等和事务边界应该怎么审查",
+      "expect": ["skill:backend-api-design"]
+    },
+    {
+      "id": "s05",
+      "split": "test",
+      "type": "skill",
+      "query": "3D建模时材质灯光由不同工位并行",
+      "expect": ["skill:blender-swarm-modeling"]
+    },
+    {
+      "id": "s06",
+      "split": "dev",
+      "type": "skill",
+      "query": "用无头浏览器抓网页证据并逐步校验",
+      "expect": ["skill:browser-ops"]
+    },
+    {
+      "id": "s07",
+      "split": "dev",
+      "type": "skill",
+      "query": "系统化找隐藏缺陷、不变量反推",
+      "expect": ["skill:bug-hunt-brain"]
+    },
+    {
+      "id": "s08",
+      "split": "test",
+      "type": "skill",
+      "query": "代码评审看命名边界和错误处理",
+      "expect": ["skill:code-style-review"]
+    },
+    {
+      "id": "s09",
+      "split": "dev",
+      "type": "skill",
+      "query": "ComfyUI 提交工作流后轮询并取回结果",
+      "expect": ["skill:comfyui-pipeline"]
+    },
+    {
+      "id": "s10",
+      "split": "test",
+      "type": "skill",
+      "query": "生成规范的提交信息和变更日志",
+      "expect": ["skill:commit"]
+    },
+    {
+      "id": "s11",
+      "split": "dev",
+      "type": "skill",
+      "query": "数字必须有来源和口径，失败不能填空值",
+      "expect": ["skill:data-authenticity"]
+    },
+    {
+      "id": "s12",
+      "split": "test",
+      "type": "skill",
+      "query": "去掉文章里的模板腔和 AI 味",
+      "expect": ["skill:de-ai-writing"]
+    },
+    {
+      "id": "s13",
+      "split": "dev",
+      "type": "skill",
+      "query": "深度调研给来源分级并做证据矩阵",
+      "expect": ["skill:deep-research-method"]
+    },
+    {
+      "id": "s14",
+      "split": "test",
+      "type": "skill",
+      "query": "数据库迁移的幂等唯一键与索引设计",
+      "expect": ["skill:db-schema-review"]
+    },
+    {
+      "id": "s15",
+      "split": "dev",
+      "type": "skill",
+      "query": "前端设计走查从主题层级密度状态入手",
+      "expect": ["skill:frontend-aesthetics"]
+    },
+    {
+      "id": "s16",
+      "split": "test",
+      "type": "skill",
+      "query": "微信小程序开发者工具自动预览上传",
+      "expect": ["skill:miniprogram-dev"]
+    },
+    {
+      "id": "s17",
+      "split": "dev",
+      "type": "skill",
+      "query": "改图先分层，主体移走后背景修补",
+      "expect": ["skill:psd-layer-edit"]
+    },
+    {
+      "id": "s18",
+      "split": "test",
+      "type": "skill",
+      "query": "文生图视频生成的结构化提示词与产物实检",
+      "expect": ["skill:media-gen-pipeline"]
+    },
+
+    {
+      "id": "p01",
+      "split": "dev",
+      "type": "plugin",
+      "query": "把 Agent 改动跑确定性规则集并一键应用补丁",
+      "expect": ["plugin:dsh-code-review"]
+    },
+    {
+      "id": "p02",
+      "split": "test",
+      "type": "plugin",
+      "query": "在本地插件清单里按关键词搜索市场条目",
+      "expect": ["plugin:dsh-market", "skill:dsh-market-search"]
+    },
+    {
+      "id": "p03",
+      "split": "dev",
+      "type": "plugin",
+      "query": "上下文压缩插件",
+      "expect": ["plugin:dsh-compaction"]
+    },
+    {
+      "id": "p04",
+      "split": "test",
+      "type": "plugin",
+      "query": "会话投影与事件回放插件",
+      "expect": ["plugin:dsh-session-projection"]
+    },
+    {
+      "id": "p05",
+      "split": "dev",
+      "type": "plugin",
+      "query": "按目标轮次推进任务的插件",
+      "expect": ["plugin:dsh-goal-round-driver"]
+    },
+    {
+      "id": "p06",
+      "split": "test",
+      "type": "plugin",
+      "query": "一句话生成三平台小程序工程的二创插件",
+      "expect": ["plugin:dsh-miniapp"]
+    },
+    {
+      "id": "p07",
+      "split": "dev",
+      "type": "plugin",
+      "query": "侧边栏增强插件",
+      "expect": ["plugin:dsh-better-sidebar"]
+    },
+    {
+      "id": "p08",
+      "split": "test",
+      "type": "plugin",
+      "query": "定时任务与 cron 调度插件",
+      "expect": ["plugin:dsh-schedule"]
+    },
+    {
+      "id": "p09",
+      "split": "dev",
+      "type": "plugin",
+      "query": "桌面宠物鲸鱼悬浮窗",
+      "expect": ["plugin:dsh-pet-whale"]
+    },
+
+    {
+      "id": "c01",
+      "split": "dev",
+      "type": "code",
+      "query": "网关把没有专门实现的 api 请求原样转给 python 侧车",
+      "expect": ["code:core:gateway/sidecar_proxy.rs"]
+    },
+    {
+      "id": "c02",
+      "split": "test",
+      "type": "code",
+      "query": "项目图谱的保存、查看和关联实体 RPC",
+      "expect": ["code:core:gateway/kb.rs"]
+    },
+    {
+      "id": "c03",
+      "split": "dev",
+      "type": "code",
+      "query": "静态扫描 import 与 use 生成模块依赖图",
+      "expect": ["code:core:kb/project_graph.rs"]
+    },
+    {
+      "id": "c04",
+      "split": "test",
+      "type": "code",
+      "query": "制片台生成任务的提交轮询与产物入库",
+      "expect": ["code:pyengine:opensquilla/gateway/studio.py"]
+    },
+    {
+      "id": "c05",
+      "split": "dev",
+      "type": "code",
+      "query": "产物发布、游标分页列举与预览资源",
+      "expect": [
+        "code:pyengine:opensquilla/artifacts.py",
+        "code:core:gateway/artifacts.rs"
+      ]
+    },
+    {
+      "id": "c06",
+      "split": "test",
+      "type": "code",
+      "query": "记忆 embedding 缓存与召回 TTL",
+      "expect": ["code:pyengine:opensquilla/memory/store.py"]
+    },
+    {
+      "id": "c07",
+      "split": "dev",
+      "type": "code",
+      "query": "SQLite 连接统一 WAL 与 busy_timeout",
+      "expect": ["code:core:memory/mod.rs"]
+    },
+    {
+      "id": "c08",
+      "split": "test",
+      "type": "code",
+      "query": "长期记忆的向量存储与分层检索",
+      "expect": ["code:core:memory/long_term.rs"]
+    },
+    {
+      "id": "c09",
+      "split": "dev",
+      "type": "code",
+      "query": "稀疏哈希指纹与胜者通吃索引",
+      "expect": ["code:core:memory/flyhash.rs"]
+    },
+    {
+      "id": "c10",
+      "split": "test",
+      "type": "code",
+      "query": "产物中心页面的游标分页与空态",
+      "expect": ["code:webui:views/ArtifactsView.vue"]
+    },
+    {
+      "id": "c11",
+      "split": "dev",
+      "type": "code",
+      "query": "制片台主界面把剧本分镜场务提示词串起来",
+      "expect": ["code:webui:views/StudioView.vue"]
+    },
+    {
+      "id": "c12",
+      "split": "test",
+      "type": "code",
+      "query": "画布节点拖拽与缩放",
+      "expect": ["code:webui:studio/components/StudioCanvas.vue"]
+    },
+    {
+      "id": "c13",
+      "split": "dev",
+      "type": "code",
+      "query": "命令面板的快捷键与分组结果",
+      "expect": ["code:webui:components/CommandPalette.vue"]
+    },
+    {
+      "id": "c14",
+      "split": "test",
+      "type": "code",
+      "query": "语义缓存命中与相似度阈值",
+      "expect": ["code:core:cache/semantic.rs"]
+    },
+    {
+      "id": "c15",
+      "split": "dev",
+      "type": "code",
+      "query": "审批请求的同源校验与排队",
+      "expect": ["code:core:gateway/approvals.rs"]
+    },
+    {
+      "id": "c16",
+      "split": "test",
+      "type": "code",
+      "query": "跨会话记忆召回打分",
+      "expect": ["code:core:memory/recall.rs"]
+    },
+    {
+      "id": "c17",
+      "split": "dev",
+      "type": "code",
+      "query": "记忆相关的 RPC 方法",
+      "expect": ["code:pyengine:opensquilla/gateway/rpc_memory.py"]
+    },
+    {
+      "id": "c18",
+      "split": "test",
+      "type": "code",
+      "query": "RPC 方法名到实现的注册表",
+      "expect": ["code:core:gateway/methods.rs"]
+    },
+    {
+      "id": "c19",
+      "split": "dev",
+      "type": "code",
+      "query": "前端路由表与懒加载",
+      "expect": ["code:webui:router/index.ts"]
+    },
+    {
+      "id": "c20",
+      "split": "test",
+      "type": "code",
+      "query": "视频生成工具的端点参数与落盘",
+      "expect": ["code:core:tools/video_gen.rs"]
+    },
+
+    {
+      "id": "m01",
+      "split": "dev",
+      "type": "media",
+      "query": "海风里靠在栏杆上的背影缓慢推近",
+      "expect": ["media:st_a24eeeb4ba:as_341f6e8300", "media:st_a24eeeb4ba:as_551fa27b21"]
+    },
+    {
+      "id": "m02",
+      "split": "test",
+      "type": "media",
+      "query": "85毫米大光圈的极近特写成片",
+      "expect": [
+        "media:st_b902d7f6e0:as_49695b33e2",
+        "media:st_b902d7f6e0:as_0011785a83",
+        "media:st_b902d7f6e0:as_e36d3aaa1d",
+        "media:st_b902d7f6e0:as_ea03c26861",
+        "media:st_b902d7f6e0:as_6957e59630"
+      ]
+    },
+    {
+      "id": "m03",
+      "split": "dev",
+      "type": "media",
+      "query": "缓慢回头、目光落到镜头上的镜头",
+      "expect": ["media:st_a24eeeb4ba:as_17c0073bac", "media:st_b902d7f6e0:as_29bd07a7b1"]
+    },
+    {
+      "id": "m04",
+      "split": "test",
+      "type": "media",
+      "query": "产物清点与去重统计说明",
+      "expect": ["media:fs:muse/ASSETS-SUMMARY.md"]
+    },
+    {
+      "id": "m05",
+      "split": "dev",
+      "type": "media",
+      "query": "第二镜的审片结论汇总",
+      "expect": ["media:fs:muse/REVIEW-s2_5.md"]
+    },
+    {
+      "id": "m06",
+      "split": "test",
+      "type": "media",
+      "query": "扫描素材生成索引的脚本",
+      "expect": ["media:fs:muse/summarize_assets.py"]
+    },
+    {
+      "id": "m07",
+      "split": "dev",
+      "type": "media",
+      "query": "面部特写镜头用到的首帧图",
+      "expect": ["media:st_a24eeeb4ba:as_e784635a28", "media:st_a24eeeb4ba:as_bab536655e", "media:st_a24eeeb4ba:as_02494de48c"]
+    },
+
+    {
+      "id": "v01",
+      "split": "dev",
+      "type": "canvas",
+      "query": "画布上那个中景背影推近的镜头节点",
+      "expect": [
+        "canvas:st_e1cc5eb547:cn_9fbdac22b5",
+        "canvas:st_a24eeeb4ba:cn_53af726dd9"
+      ]
+    },
+    {
+      "id": "v02",
+      "split": "test",
+      "type": "canvas",
+      "query": "画布上极近特写看眼神的节点",
+      "expect": ["canvas:st_e1cc5eb547:cn_415f7caf4e"]
+    },
+    {
+      "id": "v03",
+      "split": "dev",
+      "type": "canvas",
+      "query": "画布里回头直视镜头那个节点",
+      "expect": ["canvas:st_e1cc5eb547:cn_b59e06d6f9"]
+    },
+    {
+      "id": "v04",
+      "split": "test",
+      "type": "canvas",
+      "query": "画布上摆放的背影推近资产节点",
+      "expect": ["canvas:st_a24eeeb4ba:cn_53af726dd9"]
+    },
+    {
+      "id": "v05",
+      "split": "dev",
+      "type": "canvas",
+      "query": "画布上的面部特写资产节点",
+      "expect": ["canvas:st_a24eeeb4ba:cn_32544d8942", "canvas:st_a24eeeb4ba:cn_794a47952d"]
+    },
+    {
+      "id": "v06",
+      "split": "test",
+      "type": "canvas",
+      "query": "画布节点 cn_9d94964ebf 对应哪条资产",
+      "expect": ["canvas:st_b902d7f6e0:cn_9d94964ebf"]
+    }
+  ]
+}

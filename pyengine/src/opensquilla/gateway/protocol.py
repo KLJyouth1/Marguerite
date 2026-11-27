@@ -172,6 +172,11 @@ ERROR_UNAVAILABLE = "UNAVAILABLE"
 ERROR_UNAUTHORIZED = "UNAUTHORIZED"
 ERROR_NOT_FOUND = "NOT_FOUND"
 ERROR_METHOD_NOT_FOUND = "METHOD_NOT_FOUND"
+# 方法属于本产品的发布面（`gateway.scopes` 有显式声明），但当前引擎实例没有
+# 加载它的处理器（组件未就绪 / 构建裁剪 / 插件未安装）。这与「方法不存在」是
+# 两类错误：前者可重试，后者重试也没用。客户端据此显示「需要 Python 引擎 /
+# 暂不可用」而不是「功能未实现」。
+ERROR_SIDECAR_UNAVAILABLE = "SIDECAR_UNAVAILABLE"
 
 
 def make_error_res(

@@ -1,11 +1,18 @@
+# ruff: noqa: UP047
+# Cython 3.3.1 原生编译不接受 PEP 695 泛型函数参数，本模块保留 TypeVar 写法。
 """Map model-visible workspace aliases to the configured host workspace."""
 
 from __future__ import annotations
 
 import os
 from pathlib import Path, PurePath
+from typing import TypeVar
 
 _WORKSPACE_SEGMENT = "workspace"
+
+# Pre-PEP-695 spelling of `resolve_workspace_alias[PathT: PurePath]` for
+# Cython 3.3.1.
+PathT = TypeVar("PathT", bound=PurePath)
 
 
 def _is_rooted_path(path: PurePath) -> bool:
@@ -31,7 +38,7 @@ def _lexical_if_concrete(path: PurePath) -> PurePath:
     return path
 
 
-def resolve_workspace_alias[PathT: PurePath](
+def resolve_workspace_alias(
     raw_path: PurePath,
     workspace_root: PathT | None,
 ) -> PathT | None:

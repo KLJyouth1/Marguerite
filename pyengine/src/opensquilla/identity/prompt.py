@@ -37,10 +37,11 @@ def assemble_system_prompt(
     """Render the cacheable base of the system prompt for an agent profile.
 
     The output of this function is the prompt-cache-stable prefix.
-    Per-turn volatile content (recalled-memory snippets, daily notes,
-    workspace files, runtime extra_context) must NOT be injected here — it
-    is appended by the runtime as a separate, uncached suffix via
-    ``TurnRunner._render_volatile_block`` and ``_render_recall_block``.
+    Per-turn volatile content (daily notes, workspace files, runtime
+    extra_context) must NOT be injected here — it is appended by the runtime
+    as a separate, uncached suffix via ``Runtime._render_volatile_block``.
+    Semantic memory recall is not automatic: it reaches the model only when it
+    calls the ``memory_search`` / ``memory_get`` tools.
 
     Args:
         profile: The agent profile containing identity and workspace context.

@@ -1,3 +1,5 @@
+# ruff: noqa: UP047
+# Cython 3.3.1 原生编译不接受 PEP 695 泛型函数参数，本模块保留 TypeVar 写法。
 """Async database operations for sessions using aiosqlite + SQLModel."""
 
 from __future__ import annotations
@@ -25,7 +27,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from functools import wraps
-from typing import TYPE_CHECKING, Any, Concatenate, cast
+from typing import TYPE_CHECKING, Any, Concatenate, ParamSpec, TypeVar, cast
 
 from opensquilla.compat import aiosqlite
 from opensquilla.session.keys import canonicalize_session_key, normalize_agent_id, parse_agent_id
@@ -90,6 +92,10 @@ if TYPE_CHECKING:
     from opensquilla.project_workspaces import ProjectWorkspaceGuard
 
 log = logging.getLogger(__name__)
+
+# Pre-PEP-695 spelling of `_serialized_read[**P, R]` for Cython 3.3.1.
+P = ParamSpec("P")
+R = TypeVar("R")
 
 
 class StaleEpochError(Exception):
@@ -366,7 +372,7 @@ def bounded_interactive_storage_reads() -> Iterator[None]:
         _BOUNDED_INTERACTIVE_READS.reset(token)
 
 
-def _serialized_read[**P, R](
+def _serialized_read(
     method: Callable[Concatenate[SessionStorage, P], Awaitable[R]],
 ) -> Callable[Concatenate[SessionStorage, P], Awaitable[R]]:
     """Serialize a public read against multi-statement writes on the shared connection."""

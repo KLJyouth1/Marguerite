@@ -109,12 +109,23 @@ def _install_root_from(module_file: str | Path) -> Path | None:
     安装布局：``<root>/resources/pyengine/src/opensquilla/gateway/control_ui.py``
     -> parents[0]=gateway, [1]=opensquilla, [2]=src, [3]=pyengine, [4]=resources, [5]=<root>。
 
-    层数不足（源码签出等布局）时返回 ``None`` —— 调用方回退规范路径，绝不 panic。
+    **必须校验 ``parents[4]`` 就是 ``resources``**：源码签出是
+    ``<repo>/pyengine/src/opensquilla/gateway/control_ui.py``，同样有 6 层父目录，
+    旧实现直接取 ``parents[5]`` 会算出 ``<repo>/..``（实测源码态解析成
+    ``D:\\Downloads\\webui\\dist``，永远命不中真正的 ``<repo>/webui/dist``）。
+
+    层数不足或不是 ``resources`` 锚点时返回 ``None`` —— 调用方回退规范路径，绝不 panic。
     """
     try:
-        return Path(module_file).resolve().parents[5]
-    except (IndexError, OSError):
+        resolved = Path(module_file).resolve()
+    except OSError:
         return None
+    parents = resolved.parents
+    if len(parents) < 6:
+        return None
+    if parents[4].name != "resources":
+        return None
+    return parents[5]
 
 
 def _resolve_dist_dir() -> Path:
@@ -123,7 +134,8 @@ def _resolve_dist_dir() -> Path:
     候选顺序：
     1. ``static/dist`` —— 打包器复制进来的规范位置（随 pyengine 一起分发）；
     2. ``<安装根>/webui/dist`` —— Tauri ``bundle.resources`` 的默认落点
-       （``gui/src-tauri/webui/dist`` -> ``<install>/webui/dist``）。
+       （``gui/src-tauri/webui/dist`` -> ``<install>/webui/dist``）；
+    3. ``<repo>/webui/dist`` —— 源码签出布局（``pyengine`` 的上一级）。
 
     历史缺陷（2026-10-12，桌面安装实测）：解析只认第 1 个候选，而 Tauri 实际把
     控制台装到第 2 个位置，桌面端 Control UI 于是只显示「资源不可用」告示。
@@ -137,6 +149,14 @@ def _resolve_dist_dir() -> Path:
         alt = root / "webui" / "dist"
         if alt.is_dir():
             return alt
+    # 源码签出：pyengine 的上一级就是仓库根（安装布局下这里是 resources，
+    # 与上面的 alt 等价，重复检查无副作用）。
+    try:
+        repo_dist = Path(__file__).resolve().parents[4] / "webui" / "dist"
+    except (IndexError, OSError):
+        repo_dist = None
+    if repo_dist is not None and repo_dist.is_dir():
+        return repo_dist
     return primary
 
 

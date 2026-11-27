@@ -1038,31 +1038,8 @@ async def _handle_cron_runs(params: dict | None, ctx: RpcContext) -> list[dict]:
     ]
 
 
-@_d.method("cron.subscribe", scope="operator.read")
-async def _handle_cron_subscribe(params: dict | None, ctx: RpcContext) -> dict[str, Any]:
-    """Subscribe this connection to cron events."""
-    sub_mgr = getattr(ctx, "subscription_manager", None)
-    if sub_mgr is None:
-        return {"ok": False, "error": "subscription_manager not available"}
-    conn_id = getattr(ctx, "conn_id", None)
-    if not conn_id:
-        return {"ok": False, "error": "no connection context"}
-    job_id = (params or {}).get("jobId")
-    topic = f"cron:{job_id}" if job_id else "cron:*"
-    sub_mgr.subscribe_topic(conn_id, topic)
-    return {"ok": True, "topic": topic}
+# 墓碑（2026-11-10）：`cron.subscribe` / `cron.unsubscribe` 已删除。
+# 判据是调用面而不是口味：本仓内 0 个客户端会调这两个名字（Rust 网关不再转发、
+# webui 从不调用、pyengine 自己也只注册不调用），它们唯一的作用是把连接登记进
+# 一个永远没人读取的 topic 表；Rust 侧 handler 同日删除，两侧一起对齐。
 
-
-@_d.method("cron.unsubscribe", scope="operator.read")
-async def _handle_cron_unsubscribe(params: dict | None, ctx: RpcContext) -> dict[str, Any]:
-    """Unsubscribe this connection from cron events."""
-    sub_mgr = getattr(ctx, "subscription_manager", None)
-    if sub_mgr is None:
-        return {"ok": False, "error": "subscription_manager not available"}
-    conn_id = getattr(ctx, "conn_id", None)
-    if not conn_id:
-        return {"ok": False, "error": "no connection context"}
-    job_id = (params or {}).get("jobId")
-    topic = f"cron:{job_id}" if job_id else "cron:*"
-    sub_mgr.unsubscribe_topic(conn_id, topic)
-    return {"ok": True, "topic": topic}

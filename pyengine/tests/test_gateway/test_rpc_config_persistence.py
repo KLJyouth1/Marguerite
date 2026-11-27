@@ -523,3 +523,106 @@ def test_rpc_config_persist_delegates_to_sparse_persister(
     rpc_config._persist_config(cfg)
 
     assert calls == [(cfg, cfg.config_path)]
+
+
+# --- 类型不符必须点名（与 Rust ignoredKeys/ignoredDetails 同口径）----------------
+
+
+async def test_patch_safe_names_type_mismatch_and_keeps_value(cfg_path) -> None:
+    """布尔位收到字符串：不应用、不静默强转，逐键点名（改后的行为）。"""
+    cfg = GatewayConfig(config_path=str(cfg_path))
+    cfg.naming.enabled = False
+
+    res = await _handle_config_patch_safe(
+        {"patches": {"naming.enabled": "true"}},
+        _ctx(cfg),
+    )
+
+    assert res["ignoredKeys"] == ["naming.enabled"]
+    assert res["ignoredDetails"] == [
+        {
+            "key": "naming.enabled",
+            "reason": "type_mismatch",
+            "expected": "boolean",
+            "got": "string",
+        }
+    ]
+    # 被跳过的键不能出现在 patched 里，也不能落进配置。
+    assert res["patched"] == []
+    assert cfg.naming.enabled is False
+    persisted = tomllib.loads(cfg_path.read_text()).get("naming", {})
+    assert persisted.get("enabled", False) is False
+
+
+async def test_legacy_patch_path_silently_coerced_string_boolean(cfg_path) -> None:
+    """对照读数：改前路径（dot-path 直写 + GatewayConfig(**dump)）是静默强转。
+
+    这里只复现旧实现的等价步骤，用来证明「改之前静默」不是推测：提交字符串
+    ``"true"``，pydantic lax 模式直接产出 ``True``，且旧响应形状里没有任何
+    ignored 字段可以点名。
+    """
+    payload = GatewayConfig().model_dump(mode="python")
+    rpc_config._set_path(payload, "naming.enabled", "true")
+
+    legacy = GatewayConfig(**payload)
+
+    assert legacy.naming.enabled is True
+    legacy_response = {"patched": ["naming.enabled"]}
+    assert "ignoredKeys" not in legacy_response
+    assert "ignoredDetails" not in legacy_response
+
+
+async def test_patch_type_mismatch_survives_a_successful_sibling_key(cfg_path) -> None:
+    """同批合法键成功时，类型错误的键仍然必须被点名。"""
+    cfg = GatewayConfig(config_path=str(cfg_path))
+    cfg.naming.enabled = False
+
+    res = await _handle_config_patch(
+        {"patches": {"naming.enabled": "true", "skills.coding_mode": True}},
+        _ctx(cfg),
+    )
+
+    assert res["ignoredKeys"] == ["naming.enabled"]
+    assert res["patched"] == ["skills.coding_mode"]
+    assert cfg.skills.coding_mode is True
+    assert cfg.naming.enabled is False
+
+
+async def test_patch_names_invalid_duration_value_separately_from_type_mismatch(
+    cfg_path,
+) -> None:
+    """数字类型对但值非法（0）标 invalid_value，而不是自相矛盾的 type_mismatch。"""
+    cfg = GatewayConfig(config_path=str(cfg_path))
+
+    res = await _handle_config_patch(
+        {"patches": {"llm_request_timeout_seconds": 0}},
+        _ctx(cfg),
+    )
+
+    assert res["ignoredKeys"] == ["llm_request_timeout_seconds"]
+    assert res["ignoredDetails"] == [
+        {
+            "key": "llm_request_timeout_seconds",
+            "reason": "invalid_value",
+            "expected": "positive integer|numeric string",
+            "got": "number",
+        }
+    ]
+
+
+async def test_config_apply_rejects_string_boolean_instead_of_coercing(cfg_path) -> None:
+    """全量替换里类型不符直接点名报错，不悄悄回默认值。"""
+    cfg = GatewayConfig(config_path=str(cfg_path))
+    payload = cfg.model_dump(mode="python")
+    payload["config_path"] = str(cfg_path)
+    payload["naming"]["enabled"] = "true"
+
+    with pytest.raises(
+        ValueError,
+        match=r"config\.apply rejected invalid value types: "
+        r"naming\.enabled \(expected boolean, got string\)",
+    ):
+        await _handle_config_apply({"config": payload}, _ctx(cfg))
+
+    assert cfg.naming.enabled is True  # 默认值未被改写（拒绝发生在应用前）
+    assert not cfg_path.exists()

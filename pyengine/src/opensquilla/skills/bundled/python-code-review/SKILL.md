@@ -1,6 +1,7 @@
 ---
 name: python-code-review
 description: "Perform read-only Python code inspection for correctness, security, typing, error handling, and test gaps. Use for Python代码检查助手、Python静态审查和提交前检查."
+when_to_use: "read-only Python code inspection"
 provenance:
   origin: opensquilla-original
   license: Apache-2.0

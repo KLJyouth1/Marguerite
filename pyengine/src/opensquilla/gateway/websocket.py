@@ -732,7 +732,6 @@ class SubscriptionManager:
     def __init__(self) -> None:
         self._session_subs: set[str] = set()  # conn_ids subscribed to session lifecycle
         self._message_subs: dict[str, set[str]] = {}  # session_key -> {conn_id}
-        self._topic_subs: dict[str, set[str]] = {}  # topic -> {conn_id}
 
     # -- session-level (sessions.subscribe / sessions.unsubscribe) --
 
@@ -757,32 +756,11 @@ class SubscriptionManager:
     def get_message_subscribers(self, session_key: str) -> set[str]:
         return set(self._message_subs.get(session_key, set()))
 
-    # -- topic-level (cron.subscribe / cron.unsubscribe) --
-
-    def subscribe_topic(self, conn_id: str, topic: str) -> None:
-        self._topic_subs.setdefault(topic, set()).add(conn_id)
-
-    def unsubscribe_topic(self, conn_id: str, topic: str) -> None:
-        if topic in self._topic_subs:
-            self._topic_subs[topic].discard(conn_id)
-            if not self._topic_subs[topic]:
-                del self._topic_subs[topic]
-
-    def get_topic_subscribers(self, topic: str) -> set[str]:
-        return set(self._topic_subs.get(topic, set()))
-
     def remove_connection(self, conn_id: str) -> None:
         """Clean up all subscriptions for a disconnected connection."""
         self._session_subs.discard(conn_id)
         for subs in self._message_subs.values():
             subs.discard(conn_id)
-        empty_topics = []
-        for topic, subs in self._topic_subs.items():
-            subs.discard(conn_id)
-            if not subs:
-                empty_topics.append(topic)
-        for topic in empty_topics:
-            del self._topic_subs[topic]
 
 
 # Module-level registry shared across connections

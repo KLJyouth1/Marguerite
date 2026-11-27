@@ -113,6 +113,28 @@ def _isolate_provider_credentials(
 
 
 @pytest.fixture(autouse=True)
+def _disable_artifact_acceptance_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep the default suite off the browser/pptx acceptance gate.
+
+    The gate is ON by default in production (``artifact_delivery`` calls it
+    before every auto-publish). It launches a real browser for HTML, which
+    costs tens of seconds per fixture here and says nothing about the publish
+    mechanics most suites assert. Tests that DO cover the gate opt back in with
+    the ``artifact_acceptance_gate`` fixture, which is where the "bad artifact
+    is blocked / clean artifact is let through" evidence lives.
+    """
+
+    monkeypatch.setenv("OPENSSQUILLA_ARTIFACT_ACCEPTANCE", "0")
+
+
+@pytest.fixture
+def artifact_acceptance_gate(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Re-enable the delivery gate for a test that asserts its behavior."""
+
+    monkeypatch.setenv("OPENSSQUILLA_ARTIFACT_ACCEPTANCE", "1")
+
+
+@pytest.fixture(autouse=True)
 def _reset_channels_reconciler_singleton():
     """Clear the channels-reconcile bridge between tests.
 

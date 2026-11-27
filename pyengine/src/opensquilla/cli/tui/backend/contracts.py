@@ -1,3 +1,5 @@
+# ruff: noqa: UP040
+# Cython 3.3.1 原生编译不接受 PEP 695 `type` 别名，本模块保留 TypeAlias 写法。
 """Structural contracts for interactive terminal UI backends."""
 
 from __future__ import annotations
@@ -7,7 +9,7 @@ from collections.abc import Awaitable, Callable
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, Protocol, runtime_checkable
+from typing import Any, Protocol, TypeAlias, runtime_checkable
 
 from opensquilla.cli.tui.backend.domain_events import TuiDomainEvent
 from opensquilla.cli.tui.backend.events import TuiEventSink
@@ -152,9 +154,9 @@ def _default_classify_input(_user_input: str) -> TuiInputKind:
     return TuiInputKind.NORMAL
 
 
-type TuiDispatch = Callable[[str], Awaitable[bool]]
-type TuiDomainEventSink = Callable[[TuiDomainEvent], None]
-type TuiSurfaceFactory = Callable[
+TuiDispatch: TypeAlias = Callable[[str], Awaitable[bool]]
+TuiDomainEventSink: TypeAlias = Callable[[TuiDomainEvent], None]
+TuiSurfaceFactory: TypeAlias = Callable[
     ...,
     AbstractAsyncContextManager[TuiSurface],
 ]

@@ -52,6 +52,7 @@ class SpawnGroupTracker:
     def __init__(self) -> None:
         self._closed: set[tuple[str, str]] = set()
         self._woken: set[tuple[str, str]] = set()
+        self._groups: set[tuple[str, str]] = set()
 
     def mark_closed(self, parent_session_key: str, parent_task_id: str) -> None:
         self._closed.add((parent_session_key, parent_task_id))
@@ -68,13 +69,27 @@ class SpawnGroupTracker:
     def discard_woken(self, group_key: tuple[str, str]) -> None:
         self._woken.discard(group_key)
 
+    def note_group(self, parent_session_key: str, parent_task_id: str) -> None:
+        """Record that ``parent_session_key``/``parent_task_id`` opened a group."""
+        if parent_session_key and parent_task_id:
+            self._groups.add((parent_session_key, parent_task_id))
+
+    def open_group_ids(self, parent_session_key: str) -> list[str]:
+        """Return groups this session opened that were never closed."""
+        return sorted(
+            task_id
+            for (session_key, task_id) in self._groups
+            if session_key == parent_session_key
+            and (session_key, task_id) not in self._closed
+        )
+
     def evict(self, parent_session_key: str) -> int:
         """Drop all groups associated with ``parent_session_key``.
 
-        Returns the count of removed entries (closed + woken).
+        Returns the count of removed entries (closed + woken + noted).
         """
         removed = 0
-        for bucket in (self._closed, self._woken):
+        for bucket in (self._closed, self._woken, self._groups):
             for entry in [e for e in bucket if e[0] == parent_session_key]:
                 bucket.discard(entry)
                 removed += 1
@@ -189,15 +204,22 @@ async def announce_subagent_completion(
                 # wake/channel paths.
                 event_payload = {**payload, "message_id": persisted_message_id}
         if task_runtime is not None:
-            if parent_task_id and not _group_closed(event.parent_session_key, parent_task_id):
-                parent_wake_payloads = None
-            else:
-                parent_wake_payloads = await _build_parent_wake_payloads(
-                    event,
-                    payload,
-                    parent_task_id,
-                    session_manager=session_manager,
-                )
+            # Wake the parent as soon as the whole group is terminal, even when
+            # the parent never called sessions_yield (or already ended its
+            # turn). ``_build_parent_wake_payloads`` still returns None while
+            # any child is pending, and ``_send_parent_wake`` is idempotent per
+            # group, so this cannot double-deliver alongside sessions_yield.
+            parent_wake_payloads = await _build_parent_wake_payloads(
+                event,
+                payload,
+                parent_task_id,
+                session_manager=session_manager,
+            )
+            if parent_wake_payloads is not None and parent_task_id:
+                # The group is settled: close it so a later (cross-turn)
+                # sessions_yield cannot hang on a group whose results were
+                # already delivered.
+                _tracker.mark_closed(event.parent_session_key, parent_task_id)
 
     if event_emitter is not None:
         await event_emitter(
@@ -681,8 +703,14 @@ async def _send_parent_wake(
         raise
 
 
-def _group_closed(parent_session_key: str, parent_task_id: str) -> bool:
-    return _tracker.is_closed(parent_session_key, parent_task_id)
+def note_subagent_spawn_group(parent_session_key: str, parent_task_id: str) -> None:
+    """Record a spawn group at spawn time so cross-turn closes can find it."""
+    _tracker.note_group(parent_session_key, parent_task_id)
+
+
+def open_subagent_spawn_groups(parent_session_key: str) -> list[str]:
+    """Return task ids whose spawn groups this session never closed."""
+    return _tracker.open_group_ids(parent_session_key)
 
 
 async def _list_spawn_group_sessions(

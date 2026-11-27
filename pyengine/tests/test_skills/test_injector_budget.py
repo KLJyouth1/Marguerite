@@ -8,6 +8,7 @@ preserved) rather than silently dropping the tail of the list.
 from __future__ import annotations
 
 from opensquilla.skills.injector import (
+    _DEGRADED_HINT,
     DEFAULT_DESCRIPTION_LIMIT,
     SkillInjector,
     _truncate_text,
@@ -16,7 +17,12 @@ from opensquilla.skills.types import SkillLayer, SkillSpec
 
 
 def _skill(
-    name: str, description: str = "", *, always: bool = False, kind: str = "skill"
+    name: str,
+    description: str = "",
+    *,
+    always: bool = False,
+    kind: str = "skill",
+    when_to_use: str = "",
 ) -> SkillSpec:
     return SkillSpec(
         name=name,
@@ -26,6 +32,7 @@ def _skill(
         triggers=[],
         content="",
         kind=kind,
+        when_to_use=when_to_use,
     )
 
 
@@ -94,14 +101,14 @@ def test_generous_budget_renders_full_with_descriptions() -> None:
     assert _names(out) == 10
 
 
-def test_tight_budget_keeps_every_name_dropping_descriptions_and_locations() -> None:
-    # Many skills with long descriptions: full overflows, but all NAMES fit once
-    # descriptions + locations are dropped. Every skill must still be listed.
+def test_tight_budget_keeps_every_name_with_best_effort_descriptions() -> None:
+    # Many skills with long descriptions: full overflows, but all NAMES must
+    # survive. Descriptions are best-effort and locations are always omitted.
     skills = [_skill(f"skill-{i:02d}", "long " * 60) for i in range(30)]
     out = SkillInjector().inject_skills("", skills, max_chars=4000)
-    assert "<description>" not in out
     assert "<location>" not in out
     assert _names(out) == 30  # no skill silently dropped
+    assert len(out) <= 4000
 
 
 def test_pathological_budget_respects_ceiling_and_prioritizes_pinned() -> None:
@@ -136,6 +143,50 @@ def test_default_description_limit_is_applied_by_inject_skills() -> None:
     assert len(desc) <= DEFAULT_DESCRIPTION_LIMIT
 
 
+# ── negative routing survives truncation ─────────────────────────────────────
+
+
+def test_truncation_keeps_trailing_dont_use_clause() -> None:
+    # The "when NOT to use" sentence is what stops over-triggering; a plain
+    # head cut would delete exactly that sentence when it sits at the end.
+    desc = "Use this when compiling a manuscript. " * 8 + "Do not use it for slide decks."
+    out = _truncate_text(desc, DEFAULT_DESCRIPTION_LIMIT)
+
+    assert len(out) <= DEFAULT_DESCRIPTION_LIMIT
+    assert "Do not use it for slide decks." in out
+    assert out.endswith("Do not use it for slide decks.")
+
+
+def test_truncation_keeps_cjk_dont_use_clause() -> None:
+    desc = "用于撰写中文学术论文与期刊投稿，支持结构、引用与格式。" * 3 + (
+        "不要用于制作幻灯片或数据可视化。"
+    )
+    out = _truncate_text(desc, 60)
+
+    assert len(out) <= 60
+    assert "不要用于制作幻灯片或数据可视化。" in out
+
+
+def test_truncation_does_not_duplicate_a_clause_already_in_the_head() -> None:
+    desc = "Do not use for slide decks. " + "filler sentence here. " * 20
+    out = _truncate_text(desc, 80)
+
+    assert out.count("Do not use for slide decks.") == 1
+
+
+def test_truncation_drops_the_clause_when_it_cannot_fit() -> None:
+    desc = "Use for academic papers. " + "Do not use it for slide decks or plotting."
+    out = _truncate_text(desc, 20)
+
+    assert len(out) <= 20
+    assert "Do not use" not in out
+
+
+def test_truncation_without_a_negative_clause_is_unchanged() -> None:
+    desc = "Short sentence. Too long for the limit here."
+    assert _truncate_text(desc, 30) == "Short sentence."
+
+
 # ── meta-skill guarantee (auto-trigger reads the description inline) ──────────
 
 
@@ -159,29 +210,24 @@ def test_meta_keeps_full_untruncated_description_when_nonmeta_degrade() -> None:
     skills += [_skill(f"plain-{i:02d}", "plain " * 50) for i in range(20)]
     out = SkillInjector().inject_skills("", skills, max_chars=4000)
 
-    # Every name listed, but only the meta carries a description...
+    # Every name is listed — including the non-meta ones...
     assert out.count("</name>") == 21
-    assert _meta_desc(out, "plain-00") == ""
-    # ...and that meta description is the FULL text, negative clause intact.
+    # ...and the meta description is the FULL text, negative clause intact.
     rendered = _meta_desc(out, "meta-paper-write")
     assert rendered == meta_desc
     assert "Do not use it for slide decks" in rendered
 
 
-def test_meta_descriptions_survive_tight_budget_by_trimming_nonmeta_names() -> None:
-    # A valid-but-tight budget can't fit meta descriptions + ALL non-meta names.
-    # Meta descriptions must still win: drop non-meta NAMES, never the meta text.
-    metas = [_skill(f"meta-{i}", "M " * 60, kind="meta") for i in range(3)]
-    nonmetas = [_skill(f"plain-{i:02d}") for i in range(40)]
-    # 2500 fits the header + the three meta descriptions, but NOT all 40 names.
-    out = SkillInjector().inject_skills("", metas + nonmetas, max_chars=2500)
+def test_all_names_outrank_meta_descriptions_when_names_alone_fit() -> None:
+    # Names are the discovery floor: a tight-but-valid budget keeps every name
+    # and lets a huge meta description go rather than dropping the name tail.
+    meta = _skill("meta-huge", "M" * 2000, kind="meta")
+    nonmetas = [_skill(f"s{i:02d}", "D" * 400) for i in range(40)]
+    out = SkillInjector().inject_skills("", [meta] + nonmetas, max_chars=4000)
 
-    # Every meta keeps a (full) description...
-    for m in metas:
-        assert _meta_desc(out, m.name) != "", m.name
-    # ...even though some non-meta names had to be dropped to make room.
-    assert out.count("</name>") < len(metas) + len(nonmetas)
-    assert len(out) <= 2500  # hard ceiling still respected
+    assert out.count("</name>") == 1 + len(nonmetas)  # nobody dropped
+    assert _meta_desc(out, "meta-huge") == ""  # description yields to names
+    assert len(out) <= 4000  # hard ceiling still respected
 
 
 def test_meta_dropped_to_name_only_only_when_descriptions_alone_overflow() -> None:
@@ -201,8 +247,102 @@ def test_budget_gradient_meta_then_all_descriptions() -> None:
     tight = inj.inject_skills("", skills, max_chars=2500)
     roomy = inj.inject_skills("", skills, max_chars=100_000)
 
-    # Tight: meta described, non-meta name-only.
+    # Tight: every name survives, the meta description is filled first.
+    assert tight.count("</name>") == 16
     assert _meta_desc(tight, "meta-x") != ""
-    assert _meta_desc(tight, "s00") == ""
     # Roomy: everyone described.
-    assert _meta_desc(roomy, "s00") != ""
+    assert roomy.count("<description>") == 16
+    assert tight.count("<description>") < roomy.count("<description>")
+
+
+# ── names-first contract (discovery must never depend on the budget) ─────────
+
+
+def test_realistic_budget_keeps_every_eligible_name() -> None:
+    # Regression for the 8000-char production budget that silently dropped the
+    # tail of the index: every name must survive, even with 240-char descriptions.
+    skills = [_skill(f"skill-{i:02d}", "D" * 240) for i in range(70)]
+    out = SkillInjector().inject_skills("", skills, max_chars=8000)
+
+    assert _names(out) == 70
+    assert len(out) <= 8000
+
+
+def test_render_is_deterministic_across_two_runs() -> None:
+    skills = [_skill(f"skill-{i:02d}", "D" * 240) for i in range(70)]
+    inj = SkillInjector()
+
+    first = inj.inject_skills("", skills, max_chars=8000)
+    second = inj.inject_skills("", skills, max_chars=8000)
+
+    assert first == second
+    assert {
+        block.split("</name>")[0] for block in first.split("<name>")[1:]
+    } == {block.split("</name>")[0] for block in second.split("<name>")[1:]}
+
+
+def test_degraded_header_tells_model_to_call_skill_view() -> None:
+    # Name-only entries must not look like the whole story: the header says the
+    # full description is one skill_view call away.
+    skills = [_skill(f"skill-{i:02d}", "D" * 240) for i in range(70)]
+    out = SkillInjector().inject_skills("", skills, max_chars=8000)
+
+    assert _DEGRADED_HINT in out
+    assert "skill_view" in out
+
+
+def test_when_to_use_renders_immediately_after_the_name() -> None:
+    skill = _skill("xlsx", when_to_use="read, edit, or create Excel files")
+    out = SkillInjector().inject_skills("", [skill], max_chars=100_000)
+
+    assert "<name>xlsx</name>" in out
+    assert "when_to_use: read, edit, or create Excel files" in out
+    assert out.index("<name>xlsx</name>") < out.index("when_to_use:")
+
+
+def test_every_skill_keeps_its_trigger_inside_the_default_budget() -> None:
+    # 77 short names + 60-char triggers + meta descriptions must all fit at the
+    # shipped default (12000), with no entry degraded to a bare name.
+    skills = [
+        _skill(f"s{i:02d}", "M " * 60, kind="meta", when_to_use="y" * 30)
+        if i < 4
+        else _skill(f"skill-{i:02d}", "long " * 100, when_to_use="x" * 30)
+        for i in range(77)
+    ]
+    out = SkillInjector().inject_skills("", skills, max_chars=12000)
+
+    assert _names(out) == 77
+    assert out.count(" when_to_use: ") == 77
+    assert _DEGRADED_HINT not in out
+    assert len(out) <= 12000
+
+
+def test_trigger_over_budget_degrades_to_bare_names_with_a_warning(monkeypatch) -> None:
+    warnings: list[tuple[str, dict]] = []
+
+    class _Recorder:
+        def warning(self, event: str, **kw) -> None:
+            warnings.append((event, kw))
+
+    import opensquilla.skills.injector as injector_mod
+
+    monkeypatch.setattr(injector_mod, "log", _Recorder())
+
+    skills = [_skill(f"skill-{i:02d}", when_to_use="x" * 50) for i in range(40)]
+    out = SkillInjector().inject_skills("", skills, max_chars=3000)
+
+    assert _names(out) == 40  # names still all visible
+    assert " when_to_use: " not in out  # triggers degraded, not silently mangled
+    assert warnings and warnings[0][0] == "skills_injector.when_to_use_over_budget"
+
+
+def test_unavailable_tools_are_rendered_not_hidden() -> None:
+    # requires_tools that are missing annotate the entry instead of dropping it.
+    from dataclasses import replace
+
+    skill = replace(_skill("browser-use"), unavailable_tools=["browser"])
+    out = SkillInjector().inject_skills("", [skill], max_chars=100_000)
+
+    assert 'available="false"' in out
+    assert 'missing_tools="browser"' in out
+    assert "<name>browser-use</name>" in out

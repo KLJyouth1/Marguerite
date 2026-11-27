@@ -82,6 +82,7 @@ from opensquilla.tools.types import (
     current_tool_context,
 )
 from opensquilla.tools.write_tracking import (
+    delegated_write_requires_fresh_read,
     record_scratch_file_write,
     record_workspace_file_read,
     record_workspace_file_write,
@@ -2042,6 +2043,11 @@ async def write_file(
     if full_host_access_active():
         loop = asyncio.get_event_loop()
         created = not p.exists()
+        if not created and delegated_write_requires_fresh_read():
+            # The owner's full-host grant skips guards entirely; a delegated
+            # worker still must prove a fresh read because it may race a sibling
+            # on the same path.
+            require_fresh_workspace_file_read(p, tool_name="write_file", original_path=path)
 
         def _write_full_host() -> None:
             p.parent.mkdir(parents=True, exist_ok=True)
@@ -2576,6 +2582,10 @@ async def edit_file(
     if full_host_access_active():
         if not p.exists():
             raise FileNotFoundError(f"File not found: {path}")
+        if delegated_write_requires_fresh_read():
+            # Owner keeps the "full host skips guards" contract; a delegated
+            # worker still has to prove it read the current bytes.
+            require_fresh_workspace_file_read(p, tool_name="edit_file", original_path=path)
         loop = asyncio.get_event_loop()
         original = await loop.run_in_executor(None, p.read_text, "utf-8")
         updated = _apply_edit_replacements(original, replacements, path=path)

@@ -1,6 +1,7 @@
 ---
 name: rag-knowledge-base
 description: "Build and evaluate a local retrieval-augmented knowledge base with source tracking, chunking, retrieval, citations, and honest fallback. Use for RAG知识库搭建、本地知识库、文档问答和检索增强生成."
+when_to_use: "build a local RAG knowledge base"
 provenance:
   origin: opensquilla-original
   license: Apache-2.0

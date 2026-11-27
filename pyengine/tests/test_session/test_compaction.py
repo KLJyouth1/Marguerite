@@ -1161,27 +1161,36 @@ async def test_call_compaction_llm_adds_tokenrhythm_app_attribution(monkeypatch)
     }
     payload = captured["json"]
     assert isinstance(payload, dict)
-    assert payload == {
-        "model": "deepseek-v4-flash",
-        "messages": [
-            {
-                "role": "system",
-                "content": (
-                    "You are a conversation compactor. Summarize the conversation "
-                    "concisely, preserving key facts, decisions, open questions, and "
-                    "action items. Write in the same language as the conversation. "
-                    "Focus on recent context over older history."
-                ),
-            },
-            {
-                "role": "user",
-                "content": "Summarize this conversation:\n\nold conversation",
-            },
-        ],
-        "max_tokens": 1024,
-        "temperature": 0,
-        "stream": False,
+    system_content = payload["messages"][0]["content"]
+    assert payload["model"] == "deepseek-v4-flash"
+    assert payload["messages"][1] == {
+        "role": "user",
+        "content": "Summarize this conversation:\n\nold conversation",
     }
+    assert payload["max_tokens"] == 1024
+    assert payload["temperature"] == 0
+    assert payload["stream"] is False
+    # The summary prompt is a checkpoint handoff, not a generic recap: the next
+    # window inherits nothing except this text, so it must say so and ask for the
+    # labeled sections the obligation extractor recognizes.
+    assert system_content.startswith(
+        "You are performing a CONTEXT CHECKPOINT COMPACTION."
+    )
+    for label in (
+        "Goal:",
+        "Current status:",
+        "Decision:",
+        "Constraint:",
+        "Next step:",
+        "File:",
+        "Command:",
+        "Failure:",
+        "Do not repeat:",
+        "Open question:",
+    ):
+        assert label in system_content, label
+    assert "The next context window will not include this conversation" in system_content
+    assert "Never invent progress, results, or citations" in system_content
     serialized_payload = json.dumps(payload, sort_keys=True)
     for internal_field in (
         "target_fingerprint",

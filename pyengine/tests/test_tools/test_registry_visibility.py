@@ -106,7 +106,7 @@ def test_retired_update_plan_selector_is_ignored_for_upgrade_compatibility() -> 
     }
 
 
-def test_owner_schema_keeps_canonical_tools_and_subagents_stays_explicit_only() -> None:
+def test_owner_schema_keeps_canonical_tools_and_subagent_management_visible() -> None:
     import opensquilla.tools.builtin  # noqa: F401
     from opensquilla.tools.registry import get_default_registry
 
@@ -115,8 +115,16 @@ def test_owner_schema_keeps_canonical_tools_and_subagents_stays_explicit_only() 
 
     default_names = {tool.name for tool in registry.to_tool_definitions(owner_ctx)}
     assert {"image_generate", "sessions_spawn", "sessions_send"} <= default_names
-    assert "subagents" not in default_names
-    assert "create_pptx" not in default_names
+    # Spawn is visible by default, so the matching management surface must be
+    # too: the agent-team-orchestration skill declares `subagents` in
+    # requires_tools, and an owner that can spawn but cannot list/kill/steer
+    # leaves orphaned children behind. Unattended callers (cron/subagent/
+    # channel) are still denied through _ADMIN_RUNTIME_TOOL_NAMES.
+    assert "subagents" in default_names
+    # create_pptx is the only tool that produces a native .pptx; hiding it left
+    # the model with text fallbacks while the delivery ledger still counted a
+    # pptx delivery. It is part of the default owner surface now.
+    assert "create_pptx" in default_names
 
     surfaced_ctx = ToolContext(
         is_owner=True,
@@ -124,6 +132,7 @@ def test_owner_schema_keeps_canonical_tools_and_subagents_stays_explicit_only() 
         surfaced_tools={"create_pptx", "subagents"},
     )
     surfaced_names = {tool.name for tool in registry.to_tool_definitions(surfaced_ctx)}
+    # Explicit surfacing must keep working for tools that are now default-visible.
     assert "subagents" in surfaced_names
     assert "create_pptx" in surfaced_names
 
@@ -156,7 +165,7 @@ def test_node_runtime_stubs_stay_hidden_until_explicitly_surfaced() -> None:
     assert "unavailable" in surfaced_tools["canvas"]
 
 
-def test_web_owner_schema_hides_basic_pptx_fallback_by_default() -> None:
+def test_web_owner_schema_exposes_basic_pptx_fallback_by_default() -> None:
     import opensquilla.tools.builtin  # noqa: F401
     from opensquilla.tools.registry import get_default_registry
 
@@ -165,7 +174,9 @@ def test_web_owner_schema_hides_basic_pptx_fallback_by_default() -> None:
 
     names = {tool.name for tool in registry.to_tool_definitions(web_ctx)}
 
-    assert "create_pptx" not in names
+    # Decision (2026-11-15): a native .pptx producer must not be hidden from the
+    # owner surface while the delivery ledger still counts .pptx deliveries.
+    assert "create_pptx" in names
     assert "execute_code" in names
 
 

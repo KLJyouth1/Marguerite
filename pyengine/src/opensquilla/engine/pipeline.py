@@ -46,6 +46,12 @@ class TurnContext:
     # Pinned once after model/catalog resolution. Provider retries and
     # same-turn pending-input continuations must not replace this value.
     route_plan: Any | None = field(default=None, repr=False)
+    # Memory retriever for this turn's automatic recall step. Kept out of repr
+    # and out of metadata so decision logs never try to serialize it.
+    memory_retriever: Any | None = field(default=None, repr=False)
+    # The gateway MemoryConfig slice (auto-recall switch and bounds). Turn config
+    # does not carry it, so it is handed over explicitly instead of guessed.
+    memory_config: Any | None = field(default=None, repr=False)
     # PR3 (design §14): surface origin so PR4's clarify reply parser
     # can adapt its tolerance per surface. Defaults to "unknown" so
     # the gateway/CLI/channel adapters can set it post-construction.

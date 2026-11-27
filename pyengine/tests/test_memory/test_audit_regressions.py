@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
@@ -81,6 +82,59 @@ async def test_schema_mismatch_preserves_rows_and_enables_query_only() -> None:
             assert (await cur.fetchone())[0] == "v1"
         with pytest.raises(sqlite3.OperationalError, match="readonly"):
             await store._db.execute("DELETE FROM chunks")  # type: ignore[union-attr]
+    finally:
+        await store._db.close()  # type: ignore[union-attr]
+
+
+@pytest.mark.asyncio
+async def test_read_only_index_is_recoverable_only_when_explicitly_requested(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from opensquilla.memory.store import REINDEX_ENV
+
+    db = tmp_path / "memory.db"
+    seed = LongTermMemoryStore(str(db))
+    await seed.initialize()
+    assert await seed.index_file("MEMORY.md", "durable memory") == 1
+    await seed._db.execute(  # type: ignore[union-attr]
+        "UPDATE meta SET value = 'v1' WHERE key = 'memory_index_meta_v1'"
+    )
+    await seed._db.commit()  # type: ignore[union-attr]
+    await seed._db.close()  # type: ignore[union-attr]
+
+    # 默认仍然 fail-closed：没有显式意图就不归档、不重建。
+    failing = LongTermMemoryStore(str(db))
+    with pytest.raises(MemoryReadOnlyError, match="MEMORY_READ_ONLY"):
+        await failing.initialize()
+    assert failing.read_only
+    await failing._db.close()  # type: ignore[union-attr]
+    assert list(tmp_path.glob("memory.db.readonly-*.bak")) == []
+
+    # 显式置位环境变量后：旧索引改名归档，新索引可写。
+    monkeypatch.setenv(REINDEX_ENV, "1")
+    rebuilt = LongTermMemoryStore(str(db))
+    await rebuilt.initialize()
+    assert not rebuilt.read_only
+    assert REINDEX_ENV not in os.environ
+    backups = list(tmp_path.glob("memory.db.readonly-*.bak"))
+    assert len(backups) == 1
+    assert await rebuilt.index_file("MEMORY.md", "durable memory") == 1
+    health = await rebuilt.health()
+    assert health["read_only"] is False
+    await rebuilt._db.close()  # type: ignore[union-attr]
+
+
+@pytest.mark.asyncio
+async def test_read_only_health_reports_operator_remediation() -> None:
+    from opensquilla.memory.store import REINDEX_ENV
+
+    store = LongTermMemoryStore(":memory:")
+    store._db = await aiosqlite.connect(":memory:")  # type: ignore[assignment]
+    store._read_only_reason = "schema_version_mismatch"
+    try:
+        health = await store.health()
+        assert health["error_code"] == "MEMORY_READ_ONLY"
+        assert REINDEX_ENV in health["remediation"]
     finally:
         await store._db.close()  # type: ignore[union-attr]
 

@@ -1,3 +1,5 @@
+# ruff: noqa: UP040
+# Cython 3.3.1 原生编译不接受 PEP 695 `type` 别名，本模块保留 TypeAlias 写法。
 """Bounded assembly of inert proposer tool output.
 
 Candidate-mode provider responses may contain native tool-call-shaped data even
@@ -11,7 +13,7 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Literal, cast
+from typing import TYPE_CHECKING, Any, Literal, TypeAlias, cast
 
 from opensquilla.provider.compat_policy import (
     TEXT_TOOL_DIALECT_DEEPSEEK_DSML,
@@ -43,7 +45,7 @@ _DSML_DIAGNOSTICS = frozenset(
     {"dsml_malformed", "dsml_incomplete", "dsml_oversized"}
 )
 
-type CandidateDSMLDiagnostic = Literal[
+CandidateDSMLDiagnostic: TypeAlias = Literal[
     "dsml_malformed",
     "dsml_incomplete",
     "dsml_oversized",

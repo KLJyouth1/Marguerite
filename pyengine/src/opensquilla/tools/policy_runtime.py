@@ -106,6 +106,26 @@ def _remove_denied_from_allowed(
     return allowed_tools
 
 
+def verified_channel_admin(ctx: ToolContext) -> bool:
+    """Return True for an authenticated channel administrator.
+
+    A Channel turn is unattended at the process level, but an authenticated
+    channel administrator is the same principal as the WebUI owner.
+    """
+
+    return ctx.caller_kind is CallerKind.CHANNEL and bool(ctx.channel_admin_verified)
+
+
+def admin_runtime_tools_denied(ctx: ToolContext) -> bool:
+    """Return True when operator-only tools must be denied for this caller."""
+
+    if ctx.caller_kind is CallerKind.SUBAGENT:
+        return True
+    if ctx.interaction_mode is InteractionMode.UNATTENDED and not verified_channel_admin(ctx):
+        return True
+    return False
+
+
 def resolve_runtime_tool_surface(
     ctx: ToolContext,
     *,
@@ -131,15 +151,10 @@ def resolve_runtime_tool_surface(
     if ctx.interaction_mode is InteractionMode.UNATTENDED:
         if not caps.channel_backing:
             denied_tools |= set(_CHANNEL_RUNTIME_TOOL_NAMES)
-        # A Channel turn is unattended at the process level, but an
-        # authenticated channel administrator is the same principal as the
-        # WebUI owner. Keep operator-only tools available for that verified
-        # identity; ordinary channel callers, cron jobs, and subagents retain
-        # the unattended denylist.
-        verified_channel_admin = (
-            ctx.caller_kind is CallerKind.CHANNEL and ctx.channel_admin_verified
-        )
-        if not verified_channel_admin:
+        # Ordinary channel callers, cron jobs, and subagents retain the
+        # unattended denylist; only a verified channel administrator keeps
+        # operator-only tools. See admin_runtime_tools_denied.
+        if admin_runtime_tools_denied(ctx):
             denied_tools |= set(_ADMIN_RUNTIME_TOOL_NAMES)
     if private_memory_read_tools_blocked(ctx):
         denied_tools |= set(_PRIVATE_MEMORY_READ_TOOL_NAMES)

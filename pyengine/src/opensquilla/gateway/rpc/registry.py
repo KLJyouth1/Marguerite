@@ -34,6 +34,7 @@ from opensquilla.gateway.auth import Principal
 from opensquilla.gateway.guest_rpc_policy import GuestRpcPolicy, GuestRpcPolicyError
 from opensquilla.gateway.protocol import (
     ERROR_METHOD_NOT_FOUND,
+    ERROR_SIDECAR_UNAVAILABLE,
     ERROR_UNAUTHORIZED,
     ERROR_UNAVAILABLE,
     ResFrame,
@@ -41,6 +42,7 @@ from opensquilla.gateway.protocol import (
     make_ok_res,
 )
 from opensquilla.gateway.scopes import (
+    METHOD_SCOPES,
     NODE_ROLE_METHODS,
     authorize_call,
     is_classified,
@@ -263,6 +265,23 @@ class RpcRegistry:
             fallback = self._resolve_prefix_fallback(method)
             if fallback is not None:
                 return await fallback(req_id, method, params, ctx)
+            # 显式声明过的方法 = 本产品承诺提供的发布面。它没有注册处理器，
+            # 说明当前实例没加载对应组件（构建裁剪 / 可选依赖缺失 / 插件未装），
+            # 而不是「这个方法不存在」。两者对用户的含义完全不同：
+            #   - SIDECAR_UNAVAILABLE：可重试（重连、重启引擎、装组件后可用）
+            #   - METHOD_NOT_FOUND：重试也没用，功能确实没做
+            # 只认**显式**表项，不用 `is_classified` 的前缀兜底：`config.` /
+            # `wizard.` 等前缀下未知方法仍然应回 METHOD_NOT_FOUND。
+            if method in METHOD_SCOPES or method in NODE_ROLE_METHODS:
+                return make_error_res(
+                    req_id,
+                    ERROR_SIDECAR_UNAVAILABLE,
+                    f"方法 {method} 由 Python 引擎提供，但当前实例未加载该组件；"
+                    "请重启引擎或稍后重试",
+                    retryable=True,
+                    retry_after_ms=1500,
+                    details={"method": method, "reason": "handler_not_loaded"},
+                )
             return make_error_res(req_id, ERROR_METHOD_NOT_FOUND, f"Method not found: {method}")
 
         try:

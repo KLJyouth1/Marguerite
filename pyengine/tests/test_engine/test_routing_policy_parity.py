@@ -39,11 +39,40 @@ from typing import Any
 
 import pytest
 
+from opensquilla.engine import model_rewrite_gate as _gate
 from opensquilla.engine.pipeline import TurnContext
 from opensquilla.engine.steps import squilla_router as squilla_router_step
 from opensquilla.gateway.config import GatewayConfig
 
 GOLDEN_PATH = Path(__file__).parent / "goldens" / "routing_policy_parity_golden.json"
+
+
+@pytest.fixture(autouse=True)
+def _declared_model_listings() -> None:
+    """声明合成 provider 的 /models 清单。
+
+    路由改写只在目标 provider 的清单里存在该 id 时发生；golden 记录的是「清单已确认
+    提供这些档位模型」时的路由结果，因此这里显式声明，闸门本身另有专门用例覆盖。
+    """
+    _gate.reset_cache()
+    for provider in ("mainprov", "otherprov"):
+        _gate._store(
+            _gate.endpoint_key(provider, ""),
+            available=True,
+            ids=frozenset(
+                {
+                    "dummy-base-model",
+                    "dummy-nano-1",
+                    "dummy-mini-1",
+                    "dummy-pro-1",
+                    "dummy-max-1",
+                    "dummy-vision-1",
+                }
+            ),
+            source=f"GET /models [{provider}]",
+        )
+    yield
+    _gate.reset_cache()
 
 # Every knob the corpus depends on is pinned explicitly so the golden is
 # independent of GatewayConfig default drift and ambient environment.

@@ -1,6 +1,7 @@
 ---
 name: cua-driver
 description: "Drive a native GUI application through the host's visible computer-use tools with bounded windows, narrow state reads, explicit approvals, and postcondition checks. Use for桌面应用操作、GUI自动化和原生软件任务."
+when_to_use: "drive a native desktop GUI app"
 provenance:
   origin: opensquilla-original
   license: Apache-2.0
@@ -10,9 +11,16 @@ metadata:
   opensquilla:
     risk: high
     capabilities: [filesystem-read, filesystem-write, subprocess]
+    requires_tools:
+      - computer_use
 ---
 
 # Bounded CUA Driver
+
+> **Desktop-only.** The `computer_use` tool is provided by the desktop host, not by
+> the Python gateway. In a gateway/cron/channel session this skill renders as
+> `available="false" missing_tools="computer_use"`; report GUI automation as
+> unavailable instead of attempting it.
 
 Use only **visible GUI** automation tools supplied by the current host. This is
 an OpenSquilla-native safety adapter, not the external Cua driver binary or its

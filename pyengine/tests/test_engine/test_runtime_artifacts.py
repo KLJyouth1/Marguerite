@@ -1064,11 +1064,13 @@ async def test_repeated_cancel_persists_completed_artifact_and_interrupted_trans
 
     task = asyncio.create_task(consume())
     try:
-        assert await asyncio.to_thread(publish_started.wait, 5.0)
+        # 宽限期而不是「应该很快」：高负载机器上 turn 启动本身就可能几十秒，
+        # 5s 的墙钟死线会把「跑得慢」判成「没发生」（同一断言放宽不会削弱结论）。
+        assert await asyncio.to_thread(publish_started.wait, 60.0)
         task.cancel("cancel-during-publish")
         release_publish.set()
 
-        await asyncio.wait_for(assistant_append_started.wait(), timeout=5.0)
+        await asyncio.wait_for(assistant_append_started.wait(), timeout=60.0)
         assert publish_finished.is_set()
         task.cancel("cancel-during-transcript")
         await asyncio.sleep(0)

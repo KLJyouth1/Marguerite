@@ -70,6 +70,41 @@ def test_disabled_skill_fails_eligibility():
     assert check_eligibility(spec, ctx) is False
 
 
+class TestRequiresToolsGate:
+    def _spec(self) -> SkillSpec:
+        return SkillSpec(
+            name="browser-use",
+            description="browser skill",
+            layer="bundled",
+            always=False,
+            triggers=[],
+            content="body",
+            requires_tools=["browser"],
+        )
+
+    def test_missing_tool_keeps_skill_and_marks_it_unavailable(self):
+        # "Disappeared from the index" and "does not exist" look identical to
+        # the model — so a missing host tool annotates, never removes.
+        spec = self._spec()
+        gated = skills_filter._deterministic_gate(
+            [spec], available_tools=set(), elig_ctx=EligibilityContext.auto(disabled_set=set())
+        )
+
+        assert [s.name for s in gated] == ["browser-use"]
+        assert gated[0].unavailable_tools == ["browser"]
+        assert spec.unavailable_tools == []  # shared catalog object untouched
+
+    def test_present_tool_leaves_skill_available(self):
+        gated = skills_filter._deterministic_gate(
+            [self._spec()],
+            available_tools={"browser"},
+            elig_ctx=EligibilityContext.auto(disabled_set=set()),
+        )
+
+        assert [s.name for s in gated] == ["browser-use"]
+        assert gated[0].unavailable_tools == []
+
+
 def test_skills_disabled_is_a_safe_write_path():
     # The control-UI toggle patches skills.disabled via config.patch.safe.
     assert "skills.disabled" in _SAFE_WRITE_PATCH_PATHS

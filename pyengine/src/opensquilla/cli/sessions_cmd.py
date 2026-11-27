@@ -255,6 +255,35 @@ def sessions_abort(
     console.print(f"{'Aborted' if aborted else 'No running task for'} session {key!r}")
 
 
+@app.command("inject")
+def sessions_inject(
+    session_id: str = typer.Argument(..., help="Session ID to inject into"),
+    content: str = typer.Argument(..., help="Message content to append"),
+    role: str = typer.Option(
+        "user",
+        "--role",
+        help="Message role: user | assistant | system",
+    ),
+    json_output: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+) -> None:
+    """Append a message to a session (PY-06：`chat.inject` 的可见入口)."""
+
+    if role not in ("user", "assistant", "system"):
+        raise typer.BadParameter("--role must be user, assistant or system")
+
+    async def _run(client):
+        resolved = await client.resolve_session(session_id)
+        key = _resolved_key(resolved, session_id)
+        result = await client.inject_message(key, content, role=role)
+        return {"key": key, **(result if isinstance(result, dict) else {"result": result})}
+
+    payload = run_gateway_sync(_run, json_output=json_output)
+    if json_output:
+        print_json(payload)
+        return
+    console.print(f"Injected {role} message into session {payload.get('key', session_id)!r}")
+
+
 @app.command("delete")
 def sessions_delete(
     session_id: str = typer.Argument(..., help="Session ID to delete"),

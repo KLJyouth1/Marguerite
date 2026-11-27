@@ -2,6 +2,7 @@ import logging
 
 import pytest
 
+from opensquilla.engine import model_rewrite_gate as _gate
 from opensquilla.engine.pipeline import TurnContext
 from opensquilla.engine.steps import squilla_router as squilla_router_step
 from opensquilla.engine.steps.squilla_router import apply_squilla_router
@@ -121,6 +122,46 @@ def require_runtime_router() -> None:
         V4Phase3Strategy(require_router_runtime=True)
     except Exception as exc:
         pytest.skip(f"V4 model router runtime unavailable: {exc}")
+
+
+@pytest.fixture(autouse=True)
+def _declared_model_listings() -> None:
+    """声明各 provider 的 /models 清单。
+
+    路由改写只在目标 provider 的清单里存在该 id 时发生；本文件的用例用合成模型名
+    断言档位切换，因此必须显式声明这些 provider 提供它们（闸门本身由
+    tests/test_engine/test_model_rewrite_gate.py 覆盖）。
+    """
+    _gate.reset_cache()
+    _gate._store(
+        _gate.endpoint_key("openrouter", ""),
+        available=True,
+        ids=frozenset(
+            {
+                "deepseek/deepseek-v4-pro",
+                "deepseek/deepseek-v4-flash",
+                "z-ai/glm-5.2",
+                "anthropic/claude-opus-4.8",
+                "moonshotai/kimi-k2.6",
+                "claude-sonnet-4-6",
+                "vision/primary",
+                "vision/backup",
+                "vision/model-1",
+                "text/model",
+                "text/model-1",
+            }
+        ),
+        source="GET /models [openrouter]",
+    )
+    for provider in ("openai", "anthropic", "portable"):
+        _gate._store(
+            _gate.endpoint_key(provider, ""),
+            available=True,
+            ids=frozenset({"vision/model-1", "claude-sonnet-4-6", "vision/primary"}),
+            source=f"GET /models [{provider}]",
+        )
+    yield
+    _gate.reset_cache()
 
 
 def fake_strategy(

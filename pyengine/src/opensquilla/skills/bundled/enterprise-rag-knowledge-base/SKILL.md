@@ -1,6 +1,7 @@
 ---
 name: enterprise-rag-knowledge-base
 description: "Design and audit multi-tenant enterprise RAG with ACL-aware ingestion and retrieval, source provenance, deletion, audit logs, and evaluation. Use for 企业级RAG知识库、权限隔离知识库和生产RAG治理."
+when_to_use: "multi-tenant enterprise RAG design"
 provenance:
   origin: opensquilla-original
   license: Apache-2.0

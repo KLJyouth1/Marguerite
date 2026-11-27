@@ -1,0 +1,176 @@
+{
+  "version": 1,
+  "notes": "test-v2：旧 test 因已看过失败案例而污染，本文件是唯一的干净对外评测集。全部查询在写定前未参与任何调权；只跑一次。覆盖方向：跨目录同名文件（多个 mod.rs）、长中文句、缩写与同义词（TDD/OCR/worktree）、代码符号、项目 id 与资产引用、带时间措辞的查询。刻意避开旧 test 的 m04（ASSETS-SUMMARY.md）、m06（summarize_assets.py）、v06（画布节点 cn_ id 查找）三个方向。",
+  "split": { "test-v2": 27 },
+  "queries": [
+    {
+      "id": "t2-c01",
+      "type": "code",
+      "query": "gateway 目录下 mod.rs 里导出的子模块清单",
+      "expect": ["code:core:gateway/mod.rs"]
+    },
+    {
+      "id": "t2-c02",
+      "type": "code",
+      "query": "agent 目录 mod.rs 导出了哪些运行时子模块",
+      "expect": ["code:core:agent/mod.rs"]
+    },
+    {
+      "id": "t2-c03",
+      "type": "code",
+      "query": "core 的 tools 目录 mod.rs 里工具注册的导出",
+      "expect": ["code:core:tools/mod.rs"]
+    },
+    {
+      "id": "t2-c04",
+      "type": "code",
+      "query": "webui 的 studio store.ts 里保存防抖与乐观锁",
+      "expect": ["code:webui:studio/store.ts"]
+    },
+    {
+      "id": "t2-c05",
+      "type": "code",
+      "query": "把工具输出做逐字节确定性的压缩，提升前缀缓存命中率",
+      "expect": ["code:core:agent/tool_compress.rs"]
+    },
+    {
+      "id": "t2-c06",
+      "type": "code",
+      "query": "单轮预算不要用死阈值掐断模型，而是按进展换额度",
+      "expect": ["code:core:agent/turn_budget.rs"]
+    },
+    {
+      "id": "t2-c07",
+      "type": "code",
+      "query": "重试模型回合前要判断工具调用是否已经执行过，避免副作用重复",
+      "expect": ["code:core:agent/retry_guard.rs"]
+    },
+    {
+      "id": "t2-c08",
+      "type": "code",
+      "query": "专家团队把一组角色专精的子代理编排起来",
+      "expect": ["code:core:agent/team.rs"]
+    },
+    {
+      "id": "t2-c09",
+      "type": "code",
+      "query": "pyengine 网关应用工厂里注册路由和中间件",
+      "expect": ["code:pyengine:opensquilla/gateway/app.py"]
+    },
+    {
+      "id": "t2-c10",
+      "type": "code",
+      "query": "记忆条目的来源字段缺失时拒绝写入",
+      "expect": ["code:pyengine:opensquilla/memory/agent_memory.py"]
+    },
+    {
+      "id": "t2-c11",
+      "type": "code",
+      "query": "SubAgentManager 的 spawn_with_spec 怎么起子代理",
+      "expect": ["code:core:agent/subagent.rs"]
+    },
+    {
+      "id": "t2-c12",
+      "type": "code",
+      "query": "BloomCache 的位图和误判率",
+      "expect": ["code:core:agent/bloom_cache.rs"]
+    },
+    {
+      "id": "t2-c13",
+      "type": "code",
+      "query": "最近一周改动过的记忆模块",
+      "expect": ["code:pyengine:opensquilla/memory/agent_memory.py"]
+    },
+
+    {
+      "id": "t2-s01",
+      "type": "skill",
+      "query": "把粗略想法先变成经批准的设计，再开始写代码",
+      "expect": ["skill:superpowers-brainstorming"]
+    },
+    {
+      "id": "t2-s02",
+      "type": "skill",
+      "query": "多步骤任务的实施计划要标注依赖关系和回滚策略",
+      "expect": ["skill:superpowers-writing-plans"]
+    },
+    {
+      "id": "t2-s03",
+      "type": "skill",
+      "query": "TDD 先写一个失败测试再实现",
+      "expect": ["skill:superpowers-test-driven-development"]
+    },
+    {
+      "id": "t2-s04",
+      "type": "skill",
+      "query": "用 git worktree 给功能开发开一个隔离工作区",
+      "expect": ["skill:superpowers-using-git-worktrees"]
+    },
+    {
+      "id": "t2-s05",
+      "type": "skill",
+      "query": "上线前只读审计整条链路，问题按严重度分级并带文件行号",
+      "expect": ["skill:project-audit"]
+    },
+    {
+      "id": "t2-s06",
+      "type": "skill",
+      "query": "剧本以 YAML 为单一真源，导出 Fountain 并校验场景对白",
+      "expect": ["skill:screenplay-studio"]
+    },
+    {
+      "id": "t2-s07",
+      "type": "skill",
+      "query": "视频超分和插值放大要分清楚，别把插值说成超分",
+      "expect": ["skill:video-superresolution"]
+    },
+
+    {
+      "id": "t2-p01",
+      "type": "plugin",
+      "query": "每天 token 消耗热力图、模型分布和月度开销",
+      "expect": ["plugin:dsh-usage"]
+    },
+    {
+      "id": "t2-p02",
+      "type": "plugin",
+      "query": "给纯文本模型加 OCR 识图和版面分析",
+      "expect": ["plugin:dsh-modlens"]
+    },
+    {
+      "id": "t2-p03",
+      "type": "plugin",
+      "query": "计划模式退出要走审批确认",
+      "expect": ["plugin:dsh-plan-mode"]
+    },
+    {
+      "id": "t2-p04",
+      "type": "plugin",
+      "query": "技能注册表分全局层和预设层，同名就近覆盖",
+      "expect": ["plugin:dsh-skill-registry"]
+    },
+
+    {
+      "id": "t2-v01",
+      "type": "canvas",
+      "query": "画布上引用资产 as_29bd07a7b1 的节点",
+      "expect": ["canvas:st_b902d7f6e0:cn_6225dcacb4"]
+    },
+    {
+      "id": "t2-v02",
+      "type": "canvas",
+      "query": "st_a24eeeb4ba 项目里回头凝视镜头的画布节点",
+      "expect": [
+        "canvas:st_a24eeeb4ba:cn_3e50425040",
+        "canvas:st_a24eeeb4ba:cn_c24e41ca1e"
+      ]
+    },
+
+    {
+      "id": "t2-m01",
+      "type": "media",
+      "query": "渡轮栏杆边的金色侧光背影，远处有渡轮和海鸥",
+      "expect": ["media:st_b902d7f6e0:as_b1f7542ac3"]
+    }
+  ]
+}

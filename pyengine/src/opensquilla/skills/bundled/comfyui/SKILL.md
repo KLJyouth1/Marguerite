@@ -1,6 +1,7 @@
 ---
 name: comfyui
 description: "Operate an existing ComfyUI server through its local API: inspect status, submit a reviewed workflow, poll history, and retrieve outputs. Use for ComfyUI图像/视频工作流生成与自动化."
+when_to_use: "run ComfyUI workflows via local API"
 provenance:
   origin: opensquilla-original
   license: Apache-2.0

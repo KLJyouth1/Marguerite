@@ -1,6 +1,7 @@
 ---
 name: self-reflection
 description: "Audit an agent's completed or attempted work against evidence, user constraints, and verification results, then identify concrete corrections. Use for 自我反思技能、复盘、质量自评和失败原因分析."
+when_to_use: "audit finished work against evidence"
 provenance:
   origin: opensquilla-original
   license: Apache-2.0

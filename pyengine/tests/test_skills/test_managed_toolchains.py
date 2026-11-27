@@ -5,7 +5,6 @@ import io
 import json
 import multiprocessing
 import os
-import runpy
 import shutil
 import stat
 import subprocess
@@ -2573,35 +2572,103 @@ def test_runtime_skips_host_descriptor_resolution_without_active_receipt(
     }
 
 
-def test_real_artifact_validator_reports_bounded_runtime_hot_path(
+def test_runtime_hot_path_warm_activation_stays_bounded(
     tmp_path: Path,
     monkeypatch: Any,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
+    # The hot-path budget contract was previously exercised through
+    # scripts/validate_managed_toolchain_artifacts.py::_check_runtime_hot_path,
+    # which was never committed to this repo (it only exists in the third_party
+    # mirror). Enforce the same contract directly against the shipped runtime:
+    # cold activation validates the payload exactly once, warm activations only
+    # recheck package-local sentinels within a fixed per-call budget.
     executable_name = "paperbin.exe" if os.name == "nt" else "paperbin"
     descriptor = replace(_descriptor(), probe_commands=((executable_name, "--version"),))
     state_root = tmp_path / "state"
-    _write_runtime_activation(state_root, descriptor, extra_files=64)
+    package, _executable = _write_runtime_activation(state_root, descriptor, extra_files=64)
     monkeypatch.setattr(toolchain_runtime.registry, "component_ids", lambda: ("paper-tex",))
     monkeypatch.setattr(
         toolchain_runtime.registry,
         "describe_component",
         lambda _component: descriptor,
     )
-    script = Path(__file__).resolve().parents[2] / "scripts/validate_managed_toolchain_artifacts.py"
-    namespace = runpy.run_path(str(script))
-    check_hot_path = namespace["_check_runtime_hot_path"]
-    check_hot_path.__globals__["describe_component"] = lambda _component: descriptor
+    receipt = json.loads(
+        (state_root / "active" / "paper-tex.json").read_text(encoding="utf-8")
+    )
+    resources = receipt["resources"]
 
-    assert check_hot_path("paper-tex", root=state_root) is True
-    event = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
-    assert event["event"] == "runtime_hot_path_result"
-    assert event["ready"] is True
-    assert event["cold_payload_validations"] == 1
-    assert 0 < event["warm_lstat"] <= event["warm_lstat_budget"]
-    assert event["warm_mapping_reads"] == 0
-    assert event["warm_payload_validations"] == 0
-    assert event["warm_stat"] <= event["warm_stat_budget"]
+    counts = {
+        "cold_lstat": 0,
+        "cold_stat": 0,
+        "cold_mapping_reads": 0,
+        "cold_payload_validations": 0,
+        "warm_lstat": 0,
+        "warm_stat": 0,
+        "warm_mapping_reads": 0,
+        "warm_payload_validations": 0,
+    }
+    phase = "cold"
+    real_stat = Path.stat
+    real_read_mapping = toolchain_runtime._read_mapping
+    real_payload_matches = toolchain_runtime.package_payload_matches
+    package_root = os.path.normcase(os.path.abspath(package))
+
+    def beneath_package(path: Path) -> bool:
+        candidate = os.path.normcase(os.path.abspath(path))
+        try:
+            return os.path.commonpath((candidate, package_root)) == package_root
+        except ValueError:
+            return False
+
+    def tracked_lstat(path: Path) -> os.stat_result:
+        if beneath_package(path):
+            counts[f"{phase}_lstat"] += 1
+        return real_stat(path, follow_symlinks=False)
+
+    def tracked_stat(path: Path, *, follow_symlinks: bool = True) -> os.stat_result:
+        if beneath_package(path):
+            counts[f"{phase}_stat"] += 1
+        return real_stat(path, follow_symlinks=follow_symlinks)
+
+    def tracked_read_mapping(path: Path) -> dict[str, object] | None:
+        counts[f"{phase}_mapping_reads"] += 1
+        return real_read_mapping(path)
+
+    def tracked_payload_matches(
+        package_path: Path, selected_descriptor: ToolchainDescriptor
+    ) -> bool:
+        counts[f"{phase}_payload_validations"] += 1
+        return real_payload_matches(package_path, selected_descriptor)
+
+    warm_iterations = 3
+    sentinel_budget_per_call = (
+        2
+        + len(descriptor.bin_relpaths)
+        + len(descriptor.probe_commands)
+        + len(resources)
+    )
+    resource_stat_budget_per_call = 3 if "noto-cjk-font" in resources else 0
+    lstat_budget = sentinel_budget_per_call * warm_iterations
+    stat_budget = (sentinel_budget_per_call + resource_stat_budget_per_call) * warm_iterations
+    toolchain_runtime.invalidate_payload_validation_cache("paper-tex", root=state_root)
+    monkeypatch.setattr(Path, "lstat", tracked_lstat)
+    monkeypatch.setattr(Path, "stat", tracked_stat)
+    monkeypatch.setattr(toolchain_runtime, "_read_mapping", tracked_read_mapping)
+    monkeypatch.setattr(toolchain_runtime, "package_payload_matches", tracked_payload_matches)
+
+    cold_env = managed_env({"PATH": ""}, root=state_root)
+    assert shutil.which(executable_name, path=cold_env.get("PATH", "")) is not None
+    phase = "warm"
+    for _ in range(warm_iterations):
+        warm_env = managed_env({"PATH": ""}, root=state_root)
+        assert warm_env.get("PATH") == cold_env.get("PATH")
+
+    assert counts["cold_lstat"] > 0
+    assert counts["cold_payload_validations"] == 1
+    assert 0 < counts["warm_lstat"] <= lstat_budget
+    assert counts["warm_mapping_reads"] == 0
+    assert counts["warm_payload_validations"] == 0
+    assert counts["warm_stat"] <= stat_budget
 
 
 def test_runtime_revalidates_deep_payload_after_thirty_seconds(

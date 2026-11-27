@@ -520,7 +520,11 @@ async def _call_vision_provider(b64_data: str, media_type: str, prompt: str) -> 
         "On web and channel surfaces, the generated image is registered as an artifact "
         "for that surface to deliver; do not call publish_artifact again for the returned path. "
         "For code, HTML, SVG, canvas, or screenshot based image artifacts, use "
-        "the appropriate code/runtime/rendering tool instead."
+        "the appropriate code/runtime/rendering tool instead. "
+        "To revise baked-in text or remove a subject from an existing bitmap without "
+        "regenerating it, layer it first via the psd-layer-edit skill "
+        "(scripts/psd_layerize.py): edits then touch only their own layer and leave "
+        "no residue in the background."
     ),
     params={
         "prompt": {
@@ -542,6 +546,9 @@ async def _call_vision_provider(b64_data: str, media_type: str, prompt: str) -> 
         },
     },
     required=["prompt"],
+    # Provider request timeout defaults to 180s per candidate; without a static
+    # override the 60s global tool timeout killed every slow generation.
+    execution_timeout_seconds=210.0,
     sandbox=SandboxToolDescriptor.media(kind="media.generate_image"),
 )
 async def image_generate(
@@ -1725,6 +1732,9 @@ _DUBBING_FAILED_STATUSES = {"failed", "error", "cancelled", "canceled"}
         "timeout_seconds": {"type": "number", "description": "Max wait time."},
     },
     required=["dubbing_id", "language_code"],
+    # The handler polls for up to timeout_seconds (default 300s); the global
+    # 60s tool timeout used to abort the poll far before the job could finish.
+    execution_timeout_seconds=330.0,
     sandbox=SandboxToolDescriptor.media(kind="media.dubbing_download"),
 )
 async def dubbing_download(
@@ -1810,6 +1820,9 @@ async def dubbing_download(
         "output_path": {"type": "string", "description": "Optional output audio path."},
     },
     required=["prompt"],
+    # MusicGenerationRequest.timeout_seconds defaults to 120s, above the 60s
+    # global tool timeout.
+    execution_timeout_seconds=150.0,
     sandbox=SandboxToolDescriptor.media(kind="media.music_generate"),
 )
 async def music_generate(
@@ -1869,6 +1882,7 @@ async def music_generate(
         "output_path": {"type": "string", "description": "Optional output audio path."},
     },
     required=["lyrics"],
+    execution_timeout_seconds=150.0,
     sandbox=SandboxToolDescriptor.media(kind="media.song_generate"),
 )
 async def song_generate(
@@ -2156,6 +2170,8 @@ async def voice_search(
         },
     },
     required=["text"],
+    # TTS request timeout defaults to 120s, above the 60s global tool timeout.
+    execution_timeout_seconds=150.0,
     sandbox=SandboxToolDescriptor.media(kind="media.tts"),
 )
 async def tts(

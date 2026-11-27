@@ -1,6 +1,7 @@
 ---
 name: prompt-optimizer
 description: "Analyze and rewrite prompts, instructions, and evaluation criteria while preserving intent and measurable behavior. Use for 提示词优化、prompt refinement、指令调试和提示词评审."
+when_to_use: "rewrite and sharpen prompts"
 provenance:
   origin: opensquilla-original
   license: Apache-2.0

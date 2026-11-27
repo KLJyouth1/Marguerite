@@ -94,6 +94,26 @@ class EventBridge:
                 error=str(exc),
             )
 
+    def has_scope_subscribers(self, required_scope: str) -> bool:
+        """Return True if any live connection could receive ``required_scope`` events.
+
+        Used by the approval queue to tell 「有人能批但没点」 (expired) apart
+        from 「根本没人能批」 (unavailable). Read-only and best-effort: a
+        registry error must not change approval semantics.
+        """
+
+        if self._registry is None:
+            return False
+        try:
+            for conn in self._registry.all():
+                principal = getattr(conn, "principal", None)
+                scopes = getattr(principal, "scopes", None)
+                if scopes and operator_scope_satisfies(required_scope, scopes):
+                    return True
+        except Exception as exc:  # pragma: no cover — 探针是尽力而为
+            log.debug("event_bridge.scope_probe_failed", error=str(exc))
+        return False
+
     async def broadcast_scoped(
         self,
         event_name: str,

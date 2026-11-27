@@ -1,6 +1,7 @@
 ---
 name: clone-third-party
 description: "Use when the user asks to batch-clone GitHub repos for secondary development / third-party integration, or to set up a third_party/ vendor tree. Encapsulates a resilient, flaky-network-proof cloning protocol distilled from a 26-repo production clone run."
+when_to_use: "batch-clone repos for integration"
 description_zh: "当用户要求批量克隆 GitHub 仓库用于二次开发 / 第三方集成，或搭建 third_party/ 供应商目录时使用。封装了从一次 26 仓生产级克隆中提炼出的抗弱网、防死循环克隆协议。"
 always: false
 triggers:

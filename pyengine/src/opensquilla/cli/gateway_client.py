@@ -787,6 +787,28 @@ class GatewayClient:
     async def abort_session(self, key: str) -> dict[str, Any]:
         return cast(dict[str, Any], await self._call("sessions.abort", {"key": key}))
 
+    async def inject_message(
+        self,
+        key: str,
+        content: str,
+        *,
+        role: str = "user",
+    ) -> dict[str, Any]:
+        """Append a message to a session via ``chat.inject``.
+
+        工单 PY-06：这条 RPC 此前只有后端实现、没有任何可见入口。CLI 的
+        ``sessions inject`` 是它的第一个真实入口；role 决定这条消息在会话
+        里以谁的身份出现（注入 system 可用于给运行中的会话补充约束）。
+        """
+
+        return cast(
+            dict[str, Any],
+            await self._call(
+                "chat.inject",
+                {"sessionKey": key, "role": role, "content": content},
+            ),
+        )
+
     async def steer_session(
         self,
         key: str,

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+from opensquilla.engine import model_rewrite_gate as _gate
 from opensquilla.engine.selector_override import (
     apply_model_override,
     cross_provider_tier_config,
@@ -695,6 +696,14 @@ def test_explicit_primary_model_can_override_a_blocked_routed_choice() -> None:
         "routed_model": "gpt-foreign",
         "routed_provider_blocked": "missing_credential",
     }
+    # 闸门只跟随目标 provider 清单里有的 id：这里声明 openrouter 确实提供该模型。
+    _gate.reset_cache()
+    _gate._store(
+        _gate.endpoint_key("openrouter", ""),
+        available=True,
+        ids=frozenset({"qwen/qwen3.7-plus"}),
+        source="GET /models [openrouter]",
+    )
 
     provider = apply_model_override(
         selector,

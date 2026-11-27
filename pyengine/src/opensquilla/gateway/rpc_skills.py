@@ -191,6 +191,7 @@ def _requirements_item(
             "requires_bins": [],
             "requires_any_bins": [],
             "requires_env": [],
+            "requires_tools": [],
             "missing_bins": [],
             "missing_env": [],
         }
@@ -204,6 +205,9 @@ def _requirements_item(
         "requires_bins": list(requires.bins) if requires else [],
         "requires_any_bins": list(requires.any_bins) if requires else [],
         "requires_env": list(requires.env) if requires else [],
+        # Host tools the skill needs (e.g. "browser", "computer_use"). Surfaced
+        # so the Skill dialog can tell the user what to enable, not just bins.
+        "requires_tools": list(getattr(spec, "requires_tools", []) or []),
         "missing_bins": list(report.missing_bins),
         "missing_env": list(report.missing_env),
     }
@@ -230,7 +234,10 @@ def _requirements_payload(
 ) -> dict[str, Any]:
     """Return current-skill requirements plus one-hop meta sub-skill rollup."""
     items: list[dict[str, Any]] = []
-    if report.declared:
+    # Tool requirements are a dependency surface too: a skill that only declares
+    # ``requires_tools`` must still produce an item, otherwise the Skill dialog
+    # can never tell the user which host tools to enable.
+    if report.declared or getattr(spec, "requires_tools", None):
         items.append(_requirements_item(spec.name, "self", spec, report))
 
     kind = getattr(spec, "kind", "skill") or "skill"
@@ -458,6 +465,54 @@ async def _handle_skills_list(params: dict | None, ctx: RpcContext) -> dict[str,
             )
             for skill in skills
         ]
+    }
+
+
+@_d.method("skills.bundled.list", scope="operator.read")
+async def _handle_skills_bundled_list(
+    params: dict | None, ctx: RpcContext,
+) -> dict[str, Any]:
+    """返回随包（bundled 层）技能清单，供 Rust 工具面与技能页对齐数量。
+
+    工单 PY-04：102 个 bundled 技能原先只有 Python 侧可见，Rust 的
+    `list_skills` 工具面看不到，于是「技能页有、模型说没有」。这个只读清单
+    是给 Rust 侧的稳定数据源：不依赖 Rust 能否探测到随包目录，也不按
+    `user_invocable` 过滤（数量必须与技能页同源）。
+
+    没有 loader 时返回 `loader_available: false`，而不是空清单冒充「没有技能」。
+    """
+
+    loader = _get_loader(ctx)
+    if loader is None:
+        return {
+            "skills": [],
+            "count": 0,
+            "source": "bundled",
+            "loader_available": False,
+        }
+
+    catalog = await _catalog_skills(loader, reason="rpc.skills.bundled.list")
+    bundled = [skill for skill in catalog if str(skill.layer) == "bundled"]
+    return {
+        "skills": [
+            {
+                "name": skill.name,
+                "description": skill.description,
+                "description_zh": getattr(skill, "description_zh", "") or "",
+                "triggers": list(skill.triggers or []),
+                "always": bool(skill.always),
+                "user_invocable": bool(skill.user_invocable),
+                "disable_model_invocation": bool(
+                    getattr(skill, "disable_model_invocation", False)
+                ),
+                "file_path": getattr(skill, "file_path", ""),
+                "kind": getattr(skill, "kind", "skill") or "skill",
+            }
+            for skill in bundled
+        ],
+        "count": len(bundled),
+        "source": "bundled",
+        "loader_available": True,
     }
 
 

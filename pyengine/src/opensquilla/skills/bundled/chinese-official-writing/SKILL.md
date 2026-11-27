@@ -1,6 +1,7 @@
 ---
 name: chinese-official-writing
 description: "Draft, revise, and audit Chinese official documents such as notices, reports, requests, replies, minutes, and speeches. Use when the user asks for 公文、通知、请示、报告、批复、纪要或正式中文材料."
+when_to_use: "Chinese official docs and notices"
 provenance:
   origin: opensquilla-original
   license: Apache-2.0

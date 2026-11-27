@@ -1,6 +1,7 @@
 ---
 name: structured-planning
 description: "Turn a scoped goal into an executable, dependency-aware plan with artifacts, acceptance criteria, verification, and stop conditions. Use for structured planning methodology、实施计划、复杂任务拆解和里程碑设计."
+when_to_use: "turn a goal into an executable plan"
 provenance:
   origin: opensquilla-original
   license: Apache-2.0

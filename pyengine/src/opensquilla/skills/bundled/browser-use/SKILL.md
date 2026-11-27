@@ -1,6 +1,7 @@
 ---
 name: browser-use
 description: "Automate browser navigation, interaction, screenshots, and extraction with the host's visible browser tools. Use for web testing, form filling, page inspection, and evidence capture without installing an external CLI."
+when_to_use: "browser automation and screenshots"
 provenance:
   origin: opensquilla-original
   license: Apache-2.0
@@ -10,9 +11,17 @@ metadata:
   opensquilla:
     risk: medium
     capabilities: [network-read, filesystem-write]
+    requires_tools:
+      - browser
 ---
 
 # Browser Use
+
+> **Desktop-only.** The `browser` tool is provided by the desktop host, not by the
+> Python gateway. In a gateway/cron/channel session this skill renders as
+> `available="false" missing_tools="browser"` and must not be attempted — report
+> the capability as unavailable and fall back to `web_fetch` / `web_search` for
+> static pages. See `docs/decisions` for the surface split.
 
 Use only browser automation tools visible in the current host. This is an
 OpenSquilla-native workflow, not the external `browser-use` Python package or

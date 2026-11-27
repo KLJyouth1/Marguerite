@@ -1,6 +1,7 @@
 ---
 name: git-security-collector
 description: "Collect read-only Git evidence such as status, diffs, logs, revisions, and changed paths with secret redaction and provenance. Use for Git安全采集器、变更取证、提交历史审计和代码差异采集."
+when_to_use: "collect read-only Git evidence"
 provenance:
   origin: opensquilla-original
   license: Apache-2.0

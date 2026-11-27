@@ -486,7 +486,10 @@ async def test_task_runtime_stream_context_overflow_hides_raw_agent_error() -> N
 
 
 @pytest.mark.asyncio
-async def test_task_runtime_rolls_back_persisted_user_on_provider_budget_error() -> None:
+async def test_task_runtime_preserves_persisted_user_on_provider_budget_error() -> None:
+    # 产品决策（boot.py 2026-11-11）：本地预算/上下文拒单**不删**用户消息。
+    # 早先这里断言 remove_message ×3，会把「用户的话凭空消失」当成正确行为。
+    # 现在断言：一条都不删，只把可读的终止事件发出去。
     emitted: list[tuple[str, str, dict[str, Any]]] = []
 
     class RecordingSessionManager:
@@ -554,12 +557,8 @@ async def test_task_runtime_rolls_back_persisted_user_on_provider_budget_error()
         )
 
     assert exc_info.value.code == "provider_request_too_large"
-    assert manager.removed == [
-        ("agent:main:test", "msg-1"),
-        ("agent:main:test", "msg-2"),
-        ("agent:main:test", "msg-3"),
-    ]
-    assert manager.rollback_lock_states == [True, True, True]
+    assert manager.removed == []
+    assert manager.rollback_lock_states == []
     payload = emitted[0][2]
     assert payload["code"] == "provider_request_too_large"
     assert "too large" in payload["terminal_message"]

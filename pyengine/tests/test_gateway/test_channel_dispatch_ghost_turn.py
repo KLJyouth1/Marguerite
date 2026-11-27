@@ -10,6 +10,7 @@ ghost turns while the current enqueue-then-append order does not.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import random
 from concurrent.futures import Future as CFFuture
 from concurrent.futures import ThreadPoolExecutor
@@ -79,11 +80,68 @@ def _make_runtime(*, fails: bool) -> MagicMock:
 # ── Drive the production dispatch loop ───────────────────────────────────────
 
 
+def _dispatch_dependency_patches() -> contextlib.ExitStack:
+    """Patch every dispatch dependency for the lifetime of one batch.
+
+    Entered **once** per concurrent batch instead of once per coroutine.
+    ``unittest.mock.patch`` decides what to restore from the *current*
+    attribute value, so nested ``with patch(...)`` blocks in coroutines that
+    run concurrently unpatch out of order: the last exit restores an earlier
+    patch's MagicMock instead of the real function. That leaves
+    ``opensquilla.gateway.routing.build_channel_route_envelope`` replaced by a
+    MagicMock for the rest of the process, and every later channel-dispatch
+    spec that builds a real route envelope then reads
+    ``envelope.interaction_mode`` off that mock and dies in the strict
+    ``InteractionMode`` validation.
+    """
+    stack = contextlib.ExitStack()
+    stack.enter_context(
+        patch(
+            "opensquilla.gateway.routing.build_channel_route_envelope",
+            side_effect=lambda _msg, *, session_key, **_kwargs: _make_route_envelope(session_key),
+        )
+    )
+    stack.enter_context(
+        patch(
+            "opensquilla.gateway.channel_dispatch._record_delivery_context",
+            new=AsyncMock(return_value=(MagicMock(), False)),
+        )
+    )
+    stack.enter_context(
+        patch(
+            "opensquilla.gateway.channel_dispatch._ingest_channel_message_attachments",
+            new=AsyncMock(return_value=MagicMock(text="hello", attachments=[])),
+        )
+    )
+    stack.enter_context(
+        patch(
+            "opensquilla.gateway.channel_dispatch._transcript_watermark",
+            new=AsyncMock(return_value=0),
+        )
+    )
+    relay_cls = stack.enter_context(
+        patch("opensquilla.gateway.channel_dispatch._RuntimeChannelStreamRelay")
+    )
+    relay_cls.maybe_start.return_value = None
+    stack.enter_context(
+        patch(
+            "opensquilla.gateway.channel_dispatch._deliver_runtime_channel_reply",
+            new=AsyncMock(),
+        )
+    )
+    stack.enter_context(
+        patch("opensquilla.gateway.channel_dispatch._start_typing_keepalive", return_value=None)
+    )
+    return stack
+
+
 async def _dispatch_one(
     sm: _FakeSessionManager,
     tr: _FakeTurnRunner,
     session_key: str,
     runtime: MagicMock,
+    *,
+    patches: contextlib.ExitStack | None = None,
 ) -> bool:
     """Run one message through ``run_channel_dispatch``.
 
@@ -114,34 +172,12 @@ async def _dispatch_one(
         raise asyncio.CancelledError
 
     channel.receive = _receive
-    route_envelope = _make_route_envelope(session_key)
     ifs = _ChannelInFlightSet(cap=8)
 
-    with (
-        patch(
-            "opensquilla.gateway.routing.build_channel_route_envelope",
-            return_value=route_envelope,
-        ),
-        patch(
-            "opensquilla.gateway.channel_dispatch._record_delivery_context",
-            new=AsyncMock(return_value=(MagicMock(), False)),
-        ),
-        patch(
-            "opensquilla.gateway.channel_dispatch._ingest_channel_message_attachments",
-            new=AsyncMock(return_value=MagicMock(text="hello", attachments=[])),
-        ),
-        patch(
-            "opensquilla.gateway.channel_dispatch._transcript_watermark",
-            new=AsyncMock(return_value=0),
-        ),
-        patch("opensquilla.gateway.channel_dispatch._RuntimeChannelStreamRelay") as relay_cls,
-        patch(
-            "opensquilla.gateway.channel_dispatch._deliver_runtime_channel_reply",
-            new=AsyncMock(),
-        ),
-        patch("opensquilla.gateway.channel_dispatch._start_typing_keepalive", return_value=None),
-    ):
-        relay_cls.maybe_start.return_value = None
+    # A caller-supplied stack is owned by the batch: entering it with ``with``
+    # here would __exit__ it after the first coroutine and unwind every patch.
+    patch_ctx = _dispatch_dependency_patches() if patches is None else contextlib.nullcontext()
+    with patch_ctx:
         with pytest.raises(asyncio.CancelledError):
             await run_channel_dispatch(
                 channel=channel,
@@ -200,54 +236,58 @@ async def test_ac1_2_3_concurrent_no_ghost_turns() -> None:
 
     loop = asyncio.get_event_loop()
 
-    for iteration in range(iterations):
-        sm = _FakeSessionManager()
-        tr = _FakeTurnRunner()
+    # One patch context for the whole batch: per-coroutine ``with patch(...)``
+    # blocks would nest and unpatch out of order under concurrency, leaking a
+    # MagicMock over the real routing helper into later specs.
+    with _dispatch_dependency_patches() as patches:
+        for iteration in range(iterations):
+            sm = _FakeSessionManager()
+            tr = _FakeTurnRunner()
 
-        # Build a mix: 4 succeed, 4 fail, then shuffle.
-        sends: list[tuple[str, bool]] = []
-        for i in range(sends_per_iter):
-            sk = session_keys[i % len(session_keys)]
-            succeeds = i % 2 == 0
-            sends.append((sk, succeeds))
-        random.shuffle(sends)
+            # Build a mix: 4 succeed, 4 fail, then shuffle.
+            sends: list[tuple[str, bool]] = []
+            for i in range(sends_per_iter):
+                sk = session_keys[i % len(session_keys)]
+                succeeds = i % 2 == 0
+                sends.append((sk, succeeds))
+            random.shuffle(sends)
 
-        # Futures from run_coroutine_threadsafe (concurrent.futures.Future wrapping
-        # an asyncio coroutine submitted to this loop from worker threads).
-        cf_futures: list[CFFuture[bool]] = []
+            # Futures from run_coroutine_threadsafe (concurrent.futures.Future wrapping
+            # an asyncio coroutine submitted to this loop from worker threads).
+            cf_futures: list[CFFuture[bool]] = []
 
-        def _submit_from_thread(sk: str, succeeds: bool) -> CFFuture[bool]:
-            """Called from a worker thread; submits coro to the event loop."""
-            rt = _make_runtime(fails=not succeeds)
-            coro = _dispatch_one(sm, tr, sk, rt)
-            return asyncio.run_coroutine_threadsafe(coro, loop)
+            def _submit_from_thread(sk: str, succeeds: bool) -> CFFuture[bool]:
+                """Called from a worker thread; submits coro to the event loop."""
+                rt = _make_runtime(fails=not succeeds)
+                coro = _dispatch_one(sm, tr, sk, rt, patches=patches)
+                return asyncio.run_coroutine_threadsafe(coro, loop)
 
-        with ThreadPoolExecutor(max_workers=workers) as executor:
-            thread_futures = [
-                executor.submit(_submit_from_thread, sk, succeeds)
-                for sk, succeeds in sends
-            ]
-            # Each thread_future.result() gives back the concurrent.futures.Future
-            # that run_coroutine_threadsafe returns.  Collect them all without
-            # blocking the event loop.
-            for tf in thread_futures:
-                cf = tf.result(timeout=10)
-                cf_futures.append(cf)
+            with ThreadPoolExecutor(max_workers=workers) as executor:
+                thread_futures = [
+                    executor.submit(_submit_from_thread, sk, succeeds)
+                    for sk, succeeds in sends
+                ]
+                # Each thread_future.result() gives back the concurrent.futures.Future
+                # that run_coroutine_threadsafe returns.  Collect them all without
+                # blocking the event loop.
+                for tf in thread_futures:
+                    cf = tf.result(timeout=10)
+                    cf_futures.append(cf)
 
-        # Await all submitted coroutines by wrapping the concurrent.futures.Futures
-        # as asyncio-awaitable futures.  This yields control to the event loop so
-        # the coroutines actually execute.
-        results: list[bool] = list(
-            await asyncio.gather(*[asyncio.wrap_future(cf) for cf in cf_futures])
-        )
-        successful_dispatches = sum(1 for r in results if r)
-        expected_appends = successful_dispatches
+            # Await all submitted coroutines by wrapping the concurrent.futures.Futures
+            # as asyncio-awaitable futures.  This yields control to the event loop so
+            # the coroutines actually execute.
+            results: list[bool] = list(
+                await asyncio.gather(*[asyncio.wrap_future(cf) for cf in cf_futures])
+            )
+            successful_dispatches = sum(1 for r in results if r)
+            expected_appends = successful_dispatches
 
-        assert len(sm.append_calls) == expected_appends, (
-            f"Iteration {iteration}: ghost turn detected! "
-            f"append_calls={len(sm.append_calls)} "
-            f"successful_dispatches={successful_dispatches}"
-        )
+            assert len(sm.append_calls) == expected_appends, (
+                f"Iteration {iteration}: ghost turn detected! "
+                f"append_calls={len(sm.append_calls)} "
+                f"successful_dispatches={successful_dispatches}"
+            )
 
 
 # ── demonstrate the bug exists without the fix ─────────────────────────────

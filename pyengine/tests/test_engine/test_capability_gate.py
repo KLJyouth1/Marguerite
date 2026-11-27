@@ -19,6 +19,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from opensquilla.engine import model_rewrite_gate as _gate
 from opensquilla.engine.pipeline import TurnContext
 from opensquilla.engine.routing import (
     CapabilityGateAction,
@@ -507,6 +508,29 @@ def _gate_config() -> GatewayConfig:
 
 
 def test_step_context_walk_up_end_to_end(facts_catalog: ModelCatalog) -> None:
+    # 闸门只允许改写清单里存在的 id：本用例的 provider 声明提供这四个档位模型。
+    _gate.reset_cache()
+    _gate._store(
+        _gate.endpoint_key("mainprov", ""),
+        available=True,
+        ids=frozenset(
+            {
+                "dummy-base-model",
+                "dummy-small-live-1",
+                "dummy-mini-unknown-1",
+                "dummy-vis-live-1",
+                "dummy-max-unknown-1",
+            }
+        ),
+        source="GET /models [mainprov]",
+    )
+    try:
+        _assert_walk_up(facts_catalog)
+    finally:
+        _gate.reset_cache()
+
+
+def _assert_walk_up(facts_catalog: ModelCatalog) -> None:
     # 10k material tokens: above c0's definite 8k window, below the 25k
     # large-context floor — only the capability gate can move this turn.
     ctx = _run_step(

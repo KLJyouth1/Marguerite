@@ -309,10 +309,12 @@ def _windows_process_is_admin() -> bool:
 def _establish_windows_network_setup(marker_path: Path):
     from opensquilla.sandbox.backend.windows_default_network import WindowsNetworkSetup
     from opensquilla.sandbox.backend.windows_default_setup import (
-        establish_windows_network_setup,
+        establish_windows_setup_in_process,
     )
 
-    network = establish_windows_network_setup(marker_path)
+    # 直接把完整安装（网络边界 + 存储目录 + ACL）做完：已提权时走的就是这一支，
+    # 只做网络会留下 storage_ready=False，随后 backend 刷新会报「没有可用后端」。
+    network = establish_windows_setup_in_process(marker_path)
     if not isinstance(network, WindowsNetworkSetup):
         raise OSError("windows network setup did not return network marker")
     return network

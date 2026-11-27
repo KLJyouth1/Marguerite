@@ -19,6 +19,7 @@ _NAMES = [
     "messaging",
     "meta_tools",
     "nodes",
+    "office",
     "patch",
     "plan_control",
     "router_control",

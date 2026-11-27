@@ -525,6 +525,7 @@ class SkillLoader:
                     else None,
                     "requires_tools": s.requires_tools,
                     "fallback_for_toolsets": s.fallback_for_toolsets,
+                    "when_to_use": s.when_to_use,
                     "kind": s.kind,
                     "meta_priority": s.meta_priority,
                     "composition_raw": s.composition_raw,
@@ -645,6 +646,7 @@ class SkillLoader:
                     name=name,
                     description=s.get("description", ""),
                     description_zh=s.get("description_zh", "") or "",
+                    when_to_use=s.get("when_to_use", "") or "",
                     layer=SkillLayer(s.get("layer", "bundled")),
                     always=s.get("always", False),
                     triggers=s.get("triggers", []),
@@ -1171,6 +1173,7 @@ class SkillLoader:
             name = _validated_skill_name(frontmatter["name"])
             description = frontmatter.get("description", "")
             description_zh = frontmatter.get("description_zh", "") or ""
+            when_to_use = str(frontmatter.get("when_to_use", "") or "").strip()
 
             # Simple fields
             always_raw = frontmatter.get("always", False)
@@ -1251,6 +1254,7 @@ class SkillLoader:
                 name=name,
                 description=description,
                 description_zh=str(description_zh),
+                when_to_use=when_to_use,
                 layer=layer,
                 always=always,
                 triggers=triggers,

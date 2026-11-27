@@ -4327,10 +4327,14 @@ class TestSessionsAbort:
                     self.active_waits -= 1
                     self.cancelled.add(task_id)
 
-        monkeypatch.setattr(rpc_sessions, "_ABORT_RUNTIME_CANCEL_DRAIN_SECONDS", 0.25)
+        # 这里断言的是「并发等待 + 在 deadline 处收束」，不是 0.1s 级调度精度。
+        # 2026-11-16 实测：全量套件（3000+ 用例）并行时 elapsed 会被调度挤过 0.15s
+        # 而误红；单跑 2.8s 通过。按比例放大窗口，语义不变：
+        # drain 1.0s / deadline 0.2s / 硬上限 2.0s / 断言 <0.6s。
+        monkeypatch.setattr(rpc_sessions, "_ABORT_RUNTIME_CANCEL_DRAIN_SECONDS", 1.0)
         runtime = Runtime()
         started_at = rpc_sessions.time.monotonic()
-        deadline = started_at + 0.05
+        deadline = started_at + 0.2
 
         await asyncio.wait_for(
             rpc_sessions._drain_cancelled_task_runtime(
@@ -4339,7 +4343,7 @@ class TestSessionsAbort:
                 task_ids=("task-one", "task-two"),
                 deadline_at_monotonic=deadline,
             ),
-            timeout=0.5,
+            timeout=2.0,
         )
         elapsed = rpc_sessions.time.monotonic() - started_at
 
@@ -4347,7 +4351,7 @@ class TestSessionsAbort:
         assert runtime.peak_active_waits == 2
         assert runtime.cancelled == {"task-one", "task-two"}
         assert runtime.active_waits == 0
-        assert elapsed < 0.15
+        assert elapsed < 0.6
 
     @pytest.mark.asyncio
     async def test_abort_runtime_drain_does_not_join_stubborn_cancelled_waiter(

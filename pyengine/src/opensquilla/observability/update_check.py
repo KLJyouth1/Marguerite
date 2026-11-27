@@ -56,8 +56,8 @@ DEFAULT_UPDATE_CHECK_ENDPOINT = f"{DEFAULT_UPDATE_CHANNEL_ROOT}/stable.json"
 # this template before it reaches the network; keeping it as a named constant
 # also makes the public endpoint contract easy to exercise in tests.
 DEFAULT_RC_UPDATE_CHECK_ENDPOINT = f"{DEFAULT_UPDATE_CHANNEL_ROOT}/preview/{{base}}.json"
-DEFAULT_RELEASE_TAG_PAGE = "https://github.com/opensquilla/opensquilla/releases/tag"
-DEFAULT_RELEASES_INDEX_PAGE = "https://github.com/opensquilla/opensquilla/releases"
+DEFAULT_RELEASE_TAG_PAGE = "https://github.com/KLJyouth1/Marguerite-Releases/releases/tag"
+DEFAULT_RELEASES_INDEX_PAGE = "https://github.com/KLJyouth1/Marguerite-Releases/releases"
 # Compatibility name for callers that imported the old fallback constant.
 # A lookup without an exact release URL leads to the generic index rather than
 # implying that any particular GitHub Release was selected.

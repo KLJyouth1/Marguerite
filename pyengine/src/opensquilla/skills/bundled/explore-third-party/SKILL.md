@@ -1,6 +1,7 @@
 ---
 name: explore-third-party
 description: "Use when the user asks to survey / inventory cloned third-party repos (language, build system, entry points, absorbable capability patterns) after a batch clone. Produces a capability map consumed by fusion/secondary-development."
+when_to_use: "survey a cloned third-party repo"
 description_zh: "当用户要求对已克隆的第三方仓库做统一勘探/能力清单（语言、构建系统、入口、可吸收模式）时使用，产出供融合二开消费的能力地图。"
 always: false
 triggers:

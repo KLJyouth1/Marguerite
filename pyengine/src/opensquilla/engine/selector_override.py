@@ -14,6 +14,8 @@ from typing import Any
 
 import structlog
 
+from opensquilla.engine import model_rewrite_gate
+
 log = structlog.get_logger(__name__)
 
 _ROUTE_SAVINGS_KEYS = (
@@ -320,6 +322,37 @@ def _disable_selector_provider_state_replay(
         disable()
 
 
+def _selector_base_url(selector: Any) -> str:
+    """当前 selector 部署的 base_url（仅用于把缓存键对齐到同一个 endpoint）。"""
+    current = getattr(selector, "current_config", None)
+    return str(getattr(current, "base_url", "") or "")
+
+
+def _reject_routed_model_realign(
+    selector: Any,
+    turn_metadata: dict[str, Any],
+    model: str,
+) -> bool:
+    """``routed_model`` 跟随实际执行模型前过闸门；返回是否允许改写。
+
+    同步写点只查进程内清单缓存：缓存没有（首轮没预热、或已过 TTL）即按「取不到」
+    处理，保持 ``routed_model`` 原值并记录 ``rewrite_rejected``——宁可遥测暂时落后，
+    也不把一个目标 provider 未提供的 id 写进决策记录。
+
+    provider 取 ``selector.active_provider_id``（文档化的字符串身份）；不要用
+    ``_resolve_and_record_execution`` 的返回值，它在部分链路上返回 provider 实例。
+    """
+    original = str(turn_metadata.get("routed_model") or "")
+    kept = model_rewrite_gate.gate_and_record(
+        turn_metadata=turn_metadata,
+        provider=str(getattr(selector, "active_provider_id", "") or ""),
+        model_id=model,
+        original=original,
+        base_url=_selector_base_url(selector),
+    )
+    return kept == model
+
+
 def apply_model_override(
     selector: Any,
     model: str,
@@ -367,7 +400,8 @@ def apply_model_override(
         )
         provider = _resolve_and_record_execution(selector, turn_metadata)
         if turn_metadata.get("routed_model") not in (None, model):
-            turn_metadata["routed_model"] = model
+            if _reject_routed_model_realign(selector, turn_metadata, model):
+                turn_metadata["routed_model"] = model
             for savings_key in _ROUTE_SAVINGS_KEYS:
                 if savings_key in turn_metadata:
                     turn_metadata[savings_key] = 0.0
@@ -411,7 +445,8 @@ def apply_model_override(
     provider = _resolve_and_record_execution(selector, turn_metadata)
 
     if realign_routed_model and turn_metadata.get("routed_model") not in (None, model):
-        turn_metadata["routed_model"] = model
+        if _reject_routed_model_realign(selector, turn_metadata, model):
+            turn_metadata["routed_model"] = model
         for savings_key in _ROUTE_SAVINGS_KEYS:
             if savings_key in turn_metadata:
                 turn_metadata[savings_key] = 0.0

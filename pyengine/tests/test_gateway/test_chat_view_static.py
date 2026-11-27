@@ -12,8 +12,12 @@ ROUTER_FX = spa("src/components/chat/RouterFxStrip.vue")
 def test_router_fx_cells_expose_only_model_names() -> None:
     source = ROUTER_FX.read_text(encoding="utf-8")
 
-    assert '<span class="nm-base">{{ cell.displayName }}</span>' in source
-    assert '<span class="nm-win" aria-hidden="true">{{ cell.displayName }}</span>' in source
+    # 模板自 2026-11 起给名字加了 `:title`（悬浮看全名）；档位/类型仍不许出现在 DOM 属性里。
+    assert '<span class="nm-base" :title="cell.displayName">{{ cell.displayName }}</span>' in source
+    assert (
+        '<span class="nm-win" aria-hidden="true" :title="cell.displayName">'
+        '{{ cell.displayName }}</span>' in source
+    )
     assert ":data-kind" not in source
     assert ":data-tiers" not in source
 

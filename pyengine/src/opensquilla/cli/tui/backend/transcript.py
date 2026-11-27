@@ -1,3 +1,5 @@
+# ruff: noqa: UP040
+# Cython 3.3.1 原生编译不接受 PEP 695 `type` 别名，本模块保留 TypeAlias 写法。
 """Renderer-neutral transcript storage and viewport projection."""
 
 from __future__ import annotations
@@ -5,11 +7,12 @@ from __future__ import annotations
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
+from typing import TypeAlias
 
 from opensquilla.cli.tui.backend.render_summary import sanitize_terminal_text
 
-type TranscriptRole = str
-type ToolStatus = str
+TranscriptRole: TypeAlias = str
+ToolStatus: TypeAlias = str
 
 
 @dataclass(frozen=True)
@@ -63,7 +66,7 @@ class UsageItem:
     item_id: str = ""
 
 
-type TranscriptItem = (
+TranscriptItem: TypeAlias = (
     MessageItem | ToolItem | RouterDecisionItem | StatusItem | UsageItem
 )
 

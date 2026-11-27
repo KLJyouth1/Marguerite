@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import socket
 import sys
 import types
 from typing import Any
@@ -511,3 +512,37 @@ async def test_callback_raw_process_does_not_ack_enqueue_failure_as_success(
 
     assert ack.code == dingtalk_stream.AckMessage.STATUS_SYSTEM_EXCEPTION
     assert ack.message == "callback processing failed"
+
+
+def test_host_ip_reads_local_resolution_without_creating_socket(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """出口地址只读本机解析：不建 socket、不向公网主机探测，回环地址要跳过。"""
+
+    def _no_socket(*_args: Any, **_kwargs: Any) -> Any:
+        raise AssertionError("_host_ip 不应创建 socket（那等于向外部主机探测）")
+
+    monkeypatch.setattr(socket, "socket", _no_socket)
+    monkeypatch.setattr(
+        socket,
+        "getaddrinfo",
+        lambda *_args, **_kwargs: [
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 0)),
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("10.1.2.3", 0)),
+        ],
+    )
+
+    assert DingTalkChannel._host_ip() == "10.1.2.3"
+
+
+def test_host_ip_reports_unknown_when_resolution_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """离线 / 纯内网读不到地址时如实回 unknown，不拿回环地址冒充。"""
+
+    def _fail(*_args: Any, **_kwargs: Any) -> Any:
+        raise socket.gaierror("offline")
+
+    monkeypatch.setattr(socket, "getaddrinfo", _fail)
+
+    assert DingTalkChannel._host_ip() == "unknown"

@@ -598,6 +598,9 @@ async def sessions_spawn(
             task_id=subagent_run_id,
             provider_request_correlation=provider_request_correlation,
         )
+        from opensquilla.gateway.subagent_announce import note_subagent_spawn_group
+
+        note_subagent_spawn_group(parent_session_key, getattr(ctx, "task_id", None))
         return json.dumps(
             {
                 "session_key": session_key,
@@ -769,13 +772,49 @@ async def sessions_yield(
                     session_manager=mgr,
                 )
                 if not has_spawn_group:
+                    from opensquilla.gateway.subagent_announce import (
+                        open_subagent_spawn_groups,
+                    )
+
+                    stale_groups = [
+                        group_task_id
+                        for group_task_id in open_subagent_spawn_groups(ctx.session_key)
+                        if group_task_id != ctx.task_id
+                    ]
+                    if not stale_groups:
+                        return json.dumps(
+                            {
+                                "status": "no_pending_subagents",
+                                "waited": False,
+                                "message": (
+                                    "No subagents were spawned by the current task. Continue the "
+                                    "current turn; do not wait for a previous task's subagents."
+                                ),
+                            }
+                        )
+                    try:
+                        runtime = _get_task_runtime()
+                    except ToolError:
+                        runtime = None
+                    if runtime is not None:
+                        for stale_task_id in stale_groups:
+                            # Closing a previous task's group is always allowed:
+                            # pending children wake this session when they
+                            # settle, so the group can no longer hang.
+                            await close_subagent_spawn_group(
+                                ctx.session_key,
+                                stale_task_id,
+                                session_manager=mgr,
+                                task_runtime=runtime,
+                            )
                     return json.dumps(
                         {
-                            "status": "no_pending_subagents",
+                            "status": "yielded",
                             "waited": False,
+                            "closed_previous_task_groups": stale_groups,
                             "message": (
-                                "No subagents were spawned by the current task. Continue the "
-                                "current turn; do not wait for a previous task's subagents."
+                                "Closed a previous task's subagent spawn group. Its results are "
+                                "pushed to this session as each child settles."
                             ),
                         }
                     )

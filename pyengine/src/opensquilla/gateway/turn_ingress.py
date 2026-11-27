@@ -1,3 +1,5 @@
+# ruff: noqa: UP047
+# Cython 3.3.1 原生编译不接受 PEP 695 泛型函数参数，本模块保留 TypeVar 写法。
 """Stable request identities for durable turn acceptance."""
 
 from __future__ import annotations
@@ -8,10 +10,13 @@ import json
 import uuid
 from collections.abc import Awaitable
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, TypeVar
 
 from opensquilla.session.keys import canonicalize_session_key
 from opensquilla.session.storage import TurnAcceptanceResult
+
+# Pre-PEP-695 spelling of `complete_durable_ingress[T]` for Cython 3.3.1.
+T = TypeVar("T")
 
 
 @dataclass(frozen=True)
@@ -135,7 +140,7 @@ def accepted_turn_payload(
     return payload
 
 
-async def complete_durable_ingress[T](awaitable: Awaitable[T]) -> T:
+async def complete_durable_ingress(awaitable: Awaitable[T]) -> T:
     """Finish an ingress commit/activation pair even if its caller is cancelled.
 
     Once queue admission has been reserved, cancellation must not split the

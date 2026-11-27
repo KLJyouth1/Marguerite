@@ -9,6 +9,7 @@ import excel_provider
 import ppt_provider
 import word_provider
 from errors import OfficeError
+from ppt_quality.outline_provider import build_deck_from_outline, check_deck
 from ppt_quality.quality_provider import build_quality_deck
 from schemas import validate_request
 
@@ -32,6 +33,20 @@ HANDLERS = {
         render=request["render"],
         refine=request["refine"],
         defective=request["defective"],
+    ),
+    "ppt_build": lambda request: build_deck_from_outline(
+        request.get("outline"),
+        request["output_path"],
+        outline_path=request.get("outline_path"),
+        allow_overwrite=request["allow_overwrite"],
+        render=request["render"],
+        check=request["check"],
+        strict=request["strict"],
+    ),
+    "ppt_check": lambda request: check_deck(
+        request["input_path"],
+        output_dir=request.get("output_dir"),
+        render=request["render"],
     ),
 }
 

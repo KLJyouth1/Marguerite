@@ -84,6 +84,8 @@ TERMINAL_STATUSES = frozenset(
 
 TaskStreamEventSink = Callable[[Any], Awaitable[None]]
 _CollectResult = TypeVar("_CollectResult")
+# Pre-PEP-695 spelling of `_wait_for_task_settlement[T]` for Cython 3.3.1.
+T = TypeVar("T")
 
 
 def _task_identity_payload(
@@ -1332,7 +1334,7 @@ class TaskRuntime:
             raise
 
     @staticmethod
-    async def _wait_for_task_settlement[T](task: asyncio.Task[T]) -> T:
+    async def _wait_for_task_settlement(task: asyncio.Task[T]) -> T:
         """Wait for a child operation without forwarding caller cancellation."""
 
         while not task.done():
@@ -3471,7 +3473,7 @@ class TaskRuntime:
                 "surface_id": last_context.get("surface_id"),
                 "turn_context_intent": "steer",
                 "turn_context_disposition": "promoted",
-                "turn_context_revision": max([1, *revisions]) + 1,
+                "turn_context_revision": max([1] + revisions) + 1,
                 "target_turn_id": recovery_target_turn_id,
                 "promoted_from_turn_id": recovery_target_turn_id,
                 "steer_restart_recovery": True,

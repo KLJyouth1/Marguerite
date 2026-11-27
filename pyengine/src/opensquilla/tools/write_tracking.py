@@ -10,7 +10,11 @@ from pathlib import Path
 from typing import Any
 
 from opensquilla.tools import write_policy
-from opensquilla.tools.types import RetryableToolInputError, current_tool_context
+from opensquilla.tools.types import (
+    CallerKind,
+    RetryableToolInputError,
+    current_tool_context,
+)
 
 _GENERATED_OR_DERIVED_PATH_PATTERNS = (
     "*.prebuilt",
@@ -505,6 +509,16 @@ def refresh_workspace_file_read_state(
         return
 
 
+def delegated_write_requires_fresh_read() -> bool:
+    """True when the current caller is an owner-spawned worker.
+
+    Callers use this to decide whether to invoke the guard at all: a plain owner
+    under full host access must not touch the guard (its contract is "skip
+    guards"), while a subagent sharing the same tree must.
+    """
+    return _is_delegated_worker(current_tool_context.get())
+
+
 def require_fresh_workspace_file_read(
     path: Path,
     *,
@@ -513,12 +527,16 @@ def require_fresh_workspace_file_read(
 ) -> None:
     from opensquilla.tools.run_mode import full_host_access_active
 
-    if full_host_access_active():
-        return
     ctx = current_tool_context.get()
+    delegated = _is_delegated_worker(ctx)
+    # Full host access is a grant to the owner, not to the children the owner
+    # fans out: concurrent subagents share the same working tree, so they must
+    # still prove they read the current bytes before overwriting.
+    if full_host_access_active() and not delegated:
+        return
     if ctx is None or not ctx.workspace_dir:
         return
-    if not ctx.file_edit_requires_fresh_read:
+    if not ctx.file_edit_requires_fresh_read and not delegated:
         return
     workspace = Path(ctx.workspace_dir).expanduser().resolve()
     resolved = path.resolve(strict=False)
@@ -582,6 +600,18 @@ def require_fresh_workspace_file_read(
             f"{original_path} changed since it was read. Use read_file without "
             f"offset or limit to refresh context, then retry {tool_name}."
         )
+
+
+def _is_delegated_worker(ctx) -> bool:
+    """Return True for sessions the owner spawned rather than the owner itself."""
+    if ctx is None:
+        return False
+    try:
+        if getattr(ctx, "caller_kind", None) is CallerKind.SUBAGENT:
+            return True
+        return int(getattr(ctx, "subagent_depth", 0) or 0) > 0
+    except (TypeError, ValueError):
+        return False
 
 
 def _record_fresh_read_guard_event(

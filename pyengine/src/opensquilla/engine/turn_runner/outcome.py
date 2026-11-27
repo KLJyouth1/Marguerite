@@ -1,3 +1,5 @@
+# ruff: noqa: UP046
+# Cython 3.3.1 原生编译不接受 PEP 695 泛型类参数，本模块保留 Generic[T] 写法。
 """Generic StageOutcome value: the universal stage return shape.
 
 Every TurnRunner stage that owns a terminal-event branch returns
@@ -22,13 +24,16 @@ Three invariants the dataclass enforces in ``__post_init__``:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Generic, TypeVar
 
 if TYPE_CHECKING:
     from opensquilla.engine.types import AgentEvent
 
+# Pre-PEP-695 spelling of `class StageOutcome[StageOutputT]` for Cython 3.3.1.
+StageOutputT = TypeVar("StageOutputT")
+
 @dataclass(frozen=True)
-class StageOutcome[StageOutputT]:
+class StageOutcome(Generic[StageOutputT]):
     """Universal return value for a TurnRunner stage.
 
     Either carries a stage-specific ``output`` (success path) or an

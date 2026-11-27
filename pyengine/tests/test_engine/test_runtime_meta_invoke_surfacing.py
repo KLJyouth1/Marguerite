@@ -288,6 +288,7 @@ async def test_runtime_pipeline_restores_mainline_meta_and_coding_order(
         "filter_skills",
         "inject_subagent_grounding",
         "inject_platform_hint",
+        "recall_memory",
         "apply_prompt_cache",
     ]
 

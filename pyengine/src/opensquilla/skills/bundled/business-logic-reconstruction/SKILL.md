@@ -1,6 +1,7 @@
 ---
 name: business-logic-reconstruction
 description: "Reconstruct business logic from authorized source code and UI evidence into actors, flows, rules, states, data lineage, and verified documentation. Use for 从代码和UI逆向提取业务逻辑、业务规则梳理和 legacy 分析."
+when_to_use: "recover business logic from code"
 provenance:
   origin: opensquilla-original
   license: Apache-2.0

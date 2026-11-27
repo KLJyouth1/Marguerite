@@ -15,6 +15,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from opensquilla.context_budget import ContextBudgetGovernor
+from opensquilla.engine import model_rewrite_gate as _gate
 from opensquilla.engine.agent import Agent
 from opensquilla.engine.agent_injection import ListPendingInputProvider
 from opensquilla.engine.pipeline import TurnContext
@@ -49,7 +50,18 @@ class _StubSelector:
         return SimpleNamespace(provider="fallback-provider", model=self._fallback_model)
 
 
+def _declare_listing(provider: str, ids: set[str]) -> None:
+    """声明该 provider 的 /models 清单；realign 只跟随清单里有的 id。"""
+    _gate._store(
+        _gate.endpoint_key(provider, ""),
+        available=True,
+        ids=frozenset(ids),
+        source=f"GET /models [{provider}]",
+    )
+
+
 def test_fallback_realigns_routed_model_and_drops_savings() -> None:
+    _declare_listing("fallback-provider", {"cheap/fallback"})
     metadata: dict[str, object] = {
         "routed_model": "expensive/model",
         "savings_pct": 12.5,
@@ -849,7 +861,12 @@ def test_model_override_snapshots_selector_execution_candidates() -> None:
 async def test_precontent_fallback_keeps_one_route_decision_and_appends_execution_leg(
     monkeypatch: Any,
 ) -> None:
-    events = await _run_turn_events(monkeypatch, primary_fails=True)
+    _gate.reset_cache()
+    _declare_listing("openrouter", {FALLBACK_MODEL})
+    try:
+        events = await _run_turn_events(monkeypatch, primary_fails=True)
+    finally:
+        _gate.reset_cache()
 
     router_events = [event for event in events if isinstance(event, RouterDecisionEvent)]
     assert len(router_events) == 1

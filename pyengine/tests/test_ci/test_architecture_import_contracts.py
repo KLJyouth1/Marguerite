@@ -65,6 +65,8 @@ APPROVED_PACKAGE_IMPORTS: frozenset[tuple[str, str]] = frozenset({
     ("diagnostics_sources.py", "gateway"),
     ("diagnostics_sources.py", "onboarding"),
     ("engine", "agents"),
+    # 产物验收管道：engine 产出后交给 artifact_acceptance 校验，后者是叶子包，不反向导入。
+    ("engine", "artifact_acceptance"),
     ("engine", "channels"),
     ("engine", "contracts"),
     ("engine", "gateway"),
@@ -91,6 +93,7 @@ APPROVED_PACKAGE_IMPORTS: frozenset[tuple[str, str]] = frozenset({
     ("eval", "provider"),
     ("gateway", "agents"),
     ("gateway", "application"),
+    ("gateway", "artifact_acceptance"),
     ("gateway", "chat"),
     ("gateway", "channels"),
     ("gateway", "contracts"),
@@ -103,6 +106,8 @@ APPROVED_PACKAGE_IMPORTS: frozenset[tuple[str, str]] = frozenset({
     ("gateway", "recovery"),
     ("gateway", "observability"),
     ("gateway", "onboarding"),
+    # Office 文档能力包由 gateway 的工具桥接处直接调用（导出/读写事实源），叶子包不反向依赖。
+    ("gateway", "office"),
     ("gateway", "persistence"),
     ("gateway", "provider"),
     ("gateway", "sandbox"),
@@ -218,6 +223,7 @@ APPROVED_PACKAGE_IMPORTS: frozenset[tuple[str, str]] = frozenset({
     ("tools", "gateway"),
     ("tools", "identity"),
     ("tools", "memory"),
+    ("tools", "office"),
     ("tools", "provider"),
     ("tools", "safety"),
     ("tools", "sandbox"),

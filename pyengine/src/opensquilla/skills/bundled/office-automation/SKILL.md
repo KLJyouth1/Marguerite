@@ -1,6 +1,7 @@
 ---
 name: office-automation
 description: "Read and safely edit Word, Excel and PowerPoint OOXML files, fill document templates, write formulas, create or replace presentation content, detect WPS/Microsoft Office COM backends, and export PDF without executing macros. Use for WPS Writer/Spreadsheets/Presentation and .docx/.xlsx/.pptx automation."
+when_to_use: "edit Word, Excel, PowerPoint files"
 description_zh: "读取并安全编辑 Word、Excel、PowerPoint OOXML 文件，填充文档模板、写入公式、生成或替换演示内容、探测 WPS/微软 Office COM 后端并导出 PDF；全程不执行宏。适用于 WPS 文字/表格/演示及 .docx/.xlsx/.pptx 自动化。"
 triggers:
   - WPS
@@ -32,7 +33,8 @@ entrypoint:
 
 # Office Automation
 
-Invoke through `skill_exec` with the request fields directly in `with_args`, or run
+Inside a meta-skill DAG this skill runs as a `skill_exec` step (a DAG step kind,
+not a host tool) with the request fields in `with_args`. Standalone, run
 `python {baseDir}/scripts/office_cli.py` and pass one UTF-8 JSON object on stdin.
 Every response has `ok`, `operation`, `result`, and `error`; domain failures return
 `ok:false` with a stable error code instead of an ambiguous success message.
@@ -51,6 +53,8 @@ Every response has `ok`, `operation`, `result`, and `error`; domain failures ret
 | `ppt_create` | `output_path`, `slides`; optional `template_path` | basic compatibility generation, not the high-quality path |
 | `ppt_quality_create` | `scene`, `output_path`; optional `render`, `refine`, `defective` | scene-specific OOXML deck, rendered slides, audit JSON and correction log |
 | `ppt_replace` | `input_path`, `output_path`, `replacements`, `allow_batch_replace:true` | per-expression counts |
+| `ppt_build` | `outline` or `outline_path`, `output_path`; optional `allow_overwrite`, `render`, `check`, `strict` | deck built from an outline, plus render and check report |
+| `ppt_check` | `input_path`; optional `output_dir`, `render` | layout/overflow audit report for an existing deck |
 | `word_export_pdf` / `excel_export_pdf` / `ppt_export_pdf` | `input_path`, `output_path` | selected backend, verified PDF hash |
 
 `timeout_seconds` is supported on every operation (default 30, maximum 120). The

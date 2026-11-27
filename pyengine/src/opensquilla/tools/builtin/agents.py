@@ -8,6 +8,7 @@ from typing import Any
 import structlog
 
 from opensquilla.tools.builtin.sessions import _get_session_manager, _get_task_runtime
+from opensquilla.tools.policy_runtime import admin_runtime_tools_denied
 from opensquilla.tools.registry import tool
 from opensquilla.tools.types import PlanAccess, ToolError, current_tool_context
 
@@ -86,6 +87,12 @@ async def agents_list() -> str:
 # ---------------------------------------------------------------------------
 
 
+# The agent-team-orchestration bundled skill declares this tool in
+# ``requires_tools``; leaving it out of the default surface marked that skill
+# ``available="false"`` and made the supervisor contract's "steer / stop a
+# subagent" step impossible for the main agent. Visibility is still bounded by
+# ``spawned_by`` ownership checks below and by SUBAGENT_TOOL_DENY /
+# _ADMIN_RUNTIME_TOOL_NAMES for unattended callers.
 @tool(
     name="subagents",
     description="List, kill, or steer spawned subagent sessions.",
@@ -104,13 +111,22 @@ async def agents_list() -> str:
         },
     },
     required=["action"],
-    exposed_by_default=False,
 )
 async def subagents(
     action: str,
     session_key: str | None = None,
     message: str | None = None,
 ) -> str:
+    ctx = current_tool_context.get()
+    if ctx is not None and (
+        "subagents" in ctx.denied_tools or admin_runtime_tools_denied(ctx)
+    ):
+        raise ToolError(
+            "subagents is an operator-only tool and is unavailable to cron jobs, "
+            "subagents, and unauthenticated channel callers. Run it from the "
+            "desktop app, the WebUI, or a session owned by the workspace owner."
+        )
+
     if action not in _VALID_SUBAGENT_ACTIONS:
         raise ToolError(f"Invalid action: {action}. Must be list|kill|steer")
 

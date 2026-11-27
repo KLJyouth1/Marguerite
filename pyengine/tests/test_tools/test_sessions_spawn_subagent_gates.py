@@ -263,6 +263,51 @@ async def test_sessions_yield_does_not_end_turn_without_current_task_subagents()
     }
 
 
+@pytest.mark.asyncio
+async def test_sessions_yield_closes_previous_task_group_instead_of_hanging() -> None:
+    from opensquilla.gateway.subagent_announce import note_subagent_spawn_group
+
+    class _RunningChildManager:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        async def list_sessions(
+            self,
+            *,
+            spawned_by: str | None = None,
+            limit: int = 100,
+            offset: int = 0,
+        ) -> list[dict]:
+            self.calls += 1
+            assert spawned_by == "agent:caller:main"
+            return [
+                {
+                    "session_key": "subagent:child",
+                    "spawned_by": "agent:caller:main",
+                    "status": "running",
+                    "origin": {"kind": "subagent", "parent_task_id": "task-previous"},
+                }
+            ]
+
+    mgr = _RunningChildManager()
+    sessions_tool.set_session_manager(mgr)
+    sessions_tool.set_task_runtime(_StubTaskRuntime())
+    note_subagent_spawn_group("agent:caller:main", "task-previous")
+    token = current_tool_context.set(_ctx())
+    try:
+        payload = json.loads(await sessions_tool.sessions_yield())
+    finally:
+        current_tool_context.reset(token)
+
+    assert payload["status"] == "yielded"
+    assert payload["closed_previous_task_groups"] == ["task-previous"]
+    assert mgr.calls >= 1
+    # The stale group is no longer reported as open, so it cannot hang again.
+    from opensquilla.gateway.subagent_announce import open_subagent_spawn_groups
+
+    assert "task-previous" not in open_subagent_spawn_groups("agent:caller:main")
+
+
 @pytest.fixture(autouse=True)
 def _wire_stubs(request):
     # Default no-op config; tests overwrite as needed.

@@ -2223,7 +2223,12 @@ async def test_no_leak_under_load(monkeypatch: pytest.MonkeyPatch) -> None:
     # Wait for all to complete under one shared deadline. Giving every waiter
     # its own timer schedules 10 000 timeout callbacks and makes this leak
     # check sensitive to event-loop scheduling on slower CI runners.
-    async with asyncio.timeout(60.0):
+    # 2026-11-16 measured on this host: the same 10 000-task batch did not
+    # finish inside 60s (aborted at the deadline; the whole test took 133s
+    # including setup). The check is about leaked dict entries, not latency,
+    # so give the batch a 180s ceiling — a real leak still fails on the
+    # post-GC dict assertions below, and a real hang still fails here.
+    async with asyncio.timeout(180.0):
         await asyncio.gather(*(rt.wait(h.task_id) for h in handles))
 
     # --- post-GC snapshot ---

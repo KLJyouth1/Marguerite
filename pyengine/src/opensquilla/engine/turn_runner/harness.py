@@ -319,9 +319,9 @@ def _build_capability_state_block(runner: "TurnRunner", agent_id: str) -> dict[s
             "an MCP server, or changes a relevant setting, this block reflects "
             "it on the next turn — read it before assuming a capability exists.",
             "",
-            "Skills ({} loaded): {}".format(
+            "Skills: {} on disk; the model-visible subset is rendered in "
+            "<available_skills> — do not re-derive capabilities from this count.".format(
                 len(snapshot["skills"]),
-                ", ".join(snapshot["skills"]) if snapshot["skills"] else "(none)",
             ),
             "MCP servers — connected: {} | configured: {}".format(
                 ", ".join(snapshot["mcp_connected"]) if snapshot["mcp_connected"] else "(none)",

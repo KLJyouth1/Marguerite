@@ -327,6 +327,7 @@ def test_skill_payload_rolls_up_meta_subskill_requirements() -> None:
             "requires_bins": [],
             "requires_any_bins": ["python", "python3"],
             "requires_env": [],
+            "requires_tools": [],
             "missing_bins": [],
             "missing_env": [],
         },
@@ -337,6 +338,7 @@ def test_skill_payload_rolls_up_meta_subskill_requirements() -> None:
             "requires_bins": ["ffmpeg", "ffprobe"],
             "requires_any_bins": [],
             "requires_env": [],
+            "requires_tools": [],
             "missing_bins": ["ffmpeg", "ffprobe"],
             "missing_env": [],
         },
@@ -444,3 +446,25 @@ composition:
 
     row = next(skill for skill in listed["skills"] if skill["name"] == "parent-meta")
     assert row["dependency_summary"]["sub_skill_dependencies"]["missing_count"] == 1
+
+
+def test_requirements_payload_exposes_requires_tools() -> None:
+    # Tool-only requirements must produce an item, otherwise the Skill dialog
+    # cannot tell the user which host tool to enable.
+    from opensquilla.skills.eligibility import EligibilityContext, diagnose_eligibility
+
+    spec = SkillSpec(
+        name="browser-use",
+        description="Browser workflow",
+        layer=SkillLayer.BUNDLED,
+        always=False,
+        triggers=[],
+        content="body",
+        requires_tools=["browser"],
+    )
+    report = diagnose_eligibility(spec, EligibilityContext.auto(disabled_set=set()))
+
+    payload = rpc_skills._requirements_payload(spec, report, [])
+
+    assert payload["items"][0]["requires_tools"] == ["browser"]
+    assert payload["items"][0]["name"] == "browser-use"

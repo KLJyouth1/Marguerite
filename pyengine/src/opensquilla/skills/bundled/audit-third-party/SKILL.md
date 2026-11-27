@@ -1,6 +1,7 @@
 ---
 name: audit-third-party
 description: "Use when the user asks to security-audit / supply-chain-scan cloned third-party repos before integrating them. Implements a refined (v2) version of the skill-vetter RED FLAGS protocol with test/doc false-positive suppression."
+when_to_use: "audit a cloned third-party repo"
 description_zh: "当用户要求对克隆落地的第三方仓库做供应链安全审查/集成前闸门时使用。实现 skill-vetter RED FLAGS 协议的改进版（v2，已抑制测试/文档误报）。"
 always: false
 triggers:

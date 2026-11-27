@@ -1402,85 +1402,88 @@ def test_short_drama_crlf_snapshot_keeps_consent_and_media_preparation_in_sync(
         assert marker in rendered_review.intro
 
 
-def test_short_drama_generator_keeps_delivery_gate_contract_in_sync(tmp_path: Path) -> None:
+def test_short_drama_delivery_gate_contract_holds_in_shipped_skill(tmp_path: Path) -> None:
+    # The generator (scripts/_gen_meta_short_drama.py) was never committed to
+    # this repo (it exists only in the third_party mirror), so the old
+    # generator-vs-shipped sync test could not run here. The delivery-gate
+    # contract is enforced directly on the shipped skill: the raw on-disk
+    # frontmatter must agree with the loader's composition view, and every
+    # paid-step / duration / retry-policy invariant must hold.
     loader = _loader(tmp_path)
     spec = loader.get_by_name("meta-short-drama")
     assert spec is not None and spec.composition_raw is not None
     actual_steps = {step["id"]: step for step in spec.composition_raw["steps"]}
 
-    generator_path = Path(__file__).resolve().parents[2] / "scripts" / "_gen_meta_short_drama.py"
-    namespace = runpy.run_path(str(generator_path))
-    generated_text = namespace["render"]()
     actual_text = Path(spec.file_path).read_text(encoding="utf-8")
-    assert generated_text == actual_text
-    generated_frontmatter, separator, _body = generated_text.removeprefix("---\n").partition(
+    disk_frontmatter, separator, _body = actual_text.removeprefix("---\n").partition(
         "\n---\n"
     )
     assert separator
-    generated = yaml.safe_load(generated_frontmatter)
-    generated_steps = {step["id"]: step for step in generated["composition"]["steps"]}
+    disk = yaml.safe_load(disk_frontmatter)
+    disk_steps = {step["id"]: step for step in disk["composition"]["steps"]}
+    assert disk["composition"]["steps"] == spec.composition_raw["steps"]
 
-    assert generated.get("entrypoint") is None
+    assert disk.get("entrypoint") is None
     assert spec.entrypoint is None
-    generated_audit = dict(generated_steps["delivery_audit"])
+    disk_audit = dict(disk_steps["delivery_audit"])
     actual_audit = dict(actual_steps["delivery_audit"])
-    assert generated_audit == actual_audit
-    generated_review = dict(generated_steps["review_normalize"])
+    assert disk_audit == actual_audit
+    disk_review = dict(disk_steps["review_normalize"])
     actual_review = dict(actual_steps["review_normalize"])
-    assert generated_review == actual_review
+    assert disk_review == actual_review
     actual_paid_steps = {
         step_id: step
         for step_id, step in actual_steps.items()
         if step.get("side_effect") == "external_paid_submit"
     }
-    generated_paid_steps = {
+    disk_paid_steps = {
         step_id: step
-        for step_id, step in generated_steps.items()
+        for step_id, step in disk_steps.items()
         if step.get("side_effect") == "external_paid_submit"
     }
     assert set(actual_paid_steps) == SHORT_DRAMA_PAID_STEP_IDS
-    assert set(generated_paid_steps) == SHORT_DRAMA_PAID_STEP_IDS
+    assert set(disk_paid_steps) == SHORT_DRAMA_PAID_STEP_IDS
     for step_id in SHORT_DRAMA_PAID_STEP_IDS:
-        assert generated_paid_steps[step_id]["kind"] == actual_paid_steps[step_id]["kind"]
-        assert generated_paid_steps[step_id]["skill"] == actual_paid_steps[step_id]["skill"]
-        assert generated_paid_steps[step_id]["side_effect"] == (
+        assert disk_paid_steps[step_id]["kind"] == actual_paid_steps[step_id]["kind"]
+        assert disk_paid_steps[step_id]["skill"] == actual_paid_steps[step_id]["skill"]
+        assert disk_paid_steps[step_id]["side_effect"] == (
             actual_paid_steps[step_id]["side_effect"]
         )
-        assert generated_paid_steps[step_id]["when"] == actual_paid_steps[step_id]["when"]
-        assert "short_drama_duration_contract_valid" in generated_paid_steps[step_id]["when"]
+        assert disk_paid_steps[step_id]["when"] == actual_paid_steps[step_id]["when"]
+        assert "short_drama_duration_contract_valid" in disk_paid_steps[step_id]["when"]
     for step_id in SHORT_DRAMA_MEDIA_PREPARATION_STEP_IDS:
-        assert generated_steps[step_id]["depends_on"] == actual_steps[step_id]["depends_on"]
-        assert generated_steps[step_id]["when"] == actual_steps[step_id]["when"]
+        assert disk_steps[step_id]["depends_on"] == actual_steps[step_id]["depends_on"]
+        assert disk_steps[step_id]["when"] == actual_steps[step_id]["when"]
     for shot in range(1, 11):
-        assert f"shot{shot}_duration" not in generated_steps
-        assert "short_drama_shot_duration" in generated_steps[f"shot{shot}_video"][
+        assert f"shot{shot}_duration" not in disk_steps
+        assert "short_drama_shot_duration" in disk_steps[f"shot{shot}_video"][
             "with"
         ]["duration"]
-        assert "short_drama_shot_duration" in generated_steps[
+        assert "short_drama_shot_duration" in disk_steps[
             f"shot{shot}_video_fallback"
         ]["with"]["duration"]
-    assert generated_steps["publish_final_video"]["depends_on"] == actual_steps[
+    assert disk_steps["publish_final_video"]["depends_on"] == actual_steps[
         "publish_final_video"
     ]["depends_on"]
-    assert generated_steps["deliver"]["with"] == actual_steps["deliver"]["with"]
-    assert "content DURATION_S + 4s" in generated_text
-    assert "例如 3 秒剧情的成片约 7 秒" in generated_text
-    assert "STYLE_POLICY_WARNING" in generated_text
-    assert "外部图像/视频提供商" in generated_text
-    assert "fictional character-design anchor" in generated_text
-    assert "wide-angle group photo" not in generated_text
-    assert "skin tone" not in generated_text
-    assert "retry twice" not in generated_text
-    assert "retry +" not in generated_text
-    assert "submit failures may retry" not in generated_text
-    assert "**Video generation per active shot** — `seedance-2.0`; paid submit" in generated_text
-    assert "failures are never retried automatically" in generated_text
-    assert "transient polling" in generated_text
-    assert "retry that same job" in generated_text
-    assert "skill: short-drama-review-normalizer" in generated_text
-    assert "outputs.shot1_duration" not in generated_text
-    assert "DECISION: hold" in generated_text
-    assert "proceed otherwise" not in generated_text
+    assert disk_steps["deliver"]["with"] == actual_steps["deliver"]["with"]
+    assert "content DURATION_S + 4s" in actual_text
+    assert "例如 3 秒剧情的成片约 7 秒" in actual_text
+    assert "STYLE_POLICY_WARNING" in actual_text
+    assert "外部图像/视频提供商" in actual_text
+    assert "fictional character-design anchor" in actual_text
+    assert "wide-angle group photo" not in actual_text
+    assert "skin tone" not in actual_text
+    assert "retry twice" not in actual_text
+    assert "retry +" not in actual_text
+    assert "submit failures may retry" not in actual_text
+    assert "**Video generation per active shot** — `seedance-2.0`; paid submit" in actual_text
+    assert "failures are never retried automatically" in actual_text
+    assert "transient polling" in actual_text
+    assert "retry that same job" in actual_text
+    assert "skill: short-drama-review-normalizer" in actual_text
+    assert "outputs.shot1_duration" not in actual_text
+    assert "DECISION: hold" in actual_text
+    assert "proceed otherwise" not in actual_text
 
 
 def test_travel_planner_collects_preferences_constraints_and_variants(

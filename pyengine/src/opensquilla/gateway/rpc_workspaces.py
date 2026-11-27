@@ -1,3 +1,5 @@
+# ruff: noqa: UP047
+# Cython 3.3.1 原生编译不接受 PEP 695 泛型函数参数，本模块保留 TypeVar 写法。
 """Owner-only RPC lifecycle for persisted project workspaces."""
 
 from __future__ import annotations
@@ -7,7 +9,7 @@ import contextlib
 import time
 from collections.abc import Awaitable
 from contextlib import AsyncExitStack
-from typing import Any, cast
+from typing import Any, TypeVar, cast
 
 from opensquilla.engine.steps.router_decision_record import (
     drain_pending_flushes_for_sessions,
@@ -28,8 +30,11 @@ from opensquilla.session.storage import ProjectSessionSnapshotMismatchError
 
 _d = get_dispatcher()
 
+# Pre-PEP-695 spelling of `_settle_despite_cancellation[T]` for Cython 3.3.1.
+T = TypeVar("T")
 
-async def _settle_despite_cancellation[T](awaitable: Awaitable[T]) -> T:
+
+async def _settle_despite_cancellation(awaitable: Awaitable[T]) -> T:
     """Settle one irreversible operation before propagating caller cancellation."""
 
     operation = asyncio.ensure_future(awaitable)

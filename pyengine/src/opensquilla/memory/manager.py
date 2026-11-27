@@ -508,6 +508,7 @@ async def build_memory_managers(
                 query_embedding_cache_mode=getattr(
                     getattr(cfg, "cost", None), "query_embedding_cache", "on"
                 ),
+                recall_ttl_days=int(getattr(cfg, "entry_ttl_days", 0) or 0),
             )
             await in_flight_store.initialize()
 
@@ -566,6 +567,9 @@ async def build_memory_managers(
                 memory_dir=native_memory_dir,
                 interval_minutes=getattr(cfg, "sync_interval_minutes", 0.0),
                 ttl_days=int(getattr(cfg, "entry_ttl_days", 0) or 0),
+                retention_prune_enabled=bool(
+                    getattr(cfg, "retention_prune_enabled", False)
+                ),
                 ttl_sweep_interval_minutes=getattr(cfg, "ttl_sweep_interval_minutes", 0.0),
                 session_indexer=session_indexer,
             )

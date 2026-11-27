@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import threading
+from dataclasses import replace
 from typing import Any, cast
 
 import structlog
@@ -112,7 +113,13 @@ def _deterministic_gate(
     available_tools: set[str],
     elig_ctx: EligibilityContext | None = None,
 ) -> list[SkillSpec]:
-    """Pure-Python gate: eligibility, requires_tools, fallback, visibility."""
+    """Pure-Python gate: eligibility, requires_tools, fallback, visibility.
+
+    A skill whose ``requires_tools`` are missing stays in the index and is marked
+    ``unavailable_tools`` instead of vanishing — "absent from the index" is
+    indistinguishable from "does not exist" for the model. Only explicit
+    visibility/eligibility rules remove a skill entirely.
+    """
     ctx_elig = elig_ctx or _elig_ctx
     gated: list[SkillSpec] = []
     with _elig_ctx_lock:
@@ -121,8 +128,10 @@ def _deterministic_gate(
                 continue
             if not check_eligibility(s, ctx_elig):
                 continue
-            if s.requires_tools and not all(t in available_tools for t in s.requires_tools):
-                continue
+            missing_tools = [t for t in s.requires_tools if t not in available_tools]
+            if missing_tools:
+                # Copy so a per-turn annotation never mutates the shared catalog.
+                s = replace(s, unavailable_tools=missing_tools)
             if s.fallback_for_toolsets and any(
                 t in available_tools for t in s.fallback_for_toolsets
             ):
@@ -218,7 +227,7 @@ async def filter_skills(ctx: TurnContext) -> TurnContext:
 
     skills_cfg = getattr(ctx.config, "skills", None) if ctx.config else None
     filter_enabled = getattr(skills_cfg, "filter_enabled", False) if skills_cfg else False
-    max_chars = getattr(skills_cfg, "max_skills_prompt_chars", 8000)
+    max_chars = getattr(skills_cfg, "max_skills_prompt_chars", 17000)
     injection_mode = getattr(skills_cfg, "injection_mode", "system")
     semantic_message = getattr(ctx, "semantic_message", None)
     if semantic_message is None:
@@ -272,10 +281,10 @@ async def filter_skills(ctx: TurnContext) -> TurnContext:
     from opensquilla.skills.injector import SkillInjector
 
     injector = SkillInjector()
-    # tuple[1] is the uncached suffix slot: may already carry the
-    # per-turn recalled-memory block produced upstream by
-    # TurnRunner._assemble_prompt. Append instead of overwriting so that
-    # both recall and skills survive the pipeline together.
+    # tuple[1] is the uncached suffix slot: may already carry per-turn
+    # volatile blocks (daily notes / workspace files) appended upstream by
+    # Runtime._render_volatile_block. Append instead of overwriting so those
+    # blocks and the skill index survive the pipeline together.
     if isinstance(ctx.system_prompt, str):
         base, suffix = ctx.system_prompt, ""
     else:

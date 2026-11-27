@@ -715,7 +715,7 @@ class ServiceContainer:
             try:
                 await deferred_warmup_task
             except asyncio.CancelledError:
-                pass
+                log.debug("gateway.deferred_warmup_close_cancelled", exc_info=True)
             except Exception:
                 log.debug("gateway.deferred_warmup_close_failed", exc_info=True)
 
@@ -733,7 +733,7 @@ class ServiceContainer:
 
                 install_tokenrhythm_catalog_coordinator(None)
             except Exception:
-                pass
+                log.debug("gateway.tokenrhythm_catalog_coordinator_reset_failed", exc_info=True)
 
         profile_import_maintenance_task = self.profile_import_maintenance_task
         self.profile_import_maintenance_task = None
@@ -742,7 +742,7 @@ class ServiceContainer:
             try:
                 await profile_import_maintenance_task
             except asyncio.CancelledError:
-                pass
+                log.debug("gateway.profile_import_maintenance_close_cancelled", exc_info=True)
             except Exception:
                 log.debug(
                     "gateway.profile_import_maintenance_close_failed",
@@ -761,7 +761,7 @@ class ServiceContainer:
             try:
                 await self.usage_backfill_task
             except (asyncio.CancelledError, Exception):
-                pass
+                log.debug("gateway.usage_backfill_close_failed", exc_info=True)
             self.usage_backfill_task = None
         sandbox_setup_task = self.sandbox_setup_task
         self.sandbox_setup_task = None
@@ -773,7 +773,7 @@ class ServiceContainer:
                 try:
                     await sandbox_setup_task
                 except asyncio.CancelledError:
-                    pass
+                    log.debug("gateway.sandbox_setup_close_cancelled", exc_info=True)
                 except Exception:
                     log.debug("gateway.sandbox_setup_close_failed", exc_info=True)
         remove_compaction_listener = getattr(self, "_compaction_listener_remove", None)
@@ -781,7 +781,7 @@ class ServiceContainer:
             try:
                 remove_compaction_listener()
             except Exception:
-                pass
+                log.debug("gateway.compaction_listener_remove_failed", exc_info=True)
             self._compaction_listener_remove = None
 
         remove_approval_listener = getattr(self, "_approval_listener_remove", None)
@@ -789,7 +789,7 @@ class ServiceContainer:
             try:
                 remove_approval_listener()
             except Exception:
-                pass
+                log.debug("gateway.approval_listener_remove_failed", exc_info=True)
             self._approval_listener_remove = None
 
         remove_approval_notifier = getattr(self, "_approval_channel_notifier_remove", None)
@@ -797,7 +797,7 @@ class ServiceContainer:
             try:
                 remove_approval_notifier()
             except Exception:
-                pass
+                log.debug("gateway.approval_notifier_remove_failed", exc_info=True)
             self._approval_channel_notifier_remove = None
 
         # ── 1. Stop scheduled producers (no further writes after this) ──
@@ -808,70 +808,70 @@ class ServiceContainer:
             try:
                 await daily_usage_task
             except asyncio.CancelledError:
-                pass
+                log.debug("gateway.daily_usage_telemetry_close_cancelled", exc_info=True)
             except Exception:
                 log.debug("gateway.usage_telemetry_close_failed", exc_info=True)
         if self.prompt_cache_keepalive_service is not None:
             try:
                 await self.prompt_cache_keepalive_service.close()
             except Exception:
-                pass
+                log.debug("gateway.prompt_cache_keepalive_close_failed", exc_info=True)
             self.prompt_cache_keepalive_service = None
         if self.heartbeat_watcher is not None:
             try:
                 await self.heartbeat_watcher.stop()
             except Exception:
-                pass
+                log.debug("gateway.heartbeat_watcher_stop_failed", exc_info=True)
         if self.heartbeat_loop is not None:
             try:
                 await self.heartbeat_loop.stop()
             except Exception:
-                pass
+                log.debug("gateway.heartbeat_loop_stop_failed", exc_info=True)
         if self.cron_scheduler is not None:
             try:
                 await self.cron_scheduler.stop()
             except Exception:
-                pass
+                log.debug("gateway.cron_scheduler_stop_failed", exc_info=True)
             store = getattr(self.cron_scheduler, "_store", None)
             if store is not None and hasattr(store, "close"):
                 try:
                     await store.close()
                 except Exception:
-                    pass
+                    log.debug("gateway.cron_store_close_failed", exc_info=True)
         if self.task_runtime is not None:
             try:
                 await self.task_runtime.shutdown()
             except Exception:
-                pass
+                log.debug("gateway.task_runtime_shutdown_failed", exc_info=True)
             try:
                 from opensquilla.tools.builtin.sessions import set_task_runtime
 
                 set_task_runtime(None)
             except Exception:
-                pass
+                log.debug("gateway.task_runtime_reset_failed", exc_info=True)
 
         if self.usage_event_sink is not None:
             try:
                 await self.usage_event_sink.close()
             except Exception:
-                pass
+                log.debug("gateway.usage_event_sink_close_failed", exc_info=True)
 
         if self.memory_repair_service is not None:
             try:
                 await self.memory_repair_service.stop()
             except Exception:
-                pass
+                log.debug("gateway.memory_repair_stop_failed", exc_info=True)
         if self.router_calibration_service is not None:
             # Stop the 24h job before its writer is closed below.
             try:
                 await self.router_calibration_service.stop()
             except Exception:
-                pass
+                log.debug("gateway.router_calibration_stop_failed", exc_info=True)
         if self.meta_run_writer is not None:
             try:
                 await asyncio.to_thread(self.meta_run_writer.close)
             except Exception:
-                pass
+                log.debug("gateway.meta_run_writer_close_failed", exc_info=True)
         if self.router_decision_writer is not None:
             # Unregister the process-wide hook before closing so a torn-down
             # container cannot leave the router step handing records to a
@@ -888,22 +888,22 @@ class ServiceContainer:
                 # before the connection goes away.
                 await drain_pending_flushes()
             except Exception:
-                pass
+                log.debug("gateway.decision_writer_reset_failed", exc_info=True)
             try:
                 await asyncio.to_thread(self.router_decision_writer.close)
             except Exception:
-                pass
+                log.debug("gateway.router_decision_writer_close_failed", exc_info=True)
         if self.turn_error_writer is not None:
             try:
                 await asyncio.to_thread(self.turn_error_writer.close)
             except Exception:
-                pass
+                log.debug("gateway.turn_error_writer_close_failed", exc_info=True)
         try:
             from opensquilla.gateway.auto_propose_bridge import reset_runtime
 
             reset_runtime()
         except Exception:
-            pass
+            log.debug("gateway.auto_propose_reset_failed", exc_info=True)
         # build_services() installs the sandbox runtime process-wide. Clear it
         # with the rest of this container's shared services so a later gateway
         # (or an in-process caller) cannot inherit stale Full Host semantics.
@@ -916,7 +916,7 @@ class ServiceContainer:
             reset_sandbox_runtime()
             reset_sandbox_setup_runtime_state()
         except Exception:
-            pass
+            log.debug("gateway.sandbox_runtime_reset_failed", exc_info=True)
         # Clear the shared catalog installed by build_services() so a torn-down
         # container does not keep serving its (possibly warmed) catalog to
         # module-level consumers; they revert to the cold-fallback semantics.
@@ -925,7 +925,7 @@ class ServiceContainer:
 
             set_shared_catalog(None)
         except Exception:
-            pass
+            log.debug("gateway.shared_catalog_reset_failed", exc_info=True)
 
         # ── 2. Tear down memory tier through MemoryManager ──
         # In real boot, the legacy `memory_watchers` / `memory_stores` below
@@ -948,24 +948,24 @@ class ServiceContainer:
             try:
                 await mgr.close()
             except Exception:
-                pass
+                log.debug("gateway.memory_manager_close_failed", exc_info=True)
         for watcher in self.memory_watchers:
             try:
                 await watcher.stop()
             except Exception:
-                pass
+                log.debug("gateway.memory_watcher_stop_failed", exc_info=True)
         for store in self.memory_stores.values():
             try:
                 await store.close()
             except Exception:
-                pass
+                log.debug("gateway.memory_store_close_failed", exc_info=True)
         if self.session_manager is not None:
             storage = get_session_storage(self.session_manager)
             if storage and hasattr(storage, "close"):
                 try:
                     await storage.close()
                 except Exception:
-                    pass
+                    log.debug("gateway.session_storage_close_failed", exc_info=True)
 
 
 # Server boot timestamp (set once at first start)
@@ -1387,52 +1387,22 @@ async def dispatch_task_runtime_turn(
             "provider_request_too_large",
             "current_turn_context_exhausted",
         }:
-            rollback_reason = exc.code
-            remove_message = getattr(session_manager, "remove_message", None)
-            raw_message_ids = getattr(run, "persisted_user_message_ids", ())
-            message_ids: list[str] = []
-            for message_id in (
-                getattr(run, "persisted_user_message_id", None),
-                *(raw_message_ids if isinstance(raw_message_ids, list | tuple) else ()),
-            ):
-                if isinstance(message_id, str) and message_id and message_id not in message_ids:
-                    message_ids.append(message_id)
-
-            async def _remove_persisted_messages() -> None:
-                assert callable(remove_message)
-                for persisted_message_id in message_ids:
-                    try:
-                        removed = remove_message(
-                            run.session_key,
-                            persisted_message_id,
-                        )
-                        if inspect.isawaitable(removed):
-                            removed = await removed
-                        if removed:
-                            log.info(
-                                "task_runtime.user_message_rolled_back",
-                                session_key=run.session_key,
-                                message_id=persisted_message_id,
-                                reason=rollback_reason,
-                            )
-                    except Exception as rb_exc:  # noqa: BLE001 - preserve terminal error
-                        # Try every collected id even if one best-effort cleanup
-                        # fails; the provider error remains the terminal cause.
-                        log.warning(
-                            "task_runtime.user_message_rollback_failed",
-                            session_key=run.session_key,
-                            message_id=persisted_message_id,
-                            reason=rollback_reason,
-                            error=str(rb_exc),
-                        )
-
-            if callable(remove_message) and message_ids:
-                rollback_lock = get_session_lock(turn_runner, run.session_key)
-                if rollback_lock is None:
-                    await _remove_persisted_messages()
-                else:
-                    async with rollback_lock:
-                        await _remove_persisted_messages()
+            # Do NOT delete the persisted user message on a local budget refusal.
+            #
+            # Measured 2026-11-11: with `context_window_tokens=8192` the request
+            # was rejected locally before a single HTTP call, the user's message
+            # was then rolled out of history, and the UI showed nothing — the
+            # user's words vanished with no error. A misconfigured window is a
+            # configuration defect; the cost must not be paid by deleting what
+            # the user typed. Keep the message, surface the error as the terminal
+            # event, and let the fix happen in config (`marguerite model check`).
+            log.warning(
+                "task_runtime.user_message_preserved",
+                session_key=run.session_key,
+                message_id=getattr(run, "persisted_user_message_id", None),
+                reason=exc.code,
+                detail=str(exc),
+            )
         raise
 
 
@@ -2307,7 +2277,7 @@ class GatewayServer:
                         graceful=True, graceful_timeout=drain_budget
                     )
                 except Exception:
-                    pass
+                    log.debug("gateway.graceful_task_runtime_shutdown_failed", exc_info=True)
 
             if self._background_completion_manager is not None:
                 try:
@@ -2321,7 +2291,7 @@ class GatewayServer:
 
                     set_background_completion_manager(None)
                 except Exception:
-                    pass
+                    log.debug("gateway.background_completion_manager_reset_failed", exc_info=True)
                 self._background_completion_manager = None
 
             # Stop channels after task_runtime is drained (no in-flight turns remain)
@@ -2346,7 +2316,7 @@ class GatewayServer:
                 await close_active_clients()
                 log.info("gateway.mcp_clients_closed")
             except ImportError:
-                pass
+                log.debug("gateway.mcp_clients_close_unavailable", exc_info=True)
 
             log.info("gateway.stopped", reason=reason)
         finally:
@@ -3575,7 +3545,7 @@ async def build_services(
             if router_decision_writer is not None:
                 router_decision_writer.close()
         except Exception:
-            pass
+            log.debug("build_services.router_decision_writer_cleanup_failed", exc_info=True)
         router_decision_writer = None
 
     # ── Turn error records (V019 turn_errors) ──────────────────────────
@@ -3599,7 +3569,7 @@ async def build_services(
             if turn_error_writer is not None:
                 turn_error_writer.close()
         except Exception:
-            pass
+            log.debug("build_services.turn_error_writer_cleanup_failed", exc_info=True)
         turn_error_writer = None
 
     # ── Router calibration (opt-in 24h in-process job) ──────────────
@@ -4089,6 +4059,14 @@ async def start_gateway_server(
         runtime_event_bridge,
         schedule=create_background_task,
     )
+    # PY-05：审批超时收尾要区分「有人能批但没点」(expired) 与「没人能批」
+    # (unavailable)，与 Rust 侧 `APPROVAL_UNAVAILABLE` 同形。探针按「当前是否
+    # 有持审批 scope 的连接」实时判断，未接线时队列保持旧的 expired 语义。
+    from opensquilla.gateway.scopes import APPROVALS_SCOPE
+
+    get_approval_queue().set_channel_availability_probe(
+        lambda: runtime_event_bridge.has_scope_subscribers(APPROVALS_SCOPE)
+    )
     svc._approval_channel_notifier_remove = register_approval_channel_notifier(
         get_approval_queue(),
         session_manager=svc.session_manager,
@@ -4240,25 +4218,10 @@ async def start_gateway_server(
         )
         from opensquilla.tools.dispatch import build_tool_handler
 
-        async def _cron_ws_emitter(topic: str, event: str, payload: dict) -> int:
-            """Targeted WS push with per-connection error isolation."""
-            _registry = get_registry()
-            _sub_mgr = subscription_manager
-            if _sub_mgr is None:
-                return 0
-            conn_ids = _sub_mgr.get_topic_subscribers(topic)
-            conn_ids |= _sub_mgr.get_topic_subscribers("cron:*")
-            sent = 0
-            for conn_id in conn_ids:
-                conn = _registry.get(conn_id)
-                if conn:
-                    try:
-                        await conn.send_event(event, payload)
-                        sent += 1
-                    except Exception:
-                        pass
-            return sent
-
+        # 墓碑（2026-11-10）：`_cron_ws_emitter` 随 `cron.subscribe` / `cron.unsubscribe`
+        # 一起删除。topic 订阅表已无 RPC 入口写入（两侧 handler 同日摘除），
+        # 保留一个永远读到空集合的推送器只是死代码。`DeliveryChain.ws_emitter`
+        # 参数保持可选（`None` 时跳过 WS 推送），故不再传值。
         async def _session_forwarder(
             origin_session_key: str,
             text: str,
@@ -4292,7 +4255,7 @@ async def start_gateway_server(
                     try:
                         await conn.send_event("session.event.cron_result", stream_payload)
                     except Exception:
-                        pass
+                        log.debug("gateway.cron_result_forward_failed", exc_info=True, conn_id=conn_id)
 
             sessions_changed_payload = build_sessions_changed_payload(
                 origin_session_key, "cron_result"
@@ -4306,7 +4269,7 @@ async def start_gateway_server(
                     try:
                         await conn.send_event("sessions.changed", sessions_changed_payload)
                     except Exception:
-                        pass
+                        log.debug("gateway.sessions_changed_forward_failed", exc_info=True, conn_id=conn_id)
 
         async def _emit_session_event(
             session_key: str,
@@ -4333,11 +4296,10 @@ async def start_gateway_server(
                     try:
                         await conn.send_event(event_name, stream_payload)
                     except Exception:
-                        pass
+                        log.debug("gateway.session_event_forward_failed", exc_info=True, conn_id=conn_id, event_name=event_name)
 
         delivery_chain = DeliveryChain(
             channel_manager_ref=lambda: _cm_holder[0],
-            ws_emitter=_cron_ws_emitter,
             session_forwarder=_session_forwarder,
         )
 

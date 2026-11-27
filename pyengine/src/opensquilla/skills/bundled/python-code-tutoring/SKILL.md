@@ -1,6 +1,7 @@
 ---
 name: python-code-tutoring
 description: "Grade and tutor Python code with rubric-based feedback, explanations, targeted fixes, and practice steps. Use for Python代码批改与辅导、作业讲评、逐行讲解和学习反馈."
+when_to_use: "grade and tutor Python code"
 provenance:
   origin: opensquilla-original
   license: Apache-2.0

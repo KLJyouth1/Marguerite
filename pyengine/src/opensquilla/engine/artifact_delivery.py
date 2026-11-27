@@ -3,11 +3,16 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import os
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
+from uuid import uuid4
 
 from opensquilla.artifact_validation import (
     ArtifactValidationError,
@@ -35,6 +40,7 @@ _DELIVERABLE_SUFFIXES = frozenset(
         ".htm",
         ".html",
         ".json",
+        ".md",
         ".pdf",
         ".pptx",
         ".tsv",
@@ -50,6 +56,127 @@ class OmittedArtifactPublishResult:
     artifacts: list[dict[str, Any]] = field(default_factory=list)
     failure_summaries: list[str] = field(default_factory=list)
     resolved_target_keys: list[str] = field(default_factory=list)
+    acceptance_summaries: list[str] = field(default_factory=list)
+
+
+def delivery_acceptance_enabled() -> bool:
+    """交付门是否开启；默认开启，只有显式关掉才跳过（跳过会留 notChecked 痕迹）。"""
+    return str(os.environ.get("OPENSSQUILLA_ARTIFACT_ACCEPTANCE", "")).strip().casefold() not in {
+        "0",
+        "off",
+        "false",
+        "no",
+    }
+
+
+def _write_acceptance_ledger(
+    media_root: Path,
+    target: Path,
+    session_key: str,
+    report_dict: dict[str, Any],
+) -> None:
+    """与网关 RPC 共用同一份台账格式，交付回执才能读到这次验收。"""
+    try:
+        directory = Path(media_root) / "artifact_acceptance"
+        directory.mkdir(parents=True, exist_ok=True)
+        digest = hashlib.sha1(str(target.resolve()).casefold().encode("utf-8")).hexdigest()
+        record = {
+            "path": str(target.resolve()),
+            "sessionKey": session_key or None,
+            "updatedAt": int(time.time() * 1000),
+            "report": report_dict,
+        }
+        (directory / f"{digest}.json").write_text(
+            json.dumps(record, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+    except OSError as exc:  # 台账写失败不能吞掉产物，但必须留痕
+        log.warning("artifact_delivery.acceptance_ledger_failed path=%s error=%s", str(target), exc)
+
+
+@contextmanager
+def _acceptance_copy(target: Path, payload: bytes) -> Iterator[Path]:
+    """给出「即将交付的那份字节」的可读路径。
+
+    磁盘原地文件与 ``payload`` 一致时直接用原件（不产生临时文件）；
+    被改写时把预检字节写到同目录的隐藏副本 —— 同目录保证 HTML 的相对
+    资源（``./x.css``、``img/y.png``）解析结果与原件一致，检查完即删。
+    """
+
+    try:
+        unchanged = target.read_bytes() == payload
+    except OSError:
+        unchanged = False
+    if unchanged:
+        yield target
+        return
+
+    copy = target.parent / (
+        f".{target.stem}.accept-{os.getpid()}-{uuid4().hex[:8]}{target.suffix}"
+    )
+    try:
+        copy.write_bytes(payload)
+        yield copy
+    finally:
+        try:
+            copy.unlink()
+        except OSError:
+            log.warning("artifact_delivery.acceptance_copy_cleanup_failed path=%s", str(copy))
+
+
+def run_delivery_acceptance(
+    target: Path,
+    *,
+    payload: bytes,
+    media_root: Path | None,
+    session_key: str,
+) -> tuple[bool, str | None, dict[str, Any] | None]:
+    """交付前跑一次产物验收。
+
+    返回 `(allowed, note, report)`：
+    - allowed=False 时 note 是拒绝原因（带证据位置），产物不进入交付；
+    - 环境缺依赖导致「一项都没跑」时**不阻断**，但 note 必须写明未覆盖，
+      绝不把没检查洗成检查通过。
+
+    检查对象是**即将交付的那份字节**（``payload``）：检查器要读磁盘（HTML 的
+    相对资源必须能解析），所以落盘副本放在原文件同目录，相对引用与原件一致；
+    原件在预检之后被改写也不会让我们验错对象。
+    """
+
+    suffix = target.suffix.casefold()
+    try:
+        from opensquilla.artifact_acceptance import run_acceptance
+        from opensquilla.artifact_acceptance.checkers import SUFFIX_TO_KIND
+
+        kind = SUFFIX_TO_KIND.get(suffix)
+        if kind is None:
+            return True, None, None
+        with _acceptance_copy(target, payload) as checked:
+            report = run_acceptance(checked, kind=kind, max_rounds=1)
+    except Exception as exc:  # noqa: BLE001 - 验收器自身故障不能让交付静默变绿
+        return True, f"验收器无法运行（{target.name}）：{exc}", None
+
+    report_dict = report.to_dict()
+    if media_root is not None:
+        _write_acceptance_ledger(media_root, target, session_key, report_dict)
+
+    if report.passed:
+        return True, None, report_dict
+    if report.meta.get("degraded"):
+        return (
+            True,
+            f"验收未覆盖（{target.name}）：{report.summary_line()}；"
+            f"{report.meta.get('degradedReason', '环境缺少依赖')}",
+            report_dict,
+        )
+    detail = "; ".join(
+        f"{finding.code}@{finding.location}" for finding in report.findings[:3]
+    )
+    return (
+        False,
+        f"验收未通过（{target.name}）：{report.summary_line()} → {detail}",
+        report_dict,
+    )
 
 
 def _plan_run_is_delivery_ready(run: Any, ctx: ToolContext) -> bool:
@@ -237,6 +364,7 @@ def auto_publish_omitted_workspace_artifacts(
     store = ArtifactStore(ctx.artifact_media_root)
     published: list[dict[str, Any]] = []
     failure_summaries: list[str] = []
+    acceptance_summaries: list[str] = []
     resolved_target_keys: list[str] = []
     prepared: list[_PreparedArtifact] = []
     seen_paths: set[Path] = set()
@@ -299,6 +427,24 @@ def auto_publish_omitted_workspace_artifacts(
                 continue
 
             target_sha256 = hashlib.sha256(payload).hexdigest()
+
+            # 产物验收：凡是被本回路检查过一遍才算「完成」。
+            # 未通过时把带位置的 findings 写进失败摘要（回炉输入），产物不进入交付。
+            # 报告本体落在 acceptance 台账里（交付回执面板按 sessionKey 读），
+            # 不塞进 artifact 字典——该字典会被 ``ArtifactEvent(**artifact)`` 严格展开。
+            if delivery_acceptance_enabled():
+                allowed, acceptance_note, _acceptance_payload = run_delivery_acceptance(
+                    target,
+                    payload=payload,
+                    media_root=Path(ctx.artifact_media_root),
+                    session_key=str(ctx.session_key or ""),
+                )
+                if acceptance_note:
+                    acceptance_summaries.append(acceptance_note)
+                if not allowed:
+                    failure_summaries.append(acceptance_note or f"验收未通过（{target.name}）")
+                    continue
+
             prepared.append(
                 _PreparedArtifact(
                     target=target,
@@ -329,7 +475,10 @@ def auto_publish_omitted_workspace_artifacts(
             )
 
     if has_attached_plan_run and failure_summaries:
-        return OmittedArtifactPublishResult(failure_summaries=failure_summaries)
+        return OmittedArtifactPublishResult(
+            failure_summaries=failure_summaries,
+            acceptance_summaries=acceptance_summaries,
+        )
 
     # Phase 2: commit exactly the preflighted bytes. Attached PlanRuns reach
     # here only with a passing batch verdict; ordinary turns retain their
@@ -387,4 +536,5 @@ def auto_publish_omitted_workspace_artifacts(
         artifacts=published,
         failure_summaries=failure_summaries,
         resolved_target_keys=resolved_target_keys,
+        acceptance_summaries=acceptance_summaries,
     )

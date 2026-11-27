@@ -67,6 +67,7 @@ class MemorySyncManager:
         debounce_seconds: float = 1.5,
         interval_minutes: float = 0.0,
         ttl_days: int = 0,
+        retention_prune_enabled: bool = False,
         ttl_sweep_interval_minutes: float = 0.0,
         session_indexer: Any | None = None,
     ) -> None:
@@ -77,6 +78,7 @@ class MemorySyncManager:
         self._debounce_seconds = debounce_seconds
         self._interval_minutes = interval_minutes
         self._ttl_days = ttl_days
+        self._retention_prune_enabled = retention_prune_enabled
         self._ttl_sweep_interval_minutes = ttl_sweep_interval_minutes
         self._session_indexer = session_indexer
 
@@ -97,7 +99,11 @@ class MemorySyncManager:
     # --- Public API ---
 
     def _ttl_enabled(self) -> bool:
-        return self._ttl_days > 0 and self._ttl_sweep_interval_minutes > 0
+        return (
+            self._retention_prune_enabled
+            and self._ttl_days > 0
+            and self._ttl_sweep_interval_minutes > 0
+        )
 
     async def start(self) -> None:
         """Start the file watcher, optional timer, and optional TTL sweep.
@@ -399,6 +405,9 @@ class MemorySyncManager:
         and the watcher diff cannot rediscover an unseen file.
         """
         from opensquilla.memory.retention import prune_expired_memory_files
+
+        if not self._ttl_enabled():
+            return
 
         try:
             result = await prune_expired_memory_files(

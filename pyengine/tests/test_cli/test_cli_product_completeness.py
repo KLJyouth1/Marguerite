@@ -431,7 +431,7 @@ def test_version_check_on_rc_uses_rc_channel_and_keeps_json_contract(
         assert timeout == update_check.DEFAULT_TIMEOUT_SECONDS
         return (
             "0.5.0rc5",
-            "https://github.com/opensquilla/opensquilla/releases/tag/v0.5.0rc5",
+            "https://github.com/KLJyouth1/Marguerite-Releases/releases/tag/v0.5.0rc5",
             None,
         )
 
@@ -445,7 +445,7 @@ def test_version_check_on_rc_uses_rc_channel_and_keeps_json_contract(
         "current": "0.5.0rc4",
         "latest": "0.5.0rc5",
         "updateAvailable": True,
-        "releaseUrl": "https://github.com/opensquilla/opensquilla/releases/tag/v0.5.0rc5",
+        "releaseUrl": "https://github.com/KLJyouth1/Marguerite-Releases/releases/tag/v0.5.0rc5",
         "disabled": False,
         "error": None,
     }

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+from opensquilla.engine import model_rewrite_gate as _gate
 from opensquilla.engine.selector_override import apply_model_override
 from opensquilla.engine.steps.squilla_router import _flag_tier_provider_mismatch
 from opensquilla.gateway.config import GatewayConfig
@@ -128,12 +129,21 @@ def test_explicit_override_realigns_routed_model_and_drops_savings() -> None:
         "savings_pct": 10.0,
         "savings_max_price_per_m": 3.0,
     }
+    # 闸门只跟随目标 provider 清单里有的 id：这里声明该 provider 提供 "explicit"。
+    _gate.reset_cache()
+    _gate._store(
+        _gate.endpoint_key("provider-sentinel", ""),
+        available=True,
+        ids=frozenset({"explicit"}),
+        source="GET /models [provider-sentinel]",
+    )
     apply_model_override(
         selector, "explicit", turn_metadata=metadata, realign_routed_model=True
     )
     assert metadata["routed_model"] == "explicit"
     assert metadata["savings_pct"] == 0.0
     assert metadata["savings_max_price_per_m"] == 0.0
+    _gate.reset_cache()
 
 
 # ---------------------------------------------------------------------------

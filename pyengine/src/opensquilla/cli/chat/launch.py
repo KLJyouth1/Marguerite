@@ -1,12 +1,15 @@
+# ruff: noqa: UP040
+# Cython 3.3.1 原生编译不接受 PEP 695 `type` 别名，本模块保留 TypeAlias 写法。
 """Typed launch contracts shared by chat entrypoints and frontends."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import TypeAlias
 
 from opensquilla.cli.chat.frontend import ChatCommandLauncher, ChatSessionRunner
 
-type ChatCommandRunner = ChatSessionRunner
+ChatCommandRunner: TypeAlias = ChatSessionRunner
 
 
 @dataclass(frozen=True)

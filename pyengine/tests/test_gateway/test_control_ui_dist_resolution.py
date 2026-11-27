@@ -41,6 +41,33 @@ def test_install_root_returns_none_when_layout_too_shallow() -> None:
     assert control_ui._install_root_from(Path("/a/b/c.py")) is None
 
 
+def test_install_root_requires_resources_anchor(tmp_path: Path) -> None:
+    """源码签出同样有 6 层父目录，但没有 ``resources`` 锚点，必须返回 None。"""
+    module_file = tmp_path / "pyengine" / "src" / "opensquilla" / "gateway" / "control_ui.py"
+    module_file.parent.mkdir(parents=True)
+    module_file.write_text("# probe\n", encoding="utf-8")
+    assert control_ui._install_root_from(module_file) is None
+
+
+def test_resolve_falls_back_to_repo_webui_dist_in_source_layout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """源码态：``static/dist`` 不存在时命中 ``<repo>/webui/dist``（此前算成 <repo>/../webui）。"""
+    repo = tmp_path / "repo"
+    module_dir = repo / "pyengine" / "src" / "opensquilla" / "gateway"
+    module_dir.mkdir(parents=True)
+    module_file = module_dir / "control_ui.py"
+    module_file.write_text("# probe\n", encoding="utf-8")
+    repo_dist = repo / "webui" / "dist"
+    repo_dist.mkdir(parents=True)
+    static_dir = tmp_path / "static"
+    static_dir.mkdir()
+
+    monkeypatch.setattr(control_ui, "_STATIC_DIR", static_dir)
+    monkeypatch.setattr(control_ui, "__file__", str(module_file))
+    assert control_ui._resolve_dist_dir() == repo_dist.resolve()
+
+
 def test_resolve_prefers_packaged_static_dist(tmp_path, monkeypatch) -> None:
     """规范位置（打包器复制来的）优先。"""
     static_dir = tmp_path / "static"

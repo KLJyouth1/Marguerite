@@ -6,6 +6,7 @@ import hashlib
 import importlib
 import json
 import math
+import os
 import re
 import struct
 import time
@@ -51,6 +52,23 @@ _CJK_RUN_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]+")
 
 SCHEMA_VERSION = "v2"
 META_KEY = "memory_index_meta_v1"
+
+# 只读状态是**默认的安全行为**（保留原始索引、禁止清空/重建/写回）。但此前
+# 没有恢复出口：实测同一份索引因此连续 55 次启动都停在只读，长期记忆永久失效。
+# 恢复必须是**显式**的，且**非破坏**的：置位该环境变量后，下一次启动会把旧索引
+# 文件整体改名归档（不删除），再用当前配置重建一份新索引。
+REINDEX_ENV = "OPENSQUILLA_MEMORY_REINDEX"
+REINDEX_HINT = (
+    "如需恢复：停止侧车后设置环境变量 "
+    f"{REINDEX_ENV}=1 并重启；旧索引会被改名归档（.readonly-<时间戳>.bak），"
+    "随后按当前配置重建，不会删除任何原始数据。"
+)
+
+
+def _reindex_requested() -> bool:
+    """是否显式请求「归档旧索引并重建」（默认关闭）。"""
+    raw = os.environ.get(REINDEX_ENV, "").strip().lower()
+    return raw in {"1", "true", "yes", "on"}
 VECTOR_NORMALIZATION_META_KEY = "memory_vector_normalization_v1"
 VECTOR_NORMALIZATION_META_VALUE = "l2"
 
@@ -197,10 +215,15 @@ class LongTermMemoryStore:
         db_path: str | Path,
         embedding_provider: EmbeddingProvider | None = None,
         query_embedding_cache_mode: str = "on",
+        recall_ttl_days: int = 0,
     ) -> None:
         self._db_path = str(db_path)
         self._provider: EmbeddingProvider = embedding_provider or NullEmbeddingProvider()
         self._query_embedding_cache_mode = query_embedding_cache_mode
+        # Recall horizon for memory entries. ``0`` disables it. This is a
+        # non-destructive filter: expired entries stay indexed and on disk,
+        # they just stop appearing in ``search`` results.
+        self._recall_ttl_days = max(0, int(recall_ttl_days))
         self._vec_available = False
         self._fts_available = False
         self._db: aiosqlite.Connection | None = None
@@ -222,10 +245,60 @@ class LongTermMemoryStore:
         self._db = await aiosqlite.connect(self._db_path)
         await self._db.execute("PRAGMA busy_timeout = 5000")
         await self._db.execute("PRAGMA journal_mode = WAL")
-        await self._ensure_schema()
-        await self._probe_vec_extension()
-        self._fts_available = True  # FTS5 is always available in standard SQLite
-        await self._check_meta_and_reindex()
+        try:
+            await self._ensure_schema()
+            await self._probe_vec_extension()
+            self._fts_available = True  # FTS5 is always available in standard SQLite
+            await self._check_meta_and_reindex()
+        except MemoryReadOnlyError:
+            # 默认 fail-closed；只有显式置位 REINDEX_ENV 才归档重建。
+            if not _reindex_requested():
+                raise
+            await self.archive_and_rebuild()
+
+    async def archive_and_rebuild(self) -> str | None:
+        """把只读索引整体归档，再按当前配置重建一份新索引。
+
+        这是唯一的恢复出口，且必须由调用方显式触发（环境变量或直接调用）：
+        1. 关闭连接；
+        2. 把 ``<db>``、``<db>-wal``、``<db>-shm`` 改名为 ``.readonly-<ts>.bak``；
+        3. 清掉只读原因后重新 ``initialize()``。
+
+        返回归档文件路径；``:memory:`` 或文件不存在时返回 ``None``。
+        """
+        db_path = Path(self._db_path)
+        if self._db is not None:
+            try:
+                await self._db.close()
+            finally:
+                self._db = None
+        # 清除标志，避免重建时再次进入只读分支（重建目录下 meta 会被重写）。
+        self._read_only_reason = None
+        self._vec_available = False
+        self._fts_available = False
+
+        archive_path: str | None = None
+        if db_path.name not in {"", ":memory:"} and db_path.is_file():
+            stamp = time.strftime("%Y%m%d-%H%M%S")
+            for suffix in ("", "-wal", "-shm"):
+                src = db_path.parent / f"{db_path.name}{suffix}"
+                if not src.is_file():
+                    continue
+                dst = db_path.parent / f"{db_path.name}.readonly-{stamp}.bak{suffix}"
+                src.replace(dst)
+                if not suffix:
+                    archive_path = str(dst)
+            logger.warning(
+                "memory_index_archived",
+                archive=archive_path,
+                db=str(db_path),
+            )
+
+        # 一次性消费该意图：重建成功后不应让后续每次启动都归档。
+        os.environ.pop(REINDEX_ENV, None)
+        await self.initialize()
+        logger.warning("memory_index_rebuilt", db=self._db_path)
+        return archive_path
 
     def consume_embedding_usage(self) -> dict[str, Any]:
         """Return and reset embedding audit counters since the previous call."""
@@ -301,7 +374,8 @@ class LongTermMemoryStore:
                 new_model=current_meta.model,
             )
             self._read_only_reason = (
-                "provider 或分块元数据已变化；保留原始索引，禁止清空、重建和写回"
+                "provider 或分块元数据已变化；保留原始索引，禁止清空、重建和写回。"
+                + REINDEX_HINT
             )
             await self._db.rollback()
             # 数据库层失败关闭：即使调用方之后直接执行 SQL，也拿不到写能力。
@@ -423,7 +497,8 @@ class LongTermMemoryStore:
         if stored_version is not None and stored_version != SCHEMA_VERSION:
             self._read_only_reason = (
                 f"记忆索引版本不兼容（stored={stored_version}, expected={SCHEMA_VERSION}）；"
-                "保留原始索引，禁止清空、重建和写回"
+                "保留原始索引，禁止清空、重建和写回。"
+                + REINDEX_HINT
             )
             await self._db.rollback()
             await self._db.execute("PRAGMA query_only=ON")
@@ -916,6 +991,7 @@ class LongTermMemoryStore:
         if self._read_only_reason is not None:
             status["error_code"] = "MEMORY_READ_ONLY"
             status["error"] = self._read_only_reason
+            status["remediation"] = REINDEX_HINT
         elif error is not None:
             status["error"] = error
         return status
@@ -949,6 +1025,8 @@ class LongTermMemoryStore:
 
         use_vector = self._vec_available and not isinstance(self._provider, NullEmbeddingProvider)
 
+        results: list[MemorySearchResult]
+        mode = SearchMode.fts_only
         if use_vector:
             try:
                 query_vec = await self._embed_query_cached(query)
@@ -961,12 +1039,53 @@ class LongTermMemoryStore:
                     text_weight,
                     source=source,
                 )
-                return results, SearchMode.hybrid
+                mode = SearchMode.hybrid
             except Exception as e:
                 logger.warning("vector_search_failed_fallback", error=str(e))
+                results = await self._fts_search(query, max_results, min_score, source=source)
+        else:
+            results = await self._fts_search(query, max_results, min_score, source=source)
 
-        results = await self._fts_search(query, max_results, min_score, source=source)
-        return results, SearchMode.fts_only
+        results, expired = await self._drop_expired_results(results)
+        if expired > 0:
+            logger.info(
+                "memory.ttl_expired",
+                expired=expired,
+                horizon_days=self._recall_ttl_days,
+                query_kind="search",
+            )
+        return results, mode
+
+    async def _drop_expired_results(
+        self,
+        results: list[MemorySearchResult],
+    ) -> tuple[list[MemorySearchResult], int]:
+        """Drop memory results whose indexed file mtime is past the horizon.
+
+        ``memory_get`` does not go through this path: an operator asking for a
+        specific file must still be able to read it.
+        """
+        if self._recall_ttl_days <= 0 or not results:
+            return results, 0
+
+        memory_paths = list(
+            {result.path for result in results if result.source is MemorySource.memory}
+        )
+        if not memory_paths:
+            return results, 0
+
+        cutoff = time.time() - self._recall_ttl_days * 86400
+        mtimes = await self.get_file_mtimes(memory_paths)
+        kept: list[MemorySearchResult] = []
+        expired = 0
+        for result in results:
+            if result.source is MemorySource.memory:
+                mtime = mtimes.get(result.path)
+                if mtime is not None and mtime < cutoff:
+                    expired += 1
+                    continue
+            kept.append(result)
+        return kept, expired
 
     async def _vector_search(
         self,

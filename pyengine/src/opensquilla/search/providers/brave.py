@@ -1,8 +1,11 @@
+# ruff: noqa: UP040
+# Cython 3.3.1 原生编译不接受 PEP 695 `type` 别名，本模块保留 TypeAlias 写法。
 """Brave Search provider — uses the Brave Web Search API."""
 
 from __future__ import annotations
 
 import os
+from typing import TypeAlias
 
 import httpx
 
@@ -18,7 +21,7 @@ _RECENCY_FRESHNESS = {
     "month": "pm",
     "year": "py",
 }
-type _QueryParamValue = str | int | float | bool | None
+_QueryParamValue: TypeAlias = str | int | float | bool | None
 
 
 class BraveSearchProvider:

@@ -12,12 +12,35 @@ from __future__ import annotations
 import asyncio
 import copy
 
+import pytest
+
+from opensquilla.engine import model_rewrite_gate as _gate
 from opensquilla.engine.pipeline import TurnContext
 from opensquilla.engine.routing import ProviderMismatchVeto, provider_mismatch_veto
 from opensquilla.engine.steps import squilla_router as squilla_router_step
 from opensquilla.gateway.config import GatewayConfig
 
 VALID_TIERS = ["c0", "c1", "c2", "c3"]
+
+
+def _seed(provider: str, ids: set[str]) -> None:
+    """声明该 provider 的 /models 清单（闸门只放行清单里有的 id）。"""
+    _gate._store(
+        _gate.endpoint_key(provider, ""),
+        available=True,
+        ids=frozenset(ids),
+        source=f"GET /models [{provider}]",
+    )
+
+
+@pytest.fixture(autouse=True)
+def _catalog() -> None:
+    # 合成 provider 的清单：mainprov 提供全部文本档位模型，otherprov 只提供 c2 的模型。
+    _gate.reset_cache()
+    _seed("mainprov", {"dummy-base-model", "dummy-nano-1", "dummy-mini-1", "dummy-pro-1", "dummy-max-1"})
+    _seed("otherprov", {"dummy-pro-1"})
+    yield
+    _gate.reset_cache()
 
 
 def tiers_with(providers: dict[str, str]) -> dict:

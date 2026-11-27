@@ -19,6 +19,22 @@ from opensquilla.safety.secret_redaction import redact_secret_value
 from opensquilla.sandbox.elevation import ApprovalDisplay
 
 _EVENT_SUFFIXES = frozenset({"requested", "updated", "resolved"})
+
+# 工单 PY-03：审批事件的**顶层事件名**必须可枚举，不能靠字符串拼接漂移。
+#
+# 这些名字不走 `session.event.*` 命名空间，因此会经过 Rust 网关
+# `PYENGINE_TOP_LEVEL_EVENTS` 白名单（`core/src/gateway/events.rs`）。白名单
+# 之外的名字会被拍平成 `session.event.status`，前端订阅的审批卡就永远等不到
+# 即时推送。前端（webui）真实订阅的是：
+#   exec.approval.requested / exec.approval.resolved
+#   plugin.approval.requested / plugin.approval.resolved
+# `updated` 是队列的中间态，前端 `useChatApprovals` 也按这个形状解析。
+APPROVAL_EVENT_NAMESPACES: tuple[str, ...] = ("exec", "plugin")
+APPROVAL_TOP_LEVEL_EVENT_NAMES: tuple[str, ...] = tuple(
+    f"{namespace}.approval.{suffix}"
+    for namespace in APPROVAL_EVENT_NAMESPACES
+    for suffix in ("requested", "updated", "resolved")
+)
 _REDACTED = "[REDACTED]"
 _CAMEL_CASE_BOUNDARY_RE = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
 _DISPLAY_KEY_SEPARATOR_RE = re.compile(r"[^a-z0-9]+")
@@ -278,14 +294,24 @@ def build_approval_snapshot_item(
 
 
 def approval_event_name(event: str, info: dict[str, Any]) -> str | None:
-    """Wire event name for a queue transition, or None for unknown events."""
+    """Wire event name for a queue transition, or None for unknown events.
+
+    Only the enumerated namespaces/suffixes produce a name. Emitting an
+    unenumerated top-level event cannot be consumed (no frontend subscription)
+    and would widen the surface the Rust gateway has to whitelist, so it is
+    dropped rather than guessed.
+    """
     if event not in _EVENT_SUFFIXES:
         return None
     params = info.get("params")
     if isinstance(params, dict) and params.get("humanActionable") is False:
         return None
     namespace = str(info.get("namespace") or "exec")
-    return f"{namespace}.approval.{event}"
+    if namespace not in APPROVAL_EVENT_NAMESPACES:
+        return None
+    name = f"{namespace}.approval.{event}"
+    assert name in APPROVAL_TOP_LEVEL_EVENT_NAMES  # 枚举与拼接必须同源
+    return name
 
 
 def build_approval_event_payload(info: dict[str, Any]) -> dict[str, Any]:

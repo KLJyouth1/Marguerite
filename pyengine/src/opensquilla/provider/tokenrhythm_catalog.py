@@ -1,3 +1,5 @@
+# ruff: noqa: UP047
+# Cython 3.3.1 原生编译不接受 PEP 695 泛型函数参数，本模块保留 TypeVar 写法。
 """Typed normalization for TokenRhythm's public and authenticated catalogs.
 
 The public ``/api/models`` document describes what TokenRhythm publishes on
@@ -17,7 +19,7 @@ import math
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
-from typing import Any
+from typing import Any, TypeVar
 from urllib.parse import urlsplit, urlunsplit
 
 import httpx
@@ -36,6 +38,9 @@ from .tokenrhythm_correlation import (
 
 log = structlog.get_logger(__name__)
 _TOKENS_PER_MTOK = Decimal("1000000")
+# Pre-PEP-695 spelling of `_fetch_tokenrhythm_catalog[CatalogModelT]` for
+# Cython 3.3.1.
+CatalogModelT = TypeVar("CatalogModelT")
 TOKENRHYTHM_PUBLIC_CATALOG_URL = "https://tokenrhythm.studio/api/models"
 TOKENRHYTHM_API_BASE_URL = "https://tokenrhythm.studio/v1"
 _TOKENRHYTHM_OFFICIAL_API_HOST = "tokenrhythm.studio"
@@ -1118,7 +1123,7 @@ def _redact_catalog_fetch_text(value: str, *, api_key: str) -> str:
     return redacted.replace(api_key, "***") if api_key else redacted
 
 
-async def _fetch_tokenrhythm_catalog[CatalogModelT](
+async def _fetch_tokenrhythm_catalog(
     url: str,
     *,
     headers: dict[str, str],

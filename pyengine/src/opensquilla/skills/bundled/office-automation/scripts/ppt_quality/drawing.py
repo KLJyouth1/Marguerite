@@ -133,12 +133,33 @@ def _add_chart(slide: Any, element: Element) -> None:
         chart.legend.font.size = Pt(10)
     chart.font.size = Pt(10)
     chart.font.name = element.font_family
+    if element.meta.get("chart_ink"):
+        chart.font.color.rgb = _rgb(element.meta["chart_ink"])
+        chart.category_axis.tick_labels.font.color.rgb = _rgb(element.meta["chart_ink"])
+        chart.value_axis.tick_labels.font.color.rgb = _rgb(element.meta["chart_ink"])
     for series, definition in zip(chart.series, element.meta["series"], strict=True):
         color = _rgb(definition.get("color", "#2E75B6"))
         series.format.fill.solid()
         series.format.fill.fore_color.rgb = color
         series.format.line.color.rgb = color
+    if element.meta.get("data_labels"):
+        plot = chart.plots[0]
+        plot.has_data_labels = True
+        plot.gap_width = int(element.meta.get("gap_width") or 60)
+        labels = plot.data_labels
+        labels.font.size = Pt(10)
+        labels.font.bold = True
+        labels.font.color.rgb = _rgb(element.meta.get("chart_ink") or "#17233D")
+        labels.number_format = str(element.meta.get("number_format") or "General")
+        labels.number_format_is_linked = False
     chart.value_axis.has_major_gridlines = False
+    values = [float(value) for definition in element.meta["series"] for value in definition["values"]]
+    if values and all(value.is_integer() for value in values) and max(values) <= 12:
+        chart.value_axis.minimum_scale = 0
+        chart.value_axis.maximum_scale = max(values) + 1
+        chart.value_axis.major_unit = 1 if max(values) <= 6 else 2
+        chart.value_axis.tick_labels.number_format = "0"
+        chart.value_axis.tick_labels.number_format_is_linked = False
     chart.value_axis.tick_labels.font.size = Pt(10)
     chart.category_axis.tick_labels.font.size = Pt(10)
 

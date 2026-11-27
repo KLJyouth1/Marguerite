@@ -1,10 +1,12 @@
+# ruff: noqa: UP040
+# Cython 3.3.1 原生编译不接受 PEP 695 `type` 别名，本模块保留 TypeAlias 写法。
 """Typed JSON-line messages exchanged with the OpenTUI footer host."""
 
 from __future__ import annotations
 
 import json
 from dataclasses import asdict, dataclass, is_dataclass
-from typing import Any
+from typing import Any, TypeAlias
 
 OPENTUI_SCREEN_MODE = "alternate-screen"
 
@@ -330,7 +332,7 @@ class HostThemeSelected:
     name: str
 
 
-type HostToPythonMessage = (
+HostToPythonMessage: TypeAlias = (
     HostReady
     | HostInputSubmit
     | HostInputCancel

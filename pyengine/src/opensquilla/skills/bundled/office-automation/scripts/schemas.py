@@ -128,6 +128,33 @@ class PptQualityCreateRequest(RequestBase):
     timeout_seconds: float = Field(default=120.0, gt=0, le=120)
 
 
+class PptBuildRequest(RequestBase):
+    operation: Literal["ppt_build"]
+    outline: dict[str, Any] | None = None
+    outline_path: str | None = Field(default=None, min_length=1, max_length=4096)
+    output_path: str = Field(min_length=1, max_length=4096)
+    allow_overwrite: bool = False
+    render: bool = True
+    check: bool = True
+    strict: bool = True
+    timeout_seconds: float = Field(default=120.0, gt=0, le=120)
+
+    @field_validator("outline")
+    @classmethod
+    def outline_must_be_object(cls, outline: dict[str, Any] | None) -> dict[str, Any] | None:
+        if outline is not None and not isinstance(outline.get("slides"), list):
+            raise ValueError("outline.slides must be a list")
+        return outline
+
+
+class PptCheckRequest(RequestBase):
+    operation: Literal["ppt_check"]
+    input_path: str = Field(min_length=1, max_length=4096)
+    output_dir: str | None = Field(default=None, min_length=1, max_length=4096)
+    render: bool = True
+    timeout_seconds: float = Field(default=120.0, gt=0, le=120)
+
+
 REQUEST_MODELS: dict[str, type[BaseModel]] = {
     "word_read": WordReadRequest,
     "word_fill": WordFillRequest,
@@ -142,6 +169,8 @@ REQUEST_MODELS: dict[str, type[BaseModel]] = {
     "excel_export_pdf": ComExportRequest,
     "ppt_export_pdf": ComExportRequest,
     "ppt_quality_create": PptQualityCreateRequest,
+    "ppt_build": PptBuildRequest,
+    "ppt_check": PptCheckRequest,
 }
 
 DANGEROUS_FORMULA = re.compile(

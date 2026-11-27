@@ -663,12 +663,47 @@ def list_provider_names() -> tuple[str, ...]:
     return tuple(spec.provider_id for spec in list_provider_specs())
 
 
+#: Prefix the Rust gateway uses for operator-defined endpoints
+#: (``gateway/custom_providers.rs::PROVIDER_ID_PREFIX``). These ids are valid at
+#: runtime but are not literal registry keys.
+CUSTOM_RUNTIME_PROVIDER_PREFIX = "customcp_"
+
+
+def _custom_runtime_spec(provider_id: str) -> ProviderSpec:
+    """Build the spec for a repo-generated ``customcp_*`` provider id.
+
+    Why this exists (measured 2026-11-11): a saved custom endpoint is stored as
+    ``provider="customcp_<slug>"`` by the Rust gateway. Every Python lookup then
+    raised ``UnknownProviderError`` — the turn died with no error event and no
+    terminal frame, so the UI looked hung. Those ids speak exactly the same
+    protocol as ``custom`` / ``custom_anthropic``; mapping them here fixes the
+    whole chain (build, probe, routing) in one place instead of teaching every
+    caller about the prefix.
+    """
+
+    anthropic = provider_id.endswith("_anthropic")
+    return _spec(
+        provider_id,
+        "anthropic" if anthropic else "openai_compat",
+        "anthropic" if anthropic else "openai",
+        "CUSTOM_ANTHROPIC_API_KEY" if anthropic else "CUSTOM_LLM_API_KEY",
+        required_fields=frozenset({"model", "base_url"}),
+        failure_family="anthropic" if anthropic else "openai_compat",
+        auth_header_style="bearer",
+    )
+
+
 def get_provider_spec(provider_id: str) -> ProviderSpec:
     """Return a provider spec or raise an actionable unknown-provider error."""
 
     try:
         return _PROVIDER_SPECS[provider_id]
     except KeyError as exc:
+        normalized = provider_id.strip().lower()
+        if normalized.startswith(CUSTOM_RUNTIME_PROVIDER_PREFIX):
+            spec = _custom_runtime_spec(normalized)
+            _register(spec)
+            return spec
         available = ", ".join(list_provider_names())
         raise UnknownProviderError(
             f"Unknown provider '{provider_id}'. Available: {available}"

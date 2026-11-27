@@ -6,6 +6,8 @@ import os
 from collections.abc import Mapping
 from typing import Any
 
+from opensquilla.edition import is_internal_edition
+
 NETWORK_OBSERVABILITY_DISABLED_ENV = (
     "OPENSQUILLA_PRIVACY_DISABLE_NETWORK_OBSERVABILITY"
 )
@@ -34,7 +36,16 @@ def network_observability_disabled(
     config: Any | None = None,
     env: Mapping[str, str | None] | None = None,
 ) -> bool:
-    """Return whether passive telemetry/update network checks are disabled."""
+    """Return whether passive telemetry/update network checks are disabled.
+
+    An internal build is disabled by construction: the decision is baked into
+    the artifact at packaging time, so a launcher cannot switch observability on
+    by omitting environment variables. The env switches below remain as extra
+    opt-outs for public builds.
+    """
+
+    if is_internal_edition():
+        return True
     env_source = os.environ if env is None else env
     if any(_is_truthy(env_source.get(name)) for name in _DISABLE_ENV_VARS):
         return True
@@ -75,6 +86,9 @@ def provider_install_id_disabled(
     """
 
     env_source = os.environ if env is None else env
+    # Internal builds do not mint or send installation identifiers at all.
+    if is_internal_edition():
+        return True
     if any(
         _is_truthy(env_source.get(name))
         for name in _PROVIDER_INSTALL_ID_DISABLE_ENV_VARS

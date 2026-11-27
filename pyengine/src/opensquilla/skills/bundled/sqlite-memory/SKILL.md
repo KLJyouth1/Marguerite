@@ -1,6 +1,7 @@
 ---
 name: sqlite-memory
 description: "Store, search, update, export, and delete durable local agent memory in an explicit SQLite database with parameterized queries and source metadata. Use for SQLite Memory本地记忆、离线记忆库和可审计记忆管理."
+when_to_use: "durable local memory in SQLite"
 provenance:
   origin: opensquilla-original
   license: Apache-2.0

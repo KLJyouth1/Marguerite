@@ -1,3 +1,5 @@
+# ruff: noqa: UP040
+# Cython 3.3.1 原生编译不接受 PEP 695 `type` 别名，本模块保留 TypeAlias 写法。
 """Structured events emitted by the TUI backend runtime."""
 
 from __future__ import annotations
@@ -5,7 +7,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any
+from typing import Any, TypeAlias
 
 from opensquilla.cli.tui.backend.domain_events import (
     KIND_DONE,
@@ -75,4 +77,4 @@ class TuiEvent:
     metadata: dict[str, Any] = field(default_factory=dict)
 
 
-type TuiEventSink = Callable[[TuiEvent], None]
+TuiEventSink: TypeAlias = Callable[[TuiEvent], None]

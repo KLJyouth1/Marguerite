@@ -16,6 +16,7 @@ from typing import Any, Protocol, cast
 
 import structlog
 
+from opensquilla.engine import model_rewrite_gate
 from opensquilla.engine.pipeline import TurnContext
 from opensquilla.engine.pricing import lookup_price
 from opensquilla.engine.routing import (
@@ -1022,6 +1023,55 @@ def _apply_provider_mismatch_veto(
     return rebound, thinking_mode, prompt_policy
 
 
+def _gate_target_provider(ctx: TurnContext, tiers: dict, tier_name: str) -> str:
+    """本轮改写后真正承接请求的 provider。
+
+    跨 provider 档位（``cross_provider_tiers`` 打开且档位声明了 provider）由该
+    provider 承接；其余情况（默认 route 策略）仍由主 provider 承接——此时档位
+    模型会跑在主 provider 的凭证上，正因如此才必须用主 provider 的清单校验。
+    """
+    router_cfg = getattr(ctx.config, "squilla_router", None) if ctx.config else None
+    tier_provider = str((tiers.get(tier_name) or {}).get("provider") or "").strip()
+    if tier_provider and bool(getattr(router_cfg, "cross_provider_tiers", False)):
+        return tier_provider
+    return str(getattr(getattr(ctx.config, "llm", None), "provider", "") or "")
+
+
+async def _adopt_routed_model(
+    ctx: TurnContext,
+    tiers: dict,
+    tier_name: str,
+    model: str,
+) -> tuple[str, str]:
+    """按目标 provider 的 ``/models`` 清单决定是否真的采用档位模型。
+
+    返回 ``(实际写回的模型, 被拒原因)``。被拒时模型保持原值、原因非空；调用方跳过
+    ``_flag_tier_provider_mismatch`` 并写 ``routed_provider_blocked``，复用既有的
+    「不切 provider、保留主部署」兜底分支——否则会拿主模型去跑外 provider 的凭证。
+    """
+    provider = _gate_target_provider(ctx, tiers, tier_name)
+    active_provider = str(getattr(getattr(ctx.config, "llm", None), "provider", "") or "")
+    # 顺手预热主 provider：后续 ``apply_model_override`` / 回退 realign 是同步写点，
+    # 只查缓存；同轮先把清单放进缓存，它们才不会一律按「取不到」拒绝。
+    for candidate in dict.fromkeys(p for p in (active_provider, provider) if p):
+        await model_rewrite_gate.ensure_listing(
+            config=ctx.config,
+            provider=candidate,
+            model=model,
+            session_key=ctx.session_key,
+        )
+    kept = model_rewrite_gate.gate_and_record(
+        turn_metadata=ctx.metadata,
+        provider=provider,
+        model_id=model,
+        original=ctx.model,
+    )
+    if kept != model:
+        rejected = ctx.metadata.get("model_rewrite_rejected") or {}
+        return kept, str(rejected.get("reason") or "catalog_rejected")
+    return kept, ""
+
+
 def _apply_controller(
     ctx: TurnContext,
     router_cfg: object,
@@ -1125,10 +1175,19 @@ async def apply_squilla_router(ctx: TurnContext) -> TurnContext:
         # observe rollout so multimodal requests do not remain on a text tier.
         routing_applied = True
         ctx.metadata["baseline_model"] = ctx.model
+        rejected_reason = ""
         if routing_applied:
-            ctx.model = decision.model
+            ctx.model, rejected_reason = await _adopt_routed_model(
+                ctx,
+                tiers,
+                decision.tier,
+                decision.model,
+            )
         ctx.metadata["routed_tier"] = decision.tier
-        ctx.metadata["routed_model"] = decision.model
+        ctx.metadata["routed_model"] = ctx.model if routing_applied else decision.model
+        if rejected_reason:
+            ctx.metadata["routed_provider_blocked"] = rejected_reason
+            ctx.metadata["routed_provider_fallback_reason"] = rejected_reason
         ctx.metadata["routing_applied"] = routing_applied
         ctx.metadata["rollout_phase"] = rollout_phase
         ctx.metadata["applied_model"] = ctx.model
@@ -1143,15 +1202,18 @@ async def apply_squilla_router(ctx: TurnContext) -> TurnContext:
                 int(getattr(router_cfg, "vision_history_lookback_turns", 8) or 1),
             )
         ctx.metadata["route_max_history_turns"] = history_turns
-        ctx.metadata.update(_compute_savings(decision.model, tiers))
+        if not rejected_reason:
+            ctx.metadata.update(_compute_savings(decision.model, tiers))
         # Record the image tier's provider (and assess cross-provider/mismatch)
         # like the hold and classify paths — without this, a vision tier that
         # declares provider=X never executes the cross-provider switch and no
-        # mismatch telemetry is emitted.
-        _flag_tier_provider_mismatch(ctx, tiers, decision.tier, routing_applied=True)
+        # mismatch telemetry is emitted. A catalog-rejected rewrite keeps the
+        # primary deployment and must not record a foreign routed_provider.
+        if not rejected_reason:
+            _flag_tier_provider_mismatch(ctx, tiers, decision.tier, routing_applied=True)
         _record_thinking_metadata(ctx, router_cfg, image_tiers[tier_name])
         stage_router_decision(ctx, decision=decision)
-        log.debug("squilla_router.image_routed", tier=decision.tier, model=decision.model)
+        log.debug("squilla_router.image_routed", tier=decision.tier, model=ctx.model)
         return ctx
 
     # Empty-text guard for the ML text classifier: only reached for non-image
@@ -1383,10 +1445,19 @@ async def apply_squilla_router(ctx: TurnContext) -> TurnContext:
         prompt_policy,
         routing_applied=routing_applied,
     )
+    rejected_reason = ""
     if routing_applied:
-        ctx.model = decision.model
+        ctx.model, rejected_reason = await _adopt_routed_model(
+            ctx,
+            tiers,
+            decision.tier,
+            decision.model,
+        )
     ctx.metadata["routed_tier"] = decision.tier
-    ctx.metadata["routed_model"] = decision.model
+    ctx.metadata["routed_model"] = ctx.model if routing_applied else decision.model
+    if rejected_reason:
+        ctx.metadata["routed_provider_blocked"] = rejected_reason
+        ctx.metadata["routed_provider_fallback_reason"] = rejected_reason
     ctx.metadata["routing_applied"] = routing_applied
     ctx.metadata["rollout_phase"] = rollout_phase
     ctx.metadata["applied_model"] = ctx.model
@@ -1396,8 +1467,9 @@ async def apply_squilla_router(ctx: TurnContext) -> TurnContext:
         decision.tier,
         tiers,
     )
-    ctx.metadata.update(_compute_savings(decision.model, tiers))
-    _flag_tier_provider_mismatch(ctx, tiers, decision.tier, routing_applied=routing_applied)
+    if not rejected_reason:
+        ctx.metadata.update(_compute_savings(decision.model, tiers))
+        _flag_tier_provider_mismatch(ctx, tiers, decision.tier, routing_applied=routing_applied)
 
     context_states = ctx.metadata.get("session_context_states") or ctx.metadata.get(
         "active_context_states"

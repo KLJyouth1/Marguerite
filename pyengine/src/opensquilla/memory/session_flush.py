@@ -1397,7 +1397,21 @@ def _receipt_audit_kwargs(
 
 
 def _parse_memory_save_result(text: str) -> _MemorySaveResult | None:
-    match = _SAVED_PATH_RE.match(text.strip())
+    raw = text.strip()
+    if raw.startswith("{"):
+        try:
+            payload = json.loads(raw)
+        except json.JSONDecodeError:
+            payload = None
+        if isinstance(payload, dict):
+            path = str(payload.get("path") or "").strip()
+            if path:
+                return _MemorySaveResult(
+                    path=path,
+                    chunk_count=_coerce_int(payload.get("chunks", 0)),
+                    integrity_status=str(payload.get("integrity") or "unverified"),
+                )
+    match = _SAVED_PATH_RE.match(raw)
     if not match:
         return None
     status = match.group("integrity") or "unverified"

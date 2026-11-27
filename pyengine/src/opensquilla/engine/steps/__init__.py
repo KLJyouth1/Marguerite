@@ -8,6 +8,7 @@ from opensquilla.engine.steps.meta_command import meta_command_launch
 from opensquilla.engine.steps.meta_resolution import meta_resolution
 from opensquilla.engine.steps.prompt_cache import apply_prompt_cache
 from opensquilla.engine.steps.reasoning_hint_observer import observe_reasoning_hint
+from opensquilla.engine.steps.recall_memory import recall_memory
 from opensquilla.engine.steps.resolve_model import resolve_model
 from opensquilla.engine.steps.skills_filter import filter_skills
 from opensquilla.engine.steps.vision_followup_gate import apply_vision_followup_gate
@@ -31,5 +32,6 @@ __all__ = [
     "meta_command_launch",
     "meta_resolution",
     "observe_reasoning_hint",
+    "recall_memory",
     "resolve_model",
 ]
