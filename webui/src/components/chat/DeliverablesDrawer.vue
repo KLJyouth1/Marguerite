@@ -56,8 +56,8 @@
                   :size="26"
                 />
               </span>
-              <span class="deliv-tile__name">{{ artifactFileTitle(artifact) }}</span>
-              <span class="deliv-tile__meta">{{ artifactFileSubtitle(artifact) }}</span>
+              <span class="deliv-tile__name" :title="artifactFileTitle(artifact)">{{ artifactFileTitle(artifact) }}</span>
+              <span class="deliv-tile__meta" :title="artifactFileSubtitle(artifact)">{{ artifactFileSubtitle(artifact) }}</span>
             </button>
           </li>
         </ul>
@@ -75,7 +75,7 @@
     >
       <div class="deliv-preview__panel" :class="{ 'deliv-preview__panel--media': isVisual(active) }">
         <header class="deliv-preview__head">
-          <span class="deliv-preview__title">{{ artifactFileTitle(active) }}</span>
+          <span class="deliv-preview__title" :title="artifactFileTitle(active)">{{ artifactFileTitle(active) }}</span>
           <button
             ref="previewCloseBtn"
             type="button"

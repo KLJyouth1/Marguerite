@@ -94,6 +94,8 @@ async function mountPanel(options: {
     return {}
   })
   const rpc = {
+    state: 'connected',
+    isConnected: true,
     waitForConnection: vi.fn(async () => {}),
     supportsMethod: vi.fn((method: string) => methods.includes(method)),
     markMethodUnavailable: vi.fn(),
@@ -184,7 +186,7 @@ describe('CrossProjectMemoryPanel', () => {
   it('feature-gates old gateways without calling unavailable methods', async () => {
     const call = vi.fn(async () => ({}))
     const { el } = await mountPanel({ methods: [], call })
-    await waitForText(el, 'Cross-project memory unavailable')
+    await waitForText(el, 'Cross-project memory interface unavailable')
     expect(call).not.toHaveBeenCalled()
   })
 

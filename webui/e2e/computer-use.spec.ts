@@ -16,8 +16,10 @@ test.describe('Computer Use（/control/computer-use）', () => {
   })
 
   test('动作表覆盖三层能力，且视觉定位入口存在', async ({ page }) => {
-    // 18 个既有动作 + 新增的 locate（此前前端没有 grounding 入口，网关能力走不到）
-    await expect(page.locator('.cu-btn')).toHaveCount(19)
+    // 20 个动作按钮逐一对应网关 `computer_use.action` 契约中的真实分支
+    // （见 core/src/tools/computer_use.rs 的 action 枚举：含 app_cli/perceive/
+    // locate/key_state/idle_time 等）。数量与后端能力一一对齐，不得有前端孤儿按钮。
+    await expect(page.locator('.cu-btn')).toHaveCount(20)
     await expect(page.getByTestId('cu-action-locate')).toBeVisible()
   })
 
@@ -88,13 +90,33 @@ test.describe('Computer Use（/control/computer-use）', () => {
     await page.getByTestId('cu-description').fill('任务栏')
     await page.getByTestId('cu-execute').click()
     const output = page.getByTestId('cu-output')
-    await expect(output).not.toHaveText(/运行中/, { timeout: 20000 })
+    const grounding = page.getByTestId('cu-grounding')
+    const unavailable = page.getByTestId('cu-vision-unavailable')
+    // 必须先等这次 locate 落到终态再清空：只看「运行中」消失会在在途响应尚未
+    // 返回时提前放行，迟到的响应会在清空之后把提示重新渲染出来（2026-11-18
+    // 流水线实测 cu-vision-unavailable 读到 1）。终态 = grounding / 诚实不可用
+    // 提示 / 引擎降级或失败文案，三者其一。
+    await expect.poll(async () => {
+      const text = (await output.textContent()) ?? ''
+      return (await grounding.count()) > 0
+        || (await unavailable.count()) > 0
+        || /定位成功|视觉降级|失败|Failed/.test(text)
+    }, { timeout: 40000, message: 'locate 未落到终态就清空' }).toBe(true)
+
+    // 清空的判据必须是「真的换了文案」这一正向事实：只断言「运行中/定位成功
+    // 不在了」对任何其它文案（含迟到的失败/降级文案）都会通过，测不出清空失效。
+    const terminalText = ((await output.textContent()) ?? '').trim()
+    expect(terminalText.length).toBeGreaterThan(0)
 
     await page.getByTestId('cu-clear').click()
+    await expect.poll(async () => ((await output.textContent()) ?? '').trim(), {
+      timeout: 10000,
+      message: '清空后输出仍是清空前的终态文案',
+    }).not.toBe(terminalText)
     // 空态文案随界面语言（en / zh-Hans 两种最可能命中，其余语言不做硬断言）
     await expect(output).not.toHaveText(/运行中|Running/)
     await expect(output).not.toHaveText(/定位成功|Locate result/)
-    await expect(page.getByTestId('cu-grounding')).toHaveCount(0)
-    await expect(page.getByTestId('cu-vision-unavailable')).toHaveCount(0)
+    await expect(grounding).toHaveCount(0)
+    await expect(unavailable).toHaveCount(0)
   })
 })

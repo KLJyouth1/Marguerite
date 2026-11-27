@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { installDesktopBridge } from './desktopBridge'
+import { detectDesktop, installDesktopBridge, invokeDesktop } from './desktopBridge'
 import { detectPlatformId } from './capabilities'
 
 interface Bridge {
@@ -30,6 +30,65 @@ afterEach(() => {
   delete (window as unknown as { MargueriteDesktop?: unknown }).MargueriteDesktop
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+})
+
+describe('detectDesktop / invokeDesktop（唯一判据）', () => {
+  it('reports unavailable outside any desktop API', () => {
+    expect(detectDesktop()).toEqual({
+      available: false,
+      runtime: 'none',
+      capabilities: { invoke: false, events: false, windows: false },
+    })
+    expect(() => invokeDesktop('sidecar_status')).toThrow('desktop bridge unavailable')
+  })
+
+  it('detects __TAURI__.core.invoke and forwards command + args', async () => {
+    const invoke = vi.fn(async () => ({ ok: true }))
+    ;(window as unknown as { __TAURI__?: unknown }).__TAURI__ = { core: { invoke } }
+
+    expect(detectDesktop()).toMatchObject({
+      available: true,
+      runtime: 'tauri',
+      capabilities: { invoke: true },
+    })
+    await expect(invokeDesktop('license_status', { deviceCode: 'd-1' }))
+      .resolves.toEqual({ ok: true })
+    expect(invoke).toHaveBeenCalledWith('license_status', { deviceCode: 'd-1' })
+  })
+
+  it('detects the legacy __TAURI__.invoke shape', async () => {
+    const invoke = vi.fn(async () => null)
+    ;(window as unknown as { __TAURI__?: unknown }).__TAURI__ = { invoke }
+
+    expect(detectDesktop().capabilities.invoke).toBe(true)
+    await invokeDesktop('sidecar_status')
+    // 无参数命令只转发一个实参：Tauri 的签名是 `invoke(cmd, args?)`，
+    // 多塞一个 undefined 会让按参数断言的调用方（单测 / 埋点包装）看到幻影实参。
+    expect(invoke).toHaveBeenCalledWith('sidecar_status')
+  })
+
+  it('detects window.MargueriteDesktop.invoke', async () => {
+    const invoke = vi.fn(async () => 'picked')
+    ;(window as unknown as { MargueriteDesktop?: unknown }).MargueriteDesktop = { invoke }
+
+    expect(detectDesktop()).toMatchObject({
+      available: true,
+      runtime: 'tauri',
+      capabilities: { invoke: true },
+    })
+    await expect(invokeDesktop('plugin:dialog|open')).resolves.toBe('picked')
+  })
+
+  it('keeps a fixed priority when both APIs exist (native __TAURI__ wins)', async () => {
+    const coreInvoke = vi.fn(async () => 'core')
+    const bridgeInvoke = vi.fn(async () => 'bridge')
+    ;(window as unknown as { __TAURI__?: unknown }).__TAURI__ = { core: { invoke: coreInvoke } }
+    ;(window as unknown as { MargueriteDesktop?: unknown }).MargueriteDesktop = { invoke: bridgeInvoke }
+
+    await expect(invokeDesktop('sidecar_status')).resolves.toBe('core')
+    expect(coreInvoke).toHaveBeenCalledTimes(1)
+    expect(bridgeInvoke).not.toHaveBeenCalled()
+  })
 })
 
 describe('installDesktopBridge', () => {

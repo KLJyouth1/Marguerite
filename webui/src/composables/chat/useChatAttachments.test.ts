@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { effectScope, nextTick, ref } from 'vue'
 
 import { useChatAttachments } from './useChatAttachments'
 import type { Attachment } from '@/types/chat'
@@ -502,5 +503,92 @@ describe('useChatAttachments', () => {
       expect.stringContaining('Upload failed for refresh-fails.pdf: HTTP 503 unavailable'),
       { tone: 'danger' },
     )
+  })
+
+  it('refreshes a staged upload whose response carried no expires_at', async () => {
+    // 旧侧车/字段漂移时 expires_at 缺失；旧实现视为「永不过期」→ 把旧 uuid
+    // 发上去，网关 404，用户只看到「模型说没有这个文件」。缺失即刷新。
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(successfulUploadResponse('file-old'))
+      .mockResolvedValueOnce(successfulUploadResponse('file-new'))
+    vi.stubGlobal('fetch', fetchMock)
+    const attachments = useChatAttachments()
+
+    await attachments.addAttachment(stagedPdf('deck.pdf'))
+    await flushUpload()
+    expect(attachments.pendingAttachments.value[0]).toMatchObject({ file_uuid: 'file-old' })
+
+    const ready = await attachments.prepareAttachmentsForSend()
+
+    expect(ready).toBe(true)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(attachments.pendingAttachments.value[0]).toMatchObject({ file_uuid: 'file-new' })
+  })
+
+  it('does not re-upload a staged attachment that is still far from expiry', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        file_uuid: 'file-fresh',
+        expires_at: Date.now() / 1000 + 600,
+        ttl_seconds: 600,
+      }),
+      text: async () => '',
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const attachments = useChatAttachments()
+
+    await attachments.addAttachment(stagedPdf('fresh.pdf'))
+    await flushUpload()
+    const ready = await attachments.prepareAttachmentsForSend()
+
+    expect(ready).toBe(true)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps pending attachments across an unmount when the session key is stable', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ file_uuid: 'file-draft' }),
+      text: async () => '',
+    }))
+    const sessionKey = ref('agent:main:webchat:composer-route-draft')
+
+    const first = effectScope()
+    let before!: ReturnType<typeof useChatAttachments>
+    first.run(() => { before = useChatAttachments({ sessionKey }) })
+    await before.addAttachment(stagedPdf('keep-me.pdf'))
+    await flushUpload()
+    expect(before.pendingAttachments.value).toHaveLength(1)
+    first.stop()
+
+    const second = effectScope()
+    let after!: ReturnType<typeof useChatAttachments>
+    second.run(() => { after = useChatAttachments({ sessionKey }) })
+    expect(after.pendingAttachments.value.map(item => item.name)).toEqual(['keep-me.pdf'])
+    second.stop()
+  })
+
+  it('does not leak a cached draft into a different session key', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ file_uuid: 'file-scope' }),
+      text: async () => '',
+    }))
+    const sessionKey = ref('agent:main:webchat:composer-route-a')
+
+    const scope = effectScope()
+    let attachments!: ReturnType<typeof useChatAttachments>
+    scope.run(() => { attachments = useChatAttachments({ sessionKey }) })
+    await attachments.addAttachment(stagedPdf('only-a.pdf'))
+    await flushUpload()
+
+    sessionKey.value = 'agent:main:webchat:composer-route-b'
+    await nextTick()
+    expect(attachments.pendingAttachments.value).toHaveLength(0)
+    scope.stop()
   })
 })

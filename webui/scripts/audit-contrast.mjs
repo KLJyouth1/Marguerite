@@ -56,6 +56,10 @@ const PAIRS = [
   ['text', 'bg-surface', 4.5, '正文/卡片'],
   ['text-muted', 'bg-surface', 4.5, '次要文字/卡片'],
   ['text-dim', 'bg-surface', 4.5, '弱化文字/卡片'],
+  // 弱文本不只出现在白卡面上：页面底与次级卡面同样承载 12px 说明文字。
+  // 这两组此前不在表里，于是 #74757B on #F7F7F8 (4.29:1) 一直是隐形的。
+  ['text-dim', 'bg', 4.5, '弱化文字/底色'],
+  ['text-dim', 'bg-surface-2', 4.5, '弱化文字/次级卡面'],
   ['accent', 'bg', 3.0, '强调色/底色（非文本）'],
   ['accent-foreground', 'accent', 4.5, '强调按钮文字'],
   ['danger', 'bg-surface', 4.5, '危险文字/卡片'],

@@ -636,7 +636,7 @@ onMounted(() => {
 
 .tactics-issues {
   margin: 10px 0 0;
-  padding-left: 18px;
+  padding-left: var(--sp-4);
   font-size: var(--fs-xs);
   color: var(--accent);
 }
@@ -714,7 +714,7 @@ onMounted(() => {
   flex-direction: column;
   gap: 6px;
   margin: 6px 0 0;
-  padding-left: 18px;
+  padding-left: var(--sp-4);
   font-size: var(--fs-xs);
 }
 

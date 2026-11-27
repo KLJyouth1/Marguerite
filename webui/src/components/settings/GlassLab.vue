@@ -91,7 +91,7 @@ function onReset(): void {
   background: var(--bg-elevated);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
-  padding: 16px 18px;
+  padding: 16px var(--sp-4);
   display: flex;
   flex-direction: column;
   gap: 14px;

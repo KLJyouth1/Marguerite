@@ -381,7 +381,7 @@ function onAction(action: 'continue' | 'defaults' | 'dismiss') {
 
 .meta-preflight-list {
   margin: 0;
-  padding-left: 18px;
+  padding-left: var(--sp-4);
   color: var(--text-muted);
   line-height: 1.55;
 }

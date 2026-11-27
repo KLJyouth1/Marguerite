@@ -66,7 +66,7 @@
               :class="{ 'is-active': action.id === packs.state.value.activeActionId }"
               :data-testid="`pack-action-${action.id}`"
               @click="packs.selectAction(action.id)"
-            >{{ t(action.labelKey) }}</button>
+            >{{ action.labelKey ? t(action.labelKey) : action.label }}</button>
           </div>
 
           <!-- 为什么选这个包（可解释记录） -->
@@ -91,10 +91,15 @@
             </p>
           </details>
 
-          <!-- 参数（schema 驱动，不手写表单） -->
-          <div class="pack-params">
+          <!-- 参数（schema 驱动，不手写表单）；办公包换成专属工作台 -->
+          <OfficeWorkbench
+            v-if="isOffice"
+            :session-key="currentSessionKey"
+          />
+
+          <div v-else class="pack-params">
             <label v-for="field in packs.activePack.value.params" :key="field.key" class="pack-field">
-              <span class="pack-field__label">{{ t(field.labelKey) }}</span>
+              <span class="pack-field__label">{{ field.labelKey ? t(field.labelKey) : field.label }}</span>
               <select
                 v-if="field.type === 'select'"
                 class="control-input"
@@ -125,7 +130,7 @@
             </label>
           </div>
 
-          <div class="pack-run-row">
+          <div v-if="!isOffice" class="pack-run-row">
             <button
               type="button"
               class="btn btn--primary"
@@ -140,8 +145,8 @@
             </span>
           </div>
 
-          <!-- 运行结果 / 预览 -->
-          <section v-if="result" class="pack-result" data-testid="pack-result">
+          <!-- 运行结果 / 预览（办公包在自己的工作台里渲染结果） -->
+          <section v-if="result && !isOffice" class="pack-result" data-testid="pack-result">
             <p v-if="result.degraded" class="pack-degraded" data-testid="pack-degraded">
               {{ t('packs.panel.degraded', { reason: t(packs.activePack.value.degradation.reasonKey) }) }}
             </p>
@@ -234,6 +239,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
+import OfficeWorkbench from '@/capabilities/packs/OfficeWorkbench.vue'
 import { useCapabilityPacks } from '@/capabilities/packs/store'
 import { findPack } from '@/capabilities/packs/registry'
 import type { PackFile } from '@/capabilities/packs/store'
@@ -248,6 +254,8 @@ const { t } = useI18n()
 const { pushToast } = useToasts()
 const packs = useCapabilityPacks()
 const result = computed(() => packs.state.value.result)
+/** 办公文档包走专属工作台（模板选择/内容填写/结构预览/生成/打开目录）。 */
+const isOffice = computed(() => packs.activePack.value.id === 'office-docs')
 
 /** 结果里的可播放/可下载文件 → 产物形状（id 驱动鉴权 URL，不拼裸链）。 */
 function toArtifact(file: PackFile): ArtifactPayload {

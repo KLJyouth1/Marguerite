@@ -6,7 +6,6 @@
       'chat-composer--new-landing': isNewLanding,
       'chat-composer--collapsed': collapsed,
       'chat-composer--floating': floating,
-      'chat-composer--docked': !floating,
       'chat-composer--mobile-more': mobileMoreOpen,
     }"
   >
@@ -34,28 +33,42 @@
             </button>
           </div>
         </div>
-        <div class="chat-context-status-row">
+        <div
+          class="chat-context-status-row"
+          :class="{ 'chat-context-status-row--quiet': !contextStatusAlert }"
+        >
           <ChatContextMeter
             :status="contextStatus ?? null"
             :capability="capability ?? null"
             :busy="contextWindowBusy"
             @activate-window="emit('activateContextWindow', $event)"
           />
-          <!-- 缓存指标复用上下文条：不新增页面/入口，展开即见三量纲。 -->
-          <button
-            type="button"
-            class="chat-context-cache-toggle"
-            :aria-expanded="cacheOpen"
-            @click="toggleCacheMetrics"
-          >{{ t('chat.cacheStrip.toggle') }}</button>
-        </div>
-        <div v-if="cacheOpen" class="chat-context-cache-detail">
-          <CacheStrip
-            :coverage-pct="cacheMetrics.coveragePct"
-            :request-hit-rate-pct="cacheMetrics.requestHitRatePct"
-            :client-hit-rate-pct="cacheMetrics.clientHitRatePct"
-            :legacy="cacheMetrics.legacy"
-          />
+          <!-- 缓存指标复用上下文条：不新增页面/入口，明细收进角标弹层，默认收起。 -->
+          <div class="chat-settings-anchor chat-context-cache-anchor">
+            <button
+              type="button"
+              class="chat-context-cache-toggle"
+              :aria-expanded="cacheOpen"
+              @click="toggleCacheMetrics"
+            >{{ t('chat.cacheStrip.toggle') }}</button>
+            <div
+              v-if="cacheOpen"
+              class="chat-context-cache-detail"
+              role="dialog"
+              :aria-label="t('chat.cacheStrip.toggle')"
+            >
+              <CacheStrip
+                :coverage-pct="cacheMetrics.coveragePct"
+                :request-hit-rate-pct="cacheMetrics.requestHitRatePct"
+                :client-hit-rate-pct="cacheMetrics.clientHitRatePct"
+                :client-hit-rate-no-sample="cacheMetrics.clientHitRateNoSample"
+                :client-lookups="cacheMetrics.clientLookups"
+                :client-hits="cacheMetrics.clientHits"
+                :legacy="cacheMetrics.legacy"
+                :ledger="contextStatus?.budget_ledger ?? null"
+              />
+            </div>
+          </div>
         </div>
         <ComposerReferenceChips
           :references="contextRefs"
@@ -64,7 +77,12 @@
           @remove-attachment="emit('removeAttachment', $event)"
           @retry-attachment="emit('retryAttachment', $event)"
         />
-        <ChatContextAutoStatus :status="contextStatus?.auto_1m ?? null" :ledger="contextStatus?.budget_ledger ?? null" />
+        <!-- 新会话落地页还没有本轮估算，这一行只会显示「… · 等待本轮估算」的开发期占位，
+             对用户没有信息量；有会话且有真实状态（`auto_1m`）之后再显示。 -->
+        <ChatContextAutoStatus
+          v-if="!isNewLanding && contextStatus?.auto_1m"
+          :status="contextStatus?.auto_1m ?? null"
+        />
         <!-- 输入框上方上下文条：工作区 / 分支 / 工作位置（Codex 式胶囊） -->
         <ChatComposerContextBar
           v-if="!collapsed"
@@ -143,7 +161,8 @@
             @compositionend="onCompositionEnd"
             @pointerdown="emit('expand')"
             @pointerup="syncSelection"
-            @focus="emit('expand')"
+            @focus="onTextareaFocus"
+            @blur="onTextareaBlur"
           />
           <ComposerMentionPopover
             v-if="mentionQuery !== null || referenceCategory !== null"
@@ -166,7 +185,7 @@
             <!-- <480px 抽屉：默认只留输入框 + 发送键，附件 / @上下文 / 语音收进「更多」。 -->
             <button
               type="button"
-              class="btn btn--icon btn--ghost chat-mobile-quick"
+              class="btn btn--icon btn--ghost chat-mobile-quick chat-composer-inline-action"
               data-testid="composer-mobile-attach"
               v-tip="t('chat.attachFiles')"
               :aria-label="t('chat.attachFiles')"
@@ -176,13 +195,28 @@
             </button>
             <button
               type="button"
-              class="btn btn--icon btn--ghost chat-mobile-quick"
+              class="btn btn--icon btn--ghost chat-mobile-quick chat-composer-inline-action"
               data-testid="composer-mobile-context"
               v-tip="t('chat.composerAffordance.context')"
               :aria-label="t('chat.composerAffordance.context')"
               @click="openReferencePicker('all')"
             >
               <span class="chat-mobile-quick__at" aria-hidden="true">@</span>
+            </button>
+            <!-- 能力托盘：把编排 / 团队 / 蜂群 / 模式 / 能力 / 缓存 / 上下文明细收进浮层，
+                 常驻只留附件、@、模型、发送。⌘ 为唯一开关。 -->
+            <button
+              type="button"
+              class="btn btn--icon btn--ghost chat-composer-tray-toggle"
+              :class="{ 'is-active': trayOpen }"
+              v-tip="t('chat.composer.capabilityTray')"
+              :aria-label="t('chat.composer.capabilityTray')"
+              aria-haspopup="dialog"
+              :aria-expanded="trayOpen ? 'true' : 'false'"
+              data-testid="composer-capability-tray"
+              @click="trayOpen = !trayOpen"
+            >
+              <span class="chat-composer-tray-toggle__glyph" aria-hidden="true">⌘</span>
             </button>
             <button
               type="button"
@@ -216,6 +250,14 @@
             >
               <Icon name="listTree" :size="17" />
             </button>
+            <div
+              class="chat-composer-tray"
+              :class="{ 'is-open': trayOpen }"
+              role="dialog"
+              :aria-label="t('chat.composer.capabilityTray')"
+              :aria-hidden="trayOpen ? 'false' : 'true'"
+              data-testid="composer-capability-tray-panel"
+            >
             <ChatComposerPresets
               v-if="showPresets"
               :run-mode-locked="runModeLocked"
@@ -302,6 +344,36 @@
               @set-approval-bypass="emit('setApprovalBypass', $event)"
               @set-model-routing-mode="emit('setModelRoutingMode', $event)"
             />
+            <!-- 模式聚合（compactModes=true 时启用）：智能体 / 团队 / 蜂群 / 能力
+                 四个入口原本是四个并排图标按钮；现收进一枚「编排」浮层，
+                 按钮与各自的弹层原样保留在浮层里（能力不减，只减常驻按钮）。 -->
+            <div
+              v-if="props.orchestration"
+              ref="modeClusterEl"
+              class="chat-mode-cluster"
+              :class="{
+                'chat-mode-cluster--compact': compactModes,
+                'is-open': compactModes && modeClusterOpen,
+              }"
+            >
+              <button
+                v-if="compactModes"
+                type="button"
+                class="btn btn--ghost chat-mode-cluster__trigger"
+                :class="{ 'is-active': modeClusterOpen }"
+                v-tip="t('chat.composer.modeCluster')"
+                :aria-label="t('chat.composer.modeCluster')"
+                aria-haspopup="dialog"
+                :aria-expanded="modeClusterOpen ? 'true' : 'false'"
+                data-testid="composer-mode-cluster"
+                @click="modeClusterOpen = !modeClusterOpen"
+              >
+                <Icon name="mode" :size="17" />
+                <span class="chat-mode-cluster__label">{{ t('chat.composer.modeCluster') }}</span>
+                <span v-if="activeModeCount > 0" class="chat-mode-cluster__badge">{{ activeModeCount }}</span>
+                <Icon name="chevronDown" :size="12" aria-hidden="true" />
+              </button>
+              <div class="chat-mode-cluster__body">
             <div v-if="props.orchestration" ref="agentPanelAnchorEl" class="chat-settings-anchor">
               <button
                 type="button"
@@ -328,7 +400,27 @@
                 @update:agents="applyAgents"
               />
             </div>
-            <div v-if="props.orchestration" ref="teamPanelAnchorEl" class="chat-settings-anchor">
+            <div v-if="props.orchestration" class="chat-settings-anchor">
+              <button
+                type="button"
+                class="chat-delivery-squad"
+                :class="{ 'is-active': hasDeliverySquad }"
+                :aria-pressed="hasDeliverySquad ? 'true' : 'false'"
+                :aria-label="hasDeliverySquad
+                  ? t('chat.orchestration.deliverySquadOn')
+                  : t('chat.orchestration.deliverySquadOff')"
+                :title="hasDeliverySquad
+                  ? t('chat.orchestration.deliverySquadOn')
+                  : t('chat.orchestration.deliverySquadOff')"
+                data-testid="chat-delivery-squad"
+                @click="toggleDeliverySquad"
+              >
+                <Icon name="agents" :size="15" />
+                <span class="chat-delivery-squad__label">{{ t('chat.orchestration.deliverySquad') }}</span>
+                <Icon v-if="hasDeliverySquad" name="check" :size="12" />
+              </button>
+            </div>
+            <div v-if="props.orchestration" ref="teamPanelAnchorEl" class="chat-settings-anchor" @keydown.esc="closeTeamPanel">
               <button
                 type="button"
                 class="btn btn--icon btn--ghost chat-orch-btn"
@@ -394,6 +486,8 @@
                 @update:open="modePanelOpen = $event"
                 @update:capabilities="applyCapabilities"
               />
+            </div>
+              </div>
             </div>
             <div ref="moreActionsAnchorEl" class="chat-settings-anchor">
               <button
@@ -477,6 +571,22 @@
                 </button>
               </div>
             </div>
+            <div class="chat-effort-slot">
+              <ChatEffortSlider
+                :model-value="effort"
+                :disabled="runModeLocked"
+                :routing-on="modelRoutingMode !== 'off'"
+                :applies-next-turn="isStreaming"
+                :reasoning-active="isStreaming && effort !== 'off'"
+                :capability="capability"
+                :auto-upgrade="effortAutoUpgrade"
+                :auto-upgrade-origin="effortOrigin"
+                @update:model-value="emit('setEffort', $event)"
+                @update:auto-upgrade="emit('setEffortAutoUpgrade', $event)"
+                @reset-auto="emit('resetEffort')"
+              />
+            </div>
+            </div>
           </div>
           <div class="chat-input-actions chat-input-actions--right">
             <ChatModelPicker
@@ -489,18 +599,6 @@
               :effort-wire-hint="effortWireHint"
               @set-effort="emit('setEffort', $event)"
               @activate-window="emit('activateContextWindow', $event)"
-            />
-            <ChatEffortSlider
-              :model-value="effort"
-              :disabled="runModeLocked"
-              :routing-on="modelRoutingMode !== 'off'"
-              :applies-next-turn="isStreaming"
-              :reasoning-active="isStreaming && effort !== 'off'"
-              :capability="capability"
-              :auto-upgrade="effortAutoUpgrade"
-              :auto-upgrade-origin="effortOrigin"
-              @update:model-value="emit('setEffort', $event)"
-              @update:auto-upgrade="emit('setEffortAutoUpgrade', $event)"
             />
             <button
               type="button"
@@ -536,27 +634,33 @@
                 v-tip="sendBlockedMessage || sendButtonTitle"
                 :aria-label="replanActive ? t('chat.plan.reviseSend') : t('chat.send')"
                 :aria-describedby="sendBlockedMessage ? 'chat-composer-send-status' : undefined"
-                :disabled="Boolean(sendBlockedMessage) || inputDisabled"
+                :disabled="Boolean(sendBlockedMessage) || inputDisabled || !hasSendContent"
                 @click="submitFromButton"
               >
                 <Icon name="arrowUp" :size="17" />
               </button>
             </Transition>
           </div>
-          <!-- 推理档是否真的发到了 provider：上一轮的真实回显，避免「档位是玩具」。
-               仅在有结果时出现，且不打断底栏布局。 -->
-          <p
-            v-if="effortWireHint"
-            class="chat-effort-wire-hint"
-            data-testid="chat-effort-wire-hint"
-          >{{ effortWireHint }}</p>
-          <!-- 键位语义只在该输入面板获得焦点时出现：不抢焦点，也不在阅读时占位。 -->
-          <p class="chat-composer-keyhint" aria-hidden="true">
+          <!-- 键位语义只在输入框获得焦点且内容为空时出现：不抢焦点，也不在阅读时占位。 -->
+          <p v-if="showKeyHint" v-show="trayOpen" class="chat-composer-keyhint" aria-hidden="true">
             {{ t('chat.composer.keyHint') }}
           </p>
           </div>
         </div>
       </div>
+      <!-- 推理档是否真的落到了 provider：只承接用户能据以行动的回显。
+           「模型不在支持名单」配一个换模型出口；参数注入明细（field=value）
+           属于系统行为，不能把内部字段名摊在面向用户的输入区。 -->
+      <p v-if="composerWireHint" class="chat-composer-wire-hint">
+        <span>{{ composerWireHint }}</span>
+        <button
+          v-if="effortWireUnsupported"
+          type="button"
+          class="chat-composer-wire-hint__action"
+          data-testid="composer-wire-hint-action"
+          @click="openModelPicker()"
+        >{{ t('chat.effort.wireUnsupportedAction') }}</button>
+      </p>
       <div v-if="sendBlockedMessage" class="chat-collapse-region">
         <p
           id="chat-composer-send-status"
@@ -564,6 +668,7 @@
           role="status"
           aria-live="polite"
           aria-atomic="true"
+          :title="sendBlockedDetail || undefined"
         >{{ sendBlockedMessage }}</p>
       </div>
       <div class="chat-collapse-region chat-collapse-region--disclaimer">
@@ -640,6 +745,7 @@ import type { CollaborationMode } from '@/types/plans'
 import type { PromptCacheKeepaliveStatus } from '@/types/promptCacheKeepalive'
 import type { WorkspaceGitSummary } from '@/composables/sessions/useWorkspaceStatus'
 import { useActiveMode } from '@/composables/useActiveMode'
+import { hasOpenDialogLayer } from '@/composables/useDialogA11y'
 
 interface ChatComposerExpose {
   composerElement: () => HTMLElement | null
@@ -661,6 +767,8 @@ const props = withDefaults(defineProps<{
   placeholder: string
   sendButtonTitle: string
   sendBlockedMessage?: string
+  /** 发送被拦的原始原因（引用 id / 错误码）：只进 tooltip，不写进面向用户的句子。 */
+  sendBlockedDetail?: string
   inputDisabled?: boolean
   runMode: SandboxRunMode
   allowedRunModes: SandboxRunMode[]
@@ -684,6 +792,8 @@ const props = withDefaults(defineProps<{
    * 空串表示没有可回显的结果；父级 ChatView 计算，composer 只负责展示。
    */
   effortWireHint?: string
+  /** 回显是否属于「模型不在后端支持名单」：只有这一种需要可执行出口（换模型）。 */
+  effortWireUnsupported?: boolean
   codingModeEnabled?: boolean
   codingModeSettingsBusy?: boolean
   voiceBusy: boolean
@@ -727,6 +837,11 @@ const props = withDefaults(defineProps<{
   floating?: boolean
 /** D-02：在底栏渲染 3×3 模式选择胶囊（仅 ChatView 开启）。 */
   showPresets?: boolean
+  /**
+   * 模式聚合：把智能体 / 团队 / 蜂群 / 能力四个入口收进一枚「编排」浮层。
+   * 默认 false —— 直接挂载 ChatComposer 的既有测试与嵌入方仍看到四个按钮。
+   */
+  compactModes?: boolean
   /** P2·E：对话编排状态。form 非 single 时，父级把当前输入提交给 orchestrate.run。 */
   orchestration?: OrchestrationState
 }>(), {
@@ -742,11 +857,13 @@ const props = withDefaults(defineProps<{
   effortAutoUpgrade: true,
   effortOrigin: 'unset',
   effortWireHint: '',
+  effortWireUnsupported: false,
   inputDisabled: false,
   safeSetupAvailable: false,
   floating: false,
   contextWindowBusy: false,
   showPresets: false,
+  compactModes: false,
 })
 
 const emit = defineEmits<{
@@ -763,6 +880,8 @@ const emit = defineEmits<{
   setModelRoutingMode: [mode: ModelRoutingMode]
   setEffort: [level: EffortLevel]
   setEffortAutoUpgrade: [enabled: boolean]
+  /** 「跟随任务」：清掉本会话钉死的档位，交回按任务自动分层。 */
+  resetEffort: []
   /** 输入框窗口胶囊：把当前会话上下文上限写到模型声明的最大值。 */
   activateContextWindow: [tokens: number]
   setCodingModeEnabled: [enabled: boolean]
@@ -795,6 +914,20 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
+/**
+ * 输入区下方的推理档回显：只承接用户能据以行动的信息。
+ *
+ * `model.effort.last` 的注入明细在各语言文案里都带 `{field}={value}`
+ * （如 `Injected reasoning_effort=low ...` / `已向 … 注入 reasoning_effort=low`），
+ * 这类参数注入属于系统行为，不能把内部字段名摊在面向用户的输入区。
+ */
+const composerWireHint = computed(() => {
+  const hint = (props.effortWireHint || '').trim()
+  if (!hint) return ''
+  if (/[a-z0-9_.]+=/i.test(hint) || /\binjected\b/i.test(hint)) return ''
+  return hint
+})
+
 // 缓存指标：展开时才拉取，避免每次挂载都多打一个 RPC；展开后随用量刷新。
 const { metrics: cacheMetrics, load: loadCacheMetrics } = useCacheMetrics()
 const cacheOpen = ref(false)
@@ -813,6 +946,15 @@ const inputText = defineModel<string>({ required: true })
 const selectionStart = defineModel<number>('selectionStart', { default: 0 })
 const composerEl = ref<HTMLElement | null>(null)
 const textareaEl = ref<HTMLTextAreaElement | null>(null)
+// 输入框自身焦点：键位提示只跟它走（不跟 popover / 按钮的 focus-within 混同）。
+const textareaFocused = ref(false)
+function onTextareaFocus() {
+  textareaFocused.value = true
+  emit('expand')
+}
+function onTextareaBlur() {
+  textareaFocused.value = false
+}
 const fileInputEl = ref<HTMLInputElement | null>(null)
 const modelPickerRef = ref<InstanceType<typeof ChatModelPicker> | null>(null)
 // 附加项目多选弹窗的开合是纯 UI 状态；附加项目集合本身由 ChatView 单例持有。
@@ -859,6 +1001,18 @@ const agentPanelAnchorEl = ref<HTMLElement | null>(null)
 const teamPanelAnchorEl = ref<HTMLElement | null>(null)
 const swarmPanelAnchorEl = ref<HTMLElement | null>(null)
 const modePanelAnchorEl = ref<HTMLElement | null>(null)
+// 模式聚合浮层（compactModes=true 时渲染）：把上面四个入口收进一枚按钮。
+const modeClusterEl = ref<HTMLElement | null>(null)
+const modeClusterOpen = ref(false)
+/** 已启用的编排入口数：只用来在触发按钮上给一个轻量角标，0 时不显示。 */
+const activeModeCount = computed(() => {
+  const o = props.orchestration
+  if (!o) return 0
+  return (o.agents?.length ? 1 : 0)
+    + (o.teams?.length ? 1 : 0)
+    + (o.swarmOn ? 1 : 0)
+    + (o.modeKey && o.modeKey !== 'standard_doit' ? 1 : 0)
+})
 // P3 打通：模式矩阵 ↔ 编排面板共享同一全局 3×3 状态源（activeUserMode）。
 const { activeUserMode } = useActiveMode()
 
@@ -953,12 +1107,36 @@ const contextRefs = useContextRefs()
 function removeRef(kind: string, id: string) {
   removeContextRef(kind, id)
 }
-/** 空输入且可交互时才提示「/ 命令」「@ 上下文」等入口（与 + 菜单同源）。 */
+/** 教学 chip 只服务「空会话」首次输入：进入既有对话后不再占用输入区。 */
 const showAffordanceChips = computed(() =>
-  inputText.value.trim() === ''
+  props.isNewLanding
+  && inputText.value.trim() === ''
   && !props.inputDisabled
   && !props.isStreaming,
 )
+
+/** 键位提示只在输入框获得焦点且内容为空时出现，避免常驻噪声。 */
+const showKeyHint = computed(() =>
+  textareaFocused.value
+  && inputText.value.trim() === ''
+  && !props.inputDisabled
+  && !props.isStreaming,
+)
+
+/** 上下文条告警态：tier 非 normal；未下发 tier 时退回压力与首档阈值比较。 */
+const contextStatusAlert = computed(() => {
+  const status = props.contextStatus
+  if (!status) return false
+  const tier = String(status.tier ?? '').trim()
+  if (tier) return tier !== 'normal'
+  const pressure = Number(status.pressure)
+  if (!Number.isFinite(pressure)) return false
+  const ladder = Array.isArray(status.ladder)
+    ? status.ladder.map((value) => Number(value)).filter((value) => Number.isFinite(value) && value > 0)
+    : []
+  const watchThreshold = ladder[0] ?? 0.6
+  return pressure >= watchThreshold
+})
 
 /* 上下文条上的运行模式胶囊：显示当前模式，点击切到另一种允许模式。
    与底部 RunModePanel 共用同一个 emit，不产生第二套写入路径。 */
@@ -1007,11 +1185,14 @@ const addMenuAnchorEl = ref<HTMLElement | null>(null)
 const moreActionsAnchorEl = ref<HTMLElement | null>(null)
 /** <480px 的「更多」抽屉：默认收起，只保留输入框与发送键。 */
 const mobileMoreOpen = ref(false)
+// 能力托盘：常驻输入区只留 附件 / @ / 模型 / 发送，其余收进 ⌘ 浮层。
+const trayOpen = ref(false)
 watch(() => props.collapsed, (collapsed) => {
   if (collapsed) mobileMoreOpen.value = false
 })
 
-const anyPopoverOpen = computed(() => activePopover.value !== null)
+const anyPopoverOpen = computed(() =>
+  activePopover.value !== null || (props.compactModes && modeClusterOpen.value))
 
 // 「@」候选与输入区浮层互斥：单槽状态，直接清空即可。
 watch(mentionQuery, (q) => {
@@ -1054,6 +1235,9 @@ function closeOpenPopoversFromOutside(event: PointerEvent) {
   if (modePanelOpen.value && !eventInsideRoot(event, modePanelAnchorEl.value)) {
     modePanelOpen.value = false
   }
+  if (modeClusterOpen.value && !eventInsideRoot(event, modeClusterEl.value)) {
+    modeClusterOpen.value = false
+  }
 }
 
 watch(anyPopoverOpen, (open) => {
@@ -1083,6 +1267,7 @@ function closeAllPopovers() {
   activePopover.value = null
   mentionQuery.value = null
   referenceCategory.value = null
+  modeClusterOpen.value = false
 }
 
 /// 发送按钮：先收起所有浮层再提交。
@@ -1177,6 +1362,13 @@ function toggleAgentPanel() {
 function toggleTeamPanel() {
   togglePopover('team')
 }
+function closeTeamPanel(event: KeyboardEvent) {
+  if (!teamPanelOpen.value || hasOpenDialogLayer() || event.isComposing || event.keyCode === 229) return
+  event.preventDefault()
+  event.stopPropagation()
+  teamPanelOpen.value = false
+  teamPanelAnchorEl.value?.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')?.focus()
+}
 function toggleSwarmPanel() {
   togglePopover('swarm')
 }
@@ -1200,6 +1392,19 @@ function applyAgents(agents: string[]) {
     patch.form = 'single'
   }
   applyOrchestration(patch)
+}
+
+const hasDeliverySquad = computed(() =>
+  (props.orchestration?.teams ?? []).includes('delivery_squad'),
+)
+
+/** One-click summon used by the "交付团" chip; the picker remains the full control. */
+function toggleDeliverySquad() {
+  const current = props.orchestration?.teams ?? []
+  const next = current.includes('delivery_squad')
+    ? current.filter(id => id !== 'delivery_squad')
+    : [...current, 'delivery_squad'].slice(0, 8)
+  applyTeams(next)
 }
 
 /** 团队多选：点已选项 = 取消；至少选一个后按「是否含专家团」推导 team/expert。 */
@@ -1673,6 +1878,17 @@ defineExpose<ChatComposerExpose>({
   min-height: 30px;
   padding: var(--sp-2) var(--sp-3) 0;
 }
+/* 无告警时把上下文条压成单行并降低视觉权重；告警态沿用完整展示。 */
+.chat-context-status-row--quiet {
+  flex-wrap: nowrap;
+  min-height: 22px;
+  padding-top: var(--sp-1);
+  opacity: 0.72;
+}
+.chat-context-status-row--quiet:hover,
+.chat-context-status-row--quiet:focus-within {
+  opacity: 1;
+}
 .chat-context-status-row .context-auto-status {
   flex: 1 1 260px;
 }
@@ -1680,9 +1896,15 @@ defineExpose<ChatComposerExpose>({
   flex: 0 0 auto;
 }
 
-/* 缓存指标是上下文条的展开区：默认收起，展开后独占一行，避免挤占主输入。 */
+/* 缓存指标收起为角标，明细在浮层里展开：默认不占输入区高度。 */
+.chat-context-cache-anchor {
+  flex: 0 0 auto;
+}
 .chat-context-cache-toggle {
   flex: 0 0 auto;
+  /* 实测 66×23：23px 高低于 24px 触控下限。min-height 抬到 24，
+     视觉高度不变的地方由内部 line-height 吸收。 */
+  min-height: 24px;
   padding: 2px 8px;
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
@@ -1701,7 +1923,16 @@ defineExpose<ChatComposerExpose>({
   border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
 }
 .chat-context-cache-detail {
-  padding: var(--sp-1) var(--sp-3) 0;
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 40;
+  width: min(360px, calc(100vw - 32px));
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated, var(--bg-surface));
+  box-shadow: var(--shadow-xl);
 }
 
 /* Glass is opt-in. ChatComposer is also reused outside ChatView, where an
@@ -1934,13 +2165,35 @@ defineExpose<ChatComposerExpose>({
   }
 }
 
-/* 上一轮推理参数的真实回显：一行安静的小字，失败/不支持时由文案本身承担解释。 */
-.chat-effort-wire-hint {
-  margin: 2px 0 0;
+/* 上一轮推理参数的真实回显：在输入面板之外单独一行，不占输入区预算。 */
+.chat-composer-wire-hint {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 6px;
+  margin: 4px 0 0;
   color: var(--text-dim);
   font-size: var(--fs-2xs);
   line-height: 1.4;
   text-align: right;
+}
+.chat-composer-wire-hint__action {
+  flex: 0 0 auto;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-xs);
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.chat-composer-wire-hint__action:hover {
+  color: var(--text);
+}
+.chat-composer-wire-hint__action:focus-visible {
+  outline: 0;
+  box-shadow: var(--focus-ring);
 }
 
 .chat-input-actions--left {
@@ -1954,9 +2207,137 @@ defineExpose<ChatComposerExpose>({
   margin-left: auto;
 }
 
+/* 推理档滑杆常驻可见；只收窄其外层包裹，把横向空间让回输入框。 */
+.chat-effort-slot {
+  display: inline-flex;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.chat-effort-slot :deep(.effort-picker__trigger) {
+  padding-inline: 6px;
+  gap: 4px;
+}
+
 .chat-settings-anchor {
   position: relative;
   display: inline-flex;
+}
+
+/* ── 模式聚合（compactModes=true）───────────────────────────────────────
+   默认 `display: contents`：不生成盒子，内部的四个 anchor 与既有布局完全
+   一致（直接挂载 ChatComposer 的调用方/测试不受影响）。
+   紧凑模式下收成一枚触发按钮，点开才在**上方**展开原按钮组；按钮组本身
+   仍在 DOM 里（display: none 时不进 Tab 序），能力不减。 */
+.chat-mode-cluster {
+  display: contents;
+}
+
+.chat-mode-cluster--compact {
+  position: relative;
+  display: inline-flex;
+}
+
+.chat-mode-cluster--compact .chat-mode-cluster__body {
+  display: none;
+}
+
+.chat-mode-cluster--compact.is-open .chat-mode-cluster__body {
+  position: absolute;
+  bottom: calc(100% + var(--sp-2));
+  left: 0;
+  z-index: var(--layer-popover, 40);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1);
+  max-width: min(320px, calc(100vw - 32px));
+  padding: var(--sp-1) var(--sp-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-md);
+}
+
+.chat-mode-cluster__trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+
+.chat-mode-cluster__trigger:hover,
+.chat-mode-cluster__trigger:focus-visible,
+.chat-mode-cluster__trigger.is-active {
+  outline: 0;
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.chat-mode-cluster__trigger:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.chat-mode-cluster__label {
+  white-space: nowrap;
+}
+
+.chat-mode-cluster__badge {
+  min-width: 15px;
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+  font-size: var(--fs-2xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-mode-cluster--compact.is-open .chat-mode-cluster__body {
+    animation: none;
+  }
+}
+
+/* 固定 704px 内容列内保持单排；完整含义由 aria-label/title 提供。 */
+.chat-delivery-squad {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--fs-2xs);
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--dur-fast), border-color var(--dur-fast), background var(--dur-fast);
+}
+.chat-delivery-squad__label {
+  display: none;
+}
+.chat-delivery-squad:hover {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+.chat-delivery-squad.is-active {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
 /* 「生成图片/视频」面板：与「+」菜单同一锚点，向上展开；内容超长时内部滚动。 */
@@ -2521,6 +2902,124 @@ defineExpose<ChatComposerExpose>({
 @media (hover: none) {
   .chat-run-mode-lock-tip {
     display: none;
+  }
+}
+
+/* ── 常驻轻量输入区：附件 / @ / 模型 / 发送 + ⌘ 能力托盘 ───────────────── */
+/* 复用手机快捷按钮作为桌面常驻的附件与 @，避免新增一套重复入口。 */
+.chat-composer-inline-action.chat-mobile-quick {
+  display: inline-flex;
+}
+
+.chat-composer-tray-toggle__glyph {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  line-height: 1;
+}
+
+.chat-composer-tray-toggle.is-active {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+}
+
+/* 能力托盘：覆盖式浮层，从输入区上沿浮起；transform + opacity 过渡。 */
+.chat-composer-tray {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: var(--layer-popover, 40);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-modal);
+  background: color-mix(in srgb, var(--bg-elevated) 88%, transparent);
+  backdrop-filter: blur(24px) saturate(1.4);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  box-shadow: var(--shadow-lg);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(8px) scale(.98);
+  transform-origin: bottom left;
+  transition:
+    opacity var(--dur-enter) var(--ease-out),
+    transform var(--dur-enter) var(--ease-out),
+    visibility 0s linear var(--dur-enter);
+}
+
+.chat-composer-tray.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: none;
+  transition-delay: 0s;
+}
+
+.chat-composer-tray .chat-effort-slot {
+  margin-left: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-composer-tray {
+    transition: none;
+  }
+}
+
+/* 桌面/平板：输入区收成单行胶囊。手机（<768）保持原有抽屉式布局。 */
+@media (min-width: 768px) {
+  .chat-input-panel {
+    --composer-radius: 999px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    padding: 6px 10px;
+  }
+
+  /* 状态/上下文/引用等辅助行仍各占一行，只有输入行参与胶囊。 */
+  .chat-input-panel > *:not(.chat-input-wrap):not(.chat-input-actions):not(.chat-composer-keyhint):not(.chat-composer-tray) {
+    flex: 0 0 100%;
+  }
+
+  .chat-input-footer {
+    display: contents;
+  }
+
+  .chat-input-wrap {
+    order: 2;
+    flex: 1 1 200px;
+    min-width: 120px;
+  }
+
+  .chat-input-actions--left {
+    order: 1;
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    gap: 2px;
+  }
+
+  .chat-input-actions--right {
+    order: 3;
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    align-items: center;
+    margin-left: auto;
+  }
+
+  .chat-textarea,
+  .chat-composer--new-landing .chat-textarea {
+    min-height: 24px;
+    max-height: 66px;
+    padding: 10px 6px;
+  }
+
+  /* 新会话落地页也收成胶囊，而不是 168px 的大输入框。 */
+  .chat-composer--new-landing .chat-input-panel {
+    min-height: 0;
+    border-radius: 999px;
   }
 }
 </style>

@@ -3,6 +3,7 @@ import i18n from '@/i18n'
 import { useRpcStore } from '@/stores/rpc'
 import { useRequest } from '@/composables/useRequest'
 import { useToasts } from '@/composables/useToasts'
+import { errorSummary } from '@/lib/describeError'
 import type { CronJob } from '@/types/cron'
 import { humanCountdown, humanTime } from '@/utils/cron/time'
 import { wasCronFinishNotified } from '@/utils/cron/notifications'
@@ -150,7 +151,12 @@ export function useCronJobs() {
   async function recoverAfterConnectionRecycle(): Promise<void> {
     try {
       await rpc.waitForConnection(10_000)
-      await refresh()
+      const result = await refresh()
+      // `refresh()` 来自 useRpcCall：失败时内部已吞错并写入 `error`，返回 null，
+      // 不会抛异常。旧实现无条件弹「已自动刷新」，等于把一次失败的刷新说成成功。
+      if (result === null || error.value) {
+        throw new Error(error.value || 'cron.list failed')
+      }
       pushToast(t('cronSkills.jobs.toastConnectionRecovered'), { tone: 'info' })
     } catch {
       pushToast(t('cronSkills.jobs.toastConnectionRetry'), { tone: 'warn' })
@@ -170,13 +176,34 @@ export function useCronJobs() {
     }
   }
 
+  /**
+   * 网关按调用方声明的 `agentId` 校验提醒归属（`cron.run` / `cron.update` /
+   * `cron.remove` 同一口径），而 `cron.list` 会把 bot 所属提醒一并列出。
+   * 不声明条目自身的归属，这类提醒在界面上就会「删不掉 / 停不掉 / 触发不了」。
+   */
+  function jobAgentId(id: string): string | undefined {
+    return jobs.value.find(j => j.id === id)?.agentId
+  }
+
   async function toggleJob(job: CronJob) {
     try {
-      await rpc.call('cron.update', { id: job.id, enabled: !job.enabled })
+      const agentId = job.agentId ?? jobAgentId(job.id)
+      const res = await rpc.call<{
+        ok?: boolean
+        enabled?: boolean
+        error?: string | { code?: string; message?: string }
+      }>('cron.update', agentId ? { id: job.id, enabled: !job.enabled, agentId } : { id: job.id, enabled: !job.enabled })
+      // 后端显式失败时不得弹「已暂停 / 已恢复」：`cron.update` 的暂停是「删行」，
+      // 恢复不存在的提醒会回 `cron.resume_unavailable`，界面必须说真话。
+      if (res?.ok === false) {
+        const reason = cronRunErrorText(res.error) || t('cronSkills.jobs.errorUnknown')
+        pushToast(t('cronSkills.jobs.toastUpdateFailed', { error: reason }), { tone: 'danger' })
+        return
+      }
       pushToast(job.enabled ? t('cronSkills.jobs.toastPaused') : t('cronSkills.jobs.toastResumed'), { tone: 'ok' })
       void refresh()
     } catch (err) {
-      pushToast(t('cronSkills.jobs.toastUpdateFailed', { error: err instanceof Error ? err.message : String(err) }), { tone: 'danger' })
+      pushToast(t('cronSkills.jobs.toastUpdateFailed', { error: errorSummary(err) }), { tone: 'danger' })
     }
   }
 
@@ -184,20 +211,55 @@ export function useCronJobs() {
     return runningJobIds.value.has(id)
   }
 
+  /** `cron.run` 的失败原因有两种形状：字符串，或网关返回的 `{code,message}` 对象。 */
+  function cronRunErrorText(error: unknown): string {
+    if (!error) return ''
+    if (typeof error === 'string') return error
+    if (typeof error === 'object') {
+      const e = error as { code?: unknown; message?: unknown }
+      if (typeof e.message === 'string' && e.message) return e.message
+      if (typeof e.code === 'string' && e.code) return e.code
+    }
+    return ''
+  }
+
   async function runJob(id: string) {
     runningJobIds.value = new Set(runningJobIds.value).add(id)
     try {
-      const res = await rpc.call<{ runId?: string; reply?: string; error?: string }>('cron.run', { id })
-      if (!res?.runId || !wasCronFinishNotified(res.runId)) {
-        if (res?.error) pushToast(t('cronSkills.jobs.toastRunFailed', { error: res.error }), { tone: 'danger' })
-        else pushToast(res?.reply ? t('cronSkills.jobs.toastRunComplete', { reply: res.reply.substring(0, 120) }) : t('cronSkills.jobs.toastTriggered'), { tone: 'ok' })
+      const agentId = jobAgentId(id)
+      const res = await rpc.call<{
+        ok?: boolean
+        runId?: string
+        reply?: string
+        delivered?: boolean
+        error?: string | { code?: string; message?: string }
+      }>('cron.run', agentId ? { id, agentId } : { id })
+      // 网关显式失败必须显示真实原因。此前这里只认字符串 `res.error`，
+      // 而 Rust 网关的错误是 `{code,message}` 对象 → 落到 else 分支弹
+      // 「任务已触发」，界面替后端继续撒谎。
+      if (res?.ok === false) {
+        const reason = cronRunErrorText(res.error) || t('cronSkills.jobs.errorUnknown')
+        pushToast(t('cronSkills.jobs.toastRunFailed', { error: reason }), { tone: 'danger' })
+        return
       }
+      // 后台回执已单独弹过「完成 / 失败」，这里不重复。
+      if (res?.runId && wasCronFinishNotified(res.runId)) return
+      if (res?.reply) {
+        pushToast(t('cronSkills.jobs.toastRunComplete', { reply: res.reply.substring(0, 120) }), { tone: 'ok' })
+        return
+      }
+      // 只有真的拿到执行回执（runId / delivered）才说「已触发」。
+      if (res?.runId || res?.delivered) {
+        pushToast(t('cronSkills.jobs.toastTriggered'), { tone: 'ok' })
+        return
+      }
+      pushToast(t('cronSkills.jobs.toastRunFailed', { error: t('cronSkills.jobs.errorUnknown') }), { tone: 'danger' })
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
       if (isConnectionRecycleError(message)) {
         await recoverAfterConnectionRecycle()
       } else {
-        pushToast(t('cronSkills.jobs.toastRunFailed', { error: message }), { tone: 'danger' })
+        pushToast(t('cronSkills.jobs.toastRunFailed', { error: errorSummary(err) }), { tone: 'danger' })
       }
     } finally {
       const next = new Set(runningJobIds.value)
@@ -207,9 +269,25 @@ export function useCronJobs() {
   }
 
   async function removeJob(id: string) {
-    await rpc.call('cron.remove', { id })
-    pushToast(t('cronSkills.jobs.toastDeleted'), { tone: 'ok' })
-    void refresh()
+    const agentId = jobAgentId(id)
+    try {
+      const res = await rpc.call<{
+        ok?: boolean
+        error?: string | { code?: string; message?: string }
+      }>('cron.remove', agentId ? { id, agentId } : { id })
+      // 后端显式失败时不得弹「已删除」：`cron.remove` 现在会回
+      // `cron.agent_scope_conflict` / `cron.not_found` / `cron.cancel_failed`，
+      // 旧实现无条件弹成功，等于界面替后端撒谎。
+      if (res?.ok === false) {
+        const reason = cronRunErrorText(res.error) || t('cronSkills.jobs.errorUnknown')
+        pushToast(t('cronSkills.jobs.toastDeleteFailed', { error: reason }), { tone: 'danger' })
+        return
+      }
+      pushToast(t('cronSkills.jobs.toastDeleted'), { tone: 'ok' })
+      void refresh()
+    } catch (err) {
+      pushToast(t('cronSkills.jobs.toastDeleteFailed', { error: errorSummary(err) }), { tone: 'danger' })
+    }
   }
 
   // CronView is kept-alive (route meta.keepAlive), so the clock tick, the cron

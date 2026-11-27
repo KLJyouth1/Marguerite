@@ -5,12 +5,15 @@
   <Teleport to="body">
     <div
       v-if="open"
+      ref="menuEl"
       class="ctx-menu"
       role="menu"
+      tabindex="-1"
       data-testid="app-context-menu"
       :style="{ left: `${pos.x}px`, top: `${pos.y}px` }"
       @pointerdown.stop
       @contextmenu.prevent
+      @keydown="onMenuKeydown"
     >
       <button
         type="button"
@@ -55,7 +58,7 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 
@@ -65,6 +68,11 @@ const router = useRouter()
 const open = ref(false)
 const pos = reactive({ x: 0, y: 0 })
 const canCopy = ref(false)
+const menuEl = ref<HTMLElement | null>(null)
+let invokerEl: HTMLElement | null = null
+// 右键按下时浏览器会把焦点移到 body；pointerdown 捕获阶段先记住原焦点，
+// 否则关闭菜单后无处可还。
+let pendingInvoker: HTMLElement | null = null
 
 const MENU_W = 188
 const MENU_H = 172
@@ -75,8 +83,46 @@ function isEditable(target: EventTarget | null): boolean {
   return Boolean(el.closest('input, textarea, [contenteditable="true"], [contenteditable=""]'))
 }
 
-function close() {
+function menuItems(): HTMLElement[] {
+  return Array.from(menuEl.value?.querySelectorAll<HTMLElement>('.ctx-menu__item:not(:disabled)') ?? [])
+}
+
+function close(restoreFocus = true) {
+  const target = invokerEl
   open.value = false
+  invokerEl = null
+  if (restoreFocus && target && document.contains(target)) {
+    void nextTick(() => target.focus())
+  }
+}
+
+function onWindowBlur() {
+  if (open.value) close(false)
+}
+
+function onDocumentKeyDown(ev: KeyboardEvent) {
+  if (open.value && ev.key === 'Escape') {
+    ev.preventDefault()
+    close()
+  }
+}
+
+function onMenuKeydown(ev: KeyboardEvent) {
+  if (ev.key === 'Escape') {
+    ev.preventDefault()
+    close()
+    return
+  }
+  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(ev.key)) return
+  const items = menuItems()
+  if (!items.length) return
+  ev.preventDefault()
+  const index = items.indexOf(document.activeElement as HTMLElement)
+  let next = 0
+  if (ev.key === 'End') next = items.length - 1
+  else if (ev.key === 'ArrowDown') next = index < 0 || index === items.length - 1 ? 0 : index + 1
+  else if (ev.key === 'ArrowUp') next = index <= 0 ? items.length - 1 : index - 1
+  items[next]?.focus()
 }
 
 function onContextMenu(ev: MouseEvent) {
@@ -89,18 +135,22 @@ function onContextMenu(ev: MouseEvent) {
   canCopy.value = sel.trim().length > 0
   pos.x = Math.max(8, Math.min(ev.clientX, window.innerWidth - MENU_W - 8))
   pos.y = Math.max(8, Math.min(ev.clientY, window.innerHeight - MENU_H - 8))
+  invokerEl =
+    pendingInvoker ??
+    (document.activeElement instanceof HTMLElement ? document.activeElement : null)
+  pendingInvoker = null
   open.value = true
+  void nextTick(() => menuItems()[0]?.focus())
 }
 
 function onPointerDown(ev: PointerEvent) {
-  if (!open.value) return
+  if (!open.value) {
+    pendingInvoker = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    return
+  }
   const el = ev.target as HTMLElement | null
   if (el?.closest?.('[data-testid="app-context-menu"]')) return
   close()
-}
-
-function onKeyDown(ev: KeyboardEvent) {
-  if (ev.key === 'Escape') close()
 }
 
 async function copySelection() {
@@ -139,15 +189,15 @@ onMounted(() => {
   // `defaultPrevented` 决定要不要接管 —— 用捕获会抢在组件前面，把它们的菜单盖掉。
   document.addEventListener('contextmenu', onContextMenu)
   document.addEventListener('pointerdown', onPointerDown, true)
-  document.addEventListener('keydown', onKeyDown)
-  window.addEventListener('blur', close)
+  document.addEventListener('keydown', onDocumentKeyDown)
+  window.addEventListener('blur', onWindowBlur)
 })
 
 onBeforeUnmount(() => {
   document.removeEventListener('contextmenu', onContextMenu)
   document.removeEventListener('pointerdown', onPointerDown, true)
-  document.removeEventListener('keydown', onKeyDown)
-  window.removeEventListener('blur', close)
+  document.removeEventListener('keydown', onDocumentKeyDown)
+  window.removeEventListener('blur', onWindowBlur)
 })
 </script>
 
@@ -180,8 +230,9 @@ onBeforeUnmount(() => {
 }
 
 .ctx-menu__item:hover:not(:disabled),
-.ctx-menu__item:focus-visible {
+.ctx-menu__item:focus {
   background: var(--bg-hover, color-mix(in srgb, var(--accent) 12%, transparent));
+  box-shadow: var(--focus-ring);
   outline: none;
 }
 

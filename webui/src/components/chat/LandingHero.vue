@@ -9,11 +9,11 @@
         data-testid="landing-project"
       >
         <Icon name="folder" :size="12" aria-hidden="true" />
-        <span class="landing-hero__chip-text">{{ projectLabel }}</span>
+        <span class="landing-hero__chip-text" :title="projectLabel">{{ projectLabel }}</span>
       </span>
       <span v-if="branchLabel" class="landing-hero__chip" data-testid="landing-branch">
         <Icon name="gitBranch" :size="12" aria-hidden="true" />
-        <span class="landing-hero__chip-text">{{ branchLabel }}</span>
+        <span class="landing-hero__chip-text" :title="branchLabel">{{ branchLabel }}</span>
       </span>
       <!-- 模型选择器由 ChatView 注入：本组件保持纯展示，测试与文案改动不牵动 RPC。 -->
       <slot name="model" />
@@ -52,19 +52,19 @@ const branchLabel = computed(() => {
 <style scoped>
 .landing-hero {
   width: var(--landing-col, min(calc(100% - 48px), 45rem));
-  margin: 0 auto var(--sp-2);
+  margin: 0 auto var(--sp-1);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--sp-2);
+  gap: var(--sp-1);
   text-align: center;
   pointer-events: auto;
 }
 
 .landing-hero__title {
-  margin: var(--sp-2) 0 0;
+  margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(1.75rem, 1rem + 1.8vw, 2.25rem);
+  font-size: clamp(1.5rem, 0.9rem + 1vw, 1.75rem);
   font-weight: 600;
   letter-spacing: var(--track-display);
   color: var(--text);
@@ -131,6 +131,19 @@ const branchLabel = computed(() => {
   .landing-hero__subtitle,
   .landing-hero__context {
     animation: none;
+  }
+}
+
+/* 竖向空间紧张（≤860px 高的窗口）：副标题是氛围文案，不是操作入口。
+   保留它会让「标题 + 两行副标题 + 三列卡」超过输入区上方那 260–270px，
+   落地页再次需要滚动；这里先让副标题退场，保证一屏成立。 */
+@media (max-height: 860px) {
+  .landing-hero__subtitle {
+    display: none;
+  }
+
+  .landing-hero__context {
+    margin-top: 0;
   }
 }
 

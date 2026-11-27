@@ -73,7 +73,7 @@
       <div class="control-stat control-stat--static">
         <div class="control-stat__label">{{ t('sessions.overview.uptime') }}</div>
         <div class="control-stat__value control-stat__value--mono">{{ uptime }}</div>
-        <div class="control-stat__hint">{{ versionLine }}</div>
+        <div class="control-stat__hint overview-version-hint">{{ versionLine }}</div>
       </div>
     </section>
 
@@ -106,6 +106,26 @@
     <section id="overview-health" class="health-findings" :aria-label="t('sessions.overview.healthFindings')">
       <template v-if="healthLoading">
         <article class="health-empty control-card">{{ t('sessions.overview.loadingHealth') }}</article>
+      </template>
+      <!-- 失败态必须与「无发现项」区分：doctor.status 没跑通时不能显示
+           「未返回任何发现项」，那会被读成「检查过了，一切正常」。 -->
+      <template v-else-if="healthError">
+        <article
+          class="health-empty health-empty--error control-card"
+          role="alert"
+          :title="healthError.message"
+        >
+          <p class="health-empty__title">{{ t('sessions.overview.healthErrorTitle') }}</p>
+          <p class="health-empty__hint">{{ t('sessions.overview.healthErrorHint') }}</p>
+          <button
+            type="button"
+            class="btn btn--ghost health-empty__retry"
+            :disabled="healthLoading"
+            @click="loadHealth({ deep: true })"
+          >
+            {{ t('sessions.overview.healthRetry') }}
+          </button>
+        </article>
       </template>
       <template v-else-if="groupedFindings.length === 0">
         <article class="health-empty control-card">{{ t('sessions.overview.noFindings') }}</article>
@@ -303,7 +323,7 @@ const HIDDEN_EVIDENCE_KEYS = new Set(['restart_required', 'restartRequired'])
 const { data: statusData, refresh: refreshStatus } = useRequest<StatusData>(
   'status',
   undefined,
-  { errorLabel: 'Failed to load status', immediate: false },
+  { errorLabel: t('sessions.overview.statusLoadFailed'), immediate: false },
 )
 const usageData = ref<UsageData | null>(null)
 const usageSnapshot = ref<UsageSnapshot | null>(null)
@@ -611,7 +631,10 @@ async function loadHealth({ deep, silent = false }: HealthLoadOptions) {
   try {
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
-        await rpc.waitForConnection()
+        // 默认 30s 超时 × 2 次尝试 = 网关不可达时「检查中」要挂近一分钟才变红；
+        // 顶栏连接态此时已经显示「已断开」，健康卡片却还在转圈，读者无法判断是慢还是死。
+        // 6s + 一次重试约 12s 内收敛，失败态本身带「重试」按钮。
+        await rpc.waitForConnection(6_000)
         const response = await rpc.call<HealthReport>('doctor.status', { agentId: 'main', deep })
         // 双引擎形状归一化：Rust 内核答 `items + summary`，pyengine 侧车答 `findings`。
         // 总览页与医生页渲染同一份 findings 列表，只修医生页会漏掉这里。
@@ -1075,10 +1098,6 @@ function gatewayContextUrl(): string {
   margin-left: auto;
 }
 /* Compact status-line diagnose button. */
-.btn--sm {
-  font-size: var(--fs-xs);
-  padding: 5px 10px;
-}
 .ov-freshness { color: var(--text-dim); font-size: var(--fs-xs); white-space: nowrap; }
 .ov-rerun {
   background: none; border: none; color: var(--accent); cursor: pointer;
@@ -1386,6 +1405,28 @@ function gatewayContextUrl(): string {
   padding: var(--sp-4);
 }
 
+.health-empty--error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  border-color: color-mix(in srgb, var(--danger) 32%, var(--border));
+}
+
+.health-empty__title,
+.health-empty__hint {
+  margin: 0;
+}
+
+.health-empty__title {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.health-empty__retry {
+  margin-top: var(--sp-1);
+}
+
 @media (max-width: 1100px) {
   .ov-kpis {
     grid-template-columns: 1fr 1fr;
@@ -1405,6 +1446,14 @@ function gatewayContextUrl(): string {
 @media (max-width: 480px) {
   .ov-kpis {
     grid-template-columns: 1fr;
+  }
+}
+
+/* 同一屏只留一处版本号：AppStatusBar 在 >=1100px 且 >600px 高时显示 `v…`，
+   此时这张卡片的重复提示隐藏；状态栏被媒体查询收起后，改由卡片承载。 */
+@media (min-width: 1100px) and (min-height: 601px) {
+  .overview-version-hint {
+    display: none;
   }
 }
 </style>

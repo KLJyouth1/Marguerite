@@ -98,6 +98,12 @@ async function planOp(method: 'plans.analyze' | 'plans.create') {
       prompt,
       ...(task.sessionKey ? { sessionKey: task.sessionKey } : {}),
     })
+    // plans.* 的失败回执目前是 `{error: ...}`（无 ok/code），按契约变更另排；
+    // 前端先同时认 `ok:false` 与 `error`，别把失败展示成成功格式。
+    if (data?.ok === false || data?.error) {
+      opsResult.value = `${method} 失败：${JSON.stringify(data).slice(0, 240)}`
+      return
+    }
     opsResult.value = `${method}: ${JSON.stringify(data).slice(0, 240)}`
   } catch (e) {
     opsResult.value = `${method} 失败：${e instanceof Error ? e.message : String(e)}`
@@ -114,6 +120,11 @@ async function planChecklist() {
       runId,
       ...(task.sessionKey ? { sessionKey: task.sessionKey } : {}),
     })
+    // 同上：plans.checklist 失败回 `{error}`，先在前端认出来，别当成功展示。
+    if (data?.ok === false || data?.error) {
+      opsResult.value = `plans.checklist 失败：${JSON.stringify(data).slice(0, 240)}`
+      return
+    }
     opsResult.value = `plans.checklist: ${JSON.stringify(data).slice(0, 240)}`
   } catch (e) {
     opsResult.value = `plans.checklist 失败：${e instanceof Error ? e.message : String(e)}`
@@ -134,7 +145,11 @@ async function taskOp(method: TaskOp) {
   opsResult.value = ''
   try {
     const data = await rpc.call<Record<string, unknown>>(method, { taskId: id })
-    opsResult.value = `${method}: ${JSON.stringify(data).slice(0, 240)}`
+    // `ok:false` 是后端明确拒绝（如 tasks.checkpoint.replay 的 TASK_REPLAY_UNSUPPORTED），
+    // 不能和成功响应一样只把 JSON 摊出来，否则读起来像「已执行」。
+    opsResult.value = data?.ok === false
+      ? `${method} 失败：${JSON.stringify(data).slice(0, 240)}`
+      : `${method}: ${JSON.stringify(data).slice(0, 240)}`
   } catch (e) {
     opsResult.value = `${method} 失败：${e instanceof Error ? e.message : String(e)}`
   } finally { opsBusy.value = '' }

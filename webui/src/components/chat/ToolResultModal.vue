@@ -2,8 +2,8 @@
   <ContentSheet :open="open" :label="dialogLabel" @close="$emit('close')">
     <template #header>
       <div class="tool-sheet__titles">
-        <p v-if="filePath" class="tool-sheet__operation">{{ title }}</p>
-        <h3 class="tool-sheet__title">{{ displayTitle }}</h3>
+        <p v-if="filePath" class="tool-sheet__operation" :title="title">{{ title }}</p>
+        <h3 class="tool-sheet__title" :title="displayTitle">{{ displayTitle }}</h3>
         <div class="tool-sheet__meta">
           <span>{{ contentMeta }}</span>
           <span v-if="filePath" class="tool-sheet__path" :title="filePath">{{ filePath }}</span>

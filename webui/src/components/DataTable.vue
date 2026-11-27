@@ -7,8 +7,6 @@
             v-for="col in columns"
             :key="col.key"
             :class="{ sortable: col.sortable, active: sortKey === col.key }"
-            :role="col.sortable ? 'button' : undefined"
-            :tabindex="col.sortable ? 0 : undefined"
             :aria-sort="
               col.sortable
                 ? sortKey === col.key
@@ -18,14 +16,19 @@
                   : 'none'
                 : undefined
             "
-            @click="col.sortable ? toggleSort(col.key) : undefined"
-            @keydown.enter.prevent="col.sortable ? toggleSort(col.key) : undefined"
-            @keydown.space.prevent="col.sortable ? toggleSort(col.key) : undefined"
           >
-            <span class="th-label">{{ col.label }}</span>
-            <span v-if="col.sortable" class="sort-indicator" aria-hidden="true">
-              {{ sortKey === col.key ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
-            </span>
+            <button
+              v-if="col.sortable"
+              type="button"
+              class="th-sort"
+              @click="toggleSort(col.key)"
+            >
+              <span class="th-label">{{ col.label }}</span>
+              <span class="sort-indicator" aria-hidden="true">
+                {{ sortKey === col.key ? (sortDir === 'asc' ? '▲' : '▼') : '⇅' }}
+              </span>
+            </button>
+            <span v-else class="th-label">{{ col.label }}</span>
           </th>
         </tr>
       </thead>
@@ -40,7 +43,7 @@
         <template v-else-if="sortedRows.length === 0">
           <tr class="empty-row">
             <td :colspan="columns.length" class="empty-cell">
-              {{ emptyText }}
+              <EmptyState :title="emptyText" />
             </td>
           </tr>
         </template>
@@ -60,6 +63,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import EmptyState from '@/components/EmptyState.vue'
 
 interface Column {
   key: string
@@ -76,7 +80,7 @@ const props = withDefaults(
   }>(),
   {
     loading: false,
-    emptyText: 'No data',
+    emptyText: '',
   }
 )
 
@@ -142,7 +146,6 @@ const sortedRows = computed(() => {
 }
 
 .data-table thead th.sortable {
-  cursor: pointer;
   transition: color var(--transition), background var(--transition);
 }
 
@@ -151,10 +154,27 @@ const sortedRows = computed(() => {
   background: var(--bg-hover);
 }
 
-.data-table thead th.sortable:focus-visible {
-  outline: none;
+.data-table thead th.sortable:focus-within {
   color: var(--text);
-  box-shadow: var(--focus-ring-inset);
+}
+
+.th-sort {
+  display: inline-flex;
+  align-items: center;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.th-sort:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: var(--radius-sm);
 }
 
 .data-table thead th.active {
@@ -190,10 +210,10 @@ const sortedRows = computed(() => {
   background: var(--bg-hover);
 }
 
+/* EmptyState owns spacing/typography; the cell only removes its own chrome so
+   the table does not add a second, differently-sized empty block. */
 .empty-cell {
-  text-align: center;
-  color: var(--text-dim);
-  padding: var(--sp-8) var(--sp-4);
+  padding: 0;
 }
 
 .skeleton-row td {

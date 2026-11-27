@@ -8,14 +8,16 @@ interface WebPreviewPreferences {
   noticeShown: boolean
 }
 
+// 安全默认：offline 只允许脚本，不授予 same-origin/表单/弹窗/设备权限。
+// full 预览能读取同源数据并访问设备，必须由用户在预览工具栏或设置里显式选择。
 const DEFAULT_PREFERENCES: WebPreviewPreferences = {
   version: 1,
-  mode: 'full',
+  mode: 'offline',
   noticeShown: false,
 }
 
 function mode(value: unknown): WorkbenchPreviewMode {
-  return value === 'offline' ? 'offline' : 'full'
+  return value === 'full' ? 'full' : 'offline'
 }
 
 export function readWebPreviewPreferences(
@@ -70,8 +72,10 @@ export async function readPreviewPreferences(platform: Platform): Promise<{
       mode: mode(value.effectiveWorkbenchPreviewMode ?? value.workbenchPreviewMode),
       noticeShown: value.workbenchPreviewNoticeShown === true,
     }
-  } catch {
-    return { mode: 'full', noticeShown: false }
+  } catch (error) {
+    // 读不到桌面偏好时不能升级权限；按最保守的 offline 继续，并留痕供排障。
+    console.warn('[workbench-preview] 读取桌面偏好失败，按最保守 offline 模式继续', error)
+    return { mode: 'offline', noticeShown: false }
   }
 }
 

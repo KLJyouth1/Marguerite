@@ -98,7 +98,7 @@
     </div>
 
     <figcaption class="msg-video-card__caption">
-      <span class="msg-video-card__name">{{ title }}</span>
+      <span class="msg-video-card__name" :title="title">{{ title }}</span>
       <span class="msg-video-card__meta">{{ subtitle }}</span>
       <span class="msg-video-card__spacer" />
       <button

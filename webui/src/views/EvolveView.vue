@@ -402,7 +402,7 @@ onMounted(refresh)
 .evolve-empty { text-align: center; padding: 40px; color: var(--text-dim); font-size: var(--fs-xs); }
 
 /* ── 元智能体面板 ── */
-.meta-card { background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); padding: 16px 18px; margin-top: 18px; }
+.meta-card { background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); padding: 16px var(--sp-4); margin-top: var(--sp-4); }
 .meta-card__head { display: flex; align-items: center; gap: 10px; }
 .meta-card__title { font-size: var(--fs-sm); font-weight: 700; }
 .meta-pill { font-size: var(--fs-2xs); font-weight: 700; padding: 3px 10px; border-radius: var(--radius-pill); }
@@ -415,7 +415,7 @@ onMounted(refresh)
 .meta-hint { font-size: var(--fs-2xs); color: var(--text-dim); margin: 12px 0 0; line-height: 1.6; }
 .meta-hint code { font-size: var(--fs-2xs); }
 .btn--danger { color: var(--danger); }
-.meta-section { margin-top: 22px; }
+.meta-section { margin-top: var(--sp-5); }
 .meta-section__title { font-size: var(--fs-xs); font-weight: 700; margin: 0 0 10px; }
 .meta-row { background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); padding: 12px 14px; margin-bottom: 10px; }
 .meta-row--tight { padding: 10px 12px; }

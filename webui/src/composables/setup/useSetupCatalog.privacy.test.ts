@@ -144,6 +144,72 @@ describe('useSetupCatalog privacy settings', () => {
     app.unmount()
   })
 
+  it('names the rejected key when config.patch.safe reports a type mismatch', async () => {
+    rpcCall.mockImplementation(async (method: string) => {
+      if (method === 'onboarding.catalog') return {}
+      if (method === 'onboarding.status') return {}
+      if (method === 'channels.status') return { channels: [] }
+      if (method === 'config.get') return { privacy: { disable_network_observability: false } }
+      if (method === 'config.effective') return { fields: {} }
+      if (method === 'config.patch.safe') {
+        return {
+          restartRequired: false,
+          ignoredKeys: ['privacy.disable_network_observability'],
+          ignoredDetails: [
+            {
+              key: 'privacy.disable_network_observability',
+              reason: 'type_mismatch',
+              expected: 'boolean',
+              got: 'string',
+            },
+          ],
+        }
+      }
+      throw new Error(`Unexpected RPC method: ${method}`)
+    })
+    const { api, app } = await mountCatalog()
+    api.setDisableNetworkObservability(true)
+
+    expect(await api.savePrivacy()).toBe(false)
+
+    // 被丢弃的键必须点名到字段与期望/实收类型，不能渲染成保存成功。
+    expect(pushToast).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'privacy.disable_network_observability（期望 boolean，收到 string）',
+      ),
+      { tone: 'danger' },
+    )
+    expect(pushToast).not.toHaveBeenCalledWith('Privacy saved.')
+    expect(api.sectionDirty('privacy')).toBe(true)
+    app.unmount()
+  })
+
+  it('does not fail a safe patch for keys the sidecar reports as unrecognized', async () => {
+    rpcCall.mockImplementation(async (method: string) => {
+      if (method === 'onboarding.catalog') return {}
+      if (method === 'onboarding.status') return {}
+      if (method === 'channels.status') return { channels: [] }
+      if (method === 'config.get') return { privacy: { disable_network_observability: true } }
+      if (method === 'config.effective') return { fields: {} }
+      if (method === 'config.patch.safe') {
+        return {
+          restartRequired: false,
+          ignoredKeys: ['skills.filter_enabled'],
+          ignoredDetails: [{ key: 'skills.filter_enabled', reason: 'unrecognized_key' }],
+        }
+      }
+      throw new Error(`Unexpected RPC method: ${method}`)
+    })
+    const { api, app } = await mountCatalog()
+    api.setDisableNetworkObservability(true)
+
+    // `unrecognized_key` 是 Python 侧车认识、Rust 镜像不认识时的正常回报：
+    // 设置本身已由侧车落盘，不能当成保存失败。
+    expect(await api.savePrivacy()).toBe(true)
+    expect(pushToast).toHaveBeenCalledWith('Privacy saved.')
+    app.unmount()
+  })
+
   it('keeps the privacy intent visible when dirty-bar privacy save fails alongside another section', async () => {
     const configQueue = [
       { privacy: { disable_network_observability: false }, naming: { enabled: false } },

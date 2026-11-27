@@ -35,7 +35,7 @@ import {
 
 const { t } = useI18n()
 // 品牌图标走统一静态资产解析（DEV 直取根路径；PROD 走 <base>/static/）。
-const brandMarkUrl = staticAssetUrl('brand/logo-mark.png')
+const brandMarkUrl = staticAssetUrl('brand/marguerite-mark-dark.svg')
 const router = useRouter()
 const rpc = useRpcStore()
 
@@ -317,6 +317,10 @@ function goToProviderSettings() {
                 <button type="button" class="btn btn--ghost" @click="skipToSettings">
                   {{ t('onboarding.wizard.exploreSettings') }}
                 </button>
+                <!-- 明确的「稍后」出口：不做第三个出口时，用户想先看看界面只能猜 Esc（2026-11-17 真机审计 P1-5）。 -->
+                <button type="button" class="btn btn--ghost onboarding-later" @click="dismiss">
+                  {{ t('onboarding.wizard.later') }}
+                </button>
               </div>
             </div>
           </template>
@@ -491,8 +495,9 @@ function goToProviderSettings() {
 }
 
 .onboarding-brand__mark {
-  width: 48px;
-  height: 48px;
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
 }
 
 .onboarding-title {

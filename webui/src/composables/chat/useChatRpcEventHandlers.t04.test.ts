@@ -158,6 +158,35 @@ describe('session.event.usage → 真实 token 累加', () => {
     expect(usageAccum.value.input).toBe(100)
     expect(usageAccum.value.output).toBe(7)
   })
+
+  // 回归（父会话台账空）：编队节点 / 子代理把计量归到子键 `父#节点`，用量帧
+  // meta.session=子键。Core 在 payload 旁路盖 root_session=父键，父轮台账据此聚合
+  // 子用量 —— 否则 footer Token—/费用— 恒空（真机：9 改动 +1778 -467 却显示 0）。
+  it('聚合子执行会话的 usage 帧（meta.session=子键，payload.root_session=父键）', () => {
+    const { api, stream, usageAccum } = harness()
+    stream.isStreaming.value = true
+    api.handlers.onAny(
+      'session.event.usage',
+      { prompt_tokens: 883, completion_tokens: 2, cached_tokens: 400, root_session: SESSION },
+      { session: `${SESSION}#node-1` },
+    )
+    expect(usageAccum.value.input).toBe(883)
+    expect(usageAccum.value.output).toBe(2)
+    expect(usageAccum.value.cacheRead).toBe(400)
+  })
+
+  // P1-1 不回归：子键帧的 root_session 指向**别的**会话时仍丢弃（根归属必须精确命中）。
+  it('丢弃 root_session 指向别的会话的子键 usage 帧（P1-1 隔离不回归）', () => {
+    const { api, stream, usageAccum } = harness()
+    stream.isStreaming.value = true
+    api.handlers.onAny(
+      'session.event.usage',
+      { prompt_tokens: 500, completion_tokens: 5, root_session: 'agent:main:webchat:someone-else' },
+      { session: 'agent:main:webchat:someone-else#node-1' },
+    )
+    expect(usageAccum.value.input).toBe(0)
+    expect(usageAccum.value.output).toBe(0)
+  })
 })
 
 describe('T04 handlers append activity rows', () => {

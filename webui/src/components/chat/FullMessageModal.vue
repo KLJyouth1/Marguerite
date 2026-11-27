@@ -2,7 +2,7 @@
   <ContentSheet :open="open" :label="t('chat.fullMessage.title')" @close="emit('close')">
     <template #header>
       <div class="full-message__titles">
-        <p class="full-message__eyebrow">{{ title || t('chat.fullMessage.title') }}</p>
+        <p class="full-message__eyebrow" :title="title || t('chat.fullMessage.title')">{{ title || t('chat.fullMessage.title') }}</p>
         <p class="full-message__meta">{{ metaText }}</p>
       </div>
     </template>
@@ -29,6 +29,7 @@ import Icon from '@/components/Icon.vue'
 import ContentSheet from '@/components/chat/ContentSheet.vue'
 import { useChatTextRendering } from '@/composables/chat/useChatTextRendering'
 import { copyTextWithFallback } from '@/utils/browser'
+import { useToasts } from '@/composables/useToasts'
 
 const props = withDefaults(defineProps<{
   open: boolean
@@ -45,6 +46,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const { pushToast } = useToasts()
 const { renderMarkdown } = useChatTextRendering()
 
 const html = computed(() => renderMarkdown(props.content || ''))
@@ -76,6 +78,7 @@ async function copy() {
     }, 1600)
   } catch {
     copied.value = false
+    pushToast(t('chat.toast.copyFailed'), { tone: 'danger' })
   }
 }
 </script>

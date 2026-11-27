@@ -2,7 +2,7 @@
 // 项目树 ↔ 编辑器联动守卫：
 //   · 双击文件必须发出「在工作台打开」事件（带上绝对路径与会话作用域）；
 //   · 右键必须出现真实操作菜单（打开 / 重命名 / 删除 / 复制路径 …）。
-import { createApp, nextTick, type App } from 'vue'
+import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -159,6 +159,71 @@ describe('FileExplorerPanel', () => {
     expect(listPaths[listPaths.length - 1]).toBe('D:/work/proj')
   })
 
+  it('prefers the backend bound root over a stale rootPath prop', async () => {
+    // 真缺陷回归：选完目录但草稿还没发首条消息时，会话元数据（props.rootPath）仍是旧 root；
+    // 后端 workspace.status 已 bound=true 并给出权威 root，侧栏必须以它为准。
+    const { el, call } = mount('D:/old/proj', 'sess-1', {
+      root: 'D:/new/proj',
+      bound: true,
+      source: 'bound',
+    })
+    await flush()
+    await flush()
+
+    expect(el.querySelector('.fx__root')?.getAttribute('title')).toBe('D:/new/proj')
+    const listPaths = call.mock.calls
+      .filter(([method]) => method === 'sandbox.path.list')
+      .map(([, params]) => (params as { path?: string } | undefined)?.path)
+    expect(listPaths[listPaths.length - 1]).toBe('D:/new/proj')
+  })
+
+  it('follows a new rootPath prop after the user picks a project directory', async () => {
+    // 选目录成功后 ChatView 会把 activeWorkspace.path 换成新目录 → props.rootPath 变化；
+    // 侧栏必须重新解析 root 并列出新目录，而不是停在旧 root。
+    i18n.global.locale.value = 'en'
+    const el = document.createElement('div')
+    document.body.appendChild(el)
+    const pinia = createPinia()
+    setActivePinia(pinia)
+
+    const rootPath = ref('D:/old/proj')
+    const listPaths: Array<string | undefined> = []
+    const call = vi.fn(async (method: string, params?: Record<string, unknown>) => {
+      if (method === 'workspace.status') {
+        return { root: rootPath.value, bound: true, source: 'bound' }
+      }
+      if (method === 'sandbox.path.list') {
+        listPaths.push((params as { path?: string } | undefined)?.path)
+        return { entries: [] }
+      }
+      return { ok: true }
+    })
+    const rpc = useRpcStore()
+    ;(rpc as unknown as { call: typeof call }).call = call
+    ;(rpc as unknown as { supportsMethod: (m: string) => boolean }).supportsMethod = () => true
+
+    const Wrapper = defineComponent({
+      setup() {
+        return () => h(FileExplorerPanel, { rootPath: rootPath.value, scopeId: 'sess-1' })
+      },
+    })
+    app = createApp(Wrapper)
+    app.use(pinia)
+    app.use(i18n)
+    app.mount(el)
+    await flush()
+    await flush()
+    expect(el.querySelector('.fx__root')?.getAttribute('title')).toBe('D:/old/proj')
+
+    rootPath.value = 'D:/new/proj'
+    await flush()
+    await flush()
+    await nextTick()
+
+    expect(el.querySelector('.fx__root')?.getAttribute('title')).toBe('D:/new/proj')
+    expect(listPaths[listPaths.length - 1]).toBe('D:/new/proj')
+  })
+
   it('warns when workspace.status reports an unbound default root instead of a project', async () => {
     const { el } = mount('', 'sess-1', {
       root: 'C:/Users/Administrator',
@@ -170,7 +235,7 @@ describe('FileExplorerPanel', () => {
     await flush()
 
     const hint = el.querySelector<HTMLElement>('[data-testid="explorer-unbound"]')
-    expect(hint).toBeTruthy()
+    expect(hint).not.toBeNull()
     expect(hint!.textContent).toContain('No project bound')
     expect(el.querySelector('.fx__root')?.classList.contains('is-unbound')).toBe(true)
     expect(el.querySelector('.fx__root')?.getAttribute('title'))
@@ -208,7 +273,61 @@ describe('FileExplorerPanel', () => {
     await flush()
     await flush()
 
-    expect(el.querySelector('[data-testid="explorer-unbound"]')).toBeTruthy()
+    expect(el.querySelector('[data-testid="explorer-unbound"]')).not.toBeNull()
     expect(el.querySelector('.fx__root')?.getAttribute('title')).toContain('PATH MISSING')
+  })
+
+  it('re-resolves binding when the session key changes even if rootPath stays empty (#21c)', async () => {
+    // 真缺陷回归：RightSidebar 切会话时不带 :key 重挂面板，只改 props。绑定态由
+    // sessionKey 驱动（ensureRoot 带它调 workspace.status）。旧实现只 watch rootPath，
+    // 新会话 rootPath 仍为空（延迟字段）但已绑定时不会重新解析 → 沿用上一会话的「未绑定」。
+    i18n.global.locale.value = 'en'
+    const el = document.createElement('div')
+    document.body.appendChild(el)
+    const pinia = createPinia()
+    setActivePinia(pinia)
+
+    const statusCalls: Array<Record<string, unknown> | undefined> = []
+    let bound = false
+    const call = vi.fn(async (method: string, params?: Record<string, unknown>) => {
+      if (method === 'workspace.status') {
+        statusCalls.push(params)
+        return bound
+          ? { root: 'D:/work/proj', bound: true, source: 'bound' }
+          : { root: 'C:/Users/Administrator', bound: false, source: 'appdata', guidance: 'NOT A PROJECT' }
+      }
+      if (method === 'sandbox.path.list') return { entries: [] }
+      return { ok: true }
+    })
+    const rpc = useRpcStore()
+    ;(rpc as unknown as { call: typeof call }).call = call
+    ;(rpc as unknown as { supportsMethod: (m: string) => boolean }).supportsMethod = () => true
+
+    const scopeId = ref('sess-unbound')
+    const Wrapper = defineComponent({
+      setup() {
+        return () => h(FileExplorerPanel, { rootPath: '', scopeId: scopeId.value })
+      },
+    })
+    app = createApp(Wrapper)
+    app.use(pinia)
+    app.use(i18n)
+    app.mount(el)
+    await flush()
+    await flush()
+
+    // 初始会话未绑定 → 显示未绑定提示。
+    expect(el.querySelector('[data-testid="explorer-unbound"]')).not.toBeNull()
+
+    // 切到已绑定会话：rootPath 仍为空，只有 scopeId 变化；后端现在返回 bound=true。
+    bound = true
+    scopeId.value = 'sess-bound'
+    await flush()
+    await flush()
+    await nextTick()
+
+    // 必须带新 sessionKey 重新解析，且不再误报未绑定。
+    expect(statusCalls.some(params => params?.sessionKey === 'sess-bound')).toBe(true)
+    expect(el.querySelector('[data-testid="explorer-unbound"]')).toBeNull()
   })
 })

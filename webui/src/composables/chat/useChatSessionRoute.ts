@@ -5,6 +5,11 @@ import {
   canonicalSessionKey,
   webchatSessionKey,
 } from '@/utils/chat/sessionKeys'
+import {
+  forgetDraftSessionKey,
+  readDraftSessionKey,
+  writeDraftSessionKey,
+} from '@/utils/chat/draftSessionKey'
 import { recordSessionNavigationDiag } from '@/utils/chat/sessionNavigationDiag'
 
 const ACTIVE_SESSION_STORAGE_KEY = 'Marguerite_active_session'
@@ -62,6 +67,9 @@ export function useChatSessionRoute(sessionKey: Ref<string>) {
 
     sessionKey.value = next
     writeStoredSession(sessionKey.value)
+    // Persisting a key makes it authoritative (URL / active session), so it is
+    // no longer a provisional draft to restore on the next bare chat entry.
+    forgetDraftSessionKey(sessionKey.value)
     if (options.updateRoute === false) return
     if (readSessionFromUrl() === sessionKey.value) return
     router.replace({ path: '/chat', query: { session: sessionKey.value } }).catch(() => {})
@@ -116,14 +124,28 @@ export function useChatSessionRoute(sessionKey: Ref<string>) {
     return webchatSessionKey(agent, Math.random().toString(36).slice(2, 10))
   }
 
+  function rememberDraftSession(key: string): void {
+    if (!key) return
+    writeDraftSessionKey(agentIdFromSessionKey(key), key)
+  }
+
   function resolveInitialSession(): { sessionKey: string; hasUrlSession: boolean; draft: boolean } {
     const urlSession = readSessionFromUrl()
     if (urlSession) {
+      // The URL is authoritative; a matching provisional pointer has already
+      // been materialized and must not be restored as a draft later.
+      forgetDraftSessionKey(urlSession)
       return { sessionKey: canonicalSessionKey(urlSession), hasUrlSession: true, draft: false }
     }
     // No explicit session in the URL: open a clean draft instead of silently
-    // restoring a previous session.
-    return { sessionKey: createSessionKey(draftAgentId()), hasUrlSession: false, draft: true }
+    // restoring a previous session. Reuse the provisional key remembered for
+    // this Agent so a remount (route round-trip, browser back/forward) resolves
+    // the composer draft saved under the same key instead of orphaning it.
+    const agentId = draftAgentId()
+    const remembered = readDraftSessionKey(agentId)
+    const key = remembered || createSessionKey(agentId)
+    writeDraftSessionKey(agentId, key)
+    return { sessionKey: key, hasUrlSession: false, draft: true }
   }
 
   return {
@@ -137,6 +159,7 @@ export function useChatSessionRoute(sessionKey: Ref<string>) {
     readAgentFromUrl,
     readProjectFromUrl,
     readSessionFromUrl,
+    rememberDraftSession,
     resolveInitialSession,
   }
 }

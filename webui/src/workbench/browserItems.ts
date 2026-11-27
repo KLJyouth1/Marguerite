@@ -16,9 +16,13 @@ function urlDigest(value: string): string {
   return hash.toString(16).padStart(16, '0')
 }
 
+/** 空白起始页：浏览器的「新标签页」，不要把用户送到任何占位域名。 */
+export const BROWSER_BLANK_START_URL = 'about:blank'
+
 export function normalizeBrowserUrl(value: string): string {
   const trimmed = value.trim()
   if (!trimmed || trimmed.length > 8192 || /[\u0000-\u001f\u007f]/.test(trimmed)) return ''
+  if (trimmed.toLowerCase() === BROWSER_BLANK_START_URL) return BROWSER_BLANK_START_URL
   try {
     const url = new URL(trimmed)
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return ''
@@ -50,7 +54,7 @@ export function createBrowserWorkbenchItem(options: {
   return {
     id: `browser:${urlDigest(scopeId)}:${urlDigest(url)}`,
     kind: 'browser',
-    title: parsed.hostname,
+    title: parsed.hostname || url,
     scope: { type: 'session', id: scopeId },
     hostKind: 'dom',
     retention: 'keep-alive',

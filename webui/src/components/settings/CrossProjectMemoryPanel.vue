@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
@@ -251,18 +251,33 @@ function kindLabel(kind: string): string {
   return t(`settings.crossProjectMemory.kinds.${key[kind] || 'other'}`)
 }
 
-onMounted(() => {
+function syncSupport() {
   const anySupported = rpc.supportsMethod(SEARCH_METHOD)
     || rpc.supportsMethod(BEHAVIOR_LIST_METHOD)
     || rpc.supportsMethod(BEHAVIOR_SUMMARY_METHOD)
-  if (!anySupported) {
-    state.value = 'unsupported'
-    behaviorState.value = 'unsupported'
+  if (anySupported) {
+    state.value = 'ready'
+    if (behaviorState.value === 'unsupported' || behaviorState.value === 'error') behaviorState.value = 'loading'
+    if (!behaviorSummary.value) void loadBehavior()
     return
   }
-  state.value = 'ready'
-  void loadBehavior()
-})
+  // 连接还没建立时方法表必然为空：此时是「未知」，不是「网关不支持」。
+  if (rpc.state === 'connected') {
+    state.value = 'unsupported'
+    behaviorState.value = 'unsupported'
+  } else {
+    state.value = 'loading'
+    behaviorState.value = 'loading'
+  }
+}
+
+function recheckSupport() {
+  if (!rpc.isConnected) rpc.reconnect()
+  syncSupport()
+}
+
+// 方法表在握手完成时才填充；监听它而不是只在挂载时探测一次。
+watch([() => rpc.state, () => rpc.methods?.length ?? 0], syncSupport, { immediate: true })
 </script>
 
 <template>
@@ -272,11 +287,21 @@ onMounted(() => {
       <p class="cross-memory__description">{{ t('settings.crossProjectMemory.description') }}</p>
     </header>
 
-    <div v-if="state === 'unsupported'" class="cross-memory__notice" role="status">
+    <div v-if="state === 'loading'" class="cross-memory__notice" role="status">
+      <span class="cross-memory__spinner" aria-hidden="true"></span>
+      <div>
+        <p>{{ t('shared.loading') }}</p>
+      </div>
+    </div>
+
+    <div v-else-if="state === 'unsupported'" class="cross-memory__notice" role="status">
       <Icon name="info" :size="18" aria-hidden="true" />
       <div>
         <h4>{{ t('settings.crossProjectMemory.upgradeTitle') }}</h4>
         <p>{{ t('settings.crossProjectMemory.upgradeDescription') }}</p>
+        <button class="btn btn--sm" type="button" @click="recheckSupport">
+          {{ t('settings.crossProjectMemory.recheck') }}
+        </button>
       </div>
     </div>
 
@@ -397,7 +422,7 @@ onMounted(() => {
             <li v-for="event in timeline" :key="event.seq">
               <span class="cross-memory__timeline-kind">{{ kindLabel(event.kind) }}</span>
               <span class="cross-memory__timeline-time">{{ formatTime(event.at_ms) }}</span>
-              <span class="cross-memory__timeline-detail">{{ event.detail }}</span>
+              <span class="cross-memory__timeline-detail" :title="event.detail">{{ event.detail }}</span>
             </li>
           </ol>
           <p v-else class="cross-memory__empty">{{ t('settings.crossProjectMemory.noBehavior') }}</p>

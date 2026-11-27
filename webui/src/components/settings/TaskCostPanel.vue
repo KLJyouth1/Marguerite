@@ -223,5 +223,4 @@ onMounted(loadRecent)
   padding: var(--sp-2);
   text-align: left;
 }
-.btn--sm { padding: 2px var(--sp-2); }
 </style>

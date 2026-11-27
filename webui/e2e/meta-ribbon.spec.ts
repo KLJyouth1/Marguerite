@@ -454,23 +454,35 @@ test.describe('Meta-skill ribbon (Vue port)', () => {
 
     // retry-step → meta.runs.replay with mode 'failed-step'.
     await actions.locator('button[data-action="retry-step"]').click()
+    // 0.2.23 起发送前有「工作区门禁」：草稿会话未绑定项目时，隐藏回放会先弹项目
+    // 选择器并把这一帧排进待发队列。门禁是本次发布的有意行为（不再静默落进
+    // AppData），所以这里显式用「使用默认工作区」放行，而不是绕开或放宽它。
+    // 时序：两阶段回放 RPC 先跑完，**之后**隐藏发送才触发门禁并弹选择器 ——
+    // 「看到第一条回放帧就停」会错过它（2026-11-18 闸门连红两次的根因）。
+    // 因此以「最终效果 chat.send 已发出」为退出条件，期间一旦选择器可见就点击。
+    const sent = (predicate: (f: Record<string, unknown>) => boolean) => outgoing.some(predicate)
+    const replaySent = () => sent(
+      (f) => f?.method === 'meta.runs.replay' &&
+        (f.params as Record<string, unknown>)?.mode === 'failed-step',
+    )
+    const launchSent = () => sent(
+      (f) => f?.method === 'chat.send' &&
+        (f.params as Record<string, unknown>)?.message === replayLaunchText,
+    )
+    const pickerAction = page.locator(
+      '.project-picker__action',
+      { hasText: /default workspace|默认工作区/i },
+    )
+    const pickerDeadline = Date.now() + 20_000
+    while (!launchSent() && Date.now() < pickerDeadline) {
+      if (await pickerAction.isVisible().catch(() => false)) {
+        await pickerAction.click().catch(() => undefined)
+      }
+      await page.waitForTimeout(100)
+    }
+    expect(replaySent()).toBe(true)
     await expect
-      .poll(
-        () => outgoing.some(
-          (f) => f?.method === 'meta.runs.replay' &&
-            (f.params as Record<string, unknown>)?.mode === 'failed-step',
-        ),
-        { timeout: 8000 },
-      )
-      .toBe(true)
-    await expect
-      .poll(
-        () => outgoing.some(
-          (f) => f?.method === 'chat.send' &&
-            (f.params as Record<string, unknown>)?.message === replayLaunchText,
-        ),
-        { timeout: 8000 },
-      )
+      .poll(launchSent, { timeout: 15_000 })
       .toBe(true)
     const firstReplaySend = outgoing.find(
       (f) => f?.method === 'chat.send' &&

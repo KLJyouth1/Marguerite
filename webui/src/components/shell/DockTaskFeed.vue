@@ -22,7 +22,7 @@
         :data-testid="`dock-feed-row-${row.key}`"
       >
         <i class="dock-feed__dot" :class="`is-${row.status}`" aria-hidden="true" />
-        <span class="dock-feed__title">{{ row.title }}</span>
+        <span class="dock-feed__title" :title="row.title">{{ row.title }}</span>
         <span class="dock-feed__status">{{ copy.dock.feed.status[row.status] }}</span>
         <span v-if="row.duration" class="dock-feed__time">{{ row.duration }}</span>
         <span v-if="row.detail" class="dock-feed__detail">{{ row.detail }}</span>

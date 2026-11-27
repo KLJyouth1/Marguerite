@@ -24,15 +24,22 @@ function aidHref(aid: ChannelSetupAid): string {
 }
 
 const copiedAidId = ref('')
+const failedAidId = ref('')
 async function copyAid(aid: ChannelSetupAid) {
   try {
     await navigator.clipboard.writeText(aid.content || '')
     copiedAidId.value = aid.id
+    failedAidId.value = ''
     window.setTimeout(() => {
       if (copiedAidId.value === aid.id) copiedAidId.value = ''
     }, 2000)
   } catch {
-    /* clipboard unavailable — the manifest is also in the docs */
+    // 剪贴板不可用时必须让用户看见（按钮就在字段旁边），不能静默当成功。
+    copiedAidId.value = ''
+    failedAidId.value = aid.id
+    window.setTimeout(() => {
+      if (failedAidId.value === aid.id) failedAidId.value = ''
+    }, 2000)
   }
 }
 </script>
@@ -43,8 +50,17 @@ async function copyAid(aid: ChannelSetupAid) {
     <template v-for="aid in aids" :key="aid.id">
       <div v-if="aid.kind === 'copy'" class="fsa__aid">
         <span>{{ t(`setup.channels.aids.${aid.id}`) }}</span>
-        <button type="button" class="btn btn--ghost fsa__btn" @click="copyAid(aid)">
-          {{ copiedAidId === aid.id ? t('setup.channels.aids.copied') : t('setup.channels.aids.copy') }}
+        <button
+          type="button"
+          class="btn btn--ghost fsa__btn"
+          :class="{ 'fsa__btn--err': failedAidId === aid.id }"
+          @click="copyAid(aid)"
+        >
+          {{ copiedAidId === aid.id
+            ? t('setup.channels.aids.copied')
+            : failedAidId === aid.id
+              ? t('setup.channels.aids.copyFailed')
+              : t('setup.channels.aids.copy') }}
         </button>
       </div>
       <div v-else-if="aid.kind === 'link'" class="fsa__aid">
@@ -86,6 +102,7 @@ async function copyAid(aid: ChannelSetupAid) {
   justify-content: space-between;
 }
 .fsa__btn { flex: none; }
+.fsa__btn--err { color: var(--danger); border-color: var(--danger); }
 .fsa__link { color: var(--accent); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
 .fsa__link:hover { text-decoration: underline; }
 .fsa__link-icon { opacity: 0.75; }

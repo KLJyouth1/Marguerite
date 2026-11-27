@@ -220,6 +220,12 @@ console.log(
  * RUST_FIRST 方法由判定逻辑自动剔除，**不要**再为它们新增基线条目。
  */
 const DUAL_IMPL_BASELINE = new Set([
+  // 2026-11-14：会话实时快照/水合是**有意**的双实现，不是漂移。
+  // Rust 臂先显式代理侧车（实时流缓冲只在侧车），侧车失败/离线时才回退到
+  // `messages_snapshot_degraded` / `messages_hydrate_rust` 的诚实降级；hydrate 在线时
+  // 还会 `merge_hydration(rust, sidecar)` 合并两侧。行为确实随侧车在线与否变化，
+  // 故按「委托」登记，不伪装成 Rust 独占。
+  'sessions.messages.hydrate', 'sessions.messages.snapshot',
   'artifacts.edit_inline', 'artifacts.get', 'artifacts.list',
   'artifacts.open_in_system', 'artifacts.register',
   'channels.pairings', 'channels.status',

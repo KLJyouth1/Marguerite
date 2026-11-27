@@ -16,11 +16,11 @@
     <div class="sidebar-pet__stats">
       <span class="sidebar-pet__stat">
         <span class="sidebar-pet__k">{{ t('pet.sidebar.mood') }}</span>
-        <span class="sidebar-pet__v">{{ moodText }}</span>
+        <span class="sidebar-pet__v" :title="moodText">{{ moodText }}</span>
       </span>
       <span class="sidebar-pet__stat">
         <span class="sidebar-pet__k">{{ t('pet.sidebar.affinity') }}</span>
-        <span class="sidebar-pet__v">{{ affectionText }}</span>
+        <span class="sidebar-pet__v" :title="affectionText">{{ affectionText }}</span>
       </span>
     </div>
 

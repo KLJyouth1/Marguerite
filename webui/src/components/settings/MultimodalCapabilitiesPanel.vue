@@ -135,6 +135,8 @@ interface CapabilityFlags {
   image_input?: boolean
   image_output?: boolean
   video_output?: boolean
+  video_end_frame?: boolean
+  video_reference_subject?: boolean
   audio_input?: boolean
   audio_output?: boolean
   declared?: boolean
@@ -161,7 +163,7 @@ interface ProfilesPayload {
   profiles?: ProfileRow[]
 }
 
-type FlagKey = 'text' | 'image_input' | 'image_output' | 'video_output' | 'audio_input' | 'audio_output'
+type FlagKey = 'text' | 'image_input' | 'image_output' | 'video_output' | 'video_end_frame' | 'video_reference_subject' | 'audio_input' | 'audio_output'
 type EndpointKey = 'image_endpoint' | 'video_endpoint' | 'audio_endpoint'
 type ParamsKey = 'image_params' | 'video_params' | 'audio_params'
 
@@ -173,6 +175,8 @@ interface CapabilityForm {
   image_input: boolean
   image_output: boolean
   video_output: boolean
+  video_end_frame: boolean
+  video_reference_subject: boolean
   audio_input: boolean
   audio_output: boolean
   image_endpoint: string
@@ -188,6 +192,8 @@ const FLAGS: Array<{ key: FlagKey, label: string, hint: string, locked?: boolean
   { key: 'image_input', label: '图像输入', hint: '能「看图」：读截图/设计稿' },
   { key: 'image_output', label: '图像输出', hint: '能生图：image_generate 可用' },
   { key: 'video_output', label: '视频输出', hint: '勾选即声明可生成；工具 video_generate 已内置，缺的是端点配置' },
+  { key: 'video_end_frame', label: '视频尾帧', hint: '首尾帧双端锚定（start + end frame）。不勾则 end_image 会被明确拒绝，而不是悄悄丢掉' },
+  { key: 'video_reference_subject', label: '视频主体参考', hint: '角色一致性。不勾则图生视频只锁首帧、不锁运动，多镜会出现「脸是两个人」' },
   { key: 'audio_input', label: '音频输入', hint: '能转写：audio_transcribe 走云端' },
   { key: 'audio_output', label: '语音输出', hint: '能朗读：audio_speak 走云端' },
 ]
@@ -218,6 +224,8 @@ const form = reactive<CapabilityForm>({
   image_input: false,
   image_output: false,
   video_output: false,
+  video_end_frame: false,
+  video_reference_subject: false,
   audio_input: false,
   audio_output: false,
   image_endpoint: '',
@@ -243,6 +251,8 @@ const accessProfile = computed<AccessModelProfile | null>(() => {
     image_input: form.image_input,
     image_output: form.image_output,
     video_output: form.video_output,
+    video_end_frame: form.video_end_frame,
+    video_reference_subject: form.video_reference_subject,
     audio_input: form.audio_input,
     audio_output: form.audio_output,
     image_endpoint: form.image_endpoint,
@@ -277,6 +287,8 @@ const FLAG_LABELS: Record<string, string> = {
   image_input: '图像输入',
   image_output: '图像输出',
   video_output: '视频输出',
+  video_end_frame: '视频尾帧',
+  video_reference_subject: '视频主体参考',
   audio_input: '音频输入',
   audio_output: '语音输出',
 }
@@ -295,6 +307,8 @@ function applyProfile(p: ProfileRow | null): void {
   form.image_input = caps.image_input === true
   form.image_output = caps.image_output === true
   form.video_output = caps.video_output === true
+  form.video_end_frame = caps.video_end_frame === true
+  form.video_reference_subject = caps.video_reference_subject === true
   form.audio_input = caps.audio_input === true
   form.audio_output = caps.audio_output === true
   form.image_endpoint = caps.image_endpoint || ''
@@ -369,6 +383,8 @@ async function save(): Promise<void> {
       image_input: Boolean(form.image_input),
       image_output: Boolean(form.image_output),
       video_output: Boolean(form.video_output),
+      video_end_frame: Boolean(form.video_end_frame),
+      video_reference_subject: Boolean(form.video_reference_subject),
       audio_input: Boolean(form.audio_input),
       audio_output: Boolean(form.audio_output),
       image_endpoint: String(form.image_endpoint ?? '').trim(),

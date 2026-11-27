@@ -517,6 +517,16 @@ export function useChatHistory(options: UseChatHistoryOptions) {
     return typeof value === 'boolean' ? value : historyState.value.canonicalAvailable
   }
 
+  /**
+   * 服务端增量字段：`false` = 该键在 `sessions` 表里没有行（草稿键从未落库）。
+   * 这是「本来就没有历史」，不是「历史服务不可用」，不能拿它点红条。
+   * `null` = 该回包没有这个字段（旧网关），只能按原字段判断。
+   */
+  function responseSessionExists(data: ChatHistoryResponse): boolean | null {
+    const value = data.session_exists ?? data.sessionExists
+    return typeof value === 'boolean' ? value : null
+  }
+
   function updateHistoryState(
     data: ChatHistoryResponse,
     prepend: boolean,
@@ -694,8 +704,19 @@ export function useChatHistory(options: UseChatHistoryOptions) {
         includeSummaries: true,
       }
       if (params.before != null) request.before = params.before
-      const data = await callHistory<ChatHistoryResponse>(request, bootstrap)
+      const rawData = await callHistory<ChatHistoryResponse>(request, bootstrap)
       if (!isCurrentRequest()) return { ok: false, cancelled: true }
+      // 兼容仍把「键未落库」报成 canonical_available:false 的旧网关：只要显式
+      // 声明 session_exists:false，就是权威空历史，不得渲染成连接中断。
+      const data = responseSessionExists(rawData) === false
+        ? {
+            ...rawData,
+            canonical_available: true,
+            canonicalAvailable: true,
+            canonical_complete: true,
+            canonicalComplete: true,
+          }
+        : rawData
       const msgs = data.messages || []
       const canonicalAvailable = data.canonical_available ?? data.canonicalAvailable
       if (canonicalAvailable === false) {
@@ -1076,6 +1097,34 @@ export function useChatHistory(options: UseChatHistoryOptions) {
     return loadHistory({ before: cursor, prepend: true }, bootstrap)
   }
 
+  /**
+   * 本会话按设计不请求历史（裸 `/chat` 首屏是全新草稿键，一定没有历史）。
+   *
+   * 必须给出终态：否则 `initialLoadStatus` 永远停在 `pending`，界面停在
+   * 「正在恢复会话历史…」骨架，用户会以为软件卡死。这里只把状态标成权威空，
+   * 不发任何请求、不伪造失败；用户发出首条消息后 `scheduleHistorySync`
+   * 仍会走正常加载。
+   */
+  function markHistoryNotRequired() {
+    if (!options.sessionKey.value) return
+    resetForSession(options.sessionKey.value)
+    failedHistoryRequest = null
+    lastHistoryFailure.value = null
+    historyState.value = {
+      ...historyState.value,
+      hasMore: false,
+      canonicalAvailable: null,
+      canonicalComplete: null,
+      loading: false,
+      loadingEarlier: false,
+      retrying: false,
+      initialLoadStatus: 'ready',
+      loadEarlierError: false,
+      recoveryError: false,
+      lastLoadSource: null,
+    }
+  }
+
   function retryHistory(bootstrap?: SessionBootstrapPhaseContext) {
     const failed = failedHistoryRequest
     if (failed?.key === options.sessionKey.value) {
@@ -1130,6 +1179,7 @@ export function useChatHistory(options: UseChatHistoryOptions) {
     lastHistoryFailure,
     loadHistory,
     loadEarlierHistory,
+    markHistoryNotRequired,
     retryHistory,
     scheduleHistorySync,
     cancelAnchorStabilization,

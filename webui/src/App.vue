@@ -13,6 +13,7 @@
       docked: appStore.sidebarOpen,
       'sidebar--drawer': isSidebarDrawer,
       'sidebar--icons': iconRailActive,
+      'sidebar--libtv': !iconRailActive && !showAllWorkspaceTools,
     }"
     :inert="!appStore.sidebarOpen"
     :aria-hidden="appStore.sidebarOpen ? undefined : 'true'"
@@ -48,19 +49,29 @@
       </button>
     </div>
 
+    <!-- LibTV-style top-left mode switch + mode rail. The generic nav index is
+         folded behind "全部工具"; every route/deep link remains registered. -->
+    <WorkspaceModeSwitcher v-if="!iconRailActive" />
+    <WorkspaceModeRail
+      v-if="!iconRailActive"
+      :show-all="showAllWorkspaceTools"
+      @toggle-all="showAllWorkspaceTools = !showAllWorkspaceTools"
+    />
+
     <!-- Bounded, self-scrolling nav index. The primary rail (New task + Work
          rows) and the collapsible capability groups share ONE scroll region so
          a short viewport shrinks the nav as a unit instead of squeezing the
          rail into a sliver — or overflowing the column. Every destination
          stays reachable by scrolling the nav; Recents keeps the elastic space
          below. See `.sidebar-nav` in base.css. -->
-    <div class="sidebar-nav">
+    <div v-if="showAllWorkspaceTools || iconRailActive" class="sidebar-nav">
     <div class="sidebar-section sidebar-core" role="navigation" :aria-label="t('chrome.controlNav')">
       <!-- New task leads the index: it opens a draft instantly against the
            default agent (no picker to interrupt the flow) and reads as a row
            rather than a boxed button so the sidebar keeps one rhythm. -->
       <button
         class="sidebar-new-session"
+        :aria-label="t('chrome.newTask')"
         :title="newChatHint ? `${t('chrome.newTaskTitle')} (${newChatHint})` : t('chrome.newTaskTitle')"
         @click="startNewChatInstant"
       >
@@ -79,12 +90,14 @@
         :to="item.path"
         class="sidebar-fn-item"
         :data-nav-entry="item.path"
+        :aria-label="item.title"
+        v-tip="item.title"
         :class="{ 'is-active': isPrimaryNavActive(item.path) }"
         :aria-current="isPrimaryNavActive(item.path) ? 'page' : undefined"
         @click="handleNavClick"
       >
         <Icon :name="item.icon" :size="16" />
-        <span class="sidebar-fn-label">{{ item.title }}</span>
+        <span class="sidebar-fn-label" :title="item.title">{{ item.title }}</span>
       </router-link>
     </div>
 
@@ -94,11 +107,11 @@
     <SlotHost slot="sidebar.nav" />
     </div><!-- /.sidebar-nav -->
 
-    <SidebarSetupBanner v-if="!iconRailActive" />
+    <SidebarSetupBanner v-if="!iconRailActive && showAllWorkspaceTools" />
 
-    <!-- Recent conversations. Hidden in icon-rail mode: the strip carries
-         navigation only; conversations stay reachable via Ctrl+K / reopening
-         the full sidebar. -->
+    <!-- LibTV rhythm: the mode rail is navigation, and recent sessions stay
+         visible under it as the equivalent of LibTV's recent-project list.
+         Icon-rail mode keeps its original navigation-only behavior. -->
     <SidebarConversations
       v-if="!iconRailActive"
       :sections="sidebarSections"
@@ -141,11 +154,13 @@
         <Icon :name="iconRailActive ? 'panel-left-open' : 'panel-left-close'" :size="16" />
         <span class="sidebar-fn-label">{{ t('chrome.iconRail') }}</span>
       </button>
+      <SidebarAccountButton v-if="isDesktopShell" @open="accountDialogOpen = true" />
       <button
         type="button"
         class="sidebar-fn-item"
         data-icon="settings"
         data-entry-scope="global"
+        :aria-label="t('chrome.settings')"
         v-tip="t('chrome.settings')"
         @click="openSettings"
       >
@@ -454,7 +469,7 @@
     >
       <main
         class="content"
-        :class="{ 'content--chat': isChatRoute }"
+        :class="{ 'content--chat': isChatRoute, 'content--stage': isStageRoute }"
         :data-skin="skinId || undefined"
         :data-skin-variant="variants || undefined"
         id="content"
@@ -472,6 +487,9 @@
         :session-id="currentSessionKey"
         :modal-blocked="workbenchModalBlocked"
       />
+      <!-- Work / Code 等非对话工作页的常驻智能体入口；/chat 与 /studio
+           已有自己的主输入框 / 悬浮 Copilot，不重复挂载。 -->
+      <AgentDock v-if="showAgentDock" :main-session-key="currentSessionKey" />
       <ArtifactImageLightbox />
       <PaperGrain v-if="appStore.theme === 'ink'" />
       <!-- 鲸鱼娘桌面桌宠（可拖拽；设置 → 宠物 开关）。
@@ -512,6 +530,7 @@
   <ConfirmModal />
 
   <ProjectWorkspaceDialogs ref="projectWorkspaceDialogsRef" :session-key="currentSessionKey" />
+  <AccountDialog v-model:open="accountDialogOpen" />
 
   <ProjectWorkspaceEditDialog
     v-if="rpcStore.canManageProjectWorkspaces"
@@ -554,6 +573,7 @@ import { initActiveMode, disposeActiveMode } from '@/composables/useActiveMode'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { routeTitle } from './router'
+import { isChatRouteLocation, isStageRouteLocation } from './router/chatRoute'
 import { whenI18nReady } from '@/i18n'
 import { getPlatform } from '@/platform'
 import { useAppStore, type ThemeMode, type PendingApproval } from './stores/app'
@@ -600,6 +620,8 @@ import BootOrchestra from './components/boot/BootOrchestra.vue'
 import DesktopUpdateIndicator from './components/DesktopUpdateIndicator.vue'
 import SidebarConversations from './components/SidebarConversations.vue'
 import SidebarSetupBanner from './components/SidebarSetupBanner.vue'
+import SidebarAccountButton from './components/SidebarAccountButton.vue'
+import AccountDialog from './components/AccountDialog.vue'
 import HostExitCard from './components/HostExitCard.vue'
 import StartupDiagnosticsBanner from './components/StartupDiagnosticsBanner.vue'
 import GatewayFailureBanner from './components/GatewayFailureBanner.vue'
@@ -613,6 +635,7 @@ import BgmControl from './components/BgmControl.vue'
 import AmbienceLayer from './components/AmbienceLayer.vue'
 import ArtifactImageLightbox from './components/chat/ArtifactImageLightbox.vue'
 import AppWorkbench from './components/workbench/AppWorkbench.vue'
+import AgentDock from './components/shell/AgentDock.vue'
 import WorkbenchAddMenu from './components/workbench/WorkbenchAddMenu.vue'
 import { requestTerminalWorkbenchOpen } from '@/workbench/terminalItems'
 import { requestBrowserWorkbenchOpen } from '@/workbench/browserItems'
@@ -636,17 +659,21 @@ import { useFreshTaskDraft } from './composables/useFreshTaskDraft'
 import { useNavigation } from './app/useNavigation'
 import { installInternalLinkGuard } from './app/useInternalLinkGuard'
 import ModeBadge from '@/components/ModeBadge.vue'
+import WorkspaceModeSwitcher from '@/components/workspace/WorkspaceModeSwitcher.vue'
+import WorkspaceModeRail from '@/components/workspace/WorkspaceModeRail.vue'
+import { useWorkspaceModeStore } from '@/stores/workspaceMode'
 import { useSurfaceSkin } from './themes/useSurfaceSkin'
 import { normalizeAgentId } from './utils/chat/sessionKeys'
 import { installSessionNavigationDiagConsole, recordSessionNavigationDiag } from './utils/chat/sessionNavigationDiag'
 import type { RpcEventHandler } from '@/lib/rpc'
-import { desktopActionFailure, requireRpcSuccess } from '@/lib/rpcErrors'
+import { desktopActionFailure, localizeRpcError, requireRpcSuccess } from '@/lib/rpcErrors'
 import { isMacPlatform } from './utils/browser'
 import { useShortcutsStore } from './stores/shortcuts'
 import { useShellLayoutStore } from './stores/shellLayout'
 import { useShellShortcuts, bindingToAriaKeyshortcuts } from '@/composables/shell/shellShortcuts'
 import { shellTopbarHeight, shellTopbarTier } from '@/composables/shell/shellLayout'
 import { useShellCopy } from '@/composables/shell/shellCopy'
+import { useActiveProject } from '@/composables/useActiveProject'
 import TopbarStatusBand from '@/components/shell/TopbarStatusBand.vue'
 import TopDropPanel from '@/components/shell/TopDropPanel.vue'
 import { useLlmProfiles } from '@/composables/useLlmProfiles'
@@ -670,6 +697,8 @@ import { markCronFinishNotified } from './utils/cron/notifications'
 const appStore = useAppStore()
 const rpcStore = useRpcStore()
 const workbenchStore = useWorkbenchStore()
+const workspaceModeStore = useWorkspaceModeStore()
+const showAllWorkspaceTools = ref(false)
 
 /**
  * 工作台占用的右侧宽度。
@@ -724,8 +753,11 @@ function detectWebGL(): boolean {
     return false
   }
 }
-// 液态玻璃背景层只服务 `liquid-glass`；同样用 resolvedTheme，避免 system 误挂载。
-const glassActive = computed(() => appStore.resolvedTheme === 'liquid-glass')
+// 液态玻璃背景层服务 `liquid-glass` 与 `macaron`（晨雾复用同一套玻璃骨架，
+// 只把暗纱反转为白纱）；同样用 resolvedTheme，避免 system 误挂载。
+const glassActive = computed(() =>
+  appStore.resolvedTheme === 'liquid-glass' || appStore.resolvedTheme === 'macaron',
+)
 const shortcutsStore = useShortcutsStore()
 const shellStore = useShellLayoutStore()
 const shellCopy = useShellCopy()
@@ -742,6 +774,16 @@ const topSheetTitle = computed(() => (
 const artifactImageLightbox = provideArtifactImageLightbox()
 const { t } = useI18n()
 const $route = useRoute()
+// Boot reconciliation plus route ownership: a restored last route may belong
+// to another mode, and a mode-owned deep link must select that workbench even
+// when the stored preference says otherwise. Shared routes (e.g. /artifacts)
+// return `null` from `workspaceModeForPath`, so visiting them never yanks the
+// switcher away from the workbench the user deliberately chose.
+watch(
+  () => $route.path,
+  path => workspaceModeStore.syncFromPath(path),
+  { immediate: true },
+)
 
 // 桌宠悬浮窗（Tauri 独立窗口，360×420 透明）：只渲染宠物本身，不带任何外壳。
 // 真机缺陷（2026-10-23）：该窗口宽度落入移动断点，顶栏与底部 tabbar 会盖在宠物上。
@@ -847,14 +889,20 @@ function publishTopbarRightReserve(width: number) {
 
 function observeTopbarRight() {
   const el = topbarRightRef.value
-  if (!el || typeof ResizeObserver === 'undefined') return
-  publishTopbarRightReserve(el.getBoundingClientRect().width)
+  const topbar = topbarRef.value
+  if (!el || !topbar || typeof ResizeObserver === 'undefined') return
+  const controls = topbar.querySelector<HTMLElement>('.title-bar-controls')
+  const publishReserves = () => {
+    if (controls) {
+      topbar.style.setProperty('--titlebar-controls-reserve', `${Math.ceil(controls.getBoundingClientRect().width) + 4}px`)
+    }
+    publishTopbarRightReserve(el.getBoundingClientRect().width)
+  }
+  publishReserves()
   topbarRightObserver?.disconnect()
-  topbarRightObserver = new ResizeObserver(entries => {
-    const entry = entries[0]
-    publishTopbarRightReserve(entry?.contentRect.width ?? el.getBoundingClientRect().width)
-  })
+  topbarRightObserver = new ResizeObserver(publishReserves)
   topbarRightObserver.observe(el)
+  if (controls) topbarRightObserver.observe(controls)
 }
 
 interface DeleteSessionsResponse {
@@ -1015,6 +1063,7 @@ installSessionNavigationDiagConsole()
 const { agents, loadAgents } = useAgentOptions(optionalSessionRpcCallOptions)
 const mobileKeyboardOpen = ref(false)
 const commandPaletteOpen = ref(false)
+const accountDialogOpen = ref(false)
 // Ctrl/⌘+P quick-open overlay (see components/FileQuickOpen.vue).
 const fileQuickOpenOpen = ref(false)
 const localChatSessions = ref<Record<string, { effectiveAgentId: string; title: string; updatedAt: number }>>({})
@@ -1023,10 +1072,10 @@ const localChatSessions = ref<Record<string, { effectiveAgentId: string; title: 
 const renameOverrides = ref<Record<string, string>>({})
 
 const brandMarkUrl = computed(() => {
-  // 2026-10-23：改用 Seedream 5.0 Pro 定制的专属 Logo（已裁掉生成水印、
-  // 缩到 256² 供 24px 侧栏使用）。路径解析走统一工具，避免 DEV/PROD 两套前缀
-  // 各写一遍（旧实现在 PROD 下拼错就会被 SPA 回退成 index.html → 图标空白）。
-  return staticAssetUrl('brand/logo-mark.png')
+  // 2026-11-23：改用品牌母版 marguerite-mark-dark.svg。侧栏用 28px 墨色印版
+  // 承托，既保留花瓣与橙色脉冲核的原始比例，也不会在浅色主题里丢白。
+  // 路径解析仍走统一工具，避免 DEV/PROD 两套前缀各写一遍。
+  return staticAssetUrl('brand/marguerite-mark-dark.svg')
 })
 
 // Display chords track the configurable bindings so the rail hint, the New chat
@@ -1081,7 +1130,8 @@ function onTopbarOpenModel() {
 
 function onTopbarFilterRunning() {
   topbarOverflowOpen.value = false
-  void router.push('/sessions')
+  // 顶栏的「N 个运行中」是状态入口，不是页面入口：落到任务记录并直接筛出运行中。
+  void router.push({ path: '/sessions', query: { filter: 'running' } })
 }
 
 function onTopbarStatusSummary() {
@@ -1182,7 +1232,8 @@ const sessionTaskAttention = useSessionTaskAttention()
 
 function currentSessionIsVisible(): boolean {
   return (
-    $route.path === '/chat'
+    // 同 `isChatRoute`：网关挂在 `/control/` 下，绝对 path 全等会漏判。
+    isChatRouteLocation($route)
     && document.visibilityState === 'visible'
     && document.hasFocus()
   )
@@ -1201,7 +1252,16 @@ watch(currentSessionKey, markCurrentSessionReadIfVisible, {
 })
 
 // Chat layout applies to both the session view and the draft route.
-const isChatRoute = computed(() => $route.path === '/chat' || $route.path === '/chat/new')
+// 判定交给 `isChatRouteLocation`：网关把 webui 挂在 `/control/` 下，**不能用绝对
+// 路由 path 全等**（`$route.path === '/chat'` 对未剥离前缀的 `/control/chat` 判不中，
+// `.topbar--chat` 于是时有时无）。helper 优先比路由 `name`，再退回规范化路径。
+const isChatRoute = computed(() => isChatRouteLocation($route))
+// 满幅工作区（制片台画布）：同一个判定函数，同样不拿绝对 path 全等比。
+const isStageRoute = computed(() => isStageRouteLocation($route))
+// 跨工作台 Agent Dock：只在既没有主输入框、也没有制片台 Copilot 的工作页出现。
+const showAgentDock = computed(
+  () => !isChatRoute.value && !isStageRoute.value && !isShelllessRoute.value,
+)
 const activeProjectDraftId = computed(() =>
   $route.path === '/chat/new' ? String($route.query.project || '') : '',
 )
@@ -1229,6 +1289,8 @@ function pathBaseName(path: string): string {
   return parts[parts.length - 1] || trimmed
 }
 
+const { activeProject } = useActiveProject()
+
 const statusProject = computed(() => {
   const session = currentSessionItem.value
   if (session?.workspaceLabel) {
@@ -1240,6 +1302,9 @@ const statusProject = computed(() => {
   const draftId = activeProjectDraftId.value
   const draft = draftId ? projectWorkspaces.byId.value.get(draftId) : null
   if (draft) return { label: draft.name, path: draft.path }
+  // 制片台/画布这类不在聊天工作区里的项目，由模块自己登记；否则底栏会在
+  // 项目明明打开着的时候显示「未打开项目」。
+  if (activeProject.value) return { label: activeProject.value.label, path: activeProject.value.path }
   return { label: t('appStatus.noProject'), path: '' }
 })
 
@@ -1897,8 +1962,12 @@ async function onRenameSession({ key, title }: { key: string; title: string }) {
     requireRpcSuccess(result, t('shared.sidebar.renameSessionFailed'))
     pushToast(t('shared.sidebar.renameSessionDone'), { tone: 'ok' })
   } catch (err: unknown) {
-    console.warn('[App] sessions.patch error:', errorMessage(err))
-    pushToast(t('shared.sidebar.renameSessionFailed'), { tone: 'danger' })
+    console.warn('[App] sessions.patch error:', errorDetail(err))
+    // 后端拒绝（如 session.not_found / session.invalid_title）时把真实原因带给用户，
+    // 别只留一句「重命名失败」让人以为是自己点错了。
+    const fallback = t('shared.sidebar.renameSessionFailed')
+    const detail = localizeRpcError(err)
+    pushToast(detail && detail !== fallback ? `${fallback}: ${detail}` : fallback, { tone: 'danger' })
   } finally {
     await loadSessions()
     const { [key]: _dropped, ...rest } = renameOverrides.value
@@ -1947,7 +2016,7 @@ async function deleteSessions(keys: string[]): Promise<DeleteSessionsResponse | 
   try {
     return await rpcStore.call<DeleteSessionsResponse>('sessions.delete', { keys: uniqueKeys })
   } catch (err: unknown) {
-    console.warn('[App] sessions.delete error:', errorMessage(err))
+    console.warn('[App] sessions.delete error:', errorDetail(err))
     return null
   }
 }
@@ -2025,7 +2094,7 @@ async function onResetSession(key: string) {
     const result = await rpcStore.call<{ ok?: boolean; error?: string }>('sessions.reset', { key })
     if (!result?.ok) throw new Error(result?.error || 'sessions.reset failed')
   } catch (err: unknown) {
-    console.warn('[App] sessions.reset error:', errorMessage(err))
+    console.warn('[App] sessions.reset error:', errorDetail(err))
     pushToast(t('shared.sidebar.resetSessionFailed'), { tone: 'danger' })
     return
   }
@@ -2149,21 +2218,11 @@ const sessionListSubscription = useSessionListSubscription({
   // polling refresh. Owned at app level — survives Chat/Overview/Settings route
   // changes because this subscription is never torn down by a view unmount.
   onRunStatus: (event, payload) => { applySessionRunStatus(payload, event) },
-  warn: (message, error) => console.warn(`[App] ${message}:`, errorMessage(error)),
+  warn: (message, error) => console.warn(`[App] ${message}:`, errorDetail(error)),
 })
-
-function subscribeCronEventsWhenAdmitted() {
-  if (
-    !appAutomaticRpcMounted
-    || !optionalSessionRpcAllowed.value
-    || !rpcStore.isConnected
-  ) return
-  void rpcStore.call('cron.subscribe', {}).catch(() => undefined)
-}
 
 function resumeAutomaticAppRpc() {
   if (!appAutomaticRpcMounted || !optionalSessionRpcAllowed.value) return
-  subscribeCronEventsWhenAdmitted()
   sessionListSubscription.resume()
   if (!appAutomaticRpcStarted) {
     appAutomaticRpcStarted = true
@@ -2176,13 +2235,6 @@ function resumeAutomaticAppRpc() {
 watch(optionalSessionRpcAllowed, admitted => {
   if (admitted) resumeAutomaticAppRpc()
 }, { flush: 'sync' })
-
-watch(
-  () => rpcStore.state,
-  state => {
-    if (state === 'connected') subscribeCronEventsWhenAdmitted()
-  },
-)
 
 /**
  * Ctrl/⌘+Shift+E：右槽检查器开关。若当前是宽工作台，先收起工作台再回落检查器；
@@ -2253,14 +2305,15 @@ function handleKeydown(e: KeyboardEvent) {
   // sidebar-Escape branch is ruled out by the mobile-only gate below instead.
   if (e.defaultPrevented) return
 
-  if (e.key === 'Escape' && topbarOverflowOpen.value) {
-    topbarOverflowOpen.value = false
-    return
-  }
-
   if (e.key === 'Escape' && themeMenuOpen.value) {
     themeMenuOpen.value = false
     themeMenuRef.value?.focusButton()
+    return
+  }
+
+  if (e.key === 'Escape' && topbarOverflowOpen.value) {
+    topbarOverflowOpen.value = false
+    topbarOverflowRef.value?.querySelector<HTMLButtonElement>('.topbar-overflow__trigger')?.focus()
     return
   }
   // Escape dismisses the sidebar only as the mobile slide-over. On desktop the
@@ -2274,8 +2327,10 @@ function handleKeydown(e: KeyboardEvent) {
   }
 }
 
+import { errorDetail, errorSummary } from '@/lib/describeError'
+
 function errorMessage(err: unknown): string {
-  return err instanceof Error ? err.message : String(err)
+  return errorSummary(err)
 }
 
 // ---------------------------------------------------------------------------
@@ -2352,7 +2407,7 @@ async function seedPendingApprovals() {
     appStore.setSidecarOfflineApprovals(Number(data.pending_sidecar_offline) || 0)
   } catch (err) {
     appStore.setSidecarOfflineApprovals(0)
-    console.warn('[App] approvals seed failed:', errorMessage(err))
+    console.warn('[App] approvals seed failed:', errorDetail(err))
   }
 }
 
@@ -2457,7 +2512,8 @@ useShellShortcuts(
 // Phone topbar overflow: a tap anywhere outside the trigger/menu closes it.
 useDocumentEvent('click', (e) => {
   if (!topbarOverflowOpen.value) return
-  if (e.target instanceof Node && topbarOverflowRef.value?.contains(e.target)) return
+  // A menu action can detach its target before the click reaches document.
+  if (topbarOverflowRef.value && e.composedPath().includes(topbarOverflowRef.value)) return
   topbarOverflowOpen.value = false
 })
 
@@ -2543,7 +2599,6 @@ onUnmounted(() => {
   unsubscribeReviewDone?.()
   unsubscribeReviewDone = null
   disposeActiveMode()
-  void rpcStore.call('cron.unsubscribe', {}).catch(() => undefined)
   if (titleDebounce) {
     clearTimeout(titleDebounce)
     titleDebounce = null
@@ -2557,14 +2612,9 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-/* Reserve room for the absolutely pinned window controls so they never cover the
-   last item in the app cluster. Scoped to the desktop shell: in the CLI gateway
-   the controls do not render, so the cluster must not lose 110px of width.
-
-   `.topbar` and `.topbar-right` are both in THIS component's template, so the
-   scoped attribute lands on them and a plain descendant selector matches. */
+/* The shell badge loads asynchronously and changes width with the locale. */
 .topbar--desktop-shell .topbar-right {
-  padding-inline-end: 110px;
+  padding-inline-end: var(--titlebar-controls-reserve, 110px);
 }
 
 /* 顶部下拉的常驻入口：任何档位都在同一个小按钮上，计数用 badge 叠加，

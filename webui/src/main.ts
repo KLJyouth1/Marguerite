@@ -14,6 +14,7 @@ import { installTipLayer, vTip } from './directives/tip'
 import { useAppStore } from './stores/app'
 import { useRpcStore } from './stores/rpc'
 import { startBootWatchdog } from './shell/boot/watchdog'
+import { installDesktopLicenseSync } from './composables/desktopLicenseSync'
 import 'katex/dist/katex.min.css'
 // 应用级层级 token（z-index 唯一真源）：必须先于各样式表定义。
 import './styles/layers.css'
@@ -72,6 +73,8 @@ router.afterEach(() => {
 // (it falls back to en internally); finally() guarantees the app still mounts.
 appStore.initLocale().finally(() => {
   app.mount('#app')
+  // 订阅/权益自动同步：桌面壳内启动即拉一次，之后按焦点 + 15s 周期刷新。
+  installDesktopLicenseSync()
 })
 
 // Safety net: if the app never mounts (failed locale chunk, a throwing import, a

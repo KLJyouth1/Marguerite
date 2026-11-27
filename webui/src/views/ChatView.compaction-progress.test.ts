@@ -3,6 +3,9 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import compactionEventSource from '../components/chat/CompactionEvent.vue?raw'
 import chatViewSource from './ChatView.vue?raw'
+// context.compact / context.rollback 的动作已随状态层抽出到
+// views/chat/useChatUsageActions.ts；断言目标跟着实现走，判据不变。
+import usageActionsSource from './chat/useChatUsageActions.ts?raw'
 
 const chatViewStyles = readFileSync(
   new URL('../styles/chat-view.css', import.meta.url),
@@ -21,9 +24,9 @@ describe('compaction maintenance presentation', () => {
   })
 
   it('context.rollback 只在 rolled_back=true 时提示成功，并展示无快照原因', () => {
-    const start = chatViewSource.indexOf('async function requestContextRollback')
-    const end = chatViewSource.indexOf('watch(compactStatus', start)
-    const body = chatViewSource.slice(start, end)
+    const start = usageActionsSource.indexOf('async function requestContextRollback')
+    const end = usageActionsSource.indexOf('watch(compactStatus', start)
+    const body = usageActionsSource.slice(start, end)
 
     expect(start).toBeGreaterThan(-1)
     expect(end).toBeGreaterThan(start)

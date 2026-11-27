@@ -111,7 +111,7 @@ describe('KnowledgeBasePanel', () => {
 
   it('shows an unsupported notice when the gateway lacks kb methods', async () => {
     const { el } = await mountPanel({ methods: [] })
-    await waitForText(el, 'Knowledge base unavailable')
+    await waitForText(el, 'Knowledge base interface unavailable')
   })
 
   it('shows a status failure instead of rendering zeroed statistics as real data', async () => {

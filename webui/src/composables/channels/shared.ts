@@ -5,8 +5,10 @@ import type { Ref } from 'vue'
 // error rendering, in-flight guards, or approval payloads.
 
 /** Human-readable message for a thrown RPC/transport error. */
+import { errorSummary } from '@/lib/describeError'
+
 export function errorMessage(err: unknown): string {
-  return err instanceof Error ? err.message : String(err)
+  return errorSummary(err)
 }
 
 /**

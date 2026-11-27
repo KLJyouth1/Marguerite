@@ -201,4 +201,51 @@ describe('computerUseEventsFromToolCalls', () => {
     expect(events[0]).toMatchObject({ id: 'cu-8', action: 'click', approval: 'denied' })
     expect(events[1]).toMatchObject({ id: 'cu-9', approval: 'approved' })
   })
+
+  it('截图元数据随 tool_result 附带：路径/变化比例/bbox 原样解析，缺失则不渲染', () => {
+    const events = computerUseEventsFromToolCalls([
+      computerUseCall({
+        toolId: 'cu-shot',
+        inputRaw: JSON.stringify({ action: 'click', x: 10, y: 20 }),
+        metadata: {
+          'screenshot.path': 'D:/tmp/shot.png',
+          'screenshot.pixel_changed_ratio': '0.1280',
+          'screenshot.pixel_bbox': '12,8,220,140',
+          'screenshot.unchanged': 'false',
+        },
+      }),
+      computerUseCall({
+        toolId: 'cu-noshot',
+        inputRaw: JSON.stringify({ action: 'click', x: 1, y: 2 }),
+      }),
+    ])
+    expect(events[0].screenshot).toEqual({
+      path: 'D:/tmp/shot.png',
+      changedRatio: 0.128,
+      bbox: [12, 8, 220, 140],
+      unchanged: false,
+    })
+    expect(events[1].screenshot).toBeUndefined()
+  })
+
+  it('结果文本兜底解析截图路径与像素比对（metadata 缺失时仍可渲染）', () => {
+    const resultText = [
+      '截图已保存: D:/tmp/shot-2.png',
+      '像素比对：变化 12.80%（4096/32000），区域 208x132 像素 [12,8 - 220,140)',
+      '；与上一帧逐字节相同（unchanged=true），坐标继续有效，无需重复推理',
+    ].join('\n')
+    const events = computerUseEventsFromToolCalls([
+      computerUseCall({
+        toolId: 'cu-fallback',
+        inputRaw: JSON.stringify({ action: 'screenshot' }),
+        result: resultText,
+      }),
+    ])
+    expect(events[0].screenshot).toEqual({
+      path: 'D:/tmp/shot-2.png',
+      changedRatio: 0.128,
+      bbox: [12, 8, 220, 140],
+      unchanged: true,
+    })
+  })
 })

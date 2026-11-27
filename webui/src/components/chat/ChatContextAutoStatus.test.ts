@@ -1,8 +1,10 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from 'vitest'
-import { createApp } from 'vue'
+import { createApp, nextTick } from 'vue'
+import { createPinia } from 'pinia'
 import i18n, { loadLocaleMessages } from '@/i18n'
 import ChatContextAutoStatus from './ChatContextAutoStatus.vue'
+import ChatComposer from './ChatComposer.vue'
 
 const BASE = {
   effective_window: 200_000,
@@ -19,10 +21,10 @@ const BASE = {
   calibration_delta_tokens: null,
 }
 
-function mount(status: Record<string, unknown>, ledger?: Record<string, unknown>) {
+function mount(status: Record<string, unknown>) {
   const el = document.createElement('div')
   document.body.appendChild(el)
-  const app = createApp(ChatContextAutoStatus, { status, ledger })
+  const app = createApp(ChatContextAutoStatus, { status })
   app.use(i18n)
   app.mount(el)
   return { app, el }
@@ -74,30 +76,121 @@ describe('ChatContextAutoStatus', () => {
     app.unmount()
   })
 
-  it('shows exact segment accounting and usage reconciliation', () => {
-    const { app, el } = mount(
-      { ...BASE, activated: false },
-      {
-        ledger: {
-          system_tokens: 100,
-          tools_tokens: 200,
-          history_tokens: 300,
-          retrieval_tokens: 400,
-          output_reserve_tokens: 1024,
-        },
-        reconciliation: {
-          delta_tokens: 20,
-          relative_error: 0.02,
-          cache_read_tokens: 400,
-          cache_creation_tokens: 100,
-          reasoning_tokens: 120,
-        },
+  it('folds the budget ledger into the cache-metrics expansion instead of the status line', async () => {
+    // 账本（S/T/H/R/O + 对账差额）是纯内部账本：折叠态不得出现在输入区常驻行，
+    // 只在「Cache metrics」展开区可见。改前常驻，改后展开后才出现。
+    const ledger = {
+      ledger: {
+        system_tokens: 100,
+        tools_tokens: 200,
+        history_tokens: 300,
+        retrieval_tokens: 400,
+        output_reserve_tokens: 1024,
       },
-    )
-    expect(el.textContent).toContain('S100 · T200 · H300 · R400 · O1024')
-    expect(el.textContent).toContain('Δ20 (2.0%)')
-    expect(el.textContent).toContain('C400/100')
-    expect(el.textContent).toContain('120')
+      reconciliation: {
+        delta_tokens: 20,
+        relative_error: 0.02,
+        cache_read_tokens: 400,
+        cache_creation_tokens: 100,
+        reasoning_tokens: 120,
+      },
+    }
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(ChatComposer, {
+      modelValue: '',
+      'onUpdate:modelValue': () => {},
+      attachments: [],
+      busySendMode: 'queue',
+      hasSendContent: false,
+      isStreaming: false,
+      canStop: false,
+      isNewLanding: true,
+      placeholder: 'Send a message',
+      sendButtonTitle: 'Send',
+      runMode: 'safe',
+      allowedRunModes: ['safe', 'full'],
+      runModeLocked: false,
+      runModeLockMessage: '',
+      modelRoutingMode: 'off',
+      modelRoutingSettingsBusy: false,
+      voiceBusy: false,
+      voiceRecording: false,
+      voiceReady: true,
+      contextStatus: { auto_1m: { ...BASE, activated: false }, budget_ledger: ledger },
+    })
+    app.use(createPinia())
+    app.use(i18n)
+    app.mount(host)
+    await nextTick()
+
+    expect(host.textContent).not.toContain('S100')
+    expect(host.textContent).not.toContain('Δ20')
+
+    const toggle = host.querySelector<HTMLButtonElement>('.chat-context-cache-toggle')
+    expect(toggle, '账本必须有可展开的入口').toBeInstanceOf(HTMLButtonElement)
+    toggle!.click()
+    await nextTick()
+
+    expect(host.textContent).toContain('S100 · T200 · H300 · R400 · O1024')
+    expect(host.textContent).toContain('Δ20 (2.0%)')
+    expect(host.textContent).toContain('C400/100')
+    expect(host.textContent).toContain('120')
     app.unmount()
+  })
+
+  it('新会话落地页与无状态时不渲染自动扩窗行；有状态后才显示，且中文不再出现「auto」', async () => {
+    const mountComposer = (isNewLanding: boolean, contextStatus: unknown) => {
+      const el = document.createElement('div')
+      document.body.appendChild(el)
+      const app = createApp(ChatComposer, {
+        modelValue: '',
+        'onUpdate:modelValue': () => {},
+        attachments: [],
+        busySendMode: 'queue',
+        hasSendContent: false,
+        isStreaming: false,
+        canStop: false,
+        isNewLanding,
+        placeholder: 'Send a message',
+        sendButtonTitle: 'Send',
+        runMode: 'safe',
+        allowedRunModes: ['safe', 'full'],
+        runModeLocked: false,
+        runModeLockMessage: '',
+        modelRoutingMode: 'off',
+        modelRoutingSettingsBusy: false,
+        voiceBusy: false,
+        voiceRecording: false,
+        voiceReady: true,
+        contextStatus,
+      })
+      app.use(createPinia())
+      app.use(i18n)
+      app.mount(el)
+      return { app, el }
+    }
+
+    const status = { auto_1m: { ...BASE, activated: false } }
+
+    const landing = mountComposer(true, status)
+    await nextTick()
+    expect(landing.el.querySelector('.context-auto-status')).toBeNull()
+    landing.app.unmount()
+
+    // 无 auto_1m 时也不再报「等待本轮估算」——那只是开发期占位。
+    const noStatus = mountComposer(false, null)
+    await nextTick()
+    expect(noStatus.el.querySelector('.context-auto-status')).toBeNull()
+    expect(noStatus.el.textContent).not.toContain('等待本轮估算')
+    noStatus.app.unmount()
+
+    const session = mountComposer(false, status)
+    await nextTick()
+    const line = session.el.querySelector('.context-auto-status')
+    expect(line).toBeInstanceOf(HTMLDivElement)
+    expect(line!.textContent).toContain('1M 未激活')
+    expect(line!.textContent).not.toContain('auto')
+    session.app.unmount()
   })
 })

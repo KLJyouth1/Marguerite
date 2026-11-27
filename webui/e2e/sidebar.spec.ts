@@ -19,6 +19,36 @@ async function openControl(page: Page, path = '') {
 }
 
 test.describe('Sidebar', () => {
+  test('icon rail retains accessible navigation names and keyboard activation', async ({ page }) => {
+    await page.setViewportSize({ width: 1100, height: 760 })
+    await page.goto(CONTROL_URL)
+    const sidebar = page.locator('.sidebar')
+    await expect(sidebar).toHaveClass(/sidebar--icons/)
+    const links = sidebar.locator('[data-nav-entry]')
+    expect(await links.count()).toBeGreaterThan(0)
+    for (const link of await links.all()) {
+      const label = await link.getAttribute('aria-label')
+      expect(label?.trim()).toBeTruthy()
+      await expect(link).toHaveAccessibleName(label!)
+    }
+    await expect(sidebar.locator('.sidebar-new-session')).toHaveAccessibleName('New task')
+    const history = sidebar.locator('[data-nav-entry="/sessions"]')
+    await history.focus()
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(/\/control\/sessions/)
+    await expect(history).toHaveAttribute('aria-current', 'page')
+    const settings = sidebar.locator('[data-icon="settings"]')
+    await expect(settings).toHaveAccessibleName('Settings')
+    await settings.focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('dialog').first()).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await expect(sidebar).not.toHaveClass(/sidebar--icons/)
+    await expect(settings).toHaveAccessibleName('Settings')
+  })
+
   test('desktop separator resizes, persists, and collapses only on pointer release', async ({ page }) => {
     await page.addInitScript(() => {
       if (sessionStorage.getItem('sidebar-resize-e2e-seeded')) return

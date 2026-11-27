@@ -17,7 +17,7 @@
         class="run-mode-panel__new"
         aria-hidden="true"
       >{{ t('chat.composer.badgeNew') }}</span>
-      <span class="run-mode-panel__chip-label">{{ summaryLabel }}</span>
+      <span class="run-mode-panel__chip-label" :title="summaryLabel">{{ summaryLabel }}</span>
     </button>
     <span
       v-if="runModeLocked"
@@ -39,10 +39,80 @@
           type="button"
           class="run-mode-panel__close"
           :aria-label="t('chat.closeComposerSettings')"
-          @click="close"
+          @click="closeNow"
         >
           <Icon name="x" :size="14" />
         </button>
+      </div>
+
+      <!-- 权限档位：由运行模式 × 协作模式推导（permissionTier.ts），切换它就是同时改动
+           那两个既有开关。下面的分段仍是细调入口，档位只是把它们合成一档。 -->
+      <div class="run-mode-panel__section">
+        <div class="run-mode-panel__section-title">{{ t('chat.permissionTier.label') }}</div>
+        <div
+          class="run-mode-panel__tiers"
+          role="radiogroup"
+          :aria-label="t('chat.permissionTier.label')"
+        >
+          <button
+            v-for="option in tierOptions"
+            :key="option.value"
+            type="button"
+            class="run-mode-panel__tier"
+            :class="{ 'is-active': currentTier === option.value }"
+            :disabled="option.disabled"
+            :title="option.disabled && option.disabledReason ? option.disabledReason : undefined"
+            role="radio"
+            :aria-checked="currentTier === option.value ? 'true' : 'false'"
+            :data-tier="option.value"
+            @click="selectTier(option.value)"
+          >
+            <span class="run-mode-panel__tier-main">
+              <span class="run-mode-panel__tier-label">{{ option.label }}</span>
+              <Icon
+                v-if="currentTier === option.value"
+                name="check"
+                :size="14"
+              />
+            </span>
+            <span class="run-mode-panel__tier-desc">{{ option.description }}</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 提权确认：档位升高、或关闭人工确认时先问一次；确认之后才把改动发给上层。
+           降档不问。 -->
+      <div
+        v-if="pending"
+        class="run-mode-panel__elevate"
+        role="group"
+        aria-labelledby="run-mode-panel-elevate-title"
+        data-testid="run-mode-elevation-confirm"
+      >
+        <p
+          id="run-mode-panel-elevate-title"
+          class="run-mode-panel__elevate-title"
+        >{{ pending.title }}</p>
+        <p class="run-mode-panel__elevate-desc">{{ pending.description }}</p>
+        <p class="run-mode-panel__elevate-note">{{ t('chat.permissionTier.elevateNote') }}</p>
+        <div class="run-mode-panel__elevate-actions">
+          <button
+            type="button"
+            class="run-mode-panel__elevate-confirm"
+            data-testid="run-mode-elevation-ok"
+            @click="confirmElevation"
+          >
+            {{ t('chat.permissionTier.confirm') }}
+          </button>
+          <button
+            type="button"
+            class="run-mode-panel__elevate-cancel"
+            data-testid="run-mode-elevation-cancel"
+            @click="cancelElevation"
+          >
+            {{ t('chat.permissionTier.cancel') }}
+          </button>
+        </div>
       </div>
 
       <div class="run-mode-panel__section">
@@ -60,8 +130,8 @@
           :safe-setup-state="safeSetupState"
           :run-mode-locked="runModeLocked"
           :run-mode-lock-message="runModeLockMessage"
-          @close="close"
-          @set-run-mode="emit('setRunMode', $event)"
+          @close="requestClose"
+          @set-run-mode="requestChange({ runMode: $event })"
         />
       </div>
 
@@ -98,7 +168,7 @@
           :busy="planModeBusy === true"
           :disabled="planModeDisabled === true"
           :applies-next-turn="planModeAppliesNextTurn === true"
-          @set-mode="emit('setCollaborationMode', $event)"
+          @set-mode="requestChange({ collaborationMode: $event })"
         />
       </div>
 
@@ -106,17 +176,18 @@
         <div class="run-mode-panel__section-title">{{ t('chat.composer.approvalBypass') }}</div>
         <!-- P2-3：会话级提权开关。真实语义在 Rust 网关 / core::guard::elevated：
              开启后高危工具不再弹确认卡，但放行仍会发 `elevated_skip` 审计事件。
-             这里只发出意图，持久化与同步由 ChatView → useChatElevatedMode 完成。 -->
+             这里只发出意图，持久化与同步由 ChatView → useChatElevatedMode 完成。
+             打开它属于提权，同样先经过上面的确认。 -->
         <button
           type="button"
           class="run-mode-panel__approval-toggle"
-          :class="{ 'is-on': approvalBypass }"
+          :class="{ 'is-on': approvalBypassOn }"
           role="switch"
-          :aria-checked="approvalBypass ? 'true' : 'false'"
-          @click="emit('setApprovalBypass', !approvalBypass)"
+          :aria-checked="approvalBypassOn ? 'true' : 'false'"
+          @click="requestChange({ approvalBypass: !approvalBypassOn })"
         >
           <span>{{ t('chat.composer.approvalBypass') }}</span>
-          <span class="run-mode-panel__approval-state">{{ approvalBypass ? t('chat.composer.approvalBypassOn') : t('chat.composer.approvalBypassOff') }}</span>
+          <span class="run-mode-panel__approval-state">{{ approvalBypassOn ? t('chat.composer.approvalBypassOn') : t('chat.composer.approvalBypassOff') }}</span>
         </button>
         <p class="run-mode-panel__hint">{{ t('chat.composer.approvalBypassDesc') }}</p>
       </div>
@@ -142,6 +213,12 @@ import Icon from '@/components/Icon.vue'
 import ChatComposerRunMode from '@/components/chat/ChatComposerRunMode.vue'
 import ChatComposerModelRouting from '@/components/chat/ChatComposerModelRouting.vue'
 import ChatComposerPlanMode from '@/components/chat/ChatComposerPlanMode.vue'
+import {
+  changesForTier,
+  isElevatingChange,
+  permissionTier,
+  type PermissionTier,
+} from '@/composables/chat/permissionTier'
 import type { SandboxRunMode, SandboxSetupState } from '@/types/sandbox'
 import type { ModelRoutingMode } from '@/types/modelRouting'
 import type { CollaborationMode } from '@/types/plans'
@@ -181,19 +258,169 @@ const emit = defineEmits<{
 const effectiveCollaborationMode = computed<CollaborationMode>(
   () => props.collaborationMode || 'default',
 )
+const approvalBypassOn = computed(() => props.approvalBypass === true)
 
-const safeSetupPending = computed(
-  () => props.safeSetupState != null && props.safeSetupState !== 'ready',
-)
-const sandboxShort = computed(() => {
-  if (props.runMode === 'safe' && safeSetupPending.value) {
-    return t('settings.sandbox.safeMode.pendingShort')
-  }
-  return t(`chat.composer.modeShort.${props.runMode === 'safe' ? 'safe' : 'full'}`)
+const allowedRunModes = computed<SandboxRunMode[]>(() => {
+  const allowed = props.allowedRunModes.filter(mode => mode === 'safe' || mode === 'full')
+  return allowed.length > 0 ? allowed : ['safe', 'full']
 })
-const collaborationShort = computed(() =>
-  t(`chat.composer.modeShort.${effectiveCollaborationMode.value === 'plan' ? 'plan' : 'default'}`),
+
+const currentTier = computed<PermissionTier>(() =>
+  permissionTier(props.runMode, effectiveCollaborationMode.value),
 )
+/** 离开 / 进入计划模式的开关此刻不可用（更新中，或上层禁用）。 */
+const planSwitchLocked = computed(() =>
+  props.planModeDisabled === true || props.planModeBusy === true,
+)
+
+function tierLabel(tier: PermissionTier): string {
+  switch (tier) {
+    case 'readonly': return t('chat.permissionTier.readonly')
+    case 'workspace': return t('chat.permissionTier.workspace')
+    case 'full': return t('chat.permissionTier.full')
+  }
+}
+
+function tierDescription(tier: PermissionTier): string {
+  switch (tier) {
+    case 'readonly': return t('chat.planMode.readOnly')
+    case 'workspace': return t('chat.composer.runModeSafeDesc')
+    case 'full': return t('chat.composer.runModeFullDesc')
+  }
+}
+
+const tierOptions = computed(() => {
+  type Option = {
+    value: PermissionTier
+    label: string
+    description: string
+    disabled: boolean
+    disabledReason: string
+  }
+  const options: Option[] = []
+  // 只读档靠计划模式实现。部署不支持计划模式时这一档根本选不了，那就不要摆一个
+  // 点不动的选项（禁用必须有可见原因，而这里没有一句现成的解释）。
+  if (props.planModeAvailable === true) {
+    options.push({
+      value: 'readonly',
+      label: tierLabel('readonly'),
+      description: tierDescription('readonly'),
+      disabled: planSwitchLocked.value,
+      disabledReason: props.planModeBusy === true ? t('chat.planMode.updating') : '',
+    })
+  }
+  const writable: Array<{ tier: PermissionTier; mode: SandboxRunMode }> = [
+    { tier: 'workspace', mode: 'safe' },
+    { tier: 'full', mode: 'full' },
+  ]
+  for (const { tier, mode } of writable) {
+    const allowed = allowedRunModes.value.includes(mode)
+    const stuckInPlan = effectiveCollaborationMode.value === 'plan' && planSwitchLocked.value
+    const disabledReason = props.runModeLocked
+      ? (props.runModeLockMessage || t('chat.composer.runModeLocked'))
+      : !allowed
+        ? t('chat.composer.runModePolicyBlocked')
+        : props.planModeBusy === true ? t('chat.planMode.updating') : ''
+    options.push({
+      value: tier,
+      label: tierLabel(tier),
+      description: tierDescription(tier),
+      disabled: !allowed || props.runModeLocked || stuckInPlan,
+      disabledReason,
+    })
+  }
+  return options
+})
+
+/** 一次待发的改动：只列要动的开关，没列的保持原样。 */
+interface PanelChange {
+  runMode?: SandboxRunMode
+  collaborationMode?: CollaborationMode
+  approvalBypass?: boolean
+}
+
+interface PendingElevation {
+  change: PanelChange
+  title: string
+  description: string
+}
+
+const pending = ref<PendingElevation | null>(null)
+
+function applyChange(change: PanelChange) {
+  if (
+    change.collaborationMode !== undefined
+    && change.collaborationMode !== effectiveCollaborationMode.value
+  ) {
+    emit('setCollaborationMode', change.collaborationMode)
+  }
+  if (change.runMode !== undefined && change.runMode !== props.runMode) {
+    emit('setRunMode', change.runMode)
+  }
+  if (change.approvalBypass !== undefined && change.approvalBypass !== approvalBypassOn.value) {
+    emit('setApprovalBypass', change.approvalBypass)
+  }
+}
+
+function requestChange(change: PanelChange) {
+  const before = {
+    runMode: props.runMode,
+    collaborationMode: effectiveCollaborationMode.value,
+    approvalBypass: approvalBypassOn.value,
+  }
+  const after = {
+    runMode: change.runMode ?? before.runMode,
+    collaborationMode: change.collaborationMode ?? before.collaborationMode,
+    approvalBypass: change.approvalBypass ?? before.approvalBypass,
+  }
+  if (isElevatingChange(before, after)) {
+    const tier = permissionTier(after.runMode, after.collaborationMode)
+    const onlyTurnsOffApprovals = tier === currentTier.value
+    pending.value = onlyTurnsOffApprovals
+      ? {
+          change,
+          title: `${t('chat.composer.approvalBypass')} · ${t('chat.composer.approvalBypassOn')}`,
+          description: t('chat.composer.approvalBypassDesc'),
+        }
+      : {
+          change,
+          title: t('chat.permissionTier.elevateTitle', { tier: tierLabel(tier) }),
+          description: tierDescription(tier),
+        }
+    return
+  }
+  applyChange(change)
+  close()
+}
+
+function confirmElevation() {
+  const current = pending.value
+  if (!current) return
+  pending.value = null
+  applyChange(current.change)
+  close()
+}
+
+function cancelElevation() {
+  pending.value = null
+}
+
+function selectTier(tier: PermissionTier) {
+  const option = tierOptions.value.find(item => item.value === tier)
+  if (!option || option.disabled) return
+  if (tier === currentTier.value) {
+    close()
+    return
+  }
+  requestChange(changesForTier(props.runMode, effectiveCollaborationMode.value, tier))
+}
+
+function selectPlan(mode: CollaborationMode) {
+  if (props.planModeDisabled || props.planModeBusy) return
+  if (mode === 'plan' && !props.planModeAvailable) return
+  requestChange({ collaborationMode: mode })
+}
+
 const routingShort = computed(() => {
   const map: Record<ModelRoutingMode, string> = {
     off: 'off',
@@ -205,13 +432,15 @@ const routingShort = computed(() => {
   return t(`chat.composer.modeShort.${map[props.modelRoutingMode]}`)
 })
 /**
- * 三枚状态「完全访问 · 默认协作 · 路由关」：以前直接拼成「完全默认入」式的
- * 连写（盾牌图标旁读不出三个独立维度），现在用中点分隔 + 完整中文名：
- * 第一段是运行权限，第二段是协作模式，第三段是模型路由。
+ * 芯片摘要「<权限档位> · 路由关」：第一段是推导出的权限档位（只读 / 沙箱内可写 /
+ * 完全访问），开着审批旁路时在后面补一枚「免确认」，最后一段是模型路由。
+ * 运行权限与协作模式合成一档之后，三个独立维度里只剩两段，读起来不再连写。
  */
-const summaryLabel = computed(
-  () => `${sandboxShort.value} · ${collaborationShort.value} · ${routingShort.value}`,
-)
+const summaryLabel = computed(() => [
+  tierLabel(currentTier.value),
+  ...(approvalBypassOn.value ? [t('chat.permissionTier.bypassShort')] : []),
+  routingShort.value,
+].join(' · '))
 
 const planOptions = computed(() => [
   {
@@ -226,19 +455,28 @@ const planOptions = computed(() => [
   },
 ])
 
-function selectPlan(mode: CollaborationMode) {
-  if (props.planModeDisabled || props.planModeBusy) return
-  if (mode === 'plan' && !props.planModeAvailable) return
-  emit('setCollaborationMode', mode)
-  close()
-}
-
 function toggleOpen() {
   open.value = !open.value
 }
 
-function close() {
+/** 关闭按钮：用户明确要关面板，有待确认的提权也一并丢弃。 */
+function closeNow() {
+  pending.value = null
   open.value = false
+}
+
+function close() {
+  // Esc 先取消待确认的提权，再按一次才关面板：一次按键不该同时丢掉确认与面板。
+  if (pending.value) {
+    pending.value = null
+    return
+  }
+  open.value = false
+}
+
+/** 子面板选完会跟着发一次 close：有待确认的提权时面板要留着。 */
+function requestClose() {
+  if (!pending.value) close()
 }
 
 const rootRef = ref<HTMLElement | null>(null)
@@ -262,6 +500,8 @@ watch(open, (isOpen) => {
     document.addEventListener('pointerdown', onOutsidePointerDown, true)
   } else {
     document.removeEventListener('pointerdown', onOutsidePointerDown, true)
+    // 面板已关：待确认的提权不该在下次打开时还挂着。
+    pending.value = null
   }
 }, { immediate: true })
 
@@ -421,9 +661,9 @@ onBeforeUnmount(() => {
   z-index: 30;
   display: grid;
   gap: 0.75rem;
-  /* 三段内容（执行模式 2 项 + PLAN 2 项 + 模型路由 5 项）实测约 667px：
-     560 的上限会切掉最后一段。上限放到 680，并给视口留 12rem，窄屏时仍可滚动。 */
-  max-height: min(680px, calc(100dvh - 12rem));
+  /* 五段内容（权限档位 3 项 + 执行模式 2 项 + PLAN 2 项 + 审批旁路 + 模型路由 5 项）
+     实测约 860px：上限放到 900，并给视口留 12rem，窄屏时仍可滚动。 */
+  max-height: min(900px, calc(100dvh - 12rem));
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -476,6 +716,133 @@ onBeforeUnmount(() => {
   color: var(--text-muted);
   font-size: var(--fs-xs);
   line-height: 1.4;
+}
+
+.run-mode-panel__tiers {
+  display: grid;
+  gap: var(--sp-1);
+}
+
+.run-mode-panel__tier {
+  display: grid;
+  gap: var(--sp-1);
+  width: 100%;
+  min-height: 58px;
+  padding: var(--sp-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.run-mode-panel__tier:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+.run-mode-panel__tier:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline-offset: 2px;
+}
+
+.run-mode-panel__tier.is-active {
+  border-color: color-mix(in srgb, var(--ok) 55%, var(--border));
+  background: color-mix(in srgb, var(--ok) 10%, var(--bg-surface));
+}
+
+.run-mode-panel__tier:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.run-mode-panel__tier:disabled:hover {
+  background: transparent;
+}
+
+.run-mode-panel__tier-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.run-mode-panel__tier-label {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+
+.run-mode-panel__tier-desc {
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.35;
+  white-space: normal;
+}
+
+.run-mode-panel__elevate {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border));
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--warn) 10%, transparent);
+}
+
+.run-mode-panel__elevate-title {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.run-mode-panel__elevate-desc {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+}
+
+.run-mode-panel__elevate-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+}
+
+.run-mode-panel__elevate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.run-mode-panel__elevate-confirm,
+.run-mode-panel__elevate-cancel {
+  min-height: 34px;
+  padding: var(--sp-1) var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--bg-surface);
+  color: var(--text);
+  font-size: var(--fs-xs);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.run-mode-panel__elevate-confirm {
+  border-color: color-mix(in srgb, var(--warn) 55%, var(--border));
+  color: var(--warn);
+}
+
+.run-mode-panel__elevate-confirm:hover,
+.run-mode-panel__elevate-cancel:hover {
+  background: var(--bg-hover);
+}
+
+.run-mode-panel__elevate-confirm:focus-visible,
+.run-mode-panel__elevate-cancel:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline-offset: 2px;
 }
 
 .run-mode-panel__plan {

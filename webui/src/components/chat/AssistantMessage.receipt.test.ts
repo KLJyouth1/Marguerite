@@ -184,6 +184,11 @@ describe('交付回执真实渲染边界', () => {
     await settle()
 
     expect(host.querySelector('.receipt__verdict')?.textContent).toBe('Not delivered')
+    // 系统状态默认折叠：打开历史会话时首屏必须留给真正的对话。
+    expect(host.querySelector('.receipt__body')).toBeNull()
+    // 点开折叠头才展开明细（证据仍然可查）。
+    ;(host.querySelector('.receipt__head') as HTMLElement | null)?.click()
+    await settle()
     expect(host.querySelector('.receipt__body')).not.toBeNull()
     expect(host.textContent).toContain('1 registered artifacts are no longer on disk.')
   })

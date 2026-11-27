@@ -27,7 +27,7 @@
       @click="emit('open-connection')"
     >
       <i class="status-band__dot" :class="`is-${connection}`" aria-hidden="true" />
-      <span v-if="tier !== 'ultra'" class="status-band__label">{{ copy.status.connection[connection] }}</span>
+      <span v-if="tier !== 'ultra'" class="status-band__label" :title="copy.status.connection[connection]">{{ copy.status.connection[connection] }}</span>
     </button>
 
     <button
@@ -40,7 +40,7 @@
       @click="emit('open-model')"
     >
       <Icon name="model" :size="14" aria-hidden="true" />
-      <span v-if="tier === 'full'" class="status-band__label">{{ modelLabel }}</span>
+      <span v-if="tier === 'full'" class="status-band__label" :title="modelLabel">{{ modelLabel }}</span>
     </button>
 
     <template v-if="tier === 'full'">
@@ -54,7 +54,7 @@
         @click="emit('filter-running')"
       >
         <Icon name="play" :size="14" aria-hidden="true" />
-        <span class="status-band__label">{{ running === null ? MISSING_VALUE : fillCopy(copy.status.running, { count: running }) }}</span>
+        <span class="status-band__label" :title="runningPrefix">{{ runningPrefix }}</span><span class="status-band__num">{{ running === null ? MISSING_VALUE : running }}</span>
       </button>
       <button
         v-if="approvals === null || approvals > 0"
@@ -67,7 +67,7 @@
         @click="emit('open-approvals')"
       >
         <Icon name="alertTriangle" :size="14" aria-hidden="true" />
-        <span class="status-band__label">{{ approvals === null ? MISSING_VALUE : fillCopy(copy.status.approvals, { count: approvals }) }}</span>
+        <span class="status-band__label" :title="approvalsPrefix">{{ approvalsPrefix }}</span><span class="status-band__num">{{ approvals === null ? MISSING_VALUE : approvals }}</span>
       </button>
     </template>
 
@@ -159,6 +159,13 @@ const runningText = computed(() => running.value === null
 const approvalsText = computed(() => approvals.value === null
   ? fillCopy(copy.value.status.approvalsLabel, { count: MISSING_VALUE })
   : fillCopy(copy.value.status.approvalsLabel, { count: approvals.value }))
+/** 数字单独成节点：字重/字号可与文案分开，三个计数列宽一致（tabular-nums）。
+    文案模板里 `{count}` 都在句尾，取前半段作文本标签；改动模板结构而不改 i18n 资源。 */
+function copyPrefix(template: string): string {
+  return template.split('{count}')[0].trimEnd()
+}
+const runningPrefix = computed(() => copyPrefix(copy.value.status.runningLabel))
+const approvalsPrefix = computed(() => copyPrefix(copy.value.status.approvalsLabel))
 const statusUnknown = computed(() => running.value === null || approvals.value === null)
 const statusText = computed(() => fillCopy(copy.value.status.statusLabel, {
   count: statusUnknown.value ? MISSING_VALUE : signalTotal.value,
@@ -244,10 +251,14 @@ watch(() => props.containerWidth, syncWidth)
   display: inline-flex;
   flex: 0 0 auto;
   gap: 5px;
-  /* 28px 点击目标下限（2026-11-02 外壳回归）。 */
-  height: 28px;
+  /* 32px 点击目标下限（batch-5 触达审计）。chip 自带 overflow:hidden，无法用
+     ::after 扩点击区，因此直接把 28px 轨道抬到 32px；顶栏高 36px，仍居中不换行。 */
+  height: 32px;
+  /* 窄屏只留图标时宽度会塌到 20px，低于 WCAG 2.5.8 的 24×24 下限
+     （390 / 320 实测：w=20 h=32）。min-width 撑住热区，图标仍居中；
+     max-width 仍负责长标签截断。 */
+  min-width: 32px;
   max-width: 480px;
-  min-width: 0;
   overflow: hidden;
   padding: 0 var(--sp-2);
   white-space: nowrap;
@@ -323,6 +334,12 @@ watch(() => props.containerWidth, syncWidth)
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 14%, transparent);
 }
 
+/* 预览后端：既不是故障（红）也不是就绪（绿），用中性强调色。 */
+.status-band__dot.is-preview_only {
+  background: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
 .status-band--ultra .status-band__chip--conn {
   gap: 0;
   height: 22px;
@@ -333,5 +350,17 @@ watch(() => props.containerWidth, syncWidth)
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  font-size: var(--fs-2xs);
+  font-weight: 500;
+  color: var(--text-dim);
+}
+
+/* 计数是这一带唯一需要「扫读」的东西：比标签大一档、比标签重一档，
+   等宽数字让 2/3/10 这类切换不推挤相邻 chip。 */
+.status-band__num {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
 }
 </style>

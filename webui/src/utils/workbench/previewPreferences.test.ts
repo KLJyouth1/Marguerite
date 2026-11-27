@@ -11,10 +11,10 @@ import {
 beforeEach(() => localStorage.clear())
 
 describe('Workbench preview preferences', () => {
-  it('defaults new and existing web users to full preview', () => {
+  it('defaults new and existing web users to offline preview', () => {
     expect(readWebPreviewPreferences()).toEqual({
       version: 1,
-      mode: 'full',
+      mode: 'offline',
       noticeShown: false,
     })
   })
@@ -31,7 +31,16 @@ describe('Workbench preview preferences', () => {
   })
 
   it('does not trust malformed or future stored records', () => {
-    localStorage.setItem(WEB_PREVIEW_PREFERENCES_KEY, '{"version":2,"mode":"offline"}')
-    expect(readWebPreviewPreferences().mode).toBe('full')
+    localStorage.setItem(WEB_PREVIEW_PREFERENCES_KEY, '{"version":2,"mode":"full"}')
+    expect(readWebPreviewPreferences().mode).toBe('offline')
+  })
+
+  it('keeps an explicit full choice after the safe default', async () => {
+    const platform = createWebPlatform()
+    await savePreviewPreferences(platform, { mode: 'full', noticeShown: true })
+    expect(await readPreviewPreferences(platform)).toEqual({
+      mode: 'full',
+      noticeShown: true,
+    })
   })
 })

@@ -39,14 +39,31 @@ export const GLASS_PARAM_DEFS: readonly GlassParamDef[] = [
   { key: 'blur', cssVar: '--glass-blur', min: 0, max: 48, step: 1, unit: 'px', labelKey: 'blur', base: 34 },
   { key: 'saturate', cssVar: '--glass-saturate', min: 100, max: 220, step: 5, unit: '%', labelKey: 'saturate', base: 185 },
   { key: 'tint', cssVar: '--glass-tint', min: 4, max: 20, step: 1, unit: '%', labelKey: 'tint', base: 12 },
-  { key: 'scrim', cssVar: '--glass-scrim', min: 30, max: 92, step: 2, unit: '%', labelKey: 'scrim', base: 52 },
   { key: 'edge', cssVar: '--glass-edge', min: 8, max: 90, step: 2, unit: '%', labelKey: 'edge', base: 42 },
   { key: 'sheen', cssVar: '--glass-sheen', min: 0, max: 30, step: 1, unit: '%', labelKey: 'sheen', base: 22 },
   { key: 'gap', cssVar: '--glass-gap', min: 16, max: 48, step: 1, unit: 'px', labelKey: 'gap', base: 28 },
   { key: 'stack', cssVar: '--glass-stack', min: 8, max: 40, step: 2, unit: 'px', labelKey: 'stack', base: 20 },
   { key: 'lift', cssVar: '--glass-lift', min: 0, max: 6, step: 1, unit: 'px', labelKey: 'lift', base: 2 },
-  { key: 'veil', cssVar: '--glass-text-veil', min: 30, max: 90, step: 2, unit: '%', labelKey: 'veil', base: 58 },
+  // 文字层下限 82%（§3.4）：滑块只允许往上加厚，不允许把气泡文字底板调薄到
+  // 实测不合格的 58% 档；存量 localStorage 里的旧值由 normalizeGlassParams 抬回 82。
+  { key: 'veil', cssVar: '--glass-text-veil', min: 82, max: 90, step: 2, unit: '%', labelKey: 'veil', base: 82 },
 ] as const
+
+/**
+ * 已下线的参数键 → 它曾经写入的 CSS 变量。
+ *
+ * `scrim`（`--glass-scrim`）于 2026-11-11 下线：文字层改用**锁定下限**的
+ * `--glass-scrim-content` / `--glass-scrim-chrome`（82%）与 `--glass-meta-veil`（92%），
+ * 剩下的 `--glass-scrim` 全仓零 `var()` 消费点 —— 滑杆成了一个看起来能用、实际
+ * 没效果的死控件。死控件比没控件更坏，所以整个删掉，且**不**重指到别的变量：
+ * 把「文字层可读下限」做成用户能往下拉的旋钮，正是 52% / 3.38:1 那个坑的来源。
+ *
+ * ⚠️ 老机器的 localStorage 里可能还存着 `scrim`，旧版本还会把它写成 `<html>`
+ * 内联变量（内联优先级高于 tokens.css）—— 那是一条隐形覆盖，读取时必须丢弃并清理。
+ */
+export const REMOVED_GLASS_PARAMS: Readonly<Record<string, string>> = {
+  scrim: '--glass-scrim',
+}
 
 export type GlassParams = Record<string, number>
 
@@ -74,10 +91,39 @@ export function normalizeGlassParams(raw: unknown): GlassParams {
   return out
 }
 
+/**
+ * 丢弃并清理已下线的参数键（见 `REMOVED_GLASS_PARAMS`）。
+ *
+ * 三件事缺一不可：① 返回值里不出现（`normalizeGlassParams` 已按当前参数表过滤）；
+ * ② **回写存储**，否则每次启动都要重算一遍、且导出的 JSON 会把死键再带出去；
+ * ③ **抹掉 `<html>` 上的内联变量**，否则它继续以高于 tokens.css 的优先级隐形覆盖。
+ */
+function purgeRemovedGlassParams(stored: unknown): void {
+  const src = stored && typeof stored === 'object' ? (stored as Record<string, unknown>) : {}
+  const stale = Object.keys(REMOVED_GLASS_PARAMS).filter((key) => key in src)
+  if (stale.length === 0) return
+  for (const key of stale) delete src[key]
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(GLASS_PARAM_STORAGE_KEY, JSON.stringify(src))
+    }
+  } catch {
+    // 存储不可写：本次运行已按当前参数表归一化，下次启动再清
+  }
+  if (typeof document !== 'undefined') {
+    for (const key of stale) {
+      document.documentElement.style.removeProperty(REMOVED_GLASS_PARAMS[key])
+    }
+  }
+}
+
 export function readGlassParams(): GlassParams {
   try {
-    const raw = localStorage.getItem(GLASS_PARAM_STORAGE_KEY)
-    return raw ? normalizeGlassParams(JSON.parse(raw)) : defaultGlassParams()
+    const raw = typeof localStorage === 'undefined' ? null : localStorage.getItem(GLASS_PARAM_STORAGE_KEY)
+    if (!raw) return defaultGlassParams()
+    const parsed: unknown = JSON.parse(raw)
+    purgeRemovedGlassParams(parsed)
+    return normalizeGlassParams(parsed)
   } catch {
     return defaultGlassParams()
   }
@@ -101,8 +147,9 @@ export function applyGlassParams(params: GlassParams): void {
 export function persistGlassParams(params: GlassParams): void {
   try {
     localStorage.setItem(GLASS_PARAM_STORAGE_KEY, JSON.stringify(params))
-  } catch {
-    // 持久化失败不阻断调参（当前会话仍然生效）
+  } catch (err) {
+    // 持久化失败不阻断调参（当前会话仍然生效），但必须留痕。
+    console.warn('[useGlassLab] 玻璃参数持久化失败', err)
   }
 }
 

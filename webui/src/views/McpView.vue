@@ -35,11 +35,21 @@
       <span v-if="enabledCount !== null" class="mcp-count">{{ t('mcp.page.enabledCount', { enabled: enabledCount, total: servers.length }) }}</span>
     </div>
 
+    <!-- 同屏真相：托管服务器与插件 MCP 进程必须一起汇总。
+         只按 servers 判空会把「已有插件进程在跑」误报成「未配置任何 MCP 服务器」。 -->
+    <div class="mcp-summary" data-testid="mcp-servers-summary">
+      {{ t('mcp.page.serversSummary', {
+        configured: servers.length,
+        declared: pluginRows.length,
+        connected: connectedPluginCount,
+      }) }}
+    </div>
+
     <!-- ① 服务器列表 -->
     <section class="mcp-card">
       <div class="mcp-card__head">
         <div class="mcp-card__title">{{ t('mcp.page.serversTitle') }}</div>
-        <button class="btn btn--sm btn--ghost" :disabled="toolsBusy || !servers.length" :title="!servers.length ? t('mcp.page.toolsEmpty') : (toolsBusy ? t('mcp.page.probing') : '')" @click="probeAll">
+        <button class="btn btn--sm btn--ghost" :disabled="toolsBusy || !servers.length || hasPendingDsn" :aria-busy="toolsBusy ? 'true' : undefined" :title="!servers.length ? t('mcp.page.toolsEmpty') : (hasPendingDsn ? t('mcp.page.dsnBulkBlocked') : (toolsBusy ? t('mcp.page.probing') : ''))" @click="probeAll">
           {{ toolsBusy ? t('mcp.page.probing') : t('mcp.page.probeAll') }}
         </button>
       </div>
@@ -76,9 +86,18 @@
               <span v-else class="mcp-dim">—</span>
             </td>
             <td>
-              <template v-if="probeState(s.name)">
+              <template v-if="needsDsn(s)">
+                <span class="mcp-badge">{{ t('mcp.page.dsnPending') }}</span>
+                <span class="mcp-dim mcp-dsn-note">{{ t('mcp.page.dsnNotProbeable') }}</span>
+              </template>
+              <template v-else-if="probeState(s.name)">
                 <span
-                  v-if="probeState(s.name)!.ok"
+                  v-if="probeState(s.name)!.ok && isTrimmed(s.name)"
+                  class="mcp-badge mcp-badge--warn"
+                  :title="t('mcp.page.toolsTrimmedHint', { budget: TOOL_DISPLAY_BUDGET, total: probeState(s.name)!.tools.length })"
+                >{{ t('mcp.page.toolsTrimmed', { shown: TOOL_DISPLAY_BUDGET, total: probeState(s.name)!.tools.length }) }}</span>
+                <span
+                  v-else-if="probeState(s.name)!.ok"
                   class="mcp-badge mcp-badge--ok"
                 >{{ t('mcp.page.toolCount', { n: probeState(s.name)!.count ?? probeState(s.name)!.tools.length }) }}</span>
                 <span
@@ -90,7 +109,12 @@
               <span v-else class="mcp-badge">{{ t('mcp.page.notProbed') }}</span>
             </td>
             <td class="mcp-actions">
-              <button class="btn btn--sm btn--ghost" :disabled="probing[s.name]" @click="probeOne(s.name)">
+              <button
+                class="btn btn--sm btn--ghost"
+                :disabled="probing[s.name] || needsDsn(s)" :aria-busy="probing[s.name] ? 'true' : undefined"
+                :title="needsDsn(s) ? t('mcp.page.dsnProbeBlocked') : ''"
+                @click="probeOne(s.name)"
+              >
                 {{ probing[s.name] ? t('mcp.page.probing') : t('mcp.page.probe') }}
               </button>
               <button class="btn btn--sm btn--ghost" @click="openEdit(s)">{{ t('mcp.page.edit') }}</button>
@@ -110,7 +134,7 @@
         test-id="mcp-empty-filter"
       />
       <EmptyState
-        v-else
+        v-else-if="!hasConnectedPlugin"
         icon="plugin"
         :icon-size="28"
         :title="t('mcp.page.emptyTitle')"
@@ -158,7 +182,7 @@
         </label>
         <div class="mcp-form__actions">
           <button class="btn btn--ghost" @click="formOpen = false">{{ t('mcp.page.cancel') }}</button>
-          <button class="btn btn--primary" :disabled="saving" @click="saveServer">
+          <button class="btn btn--primary" :disabled="saving" :aria-busy="saving ? 'true' : undefined" @click="saveServer">
             {{ saving ? t('mcp.page.saving') : t('mcp.page.save') }}
           </button>
         </div>
@@ -196,7 +220,12 @@
             </td>
             <td>{{ typeof p.timeoutMs === 'number' ? `${p.timeoutMs} ms` : '—' }}</td>
             <td>
-              <span class="mcp-badge" :class="p.running ? 'mcp-badge--ok' : ''">
+              <span
+                v-if="pluginCallFailure(p.name)"
+                class="mcp-badge mcp-badge--warn"
+                :title="pluginCallFailure(p.name)!.reason"
+              >{{ t('mcp.page.callReadyFailed') }}</span>
+              <span v-else class="mcp-badge" :class="p.running ? 'mcp-badge--ok' : ''">
                 {{ p.running ? t('mcp.page.running') : t('mcp.page.stopped') }}
               </span>
             </td>
@@ -206,12 +235,19 @@
               <span v-else class="mcp-dim">{{ t('mcp.page.noTools') }}</span>
             </td>
             <td class="mcp-actions">
-              <button v-if="!p.running" class="btn btn--sm btn--primary" :disabled="pluginBusy" @click="startPlugin(p.name)">
+              <button v-if="!p.running" class="btn btn--sm btn--primary" :disabled="pluginBusy" :aria-busy="pluginBusy ? 'true' : undefined" @click="startPlugin(p.name)">
                 {{ t('mcp.page.start') }}
               </button>
-              <button v-else class="btn btn--sm btn--ghost" :disabled="pluginBusy" @click="stopPlugin(p.name)">
+              <button v-else class="btn btn--sm btn--ghost" :disabled="pluginBusy" :aria-busy="pluginBusy ? 'true' : undefined" @click="stopPlugin(p.name)">
                 {{ t('mcp.page.stop') }}
               </button>
+              <button
+                v-if="pluginCallFailure(p.name)"
+                class="btn btn--sm btn--ghost"
+                :disabled="pluginBusy"
+                data-testid="plugin-call-retry"
+                @click="retryPluginCall(p.name)"
+              >{{ t('mcp.page.retryCall') }}</button>
             </td>
           </tr>
         </tbody>
@@ -231,7 +267,7 @@
     <section class="mcp-card">
       <div class="mcp-card__head">
         <div class="mcp-card__title">{{ t('mcp.page.sectionToolsTitle') }}</div>
-        <button class="btn btn--sm btn--ghost" :disabled="toolsBusy || !servers.length" :title="!servers.length ? t('mcp.page.toolsEmpty') : (toolsBusy ? t('mcp.page.probing') : '')" @click="probeAll">
+        <button class="btn btn--sm btn--ghost" :disabled="toolsBusy || !servers.length || hasPendingDsn" :aria-busy="toolsBusy ? 'true' : undefined" :title="!servers.length ? t('mcp.page.toolsEmpty') : (hasPendingDsn ? t('mcp.page.dsnBulkBlocked') : (toolsBusy ? t('mcp.page.probing') : ''))" @click="probeAll">
           {{ toolsBusy ? t('mcp.page.probing') : t('mcp.page.probeAll') }}
         </button>
       </div>
@@ -241,8 +277,15 @@
       <div v-for="s in servers" :key="'tools-' + s.name" class="mcp-tools">
         <div class="mcp-tools__head">
           <b>{{ s.name }}</b>
-          <template v-if="probeState(s.name)">
-            <span v-if="probeState(s.name)!.ok" class="mcp-badge mcp-badge--ok">
+          <template v-if="needsDsn(s)">
+            <span class="mcp-badge">{{ t('mcp.page.dsnPending') }}</span>
+            <span class="mcp-dim">{{ t('mcp.page.dsnNotProbeable') }}</span>
+          </template>
+          <template v-else-if="probeState(s.name)">
+            <span v-if="probeState(s.name)!.ok && isTrimmed(s.name)" class="mcp-badge mcp-badge--warn">
+              {{ t('mcp.page.toolsTrimmed', { shown: TOOL_DISPLAY_BUDGET, total: probeState(s.name)!.tools.length }) }}
+            </span>
+            <span v-else-if="probeState(s.name)!.ok" class="mcp-badge mcp-badge--ok">
               {{ t('mcp.page.toolsCount', { n: probeState(s.name)!.count ?? probeState(s.name)!.tools.length }) }}
             </span>
             <span v-else class="mcp-badge mcp-badge--err" :title="probeState(s.name)!.error || ''">
@@ -251,12 +294,25 @@
           </template>
           <span v-else class="mcp-badge">{{ t('mcp.page.toolsNotProbed') }}</span>
         </div>
-        <ul v-if="probeState(s.name)?.ok && toolsForServer(s.name).length" class="mcp-tools__list">
-          <li v-for="tool in toolsForServer(s.name)" :key="tool.name" class="mcp-tools__row">
+        <p v-if="probeState(s.name)?.ok && isTrimmed(s.name)" class="mcp-note">
+          {{ t('mcp.page.toolsTrimmedHint', { budget: TOOL_DISPLAY_BUDGET, total: probeState(s.name)!.tools.length }) }}
+        </p>
+        <ul v-if="probeState(s.name)?.ok && visibleToolsForServer(s.name).length" class="mcp-tools__list">
+          <li v-for="tool in visibleToolsForServer(s.name)" :key="tool.name" class="mcp-tools__row">
             <code class="mcp-code">{{ tool.name }}</code>
             <span class="mcp-tools__desc">{{ tool.description || '—' }}</span>
           </li>
         </ul>
+        <button
+          v-if="probeState(s.name)?.ok && isTrimmed(s.name)"
+          type="button"
+          class="btn btn--sm btn--ghost mcp-tools__more"
+          @click="toggleTools(s.name)"
+        >
+          {{ expandedTools[s.name]
+            ? t('mcp.page.toolsCollapse')
+            : t('mcp.page.toolsShowAll', { n: probeState(s.name)!.tools.length }) }}
+        </button>
         <div v-else-if="probeState(s.name)?.ok" class="mcp-note">{{ t('mcp.page.toolsNone') }}</div>
       </div>
     </section>
@@ -279,6 +335,13 @@ interface McpServer {
   env: string[]
   url?: string | null
   enabled?: boolean
+}
+
+/** `mcp.servers.list.catalog` 只用于说明「该服务还需要什么才能探测」。 */
+interface McpCatalogEntry {
+  id: string
+  needsTarget?: string | null
+  requires?: { secrets?: string[] }
 }
 
 interface ProbeTool {
@@ -327,11 +390,15 @@ const { t } = useI18n()
 const rpc = useRpcStore()
 
 const servers = ref<McpServer[]>([])
+const catalog = ref<McpCatalogEntry[]>([])
 const serversError = ref('')
 const busy = ref(false)
 
 const probes = ref<Record<string, ProbeState>>({})
 const probing = reactive<Record<string, boolean>>({})
+/** 工具列表展示预算：超出后只列前 N 个，其余必须显式展开。 */
+const TOOL_DISPLAY_BUDGET = 8
+const expandedTools = reactive<Record<string, boolean>>({})
 const bulkTools = ref<ToolsPayload | null>(null)
 const toolsBusy = ref(false)
 const toolsError = ref('')
@@ -417,6 +484,31 @@ const enabledCount = computed<number | null>(() => {
   return servers.value.filter(server => server.enabled !== false).length
 })
 
+const connectedPluginCount = computed(() => pluginRows.value.filter(row => row.running).length)
+const hasConnectedPlugin = computed(() => connectedPluginCount.value > 0)
+
+/** 需要 DSN / 目标地址的服务：探测会误导，必须在行内明确「待配置」。 */
+function needsDsn(server: McpServer): boolean {
+  const entry = catalog.value.find(item => item.id === server.name)
+  return Boolean(entry?.needsTarget)
+}
+
+const hasPendingDsn = computed(() => servers.value.some(server => needsDsn(server)))
+
+function isTrimmed(name: string): boolean {
+  const state = probeState(name)
+  return Boolean(state?.ok && state.tools.length > TOOL_DISPLAY_BUDGET)
+}
+
+function visibleToolsForServer(name: string): ProbeTool[] {
+  const tools = toolsForServer(name)
+  return expandedTools[name] ? tools : tools.slice(0, TOOL_DISPLAY_BUDGET)
+}
+
+function toggleTools(name: string): void {
+  expandedTools[name] = !expandedTools[name]
+}
+
 function errText(e: unknown): string {
   return e instanceof Error ? e.message : String(e)
 }
@@ -440,12 +532,13 @@ async function loadServers() {
     return
   }
   try {
-    const res = await rpc.call<{ ok?: boolean; servers?: McpServer[]; error?: string }>('mcp.servers.list')
+    const res = await rpc.call<{ ok?: boolean; servers?: McpServer[]; catalog?: McpCatalogEntry[]; error?: string }>('mcp.servers.list')
     if (res?.ok === false) {
       serversError.value = res.error || t('mcp.page.loadFailed')
       return
     }
     servers.value = res?.servers || []
+    catalog.value = res?.catalog || []
     // 掉线/删除后清掉过期探测结果，避免展示已不存在服务器的状态。
     const names = new Set(servers.value.map((s) => s.name))
     for (const name of Object.keys(probes.value)) {
@@ -630,7 +723,16 @@ async function removeServer(name: string) {
 async function probeOne(name: string) {
   probing[name] = true
   try {
-    const res = await rpc.call<{ ok?: boolean; tools?: ProbeTool[] }>('mcp.servers.probe', { name })
+    const res = await rpc.call<{ ok?: boolean; tools?: ProbeTool[]; error?: string; code?: string }>('mcp.servers.probe', { name })
+    if (res?.ok === false) {
+      probes.value[name] = {
+        ok: false,
+        tools: [],
+        error: res.error || t('mcp.page.probeFailed'),
+        code: res.code || undefined,
+      }
+      return
+    }
     probes.value[name] = { ok: true, tools: res?.tools || [] }
   } catch (e) {
     probes.value[name] = {
@@ -759,10 +861,56 @@ async function stopPlugin(name: string) {
 }
 
 /* ── 插件 MCP 工具调用（plugins.mcp.call）────────────────────── */
+interface PluginCallFailure {
+  name: string
+  tool: string
+  args: Record<string, unknown>
+  reason: string
+}
+
 const pluginCallName = ref('')
 const pluginCallTool = ref('')
 const pluginCallArgs = ref('{}')
 const pluginCallResult = ref('')
+const pluginCallFailures = ref<Record<string, PluginCallFailure>>({})
+
+function pluginCallFailure(name: string): PluginCallFailure | null {
+  return pluginCallFailures.value[name] || null
+}
+
+/** 从 `plugins.mcp.call` 回包里提取可读原因：JSON-RPC 错误与 isError 文本都要能说清。 */
+function pluginCallReason(res: Record<string, unknown>): string {
+  const result = res.result as { isError?: boolean; content?: Array<{ text?: string }> } | undefined
+  const texts = (result?.content || [])
+    .map(item => String(item?.text || '').trim())
+    .filter(Boolean)
+  if (texts.length) return texts.join(' ')
+  const error = (res.error || (result as { error?: string } | undefined)?.error) as string | undefined
+  return error || t('mcp.page.callUnknownError')
+}
+
+function recordPluginCall(
+  name: string,
+  tool: string,
+  args: Record<string, unknown>,
+  res: Record<string, unknown>,
+): boolean {
+  const result = res.result as { isError?: boolean } | undefined
+  if (res.ok === false || result?.isError === true) {
+    const reason = pluginCallReason(res)
+    pluginCallFailures.value = {
+      ...pluginCallFailures.value,
+      [name]: { name, tool, args, reason },
+    }
+    pluginCallResult.value = t('mcp.page.callFailedResult', { reason })
+    return false
+  }
+  const next = { ...pluginCallFailures.value }
+  delete next[name]
+  pluginCallFailures.value = next
+  pluginCallResult.value = `plugins.mcp.call: ${JSON.stringify(res).slice(0, 300)}`
+  return true
+}
 
 async function callPluginTool() {
   const name = pluginCallName.value.trim()
@@ -777,9 +925,31 @@ async function callPluginTool() {
       return
     }
     const res = await rpc.call<Record<string, unknown>>('plugins.mcp.call', { name, tool, arguments: args })
-    pluginCallResult.value = `plugins.mcp.call: ${JSON.stringify(res).slice(0, 300)}`
+    recordPluginCall(name, tool, args, res)
   } catch (e) {
-    pluginCallResult.value = `plugins.mcp.call 失败：${e instanceof Error ? e.message : String(e)}`
+    pluginCallResult.value = t('mcp.page.callFailedResult', {
+      reason: e instanceof Error ? e.message : String(e),
+    })
+  } finally { pluginBusy.value = false }
+}
+
+/** 重试用完全相同的 name / tool / arguments：换参数就是新调用，不是重试。 */
+async function retryPluginCall(name: string): Promise<void> {
+  const failure = pluginCallFailure(name)
+  if (!failure || pluginBusy.value) return
+  pluginBusy.value = true
+  pluginCallResult.value = ''
+  try {
+    const res = await rpc.call<Record<string, unknown>>('plugins.mcp.call', {
+      name: failure.name,
+      tool: failure.tool,
+      arguments: failure.args,
+    })
+    recordPluginCall(failure.name, failure.tool, failure.args, res)
+  } catch (e) {
+    pluginCallResult.value = t('mcp.page.callFailedResult', {
+      reason: e instanceof Error ? e.message : String(e),
+    })
   } finally { pluginBusy.value = false }
 }
 
@@ -866,6 +1036,22 @@ onMounted(() => {
   background: color-mix(in srgb, var(--danger) 12%, var(--card));
   color: var(--danger);
 }
+.mcp-badge--warn {
+  border-color: color-mix(in srgb, var(--warn) 45%, transparent);
+  background: color-mix(in srgb, var(--warn) 12%, var(--card));
+  color: var(--warn);
+}
+.mcp-summary {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-hover);
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+}
+.mcp-dsn-note { display: block; margin-top: 2px; }
+.mcp-tools__more { margin-top: 8px; }
 .mcp-call { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); }
 .mcp-call__input { flex: 1 1 180px; min-height: 34px; padding: 0 var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-elevated); color: var(--text); }
 .mcp-actions { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -914,7 +1100,7 @@ onMounted(() => {
 .mcp-tools__desc { color: var(--text-muted); font-size: var(--fs-2xs); word-break: break-word; }
 @media (max-width: 767.98px) {
   .mcp-form { grid-template-columns: minmax(0, 1fr); }
-  .mcp-stage { padding: 18px 14px; }
+  .mcp-stage { padding: var(--sp-4) 14px; }
 }
 .mcp-toolbar { align-items: center; display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
 .mcp-search { align-items: center; background: var(--bg); border: 1px solid var(--hairline); border-radius: var(--radius-md); display: flex; gap: 8px; min-width: 260px; padding: 7px 11px; }

@@ -21,21 +21,22 @@
       type="button"
       class="ccc-chip ccc-chip--button"
       :data-status="workspaceStatus || 'none'"
-      :title="workspace?.path || t('chat.context.chooseWorkspace')"
+      :title="workspace?.path || workspaceLabel || t('chat.context.chooseWorkspace')"
       @click="emit('chooseProject')"
     >
       <Icon name="folder" :size="13" aria-hidden="true" />
       <span class="ccc-chip__text">
-        {{ workspace?.name || t('chat.context.chooseWorkspace') }}
+        {{ workspaceLabel || t('chat.context.chooseWorkspace') }}
       </span>
-      <span v-if="statusMessage" class="ccc-chip__status">{{ statusMessage }}</span>
+      <span v-if="statusMessage && statusMessage !== workspaceLabel" class="ccc-chip__status">{{ statusMessage }}</span>
       <Icon name="chevronDown" :size="11" aria-hidden="true" />
     </button>
-    <span v-else class="ccc-chip ccc-chip--static" :title="workspace?.path || ''">
+    <span v-else class="ccc-chip ccc-chip--static" :title="workspace?.path || workspaceLabel || ''">
       <Icon name="folder" :size="13" aria-hidden="true" />
       <span class="ccc-chip__text">
-        {{ workspace?.name || t('chat.context.noWorkspace') }}
+        {{ workspaceLabel || t('chat.context.noWorkspace') }}
       </span>
+      <span v-if="statusMessage && statusMessage !== workspaceLabel" class="ccc-chip__status">{{ statusMessage }}</span>
     </span>
     <button
       v-if="workspace && canCloseProject"
@@ -281,6 +282,38 @@ watch(
   () => [props.workspace?.id, props.projectRoots?.length, props.git?.branch] as const,
   () => { void nextTick(updateBarScroll) },
 )
+
+/**
+ * 真实绑定态：有工作区快照，或后端状态不是 'none'。
+ *
+ * 缺陷 21c：会话已 RPC 绑定工作区（workspaceId=ws-…），但 `projectWorkspace` 快照
+ * 是**延迟字段**（deferred_fields），到达前 activeWorkspace=null、status='unknown'/'resolving'。
+ * 旧实现只看 `workspace?.name`，把「已绑定但快照未到」误显示成「未绑定工作区」。
+ * 绑定态必须以 workspaceStatus 为权威，不能拿 name 是否存在当代理判据。
+ */
+const workspaceBound = computed(() =>
+  Boolean(props.workspace)
+  || (Boolean(props.workspaceStatus) && props.workspaceStatus !== 'none'),
+)
+
+/**
+ * 工作区身份标签：name → path 末段 → id；已绑定但快照未到时用状态句占位，
+ * 绝不回落到「未绑定 / 选择工作区」。只有真正未绑定（status='none' 且无快照）才返回
+ * 空串，由模板回落到 chooseWorkspace / noWorkspace。
+ */
+const workspaceLabel = computed(() => {
+  const ws = props.workspace
+  const name = ws?.name?.trim()
+  if (name) return name
+  const path = ws?.path?.trim()
+  if (path) return path.replace(/\\/g, '/').split('/').filter(Boolean).pop() || path
+  const id = ws?.id?.trim()
+  if (id) return id
+  if (workspaceBound.value) {
+    return props.statusMessage?.trim() || t('workspaces.activeProjectResolving')
+  }
+  return ''
+})
 
 const branchLabel = computed(() => {
   if (!props.git) return ''
@@ -562,7 +595,10 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  padding: 0.15rem 0.45rem;
+  /* 12px × 1.5 + 上下 2px 内边距 = 23px，低于 24px 触控下限（390/320 实测）。
+     min-height 锁住 24，横向内边距落到 4px 栅格。 */
+  min-height: 24px;
+  padding: 2px 8px;
   border: 0;
   border-radius: var(--radius-pill);
   background: transparent;
@@ -656,6 +692,26 @@ onBeforeUnmount(() => {
 
   .ccc-chip {
     max-width: 8rem;
+  }
+}
+
+/* 小屏不再横向滚动：完整胶囊组比“能滑但看不全”更重要。
+   工作位置组内部也允许换行，Cloud / Remote 不会被裁掉。
+   断点归口标准档 480px（设计权威守卫 breakpoint_distinct ≤4；原 430px 为非标值）。 */
+@media (max-width: 480px) {
+  .ccc {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    padding-bottom: 0;
+  }
+
+  .ccc > * {
+    flex: 0 1 auto;
+  }
+
+  .ccc-location {
+    flex-wrap: wrap;
+    max-width: 100%;
   }
 }
 </style>

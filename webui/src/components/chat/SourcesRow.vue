@@ -33,7 +33,7 @@
           <span class="sources-row__chip">
             <span class="sources-row__favicon">{{ initialFor(source) }}</span>
           </span>
-          <span class="sources-row__title">{{ source.title || source.domain }}</span>
+          <span class="sources-row__title" :title="source.title || source.domain">{{ source.title || source.domain }}</span>
           <span
             class="sources-row__status"
             :class="`sources-row__status--${sourceTrust(source)}`"

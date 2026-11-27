@@ -67,6 +67,8 @@
   display: grid;
   gap: var(--sp-2);
   grid-template-columns: 140px 1fr 1fr 120px 60px;
+  /* 密度轴（2026-11-12）：列表行高跟随主题（28–46px）。 */
+  min-height: var(--density-row);
   padding: var(--sp-2) var(--sp-1);
 }
 
@@ -93,7 +95,9 @@
 .setup-tier-table__row input,
 .setup-tier-table__row select {
   background: var(--bg-surface);
-  border: 1px solid var(--hairline);
+  /* hairline 与行底色同档（arctic 实测 1.03:1），输入框边界不可见；
+     改用控件描边 --border。 */
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   color: var(--text);
   font-size: var(--fs-xs);

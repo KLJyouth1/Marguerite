@@ -99,7 +99,9 @@ watch(
   () => props.open,
   (open) => {
     if (!open) return
-    acceptedKeys.value = new Set()
+    // 不重置 acceptedKeys：抽屉在 ChatView 里常驻挂载，「接受」只是本地确认，
+    // 关闭再打开如果把它清空，界面会出现「刚接受过又变回待接受」——
+    // 用户会以为接受没有生效。changeKey 含 ts，新变更不会撞上旧记录。
     loadFailed.value = false
     void load().then((ok) => {
       loadFailed.value = !ok

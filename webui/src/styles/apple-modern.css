@@ -14,7 +14,9 @@
 html,
 body {
   letter-spacing: -0.006em;
-  line-height: 1.55;
+  /* 行高统一由密度轴提供（--density-lh）。这里曾写死 1.55，把 base.css 的
+     --density-lh 整条覆盖掉 —— 主题换档时正文行高没有任何变化。 */
+  line-height: var(--density-lh);
 }
 
 body::before {
@@ -27,18 +29,21 @@ textarea,
 select,
 .control-input {
   background: var(--bg-surface-2);
-  border-color: transparent;
+  border-color: var(--field-border, transparent);
   border-radius: var(--radius-control);
   min-height: 38px;
   padding: 9px 13px;
 }
 
-input:not([type="radio"]):not([type="checkbox"]):focus,
-textarea:focus,
-select:focus,
-.control-input:focus {
+/* Keyboard focus only, matching the global form-field rule in base.css —
+   otherwise this later, equal-specificity :focus group re-paints the ring on a
+   plain mouse click. */
+input:not([type="radio"]):not([type="checkbox"]):focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+.control-input:focus-visible {
   background: var(--bg-surface);
-  border-color: transparent;
+  border-color: var(--field-border, transparent);
   box-shadow: var(--focus-ring);
 }
 
@@ -65,6 +70,15 @@ select:focus,
 
 .btn--primary {
   box-shadow: 0 5px 16px -9px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+/* 禁用态此前没有任何视觉（只有 cursor 与 press 动画被 :not(:disabled) 排除），
+   主按钮在不可点时时看起来和可点一模一样，用户会反复点击没有反应。 */
+.btn:disabled,
+.btn[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
 }
 
 /* One tactile vocabulary: controls compress a fraction on press, then return
@@ -517,20 +531,17 @@ body > .settings-overlay .settings-modal .settings-rail__item:not(:disabled):act
   padding-top: 20px;
 }
 
-.control-stage__title {
-  font-family: var(--font-display);
-  font-size: clamp(2rem, 1.75rem + 0.65vw, 2.625rem);
-  font-weight: 680;
-  letter-spacing: -0.045em;
-  line-height: 1.08;
-}
+/* 页面标题的尺寸/字重/行高只由 control-visual-system.css 的
+   .control-stage__title 决定。这里曾经再写一套 clamp(2rem…2.625rem)，
+   在 1440 实测 37.36px，比 H1 的 32px 档还大一级（A1/#1）。删掉重复定义，
+   避免"改一处、别处覆盖"的级联债。 */
 
 .control-stage__subtitle {
-  color: var(--text-dim);
+  color: var(--text-muted);
   font-size: var(--fs-sm);
-  line-height: 1.5;
-  margin-top: 10px;
-  max-width: 50ch;
+  line-height: 1.65;
+  margin-top: var(--sp-2);
+  max-width: 72ch;
 }
 
 .control-stage__actions {
@@ -539,7 +550,8 @@ body > .settings-overlay .settings-modal .settings-rail__item:not(:disabled):act
 
 .control-card-grid,
 .control-stat-grid {
-  gap: var(--sp-4);
+  /* 与 control-visual-system.css 同一条密度轴（--density-gap + 4px）。 */
+  gap: calc(var(--density-gap) + var(--sp-1));
 }
 
 .main .content .control-card,
@@ -549,7 +561,8 @@ body > .settings-overlay .settings-modal .settings-rail__item:not(:disabled):act
   border-color: transparent;
   border-radius: var(--radius-card);
   box-shadow: var(--elev-1);
-  padding: var(--sp-5);
+  /* 内边距是密度轴（12/12/16/20/24），不再固定 24px。 */
+  padding: var(--density-pad);
 }
 
 .main .content .control-card--interactive:hover,
@@ -578,7 +591,8 @@ body > .settings-overlay .settings-modal .settings-rail__item:not(:disabled):act
 .control-row {
   border-bottom-color: var(--hairline);
   gap: var(--sp-5);
-  padding: var(--sp-4) 0;
+  /* 纵向内边距交给共享规则（--sp-1 + --density-row 的 min-height）。这里若
+     再写 padding-block，会把密度轴撑失效：单行设置行会固定回 53px。 */
 }
 
 .control-row__label {
@@ -604,12 +618,14 @@ body > .settings-overlay .settings-modal .settings-rail__item:not(:disabled):act
   padding: 3px;
 }
 
+/* 32px 是这一排控件的共同基线：筛选、搜索、分组切换同高才读成一组。
+   旧值 padding 7px 让实际盒高落到 33px，和 38/40px 的搜索框并排时基线错位。 */
 .control-segmented__btn,
 .route-hub__tab {
   border-radius: var(--radius-sm);
   font-weight: 540;
   min-height: 32px;
-  padding: 7px 13px;
+  padding: 6px 12px;
 }
 
 .control-segmented__btn.is-active,
@@ -630,11 +646,11 @@ body > .settings-overlay .settings-modal .settings-rail__item:not(:disabled):act
   background: var(--bg-surface);
   border-color: var(--hairline);
   border-radius: var(--radius-lg);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 4%, transparent);
+  /* 边框已经表达层级，不再叠 1px 阴影（B6/#15）；内边距回到 4px 栅格。 */
   display: grid;
   gap: var(--sp-3);
   grid-template-columns: minmax(0, 1fr) auto;
-  padding: 8px 10px 8px 18px;
+  padding: 8px 8px 8px 16px;
 }
 
 .content .hub .hub-task:focus-within {
@@ -682,7 +698,7 @@ body > .settings-overlay .settings-modal .settings-rail__item:not(:disabled):act
   background: var(--bg-surface-2);
   border-color: transparent;
   border-radius: var(--radius-control);
-  min-height: 38px;
+  min-height: 32px;
 }
 
 .content .hub .hub-ledger {

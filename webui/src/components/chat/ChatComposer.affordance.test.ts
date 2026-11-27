@@ -24,7 +24,7 @@ async function mountComposer(overrides: Record<string, unknown> = {}) {
     hasSendContent: false,
     isStreaming: false,
     canStop: false,
-    isNewLanding: false,
+    isNewLanding: true,
     placeholder: 'Send a message',
     sendButtonTitle: 'Send',
     runMode: 'safe',
@@ -102,6 +102,13 @@ describe('ChatComposer affordance chips', () => {
     const disabled = await mountComposer({ inputDisabled: true })
     expect(disabled.el.querySelectorAll('[data-testid^="composer-affordance-"]')).toHaveLength(0)
     disabled.app.unmount()
+  })
+
+  it('stays hidden in an existing conversation (not the empty landing session)', async () => {
+    // 教学 chip 只服务空会话：既有会话照常输入，不再常驻占位。
+    const { app, el } = await mountComposer({ isNewLanding: false })
+    expect(el.querySelectorAll('[data-testid^="composer-affordance-"]')).toHaveLength(0)
+    app.unmount()
   })
 
   it('opens the command list without blurring the textarea', async () => {

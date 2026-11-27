@@ -12,6 +12,26 @@
       </div>
     </header>
 
+    <!-- 内置完整游戏：与 RPC 小游戏不同，它由独立 Three.js 构建 + 同源静态托管 -->
+    <section class="games-rift" aria-labelledby="games-rift-title">
+      <div class="games-rift__copy">
+        <span class="games-rift__badge">{{ t('riftstrike.badge') }}</span>
+        <h2 id="games-rift-title">{{ t('riftstrike.featureTitle') }}</h2>
+        <p>{{ t('riftstrike.featureDesc') }}</p>
+        <div class="games-rift__tags">
+          <span>{{ t('riftstrike.tag3d') }}</span>
+          <span>{{ t('riftstrike.tagMaps') }}</span>
+          <span>{{ t('riftstrike.tagEconomy') }}</span>
+        </div>
+      </div>
+      <div class="games-rift__actions">
+        <button class="btn btn--primary" type="button" @click="router.push('/riftstrike')">
+          <Icon name="play" :size="16" />{{ t('riftstrike.launch') }}
+        </button>
+        <small>{{ t('riftstrike.launchHint') }}</small>
+      </div>
+    </section>
+
     <!-- 统一错误态组件（含重试），不再自绘一条 error 条 -->
     <ErrorState v-if="error" :message="error" :on-retry="load" />
 
@@ -66,11 +86,13 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import ErrorState from '@/components/ErrorState.vue'
 import Icon from '@/components/Icon.vue'
 import { useRpcStore } from '@/stores/rpc'
 
 const { t } = useI18n()
+const router = useRouter()
 const rpc = useRpcStore()
 
 interface GameInfo { id: string; name: string; controls: string; status: string }
@@ -127,6 +149,34 @@ onMounted(load)
 
 <style scoped>
 .games-stage { padding: 24px 28px; max-width: 1100px; margin: 0 auto; }
+.games-rift {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16px;
+  padding: 20px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--hairline));
+  border-radius: var(--radius-card);
+  background:
+    radial-gradient(circle at 88% 20%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 38%),
+    linear-gradient(135deg, color-mix(in srgb, var(--accent) 9%, var(--card)), var(--card));
+}
+.games-rift__copy { max-width: 720px; }
+.games-rift__badge { font-size: var(--fs-2xs); letter-spacing: 0.18em; color: var(--accent); }
+.games-rift h2 { margin: 4px 0 6px; font-size: var(--fs-lg); }
+.games-rift p { margin: 0; color: var(--text-muted); font-size: var(--fs-xs); line-height: 1.6; }
+.games-rift__tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.games-rift__tags span {
+  padding: 3px 8px;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+}
+.games-rift__actions { display: grid; gap: 6px; justify-items: end; }
+.games-rift__actions small { color: var(--text-dim); font-size: var(--fs-2xs); }
 .games-health { margin-top: 16px; padding: 12px 14px; background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); }
 .games-health__title { font-size: var(--fs-xs); font-weight: 600; margin-bottom: 8px; }
 .games-health__row { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -136,12 +186,12 @@ onMounted(load)
 .games-health__pill--narrative { color: var(--text-dim); }
 .games-health__narrative { margin-top: 8px; font-size: var(--fs-xs); color: var(--text-dim); }
 .games-health__tag { display: inline-block; margin: 0 6px 4px 0; padding: 2px 8px; border: 1px solid var(--hairline); border-radius: 999px; }
-.games-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; margin-top: 18px; }
+.games-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; margin-top: var(--sp-4); }
 .games-card { background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); padding: 14px; }
 .games-card__head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 .games-card__controls { margin-left: auto; font-size: var(--fs-2xs); color: var(--text-dim); }
 .games-card__body { display: flex; gap: 8px; }
 .games-card__input { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-family: var(--font-mono); font-size: var(--fs-xs); }
 .games-card__render { margin: 10px 0 0; padding: 10px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--bg) 80%, var(--card)); border: 1px solid var(--hairline); font-family: var(--font-mono); font-size: var(--fs-xs); white-space: pre-wrap; }
-.games-empty { margin-top: 18px; display: flex; gap: 8px; align-items: center; color: var(--text-dim); font-size: var(--fs-xs); }
+.games-empty { margin-top: var(--sp-4); display: flex; gap: 8px; align-items: center; color: var(--text-dim); font-size: var(--fs-xs); }
 </style>

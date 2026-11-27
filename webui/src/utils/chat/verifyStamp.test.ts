@@ -144,7 +144,12 @@ describe('degradations and criteria', () => {
 
 describe('formatStampTime', () => {
   it('formats parseable timestamps and hides unparseable ones', () => {
-    expect(formatStampTime('2026-11-09T10:12:00+0800')).toMatch(/^11-09 \d{2}:\d{2}$/)
+    // 实现按**本地时区**渲染（见 formatStampTime 注释），所以这里不能钉死日期：
+    // 同一个 +0800 时间在不同 TZ 下可能落在前一天（vitest 环境实测 TZ=UTC-8 时
+    // 渲染成 11-08 18:12）。钉 shape + 「同一时刻两种写法结果一致」才是与机器无关的判据。
+    const formatted = formatStampTime('2026-11-09T10:12:00+0800')
+    expect(formatted).toMatch(/^\d{2}-\d{2} \d{2}:\d{2}$/)
+    expect(formatted).toBe(formatStampTime('2026-11-09T02:12:00Z'))
     expect(formatStampTime('not-a-date')).toBe('')
     expect(formatStampTime(undefined)).toBe('')
   })

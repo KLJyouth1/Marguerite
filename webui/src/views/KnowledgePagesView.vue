@@ -125,6 +125,27 @@
       </template>
     </section>
 
+    <section class="kb-card" data-testid="kb-wiki">
+      <h2>{{ t('knowledgePages.wiki.title') }}</h2>
+      <p class="kb-sub">{{ t('knowledgePages.wiki.subtitle') }}</p>
+      <div class="row">
+        <input
+          v-model="wikiWorkspace"
+          :placeholder="t('knowledgePages.wiki.placeholder')"
+          data-testid="kb-wiki-workspace"
+        />
+        <button
+          :disabled="wikiBusy || !rpc.supportsMethod('kb.wiki.generate')"
+          :title="!rpc.supportsMethod('kb.wiki.generate') ? t('kb.quality.unsupported') : (wikiBusy ? t('knowledgePages.wiki.busy') : '')"
+          data-testid="kb-wiki-generate"
+          @click="generateWiki"
+        >
+          {{ wikiBusy ? t('knowledgePages.wiki.busy') : t('knowledgePages.wiki.submit') }}
+        </button>
+      </div>
+      <p v-if="wikiNotice" :class="wikiOK ? 'ok' : 'err'" role="status">{{ wikiNotice }}</p>
+    </section>
+
     <section class="kb-card">
       <h2>{{ t('knowledgePages.all.title', { count: pages.length }) }}</h2>
       <ErrorState v-if="pagesError" :message="pagesError" :on-retry="load" />
@@ -198,6 +219,52 @@ const hybridResults = ref<HybridHit[]>([])
 const hybridSearched = ref(false)
 const hybridEngine = ref('')
 const hybridError = ref('')
+
+/* ── Repo Wiki（kb.wiki.generate：codeintel 索引 → 确定性 wiki 页 → 知识页存储）── */
+
+interface WikiReport {
+  pagesCreated: number
+  removedStale: number
+  filesInMap: number
+  symbolsInMap: number
+  totalFiles: number
+  totalSymbols: number
+  truncated: boolean
+}
+
+const wikiWorkspace = ref('')
+const wikiBusy = ref(false)
+const wikiNotice = ref('')
+const wikiOK = ref(true)
+
+async function generateWiki(): Promise<void> {
+  wikiBusy.value = true
+  wikiNotice.value = ''
+  try {
+    const params: { workspace?: string } = {}
+    const ws = wikiWorkspace.value.trim()
+    if (ws) params.workspace = ws
+    const d = await rpc.call<{ ok: boolean; report?: WikiReport; error?: string }>('kb.wiki.generate', params)
+    if (d.ok && d.report) {
+      wikiOK.value = true
+      wikiNotice.value = t('knowledgePages.wiki.done', {
+        pages: d.report.pagesCreated,
+        files: d.report.filesInMap,
+        symbols: d.report.symbolsInMap,
+        stale: d.report.removedStale,
+      })
+      await load()
+    } else {
+      wikiOK.value = false
+      wikiNotice.value = d.error || t('knowledgePages.callFailed')
+    }
+  } catch (e) {
+    wikiOK.value = false
+    wikiNotice.value = `${t('knowledgePages.callFailed')} ${readableError(e)}`
+  } finally {
+    wikiBusy.value = false
+  }
+}
 
 /* ── 知识库质量报告 / 文档列表 / 从文件导入 ─────────────────────────── */
 
@@ -457,7 +524,7 @@ button { padding: 7px 14px; border-radius: var(--radius-sm); border: 1px solid v
 button:disabled { opacity: 0.45; cursor: default; }
 .row { display: flex; gap: 8px; align-items: center; }
 .row input { flex: 1; }
-ul { margin: 8px 0 0; padding-left: 18px; }
+ul { margin: 8px 0 0; padding-left: var(--sp-4); }
 li { margin: 6px 0; }
 pre { background: color-mix(in srgb, var(--bg) 80%, var(--card)); border: 1px solid var(--hairline); border-radius: var(--radius-sm); padding: 8px 10px; white-space: pre-wrap; margin: 4px 0 0; font-size: var(--fs-xs); }
 .score { opacity: 0.7; margin-left: 6px; }

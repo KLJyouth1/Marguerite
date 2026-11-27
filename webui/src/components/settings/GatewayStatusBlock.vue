@@ -2,7 +2,7 @@
   <div class="gateway-status-block">
     <span class="gateway-status-block__label">{{ label }}</span>
     <strong class="gateway-status-block__value">{{ value }}</strong>
-    <span class="gateway-status-block__hint">{{ hint }}</span>
+    <span class="gateway-status-block__hint" :title="hint">{{ hint }}</span>
   </div>
 </template>
 

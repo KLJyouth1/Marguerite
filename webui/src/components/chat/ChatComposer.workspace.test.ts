@@ -191,4 +191,27 @@ describe('ChatComposer project draft', () => {
 
     app.unmount()
   })
+
+  it('keeps raw unavailable-reference reasons in the tooltip, not in the sentence', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    // 句子里只能有映射后的人话；原始原因码/引用 id 只配放在 tooltip（诊断位）。
+    const rawDetail = 'skill:8f3a9c1e-4b7d-4e2a-93c1-5d6e7f8091ab · E_SKILL_GONE'
+    const app = createApp(ChatComposer, composerProps({
+      isNewLanding: false,
+      sendBlockedMessage: 'The reference 日报生成器 is unavailable. Remove it or select a valid reference before sending.',
+      sendBlockedDetail: rawDetail,
+    }))
+    app.use(createPinia())
+    app.use(i18n)
+    app.mount(host)
+    await nextTick()
+
+    const status = host.querySelector('#chat-composer-send-status')
+    expect(status?.textContent).not.toContain('E_SKILL_GONE')
+    expect(status?.textContent).not.toContain('8f3a9c1e')
+    expect(status?.getAttribute('title')).toBe(rawDetail)
+
+    app.unmount()
+  })
 })

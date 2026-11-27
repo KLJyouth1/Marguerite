@@ -1,0 +1,5 @@
+{
+  "schema": "marguerite.security-audit-allowlist/1",
+  "_note": "每条豁免必须给出上游无修复的证据与复核期限；豁免只能随通告消失而删除（security-audit.mjs 会对过期豁免判红）。",
+  "entries": []
+}

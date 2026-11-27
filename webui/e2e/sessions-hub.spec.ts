@@ -98,27 +98,36 @@ test.describe('Sessions Hub', () => {
     const rows = page.locator('.hub-row')
     test.skip((await rows.count()) === 0, 'No sessions on this gateway; seed sessions to exercise row inspection')
 
-    await rows.first().locator('.hub-row__main').click()
-    await expect(page.locator('.inspect-drawer')).toBeVisible()
+    const firstRow = rows.first()
+    const rowTitle = (await firstRow.locator('.hub-row__title').innerText()).trim()
+    await firstRow.locator('.hub-row__main').click()
+    const drawer = page.locator('.inspect-drawer')
+    await expect(drawer).toBeVisible()
+    // 旧断言只看抽屉可见：空壳抽屉（无标题/无元数据）也绿。钉真实内容
+    // （SessionInspectDrawer.vue：inspect-head__title / inspect-meta__agent）。
+    await expect(drawer.locator('.inspect-head__title')).not.toBeEmpty()
+    await expect(drawer.locator('.inspect-meta__agent')).not.toBeEmpty()
+    // 根行（非子代理行）的抽屉标题必须与被点行标题一致——点 A 弹 B 也算缺陷。
+    // 子代理行标题带「↳ 」前缀而抽屉用原始 item.title，故只对根行做等值断言。
+    if ((await firstRow.locator('.hub-row__fork-badge').count()) === 0
+      && !(await firstRow.evaluate(el => el.classList.contains('hub-row--child')))) {
+      await expect(drawer.locator('.inspect-head__title')).toHaveText(rowTitle)
+    }
     await expect(page).toHaveURL(/\/sessions$/)
   })
 
-  test('attention strip collapses to one quiet line when fully idle', async ({ page }) => {
+  test('agent window summary renders three live lines', async ({ page }) => {
     await openHub(page)
 
-    // Exactly one of the attention surfaces renders: the collapsed clear line
-    // (idle) or the expanded tile grid (something needs attention).
-    const clear = page.locator('.hub-attention-clear')
-    const expanded = page.locator('.hub-attention')
-    const isIdle = (await clear.count()) > 0
-    test.skip(!isIdle, 'Gateway has pending approvals or active runs; idle collapse not exercised')
+    const summary = page.locator('.agent-window')
+    await expect(summary).toBeVisible()
+    await expect(summary.locator('.agent-window__title')).toContainText('One Agent window')
+    await expect(summary.locator('.agent-window__row')).toHaveCount(3)
 
-    await expect(clear).toBeVisible()
-    await expect(expanded).toHaveCount(0)
-    await expect(clear).toContainText('All clear')
-    // The cost figure stays visible in the idle state.
-    const text = (await clear.innerText()).trim()
-    if (/\$/.test(text)) expect(text).toMatch(/\$\d+\.\d{2} today/)
+    // First row carries real run state: a count when something runs, the idle
+    // sentence when nothing does — never a hardcoded marketing line or a fake 0.
+    const running = (await summary.locator('.agent-window__row').first().innerText()).trim()
+    expect(running).toMatch(/nothing running|\d+ running/)
   })
 
   test('ledger times read as relative ago strings', async ({ page }) => {

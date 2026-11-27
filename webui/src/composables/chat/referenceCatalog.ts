@@ -150,12 +150,33 @@ export async function fetchReferenceCandidates(
   return { candidates, errors }
 }
 
-function unavailable(ref: ContextRefItem, reason: string): ContextRefItem {
-  return { ...ref, unavailable: true, unavailableReason: reason }
+function unavailable(ref: ContextRefItem, reason: string, code?: string): ContextRefItem {
+  return { ...ref, unavailable: true, unavailableReason: reason, unavailableCode: code }
 }
 
 function available(ref: ContextRefItem): ContextRefItem {
-  return { ...ref, unavailable: false, unavailableReason: undefined }
+  return { ...ref, unavailable: false, unavailableReason: undefined, unavailableCode: undefined }
+}
+
+/**
+ * 引用失效原因码 → i18n 键；映射不了（后端只回 reason/id、或后端错误串）返回 null。
+ * 调用方据此改说通用句：原始字符串只留在 title/诊断里，绝不拼进用户句子里。
+ */
+export function unavailableReferenceReasonKey(code?: string): string | null {
+  switch (code) {
+    case 'artifact_missing':
+      return 'chat.references.unavailableCodes.artifactMissing'
+    case 'mcp_missing':
+      return 'chat.references.unavailableCodes.mcpMissing'
+    case 'plugin_missing':
+      return 'chat.references.unavailableCodes.pluginMissing'
+    case 'session_missing':
+      return 'chat.references.unavailableCodes.sessionMissing'
+    case 'reference_missing':
+      return 'chat.references.unavailableCodes.referenceMissing'
+    default:
+      return null
+  }
 }
 
 /** 恢复后按稳定 id 重新核验；请求失败时保留原状态，绝不把断网误判为删除。 */
@@ -182,20 +203,20 @@ export async function validateReferencesWithRpc(
       if (ref.kind === 'artifact') {
         const res = await call<Row>(rpc, 'artifacts.get', { id: ref.id })
         if (res.error) return unavailable(ref, str(res, 'error'))
-        return res.present === false ? unavailable(ref, '产物文件已不在磁盘上') : available(ref)
+        return res.present === false ? unavailable(ref, '产物文件已不在磁盘上', 'artifact_missing') : available(ref)
       }
       if (ref.kind === 'mcp') {
         const found = (await mcpServers!)?.some(row => str(row, 'name') === ref.id)
-        return found ? available(ref) : unavailable(ref, 'MCP 服务不存在或已移除')
+        return found ? available(ref) : unavailable(ref, 'MCP 服务不存在或已移除', 'mcp_missing')
       }
       if (ref.kind === 'plugin') {
         const found = (await plugins!)?.some(row => str(row, 'id') === ref.id && row.effectiveEnabled === true)
-        return found ? available(ref) : unavailable(ref, '插件不存在、已停用或已移除')
+        return found ? available(ref) : unavailable(ref, '插件不存在、已停用或已移除', 'plugin_missing')
       }
       if (ref.kind === 'session') {
         const res = await call<Row>(rpc, 'sessions.preview', { keys: [ref.id] })
         const found = rows<Row>(res.previews).some(preview => str(preview, 'key') === ref.id)
-        return found ? available(ref) : unavailable(ref, '历史会话不存在或已移除')
+        return found ? available(ref) : unavailable(ref, '历史会话不存在或已移除', 'session_missing')
       }
       if (['file', 'folder', 'rule'].includes(ref.kind)) {
         const res = await call<Row>(rpc, 'context.references', {
@@ -208,7 +229,7 @@ export async function validateReferencesWithRpc(
           const kind = str(item, 'kind') || str(group, 'id')
           return kind === ref.kind && str(item, 'id') === ref.id
         }))
-        return found ? available(ref) : unavailable(ref, '引用对象不存在或已移除')
+        return found ? available(ref) : unavailable(ref, '引用对象不存在或已移除', 'reference_missing')
       }
       return ref
     } catch (error) {

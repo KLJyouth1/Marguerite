@@ -11,8 +11,11 @@
  * `window.__TAURI__` global, matching the existing probe in `PetOverlayView.vue`.
  * `import('@tauri-apps/api/window')` would fail `vite build` here.
  */
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { getPlatform } from '@/platform'
+import { resolveBuildChannel } from '@/platform/edition'
+import type { LicenseBuildChannel } from '@/platform/types'
 import { vTip } from '@/directives/tip'
 
 interface TauriWindowHandle {
@@ -41,6 +44,17 @@ function detectTauri(): boolean {
 const isTauri = detectTauri()
 const { t } = useI18n()
 const maximized = ref(false)
+
+/**
+ * 发行版通道：只消费壳下发的 `app_version_info.buildChannel`。
+ * `null` 表示尚未读到 —— 此时不渲染任何标识，正式版外观与改动前一致。
+ */
+const buildChannel = ref<LicenseBuildChannel | null>(null)
+
+onMounted(async () => {
+  if (!isTauri) return
+  buildChannel.value = await resolveBuildChannel(getPlatform())
+})
 
 const labels = computed(() => ({
   minimize: t('shell.window.minimize'),
@@ -122,6 +136,12 @@ if (typeof window !== 'undefined' && isTauri) {
 
 <template>
   <div v-if="isTauri" class="title-bar-controls">
+    <span
+      v-if="buildChannel === 'internal'"
+      class="title-bar-controls__badge"
+      :title="t('splashPage.channelInternal')"
+      data-testid="titlebar-edition-badge"
+    >{{ t('shell.window.channelInternal') }}</span>
     <button
       type="button"
       class="title-bar-controls__button"
@@ -185,6 +205,21 @@ if (typeof window !== 'undefined' && isTauri) {
   /* `.topbar` sets `pointer-events: none` so controls can sit over the chat
      stream; the buttons are real controls and must stay clickable. */
   pointer-events: auto;
+}
+
+.title-bar-controls__badge {
+  display: inline-flex;
+  height: 20px;
+  align-items: center;
+  padding: 0 8px;
+  margin-right: 4px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: var(--radius-pill);
+  color: var(--text);
+  font-size: var(--fs-2xs);
+  letter-spacing: .04em;
+  white-space: nowrap;
+  user-select: none;
 }
 
 .title-bar-controls__button {

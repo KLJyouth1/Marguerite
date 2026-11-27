@@ -35,8 +35,9 @@ import { SETTINGS_SECTIONS, type SettingsSectionId } from '@/composables/setup/s
 import { useRpcStore } from '@/stores/rpc'
 import { useCandidateModelsStore } from '@/stores/candidateModels'
 import { useToasts } from '@/composables/useToasts'
+import { errorSummary } from '@/lib/describeError'
 import { useConfirm } from '@/composables/useConfirm'
-import { saveFailedMessage } from '@/lib/rpcErrors'
+import { requireRpcSuccess, saveFailedMessage } from '@/lib/rpcErrors'
 import { copyTextWithFallback } from '@/utils/browser'
 import { TEXT_TIERS, IMAGE_TIER, normalizeRouterTier, routerTierLabelKey } from '@/utils/chat/routerTiers'
 
@@ -817,7 +818,7 @@ async function loadData(options: {
     invalidateReadiness()
   } catch (err) {
     if (options.throwOnError) throw err
-    pushToast(t('setup.toast.loadFailed', { error: err instanceof Error ? err.message : String(err) }), { tone: 'danger' })
+    pushToast(t('setup.toast.loadFailed', { error: errorSummary(err) }), { tone: 'danger' })
   }
 }
 
@@ -2519,7 +2520,7 @@ async function activateProvider(value: string) {
       error: '',
     }
     try {
-      await rpc.call('onboarding.llmProfile.activate', {
+      const activation = await rpc.call<{ ok?: boolean; error?: string; code?: string | number }>('onboarding.llmProfile.activate', {
         providerId,
         ...(routerAction ? { routerAction } : {}),
         // Activating a stored profile is not controlled by the primary-provider
@@ -2529,6 +2530,7 @@ async function activateProvider(value: string) {
           respectProviderEditorChoice: false,
         }),
       })
+      requireRpcSuccess(activation, t('errors.saveFailed'))
       await loadData()
       providerActivation.value = {
         providerId: '', phase: 'idle', models: [], suggestedModel: '', error: '',
@@ -2693,11 +2695,15 @@ async function removeProviderCredential() {
       ? 'onboarding.provider.credential.clear'
       : 'onboarding.llmProfile.credential.clear'
     const response = await rpc.call<{
+      ok?: boolean
+      error?: string
+      code?: string | number
       entry?: {
         externalCredentialActive?: boolean
         credentialEnv?: string
       }
     }>(method, { providerId: provider })
+    requireRpcSuccess(response, t('errors.saveFailed'))
     if (response?.entry?.externalCredentialActive) {
       pushToast(t('setup.toast.providerCredentialExternalStillActive', {
         provider: providerLabel,
@@ -2812,15 +2818,19 @@ async function removeProviderProfile(providerId: string) {
   if (!ok) return
   try {
     if (row.active && replacement) {
-      await rpc.call('onboarding.llmProfile.active.remove', {
+      const removal = await rpc.call<{ ok?: boolean; error?: string; code?: string | number }>('onboarding.llmProfile.active.remove', {
         providerId: provider,
         replacementProviderId: replacement.providerId,
         ...imageGenerationIntentPayload(replacement.providerId, {
           respectProviderEditorChoice: false,
         }),
       })
+      requireRpcSuccess(removal, t('errors.saveFailed'))
     } else {
-      await rpc.call('onboarding.llmProfile.remove', { providerId: provider })
+      requireRpcSuccess(
+        await rpc.call<{ ok?: boolean; error?: string; code?: string | number }>('onboarding.llmProfile.remove', { providerId: provider }),
+        t('errors.saveFailed'),
+      )
     }
     await loadData()
     const providerLabel = providerCatalogLabel(provider)
@@ -3313,17 +3323,38 @@ function providerConfigurePayload(includeProviderModelDraft = false): Record<str
   return payload
 }
 
+interface ConfigPatchIgnoredDetail {
+  key: string
+  reason?: string
+  expected?: string
+  got?: string
+}
+
 interface ConfigPatchResponse {
   ok?: boolean
   error?: string
   restartRequired?: boolean
+  ignoredKeys?: string[]
+  ignoredDetails?: ConfigPatchIgnoredDetail[]
 }
 
 // Rust reports local persistence failures as a resolved ok:false envelope;
 // Python reports them as rejected RPCs. Treat both as failures before any
 // caller emits a success toast or advances its saved baseline.
+//
+// 类型不符（布尔位收到字符串等）不能当成功：Rust 会把它列进
+// `ignoredKeys`/`ignoredDetails`，这里必须在 toast/已保存基线推进前抛错。
 function configPatchRestartRequired(res: ConfigPatchResponse | null | undefined): boolean {
   if (res?.ok === false) throw new Error(res.error || 'config patch failed')
+  const rejected = (res?.ignoredDetails ?? []).filter(
+    d => d?.reason === 'type_mismatch' || d?.reason === 'invalid_value',
+  )
+  if (rejected.length) {
+    const detail = rejected
+      .map(d => `${d.key}（期望 ${d.expected ?? '?'}，收到 ${d.got ?? '?'}）`)
+      .join('；')
+    throw new Error(`以下设置未保存：${detail}`)
+  }
   return res?.restartRequired === true
 }
 
@@ -3407,7 +3438,10 @@ async function saveProvider(options: SaveOptions = {}): Promise<boolean> {
       // it and the apparently-saved env choice would never take effect.
       if (payload.apiKeyEnv !== undefined) payload.apiKey = ''
       payload.keepCurrentSecret = selectedStoredProfile.value && !replacesCredential
-      await rpc.call('onboarding.llmProfile.upsert', payload)
+      requireRpcSuccess(
+        await rpc.call<{ ok?: boolean; error?: string; code?: string | number }>('onboarding.llmProfile.upsert', payload),
+        t('errors.saveFailed'),
+      )
       if (options.reload !== false) {
         await reloadProviderData()
         selectConfiguredProvider(selectedProviderId)
@@ -3422,7 +3456,10 @@ async function saveProvider(options: SaveOptions = {}): Promise<boolean> {
     // replace-primary flow: the legacy configure RPC atomically swaps the
     // provider, credential, endpoint, and default model after verification.
     const payload = providerConfigurePayload(options.includeProviderModelDraft === true)
-    await rpc.call('onboarding.provider.configure', payload)
+    requireRpcSuccess(
+      await rpc.call<{ ok?: boolean; error?: string; code?: string | number }>('onboarding.provider.configure', payload),
+      t('errors.saveFailed'),
+    )
     const restart = await patchConfig(promotedForm.providerPatches())
     // The per-model context-window override rides the deep-merge patch form. Key
     // it on the CURRENT canonical model draft rather than payload.model (which
@@ -3500,7 +3537,8 @@ async function saveRouter() {
     if (routerForm.routingDirty.value) {
       // 路由模式改动需重启网关才生效（运行时 ModelRouter 基于启动快照）；
       // 后端 onboarding.router.configure 如实返回 restartRequired，此处采纳。
-      const res = await rpc.call<{ restartRequired?: boolean }>('onboarding.router.configure', routerForm.payload())
+      const res = await rpc.call<{ ok?: boolean; error?: string; code?: string | number; restartRequired?: boolean }>('onboarding.router.configure', routerForm.payload())
+      requireRpcSuccess(res, t('errors.saveFailed'))
       if (res?.restartRequired) restart = true
     }
     if (await safePatchConfig(routerForm.visualModePatches())) restart = true
@@ -3518,7 +3556,10 @@ async function saveEnsemble() {
     // loop reads [llm_ensemble] live.
     const params = ensembleForm.payload()
     if (Object.keys(params).length) {
-      await rpc.call('onboarding.ensemble.configure', params)
+      requireRpcSuccess(
+        await rpc.call<{ ok?: boolean; error?: string; code?: string | number }>('onboarding.ensemble.configure', params),
+        t('errors.saveFailed'),
+      )
     }
     pushToast(t('setup.toast.ensembleSaved'))
     await loadData()
@@ -3552,7 +3593,10 @@ async function saveModelStrategy(options: SaveOptions & {
   try {
     if (hasRouterWork) {
       if (routerRoutingPayload) {
-        await rpc.call('onboarding.router.configure', routerRoutingPayload)
+        requireRpcSuccess(
+          await rpc.call<{ ok?: boolean; error?: string; code?: string | number }>('onboarding.router.configure', routerRoutingPayload),
+          t('errors.saveFailed'),
+        )
       }
       const restart = await safePatchConfig(routerVisualPatches)
       pushToast(restart ? t('setup.toast.routerSavedRestart') : t('setup.toast.routerSaved'))
@@ -3560,7 +3604,10 @@ async function saveModelStrategy(options: SaveOptions & {
     }
 
     if (hasEnsembleWork) {
-      await rpc.call('onboarding.ensemble.configure', ensemblePayload)
+      requireRpcSuccess(
+        await rpc.call<{ ok?: boolean; error?: string; code?: string | number }>('onboarding.ensemble.configure', ensemblePayload),
+        t('errors.saveFailed'),
+      )
       pushToast(t('setup.toast.ensembleSaved'))
       savedAny = true
     }
@@ -3573,7 +3620,7 @@ async function saveModelStrategy(options: SaveOptions & {
           pushToast(t('setup.toast.chooseProvider'), { tone: 'danger' })
           return false
         }
-        const response = await rpc.call<{ restartRequired?: boolean }>(
+        const response = await rpc.call<{ ok?: boolean; error?: string; code?: string | number; restartRequired?: boolean }>(
           'onboarding.llmProfile.activate',
           {
             providerId,
@@ -3583,6 +3630,7 @@ async function saveModelStrategy(options: SaveOptions & {
             }),
           },
         )
+        requireRpcSuccess(response, t('errors.saveFailed'))
         restart = response?.restartRequired === true
         if (!hasRouterWork) {
           pushToast(t('setup.toast.providerActivated', {
@@ -3618,7 +3666,10 @@ async function applyProviderPreset() {
   }
   const presetId = selectedPreset.value?.presetId || providerForm.selectedProvider.value
   try {
-    await rpc.call('onboarding.provider.configure', { ...providerConfigurePayload(), presetId })
+    requireRpcSuccess(
+      await rpc.call<{ ok?: boolean; error?: string; code?: string | number }>('onboarding.provider.configure', { ...providerConfigurePayload(), presetId }),
+      t('errors.saveFailed'),
+    )
     const restart = await patchConfig(promotedForm.providerPatches())
     await loadData()
     if (providerEnvMissing.value) {
@@ -3638,7 +3689,10 @@ async function saveSearch(options: SaveOptions = {}): Promise<boolean> {
   }
   const params = capabilitiesForm.searchPayload()
   try {
-    await rpc.call('onboarding.search.configure', params)
+    requireRpcSuccess(
+      await rpc.call<{ ok?: boolean; error?: string; code?: string | number }>('onboarding.search.configure', params),
+      t('errors.saveFailed'),
+    )
     pushToast(t('setup.toast.searchSaved'))
     if (options.reload !== false) await loadData()
     return true
@@ -3654,7 +3708,8 @@ async function saveMemory(options: SaveOptions = {}): Promise<boolean> {
     let envToastShown = false
     if (embeddingDirty) {
       const params = capabilitiesForm.memoryPayload()
-      const res = await rpc.call<{ entry?: { remote?: { api_key_env?: string; api_key?: string } }; restartRequired?: boolean }>('onboarding.memory_embedding.configure', params)
+      const res = await rpc.call<{ ok?: boolean; error?: string; code?: string | number; entry?: { remote?: { api_key_env?: string; api_key?: string } }; restartRequired?: boolean }>('onboarding.memory_embedding.configure', params)
+      requireRpcSuccess(res, t('errors.saveFailed'))
       const remote = res?.entry?.remote || {}
       envToastShown = _toastEnvReferenceSave(t('setup.toast.memorySurface'), remote.api_key_env, '', remote.api_key ?? '', res?.restartRequired)
     }
@@ -3672,7 +3727,8 @@ async function saveMemory(options: SaveOptions = {}): Promise<boolean> {
 async function saveImage(options: SaveOptions = {}): Promise<boolean> {
   const params = capabilitiesForm.imagePayload()
   try {
-    const res = await rpc.call<{ entry?: { api_key_env?: string; api_key_source?: string; api_key?: string }; restartRequired?: boolean }>('onboarding.imageGeneration.configure', params)
+    const res = await rpc.call<{ ok?: boolean; error?: string; code?: string | number; entry?: { api_key_env?: string; api_key_source?: string; api_key?: string }; restartRequired?: boolean }>('onboarding.imageGeneration.configure', params)
+    requireRpcSuccess(res, t('errors.saveFailed'))
     const entry = res?.entry || {}
     if (!_toastEnvReferenceSave(t('setup.image.title'), entry.api_key_env, entry.api_key_source, entry.api_key, res?.restartRequired)) {
       pushToast(t('setup.toast.imageSaved'))
@@ -3691,7 +3747,8 @@ async function saveAudio(options: SaveOptions = {}): Promise<boolean> {
     return true
   }
   try {
-    const res = await rpc.call<{ entry?: { api_key_env?: string; api_key_source?: string; api_key?: string }; restartRequired?: boolean }>('onboarding.audio.configure', promotedForm.audioPayload())
+    const res = await rpc.call<{ ok?: boolean; error?: string; code?: string | number; entry?: { api_key_env?: string; api_key_source?: string; api_key?: string }; restartRequired?: boolean }>('onboarding.audio.configure', promotedForm.audioPayload())
+    requireRpcSuccess(res, t('errors.saveFailed'))
     const entry = res?.entry || {}
     if (!_toastEnvReferenceSave(t('setup.audio.title'), entry.api_key_env, entry.api_key_source, entry.api_key, res?.restartRequired)) {
       pushToast(res?.restartRequired ? t('setup.toast.audioSavedRestart') : t('setup.toast.audioSaved'))
@@ -3741,7 +3798,7 @@ async function copyText(text: string, successMessage: string) {
     await copyTextWithFallback(text)
     pushToast(successMessage)
   } catch (err) {
-    pushToast(t('setup.toast.copyFailed', { error: err instanceof Error ? err.message : String(err) }), { tone: 'danger' })
+    pushToast(t('setup.toast.copyFailed', { error: errorSummary(err) }), { tone: 'danger' })
   }
 }
 

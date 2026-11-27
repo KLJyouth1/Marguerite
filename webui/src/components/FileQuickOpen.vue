@@ -444,7 +444,7 @@ function onBackdrop(e: MouseEvent) {
 
 .quick-open__status {
   margin: 0;
-  padding: 18px 10px;
+  padding: var(--sp-4) 10px;
   text-align: center;
   color: var(--text-muted);
   font-size: var(--fs-sm);

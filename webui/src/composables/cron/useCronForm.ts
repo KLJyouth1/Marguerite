@@ -3,6 +3,7 @@ import { useRoute } from 'vue-router'
 import i18n from '@/i18n'
 import { useRpcStore } from '@/stores/rpc'
 import { useToasts } from '@/composables/useToasts'
+import { errorSummary } from '@/lib/describeError'
 import { useProjectWorkspaces } from '@/composables/useProjectWorkspaces'
 import type { CronJob, CronJobFormModel, CronPanelTemplate } from '@/types/cron'
 import { buildDeliveryFromValues, normalizeDeliveryFields } from '@/utils/cron/delivery'
@@ -11,6 +12,28 @@ import { canonicalSessionKey } from '@/utils/chat/sessionKeys'
 
 interface UseCronFormOptions {
   afterSaved: () => void
+}
+
+/**
+ * `cron.create` / `cron.update` 的失败回执是 `{ok:false, error:{code,message}}`，
+ * 网关正常 resolve、不会抛异常。不在这里判就会把「归属冲突 / 提醒不存在」当成
+ * 「已创建 / 已更新」—— 这是编辑已有提醒的主入口，必须如实报失败。
+ */
+function cronFailureText(res: unknown): string | null {
+  if (!res || typeof res !== 'object') return null
+  const row = res as Record<string, unknown>
+  const rawError = row.error
+  let detail = ''
+  if (typeof rawError === 'string') {
+    detail = rawError
+  } else if (rawError && typeof rawError === 'object') {
+    const error = rawError as Record<string, unknown>
+    if (typeof error.message === 'string') detail = error.message
+    else if (typeof error.code === 'string') detail = error.code
+  }
+  const code = typeof row.code === 'string' ? row.code : ''
+  if (row.ok !== false && !detail && !code) return null
+  return detail || code || i18n.global.t('cronSkills.jobs.errorUnknown')
 }
 
 export function useCronForm(options: UseCronFormOptions) {
@@ -212,7 +235,19 @@ export function useCronForm(options: UseCronFormOptions) {
     }
 
     if (form.type === 'cron') {
-      payload.schedule = { kind: 'cron', expr: form.cron.trim() }
+      const expr = form.cron.trim()
+      // 面板已经用 parseCron 把非法表达式标红（cronExplainInvalid），
+      // 但保存按钮此前不受该状态约束：校验失败仍然会提交给网关。
+      // 这里按同一解析器拦截，避免「界面说非法、实际照发」。
+      if (!expr) {
+        pushToast(t('cronSkills.form.toastCronRequired'), { tone: 'danger' })
+        return
+      }
+      if (!parseCron(expr)) {
+        pushToast(t('cronSkills.form.cronParseError'), { tone: 'danger' })
+        return
+      }
+      payload.schedule = { kind: 'cron', expr }
     } else if (form.type === 'every') {
       const everySeconds = Number(form.every)
       if (!Number.isInteger(everySeconds) || everySeconds < 1) {
@@ -280,12 +315,17 @@ export function useCronForm(options: UseCronFormOptions) {
 
     if (editingJob.value) payload.id = editingJob.value.id
     try {
-      await rpc.call(editingJob.value ? 'cron.update' : 'cron.create', payload)
+      const res = await rpc.call(editingJob.value ? 'cron.update' : 'cron.create', payload)
+      const failure = cronFailureText(res)
+      if (failure) {
+        pushToast(t('cronSkills.form.toastSaveFailed', { error: failure }), { tone: 'danger' })
+        return
+      }
       pushToast(editingJob.value ? t('cronSkills.form.toastUpdated') : t('cronSkills.form.toastCreated'), { tone: 'ok' })
       closePanel()
       options.afterSaved()
     } catch (err) {
-      pushToast(t('cronSkills.form.toastSaveFailed', { error: err instanceof Error ? err.message : String(err) }), { tone: 'danger' })
+      pushToast(t('cronSkills.form.toastSaveFailed', { error: errorSummary(err) }), { tone: 'danger' })
     }
   }
 

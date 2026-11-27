@@ -78,6 +78,32 @@ describe('ChatComposer reasoning effort wiring', () => {
     expect(trigger?.textContent).toContain(i18n.global.t('chat.effort.levelMax'))
   })
 
+  it('keeps the wire hint outside the input panel and offers an action when unsupported', async () => {
+    const el = await mount({
+      effortWireHint: 'demo-model is not on the backend support list',
+      effortWireUnsupported: true,
+    })
+    const hint = el.querySelector('.chat-composer-wire-hint')
+    expect(hint).not.toBeNull()
+    // 白名单提示不属于输入行为，不能占输入面板的预算。
+    expect(hint?.closest('.chat-input-panel')).toBeNull()
+    const action = el.querySelector('[data-testid="composer-wire-hint-action"]')
+    expect(action?.textContent).toContain(i18n.global.t('chat.effort.wireUnsupportedAction'))
+  })
+
+  it('keeps injected wire details out of the composer copy', async () => {
+    // 真实快照形如 "Injected reasoning_effort=low into deepseek-v4-pro"。
+    // 输入区是面向用户的位置：参数注入属于系统行为，不得把字段名直接摊在这里。
+    const el = await mount({
+      effortWireHint: 'Injected reasoning_effort=low into deepseek-v4-pro',
+      effortWireUnsupported: false,
+    })
+    expect(el.querySelector('.chat-composer-wire-hint')).toBeNull()
+    const composerText = el.querySelector('.chat-composer')?.textContent ?? ''
+    expect(composerText).not.toContain('reasoning_effort')
+    expect(composerText).not.toContain('Injected')
+  })
+
   it('emits setEffort when a level is picked', async () => {
     const onSetEffort = vi.fn()
     const el = await mount({ effort: 'off', onSetEffort })

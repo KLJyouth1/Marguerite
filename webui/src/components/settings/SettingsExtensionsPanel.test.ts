@@ -13,7 +13,9 @@ async function mountPanel() {
   vi.resetModules()
   document.body.innerHTML = ''
   vi.doMock('@/stores/rpc', () => ({
-    useRpcStore: () => ({ call: vi.fn() }),
+    // 组件挂载时订阅集群轨迹事件（agent.cluster_frame）；桩必须与真实 store 同形，
+    // 否则 onMounted 会在测试里抛 "rpc.on is not a function"，掩盖被断言的行为。
+    useRpcStore: () => ({ call: vi.fn(), on: vi.fn(() => () => {}) }),
   }))
   vi.stubGlobal('navigator', {
     ...navigator,

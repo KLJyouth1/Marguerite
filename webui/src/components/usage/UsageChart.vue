@@ -1,7 +1,7 @@
 <template>
   <section class="usage-chart">
     <div class="usage-chart__head">
-      <div class="control-segmented" role="tablist" :aria-label="t('usageLogs.chart.metric')">
+      <div v-roving-tabs class="control-segmented" role="tablist" :aria-label="t('usageLogs.chart.metric')">
         <button
           class="control-segmented__btn"
           :class="{ 'is-active': chartMode === 'tokens' }"
@@ -15,7 +15,7 @@
           @click="emit('update:chartMode', 'cost')"
         >{{ t('usageLogs.chart.cost') }}</button>
       </div>
-      <div class="control-segmented" role="tablist" :aria-label="t('usageLogs.chart.dateRange')">
+      <div v-roving-tabs class="control-segmented" role="tablist" :aria-label="t('usageLogs.chart.dateRange')">
         <button
           v-for="r in ['all', '7', '14', '30']"
           :key="r"
@@ -53,7 +53,7 @@
         :style="`--i:${i}`"
         @click="row.sessionKey && emit('openSession', row.sessionKey)"
       >
-        <span class="usage-bar-row__label">{{ row.label }}</span>
+        <span class="usage-bar-row__label" :title="row.label">{{ row.label }}</span>
         <span class="usage-bar-row__track">
           <span class="usage-bar-row__fill usage-bar-row__fill--input" :style="`width:${row.inputPct.toFixed(1)}%`" />
           <span
@@ -71,6 +71,7 @@
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
+import { vRovingTabs } from '@/directives/rovingTabs'
 import Icon from '@/components/Icon.vue'
 import type { ChartRow } from '@/types/usage'
 

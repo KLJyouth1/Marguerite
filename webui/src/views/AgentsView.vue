@@ -99,6 +99,7 @@
               <button
                 type="button"
                 class="ag-card__id ag-card__id-btn"
+                :title="a.id || a.name || ''"
                 @click="openDrawer('view', a.id || a.name || '')"
               >{{ a.id || a.name || '—' }}</button>
               <span :class="['chip', isAgentBuiltin(a) ? 'chip-ok' : 'chip-info']">{{ a.type || (a.isBuiltin ? t('console.agents.builtin') : t('console.agents.custom')) }}</span>
@@ -240,7 +241,7 @@
             <div class="drawer__footer">
               <template v-if="drawerMode === 'view'">
                 <button class="btn btn--ghost" @click="requestCloseDrawer">{{ t('common.close') }}</button>
-                <button class="btn btn--ghost" :disabled="agentGetBusy" @click="refreshAgentFromGateway">agents.get</button>
+                <button class="btn btn--ghost" :disabled="agentGetBusy" @click="refreshAgentFromGateway">{{ t('console.common.refresh') }}</button>
                 <button v-if="drawerIsBuiltin" class="btn btn--primary" @click="customizeFromBuiltin(drawerAgentId)">
                   <Icon name="plus" :size="16" />
                   <span>{{ t('console.agents.customize') }}&hellip;</span>
@@ -352,10 +353,14 @@ async function refreshAgentFromGateway() {
   agentGetBusy.value = true
   try {
     const data = await rpc.call<Record<string, unknown>>('agents.get', { id })
-    const agent = (data.agent && typeof data.agent === 'object' ? data.agent : data) as Record<string, unknown>
-    pushToast(`agents.get: ${String(agent.name ?? agent.id ?? id)} · ${String(agent.description ?? '')}`.slice(0, 160), { tone: 'ok' })
+    const fresh = (data.agent && typeof data.agent === 'object' ? data.agent : data) as Agent
+    const index = agents.value.findIndex(a => a.id === id)
+    if (index >= 0) agents.value[index] = { ...agents.value[index], ...fresh }
+    applyUpdatedAgent(index >= 0 ? agents.value[index] : fresh)
+    pushToast(t('console.agents.toastRefreshed'), { tone: 'ok' })
   } catch (e) {
-    pushToast(`agents.get 失败：${e instanceof Error ? e.message : String(e)}`, { tone: 'danger' })
+    console.warn('[agents]', e)
+    pushToast(t('console.agents.toastRefreshFailed', { msg: errorSummary(e) }), { tone: 'danger' })
   } finally { agentGetBusy.value = false }
 }
 useDialogA11y(confirmRef, confirmOpen, cancelConfirm, { initialFocus: confirmCancelBtn })
@@ -530,8 +535,10 @@ function confirmDiscard(): Promise<boolean> {
   )
 }
 
+import { errorSummary } from '@/lib/describeError'
+
 function errorMessage(err: unknown): string {
-  return err instanceof Error ? err.message : String(err)
+  return errorSummary(err)
 }
 
 function rpcErrorCode(err: unknown): string {

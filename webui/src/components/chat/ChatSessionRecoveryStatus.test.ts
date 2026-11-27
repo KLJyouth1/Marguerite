@@ -8,7 +8,11 @@ import ChatSessionRecoveryStatus from './ChatSessionRecoveryStatus.vue'
 
 const apps: App<Element>[] = []
 
-async function mountState(state: ChatSessionRecoveryState, onRetry = vi.fn()) {
+async function mountState(
+  state: ChatSessionRecoveryState,
+  onRetry = vi.fn(),
+  extra: { retryExhausted?: boolean; onNewChat?: () => void } = {},
+) {
   const host = document.createElement('div')
   host.className = 'chat-thread'
   host.tabIndex = 0
@@ -16,7 +20,9 @@ async function mountState(state: ChatSessionRecoveryState, onRetry = vi.fn()) {
   const app = createApp({
     setup: () => () => h(ChatSessionRecoveryStatus, {
       state,
+      retryExhausted: extra.retryExhausted,
       onRetry,
+      onNewChat: extra.onNewChat,
     }),
   })
   app.use(i18n)
@@ -83,5 +89,38 @@ describe('ChatSessionRecoveryStatus', () => {
     expect(retry.textContent).toContain('Reconnect')
     retry.click()
     expect(onRetry).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the retry-only affordance before the auto-retry budget is spent', async () => {
+    const { host } = await mountState('history-error')
+    expect(host.querySelectorAll('button')).toHaveLength(1)
+    expect(host.querySelector('[data-testid="chat-session-recovery-new-chat"]')).toBeNull()
+  })
+
+  it('offers a second, distinct way out once auto-retry is exhausted', async () => {
+    const onNewChat = vi.fn()
+    const { host } = await mountState('history-error', vi.fn(), {
+      retryExhausted: true,
+      onNewChat,
+    })
+    const buttons = Array.from(host.querySelectorAll('button'))
+    const newChat = host.querySelector(
+      '[data-testid="chat-session-recovery-new-chat"]',
+    ) as HTMLButtonElement
+
+    expect(buttons).toHaveLength(2)
+    // 两个按钮语义互斥：再读一次这条会话 vs 换一条能用的会话。
+    expect(buttons[0].textContent).toContain('Reload history')
+    expect(newChat.textContent).toContain('New task')
+
+    newChat.click()
+    await nextTick()
+    expect(onNewChat).toHaveBeenCalledOnce()
+  })
+
+  it('does not offer a new chat for a live-only degradation', async () => {
+    const { host } = await mountState('live-degraded', vi.fn(), { retryExhausted: true })
+    expect(host.querySelectorAll('button')).toHaveLength(1)
+    expect(host.querySelector('[data-testid="chat-session-recovery-new-chat"]')).toBeNull()
   })
 })

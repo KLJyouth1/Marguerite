@@ -38,7 +38,7 @@ withDefaults(defineProps<{
   branch?: string | null
   detached?: boolean
   connectionLabel: string
-  connectionTone: 'ready' | 'connecting' | 'not_ready' | 'disconnected'
+  connectionTone: 'ready' | 'connecting' | 'preview_only' | 'not_ready' | 'disconnected'
 }>(), {
   projectPath: '',
   branch: null,
@@ -120,14 +120,21 @@ const version = __APP_VERSION__
   background: var(--danger);
 }
 
+/* 预览后端是有内容的中性态：不是故障，也不是就绪。 */
+.app-status-bar--preview_only .app-status-bar__dot {
+  background: var(--accent);
+}
+
 .app-status-bar__version {
   color: var(--text-dim);
   font-family: var(--font-mono, monospace);
 }
 
 /* Small windows: the shell already gives up to the mobile tab bar; a 24px
-   footer would push the composer below the fold. */
-@media (max-width: 1100px), (max-height: 600px) {
+   footer would push the composer below the fold.
+   1099.98 与 OverviewView 版本提示的 min-width:1100 互补：>=1100 由状态栏承载版本号，
+   <1100 由卡片承载，边界处不重不漏（同属 1100 断点档）。 */
+@media (max-width: 1099.98px), (max-height: 600px) {
   .app-status-bar {
     display: none;
   }

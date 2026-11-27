@@ -132,7 +132,7 @@
                  secondary ("2 web actions"), so the raw call-count pill would
                  repeat it. -->
             <span v-if="presentation !== 'activity'" class="step-count">{{ t('shared.runTrace.callsCount', { count: item.group.calls.length }) }}</span>
-            <span v-if="item.group.secondary" class="tool-row__arg">{{ item.group.secondary }}</span>
+            <span v-if="item.group.secondary" class="tool-row__arg" :title="item.group.secondary">{{ item.group.secondary }}</span>
             <Icon
               v-if="presentation === 'activity'"
               class="step-chevron tool-row__activity-arrow"
@@ -165,9 +165,9 @@
                   aria-hidden="true"
                 />
                 <span v-else class="tool-row__bullet" :class="bulletClass(call)" aria-hidden="true" />
-                <span class="tool-row__label tool-row__label--member">{{ call.displayName }}</span>
+                <span class="tool-row__label tool-row__label--member" :title="call.displayName">{{ call.displayName }}</span>
                 <span v-if="mcpBadgeFor(call.name)" class="tool-row__src tool-row__src--mcp" :title="mcpServerFor(call.name)">{{ t('shared.runTrace.srcMcp') }}</span>
-                <span v-if="resolvedSecondaryText(call)" class="tool-row__arg">{{ resolvedSecondaryText(call) }}</span>
+                <span v-if="resolvedSecondaryText(call)" class="tool-row__arg" :title="resolvedSecondaryText(call)">{{ resolvedSecondaryText(call) }}</span>
                 <Icon
                   v-if="presentation === 'activity' && callHasDetails(call)"
                   class="step-chevron tool-row__activity-arrow"

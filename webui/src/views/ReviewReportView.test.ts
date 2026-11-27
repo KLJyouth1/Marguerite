@@ -510,3 +510,127 @@ describe('ReviewReportView', () => {
     expect(select.value).toBe('agent:main:webchat:r1')
   })
 })
+
+/** review.baseBranch 的成功载荷（一条 issue，base 审查不承诺补丁）。 */
+function basePayload(overrides: Record<string, unknown> = {}) {
+  return {
+    ok: true,
+    base: 'release/2.0',
+    comparison: 'WORKTREE',
+    mergeBase: 'abc1234',
+    head: 'def5678',
+    session: 'agent:main:webchat:r1',
+    reviewedRange: { from: 'abc1234', to: 'def5678' },
+    stats: { files_changed: 3, additions: 40, deletions: 5, issues: 1, skipped: 2 },
+    issues: [
+      {
+        id: 'b1', file: 'src/x.ts', line: 7, severity: 'error', rule: 'no-any',
+        message: '禁止 any', suggestion: '用具体类型', fix_patch: '',
+      },
+    ],
+    notes: ['resolved via merge-base'],
+    ...overrides,
+  }
+}
+
+describe('ReviewReportView base branch comparison (review.baseBranch)', () => {
+  it('透传 base+session，渲染 range / 五格统计（含 skipped）/ issue 清单 / notes', async () => {
+    rpcMocks.call.mockImplementation(async (method: string) => {
+      if (method === 'review.diff') return reportPayload()
+      if (method === 'review.baseBranch') return basePayload()
+      return {}
+    })
+    const el = await mountView()
+    const input = el.querySelector<HTMLInputElement>('[data-testid="review-base-input"]')!
+    input.value = 'release/2.0'
+    input.dispatchEvent(new Event('input'))
+    await nextTick()
+    el.querySelector<HTMLButtonElement>('[data-testid="review-base-compare"]')!.click()
+    await flush()
+    await flush()
+
+    expect(rpcMocks.call).toHaveBeenCalledWith('review.baseBranch', {
+      base: 'release/2.0',
+      session: 'agent:main:webchat:r1',
+    })
+    const range = el.querySelector('[data-testid="review-base-range"]')!
+    expect(range.textContent).toContain('release/2.0')
+    expect(range.textContent).toContain('WORKTREE')
+    expect(range.textContent).toContain('abc1234')
+    expect(range.textContent).toContain('def5678')
+
+    const cells = el.querySelectorAll('.review-stats--five .review-stat')
+    expect(cells).toHaveLength(5)
+    expect(cells[0].querySelector('b')?.textContent).toBe('3')
+    expect(cells[1].querySelector('b')?.textContent).toBe('+40')
+    expect(cells[2].querySelector('b')?.textContent).toBe('-5')
+    expect(cells[3].querySelector('b')?.textContent).toBe('1')
+    expect(cells[4].querySelector('b')?.textContent).toBe('2')
+    expect(cells[4].textContent).toContain('skipped')
+
+    const baseSection = el.querySelector('[data-testid="review-base-branch"]')!
+    const baseItems = baseSection.querySelectorAll('.review-list .review-item')
+    expect(baseItems).toHaveLength(1)
+    expect(baseItems[0].textContent).toContain('src/x.ts:7')
+    expect(baseItems[0].textContent).toContain('no-any')
+    expect(baseItems[0].textContent).toContain('禁止 any')
+    expect(baseItems[0].querySelector('.review-sev.is-error')?.textContent?.trim()).toBe('Error')
+    // base 审查不承诺补丁：只显示 noFix，不出「一键修」按钮。
+    expect(baseItems[0].querySelector('.review-nofix')?.textContent).toContain('No fix available')
+    expect(baseItems[0].querySelector('.review-fix')).toBeNull()
+    expect(el.querySelector('[data-testid="review-base-notes"]')?.textContent).toContain('resolved via merge-base')
+    expect(el.querySelector('[data-testid="review-base-error"]')).toBeNull()
+  })
+
+  it('ok:false：显示 (code) error 且 role=alert，不渲染 range/统计', async () => {
+    rpcMocks.call.mockImplementation(async (method: string) => {
+      if (method === 'review.diff') return reportPayload()
+      if (method === 'review.baseBranch') return { ok: false, code: 'NOT_FOUND', error: 'base branch missing', issues: [] }
+      return {}
+    })
+    const el = await mountView()
+    el.querySelector<HTMLButtonElement>('[data-testid="review-base-compare"]')!.click()
+    await flush()
+    await flush()
+
+    const error = el.querySelector('[data-testid="review-base-error"]')!
+    expect(error.getAttribute('role')).toBe('alert')
+    expect(error.textContent).toContain('(NOT_FOUND) base branch missing')
+    expect(el.querySelector('[data-testid="review-base-range"]')).toBeNull()
+    expect(el.querySelector('.review-stats--five')).toBeNull()
+  })
+
+  it('issues 为空：显示「审查通过」空态，而不是失败', async () => {
+    rpcMocks.call.mockImplementation(async (method: string) => {
+      if (method === 'review.diff') return reportPayload()
+      if (method === 'review.baseBranch') {
+        return basePayload({ issues: [], stats: { files_changed: 1, additions: 2, deletions: 0, issues: 0, skipped: 0 } })
+      }
+      return {}
+    })
+    const el = await mountView()
+    el.querySelector<HTMLButtonElement>('[data-testid="review-base-compare"]')!.click()
+    await flush()
+    await flush()
+
+    expect(el.querySelector('[data-testid="review-base-passed"]')?.textContent).toContain('No rule matched')
+    const baseSection = el.querySelector('[data-testid="review-base-branch"]')!
+    expect(baseSection.querySelectorAll('.review-list .review-item')).toHaveLength(0)
+    expect(el.querySelector('[data-testid="review-base-error"]')).toBeNull()
+  })
+
+  it('抛错：显示错误消息，不假成功', async () => {
+    rpcMocks.call.mockImplementation(async (method: string) => {
+      if (method === 'review.diff') return reportPayload()
+      if (method === 'review.baseBranch') throw new Error('merge-base unavailable')
+      return {}
+    })
+    const el = await mountView()
+    el.querySelector<HTMLButtonElement>('[data-testid="review-base-compare"]')!.click()
+    await flush()
+    await flush()
+
+    expect(el.querySelector('[data-testid="review-base-error"]')?.textContent).toContain('merge-base unavailable')
+    expect(el.querySelector('[data-testid="review-base-range"]')).toBeNull()
+  })
+})

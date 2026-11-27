@@ -31,9 +31,12 @@ vi.mock('@/composables/useSessions', () => ({
 vi.mock('vue-router', () => ({
   useRoute: () => ({ query: { session: 'agent:main:webchat:terminal-test' } }),
 }))
-vi.mock('vue-i18n', () => ({
-  useI18n: () => ({ t: (key: string) => key }),
-}))
+// 只替换 useI18n，保留 createI18n 等真实导出：`@/lib/describeError`（TerminalView
+// 用它把后端错误变成人话）会经由 `@/i18n` 调 createI18n，整体 mock 会把模块初始化打断。
+vi.mock('vue-i18n', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('vue-i18n')>()
+  return { ...actual, useI18n: () => ({ t: (key: string) => key }) }
+})
 
 import TerminalView from './TerminalView.vue'
 
@@ -129,7 +132,7 @@ describe('TerminalView', () => {
       await new Promise(resolve => setTimeout(resolve, 0))
       const button = [...root.querySelectorAll('button')]
         .find(candidate => candidate.textContent?.includes('terminal.interrupt'))
-      expect(button).toBeTruthy()
+      expect(button?.textContent).toContain('terminal.interrupt')
       button!.click()
       await new Promise(resolve => setTimeout(resolve, 0))
 

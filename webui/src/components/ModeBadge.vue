@@ -29,10 +29,12 @@ import {
   type UserModeInfo,
 } from '@/stores/activeMode'
 import { userModeHint, userModeLabel } from '@/utils/userModeText'
-import { t } from '@/i18n'
+import i18n, { t } from '@/i18n'
+import { noticeText } from '@/utils/modeNotice'
 
 const router = useRouter()
-const { activeMode, activeUserMode, switchError, switching, switchUserMode } = useActiveMode()
+const { activeMode, activeUserMode, switchError, switchNotice, switching, switchUserMode } =
+  useActiveMode()
 
 /**
  * Legacy runtime kind, kept ONLY as a compatibility read.
@@ -80,6 +82,18 @@ const open = ref(false)
 const failed = computed(() => Boolean(switchError.value))
 const failureText = computed(() => String(t('chrome.modeSwitchFailed')))
 const busy = computed(() => switching.value === true)
+
+// 切换成功但「发生了别的事」的告知（别名迁移等）：与错误行是两条独立的线。
+// 查表 → 插值 → 后端 message 兜底的规则只在 `@/utils/modeNotice` 实现一份，
+// 这里只提供别名 carrier 的前缀；查不到文案时返回空串 ⇒ 整行不渲染。
+const noticeLine = computed(() =>
+  noticeText(
+    switchNotice.value,
+    (key, params) => String(t(key, params ?? {})),
+    i18n.global.te,
+    'mode.aliasNotice.',
+  ),
+)
 
 /** 九个格位，行主序（强度 × 工作态），与输入框 ModeMatrix 的顺序一致。 */
 function cells(): UserModeInfo[] {
@@ -183,6 +197,12 @@ onUnmounted(() => {
       <span class="mode-badge__error-text">{{ failureText }}</span>
     </p>
 
+    <!-- 告知 ≠ 失败：独立一行 role="status"，不进错误行，也不放进会关闭的弹层。 -->
+    <p v-if="noticeLine" class="mode-badge__notice" role="status" data-testid="mode-notice" :title="noticeLine">
+      <Icon name="info" :size="12" aria-hidden="true" />
+      <span class="mode-badge__notice-text">{{ noticeLine }}</span>
+    </p>
+
     <Transition name="mode-menu">
       <div v-if="open" class="mode-menu" role="menu" :aria-label="t('chrome.modeMenu')">
         <div class="mode-menu__head">
@@ -226,7 +246,7 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 30px;
+  height: 32px;
   padding: 0 10px;
   border-radius: 999px;
   border: 1px solid var(--border);
@@ -268,6 +288,22 @@ onUnmounted(() => {
   line-height: 1.2;
 }
 .mode-badge__error-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 告知行：比错误低一档、不用 danger 色——它解释「切换为何落到别处」，不是告警。 */
+.mode-badge__notice {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 0 0 6px;
+  max-width: 260px;
+  color: var(--text-muted);
+  font-size: var(--fs-2xs);
+  line-height: 1.2;
+}
+.mode-badge__notice-text {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

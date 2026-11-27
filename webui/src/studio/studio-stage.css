@@ -1,0 +1,73 @@
+/* 制片台是工作区，不是阅读页。
+ *
+ * 阅读页的 `.content` 在桌面端带 `padding: clamp(42px…68px) clamp(28px…76px)` 与
+ * `max-width: 1480px` 的居中限宽；`.content--stage` 虽然把外边距与内边距归零，
+ * 但皮肤层（apple-modern / shell-a11y / 各主题）仍会在别的选择器里补回边距：
+ * `clamp(28px, 4.5vw, 76px)` 在 1440 下算得左右各约 65px，再叠加制片台自身的
+ * 12px，正好是用户看到的「约 77px 空白」。
+ *
+ * 这里用 `:has(.studio-view)` 把范围锁死在本页：只有挂载制片台时才去掉外壳留白，
+ * 顶栏安全区（54px）保留，避免画布钻到悬浮顶栏下面。其余页面一律不受影响。
+ * 只在桌面断点生效；窄屏的底部标签栏让位仍交给阅读页规则。
+ */
+@media (min-width: 768px) {
+  #app .app-workspace > .content.content--stage:has(.studio-view) {
+    margin: 54px 0 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  #app .app-workspace > .content.content--stage:has(.studio-view) > * {
+    margin-inline: 0;
+    max-width: none;
+    width: 100%;
+  }
+}
+
+/* 主题皮肤（macaron / liquid-glass / marguerite-night 等）会给 `.control-stage`
+   再补一套 1180px 中轴限宽与 `--glass-gap` 内边距，与组件 scoped 规则同权重，
+   谁后加载谁生效。这里用 id 选择器稳定压过皮肤层，保证画布在任何主题下都满幅。 */
+#app .app-workspace .control-stage.studio-view {
+  max-width: none;
+  margin-inline: 0;
+  padding: 0;
+  gap: 0;
+}
+
+/* 窄屏（≤1100px）浮层取舍：画布放不下「底表 + 对话卡片」并排。
+ *
+ * 桌面档（>1100px）由 StudioView 的 scoped 规则把两者左右分列；
+ * 下面这档做不到 —— 1100px 及以下，底表（资产 / 拉片）已经横跨整幅，
+ * 对话卡片再浮上来就会与它叠成两张半遮的卡片，谁的内容都读不全。
+ *
+ * 现在的规则：
+ *   · 对话卡片升为整高的「对话页」（上沿 8px、下沿 8px），压在最上层；
+ *     关闭入口仍是卡片头部那颗 chevronDown（aria-label = 收起对话）。
+ *   · 底表退到卡片之下并停止响应指针 / 焦点（`visibility: hidden` 仍留在 DOM，
+ *     不是删除表面），收起对话后原样回来。
+ *
+ * 用 `#app` 前缀是为了稳定压过 SFC scoped 规则（scoped 选择器会追加
+ * `[data-v-*]`，权重更高，且注入顺序不保证）。
+ */
+@media (max-width: 1100px) {
+  #app .studio-stage.is-copilot-open .studio-ai {
+    top: 8px;
+    right: 8px;
+    bottom: 8px;
+    left: 8px;
+    width: auto;
+    height: auto;
+    min-height: 0;
+    transform: none;
+    z-index: 12;
+  }
+
+  #app .studio-stage.is-copilot-open:has(.studio-sheet) .studio-sheet {
+    z-index: 6;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity var(--dur-base) var(--ease-out);
+  }
+}

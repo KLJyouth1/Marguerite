@@ -27,8 +27,10 @@ function clonePolicy(policy: SandboxPolicy): SandboxPolicy {
   return JSON.parse(JSON.stringify(policy)) as SandboxPolicy
 }
 
+import { errorDetail } from '@/lib/describeError'
+
 function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
+  return errorDetail(error)
 }
 
 function currentPolicyFromConflict(error: unknown): SandboxPolicy | null {

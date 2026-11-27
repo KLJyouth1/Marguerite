@@ -17,7 +17,7 @@
     :aria-label="tooltip"
   >
     <span class="model-indicator__dot" :class="{ 'model-indicator__dot--local': isLocal }" aria-hidden="true" />
-    <span class="model-indicator__name">{{ modelName }}</span>
+    <span class="model-indicator__name" :title="modelName">{{ modelName }}</span>
     <span v-if="providerName" class="model-indicator__provider">{{ providerName }}</span>
     <span v-if="profileCount" class="model-indicator__count" :title="profilesTooltip">{{ profileCount }}</span>
   </RouterLink>
@@ -68,14 +68,17 @@ const profilesTooltip = computed(() =>
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  max-width: 22rem;
-  padding: 0.125rem 0.5rem;
+  /* 上下文条是 26px 的单行带：模型胶囊只保留「够认出是谁」的宽度，
+     完整信息仍在 title / aria-label 里。 */
+  max-width: 13rem;
+  min-width: 0;
+  padding: 0.0625rem 0.5rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
   background: transparent;
   color: var(--text-dim);
   font-size: var(--fs-xs);
-  line-height: 1.5;
+  line-height: 1.35;
   text-decoration: none;
   transition:
     border-color var(--dur-fast) var(--ease-standard),

@@ -47,7 +47,9 @@ describe('App sidebar icon-rail contract', () => {
   })
 
   it('hides the conversations surface in icon-rail mode', () => {
-    expect(appSource).toContain('<SidebarSetupBanner v-if="!iconRailActive" />')
+    // The LibTV-style default rail keeps recent sessions visible under the
+    // mode rail; icon-rail mode must still hide both it and the setup banner.
+    expect(appSource).toContain('<SidebarSetupBanner v-if="!iconRailActive && showAllWorkspaceTools" />')
     expect(appSource).toContain('<SidebarConversations\n      v-if="!iconRailActive"')
   })
 
@@ -57,13 +59,23 @@ describe('App sidebar icon-rail contract', () => {
     )
   })
 
-  it('collapses to the same five permanent entries — no group flyout any more', () => {
+  it('collapses to the same six permanent entries — no group flyout any more', () => {
     // 2026-11-03 左栏收敛：图标栏不再有「分组锚点 + 飞出菜单」，
-    // 常驻入口就是 primaryRail 的三条路由（外加新建任务与设置）。
+    // 常驻入口就是 primaryRail 的四条路由（外加新建任务与设置）。
     expect(appSource).toContain('v-for="item in primaryRail"')
     expect(appSource).not.toContain('class="sidebar-icon-anchor"')
     expect(appSource).not.toContain('function isGroupNavActive(')
     expect(appSource).not.toContain('GROUP_ICONS')
+  })
+
+  it('names navigation controls independently of their hidden labels', () => {
+    const link = appSource.match(/<router-link\s+v-for="item in primaryRail"[\s\S]*?>/)?.[0]
+    const settings = appSource.match(/<button[^>]*data-icon="settings"[^>]*>/)?.[0]
+    const newTask = appSource.match(/<button\s+class="sidebar-new-session"[^>]*>/)?.[0]
+    expect(link).toContain(':aria-label="item.title"')
+    expect(link).toContain('v-tip="item.title"')
+    expect(settings).toContain(':aria-label="t(\'chrome.settings\')"')
+    expect(newTask).toContain(':aria-label="t(\'chrome.newTask\')"')
   })
 
   it('styles the rail with tokens and offsets the main pane', () => {

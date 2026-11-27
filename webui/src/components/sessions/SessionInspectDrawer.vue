@@ -13,7 +13,7 @@
           <Icon :name="sessionSurfaceIcon(item)" :size="16" />
         </span>
         <div class="inspect-head__titles">
-          <h3 class="inspect-head__title">{{ item.title }}</h3>
+          <h3 class="inspect-head__title" :title="item.title">{{ item.title }}</h3>
           <p v-if="parentItem" class="inspect-head__lineage">{{ t('sessions.inspect.subagentOf', { title: parentItem.title }) }}</p>
         </div>
         <button
@@ -38,12 +38,30 @@
       </header>
 
       <div class="inspect-meta">
-        <span class="inspect-meta__agent">{{ agentName }}</span>
+        <span class="inspect-meta__agent" :title="agentName">{{ agentName }}</span>
         <span v-if="badge" class="inspect-meta__status" :class="badge.cls">{{ badge.label }}</span>
         <span class="inspect-meta__stats">
           {{ t('sessions.msgCount', { count: item.messageCount != null ? item.messageCount.toLocaleString() : '—' }) }}
           · {{ t('sessions.inspect.updated', { time: sessionRelTime(item.updatedAt) }) }}<template v-if="costText"> · {{ costText }}</template>
         </span>
+      </div>
+
+      <!-- 终止态：后端 terminalStatus / terminalMessage 的原样呈现。
+           没有终态时显式写「不可用」，绝不用 idle 冒充「正常结束」。 -->
+      <div
+        v-if="showTerminal && terminalView"
+        class="inspect-terminal"
+        :class="`inspect-terminal--${terminalView.kind}`"
+      >
+        <span class="inspect-terminal__label">{{ t('sessions.terminalState.label') }}</span>
+        <span class="inspect-terminal__value">{{ terminalView.label }}</span>
+        <span v-if="terminalView.atMs" class="inspect-terminal__time">
+          {{ t('sessions.terminalState.at', { time: sessionRelTime(terminalView.atMs) }) }}
+        </span>
+        <p v-if="terminalView.message" class="inspect-terminal__message">{{ terminalView.message }}</p>
+        <p v-else-if="!terminalView.visible" class="inspect-terminal__message inspect-terminal__message--muted">
+          {{ t('sessions.terminalState.unavailableHint') }}
+        </p>
       </div>
 
       <!-- 会话级 thinking 强度 / 上下文长度：null/空 = 继承全局模型配置 -->
@@ -94,7 +112,52 @@
         >{{ workspace.root }}</code>
       </div>
 
-      <p v-if="snippetText" class="inspect-snippet">{{ snippetText }}</p>
+      <p v-if="snippetText" class="inspect-snippet" :title="snippetText">{{ snippetText }}</p>
+
+      <!-- 上下文交接包（context.handoff）：从本会话抽取「必须带走」的上下文
+           （goal / next_step / failed_attempts / must_carry…）产包落盘。
+           按需构建；ok:false（如空会话）如实呈现，不静默吞掉。 -->
+      <details class="inspect-handoff" data-testid="session-handoff">
+        <summary class="inspect-handoff__summary">Context handoff pack <code>context.handoff</code></summary>
+        <div class="inspect-handoff__controls">
+          <button
+            type="button"
+            class="btn btn--ghost btn--sm"
+            :disabled="handoffBusy"
+            data-testid="session-handoff-build"
+            @click="void buildHandoff()"
+          >
+            {{ handoffBusy ? t('shared.loading') : 'Build handoff pack' }}
+          </button>
+        </div>
+        <p v-if="handoffError" class="inspect-handoff__error" role="alert" data-testid="session-handoff-error">{{ handoffError }}</p>
+        <template v-if="handoffResult && handoffResult.ok">
+          <dl class="inspect-handoff__fields">
+            <div><dt>goal</dt><dd data-testid="session-handoff-goal">{{ handoffResult.goal }}</dd></div>
+            <div><dt>next_step</dt><dd data-testid="session-handoff-next">{{ handoffResult.next_step }}</dd></div>
+            <div><dt>failed_attempts</dt><dd data-testid="session-handoff-failed-count">{{ handoffResult.failed_attempts }}</dd></div>
+            <div><dt>path</dt><dd><code data-testid="session-handoff-path">{{ handoffResult.path }}</code></dd></div>
+          </dl>
+          <template v-if="handoffResult.pack">
+            <p class="inspect-handoff__stats" data-testid="session-handoff-stats">
+              scanned={{ handoffResult.pack.source_stats.entries_scanned }} ·
+              chars {{ handoffResult.pack.source_stats.chars_in }}→{{ handoffResult.pack.source_stats.chars_out }} ·
+              dropped={{ handoffResult.pack.source_stats.dropped_entries }}
+            </p>
+            <ul v-if="handoffResult.pack.failed_attempts.length" class="inspect-handoff__list" data-testid="session-handoff-failures">
+              <li v-for="(attempt, index) in handoffResult.pack.failed_attempts" :key="index">
+                <b>{{ attempt.attempt }}</b> — {{ attempt.why }} <code>{{ attempt.evidence }}</code>
+              </li>
+            </ul>
+            <p v-if="handoffResult.pack.must_carry.length" class="inspect-handoff__carry" data-testid="session-handoff-carry">
+              must_carry: {{ handoffResult.pack.must_carry.join(', ') }}
+            </p>
+            <p v-if="handoffResult.pack.source_gaps.length" class="inspect-handoff__gaps" data-testid="session-handoff-gaps">
+              source_gaps: {{ handoffResult.pack.source_gaps.join('; ') }}
+            </p>
+          </template>
+        </template>
+      </details>
 
       <div
         ref="bodyRef"
@@ -149,7 +212,7 @@
             />
             <div v-if="resultView && resultView.rowId === row.id" class="inspect-msg__result">
               <div class="inspect-msg__result-head">
-                <span class="inspect-msg__result-title">{{ resultView.title }}</span>
+                <span class="inspect-msg__result-title" :title="resultView.title">{{ resultView.title }}</span>
                 <button
                   type="button"
                   class="btn btn--icon btn--ghost"
@@ -210,6 +273,7 @@ import { useWorkspaceStatus } from '@/composables/sessions/useWorkspaceStatus'
 import { useChatTextRendering } from '@/composables/chat/useChatTextRendering'
 import { useRunTrace } from '@/composables/run/useRunTrace'
 import { useToasts } from '@/composables/useToasts'
+import { errorSummary } from '@/lib/describeError'
 import { useConfirm } from '@/composables/useConfirm'
 import { useRpcStore } from '@/stores/rpc'
 import { copyTextWithFallback } from '@/utils/browser'
@@ -223,7 +287,14 @@ import type { NodeStep, RunTraceStatus, RunTraceSummary } from '@/types/runTrace
 import type { SessionItem } from '@/composables/useSessions'
 import { patchReasoningSettings } from '@/composables/useSessions'
 import type { SessionsGetResponse } from '@/types/rpc'
-import { sessionRelTime, sessionStatusBadge, sessionSurfaceIcon, workspaceBadge } from './sessionDisplay'
+import {
+  sessionRelTime,
+  sessionStatusBadge,
+  sessionSurfaceIcon,
+  sessionTerminalView,
+  workspaceBadge,
+} from './sessionDisplay'
+import { buildContextHandoff, type ContextHandoffResult } from '@/api/contextHandoff'
 
 interface TranscriptRow {
   id: string
@@ -286,12 +357,17 @@ async function resumeSession() {
   if (!item || lifecycleBusy.value) return
   lifecycleBusy.value = 'sessions.resume'
   try {
-    const data = await rpc.call<{ frameCount?: number; resumable?: boolean; notes?: string[] }>(
+    const data = await rpc.call<{ success?: boolean; frameCount?: number; resumable?: boolean; notes?: string[]; message?: string; code?: string }>(
       'sessions.resume', { key: item.key },
     )
+    if (data?.success === false) {
+      pushToast(`sessions.resume 失败：${data.message || data.code || 'unknown'}`, { tone: 'danger' })
+      return
+    }
     pushToast(`sessions.resume: ${data?.frameCount ?? 0} 帧 · resumable=${String(data?.resumable ?? false)}`, { tone: 'ok' })
   } catch (e) {
-    pushToast(`sessions.resume 失败：${e instanceof Error ? e.message : String(e)}`, { tone: 'danger' })
+    console.warn('[sessions.resume]', e)
+    pushToast(`sessions.resume 失败：${errorSummary(e)}`, { tone: 'danger' })
   } finally { lifecycleBusy.value = '' }
 }
 
@@ -300,12 +376,44 @@ async function replaySession() {
   if (!item || lifecycleBusy.value) return
   lifecycleBusy.value = 'sessions.replay'
   try {
-    const data = await rpc.call<{ frameCount?: number; readOnly?: boolean }>('sessions.replay', { key: item.key })
+    const data = await rpc.call<{ success?: boolean; frameCount?: number; readOnly?: boolean; message?: string; code?: string }>('sessions.replay', { key: item.key })
+    if (data?.success === false) {
+      pushToast(`sessions.replay 失败：${data.message || data.code || 'unknown'}`, { tone: 'danger' })
+      return
+    }
     pushToast(`sessions.replay: ${data?.frameCount ?? 0} 帧（只读=${String(data?.readOnly ?? true)}）`, { tone: 'ok' })
   } catch (e) {
-    pushToast(`sessions.replay 失败：${e instanceof Error ? e.message : String(e)}`, { tone: 'danger' })
+    console.warn('[sessions.replay]', e)
+    pushToast(`sessions.replay 失败：${errorSummary(e)}`, { tone: 'danger' })
   } finally { lifecycleBusy.value = '' }
 }
+
+// ── 上下文交接包（context.handoff）：写型动作，按需构建 ──
+const handoffBusy = ref(false)
+const handoffError = ref('')
+const handoffResult = ref<ContextHandoffResult | null>(null)
+
+async function buildHandoff(): Promise<void> {
+  const item = props.item
+  if (!item || handoffBusy.value) return
+  handoffBusy.value = true
+  handoffError.value = ''
+  handoffResult.value = null
+  try {
+    const data = await buildContextHandoff(item.key)
+    // 业务失败是 resolve 形态（EmptySession / MissingGoal…）：显式判别 ok。
+    if (!data || data.ok === false) {
+      handoffError.value = `context.handoff: ${data?.error || 'unknown'}`
+      return
+    }
+    handoffResult.value = data
+    pushToast(`context.handoff: 交接包已产出 · 携带 ${data.failed_attempts ?? 0} 条失败尝试`, { tone: 'ok' })
+  } catch (e) {
+    console.warn('[context.handoff]', e)
+    handoffError.value = `context.handoff 失败：${errorSummary(e)}`
+  } finally { handoffBusy.value = false }
+}
+
 const rt = useRunTrace()
 
 function transcriptToolStateScope(rowId: string): string {
@@ -336,6 +444,11 @@ function cancelInspectAnchorStabilization() {
 }
 
 const badge = computed(() => (props.item ? sessionStatusBadge(props.item, props.needsInput === true) : null))
+// 终止态只认后端下发的 terminalStatus / terminalMessage；运行中与排队中尚未收口，
+// 不展示终态，避免把上一轮的事件终态冒充成本轮结果。
+const terminalView = computed(() => (props.item ? sessionTerminalView(props.item) : null))
+const showTerminal = computed(() =>
+  !!props.item && props.item.runStatus !== 'running' && props.item.runStatus !== 'queued')
 // Workspace chip: only "bound" means the agent reads/writes the user's real
 // project. Anything else is the app-data fallback — the condition that used to
 // surface as an unexplained tool failure.
@@ -641,6 +754,9 @@ watch(
         document.addEventListener('keydown', onDocumentKeydown)
       }
       keyCopied.value = false
+      // 换会话即清空上一会话的交接包读数，绝不把 A 的包冒充成 B 的。
+      handoffResult.value = null
+      handoffError.value = ''
       void loadWorkspace(props.item?.workspace)
       syncReasoningModels()
       void refreshReasoningModels(key)
@@ -814,6 +930,75 @@ onUnmounted(() => {
   font-variant-numeric: tabular-nums;
 }
 
+/* 终止态行：复用 meta 的细字号与既有语义色，不新增卡片。 */
+.inspect-terminal {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-2);
+  padding: var(--sp-2) var(--sp-4) 0;
+}
+
+.inspect-terminal__label {
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+}
+
+.inspect-terminal__value {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  font-size: var(--fs-xs);
+  font-weight: 650;
+  padding: 1px var(--sp-2);
+  white-space: nowrap;
+}
+
+.inspect-terminal__time {
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.inspect-terminal__message {
+  color: var(--text-muted);
+  flex-basis: 100%;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.inspect-terminal__message--muted {
+  color: var(--text-dim);
+}
+
+.inspect-terminal--completed .inspect-terminal__value {
+  background: color-mix(in srgb, var(--ok) 12%, transparent);
+  border-color: color-mix(in srgb, var(--ok) 40%, var(--border));
+  color: var(--ok);
+}
+
+.inspect-terminal--failed .inspect-terminal__value,
+.inspect-terminal--timeout .inspect-terminal__value,
+.inspect-terminal--partial .inspect-terminal__value {
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  border-color: color-mix(in srgb, var(--danger) 40%, var(--border));
+  color: var(--danger);
+}
+
+.inspect-terminal--cancelled .inspect-terminal__value,
+.inspect-terminal--interrupted .inspect-terminal__value {
+  background: color-mix(in srgb, var(--queued) 12%, transparent);
+  border-color: color-mix(in srgb, var(--queued) 38%, var(--border));
+  color: var(--queued);
+}
+
+.inspect-terminal--unavailable .inspect-terminal__value,
+.inspect-terminal--unknown .inspect-terminal__value {
+  color: var(--text-dim);
+}
+
 /* 会话级 thinking 强度 / 上下文长度编辑行（inspect-meta 下方） */
 .inspect-reasoning {
   align-items: center;
@@ -859,6 +1044,75 @@ onUnmounted(() => {
   white-space: pre-wrap;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+}
+
+/* 上下文交接包：折叠区，展开后是键值读数 + 失败尝试清单。 */
+.inspect-handoff {
+  border-bottom: 1px solid var(--hairline);
+  font-size: var(--fs-xs);
+  padding: var(--sp-2) var(--sp-4);
+}
+
+.inspect-handoff__summary {
+  color: var(--text-muted);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.inspect-handoff__summary code {
+  color: var(--text-dim);
+  font-weight: 400;
+}
+
+.inspect-handoff__controls {
+  margin-top: var(--sp-2);
+}
+
+.inspect-handoff__error {
+  color: var(--danger);
+  margin: var(--sp-2) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.inspect-handoff__fields {
+  display: grid;
+  gap: var(--sp-1);
+  margin: var(--sp-2) 0 0;
+}
+
+.inspect-handoff__fields div {
+  display: grid;
+  gap: var(--sp-2);
+  grid-template-columns: 110px minmax(0, 1fr);
+}
+
+.inspect-handoff__fields dt {
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+}
+
+.inspect-handoff__fields dd {
+  color: var(--text);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.inspect-handoff__stats,
+.inspect-handoff__carry,
+.inspect-handoff__gaps {
+  color: var(--text-muted);
+  margin: var(--sp-2) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.inspect-handoff__list {
+  color: var(--text-muted);
+  margin: var(--sp-2) 0 0;
+  padding-left: var(--sp-4);
+}
+
+.inspect-handoff__list code {
+  color: var(--text-dim);
 }
 
 .inspect-workspace {

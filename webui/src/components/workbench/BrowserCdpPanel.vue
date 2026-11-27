@@ -112,7 +112,7 @@ interface ControlState { owner?: string; sinceLocal?: string | null; reason?: st
 interface LogRow { at: string; kind: string; text: string }
 
 const status = ref<BrowserStatus | null>(null)
-const url = ref(props.initialUrl || 'https://example.com')
+const url = ref(props.initialUrl || '')
 const sessionId = ref('')
 const shot = ref('')
 const busy = ref(false)
@@ -331,8 +331,12 @@ onBeforeUnmount(() => {
   unsubAgent?.()
   unsubAgent = null
   // 面板关闭时把控制权还给智能体：残留的 user 锁会让后续任务永久被拦
-  if (userOwns.value) void rpc.call('browser.control.set', { owner: 'agent' }).catch(() => {})
-  if (sessionId.value) void rpc.call('browser.close', { sessionId: sessionId.value }).catch(() => {})
+  if (userOwns.value) void rpc.call('browser.control.set', { owner: 'agent' }).catch((err) => {
+    console.warn('[browser-cdp] 关闭面板时控制权归还未成功，可能残留 user 锁', err)
+  })
+  if (sessionId.value) void rpc.call('browser.close', { sessionId: sessionId.value }).catch((err) => {
+    console.warn('[browser-cdp] 关闭面板时 browser.close 失败，浏览器会话可能残留', err)
+  })
 })
 </script>
 

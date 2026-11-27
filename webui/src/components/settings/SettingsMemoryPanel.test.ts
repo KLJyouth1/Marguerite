@@ -683,7 +683,7 @@ describe('SettingsMemoryPanel', () => {
 
     expect(el.querySelector('[data-testid="memory-import-action-error"]')?.textContent)
       .toContain('cancel RPC unavailable')
-    expect(el.querySelector('[data-testid="memory-import-cancel"]')).toBeTruthy()
+    expect(el.querySelector('[data-testid="memory-import-cancel"]')).not.toBeNull()
     expect(el.textContent).not.toContain('Preview generation cancelled')
   })
 

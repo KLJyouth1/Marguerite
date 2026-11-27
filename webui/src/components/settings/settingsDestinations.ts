@@ -37,6 +37,12 @@ export const DESTINATION_SECTIONS: DestinationSection[] = [
         id: 'execution',
         titleKey: 'settings.hub.groups.execution',
         items: [
+          // 创作工作台：制片台（导演台/画布/工作流/资产）与设计稿画布。
+          // 2026-11-19 补回 —— 这两条路由一直存在且 nav:'primary'，但既不在
+          // getPrimaryRail()（仅 4 条），也不在设置分区，用户「看不到画板/画布/
+          // 工作流/导演台」。登记到这里后，设置 → 工作区 与 ⌘K 均可直达。
+          { path: '/studio', icon: 'play', workspace: true },
+          { path: '/design', icon: 'image', workspace: true },
           { path: '/editor', icon: 'fileCode', workspace: true },
           { path: '/terminal', icon: 'command', workspace: true },
           { path: '/browser-cockpit', icon: 'appWindow', workspace: true },
@@ -118,6 +124,8 @@ export const DESTINATION_SECTIONS: DestinationSection[] = [
           { path: '/agents', icon: 'agents' },
           { path: '/graph', icon: 'gitBranch' },
           { path: '/plugins', icon: 'plugin' },
+          // 市场与 /plugins 互补：这里找新能力，插件页管理已装扩展。
+          { path: '/market', icon: 'store' },
         ],
       },
       {
@@ -128,6 +136,7 @@ export const DESTINATION_SECTIONS: DestinationSection[] = [
           { path: '/wallpaper', icon: 'image' },
           { path: '/poker', icon: 'coins' },
           { path: '/games', icon: 'play' },
+          { path: '/riftstrike', icon: 'crosshair' },
           { path: '/island', icon: 'blocks' },
           { path: '/island-game', icon: 'play' },
           { path: '/device-twin', icon: 'blocks' },

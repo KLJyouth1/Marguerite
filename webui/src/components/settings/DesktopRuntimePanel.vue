@@ -13,6 +13,7 @@ import {
   type WorkbenchPreviewMode,
 } from '@/platform'
 import { useToasts } from '@/composables/useToasts'
+import { getTauriInvoke } from '@/utils/tauriBridge'
 
 const { t } = useI18n()
 
@@ -26,7 +27,7 @@ const busy = ref(false)
 const gateway = shallowRef<GatewayStatus | null>(null)
 const desktopPreferences = shallowRef<DesktopPreferences | null>(null)
 const closeBehavior = ref<DesktopMainWindowCloseBehavior>('quit')
-const previewMode = ref<WorkbenchPreviewMode>('full')
+const previewMode = ref<WorkbenchPreviewMode>('offline')
 const preferencesSaving = ref(false)
 // Read-failure state, tracked separately from the loaded value: a failed read
 // keeps the preference row visible with an inline error and Retry, while an
@@ -78,7 +79,7 @@ async function loadDesktopPreferences() {
     const preferences = await platform.settings.getDesktopPreferences()
     desktopPreferences.value = preferences
     closeBehavior.value = preferences.mainWindowCloseBehavior
-    previewMode.value = preferences.workbenchPreviewMode ?? 'full'
+    previewMode.value = preferences.workbenchPreviewMode ?? 'offline'
     preferencesLoadError.value = ''
   } catch (err) {
     preferencesLoadError.value = err instanceof Error ? err.message : String(err)
@@ -169,6 +170,69 @@ async function revealLog() {
   }
 }
 
+/** 升级备份现状：只读命令，读不到就整行不渲染，不弹错、不影响启动。 */
+interface UpgradeBackupInfo {
+  ok: boolean
+  root?: string
+  complete?: number
+  orphans?: number
+  bytes?: number
+  lastPlan?: { at: string; complete: number; planned: number } | null
+}
+
+const upgradeBackup = shallowRef<UpgradeBackupInfo | null>(null)
+
+const upgradeBackupSize = computed(() => {
+  const bytes = upgradeBackup.value?.bytes ?? 0
+  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(2)} GiB`
+  if (bytes >= 1024 ** 2) return `${(bytes / 1024 ** 2).toFixed(0)} MB`
+  return `${bytes} B`
+})
+
+const upgradeBackupStats = computed(() => {
+  const info = upgradeBackup.value
+  if (!info) return ''
+  return t('setup.runtime.upgradeBackupStats', {
+    complete: info.complete ?? 0,
+    orphans: info.orphans ?? 0,
+    size: upgradeBackupSize.value,
+  })
+})
+
+const upgradeBackupLastPlan = computed(() => {
+  const plan = upgradeBackup.value?.lastPlan
+  if (!plan) return ''
+  return t('setup.runtime.upgradeBackupLastPlan', {
+    at: plan.at,
+    complete: plan.complete,
+    planned: plan.planned,
+  })
+})
+
+async function loadUpgradeBackup() {
+  const invoke = getTauriInvoke()
+  if (!invoke) return
+  try {
+    const raw = await invoke('upgrade_backup_info') as UpgradeBackupInfo | null
+    if (raw?.ok) upgradeBackup.value = raw
+  } catch {
+    console.warn('[F10] swallowed error at webui/src/components/settings/DesktopRuntimePanel.vue:218')
+    // 只读信息，失败静默：设置页少一行，不打扰用户。
+  }
+}
+
+async function revealUpgradeBackups() {
+  const invoke = getTauriInvoke()
+  const root = upgradeBackup.value?.root
+  if (!invoke || !root) return
+  try {
+    await invoke('reveal_path', { path: root })
+  } catch {
+    console.warn('[F10] swallowed error at webui/src/components/settings/DesktopRuntimePanel.vue:229')
+    // 打开资源管理器失败也不弹错：路径在行内已经写出来了。
+  }
+}
+
 async function restartGateway(): Promise<GatewayStatus | null> {
   if (!platform.gateway.retryStartup) return null
   busy.value = true
@@ -195,6 +259,7 @@ async function restartGateway(): Promise<GatewayStatus | null> {
 onMounted(() => {
   void loadStatus()
   void loadDesktopPreferences()
+  void loadUpgradeBackup()
 })
 </script>
 
@@ -236,6 +301,28 @@ onMounted(() => {
         <Icon name="refresh" :size="15" aria-hidden="true" />
         <span>{{ t('setup.runtime.restartRuntime') }}</span>
       </button>
+    </div>
+
+    <div
+      v-if="upgradeBackup"
+      class="control-row"
+      data-testid="upgrade-backup-retention"
+    >
+      <div class="control-row__label-block">
+        <span class="control-row__label">{{ t('setup.runtime.upgradeBackupTitle') }}</span>
+        <span class="control-row__desc">
+          {{ t('setup.runtime.upgradeBackupDesc', { root: upgradeBackup.root }) }}
+        </span>
+        <span class="control-row__desc">{{ upgradeBackupStats }}</span>
+        <span v-if="upgradeBackupLastPlan" class="control-row__desc">
+          {{ upgradeBackupLastPlan }}
+        </span>
+      </div>
+      <div class="control-row__control">
+        <button type="button" class="btn btn--ghost" @click="revealUpgradeBackups">
+          <span>{{ t('setup.runtime.upgradeBackupOpen') }}</span>
+        </button>
+      </div>
     </div>
 
     <div

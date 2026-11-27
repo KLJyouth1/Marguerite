@@ -7,18 +7,16 @@
     aria-live="polite"
   >
     <span>{{ text }}</span>
-    <span v-if="ledgerText" class="context-auto-status__ledger">{{ ledgerText }}</span>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { AutoContextStatus, LedgerRecord } from '@/types/modelCapability'
+import type { AutoContextStatus } from '@/types/modelCapability'
 
 const props = defineProps<{
   status: AutoContextStatus | null
-  ledger?: LedgerRecord | null
 }>()
 
 const { t } = useI18n()
@@ -65,16 +63,6 @@ const explanation = computed(() => {
   }
   return t('chat.contextAuto.estimateMethod')
 })
-
-const ledgerText = computed(() => {
-  const ledger = props.ledger?.ledger
-  if (!ledger) return ''
-  const segments = `S${ledger.system_tokens} · T${ledger.tools_tokens} · H${ledger.history_tokens} · R${ledger.retrieval_tokens} · O${ledger.output_reserve_tokens}`
-  const report = props.ledger?.reconciliation
-  if (!report) return segments
-  const error = `${(report.relative_error * 100).toFixed(1)}%`
-  return `${segments} · Δ${report.delta_tokens} (${error}) · C${report.cache_read_tokens}/${report.cache_creation_tokens} · ${t('chat.contextAuto.reasoning')}${report.reasoning_tokens}`
-})
 </script>
 
 <style scoped>
@@ -87,11 +75,6 @@ const ledgerText = computed(() => {
   color: var(--text-dim);
   font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
-}
-
-.context-auto-status__ledger {
-  flex-basis: 100%;
-  color: var(--text-dim);
 }
 
 .context-auto-status[data-active='true'] {

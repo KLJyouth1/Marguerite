@@ -11,7 +11,7 @@
 <template>
   <section v-if="embedded && hasText" class="thinking-block">
     <div v-if="!hideSummary" class="thinking-block__header">
-      <span v-if="live" class="thinking-pulse" aria-hidden="true" />
+      <img v-if="live" class="thinking-pulse" :src="quantumMicroUrl" alt="" aria-hidden="true" />
       <Icon v-else name="moreHorizontal" :size="12" aria-hidden="true" />
       <span>{{ summary }}</span>
       <span v-if="showMetrics" class="thinking-meta">{{ metrics }}</span>
@@ -30,7 +30,7 @@
   >
     <summary class="thinking-fold__summary">
       <Icon class="thinking-fold__chevron" name="chevronRight" :size="12" />
-      <span v-if="live" class="thinking-pulse" aria-hidden="true" />
+      <img v-if="live" class="thinking-pulse" :src="quantumMicroUrl" alt="" aria-hidden="true" />
       <span>{{ summary }}</span>
       <span v-if="showMetrics" class="thinking-meta">{{ metrics }}</span>
       <button
@@ -43,6 +43,7 @@
       >
         <Icon :name="copied ? 'check' : 'copy'" :size="11" aria-hidden="true" />
       </button>
+      <span v-if="copyFailed" class="thinking-copy__err" role="status">{{ t('chat.toast.copyFailed') }}</span>
     </summary>
     <div ref="bodyEl" class="thinking-fold__body">{{ part.text }}</div>
   </details>
@@ -54,6 +55,10 @@ import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
 import type { ChatPart } from '@/types/parts'
 import { copyTextWithFallback } from '@/utils/browser'
+import { staticAssetUrl } from '@/utils/staticAsset'
+
+/** 桌面端「思考中」：品牌 micro 量子标（16px 下退化为六点呼吸 + 橙色脉冲核）。 */
+const quantumMicroUrl = staticAssetUrl('brand/quantum/quantum-micro-dark-24.png')
 
 const { t } = useI18n()
 
@@ -113,18 +118,27 @@ watch(
 )
 
 const copied = ref(false)
+const copyFailed = ref(false)
 let copiedTimer: ReturnType<typeof setTimeout> | null = null
 
 async function copyTrace() {
   try {
     await copyTextWithFallback(props.part.text)
     copied.value = true
+    copyFailed.value = false
     if (copiedTimer) clearTimeout(copiedTimer)
     copiedTimer = setTimeout(() => {
       copied.value = false
     }, 1600)
   } catch {
-    // 剪贴板被拒（无权限/非安全上下文）：保持静默，不弹错打断阅读。
+    // 剪贴板被拒（无权限/非安全上下文）：不弹打扰式 toast，但必须留下可见反馈，
+    // 否则按钮和「坏掉」没有区别。
+    copied.value = false
+    copyFailed.value = true
+    if (copiedTimer) clearTimeout(copiedTimer)
+    copiedTimer = setTimeout(() => {
+      copyFailed.value = false
+    }, 1600)
   }
 }
 
@@ -182,10 +196,9 @@ onMounted(() => {
 /* 流式呼吸点：唯一一条 ambient 循环，周期复用 --dur-pulse。 */
 .thinking-pulse {
   flex: 0 0 auto;
-  width: 6px;
-  height: 6px;
-  border-radius: var(--radius-pill);
-  background: var(--accent);
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
   animation: thinking-breathe var(--dur-pulse) var(--ease-standard) infinite;
 }
 @keyframes thinking-breathe {
@@ -210,6 +223,12 @@ onMounted(() => {
   transition:
     color var(--dur-fast) var(--ease-standard),
     border-color var(--dur-fast) var(--ease-standard);
+}
+.thinking-copy__err {
+  margin-left: 0.25rem;
+  color: var(--danger);
+  font-size: var(--fs-2xs);
+  white-space: nowrap;
 }
 .thinking-copy:hover,
 .thinking-copy:focus-visible {

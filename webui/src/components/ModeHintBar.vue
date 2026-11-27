@@ -31,6 +31,7 @@ const currentKind = computed(() =>
   normalizeModeKind(activeMode.value?.kind ?? activeMode.value?.mode),
 )
 const currentLabel = computed(() => {
+  if (readiness.value === 'preview_only') return t('modeHintBar.previewBackend')
   if (readiness.value === 'not_ready') return t('modeHintBar.setupNeeded')
   if (currentKind.value && (MODE_KINDS as readonly string[]).includes(currentKind.value)) {
     return t(`mode.alias.${currentKind.value}`)
@@ -38,6 +39,7 @@ const currentLabel = computed(() => {
   return currentKind.value || t('modeHintBar.initializing')
 })
 const currentHint = computed(() => {
+  if (readiness.value === 'preview_only') return t('modeHintBar.previewBackendHint')
   if (readiness.value === 'not_ready') return t('modeHintBar.setupNeededHint')
   if (readiness.value === 'disconnected' || readiness.value === 'connecting') {
     return t('modeHintBar.gatewayLoading')
@@ -62,7 +64,10 @@ const showBloomParallelOff = computed(
 // 收敛（2026-10-13）：这条提示条此前**常驻**渲染成整行带底色的色块，在正常运行时
 // 纯属噪声（WorkBuddy / Codex 都没有这样一条常驻横幅）。现在默认是安静的一行灰字，
 // 只有网关未就绪 / 未连接这类**需要用户动作**的状态才恢复醒目底色。
-const needsAttention = computed(() => readiness.value !== 'ready')
+// 预览后端（只有 pyengine）不属于「需要用户动作」的故障，保持安静。
+const needsAttention = computed(
+  () => readiness.value !== 'ready' && readiness.value !== 'preview_only',
+)
 </script>
 
 <template>

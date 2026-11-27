@@ -275,6 +275,7 @@ function shareThemeTokens(themeEl: HTMLElement) {
     border: token('--border', 'rgba(32, 39, 34, 0.08)'),
     text: token('--text', '#18181b'),
     muted: token('--text-muted', '#4f5550'),
+    brandInk: token('--brand-ink', '#0B0E14'),
     fontSans: token('--font-sans', '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'),
   }
 }
@@ -416,7 +417,7 @@ function shareExportCss(): string {
     }
 
     #${SHARE_STAGE_ID} .chat-share-export-thinking__label {
-      font-size: 11px;
+      font-size: 12px;
       letter-spacing: 0.04em;
       opacity: 0.55;
       margin-bottom: 3px;
@@ -437,7 +438,7 @@ function shareExportCss(): string {
     }
 
     #${SHARE_STAGE_ID} .chat-share-export-activity__label {
-      font-size: 11px;
+      font-size: 12px;
       letter-spacing: 0.02em;
       opacity: 0.6;
       margin-bottom: 5px;
@@ -619,7 +620,7 @@ async function drawTemplateBrand(
 ) {
   const markSize = 22
   const markGap = 8
-  const mark = await loadOptionalImage(staticAssetUrl('img/marguerite-mark.png'))
+  const mark = await loadOptionalImage(staticAssetUrl('brand/marguerite-mark-dark.svg'))
 
   // Measure with the wordmark font already set so the centered group is exact.
   context.font = `600 18px ${tokens.fontSans}`
@@ -629,7 +630,14 @@ async function drawTemplateBrand(
 
   if (mark) {
     const markY = y + Math.round((SHARE_TEMPLATE_BRAND_HEIGHT - markSize) / 2)
-    context.drawImage(mark, cursorX, markY, markSize, markSize)
+    // 22px 下给母版一块墨色圆底：浅色卡片与深色卡片都能保留花瓣轮廓，
+    // 且不重绘/不改色母版本身。
+    context.fillStyle = tokens.brandInk
+    context.beginPath()
+    context.arc(cursorX + markSize / 2, markY + markSize / 2, markSize / 2, 0, Math.PI * 2)
+    context.fill()
+    const inset = 3
+    context.drawImage(mark, cursorX + inset, markY + inset, markSize - inset * 2, markSize - inset * 2)
     cursorX += markSize + markGap
   }
 

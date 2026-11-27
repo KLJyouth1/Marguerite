@@ -116,13 +116,78 @@
               :placeholder="t('computerUse.maxEdgePlaceholder')"
             />
           </div>
+          <!-- CLI-Anything：有状态应用 CLI。表单只暴露 app/argv/project 三个契约字段，
+               其余路径校验、超时与审批由网关/工具层负责。 -->
+          <div v-if="isAppCli" class="cu-appcli" data-testid="cu-appcli">
+            <div class="cu-param-row cu-param-row--stack">
+              <label class="cu-param-row__label" for="cu-cli-app">
+                {{ t('computerUse.appCliAppLabel') }}
+              </label>
+              <div class="cu-appcli__row">
+                <select
+                  id="cu-cli-app"
+                  v-model="cliApp"
+                  class="cu-input"
+                  data-testid="cu-cli-app"
+                  :disabled="busy || !cliApps.length"
+                >
+                  <option value="" disabled>{{ t('computerUse.appCliAppPlaceholder') }}</option>
+                  <option v-for="item in cliApps" :key="item['app']" :value="item['app']">
+                    {{ item.display }} · {{ item['app'] }}
+                  </option>
+                </select>
+                <button
+                  class="btn btn--sm btn--ghost"
+                  type="button"
+                  data-testid="cu-cli-list"
+                  :disabled="busy"
+                  @click="listCliApps"
+                >{{ t('computerUse.appCliList') }}</button>
+              </div>
+              <p class="cu-field-hint">{{ t('computerUse.appCliHint') }}</p>
+            </div>
+            <div class="cu-param-row cu-param-row--stack">
+              <label class="cu-param-row__label" for="cu-cli-argv">
+                {{ t('computerUse.appCliArgvLabel') }}
+              </label>
+              <textarea
+                id="cu-cli-argv"
+                v-model="cliArgv"
+                class="cu-input cu-textarea"
+                rows="3"
+                spellcheck="false"
+                data-testid="cu-cli-argv"
+                :placeholder="t('computerUse.appCliArgvPlaceholder')"
+                :aria-invalid="cliArgvInvalid"
+                aria-describedby="cu-cli-argv-hint"
+              ></textarea>
+              <p
+                id="cu-cli-argv-hint"
+                :class="cliArgvInvalid ? 'cu-field-error' : 'cu-field-hint'"
+                data-testid="cu-cli-argv-hint"
+              >{{ cliArgvInvalid ? t('computerUse.appCliArgvInvalid') : t('computerUse.appCliArgvHint') }}</p>
+            </div>
+            <div class="cu-param-row cu-param-row--stack">
+              <label class="cu-param-row__label" for="cu-cli-project">
+                {{ t('computerUse.appCliProjectLabel') }}
+              </label>
+              <input
+                id="cu-cli-project"
+                v-model="cliProject"
+                class="cu-input"
+                data-testid="cu-cli-project"
+                :placeholder="t('computerUse.appCliProjectPlaceholder')"
+              />
+              <p class="cu-field-hint">{{ t('computerUse.appCliProjectHint') }}</p>
+            </div>
+          </div>
           <button
             class="btn btn--primary cu-execute"
             type="button"
             data-testid="cu-execute"
-            :disabled="busy"
+            :disabled="busy || cliArgvInvalid || (isAppCli && !cliApp.trim())"
             :aria-busy="busy"
-            @click="execute"
+            @click="execute()"
           >
             <Icon :name="busy ? 'pause' : 'play'" :size="16" />
             <span>{{ busy ? t('computerUse.executing') : t('computerUse.execute') }}</span>
@@ -206,6 +271,7 @@ import { useRpcStore } from '@/stores/rpc'
 import {
   buildComputerUseParams,
   CAPTURE_MODES,
+  isCliArgvValid,
   isVisionUnavailable,
   // 别名避免与下面的 computed 同名自引用（`needsCoords = computed(() => needsCoords(...))` 会解析到自身）
   needsCapture as actionNeedsCapture,
@@ -213,9 +279,11 @@ import {
   needsDelta as actionNeedsDelta,
   needsKey as actionNeedsKey,
   needsText as actionNeedsText,
+  parseCliApps,
   parseGrounding,
   supportsGrounding,
   type CaptureMode,
+  type CliApp,
   type GroundingView,
 } from '@/utils/computerUse'
 
@@ -281,6 +349,8 @@ interface ComputerUseAction {
 }
 
 const actions: readonly ComputerUseAction[] = [
+  // 结构化优先：有项目模型的应用先走 CLI-Anything，再由 UIA/像素兜底。
+  { id: 'app_cli', icon: 'terminal' },
   { id: 'screenshot', icon: 'camera' },
   { id: 'perceive', icon: 'eye' },
   // 视觉 grounding 闭环入口：截图 → VLMM 定位 → 可选自动点击（此前前端无此入口，
@@ -311,6 +381,9 @@ const dx = ref(0)
 const dy = ref(0)
 const text = ref('')
 const key = ref('')
+const cliApp = ref('')
+const cliArgv = ref('')
+const cliProject = ref('')
 const description = ref('')
 /** 视觉 grounding：默认开启——关闭后 `locate` 只会拿到「截图已就绪」的降级文案 */
 const vision = ref(true)
@@ -330,7 +403,24 @@ const needsText = computed(() => actionNeedsText(action.value))
 const needsKey = computed(() => actionNeedsKey(action.value))
 const needsCapture = computed(() => actionNeedsCapture(action.value))
 const canGround = computed(() => supportsGrounding(action.value))
+const isAppCli = computed(() => action.value === 'app_cli')
+const cliArgvInvalid = computed(() => isAppCli.value && !isCliArgvValid(cliArgv.value))
 const captureModes = CAPTURE_MODES
+const cliApps = ref<CliApp[]>([])
+
+/**
+ * 一键发现：走只读的 `app_cli_list`，不再伪装成 `app_cli + app=list`。
+ *
+ * 旧实现会把可写的 `app_cli` 发出去，审批层按 action 只能把它归到 mutate 档，
+ * 于是「列应用」也要弹人工批准；现在发现与执行用两个 action 分开，
+ * 列表走只读白名单，执行仍走 mutate 审批。
+ *
+ * 发现结果会直接填进 app 下拉，用户不再需要从原始 JSON 里抄 app id。
+ */
+function listCliApps(): void {
+  if (busy.value) return
+  void execute('app_cli_list')
+}
 
 function clearOutput() {
   lastResult.value = ''
@@ -338,7 +428,7 @@ function clearOutput() {
   visionUnavailable.value = false
 }
 
-async function execute() {
+async function execute(actionId = action.value) {
   if (busy.value) return
   busy.value = true
   lastResult.value = t('computerUse.executing')
@@ -346,13 +436,16 @@ async function execute() {
   visionUnavailable.value = false
   try {
     const params = buildComputerUseParams({
-      action: action.value,
+      action: actionId,
       x: x.value,
       y: y.value,
       dx: dx.value,
       dy: dy.value,
       text: text.value,
       key: key.value,
+      app: cliApp.value,
+      argv: cliArgv.value,
+      project: cliProject.value,
       description: description.value,
       vision: vision.value,
       autoClick: autoClick.value,
@@ -376,8 +469,24 @@ async function execute() {
       lastResult.value = res.ok
         ? res.data || t('computerUse.emptyResult')
         : t('computerUse.failed', { reason: res.error || t('computerUse.unknownError') })
+      if (res.ok && actionId === 'app_cli_list') {
+        const discovered = parseCliApps(res.data || '')
+        cliApps.value = discovered
+        if (!discovered.some((item) => item.app === cliApp.value)) {
+          cliApp.value = discovered[0]?.app || ''
+        }
+      }
     }
   } catch (e) {
+    // 网关把「请求了视觉但没配视觉模型」作为 `ok:false` + `error.code=VISION_UNAVAILABLE`
+    // 返回，`rpc.call` 会把它 reject 成带 `code` 的 Error —— 也就是**走不到**上面那段
+    // res 分支。旧实现只在 `res` 上判 isVisionUnavailable，于是这条诚实提示永远不出现，
+    // 用户只看到 `Failed: 请求了视觉 grounding…`（2026-11-09 e2e 实测）。
+    if (isVisionUnavailable(e)) {
+      visionUnavailable.value = true
+      lastResult.value = t('computerUse.visionUnavailable')
+      return
+    }
     lastResult.value = t('computerUse.failed', {
       reason: e instanceof Error ? e.message : String(e),
     })
@@ -486,6 +595,41 @@ async function execute() {
 }
 .cu-input:focus {
   border-color: var(--accent);
+}
+.cu-appcli {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+.cu-appcli__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cu-appcli__row .cu-input {
+  flex: 1;
+}
+.cu-textarea {
+  min-height: 64px;
+  resize: vertical;
+  font-family: var(--font-mono, monospace);
+  line-height: 1.5;
+}
+.cu-field-hint {
+  margin: 0;
+  font-size: var(--fs-2xs);
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+.cu-field-error {
+  margin: 0;
+  font-size: var(--fs-2xs);
+  line-height: 1.5;
+  color: var(--warn);
 }
 .cu-execute {
   margin-top: 8px;

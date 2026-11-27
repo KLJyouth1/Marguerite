@@ -23,7 +23,7 @@
   --text-dim: #8494ab;
 
   --border: #23303f;
-  --border-strong: #33455a;
+  --border-strong: #646972; /* 2026-11-12: 1.94→3.45（surface）/3.00（elevated），WCAG 1.4.11 边界 3:1 */
   --border-focus: #8fc7ff;
   --card: #0d131c;
   --hairline: #1c2733;
@@ -72,17 +72,53 @@
      本主题的高级感来自大块柔和渐变 + 玻璃叠层，不需要颗粒。 */
   --grain-opacity: 0;
 
-  /* ── 玻璃参数（参数面板可调，单位见注释） ───────────────────────── */
+  /* ── 玻璃参数（前 10 项参数面板可调；暗纱/元信息档为固定下限，不给旋钮） ── */
   --glass-radius: 22px;        /* 卡片/面板圆角 */
   --glass-blur: 34px;          /* 背景模糊半径 */
   --glass-saturate: 185%;      /* 背景提饱和 */
   --glass-brightness: 90%;     /* 背景压亮度：高亮壁纸下也不让白字失守 */
   --glass-tint: 12%;           /* 白玻璃叠层不透明度（设计基准 10%） */
-  --glass-scrim: 52%;          /* 玻璃底部的暗纱：66% 时背景「看得见但没感觉」，压到 52% 才叫玻璃 */
+  /* 52% 档已下线（2026-11-11）：白底壁纸下正文实测 3.38:1，不合格 —— 见 world.css §3f/§3g。
+     文字层最低 82%（--glass-scrim-content / -chrome / --glass-text-veil），
+     11px 元信息必须 92%（--glass-meta-veil / --glass-scrim-surface）。
+     --glass-scrim 不再定义：全仓零 var() 消费点，留着只会被误当成可调旋钮。 */
+  --glass-scrim-content: 82%;  /* 正文层：.content / .content--chat / .settings-modal（承载正文档） */
+  --glass-scrim-chrome: 82%;   /* 文字外壳：侧栏 / 对话顶栏 / 输入区（承载导航与状态文字） */
+  --glass-meta-veil: 92%;      /* 11px 元信息条带：≈实底，元信息不上玻璃 */
+  --glass-scrim-surface: 92%;  /* 卡片/面板：承载正文与元信息，≈实底（保留 8% 透感） */
   --glass-edge: 42%;           /* 1px 白亮边强度（>40% 会塑料感，>55% 失去玻璃语义） */
   --glass-sheen: 22%;          /* 边缘折射高光 */
   --glass-gap: 28px;           /* 内容内边距（留白） */
   --glass-stack: 20px;         /* 区块间距 */
   --glass-lift: 2px;           /* 悬浮抬升 */
-  --glass-text-veil: 58%;      /* 文字区底板（越低越透，越低越难读） */
+  --glass-text-veil: 82%;      /* 气泡文字底板：与正文层同档（原 58% 实测不合格，见设计文档 §6.4） */
+}
+
+/* 差异化契约（2026-11-12）：取值表见 differentiation.json。
+   玻璃的几何本来就要「大圆角 + 大留白」：14/18/24/30 圆角与 airy 密度
+   是同一件事的两面，密度系数与 --glass-gap（28px）同量级。 */
+[data-theme="liquid-glass"] {
+  --radius-control: 14px;
+  /* 卡片圆角 = --glass-radius 的默认值 22px（玻璃实验室仍可在 8–40 内调，
+     调的是同一块视觉；契约取默认档 22，保证静态表与真实渲染一致）。 */
+  --radius-card: 22px;
+  --radius-panel: 24px;
+  --radius-modal: 30px;
+  --radius-pill: var(--radius-full);
+  /* 密度：airy 档（+2）。 */
+  --density-pad: 24px;
+  --density-gap: 20px;
+  --density-row: 44px;
+  --density-lh: 1.62;
+  /* 边影：走影。玻璃靠投影与高光定义体块，1px 实体边会把玻璃变塑料。 */
+  --edge-card-border: transparent;
+  --edge-card-shadow: var(--elev-1);
+  /* 动效：soft —— 190/320/460ms，与玻璃的缓慢折射一致。 */
+  --dur-fast: 190ms;
+  --dur-base: 320ms;
+  --dur-enter: 460ms;
+  --ease-standard: cubic-bezier(.22, 1, .36, 1);
+  --accent-area-max: 4;
+  /* 消息级内容件圆角（内容件比结构卡低一档，规则见 differentiation.json → axes.radius.message-cards）。 */
+  --radius-msg: 18px;
 }

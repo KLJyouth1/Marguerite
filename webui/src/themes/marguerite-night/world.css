@@ -84,7 +84,7 @@
   margin-top: 20px;
 }
 [data-theme="marguerite-night"] .control-section {
-  padding: 18px 20px;
+  padding: var(--sp-4) 20px;
 }
 [data-theme="marguerite-night"] .control-row + .control-row {
   margin-top: 12px;
@@ -217,7 +217,7 @@
 /* 章节标题前的小雏菊（内联 SVG，原创绘制；用 mask 让颜色跟随主色） */
 [data-theme="marguerite-night"] .control-section__title {
   position: relative;
-  padding-left: 22px;
+  padding-left: var(--sp-5);
 }
 [data-theme="marguerite-night"] .control-section__title::before {
   content: '';
@@ -373,11 +373,169 @@ html[data-ridge="1"][data-theme="marguerite-night"] body::before {
 /* 聊天输入区：比面板更实一点，长句输入时字要稳。
    Theme only overrides the composer tokens; no #app specificity race. */
 [data-theme="marguerite-night"] .chat {
-  --composer-bg: color-mix(in srgb, var(--bg) 60%, transparent);
-  --composer-bg-focus: var(--composer-bg);
-  --composer-bg-floating: var(--composer-bg);
-  --composer-bg-floating-focus: var(--composer-bg);
-  --composer-bg-docked: var(--composer-bg);
-  --composer-blur: 10px;
-  --composer-saturate: 120%;
+  --composer-bg: var(--bg-surface);
+  --composer-bg-focus: var(--bg-surface-2);
+  --composer-bg-docked: var(--bg-surface);
+  --composer-blur: 0px;
+  --composer-saturate: 100%;
+}
+
+/* ── 8. 安静壳层（2026-11-22） ─────────────────────────────────────────
+ * 目标不是换一套主题，而是把「星夜」从满屏装饰收回到结构里：
+ *   · 背景只留一层低对比天光，不再用动画、重模糊和双色辉光抢焦点；
+ *   · 面板用实色 + 1px 边框分层，卡片不再叠渐变、内高光和悬浮位移；
+ *   · 主按钮回到单色 accent，去掉扫光与彩色投影；
+ *   · 标题去掉 text-shadow，靠字号/字重/留白建立层级。
+ * 只作用于默认主题，其他主题与既有布局契约不受影响。
+ */
+
+[data-theme="marguerite-night"] h1,
+[data-theme="marguerite-night"] h2,
+[data-theme="marguerite-night"] h3,
+[data-theme="marguerite-night"] .control-stage__title,
+[data-theme="marguerite-night"] .view-title {
+  text-shadow: none;
+  letter-spacing: -0.005em;
+}
+
+[data-theme="marguerite-night"] body::before {
+  opacity: 0.16;
+  filter: blur(30px) saturate(104%);
+  animation: none;
+}
+
+[data-theme="marguerite-night"] body::after {
+  opacity: 0.2;
+}
+
+[data-theme="marguerite-night"] .card,
+[data-theme="marguerite-night"] .control-card,
+[data-theme="marguerite-night"] .control-section,
+[data-theme="marguerite-night"] .settings-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  box-shadow: none;
+}
+
+[data-theme="marguerite-night"] .card:hover,
+[data-theme="marguerite-night"] .control-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: none;
+  transform: none;
+}
+
+[data-theme="marguerite-night"] .btn--primary,
+[data-theme="marguerite-night"] .sidebar-new-session {
+  background-image: none;
+  background-color: var(--accent);
+  box-shadow: none;
+}
+
+[data-theme="marguerite-night"] .btn--primary::after,
+[data-theme="marguerite-night"] .sidebar-new-session::after {
+  display: none;
+}
+
+[data-theme="marguerite-night"] .content,
+[data-theme="marguerite-night"] .content--chat {
+  background: var(--bg);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* 3D 山脊仍需要透出，但不再靠模糊“磨砂”；只压一层可读性 scrim。 */
+html[data-ridge="1"][data-theme="marguerite-night"] .content,
+html[data-ridge="1"][data-theme="marguerite-night"] .content--chat {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--bg) 82%, transparent) 0%,
+    color-mix(in srgb, var(--bg) 74%, transparent) 58%,
+    color-mix(in srgb, var(--bg) 86%, transparent) 100%
+  );
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+[data-theme="marguerite-night"] .sidebar {
+  background: var(--bg);
+  border-right: 1px solid var(--border);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+[data-theme="marguerite-night"] .topbar--chat {
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+[data-theme="marguerite-night"] .sidebar-item.is-active::before {
+  width: 2px;
+  height: 14px;
+  margin-top: -7px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  box-shadow: none;
+}
+
+/* 落地页不再用一整块渐变光环把问候语包成“hero 卡”。内容直接落在壳层上，
+   层级由字号、字重和留白建立；这也消除了“紫色/蓝色渐变 hero”的 AI 味。 */
+[data-theme="marguerite-night"] .empty-state::before {
+  display: none;
+}
+
+[data-theme="marguerite-night"] .empty-state__greeting,
+[data-theme="marguerite-night"] .landing-hero__title {
+  text-shadow: none;
+}
+
+/* 空会话容器不再画边框：它包住问候语和输入区，留着边框会把落地页切成
+   上下两个“盒子”。会话开始后由消息列自身建立节奏。 */
+html[data-theme="marguerite-night"] .chat.chat-surface-v2 .chat-empty {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  /* 空会话只有这一处 `.chat-empty`；贴底而不是在会话区垂直居中，避免
+     问候语与输入框之间出现数百像素断层。 */
+  margin-block: auto 0;
+}
+
+/* 落地页把问候语贴近输入区，而不是悬在会话区几何中心：上方留白承担呼吸，
+   下方只隔一个间距。这与 Codex/Zcode 类工具“提示语 + 输入框”一组呈现的
+   阅读顺序一致，也避免 1440×960 下出现 300px 的断层。 */
+html[data-theme="marguerite-night"] .chat--new-landing .chat-empty {
+  margin-block: auto 0;
+}
+
+html[data-theme="marguerite-night"] .chat--new-landing .chat-composer-dock {
+  padding-top: var(--sp-3);
+}
+
+[data-theme="marguerite-night"] .empty-state__greeting {
+  letter-spacing: -0.015em;
+}
+
+[data-theme="marguerite-night"] .msg-ai .msg-bubble {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-msg);
+}
+
+[data-theme="marguerite-night"] .msg-user .msg-bubble {
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg-surface));
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border));
+  border-radius: var(--radius-msg);
+}
+
+[data-theme="marguerite-night"] .pet3d-stage {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-theme="marguerite-night"] .card:hover,
+  [data-theme="marguerite-night"] .control-card:hover {
+    transform: none;
+  }
 }

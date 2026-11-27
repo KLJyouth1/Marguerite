@@ -1,31 +1,32 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Marguerite</title>
 <!--
   启动页（本地自包含）。
-  为什么需要它：主窗口初始 URL 若直接指向 http://localhost:18790/control/，
-  网关还没起来时 WebView2 会先渲染自己的「无法连接到 127.0.0.1」错误页 —— 用户
+  为什么需要它：主窗口初始 URL 若直接指向网关的控制台地址
+  （http://localhost:<DEFAULT_PORT>/control/），网关还没起来时 WebView2 会先渲染
+  自己的「无法连接到 127.0.0.1」错误页 —— 用户
   第一眼看到的是内部实现细节，而不是产品。现在初始 URL 是本文件（随包内嵌），
   网关就绪后由 Rust 侧 `win.navigate(control_url())` 接管跳转。
 
   硬约束：
   · 不依赖任何外部网络资源（内联 CSS + 同源自加载 JS；媒体只引 /splash/ 下的随包资产）；
   · 不等 JS 才出画面：视频 poster 用首帧色块兜底，弱机也能立刻看到东西；
-  · 不主动 fetch 网关：CSP 的 connect-src 不含 http://127.0.0.1:18790，
+  · 不主动 fetch 网关：CSP 的 connect-src 不含回环网关地址（127.0.0.1:<DEFAULT_PORT>），
     探测交给 Rust（它不受 CSP 限制），本页只负责「好看地等」与人工兜底入口。
 -->
 <style>
   :root {
     color-scheme: dark;
-    --bg: #0b0712;
-    --ink: #f6f2ff;
-    --dim: #a99cc4;
-    --accent: #b388ff;
-    --accent-2: #ff7ad9;
-    --line: rgba(179, 136, 255, 0.16);
+    --bg: #0B0E14;
+    --ink: #F2F5FB;
+    --dim: #A6B2C4;
+    --accent: #60A5FA;
+    --accent-2: #3B82F6;
+    --line: rgba(96, 165, 250, 0.22);
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
@@ -40,45 +41,44 @@
   #stage { position: fixed; inset: 0; display: grid; place-items: center; }
   #bg {
     position: absolute; inset: 0; width: 100%; height: 100%;
-    object-fit: cover; opacity: .42; filter: saturate(1.15) contrast(1.05);
+    object-fit: cover; opacity: .42; filter: saturate(.62) hue-rotate(105deg) contrast(1.05) brightness(.82);
   }
   /* 视频未解码时也先有底色，避免白/黑闪一下 */
   #stage::before {
     content: ""; position: absolute; inset: 0;
     background:
-      radial-gradient(1200px 700px at 50% 18%, rgba(179, 136, 255, .22), transparent 62%),
-      radial-gradient(900px 600px at 78% 88%, rgba(255, 122, 217, .16), transparent 60%),
-      linear-gradient(160deg, #0b0712, #120a1e 55%, #0a0611);
+      radial-gradient(1200px 700px at 50% 18%, rgba(96, 165, 250, .18), transparent 62%),
+      radial-gradient(900px 600px at 78% 88%, rgba(26, 86, 219, .22), transparent 60%),
+      linear-gradient(160deg, #0B0E14, #101826 55%, #0B0E14);
   }
   #veil {
     position: absolute; inset: 0;
     background:
-      radial-gradient(60% 50% at 50% 42%, transparent 0%, rgba(11, 7, 18, .55) 70%, rgba(11, 7, 18, .92) 100%);
+      radial-gradient(60% 50% at 50% 42%, transparent 0%, rgba(11, 14, 20, .55) 70%, rgba(11, 14, 20, .94) 100%);
   }
   .panel {
-    position: relative; z-index: 2; width: min(86vw, 520px);
-    display: flex; flex-direction: column; align-items: center; gap: 18px;
-    padding: 34px 30px 28px;
-    border: 1px solid var(--line);
-    border-radius: 22px;
-    background: linear-gradient(180deg, rgba(28, 18, 44, .72), rgba(14, 9, 22, .82));
-    box-shadow: 0 30px 90px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .06);
-    backdrop-filter: blur(14px) saturate(1.2);
+    position: relative; z-index: 2; width: min(86vw, 380px);
+    display: flex; flex-direction: column; align-items: center; gap: 16px;
+    /* 母标直接落在启动舞台上，不套圆角玻璃板、不加描边/阴影。 */
+    padding: 0;
     /* 2026-11-03：观感只做一次淡入，不做长驻动画（启动时长由真实初始化决定）。 */
     animation: splash-fade-in .22s ease-out both;
   }
   @keyframes splash-fade-in { from { opacity: 0; } to { opacity: 1; } }
-  .logo {
-    width: 104px; height: 104px; border-radius: 26px; object-fit: cover;
-    box-shadow: 0 14px 40px rgba(179, 136, 255, .35), inset 0 0 0 1px rgba(255, 255, 255, .08);
+  .mark {
+    width: 112px; height: 112px; object-fit: contain;
   }
-  h1 {
-    margin: 0; font-size: 26px; letter-spacing: .32em; text-indent: .32em;
-    font-weight: 600;
-    background: linear-gradient(92deg, #fff, var(--accent) 55%, var(--accent-2));
-    -webkit-background-clip: text; background-clip: text; color: transparent;
+  .wordmark {
+    /* 横排锁定最小 240px，窗口再窄也不缩到读不清。 */
+    display: block; width: max(240px, min(266px, 72vw)); height: auto; margin-top: -4px;
   }
   .sub { margin: 0; font-size: 12px; letter-spacing: .18em; color: var(--dim); }
+  .channel {
+    margin: 0; padding: 3px 10px; border-radius: 999px;
+    border: 1px solid rgba(96, 165, 250, .45);
+    font-size: 11px; letter-spacing: .12em; color: var(--ink);
+  }
+  .channel[hidden] { display: none; }
   .bar {
     width: 100%; height: 4px; border-radius: 999px; overflow: hidden;
     background: rgba(255, 255, 255, .08);
@@ -95,16 +95,16 @@
   .status {
     min-height: 18px; font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums;
   }
-  .tip { font-size: 11px; color: rgba(169, 156, 196, .72); line-height: 1.7; text-align: center; }
+  .tip { font-size: 11px; color: rgba(166, 178, 196, .72); line-height: 1.7; text-align: center; }
   .enter {
     /* 2026-11-03：首帧即可点击跳过 —— 不再等 8s 才显示。 */
     display: inline-block; margin-top: 2px; padding: 9px 22px; border-radius: 999px;
-    border: 1px solid rgba(179, 136, 255, .5); color: var(--ink); text-decoration: none;
+    border: 1px solid rgba(96, 165, 250, .5); color: var(--ink); text-decoration: none;
     font-size: 12px; letter-spacing: .12em;
-    background: linear-gradient(92deg, rgba(179, 136, 255, .22), rgba(255, 122, 217, .18));
+    background: linear-gradient(92deg, rgba(96, 165, 250, .24), rgba(26, 86, 219, .26));
     transition: transform .18s ease, box-shadow .18s ease;
   }
-  .enter:hover { transform: translateY(-1px); box-shadow: 0 10px 26px rgba(179, 136, 255, .3); }
+  .enter:hover { transform: translateY(-1px); box-shadow: 0 10px 26px rgba(96, 165, 250, .3); }
   @media (prefers-reduced-motion: reduce) {
     #bg { display: none; }
     .panel { animation: none; }
@@ -116,22 +116,27 @@
 <body>
   <div id="stage">
     <video id="bg" autoplay muted loop playsinline preload="auto">
-      <source src="/splash/bg-v2-h264.mp4" type="video/mp4; codecs=avc1.4D401F" />
-      <source src="/splash/bg-v2.webm" type="video/webm; codecs=vp9" />
+      <source src="./splash/bg-v2-h264.mp4" type="video/mp4; codecs=avc1.4D401F" />
+      <source src="./splash/bg-v2.webm" type="video/webm; codecs=vp9" />
     </video>
     <div id="veil"></div>
 
     <main class="panel" role="status" aria-live="polite">
-      <img class="logo" id="logo" src="/brand/logo.png" alt="Marguerite" />
-      <h1>MARGUERITE</h1>
-      <p class="sub" id="sub">正在唤醒本地工作台</p>
+      <img class="mark" id="logo" src="./brand/quantum/quantum-medium-dark-256.png" alt="" aria-hidden="true" />
+      <img class="wordmark" src="./brand/marguerite-logo-horizontal-dark.svg" alt="Marguerite" width="266" height="62" />
+      <!-- 文案全部来自构建期生成物 /splash-i18n.js（源：src/locales/*.json），
+           JS 在首帧前同步填充；此处不写死任何语言。 -->
+      <p class="sub" id="sub"></p>
+      <!-- 发行版通道：仅内测版显示；public 通道保持 hidden（外观与改动前一致）。 -->
+      <p class="channel" id="channel" hidden></p>
       <div class="bar"><i></i></div>
-      <div class="status" id="status">正在准备升级预检</div>
-      <p class="tip" id="tip">先验证数据安全，再启动本地引擎；预检通过前不会开放写入。</p>
-      <a class="enter" id="enter" href="#" aria-disabled="true">预检通过后进入控制台</a>
+      <div class="status" id="status"></div>
+      <p class="tip" id="tip"></p>
+      <a class="enter" id="enter" href="#" aria-disabled="true"></a>
     </main>
   </div>
 
-<script src="/splash.js"></script>
+<script src="./splash-i18n.js"></script>
+<script src="./splash.js"></script>
 </body>
 </html>

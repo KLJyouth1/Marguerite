@@ -505,6 +505,58 @@ describe('useChatHistory canonical pagination', () => {
     })
   })
 
+  it('treats session_exists:false as authoritative empty history, not a connection failure', async () => {
+    // 必须走 sessionKey 路径：服务端对 `key` 参数有「空会话早退」分支（直接回
+    // canonical_available:true），只有 sessionKey / session 路径才会命中
+    // 「键未落库 → load_snapshot QueryReturnedNoRows」这条链。只用 `key` 写的
+    // 冒烟会漏掉本用例覆盖的缺陷。
+    const { api, rpc } = makeHistory(false, {
+      response: {
+        messages: [],
+        has_more: false,
+        oldest_cursor: null,
+        canonical_available: false,
+        canonical_complete: false,
+        session_exists: false,
+      },
+    })
+
+    await api.loadHistory()
+
+    expect(rpc.call).toHaveBeenCalledWith('chat.history', expect.objectContaining({
+      sessionKey: 'agent:main:webchat:test',
+    }), expect.objectContaining({ timeoutAction: 'reject' }))
+    expect(api.historyState.value).toMatchObject({
+      initialLoadStatus: 'ready',
+      canonicalAvailable: true,
+      canonicalComplete: true,
+      recoveryError: false,
+      loadEarlierError: false,
+    })
+    expect(api.lastHistoryFailure.value).toBeNull()
+  })
+
+  it('keeps a genuine canonical read failure visible when session_exists is absent', async () => {
+    // 真失败不得被「空历史」洗白：没有显式 session_exists:false 时维持原错误形状。
+    const { api } = makeHistory(false, {
+      response: {
+        messages: [],
+        has_more: false,
+        oldest_cursor: null,
+        canonical_available: false,
+        canonical_complete: false,
+      },
+    })
+
+    await api.loadHistory()
+
+    expect(api.historyState.value).toMatchObject({
+      initialLoadStatus: 'error',
+      canonicalAvailable: false,
+      recoveryError: true,
+    })
+  })
+
   it('restores the durable causal turn identity from canonical history', async () => {
     const { api, messages } = makeHistory(false, {
       response: {

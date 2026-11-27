@@ -16,6 +16,7 @@ interface PanelProps {
   planModeDisabled?: boolean
   modelRoutingMode?: string
   modelRoutingSettingsBusy?: boolean
+  approvalBypass?: boolean
   showNewBadge?: boolean
 }
 
@@ -26,6 +27,7 @@ function mountPanel(props: PanelProps = {}) {
     runMode: [] as string[],
     collaborationMode: [] as string[],
     modelRoutingMode: [] as string[],
+    approvalBypass: [] as boolean[],
   }
   const app = createApp(RunModePanel, {
     runMode: props.runMode ?? 'safe',
@@ -39,10 +41,12 @@ function mountPanel(props: PanelProps = {}) {
     planModeDisabled: props.planModeDisabled ?? false,
     modelRoutingMode: props.modelRoutingMode ?? 'off',
     modelRoutingSettingsBusy: props.modelRoutingSettingsBusy ?? false,
+    approvalBypass: props.approvalBypass ?? false,
     showNewBadge: props.showNewBadge ?? false,
     onSetRunMode: (m: string) => emitted.runMode.push(m),
     onSetCollaborationMode: (m: string) => emitted.collaborationMode.push(m),
     onSetModelRoutingMode: (m: string) => emitted.modelRoutingMode.push(m),
+    onSetApprovalBypass: (enabled: boolean) => emitted.approvalBypass.push(enabled),
   })
   app.use(i18n)
   app.mount(el)
@@ -51,12 +55,33 @@ function mountPanel(props: PanelProps = {}) {
 
 function chip(el: HTMLElement): HTMLButtonElement {
   const btn = el.querySelector<HTMLButtonElement>('.run-mode-panel__chip')
-  expect(btn).toBeTruthy()
+  expect(btn).not.toBeNull()
   return btn!
 }
 
+function popover(el: HTMLElement): HTMLElement {
+  const node = el.querySelector<HTMLElement>('.run-mode-panel__popover')
+  expect(node).not.toBeNull()
+  return node!
+}
+
+function tierButton(el: HTMLElement, tier: string): HTMLButtonElement {
+  const btn = popover(el).querySelector<HTMLButtonElement>(`.run-mode-panel__tier[data-tier="${tier}"]`)
+  expect(btn).not.toBeNull()
+  return btn!
+}
+
+async function openPanel(el: HTMLElement) {
+  chip(el).click()
+  await nextTick()
+}
+
+function elevationBlock(el: HTMLElement): HTMLElement | null {
+  return el.querySelector<HTMLElement>('[data-testid="run-mode-elevation-confirm"]')
+}
+
 describe('RunModePanel', () => {
-  it('shows a summary chip reflecting the three dimensions', async () => {
+  it('summarises the chip as the derived permission tier followed by routing', async () => {
     i18n.global.locale.value = 'en'
     const { app, el } = mountPanel({
       runMode: 'safe',
@@ -64,12 +89,190 @@ describe('RunModePanel', () => {
       modelRoutingMode: 'omni_agent',
     })
     const label = chip(el).querySelector('.run-mode-panel__chip-label')?.textContent
-    expect(label).toBe('Safe · Default collaboration · Omni')
+    expect(label).toBe(`Sandboxed write · ${i18n.global.t('chat.composer.modeShort.omni')}`)
     app.unmount()
     el.remove()
   })
 
-  it('opens the unified popover with all three dimensions', async () => {
+  it('adds a No approvals segment to the chip while approval bypass is on', () => {
+    i18n.global.locale.value = 'en'
+    const { app, el } = mountPanel({
+      runMode: 'full',
+      collaborationMode: 'default',
+      approvalBypass: true,
+      modelRoutingMode: 'off',
+    })
+    const label = chip(el).querySelector('.run-mode-panel__chip-label')?.textContent
+    expect(label).toBe(
+      `Full access · ${i18n.global.t('chat.permissionTier.bypassShort')} · ${i18n.global.t('chat.composer.modeShort.off')}`,
+    )
+    app.unmount()
+    el.remove()
+  })
+
+  it('marks plan as the read-only tier even when the run mode is full access', async () => {
+    i18n.global.locale.value = 'en'
+    const { app, el } = mountPanel({ runMode: 'full', collaborationMode: 'plan' })
+    await openPanel(el)
+    expect(tierButton(el, 'readonly').getAttribute('aria-checked')).toBe('true')
+    expect(tierButton(el, 'full').getAttribute('aria-checked')).toBe('false')
+    app.unmount()
+    el.remove()
+  })
+
+  it('hides the read-only tier when plan mode is unavailable', async () => {
+    i18n.global.locale.value = 'en'
+    const { app, el } = mountPanel({ planModeAvailable: false })
+    await openPanel(el)
+    expect(popover(el).querySelectorAll('.run-mode-panel__tier')).toHaveLength(2)
+    expect(popover(el).querySelector('.run-mode-panel__tier[data-tier="readonly"]')).toBeNull()
+    app.unmount()
+    el.remove()
+  })
+
+  it('switching to the read-only tier only asks for plan and needs no confirmation', async () => {
+    i18n.global.locale.value = 'en'
+    const { app, el, emitted } = mountPanel({ runMode: 'full', collaborationMode: 'default' })
+    await openPanel(el)
+
+    tierButton(el, 'readonly').click()
+    await nextTick()
+
+    expect(emitted.collaborationMode).toEqual(['plan'])
+    expect(emitted.runMode).toEqual([])
+    expect(elevationBlock(el)).toBeNull()
+    expect(el.querySelector('.run-mode-panel__popover')).toBeNull()
+    app.unmount()
+    el.remove()
+  })
+
+  it('lowers the tier from full access to sandboxed write without asking', async () => {
+    i18n.global.locale.value = 'en'
+    const { app, el, emitted } = mountPanel({ runMode: 'full', collaborationMode: 'default' })
+    await openPanel(el)
+
+    tierButton(el, 'workspace').click()
+    await nextTick()
+
+    expect(emitted.runMode).toEqual(['safe'])
+    expect(emitted.collaborationMode).toEqual([])
+    expect(el.querySelector('.run-mode-panel__popover')).toBeNull()
+    app.unmount()
+    el.remove()
+  })
+
+  it('asks before elevating from the read-only tier to full access', async () => {
+    i18n.global.locale.value = 'en'
+    const { app, el, emitted } = mountPanel({ runMode: 'safe', collaborationMode: 'plan' })
+    await openPanel(el)
+
+    tierButton(el, 'full').click()
+    await nextTick()
+
+    // 确认之前什么都不发，面板留着，并把目标档位的说明摆出来
+    expect(emitted.runMode).toEqual([])
+    expect(emitted.collaborationMode).toEqual([])
+    const block = elevationBlock(el)
+    expect(block).not.toBeNull()
+    expect(block!.textContent).toContain(i18n.global.t('chat.permissionTier.full'))
+    expect(block!.textContent).toContain(i18n.global.t('chat.composer.runModeFullDesc'))
+
+    el.querySelector<HTMLButtonElement>('[data-testid="run-mode-elevation-ok"]')!.click()
+    await nextTick()
+
+    expect(emitted.collaborationMode).toEqual(['default'])
+    expect(emitted.runMode).toEqual(['full'])
+    expect(el.querySelector('.run-mode-panel__popover')).toBeNull()
+    app.unmount()
+    el.remove()
+  })
+
+  it('emits nothing when an elevation is cancelled', async () => {
+    i18n.global.locale.value = 'en'
+    const { app, el, emitted } = mountPanel({ runMode: 'safe', collaborationMode: 'default' })
+    await openPanel(el)
+
+    tierButton(el, 'full').click()
+    await nextTick()
+    el.querySelector<HTMLButtonElement>('[data-testid="run-mode-elevation-cancel"]')!.click()
+    await nextTick()
+
+    expect(emitted.runMode).toEqual([])
+    expect(elevationBlock(el)).toBeNull()
+    // 取消确认只是收回确认块，面板还开着
+    expect(popover(el)).not.toBeNull()
+    app.unmount()
+    el.remove()
+  })
+
+  it('cancels a pending elevation on the first Escape and closes on the second', async () => {
+    i18n.global.locale.value = 'en'
+    const { app, el, emitted } = mountPanel({ runMode: 'safe', collaborationMode: 'default' })
+    await openPanel(el)
+    tierButton(el, 'full').click()
+    await nextTick()
+    expect(elevationBlock(el)).not.toBeNull()
+
+    popover(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await nextTick()
+    expect(elevationBlock(el)).toBeNull()
+    expect(popover(el)).not.toBeNull()
+
+    popover(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await nextTick()
+    expect(el.querySelector('.run-mode-panel__popover')).toBeNull()
+    expect(emitted.runMode).toEqual([])
+    app.unmount()
+    el.remove()
+  })
+
+  it('asks before turning approval bypass on, and not before turning it off', async () => {
+    i18n.global.locale.value = 'en'
+    const { app, el, emitted } = mountPanel({ runMode: 'full', collaborationMode: 'default' })
+    await openPanel(el)
+    const toggle = () => popover(el).querySelector<HTMLButtonElement>('.run-mode-panel__approval-toggle')!
+
+    toggle().click()
+    await nextTick()
+    expect(emitted.approvalBypass).toEqual([])
+    const block = elevationBlock(el)
+    expect(block).not.toBeNull()
+    expect(block!.textContent).toContain(i18n.global.t('chat.composer.approvalBypassDesc'))
+
+    el.querySelector<HTMLButtonElement>('[data-testid="run-mode-elevation-ok"]')!.click()
+    await nextTick()
+    expect(emitted.approvalBypass).toEqual([true])
+    app.unmount()
+    el.remove()
+
+    // 关闭旁路是降权：不问，直接发
+    const off = mountPanel({ runMode: 'full', collaborationMode: 'default', approvalBypass: true })
+    await openPanel(off.el)
+    off.el.querySelector<HTMLButtonElement>('.run-mode-panel__approval-toggle')!.click()
+    await nextTick()
+    expect(off.emitted.approvalBypass).toEqual([false])
+    expect(elevationBlock(off.el)).toBeNull()
+    off.app.unmount()
+    off.el.remove()
+  })
+
+  it('asks before leaving plan from the fine-grained plan radios', async () => {
+    i18n.global.locale.value = 'en'
+    const { app, el, emitted } = mountPanel({ runMode: 'full', collaborationMode: 'plan' })
+    await openPanel(el)
+
+    const defaultOption = Array.from(el.querySelectorAll<HTMLButtonElement>('.run-mode-panel__plan-option'))
+      .find(o => o.textContent?.includes('Default'))
+    defaultOption?.click()
+    await nextTick()
+
+    expect(emitted.collaborationMode).toEqual([])
+    expect(elevationBlock(el)).not.toBeNull()
+    app.unmount()
+    el.remove()
+  })
+
+  it('opens the unified popover with every section', async () => {
     i18n.global.locale.value = 'en'
     const { app, el } = mountPanel()
     expect(el.querySelector('.run-mode-panel__popover')).toBeNull()
@@ -77,27 +280,11 @@ describe('RunModePanel', () => {
     chip(el).click()
     await nextTick()
 
-    expect(el.querySelector('.run-mode-panel__popover')).toBeTruthy()
+    expect(el.querySelector('.run-mode-panel__popover')).not.toBeNull()
+    expect(el.querySelectorAll('.run-mode-panel__tier')).toHaveLength(3)
     expect(el.querySelectorAll('.composer-run-mode__option')).toHaveLength(2)
     expect(el.querySelectorAll('.composer-model-routing__option')).toHaveLength(5)
     expect(el.querySelectorAll('.run-mode-panel__plan-option')).toHaveLength(2)
-    app.unmount()
-    el.remove()
-  })
-
-  it('emits setRunMode and closes after selecting a sandbox option', async () => {
-    i18n.global.locale.value = 'en'
-    const { app, el, emitted } = mountPanel({ runMode: 'safe' })
-    chip(el).click()
-    await nextTick()
-
-    const full = Array.from(el.querySelectorAll<HTMLButtonElement>('.composer-run-mode__option'))
-      .find(o => o.textContent?.includes('Full'))
-    full?.click()
-    await nextTick()
-
-    expect(emitted.runMode).toEqual(['full'])
-    expect(el.querySelector('.run-mode-panel__popover')).toBeNull()
     app.unmount()
     el.remove()
   })
@@ -150,6 +337,10 @@ describe('RunModePanel', () => {
     await nextTick()
     expect(el.querySelector('.run-mode-panel__lock-note')?.textContent?.trim()).toBe('locked')
     expect(el.querySelector<HTMLButtonElement>('.composer-run-mode__option')?.disabled).toBe(true)
+    // 可写档位同样被锁，并给出同一句原因
+    const workspace = tierButton(el, 'workspace')
+    expect(workspace.disabled).toBe(true)
+    expect(workspace.getAttribute('title')).toBe('locked')
     app.unmount()
     el.remove()
   })
@@ -159,7 +350,7 @@ describe('RunModePanel', () => {
     const { app, el } = mountPanel()
     chip(el).click()
     await nextTick()
-    expect(el.querySelector('.run-mode-panel__popover')).toBeTruthy()
+    expect(el.querySelector('.run-mode-panel__popover')).not.toBeNull()
 
     document.body.dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true }))
     await nextTick()
@@ -177,19 +368,20 @@ describe('RunModePanel', () => {
     chip(el).click()
     await nextTick()
 
-    const popover = el.querySelector('.run-mode-panel__popover')!
-    const runMode = popover.querySelector('.composer-run-mode')!
-    const routing = popover.querySelector('.composer-model-routing')!
+    const panel = popover(el)
+    const runMode = panel.querySelector('.composer-run-mode')!
+    const routing = panel.querySelector('.composer-model-routing')!
 
     expect(runMode.classList.contains('is-inline')).toBe(true)
     expect(routing.classList.contains('is-inline')).toBe(true)
     // 内联形态不再重复渲染自己的标题/关闭按钮（父面板已有段标题）
     expect(runMode.querySelector('.composer-run-mode__head')).toBeNull()
     expect(routing.querySelector('.composer-model-routing__head')).toBeNull()
-    // 四段都在同一个滚动容器里，顺序为 执行模式 → PLAN → 审批旁路 → 模型路由
-    const sections = Array.from(popover.querySelectorAll('.run-mode-panel__section'))
-    expect(sections).toHaveLength(4)
-    expect(sections[3].querySelectorAll('.composer-model-routing__option')).toHaveLength(5)
+    // 五段都在同一个滚动容器里，顺序为 权限档位 → 执行模式 → PLAN → 审批旁路 → 模型路由
+    const sections = Array.from(panel.querySelectorAll('.run-mode-panel__section'))
+    expect(sections).toHaveLength(5)
+    expect(sections[0].querySelectorAll('.run-mode-panel__tier')).toHaveLength(3)
+    expect(sections[4].querySelectorAll('.composer-model-routing__option')).toHaveLength(5)
     app.unmount()
     el.remove()
   })

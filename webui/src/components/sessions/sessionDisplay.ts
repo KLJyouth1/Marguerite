@@ -68,6 +68,8 @@ export function sessionStatusBadge(
     queued: { labelKey: 'sessions.status.queued', classKey: 'queued' },
     failed: { labelKey: 'sessions.status.failed', classKey: 'failed' },
     timeout: { labelKey: 'sessions.status.timeout', classKey: 'timeout' },
+    // `partial` = 回合跑完但未完整交付；它不是成功，必须像失败一样可见。
+    partial: { labelKey: 'sessions.status.partial', classKey: 'failed' },
     interrupted: { labelKey: 'sessions.status.interrupted', classKey: 'interrupted' },
     cancelled: { labelKey: 'sessions.status.cancelled', classKey: 'cancelled' },
   }
@@ -81,6 +83,143 @@ export function sessionStatusBadge(
     label: stoppedLabel || t(entry.labelKey),
     cls: classes[entry.classKey] || DEFAULT_STATUS_CLASSES[entry.classKey],
   }
+}
+
+/** 会话终止态的归一类别；`unavailable` = 后端没有给出终态（不得冒充正常结束）。 */
+export type SessionTerminalKind =
+  | 'completed'
+  | 'failed'
+  | 'timeout'
+  | 'cancelled'
+  | 'interrupted'
+  | 'partial'
+  | 'unknown'
+  | 'unavailable'
+
+export interface SessionTerminalView {
+  kind: SessionTerminalKind
+  /** 后端原始 terminalStatus；空串 = 后端未下发终态。 */
+  status: string
+  label: string
+  /** 后端下发的 terminalMessage（或落库失败原因）；空串 = 没有原因。 */
+  message: string
+  atMs: number | null
+  /** 终态是否来自后端的真实信号（false 时 UI 只能显示「不可用」）。 */
+  visible: boolean
+  source: 'live' | 'session' | 'none'
+}
+
+/** 把后端各种终态词表归一到可展示的类别；无法识别时返回 null（不猜）。 */
+function terminalKindOf(status: string): SessionTerminalKind | null {
+  switch (status.trim().toLowerCase()) {
+    case 'succeeded':
+    case 'success':
+    case 'complete':
+    case 'completed':
+    case 'done':
+    case 'ok':
+    case 'passed':
+      return 'completed'
+    case 'failed':
+    case 'error':
+      return 'failed'
+    case 'timeout':
+    case 'timed_out':
+      return 'timeout'
+    case 'cancelled':
+    case 'canceled':
+    case 'aborted':
+    case 'killed':
+      return 'cancelled'
+    case 'interrupted':
+    case 'abandoned':
+      return 'interrupted'
+    case 'partial':
+      return 'partial'
+    default:
+      return null
+  }
+}
+
+const TERMINAL_LABEL_KEYS: Record<string, string> = {
+  completed: 'sessions.terminalState.completed',
+  failed: 'sessions.terminalState.failed',
+  timeout: 'sessions.terminalState.timeout',
+  cancelled: 'sessions.terminalState.cancelled',
+  interrupted: 'sessions.terminalState.interrupted',
+  partial: 'sessions.terminalState.partial',
+}
+
+function terminalLabel(kind: SessionTerminalKind, rawStatus = ''): string {
+  const t = i18n.global.t
+  if (kind === 'unavailable') return t('sessions.terminalState.unavailable')
+  // 后端给了无法识别的词：原样展示它，比自己编一个状态诚实。
+  if (kind === 'unknown') return rawStatus || t('sessions.terminalState.unavailable')
+  return t(TERMINAL_LABEL_KEYS[kind])
+}
+
+/**
+ * 会话终止态（列表行 / 检查器共用）。
+ *
+ * 数据来源优先级：
+ * 1. `live.terminalStatus`（事件投影；DB 尚未收口时由它补位），消息取
+ *    `live.terminalMessage` / `live.terminalAtMs`；
+ * 2. 行级 `terminalStatus`（`turn_attempts` 落库事实），消息取 `failure.message`；
+ * 3. 以上都没有、但后端明确记录了一次已收口且成功的回合
+ *    （`attemptKnown === true` 且 `lastTask.status` 为成功词）→ 正常结束；
+ * 4. 其余一律 `unavailable` —— 没有证据就不宣称「跑完了」。
+ *
+ * 运行中 / 排队中的会话不展示终态：上一轮的事件终态不能冒充本轮结果。
+ */
+export function sessionTerminalView(item: SessionItem): SessionTerminalView {
+  const unavailable = (): SessionTerminalView => ({
+    kind: 'unavailable',
+    status: '',
+    label: terminalLabel('unavailable'),
+    message: '',
+    atMs: null,
+    visible: false,
+    source: 'none',
+  })
+  if (item.runStatus === 'running' || item.runStatus === 'queued') return unavailable()
+
+  const live = item.live || null
+  const liveStatus = String(live?.terminalStatus || '').trim()
+  const rawStatus = String(item.raw?.terminalStatus || item.raw?.terminal_status || '').trim()
+  const status = liveStatus || rawStatus
+  const source: SessionTerminalView['source'] = liveStatus ? 'live' : rawStatus ? 'session' : 'none'
+
+  if (status) {
+    const kind = terminalKindOf(status) || 'unknown'
+    return {
+      kind,
+      status,
+      label: terminalLabel(kind, status),
+      message: (liveStatus ? String(live?.terminalMessage || '').trim() : '') || item.failure?.message || '',
+      atMs: liveStatus
+        ? live?.terminalAtMs ?? item.finishedAtMs ?? null
+        : item.finishedAtMs ?? null,
+      visible: true,
+      source,
+    }
+  }
+
+  const lastTask = item.raw?.last_task || item.raw?.lastTask || null
+  const attemptKind = terminalKindOf(String(lastTask?.status || ''))
+  if (item.attemptKnown === true && attemptKind) {
+    return {
+      kind: attemptKind,
+      status: String(lastTask?.status || ''),
+      label: terminalLabel(attemptKind),
+      message: item.failure?.message || '',
+      atMs: item.finishedAtMs ?? null,
+      visible: true,
+      // 证据来自行级回合记录，不是 live 投影。
+      source: 'session',
+    }
+  }
+
+  return unavailable()
 }
 
 /**

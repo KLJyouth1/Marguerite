@@ -14,6 +14,8 @@
           'is-flipped': flipped,
           'is-occluded': overlayOpen,
           'is-parked': parked,
+          'is-dodging': dodging,
+          'is-dock-blocked': dockBlocked,
         },
       ]"
       :style="petStyle"
@@ -112,6 +114,15 @@
         <button class="pet-menu__psi" @click="togglePsiPanel">🧠 PSI 状态</button>
         <button class="pet-menu__psi" @click="toggleCapabilityFromMenu">{{ capabilityMenuLabel }}</button>
       </div>
+      <!-- 让位把手：只有 is-dodging 时出现；整只让出指针时，仅这一小块可抓 -->
+      <button
+        v-if="dodging"
+        type="button"
+        class="desktop-pet__handle"
+        :aria-label="t('pet.menu.dragHint')"
+        :title="t('pet.menu.dragHint')"
+        @click.stop
+      ></button>
     </div>
   </Teleport>
 </template>
@@ -119,6 +130,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 // 渲染器工厂：优先真三维（three 动态加载），不可用/失败才回退 2.5D 矢量
 import { createPetRenderer, type PetRenderer } from './petRenderer'
 import type { PetMood3D } from './petContract'
@@ -143,7 +155,13 @@ import { detectPetRuntime, renderTierOf, type PetRuntimeInfo } from './detectPet
 // 显示偏好唯一真源：移动端缺省关闭，设置里手动开启后以显式值为准
 import { PET_ENABLED_KEY, readPetEnabled } from './petPreference'
 // 让位判定：抽屉/弹窗/全屏层打开时隐藏；列表/KPI/表格/输入框上方不常驻
-import { hasBlockingOverlay, petOverlapsContent, type RectLike } from './petOcclusion'
+import {
+  hasBlockingOverlay,
+  petOccludesProtected,
+  petOverlapsContent,
+  petViolatesControlClearance,
+  type RectLike,
+} from './petOcclusion'
 // 智慧中枢：RPC 事件 → 情绪/唤醒/经验（与既有行为机正交叠加）
 import { getPetBrain } from './petBrain'
 import { useRpcStore } from '@/stores/rpc'
@@ -274,13 +292,18 @@ const PET_BOTTOM_RESERVE = 80
 // 的活动区：缺省落点必须让开，否则桌宠会拦住这两个高频点击目标（e2e 实测
 // floating-composer 因此超时）。用户仍可手动拖回去。
 const PET_RIGHT_RESERVE = 220
+// 空白带落点与窄屏隐藏共用同一阈值：CSS 不再复制第二份断点
+const CHAT_DOCK_MIN_WIDTH = 1440
 
 // 缺省开启（移动端缺省关闭，可手动开启）；只有显式关过（'false'）才算关闭。
 // 判据集中在 petPreference.ts，设置面板与这里共用，避免「开关显示开、桌宠不出现」。
 const enabled = ref(readPetEnabled())
 // 启动即隐藏，等 DOM 量完安全区再决定是否露出，避免首帧压住列表/KPI。
 const parked = ref(true)
+/** 压住可交互控件/首屏正文块时退让：不挪位、不隐藏，只降透明度并让出指针。 */
+const dodging = ref(false)
 const overlayOpen = ref(true)
+const chatDockOn = ref(document.body.dataset.chatPetDock === '1')
 const pos = ref(readPosition())
 const dragging = ref(false)
 const petted = ref(false)
@@ -290,6 +313,7 @@ const petted = ref(false)
 const appStore = useAppStore()
 const pulse = ref<PetPulseState>(emptyPetPulse())
 const viewport = ref({ w: window.innerWidth, h: window.innerHeight })
+const dockBlocked = computed(() => chatDockOn.value && viewport.value.w < CHAT_DOCK_MIN_WIDTH)
 const pulseSummary = computed(() => summarizePetPulse(pulse.value, appStore.approvalCount))
 const pulseChip = computed(() => pulseChipText(pulseSummary.value))
 const capabilityHover = ref(false)
@@ -446,10 +470,22 @@ function petSafeBox(): { minX: number; minY: number; maxX: number; maxY: number 
   }
   // 移动端右侧没有「跳到最新」胶囊，220px 预留会把桌宠挤到左缘；改为小边距。
   const rightReserve = window.innerWidth <= 768 ? 12 : PET_RIGHT_RESERVE
+  // 对话页（有内容/在跑）：阅读列右侧是唯一不与可点控件相交的空白带。
+  // 1440 下桌宠落在 1232..1400 × 200..386：距消息列右缘（1205）40px、
+  // 距右下工作台面板轨（1396..1440 × 616..720）230px、距顶栏 90px。
+  // 横向右留 40px 是为了让开那条面板轨；纵向固定 200px 是为了不依赖
+  // 「面板轨何时挂载」——它挂载晚于桌宠首次定位，按它算 maxY 会漏一次。
+  // 两个方向都夹成定值：这条空白带只有 200px 宽，允许拖动必然回到消息列上，
+  // 因此对话页里桌宠位置由页面固定；其它页面照旧可拖。
+  const chatDock = chatDockOn.value && window.innerWidth >= CHAT_DOCK_MIN_WIDTH
+  const maxX = Math.max(8, window.innerWidth - PET_W - (chatDock ? 40 : rightReserve))
+  if (chatDock) {
+    return { minX: maxX, maxX, minY: 200, maxY: 200 }
+  }
   return {
     minX: Math.max(8, Math.round(sidebarRight) + 8),
     minY: Math.max(8, Math.round(topbarBottom) + 8),
-    maxX: Math.max(8, window.innerWidth - PET_W - rightReserve),
+    maxX,
     maxY: Math.max(8, maxY),
   }
 }
@@ -525,20 +561,44 @@ function reclampIntoView(): void {
 
 // ── 让位：抽屉/弹窗/全屏层 + 内容保护区 ─────────────────────────────
 const router = useRouter()
+// 让位把手的提示文案复用既有键（pet.menu.dragHint），不新增文案
+const { t } = useI18n()
 let overlayObserver: MutationObserver | null = null
+let chatSurfaceObserver: MutationObserver | null = null
 let overlayRefreshTimer: ReturnType<typeof setTimeout> | null = null
 let parkingTimer: ReturnType<typeof setTimeout> | null = null
 let stopRouteWatch: (() => void) | null = null
 // 上下文丢失后回退 2.5D 时避免并发重建两次
 let vectorFallbackInProgress = false
 
+/**
+ * 桌宠占位矩形 = 舞台 168×186 ∪ 所有气泡的实际外框。
+ *
+ * 气泡绝对定位在舞台上方（`bottom: calc(100% + 2px)`），视觉上「挂在旁边」，
+ * 但它挡住的内容一样点不到 —— 24px 硬规则必须把气泡一起算进来（用户投诉的
+ * MCP Refresh、overview 健康卡，其中一处就是气泡压住的）。
+ *
+ * 刻意**不按 visibility 过滤**：`is-parked` 会把整只设为 visibility:hidden，
+ * 若跳过不可见气泡，判定就会在「停靠 → 气泡移除 → 解除停靠 → 气泡又压住」
+ * 之间反复横跳。用布局框判定是稳定的，代价是气泡存续期间保持停靠（正确）。
+ */
 function petClientRect(): RectLike {
-  return {
-    left: pos.value.x,
-    top: pos.value.y,
-    right: pos.value.x + PET_W,
-    bottom: pos.value.y + PET_H,
+  let left = pos.value.x
+  let top = pos.value.y
+  let right = pos.value.x + PET_W
+  let bottom = pos.value.y + PET_H
+  const root = petEl.value
+  if (root) {
+    for (const bubble of Array.from(root.querySelectorAll<HTMLElement>('.pet-bubble'))) {
+      const rect = bubble.getBoundingClientRect()
+      if (rect.width <= 0 || rect.height <= 0) continue
+      left = Math.min(left, rect.left)
+      top = Math.min(top, rect.top)
+      right = Math.max(right, rect.right)
+      bottom = Math.max(bottom, rect.bottom)
+    }
   }
+  return { left, top, right, bottom }
 }
 
 /** 抽屉/弹窗/全屏层打开 → 桌宠隐藏（既不能画在其上，也不能继续吃指针）。 */
@@ -556,11 +616,26 @@ function scheduleOverlayRefresh(): void {
   }, 200)
 }
 
-/** 列表/KPI/表格/输入框与桌宠相交 → 本页不常驻，直接隐藏而不是压住内容。 */
+/** 列表/KPI/表格/输入框与桌宠相交 → 本页不常驻，直接隐藏而不是压住内容。
+ *  任何可点击控件进入桌宠/气泡外扩 24px → 同样隐藏（硬规则，见 petOcclusion）。
+ *  不在上述名单里、但压住了状态条或首屏正文块 → 退让（半透明 + 让出指针）。 */
 function evaluateParking(): void {
   if (dragging.value) return
-  parked.value = petOverlapsContent(petClientRect())
-  if (parked.value) closeCapabilityCard()
+  const rect = petClientRect()
+  if (petViolatesControlClearance(rect)) {
+    parked.value = true
+    dodging.value = false
+    closeCapabilityCard()
+    return
+  }
+  parked.value = petOverlapsContent(rect)
+  if (parked.value) {
+    dodging.value = false
+    closeCapabilityCard()
+    return
+  }
+  dodging.value = petOccludesProtected(rect)
+  if (dodging.value) closeCapabilityCard()
 }
 
 function scheduleParkingEvaluation(): void {
@@ -1317,6 +1392,18 @@ onMounted(() => {
       attributes: true,
       attributeFilter: ['class', 'style', 'hidden', 'aria-hidden'],
     })
+    // 对话页有/无内容会切换 `data-chat-pet-dock`（见 ChatView）：
+    // 它决定落点是否要走阅读列右侧的空白带，切页后必须重新夹取，
+    // 否则桌宠会停在上一个页面算出来的坐标上（实测仍压工具行）。
+    chatSurfaceObserver = new MutationObserver(() => {
+      chatDockOn.value = document.body.dataset.chatPetDock === '1'
+      reclampIntoView()
+      scheduleParkingEvaluation()
+    })
+    chatSurfaceObserver.observe(document.body, {
+      attributes: true,
+      attributeFilter: ['data-chat-pet-dock'],
+    })
   }
   initPetScene()
   scheduleIdleBehavior()
@@ -1375,7 +1462,11 @@ function mountBrain(): void {
     }))
   } catch { /* rpc 未就绪时跳过 */ }
   on('session.event.task_group.done', 'done')
-  on('session.event.plan_delta', 'plan')
+  // `session.event.plan_delta` 是旧名：全仓零发射点，桌宠永远收不到。
+  // 真实事件见 core/src/events/envelope.rs 的 PlanRevision（自动拆解）
+  // 与 PlanRun（分步执行），两者都驱动「规划/执行中」这一档脑状态。
+  on('session.event.plan_revision', 'plan')
+  on('session.event.plan_run', 'plan')
   on('task.queued', 'queued')
   // 编排进度帧 → 桌宠的「跑 / 待批 / 败」计数（与泳道卡同一数据源）
   try { unsubs.push(rpc.on('session.event.progress', onOrchestrationProgress)) } catch { /* rpc 未就绪时跳过 */ }
@@ -1452,6 +1543,8 @@ onUnmounted(() => {
   stopRouteWatch = null
   overlayObserver?.disconnect()
   overlayObserver = null
+  chatSurfaceObserver?.disconnect()
+  chatSurfaceObserver = null
   if (overlayRefreshTimer) clearTimeout(overlayRefreshTimer)
   overlayRefreshTimer = null
   if (parkingTimer) clearTimeout(parkingTimer)
@@ -1489,6 +1582,23 @@ onUnmounted(() => {
   perspective: 600px;
 }
 
+/* 对话页的落地页 / 空会话：正中是可点的建议卡，宠物是自由拖拽浮层，
+   靠「压住后半透明」仍会盖住卡片文字。这里整页不显示——只影响可见性与
+   定位，宠物自身行为（让位、拖拽、落盘、能力卡）一律不变。 */
+:global(body[data-chat-landing='1'] .desktop-pet) {
+  display: none;
+}
+
+/* 有内容的对话页：消息列占满中段，桌宠的缺省落点会压住工具行（实测 1440 下
+   与「正在运行命令」那一行重叠，间距 0）。落点改由 `petSafeBox()` 算到阅读列
+   右侧的空白带；窄于 CHAT_DOCK_MIN_WIDTH 时阅读列右缘到视口不足
+   24+168+右轨的宽度，没有能同时满足「不压内容」与「距可点控件 ≥24px」的位置，
+   由脚本挂 is-dock-blocked 整只隐藏（阈值单一真源在 JS，resize 与 dock 属性
+   变化都会重算），按落地页同一口径不显示，不靠半透明凑。 */
+.desktop-pet.is-dock-blocked {
+  display: none;
+}
+
 .desktop-pet.is-dragging { cursor: grabbing; }
 
 /* 抽屉/弹窗/全屏层打开（is-occluded）或落点会压住列表/KPI/表格/输入框
@@ -1499,6 +1609,42 @@ onUnmounted(() => {
   visibility: hidden;
   pointer-events: none;
 }
+
+/* 压住可交互控件或首屏正文块（is-dodging）：不挪位、不隐藏，只降到低透明度
+   并让出指针——按钮和文字优先。位置保持不变，用户手动拖出来的落点不会被
+   重置；重叠一消失就恢复原样。拖拽中不做退让，避免松手瞬间闪一下。 */
+.desktop-pet.is-dodging:not(.is-parked):not(.is-occluded):not(.is-dragging) {
+  pointer-events: none;
+}
+
+/* 透明度只压视觉层，把手保持清晰：根节点若整体降透明度，把手会跟着一起淡到看不清。 */
+.desktop-pet.is-dodging:not(.is-parked):not(.is-occluded):not(.is-dragging)
+  > :not(.desktop-pet__handle) {
+  opacity: 0.28;
+}
+
+/* 让位把手：整只让出指针时，这里是唯一还能抓住的一小块（拖走即解除遮挡）。
+   只保留指针事件，不做吸附点计算。 */
+.desktop-pet__handle {
+  position: absolute;
+  top: var(--sp-1);
+  right: var(--sp-1);
+  z-index: var(--layer-pet-menu);
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated);
+  box-shadow: 0 0 0 3px var(--bg-surface);
+  cursor: grab;
+}
+
+.desktop-pet.is-dodging:not(.is-parked):not(.is-occluded) .desktop-pet__handle {
+  pointer-events: auto;
+}
+
+.desktop-pet.is-dragging .desktop-pet__handle { cursor: grabbing; }
 
 /* 3D 容器 */
 .desktop-pet__3d {

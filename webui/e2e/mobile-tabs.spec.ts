@@ -127,6 +127,15 @@ test.describe('Mobile bottom tab bar', () => {
     await page.goto(CONTROL_URL + 'chat')
     await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
 
-    await expect(page.locator('.mobile-tabbar')).toBeHidden()
+    // 旧断言只有一条 toBeHidden()：整页白屏 / 路由渲染失败时它同样通过，
+    // 「桌面没有 tab bar」变成了「页面什么都没渲染」也算过。先证明桌面外壳真的在。
+    await expect(page.locator('.chat-composer .chat-textarea')).toBeVisible()
+    await expect(page.locator('.sidebar')).toBeVisible()
+
+    // tab bar 常驻 DOM，由 base.css 的 display:none 收起（<=768px 才显示），
+    // 所以这里钉真实的 CSS 状态，而不是「元素不存在」。
+    const tabbar = page.locator('.mobile-tabbar')
+    await expect(tabbar).toBeHidden()
+    await expect(tabbar).toHaveCSS('display', 'none')
   })
 })

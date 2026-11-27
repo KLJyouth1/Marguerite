@@ -3,7 +3,7 @@
     <Icon name="fileText" :size="15" class="handoff-notice__icon" aria-hidden="true" />
     <div class="handoff-notice__body">
       <p class="handoff-notice__title">{{ t('chat.handoff.noticeTitle') }}</p>
-      <code class="handoff-notice__file">{{ latest.name }}</code>
+      <code class="handoff-notice__file" :title="latest.name">{{ latest.name }}</code>
     </div>
     <div class="handoff-notice__actions">
       <button

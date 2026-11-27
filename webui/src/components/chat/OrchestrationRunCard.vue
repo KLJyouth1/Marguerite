@@ -12,7 +12,9 @@ import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
 import ToolInvocationCard from './ToolInvocationCard.vue'
 import { useChatTextRendering } from '@/composables/chat/useChatTextRendering'
-import type { OrchestrationRun } from '@/composables/chat/useOrchestrationRuns'
+import type { OrchestrationMember, OrchestrationRun } from '@/composables/chat/useOrchestrationRuns'
+import { noticeText as renderNotice } from '@/utils/modeNotice'
+import { BLOCKED_DISPLAY_KEY, fillParams, resolveBlockedOn } from '@/utils/orchestrationBlocked'
 
 const props = defineProps<{
   run: OrchestrationRun
@@ -20,7 +22,7 @@ const props = defineProps<{
   now: number
 }>()
 
-const { t } = useI18n()
+const { t, te } = useI18n()
 // 运行中默认展开（用户此刻最需要看到进度）；已结束默认收起，避免占满输入区。
 const open = ref(props.run.status === 'running')
 const openReply = ref(false)
@@ -57,6 +59,17 @@ const FORM_LABEL: Record<string, string> = {
 }
 
 const formLabel = computed(() => t(FORM_LABEL[props.run.form] ?? FORM_LABEL.swarm))
+
+/**
+ * 派发决策类提示（成本闸、派生档位的人数与成本）的 carrier 是 `run_started.notice`。
+ *
+ * 为什么不另开事件：它解释的正是「这次开几个人」，而首帧已经带着 `memberEstimate` /
+ * `nodeTotal`；拆成两条帧，理由和结果迟早一边改了一边没改。
+ *
+ * 键暂时没加（等后端落地后再加）→ `noticeText` 落后端 `message`，不会空白；
+ * 键落地后只改语言表，这个模板不动。
+ */
+const runNotice = computed(() => renderNotice(props.run.notice, t, te, 'chat.orchestration.notice.'))
 
 const elapsedSeconds = computed(() => {
   const end = props.run.endedAtMs ?? props.now
@@ -184,11 +197,26 @@ const progressPercent = computed(() => {
   if (!memberTotal.value) return props.run.status === 'failed' ? 100 : 0
   return Math.min(100, Math.round((doneMembers.value / memberTotal.value) * 100))
 })
+
+/**
+ * D11：**分母不真实就不许打百分比。**
+ * `已完成 / 成员总数` 只有在「后端声明的成员数已经全部上报」时才是真进度；在此之
+ * 前分母只是「此刻已经报到的人」，每多一个成员上报，同一个比值就会往回退（3/3 →
+ * 3/4）。把这种比值画成进度条，等于拿"已经出现的阶段数"冒充"完成度"——这就是防
+ * 谎报在 UI 上的同一件事。给不出真值就给不确定态：不给数字，也不给 ETA。
+ */
+const progressDeterminate = computed(() => {
+  if (props.run.status !== 'running') return true
+  const estimate = props.run.memberEstimate || 0
+  return estimate > 0 && props.run.members.length >= estimate
+})
 const progressLabel = computed(() =>
-  t('chat.orchestration.runProgressLabel', {
-    done: doneMembers.value,
-    total: memberTotal.value,
-  }),
+  progressDeterminate.value
+    ? t('chat.orchestration.runProgressLabel', {
+        done: doneMembers.value,
+        total: memberTotal.value,
+      })
+    : t('chat.orchestration.runProgressIndeterminate'),
 )
 
 /** 终态才显示总耗时：运行中已有「运行中 Ns」，重复展示会互相打架。 */
@@ -221,10 +249,26 @@ const replyHtml = computed(() => (props.run.reply ? renderMarkdown(props.run.rep
 /** 当前成员的真实思考轮次（旧快照没有该字段 → 空数组，不显示空块）。 */
 const selectedMemberThinking = computed(() => selectedMember.value?.thinkingRounds ?? [])
 
-function memberElapsed(ms: number | null, startedAt: number): string {
-  if (ms !== null) return `${(ms / 1000).toFixed(1)}s`
-  const live = Math.max(0, Math.round((props.now - startedAt) / 1000))
-  return `${live}s`
+/**
+ * 成员耗时三支语义（2026-11-10 定死，别再合并成一句）：
+ *   ① 后端给了真值（`member_completed.elapsedMs`）→ 显示真值；
+ *   ② 成员**还在跑** → 本地秒表（这是本地观测，允许；它不会被说成后端回执）；
+ *   ③ 已终态但没有真值 → `—` + `data-empty`，**不补算**。
+ *
+ * 为什么必须分支：删掉聚合层的补算后，若这里仍无条件用 `now - startedAtMs`，
+ * 一个「已失败/已完成但没上报耗时」的成员会显示一个**还在涨**的数字 —— 比原来更坏。
+ */
+function memberElapsed(
+  m: Pick<OrchestrationMember, 'elapsedMs' | 'startedAtMs' | 'status'>,
+): string {
+  if (typeof m.elapsedMs === 'number' && Number.isFinite(m.elapsedMs)) {
+    return `${(m.elapsedMs / 1000).toFixed(1)}s`
+  }
+  if (m.status === 'running') {
+    const live = Math.max(0, Math.round((props.now - m.startedAtMs) / 1000))
+    return `${live}s`
+  }
+  return '—'
 }
 
 /** 代理状态文案复用工具状态词（运行中 / 完成 / 失败），避免再造一套同义词。 */
@@ -238,6 +282,82 @@ function shortTask(text: string, max = 90): string {
   const clean = text.replace(/\s+/g, ' ').trim()
   return clean.length > max ? `${clean.slice(0, max)}…` : clean
 }
+
+/* ── D9 密度契约（调研报告 §5.2 的量化值）────────────────────────────
+ * 成员行 48px（阻塞行 72px）、行距 8px、指标条 3 列 12px 间距、列表 5 行封顶。
+ * 数值以自定义属性下发，而不是散落在各个选择器里：同一组数字既要被样式消费，
+ * 也要能被测试断言（happy-dom 没有布局引擎，量不到真实像素，只能量「交给了样式什么」）。 */
+const DENSITY = {
+  rowH: 48,
+  rowHBlocked: 72,
+  rowGap: 8,
+  metricGap: 12,
+  maxRows: 5,
+} as const
+/* 行高只有一处真源：--orch-row-h。JS 只下发**基准值** --orch-row-h-base，
+   实际值由样式表指派（`.orch-run { --orch-row-h: var(--orch-row-h-base) }`），
+   窄屏（≤720px）再由媒体查询把它改成 56px。5 行上限因此不能在 JS 里算成固定像素：
+   那样会出现「按 48px 算上限、按 56px 渲染行」——第 5 行被裁掉一半。
+   上限改由 CSS 的 calc 从同一批变量推导（见 `.orch-roster__list`），
+   宽屏 5×48+4×8=272、窄屏 5×56+4×8=312，两者不可能漂开。 */
+const densityVars = {
+  '--orch-row-h-base': `${DENSITY.rowH}px`,
+  '--orch-row-h-blocked': `${DENSITY.rowHBlocked}px`,
+  '--orch-row-gap': `${DENSITY.rowGap}px`,
+  '--orch-metric-gap': `${DENSITY.metricGap}px`,
+  '--orch-rows': String(DENSITY.maxRows),
+}
+
+/** D10 状态图例：五种状态，每一种都必须「图标 + 文字」，颜色只是辅助而非唯一信号。 */
+const LEGEND = [
+  { state: 'running', icon: 'play', label: 'chat.orchestration.runLegendRunning' },
+  { state: 'ok', icon: 'check', label: 'chat.orchestration.runLegendDone' },
+  { state: 'partial', icon: 'alertTriangle', label: 'chat.orchestration.runLegendPartial' },
+  { state: 'error', icon: 'x', label: 'chat.orchestration.runLegendFailed' },
+  { state: 'blocked', icon: 'pause', label: 'chat.orchestration.runLegendBlocked' },
+] as const
+
+/* D3/D4 的后端字段（耗时真值、阻塞原因、token 计数）。读取时按「可选扩展」处理：
+ * 字段不存在 → 该处显示「—」，绝不拿本地计时或估算值冒充后端回执。
+ *
+ * 阻塞原因的形状是**结构体** `{ code, params }`（契约 §3.1，后端已按此实现）：
+ * 文案由前端查表 + 插值。旧帧里的字符串原句只作为诊断码保留，不直接当文案渲染
+ * —— 那会让英文界面显示中文。 */
+interface MemberExtras {
+  blockedOn?: unknown
+  tokens?: number | null
+}
+function extrasOf(m: OrchestrationMember): MemberExtras {
+  return m as OrchestrationMember & MemberExtras
+}
+
+/**
+ * `null` = 后端没有这个字段 / 显式声明已解除（不渲染阻塞行，行高 48）；
+ * 非 null = 确实阻塞，返回查表后的文案（`—` 表示「阻塞了但没给原因」）。
+ */
+function blockedText(m: OrchestrationMember): string | null {
+  const extra = extrasOf(m)
+  if (!('blockedOn' in extra)) return null
+  const resolved = resolveBlockedOn(extra.blockedOn)
+  if (!resolved) return null
+  // 没有可识别原因（`{}` / 空 code）：如实写「—」，不编一个原因。
+  if (!resolved.rawCode && resolved.code === 'unknown') return '—'
+  const label = t(
+    `chat.orchestration.blocked.${BLOCKED_DISPLAY_KEY[resolved.code]}`,
+    fillParams(resolved.code, resolved.params),
+  )
+  // 未知识别码必须保留原码供诊断，否则「unknown」是一句没有信息量的话。
+  return resolved.rawCode ? `${label} · ${resolved.rawCode}` : label
+}
+
+function rowHeight(m: OrchestrationMember): number {
+  return blockedText(m) === null ? DENSITY.rowH : DENSITY.rowHBlocked
+}
+
+function memberTokens(m: OrchestrationMember): string {
+  const value = extrasOf(m).tokens
+  return typeof value === 'number' && Number.isFinite(value) ? String(value) : '—'
+}
 </script>
 
 <template>
@@ -245,6 +365,7 @@ function shortTask(text: string, max = 90): string {
     class="orch-run"
     :class="[`orch-run--${run.status}`, { 'orch-run--partial': isPartial }]"
     :data-state="stateKey"
+    :style="densityVars"
     data-testid="orchestration-run"
     :aria-label="t('chat.orchestration.runTitle')"
   >
@@ -269,18 +390,37 @@ function shortTask(text: string, max = 90): string {
 
       <p class="orch-run__goal" :title="run.goal">{{ run.goal || '—' }}</p>
 
-      <div v-if="memberTotal > 0" class="orch-run__meter">
+      <!-- 派发决策提示：独立一行 role="status"，不挤进错误行（那不是错误，是告知），
+           也不放在会关闭的弹层里。键未加时显示后端 message。 -->
+      <p v-if="runNotice" class="orch-run__notice" role="status" data-testid="run-notice">
+        {{ runNotice }}
+      </p>
+
+      <div
+        v-if="memberTotal > 0"
+        class="orch-run__meter"
+        :data-progress="progressDeterminate ? 'determinate' : 'indeterminate'"
+      >
+        <!-- 确定态才给 aria-valuenow / 填充宽度；不确定态**没有**分母可信的进度，
+             所以不给任何数值（连 aria 也不给），只给一段来回走的轨道。 -->
         <div
           class="orch-run__track"
           role="progressbar"
           :aria-label="progressLabel"
-          aria-valuemin="0"
-          aria-valuemax="100"
-          :aria-valuenow="progressPercent"
+          :aria-valuemin="progressDeterminate ? 0 : undefined"
+          :aria-valuemax="progressDeterminate ? 100 : undefined"
+          :aria-valuenow="progressDeterminate ? progressPercent : undefined"
         >
-          <span class="orch-run__fill" :style="{ width: progressPercent + '%' }" />
+          <span
+            v-if="progressDeterminate"
+            class="orch-run__fill"
+            :style="{ width: progressPercent + '%' }"
+          />
         </div>
-        <span class="orch-run__ratio">{{ doneMembers }}/{{ memberTotal }}</span>
+        <span v-if="progressDeterminate" class="orch-run__ratio">{{ doneMembers }}/{{ memberTotal }}</span>
+        <span v-else class="orch-run__ratio-unknown">
+          {{ t('chat.orchestration.runProgressIndeterminate') }}
+        </span>
       </div>
 
       <p class="orch-run__meta">
@@ -305,13 +445,20 @@ function shortTask(text: string, max = 90): string {
             {{ memberStateText(selectedMember.status) }}
           </span>
           <span class="orch-detail__time">
-            {{ memberElapsed(selectedMember.elapsedMs, selectedMember.startedAtMs) }}
+            {{ memberElapsed(selectedMember) }}
           </span>
         </header>
 
         <section class="orch-detail__block">
           <p class="orch-detail__label">{{ t('chat.orchestration.runMemberTask') }}</p>
           <p class="orch-detail__task">{{ selectedMember.task || '—' }}</p>
+        </section>
+
+        <!-- 阻塞原因：后端结构体 `{code, params}` → 前端查表 + 插值（契约 §3.1）。
+             没有该字段 / 已解除时显示「—」而不是用「等待中/进行中」这类含糊词填空。 -->
+        <section class="orch-detail__block" data-testid="agent-blocked-reason">
+          <p class="orch-detail__label">{{ t('chat.orchestration.runMemberBlocked') }}</p>
+          <p class="orch-detail__task">{{ blockedText(selectedMember) ?? '—' }}</p>
         </section>
 
         <!-- 成员思考：后端逐轮 `member_thinking` 帧，真实内容直出（不做摘要/改写）。
@@ -373,8 +520,26 @@ function shortTask(text: string, max = 90): string {
         <template v-if="run.members.length">
           <div class="orch-roster__head">
             <p class="orch-roster__title">{{ t('chat.orchestration.runRoster') }}</p>
+            <!-- D10 状态图例：五种状态各自「图标 + 文字」，不让颜色单独承担语义
+                 （色盲、灰度截图、强光下都要能读）。默认收起，不抢分工区的视线。 -->
+            <details class="orch-legend" data-testid="agent-status-legend">
+              <summary class="orch-legend__toggle">
+                {{ t('chat.orchestration.runStatusLegend') }}
+              </summary>
+              <ul class="orch-legend__list">
+                <li
+                  v-for="item in LEGEND"
+                  :key="item.state"
+                  class="orch-legend__item"
+                  :data-state="item.state"
+                >
+                  <Icon :name="item.icon" :size="11" aria-hidden="true" />
+                  <span>{{ t(item.label) }}</span>
+                </li>
+              </ul>
+            </details>
           </div>
-          <div class="orch-roster__grid">
+          <div class="orch-roster__list" :data-max-rows="DENSITY.maxRows">
             <button
               v-for="m in run.members"
               :key="m.id"
@@ -382,38 +547,55 @@ function shortTask(text: string, max = 90): string {
               class="orch-agent"
               :class="[`orch-agent--${m.status}`]"
               :data-state="m.status"
+              :data-row-h="rowHeight(m)"
               :data-testid="'orchestration-agent'"
               :aria-label="`${m.roleLabel} · ${memberStateText(m.status)}`"
               @click="selectedMemberId = m.id"
             >
-              <span class="orch-agent__top">
+              <span class="orch-agent__line">
                 <span class="orch-agent__dot" aria-hidden="true" />
                 <strong class="orch-agent__role">{{ m.roleLabel }}</strong>
-                <span class="orch-agent__time">{{ memberElapsed(m.elapsedMs, m.startedAtMs) }}</span>
-              </span>
-              <span class="orch-agent__task" :title="m.task">{{ shortTask(m.task) || '—' }}</span>
-              <span class="orch-agent__foot">
-                <span class="orch-agent__calls">
-                  {{ t('chat.orchestration.runToolCount', { n: m.tools.length }) }}
-                </span>
-                <span
-                  v-if="(m.thinkingRounds?.length ?? 0) > 0"
-                  class="orch-agent__calls"
-                >
-                  · {{ t('chat.orchestration.runThinkingRounds', { n: m.thinkingRounds!.length }) }}
-                </span>
-                <!-- 交付物条数：分工协同里「这一棒交了什么」的直接读数。
-                     没有它，成员卡只能靠"几次工具调用"间接猜，而调 20 次工具
-                     一个文件都没写出来的成员看起来跟真交付了一样忙。 -->
-                <span
-                  v-if="(m.artifacts?.length ?? 0) > 0"
-                  class="orch-agent__calls orch-agent__calls--delivered"
-                  data-testid="agent-artifacts"
-                >
-                  · {{ t('chat.orchestration.runFileCount', { n: m.artifacts!.length }) }}
-                </span>
+                <span class="orch-agent__task" :title="m.task">{{ shortTask(m.task) || '—' }}</span>
                 <span class="orch-agent__state">{{ memberStateText(m.status) }}</span>
                 <Icon name="chevronRight" :size="11" class="orch-agent__go" aria-hidden="true" />
+              </span>
+              <!-- 指标条固定三列（工具数 / token / 耗时）；缺失字段写「—」，不写 0 也不估算。 -->
+              <span class="orch-agent__metrics" data-cols="3">
+                <span class="orch-agent__metric" data-metric="calls" data-collapse="drop">
+                  {{ t('chat.orchestration.runToolCount', { n: m.tools.length }) }}
+                  <template v-if="(m.thinkingRounds?.length ?? 0) > 0">
+                    · {{ t('chat.orchestration.runThinkingRounds', { n: m.thinkingRounds!.length }) }}
+                  </template>
+                  <!-- 交付物条数：分工协同里「这一棒交了什么」的直接读数。
+                       没有它，成员行只能靠"几次工具调用"间接猜，而调 20 次工具
+                       一个文件都没写出来的成员看起来跟真交付了一样忙。 -->
+                  <span
+                    v-if="(m.artifacts?.length ?? 0) > 0"
+                    class="orch-agent__delivered"
+                    data-testid="agent-artifacts"
+                  >
+                    · {{ t('chat.orchestration.runFileCount', { n: m.artifacts!.length }) }}
+                  </span>
+                </span>
+                <span class="orch-agent__metric" data-metric="tokens">
+                  {{ memberTokens(m) }} {{ t('chat.orchestration.runMetricTokens') }}
+                </span>
+                <span
+                  class="orch-agent__metric"
+                  data-metric="elapsed"
+                  :data-empty="memberElapsed(m) === '—'"
+                >
+                  {{ memberElapsed(m) }}
+                </span>
+              </span>
+              <!-- 阻塞行：后端给了 blockedOn（结构体）才展开成 72px 并如实写出查表原因 -->
+              <span
+                v-if="blockedText(m) !== null"
+                class="orch-agent__blocked"
+                data-testid="agent-blocked"
+              >
+                <Icon name="pause" :size="11" aria-hidden="true" />
+                <span>{{ t('chat.orchestration.runMemberBlocked') }}: {{ blockedText(m) }}</span>
               </span>
             </button>
           </div>
@@ -486,7 +668,12 @@ function shortTask(text: string, max = 90): string {
   max-width: var(--chat-col-start, var(--chat-col, min(calc(100% - 48px), 980px)));
   margin-block: 0 10px;
   margin-inline: var(--chat-gutter, 24px) auto;
-  padding: 12px 14px;
+  /* D9：卡片内边距 18px（--sp-4），与成员行 48px / 行距 8px / 指标 12px 同一套栅格。
+     原来 12px 14px 是随手值，和成员行不共享同一组间距数字，读起来密度忽紧忽松。 */
+  padding: var(--sp-4);
+  /* 行高的**实际值**只在这里指派：JS 下发 --orch-row-h-base，窄屏媒体查询改这一个变量，
+     成员行高、骨架高、5 行上限全部从 --orch-row-h 派生，三者不会各走各的。 */
+  --orch-row-h: var(--orch-row-h-base, 48px);
   border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--border));
   border-left: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
   border-radius: var(--radius-md);
@@ -535,6 +722,15 @@ function shortTask(text: string, max = 90): string {
   font-weight: 600;
   line-height: 1.45;
   word-break: break-word;
+}
+/* 派发决策提示：比目标低一档、不加边框——它是解释，不是告警，也不该抢过进度条。
+   颜色只用既有 token（`check-webui-colors` 的对比度门禁照常覆盖）。 */
+.orch-run__notice {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 .orch-run__status {
   flex-shrink: 0;
@@ -587,6 +783,31 @@ function shortTask(text: string, max = 90): string {
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--text-dim) 22%, transparent);
 }
+/* D11 不确定态：分母不真实时不画填充宽度，只让一小段光条来回走 ——
+   它是「还在推进，但我说不出几成」的视觉表达，不是一个 0% 的假进度。 */
+.orch-run__meter[data-progress='indeterminate'] .orch-run__track {
+  position: relative;
+}
+.orch-run__meter[data-progress='indeterminate'] .orch-run__track::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  width: 38%;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--accent) 70%, transparent);
+  animation: orch-indeterminate var(--dur-pulse) var(--ease-standard) infinite;
+}
+@keyframes orch-indeterminate {
+  0% { transform: translateX(-40%); opacity: .5; }
+  50% { opacity: 1; }
+  100% { transform: translateX(260%); opacity: .5; }
+}
+.orch-run__ratio-unknown {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-2xs);
+  white-space: nowrap;
+}
 .orch-run__fill {
   display: block;
   height: 100%;
@@ -619,28 +840,92 @@ function shortTask(text: string, max = 90): string {
 .orch-run__body { margin-top: 10px; display: flex; flex-direction: column; gap: 10px; }
 
 /* ── 分工网格 ── */
-.orch-roster__head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+/* ── 分工列表（D9：成员行 48px / 阻塞行 72px）────────────────────────
+   原来是 auto-fit 网格小卡（每张约 62px、三行文字）：成员一多就把对话流顶下去，
+   而且每张卡宽度随成员数变化，角色名/任务/耗时三行的对齐全乱。现在统一成行：
+   一行文字 + 一行指标，指标列对齐，超过 5 行滚动。 */
+.orch-roster__head { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: 6px; }
 .orch-roster__title {
   margin: 0;
-  /* 小字号必须用 muted：dim 在深色主题下只有约 4.2:1，低于 WCAG AA 的 4.5:1。 */
+  margin-right: auto;
+  /* 小字号用 muted：dim 现在虽然过了 AA，但标题行与成员行要拉开一档层次。 */
   color: var(--text-muted);
   font-size: var(--fs-2xs);
   letter-spacing: .06em;
   text-transform: uppercase;
 }
-.orch-roster__grid {
+
+/* D10 图例：默认收起，展开是 2 列 5 项，每项图标 + 文字。 */
+.orch-legend { position: relative; flex-shrink: 0; }
+.orch-legend__toggle {
+  padding: 1px 7px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+  font-size: var(--fs-2xs);
+  white-space: nowrap;
+  cursor: pointer;
+  list-style: none;
+}
+.orch-legend__toggle::-webkit-details-marker { display: none; }
+.orch-legend[open] .orch-legend__toggle { color: var(--accent); border-color: var(--accent); }
+.orch-legend__list {
+  position: absolute;
+  right: 0;
+  z-index: 2;
   display: grid;
-  /* auto-fit：2 个成员时卡片撑满整行，不会在右侧留一整列空白。 */
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, max-content));
+  gap: var(--sp-1) var(--sp-3);
+  margin: var(--sp-1) 0 0;
+  padding: var(--sp-2) 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated, var(--bg-surface));
+  box-shadow: var(--shadow-md, var(--shadow-sm));
+  list-style: none;
+  animation: orch-legend-in var(--dur-enter) var(--ease-standard);
+}
+.orch-legend__item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  color: var(--text-muted);
+  font-size: var(--fs-2xs);
+  white-space: nowrap;
+}
+.orch-legend__item[data-state='running'] { color: var(--accent); }
+.orch-legend__item[data-state='ok'] { color: var(--ok, var(--accent)); }
+.orch-legend__item[data-state='partial'] { color: var(--warn); }
+.orch-legend__item[data-state='error'] { color: var(--danger); }
+.orch-legend__item[data-state='blocked'] { color: var(--warn); }
+@keyframes orch-legend-in {
+  from { opacity: 0; transform: translateY(-2px); }
+  to { opacity: 1; transform: none; }
+}
+
+.orch-roster__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--orch-row-gap, 8px);
+  /* 5 行封顶：第 6 名成员开始滚动，编排卡不会把整个对话流顶出视口。
+     上限与行高同源推导 —— rows × row-h + (rows-1) × gap：
+     宽屏 5×48+4×8 = 272px，窄屏行高 56 时自动变 5×56+4×8 = 312px。
+     这里**不写死像素**，就是为了杜绝「上限按一种行高算、行按另一种行高渲染」。 */
+  max-height: calc(
+    var(--orch-rows, 5) * var(--orch-row-h, 48px) + (var(--orch-rows, 5) - 1) * var(--orch-row-gap, 8px)
+  );
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .orch-agent {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  justify-content: center;
+  gap: 1px;
+  min-height: var(--orch-row-h, 48px);
   min-width: 0;
-  padding: 9px 11px 8px;
+  padding: 5px 10px 5px 12px;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--bg-surface-2) 55%, transparent);
@@ -650,16 +935,17 @@ function shortTask(text: string, max = 90): string {
   cursor: pointer;
   transition:
     background var(--dur-fast) var(--ease-standard),
-    border-color var(--dur-fast) var(--ease-standard),
-    transform var(--dur-fast) var(--ease-standard);
+    border-color var(--dur-fast) var(--ease-standard);
 }
-/* 左侧状态条：整块卡片的「忙/成/败」由它一眼区分（不再依赖小图标颜色）。 */
+/* 阻塞行：比成员行高一档（72px），多出来的一行放阻塞原因。 */
+.orch-agent[data-row-h='72'] { min-height: var(--orch-row-h-blocked, 72px); }
+/* 左侧状态条：整行的「忙/成/败」由它一眼区分（不再依赖小图标颜色）。 */
 .orch-agent::before {
   content: '';
   position: absolute;
   left: 0;
-  top: 8px;
-  bottom: 8px;
+  top: 7px;
+  bottom: 7px;
   width: 2px;
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--accent) 55%, transparent);
@@ -670,13 +956,12 @@ function shortTask(text: string, max = 90): string {
 .orch-agent:hover {
   background: var(--bg-hover);
   border-color: color-mix(in srgb, var(--accent) 45%, var(--hairline));
-  transform: translateY(-1px);
 }
 .orch-agent:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
   outline-offset: 1px;
 }
-.orch-agent__top { display: flex; align-items: center; gap: 6px; min-width: 0; padding-left: 2px; }
+.orch-agent__line { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .orch-agent__dot {
   flex-shrink: 0;
   width: 6px;
@@ -688,7 +973,8 @@ function shortTask(text: string, max = 90): string {
 .orch-agent--error .orch-agent__dot { background: var(--danger); }
 .orch-agent--running .orch-agent__dot { animation: orch-pulse var(--dur-slow) ease-in-out infinite; }
 .orch-agent__role {
-  min-width: 0;
+  flex-shrink: 0;
+  max-width: 42%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -696,46 +982,59 @@ function shortTask(text: string, max = 90): string {
   font-size: var(--fs-xs);
   font-weight: 600;
 }
-.orch-agent__time {
-  margin-left: auto;
-  flex-shrink: 0;
+.orch-agent__task {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* 任务摘要用 muted 而不是 dim：它是「分工」的核心信息，必须稳过 AA。 */
+  color: var(--text-muted);
+  font-size: var(--fs-2xs);
+}
+.orch-agent__metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--orch-metric-gap, 12px);
+  padding-left: 12px;
   color: var(--text-muted);
   font-size: var(--fs-2xs);
   font-variant-numeric: tabular-nums;
 }
-.orch-agent__task {
+.orch-agent__metric {
   overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  -webkit-box-orient: vertical;
-  padding-left: 2px;
-  /* 任务摘要用 muted 而不是 dim：深色主题下 dim 与卡片底几乎同亮度，
-     截图里任务那行读不出来（对比度不足），而它正是「分工」的核心信息。 */
-  color: var(--text-muted);
-  font-size: var(--fs-2xs);
-  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.orch-agent__foot {
+.orch-agent__delivered { color: var(--ok, var(--accent)); }
+.orch-agent__blocked {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-top: 1px;
-  padding-left: 2px;
-  color: var(--text-muted);
+  gap: 5px;
+  padding-left: 12px;
+  overflow: hidden;
+  color: var(--warn);
   font-size: var(--fs-2xs);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
-.orch-agent__state { margin-left: auto; }
+.orch-agent__state { margin-left: auto; flex-shrink: 0; }
 .orch-agent--ok .orch-agent__state { color: var(--ok, var(--accent)); }
 .orch-agent--error .orch-agent__state { color: var(--danger); }
 .orch-agent--running .orch-agent__state { color: var(--accent); }
 .orch-agent__go { flex-shrink: 0; color: var(--text-dim); }
 
-/* 成员尚未上报时的骨架：告诉用户「正在组建」，而不是一句像报错的空文案。 */
+/* 成员尚未上报时的骨架：告诉用户「正在组建」，而不是一句像报错的空文案。
+   骨架高度跟随成员行高，避免「占位块 62px、真行 48px」的跳变。 */
+.orch-roster__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--orch-row-gap, 8px);
+}
 .orch-roster__empty { display: flex; flex-direction: column; gap: 8px; }
 .orch-skeleton {
   display: block;
-  height: 62px;
+  height: var(--orch-row-h, 48px);
   border: 1px dashed color-mix(in srgb, var(--text-dim) 28%, transparent);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--bg-surface-2) 35%, transparent);
@@ -1001,11 +1300,24 @@ function shortTask(text: string, max = 90): string {
 .orch-run__reply-body :deep(ol:last-child),
 .orch-run__reply-body :deep(table:last-child) { margin-bottom: 0; }
 
-/* 窄屏（手机 / 侧栏收起）：分工网格改单列，避免 2 列时每个代理卡只剩两三个字。 */
+/* 窄屏（手机 / 侧栏收起）：分工列表改单列，避免 2 列时每个代理卡只剩两三个字。 */
 @media (max-width: 640px) {
   .orch-run { padding: 10px 11px; }
   .orch-roster__grid { grid-template-columns: 1fr; }
   .orch-run__goal { font-size: var(--fs-xs); }
+}
+
+/* D12：≤768px（统一断点，不再自造 720）指标条 3 列折 2 列、成员行放到 56px（一行文字放不下了）。
+   收起的是「工具数」整格 —— 不是把三格各压成一个字，那样等于什么都没说。
+   用媒体查询而不是容器查询：这张卡宽度跟随窗口（--composer-col 820px 封顶），
+   窗口宽度就是它实际可用宽度的上界；而容器查询在旧 WebView 里支持不齐。
+   行高只改 --orch-row-h 这一个变量：5 行上限、骨架高度都在同一变量上 calc，自动变 312px。 */
+@media (max-width: 767.98px) {
+  .orch-run { --orch-row-h: 56px; }
+  .orch-agent__metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .orch-agent__metric[data-collapse='drop'] { display: none; }
+  .orch-agent__role { max-width: 55%; }
+  .orch-legend__list { grid-template-columns: minmax(0, max-content); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1015,7 +1327,8 @@ function shortTask(text: string, max = 90): string {
   .orch-agent--running .orch-agent__dot { animation: none; }
   .orch-run__chev { transition: none; }
   .orch-run__fill { transition: none; }
+  .orch-run__meter[data-progress='indeterminate'] .orch-run__track::after { animation: none; }
+  .orch-legend__list { animation: none; }
   .orch-agent { transition: none; }
-  .orch-agent:hover { transform: none; }
 }
 </style>

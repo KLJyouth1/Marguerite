@@ -3,13 +3,21 @@
 // 后端唯一契约见 `core/src/gateway/orchestrate.rs`：
 //   { form: single|subagent|team|expert|swarm, mode: 3×3 档位键,
 //     message, sessionKey, capabilities[], agents[], swarm_on, confirmed }
-// 本文件是前端镜像：类型 + 展示层注册表（角色集 / 八大专家团 / 能力分组）。
+// 本文件是前端镜像：类型 + 展示层注册表（角色集 / 专家团 / 能力分组）。
 // P3 会把 `CAPABILITY_GROUPS` 统一到单一事实源（`capabilities_groups` RPC），
 // 在此之前前端以本文件常量作为展示层唯一来源。
 import type { IconName } from '@/utils/icons'
 
 /** 编排形态（与 `OrchestrateForm::as_key` 对齐）。 */
 export type OrchestrationForm = 'single' | 'subagent' | 'team' | 'expert' | 'swarm'
+
+const SWARM_SUBMISSION_TIMEOUT_MS = 120_000
+// 同步请求等待整轮执行，须覆盖后端 4 小时硬护栏及取消收尾。
+const SYNCHRONOUS_RUN_TIMEOUT_MS = (4 * 60 * 60 + 60) * 1000
+
+export function orchestrationRequestTimeoutMs(form: OrchestrationForm): number {
+  return form === 'swarm' ? SWARM_SUBMISSION_TIMEOUT_MS : SYNCHRONOUS_RUN_TIMEOUT_MS
+}
 
 /** 一条编排选择（ChatComposer 收集 → ChatView 提交）。`form=single` 表示未编排（原 chat.send 路径）。 */
 export interface OrchestrationState {
@@ -42,7 +50,7 @@ export const ORCHESTRATION_ROLES: ReadonlyArray<{ id: string; label: string; des
   { id: 'guard', label: '安全守卫', description: '审计风险、红线与权限，输出合规报告' },
 ]
 
-/** 八大专家团目录（镜像 `workbench/backend/marguerite_workbench/expert_teams.py`）。 */
+/** 专家团目录（镜像后端 `EXPERT_ROSTERS` + `agent/contracts/*.json` 的契约团队）。 */
 export const EXPERT_TEAMS: ReadonlyArray<{ id: string; label: string }> = [
   { id: 'deck_craft', label: 'PPT 智造专家团' },
   { id: 'fullstack_craft', label: '全栈应用工程专家团' },
@@ -52,6 +60,7 @@ export const EXPERT_TEAMS: ReadonlyArray<{ id: string; label: string }> = [
   { id: 'invest_lab', label: '投研量化专家团' },
   { id: 'game_forge', label: '游戏开发专家团' },
   { id: 'product_craft', label: '产品设计专家团' },
+  { id: 'delivery_squad', label: '产品研发·全栈交付团（FDE/ADP）' },
 ]
 
 export interface CapabilityItem {
@@ -178,6 +187,15 @@ export function shouldSendDispatchBrief(state: OrchestrationState): boolean {
  */
 const ORCHESTRATION_STORAGE_KEY = 'marguerite.chat.orchestration.v1'
 
+/**
+ * 同时可选的团队 / 专家团上限。
+ *
+ * 后端没有硬上限，但前端编排面板与命令面板都按这个数字截断；此前两处各自写死
+ * `slice(0, 8)`，界面上没有任何「上限 8」的说明，第 9 次选择会静默丢弃。
+ * 收敛成单一常量，选择面板据此给出可见的上限提示与禁用态。
+ */
+export const MAX_ORCHESTRATION_TEAMS = 8
+
 /** 允许的蜂群并行规模（与 ChatSwarmPopover 的档位按钮一致）。 */
 const SWARM_SIZES: ReadonlyArray<number> = [2, 3, 4, 6, 8]
 const ORCHESTRATION_FORMS: ReadonlyArray<OrchestrationForm> = [
@@ -232,7 +250,7 @@ export function loadStoredOrchestration(): OrchestrationState {
     ? saved.teams.filter((item): item is string => typeof item === 'string' && item.trim() !== '')
     : []
   const legacySingle = typeof saved.team === 'string' && saved.team.trim() ? [saved.team.trim()] : []
-  const teams = [...new Set([...legacyTeams, ...legacySingle])].slice(0, 8)
+  const teams = [...new Set([...legacyTeams, ...legacySingle])].slice(0, MAX_ORCHESTRATION_TEAMS)
 
   return {
     ...fallback,

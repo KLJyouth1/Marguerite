@@ -41,7 +41,7 @@
         @keydown="onResizeKeydown"
       />
       <div class="rs-tabs">
-        <div ref="tabScrollRef" class="rs-tabs__scroll" role="tablist" :aria-label="t('chat.rightSidebar.tabsLabel')">
+        <div ref="tabScrollRef" v-roving-tabs class="rs-tabs__scroll" role="tablist" :aria-label="t('chat.rightSidebar.tabsLabel')">
           <div
             v-for="tab in tabs"
             :key="tab.id"
@@ -445,6 +445,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { vRovingTabs } from '@/directives/rovingTabs'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
 import type { IconName } from '@/utils/icons'
@@ -1132,9 +1133,16 @@ function copyArtifactPath(account: RsArtifact) {
 }
 
 .rs-panel--modal {
-  right: 0;
+  right: 12px;
+  top: calc(var(--shell-topbar-h, 0px) + 12px);
+  bottom: 12px;
   z-index: var(--layer-modal);
-  width: min(var(--rs-panel-w, 300px), calc(100vw - 48px));
+  width: min(360px, calc(100vw - 48px));
+  border-left: 0;
+  border-radius: var(--radius-panel);
+  background: color-mix(in srgb, var(--bg-elevated) 82%, transparent);
+  backdrop-filter: blur(24px) saturate(1.4);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
   box-shadow: var(--shadow-lg);
 }
 
@@ -1177,8 +1185,8 @@ function copyArtifactPath(account: RsArtifact) {
 .rs-tabs {
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 8px 8px 0;
+  gap: 6px;
+  padding: 8px;
   border-bottom: 1px solid var(--border);
 }
 .rs-tabs__scroll {
@@ -1187,6 +1195,9 @@ function copyArtifactPath(account: RsArtifact) {
   gap: 2px;
   flex: 1;
   min-width: 0;
+  padding: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg-surface) 80%, transparent);
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -1252,7 +1263,7 @@ function copyArtifactPath(account: RsArtifact) {
   gap: 5px;
   padding: 6px 10px;
   border: none;
-  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  border-radius: 999px;
   background: transparent;
   color: var(--text-muted);
   font-size: var(--fs-xs);
@@ -1263,7 +1274,8 @@ function copyArtifactPath(account: RsArtifact) {
 .rs-tab:hover { background: var(--bg-hover); color: var(--text); }
 .rs-tab--active {
   color: var(--accent);
-  border-bottom: 2px solid var(--accent);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-sm);
 }
 .rs-tab__badge {
   display: inline-flex;
@@ -1333,7 +1345,7 @@ function copyArtifactPath(account: RsArtifact) {
   }
 }
 
-.rs-body { flex: 1; overflow-y: auto; padding: 8px; }
+.rs-body { flex: 1; overflow-y: auto; padding: 8px 6px; }
 .rs-section { display: flex; flex-direction: column; gap: 6px; }
 /* 项目树自己带滚动：容器给足高度，列表在内部滚动（不再整页跟着滚） */
 .rs-context-empty {
@@ -1668,9 +1680,9 @@ function copyArtifactPath(account: RsArtifact) {
 }
 .rs-subagent__time { color: var(--text-dim); font-size: var(--fs-xs); }
 
-.rs-slide-enter-active, .rs-slide-leave-active { transition: transform var(--dur-normal, 200ms) var(--ease-standard); }
-.rs-slide-enter-from, .rs-slide-leave-to { transform: translateX(100%); }
-.rs-scrim-enter-active, .rs-scrim-leave-active { transition: opacity var(--dur-fast, 120ms) var(--ease-standard); }
+.rs-slide-enter-active, .rs-slide-leave-active { transition: transform var(--dur-enter) var(--ease-out), opacity var(--dur-enter) var(--ease-out); }
+.rs-slide-enter-from, .rs-slide-leave-to { transform: translateX(100%); opacity: 0; }
+.rs-scrim-enter-active, .rs-scrim-leave-active { transition: opacity var(--dur-base) var(--ease-out); }
 .rs-scrim-enter-from, .rs-scrim-leave-to { opacity: 0; }
 
 @media (prefers-reduced-motion: reduce) {

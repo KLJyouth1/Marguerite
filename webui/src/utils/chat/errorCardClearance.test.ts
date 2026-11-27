@@ -2,61 +2,122 @@ import { describe, expect, it } from 'vitest'
 
 import {
   ERROR_CARD_READING_GAP_PX,
+  composerReclaimableHeight,
   errorCardNeedsReadingDock,
-  errorCardReadingArea,
+  expandedThreadViewportHeight,
 } from './errorCardClearance'
 
 /**
- * 数值来自 2026-11-03 的真实 1024×550 / 390×844 DOM 几何测量
- * （与 e2e/floating-composer.spec.ts 的契约断言同源）：
- * - 1024×550：thread 385px，展开态 dock 356px，长卡 314px，最小阅读 dock 58px。
- * - 390×844：thread 637px，展开态 dock 290px，长卡 371px，收起态 dock 131px。
- * 这里锁住“阅读区 ≥ 卡片自身高度”的判定，防止以后 composer 变高又遮住卡片。
+ * 几何取自 1440×900 的真实视口读数（2026-11-12）：
+ * - 展开态：thread 视口 509px（131.8..641.6），dock 197px，dock 在 thread 之后
+ *   （文档流内，不覆盖对话区），thread 底部预留 48px。
+ * - 收起态：thread 视口 631px（131.8..763.4），dock 76px。
+ * 判定基准是 thread 自身边界，**不能再扣 dock 高度**——输入区在文档流下方，
+ * 不会压住任何一条消息。
  */
-describe('error card clearance above the floating composer', () => {
-  it('locks 1024×550: 356px expanded dock leaves 29px, so a 314px card must enter the reading dock', () => {
-    expect(errorCardReadingArea(385, 356)).toBe(29)
+const THREAD_TOP = 131.8
+const EXPANDED = {
+  threadBottom: 641.6,
+  threadViewportHeight: 509,
+  expandedDockHeight: 197,
+  currentDockHeight: 197,
+}
+const COLLAPSED = {
+  threadBottom: 763.4,
+  threadViewportHeight: 631,
+  expandedDockHeight: 197,
+  currentDockHeight: 76,
+}
+
+describe('error card reading state (document-flow composer)', () => {
+  it('长错误卡贴底且完整可见、dock 在对话区下方 → 不收起', () => {
+    // 440px 的卡整张落在 thread 视口内。旧实现会按「509 − 197 = 312px 阅读区」
+    // 判定它放不下并误收起；输入区回到文档流后这种收起没有遮挡依据。
     expect(errorCardNeedsReadingDock({
-      threadViewportHeight: 385,
-      dockHeight: 356,
-      cardHeight: 314,
-    })).toBe(true)
-  })
-
-  it('locks 1024×550 contract: the 58px minimal dock leaves 327px, at or above the 314px card', () => {
-    expect(errorCardReadingArea(385, 58)).toBe(327)
-    expect(errorCardReadingArea(385, 58)).toBeGreaterThanOrEqual(314)
-  })
-
-  it('locks 390×844: 290px expanded dock leaves 347px, so a 371px card must enter the reading dock', () => {
-    expect(errorCardReadingArea(637, 290)).toBe(347)
-    expect(errorCardNeedsReadingDock({
-      threadViewportHeight: 637,
-      dockHeight: 290,
-      cardHeight: 371,
-    })).toBe(true)
-  })
-
-  it('locks 390×844 contract: the 131px collapsed dock leaves 506px, at or above the 371px card', () => {
-    expect(errorCardReadingArea(637, 131)).toBe(506)
-    expect(errorCardReadingArea(637, 131)).toBeGreaterThanOrEqual(371)
-  })
-
-  it('does not take over the composer when the expanded dock already fits card + gap', () => {
-    expect(errorCardNeedsReadingDock({
-      threadViewportHeight: 700,
-      dockHeight: 200,
-      cardHeight: 120,
+      card: { top: 153.8, bottom: 593.8 },
+      thread: { top: THREAD_TOP, bottom: EXPANDED.threadBottom },
+      ...EXPANDED,
+      cardHeight: 440,
     })).toBe(false)
-    expect(errorCardReadingArea(700, 200)).toBeGreaterThanOrEqual(120 + ERROR_CARD_READING_GAP_PX)
   })
 
-  it('clamps the reading area at zero when the dock is taller than the viewport', () => {
-    expect(errorCardReadingArea(200, 300)).toBe(0)
+  it('反向：卡片真的放不下（高于对话区视口）→ 收起为单行', () => {
     expect(errorCardNeedsReadingDock({
+      card: { top: -6.2, bottom: 593.8 },
+      thread: { top: THREAD_TOP, bottom: EXPANDED.threadBottom },
+      ...EXPANDED,
+      cardHeight: 600,
+    })).toBe(true)
+  })
+
+  it('收起态下保持收起：换算回展开态后仍放不下，不会来回振荡', () => {
+    expect(errorCardNeedsReadingDock({
+      card: { top: 115.4, bottom: 715.4 },
+      thread: { top: THREAD_TOP, bottom: COLLAPSED.threadBottom },
+      ...COLLAPSED,
+      cardHeight: 600,
+    })).toBe(true)
+  })
+
+  it('收起态下可以恢复：卡片在展开态视口里放得下 → 退出阅读态', () => {
+    // 430px 的卡在收起态完整可见，但展开态视口（509px − 48px 预留）也能容纳，
+    // 因此应恢复展开，而不是把阅读态挂住。
+    expect(errorCardNeedsReadingDock({
+      card: { top: 285.4, bottom: 715.4 },
+      thread: { top: THREAD_TOP, bottom: COLLAPSED.threadBottom },
+      ...COLLAPSED,
+      cardHeight: 430,
+    })).toBe(false)
+  })
+
+  it('阅读区只按 thread 自身高度计算，dock 高度不参与相减', () => {
+    expect(expandedThreadViewportHeight({ ...EXPANDED })).toBe(509)
+    // 收起态换算回展开态：631 − (197 − 76) = 510。
+    expect(expandedThreadViewportHeight({ ...COLLAPSED })).toBe(510)
+    expect(composerReclaimableHeight(197, 76)).toBe(121)
+    expect(composerReclaimableHeight(76, 197)).toBe(0)
+    expect(errorCardNeedsReadingDock({
+      card: { top: 153.8, bottom: 593.8 },
+      thread: { top: THREAD_TOP, bottom: EXPANDED.threadBottom },
+      ...EXPANDED,
+      // 刚好塞进 509px 视口（含 8px 呼吸）。
+      cardHeight: 509 - ERROR_CARD_READING_GAP_PX,
+    })).toBe(false)
+  })
+
+  it('dock 比视口还高时：阅读区钳到 0 不为负，长卡仍须收起', () => {
+    // 旧浮层实现的「阅读区钳零」契约在文档流下的等价物：
+    // 回收高度超过 thread 视口时，展开态视口高度不得为负。
+    expect(composerReclaimableHeight(300, 0)).toBe(300)
+    expect(expandedThreadViewportHeight({
       threadViewportHeight: 200,
-      dockHeight: 300,
-      cardHeight: 1,
+      expandedDockHeight: 300,
+      currentDockHeight: 0,
+    })).toBe(0)
+    expect(errorCardNeedsReadingDock({
+      card: { top: 140, bottom: 740 },
+      thread: { top: THREAD_TOP, bottom: 331.8 },
+      threadViewportHeight: 200,
+      expandedDockHeight: 300,
+      currentDockHeight: 0,
+      cardHeight: 600,
+    })).toBe(true)
+  })
+
+  it('呼吸间距边界：卡片越过视口顶边时，卡高 + 8px 恰好等于视口不收起，超 1px 即收起', () => {
+    // 卡片顶边在 thread 之上（不完整可见），判定走「卡高 + gap ≤ 展开态视口」预算分支。
+    const thread = { top: THREAD_TOP, bottom: EXPANDED.threadBottom }
+    expect(errorCardNeedsReadingDock({
+      card: { top: 100, bottom: 601 },
+      thread,
+      ...EXPANDED,
+      cardHeight: EXPANDED.threadViewportHeight - ERROR_CARD_READING_GAP_PX,
+    })).toBe(false)
+    expect(errorCardNeedsReadingDock({
+      card: { top: 100, bottom: 602 },
+      thread,
+      ...EXPANDED,
+      cardHeight: EXPANDED.threadViewportHeight - ERROR_CARD_READING_GAP_PX + 1,
     })).toBe(true)
   })
 })

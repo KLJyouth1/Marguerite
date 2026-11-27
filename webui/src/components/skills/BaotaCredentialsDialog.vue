@@ -202,7 +202,7 @@ watch(() => props.open, open => {
   border-radius: var(--radius-lg);
   box-shadow: var(--elev-3);
   max-width: 440px;
-  padding: 22px;
+  padding: var(--sp-5);
   width: 100%;
 }
 
@@ -308,7 +308,7 @@ watch(() => props.open, open => {
     border-bottom-right-radius: 0;
     max-height: 88vh;
     overflow: auto;
-    padding: 18px;
+    padding: var(--sp-4);
   }
 }
 </style>

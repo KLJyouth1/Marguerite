@@ -38,6 +38,31 @@
       <p class="ext-hint ext-hint--purpose">{{ t('settings.ext.pet.overlayPurpose') }}</p>
       <p v-if="petOverlayError" class="ext-hint ext-hint--warn">{{ t('settings.ext.pet.overlayFailed', { error: petOverlayError }) }}</p>
 
+      <!-- 多智能体桌面层：两个透明置顶窗口（合成指针 + 卡片坞）。
+           与桌宠同属“桌面悬浮面”，所以入口放在同一分区；能力取真值，Web 端置灰。 -->
+      <label class="control-row" for="agent-layer-toggle">
+        <span class="control-label">{{ t('settings.ext.agentLayer.label') }}</span>
+        <input
+          id="agent-layer-toggle"
+          v-model="agentLayerOn"
+          type="checkbox"
+          class="control-input"
+          role="switch"
+          :disabled="!agentLayerSupported"
+          @change="persistAgentLayer"
+        />
+      </label>
+      <p class="ext-hint">{{ agentLayerSupported ? t('settings.ext.agentLayer.hint') : t('settings.ext.agentLayer.unavailable') }}</p>
+      <p class="ext-hint">{{ t('settings.ext.agentLayer.note') }}</p>
+      <p v-if="agentLayerError" class="ext-hint ext-hint--warn">{{ t('settings.ext.agentLayer.openFailed', { error: agentLayerError }) }}</p>
+      <div class="ext-hint ext-hint--purpose">
+        <button class="btn btn--ghost" :disabled="clusterBusy" @click="runClusterDemo">
+          {{ t('settings.ext.agentLayer.clusterRun') }}
+        </button>
+        <span v-if="clusterBusy" class="ext-hint">{{ t('settings.ext.agentLayer.clusterRunning') }}</span>
+        <span v-else-if="clusterNote" class="ext-hint">{{ clusterNote }}</span>
+      </div>
+
       <h4 class="ext-subtitle">{{ t('settings.ext.pet.skinTitle') }}</h4>
       <div class="pet-skin-grid">
         <button
@@ -119,7 +144,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRpcStore } from '@/stores/rpc'
 import { PET_SKINS, getCurrentSkin, setCurrentSkin } from '@/components/pet/skins'
@@ -157,6 +182,83 @@ function persistPetEnabled() {
 function selectPetSkin(id: string) {
   setCurrentSkin(id)
   currentPetSkin.value = id
+}
+
+/* 多智能体桌面层：只桥接壳里真实存在的窗口（agent-layer / agent-dock）。
+   能力取 `window.MargueriteDesktop` 的方法存在性；失败原因原样显示，不假装已打开。 */
+const agentLayerSupported = typeof window.MargueriteDesktop?.agentLayerToggle === 'function'
+const agentLayerOn = ref(readAgentLayerPreference())
+const agentLayerError = ref('')
+function readAgentLayerPreference(): boolean {
+  try {
+    return localStorage.getItem('marguerite.agentLayer.enabled') === '1'
+  } catch (error) {
+    console.warn('[F10] swallowed error at webui/src/components/settings/SettingsExtensionsPanel.vue:186', error)
+    return false
+  }
+}
+async function persistAgentLayer() {
+  agentLayerError.value = ''
+  const api = window.MargueriteDesktop
+  const fn = agentLayerOn.value ? api?.agentLayerShow : api?.agentLayerHide
+  if (typeof fn !== 'function') {
+    agentLayerOn.value = false
+    agentLayerError.value = 'desktop-shell-required'
+    return
+  }
+  const result = await fn()
+  if (!result || !result.ok) {
+    agentLayerOn.value = false
+    agentLayerError.value = result?.error ?? 'unknown'
+    return
+  }
+  try {
+    localStorage.setItem('marguerite.agentLayer.enabled', agentLayerOn.value ? '1' : '0')
+  } catch (error) {
+    console.warn('[F10] swallowed error at webui/src/components/settings/SettingsExtensionsPanel.vue:203', error)
+  }
+}
+
+/* 鼠标集群轨迹（G7）：主控制台是真实消费者 —— 按钮触发 RPC 回执，
+   并订阅覆盖层同一事件（agent.cluster_frame）显示最近一次回放。 */
+const clusterBusy = ref(false)
+const clusterNote = ref('')
+let clusterUnsub: (() => void) | null = null
+onMounted(() => {
+  clusterUnsub = rpc.on('agent.cluster_frame', (payload) => {
+    const p = (payload || {}) as { workers?: unknown[]; frames?: unknown[] }
+    const workers = Array.isArray(p.workers) ? p.workers.length : 0
+    const frames = Array.isArray(p.frames) ? p.frames.length : 0
+    if (workers && frames) {
+      clusterNote.value = t('settings.ext.agentLayer.clusterEvent', { workers, frames })
+    }
+  })
+})
+onBeforeUnmount(() => {
+  clusterUnsub?.()
+  clusterUnsub = null
+})
+async function runClusterDemo() {
+  clusterBusy.value = true
+  clusterNote.value = ''
+  try {
+    const res = (await rpc.call('mouse.cluster', {
+      owners: 'main,expert:design,swarm:3',
+      seconds: 2,
+      fps: 12,
+    })) as { ok?: boolean; message?: string; data?: { workers?: unknown[]; frames?: unknown[] } } | null
+    if (res?.ok === false) {
+      clusterNote.value = t('settings.ext.agentLayer.clusterFailed', { error: res.message || 'unknown' })
+      return
+    }
+    const workers = Array.isArray(res?.data?.workers) ? res!.data!.workers!.length : 0
+    const frames = Array.isArray(res?.data?.frames) ? res!.data!.frames!.length : 0
+    clusterNote.value = t('settings.ext.agentLayer.clusterResult', { workers, frames })
+  } catch (error) {
+    clusterNote.value = t('settings.ext.agentLayer.clusterFailed', { error: String(error) })
+  } finally {
+    clusterBusy.value = false
+  }
 }
 
 interface MarketItem { name: string; version: string; description: string; kind: string }
@@ -242,7 +344,7 @@ onMounted(loadMarket)
 .ext-list__ver { color: var(--text-dim); font-size: var(--fs-xs); }
 .ext-list__desc { color: var(--text-muted); font-size: var(--fs-sm); text-align: right; }
 .ext-subtitle { font-size: var(--fs-sm); font-weight: 700; margin: var(--sp-1) 0 0; }
-.ext-steps { color: var(--text-muted); display: flex; flex-direction: column; font-size: var(--fs-sm); gap: 6px; margin: 0; padding-left: 18px; }
+.ext-steps { color: var(--text-muted); display: flex; flex-direction: column; font-size: var(--fs-sm); gap: 6px; margin: 0; padding-left: var(--sp-4); }
 .ext-link { color: var(--accent); text-decoration: none; }
 .ext-link:hover { text-decoration: underline; }
 

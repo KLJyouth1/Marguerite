@@ -11,8 +11,12 @@ import type {
   DesktopUpdateStatus,
   LicenseActivatePayload,
   LicenseBuildChannel,
+  LicenseDeviceLoginPending,
+  LicenseDeviceLoginStart,
   LicenseDownloadResult,
+  LicenseOrderResult,
   LicenseStatus,
+  LicenseStoreSnapshot,
   NativeWorkbenchApi,
   NativeWorkbenchCapabilities,
   NativeWorkbenchSurfaceEvent,
@@ -29,9 +33,14 @@ function requireDesktopApi(): MargueriteDesktopApi {
 type LicenseDesktopApi = MargueriteDesktopApi & {
   getAppVersionInfo?: () => Promise<AppVersionInfo>
   licenseStatus?: () => Promise<LicenseStatus>
+  licenseDeviceStart?: () => Promise<LicenseDeviceLoginStart>
+  licenseDevicePoll?: (deviceCode: string) => Promise<LicenseStatus | LicenseDeviceLoginPending>
   licenseActivate?: (payload: LicenseActivatePayload) => Promise<LicenseStatus>
   licenseRefresh?: () => Promise<LicenseStatus>
   licenseLogout?: () => Promise<LicenseStatus>
+  licenseStore?: () => Promise<LicenseStoreSnapshot>
+  licenseOrder?: (planCode: string, idempotencyKey: string) => Promise<LicenseOrderResult>
+  licensePurchases?: () => Promise<unknown>
   licenseAssetsList?: () => Promise<unknown>
   licenseAssetDownload?: (assetId: string) => Promise<LicenseDownloadResult>
 }
@@ -436,6 +445,12 @@ export function createDesktopPlatform(): Platform {
     license: {
       getBuildChannel: () => readLicenseBuildChannel(licenseApi),
       getStatus: () => has('licenseStatus') ? licenseApi.licenseStatus!() : Promise.resolve(licenseUnavailable()),
+      ...(has('licenseDeviceStart')
+        ? { deviceStart: () => licenseApi.licenseDeviceStart!() }
+        : {}),
+      ...(has('licenseDevicePoll')
+        ? { devicePoll: (deviceCode: string) => licenseApi.licenseDevicePoll!(deviceCode) }
+        : {}),
       ...(has('licenseActivate')
         ? { activate: (payload: LicenseActivatePayload) => licenseApi.licenseActivate!(payload) }
         : {}),
@@ -444,6 +459,15 @@ export function createDesktopPlatform(): Platform {
         : {}),
       ...(has('licenseLogout')
         ? { logout: () => licenseApi.licenseLogout!() }
+        : {}),
+      ...(has('licenseStore')
+        ? { store: () => licenseApi.licenseStore!() }
+        : {}),
+      ...(has('licenseOrder')
+        ? { order: (planCode: string, idempotencyKey: string) => licenseApi.licenseOrder!(planCode, idempotencyKey) }
+        : {}),
+      ...(has('licensePurchases')
+        ? { purchases: () => licenseApi.licensePurchases!() }
         : {}),
       ...(has('licenseAssetsList')
         ? { assetsList: () => licenseApi.licenseAssetsList!() }

@@ -376,6 +376,7 @@ export function useChatRenderedMessages(options: UseChatRenderedMessagesOptions)
         meta: messageMeta(msg),
         reasoning: msg.role === 'assistant' ? msg.reasoning : undefined,
         interrupted: msg.interrupted,
+        truncated: msg.truncated,
         provenanceKind: msg.provenanceKind,
         provenanceSourceSessionKey: msg.provenanceSourceSessionKey,
         provenanceSourceTool: msg.provenanceSourceTool,
@@ -461,6 +462,7 @@ export function useChatRenderedMessages(options: UseChatRenderedMessagesOptions)
       routerMode: 'squilla_router',
       gridCells: cells,
       winnerIdx: routerWinnerCellIndex(cells, decision.tier),
+      routerFailover: msg.routerDecision?.failover,
       messageId: messageId || `${index}-router`,
     }
   }
@@ -507,6 +509,7 @@ export function useChatRenderedMessages(options: UseChatRenderedMessagesOptions)
       ensemble,
       gridCells: [],
       winnerIdx: -1,
+      routerFailover: msg.routerDecision?.failover,
       messageId: messageId || `${index}-ensemble-router`,
     }
   }
@@ -849,6 +852,9 @@ export function useChatRenderedMessages(options: UseChatRenderedMessagesOptions)
           result: '',
           resultPreview: '',
           isOpen: false,
+          ...(segment.metadata && typeof segment.metadata === 'object'
+            ? { metadata: segment.metadata as Record<string, unknown> }
+            : {}),
           renderKey: `${ownerKey}:tool:${toolId}:${group.calls.length}`,
         } as ChatToolCallRenderItem
         group.calls.push(call as ChatToolCallRenderItem)
@@ -1159,6 +1165,9 @@ function normalizeToolCalls(raw: RawToolCallPayload[] | undefined): ChatToolCall
         resultPreview: '',
         sources: undefined,
         isOpen: false,
+        ...(tc.metadata && typeof tc.metadata === 'object'
+          ? { metadata: tc.metadata as Record<string, unknown> }
+          : {}),
       }
       byId.set(toolId, item)
       merged.push(item)
@@ -1173,6 +1182,9 @@ function normalizeToolCalls(raw: RawToolCallPayload[] | undefined): ChatToolCall
       item.resultPreview = truncate(resultStr, 200)
     }
     if (tc.sources !== undefined) item.sources = tc.sources
+    if (tc.metadata && typeof tc.metadata === 'object') {
+      item.metadata = tc.metadata as Record<string, unknown>
+    }
     if (isError) {
       item.isError = true
       item.status = 'error'
@@ -1195,6 +1207,7 @@ function normalizeToolCalls(raw: RawToolCallPayload[] | undefined): ChatToolCall
     result: item.result,
     resultPreview: item.resultPreview,
     sources: item.sources,
+    ...(item.metadata ? { metadata: item.metadata } : {}),
     isOpen: false,
   }))
 }

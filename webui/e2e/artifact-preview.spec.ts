@@ -3,6 +3,13 @@ import { test, expect, type Page, type Route } from '@playwright/test'
 const CONTROL_URL = '/control/'
 const SESSION_KEY = 'agent:main:webchat:e2eartifactpreview'
 
+// 冷启动预算（只用于「页面/连接就绪」这一段 setup，不放宽任何功能断言）。
+// 2026-11-19 实测：8 个浏览器冷启动并发时，入口包执行完并建立 WS 需要
+// 0.4s–19s（主线程解析 ~1.5MB 入口 + 十数个 modulepreload），期间顶栏一直显示
+// 「Connecting」。旧写法等的 `.status-band__chip--conn` 在 connecting 阶段就已
+// 存在，等于没等，后面 10s 内等 `.chat-header` 必然在门禁负载下超时。
+const BOOT_TIMEOUT_MS = 30_000
+
 // 1x1 transparent PNG, used as both the full image and the thumbnail bytes.
 const PNG_1x1 = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
@@ -73,6 +80,13 @@ function fulfillPng(route: Route) {
   return route.fulfill({ status: 200, contentType: 'image/png', body: PNG_1x1 })
 }
 
+/** 手动放行的异步闸门：让「请求仍在飞」变成测试可控的状态，而不是时间窗。 */
+function deferred() {
+  let resolve!: () => void
+  const promise = new Promise<void>(resolvePromise => { resolve = resolvePromise })
+  return { promise, resolve }
+}
+
 async function openSeeded(
   page: Page,
   artifacts?: object[],
@@ -89,8 +103,30 @@ async function openSeeded(
   }, { workbenchEnabled: options.workbenchEnabled !== false })
   await seedHistory(page, artifacts)
   await page.goto(CONTROL_URL + 'chat?session=' + encodeURIComponent(SESSION_KEY))
-  await page.waitForSelector('.status-band__chip--conn', { timeout: 10000 })
-  await page.waitForSelector('.chat-header', { timeout: 10000 })
+  // 就绪判据用应用自己的状态（`App.vue` 把 gatewayReadiness 暴露成
+  // `[data-connection]`）：先等 transport 离开 connecting，再等聊天面挂载。
+  // 旧写法只等芯片**存在**——它在连接中就存在，起不到任何门禁作用。
+  const statusBand = page.locator('[data-testid="topbar-status-band"]')
+  await expect(statusBand).toHaveAttribute(
+    'data-connection',
+    /^(ready|not_ready|preview_only)$/,
+    { timeout: BOOT_TIMEOUT_MS },
+  )
+  await page.waitForSelector('.chat-header', { timeout: BOOT_TIMEOUT_MS })
+  // Thumbnails are fetched by an IntersectionObserver (rootMargin 200px), and
+  // the turn-summary card above the media card pushes it out of that margin.
+  // Scroll it into view so the lazy load actually starts.
+  const card = page.locator('.msg-media-card').first()
+  try {
+    await card.waitFor({ state: 'attached', timeout: 20000 })
+  } catch (error) {
+    const bubbles = await page.locator('.msg-user-bubble, .msg-system__text, .msg-media-card').count()
+    throw new Error(
+      `seeded media card never attached (url=${page.url()}, bubbles=${bubbles})`,
+      { cause: error },
+    )
+  }
+  await card.scrollIntoViewIfNeeded()
 }
 
 test.describe('Artifact preview performance and slow-network states', () => {
@@ -109,8 +145,12 @@ test.describe('Artifact preview performance and slow-network states', () => {
   })
 
   test('a slow link shows a loading state before the image', async ({ page }) => {
+    // 由测试显式放行响应，而不是 sleep(1200) 抢一个时间窗：门禁负载下断言
+    // 可能晚于窗口，图片已经加载，`toHaveCount(0)` 会假红（并进而把
+    // loading 断言也判成「从未出现」）。闸门让「在途」成为确定状态。
+    const release = deferred()
     await page.route('**/api/v1/artifacts/**', async route => {
-      await new Promise(resolve => setTimeout(resolve, 1200))
+      await release.promise
       return fulfillPng(route)
     })
     await openSeeded(page)
@@ -120,6 +160,7 @@ test.describe('Artifact preview performance and slow-network states', () => {
     await expect(page.locator('.msg-media-card__img--loading')).toBeVisible({ timeout: 10000 })
     await expect(page.locator('.msg-media-card__img img')).toHaveCount(0)
 
+    release.resolve()
     // It eventually resolves to the loaded image, never a permanent loading box.
     await expect(page.locator('.msg-media-card__img img')).toBeVisible({ timeout: 10000 })
     await expect(page.locator('.msg-media-card__img--loading')).toHaveCount(0)

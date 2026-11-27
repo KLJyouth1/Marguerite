@@ -12,6 +12,11 @@ interface CacheStatusPayload {
   server_cache_request_hit_rate_pct?: number
   /** 本地前缀缓存命中率（独立量纲，仅作对照） */
   client_hit_rate?: number
+  /** true = lookups == 0：上面的 0 是「无样本」，不是 0% 命中。 */
+  client_hit_rate_nosample?: boolean
+  /** 本地精确前缀缓存的实际查找/命中次数（样本量）。 */
+  lookups?: number
+  hits?: number
   /** 旧口径别名（= coverage）；只有新字段缺席时才用，并显式标 legacy。 */
   server_cache_hit_rate?: number
 }
@@ -23,6 +28,15 @@ export interface CacheMetrics {
   requestHitRatePct: number | null
   /** 本地前缀命中率 0..100；null = 网关未上报 */
   clientHitRatePct: number | null
+  /**
+   * true = 该路径没有样本（lookups == 0），客户端命中率不是 0% 命中。
+   * 新版网关显式给 `client_hit_rate_nosample`；旧网关没有该字段时用同一
+   * 响应里的 `lookups == 0` 判定（等价条件，不是从命中率数值反推）。
+   */
+  clientHitRateNoSample: boolean
+  /** 本地前缀查找/命中次数；null = 网关未上报（旧版或方法不可用）。 */
+  clientLookups: number | null
+  clientHits: number | null
   /** true = 只有旧 `server_cache_hit_rate`，coverage 是别名、请求命中率不可得 */
   legacy: boolean
 }
@@ -31,6 +45,9 @@ const EMPTY: CacheMetrics = {
   coveragePct: null,
   requestHitRatePct: null,
   clientHitRatePct: null,
+  clientHitRateNoSample: false,
+  clientLookups: null,
+  clientHits: null,
   legacy: false,
 }
 
@@ -66,10 +83,16 @@ export function useCacheMetrics() {
         const res = await rpc.call<CacheStatusPayload>('cache.status')
         const liveCoverage = firstFinite(res?.cache_coverage_pct, res?.server_cache_coverage_pct)
         const legacyCoverage = firstFinite(res?.server_cache_hit_rate)
+        const clientLookups = firstFinite(res?.lookups)
+        const clientHits = firstFinite(res?.hits)
         metrics.value = {
           coveragePct: liveCoverage ?? legacyCoverage,
           requestHitRatePct: firstFinite(res?.request_hit_rate_pct, res?.server_cache_request_hit_rate_pct),
           clientHitRatePct: firstFinite(res?.client_hit_rate),
+          // 显式标记优先；旧网关没有该字段时 lookups == 0 是同一事实。
+          clientHitRateNoSample: res?.client_hit_rate_nosample === true || clientLookups === 0,
+          clientLookups,
+          clientHits,
           legacy: liveCoverage === null && legacyCoverage !== null,
         }
       } catch {

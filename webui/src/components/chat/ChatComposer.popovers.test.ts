@@ -77,12 +77,13 @@ beforeEach(() => {
 })
 
 describe('ChatComposer popovers', () => {
-  it('keeps floating visuals opt-in for non-ChatView consumers', async () => {
+  it('stays in the document flow with no floating variant', async () => {
     const { app, el } = await mountComposer()
     const root = el.querySelector('.chat-composer')
 
-    expect(root?.classList.contains('chat-composer--docked')).toBe(true)
+    // 悬浮 composer 已删除：不再有 floating / docked 两套名字与行为对不上的分支。
     expect(root?.classList.contains('chat-composer--floating')).toBe(false)
+    expect(root?.classList.contains('chat-composer--docked')).toBe(false)
     app.unmount()
   })
 

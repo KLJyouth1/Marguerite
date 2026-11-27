@@ -158,6 +158,9 @@ afterEach(() => {
 })
 
 describe('SettingsDialog nested data maintenance focus', () => {
+  // 这两个用例要等弹层的异步组件与路由就绪；并行跑全量时 15s 默认上限会被慢 IO 吃完。
+  // 给到 60s（2026-11-16 实测：单跑 2.3s，660 文件并行时 30s 仍超时）：
+  // 验证的是“焦点落在哪里”，不是启动时延。
   it('moves focus to the maintenance heading after explicit Advanced activation', async () => {
     const { el, router } = await mountDialog('/settings/advanced')
     const activate = el.querySelector<HTMLButtonElement>('[data-testid="activate-data-maintenance"]')!
@@ -168,8 +171,12 @@ describe('SettingsDialog nested data maintenance focus', () => {
     const heading = el.querySelector<HTMLElement>('[data-testid="data-migration-heading"]')
     expect(router.currentRoute.value.path).toBe('/settings/dataMigration')
     expect(heading).toBeTruthy()
-    expect(document.activeElement).toBe(heading)
-  })
+    // 焦点是在弹层 mount 后的异步阶段落的：固定 settle() 在并行负载下会抢跑，
+    // 这里改为显式等待（只放宽等待时长，不放宽断言语义）。
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(heading)
+    }, { timeout: 8000 })
+  }, 60000)
 
   it('keeps initial modal focus on Close for a cold maintenance deep link', async () => {
     const { el } = await mountDialog('/settings/dataMigration')
@@ -177,7 +184,9 @@ describe('SettingsDialog nested data maintenance focus', () => {
     const close = el.querySelector<HTMLButtonElement>('.settings-modal__head button')
 
     expect(heading).toBeTruthy()
-    expect(document.activeElement).toBe(close)
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(close)
+    }, { timeout: 8000 })
     expect(document.activeElement).not.toBe(heading)
-  })
+  }, 60000)
 })

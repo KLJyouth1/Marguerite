@@ -1,0 +1,290 @@
+<!--
+  LibTV-style left rail.
+
+  The column answers three questions in order:
+  1. which workbench am I in (the switcher above owns that),
+  2. where are my things (home / projects / assets / plugins),
+  3. what can I start right now in this workbench.
+
+  It is deliberately not a route dump. Every legacy destination stays reachable
+  behind "全部工具"; the disclosure also restores the full navigation index and
+  recent-conversation ledger, so hiding the inbox here removes noise without
+  deleting a single route or deep link.
+-->
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
+import Icon from '@/components/Icon.vue'
+import { getGroupedNavigation } from '@/router/nav'
+import { useWorkspaceModeStore } from '@/stores/workspaceMode'
+import type { IconName } from '@/utils/icons'
+
+const props = defineProps<{ showAll: boolean }>()
+const emit = defineEmits<{ 'toggle-all': [] }>()
+
+const { t } = useI18n()
+const route = useRoute()
+const router = useRouter()
+const store = useWorkspaceModeStore()
+
+const mode = computed(() => store.current)
+
+const primary = computed<Array<{ path: string; labelKey: string; icon: IconName }>>(() => [
+  { path: mode.value.defaultRoute, labelKey: 'workspace.nav.home', icon: 'home' },
+  { path: '/sessions', labelKey: 'workspace.nav.projects', icon: 'folder' },
+  { path: '/artifacts', labelKey: 'workspace.nav.assets', icon: 'image' },
+  { path: '/market', labelKey: 'workspace.nav.plugins', icon: 'plugin' },
+])
+
+const primaryPaths = computed(() => new Set(primary.value.map(item => item.path)))
+const createItems = computed(() =>
+  mode.value.items.filter(item => !primaryPaths.value.has(item.path)),
+)
+
+const groups = computed(() => (props.showAll ? getGroupedNavigation() : []))
+
+const cta = computed(() => {
+  if (mode.value.id === 'megvideo') {
+    return { label: t('workspace.new.megvideo'), to: '/studio?new=1', icon: 'plus' as const }
+  }
+  if (mode.value.id === 'work') {
+    return { label: t('workspace.new.work'), to: '/chat/new', icon: 'plus' as const }
+  }
+  return { label: t('workspace.new.code'), to: '/editor', icon: 'plus' as const }
+})
+
+function isActive(path: string): boolean {
+  return route.path === path || route.path.startsWith(`${path}/`)
+}
+
+function go(path: string) {
+  void router.push(path)
+}
+</script>
+
+<template>
+  <div class="workspace-rail" :data-workspace-mode="mode.id">
+    <div class="workspace-rail__mode">
+      <span class="workspace-rail__mode-dot" />
+      <span class="workspace-rail__mode-label">{{ t(mode.labelKey) }}</span>
+      <span class="workspace-rail__mode-hint">{{ t('workspace.mode.current') }}</span>
+    </div>
+
+    <button class="workspace-rail__cta" type="button" @click="go(cta.to)">
+      <Icon :name="cta.icon" :size="15" />
+      <span>{{ cta.label }}</span>
+    </button>
+
+    <nav class="workspace-rail__nav" :aria-label="t('workspace.nav.primaryLabel')">
+      <button
+        v-for="item in primary"
+        :key="item.path"
+        type="button"
+        class="workspace-rail__item"
+        :class="{ 'is-active': isActive(item.path) }"
+        :aria-current="isActive(item.path) ? 'page' : undefined"
+        :data-workspace-item="item.path"
+        @click="go(item.path)"
+      >
+        <Icon :name="item.icon" :size="16" />
+        <span class="workspace-rail__item-label">{{ t(item.labelKey) }}</span>
+      </button>
+    </nav>
+
+    <p v-if="createItems.length" class="workspace-rail__section">{{ t('workspace.nav.create') }}</p>
+    <nav class="workspace-rail__nav" :aria-label="t('workspace.nav.create')">
+      <button
+        v-for="item in createItems"
+        :key="item.path"
+        type="button"
+        class="workspace-rail__item"
+        :class="{ 'is-active': isActive(item.path) }"
+        :aria-current="isActive(item.path) ? 'page' : undefined"
+        :data-workspace-item="item.path"
+        @click="go(item.path)"
+      >
+        <Icon :name="item.icon" :size="16" />
+        <span class="workspace-rail__item-label">{{ t(item.labelKey) }}</span>
+      </button>
+    </nav>
+
+    <button
+      class="workspace-rail__all"
+      type="button"
+      :aria-expanded="showAll"
+      data-testid="workspace-all-tools"
+      @click="emit('toggle-all')"
+    >
+      <Icon name="chevronDown" :size="14" :class="{ 'is-open': showAll }" />
+      <span>{{ t('workspace.allTools') }}</span>
+    </button>
+
+    <div v-if="showAll" class="workspace-rail__groups">
+      <section v-for="group in groups" :key="group.id" class="workspace-rail__group">
+        <p class="workspace-rail__group-title">{{ group.title }}</p>
+        <button
+          v-for="item in group.items"
+          :key="item.path"
+          type="button"
+          class="workspace-rail__item workspace-rail__item--small"
+          :class="{ 'is-active': isActive(item.path) }"
+          @click="go(item.path)"
+        >
+          <Icon :name="item.icon" :size="14" />
+          <span class="workspace-rail__item-label">{{ item.title }}</span>
+        </button>
+      </section>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.workspace-rail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: 0 var(--sp-3) var(--sp-2);
+  min-height: 0;
+  max-height: 52vh;
+  flex: 0 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.workspace-rail__mode {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 2px 2px var(--sp-1);
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+}
+.workspace-rail__mode-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex: none;
+}
+.workspace-rail__mode-label {
+  color: var(--text);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+.workspace-rail__mode-hint {
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.workspace-rail__cta {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  height: 36px;
+  padding: 0 var(--sp-3);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+.workspace-rail__cta:hover {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+.workspace-rail__nav {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.workspace-rail__section {
+  margin: var(--sp-2) 0 2px;
+  padding: 0 var(--sp-2);
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.workspace-rail__item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: 32px;
+  padding: 0 var(--sp-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--fs-xs);
+  text-align: left;
+  cursor: pointer;
+}
+.workspace-rail__item:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.workspace-rail__item.is-active {
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.workspace-rail__item--small {
+  min-height: 28px;
+  font-size: var(--fs-2xs);
+}
+.workspace-rail__item-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.workspace-rail__all {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  height: 30px;
+  margin-top: var(--sp-1);
+  padding: 0 var(--sp-2);
+  border: none;
+  border-top: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: var(--fs-2xs);
+  cursor: pointer;
+}
+.workspace-rail__all:hover {
+  color: var(--text);
+}
+.workspace-rail__all .icon {
+  transition: transform var(--dur-fast) var(--ease-standard);
+}
+.workspace-rail__all .icon.is-open {
+  transform: rotate(180deg);
+}
+.workspace-rail__groups {
+  min-height: 0;
+  max-height: 42vh;
+  overflow: auto;
+  padding-top: var(--sp-1);
+}
+.workspace-rail__group {
+  margin-bottom: var(--sp-2);
+}
+.workspace-rail__group-title {
+  margin: 0 0 2px;
+  padding: 0 var(--sp-2);
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+</style>

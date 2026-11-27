@@ -117,7 +117,9 @@
     <!-- 模式规格缺失：此前整张卡静默消失，用户看到的是「页面少了块东西」而不是失败 -->
     <section v-else class="expert-card">
       <div class="expert-card__title">{{ t('expertCenter.mode.title') }}</div>
-      <p class="expert-note expert-note--err">{{ t('expertCenter.mode.missingNote') }}</p>
+      <p class="expert-note">
+        {{ t('expertCenter.mode.missingNote') }}<span v-if="specError">{{ t('expertCenter.reason', { reason: specError }) }}</span>
+      </p>
     </section>
 
     <!-- 蜂群控制（数量上限设置） -->
@@ -201,8 +203,8 @@
         <span class="expert-item__desc">{{ c.goal }}</span>
         <span class="expert-item__desc">{{ (c.members ?? []).map(m => m.role).join(' / ') }}</span>
         <span class="expert-comp__actions">
-          <button class="btn btn--sm btn--ghost" :disabled="compBusy" @click="loadComp(c)">{{ t('expertCenter.comp.load') }}</button>
-          <button class="btn btn--sm btn--primary" :disabled="compBusy" @click="rerunComp(c)">{{ t('expertCenter.comp.rerun') }}</button>
+          <button class="btn btn--sm btn--ghost" :disabled="compBusy" :aria-busy="compBusy ? 'true' : undefined" @click="loadComp(c)">{{ t('expertCenter.comp.load') }}</button>
+          <button class="btn btn--sm btn--primary" :disabled="compBusy" :aria-busy="compBusy ? 'true' : undefined" @click="rerunComp(c)">{{ t('expertCenter.comp.rerun') }}</button>
           <button class="btn btn--sm btn--ghost" :disabled="compBusy" @click="openKickoffClarify(c)">chat.clarify</button>
           <button class="btn btn--sm btn--ghost" :disabled="compBusy" @click="removeComp(c.name)">{{ t('expertCenter.comp.delete') }}</button>
         </span>
@@ -352,6 +354,12 @@ interface ModeSpec { kind: string; label: string; risk_level: string; allowed_to
 const experts = ref<Expert[]>([])
 const agents = ref<AgentItem[]>([])
 const spec = ref<ModeSpec | null>(null)
+/**
+ * `mode.spec` 的失败原因单独保存：它只影响「模式档位」这一张卡。
+ * 此前它和 experts/agents 一起放在 `Promise.all` 里，任一失败就整页报
+ * 「加载失败」并清空专家列表——一个可选读数把整页真实数据也带走了。
+ */
+const specError = ref('')
 const error = ref('')
 const citeNote = ref('')
 /** 首屏加载中：把「还没回来」与「真的为空」分开渲染，避免空态闪现。 */
@@ -412,21 +420,30 @@ async function citeExpert(e: Expert) {
 
 async function loadAll() {
   error.value = ''
+  specError.value = ''
   loading.value = true
   try {
     // 冷加载竞态守卫：WS 仍处于 connecting 时先等连接就绪，避免把「未就绪」
     // 当成加载失败，把 `not connected (state: connecting)` 裸串渲染给用户。
     if (!rpc.isConnected) await rpc.waitForConnection(10_000)
-    const [e, a, s] = await Promise.all([
+    // 三个首屏数据源逐个结算：专家/智能体是主列表，失败才整页报错；
+    // mode.spec 是可选读数（pyengine 没有模式规格注册表），失败只降级那张卡。
+    const [er, ar, sr] = await Promise.allSettled([
       rpc.call<{ experts?: Expert[] }>('experts.list', {}),
       rpc.call<{ agents?: AgentItem[] }>('agents.list', {}),
       rpc.call<ModeSpec>('mode.spec', {}),
     ])
-    experts.value = e?.experts ?? []
-    agents.value = a?.agents ?? []
-    spec.value = s ?? null
-  } catch (err) {
-    error.value = t('expertCenter.loadFailed', { error: err instanceof Error ? err.message : String(err) })
+    if (er.status === 'fulfilled') experts.value = er.value?.experts ?? []
+    if (ar.status === 'fulfilled') agents.value = ar.value?.agents ?? []
+    if (sr.status === 'fulfilled') spec.value = sr.value ?? null
+    if (er.status === 'rejected' || ar.status === 'rejected') {
+      const reason = er.status === 'rejected' ? er.reason : (ar as PromiseRejectedResult).reason
+      error.value = t('expertCenter.loadFailed', { error: reason instanceof Error ? reason.message : String(reason) })
+    }
+    if (sr.status === 'rejected') {
+      spec.value = null
+      specError.value = readableError(sr.reason)
+    }
   } finally {
     loading.value = false
   }
@@ -736,9 +753,9 @@ onUnmounted(() => {
 .ma-hero {
   position: relative;
   display: flex;
-  gap: 18px;
+  gap: var(--sp-4);
   align-items: flex-start;
-  margin-top: 18px;
+  margin-top: var(--sp-4);
   padding: 20px;
   border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--hairline));
   border-radius: var(--radius-card);
@@ -944,7 +961,7 @@ onUnmounted(() => {
 .expert-input--wide { flex: 1; min-width: 260px; width: auto; }
 .expert-team { margin-top: 12px; border-top: 1px solid var(--hairline); padding-top: 10px; }
 .expert-team__head { font-size: var(--fs-xs); font-weight: 600; margin-bottom: 6px; }
-.expert-team ul { margin: 0; padding-left: 18px; font-size: var(--fs-xs); color: var(--text-dim); }
+.expert-team ul { margin: 0; padding-left: var(--sp-4); font-size: var(--fs-xs); color: var(--text-dim); }
 .expert-team pre { margin: 8px 0 0; padding: 10px; background: var(--bg); border: 1px solid var(--hairline); border-radius: var(--radius-sm); font-family: var(--font-mono, monospace); font-size: var(--fs-2xs); white-space: pre-wrap; word-break: break-all; max-height: 320px; overflow: auto; }
 .expert-note--err { color: var(--danger); }
 .expert-textarea { flex-basis: 100%; width: 100%; min-height: 64px; padding: 8px 10px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-size: var(--fs-xs); resize: vertical; font-family: var(--font-mono, monospace); }
@@ -962,6 +979,6 @@ onUnmounted(() => {
 .expert-item__playbook { font-size: var(--fs-2xs); color: var(--text-dim); }
 .expert-item__cite { align-self: flex-start; margin-top: 2px; }
 .expert-note--ok { color: var(--ok, var(--accent)); }
-.expert-list { margin: 0; padding-left: 18px; font-size: var(--fs-xs); color: var(--text-dim); line-height: 1.9; }
+.expert-list { margin: 0; padding-left: var(--sp-4); font-size: var(--fs-xs); color: var(--text-dim); line-height: 1.9; }
 .expert-form { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
 </style>

@@ -66,8 +66,8 @@
     <section class="lm-section">
       <div class="lm-section__head">
         <h3>🦙 {{ t('localModels.ollamaLiveTitle') }}</h3>
-        <button class="btn btn--ghost btn--sm" :disabled="ollamaLoading" @click="loadOllamaLive">
-          <Icon name="refresh" :size="14" /><span>{{ ollamaLoading ? t('localModels.ollamaLiveScanning') : t('localModels.refresh') }}</span>
+        <button class="btn btn--ghost btn--sm" :disabled="ollamaLoading" :aria-busy="ollamaLoading" @click="loadOllamaLive">
+          <Icon name="refresh" :size="14" /><span>{{ t('localModels.refresh') }}</span>
         </button>
       </div>
       <div class="lm-ollama-bar">
@@ -100,7 +100,7 @@
             <button v-if="activeOllamaModel === m.name" class="btn btn--sm" disabled>
               {{ t('localModels.ollamaLiveActive') }}
             </button>
-            <button v-else-if="deployedOllamaModels.has(m.name)" class="btn btn--secondary btn--sm" disabled>
+            <button v-else-if="deployedOllamaModels.has(m.name)" class="btn btn--sm" disabled>
               {{ t('localModels.ollamaLiveAdded') }}
             </button>
             <button
@@ -137,11 +137,12 @@
             <b>{{ p.label }}</b>
             <span class="lm-pick__intent">{{ p.intent }}</span>
           </div>
-          <div class="lm-pick__meta">{{ p.size_gb }}GB · {{ p.context }} · {{ p.shipped_gate.license }}</div>
+          <div class="lm-pick__meta">{{ formatGb(p.size_gb) }} · {{ p.context }} · {{ p.shipped_gate.license }}</div>
           <div class="lm-pick__actions">
             <button class="btn btn--primary btn--sm" @click="download(p.id)">{{ t('localModels.download') }}</button>
-            <button class="btn btn--secondary btn--sm" @click="deploy(p.id)">{{ t('localModels.deployToRouter') }}</button>
+            <button class="btn btn--sm" @click="deploy(p.id)">{{ t('localModels.deployToRouter') }}</button>
           </div>
+          <div v-if="downloadLabel(p.id)" class="lm-download-progress">{{ downloadLabel(p.id) }}</div>
         </div>
       </div>
     </section>
@@ -160,7 +161,7 @@
     <section class="lm-section">
       <div class="lm-section__head">
         <h3>📦 {{ t('localModels.catalogTitle', { count: catalog.length }) }}</h3>
-        <button class="btn btn--ghost btn--sm" :disabled="!!gateBusy" @click="checkAllGates">{{ t('localModels.checkAllGates') }}</button>
+        <button class="btn btn--ghost btn--sm" :disabled="!!gateBusy" :aria-busy="gateBusy ? 'true' : undefined" @click="checkAllGates">{{ t('localModels.checkAllGates') }}</button>
       </div>
       <div class="lm-gate-opts">
         <label><input type="checkbox" v-model="gateWeights" /> {{ t('localModels.gateWeights') }}</label>
@@ -174,7 +175,7 @@
             <span class="lm-entry__intent">{{ e.intent }}</span>
           </div>
           <div class="lm-entry__meta">
-            <span>{{ e.family }}</span><span>{{ e.size_gb }}GB</span><span>{{ e.context }}</span>
+            <span>{{ e.family }}</span><span>{{ formatGb(e.size_gb) }}</span><span>{{ e.context }}</span>
             <span>{{ t('localModels.minRam', { ram: e.min_ram_gb }) }}</span>
           </div>
           <div class="lm-gate">
@@ -184,7 +185,7 @@
           <div class="lm-entry__src lm-muted">Ollama: {{ e.ollama_tag || '—' }} · HF: {{ e.hf_repo }}</div>
           <div class="lm-entry__actions">
             <button class="btn btn--primary btn--sm" @click="download(e.id)">{{ t('localModels.download') }}</button>
-            <button class="btn btn--secondary btn--sm" @click="deploy(e.id)">{{ t('localModels.deploy') }}</button>
+            <button class="btn btn--sm" @click="deploy(e.id)">{{ t('localModels.deploy') }}</button>
             <button
               class="btn btn--ghost btn--sm"
               :disabled="gateBusy === e.id"
@@ -205,6 +206,13 @@
             >{{ readinessLabel(managedReadiness(e.id)) }}</span>
             <button v-if="managedIds.has(e.id)" class="btn btn--ghost btn--sm lm-danger" @click="remove(e)">{{ t('localModels.remove') }}</button>
           </div>
+          <!-- 下载进度只用 `models.local.status` 里真实解析出的 percent/bytes；没有就只说「下载中」。 -->
+          <div
+            v-if="downloadLabel(e.id)"
+            class="lm-download-progress"
+            data-testid="local-model-download-progress"
+          >{{ downloadLabel(e.id) }}</div>
+          <p v-else-if="downloadError(e.id)" class="lm-download-error" :title="downloadError(e.id)">{{ downloadError(e.id) }}</p>
           <!-- 未校验时必须显式传 null：GateReport 的 prop 是 `GateReport | null`，
                传 undefined 会在每次渲染时刷 Vue 的 prop 类型告警。 -->
           <GateReport :report="gateReports[e.id] ?? null" />
@@ -291,7 +299,14 @@ interface CatalogEntry {
 }
 interface Recommend { tier: string; max_billions: number; reason: string; picks: CatalogEntry[] }
 interface Status { ollama_present: boolean; managed: Managed[]; local_profiles: LocalProfile[] }
-interface Managed { id: string; label: string; status: string; deployed: boolean; profile_id: string; started: boolean }
+/** `models.local.status` 里的进程级真实进度；解析不到时后端返回 null。 */
+interface DownloadProgress { percent: number | null; completed_bytes: number | null; total_bytes: number | null; updated_ms: number }
+interface Managed {
+  id: string; label: string; status: string; deployed: boolean; profile_id: string; started: boolean
+  progress?: DownloadProgress | null
+  /** 仅上次下载失败时由后端写入的输出尾部。 */
+  last_error?: string | null
+}
 interface LocalProfile { id: string; label: string; model: string; base_url: string; active: boolean }
 /** `models.local.system` 的原始返回（Rust 端为 snake_case）。 */
 interface HostSpec { os: string; ram_gb: number; cores: number; gpu: boolean; gpu_name: string }
@@ -603,10 +618,18 @@ async function loadCatalog() {
   } catch (e) { error.value = `${t('localModels.loadFailed')}: ${e instanceof Error ? e.message : String(e)}` }
 }
 async function loadStatus() {
-  try { status.value = await rpc.call<Status>('models.local.status', {}) } catch (e) { error.value = `${t('localModels.loadFailed')}: ${e instanceof Error ? e.message : String(e)}` }
+  try {
+    status.value = await rpc.call<Status>('models.local.status', {})
+    // 下载期间才轮询；没有 downloading 条目就停掉，不空转。
+    if (hasActiveDownload()) startDownloadPoll()
+    else stopDownloadPoll()
+  } catch (e) { error.value = `${t('localModels.loadFailed')}: ${e instanceof Error ? e.message : String(e)}` }
 }
 async function loadCost() {
-  try { cost.value = await rpc.call<any>('usage.cost', {}) } catch { /* 可选 */ }
+  try { cost.value = await rpc.call<any>('usage.cost', {}) } catch (err) {
+    // 成本是可选展示项：失败不阻断页面，但留痕以便区分「没有数据」与「取不到」。
+    console.warn('[local-models] usage.cost 获取失败，成本区块留空', err)
+  }
 }
 async function runRecommend() {
   const currentSys = sys.value
@@ -627,6 +650,70 @@ async function download(id: string) {
     if (result.ok === false) throw new Error(result.error || 'models.local.download failed')
     await loadStatus()
   } catch (e) { error.value = e instanceof Error ? e.message : String(e) }
+}
+
+// ── 下载进度轮询（只在存在 downloading 条目时运行）──
+const DOWNLOAD_POLL_MS = 1000
+let downloadPollTimer: ReturnType<typeof setInterval> | null = null
+
+function hasActiveDownload(): boolean {
+  return (status.value?.managed ?? []).some(m => m.status === 'downloading')
+}
+function stopDownloadPoll(): void {
+  if (downloadPollTimer) {
+    clearInterval(downloadPollTimer)
+    downloadPollTimer = null
+  }
+}
+function startDownloadPoll(): void {
+  if (downloadPollTimer) return
+  downloadPollTimer = setInterval(() => {
+    // 后台标签页不轮询；断线时轮询只会把错误刷到界面上。
+    if (document.visibilityState !== 'visible' || !rpc.isConnected) return
+    if (!hasActiveDownload()) { stopDownloadPoll(); return }
+    void loadStatus()
+  }, DOWNLOAD_POLL_MS)
+}
+
+function managedOf(id: string): Managed | undefined {
+  return status.value?.managed?.find(m => m.id === id)
+}
+/** 字节数只按后端解析值展示；非数值一律占位符，不四舍五入猜测。 */
+function formatBytes(n: number | null | undefined): string {
+  if (typeof n !== 'number' || !Number.isFinite(n) || n < 0) return '—'
+  if (n < 1024) return `${Math.round(n)} B`
+  const units = ['KB', 'MB', 'GB', 'TB']
+  let value = n / 1024
+  let unit = 0
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024
+    unit += 1
+  }
+  return `${value.toFixed(1)} ${units[unit]}`
+}
+/** 下载中文案：有真实 percent/bytes 显示进度，否则退回「下载中」。 */
+function downloadLabel(id: string): string {
+  const m = managedOf(id)
+  if (!m || m.status !== 'downloading') return ''
+  const p = m.progress
+  if (
+    p
+    && typeof p.percent === 'number'
+    && typeof p.completed_bytes === 'number'
+    && typeof p.total_bytes === 'number'
+  ) {
+    return t('localModels.downloadProgress', {
+      percent: p.percent,
+      done: formatBytes(p.completed_bytes),
+      total: formatBytes(p.total_bytes),
+    })
+  }
+  return t('localModels.downloading')
+}
+function downloadError(id: string): string {
+  const m = managedOf(id)
+  if (!m || m.status === 'downloading') return ''
+  return typeof m.last_error === 'string' ? m.last_error : ''
 }
 async function deploy(id: string) {
   try {
@@ -664,7 +751,10 @@ async function loadFinetunes() {
   try {
     const r = await rpc.call<{ jobs: any[] }>('models.local.finetune.list', {})
     ftJobs.value = r.jobs ?? []
-  } catch { /* 可选 */ }
+  } catch (err) {
+    // 微调列表可选：失败时保持空列表，但留痕。
+    console.warn('[local-models] models.local.finetune.list 获取失败，微调列表留空', err)
+  }
 }
 async function startFinetune() {
   ftMsg.value = ''
@@ -742,9 +832,11 @@ function onOllamaVisibility(): void {
   if (document.visibilityState === 'visible') {
     // 与轮询同口径：未连上时探测只会拿到「连不上」，会把在线状态误刷成离线。
     if (rpc.isConnected) void loadOllamaLive()
+    if (hasActiveDownload()) void loadStatus()
     startOllamaProbe()
   } else {
     stopOllamaProbe()
+    stopDownloadPoll()
   }
 }
 
@@ -773,6 +865,7 @@ onUnmounted(() => {
   candidateUnsub?.()
   candidateUnsub = null
   stopOllamaProbe()
+  stopDownloadPoll()
   document.removeEventListener('visibilitychange', onOllamaVisibility)
 })
 </script>
@@ -798,7 +891,7 @@ onUnmounted(() => {
 .lm-readiness.is-started_unverified { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 42%, var(--hairline)); }
 .lm-readiness.is-unknown { color: var(--text-dim); }
 
-.lm-system { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-bottom: 22px; }
+.lm-system { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-bottom: var(--sp-5); }
 .lm-sys-card { background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); padding: 14px 16px; }
 .lm-sys-title { font-size: var(--fs-xs); font-weight: 700; margin-bottom: 10px; }
 .lm-sys-rows, .lm-cost-rows { display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-xs); }
@@ -830,6 +923,9 @@ onUnmounted(() => {
 .lm-pick__intent, .lm-entry__intent { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); padding: 1px 7px; border-radius: var(--radius-pill); font-size: var(--fs-2xs); font-weight: 600; }
 .lm-pick__meta, .lm-entry__meta { margin-top: 6px; font-size: var(--fs-2xs); color: var(--text-dim); display: flex; flex-wrap: wrap; gap: 8px; }
 .lm-pick__actions, .lm-entry__actions { margin-top: 10px; display: flex; gap: 6px; flex-wrap: wrap; }
+/* 下载进度：数字来自后端真实解析，等宽数字避免百分比跳动时布局抖动。 */
+.lm-download-progress { margin-top: 6px; font-size: var(--fs-2xs); color: var(--accent); font-variant-numeric: tabular-nums; }
+.lm-download-error { margin: 6px 0 0; font-size: var(--fs-2xs); color: var(--danger); line-height: 1.4; white-space: pre-wrap; word-break: break-word; max-height: 4.4em; overflow: hidden; }
 
 .lm-catalog { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
 .lm-gate { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }

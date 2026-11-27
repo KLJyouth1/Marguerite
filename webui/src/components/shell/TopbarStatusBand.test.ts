@@ -80,6 +80,28 @@ describe('TopbarStatusBand — 四件事与零信号', () => {
     expect(root.dataset.approvalCount).toBe('2')
   })
 
+  it('计数数字是独立节点（标签与数字可分别设字号/字色）', async () => {
+    const { el } = await mountBand({
+      runningCount: 2,
+      approvalCount: 3,
+      containerWidth: 1180,
+    })
+    await nextTick()
+    for (const [testid, expected] of [
+      ['status-band-running', '2'],
+      ['status-band-approvals', '3'],
+    ] as const) {
+      const num = el.querySelector<HTMLElement>(`[data-testid="${testid}"] .status-band__num`)
+      const label = el.querySelector<HTMLElement>(`[data-testid="${testid}"] .status-band__label`)
+      expect(num, `${testid} 应有 .status-band__num`).not.toBeNull()
+      expect(num!.textContent).toBe(expected)
+      expect(label!.textContent).not.toContain(expected)
+      // 标签紧挨数字，且标签本身不是空串（文案模板取 `{count}` 前半段）。
+      expect(num!.previousElementSibling).toBe(label)
+      expect((label!.textContent ?? '').trim().length).toBeGreaterThan(0)
+    }
+  })
+
   it('零信号：运行 0 / 审批 0 时不渲染空徽标', async () => {
     const { el } = await mountBand({ containerWidth: 1180 })
     await nextTick()

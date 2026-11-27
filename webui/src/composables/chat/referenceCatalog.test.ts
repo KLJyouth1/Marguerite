@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fetchReferenceCandidates, validateReferencesWithRpc, type ReferenceRpc } from './referenceCatalog'
+import {
+  fetchReferenceCandidates,
+  unavailableReferenceReasonKey,
+  validateReferencesWithRpc,
+  type ReferenceRpc,
+} from './referenceCatalog'
 import type { ContextRefItem } from './contextRefs'
 
 function rpcFixture() {
@@ -80,5 +85,52 @@ describe('referenceCatalog', () => {
       '产物不存在',
       '引用对象不存在或已移除',
     ])
+    // 后端只回 reason 的用例没有可映射的原因码，只能给通用人话；
+    // 本地判定出来的失效必须带稳定原因码，供界面映射成人话而不是直接拼 reason。
+    expect(restored.map(ref => ref.unavailableCode)).toEqual([
+      undefined,
+      undefined,
+      'reference_missing',
+    ])
+  })
+
+  it('tags every locally detected missing kind with a stable reason code', async () => {
+    const rpc = {
+      call: vi.fn(async (method: string) => {
+        if (method === 'artifacts.get') return { present: false }
+        if (method === 'mcp.servers.list') return { servers: [] }
+        if (method === 'plugins.coverage') return { plugins: [] }
+        if (method === 'sessions.preview') return { previews: [] }
+        if (method === 'context.references') return { groups: [] }
+        return {}
+      }),
+      isConnected: true,
+      waitForConnection: vi.fn().mockResolvedValue(undefined),
+    } as unknown as ReferenceRpc
+
+    const restored = await validateReferencesWithRpc(rpc, [
+      { kind: 'artifact', id: 'artifact:gone', label: 'gone.md' },
+      { kind: 'mcp', id: 'gone-mcp', label: 'gone-mcp' },
+      { kind: 'plugin', id: 'gone-plugin', label: 'gone-plugin' },
+      { kind: 'session', id: 'gone-session', label: 'gone-session' },
+      { kind: 'file', id: 'gone.ts', label: 'gone.ts' },
+    ])
+
+    expect(restored.map(ref => ref.unavailableCode)).toEqual([
+      'artifact_missing',
+      'mcp_missing',
+      'plugin_missing',
+      'session_missing',
+      'reference_missing',
+    ])
+  })
+
+  it('maps known unavailable codes to human copy and unknown ones to the generic line', () => {
+    expect(unavailableReferenceReasonKey('artifact_missing'))
+      .toBe('chat.references.unavailableCodes.artifactMissing')
+    expect(unavailableReferenceReasonKey('reference_missing'))
+      .toBe('chat.references.unavailableCodes.referenceMissing')
+    expect(unavailableReferenceReasonKey(undefined)).toBeNull()
+    expect(unavailableReferenceReasonKey('E_SKILL_GONE')).toBeNull()
   })
 })

@@ -17,6 +17,8 @@ export type PackPreviewKind =
   | 'audio'
   | 'slides'
   | 'sheet'
+  | 'sheets'
+  | 'doc'
   | 'plan'
   | 'none'
 
@@ -29,14 +31,19 @@ export interface PackParamField {
   required?: boolean
   /** `select` 的候选值（机器值，展示走 i18n key 或原值）。 */
   options?: string[]
-  /** i18n key：标签。 */
-  labelKey: string
+  /** i18n key：标签。与 `label` 二选一。 */
+  labelKey?: string
+  /** 直接给中文标签（当该参数只由专属面板渲染、不需要多语言时用）。 */
+  label?: string
 }
 
 /** 单个动作（同一能力包内的不同执行路径，例如切分/拼接/降噪）。 */
 export interface PackAction {
   id: string
-  labelKey: string
+  /** i18n key；与 `label` 二选一。 */
+  labelKey?: string
+  /** 直接给标签。用于「一种格式一个动作」这类无需翻译的枚举。 */
+  label?: string
   /** 该动作的默认参数（覆盖包级默认）。 */
   defaults?: Record<string, string | number>
   /** 是否会在磁盘产出文件（`false` 的动作只返回计划/诊断）。 */

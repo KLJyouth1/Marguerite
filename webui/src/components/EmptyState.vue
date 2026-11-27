@@ -84,4 +84,11 @@ const emit = defineEmits<{ action: [] }>()
   line-height: 1.6;
   color: var(--text-muted);
 }
+
+@media (max-width: 767.98px) {
+  /* 空态唯一的下一步动作在 390 宽下补到 44（I3/#26）。 */
+  .empty-panel .btn {
+    min-height: 44px;
+  }
+}
 </style>

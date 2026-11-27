@@ -5,7 +5,7 @@
         <template v-if="searchText">{{ t('cronSkills.list.matchingSchedules') }} <span class="cron-jobs__count">{{ t('cronSkills.list.countOf', { n: jobs.length, total: totalJobs }) }}</span></template>
         <template v-else>{{ t('cronSkills.list.allSchedules') }} <span class="cron-jobs__count">{{ jobs.length }}</span></template>
       </h3>
-      <div class="control-segmented" role="tablist" :aria-label="t('cronSkills.list.viewMode')">
+      <div v-roving-tabs class="control-segmented" role="tablist" :aria-label="t('cronSkills.list.viewMode')">
         <button class="control-segmented__btn" :class="{ 'is-active': viewMode === 'cards' }" role="tab" @click="emit('update:viewMode', 'cards')">{{ t('cronSkills.list.cards') }}</button>
         <button class="control-segmented__btn" :class="{ 'is-active': viewMode === 'table' }" role="tab" @click="emit('update:viewMode', 'table')">{{ t('cronSkills.list.table') }}</button>
       </div>
@@ -36,7 +36,7 @@
             @change="emit('toggle-selection', job.id)"
           >
           <span class="cron-card__dot" :class="dotClass(job)" />
-          <button type="button" class="cron-card__name" :title="t('cronSkills.list.showRunHistory')" @click="emit('select', job.id)">
+          <button type="button" class="cron-card__name" :title="`${displayJobName(job)} · ${t('cronSkills.list.showRunHistory')}`" @click="emit('select', job.id)">
             {{ displayJobName(job) }}
           </button>
         </header>
@@ -89,7 +89,7 @@
         <tbody>
           <tr v-for="job in jobs" :key="job.id" :class="{ 'is-selected': selectedId === job.id, 'is-imminent': isImminent(job, now) }" :data-cron-row="job.id">
             <td v-if="bulkMode" class="cron-table__check"><input class="cron-bulk-check" type="checkbox" :checked="selectedJobIds.has(job.id)" :aria-label="t('cronSkills.list.selectJob', { name: displayJobName(job) })" @change="emit('toggle-selection', job.id)"></td>
-            <td class="cron-table__task"><div class="cron-table__task-content"><span class="cron-card__dot" :class="dotClass(job)" /><button class="cron-link" @click="emit('select', job.id)">{{ displayJobName(job) }}</button></div></td>
+            <td class="cron-table__task"><div class="cron-table__task-content"><span class="cron-card__dot" :class="dotClass(job)" /><button class="cron-link" @click="emit('select', job.id)" :title="displayJobName(job)">{{ displayJobName(job) }}</button></div></td>
             <td class="cron-table__schedule"><div class="cron-table__schedule-content"><Icon name="clock" :size="14" /><span>{{ explainCron(job.expression || '') || job.expression || job.schedule || '—' }}</span></div></td>
             <td class="cron-table__workspace" :class="{ 'is-unavailable': workspaceUnavailable(job) }">
               <Icon name="folder" :size="14" />
@@ -112,6 +112,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { vRovingTabs } from '@/directives/rovingTabs'
 import { useI18n } from 'vue-i18n'
 import { localizedCronJobName } from '@/utils/cron/templateNames'
 import Icon from '@/components/Icon.vue'

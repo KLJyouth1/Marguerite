@@ -32,7 +32,7 @@ export interface ArtifactPreviewOptions {
   fullSize?: boolean
   /** Per-attempt timeout in ms. */
   timeoutMs?: number
-  /** Max automatic-eligible retries (manual retry always allowed afterwards). */
+  /** 前 N 次**手动**重试使用退避；超出后点重试立即执行（本组件不做自动重试）。 */
   maxRetries?: number
   /** Maximum response bytes retained for a preview. Omit for no size cap. */
   maxBytes?: number
@@ -237,8 +237,7 @@ export function createArtifactPreview(options: ArtifactPreviewOptions): Artifact
     if (retryTimer !== null) window.clearTimeout(retryTimer)
     attempt += 1
     const eligible = attempt <= maxRetries
-    // Gentle backoff for auto-eligible retries; manual retries beyond the cap
-    // fire immediately so the user is never blocked.
+    // 预算内的手动重试给一点退避；超出预算后立即执行，避免按钮看起来没反应。
     const delay = eligible ? Math.min(2000, 300 * attempt) : 0
     state.value = 'loading'
     errorCode.value = null

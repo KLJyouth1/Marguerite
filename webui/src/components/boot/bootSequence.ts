@@ -36,9 +36,17 @@ export const BOOT_NODES: BootNode[] = [
 // each line tells the user the shell is genuinely walking through subsystems,
 // at the ~120-260ms staggered log cadence. This is presentation timing, NOT
 // gateway readiness truth — the `ready` gate still only opens on its own hold.
+//
+// 端口不写死：控制台由网关自己托管，`location.port` 才是用户此刻连着的那一个。
+// 此前固定成 `:18790`，一旦网关以非默认端口起（CLI 的 `gateway --port`）就在说谎。
+const gatewayEndpoint =
+  typeof window !== 'undefined' && window.location && window.location.port
+    ? `gateway :${window.location.port} attached`
+    : 'gateway attached'
+
 export const BOOT_LOG: BootLogLine[] = [
   { id: 'l1', text: 'BOOT 01/06 · dual-engine core online', delayMs: 120 },
-  { id: 'l2', text: 'BOOT 02/06 · gateway :18790 attached', delayMs: 380 },
+  { id: 'l2', text: `BOOT 02/06 · ${gatewayEndpoint}`, delayMs: 380 },
   { id: 'l3', text: 'BOOT 03/06 · agent fleet + subagents linked', delayMs: 640 },
   { id: 'l4', text: 'BOOT 04/06 · tool runtime attached · token-efficient path', delayMs: 900 },
   { id: 'l5', text: 'BOOT 05/06 · memory · retrieval · knowledge warm', delayMs: 1160 },

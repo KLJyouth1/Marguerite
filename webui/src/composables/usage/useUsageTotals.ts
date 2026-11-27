@@ -122,9 +122,25 @@ export function useUsageTotals(options: {
 
   const cacheHitRateHint = computed(() => {
     if (cacheHitRatePct.value == null) return t('usageLogs.cache.hitRateUnavailable')
+    const cached = Number(usageTotals.value.cacheRead) || 0
+    const prompt = Number(usageTotals.value.input) || 0
+    // 汇总层只有两个总量，无法按行分辨台账代次：cached > prompt 时只能整体走
+    // 旧口径分支（分母补上命中部分），这在混合两代台账时是近似值。
+    const denominator = cached > prompt
+      ? t('usageLogs.cache.denominatorPromptPlusCached', {
+          prompt: prompt.toLocaleString(),
+          cached: cached.toLocaleString(),
+        })
+      : t('usageLogs.cache.denominatorPrompt', { prompt: prompt.toLocaleString() })
+    if (options.serverTotals?.value) {
+      return t('usageLogs.cache.hitRateEstimatedHint', {
+        cached: cached.toLocaleString(),
+        denominator,
+      })
+    }
     return t('usageLogs.cache.hitRateHint', {
-      cached: usageTotals.value.cacheRead.toLocaleString(),
-      prompt: usageTotals.value.input.toLocaleString(),
+      cached: cached.toLocaleString(),
+      prompt: prompt.toLocaleString(),
     })
   })
 

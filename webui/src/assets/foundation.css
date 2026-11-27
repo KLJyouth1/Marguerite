@@ -85,18 +85,29 @@
   --font-sans: var(--font-sans-default);
   --font-display: var(--font-display-default);
   --font-mono: "SFMono-Regular", ui-monospace, "Cascadia Code", "IBM Plex Mono", Menlo, "PingFang SC", "Hiragino Sans", "Microsoft YaHei", "Yu Gothic", monospace;
-  --fs-2xs: 0.6875rem;  /* 11px — secondary floor (was an undefined token with 11px fallback) */
-  --fs-xs: 0.75rem;    /* 12px — body floor */
-  --fs-sm: 0.875rem;    /* 14px (was 13) */
-  --fs-md: 1rem;        /* 16px (was 15) */
-  --fs-lg: 1.1875rem;   /* 19px (was 18) */
-  --fs-xl: 1.625rem;    /* 26px (was 24) */
+  /* 字号阶梯：6 级（12 / 14 / 16 / 19 / 26 / 32），相邻比值 1.17 / 1.14 /
+     1.19 / 1.37 / 1.23。旧版的 11px 与 13px 不再是独立一级 —— 11px 低于
+     "功能文字 ≥12px" 的地板，13px 与 12px 同屏只差 1px 又无法靠字重区分
+     （aesthetic playbook A1/#1、A2/#2）。两个语义名保留：--fs-2xs 仍表示
+     "次级标签"、--fs-table 仍表示"密集表格正文"，取值统一落到 --fs-xs，
+     调用点无需改写，渲染值只有 6 个。 */
+  --fs-xs: 0.75rem;    /* 12px — body floor, labels, dense tables */
+  --fs-2xs: var(--fs-xs);
+  --fs-table: var(--fs-xs);
+  --fs-sm: 0.875rem;    /* 14px */
+  --fs-md: 1rem;        /* 16px — prose floor */
+  --fs-lg: 1.1875rem;   /* 19px */
+  --fs-xl: 1.625rem;    /* 26px */
+  --fs-2xl: 2rem;       /* 32px — page title / display numeral */
 
   /* Platform brand marks — characteristic colors for the channel monogram
      tiles (NOT vendor logos; see ChannelBrandMark.vue). Theme-invariant:
      a brand's color does not change with the console theme, and the tile
      text stays white on every ground. */
   --brand-mark-fg: #ffffff;
+  /* 媒体缩略图上的固定高对比文字；不随浅/深主题翻转。 */
+  --media-ink: #ffffff;
+  --media-shadow: #000000;
   --brand-dingtalk: #2d7ff9;
   --brand-discord: #5865f2;
   --brand-feishu: #3370ff;
@@ -131,18 +142,44 @@
   --radius-full: 999px;
   --radius-control: var(--radius-md);   /* buttons, inputs, menus, segmented */
   --radius-card: var(--radius-lg);      /* cards, stats, standing panels */
+  --radius-msg: var(--radius-card);     /* chat message-level content cards (code/turn/receipt/timeline) */
   --radius-panel: var(--radius-xl);     /* full-bleed panels, sheets, drawers */
   --radius-modal: var(--radius-2xl);    /* modals, dialogs, the chat composer */
   --radius-pill: var(--radius-full);    /* pills, toggles, avatars, filter chips */
 
-  /* Spacing */
+  /* Spacing — 4px grid. 旧版 --sp-4=18 / --sp-6=30 落在栅格外（aesthetic
+     playbook B1/#9）；改为 16 / 32 后与 4·8·12·16·24·32·40 同一阶梯，组件
+     内外边距不再出现"内 18 外 24"这种半档漂移。 */
   --sp-1: 4px;
   --sp-2: 8px;
   --sp-3: 12px;
-  --sp-4: 18px;
+  --sp-4: 16px;
   --sp-5: 24px;
-  --sp-6: 30px;
+  --sp-6: 32px;
   --sp-8: 40px;
+
+  /* ── Theme differentiation axes (2026-11-12) ──────────────────────────────
+     12 个主题共用同一套组件骨架时，只换配色会被读成「主题没变」。下面四组
+     令牌 + 一条占屏上限是主题之间**可测**的差异轴，取值表在
+     src/themes/differentiation.json，每个主题在自己的 tokens.css 里声明，
+     scripts/check-theme-differentiation.mjs 逐项比对。这里的默认值 = 基准档
+     （density standard / 走线 / steady 动效），供未声明这些令牌的 expressive
+     skin 与 :root 兜底，不代表任何具体主题。 */
+  /* 密度：卡片内边距 / 网格与列表间距 / 设置行高 / 正文行高。
+     2026-11-15 封版：pad 12/12/16/20/24、gap 4/8/12/16/20、row 28/32/36/40/44
+     全部落在 4px 栅格（lh 是无单位倍数）。下面的兜底 = 标准档（0 standard）。 */
+  --density-pad: 16px;
+  --density-gap: 12px;
+  --density-row: 36px;
+  --density-lh: 1.5;
+  /* 边影策略：走线（border）/ 走影（shadow）/ 纯色分层（两者都空） */
+  --edge-card-border: var(--border);
+  --edge-card-shadow: none;
+  /* 表单字段的静息描边。默认 transparent 沿用「填充面承载层级、描边留给焦点」
+     的控制语言；需要可辨识边界（WCAG 1.4.11 3:1）的高密度表单在组件内覆写。 */
+  --field-border: transparent;
+  /* 强调色占屏上限（百分比数字，不是长度）：由运行时审计脚本实测比对 */
+  --accent-area-max: 6;
 
   /* Mobile shell */
   --mobile-tabbar-h: 56px;
@@ -197,15 +234,12 @@
      Themes override these on `.chat`; no #app specificity and no !important. */
   --composer-bg: var(--bg-surface);
   --composer-bg-focus: var(--bg-surface);
-  --composer-bg-floating: color-mix(in srgb, var(--bg-surface) 72%, transparent);
-  --composer-bg-floating-focus: color-mix(in srgb, var(--bg-surface) 85%, transparent);
   --composer-bg-docked: var(--bg-surface);
   --composer-border: var(--border-strong);
   --composer-border-focus: color-mix(in srgb, var(--text) 18%, transparent);
   --composer-radius: var(--radius-modal);
   --composer-shadow: var(--shadow-xs);
   --composer-shadow-focus: var(--shadow-xs);
-  --composer-shadow-floating: var(--shadow-lg);
   --composer-blur: 16px;
   --composer-saturate: 140%;
   --composer-min-height: 128px;
@@ -240,7 +274,9 @@
   --focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 40%, transparent);
   --focus-ring-inset: inset 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent);
   --focus-ring-offset: 2px;
-  --state-disabled-opacity: 0.5;
+  /* 0.5 时禁用文字只有 2.03–2.68:1（浅底，实测）；0.75 后 text-muted ≥3.4、
+     text-dim ≥3.0（12 主题最小值），仍与可用态有明显落差。 */
+  --state-disabled-opacity: 0.75;
 
   /* Atmospheric grain */
   --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.55 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");

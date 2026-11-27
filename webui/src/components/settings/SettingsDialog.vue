@@ -39,7 +39,7 @@
             <Icon name="x" :size="12" />
           </button>
         </div>
-        <nav ref="railRef" class="settings-rail" role="tablist" :aria-label="t('settings.dialog.sections')" :aria-orientation="railOrientation">
+        <nav ref="railRef" v-roving-tabs class="settings-rail" role="tablist" :aria-label="t('settings.dialog.sections')" :aria-orientation="railOrientation">
           <template v-for="(s, i) in filteredSections" :key="s.id">
             <!-- Presentational group eyebrow: labels the rail without adding a
                  tab stop. Rendered when the group changes so each bin is headed
@@ -307,6 +307,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { vRovingTabs } from '@/directives/rovingTabs'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'

@@ -1,4 +1,5 @@
 import { readonly, shallowRef } from 'vue'
+import { forgetDraftSessionKeyForAgent } from '@/utils/chat/draftSessionKey'
 
 export interface FreshTaskDraftRequest {
   id: number
@@ -19,6 +20,9 @@ let nextRequestId = 0
  */
 export function useFreshTaskDraft() {
   function requestFreshTask(agentId = 'main', workspaceId?: string | null) {
+    // An explicit new task must not resurrect the Agent's previous provisional
+    // draft when the chat view mounts later (the request signal is not replayed).
+    forgetDraftSessionKeyForAgent(agentId || 'main')
     request.value = {
       id: ++nextRequestId,
       agentId: agentId || 'main',

@@ -554,7 +554,7 @@ function resetLabel(capabilityId: CapabilityId): string {
 <style scoped>
 .setup-capabilities {
   display: grid;
-  gap: 12px;
+  gap: var(--sp-3);
 }
 
 .setup-capabilities__intro {
@@ -581,8 +581,8 @@ function resetLabel(capabilityId: CapabilityId): string {
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   width: 100%;
-  gap: 12px;
-  padding: 17px 18px;
+  gap: var(--sp-3);
+  padding: 17px var(--sp-4);
   border: 0;
   color: inherit;
   background: transparent;
@@ -614,7 +614,7 @@ function resetLabel(capabilityId: CapabilityId): string {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 
 .capability-card__static-summary {
@@ -645,7 +645,7 @@ function resetLabel(capabilityId: CapabilityId): string {
 }
 
 .capability-card__panel {
-  padding: 0 18px 16px;
+  padding: 0 var(--sp-4) 16px;
   border-top: 1px solid var(--border);
 }
 
@@ -679,8 +679,8 @@ function resetLabel(capabilityId: CapabilityId): string {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  margin-top: 12px;
+  gap: var(--sp-4);
+  margin-top: var(--sp-3);
   padding: 12px 14px;
   background: color-mix(in srgb, var(--accent) 6%, var(--bg-elevated));
 }
@@ -689,7 +689,7 @@ function resetLabel(capabilityId: CapabilityId): string {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-1);
   color: var(--text-muted);
   font-size: var(--fs-xs);
   line-height: 1.45;
@@ -699,7 +699,7 @@ function resetLabel(capabilityId: CapabilityId): string {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 
 .capability-card__recommendation-title-row strong {
@@ -711,7 +711,7 @@ function resetLabel(capabilityId: CapabilityId): string {
   display: flex;
   align-items: center;
   flex: 0 0 auto;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 
 .capability-card__model-input {
@@ -723,7 +723,7 @@ function resetLabel(capabilityId: CapabilityId): string {
   display: grid;
   width: min(100%, 360px);
   max-width: 360px;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 
 .capability-card__credential-source {
@@ -807,7 +807,7 @@ function resetLabel(capabilityId: CapabilityId): string {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--sp-4);
   margin-top: 14px;
   padding: 12px 14px;
   border-radius: var(--radius-md);
@@ -819,7 +819,7 @@ function resetLabel(capabilityId: CapabilityId): string {
 .capability-card__builtin {
   align-items: flex-start;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 
 .capability-card__builtin strong,
@@ -838,7 +838,7 @@ function resetLabel(capabilityId: CapabilityId): string {
 .capability-card__actions {
   display: flex;
   justify-content: flex-end;
-  padding-top: 12px;
+  padding-top: var(--sp-3);
 }
 
 .btn--danger-ghost {

@@ -11,6 +11,7 @@ import { createI18n } from 'vue-i18n'
 import { createPinia } from 'pinia'
 
 const rpcCall = vi.fn()
+const llm = vi.hoisted(() => ({ rows: [] as Array<Record<string, unknown>> }))
 
 vi.mock('@/stores/rpc', () => ({
   useRpcStore: () => ({
@@ -19,6 +20,17 @@ vi.mock('@/stores/rpc', () => ({
     on: () => () => {},
   }),
 }))
+
+vi.mock('@/composables/useLlmProfiles', async () => {
+  const { ref } = await import('vue')
+  return {
+    useLlmProfiles: () => ({
+      rows: ref(llm.rows),
+      active: ref({ provider: '', model: '', baseUrl: '' }),
+      load: vi.fn(),
+    }),
+  }
+})
 
 import ChatModelPicker from '@/components/chat/ChatModelPicker.vue'
 
@@ -69,6 +81,7 @@ afterEach(() => {
   app = null
   document.body.innerHTML = ''
   rpcCall.mockReset()
+  llm.rows = []
 })
 
 async function mountPicker() {
@@ -173,5 +186,33 @@ describe('ChatModelPicker 自定义端点：协议决定 provider id 与 wireApi
 
     const alert = el.querySelector('.model-picker__error')
     expect(alert?.textContent).toContain('baseUrl 不可达')
+  })
+
+  // RPC 诚实性：`onboarding.llmProfile.activate` 以 resolve 形式回 { ok:false } 时，
+  // 旧实现只看有没有抛异常，于是失败被当成成功：面板关掉、行标成激活，用户以为切成功了。
+  it('激活回 ok:false 时展示后端错误，且不把失败当成功关掉面板', async () => {
+    llm.rows = [{
+      id: 'p1',
+      provider: 'openai',
+      model: 'gpt-x',
+      label: 'Cloud X',
+      kind: 'cloud',
+      active: false,
+    }]
+    rpcCall.mockResolvedValue({ ok: false, error: 'activate boom', code: 'LLM_ACTIVATE_FAILED' })
+    const el = await mountPicker()
+    const trigger = el.querySelector('.model-picker__trigger') as HTMLButtonElement
+    trigger.click()
+    await flush()
+    const row = el.querySelector('.model-picker__row') as HTMLButtonElement
+    expect(row, '档案行必须渲染').not.toBeNull()
+    row.click()
+    await flush()
+
+    const alert = el.querySelector('.model-picker__error')
+    expect(alert?.textContent).toContain('activate boom')
+    // 失败时关闭面板 = 把失败伪装成「已切换」。
+    expect(el.querySelector('.model-picker__panel')).not.toBeNull()
+    expect(row.classList.contains('is-active')).toBe(false)
   })
 })

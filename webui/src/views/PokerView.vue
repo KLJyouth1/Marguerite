@@ -84,7 +84,7 @@
           <button class="btn btn--primary" :disabled="busy || toCall <= 0" @click="act('call')">{{ t('poker.action.call', { amount: toCall }) }}</button>
           <input v-model="raiseTo" class="poker-input poker-input--raise" :placeholder="t('poker.action.raiseTo', { amount: room.street_high + room.min_raise })" />
           <button class="btn btn--primary" :disabled="busy || !raiseTo" @click="act('raise', Number(raiseTo))">{{ t('poker.action.raise') }}</button>
-          <button class="btn btn--secondary" :disabled="busy" @click="act('all_in')">{{ t('poker.action.allIn') }}</button>
+          <button class="btn" :disabled="busy" @click="act('all_in')">{{ t('poker.action.allIn') }}</button>
         </template>
         <div v-else class="poker-waiting">{{ t('poker.waiting', { name: currentName }) }}</div>
       </section>

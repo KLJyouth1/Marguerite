@@ -8,6 +8,14 @@ import {
   type PackIntentMatch,
 } from './intents'
 import type { CapabilityPack } from './schema'
+import {
+  OfficeApiError,
+  buildSpec,
+  loadSample,
+  officeApi,
+  toPackResult,
+  type OfficeFormat,
+} from './office'
 
 /** 一次「为什么选这个包」的可解释记录。 */
 export interface PackSelectionRecord {
@@ -52,6 +60,12 @@ export interface PackRunResult {
   files: PackFile[]
   preview: PackPreview
   error?: string
+  /** 可执行的修复建议（例如「图片路径不存在，改成真实路径」）。 */
+  remedy?: string
+  /** 生成过程中的告警（字体回退、主题未回写等），不阻断交付但要显示。 */
+  warnings?: string[]
+  /** 办公文档专属读数（页数/表数/耗时/公式数），由 office 执行器回填。 */
+  office?: import('./office').OfficeGenerateResult
   blockers?: Array<{ missing: string; reasonKey: string }>
 }
 
@@ -274,6 +288,42 @@ export function useCapabilityPacks() {
       state.value.result = result
       state.value.status = 'done'
       return result
+    }
+
+    // 办公文档包：走 `/api/office/*`（pyengine 侧真生成 docx/pptx/xlsx），
+    // 不走 packs.execute —— 那条 RPC 目前没有办公执行器。
+    if (pack.id === 'office-docs') {
+      const action = state.value.activeActionId as OfficeFormat
+      try {
+        const sample = await loadSample(String(state.value.params.template || 'formal-report'), action)
+        const spec = buildSpec(action, state.value.params, sample)
+        spec.sessionKey = options.sessionKey || ''
+        spec.projectPath = options.projectPath || ''
+        const payload = await officeApi.generate({ ...spec })
+        const result = toPackResult(payload, action)
+        state.value.result = result
+        state.value.status = 'done'
+        return result
+      } catch (error: unknown) {
+        const apiError = error instanceof OfficeApiError ? error : null
+        const body = apiError?.body
+        const message = body?.error || (error instanceof Error ? error.message : String(error))
+        const result: PackRunResult = {
+          ok: false,
+          code: body?.code || 'OFFICE_GENERATE_FAILED',
+          packId: pack.id,
+          action,
+          files: [],
+          preview: { kind: 'none' },
+          error: message,
+          remedy: body?.remedy || '确认侧车（pyengine 网关）在运行，再重试',
+          warnings: [],
+        }
+        state.value.result = result
+        state.value.status = 'failed'
+        state.value.error = message
+        return result
+      }
     }
 
     try {

@@ -148,6 +148,15 @@ export function useChatProjectController(
   // 并允许用户显式选择「使用默认工作区」继续（按会话记忆，切会话即失效）。
   const workspaceGateOpen = ref(false)
   const defaultWorkspaceAllowedFor = ref('')
+  /**
+   * 「使用默认工作区」的一次性放行。
+   *
+   * 为什么需要它：草稿→真实会话的 `sessionKey` 会在「选完工作区」与「自动重发」之间变化，
+   * 按 key 记忆的 `defaultWorkspaceAllowedFor` 随即失配 —— 用户明明点了「使用默认工作区」，
+   * 自动重发仍被判 `workspace-required`，同一提示连弹多次（2026-11-17 真机复现）。
+   * 一次性放行把「用户刚刚回答过这个问题」带到下一次校验，用完即焚，不影响其它会话。
+   */
+  const defaultWorkspaceAllowOnce = ref(false)
 
   /* ── Project picker ──────────────────────────────────────────────── */
 
@@ -166,6 +175,7 @@ export function useChatProjectController(
   /** 用户在门禁里明确选择「使用默认/临时工作区」：本会话后续发送不再拦截。 */
   function allowDefaultWorkspaceForSend() {
     defaultWorkspaceAllowedFor.value = sessionKey.value
+    defaultWorkspaceAllowOnce.value = true
     workspaceGateOpen.value = false
     projectPickerOpen.value = false
   }
@@ -189,6 +199,15 @@ export function useChatProjectController(
       if (!workspace) return
       // 打开成功才记住：失败/取消不写入任何信任记录。
       rememberTrustedProjectPath(path)
+      // 立即把当前会话的 workspace 快照指向新目录：草稿在发出首条消息前，
+      // 右栏（FileExplorerPanel）读的是 activeWorkspace.path —— 不同步就会继续
+      // 显示旧 root / AppData。已有绑定走刷新（不新建会话），无绑定按草稿挂载。
+      const snapshot = activeSnapshot(workspace)
+      if (activeProjectWorkspace.boundWorkspaceId.value) {
+        activeProjectWorkspace.applyWorkspaceRefresh(snapshot)
+      } else {
+        activeProjectWorkspace.beginProjectDraft(snapshot)
+      }
       freshTaskDraft.requestFreshTask(draftAgentId(), workspace.id)
       goToDraft({
         agentId: draftAgentId(),
@@ -241,6 +260,12 @@ export function useChatProjectController(
       }
       if (!workspaceId) {
         if (defaultWorkspaceAllowedFor.value === key) return null
+        if (defaultWorkspaceAllowOnce.value) {
+          // 用户刚点过「使用默认工作区」，但会话键已切换：放行这一次。
+          defaultWorkspaceAllowOnce.value = false
+          defaultWorkspaceAllowedFor.value = ''
+          return null
+        }
         if (rpc.canChooseProject) {
           // 第一次发送就打开选择器，避免用户在不知情的情况下把文件写进
           // 应用数据目录；关闭选择器不会自动放行，必须显式点「使用默认工作区」。
@@ -252,6 +277,10 @@ export function useChatProjectController(
       }
       if (defaultWorkspaceAllowedFor.value === key) {
         defaultWorkspaceAllowedFor.value = ''
+      }
+      // 真绑定了工作区：一次性放行已经完成使命，不能留到下一次会话。
+      if (defaultWorkspaceAllowOnce.value) {
+        defaultWorkspaceAllowOnce.value = false
       }
       if (!rpc.canManageProjectWorkspaces) {
         return activeWorkspaceSendBlockedReason.value

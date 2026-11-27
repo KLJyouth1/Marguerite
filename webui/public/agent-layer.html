@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Marguerite · Agent Layer</title>
+  <link rel="stylesheet" href="./agent-layer.css" />
+  <!-- 全屏合成指针 + 象限边缘光。窗口必须透明且点击穿透（由 Tauri 壳与本页共同保证）。 -->
+</head>
+<body data-role="pointers">
+  <div id="edge-glow" class="edge-glow" aria-hidden="true"></div>
+  <div id="corner-glow" class="corner-glow" aria-hidden="true"></div>
+  <div id="pointer-layer" class="pointer-layer" aria-hidden="true">
+    <canvas id="link-canvas"></canvas>
+    <canvas id="trail-canvas"></canvas>
+  </div>
+  <div id="layer-hint" class="layer-hint" aria-hidden="true"></div>
+  <script src="./agent-layer.js"></script>
+</body>
+</html>

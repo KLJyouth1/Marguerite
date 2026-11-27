@@ -14,21 +14,41 @@ import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
 import { useChatRouteFeedback } from '@/composables/chat/useChatRouteFeedback'
+import {
+  personaDescription,
+  personaName,
+  type LocalisedPersonaText,
+} from '@/composables/chat/personaDisplayName'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const router = useRouter()
 const { activePersona } = useChatRouteFeedback()
+
+/**
+ * 人格名与简介是核心侧的中文数据。中文界面原样显示；其他语言下用语言包里的译名，
+ * 没有译名的就退回「智能体 + 标识」，不让中文原样露在英文界面上。
+ */
+function textFor(text: LocalisedPersonaText): string {
+  switch (text.kind) {
+    case 'raw': return text.value
+    case 'main-name': return t('chat.persona.mainName')
+    case 'main-description': return t('chat.persona.mainDescription')
+    case 'fallback-name': return t('chat.persona.agentFallback', { id: text.id })
+    case 'hidden': return ''
+  }
+}
 
 const label = computed(() => {
   const persona = activePersona.value
   if (!persona) return ''
   const key = persona.agentId === 'main' ? 'chat.persona.currentMain' : 'chat.persona.current'
-  return t(key, { name: persona.name })
+  return t(key, { name: textFor(personaName(persona, String(locale.value))) })
 })
 const tooltip = computed(() => {
   const persona = activePersona.value
   if (!persona) return ''
-  return [persona.description, persona.agentId].filter(Boolean).join(' · ')
+  const description = textFor(personaDescription(persona, String(locale.value)))
+  return [description, persona.agentId].filter(Boolean).join(' · ')
 })
 
 function openAgents() {

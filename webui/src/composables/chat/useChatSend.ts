@@ -191,8 +191,10 @@ export function decideSendResponseSession(input: {
   return { action: 'persist', responseSessionKey }
 }
 
+import { errorDetail } from '@/lib/describeError'
+
 function errorMessage(err: unknown): string {
-  return err instanceof Error ? err.message : String(err)
+  return errorDetail(err)
 }
 
 function errorCode(err: unknown): string | undefined {
@@ -332,7 +334,7 @@ function matchesRecoveredDraft(
  * 2. 新任务（`intent === 'new_chat'`）→ 用草稿的 pending 绑定。
  * 3. 其它轮 → 用会话已绑定的 boundWorkspaceId（自愈：首轮漏绑后，下一条消息补上）。
  *
- * 旧实现只在第 2 条生效，于是首轮错过绑定的会话永远停在「未绑定项目」，
+ * 只在第 2 条生效，于是首轮错过绑定的会话永远停在「未绑定项目」，
  * 智能体只能看到应用数据目录（真机 2026-10-24）。
  */
 export function resolveSendWorkspaceId(input: {
@@ -631,17 +633,21 @@ export function useChatSend(options: UseChatSendOptions) {
       && !responseHandoffBlocksCurrentSession()
   }
 
-  async function refreshedActiveProjectBlocksSend(): Promise<boolean> {
-    if (activeProjectPreflightToken) return true
+  async function refreshedActiveProjectBlocksSend(): Promise<string | null> {
+    if (activeProjectPreflightToken) return 'preflight-in-flight'
     const token = Symbol('active-project-preflight')
     activeProjectPreflightToken = token
     const requestSessionKey = options.sessionKey.value
     try {
       const reason = await options.validateActiveProjectBeforeSend?.()
-      if (options.sessionKey.value !== requestSessionKey) return true
-      return Boolean(reason)
-    } catch {
-      return true
+      if (options.sessionKey.value !== requestSessionKey) return 'session-changed'
+      return reason || null
+    } catch (error) {
+      // 这里以前只回一个 true，调用方于是静默 return —— 网络/超时异常也变成
+      // 「点了没反应」。返回可读原因，让调用方至少能告诉用户为什么没发出去。
+      // 上报方式：调用方按 blockedReason 弹 toast（同屏说明），这里再留一条控制台诊断。
+      console.warn('[chat.send] active-project preflight failed', error)
+      return 'preflight-failed'
     } finally {
       if (activeProjectPreflightToken === token) {
         activeProjectPreflightToken = null
@@ -1304,6 +1310,22 @@ export function useChatSend(options: UseChatSendOptions) {
       return
     }
 
+    // 上传失败的附件不会进 `isSendableAttachment`，否则会在 dispatchSend 里被静默
+    // 过滤掉：输入框里明明有文件、模型却只收到文字（真机缺陷）。这里阻断发送，
+    // 让用户先重试/移除，而不是发出一条「看起来带了附件」的消息。
+    const failedAttachments = options.pendingAttachments.value.filter(
+      attachment => attachment.kind === 'failed',
+    )
+    if (failedAttachments.length > 0) {
+      pushToast(
+        i18n.global.t('chat.toast.attachmentFailedBlocking', {
+          names: failedAttachments.map(attachment => attachment.name).join('、'),
+        }),
+        { tone: 'danger', duration: 10_000 },
+      )
+      return
+    }
+
     if (!bypassSlashCommand && text.startsWith('//')) {
       isLiteralSlash = true
       text = text.slice(1)
@@ -1317,7 +1339,23 @@ export function useChatSend(options: UseChatSendOptions) {
       // all preserve the exact draft until live subscription recovery succeeds.
       if (options.sendBlockedReason?.value) return
       if (options.validateActiveProjectBeforeSend) {
-        if (await refreshedActiveProjectBlocksSend()) return
+        const blockedReason = await refreshedActiveProjectBlocksSend()
+        if (blockedReason) {
+          // 2026-11-17 真机判定（docs/audit/2026-11-17-send-path-verdict.md）：
+          // 未绑定工作区时点 Send 只会弹出项目选择器；用户 Esc 关掉后，这次点击
+          // 就无声消失（不发帧、不清草稿、无 toast）。这里补一条与输入框同屏的说明，
+          // 草稿照旧保留，让「为什么没发出去」永远有着落。
+          pushToast(
+            i18n.global.t(
+              blockedReason === 'workspace-required'
+                ? 'chat.toast.workspaceRequiredBeforeSend'
+                : 'chat.toast.sendBlockedPreflight',
+              { reason: blockedReason },
+            ),
+            { tone: 'info' },
+          )
+          return
+        }
       }
       if (options.sessionKey.value !== requestSessionKey) return
       if (options.sendBlockedReason?.value) return

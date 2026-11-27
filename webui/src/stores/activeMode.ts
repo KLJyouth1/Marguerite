@@ -19,6 +19,7 @@
 // Pinia 的 store 挂在 app 级实例上，跨 chunk 天然共享。
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
+import type { AppNotice } from '@/utils/modeNotice'
 
 export interface ModePayload {
   kind?: string
@@ -26,6 +27,13 @@ export interface ModePayload {
   label?: string
   userMode?: UserModeInfo
   userModes?: UserModeInfo[]
+  /**
+   * 别名类提示（`mode.switch` 回包 / `mode.changed` 事件顶层同挂该字段）。
+   *
+   * 结构与渲染规则都在 `@/utils/modeNotice`：它同样被 `run_started.notice`
+   * 复用，两个 carrier 共用一个结构体，不造两个长得像的类型。
+   */
+  notice?: AppNotice
 }
 
 /** 单个 3×3 用户模式格位（强度 × 工作态）。 */
@@ -171,6 +179,12 @@ export const useActiveModeStore = defineStore('activeMode', () => {
    * different chunk than the call sites — reads the same value.
    */
   const switchError = ref<string | null>(null)
+  /**
+   * 最近一次模式切换附带的**告知**（别名迁移等），与 `switchError` 严格分开：
+   * 错误态是「失败了」，notice 是「成功了，但你该知道这件事」。混用会让用户把
+   * 一次正常切换看成报错。同样放在 store 里，跨 chunk 读取一致。
+   */
+  const switchNotice = ref<AppNotice | null>(null)
   /** True while a `mode.switch` round-trip is in flight. */
   const switching = ref(false)
 
@@ -178,6 +192,7 @@ export const useActiveModeStore = defineStore('activeMode', () => {
     mode,
     lastChangedFrom,
     switchError,
+    switchNotice,
     switching,
     kinds: computed(() => MODE_KINDS),
   }

@@ -24,10 +24,38 @@
   --danger: #ff5a52;
   --info: #38d9ff;
   --queued: #c58bff;
-  --syntax-comment: #4f8f66;
+  /* AA 4.5:1 on --bg-surface (was #4f8f66 = 4.46:1). */
+  --syntax-comment: #52946A;
   --syntax-keyword: #39ff88;
   --syntax-string: #ffd24d;
   --syntax-literal: #00e5c7;
   --syntax-title: #7dff9e;
   --syntax-attr: #38d9ff;
+}
+
+/* 差异化契约（2026-11-12）：取值表见 differentiation.json。
+   CRT 玻璃有极轻的弧面（3/6/9/12），与 terminal 的纯 0 角区分开；
+   密度/动效与 terminal 同档 —— 同为字符终端，差异在几何与荧光。 */
+[data-theme="crt-green"] {
+  --radius-control: 3px;
+  --radius-card: 6px;
+  --radius-panel: 9px;
+  --radius-modal: 12px;
+  --radius-pill: var(--radius-full);
+  /* 密度：compact 档（-2）。 */
+  --density-pad: 12px;
+  --density-gap: 4px;
+  --density-row: 28px;
+  --density-lh: 1.38;
+  /* 边影：走线 + 荧光靠 world.css 的辉光，不在这里加投影。 */
+  --edge-card-border: var(--border);
+  --edge-card-shadow: none;
+  /* 动效：snap —— 60/100/140ms。 */
+  --dur-fast: 60ms;
+  --dur-base: 100ms;
+  --dur-enter: 140ms;
+  --ease-standard: cubic-bezier(.1, 0, 0, 1);
+  --accent-area-max: 5;
+  /* 消息级内容件圆角（内容件比结构卡低一档，规则见 differentiation.json → axes.radius.message-cards）。 */
+  --radius-msg: 6px;
 }

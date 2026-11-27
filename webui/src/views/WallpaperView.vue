@@ -81,7 +81,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
 import {
@@ -162,7 +162,7 @@ function styleOf(css: string): string {
 function applyPreset(p: Preset, opts: { silent?: boolean } = {}): void {
   activeId.value = p.id
   localWallpaper.value = p.css
-  videoUrl.value = ''
+  releaseVideoUrl()
   applyToBody(p.css)
   persistPreset(p.id)
   if (!opts.silent) note.value = t('wallpaper.note.presetApplied', { label: presetLabel(p) })
@@ -171,11 +171,21 @@ function applyPreset(p: Preset, opts: { silent?: boolean } = {}): void {
 function clearWallpaper(): void {
   activeId.value = ''
   localWallpaper.value = ''
-  videoUrl.value = ''
+  releaseVideoUrl()
   currentBg.value = ''
   clearWallpaperFromBody()
   clearStoredWallpaper()
   note.value = t('wallpaper.note.cleared')
+}
+
+// 视频壁纸用 blob URL 承载；切预设/选图/清空/离开页面都必须显式 revoke，
+// 否则浏览器会一直持有整段视频的内存（反复挑视频时最明显）。
+function releaseVideoUrl(): void {
+  if (!videoUrl.value) return
+  try { URL.revokeObjectURL(videoUrl.value) } catch (err) {
+    console.warn('[wallpaper] 释放视频 blob URL 失败，可能残留整段视频内存', err)
+  }
+  videoUrl.value = ''
 }
 
 function onImagePick(e: Event): void {
@@ -185,7 +195,7 @@ function onImagePick(e: Event): void {
   const reader = new FileReader()
   reader.onload = () => {
     const dataUrl = String(reader.result ?? '')
-    videoUrl.value = ''
+    releaseVideoUrl()
     localWallpaper.value = dataUrl
     applyToBody(dataUrl)
     const persisted = persistImage(dataUrl)
@@ -197,6 +207,10 @@ function onImagePick(e: Event): void {
     })
     note.value = t('wallpaper.note.imageApplied')
   }
+  reader.onerror = () => {
+    localInfo.value = ''
+    note.value = t('wallpaper.note.imageReadFailed', { file: file.name })
+  }
   reader.readAsDataURL(file)
   input.value = ''
 }
@@ -205,7 +219,7 @@ function onVideoPick(e: Event): void {
   const input = e.target as HTMLInputElement
   const file = input.files?.[0]
   if (!file) return
-  if (videoUrl.value) URL.revokeObjectURL(videoUrl.value)
+  releaseVideoUrl()
   const url = URL.createObjectURL(file)
   videoUrl.value = url
   localWallpaper.value = url
@@ -241,6 +255,10 @@ onMounted(() => {
   localWallpaper.value = css
   localInfo.value = t('wallpaper.note.imageRestored')
   applyToBody(css)
+})
+
+onUnmounted(() => {
+  releaseVideoUrl()
 })
 </script>
 

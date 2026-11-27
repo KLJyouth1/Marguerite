@@ -72,7 +72,7 @@
               <Icon v-else name="fileText" :size="16" />
             </span>
             <span class="msg-file-chip__body">
-              <span class="msg-file-chip__name">{{ attachment.name }}</span>
+              <span class="msg-file-chip__name" :title="attachment.name">{{ attachment.name }}</span>
               <span class="msg-file-chip__meta">{{ attachmentMeta(attachment) }}</span>
             </span>
           </button>

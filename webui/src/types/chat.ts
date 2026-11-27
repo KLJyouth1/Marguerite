@@ -126,6 +126,8 @@ export interface ChatToolCall {
   resultPreview: string
   sources?: unknown
   isOpen: boolean
+  /** 工具结果元数据（tool_result 帧的 metadata；当前仅电脑操控截图使用）。 */
+  metadata?: Record<string, unknown>
   /**
    * 引擎真实审批裁决（来自 ToolCall 事件的 `approval` 字段）。
    * 缺失表示后端没有给出裁决（例如非高自主本机工具），不补默认值。
@@ -486,6 +488,8 @@ export interface ChatMessage {
   promotedFromTurnId?: string
   turnOutcome?: ChatTurnOutcome
   interrupted?: boolean
+  /** 本轮流未收到任何完成标记（引擎 `Done.truncated`），回答可能是残缺的。 */
+  truncated?: boolean
   routerState?: string
   routerSettled?: boolean
   // Live-accumulated ensemble members for the in-flight router strip, grown by
@@ -571,6 +575,8 @@ export interface ChatRenderedMessage {
   meta?: ChatMessageMeta
   reasoning?: ChatReasoning
   interrupted?: boolean
+  /** 本轮流未收到任何完成标记（引擎 `Done.truncated`），回答可能是残缺的。 */
+  truncated?: boolean
   /** The turn ended with a terminal error after this partial assistant output. */
   terminalFailure?: boolean
   /** 错误卡技术细节（见 ChatMessage.errorDetail）。 */
@@ -596,6 +602,9 @@ export interface ChatRenderedMessage {
   ensemble?: ChatEnsembleMeta
   gridCells?: ChatRouterCell[]
   winnerIdx?: number
+  /** 本回合的失败转移记录（主模型失败、备用模型接住时非空）。
+   *  从 `ChatMessage.routerDecision.failover` 带下来，供路由条渲染可见降级徽标。 */
+  routerFailover?: import('./rpc').RouterFailoverRecord[]
   parts?: import('./parts').ChatPart[]
   sources?: import('./parts').SourcePart[]
   statusHistory?: import('./parts').StatusPart[]

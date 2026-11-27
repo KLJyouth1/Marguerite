@@ -9,9 +9,17 @@ function setDesktopApi(api: unknown): void {
   ;(window as unknown as { MargueriteDesktop?: unknown }).MargueriteDesktop = api
 }
 
-function licenseApi(status: LicenseStatus, overrides: Record<string, unknown> = {}) {
+function licenseApi<T extends Record<string, unknown> = Record<string, never>>(status: LicenseStatus, overrides: T = {} as T) {
   return {
     licenseStatus: vi.fn(async () => status),
+    licenseDeviceStart: vi.fn(async () => ({
+      deviceCode: 'device-default',
+      userCode: 'ABCD-EFGH',
+      verificationUri: 'https://mg.gxggm.com/account/?device=ABCD-EFGH',
+      expiresIn: 900,
+      interval: 60,
+    })),
+    licenseDevicePoll: vi.fn(async () => status),
     licenseActivate: vi.fn(async (_payload?: unknown) => status),
     licenseRefresh: vi.fn(async () => status),
     licenseLogout: vi.fn(async () => status),
@@ -79,7 +87,8 @@ describe('LicensePanel', () => {
     })
     const { app, el } = await mountPanel(api, 'zh-Hans', 'internal')
 
-    expect(el.textContent).toContain('内测版，不受限')
+    expect(el.textContent).toContain('不适用（内测版）')
+    expect(api.licenseStatus).not.toHaveBeenCalled()
     expect(el.querySelector('[data-testid="license-internal"]')).not.toBeNull()
     expect(el.querySelector('[data-testid="license-email"]')).toBeNull()
     expect(el.querySelector('[data-testid="license-activate"]')).toBeNull()
@@ -94,6 +103,7 @@ describe('LicensePanel', () => {
       state: 'active',
       features: ['market.private.read', 'market.private.download'],
       tier: 'personal_commercial',
+      siteBaseUrl: 'https://mg.gxggm.com',
     })
     const api = licenseApi(publicStatus(), {
       licenseActivate: vi.fn(async () => active),
@@ -116,6 +126,10 @@ describe('LicensePanel', () => {
     })
     expect(el.textContent).toContain('market.private.read')
     expect(el.textContent).toContain('未接入')
+    expect(el.textContent).toContain('https://mg.gxggm.com')
+    expect(
+      el.querySelector('[data-testid="license-account-portal"]')?.getAttribute('href'),
+    ).toBe('https://mg.gxggm.com/account/')
     ;(el.querySelector('[data-testid="license-refresh"]') as HTMLButtonElement).click()
     await settle()
     expect(api.licenseRefresh).toHaveBeenCalledTimes(1)
@@ -205,6 +219,96 @@ describe('LicensePanel', () => {
     expect(rendered).toContain(code)
     expect(rendered).toContain(message)
     expect(rendered).not.toContain('undefined')
+    app.unmount()
+  })
+
+  it('starts a device-code login and applies the approved desktop license', async () => {
+    const active = publicStatus({
+      state: 'active',
+      tier: 'personal_commercial',
+      features: ['market.private.read'],
+    })
+    const api = licenseApi(publicStatus(), {
+      licenseDeviceStart: vi.fn(async () => ({
+        deviceCode: 'device-opaque-code',
+        userCode: 'ABCD-1234',
+        verificationUri: 'https://mg.gxggm.com/account/?device=ABCD-1234',
+        expiresIn: 900,
+        interval: 60,
+      })),
+      licenseDevicePoll: vi.fn(async () => active),
+    })
+    const { app, el } = await mountPanel(api, 'zh-Hans', 'public')
+
+    ;(el.querySelector('[data-testid="license-device-start"]') as HTMLButtonElement).click()
+    await settle()
+    expect(api.licenseDeviceStart).toHaveBeenCalledTimes(1)
+    expect(el.querySelector('[data-testid="license-device-code"]')?.textContent).toContain('ABCD-1234')
+    expect(el.querySelector('.license-panel__portal')?.getAttribute('href'))
+      .toBe('https://mg.gxggm.com/account/?device=ABCD-1234')
+
+    ;(el.querySelector('[data-testid="license-device-check"]') as HTMLButtonElement).click()
+    await settle()
+    expect(api.licenseDevicePoll).toHaveBeenCalledWith('device-opaque-code')
+    expect(el.textContent).toContain('personal_commercial')
+    expect(el.textContent).toContain('market.private.read')
+    expect(el.querySelector('[data-testid="license-device"]')).toBeNull()
+    app.unmount()
+  })
+
+  it('renders plan and payment-method choices and pays with account balance', async () => {
+    const active = publicStatus({
+      state: 'active',
+      tier: 'personal_commercial',
+      features: ['market.private.read'],
+    })
+    const store = {
+      plans: [{
+        code: 'cloud_starter',
+        name: 'Marguerite M Lite',
+        price_minor: 3900,
+        currency: 'CNY',
+        token_quota: 3_000_000,
+        rpm: 30,
+        max_concurrency: 2,
+        key_limit: 2,
+        allowed_models: ['marguerite-m-lite'],
+        features: ['market.private.read'],
+        highlight: false,
+      }],
+      balance: { available_minor: 10_000, currency: 'CNY' },
+      current: { tier_id: 'personal_commercial', name: '个人商业版' },
+      methods: [
+        { id: 'balance', label: '账户余额', enabled: true },
+        { id: 'wechat', label: '微信支付', enabled: false, reason: '后续接入' },
+      ],
+    }
+    const api = licenseApi(active, {
+      licenseStore: vi.fn(async () => store),
+      licenseOrder: vi.fn(async () => ({
+        order: { id: 'order-1', status: 'paid', amount_minor: 3900, payable_minor: 0, currency: 'CNY' },
+        balance: { available_minor: 6_100, currency: 'CNY' },
+        current: { tier_id: 'personal_commercial', name: '个人商业版' },
+      })),
+    })
+    const { app, el } = await mountPanel(api, 'zh-Hans', 'public')
+
+    expect(el.querySelector('[data-testid="license-store"]')).not.toBeNull()
+    expect(el.textContent).toContain('Marguerite M Lite')
+    expect(el.textContent).toContain('账户余额')
+    expect(el.textContent).toContain('微信支付')
+    expect(el.textContent).toContain('后续接入')
+    const pay = el.querySelector('[data-testid="license-store-pay"]') as HTMLButtonElement
+    expect(pay.disabled).toBe(false)
+    pay.click()
+    await settle()
+
+    expect(api.licenseOrder).toHaveBeenCalledTimes(1)
+    const [planCode, key] = (api.licenseOrder as ReturnType<typeof vi.fn>).mock.calls[0]
+    expect(planCode).toBe('cloud_starter')
+    expect(typeof key).toBe('string')
+    expect((key as string).length).toBeGreaterThan(7)
+    expect(el.querySelector('[data-testid="license-store-notice"]')?.textContent).toContain('支付成功')
     app.unmount()
   })
 

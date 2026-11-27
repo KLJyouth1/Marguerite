@@ -685,7 +685,7 @@ describe('SetupModelStrategyPanel', () => {
     ))
     expect(provider.value).toBe('private-gateway')
     expect(historicalOption?.disabled).toBe(true)
-    expect(historicalOption?.textContent).toBe('private-gateway (not configured)')
+    expect(historicalOption?.textContent).toBe('private-gateway (status unavailable)')
 
     const model = el.querySelector<HTMLInputElement>(
       'input[name="setup_provider_ensemble_candidate_replacement"]',

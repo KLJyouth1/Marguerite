@@ -114,8 +114,9 @@ export function useRpcCall<T = unknown>(
     } catch (e: unknown) {
       const err = e as RpcClientError
       // Transient fault (Python sidecar timeout, gateway-marked retryable):
-      // back off and retry once. Permanent errors (NOT_IMPLEMENTED / perms /
-      // version conflict) and side-effecting writes are not retried here.
+      // back off and retry once. 注意：这里**不判断方法是否幂等**——只要错误被
+      // 标记 retryable 就会重放一次，非幂等写操作同样会被重放（调用方需自行
+      // 避免把可重试错误暴露给写请求，或改用 execute 之外的受控路径）。
       if (err?.retryable) {
         const backoff = err.retry_after_ms ?? 800
         await new Promise((resolve) => setTimeout(resolve, backoff))

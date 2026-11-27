@@ -28,11 +28,14 @@
   /* Reading ink — 焦墨 text on 宣纸 clears WCAG AA with large margin. */
   --text: #1a1a1a;
   --text-muted: #4d4d4d;
-  --text-dim: #6A6A6A;
+  /* AA 4.5:1 on all four grounds (was #6A6A6A = 4.23:1 on --bg-surface-2). */
+  --text-dim: #646464;
 
-  /* Ink borders — never pure black. */
+  /* Ink borders — never pure black.
+     2026-11-12：--border-strong 原 #C2B89F 在宣纸面上只有 1.70:1，作为悬停/
+     强调边界看不见；压到 #87857F（surface 3.02:1、elevated 3.39:1）。 */
   --border: #D8D0BD;
-  --border-strong: #C2B89F;
+  --border-strong: #87857F;
   --border-focus: #b22222;
   --card: #F2EEE2;
   --hairline: #E2DBC9;
@@ -55,25 +58,51 @@
   --queued: #5f5f6b;    /* 黛灰 */
 
   /* --- Syntax (chat code) on the rice-paper elevated surface --- */
-  --syntax-comment: #8a8a8a;
+  /* AA 4.5:1 on --bg-surface (was #8a8a8a = 2.98:1). */
+  --syntax-comment: #696969;
   --syntax-keyword: #2f5d8a;
   --syntax-string: #2f6b4f;
   --syntax-literal: #9c5a2c;
   --syntax-title: #2b2b2b;
   --syntax-attr: #2f5d8a;
+  /* 焦点环：accent 40% 混纸色只有 2.01:1；78% 后在 bg/surface 为 4.02/3.72。 */
+  --focus-ring: 0 0 0 2px color-mix(in srgb, var(--accent) 78%, transparent),
+                0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent);
 }
 
 /* Structural identity — ink re-asserts the Source Han families (思源黑体 /
-   思源宋体) and the foundation radius ladder, so a nested [data-theme="ink"]
-   island escapes an active theme's structural remaps. */
+   思源宋体) and its own near-square corner rung, so a nested
+   [data-theme="ink"] island escapes an active theme's structural remaps. */
 [data-theme="ink"] {
   --font-sans: var(--font-ink-sans);
   --font-display: var(--font-ink-serif);
-  --radius-control: var(--radius-md);
-  --radius-card: var(--radius-lg);
-  --radius-panel: var(--radius-xl);
-  --radius-modal: var(--radius-2xl);
+  /* 水墨的角是「纸边」：几乎方，但不是 0（0 属于终端/街机主题）。 */
+  --radius-control: 2px;
+  --radius-card: 4px;
+  --radius-panel: 6px;
+  --radius-modal: 8px;
   --radius-pill: var(--radius-full);
+}
+
+/* 水墨的低密度是版式需要：字少、行疏、留白多。 */
+[data-theme="ink"] {
+  /* 密度：roomy 档（+1）。 */
+  --density-pad: 20px;
+  --density-gap: 16px;
+  --density-row: 40px;
+  --density-lh: 1.56;
+  /* 边影：走线（宣纸上加投影会脏）。 */
+  --edge-card-border: var(--border);
+  --edge-card-shadow: none;
+  /* 动效：glide —— 150/240/340ms，笔触感，不用弹簧。 */
+  --dur-fast: 150ms;
+  --dur-base: 240ms;
+  --dur-enter: 340ms;
+  --ease-standard: cubic-bezier(.25, .8, .25, 1);
+  /* 印泥是点睛，占屏必须最小。 */
+  --accent-area-max: 3;
+  /* 消息级内容件圆角（内容件比结构卡低一档，规则见 differentiation.json → axes.radius.message-cards）。 */
+  --radius-msg: 4px;
 }
 
 /* Ink type families — referenced by --font-sans / --font-display above and by

@@ -31,6 +31,7 @@ const NEW_METHODS = [
   'harness.ledger.replay',
   'skills.coverage',
   'sessions.insights',
+  'harness.profile',
 ] as const
 
 /**

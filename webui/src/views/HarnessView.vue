@@ -196,7 +196,7 @@
     <section class="harness-card">
       <div class="harness-card__head">
         <div class="harness-card__title">{{ t('harness.detail.title') }}</div>
-        <button class="btn btn--sm btn--ghost" :disabled="busy || !selectedRun || replayBusy" @click="runReplay">
+        <button class="btn btn--sm btn--ghost" :disabled="busy || !selectedRun || replayBusy" :aria-busy="replayBusy ? 'true' : undefined" @click="runReplay">
           <Icon name="refresh" :size="14" /><span>{{ t('harness.detail.replay') }}</span>
         </button>
       </div>
@@ -308,6 +308,35 @@
         </div>
       </template>
     </section>
+
+    <section class="harness-card">
+      <div class="harness-card__head">
+        <div class="harness-card__title">{{ t('harness.profile.title') }}</div>
+        <div class="harness-controls">
+          <label class="harness-control">
+            <span>{{ t('harness.profile.scale') }}</span>
+            <select v-model="profileScale" class="harness-select" @change="loadProfile">
+              <option v-for="scale in PROFILE_SCALES" :key="scale" :value="scale">
+                {{ t(`harness.profile.scaleOption.${scale}`) }}
+              </option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div v-if="profileNote" class="harness-note">{{ profileNote }}</div>
+      <template v-else-if="profileMechanisms">
+        <div class="harness-pills">
+          <span class="harness-pill">
+            {{ t('harness.profile.tier') }} · {{ t(`harness.profile.tierOption.${profileMechanisms.tier}`) }}
+          </span>
+          <span v-for="mechanism in PROFILE_MECHANISMS" :key="mechanism" class="harness-pill">
+            {{ t(`harness.profile.mechanism.${mechanism}`) }} ·
+            {{ mechanismOn(mechanism) ? t('harness.profile.on') : t('harness.profile.off') }}
+          </span>
+        </div>
+        <div class="harness-note">{{ t('harness.profile.note') }}</div>
+      </template>
+    </section>
   </div>
 </template>
 
@@ -369,6 +398,25 @@ import {
 /** 复盘时间窗（最近 N 个会话）；与 harness runs 的 limit 解耦。 */
 const INSIGHTS_LIMIT_OPTIONS = [20, 50, 100, 200] as const
 
+/** `harness.profile` 的档位入参与返回结构（只读投影，不跑模型）。 */
+type ProfileScale = 'simple' | 'standard' | 'complex' | 'deep'
+type ProfileTier = 'fast' | 'full' | 'loop'
+type ProfileMechanism = 'ledger' | 'reanchor' | 'verification' | 'context_injection'
+const PROFILE_SCALES: readonly ProfileScale[] = ['simple', 'standard', 'complex', 'deep']
+const PROFILE_MECHANISMS: readonly ProfileMechanism[] = [
+  'ledger',
+  'reanchor',
+  'verification',
+  'context_injection',
+]
+interface HarnessProfilePayload {
+  ok?: boolean
+  scale?: string
+  tier?: ProfileTier
+  profile?: Record<ProfileMechanism, boolean> & { tier: ProfileTier }
+  error?: string
+}
+
 const { t } = useI18n()
 const rpc = useRpcStore()
 
@@ -391,6 +439,9 @@ const skippedOpen = ref(false)
 const insights = ref<InsightsPayload | null>(null)
 const insightsError = ref('')
 const insightsLimit = ref<number>(50)
+const profile = ref<HarnessProfilePayload | null>(null)
+const profileError = ref('')
+const profileScale = ref<ProfileScale>('standard')
 
 const kpis = computed(() => deriveKpis(status.value))
 const kpiCards = computed(() => KPI_KEYS.map((key) => ({ key, value: kpis.value[key] })))
@@ -443,6 +494,19 @@ const insightSessions = computed(() => topSessions(insights.value))
 const insightFailures = computed(() => toolFailureTotal(insights.value))
 const insightThinkingShare = computed(() => thinkingShare(insights.value))
 const insightGapList = computed(() => insightGaps(insights.value))
+
+// ── 档位机制（harness.profile）──────────────────────────────────────
+const profileMechanisms = computed(() => profile.value?.profile ?? null)
+const profileNote = computed(() => {
+  if (profileError.value) return profileError.value
+  if (profile.value && profile.value.ok !== true) {
+    return payloadReason(profile.value) || t('harness.profile.unavailable')
+  }
+  return ''
+})
+function mechanismOn(mechanism: ProfileMechanism): boolean {
+  return profileMechanisms.value?.[mechanism] === true
+}
 
 const STATUS_KEYS: Record<Exclude<StatusRole, 'other'>, string> = {
   ok: 'harness.status.ok',
@@ -540,7 +604,7 @@ async function loadAll(): Promise<void> {
   if (busy.value) return
   busy.value = true
   try {
-    await Promise.all([loadStatus(), loadQuery(), loadCoverage(), loadInsights()])
+    await Promise.all([loadStatus(), loadQuery(), loadCoverage(), loadInsights(), loadProfile()])
   } finally {
     busy.value = false
   }
@@ -556,6 +620,19 @@ async function loadInsights(): Promise<void> {
   } catch {
     insights.value = null
     insightsError.value = t('harness.insights.unavailable')
+  }
+}
+
+async function loadProfile(): Promise<void> {
+  profileError.value = ''
+  try {
+    const payload = await rpc.call<HarnessProfilePayload>('harness.profile', {
+      scale: profileScale.value,
+    })
+    profile.value = payload ?? null
+  } catch {
+    profile.value = null
+    profileError.value = t('harness.profile.unavailable')
   }
 }
 

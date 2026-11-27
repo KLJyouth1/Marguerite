@@ -12,7 +12,7 @@
     </header>
 
     <!-- 视图状态切换（六态） -->
-    <nav class="twin-nav" role="tablist" :aria-label="t('deviceTwin.viewLabel', '视图状态')">
+    <nav v-roving-tabs class="twin-nav" role="tablist" :aria-label="t('deviceTwin.viewLabel', '视图状态')">
       <button
         v-for="s in VIEW_STATES"
         :key="s"
@@ -105,6 +105,7 @@
 
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount, ref, shallowRef } from 'vue'
+import { vRovingTabs } from '@/directives/rovingTabs'
 import { useI18n } from 'vue-i18n'
 import { VIEW_STATES, createViewStateMachine, type DeviceViewState, type ViewStateSnapshot } from './model/ViewStateMachine'
 import { createKinematicsController, type KinematicsState } from './model/KinematicsController'

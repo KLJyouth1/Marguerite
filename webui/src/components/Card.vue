@@ -21,11 +21,6 @@ defineProps<{
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   overflow: hidden;
-  transition: border-color var(--transition), box-shadow var(--transition);
-}
-
-.card:hover {
-  border-color: var(--border-strong);
 }
 
 .card__header {

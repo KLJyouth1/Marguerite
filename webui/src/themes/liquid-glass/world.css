@@ -135,7 +135,7 @@
       color-mix(in srgb, var(--text) calc(var(--glass-tint) + 4%), transparent) 0%,
       color-mix(in srgb, var(--text) var(--glass-tint), transparent) 46%,
       color-mix(in srgb, var(--text) calc(var(--glass-tint) - 2%), transparent) 100%),
-    color-mix(in srgb, var(--bg) var(--glass-scrim), transparent);
+    color-mix(in srgb, var(--bg) var(--glass-scrim-content), transparent);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate))
     brightness(var(--glass-brightness, 100%));
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate))
@@ -166,7 +166,7 @@
     linear-gradient(180deg,
       color-mix(in srgb, var(--text) calc(var(--glass-tint) * 0.7), transparent) 0%,
       color-mix(in srgb, var(--text) calc(var(--glass-tint) * 0.45), transparent) 100%),
-    color-mix(in srgb, var(--bg) calc(var(--glass-scrim) + 6%), transparent);
+    color-mix(in srgb, var(--bg) calc(var(--glass-scrim-chrome) + 6%), transparent);
   -webkit-backdrop-filter: blur(calc(var(--glass-blur) * 0.75)) saturate(var(--glass-saturate))
     brightness(var(--glass-brightness, 100%));
   backdrop-filter: blur(calc(var(--glass-blur) * 0.75)) saturate(var(--glass-saturate))
@@ -181,7 +181,7 @@
     linear-gradient(180deg,
       color-mix(in srgb, var(--text) calc(var(--glass-tint) + 4%), transparent) 0%,
       color-mix(in srgb, var(--text) calc(var(--glass-tint) + 1%), transparent) 100%),
-    color-mix(in srgb, var(--bg) calc(var(--glass-scrim) + 8%), transparent);
+    color-mix(in srgb, var(--bg) calc(var(--glass-scrim-chrome) + 8%), transparent);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate))
     brightness(var(--glass-brightness, 100%));
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate))
@@ -201,7 +201,7 @@
     linear-gradient(180deg,
       color-mix(in srgb, var(--text) calc(var(--glass-tint) + 4%), transparent) 0%,
       color-mix(in srgb, var(--text) var(--glass-tint), transparent) 100%),
-    color-mix(in srgb, var(--bg) calc(var(--glass-scrim) + 6%), transparent);
+    color-mix(in srgb, var(--bg) calc(var(--glass-scrim-content) + 6%), transparent);
   -webkit-backdrop-filter: blur(calc(var(--glass-blur) + 8px)) saturate(var(--glass-saturate))
     brightness(var(--glass-brightness, 100%));
   backdrop-filter: blur(calc(var(--glass-blur) + 8px)) saturate(var(--glass-saturate))
@@ -361,7 +361,7 @@
     linear-gradient(180deg,
       color-mix(in srgb, var(--text) calc(var(--glass-tint) + 6%), transparent) 0%,
       color-mix(in srgb, var(--text) calc(var(--glass-tint) + 2%), transparent) 100%),
-    color-mix(in srgb, var(--bg) calc(var(--glass-scrim) + 8%), transparent);
+    color-mix(in srgb, var(--bg) calc(var(--glass-scrim-chrome) + 8%), transparent);
   --composer-bg-focus: var(--composer-bg);
   --composer-bg-floating: var(--composer-bg);
   --composer-bg-floating-focus: var(--composer-bg);

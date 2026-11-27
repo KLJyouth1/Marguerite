@@ -71,6 +71,35 @@ describe('SidebarSetupBanner legacy compatibility', () => {
   })
 })
 
+describe('SidebarSetupBanner readiness wording', () => {
+  it('describes a non-gateway issue without claiming the gateway cannot run', async () => {
+    const { app, el } = await mountBanner({
+      needsOnboarding: false,
+      sectionDetails: { system: { status: 'degraded', actionRequired: true } },
+    })
+    try {
+      const banner = el.querySelector('.sidebar-setup-banner')!
+      expect(banner.getAttribute('aria-label')).toBe('Readiness items need attention')
+      expect(el.querySelector('.sidebar-setup-banner__hint')?.textContent).toBe(
+        'Some readiness checks need attention. View readiness for details.',
+      )
+      ;(el.querySelector('.sidebar-setup-banner__link') as HTMLButtonElement).click()
+      expect(routerPush).toHaveBeenCalledWith('/overview')
+    } finally {
+      app.unmount()
+    }
+  })
+
+  it('does not show a notice when every reported section is ready', async () => {
+    const { app, el } = await mountBanner({
+      needsOnboarding: false,
+      sectionDetails: { system: { status: 'ready' } },
+    })
+    expect(el.querySelector('.sidebar-setup-banner')).toBeNull()
+    app.unmount()
+  })
+})
+
 describe('SidebarSetupBanner readiness refresh', () => {
   it('re-fetches readiness and clears once a settings save invalidates it', async () => {
     const { app, el, handles } = await mountBanner({ needsOnboarding: true })

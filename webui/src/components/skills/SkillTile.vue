@@ -27,6 +27,8 @@ const props = defineProps<{
   trustLevel?: string
   statusDotClass?: string
   statusDotTitle?: string
+  /** 推荐梯队：描述写明触发词且提示词写透用法，或登记在案的外部成熟库（见 skillScenes.ts）。 */
+  recommended?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -83,6 +85,11 @@ const fallbackIcon = computed<IconName>(() => assignedFallbackIcon(props.name ||
 
     <span class="sk-tile__action">
       <template v-if="variant === 'installed'">
+        <span
+          v-if="recommended"
+          class="sk-tile__recommended"
+          :title="t('cronSkills.skills.recommendedHint')"
+        >{{ t('cronSkills.skills.recommendedBadge') }}</span>
         <span
           v-if="statusDotClass"
           class="sk-tile__dot"
@@ -237,6 +244,16 @@ const fallbackIcon = computed<IconName>(() => assignedFallbackIcon(props.name ||
 }
 
 .sk-tile__action { align-items: center; display: inline-flex; flex: none; gap: var(--sp-2); }
+.sk-tile__recommended {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border-radius: var(--radius-full, var(--radius-sm));
+  color: var(--accent);
+  font-size: var(--fs-2xs);
+  font-weight: 650;
+  line-height: 18px;
+  padding: 0 var(--sp-2);
+  white-space: nowrap;
+}
 .sk-tile__dot { border-radius: 50%; height: 8px; width: 8px; }
 .sk-tile__dot.is-ready { background: var(--ok); }
 .sk-tile__dot.is-needs { background: var(--warn-fill); }

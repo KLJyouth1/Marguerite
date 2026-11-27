@@ -16,6 +16,10 @@ describe('getWorkNavigationSection', () => {
     expect(getWorkNavigationSection().map((item) => item.path)).toEqual([
       '/sessions',
       '/task',
+      // 2026-11-16：/studio（制片台）与 /design（设计稿/画布）进入主 rail。
+      // 二者不是“又一个设置页”，而是本仓当前的主线生产能力，故计入工作区而非 Extras。
+      '/studio',
+      '/design',
       // 「我的文件」（产物中心，navOrder 38）：跨会话聚合产物，与 /task 互补。
       '/artifacts',
       // 代码审查报告（navOrder 39）：`review.diff` 的唯一前端入口，与产物中心相邻

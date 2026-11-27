@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, onScopeDispose, ref, watch, type Ref } from 'vue'
 import i18n from '@/i18n'
 import { useToasts } from '@/composables/useToasts'
 import type { Attachment } from '@/types/chat'
@@ -110,10 +110,66 @@ async function fileLooksLikeUtf8Text(file: File): Promise<boolean> {
   }
 }
 
-export function useChatAttachments() {
+/**
+ * 待发附件的跨路由草稿缓存。
+ *
+ * 为什么需要它：附件（含 File 句柄、已上传的 file_uuid、内联 base64）挂在
+ * `ChatView` 的组件作用域里，去设置页再返回会整块卸载重建 —— 文字草稿能从
+ * localStorage 回来，附件却因为没有「能重新读到的字节」被静默丢掉。
+ *
+ * 设计边界：
+ *   · 只在调用方显式传入 `sessionKey` 时启用（测试与其它复用点保持独立实例）；
+ *   · 按会话键隔离，切会话不会把 A 的附件带到 B；
+ *   · 内存缓存保留 File 句柄，返回后重试/重传仍然可用；数量有上限，避免泄漏。
+ */
+const sessionAttachmentDrafts = new Map<string, Attachment[]>()
+const MAX_SESSION_DRAFTS = 6
+
+let attachmentLocalIdSeq = 1
+function nextAttachmentLocalId(): number {
+  return attachmentLocalIdSeq++
+}
+
+function rememberSessionDraft(key: string, attachments: Attachment[]): void {
+  if (!key) return
+  // 先删后插：让最近使用的会话排到 Map 末尾，超限时淘汰最久未用的。
+  sessionAttachmentDrafts.delete(key)
+  sessionAttachmentDrafts.set(key, attachments)
+  while (sessionAttachmentDrafts.size > MAX_SESSION_DRAFTS) {
+    const oldest = sessionAttachmentDrafts.keys().next().value
+    if (oldest === undefined) break
+    sessionAttachmentDrafts.delete(oldest)
+  }
+}
+
+type UseChatAttachmentsOptions = {
+  /** 会话键：传入时，附件草稿随会话跨路由保留（ChatView 使用）。 */
+  sessionKey?: Ref<string>
+}
+
+export function useChatAttachments(options: UseChatAttachmentsOptions = {}) {
   const { pushToast } = useToasts()
-  const pendingAttachments = ref<Attachment[]>([])
-  const nextAttachmentId = ref(1)
+  const initialSessionKey = options.sessionKey?.value || ''
+  const pendingAttachments = ref<Attachment[]>(
+    initialSessionKey ? (sessionAttachmentDrafts.get(initialSessionKey) ?? []) : [],
+  )
+  // local_id 必须跨实例唯一：恢复的附件保留了旧 id，新加的若从 1 重新计数
+  // 会与恢复项撞号，导致上传/删除命中错误条目。
+  const nextAttachmentId = ref(nextAttachmentLocalId())
+
+  // 会话键存在时启用草稿缓存：卸载（去设置页）保存，重新挂载/切回该会话时恢复。
+  // 若挂载时会话键尚未解析出来（''），等它落定后由 watch 恢复，不丢草稿。
+  if (options.sessionKey) {
+    const sessionKey = options.sessionKey
+    watch(sessionKey, (key, previousKey) => {
+      if (previousKey) rememberSessionDraft(previousKey, pendingAttachments.value)
+      pendingAttachments.value = key ? (sessionAttachmentDrafts.get(key) ?? []) : []
+    })
+    onScopeDispose(() => {
+      const key = sessionKey.value || ''
+      if (key) rememberSessionDraft(key, pendingAttachments.value)
+    })
+  }
   const refreshInFlightAttachmentIds = new Set<number>()
   const refreshInFlightAttachmentCount = ref(0)
   const attachmentWorkBusy = computed(() =>
@@ -414,7 +470,11 @@ function uploadResponseMeta(result: unknown): UploadResponseMeta {
 
 function stagedUploadNeedsRefresh(attachment: Attachment): boolean {
   if (attachment.kind !== 'staged') return false
-  if (typeof attachment.expires_at !== 'number' || !Number.isFinite(attachment.expires_at)) return false
+  // 服务端没给 expires_at（旧侧车 / 字段漂移）时**按需要刷新处理**：
+  // 旧实现直接 return false，过期后仍把旧 uuid 发上去，网关 404 →
+  // 用户看到的是「附件在输入框里，模型却说没有文件」。多发一次上传，
+  // 换来「发送前字节一定还在」。
+  if (typeof attachment.expires_at !== 'number' || !Number.isFinite(attachment.expires_at)) return true
   return attachment.expires_at * 1000 <= Date.now() + STAGED_UPLOAD_REFRESH_GRACE_MS
 }
 

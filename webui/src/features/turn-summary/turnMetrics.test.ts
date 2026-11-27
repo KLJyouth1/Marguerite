@@ -57,6 +57,23 @@ describe('turnMetrics recorder', () => {
     expect(recorder.snapshot()?.toolCalls).toBe(2)
   })
 
+  // 回归（父会话台账空 + 断线重连）：父轮聚合子执行会话工具后，重连重放同一批
+  // 子工具帧不得重复计数（seenToolIds 去重对子帧同样生效），真正的新子工具仍计入。
+  it('does not double-count child tool frames replayed after reconnect', () => {
+    const recorder = createTurnMetricsRecorder(() => 0)
+    recorder.begin()
+    recorder.noteToolUse('child-node-1-edit')
+    recorder.noteToolUse('child-node-2-write')
+    expect(recorder.snapshot()?.toolCalls).toBe(2)
+    // 断线重连重放本轮活事件（同一批子工具 id）。
+    recorder.noteToolUse('child-node-1-edit')
+    recorder.noteToolUse('child-node-2-write')
+    expect(recorder.snapshot()?.toolCalls).toBe(2)
+    // 重放之后真正的新子工具仍计入。
+    recorder.noteToolUse('child-node-3-run')
+    expect(recorder.snapshot()?.toolCalls).toBe(3)
+  })
+
   it('finishes onto the assistant message and then resets the next turn', () => {
     const recorder = createTurnMetricsRecorder(() => 0)
     recorder.begin()

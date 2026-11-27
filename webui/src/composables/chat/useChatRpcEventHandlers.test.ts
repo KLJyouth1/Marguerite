@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref, type Ref } from 'vue'
-import { useChatRpcEventHandlers, type ChatRpcStreamApi } from './useChatRpcEventHandlers'
+import { useChatRpcEventHandlers, browserToolUrlFromArgs, isBrowserToolName, type ChatRpcStreamApi } from './useChatRpcEventHandlers'
 import type { SessionBootstrapRun } from './useChatSessionBootstrap'
 import type {
   ChatMessage,
@@ -30,6 +30,7 @@ function createHarness(options: {
   restoreSteerIntoComposer?: (text: string) => void
   getCompactionPlacement?: (compactionId: string) => 'activity' | 'standalone' | undefined
   hasActiveInterrupt?: Ref<boolean>
+  openBrowserWorkbench?: (url: string) => void
 } = {}) {
   const messages = ref<ChatMessage[]>(options.messages ?? [])
   const sessionKey = ref('agent:main:test')
@@ -121,6 +122,7 @@ function createHarness(options: {
     handleSessionConnectionState,
     loadCurrentSessionUsage,
     refreshRunModePreference,
+    openBrowserWorkbench: options.openBrowserWorkbench,
   }))!
   return {
     api,
@@ -1942,6 +1944,147 @@ describe('useChatRpcEventHandlers sessions.changed turn-end fallback', () => {
 
       expect(stream.endStreaming).not.toHaveBeenCalled()
     } finally {
+      stop()
+    }
+  })
+})
+
+// 第 7 条：流被截断仍报完成 —— 引擎在 done 上打 `truncated`，
+// 前端必须把它落到该条 assistant 上，供条内提示渲染（不能只停在引擎里）。
+describe('done truncated flag (stream truncation honesty)', () => {
+  function harnessWithAssistant(): ReturnType<typeof createHarness> {
+    return createHarness({
+      endStreaming: (messages: ChatMessage[]) => {
+        messages.push({
+          role: 'assistant',
+          text: 'Partial answer without a terminator',
+          ts: '2026-11-10T09:00:00Z',
+        } as ChatMessage)
+      },
+    })
+  }
+
+  it('marks the finished assistant message when done carries truncated=true', () => {
+    const { api, messages, stop } = harnessWithAssistant()
+    try {
+      api.handlers.onAny('session.event.done', {
+        session_key: 'agent:main:test',
+        summary: 'Partial answer without a terminator',
+        truncated: true,
+      })
+
+      const last = messages.value[messages.value.length - 1]
+      expect(last?.role).toBe('assistant')
+      expect(last?.truncated).toBe(true)
+    } finally {
+      stop()
+    }
+  })
+
+  it('leaves a normal completion unmarked', () => {
+    const { api, messages, stop } = harnessWithAssistant()
+    try {
+      api.handlers.onAny('session.event.done', {
+        session_key: 'agent:main:test',
+        summary: 'Complete answer',
+      })
+
+      const last = messages.value[messages.value.length - 1]
+      expect(last?.truncated).toBeUndefined()
+    } finally {
+      stop()
+    }
+  })
+})
+
+describe('useChatRpcEventHandlers browser tool wiring', () => {
+  function toolStart(overrides: Record<string, unknown> = {}) {
+    return {
+      session_key: 'agent:main:test',
+      task_id: 'task-browser',
+      id: 'tool-browser',
+      stream_seq: 1,
+      ...overrides,
+    }
+  }
+
+  it('recognizes browser tools and extracts the target URL from common arg shapes', () => {
+    expect(isBrowserToolName('browser_navigate')).toBe(true)
+    expect(isBrowserToolName('mcp__playwright__browser_click')).toBe(true)
+    expect(isBrowserToolName('puppeteer_page.goto')).toBe(true)
+    expect(isBrowserToolName('exec')).toBe(false)
+
+    expect(browserToolUrlFromArgs({ url: 'https://a.test/x' })).toBe('https://a.test/x')
+    expect(browserToolUrlFromArgs({ args: { page_url: 'https://b.test/' } })).toBe('https://b.test/')
+    expect(browserToolUrlFromArgs('{"target":"https://c.test/p?q=1"}')).toBe('https://c.test/p?q=1')
+    // 点击/输入类工具没有网址：返回空串 → 只打开驾驶舱。
+    expect(browserToolUrlFromArgs({ action: 'click', selector: '#go' })).toBe('')
+  })
+
+  it('opens the workbench browser on browser tool frames and ignores other tools', () => {
+    const openBrowserWorkbench = vi.fn()
+    const { api, activeStreamTaskId, stop } = createHarness({ openBrowserWorkbench })
+    try {
+      activeStreamTaskId.value = 'task-browser'
+
+      api.handlers.onToolUseStart(toolStart({
+        name: 'browser_navigate',
+        input: { url: 'https://local.test/page' },
+      }))
+      expect(openBrowserWorkbench).toHaveBeenCalledWith('https://local.test/page')
+
+      api.handlers.onToolUseStart(toolStart({
+        stream_seq: 2,
+        name: 'exec',
+        input: { command: 'ls' },
+      }))
+      expect(openBrowserWorkbench).toHaveBeenCalledTimes(1)
+
+      api.handlers.onToolUseStart(toolStart({
+        stream_seq: 3,
+        name: 'browser_click',
+        input: { selector: '#go' },
+      }))
+      expect(openBrowserWorkbench).toHaveBeenLastCalledWith('about:blank')
+    } finally {
+      stop()
+    }
+  })
+
+  it('dedupes the same URL per session within two seconds', () => {
+    const openBrowserWorkbench = vi.fn()
+    const { api, activeStreamTaskId, stop } = createHarness({ openBrowserWorkbench })
+    const now = vi.spyOn(Date, 'now')
+    let clock = 1_000_000
+    now.mockImplementation(() => clock)
+    try {
+      activeStreamTaskId.value = 'task-browser'
+      const frame = (seq: number) => toolStart({
+        stream_seq: seq,
+        name: 'browser_navigate',
+        input: { url: 'https://local.test/same' },
+      })
+
+      api.handlers.onToolUseStart(frame(1))
+      clock += 400
+      api.handlers.onToolUseStart(frame(2))
+      expect(openBrowserWorkbench).toHaveBeenCalledTimes(1)
+
+      // 超过去重窗口后同一网址可以再次拉起侧栏。
+      clock += 1_700
+      api.handlers.onToolUseStart(frame(3))
+      expect(openBrowserWorkbench).toHaveBeenCalledTimes(2)
+
+      // 不同网址不受同一网址的去重影响。
+      clock += 100
+      api.handlers.onToolUseStart(toolStart({
+        stream_seq: 4,
+        name: 'browser_navigate',
+        input: { url: 'https://local.test/other' },
+      }))
+      expect(openBrowserWorkbench).toHaveBeenCalledTimes(3)
+    } finally {
+      now.mockRestore()
       stop()
     }
   })

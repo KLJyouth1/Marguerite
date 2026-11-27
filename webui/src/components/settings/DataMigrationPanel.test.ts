@@ -366,8 +366,8 @@ describe('DataMigrationPanel desktop provider', () => {
     await settle()
 
     expect(migrationDismissLastResult).toHaveBeenCalledTimes(1)
-    expect(el.querySelector('.data-migration__result')).toBeTruthy()
-    expect(el.querySelector('[data-testid="data-migration-error"]')).toBeTruthy()
+    expect(el.querySelector('.data-migration__result')).not.toBeNull()
+    expect(el.querySelector('[data-testid="data-migration-error"]')).not.toBeNull()
   })
 
   it('shows an error when the shell cannot reveal the backup location', async () => {
@@ -392,7 +392,7 @@ describe('DataMigrationPanel desktop provider', () => {
     reveal.click()
     await settle()
 
-    expect(el.querySelector('[data-testid="data-migration-error"]')).toBeTruthy()
+    expect(el.querySelector('[data-testid="data-migration-error"]')).not.toBeNull()
   })
 
   it('keeps a migration restart failure visible when the desktop retry is rejected', async () => {
@@ -423,7 +423,7 @@ describe('DataMigrationPanel desktop provider', () => {
 
     expect(retryStartup).toHaveBeenCalledTimes(1)
     expect(migrationDismissLastResult).not.toHaveBeenCalled()
-    expect(el.querySelector('.data-migration__result')).toBeTruthy()
+    expect(el.querySelector('.data-migration__result')).not.toBeNull()
     expect(el.querySelector('[data-testid="data-migration-error"]')?.textContent)
       .toContain('Restart failed: The previous gateway is still shutting down.')
   })
@@ -458,7 +458,7 @@ describe('DataMigrationPanel desktop provider', () => {
     expect(retryStartup).toHaveBeenCalledTimes(1)
     expect(getGatewayStatus).toHaveBeenCalledTimes(1)
     expect(migrationDismissLastResult).not.toHaveBeenCalled()
-    expect(el.querySelector('.data-migration__result')).toBeTruthy()
+    expect(el.querySelector('.data-migration__result')).not.toBeNull()
     expect(el.querySelector('[data-testid="data-migration-error"]')?.textContent)
       .toContain('Restart failed: status unavailable')
   })

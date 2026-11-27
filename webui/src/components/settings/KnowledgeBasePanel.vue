@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, shallowRef } from 'vue'
+import { onMounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
 import { useRpcStore } from '@/stores/rpc'
@@ -39,6 +39,12 @@ async function loadStatus() {
   state.value = 'loading'
   statusError.value = ''
   try {
+    // 冷加载/切换分区时 WS 可能还在握手：先等连接，别把「未连接」当成「网关不支持」。
+    if (!rpc.isConnected) await rpc.waitForConnection(10_000)
+    if (!rpc.supportsMethod('kb.status')) {
+      state.value = 'unsupported'
+      return
+    }
     const result = ov(await rpc.call('kb.status', {}))
     documents.value = nv(result.documents)
     chunks.value = nv(result.chunks)
@@ -115,12 +121,18 @@ async function doIngest() {
 
 function formatScore(score: number): string { return (score * 100).toFixed(0) }
 
-onMounted(() => {
-  if (!rpc.supportsMethod('kb.status')) {
-    state.value = 'unsupported'
-    return
-  }
-  void loadStatus()
+function recheckSupport() {
+  if (!rpc.isConnected) rpc.reconnect()
+  else void loadStatus()
+}
+
+// 首次挂载就要读，否则方法表已就绪时 state 停在 loading，页面永远停在「加载中」。
+onMounted(() => { void loadStatus() })
+
+// 方法表在握手完成时才填充；热切换/重连丢了接口时按分区状态重探，而不是只探一次。
+watch([() => rpc.state, () => rpc.methods?.length ?? 0], () => {
+  if (!rpc.isConnected) return
+  if (state.value === 'unsupported' || state.value === 'error') void loadStatus()
 })
 </script>
 
@@ -140,6 +152,9 @@ onMounted(() => {
       <div>
         <p class="kb-panel__unsupported-title">{{ t('settings.knowledgeBase.upgradeTitle') }}</p>
         <p class="kb-panel__hint">{{ t('settings.knowledgeBase.upgradeDescription') }}</p>
+        <button class="btn btn--sm" type="button" @click="recheckSupport">
+          {{ t('settings.knowledgeBase.recheck') }}
+        </button>
       </div>
     </div>
 

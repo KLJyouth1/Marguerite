@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest'
 import {
   buildComputerUseParams,
   CAPTURE_MODES,
+  isCliArgvValid,
   isVisionUnavailable,
   needsCapture,
+  parseCliApps,
   parseGrounding,
   supportsGrounding,
   type ComputerUseDraft,
@@ -18,6 +20,9 @@ function draft(overrides: Partial<ComputerUseDraft> = {}): ComputerUseDraft {
     dy: 40,
     text: 'hello',
     key: 'return',
+    app: '',
+    argv: '',
+    project: '',
     description: '右上角搜索框',
     vision: true,
     autoClick: false,
@@ -75,6 +80,56 @@ describe('computer_use.action 请求契约（纯函数）', () => {
     expect('max_edge' in click).toBe(false)
     expect(click.x).toBe(10)
     expect(click.y).toBe(20)
+  })
+
+  it('app_cli 只发送 app/argv/project，不混入坐标、采集或视觉键', () => {
+    const params = buildComputerUseParams(draft({
+      action: 'app_cli',
+      app: ' libreoffice ',
+      argv: ' ["writer","add-heading"] ',
+      project: ' reports/a.json ',
+    }))
+    expect(params).toEqual({
+      action: 'app_cli',
+      app: 'libreoffice',
+      argv: '["writer","add-heading"]',
+      project: 'reports/a.json',
+    })
+    // 留空 = 让后端列出 harness；不要把空串发成 app/argv/project
+    expect(buildComputerUseParams(draft({ action: 'app_cli' }))).toEqual({ action: 'app_cli' })
+    // 只读发现走独立 action，只发 action 本身，不携带任何写参数
+    expect(buildComputerUseParams(draft({ action: 'app_cli_list' }))).toEqual({
+      action: 'app_cli_list',
+    })
+  })
+
+  it('argv 只接受 JSON 字符串数组（空串合法，交给后端补 --help）', () => {
+    expect(isCliArgvValid('')).toBe(true)
+    expect(isCliArgvValid('  ["a","b"]  ')).toBe(true)
+    expect(isCliArgvValid('[]')).toBe(true)
+    expect(isCliArgvValid('{"a":1}')).toBe(false)
+    expect(isCliArgvValid('["a",1]')).toBe(false)
+    expect(isCliArgvValid('a b')).toBe(false)
+  })
+
+  it('app_cli_list 的发现结果只提取 app/display，去重并容忍坏数据', () => {
+    const raw = JSON.stringify({
+      ok: true,
+      apps: [
+        { app: 'libreoffice', display: 'LibreOffice', module: 'x', path: 'y' },
+        { app: 'gimp', display: 'GIMP' },
+        { app: 'libreoffice', display: 'duplicate' },
+        { app: '', display: 'empty' },
+        { display: 'missing id' },
+      ],
+    })
+    expect(parseCliApps(raw)).toEqual([
+      { app: 'libreoffice', display: 'LibreOffice' },
+      { app: 'gimp', display: 'GIMP' },
+    ])
+    expect(parseCliApps('not json')).toEqual([])
+    expect(parseCliApps('')).toEqual([])
+    expect(parseCliApps(JSON.stringify({ apps: 'nope' }))).toEqual([])
   })
 
   it('既有动作的载荷形状保持不变（drag/scroll/type/key 各自复用正确的键）', () => {

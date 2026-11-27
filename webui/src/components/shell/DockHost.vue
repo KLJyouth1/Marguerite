@@ -77,7 +77,7 @@
         </span>
       </div>
 
-      <div v-if="expanded" class="dock-host__tabs" role="tablist" :aria-label="copy.dock.tabsLabel">
+      <div v-if="expanded" v-roving-tabs class="dock-host__tabs" role="tablist" :aria-label="copy.dock.tabsLabel">
         <button
           v-for="item in DOCK_TABS"
           :key="item"
@@ -160,6 +160,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { vRovingTabs } from '@/directives/rovingTabs'
 import Icon from '@/components/Icon.vue'
 import { vTip } from '@/directives/tip'
 import {
@@ -394,6 +395,10 @@ function close() {
 
 .dock-host__dot.is-disconnected {
   background: var(--danger);
+}
+
+.dock-host__dot.is-preview_only {
+  background: var(--accent);
 }
 
 .dock-host__tabs {

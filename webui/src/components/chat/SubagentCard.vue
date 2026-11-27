@@ -35,7 +35,7 @@
     >{{ expanded ? t('chat.subagentCard.collapse') : t('chat.subagentCard.expand') }}</button>
 
     <div v-if="sessionShort" class="agent-card__meta">
-      <code class="agent-card__session">{{ sessionShort }}</code>
+      <code class="agent-card__session" :title="sessionShort">{{ sessionShort }}</code>
       <button
         type="button"
         class="agent-card__copy"
@@ -45,6 +45,24 @@
       >
         <Icon name="copy" :size="12" />
       </button>
+    </div>
+
+    <!-- 耗时 / 阻塞原因：后端没给就如实写「—」。
+         这里宁可让人看见一个洞，也不拿消息时间戳或本地计时凑一个
+         看起来像后端回执的数字 —— 那是防谎报在 UI 上的同一条规矩。
+         阻塞原因与编排卡同一份码表（`utils/orchestrationBlocked.ts`），
+         两个表面不可能对同一个码给出两种说法。 -->
+    <div class="agent-card__facts">
+      <span class="agent-card__fact" data-fact="elapsed" :data-empty="elapsedText === '—'">
+        <Icon name="clock" :size="11" aria-hidden="true" />
+        <span class="agent-card__fact-key">{{ t('chat.subagentCard.elapsed') }}</span>
+        <span class="agent-card__fact-val" :title="elapsedText">{{ elapsedText }}</span>
+      </span>
+      <span class="agent-card__fact" data-fact="blocked" :data-empty="blockedText === '—'">
+        <Icon name="pause" :size="11" aria-hidden="true" />
+        <span class="agent-card__fact-key">{{ t('chat.subagentCard.blockedOn') }}</span>
+        <span class="agent-card__fact-val" :title="blockedText">{{ blockedText }}</span>
+      </span>
     </div>
 
     <details v-if="rawJson" class="agent-card__details" @click.stop>
@@ -60,7 +78,9 @@ import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
 import type { ChatRenderedMessage } from '@/types/chat'
 import { copyTextWithFallback } from '@/utils/browser'
+import { useToasts } from '@/composables/useToasts'
 import { parseSubagentPayload, subagentTone } from '@/utils/chat/subagent'
+import { BLOCKED_DISPLAY_KEY, fillParams, resolveBlockedOn } from '@/utils/orchestrationBlocked'
 import { absoluteTime, fullTime, isoTime } from '@/utils/messageTime'
 
 const props = defineProps<{ message: ChatRenderedMessage }>()
@@ -70,6 +90,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const { pushToast } = useToasts()
 const expanded = ref(false)
 const copied = ref(false)
 
@@ -115,6 +136,40 @@ const terminalReason = computed(() => {
   return typeof reason === 'string' && reason.trim() ? reason.trim() : ''
 })
 
+/* D4 的 elapsed_ms / blocked_on 尚未从后端下发：读不到就返回「—」。
+   一旦字段到位，同一个模板直接显示真值，前端不需要再改。 */
+function firstNumber(...values: unknown[]): number {
+  for (const value of values) {
+    if (typeof value === 'number' && Number.isFinite(value) && value >= 0) return value
+  }
+  return Number.NaN
+}
+
+const elapsedText = computed(() => {
+  const ms = firstNumber(payload.value?.elapsed_ms, payload.value?.elapsedMs)
+  if (!Number.isFinite(ms)) return '—'
+  if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`
+  const total = Math.round(ms / 1000)
+  const minutes = Math.floor(total / 60)
+  const seconds = total % 60
+  if (minutes < 60) return `${minutes}m ${String(seconds).padStart(2, '0')}s`
+  return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`
+})
+
+const blockedText = computed(() => {
+  const raw = payload.value?.blocked_on ?? payload.value?.blockedOn
+  // 契约 §3.1：结构体 `{code, params}`，文案由前端查表；字符串只可能是旧帧，
+  // 整串落进 rawCode 供诊断，不当文案渲染（否则英文界面会看到中文）。
+  const resolved = resolveBlockedOn(raw)
+  if (!resolved) return '—'
+  if (!resolved.rawCode && resolved.code === 'unknown') return '—'
+  const label = t(
+    `chat.orchestration.blocked.${BLOCKED_DISPLAY_KEY[resolved.code]}`,
+    fillParams(resolved.code, resolved.params),
+  )
+  return resolved.rawCode ? `${label} · ${resolved.rawCode}` : label
+})
+
 const summaryText = computed(() => {
   const parts: string[] = []
   if (resultText.value) parts.push(resultText.value)
@@ -149,7 +204,9 @@ async function copySession() {
     copied.value = true
     window.setTimeout(() => { copied.value = false }, 1600)
   } catch {
+    // 复制失败必须出声：按钮只有一个图标，静默失败和「按钮没反应」无法区分。
     copied.value = false
+    pushToast(t('chat.toast.copyFailed'), { tone: 'danger' })
   }
 }
 
@@ -294,6 +351,37 @@ const timeFull = computed(() => fullTime(props.message.ts))
   gap: 0.3125rem;
   min-width: 0;
 }
+
+/* 耗时 / 阻塞原因这一行：两项等宽，缺值时数值位显示「—」并降一档颜色，
+   让「后端还没给」和「后端给了很短的值」在视觉上也区分得开。 */
+.agent-card__facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-3, 12px);
+  align-items: center;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-2xs);
+}
+.agent-card__fact {
+  align-items: center;
+  display: flex;
+  gap: 0.3125rem;
+  min-width: 0;
+  white-space: nowrap;
+}
+.agent-card__fact-key {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
+}
+.agent-card__fact-val {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.agent-card__fact[data-empty='true'] .agent-card__fact-val { color: var(--text-dim); }
 
 .agent-card__session {
   background: var(--bg-elevated);

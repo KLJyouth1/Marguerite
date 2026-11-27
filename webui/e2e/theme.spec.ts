@@ -16,7 +16,12 @@ const THEME_KEY = 'marguerite-theme'
 // topbar now lists only these three plus a "More themes…" action; custom themes
 // (shown by their manifest name) live in Settings → Appearance. Selecting by
 // label stays correct as the registry grows.
-const MENU_LABEL = { light: 'Light', dark: 'Dark', system: 'System' } as const
+// 顶栏菜单文案随产品默认语言变化（网关默认语言是中文；CI 过去被钉成 en 才写成
+// 纯英文）。这里用「语言无关」的定位：触发器按结构选，菜单项按中英双写匹配，
+// 断言强度不变（数量、URL、token 值仍是硬断言）。
+const MENU_LABEL = { light: /Light|浅色/, dark: /Dark|深色/, system: /System|跟随系统/ } as const
+
+const MORE_THEMES = /More themes|更多主题/
 
 async function bootShell(page: Page) {
   // The topbar (and its appearance control) render for every route and do not
@@ -68,11 +73,21 @@ function rootToken(page: Page, name: string) {
   )
 }
 
-async function pickTheme(page: Page, mode: keyof typeof MENU_LABEL) {
-  // Target the appearance button by its accessible name — `.theme-menu-wrap` is
-  // not unique (the language switcher reuses the wrapper class).
-  await page.getByRole('button', { name: 'Theme' }).click()
+async function openThemeMenu(page: Page) {
+  // 顶栏有两种布局：宽屏直接挂 `.theme-menu-wrap`；收窄后语言/主题/音乐被收进
+  // 「More」溢出菜单（`[data-testid="topbar-overflow-trigger"]`），必须先展开。
+  const trigger = page
+    .locator('.theme-menu-wrap:not(.lang-menu-wrap):not(.bgm-menu-wrap) > button[aria-haspopup="menu"]')
+    .first()
+  if ((await trigger.count()) === 0 || !(await trigger.isVisible())) {
+    await page.getByTestId('topbar-overflow-trigger').click()
+  }
+  await trigger.click()
   await page.waitForSelector('.theme-menu', { timeout: 5000 })
+}
+
+async function pickTheme(page: Page, mode: keyof typeof MENU_LABEL) {
+  await openThemeMenu(page)
   await page
     .locator('.theme-menu .theme-menu__item')
     .filter({ hasText: MENU_LABEL[mode] })
@@ -187,17 +202,16 @@ test.describe('Theme engine (P0)', () => {
 
   test('the topbar menu lists only the basic modes plus "More themes…"', async ({ page }) => {
     await bootShell(page)
-    await page.getByRole('button', { name: 'Theme' }).click()
-    await page.waitForSelector('.theme-menu', { timeout: 5000 })
+    await openThemeMenu(page)
     const items = page.locator('.theme-menu .theme-menu__item')
     // Light / Dark / System + the "More themes…" action = 4 rows, no custom themes.
     await expect(items).toHaveCount(4)
     await expect(items.filter({ hasText: 'Arctic' })).toHaveCount(0)
     await expect(items.filter({ hasText: 'Synthwave' })).toHaveCount(0)
-    await expect(items.filter({ hasText: 'More themes' })).toHaveCount(1)
+    await expect(items.filter({ hasText: MORE_THEMES })).toHaveCount(1)
 
     // "More themes…" deep-links to Settings → Appearance (the full theme list).
-    await items.filter({ hasText: 'More themes' }).click()
+    await items.filter({ hasText: MORE_THEMES }).click()
     await expect(page).toHaveURL(/\/settings\/appearance$/)
   })
 
@@ -291,6 +305,10 @@ test.describe('Expressive skin (P2 — Out of Register)', () => {
   test('does NOT apply to operational routes', async ({ page }) => {
     await page.goto(CONTROL + 'chat')
     await page.waitForSelector('.status-band__chip--conn', { timeout: 20000 })
+    // 纯缺席断言（not.toHaveAttribute）在整页白屏/路由渲染失败时同样通过。
+    // 先证明操作路由真的渲染出了外壳与输入区，再钉「皮肤未泄漏进来」。
+    await expect(page.locator('#content')).toBeVisible()
+    await expect(page.locator('.chat-composer .chat-textarea')).toBeVisible()
     await expect(page.locator('#content')).not.toHaveAttribute('data-skin')
   })
 

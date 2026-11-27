@@ -51,6 +51,8 @@ interface CacheStatus {
   hits: number
   misses: number
   client_hit_rate: number
+  /** true = lookups == 0：client_hit_rate 的 0 是「无样本」，不是 0% 命中。 */
+  client_hit_rate_nosample?: boolean
   saved_prompt_tokens: number
   semantic_enabled: boolean
   tiers?: CacheTiers
@@ -253,10 +255,28 @@ const tierRows = computed<TierRow[]>(() => {
 })
 function isTierKey(k: string): k is TierKey { return k === 'T0' || k === 'T1' || k === 'T2' }
 
+const cacheHitRateNoSample = computed(() => {
+  const c = cache.value
+  if (!c) return false
+  // 新版网关显式标记；旧网关没有该字段时 lookups == 0 是同一事实。
+  return c.client_hit_rate_nosample === true || c.lookups === 0
+})
+
 const cacheHitRateDisplay = computed(() => {
   const c = cache.value
   if (!c) return '—'
+  // 后端在 lookups == 0 时把 client_hit_rate 记为 0；那是占位值，必须显示
+  // 「未采集」，不能渲染成 0% 让人误以为命中率为零。
+  if (cacheHitRateNoSample.value) return t('controlCenter.cache.noSample')
   return `${c.client_hit_rate.toFixed(1)}%`
+})
+
+// 有样本时把分子/分母一起给出：2 次查找里的 0 次命中不等于「缓存从未命中」。
+const cacheSampleHint = computed(() => {
+  const c = cache.value
+  if (!c) return ''
+  if (cacheHitRateNoSample.value) return t('controlCenter.cache.noSampleHint')
+  return t('controlCenter.cache.sampleHint', { hits: c.hits, lookups: c.lookups })
 })
 
 // V2.1-P4c：4 象限能力矩阵（若 plans.capabilities.quadrants 未实现 → 退化为旧 5 格统计）
@@ -503,7 +523,7 @@ onUnmounted(() => {
             </span>
           </span>
         </div>
-        <div class="cc-cache-rate">
+        <div class="cc-cache-rate" :title="cacheSampleHint">
           <span class="cc-cache-rate__num">{{ cacheHitRateDisplay }}</span>
           <span class="cc-cache-rate__label">{{ t('controlCenter.cache.hitRate') }}</span>
         </div>

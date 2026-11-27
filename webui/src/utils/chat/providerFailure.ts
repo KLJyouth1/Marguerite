@@ -121,10 +121,17 @@ export type ErrorDelivery = 'saved' | 'not_sent' | 'unknown'
 
 export interface ProviderErrorDetail {
   requestId?: string
+  /** 真正服务的上游（配置里的 provider 名），用于回答「哪个上游失败了」。 */
+  provider?: string
   model?: string
   status?: string
   rawMessage?: string
   delivery?: ErrorDelivery
+  /**
+   * 网关给出的权威判定：这次失败重试是否有意义。
+   * 缺失表示旧网关未提供，调用方不得自行猜测后标成「可重试」。
+   */
+  retryable?: boolean
 }
 
 function stringField(payload: unknown, ...keys: string[]): string {
@@ -138,6 +145,16 @@ function stringField(payload: unknown, ...keys: string[]): string {
   return ''
 }
 
+function booleanField(payload: unknown, ...keys: string[]): boolean | undefined {
+  if (!payload || typeof payload !== 'object') return undefined
+  const record = payload as Record<string, unknown>
+  for (const key of keys) {
+    const value = record[key]
+    if (typeof value === 'boolean') return value
+  }
+  return undefined
+}
+
 /** 从后端错误帧/发送失败对象里**如实**提取技术字段，缺什么就不填什么。 */
 export function errorDetailFromPayload(
   payload: unknown,
@@ -147,14 +164,18 @@ export function errorDetailFromPayload(
   const status =
     stringField(payload, 'status_code', 'statusCode', 'http_status', 'httpStatus')
     || extractHttpStatus(rawMessage)
+  const provider = stringField(payload, 'provider', 'provider_name', 'providerName')
+  const retryable = booleanField(payload, 'retryable')
   return {
     ...(stringField(payload, 'request_id', 'requestId', 'trace_id', 'traceId')
       ? { requestId: stringField(payload, 'request_id', 'requestId', 'trace_id', 'traceId') }
       : {}),
+    ...(provider ? { provider } : {}),
     ...(stringField(payload, 'model', 'model_name', 'modelName')
       ? { model: stringField(payload, 'model', 'model_name', 'modelName') }
       : {}),
     ...(status ? { status } : {}),
+    ...(retryable !== undefined ? { retryable } : {}),
     ...(rawMessage ? { rawMessage } : {}),
     delivery,
   }

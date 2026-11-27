@@ -1,11 +1,10 @@
 {
-  "generatedAt": "2026-11-02T22:42:38.687Z",
+  "generatedAt": "2026-11-14T04:31:03.741Z",
   "generatedBy": "node scripts/check-i18n.mjs --update-baseline",
   "note": "Ratchet: hardcoded CJK lines per root <template> (lines that never call t()/$t()/i18n.). check-i18n.mjs FAILs when a file grows; lower counts are reported but never required. Regenerate with --update-baseline, which only lowers/creates and refuses to raise.",
-  "totalLines": 46,
+  "totalLines": 43,
   "files": {
     "src/components/chat/ArtifactInlineEditor.vue": 14,
-    "src/components/chat/ComposerMentionPopover.vue": 3,
     "src/components/pet/DesktopPet.vue": 9,
     "src/components/settings/MultimodalCapabilitiesPanel.vue": 14,
     "src/components/skills/BaotaCredentialsDialog.vue": 1,

@@ -96,7 +96,9 @@ describe('SystemMessage retry escape hatch', () => {
     )
     const retry = el.querySelector<HTMLButtonElement>('.msg-error-card__action')
     expect(retry, '普通失败轮次必须给一个出口').not.toBeNull()
-    expect(retry?.textContent).toContain('Retry')
+    // 主出口文案是 `chat.errorActions.rerunTurn`（0.2.23 起为 `Rerun this turn`，
+    // 旧值为 `Retry`）；断言的仍是「普通失败轮次有一个可点的重跑出口」。
+    expect(retry?.textContent).toContain('Rerun this turn')
     retry?.click()
     await nextTick()
     expect(onRetry).toHaveBeenCalledTimes(1)
@@ -115,8 +117,12 @@ describe('SystemMessage retry escape hatch', () => {
     const labels = Array.from(el.querySelectorAll('.msg-error-card__action')).map(
       (n) => n.textContent?.trim() ?? '',
     )
-    expect(labels).toHaveLength(2)
-    expect(labels.some((l) => l.includes('Retry'))).toBe(true)
+    // T3 起鉴权失败是三个出口：重跑本轮 / 编辑后重发 / 打开设置。
+    // 「编辑后重发」只把原文放回输入框、不自动发送，因此不与重跑重复。
+    expect(labels).toHaveLength(3)
+    expect(labels).toContain('Rerun this turn')
+    expect(labels).toContain('Edit and resend')
+    expect(labels).toContain('Open Settings')
     app.unmount()
   })
 })

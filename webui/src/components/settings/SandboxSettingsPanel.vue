@@ -158,6 +158,80 @@
           </template>
         </section>
 
+        <!-- 执行后端能力明细（sandbox.provider.capabilities）：上方 providerBackendNote
+             只有一行摘要；这里按 backend 逐项探测 supported/isolated/detected/execution/
+             snapshot/restore/graphical/pty/persistentHome/takeover，docker 口径附真实
+             probe 结果，auto 口径如实标注「只选本地进程、无隔离」。探测是显式动作
+             （Docker 探测有成本），失败必须可见，不静默吞掉。 -->
+        <section class="sandbox-providers" data-testid="sandbox-provider-capabilities">
+          <div class="sandbox-browser__head">
+            <div>
+              <h4>Execution provider capabilities</h4>
+              <p>Probe what each backend can actually do right now (<code>sandbox.provider.capabilities</code>).</p>
+            </div>
+          </div>
+          <div class="sandbox-browser__controls">
+            <select v-model="providerBackend" data-testid="sandbox-provider-backend" aria-label="Provider backend">
+              <option value="local">local</option>
+              <option value="docker">docker</option>
+              <option value="auto">auto</option>
+            </select>
+            <label class="sandbox-providers__refresh">
+              <input v-model="providerRefresh" type="checkbox" data-testid="sandbox-provider-refresh" />
+              force re-probe
+            </label>
+            <button
+              type="button"
+              class="btn"
+              :disabled="providerBusy"
+              data-testid="sandbox-provider-probe"
+              @click="void probeProviders()"
+            >
+              {{ providerBusy ? t('shared.loading') : t('settings.sandbox.actions.redetect') }}
+            </button>
+          </div>
+          <p v-if="providerError" class="sandbox-browser__reason" role="alert" data-testid="sandbox-provider-error">
+            {{ providerError }}
+          </p>
+          <template v-if="providerReport">
+            <template v-if="autoSelection">
+              <p class="sandbox-settings__note" data-testid="sandbox-provider-selected">
+                selected: {{ autoSelection.selected }} · isolated={{ autoSelection.isolated }}
+              </p>
+              <p v-if="autoSelection.note" class="sandbox-settings__note">{{ autoSelection.note }}</p>
+            </template>
+            <div
+              v-for="caps in providerRows"
+              :key="caps.backend"
+              class="sandbox-providers__card"
+              :data-testid="`sandbox-provider-${caps.backend}`"
+            >
+              <div class="sandbox-providers__head">
+                <strong>{{ caps.backend }}</strong>
+                <span class="sandbox-browser__status" :class="{ 'is-ready': caps.supported }">{{ caps.status }}</span>
+                <span class="sandbox-providers__platform">{{ caps.platform }}</span>
+              </div>
+              <p v-if="caps.reason" class="sandbox-browser__reason">{{ caps.reason }}</p>
+              <ul class="sandbox-providers__grid">
+                <li
+                  v-for="flag in capabilityFlags(caps)"
+                  :key="flag.key"
+                  :class="{ 'is-on': flag.value }"
+                  :data-testid="`sandbox-provider-flag-${caps.backend}-${flag.key}`"
+                >
+                  {{ flag.key }}={{ flag.value }}
+                </li>
+              </ul>
+              <p v-if="caps.probe" class="sandbox-providers__probe" data-testid="sandbox-provider-docker-probe">
+                docker probe: found={{ caps.probe.found }}<template v-if="caps.probe.version"> · {{ caps.probe.version }}</template><template v-if="caps.probe.error"> · {{ caps.probe.error }}</template> · {{ caps.probe.checked_at }}
+              </p>
+            </div>
+          </template>
+          <p v-else-if="!providerBusy && !providerError" class="sandbox-browser__empty">
+            No probe yet — choose a backend and re-detect.
+          </p>
+        </section>
+
       </article>
 
       <header v-else class="sandbox-detail-header" data-testid="sandbox-detail">
@@ -331,6 +405,14 @@ import {
 } from '@/composables/settings/useSandboxSettings'
 import { useSandboxSetupStore } from '@/stores/sandboxSetup'
 import { useRpcStore } from '@/stores/rpc'
+import { BROWSER_BLANK_START_URL, normalizeBrowserUrl } from '@/workbench/browserItems'
+import {
+  fetchSandboxProviderCapabilities,
+  isAutoSelection,
+  type SandboxBackendChoice,
+  type SandboxProviderCapabilities,
+  type SandboxProviderReport,
+} from '@/api/sandboxProviderCapabilities'
 
 const { t } = useI18n()
 // 诚实的能力状态：策略层（安全模式）可用，但 OS 级隔离运行时未内置 —— 分开展示，避免「安全模式不可用」误导。
@@ -464,7 +546,14 @@ async function openBrowser(): Promise<void> {
   browserOperationError.value = ''
   try {
     await rpc.waitForConnection()
-    const url = browserUrl.value.trim() || 'https://example.com'
+    // 空输入按「新标签页」处理；非空则必须通过 URL 归一化（仅 http/https），
+    // 此前空值会静默回落到 https://example.com，用户拿到的是一个假站点。
+    const raw = browserUrl.value.trim()
+    const url = raw ? normalizeBrowserUrl(raw) : BROWSER_BLANK_START_URL
+    if (!url) {
+      browserOperationError.value = t('settings.sandbox.browser.urlInvalid')
+      return
+    }
     if (browserSessionId.value) {
       await rpc.call('browser.navigate', { sessionId: browserSessionId.value, url })
     } else {
@@ -509,6 +598,54 @@ const sandboxSetupOutcomeMessage = computed(() => {
   }
   return ''
 })
+
+// ── 执行后端能力明细（sandbox.provider.capabilities，显式探测）──
+const providerBackend = ref<SandboxBackendChoice>('local')
+const providerRefresh = ref(false)
+const providerBusy = ref(false)
+const providerError = ref('')
+const providerReport = ref<SandboxProviderReport | null>(null)
+
+const autoSelection = computed(() => {
+  const report = providerReport.value
+  return report && isAutoSelection(report) ? report : null
+})
+
+const providerRows = computed<SandboxProviderCapabilities[]>(() => {
+  const report = providerReport.value
+  if (!report) return []
+  return isAutoSelection(report) ? report.providers : [report]
+})
+
+/** 逐项能力旗标：supported 与 isolated 分开呈现，绝不把「可执行」说成「已隔离」。 */
+function capabilityFlags(caps: SandboxProviderCapabilities): Array<{ key: string; value: boolean }> {
+  return [
+    { key: 'supported', value: caps.supported },
+    { key: 'isolated', value: caps.isolated },
+    { key: 'detected', value: caps.detected },
+    { key: 'execution', value: caps.execution },
+    { key: 'snapshot', value: caps.snapshot },
+    { key: 'restore', value: caps.restore },
+    { key: 'graphical', value: caps.graphical },
+    { key: 'pty', value: caps.pty },
+    { key: 'persistentHome', value: caps.persistentHome },
+    { key: 'takeover', value: caps.takeover },
+  ]
+}
+
+async function probeProviders(): Promise<void> {
+  if (providerBusy.value) return
+  providerBusy.value = true
+  providerError.value = ''
+  try {
+    providerReport.value = await fetchSandboxProviderCapabilities(providerBackend.value, providerRefresh.value)
+  } catch (error) {
+    providerReport.value = null
+    providerError.value = error instanceof Error ? error.message : String(error)
+  } finally {
+    providerBusy.value = false
+  }
+}
 
 function selectSafeMode(): void {
   sandboxSetupStore.resetOutcome()
@@ -1178,6 +1315,72 @@ onMounted(() => void loadBrowserStatus())
 
 .sandbox-token-row small {
   color: var(--text-muted);
+}
+
+.sandbox-providers {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+
+.sandbox-providers__refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+}
+
+.sandbox-providers__card {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.sandbox-providers__head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.sandbox-providers__platform {
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+}
+
+.sandbox-providers__grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sandbox-providers__grid li {
+  padding: 0.15rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+}
+
+.sandbox-providers__grid li.is-on {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  color: var(--accent);
+}
+
+.sandbox-providers__probe {
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 767.98px) {

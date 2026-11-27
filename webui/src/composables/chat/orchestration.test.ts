@@ -3,9 +3,22 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   createDefaultOrchestration,
   loadStoredOrchestration,
+  orchestrationRequestTimeoutMs,
   persistOrchestration,
   shouldSendDispatchBrief,
 } from './orchestration'
+
+describe('orchestration request budget', () => {
+  it.each(['subagent', 'team', 'expert'] as const)('waits for the bounded backend execution for %s', form => {
+    const budget = orchestrationRequestTimeoutMs(form)
+    expect(budget).toBeGreaterThan(4 * 60 * 60 * 1000)
+    expect(budget).toBeLessThanOrEqual((4 * 60 * 60 + 60) * 1000)
+  })
+
+  it('bounds swarm submission separately from its background execution', () => {
+    expect(orchestrationRequestTimeoutMs('swarm')).toBe(120_000)
+  })
+})
 
 const KEY = 'marguerite.chat.orchestration.v1'
 

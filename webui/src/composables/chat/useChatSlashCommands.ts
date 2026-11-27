@@ -157,6 +157,53 @@ function slashCommandKeys(command: Pick<ChatSlashCommand, 'aliases' | 'cmd' | 'n
     .filter(Boolean)
 }
 
+// 命令描述来自 pyengine 命令目录（`engine/commands.py`），那份目录对所有界面
+// 只说英文——CLI/TUI 本来就是英文产品，但 Web 中文界面直接透传就会出现
+// 「/compact Compact older context…」这种混排。
+//
+// 为何不放进 locale：`webui/scripts/check-i18n.mjs` 要求六份 locale 键完全对齐，
+// 而这条描述只有中文界面需要覆盖；把同一句英文原样复制进 de/es/fr/ja 只为让闸门
+// 变绿，那是假翻译。这里按命令名存一份中文覆盖，只在 zh* 界面生效；其余语言
+// 原样用目录文本（en 本就正确，其他语言与改造前一致）。
+const SLASH_DESCRIPTION_ZH: Record<string, string> = {
+  '/new': '开始一个新的对话会话。',
+  '/reset': '清空当前对话上下文。',
+  '/compact': '压缩当前会话中较早的上下文。',
+  '/coding': '开启或关闭编程模式。',
+  '/help': '查看可用命令。',
+  '/keys': '查看键盘快捷键。',
+  '/theme': '查看或切换终端配色主题。',
+  '/strategy': '查看或选择共享模型策略。',
+  '/router': '查看或切换共享模型路由策略。',
+  '/ensemble': '查看或切换多模型协作策略。',
+  '/status': '查看当前会话、模型与模式。',
+  '/model': '列出可用模型。',
+  '/models': '列出网关提供的全部模型。',
+  '/cost': '查看本次会话的用量与费用。',
+  '/usage': '查看网关汇总用量。',
+  '/file': '从本机上传一个文件。',
+  '/save': '把当前对话导出为 Markdown。',
+  '/image': '附上一张图片并发送提示。',
+  '/approvals': '查看或重置审批状态。',
+  '/permissions': '查看或设置本次会话的权限覆盖。',
+  '/forget': '兼容占位：审批缓存已移除。',
+  '/sessions': '列出最近的会话。',
+  '/resume': '继续一个已有会话。',
+  '/delete': '删除一个会话。',
+  '/exit': '退出终端。',
+  '/abort': '中止当前正在执行的回合。',
+  '/history': '查看最近的对话记录。',
+  '/memory': '查看记忆子系统状态。',
+  '/sandbox': '设置渠道会话的沙箱模式。',
+  '/meta': '列出元技能，或用 /meta <技能名> [需求] 启动一个。',
+  '/skills': '列出已加载的技能。',
+}
+
+function localizedSlashDescription(name: string, fallback: string): string {
+  if (!String(i18n.global.locale.value).startsWith('zh')) return fallback
+  return SLASH_DESCRIPTION_ZH[slashCommandKey(name)] || fallback
+}
+
 function normalizeSlashCommand(cmd: SlashCommandPayload): ChatSlashCommand {
   const name = cmd?.name || cmd?.cmd || ''
   const rawChoices = Array.isArray((cmd as { argument_choices?: unknown })?.argument_choices)
@@ -167,7 +214,7 @@ function normalizeSlashCommand(cmd: SlashCommandPayload): ChatSlashCommand {
     name,
     cmd: name,
     label: cmd?.label || name,
-    desc: cmd?.description || cmd?.desc || cmd?.usage || '',
+    desc: localizedSlashDescription(name, cmd?.description || cmd?.desc || cmd?.usage || ''),
     aliases: Array.isArray(cmd?.aliases) ? cmd.aliases : [],
     argumentChoices: rawChoices
       .map((c) => ({
@@ -703,9 +750,24 @@ export function useChatSlashCommands(options: UseChatSlashCommandsOptions) {
           tone: 'info',
           source: 'manual',
         })
-        options.rpc.call<Record<string, unknown>>('sessions.contextCompact', {
-          key: compactKey,
-          wait: false,
+        // 走网关自己登记并实现的 `context.compact`（`core/src/gateway/methods.rs`）：
+        // 它在**回包里**就给了 `compaction_id` / `compacted`，界面可以从回包收尾。
+        //
+        // 为何不再用 `sessions.contextCompact`：那个方法也存在（pyengine
+        // `gateway/rpc_sessions.py`，write scope，实测 6ms 回包），但 `wait:false`
+        // 只回 `status:"started"` 的 ack，终止事件走侧车自己的事件流、没到 WebUI，
+        // 于是 in-flight 永远清不掉、界面停在「正在整理」。2026-11-16 实测回包见
+        // `audit/dialogue-page/readings/probe-compact-payload.json`。
+        options.rpc.call<Record<string, unknown>>('context.compact', {
+          sessionKey: compactKey,
+        }, {
+          // 墙钟只是「挂在无名方法/断链」的保险，不是对压缩耗时的判断：
+          // 大上下文真在压缩时可能跑很久，所以给到 120s；到点报失败时文案会
+          // 带上 detail，用户至少知道这一轮没有静默消失。
+          timeoutMs: 120_000,
+          timeoutAction: 'reject',
+          // 有副作用，断链后不自动重放，避免重连时又压一次。
+          queue: false,
         })
           .then((result) => {
             if (compactKey !== options.sessionKey.value) return

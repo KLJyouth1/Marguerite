@@ -737,14 +737,39 @@ test('ensemble inspector stays open while the answer keeps streaming', async ({ 
 
   const strip = page.locator('.router-fx[data-panel="llm-ensemble"]')
   await expect(strip).toBeVisible({ timeout: 10000 })
-  await strip.locator('[data-testid="router-ensemble-toggle"]').click()
+  const toggle = strip.locator('[data-testid="router-ensemble-toggle"]')
+  await toggle.click()
   const inspector = strip.locator('[data-testid="router-ensemble-inspector"]')
   await expect(inspector).toBeVisible()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+
+  // 旧断言只有「inspector 可见」：RouterFxStrip 在 !hasEnsembleModels 时会渲染
+  // data-testid=router-ensemble-detail-unavailable 的空态行，那时面板同样可见 ——
+  // 空壳/空态被当成了通过。这里钉真实成员行与仍在运行的状态。
+  const assertLiveTrace = async () => {
+    await expect(page.getByTestId('router-ensemble-detail-unavailable')).toHaveCount(0)
+    const done = inspector.locator('.router-fx-inspector__row[data-status="done"]')
+    const running = inspector.locator('.router-fx-inspector__row[data-status="running"]')
+    await expect(done).toHaveCount(1)
+    await expect(done).toContainText('qwen3.7-plus')
+    await expect(running).toHaveCount(1)
+    await expect(running).toContainText('glm-5.2')
+    // 没有 aggregator_finish / done，所以这不是已结算的静态痕迹。
+    await expect(toggle).toHaveAttribute('aria-busy', 'true')
+  }
+  await assertLiveTrace()
 
   // While answer text keeps streaming (recomputing the message list), the opened
   // inspector must NOT collapse — this is the "detail keeps disappearing" bug.
+  // 流式压力必须真的存在：text_delta 的文本要真的落进了转录气泡，否则这条用例
+  // 根本没有在「答案持续流式」的条件下检验 inspector。文本可能落在折叠的活动区里，
+  // 所以只要求它真的挂载（而不是要求它展开可见）。
+  const streamed = page.locator('.msg-ai').filter({ hasText: 'streaming' })
+  await expect(streamed.first()).toBeAttached({ timeout: 10000 })
   await page.waitForTimeout(1000)
   await expect(inspector).toBeVisible()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await assertLiveTrace()
 })
 
 async function openLiveEnsembleInspector(page: Page) {

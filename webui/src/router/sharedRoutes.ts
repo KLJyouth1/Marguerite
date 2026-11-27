@@ -17,13 +17,17 @@ const ComputerUseView = () => import('@/views/ComputerUseView.vue')
 const FleetView = () => import('@/views/FleetView.vue')
 const EvolveView = () => import('@/views/EvolveView.vue')
 const PluginsView = () => import('@/views/PluginsView.vue')
+const MarketShell = () => import('@/views/market/MarketShell.vue')
 const ToolsView = () => import('@/views/ToolsView.vue')
 const GraphView = () => import('@/views/GraphView.vue')
+const StudioView = () => import('@/views/StudioView.vue')
+const DesignView = () => import('@/views/DesignView.vue')
 const PetView = () => import('@/views/PetView.vue')
 const IslandView = () => import('@/views/IslandView.vue')
 const IslandGameView = () => import('@/views/IslandGameView.vue')
 const PokerView = () => import('@/views/PokerView.vue')
 const GamesView = () => import('@/views/GamesView.vue')
+const RiftStrikeView = () => import('@/views/RiftStrikeView.vue')
 const EngineHealthView = () => import('@/views/EngineHealthView.vue')
 const McpView = () => import('@/views/McpView.vue')
 const BrainView = () => import('@/views/BrainView.vue')
@@ -141,13 +145,29 @@ export const sharedRoutes: RouteRecordRaw[] = [
   // 插件现在是独立的管理页（列表/详情/新增/编辑/删除/启停/适配），
   // 因此进入 Settings 折叠组，作为与 MCP / 工具 / 技能并列的一站式扩展入口。
   { path: '/plugins', name: 'plugins', component: PluginsView, meta: { title: 'Plugins', titleKey: 'plugins.page.title', group: 'Settings', icon: 'plugin', nav: 'primary', navOrder: 80, navLabelKey: 'nav.plugins', platforms: ['web', 'desktop'], keepAlive: true } },
+  // ── 市场（技能 / 工具 / MCP / 智能体 / 主题 / 桌面构建的统一商店）──
+  // 供给侧入口：与 /plugins（管理已装插件）互补，回答「去哪找新的能力」。
+  // 与 /plugins 同为 Settings 组 primary 条目：桌面 rail 直接常驻（见 nav.ts 的
+  // PRIMARY_RAIL_PATHS），命令面板 / 移动端抽屉按 Settings 分组检索。
+  { path: '/market', name: 'market', component: MarketShell, meta: { title: 'Market', titleKey: 'market.title', group: 'Settings', icon: 'store', nav: 'primary', navOrder: 81, navLabelKey: 'nav.market', platforms: ['web', 'desktop'], keepAlive: true } },
   // ── 关系图谱（KB 2.0 知识图谱可视化）──
   // 同样收进 设置 → 扩展 → Graph（CTA 直达本页），侧栏不再重复。
   { path: '/graph', name: 'graph', component: GraphView, meta: { title: 'Graph', icon: 'gitBranch', platforms: ['web', 'desktop'] } },
+  // 制片台：剧本 → 分镜 → 场务 → 提示词 → 生成 → 资产 → 画布（一体）。
+  { path: '/studio', name: 'studio', component: StudioView, meta: { title: 'Studio', titleKey: 'studio.view.title', group: 'Work', icon: 'play', nav: 'primary', navOrder: 37, navLabelKey: 'studio.view.title', platforms: ['web', 'desktop'], keepAlive: true } },
+  // ── 设计稿画布（人机同屏 / 多智能体协作，CRDT 并发）──
+  // 与 /studio 同为「画面」类 Work 目的地，navOrder 37.5 紧贴 37。
+  // keepAlive：画布持有视口（pan/zoom）、选区与本地 op 队列，离开重进不该重置。
+  { path: '/design', name: 'design', component: DesignView, meta: { title: 'Design', titleKey: 'design.title', group: 'Work', icon: 'image', nav: 'primary', navOrder: 37.5, navLabelKey: 'design.title', platforms: ['web', 'desktop'], keepAlive: true } },
   // ── 德州扑克（游戏大厅 · 赌 Token）── 娱乐功能，归 Extras 扩展组。
   { path: '/poker', name: 'poker', component: PokerView, meta: { title: 'Poker', group: 'Extras', icon: 'coins', platforms: ['web', 'desktop'] } },
   // ── 内置小游戏（games.list / games.play RPC；能力健康度横幅同源）── 归 Extras。
   { path: '/games', name: 'games', component: GamesView, meta: { title: 'Games', group: 'Extras', icon: 'play', platforms: ['web', 'desktop'] } },
+  // ── 裂隙行动（内置完整 3D 搜打撤游戏，网关同源托管 /control/play/riftstrike/）──
+  // 独立构建 + iframe 内嵌，保留指针锁定/全屏/localStorage；不重造窗口系统。
+  // 娱乐目的地统一归 Extras（侧栏「全部工具 → 实验室」），并在 /games 与设置分区
+  // 各留一个直达卡片；主 rail 只保留固定 4 条工作入口，不因内置游戏而膨胀。
+  { path: '/riftstrike', name: 'riftstrike', component: RiftStrikeView, meta: { title: 'Rift Strike', titleKey: 'riftstrike.navLabel', group: 'Extras', icon: 'crosshair', navOrder: 25, navLabelKey: 'riftstrike.navLabel', platforms: ['web', 'desktop'], keepAlive: true } },
   // ── 共享大脑 / Viky 数字生命体（PSI 意识引擎：八维情感 + Φ 存在感 + 相位节律 + 因果推理 + 知识资产）──
   // 归入 Observe 观测诊断分组——只读呈现真实引擎状态（brain.status）。
   { path: '/brain', name: 'brain', component: BrainView, meta: { title: 'Brain', group: 'Observe', icon: 'sparkles', nav: 'primary', navOrder: 83, platforms: ['web', 'desktop'] } },

@@ -89,6 +89,8 @@ export interface AccessModelProfile {
     audio_input?: boolean
     audio_output?: boolean
     video_output?: boolean
+    video_end_frame?: boolean
+    video_reference_subject?: boolean
     [key: string]: unknown
   }
   capability: ModelCapabilityContract & { context: ModelCapabilityContract['context'] & { expanded?: boolean } }

@@ -28,6 +28,44 @@ function frame(phase: string, extra: Record<string, unknown> = {}, session = SES
 }
 
 describe('useOrchestrationRuns', () => {
+  it.each(['run_completed', 'run_failed'])('keeps blocked verification failed for %s and preserves its explanation', phase => {
+    const model = useOrchestrationRuns(ref(SESSION))
+    model.handleFrame(frame('run_started', { form: 'team' }))
+    model.handleFrame(frame('member_started', { memberId: 'm1', role: 'coder' }))
+    model.handleFrame(frame('tool_call', { memberId: 'm1', tool: 'write_file' }))
+    model.handleFrame(frame(phase, {
+      ok: false,
+      error: 'verification blocked',
+      reply: 'artifact changed after acceptance',
+      summaries: ['member output'],
+    }))
+    model.handleFrame(frame('lead_synthesizing'))
+    expect(model.runs.value[0]).toMatchObject({
+      status: 'failed', synthesizing: false,
+      error: 'verification blocked', reply: 'artifact changed after acceptance',
+      members: [{ status: 'error', summary: 'member output', tools: [{ status: 'error' }] }],
+    })
+    model.clear()
+  })
+
+  it('reconciles a lost run in its source session without failing an identically named current run', async () => {
+    const session = ref(SESSION)
+    const model = useOrchestrationRuns(session)
+    model.handleFrame(frame('run_started', { form: 'team' }))
+    model.handleFrame(frame('member_started', { memberId: 'm1', role: 'coder' }))
+    session.value = 'other-session'
+    await nextTick()
+    model.handleFrame(frame('run_started', { form: 'team' }, 'other-session'))
+    model.markRunLost('orch-1', 'lost at source', SESSION)
+    expect(model.runs.value[0].status).toBe('running')
+    session.value = SESSION
+    await nextTick()
+    expect(model.runs.value[0]).toMatchObject({
+      status: 'failed', error: 'lost at source', members: [{ status: 'error', elapsedMs: expect.any(Number) }],
+    })
+    model.clear()
+  })
+
   it('按 phase 还原一次完整编排（成员 / 工具 / 结果 / 终态）', () => {
     const sessionKey = ref(SESSION)
     const model = useOrchestrationRuns(sessionKey)
@@ -206,7 +244,7 @@ describe('useOrchestrationRuns', () => {
   })
 
   // 真机症状：卡片头写「已完成」，展开后成员/工具还在转圈（member_completed 丢帧）。
-  it('run_completed 收口仍在运行的成员与工具行', () => {
+  it('run_completed 收口仍在运行的成员与工具行，但不编造耗时', () => {
     const model = useOrchestrationRuns(ref(SESSION))
     model.handleFrame(frame('run_started', { form: 'swarm' }))
     model.handleFrame(frame('member_started', { memberId: 'm1', roleLabel: '研究员' }))
@@ -218,7 +256,18 @@ describe('useOrchestrationRuns', () => {
     expect(run.status).toBe('completed')
     expect(run.members[0].status).toBe('ok')
     expect(run.members[0].tools[0].status).toBe('ok')
-    expect(run.members[0].elapsedMs).not.toBeNull()
+    // 收口 ≠ 知道耗时。旧实现用 `Date.now() - startedAtMs` 补一个数，等于给用户看
+    // 一个「后端从未上报」的耗时；渲染层必须落 `—` + `data-empty`。
+    expect(run.members[0].elapsedMs).toBeNull()
+  })
+
+  it('终态帧不覆盖已上报的成员耗时（真值优先于补算的缺席）', () => {
+    const model = useOrchestrationRuns(ref(SESSION))
+    model.handleFrame(frame('run_started', { form: 'swarm' }))
+    model.handleFrame(frame('member_started', { memberId: 'm1', roleLabel: '研究员' }))
+    model.handleFrame(frame('member_completed', { memberId: 'm1', ok: true, elapsedMs: 900, summary: '好了' }))
+    model.handleFrame(frame('run_completed', { ok: true, reply: '完成' }))
+    expect(model.runs.value[0].members[0].elapsedMs).toBe(900)
   })
 
   it('run_failed 把仍在运行的成员与工具判失败，已成功的保持不变', () => {
@@ -235,6 +284,44 @@ describe('useOrchestrationRuns', () => {
     expect([run.members[0].status, run.members[0].summary]).toEqual(['ok', '好了'])
     expect(run.members[1].status).toBe('error')
     expect(run.members[1].tools[0].status).toBe('error')
+    // 已上报的成员保留真值；没上报的留 null（渲染层写「—」），不给它补一个数。
+    expect(run.members[0].elapsedMs).toBe(100)
+    expect(run.members[1].elapsedMs).toBeNull()
+  })
+
+  it('run_started.notice 落进 run.notice；没有该键时为 null', () => {
+    // 派发决策提示（成本闸 / 派生档位人数与成本）的 carrier 是首帧本身：
+    // 它解释的正是「这次开几个人」，而首帧已经带着 memberEstimate。
+    const model = useOrchestrationRuns(ref(SESSION))
+    model.handleFrame(frame('run_started', {
+      form: 'omni-transcend',
+      memberEstimate: 2,
+      notice: {
+        code: 'cost_gate',
+        message: '成本闸未通过：退双领队并行。',
+        params: { reason: 'cost_above_cap', roles: 2, members: 14, estimate: 0.42 },
+      },
+    }))
+    const run = model.runs.value[0]
+    expect(run.notice?.code).toBe('cost_gate')
+    expect(run.notice?.params).toEqual({ reason: 'cost_above_cap', roles: 2, members: 14, estimate: 0.42 })
+
+    model.handleFrame({
+      payload: { kind: 'orchestration', phase: 'run_started', runId: 'orch-2', form: 'swarm' },
+      meta: { session: SESSION },
+    })
+    expect(model.runs.value.find(r => r.runId === 'orch-2')?.notice).toBeNull()
+  })
+
+  it('重放的 run_started 带 notice 时更新它，不带时保留已有值', () => {
+    const model = useOrchestrationRuns(ref(SESSION))
+    model.handleFrame(frame('run_started', { notice: { code: 'cost_gate', message: '第一版' } }))
+    // 不带 notice 的重放：不得把已有提示抹掉
+    model.handleFrame(frame('run_started', {}))
+    expect(model.runs.value[0].notice?.message).toBe('第一版')
+    // 带 notice 的重放：覆盖（后端可能这次才给出成本闸结论）
+    model.handleFrame(frame('run_started', { notice: { code: 'cost_gate', message: '第二版' } }))
+    expect(model.runs.value[0].notice?.message).toBe('第二版')
   })
 
   it('对账确认记录已丢失（网关重启）时由 markRunLost 收口且幂等', () => {
@@ -248,6 +335,9 @@ describe('useOrchestrationRuns', () => {
     expect(run.error).toBe('状态已丢失')
     expect(run.endedAtMs).not.toBeNull()
     expect(run.members[0].status).toBe('error')
+    // 这条路径上**一条后端帧都没有**（对账发现服务端没记录），本地时差是唯一可得的
+    // 观察值，所以这里的补算必须保留 —— 与 run_completed / run_failed 的「不补算」不矛盾。
+    expect(run.members[0].elapsedMs).not.toBeNull()
 
     // 已终态的 run 不再被改写（迟到的对账结果不能覆盖真实终态）
     model.markRunLost('orch-1', '另一个原因')

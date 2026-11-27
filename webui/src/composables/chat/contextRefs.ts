@@ -10,7 +10,10 @@ export interface ContextRefItem {
   path?: string
   /** 恢复草稿后目录核验失败：保留 chip 并明示，不静默丢弃。 */
   unavailable?: boolean
+  /** 原始失效原因（后端错误串或本地判定说明）：只用于 title/诊断，不拼进正文。 */
   unavailableReason?: string
+  /** 稳定原因码：界面据此映射成人话；后端只回 reason 时为空，落到通用文案。 */
+  unavailableCode?: string
 }
 
 const items = ref<ContextRefItem[]>([])
@@ -27,7 +30,7 @@ export function isCapabilityRef(item: ContextRefItem): item is CapabilityRefItem
 
 export function addContextRef(item: ContextRefItem) {
   const dup = items.value.some((x) => x.kind === item.kind && x.id === item.id)
-  if (!dup) items.value = [...items.value, { ...item, unavailable: false, unavailableReason: undefined }]
+  if (!dup) items.value = [...items.value, { ...item, unavailable: false, unavailableReason: undefined, unavailableCode: undefined }]
 }
 
 export function removeContextRef(kind: string, id: string) {

@@ -20,6 +20,7 @@ import {
   type UseChatRpcEventHandlersOptions,
 } from './useChatRpcEventHandlers'
 import { FINISHED_STREAM_TASK_ID, PENDING_STREAM_TASK_ID } from '@/utils/chat/streamEvents'
+import { createTurnMetricsRecorder } from '@/features/turn-summary/turnMetrics'
 
 const SESSION = 'agent:main:webchat:issue344'
 
@@ -122,6 +123,35 @@ describe('issue #344 — live stream is bound to a single task', () => {
     const { api, stream } = makeHarness('task-B')
     api.handlers.onToolUseStart(toolUse(undefined, 'shell'))
     expect(stream.appendToolCall).toHaveBeenCalledTimes(1)
+  })
+
+  // 回归（父会话台账空）：子执行会话（编队节点 / 子代理）的工具帧带 task_id=子任务
+  // （与当前轮不同）+ root_session=父键。根归属精确命中本会话即放行，父轮 footer
+  // 工具计数据此聚合子工具 —— 否则真机 9 改动却显示「工具0」。
+  it('aggregates a child execution tool frame (root_session=parent) into the parent footer count', () => {
+    const { api, options, stream } = makeHarness('task-B')
+    const recorder = createTurnMetricsRecorder(() => 1_000)
+    recorder.begin(0)
+    options.turnMetrics = recorder
+    const childTool = {
+      ...toolUse('child-task', 'edit_file'),
+      root_session: SESSION,
+    } as unknown as ToolUsePayload
+    api.handlers.onToolUseStart(childTool)
+    expect(stream.appendToolCall).toHaveBeenCalledTimes(1)
+    expect(stream.appendToolCall).toHaveBeenCalledWith(childTool)
+    expect(recorder.snapshot()?.toolCalls).toBe(1)
+  })
+
+  // 根归属必须精确命中：子任务帧的 root_session 指向别的会话时仍丢弃（隔离不放开）。
+  it('drops a child tool frame whose root_session points to another session', () => {
+    const { api, stream } = makeHarness('task-B')
+    const foreignTool = {
+      ...toolUse('child-task', 'edit_file'),
+      root_session: 'agent:main:webchat:other',
+    } as unknown as ToolUsePayload
+    api.handlers.onToolUseStart(foreignTool)
+    expect(stream.appendToolCall).not.toHaveBeenCalled()
   })
 
   it("does not end the current stream on a stale task's terminal error", () => {

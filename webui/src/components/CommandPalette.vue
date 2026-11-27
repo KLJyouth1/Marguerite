@@ -76,7 +76,7 @@
                 <!-- eslint-disable-next-line vue/no-v-html — snippet is HTML-escaped in renderSnippet; only <mark> is injected -->
                 <span v-if="item.snippetHtml" class="cmdp-option__snippet" v-html="item.snippetHtml"></span>
               </span>
-              <span class="cmdp-option__tag">{{ typeTag(item) }}</span>
+              <span v-if="typeTag(item)" class="cmdp-option__tag">{{ typeTag(item) }}</span>
             </button>
           </template>
         </template>
@@ -114,7 +114,7 @@ import {
 import { hasChatCommand, runChatCommand, type ChatCommandId } from '@/composables/chat/useChatCommandRegistry'
 import { requestTaskWorkbenchOpen } from '@/workbench/taskItems'
 import { requestTerminalWorkbenchOpen } from '@/workbench/terminalItems'
-import { requestBrowserWorkbenchOpen } from '@/workbench/browserItems'
+import { BROWSER_BLANK_START_URL, requestBrowserWorkbenchOpen } from '@/workbench/browserItems'
 import { highlightFtsSnippet } from '@/utils/searchSnippet'
 import type { SidebarSection } from '@/composables/useSessions'
 import type { IconName } from '@/utils/icons'
@@ -248,7 +248,10 @@ function typeTag(item: Command): string {
   if (item.group === 'Recents' || item.group === 'Conversations') {
     return t('shared.cmdp.groupConversations')
   }
-  return groupLabel(item.group)
+  const label = groupLabel(item.group)
+  // 「操作」是命令面板的默认类型（绝大多数行都是动作）；逐行都挂一个「操作」
+  // 等于没有信息量，还把「渠道设置」读成「渠道设置 操作」。只在界类结果上标注。
+  return label === t('shared.cmdp.groupActions') ? '' : label
 }
 
 function navTo(path: string): Run {
@@ -415,7 +418,7 @@ const allCommands = computed<Command[]>(() => {
       keywords: 'browser web preview workbench panel 浏览器 内置 预览',
       group: 'Actions',
       run: () => {
-        requestBrowserWorkbenchOpen('https://example.com')
+        requestBrowserWorkbenchOpen(BROWSER_BLANK_START_URL)
       },
     },
     // 能力包：领域能力（3D / 音频 / 办公文档…）的唯一入口。不是路由，
@@ -1225,7 +1228,7 @@ function onBackdrop(e: MouseEvent) {
 
 .cmdp-empty {
   margin: 0;
-  padding: 18px 10px;
+  padding: var(--sp-4) 10px;
   text-align: center;
   color: var(--text-muted);
   font-size: var(--fs-sm);

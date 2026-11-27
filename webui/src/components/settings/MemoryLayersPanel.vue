@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onMounted, ref, shallowRef } from 'vue'
+import { onMounted, ref, shallowRef, watch } from 'vue'
+import { vRovingTabs } from '@/directives/rovingTabs'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
@@ -373,13 +374,15 @@ async function saveMemory() {
 
 async function loadEntries() {
   if (entriesLoading.value) return
-  if (!rpc.supportsMethod(ENTRIES_METHOD)) {
-    entriesError.value = t('memory.gov.unavailable')
-    return
-  }
   entriesLoading.value = true
   entriesError.value = ''
   try {
+    // 冷加载/切换分区时 WS 可能还在握手：先等连接，别把「未连接」当成「网关不支持」。
+    if (!rpc.isConnected) await rpc.waitForConnection(10_000)
+    if (!rpc.supportsMethod(ENTRIES_METHOD)) {
+      entriesError.value = t('memory.gov.unavailable')
+      return
+    }
     const params: Record<string, unknown> = { limit: 50, offset: 0 }
     if (filterKind.value) params.kind = filterKind.value
     if (filterStatus.value) params.status = filterStatus.value
@@ -451,6 +454,13 @@ onMounted(() => {
   void load()
   void loadEntries()
   void loadStats()
+})
+
+// 握手完成后方法表才可用：连接一到就补拉，避免「连接中」被当成永久不可用。
+watch(() => rpc.state, (next) => {
+  if (next !== 'connected') return
+  if (state.value === 'unsupported' || state.value === 'error') void load()
+  if (!entriesLoaded.value) void loadEntries()
 })
 </script>
 
@@ -690,7 +700,7 @@ onMounted(() => {
       </section>
 
       <div class="memory-layers__search">
-        <div class="memory-layers__tabs" role="tablist">
+        <div v-roving-tabs class="memory-layers__tabs" role="tablist">
           <button
             v-for="id in SEARCHABLE"
             :key="id"

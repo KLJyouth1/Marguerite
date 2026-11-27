@@ -35,8 +35,8 @@
         >
           <span class="hub-card__icon"><Icon :name="item.icon" :size="16" /></span>
           <span class="hub-card__body">
-            <span class="hub-card__label">{{ labelFor(item.path) }}</span>
-            <span class="hub-card__path">{{ item.path }}</span>
+            <span class="hub-card__label" :title="labelFor(item.path)">{{ labelFor(item.path) }}</span>
+            <span class="hub-card__path" :title="item.path">{{ item.path }}</span>
           </span>
           <span v-if="item.workspace" class="hub-card__tag">{{ t('settings.hub.workspaceTag') }}</span>
         </RouterLink>

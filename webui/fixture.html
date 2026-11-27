@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Theme message-card fixture</title>
+    <script type="module" src="/src/fixtures/theme-message-cards.ts"></script>
+  </head>
+  <body>
+    <!-- 确定性夹具：只渲染审计需要的 5 类消息件 + 2 个结构件，
+         数据全是静态文本，不连网关、不读会话，CI 里可稳定重放。 -->
+    <div class="chat chat-surface-v2" id="fixture-chat">
+      <div class="msg-user"><div class="msg-user-bubble">用户消息气泡</div></div>
+
+      <div class="msg-ai">
+        <div class="assistant-activity">工具执行行</div>
+        <div class="msg-ai-text"><p>助手正文</p><pre>code block</pre></div>
+        <div class="turn-summary">回合小结</div>
+        <section class="receipt">交付回执</section>
+        <section class="stl">状态时间线</section>
+      </div>
+
+      <!-- 右侧「展开面板」浮条的真实类名（RightSidebar.vue:432-443）。
+           它是控件，不是消息内容卡；守卫断言它走 --radius-control。 -->
+      <button type="button" class="rs-toggle" data-testid="rs-toggle">展开面板</button>
+    </div>
+  </body>
+</html>

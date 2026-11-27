@@ -385,11 +385,10 @@ export async function resolveFormationApproval(
   if (!response.ok) throw new Error(`resolve HTTP ${response.status}`)
 }
 
+import { errorDetail } from '@/lib/describeError'
+
 export function errorMessage(error: unknown): string {
-  if (error instanceof Error) return error.message
-  if (typeof error === 'string') return error
-  const item = rec(error)
-  const message = str(item.message)
-  if (message) return message
-  return JSON.stringify(error)
+  // 收拢到统一出口；formation 的面板需要技术原文（用于行内排障），
+  // 因此这里取 detail 而不是面向 toast 的中文摘要。
+  return errorDetail(error)
 }

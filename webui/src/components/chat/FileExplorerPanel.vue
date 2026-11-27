@@ -1,4 +1,4 @@
-﻿<!--
+﻿﻿<!--
   项目树（IDE 式文件资源管理器）。
 
   设计要点（对齐 Cursor / Trae 的文件面板）：
@@ -162,6 +162,7 @@ import Icon from '@/components/Icon.vue'
 import type { IconName } from '@/utils/icons'
 import { useConfirm } from '@/composables/useConfirm'
 import { useToasts } from '@/composables/useToasts'
+import { errorSummary } from '@/lib/describeError'
 import { useRpcStore } from '@/stores/rpc'
 import { useWorkbenchStore } from '@/workbench/store'
 import { requestEditorWorkbenchOpen } from '@/workbench/editorItems'
@@ -291,13 +292,23 @@ async function ensureRoot(): Promise<void> {
       source?: string
       guidance?: string
     }>('workspace.status', params)
-    // 路径优先级：**会话绑定优先，workspace.status 只作兜底**。
+    // 路径优先级（2026-11 修复）：后端 `bound === true` 时 `workspace.status.root`
+    // 才是权威 root，必须优先于会话元数据里的 `props.rootPath` —— 选完目录但草稿
+    // 还没发首条消息时，后者仍是旧 root。
     //
-    // 为什么不能反过来：未绑定项目时 `workspace.status` 会返回应用数据目录或进程
-    // cwd（用户打开侧边栏看到的就是 C 盘 / AppData）。一旦让它覆盖已知的绑定路径，
-    // 「已绑定项目却显示 AppData」就会复现（RightSidebar 的
-    // `uses the bound project path as the explorer root` 锁的就是这条）。
-    rootAbs.value = String(props.rootPath.trim() || res?.root || '')
+    // 为什么不能无条件信 `root`：未绑定项目时它会返回应用数据目录或进程 cwd
+    // （用户看到的就是 C 盘 / AppData）。`bound === false` 表示未绑定，此路径只回显
+    // 已知的 `props.rootPath`，没有就留空（下方显示 guidance），绝不用 AppData 冒充项目根。
+    // 旧网关没有 `bound` 字段（undefined）沿用旧回退：已知路径优先、后端 root 兜底。
+    const propRoot = props.rootPath.trim()
+    const backendRoot = String(res?.root || '')
+    if (res?.bound === true) {
+      rootAbs.value = backendRoot || propRoot
+    } else if (res?.bound === false) {
+      rootAbs.value = propRoot
+    } else {
+      rootAbs.value = propRoot || backendRoot
+    }
     // bound：**有权威字段就信权威，没有才回退到代理判据**。
     // - 后端明确给出 `bound` → 以它为准（它能区分「显式绑定」与「回落默认落点」，
     //   这是上一轮加 `bound`/`source`/`guidance` 的全部目的）；
@@ -456,7 +467,8 @@ async function menuDelete(): Promise<void> {
     await refreshParent(entry.path)
     pushToast(t('chat.rightSidebar.explorer.deleted', { name: entry.name }), { tone: 'ok' })
   } catch (e) {
-    pushToast(e instanceof Error ? e.message : String(e), { tone: 'warn' })
+    console.warn('[explorer]', e)
+    pushToast(errorSummary(e), { tone: 'warn' })
   }
 }
 
@@ -485,7 +497,8 @@ async function menuReveal(): Promise<void> {
       pushToast(res?.error || t('chat.rightSidebar.explorer.failed'), { tone: 'warn' })
     }
   } catch (e) {
-    pushToast(e instanceof Error ? e.message : String(e), { tone: 'warn' })
+    console.warn('[explorer]', e)
+    pushToast(errorSummary(e), { tone: 'warn' })
   }
 }
 
@@ -647,7 +660,11 @@ function onDocKeydown(event: KeyboardEvent): void {
   }
 }
 
-watch(() => props.rootPath, () => { void bootstrap() })
+// 会话切换时 RightSidebar 不带 :key 重挂本面板（v-if 只切标签），只改 props。
+// 绑定态由 `sessionKey` 驱动（ensureRoot 带它调 workspace.status）：若只 watch rootPath，
+// 新会话 rootPath 仍为空（延迟字段）但已绑定时，面板不会重新解析 → 沿用上一会话的
+// 「未绑定」误判。必须同时 watch scopeId，才能在会话切换后拿到真实绑定态（缺陷 21c）。
+watch(() => [props.rootPath, props.scopeId], () => { void bootstrap() })
 
 onMounted(() => {
   document.addEventListener('pointerdown', onDocPointerDown, true)

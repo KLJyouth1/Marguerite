@@ -307,7 +307,8 @@ describe('RpcClient', () => {
     expect(socket.readyState).toBe(MockWebSocket.CLOSED)
     expect(pendingCount(client)).toBe(0)
 
-    await vi.advanceTimersByTimeAsync(0)
+    // 自动重连按退避调度（非 0ms）：推进一个基值周期后应已创建新 socket。
+    await vi.advanceTimersByTimeAsync(1000)
     expect(MockWebSocket.instances).toHaveLength(2)
     client.disconnect()
   })
@@ -339,7 +340,7 @@ describe('RpcClient', () => {
       (value) => { settled = value },
       (error) => { settled = error },
     )
-    await vi.advanceTimersByTimeAsync(0)
+    await vi.advanceTimersByTimeAsync(1000)
     expect(settled).toBe('pending')
 
     const nextSocket = MockWebSocket.instances[1]
@@ -417,7 +418,7 @@ describe('RpcClient', () => {
     expect(pendingCount(client)).toBe(0)
     expect(socket.readyState).toBe(MockWebSocket.CLOSED)
 
-    await vi.advanceTimersByTimeAsync(0)
+    await vi.advanceTimersByTimeAsync(1000)
     expect(MockWebSocket.instances).toHaveLength(2)
     client.disconnect()
   })
@@ -532,21 +533,21 @@ describe('RpcClient', () => {
     firstSocket.close()
 
     const timedWait = client.waitForConnection(
-      825,
+      1000,
       undefined,
       { timeoutAction: 'reconnect' },
     ).catch((error: unknown) => error)
 
-    await vi.advanceTimersByTimeAsync(800)
+    await vi.advanceTimersByTimeAsync(900)
     const replacement = MockWebSocket.instances[1]
     expect(replacement).toBeDefined()
     expect(client.state).toBe('connecting')
 
-    await vi.advanceTimersByTimeAsync(25)
+    await vi.advanceTimersByTimeAsync(200)
     await expect(timedWait).resolves.toBeInstanceOf(RpcTimeoutError)
     expect(replacement.readyState).toBe(MockWebSocket.CLOSED)
 
-    await vi.advanceTimersByTimeAsync(1)
+    await vi.advanceTimersByTimeAsync(900)
     const retrySocket = MockWebSocket.instances[2]
     expect(retrySocket).toBeDefined()
     establishConnection(retrySocket)
@@ -567,7 +568,7 @@ describe('RpcClient', () => {
       .catch((error: unknown) => error)
 
     await vi.advanceTimersByTimeAsync(25)
-    await vi.advanceTimersByTimeAsync(1)
+    await vi.advanceTimersByTimeAsync(900)
 
     await expect(timedWait).resolves.toBeInstanceOf(RpcTimeoutError)
     expect(firstSocket.readyState).toBe(MockWebSocket.CLOSED)
@@ -795,5 +796,103 @@ describe('RpcClient — 侧车启动期自动重试', () => {
       .filter((f) => f.method === 'chat.send').length
     expect(count).toBe(1)
     client.disconnect()
+  })
+
+  describe('重连策略：确定性拒绝必须停下，其余指数退避', () => {
+    it('UNAUTHORIZED 握手后不再自动重连，并记录次数与原因', async () => {
+      const client = new RpcClient()
+      const halted = vi.fn()
+      client.on('_reconnect_halted', halted)
+      client.connect('ws://rpc.test')
+      const socket = MockWebSocket.instances[0]
+      socket.receive({ type: 'event', event: 'connect.challenge' })
+      socket.receive({
+        type: 'res',
+        id: '1',
+        ok: false,
+        error: { code: 'UNAUTHORIZED', message: 'invalid token', retryable: false },
+      })
+
+      expect(client.reconnectAttempt).toBe(0)
+      expect(client.reconnectHalted).toMatchObject({
+        code: 'UNAUTHORIZED',
+        message: 'invalid token',
+        attempts: 0,
+      })
+      expect(client.state).toBe('disconnected')
+      expect(halted).toHaveBeenCalledTimes(1)
+
+      // 两个退避上限周期内不得再创建任何 socket。
+      await vi.advanceTimersByTimeAsync(120_000)
+      expect(MockWebSocket.instances).toHaveLength(1)
+    })
+
+    it('任意 retryable=false 的握手拒绝同样停止自动重连', async () => {
+      const client = new RpcClient()
+      client.connect('ws://rpc.test')
+      const socket = MockWebSocket.instances[0]
+      socket.receive({ type: 'event', event: 'connect.challenge' })
+      socket.receive({
+        type: 'res',
+        id: '1',
+        ok: false,
+        error: { code: 'FORBIDDEN', message: 'policy rejected', retryable: false },
+      })
+
+      expect(client.reconnectHalted?.code).toBe('FORBIDDEN')
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(MockWebSocket.instances).toHaveLength(1)
+    })
+
+    it('可重试断线按指数退避（含抖动）且不超过上限', async () => {
+      const client = new RpcClient()
+      const scheduled: Array<{ attempt: number; delayMs: number }> = []
+      client.on('_reconnect_scheduled', (info: { attempt: number; delayMs: number }) =>
+        scheduled.push(info)
+      )
+      client.connect('ws://rpc.test')
+      const first = MockWebSocket.instances[0]
+      first.receive({ type: 'event', event: 'connect.challenge' })
+      first.receive({ type: 'res', id: '1', ok: true, payload: {} })
+
+      for (let i = 0; i < 6; i += 1) {
+        MockWebSocket.instances[MockWebSocket.instances.length - 1].close()
+        await vi.advanceTimersByTimeAsync(20_000)
+      }
+
+      expect(scheduled.map((s) => s.attempt)).toEqual([1, 2, 3, 4, 5, 6])
+      // 800 / 1360 / 2312 / 3930 / 6682 / 11359（factor=1.7），抖动区间 0.8–1.0。
+      const budgets: Array<[number, number]> = [
+        [640, 800],
+        [1088, 1360],
+        [1850, 2312],
+        [3142, 3930],
+        [5335, 6682],
+        [9086, 11359],
+      ]
+      scheduled.forEach((item, index) => {
+        expect(item.delayMs).toBeGreaterThanOrEqual(budgets[index][0])
+        expect(item.delayMs).toBeLessThanOrEqual(budgets[index][1])
+      })
+      client.disconnect()
+    })
+
+    it('停止后仍可由用户手动恢复，并从基值重新退避', async () => {
+      const client = new RpcClient()
+      client.connect('ws://rpc.test')
+      const socket = MockWebSocket.instances[0]
+      socket.receive({ type: 'event', event: 'connect.challenge' })
+      socket.receive({
+        type: 'res',
+        id: '1',
+        ok: false,
+        error: { code: 'UNAUTHORIZED', message: 'invalid token', retryable: false },
+      })
+      expect(client.reconnectHalted).not.toBeNull()
+
+      client.resumeReconnect()
+      expect(client.reconnectHalted).toBeNull()
+      expect(MockWebSocket.instances).toHaveLength(2)
+    })
   })
 })

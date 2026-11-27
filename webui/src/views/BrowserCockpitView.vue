@@ -25,16 +25,23 @@
       </div>
     </header>
 
-    <section v-if="error" class="cockpit-error">{{ error }}</section>
-    <section v-if="status && !status.available" class="cockpit-error">{{ status.reason }}</section>
+    <section v-if="statusLoading && !status" class="cockpit-empty" role="status">{{ t('shared.loading') }}</section>
+    <section v-else-if="error" class="cockpit-error">{{ error }}</section>
+    <section v-else-if="status && !status.available" class="cockpit-error">{{ status.reason }}</section>
+    <section v-else-if="!status" class="cockpit-error">
+      <span>{{ t('cockpit.statusMissing') }}</span>
+      <button class="btn btn--sm" type="button" @click="loadStatus">{{ t('cockpit.detect') }}</button>
+    </section>
 
     <template v-if="status && status.available">
       <section class="cockpit-bar">
-        <input v-model="url" class="cockpit-url" placeholder="https://example.com" @keyup.enter="openPage" />
+        <input v-model="url" class="cockpit-url" :placeholder="t('cockpit.urlPlaceholder')" @keyup.enter="openPage" />
         <button class="btn btn--primary" :disabled="busy || !sessionId" @click="navigate">{{ t('cockpit.navigate') }}</button>
         <button class="btn btn--ghost" :disabled="busy" @click="openPage">{{ t('cockpit.open') }}</button>
         <span class="cockpit-meta" v-if="title">{{ t('cockpit.pageTitle', { title }) }}</span>
       </section>
+      <!-- 没有可推导的工作区地址时给出手动输入指引，而不是塞一个假域名 -->
+      <p v-if="urlHintVisible && !url.trim()" class="cockpit-hint">{{ urlHintText }}</p>
 
       <div class="cockpit-layout">
         <section class="cockpit-view">
@@ -92,7 +99,7 @@
       <section class="cockpit-panel cockpit-iframe">
         <div class="cockpit-panel__title">{{ t('cockpit.iframeTitle') }}</div>
         <div class="cockpit-bar">
-          <input v-model="iframeUrl" class="cockpit-url" placeholder="https://example.com" @keyup.enter="goIframe" />
+          <input v-model="iframeUrl" class="cockpit-url" :placeholder="t('cockpit.urlPlaceholder')" @keyup.enter="goIframe" />
           <button class="btn btn--primary" :disabled="busy || !iframeUrl.trim()" @click="goIframe">{{ t('cockpit.load') }}</button>
         </div>
         <div class="cockpit-iframe-wrap">
@@ -106,13 +113,21 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
 import { useRpcStore } from '@/stores/rpc'
 
+interface CockpitProps {
+  /** 路由/父级直接给的目标网址（优先于工作区推导）。 */
+  url?: string
+  /** 父级已知的工作区根，用来生成 file:// 预览地址。 */
+  workspacePath?: string
+}
+const props = withDefaults(defineProps<CockpitProps>(), { url: '', workspacePath: '' })
+
 const rpc = useRpcStore()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 /** 专注模式：隐藏标题头，给截图/面板让出垂直空间（视图内瞬态，不持久化）。 */
 const focusMode = ref(false)
 
@@ -121,9 +136,16 @@ interface OpenResult { sessionId: string; title: string; url: string }
 interface EvalResult { result?: string }
 interface ShotResult { dataUrl: string }
 interface A11yResult { nodes: Array<{ id: string; role: string; name: string }> }
+interface WorkspaceStatus { bound?: boolean; root?: string }
 
 const status = ref<Status | null>(null)
-const url = ref('https://example.com')
+// 不再用 example.com 冒充默认页：能从路由/工作区推导就预填，否则留空并提示手动输入。
+const url = ref('')
+/** true = 没有可推导地址，展示「输入网址，或从当前工作区打开」。 */
+const urlHintVisible = ref(false)
+const urlHintText = computed(() => String(locale.value).startsWith('zh')
+  ? '输入网址，或从当前工作区打开'
+  : 'Enter a URL, or open it from the current workspace')
 const sessionId = ref('')
 const title = ref('')
 const screenshot = ref('')
@@ -135,6 +157,8 @@ interface NetworkEntry { name: string; duration: number; size: number; type: str
 const networkRows = ref<NetworkEntry[]>([])
 const busy = ref(false)
 const error = ref('')
+/** 首次拉取浏览器状态：区分「还在读」与「读完了但没有状态」，避免首屏三栏全空。 */
+const statusLoading = ref(true)
 
 async function safe<T>(fn: () => Promise<T>): Promise<T | null> {
   try { return await fn() } catch (e) { error.value = e instanceof Error ? e.message : String(e); return null }
@@ -143,9 +167,15 @@ async function safe<T>(fn: () => Promise<T>): Promise<T | null> {
 async function loadStatus() {
   // 冷加载竞态守卫：WS 仍处于 connecting 时先等连接就绪。否则 `safe()` 会把
   // `not connected (state: connecting)` 当成加载失败，直接渲染成红错误条。
-  if (!rpc.isConnected) await safe(() => rpc.waitForConnection(10_000))
-  const s = await safe(() => rpc.call<Status>('browser.status', {}))
-  if (s) status.value = s
+  statusLoading.value = true
+  error.value = ''
+  try {
+    if (!rpc.isConnected) await safe(() => rpc.waitForConnection(10_000))
+    const s = await safe(() => rpc.call<Status>('browser.status', {}))
+    if (s) status.value = s
+  } finally {
+    statusLoading.value = false
+  }
 }
 
 async function openPage() {
@@ -266,13 +296,77 @@ async function clearNetwork(): Promise<void> {
 }
 
 // 内置浏览器（iframe 直载）
-const iframeUrl = ref('https://example.com')
+const iframeUrl = ref('')
 const iframeActive = ref('')
 function goIframe() {
   iframeActive.value = iframeUrl.value.trim()
 }
 
-onMounted(loadStatus)
+/** 读路由 query（history 模式下与 router 的 route.query 同源）。 */
+function queryValue(keys: string[]): string {
+  if (typeof window === 'undefined') return ''
+  try {
+    const params = new URLSearchParams(window.location.search)
+    for (const key of keys) {
+      const value = params.get(key)?.trim()
+      if (value) return value
+    }
+  } catch (error) {
+    console.warn('[cockpit] 查询串解析失败，按未提供处理', error)
+  }
+  return ''
+}
+
+/** 工作区绝对路径 → file:// 预览地址；相对路径/空返回空串。 */
+function fileUrlFromPath(path: string): string {
+  const value = path.trim()
+  if (!value) return ''
+  if (/^file:\/\//i.test(value)) return value
+  const isWindows = /^[A-Za-z]:[\\/]/.test(value)
+  const isPosix = value.startsWith('/') && !value.startsWith('//')
+  const isUnc = value.startsWith('\\\\') || value.startsWith('//')
+  if (!isWindows && !isPosix && !isUnc) return ''
+  const normalized = value.replace(/\\/g, '/')
+  const prefix = isWindows ? '/' : ''
+  return encodeURI(`file://${prefix}${normalized}`)
+}
+
+/**
+ * 冷启动预填目标地址：显式 url → 本地 dev server → 工作区/项目根的 file:// 预览
+ * （query 或 props 给路径，或按 sessionKey 查 workspace.status 的绑定根）。
+ * 拿不到就留空，由模板给出手动输入提示。
+ */
+async function applyInitialUrl(): Promise<void> {
+  const explicit = queryValue(['url', 'target']) || props.url.trim()
+  const localServer = queryValue(['devServer', 'previewUrl', 'localUrl'])
+  const fromWorkspace = fileUrlFromPath(
+    queryValue(['workspace', 'projectPath', 'root']) || props.workspacePath,
+  )
+  let candidate = explicit || localServer || fromWorkspace
+  if (!candidate) {
+    const sessionKey = queryValue(['sessionKey', 'session'])
+    if (sessionKey) {
+      try {
+        const res = await rpc.call<WorkspaceStatus>('workspace.status', { sessionKey })
+        if (res?.bound === true && res.root) candidate = fileUrlFromPath(res.root)
+      } catch (error) {
+        console.warn('[cockpit] 无法从会话推导工作区路径，保留手动输入', error)
+      }
+    }
+  }
+  if (candidate) {
+    url.value = candidate
+    iframeUrl.value = candidate
+    urlHintVisible.value = false
+  } else {
+    urlHintVisible.value = true
+  }
+}
+
+onMounted(() => {
+  void applyInitialUrl()
+  void loadStatus()
+})
 </script>
 
 <style scoped>
@@ -282,6 +376,7 @@ onMounted(loadStatus)
 .cockpit-bar { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; }
 .cockpit-url { flex: 1; min-width: 0; padding: 9px 12px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-size: var(--fs-xs); }
 .cockpit-meta { font-size: var(--fs-xs); color: var(--text-dim); white-space: nowrap; }
+.cockpit-hint { margin: -6px 0 14px; font-size: var(--fs-2xs); color: var(--text-dim); }
 .cockpit-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); gap: 14px; }
 .cockpit-view { background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); padding: 12px; }
 .cockpit-shot-wrap { position: relative; margin-top: 10px; }

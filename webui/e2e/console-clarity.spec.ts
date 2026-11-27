@@ -143,10 +143,22 @@ test.describe('Console clarity', () => {
     await expect(page.locator('#overview-health')).toBeInViewport()
   })
 
-  test('Agents header link opens the Settings modal', async ({ page }) => {
+  test('Agents header link deep-links Settings to the Model Service section', async ({ page }) => {
     await openControl(page, 'agents')
 
-    await page.locator('.ag-stage__actions').getByRole('button', { name: 'open settings' }).click()
-    await expect(settingsDialog(page)).toBeVisible()
+    // AgentsView.openSettingsSurface 明确 router.push('/settings/provider')：按钮提示
+    // 承诺的是「服务商与模型默认值」。旧断言只看 Settings 对话框可见 —— 落回默认节
+    // （Connection）也照样全绿，等于没有校验这条深链契约。
+    await page.locator('.ag-stage__actions')
+      .getByRole('button', { name: 'Open settings', exact: true })
+      .click()
+    const dialog = settingsDialog(page)
+    await expect(dialog).toBeVisible()
+    await expect(page).toHaveURL(/\/settings\/provider$/)
+    await expect(dialog.locator('#settings-rail-provider')).toHaveAttribute('aria-selected', 'true')
+    // 面板 id 由当前节生成，能唯一证明渲染的是 Model Service 而不是别的节。
+    const panel = dialog.locator('#settings-section-provider')
+    await expect(panel).toBeVisible()
+    await expect(panel.locator('.setup-provider-page__head h3')).toHaveText('Model Service')
   })
 })

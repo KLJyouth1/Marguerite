@@ -311,11 +311,23 @@ export const useAppStore = defineStore('app', () => {
         }
         const target = pendingChannelNoticeLocale.value
         try {
-          const result = await rpcStore.call<{ ok?: boolean; error?: string }>('config.patch.safe', {
+          const result = await rpcStore.call<{
+            ok?: boolean
+            error?: string
+            ignoredDetails?: { key?: string; reason?: string }[]
+          }>('config.patch.safe', {
             patches: { 'control_ui.default_locale': target },
           })
           if (result?.ok === false) {
             throw new Error(result.error || 'config.patch.safe failed')
+          }
+          // 类型不符/值非法不得当成功：保留待同步状态，别清 pending。
+          if (
+            (result?.ignoredDetails ?? []).some(
+              d => d?.reason === 'type_mismatch' || d?.reason === 'invalid_value',
+            )
+          ) {
+            throw new Error('control_ui.default_locale 类型不符，语言未同步')
           }
           clearPendingLocaleSync(target)
           localeSyncWarningShown = false

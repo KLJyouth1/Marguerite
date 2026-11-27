@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import Icon from './Icon.vue'
 import { useRpcCall } from '@/composables/useRpc'
+import { useOptionalGatewayReadiness } from '@/composables/useGatewayReadiness'
 import {
   optionalSessionRpcAllowed,
   optionalSessionRpcCallOptions,
@@ -22,6 +23,9 @@ const { data: status, loading, execute } = useRpcCall<ReadinessStatus>(
   { callOptions: optionalSessionRpcCallOptions },
 )
 const { needsAction, actionCount } = useReadinessSummary(status)
+// 可空读取：单独挂载（测试）时没有 provider，按「不是预览后端」处理。
+const readiness = useOptionalGatewayReadiness()
+const isPreviewOnly = computed(() => readiness?.isPreviewOnly.value === true)
 
 // This banner outlives the Settings dialog (it is mounted once in App.vue), so
 // its status snapshot goes stale the moment a save hot-applies config. Re-fetch
@@ -61,7 +65,11 @@ const signature = computed(() => JSON.stringify({
   s: status.value?.llmSource,
   d: status.value?.sectionDetails,
 }))
-const visible = computed(() => needsAction.value && dismissedSignature.value !== signature.value)
+// 「去配置」在这里是错误指引：只有预览后端时，配了 key 也连不上 core。
+// 环境本身由顶部状态条与会话内的中性说明如实交代，这条不重复报障。
+const visible = computed(
+  () => needsAction.value && !isPreviewOnly.value && dismissedSignature.value !== signature.value,
+)
 
 function dismiss() { dismissedSignature.value = signature.value }
 // Lands on the first not-ready section of the Settings dialog.

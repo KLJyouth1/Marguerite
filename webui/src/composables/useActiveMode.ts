@@ -52,6 +52,8 @@ import {
 export { MODE_KINDS, normalizeModeKind, USER_MODE_META, USER_MODE_INTENSITY, USER_MODE_WORKING, userModeKeyForKind, userModeInfoFor }
 export type { ModePayload, UserModeInfo }
 
+import type { AppNotice } from '@/utils/modeNotice'
+
 // Some consumers intentionally mount the composer as an isolated component
 // (unit tests, visual harnesses, and embedders) before installing Pinia. The
 // app itself always has an active Pinia instance, but the shared computed
@@ -94,6 +96,14 @@ export const activeUserMode = computed<UserModeInfo | null>(
  * honest error instead of silently keeping the old mode.
  */
 export const switchError = computed(() => activeModeStoreOrNull()?.switchError ?? null)
+
+/**
+ * 最近一次切换附带的告知（别名迁移等）。与 `switchError` 是两条独立的线：
+ * 一个是「失败了」，一个是「成功了但发生了别的事」，顶栏分开渲染。
+ */
+export const switchNotice = computed<AppNotice | null>(
+  () => activeModeStoreOrNull()?.switchNotice ?? null,
+)
 
 /** True while a `mode.switch` round-trip is in flight (drives the badge busy state). */
 export const switching = computed(() => activeModeStoreOrNull()?.switching ?? false)
@@ -182,6 +192,10 @@ export function initActiveMode(): void {
     const to =
       (frame as { payload?: { to?: string } })?.payload?.to ??
       (frame as { to?: string })?.to
+    // 事件路径同样携带 notice：只接回包路径的话，别的客户端切换时这条提示就丢了
+    // （本机切换也有两条路径，事件先到时就看不到提示）。
+    const notice = (frame as { payload?: { notice?: AppNotice } })?.payload?.notice
+    if (notice) store.switchNotice = notice
     if (typeof to === 'string' && to) {
       store.lastChangedFrom =
         (frame as { payload?: { from?: string } })?.payload?.from ?? null
@@ -245,6 +259,7 @@ export async function switchUserMode(key: string): Promise<ModePayload | null> {
   if (store.switching) return null
   store.switching = true
   store.switchError = null
+  store.switchNotice = null
   try {
     const r = await rpc.call<ModePayload>('mode.switch', buildModeSwitchPayload({ userMode: key }))
     // 网关的 `mode.switch` 把 `userMode` 回成**字符串**（mode.get 回对象）。
@@ -256,6 +271,8 @@ export async function switchUserMode(key: string): Promise<ModePayload | null> {
       const userMode = userModeInfoFor(key)
       if (userMode) store.mode = { ...(store.mode ?? {}), userMode }
     }
+    // 回包顶层的 notice：别名迁移等告知。没有就是没有（写 null，界面不出现空行）。
+    store.switchNotice = payload?.notice ?? null
     return payload
   } catch (err) {
     store.switchError = err instanceof Error ? err.message : String(err)
@@ -272,6 +289,7 @@ export async function switchActiveMode(kind: string): Promise<ModePayload | null
   if (store.switching) return null
   store.switching = true
   store.switchError = null
+  store.switchNotice = null
   try {
     const r = await rpc.call<ModePayload>('mode.switch', buildModeSwitchPayload({ kind }))
     // Only reflect the change AFTER the gateway confirms it. A broadcast
@@ -280,6 +298,7 @@ export async function switchActiveMode(kind: string): Promise<ModePayload | null
     const payload = normalizeModePayload(r)
     if (payload) store.mode = payload
     else applyMode(kind)
+    store.switchNotice = payload?.notice ?? null
     return payload
   } catch (err) {
     // Honest failure: keep the previous mode and surface the reason.
@@ -296,6 +315,7 @@ export function useActiveMode() {
     activeUserMode,
     lastChangedFrom,
     switchError,
+    switchNotice,
     switching,
     initActiveMode,
     disposeActiveMode,

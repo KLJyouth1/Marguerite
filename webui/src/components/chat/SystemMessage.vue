@@ -24,6 +24,15 @@
       <div class="msg-error-card__body">
         <p class="msg-error-card__title">{{ cardTitle }}</p>
         <p class="msg-error-card__advice">{{ t(failureCopy.adviceKey) }}</p>
+        <!-- 是否还能重试由网关判定（402 额度耗尽 / 401 鉴权失败重试无意义），
+             缺失时不猜、不显示，避免把用户推回同一个失败。 -->
+        <p
+          v-if="retryabilityText"
+          class="msg-error-card__retryability"
+          :data-retryable="errorDetail.retryable === false ? 'no' : 'yes'"
+        >
+          {{ retryabilityText }}
+        </p>
         <p class="msg-error-card__delivery" :data-delivery="delivery">
           {{ deliveryText }}
         </p>
@@ -85,12 +94,20 @@
             <dd>{{ detailValue(errorDetail.requestId) }}</dd>
           </div>
           <div class="msg-error-card__details-row">
+            <dt>{{ t('chat.errorCard.provider') }}</dt>
+            <dd>{{ detailValue(errorDetail.provider) }}</dd>
+          </div>
+          <div class="msg-error-card__details-row">
             <dt>{{ t('chat.errorCard.model') }}</dt>
             <dd>{{ detailValue(errorDetail.model) }}</dd>
           </div>
           <div class="msg-error-card__details-row">
             <dt>{{ t('chat.errorCard.status') }}</dt>
             <dd>{{ detailValue(errorDetail.status) }}</dd>
+          </div>
+          <div class="msg-error-card__details-row">
+            <dt>{{ t('chat.errorCard.retryableLabel') }}</dt>
+            <dd>{{ retryabilityText || t('chat.errorCard.notProvided') }}</dd>
           </div>
           <div class="msg-error-card__details-row">
             <dt>{{ t('chat.errorCard.time') }}</dt>
@@ -232,6 +249,11 @@ function isBareErrorCode(value: string): boolean {
   return /^[A-Z][A-Z0-9_.:-]{3,}$/.test(value) || /^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/.test(value)
 }
 const delivery = computed<ErrorDelivery>(() => errorDetail.value.delivery ?? 'unknown')
+const retryabilityText = computed(() => {
+  const retryable = errorDetail.value.retryable
+  if (retryable === undefined) return ''
+  return t(retryable ? 'chat.errorCard.retryable' : 'chat.errorCard.notRetryable')
+})
 const deliveryText = computed(() => {
   if (delivery.value === 'saved') return t('chat.errorCard.deliverySaved')
   if (delivery.value === 'not_sent') return t('chat.errorCard.deliveryNotSent')
@@ -400,6 +422,18 @@ function detailValue(value: string | undefined): string {
 }
 
 .msg-error-card__delivery[data-delivery='not_sent'] {
+  color: var(--warn);
+}
+
+/* 「还能不能重试」来自网关判定：不可重试时用警示色，避免用户徒劳重跑。 */
+.msg-error-card__retryability {
+  margin: 0.125rem 0 0;
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  color: var(--text-dim);
+}
+
+.msg-error-card__retryability[data-retryable='no'] {
   color: var(--warn);
 }
 

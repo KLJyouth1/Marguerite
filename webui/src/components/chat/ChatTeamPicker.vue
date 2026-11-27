@@ -6,11 +6,12 @@
        · 支持多选，后端把所选团队的名册合并、按角色去重后执行；
        · 面板底部给出「已选 N 个」与「全部取消」。 -->
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import Icon from '@/components/Icon.vue'
+import ContentSheet from '@/components/chat/ContentSheet.vue'
 import { useI18n } from 'vue-i18n'
 import { useRpcStore } from '@/stores/rpc'
-import { EXPERT_TEAMS } from '@/composables/chat/orchestration'
+import { EXPERT_TEAMS, MAX_ORCHESTRATION_TEAMS } from '@/composables/chat/orchestration'
 
 const props = defineProps<{
   open: boolean
@@ -35,8 +36,41 @@ interface TeamComposition {
   members?: Array<{ role?: string; brief?: string }>
 }
 
+interface ContractGate {
+  judge: string
+  criteria: string[]
+}
+
+interface SeatContract {
+  role: string
+  mission: string
+  not_doing: string[]
+  tools: string[]
+  deliverables: string[]
+  acceptance: ContractGate
+  escalation: {
+    owner: string
+    triggers: string[]
+    to_human: string[]
+  }
+}
+
+interface TeamContract {
+  id: string
+  name: string
+  mode: string
+  goal: string
+  gate: ContractGate
+  seats: SeatContract[]
+}
+
 const customTeams = ref<TeamComposition[]>([])
+const contracts = ref<TeamContract[]>([])
+const contractsError = ref(false)
+const detailTeam = ref<TeamContract | null>(null)
+const contractOpen = ref(false)
 let compositionLoaded = false
+let contractsLoaded = false
 
 function loadCompositions() {
   if (compositionLoaded || !rpc.supportsMethod('team.compositions.list')) return
@@ -54,21 +88,60 @@ function loadCompositions() {
     })
 }
 
+function loadContracts() {
+  if (contractsLoaded || !rpc.supportsMethod('teams.contracts.list')) return
+  contractsLoaded = true
+  rpc.call<{ ok?: boolean; items?: TeamContract[] }>('teams.contracts.list', {})
+    .then((res) => {
+      contracts.value = Array.isArray(res?.items)
+        ? res.items.filter(item => item && typeof item.id === 'string' && Array.isArray(item.seats))
+        : []
+      contractsError.value = false
+    })
+    .catch((error) => {
+      contractsError.value = true
+      console.error('Failed to load team contracts', error)
+    })
+}
+
+function loadTeams() {
+  loadCompositions()
+  loadContracts()
+}
+
 // 面板首次打开时载入一次（避免常驻 RPC）。
 // 注意必须 watch：组件在面板关闭时就已挂载，只在 setup 里判断 `props.open`
 // 会让自定义团队永远为空（真机表现为「自定义团队」分组从不出现）。
-if (props.open) loadCompositions()
+if (props.open) loadTeams()
 watch(
   () => props.open,
   (open) => {
-    if (open) loadCompositions()
+    if (open) loadTeams()
   },
 )
 
 const selected = computed(() => new Set(props.teams))
+/** 达到上限后只禁用「未选中」项：已选项仍可点击取消，否则用户会被锁死。 */
+const atTeamLimit = computed(() => props.teams.length >= MAX_ORCHESTRATION_TEAMS)
 
 function teamKey(item: TeamComposition): string {
   return item.id || item.name
+}
+
+function contractFor(id: string): TeamContract | undefined {
+  return contracts.value.find(contract => contract.id === id)
+}
+
+function openContract(id: string) {
+  detailTeam.value = contractFor(id) ?? null
+  contractOpen.value = detailTeam.value !== null
+}
+
+function closeContract() {
+  contractOpen.value = false
+  void nextTick(() => {
+    detailTeam.value = null
+  })
 }
 
 function toggle(key: string) {
@@ -87,7 +160,18 @@ function toggle(key: string) {
     </div>
     <div class="orch-popover__body">
       <p class="orch-popover__hint orch-popover__hint--top">
-        {{ t('chat.orchestration.teamMultiHint') }}
+        {{ t('chat.orchestration.teamMultiHint', { max: MAX_ORCHESTRATION_TEAMS }) }}
+      </p>
+      <p v-if="atTeamLimit" class="orch-popover__hint orch-popover__hint--limit" role="status">
+        {{ t('chat.orchestration.teamLimitReached', { max: MAX_ORCHESTRATION_TEAMS }) }}
+      </p>
+      <p
+        v-if="contractsError"
+        class="orch-popover__hint orch-popover__hint--error"
+        data-testid="team-contract-load-error"
+        role="alert"
+      >
+        {{ t('chat.orchestration.contractLoadFailed') }}
       </p>
 
       <p class="orch-popover__section" v-if="customTeams.length">
@@ -101,6 +185,8 @@ function toggle(key: string) {
         class="orch-option orch-team"
         :class="{ 'is-on': selected.has(teamKey(item)) }"
         :aria-pressed="selected.has(teamKey(item)) ? 'true' : 'false'"
+        :disabled="atTeamLimit && !selected.has(teamKey(item))"
+        :title="atTeamLimit && !selected.has(teamKey(item)) ? t('chat.orchestration.teamLimitReached', { max: MAX_ORCHESTRATION_TEAMS }) : undefined"
         @click="toggle(teamKey(item))"
       >
         <span class="orch-option__check" aria-hidden="true">
@@ -119,22 +205,43 @@ function toggle(key: string) {
         {{ t('chat.orchestration.expertTeamsTitle') }}
         <span class="orch-popover__count">{{ EXPERT_TEAMS.length }}</span>
       </p>
-      <button
+      <div
         v-for="item in EXPERT_TEAMS"
         :key="item.id"
-        type="button"
-        class="orch-option orch-team"
-        :class="{ 'is-on': selected.has(item.id) }"
-        :aria-pressed="selected.has(item.id) ? 'true' : 'false'"
-        @click="toggle(item.id)"
+        class="orch-team-item"
       >
-        <span class="orch-option__check" aria-hidden="true">
-          <Icon v-if="selected.has(item.id)" name="check" :size="12" />
-        </span>
-        <span class="orch-option__copy">
-          <strong>{{ item.label }}</strong>
-        </span>
-      </button>
+        <button
+          type="button"
+          class="orch-option orch-team"
+          :class="{ 'is-on': selected.has(item.id) }"
+          :aria-pressed="selected.has(item.id) ? 'true' : 'false'"
+          :disabled="atTeamLimit && !selected.has(item.id)"
+          :title="atTeamLimit && !selected.has(item.id) ? t('chat.orchestration.teamLimitReached', { max: MAX_ORCHESTRATION_TEAMS }) : undefined"
+          @click="toggle(item.id)"
+        >
+          <span class="orch-option__check" aria-hidden="true">
+            <Icon v-if="selected.has(item.id)" name="check" :size="12" />
+          </span>
+          <span class="orch-option__copy">
+            <strong>{{ item.label }}</strong>
+            <template v-if="contractFor(item.id)">
+              <small>{{ contractFor(item.id)?.goal }}</small>
+              <small>{{ t('chat.orchestration.runMemberCount', { n: contractFor(item.id)?.seats.length ?? 0 }) }}</small>
+            </template>
+          </span>
+        </button>
+        <button
+          v-if="contractFor(item.id)"
+          :data-testid="`team-contract-details-${item.id}`"
+          type="button"
+          class="orch-contract-details"
+          :title="t('chat.orchestration.contractView', { team: item.label })"
+          :aria-label="t('chat.orchestration.contractView', { team: item.label })"
+          @click="openContract(item.id)"
+        >
+          <Icon name="listChecks" :size="14" />
+        </button>
+      </div>
 
       <div class="orch-popover__foot">
         <span v-if="!teams.length" class="orch-popover__foot-hint">
@@ -151,6 +258,65 @@ function toggle(key: string) {
       </div>
     </div>
   </div>
+  <ContentSheet
+    v-if="detailTeam"
+    :open="contractOpen"
+    :label="detailTeam.name"
+    @close="closeContract"
+  >
+    <template #header>
+      <strong>{{ detailTeam.name }}</strong>
+    </template>
+    <section class="team-contract-detail">
+      <header class="team-contract-detail__intro">
+        <span class="team-contract-detail__eyebrow">{{ t('chat.orchestration.contractDetails') }}</span>
+        <h2>{{ detailTeam.name }}</h2>
+        <p class="team-contract-detail__mode">{{ detailTeam.mode }}</p>
+        <p>{{ detailTeam.goal }}</p>
+      </header>
+
+      <section class="team-contract-detail__section">
+        <h3>{{ t('chat.orchestration.contractCriteria') }}</h3>
+        <p><strong>{{ t('chat.orchestration.contractJudge') }}：</strong>{{ detailTeam.gate.judge }}</p>
+        <ul>
+          <li v-for="criterion in detailTeam.gate.criteria" :key="criterion">{{ criterion }}</li>
+        </ul>
+      </section>
+
+      <section class="team-contract-detail__section">
+        <h3>{{ t('chat.orchestration.contractSeats', { n: detailTeam.seats.length }) }}</h3>
+        <article v-for="seat in detailTeam.seats" :key="seat.role" class="team-contract-detail__seat">
+          <h4>{{ seat.role }}</h4>
+          <p><strong>{{ t('chat.orchestration.contractMission') }}：</strong>{{ seat.mission }}</p>
+
+          <h5>{{ t('chat.orchestration.contractNotDoing') }}</h5>
+          <ul>
+            <li v-for="item in seat.not_doing" :key="item">{{ item }}</li>
+          </ul>
+
+          <h5>{{ t('chat.orchestration.contractTools') }}</h5>
+          <p>{{ seat.tools.join('、') }}</p>
+          <p class="team-contract-detail__hint">{{ t('chat.orchestration.contractToolsHint') }}</p>
+
+          <h5>{{ t('chat.orchestration.contractDeliverables') }}</h5>
+          <ul>
+            <li v-for="item in seat.deliverables" :key="item">{{ item }}</li>
+          </ul>
+
+          <h5>{{ t('chat.orchestration.contractAcceptance') }}</h5>
+          <p><strong>{{ t('chat.orchestration.contractJudge') }}：</strong>{{ seat.acceptance.judge }}</p>
+          <ul>
+            <li v-for="item in seat.acceptance.criteria" :key="item">{{ item }}</li>
+          </ul>
+
+          <h5>{{ t('chat.orchestration.contractEscalation') }}</h5>
+          <p><strong>{{ t('chat.orchestration.contractEscalationOwner') }}：</strong>{{ seat.escalation.owner }}</p>
+          <p><strong>{{ t('chat.orchestration.contractEscalationTriggers') }}：</strong>{{ seat.escalation.triggers.join('；') }}</p>
+          <p><strong>{{ t('chat.orchestration.contractEscalationHuman') }}：</strong>{{ seat.escalation.to_human.join('；') }}</p>
+        </article>
+      </section>
+    </section>
+  </ContentSheet>
 </template>
 
 <style scoped>
@@ -232,6 +398,14 @@ function toggle(key: string) {
   background: color-mix(in srgb, var(--accent) 9%, transparent);
   color: var(--text);
 }
+.orch-option:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.orch-option:disabled:hover {
+  border-color: var(--border);
+  background: transparent;
+}
 .orch-option__check {
   display: inline-flex;
   align-items: center;
@@ -265,6 +439,108 @@ function toggle(key: string) {
   font-size: var(--fs-xs);
   line-height: 1.4;
 }
+.orch-team-item {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+}
+.orch-team-item + .orch-team-item {
+  margin-top: 6px;
+}
+.orch-contract-details {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 30px;
+  width: 30px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.orch-contract-details:hover,
+.orch-contract-details:focus-visible {
+  outline: 0;
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.team-contract-detail {
+  width: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+.team-contract-detail__intro {
+  padding: var(--sp-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated, var(--bg-surface));
+}
+.team-contract-detail__eyebrow {
+  color: var(--accent);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.team-contract-detail h2,
+.team-contract-detail h3,
+.team-contract-detail h4,
+.team-contract-detail h5,
+.team-contract-detail p {
+  margin: 0;
+}
+.team-contract-detail h2 {
+  margin-top: 4px;
+  color: var(--text);
+  font-size: var(--fs-xl);
+}
+.team-contract-detail .team-contract-detail__mode {
+  margin-top: 4px;
+  color: var(--accent);
+  font-size: var(--fs-xs);
+}
+.team-contract-detail__section {
+  margin-top: var(--sp-4);
+  padding: var(--sp-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+.team-contract-detail h3 {
+  margin-bottom: var(--sp-3);
+  color: var(--text);
+  font-size: var(--fs-md);
+}
+.team-contract-detail h4 {
+  color: var(--text);
+  font-size: var(--fs-md);
+}
+.team-contract-detail h5 {
+  margin-top: var(--sp-3);
+  color: var(--text);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+.team-contract-detail__seat + .team-contract-detail__seat {
+  margin-top: var(--sp-4);
+  padding-top: var(--sp-4);
+  border-top: 1px solid var(--border);
+}
+.team-contract-detail ul {
+  margin: var(--sp-2) 0 0;
+  padding-left: 1.25rem;
+}
+.team-contract-detail .team-contract-detail__hint {
+  margin-top: 4px;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+}
 .orch-popover__hint {
   margin: 10px 0 0;
   padding-top: 8px;
@@ -277,6 +553,20 @@ function toggle(key: string) {
   margin: 0 0 4px;
   padding: 0;
   border-top: 0;
+}
+.orch-popover__hint--limit {
+  margin: 0 0 6px;
+  padding: 6px 8px;
+  border: 1px solid color-mix(in srgb, var(--warn) 40%, var(--border));
+  border-radius: var(--radius-sm);
+  color: var(--warn);
+}
+.orch-popover__hint--error {
+  margin: 0 0 6px;
+  padding: 6px 8px;
+  border: 1px solid color-mix(in srgb, var(--danger) 40%, var(--border));
+  border-radius: var(--radius-sm);
+  color: var(--danger);
 }
 .orch-popover__foot {
   display: flex;

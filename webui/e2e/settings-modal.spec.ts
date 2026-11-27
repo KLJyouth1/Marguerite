@@ -634,11 +634,23 @@ test.describe('Settings modal', () => {
     await railTab(page, 'Capabilities').click()
     await expect(dialog(page).getByRole('heading', { name: 'Web search' })).toBeVisible()
 
-    const checkboxes = dialog(page).locator('input[type="checkbox"]')
-    const total = await checkboxes.count()
+    // 例外只给「多选」语义的控件：ModelAccessEditor 的推理档位（`.access-editor__efforts`）
+    // 与候选能力（`.access-editor__candidates`）是 checkbox 芯片，一次可选多个，
+    // 换成 on/off 的 ControlSwitch 反而是错误的控件基元。除这两组之外，
+    // 所有 checkbox 仍必须逐一使用 switch 基元 —— 数量相等而不是「随便有几个」。
+    const allCheckboxes = dialog(page).locator('input[type="checkbox"]')
+    const multiSelectCheckboxes = dialog(page).locator(
+      '.access-editor__efforts input[type="checkbox"], .access-editor__candidates input[type="checkbox"]',
+    )
+    // 能力编辑器依赖模型目录异步加载：目录没回来时 `.access-editor__efforts`
+    // 还不存在，直接计数会读到 0（2026-11-18 流水线实测偶发）。先等这组真的挂载。
+    await expect(multiSelectCheckboxes.first()).toBeAttached({ timeout: 15000 })
+    const total = await allCheckboxes.count()
+    const multiSelect = await multiSelectCheckboxes.count()
+    const switches = await dialog(page).locator('input[type="checkbox"].control-switch').count()
     expect(total).toBeGreaterThan(0)
-    const switches = dialog(page).locator('input[type="checkbox"].control-switch')
-    expect(await switches.count()).toBe(total)
+    expect(multiSelect, '多选组必须真实存在（防止豁免规则悄悄失效）').toBeGreaterThan(0)
+    expect(switches).toBe(total - multiSelect)
   })
 
   test('Appearance section applies theme instantly without a dirty bar', async ({ page }) => {

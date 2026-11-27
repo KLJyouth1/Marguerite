@@ -24,7 +24,7 @@
       <Icon name="listChecks" :size="13" aria-hidden="true" />
       <span class="receipt__title">{{ t('chat.receipt.title') }}</span>
       <span class="receipt__verdict">{{ verdictLabel }}</span>
-      <span v-if="summaryText" class="receipt__summary">{{ summaryText }}</span>
+      <span v-if="summaryText" class="receipt__summary" :title="summaryText">{{ summaryText }}</span>
       <span class="receipt__spacer" />
       <span v-if="loading" class="receipt__hint">{{ t('chat.receipt.loading') }}</span>
       <Icon v-if="!accepted" :name="open ? 'chevronDown' : 'chevronRight'" :size="13" aria-hidden="true" />
@@ -50,7 +50,7 @@
         <ul v-if="receipt.acceptance?.missing?.length" class="receipt__list">
           <li v-for="(item, i) in receipt.acceptance.missing" :key="`acc-${i}`" class="receipt__row">
             <span class="receipt__dot is-warn" />
-            <code class="receipt__cmd">{{ item }}</code>
+            <code class="receipt__cmd" :title="item">{{ item }}</code>
           </li>
         </ul>
         <button
@@ -78,7 +78,7 @@
         <ul v-else class="receipt__list">
           <li v-for="(check, i) in checks" :key="`v-${i}`" class="receipt__row">
             <span class="receipt__dot" :class="check.ok === true ? 'is-ok' : check.ok === false ? 'is-fail' : 'is-unknown'" />
-            <code class="receipt__cmd">{{ check.command }}</code>
+            <code class="receipt__cmd" :title="check.command">{{ check.command }}</code>
             <span class="receipt__meta">
               {{ check.ok === true
                 ? t('chat.receipt.checkPassed')
@@ -97,7 +97,7 @@
         <ul class="receipt__list">
           <li v-for="(item, i) in degradations" :key="`d-${i}`" class="receipt__row">
             <span class="receipt__dot is-warn" />
-            <code class="receipt__cmd">{{ item.id }}</code>
+            <code class="receipt__cmd" :title="item.id">{{ item.id }}</code>
             <span class="receipt__meta">{{ item.status }}</span>
           </li>
         </ul>
@@ -117,7 +117,7 @@
               @click="toggleChange(change.path)"
             >
               <span class="receipt__kind" :class="`is-${change.kind}`">{{ kindLabel(change.kind) }}</span>
-              <code class="receipt__path">{{ change.path }}</code>
+              <code class="receipt__path" :title="change.path">{{ change.path }}</code>
               <span class="receipt__meta">{{ change.tool }}</span>
               <Icon
                 :name="openedChangePath === change.path ? 'chevronDown' : 'chevronRight'"
@@ -150,7 +150,7 @@
         <ul v-if="externalOpen" class="receipt__list receipt__list--external">
           <li v-for="(change, i) in externalChanges" :key="`x-${i}`" class="receipt__row">
             <span class="receipt__kind" :class="`is-${change.kind}`">{{ kindLabel(change.kind) }}</span>
-            <code class="receipt__path">{{ change.path }}</code>
+            <code class="receipt__path" :title="change.path">{{ change.path }}</code>
             <span class="receipt__meta">{{ change.tool }}</span>
           </li>
         </ul>
@@ -162,7 +162,7 @@
         <ul class="receipt__list">
           <li v-for="(artifact, i) in artifacts" :key="`a-${i}`" class="receipt__row">
             <span class="receipt__dot" :class="artifact.present ? 'is-ok' : 'is-fail'" />
-            <code class="receipt__path">{{ artifact.name }}</code>
+            <code class="receipt__path" :title="artifact.name">{{ artifact.name }}</code>
             <span class="receipt__meta">
               {{ formatBytes(artifact.size) }}
               <template v-if="!artifact.present"> · {{ t('chat.receipt.missingOnDisk') }}</template>
@@ -170,6 +170,11 @@
             </span>
           </li>
         </ul>
+      </div>
+
+      <!-- 产物验收：检查了哪些项、哪些没覆盖、每条问题的证据与回炉轮次 -->
+      <div class="receipt__section">
+        <ArtifactAcceptancePanel :session-key="sessionKey" />
       </div>
 
       <!-- 用量 -->
@@ -224,6 +229,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
+import ArtifactAcceptancePanel from '@/components/chat/ArtifactAcceptancePanel.vue'
 import FileChangeDiffViewer from '@/components/chat/FileChangeDiffViewer.vue'
 import { useRpcStore } from '@/stores/rpc'
 import { useTurnSurface } from '@/composables/chat/turnSurfaceExclusion'
@@ -613,10 +619,9 @@ async function load(): Promise<void> {
     }
     receipt.value = res
     // 人工接受是终态：回执必须始终可见、不可折叠隐藏（Q2）。
+    // 未交付/验证失败仍然默认折叠：历史会话首屏要留给对话，失败已在顶栏
+    // 裁决与证据行写明，点开折叠头即可查证据，不靠自动展开抢占版面。
     if (isAcceptedUnverified(res)) {
-      open.value = true
-      surface.claim()
-    } else if (res.delivery?.status === 'not_delivered' || res.verification?.status === 'failed') {
       open.value = true
       surface.claim()
     }

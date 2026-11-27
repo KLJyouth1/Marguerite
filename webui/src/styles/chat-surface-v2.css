@@ -34,34 +34,60 @@
   /* 正文行宽上限：68ch ≈ 60–75 字符可读区间（IBM Plex Sans 15px 实测
      ≈ 66 字符）。卡片 / 工件不受此限，仍可用满阅读列。 */
   --chat-measure: 68ch;
-  --chat-transcript-bottom: 72px;
+  /* 阅读带宽度：整条对话（正文 / 卡片 / 输入面板）共用的一条竖带。
+     `--chat-col` 是 980–1280px，正文被 68ch 收在左边、右侧留下 300px
+     死白，同一条消息里的卡片却铺满 980px，右边缘参差。把列本身收到接近
+     可读行宽的 704px 后，卡片与正文同宽，死白消失。宽屏按视口线性放宽，
+     上限 820px（不做断点跳变）。 */
+  --chat-band: clamp(704px, 56vw, 820px);
+  --chat-transcript-bottom: 48px;
   /* 右槽两枚浮条（展开 / 新增面板）固定在右下角；产线条必须让出这段宽度，
      否则 1440 档会压住 LineDock 尾部（shell-viewport.spec 已钉住）。 */
   --chat-right-rail-reserve: 56px;
 }
 
-/* ── 节奏：组间 16px、组内 4px、块内 12px ───────────────────────────── */
+/* ── 节奏：组间 26px、组内 6px、块内 10px ───────────────────────────── */
+
+/* 把阅读带在可用宽度里居中：`--chat-col` 只当上限、起点固定为 --chat-gutter
+   （阅读列契约不变），所以居中只能由容器内边距完成 —— 两侧各让出
+   (容器 − 带宽 − 2×gutter) / 2，正文左起点仍在 gutter 之后，minimap 轨道
+   与「正文越过刻度线 8px」的约束原样成立。窄窗该项为负，max() 归零。 */
+.chat.chat-surface-v2:not(.chat--new-landing) .chat-thread,
+.chat.chat-surface-v2:not(.chat--new-landing) .chat-composer-dock {
+  padding-inline: max(
+    0px,
+    calc((100% - var(--chat-band) - var(--chat-gutter, 64px) * 2) / 2)
+  );
+}
 
 .chat.chat-surface-v2 .chat-thread {
   gap: 0;
-  padding-block: var(--chat-space-3) var(--chat-transcript-bottom);
+  padding-block: var(--chat-space-5) var(--chat-transcript-bottom);
   scroll-padding-block: var(--chat-space-5) var(--chat-transcript-bottom);
   /* 虚拟行替换后由 useDynamicWindow/scrollAnchor 负责像素锚点；Chrome 原生
      scroll anchoring 会把 scrollToIndex 的目标位置抢回旧消息。 */
   overflow-anchor: none;
 }
 
+/* 已有内容的会话：输入区在文档流里、不再覆盖正文，底部 48px 的“让位”预留
+   没有遮挡可让。收到 24px 只保留呼吸间距（顶部 24→16），把 32px 还给消息本身；
+   落地页不受影响。 */
+.chat.chat-surface-v2:not(.chat--new-landing) .chat-thread {
+  padding-block: 16px 24px;
+  scroll-padding-block: 16px 24px;
+}
+
 .chat.chat-surface-v2 .chat-turn-row--group-start {
-  --chat-row-pad-top: var(--chat-space-4);
+  --chat-row-pad-top: 26px;
 }
 
 .chat.chat-surface-v2 .chat-turn-row--group-cont {
-  --chat-row-pad-top: var(--chat-space-1);
+  --chat-row-pad-top: 6px;
 }
 
 .chat.chat-surface-v2 .msg-ai,
 .chat.chat-surface-v2 .msg-user {
-  padding-block: var(--chat-space-2);
+  padding-block: 10px;
 }
 
 .chat.chat-surface-v2 .msg-ai-main {
@@ -114,6 +140,31 @@
   margin: var(--chat-space-2) 0;
 }
 
+/* 段距：组件 scoped 的 `.msg-ai-text :deep(p) { margin: .375rem 0 }` 与上面那条
+   同特异度（0,3,1），实测赢的是 v2 的 8px。8px 对 27.52px 的行高来说偏挤，
+   这里多带一层 `.msg-ai` 祖先把特异度抬到 (0,4,1)，落成 12px。 */
+.chat.chat-surface-v2 .msg-ai .msg-ai-text p {
+  margin: var(--chat-space-3) 0;
+}
+
+.chat.chat-surface-v2 .msg-ai .msg-ai-text > p:first-child {
+  margin-top: 0;
+}
+
+.chat.chat-surface-v2 .msg-ai .msg-ai-text > p:last-child {
+  margin-bottom: 0;
+}
+
+/* 列表与段落同一档节奏（组件里是 6px 的 ul/ol）。 */
+.chat.chat-surface-v2 .msg-ai .msg-ai-text ul,
+.chat.chat-surface-v2 .msg-ai .msg-ai-text ol {
+  margin: var(--chat-space-3) 0;
+}
+
+.chat.chat-surface-v2 .msg-ai .msg-ai-text li {
+  margin: var(--chat-space-1) 0;
+}
+
 .chat.chat-surface-v2 .assistant-answer--separated,
 .chat.chat-surface-v2 .live-answer {
   margin-top: 0;
@@ -127,6 +178,25 @@
   border: 1px solid var(--hairline);
   border-radius: var(--radius-card);
   background: color-mix(in srgb, var(--bg-elevated) 58%, var(--bg-surface));
+}
+
+/* 消息级内容件（2026-11-12）：代码块 / 回合小结 / 交付回执 / 状态时间线 / 回滚开关
+   的源声明在各自组件 scoped 块里消费 `--radius-md`（控件档，12 主题恒 10px），
+   导致对话页上用户最常看的内容卡不随主题变化。这里用聊天面更高特异性的选择器
+   改指向内容件角色令牌 `--radius-msg`（取值表见 differentiation.json），
+   不改对话线的组件文件。结构件（气泡 / 工具行）仍走 `--radius-card`。 */
+.chat.chat-surface-v2 .msg-ai-text pre,
+.chat.chat-surface-v2 .turn-summary,
+.chat.chat-surface-v2 .receipt,
+.chat.chat-surface-v2 .stl {
+  border-radius: var(--radius-msg);
+}
+
+/* 右侧「展开面板」浮条：`RightSidebar.vue:432-443` 的 `.rs-toggle`，是贴右边缘的
+   控件按钮（position: fixed; right: 0; width 44; height 104），不是消息内容卡。
+   走控件档 `--radius-control`，并保留「只圆左侧两角」以贴边。 */
+.chat.chat-surface-v2 .rs-toggle {
+  border-radius: var(--radius-control) 0 0 var(--radius-control);
 }
 
 .chat.chat-surface-v2 .assistant-activity__live-head,
@@ -158,7 +228,7 @@
 .chat.chat-surface-v2 .msg-ai-text .code-block-frame {
   margin: var(--chat-space-3) 0;
   border: 1px solid var(--msg-obj-border);
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-msg);
   background: var(--bg-elevated);
 }
 
@@ -321,7 +391,11 @@
 .chat.chat-surface-v2 .chat-session-recovery-status {
   width: 100%;
   max-width: var(--chat-col-start, var(--chat-col));
-  margin-inline: var(--chat-gutter, 24px) auto;
+  /* 居中，而不是「左固定 gutter + 右 auto」：后者在块布局里等价于强制左对齐。
+     1440 实测恢复条左缘 x=329、中心 680，而 composer 中心 852 —— 同屏两个
+     「居中块」错了一条轴，看起来像两套栅格。改为 auto 后与 composer 同心
+     （列宽 704 → 左缘 500），手机断点下仍贴着安全边距（±1px）。 */
+  margin-inline: auto;
   padding: var(--chat-space-3) var(--chat-space-4);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
@@ -336,25 +410,62 @@
   box-shadow: inset 2px 0 0 0 var(--danger);
 }
 
+/* 预览后端（只有 pyengine，没有 core）是环境说明，不是故障：不染危险色。 */
+.chat.chat-surface-v2 .chat-session-recovery-status--preview_only {
+  border-color: var(--border);
+  background: var(--bg-surface);
+  box-shadow: none;
+}
+
 .chat.chat-surface-v2 .chat-empty {
+  /* 与输入列同宽：此前空态卡取 --chat-col(704)，composer 取 --composer-col(752)，
+     1440 实测左右各差 24px，两个"居中的块"边缘对不齐，读起来像两套栅格。
+     空态卡不是消息正文，它下面紧接输入框，跟输入列对齐才是同一条垂直轴。 */
   width: 100%;
-  max-width: var(--chat-col-start, var(--chat-col));
-  margin-inline: var(--chat-gutter, 24px) auto;
-  padding: var(--chat-space-5);
-  border: 1px dashed var(--border);
-  border-radius: var(--radius-card);
-  background: color-mix(in srgb, var(--bg-elevated) 48%, var(--bg-surface));
+  /* 与 .chat-composer 完全同一条公式：输入框宽 = 阅读列 + 自身左右 1.5rem
+     内边距，左边缘落在 gutter - 1.5rem。此前空态卡用 --chat-col(704) 居中，
+     输入框 752 居左，两者左右各错 24–39px，看着像两套栅格。 */
+  max-width: calc(var(--chat-col-start, var(--chat-col)) + 3rem);
+  margin-inline: calc(var(--chat-gutter, 24px) - 1.5rem) auto;
+  /* 空白会话只有这一张卡：在剩余高度里居中，避免卡下留 200px 死区、卡上贴顶。 */
+  margin-block: auto;
+  /* 24px→16px：这张卡要装下「问候语 + 一句话说明 + 三张 140px 高的建议卡」。
+     1440×900 实测原留白把建议卡压到折叠线以下（可视 384px / 内容 440px），
+     收到 16px 后整组才落在首屏内。 */
+  padding: var(--chat-space-4);
+  /* D3：装饰性虚线框 → 与本仓其它面板同一条语言：1px 细线 + 同样的圆角阶。
+     虚线读起来像「这里缺东西」（占位框），细线读起来像「这是一块面板」；
+     任务记录列表用的就是 1px 细线 + --radius-lg。 */
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  /* 面板本身不上底色：白底会让里面的建议卡（--bg-elevated）失去浮起感，
+     两层白叠在一起只剩边框可读。面板只画边界，卡面留给建议卡。 */
+  background: transparent;
   color: var(--text-muted);
   font-size: var(--fs-sm);
   text-align: start;
 }
 
+/* 「暂无消息」是状态行，不是标题：这张卡真正的标题是下面的问候语（32px）。
+   原来把它做成 19px/600 的大标题，和问候语、说明句抢同一层级，读起来像
+   三个并列的标题。降为辅助字号后层级变成「问候语 > 说明 > 标签 > 建议卡」。 */
 .chat.chat-surface-v2 .chat-empty__lead {
-  margin: 0 0 var(--chat-space-3);
-  color: var(--text);
-  font-size: var(--fs-lg);
-  font-weight: 600;
-  line-height: 1.35;
+  margin: 0 0 var(--chat-space-2);
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+/* 裸 /chat 的空白会话可用高度比落地页小得多：上方有观测条、下方有常驻
+   composer。这里收起两样"说的是同一件事"的重复内容——
+   ① 状态行「暂无消息」：问候语已经说明"这里还什么都没有"；
+   ② 装饰性能力标签（AGENT/SUBAGENT/…）：建议卡已经把它们讲清楚了。
+   留着只会把卡片挤到折叠线以下，让首屏看起来像被切了一半。
+   落地页 hero 是独立分支，不受影响。 */
+.chat.chat-surface-v2 .chat-empty > .chat-empty__lead,
+.chat.chat-surface-v2 .chat-empty .empty-state__constellation {
+  display: none;
 }
 
 .chat.chat-surface-v2 .chat-compaction-event--failed {
@@ -364,20 +475,6 @@
 
 /* ── 输入区：dock 不再盖住正文；上下文条常驻但不抢焦点 ───────────────── */
 
-/* V2 刻意改为「预留输入带」：浮动玻璃面板会把最后几条消息压在下面，正是
-   本次用户点名的空间问题。原始规则由 ChatView 的 scoped 样式以 (0,7,0) 命中，
-   这里必须用 !important 才能稳定压过它（局部、可审查，不是全局重置）。 */
-.chat.chat-surface-v2.chat--composer-floating .chat-composer-dock {
-  position: relative !important;
-  inset: auto !important;
-  z-index: var(--layer-aux);
-  width: 100%;
-}
-
-.chat.chat-surface-v2.chat--composer-floating .chat-thread {
-  padding-bottom: var(--chat-transcript-bottom) !important;
-}
-
 .chat.chat-surface-v2 .chat-composer {
   padding-block: var(--chat-space-2) var(--chat-space-4);
 }
@@ -385,11 +482,6 @@
 /* 产线条（LineDock）让出右槽浮条宽度，避免 1440 档「新增面板」浮条压在它尾部。 */
 .chat.chat-surface-v2 .chat-composer-dock > .ld {
   margin-inline-end: var(--chat-right-rail-reserve);
-}
-
-.chat.chat-surface-v2 .chat-composer--floating {
-  padding: var(--chat-space-2) 1.5rem var(--chat-space-4);
-  background: var(--bg-surface);
 }
 
 .chat.chat-surface-v2 {
@@ -405,11 +497,6 @@
 .chat.chat-surface-v2 .chat-input-footer .run-mode-panel__chip-label,
 .chat.chat-surface-v2 .chat-input-footer .run-mode-panel__new {
   display: none;
-}
-
-.chat.chat-surface-v2 .chat-context-model.model-indicator {
-  max-width: 18rem;
-  background: var(--bg-surface);
 }
 
 /* 上下文计量在输入条里只保留读数本身（4.8k / 49.2k (9.8%)）：
@@ -442,6 +529,56 @@
   padding: var(--chat-space-1) var(--chat-space-3);
   border-radius: var(--radius-pill);
   box-shadow: var(--shadow-md);
+}
+
+/* ── 2026-11-25：对话页收拢成一条居中的阅读带 ───────────────────────────
+   旧版把正文钉在左起 64px、输入框再左移 24px，宽屏右侧留出一大片死白；
+   左/右浮动控件又多，整体读成「三套栅格」。这里让阅读列真正居中：
+   --chat-gutter 由「剩余宽度的一半」推导，转写行走廊、正文、输入框共用
+   同一条 704–820px 竖带。窄窗仍由下方媒体查询退回 24px 安全边距。 */
+.chat.chat-surface-v2:not(.chat--new-landing) {
+  --chat-gutter: max(24px, calc((100% - var(--chat-band)) / 2));
+  --chat-gutter-end: max(24px, calc((100% - var(--chat-band)) / 2));
+}
+
+.chat.chat-surface-v2:not(.chat--new-landing) .cmd-deck,
+.chat.chat-surface-v2:not(.chat--new-landing) .work-evidence,
+.chat.chat-surface-v2:not(.chat--new-landing) .chat-turn-budget {
+  width: min(100%, var(--chat-band));
+  max-width: var(--chat-band);
+  margin-inline: auto;
+  padding: 4px 2px;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: var(--fs-2xs);
+}
+
+.chat.chat-surface-v2:not(.chat--new-landing) .chat-composer {
+  padding-block: var(--chat-space-1) var(--chat-space-2);
+}
+
+.chat.chat-surface-v2:not(.chat--new-landing) .chat-usage-strip--foot {
+  max-width: var(--chat-band);
+  margin-inline: auto;
+  padding: 0 2px 4px;
+  font-size: var(--fs-2xs);
+  opacity: 0.7;
+}
+
+@media (max-width: 768px) {
+  .chat.chat-surface-v2:not(.chat--new-landing) .chat-composer {
+    width: min(calc(100% - 16px), calc(var(--chat-band) + 3rem));
+    margin-inline: auto;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .chat.chat-surface-v2:not(.chat--new-landing) {
+    --chat-gutter: 24px;
+    --chat-gutter-end: 24px;
+  }
 }
 
 /* ── 四档视口：只做布局取舍，不靠压缩字号硬塞 ───────────────────────── */
@@ -484,12 +621,8 @@
   }
 }
 
-/* ≤900px：过程卡与证据卡仍占满阅读列，正文 measure 不再额外收窄。 */
-@media (max-width: 1100px) {
-  .chat.chat-surface-v2 {
-    --chat-measure: 100%;
-  }
-}
+/* ≤1100px 原来把 --chat-measure 放到 100%：1024 档实测正文行宽 857px ≈ 110
+   字符，一行要横着扫两次。列本身已经收到 704px，正文不再需要这层放宽。 */
 
 /* ≤768px：单列移动版式。用户简报铺满可用宽度，元信息行让位给正文。 */
 @media (max-width: 767.98px) {
@@ -506,7 +639,12 @@
   }
 
   .chat.chat-surface-v2 .chat-empty {
-    margin-inline: var(--chat-gutter, 24px) 0;
+    /* 手机端输入框是通栏（x=5 / right=390）。这里原先保留 --chat-gutter 左
+       缩进（390 下解析为 24px）而 width 仍是整行宽，卡片右缘越出视口 14px
+       （实测 x=29 / right=404，右侧边框被裁掉）。 */
+    width: 100%;
+    max-width: none;
+    margin-inline: 0;
     padding: var(--chat-space-4);
   }
 
@@ -550,3 +688,63 @@
     transition: none;
   }
 }
+
+/* ── 输入框上方的单行状态条（2026-11-25）─────────────────────────────────
+   竞品同款「处理中 N/M · 文件变更 N · 活跃会话 N」。三条信息各自有组件
+   （WorkEvidenceStrip / 两个既有计数 / WorkingLedgerStrip），这里只把它们
+   放进同一行、去掉各自的分隔边框与底色 —— 证据条零信号不渲染、账本默认
+   折叠等行为原样保留，不新造数据。 */
+.chat.chat-surface-v2 .chat-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  /* 与输入面板同一条几何（见 chat-view.css 的 .chat-composer）：宽度 = 阅读列
+     上限 + 面板自身左右 1.5rem 内边距，左缘落在 gutter − 1.5rem，读起来是
+     同一条竖轴，而不是又一条独立居中的横条。 */
+  width: min(100%, calc(var(--chat-col-start, var(--chat-col)) + 3rem));
+  max-width: none;
+  margin-inline: calc(var(--chat-gutter, 24px) - 1.5rem) auto;
+  padding: 2px;
+  border-top: 1px solid var(--hairline);
+  color: var(--text-muted);
+  font-size: var(--fs-2xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.chat.chat-surface-v2 .chat-status-row > .work-evidence,
+.chat.chat-surface-v2 .chat-status-row > .working-ledger {
+  width: auto;
+  max-width: none;
+  min-height: 0;
+  flex: 0 1 auto;
+  margin-inline: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: var(--fs-2xs);
+}
+
+.chat.chat-surface-v2 .chat-status-row > .working-ledger {
+  margin-left: auto;
+}
+
+.chat.chat-surface-v2 .chat-status-row .working-ledger__toggle {
+  padding: 0;
+  gap: var(--sp-2);
+}
+
+.chat.chat-surface-v2 .chat-status-row .working-ledger__panel {
+  flex-basis: 100%;
+  padding: var(--sp-2) 0 0;
+  border-top: 0;
+}
+
+.chat.chat-surface-v2 .chat-status-row__fact {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* 宽屏放宽阅读带：上限 820px，随窗口从 704px 线性增长，
+   与输入列同宽；正文仍受 --chat-measure(68ch) 约束，行宽不变。 */

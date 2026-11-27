@@ -19,7 +19,7 @@
       :aria-expanded="open"
       aria-haspopup="dialog"
       :aria-label="t('chat.effort.title')"
-      :title="`${t('chat.effort.title')} · ${t(displayLabelKey)}`"
+      :title="triggerTitle"
       @click="toggle"
     >
       <Icon name="zap" :size="14" aria-hidden="true" class="effort-picker__bolt" />
@@ -50,13 +50,14 @@
         <div
           ref="trackEl"
           class="effort-track"
-          :class="{ 'is-dragging': dragging, 'is-max': meta.index === 3 }"
+          :class="[`is-level-${displayLevel}`, { 'is-dragging': dragging, 'is-max': meta.index === 3 }]"
+          :style="{ '--night': nightValue }"
           @pointerdown="onPointerDown"
           @pointermove="onPointerMove"
           @pointerup="onPointerUp"
           @pointercancel="onPointerUp"
         >
-          <div class="effort-track__cloud" :style="{ transformOrigin: `${pct}% 50%` }" aria-hidden="true" />
+          <div class="effort-track__cloud" :style="{ left: `${pct}%` }" aria-hidden="true" />
           <div class="effort-track__rail" aria-hidden="true" />
           <div class="effort-track__fill" :style="{ width: `${pct}%` }" aria-hidden="true" />
           <span v-if="reasoningActive" class="effort-track__particles" aria-hidden="true" />
@@ -69,7 +70,7 @@
           <button
             type="button"
             class="effort-track__thumb"
-            :style="{ left: `${pct}%` }"
+            :style="{ left: `${pct}%`, backgroundPosition: `${pct}% 50%` }"
             role="slider"
             :aria-valuemin="0"
             :aria-valuemax="EFFORT_LEVELS.length - 1"
@@ -132,6 +133,15 @@
           class="effort-pop__auto-reason"
           data-testid="effort-auto-upgrade-reason"
         >{{ t(autoUpgradeNoteKey) }}</p>
+        <!-- 一键回退：清掉本会话钉死的档位，之后按任务类型自动分层。
+             没有这个入口时，用户一旦拖过滑块就只能靠「再拖一次」猜默认值。 -->
+        <button
+          type="button"
+          class="effort-pop__reset"
+          :disabled="disabled"
+          data-testid="effort-reset-auto"
+          @click="resetToAuto"
+        >{{ t('chat.effort.followTask') }}</button>
         <p v-if="appliesNextTurn" class="effort-pop__next">{{ t('chat.effort.appliesNextTurn') }}</p>
       </div>
     </Transition>
@@ -185,7 +195,15 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
   'update:modelValue': [level: EffortLevel]
   'update:autoUpgrade': [enabled: boolean]
+  /** 一键回退：清除本会话档位，交回按任务自动分层。 */
+  'reset-auto': []
 }>()
+
+/** 清档后关闭弹层：用户已经明确「不钉死」，不需要再停留在档位面板里。 */
+function resetToAuto() {
+  open.value = false
+  emit('reset-auto')
+}
 
 const { t } = useI18n()
 
@@ -209,6 +227,11 @@ const hasAnySupport = computed(() => Boolean(props.capability) && EFFORT_LEVELS.
 const interactive = computed(() => !props.disabled && hasAnySupport.value)
 const alwaysThinking = computed(() => hasAnySupport.value && !levelSupported('off'))
 const displayLabelKey = computed(() => hasAnySupport.value ? meta.value.labelKey : 'chat.effort.undeclared')
+/** 折叠态只有「未声明」四个字，不会解释为什么不可选；把它不能展开的原因写进 title。 */
+const triggerTitle = computed(() => {
+  const base = `${t('chat.effort.title')} · ${t(displayLabelKey.value)}`
+  return hasAnySupport.value ? base : `${base} · ${t('chat.effort.undeclaredHint')}`
+})
 /** 自动升档状态的可读解释：关闭/手动优先/旧数据迁移都不能只体现在行为上。 */
 const autoUpgradeNoteKey = computed(() => {
   if (!props.autoUpgrade) return 'chat.effort.autoUpgradeOffManual'
@@ -218,7 +241,18 @@ const autoUpgradeNoteKey = computed(() => {
   return ''
 })
 const displayIndex = computed(() => dragValue.value ?? meta.value.index)
+const displayLevel = computed(() => effortFromIndex(displayIndex.value))
 const pct = computed(() => (displayIndex.value / (EFFORT_LEVELS.length - 1)) * 100)
+/**
+ * 天色「夜晚度」0..1：档位越深天色越暗。1.35 次幂让前段平缓、后段陡，
+ * 拖动时跟手变暗 —— 与参考控件同一条曲线（世界状态即档位状态）。
+ * 这一个值同时驱动轨道的夜色层与拇指透镜内的夜景，两处必须是同一来源，
+ * 否则会出现「轨道天黑了、透镜还是白天」的割裂。
+ */
+const nightValue = computed(() => {
+  const travel = displayIndex.value / (EFFORT_LEVELS.length - 1)
+  return String(Math.round(Math.pow(travel, 1.35) * 100) / 100)
+})
 const dragMeta = computed(() => EFFORT_META[effortFromIndex(displayIndex.value)] ?? meta.value)
 const dragLabelKey = computed(() => dragMeta.value.labelKey)
 
@@ -386,6 +420,25 @@ onBeforeUnmount(() => {
   opacity: 0.85;
 }
 
+.effort-pop__reset {
+  align-self: flex-start;
+  margin-top: 0.125rem;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.effort-pop__reset:hover:not(:disabled) {
+  color: var(--text);
+}
+.effort-pop__reset:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
 .effort-picker__forced {
   color: var(--text-dim);
   font-size: var(--fs-xs);
@@ -461,10 +514,20 @@ onBeforeUnmount(() => {
 .effort-picker__cell:nth-child(3) { height: 9px; }
 .effort-picker__cell:nth-child(4) { height: 11px; }
 .effort-picker__cell.is-lit {
-  background: var(--accent);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--bg-surface) 34%, var(--accent)) 0%,
+    var(--accent) 100%
+  );
+  box-shadow: 0 0 4px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 .effort-picker__cell.is-max {
-  background: var(--warn);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--bg-surface) 34%, var(--warn)) 0%,
+    var(--warn) 100%
+  );
+  box-shadow: 0 0 5px color-mix(in srgb, var(--warn) 55%, transparent);
 }
 
 /* ── 弹出层 ─────────────────────────────────────────────── */
@@ -502,166 +565,293 @@ onBeforeUnmount(() => {
   color: var(--accent);
 }
 
-/* ── 滑轨：镭射粒子渐变 ───────────────────────────────────
-   视觉语言：一条「光谱能量轨」—— 填充段是
-   accent-deep → accent → accent-secondary → info → ok 的连续光谱，
-   表面掠过一道扫描高光，内部是斜向粒子流；拇指为 conic 镭射核心 + 柔光。
-   纪律：颜色只用主题 token + color-mix（换主题自动换色相，无 hex/rgb），
-   动画只碰 transform/opacity 且为 linear 循环；reduced-motion 下全部静止。
-   性能：粒子用 repeating-linear-gradient 单层伪元素，不新增 DOM、不跑 JS。 */
+/* ── 滑轨：一枚「昼夜透镜」开关（视觉参考 glowcap-v2）─────────────
+   参考控件不把状态画成进度条，而把状态编码成「世界状态」：
+   细槽 + 小钮 → 一整枚器件（轨道 = 一片带地平线的天地，
+   拇指 = 放大场景的玻璃透镜），天色随拇指位置连续由白昼转深夜，
+   过渡带还有一层有序抖动纹理。落到推理档位语义天然贴合：
+   档位越深 → 想得越久 → 天色越暗（--night 由脚本按档位连续推导）。
+   纪律：只用主题 token + color-mix（无 hex/rgb，换主题自动换色相）；
+   动效只碰 opacity/transform/left；reduced-motion 下全部静止；
+   无新增 DOM、无 JS 动画循环（粒子仍是单层 repeating-gradient）。 */
 .effort-track {
   position: relative;
-  height: 32px;
+  height: 36px;
   display: flex;
   align-items: center;
   cursor: pointer;
   touch-action: none;
+  /* 0 = 白昼，1 = 深夜：由档位内联覆盖（脚本 nightValue），轨道与透镜同源 */
+  --night: 0;
+  /* 透镜放大倍率（参考控件约 1.4x）：拇指内场景按此比例放大，随位置视差 */
+  --lens-zoom: 220%;
+  /* 当前档位的光色：夜晚档收束到青光，呼应参考控件夜景的霓虹 */
+  --lens-glow: var(--accent);
 }
-.effort-track__rail,
-.effort-track__fill {
-  position: absolute;
-  left: 0;
-  height: 5px;
-  border-radius: var(--radius-pill);
-}
+.effort-track.is-level-off { --lens-glow: var(--text-dim); }
+.effort-track.is-level-deep { --lens-glow: var(--accent-secondary, var(--accent)); }
+.effort-track.is-level-xhigh { --lens-glow: var(--info); }
+.effort-track.is-level-max { --lens-glow: var(--ok); }
+
+/* 轨道：白昼场景 = 天空 + 地平线（57.5%）+ 地面，左上角一团日光 */
 .effort-track__rail {
-  right: 0;
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-pill);
   overflow: hidden;
-  background:
+  background-color: var(--bg-surface-2);
+  background-image:
+    radial-gradient(circle at 22% 26%, color-mix(in srgb, var(--warn) 26%, transparent) 0%, transparent 50%),
     linear-gradient(
       180deg,
-      color-mix(in srgb, var(--bg) 55%, transparent) 0%,
-      transparent 62%
-    ),
-    var(--bg-hover);
+      color-mix(in srgb, var(--accent) 20%, var(--bg-surface-2)) 0%,
+      color-mix(in srgb, var(--accent) 8%, var(--bg-surface-2)) 57.5%,
+      color-mix(in srgb, var(--ok) 26%, var(--bg-surface-2)) 58%,
+      color-mix(in srgb, var(--ok) 12%, var(--bg-surface-2)) 100%
+    );
   box-shadow:
     inset 0 0 0 1px var(--border),
-    inset 0 1px 2px color-mix(in srgb, var(--bg) 65%, transparent);
+    inset 0 1px 0 color-mix(in srgb, var(--bg-surface) 42%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--bg) 45%, transparent),
+    0 1px 2px color-mix(in srgb, var(--bg) 55%, transparent);
+  z-index: 0;
 }
+/* 夜色层：白昼 → 深夜的交叉淡入（不是一次性突变），由 --night 连续驱动 */
+.effort-track__rail::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-image:
+    radial-gradient(circle at 76% 22%, color-mix(in srgb, var(--info) 40%, transparent) 0%, transparent 40%),
+    radial-gradient(circle at 14% 34%, color-mix(in srgb, var(--text) 70%, transparent) 0 1px, transparent 1.4px),
+    radial-gradient(circle at 33% 18%, color-mix(in srgb, var(--text) 60%, transparent) 0 1px, transparent 1.4px),
+    radial-gradient(circle at 58% 40%, color-mix(in srgb, var(--text) 55%, transparent) 0 1px, transparent 1.4px),
+    radial-gradient(circle at 88% 30%, color-mix(in srgb, var(--text) 65%, transparent) 0 1px, transparent 1.4px),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--bg) 84%, var(--info)) 0%,
+      color-mix(in srgb, var(--bg) 90%, var(--accent-secondary, var(--accent))) 57.5%,
+      color-mix(in srgb, var(--bg) 64%, var(--info)) 58%,
+      color-mix(in srgb, var(--bg) 80%, var(--ok)) 100%
+    );
+  opacity: var(--night);
+  transition: opacity var(--dur-base) var(--ease-standard);
+  pointer-events: none;
+}
+/* 抖动纹理：只铺天区，模拟参考控件里天空的有序抖动过渡（纯静态，不耗帧） */
+.effort-track__rail::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 38% 0;
+  pointer-events: none;
+  background-image:
+    repeating-linear-gradient(45deg, color-mix(in srgb, var(--text) 7%, transparent) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(-45deg, color-mix(in srgb, var(--text) 5%, transparent) 0 1px, transparent 1px 4px);
+  mix-blend-mode: soft-light;
+  opacity: 0.8;
+}
+
+/* 填充段 = 已走过的天光：不再是光谱条，只是一层跟着光色的暖光 + 前沿边 */
 .effort-track__fill {
-  overflow: hidden;
-  background: linear-gradient(
-    90deg,
-    var(--accent-deep, var(--accent)) 0%,
-    var(--accent) 52%,
-    var(--info) 100%
-  );
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--bg-surface) 45%, transparent);
-}
-.effort-track__cloud {
   position: absolute;
   left: 0;
-  right: 0;
-  height: 18px;
+  top: 0;
+  bottom: 0;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
   pointer-events: none;
-  background:
-    radial-gradient(ellipse at 18% 50%, color-mix(in srgb, var(--accent-deep, var(--accent)) 54%, transparent) 0%, transparent 66%),
-    radial-gradient(ellipse at 52% 45%, color-mix(in srgb, var(--accent) 48%, transparent) 0%, transparent 68%),
-    radial-gradient(ellipse at 82% 55%, color-mix(in srgb, var(--info) 42%, transparent) 0%, transparent 64%);
-  opacity: 0.42;
-  transform: scaleX(1);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--lens-glow) 0%, transparent) 0%,
+    color-mix(in srgb, var(--lens-glow) 30%, transparent) 100%
+  );
+  box-shadow: inset -1px 0 0 color-mix(in srgb, var(--lens-glow) 60%, transparent);
+  z-index: 1;
   transition:
-    transform var(--dur-fast) var(--ease-out),
-    opacity var(--dur-fast) var(--ease-out);
+    width var(--dur-base) var(--ease-spring),
+    background var(--dur-base) var(--ease-standard);
 }
-.effort-track.is-dragging .effort-track__cloud {
-  transform: scaleX(0.06);
-  opacity: 0.14;
+/* 拖动时不插值宽度：跟手必须零延迟 */
+.effort-track.is-dragging .effort-track__fill {
+  transition: background var(--dur-base) var(--ease-standard);
 }
+
+/* 光晕：从"镭射云"改为跟着透镜走的柔光（参考控件里钮外的 bloom） */
+.effort-track__cloud {
+  position: absolute;
+  top: 50%;
+  width: 52px;
+  height: 52px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  background: radial-gradient(circle, color-mix(in srgb, var(--lens-glow) 36%, transparent) 0%, transparent 62%);
+  opacity: 0.5;
+  z-index: 2;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+.effort-track.is-dragging .effort-track__cloud { opacity: 0.82; }
+.effort-track.is-level-max .effort-track__cloud { opacity: 0.72; }
+
+/* 粒子 = 夜景萤火虫：亮度随 --night 上升，白天几乎不可见 */
 .effort-track__particles {
   position: absolute;
-  inset: -4px 0;
+  inset: 0 0 38% 0;
   pointer-events: none;
+  z-index: 1;
   background:
     radial-gradient(circle at 16% 42%, var(--info) 0 1px, transparent 1.5px),
     radial-gradient(circle at 43% 66%, var(--accent) 0 1px, transparent 1.5px),
     radial-gradient(circle at 68% 32%, var(--info) 0 1px, transparent 1.5px),
     radial-gradient(circle at 86% 58%, var(--accent-deep, var(--accent)) 0 1px, transparent 1.5px);
-  opacity: 0.18;
+  opacity: calc(var(--night) * 0.32);
   animation: effort-particles var(--dur-ambient-2600) linear infinite;
 }
+/* 只漂移位置，透明度由 --night 决定，避免关键帧把夜幕度覆写掉 */
 @keyframes effort-particles {
-  0%, 100% { transform: translateX(0); opacity: 0.12; }
-  50% { transform: translateX(6px); opacity: 0.28; }
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(6px); }
 }
-.effort-track.is-dragging .effort-track__fill {
-  transition: none;
-}
+
+/* 刻度下沉到"地面"上，像器件底部的凹槽刻线 */
 .effort-track__ticks {
   position: absolute;
-  left: 3px;
-  right: 3px;
+  left: 8px;
+  right: 8px;
+  bottom: 6px;
   display: flex;
   justify-content: space-between;
   pointer-events: none;
+  z-index: 3;
 }
 .effort-track__ticks span {
   width: 3px;
   height: 3px;
   border-radius: var(--radius-pill);
-  background: var(--border-strong);
+  background: color-mix(in srgb, var(--text) 30%, transparent);
 }
 .effort-track__ticks span.is-lit {
-  background: color-mix(in srgb, var(--bg-surface) 82%, var(--accent));
+  background: color-mix(in srgb, var(--lens-glow) 85%, var(--bg-surface));
+  box-shadow: 0 0 4px color-mix(in srgb, var(--lens-glow) 55%, transparent);
 }
+
+/* 拇指 = 玻璃透镜：内部是放大并随位置视差平移的场景，上沿高光弧 + 右下轮廓光 */
 .effort-track__thumb {
   position: absolute;
   top: 50%;
-  width: 32px;
-  height: 32px;
-  margin-left: -16px;
+  width: 36px;
+  height: 36px;
+  margin-left: -18px;
   transform: translateY(-50%);
   padding: 0;
-  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border-strong));
+  border: 1px solid color-mix(in srgb, var(--lens-glow) 45%, var(--border-strong));
   border-radius: var(--radius-pill);
-  background:
-    radial-gradient(
-      circle at 32% 28%,
-      color-mix(in srgb, var(--bg-surface) 88%, var(--accent)) 0%,
-      var(--bg-surface) 58%,
-      var(--bg-surface-2) 100%
+  overflow: hidden;
+  background-color: color-mix(in srgb, var(--bg-surface) 72%, var(--lens-glow));
+  background-image:
+    radial-gradient(circle at 24% 24%, color-mix(in srgb, var(--warn) 22%, transparent) 0%, transparent 46%),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--accent) 20%, var(--bg-surface)) 0%,
+      color-mix(in srgb, var(--accent) 8%, var(--bg-surface)) 57.5%,
+      color-mix(in srgb, var(--ok) 26%, var(--bg-surface)) 58%,
+      color-mix(in srgb, var(--ok) 12%, var(--bg-surface)) 100%
     );
+  background-repeat: no-repeat;
+  background-size: var(--lens-zoom) var(--lens-zoom);
   cursor: grab;
+  z-index: 5;
   box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--accent) 20%, transparent),
-    0 0 10px color-mix(in srgb, var(--accent) 28%, transparent);
+    0 0 0 1px color-mix(in srgb, var(--lens-glow) 22%, transparent),
+    0 0 14px color-mix(in srgb, var(--lens-glow) 34%, transparent),
+    0 3px 8px color-mix(in srgb, var(--bg) 60%, transparent);
   transition:
-    box-shadow var(--dur-fast) var(--ease-standard),
-    border-color var(--dur-fast) var(--ease-standard),
+    left var(--dur-base) var(--ease-spring),
+    box-shadow var(--dur-base) var(--ease-standard),
+    border-color var(--dur-base) var(--ease-standard),
     transform var(--dur-fast) var(--ease-spring);
 }
+/* 透镜内的夜景层：background-position 继承父级内联值 → 与轨道同一视差 */
+.effort-track__thumb::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-image:
+    radial-gradient(circle at 76% 22%, color-mix(in srgb, var(--info) 44%, transparent) 0%, transparent 40%),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--bg) 84%, var(--info)) 0%,
+      color-mix(in srgb, var(--bg) 90%, var(--accent-secondary, var(--accent))) 57.5%,
+      color-mix(in srgb, var(--bg) 64%, var(--info)) 58%,
+      color-mix(in srgb, var(--bg) 80%, var(--ok)) 100%
+    );
+  background-repeat: no-repeat;
+  background-position: inherit;
+  background-size: var(--lens-zoom) var(--lens-zoom);
+  opacity: var(--night);
+  transition: opacity var(--dur-base) var(--ease-standard);
+}
+/* 玻璃体：左上高光弧 + 右下轮廓光，最后绘制，压在夜景层之上 */
+.effort-track__thumb::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 30% 20%, color-mix(in srgb, var(--bg-surface) 90%, transparent) 0%, transparent 46%),
+    radial-gradient(circle at 74% 88%, color-mix(in srgb, var(--lens-glow) 32%, transparent) 0%, transparent 42%);
+  box-shadow: inset 0 1px 1px color-mix(in srgb, var(--bg-surface) 55%, transparent);
+}
+/* 拖动时不插值 left：跟手优先；其余过渡保持 */
 .effort-track.is-dragging .effort-track__thumb {
   cursor: grabbing;
-  transform: translateY(-50%) scale(1.08);
+  transform: translateY(-50%) scale(1.06);
+  transition:
+    box-shadow var(--dur-fast) var(--ease-standard),
+    transform var(--dur-fast) var(--ease-spring);
   box-shadow:
-    0 0 0 2px color-mix(in srgb, var(--accent) 28%, transparent),
-    0 0 18px color-mix(in srgb, var(--accent) 55%, transparent);
+    0 0 0 1px color-mix(in srgb, var(--lens-glow) 40%, transparent),
+    0 0 20px color-mix(in srgb, var(--lens-glow) 60%, transparent),
+    0 4px 10px color-mix(in srgb, var(--bg) 65%, transparent);
 }
-.effort-track__thumb:hover,
+.effort-track__thumb:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--lens-glow) 80%, var(--border-strong));
+}
 .effort-track__thumb:focus-visible {
   outline: 0;
-  border-color: var(--accent);
-  box-shadow: var(--focus-ring);
+  box-shadow:
+    var(--focus-ring),
+    0 0 16px color-mix(in srgb, var(--lens-glow) 45%, transparent);
 }
 .effort-track__thumb:disabled {
   cursor: default;
   opacity: var(--state-disabled-opacity);
 }
+/* 核心 = 萤火：颜色取自档位光色；只在最高档呼吸（参考控件夜景的青光脉冲） */
 .effort-track__thumb-core {
-  display: block;
+  position: absolute;
+  top: 50%;
+  left: 50%;
   width: 8px;
   height: 8px;
-  margin: 0 auto;
+  margin: -4px 0 0 -4px;
   border-radius: var(--radius-pill);
-  background: conic-gradient(
-    from 0deg,
-    var(--accent),
-    var(--accent-secondary),
-    var(--info),
-    var(--ok),
-    var(--accent)
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--lens-glow) 94%, var(--bg-surface)) 0%,
+    color-mix(in srgb, var(--lens-glow) 34%, transparent) 100%
   );
-  box-shadow: 0 0 6px color-mix(in srgb, var(--accent) 60%, transparent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--lens-glow) 65%, transparent);
+  z-index: 1;
+}
+.effort-track.is-max .effort-track__thumb-core {
+  animation: effort-core-breathe var(--dur-ambient-2600) var(--ease-standard) infinite;
+}
+@keyframes effort-core-breathe {
+  0%, 100% { opacity: 0.78; transform: scale(0.9); }
+  50% { opacity: 1; transform: scale(1.15); }
 }
 /* 拖动时的档位气泡：跟手显示"松手落到哪一档"，比顶部那行小字好读 */
 .effort-track__bubble {
@@ -770,7 +960,10 @@ onBeforeUnmount(() => {
   .effort-pop-leave-active,
   .effort-track__cloud,
   .effort-track__fill,
-  .effort-track__thumb { transition: none; }
-  .effort-track__particles { animation: none; }
+  .effort-track__thumb,
+  .effort-track__rail::before,
+  .effort-track__thumb::before { transition: none; }
+  .effort-track__particles,
+  .effort-track__thumb-core { animation: none; }
 }
 </style>

@@ -57,6 +57,22 @@ describe('errorDetailFromPayload', () => {
     expect(detail.rawMessage).toContain('Chat completion failed')
   })
 
+  it('carries the failing provider and the gateway retry verdict', () => {
+    const detail = errorDetailFromPayload(
+      { provider: 'DeepSeek', model: 'deepseek-v4.1-flash', http_status: 402, retryable: false },
+      'The model provider rate-limited the request.',
+      'saved',
+    )
+    expect(detail.provider).toBe('DeepSeek')
+    expect(detail.status).toBe('402')
+    expect(detail.retryable).toBe(false)
+  })
+
+  it('leaves retryability absent when the gateway did not decide', () => {
+    const detail = errorDetailFromPayload({ model: 'm' }, 'boom', 'unknown')
+    expect(detail.retryable).toBeUndefined()
+  })
+
   it('leaves unknown fields absent and still records delivery + raw message', () => {
     const detail = errorDetailFromPayload(null, 'Chat completion failed: OTHER: The model provider request failed.', 'not_sent')
     expect(detail.requestId).toBeUndefined()

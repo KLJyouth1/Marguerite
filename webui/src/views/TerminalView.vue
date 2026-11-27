@@ -110,6 +110,21 @@ import { useRpcStore } from '@/stores/rpc'
 import { useSessions } from '@/composables/useSessions'
 import { notifyReadFailure } from '@/utils/readFailureNotice'
 import { formatPathForDisplay } from '@/utils/displayPath'
+import { errorSummary, isMethodNotFoundError } from '@/lib/describeError'
+
+/**
+ * 终端错误文案：只把「后端不支持 / 方法不存在」翻译成人话，其余保留后端具体原因。
+ *
+ * 2026-11-17 审计 P0-2 的实测问题是界面直接甩 `Method not found: sandbox.terminal.spawn`
+ * 这类内部方法名；而 `spawn unavailable` 这种具体原因对用户是有信息量的，不能被泛化掉。
+ */
+function terminalErrorText(error: unknown): string {
+  return isMethodNotFoundError(error)
+    ? errorSummary(error)
+    : error instanceof Error
+      ? error.message
+      : String(error)
+}
 
 interface SpawnResult {
   ok?: boolean
@@ -308,7 +323,7 @@ function startPolling(): void {
 }
 
 /* ── 跨平台终端后端（WSL / Docker / Native）─────────────────────
- * 这三条 RPC 此前在界面上零入口：用户不知道自己的终端跑在哪种后端上，
+ * 这三条 RPC 在这之前界面上零入口：用户不知道自己的终端跑在哪种后端上，
  * 也无法在 Windows 上主动用 WSL/Docker 执行一条命令。 */
 const backendCommand = ref('')
 const backendBusy = ref('')
@@ -378,13 +393,15 @@ async function spawn(): Promise<void> {
     } else {
       connected.value = false
       running.value = false
-      error.value = r.error || t('terminal.spawnFailed')
+      error.value = r.error ? terminalErrorText(new Error(r.error)) : t('terminal.spawnFailed')
       warning.value = r.warning || ''
     }
   } catch (e) {
     connected.value = false
     running.value = false
-    error.value = e instanceof Error ? e.message : String(e)
+    // 2026-11-17 审计 P0-2：直接把后端原文（如 `Method not found: sandbox.terminal.spawn`）
+    // 甩到界面。统一走 describeError：人话结论 + 下一步，技术原文只进诊断。
+    error.value = terminalErrorText(e)
   } finally {
     busy.value = false
   }
@@ -411,7 +428,7 @@ async function poll(): Promise<void> {
       if (r.running === false) stopPolling()
     } else if (r.error) {
       connected.value = false
-      error.value = r.error
+      error.value = terminalErrorText(new Error(r.error))
       stopPolling()
     }
   } catch {
@@ -507,7 +524,7 @@ onUnmounted(() => {
 .terminal-shell__roots { flex: 0 0 auto; padding: 0 8px; border: 1px solid var(--hairline); border-radius: 999px; font-size: var(--fs-2xs); color: var(--text-dim); cursor: help; white-space: nowrap; }
 .terminal-shell__shell { font-size: var(--fs-2xs); color: var(--accent); }
 .terminal-shell__hint { font-size: var(--fs-2xs); }
-/* 输出区随视口生长：旧实现固定 320px/60vh，高窗下方全是死留白（拥挤感的
+/* 输出区随视口生长：固定 320px/60vh 会在高窗下方留下死留白（拥挤感的
    反面——浪费）。高度 = 视口减去标题头/输入行/脚注的实测开销，再夹住上下
    界；专注模式隐藏标题头后，同式给出更大的偏移。 */
 .terminal-output {

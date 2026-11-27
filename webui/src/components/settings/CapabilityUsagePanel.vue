@@ -202,8 +202,8 @@ onMounted(load)
   color: var(--text);
 }
 .cap-usage__head { display: flex; flex-direction: column; gap: var(--sp-1); position: relative; }
-.cap-usage__title { margin: 0; font-size: 0.95rem; font-weight: 600; }
-.cap-usage__desc { margin: 0; font-size: 0.8rem; color: var(--text-muted); line-height: 1.55; }
+.cap-usage__title { margin: 0; font-size: var(--fs-md); font-weight: 600; }
+.cap-usage__desc { margin: 0; font-size: var(--fs-xs); color: var(--text-muted); line-height: 1.55; }
 .cap-usage__refresh {
   position: absolute;
   inset-inline-end: 0;
@@ -231,15 +231,15 @@ onMounted(load)
   background: var(--bg);
 }
 .cap-usage__stat[data-warn='true'] { border-color: var(--warning, var(--border)); }
-.cap-usage__stat-value { font-size: 1.1rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-.cap-usage__stat-label { font-size: 0.72rem; color: var(--text-muted); }
-.cap-usage__table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+.cap-usage__stat-value { font-size: var(--fs-lg); font-weight: 600; font-variant-numeric: tabular-nums; }
+.cap-usage__stat-label { font-size: var(--fs-2xs); color: var(--text-muted); }
+.cap-usage__table { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); }
 .cap-usage__table th,
 .cap-usage__table td { padding: 4px 6px; text-align: start; border-bottom: 1px solid var(--border); }
 .cap-usage__table th { color: var(--text-muted); font-weight: 500; }
 .cap-usage__table td:not(.cap-usage__name) { font-variant-numeric: tabular-nums; }
 .cap-usage__table tr[data-idle='true'] .cap-usage__name { color: var(--warning, var(--text-muted)); }
 .cap-usage__name { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cap-usage__notice { margin: 0; font-size: 0.78rem; color: var(--text-muted); line-height: 1.55; }
+.cap-usage__notice { margin: 0; font-size: var(--fs-xs); color: var(--text-muted); line-height: 1.55; }
 .cap-usage__notice--error { color: var(--danger, var(--text-muted)); }
 </style>

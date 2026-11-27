@@ -69,6 +69,45 @@ describe('ChatComposer orchestration wiring', () => {
     }
   })
 
+  it.each(['trigger', 'option'])('dismisses the team picker from %s on Escape and restores focus', async (origin) => {
+    const onUpdate = vi.fn()
+    const el = await mount({
+      orchestration: { ...createDefaultOrchestration(), teams: ['deck_craft'], form: 'expert' },
+      onUpdateOrchestration: onUpdate,
+    })
+    const trigger = el.querySelector<HTMLButtonElement>('[data-testid="chat-orchestration-btn-team"]')!
+    trigger.click()
+    await nextTick()
+    const option = el.querySelector<HTMLButtonElement>('.orch-team[aria-pressed="true"]')!
+    const target = origin === 'trigger' ? trigger : option
+    target.focus()
+    target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await nextTick()
+    expect(el.querySelector('.orch-team')).toBeNull()
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(trigger)
+    expect(onUpdate).not.toHaveBeenCalled()
+    trigger.click()
+    await nextTick()
+    expect(el.querySelector('.orch-team[aria-pressed="true"]')).not.toBeNull()
+  })
+
+  it('keeps the team picker open for composing Escape and unrelated keys', async () => {
+    const el = await mount()
+    const trigger = el.querySelector<HTMLButtonElement>('[data-testid="chat-orchestration-btn-team"]')!
+    trigger.click()
+    await nextTick()
+    for (const event of [
+      new KeyboardEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true, cancelable: true }),
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),
+    ]) {
+      trigger.dispatchEvent(event)
+      await nextTick()
+      expect(event.defaultPrevented).toBe(false)
+      expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    }
+  })
+
   it('shows the agent count badge when agents are selected', async () => {
     const el = await mount({
       orchestration: { form: 'subagent', agents: ['researcher', 'coder'] },

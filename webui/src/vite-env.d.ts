@@ -153,6 +153,15 @@ declare global {
     /** 上下文丢失回退后，请求壳把 WebView2 控制器背景重设为全透明。 */
     petOverlayResetBackground?: () => Promise<void>
     /**
+     * 多智能体桌面可视化层（Tauri 两个独立窗口：agent-layer / agent-dock）。
+     * 只透传 `__TAURI__.window` 的真实窗口 API；窗口未声明或壳不提供时返回
+     * `{ok:false, error}`，UI 必须如实显示失败原因，不得假装已显示。
+     */
+    agentLayerShow?: () => Promise<AgentLayerOp>
+    agentLayerHide?: () => Promise<AgentLayerOp>
+    agentLayerToggle?: () => Promise<AgentLayerOp>
+    agentLayerSupported?: () => boolean
+    /**
      * 启动视频下载器（壳里真实存在 `launch_downloader`）。
      * 找不到可执行文件时返回 `{ok:false, code:'NOT_FOUND', searched:[...]}`，
      * 前端必须如实展示，不得当作已启动。
@@ -160,8 +169,14 @@ declare global {
     launchDownloader?: (options?: { url?: string }) => Promise<DownloaderLaunchResult>
   }
 
-  interface DownloaderLaunchResult {
+  interface AgentLayerOp {
     ok: boolean
+    visible?: boolean
+    /** 失败原因（`desktop-shell-required` / `window-not-declared` / 具体异常）。 */
+    error?: string
+  }
+
+  interface DownloaderLaunchResult {    ok: boolean
     launched: boolean
     code?: string
     message?: string

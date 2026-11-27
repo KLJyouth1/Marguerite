@@ -18,7 +18,7 @@
         {{ t(`shell.commandDeck.phase.${phase.kind}`) }}
       </span>
     </Transition>
-    <span class="cmd-deck__reason" data-testid="command-deck-reason">{{ reasonText }}</span>
+    <span class="cmd-deck__reason" data-testid="command-deck-reason" :title="reasonText">{{ reasonText }}</span>
     <div class="cmd-deck__actions">
       <button
         v-for="action in actions"

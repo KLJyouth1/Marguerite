@@ -47,7 +47,7 @@ import { useConfirm } from '@/composables/useConfirm'
 import { useDocumentEvent } from '@/composables/useDocumentEvent'
 import { shouldShowAgentFilterBadge } from '@/utils/sidebarConversations'
 import { sessionListTime } from '@/utils/messageTime'
-import { formatPathForDisplay } from '@/utils/displayPath'
+import { formatPathForDisplay, pathBasename } from '@/utils/displayPath'
 
 const props = withDefaults(defineProps<{
   sections: SidebarSection[]
@@ -674,17 +674,30 @@ function closeMenu() {
 function onMenuKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape') {
     e.preventDefault()
+    // The menu is teleported to <body>; on mobile its Escape bubbles to App's
+    // document handler, which would also dismiss the sidebar drawer and blur the
+    // trigger we are about to restore. Consume it here so one Escape only closes
+    // the menu.
+    e.stopPropagation()
     const trigger = menuTriggerEl.value
     closeMenu()
     nextTick(() => trigger?.focus())
     return
   }
-  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Home' && e.key !== 'End') return
   const items = Array.from(
     openMenuEl.value?.querySelectorAll<HTMLElement>('.sidebar-row-menu__item') ?? [],
   )
   if (!items.length) return
   e.preventDefault()
+  if (e.key === 'Home') {
+    items[0]?.focus()
+    return
+  }
+  if (e.key === 'End') {
+    items[items.length - 1]?.focus()
+    return
+  }
   const current = items.indexOf(document.activeElement as HTMLElement)
   const delta = e.key === 'ArrowDown' ? 1 : -1
   const next = (current + delta + items.length) % items.length
@@ -999,7 +1012,7 @@ function onSelectRow(row: SidebarConversationItem) {
                   class="sidebar-project-info"
                   data-testid="project-workspace-info"
                   :aria-label="t('workspaces.projectInfo', {
-                    path: formatPathForDisplay(row.workspaceDisplayPath || row.workspace || row.title),
+                    path: pathBasename(row.workspaceDisplayPath || row.workspace || row.title),
                     count: row.workspaceTaskCount ?? 0,
                   })"
                 >

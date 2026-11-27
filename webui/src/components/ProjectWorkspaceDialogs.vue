@@ -176,8 +176,10 @@ async function createProjectWorkspace(payload: { name: string; path: string }) {
   }
 }
 
+import { errorSummary } from '@/lib/describeError'
+
 function errorMessage(err: unknown): string {
-  return err instanceof Error ? err.message : String(err)
+  return errorSummary(err)
 }
 
 defineExpose({ openProjectCreator })

@@ -134,11 +134,16 @@ onMounted(load)
 
 <template>
   <section class="control-section tierledger" aria-labelledby="tierledger-title">
+    <!-- 标题与说明放进同一个块级 intro：此前两者是 .control-section__head 的
+         直接 flex 子项，1440 实测说明文字从标题右侧 508px 处起排、首行与
+         标题同一基线，读起来像一句被拆开的长标题（B4 基线、B7 文本排布）。 -->
     <div class="control-section__head">
-      <h3 id="tierledger-title" class="control-section__title">{{ t('settings.tierLedger.title') }}</h3>
-      <p class="control-section__desc">
-        {{ t('settings.tierLedger.description') }}
-      </p>
+      <div class="tierledger__intro">
+        <h3 id="tierledger-title" class="control-section__title">{{ t('settings.tierLedger.title') }}</h3>
+        <p class="control-section__desc">
+          {{ t('settings.tierLedger.description') }}
+        </p>
+      </div>
     </div>
 
     <div v-if="error" class="tierledger__banner" role="alert">{{ error }}</div>
@@ -215,7 +220,10 @@ onMounted(load)
       <div class="tierledger__chains">
         <div v-for="tier in TIERS" :key="tier.id" class="tierledger__chain">
           <span class="tierledger__chain-name">{{ tier.label }}</span>
-          <code class="tierledger__chain-models">
+          <code
+            class="tierledger__chain-models"
+            :title="(data.tiers?.[tier.id] ?? []).join(' → ') || t('settings.tierLedger.notConfigured')"
+          >
             {{ (data.tiers?.[tier.id] ?? []).join(' → ') || t('settings.tierLedger.notConfigured') }}
           </code>
         </div>
@@ -232,6 +240,11 @@ onMounted(load)
   border-radius: var(--radius-sm);
   padding: 8px 10px;
   font-size: var(--fs-xs);
+}
+.tierledger__intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
 }
 .tierledger__empty {
   color: var(--text-dim);
@@ -307,7 +320,7 @@ onMounted(load)
 }
 .tierledger__reasons ul {
   margin: 4px 0 0;
-  padding-left: 18px;
+  padding-left: var(--sp-4);
   display: flex;
   flex-direction: column;
   gap: 2px;

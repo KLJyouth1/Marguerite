@@ -10,6 +10,7 @@
     <!-- 设置 → 记忆 里的六块面板原样上移为独立页：它们各自是自包含的
          section（自带标题/加载态/能力降级），这里只负责成列排放与统一间距。 -->
     <div class="memory-stack">
+      <AgentMemoryPanel />
       <CrossProjectMemoryPanel />
       <KnowledgeBasePanel />
       <MemoryLayersPanel />
@@ -28,9 +29,13 @@
  * 记忆分层 / 画像 / 专家 / 记忆导入），各自保留原有的 RPC 门控与降级：
  * 本页不新增任何后端契约，也不额外发 RPC —— 面板挂载时自行按能力探测。
  *
+ * 顶部 `AgentMemoryPanel` 是例外：它走 REST `/api/memory/*`（Agent 记忆子系统），
+ * 与下面六块 RPC 面板是两套不同的数据；同样不新增后端接口。
+ *
  * 滚动由外壳 `.content`（overflow-y: auto）承担，与其他 stage 页一致。
  */
 import { useI18n } from 'vue-i18n'
+import AgentMemoryPanel from '@/components/AgentMemoryPanel.vue'
 import CrossProjectMemoryPanel from '@/components/settings/CrossProjectMemoryPanel.vue'
 import KnowledgeBasePanel from '@/components/settings/KnowledgeBasePanel.vue'
 import MemoryLayersPanel from '@/components/settings/MemoryLayersPanel.vue'

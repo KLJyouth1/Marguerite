@@ -9,7 +9,7 @@
 import { computed, type ComputedRef } from 'vue'
 import i18n from '@/i18n'
 
-export type ShellConnectionState = 'ready' | 'connecting' | 'not_ready' | 'disconnected'
+export type ShellConnectionState = 'ready' | 'connecting' | 'preview_only' | 'not_ready' | 'disconnected'
 
 export interface ShellStatusBandCopy {
   connection: Record<ShellConnectionState, string>
@@ -80,6 +80,7 @@ export interface ShellSheetCopy {
   topConnection: string
   topOfflineApprovals: string
   topConnectionNotReady: string
+  topPreviewBackend: string
   topRunningNotice: string
 }
 
@@ -103,6 +104,7 @@ const ZH_HANS: ShellCopy = {
     connection: {
       ready: '已连接',
       connecting: '连接中',
+      preview_only: '预览后端',
       not_ready: '未就绪',
       disconnected: '已断开',
     },
@@ -167,6 +169,7 @@ const ZH_HANS: ShellCopy = {
     topConnection: '连接',
     topOfflineApprovals: '侧车离线审批 {count} 条',
     topConnectionNotReady: '连接未就绪：{state}',
+    topPreviewBackend: '仅预览后端在运行（{state}）：文档生成可用，实时对话需要桌面核心',
     topRunningNotice: '{count} 个任务正在运行',
   },
 }
@@ -179,6 +182,7 @@ const EN: ShellCopy = {
     connection: {
       ready: 'Connected',
       connecting: 'Connecting',
+      preview_only: 'Preview backend',
       not_ready: 'Not ready',
       disconnected: 'Disconnected',
     },
@@ -243,6 +247,7 @@ const EN: ShellCopy = {
     topConnection: 'Connection',
     topOfflineApprovals: '{count} sidecar approval(s) offline',
     topConnectionNotReady: 'Connection not ready: {state}',
+    topPreviewBackend: 'Preview backend only ({state}): document generation works; live chat needs the desktop core',
     topRunningNotice: '{count} task(s) running',
   },
 }

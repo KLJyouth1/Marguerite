@@ -30,6 +30,8 @@ const SECTION_KEYWORDS: Record<string, string[]> = {
   communityPlugins: ['community', 'plugins', '社区', '插件'],
   graph: ['graph', 'knowledge graph', '图谱'],
   collabSsh: ['ssh', 'collaboration', 'remote', '协同', '远程'],
+  // 资源库分区（含 /market 目的地卡片）：找新能力的同义词。
+  library: ['market', 'store', 'storefront', 'skills', 'agents', '资源库', '市场', '商店'],
 }
 
 export function normalizeSettingsQuery(value: string): string {

@@ -2,6 +2,7 @@ import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
 import {
   RpcClient,
+  type ReconnectHaltedInfo,
   type RpcCallOptions,
   type RpcConnectionWaitOptions,
   type RpcEventHandler,
@@ -67,6 +68,18 @@ function consumeLinkTokenFromUrl(): { url: string; token: string } | null {
   clearLinkTokenBrowserState()
   const rpcUrl = getDefaultRpcUrl()
   saveConnectionSettings(rpcUrl, token)
+  // 立刻把链接 token 落进 sessionStorage，消除与 REST 首屏请求的时序竞态。
+  //
+  // 为什么必须在**这里**写：`saveConnectionSettings` 只写持久化的连接设置，
+  // 而 REST 辅助函数（`/api/approvals`、`/api/system/update`、附件上传…）只认
+  // `sessionStorage['marguerite.wsToken']`。原先只有 rpc init 时才从设置回填，
+  // 于是「带 ?token= 打开页面」的首屏那一轮 REST 会跑在回填之前 —— 真机实测
+  // 50 个路由每个都报一次 `HTTP401 /api/approvals`，正是这个竞态。
+  try {
+    sessionStorage.setItem(WS_TOKEN_KEY, token)
+  } catch {
+    // sessionStorage 不可用（隐私模式）：各 REST 调用自带注入兜底。
+  }
 
   try {
     url.searchParams.delete('token')
@@ -124,6 +137,8 @@ export const useRpcStore = defineStore('rpc', () => {
   const methods = ref<string[]>([])
   const unavailableMethods = ref<Set<string>>(new Set())
   const error = ref<string | null>(null)
+  /** 自动重连已被停止的原因；null = 仍在自动重连或已连接。 */
+  const reconnectHalted = ref<ReconnectHaltedInfo | null>(null)
 
   const isConnected = computed(() => state.value === 'connected')
   const isConnecting = computed(() => state.value === 'connecting')
@@ -149,12 +164,19 @@ export const useRpcStore = defineStore('rpc', () => {
 
     rpc.on('_state', (s: 'disconnected' | 'connecting' | 'connected') => {
       state.value = s
+      if (s === 'connected') reconnectHalted.value = null
       if (s !== 'connected') {
         policy.value = null
         auth.value = null
         methods.value = []
         unavailableMethods.value = new Set()
       }
+    })
+
+    rpc.on('_reconnect_halted', (info: ReconnectHaltedInfo) => {
+      reconnectHalted.value = info || null
+      // 如实写进 error，让现有「网关不可达」横幅能显示原因而不是空文案。
+      if (info?.message) error.value = info.message
     })
 
     rpc.on('_hello', (data: {
@@ -191,8 +213,10 @@ export const useRpcStore = defineStore('rpc', () => {
         if (sessionStorage.getItem(WS_TOKEN_KEY) !== token) {
           sessionStorage.setItem(WS_TOKEN_KEY, token)
         }
-      } catch {
-        // sessionStorage 不可用（隐私模式）：各 REST 调用自带注入 token 兜底。
+      } catch (err) {
+        // sessionStorage 不可用（隐私模式）：各 REST 调用自带注入 token 兜底，
+        // 但必须留痕 —— 否则「明明带了 token 仍 401」这种事无从排查。
+        console.warn('[rpc] 无法把网关 token 写入 sessionStorage，REST 将依赖注入兜底', err)
       }
     }
     if (rpc.state === 'disconnected') {
@@ -217,8 +241,20 @@ export const useRpcStore = defineStore('rpc', () => {
     const { url, token } = loadConnectionSettings()
     if (client.value) client.value.disconnect()
     error.value = null
+    reconnectHalted.value = null
     connectedToken = token || null
     client.value?.connect(url, token || undefined)
+  }
+
+  /**
+   * 自动重连已被确定性拒绝（UNAUTHORIZED / retryable=false）时，由用户
+   * 在界面上手动恢复。与 [`reconnect`] 的差别：后者会先断开再连，
+   * 这里直接复用客户端的「清除停止标记 + 重置退避」入口。
+   */
+  function resumeReconnect() {
+    error.value = null
+    reconnectHalted.value = null
+    client.value?.resumeReconnect()
   }
 
   function applyLinkTokenFromUrl(): boolean {
@@ -323,6 +359,7 @@ export const useRpcStore = defineStore('rpc', () => {
     auth,
     methods,
     error,
+    reconnectHalted,
     isConnected,
     isConnecting,
     isLocalOwner,
@@ -331,6 +368,7 @@ export const useRpcStore = defineStore('rpc', () => {
     init,
     connect,
     reconnect,
+    resumeReconnect,
     applyLinkTokenFromUrl,
     disconnect,
     supportsMethod,

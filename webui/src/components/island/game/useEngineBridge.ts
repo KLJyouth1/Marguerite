@@ -49,6 +49,11 @@ interface CacheStatusPayload {
   server_cache_request_hit_rate_pct?: number
   /** 本地前缀缓存命中率（独立量纲） */
   client_hit_rate?: number
+  /** true = lookups == 0：上面的 0 是「无样本」，不是 0% 命中。 */
+  client_hit_rate_nosample?: boolean
+  /** 本地精确前缀缓存的查找/命中次数（样本量）。 */
+  lookups?: number
+  hits?: number
   /** 旧口径别名（= coverage）。只有新字段缺席时才用，并显式标 legacy。 */
   server_cache_hit_rate?: number
 }
@@ -68,6 +73,9 @@ const EMPTY: EngineSnapshot = {
   cacheCoveragePct: null,
   cacheRequestHitRatePct: null,
   clientHitRatePct: null,
+  clientHitRateNoSample: false,
+  clientLookups: null,
+  clientHits: null,
   cacheMetricsSource: null,
 }
 
@@ -164,6 +172,10 @@ export function useEngineBridge(): UseEngineBridge {
     // 回退时必须显式标 legacy —— 它**不是** request-level 命中率。
     const legacyCoverage = firstFinite(cache?.server_cache_hit_rate)
     next.clientHitRatePct = firstFinite(cache?.client_hit_rate)
+    next.clientLookups = firstFinite(cache?.lookups)
+    next.clientHits = firstFinite(cache?.hits)
+    next.clientHitRateNoSample =
+      cache?.client_hit_rate_nosample === true || next.clientLookups === 0
     next.cacheCoveragePct = coverage ?? legacyCoverage
     next.cacheRequestHitRatePct = requestHitRate
     next.cacheMetricsSource =

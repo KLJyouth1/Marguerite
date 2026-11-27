@@ -3,18 +3,23 @@ import { createApp, nextTick, type App } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import i18n from '@/i18n'
 
-const h = vi.hoisted(() => ({ call: null as unknown as ReturnType<typeof vi.fn> }))
+const h = vi.hoisted(() => ({
+  call: null as unknown as ReturnType<typeof vi.fn>,
+  supports: null as unknown as ReturnType<typeof vi.fn>,
+}))
 
 vi.mock('@/stores/rpc', async () => {
   const { reactive } = await import('vue')
   const call = vi.fn()
+  const supports = vi.fn(() => false)
   h.call = call
+  h.supports = supports
   return {
     useRpcStore: () => reactive({
       call,
       isConnected: true,
       waitForConnection: vi.fn(async () => undefined),
-      supportsMethod: () => false,
+      supportsMethod: supports,
     }),
   }
 })
@@ -30,9 +35,13 @@ async function flush() {
   }
 }
 
-async function mountView(listImplementation: () => Promise<{ pages: typeof pages }>): Promise<HTMLElement> {
+async function mountView(
+  listImplementation: () => Promise<{ pages: typeof pages }>,
+  extra?: (method: string) => Promise<unknown>,
+): Promise<HTMLElement> {
   h.call.mockImplementation(async (method: string) => {
     if (method === 'pages.list') return listImplementation()
+    if (extra) return extra(method)
     throw new Error(`unexpected rpc: ${method}`)
   })
   const el = document.createElement('div')
@@ -50,6 +59,9 @@ afterEach(() => {
   document.body.innerHTML = ''
   sessionStorage.clear()
   vi.clearAllMocks()
+  // clearAllMocks 不还原 implementation：把 supportsMethod 恢复为默认 false，
+  // 防止单个用例的 mockImplementation 泄漏进后续用例。
+  h.supports.mockImplementation(() => false)
 })
 
 describe('KnowledgePagesView recovery and list scale', () => {
@@ -79,5 +91,42 @@ describe('KnowledgePagesView recovery and list scale', () => {
     await flush()
     expect(allSection.querySelectorAll('li')).toHaveLength(25)
     expect([...allSection.querySelectorAll('button')].some(button => button.textContent?.trim() === i18n.global.t('artifacts.loadMore'))).toBe(false)
+  })
+
+  it('disables the repo wiki button when kb.wiki.generate is unsupported', async () => {
+    const el = await mountView(async () => ({ pages }))
+    const button = el.querySelector<HTMLButtonElement>('[data-testid="kb-wiki-generate"]')
+    expect(button).not.toBeNull()
+    expect(button!.disabled).toBe(true)
+  })
+
+  it('generates a repo wiki and surfaces the report', async () => {
+    h.supports.mockImplementation((method: unknown) => method === 'kb.wiki.generate')
+    const el = await mountView(async () => ({ pages }), async (method: string) => {
+      if (method === 'kb.wiki.generate') {
+        return {
+          ok: true,
+          report: {
+            pagesCreated: 3,
+            removedStale: 1,
+            filesInMap: 2,
+            symbolsInMap: 5,
+            totalFiles: 2,
+            totalSymbols: 5,
+            truncated: false,
+          },
+        }
+      }
+      throw new Error(`unexpected rpc: ${method}`)
+    })
+    const button = el.querySelector<HTMLButtonElement>('[data-testid="kb-wiki-generate"]')!
+    expect(button.disabled).toBe(false)
+    button.click()
+    await flush()
+    expect(h.call).toHaveBeenCalledWith('kb.wiki.generate', {})
+    const notice = el.querySelector('[data-testid="kb-wiki"] p[role="status"]')
+    expect(notice).not.toBeNull()
+    expect(notice!.classList.contains('ok')).toBe(true)
+    expect(notice!.textContent).toContain(i18n.global.t('knowledgePages.wiki.done', { pages: 3, files: 2, symbols: 5, stale: 1 }))
   })
 })

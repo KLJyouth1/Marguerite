@@ -97,3 +97,17 @@ export function formatPathForDisplay(
   }
   return result
 }
+
+/**
+ * 取路径最后一段（目录名）。
+ *
+ * 用于读屏标签：侧栏可见文本只显示目录名，`aria-label` 却念出整条本机路径
+ * （`D:\Downloads\Marguerite`）—— 既冗长又把用户主目录结构报给了旁听者。
+ * 让读屏听到与屏幕一致的短名，完整路径留在可见的 tooltip 里。
+ */
+export function pathBasename(path: string): string {
+  const source = typeof path === 'string' ? path.trim() : ''
+  if (!source) return ''
+  const parts = source.split(/[\\/]+/).filter(part => part.length > 0)
+  return parts.length ? parts[parts.length - 1] : source
+}

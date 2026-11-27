@@ -465,7 +465,12 @@ async function save() {
 async function activate(row: CustomProviderRow) {
   if (!row.profileIds.length) return
   try {
-    await rpc.call('onboarding.llmProfile.activate', { profileId: row.profileIds[0] })
+    const result = await rpc.call<{ ok?: boolean; error?: string }>(
+      'onboarding.llmProfile.activate',
+      { profileId: row.profileIds[0] },
+    )
+    // RPC 以 resolve 回 ok:false 仍是失败：不得弹「已设为当前模型」。
+    if (result && result.ok === false) throw new Error(result.error || row.label)
     await load()
     pushToast(t('settings.customProviders.toast.activated', { label: row.label }), { tone: 'ok' })
   } catch (err) {

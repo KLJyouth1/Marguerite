@@ -195,6 +195,14 @@ describe('usage total native billing presentation', () => {
     expect(result.cacheHitRatePct.value).toBe(75)
   })
 
+  it('labels an aggregate legacy ratio as an estimate and names the denominator', () => {
+    // 汇总层只有两个总量，无法按行分辨台账代次；cached > prompt 时整体走旧口径
+    // 分支，必须如实说「估算」并写出实际分母（prompt + cache_read）。
+    const result = summary(totals({ input: 250, cacheRead: 750 }), 'USD')
+    expect(result.cacheHitRateHint.value).toContain('Estimate')
+    expect(result.cacheHitRateHint.value).toContain('prompt 250 + cache_read 750')
+  })
+
   it('reports 100% when every prompt token was a cache read', () => {
     const result = summary(totals({ input: 500, cacheRead: 500 }), 'USD')
     expect(result.cacheHitRatePct.value).toBe(100)

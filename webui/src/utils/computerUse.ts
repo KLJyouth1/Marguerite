@@ -18,6 +18,12 @@ export interface ComputerUseDraft {
   dy: number
   text: string
   key: string
+  /** CLI-Anything：应用 id；留空表示列出已发现的 harness */
+  app: string
+  /** CLI-Anything：一次性子命令的 JSON 字符串数组 */
+  argv: string
+  /** CLI-Anything：既有项目 JSON；仅用于读取/修改，新建项目在 argv 里用 -o */
+  project: string
   description: string
   /** 请求视觉 grounding（`vision: true`）；关闭时网关只回「截图已就绪」的诚实降级文案 */
   vision: boolean
@@ -80,8 +86,72 @@ export function supportsGrounding(action: string): boolean {
  * 只发送当前动作真正会消费的键：多余键会让「界面显示的参数」与「实际生效的参数」脱节，
  * 而 `mode`/`max_edge` 发给 click 这类动作纯属误导。
  */
+/** `argv` 是 JSON 字符串数组；空串合法（后端补 `--help`，绝不进 REPL） */
+export function isCliArgvValid(raw: string): boolean {
+  const trimmed = raw.trim()
+  if (!trimmed) return true
+  try {
+    const parsed: unknown = JSON.parse(trimmed)
+    return Array.isArray(parsed) && parsed.every((item) => typeof item === 'string')
+  } catch (error) {
+    console.warn('[computer-use] argv 不是合法 JSON 字符串数组', error)
+    return false
+  }
+}
+
+/** `app_cli_list` 返回的单个 harness（只保留下拉需要的字段）。 */
+export interface CliApp {
+  app: string
+  display: string
+}
+
+/**
+ * 解析 `app_cli_list` 的 `data` 字符串。
+ *
+ * 网关返回的是 `{ ok, root, count, apps: [{app, display, module, path}] }` 的
+ * pretty JSON；这里只取 `app/display`，去重并丢弃缺 id 的条目。解析失败返回
+ * 空数组而不是抛错：发现失败应显示在输出区，不能让整个视图崩溃。
+ */
+export function parseCliApps(raw: string): CliApp[] {
+  if (!raw.trim()) return []
+  let payload: unknown
+  try {
+    payload = JSON.parse(raw)
+  } catch (error) {
+    console.warn('[computer-use] app_cli_list 返回的 JSON 无法解析', error)
+    return []
+  }
+  const apps = (payload as { apps?: unknown } | null)?.apps
+  if (!Array.isArray(apps)) return []
+  const seen = new Set<string>()
+  const out: CliApp[] = []
+  for (const item of apps) {
+    if (!item || typeof item !== 'object') continue
+    const row = item as { app?: unknown; display?: unknown }
+    if (typeof row.app !== 'string' || !row.app.trim()) continue
+    const app = row.app.trim()
+    if (seen.has(app)) continue
+    seen.add(app)
+    out.push({
+      app,
+      display: typeof row.display === 'string' && row.display.trim() ? row.display.trim() : app,
+    })
+  }
+  return out
+}
+
 export function buildComputerUseParams(draft: ComputerUseDraft): Record<string, unknown> {
   const params: Record<string, unknown> = { action: draft.action }
+  // 结构化优先：app_cli 只带 CLI-Anything 自己的三个参数，不混入坐标/采集键。
+  if (draft.action === 'app_cli') {
+    const app = draft.app.trim()
+    const argv = draft.argv.trim()
+    const project = draft.project.trim()
+    if (app) params.app = app
+    if (argv) params.argv = argv
+    if (project) params.project = project
+    return params
+  }
   if (needsCoords(draft.action)) {
     params.x = draft.x
     params.y = draft.y

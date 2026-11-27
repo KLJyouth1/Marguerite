@@ -1,0 +1,604 @@
+/* 马卡龙 · 晨雾 —— 全局世界层（激活本主题时懒加载）。
+ *
+ * 浅色治愈系玻璃：浅天蓝 → 暖米杏渐变网格 + 低饱和马卡龙光池 + 磨砂白玻璃。
+ * 复用 liquid-glass 的世界层骨架（背景层在 #app 之下、中间层让开、外壳级实时磨砂），
+ * 但把"暗纱 + 白字"反转为"白纱 + 深字"：玻璃的纱是 --bg-surface 的不透明度，
+ * 文字是暖炭墨，投影是暖纸感。彩色只出现在主按钮 / 焦点 / 状态点。
+ *
+ * 玻璃参数全部来自 tokens.css 的 --glass-*（参数面板可实时调）。
+ * 性能纪律同 liquid-glass：backdrop-filter 只在外壳级容器，卡片不叠第二层实时模糊。
+ */
+
+/* ── 0. 层级：背景层在 #app 之下；中间层让开，渐变才透得上来 ───────── */
+[data-theme="macaron"] .glass-backdrop {
+  z-index: -1;
+}
+
+/* 底座 .main/.content/.chat 自带不透明底色会盖住背景层，必须让开（实测必需）。 */
+[data-theme="macaron"] .main,
+[data-theme="macaron"] .main--chat,
+[data-theme="macaron"] .chat,
+[data-theme="macaron"] .chat--new-landing,
+[data-theme="macaron"] .chat-thread,
+[data-theme="macaron"] .chat-body {
+  background: transparent !important;
+}
+
+/* 空状态粒子是细碎纹理，与治愈系极简冲突：只保留大块柔和背景。
+   提高一级特异度压过 ParticleField 的 scoped 规则。 */
+[data-theme="macaron"] .chat .particle-field {
+  display: none;
+}
+
+/* ── 0b. 世界背景：soft sky-blue → warm beige cream 渐变 + 马卡龙光池 ───
+   覆盖 GlassBackdrop 的冷色默认：底色换成 APP 晨雾渐变（天蓝顶 → 薰衣草晨雾
+   → 暖米杏 → 暖砂底，168deg），光池换成低饱和马卡龙。
+   特异度 (0,3,0) 压过组件 scoped 的 [data-scene] (0,2,0)，与场景选择无关。 */
+[data-theme="macaron"] .glass-backdrop {
+  background:
+    radial-gradient(72% 54% at 16% 4%,
+      color-mix(in srgb, var(--app-sky) 46%, transparent) 0%,
+      transparent 62%),
+    radial-gradient(66% 50% at 88% 92%,
+      color-mix(in srgb, var(--app-sand) 40%, transparent) 0%,
+      transparent 64%),
+    radial-gradient(92% 62% at 50% 118%,
+      color-mix(in srgb, var(--app-lavender) 30%, transparent) 0%,
+      transparent 70%),
+    linear-gradient(168deg,
+      color-mix(in srgb, var(--app-sky) 52%, var(--bg-elevated)) 0%,
+      color-mix(in srgb, var(--app-lavender) 24%, var(--bg)) 38%,
+      var(--bg) 66%,
+      color-mix(in srgb, var(--app-sand) 42%, var(--bg-elevated)) 100%);
+}
+
+[data-theme="macaron"] .glass-backdrop .glass-blob--1 {
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--info-fill) 42%, transparent), transparent);
+}
+[data-theme="macaron"] .glass-backdrop .glass-blob--2 {
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 22%, transparent), transparent);
+}
+[data-theme="macaron"] .glass-backdrop .glass-blob--3 {
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent-secondary) 34%, transparent), transparent);
+}
+[data-theme="macaron"] .glass-backdrop .glass-blob--4 {
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--queued-fill) 38%, transparent), transparent);
+}
+[data-theme="macaron"] .glass-backdrop .glass-blob--5 {
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--ok-fill) 30%, transparent), transparent);
+}
+
+/* 地平线柔光：暖砂一条低平光带（治愈系的"晨光"） */
+[data-theme="macaron"] .glass-backdrop .glass-backdrop__glow {
+  background: linear-gradient(180deg,
+    transparent 48%,
+    color-mix(in srgb, var(--accent-secondary) 18%, transparent) 60%,
+    transparent 74%);
+  opacity: 1;
+}
+
+/* 暗角反转为"亮角"：四周收向暖白，保证贴边深字始终清晰 */
+[data-theme="macaron"] .glass-backdrop .glass-backdrop__vignette {
+  background:
+    radial-gradient(124% 92% at 50% 6%,
+      transparent 52%,
+      color-mix(in srgb, var(--bg-surface) 46%, transparent) 100%),
+    linear-gradient(90deg,
+      color-mix(in srgb, var(--bg-surface) 34%, transparent) 0%,
+      transparent 16%);
+}
+
+/* ── 1. 排版：圆体展示字 + 宽松行高建立层级 ───────────────────────── */
+[data-theme="macaron"] h1,
+[data-theme="macaron"] h2,
+[data-theme="macaron"] h3,
+[data-theme="macaron"] .control-stage__title,
+[data-theme="macaron"] .view-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+[data-theme="macaron"] .control-stage__title,
+[data-theme="macaron"] .view-title {
+  font-size: clamp(1.45rem, 1.1rem + 1vw, 2rem);
+  line-height: 1.2;
+}
+
+[data-theme="macaron"] .control-stage__header {
+  position: relative;
+  padding-bottom: 16px;
+}
+
+/* 标题下一道"晨光"：从天蓝淡出到暖砂，替代硬分隔线 */
+[data-theme="macaron"] .control-stage__header::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: min(360px, 46%);
+  height: 2px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--accent) 62%, transparent) 0%,
+    color-mix(in srgb, var(--accent-secondary) 46%, transparent) 52%,
+    transparent 100%);
+}
+
+[data-theme="macaron"] p,
+[data-theme="macaron"] li,
+[data-theme="macaron"] .msg-ai-text,
+[data-theme="macaron"] .inspect-msg__text,
+[data-theme="macaron"] .control-section__desc {
+  line-height: 1.72;
+  letter-spacing: 0.004em;
+}
+
+[data-theme="macaron"] .control-section__desc,
+[data-theme="macaron"] .control-row__desc {
+  color: var(--text-muted);
+}
+
+[data-theme="macaron"] code,
+[data-theme="macaron"] pre,
+[data-theme="macaron"] .mono,
+[data-theme="macaron"] table td,
+[data-theme="macaron"] table th {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 2. 留白：宽屏收在 1180px 中轴线 ─────────────────────────────── */
+[data-theme="macaron"] .control-stage {
+  max-width: 1180px;
+  margin-inline: auto;
+  padding: var(--glass-gap) calc(var(--glass-gap) + 8px) calc(var(--glass-gap) + 16px);
+}
+[data-theme="macaron"] .control-stage__subtitle {
+  margin-top: 8px;
+  max-width: 76ch;
+}
+[data-theme="macaron"] .control-section + .control-section {
+  margin-top: var(--glass-stack);
+}
+[data-theme="macaron"] .control-row + .control-row {
+  margin-top: 10px;
+}
+
+/* ── 3. 外壳：四块实时磨砂白玻璃（白纱 + 深字） ───────────────────── */
+
+/* 3a. 内容区：顶部白反光 + 白玻璃 tint + 82% 白纱 */
+[data-theme="macaron"] .content {
+  background:
+    radial-gradient(140% 70% at 8% -12%,
+      color-mix(in srgb, var(--bg-elevated) calc(var(--glass-sheen) * 0.9), transparent) 0%,
+      transparent 46%),
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--bg-elevated) calc(var(--glass-tint) + 4%), transparent) 0%,
+      color-mix(in srgb, var(--bg-elevated) var(--glass-tint), transparent) 46%,
+      color-mix(in srgb, var(--bg-elevated) calc(var(--glass-tint) - 2%), transparent) 100%),
+    color-mix(in srgb, var(--bg-surface) var(--glass-scrim-content), transparent);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate))
+    brightness(var(--glass-brightness, 100%));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate))
+    brightness(var(--glass-brightness, 100%));
+  border: 1px solid color-mix(in srgb, var(--bg-elevated) var(--glass-edge), transparent);
+  border-radius: var(--radius-panel);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--bg-elevated) 72%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--accent) 10%, transparent),
+    0 48px 96px -56px var(--shadow-color);
+}
+
+/* 3b. 对话页内容区：贴边不切圆角，仅左/上一条亮边 */
+[data-theme="macaron"] .content--chat {
+  border-radius: 0;
+  border: 0;
+  border-left: 1px solid color-mix(in srgb, var(--bg-elevated) calc(var(--glass-edge) * 0.5), transparent);
+  border-top: 1px solid color-mix(in srgb, var(--bg-elevated) calc(var(--glass-edge) * 0.5), transparent);
+  box-shadow: none;
+}
+
+/* 3c. 侧栏：更薄一层白玻璃 */
+[data-theme="macaron"] .sidebar {
+  background:
+    radial-gradient(120% 60% at 10% -10%,
+      color-mix(in srgb, var(--bg-elevated) calc(var(--glass-sheen) * 0.7), transparent) 0%,
+      transparent 48%),
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--bg-elevated) calc(var(--glass-tint) * 0.7), transparent) 0%,
+      color-mix(in srgb, var(--bg-elevated) calc(var(--glass-tint) * 0.45), transparent) 100%),
+    color-mix(in srgb, var(--bg-surface) calc(var(--glass-scrim-chrome) + 6%), transparent);
+  -webkit-backdrop-filter: blur(calc(var(--glass-blur) * 0.75)) saturate(var(--glass-saturate))
+    brightness(var(--glass-brightness, 100%));
+  backdrop-filter: blur(calc(var(--glass-blur) * 0.75)) saturate(var(--glass-saturate))
+    brightness(var(--glass-brightness, 100%));
+  border-right: 1px solid color-mix(in srgb, var(--bg-elevated) calc(var(--glass-edge) * 0.55), transparent);
+  box-shadow: inset -1px 0 0 color-mix(in srgb, var(--bg-surface) 40%, transparent);
+}
+
+/* 3d. 对话顶栏 */
+[data-theme="macaron"] .topbar--chat {
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--bg-elevated) calc(var(--glass-tint) + 4%), transparent) 0%,
+      color-mix(in srgb, var(--bg-elevated) calc(var(--glass-tint) + 1%), transparent) 100%),
+    color-mix(in srgb, var(--bg-surface) calc(var(--glass-scrim-chrome) + 8%), transparent);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate))
+    brightness(var(--glass-brightness, 100%));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate))
+    brightness(var(--glass-brightness, 100%));
+  border-bottom: 1px solid color-mix(in srgb, var(--bg-elevated) calc(var(--glass-edge) * 0.6), transparent);
+  border-radius: var(--radius-panel) 0 0 0;
+}
+
+/* 3e. 设置弹窗：磨砂白玻璃（遮罩只压暖 + 轻微虚化） */
+[data-theme="macaron"] .settings-overlay {
+  background: color-mix(in srgb, var(--bg) 58%, transparent);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+[data-theme="macaron"] .settings-modal {
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--bg-elevated) calc(var(--glass-tint) + 4%), transparent) 0%,
+      color-mix(in srgb, var(--bg-elevated) var(--glass-tint), transparent) 100%),
+    color-mix(in srgb, var(--bg-surface) calc(var(--glass-scrim-content) + 6%), transparent);
+  -webkit-backdrop-filter: blur(calc(var(--glass-blur) + 8px)) saturate(var(--glass-saturate))
+    brightness(var(--glass-brightness, 100%));
+  backdrop-filter: blur(calc(var(--glass-blur) + 8px)) saturate(var(--glass-saturate))
+    brightness(var(--glass-brightness, 100%));
+  border: 1px solid color-mix(in srgb, var(--bg-elevated) var(--glass-edge), transparent);
+  border-radius: var(--radius-modal);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--bg-elevated) 66%, transparent),
+    0 64px 128px -64px var(--shadow-color);
+}
+[data-theme="macaron"] .settings-rail {
+  background: color-mix(in srgb, var(--bg-elevated) calc(var(--glass-tint) * 0.5), transparent);
+  border-right: 1px solid color-mix(in srgb, var(--bg-elevated) calc(var(--glass-edge) * 0.5), transparent);
+}
+
+/* ── 4. 卡片：白玻璃片 + 1px 亮边 + 角部柔光 + 纸感投影 ─────────────
+   带 #app 压过底座 (0,3,0) 的不透明覆盖（实测必需）。 */
+[data-theme="macaron"] #app .card,
+[data-theme="macaron"] #app .control-card,
+[data-theme="macaron"] #app .control-stat,
+[data-theme="macaron"] #app .control-panel,
+[data-theme="macaron"] #app .control-section,
+[data-theme="macaron"] #app .settings-card {
+  position: relative;
+  border-radius: var(--glass-radius);
+  border: 1px solid color-mix(in srgb, var(--bg-elevated) calc(var(--glass-edge) * 0.85), transparent);
+  background:
+    radial-gradient(120% 90% at 6% -8%,
+      color-mix(in srgb, var(--bg-elevated) var(--glass-sheen), transparent) 0%,
+      transparent 44%),
+    radial-gradient(110% 80% at 104% 108%,
+      color-mix(in srgb, var(--accent) calc(var(--glass-sheen) * 0.5), transparent) 0%,
+      transparent 46%),
+    color-mix(in srgb, var(--bg-elevated) calc(var(--glass-tint) + 2%),
+      color-mix(in srgb, var(--bg-surface) var(--glass-scrim-surface), transparent));
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--bg-elevated) 60%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--bg) 45%, transparent),
+    0 22px 48px -30px var(--shadow-color);
+  transition:
+    transform var(--dur-base) var(--ease-out),
+    border-color var(--dur-base) var(--ease-standard),
+    box-shadow var(--dur-base) var(--ease-standard);
+}
+
+/* 悬停：抬 2px、亮边变亮、投影加深 —— 只动这三样 */
+[data-theme="macaron"] #app .card:hover,
+[data-theme="macaron"] #app .control-card:hover,
+[data-theme="macaron"] #app .control-stat--clickable:hover {
+  transform: translateY(calc(-1 * var(--glass-lift)));
+  border-color: color-mix(in srgb, var(--bg-elevated) calc(var(--glass-edge) + 14%), transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--bg-elevated) 72%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--bg) 45%, transparent),
+    0 30px 60px -34px var(--shadow-color);
+}
+
+[data-theme="macaron"] #app .control-section {
+  padding: var(--glass-gap) calc(var(--glass-gap) * 0.86);
+}
+
+/* ── 5. 控件：白玻璃胶囊 / 输入框 ─────────────────────────────────── */
+[data-theme="macaron"] .btn,
+[data-theme="macaron"] .control-segmented,
+[data-theme="macaron"] input,
+[data-theme="macaron"] select,
+[data-theme="macaron"] textarea {
+  border-radius: var(--radius-control);
+}
+
+[data-theme="macaron"] .btn {
+  border: 1px solid color-mix(in srgb, var(--bg-elevated) calc(var(--glass-edge) * 0.7), transparent);
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--bg-elevated) calc(var(--glass-tint) + 4%), transparent) 0%,
+      color-mix(in srgb, var(--bg-elevated) var(--glass-tint), transparent) 100%),
+    color-mix(in srgb, var(--bg-surface) 72%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--bg-elevated) 52%, transparent);
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-standard),
+    background-color var(--dur-fast) var(--ease-standard);
+}
+
+[data-theme="macaron"] .btn:not(:disabled):hover {
+  border-color: color-mix(in srgb, var(--bg-elevated) calc(var(--glass-edge) + 10%), transparent);
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--bg-elevated) calc(var(--glass-tint) + 8%), transparent) 0%,
+      color-mix(in srgb, var(--bg-elevated) calc(var(--glass-tint) + 2%), transparent) 100%),
+    color-mix(in srgb, var(--bg-surface) 80%, transparent);
+}
+
+[data-theme="macaron"] .btn:not(:disabled):active {
+  transform: translateY(1px);
+}
+
+/* 主按钮：全应用唯一强彩色 —— 软天蓝 → 暖砂渐变胶囊，深墨字 */
+[data-theme="macaron"] .btn--primary,
+[data-theme="macaron"] .sidebar-new-session {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  background-image: linear-gradient(135deg,
+    color-mix(in srgb, var(--accent) 82%, var(--bg-elevated)) 0%,
+    color-mix(in srgb, var(--accent-secondary) 46%, var(--accent)) 100%);
+  color: var(--accent-foreground);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--bg-elevated) 55%, transparent),
+    0 18px 36px -22px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+/* 主按钮流光：悬停一次扫过，不循环 */
+[data-theme="macaron"] .btn--primary::after,
+[data-theme="macaron"] .sidebar-new-session::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(105deg,
+    transparent 34%,
+    color-mix(in srgb, var(--bg-elevated) 40%, transparent) 50%,
+    transparent 66%);
+  transform: translateX(-120%);
+  transition: transform var(--dur-slow) var(--ease-out);
+  pointer-events: none;
+}
+[data-theme="macaron"] .btn--primary:hover::after,
+[data-theme="macaron"] .sidebar-new-session:hover::after {
+  transform: translateX(120%);
+}
+
+/* 输入框：白玻璃底 + 亮边，聚焦边色变天蓝 */
+[data-theme="macaron"] input,
+[data-theme="macaron"] select,
+[data-theme="macaron"] textarea {
+  background: color-mix(in srgb, var(--bg-elevated) calc(var(--glass-tint) * 0.55 + 40%), transparent);
+  border: 1px solid color-mix(in srgb, var(--bg-elevated) calc(var(--glass-edge) * 0.6), transparent);
+  transition: border-color var(--dur-fast) var(--ease-standard),
+    box-shadow var(--dur-fast) var(--ease-standard);
+}
+[data-theme="macaron"] input:focus-visible,
+[data-theme="macaron"] select:focus-visible,
+[data-theme="macaron"] textarea:focus-visible {
+  outline: none;
+  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+  box-shadow: var(--focus-ring-inset);
+}
+
+/* ── 6. 对话：输入区白玻璃 + 气泡可读性 ───────────────────────────── */
+[data-theme="macaron"] .chat {
+  --composer-bg:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--bg-elevated) calc(var(--glass-tint) + 6%), transparent) 0%,
+      color-mix(in srgb, var(--bg-elevated) calc(var(--glass-tint) + 2%), transparent) 100%),
+    color-mix(in srgb, var(--bg-surface) calc(var(--glass-scrim-chrome) + 8%), transparent);
+  --composer-bg-focus: var(--composer-bg);
+  --composer-bg-floating: var(--composer-bg);
+  --composer-bg-floating-focus: var(--composer-bg);
+  --composer-bg-docked: var(--composer-bg);
+  --composer-border: color-mix(in srgb, var(--bg-elevated) var(--glass-edge), transparent);
+  --composer-border-focus: var(--composer-border);
+  --composer-radius: var(--radius-panel);
+  --composer-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--bg-elevated) 60%, transparent),
+    0 26px 54px -34px var(--shadow-color);
+  --composer-shadow-focus: var(--composer-shadow);
+  --composer-shadow-floating: var(--composer-shadow);
+}
+
+/* 气泡文字底板：白纱保证长段落可读 */
+[data-theme="macaron"] .msg-ai .msg-bubble,
+[data-theme="macaron"] .msg-user .msg-bubble {
+  background: color-mix(in srgb, var(--bg-surface) var(--glass-text-veil), transparent);
+  border: 1px solid color-mix(in srgb, var(--bg-elevated) calc(var(--glass-edge) * 0.55), transparent);
+  border-radius: var(--radius-card);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--bg-elevated) 40%, transparent);
+}
+[data-theme="macaron"] .msg-user .msg-bubble {
+  background: color-mix(in srgb, var(--accent) 14%, var(--bg-surface));
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+/* ── 7. 侧栏条目：选中=一片薄白玻璃 ─────────────────────────────── */
+[data-theme="macaron"] .sidebar-item {
+  border-radius: var(--radius-control);
+  transition: background-color var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard);
+}
+[data-theme="macaron"] .sidebar-item.is-active {
+  background: color-mix(in srgb, var(--bg-elevated) calc(var(--glass-tint) + 6%), transparent);
+  border: 1px solid color-mix(in srgb, var(--bg-elevated) calc(var(--glass-edge) * 0.8), transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--bg-elevated) 52%, transparent);
+}
+
+/* ── 8. 桌宠舞台 / 选区 / 滚动条（治愈系自有语言） ───────────────── */
+[data-theme="macaron"] .pet3d-stage {
+  background:
+    radial-gradient(64% 54% at 50% 30%,
+      color-mix(in srgb, var(--accent) 12%, transparent) 0%,
+      transparent 68%),
+    color-mix(in srgb, var(--bg-surface) 62%, transparent);
+  border: 1px solid color-mix(in srgb, var(--bg-elevated) calc(var(--glass-edge) * 0.6), transparent);
+  border-radius: var(--radius-panel);
+}
+
+[data-theme="macaron"] ::selection {
+  background: color-mix(in srgb, var(--accent) 32%, transparent);
+  color: var(--text);
+}
+
+[data-theme="macaron"] * {
+  scrollbar-color: color-mix(in srgb, var(--text) 22%, transparent) transparent;
+}
+
+/* ── 9. 降级：无磨砂能力时退回实色浅面，保持可读 ─────────────────── */
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  [data-theme="macaron"] .content,
+  [data-theme="macaron"] .content--chat,
+  [data-theme="macaron"] .sidebar,
+  [data-theme="macaron"] .topbar--chat {
+    background: color-mix(in srgb, var(--bg-surface) 92%, transparent);
+  }
+}
+
+/* ── 10. 动效降级：静态画面不失去层次 ───────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  [data-theme="macaron"] .card:hover,
+  [data-theme="macaron"] .control-card:hover {
+    transform: none;
+  }
+  [data-theme="macaron"] .btn--primary::after,
+  [data-theme="macaron"] .sidebar-new-session::after {
+    display: none;
+  }
+}
+
+/* ── 11. APP 新版视觉钩子（玛格丽特 APP；规范见 docs/design/app-ui/DESIGN.md）──
+   设计系统级 class 钩子：白 pill / thin-line 图标 / 虹彩头像 / 底部悬浮磨砂 dock。
+   业务组件尚未接线 —— 这里只定体验标准与还原度，落地由前端按 DESIGN.md 消费。
+   全部取值来自 tokens.css 的 --app-* / --glass-*，不写裸色。 */
+
+/* 11a. 白 pill 按钮：实白 + 暖纸感柔投影；hover 只抬 1px + 投影加深 */
+[data-theme="macaron"] .app-pill,
+[data-theme="macaron"] .btn--pill {
+  min-height: var(--app-pill-height);
+  padding-inline: var(--app-pill-pad-x);
+  border-radius: var(--radius-pill);
+  border: 1px solid color-mix(in srgb, var(--bg-elevated) var(--glass-edge), transparent);
+  background: var(--app-pill-bg);
+  color: var(--app-pill-ink);
+  box-shadow: var(--app-pill-shadow);
+  transition:
+    transform var(--dur-fast) var(--ease-standard),
+    box-shadow var(--dur-fast) var(--ease-standard);
+}
+[data-theme="macaron"] .app-pill:not(:disabled):hover,
+[data-theme="macaron"] .btn--pill:not(:disabled):hover {
+  transform: translateY(-1px);
+  box-shadow: var(--app-pill-shadow-hover);
+}
+[data-theme="macaron"] .app-pill:not(:disabled):active,
+[data-theme="macaron"] .btn--pill:not(:disabled):active {
+  transform: translateY(1px);
+}
+/* 次级 pill：白纱透底，不与主 pill 抢层级 */
+[data-theme="macaron"] .app-pill--ghost {
+  background: color-mix(in srgb, var(--bg-elevated) 58%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--bg-elevated) 60%, transparent);
+}
+
+/* 11b. thin-line 图标：1.5px 圆帽圆角折线，单色 currentColor */
+[data-theme="macaron"] .app-icon {
+  width: var(--app-icon-size);
+  height: var(--app-icon-size);
+  color: var(--app-icon-ink);
+}
+[data-theme="macaron"] .app-icon svg,
+[data-theme="macaron"] svg.app-icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--app-icon-line);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 11c. 虹彩头像：conic 珍珠环 + 白缝 + 圆形裁切；环是唯一的虹彩面 */
+[data-theme="macaron"] .app-avatar {
+  width: var(--app-avatar-size);
+  height: var(--app-avatar-size);
+  padding: var(--app-avatar-ring-width);
+  border-radius: 50%;
+  background: var(--app-avatar-ring);
+  box-shadow: 0 10px 24px -12px var(--shadow-color);
+}
+[data-theme="macaron"] .app-avatar__img,
+[data-theme="macaron"] .app-avatar > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  border: var(--app-avatar-gap) solid var(--bg-elevated);
+  background: color-mix(in srgb, var(--app-lavender) 30%, var(--bg-surface));
+}
+
+/* 11d. 底部悬浮磨砂 dock：胶囊白玻璃，实时磨砂只在这一处外壳级容器 */
+[data-theme="macaron"] .app-dock {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: var(--app-dock-inset);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--app-dock-height);
+  padding-inline: 10px;
+  border-radius: var(--app-dock-radius);
+  border: 1px solid color-mix(in srgb, var(--bg-elevated) var(--app-dock-edge), transparent);
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--bg-elevated) calc(var(--glass-tint) + 6%), transparent) 0%,
+      color-mix(in srgb, var(--bg-elevated) var(--glass-tint), transparent) 100%),
+    color-mix(in srgb, var(--bg-surface) var(--app-dock-scrim), transparent);
+  -webkit-backdrop-filter: blur(var(--app-dock-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--app-dock-blur)) saturate(var(--glass-saturate));
+  box-shadow: var(--app-dock-shadow);
+}
+[data-theme="macaron"] .app-dock__item {
+  display: grid;
+  place-items: center;
+  width: var(--app-dock-item);
+  height: var(--app-dock-item);
+  border-radius: 50%;
+  color: var(--text-muted);
+  transition:
+    background-color var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard);
+}
+[data-theme="macaron"] .app-dock__item.is-active {
+  background: var(--app-pill-bg);
+  color: var(--accent);
+  box-shadow: var(--app-pill-shadow);
+}
+
+/* 11e. 降级：无磨砂能力时 dock 退实色浅面；reduced-motion 关掉 pill 抬升 */
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  [data-theme="macaron"] .app-dock {
+    background: color-mix(in srgb, var(--bg-surface) 92%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-theme="macaron"] .app-pill:hover,
+  [data-theme="macaron"] .btn--pill:hover {
+    transform: none;
+  }
+}

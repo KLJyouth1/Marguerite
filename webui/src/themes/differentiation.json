@@ -1,0 +1,175 @@
+{
+  "version": 1,
+  "description": "主题差异化的唯一取值表。12 个主题如果只换配色，用户会说「主题没变」；这张表把「怎么变」变成可测的离散档位，而不是靠装饰堆叠。每个 value 主题在自己的 tokens.css 末尾给出一组声明，check-theme-differentiation.mjs 逐项比对（值不符即失败），audit-theme-differentiation.mjs 在真实浏览器里量计算值。五条轴互不替代：某个主题圆角为 0，不能靠加阴影/加纹理冒充「有设计」。",
+  "axes": {
+    "radius": {
+      "tokens": ["--radius-control", "--radius-card", "--radius-panel", "--radius-modal", "--radius-msg"],
+      "unit": "px",
+      "measure": "getComputedStyle(document.documentElement).getPropertyValue('--radius-card')；或按钮/卡片的 border-top-left-radius",
+      "message-cards": {
+        "token": "--radius-msg",
+        "scope": "对话页的消息级内容件（代码块 pre、回合小结 .turn-summary、交付回执 .receipt、状态时间线 .stl）；结构件（用户气泡、工具行）仍走 --radius-card。右侧「展开面板」浮条 .rs-toggle 是控件（RightSidebar.vue:432-443），走 --radius-control，不在此作用域（2026-11-12 修正）。",
+        "measure": "e2e/theme-message-cards.spec.ts 在 /fixture.html?theme=<id> 上读 border-top-left-radius",
+        "rule": "默认规则：card=0 → 0；card≤14 → 沿用 card；card≥16 → card−2 且封顶 18。三条硬约束：≤ card、≥ control、≤18（超过 18 会让 20px 高的消息 chip 变胶囊）。arctic 是显式例外：它的结构卡 10px 在纸感主题里承担面板语义，内容件取 control(6) 与 card(10) 的中点 8，才能读出层级。",
+        "per-theme": {
+          "light": 12,
+          "dark": 14,
+          "arctic": 8,
+          "ink": 4,
+          "terminal": 0,
+          "crt-green": 6,
+          "ember": 0,
+          "liquid-glass": 18,
+          "macaron": 18,
+          "marguerite-night": 14,
+          "miami": 6,
+          "synthwave": 0,
+          "vapor": 18
+        }
+      }
+    },
+    "density": {
+      "tokens": ["--density-pad", "--density-gap", "--density-row", "--density-lh"],
+      "tiers": {
+        "-2 compact": [12, 4, 28, 1.38],
+        "-1 tight": [12, 8, 32, 1.44],
+        "0 standard": [16, 12, 36, 1.5],
+        "+1 roomy": [20, 16, 40, 1.56],
+        "+2 airy": [24, 20, 44, 1.62]
+      },
+      "notes": "2026-11-15 封版：pad 12/12/16/20/24、gap 4/8/12/16/20、row 28/32/36/40/44 全部落在 4px 栅格（lh 是无单位倍数，不在栅格口径内）。compact 与 tight 的 pad 故意相同（都是 12）：两档靠 gap(4/8)、row(28/32)、lh(1.38/1.44) 三轴区分，签名不重复。gap 的生效值还要 +4px（消费处是 calc(var(--density-gap) + var(--sp-1))，避免 14px 圆角描边卡相贴），即生效 8/12/16/20/24。",
+      "measure": "卡片 padding（computed padding-top）、卡片网格 gap、设置行 min-height、正文行高（computed line-height / font-size）"
+    },
+    "edge": {
+      "strategies": {
+        "line": "1px 实线描边承载分隔，无投影",
+        "shadow": "无描边，靠投影浮起（--elev-1）",
+        "flat": "无描边无投影，只靠底色分层"
+      },
+      "tokens": ["--edge-card-border", "--edge-card-shadow"],
+      "measure": "卡片 computed border-top-color 的 alpha 与 box-shadow 是否 none"
+    },
+    "motion": {
+      "presets": {
+        "snap": [60, 100, 140, "cubic-bezier(.1, 0, 0, 1)"],
+        "crisp": [90, 150, 220, "cubic-bezier(.2, 0, 0, 1)"],
+        "steady": [120, 200, 280, "cubic-bezier(.2, 0, 0, 1)"],
+        "glide": [150, 240, 340, "cubic-bezier(.25, .8, .25, 1)"],
+        "soft": [190, 320, 460, "cubic-bezier(.22, 1, .36, 1)"],
+        "spring": [110, 180, 260, "cubic-bezier(.34, 1.15, .64, 1)"]
+      },
+      "tokens": ["--dur-fast", "--dur-base", "--dur-enter", "--ease-standard"],
+      "measure": "卡片入场 animation-duration（= --dur-enter）、hover transition-duration（= --dur-fast）、--ease-standard 的计算值"
+    },
+    "accent-area-max": {
+      "unit": "percent of viewport",
+      "measure": "audit-theme-differentiation.mjs 以 4px 网格采样 elementFromPoint，统计「首个非透明背景属于 accent 家族」的采样点占视口比例（文字/1px 描边不计，只算填充面积）"
+    }
+  },
+  "themes": {
+    "light": {
+      "radius": [8, 12, 16, 20],
+      "radiusMsg": 12,
+      "density": "-1 tight",
+      "edge": "line",
+      "motion": "crisp",
+      "accent-area-max": 4
+    },
+    "dark": {
+      "radius": [10, 14, 18, 24],
+      "radiusMsg": 14,
+      "density": "0 standard",
+      "edge": "line",
+      "motion": "steady",
+      "accent-area-max": 4
+    },
+    "arctic": {
+      "radius": [6, 10, 14, 18],
+      "radiusMsg": 8,
+      "density": "-1 tight",
+      "edge": "line",
+      "motion": "steady",
+      "accent-area-max": 4
+    },
+    "ink": {
+      "radius": [2, 4, 6, 8],
+      "radiusMsg": 4,
+      "density": "+1 roomy",
+      "edge": "line",
+      "motion": "glide",
+      "accent-area-max": 3
+    },
+    "terminal": {
+      "radius": [0, 0, 0, 0],
+      "radiusMsg": 0,
+      "density": "-2 compact",
+      "edge": "line",
+      "motion": "snap",
+      "accent-area-max": 5
+    },
+    "crt-green": {
+      "radius": [3, 6, 9, 12],
+      "radiusMsg": 6,
+      "density": "-2 compact",
+      "edge": "line",
+      "motion": "snap",
+      "accent-area-max": 5
+    },
+    "ember": {
+      "radius": [0, 0, 0, 0],
+      "radiusMsg": 0,
+      "density": "+1 roomy",
+      "edge": "shadow",
+      "motion": "spring",
+      "accent-area-max": 6
+    },
+    "liquid-glass": {
+      "radius": [14, 22, 24, 30],
+      "radiusMsg": 18,
+      "density": "+2 airy",
+      "edge": "shadow",
+      "motion": "soft",
+      "accent-area-max": 4
+    },
+    "macaron": {
+      "radius": [14, 24, 28, 32],
+      "radiusMsg": 18,
+      "density": "+2 airy",
+      "edge": "shadow",
+      "motion": "soft",
+      "accent-area-max": 4
+    },
+    "marguerite-night": {
+      "radius": [12, 16, 22, 28],
+      "radiusMsg": 14,
+      "density": "+1 roomy",
+      "edge": "shadow",
+      "motion": "glide",
+      "accent-area-max": 5
+    },
+    "miami": {
+      "radius": [2, 6, 10, 14],
+      "radiusMsg": 6,
+      "density": "0 standard",
+      "edge": "line",
+      "motion": "crisp",
+      "accent-area-max": 8
+    },
+    "synthwave": {
+      "radius": [0, 0, 0, 0],
+      "radiusMsg": 0,
+      "density": "0 standard",
+      "edge": "shadow",
+      "motion": "spring",
+      "accent-area-max": 9
+    },
+    "vapor": {
+      "radius": [16, 20, 26, 32],
+      "radiusMsg": 18,
+      "density": "+2 airy",
+      "edge": "shadow",
+      "motion": "soft",
+      "accent-area-max": 8
+    }
+  }
+}

@@ -12,10 +12,24 @@ import type {
   SkillLayerGroup,
   SkillStatTile,
 } from '@/types/skills'
+import {
+  SKILL_SCENE_IDS,
+  SKILL_SCENE_LABEL_KEY,
+  isRecommendedSkill,
+  skillScene,
+  type SkillSceneFilter,
+} from './skillScenes'
 
 interface SkillsListData {
   skills?: Skill[]
   disabledSkills?: DisabledSkill[]
+}
+
+/** 场景筛选片：全部 / 八个场景 / 未分类，各带当前列表里的数量。 */
+export interface SkillSceneTile {
+  key: 'all' | SkillSceneFilter
+  label: string
+  count: number
 }
 
 /** 被停用的技能（真实改名后不在扫描结果里，由 skills.list 单独回传）。 */
@@ -46,6 +60,12 @@ export interface SkillsCatalog {
   loadError: Ref<string>
   loadData: () => Promise<boolean>
   setStatusFilter: (key: string) => void
+  /** 场景筛选，与状态筛选、搜索词叠加生效。 */
+  sceneFilter: Ref<'all' | SkillSceneFilter>
+  recommendedOnly: Ref<boolean>
+  sceneTiles: ComputedRef<SkillSceneTile[]>
+  setSceneFilter: (key: 'all' | SkillSceneFilter) => void
+  setRecommendedOnly: (value: boolean) => void
 }
 
 const LAYER_ORDER = ['workspace', 'bundled', 'managed', 'personal', 'project', 'extra']
@@ -366,6 +386,8 @@ export function useSkillsCatalog(
   const loadError = ref('')
   const filterText = ref('')
   const statusFilter = ref('all')
+  const sceneFilter = ref<'all' | SkillSceneFilter>('all')
+  const recommendedOnly = ref(false)
 
   const filteredSkills = computed(() => {
     let skills = allSkills.value
@@ -384,7 +406,36 @@ export function useSkillsCatalog(
     } else if (statusFilter.value === 'not-declared') {
       skills = skills.filter(s => s.status === 'not_declared')
     }
+    // 没登记场景的技能（用户自己装的）归入「未分类」，只有在筛选它时才出现。
+    if (sceneFilter.value !== 'all') {
+      skills = skills.filter(
+        s => (skillScene(s.name) ?? 'uncategorized') === sceneFilter.value,
+      )
+    }
+    if (recommendedOnly.value) {
+      skills = skills.filter(s => isRecommendedSkill(s.name))
+    }
     return skills
+  })
+
+  const sceneTiles = computed<SkillSceneTile[]>(() => {
+    // 元技能单独成组展示，不计入场景数量，免得同一个技能在两处被数两遍。
+    const listed = allSkills.value.filter(s => !isMetaSkill(s))
+    const count = (match: (name: string) => boolean) =>
+      listed.filter(s => match(s.name)).length
+    const uncategorized = count(name => skillScene(name) === null)
+    return [
+      { key: 'all', label: t('cronSkills.skills.scene.all'), count: listed.length },
+      ...SKILL_SCENE_IDS.map(id => ({
+        key: id,
+        label: t(SKILL_SCENE_LABEL_KEY[id]),
+        count: count(name => skillScene(name) === id),
+      })),
+      // 没有未分类技能、也没在筛选它时，不摆一个数量为 0 的片。
+      ...(uncategorized > 0 || sceneFilter.value === 'uncategorized'
+        ? [{ key: 'uncategorized' as const, label: t(SKILL_SCENE_LABEL_KEY.uncategorized), count: uncategorized }]
+        : []),
+    ]
   })
 
   const metaSkills = computed(() => sortSkillsByReady(filteredSkills.value.filter(s => isMetaSkill(s))))
@@ -416,6 +467,9 @@ export function useSkillsCatalog(
   const emptyMessage = computed(() => {
     if (loadError.value) return `${t('cronSkills.skillsView.reloadListFailed')}: ${loadError.value}`
     if (filterText.value) return t('cronSkills.skills.emptyFilter')
+    if (sceneFilter.value !== 'all' || recommendedOnly.value) {
+      return t('cronSkills.skills.emptyScene')
+    }
     if (statusFilter.value === 'ready') return t('cronSkills.skills.emptyReady')
     if (statusFilter.value === 'needs-setup') return t('cronSkills.skills.emptyNeedsSetup')
     if (statusFilter.value === 'not-declared') return t('cronSkills.skills.emptyNotDeclared')
@@ -439,6 +493,14 @@ export function useSkillsCatalog(
 
   function setStatusFilter(key: string) {
     statusFilter.value = key
+  }
+
+  function setSceneFilter(key: 'all' | SkillSceneFilter) {
+    sceneFilter.value = key
+  }
+
+  function setRecommendedOnly(value: boolean) {
+    recommendedOnly.value = value
   }
 
   function failLoad(err: unknown): false {
@@ -481,5 +543,10 @@ export function useSkillsCatalog(
     loadError,
     loadData,
     setStatusFilter,
+    sceneFilter,
+    recommendedOnly,
+    sceneTiles,
+    setSceneFilter,
+    setRecommendedOnly,
   }
 }

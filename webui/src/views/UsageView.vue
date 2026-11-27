@@ -206,13 +206,13 @@ async function refresh() {
 .usage-range-notice {
   color: var(--text-dim);
   font-size: var(--fs-xs);
-  margin-top: 4px;
+  margin-top: var(--sp-1);
   min-height: 1.2em;
 }
 
 .usage-stage__actions {
   flex-wrap: nowrap;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 .usage-stage__actions .control-segmented,
 .usage-stage__actions .btn {
@@ -291,7 +291,7 @@ async function refresh() {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--sp-2);
   padding: var(--sp-6);
   color: var(--text-muted);
   font-size: var(--fs-sm);
@@ -331,7 +331,7 @@ async function refresh() {
   text-overflow: ellipsis;
   white-space: nowrap;
   text-align: right;
-  padding-right: 4px;
+  padding-right: var(--sp-1);
 }
 .usage-bar-row__track {
   position: relative;
@@ -455,7 +455,7 @@ async function refresh() {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 .usage-model-card__rows dt {
   color: var(--text-dim);
@@ -473,13 +473,13 @@ async function refresh() {
 .usage-model-card__rows > .usage-model-card__total {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: var(--sp-3);
   justify-content: stretch;
 }
 .usage-model-card__metric {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
   min-width: 0;
 }
 .usage-model-card__metric:nth-child(2) {
@@ -489,7 +489,7 @@ async function refresh() {
   grid-column: 1 / -1;
   margin-top: auto;
   border-top: 1px solid var(--border);
-  padding-top: 4px;
+  padding-top: var(--sp-1);
   margin-top: 2px;
 }
 
@@ -533,7 +533,7 @@ async function refresh() {
   color: var(--accent);
 }
 .usage-table__arrow {
-  margin-left: 4px;
+  margin-left: var(--sp-1);
   color: var(--accent);
 }
 .usage-empty-row {
@@ -651,7 +651,7 @@ async function refresh() {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 120px 80px 80px 100px;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   padding: 6px 8px;
   background: var(--bg-surface);
   border: 1px solid var(--border);
@@ -742,7 +742,7 @@ async function refresh() {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--sp-2);
   padding: var(--sp-5);
   color: var(--text-muted);
 }
@@ -779,7 +779,7 @@ async function refresh() {
   }
   .usage-expand__row {
     grid-template-columns: 1fr 80px;
-    gap: 4px;
+    gap: var(--sp-1);
   }
   .usage-expand__share,
   .usage-expand__tokens,
@@ -840,7 +840,7 @@ async function refresh() {
     text-align: left;
   }
   .usage-table td.usage-session-cell {
-    padding-bottom: 8px;
+    padding-bottom: var(--sp-2);
     font-size: var(--fs-sm);
     font-weight: 600;
   }

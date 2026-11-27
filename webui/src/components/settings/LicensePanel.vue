@@ -1,14 +1,23 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, shallowRef } from 'vue'
+import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   usePlatform,
   type LicenseActivatePayload,
   type LicenseBuildChannel,
+  type LicenseDeviceLoginStart,
   type LicenseStatus,
 } from '@/platform'
+import { resolveBuildChannel } from '@/platform/edition'
+import LicensePurchasePanel from './LicensePurchasePanel.vue'
 
 const props = defineProps<{ buildChannel?: LicenseBuildChannel }>()
+/**
+ * 只作为壳层状态尚未返回时的兜底。正式构建由
+ * `MARGUERITE_SITE_BASE_URL` 注入，并经 license status 的 `siteBaseUrl` 回传；
+ * 开发默认指向本地站点，避免组件里再出现第二份硬编码域名。
+ */
+const LOCAL_ACCOUNT_PORTAL_URL = 'http://127.0.0.1:8790/account/'
 const { t } = useI18n()
 const platform = usePlatform()
 const status = shallowRef<LicenseStatus | null>(null)
@@ -18,6 +27,24 @@ const password = ref('')
 const inviteCode = ref('')
 const busy = ref(false)
 const error = ref('')
+const deviceFlow = shallowRef<LicenseDeviceLoginStart | null>(null)
+const devicePending = ref(false)
+const deviceMessage = ref('')
+type DesktopPurchase = {
+  entitlement_id: string
+  title?: string
+  kind?: string
+  license_key?: string
+  source_url?: string
+}
+const purchases = shallowRef<DesktopPurchase[]>([])
+const purchasesLoaded = ref(false)
+let deviceTimer: ReturnType<typeof setInterval> | null = null
+
+const canUseDeviceLogin = computed(() => (
+  typeof platform.license.deviceStart === 'function'
+  && typeof platform.license.devicePoll === 'function'
+))
 
 const effectiveChannel = computed<LicenseBuildChannel>(() => (
   props.buildChannel ?? versionChannel.value ?? status.value?.buildChannel ?? 'public'
@@ -25,6 +52,10 @@ const effectiveChannel = computed<LicenseBuildChannel>(() => (
 const isInternal = computed(() => (
   effectiveChannel.value === 'internal'
   || (!props.buildChannel && status.value?.state === 'internal_unrestricted')
+))
+const showStore = computed(() => (
+  !isInternal.value
+  && (status.value?.state === 'active' || status.value?.state === 'offline_grace')
 ))
 const showActivation = computed(() => (
   !isInternal.value
@@ -39,6 +70,7 @@ const canActivate = computed(() => (
   && Boolean(password.value) !== Boolean(inviteCode.value.trim())
 ))
 const stateLabel = computed(() => {
+  if (isInternal.value) return t('setup.runtime.license.internalNotApplicable')
   const state = status.value?.state || 'unavailable'
   return t(`setup.runtime.license.state.${state}`)
 })
@@ -46,6 +78,12 @@ const expiryLabel = computed(() => {
   const exp = status.value?.exp
   return typeof exp === 'number' ? new Date(exp * 1000).toLocaleString() : ''
 })
+const siteBaseUrl = computed(() => (status.value?.siteBaseUrl || '').replace(/\/+$/, ''))
+const accountPortalUrl = computed(() => (
+  siteBaseUrl.value ? `${siteBaseUrl.value}/account/` : LOCAL_ACCOUNT_PORTAL_URL
+))
+
+const internalNotice = computed(() => t('setup.runtime.license.internalNotice'))
 
 function errorText(cause: unknown): string {
   let code = 'LICENSE_REQUEST_FAILED'
@@ -68,10 +106,14 @@ async function load() {
   busy.value = true
   error.value = ''
   try {
-    if (!props.buildChannel && platform.license.getBuildChannel) {
-      versionChannel.value = await platform.license.getBuildChannel()
+    if (!props.buildChannel) {
+      // 与其他消费方共享同一次 app_version_info 读取（platform/edition.ts 的缓存）。
+      versionChannel.value = await resolveBuildChannel(platform)
     }
+    // 内测版不查授权服务：既不发请求，也不会出现「不可用/受限」这类被误读为故障的状态。
+    if (isInternal.value) return
     status.value = await platform.license.getStatus()
+    await loadPurchases()
   } catch (cause) {
     error.value = errorText(cause)
   } finally {
@@ -109,6 +151,61 @@ async function activate() {
   if (!error.value) inviteCode.value = ''
 }
 
+const MIN_DEVICE_POLL_SECONDS = 3
+const MS_PER_SECOND = 1000
+
+function stopDeviceTimer() {
+  if (deviceTimer !== null) {
+    clearInterval(deviceTimer)
+    deviceTimer = null
+  }
+}
+
+function cancelDeviceLogin() {
+  stopDeviceTimer()
+  deviceFlow.value = null
+  devicePending.value = false
+  deviceMessage.value = ''
+}
+
+async function pollDevice() {
+  const flow = deviceFlow.value
+  if (!flow || devicePending.value || !platform.license.devicePoll) return
+  devicePending.value = true
+  try {
+    const result = await platform.license.devicePoll(flow.deviceCode)
+    if (result.state === 'pending') {
+      deviceMessage.value = t('setup.runtime.license.deviceWaiting')
+      return
+    }
+    status.value = result
+    deviceMessage.value = t('setup.runtime.license.deviceApproved')
+    stopDeviceTimer()
+    deviceFlow.value = null
+  } catch (cause) {
+    error.value = errorText(cause)
+  } finally {
+    devicePending.value = false
+  }
+}
+
+async function startDeviceLogin() {
+  if (busy.value || !platform.license.deviceStart) return
+  busy.value = true
+  error.value = ''
+  try {
+    const flow = await platform.license.deviceStart()
+    deviceFlow.value = flow
+    deviceMessage.value = t('setup.runtime.license.deviceWaiting')
+    stopDeviceTimer()
+    deviceTimer = setInterval(pollDevice, Math.max(MIN_DEVICE_POLL_SECONDS, flow.interval) * MS_PER_SECOND)
+  } catch (cause) {
+    error.value = errorText(cause)
+  } finally {
+    busy.value = false
+  }
+}
+
 async function refresh() {
   if (busy.value) return
   if (!platform.license.refresh) {
@@ -116,6 +213,7 @@ async function refresh() {
     return
   }
   await apply(() => platform.license.refresh!())
+  await loadPurchases()
 }
 
 async function logout() {
@@ -127,7 +225,32 @@ async function logout() {
   await apply(() => platform.license.logout!())
 }
 
-onMounted(load)
+async function loadPurchases() {
+  const api = platform.license.purchases
+  if (typeof api !== 'function') return
+  try {
+    const data = await api() as { install_queue?: DesktopPurchase[] }
+    purchases.value = Array.isArray(data?.install_queue) ? data.install_queue : []
+    purchasesLoaded.value = true
+  } catch (error) {
+    // 未绑定账号或站点不可达时不覆盖已有列表，也不弹错误：授权区已有独立错误位。
+    // purchasesLoaded 保持 false 即状态位；warn 供排障对账。
+    console.warn('[license-panel] 安装队列拉取失败，保留已有列表', error)
+  }
+}
+
+function handleExternalRefresh() {
+  void load()
+}
+
+onMounted(() => {
+  void load()
+  window.addEventListener('marguerite:license-changed', handleExternalRefresh)
+})
+onUnmounted(() => {
+  stopDeviceTimer()
+  window.removeEventListener('marguerite:license-changed', handleExternalRefresh)
+})
 </script>
 
 <template>
@@ -141,14 +264,64 @@ onMounted(load)
     </div>
 
     <div v-if="isInternal" class="license-panel__internal" data-testid="license-internal">
-      {{ t('setup.runtime.license.internalUnrestricted') }}
+      {{ internalNotice }}
     </div>
 
     <template v-else>
+      <div
+        v-if="canUseDeviceLogin && status?.state !== 'active'"
+        class="license-panel__device"
+        data-testid="license-device"
+      >
+        <div v-if="!deviceFlow" class="license-panel__device-start">
+          <div>
+            <strong>{{ t('setup.runtime.license.deviceTitle') }}</strong>
+            <p>{{ t('setup.runtime.license.deviceDesc') }}</p>
+          </div>
+          <button
+            class="btn btn--ghost"
+            type="button"
+            data-testid="license-device-start"
+            :disabled="busy"
+            @click="startDeviceLogin"
+          >
+            {{ t('setup.runtime.license.deviceStart') }}
+          </button>
+        </div>
+        <div v-else class="license-panel__device-flow">
+          <p>{{ t('setup.runtime.license.deviceInstruction') }}</p>
+          <code data-testid="license-device-code">{{ deviceFlow.userCode }}</code>
+          <a
+            class="license-panel__portal"
+            :href="deviceFlow.verificationUri"
+            target="_blank"
+            rel="noopener noreferrer"
+          >{{ t('setup.runtime.license.deviceOpen') }} ↗</a>
+          <p class="license-panel__hint">{{ deviceMessage || t('setup.runtime.license.deviceHint') }}</p>
+          <div class="license-panel__actions">
+            <button
+              class="btn btn--primary"
+              type="button"
+              data-testid="license-device-check"
+              :disabled="devicePending"
+              @click="pollDevice"
+            >
+              {{ t('setup.runtime.license.deviceCheck') }}
+            </button>
+            <button class="btn btn--ghost" type="button" @click="cancelDeviceLogin">
+              {{ t('setup.runtime.license.deviceCancel') }}
+            </button>
+          </div>
+        </div>
+      </div>
       <dl class="license-panel__facts">
         <div>
           <dt>{{ t('setup.runtime.license.channel') }}</dt>
           <dd>{{ effectiveChannel }}</dd>
+        </div>
+        <div v-if="siteBaseUrl" class="license-panel__site">
+          <dt>{{ t('setup.runtime.license.site') }}</dt>
+          <dd :title="siteBaseUrl">{{ siteBaseUrl }}</dd>
         </div>
         <div v-if="status?.tier">
           <dt>{{ t('setup.runtime.license.tier') }}</dt>
@@ -167,6 +340,39 @@ onMounted(load)
       <div v-if="status?.features.length" class="license-panel__features">
         <code v-for="feature in status.features" :key="feature">{{ feature }}</code>
       </div>
+
+      <LicensePurchasePanel v-if="showStore" />
+
+      <div v-if="purchases.length" class="license-panel__purchases" data-testid="license-purchases">
+        <h5 class="license-panel__purchases-title">{{ t('setup.runtime.license.purchasesTitle') }}</h5>
+        <ul>
+          <li v-for="item in purchases" :key="item.entitlement_id">
+            <span>{{ item.title || item.entitlement_id }}</span>
+            <small v-if="item.kind">{{ item.kind }}</small>
+            <code v-if="item.license_key">{{ item.license_key }}</code>
+            <a v-if="item.source_url" :href="item.source_url" target="_blank" rel="noopener noreferrer">
+              {{ t('setup.runtime.license.purchasesOpen') }}
+            </a>
+          </li>
+        </ul>
+      </div>
+      <p
+        v-else-if="purchasesLoaded"
+        class="license-panel__hint"
+        data-testid="license-purchases-empty"
+      >{{ t('setup.runtime.license.purchasesEmpty') }}</p>
+
+      <a
+        v-if="!isInternal"
+        class="license-panel__portal"
+        data-testid="license-account-portal"
+        :href="accountPortalUrl"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <span>{{ t('setup.runtime.license.manageAccount') }}</span>
+        <span aria-hidden="true">↗</span>
+      </a>
 
       <form v-if="showActivation" class="license-panel__form" @submit.prevent="activate">
         <label>
@@ -244,12 +450,45 @@ onMounted(load)
 
 <style scoped>
 .license-panel {
-  border-top: 1px solid var(--hairline);
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   gap: var(--sp-3);
   margin-top: var(--sp-3);
-  padding-top: var(--sp-3);
+  padding: calc(var(--sp-3) + 4px);
+  border: 1px solid color-mix(in srgb, var(--border) 82%, var(--accent));
+  border-radius: var(--radius-card);
+  background:
+    linear-gradient(145deg, color-mix(in srgb, var(--accent) 5%, transparent), transparent 46%),
+    color-mix(in srgb, var(--surface-2) 82%, transparent);
+  overflow: hidden;
+}
+
+.license-panel::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 34px;
+  height: 34px;
+  border-top: 1px solid color-mix(in srgb, var(--accent) 72%, transparent);
+  border-right: 1px solid color-mix(in srgb, var(--accent) 72%, transparent);
+  pointer-events: none;
+}
+
+.license-panel::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: -74px;
+  right: -54px;
+  width: 180px;
+  height: 180px;
+  border: 1px solid color-mix(in srgb, var(--accent) 16%, transparent);
+  border-radius: 50%;
+  box-shadow: 0 0 0 22px color-mix(in srgb, var(--accent) 3%, transparent);
+  pointer-events: none;
 }
 
 .license-panel__head {
@@ -303,6 +542,49 @@ onMounted(load)
   margin: var(--sp-1) 0 0;
 }
 
+.license-panel__site dd {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.license-panel__device {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--border) 80%, var(--accent));
+  border-radius: var(--radius-card);
+  background:
+    repeating-linear-gradient(135deg, transparent 0 11px, color-mix(in srgb, var(--accent) 4%, transparent) 11px 12px),
+    var(--surface-2);
+}
+.license-panel__device-start {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.license-panel__device-start strong { font-size: 12px; }
+.license-panel__device-start p,
+.license-panel__device-flow > p {
+  margin: 4px 0 0;
+  color: var(--text-muted);
+  font-size: var(--fs-2xs);
+  line-height: 1.6;
+}
+.license-panel__device-flow code {
+  justify-self: start;
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg-hover);
+  color: var(--text);
+  font: 600 18px/1.2 var(--font-mono);
+  letter-spacing: .14em;
+}
 .license-panel__features {
   display: flex;
   flex-wrap: wrap;
@@ -314,6 +596,48 @@ onMounted(load)
   border-radius: var(--radius-pill);
   font-size: var(--fs-2xs);
   padding: var(--sp-1) var(--sp-2);
+}
+
+.license-panel__portal {
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  color: var(--text);
+  display: inline-flex;
+  font-size: var(--fs-xs);
+  gap: var(--sp-2);
+  justify-content: space-between;
+  padding: var(--sp-2) var(--sp-3);
+  text-decoration: none;
+  width: min(100%, 420px);
+  transition:
+    border-color var(--dur-fast) var(--ease-standard),
+    background var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard);
+}
+
+.license-panel__portal:hover,
+.license-panel__portal:focus-visible {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+  color: var(--accent);
+}
+
+@media (max-width: 768px) {
+  .license-panel__device-start {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .license-panel__site dd {
+    max-width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .license-panel__portal {
+    transition: none;
+  }
 }
 
 .license-panel__form {

@@ -27,10 +27,18 @@ test.describe('Pet 3D 页面握手（/control/pet）', () => {
     const cards = page.locator('.pet-skin-card')
     await expect(cards).toHaveCount(6)
     const names = (await page.locator('.pet-skin-card__name').allTextContents()).join(' ')
-    expect(names).toMatch(/猫/)
-    for (const k of ['雏菊', '樱花', '薰衣草', '四叶草', '玛格丽特公主']) {
-      expect(names).toContain(k)
-    }
+    // 皮肤名走 i18n（`pet.skin.*.name`），中文「橘猫小工」/ 英文「Orange Tabby Apprentice」
+    // 是同一款皮肤的两个译名。断言写成「一个皮肤一个双匹配」，两种语言下都成立，
+    // 且不会退化成「随便有文字就算过」（每个模式仍钉住具体皮肤）。
+    const SKIN_NAME_PATTERNS = [
+      /橘猫|Orange Tabby/i,
+      /雏菊|Daisy/i,
+      /樱花|Sakura/i,
+      /薰衣草|Lavender/i,
+      /四叶草|Clover/i,
+      /玛格丽特|Marguerite/i,
+    ]
+    for (const pattern of SKIN_NAME_PATTERNS) expect(names).toMatch(pattern)
   })
 
   test('舞台挂载真实渲染器：3D canvas 或 2.5D SVG（二选一，不得并存/空白）', async ({ page }) => {
@@ -77,8 +85,8 @@ test.describe('Pet 3D 页面握手（/control/pet）', () => {
     await expect(mood).toHaveText(/\S+/)
     const stats = page.locator('.pet-stats')
     await expect(stats).toBeVisible()
-    await expect(stats).toHaveText(/能量 \d+\/100/)
-    await expect(stats).toHaveText(/好感度 \d+/)
+    await expect(stats).toHaveText(/能量 \d+\/100|Energy \d+\/100/)
+    await expect(stats).toHaveText(/好感度 \d+|Affection \d+/)
 
     // SVG 渲染器额外把心情/行为写在根节点 data-* 上（供 CSS 与测试观察）
     const svg = page.locator('.pet3d-stage svg.pet-svg-canvas')
@@ -130,7 +138,7 @@ test.describe('Pet 3D 页面握手（/control/pet）', () => {
     await expect(stats).toBeVisible()
     const before = await stats.textContent()
 
-    await page.getByRole('button', { name: '顺毛抚摸' }).click()
+    await page.getByRole('button', { name: /顺毛抚摸|Stroke/ }).click()
 
     // 失败会落到 .pet-error（trigger 的真实错误面），先钉住「没有失败」
     await expect(page.locator('.pet-error')).toHaveCount(0)
@@ -138,7 +146,7 @@ test.describe('Pet 3D 页面握手（/control/pet）', () => {
     await expect
       .poll(async () => stats.textContent(), { timeout: 8000 })
       .not.toBe(before)
-    await expect(stats).toHaveText(/能量 \d+\/100/)
+    await expect(stats).toHaveText(/能量 \d+\/100|Energy \d+\/100/)
   })
 })
 
@@ -149,9 +157,10 @@ test.describe('Pet Overlay 悬浮窗握手（/pet-overlay）', () => {
       ;(window as unknown as Record<string, unknown>).MargueriteDesktop = true
     })
     await page.goto(CONTROL_URL + 'pet-overlay')
-    // 悬浮窗刻意隐藏整个应用外壳（topbar 不可见是设计），所以只等连接点挂载，
-    // 不能等它可见 —— 旧写法等「可见的连接芯片」在这条路由上永不成立。
-    await page.waitForSelector('.status-band__chip--conn', { state: 'attached', timeout: 15000 })
+    // 悬浮窗刻意隐藏整个应用外壳：状态带可能不可见、也可能随外壳一起不挂载，
+    // 因此握手判据取「由 pet.status RPC 驱动的心情胶囊已出现」——它比连接芯片
+    // 更贴近这条路由的真实前置（胶囊有真实数值即证明 WS/RPC 已通）。
+    await expect(page.locator('.pet-overlay__capsule')).toBeVisible({ timeout: 15000 })
     await expect(page.locator('.pet-overlay__stage')).toBeVisible()
     await expect(rendererOf(page.locator('.pet-overlay__stage'))).toHaveCount(1, { timeout: 15000 })
   })

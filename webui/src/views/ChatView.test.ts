@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { shouldShowConfirmedEmptySession } from '@/utils/chat/sessionLoadState'
 import chatViewSource from './ChatView.vue?raw'
+// `showConfirmedEmptySession` 的装配已随状态层抽出到 views/chat/useChatHistoryRecovery.ts；
+// 断言目标跟着实现走，判据不变。
+import historyRecoverySource from './chat/useChatHistoryRecovery.ts?raw'
 
 // 真机缺陷（2026-10-24，安装版 0.2.16）：`/chat` 首次进入能看到「暂无消息。」，
 // 刷新后聊天区完全空白。刷新时 lastRoute 只恢复路径 `/chat`、丢掉 `?session=`，
@@ -54,6 +57,6 @@ describe('ChatView — 空会话空状态', () => {
     expect(chatViewSource).toContain('v-if="!forkTransition && showConfirmedEmptySession"')
     expect(chatViewSource).toContain('class="chat-empty"')
     expect(chatViewSource).toContain("t('chat.noMessagesYet')")
-    expect(chatViewSource).toContain("isNewSession: pendingSessionIntent.value === 'new_chat'")
+    expect(historyRecoverySource).toContain("isNewSession: pendingSessionIntent.value === 'new_chat'")
   })
 })

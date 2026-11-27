@@ -72,4 +72,45 @@ describe('classifyGatewayFailure', () => {
     })
     expect(failure.kind).toBe('handshake_timeout')
   })
+
+  // 真机回归（2026-11-13）：控制台打开后显示「网关未运行」，但 /api/health 实测 200。
+  // 真实原因是这一页没有带网关 token，REST 全 401。用户按提示点「重启网关」永远修不好，
+  // 因为网关本来就在跑。这条测试把那类误判钉住。
+  it('separates an unauthorized gateway from a dead one', () => {
+    const failure = classifyGatewayFailure({
+      state: 'disconnected',
+      health: 'unauthorized',
+      errorText: 'Approvals snapshot failed: HTTP 401',
+      online: true,
+    })
+    expect(failure.kind).toBe('unauthorized')
+    expect(failure.titleKey).toBe('gatewayFailure.unauthorizedTitle')
+    // 关键：不能给出「重启网关」这个无效动作。
+    expect(failure.actionKeys).not.toContain('gatewayFailure.restartGateway')
+  })
+
+  it('treats a 401 error text as unauthorized even when the health probe is unreachable', () => {
+    const failure = classifyGatewayFailure({
+      state: 'disconnected',
+      health: 'unreachable',
+      errorText: 'sessions.list error: 401 Unauthorized',
+      online: true,
+    })
+    expect(failure.kind).toBe('unauthorized')
+  })
+
+  it('never blames a dead gateway when the health probe succeeded', () => {
+    // 兜底分支回归：health=ok 说明进程活着，此时任何「连不上」都不该说成「没运行」。
+    const failure = classifyGatewayFailure({
+      state: 'disconnected',
+      health: 'ok',
+      gatewayVersion: '0.2.24',
+      expectedVersion: '0.2.24',
+      errorText: 'waitForConnection timed out after 10000ms',
+      online: true,
+      hasEverConnected: false,
+    })
+    expect(failure.kind).not.toBe('gateway_not_running')
+    expect(failure.actionKeys).not.toContain('gatewayFailure.restartGateway')
+  })
 })

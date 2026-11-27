@@ -16,6 +16,18 @@ describe('browser Workbench items', () => {
     )
   })
 
+  it('accepts the blank start page without accepting other about: URLs', () => {
+    expect(normalizeBrowserUrl(' about:blank ')).toBe('about:blank')
+    expect(normalizeBrowserUrl('ABOUT:BLANK')).toBe('about:blank')
+    expect(normalizeBrowserUrl('about:config')).toBe('')
+    const item = createBrowserWorkbenchItem({
+      scopeId: 'agent:main:webchat:1',
+      url: 'about:blank',
+    })
+    expect(item?.payload.initialUrl).toBe('about:blank')
+    expect(item?.title).toBe('about:blank')
+  })
+
   it('keeps raw URLs out of item identity', () => {
     const item = createBrowserWorkbenchItem({
       scopeId: 'agent:main:webchat:1',

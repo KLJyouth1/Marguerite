@@ -26,7 +26,7 @@ export type IconName =
   | 'clipboard-write' | 'clipboard-read'
   // Semantic-exclusive icons (upgrade-masterplan §4): each concept gets one
   // named glyph so call sites stop overloading gauge/sparkles/agents/blocks.
-  | 'mode' | 'model' | 'plugin' | 'capabilities' | 'knowledge' | 'pet' | 'collab' | 'swarm';
+  | 'mode' | 'model' | 'plugin' | 'store' | 'capabilities' | 'knowledge' | 'pet' | 'collab' | 'swarm'
 
 interface IconDef {
   path: string;
@@ -187,6 +187,8 @@ const ICONS: Record<IconName, IconDef> = {
   model: { path: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 9h.01"/><path d="M15 9h.01"/><path d="M9 15h.01"/><path d="M15 15h.01"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/><path d="M4 10v4"/><path d="M20 10v4"/>', strokeWidth: 1.6 },
   // plugin: a puzzle piece — extendable capability.
   plugin: { path: '<path d="M14 4a2 2 0 0 0-4 0v2H6a2 2 0 0 0-2 2v3h2a2 2 0 1 1 0 4H4v3a2 2 0 0 0 2 2h3v-2a2 2 0 1 1 4 0v2h3a2 2 0 0 0 2-2v-3h-2a2 2 0 1 1 0-4h2V8a2 2 0 0 0-2-2h-4z"/>', strokeWidth: 1.6 },
+  // store: a storefront — awning over a shop body with an open door (market).
+  store: { path: '<path d="M3 9h18l-2-6H5z"/><path d="M4 9v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9"/><path d="M9 20v-6h6v6"/>', strokeWidth: 1.6 },
   // capabilities: a hexagon radar — capability surface.
   capabilities: { path: '<path d="M12 3l7.5 4.5v9L12 21l-7.5-4.5v-9z"/><path d="M12 8l4 2.4v4.8L12 16l-4-2.4V10.4z"/><path d="M12 3v5"/>', strokeWidth: 1.6 },
   // knowledge: a book with a node — KB / memory graph.

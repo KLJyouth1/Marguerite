@@ -75,8 +75,8 @@ describe('buildPet3D — 参数化建模', () => {
     const shoeL = parts.footL.children.find(child => child.name === 'shoeL')
     const shoeR = parts.footR.children.find(child => child.name === 'shoeR')
 
-    expect(shoeL).toBeDefined()
-    expect(shoeR).toBeDefined()
+    expect(shoeL?.name).toBe('shoeL')
+    expect(shoeR?.name).toBe('shoeR')
     expect(parts.body.children).not.toContain(shoeL)
     expect(parts.body.children).not.toContain(shoeR)
     expect(shoeL?.position.y).toBe(0)

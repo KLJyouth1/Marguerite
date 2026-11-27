@@ -80,7 +80,7 @@
       </div>
     </Transition>
 
-    <div class="sk-tabs" role="tablist" :aria-label="t('cronSkills.skillsView.tabsLabel')">
+    <div v-roving-tabs class="sk-tabs" role="tablist" :aria-label="t('cronSkills.skillsView.tabsLabel')">
       <button
         v-for="tab in hubTabs"
         :id="'sk-tab-' + tab.id"
@@ -364,6 +364,43 @@
           @reject="rejectProposal"
         />
         <AutoEnabledSkills v-show="activeTab === 'proposals'" :skills="autoEnabledSkills" @disable="disableAutoEnabled" />
+        <!-- 场景筛选：与搜索、状态筛选叠加。数量取自当前列表（不含单独成组的元技能）。 -->
+        <div
+          v-show="activeTab === 'skills'"
+          class="sk-scenes"
+          role="toolbar"
+          :aria-label="t('cronSkills.skills.scene.label')"
+          data-testid="skills-scene-filter"
+        >
+          <div class="sk-scenes__chips" role="radiogroup" :aria-label="t('cronSkills.skills.scene.label')">
+            <button
+              v-for="tile in sceneTiles"
+              :key="tile.key"
+              type="button"
+              class="sk-scenes__chip"
+              :class="{ 'is-active': sceneFilter === tile.key }"
+              role="radio"
+              :aria-checked="sceneFilter === tile.key ? 'true' : 'false'"
+              :data-scene="tile.key"
+              @click="setSceneFilter(tile.key)"
+            >
+              <span>{{ tile.label }}</span>
+              <span class="sk-scenes__count">{{ tile.count }}</span>
+            </button>
+          </div>
+          <button
+            type="button"
+            class="sk-scenes__chip"
+            :class="{ 'is-active': recommendedOnly }"
+            :aria-pressed="recommendedOnly ? 'true' : 'false'"
+            :title="t('cronSkills.skills.recommendedHint')"
+            data-testid="skills-recommended-only"
+            @click="setRecommendedOnly(!recommendedOnly)"
+          >
+            {{ t('cronSkills.skills.recommendedOnly') }}
+          </button>
+        </div>
+
         <SkillGroup
           v-show="activeTab === 'skills'"
           :title="t('cronSkills.skillsView.metaSkillsTitle')"
@@ -380,6 +417,7 @@
           :title="skillLayerLabel(layer.key)"
           :description="skillLayerHelp(layer.key)"
           :skills="layer.skills"
+          :is-recommended="isRecommendedSkill"
           @open="openSkillDialog"
         />
 
@@ -474,6 +512,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onActivated, onDeactivated, onUnmounted, reactive, ref } from 'vue'
+import { vRovingTabs } from '@/directives/rovingTabs'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import Icon from '@/components/Icon.vue'
@@ -484,6 +523,7 @@ import BaotaCredentialsDialog from '@/components/skills/BaotaCredentialsDialog.v
 import PendingSkillProposals from '@/components/skills/PendingSkillProposals.vue'
 import SkillDetailDialog from '@/components/skills/SkillDetailDialog.vue'
 import SkillGroup from '@/components/skills/SkillGroup.vue'
+import { isRecommendedSkill } from '@/composables/skills/skillScenes'
 import SkillsRegistryPanel from '@/components/skills/SkillsRegistryPanel.vue'
 import SkillsStats from '@/components/skills/SkillsStats.vue'
 import { useSkillProposals } from '@/composables/skills/useSkillProposals'
@@ -826,6 +866,11 @@ const {
   statTiles,
   disabledSkills = ref([]),
   setStatusFilter,
+  sceneFilter,
+  recommendedOnly,
+  sceneTiles,
+  setSceneFilter,
+  setRecommendedOnly,
 } = catalog
 
 loadData = catalog.loadData
@@ -1091,7 +1136,7 @@ async function saveSkillEdit() {
   display: flex;
   inset: 0;
   justify-content: center;
-  padding: 24px;
+  padding: var(--sp-5);
   position: fixed;
   z-index: var(--layer-modal); /* Layer: modal-dialog */
 }
@@ -1102,7 +1147,7 @@ async function saveSkillEdit() {
   border-radius: var(--radius-lg);
   box-shadow: var(--elev-3);
   max-width: 960px;
-  padding: 22px;
+  padding: var(--sp-5);
   width: 100%;
 }
 
@@ -1111,7 +1156,7 @@ async function saveSkillEdit() {
   display: flex;
   gap: 20px;
   justify-content: space-between;
-  margin-bottom: 18px;
+  margin-bottom: var(--sp-4);
 }
 
 .sk-overview-modal__eyebrow {
@@ -1143,7 +1188,7 @@ async function saveSkillEdit() {
 
 @media (max-width: 767.98px) {
   .sk-overview-modal { align-items: flex-end; padding: 0; }
-  .sk-overview-modal__panel { border-bottom-left-radius: 0; border-bottom-right-radius: 0; max-height: 88vh; overflow: auto; padding: 18px; }
+  .sk-overview-modal__panel { border-bottom-left-radius: 0; border-bottom-right-radius: 0; max-height: 88vh; overflow: auto; padding: var(--sp-4); }
 }
 
 /* Search */
@@ -1574,7 +1619,7 @@ async function saveSkillEdit() {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 10px 18px;
+  padding: 10px var(--sp-4);
   background: transparent;
   border: 0;
   border-bottom: 2px solid transparent;
@@ -1719,7 +1764,7 @@ async function saveSkillEdit() {
 .sk-card__deps {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 .sk-card__dep {
   background: var(--bg-elevated);
@@ -1755,7 +1800,7 @@ async function saveSkillEdit() {
 .sk-card__sub-row {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
   flex-wrap: wrap;
   margin-top: 2px;
 }
@@ -1911,7 +1956,7 @@ async function saveSkillEdit() {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--sp-2);
   padding: var(--sp-5);
   color: var(--text-muted);
   text-align: center;
@@ -1923,7 +1968,7 @@ async function saveSkillEdit() {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--sp-2);
   padding: var(--sp-5);
   color: var(--text-muted);
 }
@@ -2240,7 +2285,7 @@ async function saveSkillEdit() {
   background: var(--bg-elevated);
   padding: 1px 4px;
   border-radius: var(--radius-sm);
-  margin-right: 4px;
+  margin-right: var(--sp-1);
 }
 .sk-audit-empty {
   font-size: var(--fs-sm);
@@ -2345,7 +2390,7 @@ async function saveSkillEdit() {
   padding: 14px 2px 12px;
 }
 .sk-group--skills > .sk-grid {
-  padding: 16px 0 18px;
+  padding: 16px 0 var(--sp-4);
 }
 
 /* Skills page typography and alignment contract. */
@@ -2498,7 +2543,7 @@ async function saveSkillEdit() {
   border-radius: var(--radius-lg);
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--sp-2);
   margin-top: var(--sp-3);
   padding: var(--sp-2) var(--sp-3);
 }
@@ -2525,8 +2570,41 @@ async function saveSkillEdit() {
   border-color: color-mix(in srgb, var(--accent) 30%, var(--border));
   color: var(--accent);
 }
-.sk-coverage__hint { color: var(--text-dim); font-size: var(--fs-2xs); }
-.sk-coverage__hint--err { color: var(--danger); }
+ .sk-coverage__hint { color: var(--text-dim); font-size: var(--fs-2xs); }
+ .sk-coverage__hint--err { color: var(--danger); }
+
+/* 场景筛选条：全部 / 八个场景 / 未分类各带数量，右侧是「只看推荐」。 */
+ .sk-scenes {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+ }
+ .sk-scenes__chips { display: flex; flex: 1 1 auto; flex-wrap: wrap; gap: var(--sp-1); min-width: 0; }
+ .sk-scenes__chip {
+  align-items: center;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  color: var(--text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: var(--fs-xs);
+  gap: var(--sp-1);
+  min-height: 30px;
+  padding: var(--sp-1) var(--sp-3);
+ }
+ .sk-scenes__chip:hover { border-color: var(--border-strong); color: var(--text); }
+ .sk-scenes__chip:focus-visible { box-shadow: var(--focus-ring); outline: 0; }
+ .sk-scenes__chip.is-active {
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg-surface));
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+  color: var(--text);
+ }
+ .sk-scenes__count { color: var(--text-dim); font-size: var(--fs-2xs); font-variant-numeric: tabular-nums; }
+ .sk-scenes__chip.is-active .sk-scenes__count { color: var(--accent); }
 
 /* Create skill form (moved from PluginsView) */
 .sk-create {
@@ -2584,7 +2662,7 @@ async function saveSkillEdit() {
   align-items: center;
   border-bottom: 1px solid var(--border);
   display: grid;
-  gap: 8px;
+  gap: var(--sp-2);
   grid-template-columns: minmax(140px, max-content) minmax(0, 1fr) auto auto;
   padding: 5px 0;
 }
@@ -2600,7 +2678,7 @@ async function saveSkillEdit() {
   display: flex;
   inset: 0;
   justify-content: center;
-  padding: 24px;
+  padding: var(--sp-5);
   position: fixed;
   z-index: var(--layer-modal);
 }
@@ -2619,9 +2697,9 @@ async function saveSkillEdit() {
   align-items: flex-start;
   border-bottom: 1px solid var(--border);
   display: flex;
-  gap: 12px;
+  gap: var(--sp-3);
   justify-content: space-between;
-  padding: 18px 20px;
+  padding: var(--sp-4) 20px;
 }
 .sk-edit-modal__head h2 { font-size: var(--fs-md); margin: 4px 0 0; }
 .sk-edit-modal__body {
@@ -2634,7 +2712,7 @@ async function saveSkillEdit() {
 .sk-edit-modal__foot {
   border-top: 1px solid var(--border);
   display: flex;
-  gap: 8px;
+  gap: var(--sp-2);
   justify-content: flex-end;
   padding: 12px 20px;
 }
@@ -2642,7 +2720,7 @@ async function saveSkillEdit() {
   align-items: center;
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--sp-2);
   justify-content: flex-end;
 }
 @media (max-width: 767.98px) {

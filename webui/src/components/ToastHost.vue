@@ -8,7 +8,6 @@
       name="toast-stack"
       tag="div"
       class="toast-host"
-      aria-live="polite"
       data-testid="toast-host"
     >
       <div
@@ -16,8 +15,14 @@
         :key="toast.id"
         class="toast"
         :class="`toast--${toast.tone}`"
+        :role="toast.tone === 'warn' || toast.tone === 'danger' ? 'alert' : 'status'"
         data-testid="toast"
+        @mouseenter="pauseToast(toast.id)"
+        @mouseleave="resumeToast(toast.id)"
+        @focusin="pauseToast(toast.id)"
+        @focusout="resumeToast(toast.id)"
       >
+        <Icon class="toast__icon" :name="toneIcon(toast.tone)" :size="15" aria-hidden="true" />
         <span class="toast__message">{{ toast.message }}</span>
         <button
           type="button"
@@ -33,12 +38,40 @@
 </template>
 
 <script setup lang="ts">
+import { onBeforeUnmount, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
-import { useToasts } from '@/composables/useToasts'
+import { hasOpenDialogLayer } from '@/composables/useDialogA11y'
+import { useToasts, type ToastTone } from '@/composables/useToasts'
+import type { IconName } from '@/utils/icons'
 
 const { t } = useI18n()
-const { toasts, dismissToast } = useToasts()
+const { toasts, dismissToast, pauseToast, resumeToast, dismissLatestToast } = useToasts()
+
+const TONE_ICON: Record<ToastTone, IconName> = {
+  info: 'info',
+  ok: 'check',
+  warn: 'alertTriangle',
+  danger: 'alertTriangle',
+}
+
+function toneIcon(tone: ToastTone): IconName {
+  return TONE_ICON[tone]
+}
+
+function onKeydown(ev: KeyboardEvent) {
+  if (ev.key !== 'Escape' || !toasts.value.length) return
+  // 浮层（弹窗/抽屉）优先消费 Esc；菜单自己处理，避免一次关两层。
+  if (hasOpenDialogLayer()) return
+  const target = ev.target as Element | null
+  if (target?.closest?.('[role="menu"]')) return
+  if (document.querySelector('[data-testid="app-context-menu"]')) return
+  ev.preventDefault()
+  dismissLatestToast()
+}
+
+onMounted(() => document.addEventListener('keydown', onKeydown))
+onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 </script>
 
 <style scoped>
@@ -109,6 +142,23 @@ const { toasts, dismissToast } = useToasts()
 
 .toast--danger::before {
   background: var(--danger);
+}
+
+.toast__icon {
+  flex: 0 0 auto;
+  color: var(--accent);
+}
+
+.toast--ok .toast__icon {
+  color: var(--ok);
+}
+
+.toast--warn .toast__icon {
+  color: var(--warn);
+}
+
+.toast--danger .toast__icon {
+  color: var(--danger);
 }
 
 .toast__message {

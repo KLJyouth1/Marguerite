@@ -9,8 +9,9 @@
   --text: #ffe9dc;
   --text-muted: #e6b49a;
   --text-dim: #c08a6e;
-  --border: #4a2c22;
-  --border-strong: #6b3d2c;
+  /* #4a2c22 在 --bg-elevated 上只有 1.16:1；#533226 实测 1.28:1。 */
+  --border: #533226;
+  --border-strong: #816F68; /* 2026-11-12: 1.96→3.70（surface）/3.04（elevated），WCAG 1.4.11 边界 3:1 */
   --border-focus: #ff7a3d;
   --card: #241512;
   --hairline: #3a2018;
@@ -24,7 +25,8 @@
   --danger: #ff5c47;
   --info: #ff9d5c;
   --queued: #e08bff;
-  --syntax-comment: #a8735a;
+  /* AA 4.5:1 on --bg-surface (was #a8735a = 4.42:1). */
+  --syntax-comment: #B07A60;
   --syntax-keyword: #ff7a3d;
   --syntax-string: #ffb638;
   --syntax-literal: #ff9d6b;
@@ -48,4 +50,26 @@
                 0 0 14px color-mix(in srgb, var(--accent) 46%, transparent);
   --focus-ring-inset: inset 0 0 0 2px color-mix(in srgb, var(--accent) 72%, transparent),
                       inset 0 0 10px color-mix(in srgb, var(--accent) 36%, transparent);
+}
+
+/* 差异化契约（2026-11-12）：取值表见 differentiation.json。
+   锻炉是「方角 + 投影 + 弹性」：硬边框不做描边（描边会被熔岩色吃掉），
+   靠投影把卡片从炉底浮起来。 */
+[data-theme="ember"] {
+  /* 密度：roomy 档（+1）。 */
+  --density-pad: 20px;
+  --density-gap: 16px;
+  --density-row: 40px;
+  --density-lh: 1.56;
+  /* 边影：走影。 */
+  --edge-card-border: transparent;
+  --edge-card-shadow: var(--elev-1);
+  /* 动效：spring —— 110/180/260ms，轻微过冲像炉火跳动。 */
+  --dur-fast: 110ms;
+  --dur-base: 180ms;
+  --dur-enter: 260ms;
+  --ease-standard: cubic-bezier(.34, 1.15, .64, 1);
+  --accent-area-max: 6;
+  /* 消息级内容件圆角（内容件比结构卡低一档，规则见 differentiation.json → axes.radius.message-cards）。 */
+  --radius-msg: 0;
 }

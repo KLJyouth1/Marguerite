@@ -23,7 +23,7 @@ export type Frame =
     }
   | { kind: 'tool-start'; seq: number; toolId: string; name: string; input: string; at: number }
   | { kind: 'tool-delta'; seq: number; toolId: string; fragment: string }
-  | { kind: 'tool-result'; seq: number; toolId: string; name: string; result: string; isError: boolean; input: string; at: number }
+  | { kind: 'tool-result'; seq: number; toolId: string; name: string; result: string; isError: boolean; input: string; at: number; metadata?: Record<string, unknown> }
   | { kind: 'artifact'; seq: number; artifact: ArtifactPayload }
   | { kind: 'thinking'; seq: number; text: string; at: number }
   | { kind: 'final-text'; seq: number; text: string }

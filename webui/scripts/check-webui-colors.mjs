@@ -255,7 +255,26 @@ const CONTRAST_CHECKS = [
   { fg: 'text', bg: 'bg-surface', min: 4.5 },
   { fg: 'text-muted', bg: 'bg', min: 4.5 },
   { fg: 'text-muted', bg: 'bg-surface', min: 4.5 },
-  { fg: 'text-dim', bg: 'bg', min: 3.0 },
+  // --text-dim 承载的是 12px 正文（次要说明、任务摘要、成员行指标），不是装饰性弱文本：
+  // 按 WCAG 2.1 AA 正文口径必须 4.5:1。四个底面都要过：弱文本会同时出现在页面底、
+  // 白卡面、次级卡面与浮层里。
+  //
+  // 【这一档原来是 3.0 —— 为什么不能降回去】
+  // 结论先行：一条从设立起就没有红过的阈值，等于没有阈值。
+  // 3.0 的来历不是本仓实测值，而是 WCAG 2.1 1.4.11（非文本对比度）的 3:1 下限 ——
+  // 它管的是组件边框、图标、图形，被误用到了 12px 正文上。本文件里 3.0 也只服务
+  // UI 组件/图形档（--accent-foreground on --accent、*-fill 标记、accent on
+  // --bg-elevated），从来没有一条正文该按它判。
+  // 「有没有红过」可以核对：改前 12 个主题实测，这条规则真正量的 --bg 上最差是 light
+  // 的 #74757B 4.29:1；把四个底面全量一遍，最差是 arctic --bg-elevated 3.52:1。
+  // 两个数都在 3.0 之上、又都在 4.5 之下 —— 也就是 3.0 在设立当天就注定拦不住任何
+  // 主题，它唯一的作用是给出一片假的绿色。所以这不是「照现状定阈值」，是「把错的
+  // 门槛安在了错的对象上」；两种错都让门禁失去意义。
+  // 谁要把它降回 3.0，先回答：12px 正文凭什么算「非文本组件」。
+  { fg: 'text-dim', bg: 'bg', min: 4.5 },
+  { fg: 'text-dim', bg: 'bg-surface', min: 4.5 },
+  { fg: 'text-dim', bg: 'bg-surface-2', min: 4.5 },
+  { fg: 'text-dim', bg: 'bg-elevated', min: 4.5 },
   { fg: 'accent-foreground', bg: 'accent', min: 3.0 },
   ...INK_TEXT.flatMap((fg) => [
     { fg, bg: 'bg', min: 4.5 },

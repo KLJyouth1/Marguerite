@@ -253,7 +253,7 @@ onMounted(load)
 .hub-pill--dim { color: var(--text-dim); }
 
 .hub-registry {
-  margin-top: 18px;
+  margin-top: var(--sp-4);
   padding-top: 16px;
   border-top: 1px dashed var(--hairline);
 }

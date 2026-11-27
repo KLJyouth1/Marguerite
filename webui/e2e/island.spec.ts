@@ -102,9 +102,26 @@ test.describe('岛屿工作空间（/control/island）', () => {
 
     const plot = page.locator('.island-map__plot').first()
     await expect(plot).toBeVisible()
+    // 旧断言只要求详情标题「非空」：点 A 弹出 B 的详情、或详情里没有任何真实字段，
+    // 都照样全绿。这里把被点节点的标签与详情标题钉成同一个值（语言无关）：
+    // mapPlots.title 与 selected.title 同源于 entity.title。
+    const plotLabel = ((await plot.textContent()) || '').trim()
+    expect(plotLabel.length).toBeGreaterThan(0)
     await plot.click()
-    await expect(page.locator('.island-detail')).toBeVisible()
-    await expect(page.locator('.island-detail__title')).not.toBeEmpty()
+
+    const detail = page.locator('.island-detail')
+    await expect(detail).toBeVisible()
+    await expect(detail.locator('.island-detail__title')).toHaveText(plotLabel)
+    // 详情至少渲染「状态」这一行真实字段，dt/dd 都不能是空占位。
+    const rows = detail.locator('.island-detail__rows > div')
+    expect(await rows.count()).toBeGreaterThanOrEqual(1)
+    await expect(rows.first().locator('dt')).not.toBeEmpty()
+    await expect(rows.first().locator('dd')).not.toBeEmpty()
+
+    // 关闭 → 引导提示回归（与 3D 路径同口径）。
+    await detail.locator('.island-detail__close').click()
+    await expect(detail).toHaveCount(0)
+    await expect(page.locator('.island-detail-empty')).not.toBeEmpty()
   })
 
   test('控制条：复位视角与聚焦可用（不抛错、视图保持可用）', async ({ page }) => {

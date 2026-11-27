@@ -13,7 +13,7 @@
      assistant messages, the live work card, the composer — aligns to this
      same column so streaming and settled content share a left edge. Widens
      a step on very large viewports so the thread is not a sliver. */
-  --chat-col: min(calc(100% - 48px), clamp(980px, 62vw, 1280px));
+  --chat-col: min(calc(100% - 48px), 704px);
   /* The input column: the composer panel and everything anchored to it
      (slash menu, queue chips) is deliberately narrower than the thread. */
   --composer-col: 820px;
@@ -40,10 +40,28 @@
 
 .chat--new-landing {
   justify-content: center;
-  gap: 1.125rem;
+  /* 纵向留白随视口高度收缩：`.chat` 是 overflow:hidden 的定高 flex 列，
+     整组内容一旦超过可用高度，`justify-content:center` 会把溢出均分到上下，
+     上沿那半截（问候语）直接被裁掉且滚不到 —— 960×640、1366×768 这类笔记本
+     内高就会命中。高视口仍保持原来的 2rem / 6rem 光学留白。 */
+  gap: clamp(0.5rem, 1.8vh, 1.125rem);
   /* Bottom > top: nudges the centred group slightly above true-centre
-     (optical centre), which reads as more intentional than dead-centre. */
-  padding: 2rem 0 6rem;
+     (optical centre), which reads as more intentional than dead-centre.
+     上下留白按可视高度收缩得更狠：1280×800 / 1024×768 的可用高度只有
+     265 / 261px，原来的 3vh/8vh 单是留白就吃掉 24+64px，建议卡必然被折叠线切掉。 */
+  padding: clamp(0.25rem, 1.5vh, 1.5rem) 0 clamp(0.75rem, 5vh, 4rem);
+}
+
+/* 极短视口（<760px 高，含 1280×720 / 1366×720）：落地页再收一档。
+   收掉的项：上下光学留白（从 1.5vh/5vh 收到 4px/8px）；标题、上下文行、三张
+   建议卡全部保留。
+   契约：1280×720 下，输入区高度 ≤360px 时首屏成立（三卡完整、clip=0、
+   `.chat-body` 无滚动）；1366×768 同理。任何一档只要 clip>0 就必须回到这张表
+   重新配平，不允许靠「再给底部加留白」把内容挤出首屏。 */
+@media (max-height: 759px) {
+  .chat--new-landing {
+    padding: 0.25rem 0 0.5rem;
+  }
 }
 
 /* Once setup is requested it becomes the primary task. Reclaim the landing
@@ -300,8 +318,15 @@
 }
 
 .chat--new-landing .chat-body {
-  flex: 0 0 auto;
-  overflow: visible;
+  /* 落地页整组内容 + composer 可能高过可用高度（1440×900 实测 567px 内容
+     塞进 384px 可视区）。原来 `flex: 0 0 auto` 让它硬撑，配合外层
+     `justify-content: center`，溢出被均分到上下 —— 上半截（问候语）被
+     overflow:hidden 裁掉且滚不到。改为允许收缩并自己滚动：空间够时仍然
+     居中，空间不够时从顶部开始、可滚到全部内容，composer 永远留在原位。 */
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .chat--new-landing .chat-thread-shell {
@@ -321,31 +346,6 @@
      content's left edge) does not shift when the conversation grows a
      scrollbar mid-stream. */
   scrollbar-gutter: stable;
-}
-
-/* Floating composer (existing conversation, toggle on): the dock leaves the
-   document flow and pins to the chat container's bottom edge, so the last
-   messages can scroll underneath the glass panel and the backdrop blur reads
-   through them. ResizeObserver publishes the entire dock's natural height, so
-   attachments, a growing draft, and pending work cannot cover the live edge. */
-.chat.chat--composer-floating .chat-thread {
-  padding-bottom: calc(var(--composer-dock-h, 12.5rem) + 0.5rem);
-}
-
-/* 错误卡阅读态（仅聊天面）：展开态 composer 高到放不下最后一张错误卡时，
-   ChatView 先把 dock 收起为单行输入条；若收起后仍放不下，再给根节点加
-   `.chat--error-card-minimal`，隐去 LineDock / 用量条 / 回到最新按钮，并把
-   thread 底部预留精确等于 dock 高度（不留额外 gap）。这样卡片自身高度
-   能完整落在 composer 之上，而不是只把卡片底边推到 composer 顶边。
-   1024×550 与 390×844 的实测遮挡高度均为 0px（见 e2e/floating-composer）。 */
-.chat.chat--composer-floating.chat--error-card-minimal .chat-thread {
-  padding-bottom: var(--composer-dock-h, 12.5rem);
-}
-
-.chat.chat--composer-floating.chat--error-card-minimal .chat-composer-dock .ld,
-.chat.chat--composer-floating.chat--error-card-minimal .chat-composer-dock .chat-usage-strip,
-.chat.chat--composer-floating.chat--error-card-minimal .chat-composer-dock .chat-jump-latest {
-  display: none;
 }
 
 /* 阅读长错误卡时「回到最新」浮球会压在卡片最后一行（尤其 390×844）；
@@ -735,18 +735,6 @@
 .chat-composer-dock {
   position: relative;
   flex-shrink: 0;
-}
-
-/* Floating composer (existing conversation, toggle on): the dock leaves the
-   document flow and pins to the chat container's bottom edge, so the last
-   messages can scroll underneath the glass panel and the backdrop blur reads
-   through them. The new-chat landing keeps the centered (relative) layout. */
-.chat.chat--composer-floating .chat-composer-dock {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 10;
 }
 
 .chat-composer-dock > .chat-composer {
@@ -1352,25 +1340,12 @@
     padding: 0.75rem 0.75rem 1.5rem;
   }
 
-  .chat.chat--composer-floating .chat-thread {
-    padding: 0.75rem;
-    padding-bottom: calc(var(--composer-dock-h, 12.5rem) + 0.5rem);
-  }
-
 }
 
-/* 手机（<480px）：右侧「展开面板」浮块会压住输入框右缘，隐藏。
-   输入区仍保持 absolute 悬浮（不要回到文档流）：composer 高度由
-   `--composer-dock-h` 发布，thread 用同一份高度预留底部空间，形成
-   「composer 与底部 dock 共享同一预算」；若这里改回 relative，thread
-   的 padding-bottom 会被 0.75rem 覆盖，clearance 变负（2026-11-02 e2e -213）。 */
+/* 手机（<480px）：右侧「展开面板」浮块会压住输入框右缘，隐藏。 */
 @media (max-width: 480px) {
   .chat :deep(.rs-toggle) {
     display: none;
-  }
-
-  .chat.chat--composer-floating .chat-thread {
-    padding: 0.5rem 0.75rem calc(var(--composer-dock-h, 12.5rem) + 0.5rem);
   }
 
   /* 空会话的首屏优先展示问候语与建议 chip：收掉大内边距与「暂无消息」行。 */

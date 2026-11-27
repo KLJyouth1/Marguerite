@@ -1,5 +1,17 @@
+// @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest'
-import { forkSourceTitle, sessionAgentIdentity, sessionStatusBadge, workspaceBadge } from './sessionDisplay'
+import { createApp, nextTick } from 'vue'
+import { createI18n } from 'vue-i18n'
+import en from '@/locales/en.json'
+import SessionsLedger from './SessionsLedger.vue'
+import type { SessionLedgerEntry } from '@/composables/useSessions'
+import {
+  forkSourceTitle,
+  sessionAgentIdentity,
+  sessionStatusBadge,
+  sessionTerminalView,
+  workspaceBadge,
+} from './sessionDisplay'
 import sessionInspectSource from './SessionInspectDrawer.vue?raw'
 import type { SessionItem } from '@/composables/useSessions'
 
@@ -28,6 +40,136 @@ function sessionItem(overrides: Partial<SessionItem>): SessionItem {
     ...overrides,
   }
 }
+
+describe('sessionTerminalView', () => {
+  it('renders the backend terminal status and terminalMessage when present', () => {
+    const view = sessionTerminalView(sessionItem({
+      runStatus: 'failed',
+      live: {
+        known: true,
+        running: false,
+        terminalStatus: 'failed',
+        terminalMessage: 'HTTP 402 余额不足',
+        terminalAtMs: 42,
+      },
+    }))
+
+    expect(view.visible).toBe(true)
+    expect(view.source).toBe('live')
+    expect(view.kind).toBe('failed')
+    expect(view.message).toBe('HTTP 402 余额不足')
+    expect(view.atMs).toBe(42)
+    expect(view.label).not.toBe('')
+  })
+
+  it('falls back to the row-level terminalStatus and failure reason', () => {
+    const view = sessionTerminalView(sessionItem({
+      runStatus: 'cancelled',
+      raw: { key: 'agent:main:webchat:test', terminalStatus: 'cancelled' },
+      failure: { code: 'TURN_NOT_CLOSED', message: '回合未正常收口' },
+      finishedAtMs: 100,
+    }))
+
+    expect(view.visible).toBe(true)
+    expect(view.source).toBe('session')
+    expect(view.kind).toBe('cancelled')
+    expect(view.message).toBe('回合未正常收口')
+  })
+
+  it('treats a closed successful attempt as a normal end', () => {
+    const view = sessionTerminalView(sessionItem({
+      runStatus: 'idle',
+      attemptKnown: true,
+      raw: { key: 'agent:main:webchat:test', lastTask: { status: 'succeeded' } },
+      finishedAtMs: 200,
+    }))
+
+    expect(view.visible).toBe(true)
+    expect(view.kind).toBe('completed')
+    expect(view.label).toBe('Completed')
+    expect(view.atMs).toBe(200)
+  })
+
+  it('reports unavailable instead of inventing completion when no terminal state exists', () => {
+    const view = sessionTerminalView(sessionItem({ runStatus: 'idle' }))
+
+    expect(view.visible).toBe(false)
+    expect(view.kind).toBe('unavailable')
+    expect(view.source).toBe('none')
+    expect(view.label).toBe('Unavailable')
+    expect(view.message).toBe('')
+  })
+
+  it('does not let a stale terminal state masquerade as the current run', () => {
+    const view = sessionTerminalView(sessionItem({
+      runStatus: 'running',
+      live: { known: true, running: true, terminalStatus: 'failed', terminalMessage: 'stale' },
+    }))
+
+    expect(view.visible).toBe(false)
+    expect(view.kind).toBe('unavailable')
+  })
+})
+
+describe('SessionsLedger terminal state rendering', () => {
+  const i18n = createI18n({
+    legacy: false,
+    locale: 'en',
+    missingWarn: false,
+    fallbackWarn: false,
+    messages: { en },
+  })
+
+  async function render(item: SessionItem): Promise<string> {
+    const el = document.createElement('div')
+    document.body.appendChild(el)
+    const entries: SessionLedgerEntry[] = [{ item, depth: 0, parentTitle: '' }]
+    const app = createApp(SessionsLedger, {
+      entries,
+      agentNames: new Map<string, string>(),
+      agentsLoaded: true,
+      needsInputKeys: new Set<string>(),
+    })
+    app.use(i18n)
+    app.mount(el)
+    await nextTick()
+    const text = el.textContent || ''
+    app.unmount()
+    el.remove()
+    return text
+  }
+
+  it('shows a normal end instead of a blank row', async () => {
+    const text = await render(sessionItem({
+      runStatus: 'idle',
+      attemptKnown: true,
+      raw: { key: 'agent:main:webchat:test', lastTask: { status: 'succeeded' } },
+    }))
+
+    expect(text).toContain('Completed')
+  })
+
+  it('shows the backend terminalMessage for a failed run', async () => {
+    const text = await render(sessionItem({
+      runStatus: 'failed',
+      live: {
+        known: true,
+        running: false,
+        terminalStatus: 'failed',
+        terminalMessage: 'HTTP 402 余额不足',
+      },
+    }))
+
+    expect(text).toContain('HTTP 402 余额不足')
+  })
+
+  it('does not claim completion when the backend sent no terminal state', async () => {
+    const text = await render(sessionItem({ runStatus: 'idle' }))
+
+    expect(text).not.toContain('Completed')
+    expect(text).not.toContain('Unavailable')
+  })
+})
 
 describe('sessionStatusBadge', () => {
   it('shows the normalized stop label for cancelled sessions', () => {

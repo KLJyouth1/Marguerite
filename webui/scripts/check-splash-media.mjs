@@ -39,6 +39,27 @@ const splashView = join(root, 'src', 'views', 'SplashView.vue')
 
 const failures = []
 
+// public/splash.html 既可被打包成本地启动页，也会被网关托管为 /control/splash.html。
+// 根相对 src/href 会越过 /control/ 前缀并命中 SPA HTML 回退，造成 JS MIME 拒绝与品牌破图。
+function splashRootRelativePaths(html) {
+  return [...html.matchAll(/\s(?:src|href)\s*=\s*(['"])(\/(?!\/)[^'"]*)\1/gi)].map(
+    (m) => `public/splash.html 使用根相对引用 ${m[2]} —— 请改为 ./ 相对路径，保证 /control/splash.html 可用`,
+  )
+}
+
+if (process.argv.includes('--self-test')) {
+  const bad = '<script src="/splash.js"></script><img src="/brand/logo.png">'
+  const good = '<script src="./splash.js"></script><img src="./brand/marguerite-logo-horizontal-dark.svg"><a href="#">'
+  const badCount = splashRootRelativePaths(bad).length
+  const goodCount = splashRootRelativePaths(good).length
+  if (badCount !== 2 || goodCount !== 0) {
+    console.error(`[FAIL] splash 路径守卫自证失败：bad=${badCount}（期望 2），good=${goodCount}（期望 0）`)
+    process.exit(1)
+  }
+  console.log('[PASS] splash 路径守卫自证：2 个违规样例判红，相对路径与锚点不判红。')
+  process.exit(0)
+}
+
 /** 扫描字节流里的编解码 fourcc。 */
 function detectCodecs(buf) {
   const found = new Set()
@@ -101,6 +122,24 @@ if (!existsSync(splashView)) {
           '否则浏览器可能先挑到解不了的格式',
       )
     }
+  }
+}
+
+// 5. 启动页所有本地引用必须相对当前文档，否则 /control/splash.html 会请求站点根路径。
+const splashHtmlPath = join(root, 'public', 'splash.html')
+if (!existsSync(splashHtmlPath)) {
+  failures.push('public/splash.html 不存在，无法验证启动页资源路径')
+} else {
+  const splashHtml = readFileSync(splashHtmlPath, 'utf8')
+  failures.push(...splashRootRelativePaths(splashHtml))
+  for (const required of [
+    './splash/bg-v2-h264.mp4',
+    './brand/marguerite-logo-horizontal-dark.svg',
+    './brand/quantum/quantum-medium-dark-256.png',
+    './splash-i18n.js',
+    './splash.js',
+  ]) {
+    if (!splashHtml.includes(required)) failures.push(`public/splash.html 缺少必需的相对引用 ${required}`)
   }
 }
 

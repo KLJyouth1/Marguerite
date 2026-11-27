@@ -95,6 +95,14 @@ withDefaults(defineProps<{
 </script>
 
 <style scoped>
+/* 5 个 KPI 在 4 列网格里会把"缓存命中率"挤成第二行单独一张卡（实测 1440：
+   第 5 张只占 1/4 宽，右侧 3 格全空，读起来像漏了一张）。把最小列宽降到 180，
+   同一行就能排 5 张；窄屏自然退成 3 / 2 列，不再出现孤卡（B7 数据栅格、
+   G2 信息密度）。 */
+.stat-row {
+  --control-stat-min: 180px;
+}
+
 .stat-hint em {
   color: var(--text-dim);
   font-style: normal;

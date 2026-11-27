@@ -161,7 +161,7 @@ describe('LocalModelsView deployment failures', () => {
     const statusCallsBefore = h.call.mock.calls.filter(([method]) => method === 'models.local.status').length
     const configCallsBefore = h.call.mock.calls.filter(([method]) => method === 'config.get').length
     const deployButton = [...el.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Deploy')
-    expect(deployButton).toBeDefined()
+    expect(deployButton?.textContent?.trim()).toBe('Deploy')
     deployButton!.click()
     await flush()
     await flush()
@@ -204,7 +204,7 @@ describe('LocalModelsView removal failures', () => {
     await flush()
     const statusCallsBefore = h.call.mock.calls.filter(([method]) => method === 'models.local.status').length
     const removeButton = [...el.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Remove')
-    expect(removeButton).toBeDefined()
+    expect(removeButton?.textContent?.trim()).toBe('Remove')
     removeButton!.click()
     await flush()
     await flush()

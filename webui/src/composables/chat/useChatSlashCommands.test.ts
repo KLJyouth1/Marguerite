@@ -397,3 +397,24 @@ describe('useChatSlashCommands recovery', () => {
     expect(notify).toHaveBeenCalledWith(expect.stringContaining('//'))
   })
 })
+
+describe('useChatSlashCommands compaction transport', () => {
+  it('routes /compact to the gateway-registered context.compact with sessionKey', async () => {
+    const { api, rpc } = harness(true, [
+      { name: '/compact', description: 'Compact older context.', usage: '/compact' },
+    ])
+
+    await api.executeSlashCommand('/compact')
+    await Promise.resolve()
+
+    expect(rpc.call).toHaveBeenCalledWith('context.compact', {
+      sessionKey: 'agent:main:webchat:test',
+    }, expect.objectContaining({
+      timeoutMs: 120_000,
+      timeoutAction: 'reject',
+      queue: false,
+    }))
+    const methods = rpc.call.mock.calls.map((call) => call[0])
+    expect(methods).not.toContain('sessions.contextCompact')
+  })
+})

@@ -47,6 +47,80 @@
 
       <p v-if="errorMessage" class="model-picker__error" role="alert">{{ errorMessage }}</p>
 
+      <!-- 配置漂移对账条：models.json 与 config.yaml 不一致时不得静默择一。
+           先展示「当前以哪边为准」，字段差异与覆盖动作都必须由用户显式展开/点击。 -->
+      <div
+        v-if="drift && drift.hasDrift"
+        class="model-picker__drift"
+        data-testid="model-config-drift"
+      >
+        <div class="model-picker__drift-head">
+          <span class="model-picker__drift-title">{{ t('chat.modelPicker.drift.title') }}</span>
+          <button
+            type="button"
+            class="model-picker__drift-toggle"
+            data-testid="drift-expand"
+            :aria-expanded="driftOpen ? 'true' : 'false'"
+            @click="driftOpen = !driftOpen"
+          >
+            {{ driftOpen ? t('chat.modelPicker.drift.collapse') : t('chat.modelPicker.drift.expand') }}
+          </button>
+        </div>
+        <p class="model-picker__drift-authority">
+          {{ t('chat.modelPicker.drift.authority', { profile: driftProfileLabel }) }}
+        </p>
+        <p v-if="driftError" class="model-picker__drift-error" role="alert">{{ driftError }}</p>
+
+        <template v-if="driftOpen">
+          <p class="model-picker__drift-note">{{ t('chat.modelPicker.drift.note') }}</p>
+          <div class="model-picker__drift-table" role="table">
+            <div class="model-picker__drift-row model-picker__drift-row--head" role="row">
+              <span role="columnheader">{{ t('chat.modelPicker.drift.field') }}</span>
+              <span role="columnheader">models.json</span>
+              <span role="columnheader">config.yaml</span>
+              <span role="columnheader">{{ t('chat.modelPicker.drift.effective') }}</span>
+            </div>
+            <div
+              v-for="row in drift.fields || []"
+              :key="row.field"
+              class="model-picker__drift-row"
+              :data-testid="`drift-field-${row.field}`"
+              role="row"
+            >
+              <span class="model-picker__drift-field" role="cell">{{ driftFieldLabel(row.field) }}</span>
+              <span class="model-picker__drift-value" role="cell">{{ row.modelsJson || '—' }}</span>
+              <span class="model-picker__drift-value" role="cell">{{ row.configYaml || '—' }}</span>
+              <span class="model-picker__drift-value" role="cell">
+                {{ row.effective || '—' }}
+                <em v-if="row.effectiveSource">
+                  {{ t('chat.modelPicker.drift.from', { source: row.effectiveSource }) }}
+                </em>
+              </span>
+            </div>
+          </div>
+          <div class="model-picker__drift-actions">
+            <button
+              type="button"
+              class="model-picker__drift-action"
+              data-testid="drift-use-models"
+              :disabled="Boolean(driftBusy)"
+              @click="resolveDrift('models_to_config')"
+            >
+              {{ driftBusy === 'models_to_config' ? t('chat.modelPicker.drift.resolving') : t('chat.modelPicker.drift.useModels') }}
+            </button>
+            <button
+              type="button"
+              class="model-picker__drift-action"
+              data-testid="drift-use-config"
+              :disabled="Boolean(driftBusy)"
+              @click="resolveDrift('config_to_models')"
+            >
+              {{ driftBusy === 'config_to_models' ? t('chat.modelPicker.drift.resolving') : t('chat.modelPicker.drift.useConfig') }}
+            </button>
+          </div>
+        </template>
+      </div>
+
       <div class="model-picker__scroll">
         <template v-for="group in groupOrder" :key="group">
           <template v-if="groups[group].length || group === 'local' || group === 'custom'">
@@ -374,6 +448,23 @@ interface OllamaLiveResult {
   error?: string
 }
 
+/** `models.config_drift` 的单字段对账行；三列值必须原样展示，前端不合并。 */
+interface ConfigDriftField {
+  field: string
+  modelsJson?: string | null
+  configYaml?: string | null
+  effective?: string | null
+  effectiveSource?: string | null
+}
+
+interface ConfigDrift {
+  ok?: boolean
+  hasDrift?: boolean
+  authority?: string
+  active?: { id?: string; label?: string } | null
+  fields?: ConfigDriftField[]
+}
+
 const { t } = useI18n()
 const rpc = useRpcStore()
 const { rows, active, load } = useLlmProfiles()
@@ -427,6 +518,11 @@ const cardRef = ref<HTMLElement | null>(null)
 const localLoading = ref(false)
 const localLive = ref<OllamaLiveModel[]>([])
 const addingCustom = ref(false)
+/** 漂移对账：只有后端回 hasDrift=true 才渲染；resolve 只能由用户显式点击触发。 */
+const drift = ref<ConfigDrift | null>(null)
+const driftOpen = ref(false)
+const driftBusy = ref('')
+const driftError = ref('')
 /** `models.profiles.list` 的多模态能力（config.get 的行只带 context/thinking/cache）。 */
 const profileCaps = ref<Record<string, AccessProfileCaps>>({})
 const hoveredRow = ref<LlmProfileRow | null>(null)
@@ -473,6 +569,70 @@ const groups = computed<Record<Group, LlmProfileRow[]>>(() => {
 })
 
 const windowBusy = computed(() => props.contextWindowBusy)
+
+const driftProfileLabel = computed(() => {
+  const active = drift.value?.active
+  return active?.label || active?.id || '—'
+})
+
+function driftFieldLabel(field: string): string {
+  const key = `chat.modelPicker.drift.fields.${field}`
+  const label = t(key)
+  return label === key ? field : label
+}
+
+/** 旧内核没有漂移 RPC：保持静默，不阻断模型切换。 */
+function canCallDrift(): boolean {
+  if (typeof rpc.supportsMethod !== 'function') return true
+  return rpc.methods?.length ? rpc.supportsMethod('models.config_drift') : true
+}
+
+async function loadDrift(): Promise<void> {
+  if (!canCallDrift()) return
+  driftError.value = ''
+  try {
+    const res = await rpc.call<ConfigDrift>('models.config_drift')
+    if (!res || res.ok === false || res.hasDrift !== true) {
+      drift.value = null
+      driftOpen.value = false
+      return
+    }
+    drift.value = res
+  } catch (error) {
+    drift.value = null
+    driftOpen.value = false
+    // 读取失败不能伪装成「无漂移」：展开态已经关闭，错误写在面板内供排查。
+    driftError.value = `${t('chat.modelPicker.drift.loadFailed')}: ${error instanceof Error ? error.message : String(error)}`
+  }
+}
+
+async function resolveDrift(direction: 'models_to_config' | 'config_to_models'): Promise<void> {
+  if (driftBusy.value) return
+  driftBusy.value = direction
+  driftError.value = ''
+  try {
+    const res = await rpc.call<{ ok?: boolean; error?: string; drift?: ConfigDrift }>(
+      'models.config_drift.resolve',
+      { direction },
+    )
+    if (!res || res.ok === false) {
+      driftError.value = `${t('chat.modelPicker.drift.resolveFailed')}: ${res?.error || direction}`
+      return
+    }
+    // 以后端回传的真实结果为准；没带回 drift 时重新读一次，不自行推断已同步。
+    if (res.drift) {
+      drift.value = res.drift.hasDrift === true ? res.drift : null
+      driftOpen.value = res.drift.hasDrift === true && driftOpen.value
+    } else {
+      await loadDrift()
+    }
+    if (!drift.value) driftOpen.value = false
+  } catch (error) {
+    driftError.value = `${t('chat.modelPicker.drift.resolveFailed')}: ${error instanceof Error ? error.message : String(error)}`
+  } finally {
+    driftBusy.value = ''
+  }
+}
 
 /**
  * 多模态能力：`config.get.llm_profile_rows` 只带 context/thinking/cache，
@@ -835,9 +995,12 @@ function toggle() {
   }
   errorMessage.value = ''
   open.value = true
+  driftOpen.value = false
+  driftError.value = ''
   void load()
   void loadLocal()
   void loadProfileCaps()
+  void loadDrift()
   setTimeout(() => panelRef.value?.focus(), 0)
 }
 
@@ -866,11 +1029,16 @@ async function activate(row: LlmProfileRow, keepOpen = false): Promise<boolean> 
     // 因此不需要重启即可让下一轮使用新模型。
     // 同时传 `profileId`：同一 provider 下多份档案（本机 5 个 Ollama 模型）时，
     // 只有档案 id 是无歧义主键；providerId+model 仅作为旧网关的兼容寻址。
-    await rpc.call('onboarding.llmProfile.activate', {
+    const result = await rpc.call<{ ok?: boolean; error?: string }>('onboarding.llmProfile.activate', {
       profileId: row.id,
       providerId: row.provider,
       model: row.model,
     })
+    // RPC 以 resolve 形式回 ok:false 时仍是失败：不得关面板、不得把行标成激活。
+    if (result && result.ok === false) {
+      errorMessage.value = t('chat.modelPicker.failed', { error: result.error || row.model })
+      return false
+    }
     await load()
     if (!keepOpen) open.value = false
     return true
@@ -937,7 +1105,11 @@ async function submitCustom() {
       return
     }
     // 保存即启用：用户点「保存并启用」后不该还要再点一次档案行。
-    await rpc.call('onboarding.llmProfile.activate', { providerId, model })
+    const activated = await rpc.call<{ ok?: boolean; error?: string }>('onboarding.llmProfile.activate', { providerId, model })
+    if (activated && activated.ok === false) {
+      errorMessage.value = t('chat.modelPicker.failed', { error: activated.error || model })
+      return
+    }
     customDraft.value = { label: '', baseUrl: '', model: '', apiKey: '', protocol: 'chat' }
     addingCustom.value = false
     await load()
@@ -1130,6 +1302,117 @@ onBeforeUnmount(() => {
   background: color-mix(in srgb, var(--danger) 14%, transparent);
   color: var(--danger);
   font-size: var(--fs-xs);
+}
+
+/* ── 配置漂移对账条 ── */
+.model-picker__drift {
+  display: grid;
+  gap: var(--sp-1);
+  margin: 0 var(--sp-2) var(--sp-2);
+  padding: var(--sp-2);
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border));
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--warn) 8%, transparent);
+  font-size: var(--fs-xs);
+}
+
+.model-picker__drift-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.model-picker__drift-title {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.model-picker__drift-toggle {
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--fs-xs);
+}
+
+.model-picker__drift-authority,
+.model-picker__drift-note,
+.model-picker__drift-error {
+  margin: 0;
+  color: var(--text-dim);
+  line-height: 1.45;
+}
+
+.model-picker__drift-error {
+  color: var(--danger);
+}
+
+.model-picker__drift-table {
+  display: grid;
+  gap: 2px;
+  overflow-x: auto;
+}
+
+.model-picker__drift-row {
+  display: grid;
+  grid-template-columns: minmax(4.5rem, 0.8fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--sp-1);
+  padding: 3px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+}
+
+.model-picker__drift-row--head {
+  color: var(--text-dim);
+  font-weight: 600;
+}
+
+.model-picker__drift-field {
+  color: var(--text);
+}
+
+.model-picker__drift-value {
+  overflow-wrap: anywhere;
+  color: var(--text-muted);
+}
+
+.model-picker__drift-value em {
+  display: block;
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+  font-style: normal;
+}
+
+.model-picker__drift-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  padding-top: var(--sp-1);
+}
+
+.model-picker__drift-action {
+  flex: 1 1 10rem;
+  padding: var(--sp-1) var(--sp-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--fs-xs);
+}
+
+.model-picker__drift-action:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.model-picker__drift-action:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 .model-picker__scroll {

@@ -57,6 +57,11 @@ import { localizedChatErrorMessage } from '@/utils/chat/errors'
 import { errorDetailFromPayload } from '@/utils/chat/providerFailure'
 import { rehomePromotedSteerRows } from '@/utils/chat/historyMerge'
 import { normalizeTurnOrder } from '@/utils/chat/turnOrder'
+import {
+  BROWSER_BLANK_START_URL,
+  normalizeBrowserUrl,
+  requestBrowserWorkbenchOpen,
+} from '@/workbench/browserItems'
 import i18n from '@/i18n'
 
 // `session.event.status` 的唯一前端消费白名单。
@@ -64,10 +69,15 @@ import i18n from '@/i18n'
 // webui/scripts/check-status-event-kinds.mjs 与 Rust 生产点做双向集合对账。
 export const SESSION_STATUS_KIND_WHITELIST = new Set<string>([
   'aborted_before_dispatch',
+  // 回合被阻塞（等待审批 / 等待回答）：由 Rust 看门狗与审批暂停路径发出。
+  // 必须在白名单里，否则前端会把它当未知 kind 丢弃，桌面通知与状态条都收不到。
+  'blocked',
   'budget.energy',
   'budget.update',
   'collab.member_joined',
   'collab.message',
+  // 意图选举观测（默认关闭）：只有能力画像与候选，不执行任何工具。
+  'election',
   'governance.quality_metrics',
   'handoff_ready',
   'handoff_required',
@@ -98,6 +108,74 @@ export const SESSION_STATUS_KIND_WHITELIST = new Set<string>([
   'usage.accumulated',
   'workspace.changed',
 ])
+
+/**
+ * 浏览器类工具识别：智能体调内置浏览器时，侧栏/驾驶舱要自己弹出来。
+ * 工具名各厂商不一致（browser_* / mcp__playwright__* / puppeteer_*），按子串识别。
+ */
+const BROWSER_TOOL_NAME_HINTS = /browser|playwright|chromium|puppeteer|selenium|webdriver/i
+/** 工具参数里可能承载目标网址的字段名（不同工具/版本命名不同）。 */
+const BROWSER_TOOL_URL_KEYS = ['url', 'page_url', 'pageUrl', 'target', 'href', 'uri']
+/** 参数可能被包一层（args/arguments/params...），按这些键递归找。 */
+const BROWSER_TOOL_NESTED_KEYS = ['args', 'arguments', 'params', 'options', 'input', 'payload', 'data']
+/** 同一会话同一网址的打开去重窗口：避免每条 click/type 工具帧都把焦点抢回侧栏。 */
+const BROWSER_OPEN_DEDUPE_MS = 2_000
+
+export function isBrowserToolName(name: string): boolean {
+  return BROWSER_TOOL_NAME_HINTS.test(String(name || ''))
+}
+
+/**
+ * 从工具参数里尽力提取可打开的网址（只认 http(s) / about:blank，复用侧栏浏览器的
+ * 归一化规则）；提取不到返回空串，调用方只打开驾驶舱、不带网址。
+ */
+export function browserToolUrlFromArgs(input: unknown): string {
+  const seen = new WeakSet<object>()
+  const visit = (value: unknown, depth: number): string => {
+    if (value === null || value === undefined || depth > 5) return ''
+    if (typeof value === 'string') {
+      const trimmed = value.trim()
+      const direct = normalizeBrowserUrl(trimmed)
+      if (direct) return direct
+      // 参数可能以 JSON 字符串分片到达（input_delta / json_fragment）。
+      if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+        // 分片尚未闭合时不尝试解析：避免把流式中间态当失败上报。
+        if (!trimmed.endsWith('}') && !trimmed.endsWith(']')) return ''
+        try {
+          return visit(JSON.parse(trimmed), depth + 1)
+        } catch (error) {
+          console.warn('[chat] 浏览器工具参数不是合法 JSON，跳过', trimmed.slice(0, 120), error)
+          return ''
+        }
+      }
+      return ''
+    }
+    if (typeof value !== 'object' || seen.has(value as object)) return ''
+    seen.add(value as object)
+    const record = value as Record<string, unknown>
+    for (const key of BROWSER_TOOL_URL_KEYS) {
+      const candidate = record[key]
+      if (typeof candidate === 'string') {
+        const normalized = normalizeBrowserUrl(candidate)
+        if (normalized) return normalized
+      }
+    }
+    for (const key of BROWSER_TOOL_NESTED_KEYS) {
+      const nested = visit(record[key], depth + 1)
+      if (nested) return nested
+    }
+    // 兜底：有些工具把参数塞在无固定键名的子对象里。
+    for (const [key, candidate] of Object.entries(record)) {
+      if (BROWSER_TOOL_URL_KEYS.includes(key) || BROWSER_TOOL_NESTED_KEYS.includes(key)) continue
+      if (candidate && typeof candidate === 'object') {
+        const nested = visit(candidate, depth + 1)
+        if (nested) return nested
+      }
+    }
+    return ''
+  }
+  return visit(input, 0)
+}
 
 export interface ChatUsageAccumulator {
   input: number
@@ -218,6 +296,11 @@ export interface UseChatRpcEventHandlersOptions {
    * it costs a stale sidebar, never a broken transcript.
    */
   resyncArtifacts?: (payload: SessionEventPayload) => void
+  /**
+   * 智能体调用浏览器类工具时打开侧栏浏览器/驾驶舱（网址提取不到时传
+   * `about:blank`）。可选：未接线的调用方回退到直接派发侧栏打开事件。
+   */
+  openBrowserWorkbench?: (url: string) => void
 }
 
 type ChatDoneUsageFields = {
@@ -379,6 +462,37 @@ export function useChatRpcEventHandlers(options: UseChatRpcEventHandlersOptions)
   const pendingStreamEvents = new Map<string, BufferedPendingStreamEvent[]>()
   const settledTaskIds = new Set<string>()
   const restoredSteerRequestIds = new Set<string>()
+  // 浏览器工具 → 侧栏/驾驶舱 的去重台账：key = 会话::目标网址。
+  const recentBrowserOpens = new Map<string, number>()
+
+  function openBrowserForToolUse(payload: ToolUsePayload): void {
+    const toolName = String(payload.name || payload.tool_name || '')
+    if (!isBrowserToolName(toolName)) return
+    const rawArgs = payload.input
+      ?? payload.input_delta
+      ?? payload.inputDelta
+      ?? payload.json_fragment
+      ?? payload.jsonFragment
+    const url = browserToolUrlFromArgs(rawArgs) || BROWSER_BLANK_START_URL
+    const key = `${sessionKey.value}::${url}`
+    const now = Date.now()
+    const last = recentBrowserOpens.get(key)
+    if (last !== undefined && now - last < BROWSER_OPEN_DEDUPE_MS) return
+    recentBrowserOpens.set(key, now)
+    if (recentBrowserOpens.size > 64) {
+      for (const [entry, at] of recentBrowserOpens) {
+        if (now - at >= BROWSER_OPEN_DEDUPE_MS) recentBrowserOpens.delete(entry)
+      }
+    }
+    try {
+      // 侧效应：打开失败不能打断工具事件流，更不能改变回合状态。
+      if (options.openBrowserWorkbench) options.openBrowserWorkbench(url)
+      else requestBrowserWorkbenchOpen(url)
+    } catch (error) {
+      // 侧栏/驾驶舱打不开不影响事件流，但要留痕，便于排查路由或宿主缺能力。
+      console.warn('[chat] 打开浏览器工作台失败，事件流继续', error)
+    }
+  }
 
   function compactionStatus(payload: CompactionPayload): string {
     const status = String(payload.status || '').toLowerCase()
@@ -862,6 +976,27 @@ export function useChatRpcEventHandlers(options: UseChatRpcEventHandlersOptions)
     return decision.accepted
   }
 
+  // 子执行会话（编队节点 / 子代理）的帧带 `root_session`=父会话键（Core 在
+  // usage_with_trace / 工具 trace 旁路盖印；计量仍归子键）。父轮台账据此聚合子
+  // 用量/工具，修复「父会话台账空」（footer 工具0/Token—/费用—）。
+  // 关键：只有 root_session **精确等于**当前会话键才放行 —— 无关会话的帧没有匹配
+  // 的 root_session，P1-1 跨标签隔离与 issue #344 陈旧任务隔离均不受影响。
+  function frameRootSession(payload: unknown, meta?: unknown): string {
+    const readRoot = (src: unknown): string => {
+      if (!src || typeof src !== 'object') return ''
+      const o = src as Record<string, unknown>
+      const v = o.root_session ?? o.rootSession
+      return typeof v === 'string' ? v.trim() : ''
+    }
+    // meta 优先（网关信封权威），回退 payload（重放 / 旧网关路径）。
+    return readRoot(meta) || readRoot(payload)
+  }
+
+  function rootBelongsToCurrent(payload: unknown, meta?: unknown): boolean {
+    const root = frameRootSession(payload, meta)
+    return !!root && !!sessionKey.value && root === sessionKey.value
+  }
+
   /**
    * 本轮的流是否已经结算（done / error / 中止）。
    *
@@ -977,7 +1112,10 @@ export function useChatRpcEventHandlers(options: UseChatRpcEventHandlersOptions)
     if (isStaleEpoch(payload)) return
     if (aborted.value) return
     if (bufferPendingStreamEvent('session.event.tool_use_start', payload)) return
-    if (!isCurrentTaskPayload(payload)) return
+    // 子执行会话的工具帧带 root_session=父键：即便 task_id 与当前轮不同，只要根归属
+    // 精确命中本会话就放行，让父轮台账聚合子工具（修复 footer 工具0）。无 root_session
+    // 的陈旧任务帧仍按 issue #344 丢弃。
+    if (!isCurrentTaskPayload(payload) && !rootBelongsToCurrent(payload)) return
     if (!acceptStreamSeq(payload)) return
     stream.resetStreamIdleTimer()
     options.markEnsembleHandoff()
@@ -987,6 +1125,7 @@ export function useChatRpcEventHandlers(options: UseChatRpcEventHandlersOptions)
     // payload.approval 是后端引擎（PermissionMatrix）的**真实裁决**
     // （approved / pending / denied）；原样交给 stream，缺失即不渲染徽章。
     stream.appendToolCall(payload)
+    openBrowserForToolUse(payload)
   }
 
   function handleRpcToolUseDelta(payload: ToolDeltaPayload) {
@@ -1656,8 +1795,17 @@ export function useChatRpcEventHandlers(options: UseChatRpcEventHandlersOptions)
       //    2026-10-29 P1-1）。meta 带着会话键时以它为准，不是本会话就丢弃。
       // ② 没有 meta（旧网关 / 重放路径）时保留原判据：非流式期间到达的 usage 属于
       //    定时任务或其它会话，不计入。
+      // ③ 子执行会话（编队节点 / 子代理）的用量帧 meta.session=子键，但 payload 带
+      //    root_session=父键。根归属精确命中本会话时放行，让父轮台账聚合子用量
+      //    （修复 footer Token—/费用—）。无关会话的帧无匹配 root_session，仍按 ① 丢弃，
+      //    P1-1 跨标签隔离不回归。
       const frameSession = frameSessionKey(payload, meta)
-      if (frameSession && sessionKey.value && frameSession !== sessionKey.value) return
+      if (
+        frameSession
+        && sessionKey.value
+        && frameSession !== sessionKey.value
+        && !rootBelongsToCurrent(payload, meta)
+      ) return
       if (!stream.isStreaming.value) return
       const u = (payload as Record<string, unknown>) || {}
       const input = Number(u.input_tokens ?? u.inputTokens ?? u.prompt_tokens ?? u.promptTokens ?? 0) || 0
@@ -1736,6 +1884,11 @@ export function useChatRpcEventHandlers(options: UseChatRpcEventHandlersOptions)
         ? completedMessage
         : null
       if (completedAssistant && payload?.reason !== 'aborted') {
+        // 第 7 条：引擎在流未收到任何完成标记时给 done 打 `truncated`。
+        // 这里把它落到消息上，由 AssistantMessage 条内明确提示「可能没说完」。
+        if ((payload as { truncated?: unknown } | null)?.truncated === true) {
+          completedAssistant.truncated = true
+        }
         // task.succeeded is a lifecycle-only fallback when the richer done
         // receipt went missing; do not mislabel its task metadata as usage.
         if (!taskSucceededFallback) completedAssistant.usage = doneUsagePayload(donePayload)

@@ -47,6 +47,8 @@ beforeAll(async () => {
 interface MountOpts {
   level?: EffortLevel
   disabled?: boolean
+  /** 传 null 模拟「模型未声明能力契约」，验未声明态的文案。 */
+  capability?: ModelCapabilityContract | null
 }
 
 async function mount(opts: MountOpts = {}) {
@@ -55,21 +57,24 @@ async function mount(opts: MountOpts = {}) {
   const Comp = {
     components: { ChatEffortSlider },
     setup() {
-      return { level: opts.level ?? 'off', disabled: opts.disabled ?? false, capability: FULL_CAPABILITY }
+      return { level: opts.level ?? 'off', disabled: opts.disabled ?? false, capability: opts.capability === undefined ? FULL_CAPABILITY : opts.capability }
     },
-    template: `<ChatEffortSlider :model-value="level" :disabled="disabled" :capability="capability" @update:model-value="onPick" />`,
+    template: `<ChatEffortSlider :model-value="level" :disabled="disabled" :capability="capability" @update:model-value="onPick" @reset-auto="onReset" />`,
     data() {
-      return { events: [] as EffortLevel[] }
+      return { events: [] as EffortLevel[], resets: 0 }
     },
     methods: {
       onPick(level: EffortLevel) {
         ;(this as unknown as { events: EffortLevel[] }).events.push(level)
       },
+      onReset() {
+        ;(this as unknown as { resets: number }).resets += 1
+      },
     },
   }
   app = createApp(Comp)
   app.use(i18n)
-  const vm = app.mount(el) as unknown as { events: EffortLevel[] }
+  const vm = app.mount(el) as unknown as { events: EffortLevel[]; resets: number }
   await nextTick()
   return { el, vm }
 }
@@ -108,6 +113,19 @@ describe('ChatEffortSlider', () => {
     await openPanel(el)
     const labels = [...el.querySelectorAll('.effort-scale__item')].map((n) => n.textContent?.trim())
     expect(labels).toEqual(['关闭', '常规', '深度', '高强度', '极限'])
+  })
+
+  it('「跟随任务」清档入口只在点击时 emit reset-auto，并收起面板', async () => {
+    const { el, vm } = await mount({ level: 'max' })
+    await openPanel(el)
+    const reset = el.querySelector('[data-testid="effort-reset-auto"]') as HTMLButtonElement
+    // 断言真实文案与可用性，而不是「元素存在」：文案取 `chat.effort.followTask`（zh-Hans）。
+    expect(reset.textContent?.trim()).toBe('跟随任务（清除会话档位）')
+    expect(reset.disabled).toBe(false)
+    expect(vm.resets).toBe(0)
+    reset.click()
+    await nextTick()
+    expect(vm.resets).toBe(1)
   })
 
   it('拖动过程中不 emit，松手才吸附到最近档位', async () => {
@@ -212,5 +230,12 @@ describe('ChatEffortSlider', () => {
     expect(thumb.getAttribute('aria-valuemax')).toBe('4')
     expect(thumb.getAttribute('aria-valuenow')).toBe('2')
     expect(thumb.getAttribute('aria-valuetext')).toBe('深度')
+  })
+
+  it('未声明状态：折叠按钮的 title 说明为什么不可选（而不只是「未声明」三个字）', async () => {
+    const { el } = await mount({ capability: null })
+    const title = trigger(el).getAttribute('title') || ''
+    expect(title).toContain('未声明')
+    expect(title).toContain('当前模型尚未声明思考档位')
   })
 })

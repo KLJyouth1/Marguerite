@@ -24,7 +24,10 @@ html, body {
   font-size: var(--fs-md);
   color: var(--text);
   background: var(--bg);
-  line-height: 1.5;
+  /* 正文行高接密度轴（--density-lh：1.38–1.62）。这是四枚密度令牌里唯一
+     作用在文本节奏上的一枚，按主题档位（紧凑→宽松）缩放，不再写死 1.5。
+     组件若需要固定行高（按钮、胶囊、表格数字）自己声明，不受此影响。 */
+  line-height: var(--density-lh);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
@@ -56,7 +59,7 @@ body::before {
 }
 
 a { color: var(--accent); text-decoration: none; }
-a:hover { color: var(--accent-hover); }
+a:hover { color: var(--accent-hover); text-decoration: underline; }
 
 input:not([type="radio"]):not([type="checkbox"]), textarea, select {
   background: var(--bg);
@@ -69,9 +72,18 @@ input:not([type="radio"]):not([type="checkbox"]), textarea, select {
   outline: none;
   transition: border-color var(--transition), box-shadow var(--transition);
 }
-input:not([type="radio"]):not([type="checkbox"]):focus, textarea:focus, select:focus {
+/* Keyboard focus only — a mouse click that merely lands on a field should not
+   paint a focus ring. Text fields still match :focus-visible when clicked,
+   because they accept text input. The forced-colors block at the end of this
+   file keeps a :focus variant for High Contrast. */
+input:not([type="radio"]):not([type="checkbox"]):focus-visible, textarea:focus-visible, select:focus-visible {
   border-color: var(--accent);
   box-shadow: var(--focus-ring);
+}
+/* Disabled fields must read as inert (same token as disabled buttons). */
+input:disabled, textarea:disabled, select:disabled {
+  opacity: var(--state-disabled-opacity);
+  cursor: not-allowed;
 }
 input[type="radio"], input[type="checkbox"] {
   accent-color: var(--accent);
@@ -179,6 +191,48 @@ pre {
   min-width: auto;
 }
 
+/* Compact button — one global definition (was duplicated scoped in four
+   components, while 50+ call sites rendered at full .btn size). Written as
+   `.btn.btn--sm` so the later, always-loaded apple-modern `.btn` padding rule
+   (equal single-class specificity) cannot silently re-inflate it. */
+.btn.btn--sm {
+  padding: var(--sp-1) var(--sp-3);
+  font-size: var(--fs-xs);
+}
+
+/* In-flight button. `aria-busy` is the single source of truth: the spinner is
+   visual only, the label stays readable, and pointer events are swallowed so a
+   second click cannot queue a duplicate request. The animation reuses the
+   ambient 800ms cadence and degrades to a static ring under reduced motion. */
+.btn[aria-busy='true'] {
+  position: relative;
+  cursor: progress;
+  pointer-events: none;
+}
+
+.btn[aria-busy='true']::before {
+  content: '';
+  flex: 0 0 auto;
+  width: 12px;
+  height: 12px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: var(--radius-pill);
+  animation: btn-busy-spin var(--dur-ambient-800) linear infinite;
+}
+
+@keyframes btn-busy-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn[aria-busy='true']::before {
+    animation: none;
+    border-right-color: currentColor;
+    opacity: var(--state-disabled-opacity);
+  }
+}
+
 /* ── Connection pill ─────────────────────────────────────────────────── */
 .conn-pill {
   font-size: var(--fs-xs);
@@ -277,6 +331,24 @@ pre {
   overscroll-behavior: contain;
   transform: translateX(-100%);
   transition: transform var(--dur-base) var(--ease-out);
+}
+
+/* LibTV-style navigation column: the rail owns the space between the brand
+   and the fixed footer, while the conversation ledger is folded behind
+   「全部工具」. This class is intentionally presentational only; route
+   registration and permissions are unchanged. */
+.sidebar--libtv {
+  padding-top: 10px;
+}
+.sidebar--libtv .sidebar-brand {
+  padding: 8px 14px 10px;
+}
+.sidebar--libtv .workspace-rail {
+  padding-left: 12px;
+  padding-right: 12px;
+}
+.sidebar--libtv .sidebar-foot {
+  padding-top: 6px;
 }
 
 /* Docked: fixed in place, pushes main content */
@@ -508,9 +580,10 @@ pre {
 }
 
 .sidebar-brand-mark {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   flex-shrink: 0;
+  object-fit: contain;
 }
 
 .sidebar-brand-text {
@@ -908,7 +981,8 @@ pre {
   background: transparent;
   color: var(--sidebar-text-soft);
   cursor: default;
-  opacity: 0.45;
+  /* 全站禁用态统一 0.75：0.45 叠在浅色侧栏上文字对比度不足 3:1（#18）。 */
+  opacity: var(--state-disabled-opacity);
 }
 
 .sidebar-select-all-btn {
@@ -943,7 +1017,7 @@ pre {
 .sidebar-select-all-btn:disabled {
   background: transparent;
   cursor: default;
-  opacity: 0.45;
+  opacity: var(--state-disabled-opacity);
 }
 
 .sidebar-selection-done-btn {
@@ -1012,6 +1086,10 @@ pre {
      6070) while the rail above it was crushed to 14px. Keeping an explicit
      floor means both regions stay usable and the column scrolls instead. */
   min-height: 160px;
+  /* 审计实测：行容器 scrollWidth 216 / clientWidth 210，横向多出 2px，
+     表现为最右侧一列像素被切。行本身用 padding 做缩进，不能改宽度；
+     在列表层裁掉横向溢出即可（clip 不生成滚动容器，不影响纵向滚动）。 */
+  overflow-x: clip;
   overflow-y: auto;
   padding: 4px 8px 8px;
 }
@@ -2016,6 +2094,23 @@ pre {
   overflow: hidden;
 }
 
+/* 满幅工作区（`.content--stage`，见 `router/chatRoute.ts` 的 `isStageRouteLocation`）：
+   画布类页面的内容就是工作区，阅读页那圈「宽边距 + 居中限宽」只会把画布挤窄
+   （1440×900 下左右各约 65px、底部约 60px）。这里只保留顶栏让位，其余边距交给
+   页面自己。选择器带上 `#app` 是为了盖过皮肤与 a11y 层里 `.content:not(.content--chat)`
+   的同优先级规则；窄屏不动，手机上底部标签栏的让位仍由阅读页规则负责。 */
+@media (min-width: 768px) {
+  #app .app-workspace > .content.content--stage {
+    margin: 54px 0 0;
+    padding: 0;
+  }
+
+  #app .app-workspace > .content.content--stage > * {
+    margin-inline: 0;
+    max-width: none;
+  }
+}
+
 /* 壁纸可见性：用户选了壁纸（`html[data-wallpaper="1"]`），内容面板必须半透明。
    否则 `.content` 的 `--bg-surface` 不透明底会把 body 上的壁纸 100% 盖住 ——
    真机表现为「提示已应用壁纸，但整页看不到任何图」。保留一定不透明度是为了
@@ -2375,11 +2470,12 @@ html[data-surface='conversation-float'] .content {
   }
 }
 
-/* ── 平板（≤820px）：右侧两条浮条隐藏，入口改到顶栏溢出菜单 ────────── */
+/* ── 窄桌面 / 平板（≤1100px）：收起「新增面板」浮条，入口改到顶栏溢出菜单 ──
+   只收「新增面板」。「展开面板」必须保留：1024×550 的右槽是模态抽屉，
+   shell-a11y.css 已为它算好「底栏上方 64px 起」的落点，shell-viewport 守卫
+   也断言它在 1024 可见并可打开。此前把 .rs-toggle 一起隐藏，三条契约同时失效
+   （2026-11-14 审计：1024×550 右槽入口消失，shell-viewport 3 项红）。 */
 @media (max-width: 1100px) {
-  /* 聊天页右侧的两块常驻浮条（展开面板 / 新增面板）在平板与手机上会压住
-     输入框；入口统一收进顶栏溢出菜单与 composer「更多」，桌面 1024+ 不变。 */
-  .rs-toggle,
   .main--chat .wam--rail {
     display: none !important;
   }

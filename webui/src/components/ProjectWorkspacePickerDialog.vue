@@ -52,7 +52,7 @@
                 />
               </span>
               <span class="project-picker__root-copy">
-                <span class="project-picker__root-name">{{ workspace.name }}</span>
+                <span class="project-picker__root-name" :title="workspace.name">{{ workspace.name }}</span>
                 <span
                   class="project-picker__root-path"
                   :title="workspace.path"
@@ -74,6 +74,15 @@
           <footer class="project-picker__footer">
             <button class="btn btn--ghost" @click="closeDialog">
               {{ t('common.cancel') }}
+            </button>
+            <!-- 门禁（allowDefault）必须在这一相位也有出口：全新安装没有"最近打开"，
+                选择器直接落在浏览相位，缺了它用户只能选目录或关窗，排队的发送永远发不出去。 -->
+            <button
+              v-if="allowDefault"
+              class="btn btn--ghost project-picker__action"
+              @click="emit('use-default')"
+            >
+              {{ t('workspaces.closeProjectDraft') }}
             </button>
             <button
               class="btn btn--primary project-picker__choose"
@@ -104,6 +113,13 @@
               {{ t('common.cancel') }}
             </button>
             <!-- 列表 RPC 挂起时仍要有出口：直接去选目录，而不是只能关窗。 -->
+            <button
+              v-if="allowDefault"
+              class="btn btn--ghost project-picker__action"
+              @click="emit('use-default')"
+            >
+              {{ t('workspaces.closeProjectDraft') }}
+            </button>
             <button
               class="btn btn--ghost project-picker__action"
               :disabled="systemPickerBusy"
@@ -146,7 +162,7 @@
                 />
               </span>
               <span class="project-picker__root-copy">
-                <span class="project-picker__root-name">{{ workspace.name }}</span>
+                <span class="project-picker__root-name" :title="workspace.name">{{ workspace.name }}</span>
                 <span
                   class="project-picker__root-path"
                   :title="workspace.path"
@@ -301,6 +317,15 @@
             <button class="btn btn--ghost" @click="closeDialog">
               {{ t('common.cancel') }}
             </button>
+            <!-- 全新安装没有"最近打开"：列表为空时选择器自动落到目录浏览器（浏览器相位），
+                 门禁（allowDefault）必须在这一相位也有出口，否则排队的发送永远发不出去。 -->
+            <button
+              v-if="allowDefault"
+              class="btn btn--ghost project-picker__action"
+              @click="emit('use-default')"
+            >
+              {{ t('workspaces.closeProjectDraft') }}
+            </button>
             <!-- 最近列表读取失败后回落到浏览器：保留一条回到最近列表的重试入口。 -->
             <button
               v-if="recentFailed && !startInBrowser"
@@ -435,8 +460,10 @@ const canChoose = computed(() => {
   return directories.value.some(entry => entry.path === selected)
 })
 
+import { errorDetail } from '@/lib/describeError'
+
 function errorMessage(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause)
+  return errorDetail(cause)
 }
 
 function isAbsoluteLocation(path: string): boolean {

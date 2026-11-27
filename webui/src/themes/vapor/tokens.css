@@ -9,9 +9,12 @@
   --bg-hover: #472d78;
   --text: #f3e9ff;
   --text-muted: #c9b3e8;
-  --text-dim: #9d86c4;
-  --border: #3a2560;
-  --border-strong: #533a82;
+  /* AA 4.5:1 on all four grounds (was #9d86c4 = 4.10:1 on --bg-elevated). */
+  --text-dim: #A690CA;
+  /* #3a2560 与 --bg-elevated(#3a2465) 只差 1.00:1，弹层描边消失；
+     #4A3175 在 elevated 上 1.23:1、surface-2 1.42:1。 */
+  --border: #4A3175;
+  --border-strong: #817496; /* 2026-11-12: 1.83→3.88（surface）/3.01（elevated），WCAG 1.4.11 边界 3:1 */
   --border-focus: #ff6ac1;
   --card: #241540;
   --hairline: #2c1a4d;
@@ -25,7 +28,8 @@
   --danger: #ff6f8f;
   --info: #63e6ff;
   --queued: #c79bff;
-  --syntax-comment: #7c6aa8;
+  /* AA 4.5:1 on --bg-surface (was #7c6aa8 = 3.57:1). */
+  --syntax-comment: #9987C4;
   --syntax-keyword: #ff8fd4;
   --syntax-string: #6bf0c0;
   --syntax-literal: #ffb06b;
@@ -45,4 +49,31 @@
                 0 0 16px color-mix(in srgb, var(--accent-secondary) 40%, transparent);
   --focus-ring-inset: inset 0 0 0 2px color-mix(in srgb, var(--accent) 70%, transparent),
                       inset 0 0 12px color-mix(in srgb, var(--accent-secondary) 30%, transparent);
+}
+
+/* 差异化契约（2026-11-12）：取值表见 differentiation.json。
+   Vaporwave 是「最圆、最松、最绵」的一档：16/20/26/32 圆角 + airy 密度 +
+   460ms 入场，四轴同时拉到最大，构成与 terminal 相反的另一端。 */
+[data-theme="vapor"] {
+  --radius-control: 16px;
+  --radius-card: 20px;
+  --radius-panel: 26px;
+  --radius-modal: 32px;
+  --radius-pill: var(--radius-full);
+  /* 密度：airy 档（+2）。 */
+  --density-pad: 24px;
+  --density-gap: 20px;
+  --density-row: 44px;
+  --density-lh: 1.62;
+  /* 边影：走影（大圆角 + 无描边，卡片像漂浮的色块）。 */
+  --edge-card-border: transparent;
+  --edge-card-shadow: var(--elev-1);
+  /* 动效：soft —— 190/320/460ms，长尾减速。 */
+  --dur-fast: 190ms;
+  --dur-base: 320ms;
+  --dur-enter: 460ms;
+  --ease-standard: cubic-bezier(.22, 1, .36, 1);
+  --accent-area-max: 8;
+  /* 消息级内容件圆角（内容件比结构卡低一档，规则见 differentiation.json → axes.radius.message-cards）。 */
+  --radius-msg: 18px;
 }

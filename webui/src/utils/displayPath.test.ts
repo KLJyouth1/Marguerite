@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatPathForDisplay } from './displayPath'
+import { formatPathForDisplay, pathBasename } from './displayPath'
 
 describe('formatPathForDisplay', () => {
   it('collapses a Windows home directory to ~', () => {
@@ -51,5 +51,18 @@ describe('formatPathForDisplay', () => {
 
   it('returns a non-path string unchanged', () => {
     expect(formatPathForDisplay('Unable to open file')).toBe('Unable to open file')
+  })
+})
+
+describe('pathBasename', () => {
+  it('reads only the last segment on Windows and POSIX paths', () => {
+    expect(pathBasename('D:\\Downloads\\Marguerite')).toBe('Marguerite')
+    expect(pathBasename('/home/alice/work/project')).toBe('project')
+    expect(pathBasename('C:\\Users\\Alice\\Documents\\Work\\')).toBe('Work')
+  })
+
+  it('keeps a bare name and tolerates empty input', () => {
+    expect(pathBasename('Marguerite')).toBe('Marguerite')
+    expect(pathBasename('')).toBe('')
   })
 })

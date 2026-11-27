@@ -2,7 +2,10 @@
   <div
     ref="statusRef"
     class="chat-session-recovery-status"
-    :class="`chat-session-recovery-status--${state}`"
+    :class="[
+      `chat-session-recovery-status--${state}`,
+      { 'chat-session-recovery-status--preview_only': previewOnlyLive },
+    ]"
     :role="isFailure ? 'alert' : 'status'"
     :aria-live="isFailure ? 'assertive' : 'polite'"
     aria-atomic="true"
@@ -34,6 +37,17 @@
     >
       {{ action }}
     </button>
+    <!-- 自动重试耗尽后的第二条出路：这个会话读不回来，但用户还想继续干活。
+         「重试」= 再读一次这条会话；「新开会话」= 换一条能用的会话，语义互斥。 -->
+    <button
+      v-if="showNewChat"
+      type="button"
+      class="chat-session-recovery-status__new btn btn--ghost"
+      data-testid="chat-session-recovery-new-chat"
+      @click="requestNewChat"
+    >
+      {{ t('chat.newChat') }}
+    </button>
   </div>
 </template>
 
@@ -42,22 +56,36 @@ import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Icon from '@/components/Icon.vue'
+import { useOptionalGatewayReadiness } from '@/composables/useGatewayReadiness'
 import type { ChatSessionRecoveryState } from '@/utils/chat/sessionLoadState'
 
 const props = defineProps<{
   state: ChatSessionRecoveryState
+  /**
+   * 自动重试预算已用尽：仍是真失败（不吞错），但文案从「可以重试」改成
+   * 「自动重试已停止」，避免用户盯着一个自己每 1s 重试的界面。
+   */
+  retryExhausted?: boolean
 }>()
 
 const emit = defineEmits<{
   retry: []
+  'new-chat': []
 }>()
 
 const { t } = useI18n()
+const readiness = useOptionalGatewayReadiness()
+const isPreviewOnly = computed(() => readiness?.isPreviewOnly.value === true)
 const statusRef = ref<HTMLElement | null>(null)
+// 只有预览后端时，实时流本来就不存在：这是环境说明，不是需要点「重连」的故障。
+const previewOnlyLive = computed(
+  () => props.state === 'live-degraded' && isPreviewOnly.value,
+)
 const isFailure = computed(() => (
-  props.state === 'history-error' || props.state === 'live-degraded'
+  !previewOnlyLive.value && (props.state === 'history-error' || props.state === 'live-degraded')
 ))
-const isBusy = computed(() => !isFailure.value)
+// 预览后端既不是失败也不是「正在加载」：不要转圈，用信息图标。
+const isBusy = computed(() => !isFailure.value && !previewOnlyLive.value)
 const title = computed(() => {
   switch (props.state) {
     case 'history-loading':
@@ -65,11 +93,13 @@ const title = computed(() => {
     case 'history-retrying':
       return t('chat.retryingSession')
     case 'history-error':
-      return t('chat.loadSessionFailed')
+      return props.retryExhausted
+        ? t('chat.loadSessionFailedStopped')
+        : t('chat.loadSessionFailed')
     case 'live-connecting':
       return t('chat.liveConnecting')
     case 'live-degraded':
-      return t('chat.liveUnavailable')
+      return previewOnlyLive.value ? t('chat.livePreviewOnly') : t('chat.liveUnavailable')
   }
 })
 const description = computed(() => {
@@ -79,11 +109,15 @@ const description = computed(() => {
     case 'history-retrying':
       return t('chat.retryingSessionDescription')
     case 'history-error':
-      return t('chat.loadSessionDescription')
+      return props.retryExhausted
+        ? t('chat.loadSessionDescriptionStopped')
+        : t('chat.loadSessionDescription')
     case 'live-connecting':
       return ''
     case 'live-degraded':
-      return t('chat.liveUnavailableDescription')
+      return previewOnlyLive.value
+        ? t('chat.livePreviewOnlyDescription')
+        : t('chat.liveUnavailableDescription')
   }
 })
 const action = computed(() => (
@@ -98,6 +132,15 @@ function requestRetry() {
     const thread = statusRef.value?.closest('.chat-thread') as HTMLElement | null
     thread?.focus({ preventScroll: true })
   })
+}
+
+/** 只在「历史读取 + 自动重试已耗尽」时出现；live 降级重连不走这条路。 */
+const showNewChat = computed(() => (
+  props.state === 'history-error' && props.retryExhausted === true
+))
+
+function requestNewChat() {
+  emit('new-chat')
 }
 </script>
 
@@ -162,6 +205,12 @@ function requestRetry() {
   padding: 0 var(--sp-2);
 }
 
+.chat-session-recovery-status__new {
+  flex: 0 0 auto;
+  min-height: 26px;
+  padding: 0 var(--sp-2);
+}
+
 @keyframes chat-session-recovery-spin {
   to { transform: rotate(360deg); }
 }
@@ -174,7 +223,11 @@ function requestRetry() {
   }
 
   .chat-session-recovery-status__retry {
-    margin-left: 22px;
+    margin-left: var(--sp-5);
+  }
+
+  .chat-session-recovery-status__new {
+    margin-left: var(--sp-5);
   }
 }
 

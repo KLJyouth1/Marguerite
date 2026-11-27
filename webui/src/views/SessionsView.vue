@@ -63,7 +63,7 @@
           class="hub-filter control-segmented__btn"
           :class="{ 'is-active': filter === chip.id }"
           :aria-pressed="filter === chip.id"
-          @click="filter = chip.id"
+          @click="setFilter(chip.id)"
         >
           {{ t(chip.labelKey) }}
           <span class="sessions-topnav__count" aria-hidden="true">{{ filterCounts[chip.id] }}</span>
@@ -82,19 +82,42 @@
           autocomplete="off"
         />
       </div>
+      <button
+        type="button"
+        class="hub-filter control-segmented__btn sessions-group-toggle"
+        :class="{ 'is-active': groupByProject }"
+        :aria-pressed="groupByProject"
+        :title="t('sessions.group.toggleHint')"
+        @click="groupByProject = !groupByProject"
+      >
+        {{ t('sessions.group.toggle') }}
+      </button>
     </nav>
 
-    <SessionsTaskInput @submit="startTask" />
+    <SessionsTaskInput
+      ref="taskInput"
+      :workspaces="workspaces"
+      :busy="launching"
+      @submit="startTask"
+    />
 
-    <SessionsAttentionStrip
-      v-if="!initialLoading"
-      :approvals-count="pendingApprovals.length"
+    <!-- 0 任务时只留一个空态：此刻「运行中/跨项目/SSH」三行全是零值噪声，
+         会和下面的空态重复表达「这里没有内容」（G3 装饰层、H6 状态表达）。 -->
+    <AgentWindowSummary
+      v-if="!initialLoading && allSessions.length > 0"
       :running-count="runningCount"
       :queued-count="queuedCount"
-      :cost-usd="costUsd"
-      :cost-period="costPeriod"
-      @open-approvals="openBlockedSession"
-      @open-usage="router.push('/usage')"
+      :approval-count="pendingApprovals.length"
+      :cost-text="costText"
+      :project-count="projectCount"
+      :root-count="rootCount"
+      :multi-root-task-count="multiRootTaskCount"
+      :ssh="sshState"
+      :running-filter-active="filter === 'running'"
+      :group-by-project="groupByProject"
+      @filter-running="onSummaryFilterRunning"
+      @toggle-group="onSummaryToggleGroup"
+      @open-ssh="onSummaryOpenSsh"
     />
 
     <section class="hub-list">
@@ -104,9 +127,29 @@
         :on-retry="loadAll"
       />
 
-      <div v-else-if="isLoading && allSessions.length === 0" class="hub-state control-empty">
-        <LoadingSpinner />
-        <p class="control-empty__hint">{{ t('sessions.loading') }}</p>
+      <!-- 首屏骨架（D6）：数据落地前先画出「列表长什么样」。
+           骨架行与真实 .hub-row 同高（44px），列表到位时不发生高度跳变；
+           旋转指示器只能说明「在转」，说明不了「会得到什么」。 -->
+      <div
+        v-else-if="isLoading && allSessions.length === 0"
+        class="hub-state hub-skeleton"
+        role="status"
+        aria-live="polite"
+        aria-busy="true"
+        data-testid="sessions-loading"
+      >
+        <span class="hub-skeleton__hint">{{ t('sessions.loading') }}</span>
+        <ul class="hub-skeleton__list" aria-hidden="true">
+          <li v-for="row in 5" :key="row" class="hub-skeleton__row">
+            <span class="hub-skeleton__dot"></span>
+            <span class="hub-skeleton__icon"></span>
+            <span class="hub-skeleton__body">
+              <span class="hub-skeleton__bar hub-skeleton__bar--title"></span>
+              <span class="hub-skeleton__bar hub-skeleton__bar--sub"></span>
+            </span>
+            <span class="hub-skeleton__chip"></span>
+          </li>
+        </ul>
       </div>
 
       <EmptyState
@@ -114,7 +157,9 @@
         icon="sessions"
         :title="t('sessions.empty.title')"
         :description="t('sessions.empty.body')"
+        :action-label="t('sessions.empty.action')"
         test-id="sessions-empty"
+        @action="focusComposer"
       />
 
       <EmptyState
@@ -156,29 +201,32 @@
 <script setup lang="ts">
 import { computed, onActivated, onDeactivated, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useRpcStore } from '@/stores/rpc'
 import { readAuthToken } from '@/views/chat/read-auth-token'
 import Icon from '@/components/Icon.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ErrorState from '@/components/ErrorState.vue'
-import LoadingSpinner from '@/components/LoadingSpinner.vue'
 import { useConfirm } from '@/composables/useConfirm'
 import { useToasts } from '@/composables/useToasts'
 import { requestUsageSnapshot } from '@/composables/usage/useUsageQuery'
 import type { UsageSnapshot } from '@/types/usage'
 import SessionsTaskInput from '@/components/sessions/SessionsTaskInput.vue'
-import SessionsAttentionStrip from '@/components/sessions/SessionsAttentionStrip.vue'
+import AgentWindowSummary, { type AgentWindowSshState } from '@/components/sessions/AgentWindowSummary.vue'
 import SessionsLedger from '@/components/sessions/SessionsLedger.vue'
 import SessionInspectDrawer from '@/components/sessions/SessionInspectDrawer.vue'
 import {
   arrangeSessionLedger,
+  arrangeSessionLedgerByProject,
   itemKey,
   sessionMatches,
   sessionParentKey,
   useSessions,
   type SessionItem,
 } from '@/composables/useSessions'
+import { useProjectWorkspaces } from '@/composables/useProjectWorkspaces'
+import { readSshProbeMemory } from '@/utils/ssh/probeMemory'
+import { createClientRequestId } from '@/utils/chat/messageIdentity'
 import {
   dispatchLocalSessionsDeleted,
   localSessionResetDetail,
@@ -188,7 +236,7 @@ import {
 } from '@/utils/sessionSync'
 import { sessionAgentIdentity } from '@/components/sessions/sessionDisplay'
 
-type FilterId = 'all' | 'chats' | 'automations' | 'channels'
+type FilterId = 'all' | 'running' | 'chats' | 'automations' | 'channels'
 
 interface AgentsListResponse {
   agents?: Array<{ id?: string; name?: string }>
@@ -203,12 +251,13 @@ interface DeleteResponse {
 
 const FILTER_CHIPS: Array<{ id: FilterId; labelKey: string }> = [
   { id: 'all', labelKey: 'sessions.filter.all' },
+  { id: 'running', labelKey: 'sessions.filter.running' },
   { id: 'chats', labelKey: 'sessions.filter.chats' },
   { id: 'automations', labelKey: 'sessions.filter.automations' },
   { id: 'channels', labelKey: 'sessions.filter.channels' },
 ]
 
-const FILTER_KINDS: Record<Exclude<FilterId, 'all'>, string> = {
+const FILTER_KINDS: Record<Exclude<FilterId, 'all' | 'running'>, string> = {
   chats: 'chat',
   automations: 'cron',
   channels: 'channel',
@@ -220,9 +269,48 @@ const SESSIONS_VIEW_SYNC_SOURCE = 'sessions-view'
 
 const { t } = useI18n()
 const router = useRouter()
+const route = useRoute()
 const rpc = useRpcStore()
 const { confirm } = useConfirm()
 const { sessionsList, allSessions, isLoading, sessionListError, loadSessions } = useSessions()
+const {
+  workspaces,
+  loadWorkspaces,
+  openWorkspace,
+  hasLoaded: workspacesLoaded,
+  error: workspacesError,
+} = useProjectWorkspaces()
+
+/**
+ * 总览分组：默认按项目/目录分组 —— 这正是「一个窗口看全部项目」的核心，
+ * 关掉后退回按时间平铺（保留老行为，方便按最近活动扫列表）。
+ */
+const groupByProject = ref(true)
+const GROUP_STORAGE_KEY = 'marguerite.sessions.groupByProject'
+try {
+  const storedGroup = sessionStorage.getItem(GROUP_STORAGE_KEY)
+  if (storedGroup === '0') groupByProject.value = false
+} catch (err) {
+  // 存储不可用：保持默认分组，不影响数据。
+  console.warn('[SessionsView] 读取分组偏好失败，使用默认分组', err)
+}
+watch(groupByProject, value => {
+  try {
+    sessionStorage.setItem(GROUP_STORAGE_KEY, value ? '1' : '0')
+  } catch (err) {
+    // 与筛选条件同一策略：写不进去也不阻断。
+    console.warn('[SessionsView] 写入分组偏好失败', err)
+  }
+}, { flush: 'sync' })
+
+/** 发起任务中：只用于禁用表单，不用来伪造行状态。 */
+const launching = ref(false)
+
+/** 空态 CTA 的落点：复用页面唯一的任务输入框，不再造第二个入口。 */
+const taskInput = ref<InstanceType<typeof SessionsTaskInput> | null>(null)
+function focusComposer(): void {
+  taskInput.value?.focus()
+}
 
 /**
  * 首屏「还没有任何会话数据、正在拉列表」的窗口期。
@@ -232,6 +320,73 @@ const { sessionsList, allSessions, isLoading, sessionListError, loadSessions } =
  * 这个窗口期不显示摘要，等列表落地后再给结论。
  */
 const initialLoading = computed(() => isLoading.value && allSessions.value.length === 0)
+
+// ── Agent 窗口摘要（跨项目 / 多目录 / SSH）─────────────────────────────
+// 三行都读真实来源；读不到就是 null（渲染「不可用」），不用 0 冒充。
+const projectCount = computed<number | null>(() => {
+  if (!rpc.canManageProjectWorkspaces) return null
+  if (workspacesError.value) return null
+  return workspacesLoaded.value ? workspaces.value.length : null
+})
+
+const multiRootTaskCount = computed<number | null>(() => {
+  if (initialLoading.value || sessionListError.value) return null
+  return allSessions.value.filter(item => (item.projectPaths?.length || 0) > 1).length
+})
+
+/** 所有会话实际绑定的根目录（去重、去尾部分隔符）；没有会话绑定目录时是真实的 0。 */
+const rootCount = computed<number | null>(() => {
+  if (initialLoading.value || sessionListError.value) return null
+  const roots = new Set<string>()
+  for (const item of allSessions.value) {
+    for (const path of item.projectPaths || []) {
+      const normalized = path.replace(/[\\/]+$/, '')
+      if (normalized) roots.add(normalized)
+    }
+  }
+  return roots.size
+})
+
+const costText = computed<string | null>(() => {
+  if (costUsd.value == null) return null
+  return t(
+    costPeriod.value === 'today' ? 'sessions.agentWindow.costToday' : 'sessions.agentWindow.costTotal',
+    { amount: `$${costUsd.value.toFixed(2)}` },
+  )
+})
+
+const sshState = ref<AgentWindowSshState | null>(null)
+
+/**
+ * SSH 行只读「台账里登记了几台 + 本地记忆里最近探测结果」，不自动发起远端连接：
+ * `collab.ssh.probe` 会走审批门，页面加载时探测等于偷偷跑远端命令。
+ */
+async function refreshSsh() {
+  if (!rpc.isLocalOwner || !rpc.supportsMethod('collab.ssh.list')) {
+    sshState.value = { status: 'unavailable', hosts: 0, probed: 0, ok: 0 }
+    return
+  }
+  try {
+    const response = await rpc.call<{ ok?: boolean; entries?: Array<{ name?: string }> }>('collab.ssh.list')
+    if (response?.ok === false) {
+      sshState.value = { status: 'unavailable', hosts: 0, probed: 0, ok: 0 }
+      return
+    }
+    const entries = response?.entries || []
+    const memory = readSshProbeMemory()
+    let probed = 0
+    let ok = 0
+    for (const entry of entries) {
+      const record = memory[String(entry?.name || '')]
+      if (!record) continue
+      probed += 1
+      if (record.ok) ok += 1
+    }
+    sshState.value = { status: 'ready', hosts: entries.length, probed, ok }
+  } catch {
+    sshState.value = { status: 'unavailable', hosts: 0, probed: 0, ok: 0 }
+  }
+}
 
 const filter = ref<FilterId>('all')
 const search = ref('')
@@ -260,6 +415,39 @@ watch([filter, search], () => {
     }
   }
 }, { flush: 'sync' })
+
+/**
+ * 筛选切换：`running` 同时写进 URL（`?filter=running`），
+ * 这样顶栏「N 个运行中」跳过来就能直接落到运行中列表，也便于分享/回退。
+ */
+function setFilter(next: FilterId) {
+  filter.value = next
+  const query = { ...route.query }
+  if (next === 'running') query.filter = 'running'
+  else delete query.filter
+  void router.replace({ query })
+}
+
+/** 从 URL 恢复 running 筛选（顶栏跳转 / 浏览器前进后退 / 激活缓存页）。 */
+function applyFilterFromRoute() {
+  const queryFilter = Array.isArray(route.query.filter) ? route.query.filter[0] : route.query.filter
+  if (queryFilter === 'running') filter.value = 'running'
+  else if (filter.value === 'running') filter.value = 'all'
+}
+
+function onSummaryFilterRunning() {
+  setFilter(filter.value === 'running' ? 'all' : 'running')
+}
+
+function onSummaryToggleGroup() {
+  groupByProject.value = !groupByProject.value
+}
+
+function onSummaryOpenSsh() {
+  void router.push('/ssh-collab')
+}
+
+watch(() => route.query.filter, applyFilterFromRoute)
 
 // ── 会话可移植性（导出 / 分享 / 导入）──────────────────────────────
 // 导出走 Rust `sessions.export`（行级无损）；分享生成 Markdown 并复制；
@@ -424,6 +612,7 @@ function matchesKind(item: SessionItem, kind: string | null, byKey: Map<string, 
 
 function matchesFilter(item: SessionItem, byKey: Map<string, SessionItem>): boolean {
   if (filter.value === 'all') return true
+  if (filter.value === 'running') return item.runStatus === 'running'
   return matchesKind(item, FILTER_KINDS[filter.value], byKey)
 }
 
@@ -432,11 +621,13 @@ const filterCounts = computed<Record<FilterId, number>>(() => {
   const byKey = new Map(allSessions.value.map(item => [item.key, item]))
   const counts: Record<FilterId, number> = {
     all: allSessions.value.length,
+    running: 0,
     chats: 0,
     automations: 0,
     channels: 0,
   }
   for (const item of allSessions.value) {
+    if (item.runStatus === 'running') counts.running += 1
     for (const id of ['chats', 'automations', 'channels'] as const) {
       if (matchesKind(item, FILTER_KINDS[id], byKey)) counts[id] += 1
     }
@@ -449,7 +640,11 @@ const ledgerEntries = computed(() => {
   const byKey = new Map(allSessions.value.map(item => [item.key, item]))
   const visible = allSessions.value.filter(item =>
     matchesFilter(item, byKey) && (!query || sessionMatches(item, query)))
-  return arrangeSessionLedger(visible)
+  if (!groupByProject.value) return arrangeSessionLedger(visible)
+  return arrangeSessionLedgerByProject(
+    visible,
+    workspaces.value.map(workspace => ({ id: workspace.id, name: workspace.name, path: workspace.path })),
+  )
 })
 
 // The inspected row tracks the live session list by key so status flips keep
@@ -549,6 +744,9 @@ function loadAll() {
   void loadAgents()
   void refreshApprovals()
   void refreshCost()
+  void refreshSsh()
+  // 项目清单失败不能拖垮会话列表：分组会退回「未注册目录」桶，UI 仍可用。
+  void loadWorkspaces().catch(() => {})
 }
 
 const refreshing = ref(false)
@@ -559,7 +757,7 @@ async function refresh() {
   if (refreshing.value) return
   refreshing.value = true
   try {
-    await Promise.all([loadSessions(), loadAgents(), refreshApprovals(), refreshCost()])
+    await Promise.all([loadSessions(), loadAgents(), refreshApprovals(), refreshCost(), refreshSsh(), loadWorkspaces().catch(() => [])])
   } finally {
     refreshing.value = false
   }
@@ -602,14 +800,66 @@ function handleApprovalPush() {
 // Actions
 // ---------------------------------------------------------------------------
 
-function startTask(text: string) {
-  router.push({
-    path: '/chat/new',
-    query: { agent: 'main' },
-    // autosend asks the draft to fire the prefill in one step, so "Start task"
-    // actually starts the task instead of dropping the operator at the composer.
-    state: { prefill: text, autosend: true },
-  }).catch(() => {})
+/**
+ * 「开始任务」：
+ * - 未选目录 → 保持原行为（跳到新对话，由对话页决定工作区）；
+ * - 选了目录 → 注册项目 → 建任务会话（绑定目录）→ `chat.send` 真正开跑。
+ *
+ * 三步都失败可见：注册失败只降级（目录仍绑到会话台账，`chat.send` 会按台账
+ * 回退解析工作区），建会话/发送失败则直接弹错误，绝不把空会话说成「已开始」。
+ */
+async function startTask(text: string, path: string) {
+  if (!path) {
+    router.push({
+      path: '/chat/new',
+      query: { agent: 'main' },
+      // autosend asks the draft to fire the prefill in one step, so "Start task"
+      // actually starts the task instead of dropping the operator at the composer.
+      state: { prefill: text, autosend: true },
+    }).catch((err) => {
+      console.warn('[SessionsView] 启动预填任务失败', err)
+    })
+    return
+  }
+  if (launching.value) return
+  launching.value = true
+  let workspaceId = ''
+  try {
+    try {
+      const workspace = await openWorkspace(path)
+      workspaceId = workspace?.id || ''
+      if (!workspaceId) {
+        pushToast(t('sessions.launch.registerFallback'), { tone: 'warn' })
+      }
+    } catch (error) {
+      // 非桌面宿主/无项目权限时不阻断：会话仍按 projectPath 绑定目录。
+      console.warn('[sessions-view] 目录注册失败，按目录直接发起', error)
+      pushToast(t('sessions.launch.registerFallback'), { tone: 'warn' })
+    }
+    const title = text.length > 60 ? `${text.slice(0, 60)}…` : text
+    const created = await rpc.call<{ ok?: boolean; session?: string; error?: string }>(
+      'taskBall.createTask',
+      { title, projectPath: path },
+    )
+    const sessionKey = String(created?.session || '').trim()
+    if (created?.ok === false || !sessionKey) {
+      throw new Error(created?.error || 'taskBall.createTask returned no session')
+    }
+    const sent = await rpc.call<{ ok?: boolean; error?: string }>('chat.send', {
+      sessionKey,
+      message: text,
+      clientRequestId: createClientRequestId(),
+      queueMode: 'followup',
+      ...(workspaceId ? { workspaceId } : {}),
+    })
+    if (sent?.ok === false) throw new Error(sent.error || 'chat.send failed')
+    pushToast(t('sessions.launch.started', { title }), { tone: 'ok' })
+    router.push({ path: '/chat', query: { session: sessionKey } }).catch(() => {})
+  } catch (error) {
+    pushToast(t('sessions.launch.failed', { error: ioError(error) }), { tone: 'danger' })
+  } finally {
+    launching.value = false
+  }
 }
 
 // Row click opens the inspect drawer; navigation moved to the drawer's
@@ -633,17 +883,8 @@ function onInspectAborted() {
   void loadSessions()
 }
 
-function openBlockedSession() {
-  const key = pendingApprovals.value.find(Boolean)
-  if (key) {
-    router.push({ path: '/chat', query: { session: key } })
-  }
-  // No session-attached pending approval: nothing to open. Approvals resolve
-  // inline in chat, so there is no standalone queue page to fall back to.
-}
-
 function clearFilters() {
-  filter.value = 'all'
+  setFilter('all')
   search.value = ''
 }
 
@@ -703,6 +944,7 @@ function teardownLive() {
 }
 
 onActivated(() => {
+  applyFilterFromRoute()
   loadAll()
   window.removeEventListener(LOCAL_SESSIONS_DELETED_EVENT, handleLocalSessionsDeleted)
   window.addEventListener(LOCAL_SESSIONS_DELETED_EVENT, handleLocalSessionsDeleted)
@@ -734,18 +976,20 @@ onUnmounted(teardownLive)
   align-items: flex-start;
 }
 
-.sessions-stage .control-stage__title {
-  font-size: clamp(1.75rem, 1.6rem + 0.35vw, 2rem);
-  letter-spacing: -0.035em;
-  line-height: 1.1;
-}
-
-.sessions-stage .control-stage__subtitle {
-  margin-top: 7px;
-}
+/* 任务记录页此前单独把 H1 压到 30.64px（与其它页 37.36px 并存），属于
+   同一角色多种尺寸。尺寸统一走 .control-stage__title（A1/#1）。 */
 
 .sessions-io__file {
   display: none;
+}
+
+/* 分组开关与筛选 chip 同高同形，避免在筛选栏里出现第三个视觉体系。 */
+.sessions-group-toggle {
+  flex-shrink: 0;
+  margin-left: auto;
+  min-height: 32px;
+  padding-inline: var(--sp-3);
+  white-space: nowrap;
 }
 
 .sessions-refresh {
@@ -769,6 +1013,124 @@ onUnmounted(teardownLive)
 
 .hub-state {
   min-height: 240px;
+}
+
+/* 骨架行与真实 .hub-row__main 对齐：44px 高、同样的左起内边距与列间距。
+   这样「加载中 → 有数据」只换内容，不换版式。 */
+.hub-skeleton {
+  display: block;
+  min-height: 0;
+}
+
+.hub-skeleton__hint {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* 与真实 .hub-ledger 同一套扁平语言：没有外层卡片，只有细线行分隔，
+   所以「加载中 → 有数据」时不会凭空出现一个卡片轮廓。 */
+.hub-skeleton__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+}
+
+.hub-skeleton__row {
+  align-items: center;
+  display: flex;
+  gap: var(--sp-2);
+  min-height: 44px;
+  padding: 4px var(--sp-2) 4px var(--sp-4);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+}
+
+.hub-skeleton__row:last-child {
+  border-bottom: none;
+}
+
+.hub-skeleton__dot,
+.hub-skeleton__icon,
+.hub-skeleton__bar,
+.hub-skeleton__chip {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  border-radius: var(--radius-pill);
+  animation: hub-skeleton-pulse var(--dur-pulse) var(--ease-standard) infinite;
+}
+
+.hub-skeleton__dot {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+}
+
+.hub-skeleton__icon {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--radius-control);
+}
+
+.hub-skeleton__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+/* 两条占位条宽度不一致：等宽会读成「表格线」而不是「一段标题 + 一行说明」。 */
+.hub-skeleton__bar {
+  height: 10px;
+}
+
+.hub-skeleton__bar--title {
+  width: 38%;
+  min-width: 6rem;
+}
+
+.hub-skeleton__bar--sub {
+  width: 22%;
+  min-width: 4rem;
+  height: 8px;
+}
+
+.hub-skeleton__chip {
+  flex: 0 0 auto;
+  width: 4.5rem;
+  height: 20px;
+  border-radius: var(--radius-pill);
+}
+
+@keyframes hub-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hub-skeleton__dot,
+  .hub-skeleton__icon,
+  .hub-skeleton__bar,
+  .hub-skeleton__chip {
+    animation: none;
+  }
 }
 
 .hub-state--empty {
@@ -829,6 +1191,8 @@ onUnmounted(teardownLive)
   border-radius: var(--radius-md);
   display: flex;
   gap: var(--sp-2);
+  /* 固定 32px 与筛选条/分组切换同基线；min-height 会被行内 stretch 拉回 40px。 */
+  height: 32px;
   min-width: 200px;
   padding: 0 var(--sp-3);
 }
@@ -844,8 +1208,9 @@ onUnmounted(teardownLive)
   border: none;
   color: var(--text);
   font-size: var(--fs-sm);
+  min-height: 30px;
   outline: none;
-  padding: var(--sp-2) 0;
+  padding: 0;
   width: 100%;
 }
 
@@ -862,6 +1227,23 @@ onUnmounted(teardownLive)
   .sessions-topnav__bar {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  /* 390 实测：5 个筛选 chip 单行放不下，第 4 个被裁一半且没有滚动提示。
+     3 列网格排成 3+2，比 flex 换行后的"最后一行孤零零一个"更整齐。 */
+  .hub-filters {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .hub-filter.control-segmented__btn {
+    justify-content: center;
+  }
+
+  .hub-search {
+    min-width: 0;
+    width: 100%;
   }
 
   .hub-state--empty {

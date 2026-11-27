@@ -76,10 +76,10 @@ function artifactId(artifact: ArtifactPayload): string {
   return String(artifact?.id || '')
 }
 
+import { errorDetail } from '@/lib/describeError'
+
 function errorMessage(err: unknown): string {
-  if (err instanceof Error && err.message) return err.message
-  if (typeof err === 'string' && err) return err
-  return '未知错误'
+  return errorDetail(err) || '未知错误'
 }
 
 function ok(method: ArtifactActionTransport): ArtifactActionResult {

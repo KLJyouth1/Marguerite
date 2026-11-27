@@ -905,6 +905,9 @@ export function useChatStream(options: UseChatStreamOptions) {
       if (resultApproval) tc.approval = resultApproval
       tc.result = content
       tc.resultPreview = truncateToolPreview(content, 200)
+      if (payload.metadata && typeof payload.metadata === 'object') {
+        tc.metadata = payload.metadata as Record<string, unknown>
+      }
 
       const timing = toolTimes.value.get(tc.toolId)
       if (timing && !timing.endedAt) timing.endedAt = Date.now()
@@ -913,7 +916,7 @@ export function useChatStream(options: UseChatStreamOptions) {
       // created by the fold here without a clock; the result frame carries the
       // same payload input legacy used so a result-only fold call seeds it.
       if (useReducer.value) {
-        appendFrame({ kind: 'tool-result', toolId: tc.toolId, name: tc.name, result: content, isError: tc.isError, input, at: Date.now() })
+        appendFrame({ kind: 'tool-result', toolId: tc.toolId, name: tc.name, result: content, isError: tc.isError, input, at: Date.now(), metadata: tc.metadata })
       }
 
       const stillRunning = streamToolCalls.value.find(t => t.isRunning)
@@ -954,6 +957,8 @@ export function useChatStream(options: UseChatStreamOptions) {
       is_error: tc.isError,
       isError: tc.isError,
       execution_status: tc.status ? { status: tc.status } : undefined,
+      // 快照会原样进入渲染时间线与历史消息；丢字段等于前端监管卡永久看不到截图。
+      metadata: tc.metadata,
     }
   }
 

@@ -68,6 +68,34 @@ const visible = computed(() =>
   && elapsedMs.value >= SHOW_AFTER_MS,
 )
 
+/**
+ * 凭据探针：`/api/health` 是公开端点，它返回 200 只证明「进程活着」，
+ * 不证明「这一页有凭据」。真机上两者会撕裂：health 200、REST 全 401，
+ * banner 于是报「握手超时」或「网关没运行」，用户重启网关永远修不好。
+ * 这里用一个受保护端点（`/api/approvals`，实测无 token 401 / 带 token 200）
+ * 把「没凭据」单独识别出来。只在 RPC 尚未连上时探，正常路径零额外请求。
+ */
+async function probeCredential(): Promise<'unauthorized' | 'ok' | 'unknown'> {
+  if (typeof fetch !== 'function') return 'unknown'
+  const controller = typeof AbortController === 'function' ? new AbortController() : null
+  const timer = controller ? setTimeout(() => controller.abort(), 1_200) : null
+  try {
+    const response = await fetch('/api/approvals', {
+      cache: 'no-store',
+      ...(controller ? { signal: controller.signal } : {}),
+    })
+    if (response.status === 401 || response.status === 403) return 'unauthorized'
+    if (response.ok) return 'ok'
+    return 'unknown'
+  } catch (err) {
+    // 探不通不构成「没凭据」的证据：交给 health 与握手分支判定，但留痕。
+    console.warn('[gateway] 凭据探针失败，按未知处理（交给 health/握手分支判定）', err)
+    return 'unknown'
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+}
+
 async function probeHealth(): Promise<void> {
   if (typeof fetch !== 'function') {
     health.value = 'unreachable'
@@ -81,7 +109,9 @@ async function probeHealth(): Promise<void> {
       ...(controller ? { signal: controller.signal } : {}),
     })
     if (!response.ok) {
-      health.value = 'unreachable'
+      // 401/403 说明网关在跑、只是不认这份凭据。必须与「不可达」分开，
+      // 否则 banner 会劝用户去重启一个本来活着的进程。
+      health.value = response.status === 401 || response.status === 403 ? 'unauthorized' : 'unreachable'
       gatewayVersion.value = null
       return
     }
@@ -89,6 +119,11 @@ async function probeHealth(): Promise<void> {
     if (payload?.status === 'ok') {
       health.value = 'ok'
       gatewayVersion.value = typeof payload.version === 'string' ? payload.version : null
+      // health 可达但 RPC 没连上：再探一次凭据，把「没带 token」从「握手超时」里分离出来。
+      if (rpc.state !== 'connected') {
+        const credential = await probeCredential()
+        if (credential === 'unauthorized') health.value = 'unauthorized'
+      }
     } else {
       health.value = 'unreachable'
       gatewayVersion.value = null

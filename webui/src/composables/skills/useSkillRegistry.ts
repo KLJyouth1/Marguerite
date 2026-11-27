@@ -2,6 +2,7 @@ import { ref, type Ref } from 'vue'
 import i18n from '@/i18n'
 import type { useRpcStore } from '@/stores/rpc'
 import { useToasts } from '@/composables/useToasts'
+import { errorDetail, errorSummary } from '@/lib/describeError'
 import type { RegistryResult, SkillDependencyInstallOutcome } from '@/types/skills'
 
 interface RegistrySearchData {
@@ -56,7 +57,7 @@ export function useSkillRegistry(
       const data = await rpc.call<RegistrySearchData>('skills.search', { query: registryQuery.value.trim(), limit: 20 })
       registryResults.value = data.results || []
     } catch (err) {
-      pushToast(t('cronSkills.registry.toastSearchFailed', { error: (err as Error).message }), { tone: 'danger' })
+      pushToast(t('cronSkills.registry.toastSearchFailed', { error: errorSummary(err) }), { tone: 'danger' })
     } finally {
       registryLoading.value = false
     }
@@ -98,7 +99,7 @@ export function useSkillRegistry(
         pushToast(res.message || t('cronSkills.registry.installFailed'), { tone: 'danger' })
       }
     } catch (err) {
-      pushToast((err as Error).message, { tone: 'danger' })
+      pushToast(errorSummary(err), { tone: 'danger' })
     } finally {
       installingId.value = null
     }
@@ -139,8 +140,8 @@ export function useSkillRegistry(
       pushToast(res.message || t('cronSkills.registry.installFailed'), { tone: 'danger' })
       return failed(res.message || '')
     } catch (err) {
-      pushToast((err as Error).message, { tone: 'danger' })
-      return failed((err as Error).message)
+      pushToast(errorSummary(err), { tone: 'danger' })
+      return failed(errorDetail(err))
     } finally {
       installingDepsId.value = null
     }
@@ -159,7 +160,7 @@ export function useSkillRegistry(
       pushToast(res.message || t('cronSkills.registry.uninstallFailed'), { tone: 'danger' })
       return false
     } catch (err) {
-      pushToast((err as Error).message, { tone: 'danger' })
+      pushToast(errorSummary(err), { tone: 'danger' })
       return false
     } finally {
       uninstallingName.value = null

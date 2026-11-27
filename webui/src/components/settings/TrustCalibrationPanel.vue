@@ -253,5 +253,4 @@ onMounted(refresh)
 .trust-level--high { background: color-mix(in srgb, var(--accent) 20%, var(--bg-surface)); color: var(--accent); }
 .trust-level--medium { background: color-mix(in srgb, var(--warn) 18%, var(--bg-surface)); color: var(--warn); }
 .trust-level--low { background: color-mix(in srgb, var(--info) 18%, var(--bg-surface)); color: var(--info); }
-.btn--sm { padding: 2px var(--sp-2); }
 </style>

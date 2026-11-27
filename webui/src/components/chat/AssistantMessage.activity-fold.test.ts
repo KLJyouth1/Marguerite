@@ -244,8 +244,11 @@ describe('AssistantMessage activity disclosure', () => {
     }), true)
     await nextTick()
 
+    // 文案来源是 `chat.activity.lifecycle.settled`（en：`Turn ended`）。
+    // 0.2.23 整树提交把该值从 `Completed` 改成 `Turn ended`（六语言同步），
+    // 这两处断言当时漏改；这里断言的是「同一状态渲染出了文案」，不是某个措辞。
     expect(el.querySelector('[data-testid="turn-outcome-completed"]')?.textContent)
-      .toContain('Completed')
+      .toContain('Turn ended')
   })
 
   it('keeps the canonical answer outside activity and hides failed tool content', async () => {
@@ -289,7 +292,7 @@ describe('AssistantMessage activity disclosure', () => {
 
     const summary = el.querySelector('.assistant-activity__summary')
     expect(summary?.getAttribute('aria-expanded')).toBe('false')
-    expect(summary?.textContent).toContain('Completed · 7s')
+    expect(summary?.textContent).toContain('Turn ended · 7s')
     expect(summary?.textContent).not.toContain('item')
     expect(el.querySelector('.assistant-activity__detail')?.textContent).toContain('1 web action')
     expect(summary?.textContent).not.toContain('Activity ·')
@@ -602,7 +605,7 @@ describe('AssistantMessage activity disclosure', () => {
     await nextTick()
 
     expect(el.querySelector('.assistant-activity__summary')?.textContent)
-      .toBe('Completed')
+      .toBe('Turn ended')
   })
 
   it('uses an exact local duration when the live status snapshot provides one', async () => {
@@ -617,7 +620,7 @@ describe('AssistantMessage activity disclosure', () => {
     await nextTick()
 
     expect(el.querySelector('.assistant-activity__summary')?.textContent)
-      .toContain('Completed · 21s')
+      .toContain('Turn ended · 21s')
     expect(el.querySelector('.assistant-activity__detail')?.textContent).toContain('Worked for 21s')
   })
 
@@ -660,7 +663,7 @@ describe('AssistantMessage activity disclosure', () => {
     await nextTick()
 
     expect(el.querySelector('.assistant-activity__label')?.textContent)
-      .toBe('Completed · 21s')
+      .toBe('Turn ended · 21s')
     // The expanded detail preserves the exact footprint and elapsed metadata.
     expect(el.querySelector('.assistant-activity__label')?.textContent)
       .not.toContain('item')

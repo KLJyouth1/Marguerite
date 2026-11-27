@@ -18,6 +18,7 @@
         :meta="meta"
         :status-dot-class="skillStatusDotClass(skill)"
         :status-dot-title="skillStatusDotTitle(skill)"
+        :recommended="isRecommended?.(skill.name) === true"
         @open="emit('open', skill)"
       />
     </div>
@@ -39,6 +40,8 @@ defineProps<{
   skills: Skill[]
   groupClass?: string
   meta?: boolean
+  /** 判定某个技能是否属于推荐梯队；不传则卡片上不显示推荐标识。 */
+  isRecommended?: (name: string) => boolean
 }>()
 
 const emit = defineEmits<{

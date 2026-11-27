@@ -128,7 +128,7 @@
 
       <div class="pet-actions">
         <button class="btn btn--primary" :disabled="busy" @click="onPet"><Icon name="sparkles" :size="16" /><span>{{ t('petView.actions.pet') }}</span></button>
-        <button class="btn btn--secondary" :disabled="busy" @click="onFeed"><Icon name="plus" :size="16" /><span>{{ t('petView.actions.feed') }}</span></button>
+        <button class="btn" :disabled="busy" @click="onFeed"><Icon name="plus" :size="16" /><span>{{ t('petView.actions.feed') }}</span></button>
       </div>
       <div class="pet-hint">{{ t('petView.hint') }}</div>
     </section>
@@ -736,7 +736,7 @@ watch(() => skin.value.id, () => {
 .pet-skin-card__preview img { object-fit: contain; }
 .pet-skin-card__name { font-size: var(--fs-xs); color: var(--text); text-align: center; }
 
-.pet-card { margin-top: 14px; padding: 18px; background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); text-align: center; }
+.pet-card { margin-top: 14px; padding: var(--sp-4); background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); text-align: center; }
 .fairy-canvas { max-width: 100%; border-radius: var(--radius-md); background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--accent) 12%, var(--bg)), var(--bg)); }
 .pet3d-stage { position: relative; width: 100%; height: 380px; border-radius: var(--radius-md); background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--accent) 14%, var(--bg)), var(--bg)); overflow: hidden; }
 /* 矮窗口（如 1024×680 安装版）：压缩区块间距与舞台高度，保证不滚动就能看到桌宠本体 */

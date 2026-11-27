@@ -14,7 +14,7 @@
       <div class="doctor-status" role="status">
         <Icon :name="statusGlyphIcon" :size="15" aria-hidden="true" />
         <strong class="doctor-status__word">{{ statusLabelText }}</strong>
-        <span v-if="report?.summary" class="doctor-status__summary">{{ report.summary }}</span>
+        <span v-if="summaryText" class="doctor-status__summary">{{ summaryText }}</span>
       </div>
       <div class="doctor-controls__actions">
         <button type="button" class="btn" :disabled="busy" @click="void load(false)">
@@ -159,6 +159,21 @@ const statusLabelText = computed(() => {
   if (loading.value) return t('sessions.overview.checking')
   if (error.value) return t('sessions.overview.statusLabel.unavailable')
   return statusLabel(report.value?.status || 'unknown', report.value?.ready)
+})
+
+/**
+ * 网关的 `summary` 是英文串（"1 action required, 3 degraded checks"），中文界面里很刺眼。
+ * 这里不直接展示它，而是按 findings 的真实分组计数拼一句本地化摘要。
+ */
+const summaryText = computed(() => {
+  const counts = { action: 0, degraded: 0, optional: 0, ready: 0 }
+  for (const finding of report.value?.findings || []) counts[findingGroupKind(finding)] += 1
+  if (!counts.action && !counts.degraded && !counts.ready) return ''
+  const parts: string[] = []
+  if (counts.action) parts.push(`${t('sessions.overview.statusLabel.actionRequired')} ${counts.action}`)
+  if (counts.degraded) parts.push(`${t('sessions.overview.statusLabel.degraded')} ${counts.degraded}`)
+  if (counts.ready) parts.push(`${t('sessions.overview.statusLabel.ready')} ${counts.ready}`)
+  return parts.join(' · ')
 })
 
 const groupedFindings = computed<FindingGroup[]>(() => {

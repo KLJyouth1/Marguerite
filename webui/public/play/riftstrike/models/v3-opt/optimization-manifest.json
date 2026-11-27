@@ -1,0 +1,391 @@
+{
+  "schema": "riftstrike.model-optimization/v1",
+  "blender_version": "5.2.2 LTS",
+  "source": "D:\\Downloads\\裂隙行动\\public\\models\\v3",
+  "output": "D:\\Downloads\\裂隙行动\\public\\models\\v3-opt",
+  "generated_at": "2026-11-21T11:14:26+0800",
+  "files": [
+    {
+      "file": "bow_huntwind.glb",
+      "source_bytes": 144684,
+      "output_bytes": 144684,
+      "saved_bytes": 0,
+      "saved_percent": 0,
+      "triangles_before": 3468,
+      "triangles_after": 3468,
+      "textures_scaled": 0,
+      "decimated_objects": 0,
+      "skinned_skipped": 0,
+      "kept_original": true,
+      "validation": {
+        "valid": true,
+        "meshes": 22,
+        "armatures": 0,
+        "actions": 0,
+        "triangles": 3468
+      },
+      "elapsed_seconds": 0.27
+    },
+    {
+      "file": "bow_skypierce.glb",
+      "source_bytes": 144668,
+      "output_bytes": 144668,
+      "saved_bytes": 0,
+      "saved_percent": 0,
+      "triangles_before": 3468,
+      "triangles_after": 3468,
+      "textures_scaled": 0,
+      "decimated_objects": 0,
+      "skinned_skipped": 0,
+      "kept_original": true,
+      "validation": {
+        "valid": true,
+        "meshes": 22,
+        "armatures": 0,
+        "actions": 0,
+        "triangles": 3468
+      },
+      "elapsed_seconds": 0.17
+    },
+    {
+      "file": "char_archer.glb",
+      "source_bytes": 737664,
+      "output_bytes": 699512,
+      "saved_bytes": 38152,
+      "saved_percent": 5.17,
+      "triangles_before": 12360,
+      "triangles_after": 11151,
+      "textures_scaled": 0,
+      "decimated_objects": 1,
+      "skinned_skipped": 0,
+      "kept_original": false,
+      "validation": {
+        "valid": true,
+        "meshes": 12,
+        "armatures": 0,
+        "actions": 0,
+        "triangles": 11151
+      },
+      "elapsed_seconds": 0.28
+    },
+    {
+      "file": "char_enemy_heavy.glb",
+      "source_bytes": 813472,
+      "output_bytes": 765916,
+      "saved_bytes": 47556,
+      "saved_percent": 5.85,
+      "triangles_before": 13568,
+      "triangles_after": 12493,
+      "textures_scaled": 0,
+      "decimated_objects": 2,
+      "skinned_skipped": 0,
+      "kept_original": false,
+      "validation": {
+        "valid": true,
+        "meshes": 12,
+        "armatures": 0,
+        "actions": 0,
+        "triangles": 12493
+      },
+      "elapsed_seconds": 0.26
+    },
+    {
+      "file": "char_enemy_melee.glb",
+      "source_bytes": 666500,
+      "output_bytes": 641856,
+      "saved_bytes": 24644,
+      "saved_percent": 3.7,
+      "triangles_before": 10728,
+      "triangles_after": 10293,
+      "textures_scaled": 0,
+      "decimated_objects": 1,
+      "skinned_skipped": 0,
+      "kept_original": false,
+      "validation": {
+        "valid": true,
+        "meshes": 12,
+        "armatures": 0,
+        "actions": 0,
+        "triangles": 10293
+      },
+      "elapsed_seconds": 0.24
+    },
+    {
+      "file": "char_enemy_rifle.glb",
+      "source_bytes": 722688,
+      "output_bytes": 690212,
+      "saved_bytes": 32476,
+      "saved_percent": 4.49,
+      "triangles_before": 12272,
+      "triangles_after": 11391,
+      "textures_scaled": 0,
+      "decimated_objects": 2,
+      "skinned_skipped": 0,
+      "kept_original": false,
+      "validation": {
+        "valid": true,
+        "meshes": 12,
+        "armatures": 0,
+        "actions": 0,
+        "triangles": 11391
+      },
+      "elapsed_seconds": 0.26
+    },
+    {
+      "file": "char_enemy_sniper.glb",
+      "source_bytes": 825960,
+      "output_bytes": 736620,
+      "saved_bytes": 89340,
+      "saved_percent": 10.82,
+      "triangles_before": 12996,
+      "triangles_after": 11548,
+      "textures_scaled": 0,
+      "decimated_objects": 1,
+      "skinned_skipped": 0,
+      "kept_original": false,
+      "validation": {
+        "valid": true,
+        "meshes": 12,
+        "armatures": 0,
+        "actions": 0,
+        "triangles": 11548
+      },
+      "elapsed_seconds": 0.26
+    },
+    {
+      "file": "char_gunner.glb",
+      "source_bytes": 676768,
+      "output_bytes": 653612,
+      "saved_bytes": 23156,
+      "saved_percent": 3.42,
+      "triangles_before": 10928,
+      "triangles_after": 10463,
+      "textures_scaled": 0,
+      "decimated_objects": 1,
+      "skinned_skipped": 0,
+      "kept_original": false,
+      "validation": {
+        "valid": true,
+        "meshes": 12,
+        "armatures": 0,
+        "actions": 0,
+        "triangles": 10463
+      },
+      "elapsed_seconds": 0.26
+    },
+    {
+      "file": "char_hero_skinned.glb",
+      "source_bytes": 1451364,
+      "output_bytes": 1298584,
+      "saved_bytes": 152780,
+      "saved_percent": 10.53,
+      "triangles_before": 12876,
+      "triangles_after": 12876,
+      "textures_scaled": 0,
+      "decimated_objects": 0,
+      "skinned_skipped": 1,
+      "kept_original": false,
+      "validation": {
+        "valid": true,
+        "meshes": 2,
+        "armatures": 1,
+        "actions": 8,
+        "triangles": 12876
+      },
+      "elapsed_seconds": 1.09
+    },
+    {
+      "file": "char_monk.glb",
+      "source_bytes": 693424,
+      "output_bytes": 678928,
+      "saved_bytes": 14496,
+      "saved_percent": 2.09,
+      "triangles_before": 11508,
+      "triangles_after": 10956,
+      "textures_scaled": 0,
+      "decimated_objects": 1,
+      "skinned_skipped": 0,
+      "kept_original": false,
+      "validation": {
+        "valid": true,
+        "meshes": 12,
+        "armatures": 0,
+        "actions": 0,
+        "triangles": 10956
+      },
+      "elapsed_seconds": 0.31
+    },
+    {
+      "file": "fist_beng.glb",
+      "source_bytes": 267492,
+      "output_bytes": 267492,
+      "saved_bytes": 0,
+      "saved_percent": 0,
+      "triangles_before": 4856,
+      "triangles_after": 4856,
+      "textures_scaled": 0,
+      "decimated_objects": 0,
+      "skinned_skipped": 0,
+      "kept_original": true,
+      "validation": {
+        "valid": true,
+        "meshes": 42,
+        "armatures": 0,
+        "actions": 0,
+        "triangles": 4856
+      },
+      "elapsed_seconds": 0.26
+    },
+    {
+      "file": "fist_stonecrack.glb",
+      "source_bytes": 268320,
+      "output_bytes": 268320,
+      "saved_bytes": 0,
+      "saved_percent": 0,
+      "triangles_before": 4856,
+      "triangles_after": 4856,
+      "textures_scaled": 0,
+      "decimated_objects": 0,
+      "skinned_skipped": 0,
+      "kept_original": true,
+      "validation": {
+        "valid": true,
+        "meshes": 42,
+        "armatures": 0,
+        "actions": 0,
+        "triangles": 4856
+      },
+      "elapsed_seconds": 0.25
+    },
+    {
+      "file": "gun_ak.glb",
+      "source_bytes": 421260,
+      "output_bytes": 421260,
+      "saved_bytes": 0,
+      "saved_percent": 0,
+      "triangles_before": 6948,
+      "triangles_after": 6948,
+      "textures_scaled": 0,
+      "decimated_objects": 0,
+      "skinned_skipped": 0,
+      "kept_original": true,
+      "validation": {
+        "valid": true,
+        "meshes": 7,
+        "armatures": 0,
+        "actions": 0,
+        "triangles": 6948
+      },
+      "elapsed_seconds": 0.19
+    },
+    {
+      "file": "gun_ar15.glb",
+      "source_bytes": 1433952,
+      "output_bytes": 1308716,
+      "saved_bytes": 125236,
+      "saved_percent": 8.73,
+      "triangles_before": 22836,
+      "triangles_after": 18371,
+      "textures_scaled": 0,
+      "decimated_objects": 7,
+      "skinned_skipped": 0,
+      "kept_original": false,
+      "validation": {
+        "valid": true,
+        "meshes": 7,
+        "armatures": 0,
+        "actions": 0,
+        "triangles": 10585
+      },
+      "elapsed_seconds": 0.25
+    },
+    {
+      "file": "gun_lmg.glb",
+      "source_bytes": 505180,
+      "output_bytes": 496276,
+      "saved_bytes": 8904,
+      "saved_percent": 1.76,
+      "triangles_before": 8884,
+      "triangles_after": 8074,
+      "textures_scaled": 0,
+      "decimated_objects": 2,
+      "skinned_skipped": 0,
+      "kept_original": false,
+      "validation": {
+        "valid": true,
+        "meshes": 7,
+        "armatures": 0,
+        "actions": 0,
+        "triangles": 8074
+      },
+      "elapsed_seconds": 0.19
+    },
+    {
+      "file": "gun_shotgun.glb",
+      "source_bytes": 373164,
+      "output_bytes": 373164,
+      "saved_bytes": 0,
+      "saved_percent": 0,
+      "triangles_before": 7080,
+      "triangles_after": 6654,
+      "textures_scaled": 0,
+      "decimated_objects": 1,
+      "skinned_skipped": 0,
+      "kept_original": true,
+      "validation": {
+        "valid": true,
+        "meshes": 7,
+        "armatures": 0,
+        "actions": 0,
+        "triangles": 6654
+      },
+      "elapsed_seconds": 0.2
+    },
+    {
+      "file": "gun_smg.glb",
+      "source_bytes": 391188,
+      "output_bytes": 380212,
+      "saved_bytes": 10976,
+      "saved_percent": 2.81,
+      "triangles_before": 7516,
+      "triangles_after": 6785,
+      "textures_scaled": 0,
+      "decimated_objects": 2,
+      "skinned_skipped": 0,
+      "kept_original": false,
+      "validation": {
+        "valid": true,
+        "meshes": 7,
+        "armatures": 0,
+        "actions": 0,
+        "triangles": 6785
+      },
+      "elapsed_seconds": 0.18
+    },
+    {
+      "file": "gun_sniper.glb",
+      "source_bytes": 514316,
+      "output_bytes": 499512,
+      "saved_bytes": 14804,
+      "saved_percent": 2.88,
+      "triangles_before": 8600,
+      "triangles_after": 7850,
+      "textures_scaled": 0,
+      "decimated_objects": 2,
+      "skinned_skipped": 0,
+      "kept_original": false,
+      "validation": {
+        "valid": true,
+        "meshes": 7,
+        "armatures": 0,
+        "actions": 0,
+        "triangles": 7850
+      },
+      "elapsed_seconds": 0.29
+    }
+  ],
+  "total_source_bytes": 11052064,
+  "total_output_bytes": 10469544,
+  "failed": 0,
+  "merged_note": "2026-11-27 恢复 2026-11-21 完整 18 条清单（键 files），并按 11-25 单文件重跑的 GLB 实测值更新 gun_ar15 条目（22,836→18,371 三角面；1,433,952→1,308,716 字节）。修复 tools/blender_optimize.py --file 模式整文件覆盖缺陷前的一次性合并。"
+}

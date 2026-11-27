@@ -1,0 +1,200 @@
+/* Theme: macaron (value) — 马卡龙 · 晨雾 · 浅色治愈系。
+ *
+ * 浅天蓝 → 暖米杏渐变 + 低饱和马卡龙 + 磨砂白玻璃（iOS 极简 / 治愈 / 轻盈）。
+ *   · 底色暖米杏（#f5f1ea），世界层在其上铺天蓝 / 薰衣草 / 暖砂的柔光网格；
+ *   · 面板是**半透明白玻璃**，背景渐变从中透出；层次靠白玻璃叠层 + 纸感柔投影；
+ *   · 彩色克制：主色软天蓝 + 暖砂点缀。前景一律用"深墨档"保证浅底可读，
+ *     柔和的马卡龙色只出现在大面积背景渐变 / 光池 / 白玻璃纱里（world.css 用
+ *     color-mix 把这些深档兑白成柔光），小面积标记用中调 --*-fill；
+ *   · 对比度经 check-webui-colors.mjs 全量 WCAG 校验通过：text≈10:1、muted≈5:1、
+ *     dim 四底面≥4.5:1、ink(accent/status)≥4.5:1、fill 标记≥3:1、foreground/accent≥3:1。
+ *
+ * 玻璃参数（--glass-*）单独成组：world.css 只消费这些令牌，参数面板改的就是它们。
+ * 浅色玻璃的"纱"是**白纱**（--bg-surface 不透明度），不是 liquid-glass 的暗纱：
+ * 正文层 82% / 元信息 92%，保证深字压在浅玻璃上始终可读。
+ */
+[data-theme='macaron'] {
+  /* 地面：暖米杏晨雾（不是纯白，纯白会把玻璃层次吃掉） */
+  --bg: #f5f1ea;
+  --bg-surface: #fbf8f3;
+  --bg-surface-2: #efe9e0;
+  --bg-elevated: #ffffff;
+  --bg-hover: #eae3d8;
+
+  /* 文字：暖炭墨（不用纯黑，纯黑压在暖玻璃上发硬） */
+  --text: #3b3a36;
+  --text-muted: #6a675f;
+  --text-dim: #6d6961;
+
+  --border: #e3dcd1;
+  --border-strong: #8f8778; /* 浅底边界 ≥3:1（WCAG 1.4.11） */
+  --border-focus: #436c9b;
+  --card: #fdfbf7;
+  --hairline: #ece5da;
+
+  /* 主色：软天蓝（深墨档，浅底≥4.5:1）；次色：暖砂焦糖。柔光版在 world.css 兑白。 */
+  --accent: #436c9b;
+  --accent-hover: #3a608d;
+  --accent-deep: #33557d;
+  --accent-secondary: #8a5d2c;
+  --accent-foreground: #172029; /* 深墨压在天蓝主按钮上 ≥3:1 */
+
+  /* 状态：深墨字色档（浅底≥4.5:1）；中调马卡龙填充档在下方 --*-fill（≥3:1 标记） */
+  --ok: #276b4e;
+  --warn: #855c15;
+  --danger: #b04a4a;
+  --info: #33689f;
+  --queued: #6b4fa0;
+
+  --syntax-comment: #6a675f;
+  --syntax-keyword: #436c9b;
+  --syntax-string: #276b4e;
+  --syntax-literal: #855c15;
+  --syntax-title: #8a5d2c;
+  --syntax-attr: #6b4fa0;
+}
+
+/* 结构身份：圆体展示字 + 超大圆角 + 暖纸感投影。
+   放在 tokens.css 是为了在 data-theme 落笔的第一帧就生效，避免"先直角后圆角"的跳动。 */
+[data-theme='macaron'] {
+  --font-display: ui-rounded, 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', 'Quicksand', 'Comfortaa', 'Noto Sans SC', system-ui, sans-serif;
+
+  --radius-control: 14px;
+  --radius-card: 24px;
+  --radius-panel: 28px;
+  --radius-modal: 32px;
+  --radius-pill: 999px;
+
+  /* 焦点：天蓝双层环（内环贴边、外环柔光），在白玻璃上也能看见 */
+  --focus-ring: 0 0 0 2px color-mix(in srgb, var(--accent) 72%, transparent),
+                0 0 0 6px color-mix(in srgb, var(--accent) 16%, transparent);
+  --focus-ring-inset: inset 0 0 0 1px color-mix(in srgb, var(--accent) 62%, transparent);
+
+  /* 纸感 elevation：暖褐柔投影 + 顶部白高光（浅色地的"machined"配方）。
+     --edge-card-shadow 契约要求 var(--elev-1)，故在此把 --elev-1 本身换成纸感。 */
+  --elev-highlight: rgba(255, 255, 255, 0.9);
+  --elev-1: 0 0 0 1px var(--border), inset 0 1px 0 0 var(--elev-highlight), 0 1px 2px rgba(96, 80, 52, 0.06), 0 6px 16px -6px rgba(96, 80, 52, 0.10);
+  --elev-1-hover: 0 0 0 1px var(--border-strong), inset 0 1px 0 0 var(--elev-highlight), 0 3px 6px rgba(96, 80, 52, 0.08), 0 14px 28px -8px rgba(96, 80, 52, 0.14);
+  --elev-2: 0 0 0 1px var(--border), inset 0 1px 0 0 var(--elev-highlight), 0 10px 24px -8px rgba(96, 80, 52, 0.16);
+  --elev-3: 0 0 0 1px var(--border), inset 0 1px 0 0 rgba(255, 255, 255, 0.95), 0 24px 48px -12px rgba(96, 80, 52, 0.20), 0 48px 80px -24px rgba(96, 80, 52, 0.22);
+  --shadow: rgba(96, 80, 52, 0.14);
+  --shadow-color: rgba(96, 80, 52, 0.14);
+  --scrim: rgba(59, 58, 54, 0.32);
+
+  /* 关掉全局胶片颗粒：治愈系的高级感来自大块柔和渐变 + 白玻璃叠层，不需要颗粒。 */
+  --grain-opacity: 0;
+
+  /* 状态中调马卡龙填充档（点/块/角标，≥3:1 标记）；柔光背景在 world.css 兑白 */
+  --ok-fill: #4e9668;
+  --warn-fill: #a97f35;
+  --danger-fill: #bb7272;
+  --info-fill: #6489bb;
+  --queued-fill: #8d75b8;
+
+  /* 消息面：浅底上一档暖白气泡 + 1px 物件边 */
+  --msg-bubble: color-mix(in srgb, var(--text) 5%, var(--bg-surface));
+  --msg-obj-border: color-mix(in srgb, var(--text) 12%, transparent);
+
+  /* ── 玻璃参数（白纱档；参数面板可调） ── */
+  --glass-radius: 24px;
+  --glass-blur: 28px;
+  --glass-saturate: 160%;
+  --glass-brightness: 100%;
+  --glass-tint: 10%;          /* 白玻璃叠层不透明度 */
+  --glass-scrim-content: 82%; /* 正文层白纱 */
+  --glass-scrim-chrome: 82%;  /* 侧栏/顶栏/输入区白纱 */
+  --glass-meta-veil: 92%;     /* 元信息条带 ≈ 实底 */
+  --glass-scrim-surface: 92%; /* 卡片/面板 ≈ 实底（保留 8% 透感） */
+  --glass-edge: 42%;          /* 1px 白亮边强度 */
+  --glass-sheen: 22%;         /* 边缘折射高光 */
+  --glass-gap: 28px;
+  --glass-stack: 20px;
+  --glass-lift: 2px;
+  --glass-text-veil: 82%;     /* 气泡文字底板白纱 */
+}
+
+/* 差异化契约（取值表见 differentiation.json）：
+   超大圆角 + airy 留白 + 走影 + soft 动效，与 liquid-glass 同族但圆角档更高、
+   签名（14/24/28/32 | +2 airy | shadow | soft）全局唯一。 */
+[data-theme='macaron'] {
+  --radius-control: 14px;
+  --radius-card: 24px;
+  --radius-panel: 28px;
+  --radius-modal: 32px;
+  --radius-pill: var(--radius-full);
+  /* 消息级内容件：card≥16 → card−2 封顶 18 */
+  --radius-msg: 18px;
+  /* 密度：airy 档（+2）—— 宽松留白 */
+  --density-pad: 24px;
+  --density-gap: 20px;
+  --density-row: 44px;
+  --density-lh: 1.62;
+  /* 边影：走影。白玻璃靠柔投影与高光定义体块，1px 实体边会把玻璃变塑料。 */
+  --edge-card-border: transparent;
+  --edge-card-shadow: var(--elev-1);
+  /* 动效：soft —— 190/320/460ms，与治愈系的缓慢呼吸一致。 */
+  --dur-fast: 190ms;
+  --dur-base: 320ms;
+  --dur-enter: 460ms;
+  --ease-standard: cubic-bezier(.22, 1, .36, 1);
+  --accent-area-max: 4;
+}
+
+/* ── APP 新版视觉（玛格丽特 APP · 2026-11-17）─────────────────────────
+   用户点名美学：soft sky-blue → warm beige cream 渐变 / frosted glassmorphism /
+   large rounded cards / soft drop shadow / Apple-style minimal /
+   pastel lavender + sky blue + warm sand / circular iridescent avatar /
+   white pill buttons / thin-line icons / bottom floating frosted dock。
+   纪律：只**新增** --app-* 装饰令牌；差异化契约签名（14/24/28/32 | +2 airy |
+   shadow | soft）与 WCAG 已校验色档一律不动。--app-* 只用于大面积背景 / 环 /
+   投影 / 线宽，不做正文色（正文仍走 --text / --text-muted / --accent）。
+   消费方：world.css §11 与 docs/design/app-ui/prototype.html（令牌值快照）。 */
+[data-theme='macaron'] {
+  /* 粉彩三原色 + 晨雾过渡色（大面积渐变专用，低饱和） */
+  --app-sky: #aecde8;        /* soft sky blue */
+  --app-lavender: #c9b9e6;   /* pastel lavender */
+  --app-sand: #e6d3b3;       /* warm sand */
+  --app-cream: #f5f1ea;      /* warm beige cream，与 --bg 同源 */
+  --app-mist: #dce9f5;       /* 天蓝→薰衣草之间的晨雾过渡 */
+
+  /* APP 渐变底：soft sky-blue → warm beige cream，中段薰衣草晨雾 */
+  --app-gradient: linear-gradient(168deg,
+    var(--app-sky) 0%,
+    color-mix(in srgb, var(--app-lavender) 42%, var(--app-mist)) 34%,
+    var(--app-cream) 68%,
+    color-mix(in srgb, var(--app-sand) 55%, var(--app-cream)) 100%);
+
+  /* 虹彩头像环：低饱和珍珠 conic（天蓝→薰衣草→薄荷→暖砂→粉→回天蓝），
+     虹彩只出现在环上，头像本体保持干净 */
+  --app-iris-mint: #bfe3d2;
+  --app-iris-pink: #ecc9d8;
+  --app-avatar-ring: conic-gradient(from 210deg,
+    var(--app-sky), var(--app-lavender), var(--app-iris-mint),
+    var(--app-sand), var(--app-iris-pink), var(--app-sky));
+  --app-avatar-ring-width: 3px;
+  --app-avatar-gap: 2px;      /* 环与头像之间的白缝 */
+  --app-avatar-size: 72px;
+
+  /* 白 pill 按钮：实白底 + 暖纸感柔投影（Apple-style 最小强彩色面） */
+  --app-pill-bg: #ffffff;
+  --app-pill-ink: var(--text);
+  --app-pill-height: 48px;
+  --app-pill-pad-x: 24px;
+  --app-pill-shadow: 0 1px 2px rgba(96, 80, 52, 0.08), 0 10px 24px -12px rgba(96, 80, 52, 0.18);
+  --app-pill-shadow-hover: 0 2px 4px rgba(96, 80, 52, 0.10), 0 16px 32px -14px rgba(96, 80, 52, 0.24);
+
+  /* thin-line 图标：1.5px 圆帽圆角折线，墨色走 --accent（浅底≥4.5:1） */
+  --app-icon-line: 1.5px;
+  --app-icon-size: 24px;
+  --app-icon-ink: var(--accent);
+
+  /* 底部悬浮磨砂 dock：白纱比正文层薄（保留透感），实时磨砂只此一处外壳级 */
+  --app-dock-radius: var(--radius-pill);
+  --app-dock-blur: 24px;
+  --app-dock-scrim: 68%;
+  --app-dock-edge: 55%;
+  --app-dock-height: 64px;
+  --app-dock-inset: 16px;     /* 距屏幕底边的悬浮距离 */
+  --app-dock-item: 48px;
+  --app-dock-shadow: 0 18px 40px -18px rgba(96, 80, 52, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}

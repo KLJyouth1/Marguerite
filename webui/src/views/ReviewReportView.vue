@@ -130,6 +130,68 @@
     </ul>
 
     <p v-if="applyNote" class="review-note">{{ applyNote }}</p>
+
+    <!-- 基线分支对比（review.baseBranch）：review.diff 审的是「这次任务写了什么」，
+         这里审的是「相对基线分支实际会合入什么」（merge-base..WORKTREE）。
+         失败是 resolve 形态 { ok:false, code, error }，显式判别后如实呈现；
+         base 审查不承诺补丁（fix_patch 恒空），所以不出「一键修」。 -->
+    <section class="review-base" data-testid="review-base-branch">
+      <h2 class="review-base__title">Base branch comparison <code class="review-base__method">review.baseBranch</code></h2>
+      <div class="review-base__form">
+        <label class="review-picker">
+          <span class="review-picker__label">base</span>
+          <input
+            v-model="baseRef"
+            class="review-base__input"
+            data-testid="review-base-input"
+            type="text"
+            placeholder="main"
+            aria-label="Base branch ref"
+          />
+        </label>
+        <button
+          class="btn btn--ghost"
+          type="button"
+          data-testid="review-base-compare"
+          :disabled="baseLoading || !baseRef.trim()"
+          @click="compareBaseBranch"
+        >
+          {{ baseLoading ? t('review.loading') : 'Compare base branch' }}
+        </button>
+      </div>
+      <p v-if="baseError" class="review-note review-base__error" role="alert" data-testid="review-base-error">{{ baseError }}</p>
+      <template v-if="baseResult && baseResult.ok">
+        <div class="review-base__range" data-testid="review-base-range">
+          <span><code>{{ baseResult.base }}</code> → <code>{{ baseResult.comparison }}</code></span>
+          <span>merge-base <code>{{ baseResult.mergeBase }}</code></span>
+          <span>head <code>{{ baseResult.head }}</code></span>
+          <span>range <code>{{ baseResult.reviewedRange?.from }}..{{ baseResult.reviewedRange?.to }}</code></span>
+        </div>
+        <div v-if="baseResult.stats" class="review-stats review-stats--five">
+          <div class="review-stat"><b>{{ baseResult.stats.files_changed }}</b><span>{{ t('review.stat.files') }}</span></div>
+          <div class="review-stat"><b>+{{ baseResult.stats.additions }}</b><span>{{ t('review.stat.additions') }}</span></div>
+          <div class="review-stat"><b>-{{ baseResult.stats.deletions }}</b><span>{{ t('review.stat.deletions') }}</span></div>
+          <div class="review-stat"><b>{{ baseResult.stats.issues }}</b><span>{{ t('review.stat.issues') }}</span></div>
+          <div class="review-stat"><b>{{ baseResult.stats.skipped }}</b><span>skipped</span></div>
+        </div>
+        <ul v-if="baseResult.issues && baseResult.issues.length" class="review-list">
+          <li v-for="issue in baseResult.issues" :key="issue.id" class="review-item">
+            <div class="review-item__head">
+              <span class="review-sev" :class="'is-' + issue.severity">{{ t('review.severity.' + issue.severity) }}</span>
+              <code class="review-loc">{{ issue.file }}:{{ issue.line }}</code>
+              <span class="review-rule">{{ issue.rule }}</span>
+              <span class="review-nofix">{{ t('review.noFix') }}</span>
+            </div>
+            <p class="review-msg">{{ issue.message }}</p>
+            <p v-if="issue.suggestion" class="review-sug">{{ issue.suggestion }}</p>
+          </li>
+        </ul>
+        <p v-else class="review-note" data-testid="review-base-passed">No rule matched the base-branch changeset.</p>
+        <ul v-if="baseResult.notes && baseResult.notes.length" class="review-base__notes" data-testid="review-base-notes">
+          <li v-for="(note, index) in baseResult.notes" :key="index">{{ note }}</li>
+        </ul>
+      </template>
+    </section>
   </div>
 </template>
 
@@ -140,6 +202,7 @@ import { useRpcStore } from '@/stores/rpc'
 import { useRoute, useRouter } from 'vue-router'
 import EmptyState from '@/components/EmptyState.vue'
 import { SESSION_LIST_VIEW } from '@/composables/useSessions'
+import { reviewBaseBranch, type ReviewBaseBranchResult } from '@/api/reviewBaseBranch'
 
 interface ReviewIssue {
   id: string
@@ -198,6 +261,36 @@ const loading = ref(false)
 const failure = ref<ReviewFailure>(null)
 const applying = ref<string[]>([])
 const applyNote = ref('')
+
+// 基线分支对比（review.baseBranch）：与 review.diff 报告相互独立，
+// 失败只降级到本区块，不影响主报告的三态归因。
+const baseRef = ref('main')
+const baseLoading = ref(false)
+const baseResult = ref<ReviewBaseBranchResult | null>(null)
+const baseError = ref('')
+
+async function compareBaseBranch(): Promise<void> {
+  const base = baseRef.value.trim()
+  if (!base || baseLoading.value) return
+  baseLoading.value = true
+  baseError.value = ''
+  baseResult.value = null
+  try {
+    const session = currentSession()
+    const data = await reviewBaseBranch({ base, session: session || undefined })
+    // 业务失败是 resolve 形态：必须显式判别 ok，不能把失败当成「没有问题」。
+    if (!data || data.ok === false) {
+      const code = data?.code ? `(${data.code}) ` : ''
+      baseError.value = `${code}${data?.error || t('review.failed')}`
+      return
+    }
+    baseResult.value = data
+  } catch (e) {
+    baseError.value = e instanceof Error ? e.message : String(e)
+  } finally {
+    baseLoading.value = false
+  }
+}
 
 /** 任务选择器的一行；`key` 就是 review.diff 需要的 session key。 */
 interface SessionOption {
@@ -532,8 +625,72 @@ onMounted(() => {
   color: var(--text-muted);
   font-size: var(--fs-sm);
 }
+.review-base {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+.review-base__title {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+.review-base__method {
+  margin-left: 0.4rem;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+}
+.review-base__form {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.review-base__input {
+  width: 180px;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+}
+.review-base__error {
+  color: var(--danger);
+}
+.review-base__range {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+}
+.review-base__range code {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.review-stats--five {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.review-base__notes {
+  margin: 0;
+  padding-left: 1.1rem;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+}
 @media (max-width: 767.98px) {
   .review-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .review-stats--five {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .review-picker {

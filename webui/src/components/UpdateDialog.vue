@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { getPlatform } from '@/platform'
+import { resolveBuildChannel } from '@/platform/edition'
 import { getTauriInvoke } from '@/utils/tauriBridge'
 import { clearUiStateSnapshot, restoreMissingUiState, snapshotUiState } from '@/utils/updateStatePreservation'
 
@@ -145,8 +146,10 @@ function setIgnored(version: string) {
   }
 }
 
+import { errorSummary } from '@/lib/describeError'
+
 function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
+  return errorSummary(error)
 }
 
 function formatBytes(bytes?: number | null): string {
@@ -485,8 +488,12 @@ const canRetry = computed(() =>
   && !['rollback_unavailable', 'rollback_failed'].includes(errorCode.value),
 )
 
-onMounted(() => {
+onMounted(async () => {
   if (!isDesktop) return
+  // 通道先于任何更新命令确定：内测版压根不查更新（不是查失败再提示），
+  // 因此连 update_recovery_state / check_for_updates 都不发起。
+  const buildChannel = await resolveBuildChannel(platform)
+  if (buildChannel === 'internal') return
   ignoredVersion.value = readIgnored()
   restoreMissingUiState()
   // 恢复只做一次：快照用完即清，避免以后用户主动清空某项偏好时又被旧快照翻回来。

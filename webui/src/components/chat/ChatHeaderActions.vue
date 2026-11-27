@@ -182,6 +182,17 @@
           <Icon :name="copyIcon" :size="16" />
           <span>{{ copyLabel }}</span>
         </button>
+        <button
+          v-if="menuActions.includes('export-session-markdown')"
+          type="button"
+          class="chat-header__menu-item"
+          role="menuitem"
+          data-testid="chat-session-action-export-session-markdown"
+          @click="invoke('export-session-markdown', true)"
+        >
+          <Icon name="fileText" :size="16" />
+          <span>{{ t('chat.exportSessionMarkdown') }}</span>
+        </button>
       </div>
     </div>
   </div>
@@ -198,7 +209,7 @@ import { useDocumentEvent } from '@/composables/useDocumentEvent'
 import type { IconName } from '@/utils/icons'
 
 type Layout = 'wide' | 'compact' | 'tight'
-type Action = 'deliverables' | 'share' | 'copy-session-key' | 'compact-context' | 'file-changes'
+type Action = 'deliverables' | 'share' | 'copy-session-key' | 'compact-context' | 'file-changes' | 'export-session-markdown'
 
 const props = defineProps<{
   title: string
@@ -211,6 +222,8 @@ const props = defineProps<{
   shareableMessageCount: number
   compactBusy?: boolean
   fileChangesVisible?: boolean
+  /** 有无可导出的会话档案：没有持久化 sessionKey 时后端 `sessions.export` 无历史可回放。 */
+  sessionExportEnabled?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -219,6 +232,7 @@ const emit = defineEmits<{
   'start-share': []
   'copy-session-key': []
   'compact-context': []
+  'export-session-markdown': []
 }>()
 
 const { t } = useI18n()
@@ -266,6 +280,7 @@ const menuActions = computed<Action[]>(() => {
   if (props.fileChangesVisible) actions.push('file-changes')
   actions.push('compact-context')
   actions.push('copy-session-key')
+  if (props.sessionExportEnabled) actions.push('export-session-markdown')
   return actions
 })
 
@@ -333,6 +348,7 @@ function invoke(action: Action, fromMenu = false) {
   if (action === 'share') emit('start-share')
   if (action === 'compact-context') emit('compact-context')
   if (action === 'copy-session-key') emit('copy-session-key')
+  if (action === 'export-session-markdown') emit('export-session-markdown')
 }
 
 function onMenuKeydown(event: KeyboardEvent) {

@@ -2,7 +2,6 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useBgm } from '@/composables/useBgm'
 import MusicVisualizer from './music/MusicVisualizer.vue'
-import { staticAssetUrl } from '@/utils/staticAsset'
 
 /**
  * Full-interface ambience layer for background music (design §1 — "Constellation
@@ -30,8 +29,12 @@ const { playing } = bgm
 const energy = bgm.audio.energy
 
 const active = ref(false)
-// PROD 由网关 `<base>/static/music/...` 提供；DEV 直取 /music/...
-const videoSrc = staticAssetUrl('music/bg-seedance-25.mp4')
+// 2026-11-25：发布门禁 `verify-dist --forbid-personal-bgm` 明确禁止把个人背景视频
+// 随包分发（`webui/public/music/bg-seedance-25.mp4`，5.78 MB）。该文件已移出
+// `public/`（保留在仓库内 `webui/assets-local/music/`，不参与构建），因此这里不再
+// 引用它；播放态降级为纯 CSS 的 aurora + god-rays + 星座画布，不挂载 <video>。
+// 判定为空串时模板不渲染 video，避免留一个 404 的空解码器。
+const videoSrc = ''
 
 let rafId = 0
 let lastAmp = -1
@@ -75,7 +78,7 @@ onBeforeUnmount(() => {
       静音：声音来自 BGM 本身；`playsinline` 避免移动端/内嵌内核强制全屏。
     -->
     <video
-      v-if="active"
+      v-if="active && videoSrc"
       class="amb-bg__video"
       :src="videoSrc"
       autoplay

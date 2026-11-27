@@ -150,6 +150,50 @@ describe('useSessionListSubscription', () => {
     expect(harness.listenerCount('sessions.changed')).toBe(0)
   })
 
+  it('forwards every task lifecycle event to onRunStatus with its own event name', async () => {
+    const harness = makeRpc()
+    const refresh = vi.fn(async () => {})
+    const statuses: Array<[string, unknown]> = []
+    const subscription = useSessionListSubscription({
+      rpc: harness.rpc,
+      isConnected: harness.isConnected,
+      refresh,
+      scheduleRefresh: vi.fn(),
+      onRunStatus: (event, payload) => statuses.push([event, payload]),
+    })
+
+    subscription.subscribe()
+    await flushAsyncWork()
+
+    // R1：侧车 AgentTaskStatus 的 8 个取值都经白名单原样到达前端。
+    // task.abandoned / task.budget_exhausted 此前没有订阅点 —— 泳道会永远
+    // 停在 running，终态只能靠 30s 轮询兜底。
+    const terminal = [
+      'task.queued',
+      'task.running',
+      'task.succeeded',
+      'task.failed',
+      'task.cancelled',
+      'task.timeout',
+      'task.abandoned',
+      'task.budget_exhausted',
+    ]
+    for (const event of terminal) {
+      expect(harness.listenerCount(event), `${event} 必须有订阅点`).toBeGreaterThan(0)
+      harness.emit(event, { key: 'agent:main:task:test', event })
+    }
+
+    expect(statuses.map(([event]) => event)).toEqual(terminal)
+    expect(statuses.find(([event]) => event === 'task.abandoned')?.[1]).toEqual({
+      key: 'agent:main:task:test',
+      event: 'task.abandoned',
+    })
+    expect(statuses.find(([event]) => event === 'task.budget_exhausted')?.[1]).toEqual({
+      key: 'agent:main:task:test',
+      event: 'task.budget_exhausted',
+    })
+  })
+
   it('defers initial and reconnect subscriptions until optional RPCs are admitted', async () => {
     const harness = makeRpc()
     let admitted = false

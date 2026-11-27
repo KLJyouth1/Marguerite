@@ -3,17 +3,15 @@
     ref="chatRootRef"
     class="chat chat-surface-v2"
     data-chat-surface="v2"
-    :style="chatRootStyle"
+    :style="[chatRootStyle, { '--right-panel-w': '0px' }]"
     :data-right-panel-placement="rightPanelPlacement"
     :class="{
       'chat--new-landing': isNewChatLanding,
       'chat--meta-setup': Boolean(setupState),
       'chat--drag-over': threadDragOver,
       'chat--plan-questionnaire-open': Boolean(dockedPlanQuestionnaire),
-      'chat--composer-floating': composerFxEnabled && !isNewChatLanding,
       'chat--composer-collapsed': composerCollapsedForUi,
       'chat--error-card-reading': errorCardReading,
-      'chat--error-card-minimal': errorCardReadingMinimal,
       'chat--panel-resizing': rightPanelResizing,
     }"
     @dragenter="onChatDragEnter"
@@ -56,11 +54,13 @@
         :share-mode="shareMode"
         :shareable-message-count="shareableMessageCount"
         :compact-busy="compactInFlight"
+        :session-export-enabled="Boolean(sessionKey)"
         @open-deliverables="openDeliverables"
         @open-file-changes="fileChangesOpen = true"
         @start-share="startShareMode"
         @copy-session-key="onSessionCopyClick"
         @compact-context="requestManualCompact"
+        @export-session-markdown="exportSessionMarkdownHistory"
       />
     </Teleport>
 
@@ -68,21 +68,14 @@
     <div class="chat-body">
       <ParticleField />
       <!-- 指挥台：相位只由既有网关信号推导（不新增 RPC），动作只来自本视图
-           真实存在的能力；没有可做的事时组件自身整块不渲染。 -->
+           真实存在的能力；没有可做的事时组件自身整块不渲染。
+           落地页不渲染：这里没有「本轮」可指挥，idle 相位只会占掉 41px，
+           把 hero 与建议卡往下推过折叠线（1440×900 实测卡底被切 9px）。 -->
       <CommandDeck
+        v-if="commandDeckVisible"
         :phase="workPhase"
         :actions="commandDeckActions"
         @activate="onCommandDeckActivate"
-      />
-      <!-- 工作证据条：把本视图已有的计数（步数 / 失败 / 在跑工具组 / 上下文压力 /
-           压缩中）如实摊开；零信号时组件自身不渲染，不新增 RPC。 -->
-      <WorkEvidenceStrip
-        :step-count="liveActivityStepCount"
-        :failure-count="liveActivityFailureCount"
-        :active-tool-count="activeTaskGroups.size"
-        :phase="workPhase.kind"
-        :context-alert="contextWarning ? String(contextWarning.pct) : ''"
-        :compacting="compactInFlight"
       />
       <!-- A1-4：本轮自适应预算（已用 / 剩余）。有进展会自动扩容，
            接近软上限时只做警示，不在此处终止。 -->
@@ -161,7 +154,10 @@
         </button>
       </div>
       <div class="chat-thread-shell">
-        <ModeHintBar />
+        <!-- 模式能力提示条只在「新会话」出现：它解释的是即将发送的这一轮会用什么
+           能力。历史会话里顶栏 ModeBadge 已经写明当前模式，这条 27px 的常驻
+           说明只会吃掉对话可视高度（1440×900 实测 thread 被压到 403px）。 -->
+      <ModeHintBar v-if="isNewChatLanding" />
         <ChatForkTransitionOverlay
           v-if="forkTransition"
           :fork="forkTransition"
@@ -222,13 +218,28 @@
           v-if="!forkTransition && visibleHistoryRecoveryState"
           :key="`${sessionKey}:history`"
           :state="visibleHistoryRecoveryState"
+          :retry-exhausted="historyAutoRetryExhausted"
           @retry="retryHistory"
+          @new-chat="startNewChatFromFailure"
         />
         <ChatSessionRecoveryStatus
           v-if="!forkTransition && liveRecoveryState"
           :key="`${sessionKey}:live`"
           :state="liveRecoveryState"
           @retry="retryLive"
+        />
+        <ChatTurnRecoveryBanner
+          v-if="providerNetworkState"
+          :state="providerNetworkState"
+          @cancel="onStop"
+        />
+        <ChatTurnRecoveryBanner
+          v-else-if="interruptedTurn"
+          state="interrupted"
+          :round="interruptedTurn.round"
+          :reason="interruptedTurn.reason"
+          :busy="turnResumeBusy"
+          @resume="resumeInterruptedCheckpoint"
         />
         <div
           v-if="!forkTransition && showConfirmedEmptySession"
@@ -270,7 +281,11 @@
           :data-preview-session="forkTransition?.parentKey"
         >
         <ChatMessageList
+          ref="messageListRef"
           :messages="forkTransition?.previewMessages || renderedMessages"
+          :scroll-container="threadRef"
+          :virtual-overscan="6"
+          :highlighted-message-id="highlightedMessageId"
           :session-key="forkTransition?.parentKey || sessionKey"
           :auth-token="readAuthToken()"
           :artifact-navigation-items="sessionArtifacts"
@@ -342,9 +357,14 @@
         />
 
         <!-- 会话执行时间轴：工具 / 编排 / 审批 / 失败按真实时间排开；
-             框选范围后的「只看该段 / 回退该段」由后端按时间窗裁剪执行集合。 -->
+             框选范围后的「只看该段 / 回退该段」由后端按时间窗裁剪执行集合。
+             一条消息都没有时（空会话 / 历史读取失败）它没有任何记录可排，
+             却仍在输入区上方占一行「Execution timeline」，展开后是空态文案；
+             这里直接不渲染，空会话与失败态少一条纯噪声的行。
+             本轮在跑的时候也不渲染：这一轮的「在干什么」由消息流里的
+             Working 面板负责，两个入口同时出现会让用户不知道该看哪个。 -->
         <SessionTimelinePanel
-          v-if="!isNewChatLanding && !shareMode && !forkTransition"
+          v-if="!isNewChatLanding && !shareMode && !forkTransition && messages.length > 0 && !isStreaming"
           :session-key="sessionKey"
           :refresh-token="lastTurnChangeSince ?? ''"
         />
@@ -396,7 +416,7 @@
           <span v-if="compactStatus.detail" class="chat-compaction-event__detail">
             {{ compactStatus.detail }}
           </span>
-          <!-- 压缩后的撤销：context.rollback 此前只有后端与测试。 -->
+          <!-- 压缩后的撤销：对接 context.rollback。 -->
           <button
             v-if="!compactStatus.isBusy && compactStatus.tone !== 'err' && sessionKey"
             type="button"
@@ -477,7 +497,8 @@
                 :seconds="streamTurnElapsedSeconds"
                 :suspended="stallSuspendReason !== null"
                 :suspend-label="waitSuspendLabel"
-                :hint="waitingSerialHintText"
+                :hint="''"
+                :title="waitingSerialHintText || undefined"
               />
               <!-- Reasoning remains available as a flat, secondary disclosure,
                    rendered by the same part component settled turns use so the
@@ -749,6 +770,53 @@
          之后、输入框之前，是因为它决定的不是"这一条消息长什么样"，而是"这一条
          消息由谁去跑"——那是发送语义，越靠近发送按钮越不容易被读漏。
          网关没有 line.catalog 时组件自身渲染空（不出现一套假控件）。 -->
+    <!-- 单行状态条（输入框正上方，竞品同款「处理中 4/8 · 文件变更 · 活跃会话」）：
+         左边是既有工作证据条（步数 / 失败 / 在跑工具组 / 上下文压力 / 压缩中，
+         零信号时自身不渲染），中间补两个**已有计数**（文件变更来自
+         sidebarChanges，活跃会话来自 orchestrationRunningCount），右边是回合账本
+         条（零账本时不渲染）。三者原样复用组件，只做视觉合并，不新造数据。 -->
+    <div
+      v-if="chatStatusRowVisible"
+      class="chat-status-row"
+      :class="{ 'chat-status-row--alert': chatStatusRowAlert }"
+      :style="{ '--chat-pressure': chatAmbientPressurePct + '%' }"
+      data-testid="chat-status-row"
+    >
+      <span class="chat-status-row__line" aria-hidden="true" />
+      <span
+        v-if="chatAmbientPressurePct > 0"
+        class="chat-status-row__pill"
+        :title="t('chat.statusRow.pressure')"
+        :aria-label="t('chat.statusRow.pressure')"
+        data-testid="chat-status-row-pill"
+      >{{ chatAmbientPressurePct }}%</span>
+      <WorkEvidenceStrip
+        :step-count="liveActivityStepCount"
+        :failure-count="liveActivityFailureCount"
+        :active-tool-count="activeTaskGroups.size"
+        :phase="workPhase.kind"
+        :context-alert="contextWarning ? String(contextWarning.pct) : ''"
+        :compacting="compactInFlight"
+      />
+      <span
+        v-if="fileChangeCount > 0"
+        class="chat-status-row__fact"
+        data-testid="chat-status-row-files"
+      >
+        {{ t('chat.statusRow.fileChanges', { n: fileChangeCount }) }}
+      </span>
+      <span
+        v-if="activeSessionCount > 0"
+        class="chat-status-row__fact"
+        data-testid="chat-status-row-sessions"
+      >
+        {{ t('chat.statusRow.activeSessions', { n: activeSessionCount }) }}
+      </span>
+      <!-- 回合账本：只数带验证者的进度（验收点覆盖 / 核验项 / 未解 / 下一步），
+           默认折叠成一行，fast 档回合与新会话没有账本时整条不渲染。 -->
+      <WorkingLedgerStrip :ledger="workingLedger.ledger.value" />
+    </div>
+
     <LineDock
       :line="line"
       :gear-key="gearKey"
@@ -775,6 +843,7 @@
       :placeholder="composerPlaceholder"
       :send-button-title="sendButtonTitle"
       :send-blocked-message="composerSendBlockedMessage"
+      :send-blocked-detail="composerSendBlockedDetail"
       :input-disabled="Boolean(dockedPlanQuestionnaire) || Boolean(forkTransition)"
       :run-mode="runMode"
       :allowed-run-modes="composerAllowedRunModes"
@@ -791,6 +860,7 @@
       :effort-auto-upgrade="effortAutoUpgrade"
       :effort-origin="composerEffortOrigin"
       :effort-wire-hint="effortWireHint"
+      :effort-wire-unsupported="effortWireUnsupported"
       :orchestration="orchestration"
       :coding-mode-enabled="codingModeEnabled"
       :coding-mode-settings-busy="codingModeSettingsBusy"
@@ -818,8 +888,8 @@
       :prompt-cache-keepalive-session-ready="promptCacheKeepaliveSessionReady"
       :prompt-cache-keepalive-status="promptCacheKeepaliveStatus"
       :collapsed="composerCollapsedForUi"
-      :floating="composerFxEnabled && !isNewChatLanding"
       :show-presets="true"
+      :compact-modes="true"
       @expand="onComposerUserExpand"
       @composition-change="composing = $event"
       @beforeinput="onTextareaBeforeInput"
@@ -833,6 +903,7 @@
       @set-model-routing-mode="setComposerModelRoutingMode"
       @set-effort="setComposerEffort"
       @set-effort-auto-upgrade="setEffortAutoUpgrade"
+      @reset-effort="resetComposerEffort"
       @activate-context-window="activateContextWindow"
       @update-orchestration="applyOrchestrationPatch"
       @set-coding-mode-enabled="setComposerCodingModeEnabled"
@@ -855,13 +926,10 @@
       @explore-references="exploreReferenceCatalog"
       @open-prompt-cache-keepalive="promptCacheKeepaliveOpen = true"
       @refresh-prompt-cache-keepalive="void refreshPromptCacheKeepaliveStatus()"
-    >
-      <!-- 模型从顶栏移入上下文条：与工作区 / 运行模式同排，回答「发给谁、写到哪、
-           用什么权限」三个发送前前提，且全应用仍只有这一处模型真源。 -->
-      <template #context-model>
-        <ChatModelIndicator class="chat-context-model" />
-      </template>
-    </ChatComposer>
+    />
+    <!-- 模型只保留输入框右簇里的那一个可写入口（ChatModelPicker）。
+         上下文条里的只读模型回显与它同屏重复，已移除；落地页仍由
+         LandingHero 的只读 ChatModelPicker 负责回显。 -->
     <!-- Usage telemetry: small-print footnote rendered BELOW the composer's
          "内容由 AI 生成" disclaimer, so runtime stats never compete with input.
          数据来自网关每轮真实下发的 `session.event.usage`（token 与缓存命中都在
@@ -898,7 +966,7 @@
       :initial-path="activeWorkspace?.path"
       :allow-default="workspaceGateOpen"
       @close="projectPickerOpen = false"
-      @use-default="allowDefaultWorkspaceForSend"
+      @use-default="allowDefaultWorkspaceAndResume"
       @choose="chooseProjectPath"
     />
     </div>
@@ -909,6 +977,7 @@
       class="chat-dock-host"
       :mode="shellStore.dockMode"
       :tab="shellStore.dockTab"
+      :running-count="dockRunningCount"
       :container-width="shellViewportWidth"
       :container-height="shellViewportHeight"
       :topbar-height="dockTopbarHeight"
@@ -965,7 +1034,7 @@
 
     <RightSidebar
       :open="rightSidebarOpen"
-      :modal="rightPanelPlacement === 'overlay'"
+      :modal="true"
       :focus-tab="sidebarFocus.tab"
       :focus-seq="sidebarFocus.seq"
       :focus-subagent-key="sidebarSubagentFocus"
@@ -1050,6 +1119,7 @@
 <script setup lang="ts">
 import { computed, onActivated, onMounted, onUnmounted, nextTick, ref, watch, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useGatewayReadiness } from '@/composables/useGatewayReadiness'
 import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useRpcStore } from '@/stores/rpc'
@@ -1068,19 +1138,15 @@ import AssistantActivityTimeline from '@/components/chat/AssistantActivityTimeli
 import ChatArtifactList from '@/components/chat/ChatArtifactList.vue'
 import ChatForkTransitionOverlay from '@/components/chat/ChatForkTransitionOverlay.vue'
 import ChatHeaderActions from '@/components/chat/ChatHeaderActions.vue'
-import ChatModelIndicator from '@/components/chat/ChatModelIndicator.vue'
 import ChatContextPressureChip from '@/components/chat/ChatContextPressureChip.vue'
 import ModeHintBar from '@/components/ModeHintBar.vue'
 import CommandDeck from '@/components/shell/CommandDeck.vue'
 import DockHost from '@/components/shell/DockHost.vue'
 import DockTaskFeed from '@/components/shell/DockTaskFeed.vue'
 import BottomSheetHost from '@/components/shell/BottomSheetHost.vue'
-import { shellDockPlan, shellTopbarHeight, shellTopbarTier } from '@/composables/shell/shellLayout'
-import { bindingToAriaKeyshortcuts } from '@/composables/shell/shellShortcuts'
-import { useShortcutsStore } from '@/stores/shortcuts'
-import { formatBinding } from '@/utils/keychord'
-import { isMacPlatform } from '@/utils/browser'
+import { shellTopbarHeight, shellTopbarTier } from '@/composables/shell/shellLayout'
 import WorkEvidenceStrip from '@/components/chat/WorkEvidenceStrip.vue'
+import WorkingLedgerStrip from '@/components/chat/WorkingLedgerStrip.vue'
 import PromptCacheKeepaliveDialog from '@/components/chat/PromptCacheKeepaliveDialog.vue'
 import DeliverablesDrawer from '@/components/chat/DeliverablesDrawer.vue'
 import FileChangesDrawer from '@/components/chat/FileChangesDrawer.vue'
@@ -1090,29 +1156,19 @@ import { requestTurnRevert } from '@/features/turn-changeset/turnRevertBus'
 import TurnSuggestions from '@/components/chat/TurnSuggestions.vue'
 import RightSidebar from '@/components/chat/RightSidebar.vue'
 import ArtifactInlineEditor from '@/components/chat/ArtifactInlineEditor.vue'
-import type { RsArtifact } from '@/components/chat/RightSidebar.vue'
 import ChatComposer from '@/components/chat/ChatComposer.vue'
 import ChatOrchestrationStatus from '@/components/chat/ChatOrchestrationStatus.vue'
 import OrchestrationRunCard from '@/components/chat/OrchestrationRunCard.vue'
 import LineDock from '@/components/chat/line/LineDock.vue'
 import LineRunPanel from '@/components/chat/line/LineRunPanel.vue'
-import { useLineWorkflow } from '@/composables/line/useLineWorkflow'
-import { lineCodeText } from '@/composables/line/lineCode'
-import { formatMs, formatPct } from '@/utils/tactics/model'
 import { useOrchestrationActivity } from '@/composables/chat/useOrchestrationActivity'
 import { useOrchestrationRuns } from '@/composables/chat/useOrchestrationRuns'
+import { useWorkingLedger } from '@/composables/chat/useWorkingLedger'
 import { activeUserMode } from '@/composables/useActiveMode'
-import { useHostExitEvidence } from '@/composables/useHostExitEvidence'
-import {
-  EXPERT_TEAMS,
-  loadStoredOrchestration,
-  persistOrchestration,
-  shouldSendDispatchBrief,
-  type OrchestrationState,
-} from '@/composables/chat/orchestration'
 import ProjectWorkspacePickerDialog from '@/components/ProjectWorkspacePickerDialog.vue'
 import ChatMessageList from '@/components/chat/ChatMessageList.vue'
 import ChatSessionRecoveryStatus from '@/components/chat/ChatSessionRecoveryStatus.vue'
+import ChatTurnRecoveryBanner from '@/components/chat/ChatTurnRecoveryBanner.vue'
 import ChatStallNotice from '@/components/chat/ChatStallNotice.vue'
 import ClarifyCard from '@/components/chat/ClarifyCard.vue'
 import ConversationMinimap from '@/components/chat/ConversationMinimap.vue'
@@ -1145,6 +1201,7 @@ import { useChatComposerShortcuts } from '@/composables/chat/useChatComposerShor
 import { useChatDraftPersistence } from '@/composables/chat/useChatDraftPersistence'
 import { useContextRefs } from '@/composables/chat/contextRefs'
 import {
+  unavailableReferenceReasonKey,
   validateReferencesWithRpc,
   type ReferenceCategory,
 } from '@/composables/chat/referenceCatalog'
@@ -1152,7 +1209,11 @@ import { consumeComposerReturn, rememberComposerReturn } from '@/composables/cha
 import { useChatElevatedMode, isApprovalBypassMode } from '@/composables/chat/useChatElevatedMode'
 import { useChatFeatureToggles } from '@/composables/chat/useChatFeatureToggles'
 import { useChatHistory } from '@/composables/chat/useChatHistory'
-import { buildChatMarkdown, useChatMarkdownExport } from '@/composables/chat/useChatMarkdownExport'
+import { useChatMarkdownExport } from '@/composables/chat/useChatMarkdownExport'
+import {
+  useChatSessionMarkdownExport,
+  type SessionMarkdownExportResult,
+} from '@/composables/chat/useChatSessionMarkdownExport'
 import { useChatMessageActions } from '@/composables/chat/useChatMessageActions'
 import { registerChatCommands } from '@/composables/chat/useChatCommandRegistry'
 import {
@@ -1194,14 +1255,12 @@ import { useChatRunModePreference } from '@/composables/chat/useChatRunModePrefe
 import { useChatSessionBootstrap } from '@/composables/chat/useChatSessionBootstrap'
 import {
   autoSendDraftIsUnchanged,
-  isTransientHistoryFailure,
 } from '@/composables/chat/sessionBootstrapContract'
 import { normalizeRunStatus, sessionRunStatus } from '@/composables/chat/useChatRunStatus'
 import {
   isSubagentCompletionMessage,
   planActionErrorLabel,
   shouldRenderRouterStrip,
-  transcriptCompactionState,
 } from '@/composables/chat/chatViewUtils'
 import {
   acquireSessionBootstrapAdmission,
@@ -1220,22 +1279,15 @@ import { useChatStream } from '@/composables/chat/useChatStream'
 import { useComposerFloatingPreference } from '@/composables/useComposerFloatingPreference'
 import { useChatTextRendering } from '@/composables/chat/useChatTextRendering'
 import { useChatUsageWidget } from '@/composables/chat/useChatUsageWidget'
-import { patchReasoningSettings } from '@/composables/useSessions'
 import { createTurnMetricsRecorder } from '@/features/turn-summary/turnMetrics'
-import { useWorkPhase } from '@/composables/shell/useWorkPhase'
 import { useSessionArtifacts } from '@/composables/chat/useSessionArtifacts'
 import { useArtifactActions } from '@/composables/chat/useArtifactActions'
 import { useChatSidebarPanels } from '@/composables/chat/useChatSidebarPanels'
-import { usePanelResize } from '@/composables/usePanelResize'
-import {
-  chatSidePanelPlacement,
-  chatSidePanelReserve,
-} from '@/composables/chat/chatColumnLayout'
 import { useVoiceInput } from '@/composables/chat/useVoiceInput'
 import { useDocumentEvent } from '@/composables/useDocumentEvent'
 import { hasOpenDialogLayer } from '@/composables/useDialogA11y'
 import { useToasts } from '@/composables/useToasts'
-import { notifyTurnEnded } from '@/composables/useTurnNotification'
+import { notifyTurnEnded, subscribeBlockedTurnNotifications } from '@/composables/useTurnNotification'
 import { usePartialTextRestore } from '@/composables/chat/usePartialTextRestore'
 import { useConfirm } from '@/composables/useConfirm'
 import { useProjectWorkspaces } from '@/composables/useProjectWorkspaces'
@@ -1256,14 +1308,11 @@ import {
 } from '@/composables/chat/useChatProjectRoots'
 import type {
   Attachment,
-  ChatMaintenanceEvent,
-  ChatMessage,
   ChatPendingItem,
   ChatRenderedMessage,
   ChatRunStatusSource,
   ChatStreamTimelineItem,
   HiddenControlDispatchResult,
-  ToolResultContext,
 } from '@/types/chat'
 // The fork orchestration helpers moved into useChatForkController; ChatView only
 // still owns the generation guard it hands to that controller.
@@ -1276,21 +1325,6 @@ import type {
   SessionMessagesSnapshotResponse,
   SessionsListResponse,
 } from '@/types/rpc'
-import type { ModelRoutingMode } from '@/types/modelRouting'
-import {
-  isEffortLevel,
-  thinkingFromEffort,
-  type EffortLevel,
-} from '@/types/effort'
-import {
-  COMPOSER_EFFORT_KEY,
-  COMPOSER_EFFORT_ORIGIN_KEY,
-  LEGACY_COMPOSER_THINKING_KEY,
-  isManualEffortOrigin,
-  readComposerEffortState,
-  type ComposerEffortOrigin,
-} from '@/composables/chat/composerEffortState'
-import { lowestSupportedEffort, supportsEffort } from '@/types/modelCapability'
 import { useLlmProfiles } from '@/composables/useLlmProfiles'
 import {
   isRecognizedSandboxRunMode,
@@ -1315,8 +1349,17 @@ import { useChatArtifactShareController } from '@/composables/chat/useChatArtifa
 import { useChatForkController } from '@/composables/chat/useChatForkController'
 import { useChatRunModeController } from '@/composables/chat/useChatRunModeController'
 import { useChatProjectController } from '@/composables/chat/useChatProjectController'
+import { useComposerEffortController } from './chat/useComposerEffortController'
+import { useChatHistoryRecovery } from './chat/useChatHistoryRecovery'
+import { useChatShareSelection } from './chat/useChatShareSelection'
+import { useChatPendingItemActions } from './chat/useChatPendingItemActions'
+import { useChatCommandDeck } from './chat/useChatCommandDeck'
+import { useChatShellFrame } from './chat/useChatShellFrame'
+import { useChatOrchestrationDispatch } from './chat/useChatOrchestrationDispatch'
+import { useChatLineDispatch } from './chat/useChatLineDispatch'
+import { useChatUsageActions } from './chat/useChatUsageActions'
+import { useErrorCardReading } from './chat/useErrorCardReading'
 import type {
-  CollaborationMode,
   PlanCardAction,
   PlanCardActionTarget,
 } from '@/types/plans'
@@ -1324,6 +1367,7 @@ import {
   artifactFromWorkbenchItem,
   createArtifactPreviewWorkbenchItem,
 } from '@/workbench/artifactItems'
+import { requestBrowserWorkbenchOpen } from '@/workbench/browserItems'
 import {
   artifactUsesWorkbenchPreview,
 } from '@/utils/workbench/artifactPreview'
@@ -1342,7 +1386,7 @@ import {
   STOPPED_STREAM_TASK_ID,
   isCurrentSessionPayload as payloadIsCurrentSession,
 } from '@/utils/chat/streamEvents'
-import { copyTextWithFallback, downloadText, shareCopyImageSupported } from '@/utils/browser'
+import { copyTextWithFallback, shareCopyImageSupported } from '@/utils/browser'
 import { waitingSerialHint } from '@/utils/chat/waitingHint'
 import { localSessionResetDetail, LOCAL_SESSION_RESET_EVENT } from '@/utils/sessionSync'
 import {
@@ -1350,7 +1394,6 @@ import {
   type ChatWorkbenchOpenDetail,
 } from '@/composables/chat/chatWorkbenchEntry'
 import { useCopyFeedback } from '@/composables/chat/useCopyFeedback'
-import { cacheHitRate } from '@/composables/usage/useUsageTotals'
 import { recordSessionNavigationDiag } from '@/utils/chat/sessionNavigationDiag'
 import {
   toolCallGroups,
@@ -1362,19 +1405,12 @@ import {
   hasSendableModelInputImageAttachment,
   isSendableAttachment,
 } from '@/utils/chat/attachments'
-import { chatMessageKey, isShareableChatMessage } from '@/utils/chat/messageIdentity'
+import { ensureMessageTargetLoaded } from '@/utils/chat/messageTarget'
 import { agentIdFromSessionKey } from '@/utils/chat/sessionKeys'
 import { shouldDisableLandingSuggestions } from '@/utils/chat/landingSuggestions'
-import { errorCardNeedsReadingDock } from '@/utils/chat/errorCardClearance'
-import { isLastTurnSuccessful, resolveLastTurnStartTs } from '@/utils/chat/lastTurnStart'
 import { subagentPanelEntries } from '@/utils/chat/subagent'
 import { handoffPlanQuestionnaireWheel } from '@/utils/chat/planQuestionnaireWheel'
 import { clearAssistantActivityExpansionState } from '@/utils/chat/activityDisclosureState'
-import {
-  resolveChatHistoryRecoveryState,
-  shouldShowConfirmedEmptySession,
-  visibleChatHistoryRecoveryState,
-} from '@/utils/chat/sessionLoadState'
 import {
   isSemanticActivityStatusStep,
   projectAssistantActivityTimeline,
@@ -1385,6 +1421,7 @@ import {
 
 // 工具结果弹窗状态：首个迁入共享状态层的孤立单元。
 const { t } = useI18n()
+const { isPreviewOnly } = useGatewayReadiness()
 const viewState = useChatViewState(t)
 const {
   toolResultModal,
@@ -1501,6 +1538,15 @@ const platform = usePlatform()
 // 对话页字号：只作用于本视图根节点（`.chat`），页内 rem 字号随之按比例级联。
 const { fontPx: chatFontPx } = useChatFontScale()
 const router = useRouter()
+
+/**
+ * 历史读不回来时的第二条出路：开一个新会话继续说话。
+ * 语义是「换一条能用的会话」，不是「重试这个读不回来的会话」——两者在
+ * 失败横幅上并排，必须一眼能分清。
+ */
+function startNewChatFromFailure() {
+  void router.push({ name: 'chat-new' })
+}
 const { pushToast } = useToasts()
 const { confirm } = useConfirm()
 const projectWorkspaces = useProjectWorkspaces()
@@ -1563,7 +1609,7 @@ const landingAgentId = computed(() => agentIdFromSessionKey(sessionKey.value))
 /**
  * 落地页身份行：首条消息之前还没有 `router_decision` 事件，会话头的
  * `AgentPersonaBadge` 是空的——这里补上「正在和谁对话」。
- * 只对主智能体渲染（`chat.mainAgent` 是既有文案键，此前一直没人用）；
+ * 只对主智能体渲染（`chat.mainAgent` 是既有文案键）；
  * 其他专家的身份由会话头徽章负责，避免同一事实两处不同措辞。
  * 取不到名字（agents.list 未回来 / 只有 `Main Agent` 占位名）时整行不渲染。
  */
@@ -1587,17 +1633,15 @@ const composerRetraction = createComposerRetractionController()
 let pendingComposerScrollIntent: ComposerScrollIntent = null
 let composerScrollIntentTimer: number | null = null
 
-// Settings → Appearance "Floating composer" toggle. Off: the composer docks in
-// the normal layout and never retracts; on (default): it floats over the
-// transcript and collapses to a single line while scrolling up.
+// Settings → Appearance composer-fx toggle. It now only gates the scroll
+// retraction (the floating surface itself was removed and the dock is always in
+// document flow): off = the composer keeps its full height, on (default) = it
+// collapses to a single line while scrolling up the transcript.
 const { enabled: composerFxEnabled } = useComposerFloatingPreference()
 
-/* 错误卡阅读态：展开技术细节后的错误卡可能比「composer 上方阅读区」还高，
-   仅靠 padding-bottom 无法让它完整露出。这里在错误卡是最后一条且贴近
-   live edge 时，把浮动 composer 收敛为单行输入条；仍放不下时再隐去
-   LineDock / 用量条等非必要状态条（见 chat-view.css 的 minimal 规则）。 */
+/* 错误卡阅读态：展开技术细节后的错误卡贴近 live edge 时，把 composer 收敛
+   为单行输入条，给卡片腾出完整高度。 */
 const errorCardReading = ref(false)
-const errorCardReadingMinimal = ref(false)
 const errorCardReadingSuppressed = ref(false)
 
 /* ── State ─────────────────────────────────────────────────────────── */
@@ -1615,14 +1659,12 @@ function resetComposerRetraction() {
   clearPendingComposerScrollIntent()
   composerCollapsed.value = composerRetraction.reset()
   errorCardReading.value = false
-  errorCardReadingMinimal.value = false
   errorCardReadingSuppressed.value = false
 }
 
 function expandComposer() {
   clearPendingComposerScrollIntent()
   errorCardReading.value = false
-  errorCardReadingMinimal.value = false
   composerCollapsed.value = composerRetraction.expand(threadRef.value?.scrollTop ?? null)
 }
 
@@ -1735,9 +1777,9 @@ const {
 /**
  * 展示模式 + 降级原因。
  *
- * 修复前：setup 未 ready 时这里把 safe 静默改写成 full，同时把 safe 从
- * `allowedRunModes` 剔除 → 原生 disabled 按钮不派发 click（「点了没反应」）。
- * 现在保留用户的 safe 选择，只把「隔离运行时未就绪」作为 degraded 原因展示。
+ * setup 未 ready 时不得把 safe 静默改写成 full，也不得把 safe 从
+ * `allowedRunModes` 剔除 —— 原生 disabled 按钮不派发 click（「点了没反应」）。
+ * 保留用户的 safe 选择，只把「隔离运行时未就绪」作为 degraded 原因展示。
  */
 const runModeResolution = computed(() => resolveComposerRunMode(
   globalRunMode.value,
@@ -1876,6 +1918,9 @@ const {
   appendInterruptFrame,
   ensureInterruptBubble,
 } = chatStream
+// 认知控制面 P1：本回合的工作账本（目标 / 约束 / 已核验 / 未解 / 下一步）。
+// 只在会话切换与回合收口时各拉一次 `harness.working_ledger`；没有账本时条自身不渲染。
+const workingLedger = useWorkingLedger(sessionKey, isStreaming)
 // ── 本轮小结：发送 → 首字 / 首个工具 / done 的真实时间轴 ──
 // 与上面「首 token」条不同：这里从事件流取 thinking/text_delta 的**第一帧**，
 // 并同时记录工具次数与 usage 帧的真实 token/计价；取不到就保持 null。
@@ -1901,7 +1946,9 @@ const waitingSerialHintText = computed(() => waitingSerialHint({
 // 供活动时间线 / 折叠时间线的 tool-elapsed-text 使用。
 const liveToolElapsed = (call: { toolId: string }): string =>
   liveToolElapsedText(call, streamToolElapsedText)
-const chatAttachments = useChatAttachments()
+// 附件草稿随会话跨路由保留（去设置页再返回不丢 chip）：只把「状态生命周期」
+// 交给 useChatAttachments 的会话级缓存，页面布局与渲染结构不动。
+const chatAttachments = useChatAttachments({ sessionKey })
 const {
   pendingAttachments,
   attachmentWorkBusy,
@@ -2170,79 +2217,27 @@ const {
 } = chatCompaction
 isCompactInFlightForCurrentSession = chatCompaction.isCompactInFlightForCurrentSession
 
-// 手动压缩（B2）：调用 context.compact（LLM 语义摘要优先、确定性回退）。
-// 服务端推送 session.event.compaction started/completed 事件由事件处理器接管 UI 行；
-// 网络失败无事件时手动释放 in-flight，避免按钮永久禁用。
-async function requestManualCompact() {
-  if (compactInFlight.value || !sessionKey.value) return
-  if (chatCompaction.isCompactInFlightForCurrentSession()) return
-  compactInFlight.value = true
-  chatCompaction.setCompactInFlight(true, sessionKey.value)
-  try {
-    await rpc.call<{ compacted?: boolean; mode?: string }>('context.compact', {
-      sessionKey: sessionKey.value,
-    })
-  } catch (e) {
-    chatCompaction.setCompactInFlight(false)
-    // 用户点了“压缩上下文”就必须知道没成功：否则按钮闪一下就恢复，像什么都没发生。
-    pushToast(
-      `上下文压缩失败：${e instanceof Error ? e.message : String(e)}。请稍后重试；当前对话未受影响。`,
-      { tone: 'danger' },
-    )
-  } finally {
-    compactInFlight.value = false
-  }
-}
-
-/** `context.rollback`：回滚到最近一次预压缩快照（`/compact undo`）。 */
-async function requestContextRollback() {
-  if (!sessionKey.value) return
-  try {
-    const res = await rpc.call<{ rolled_back?: boolean; message?: string; error?: string }>('context.rollback', {
-      sessionKey: sessionKey.value,
-    })
-    if (res?.rolled_back !== true) {
-      pushToast(`上下文回滚失败：${res?.error || res?.message || '无可用快照'}`, { tone: 'danger' })
-      return
-    }
-    pushToast('已回滚到最近一次预压缩快照，请重新加载对话查看结果。', { tone: 'ok' })
-  } catch (e) {
-    pushToast(`上下文回滚失败：${e instanceof Error ? e.message : String(e)}`, { tone: 'danger' })
-  }
-}
-
-// Standalone compaction has no assistant turn to own it. Anchor its lifecycle
-// in the transcript at first observation and update that same row by id, so a
-// later user turn cannot make the maintenance boundary drift down the page.
-watch(compactStatus, (status) => {
-  const compactionId = String(status.compactionId || '').trim()
-  if (!status.visible || !compactionId) return
-  const maintenance: ChatMaintenanceEvent = {
-    kind: 'context_compaction',
-    compactionId,
-    source: status.source || 'manual',
-    state: transcriptCompactionState(status.status),
-    durability: status.durability || '',
-    ...(status.detail ? { detail: status.detail } : {}),
-  }
-  const index = messages.value.findIndex(message => (
-    message.role === 'maintenance'
-    && message.maintenance?.kind === 'context_compaction'
-    && message.maintenance.compactionId === compactionId
-  ))
-  if (index >= 0) {
-    const previous = messages.value[index]!
-    messages.value.splice(index, 1, { ...previous, maintenance })
-    return
-  }
-  messages.value.push({
-    role: 'maintenance',
-    text: '',
-    ts: Date.now(),
-    clientId: `live-maintenance:context-compaction:${compactionId}`,
-    maintenance,
-  })
-}, { flush: 'sync' })
+// 手动压缩 / 上下文回滚 / 计量条 / 窗口胶囊：已抽出到 views/chat/useChatUsageActions。
+// （usageAccum 与 loadCurrentSessionUsage 在本段之后才装配，故以 getter/thunk 接入。）
+const {
+  requestManualCompact,
+  requestContextRollback,
+  contextWindowBusy,
+  activateContextWindow,
+  sessionUsage,
+} = useChatUsageActions({
+  rpc,
+  sessionKey,
+  messages,
+  usageAccum: () => usageAccum.value,
+  compactInFlight,
+  compactStatus,
+  isCompactInFlightForCurrentSession: () => chatCompaction.isCompactInFlightForCurrentSession(),
+  setCompactInFlight: (active, key) => chatCompaction.setCompactInFlight(active, key),
+  loadCurrentSessionUsage: () => loadCurrentSessionUsage(),
+  isDraftRoute: () => isDraftRoute(),
+  pushToast,
+})
 
 const chatUsageWidget = useChatUsageWidget({
   rpc,
@@ -2261,65 +2256,15 @@ const {
   loadCurrentSessionUsage,
 } = chatUsageWidget
 
-/** 输入框窗口胶囊：写入会话级 contextWindow，再用 usage.status 复读确认。 */
-const contextWindowBusy = ref(false)
-async function activateContextWindow(tokens: number) {
-  const key = sessionKey.value
-  if (!key || !Number.isFinite(tokens) || tokens <= 0 || contextWindowBusy.value) return
-  contextWindowBusy.value = true
-  try {
-    await patchReasoningSettings(key, { contextWindow: Math.floor(tokens) })
-    await loadCurrentSessionUsage()
-    const label = tokens >= 1_000_000
-      ? `${Math.round(tokens / 100_000) / 10}M`
-      : `${Math.round(tokens / 1000)}k`
-    pushToast(t('chat.contextMeter.activateDone', { window: label }), { tone: 'ok' })
-  } catch (err) {
-    pushToast(t('chat.contextMeter.activateFailed', {
-      error: err instanceof Error ? err.message : String(err),
-    }), { tone: 'danger' })
-  } finally {
-    contextWindowBusy.value = false
-  }
-}
+// 会话身份一变就先清掉上一个会话的压力条：草稿/新会话还没有 usage 行，
+// 不能把旧会话的 132k/128k 继续画在新会话上；随后由 loadCurrentSessionUsage
+// 用新 key 拉真实行（草稿 key 通常无行 → 保持为空）。
+watch(sessionKey, () => {
+  contextStatus.value = null
+}, { flush: 'sync' })
 
-/**
- * 底部计量条：token 来自 `session.event.usage` 帧的实时累加（每次真实 LLM 调用
- * 一条），轮次按本会话已完成的回答数计。
- *
- * 为什么不再用 `usage.status`：Rust 台账按 `usage_events.session` 过滤，而绝大多数
- * 事件写入时 session 是空串（实测 10434 行中 6982 行 session=''），任何会话查出来
- * 都是 0；`cache.status` 的 prefix 计数在默认路径上也全为 0。两个 0 拼在一起就是
- * 用户看到的「假仪表」。缓存命中率只在真的观测到 cached>0 时才显示。
- */
-const sessionUsage = computed(() => {
-  const input = Number(usageAccum.value.input || 0)
-  const output = Number(usageAccum.value.output || 0)
-  const cached = Number(usageAccum.value.cacheRead || 0)
-  const turns = (messages.value as ChatMessage[]).filter(
-    (m) => m.role === 'assistant' && String(m.text || '').trim().length > 0,
-  ).length
-  return {
-    input,
-    output,
-    cached,
-    turns,
-    total: input + output,
-    // 与用量页同源：复用 `cacheHitRate`，避免两处各自算一遍分子分母。
-    //
-    // 【2026-11-08 修】原公式写死 `cached / (input + cached)`，那是**旧台账**语义
-    // （当时 prompt_tokens 只记 miss）。DeepSeek/OpenAI 的 prompt_tokens 已包含
-    // cache_read，写死旧公式会把真实 97% 显示成 49%（实测同轮 prompt=59908 /
-    // cache=58240 → 97.2% 被算成 49.3%）。判据与推导见 useUsageTotals.cacheHitRate。
-    //
-    // ⚠️【2026-10-29】这个百分比是**服务商侧前缀缓存**的命中率（usage 帧里 provider 回报的
-    // cache_read）。智能中枢那张「三层语义缓存」卡片走的是 `cache.status`，量的是**本地**
-    // T0/T1/T2 命中 —— 两套完全不同的东西。真机审计把两者当成"同一指标两个数字"报了
-    // 一条口径不一致，其实不是 bug。处置是**把文案改名**（页脚 →「服务商缓存命中」），
-    // 而不是把数字对齐：强行统一等于伪造一个两个子系统都没有的值。
-    cacheHitPct: cacheHitRate(input, cached),
-  }
-})
+// 窗口胶囊（contextWindowBusy / activateContextWindow）与底部计量条（sessionUsage）
+// 已随 useChatUsageActions 抽出。
 
 const chatFeatureToggles = useChatFeatureToggles({
   rpc,
@@ -2406,6 +2351,7 @@ const {
   persistSession,
   readProjectFromUrl,
   readSessionFromUrl,
+  rememberDraftSession,
   resolveInitialSession,
 } = chatSessionRoute
 
@@ -2571,12 +2517,60 @@ const {
   lastHistoryFailure,
   loadHistory,
   loadEarlierHistory,
+  markHistoryNotRequired,
   retryHistory: retryHistoryRequest,
   scheduleHistorySync,
   cancelAnchorStabilization,
   cancelActiveHistory,
   cleanup: cleanupHistory,
 } = chatHistory
+
+const messageListRef = ref<{ scrollToIndex: (index: number) => void } | null>(null)
+const highlightedMessageId = ref('')
+let messageTargetGeneration = 0
+let messageTargetTimer: ReturnType<typeof setTimeout> | null = null
+
+async function revealMessageTarget(target: string) {
+  const generation = ++messageTargetGeneration
+  const index = await ensureMessageTargetLoaded({
+    target,
+    messages: () => renderedMessages.value,
+    hasMore: () => historyState.value.hasMore,
+    loadEarlier: async () => { await loadEarlierHistory() },
+  })
+  if (generation !== messageTargetGeneration || route.query.messageId !== target) return
+  if (index < 0) {
+    console.warn('[ChatView] message target not found after history recovery', target)
+    return
+  }
+  cancelAnchorStabilization()
+  messageListRef.value?.scrollToIndex(index)
+  highlightedMessageId.value = target
+  await nextTick()
+  if (messageTargetTimer) clearTimeout(messageTargetTimer)
+  messageTargetTimer = setTimeout(() => {
+    if (generation === messageTargetGeneration) highlightedMessageId.value = ''
+  }, 1600)
+}
+
+watch(
+  () => [route.query.messageId, historyState.value.initialLoadStatus, sessionKey.value] as const,
+  ([rawTarget, status]) => {
+    const target = Array.isArray(rawTarget) ? rawTarget[0] : rawTarget
+    if (!target) {
+      messageTargetGeneration += 1
+      highlightedMessageId.value = ''
+      return
+    }
+    if (status === 'ready') void revealMessageTarget(target)
+  },
+  { immediate: true },
+)
+onUnmounted(() => {
+  messageTargetGeneration += 1
+  if (messageTargetTimer) clearTimeout(messageTargetTimer)
+})
+
 planMutationAccepted = () => scheduleHistorySync()
 
 // The durable artifact index fills gaps left by the bounded/compacted message
@@ -2801,6 +2795,8 @@ function startSessionBootstrap(options?: {
 }
 
 function retryHistory() {
+  // 手动重试是用户意图：给它一整轮新的自动退避预算，并把「已停止」文案复位。
+  resetHistoryAutoRetryBudget()
   return retryHistoryCoordinator()
 }
 
@@ -2831,6 +2827,10 @@ function handleSessionConnectionState(
 const isSessionHydrating = computed(() => livePhase.value === 'connecting')
 const liveSendBlockedReason = computed<string | null>(() => {
   if (!sessionKey.value || livePhase.value === 'ready') return null
+  // 预览后端下「重连」修不好：如实说发送需要桌面核心。
+  if (livePhase.value === 'degraded' && isPreviewOnly.value) {
+    return t('chat.liveSendBlockedPreview')
+  }
   return t(
     livePhase.value === 'degraded'
       ? 'chat.liveSendBlockedDegraded'
@@ -2859,6 +2859,10 @@ watch(activeWorkspaceStatus, (status, previousStatus) => {
 
 /** 编排（蜂群 / 专家团 / 子智能体）是否仍在跑：决定「停止」按钮是否可用。 */
 const orchestrationRunningCount = ref(0)
+const orchestrationSubmittingSessions = ref(new Set<string>())
+const orchestrationSubmitting = computed(() => orchestrationSubmittingSessions.value.has(sessionKey.value))
+let orchestrationSendGeneration = 0
+watch([sessionKey, () => route.fullPath], () => { orchestrationSendGeneration += 1 }, { flush: 'sync' })
 
 /**
  * 产线一次发送会等到最后一个阶段回来（超时由预演算出，最长 30 分钟），
@@ -2886,6 +2890,7 @@ const canStop = computed(() => !isSessionHydrating.value && sessionHasActiveWork
 const runModeLocked = computed(
   () => isSessionHydrating.value
     || sessionHasActiveWork.value
+    || orchestrationSubmitting.value
     || activeRunModeLock.value !== null,
 )
 
@@ -2915,6 +2920,7 @@ const chatSessionRuntime = useChatSessionRuntime({
   usageAccum,
   usageModel,
   createSessionKey,
+  rememberDraftSession,
   persistSession,
   cancelSessionBootstrap: () => {
     // Retire draft-project work on the old socket before the next session's
@@ -2974,6 +2980,25 @@ const {
   setProvisionalDraftUsed: (value: boolean) => { provisionalDraftUsed = value },
 })
 switchToPlanSession = switchToSession
+
+/**
+ * 门禁放行后要把排队中的发送接着发出去（含隐藏回放）：`allowDefaultWorkspaceForSend`
+ * 只翻标志位，不会触发队列 drain —— 2026-11-09 实测「点了使用默认工作区，那条消息
+ * 仍停在待发队列，而隐藏控制项的 Send now 是禁用的」，等于死路。这里与
+ * `activeWorkspaceStatus → ready` 的处理保持一致。
+ */
+function allowDefaultWorkspaceAndResume() {
+  allowDefaultWorkspaceForSend()
+  if (pendingQueue.value.length > 0) {
+    schedulePendingDrainAfterTerminal()
+    flushDeferredPendingDrain()
+    return
+  }
+  // 门禁打断的那一次普通发送并不入队（`useChatSend` 在 gate 处直接 return，草稿原样保留）：
+  // 用户已用「使用默认工作区」回答了「在哪个工作区发」，就该把这次发送做完，
+  // 而不是让他再点一次 Send（全新安装的第一条消息正是这条路径）。
+  if (inputText.value.trim() || pendingAttachments.value.length > 0) void onComposerSend()
+}
 
 // 拖拽 / 剪贴板 控制器：onChatDragEnter/Over/Leave/Drop 经模板 @drag 绑定，
 // onDocumentPaste 经 onMounted 内 useDocumentEvent('paste', …) 注册。
@@ -3182,183 +3207,68 @@ const {
 } = chatComposerShortcuts
 resetComposerInputHistory = chatComposerShortcuts.resetInputHistory
 
-// 推理等级（reasoning effort）：输入框拖动条的唯一状态源。
-// 档位既写本地（新会话默认值），也写服务端 `session.thinking.*`（跨设备/重装可恢复）。
-// 来源单独记录：用户显式选择 / 系统归一化 / 旧数据迁移 / 从未设置。
-// 不再用一个布尔承担三种语义，否则归一化与旧键会让自动升档被静默关闭。
-const initialEffortState = (() => {
-  try {
-    return readComposerEffortState(localStorage)
-  } catch (error) {
-    console.warn('[chat-view] localStorage 不可读，推理档位按默认值处理', error)
-    return { level: 'normal' as EffortLevel, origin: 'unset' as const, migrated: false }
-  }
-})()
-
-const composerEffort = ref<EffortLevel>(initialEffortState.level)
-const composerEffortOrigin = ref<ComposerEffortOrigin>(initialEffortState.origin)
-/** 只有用户显式选档才钉死档位；归一化/迁移/未设置都必须保持自动升档可用。 */
-const composerEffortManual = computed(() => isManualEffortOrigin(composerEffortOrigin.value))
-const COMPOSER_EFFORT_AUTO_KEY = 'chat.composer.effort.autoUpgrade'
-const effortAutoUpgrade = ref((() => {
-  try {
-    return localStorage.getItem(COMPOSER_EFFORT_AUTO_KEY) !== 'false'
-  } catch (error) {
-    console.warn('[chat-view] 自动升档开关读取失败，按启用处理', error)
-    return true
-  }
-})())
+// 模型能力（拖动条按它归一化档位）：仍由本视图持有模型档案订阅，控制器只接 Ref。
 const { rows: llmProfileRows } = useLlmProfiles()
 const activeModelCapability = computed(() => (
   llmProfileRows.value.find(row => row.active)?.capability ?? null
 ))
 
-watch(activeModelCapability, capability => {
-  if (!capability || supportsEffort(capability, 'off') || composerEffort.value !== 'off') return
-  const normalized = lowestSupportedEffort(capability)
-  composerEffort.value = normalized
-  // 归一化是系统写入：不得据此关闭自动升档。只有本会话用户显式选过档才保留 manual。
-  if (composerEffortOrigin.value !== 'user') {
-    composerEffortOrigin.value = 'normalized'
-    persistEffortOrigin('normalized')
-  }
-  persistEffortLocally(normalized)
-}, { immediate: true })
-
-function setEffortAutoUpgrade(enabled: boolean) {
-  effortAutoUpgrade.value = enabled
-  try {
-    localStorage.setItem(COMPOSER_EFFORT_AUTO_KEY, String(enabled))
-  } catch {
-    // 仅本次会话生效。
-  }
-}
-
-/**
- * 上一轮请求实际发出的思考参数（`model.effort.last`）。
- *
- * 用户反馈「推理档位是玩具」——根因是部分模型不在后端支持名单时被**静默跳过**。
- * 这里把真实结果拿回来展示：注入了哪个字段、值是什么，或明确说「该模型不支持」。
- */
-const effortWire = ref<Record<string, unknown> | null>(null)
-
-async function refreshEffortWire() {
-  if (!rpc.supportsMethod('model.effort.last')) return
-  try {
-    effortWire.value = (await rpc.call('model.effort.last')) as Record<string, unknown>
-  } catch {
-    effortWire.value = null
-  }
-}
-
-const effortWireHint = computed(() => {
-  const raw = effortWire.value
-  if (!raw || raw.available !== true) return ''
-  // 同一回合里还有预热/摘要等辅助请求，它们会覆盖「最近一次」快照。
-  // 因此优先取最近一条 `turnScoped` 记录（= 主回复那次请求）来判定档位是否真的发出。
-  const recent = Array.isArray(raw.recent) ? (raw.recent as Record<string, unknown>[]) : []
-  const scoped = [...recent].reverse().find((e) => e && e.turnScoped === true)
-  const wire = (scoped || raw) as Record<string, unknown>
-  const model = String(wire.model || '')
-  if (wire.supported === false) {
-    return t('chat.effort.wireUnsupported', { model })
-  }
-  if (wire.injected === true) {
-    return t('chat.effort.wireInjected', {
-      model,
-      field: String(wire.field || ''),
-      value: String(wire.value || ''),
-    })
-  }
-  return t('chat.effort.wireOff', { model })
-})
-
-function persistEffortLocally(level: EffortLevel) {
-  try {
-    localStorage.setItem(COMPOSER_EFFORT_KEY, level)
-    localStorage.removeItem(LEGACY_COMPOSER_THINKING_KEY)
-  } catch {
-    // 静默降级：仅本次会话有效。
-  }
-}
-
-function persistEffortOrigin(origin: ComposerEffortOrigin) {
-  try {
-    localStorage.setItem(COMPOSER_EFFORT_ORIGIN_KEY, origin)
-  } catch {
-    // 静默降级：仅本次会话有效。
-  }
-}
-
-/**
- * 把档位写回服务端（best-effort）。
- *
- * 为什么不在发送时顺带持久化：`chat.send` 带 `effort` 时确实会落盘，但用户
- * **只调滑块不发送**时那条路径不会触发；而滑块是「先设好再写」的控件，
- * 必须自己把状态存住，否则切会话回来档位就丢了。
- */
-function pushEffortToServer(level: EffortLevel) {
-  const key = sessionKey.value
-  if (!key || !rpc.supportsMethod('session.thinking.set')) return
-  void rpc
-    .call('session.thinking.set', { sessionKey: key, effort: level })
-    .catch(() => {
-      // 服务端不可用不阻断 UI：本地已存，下一轮 chat.send 仍会带上 effort。
-    })
-}
-
-function setComposerEffort(level: EffortLevel) {
-  composerEffort.value = level
-  // 只有真正拖动/点选滑块才会走到这里 —— 这是唯一可以把档位钉死为「用户手动」的入口。
-  composerEffortOrigin.value = 'user'
-  persistEffortLocally(level)
-  persistEffortOrigin('user')
-  pushEffortToServer(level)
-}
-
-/** 会话切换/恢复时以服务端档位为准（服务端没有记录则保留本地默认值）。 */
-async function syncEffortFromServer() {
-  const key = sessionKey.value
-  if (!key || !rpc.supportsMethod('session.thinking.get')) return
-  try {
-    const res = await rpc.call<{ effort?: string | null }>('session.thinking.get', {
-      sessionKey: key,
-    })
-    const serverEffort = res?.effort
-    // `null/undefined` = 该会话从未设过档位：**不能**当成 off 覆盖用户偏好。
-    if (!serverEffort || !isEffortLevel(serverEffort)) return
-    if (serverEffort === composerEffort.value) {
-      // 值一致时保留本会话的用户来源标记；仅把「未设置/旧迁移」升级为系统来源。
-      if (composerEffortOrigin.value === 'unset' || composerEffortOrigin.value === 'legacy') {
-        composerEffortOrigin.value = 'normalized'
-        persistEffortOrigin('normalized')
-      }
-      return
-    }
-    composerEffort.value = serverEffort
-    // 服务端值同样是系统来源：`chat.send` 会把自动升档后的档位写回，
-    // 无法据此证明用户显式选过档，因此不能置 manual，否则又会静默关闭自动升档。
-    composerEffortOrigin.value = 'normalized'
-    persistEffortLocally(serverEffort)
-    persistEffortOrigin('normalized')
-  } catch {
-    // 读取失败保持现状（离线/侧车未起都能正常对话）。
-  }
-}
-
-// `immediate`：页面重开/刷新后要立刻采用服务端档位（否则滑块停在本地默认值，
-// 与「上一轮实际生效的档位」不一致，用户会以为档位丢了）。
-watch(sessionKey, () => {
-  void syncEffortFromServer()
-}, { immediate: true })
-
-/** 二值 `thinking` 语义保留：非 off 即视为开（模式/编排仍读它）。 */
-const composerThinking = computed(() => thinkingFromEffort(composerEffort.value))
+// 推理等级（reasoning effort）：状态与动作收口到 views/chat/useComposerEffortController，
+// 模板绑定名与迁移前一致。档位既写本地也写服务端 `session.thinking.*`；来源语义
+// （用户显式选择 / 系统归一化 / 旧数据迁移 / 从未设置）由 `composerEffortOrigin` 单独表达，
+// 不再用一个布尔承担三种语义。
+const {
+  composerEffort,
+  composerEffortOrigin,
+  composerEffortManual,
+  effortAutoUpgrade,
+  effortWireHint,
+  effortWireUnsupported,
+  composerThinking,
+  setEffortAutoUpgrade,
+  refreshEffortWire,
+  setComposerEffort,
+  resetComposerEffort,
+} = useComposerEffortController({ rpc, sessionKey, activeModelCapability })
 
 // 编排简报（模式/智能体/蜂群/团队/能力）：每轮随 chat.send 上行，后端据此要求
 // 主智能体先出「调度计划」再执行。用 ref + watch 回填（orchestration 在下方才定义，
 // 这里不能直接依赖它的值；传 ref 给 useChatSend 即可）。
 const dispatchBrief = ref<ChatDispatchBrief | null>(null)
+
+interface InterruptedTurnCheckpoint {
+  session: string
+  turn: string
+  round: number
+  reason?: string
+}
+
+const providerNetworkState = ref<'waiting_network' | 'network_recovered' | null>(null)
+const interruptedTurn = ref<InterruptedTurnCheckpoint | null>(null)
+const turnResumeBusy = ref(false)
+
+async function refreshInterruptedCheckpoint(targetSessionKey = sessionKey.value): Promise<void> {
+  if (!targetSessionKey || isDraftRoute()) {
+    interruptedTurn.value = null
+    return
+  }
+  try {
+    const response = await rpc.call('tasks.checkpoint.list', {}) as {
+      turn_checkpoints?: Array<InterruptedTurnCheckpoint & { status?: string }>
+      turn_checkpoint_error?: string | null
+    }
+    if (sessionKey.value !== targetSessionKey) return
+    if (response.turn_checkpoint_error) {
+      console.warn('Turn checkpoint list unavailable:', response.turn_checkpoint_error)
+      return
+    }
+    interruptedTurn.value = (response.turn_checkpoints || []).find(checkpoint => (
+      checkpoint.session === targetSessionKey && checkpoint.status === 'running'
+    )) || null
+  } catch (error) {
+    console.warn('Turn checkpoint list failed:', error)
+  }
+}
 
 const chatSend = useChatSend({
   rpc,
@@ -3405,7 +3315,10 @@ const chatSend = useChatSend({
   activeStreamSessionKey,
   autoScroll,
   stream: chatStream,
-  onTurnStarted: () => turnMetricsRecorder.begin(),
+  onTurnStarted: () => {
+    interruptedTurn.value = null
+    turnMetricsRecorder.begin()
+  },
   canStop: () => canStop.value,
   normalizeElevatedMode,
   adoptResponseSession: async (key, ownerRequestId) => {
@@ -3450,6 +3363,24 @@ const {
   restoreHiddenControls,
   sendHiddenMetaPreflightConfirmation,
 } = chatSend
+
+async function resumeInterruptedCheckpoint(): Promise<void> {
+  if (turnResumeBusy.value) return
+  turnResumeBusy.value = true
+  try {
+    const outcome = await chatSend.resumeInterruptedTurn()
+    if (outcome === 'accepted') {
+      interruptedTurn.value = null
+      providerNetworkState.value = null
+      return
+    }
+    pushToast(t('chat.networkRecovery.resumeFailed'), { tone: 'warn', duration: 7000 })
+    await refreshInterruptedCheckpoint()
+  } finally {
+    turnResumeBusy.value = false
+  }
+}
+
 async function onSend(
   sendOptions?: Parameters<typeof dispatchCurrentInput>[0],
 ): Promise<void> {
@@ -3558,6 +3489,7 @@ async function handleAuthoritativeSessionSubscription(
   await Promise.all([
     metaRuns.hydrateRecovery(),
     restoreDurableMetaControls(targetSessionKey, prefetchedServerDrafts, isCurrent),
+    refreshInterruptedCheckpoint(targetSessionKey),
   ])
 }
 
@@ -3616,7 +3548,7 @@ async function onComposerSend() {
   // Serialize an existing-session mode mutation before accepting another
   // composer turn, so the send cannot race the collaboration CAS update.
   if (planModeBusy.value) return
-const target = replanTarget.value
+  const target = replanTarget.value
   if (!target) {
     // P2·E：编排形态（子智能体/团队/专家/蜂群）走 orchestrate.run 统一入口；
     // single 保持原 chat.send 路径，零额外开销。
@@ -3645,21 +3577,46 @@ const target = replanTarget.value
         return
       }
     }
-    if (orch.form !== 'single' && rpc.supportsMethod('orchestrate.run')) {
+    if (orch.form !== 'single') {
       const message = inputText.value.trim()
-      if (!message) return
+      // 只发附件、不写文字也必须能提交（后端会用默认目标描述补全）。
+      if (!message && !pendingAttachments.value.some(isSendableAttachment)) return
       // 网关没连上 / 宿主不在位时先别弹确认框：确认完也发不出去，
       // 用户只会觉得"按了确认没用"（真机反馈）。
       if (!rpc.isConnected || hostProcessDown.value) {
         pushToast(t('chat.orchestration.offline'), { tone: 'warn', duration: 6000 })
         return
       }
-      // 高自主形态先弹确认框；取消 = 原样保留输入，一个字节都不发。
-      if (!(await confirmHighAutonomySend(orch))) return
-      await dispatchOrchestratedSend(
-        HIGH_AUTONOMY_FORMS.has(orch.form) ? { ...orch, confirmed: true } : orch,
-        message,
-      )
+      if (!rpc.supportsMethod('orchestrate.run')) {
+        pushToast(t('chat.orchestration.unavailable'), { tone: 'warn', duration: 10_000 })
+        return
+      }
+      const sourceSession = sessionKey.value
+      const generation = orchestrationSendGeneration
+      const revision = composerRevision.value
+      const selected = {
+        ...orch,
+        modeKey: gearKey.value,
+        agents: [...orch.agents],
+        teams: [...orch.teams],
+        capabilities: [...orch.capabilities],
+      }
+      const isCurrent = () => chatViewActive
+        && generation === orchestrationSendGeneration
+        && sourceSession === sessionKey.value
+      orchestrationSubmittingSessions.value.add(sourceSession)
+      try {
+        if (!(await confirmHighAutonomySend(selected))) return
+        if (!isCurrent() || revision !== composerRevision.value) return
+        await dispatchOrchestratedSend(
+          HIGH_AUTONOMY_FORMS.has(selected.form) ? { ...selected, confirmed: true } : selected,
+          message,
+          sourceSession,
+          isCurrent,
+        )
+      } finally {
+        orchestrationSubmittingSessions.value.delete(sourceSession)
+      }
       return
     }
     onSend()
@@ -3687,67 +3644,29 @@ dispatchPlanComposerPrompt = (prompt, composerText) => {
 dispatchQueuedHiddenControl = dispatchQueuedHiddenSend
 dispatchQueuedItem = sendQueuedFollowup
 
-function takeVisiblePendingItem(index: number) {
-  const item = pendingQueue.value[index]
-  if (!item || item.hiddenControl || item.deliveryState) return null
-  pendingQueue.value.splice(index, 1)
-  return item
-}
-
-function editPendingMessage(index: number) {
-  const item = takeVisiblePendingItem(index)
-  if (!item) return
-  inputText.value = [item.text, inputText.value].filter(text => text.trim()).join('\n')
-  pendingAttachments.value = [...(item.attachments || []), ...pendingAttachments.value]
-  pendingSessionIntent.value = item.intent || pendingSessionIntent.value
-  autoResizeTextarea()
-  nextTick(() => composerRef.value?.focusTextarea())
-}
-
-async function steerPendingMessage(index: number) {
-  const candidate = pendingQueue.value[index]
-  const item = beginPendingDelivery(index, candidate?.hiddenControl === true)
-  if (!item) return
-
-  let outcome: ChatSendOutcome = 'retryable_failure'
-  try {
-    outcome = item.hiddenControl
-      ? await dispatchQueuedHiddenSend(item, item.ownerSessionKey || sessionKey.value)
-      : await sendQueuedSteer(item)
-  } finally {
-    settlePendingDelivery(item, outcome)
-  }
-}
-
-/**
- * 直接发送：把该条提到可见队首并立即尝试投递。
- * 空闲时队列会当场发出；正在执行时它成为本轮结束后的第一条（不打断当前任务）。
- */
-function sendPendingNow(index: number) {
-  const item = takeVisiblePendingItem(index)
-  if (!item) return
-  const head = pendingQueue.value.findIndex(
-    candidate => !candidate.hiddenControl && !candidate.deliveryState,
-  )
-  pendingQueue.value.splice(head < 0 ? 0 : head, 0, item)
-  schedulePendingDrainAfterTerminal()
-  flushDeferredPendingDrain()
-}
-
-/** 队列内上下调序：只交换普通条目，机器控制项与投递中的条目保持原位。 */
-function movePendingMessage(index: number, delta: -1 | 1) {
-  const item = pendingQueue.value[index]
-  if (!item || item.hiddenControl || item.deliveryState) return
-  let target = index + delta
-  while (target >= 0 && target < pendingQueue.value.length) {
-    const candidate = pendingQueue.value[target]
-    if (!candidate.hiddenControl && !candidate.deliveryState) break
-    target += delta
-  }
-  if (target < 0 || target >= pendingQueue.value.length) return
-  pendingQueue.value.splice(index, 1)
-  pendingQueue.value.splice(target, 0, item)
-}
+// 待发队列条目的可见动作（编辑 / 立即插送 / 调序 / steer）已抽出到
+// views/chat/useChatPendingItemActions，投递仍走既有 pendingQueue / chatSend。
+const {
+  editPendingMessage,
+  steerPendingMessage,
+  sendPendingNow,
+  movePendingMessage,
+} = useChatPendingItemActions({
+  sessionKey,
+  pendingQueue,
+  inputText,
+  pendingAttachments,
+  pendingSessionIntent,
+  composerRef,
+  autoResizeTextarea,
+  beginPendingDelivery,
+  settlePendingDelivery,
+  schedulePendingDrainAfterTerminal,
+  flushDeferredPendingDrain,
+  dispatchQueuedHiddenSend: (item, ownerSessionKey) =>
+    dispatchQueuedHiddenControl(item, ownerSessionKey),
+  sendQueuedSteer: item => sendQueuedSteer(item),
+})
 
 const chatApprovals = useChatApprovals({
   rpc,
@@ -3851,11 +3770,25 @@ const rpcEventHandlers = useChatRpcEventHandlers({
   applyBudgetUpdate: payload => {
     liveTurnBudget.value = payload as unknown as LiveTurnBudget
   },
+  onProviderNetworkRecovery: payload => {
+    const phase = String(payload.phase || '')
+    if (phase === 'waiting_network' || phase === 'network_recovered') {
+      providerNetworkState.value = phase
+      if (phase === 'waiting_network') interruptedTurn.value = null
+    }
+  },
   turnMetrics: {
     noteFirstOutput: () => turnMetricsRecorder.noteFirstOutput(),
     noteToolUse: toolId => turnMetricsRecorder.noteToolUse(toolId),
     noteUsage: sample => turnMetricsRecorder.noteUsage(sample),
     finish: message => turnMetricsRecorder.finish(message),
+  },
+  // 智能体调浏览器类工具时把侧栏浏览器/驾驶舱拉起来（网址由事件层尽力提取）。
+  openBrowserWorkbench: browserUrl => {
+    if (!workbenchEnabled.value) return
+    if (!requestBrowserWorkbenchOpen(browserUrl)) return
+    workbenchStore.setExpanded(true)
+    shellStore.upgradeToWorkbench()
   },
 })
 bindActiveStreamTask = rpcEventHandlers.bindActiveStreamTask
@@ -4004,8 +3937,13 @@ watch(
 // and empties as soon as the next turn starts so that setting the same
 // "Completed" text again is a fresh mutation screen readers re-announce.
 watch(isStreaming, (streaming, wasStreaming) => {
-  if (streaming) turnSettledAnnouncement.value = ''
-  else if (wasStreaming) {
+  if (streaming) {
+    turnSettledAnnouncement.value = ''
+  } else {
+    providerNetworkState.value = null
+    if (wasStreaming) void refreshInterruptedCheckpoint()
+  }
+  if (!streaming && wasStreaming) {
     turnSettledAnnouncement.value = String(t('chat.activity.lifecycle.settled'))
     // Turn-end artifact resync — the fallback that makes AC-A1 hold even when
     // the daemon never emits `artifact.updated`. The live `session.event.artifact`
@@ -4160,262 +4098,57 @@ watch(messages, () => {
 })
 
 // ── P2·E 编排状态：ChatComposer 四按钮收集 → ChatView 提交 orchestrate.run ──
-// 初值取本地持久化的上次选择（形态/蜂群/子智能体/团队/能力），
-// 避免每次进入对话页都要重选一遍。
-const orchestration = ref(loadStoredOrchestration())
-
-function applyOrchestrationPatch(patch: Partial<OrchestrationState>) {
-  orchestration.value = { ...orchestration.value, ...patch }
-}
-
-/**
- * 门禁档位以**全局模式 store**为准。
- *
- * 真机缺陷（2026-10-23，浏览器实测）：顶栏/模式预设把运行模式切到「标准·执行」，
- * 顶栏徽标与状态条都变了，但输入框编排面板里的档位仍是旧的「标准·方案」，
- * 于是蜂群先弹确认框、确认后被后端 `ORCHESTRATE_DENIED` 硬拒 —— 用户被带进死胡同。
- *
- * 根因是同一个概念有两个可写副本（模式 store ↔ 编排面板的 `modeKey`）。这里把
- * 发送门禁与上抛参数都改成读 store（顶栏、ModeMatrix、编排面板都写它），
- * 编排面板的副本只作为 store 尚未 hydrate 时的兜底。
- */
-const gearKey = computed(() => activeUserMode.value?.key || orchestration.value.modeKey)
-
-// 反向同步：全局档位一变，立刻回填编排面板，面板高亮不再与顶栏打架。
-watch(
-  activeUserMode,
-  (um) => {
-    const key = um?.key
-    if (key && key !== orchestration.value.modeKey) applyOrchestrationPatch({ modeKey: key })
-  },
-  { immediate: true },
-)
-
-watch(
+// 编排状态 / 档位同步 / 调度简报 / 高自主确认与提交已抽出到
+// views/chat/useChatOrchestrationDispatch，装配位置与迁移前一致。
+const {
   orchestration,
-  (state) => persistOrchestration(state),
-  { deep: true },
-)
-
-/* ── 对话产线（Line）：形状规格 → 预演 → 闸门 → 回执 ──────────────────────
- *
- * 与上面的 `orchestration`（旧五挡：single/subagent/team/expert/swarm）**并存而不是
- * 替换**。理由不是保守：产线的六个 RPC 是新增方法组，旧网关上一个都没有；把
- * 发送直接接到产线上，等于让一半用户按了发送没反应。所以接管条件是
- * 「用户明确上膛 + 网关确实支持 + 形状此刻真能发」，三者缺一律**说出来**再回落。
- *
- * 第一定理层面：产线卖的是"这一轮由几段、几路、什么名册去跑，跑完能对账"。
- * 一旦界面在跑不了的时候装作在跑，或者跑失败了报一个数字，卖点就变成谎言，
- * 所以降级路径的文案与回执卡同样受"不得把缺席写成零"的约束。
- */
-const line = useLineWorkflow(sessionKey, gearKey)
-// 回执只在本次会话实例真的发出过一条产线后出现。
-const lineRunVisible = computed(() => line.lastRun.value !== null)
-
-/**
- * 输入框那句话就是这一轮的目标 —— 产线没有第二个目标输入框。
- *
- * 不接这一根线，`spec.goal` 就永远是空的：本地校验拦下 → `canRun` 永远 false →
- * 挂线开关按不动（2026-10-31 真机实测：折叠条上一直写着「还不能派单：goal 不可为
- * 空」，而界面上没有任何一处能填 goal）。切会话也要重报，因为草稿是按会话存的。
- */
-watch(
-  [inputText, sessionKey],
-  ([text]) => {
-    line.setDraftGoal(text)
-  },
-  { immediate: true },
-)
-
-/**
- * 回执属于跑它的那一段对话。
- *
- * ChatView 实例在切换会话时**不重挂载**（会话事件要跨路由活着），所以 `line`
- * 也是同一个实例：不清空就把上一段对话的产线摆进这一段对话，等于伪造对账证据。
- * 但草稿→正式会话的重绑不算切换：那条产线确实是这一段刚跑的，把唯一一份
- * 回执抹掉比留着更糟。于是发送时记下"当时在不在草稿路由"，只豁免这一次跳变。
- */
-const lineReceiptKey = ref<string | null>(null)
-let lineReceiptOnDraftRoute = false
-
-/**
- * 忙碌态必须按会话算。
- *
- * `line.running` 是整个工作台的事实（产线只有一份工作流实例），但「这一段对话在忙」
- * 只应当由**属于这一段**的那次运行决定：在 A 会话跑产线时切到 B，B 不该被
- * `sessionHasActiveWork` 锁住挡位、也不该冒出中止按钮（中止会把 B 的普通对话一起掐掉）。
- */
-const lineRunOwnerKey = ref<string | null>(null)
-
-function syncLineBusyCount(): void {
-  lineRunningCount.value =
-    line.running.value && lineRunOwnerKey.value === sessionKey.value ? 1 : 0
-}
-
-watch(sessionKey, (next) => {
-  syncLineBusyCount()
-  if (lineReceiptOnDraftRoute && line.lastRun.value) {
-    lineReceiptKey.value = next
-    lineReceiptOnDraftRoute = isDraftRoute()
-    return
-  }
-  if (next === lineReceiptKey.value) return
-  line.lastRun.value = null
-  line.retro.value = null
-  lineReceiptKey.value = null
+  applyOrchestrationPatch,
+  gearKey,
+  hostProcessDown,
+  HIGH_AUTONOMY_FORMS,
+  confirmHighAutonomySend,
+  dispatchOrchestratedSend,
+} = useChatOrchestrationDispatch({
+  rpc,
+  sessionKey,
+  activeUserMode,
+  inputText,
+  pendingAttachments,
+  composerRevision: composerRevision,
+  ttftStartMs,
+  dispatchBrief,
+  autoResizeTextarea,
+  pushToast,
+  confirm,
+  hasPendingAttachmentWork,
+  prepareAttachmentsForSend,
+  markProvisionalDraftUsed: () => markProvisionalDraftUsed(),
 })
 
-watch(
-  line.running,
-  (value) => {
-    // 起跑那一刻的 sessionKey 就是这条产线的归属；同步触发，切走后再由上面的
-    // sessionKey 观察者重算。
-    lineRunOwnerKey.value = value ? sessionKey.value : null
-    syncLineBusyCount()
-  },
-  { flush: 'sync' },
-)
-
-/**
- * 上膛 ≠ 能发。返回"为什么这一轮走不成产线"的**可读原因**，null 才代表可以发。
- * 返回原因时调用方必须把它说出来 —— 静默降级是这套界面最不能犯的错。
+/* ── 对话产线（Line）：形状规格 → 预演 → 闸门 → 回执 ──────────────────────
+ * 已抽出到 views/chat/useChatLineDispatch：与旧五挡编排**并存而不是替换**，
+ * 接管条件是「用户明确上膛 + 网关确实支持 + 形状此刻真能发」，缺一律说出来再回落。
  */
-function lineDegradationReason(): string | null {
-  // 目录不可用时 `canRun` 也是 false，但那不是"形状有问题"：方法组缺失与形状
-  // 被拦是两件事，混成一句"还拦着 0 条"就等于把原因说反了。
-  if (!rpc.supportsMethod('line.run') || !line.catalogAvailable.value) {
-    return t('chat.line.send.degradedNoMethod')
-  }
-  if (!line.canRun.value) {
-    return t('chat.line.send.degradedBlocked', { count: line.blockingErrors.value.length })
-  }
-  return null
-}
+const {
+  line,
+  lineRunVisible,
+  lineDegradationReason,
+  dispatchLineSend,
+} = useChatLineDispatch({
+  sessionKey,
+  gearKey,
+  inputText,
+  autoResizeTextarea,
+  isDraftRoute,
+  rpc,
+  confirm,
+  pushToast,
+  markProvisionalDraftUsed: () => markProvisionalDraftUsed(),
+  lineRunningCount,
+})
 
-/**
- * 闸门要确认就先问，问完才带上 `confirmed`。
- *
- * 后端 `line_run` 在**任何执行之前**过权限门：confirm 档直接回
- * `ORCHESTRATE_CONFIRM_REQUIRED`，deny 档回 `ORCHESTRATE_DENIED`。旧编排把
- * "先拒再让用户重发"当成正常流程（真机反馈：「要我再次确认，但我没看见确认框」），
- * 产线不再重走那条路 —— 前端先判，确认框里的数字全部来自预演，一个都不现编。
- */
-async function confirmLineDispatch(): Promise<boolean> {
-  if (line.gateDecision.value !== 'confirm') return true
-  // 只在预演真的成功时读它的数字：`ok:false` 的回包里 total 是全零占位，
-  // 拿它去写确认框等于用"0 ms / 0% 成功"给用户做批准。
-  const preview = line.preflight.value
-  const total = preview && preview.ok === true ? preview.total : null
-  return confirm({
-    title: t('chat.line.send.confirmTitle'),
-    body: t('chat.line.send.confirmBody', {
-      stages: line.spec.value.stages.length,
-      p90: total ? formatMs(total.p90Ms) : '—',
-      success: total ? formatPct(total.successRate, 1) : '—',
-    }),
-    primaryLabel: t('chat.line.send.confirmPrimary'),
-    primaryClass: 'btn--primary',
-  })
-}
-
-/**
- * 产线发送：成功 → 清输入、回执进对话流；失败 → 输入原样留着，原因说出来。
- * 返回 true 表示这一轮已被产线消费（调用方不得再走 chat.send / orchestrate.run）。
- */
-function settleLineReceipt(): void {
-  lineReceiptKey.value = sessionKey.value
-  lineReceiptOnDraftRoute = isDraftRoute()
-  inputText.value = ''
-  autoResizeTextarea()
-  pushToast(t('chat.line.send.submitted'), { duration: 8000 })
-}
-
-/**
- * 跑完了但用户已经切到别的对话：这一份回执属于上一段对话，摆在这一段里就是伪造
- * 对账证据（产线的正文与运行记录已经分别落进台账和 `line/` 目录，切回去重载看得到）。
- * 也不能清输入框——那是这一段正在写的草稿。
- */
-function discardForeignLineReceipt(): void {
-  line.lastRun.value = null
-  line.retro.value = null
-  lineReceiptKey.value = null
-}
-
-async function dispatchLineSend(goal: string): Promise<boolean> {
-  if (!(await confirmLineDispatch())) return true
-  markProvisionalDraftUsed()
-  // 起跑前记下归属会话：`line.running` 的同步观察者取的也是这个值，这里再存一份
-  // 是为了在 await 之后还能比对（切走时不能清输入、不能摆回执）。
-  const ownerKey = sessionKey.value
-  const outcome = await line.dispatch(goal, { confirmed: line.gateDecision.value === 'confirm' })
-  if (outcome.status === 'ok') {
-    if (ownerKey !== sessionKey.value) {
-      discardForeignLineReceipt()
-      return true
-    }
-    settleLineReceipt()
-    return true
-  }
-  if (outcome.status === 'needs-confirm') {
-    // 闸门本地判为 allow/unknown、后端却要求确认：只补问一次，不静默重发。
-    if (!(await confirmLineDispatch())) return true
-    const retried = await line.dispatch(goal, { confirmed: true })
-    if (retried.status === 'ok') {
-      if (ownerKey !== sessionKey.value) {
-        discardForeignLineReceipt()
-        return true
-      }
-      settleLineReceipt()
-      return true
-    }
-    pushToast(lineCodeText(retried.status === 'error' ? retried.message : retried.reason, t), {
-      tone: 'warn',
-      duration: 10_000,
-    })
-    return true
-  }
-  if (outcome.status === 'invalid') {
-    pushToast(lineCodeText(outcome.reason, t), { tone: 'warn', duration: 10_000 })
-    return true
-  }
-  // denied / error：`dispatch` 已把原因写进 lastRunError，装配台会同步显示；
-  // 这里再补一条 toast，因为用户此刻的注意力在输入框，不在上方的折叠面板。
-  pushToast(lineCodeText(outcome.status === 'error' ? outcome.message : outcome.reason, t), {
-    tone: 'warn',
-    duration: 10_000,
-  })
-  return true
-}
-
-// 调度简报回填：把用户当前选择（档位 + 子智能体 + 团队 + 蜂群 + 能力）同步到一个
-// 纯数据 ref，供每轮 chat.send 上行。缺省字段不写（后端按缺席处理，不猜）。
-//
-// 只在**真的选了分工**时才上行：`single` + 全空 = 原 `chat.send` 路径（与
-// `createDefaultOrchestration` 的「零额外开销」承诺一致）。此前无论有没有选择都发简报，
-// 于是每轮（含「你好」）都被注入「先出调度计划」+ 分工纪律，既白烧 token，
-// 又让模型误以为未被勾选的能力不可用。
-watch(
-  [gearKey, orchestration, sessionKey],
-  () => {
-    const orch = orchestration.value
-    if (!shouldSendDispatchBrief(orch)) {
-      dispatchBrief.value = null
-      return
-    }
-    const brief: ChatDispatchBrief = {
-      mode: gearKey.value || 'standard_doit',
-      agent: agentIdFromSessionKey(sessionKey.value) || 'main',
-      form: orch.form,
-      swarmOn: orch.swarmOn,
-      swarmSize: orch.swarmSize,
-    }
-    if (orch.agents.length) brief.agents = [...orch.agents]
-    if (orch.teams.length) brief.teams = [...orch.teams]
-    if (orch.capabilities.length) brief.capabilities = [...orch.capabilities]
-    dispatchBrief.value = brief
-  },
-  { immediate: true, deep: true },
-)
+// 调度简报回填（gearKey + orchestration + sessionKey → dispatchBrief）已随编排状态
+// 一并迁入 useChatOrchestrationDispatch，这里不再重复注册。
 
 const orchActivity = useOrchestrationActivity(rpc)
 const orchestrationItems = computed(() => orchActivity.items.value)
@@ -4437,173 +4170,15 @@ watch(
 /** 编排终态对账定时器（仅在有 running 的编排时真正发请求） */
 let orchestrationReconcileTimer: ReturnType<typeof setInterval> | null = null
 
-// 宿主（Python 侧车）是否**此刻**不在位。`hasEvidence` 是历史记录，
-// `sidecarPresent` 才是实时事实：两者同时成立才算真的挂了。
-//
-// 【2026-10-23 修复】还必须加上 `source === 'memory'`：落盘记录是跨重启的
-// 历史（"上一次运行退出过"），拿它当"此刻挂了"会**误拦发送** —— 启动瞬间侧车
-// 还没注册，用户一发消息就弹「离线」，而实际上几秒后一切正常。
-// 只认本次运行观测到的退出，历史记录最多让诊断卡片延后显示。
-const hostExitEvidence = useHostExitEvidence()
-const hostProcessDown = computed(() =>
-  hostExitEvidence.hasEvidence.value
-  && !hostExitEvidence.sidecarPresent.value
-  && hostExitEvidence.source.value === 'memory',
-)
-
-/**
- * 高自主编排形态：与后端 `PermissionMatrix`（`core/src/gateway/orchestrate.rs::gate_form`）
- * 的 Confirm 档对齐 —— team / expert / swarm 在标准档位下需要显式授权。
- *
- * 为什么必须在**前端发送前**问一次：后端只会回 `ORCHESTRATE_CONFIRM_REQUIRED`，
- * 旧实现把它翻译成一条 6 秒 toast「再次发送即确认执行」，用户的真实体感是
- * 「蜂群打开后要我再次确认，但我根本没看见确认弹窗」，同一条消息还会被草稿
- * 状态吃掉，重发时又忘。现在改成发送前弹出真正的确认框，明确列出形态、
- * 并行规模与权限含义，取消则一个字节都不发。
- */
-const HIGH_AUTONOMY_FORMS = new Set<OrchestrationState['form']>(['team', 'expert', 'swarm'])
-
-/**
- * 高自主形态只在执行档放行。
- *
- * 与后端 `gate_form` 对齐：`PermissionMatrix` 对 team / expert / swarm 在 Ask / Plan
- * 档一律拒绝（连 `confirmed` 也救不回来），只有 `*_doit` 档才允许。前端提前判定，
- * 是为了不把用户带进「确认完才被拒」的死胡同。
- */
-function gearAllowsHighAutonomy(modeKey: string): boolean {
-  return modeKey.endsWith('_doit')
-}
-
-const FORM_LABEL_KEY: Record<OrchestrationState['form'], string> = {
-  single: 'chat.orchestration.formSingle',
-  subagent: 'chat.orchestration.formSubagent',
-  team: 'chat.orchestration.formTeam',
-  expert: 'chat.orchestration.formExpert',
-  swarm: 'chat.orchestration.formSwarm',
-}
-
-const HIGH_AUTONOMY_FORM_LABEL: Record<'team' | 'expert' | 'swarm', string> = {
-  team: FORM_LABEL_KEY.team,
-  expert: FORM_LABEL_KEY.expert,
-  swarm: FORM_LABEL_KEY.swarm,
-}
-
-async function confirmHighAutonomySend(orch: Readonly<OrchestrationState>): Promise<boolean> {
-  if (!HIGH_AUTONOMY_FORMS.has(orch.form)) return true
-  // 先过档位门，再弹确认框：Ask / Plan 档对高自主形态是**硬拒**（后端 gate_form），
-  // 此前先弹「确认启动蜂群？」、用户点确认后才被拒，等于把用户带进死胡同
-  // （真机：切了顶栏档位但输入框面板仍是方案档，连拒两次且没说怎么改）。
-  if (!gearAllowsHighAutonomy(gearKey.value)) {
-    pushToast(
-      t('chat.orchestration.gearBlocked', {
-        gear: t(`mode.userMode.${gearKey.value}`),
-        form: t(FORM_LABEL_KEY[orch.form]),
-      }),
-      { tone: 'warn', duration: 10_000 },
-    )
-    return false
-  }
-  if (orch.confirmed) return true
-  const form = orch.form as 'team' | 'expert' | 'swarm'
-  const bodyKey = form === 'swarm'
-    ? 'chat.orchestration.confirmBodySwarm'
-    : form === 'expert'
-      ? 'chat.orchestration.confirmBodyExpert'
-      : 'chat.orchestration.confirmBodyTeam'
-  return confirm({
-    title: t('chat.orchestration.confirmTitle', { form: t(HIGH_AUTONOMY_FORM_LABEL[form]) }),
-    body: t(bodyKey, {
-      n: orch.swarmSize,
-      agents: orch.agents.length,
-      team: orch.teams.length
-        ? orch.teams
-            .map(id => EXPERT_TEAMS.find(team => team.id === id)?.label || id)
-            .join(' + ')
-        : t('chat.orchestration.teamNone'),
-    }),
-    primaryLabel: t('chat.orchestration.confirmPrimary'),
-    primaryClass: 'btn--primary',
-  })
-}
-
-/**
- * 编排发送：非 single 形态走 `orchestrate.run` 统一入口（权限门在后端）。
- * ORCHESTRATE_CONFIRM_REQUIRED → 本会话内置 confirmed 门并提示再次发送；
- * ORCHESTRATE_DENIED → 直接 toast 拒绝原因；成功 → 清空输入。
- * 注意：编排与 pendingQueue / chat.send 的排队语义无关，成功后无需触碰队列。
- */
-async function dispatchOrchestratedSend(
-  orch: Readonly<OrchestrationState>,
-  message: string,
-): Promise<void> {
-  markProvisionalDraftUsed()
-  ttftStartMs.value = performance.now()
-  try {
-    // 编排提交必须有上限：此前不传 timeoutMs 时请求会无限等待。后端 `team.run`
-    // 曾在台账过大时同步重写 SQLite 数十秒（根因已修），前端若没有超时，用户
-    // 看到的仍是「确认后什么都没发生」，输入框也不会恢复。
-    const res = await rpc.call<{ ok?: boolean; taskId?: string; error?: string }>(
-      'orchestrate.run',
-      {
-        form: orch.form,
-        // 档位取全局模式 store（`gearKey`），不取编排面板的本地副本：两份副本
-        // 一旦漂移，就会出现「顶栏显示执行档、后端按方案档拒绝」的死胡同（真机）。
-        mode: gearKey.value,
-        message,
-        sessionKey: sessionKey.value,
-        capabilities: orch.capabilities,
-        agents: orch.agents,
-        // 团队/专家团可多选：后端按名册合并、按角色去重后执行。
-        teams: orch.teams,
-        swarm_on: orch.swarmOn,
-        // 并行规模必须真传：后端此前忽略它，导致确认框写「6 路并行」实际只跑 1 个成员。
-        swarmSize: orch.swarmSize,
-        confirmed: orch.confirmed,
-      },
-      { timeoutMs: 120_000, queue: false, timeoutAction: 'reject' },
-    )
-    // 后端用 `ok:false` 表达「请求已到达但提交失败」（团队编排失败 / 台账登记失败）。
-    // 旧实现无条件清空输入且没有任何提示，等于把失败也当成成功。
-    if (res && res.ok === false) {
-      pushToast(
-        t('chat.orchestration.submitFailed', { error: res.error || '—' }),
-        { tone: 'warn', duration: 10_000 },
-      )
-      return
-    }
-    orchestration.value = { ...orchestration.value, confirmed: false }
-    inputText.value = ''
-    autoResizeTextarea()
-    // 蜂群是**异步**的：这里拿到的是 `taskId`，不是结论。结论稍后由后台任务
-    // `record_turn_persisted` 写回本会话（`gateway/team.rs::team_run_background_with`），
-    // 过程则走 `session.event.progress`（kind=orchestration）进泳道卡片。
-    // 【2026-11-08 更正】旧注释写「编排结果的正文不会回写到对话流」——已过期，会让人
-    // 误以为蜂群是个黑盒。仍要弹这条提示，是因为**异步**：提交那一刻对话里还什么都没有，
-    // 不说「已提交 + taskId」，界面看起来与没发送完全一样。
-    pushToast(
-      t('chat.orchestration.submitted', {
-        form: t(FORM_LABEL_KEY[orch.form]),
-        task: res?.taskId || '—',
-      }),
-      { duration: 10_000 },
-    )
-  } catch (err) {
-    const code = (err as { code?: string })?.code
-    if (code === 'ORCHESTRATE_CONFIRM_REQUIRED') {
-      orchestration.value = { ...orchestration.value, confirmed: true }
-      pushToast(t('chat.orchestration.confirmRequired'), { duration: 6000 })
-      return
-    }
-    if (code === 'ORCHESTRATE_DENIED') {
-      pushToast(t('chat.orchestration.denied'), { duration: 6000 })
-      return
-    }
-    pushToast(err instanceof Error ? err.message : String(err), { duration: 6000 })
-  }
-}
+// 宿主在位判定（hostProcessDown）、高自主形态确认与 orchestrate.run 提交都已
+// 迁入 useChatOrchestrationDispatch。
 
 // Unsubscribers
 let unsubs: (() => void)[] = []
+// 阻塞通知：审批/澄清在等人期间没有任何别的总线事件，回合结束通知也不会触发，
+// 因此单独订阅 `status.kind === "blocked"`。与回合结束通知共用「桌面壳 + 开关 + 不在看」
+// 的环境判据；去重由 composable 内部按 (session, code) 负责。
+unsubs.push(subscribeBlockedTurnNotifications(rpc))
 // Held separately from `unsubs` so it survives ChatView unmount (route-surviving
 // session/task events). Deliberately never torn down by onUnmounted.
 let globalRpcUnsub: (() => void) | null = null
@@ -4611,11 +4186,6 @@ let chatViewDisposed = false
 let composerDockResizeObserver: ResizeObserver | null = null
 let composerDockPinFrame: number | null = null
 let lastComposerDockHeight = -1
-let expandedComposerDockHeight = 0
-let errorCardResizeObserver: ResizeObserver | null = null
-let observedErrorCard: HTMLElement | null = null
-let errorCardMeasureFrame: number | null = null
-let lastErrorCardId = ''
 const ERROR_CARD_NEAR_BOTTOM_PX = 160
 
 /* ── Computed ──────────────────────────────────────────────────────── */
@@ -4634,14 +4204,18 @@ const isNewChatLanding = computed(() => {
 
 watch(isNewChatLanding, resetComposerRetraction, { flush: 'sync' })
 
+/* 空白会话 / 新会话落地页里没有任何「最新一条」需要跟随。原先 dock 高度变化
+   就会贴底，导致首屏内容（问候语 + 建议卡）被顶出可视区上沿且滚不回来
+   （1440×900 实测 scrollTop=183，问候语 top 变成负值）。只有真的渲染出对话
+   轮次时才允许贴底。 */
+function hasThreadContent(): boolean {
+  return renderedMessages.value.length > 0
+}
+
 /* ── 错误卡阅读态 ─────────────────────────────────────────────────────
-   目标：错误卡（尤其是展开技术细节后的长卡）必须完整落在浮动 composer
-   上方，而不是被 composer 盖住下半截。做法不是再加大 padding（padding
-   只能把卡片底边推过 composer 顶边，推不出卡片自身高度），而是：
-   1) 错误卡是最后一条且读者贴近 live edge 时，把 composer 收起为单行；
-   2) 收起后仍容不下卡片高度，再隐去 LineDock / 用量条 / 回到最新按钮；
-   3) thread 的底部预留始终跟随 dock 的实测高度（--composer-dock-h）。
-   用户点输入框/主动展开时解除阅读态，避免“想打字却被强制收起”。 */
+   错误卡（尤其是展开技术细节后的长卡）贴近 live edge 时把 composer 收起为
+   单行，给卡片腾出完整高度。用户点输入框/主动展开时解除阅读态，避免
+   “想打字却被强制收起”。 */
 const composerCollapsedForUi = computed(() => (
   (composerCollapsed.value || errorCardReading.value)
   && composerFxEnabled.value
@@ -4656,337 +4230,74 @@ function onComposerUserExpand() {
   expandComposer()
 }
 
-function clearErrorCardReading() {
-  errorCardReading.value = false
-  errorCardReadingMinimal.value = false
-}
-
-function observeErrorCard() {
-  const cards = threadRef.value?.querySelectorAll<HTMLElement>('.msg-error-card')
-  const card = cards && cards.length > 0 ? cards[cards.length - 1] : null
-  if (card === observedErrorCard) return
-  errorCardResizeObserver?.disconnect()
-  errorCardResizeObserver = null
-  observedErrorCard = card
-  if (card && typeof ResizeObserver !== 'undefined') {
-    // 展开/收起 <details> 只改卡片高度，不触发消息数组变化；用卡片自身的
-    // ResizeObserver 保证阅读态跟着长高/变矮。
-    errorCardResizeObserver = new ResizeObserver(() => scheduleErrorCardMeasure())
-    errorCardResizeObserver.observe(card)
-  }
-}
-
-function measureErrorCardReading() {
-  const thread = threadRef.value
-  const dock = composerRef.value?.composerElement()?.parentElement ?? null
-
-  if (!composerFxEnabled.value || isNewChatLanding.value) {
-    errorCardReadingSuppressed.value = false
-    clearErrorCardReading()
-    return
-  }
-  if (
-    errorCardReadingSuppressed.value
-    || !thread
-    || !dock
-    || slashOpen.value
-    || !(composerRef.value?.canCollapse() ?? true)
-  ) {
-    clearErrorCardReading()
-    return
-  }
-
-  const threadRect = thread.getBoundingClientRect()
-  // 失败消息后面可能还跟着一条用户气泡（发送侧顺序），所以不能假设错误卡
-  // 是「最后一条 rendered message」。取当前滚进视口的最下面一张错误卡：
-  // 读者正在看哪张卡，就为哪张卡让出空间。
-  const cards = [...thread.querySelectorAll<HTMLElement>('.msg-error-card')]
-  const visibleCards = cards.filter(candidate => {
-    const rect = candidate.getBoundingClientRect()
-    return rect.bottom > threadRect.top + 1 && rect.top < threadRect.bottom - 1
-  })
-  const card = visibleCards[visibleCards.length - 1] ?? null
-  if (!card) {
-    clearErrorCardReading()
-    return
-  }
-
-  const cardRect = card.getBoundingClientRect()
-  const cardHeight = cardRect.height
-  const threadHeight = thread.clientHeight
-  const currentDockHeight = dock.getBoundingClientRect().height
-  // 一旦进入阅读态，dock 本身会变矮；用展开态的缓存高度做判定，避免
-  // 「收起→容得下→展开→又容不下」的振荡。
-  const expandedDockHeight = expandedComposerDockHeight || currentDockHeight
-  // 展开态 composer 的顶边会落在哪里：卡片底边越过它，就说明卡片正被
-  // composer 盖住（或即将被盖住）。
-  const expandedDockTop = threadRect.bottom - expandedDockHeight
-  if (cardRect.bottom <= expandedDockTop + 1) {
-    clearErrorCardReading()
-    return
-  }
-  if (!errorCardNeedsReadingDock({
-    threadViewportHeight: threadHeight,
-    dockHeight: expandedDockHeight,
-    cardHeight,
-  })) {
-    clearErrorCardReading()
-    return
-  }
-
-  errorCardReading.value = true
-  if (errorCardReadingMinimal.value) return
-  // 第一次判定时 composer 尚未收起：先只收起，等 ResizeObserver 报告
-  // 收起后的实际高度，再决定是否还需要隐藏非必要状态条。
-  if (currentDockHeight < expandedDockHeight - 1) {
-    errorCardReadingMinimal.value = errorCardNeedsReadingDock({
-      threadViewportHeight: threadHeight,
-      dockHeight: currentDockHeight,
-      cardHeight,
-    })
-  }
-}
-
-function scheduleErrorCardMeasure() {
-  if (errorCardMeasureFrame !== null) return
-  if (typeof window.requestAnimationFrame !== 'function') {
-    measureErrorCardReading()
-    return
-  }
-  errorCardMeasureFrame = window.requestAnimationFrame(() => {
-    errorCardMeasureFrame = null
-    measureErrorCardReading()
-  })
-}
-
-function onErrorCardViewportResize() {
-  // 视口变化后「展开态高度」缓存失效：先退出阅读态，让 dock 重新展开并由
-  // ResizeObserver 测量新高度，再决定是否重新收起。
-  expandedComposerDockHeight = 0
-  errorCardReadingSuppressed.value = false
-  clearErrorCardReading()
-  scheduleErrorCardMeasure()
-}
-
-watch(renderedMessages, () => {
-  // 失败消息后面可能还跟着用户气泡，所以按「最新一张错误卡」而不是
-  // 「最后一条消息」来判断是否是新一次失败。
-  let latestErrorId = ''
-  for (let i = renderedMessages.value.length - 1; i >= 0; i--) {
-    if (renderedMessages.value[i].displayRole === 'error') {
-      latestErrorId = renderedMessages.value[i].id ?? ''
-      break
-    }
-  }
-  if (latestErrorId && latestErrorId !== lastErrorCardId) {
-    // 新一次失败重新接管阅读态，不继承上一次用户主动展开的抑制。
-    lastErrorCardId = latestErrorId
-    errorCardReadingSuppressed.value = false
-  } else if (!latestErrorId) {
-    lastErrorCardId = ''
-  }
-  void nextTick(() => {
-    observeErrorCard()
-    measureErrorCardReading()
-  })
-}, { flush: 'post' })
-
-/**
- * 本回合文件改动汇总的时间窗左界：最近一条助手消息之前的用户消息时间戳。
- * 流式进行中、新会话首屏、分享/分叉过渡期间都不显示 —— 那几种状态下
- * 「本回合」尚未定型，给出汇总只会让用户误以为它已经结束。
- */
-const lastTurnChangeSince = computed<string | number | null>(() =>
-  resolveLastTurnStartTs(renderedMessages.value, {
-    blocked: Boolean(
-      isStreaming.value || isNewChatLanding.value || shareMode.value || forkTransition.value,
-    ),
-  }),
-)
-
-/**
- * 汇总条上报的「本回合确实有改动」信号 —— 下一步建议只在有改动可操作时出现，
- * 并与汇总条共用同一次台账查询（不再单独拉一遍）。
- */
-const turnChangeStats = ref<{ files: number, canRevert: boolean }>({ files: 0, canRevert: false })
-watch(lastTurnChangeSince, () => {
-  turnChangeStats.value = { files: 0, canRevert: false }
+// 阅读态的测量机制（ResizeObserver 挂载、rAF 合并复测、视口重算、消息变化后的
+// 重新接管）都在 composable 里；这里只把 ChatView 的状态以 thunk 交进去。
+// 两个 ref 仍由本视图持有：resetComposerRetraction / expandComposer / 气泡判定
+// （5062 行）都在本文件直接读写它们。
+const {
+  schedule: scheduleErrorCardMeasure,
+  setExpandedDockHeight: setExpandedComposerDockHeight,
+} = useErrorCardReading({
+  thread: () => threadRef.value ?? null,
+  composerDock: () => composerRef.value?.composerElement()?.parentElement ?? null,
+  canCollapse: () => composerRef.value?.canCollapse() ?? true,
+  floatingFxEnabled: () => composerFxEnabled.value,
+  isLanding: () => isNewChatLanding.value,
+  slashOpen: () => slashOpen.value,
+  renderedMessages: () => renderedMessages.value,
+  reading: errorCardReading,
+  suppressed: errorCardReadingSuppressed,
 })
 
-const showTurnSuggestions = computed(() => (
-  lastTurnChangeSince.value !== null &&
-  turnChangeStats.value.files > 0 &&
-  isLastTurnSuccessful(renderedMessages.value)
-))
-
-// 建议行是在台账返回后才出现的（晚于流式收尾的那次贴底）——
-// 仍跟着底部时补一次滚动，否则 chip 会刚好落在视口下沿之外。
-watch(showTurnSuggestions, async (visible) => {
-  if (!visible || !autoScroll.value) return
-  await nextTick()
-  scrollToBottom()
+// 指挥台（CommandDeck）与本回合建议行：已抽出到 views/chat/useChatCommandDeck。
+const {
+  lastTurnChangeSince,
+  turnChangeStats,
+  showTurnSuggestions,
+  workPhase,
+  commandDeckActions,
+  commandDeckVisible,
+  onCommandDeckActivate,
+} = useChatCommandDeck({
+  sessionKey,
+  renderedMessages,
+  isStreaming,
+  isNewChatLanding,
+  shareMode,
+  forkTransition,
+  autoScroll,
+  activeTaskGroups,
+  approvalEntries,
+  pendingClarify,
+  canStop,
+  openFileChanges: () => { fileChangesOpen.value = true },
+  scrollToBottom,
+  requestApprovalFocus: payload => appStore.requestApprovalFocus(payload),
+  // 运行模式控制器在更晚处装配：停止入口保持「调用时读取」。
+  stopTurn: () => onComposerStop(),
+  openSettings: () => { router.push('/settings').catch(() => {}) },
 })
 
-/* ── 指挥台（CommandDeck）：工作相位 + 下一步动作 ──────────────────────
-   相位只由**已有**信号推导（是否有活动会话 / 在跑的工具任务组 / 待确认事项），
-   不新增任何 RPC；信号缺失时 useWorkPhase 已经落到 idle，不在这里猜。
-   动作同样只给本视图真实存在的能力（停止 / 聚焦待确认 / 打开改动抽屉 /
-   打开设置）—— 没有对应能力就不放按钮，也不放一个点了没反应的占位。 */
-const workPhaseSessions = computed(() =>
-  isNewChatLanding.value || !sessionKey.value ? [] : [{ key: sessionKey.value }],
-)
-const workPhase = useWorkPhase({
-  sessions: workPhaseSessions,
-  activeToolCount: computed(() => activeTaskGroups.value.size),
-  pendingConfirmationCount: computed(
-    () => approvalEntries.value.filter(entry => !entry.resolution).length
-      + (pendingClarify.value ? 1 : 0),
-  ),
+
+
+// 会话历史恢复状态 + 有界自动重试（从 ChatView 抽出，行为不变）。
+const {
+  visibleHistoryRecoveryState,
+  historyAutoRetryExhausted,
+  liveRecoveryState,
+  showConfirmedEmptySession,
+  cancelHistoryAutoRetry,
+  resetHistoryAutoRetryBudget,
+} = useChatHistoryRecovery({
+  historyState,
+  lastHistoryFailure,
+  retryHistoryRequest,
+  isNewChatLanding,
+  isStreaming,
+  livePhase,
+  pendingSessionIntent,
+  messageCount: () => messages.value.length,
 })
-
-function focusOldestPendingApproval() {
-  const pending = approvalEntries.value.find(entry => !entry.resolution)
-  if (!pending) return
-  // 复用既有审批聚焦链路（与侧栏 AttentionLayer 同一条），不在这里滚动 DOM。
-  appStore.requestApprovalFocus({
-    approvalId: pending.approval.id,
-    sessionKey: pending.approval.sessionKey || sessionKey.value,
-  })
-}
-
-const commandDeckActions = computed<Array<{ id: string; label: string }>>(() => {
-  const actions: Array<{ id: string; label: string }> = []
-  if (canStop.value) {
-    actions.push({ id: 'stop-turn', label: t('shell.commandDeck.actions.stopTurn') })
-  }
-  if (approvalEntries.value.some(entry => !entry.resolution) || pendingClarify.value) {
-    actions.push({ id: 'review-pending', label: t('shell.commandDeck.actions.reviewPending') })
-  }
-  if (lastTurnChangeSince.value !== null) {
-    actions.push({ id: 'view-diff', label: t('shell.commandDeck.actions.viewDiff') })
-  }
-  // 没有更具体的下一步时才给设置入口：它是"兜底去处"，不是常驻按钮。
-  if (actions.length === 0) {
-    actions.push({ id: 'open-settings', label: t('shell.commandDeck.actions.openSettings') })
-  }
-  return actions
-})
-
-function onCommandDeckActivate(actionId: string) {
-  if (actionId === 'stop-turn') {
-    onComposerStop()
-    return
-  }
-  if (actionId === 'review-pending') {
-    focusOldestPendingApproval()
-    return
-  }
-  if (actionId === 'view-diff') {
-    fileChangesOpen.value = true
-    return
-  }
-  if (actionId === 'open-settings') {
-    router.push('/settings').catch(() => {})
-  }
-}
-
-
-
-const historyRecoveryState = computed(() => {
-  return resolveChatHistoryRecoveryState({
-    isDraftLanding: isNewChatLanding.value,
-    initialHistoryStatus: historyState.value.initialLoadStatus,
-    retrying: historyState.value.retrying,
-    recoveryError: historyState.value.recoveryError,
-  })
-})
-
-const visibleHistoryRecoveryState = computed(() => (
-  visibleChatHistoryRecoveryState(historyRecoveryState.value)
-))
-
-// 历史恢复失败态的有界自愈：初次读失败（首启瞬时不可用）不该只能等用户手点
-// 「重新加载历史」。重连路径由 bootstrap 的 handleConnectionState 兜底，这里
-// 补齐「连接从未掉线、读请求自身失败」这一窗口；预算耗尽仍是诚实的手动重试。
-// 指数退避 5 档：1s → 3s → 8s → 20s → 45s，覆盖冷启动 / DB 恢复的常见窗口。
-const HISTORY_AUTO_RETRY_DELAYS_MS = [1_000, 3_000, 8_000, 20_000, 45_000] as const
-let historyAutoRetryTimer: ReturnType<typeof setTimeout> | null = null
-let historyAutoRetryAttempt = 0
-let observedHistoryFailure = false
-// 每次「从非 error 进入 error」+1：视为一次新的故障会话，预算随之复位，
-// 避免一次永久失败把后续所有真实故障也一起永久停住。
-let historyFailureSeq = 0
-let appliedHistoryFailureSeq = 0
-
-function cancelHistoryAutoRetry() {
-  if (!historyAutoRetryTimer) return
-  clearTimeout(historyAutoRetryTimer)
-  historyAutoRetryTimer = null
-}
-
-watch(visibleHistoryRecoveryState, state => {
-  const failing = state === 'history-error'
-  if (failing && !observedHistoryFailure) {
-    observedHistoryFailure = true
-    historyFailureSeq += 1
-  } else if (!failing) {
-    observedHistoryFailure = false
-  }
-  if (historyFailureSeq !== appliedHistoryFailureSeq) {
-    appliedHistoryFailureSeq = historyFailureSeq
-    historyAutoRetryAttempt = 0
-  }
-  if (failing) {
-    if (
-      historyAutoRetryTimer
-      || historyAutoRetryAttempt >= HISTORY_AUTO_RETRY_DELAYS_MS.length
-    ) return
-    // 只有瞬时失败才消耗自动重试预算；永久失败（参数/协议被拒等）重跑也是
-    // 同一个结果，直接留给手动按钮，并把预算标记为用尽，别用无意义的请求
-    // 掩盖真实原因。
-    const failure = lastHistoryFailure.value
-    const transient = isTransientHistoryFailure({
-      error: failure?.error,
-      canonicalAvailable: failure?.canonicalAvailable ?? historyState.value.canonicalAvailable,
-    })
-    if (!transient) {
-      historyAutoRetryAttempt = HISTORY_AUTO_RETRY_DELAYS_MS.length
-      return
-    }
-    const delay = HISTORY_AUTO_RETRY_DELAYS_MS[historyAutoRetryAttempt]
-    historyAutoRetryAttempt += 1
-    historyAutoRetryTimer = setTimeout(() => {
-      historyAutoRetryTimer = null
-      if (visibleHistoryRecoveryState.value !== 'history-error') return
-      void retryHistory()
-    }, delay)
-    return
-  }
-  cancelHistoryAutoRetry()
-  // 恢复成功即复位预算：下一次真实故障重新享有自愈机会。
-  if (state === null) historyAutoRetryAttempt = 0
-})
-
-const liveRecoveryState = computed(() => {
-  if (livePhase.value === 'degraded') return 'live-degraded' as const
-  if (
-    livePhase.value === 'connecting'
-    && historyRecoveryState.value === null
-  ) {
-    return 'live-connecting' as const
-  }
-  return null
-})
-
-const showConfirmedEmptySession = computed(() => shouldShowConfirmedEmptySession({
-  isDraftLanding: isNewChatLanding.value,
-  isStreaming: isStreaming.value,
-  messageCount: messages.value.length,
-  initialHistoryStatus: historyState.value.initialLoadStatus,
-  // 裸 /chat（刷新后 lastRoute 只恢复路径、丢弃 ?session=）会重建一个临时草稿：
-  // 它不请求历史，状态永远停在 pending。这里把它当作权威空会话，避免空态被跳过。
-  isNewSession: pendingSessionIntent.value === 'new_chat',
-}))
 
 const composerPlaceholder = computed(() => {
   if (dockedPlanQuestionnaire.value) return t('chat.clarify.answerPlanQuestionnaire')
@@ -5063,12 +4374,40 @@ const currentPlanInHistory = computed(() => {
   )
 })
 
-const landingSuggestionsHidden = computed(() => landingPrefilled.value)
+const landingSuggestionsHidden = computed(() => (
+  landingPrefilled.value
+  // 已经有草稿（打了字或带了附件）说明用户已经在表达意图，此时再摆一排
+  // 「建议你做什么」的卡片就是打断：直接收起，让输入区成为唯一焦点。
+  || inputText.value.trim().length > 0
+  || pendingAttachments.value.length > 0
+))
 const landingSuggestionsDisabled = computed(() => shouldDisableLandingSuggestions({
   landingPrefilled: landingPrefilled.value,
   composerText: inputText.value,
   attachmentCount: pendingAttachments.value.length,
 }))
+
+/**
+ * 落地页 / 空会话把 `data-chat-landing` 挂到 body 上，桌宠据此整页隐藏。
+ * 理由：这两页的正中就是可点的建议卡，桌宠是自由拖拽的浮层，只靠「压住就
+ * 半透明让位」挡不住用户把卡看全——它仍盖在上面。隐藏比让它半透明更干净，
+ * 也不改它任何其他行为（其它页面照常出现、照常让位、照常可拖）。
+ *
+ * 有内容的会话再挂 `data-chat-pet-dock`：此时消息列自己占满中段，桌宠的缺省
+ * 落点（右侧 220px 保留区）正好压在工具行上。对话页把落点固定到阅读列右侧的
+ * 空白带（≥1400px 才够 24px 间距），不够就按落地页同一口径不显示。
+ */
+watchEffect(() => {
+  const landing = isNewChatLanding.value || showConfirmedEmptySession.value
+  if (landing) document.body.dataset.chatLanding = '1'
+  else delete document.body.dataset.chatLanding
+  if (landing) delete document.body.dataset.chatPetDock
+  else document.body.dataset.chatPetDock = '1'
+})
+onUnmounted(() => {
+  delete document.body.dataset.chatLanding
+  delete document.body.dataset.chatPetDock
+})
 
 const queuedImageSendBlockedMessage = computed(() => {
   if (modelRoutingSettingsBusy.value) {
@@ -5114,12 +4453,24 @@ const activeProjectComposerBlockMessage = computed(() => {
 
 const unavailableReferenceMessage = computed(() => {
   const unavailable = contextRefs.value.find(ref => ref.unavailable)
-  return unavailable
+  if (!unavailable) return ''
+  // 只映射稳定原因码；后端只给 reason/id 时改说通用句，不暴露内部字符串。
+  const reasonKey = unavailableReferenceReasonKey(unavailable.unavailableCode)
+  return reasonKey
     ? t('chat.references.unavailableSendBlocked', {
         label: unavailable.label,
-        reason: unavailable.unavailableReason || unavailable.id,
+        reason: t(reasonKey),
       })
-    : ''
+    : t('chat.references.unavailableSendBlockedGeneric', { label: unavailable.label })
+})
+
+/** 原始失效原因 + 引用 id：只进 tooltip/诊断，不拼进用户句子里。 */
+const unavailableReferenceDetail = computed(() => {
+  const unavailable = contextRefs.value.find(ref => ref.unavailable)
+  if (!unavailable) return ''
+  return [`${unavailable.kind}:${unavailable.id}`, unavailable.unavailableReason]
+    .filter(Boolean)
+    .join(' · ')
 })
 
 const composerSendBlockedMessage = computed(() =>
@@ -5134,10 +4485,22 @@ const composerSendBlockedMessage = computed(() =>
               : 'chat.forkOpening',
       )
     : '')
+  || (orchestrationSubmitting.value ? t('chat.stream.sending') : '')
   || unavailableReferenceMessage.value
   || modelImageSendBlockedMessage.value
   || liveSendBlockedReason.value
   || activeProjectComposerBlockMessage.value,
+)
+
+/**
+ * 发送受阻时附带的技术明细（只进 tooltip）：只有当「引用失效」是实际阻塞原因时，
+ * 才把原始原因码/引用 id 挂出来，避免其他阻塞原因被误标成引用问题。
+ */
+const composerSendBlockedDetail = computed(() =>
+  unavailableReferenceMessage.value
+  && composerSendBlockedMessage.value === unavailableReferenceMessage.value
+    ? unavailableReferenceDetail.value
+    : '',
 )
 
 const sendButtonTitle = computed(() => {
@@ -5198,9 +4561,9 @@ const currentChatTitle = computed(() => {
   if (firstUser) {
     return truncate(stripTimePrefix(firstUser.text).replace(/\s+/g, ' ').trim(), 28)
   }
-  // 空会话此前把会话键尾段当标题渲染（真机实测标题是「聊天 8w1h8wxe」）——
-  // 那串是内部 id 片段，对用户没有任何意义。没有消息时就说「新对话」，
-  // 有消息时上面那条分支会立刻换成首句内容。
+  // 空会话把会话键尾段当标题会渲染出「聊天 8w1h8wxe」这类内部 id 片段，
+  // 对用户没有任何意义。没有消息时就说「新对话」，有消息时上面那条分支
+  // 会立刻换成首句内容。
   return t('chat.newChat')
 })
 
@@ -5233,78 +4596,40 @@ const chatMarkdownExport = useChatMarkdownExport({
 })
 const { exportMarkdown } = chatMarkdownExport
 
-const shareableMessageCount = computed(() => renderedMessages.value.filter(isShareableChatMessage).length)
-const selectedShareCount = computed(() => selectedShareMessageIds.value.size)
-const selectedShareMessages = computed(() =>
-  renderedMessages.value.filter((message, index) =>
-    isShareableChatMessage(message) && selectedShareMessageIds.value.has(chatMessageKey(message, index)),
-  ),
-)
+/**
+ * 「导出本次对话为 Markdown」：与上面的所见即所得导出不同，这里把 sessionKey
+ * 交给 `sessions.export`，由后端回放整段会话历史（含未加载进前端的消息）。
+ */
+const chatSessionMarkdownExport = useChatSessionMarkdownExport({
+  call: (method, params) => rpc.call<SessionMarkdownExportResult>(method, params),
+  sessionKey,
+})
 
-/** 引用一条消息：把摘录作为 Markdown 引用块追加进输入框，发送权仍归用户。 */
-function quoteMessage(message: ChatRenderedMessage) {
-  const text = (message.text || '').trim()
-  if (!text) return
-  const excerpt = text.length > 1200 ? `${text.slice(0, 1200)}…` : text
-  const quoted = excerpt.split('\n').map(line => `> ${line}`).join('\n')
-  prefillComposerFromTurnSuggestion(`${quoted}\n\n`)
+function exportSessionMarkdownHistory() {
+  void chatSessionMarkdownExport.exportSessionMarkdown()
 }
 
-/** 批量复制：逐条保留角色与时间，正文按原样拼接。 */
-async function copySelectedMessages() {
-  const messages = selectedShareMessages.value
-  if (!messages.length) return
-  const body = messages
-    .map(message => {
-      const role = message.roleLabel || message.displayRole || message.role
-      const stamp = message.timeStr ? ` · ${message.timeStr}` : ''
-      return `${role}${stamp}\n${message.text || ''}`.trim()
-    })
-    .join('\n\n')
-  try {
-    await copyTextWithFallback(body)
-    pushToast(t('chat.copied'), { tone: 'ok' })
-  } catch {
-    pushToast(t('chat.toast.copyFailed'), { tone: 'danger' })
-  }
-}
-
-/** 批量导出：复用会话 Markdown 构建器，只把选中的消息写进文件。 */
-function exportSelectedMessages() {
-  const messages = selectedShareMessages.value
-  if (!messages.length) return
-  const markdown = buildChatMarkdown({
-    title: currentChatTitle.value,
-    exportedAt: new Date().toISOString(),
-    messages,
-    aiGeneratedLabel: aiGeneratedLabel.value,
-  })
-  downloadText(
-    `Marguerite-chat-selected-${new Date().toISOString().slice(0, 10)}.md`,
-    'text/markdown;charset=utf-8',
-    markdown,
-  )
-}
-
-/** 批量重跑：以选中的最后一条助手消息为锚，走既有 regenerate 路径。 */
-function rerunSelectedTurn() {
-  const anchor = [...selectedShareMessages.value]
-    .reverse()
-    .find(message => message.displayRole === 'assistant')
-  if (!anchor) {
-    pushToast(t('chat.shareSelectAssistant'), { tone: 'info' })
-    return
-  }
-  endShareMode()
-  regenerateMessage(anchor)
-}
-
-function copyLastAssistantReply() {
-  const last = [...renderedMessages.value]
-    .reverse()
-    .find(message => message.displayRole === 'assistant' && !message.stopNotice)
-  if (last) void copyMessage(last)
-}
+// 多选消息的批量动作（复制 / 导出 / 重跑 / 引用）已抽出到 views/chat/useChatShareSelection。
+const {
+  shareableMessageCount,
+  selectedShareCount,
+  quoteMessage,
+  copySelectedMessages,
+  exportSelectedMessages,
+  rerunSelectedTurn,
+  copyLastAssistantReply,
+} = useChatShareSelection({
+  renderedMessages,
+  selectedShareMessageIds,
+  currentChatTitle,
+  aiGeneratedLabel,
+  pushToast,
+  prefillComposer: prefillComposerFromTurnSuggestion,
+  regenerateMessage: message => regenerateMessage(message),
+  copyMessage: message => copyMessage(message),
+  // 分享控制器在更晚处装配：thunk 保持「调用时读取」的既有语义。
+  endShareMode: () => endShareMode(),
+})
 
 /* ── Helpers ───────────────────────────────────────────────────────── */
 
@@ -5460,6 +4785,37 @@ const {
   staleKeys,
   liveKeys,
 } = sidebarPanels
+const dockRunningCount = computed(() =>
+  sidebarExecutions.value.filter(exec => exec.status === 'running').length)
+// 输入框上方的单行状态条：三个数字全部来自本视图**已有**的真实信号
+// （文件变更 = 侧栏 `workspace.file_changes.list` 结果；活跃会话 = 编排运行中的
+// 条数），取不到就为 0，模板里直接不渲染该段，不补占位数字。
+const fileChangeCount = computed(() => sidebarChanges.value.length)
+const activeSessionCount = computed(() => orchestrationRunningCount.value)
+const chatStatusRowVisible = computed(() =>
+  liveActivityStepCount.value > 0
+  || liveActivityFailureCount.value > 0
+  || activeTaskGroups.value.size > 0
+  || Boolean(contextWarning.value)
+  || compactInFlight.value
+  || workingLedger.ledger.value !== null
+  || fileChangeCount.value > 0
+  || activeSessionCount.value > 0,
+)
+// 环境进度线：上下文压力（已用 / 窗口）作为 2px 顶部线的宽度，右侧角标 pill 同步。
+// 无窗口数据时取 0，不补假数字。
+const chatAmbientPressurePct = computed(() => {
+  const cs = contextStatus.value
+  if (!cs) return 0
+  const used = Number(cs.contextTokens ?? 0)
+  const window = Number(cs.contextWindowTokens ?? 0)
+  if (!window) return 0
+  return Math.max(0, Math.min(100, Math.round((used / window) * 100)))
+})
+// 只有告警（上下文越阈值 / 验证失败）才展开文字；常态只保留环境线与 pill。
+const chatStatusRowAlert = computed(() =>
+  Boolean(contextWarning.value) || liveActivityFailureCount.value > 0,
+)
 const sidebarSubagents = computed(() => subagentPanelEntries(renderedMessages.value))
 // 右侧面板打开时，会话列是否向左让位。
 //
@@ -5469,32 +4825,29 @@ const sidebarSubagents = computed(() => subagentPanelEntries(renderedMessages.va
 // 并排（`--right-panel-w` = 面板宽）；否则聊天列保住整宽，面板改覆盖式抽屉
 // （`--right-panel-w` = 0，RightSidebar 自身仍是 fixed 浮层）。
 // 1024×768 + 文件树面板实测只剩 ~430px，正是这条规则要拦下的挤压。
-const { width: rightPanelWidth, resizing: rightPanelResizing } = usePanelResize()
+// 视口 / 停靠区 / 右栏让位布局已抽出到 views/chat/useChatShellFrame（含 resize 监听）。
 const chatRootRef = ref<HTMLElement | null>(null)
-const chatFrameWidth = ref(0)
-let chatFrameObserver: ResizeObserver | null = null
-
-function measureChatFrameWidth() {
-  const root = chatRootRef.value
-  const parent = root?.parentElement
-  if (!root || !parent) return
-  const style = getComputedStyle(parent)
-  const inner = parent.clientWidth
-    - (Number.parseFloat(style.paddingLeft) || 0)
-    - (Number.parseFloat(style.paddingRight) || 0)
-  chatFrameWidth.value = Math.max(0, inner)
-}
-
-const rightPanelPlacement = computed(() => chatSidePanelPlacement(
-  chatFrameWidth.value,
-  rightPanelWidth.value,
-))
-const rightPanelReserve = computed(() => (
-  rightSidebarOpen.value
-    ? chatSidePanelReserve(chatFrameWidth.value, rightPanelWidth.value)
-    : 0
-))
-
+const {
+  rightPanelResizing,
+  rightPanelPlacement,
+  chatDockHeight,
+  chatRootStyle,
+  bottomSheetShortcutHint,
+  bottomSheetAriaShortcut,
+  openBottomSheetFromDock,
+  closeBottomSheetFromSheet,
+} = useChatShellFrame({
+  chatRootRef,
+  shellViewportWidth,
+  shellViewportHeight,
+  dockTopbarHeight,
+  rightSidebarOpen,
+  dockMode: () => shellStore.dockMode,
+  chatFontPx,
+  syncShellViewport,
+  openBottomSheet: () => shellStore.openBottomSheet(),
+  closeBottomSheet: () => shellStore.closeBottomSheet(),
+})
 /** 检查器头部的「工作台」入口：有可打开的产物或已有工作台项才可用。 */
 const inspectorWorkbenchAvailable = computed(() => (
   workbenchEnabled.value
@@ -5538,58 +4891,6 @@ watch(
     }
   },
 )
-const chatDockPlan = computed(() => shellDockPlan({
-  containerWidth: shellViewportWidth.value,
-  containerHeight: shellViewportHeight.value,
-  topbarHeight: dockTopbarHeight.value,
-  mode: shellStore.dockMode,
-}))
-const chatDockHeight = computed(() => chatDockPlan.value.height)
-
-/* 上拉面板的快捷键提示/ARIA 跟随用户改键，不写死 Ctrl+Shift+J。
-   打开/关闭都只改 store；焦点归还统一回到底栏可见入口（若入口不存在，
-   例如路由切换中，则保持当前焦点不动）。 */
-const shortcutsStore = useShortcutsStore()
-const shellMac = isMacPlatform()
-const bottomSheetBinding = computed(() => shortcutsStore.effectiveBinding('toggle-bottom-panel'))
-const bottomSheetShortcutHint = computed(() => formatBinding(bottomSheetBinding.value, shellMac))
-const bottomSheetAriaShortcut = computed(() => bindingToAriaKeyshortcuts(bottomSheetBinding.value, shellMac))
-
-function openBottomSheetFromDock() {
-  shellStore.openBottomSheet()
-}
-
-function closeBottomSheetFromSheet() {
-  shellStore.closeBottomSheet()
-  // 两级延后：nextTick 让 v-if 移除与 inert 解除完成，setTimeout(0) 再避开
-  // 浏览器对“被移除的关闭按钮”做的默认 focus 重置。
-  void nextTick(() => {
-    window.setTimeout(() => {
-      document.querySelector<HTMLElement>('[data-testid="dock-pullup"]')?.focus()
-    }, 0)
-  })
-}
-const chatRootStyle = computed(() => ({
-  fontSize: chatFontPx.value,
-  '--right-panel-w': `${rightPanelReserve.value}px`,
-  // 悬浮输入框是 absolute bottom:0；有底栏时把它抬起，避免盖住停靠区头部。
-  '--chat-dock-h': `${chatDockHeight.value}px`,
-}) as Record<string, string>)
-onMounted(() => {
-  measureChatFrameWidth()
-  syncShellViewport()
-  window.addEventListener('resize', syncShellViewport)
-  if (typeof ResizeObserver === 'undefined') return
-  const parent = chatRootRef.value?.parentElement
-  if (!parent) return
-  chatFrameObserver = new ResizeObserver(measureChatFrameWidth)
-  chatFrameObserver.observe(parent)
-})
-onUnmounted(() => {
-  chatFrameObserver?.disconnect()
-  chatFrameObserver = null
-  window.removeEventListener('resize', syncShellViewport)
-})
 // 晚绑回填：RPC 订阅接线先持占位，此处立即接管真实处理器。
 onArtifactUpdated = sidebarPanels.onArtifactUpdated
 // 双轨打开（系统程序优先，缺实现时由侧栏面板回退 Gateway 启动器/应用内预览）
@@ -5838,6 +5139,7 @@ onMounted(async () => {
   // draft instead of restoring a previous session.
   const initialSession = resolveInitialSession()
   sessionKey.value = initialSession.sessionKey
+  void refreshInterruptedCheckpoint(sessionKey.value)
   let initialDraftProjectGeneration: number | null = null
   let initialAutoSendSnapshot: {
     text: string
@@ -5891,8 +5193,8 @@ onMounted(async () => {
     if (doneSession && doneSession !== sessionKey.value) return
     const body = p.text_snapshot ?? p.textSnapshot ?? p.text ?? ''
     void notifyTurnEnded({ text: body, reason: p.reason })
-    // 每回合结束后刷新用量/上下文压力：此前只在 config.get 时拉一次，
-    // 长会话里 chip 会一直停在旧压力值（等于不告警）。
+    // 每回合结束后刷新用量/上下文压力：只在 config.get 时拉一次会让长会话里的
+    // chip 停在旧压力值（等于不告警）。
     void loadCurrentSessionUsage()
   }))
 
@@ -5963,6 +5265,7 @@ onMounted(async () => {
   // 一旦确认已完成/失败，卡片就收敛，不再依赖「终态帧刚好在线」。
   // 没有 running 时该定时器零开销（一次数组遍历即返回）。
   const reconcileOrchestration = async (): Promise<void> => {
+    const sourceSession = sessionKey.value
     const running = orchestrationRuns.value.filter(run => run.status === 'running')
     if (!running.length) return
     try {
@@ -5972,11 +5275,12 @@ onMounted(async () => {
         historyOldest?: unknown
       }>(
         'orchestration.status',
-        { sessionKey: sessionKey.value },
+        { sessionKey: sourceSession },
         // 对账是尽力而为：断线时不进 outbox（否则每 20s 堆一条永不结束的请求），
         // 也不能让慢网关把 UI 拖住。
         { timeoutMs: 8_000, queue: false },
       )
+      if (!chatViewActive) return
       const rows = res?.runs ?? []
       const seen = new Set<string>()
       for (const row of rows) {
@@ -5985,7 +5289,7 @@ onMounted(async () => {
         if (phase !== 'run_completed' && phase !== 'run_failed') continue
         orchestrationRunsModel.handleFrame({
           payload: (row.payload ?? undefined) as Record<string, unknown> | undefined,
-          meta: { session: sessionKey.value },
+          meta: { session: sourceSession },
         })
       }
       // 覆盖窗口已包含该 run 的起点、服务端却完全没有它的任何帧 → 这条记录已经不存在了
@@ -6001,7 +5305,7 @@ onMounted(async () => {
       if (Number.isFinite(floorMs)) {
         for (const run of running) {
           if (seen.has(run.runId) || run.startedAtMs < floorMs) continue
-          orchestrationRunsModel.markRunLost(run.runId, t('chat.orchestration.runStateLost'))
+          orchestrationRunsModel.markRunLost(run.runId, t('chat.orchestration.runStateLost'), sourceSession)
         }
       }
     } catch (error) {
@@ -6023,6 +5327,10 @@ onMounted(async () => {
   const sessionBootstrap = startSessionBootstrap({
     includeHistory: !initialSession.draft,
   })
+  // 草稿首屏从不请求历史。必须在这里给出终态，否则 `initialLoadStatus` 永远
+  // 停在 `pending`，界面停在「正在恢复会话历史…」骨架，用户以为软件卡死。
+  // 这里的「空」是构造性的（全新草稿键），不是把任何失败洗成成功。
+  if (initialSession.draft) markHistoryNotRequired()
   const initialDraftProjectSync = initialDraftProjectGeneration === null
     ? Promise.resolve(true)
     : sessionBootstrap.live.then(() =>
@@ -6052,27 +5360,26 @@ onMounted(async () => {
     )
   })
   // The entire dock can grow through attachments, pending work, and textarea
-  // autoresize. Publish its real height locally so the thread always reserves
-  // exactly enough clearance for the floating surface.
+  // autoresize. Only the natural (expanded) height matters now: the error-card
+  // reading state compares it against the collapsed height.
   const composerDock = composerRef.value?.composerElement()?.parentElement ?? null
   if (composerDock && typeof ResizeObserver !== 'undefined') {
     const publishComposerDockHeight = () => {
       const height = Math.ceil(composerDock.getBoundingClientRect().height)
       // 阅读态会把 dock 收起；这里只在「自然展开态」缓存高度，供
-      // measureErrorCardReading 判断展开态是否本来就放得下错误卡。
-      if (!composerCollapsedForUi.value && height > 0) expandedComposerDockHeight = height
+      // 阅读态判定计算「展开时是否本来就放得下错误卡」。
+      if (!composerCollapsedForUi.value && height > 0) setExpandedComposerDockHeight(height)
       if (height === lastComposerDockHeight) {
         scheduleErrorCardMeasure()
         return
       }
       lastComposerDockHeight = height
-      threadRef.value?.style.setProperty('--composer-dock-h', `${height}px`)
       scheduleErrorCardMeasure()
-      if (autoScroll.value && composerDockPinFrame === null) {
+      if (autoScroll.value && hasThreadContent() && composerDockPinFrame === null) {
         composerDockPinFrame = requestAnimationFrame(() => {
           composerDockPinFrame = null
           const thread = threadRef.value
-          if (thread && autoScroll.value) thread.scrollTop = thread.scrollHeight
+          if (thread && autoScroll.value && hasThreadContent()) thread.scrollTop = thread.scrollHeight
         })
       }
     }
@@ -6080,9 +5387,6 @@ onMounted(async () => {
     composerDockResizeObserver.observe(composerDock)
     publishComposerDockHeight()
   }
-  observeErrorCard()
-  measureErrorCardReading()
-  window.addEventListener('resize', onErrorCardViewportResize)
 
   // Focus textarea on desktop
   if (isDesktopViewport.value) {
@@ -6175,18 +5479,7 @@ onUnmounted(() => {
     cancelAnimationFrame(composerDockPinFrame)
     composerDockPinFrame = null
   }
-  if (errorCardResizeObserver) {
-    errorCardResizeObserver.disconnect()
-    errorCardResizeObserver = null
-  }
-  observedErrorCard = null
-  if (errorCardMeasureFrame !== null) {
-    cancelAnimationFrame(errorCardMeasureFrame)
-    errorCardMeasureFrame = null
-  }
-  window.removeEventListener('resize', onErrorCardViewportResize)
   clearPendingComposerScrollIntent()
-  threadRef.value?.style.removeProperty('--composer-dock-h')
   // Drop any live share-preview object URL so the blob can be reclaimed.
   if (sharePreview.value) {
     URL.revokeObjectURL(sharePreview.value.url)
@@ -6308,6 +5601,8 @@ watch(() => [route.query.newChat, route.query.new], () => {
 })
 
 watch(sessionKey, () => {
+  providerNetworkState.value = null
+  interruptedTurn.value = null
   pendingForkBeforeMessageId.value = null
   // Retire any in-flight page walk and clear the old Session before starting
   // the new one, so a late response cannot leak deliverables across tabs/routes.
@@ -6372,10 +5667,6 @@ watch(
   margin-right: var(--right-panel-w, 0px);
   transition: margin-right var(--dur-base, 200ms) var(--ease-standard);
 }
-/* 底栏展开/收起时，悬浮输入框随之上移，始终停在停靠区上方而不是压住它。 */
-.chat.chat--composer-floating .chat-composer-dock {
-  bottom: var(--chat-dock-h, 0px);
-}
 .chat--panel-resizing { transition: none; }
 @media (prefers-reduced-motion: reduce) {
   .chat { transition: none; }
@@ -6433,6 +5724,73 @@ watch(
   overflow: hidden;
 }
 .aie-overlay__panel > :deep(.aie) { width: 100%; }
+
+/* 对话状态降噪：常态只保留一条 2px 环境进度线（上下文压力）+ 右侧角标 pill；
+   只有告警（上下文越阈值 / 验证失败）才展开文字，且限一行。 */
+.chat-status-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 2px;
+  margin: 10px 0 6px;
+}
+.chat-status-row::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--border) 70%, transparent);
+}
+.chat-status-row__line {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 2px;
+  width: var(--chat-pressure, 0%);
+  border-radius: 999px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 45%, transparent), var(--accent));
+  transition: width var(--dur-base) var(--ease-out);
+}
+.chat-status-row__pill {
+  position: absolute;
+  right: 0;
+  top: -9px;
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg-elevated) 86%, transparent);
+  color: var(--text-muted);
+  font-size: var(--fs-2xs);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+/* 常态：除了环境线与 pill，其余证据文字全部收起。 */
+.chat-status-row > *:not(.chat-status-row__line):not(.chat-status-row__pill) {
+  display: none;
+}
+/* 告警：展开一行文字，超出截断。 */
+.chat-status-row--alert {
+  min-height: 22px;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+.chat-status-row--alert > *:not(.chat-status-row__line):not(.chat-status-row__pill) {
+  display: inline-flex;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-status-row__line { transition: none; }
+}
 
 .aie-overlay-enter-active, .aie-overlay-leave-active {
   transition: opacity var(--dur-fast, 120ms) var(--ease-standard);

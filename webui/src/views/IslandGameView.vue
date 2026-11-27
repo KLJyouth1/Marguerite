@@ -228,6 +228,9 @@ watch([snapshot, phase], syncScene)
           :coverage-pct="snapshot.cacheCoveragePct ?? null"
           :request-hit-rate-pct="snapshot.cacheRequestHitRatePct ?? null"
           :client-hit-rate-pct="snapshot.clientHitRatePct ?? null"
+          :client-hit-rate-no-sample="snapshot.clientHitRateNoSample === true"
+          :client-lookups="snapshot.clientLookups ?? null"
+          :client-hits="snapshot.clientHits ?? null"
           :legacy="snapshot.cacheMetricsSource === 'legacy'"
         />
         <span class="chip chip--muted">{{ t('islandGame.weather.' + weather) }} · {{ t('islandGame.day.' + phase) }}</span>
@@ -398,6 +401,9 @@ watch([snapshot, phase], syncScene)
   position: absolute;
   left: 0.5rem;
   bottom: 0.4rem;
+  /* 提示条是纯说明文字：不允许拦截它下面的舞台控件（此前的绝对定位条
+     会吃掉左下角控件的点击）。 */
+  pointer-events: none;
   margin: 0;
   font-size: var(--fs-2xs);
   color: var(--text);

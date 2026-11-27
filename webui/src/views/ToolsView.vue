@@ -152,7 +152,7 @@
             <td>
               <span class="tools-source" :class="'tools-source--' + tool.origin">{{ originLabel(tool.origin) }}</span>
             </td>
-            <td class="tools-desc" :title="tool.description">{{ tool.description || '—' }}</td>
+            <td class="tools-desc" :title="plainText(tool.description)">{{ plainText(tool.description) || '—' }}</td>
             <td>
               <ControlSwitch
                 v-if="tool.toggleable"
@@ -178,14 +178,14 @@
     </section>
 
     <Teleport to="body">
-      <div v-if="activeTool" class="tools-drawer-scrim" @click.self="activeTool = null">
-        <aside class="tools-drawer" role="dialog" aria-modal="true" :aria-label="t('tools.page.detailTitle', { name: activeTool.name })">
+      <div v-if="activeTool" class="tools-drawer-scrim" @click.self="closeDetail">
+        <aside ref="drawerRef" class="tools-drawer" role="dialog" aria-modal="true" :aria-label="t('tools.page.detailTitle', { name: activeTool.name })">
           <header class="tools-drawer__head">
             <div>
               <p class="tools-kicker">{{ t('tools.page.detailKicker') }}</p>
               <h2>{{ activeTool.name }}</h2>
             </div>
-            <button type="button" class="tools-iconbtn" :aria-label="t('common.close')" @click="activeTool = null">
+            <button ref="drawerCloseRef" type="button" class="tools-iconbtn" :aria-label="t('common.close')" @click="closeDetail">
               <Icon name="x" :size="18" />
             </button>
           </header>
@@ -221,6 +221,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import Icon from '@/components/Icon.vue'
 import ControlSwitch from '@/components/ControlSwitch.vue'
+import { useDialogA11y } from '@/composables/useDialogA11y'
 import { useRpcStore } from '@/stores/rpc'
 import {
   applyDisabled,
@@ -230,8 +231,10 @@ import {
 import { registerWorkflowSelectionAdapter } from '@/workbench/commands/adapters'
 import { CommandFailure } from '@/workbench/commands/types'
 
+import { errorSummary } from '@/lib/describeError'
+
 function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
+  return errorSummary(error)
 }
 
 interface CatalogTool {
@@ -302,6 +305,17 @@ const mcpTools = ref<McpToolRow[]>([])
 const patch = ref<PatchState | null>(null)
 const patchInactive = ref<string[]>([])
 const activeTool = ref<ToolRow | null>(null)
+const drawerRef = ref<HTMLElement | null>(null)
+const drawerCloseRef = ref<HTMLButtonElement | null>(null)
+const drawerOpen = computed(() => activeTool.value !== null)
+
+function closeDetail() {
+  activeTool.value = null
+}
+
+// 抽屉此前声明了 role=dialog/aria-modal，却没有 Esc、焦点陷阱与关闭后焦点归还。
+// 统一走 useDialogA11y：与 ConfirmModal/SettingsDialog 共用一个 LIFO 栈。
+useDialogA11y(drawerRef, drawerOpen, closeDetail, { initialFocus: drawerCloseRef })
 
 const ledgerOpen = computed(() => route.query.ledger === 'unresolved')
 const ledgerRows = ref<LedgerRow[]>([])
@@ -379,6 +393,17 @@ function originLabel(origin: ToolRow['origin']): string {
   if (origin === 'mcp') return t('tools.page.originMcp')
   if (origin === 'builtin') return t('tools.page.originBuiltin')
   return t('tools.page.originOther')
+}
+
+/** 工具描述常带 `**强调**`/反引号等 Markdown 记号；表格与 tooltip 只展示纯文本。 */
+function plainText(text: string | null | undefined): string {
+  if (!text) return ''
+  return text
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/__([^_]+)__/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim()
 }
 
 async function loadCatalog() {
@@ -668,10 +693,10 @@ onBeforeUnmount(() => { unregisterSelection?.() })
 .tools-empty { color: var(--text-dim); font-size: var(--fs-xs); padding: 40px; text-align: center; }
 .tools-drawer-scrim { align-items: stretch; background: var(--scrim); display: flex; inset: 0; justify-content: flex-end; position: fixed; z-index: var(--layer-drawer); }
 .tools-drawer { background: var(--bg-surface); border-left: 1px solid var(--border); box-shadow: var(--elev-3); display: flex; flex-direction: column; max-width: 520px; width: min(92vw, 520px); }
-.tools-drawer__head { align-items: flex-start; border-bottom: 1px solid var(--border); display: flex; gap: 12px; justify-content: space-between; padding: 18px 20px; }
+.tools-drawer__head { align-items: flex-start; border-bottom: 1px solid var(--border); display: flex; gap: 12px; justify-content: space-between; padding: var(--sp-4) 20px; }
 .tools-drawer__head h2 { font-family: var(--font-mono); font-size: var(--fs-md); margin: 0; }
 .tools-iconbtn { background: transparent; border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--text-muted); cursor: pointer; display: inline-flex; padding: 6px; }
-.tools-drawer__body { display: flex; flex: 1; flex-direction: column; gap: 14px; overflow: auto; padding: 18px 20px; }
+.tools-drawer__body { display: flex; flex: 1; flex-direction: column; gap: 14px; overflow: auto; padding: var(--sp-4) 20px; }
 .tools-drawer__desc { color: var(--text); font-size: var(--fs-xs); line-height: 1.7; margin: 0; }
 .tools-meta { display: grid; gap: 8px; margin: 0; }
 .tools-meta > div { display: grid; gap: 8px; grid-template-columns: 120px minmax(0, 1fr); }
@@ -681,7 +706,7 @@ onBeforeUnmount(() => { unregisterSelection?.() })
 .tools-drawer__switch { border-top: 1px solid var(--border); padding-top: 12px; }
 .tools-hint { color: var(--text-dim); font-size: var(--fs-xs); line-height: 1.6; margin: 0; }
 @media (max-width: 767.98px) {
-  .tools-stage { padding: 18px 14px; }
+  .tools-stage { padding: var(--sp-4) 14px; }
   .tools-header { flex-direction: column; }
   .tools-desc { max-width: 200px; }
 }

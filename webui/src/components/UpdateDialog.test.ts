@@ -4,10 +4,14 @@ import type { App } from 'vue'
 
 const mocks = vi.hoisted(() => ({
   invoke: vi.fn(),
+  buildChannel: 'public' as 'public' | 'internal',
 }))
 
 vi.mock('@/platform', () => ({
-  getPlatform: () => ({ id: 'desktop' }),
+  getPlatform: () => ({
+    id: 'desktop',
+    license: { getBuildChannel: async () => mocks.buildChannel },
+  }),
 }))
 
 vi.mock('@/utils/tauriBridge', () => ({
@@ -89,6 +93,7 @@ function button(testId: string): HTMLButtonElement {
 beforeEach(() => {
   vi.useFakeTimers()
   localStorage.clear()
+  mocks.buildChannel = 'public'
   mocks.invoke.mockReset()
   mocks.invoke.mockImplementation(desktopInvoke())
 })
@@ -215,5 +220,17 @@ describe('UpdateDialog update failure paths', () => {
     const snapshot = JSON.parse(String(localStorage.getItem('marguerite.update.ui-state')))
     expect(snapshot.values['marguerite-theme']).toBe('ink')
     expect(snapshot.values['marguerite-locale']).toBe('zh-Hans')
+  })
+})
+
+describe('UpdateDialog internal channel', () => {
+  it('issues no update command at all on an internal build', async () => {
+    mocks.buildChannel = 'internal'
+    await mountDialog()
+    await vi.advanceTimersByTimeAsync(60000)
+    await flush()
+
+    expect(mocks.invoke).not.toHaveBeenCalled()
+    expect(document.body.querySelector('.update-dialog')).toBeNull()
   })
 })

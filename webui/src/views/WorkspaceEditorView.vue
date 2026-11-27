@@ -86,16 +86,57 @@
       </section>
     </div>
 
+    <!-- 快照安全网：导出与恢复都必须是显式动作；恢复是破坏性的，
+         因此绑定具体路径并要求同一路径二次确认，确认态 60s 后自动失效。 -->
+    <section class="editor-snapshots" data-testid="editor-snapshots">
+      <div class="editor-codeintel__head">
+        <code>sandbox.snapshot.create / sandbox.snapshot.restore</code>
+      </div>
+      <div class="editor-codeintel__row">
+        <input
+          v-model="snapshotPath"
+          class="editor-codeintel__input"
+          type="text"
+          spellcheck="false"
+          :placeholder="t('workspaceEditor.snapshotPathPlaceholder')"
+          :aria-label="t('workspaceEditor.snapshotPathPlaceholder')"
+          data-testid="editor-snapshot-path"
+          @input="onSnapshotPathInput"
+        />
+        <button
+          class="btn btn--sm btn--ghost"
+          type="button"
+          :disabled="snapshotBusy"
+          data-testid="editor-snapshot-create"
+          @click="createSnapshot"
+        >{{ t('workspaceEditor.snapshotCreate') }}</button>
+        <button
+          class="btn btn--sm btn--primary"
+          type="button"
+          :disabled="snapshotBusy"
+          data-testid="editor-snapshot-restore"
+          @click="requestSnapshotRestore"
+        >{{ snapshotArmed ? t('workspaceEditor.snapshotRestoreArmed') : t('workspaceEditor.snapshotRestore') }}</button>
+      </div>
+      <div
+        v-if="snapshotMessage"
+        class="editor-snapshot__message"
+        role="status"
+        data-testid="editor-snapshot-message"
+      >{{ snapshotMessage }}</div>
+    </section>
+
     <!-- 代码索引：codeintel.index/search/symbols 此前只有后端与测试，编辑器是自然落点。 -->
     <section class="editor-codeintel" data-testid="editor-codeintel">
       <div class="editor-codeintel__head">
-        <code>codeintel.index / codeintel.search / codeintel.symbols</code>
+        <code>codeintel.index / codeintel.search / codeintel.symbols / codeintel.repo_map</code>
       </div>
       <div class="editor-codeintel__row">
         <input v-model="codeQuery" class="editor-codeintel__input" type="text" placeholder="query" aria-label="codeintel.search" />
         <button class="btn btn--sm btn--ghost" :disabled="Boolean(codeBusy)" :title="codeBusy" @click="codeIntelOp('codeintel.index')">codeintel.index</button>
         <button class="btn btn--sm btn--ghost" :disabled="Boolean(codeBusy) || !codeQuery.trim()" :title="!codeQuery.trim() ? t('knowledgePages.search.placeholder') : codeBusy" @click="codeIntelOp('codeintel.search')">codeintel.search</button>
         <button class="btn btn--sm btn--ghost" :disabled="Boolean(codeBusy) || !codeQuery.trim()" :title="!codeQuery.trim() ? t('knowledgePages.search.placeholder') : codeBusy" @click="codeIntelOp('codeintel.symbols')">codeintel.symbols</button>
+        <button class="btn btn--sm btn--ghost" :disabled="Boolean(codeBusy)" :title="codeQuery.trim() ? codeQuery.trim() : codeBusy" @click="codeIntelOp('codeintel.repo_map')">codeintel.repo_map</button>
       </div>
       <pre v-if="codeResult" class="editor-codeintel__result">{{ codeResult }}</pre>
 
@@ -228,16 +269,25 @@ const codeQuery = ref('')
 const codeBusy = ref('')
 const codeResult = ref('')
 
-async function codeIntelOp(method: 'codeintel.index' | 'codeintel.search' | 'codeintel.symbols') {
+async function codeIntelOp(method: 'codeintel.index' | 'codeintel.search' | 'codeintel.symbols' | 'codeintel.repo_map') {
   if (codeBusy.value) return
   codeBusy.value = method
   codeResult.value = ''
   const workspace = treeRoot.value || treePath.value
   const params: Record<string, unknown> = workspace ? { workspace } : {}
-  if (method !== 'codeintel.index') params.query = codeQuery.value.trim()
+  const query = codeQuery.value.trim()
+  if (method === 'codeintel.repo_map') {
+    // 焦点词决定 PageRank 个人化；留空则按全仓结构排序。
+    if (query) params.focus = query
+  } else if (method !== 'codeintel.index') {
+    params.query = query
+  }
   try {
     const data = await rpc.call<Record<string, unknown>>(method, params)
-    codeResult.value = `${method}: ${JSON.stringify(data).slice(0, 400)}`
+    const map = data.repoMap as { text?: unknown } | undefined
+    codeResult.value = method === 'codeintel.repo_map' && typeof map?.text === 'string'
+      ? map.text
+      : `${method}: ${JSON.stringify(data).slice(0, 400)}`
   } catch (e) {
     codeResult.value = `${method} 失败：${e instanceof Error ? e.message : String(e)}`
   } finally { codeBusy.value = '' }
@@ -264,6 +314,129 @@ const reuseBusy = ref('')
 const reuseEntries = ref<ReuseEntry[]>([])
 const reuseStats = ref<ReuseStatsResult | null>(null)
 const reuseMessage = ref('')
+
+/* ── 快照安全网（sandbox.snapshot.*）─────────────────────────────
+ * 恢复是破坏性动作：确认态必须绑定具体路径，改路径即作废；
+ * 同一路径二次点击才执行，确认态 60s 后自动失效。 */
+const SNAPSHOT_CONFIRM_MS = 60_000
+const snapshotPath = ref('')
+const snapshotArmedPath = ref('')
+const snapshotBusy = ref(false)
+const snapshotMessage = ref('')
+/** 确认态已因目标变更作废：下一次点击只提示重新确认，不顺带把新路径武装。 */
+const snapshotRetargeted = ref(false)
+let snapshotTimer: ReturnType<typeof setTimeout> | null = null
+
+const snapshotArmed = computed(() => Boolean(snapshotArmedPath.value))
+
+function clearSnapshotTimer(): void {
+  if (snapshotTimer !== null) {
+    clearTimeout(snapshotTimer)
+    snapshotTimer = null
+  }
+}
+
+function disarmSnapshot(): void {
+  clearSnapshotTimer()
+  snapshotArmedPath.value = ''
+}
+
+function onSnapshotPathInput(): void {
+  // 目标路径一变，之前针对旧路径的确认立即失效，绝不把 A 的确认用到 B 上。
+  if (snapshotArmedPath.value && snapshotArmedPath.value !== snapshotPath.value.trim()) {
+    disarmSnapshot()
+    snapshotRetargeted.value = true
+    snapshotMessage.value = t('workspaceEditor.snapshotTargetChanged')
+  }
+}
+
+function requestSnapshotRestore(): void {
+  if (snapshotBusy.value) return
+  const path = snapshotPath.value.trim()
+  if (!path) {
+    snapshotMessage.value = t('workspaceEditor.snapshotNeedPath')
+    return
+  }
+  // 上一个确认已因换路径作废：这次点击只负责把「必须重新确认」说清楚，
+  // 不顺带把新路径武装成一次点击即可执行。
+  if (snapshotRetargeted.value) {
+    snapshotRetargeted.value = false
+    disarmSnapshot()
+    snapshotMessage.value = t('workspaceEditor.snapshotTargetChanged')
+    return
+  }
+  if (snapshotArmedPath.value && snapshotArmedPath.value !== path) {
+    disarmSnapshot()
+    snapshotMessage.value = t('workspaceEditor.snapshotTargetChanged')
+    return
+  }
+  if (snapshotArmedPath.value === path) {
+    disarmSnapshot()
+    void restoreSnapshot(path)
+    return
+  }
+  snapshotArmedPath.value = path
+  snapshotRetargeted.value = false
+  snapshotMessage.value = ''
+  snapshotTimer = setTimeout(() => {
+    snapshotArmedPath.value = ''
+    snapshotTimer = null
+  }, SNAPSHOT_CONFIRM_MS)
+}
+
+async function restoreSnapshot(path: string): Promise<void> {
+  snapshotBusy.value = true
+  snapshotMessage.value = ''
+  try {
+    const res = await rpc.call<{
+      ok?: boolean
+      verified?: boolean
+      restore?: { filesRestored?: number }
+      error?: string
+    }>('sandbox.snapshot.restore', { snapshotPath: path })
+    if (res && res.ok === false) {
+      snapshotMessage.value = t('workspaceEditor.snapshotFailed', { reason: res.error || path })
+      return
+    }
+    const count = res?.restore?.filesRestored
+    snapshotMessage.value = typeof count === 'number'
+      ? t('workspaceEditor.snapshotRestored', { count })
+      : t('workspaceEditor.snapshotRestored', { count: '—' })
+    await loadTree(treePath.value)
+  } catch (e) {
+    snapshotMessage.value = t('workspaceEditor.snapshotFailed', {
+      reason: e instanceof Error ? e.message : String(e),
+    })
+  } finally {
+    snapshotBusy.value = false
+  }
+}
+
+async function createSnapshot(): Promise<void> {
+  if (snapshotBusy.value) return
+  snapshotBusy.value = true
+  snapshotMessage.value = ''
+  try {
+    const res = await rpc.call<{ ok?: boolean; snapshot?: { archivePath?: string }; error?: string }>(
+      'sandbox.snapshot.create',
+    )
+    if (res && res.ok === false) {
+      snapshotMessage.value = t('workspaceEditor.snapshotFailed', { reason: res.error || 'create' })
+      return
+    }
+    const archivePath = res?.snapshot?.archivePath
+    if (archivePath) snapshotPath.value = archivePath
+    snapshotMessage.value = archivePath
+      ? t('workspaceEditor.snapshotDone', { path: archivePath })
+      : t('workspaceEditor.snapshotFailed', { reason: 'missing archivePath' })
+  } catch (e) {
+    snapshotMessage.value = t('workspaceEditor.snapshotFailed', {
+      reason: e instanceof Error ? e.message : String(e),
+    })
+  } finally {
+    snapshotBusy.value = false
+  }
+}
 
 const reuseStatsText = computed(() => {
   const stats = reuseStats.value
@@ -300,7 +473,13 @@ async function reuseSearch() {
   const params: Record<string, unknown> = { ...reuseWorkspaceParams(), query: reuseQuery.value.trim(), limit: 20 }
   if (reuseKind.value) params.kind = reuseKind.value
   try {
-    const data = await rpc.call<{ items: ReuseEntry[]; count: number; error?: string }>('code.reuse.search', params)
+    const data = await rpc.call<{ ok?: boolean; items: ReuseEntry[]; count: number; error?: string }>('code.reuse.search', params)
+    // 后端以 resolve 回 ok:false 时必须点名原因；当成「0 条结果」会让用户以为真的没匹配到。
+    if (data && data.ok === false) {
+      reuseEntries.value = []
+      reuseMessage.value = t('workspaceEditor.reuseUnavailable', { reason: data.error || 'unknown' })
+      return
+    }
     reuseEntries.value = data.items ?? []
     reuseMessage.value = data.count > 0
       ? t('workspaceEditor.reuseRecorded', { count: data.count })
@@ -522,6 +701,8 @@ onMounted(async () => {
 
 /* ── 专注模式：折叠标题块，内容面吃满视口（操作钮保留）── */
 .editor-stage--focus .control-stage__title-block { display: none; }
+.editor-snapshots { display: grid; gap: var(--sp-2); margin-top: var(--sp-4); padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-surface); }
+.editor-snapshot__message { color: var(--text-muted); font-size: var(--fs-xs); }
 .editor-codeintel { display: grid; gap: var(--sp-2); margin-top: var(--sp-4); padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-surface); }
 .editor-codeintel__head { color: var(--text-muted); font-size: var(--fs-xs); }
 .editor-codeintel__row { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }

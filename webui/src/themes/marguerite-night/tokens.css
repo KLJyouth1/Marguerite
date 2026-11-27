@@ -15,8 +15,9 @@
   --text-muted: #b9c6ea;
   --text-dim: #8a99c4;
 
-  --border: #223061;
-  --border-strong: #33457f;
+  /* #223061 在 --bg-elevated 上只有 1.18:1；#27376d 实测 1.32:1。 */
+  --border: #27376d;
+  --border-strong: #6A7086; /* 2026-11-12: 1.98→3.69（surface）/3.04（elevated），WCAG 1.4.11 边界 3:1 */
   --border-focus: #9fd8ff;
   --card: #101a3a;
   --hairline: #1c2a57;
@@ -55,16 +56,43 @@
   --radius-modal: 24px;
   --radius-pill: 999px;
 
-  /* 焦点：月光环（内 + 外双层，保证在深色卡片上也可辨认） */
-  --focus-ring: 0 0 0 2px color-mix(in srgb, var(--accent) 78%, transparent),
-                0 0 18px color-mix(in srgb, var(--accent-secondary) 40%, transparent);
-  --focus-ring-inset: inset 0 0 0 2px color-mix(in srgb, var(--accent) 70%, transparent),
-                      inset 0 0 12px color-mix(in srgb, var(--accent) 26%, transparent);
+  /* 焦点：单层 2px 月光环。旧版外圈 18px 辉光在密集表单里会同时点亮多个
+     控件，读起来像“满屏 accent”；安静壳层只保留可辨认的边界。 */
+  --focus-ring: 0 0 0 2px color-mix(in srgb, var(--accent) 82%, transparent);
+  --focus-ring-inset: inset 0 0 0 2px color-mix(in srgb, var(--accent) 74%, transparent);
 
-  /* 阴影：冷色深空投影（默认阴影偏中性，夜景会显脏） */
-  --shadow-color: color-mix(in srgb, #01040f 72%, transparent);
-  --shadow: 0 18px 40px -18px var(--shadow-color), 0 2px 10px -4px var(--shadow-color);
+  /* 阴影：从“深空投影”收到结构阴影。面板靠边框分层，不靠大范围模糊。 */
+  --shadow-color: color-mix(in srgb, #01040f 64%, transparent);
+  --shadow: 0 1px 2px color-mix(in srgb, #01040f 28%, transparent),
+            0 14px 32px -26px var(--shadow-color);
 
   /* 比 --bg 更深的「谷底」：雪脊剪影/舞台底部的收边色（world.css 引用，避免字面量外溢） */
   --ink-abyss: #01040f;
+}
+
+/* 差异化契约（2026-11-12）：取值表见 differentiation.json。
+   夜航是「中圆角 + 松密度 + 冷投影 + 绵动效」：比 dark 松、比 vapor 收，
+   与 liquid-glass 同档密度但圆角小 6–8px，靠几何而不是靠装饰区分。 */
+[data-theme="marguerite-night"] {
+  --radius-control: 12px;
+  --radius-card: 16px;
+  --radius-panel: 22px;
+  --radius-modal: 28px;
+  --radius-pill: var(--radius-full);
+  /* 密度：roomy 档（+1）。 */
+  --density-pad: 20px;
+  --density-gap: 16px;
+  --density-row: 40px;
+  --density-lh: 1.56;
+  /* 边影：走影（夜景的冷投影是主题语义，深色描边在深空里看不见）。 */
+  --edge-card-border: transparent;
+  --edge-card-shadow: var(--elev-1);
+  /* 动效：glide —— 150/240/340ms。 */
+  --dur-fast: 150ms;
+  --dur-base: 240ms;
+  --dur-enter: 340ms;
+  --ease-standard: cubic-bezier(.25, .8, .25, 1);
+  --accent-area-max: 5;
+  /* 消息级内容件圆角（内容件比结构卡低一档，规则见 differentiation.json → axes.radius.message-cards）。 */
+  --radius-msg: 14px;
 }

@@ -115,6 +115,15 @@ export function useSessionListSubscription(options: UseSessionListSubscriptionOp
       options.rpc.on('task.succeeded', payload =>
         options.onRunStatus?.('task.succeeded', payload as SessionEventPayload),
       ),
+      // R1：侧车 `AgentTaskStatus` 共 8 个取值，终态里 abandoned（回合被丢弃）
+      // 与 budget_exhausted（步数/墙钟/token 预算耗尽）此前没有订阅点 ——
+      // 放行白名单而不订阅，只会让这两条终态重新变成静默。
+      options.rpc.on('task.abandoned', payload =>
+        options.onRunStatus?.('task.abandoned', payload as SessionEventPayload),
+      ),
+      options.rpc.on('task.budget_exhausted', payload =>
+        options.onRunStatus?.('task.budget_exhausted', payload as SessionEventPayload),
+      ),
       options.rpc.on('_state', (state: ConnectionState) => {
         if (state === 'connected') {
           void ensureSubscribed()

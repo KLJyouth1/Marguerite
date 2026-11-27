@@ -56,7 +56,7 @@
             @click="store.activateItem(item.id)"
             @keydown="onTabKeydown($event, index)"
           >
-            <span class="workbench-host__tab-title">{{ item.title }}</span>
+            <span class="workbench-host__tab-title" :title="item.title">{{ item.title }}</span>
           </button>
           <button
             class="workbench-host__tab-close"
@@ -72,7 +72,7 @@
 
       <div v-else class="workbench-host__single-title">
         <slot name="title" :item="store.activeItem">
-          <span class="workbench-host__title">{{ store.activeItem?.title }}</span>
+          <span class="workbench-host__title" :title="store.activeItem?.title">{{ store.activeItem?.title }}</span>
         </slot>
       </div>
 

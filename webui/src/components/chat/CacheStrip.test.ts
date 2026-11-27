@@ -102,6 +102,21 @@ describe('CacheStrip (W5.6 honest cache metrics)', () => {
     expect(byTestId(el, 'cache-strip-legacy')).toBeNull()
   })
 
+  it('labels a zero client hit rate from a no-sample path instead of rendering 0%', async () => {
+    const el = await mount({
+      coveragePct: 40,
+      requestHitRatePct: 50,
+      clientHitRatePct: 0,
+      clientHitRateNoSample: true,
+    })
+
+    const client = byTestId(el, 'cache-strip-client')
+    expect(client).not.toBeNull()
+    expect(client!.textContent).toContain('Not sampled')
+    expect(client!.textContent).not.toContain('0%')
+    expect(client!.getAttribute('title')).toContain('lookups = 0')
+  })
+
   it('never renders the client metric as if it were a server metric', async () => {
     const el = await mount({
       coveragePct: null,

@@ -27,7 +27,7 @@
       </div>
     </header>
 
-    <section class="automation-launch">
+    <section v-if="cronJobs.jobs.value.length === 0" class="automation-launch">
       <div class="automation-launch__clock" aria-hidden="true">
         <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
           <defs><radialGradient id="automation-launch-glow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="color-mix(in srgb, var(--accent) 20%, transparent)" /><stop offset="60%" stop-color="color-mix(in srgb, var(--accent) 5%, transparent)" /><stop offset="100%" stop-color="transparent" /></radialGradient></defs>
@@ -207,6 +207,7 @@ import { useCronForm } from '@/composables/cron/useCronForm'
 import { useCronJobs } from '@/composables/cron/useCronJobs'
 import { useCronRuns } from '@/composables/cron/useCronRuns'
 import { useToasts } from '@/composables/useToasts'
+import { errorSummary } from '@/lib/describeError'
 import { useConfirm } from '@/composables/useConfirm'
 import type { CronJob, CronPanelTemplate } from '@/types/cron'
 import type { IconName } from '@/utils/icons'
@@ -493,7 +494,8 @@ async function deleteJob(job: CronJob) {
     await cronJobs.removeJob(id)
     if (selectedId.value === id) selectedId.value = null
   } catch (err) {
-    pushToast(t('cronSkills.view.deleteFailed', { error: err instanceof Error ? err.message : String(err) }), { tone: 'danger' })
+    console.warn('[cron]', err)
+    pushToast(t('cronSkills.view.deleteFailed', { error: errorSummary(err) }), { tone: 'danger' })
   }
 }
 </script>
@@ -508,7 +510,7 @@ async function deleteJob(job: CronJob) {
 .cron-toolbar {
   align-items: flex-end;
   border-bottom: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
-  padding-bottom: 18px;
+  padding-bottom: var(--sp-4);
 }
 
 .cron-toolbar__actions {
@@ -527,7 +529,7 @@ async function deleteJob(job: CronJob) {
   border-radius: var(--radius-md);
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--sp-2);
   padding: 10px 12px;
 }
 
@@ -544,7 +546,7 @@ async function deleteJob(job: CronJob) {
   cursor: pointer;
   font: inherit;
   font-size: var(--fs-xs);
-  padding: 4px;
+  padding: var(--sp-1);
 }
 
 .cron-bulkbar__select:hover {
@@ -633,7 +635,7 @@ async function deleteJob(job: CronJob) {
 }
 
 .automation-overview-modal__panel .cron-horizon {
-  margin-top: 18px;
+  margin-top: var(--sp-4);
 }
 .automation-template-modal__panel {
   background: var(--bg-surface);
@@ -643,7 +645,7 @@ async function deleteJob(job: CronJob) {
   max-height: min(760px, calc(100vh - 56px));
   max-width: 980px;
   overflow: auto;
-  padding: 22px;
+  padding: var(--sp-5);
   width: 100%;
 }
 
@@ -652,7 +654,7 @@ async function deleteJob(job: CronJob) {
   display: flex;
   gap: 20px;
   justify-content: space-between;
-  margin-bottom: 18px;
+  margin-bottom: var(--sp-4);
 }
 
 .automation-template-modal__head h2 {
@@ -675,7 +677,7 @@ async function deleteJob(job: CronJob) {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   display: flex;
-  gap: 8px;
+  gap: var(--sp-2);
   padding: 0 12px;
 }
 
@@ -786,7 +788,7 @@ async function deleteJob(job: CronJob) {
   justify-content: center;
   min-height: 104px;
   overflow: visible;
-  padding: 18px 24px;
+  padding: var(--sp-4) 24px;
 }
 
 .cron-summary .control-stat + .control-stat::before {
@@ -808,7 +810,7 @@ async function deleteJob(job: CronJob) {
 .cron-summary .control-stat__label {
   align-items: center;
   display: flex;
-  gap: 8px;
+  gap: var(--sp-2);
   margin-bottom: 7px;
 }
 
@@ -898,7 +900,7 @@ async function deleteJob(job: CronJob) {
   font-family: inherit;
   font-size: var(--fs-xs);
   line-height: 18px;
-  margin-top: 4px;
+  margin-top: var(--sp-1);
 }
 .automation-overview-modal__panel .stat__chip {
   font-family: inherit;
@@ -917,14 +919,14 @@ async function deleteJob(job: CronJob) {
   flex-direction: column;
   justify-content: center;
   min-height: 220px;
-  padding: 30px 20px;
+  padding: var(--sp-6) 20px;
   text-align: center;
 }
 
 .automation-launch__clock {
   color: var(--text-dim);
   height: 82px;
-  margin-bottom: 8px;
+  margin-bottom: var(--sp-2);
   opacity: 1;
   width: 82px;
 }
@@ -989,21 +991,21 @@ async function deleteJob(job: CronJob) {
 .automation-overview {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding-top: 8px;
+  gap: var(--sp-3);
+  padding-top: var(--sp-2);
 }
 /* WorkBuddy-inspired automation gallery */
 .automation-templates {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--sp-4);
   padding: 8px 0 4px;
 }
 
 .automation-templates__head {
   align-items: flex-end;
   display: flex;
-  gap: 24px;
+  gap: var(--sp-5);
   justify-content: space-between;
 }
 
@@ -1295,7 +1297,7 @@ async function deleteJob(job: CronJob) {
 .cron-card {
   background: color-mix(in srgb, var(--bg-surface) 88%, var(--bg-elevated));
   border-color: color-mix(in srgb, var(--border) 76%, transparent);
-  gap: 12px;
+  gap: var(--sp-3);
   min-height: 138px;
   padding: 15px 16px;
 }
@@ -1303,7 +1305,7 @@ async function deleteJob(job: CronJob) {
 .cron-card__timing {
   align-items: center;
   display: flex;
-  gap: 12px;
+  gap: var(--sp-3);
   justify-content: space-between;
   min-width: 0;
 }
@@ -1509,7 +1511,7 @@ async function deleteJob(job: CronJob) {
 
 .cron-card__actions {
   display: flex;
-  gap: 4px;
+  gap: var(--sp-1);
   margin-top: auto;
   padding-top: var(--sp-2);
 }
@@ -1522,7 +1524,7 @@ async function deleteJob(job: CronJob) {
   color: var(--text-muted);
   cursor: pointer;
   display: inline-flex;
-  gap: 4px;
+  gap: var(--sp-1);
   padding: 4px 8px;
   font-size: var(--fs-xs);
 }
@@ -1784,7 +1786,7 @@ async function deleteJob(job: CronJob) {
   gap: 14px;
   grid-template-columns: auto minmax(0, 1fr);
   min-height: 0;
-  padding: 20px 22px;
+  padding: 20px var(--sp-5);
   text-align: left;
 }
 
@@ -1944,7 +1946,7 @@ async function deleteJob(job: CronJob) {
   display: flex;
   inset: 0;
   justify-content: center;
-  padding: 24px;
+  padding: var(--sp-5);
   position: fixed;
   z-index: var(--layer-drawer); /* Layer: view-drawer */
 }
@@ -2118,7 +2120,7 @@ async function deleteJob(job: CronJob) {
 .cron-explain__hint {
   color: var(--text-dim);
   font-size: var(--fs-xs);
-  margin-top: 4px;
+  margin-top: var(--sp-1);
 }
 
 .cron-explain__upcoming {
@@ -2226,7 +2228,7 @@ async function deleteJob(job: CronJob) {
 
 @media (max-width: 640px) {
   .cron-panel-overlay {
-    padding: 12px;
+    padding: var(--sp-3);
   }
 
   .cron-panel {
@@ -2236,8 +2238,8 @@ async function deleteJob(job: CronJob) {
 
   .cron-panel__head,
   .cron-panel__body {
-    padding-left: 16px;
-    padding-right: 16px;
+    padding-left: var(--sp-4);
+    padding-right: var(--sp-4);
   }
 }
 /* Transitions */
@@ -2313,13 +2315,13 @@ async function deleteJob(job: CronJob) {
 }
 
 .automation-overview-modal__panel .cron-horizon {
-  margin-top: 18px;
+  margin-top: var(--sp-4);
 }
 .automation-template-modal__panel {
     border-bottom-left-radius: 0;
     border-bottom-right-radius: 0;
     max-height: 88vh;
-    padding: 18px;
+    padding: var(--sp-4);
   }
 
   .automation-template-grid--modal {
@@ -2329,7 +2331,7 @@ async function deleteJob(job: CronJob) {
   .automation-templates__head {
     align-items: flex-start;
     flex-direction: column;
-    gap: 8px;
+    gap: var(--sp-2);
   }
 
   .automation-template--featured {
@@ -2382,8 +2384,8 @@ async function deleteJob(job: CronJob) {
     bottom: auto;
     display: block;
     height: 1px;
-    left: 18px;
-    right: 18px;
+    left: var(--sp-4);
+    right: var(--sp-4);
     top: 0;
     width: auto;
   }

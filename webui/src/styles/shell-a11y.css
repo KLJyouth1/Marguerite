@@ -185,7 +185,7 @@
      ② 20px 的侧栏行内按钮用透明 ::after 向外扩 4px（不改变行高）。 */
 
 #app .status-band__chip {
-  height: var(--shell-hit-min);
+  height: 32px;
 }
 
 #app .cmd-deck__action,
@@ -226,7 +226,9 @@
 #app .sidebar-project-action::after {
   content: '';
   position: absolute;
-  inset: -4px;
+  /* 32px 热区下限（batch-5）：视觉仍是 20–24px，热区向外各扩 6px。 */
+  inset: -6px;
+  z-index: 1;
 }
 
 /* 触控优先设备：外壳按钮统一抬到 32px 热区。 */
@@ -374,6 +376,59 @@
   #app .wam__rail-label {
     display: none;
   }
+}
+
+/* ── 6. 2026-11-11 全站重叠回归（Playwright 实测） ────────────────────
+   · 顶栏 ModeBadge 位于 `.topbar{pointer-events:none}` 之下，`#app-route-header`
+     没有像 `.topbar-left/.topbar-right` 那样恢复点击，命中测试在 (371,32)
+     落到 main#content —— 模式菜单点不开；
+   · `.bgm-menu-wrap` 固定 54px，而 caret 热区抬到 28px 后
+     toggle 32 + caret 28 = 60px，两者重叠 6px，(1264,46) 命中 caret；
+   · 图标轨 64px 内 brand 48 + dock 按钮 28 放不下，按钮右缘越出 7px
+     被 `overflow:hidden auto` 裁掉，中心点只能点到内容区。 */
+
+#app .topbar .mode-badge-wrap {
+  pointer-events: auto;
+}
+
+#app .topbar .bgm-menu-wrap {
+  width: 60px;
+}
+
+/* caret 的 -6px 负边距原本让两枚按钮在视觉上连成一段，但热区抬到 28px 后
+   正好把播放按钮右缘 6px 盖住（点击落在 caret 上）。去掉负边距，两段热区
+   首尾相接、互不覆盖。 */
+#app .topbar .bgm-caret {
+  margin-left: 0;
+}
+
+/* 图标轨：brand 与折叠按钮改为上下两行，两者都落在 48px 内容宽内。 */
+#app .sidebar--icons .sidebar-brand {
+  align-items: center;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding-top: var(--sp-1);
+}
+
+/* 一级块节奏：`.control-stage` 的 flex gap 已经负责块间距，子块不再叠加
+   margin-top。实测 usage 末尾 44+40=84px、engine 40+16=56px、
+   overview 44+18=62px 都来自这层叠加。 */
+#app .control-stage > * {
+  margin-block-start: 0;
+}
+
+/* ── 7. 悬浮顶栏安全区（2026-11-11） ──────────────────────────────────
+   实测：`.topbar` 绝对定位在 y=14..50，`.content` 从 y=0 开始滚动；
+   滚到底时 sessions 的 `.hub-filter` 顶边到 -11，21px 露在胶囊按钮下面
+   （960×600 最明显）。两种修法里选「内容区让出顶部安全区」：
+   把滚动视口整体下移到顶栏下沿，内容物理上不可能穿到栏下；顶栏保持
+   透明胶囊，不变成一块实心板。
+   代价是滚动高度少 54px（1440×900：876→822，-6.2%；960×600：600→546，-9%）。
+   原先 `.content` 的 padding-top（60.48/42）本就是给顶栏让位，这里把它
+   换成容器外边距，首屏内容位置基本不变。聊天页由 `.content--chat` 排除。 */
+#app .app-workspace > .content:not(.content--chat) {
+  margin-block-start: 54px;
+  padding-block-start: 6px;
 }
 
 /* 高对比偏好：把次要文字抬到正文色，保证 4.5:1。 */

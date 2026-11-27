@@ -117,6 +117,8 @@ export type AssistantActivityStatusCode =
   | 'chat.activity.memoryRecall'
   | 'chat.activity.stepRound'
   | 'chat.activity.stepRoundDone'
+  // 第 7 条：流未收到完成标记时的轮次收尾（内部 token `stream_truncated` 的人话映射）。
+  | 'chat.activity.stepRoundTruncated'
 
 export interface AssistantActivityStatusStep {
   key: string
@@ -843,6 +845,10 @@ function statusLabelFor(
   if (normalized === 'step_finish') {
     // detail 形如 `{token}|{reason}`（token 为轮次或 `i/total`，reason 为 runner 稳定 token）。
     const [token, reasonRaw] = String(entry.detail || '').split('|')
+    // 引擎的截断标记是内部 token，不能原样展示给用户；换成已本地化的人话。
+    if (reasonRaw === 'stream_truncated') {
+      return codeDescriptor('chat.activity.stepRoundTruncated', { round: token || '' })
+    }
     return codeDescriptor('chat.activity.stepRoundDone', {
       round: token || '',
       reason: reasonRaw || '',

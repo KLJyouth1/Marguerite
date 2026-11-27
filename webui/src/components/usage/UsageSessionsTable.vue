@@ -55,7 +55,7 @@
                 :data-label="t('usageLogs.columns.cacheHitRate')"
                 class="usage-mono usage-dim"
                 :title="t('usageLogs.cache.hitRateFormula')"
-              >{{ row.cacheHitRate != null ? `${row.cacheHitRate}%` : '-' }}</td>
+              >{{ row.cacheHitRate != null ? `${row.cacheHitRate}%` : '—' }}</td>
               <td :data-label="t('usageLogs.columns.cacheWrite')" class="usage-mono usage-dim">{{ row.cacheWriteTokens != null ? row.cacheWriteTokens.toLocaleString() : '-' }}</td>
               <td :data-label="t('usageLogs.columns.cost')" class="usage-mono usage-cost">{{ fmtCost(row.cost, { source: row.raw }) }}</td>
               <td :data-label="t('usageLogs.columns.source')">

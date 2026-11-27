@@ -47,7 +47,35 @@ afterEach(() => {
   app?.unmount()
   app = null
   document.body.innerHTML = ''
+  window.history.replaceState({}, '', '/')
   vi.clearAllMocks()
+})
+
+describe('BrowserCockpitView initial target', () => {
+  it('does not fake an example.com default and shows the manual-input hint', async () => {
+    h.call.mockImplementation(async (method: string) => {
+      if (method === 'browser.status') return { available: true }
+      return {}
+    })
+    const el = await mountView()
+
+    expect(el.querySelector<HTMLInputElement>('.cockpit-url')?.value).toBe('')
+    const hint = el.querySelector('.cockpit-hint')
+    expect(hint).not.toBeNull()
+    expect(hint!.textContent?.trim().length).toBeGreaterThan(0)
+  })
+
+  it('prefills the target from the route query', async () => {
+    window.history.replaceState({}, '', '/browser-cockpit?url=https%3A%2F%2Flocal.test%2Fpreview')
+    h.call.mockImplementation(async (method: string) => {
+      if (method === 'browser.status') return { available: true }
+      return {}
+    })
+    const el = await mountView()
+
+    expect(el.querySelector<HTMLInputElement>('.cockpit-url')?.value).toBe('https://local.test/preview')
+    expect(el.querySelector('.cockpit-hint')).toBeNull()
+  })
 })
 
 describe('BrowserCockpitView transport failures', () => {

@@ -29,7 +29,7 @@
       </div>
       <div class="control-stage__actions">
         <span
-          v-if="!status"
+          v-if="!status && logsAvailability !== 'unavailable'"
           class="control-pill control-pill--warn"
           :aria-label="t('usageLogs.logs.statusUnavailableAria')"
           :title="t('usageLogs.logs.statusUnavailableTitle')"
@@ -100,7 +100,16 @@
       </div>
       <div ref="displayRef" class="lg-display" @scroll="onScroll">
         <div
-          v-if="loadState === 'loading' && allLines.length === 0"
+          v-if="logsAvailability === 'unavailable'"
+          class="lg-display__placeholder"
+          role="status"
+        >
+          <span class="lg-display__placeholder-icon"><Icon name="logs" :size="24" /></span>
+          <span>{{ t('usageLogs.logs.runtimeUnavailable') }}</span>
+          <span class="lg-display__placeholder-hint">{{ t('usageLogs.logs.runtimeUnavailableHint') }}</span>
+        </div>
+        <div
+          v-else-if="loadState === 'loading' && allLines.length === 0"
           class="lg-display__placeholder"
           role="status"
         >
@@ -224,6 +233,7 @@ import ControlSwitch from '@/components/ControlSwitch.vue'
 import RunTrace from '@/components/run/RunTrace.vue'
 import SupportDiagnosticsMenu from '@/components/SupportDiagnosticsMenu.vue'
 import { useRunTrace } from '@/composables/run/useRunTrace'
+import { isMethodNotFoundError } from '@/lib/describeError'
 import { nodeStepsFromHistoryMessage } from '@/components/run/runTrace'
 import type { NodeStep, RunTraceSummary } from '@/types/runTrace'
 import type { ChatHistoryMessage } from '@/types/rpc'
@@ -307,6 +317,9 @@ const debouncedSearch = ref('')
 let searchTimer: ReturnType<typeof setTimeout> | null = null
 const autoFollow = ref(true)
 const status = ref<LogStatus | null>(null)
+// 能力探测（不是错误态）：纯 Rust 部署根本没有 logs.status / logs.tail。
+// unavailable 时必须说「不提供」，不能渲染成「加载失败 + 重试」。
+const logsAvailability = ref<'unknown' | 'available' | 'unavailable'>('unknown')
 const activeLevels = ref<Set<string>>(new Set(DEFAULT_LEVELS))
 const displayRef = ref<HTMLElement | null>(null)
 const loadState = ref<'loading' | 'ready' | 'error'>('loading')
@@ -479,7 +492,7 @@ onUnmounted(() => {
 })
 
 function startPolling() {
-  if (pollInterval) return
+  if (pollInterval || logsAvailability.value === 'unavailable') return
   pollInterval = setInterval(poll, 3000)
 }
 
@@ -597,13 +610,13 @@ async function loadData() {
     cursor.value = 0
     allLines.value = []
     await loadStatus()
-    if (!isActive) return
+    if (!isActive || logsAvailability.value === 'unavailable') return
     await poll()
   } catch {
     if (allLines.value.length === 0) loadState.value = 'error'
   } finally {
     initialLoadInFlight = false
-    if (isActive) startPolling()
+    if (isActive && logsAvailability.value !== 'unavailable') startPolling()
   }
 }
 
@@ -615,17 +628,24 @@ async function loadStatus() {
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       status.value = await rpc.call<LogStatus>('logs.status', {})
+      logsAvailability.value = 'available'
       return
-    } catch {
+    } catch (error) {
       if (!isActive) return
+      if (isMethodNotFoundError(error)) {
+        logsAvailability.value = 'unavailable'
+        status.value = null
+        return
+      }
       if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 300))
     }
   }
+  // 两次都失败但不是「方法不存在」：这是真实的暂时故障，保留可重试语义。
   status.value = null
 }
 
 async function poll() {
-  if (!isActive) return
+  if (!isActive || logsAvailability.value === 'unavailable') return
   if (pollInFlight) return
   const rpcClient = rpc.client
   if (!rpcClient) return
@@ -660,6 +680,13 @@ async function poll() {
     loadState.value = 'ready'
     pollErrorShown = false
   } catch (err) {
+    if (isMethodNotFoundError(err)) {
+      // 能力缺失不是失败：停轮询，让页面显示中性说明，不提供「重试」。
+      logsAvailability.value = 'unavailable'
+      loadState.value = 'ready'
+      stopPolling()
+      return
+    }
     loadState.value = 'error'
     if (!pollErrorShown) {
       console.warn('Log refresh failed: ' + (err instanceof Error ? err.message : 'unknown error'))
@@ -671,6 +698,8 @@ async function poll() {
 }
 
 function retryLoad() {
+  // 部署不提供日志时重试永远不会成功，按钮也不应出现。
+  if (logsAvailability.value === 'unavailable') return
   if (allLines.value.length > 0) {
     void poll()
     return
@@ -1019,6 +1048,12 @@ function escRegex(s: string): string {
 
 .lg-display__placeholder-icon--error {
   color: var(--danger);
+}
+
+.lg-display__placeholder-hint {
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  max-width: 46ch;
 }
 
 .lg-breadcrumb {

@@ -16,21 +16,27 @@
   --bg-surface-2: #F0F0F2;
   --bg-elevated: #FFFFFF;
   --bg-hover: #EAEAED;
-  /* Four-level text ramp, straight from Lark. --text-dim is #868C95 rather than
-     Lark's #8F959E: the published tertiary lands at 2.79:1 on this field, under
-     the 3:1 floor check-webui-colors.mjs enforces, so it is darkened by the
-     smallest step that clears it (3.13:1). */
+  /* Four-level text ramp, straight from Lark. --text-dim carries 12px body text
+     (secondary captions, task summaries, member-row metrics), so it is held to
+     the WCAG AA floor of 4.5:1, not the 3:1 decorative floor: Lark's published
+     tertiary (#8F959E, 2.79:1) is unusable here. #74757B was the last legal
+     value under the old 3:1 floor and still failed AA (4.29:1 on --bg,
+     4.03:1 on --bg-surface-2); #6B6C72 is the darkest-neighbour swap measured at
+     4.89:1 on --bg, 5.23:1 on --bg-surface, 4.60:1 on --bg-surface-2. */
   --text: #1D1D1F;
   --text-muted: #5F6066;
-  --text-dim: #74757B;
-  /* Card border / control border / disabled, per Lark. */
+  --text-dim: #6B6C72;
+  /* Card border / control border / disabled, per Lark.
+     border-strong 2026-11-12：原 #D5D5DA 在 --bg-surface 上只有 1.46:1，作为
+     悬停/强调边界（WCAG 1.4.11 需要 3:1）看不见。压到 #8E8E90 后 surface
+     3.21:1、--bg 3.02:1、--bg-surface-2 2.96:1 —— 只用于「强边界」，普通描边
+     仍走 --border，日常卡片不会变重。 */
   --border: #E6E6E9;
-  --border-strong: #D5D5DA;
-  /* Emphasis border for hover/focus rings. Deliberately NEUTRAL: this token is
-     also the hover border on stat cards, the composer, and approval/clarify
-     cards, so tying it to the brand turned every hover orange. Brand colour is
-     applied explicitly where it belongs, not through this. */
-  --border-focus: #B9BAC1;
+  --border-strong: #8E8E90;
+  /* Emphasis border for hover/focus rings. 2026-11-12：border-strong 变深后，
+     原来更浅的 #B9BAC1 会造成「悬停比静止淡」的反向层级，压到 #77787D
+     （白底 4.42:1）。依然保持中性：不把悬停染成品牌橙。 */
+  --border-focus: #77787D;
   --card: #FFFFFF;
   --hairline: #EFEFF1;
 
@@ -56,12 +62,15 @@
   --accent-foreground: #FFFFFF;
 
   /* Mist elevation — thin hairline ring + soft, wide, low-opacity shadows
-     (floating paper, no glare). */
+     (floating paper, no glare).
+     2026-11-12：--bg-elevated 与 --bg-surface 同为 #FFFFFF（白色是上限，无法再
+     提亮），所以「抬起」不能靠色阶。--elev-2/3 补 1px 内环，让浮层在纯白卡片
+     上有可测的边界；代价是环本身只有 1.1:1，极亮屏上仍以阴影为主。 */
   --elev-highlight: rgba(255,255,255,0.9);
   --elev-1: 0 1px 2px rgba(16,20,26,0.035), 0 8px 24px -16px rgba(16,20,26,0.14);
   --elev-1-hover: 0 2px 5px rgba(16,20,26,0.055), 0 14px 34px -18px rgba(16,20,26,0.20);
-  --elev-2: 0 8px 30px -16px rgba(16,20,26,0.22);
-  --elev-3: 0 20px 55px -22px rgba(16,20,26,0.30);
+  --elev-2: 0 0 0 1px rgba(16,20,26,0.06), 0 8px 30px -16px rgba(16,20,26,0.22);
+  --elev-3: 0 0 0 1px rgba(16,20,26,0.08), 0 20px 55px -22px rgba(16,20,26,0.30);
 
   /* Functional hues — AA ink versions (text on bg/surface); brighter siblings
      live in the -fill roles for small non-text marks (dots, bars, chips). */
@@ -108,22 +117,53 @@
   --sidebar-text: #56565A;
   --sidebar-text-soft: #6C6C70;
   --sidebar-border: #EBEBEE;
+
+  /* 焦点环：foundation 的 accent 40% 混白只有 1.88:1；78% 后在
+     bg/surface/surface-2/elevated 分别为 3.84/4.02/3.72/4.02。 */
+  --focus-ring: 0 0 0 2px color-mix(in srgb, var(--accent) 78%, transparent),
+                0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent);
 }
 
-/* Structural identity — light explicitly re-asserts the foundation type + radius
-   so a nested [data-theme="light"] island (the share-export stage) fully escapes
-   an active theme's structural remaps (terminal's mono type, hard corners, …).
-   Custom properties inherit, so without these declarations the island would keep
-   the outer theme's fonts/radii even though its palette re-resolves. */
+/* Structural identity — light explicitly re-asserts its type families and its own
+   corner rung so a nested [data-theme="light"] island (the share-export stage)
+   fully escapes an active theme's structural remaps (terminal's mono type, hard
+   corners, …). Custom properties inherit, so without these declarations the
+   island would keep the outer theme's fonts/radii even though its palette
+   re-resolves. */
 [data-theme="light"] {
   --font-sans: var(--font-sans-default);
   --font-display: var(--font-display-default);
-  /* Corner tiers stay the shared foundation ladder (foundation.css: control 10 /
-     card 14 / panel 18 / modal 24) — the light theme only aliases roles to it,
-     never re-tunes the ladder itself. */
-  --radius-control: var(--radius-md);
-  --radius-card: var(--radius-lg);
-  --radius-panel: var(--radius-xl);
-  --radius-modal: var(--radius-2xl);
+  /* Corner tiers are this theme's own rung (2026-11-12): 8/12/16/20 — one step
+     tighter than the foundation 10/14/18/24, matching Lark's restrained chrome.
+     Re-asserted here so the share-export island also escapes an active theme's
+     structural remaps. Values must equal differentiation.json → light.radius. */
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-panel: 16px;
+  --radius-modal: 20px;
   --radius-pill: var(--radius-full);
+}
+
+/* 差异化契约（2026-11-12）：取值表见 src/themes/differentiation.json，
+   静态守卫 scripts/check-theme-differentiation.mjs，真实读数由
+   scripts/audit-theme-differentiation.mjs 在浏览器里量。四轴各自独立可测，
+   不允许用装饰补某一轴的空缺。 */
+[data-theme="light"] {
+  /* 密度：tight 档（-1）—— Lark 的信息密度偏紧，卡片 14px 内边距。 */
+  --density-pad: 12px;
+  --density-gap: 8px;
+  --density-row: 32px;
+  --density-lh: 1.44;
+  /* 边影：走线。1px 描边 + 底色台阶已经够分层，不需要投影。 */
+  --edge-card-border: var(--border);
+  --edge-card-shadow: none;
+  /* 动效：crisp —— 90/150/220ms，标准减速曲线。 */
+  --dur-fast: 90ms;
+  --dur-base: 150ms;
+  --dur-enter: 220ms;
+  --ease-standard: cubic-bezier(.2, 0, 0, 1);
+  /* 主色占屏上限（%）：浅底上蓝色只做动作，不做面积。 */
+  --accent-area-max: 4;
+  /* 消息级内容件圆角（内容件比结构卡低一档，规则见 differentiation.json → axes.radius.message-cards）。 */
+  --radius-msg: 12px;
 }

@@ -27,8 +27,10 @@ export interface SkillDetailController {
   installCurrentDependencies: (name: string, installId: string) => Promise<boolean>
 }
 
+import { errorSummary } from '@/lib/describeError'
+
 function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
+  return errorSummary(error)
 }
 
 export function useSkillDetailController(

@@ -21,6 +21,7 @@ afterEach(() => {
   document.body.innerHTML = ''
   push.mockReset()
   useChatRouteFeedback().setActivePersona(null)
+  i18n.global.locale.value = 'zh-Hans'
 })
 
 beforeAll(async () => {
@@ -92,5 +93,61 @@ describe('AgentPersonaBadge (P0-2)', () => {
     shared.setActivePersona({ agentId: 'data-analyst', name: '数据分析师', description: '', isBuiltin: true })
     await nextTick()
     expect(el.querySelector('[data-testid="agent-persona-badge"]')).not.toBeNull()
+  })
+
+  // 人格名与简介是核心侧的中文数据：英文界面不能把中文原样露出来。
+  const CJK = /[\u3400-\u9fff]/
+
+  it('shows the registered English name for the main agent in an English UI', async () => {
+    await loadLocaleMessages('en')
+    i18n.global.locale.value = 'en'
+    useChatRouteFeedback().setActivePersona({
+      agentId: 'main',
+      name: '严工 · 高级开发工程师',
+      description: '学霸型高级工程师：先盘点工具再动手',
+      isBuiltin: true,
+    })
+    const el = await mountBadge()
+    const badge = el.querySelector('[data-testid="agent-persona-badge"]')!
+    expect(el.textContent).toBe(
+      i18n.global.t('chat.persona.currentMain', { name: i18n.global.t('chat.persona.mainName') }),
+    )
+    expect(el.textContent).not.toMatch(CJK)
+    expect(badge.getAttribute('title')).toBe(`${i18n.global.t('chat.persona.mainDescription')} · main`)
+    expect(badge.getAttribute('title')).not.toMatch(CJK)
+  })
+
+  it('falls back to the agent id for a Chinese-named expert in an English UI', async () => {
+    await loadLocaleMessages('en')
+    i18n.global.locale.value = 'en'
+    useChatRouteFeedback().setActivePersona({
+      agentId: 'code-engineer',
+      name: '代码工程师',
+      description: '编写与调试代码',
+      isBuiltin: true,
+    })
+    const el = await mountBadge()
+    const badge = el.querySelector('[data-testid="agent-persona-badge"]')!
+    expect(el.textContent).toBe(i18n.global.t('chat.persona.current', {
+      name: i18n.global.t('chat.persona.agentFallback', { id: 'code-engineer' }),
+    }))
+    expect(el.textContent).not.toMatch(CJK)
+    // 没有译名的简介不显示，悬浮提示里只剩标识
+    expect(badge.getAttribute('title')).toBe('code-engineer')
+  })
+
+  it('keeps a Latin-script expert name and description as they are', async () => {
+    await loadLocaleMessages('en')
+    i18n.global.locale.value = 'en'
+    useChatRouteFeedback().setActivePersona({
+      agentId: 'reviewer',
+      name: 'Code Reviewer',
+      description: 'Reviews pull requests',
+      isBuiltin: false,
+    })
+    const el = await mountBadge()
+    const badge = el.querySelector('[data-testid="agent-persona-badge"]')!
+    expect(el.textContent).toBe(i18n.global.t('chat.persona.current', { name: 'Code Reviewer' }))
+    expect(badge.getAttribute('title')).toBe('Reviews pull requests · reviewer')
   })
 })

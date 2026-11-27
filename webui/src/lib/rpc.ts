@@ -17,6 +17,21 @@ export interface RpcClientError extends Error {
   accepted?: boolean;
 }
 
+/**
+ * 自动重连被**主动停止**的原因（可展示给用户）。
+ *
+ * 触发条件只有两类：握手返回 `UNAUTHORIZED`，或错误显式声明 `retryable=false`。
+ * 这类失败重试多少次都是同一个结果（凭据不对 / 请求被拒），0ms 无限重连只会
+ * 把网关刷满无效握手，界面却一直停在「正在连接」。
+ */
+export interface ReconnectHaltedInfo {
+  code: string;
+  message: string;
+  /** 停止前已经自动重连的次数。 */
+  attempts: number;
+  stoppedAt: number;
+}
+
 export type RpcTerminationAction = 'reject' | 'reconnect';
 
 export interface RpcCallOptions {
@@ -198,7 +213,10 @@ export class RpcClient {
   private _token: string | null = null;
   private _guestSessionKey: string | null = null;
   private _reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-  private _reconnectDelay = 800;
+  private static readonly _BASE_RECONNECT_DELAY = 800;
+  private _reconnectDelay = RpcClient._BASE_RECONNECT_DELAY;
+  private _reconnectAttempt = 0;
+  private _halted: ReconnectHaltedInfo | null = null;
   private _maxReconnectDelay = 15000;
   private _reconnectFactor = 1.7;
   private _autoReconnect = true;
@@ -237,6 +255,10 @@ export class RpcClient {
     this._token = token || null;
     this._guestSessionKey = this._guestSessionKey || loadGuestSessionKey();
     this._autoReconnect = true;
+    // 手动重连 = 用户已介入：清掉「已停止」状态，重新从基值退避。
+    this._halted = null;
+    this._reconnectAttempt = 0;
+    this._reconnectDelay = RpcClient._BASE_RECONNECT_DELAY;
     this._clearReconnectTimer();
     if (this._ws) {
       this._retireCurrentSocket(new Error('Connection replaced'), false);
@@ -481,6 +503,26 @@ export class RpcClient {
     return this._state;
   }
 
+  /** 自动重连被停止时返回原因；正在自动重连/已连接时为 `null`。 */
+  get reconnectHalted(): ReconnectHaltedInfo | null {
+    return this._halted;
+  }
+
+  /** 已尝试的自动重连次数（成功连接后清零）。 */
+  get reconnectAttempt(): number {
+    return this._reconnectAttempt;
+  }
+
+  /**
+   * 用户手动恢复：清除停止标记、重置退避，并立即发起一次连接。
+   * 可选传入新的 url/token（例如在连接设置里改了凭据）。
+   */
+  resumeReconnect(url?: string, token?: string): void {
+    if (url) this._url = url;
+    if (token !== undefined) this._token = token || null;
+    this.connect(this._url, this._token || undefined);
+  }
+
   get policy(): Record<string, unknown> {
     return this._policy || {};
   }
@@ -611,7 +653,13 @@ export class RpcClient {
         handshakeRequestId = id;
         this._pending.set(id, {
           resolve: () => {},
-          reject: (_err: Error) => {
+          reject: (err: Error) => {
+            // 握手被拒且**确定不可重试**（凭据错误 / UNAUTHORIZED）时，
+            // 继续自动重连只会以同样方式失败。停在这里，把原因交给界面。
+            if (RpcClient._isHaltReconnectError(err)) {
+              this._haltAutoReconnect(err);
+              return;
+            }
             this._recycleConnection(generation, new Error('Connect handshake failed'));
           },
           method: 'connect',
@@ -661,6 +709,9 @@ export class RpcClient {
           this._resolvePending(handshakeRequestId, data, generation);
           handshakeRequestId = null;
         }
+        // 连接成功 = 退避归零：下一次断线从基值重新开始。
+        this._reconnectAttempt = 0;
+        this._reconnectDelay = RpcClient._BASE_RECONNECT_DELAY;
         this._setState('connected');
         this._emit('_hello', [data]);
         this._startPing();
@@ -864,7 +915,35 @@ export class RpcClient {
 
   private _recycleConnection(generation: number, error: Error): void {
     if (generation !== this._socketGeneration) return;
+    // 保持重连语义（reconnect=true），但退避由 `_scheduleReconnect` 统一处理：
+    // 即使显式 recycle 也不允许 0ms，避免失败循环打满网关。
     this._retireCurrentSocket(error, true);
+  }
+
+  /** 握手失败是否属于「重试也不会变」的确定性拒绝。 */
+  private static _isHaltReconnectError(error: Error): boolean {
+    const detail = error as RpcClientError;
+    return detail.code === 'UNAUTHORIZED' || detail.retryable === false;
+  }
+
+  /**
+   * 停止自动重连：只由用户手动触发恢复（`resumeReconnect` / `connect`）。
+   * 同时发 `_reconnect_halted` 事件，界面可据此显示「为什么不再重连」，
+   * 而不是静默停在 connecting。
+   */
+  private _haltAutoReconnect(error: Error): void {
+    this._autoReconnect = false;
+    this._clearReconnectTimer();
+    const detail = error as RpcClientError;
+    this._halted = {
+      code: detail.code || 'HANDSHAKE_REJECTED',
+      message: error.message,
+      attempts: this._reconnectAttempt,
+      stoppedAt: Date.now(),
+    };
+    // 收尾当前 socket（不触发重连），并把状态如实落到 disconnected。
+    this._retireCurrentSocket(error, false);
+    this._emit('_reconnect_halted', [this._halted]);
   }
 
   private _clearReconnectTimer(): void {
@@ -974,20 +1053,24 @@ export class RpcClient {
     }
   }
 
-  private _scheduleReconnect(immediate: boolean = false): void {
-    if (!this._autoReconnect) return;
+  private _scheduleReconnect(resetDelay: boolean = false): void {
+    if (!this._autoReconnect || this._halted) return;
     this._clearReconnectTimer();
-    // 指数退避 + 抖动（缩至 0.8–1.0 倍）：多端同时断连时错开重连时刻，
-    // 且不越过退避上限，避免对网关的瞬时重连风暴。
-    const base = immediate ? 0 : this._reconnectDelay;
+    if (resetDelay) this._reconnectDelay = RpcClient._BASE_RECONNECT_DELAY;
+    // 指数退避 + 抖动（0.8–1.0 倍）：多端同时断连时错开重连时刻，
+    // 且不越过退避上限。**绝不允许 0ms**：那会在握手持续失败时形成
+    // 无限热循环，把网关刷到无法服务其它客户端。
     const jitter = 0.8 + Math.random() * 0.2;
-    const delay = immediate ? 0 : Math.max(0, Math.round(base * jitter));
+    const delay = Math.max(0, Math.round(this._reconnectDelay * jitter));
+    this._reconnectAttempt += 1;
+    this._emit('_reconnect_scheduled', [
+      { attempt: this._reconnectAttempt, delayMs: delay },
+    ]);
     this._reconnectTimer = setTimeout(() => {
       this._reconnectTimer = null;
-      if (!this._autoReconnect || this._ws) return;
+      if (!this._autoReconnect || this._halted || this._ws) return;
       this._doConnect();
     }, delay);
-    if (immediate) return;
     this._reconnectDelay = Math.min(
       this._reconnectDelay * this._reconnectFactor,
       this._maxReconnectDelay

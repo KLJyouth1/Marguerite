@@ -390,9 +390,11 @@ function providerOptionsFor(provider: string): SetupProviderOption[] {
     })
   }
   if (current && !seen.has(current)) {
+    // 服务商状态接口降级时（providers.status 返回空），当前服务商一定不在 options 里。
+    // 这里不能把它标成「未配置」——它正是正在干活的服务商，只会让用户以为配置丢了。
     options.push({
       providerId: current,
-      label: `${current} (${t('setup.summary.notConfigured')})`,
+      label: `${current} (${t('setup.summary.statusUnknown')})`,
       disabled: true,
     })
   }

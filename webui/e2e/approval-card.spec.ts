@@ -256,7 +256,11 @@ test.describe('In-thread approval card (mocked snapshot)', () => {
     await mockApprovalsRoute(page, () => [execApproval])
     await openMockedChat(page)
 
-    const pill = page.locator('.approval-inline')
+    // 0.2.23（0716efd7）把顶栏的 `.approval-inline` 药丸换成状态带芯片。默认 1280 视口扣除
+    // 左栏后顶栏容器 ≈1020px → 档位是 compact（SHELL_TOPBAR_FULL_MAX_WIDTH=1080），
+    // 此时审批与运行中合并为 `status-band-summary`（审批 >0 时带 is-blocking），点击语义不变：
+    // 直接深链到被阻塞会话，不跳已退役的 /approvals。
+    const pill = page.getByTestId('status-band-summary')
     await expect(pill).toBeVisible({ timeout: 10000 })
     await pill.click()
 

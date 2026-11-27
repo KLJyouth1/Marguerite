@@ -37,6 +37,8 @@ export interface UseChatSessionRuntimeOptions {
   usageAccum: Ref<ChatUsageAccumulator>
   usageModel: Ref<string>
   createSessionKey: (agentId?: string) => string
+  /** Remember the provisional draft key so a remount resolves the same draft. */
+  rememberDraftSession?: (key: string) => void
   persistSession: (key: string, options?: PersistSessionOptions) => void
   cancelSessionBootstrap: () => void
   startSessionBootstrap: (options?: {
@@ -169,8 +171,10 @@ export function useChatSessionRuntime(options: UseChatSessionRuntimeOptions) {
     resetCompactState()
     options.switchPendingQueue(key)
     // A recovered provisional draft remains a draft: do not write it to the URL
-    // or active-session storage before the first accepted send.
+    // or active-session storage before the first accepted send. It is still
+    // remembered locally so the next mount resolves the same draft.
     options.sessionKey.value = key
+    options.rememberDraftSession?.(key)
     resetSessionRuntimeState()
     options.pendingSessionIntent.value = 'new_chat'
     options.applySessionRunState({ run_status: 'idle' })
@@ -179,14 +183,17 @@ export function useChatSessionRuntime(options: UseChatSessionRuntimeOptions) {
     return options.startSessionBootstrap({ includeHistory: false }).live
   }
 
-  // Drafts keep their provisional key out of the URL and local storage; it
-  // only persists once the first message actually goes out.
+  // Drafts keep their provisional key out of the URL and active-session
+  // storage; it only becomes authoritative once the first message actually goes
+  // out, while the key itself is remembered per Agent so a remount restores the
+  // same composer draft.
   function startDraftSession(agentId?: string) {
     options.cancelSessionBootstrap()
     const key = options.createSessionKey(agentId)
     resetCompactState()
     options.switchPendingQueue(key)
     options.sessionKey.value = key
+    options.rememberDraftSession?.(key)
     resetSessionRuntimeState()
     options.pendingSessionIntent.value = 'new_chat'
     options.resetDraftComposer?.()

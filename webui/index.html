@@ -5,7 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Marguerite</title>
     <meta name="description" content="Marguerite — 双引擎 Agent 工作台控制台" />
-    <link rel="icon" type="image/svg+xml" href="./marguerite-mark.svg" />
+    <link rel="icon" href="./favicon.ico" sizes="any" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon-180.png" />
+    <meta name="theme-color" content="#0B0E14" />
     <!-- Anti-flash: stamp the active theme on <html> before first paint, so a
          light/system-light or custom-palette user never sees the :root (dark)
          ground flash to their real theme on cold load. Mirrors the store's
@@ -38,18 +41,24 @@
         <div class="mq-boot-constellation" aria-hidden="true">
           <div class="mq-boot-orbit"></div>
           <div class="mq-boot-orbit mq-boot-orbit--inner"></div>
-          <div class="mq-boot-node"><span class="mq-boot-node__dot"></span><span class="mq-boot-node__label">Agent</span></div>
-          <div class="mq-boot-node"><span class="mq-boot-node__dot"></span><span class="mq-boot-node__label">Subagent</span></div>
-          <div class="mq-boot-node"><span class="mq-boot-node__dot"></span><span class="mq-boot-node__label">Tools</span></div>
-          <div class="mq-boot-node"><span class="mq-boot-node__dot"></span><span class="mq-boot-node__label">Memory</span></div>
-          <div class="mq-boot-node"><span class="mq-boot-node__dot"></span><span class="mq-boot-node__label">Retrieval</span></div>
-          <div class="mq-boot-node"><span class="mq-boot-node__dot"></span><span class="mq-boot-node__label">Knowledge</span></div>
+          <div class="mq-boot-node mq-boot-node--agent"><span class="mq-boot-node__dot"></span><span class="mq-boot-node__label">Agent</span></div>
+          <div class="mq-boot-node mq-boot-node--subagent"><span class="mq-boot-node__dot"></span><span class="mq-boot-node__label">Subagent</span></div>
+          <div class="mq-boot-node mq-boot-node--tools"><span class="mq-boot-node__dot"></span><span class="mq-boot-node__label">Tools</span></div>
+          <div class="mq-boot-node mq-boot-node--memory"><span class="mq-boot-node__dot"></span><span class="mq-boot-node__label">Memory</span></div>
+          <div class="mq-boot-node mq-boot-node--retrieval"><span class="mq-boot-node__dot"></span><span class="mq-boot-node__label">Retrieval</span></div>
+          <div class="mq-boot-node mq-boot-node--knowledge"><span class="mq-boot-node__dot"></span><span class="mq-boot-node__label">Knowledge</span></div>
         </div>
         <div class="mq-boot-core">
-          <div class="mq-boot-mark" aria-hidden="true"></div>
-          <div class="mq-boot-wordmark" aria-hidden="true">
-            <span>M</span><span>a</span><span>r</span><span>g</span><span>u</span><span>e</span><span>r</span><span>i</span><span>t</span><span>e</span>
+          <div class="mq-boot-mark" aria-hidden="true">
+            <img src="./brand/quantum/quantum-medium-dark-256.png" alt="" />
           </div>
+          <img
+            class="mq-boot-logo"
+            src="./brand/marguerite-logo-horizontal-dark.svg"
+            alt="Marguerite"
+            width="320"
+            height="75"
+          />
           <p class="mq-boot-tagline">Orchestra of delegated agents</p>
           <div class="mq-boot-bar" aria-hidden="true"><span></span></div>
         </div>

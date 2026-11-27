@@ -48,6 +48,39 @@ export interface RawSessionCron {
   name?: string
 }
 
+/** 最近一次失败的归因（`turn_attempts` 落库：code/class/message/发生时间）。 */
+export interface RawSessionFailure {
+  code?: string | null
+  class?: string | null
+  message?: string | null
+  atMs?: number | null
+}
+
+/**
+ * 会话级实时运行投影（网关 `run_registry`）。
+ *
+ * `known:false` / `null` 一律表示「本进程没观测到」，UI 必须显示未知，
+ * 不能折算成 0 或 idle。
+ */
+export interface RawSessionLive {
+  known?: boolean
+  lastEventAtMs?: number | null
+  lastKind?: string | null
+  currentTool?: string | null
+  step?: number | null
+  stepsTotal?: number | null
+  percent?: number | null
+  phase?: string | null
+  detail?: string | null
+  /** 距最近一次「有产出」事件的秒数；心跳不算产出 */
+  silenceSeconds?: number | null
+  running?: boolean
+  terminal?: string | null
+  terminalMessage?: string | null
+  terminalAtMs?: number | null
+  terminalStatus?: string | null
+}
+
 export interface RawSessionItem {
   key?: string
   session?: string
@@ -93,6 +126,18 @@ export interface RawSessionItem {
   lastTask?: RawSessionTask | null
   terminal_status?: string
   terminalStatus?: string
+  /** 最近一次回合的开始时间（毫秒）；null = 未知，不得当成 0 */
+  startedAtMs?: number | null
+  started_at_ms?: number | null
+  /** 最近一次回合的结束时间（毫秒）；null = 未收口/未知 */
+  finishedAtMs?: number | null
+  finished_at_ms?: number | null
+  /** 最近一次失败的归因（后端 turn_attempts 落库） */
+  failure?: RawSessionFailure | null
+  /** 会话级实时投影；null = 本进程未收到该会话事件（未知，不是 0） */
+  live?: RawSessionLive | null
+  /** 是否有回合尝试记录（false = 只有运行集合的结论，没有历史） */
+  attemptKnown?: boolean
   display_name?: string
   displayName?: string
   subject?: string
@@ -411,6 +456,12 @@ export interface ToolResultPayload extends ToolUsePayload {
   isError?: boolean
   execution_status?: { status?: string }
   executionStatus?: { status?: string }
+  /**
+   * 工具侧结构化元数据（core `ToolResult::Success.metadata` 原样上行）。
+   * 电脑操控用它携带 screenshot.path / pixel_bbox / pixel_changed_ratio；
+   * 历史会话回放没有这一层，消费方必须按缺失处理。
+   */
+  metadata?: Record<string, unknown>
 }
 
 export interface SessionMessagesSubscribeParams {
@@ -724,6 +775,13 @@ export interface ChatHistoryResponse {
   canonicalAvailable?: boolean
   canonical_complete?: boolean
   canonicalComplete?: boolean
+  /**
+   * 增量字段：该会话键是否已在服务端落库。
+   * `false` = 键不存在（草稿键从未落库），历史就是权威的空；
+   * `null` / 缺失 = 服务端无法判定（按读取异常对待）。
+   */
+  session_exists?: boolean | null
+  sessionExists?: boolean | null
   limit?: number
   returned?: number
   compaction_summaries?: ChatCompactionSummary[]
@@ -811,10 +869,30 @@ export interface RouterDecisionPersona {
   isBuiltin?: boolean
 }
 
+export interface RouterFailoverAttempt {
+  model: string
+  reason: string
+  reason_class?: string | null
+}
+
+/** 主模型失败后由备用模型接管的一次记录（后端 `model::failover::FailoverRecord`）。 */
+export interface RouterFailoverRecord {
+  from: string
+  to: string
+  provider: string
+  reason_class?: string | null
+  reason: string
+  attempts: RouterFailoverAttempt[]
+}
+
 export interface RouterDecisionPayload extends SessionEventPayload {
   tier?: string
   model?: string
   routed_model?: string
+  /** 真实服务本轮请求的模型；发生故障转移时不同于 `routed_model`。 */
+  actual_model?: string
+  /** 本轮的故障转移链；空数组/缺省 = 未降级。 */
+  failover?: RouterFailoverRecord[]
   source?: string
   routing_applied?: boolean
   /** 本轮实际生效档位与自动升档原因；无升档时 reason 为空。 */

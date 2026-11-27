@@ -86,9 +86,9 @@ describe('M3-E3 键盘可操作性（TaskQueuePanel）', () => {
       el.querySelectorAll<HTMLElement>('input:not([disabled]), button:not([disabled])'),
     )
     const count = focusables.length
-    // 构成：3 输入 + 刷新 + queued 行4按钮×2 + paused 行2 + running 行1 = 15
-    //（「入队」按钮初始 disabled，为键盘意义外的未激活态，不计入）
-    expect(count).toBeGreaterThanOrEqual(15)
+    // 构成：3 输入 + 刷新 + queued 两行各 2 个可聚焦按钮（执行/取消）+ paused 行2 + running 行1 = 13
+    //（「入队」按钮初始 disabled；队首的「↑」与队尾的「↓」按新规则刻意 disabled，均不计入）
+    expect(count).toBeGreaterThanOrEqual(13)
 
     for (const node of focusables) {
       node.focus()
@@ -114,16 +114,42 @@ describe('M3-E3 键盘可操作性（TaskQueuePanel）', () => {
     })
   })
 
-  it('↑ 调序按钮键盘可达并触发 queue.move', async () => {
+  it('↑ 调序按钮键盘可达并触发 queue.move（队首除外）', async () => {
     const { el, call } = await mountPanel()
-    // queued 行有「上移」按钮
-    const up = el.querySelector<HTMLButtonElement>('button[aria-label="Move up"]')
-    expect(up).toBeTruthy()
-    up!.focus()
+    // 队首（q1）的「上移」已按调度规则 disabled，可点的是第二行（q2）
+    const ups = el.querySelectorAll<HTMLButtonElement>('button[aria-label="Move up"]')
+    expect(ups).toHaveLength(2)
+    expect(ups[0]!.disabled).toBe(true)
+    const up = ups[1]!
+    expect(up.disabled).toBe(false)
+    up.focus()
     expect(document.activeElement).toBe(up)
-    up!.click()
+    up.click()
     await settle()
-    expect(call).toHaveBeenCalledWith('queue.move', { id: 'q1', direction: 'up' })
+    expect(call).toHaveBeenCalledWith('queue.move', { id: 'q2', direction: 'up' })
+  })
+
+  it('队首 ↑ 与队尾 ↓ disabled：不触发 queue.move，队首带「下一个执行」标识', async () => {
+    const { el, call } = await mountPanel()
+    const rows = el.querySelectorAll<HTMLTableRowElement>('.queue-table tbody tr')
+    expect(rows).toHaveLength(4)
+
+    const upFirst = rows[0]!.querySelector<HTMLButtonElement>('button[aria-label="Move up"]')!
+    const downLast = rows[1]!.querySelector<HTMLButtonElement>('button[aria-label="Move down"]')!
+    expect(upFirst.disabled).toBe(true)
+    expect(downLast.disabled).toBe(true)
+
+    upFirst.click()
+    downLast.click()
+    await settle()
+    // disabled 按钮点了也不许发出任何一次 `queue.move`（逐次核方法名，不依赖参数形状）。
+    const moveCalls = call.mock.calls.filter(([method]) => method === 'queue.move')
+    expect(moveCalls).toHaveLength(0)
+
+    // 渲染序第一个 queued 行（第 1 行）有「下一个执行」标识，其余行没有
+    const badges = el.querySelectorAll('.queue-status--next')
+    expect(badges).toHaveLength(1)
+    expect(rows[0]!.querySelector('.queue-status--next')?.textContent).toBe('Next to run')
   })
 
   it('keeps an enqueue rejection visible and preserves the draft', async () => {
@@ -155,7 +181,8 @@ describe('M3-E3 键盘可操作性（TaskQueuePanel）', () => {
       throw new Error(`unexpected method: ${method}`)
     })
     const { el } = await mountPanel(call)
-    el.querySelector<HTMLButtonElement>('button[aria-label="Move up"]')!.click()
+    // 队首的「上移」已 disabled，用第二行（q2）触发一次真实的 queue.move 拒绝
+    el.querySelectorAll<HTMLButtonElement>('button[aria-label="Move up"]')[1]!.click()
     await settle()
 
     expect(el.querySelector('[role="alert"]')?.textContent).toContain('task cannot move')

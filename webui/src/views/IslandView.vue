@@ -533,6 +533,20 @@ const mapPlots = computed(() =>
         </p>
       </div>
 
+      <!-- 底栏是一个列容器：提示条永远排在控件上方，窄屏控件换行也只会把提示条
+           继续往上顶，不可能再盖住按钮（此前提示条绝对定位在 bottom:68px，
+           控件换行到第二行时正好被压在下面，点击落不到控件上）。 -->
+      <div class="island-stage__bottom">
+      <p v-if="notice !== 'none'" class="island-notice">
+        {{
+          notice === 'context-lost'
+            ? t('island.quality.contextLost')
+            : notice === 'spec-invalid'
+              ? t('island.quality.specInvalid')
+              : t('island.quality.fallbackNote')
+        }}
+      </p>
+      <p v-else-if="world.empty" class="island-notice island-notice--calm">{{ t('island.empty.hint') }}</p>
       <div class="island-controls">
         <button type="button" class="island-controls__btn" @click="resetView">{{ t('island.controls.reset') }}</button>
         <button type="button" class="island-controls__btn" @click="focusSelected">{{ t('island.controls.focus') }}</button>
@@ -556,17 +570,7 @@ const mapPlots = computed(() =>
         </label>
         <p v-if="!compact" class="island-controls__hint">{{ t('island.controls.hint') }}</p>
       </div>
-
-      <p v-if="notice !== 'none'" class="island-notice">
-        {{
-          notice === 'context-lost'
-            ? t('island.quality.contextLost')
-            : notice === 'spec-invalid'
-              ? t('island.quality.specInvalid')
-              : t('island.quality.fallbackNote')
-        }}
-      </p>
-      <p v-else-if="world.empty" class="island-notice island-notice--calm">{{ t('island.empty.hint') }}</p>
+      </div>
     </div>
   </section>
 </template>
@@ -586,7 +590,7 @@ const mapPlots = computed(() =>
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 18px;
+  padding: 12px var(--sp-4);
   border-bottom: 1px solid var(--border);
   background: var(--bg-surface);
 }
@@ -944,6 +948,34 @@ const mapPlots = computed(() =>
   color: var(--accent);
 }
 
+/* Bottom overlay is a column: notice first, controls second. The wrapper is
+   click-through; each child opts back in, so no absolute notice can sit on top
+   of a control regardless of wrapping. */
+.island-stage__bottom {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.island-stage__bottom .island-controls {
+  position: static;
+  pointer-events: auto;
+}
+
+.island-stage__bottom .island-notice {
+  position: static;
+  align-self: center;
+  max-width: 100%;
+  transform: none;
+  pointer-events: none;
+}
+
 .island-controls {
   bottom: 14px;
   left: 14px;
@@ -956,6 +988,7 @@ const mapPlots = computed(() =>
 }
 
 .island-controls__btn {
+  position: relative;
   padding: 5px 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
@@ -971,6 +1004,14 @@ const mapPlots = computed(() =>
   align-items: center;
   gap: 6px;
   color: var(--text-muted);
+}
+
+/* Visual height stays 28px; a transparent 4px ring lifts the actual hit box to
+   36px without moving anything. Gap is 10px, so neighbours never overlap. */
+.island-controls__btn::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
 }
 
 .island-controls__select {
@@ -1012,16 +1053,18 @@ const mapPlots = computed(() =>
   padding: 10px 12px;
 }
 
-.island-view--compact .island-controls {
-  bottom: 10px;
+.island-view--compact .island-stage__bottom {
   left: 10px;
   right: 10px;
+  bottom: 10px;
+}
+
+.island-view--compact .island-controls {
   padding: 10px 12px;
   gap: 8px;
 }
 
 .island-view--compact .island-notice {
-  bottom: 62px;
   max-width: calc(100% - 24px);
   text-align: center;
 }

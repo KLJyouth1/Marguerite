@@ -21,9 +21,12 @@
   --bg-hover: #353539;
   --text: #F5F5F7;
   --text-muted: #B0B0B6;
-  --text-dim: #87878E;
-  --border: #303034;
-  --border-strong: #444448;
+  /* AA 4.5:1 on all four grounds (was #87878E = 3.85:1 on --bg-elevated). */
+  --text-dim: #94949B;
+  /* #303034 与 --bg-elevated(#2D2D30) 只差 1.04:1，弹层描边等于没有；
+     #3A3A40 在 elevated 上 1.22:1、surface 1.72:1，仍保持细线观感。 */
+  --border: #3A3A40;
+  --border-strong: #767678; /* 2026-11-12: 1.68→3.59（surface）/3.03（elevated），WCAG 1.4.11 边界 3:1 */
   --border-focus: #55555B;
   --card: #202022;
   --hairline: #29292C;
@@ -69,6 +72,10 @@
   --syntax-literal: #E5C07B;
   --syntax-title: #7AA2F7;
   --syntax-attr: #56B6C2;
+  /* 焦点环：accent 40% 混底只有 2.16:1；78% 后在 bg/surface/surface-2/elevated
+     分别为 4.05/3.77/3.51/3.28。 */
+  --focus-ring: 0 0 0 2px color-mix(in srgb, var(--accent) 78%, transparent),
+                0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
 /* Structural identity — dark explicitly re-asserts the foundation type + radius
@@ -84,4 +91,26 @@
   --radius-panel: var(--radius-xl);
   --radius-modal: var(--radius-2xl);
   --radius-pill: var(--radius-full);
+}
+
+/* 差异化契约（2026-11-12）：取值表见 differentiation.json。dark 是唯一保持
+   foundation 基准档的主题 —— 它不是「没设计」，而是「Instrument 基准」。 */
+[data-theme="dark"] {
+  /* 密度：standard 档（0）。 */
+  --density-pad: 16px;
+  --density-gap: 12px;
+  --density-row: 36px;
+  --density-lh: 1.5;
+  /* 边影：走线。石墨面之间色差只有 1.2 左右，靠 1px 描边确认边界。 */
+  --edge-card-border: var(--border);
+  --edge-card-shadow: none;
+  /* 动效：steady —— 120/200/280ms。 */
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-enter: 280ms;
+  --ease-standard: cubic-bezier(.2, 0, 0, 1);
+  /* 主色占屏上限（%）。 */
+  --accent-area-max: 4;
+  /* 消息级内容件圆角（内容件比结构卡低一档，规则见 differentiation.json → axes.radius.message-cards）。 */
+  --radius-msg: 14px;
 }

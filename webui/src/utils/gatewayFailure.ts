@@ -16,8 +16,9 @@ export type GatewayFailureKind =
   | 'handshake_timeout'
   | 'version_mismatch'
   | 'network_unreachable'
+  | 'unauthorized'
 
-export type GatewayHealthState = 'ok' | 'unreachable'
+export type GatewayHealthState = 'ok' | 'unreachable' | 'unauthorized'
 
 export interface GatewayFailureInput {
   /** RPC transport 状态。 */
@@ -73,6 +74,15 @@ const FAILURES: Record<GatewayFailureKind, GatewayFailure> = {
     bodyKey: 'gatewayFailure.networkUnreachableBody',
     actionKeys: ['gatewayFailure.retry', 'gatewayFailure.openConnectionSettings'],
   },
+  // 网关在跑，但这份页面没有（或持有了失效的）凭据。
+  // 必须与 gateway_not_running 分开：否则用户会去点「重启网关」，而网关本来就在跑，
+  // 点多少次都好不了 —— 这是真机上最容易把人困住的一类误判。
+  unauthorized: {
+    kind: 'unauthorized',
+    titleKey: 'gatewayFailure.unauthorizedTitle',
+    bodyKey: 'gatewayFailure.unauthorizedBody',
+    actionKeys: ['gatewayFailure.reconnect', 'gatewayFailure.viewLogs'],
+  },
 }
 
 function matches(text: string | null | undefined, pattern: RegExp): boolean {
@@ -81,6 +91,13 @@ function matches(text: string | null | undefined, pattern: RegExp): boolean {
 
 export function classifyGatewayFailure(input: GatewayFailureInput): GatewayFailure {
   if (input.online === false) return FAILURES.network_unreachable
+
+  // 认证失败是强信号，先于 health 判定：网关可能在跑（甚至 health 可达），
+  // 只是这一页没有凭据。若不先拦，会被下面的健康探针分支误判成「没运行」。
+  if (input.health === 'unauthorized') return FAILURES.unauthorized
+  if (matches(input.errorText, /401|403|unauthori[sz]ed|forbidden|invalid[ _-]?token|token[ _-]?(missing|required|expired|invalid)/i)) {
+    return FAILURES.unauthorized
+  }
 
   const versionDiffers = Boolean(
     input.health === 'ok'
@@ -118,6 +135,10 @@ export function classifyGatewayFailure(input: GatewayFailureInput): GatewayFailu
   if (input.state === 'disconnected' && input.hasEverConnected) {
     return FAILURES.handshake_timeout
   }
+
+  // 健康探针可达却连不上：网关活着，问题在握手或凭据上，绝不是「没运行」。
+  // 这条曾在真机上造成误导：探针 200、WS 不见、UI 报「网关没运行」，用户重启无效。
+  if (input.health === 'ok') return FAILURES.handshake_timeout
 
   return FAILURES.gateway_not_running
 }

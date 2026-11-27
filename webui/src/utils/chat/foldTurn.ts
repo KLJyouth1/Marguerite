@@ -264,6 +264,9 @@ export function foldTurn(
         tc.isError = frame.isError
         tc.result = frame.result
         tc.resultPreview = truncateToolPreview(frame.result, 200)
+        if (frame.metadata && typeof frame.metadata === 'object') {
+          tc.metadata = frame.metadata
+        }
         const timing = toolTimes.get(tc.toolId)
         if (timing && !timing.endedAt) timing.endedAt = frame.at
         break

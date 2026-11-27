@@ -19,7 +19,7 @@
       </div>
     </header>
 
-    <div class="hub-tabs" role="tablist" :aria-label="t('plugins.hub.tabLabel')">
+    <div v-roving-tabs class="hub-tabs" role="tablist" :aria-label="t('plugins.hub.tabLabel')">
       <button
         v-for="tab in hubTabs"
         :key="tab.id"
@@ -47,6 +47,12 @@
         </div>
       </div>
 
+      <div v-if="manifestIssue" class="market__note market__note--err" data-testid="plugins-manifest-issue">
+        <b>{{ t('plugins.manage.manifestUnreadable') }}</b>
+        <span>{{ manifestIssue.message }}</span>
+        <code v-if="manifestIssue.code">{{ manifestIssue.code }}</code>
+      </div>
+
       <div v-if="cov" class="manage__stats">
         <span class="manage__stat"><b>{{ cov.registry.entries }}</b>{{ t('plugins.manage.statTotal') }}</span>
         <span class="manage__stat manage__stat--ok"><b>{{ cov.registry.enabled }}</b>{{ t('plugins.manage.statEnabled') }}</span>
@@ -54,6 +60,7 @@
         <span class="manage__stat"><b>{{ adaptationStats.native }}</b>{{ t('plugins.manage.statNative') }}</span>
         <span class="manage__stat manage__stat--warn"><b>{{ adaptationStats.partial }}</b>{{ t('plugins.manage.statPartial') }}</span>
         <span class="manage__stat"><b>{{ adaptationStats.declarative }}</b>{{ t('plugins.manage.statDeclarative') }}</span>
+        <span class="manage__stat"><b>{{ builtinPluginCount }}</b>{{ t('plugins.manage.statBuiltin') }}</span>
       </div>
 
       <div class="manage__toolbar">
@@ -131,7 +138,8 @@
       <EmptyState
         v-else-if="cov"
         icon="plugin"
-        :title="t('plugins.manage.empty')"
+        :title="cov.registry.entries === 0 ? t('plugins.manage.emptyNoManifests') : t('plugins.manage.empty')"
+        :description="cov.registry.entries === 0 ? t('plugins.manage.emptyNoManifestsHint', { count: builtinPluginCount }) : ''"
         test-id="plugins-manage-empty"
       />
       <div v-if="cov" class="market__note">{{ t('plugins.manage.boundary') }}</div>
@@ -201,7 +209,7 @@
       <div v-if="asm.manifests && asm.manifests.length" class="market__note">{{ t('plugins.hub.assemblyStale') }}</div>
       <div v-if="asm.report" class="market__catalog">
         <div class="market__sub">{{ t('plugins.assembly.patchReport') }}</div>
-        <div class="market__row"><span class="market__kind">applied</span><span class="market__desc">{{ (asm.report.applied || []).join(' · ') || '—' }}</span></div>
+        <div class="market__row"><span class="market__kind">applied</span><span class="market__desc" :title="(asm.report.applied || []).join(' · ') || '—'">{{ (asm.report.applied || []).join(' · ') || '—' }}</span></div>
         <div class="market__row"><span class="market__kind">skipped</span><span class="market__desc">{{ (asm.report.skipped || []).map(x => x.join(' · ')).join(' · ') || '—' }}</span></div>
         <div class="market__row"><span class="market__kind">errors</span><span class="market__desc">{{ (asm.report.errors || []).map(x => x.join(' · ')).join(' · ') || '—' }}</span></div>
       </div>
@@ -305,7 +313,7 @@
         <div v-for="asset in privateAssets" :key="asset.id" class="market__row">
           <code>{{ asset.name }}</code>
           <span class="market__kind">{{ asset.visibility }}</span>
-          <span class="market__desc">{{ asset.description || asset.id }}</span>
+          <span class="market__desc" :title="asset.description || asset.id">{{ asset.description || asset.id }}</span>
           <button class="btn btn--sm btn--primary" :disabled="privateMarketBusy" @click="downloadPrivate(asset)">
             {{ t('plugins.market.privateDownload') }}
           </button>
@@ -351,7 +359,7 @@
         <div v-for="r in remoteItems" :key="r.name" class="market__row">
           <code>{{ r.name }}</code>
           <span class="market__kind">{{ r.version || 'remote' }}</span>
-          <span class="market__desc">{{ r.description }}</span>
+          <span class="market__desc" :title="r.description">{{ r.description }}</span>
           <button
             class="btn btn--sm btn--primary"
             :disabled="busy || !remoteArtifactUrl(r)"
@@ -398,7 +406,7 @@
             class="market__mode"
             :title="t('plugins.market.declarativeOnlyHint')"
           >{{ t('plugins.market.declarativeOnly') }}</span>
-          <span class="market__desc">{{ m.description }}</span>
+          <span class="market__desc" :title="m.description">{{ m.description }}</span>
           <button class="btn btn--sm btn--primary" :disabled="busy || m.kind !== 'plugin'" @click="installManifest(m.name)">{{ t('plugins.market.install') }}</button>
           <button class="btn btn--sm btn--ghost" :disabled="busy || m.kind !== 'plugin'" @click="exportManifest(m.name)">{{ t('plugins.market.export') }}</button>
         </div>
@@ -441,8 +449,8 @@
         <div v-for="s in sources" :key="s.kind + s.name" class="market__row">
           <code>{{ s.name }}</code>
           <span class="market__kind">{{ s.kind === 'external_repo' ? t('plugins.sources.kindExternalRepo') : t('plugins.sources.kindCatalog') }}</span>
-          <a v-if="s.url" class="market__desc market__link" :href="s.url" target="_blank" rel="noopener">{{ s.url }}</a>
-          <span v-else class="market__desc">{{ s.path }}</span>
+          <a v-if="s.url" class="market__desc market__link" :href="s.url" target="_blank" rel="noopener" :title="s.url">{{ s.url }}</a>
+          <span v-else class="market__desc" :title="s.path">{{ s.path }}</span>
         </div>
         <p v-if="sourcesHint" class="market__note">{{ sourcesHint }}</p>
       </div>
@@ -461,14 +469,14 @@
     <Teleport to="body">
       <!-- 详情抽屉：清单原文 + 注册表状态 + DSH 适配映射（RPC / 页面 / 边界说明） -->
       <div v-if="detailOpen" class="manage-drawer-scrim" @click.self="closeDetail">
-        <aside class="manage-drawer" role="dialog" aria-modal="true" :aria-label="t('plugins.manage.detailTitle', { name: detail?.name || detailLoadingName })">
+        <aside ref="drawerRef" class="manage-drawer" role="dialog" aria-modal="true" :aria-label="t('plugins.manage.detailTitle', { name: detailDisplayName })">
           <header class="manage-drawer__head">
             <div>
               <p class="manage__kicker">{{ t('plugins.manage.detailKicker') }}</p>
-              <h2>{{ detail?.name || detailLoadingName }}</h2>
+              <h2>{{ detailDisplayName }}</h2>
               <p v-if="detail?.manifestPath" class="manage-drawer__path">{{ detail.manifestPath }}</p>
             </div>
-            <button type="button" class="manage-iconbtn" :aria-label="t('common.close')" @click="closeDetail">
+            <button ref="drawerCloseRef" type="button" class="manage-iconbtn" :aria-label="t('common.close')" @click="closeDetail">
               <Icon name="x" :size="18" />
             </button>
           </header>
@@ -508,6 +516,27 @@
                   </div>
                 </div>
                 <p v-else class="market__note">{{ t('plugins.manage.adaptationNoneHint') }}</p>
+              </section>
+
+              <!-- P1-2：清单里声明的展示元数据此前后端能读、界面完全不显示。 -->
+              <section v-if="detailHasPresentation" class="manage-drawer__section">
+                <h3>{{ t('plugins.manage.presentationTitle') }}</h3>
+                <div class="manage-presentation">
+                  <span
+                    v-if="detailBrandColor"
+                    class="manage-presentation__brand"
+                    :style="{ backgroundColor: detailBrandColor }"
+                    :title="detailBrandColor"
+                  />
+                  <div class="manage-presentation__body">
+                    <div class="manage-presentation__title">{{ detailDisplayName }}</div>
+                    <p v-if="detailSummary" class="manage-presentation__desc">{{ detailSummary }}</p>
+                    <div class="manage-presentation__chips">
+                      <span v-if="detailPresentation?.category" class="manage-chip">{{ t('plugins.manage.category') }}: {{ detailPresentation.category }}</span>
+                      <span v-if="detailPresentation?.developer_name" class="manage-chip">{{ t('plugins.manage.developer') }}: {{ detailPresentation.developer_name }}</span>
+                    </div>
+                  </div>
+                </div>
               </section>
 
               <section class="manage-drawer__section">
@@ -592,11 +621,13 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
+import { vRovingTabs } from '@/directives/rovingTabs'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { useRpcStore } from '@/stores/rpc'
 import { useConfirm } from '@/composables/useConfirm'
+import { useDialogA11y } from '@/composables/useDialogA11y'
 import { openViewPanel } from '@/components/workbench/AppWorkbench.vue'
 import { usePlatform } from '@/platform'
 import {
@@ -604,6 +635,13 @@ import {
   readPrivateAssets,
   type LicenseMarketAsset,
 } from '@/services/licenseMarket'
+import {
+  hasPresentation,
+  presentationSummary,
+  presentationTitle,
+  safeBrandColor,
+  type PluginPresentationData,
+} from '@/utils/pluginPresentation'
 
 const { t } = useI18n()
 const rpc = useRpcStore()
@@ -664,7 +702,8 @@ async function load() {
 interface AsmReport { applied: string[]; skipped: Array<[string, string]>; errors: Array<[string, string]> }
 interface AsmSummary { manifests_total: number; assembled_count: number; patches_total: number; applied: number; skipped: number; errors: number }
 interface AsmManifest { name: string; version: string; mode: string; entry: string | null; activation: string; assembled: boolean; enabled: boolean; slots: string[] }
-interface AssemblyStatus { manifests: AsmManifest[]; slots: any[]; report: AsmReport; summary: AsmSummary }
+interface AsmManifestIssue { file?: string; item?: string; code?: string; message?: string }
+interface AssemblyStatus { manifests: AsmManifest[]; slots: any[]; report: AsmReport; summary: AsmSummary; manifest_issues?: AsmManifestIssue[] }
 const asm = ref<AssemblyStatus>({
   manifests: [],
   slots: [],
@@ -764,6 +803,11 @@ const adaptationStats = computed(() => {
   return { native, partial, declarative }
 })
 
+/** 清单目录不可读时，`plugins.status.manifest_issues` 里带错误码；不能把它藏起来说「筛选没结果」。 */
+const manifestIssue = computed(() => (asm.value.manifest_issues || []).find(issue => issue.message) || null)
+/** 内置能力插件数（plugins.list），与「第三方插件清单」不是同一个口径，但必须同时可见。 */
+const builtinPluginCount = computed(() => plugins.value.length)
+
 const filteredPlugins = computed(() => {
   const q = pluginSearch.value.trim().toLowerCase()
   return (cov.value?.plugins || []).filter(p => {
@@ -796,6 +840,8 @@ interface PluginDetailManifest {
   capabilities?: string[]
   dependencies?: string[]
   skills?: Array<{ name: string; from?: string | null }>
+  /** P1-2：后端 plugins.detail 原样序列化 manifest，这段已在返回体里。 */
+  presentation?: PluginPresentationData | null
 }
 interface PluginDetail {
   ok: boolean
@@ -816,6 +862,17 @@ const detail = ref<PluginDetail | null>(null)
 const detailLoading = ref(false)
 const detailLoadingName = ref('')
 const detailError = ref('')
+
+const detailPresentation = computed(() => detail.value?.manifest?.presentation ?? null)
+const detailDisplayName = computed(() =>
+  presentationTitle(detailPresentation.value, detail.value?.name || detailLoadingName.value),
+)
+const detailSummary = computed(() =>
+  presentationSummary(detailPresentation.value, detail.value?.manifest?.description),
+)
+// 品牌色来自磁盘清单，只接受经白名单校验的值才允许进 :style。
+const detailBrandColor = computed(() => safeBrandColor(detailPresentation.value?.brand_color))
+const detailHasPresentation = computed(() => hasPresentation(detailPresentation.value))
 
 async function openDetail(p: CovPlugin) {
   detailOpen.value = true
@@ -847,6 +904,12 @@ function closeDetail() {
   detail.value = null
   detailError.value = ''
 }
+
+const drawerRef = ref<HTMLElement | null>(null)
+const drawerCloseRef = ref<HTMLButtonElement | null>(null)
+// 抽屉声明了 role=dialog/aria-modal，却没有 Esc、焦点陷阱、关闭后焦点归还。
+// 统一接 useDialogA11y（与 ConfirmModal 共用一个 LIFO 栈，只有最上层响应 Esc）。
+useDialogA11y(drawerRef, detailOpen, closeDetail, { initialFocus: drawerCloseRef })
 
 async function refreshDetail() {
   const name = detail.value?.name || detailLoadingName.value
@@ -1504,7 +1567,7 @@ watch(
 /* 统一 tab 分区（装配 / 热启停 / 市场 / 来源） */
 .hub-tabs { display: flex; gap: 0; margin-top: 16px; border-bottom: 1px solid var(--hairline); }
 .hub-tab {
-  padding: 10px 18px;
+  padding: 10px var(--sp-4);
   border: 0;
   border-bottom: 2px solid transparent;
   background: transparent;
@@ -1548,7 +1611,7 @@ watch(
 .skill-create__result { grid-column: 1 / -1; font-size: var(--fs-xs); padding: 8px 12px; border-radius: var(--radius-sm); }
 .skill-create__result:not(.is-error) { background: color-mix(in srgb, var(--ok) 10%, var(--card)); color: var(--ok); }
 .skill-create__result.is-error { background: color-mix(in srgb, var(--danger) 10%, var(--card)); color: var(--danger); }
-.market { margin-top: 18px; padding: 16px; background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); }
+.market { margin-top: var(--sp-4); padding: 16px; background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); }
 .market__head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .market__title { font-size: var(--fs-sm); font-weight: 700; }
 .market__note { margin-top: 8px; font-size: var(--fs-xs); color: var(--accent); word-break: break-all; }
@@ -1631,12 +1694,12 @@ watch(
 /* 详情抽屉 */
 .manage-drawer-scrim { align-items: stretch; background: var(--scrim); display: flex; inset: 0; justify-content: flex-end; position: fixed; z-index: var(--layer-drawer); }
 .manage-drawer { background: var(--bg-surface); border-left: 1px solid var(--hairline); box-shadow: var(--elev-3); display: flex; flex-direction: column; max-width: 640px; width: min(94vw, 640px); }
-.manage-drawer__head { align-items: flex-start; border-bottom: 1px solid var(--hairline); display: flex; gap: 12px; justify-content: space-between; padding: 18px 20px; }
+.manage-drawer__head { align-items: flex-start; border-bottom: 1px solid var(--hairline); display: flex; gap: 12px; justify-content: space-between; padding: var(--sp-4) 20px; }
 .manage-drawer__head h2 { font-family: var(--font-mono); font-size: var(--fs-md); margin: 0; overflow-wrap: anywhere; }
 .manage-drawer__path { color: var(--text-dim); font-family: var(--font-mono); font-size: var(--fs-2xs); margin: 4px 0 0; overflow-wrap: anywhere; }
 .manage-iconbtn { background: transparent; border: 1px solid var(--hairline); border-radius: var(--radius-control); color: var(--text-muted); cursor: pointer; display: inline-flex; padding: 6px; }
 .manage-iconbtn:hover { color: var(--text); }
-.manage-drawer__body { display: flex; flex: 1; flex-direction: column; gap: 16px; overflow: auto; padding: 18px 20px; }
+.manage-drawer__body { display: flex; flex: 1; flex-direction: column; gap: 16px; overflow: auto; padding: var(--sp-4) 20px; }
 .manage-drawer__actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .manage-drawer__section { border-top: 1px solid var(--hairline); display: flex; flex-direction: column; gap: 8px; padding-top: 14px; }
 .manage-drawer__section h3 { color: var(--text-dim); font-size: var(--fs-2xs); font-weight: 700; letter-spacing: 0.06em; margin: 0; text-transform: uppercase; }
@@ -1656,6 +1719,12 @@ watch(
 .manage-meta > div { display: grid; gap: 10px; grid-template-columns: 130px minmax(0, 1fr); }
 .manage-meta dt { color: var(--text-dim); font-size: var(--fs-2xs); text-transform: uppercase; }
 .manage-meta dd { color: var(--text); font-size: var(--fs-xs); margin: 0; overflow-wrap: anywhere; }
+.manage-presentation { align-items: flex-start; display: flex; gap: 10px; }
+.manage-presentation__brand { border: 1px solid var(--hairline); border-radius: var(--radius-sm); flex: 0 0 auto; height: 28px; width: 28px; }
+.manage-presentation__body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.manage-presentation__title { color: var(--text); font-size: var(--fs-xs); font-weight: 600; }
+.manage-presentation__desc { color: var(--text-muted); font-size: var(--fs-2xs); line-height: 1.5; margin: 0; overflow-wrap: anywhere; }
+.manage-presentation__chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .manage-diagnostics { display: flex; flex-direction: column; gap: 6px; list-style: none; margin: 0; padding: 0; }
 .manage-diagnostics li { align-items: baseline; display: flex; gap: 8px; font-size: var(--fs-xs); }
 .manage-diagnostics code { color: var(--warn); font-family: var(--font-mono); font-size: var(--fs-2xs); white-space: nowrap; }
@@ -1665,7 +1734,7 @@ watch(
 /* 清单编辑器 */
 .manage-dialog-scrim { align-items: center; background: var(--scrim); display: flex; inset: 0; justify-content: center; padding: 24px; position: fixed; z-index: var(--layer-modal); }
 .manage-dialog { background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--elev-3); display: flex; flex-direction: column; max-height: 88vh; max-width: 760px; width: 100%; }
-.manage-dialog__head { align-items: flex-start; border-bottom: 1px solid var(--hairline); display: flex; gap: 12px; justify-content: space-between; padding: 18px 20px; }
+.manage-dialog__head { align-items: flex-start; border-bottom: 1px solid var(--hairline); display: flex; gap: 12px; justify-content: space-between; padding: var(--sp-4) 20px; }
 .manage-dialog__head h2 { font-size: var(--fs-md); margin: 0; }
 .manage-dialog__body { display: flex; flex-direction: column; gap: 12px; overflow: auto; padding: 16px 20px; }
 .manage-dialog__foot { border-top: 1px solid var(--hairline); display: flex; gap: 8px; justify-content: flex-end; padding: 12px 20px; }

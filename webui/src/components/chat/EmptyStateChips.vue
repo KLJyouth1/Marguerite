@@ -318,8 +318,12 @@ watch(() => chips.value.length, () => {
   animation: empty-state-greeting-reveal calc(var(--dur-base) * 2.5) var(--ease-out) both;
   margin: var(--sp-2) 0 0;
   font-family: var(--font-display);
-  font-size: clamp(1.75rem, 1rem + 1.8vw, 2.25rem);
+  /* 与页面标题同一个 32px 档：此前 clamp 到 36px，比全站 H1 还大一级。
+     中文展示标题行高按 playbook A3/#3 取 1.15（原继承 1.55，56px 行盒
+     对 36px 字多出 20px 死空间）。 */
+  font-size: var(--fs-2xl);
   font-weight: 600;
+  line-height: 1.15;
   letter-spacing: var(--track-display);
   color: var(--text);
 }
@@ -348,8 +352,10 @@ watch(() => chips.value.length, () => {
   margin: 0;
   max-width: 38ch;
   font-size: var(--fs-sm);
-  color: var(--text-dim);
-  line-height: 1.5;
+  color: var(--text-muted);
+  /* 正文行高 1.65（A3/#3）：这行是两行中文说明，1.5 会让两行贴在一起；
+     同时把颜色从 --text-dim 提到 --text-muted，对比度过 4.5:1。 */
+  line-height: 1.65;
   animation: empty-state-greeting-reveal calc(var(--dur-base) * 2.5) var(--ease-out) both;
   animation-delay: 40ms;
 }
@@ -442,7 +448,7 @@ watch(() => chips.value.length, () => {
 
 .empty-state__chip:disabled {
   cursor: default;
-  opacity: 0.72;
+  opacity: var(--state-disabled-opacity);
 }
 
 .empty-state__chip:disabled:hover {

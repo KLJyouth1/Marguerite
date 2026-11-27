@@ -60,7 +60,7 @@
             }"
             :data-status="model.status || undefined"
           >
-            <span class="router-fx-inspector__role">{{ model.role }}</span>
+            <span class="router-fx-inspector__role" :title="model.role">{{ model.role }}</span>
             <span class="router-fx-inspector__model" :title="model.model">{{ model.modelShort }}</span>
             <span class="router-fx-inspector__usage" :title="ensembleModelTitle(model)">
               <span
@@ -99,6 +99,15 @@
             <Icon name="coins" :size="11" aria-hidden="true" />{{ routeBadge.tokens }}
           </span>
         </span>
+        <span
+          v-if="activeFailover"
+          class="router-fx-failover"
+          :title="failoverTitle"
+          data-testid="router-failover"
+        >
+          <Icon name="alertTriangle" :size="12" aria-hidden="true" />
+          <span class="router-fx-failover__label" :title="failoverLabel">{{ failoverLabel }}</span>
+        </span>
       </div>
       <div ref="gridElement" class="router-fx-grid" :style="gridStyle">
         <div
@@ -113,8 +122,8 @@
           }"
         >
           <span class="nm" :title="cell.displayName" :aria-label="cell.displayName">
-            <span class="nm-base">{{ cell.displayName }}</span>
-            <span class="nm-win" aria-hidden="true">{{ cell.displayName }}</span>
+            <span class="nm-base" :title="cell.displayName">{{ cell.displayName }}</span>
+            <span class="nm-win" aria-hidden="true" :title="cell.displayName">{{ cell.displayName }}</span>
           </span>
         </div>
         <span
@@ -251,6 +260,30 @@ const routeTokenTitle = computed<string>(() => {
   const total = routeTokenTotal.value
   if (total <= 0) return ''
   return t('chat.routerFx.ensembleTokens', { count: total })
+})
+
+/**
+ * 故障转移必须可见：主模型失败、备用模型接住时，用户要看到「谁降的、降到谁」，
+ * 而不是一条看起来正常的回答。数据来自后端 `router_decision.failover`。
+ */
+const failoverRecords = computed(() => {
+  const list = props.message.routerFailover
+  return Array.isArray(list) && list.length > 0 ? list : []
+})
+const activeFailover = computed(() => failoverRecords.value[failoverRecords.value.length - 1] || null)
+const failoverLabel = computed(() => {
+  const record = activeFailover.value
+  if (!record) return ''
+  return t('chat.routerFx.failoverBadge', { from: record.from, to: record.to })
+})
+const failoverTitle = computed(() => {
+  const record = activeFailover.value
+  if (!record) return ''
+  return t('chat.routerFx.failoverTitle', {
+    from: record.from,
+    to: record.to,
+    reason: record.reason_class || record.reason || '-',
+  })
 })
 
 const routeBadge = computed<RouteBadge>(() => {
@@ -800,6 +833,24 @@ function ensembleModelElapsed(model: ChatEnsembleMetaModel): string {
   background: color-mix(in srgb, var(--accent) 10%, transparent);
   color: var(--accent);
   font-size: var(--fs-2xs);
+}
+
+.router-fx-failover {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+  color: var(--warn);
+  font-size: var(--fs-2xs);
+  max-width: 220px;
+}
+.router-fx-failover__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .router-fx-ensemble__scan {

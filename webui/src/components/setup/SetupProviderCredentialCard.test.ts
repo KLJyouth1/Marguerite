@@ -113,8 +113,12 @@ describe('SetupProviderCredentialCard', () => {
   it('keeps credential controls in tablet layout until phone widths', () => {
     const source = readFileSync('src/components/setup/SetupProviderCredentialCard.vue', 'utf8')
 
-    expect(source).toContain('@media (max-width: 520px)')
-    expect(source).not.toContain('@media (max-width: 720px)')
+    // 断点是 640，不是 520：按桌面规则把卡片压到 520–640 宽实测，掩码输入框内容宽
+    // 444px 只分到 191–311px（被截断），页脚两栏也挤成竖排；落在 640 后同一区间
+    // 整行显示、无横向溢出、无截断（520/560/600/640 四宽 × 两档，读数与截图见
+    // artifacts/card-breakpoint-2026-11-10/）。别退回 5xx。
+    expect(source).toContain('@media (max-width: 640px)')
+    expect(source).not.toMatch(/@media \(max-width: 5\d\dpx\)/)
     expect(source).toContain('flex-wrap: wrap;')
     expect(source).toContain('width: auto;')
   })

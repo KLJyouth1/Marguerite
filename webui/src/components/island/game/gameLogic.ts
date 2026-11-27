@@ -78,6 +78,11 @@ export interface EngineSnapshot {
   cacheRequestHitRatePct?: number | null
   /** W5.6：客户端（本地前缀缓存）命中率 0..100 —— 独立量纲，仅作对照。 */
   clientHitRatePct?: number | null
+  /** true = lookups == 0：客户端命中率是「无样本」，不是 0% 命中。 */
+  clientHitRateNoSample?: boolean
+  /** 本地精确前缀缓存的查找/命中次数（样本量）。 */
+  clientLookups?: number | null
+  clientHits?: number | null
   /** 数据来源：live = W5.1 新字段；legacy = 只有旧 `server_cache_hit_rate`（coverage 别名）。 */
   cacheMetricsSource?: 'live' | 'legacy' | null
 }

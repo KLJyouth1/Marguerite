@@ -34,8 +34,10 @@ function updateState(next: DesktopUpdateState) {
   ready.value = true
 }
 
+import { errorDetail } from '@/lib/describeError'
+
 function errorMessage(err: unknown): string {
-  return err instanceof Error ? err.message : String(err)
+  return errorDetail(err)
 }
 
 function snoozeActive(value: DesktopUpdateState): boolean {

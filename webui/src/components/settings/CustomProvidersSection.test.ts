@@ -5,7 +5,9 @@ import i18n from '@/i18n'
 import CustomProvidersSection from './CustomProvidersSection.vue'
 
 const mocks = vi.hoisted(() => ({
-  call: vi.fn(),
+  // 显式声明为可调用函数：`vi.fn()` 默认的 Procedure 是可调用∪可构造的联合类型，
+  // 直接调用 `getMockImplementation()` 的返回值会报 TS2349。
+  call: vi.fn<(method: string, params?: Record<string, unknown>) => Promise<unknown>>(),
   supportsMethod: vi.fn(() => true),
   on: vi.fn(() => () => {}),
   pushToast: vi.fn(),
@@ -346,6 +348,29 @@ describe('CustomProvidersSection', () => {
     expect(mocks.call.mock.calls.some(call => (
       call[0] === 'providers.custom.remove' && call[1]?.force === true
     ))).toBe(true)
+  })
+
+  // RPC 诚实性：后端以 resolve 形式返回 { ok: false } 时，前端不得弹「已设为当前模型」。
+  it('does not claim success when activation resolves with ok:false', async () => {
+    rows = [row({ active: false })]
+    const base = mocks.call.getMockImplementation()!
+    mocks.call.mockImplementation((method: string, params?: Record<string, unknown>) => {
+      if (method === 'onboarding.llmProfile.activate') {
+        return Promise.resolve({ ok: false, error: 'activate boom', code: 'LLM_ACTIVATE_FAILED' })
+      }
+      return base(method, params)
+    })
+
+    const { el } = await mount()
+    buttonByText('Use as current', el)?.click()
+    await settle()
+
+    expect(mocks.call.mock.calls.some(call => call[0] === 'onboarding.llmProfile.activate')).toBe(true)
+    const toasts = mocks.pushToast.mock.calls.map(call => String(call[0]))
+    expect(toasts.some(text => text.includes('is now the current model'))).toBe(false)
+    const failure = mocks.pushToast.mock.calls.find(call => String(call[0]).includes('activate boom'))
+    expect(String(failure?.[0])).toContain('activate boom')
+    expect(failure?.[1]).toEqual({ tone: 'danger' })
   })
 
   it('highlights the provider saved from the editor', async () => {

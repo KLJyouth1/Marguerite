@@ -28,20 +28,36 @@
   min-width: 0;
 }
 
+/* 每页 H1 统一落在 32px 档（--fs-2xl）。旧 clamp 在 1440 实测 37.36px，
+   而聊天空态标题 36px、市场 hero 26px、技能页 26px —— 同一"页面标题"角色
+   出现四种尺寸，层级无法被学习（playbook A1/#1）。
+   2026-11-15：clamp 下限 1.5rem=24px 会在 320–1180px 之间生成 24–32px 的
+   任意值（390 实测 24px、1024 实测 27.2px），等于凭空多出两档字阶；
+   改为两档离散值：桌面 32 / 窄屏 26，都落在 6 级阶梯内。 */
 .control-stage__title {
   font-family: var(--font-display);
-  font-size: clamp(1.625rem, 1.2rem + 1vw, 2.25rem);
+  font-size: var(--fs-2xl);
   font-weight: 700;
   letter-spacing: 0;
-  line-height: 1.1;
+  line-height: 1.15;
   margin: 0;
+}
+
+@media (max-width: 640px) {
+  .control-stage__title { font-size: var(--fs-xl); }
 }
 
 .control-stage__subtitle {
   color: var(--text-muted);
   font-size: var(--fs-sm);
-  margin: var(--sp-3) 0 0;
-  max-width: 60ch;
+  /* 中文说明按 1.65 行高（A3/#3）；pretty 避免"磁盘 / 上"这种把词组拆开的
+     尾行断法（A4 的可读性要求，实测我的文件页曾这样断行）。 */
+  line-height: 1.65;
+  text-wrap: pretty;
+  margin: var(--sp-2) 0 0;
+  /* 60ch 在 14px 下只有 504px：我的文件页的 45 字说明被硬拆成两行，第二行
+     只剩"会被标记。"。72ch（≈605px）让常见的中文一句话留在一行（A4 断行）。 */
+  max-width: 72ch;
 }
 
 .control-stage__actions {
@@ -64,7 +80,10 @@
 
 .control-stat-grid {
   display: grid;
-  gap: var(--sp-3);
+  /* 网格间距接密度轴（列表项/卡片间距）。+4px 是有意偏移：裸 token 值贴到
+     14px 圆角描边卡之间会读成"两张卡粘住"，+--sp-1 得出生效值
+     8/12/16/20/24（标准档 16），全部是 4 的倍数。 */
+  gap: calc(var(--density-gap) + var(--sp-1));
   grid-template-columns: repeat(auto-fit, minmax(var(--control-stat-min, 200px), 1fr));
 }
 
@@ -86,7 +105,9 @@
   font: inherit;
   gap: 4px;
   overflow: hidden;
-  padding: var(--sp-4);
+  /* 卡片内边距接密度轴（12 / 12 / 16 / 20 / 24px，跟主题档位走）。
+     此前写死 --sp-4，密度令牌改了也看不出区别 —— 即"切了没反应"。 */
+  padding: var(--density-pad);
   position: relative;
   text-align: left;
   transition: border-color var(--transition), background var(--transition);
@@ -188,7 +209,7 @@
 
 .control-card-grid {
   display: grid;
-  gap: var(--sp-3);
+  gap: calc(var(--density-gap) + var(--sp-1));
   grid-template-columns: repeat(auto-fill, minmax(var(--control-card-min, 260px), 1fr));
 }
 
@@ -205,7 +226,8 @@
   font: inherit;
   gap: var(--sp-3);
   overflow: hidden;
-  padding: var(--sp-4);
+  /* 与 .control-stat 同一内边距轴：卡片内边距由主题密度档决定。 */
+  padding: var(--density-pad);
   position: relative;
   text-align: left;
   transition: border-color var(--transition), box-shadow var(--transition), transform var(--dur-fast) var(--ease-standard);
@@ -234,7 +256,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--sp-3);
-  padding: var(--sp-4) var(--sp-5);
+  /* 纵向跟密度轴；横向保留 --sp-5 的稳定留白，避免宽松档把面板撑到边缘。 */
+  padding: var(--density-pad) var(--sp-5);
 }
 
 .control-panel__head {
@@ -403,34 +426,41 @@
   }
 }
 
-/* Empty / zero-data state — a centered, low-emphasis placeholder. Replaces the
-   ad-hoc bare empty blocks scattered across views. */
+/* Empty / zero-data state — legacy class name kept so existing views do not
+   break, but the recipe is now exactly EmptyState.vue's (one visual language,
+   not three). New code should use the component; this class is its alias. */
 .control-empty {
   align-items: center;
   color: var(--text-muted);
   display: flex;
   flex-direction: column;
-  gap: var(--sp-2);
+  gap: var(--sp-3);
   justify-content: center;
-  padding: var(--sp-8) var(--sp-5);
+  padding: 40px var(--sp-4);
   text-align: center;
+}
+
+.control-empty__copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  max-width: 640px;
 }
 
 .control-empty__icon {
   color: var(--text-dim);
-  margin-bottom: var(--sp-1);
-  opacity: 0.85;
 }
 
 .control-empty__title {
   color: var(--text);
-  font-size: var(--fs-md);
+  font-size: var(--fs-sm);
   font-weight: 600;
 }
 
 .control-empty__hint {
-  font-size: var(--fs-sm);
-  max-width: 44ch;
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  max-width: 640px;
 }
 
 /* Segmented picker — the ONE active treatment for mutually-exclusive options
@@ -480,7 +510,12 @@
   display: flex;
   gap: var(--sp-4);
   justify-content: space-between;
-  padding: var(--sp-3) 0;
+  /* 设置行高接密度轴：min-height 就是档位表里的 --density-row
+     （28 / 32 / 36 / 40 / 46px）。纵向内边距压到 --sp-1，让 min-height 成为
+     实际约束 —— 之前 16px 内边距把单行设置撑到 53px，min-height 从来没生效过，
+     等于令牌空转。 */
+  min-height: var(--density-row);
+  padding: var(--sp-1) 0;
 }
 
 .control-row:last-child {
@@ -576,15 +611,9 @@ summary.control-row--divider:focus-visible {
   padding: var(--sp-2) var(--sp-3);
 }
 
-.control-input:focus {
-  border-color: var(--accent);
-  outline: none;
-}
-
-.control-input:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
+/* Focus and disabled treatment are inherited from the global form-field rules
+   in base.css (`:focus-visible` + `--focus-ring`, `:disabled` +
+   `--state-disabled-opacity`) — this class only carries the control sizing. */
 
 .control-row--stack .control-input {
   max-width: none;
@@ -886,9 +915,9 @@ summary.control-row--divider:focus-visible {
 }
 /* Roving focus (onMenuKeydown) moves focus between items; give it a branded ring
    so the focused item is visible on the teleported popover in both themes. */
-.sidebar-row-menu__item:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+.sidebar-row-menu__item:focus {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 .sidebar-row-menu__item--danger {
   color: var(--danger);
@@ -942,12 +971,12 @@ summary.control-row--divider:focus-visible {
 
 .control-switch:disabled {
   cursor: not-allowed;
-  opacity: 0.55;
+  opacity: var(--state-disabled-opacity);
 }
 
 .control-switch:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -968,4 +997,112 @@ summary.control-row--divider:focus-visible {
     justify-content: stretch;
     width: 100%;
   }
+}
+
+/* ── 32px minimum pointer target for compact chrome ─────────────────────
+   These controls are painted at 16–31px on purpose (dense toolbars, sidebar
+   headers, table chrome). Padding them out to 32px would reflow the rows and
+   squeeze their neighbours, so instead each one gets an invisible, centred
+   ::after that grows the *hit* area to ≥32×32 while the painted box, margins
+   and flex spacing stay exactly as designed. Re-measured via
+   elementFromPoint in the batch-5 audit. */
+.sidebar-project-disclosure,
+.sidebar-dock-toggle,
+.sidebar-recents-more,
+.mode-badge,
+.bgm-caret,
+.ov-count,
+.ov-rerun,
+.health-settings-link,
+.cron-iconbtn,
+.manage__chip,
+.tools-chip,
+.mcp-chip,
+.memory-layers__tab,
+.memory-inject__refresh,
+.memory-gov__refresh,
+.lg-level-btn,
+.lg-toggle,
+.hub-task__browse,
+.ag-iconbtn,
+.chat-header__copy,
+.dock-host__toggle,
+.dock-host__pull-up,
+.dock-host__close,
+.task-header__refresh,
+.chat-context-cache-toggle,
+.usage-model-toggle,
+.ccc-chip,
+.ccc-location__item,
+.expert-picker__trigger,
+.composer-mode-picker__trigger,
+.ld__toggle,
+.ld__switch {
+  position: relative;
+}
+
+.sidebar-project-disclosure::after,
+.sidebar-dock-toggle::after,
+.sidebar-recents-more::after,
+.mode-badge::after,
+.bgm-caret::after,
+.ov-count::after,
+.ov-rerun::after,
+.health-settings-link::after,
+.cron-iconbtn::after,
+.manage__chip::after,
+.tools-chip::after,
+.mcp-chip::after,
+.memory-layers__tab::after,
+.memory-inject__refresh::after,
+.memory-gov__refresh::after,
+.lg-level-btn::after,
+.lg-toggle::after,
+.hub-task__browse::after,
+.ag-iconbtn::after,
+.chat-header__copy::after,
+.dock-host__toggle::after,
+.dock-host__pull-up::after,
+.dock-host__close::after,
+.task-header__refresh::after,
+.chat-context-cache-toggle::after,
+.usage-model-toggle::after,
+.ccc-chip::after,
+.ccc-location__item::after,
+.expert-picker__trigger::after,
+.composer-mode-picker__trigger::after,
+.ld__toggle::after,
+.ld__switch::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 32px);
+  height: max(100%, 32px);
+  transform: translate(-50%, -50%);
+  /* Siblings later in the DOM paint over an earlier button's pseudo; without
+     this the leftmost button of a toolbar would only grow inwards. */
+  z-index: 1;
+}
+
+/* The switch is the visual track; its 36×20 box is smaller than the 32px
+   floor on one axis. ::before is already the thumb, so ::after is free. */
+.control-switch::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  z-index: 1;
+}
+
+/* Drag handle: 10px is the painted grab strip and widening the paint would
+   overlay sidebar content. Grow the pointer strip to 16px only (still below
+   32 — reported as an accepted residual for role="separator"). */
+.sidebar-resizer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: max(100%, 16px);
+  transform: translateX(-50%);
 }

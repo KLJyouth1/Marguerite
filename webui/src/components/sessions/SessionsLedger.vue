@@ -1,84 +1,127 @@
 <template>
+  <!-- 验收诚实性条（session.acceptance.stats）：台账顶部如实给出「已验收但未验证」
+       的条目数，并钉住后端 countsAsCompletion=false 的口径 —— 这些条目绝不计入
+       完成率。读取失败必须可见并可重试，不静默吞掉。 -->
+  <div
+    v-if="acceptanceError"
+    class="hub-acceptance hub-acceptance--error"
+    role="alert"
+    data-testid="sessions-acceptance-error"
+  >
+    <span>{{ acceptanceError }}</span>
+    <button type="button" class="btn btn--ghost btn--sm" @click="void loadAcceptance()">{{ t('shared.errorState.retry') }}</button>
+  </div>
+  <div v-else class="hub-acceptance" data-testid="sessions-acceptance-stats">
+    <template v-if="acceptanceLoading">{{ t('shared.loading') }}</template>
+    <template v-else-if="acceptanceStats">
+      <span class="hub-acceptance__count" data-testid="sessions-acceptance-count">{{ acceptanceStats.acceptedUnverified }}</span>
+      <span>accepted without verification</span>
+      <span class="hub-acceptance__note" data-testid="sessions-acceptance-note">
+        {{ acceptanceStats.countsAsCompletion ? 'counted as completion' : 'not counted as completion' }}
+      </span>
+    </template>
+  </div>
   <ul class="hub-ledger" :aria-label="t('sessions.title')">
-    <li
-      v-for="entry in entries"
-      :key="entry.item.key"
-      class="hub-row"
-      :class="{ 'hub-row--child': entry.depth > 0 }"
-      :style="entry.depth > 0 ? { '--hub-row-depth': entry.depth } : undefined"
-      :data-kind="entry.item.sessionKind"
-    >
-      <button
-        type="button"
-        class="hub-row__main"
-        :class="{ 'hub-row__main--running': channel(entry.item).running }"
-        :style="{ '--readout-ch': channel(entry.item).token }"
-        :aria-label="rowAccessibleName('inspect', entry)"
-        @click="emit('open', entry.item)"
+    <template v-for="(entry, index) in entries" :key="entry.item.key">
+      <li
+        v-if="groupStartsHere(index)"
+        class="hub-ledger__group"
+        :class="{ 'hub-ledger__group--loose': entry.group!.unregistered || entry.group!.id === 'unassigned' }"
       >
-        <span
-          class="control-readout__dot hub-row__channel"
-          :class="{ 'control-readout__dot--pulse': channel(entry.item).running }"
-          aria-hidden="true"
-        ></span>
-        <span class="hub-row__icon" aria-hidden="true">
-          <Icon :name="surfaceIcon(entry.item)" :size="15" />
-        </span>
-        <span class="hub-row__body">
-          <span class="hub-row__title">{{ rowTitle(entry) }}</span>
-          <span v-if="entry.item.subtitle" class="hub-row__subtitle">{{ entry.item.subtitle }}</span>
+        <span class="hub-ledger__group-title">
+          {{ entry.group!.title || (entry.group!.id === 'unassigned' ? t('sessions.group.unassigned') : t('sessions.group.unregistered')) }}
         </span>
         <span
-          v-if="entry.item.forkedFromParent"
-          class="hub-row__fork-badge"
-          :title="forkTooltip(entry.item)"
-        >{{ t('sessions.ledger.fork') }}</span>
-        <span class="hub-row__agent">{{ agentName(entry.item) }}</span>
-        <span
-          v-if="statusBadge(entry.item)"
-          class="control-readout__trace hub-row__trace"
-          aria-hidden="true"
+          v-if="entry.group!.path"
+          class="hub-ledger__group-path"
+          :title="entry.group!.path"
+        >{{ entry.group!.path }}</span>
+        <span v-else class="hub-ledger__group-path hub-ledger__group-path--unknown">{{ t('sessions.group.noDirectory') }}</span>
+        <span class="hub-ledger__group-count">{{ t('sessions.group.count', { count: entry.group!.count }) }}</span>
+      </li>
+      <li
+        class="hub-row"
+        :class="{ 'hub-row--child': entry.depth > 0 }"
+        :style="entry.depth > 0 ? { '--hub-row-depth': entry.depth } : undefined"
+        :data-kind="entry.item.sessionKind"
+      >
+        <button
+          type="button"
+          class="hub-row__main"
+          :class="{ 'hub-row__main--running': channel(entry.item).running }"
+          :style="{ '--readout-ch': channel(entry.item).token }"
+          :aria-label="rowAccessibleName('inspect', entry)"
+          @click="emit('open', entry.item)"
         >
           <span
-            class="control-readout__trace-fill"
-            :style="{ width: channel(entry.item).trace }"
+            class="control-readout__dot hub-row__channel"
+            :class="{ 'control-readout__dot--pulse': channel(entry.item).running }"
+            aria-hidden="true"
           ></span>
-        </span>
-        <span
-          v-if="statusBadge(entry.item)"
-          class="hub-row__status"
-          :class="statusBadge(entry.item)!.cls"
+          <span class="hub-row__icon" aria-hidden="true">
+            <Icon :name="surfaceIcon(entry.item)" :size="15" />
+          </span>
+          <span class="hub-row__body">
+            <span class="hub-row__title" :title="rowTitle(entry)">{{ rowTitle(entry) }}</span>
+            <span
+              class="hub-row__subtitle"
+              :title="subtitleLine(entry.item)"
+              :class="{ 'hub-row__subtitle--danger': entry.item.runStatus === 'failed' || entry.item.runStatus === 'timeout' || entry.item.runStatus === 'partial' }"
+            >{{ subtitleLine(entry.item) }}</span>
+          </span>
+          <span
+            v-if="entry.item.forkedFromParent"
+            class="hub-row__fork-badge"
+            :title="forkTooltip(entry.item)"
+          >{{ t('sessions.ledger.fork') }}</span>
+          <span class="hub-row__agent" :title="agentName(entry.item)">{{ agentName(entry.item) }}</span>
+          <span
+            v-if="statusBadge(entry.item)"
+            class="control-readout__trace hub-row__trace"
+            aria-hidden="true"
+          >
+            <span
+              class="control-readout__trace-fill"
+              :style="{ width: channel(entry.item).trace }"
+            ></span>
+          </span>
+          <span
+            v-if="statusBadge(entry.item)"
+            class="hub-row__status"
+            :class="statusBadge(entry.item)!.cls"
+            :title="failureTitle(entry.item)"
+          >
+            {{ statusBadge(entry.item)!.label }}
+          </span>
+          <span class="hub-row__meta">
+            <span class="hub-row__count">{{ entry.item.messageCount ? t('sessions.msgCount', { count: entry.item.messageCount.toLocaleString() }) : '—' }}</span>
+            <span class="hub-row__time" :title="timeRangeTitle(entry.item)">{{ timeRangeText(entry.item) }}</span>
+          </span>
+        </button>
+        <button
+          type="button"
+          class="hub-row__delete"
+          :aria-label="t('sessions.io.exportOne')"
+          :title="t('sessions.io.exportOne')"
+          @click="emit('export', entry.item)"
         >
-          {{ statusBadge(entry.item)!.label }}
-        </span>
-        <span class="hub-row__meta">
-          <span class="hub-row__count">{{ entry.item.messageCount ? t('sessions.msgCount', { count: entry.item.messageCount.toLocaleString() }) : '—' }}</span>
-          <span class="hub-row__time">{{ formatRelativeTime(entry.item.updatedAt) }}</span>
-        </span>
-      </button>
-      <button
-        type="button"
-        class="hub-row__delete"
-        :aria-label="t('sessions.io.exportOne')"
-        :title="t('sessions.io.exportOne')"
-        @click="emit('export', entry.item)"
-      >
-        <Icon name="download" :size="14" />
-      </button>
-      <button
-        type="button"
-        class="hub-row__delete"
-        :aria-label="rowAccessibleName('delete', entry)"
-        @click="emit('remove', entry.item)"
-      >
-        <Icon name="trash" :size="14" />
-      </button>
-    </li>
+          <Icon name="download" :size="14" />
+        </button>
+        <button
+          type="button"
+          class="hub-row__delete"
+          :aria-label="rowAccessibleName('delete', entry)"
+          @click="emit('remove', entry.item)"
+        >
+          <Icon name="trash" :size="14" />
+        </button>
+      </li>
+    </template>
   </ul>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
 import type { IconName } from '@/utils/icons'
@@ -88,8 +131,10 @@ import {
   formatRelativeTime,
   sessionAgentIdentity,
   sessionStatusBadge,
+  sessionTerminalView,
   subagentRowTitle,
 } from './sessionDisplay'
+import { fetchSessionAcceptanceStats, type SessionAcceptanceStats } from '@/api/sessionAcceptance'
 
 const { t } = useI18n()
 
@@ -162,6 +207,173 @@ function rowTitle(entry: SessionLedgerEntry): string {
   return subagentRowTitle(entry.parentTitle)
 }
 
+/**
+ * 运行中行的「秒级时钟」：只在存在运行中任务时走表，避免空闲页白白重渲染。
+ * 它只影响「已运行多久」这类派生文案，不改变任何状态判定。
+ */
+const nowMs = ref(Date.now())
+const NOW_TICK_MS = 1000
+const TERMINAL_MESSAGE_PREVIEW_CHARS = 48
+let ticker: ReturnType<typeof setInterval> | null = null
+const hasRunning = computed(() => props.entries.some(entry => entry.item.runStatus === 'running'))
+
+// 验收统计（session.acceptance.stats）：全局口径，挂载时读一次；
+// 失败降级到本条并重试，不影响台账行渲染。
+const acceptanceStats = ref<SessionAcceptanceStats | null>(null)
+const acceptanceLoading = ref(false)
+const acceptanceError = ref('')
+
+async function loadAcceptance(): Promise<void> {
+  acceptanceLoading.value = true
+  acceptanceError.value = ''
+  try {
+    const stats = await fetchSessionAcceptanceStats()
+    if (!stats || stats.ok === false) {
+      acceptanceStats.value = null
+      acceptanceError.value = `session.acceptance.stats: ${stats?.error || 'no data'}`
+      return
+    }
+    acceptanceStats.value = stats
+  } catch (e) {
+    acceptanceStats.value = null
+    acceptanceError.value = `session.acceptance.stats: ${e instanceof Error ? e.message : String(e)}`
+  } finally {
+    acceptanceLoading.value = false
+  }
+}
+
+onMounted(() => {
+  ticker = setInterval(() => {
+    if (hasRunning.value) nowMs.value = Date.now()
+  }, NOW_TICK_MS)
+  void loadAcceptance()
+})
+
+onUnmounted(() => {
+  if (ticker) { clearInterval(ticker); ticker = null }
+})
+
+function groupStartsHere(index: number): boolean {
+  const meta = props.entries[index]?.group
+  if (!meta) return false
+  return props.entries[index - 1]?.group?.id !== meta.id
+}
+
+function pad2(value: number): string {
+  return String(value).padStart(2, '0')
+}
+
+function clockOf(ms: number | null | undefined): string {
+  if (typeof ms !== 'number' || !Number.isFinite(ms) || ms <= 0) return ''
+  const d = new Date(ms)
+  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`
+}
+
+/** 时长：<1m 显示秒，<1h 显示 m ss，≥1h 显示 h mm。 */
+function durationText(seconds: number): string {
+  const total = Math.max(0, Math.round(seconds))
+  if (total < 60) return `${total}s`
+  const minutes = Math.floor(total / 60)
+  if (minutes < 60) return `${minutes}m${pad2(total % 60)}s`
+  return `${Math.floor(minutes / 60)}h${pad2(minutes % 60)}m`
+}
+
+function elapsedSeconds(item: SessionItem): number | null {
+  if (item.runStatus !== 'running') return null
+  if (typeof item.startedAtMs !== 'number' || item.startedAtMs <= 0) return null
+  return Math.max(0, Math.floor((nowMs.value - item.startedAtMs) / 1000))
+}
+
+/** 起止：运行中显示「开始 → 进行中」，收口后显示「开始 → 结束」。 */
+function timeRangeText(item: SessionItem): string {
+  const start = clockOf(item.startedAtMs)
+  if (!start) return formatRelativeTime(item.updatedAt)
+  const end = clockOf(item.finishedAtMs)
+  if (end) return `${start}–${end}`
+  if (item.runStatus === 'running') return `${start}–`
+  return start
+}
+
+function timeRangeTitle(item: SessionItem): string {
+  const start = item.startedAtMs ? new Date(item.startedAtMs).toLocaleString() : ''
+  const end = item.finishedAtMs ? new Date(item.finishedAtMs).toLocaleString() : ''
+  if (!start) return ''
+  return end ? `${start} → ${end}` : t('sessions.runtime.startedAt', { time: start })
+}
+
+function shortDir(path: string): string {
+  const normalized = path.replace(/[\\/]+$/, '')
+  const parts = normalized.split(/[\\/]/).filter(Boolean)
+  return parts.slice(-2).join('/') || normalized
+}
+
+function truncate(text: string, max: number): string {
+  return text.length > max ? `${text.slice(0, max)}…` : text
+}
+
+/**
+ * 行内运行摘要：目录 + 运行时长/当前工具，或失败原因。
+ *
+ * 未知一律显式表达（「已用时未知」「失败（无原因）」），
+ * 不用 0s / 运行中 冒充。
+ */
+function runtimeText(item: SessionItem): string {
+  const parts: string[] = []
+  if (item.workspace) parts.push(shortDir(item.workspace))
+  const live = item.live || null
+  const terminal = sessionTerminalView(item)
+  if (item.runStatus === 'running') {
+    const elapsed = elapsedSeconds(item)
+    parts.push(elapsed == null
+      ? t('sessions.runtime.runningUnknown')
+      : t('sessions.runtime.runningFor', { duration: durationText(elapsed) }))
+    if (live?.currentTool) parts.push(t('sessions.runtime.tool', { tool: live.currentTool }))
+    else if (live?.step && live?.stepsTotal) parts.push(`${live.step}/${live.stepsTotal}`)
+    else if (live?.phase) parts.push(live.phase)
+  } else if (item.runStatus === 'failed' || item.runStatus === 'timeout' || item.runStatus === 'partial') {
+    // 失败原因优先用落库归因；没有时退回后端下发的 terminalMessage，
+    // 不能把「有原因但没渲染」显示成「无原因」。
+    const reason = item.failure?.message || item.failure?.code || terminal.message || ''
+    parts.push(reason
+      ? t('sessions.runtime.failedWith', { reason: truncate(reason, 48) })
+      : t('sessions.runtime.failedNoReason'))
+  } else if (item.runStatus === 'cancelled') {
+    const seconds = item.startedAtMs && item.finishedAtMs
+      ? Math.max(0, Math.round((item.finishedAtMs - item.startedAtMs) / 1000))
+      : null
+    parts.push(seconds == null
+      ? t('sessions.runtime.cancelled')
+      : t('sessions.runtime.cancelledAfter', { duration: durationText(seconds) }))
+    if (terminal.message) parts.push(truncate(terminal.message, TERMINAL_MESSAGE_PREVIEW_CHARS))
+  } else if (item.runStatus === 'interrupted') {
+    parts.push(t('sessions.runtime.interrupted'))
+    if (terminal.message) parts.push(truncate(terminal.message, TERMINAL_MESSAGE_PREVIEW_CHARS))
+  } else if (terminal.visible) {
+    // 正常结束 / 其他终态：把后端终态直接读出来，而不是让 idle 行看起来
+    // 像「从未运行」。有 terminalMessage 时附带原因。
+    parts.push(terminal.message
+      ? t('sessions.terminalState.withReason', {
+        label: terminal.label,
+        reason: truncate(terminal.message, 48),
+      })
+      : terminal.label)
+  }
+  return parts.filter(Boolean).join(' · ')
+}
+
+function subtitleLine(item: SessionItem): string {
+  return [item.subtitle, runtimeText(item)].filter(Boolean).join(' · ') || ' '
+}
+
+function failureTitle(item: SessionItem): string {
+  const failure = item.failure
+  if (!failure) return ''
+  const code = failure.code || ''
+  const message = failure.message || ''
+  const at = failure.atMs ? new Date(failure.atMs).toLocaleString() : ''
+  return [code, message, at].filter(Boolean).join(' · ')
+}
+
 const itemsByKey = computed(() => new Map(props.entries.map(entry => [entry.item.key, entry.item])))
 
 // 徽标本身只写「分叉」；来源会话名放在 tooltip 里。父会话不在当前页时退回
@@ -185,14 +397,44 @@ function rowAccessibleName(verb: 'inspect' | 'delete', entry: SessionLedgerEntry
 </script>
 
 <style scoped>
+/* 去卡片化：整张表不再是一张卡，行也不再是卡 —— 只有 1px 细线与留白。
+   行高 44px（原 68px），一屏可见任务数约翻倍；移动端在 media query 里回 56px。 */
 .hub-ledger {
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
   list-style: none;
   margin: 0;
-  overflow: hidden;
+  overflow: visible;
   padding: 0;
+}
+
+/* 验收诚实性条：贴着台账顶部，细线分隔，不抢行的视觉焦点。 */
+.hub-acceptance {
+  align-items: center;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+  color: var(--text-muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: var(--fs-xs);
+  gap: var(--sp-2);
+  padding: 6px var(--sp-4);
+}
+
+.hub-acceptance__count {
+  color: var(--warn);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.hub-acceptance__note {
+  color: var(--text-dim);
+}
+
+.hub-acceptance--error {
+  color: var(--danger);
+  justify-content: space-between;
 }
 
 .hub-row {
@@ -201,6 +443,59 @@ function rowAccessibleName(verb: 'inspect' | 'delete', entry: SessionLedgerEntry
   display: flex;
   gap: var(--sp-1);
   position: relative;
+}
+
+/* 项目 / 目录分组标题：贴着所属行，作为「这一段属于哪个目录」的视觉锚点。
+   吸顶：滚动列表时始终知道当前在哪个项目里；背景必须不透明，否则文字会和行叠在一起。 */
+.hub-ledger__group {
+  align-items: baseline;
+  background: var(--bg-surface);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  padding: 6px var(--sp-4);
+  position: sticky;
+  top: var(--shell-topbar-h, 0px);
+  z-index: 2;
+}
+
+.hub-ledger__group--loose {
+  background: var(--bg-surface);
+}
+
+.hub-ledger__group-title {
+  color: var(--text);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.hub-ledger__group-path {
+  color: var(--text-dim);
+  flex: 1;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hub-ledger__group-path--unknown {
+  font-family: inherit;
+  font-style: italic;
+}
+
+.hub-ledger__group-count {
+  color: var(--text-muted);
+  flex-shrink: 0;
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.hub-row__subtitle--danger {
+  color: var(--danger);
 }
 
 .hub-row:last-child {
@@ -231,9 +526,10 @@ function rowAccessibleName(verb: 'inspect' | 'delete', entry: SessionLedgerEntry
   display: flex;
   flex: 1;
   font: inherit;
-  gap: var(--sp-3);
+  gap: var(--sp-2);
+  min-height: 44px;
   min-width: 0;
-  padding: var(--sp-3) var(--sp-2) var(--sp-3) var(--sp-4);
+  padding: 4px var(--sp-2) 4px var(--sp-4);
   text-align: left;
   transition: background var(--transition);
 }
@@ -280,13 +576,14 @@ function rowAccessibleName(verb: 'inspect' | 'delete', entry: SessionLedgerEntry
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   min-width: 0;
 }
 
 .hub-row__title {
   font-size: var(--fs-sm);
   font-weight: 650;
+  line-height: 18px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -295,6 +592,7 @@ function rowAccessibleName(verb: 'inspect' | 'delete', entry: SessionLedgerEntry
 .hub-row__subtitle {
   color: var(--text-muted);
   font-size: var(--fs-xs);
+  line-height: 15px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -315,27 +613,22 @@ function rowAccessibleName(verb: 'inspect' | 'delete', entry: SessionLedgerEntry
 }
 
 .hub-row__agent {
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-full);
-  color: var(--text-muted);
+  color: var(--text-dim);
   flex-shrink: 0;
   font-size: var(--fs-xs);
-  font-weight: 650;
   max-width: 140px;
   overflow: hidden;
-  padding: 2px var(--sp-2);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .hub-row__status {
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: var(--radius-full);
   flex-shrink: 0;
   font-size: var(--fs-xs);
   font-weight: 650;
-  padding: 2px var(--sp-2);
+  padding: 1px var(--sp-2);
   white-space: nowrap;
 }
 
@@ -423,6 +716,10 @@ function rowAccessibleName(verb: 'inspect' | 'delete', entry: SessionLedgerEntry
 }
 
 @media (max-width: 767.98px) {
+  .hub-row__main {
+    min-height: 56px;
+  }
+
   .hub-row__agent {
     display: none;
   }

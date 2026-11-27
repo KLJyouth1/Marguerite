@@ -113,7 +113,7 @@
                     </Transition>
                   </span>
                   <span class="plan-run__step-copy">
-                    <span class="plan-run__step-title">{{ step.title }}</span>
+                    <span class="plan-run__step-title" :title="step.title">{{ step.title }}</span>
                     <span
                       v-if="safeRunReason(step.reason)"
                       class="plan-run__step-reason"
@@ -149,7 +149,7 @@
                     <span class="plan-run__checklist-box" aria-hidden="true">
                       <Icon v-if="item.checked" name="check" :size="11" />
                     </span>
-                    <span class="plan-run__checklist-title">{{ item.title }}</span>
+                    <span class="plan-run__checklist-title" :title="item.title">{{ item.title }}</span>
                   </li>
                 </ol>
               </section>
@@ -187,7 +187,7 @@
                       />
                     </span>
                     <span class="plan-run__parallel-copy">
-                      <span class="plan-run__parallel-title">{{ result.title }}</span>
+                      <span class="plan-run__parallel-title" :title="result.title">{{ result.title }}</span>
                       <span v-if="result.summary" class="plan-run__parallel-summary">
                         {{ result.summary }}
                       </span>
@@ -221,7 +221,7 @@
               >
                 <header class="plan-run__b4-head">
                   <Icon name="refresh" :size="14" aria-hidden="true" />
-                  <span class="plan-run__b4-title">{{ replanTitleLabel }}</span>
+                  <span class="plan-run__b4-title" :title="replanTitleLabel">{{ replanTitleLabel }}</span>
                   <span v-if="replanInfo" class="plan-run__b4-count">
                     {{ replanSimilarityPercent }}
                   </span>
@@ -323,12 +323,12 @@
       <ExecutionTodoMarker :status="staticTodoStatus" />
       <span class="plan-run__static-copy">
         <span class="plan-run__static-head">
-          <span class="plan-run__title">{{ runStatusLabel }}</span>
+          <span class="plan-run__title" :title="runStatusLabel">{{ runStatusLabel }}</span>
           <span v-if="staticProgressText" class="plan-run__static-status">
             {{ staticProgressText }}
           </span>
         </span>
-        <span v-if="statusReason" class="plan-run__reason">{{ statusReason }}</span>
+        <span v-if="statusReason" class="plan-run__reason" :title="statusReason">{{ statusReason }}</span>
       </span>
     </div>
   </section>

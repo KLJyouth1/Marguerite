@@ -83,7 +83,7 @@
         </div>
 
         <figcaption class="msg-media-card__cap">
-          <span class="msg-media-card__name">{{ artifactFileTitle(artifact) }}</span>
+          <span class="msg-media-card__name" :title="artifactFileTitle(artifact)">{{ artifactFileTitle(artifact) }}</span>
           <span class="msg-media-card__meta">{{ artifactFileSubtitle(artifact) }}</span>
           <span class="msg-media-card__spacer" />
           <button
@@ -155,6 +155,7 @@ import AudioArtifactCard from '@/components/chat/AudioArtifactCard.vue'
 import VideoArtifactCard from '@/components/chat/VideoArtifactCard.vue'
 import type { ArtifactPayload } from '@/types/rpc'
 import { useToasts } from '@/composables/useToasts'
+import { errorSummary } from '@/lib/describeError'
 import {
   createArtifactPreview,
   type ArtifactPreviewController,
@@ -320,7 +321,8 @@ async function openFile(artifact: ArtifactPayload) {
       authToken: props.authToken,
     })
     if (!fetched.ok) {
-      pushToast(fetched.message, { tone: 'danger' })
+      console.warn('[artifact]', fetched.message)
+      pushToast(errorSummary({ message: fetched.message }), { tone: 'danger' })
       return
     }
     const data = await fetched.blob.arrayBuffer()
@@ -330,7 +332,11 @@ async function openFile(artifact: ArtifactPayload) {
       mime: fetched.blob.type || String(artifact.mime || ''),
     })
     if (!result.ok) {
-      pushToast(result.message || t('chat.toast.artifactOpenFailed'), { tone: 'danger' })
+      if (result.message) console.warn('[artifact]', result.message)
+      pushToast(
+        result.message ? errorSummary({ message: result.message }) : t('chat.toast.artifactOpenFailed'),
+        { tone: 'danger' }
+      )
     }
     return
   }
@@ -342,7 +348,8 @@ async function openFile(artifact: ArtifactPayload) {
       authToken: props.authToken,
     })
     if (result.ok) return
-    pushToast(result.message, { tone: 'danger' })
+    console.warn('[artifact]', result.message)
+    pushToast(errorSummary({ message: result.message }), { tone: 'danger' })
     return
   }
 
@@ -352,7 +359,8 @@ async function openFile(artifact: ArtifactPayload) {
     authToken: props.authToken,
   })
   if (result.ok) return
-  pushToast(result.message, { tone: 'danger' })
+  console.warn('[artifact]', result.message)
+  pushToast(errorSummary({ message: result.message }), { tone: 'danger' })
 }
 
 function disposeStaleControllers() {

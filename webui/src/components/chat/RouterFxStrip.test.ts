@@ -135,6 +135,33 @@ describe('RouterFxStrip model selection motion', () => {
     app.unmount()
   })
 
+  it('surfaces failover: names both models and the reason instead of pretending nothing happened', async () => {
+    const { app, el } = await mountStrip(
+      routerStrip({
+        routerStatic: true,
+        routerFailover: [
+          {
+            from: 'primary-model',
+            to: 'backup-model',
+            provider: 'OpenAI',
+            reason_class: 'rate_limit',
+            reason: 'rate_limit: 429',
+            attempts: [
+              { model: 'primary-model', reason: 'rate_limit: 429', reason_class: 'rate_limit' },
+            ],
+          },
+        ],
+      }),
+    )
+    const badge = el.querySelector<HTMLElement>('[data-testid="router-failover"]')
+    // 断言整条徽标文案（`chat.routerFx.failoverBadge`，en），而不是「元素存在」。
+    expect(badge?.textContent?.trim()).toBe('Failover primary-model → backup-model')
+    expect(badge?.textContent).toContain('primary-model')
+    expect(badge?.textContent).toContain('backup-model')
+    expect(badge?.getAttribute('title')).toContain('rate_limit')
+    app.unmount()
+  })
+
   it('keeps restored router results static and silent', async () => {
     vi.useFakeTimers()
     const { app, el } = await mountStrip(routerStrip({ routerStatic: true }))

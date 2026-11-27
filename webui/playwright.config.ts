@@ -60,6 +60,13 @@ export default defineConfig({
   reporter: [['./e2e/three-state-reporter.mjs']],
   use: {
     baseURL,
+    // 夹具语言必须钉死：不钉会跟随宿主/网关（中文 Windows 下是 zh，CI 下是 en），
+    // 同一套断言在两种语言间随机红 —— 2026-11-09 全量实测 fail 数在 zh/en 间来回翻转。
+    // 这里钉 **en-US**：全套 e2e 的交互定位器绝大多数以英文可访问名为准
+    // （`Delete session` / `Stroke` / 主题菜单项等），钉 zh 会把十余条断言一起推翻；
+    // 语言耦合的少数断言（pet.spec.ts 的皮肤名/属性行）改为中英双匹配，
+    // 两种语言下都成立，而不是把断言放宽成「存在任意文本」。
+    locale: 'en-US',
     storageState: bootOrchestraSeen,
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
@@ -70,6 +77,9 @@ export default defineConfig({
       name: 'chromium',
       use: {
         ...devices['Desktop Chrome'],
+        // devices['Desktop Chrome'] 自带 locale: 'en-US'，会覆盖上面的顶层 use，
+        // 所以每个 project 里显式再钉一次（含 fold-on 项目）。
+        locale: 'en-US',
         ...(chromiumExecutablePath
           ? { launchOptions: { executablePath: chromiumExecutablePath } }
           : {}),
@@ -87,6 +97,7 @@ export default defineConfig({
       name: 'chromium-fold-on',
       use: {
         ...devices['Desktop Chrome'],
+        locale: 'en-US',
         ...(chromiumExecutablePath
           ? { launchOptions: { executablePath: chromiumExecutablePath } }
           : {}),

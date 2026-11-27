@@ -10,6 +10,12 @@
  */
 
 #mq-boot {
+  /* 启动页固定墨色舞台：深色量子标和浅色字标都能直接落上去，不套底板。 */
+  --bg: var(--brand-ink);
+  --bg-surface: var(--brand-ink);
+  --text: var(--brand-mark-fg);
+  --text-muted: color-mix(in srgb, var(--brand-mark-fg) 72%, transparent);
+  --text-dim: color-mix(in srgb, var(--brand-mark-fg) 55%, transparent);
   position: fixed;
   inset: 0;
   z-index: var(--layer-boot);
@@ -77,8 +83,8 @@ html[data-boot='off'] #mq-boot {
 /* Constellation of agent / tool nodes around the brand. */
 .mq-boot-constellation {
   position: absolute;
-  width: min(520px, 86vw);
-  height: min(520px, 86vw);
+  width: min(720px, 92vw);
+  height: min(720px, 92vw);
   top: 50%;
   left: 50%;
   transform: translate(-50%, -52%);
@@ -110,12 +116,12 @@ html[data-boot='off'] #mq-boot {
   animation: mq-boot-node-in var(--dur-enter) var(--ease-out) both;
 }
 
-.mq-boot-node:nth-child(1) { top: 6%; left: 42%; animation-delay: 80ms; }
-.mq-boot-node:nth-child(2) { top: 22%; right: 8%; animation-delay: 140ms; }
-.mq-boot-node:nth-child(3) { bottom: 28%; right: 10%; animation-delay: 200ms; }
-.mq-boot-node:nth-child(4) { bottom: 8%; left: 40%; animation-delay: 260ms; }
-.mq-boot-node:nth-child(5) { bottom: 26%; left: 6%; animation-delay: 320ms; }
-.mq-boot-node:nth-child(6) { top: 24%; left: 6%; animation-delay: 380ms; }
+.mq-boot-node--agent { top: 4%; left: 50%; translate: -50% 0; animation-delay: 80ms; }
+.mq-boot-node--subagent { top: 22%; right: 8%; animation-delay: 140ms; }
+.mq-boot-node--tools { bottom: 26%; right: 10%; animation-delay: 200ms; }
+.mq-boot-node--memory { bottom: 8%; left: 50%; translate: -50% 0; animation-delay: 260ms; }
+.mq-boot-node--retrieval { bottom: 28%; left: 8%; animation-delay: 320ms; }
+.mq-boot-node--knowledge { top: 24%; left: 8%; animation-delay: 380ms; }
 
 .mq-boot-node__dot {
   width: 10px;
@@ -126,11 +132,11 @@ html[data-boot='off'] #mq-boot {
   animation: mq-boot-breathe var(--dur-pulse) linear infinite;
 }
 
-.mq-boot-node:nth-child(2) .mq-boot-node__dot { background: var(--ok, var(--accent)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok, var(--accent)) 18%, transparent); }
-.mq-boot-node:nth-child(3) .mq-boot-node__dot { background: var(--info, var(--accent)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--info, var(--accent)) 18%, transparent); }
-.mq-boot-node:nth-child(4) .mq-boot-node__dot { background: var(--warn, var(--accent)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--warn, var(--accent)) 18%, transparent); }
-.mq-boot-node:nth-child(5) .mq-boot-node__dot { background: var(--accent); }
-.mq-boot-node:nth-child(6) .mq-boot-node__dot { background: var(--ok, var(--accent)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok, var(--accent)) 18%, transparent); }
+.mq-boot-node--subagent .mq-boot-node__dot { background: var(--ok, var(--accent)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok, var(--accent)) 18%, transparent); }
+.mq-boot-node--tools .mq-boot-node__dot { background: var(--info, var(--accent)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--info, var(--accent)) 18%, transparent); }
+.mq-boot-node--memory .mq-boot-node__dot { background: var(--warn, var(--accent)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--warn, var(--accent)) 18%, transparent); }
+.mq-boot-node--retrieval .mq-boot-node__dot { background: var(--accent); }
+.mq-boot-node--knowledge .mq-boot-node__dot { background: var(--ok, var(--accent)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok, var(--accent)) 18%, transparent); }
 
 .mq-boot-node__label {
   font-family: var(--font-mono);
@@ -152,16 +158,27 @@ html[data-boot='off'] #mq-boot {
 }
 
 .mq-boot-mark {
-  width: 56px;
-  height: 56px;
-  border-radius: var(--radius-card);
-  background:
-    radial-gradient(circle at 30% 28%, color-mix(in srgb, var(--text) 28%, transparent), transparent 42%),
-    var(--accent);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent),
-    0 18px 48px -18px color-mix(in srgb, var(--accent) 65%, transparent);
+  width: 120px;
+  height: 120px;
+  display: grid;
+  place-items: center;
+  /* 方标直接落在页面上：不加底板、圆角、描边或阴影。 */
   animation: mq-boot-breathe var(--dur-pulse) linear infinite;
+}
+
+.mq-boot-mark img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.mq-boot-logo {
+  display: block;
+  width: clamp(240px, 24vw, 300px);
+  height: auto;
+  animation: mq-boot-enter calc(var(--dur-enter) * 1.6) var(--ease-out) both;
+  animation-delay: 120ms;
 }
 
 .mq-boot-wordmark {
@@ -262,7 +279,8 @@ html[data-boot='minimal'] .mq-boot-constellation,
 html[data-boot='minimal'] .mq-boot-bar,
 html[data-boot='minimal'] .mq-boot-log,
 html[data-boot='minimal'] .mq-boot-tagline,
-html[data-boot='minimal'] .mq-boot-wordmark {
+html[data-boot='minimal'] .mq-boot-wordmark,
+html[data-boot='minimal'] .mq-boot-logo {
   display: none;
 }
 
@@ -319,6 +337,7 @@ html[data-boot='minimal'] .mq-boot-mark {
   .mq-boot-node,
   .mq-boot-node__dot,
   .mq-boot-wordmark > span,
+  .mq-boot-logo,
   .mq-boot-tagline,
   .mq-boot-bar,
   .mq-boot-log > li {

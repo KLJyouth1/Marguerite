@@ -315,7 +315,7 @@ const teamMemberCount = computed(() => members.value.filter((member) => !isLeadR
 }
 
 .team-board__col-empty {
-  padding: 18px 10px;
+  padding: var(--sp-4) 10px;
   border: 1px dashed var(--hairline);
   border-radius: var(--radius-sm);
   color: var(--text-dim);

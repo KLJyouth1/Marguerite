@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue'
 import i18n from '@/i18n'
 import { useRpcStore } from '@/stores/rpc'
-import { errorMessage } from '@/composables/channels/shared'
+import { errorDetail } from '@/lib/describeError'
 import { useSetupChannelsForm } from '@/composables/setup/useSetupChannelsForm'
 import {
   REDACTED_SENTINEL,
@@ -187,7 +187,7 @@ export function useChannelEditor() {
     try {
       await ensureCatalog()
     } catch (err) {
-      catalogError.value = errorMessage(err)
+      catalogError.value = errorDetail(err)
     } finally {
       catalogPending.value = false
     }
@@ -240,7 +240,7 @@ export function useChannelEditor() {
     } catch (err) {
       if (generation !== selectionGeneration) return
       phase.value = 'error'
-      loadError.value = errorMessage(err)
+      loadError.value = errorDetail(err)
     }
   }
 
@@ -290,7 +290,7 @@ export function useChannelEditor() {
     } catch (err) {
       if (generation !== selectionGeneration) return
       phase.value = 'error'
-      loadError.value = errorMessage(err)
+      loadError.value = errorDetail(err)
     }
   }
 
@@ -397,7 +397,7 @@ export function useChannelEditor() {
         phase: 'done',
         ok: false,
         fromSave: opts.fromSave,
-        rows: [{ id: 'validate', tone: 'fail', text: errorMessage(err) }],
+        rows: [{ id: 'validate', tone: 'fail', text: errorDetail(err) }],
         latencyMs: Date.now() - started,
       }
       return false
@@ -423,7 +423,8 @@ export function useChannelEditor() {
       }
       return { status: 'saved', outcome }
     } catch (err) {
-      return { status: 'error', message: errorMessage(err) }
+      console.warn('[F10] swallowed error at webui/src/composables/channels/useChannelEditor.ts:425', err)
+      return { status: 'error', message: errorDetail(err) }
     }
   }
 

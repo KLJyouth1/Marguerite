@@ -14,10 +14,17 @@
 //      needsAction (true when needsOnboarding or llmSource === 'missing_env')
 //
 // Unified readiness:
-//   'disconnected'  — WS down; pill red
+//   'disconnected'   — WS down; pill red
 //   'connecting'     — WS connecting; pill yellow (pulsing)
-//   'not_ready'      — WS up but gateway needs config; pill yellow (steady)
+//   'preview_only'   — WS up but only the Python preview backend is listening
+//                      (no Rust core: `/api/health` is 404); pill neutral, NOT red
+//                      and NOT green — see the probe below.
+//   'not_ready'      — WS up, core is running, but the gateway needs config; yellow
 //   'ready'          — WS up and gateway configured; pill green
+//
+// 为什么要有 'preview_only'：`/api/health` 是 Rust core 的真相来源，pyengine 网关
+// 没有这个路由。把「只有预览后端」显示成红色的「未就绪」是假故障（用户去点重启
+// 也修不好），显示成绿色则是假成功（发送会失败）。所以单独一档，如实说明。
 //
 // The composable is a thin wrapper over useRpcCall('onboarding.status') +
 // useReadinessSummary, so it reuses the same RPC path and cross-component
@@ -68,6 +75,7 @@ import {
   inject,
   onUnmounted,
   provide,
+  ref,
   watch,
   type ComputedRef,
   type Ref,
@@ -81,13 +89,23 @@ import {
 } from '@/composables/setup/useReadinessSummary'
 import { readinessRpcCallOptions } from '@/composables/chat/sessionBootstrapAdmission'
 
-export type GatewayReadiness = 'disconnected' | 'connecting' | 'not_ready' | 'ready'
+export type GatewayReadiness = 'disconnected' | 'connecting' | 'preview_only' | 'not_ready' | 'ready'
+
+/**
+ * `/api/health` 的结论：
+ * - `core`    —— 200 且回 JSON（Rust core 在跑）
+ * - `preview` —— 404（这个监听口只有 pyengine 预览后端）
+ * - `unknown` —— 探测失败/语义不明；保持原有判定，不凭猜测下结论
+ */
+export type CoreHealth = 'unknown' | 'core' | 'preview'
 
 export interface GatewayReadinessState {
   /** Unified readiness — use for conn-pill CSS class and label. */
   readiness: ComputedRef<GatewayReadiness>
   /** Whether the gateway is fully ready for chat (WS up + config done). */
   isReady: ComputedRef<boolean>
+  /** True when only the Python preview backend is listening (no Rust core). */
+  isPreviewOnly: ComputedRef<boolean>
   /** Raw onboarding.status data, if loaded. */
   status: Ref<ReadinessStatus | null>
   /** True while the readiness RPC is in flight. */
@@ -104,6 +122,37 @@ export interface GatewayReadinessState {
  */
 export const GATEWAY_READINESS_KEY = 'marguerite:gateway-readiness'
 
+/** 就绪判定的输入（纯函数入参，便于穷举分支单测）。 */
+export interface GatewayReadinessInput {
+  /** WS 传输状态。 */
+  wsState: 'disconnected' | 'connecting' | 'connected'
+  /** `/api/health` 的结论。 */
+  coreHealth: CoreHealth
+  /** onboarding.status 是否在飞。 */
+  loading: boolean
+  /** onboarding.status 是否已拿到。 */
+  hasStatus: boolean
+  /** onboarding.status 认为还需要配置。 */
+  needsAction: boolean
+}
+
+/**
+ * 统一就绪态判定。顺序即语义优先级：
+ * 传输没通 > 只有预览后端 > 首次读取未完成 > 需要配置 > 就绪。
+ *
+ * `hasStatus === false` 返回 'connecting' 而不是 'not_ready'：'not_ready' 是在
+ * **断言**用户没配置，拿不到状态时我们没有这个证据；'connecting' 只表示「还没确认」。
+ */
+export function classifyGatewayReadiness(input: GatewayReadinessInput): GatewayReadiness {
+  if (input.wsState === 'disconnected') return 'disconnected'
+  if (input.wsState === 'connecting') return 'connecting'
+  if (input.coreHealth === 'preview') return 'preview_only'
+  if (input.loading && !input.hasStatus) return 'connecting'
+  if (!input.hasStatus) return 'connecting'
+  if (input.needsAction) return 'not_ready'
+  return 'ready'
+}
+
 function createGatewayReadiness(): GatewayReadinessState {
   const rpc = useRpcStore()
 
@@ -117,28 +166,46 @@ function createGatewayReadiness(): GatewayReadinessState {
   )
   const { needsAction } = useReadinessSummary(status)
 
-  const readiness = computed<GatewayReadiness>(() => {
-    if (rpc.state === 'disconnected') return 'disconnected'
-    if (rpc.state === 'connecting') return 'connecting'
-    // WS is connected — check business readiness.
-    if (loading.value && !status.value) return 'connecting' // first fetch in flight
-    // 首次读取失败（status 仍为 null）**不得**声称 ready。
-    //
-    // 原实现直接落到 `return 'ready'`：一次失败的 onboarding.status 会让顶栏变绿、
-    // 让用户以为可以对话，直到第一轮真的失败。这与本文件开头的设计意图
-    // （"Users see green and think I can chat now — then the first turn fails"）
-    // 正好相反，属自相矛盾的漏判。
-    //
-    // 拿不到状态时返回 'connecting'（= UI 的「初始化中」）而不是 'not_ready'：
-    //   · 'not_ready' 会显示「需要配置」，那是**断言**用户没配置 —— 我们没有证据；
-    //   · 'connecting' 只表示「还没确认」，是诚实的说法。
-    // 重试由下面的 watch（loading 变化）驱动，成功后自然转绿。
-    if (!status.value) return 'connecting'
-    if (needsAction.value) return 'not_ready'
-    return 'ready'
-  })
+  const coreHealth = ref<CoreHealth>('unknown')
+
+  /**
+   * 探测 `/api/health`，把「只有 pyengine 预览后端」与「Rust core 在跑」分开。
+   *
+   * 只看状态码 + 是否 JSON：`200` 且回 JSON = core；`404` = 这个监听口没有 core。
+   * 被 SPA/代理兜底成 200 HTML 的情况一律记 unknown —— 不拿猜测当结论。
+   */
+  async function probeCoreHealth(): Promise<void> {
+    if (typeof fetch !== 'function') return
+    try {
+      const response = await fetch('/api/health', { headers: { Accept: 'application/json' } })
+      if (response.status === 404) {
+        coreHealth.value = 'preview'
+        return
+      }
+      if (!response.ok) {
+        coreHealth.value = 'unknown'
+        return
+      }
+      const body = await response.json().catch((error) => {
+        console.warn('[F10] swallowed error at webui/src/composables/useGatewayReadiness.ts:189', error)
+        return null
+      })
+      coreHealth.value = body && typeof body === 'object' ? 'core' : 'unknown'
+    } catch {
+      coreHealth.value = 'unknown'
+    }
+  }
+
+  const readiness = computed<GatewayReadiness>(() => classifyGatewayReadiness({
+    wsState: rpc.state,
+    coreHealth: coreHealth.value,
+    loading: loading.value,
+    hasStatus: Boolean(status.value),
+    needsAction: needsAction.value,
+  }))
 
   const isReady = computed(() => readiness.value === 'ready')
+  const isPreviewOnly = computed(() => readiness.value === 'preview_only')
 
   // Cross-component sync: when a save hot-applies config, invalidateReadiness()
   // fires; re-fetch so the pill transitions to green without a page reload.
@@ -163,6 +230,16 @@ function createGatewayReadiness(): GatewayReadinessState {
     { flush: 'sync' },
   )
 
+  // 连上/重连时确认「这个监听口有没有 core」。断开即清空结论，避免拿旧结论染色。
+  watch(
+    () => rpc.isConnected,
+    connected => {
+      if (connected) void probeCoreHealth()
+      else coreHealth.value = 'unknown'
+    },
+    { immediate: true },
+  )
+
   // The composable is used in App.vue which lives for the whole session;
   // stop the listener on unmount to be safe.
   onUnmounted(stopReadinessSync)
@@ -170,11 +247,13 @@ function createGatewayReadiness(): GatewayReadinessState {
   async function refresh(): Promise<void> {
     readinessPending = false
     await execute()
+    await probeCoreHealth()
   }
 
   return {
     readiness,
     isReady,
+    isPreviewOnly,
     status,
     loading,
     refresh,
@@ -199,4 +278,14 @@ export function provideGatewayReadiness(): GatewayReadinessState {
 export function useGatewayReadiness(): GatewayReadinessState {
   const provided = inject<GatewayReadinessState | null>(GATEWAY_READINESS_KEY, null)
   return provided ?? createGatewayReadiness()
+}
+
+/**
+ * 可空版本：只读共享实例，**不**在缺少 provider 时新建。
+ *
+ * 给「可能被单独挂载」的叶子组件用（组件测试、Storybook 式挂载）：没有 provider
+ * 时返回 null，调用方按「不知道」处理即可，不会去触发 RPC。
+ */
+export function useOptionalGatewayReadiness(): GatewayReadinessState | null {
+  return inject<GatewayReadinessState | null>(GATEWAY_READINESS_KEY, null)
 }

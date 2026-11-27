@@ -101,6 +101,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
+import { BROWSER_BLANK_START_URL } from '@/workbench/browserItems'
 
 const props = withDefaults(defineProps<{
   /** icon：面板标题栏里的图标按钮；rail：右边缘常驻悬浮条；menu：顶栏溢出菜单里的整行入口 */
@@ -186,7 +187,7 @@ function pickTerminal(): void {
 
 function startBrowser(): void {
   stage.value = 'browser'
-  input.value = 'https://example.com'
+  input.value = BROWSER_BLANK_START_URL
   void nextTick(() => {
     placeMenu()
     menuEl.value?.querySelector<HTMLInputElement>('input')?.focus()

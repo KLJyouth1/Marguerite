@@ -190,6 +190,8 @@
       <ComputerUseActivityCard
         v-if="computerUseEvents.length"
         :events="computerUseEvents"
+        :session-key="sessionKey || ''"
+        :auth-token="authToken"
       />
 
       <!-- 本轮小结：耗时 / 首字 / 首个工具 / 工具次数 / token / 费用 / 是否直答。
@@ -200,7 +202,7 @@
         :fallback="turnSummaryFallback"
         :session-key="sessionKey || ''"
         :since="turnStartedAt ?? null"
-        :until="message.ts ?? null"
+        :until="turnEndedAt"
         @stats="$emit('turnChangeStats', $event)"
         @reverted="$emit('turnChangesReverted', $event)"
       />
@@ -210,6 +212,15 @@
         :class="{ 'msg-ai-ending--done': showDoneBlock }"
         :data-testid="showDoneBlock ? 'done-block' : undefined"
       >
+        <p
+          v-if="message.truncated"
+          class="msg-truncated-note"
+          data-testid="msg-truncated-note"
+          role="status"
+        >
+          {{ t('chat.streamTruncated.notice') }}
+        </p>
+
         <ChatArtifactList
           v-if="message.artifacts?.length"
           :artifacts="message.artifacts"
@@ -235,7 +246,7 @@
           v-if="showReceipt"
           :session-key="sessionKey || ''"
           :since="turnStartedAt ?? null"
-          :until="message.ts ?? null"
+          :until="turnEndedAt"
           :stamp-path="verifyStampPath"
         />
       </div>
@@ -317,7 +328,7 @@
                     :key="`${member.role}:${member.provider}:${member.model}`"
                     class="msg-meta-popover__model"
                   >
-                    <span class="msg-meta-popover__model-role">{{ ensembleRole(member.role, member.label) }}</span>
+                    <span class="msg-meta-popover__model-role" :title="ensembleRole(member.role, member.label)">{{ ensembleRole(member.role, member.label) }}</span>
                     <span class="msg-meta-popover__model-name" :title="member.model">{{ member.modelShort }}</span>
                     <span class="msg-meta-popover__model-cost">{{ fmtUsd(member.costUsd) }}</span>
                   </div>
@@ -995,6 +1006,27 @@ const activityCompletionConfirmed = computed(() =>
 const activityTurnIdentity = computed(() =>
   props.message.turnKey || toolMessageIdentity.value,
 )
+
+/**
+ * 本回合的**结束**时间（epoch ms）。
+ *
+ * 不能用 `message.ts`：它是助手消息创建（回合开始）时间，拿它当 `until`
+ * 会把本轮随后发生的工具调用与产物全部裁掉，回执于是显示「回执不可用 / 未验证」，
+ * 文件更改卡也只统计到第一项。`turnMetrics.startedAt + totalMs` 才是真实收尾点；
+ * 历史轮次没有指标时退回 `message.ts`（宁可少算，不伪造）。
+ */
+const turnEndedAt = computed<string | number | null>(() => {
+  const metrics = props.message.turnMetrics
+  if (
+    metrics
+    && typeof metrics.startedAt === 'number'
+    && typeof metrics.totalMs === 'number'
+    && metrics.totalMs > 0
+  ) {
+    return metrics.startedAt + metrics.totalMs
+  }
+  return props.message.ts ?? null
+})
 const activityStateKey = computed(() => JSON.stringify([
   props.sessionKey || '',
   'assistant-activity',
@@ -1272,6 +1304,17 @@ function ensembleRole(role: string, label: string): string {
 .msg-effort-note {
   margin: 0 0 0.375rem;
   color: var(--text-dim);
+  font-size: var(--fs-xs);
+}
+
+/* 第 7 条：流被截断时的条内提示。低饱和左侧色条，不抢正文但不会被折叠隐藏。 */
+.msg-truncated-note {
+  margin: 0 0 0.5rem;
+  padding: 0.375rem 0.5rem;
+  border-left: 2px solid var(--warn);
+  border-radius: var(--radius-none) var(--radius-xs) var(--radius-xs) var(--radius-none);
+  background: color-mix(in srgb, var(--warn) 10%, transparent);
+  color: var(--text-muted);
   font-size: var(--fs-xs);
 }
 

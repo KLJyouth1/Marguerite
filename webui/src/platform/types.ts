@@ -390,6 +390,8 @@ export interface AppVersionInfo {
 
 export interface LicenseStatus {
   buildChannel: LicenseBuildChannel
+  /** 官网/账号中心基址，由桌面壳在编译期注入并在状态里回传。 */
+  siteBaseUrl?: string
   state: 'active' | 'offline_grace' | 'restricted' | 'internal_unrestricted' | 'unavailable'
   features: string[]
   kid?: string | null
@@ -405,17 +407,70 @@ export interface LicenseActivatePayload {
   inviteCode?: string
 }
 
+export interface LicenseDeviceLoginStart {
+  deviceCode: string
+  userCode: string
+  verificationUri: string
+  expiresIn: number
+  interval: number
+}
+
+export interface LicenseDeviceLoginPending {
+  state: 'pending'
+  buildChannel: LicenseBuildChannel
+  features: string[]
+  supportCommercial: 'not_integrated'
+}
+
 export interface LicenseDownloadResult {
   id: string
   contentBase64: string
 }
 
+export interface LicenseStorePlan {
+  code: string
+  name: string
+  price_minor: number
+  currency: string
+  token_quota: number
+  rpm: number
+  max_concurrency: number
+  key_limit: number
+  allowed_models: string[]
+  features: string[]
+  badge?: string | null
+  highlight: boolean
+}
+
+export interface LicenseBalance {
+  available_minor: number
+  currency: string
+}
+
+export interface LicenseStoreSnapshot {
+  plans: LicenseStorePlan[]
+  balance: LicenseBalance
+  current: { tier_id: string; name: string; plan_code?: string | null }
+  methods: Array<{ id: string; label: string; enabled: boolean; reason?: string }>
+}
+
+export interface LicenseOrderResult {
+  order: { id: string; status: string; amount_minor?: number; payable_minor?: number; balance_applied_minor?: number; currency?: string }
+  balance: LicenseBalance
+  current: { tier_id: string; name: string; plan_code?: string | null }
+}
+
 export interface PlatformLicenseApi {
   getBuildChannel?(): Promise<LicenseBuildChannel>
   getStatus(): Promise<LicenseStatus>
+  deviceStart?(): Promise<LicenseDeviceLoginStart>
+  devicePoll?(deviceCode: string): Promise<LicenseStatus | LicenseDeviceLoginPending>
   activate?(payload: LicenseActivatePayload): Promise<LicenseStatus>
   refresh?(): Promise<LicenseStatus>
   logout?(): Promise<LicenseStatus>
+  store?(): Promise<LicenseStoreSnapshot>
+  order?(planCode: string, idempotencyKey: string): Promise<LicenseOrderResult>
+  purchases?(): Promise<unknown>
   assetsList?(): Promise<unknown>
   assetDownload?(assetId: string): Promise<LicenseDownloadResult>
 }

@@ -14,6 +14,7 @@
 // 后者只在部分 RPC 响应里出现。
 import { computed, getCurrentInstance, onBeforeUnmount, ref, watch } from 'vue'
 import { notifyReadFailure } from '@/utils/readFailureNotice'
+import type { AppNotice } from '@/utils/modeNotice'
 
 export type OrchestrationPhase =
   | 'run_started'
@@ -79,6 +80,16 @@ export interface OrchestrationRun {
   synthesizing: boolean
   reply: string
   error: string
+  /**
+   * `run_started.notice`：派发决策类提示（`cost_gate` / 派生档位的人数与成本）。
+   *
+   * 为什么挂在 run 上而不是另开一条事件：这条提示解释的正是「这次开几个人」，
+   * 而首帧已经带着 `memberEstimate` / `nodeTotal`。理由与结果分居两条帧，
+   * 迟早一边改了一边没改。
+   *
+   * 缺键 = 后端没给提示（写 `null`，不是 `undefined`），渲染层据此整行不渲染。
+   */
+  notice?: AppNotice | null
 }
 
 export type OrchestrationProgressFrame = {
@@ -251,6 +262,8 @@ export function useOrchestrationRuns(sessionKey: { readonly value: string }) {
           synthesizing: false,
           reply: '',
           error: '',
+          // 派发决策提示（可能没有）：帧上没有该键就写 `null`，渲染层才有一个可判定的「没有」。
+          notice: (payload.notice as AppNotice | undefined) ?? null,
         }
         // 新的在前：最近一次编排贴近日志关注点。
         return [created, ...list].slice(0, MAX_RUNS)
@@ -260,6 +273,8 @@ export function useOrchestrationRuns(sessionKey: { readonly value: string }) {
       existing.form = str(payload.form) || existing.form
       existing.goal = str(payload.goal) || existing.goal
       existing.memberEstimate = num(payload.memberEstimate) ?? existing.memberEstimate
+      // 重放若带了 notice（例如这次才被成本闸拦下），覆盖它；不带则保留已有值。
+      if (payload.notice) existing.notice = payload.notice as AppNotice
       return list
     }
 
@@ -353,21 +368,23 @@ export function useOrchestrationRuns(sessionKey: { readonly value: string }) {
     }
 
     if (phase === 'lead_synthesizing') {
+      if (run.status !== 'running') return list
       run.synthesizing = true
       return list
     }
 
-    if (phase === 'run_completed') {
-      run.status = 'completed'
+    if (phase === 'run_completed' || phase === 'run_failed') {
+      const ok = phase === 'run_completed' && payload.ok !== false
+      run.status = ok ? 'completed' : 'failed'
+      run.error = ok ? '' : str(payload.error)
       run.synthesizing = false
       run.endedAtMs = Date.now()
-      run.reply = str(payload.reply)
+      run.reply = str(payload.reply) || run.reply
       const summaries = Array.isArray(payload.summaries) ? payload.summaries : []
       // 后端把成员摘要按顺序回传：没有单独 member_completed 的成员在这里补齐，
       // 保证「结论可见」而不是只有最终答复。
       // 终态即事实：丢失 member_completed 时成员行与工具行也必须收口 ——
       // 否则卡片头写着「已完成」，展开后成员/工具还在转圈。
-      const ok = payload.ok !== false
       run.members = run.members.map((m, i) => {
         const summary = m.summary || (typeof summaries[i] === 'string' ? (summaries[i] as string) : '')
         const status: 'ok' | 'error' = ok ? 'ok' : 'error'
@@ -375,27 +392,14 @@ export function useOrchestrationRuns(sessionKey: { readonly value: string }) {
           ...m,
           summary,
           status: m.status === 'running' ? status : m.status,
-          elapsedMs: m.elapsedMs ?? Math.max(0, Date.now() - m.startedAtMs),
+          // 不再用本地时差补算：终态缺 `elapsedMs` 就留 `null`，由渲染层写「—」。
+          // 后端已在收口时给未上报的成员补一条 member_completed（契约 §4），
+          // 这里再补一个数就是编造。
           tools: m.tools.map(t =>
             t.status === 'running' ? { ...t, status } : t,
           ),
         }
       })
-      return list
-    }
-
-    if (phase === 'run_failed') {
-      run.status = 'failed'
-      run.synthesizing = false
-      run.endedAtMs = Date.now()
-      run.error = str(payload.error)
-      // 仍在运行的成员/工具一律判失败（已成功的保留原状态），避免整体失败时局部还在转圈。
-      run.members = run.members.map(m => ({
-        ...m,
-        status: m.status === 'running' ? 'error' : m.status,
-        elapsedMs: m.elapsedMs ?? Math.max(0, Date.now() - m.startedAtMs),
-        tools: m.tools.map(t => (t.status === 'running' ? { ...t, status: 'error' as const } : t)),
-      }))
       return list
     }
 
@@ -439,21 +443,19 @@ export function useOrchestrationRuns(sessionKey: { readonly value: string }) {
    * 对账发现服务端**完全没有**这个 run 的任何记录（网关重启 / 后台任务被 kill）：
    * 如实收口为失败，而不是让卡片无限转圈。仅在覆盖窗口确实包含该 run 的起点时调用。
    */
-  function markRunLost(runId: string, error: string) {
-    const run = runs.value.find(r => r.runId === runId)
-    if (!run || run.status !== 'running') return
-    run.status = 'failed'
-    run.synthesizing = false
-    run.endedAtMs = Date.now()
-    run.error = error
-    run.members = run.members.map(m => ({
-      ...m,
-      status: m.status === 'running' ? 'error' : m.status,
-      elapsedMs: m.elapsedMs ?? Math.max(0, Date.now() - m.startedAtMs),
-      tools: m.tools.map(t => (t.status === 'running' ? { ...t, status: 'error' as const } : t)),
+  function markRunLost(runId: string, error: string, sourceSession = sessionKey.value) {
+    const list = sourceSession === sessionKey.value ? runs.value : sessionRuns.get(sourceSession)
+    const run = list?.find(run => run.runId === runId && run.status === 'running')
+    if (!run) return
+    // 丢失记录只有本地观察时长；正常后端终态仍只认上报的耗时。
+    run.members = run.members.map(member => ({
+      ...member,
+      elapsedMs: member.elapsedMs ?? Math.max(0, Date.now() - member.startedAtMs),
     }))
-    runs.value = [...runs.value]
-    sessionRuns.set(sessionKey.value, runs.value)
+    handleFrame({
+      payload: { kind: 'orchestration', phase: 'run_failed', runId, ok: false, error },
+      meta: { session: sourceSession },
+    })
   }
 
   const activeCount = computed(() => runs.value.filter(r => r.status === 'running').length)

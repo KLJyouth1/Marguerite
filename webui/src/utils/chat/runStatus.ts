@@ -17,6 +17,9 @@ export const CANONICAL_RUN_STATUS_VALUES = [
   'failed',
   'timeout',
   'cancelled',
+  // `partial`：回合跑完但没有完整交付（turn_attempts 真实落库状态）。
+  // 不收录它就会被折成 idle，等于把「没做完」说成「什么都没发生」。
+  'partial',
   'idle',
 ] as const
 

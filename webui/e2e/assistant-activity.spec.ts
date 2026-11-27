@@ -468,7 +468,11 @@ test.describe('Live assistant activity lifecycle', () => {
     await expect(liveActivity.getByText('Inspected files', { exact: true })).toHaveCount(1)
     lifecycle.emit('session.event.text_delta', { text: 'Draft candidate.' })
 
-    const answerCandidate = page.locator('.live-answer-candidate')
+    // 真实锚点是 ChatView.vue 的 `<div v-if="liveAnswerPart" class="live-answer">`。
+    // 旧选择子 `.live-answer-candidate` 在 src 里根本不存在（全仓只有 `.live-answer`）：
+    // toHaveText 永远等不到元素，而下面那条 toHaveCount(0) 则**恒真**——
+    // 「草稿被收回活动区」这条契约实际上从未被校验过。
+    const answerCandidate = page.locator('.live-answer')
     await expect(answerCandidate).toHaveText('Draft candidate.')
     await expect(liveActivity.getByText('Draft candidate.', { exact: true })).toHaveCount(0)
     await expect(liveStatus).toHaveText('Writing the answer')

@@ -6,8 +6,10 @@ import {
 import { useRpcStore } from '@/stores/rpc'
 import type { RpcCallOptions } from '@/lib/rpc'
 import type {
+  RawSessionFailure,
   RawSessionItem,
   RawSessionListEntry,
+  RawSessionLive,
   RawSessionTask,
   SessionEventPayload,
   SessionsListResponse,
@@ -84,6 +86,22 @@ export interface SessionItem {
   reasoningEffort?: string | null
   /** 会话级上下文长度；null/缺省 = 继承全局模型配置 */
   contextWindow?: number | null
+  /**
+   * 最近一次回合的开始时间（毫秒）。null = 未知（老网关或尚无回合），
+   * 不能折算成 0（0 会被格式化成 1970 年）。
+   */
+  startedAtMs?: number | null
+  /** 最近一次回合的结束时间（毫秒）；null = 未收口 / 未知 */
+  finishedAtMs?: number | null
+  /** 最近一次失败的归因；null = 没有失败（或后端未下发） */
+  failure?: RawSessionFailure | null
+  /**
+   * 会话级实时投影（当前阶段/工具/step/静默秒数）。
+   * null = 本进程没有观测到该会话的任何事件 —— 这是「未知」，不是空闲。
+   */
+  live?: RawSessionLive | null
+  /** 是否有回合尝试记录（false = 只有运行集合结论，没有历史起止） */
+  attemptKnown?: boolean
   contractGaps: string[]
   raw: RawSessionItem
 }
@@ -172,7 +190,7 @@ function terminalRunStatus(row: RawSessionItem): string {
   const lastTask = row.last_task || row.lastTask || null
   const rawStatus = lastTask?.status || row.terminal_status || row.terminalStatus || ''
   const status = normalizeRunStatus(rawStatus)
-  return ['failed', 'timeout', 'cancelled', 'interrupted'].includes(status) ? status : ''
+  return ['failed', 'timeout', 'cancelled', 'interrupted', 'partial'].includes(status) ? status : ''
 }
 
 export function sessionRunStatus(row: RawSessionItem): string {
@@ -187,7 +205,8 @@ export function sessionRunStatus(row: RawSessionItem): string {
 }
 
 export function sessionVisualStatus(row: Pick<SessionItem, 'status' | 'runStatus'>): string {
-  if (row.runStatus === 'failed' || row.runStatus === 'timeout') return row.runStatus
+  // partial 是「跑了但没交付完」，按失败同档呈现；折成 idle 会让它在侧栏消失。
+  if (row.runStatus === 'failed' || row.runStatus === 'timeout' || row.runStatus === 'partial') return row.runStatus === 'partial' ? 'failed' : row.runStatus
   if (row.runStatus === 'cancelled' || row.runStatus === 'interrupted') return 'killed'
   // approval_pending 是活跃态（等待用户批准），侧栏按运行中呈现；收口前它被
   // 折成 idle，与 useChatRunStatus 的词表分叉（F-06）。
@@ -419,8 +438,51 @@ export function normalizeSessionItem(item: unknown): SessionItem | null {
     parentSessionKey: String(raw.parentSessionKey || raw.parent_session_key || ''),
     reasoningEffort,
     contextWindow,
+    startedAtMs: timestampValue(raw.startedAtMs) ?? timestampValue(raw.started_at_ms),
+    finishedAtMs: timestampValue(raw.finishedAtMs) ?? timestampValue(raw.finished_at_ms),
+    failure: normalizeFailure(raw.failure),
+    live: normalizeLive(raw.live),
+    attemptKnown: raw.attemptKnown === true,
     contractGaps: Array.from(new Set(gaps)),
     raw,
+  }
+}
+
+/** 失败归因归一：缺 message 的失败也保留 code/class，绝不吞成「无失败」。 */
+function normalizeFailure(raw: unknown): RawSessionFailure | null {
+  if (!raw || typeof raw !== 'object') return null
+  const row = raw as Record<string, unknown>
+  const code = textValue(row.code)
+  const cls = textValue(row.class)
+  const message = textValue(row.message)
+  const atMs = timestampValue(row.atMs)
+  if (!code && !cls && !message) return null
+  return { code: code || null, class: cls || null, message: message || null, atMs }
+}
+
+/** 实时投影归一：`known !== true` 一律视为未知（返回 null），不补默认 0。 */
+function normalizeLive(raw: unknown): RawSessionLive | null {
+  if (!raw || typeof raw !== 'object') return null
+  const row = raw as Record<string, unknown>
+  if (row.known !== true) return null
+  const num = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : null)
+  const str = (value: unknown) => textValue(value) || null
+  return {
+    known: true,
+    lastEventAtMs: num(row.lastEventAtMs),
+    lastKind: str(row.lastKind),
+    currentTool: str(row.currentTool),
+    step: num(row.step),
+    stepsTotal: num(row.stepsTotal),
+    percent: num(row.percent),
+    phase: str(row.phase),
+    detail: str(row.detail),
+    silenceSeconds: num(row.silenceSeconds),
+    running: row.running === true,
+    terminal: str(row.terminal),
+    terminalMessage: str(row.terminalMessage),
+    terminalAtMs: num(row.terminalAtMs),
+    terminalStatus: str(row.terminalStatus),
   }
 }
 
@@ -458,6 +520,91 @@ export interface SessionLedgerEntry {
   depth: number
   /** Resolved parent title for subagent rows; empty for root rows. */
   parentTitle: string
+  /**
+   * 分组归属（任务总览按项目/目录分组时下发）。仅用于渲染分组标题，
+   * 不改变会话本身的任何字段。
+   */
+  group?: LedgerGroupMeta | null
+}
+
+/** 任务总览的分组标题元信息。 */
+export interface LedgerGroupMeta {
+  /** 稳定键：`project:<id>` / `dir:<path>` / `unassigned` */
+  id: string
+  title: string
+  /** 副标题：目录路径；未归属时为空 */
+  path: string
+  /** 分组内任务数（含子代理行） */
+  count: number
+  /** 未注册到项目表、但有目录的会话 */
+  unregistered?: boolean
+}
+
+/**
+ * 按项目 / 目录分桶，再在桶内复用 [`arrangeSessionLedger`] 保留父子缩进。
+ *
+ * 分桶口径（与侧栏一致）：会话的**主目录** `projectPaths[0]` 落桶；
+ * - 命中 `workspaces.json` 的项目 → 按项目名分组，顺序沿用传入顺序（已按 pin/最近排序）；
+ * - 有目录但未注册 → 按目录单独成组（`unregistered`）；
+ * - 没有任何目录 → 末尾「未归属目录」组。
+ *
+ * 空项目不展示：任务总览回答的是「现在有哪些任务在跑」，不是项目管理页。
+ */
+export function arrangeSessionLedgerByProject(
+  items: SessionItem[],
+  projects: Array<{ id: string; name: string; path: string }>,
+): SessionLedgerEntry[] {
+  const normalize = (path: string) => path.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
+  const projectByPath = new Map<string, { id: string; name: string; path: string }>()
+  for (const project of projects) {
+    const key = normalize(project.path)
+    if (key && !projectByPath.has(key)) projectByPath.set(key, project)
+  }
+  const buckets = new Map<string, { meta: LedgerGroupMeta; items: SessionItem[] }>()
+  for (const item of items) {
+    const primary = (item.projectPaths || [])[0] || ''
+    const key = normalize(primary)
+    if (!key) {
+      const bucket = buckets.get('unassigned')
+        || { meta: { id: 'unassigned', title: '', path: '', count: 0 }, items: [] }
+      bucket.items.push(item)
+      buckets.set('unassigned', bucket)
+      continue
+    }
+    const project = projectByPath.get(key)
+    const id = project ? `project:${project.id}` : `dir:${key}`
+    const bucket = buckets.get(id) || {
+      meta: {
+        id,
+        // 未注册目录用末级目录名做标题：否则四个不同目录全叫「未注册目录」，
+        // 分组标题本身失去区分度（路径仍完整显示在副标题里）。
+        // 用原始大小写（primary），不要用归一化后的 key，否则会显示成小写目录名。
+        title: project?.name || primary.replace(/[\\/]+$/, '').split(/[\\/]/).filter(Boolean).pop() || '',
+        path: project?.path || primary,
+        count: 0,
+        unregistered: !project,
+      },
+      items: [],
+    }
+    bucket.items.push(item)
+    buckets.set(id, bucket)
+  }
+  const projectOrder = projects
+    .map(project => `project:${project.id}`)
+    .filter(id => buckets.has(id))
+  const extraDirs = Array.from(buckets.keys())
+    .filter(id => id.startsWith('dir:'))
+    .sort((a, b) => (buckets.get(b)!.items.length - buckets.get(a)!.items.length))
+  const order = [...projectOrder, ...extraDirs, ...(buckets.has('unassigned') ? ['unassigned'] : [])]
+  const entries: SessionLedgerEntry[] = []
+  for (const id of order) {
+    const bucket = buckets.get(id)!
+    const meta = { ...bucket.meta, count: bucket.items.length }
+    for (const entry of arrangeSessionLedger(bucket.items)) {
+      entries.push({ ...entry, group: meta })
+    }
+  }
+  return entries
 }
 
 /**
@@ -996,6 +1143,9 @@ export function useSessions(readCallOptions?: RpcCallOptions) {
       'task.timeout': 'timeout',
       'task.succeeded': 'idle',
       'task.abandoned': 'interrupted',
+      // R1：预算耗尽（步数/墙钟/token 上限触发的中止）。复用已有的可渲染状态
+      // `interrupted`，不新造 UI 词汇；专属的预算态留给 B3 统一执行契约。
+      'task.budget_exhausted': 'interrupted',
     }
     const status = explicit || eventStatus[event] || ''
     if (!status) return false

@@ -242,6 +242,18 @@ export function countDiffLines(diff: string): { added: number, removed: number }
 
 export type ComputerUseApproval = 'approved' | 'pending' | 'denied'
 
+/** 电脑操控截图的像素级证据（来自 tool_result metadata；缺失即不渲染）。 */
+export interface ComputerUseScreenshot {
+  /** 截图绝对路径（core `screenshot.path`） */
+  path: string
+  /** 与上一帧的可视像素变化比例；core 只在有上一帧时给出 */
+  changedRatio: number | null
+  /** 变化包围盒 `x0,y0,x1,y1`（core 帧差缩略图坐标，宽 320） */
+  bbox: [number, number, number, number] | null
+  /** 与上一帧逐字节相同 */
+  unchanged: boolean
+}
+
 export interface ComputerUseEvent {
   id: string
   /** 动作（click / type / key …）；缺失为空串 */
@@ -253,6 +265,60 @@ export interface ComputerUseEvent {
   /** 审批状态；缺失为 null */
   approval: ComputerUseApproval | null
   note: string
+  /** 截图证据；没有截图的调用为 undefined */
+  screenshot?: ComputerUseScreenshot
+}
+
+/** 帧差缩略图宽度（core `frame_diff::thumb_from_png(..., 320)` 固定值）。 */
+export const COMPUTER_USE_FRAME_THUMB_WIDTH = 320
+
+/**
+ * 从截图结果文本兜底解析证据。
+ *
+ * 为什么需要：tool_result 的 metadata 在实时折叠与历史回放里有两条链路，
+ * 任一处丢字段都会让监管卡看不到截图；而「截图已保存」与「像素比对」这段
+ * 文本由 core 直接写进 result，两条链路都原样携带。metadata 优先，文本兜底。
+ */
+export function screenshotFromResultText(text: string): ComputerUseScreenshot | null {
+  if (!text) return null
+  const pathMatch = text.match(/截图已保存[：:]\s*(.+?\.(?:png|jpe?g|webp))/i)
+  if (!pathMatch) return null
+  const bboxMatch = text.match(/区域\s*\d+x\d+\s*像素\s*\[(\d+),(\d+)\s*-\s*(\d+),(\d+)\)/)
+  const bbox = bboxMatch
+    ? ([Number(bboxMatch[1]), Number(bboxMatch[2]), Number(bboxMatch[3]), Number(bboxMatch[4])] as [number, number, number, number])
+    : null
+  const ratioMatch = text.match(/变化\s+([\d.]+)%/)
+  let changedRatio: number | null = ratioMatch ? Number(ratioMatch[1]) / 100 : null
+  if (changedRatio === null && text.includes('画面无可感知变化')) changedRatio = 0
+  if (changedRatio !== null && !Number.isFinite(changedRatio)) changedRatio = null
+  return {
+    path: pathMatch[1].trim(),
+    changedRatio,
+    bbox,
+    unchanged: text.includes('unchanged=true') || text.includes('与上一帧逐字节相同'),
+  }
+}
+
+function screenshotFromMetadata(metadata: unknown): ComputerUseScreenshot | null {
+  if (!metadata || typeof metadata !== 'object') return null
+  const m = metadata as Record<string, unknown>
+  const path = typeof m['screenshot.path'] === 'string' ? String(m['screenshot.path']).trim() : ''
+  if (!path) return null
+  const ratioRaw = Number(m['screenshot.pixel_changed_ratio'])
+  const changedRatio = Number.isFinite(ratioRaw) ? ratioRaw : null
+  let bbox: [number, number, number, number] | null = null
+  if (typeof m['screenshot.pixel_bbox'] === 'string') {
+    const parts = String(m['screenshot.pixel_bbox']).split(',').map(Number)
+    if (parts.length === 4 && parts.every(Number.isFinite)) {
+      bbox = [parts[0], parts[1], parts[2], parts[3]]
+    }
+  }
+  return {
+    path,
+    changedRatio,
+    bbox,
+    unchanged: String(m['screenshot.unchanged']) === 'true',
+  }
 }
 
 function parseJsonRecord(raw: unknown): Record<string, unknown> | null {
@@ -344,7 +410,14 @@ export function computerUseEventsFromToolCalls(calls: ChatToolCall[] | undefined
       // payload 里的同名字段可能是工具自己回显的旧值。
       event = { ...event, approval: fromCall }
     }
-    out.push({ ...event, id: key })
+    out.push({ ...event, id: key, ...(screenshotOf(call) || {}) })
   }
   return out
+}
+
+/** 事件级截图证据：metadata 优先，结果文本兜底（两条链路都在才算稳）。 */
+function screenshotOf(call: ChatToolCall): { screenshot?: ComputerUseScreenshot } {
+  const shot = screenshotFromMetadata(call.metadata)
+    || screenshotFromResultText(typeof call.result === 'string' ? call.result : '')
+  return shot ? { screenshot: shot } : {}
 }

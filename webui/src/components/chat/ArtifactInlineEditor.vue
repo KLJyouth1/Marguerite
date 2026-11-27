@@ -366,8 +366,8 @@ onBeforeUnmount(stopResize)
   transition: background var(--dur-fast, 120ms) var(--ease-standard), color var(--dur-fast, 120ms) var(--ease-standard);
 }
 .aie__outline-item:hover { background: var(--bg-hover); color: var(--text); }
-.aie__outline-item--lv2 { padding-left: 18px; }
-.aie__outline-item--lv3 { padding-left: 30px; }
+.aie__outline-item--lv2 { padding-left: var(--sp-4); }
+.aie__outline-item--lv3 { padding-left: var(--sp-6); }
 .aie__outline-item--lv4 { padding-left: 42px; color: var(--text-dim); }
 .aie__outline-empty { font-size: var(--fs-2xs); color: var(--text-dim); padding: 8px 10px; }
 

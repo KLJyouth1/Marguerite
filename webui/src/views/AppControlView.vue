@@ -369,7 +369,7 @@ watch(() => route.fullPath, () => window.setTimeout(refresh, 260))
   color: var(--text-dim);
 }
 .ac-panel__title--spaced {
-  margin-top: 18px;
+  margin-top: var(--sp-4);
 }
 .ac-input {
   flex: 1;

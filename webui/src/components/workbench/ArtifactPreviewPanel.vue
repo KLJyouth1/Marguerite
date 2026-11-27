@@ -681,7 +681,7 @@ defineExpose({
 
   .artifact-preview__markdown,
   .artifact-preview__text {
-    padding: 18px 16px 48px;
+    padding: var(--sp-4) 16px 48px;
   }
 }
 </style>

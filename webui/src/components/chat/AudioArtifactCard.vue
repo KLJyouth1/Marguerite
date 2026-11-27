@@ -4,7 +4,7 @@
       <Icon name="music" :size="22" />
     </span>
     <span class="msg-audio-card__info">
-      <span class="msg-audio-card__name">{{ artifactFileTitle(artifact) }}</span>
+      <span class="msg-audio-card__name" :title="artifactFileTitle(artifact)">{{ artifactFileTitle(artifact) }}</span>
       <span class="msg-audio-card__meta">{{ artifactFileSubtitle(artifact) }}</span>
       <span v-if="state === 'error'" class="msg-audio-card__status" role="status">
         {{ t('chat.audioLoadFailed') }}

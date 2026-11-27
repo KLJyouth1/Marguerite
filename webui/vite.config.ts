@@ -84,7 +84,17 @@ export default defineConfig(async ({ command }) => {
           },
         },
         // RpcClient connects to ws://<host>/ws for the live chat/event stream.
-        '/ws': { target: gatewayTarget, ws: true, changeOrigin: true },
+        // 与 `/api` 同理必须剥掉 Origin：网关的跨端口白名单只放行 `localhost`
+        // 主机名，用 IP 字面量（http://127.0.0.1:5173）打开 dev 时握手会被 403，
+        // 表现成「全部 RPC 超时 + 永远 DISCONNECTED」（2026-11-17 真机复现）。
+        '/ws': {
+          target: gatewayTarget,
+          ws: true,
+          changeOrigin: true,
+          configure: (proxy) => {
+            proxy.on('proxyReqWs', (proxyReq) => proxyReq.removeHeader('origin'))
+          },
+        },
         // Backend-owned static assets (brand mark, share-export images, …) that the
         // app loads from `${base}/static/*`. Scope to /control/static ONLY — the
         // bare /control prefix is the SPA router base and must stay with Vite, or
@@ -138,8 +148,11 @@ export default defineConfig(async ({ command }) => {
       // exceeds Vitest's 5s default on a loaded machine, and a timeout there is
       // never a real defect — just a slow worker. Raise the ceiling so CI reports
       // genuine failures instead of scheduling noise. Tests that hang for real
-      // still fail, just 15s later.
-      testTimeout: 15000,
+      // still fail, just 30s later.
+      // 2026-11-16 measured: 15s was still hit intermittently (ChannelsView /
+      // SettingsDialog mounts timing out at exactly 15000ms, ~115s suite total).
+      testTimeout: 30000,
+      hookTimeout: 30000,
     },
   }
 })

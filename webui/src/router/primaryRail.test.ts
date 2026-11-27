@@ -19,14 +19,31 @@ import {
  *
  * 三条硬约束：
  *   1. 路由/页面数量**不增加** —— 计数锁成基线，新增即红；
- *   2. 左栏常驻入口 ≤ 5（新建任务 + 3 条路由 + 设置）；
+ *   2. 左栏常驻入口 ≤ 6（新建任务 + 4 条路由 + 设置）；
  *   3. 撤下左栏的入口**全部**在设置分区里真实可达（不许只删链接）。
  */
 describe('route baseline (no new pages)', () => {
-  // 基线（2026-11-03 实测）：sharedRoutes 54 + webRoutes 2 + desktopRoutes 3 = 59
-  // 条路由记录（含重定向，不含 index.ts 里的 4 条直觉 URL 重定向与 catch-all）。
-  // 能力包与设置分区都**只复用既有路由**，因此这个数字必须原地不动。
-  const ROUTE_RECORD_BASELINE = 59
+  // 基线：sharedRoutes 52 + webRoutes 4 + desktopRoutes 3 = 59 条路由记录
+  // （含重定向，不含 index.ts 里的 4 条直觉 URL 重定向与 catch-all）。
+  // 能力包与设置分区都**只复用既有路由**，因此这个数字只许随「页面下线」变小。
+  //
+  // reason: 删除 `/formation`（原 sharedRoutes 里的 `name: 'formation'` 记录）。
+  //   b6ab2b6 把编队实验室从独立深链改成聊天页内嵌 —— 同一提交在 App.vue 新增
+  //   `const FormationDock = defineAsyncComponent(... 'FormationDock.vue')` 与模板
+  //   `<FormationDock v-if="isChatRoute" />`，能力由 dock 承接而非丢失；
+  //   该提交后 `webui/src` 内已无 `/formation` 路由引用（`git log -S'formation'`
+  //   仅命中 dock 的消费方），`features/formation` 仍被 App.vue 消费。
+  //   判定依据：删路由与加 dock 同提交 = 代码层面的交代，非合并丢行。
+  //   旁证：`scripts/page-budget.json` 的 `/formation` 条目同步移除（check-page-budget
+  //   此前已对它打 INFO「已不存在，可从 baseline 移除」）。
+  // changedAt: 2026-11-14（新增 /market 路由记录；基线 58 → 59）
+  // changedAt: 2026-11-16（新增 /studio 与 /design 两条路由记录；基线 59 → 61）
+  //   /studio = 制片台（导演台/画布/工作流/资产）；/design = 设计稿画布。
+  //   两条路由都在路由表里可达（`knownPaths` 断言仍绿），不是意图外的复制页。
+  // changedAt: 2026-11-25（新增 /riftstrike 一条路由记录；基线 61 → 62）
+  //   /riftstrike = 裂隙行动桌面内嵌入口（网关同源托管 + iframe），同时登记到
+  //   设置 → 资源库 → 实验室，左栏主 rail 直达；不是意图外的复制页。
+  const ROUTE_RECORD_BASELINE = 62
 
   it('keeps the route-record count at the frozen baseline', () => {
     const total = sharedRoutes.length + webRoutes.length + desktopRoutes.length
@@ -49,13 +66,19 @@ describe('route baseline (no new pages)', () => {
 })
 
 describe('sidebar permanent entries', () => {
-  it('renders at most five permanent entries', () => {
-    // 新建任务按钮 + primaryRail 3 条 + 设置 = 常驻入口总数。
+  it('renders at most six permanent entries', () => {
+    // 新建任务按钮 + primaryRail 4 条 + 设置 = 常驻入口总数。
     expect(getPrimaryRail().length + 2).toBeLessThanOrEqual(PRIMARY_SIDEBAR_ENTRY_LIMIT)
   })
 
-  it('pins exactly sessions / task / artifacts on the rail', () => {
-    expect(getPrimaryRail().map(item => item.path)).toEqual([...PRIMARY_RAIL_PATHS])
+  it('pins exactly sessions / task / artifacts / market on the rail', () => {
+    expect(getPrimaryRail().map(item => item.path)).toEqual([
+      '/sessions',
+      '/task',
+      '/artifacts',
+      '/market',
+    ])
+    expect([...PRIMARY_RAIL_PATHS]).toEqual(['/sessions', '/task', '/artifacts', '/market'])
   })
 
   it('no longer renders collapsible capability groups in the rail', () => {
@@ -64,7 +87,9 @@ describe('sidebar permanent entries', () => {
       group.items.map(item => item.path),
     )
     expect(groupedPaths.length).toBeGreaterThan(0)
-    for (const path of groupedPaths) {
+    // /market 是唯一有意重叠：它既常驻左栏，也保留 Settings 分组行供命令面板检索。
+    const groupedWithoutRailPinnedMarket = groupedPaths.filter(path => path !== '/market')
+    for (const path of groupedWithoutRailPinnedMarket) {
       expect(PRIMARY_RAIL_PATHS as readonly string[]).not.toContain(path)
     }
   })
@@ -76,6 +101,12 @@ describe('no functionality was lost by removing rail entries', () => {
   )
   const destinations = new Set(destinationPaths())
   // 左栏仍然直接承载的路径（以及对话与设置两个非路由入口）。
+  //
+  // 2026-11-19 修正：/studio 与 /design 此前被列在这里、注释声称「主 rail 直接承载」，
+  // 但 getPrimaryRail() 实际只返回 PRIMARY_RAIL_PATHS 四条，根本不含它们 —— 这是一处
+  // 假绿：路由存在却既不在左栏、也不在设置分区，用户「看不到导演台/画布/工作流」。
+  // 现已把两条登记进 settingsDestinations 的 workspace 分区（真正可达），故从本
+  // 白名单移除；它们由 destinations 覆盖，不再需要 stillOnRail 兜底。
   const stillOnRail = new Set<string>([
     ...PRIMARY_RAIL_PATHS,
     '/chat',

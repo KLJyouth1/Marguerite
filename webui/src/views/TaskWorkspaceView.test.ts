@@ -94,3 +94,52 @@ describe('TaskWorkspaceView artifact opening', () => {
     expect(h.toast).toHaveBeenCalledWith(expect.stringContaining('artifact missing'), { tone: 'danger' })
   })
 })
+
+describe('TaskWorkspaceView plan ops honesty', () => {
+  function findButton(el: HTMLElement, label: string): HTMLButtonElement {
+    const button = Array.from(el.querySelectorAll('button')).find(node => node.textContent?.trim() === label)
+    if (!button) throw new Error(`button not found: ${label}`)
+    return button as HTMLButtonElement
+  }
+
+  function typeInto(el: HTMLElement, ariaLabel: string, value: string) {
+    const input = el.querySelector<HTMLInputElement>(`input[aria-label="${ariaLabel}"]`)
+    if (!input) throw new Error(`input not found: ${ariaLabel}`)
+    input.value = value
+    input.dispatchEvent(new Event('input'))
+  }
+
+  it('plans.checklist 回 {error} 时标为失败，不再按成功格式展示', async () => {
+    h.call.mockResolvedValue({ error: '运行不存在' })
+    const el = document.createElement('div')
+    document.body.appendChild(el)
+    app = createApp(TaskWorkspaceView)
+    app.use(i18n)
+    app.mount(el)
+    await nextTick()
+
+    typeInto(el, 'plans.checklist', 'run-missing')
+    await nextTick()
+    findButton(el, 'plans.checklist').click()
+    await flush()
+
+    expect(el.querySelector('.task-ops__result')?.textContent?.trim().startsWith('plans.checklist 失败：')).toBe(true)
+  })
+
+  it('plans.analyze 回 ok:false 时标为失败', async () => {
+    h.call.mockResolvedValue({ ok: false, error: { code: 'plan.not_found', message: '运行不存在' } })
+    const el = document.createElement('div')
+    document.body.appendChild(el)
+    app = createApp(TaskWorkspaceView)
+    app.use(i18n)
+    app.mount(el)
+    await nextTick()
+
+    typeInto(el, 'plans.analyze', 'write a plan')
+    await nextTick()
+    findButton(el, 'plans.analyze').click()
+    await flush()
+
+    expect(el.querySelector('.task-ops__result')?.textContent?.trim().startsWith('plans.analyze 失败：')).toBe(true)
+  })
+})

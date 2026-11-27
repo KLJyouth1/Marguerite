@@ -3,8 +3,12 @@ import { computed, onMounted, ref, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useRequest } from '@/composables/useRequest'
-import MargheritaCrest from '@/components/splash/MargheritaCrest.vue'
+import { staticAssetUrl } from '@/utils/staticAsset'
 import { markSplashRanThisBoot, markSplashSeen } from '@/components/boot/bootSequence'
+
+// 品牌母版：量子粒子标 + 横排字标。只缩放，不重绘、不改色。
+const splashMarkUrl = staticAssetUrl('brand/quantum/quantum-medium-dark-256.png')
+const splashWordmarkUrl = staticAssetUrl('brand/marguerite-logo-horizontal-dark.svg')
 
 const router = useRouter()
 const { t } = useI18n()
@@ -274,7 +278,7 @@ onBeforeUnmount(() => {
       loop
       playsinline
       preload="auto"
-      :style="{ opacity: bgOpacity, filter: `blur(${bgBlur}px)` }"
+      :style="{ opacity: bgOpacity, filter: `blur(${bgBlur}px) saturate(.62) hue-rotate(105deg) brightness(.70)` }"
       @loadeddata="onVideoReady"
       @canplay="onVideoReady"
       @error="onVideoError"
@@ -335,7 +339,7 @@ onBeforeUnmount(() => {
     <!-- HUD: top-right -->
     <div class="hud hud-tr">
       <div class="hud-time">{{ nowTime }}</div>
-      <div class="hud-bpm">150 BPM</div>
+      <div class="hud-bpm">LOCAL CORE</div>
       <div class="hud-progress">
         <div class="hud-progress-bar" :style="{ width: progress + '%' }"></div>
       </div>
@@ -346,24 +350,21 @@ onBeforeUnmount(() => {
       <div class="hud-lr">
         <span>L</span><div class="lr-bar"></div><div class="lr-bar"></div><span>R</span>
       </div>
-      <div class="hud-sessions">SESSIONS 03</div>
+      <div class="hud-sessions">SIX AGENTS · ONE CORE</div>
     </div>
 
     <!-- HUD: bottom-right -->
     <div class="hud hud-br">
-      <div class="hud-dolby">DOLBY ATMOS · BINAURAL</div>
-      <div class="hud-flight">ALT 00515 · V 6.8 M/S</div>
+      <div class="hud-dolby">LOCAL-FIRST RUNTIME</div>
+      <div class="hud-flight">RUST CORE · SIX AGENTS</div>
     </div>
 
     <!-- Center: 徽记 + 字幕。
-         2026-10-22 第二轮（需求「字幕背景要改变」）：
-         原来字幕直接压在视频上，`text-shadow` 只在纯色底上够用；视频一旦真的开始
-         播放（HEVC 已转 H.264 修复），亮场景会让白字完全糊掉。现在给字幕一个
-         **独立的承载层**：极窄的内衬底 + 上下渐隐边 + 细描边，保证任何画面下都可读，
-         同时不挡住视频（承载层只有字幕那么宽，不是整块蒙版）。 -->
+         品牌母版直接落在星野上，不再套圆角承载板；可读性由整屏上下渐变压暗
+         和字幕自身的轻微文字阴影保证。 -->
     <div class="splash-center" :style="{ opacity: logoOpacity }">
-      <MargheritaCrest class="splash-crest" :size="92" />
-      <div class="splash-logo">MARGUERITE</div>
+      <img class="splash-mark" :src="splashMarkUrl" alt="" aria-hidden="true" />
+      <img class="splash-wordmark" :src="splashWordmarkUrl" alt="Marguerite" width="300" height="70" />
       <div class="splash-tagline">{{ t('splashPage.tagline') }}</div>
       <div class="splash-input" :style="{ opacity: inputOpacity }">
         {{ t('splashPage.inputHint') }}
@@ -386,7 +387,13 @@ onBeforeUnmount(() => {
 .splash-root {
   position: fixed;
   inset: 0;
-  background: var(--bg-surface);
+  /* 启动页是品牌舞台，固定墨色底，避免浅色主题下视频/字标失去对比。 */
+  --bg-surface: var(--brand-ink);
+  --bg: var(--brand-ink);
+  --text: var(--brand-mark-fg);
+  --text-muted: color-mix(in srgb, var(--brand-mark-fg) 72%, transparent);
+  --text-dim: color-mix(in srgb, var(--brand-mark-fg) 55%, transparent);
+  background: var(--brand-ink);
   overflow: hidden;
   cursor: pointer;
   font-family: 'JetBrains Mono', 'SF Mono', Consolas, monospace;
@@ -541,60 +548,52 @@ onBeforeUnmount(() => {
   transform: translate(-50%, -50%);
   text-align: center;
   z-index: 3;
-  /* 字幕承载层（需求「字幕背景要改变」）。
-     视频真的开始播放后，亮场景会让纯白字彻底糊掉 —— text-shadow 只能救纯色底。
-     这里用**窄内衬 + 上下渐隐**：底衬只包住字幕本身（不是整屏蒙版，视频仍完整可见），
-     两侧羽化到透明，看起来像一条压在画面上的光带而不是一块灰色标签。 */
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 34px 76px 30px;
-  /* 用 token，不带 px 兜底 —— radius 守卫把 `var(--x, 24px)` 的兜底值判为
-     硬编码（它对，兜底值就是第二份真源）。该 token 由 base.css 定义，必定存在。 */
-  border-radius: var(--radius-xl);
-  background:
-    radial-gradient(
-      120% 140% at 50% 45%,
-      color-mix(in srgb, var(--bg-surface) 62%, transparent) 0%,
-      color-mix(in srgb, var(--bg-surface) 34%, transparent) 45%,
-      transparent 78%
-    );
-  /* 上下细边只作为"承载"的暗示，不做封闭框 —— 封闭框会像弹窗 */
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--text) 12%, transparent),
-    inset 0 -1px 0 color-mix(in srgb, var(--text) 8%, transparent);
-  backdrop-filter: blur(2px);
-  -webkit-backdrop-filter: blur(2px);
 }
 
-.splash-crest {
-  margin-bottom: 22px;
-  filter: drop-shadow(0 6px 18px color-mix(in srgb, var(--bg-surface) 55%, transparent));
+.splash-mark {
+  display: block;
+  width: 168px;
+  height: 168px;
+  object-fit: contain;
+  margin-bottom: calc(var(--sp-4) * -1);
 }
 
-.splash-logo {
-  font-size: 42px; /* 展示例外：启动页 wordmark，不属于 6 级 UI 字阶 */
-  font-weight: 200;
-  /* 字距从 0.5em 收到 0.34em：monogram 已经在视觉上承担了"标记"的角色，
-     文字再拉那么开会显得松散。 */
-  letter-spacing: 0.34em;
-  color: var(--text);
-  text-shadow:
-    0 0 40px color-mix(in srgb, var(--accent) 50%, transparent),
-    0 1px 2px color-mix(in srgb, var(--bg-surface) 70%, transparent);
+.splash-wordmark {
+  display: block;
+  width: clamp(240px, 72vw, 300px);
+  height: auto;
   transition: opacity var(--dur-enter) var(--ease-out);
-  margin-left: 0.34em;
 }
 
 .splash-tagline {
+  position: relative;
   margin-top: 14px;
   font-size: var(--fs-xs);
   letter-spacing: 0.4em;
-  /* 从 50% 提到 76%：承载层已经保证了背景对比度，副标题不该再靠低透明度"显得高级"，
-     那只会让它在视频上更难读。 */
-  color: color-mix(in srgb, var(--text) 76%, transparent);
+  /* 直接压在星野上，用亮度而不是浅色底保证可读性。 */
+  color: color-mix(in srgb, var(--text) 90%, transparent);
+  text-shadow:
+    0 1px 3px color-mix(in srgb, var(--bg-surface) 90%, transparent),
+    0 0 12px color-mix(in srgb, var(--bg-surface) 75%, transparent);
   transition: opacity var(--dur-enter) var(--ease-out);
   margin-left: 0.4em;
+}
+
+/* 只在文字后面铺一层羽化暗晕，不包围 logo，也不形成卡片。 */
+.splash-tagline::before {
+  content: '';
+  position: absolute;
+  inset: -10px -22px;
+  z-index: -1;
+  background: radial-gradient(
+    ellipse at center,
+    color-mix(in srgb, var(--bg-surface) 82%, transparent),
+    transparent 72%
+  );
+  pointer-events: none;
 }
 .splash-input {
   margin-top: 48px;

@@ -33,6 +33,7 @@ import i18n, { loadLocaleMessages } from '@/i18n'
 import ModeHintBar from '@/components/ModeHintBar.vue'
 import {
   GATEWAY_READINESS_KEY,
+  classifyGatewayReadiness,
   provideGatewayReadiness,
   useGatewayReadiness,
   type GatewayReadinessState,
@@ -44,6 +45,12 @@ beforeEach(() => {
   // Deterministic default: WS up + gateway fully configured -> readiness `ready`.
   // Individual tests override this to drive other readiness states.
   rpc.call.mockImplementation(async () => ({ llmSource: 'configured' }))
+  // `/api/health` 是 core 的真相来源：这里模拟「Rust core 在跑」，
+  // 否则 happy-dom 对相对路径回 404 会被判成 preview_only，让断言随探测时机摇摆。
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(
+    JSON.stringify({ status: 'ok', engine: 'rust' }),
+    { status: 200, headers: { 'Content-Type': 'application/json' } },
+  )))
 })
 
 afterEach(() => {
@@ -51,6 +58,7 @@ afterEach(() => {
   app = null
   document.body.innerHTML = ''
   activeModeRef.value = { kind: 'agent', mode: 'agent' }
+  vi.unstubAllGlobals()
 })
 
 beforeAll(async () => {
@@ -190,5 +198,76 @@ describe('useGatewayReadiness single source of truth', () => {
     const barLabel = el.querySelector('.mode-hint-bar__label')!
     expect(barLabel.textContent).toBe(i18n.global.t('modeHintBar.setupNeeded'))
     expect(barLabel.textContent).not.toBe(i18n.global.t('mode.alias.agent'))
+  })
+
+  it('shows the preview backend (not "setup needed") when only pyengine is listening', async () => {
+    // 只有预览后端：WS 通、onboarding 说没配置，但 `/api/health` 是 404。
+    rpc.call.mockImplementation(async () => ({ llmSource: 'missing_env' }))
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('Not Found', { status: 404 })))
+
+    const Root = defineComponent({
+      components: { ModeHintBar },
+      setup() {
+        const { readiness } = provideGatewayReadiness()
+        const pillLabel = computed(() =>
+          i18n.global.t(`chrome.connectionState.${readiness.value}`),
+        )
+        return () =>
+          h('div', [h('span', { class: 'pill' }, pillLabel.value), h(ModeHintBar)])
+      },
+    })
+
+    const el = document.createElement('div')
+    document.body.appendChild(el)
+    app = createApp(Root)
+    app.use(i18n)
+    app.mount(el)
+    for (let i = 0; i < 4; i += 1) {
+      await nextTick()
+      await Promise.resolve()
+    }
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    const pill = el.querySelector('.pill')!
+    expect(pill.textContent).toBe(i18n.global.t('chrome.connectionState.preview_only'))
+    expect(pill.textContent).not.toBe(i18n.global.t('chrome.connectionState.not_ready'))
+    const bar = el.querySelector('.mode-hint-bar')!
+    // 预览后端不是「需要用户动作」的状态：不恢复醒目底色。
+    expect(bar.className).not.toContain('mode-hint-bar--attention')
+    expect(el.querySelector('.mode-hint-bar__label')!.textContent)
+      .toBe(i18n.global.t('modeHintBar.previewBackend'))
+  })
+})
+
+describe('classifyGatewayReadiness — 三态分界', () => {
+  const base = {
+    wsState: 'connected' as const,
+    coreHealth: 'core' as const,
+    loading: false,
+    hasStatus: true,
+    needsAction: false,
+  }
+
+  it('core 未运行（WS 断开）→ disconnected，优先于其他信号', () => {
+    expect(classifyGatewayReadiness({ ...base, wsState: 'disconnected', coreHealth: 'preview' }))
+      .toBe('disconnected')
+  })
+
+  it('只有 pyengine 预览后端 → preview_only（既不是 not_ready 也不是 ready）', () => {
+    expect(classifyGatewayReadiness({ ...base, coreHealth: 'preview', needsAction: true }))
+      .toBe('preview_only')
+    expect(classifyGatewayReadiness({ ...base, coreHealth: 'preview' })).toBe('preview_only')
+  })
+
+  it('正常：core 在跑且已配置 → ready；core 在跑但缺配置 → not_ready', () => {
+    expect(classifyGatewayReadiness(base)).toBe('ready')
+    expect(classifyGatewayReadiness({ ...base, needsAction: true })).toBe('not_ready')
+  })
+
+  it('探测结论未知时不下结论：缺 status 仍是 connecting', () => {
+    expect(classifyGatewayReadiness({ ...base, coreHealth: 'unknown', hasStatus: false }))
+      .toBe('connecting')
+    expect(classifyGatewayReadiness({ ...base, coreHealth: 'unknown', loading: true, hasStatus: false }))
+      .toBe('connecting')
   })
 })

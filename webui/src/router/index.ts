@@ -8,6 +8,7 @@ import { webRoutes } from './webRoutes'
 import { captureContentScroll, contentScrollBehavior } from './scrollMemory'
 import { saveLastRoute } from './lastRoute'
 import { legacyChannelHashRedirect } from './legacyRedirects'
+import { isChatRouteLocation } from './chatRoute'
 import {
   clearPrimedSessionBootstrapAdmission,
   primeSessionBootstrapAdmission,
@@ -46,20 +47,18 @@ export const router = createRouter({
   scrollBehavior: contentScrollBehavior,
 })
 
-function isChatRoutePath(path: string): boolean {
-  return path === '/chat' || path === '/chat/new'
-}
-
 // ChatView is lazy-loaded, while App/Sidebar mounted hooks can run as soon as
 // the root shell exists. Prime a singleton admission hold before resolving the
 // lazy route so optional shell RPCs cannot enter the Gateway's serialized
 // dispatcher ahead of session subscribe/snapshot/history. Query-only chat
 // navigation reuses the mounted view and owns its hold through the coordinator.
+// 判定统一走 `isChatRouteLocation`（优先路由 name，退回规范化路径）：
+// 网关把 webui 挂在 `/control/` 下，绝对 path 全等会漏判 `/control/chat`。
 router.beforeEach((to, from) => {
-  const enteringChat = isChatRoutePath(to.path) && !isChatRoutePath(from.path)
+  const enteringChat = isChatRouteLocation(to) && !isChatRouteLocation(from)
   if (enteringChat) {
     primeSessionBootstrapAdmission()
-  } else if (!isChatRoutePath(to.path)) {
+  } else if (!isChatRouteLocation(to)) {
     clearPrimedSessionBootstrapAdmission()
   }
 })
@@ -107,7 +106,7 @@ export function applyRouteTitle(
 }
 
 router.afterEach((to, _from, failure) => {
-  if (failure || !isChatRoutePath(to.path)) {
+  if (failure || !isChatRouteLocation(to)) {
     clearPrimedSessionBootstrapAdmission()
   }
   applyRouteTitle(to)

@@ -83,6 +83,7 @@ import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/Icon.vue'
 import { copyTextWithFallback } from '@/utils/browser'
+import { useToasts } from '@/composables/useToasts'
 import type { WorkbenchComponentEvent } from '@/workbench/types'
 
 const props = withDefaults(defineProps<{
@@ -103,6 +104,7 @@ const emit = defineEmits<{
   'workbench-event': [event: WorkbenchComponentEvent]
 }>()
 const { t } = useI18n()
+const { pushToast } = useToasts()
 const address = ref(props.currentUrl)
 
 watch(() => props.currentUrl, value => {
@@ -125,7 +127,13 @@ async function copyUrl() {
   if (!value) return
   try {
     await copyTextWithFallback(value)
-  } catch {}
+    pushToast(t('workbench.browser.copied'), { tone: 'ok' })
+  } catch (err) {
+    // 旧实现是空 catch：剪贴板被拒（非 https / 无权限）时点击完全没反应。
+    pushToast(t('workbench.browser.copyFailed', {
+      error: err instanceof Error ? err.message : String(err),
+    }), { tone: 'danger' })
+  }
 }
 </script>
 

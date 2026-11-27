@@ -257,7 +257,7 @@ onUnmounted(() => {
 
 <style scoped>
 .brain-view {
-  padding: 18px 22px;
+  padding: var(--sp-4) var(--sp-5);
   max-width: 860px;
   margin: 0 auto;
   display: flex;
@@ -280,8 +280,8 @@ onUnmounted(() => {
 .brain-hero {
   display: flex;
   align-items: center;
-  gap: 22px;
-  padding: 18px 20px;
+  gap: var(--sp-5);
+  padding: var(--sp-4) 20px;
   border-radius: var(--radius-card);
   border: 1px solid var(--border);
   background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 18%, var(--bg-surface)), var(--bg-surface));
@@ -340,7 +340,7 @@ onUnmounted(() => {
 .mood-dot--neutral { background: var(--text-dim); }
 
 .brain-card {
-  padding: 16px 18px;
+  padding: 16px var(--sp-4);
   border-radius: var(--radius-card);
   border: 1px solid var(--border);
   background: var(--bg-surface);

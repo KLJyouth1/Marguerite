@@ -1,6 +1,13 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, nextTick, type App } from 'vue'
+
+// 卡片通过 RPC 登记截图产物（仅在带 sessionKey/authToken 时触发）；本组用例
+// 不传这两个 prop，桩只需与真实 store 同形，避免挂载期读不到 useRpcStore()。
+vi.mock('@/stores/rpc', () => ({
+  useRpcStore: () => ({ call: vi.fn() }),
+}))
+
 import i18n from '@/i18n'
 import ComputerUseActivityCard from './ComputerUseActivityCard.vue'
 import type { ComputerUseEvent } from '@/utils/chat/toolPayload'

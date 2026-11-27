@@ -76,6 +76,9 @@
         <span>{{ workspaceText }}</span>
       </p>
 
+      <!-- 主动关注与记忆简报同源（本地台账）：默认折叠，展开才发 RPC。 -->
+      <ProactiveSection />
+
       <section class="prov-drawer__section" data-testid="provenance-pinned">
         <h3 class="prov-drawer__section-title">{{ t('shell.provenance.sections.pinned') }}</h3>
         <p v-if="model.pinned.length === 0" class="prov-drawer__empty">
@@ -236,6 +239,7 @@ import { useI18n } from 'vue-i18n'
 
 import { useMediaQuery } from '@/composables/chat/useMediaQuery'
 import { useProvenance } from '@/composables/shell/useProvenance'
+import ProactiveSection from './ProactiveSection.vue'
 
 const { t, te } = useI18n()
 

@@ -14,6 +14,21 @@
 
     <section v-if="error" class="engine-error">{{ error }}</section>
 
+    <!-- 逐数据源降级：一个 RPC 挂住或报错，只让该行变红，另外五个照常渲染。 -->
+    <section v-if="loadFailures.length" class="engine-card engine-card--warn" data-testid="engine-load-failures">
+      <div class="engine-card__title">
+        {{ t('engineHealth.loadPartialTitle', { count: loadFailures.length }) }}
+      </div>
+      <div
+        v-for="failure in loadFailures"
+        :key="failure.method"
+        class="engine-note"
+        :data-testid="`engine-load-failure-${failure.method}`"
+      >
+        <b>{{ failure.method }}</b> · {{ failure.reason }}
+      </div>
+    </section>
+
     <!-- 侧车能力降级：用户唯一会看的地方，必须具体到「丢了哪个能力」 -->
     <section v-if="sidecar?.degraded" class="engine-card engine-card--warn">
       <div class="engine-card__title">{{ t('engineHealth.sidecarDegradedTitle') }}</div>
@@ -50,7 +65,10 @@
       <table class="engine-table">
         <tbody>
           <tr v-for="d in diagnostics" :key="d.method">
-            <td><code class="engine-code">{{ d.method }}</code></td>
+            <td>
+              <div>{{ diagnosticLabel(d.method) }}</div>
+              <code class="engine-code">{{ d.method }}</code>
+            </td>
             <td :class="d.ok ? 'engine-io' : 'engine-io engine-io--warn'">{{ d.value }}</td>
           </tr>
         </tbody>
@@ -68,48 +86,60 @@
 
     <!-- DeepSeek recipe 诊断：render 看发出去的 prompt，parse 看收回来的原始输出。 -->
     <section class="engine-card" data-testid="engine-deepseek-recipe">
-      <div class="engine-card__title">model.deepseek.render / model.deepseek.parse</div>
-      <textarea v-model="deepseekMessages" class="engine-input" rows="3" placeholder='messages JSON: [{"role":"user","content":"hi"}]' aria-label="model.deepseek.render messages"></textarea>
+      <div class="engine-card__title">{{ t('engineHealth.tools.title') }}</div>
+      <textarea
+        v-model="deepseekMessages"
+        class="engine-input"
+        rows="3"
+        :placeholder="t('engineHealth.tools.messagesPlaceholder')"
+        :aria-label="t('engineHealth.tools.messagesAria')"
+      ></textarea>
       <div class="engine-actions">
-        <button class="btn btn--sm btn--ghost" :disabled="deepseekBusy" @click="deepseekOp('render')">model.deepseek.render</button>
+        <button class="btn btn--sm btn--ghost" :disabled="deepseekBusy" @click="deepseekOp('render')">{{ t('engineHealth.tools.render') }}</button>
       </div>
-      <textarea v-model="deepseekRaw" class="engine-input" rows="2" placeholder="raw model output" aria-label="model.deepseek.parse raw"></textarea>
+      <textarea
+        v-model="deepseekRaw"
+        class="engine-input"
+        rows="2"
+        :placeholder="t('engineHealth.tools.rawPlaceholder')"
+        :aria-label="t('engineHealth.tools.rawAria')"
+      ></textarea>
       <div class="engine-actions">
-        <button class="btn btn--sm btn--ghost" :disabled="deepseekBusy || !deepseekRaw.trim()" @click="deepseekOp('parse')">model.deepseek.parse</button>
+        <button class="btn btn--sm btn--ghost" :disabled="deepseekBusy || !deepseekRaw.trim()" @click="deepseekOp('parse')">{{ t('engineHealth.tools.parse') }}</button>
       </div>
       <pre v-if="deepseekResult" class="engine-note">{{ deepseekResult }}</pre>
     </section>
 
     <!-- 会话预算（进程级 SessionState）：get/set 此前只有后端与测试。 -->
     <section class="engine-card" data-testid="engine-session-budget">
-      <div class="engine-card__title">session.budget.get / session.budget.set</div>
+      <div class="engine-card__title">{{ t('engineHealth.tools.budgetTitle') }}</div>
       <div class="engine-form__row">
-        <input v-model.number="budgetTokensCap" class="engine-input" type="number" placeholder="tokens_cap" aria-label="session.budget tokens_cap" />
-        <input v-model.number="budgetUsdCap" class="engine-input" type="number" placeholder="usd_cap" aria-label="session.budget usd_cap" />
-        <button class="btn btn--sm btn--ghost" :disabled="budgetBusy" @click="sessionBudgetOp('get')">session.budget.get</button>
-        <button class="btn btn--sm btn--ghost" :disabled="budgetBusy" @click="sessionBudgetOp('set')">session.budget.set</button>
+        <input v-model.number="budgetTokensCap" class="engine-input" type="number" :placeholder="t('engineHealth.tools.tokensPlaceholder')" :aria-label="t('engineHealth.tools.tokensPlaceholder')" />
+        <input v-model.number="budgetUsdCap" class="engine-input" type="number" :placeholder="t('engineHealth.tools.usdPlaceholder')" :aria-label="t('engineHealth.tools.usdPlaceholder')" />
+        <button class="btn btn--sm btn--ghost" :disabled="budgetBusy" @click="sessionBudgetOp('get')">{{ t('engineHealth.tools.get') }}</button>
+        <button class="btn btn--sm btn--ghost" :disabled="budgetBusy" @click="sessionBudgetOp('set')">{{ t('engineHealth.tools.set') }}</button>
       </div>
       <pre v-if="budgetResult" class="engine-note">{{ budgetResult }}</pre>
     </section>
 
     <!-- 系统注册表登记（HKCU）：register/unregister 此前只有后端与测试。 -->
     <section class="engine-card" data-testid="engine-registry">
-      <div class="engine-card__title">registry.*</div>
+      <div class="engine-card__title">{{ t('engineHealth.tools.registryTitle') }}</div>
       <div class="engine-actions">
-        <button class="btn btn--sm btn--ghost" :disabled="registryBusy" @click="registryOp('registry.register')">registry.register</button>
-        <button class="btn btn--sm btn--ghost" :disabled="registryBusy" @click="registryOp('registry.unregister')">registry.unregister</button>
-        <button class="btn btn--sm btn--ghost" :disabled="registryBusy" @click="registryOp('registry.status')">registry.status</button>
+        <button class="btn btn--sm btn--ghost" :disabled="registryBusy" @click="registryOp('registry.register')">{{ t('engineHealth.tools.register') }}</button>
+        <button class="btn btn--sm btn--ghost" :disabled="registryBusy" @click="registryOp('registry.unregister')">{{ t('engineHealth.tools.unregister') }}</button>
+        <button class="btn btn--sm btn--ghost" :disabled="registryBusy" @click="registryOp('registry.status')">{{ t('engineHealth.tools.status') }}</button>
       </div>
       <pre v-if="registryResult" class="engine-note">{{ registryResult }}</pre>
     </section>
 
     <!-- 提示词契约诊断：按会话查最近 N 次组装与安全阀回退原因。 -->
     <section class="engine-card" data-testid="engine-prompt-contract">
-      <div class="engine-card__title">prompt.contract.report</div>
+      <div class="engine-card__title">{{ t('engineHealth.tools.contractTitle') }}</div>
       <div class="engine-form__row">
-        <input v-model="contractSession" class="engine-input" type="text" placeholder="sessionKey" aria-label="prompt.contract.report session" />
+        <input v-model="contractSession" class="engine-input" type="text" :placeholder="t('engineHealth.tools.contractSessionPlaceholder')" :aria-label="t('engineHealth.tools.contractTitle')" />
         <button class="btn btn--sm btn--ghost" :disabled="contractBusy || !contractSession.trim()" @click="loadContractReport">
-          prompt.contract.report
+          {{ t('engineHealth.tools.generate') }}
         </button>
       </div>
       <pre v-if="contractReport" class="engine-note">{{ contractReport }}</pre>
@@ -117,11 +147,11 @@
 
     <!-- 能力路由报告：后端有真实决策与历史摘要，此前前端零引用。 -->
     <section class="engine-card" data-testid="engine-capability-router-report">
-      <div class="engine-card__title">capability.router.report</div>
+      <div class="engine-card__title">{{ t('engineHealth.tools.routerTitle') }}</div>
       <div class="engine-form__row">
-        <input v-model="routerSession" class="engine-input" type="text" placeholder="sessionKey" aria-label="capability.router.report session" />
+        <input v-model="routerSession" class="engine-input" type="text" :placeholder="t('engineHealth.tools.routerSessionPlaceholder')" :aria-label="t('engineHealth.tools.routerTitle')" />
         <button class="btn btn--sm btn--ghost" :disabled="routerBusy || !routerSession.trim()" @click="loadRouterReport">
-          capability.router.report
+          {{ t('engineHealth.tools.viewRouter') }}
         </button>
       </div>
       <pre v-if="hasLiveReport(routerReport)" class="engine-note">{{ JSON.stringify(routerReport).slice(0, 800) }}</pre>
@@ -133,11 +163,11 @@
 
     <!-- 能量预算报告：按会话读固定/边际/后台开销；缺省返回全部会话。 -->
     <section class="engine-card" data-testid="engine-budget-energy-report">
-      <div class="engine-card__title">budget.energy.report</div>
+      <div class="engine-card__title">{{ t('engineHealth.tools.energyTitle') }}</div>
       <div class="engine-form__row">
-        <input v-model="energySession" class="engine-input" type="text" placeholder="sessionKey (optional)" aria-label="budget.energy.report session" />
+        <input v-model="energySession" class="engine-input" type="text" :placeholder="t('engineHealth.tools.energySessionPlaceholder')" :aria-label="t('engineHealth.tools.energyTitle')" />
         <button class="btn btn--sm btn--ghost" :disabled="energyBusy" @click="loadEnergyReport">
-          budget.energy.report
+          {{ t('engineHealth.tools.viewLedger') }}
         </button>
       </div>
       <pre v-if="hasLiveReport(energyReport)" class="engine-note">{{ JSON.stringify(energyReport).slice(0, 800) }}</pre>
@@ -145,6 +175,45 @@
       <div v-else-if="energyLoaded" class="engine-note" data-testid="engine-budget-energy-report-empty">
         {{ t('engineHealth.liveReportEmpty') }}
       </div>
+    </section>
+
+    <!-- 复用决策审计：use_skill 前置检查的真实裁决（reuse/new/blocked + 豁免理由 + 检索证据）。
+         此前只有后端与测试；这里把「为什么允许新建 / 为什么被拦」摆到界面上。 -->
+    <section class="engine-card" data-testid="engine-reuse-decisions">
+      <div class="engine-card__title">
+        Reuse decision audit <code class="engine-code">code.reuse.decisions</code>
+        <span v-if="reuseReport && Array.isArray(reuseReport.items)" class="engine-pill">{{ reuseReport.count }}</span>
+      </div>
+      <div v-if="reuseError" class="engine-note engine-io--warn" data-testid="engine-reuse-decisions-error">{{ reuseError }}</div>
+      <template v-else-if="reuseReport && Array.isArray(reuseReport.items)">
+        <table v-if="reuseReport.items.length" class="engine-table">
+          <thead>
+            <tr>
+              <th>skill</th>
+              <th>decision</th>
+              <th>exemption</th>
+              <th>hits</th>
+              <th>reason / evidence</th>
+              <th>time</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in reuseReport.items" :key="row.id" :data-testid="`reuse-decision-${row.id}`">
+              <td><b>{{ row.skill }}</b></td>
+              <td :class="reuseDecisionClass(row.decision)">{{ row.decision }}</td>
+              <td>{{ row.exemption }}</td>
+              <td>{{ row.hitCount }}</td>
+              <td>
+                {{ row.reason }}
+                <code class="engine-code">{{ row.query }} → {{ row.topHits.join(', ') || '—' }}</code>
+              </td>
+              <td class="engine-io">{{ formatEpochSeconds(row.createdAt) }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div v-else class="engine-note" data-testid="engine-reuse-decisions-empty">No reuse decisions recorded yet.</div>
+      </template>
+      <div v-else class="engine-note">{{ t('engineHealth.liveReportEmpty') }}</div>
     </section>
 
     <!-- 写入量自观测（W7）。这一轮「少写盘」的收益没有功能症状——撤掉照样跑得对，
@@ -188,11 +257,24 @@
             <td class="engine-actions">
               <button class="btn btn--sm btn--primary" :disabled="busy || p.active" @click="setActive(p.id)">{{ t('engineHealth.setPrimary') }}</button>
               <button class="btn btn--sm btn--ghost" :disabled="busy || p.copilot" @click="setCopilot(p.id)">{{ t('engineHealth.setCopilot') }}</button>
+              <button class="btn btn--sm btn--ghost" :disabled="probingId === p.id" @click="probeModel(p.id)">{{ probingId === p.id ? t('engineHealth.probing') : t('engineHealth.probeConnect') }}</button>
               <button class="btn btn--sm btn--ghost" :disabled="busy || p.active" @click="removeModel(p.id)">{{ t('common.delete') }}</button>
             </td>
           </tr>
         </tbody>
       </table>
+      <div v-if="probeLatest" class="engine-note">
+        <b>{{ t('engineHealth.probeReportTitle') }}</b>
+        <code class="engine-code">{{ probeLatest.provider }} / {{ probeLatest.model }}</code>
+        <span class="engine-pill" :class="probeLatest.usable ? 'engine-pill--accent' : ''">{{ probeLatest.usable ? t('engineHealth.probeUsable') : t('engineHealth.probeBlocked') }}</span>
+        <div>{{ probeLatest.summary }}</div>
+        <ul>
+          <li v-for="c in probeLatest.checks ?? []" :key="c.id">
+            <code>{{ c.verdict }}</code> <b>{{ c.label }}</b> — {{ c.detail }}<template v-if="c.fix"> · {{ c.fix }}</template>
+          </li>
+        </ul>
+        <div v-if="autoDeclaredId === probeLatest.id">{{ t('engineHealth.autoDeclared') }}</div>
+      </div>
       <div v-if="models && models.ok" class="engine-actions engine-actions--footer">
         <button class="btn btn--sm btn--ghost" :disabled="busy || !models.copilot" @click="setCopilot('')">{{ t('engineHealth.disableCopilot') }}</button>
         <button class="btn btn--sm btn--ghost" :disabled="busy" @click="openModelConfig">{{ t('engineHealth.openConfig') }}</button>
@@ -279,6 +361,41 @@
       </div>
     </section>
 
+    <!-- MCP 宿主运行时状态：配置清单（上表）之外，进程到底起没起、握手过没过、
+         空闲多久、最后一次错误是什么。callVerified=false 的诚实性注记原样呈现：
+         「握手通过」不等于「调用验证过」。 -->
+    <section class="engine-card" data-testid="engine-mcp-host-status">
+      <div class="engine-card__title">MCP host runtime <code class="engine-code">mcp.servers.status</code></div>
+      <div v-if="mcpHostError" class="engine-note engine-io--warn" data-testid="engine-mcp-host-status-error">{{ mcpHostError }}</div>
+      <template v-else-if="mcpHostStatus?.ok">
+        <table v-if="mcpHostStatus.servers?.length" class="engine-table">
+          <thead>
+            <tr>
+              <th>{{ t('engineHealth.colName') }}</th>
+              <th>status</th>
+              <th>pid</th>
+              <th>idle</th>
+              <th>tools</th>
+              <th>lastError</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in mcpHostStatus.servers" :key="row.name" :data-testid="`mcp-host-${row.name}`">
+              <td><b>{{ row.name }}</b><code class="engine-code">{{ row.endpoint || '—' }}</code></td>
+              <td :class="row.status === 'failed' ? 'engine-io engine-io--warn' : 'engine-io'">{{ row.statusText }}</td>
+              <td class="engine-io">{{ row.pid ?? '—' }}</td>
+              <td class="engine-io">{{ row.idleSecs == null ? '—' : `${row.idleSecs}s` }}</td>
+              <td class="engine-io">{{ row.tools.length }}</td>
+              <td class="engine-io">{{ row.lastError || '—' }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div v-else class="engine-note">{{ t('engineHealth.mcpEmpty') }}</div>
+        <div v-if="mcpHostStatus.note" class="engine-note" data-testid="engine-mcp-host-status-note">{{ mcpHostStatus.note }}</div>
+      </template>
+      <div v-else class="engine-note">{{ t('engineHealth.liveReportEmpty') }}</div>
+    </section>
+
     <!-- 任务执行质量（长时任务台账） -->
     <section v-if="longTasks.length" class="engine-card">
       <div class="engine-card__title">{{ t('engineHealth.qualityTitle') }}</div>
@@ -304,6 +421,7 @@
             <th>{{ t('engineHealth.colStatus') }}</th>
             <th>{{ t('engineHealth.colRetries') }}</th>
             <th>{{ t('engineHealth.colCheckpoints') }}</th>
+            <th>{{ t('engineHealth.colSilence') }}</th>
           </tr>
         </thead>
         <tbody>
@@ -312,6 +430,7 @@
             <td>{{ task.status }}</td>
             <td>{{ task.retryCount }}/{{ task.maxRetries }}</td>
             <td>{{ task.checkpoints?.length ?? 0 }}</td>
+            <td :data-testid="`silence-${task.taskId}`" :class="silenceClass(task)">{{ silenceText(task) }}</td>
           </tr>
         </tbody>
       </table>
@@ -347,20 +466,37 @@ import GateReport from '@/components/model/GateReport.vue'
 import type { GateReport as GateReportData } from '@/components/model/gateTypes'
 import { useRpcStore } from '@/stores/rpc'
 import { useActiveMode, switchActiveMode } from '@/composables/useActiveMode'
+import { fetchMcpServersStatus, type McpServersStatusReport } from '@/api/mcpHostStatus'
+import { fetchReuseDecisions, type ReuseDecisionReport } from '@/api/reuseDecisions'
 
 const rpc = useRpcStore()
 const { t } = useI18n()
 
 interface RuntimeItem { kind: string; label: string; bundled: boolean; status: string; engine: string; download: string; guidance: string }
-interface ModelProfile { id: string; label: string; provider: string; model: string; kind: string; builtin: boolean; active: boolean; copilot: boolean }
+interface ModelProfile { id: string; label: string; provider: string; model: string; kind: string; builtin: boolean; active: boolean; copilot: boolean; capabilities?: Record<string, unknown> }
 interface ModelsPayload { ok: boolean; active?: string; copilot?: string | null; profiles: ModelProfile[]; error?: string }
 interface ProfilesAddResult extends ModelsPayload { code?: string; gate?: GateReportData }
+interface ProbeCheck { id: string; label: string; verdict: string; detail: string; evidence: string; fix?: string }
+interface ProbeReport { ok: boolean; id?: string; label?: string; usable?: boolean; summary?: string; provider?: string; model?: string; baseUrl?: string; checks?: ProbeCheck[]; error?: string }
 interface CapStats { total: number; real: number; partial: number; implemented: number; narrative: number }
 interface CapabilitiesPayload { stats?: CapStats; narrativeIds?: string[] }
 interface McpServer { name: string; command: string; args: string[]; env: string[]; url?: string | null }
 interface McpPayload { ok: boolean; servers?: McpServer[]; error?: string }
 interface ProbePayload { ok: boolean; server: string; url: string; tools?: Array<{ name: string; description: string }>; error?: string }
-interface LongTask { taskId: string; goal: string; status: string; startedAtMs: number; lastHeartbeatMs: number; retryCount: number; maxRetries: number; checkpoints: Array<{ stage: string; state: unknown; timestampMs: number }> }
+interface LongTask {
+  taskId: string
+  goal: string
+  status: string
+  startedAtMs: number
+  lastHeartbeatMs: number
+  retryCount: number
+  maxRetries: number
+  checkpoints: Array<{ stage: string; state: unknown; timestampMs: number }>
+  /** 后端台账的静默读数；旧网关不带时按「无读数」呈现，不猜。 */
+  silentSeconds?: number
+  silenceLevel?: 'active' | 'quiet' | 'poke' | 'stuck' | string
+  processAlive?: boolean
+}
 interface LongTasksPayload { tasks: LongTask[] }
 
 const error = ref('')
@@ -368,6 +504,12 @@ const busy = ref(false)
 const stats = ref<CapStats | null>(null)
 const narrative = ref<string[]>([])
 const models = ref<ModelsPayload | null>(null)
+// 模型连通性探测（models.profiles.probe）：按档案保存最近一次预检报告。
+const probeReports = ref<Record<string, ProbeReport>>({})
+const probingId = ref('')
+const probeLatestId = ref('')
+const autoDeclaredId = ref('')
+const probeLatest = computed<ProbeReport | null>(() => probeReports.value[probeLatestId.value] ?? null)
 const runtimes = ref<RuntimeItem[]>([])
 const mcp = ref<McpPayload | null>(null)
 const newMcp = ref({ name: '', url: '', command: '' })
@@ -377,6 +519,41 @@ const modelError = ref('')
 // 手写表单的 gate 报告（kind=local 复用前移的 shipped gate）；与 LocalModelsView 共享同一渲染组件。
 const gateResult = ref<GateReportData | null>(null)
 const longTasks = ref<LongTask[]>([])
+/** 首屏各数据源各自的失败/超时；不用全局 error，避免一行挂住把整页判死。 */
+interface LoadFailure { method: string; reason: string; timedOut: boolean }
+const loadFailures = ref<LoadFailure[]>([])
+
+// MCP 宿主运行时状态（mcp.servers.status）：与配置清单 mcp.servers.list 分开加载，
+// 失败只降级到本卡，不牵连 MCP 管理表。
+const mcpHostStatus = ref<McpServersStatusReport | null>(null)
+const mcpHostError = computed(() => {
+  const report = mcpHostStatus.value
+  if (report && report.ok === false) return report.error || t('engineHealth.loadFailed')
+  const failure = loadFailures.value.find(f => f.method === 'mcp.servers.status')
+  return failure ? `${failure.method}: ${failure.reason}` : ''
+})
+
+// 复用决策审计（code.reuse.decisions）：失败是 resolve 形态 { items:[], error }，
+// 必须显式判别 error，不能把读取失败渲染成「没有决策记录」。
+const reuseReport = ref<ReuseDecisionReport | null>(null)
+const reuseError = computed(() => {
+  const report = reuseReport.value
+  if (report?.error) return `code.reuse.decisions: ${report.error}`
+  const failure = loadFailures.value.find(f => f.method === 'code.reuse.decisions')
+  return failure ? `${failure.method}: ${failure.reason}` : ''
+})
+
+function reuseDecisionClass(decision: string): string {
+  if (decision === 'blocked') return 'engine-io engine-io--warn'
+  if (decision === 'reuse') return 'engine-io engine-io--reuse'
+  return 'engine-io'
+}
+
+/** 审计时间是 epoch 秒；0/缺失显示破折号，不伪造 1970 年。 */
+function formatEpochSeconds(seconds: number): string {
+  if (!seconds) return '—'
+  return new Date(seconds * 1000).toISOString().slice(0, 19).replace('T', ' ')
+}
 
 // Share the single runtime-mode ref (upgrade-masterplan §6 阶段 D). EngineHealth
 // now reflects mode switches made anywhere, instantly — no local polling.
@@ -441,6 +618,37 @@ const qualityGrade = computed(() => {
 
 const recentTasks = computed(() => [...longTasks.value].sort((a, b) => b.startedAtMs - a.startedAtMs).slice(0, 8))
 
+/** 只有仍在跑的任务才有「静默」语义；已结束任务显示破折号，不能把进程退出说成异常。 */
+function taskIsLive(task: LongTask): boolean {
+  return task.status === 'running' || task.status === 'resumed'
+}
+
+function silenceClass(task: LongTask): string {
+  if (!taskIsLive(task)) return 'engine-silence'
+  if (task.silenceLevel === 'stuck' || task.processAlive === false) return 'engine-silence engine-silence--warn'
+  if (task.silenceLevel === 'poke') return 'engine-silence engine-silence--poke'
+  return 'engine-silence'
+}
+
+function silenceText(task: LongTask): string {
+  if (!taskIsLive(task)) return '—'
+  const level = task.silenceLevel || 'active'
+  const label = level === 'stuck'
+    ? t('engineHealth.silenceStuck')
+    : level === 'poke'
+      ? t('engineHealth.silencePoke')
+      : level === 'quiet'
+        ? t('engineHealth.silenceQuiet')
+        : t('engineHealth.silenceActive')
+  const parts = [label]
+  if (level !== 'active' && typeof task.silentSeconds === 'number') {
+    parts.push(t('engineHealth.silenceSeconds', { seconds: task.silentSeconds }))
+  }
+  if (task.processAlive === true) parts.push(t('engineHealth.silenceAlive'))
+  else if (task.processAlive === false) parts.push(t('engineHealth.silenceDead'))
+  return parts.join(' · ')
+}
+
 function firstUrl(download: string): string {
   const m = download.match(/https?:\/\/[^\s|]+/)
   return m ? m[0] : 'https://www.google.com'
@@ -450,6 +658,25 @@ async function safe<T>(fn: () => Promise<T>, label?: string): Promise<T | null> 
   try { return await fn() } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
     error.value = label ? `${label}: ${msg}` : msg
+    return null
+  }
+}
+
+/**
+ * 首屏单数据源加载：逐条超时 + 只登记到 loadFailures。
+ * `health` 会做多次只读 SQLite open，侧车卡住时可能十几秒不返回；若直接进
+ * `Promise.all`，整页会停在空白态。这里让每个方法独立超时，其余数据照常渲染。
+ */
+async function loadSource<T>(method: string, fn: () => Promise<T>): Promise<T | null> {
+  const ms = diagnosticTimeoutMs()
+  try {
+    return await withDiagnosticTimeout(fn(), method, ms)
+  } catch (e) {
+    const timedOut = e instanceof DiagnosticTimeoutError
+    const reason = timedOut
+      ? t('engineHealth.diagnostics.timeoutAfter', { ms })
+      : e instanceof Error ? e.message : String(e)
+    loadFailures.value = [...loadFailures.value, { method, reason, timedOut }]
     return null
   }
 }
@@ -493,13 +720,36 @@ const DIAGNOSTIC_METHODS = [
   'devices.status',
 ] as const
 
+/**
+ * 接线诊断的行名。方法名是排障用的二级信息（表格里降级为小字），
+ * 正文先说「这一行在检查什么」，避免整块读起来像 RPC 清单。
+ */
+const DIAGNOSTIC_LABELS: Record<string, string> = {
+  'memory.synapse.status': '记忆突触',
+  'memory.tiered.status': '分层记忆',
+  'codeintel.status': '代码索引',
+  'model.tokenizer.status': '模型分词器',
+  'terminal.backends.status': '终端后端',
+  'guard.permission_matrix.status': '权限矩阵',
+  'registry.status': '系统注册表',
+  'host.metrics': '主机指标',
+  'harness.status': '执行框架',
+  'tasks.checkpoint.list': '任务检查点',
+  'plans.list': '计划列表',
+  'devices.status': '设备状态',
+}
+
+function diagnosticLabel(method: string): string {
+  return DIAGNOSTIC_LABELS[method] || method
+}
+
 const diagnostics = ref<DiagnosticReading[]>([])
 const contractSession = ref('')
 const contractBusy = ref(false)
 const contractReport = ref('')
 const registryBusy = ref(false)
 const registryResult = ref('')
-const deepseekMessages = ref('[{"role":"user","content":"hi"}]')
+const deepseekMessages = ref('')
 const deepseekRaw = ref('')
 const deepseekBusy = ref(false)
 const deepseekResult = ref('')
@@ -510,6 +760,10 @@ async function deepseekOp(op: 'render' | 'parse') {
   deepseekResult.value = ''
   try {
     if (op === 'render') {
+      if (!deepseekMessages.value.trim()) {
+        deepseekResult.value = '请先填写消息 JSON'
+        return
+      }
       let messages: unknown
       try { messages = JSON.parse(deepseekMessages.value) } catch {
         deepseekResult.value = 'messages 不是合法 JSON'
@@ -645,7 +899,7 @@ async function loadEnergyReport() {
   }
 }
 
-/** 只展示可读的少量关键字段；没有已知键时退回截断 JSON，不铺满整屏。 */
+/** 只展示可读的少量关键字段；没有已知键时退回标量摘要，不铺 JSON、不吐 `[object Object]`。 */
 function formatDiagnosticValue(value: unknown): string {
   if (value == null) return '—'
   if (Array.isArray(value)) return `${value.length} 项`
@@ -661,10 +915,19 @@ function formatDiagnosticValue(value: unknown): string {
   for (const key of keys) {
     if (!(key in body)) continue
     const raw = body[key]
+    // 嵌套对象直接跳过：`status=[object Object]` 是纯噪音，展开也不属于一行诊断。
+    if (raw !== null && typeof raw === 'object' && !Array.isArray(raw)) continue
     parts.push(`${key}=${Array.isArray(raw) ? raw.length : String(raw)}`)
   }
   if (parts.length) return parts.slice(0, 6).join(' · ')
-  return JSON.stringify(body).slice(0, 160)
+  // 没有已知键：只保留标量字段，且过滤路径/文件类值（内部绝对路径不该当正文）。
+  const generic = Object.entries(body)
+    .filter(([key, raw]) => raw != null
+      && typeof raw !== 'object'
+      && !/path|file|dir|url/i.test(key))
+    .slice(0, 5)
+    .map(([key, raw]) => `${key}=${String(raw)}`)
+  return generic.length ? generic.join(' · ') : '已返回（无可读字段）'
 }
 
 /**
@@ -768,16 +1031,20 @@ async function loadAll() {
     // 冷加载竞态守卫：WS 仍处于 connecting 时先等连接就绪，避免把「未就绪」
     // 当成加载失败，把 `not connected (state: connecting)` 裸串渲染给用户。
     if (!rpc.isConnected) await rpc.waitForConnection(10_000)
-    const [rt, mp, caps, mc, lr, hl] = await Promise.all([
-      safe(() => rpc.call<RuntimeItem[]>('runtime.status', {}), t('engineHealth.loadFailed')),
-      safe(() => rpc.call<ModelsPayload>('models.profiles.list', {}), t('engineHealth.loadFailed')),
-      safe(() => rpc.call<CapabilitiesPayload>('plans.capabilities', {}), t('engineHealth.loadFailed')),
-      safe(() => rpc.call<McpPayload>('mcp.servers.list', {}), t('engineHealth.loadFailed')),
-      safe(() => rpc.call<LongTasksPayload>('long_running.list', {}), t('engineHealth.loadFailed')),
+    loadFailures.value = []
+    const [rt, mp, caps, mc, lr, hl, mhs, rd] = await Promise.all([
+      loadSource('runtime.status', () => rpc.call<RuntimeItem[]>('runtime.status', {})),
+      loadSource('models.profiles.list', () => rpc.call<ModelsPayload>('models.profiles.list', {})),
+      loadSource('plans.capabilities', () => rpc.call<CapabilitiesPayload>('plans.capabilities', {})),
+      loadSource('mcp.servers.list', () => rpc.call<McpPayload>('mcp.servers.list', {})),
+      loadSource('long_running.list', () => rpc.call<LongTasksPayload>('long_running.list', {})),
       // 侧车能力预检（缺依赖时 degraded=true）+ 写入量读数：都不属于"加载失败"，取不到就保持 null。
       // 自 W7 起 `health` 会做三次只读 SQLite open 和两个目录扫描，所以这份数据**只在手动刷新时
       // 取一次**，不给这个视图加轮询（心跳请走协议层 ping，见 `core/src/gateway/system.rs` 的 health 文档）。
-      safe(() => rpc.call<{ sidecar?: SidecarHealth | null; io?: IoHealth | null }>('health', {}), ''),
+      loadSource('health', () => rpc.call<{ sidecar?: SidecarHealth | null; io?: IoHealth | null }>('health', {})),
+      // MCP 宿主运行时 + 复用决策审计：同样逐源降级，失败只标红各自卡片。
+      loadSource('mcp.servers.status', () => fetchMcpServersStatus()),
+      loadSource('code.reuse.decisions', () => fetchReuseDecisions(20)),
     ])
     if (rt) runtimes.value = Array.isArray(rt) ? rt : []
     if (mp) models.value = mp
@@ -788,6 +1055,8 @@ async function loadAll() {
     if (mc) mcp.value = mc
     if (lr) longTasks.value = Array.isArray(lr.tasks) ? lr.tasks : []
     if (hl) { sidecar.value = hl.sidecar ?? null; io.value = hl.io ?? null }
+    if (mhs) mcpHostStatus.value = mhs
+    if (rd) reuseReport.value = rd
     // 诊断读数独立加载：任一方法失败不应把整页标成「加载失败」。
     void loadDiagnostics()
   } catch (e) {
@@ -872,6 +1141,8 @@ async function addModel() {
   if (r && r.ok) {
     models.value = r
     gateResult.value = r.gate ?? null
+    // 用户抱怨「添加模型不能自动连接快速测试」：新增成功后立刻联网预检（自动探测）。
+    void probeModel(nm.id)
     newModel.value = { id: '', provider: 'custom', model: '', baseUrl: '', kind: 'cloud', catalogId: '', weightsPresent: false, runtimeSupports: true, requireGate: true, force: false }
   } else if (r) {
     // 命中 shipped gate 阻断时透明回显错误与错误码（如 gate.blocked），并渲染六要素报告。
@@ -889,6 +1160,38 @@ async function removeModel(id: string) {
   const r = await safe(() => rpc.call<ModelsPayload>('models.profiles.remove', { id }))
   if (r) models.value = r
   busy.value = false
+}
+
+function capabilitiesDeclared(p: ModelProfile): boolean {
+  const c = (p.capabilities ?? {}) as Record<string, unknown>
+  return [c.text, c.imageInput, c.image_input, c.imageOutput, c.image_output, c.videoOutput, c.video_output].some(Boolean)
+}
+
+// 联网预检：GET /models + 一次 max_tokens=1 请求（后端 preflight，报告不含密钥明文）。
+async function probeModel(id: string): Promise<ProbeReport | null> {
+  probingId.value = id
+  const r = await safe(() => rpc.call<ProbeReport>('models.profiles.probe', { id }))
+  probingId.value = ''
+  if (!r) return null
+  if (r.ok === false) return r
+  probeReports.value = { ...probeReports.value, [id]: r }
+  probeLatestId.value = id
+  await autoDeclareTextCapability(id, r)
+  return r
+}
+
+// 探测通过（usable 且 live_request=pass）且该档案未声明任何能力时，
+// 自动声明 text 能力 —— 只补缺失，绝不覆盖用户已声明的能力。
+async function autoDeclareTextCapability(id: string, report: ProbeReport): Promise<void> {
+  const live = (report.checks ?? []).find((c) => c.id === 'live_request')
+  if (!report.usable || (live?.verdict ?? '').toLowerCase() !== 'pass') return
+  const p = models.value?.profiles.find((x) => x.id === id)
+  if (!p || capabilitiesDeclared(p)) return
+  const res = await safe(() => rpc.call<ModelsPayload>('models.profiles.set_capabilities', { id, capabilities: { text: true } }))
+  if (res?.ok) {
+    models.value = res
+    autoDeclaredId.value = id
+  }
 }
 
 async function addMcp() {
@@ -934,10 +1237,10 @@ onMounted(loadAll)
 <style scoped>
 .engine-stage { padding: 24px 28px; max-width: 1100px; margin: 0 auto; }
 .engine-error { margin: 16px 0; padding: 10px 14px; background: color-mix(in srgb, var(--danger) 10%, var(--card)); border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent); border-radius: var(--radius-sm); color: var(--danger); font-size: var(--fs-xs); }
-.engine-card { margin-top: 16px; padding: 14px; background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-md); }
+.engine-card { margin-top: 16px; padding: 14px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-md); }
 /* 降级不是错误：用 warn 色描边而不是 danger 底色，避免与真正的加载失败混淆。 */
 .engine-card--warn {
-  border-color: color-mix(in srgb, var(--warn) 40%, var(--hairline));
+  border-color: color-mix(in srgb, var(--warn) 40%, var(--border));
   background: color-mix(in srgb, var(--warn) 6%, var(--card));
 }
 .engine-card--warn .engine-card__title { color: var(--warn); }
@@ -948,11 +1251,17 @@ onMounted(loadAll)
 .engine-pill--dim { color: var(--text-dim); }
 .engine-note { margin-top: 8px; font-size: var(--fs-xs); color: var(--text-dim); }
 .engine-table { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); }
-.engine-table th, .engine-table td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--hairline); }
+/* 表格里有 MCP url / 解释器绝对路径这类无空格长串：允许任意断行，否则
+   1440 宽也会把右侧列推出容器（B7 长文本溢出）。内边距回 4px 栅格。 */
+.engine-table th, .engine-table td { text-align: left; padding: 8px; border-bottom: 1px solid var(--hairline); overflow-wrap: anywhere; }
 .engine-code { display: block; font-family: var(--font-mono); font-size: var(--fs-2xs); color: var(--text-dim); }
 /* 写入量读数：等宽便于纵向对比，warn 只上色不加底色（与「降级不是错误」同一口径）。 */
 .engine-io { font-family: var(--font-mono); font-size: var(--fs-2xs); color: var(--text-dim); }
 .engine-io--warn { color: var(--warn); font-weight: 600; }
+.engine-io--reuse { color: var(--accent); font-weight: 600; }
+.engine-silence { color: var(--text-dim); font-size: var(--fs-2xs); }
+.engine-silence--poke { color: var(--warn); }
+.engine-silence--warn { color: var(--danger); font-weight: 600; }
 .engine-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .engine-actions--footer { margin-top: 12px; }
 .runtime-row { border-top: 1px solid var(--hairline); padding: 10px 0; }
@@ -968,7 +1277,7 @@ onMounted(loadAll)
 .engine-form__checks { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-top: 8px; font-size: var(--fs-xs); color: var(--text-dim); }
 .engine-check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .engine-check input { width: 14px; height: 14px; accent-color: var(--accent); }
-.engine-input { flex: 1; min-width: 140px; padding: 7px 9px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-size: var(--fs-xs); }
+.engine-input { --field-border: var(--border-strong); flex: 1; min-width: 140px; padding: 7px 9px; border: 1px solid var(--field-border); border-radius: var(--radius-sm); background: var(--bg-surface-2); color: var(--text); font-size: var(--fs-xs); }
 .engine-input--sm { flex: 1 1 240px; min-width: 200px; }
 .engine-pills--score { margin-top: 8px; }
 </style>

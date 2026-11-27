@@ -1,5 +1,9 @@
 /**
- * Tauri 桌面壳桥接（非响应式工具）。
+ * Tauri 桌面壳桥接（非响应式工具）：`platform/desktopBridge` 之上的薄适配层。
+ *
+ * 判据只在 `desktopBridge.detectDesktop()` 一处实现（`window.__TAURI__` 的
+ * `core.invoke` / `invoke` 两种形态、以及 `window.MargueriteDesktop` 的宿主注入），
+ * 本文件只保留既有导出名与签名，调用方不感知检测逻辑。
  *
  * 为什么必须"动态取"而不能静态 import：
  * web 包**没有**安装 `@tauri-apps/api` —— `components/shell/TitleBarControls.vue` 的注释
@@ -11,40 +15,22 @@
  * 调用方应据此**隐藏入口**，而不是发起一个必然失败的调用、再把报错甩给用户。
  */
 
-export type TauriInvoke = (
-  cmd: string,
-  args?: Record<string, unknown>,
-) => Promise<unknown>
+import {
+  detectDesktop,
+  getDesktopInvoke,
+  invokeDesktop,
+  type DesktopInvoke,
+} from '@/platform/desktopBridge'
 
-function tauriGlobal(): Record<string, unknown> | undefined {
-  if (typeof window === 'undefined') return undefined
-  const scope = window as unknown as Record<string, unknown>
-  const tauri = (scope.__TAURI__ ?? scope.__TAURI_INTERNALS__) as
-    | Record<string, unknown>
-    | undefined
-  return tauri && typeof tauri === 'object' ? tauri : undefined
-}
+export type TauriInvoke = DesktopInvoke
 
-/** 当前是否运行在 Tauri 桌面壳里（与 App.vue 的 `isDesktopShell` 同一判据）。 */
+/** 当前是否运行在 Tauri 桌面壳里（判据统一委托 `detectDesktop`）。 */
 export function isDesktopShell(): boolean {
-  return tauriGlobal() !== undefined
+  return detectDesktop().available
 }
 
 /** 取 `invoke`；不在桌面壳里返回 `undefined`。 */
 export function getTauriInvoke(): TauriInvoke | undefined {
-  const tauri = tauriGlobal()
-  if (!tauri) return undefined
-  try {
-    // `tauri.core.invoke` 是 Tauri 2 全局注入的形状；`tauri.invoke` 是旧形状，两者都兼容。
-    const coreApi: unknown = tauri.core ?? tauri.invoke
-    if (typeof coreApi === 'object' && coreApi && 'invoke' in (coreApi as object)) {
-      return (coreApi as { invoke?: TauriInvoke }).invoke?.bind(coreApi)
-    }
-    return typeof tauri.invoke === 'function'
-      ? (tauri.invoke as TauriInvoke).bind(tauri)
-      : undefined
-  } catch {
-    // 全局对象形状异常时**如实返回 undefined**，让调用方走"不可用"分支，而不是崩在渲染里。
-    return undefined
-  }
+  if (!getDesktopInvoke()) return undefined
+  return (cmd, args) => invokeDesktop(cmd, args)
 }

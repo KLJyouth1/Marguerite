@@ -41,7 +41,7 @@
               <span>{{ copy.sheet.bottomSubtitle }}</span>
             </div>
           </div>
-          <div class="shell-bottom-sheet__tabs" role="tablist" :aria-label="copy.dock.tabsLabel">
+          <div v-roving-tabs class="shell-bottom-sheet__tabs" role="tablist" :aria-label="copy.dock.tabsLabel">
             <button
               v-for="item in TABS"
               :key="item"
@@ -86,6 +86,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import { vRovingTabs } from '@/directives/rovingTabs'
 import Icon from '@/components/Icon.vue'
 import { useShellCopy } from '@/composables/shell/shellCopy'
 import type { ShellDockTab } from '@/stores/shellLayout'

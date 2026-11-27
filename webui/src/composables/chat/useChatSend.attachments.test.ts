@@ -713,6 +713,22 @@ describe('useChatSend attachment payloads', () => {
     expect(options.messages.value).toEqual([])
   })
 
+  it('explains why the send was blocked when project preflight returns a reason', async () => {
+    // 2026-11-17 真机判定（docs/audit/2026-11-17-send-path-verdict.md）：未绑定工作区时
+    // 点 Send 只弹项目选择器，Esc 关掉后这次点击无声消失。现在必须给出同屏说明。
+    const validateActiveProjectBeforeSend = vi.fn(async () => 'workspace-required')
+    const { api, options, rpc } = makeOptions({ validateActiveProjectBeforeSend })
+    pushToast.mockClear()
+
+    await api.onSend()
+
+    expect(rpc.call).not.toHaveBeenCalled()
+    expect(options.inputText.value).toBe('hello')
+    expect(options.messages.value).toEqual([])
+    expect(pushToast).toHaveBeenCalledTimes(1)
+    expect(pushToast.mock.calls[0]?.[1]).toEqual(expect.objectContaining({ tone: 'info' }))
+  })
+
   it('preserves queued and hidden sends while live delivery is blocked', async () => {
     const blocker = ref<string | null>('Live updates are unavailable')
     const queued: ChatPendingItem = {
@@ -1318,7 +1334,10 @@ describe('useChatSend attachment payloads', () => {
     )
   })
 
-  it('serializes only sendable attachments and leaves failed attachments in the composer', async () => {
+  it('blocks the send when any attachment failed instead of silently dropping it', async () => {
+    // 规格变更（2026-11-11）：旧行为是「跳过失败附件、照常发送其余内容」，
+    // 用户看到的是「文件在输入框里，模型却说没有这个文件」。失败必须可见：
+    // 只要本轮还有 failed 附件，就不发，并点名是哪个文件。
     const failed: Attachment = {
       kind: 'failed',
       local_id: 1,
@@ -1335,6 +1354,29 @@ describe('useChatSend attachment payloads', () => {
       file_uuid: 'file-ready',
     }
     const pendingAttachments = ref<Attachment[]>([failed, ready])
+    const { api, rpc } = makeOptions({ pendingAttachments })
+    pushToast.mockClear()
+
+    await api.onSend()
+
+    expect(rpc.call).not.toHaveBeenCalled()
+    expect(pushToast).toHaveBeenCalledWith(
+      expect.stringContaining('failed.pdf'),
+      expect.objectContaining({ tone: 'danger' }),
+    )
+    // 失败附件与正常附件都留在输入框：用户重试/移除后再发，不丢任何一份。
+    expect(pendingAttachments.value).toEqual([failed, ready])
+  })
+
+  it('serializes only sendable attachments when none of them failed', async () => {
+    const ready: Attachment = {
+      kind: 'staged',
+      local_id: 2,
+      name: 'ready.pdf',
+      mime: 'application/pdf',
+      file_uuid: 'file-ready',
+    }
+    const pendingAttachments = ref<Attachment[]>([ready])
     const { api, options, rpc } = makeOptions({ pendingAttachments })
 
     await api.onSend()
@@ -1352,8 +1394,7 @@ describe('useChatSend attachment payloads', () => {
       ],
     })
     expect(JSON.stringify(options.messages.value[0])).not.toContain('file-ready')
-    expect(JSON.stringify(options.messages.value[0])).not.toContain('failed.pdf')
-    expect(pendingAttachments.value).toEqual([failed])
+    expect(pendingAttachments.value).toEqual([])
   })
 
   it('sends a slash-derived Plan prompt through the normal attachment path', async () => {

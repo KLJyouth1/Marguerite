@@ -188,9 +188,12 @@ const notifications = computed(() => {
     rows.push({
       id: 'connection',
       tone: props.connection,
-      text: fillCopy(copy.value.sheet.topConnectionNotReady, {
-        state: connectionLabel.value,
-      }),
+      text: props.connection === 'preview_only'
+        // 「预览后端」不是「未就绪」：这条也不许写成故障口吻。
+        ? fillCopy(copy.value.sheet.topPreviewBackend, { state: connectionLabel.value })
+        : fillCopy(copy.value.sheet.topConnectionNotReady, {
+          state: connectionLabel.value,
+        }),
     })
   }
   if (running.value > 0) {
@@ -249,7 +252,11 @@ onUnmounted(() => {
   color: var(--text);
   display: flex;
   flex-direction: column;
-  left: 12px;
+  /* 面板由右侧“通知与状态”按钮触发，必须锚在触发器的同一侧。
+     旧写法 left:12px 会把面板甩到顶栏最左侧（x≈272），与被点按钮
+     相距一千多像素，用户会以为点错了东西。 */
+  left: auto;
+  right: 12px;
   max-height: calc(100vh - var(--shell-topbar-h, 48px) - 120px);
   overflow: hidden;
   position: absolute;
@@ -414,6 +421,10 @@ onUnmounted(() => {
 .shell-top-drop__dot.is-connecting,
 .shell-top-drop__dot.is-not_ready {
   background: var(--warn);
+}
+
+.shell-top-drop__dot.is-preview_only {
+  background: var(--accent);
 }
 
 .shell-top-drop__dot.is-disconnected {
