@@ -1,0 +1,33 @@
+{
+  "name": "openmotion-director",
+  "version": "1.0.0-mgr1",
+  "description": "OpenMotion 导演方法适配：把气质词编译成可观察动作短句，用真实帧审计视频是否真的在动，并把审片结果作为交付闸门。复用 Marguerite 现有 video_generate / code_video / manim_video 与 Studio，不新增页面，不冒充 OpenMotion Studio 或云端视频通道。",
+  "author": "marguerite",
+  "presentation": {
+    "display_name": "OpenMotion 导演适配",
+    "short_description": "动作脚本编译 + 真实帧运动审片",
+    "long_description": "把 OpenMotion 的导演纪律接到 Marguerite：先编译可观察事件与镜头/声音锚点，再生成，最后用 ffmpeg 解码帧测量运动覆盖率、死静段、镜头位移与主体运动，避免“全是图片没动起来”被当成完成。",
+    "developer_name": "Marguerite",
+    "category": "media",
+    "brand_color": "#C8A15A"
+  },
+  "capabilities": [],
+  "hooks": [],
+  "slash_commands": [],
+  "subagents": [
+    {
+      "name": "motion-director",
+      "description": "只做动作脚本、镜头编排与审片判断；不安装 Studio、不伪造生成能力。",
+      "tools": ["read", "write", "shell_exec", "video_generate", "code_video", "manim_video"],
+      "model": "inherit"
+    }
+  ],
+  "skills": [
+    {
+      "name": "openmotion-director",
+      "from": "skills"
+    }
+  ],
+  "dependencies": ["dsh-harness-core"],
+  "capability_models": {}
+}

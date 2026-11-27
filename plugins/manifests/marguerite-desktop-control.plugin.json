@@ -1,0 +1,20 @@
+{
+  "name": "marguerite-desktop-control",
+  "version": "0.1.0",
+  "description": "直连 Marguerite 桌面端的自动化与测试插件：复用网关 WS JSON-RPC、WebView2 CDP + window.MargueriteAppControl，CDP 不可用时降级到 Windows UI Automation；可枚举页面/按钮/能力/模式/编排，执行点击/输入/切换/拖拽，回读状态并输出逐项测试报告。",
+  "author": "marguerite",
+  "capabilities": [
+    "desktop.control.status",
+    "desktop.control.capabilities",
+    "desktop.control.snapshot",
+    "desktop.control.act",
+    "desktop.control.rpc",
+    "desktop.control.tests"
+  ],
+  "mcp": {
+    "command": "python",
+    "args": ["server.py"],
+    "cwd": "../examples/marguerite-desktop-control",
+    "timeoutMs": 120000
+  }
+}

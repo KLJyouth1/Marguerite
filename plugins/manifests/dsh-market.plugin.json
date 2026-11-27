@@ -19,10 +19,10 @@
   ],
   "subagents": [],
   "skills": [
-    { "name": "dsh-market-list", "from": "plugins/manifests" },
-    { "name": "dsh-market-search", "from": "plugins/manifests" },
-    { "name": "dsh-market-install", "from": "plugins/manifests" },
-    { "name": "dsh-market-upgrade", "from": "plugins/manifests" }
+    { "name": "dsh-market-list", "from": "skills" },
+    { "name": "dsh-market-search", "from": "skills" },
+    { "name": "dsh-market-install", "from": "skills" },
+    { "name": "dsh-market-upgrade", "from": "skills" }
   ],
   "dependencies": ["dsh-harness-core"],
   "events": [

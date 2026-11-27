@@ -1,0 +1,25 @@
+{
+  "suite": "desktop-control-destructive",
+  "description": "会改变桌面端状态：包含写 RPC 的门禁负例，以及把运行时模式切到 agent（标准·方案）。仅在确认可改变当前模式时运行。",
+  "requires": ["gateway"],
+  "destructive": true,
+  "cases": [
+    {
+      "id": "mode.write-gate",
+      "category": "mode",
+      "title": "未确认的写 RPC 被拒绝",
+      "steps": [
+        {"action": "rpc", "method": "mode.switch", "params": {"kind": "agent"}, "expect": {"ok": false, "errorCode": "CONFIRM_REQUIRED"}}
+      ]
+    },
+    {
+      "id": "mode.switch-agent",
+      "category": "mode",
+      "title": "确认后切换模式并回读",
+      "steps": [
+        {"action": "rpc", "method": "mode.switch", "params": {"kind": "agent"}, "confirm": true, "expect": {"ok": true}},
+        {"action": "rpc", "method": "mode.get", "expect": {"ok": true, "jsonPath": {"path": "payload.kind", "equals": "agent"}}}
+      ]
+    }
+  ]
+}

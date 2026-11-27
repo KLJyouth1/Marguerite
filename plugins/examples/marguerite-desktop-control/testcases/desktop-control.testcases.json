@@ -1,0 +1,382 @@
+{
+  "suite": "desktop-control",
+  "description": "Marguerite 桌面端非破坏性验收：连接、能力、页面、界面、按钮、功能、模式、编排、端到端。写操作与模式切换见 destructive.testcases.json。",
+  "requires": ["gateway", "cdp-app-control"],
+  "cases": [
+    {
+      "id": "conn.status",
+      "category": "connection",
+      "title": "网关连接与方法清单",
+      "steps": [
+        {"action": "status", "expect": {"ok": true, "minCount": {"path": "gateway.methods", "n": 10}}}
+      ]
+    },
+    {
+      "id": "conn.app-control",
+      "category": "connection",
+      "title": "页面已安装 MargueriteAppControl",
+      "steps": [
+        {"action": "eval", "expression": "typeof window.MargueriteAppControl", "expect": {"jsonPath": {"path": "value", "equals": "object"}}}
+      ]
+    },
+    {
+      "id": "conn.uia",
+      "category": "connection",
+      "title": "Windows UI Automation 可用",
+      "steps": [
+        {"action": "status", "probe_uia": true, "expect": {"ok": true, "jsonPath": {"path": "ui.uia.available", "equals": true}}}
+      ]
+    },
+    {
+      "id": "capability.methods",
+      "category": "capability",
+      "title": "网关方法总数",
+      "steps": [
+        {"action": "status", "expect": {"minCount": {"path": "gateway.methods", "n": 100}}}
+      ]
+    },
+    {
+      "id": "capability.routes",
+      "category": "capability",
+      "title": "可巡检路由清单",
+      "steps": [
+        {"action": "eval", "expression": "window.MargueriteAppControl.routes()", "expect": {"minCount": {"path": "value", "n": 20}}}
+      ]
+    },
+    {
+      "id": "capability.inventory",
+      "category": "capability",
+      "title": "当前页可交互元素枚举",
+      "steps": [
+        {"action": "eval", "expression": "window.MargueriteAppControl.inventory().length", "expect": {"minCount": {"path": "value", "n": 5}}}
+      ]
+    },
+    {
+      "id": "capability.tools",
+      "category": "capability",
+      "title": "工具目录可读",
+      "steps": [
+        {"action": "rpc", "method": "tools.catalog", "expect": {"ok": true}}
+      ]
+    },
+    {
+      "id": "capability.skills",
+      "category": "capability",
+      "title": "技能清单可读",
+      "steps": [
+        {"action": "rpc", "method": "skills.list", "expect": {"ok": true}}
+      ]
+    },
+    {
+      "id": "capability.plugins",
+      "category": "capability",
+      "title": "MCP / 插件清单可读",
+      "steps": [
+        {"action": "rpc", "method": "plugins.mcp.list", "expect": {"ok": true}}
+      ]
+    },
+    {
+      "id": "page.chat",
+      "category": "page",
+      "title": "聊天页可导航并渲染",
+      "steps": [
+        {"action": "navigate", "path": "/chat", "settle_ms": 900, "expect": {"urlContains": "/chat", "minElements": 1}},
+        {"action": "snapshot", "expect": {"selectorExists": ".chat-textarea", "minElements": 1}}
+      ]
+    },
+    {
+      "id": "page.task",
+      "category": "page",
+      "title": "任务工作区可渲染",
+      "steps": [
+        {"action": "navigate", "path": "/task", "settle_ms": 800, "expect": {"urlContains": "/task", "minElements": 1}},
+        {"action": "snapshot", "expect": {"minElements": 1}}
+      ]
+    },
+    {
+      "id": "page.app-control",
+      "category": "page",
+      "title": "应用自控页可渲染",
+      "steps": [
+        {"action": "navigate", "path": "/app-control", "settle_ms": 800, "expect": {"urlContains": "/app-control", "minElements": 1}},
+        {"action": "snapshot", "expect": {"selectorExists": "[data-testid='ac-refresh']", "minElements": 1}}
+      ]
+    },
+    {
+      "id": "page.control-center",
+      "category": "page",
+      "title": "智能中枢可渲染",
+      "steps": [
+        {"action": "navigate", "path": "/control-center", "settle_ms": 800, "expect": {"urlContains": "/control-center"}},
+        {"action": "snapshot", "expect": {"selectorExists": ".cc-pills", "minElements": 1}}
+      ]
+    },
+    {
+      "id": "page.plugins",
+      "category": "page",
+      "title": "插件管理页可渲染",
+      "steps": [
+        {"action": "navigate", "path": "/plugins", "settle_ms": 800, "expect": {"urlContains": "/plugins", "minElements": 1}},
+        {"action": "snapshot", "expect": {"minElements": 1}}
+      ]
+    },
+    {
+      "id": "page.engine",
+      "category": "page",
+      "title": "引擎健康页可渲染",
+      "steps": [
+        {"action": "navigate", "path": "/engine", "settle_ms": 800, "expect": {"urlContains": "/engine", "minElements": 1}},
+        {"action": "snapshot", "expect": {"minElements": 1}}
+      ]
+    },
+    {
+      "id": "page.tactics",
+      "category": "page",
+      "title": "战术推演页可渲染",
+      "steps": [
+        {"action": "navigate", "path": "/tactics", "settle_ms": 800, "expect": {"urlContains": "/tactics", "minElements": 1}},
+        {"action": "snapshot", "expect": {"minElements": 1}}
+      ]
+    },
+    {
+      "id": "ui.ready",
+      "category": "ui",
+      "title": "页面加载完成",
+      "steps": [
+        {"action": "eval", "expression": "document.readyState", "expect": {"jsonPath": {"path": "value", "equals": "complete"}}}
+      ]
+    },
+    {
+      "id": "ui.snapshot",
+      "category": "ui",
+      "title": "快照含 URL、标题与元素",
+      "steps": [
+        {"action": "navigate", "path": "/app-control", "settle_ms": 700},
+        {"action": "snapshot", "expect": {"minElements": 1, "selectorExists": "[data-testid='ac-elements']"}}
+      ]
+    },
+    {
+      "id": "ui.filter.fill",
+      "category": "ui",
+      "title": "元素筛选框可输入并回读",
+      "steps": [
+        {"action": "navigate", "path": "/app-control", "settle_ms": 700},
+        {"action": "fill", "target": {"testid": "ac-filter"}, "value": "刷新", "wait_ms": 250},
+        {"action": "read", "target": {"testid": "ac-filter"}, "expect": {"ok": true, "valueEquals": "刷新"}}
+      ]
+    },
+    {
+      "id": "ui.filter.clear",
+      "category": "ui",
+      "title": "筛选框可清空",
+      "steps": [
+        {"action": "navigate", "path": "/app-control", "settle_ms": 700},
+        {"action": "fill", "target": {"testid": "ac-filter"}, "value": ""},
+        {"action": "read", "target": {"testid": "ac-filter"}, "expect": {"ok": true, "valueEquals": ""}}
+      ]
+    },
+    {
+      "id": "ui.no-page-errors",
+      "category": "ui",
+      "title": "页面无未捕获错误",
+      "steps": [
+        {"action": "eval", "expression": "(window.__mdcErrors || []).length", "expect": {"jsonPath": {"path": "value", "equals": 0}}}
+      ]
+    },
+    {
+      "id": "button.refresh",
+      "category": "button",
+      "title": "刷新清单按钮可用",
+      "steps": [
+        {"action": "navigate", "path": "/app-control", "settle_ms": 700},
+        {"action": "click", "target": {"testid": "ac-refresh"}, "wait_ms": 600, "expect": {"ok": true, "noAlerts": true, "minElements": 1}}
+      ]
+    },
+    {
+      "id": "button.select-row",
+      "category": "button",
+      "title": "元素行“详情”按钮可打开详情",
+      "steps": [
+        {"action": "navigate", "path": "/app-control", "settle_ms": 700},
+        {"action": "click", "target": {"testid": "ac-refresh"}, "wait_ms": 600},
+        {"action": "click", "target": {"selector": "[data-testid='ac-elements'] tbody tr:first-child td:last-child button:first-of-type"}, "wait_ms": 350, "expect": {"ok": true}},
+        {"action": "snapshot", "expect": {"selectorExists": "[data-testid='ac-click']"}}
+      ]
+    },
+    {
+      "id": "button.read",
+      "category": "button",
+      "title": "详情“读取”按钮可回读选中元素",
+      "steps": [
+        {"action": "navigate", "path": "/app-control", "settle_ms": 700},
+        {"action": "click", "target": {"testid": "ac-refresh"}, "wait_ms": 600},
+        {"action": "click", "target": {"selector": "[data-testid='ac-elements'] tbody tr:first-child td:last-child button:first-of-type"}, "wait_ms": 300},
+        {"action": "click", "target": {"testid": "ac-read"}, "wait_ms": 300, "expect": {"ok": true}}
+      ]
+    },
+    {
+      "id": "button.ac-fill",
+      "category": "button",
+      "title": "填充值输入框可写入",
+      "steps": [
+        {"action": "navigate", "path": "/app-control", "settle_ms": 700},
+        {"action": "click", "target": {"testid": "ac-refresh"}, "wait_ms": 600},
+        {"action": "click", "target": {"selector": "[data-testid='ac-elements'] tbody tr:first-child td:last-child button:first-of-type"}, "wait_ms": 300},
+        {"action": "fill", "target": {"testid": "ac-fill-value"}, "value": "mdc-test"},
+        {"action": "read", "target": {"testid": "ac-fill-value"}, "expect": {"ok": true, "valueEquals": "mdc-test"}}
+      ]
+    },
+    {
+      "id": "button.chat-send-empty",
+      "category": "button",
+      "title": "空输入时发送按钮禁用",
+      "steps": [
+        {"action": "navigate", "path": "/chat", "settle_ms": 900},
+        {"action": "eval", "expression": "document.querySelector('.chat-send-btn')?.disabled", "expect": {"jsonPath": {"path": "value", "equals": true}}}
+      ]
+    },
+    {
+      "id": "button.orch-mode-panel",
+      "category": "button",
+      "title": "模式能力面板可开合",
+      "steps": [
+        {"action": "navigate", "path": "/chat", "settle_ms": 900},
+        {"action": "click", "target": {"testid": "chat-orchestration-btn-mode"}, "wait_ms": 400, "expect": {"ok": true}},
+        {"action": "snapshot", "expect": {"selectorExists": ".orch-mode[role='dialog']"}},
+        {"action": "click", "target": {"testid": "chat-orchestration-btn-mode"}, "wait_ms": 400},
+        {"action": "snapshot", "expect": {"selectorAbsent": ".orch-mode[role='dialog']"}}
+      ]
+    },
+    {
+      "id": "button.orch-team-panel",
+      "category": "button",
+      "title": "团队选择面板可开合",
+      "steps": [
+        {"action": "navigate", "path": "/chat", "settle_ms": 900},
+        {"action": "click", "target": {"testid": "chat-orchestration-btn-team"}, "wait_ms": 400, "expect": {"ok": true}},
+        {"action": "snapshot", "expect": {"selectorExists": ".orch-popover[role='dialog']"}},
+        {"action": "click", "target": {"testid": "chat-orchestration-btn-team"}, "wait_ms": 400},
+        {"action": "snapshot", "expect": {"selectorAbsent": ".orch-popover[role='dialog']"}}
+      ]
+    },
+    {
+      "id": "feature.tools",
+      "category": "feature",
+      "title": "工具目录功能",
+      "steps": [{"action": "rpc", "method": "tools.catalog", "expect": {"ok": true}}]
+    },
+    {
+      "id": "feature.skills",
+      "category": "feature",
+      "title": "技能清单功能",
+      "steps": [{"action": "rpc", "method": "skills.list", "expect": {"ok": true}}]
+    },
+    {
+      "id": "feature.agents",
+      "category": "feature",
+      "title": "智能体清单功能",
+      "steps": [{"action": "rpc", "method": "agents.list", "expect": {"ok": true}}]
+    },
+    {
+      "id": "feature.experts",
+      "category": "feature",
+      "title": "专家清单功能",
+      "steps": [{"action": "rpc", "method": "experts.list", "expect": {"ok": true}}]
+    },
+    {
+      "id": "feature.market",
+      "category": "feature",
+      "title": "市场清单功能",
+      "steps": [{"action": "rpc", "method": "market.list", "expect": {"ok": true}}]
+    },
+    {
+      "id": "feature.usage",
+      "category": "feature",
+      "title": "用量状态功能",
+      "steps": [{"action": "rpc", "method": "usage.status", "expect": {"ok": true}}]
+    },
+    {
+      "id": "mode.get",
+      "category": "mode",
+      "title": "当前模式可读取",
+      "steps": [{"action": "rpc", "method": "mode.get", "expect": {"ok": true}}]
+    },
+    {
+      "id": "mode.spec",
+      "category": "mode",
+      "title": "模式规格可读取",
+      "steps": [{"action": "rpc", "method": "mode.spec", "expect": {"ok": true}}]
+    },
+    {
+      "id": "mode.control-center-ui",
+      "category": "mode",
+      "title": "智能中枢模式卡片渲染",
+      "steps": [
+        {"action": "navigate", "path": "/control-center", "settle_ms": 800},
+        {"action": "snapshot", "expect": {"selectorExists": ".cc-pills", "minElements": 1}}
+      ]
+    },
+    {
+      "id": "mode.chat-selector",
+      "category": "mode",
+      "title": "聊天页模式入口存在",
+      "steps": [
+        {"action": "navigate", "path": "/chat", "settle_ms": 900},
+        {"action": "snapshot", "expect": {"selectorExists": "[data-testid='chat-orchestration-btn-mode']"}}
+      ]
+    },
+    {
+      "id": "orchestration.plans",
+      "category": "orchestration",
+      "title": "计划能力清单",
+      "steps": [{"action": "rpc", "method": "plans.capabilities", "expect": {"ok": true}}]
+    },
+    {
+      "id": "orchestration.lines",
+      "category": "orchestration",
+      "title": "对话产线目录",
+      "steps": [{"action": "rpc", "method": "line.catalog", "expect": {"ok": true}}]
+    },
+    {
+      "id": "orchestration.tactics",
+      "category": "orchestration",
+      "title": "战术推演目录",
+      "steps": [{"action": "rpc", "method": "tactics.catalog", "expect": {"ok": true}}]
+    },
+    {
+      "id": "orchestration.compositions",
+      "category": "orchestration",
+      "title": "团队编制清单",
+      "steps": [{"action": "rpc", "method": "team.compositions.list", "expect": {"ok": true}}]
+    },
+    {
+      "id": "orchestration.chat-buttons",
+      "category": "orchestration",
+      "title": "聊天页编排入口齐全",
+      "steps": [
+        {"action": "navigate", "path": "/chat", "settle_ms": 900},
+        {"action": "snapshot", "expect": {"selectorExists": "[data-testid='chat-orchestration-btn-agents']"}},
+        {"action": "snapshot", "expect": {"selectorExists": "[data-testid='chat-orchestration-btn-team']"}},
+        {"action": "snapshot", "expect": {"selectorExists": "[data-testid='chat-orchestration-btn-swarm']"}}
+      ]
+    },
+    {
+      "id": "e2e.app-control-loop",
+      "category": "e2e",
+      "title": "应用自控页刷新并回读元素",
+      "steps": [
+        {"action": "navigate", "path": "/app-control", "settle_ms": 700, "expect": {"urlContains": "/app-control"}},
+        {"action": "click", "target": {"testid": "ac-refresh"}, "wait_ms": 600, "expect": {"ok": true, "noAlerts": true}},
+        {"action": "snapshot", "expect": {"selectorExists": "[data-testid='ac-elements']", "minElements": 1}}
+      ]
+    },
+    {
+      "id": "e2e.route-scan",
+      "category": "e2e",
+      "title": "三路由巡检",
+      "steps": [
+        {"action": "scan", "paths": ["/chat", "/app-control", "/control-center"], "expect": {"ok": true, "minCount": {"path": "entries", "n": 3}}}
+      ]
+    }
+  ]
+}

@@ -9,8 +9,5 @@
     "cwd": "../examples/echo-mcp",
     "timeoutMs": 8000
   },
-  "skills": [
-    { "name": "echo" }
-  ],
   "permissions": []
 }
