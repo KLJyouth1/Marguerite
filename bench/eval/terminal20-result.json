@@ -1,0 +1,152 @@
+{
+  "mode": "reference",
+  "cases": 20,
+  "passed": 20,
+  "failed": 0,
+  "passRate": 1.0,
+  "elapsedSec": 2.64,
+  "bash": "C:\\Program Files\\Git\\bin\\bash.exe",
+  "note": "reference 模式只验证夹具可执行，不是模型分数",
+  "results": [
+    {
+      "id": "t01-create-file",
+      "passed": true,
+      "stage": "check",
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "id": "t02-append-line",
+      "passed": true,
+      "stage": "check",
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "id": "t03-count-lines",
+      "passed": true,
+      "stage": "check",
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "id": "t04-grep-errors",
+      "passed": true,
+      "stage": "check",
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "id": "t05-sort-unique",
+      "passed": true,
+      "stage": "check",
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "id": "t06-json-field",
+      "passed": true,
+      "stage": "check",
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "id": "t07-rename",
+      "passed": true,
+      "stage": "check",
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "id": "t08-cut-column",
+      "passed": true,
+      "stage": "check",
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "id": "t09-awk-sum",
+      "passed": true,
+      "stage": "check",
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "id": "t10-uppercase",
+      "passed": true,
+      "stage": "check",
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "id": "t11-recursive-grep",
+      "passed": true,
+      "stage": "check",
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "id": "t12-largest-file",
+      "passed": true,
+      "stage": "check",
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "id": "t13-base64",
+      "passed": true,
+      "stage": "check",
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "id": "t14-sed-replace",
+      "passed": true,
+      "stage": "check",
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "id": "t15-awk-prefix",
+      "passed": true,
+      "stage": "check",
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "id": "t16-numeric-sort",
+      "passed": true,
+      "stage": "check",
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "id": "t17-drop-blank",
+      "passed": true,
+      "stage": "check",
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "id": "t18-count-words",
+      "passed": true,
+      "stage": "check",
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "id": "t19-compare-files",
+      "passed": true,
+      "stage": "check",
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "id": "t20-exit-code",
+      "passed": true,
+      "stage": "check",
+      "exit": 0,
+      "stderr": ""
+    }
+  ]
+}

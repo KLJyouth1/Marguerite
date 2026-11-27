@@ -1,0 +1,97 @@
+# promptfoo 在线评测骨架：20 条 CLI 任务。
+#
+# 这里的 provider 会在临时目录里真实执行 `$AGENT_CMD`，再由 provider 跑题目
+# 自带的 check。model 输出文本本身不直接判定，避免「说得对但没做」拿分。
+#
+# 运行（需要先安装 promptfoo；未设置 AGENT_CMD 会明确 FAIL，不会伪造通过）：
+#   $env:AGENT_CMD = "marguerite ..."   # 你的 CLI 调用模板
+#   npx promptfoo@latest eval -c bench/eval/promptfooconfig.yaml
+#
+# `prompt` 只是把题目带给 provider；provider 以 vars.id 从 terminal20.jsonl 取题。
+description: "Marguerite terminal20 smoke (20 cases)"
+prompts:
+  - "{{instruction}}"
+providers:
+  - id: "exec:python promptfoo_provider.py"
+    label: "terminal20-agent"
+tests:
+  - vars: { id: t01-create-file }
+    assert:
+      - type: contains
+        value: "RESULT: PASS"
+  - vars: { id: t02-append-line }
+    assert:
+      - type: contains
+        value: "RESULT: PASS"
+  - vars: { id: t03-count-lines }
+    assert:
+      - type: contains
+        value: "RESULT: PASS"
+  - vars: { id: t04-grep-errors }
+    assert:
+      - type: contains
+        value: "RESULT: PASS"
+  - vars: { id: t05-sort-unique }
+    assert:
+      - type: contains
+        value: "RESULT: PASS"
+  - vars: { id: t06-json-field }
+    assert:
+      - type: contains
+        value: "RESULT: PASS"
+  - vars: { id: t07-rename }
+    assert:
+      - type: contains
+        value: "RESULT: PASS"
+  - vars: { id: t08-cut-column }
+    assert:
+      - type: contains
+        value: "RESULT: PASS"
+  - vars: { id: t09-awk-sum }
+    assert:
+      - type: contains
+        value: "RESULT: PASS"
+  - vars: { id: t10-uppercase }
+    assert:
+      - type: contains
+        value: "RESULT: PASS"
+  - vars: { id: t11-recursive-grep }
+    assert:
+      - type: contains
+        value: "RESULT: PASS"
+  - vars: { id: t12-largest-file }
+    assert:
+      - type: contains
+        value: "RESULT: PASS"
+  - vars: { id: t13-base64 }
+    assert:
+      - type: contains
+        value: "RESULT: PASS"
+  - vars: { id: t14-sed-replace }
+    assert:
+      - type: contains
+        value: "RESULT: PASS"
+  - vars: { id: t15-awk-prefix }
+    assert:
+      - type: contains
+        value: "RESULT: PASS"
+  - vars: { id: t16-numeric-sort }
+    assert:
+      - type: contains
+        value: "RESULT: PASS"
+  - vars: { id: t17-drop-blank }
+    assert:
+      - type: contains
+        value: "RESULT: PASS"
+  - vars: { id: t18-count-words }
+    assert:
+      - type: contains
+        value: "RESULT: PASS"
+  - vars: { id: t19-compare-files }
+    assert:
+      - type: contains
+        value: "RESULT: PASS"
+  - vars: { id: t20-exit-code }
+    assert:
+      - type: contains
+        value: "RESULT: PASS"
