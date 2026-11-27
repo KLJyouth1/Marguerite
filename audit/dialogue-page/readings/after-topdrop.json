@@ -1,0 +1,25 @@
+{
+  "before": {
+    "expanded": "false",
+    "keys": "Control+Shift+N",
+    "title": "通知与状态 (Ctrl+Shift+N)"
+  },
+  "after": {
+    "expanded": "true"
+  },
+  "panelCount": 1,
+  "panel": {
+    "x": 1168,
+    "y": 68,
+    "width": 420,
+    "height": 343.765625
+  },
+  "trigger": {
+    "x": 1368,
+    "y": 16,
+    "width": 32,
+    "height": 36
+  },
+  "gapPx": 188,
+  "panelLeft": 1168
+}

@@ -1,0 +1,137 @@
+{
+ "at": "2026-11-16T10:55:30.586Z",
+ "runs": [
+  {
+   "vp": {
+    "w": 1920,
+    "h": 1080
+   },
+   "hasTog": 1,
+   "before": {
+    "composer": {
+     "x": 717,
+     "y": 736,
+     "w": 752,
+     "h": 283
+    },
+    "main": {
+     "x": 260,
+     "y": 0,
+     "w": 1660,
+     "h": 1080
+    }
+   },
+   "after": {
+    "composer": {
+     "x": 547,
+     "y": 736,
+     "w": 752,
+     "h": 283
+    },
+    "panel": {
+     "x": 1580,
+     "y": 52,
+     "w": 340,
+     "h": 1028
+    },
+    "main": {
+     "x": 260,
+     "y": 0,
+     "w": 1660,
+     "h": 1080
+    },
+    "clipped": {
+     "rightBeyondViewport": 0,
+     "overlappedByPanel": 0
+    },
+    "panelText": "上下文 文件 更改 证据 上下文 尚无本任务的上下文用量数据。",
+    "copyFlags": {
+     "placeholderBraces": [],
+     "absPaths": [],
+     "devWords": [
+      "待确认"
+     ],
+     "mixedLang": [
+      "Princess",
+      "Margaret",
+      "standing",
+      "summit",
+      "snow",
+      "capped",
+      "mountain",
+      "alpine",
+      "supply",
+      "workbench",
+      "sessio"
+     ]
+    }
+   }
+  },
+  {
+   "vp": {
+    "w": 1280,
+    "h": 800
+   },
+   "hasTog": 1,
+   "before": {
+    "composer": {
+     "x": 397,
+     "y": 456,
+     "w": 752,
+     "h": 283
+    },
+    "main": {
+     "x": 260,
+     "y": 0,
+     "w": 1020,
+     "h": 800
+    }
+   },
+   "after": {
+    "composer": {
+     "x": 305,
+     "y": 424,
+     "w": 635,
+     "h": 315
+    },
+    "panel": {
+     "x": 940,
+     "y": 48,
+     "w": 340,
+     "h": 752
+    },
+    "main": {
+     "x": 260,
+     "y": 0,
+     "w": 1020,
+     "h": 800
+    },
+    "clipped": {
+     "rightBeyondViewport": 0,
+     "overlappedByPanel": 0
+    },
+    "panelText": "上下文 文件 更改 证据 上下文 尚无本任务的上下文用量数据。",
+    "copyFlags": {
+     "placeholderBraces": [],
+     "absPaths": [],
+     "devWords": [
+      "待确认"
+     ],
+     "mixedLang": [
+      "Princess",
+      "Margaret",
+      "standing",
+      "summit",
+      "snow",
+      "capped",
+      "mountain",
+      "alpine",
+      "supply",
+      "workbench",
+      "sessio"
+     ]
+    }
+   }
+  }
+ ]
+}

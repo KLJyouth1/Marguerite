@@ -1,0 +1,17 @@
+{
+  "rows": [
+    "/coding",
+    "开启编码模式。",
+    "/compact",
+    "压缩当前会话中较早的上下文。",
+    "/meta",
+    "列出元技能，或用 /meta <技能名> [需求] 启动一个。",
+    "/new",
+    "开始一个新的对话会话。",
+    "/reset",
+    "清空当前对话上下文。"
+  ],
+  "hasMyChinese": true,
+  "hasEnglish": false,
+  "totalRows": 16
+}

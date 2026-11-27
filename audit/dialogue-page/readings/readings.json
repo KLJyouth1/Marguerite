@@ -1,0 +1,683 @@
+{
+ "meta": {
+  "audit": "玛格丽特工作台 · 对话页（/control/chat）体检",
+  "generatedAt": "2026-11-16T19:02:07",
+  "productVersion": "0.2.24",
+  "gateway": {
+   "url": "http://127.0.0.1:18790",
+   "binary": "D:\\Downloads\\Marguerite\\target-wb-1113\\debug\\marguerite-core.exe",
+   "builtAt": "2026-11-13 21:22",
+   "note": "仓库 HEAD 0.2.24；本机 cargo 重新构建因磁盘不足失败（os error 112），本轮使用 11-13 预构建二进制，RPC 表面与 HEAD 的差异未逐条验证"
+  },
+  "health": {
+   "status": "ok",
+   "engine": "rust",
+   "version": "0.2.24"
+  },
+  "browser": "Playwright Chromium (headless), zh-CN",
+  "isolation": "网关以独立 OPENSQUILLA_STATE_DIR 启动，未触碰其他会话进程与配置"
+ },
+ "rpc": {
+  "backendSupportedMethodCount": 526,
+  "frontendProductionCallNamesStrict": 221,
+  "strictScanMissing": 0,
+  "strictScanBlindSpot": "严格模式漏计 `rpc.call<Record<string, unknown>>(...)` 这类嵌套泛型（sessions.contextCompact 即因此漏出）",
+  "verifiedMissing": {
+   "sessions.contextCompact": {
+    "site": "webui/src/composables/chat/useChatSlashCommands.ts:706",
+    "scope": "对话页 /compact 斜杠命令与「压缩上下文」入口",
+    "backendHas": "context.compact (protocol.rs:238)",
+    "liveEvidence": "发送 /compact 后 WS 实发方法为 sessions.contextCompact，页面停在「正在整理上下文…」，4s 内无错误帧、无完成帧",
+    "reading": "readings/slash-compact.json"
+   },
+   "channels.get": {
+    "site": "webui/src/composables/channels/useChannelEditor.ts:223",
+    "scope": "渠道编辑器（非对话页）",
+    "backendHas": "channels.status / channels.pairings",
+    "liveEvidence": "本轮未在浏览器打开渠道编辑器，按未验证处理"
+   }
+  },
+  "missingCountVerified": 2,
+  "missingOnChatPage": 1,
+  "excludedFalsePositives": [
+   "connect（WS 握手帧，非 RPC 方法）",
+   "pet_overlay_hide / pet_overlay_move（Tauri window.invoke，不经网关）",
+   "chat.tool.results 等（i18n 键）"
+  ],
+  "liveFirstScreen": {
+   "distinctMethodsCalled": 36,
+   "rpcErrors": 0,
+   "methodNotFoundOnPage": 0,
+   "note": "首屏文本中 \"Method not found\" 出现 0 次；控制台异常 0 条；HTTP 4xx 0 条"
+  },
+  "liveCalledMethods": {
+   "connect": 1,
+   "workspace.status": 3,
+   "host.exit_evidence": 1,
+   "brain.status": 3,
+   "pet.status": 1,
+   "config.get": 6,
+   "mode.get": 1,
+   "line.catalog": 1,
+   "memory.layers.switches.get": 1,
+   "model.effort.last": 1,
+   "plans.list": 2,
+   "team.members": 2,
+   "tasks.checkpoint.list": 1,
+   "escalation.pending": 1,
+   "context.status": 1,
+   "session.thinking.get": 1,
+   "media.edit.state": 1,
+   "workspaces.list": 3,
+   "sessions.messages.subscribe": 1,
+   "sessions.messages.snapshot": 1,
+   "sessions.subscribe": 1,
+   "onboarding.status": 3,
+   "onboarding.catalog": 1,
+   "sandbox.run_mode.preference.get": 1,
+   "commands.list_for_surface": 1,
+   "agents.list": 2,
+   "sessions.list": 1,
+   "sandbox.setup.status": 1,
+   "sessions.messages.hydrate": 1,
+   "meta.runs.recovery": 1,
+   "usage.status": 1,
+   "models.routing.get": 1,
+   "team.compositions.list": 1,
+   "models.list": 1,
+   "sessions.search": 1,
+   "workspace.file_changes.list": 1
+  }
+ },
+ "states": {
+  "empty": {
+   "observed": "Marguerite\n新建任务\n任务记录\n任务工作区\n我的文件\n市场\n项目\n聊天\n你好\n2026/11/8\n⋯\n你好\n2026/11/8\n⋯\n你好\n2026/11/3\n⋯\n帮我做一个网页展示无人机3d模型可拆解的\n2026/11/1\n⋯\n按照这个提示词给我生成一个图片：Princess Margaret standing at the summit of a snow-capped mountain, alpine supply st\n",
+   "skeletonCount": 0,
+   "verdict": "空态有内容（问候 + 三个示例 + 最近打开），无 “0 items” 假正常"
+  },
+  "loading": {
+   "at500ms": {
+    "body": "Marguerite 新建任务 任务记录 任务工作区 我的文件 市场 项目 聊天 Marguerite html 最近 暂无任务。 图标栏 设置 新建任务 新专家会话 分享 已连接 正在恢复实时更新… 晚上好。 智能体、子代理、工具、记忆与知识库 — 同一编排，更省令牌，代码更高质量。 系统性排查这个项目 这个功能能跑但我不满意 别闭门造车，先研究 最近打开 聊天 Marguerite html 产线 主智能体 待确认 普通对话 缓存指标 1M auto · 等待本轮估算 选择工作区 完全访问 本地 云端 未接入 远程 标准·方案 9 DeepSeek V4.1 Flash 未声明 Enter 发送 · Shift+Enter 换行 · Esc 清空草稿 正在恢复实时更新，草稿已保留。 内容由 AI 生成，仅供参考，请核实重要信息。 未开始 Ctrl+J 展开/收起 展开面板 新增面板 未",
+    "skeletons": 0,
+    "connection": "ready",
+    "connText": "已连接"
+   },
+   "at2000ms": {
+    "connection": "ready",
+    "connText": "已连接",
+    "barText": "未绑定项目 本地模式 就绪 v0.2.24"
+   },
+   "verdict": "首次加载即显示「正在恢复实时更新…」，把冷启动说成“恢复”；骨架数为 0"
+  },
+  "errorBackendDown": {
+   "live": {
+    "connection": "disconnected",
+    "connText": "已断开",
+    "dot": "status-band__dot is-disconnected",
+    "dotColor": "rgb(194, 56, 46)",
+    "bar": "未绑定项目 本地模式 已断开 v0.2.24",
+    "barDot": "rgb(194, 56, 46)",
+    "banners": [
+     "正在恢复实时更新…",
+     "1M auto · 等待本轮估算",
+     "正在恢复实时更新，草稿已保留。"
+    ],
+    "bodyTail": "Marguerite 新建任务 任务记录 任务工作区 我的文件 市场 最近 不要调用任何工具。请做两件事：1) 把系统提示里以【工作台能力自述】开头的那一整段原文逐字照抄（包括‘真实工具 N 个’那句与后面的清单）；2) 明确回答清单里有没有 workbench_sessio 2 天前 ⋯ D:\\Downloads\\Marguerite 请逐个列出当前目录下的顶层文件，只列名字 3 天前 ⋯ 用一句话说明你当前的工作目录是哪个项目 3 天前 ⋯ 只回复两个字：收到 3 天前 ⋯ 系统性排查这个项目，说一下这个项目有什么问题 2026/10/24 ⋯ 探针：一句话说明你现在的工作目录是哪个项目。 2026/10/24 ⋯ 探针：一句话说明你现在的工作目录是哪个项目。 2026/10/24 ⋯ 只回复两个字：收到 2026/10/24 ⋯ 搜索今天的 AI 新闻，并整理成html网页再成PPT给我看 2026/8/27 ⋯ 你直接帮我优化你自己，全程联网搜集资料优化，资料收集资料不够就自己优化自己，这个项目文件夹是你的圆满... 2026/8/22 ⋯ 帮我优化这个PPT 4 天前 ⋯ 附件取证 2026-11-11T01:58:21.805Z 5 天前 ⋯ 操控我的电脑打开WPS美化这个PPT，需要插件自己写 5 天前 ⋯ D:\\Downloads\\聊天 你好 2026/11/8 ⋯"
+   },
+   "verdict": "页面已加载时杀掉网关：顶栏转红「已断开」、底栏转红「已断开」，状态真实；但提示只有「正在恢复实时更新…」，没有“后端已停止/无法连接”的直接说明"
+  },
+  "errorAfterReload": {
+   "verdict": "网关同时托管 SPA，后端未起时硬刷新根本打不开页面（浏览器自身错误页，截图 12 仅 5KB）",
+   "screenshot": "screenshots/12-backend-down-reload.png"
+  },
+  "emptyInputSend": {
+   "exists": 1,
+   "clicked": true,
+   "before": {
+    "url": "http://127.0.0.1:18790/control/chat",
+    "tok": 1337,
+    "msgs": 1
+   },
+   "after": {
+    "url": "http://127.0.0.1:18790/control/chat",
+    "tok": 1341,
+    "toasts": [
+     "1M auto · 等待本轮估算"
+    ],
+    "live": [
+     "1M auto · 等待本轮估算"
+    ],
+    "composerText": ""
+   }
+  }
+ },
+ "layout": {
+  "1920x1080": {
+   "rects": {
+    "sidebar": {
+     "x": 0,
+     "y": 0,
+     "w": 260,
+     "h": 1080
+    },
+    "main": {
+     "x": 260,
+     "y": 0,
+     "w": 1660,
+     "h": 1080
+    },
+    "topbar": {
+     "x": 264,
+     "y": 8,
+     "w": 1656,
+     "h": 52
+    },
+    "statusBar": {
+     "x": 260,
+     "y": 1056,
+     "w": 1660,
+     "h": 24
+    },
+    "routeHeader": {
+     "x": 320,
+     "y": 8,
+     "w": 1113,
+     "h": 52
+    },
+    "composer": {
+     "x": 717,
+     "y": 736,
+     "w": 752,
+     "h": 283
+    },
+    "messageList": null,
+    "rightSidebar": null,
+    "statusBand": {
+     "x": 1615,
+     "y": 18,
+     "w": 65,
+     "h": 32
+    }
+   },
+   "overflowCount": 28,
+   "overflowKinds": "25 × sidebar-history-row (216/210), 1 × chat-empty, 1 × empty-state, 1 × amb-bg__aurora"
+  },
+  "1280x800": {
+   "rects": {
+    "sidebar": {
+     "x": 0,
+     "y": 0,
+     "w": 260,
+     "h": 800
+    },
+    "main": {
+     "x": 260,
+     "y": 0,
+     "w": 1020,
+     "h": 800
+    },
+    "topbar": {
+     "x": 264,
+     "y": 8,
+     "w": 1016,
+     "h": 48
+    },
+    "statusBar": {
+     "x": 260,
+     "y": 776,
+     "w": 1020,
+     "h": 24
+    },
+    "routeHeader": {
+     "x": 320,
+     "y": 8,
+     "w": 739,
+     "h": 48
+    },
+    "composer": {
+     "x": 397,
+     "y": 456,
+     "w": 752,
+     "h": 283
+    },
+    "messageList": null,
+    "rightSidebar": null,
+    "statusBand": {
+     "x": 1107,
+     "y": 16,
+     "w": 65,
+     "h": 32
+    }
+   },
+   "overflowCount": 28
+  },
+  "rightPanelOpen": [
+   {
+    "viewport": "1920x1080",
+    "before": {
+     "composer": {
+      "x": 717,
+      "y": 736,
+      "w": 752,
+      "h": 283
+     },
+     "main": {
+      "x": 260,
+      "y": 0,
+      "w": 1660,
+      "h": 1080
+     }
+    },
+    "after": {
+     "composer": {
+      "x": 547,
+      "y": 736,
+      "w": 752,
+      "h": 283
+     },
+     "panel": {
+      "x": 1580,
+      "y": 52,
+      "w": 340,
+      "h": 1028
+     },
+     "main": {
+      "x": 260,
+      "y": 0,
+      "w": 1660,
+      "h": 1080
+     },
+     "clipped": {
+      "rightBeyondViewport": 0,
+      "overlappedByPanel": 0
+     },
+     "panelText": "上下文 文件 更改 证据 上下文 尚无本任务的上下文用量数据。",
+     "copyFlags": {
+      "placeholderBraces": [],
+      "absPaths": [],
+      "devWords": [
+       "待确认"
+      ],
+      "mixedLang": [
+       "Princess",
+       "Margaret",
+       "standing",
+       "summit",
+       "snow",
+       "capped",
+       "mountain",
+       "alpine",
+       "supply",
+       "workbench",
+       "sessio"
+      ]
+     }
+    }
+   },
+   {
+    "viewport": "1280x800",
+    "before": {
+     "composer": {
+      "x": 397,
+      "y": 456,
+      "w": 752,
+      "h": 283
+     },
+     "main": {
+      "x": 260,
+      "y": 0,
+      "w": 1020,
+      "h": 800
+     }
+    },
+    "after": {
+     "composer": {
+      "x": 305,
+      "y": 424,
+      "w": 635,
+      "h": 315
+     },
+     "panel": {
+      "x": 940,
+      "y": 48,
+      "w": 340,
+      "h": 752
+     },
+     "main": {
+      "x": 260,
+      "y": 0,
+      "w": 1020,
+      "h": 800
+     },
+     "clipped": {
+      "rightBeyondViewport": 0,
+      "overlappedByPanel": 0
+     },
+     "panelText": "上下文 文件 更改 证据 上下文 尚无本任务的上下文用量数据。",
+     "copyFlags": {
+      "placeholderBraces": [],
+      "absPaths": [],
+      "devWords": [
+       "待确认"
+      ],
+      "mixedLang": [
+       "Princess",
+       "Margaret",
+       "standing",
+       "summit",
+       "snow",
+       "capped",
+       "mountain",
+       "alpine",
+       "supply",
+       "workbench",
+       "sessio"
+      ]
+     }
+    }
+   }
+  ],
+  "verdict": "两档均无横向滚动条（docScrollW == clientW）；右栏展开后输入区从 752 → 635，未被右栏覆盖或裁切"
+ },
+ "statusTruthfulness": {
+  "up": {
+   "band": {
+    "connection": "ready",
+    "connText": "已连接",
+    "dot": "status-band__dot is-ready",
+    "dotColor": "rgb(37, 117, 82)",
+    "bar": "未绑定项目 本地模式 就绪 v0.2.24",
+    "barDot": "rgb(37, 117, 82)"
+   },
+   "onboardingStatus": {
+    "llmConfigured": true,
+    "llmSource": "config",
+    "credentialAvailable": true,
+    "credentialSource": "env",
+    "masked": ""
+   }
+  },
+  "verdict": "绿色「就绪/已连接」与后端实测一致（llmConfigured=true 且凭据可用）；断开后 2.5s 内转红，未出现假绿"
+ },
+ "consoleAndHttp": {
+  "1920x1080": {
+   "console": 0,
+   "pageErrors": 0,
+   "http4xx": 0,
+   "requestFailures": 0
+  },
+  "1280x800": {
+   "console": 0,
+   "pageErrors": 0,
+   "http4xx": 0,
+   "requestFailures": 0
+  },
+  "webglWarnings": [
+   {
+    "type": "warning",
+    "text": "[.WebGL-0x350400627400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+   },
+   {
+    "type": "warning",
+    "text": "[.WebGL-0x350400627400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+   },
+   {
+    "type": "warning",
+    "text": "[.WebGL-0x350400627400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+   },
+   {
+    "type": "warning",
+    "text": "[.WebGL-0x350400627400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
+   }
+  ],
+  "banners": [
+   {
+    "cls": "context-auto-status",
+    "text": "1M auto · 等待本轮估算"
+   }
+  ]
+ },
+ "copy": {
+  "devish": [
+   "缓存指标 · 1M auto · 等待本轮估算（模型未选/未运行时也常驻）",
+   "「未声明」紧邻模型名，无图例（ChatEffortSlider.vue:176/223，zh-Hans.json:7202）"
+  ],
+  "mixed": [
+   "斜杠命令菜单英文原文：/compact Compact older context in the current session.",
+   "命令面板结果行尾统一追加「操作」"
+  ],
+  "paths": [
+   "侧栏行 aria-label 使用绝对路径（D:\\Downloads\\Marguerite；9 个任务），可见文本为 basename"
+  ],
+  "missingKeys": "本轮未发现可见的缺失翻译键（未运行 check-i18n 全量扫描，按未验证处理）"
+ },
+ "buttons": {
+  "visibleCount": {
+   "1920x1080": 120,
+   "1280x800": 116
+  },
+  "unlabeled": {
+   "1920x1080": 0,
+   "1280x800": 0
+  },
+  "disabledVisible": {
+   "1920x1080": 2,
+   "1280x800": 2
+  },
+  "below24px": [
+   {
+    "tag": "button",
+    "label": "D:\\Downloads\\聊天；10 个任务",
+    "testid": "project-workspace-info",
+    "disabled": false,
+    "opacity": "1",
+    "cursor": "pointer",
+    "pointerEvents": "auto",
+    "w": 20,
+    "h": 20,
+    "inViewport": true
+   },
+   {
+    "tag": "button",
+    "label": "聊天",
+    "testid": "project-workspace-disclosure",
+    "disabled": false,
+    "opacity": "1",
+    "cursor": "pointer",
+    "pointerEvents": "auto",
+    "w": 138,
+    "h": 22,
+    "inViewport": true
+   },
+   {
+    "tag": "button",
+    "label": "新建项目任务",
+    "testid": "project-workspace-new-task",
+    "disabled": false,
+    "opacity": "0",
+    "cursor": "pointer",
+    "pointerEvents": "auto",
+    "w": 20,
+    "h": 20,
+    "inViewport": true
+   },
+   {
+    "tag": "button",
+    "label": "项目操作",
+    "testid": "project-workspace-more",
+    "disabled": false,
+    "opacity": "0",
+    "cursor": "pointer",
+    "pointerEvents": "auto",
+    "w": 20,
+    "h": 20,
+    "inViewport": true
+   },
+   {
+    "tag": "button",
+    "label": "你好 的操作",
+    "testid": "",
+    "disabled": false,
+    "opacity": "0",
+    "cursor": "pointer",
+    "pointerEvents": "auto",
+    "w": 20,
+    "h": 20,
+    "inViewport": true
+   },
+   {
+    "tag": "button",
+    "label": "你好 的操作",
+    "testid": "",
+    "disabled": false,
+    "opacity": "0",
+    "cursor": "pointer",
+    "pointerEvents": "auto",
+    "w": 20,
+    "h": 20,
+    "inViewport": true
+   },
+   {
+    "tag": "button",
+    "label": "你好 的操作",
+    "testid": "",
+    "disabled": false,
+    "opacity": "0",
+    "cursor": "pointer",
+    "pointerEvents": "auto",
+    "w": 20,
+    "h": 20,
+    "inViewport": true
+   },
+   {
+    "tag": "button",
+    "label": "帮我做一个网页展示无人机3d模型可拆解的 的操作",
+    "testid": "",
+    "disabled": false,
+    "opacity": "0",
+    "cursor": "pointer",
+    "pointerEvents": "auto",
+    "w": 20,
+    "h": 20,
+    "inViewport": true
+   },
+   {
+    "tag": "button",
+    "label": "按照这个提示词给我生成一个图片：Princess Margaret standing at the summit of a snow-capped mounta",
+    "testid": "",
+    "disabled": false,
+    "opacity": "0",
+    "cursor": "pointer",
+    "pointerEvents": "auto",
+    "w": 20,
+    "h": 20,
+    "inViewport": true
+   },
+   {
+    "tag": "button",
+    "label": "帮我生成一张玛格丽特公主在雪山之巅的玛格丽特山顶补给站的图片 的操作",
+    "testid": "",
+    "disabled": false,
+    "opacity": "0",
+    "cursor": "pointer",
+    "pointerEvents": "auto",
+    "w": 20,
+    "h": 20,
+    "inViewport": true
+   },
+   {
+    "tag": "button",
+    "label": "使用内置浏览器搜桂林明天的天气 的操作",
+    "testid": "",
+    "disabled": false,
+    "opacity": "0",
+    "cursor": "pointer",
+    "pointerEvents": "auto",
+    "w": 20,
+    "h": 20,
+    "inViewport": true
+   },
+   {
+    "tag": "button",
+    "label": "你好 的操作",
+    "testid": "",
+    "disabled": false,
+    "opacity": "0",
+    "cursor": "pointer",
+    "pointerEvents": "auto",
+    "w": 20,
+    "h": 20,
+    "inViewport": true
+   }
+  ]
+ },
+ "microProbe": {
+  "absPathEls": [],
+  "chip": {
+   "rect": {
+    "x": 742,
+    "y": 777,
+    "w": 702,
+    "h": 17
+   },
+   "cls": "context-auto-status",
+   "text": "1M auto · 等待本轮估算"
+  },
+  "overlaps": [
+   {
+    "x": 752,
+    "y": 780,
+    "hit": "span.",
+    "isChip": true
+   },
+   {
+    "x": 1434,
+    "y": 780,
+    "hit": "div.context-auto-status",
+    "isChip": true
+   },
+   {
+    "x": 1093,
+    "y": 785,
+    "hit": "div.context-auto-status",
+    "isChip": true
+   }
+  ],
+  "rowInfo": {
+   "scrollW": 212,
+   "clientW": 210,
+   "overflowX": "visible",
+   "text": "聊天"
+  }
+ },
+ "screenshots": [
+  "01-chat-1280x800.png",
+  "01-chat-1920x1080.png",
+  "02-chat-1280x800-full.png",
+  "02-chat-1920x1080-full.png",
+  "03-palette-1280x800.png",
+  "03-palette-1920x1080.png",
+  "04-topsheet-1280x800.png",
+  "04-topsheet-1920x1080.png",
+  "05-sidebar-collapsed-1280x800.png",
+  "05-sidebar-collapsed-1920x1080.png",
+  "06-composer-overlay-1920.png",
+  "07-palette-command-search.png",
+  "08-right-panel-attempt.png",
+  "09-loading-500ms.png",
+  "10-empty-send-click.png",
+  "11-backend-down-live.png",
+  "12-backend-down-reload.png",
+  "13-right-panel-1280x800.png",
+  "13-right-panel-1920x1080.png",
+  "14-chip-overlap-detail.png",
+  "15-compact-slash-failure.png"
+ ],
+ "unverified": [
+  "HEAD 与预构建二进制的 RPC 表面逐条对比（cargo 构建因 os error 112 失败）",
+  "渠道编辑器 channels.get 的运行时表现（未在浏览器中打开该页）",
+  "真实发送一轮对话（会写入用户会话数据并消耗模型额度，本轮未执行）",
+  "check-i18n 全量键扫描（未运行门禁）",
+  "WebSocket 直连复现 connect 握手（自建客户端未完成握手，仅保留页面内实测）"
+ ]
+}

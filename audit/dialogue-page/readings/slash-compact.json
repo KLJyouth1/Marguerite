@@ -1,0 +1,52 @@
+{
+ "at": "2026-11-16T10:58:19.153Z",
+ "menu": {
+  "text": "/compact Compact older context in the current session.",
+  "items": 0
+ },
+ "after": {
+  "methodNotFoundOnPage": 0,
+  "toasts": [
+   "正在整理上下文… just now",
+   "正在整理上下文…",
+   "just now",
+   "1M auto · 等待本轮估算",
+   "未开始 Ctrl+J 展开/收起"
+  ],
+  "tail": "8/21 ⋯ 使用浏览器查广西港妙科技 2026/8/17 ⋯ 使用我电脑的WPS做一个PPT 2026/8/17 ⋯ 不要调用任何工具。请做两件事：1) 把系统提示里以【工作台能力自述】开头的那一整段原文逐字照抄（包括‘真实工具 N 个’那句与后面的清单）；2) 明确回答清单里有没有 workbench_sessio 2 天前 ⋯ 显示更多（还有 137 条） 图标栏 设置 新建任务 新专家会话 分享 标准·方案 已连接 中文 探索 任务进行中，暂无工具调用 停止本回合 正在整理上下文… just now 执行时间线 产线 主智能体 待确认 普通对话 缓存指标 1M auto · 等待本轮估算 deepseek-flash deepseek 6 选择工作区 完全访问 本地 云端 未接入 远程 标准·方案 9 DeepSeek V4.1 Flash 未声明 Enter 发送 · Shift+Enter 换行 · Esc 清空草稿 内容由 AI 生成，仅供参考，请核实重要信息。 未开始 Ctrl+J 展开/收起 展开面板 新增面板 未绑定项目 本地模式 就绪 v0.2.24 ✨ 我在这里",
+  "composerValue": ""
+ },
+ "rpcErrors": [],
+ "sentTail": [
+  "config.get",
+  "commands.list_for_surface",
+  "agents.list",
+  "sessions.list",
+  "usage.status",
+  "sandbox.setup.status",
+  "sessions.messages.hydrate",
+  "meta.runs.recovery",
+  "models.routing.get",
+  "brain.status",
+  "sessions.contextCompact",
+  "brain.status"
+ ],
+ "console": [
+  {
+   "type": "warning",
+   "text": "[.WebGL-0x350400627400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+  },
+  {
+   "type": "warning",
+   "text": "[.WebGL-0x350400627400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+  },
+  {
+   "type": "warning",
+   "text": "[.WebGL-0x350400627400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+  },
+  {
+   "type": "warning",
+   "text": "[.WebGL-0x350400627400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
+  }
+ ]
+}

@@ -1,0 +1,95 @@
+{
+ "at": "2026-11-16T10:52:16.481Z",
+ "loading": {
+  "at500": {
+   "body": "Marguerite 新建任务 任务记录 任务工作区 我的文件 市场 项目 聊天 Marguerite html 最近 暂无任务。 图标栏 设置 新建任务 新专家会话 分享 已连接 正在恢复实时更新… 晚上好。 智能体、子代理、工具、记忆与知识库 — 同一编排，更省令牌，代码更高质量。 系统性排查这个项目 这个功能能跑但我不满意 别闭门造车，先研究 最近打开 聊天 Marguerite html 产线 主智能体 待确认 普通对话 缓存指标 1M auto · 等待本轮估算 选择工作区 完全访问 本地 云端 未接入 远程 标准·方案 9 DeepSeek V4.1 Flash 未声明 Enter 发送 · Shift+Enter 换行 · Esc 清空草稿 正在恢复实时更新，草稿已保留。 内容由 AI 生成，仅供参考，请核实重要信息。 未开始 Ctrl+J 展开/收起 展开面板 新增面板 未",
+   "skeletons": 0,
+   "connection": "ready",
+   "connText": "已连接"
+  },
+  "at2000": {
+   "connection": "ready",
+   "connText": "已连接",
+   "barText": "未绑定项目 本地模式 就绪 v0.2.24"
+  },
+  "console": []
+ },
+ "emptySend": {
+  "exists": 1,
+  "clicked": true,
+  "before": {
+   "url": "http://127.0.0.1:18790/control/chat",
+   "tok": 1337,
+   "msgs": 1
+  },
+  "after": {
+   "url": "http://127.0.0.1:18790/control/chat",
+   "tok": 1341,
+   "toasts": [
+    "1M auto · 等待本轮估算"
+   ],
+   "live": [
+    "1M auto · 等待本轮估算"
+   ],
+   "composerText": ""
+  }
+ },
+ "backendDown": {
+  "up": {
+   "connection": "ready",
+   "connText": "已连接",
+   "dot": "status-band__dot is-ready",
+   "dotColor": "rgb(37, 117, 82)",
+   "bar": "未绑定项目 本地模式 就绪 v0.2.24",
+   "barDot": "rgb(37, 117, 82)"
+  },
+  "killed": true,
+  "during": {
+   "connection": "disconnected",
+   "connText": "已断开",
+   "dot": "status-band__dot is-disconnected",
+   "dotColor": "rgb(194, 56, 46)",
+   "bar": "未绑定项目 本地模式 已断开 v0.2.24",
+   "barDot": "rgb(194, 56, 46)",
+   "banners": [
+    "正在恢复实时更新…",
+    "1M auto · 等待本轮估算",
+    "正在恢复实时更新，草稿已保留。"
+   ],
+   "bodyTail": "Marguerite 新建任务 任务记录 任务工作区 我的文件 市场 最近 不要调用任何工具。请做两件事：1) 把系统提示里以【工作台能力自述】开头的那一整段原文逐字照抄（包括‘真实工具 N 个’那句与后面的清单）；2) 明确回答清单里有没有 workbench_sessio 2 天前 ⋯ D:\\Downloads\\Marguerite 请逐个列出当前目录下的顶层文件，只列名字 3 天前 ⋯ 用一句话说明你当前的工作目录是哪个项目 3 天前 ⋯ 只回复两个字：收到 3 天前 ⋯ 系统性排查这个项目，说一下这个项目有什么问题 2026/10/24 ⋯ 探针：一句话说明你现在的工作目录是哪个项目。 2026/10/24 ⋯ 探针：一句话说明你现在的工作目录是哪个项目。 2026/10/24 ⋯ 只回复两个字：收到 2026/10/24 ⋯ 搜索今天的 AI 新闻，并整理成html网页再成PPT给我看 2026/8/27 ⋯ 你直接帮我优化你自己，全程联网搜集资料优化，资料收集资料不够就自己优化自己，这个项目文件夹是你的圆满... 2026/8/22 ⋯ 帮我优化这个PPT 4 天前 ⋯ 附件取证 2026-11-11T01:58:21.805Z 5 天前 ⋯ 操控我的电脑打开WPS美化这个PPT，需要插件自己写 5 天前 ⋯ D:\\Downloads\\聊天 你好 2026/11/8 ⋯"
+  },
+  "afterReload": {
+   "title": "",
+   "text": "",
+   "connection": null,
+   "banners": []
+  },
+  "reloadErr": [
+   "Error: page.reload: net::ERR_CONNECTION_REFUSED\nCall log:\n\u001b[2m  - waiting for navigation until \"domcontentloaded\"\u001b[22m\n"
+  ],
+  "console": [
+   {
+    "type": "error",
+    "text": "WebSocket connection to 'ws://127.0.0.1:18790/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED"
+   },
+   {
+    "type": "error",
+    "text": "WebSocket connection to 'ws://127.0.0.1:18790/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED"
+   },
+   {
+    "type": "error",
+    "text": "Failed to load resource: net::ERR_CONNECTION_REFUSED"
+   }
+  ],
+  "failedRequests": [
+   {
+    "url": "http://127.0.0.1:18790/api/health",
+    "err": "net::ERR_CONNECTION_REFUSED"
+   },
+   {
+    "url": "http://127.0.0.1:18790/control/chat",
+    "err": "net::ERR_CONNECTION_REFUSED"
+   }
+  ]
+ }
+}

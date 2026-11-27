@@ -1,0 +1,68 @@
+{
+  "readyState": 3,
+  "results": [
+    {
+      "method": "totally.bogus.method",
+      "outcome": "reply",
+      "frame": {
+        "type": "res",
+        "id": "1",
+        "ok": false,
+        "error": {
+          "code": "METHOD_NOT_FOUND",
+          "message": "Method not found: totally.bogus.method",
+          "details": {
+            "code": "METHOD_NOT_FOUND",
+            "message": "Method not found: totally.bogus.method",
+            "details": null,
+            "retryable": false,
+            "retry_after_ms": null,
+            "accepted": null
+          },
+          "retryable": false,
+          "accepted": false
+        }
+      }
+    },
+    {
+      "method": "sessions.contextCompact",
+      "outcome": "reply",
+      "frame": {
+        "type": "res",
+        "id": "2",
+        "ok": false,
+        "error": {
+          "code": "INVALID_REQUEST",
+          "message": "params.key is required",
+          "details": {
+            "code": "INVALID_REQUEST",
+            "message": "params.key is required",
+            "details": null,
+            "retryable": false,
+            "retry_after_ms": null,
+            "accepted": null
+          },
+          "retryable": false,
+          "accepted": false
+        }
+      }
+    },
+    {
+      "method": "context.compact",
+      "outcome": "reply",
+      "frame": {
+        "type": "res",
+        "id": "3",
+        "ok": true,
+        "payload": {
+          "compaction_id": "cmp-2013d2c4-5bcb-4f86-a268-dd9b77c20c5c",
+          "compactionId": "cmp-2013d2c4-5bcb-4f86-a268-dd9b77c20c5c",
+          "compacted": false,
+          "summary": null,
+          "session_key": "agent:main:webchat:x"
+        }
+      }
+    }
+  ],
+  "connectFailed": null
+}

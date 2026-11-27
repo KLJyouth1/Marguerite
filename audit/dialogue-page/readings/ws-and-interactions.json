@@ -1,0 +1,190 @@
+{
+ "at": "2026-11-16T10:44:56.528Z",
+ "wsUrls": [
+  "ws://127.0.0.1:18790/ws"
+ ],
+ "helloCount": null,
+ "helloMethods": null,
+ "calledMethods": {
+  "connect": 1,
+  "workspace.status": 3,
+  "host.exit_evidence": 1,
+  "brain.status": 3,
+  "pet.status": 1,
+  "config.get": 6,
+  "mode.get": 1,
+  "line.catalog": 1,
+  "memory.layers.switches.get": 1,
+  "model.effort.last": 1,
+  "plans.list": 2,
+  "team.members": 2,
+  "tasks.checkpoint.list": 1,
+  "escalation.pending": 1,
+  "context.status": 1,
+  "session.thinking.get": 1,
+  "media.edit.state": 1,
+  "workspaces.list": 3,
+  "sessions.messages.subscribe": 1,
+  "sessions.messages.snapshot": 1,
+  "sessions.subscribe": 1,
+  "onboarding.status": 3,
+  "onboarding.catalog": 1,
+  "sandbox.run_mode.preference.get": 1,
+  "commands.list_for_surface": 1,
+  "agents.list": 2,
+  "sessions.list": 1,
+  "sandbox.setup.status": 1,
+  "sessions.messages.hydrate": 1,
+  "meta.runs.recovery": 1,
+  "usage.status": 1,
+  "models.routing.get": 1,
+  "team.compositions.list": 1,
+  "models.list": 1,
+  "sessions.search": 1,
+  "workspace.file_changes.list": 1
+ },
+ "calledCount": 36,
+ "rpcErrors": [],
+ "console": [],
+ "overlay": {
+  "contextAutoStatus": {
+   "x": 742,
+   "y": 777,
+   "w": 702,
+   "h": 17
+  },
+  "composer": {
+   "x": 265,
+   "y": 690,
+   "w": 1655,
+   "h": 329
+  },
+  "overlap": {
+   "overlapW": 702,
+   "overlapH": 17,
+   "zIndex": "auto",
+   "position": "static"
+  },
+  "cacheText": "1M auto · 等待本轮估算",
+  "heroText": "晚上好。 主智能体 · 严工 · 高级开发工程师 智能体、子代理、工具、记忆与知识库 — 同一编排，更省令牌，代码更高质量。 系统性排查这个项目 这个功能能跑但我不满意 别闭门造车，先研究 最近打开 聊天 Marguerite html"
+ },
+ "paletteCommands": {
+  "itemCount": 12,
+  "items": [
+   "",
+   "渠道设置 操作",
+   "打开设置 操作",
+   "请根据下方的客户端上下文和 doctor 报告排查此 Marguerite 配置。优先使用适用的 App 内设置；hasTerm… 任务",
+   "请用一句话介绍你自己，并说明你当前使用的模型名称。 …注入请求体的，正确的读取方式是工作台的 `agent.selfcheck` / 设置页；这个自省入口当前没有出现在我的工具面上",
+   "请用一句话介绍你自己，并说明你当前使用的模型名称。 …案声明「音频输入」→ 云端 ASR；②PATH 里有 whisper-cli 且设置了 MARGUERITE_WHISPER_",
+   "操作内置浏览器搜广西港妙科技 …f=53 bbox=(0,0,0x0) [28] role=link name=设置 ref=107 bbox=(0,0,0x0) [29] rol",
+   "操作内置浏览器搜广西港妙科技 搜索 设置 登录 网页 AI问答 图片 视频 资讯 地图 文库 百科 翻译 软件 良医 为您推荐 · 反馈 广西科技信息网官网广西简易科技有限公司广西",
+   "操作内置浏览器搜广西港妙科技 …wwu8%2B5%2BG9Q%3D%3D 反馈 => javascript:; 设置 => javascript:; 搜索设置 => javascr",
+   "操作内置浏览器搜广西港妙科技 标题: 广西港妙科技_360搜索 搜索 设置 登录 网页 AI问答 图片 视频 资讯 地图 文库 百科 翻译 软件 良医 为您推荐 · 反馈 广西科技",
+   "操控我的电脑打开WPS做一份蓝桥杯项目SWOT分析，项目你定 … 选中 SWOT 表格内容，点击“插入—表格”或保留为文本表格； 4. 标题设置为“蓝桥杯项目 SWOT 分析”； ",
+   "操控我的电脑打开WPS做一份蓝桥杯项目SWOT分析，项目你定 …蓝桥杯大赛官网 | https://dasai.lanqiao.cn/ | 赛道设置、组别、章程、赛程、获奖名单（*"
+  ],
+  "text": "操作\n\n渠道设置\n操作\n打开设置\n操作\n\n任务\n\n请根据下方的客户端上下文和 doctor 报告排查此 Marguerite 配置。优先使用适用的 App 内设置；hasTerm…\n任务\n\n消息\n\n请用一句话介绍你自己，并说明你当前使用的模型名称。\n…注入请求体的，正确的读取方式是工作台的 `agent.selfcheck` / 设置页；这个自省入口当前没有出现在我的工具面上，配置目录里也没找到可读的模型配置文件。所以「我不知道」是事…\n消息\n请用一句话介绍你自己，并说明你当前使用的模型名称。\n…案声明「音频输入」→ 云端 ASR；②PATH 里有 whisper-cli 且设置了 MARGUERITE_WHISPER_MODEL → 本地转写；③Windows 系统语音识别（S…\n消息\n操作内置浏览器搜广西港妙科技\n…f=53 bbox=(0,0,0x0) [28] role=link name=设置 ref=107 bbox=(0,0,0x0) [29] role=link name=登录 ref=…\n消息\n操作内置浏览器搜广西港妙科技\n搜索 设置 登录 网页 AI问答 图片 视频 资讯 地图 文库 百科 翻译 软件 良医 为您推荐 · 反馈 广西科技信息网官网广西简易科技有限公司广西科技信息广西科技信息…\n消息\n操作内置浏览器搜广西港妙科技\n…wwu8%2B5%2BG9Q%3D%3D 反馈 => javascript:; 设置 => javascript:; 搜索设置 => javascript:; 高级搜索 => javas…\n消息\n操作内置浏览器搜广西港妙科技\n标题: 广西港妙科技_360搜索 搜索 设置 登录 网页 AI问答 图片 视频 资讯 地图 文库 百科 翻译 软件 良医 为您推荐 · 反馈 广西科技信息网官网广西简易科技有限公司广西科技…\n消息\n操控我的电脑打开WPS做一份蓝桥杯项目SWOT分析，项目你定\n… 选中 SWOT 表格内容，点击“插入—表格”或保留为文本表格； 4. 标题设置为“蓝桥杯项目 SWOT 分析”； 5. 保存为：`蓝桥杯项目S"
+ },
+ "rightPanelProbe": [
+  {
+   "label": "不要调用任何工具。请做两件事：1) 把系统提示里以【工作台能力自述】开头的那一整段原文逐字照抄（包括‘真实工具 N 个’",
+   "testid": "",
+   "rect": {
+    "x": 20,
+    "y": 1550,
+    "w": 210,
+    "h": 42
+   }
+  },
+  {
+   "label": "不要调用任何工具。请做两件事：1) 把系统提示里以【工作台能力自述】开头的那一整段原文逐字照抄（包括‘真实工具 N 个’",
+   "testid": "",
+   "rect": {
+    "x": 210,
+    "y": 1561,
+    "w": 20,
+    "h": 20
+   }
+  },
+  {
+   "label": "展开装配台",
+   "testid": "line-dock-toggle",
+   "rect": {
+    "x": 1422,
+    "y": 699,
+    "w": 22,
+    "h": 28
+   }
+  },
+  {
+   "label": "展开底栏",
+   "testid": "dock-toggle",
+   "rect": {
+    "x": 273,
+    "y": 1022,
+    "w": 28,
+    "h": 28
+   }
+  },
+  {
+   "label": "打开上拉面板",
+   "testid": "dock-pullup",
+   "rect": {
+    "x": 1753,
+    "y": 1022,
+    "w": 28,
+    "h": 28
+   }
+  },
+  {
+   "label": "展开面板",
+   "testid": "rs-toggle",
+   "rect": {
+    "x": 1876,
+    "y": 912,
+    "w": 44,
+    "h": 104
+   }
+  },
+  {
+   "label": "新增面板",
+   "testid": "workbench-add-panel-rail",
+   "rect": {
+    "x": 1876,
+    "y": 796,
+    "w": 44,
+    "h": 104
+   }
+  }
+ ],
+ "afterOpen": {
+  "found": 1,
+  "rect": {
+   "x": 1580,
+   "y": 52,
+   "w": 340,
+   "h": 1028
+  },
+  "text": "上下文 文件 更改 证据 上下文 尚无本任务的上下文用量数据。",
+  "cls": "rs-panel"
+ },
+ "sendProbe": {
+  "found": true,
+  "disabled": false,
+  "opacity": "1",
+  "cursor": "pointer",
+  "rect": {
+   "x": 1232,
+   "y": 916,
+   "w": 32,
+   "h": 32
+  }
+ },
+ "composerProbe": {
+  "found": true,
+  "placeholder": "发送消息……",
+  "disabled": false,
+  "maxLength": "100000"
+ }
+}

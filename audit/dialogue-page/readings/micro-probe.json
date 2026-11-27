@@ -1,0 +1,39 @@
+{
+ "absPathEls": [],
+ "chip": {
+  "rect": {
+   "x": 742,
+   "y": 777,
+   "w": 702,
+   "h": 17
+  },
+  "cls": "context-auto-status",
+  "text": "1M auto · 等待本轮估算"
+ },
+ "overlaps": [
+  {
+   "x": 752,
+   "y": 780,
+   "hit": "span.",
+   "isChip": true
+  },
+  {
+   "x": 1434,
+   "y": 780,
+   "hit": "div.context-auto-status",
+   "isChip": true
+  },
+  {
+   "x": 1093,
+   "y": 785,
+   "hit": "div.context-auto-status",
+   "isChip": true
+  }
+ ],
+ "rowInfo": {
+  "scrollW": 212,
+  "clientW": 210,
+  "overflowX": "visible",
+  "text": "聊天"
+ }
+}

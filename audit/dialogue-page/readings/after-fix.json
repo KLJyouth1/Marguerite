@@ -1,0 +1,49 @@
+{
+  "at": "2026-11-16T12:09:53.498Z",
+  "base": "http://127.0.0.1:18790",
+  "steps": {
+    "load": {
+      "url": "http://127.0.0.1:18790/control/chat",
+      "textarea": 1,
+      "bodyHead": "Marguerite\n新建任务\n任务记录\n任务工作区\n我的文件\n市场\n需要设置\n\n网关尚未就绪，无法运行。\n\n完成设置\n查看就绪状态\n项目\n图标栏\n设置\n新建任务\n新专家会话\n分享\n标准·方案\n未就绪\n中文\n\n晚上好。\n\n主智能体 · 严工 · 高级开发工程师\n\n智能体、子代理、工具、记忆与知识库 — 同一编排，更省令牌，代码更高质量。\n\n系统性排查这个项目\n这个功能能跑但我不满意\n别闭门造车，先研究\n产线\n主智能体\n待确认\n普通对话\n缓存指标\n1M auto · 等待本轮估算\ndeepseek-v4-pro\ndeepseek\n1\n选择工作区\n完全访问\n本地\n云端\n未接入\n127.0.0.1:18790\n标准·方案\n8\nDeepSeek V4 Pro\n常规\n\nEnter 发送 · Shift+Enter 换行 · Esc 清空草稿\n\n内容由 AI 生成，仅供参考，请核实重要信息。\n\n未开始"
+    },
+    "emptySend": {
+      "disabled": true,
+      "ariaDisabled": null,
+      "ariaLabel": "发送",
+      "classes": "btn btn--icon btn--primary chat-send-btn",
+      "opacity": "0.45",
+      "cursor": "not-allowed"
+    },
+    "afterType": {
+      "disabled": false
+    },
+    "afterClear": {
+      "disabled": true
+    },
+    "slashMenu": "/compact",
+    "compact": {
+      "sentTail": [
+        "context.compact",
+        "brain.status"
+      ],
+      "rpcErrors": [],
+      "hasContextCompact": true,
+      "hasLegacyName": false,
+      "stillCompacting": false,
+      "bodyTail": "间充足\njust now\n执行时间线\n产线\n主智能体\n待确认\n普通对话\n缓存指标\n1M auto · 等待本轮估算\ndeepseek-v4-pro\ndeepseek\n1\n选择工作区\n完全访问\n本地\n云端\n未接入\n127.0.0.1:18790\n标准·方案\n8\nDeepSeek V4 Pro\n常规\n\nEnter 发送 · Shift+Enter 换行 · Esc 清空草稿\n\n内容由 AI 生成，仅供参考，请核实重要信息。\n\n未开始\nCtrl+J 展开/收起\n展开面板\n新增面板\n未绑定项目\n本地模式\n需配置\nv0.2.24\n\n欢迎使用 Marguerite\n\n连接一个模型提供商即可开始对话。配置约需 30 秒。\n\n本地运行 — 数据始终留在你的机器上\n支持 OpenAI、Anthropic、DeepSeek、OpenRouter 等\n多模式智能体，支持计划、集成与绽放工作流\n开始配置\n浏览设置"
+    },
+    "topPanel": {
+      "trigger": {
+        "x": 1295,
+        "y": 18,
+        "width": 65,
+        "height": 32
+      },
+      "panel": null,
+      "gap": null
+    }
+  },
+  "consoleErrors": [],
+  "rpcErrors": []
+}

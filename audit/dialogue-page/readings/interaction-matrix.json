@@ -1,0 +1,155 @@
+{
+ "at": "2026-11-16T11:03:29.415Z",
+ "results": [
+  {
+   "id": "chip-example",
+   "label": "示例 chip「系统性排查这个项目」",
+   "count": 1,
+   "disabled": false,
+   "clicked": true,
+   "err": null,
+   "before": {
+    "dialogs": 0,
+    "menus": 0,
+    "popovers": 58,
+    "visiblePanels": 0,
+    "bodyLen": 1337,
+    "tail": "认 普通对话 缓存指标 1M auto · 等待本轮估算 deepseek-flash deepseek 6 选择工作区 完全访问 本地 云端 未接入 远程 标准·方案 9 DeepSeek V4.1 Flash 未声明 Enter 发送 · Shift+Enter 换行 · Esc 清空草稿 内容由 AI 生成，仅供参考，请核实重要信息。 未开始 Ctrl+J 展开/收起 展开面板 新增面板 未绑定项目 本地模式 就绪 v0.2.24"
+   },
+   "after": {
+    "dialogs": 0,
+    "menus": 0,
+    "popovers": 58,
+    "visiblePanels": 0,
+    "bodyLen": 2136,
+    "tail": "择工作区 完全访问 本地 云端 未接入 远程 标准·方案 9 DeepSeek V4.1 Flash 未声明 Enter 发送 · Shift+Enter 换行 · Esc 清空草稿 内容由 AI 生成，仅供参考，请核实重要信息。 首个令牌 —（客户端实测） 本会话令牌 557611 轮次 2 服务商缓存命中 58% 未开始 Ctrl+J 展开/收起 展开面板 新增面板 Marguerite 本地模式 master 就绪 v0.2.24"
+   },
+   "changed": true
+  },
+  {
+   "id": "new-expert",
+   "label": "新专家会话",
+   "count": 1,
+   "disabled": false,
+   "clicked": true,
+   "err": null,
+   "before": {
+    "dialogs": 0,
+    "menus": 0,
+    "popovers": 58,
+    "visiblePanels": 0,
+    "bodyLen": 1337,
+    "tail": "认 普通对话 缓存指标 1M auto · 等待本轮估算 deepseek-flash deepseek 6 选择工作区 完全访问 本地 云端 未接入 远程 标准·方案 9 DeepSeek V4.1 Flash 未声明 Enter 发送 · Shift+Enter 换行 · Esc 清空草稿 内容由 AI 生成，仅供参考，请核实重要信息。 未开始 Ctrl+J 展开/收起 展开面板 新增面板 未绑定项目 本地模式 就绪 v0.2.24"
+   },
+   "after": {
+    "dialogs": 0,
+    "menus": 1,
+    "popovers": 59,
+    "visiblePanels": 0,
+    "bodyLen": 1425,
+    "tail": "认 普通对话 缓存指标 1M auto · 等待本轮估算 deepseek-flash deepseek 6 选择工作区 完全访问 本地 云端 未接入 远程 标准·方案 9 DeepSeek V4.1 Flash 未声明 Enter 发送 · Shift+Enter 换行 · Esc 清空草稿 内容由 AI 生成，仅供参考，请核实重要信息。 未开始 Ctrl+J 展开/收起 展开面板 新增面板 未绑定项目 本地模式 就绪 v0.2.24"
+   },
+   "changed": true
+  },
+  {
+   "id": "share",
+   "label": "分享（禁用态）",
+   "count": 1,
+   "disabled": true,
+   "clicked": false,
+   "err": "TimeoutError: locator.click: Timeout 3500ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button').filter({ hasText: '分享' }).first()\u001b[22m\n\u001b[2m    - locator resolved to <button disabled type=\"button",
+   "before": {
+    "dialogs": 0,
+    "menus": 0,
+    "popovers": 58,
+    "visiblePanels": 0,
+    "bodyLen": 1337,
+    "tail": "认 普通对话 缓存指标 1M auto · 等待本轮估算 deepseek-flash deepseek 6 选择工作区 完全访问 本地 云端 未接入 远程 标准·方案 9 DeepSeek V4.1 Flash 未声明 Enter 发送 · Shift+Enter 换行 · Esc 清空草稿 内容由 AI 生成，仅供参考，请核实重要信息。 未开始 Ctrl+J 展开/收起 展开面板 新增面板 未绑定项目 本地模式 就绪 v0.2.24"
+   },
+   "after": {
+    "dialogs": 0,
+    "menus": 0,
+    "popovers": 58,
+    "visiblePanels": 0,
+    "bodyLen": 1337,
+    "tail": "认 普通对话 缓存指标 1M auto · 等待本轮估算 deepseek-flash deepseek 6 选择工作区 完全访问 本地 云端 未接入 远程 标准·方案 9 DeepSeek V4.1 Flash 未声明 Enter 发送 · Shift+Enter 换行 · Esc 清空草稿 内容由 AI 生成，仅供参考，请核实重要信息。 未开始 Ctrl+J 展开/收起 展开面板 新增面板 未绑定项目 本地模式 就绪 v0.2.24"
+   },
+   "changed": false
+  },
+  {
+   "id": "mode-chip",
+   "label": "顶栏模式「标准·方案」",
+   "count": 1,
+   "disabled": false,
+   "clicked": true,
+   "err": null,
+   "before": {
+    "dialogs": 0,
+    "menus": 0,
+    "popovers": 58,
+    "visiblePanels": 0,
+    "bodyLen": 1337,
+    "tail": "认 普通对话 缓存指标 1M auto · 等待本轮估算 deepseek-flash deepseek 6 选择工作区 完全访问 本地 云端 未接入 远程 标准·方案 9 DeepSeek V4.1 Flash 未声明 Enter 发送 · Shift+Enter 换行 · Esc 清空草稿 内容由 AI 生成，仅供参考，请核实重要信息。 未开始 Ctrl+J 展开/收起 展开面板 新增面板 未绑定项目 本地模式 就绪 v0.2.24"
+   },
+   "after": {
+    "dialogs": 0,
+    "menus": 1,
+    "popovers": 109,
+    "visiblePanels": 0,
+    "bodyLen": 1480,
+    "tail": "认 普通对话 缓存指标 1M auto · 等待本轮估算 deepseek-flash deepseek 6 选择工作区 完全访问 本地 云端 未接入 远程 标准·方案 9 DeepSeek V4.1 Flash 未声明 Enter 发送 · Shift+Enter 换行 · Esc 清空草稿 内容由 AI 生成，仅供参考，请核实重要信息。 未开始 Ctrl+J 展开/收起 展开面板 新增面板 未绑定项目 本地模式 就绪 v0.2.24"
+   },
+   "changed": true
+  },
+  {
+   "id": "add-panel",
+   "label": "右缘「新增面板」",
+   "count": 1,
+   "disabled": false,
+   "clicked": true,
+   "err": null,
+   "before": {
+    "dialogs": 0,
+    "menus": 0,
+    "popovers": 58,
+    "visiblePanels": 0,
+    "bodyLen": 1337,
+    "tail": "认 普通对话 缓存指标 1M auto · 等待本轮估算 deepseek-flash deepseek 6 选择工作区 完全访问 本地 云端 未接入 远程 标准·方案 9 DeepSeek V4.1 Flash 未声明 Enter 发送 · Shift+Enter 换行 · Esc 清空草稿 内容由 AI 生成，仅供参考，请核实重要信息。 未开始 Ctrl+J 展开/收起 展开面板 新增面板 未绑定项目 本地模式 就绪 v0.2.24"
+   },
+   "after": {
+    "dialogs": 0,
+    "menus": 1,
+    "popovers": 59,
+    "visiblePanels": 0,
+    "bodyLen": 1364,
+    "tail": "估算 deepseek-flash deepseek 6 选择工作区 完全访问 本地 云端 未接入 远程 标准·方案 9 DeepSeek V4.1 Flash 未声明 Enter 发送 · Shift+Enter 换行 · Esc 清空草稿 内容由 AI 生成，仅供参考，请核实重要信息。 未开始 Ctrl+J 展开/收起 展开面板 新增面板 未绑定项目 本地模式 就绪 v0.2.24 新增面板 沙箱终端 内置浏览器 代码编辑器 运行态"
+   },
+   "changed": true
+  },
+  {
+   "id": "attach",
+   "label": "输入区附件按钮",
+   "count": 1,
+   "disabled": false,
+   "clicked": false,
+   "err": "TimeoutError: locator.click: Timeout 3500ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button[aria-label*=\"添加\"], button[aria-label*=\"附件\"]').first()\u001b[22m\n\u001b[2m    - locator resolved to <button typ",
+   "before": {
+    "dialogs": 0,
+    "menus": 0,
+    "popovers": 58,
+    "visiblePanels": 0,
+    "bodyLen": 1337,
+    "tail": "认 普通对话 缓存指标 1M auto · 等待本轮估算 deepseek-flash deepseek 6 选择工作区 完全访问 本地 云端 未接入 远程 标准·方案 9 DeepSeek V4.1 Flash 未声明 Enter 发送 · Shift+Enter 换行 · Esc 清空草稿 内容由 AI 生成，仅供参考，请核实重要信息。 未开始 Ctrl+J 展开/收起 展开面板 新增面板 未绑定项目 本地模式 就绪 v0.2.24"
+   },
+   "after": {
+    "dialogs": 0,
+    "menus": 0,
+    "popovers": 58,
+    "visiblePanels": 0,
+    "bodyLen": 1337,
+    "tail": "认 普通对话 缓存指标 1M auto · 等待本轮估算 deepseek-flash deepseek 6 选择工作区 完全访问 本地 云端 未接入 远程 标准·方案 9 DeepSeek V4.1 Flash 未声明 Enter 发送 · Shift+Enter 换行 · Esc 清空草稿 内容由 AI 生成，仅供参考，请核实重要信息。 未开始 Ctrl+J 展开/收起 展开面板 新增面板 未绑定项目 本地模式 就绪 v0.2.24"
+   },
+   "changed": false
+  }
+ ]
+}

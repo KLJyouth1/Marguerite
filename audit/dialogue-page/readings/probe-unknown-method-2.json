@@ -1,0 +1,56 @@
+{
+  "results": [
+    {
+      "method": "totally.bogus.method",
+      "params": {},
+      "outcome": "reply",
+      "latencyMs": 253,
+      "ok": false,
+      "code": "METHOD_NOT_FOUND",
+      "message": "Method not found: totally.bogus.method"
+    },
+    {
+      "method": "nope.nope",
+      "params": {},
+      "outcome": "reply",
+      "latencyMs": 6,
+      "ok": false,
+      "code": "METHOD_NOT_FOUND",
+      "message": "Method not found: nope.nope"
+    },
+    {
+      "method": "sessions.contextCompact",
+      "params": {
+        "key": "agent:main:webchat:probe",
+        "wait": false
+      },
+      "outcome": "reply",
+      "latencyMs": 6,
+      "ok": true,
+      "code": "OK",
+      "message": ""
+    },
+    {
+      "method": "sessions.contextCompact",
+      "params": {
+        "key": "agent:main:webchat:probe"
+      },
+      "outcome": "reply",
+      "latencyMs": 4,
+      "ok": true,
+      "code": "OK",
+      "message": ""
+    },
+    {
+      "method": "context.compact",
+      "params": {
+        "sessionKey": "agent:main:webchat:probe"
+      },
+      "outcome": "reply",
+      "latencyMs": 4,
+      "ok": true,
+      "code": "OK",
+      "message": ""
+    }
+  ]
+}

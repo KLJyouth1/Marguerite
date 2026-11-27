@@ -1,0 +1,28 @@
+{
+  "legacy": {
+    "type": "res",
+    "id": "1",
+    "ok": true,
+    "payload": {
+      "key": "agent:main:webchat:probe",
+      "compaction_id": "cmp_3c8e5d20ff57422c8b605d174454212c",
+      "status": "started",
+      "compacted": false,
+      "applied": false,
+      "durability": "none",
+      "user_visible": true
+    }
+  },
+  "modern": {
+    "type": "res",
+    "id": "2",
+    "ok": true,
+    "payload": {
+      "compaction_id": "cmp-e641311a-4b98-450e-aa1b-f3179f1d037b",
+      "compactionId": "cmp-e641311a-4b98-450e-aa1b-f3179f1d037b",
+      "compacted": false,
+      "summary": null,
+      "session_key": "agent:main:webchat:probe"
+    }
+  }
+}
