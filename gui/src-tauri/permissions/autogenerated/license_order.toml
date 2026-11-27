@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-license-order"
+description = "Enables the license_order command without any pre-configured scope."
+commands.allow = ["license_order"]
+
+[[permission]]
+identifier = "deny-license-order"
+description = "Denies the license_order command without any pre-configured scope."
+commands.deny = ["license_order"]

@@ -1,0 +1,28 @@
+{
+  "identifier": "com.marguerite.workbench.agent-layer",
+  "description": "多智能体桌面可视化层：agent-layer 全屏透明覆盖（合成指针 + 象限边缘光，点击穿透）；agent-dock 右侧毛玻璃卡片坞（悬停展开、生命周期控制、贴边吸附）",
+  "windows": [
+    "agent-layer",
+    "agent-dock"
+  ],
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-hide",
+    "core:window:allow-show",
+    "core:window:allow-close",
+    "core:window:allow-set-ignore-cursor-events",
+    "core:window:allow-set-always-on-top",
+    "core:window:allow-set-position",
+    "core:window:allow-set-size",
+    "core:window:allow-outer-position",
+    "core:window:allow-outer-size",
+    "core:window:allow-current-monitor"
+  ],
+  "remote": {
+    "urls": [
+      "http://localhost:18790/*",
+      "http://127.0.0.1:18790/*"
+    ]
+  }
+}

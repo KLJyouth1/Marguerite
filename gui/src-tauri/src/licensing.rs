@@ -3,10 +3,8 @@
 #[cfg(all(feature = "public", feature = "internal"))]
 compile_error!("features `public` and `internal` are mutually exclusive");
 
-#[cfg(feature = "public")]
-pub const BUILD_CHANNEL: &str = "public";
-#[cfg(not(feature = "public"))]
-pub const BUILD_CHANNEL: &str = "internal";
+/// 构建通道：唯一真源在 `edition::EDITION`，此处只做转发，避免两份口径漂移。
+pub const BUILD_CHANNEL: &str = crate::edition::EDITION.channel();
 
 #[cfg(feature = "public")]
 use std::collections::{BTreeMap, BTreeSet};
@@ -19,8 +17,35 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 pub const OFFLINE_GRACE_SECONDS: i64 = 14 * 24 * 3600;
-pub const SITE_BASE_URL: &str = "https://mg.gxggm.com";
+/// 站点根地址：默认指向本地开发站点。
+///
+/// 正式构建时通过 `MARGUERITE_SITE_BASE_URL=https://<official-domain>` 注入；
+/// 地址在编译期写入，安装包与账号入口因此始终指向同一站点。
+pub const SITE_BASE_URL: &str = match option_env!("MARGUERITE_SITE_BASE_URL") {
+    Some(value) => value,
+    None => "http://127.0.0.1:8790",
+};
+
+/// 拼接站点 API 路径；`/` 开头的 path 只会保留一个分隔符。
+pub fn site_url(path: &str) -> String {
+    format!("{}{}", SITE_BASE_URL.trim_end_matches('/'), path)
+}
 pub const UPGRADE_ENTRY: &str = "settings.runtime.license";
+
+/// 「已登记、未实现」的服务能力键。
+///
+/// 这里必须把**签发**与**实现**分开看：
+///
+/// - **签发**：服务端档位 `feature_keys_json` 仍包含这些键（见
+///   `server/db/seed.sql`），凭证照常把它们带过来。这样将来服务上线时，
+///   已购用户的存量凭证无需重新签发即可生效。
+/// - **实现**：对应服务端 API 并不存在 —— `support.commercial` 至今只有
+///   GitHub issue 与本地诊断入口，没有工单 / SLA / 商业支持服务面。
+///   因此客户端必须按「不可用」处理，绝不能因为键在凭证里就放行。
+///
+/// 启用某项服务时，只需把键从本数组删除：验签、离线状态机、`status()` 输出
+/// 与前端都不需要改。
+pub const DEFERRED_FEATURES: &[&str] = &["support.commercial"];
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct LicenseError {
@@ -347,18 +372,25 @@ impl LicenseManager {
         }
         Ok(json!({
             "buildChannel": BUILD_CHANNEL,
+            "siteBaseUrl": SITE_BASE_URL.trim_end_matches('/'),
             "state": evaluation_name(evaluation),
             "features": features,
             "kid": kid,
             "tier": tier,
             "exp": exp,
-            "supportCommercial": "not_integrated",
+            "supportCommercial": if DEFERRED_FEATURES.contains(&"support.commercial") {
+                "not_integrated"
+            } else {
+                "integrated"
+            },
             "lastError": last_error,
         }))
     }
 
     fn has_feature(&self, required: &str) -> Result<bool, LicenseError> {
-        if required == "support.commercial" {
+        // 签发 ≠ 实现：延期能力留在凭证里，但服务端还没有对应 API，
+        // 因此恒按不可用处理（详见 DEFERRED_FEATURES 的文档注释）。
+        if DEFERRED_FEATURES.contains(&required) {
             return Ok(false);
         }
         let now = unix_now();
@@ -428,12 +460,8 @@ impl LicenseManager {
         }
         let body = serde_json::to_string(&body)
             .map_err(|error| LicenseError::new("REQUEST_SERIALIZE_FAILED", error.to_string()))?;
-        let response = match http_json(
-            "POST",
-            &format!("{SITE_BASE_URL}/api/license/activate"),
-            None,
-            Some(body),
-        ) {
+        let response = match http_json("POST", &site_url("/api/license/activate"), None, Some(body))
+        {
             Ok(response) => response,
             Err(failure) => return self.degrade(failure),
         };
@@ -441,6 +469,92 @@ impl LicenseManager {
         let access_token = required_string(&response, "access_token")?;
         let verified = verify_entitlement(&compact, self.effective_now()?)?;
         self.save_verified(verified, access_token)?;
+        let _ = self.heartbeat_blocking();
+        self.status()
+    }
+
+    /// 向官网报告这台桌面的最近在线时间。
+    ///
+    /// 失败不改变本地授权状态：心跳只服务个人中心的「在线/最近活动」展示，
+    /// 不能因为站点暂时不可达就降级已经验证过的授权快照。邮箱激活没有绑定
+    /// desktop_devices 行时会得到 401，同样静默忽略。
+    fn heartbeat_blocking(&self) -> Result<(), LicenseError> {
+        let access_token = match self.lock()?.access_token.clone() {
+            Some(token) => token,
+            None => return Ok(()),
+        };
+        let body = json!({ "client_name": "Marguerite Desktop" }).to_string();
+        let _ = http_json(
+            "POST",
+            &site_url("/api/license/desktop/heartbeat"),
+            Some(&access_token),
+            Some(body),
+        );
+        Ok(())
+    }
+
+    /// 后台在线标记入口。只上报，不刷新、不降级、不改写授权快照。
+    pub fn report_presence(&self) {
+        let _ = self.heartbeat_blocking();
+    }
+
+    fn device_start_blocking(&self) -> Result<Value, LicenseError> {
+        let body = json!({ "client_name": "Marguerite Desktop" }).to_string();
+        let response = http_json(
+            "POST",
+            &site_url("/api/license/device/start"),
+            None,
+            Some(body),
+        )
+        .map_err(device_failure)?;
+        Ok(json!({
+            "deviceCode": required_string(&response, "device_code")?,
+            "userCode": required_string(&response, "user_code")?,
+            "verificationUri": required_string(&response, "verification_uri_complete")?,
+            "expiresIn": response.get("expires_in").and_then(Value::as_u64).unwrap_or(900),
+            "interval": response.get("interval").and_then(Value::as_u64).unwrap_or(5),
+        }))
+    }
+
+    fn device_poll_blocking(&self, device_code: String) -> Result<Value, LicenseError> {
+        let body = json!({ "device_code": device_code }).to_string();
+        let response = match http_json(
+            "POST",
+            &site_url("/api/license/device/poll"),
+            None,
+            Some(body),
+        ) {
+            Ok(response) => response,
+            Err(failure) => {
+                let code = failure
+                    .body
+                    .as_ref()
+                    .and_then(|body| body.get("code"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("DEVICE_LOGIN_FAILED");
+                if code == "AUTHORIZATION_PENDING" {
+                    return Ok(json!({
+                        "state": "pending",
+                        "buildChannel": BUILD_CHANNEL,
+                        "siteBaseUrl": SITE_BASE_URL.trim_end_matches('/'),
+                        "features": [],
+                        "supportCommercial": "not_integrated",
+                    }));
+                }
+                if failure.offline_eligible() {
+                    return Err(LicenseError::new(
+                        "NETWORK_UNAVAILABLE",
+                        "授权服务暂时不可用，请稍后再试",
+                    ));
+                }
+                return Err(LicenseError::new(code, device_error_message(code)));
+            }
+        };
+        let compact = required_string(&response, "entitlement_token")?;
+        let access_token = required_string(&response, "access_token")?;
+        let verified = verify_entitlement(&compact, self.effective_now()?)?;
+        self.save_verified(verified, access_token)?;
+        let _ = self.heartbeat_blocking();
         self.status()
     }
 
@@ -452,7 +566,7 @@ impl LicenseManager {
             .ok_or_else(|| LicenseError::new("NOT_ACTIVATED", "尚未激活授权"))?;
         let response = match http_json(
             "GET",
-            &format!("{SITE_BASE_URL}/api/license/entitlement"),
+            &site_url("/api/license/entitlement"),
             Some(&access_token),
             None,
         ) {
@@ -462,6 +576,7 @@ impl LicenseManager {
         let compact = required_string(&response, "entitlement_token")?;
         let verified = verify_entitlement(&compact, self.effective_now()?)?;
         self.save_verified(verified, access_token)?;
+        let _ = self.heartbeat_blocking();
         self.status()
     }
 
@@ -502,6 +617,7 @@ impl LicenseManager {
             if matches!(state, "active" | "offline_grace") {
                 return Ok(json!({
                     "buildChannel": BUILD_CHANNEL,
+                    "siteBaseUrl": SITE_BASE_URL.trim_end_matches('/'),
                     "state": state,
                     "features": status.get("features").cloned().unwrap_or_else(|| json!([])),
                     "supportCommercial": "not_integrated",
@@ -528,10 +644,7 @@ impl LicenseManager {
             .and_then(|body| body.get("code"))
             .and_then(Value::as_str);
         if server_code == Some("ASSET_TOO_LARGE") {
-            return LicenseError::new(
-                "ASSET_TOO_LARGE",
-                "私有资产超过 64 MiB，已拒绝不完整下载",
-            );
+            return LicenseError::new("ASSET_TOO_LARGE", "私有资产超过 64 MiB，已拒绝不完整下载");
         }
         if failure.status == Some(403)
             || matches!(
@@ -550,13 +663,65 @@ impl LicenseManager {
     fn assets_blocking(&self) -> Result<Value, LicenseError> {
         self.require_feature("market.private.read")?;
         let token = self.request_token()?;
+        http_json("GET", &site_url("/api/assets"), Some(&token), None)
+            .map_err(|failure| self.asset_error(failure))
+    }
+
+    /// 已购生态商品（订阅之外的 market/eco 权益）。
+    ///
+    /// 与 `/api/eco/desktop/sync` 同一份数据，但用设备令牌鉴权：
+    /// 桌面端不需要再走一次网站登录，也不会因为 cookie 过期拿不到自己的东西。
+    fn access_token(&self) -> Result<String, LicenseError> {
+        self.lock()?.access_token.clone().ok_or_else(|| {
+            LicenseError::new("NOT_ACTIVATED", "请先登录桌面授权，再查看或购买套餐")
+        })
+    }
+
+    fn store_blocking(&self) -> Result<Value, LicenseError> {
+        let token = self.access_token()?;
         http_json(
             "GET",
-            &format!("{SITE_BASE_URL}/api/assets"),
+            &site_url("/api/license/desktop/store"),
             Some(&token),
             None,
         )
-        .map_err(|failure| self.asset_error(failure))
+        .map_err(purchase_failure)
+    }
+
+    fn order_blocking(&self, plan_code: String, idempotency_key: String) -> Result<Value, LicenseError> {
+        if plan_code.trim().is_empty() {
+            return Err(LicenseError::new("PLAN_CODE_REQUIRED", "请选择套餐"));
+        }
+        if idempotency_key.trim().len() < 8 {
+            return Err(LicenseError::new("IDEMPOTENCY_KEY_REQUIRED", "缺少幂等键，未提交订单"));
+        }
+        let token = self.access_token()?;
+        let body = json!({
+            "plan_code": plan_code,
+            "idempotency_key": idempotency_key,
+            "method": "balance"
+        })
+        .to_string();
+        http_json(
+            "POST",
+            &site_url("/api/license/desktop/orders"),
+            Some(&token),
+            Some(body),
+        )
+        .map_err(purchase_failure)
+    }
+
+    fn purchases_blocking(&self) -> Result<Value, LicenseError> {
+        let token = self.request_token()?;
+        match http_json(
+            "GET",
+            &site_url("/api/license/desktop/purchases"),
+            Some(&token),
+            None,
+        ) {
+            Ok(response) => Ok(response),
+            Err(failure) => self.degrade(failure),
+        }
     }
 
     fn asset_download_blocking(&self, asset_id: String) -> Result<Value, LicenseError> {
@@ -567,7 +732,7 @@ impl LicenseManager {
         let token = self.request_token()?;
         let detail = http_json(
             "GET",
-            &format!("{SITE_BASE_URL}/api/assets/{asset_id}"),
+            &site_url(&format!("/api/assets/{asset_id}")),
             Some(&token),
             None,
         )
@@ -583,7 +748,7 @@ impl LicenseManager {
         let token = self.request_token()?;
         let bytes = http_bytes(
             "GET",
-            &format!("{SITE_BASE_URL}/api/assets/{asset_id}/download"),
+            &site_url(&format!("/api/assets/{asset_id}/download")),
             Some(&token),
         )
         .map_err(|failure| self.asset_error(failure))?;
@@ -603,6 +768,35 @@ fn same_entitlement(left: &EntitlementSnapshot, right: &EntitlementSnapshot) -> 
         && left.issued_at == right.issued_at
         && left.exp == right.exp
         && left.nonce == right.nonce
+}
+
+#[cfg(feature = "public")]
+#[cfg(feature = "public")]
+fn device_error_message(code: &str) -> &'static str {
+    match code {
+        "DEVICE_CODE_EXPIRED" => "设备码已过期，请重新生成",
+        "ACCESS_DENIED" => "账户已拒绝这台设备",
+        "DEVICE_CODE_CONSUMED" => "设备码已被使用，请重新生成",
+        "DEVICE_CODE_RATE_LIMITED" => "设备码申请过于频繁，请稍后再试",
+        "LICENSE_REVOKED" => "桌面授权已吊销",
+        "LICENSE_TIER_REVOKED" => "授权档位已吊销",
+        "ORG_ADMIN_REQUIRED" => "请使用组织所有者或管理员账号授权",
+        _ => "设备码登录未完成",
+    }
+}
+
+#[cfg(feature = "public")]
+fn device_failure(failure: HttpFailure) -> LicenseError {
+    if failure.offline_eligible() {
+        return LicenseError::new("NETWORK_UNAVAILABLE", "授权服务暂时不可用，请稍后再试");
+    }
+    let code = failure
+        .body
+        .as_ref()
+        .and_then(|body| body.get("code"))
+        .and_then(Value::as_str)
+        .unwrap_or("DEVICE_LOGIN_FAILED");
+    LicenseError::new(code, device_error_message(code))
 }
 
 #[cfg(feature = "public")]
@@ -945,7 +1139,11 @@ pub fn license_status() -> Value {
     json!({
         "buildChannel": BUILD_CHANNEL,
         "state": "internal_unrestricted",
+        // 刻意留空：内测版没有可签发的 entitlement，伪造一份会污染正式版的判权逻辑，
+        // 也会让「买了一档」与「内测放行」在日志里无法区分。
+        // 需要判「是否不受限」的调用方请读 `unrestricted`，不要读 `features`。
         "features": [],
+        "unrestricted": true,
         "supportCommercial": "not_integrated",
         "lastError": null,
     })
@@ -968,6 +1166,41 @@ pub async fn license_activate(
 #[cfg(not(feature = "public"))]
 #[tauri::command]
 pub async fn license_activate() -> Result<Value, LicenseError> {
+    Err(LicenseError::not_applicable())
+}
+
+#[cfg(feature = "public")]
+#[tauri::command]
+pub async fn license_device_start(
+    manager: tauri::State<'_, LicenseManager>,
+) -> Result<Value, LicenseError> {
+    let manager = manager.inner().clone();
+    tokio::task::spawn_blocking(move || manager.device_start_blocking())
+        .await
+        .map_err(|error| LicenseError::new("LICENSE_TASK_FAILED", error.to_string()))?
+}
+
+#[cfg(not(feature = "public"))]
+#[tauri::command]
+pub async fn license_device_start() -> Result<Value, LicenseError> {
+    Err(LicenseError::not_applicable())
+}
+
+#[cfg(feature = "public")]
+#[tauri::command]
+pub async fn license_device_poll(
+    manager: tauri::State<'_, LicenseManager>,
+    device_code: String,
+) -> Result<Value, LicenseError> {
+    let manager = manager.inner().clone();
+    tokio::task::spawn_blocking(move || manager.device_poll_blocking(device_code))
+        .await
+        .map_err(|error| LicenseError::new("LICENSE_TASK_FAILED", error.to_string()))?
+}
+
+#[cfg(not(feature = "public"))]
+#[tauri::command]
+pub async fn license_device_poll(_device_code: String) -> Result<Value, LicenseError> {
     Err(LicenseError::not_applicable())
 }
 
@@ -1015,6 +1248,76 @@ pub async fn license_assets_list(
 #[cfg(not(feature = "public"))]
 #[tauri::command]
 pub async fn license_assets_list() -> Result<Value, LicenseError> {
+    Err(LicenseError::not_applicable())
+}
+
+#[cfg(feature = "public")]
+fn purchase_failure(failure: HttpFailure) -> LicenseError {
+    if failure.offline_eligible() {
+        return LicenseError::new("NETWORK_UNAVAILABLE", "站点暂时不可用，请稍后重试");
+    }
+    let body = failure.body.as_ref();
+    let code = body
+        .and_then(|value| value.get("code"))
+        .and_then(Value::as_str)
+        .unwrap_or("PURCHASE_REJECTED");
+    let message = body
+        .and_then(|value| value.get("message").or_else(|| value.get("detail")))
+        .and_then(Value::as_str)
+        .unwrap_or("购买请求被服务端拒绝");
+    LicenseError::new(code, message)
+}
+
+#[cfg(feature = "public")]
+#[tauri::command]
+pub async fn license_store(
+    manager: tauri::State<'_, LicenseManager>,
+) -> Result<Value, LicenseError> {
+    let manager = manager.inner().clone();
+    tokio::task::spawn_blocking(move || manager.store_blocking())
+        .await
+        .map_err(|error| LicenseError::new("LICENSE_TASK_FAILED", error.to_string()))?
+}
+
+#[cfg(not(feature = "public"))]
+#[tauri::command]
+pub async fn license_store() -> Result<Value, LicenseError> {
+    Err(LicenseError::not_applicable())
+}
+
+#[cfg(feature = "public")]
+#[tauri::command]
+pub async fn license_order(
+    manager: tauri::State<'_, LicenseManager>,
+    plan_code: String,
+    idempotency_key: String,
+) -> Result<Value, LicenseError> {
+    let manager = manager.inner().clone();
+    tokio::task::spawn_blocking(move || manager.order_blocking(plan_code, idempotency_key))
+        .await
+        .map_err(|error| LicenseError::new("LICENSE_TASK_FAILED", error.to_string()))?
+}
+
+#[cfg(not(feature = "public"))]
+#[tauri::command]
+pub async fn license_order(_plan_code: String, _idempotency_key: String) -> Result<Value, LicenseError> {
+    Err(LicenseError::not_applicable())
+}
+
+#[cfg(feature = "public")]
+#[tauri::command]
+pub async fn license_purchases(
+    manager: tauri::State<'_, LicenseManager>,
+) -> Result<Value, LicenseError> {
+    let manager = manager.inner().clone();
+    tokio::task::spawn_blocking(move || manager.purchases_blocking())
+        .await
+        .map_err(|error| LicenseError::new("LICENSE_TASK_FAILED", error.to_string()))?
+}
+
+#[cfg(not(feature = "public"))]
+#[tauri::command]
+pub async fn license_purchases() -> Result<Value, LicenseError> {
     Err(LicenseError::not_applicable())
 }
 
@@ -1299,7 +1602,11 @@ mod tests {
 
     #[cfg(feature = "public")]
     #[test]
-    fn commercial_support_is_explicitly_not_integrated() {
+    fn commercial_support_is_signed_but_deferred() {
+        // 键仍在档位里签发（server/db/seed.sql 的 feature_keys_json 含它），
+        // 但服务端没有对应 API，客户端必须按不可用处理。启用时只需把键从
+        // DEFERRED_FEATURES 删除，本测试随即失败并提醒同步更新 status 输出。
+        assert!(DEFERRED_FEATURES.contains(&"support.commercial"));
         let manager = LicenseManager::empty();
         assert!(!manager.has_feature("support.commercial").unwrap());
         assert_eq!(

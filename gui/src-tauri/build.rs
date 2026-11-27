@@ -146,7 +146,32 @@ fn main() {
             "cargo:warning=插件清单源目录缺失：{} —— 保留既有 resources/plugins 副本；若副本陈旧，安装版也会携带陈旧清单",
             plugins_src.display()
         );
-}
+    }
+
+    // 复制技能提供方目录（仓库根 third_party/skills）到 src-tauri/resources/third_party/skills。
+    //
+    // 为什么：`plugins/manifests/dsh-skill-registry.plugin.json` 用
+    //   "skills": [{ "name": "tdd", "from": "third_party/skills" }, ...]
+    // 声明技能；`from` 按 `plugins/` 的父目录（安装版即 `resources/`）解析。
+    // 不复制这一步，安装版里这 5 条引用会全部落到
+    // `resources/third_party/skills` 不存在 —— 页面上是「声明了但一条都不生效」。
+    // （仓库里该目录被 .gitignore 排除，干净检出时本块只告警、不造假。）
+    let provider_src = std::path::Path::new("../../third_party/skills");
+    let provider_dst = std::path::Path::new("resources/third_party/skills");
+    if provider_src.is_dir() {
+        let mut failures: Vec<String> = Vec::new();
+        reset_target_dir(provider_dst, &mut failures);
+        if failures.is_empty() {
+            copy_dir_all(provider_src, provider_dst, &mut failures);
+        }
+        ensure_synced("技能提供方 third_party/skills", &failures);
+        println!("cargo:rerun-if-changed=../../third_party/skills");
+    } else {
+        println!(
+            "cargo:warning=技能提供方源目录缺失：{} —— 安装版这 5 条插件技能引用将解析失败（resolved 会如实报 0）",
+            provider_src.display()
+        );
+    }
 
     // 复制 Python 引擎源码（仓库根 pyengine/）到 src-tauri/resources/pyengine，使
     // bundle.resources 的 `resources/pyengine` 能把它带进安装包，落到
@@ -257,6 +282,50 @@ fn main() {
         );
     }
 
+    // 【2026-11-14 技能数守卫】内置技能必须按**运行时口径**在源与打包资源之间一一对应。
+    //
+    // 判据与 `pyengine/src/opensquilla/skills/loader.py` 的扫描逻辑一致：只把
+    // 「目录内含 SKILL.md」的条目算作技能（loader.py 的 manifest 构建与加载循环）。
+    // 为什么不能用裸目录数：源 `bundled/` 顶层还有一个被 .gitignore 忽略的
+    // `__pycache__/`（本地字节码缓存），裸数得到 103，而资源侧按构建规则被
+    // `is_pyengine_skipped_dir` 排除、只有 102 —— 这正是「少 1 个技能」误报的来源。
+    // 真正的技能两边都是 102 个，逐个都能在资源里找到 SKILL.md。
+    //
+    // 原生树（NATIVE.json）不重拷 pyengine，但同样保留全部 SKILL.md，故本守卫放在
+    // 原生/明文两个分支之外无条件执行；真缺技能就硬失败，绝不静默发缺内容的包。
+    let bundled_rel = std::path::Path::new("src/opensquilla/skills/bundled");
+    let bundled_src = pyengine_src.join(bundled_rel);
+    let bundled_dst = pyengine_dst.join(bundled_rel);
+    if bundled_src.is_dir() && bundled_dst.is_dir() {
+        let src_skills = collect_skill_dir_names(&bundled_src);
+        let dst_skills = collect_skill_dir_names(&bundled_dst);
+        // 数量对齐不等于内容最新：原生树（NATIVE.json）里 pyengine 不重拷，
+        // 源侧在编译之后改过的 SKILL.md / references 会静默留在旧版本（实测
+        // code-review/SKILL.md 源 2026-11-13、资源 2026-11-08，差 14+/83- 行）。
+        // .py 在原生树里被编译成 .pyd，字节不可比，故只比对非 .py/.pyc 资产。
+        let mut stale: Vec<String> = Vec::new();
+        verify_skill_assets(&bundled_src, &bundled_dst, std::path::Path::new(""), &mut stale);
+        if src_skills == dst_skills && stale.is_empty() {
+            eprintln!(
+                "[build] 内置技能对齐：源={} 资源={} 清单={}（口径：目录内含 SKILL.md）",
+                src_skills.len(),
+                dst_skills.len(),
+                dst_skills.len()
+            );
+        } else {
+            let missing: Vec<String> = src_skills.difference(&dst_skills).cloned().collect();
+            let extra: Vec<String> = dst_skills.difference(&src_skills).cloned().collect();
+            panic!(
+                "内置技能不一致（运行时口径：目录内含 SKILL.md）：源={} 资源={}。\
+                 资源缺少：{missing:?}；资源多出：{extra:?}；内容陈旧/缺失：{:?}。\
+                 请重跑 pyengine 同步或 scripts/compile_pyengine_native.py 后再构建。",
+                src_skills.len(),
+                dst_skills.len(),
+                stale
+            );
+        }
+    }
+
     // 复制 Web 控制台到**内嵌网关**的 static/dist（`webui/dist` →
     // `resources/pyengine/src/opensquilla/gateway/static/dist`）。
     //
@@ -353,6 +422,7 @@ fn main() {
             "sidecar_start",
             "sidecar_stop",
             "notify_turn_ended",
+            "notify_blocked",
             "pet_overlay_move",
             "pet_overlay_hide",
             "pet_overlay_show",
@@ -380,12 +450,23 @@ fn main() {
             // 启动期诊断（只读）：主窗口启动页提示条经 utils/tauriBridge.ts 调用。
             "app_startup_diagnostics",
             "app_version_info",
+            // splash 页「进入控制台」：地址（含端口）由壳下发，前端不再写死回环地址。
+            "app_control_url",
+            // 内测通道的「打开 DevTools」（SettingsAdvancedPanel）。
+            // 只注册命令、不加 ACL 时，release 会回 `Command open_devtools not allowed by ACL`，
+            // 与 dev 行为不一致；这里和 capabilities/default.json 必须同时声明。
+            "open_devtools",
             "launch_downloader",
             "open_url",
             "license_status",
+            "license_device_start",
+            "license_device_poll",
             "license_activate",
             "license_refresh",
             "license_logout",
+            "license_store",
+            "license_order",
+            "license_purchases",
             "license_assets_list",
             "license_asset_download",
         ])),
@@ -841,6 +922,85 @@ fn clear_readonly_recursive(p: &std::path::Path) {
                 // 反而会让"某个无关文件清不掉"阻断整次构建。
                 let _ = std::fs::set_permissions(&path, perm);
             }
+        }
+    }
+}
+
+/// 按运行时口径列出技能目录名：只认「目录内含 SKILL.md」且不以 `.` 开头的条目。
+///
+/// 与 `pyengine/src/opensquilla/skills/loader.py` 的扫描规则一致；`__pycache__`、
+/// `.git` 等缓存/元数据目录天然不含 SKILL.md，不会被计入 —— 这正是裸目录数
+/// （源 103 / 资源 102）与真实技能数（102 / 102）之间的差额来源。
+fn collect_skill_dir_names(root: &std::path::Path) -> std::collections::BTreeSet<String> {
+    let mut names = std::collections::BTreeSet::new();
+    let entries = match std::fs::read_dir(root) {
+        Ok(entries) => entries,
+        Err(_) => return names,
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_dir() {
+            continue;
+        }
+        let name = entry.file_name();
+        if name.to_string_lossy().starts_with('.') {
+            continue;
+        }
+        if path.join("SKILL.md").is_file() {
+            names.insert(name.to_string_lossy().into_owned());
+        }
+    }
+    names
+}
+
+/// 逐文件比对技能资产（非 `.py`/`.pyc`）的内容，捕捉「原生树比源旧」的静默陈旧。
+///
+/// 只比对文本/数据资产（SKILL.md、references、JSON 等）：原生树把 `.py` 编译成
+/// `.pyd` 并删掉源码，字节天然不可比，其存在性由同步/编译阶段负责。
+fn verify_skill_assets(
+    src: &std::path::Path,
+    dst: &std::path::Path,
+    rel: &std::path::Path,
+    stale: &mut Vec<String>,
+) {
+    let entries = match std::fs::read_dir(src) {
+        Ok(entries) => entries,
+        Err(_) => return,
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let name = entry.file_name();
+        if name.to_string_lossy() == "__pycache__" {
+            continue;
+        }
+        let child_rel = rel.join(&name);
+        let target = dst.join(&name);
+        if path.is_dir() {
+            if target.is_dir() {
+                verify_skill_assets(&path, &target, &child_rel, stale);
+            }
+            continue;
+        }
+        if !path.is_file() {
+            continue;
+        }
+        let is_python = path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("py") || ext.eq_ignore_ascii_case("pyc"));
+        if is_python {
+            if !target.is_file() && !target.with_extension("pyd").is_file() {
+                stale.push(format!("资源缺失 {}（源有）", child_rel.display()));
+            }
+            continue;
+        }
+        if !target.is_file() {
+            stale.push(format!("资源缺失 {}（源有）", child_rel.display()));
+            continue;
+        }
+        match (std::fs::read(&path), std::fs::read(&target)) {
+            (Ok(a), Ok(b)) if a != b => stale.push(format!("内容陈旧 {}", child_rel.display())),
+            (Err(e), _) => stale.push(format!("读取失败 {}: {e}", child_rel.display())),
+            _ => {}
         }
     }
 }

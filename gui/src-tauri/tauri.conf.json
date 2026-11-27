@@ -1,7 +1,7 @@
 {
     "$schema":  "https://schema.tauri.app/config/2",
     "productName":  "Marguerite",
-    "version":  "0.2.23",
+    "version":  "0.2.25",
     "identifier":  "com.marguerite.workbench",
     "build":  {
                   "beforeDevCommand":  "",
@@ -21,7 +21,47 @@
                                     "minHeight":  640,
                                     "center":  true,
                                     "decorations":  false,
+                                    "dragDropEnabled":  false,
                                     "url":  "splash.html"
+                                },
+                                {
+                                    "label":  "agent-layer",
+                                    "title":  "Marguerite Agent Layer",
+                                    "url":  "agent-layer.html",
+                                    "width":  1920,
+                                    "height":  1080,
+                                    "x":  0,
+                                    "y":  0,
+                                    "transparent":  true,
+                                    "decorations":  false,
+                                    "alwaysOnTop":  true,
+                                    "skipTaskbar":  true,
+                                    "visible":  false,
+                                    "focus":  false,
+                                    "focusable":  false,
+                                    "resizable":  false,
+                                    "maximizable":  false,
+                                    "minimizable":  false,
+                                    "shadow":  false
+                                },
+                                {
+                                    "label":  "agent-dock",
+                                    "title":  "Marguerite Agents",
+                                    "url":  "agent-dock.html",
+                                    "width":  360,
+                                    "height":  760,
+                                    "x":  1520,
+                                    "y":  80,
+                                    "transparent":  true,
+                                    "decorations":  false,
+                                    "alwaysOnTop":  true,
+                                    "skipTaskbar":  true,
+                                    "visible":  false,
+                                    "focus":  false,
+                                    "resizable":  false,
+                                    "maximizable":  false,
+                                    "minimizable":  false,
+                                    "shadow":  false
                                 }
                             ],
                 "security":  {
@@ -76,7 +116,7 @@
                                     "endpoints":  [
                                                       "https://github.com/KLJyouth1/Marguerite-Releases/releases/latest/download/latest.json"
                                                   ],
-                                    "pubkey":  "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDlDRTBCQ0NGMzI2OEQzN0MKUldSODAyZ3l6N3pnbkVFTmpHWllhcklGSkZ6RU0xOGc3dExBRHVYV2c5U1E3NjFScjlpUlRUYk0K",
+                                    "pubkey":  "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI2OUI0QzRBNDY4OUIxNgpSV1FXbTJpa3hMUnBBZ2ZTWmpJb3FibTJ5cDU5NkhnYnVtbkswT0tST080aThCUE4wbzFJaFZGUwo=",
                                     "windows":  {
                                                     "installMode":  "passive"
                                                 }

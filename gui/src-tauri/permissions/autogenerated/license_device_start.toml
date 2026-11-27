@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-license-device-start"
+description = "Enables the license_device_start command without any pre-configured scope."
+commands.allow = ["license_device_start"]
+
+[[permission]]
+identifier = "deny-license-device-start"
+description = "Denies the license_device_start command without any pre-configured scope."
+commands.deny = ["license_device_start"]

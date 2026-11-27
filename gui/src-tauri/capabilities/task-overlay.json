@@ -1,6 +1,6 @@
 {
   "identifier": "com.marguerite.workbench.task-overlay",
-  "description": "任务悬浮球：隐藏自身与拖动；显隐由主窗口/托盘菜单的 task_overlay_show/toggle 驱动",
+  "description": "任务悬浮球：仅允许拖动自身；显隐由主窗口/托盘菜单的 task_overlay_show/toggle 驱动，前端不直接调用 task_overlay_hide",
   "windows": [
     "task-overlay"
   ],

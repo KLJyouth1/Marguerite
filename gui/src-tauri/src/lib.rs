@@ -7,8 +7,12 @@
 
 use std::sync::{Arc, Mutex};
 
+pub mod edition;
 pub mod licensing;
 pub mod recovery;
+/// 托盘菜单的可测模型（规格 + id→动作分发）；外观点击不可自动化，靠这里的单测钉住。
+pub mod tray_menu;
+pub mod tray_probe;
 
 use marguerite_core::domain::capabilities::{
     self, Capability, CapabilityGroup, CapabilityMaturity,
@@ -82,7 +86,10 @@ impl AppState {
         // Phase E/F：自进化经验台账，持久化到应用数据目录（非临时目录，跨会话保留）
         let data_dir = Config::data_dir();
         if let Err(error) = std::fs::create_dir_all(&data_dir) {
-            eprintln!("[app-state] 创建数据目录失败（{}）: {error}", data_dir.display());
+            eprintln!(
+                "[app-state] 创建数据目录失败（{}）: {error}",
+                data_dir.display()
+            );
         }
         let mut ledger = ExperienceLedger::new(&data_dir.join("marguerite_experience.db"));
         if let Err(error) = ledger.init() {
@@ -251,12 +258,11 @@ fn autostart_status() -> Result<bool, String> {
         const EXPECTED_STRING: u32 = 1;
         // Win32 ERROR_FILE_NOT_FOUND：键或值不存在，是“未开启”，不是查询失败。
         const NOT_FOUND: i32 = 2;
-        let sub_key: Vec<u16> = std::ffi::OsStr::new(
-            r"Software\Microsoft\Windows\CurrentVersion\Run",
-        )
-            .encode_wide()
-            .chain(std::iter::once(0))
-            .collect();
+        let sub_key: Vec<u16> =
+            std::ffi::OsStr::new(r"Software\Microsoft\Windows\CurrentVersion\Run")
+                .encode_wide()
+                .chain(std::iter::once(0))
+                .collect();
         let value: Vec<u16> = std::ffi::OsStr::new(AUTOSTART_VALUE_NAME)
             .encode_wide()
             .chain(std::iter::once(0))
@@ -444,6 +450,11 @@ fn append_gui_panic_record(path: &std::path::Path, record: &str) -> std::io::Res
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
+    // 脱敏放在**写入边界**：崩溃现场可能含 api_key / token / 用户主目录，任何调用方
+    // 都不该因为忘了预处理就把密钥落进本地证据文件。顺序也不能反 —— 先截断再脱敏会把
+    // 正在被截断的密钥切成半截，正则匹配不到而漏出去。
+    let scrubbed = marguerite_core::observability::redact::scrub_text(record);
+    let record = scrubbed.as_str();
     let bounded = if record.len() > MAX_GUI_PANIC_RECORD_BYTES {
         let mut end = MAX_GUI_PANIC_RECORD_BYTES;
         while !record.is_char_boundary(end) {
@@ -474,12 +485,14 @@ fn install_gui_panic_hook() {
             .map(|value| (*value).to_string())
             .or_else(|| info.payload().downcast_ref::<String>().cloned())
             .unwrap_or_else(|| "non-string panic payload".to_string());
-        let record = marguerite_core::observability::redact::scrub_text(&format!(
+        // 脱敏统一由写入边界 `append_gui_panic_record` 负责（先脱敏后截断），
+        // 这里只负责拼出原始现场，避免两个脱敏点各自演进。
+        let record = format!(
             "[gui-panic] pid={} location={} payload={}",
             std::process::id(),
             location,
             payload
-        ));
+        );
         let path = marguerite_core::pyengine::sidecar::sidecar_log_dir().join("gui-panic.log");
         if let Err(error) = append_gui_panic_record(&path, &record) {
             eprintln!("[gui-panic] 崩溃现场写入失败 {}: {error}", path.display());
@@ -593,7 +606,13 @@ struct SavedWindowState {
 
 impl Default for SavedWindowState {
     fn default() -> Self {
-        Self { x: 0, y: 0, width: 1280, height: 820, maximized: false }
+        Self {
+            x: 0,
+            y: 0,
+            width: 1280,
+            height: 820,
+            maximized: false,
+        }
     }
 }
 
@@ -612,7 +631,9 @@ fn read_saved_window_state(app: &tauri::AppHandle) -> Option<SavedWindowState> {
 
 /// 位置是否仍落在某块在用屏幕内。避免拔掉外接屏后窗口恢复到不可见区域。
 fn window_state_is_visible(win: &tauri::WebviewWindow, state: &SavedWindowState) -> bool {
-    let Ok(monitors) = win.available_monitors() else { return true; };
+    let Ok(monitors) = win.available_monitors() else {
+        return true;
+    };
     if monitors.is_empty() {
         return true;
     }
@@ -630,8 +651,12 @@ fn window_state_is_visible(win: &tauri::WebviewWindow, state: &SavedWindowState)
 }
 
 fn restore_main_window_state(app: &tauri::AppHandle) {
-    let Some(win) = app.get_webview_window("main") else { return; };
-    let Some(state) = read_saved_window_state(app) else { return; };
+    let Some(win) = app.get_webview_window("main") else {
+        return;
+    };
+    let Some(state) = read_saved_window_state(app) else {
+        return;
+    };
     if state.width >= 640 && state.height >= 480 && window_state_is_visible(&win, &state) {
         let _ = win.set_size(tauri::PhysicalSize::new(state.width, state.height));
         let _ = win.set_position(tauri::PhysicalPosition::new(state.x, state.y));
@@ -645,7 +670,9 @@ static WINDOW_STATE_SAVED_AT: std::sync::Mutex<Option<std::time::Instant>> =
     std::sync::Mutex::new(None);
 
 fn save_main_window_state(app: &tauri::AppHandle, force: bool) {
-    let Some(win) = app.get_webview_window("main") else { return; };
+    let Some(win) = app.get_webview_window("main") else {
+        return;
+    };
     if win.is_minimized().unwrap_or(false) {
         return;
     }
@@ -674,7 +701,9 @@ fn save_main_window_state(app: &tauri::AppHandle, force: bool) {
             }
         }
     }
-    let Some(path) = window_state_path(app) else { return; };
+    let Some(path) = window_state_path(app) else {
+        return;
+    };
     if let Some(parent) = path.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
@@ -1335,8 +1364,8 @@ fn primary_workarea(app: &tauri::AppHandle) -> Option<(f64, f64, f64, f64)> {
     }
 }
 
-/// `conversation_float_show` 的返回：复用与新建都会 `focused=true`
-/// （命令的语义就是「把浮窗端到用户面前」，没聚焦等于没完成）。
+/// 对话浮窗操作的返回：复用与新建都会 `focused=true`
+/// （语义就是「把浮窗端到用户面前」，没聚焦等于没完成）。
 #[derive(serde::Serialize)]
 struct ConversationFloatOp {
     created: bool,
@@ -1344,7 +1373,13 @@ struct ConversationFloatOp {
     label: String,
 }
 
-/// 创建 / 唤起对话浮窗的同步实现（命令层走 async；trait 调用方在网关线程上直接调用）。
+/// 创建 / 唤起对话浮窗的同步实现（trait 调用方在网关线程上直接调用）。
+///
+/// ⚠️ 2026-11-10：原先这里还有一个 `conversation_float_show` 命令包装器（async），零调用方、
+/// `capabilities/*` 刻意不给授权、`build.rs` 也不生成它的权限文件，已按审计结论删除。
+/// **「Windows 上同步建 WebView2 会死锁（真机表现为整窗白屏）」这条约束没有随它消失**：
+/// 任何新命令若创建 webview，命令层必须是 `async`，回归锁见
+/// `creation_commands_stay_async_to_avoid_windows_webview_deadlock`。
 fn conversation_float_create(
     app: tauri::AppHandle,
     session: Option<String>,
@@ -1358,7 +1393,8 @@ fn conversation_float_create(
         win.show().map_err(|e| format!("对话浮窗显示失败: {e}"))?;
         win.unminimize()
             .map_err(|e| format!("对话浮窗还原失败: {e}"))?;
-        win.set_focus().map_err(|e| format!("对话浮窗聚焦失败: {e}"))?;
+        win.set_focus()
+            .map_err(|e| format!("对话浮窗聚焦失败: {e}"))?;
         if !key.is_empty() {
             let url = conversation_float_url(&key)
                 .parse()
@@ -1395,30 +1431,14 @@ fn conversation_float_create(
     .visible(true)
     .build()
     .map_err(|e| format!("对话浮窗创建失败: {e}"))?;
-    _win.set_focus().map_err(|e| format!("对话浮窗聚焦失败: {e}"))?;
+    _win.set_focus()
+        .map_err(|e| format!("对话浮窗聚焦失败: {e}"))?;
 
     Ok(ConversationFloatOp {
         created: true,
         focused: true,
         label: CONVERSATION_FLOAT_LABEL.into(),
     })
-}
-
-/// 唤起居中的对话浮窗（已存在则 show + 聚焦复用，不重建）。
-///
-/// **不是给 webview 调的**：`capabilities/*` 里没有给这条命令授权（ACL 会拒），
-/// 唯一调用方是 `TauriTaskBallHost`（core 的 `taskBall.focusConversation` 回调进来）。
-/// 前端只发 RPC，这条链路是 core → trait → 这里。
-///
-/// `session` 可选：缺省表示「没有指定会话」，浮窗自己展示新建任务表单；
-/// 指定时若已有窗口但指向另一个会话，则**原地导航**（复用同一窗口）。
-/// 命令层必须是 async：Windows 上同步命令建 WebView2 会死锁。
-#[tauri::command]
-async fn conversation_float_show(
-    app: tauri::AppHandle,
-    session: Option<String>,
-) -> Result<ConversationFloatOp, String> {
-    conversation_float_create(app, session)
 }
 
 // ───────────── WP-C：TaskBallHost 的壳侧实现（把 core 的 RPC 接到真窗口）─────────────
@@ -1446,7 +1466,8 @@ impl TauriTaskBallHost {
 impl marguerite_core::gateway::task_ball::TaskBallHost for TauriTaskBallHost {
     fn show(&self) -> Result<bool, String> {
         // 复用既有 task-overlay 窗口（label 不新增第二个球），created 由壳如实回答。
-        // 这里在主线程之外（core 网关线程）调用同步创建实现；命令层则走 async。
+        // 这里在非主线程（core 网关线程）调用同步创建实现；主线程同步建 WebView2 会死锁，
+        // 所以任何命令层入口一律 async。
         task_overlay_create(self.app.clone()).map(|op| op.created)
     }
 
@@ -2658,6 +2679,16 @@ fn notify_turn_ended(app: tauri::AppHandle, title: String, body: String) -> Resu
     Ok(true)
 }
 
+/// 回合**暂停**在「等待用户裁决审批」时的系统通知。
+///
+/// 与 [`notify_turn_ended`] 走同一条通知链路（同一插件、同一空标题校验与
+/// 错误映射），只是语义不同：回合没有失败，而是被阻塞在人的裁决上。
+/// webui 侧只需 `invoke('notify_blocked', { title, body })`。
+#[tauri::command]
+fn notify_blocked(app: tauri::AppHandle, title: String, body: String) -> Result<bool, String> {
+    notify_turn_ended(app, title, body)
+}
+
 // ───────────── 三档模型分层 + 会话预算（四端同源展示）─────────────
 
 /// 档位决策 + 预算台账 + 各档候选链。
@@ -3028,6 +3059,9 @@ fn open_url(app: tauri::AppHandle, url: String) -> Result<(), String> {
 /// 无更新返回 {available:false}；网络/清单错误返回 {available:false, error:"..."}。
 #[tauri::command]
 async fn check_for_updates(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
+    if !edition::EDITION.allows_update_check() {
+        return Ok(edition::update_disabled());
+    }
     use tauri_plugin_updater::UpdaterExt;
     let builder = app.updater_builder();
     let updater = builder.build().map_err(|e| format!("updater init: {e}"))?;
@@ -3209,9 +3243,7 @@ fn version_target_matches_arch(target: &str) -> bool {
         "x86" => ["i686", "x86"].as_slice(),
         _ => return true,
     };
-    target
-        .split('-')
-        .any(|segment| wanted.contains(&segment))
+    target.split('-').any(|segment| wanted.contains(&segment))
 }
 
 #[cfg(windows)]
@@ -3449,6 +3481,9 @@ fn preflight_value(
 /// 不满足时返回 `ok:false` 与逐项 `checks`，前端据此告诉用户「缺什么」。
 #[tauri::command]
 async fn update_preflight(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
+    if !edition::EDITION.allows_update_check() {
+        return Ok(edition::update_disabled());
+    }
     use tauri_plugin_updater::UpdaterExt;
     let current = env!("CARGO_PKG_VERSION").to_string();
     let install_dir = current_install_dir();
@@ -3565,6 +3600,9 @@ fn classify_updater_error(message: &str) -> &'static str {
 /// `update://download-progress` 的 `chunk` 是累计已下载字节数，不是单块长度。
 #[tauri::command]
 async fn download_update(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
+    if !edition::EDITION.allows_update_check() {
+        return Ok(edition::update_disabled());
+    }
     use tauri_plugin_updater::UpdaterExt;
     let updater = app
         .updater_builder()
@@ -3750,9 +3788,7 @@ fn read_pending_marker() -> Result<Option<serde_json::Value>, String> {
     let raw = match std::fs::read_to_string(&path) {
         Ok(raw) => raw,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(error) => {
-            return Err(format!("读取更新状态失败（{}）: {error}", path.display()))
-        }
+        Err(error) => return Err(format!("读取更新状态失败（{}）: {error}", path.display())),
     };
     serde_json::from_str(&raw)
         .map(Some)
@@ -3760,11 +3796,7 @@ fn read_pending_marker() -> Result<Option<serde_json::Value>, String> {
 }
 
 /// 用同目录的完整临时文件替换目标；Windows 必须显式允许覆盖既有文件。
-fn replace_file(
-    tmp: &std::path::Path,
-    target: &std::path::Path,
-    what: &str,
-) -> Result<(), String> {
+fn replace_file(tmp: &std::path::Path, target: &std::path::Path, what: &str) -> Result<(), String> {
     #[cfg(windows)]
     {
         #[link(name = "kernel32")]
@@ -3789,7 +3821,11 @@ fn replace_file(
             .collect();
         const REPLACE_EXISTING_AND_WRITE_THROUGH: u32 = 0x1 | 0x8;
         let replaced = unsafe {
-            move_file_ex_w(from.as_ptr(), to.as_ptr(), REPLACE_EXISTING_AND_WRITE_THROUGH)
+            move_file_ex_w(
+                from.as_ptr(),
+                to.as_ptr(),
+                REPLACE_EXISTING_AND_WRITE_THROUGH,
+            )
         };
         if replaced == 0 {
             Err(format!(
@@ -3884,6 +3920,9 @@ fn backup_previous_exe(
 /// `update_recovery_state` 判定「成功」还是「失败并可回滚」。
 #[tauri::command]
 async fn install_downloaded_update(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
+    if !edition::EDITION.allows_update_check() {
+        return Ok(edition::update_disabled());
+    }
     use tauri_plugin_updater::UpdaterExt;
 
     let marker = match read_pending_marker() {
@@ -4403,6 +4442,170 @@ pub async fn update_probe_dispatch(app: tauri::AppHandle, action: &str) -> serde
     }
 }
 
+/// 只读：升级备份目录现状 + 最近一次保留清理的计划。
+///
+/// 刻意**不触发**启动预检、不删任何东西：它只数目录、走一遍 `retention.log`。
+/// 任何失败都折进 `ok=false` 的 JSON，命令本身不返回 `Err`，避免设置页把
+/// 「读不到」升级成弹窗或影响启动。
+#[tauri::command]
+fn upgrade_backup_info() -> serde_json::Value {
+    let paths = match marguerite_core::persistence::upgrade_guard::default_paths() {
+        Ok(paths) => paths,
+        Err(error) => return serde_json::json!({ "ok": false, "error": error.to_string() }),
+    };
+    upgrade_backup_summary(&paths.backup_root)
+}
+
+/// `upgrade_backup_info` 的实现体：与 Tauri 解耦，便于用夹具直接断言读数。
+fn upgrade_backup_summary(root: &std::path::Path) -> serde_json::Value {
+    let mut complete = 0usize;
+    let mut orphans = 0usize;
+    let mut bytes = 0u64;
+    if let Ok(entries) = std::fs::read_dir(root) {
+        for entry in entries.filter_map(Result::ok) {
+            let name = entry.file_name();
+            let Some(name) = name.to_str() else { continue };
+            if !name.starts_with("upgrade-") {
+                continue;
+            }
+            let Ok(kind) = entry.file_type() else {
+                continue;
+            };
+            if !kind.is_dir() {
+                continue;
+            }
+            if entry.path().join("manifest.json").is_file() {
+                complete += 1;
+            } else {
+                orphans += 1;
+            }
+            bytes = bytes.saturating_add(backup_dir_bytes(&entry.path()));
+        }
+    }
+    serde_json::json!({
+        "ok": true,
+        "root": root.display().to_string(),
+        "complete": complete,
+        "orphans": orphans,
+        "bytes": bytes,
+        "lastPlan": last_retention_plan(root),
+    })
+}
+
+fn backup_dir_bytes(dir: &std::path::Path) -> u64 {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return 0;
+    };
+    let mut total = 0u64;
+    for entry in entries.filter_map(Result::ok) {
+        let Ok(kind) = entry.file_type() else {
+            continue;
+        };
+        if kind.is_symlink() {
+            continue;
+        }
+        if kind.is_dir() {
+            total = total.saturating_add(backup_dir_bytes(&entry.path()));
+        } else if let Ok(meta) = entry.metadata() {
+            total = total.saturating_add(meta.len());
+        }
+    }
+    total
+}
+
+/// 解析 `retention.log` 里最后一条头部行（`# <时间> 保留策略执行：完整备份 N 份，计划删除 M 份`）。
+fn last_retention_plan(root: &std::path::Path) -> serde_json::Value {
+    let Ok(raw) = std::fs::read_to_string(root.join("retention.log")) else {
+        return serde_json::Value::Null;
+    };
+    let mut last: Option<(&str, usize, usize)> = None;
+    for line in raw.lines() {
+        let Some(rest) = line.strip_prefix("# ") else {
+            continue;
+        };
+        let at = rest.split_whitespace().next().unwrap_or_default();
+        let complete = digits_after(rest, "完整备份 ").unwrap_or(0);
+        let planned = digits_after(rest, "计划删除 ").unwrap_or(0);
+        last = Some((at, complete, planned));
+    }
+    match last {
+        Some((at, complete, planned)) => serde_json::json!({
+            "at": at,
+            "complete": complete,
+            "planned": planned,
+        }),
+        None => serde_json::Value::Null,
+    }
+}
+
+fn digits_after(text: &str, marker: &str) -> Option<usize> {
+    let rest = text.split_once(marker)?.1;
+    let digits: String = rest.chars().take_while(|ch| ch.is_ascii_digit()).collect();
+    digits.parse().ok()
+}
+
+#[cfg(test)]
+mod upgrade_backup_info_tests {
+    use super::*;
+
+    fn fixture() -> std::path::PathBuf {
+        let root = std::env::temp_dir().join(format!(
+            "mg-upgrade-info-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|elapsed| elapsed.as_nanos())
+                .unwrap_or(0)
+        ));
+        std::fs::create_dir_all(root.join("upgrade-a")).unwrap();
+        std::fs::create_dir_all(root.join("upgrade-b")).unwrap();
+        std::fs::create_dir_all(root.join("not-a-backup")).unwrap();
+        std::fs::write(root.join("upgrade-a").join("manifest.json"), "{}").unwrap();
+        std::fs::write(root.join("upgrade-a").join("payload.bin"), vec![0u8; 11]).unwrap();
+        std::fs::write(root.join("upgrade-b").join("payload.bin"), vec![0u8; 7]).unwrap();
+        std::fs::write(root.join("not-a-backup").join("keep.bin"), vec![0u8; 100]).unwrap();
+        root
+    }
+
+    #[test]
+    fn counts_only_guard_owned_directories_and_parses_last_plan() {
+        let root = fixture();
+        std::fs::write(
+            root.join("retention.log"),
+            "# 2026-11-15T02:10:00+08:00 保留策略执行：完整备份 11 份，计划删除 1 份\n\
+             remove path=\"x\" bytes=1 reason=超出保留份数\n\
+             # 2026-11-15T03:10:00+08:00 保留策略执行：完整备份 10 份，计划删除 2 份\n\
+             remove path=\"y\" bytes=1 reason=超过保留天数\n",
+        )
+        .unwrap();
+
+        let value = upgrade_backup_summary(&root);
+        assert_eq!(value["ok"], serde_json::json!(true));
+        assert_eq!(value["complete"], serde_json::json!(1));
+        assert_eq!(value["orphans"], serde_json::json!(1));
+        // 2 字节 manifest + 11 + 7；`not-a-backup` 的 100 B 不计入。
+        assert_eq!(value["bytes"], serde_json::json!(20));
+        assert_eq!(
+            value["lastPlan"]["at"],
+            serde_json::json!("2026-11-15T03:10:00+08:00")
+        );
+        assert_eq!(value["lastPlan"]["complete"], serde_json::json!(10));
+        assert_eq!(value["lastPlan"]["planned"], serde_json::json!(2));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn missing_root_returns_zeroes_not_error() {
+        let missing = std::env::temp_dir().join("mg-upgrade-info-missing-does-not-exist");
+        let value = upgrade_backup_summary(&missing);
+        assert_eq!(value["ok"], serde_json::json!(true));
+        assert_eq!(value["complete"], serde_json::json!(0));
+        assert_eq!(value["orphans"], serde_json::json!(0));
+        assert_eq!(value["bytes"], serde_json::json!(0));
+        assert!(value["lastPlan"].is_null());
+    }
+}
+
 /// 在资源管理器里定位文件（安装包 / 日志 / 诊断包）。
 #[tauri::command]
 fn reveal_path(path: String) -> Result<(), String> {
@@ -4562,7 +4765,21 @@ fn app_version_info() -> serde_json::Value {
         "arch": std::env::consts::ARCH,
         "supportUrl": "https://github.com/KLJyouth1/Marguerite/issues",
         "buildChannel": licensing::BUILD_CHANNEL,
+        "edition": edition::manifest(),
     })
+}
+
+/// 控制台入口地址（只读）：splash 页的「进入控制台」按钮与 Rust 侧延迟导航共用同一事实源。
+///
+/// 为什么必须由壳下发：端口是 `marguerite_core::gateway::DEFAULT_PORT` 编译期常量，
+/// 前端拿不到它。splash.js 曾把 `http://localhost:18790/control/` 写死，改端口后
+/// 按钮会把人带到死地址。splash 页受 CSP 约束不能 fetch 网关（connect-src 不含回环
+/// 端口），但 Tauri IPC 不受 connect-src 限制，所以用命令而不是探测。
+///
+/// 非桌面壳（浏览器里预览 splash.html）没有 IPC，由 splash.js 用同源 `/control/` 兜底。
+#[tauri::command]
+fn app_control_url() -> String {
+    control_url()
 }
 
 #[derive(serde::Serialize)]
@@ -4714,43 +4931,224 @@ fn plugins_list(state: State<'_, Arc<AppState>>) -> Vec<PluginSlotView> {
         .collect()
 }
 
+/// 多智能体桌面层：托盘入口 + 全局热键（Ctrl+Shift+X，可配置）
+///
+/// 只做加法：不动 edition / privacy 构建开关，不改变既有托盘项与快捷键链。
+/// 热键优先级：`MARGUERITE_AGENT_LAYER_HOTKEY` > `<config_dir>/agent-layer.json` > 默认。
+/// 注册失败不静默切到别的键：保留上一个可用组合，并把失败原因广播给卡片坞。
+const AGENT_LAYER_DEFAULT_HOTKEY: &str = "CmdOrCtrl+Shift+X";
+
+static AGENT_LAYER_SHORTCUT: std::sync::Mutex<Option<(String, Shortcut)>> =
+    std::sync::Mutex::new(None);
+
+fn agent_layer_hotkey_file() -> std::path::PathBuf {
+    let dir = std::env::var("MARGUERITE_CONFIG_DIR")
+        .ok()
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(marguerite_core::persistence::config::Config::config_dir);
+    dir.join("agent-layer.json")
+}
+
+fn read_agent_layer_hotkey() -> String {
+    if let Ok(value) = std::env::var("MARGUERITE_AGENT_LAYER_HOTKEY") {
+        if !value.trim().is_empty() {
+            return value.trim().to_string();
+        }
+    }
+    let path = agent_layer_hotkey_file();
+    if let Ok(raw) = std::fs::read_to_string(&path) {
+        if let Ok(value) = serde_json::from_str::<serde_json::Value>(&raw) {
+            if let Some(spec) = value.get("hotkey").and_then(|v| v.as_str()) {
+                if !spec.trim().is_empty() {
+                    return spec.trim().to_string();
+                }
+            }
+        }
+    }
+    AGENT_LAYER_DEFAULT_HOTKEY.to_string()
+}
+
+fn write_agent_layer_hotkey(spec: &str) {
+    let path = agent_layer_hotkey_file();
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let body = serde_json::json!({ "hotkey": spec });
+    if let Err(error) = std::fs::write(
+        &path,
+        serde_json::to_string_pretty(&body).unwrap_or_default(),
+    ) {
+        eprintln!("[agent-layer] 热键配置写入失败 {}: {error}", path.display());
+    }
+}
+
+fn set_agent_layer_visible(app: &tauri::AppHandle, visible: bool) {
+    if let Some(layer) = app.get_webview_window("agent-layer") {
+        // 指针层永远点击穿透；失败不致命（窗口可能尚未创建）。
+        let _ = layer.set_ignore_cursor_events(true);
+        let _ = if visible { layer.show() } else { layer.hide() };
+    }
+    if let Some(dock) = app.get_webview_window("agent-dock") {
+        let _ = if visible { dock.show() } else { dock.hide() };
+    }
+}
+
+fn agent_layer_is_visible(app: &tauri::AppHandle) -> bool {
+    app.get_webview_window("agent-dock")
+        .and_then(|win| win.is_visible().ok())
+        .unwrap_or(false)
+}
+
+fn toggle_agent_layer(app: &tauri::AppHandle) {
+    set_agent_layer_visible(app, !agent_layer_is_visible(app));
+}
+
+/// 托盘动作交给卡片坞里的 Web 层执行（暂停/终止都需要 RPC 与确认框）。
+/// 先显示卡片坞，保证结果与失败原因一定可见。
+fn notify_agent_layer(app: &tauri::AppHandle, action: &str) {
+    set_agent_layer_visible(app, true);
+    let payload = serde_json::json!({ "action": action });
+    let _ = app.emit_to("agent-dock", "agent-layer://tray", payload.clone());
+    let _ = app.emit("agent-layer://tray", payload);
+}
+
+fn report_agent_layer_hotkey_error(app: &tauri::AppHandle, spec: &str, error: &str) {
+    let message = format!("热键 {spec} 注册失败（可能被其它软件占用）：{error}");
+    eprintln!("[agent-layer] {message}");
+    set_agent_layer_visible(app, true);
+    let payload = serde_json::json!({ "spec": spec, "error": error });
+    let _ = app.emit_to("agent-dock", "agent-layer://hotkey-error", payload.clone());
+    let _ = app.emit("agent-layer://hotkey-error", payload);
+}
+
+fn register_agent_layer_hotkey(app: &tauri::AppHandle) -> Result<String, String> {
+    let spec = read_agent_layer_hotkey();
+    let shortcut: Shortcut = spec
+        .parse()
+        .map_err(|error| format!("无法解析热键 {spec}: {error}"))?;
+    let previous = AGENT_LAYER_SHORTCUT
+        .lock()
+        .ok()
+        .and_then(|mut guard| guard.take());
+    if let Some((_, old)) = previous.clone() {
+        let _ = app.global_shortcut().unregister(old);
+    }
+    match app
+        .global_shortcut()
+        .on_shortcut(shortcut, |app, _shortcut, event| {
+            if event.state == ShortcutState::Pressed {
+                toggle_agent_layer(app);
+            }
+        }) {
+        Ok(_) => {
+            if let Ok(mut guard) = AGENT_LAYER_SHORTCUT.lock() {
+                *guard = Some((spec.clone(), shortcut));
+            }
+            Ok(spec)
+        }
+        Err(error) => {
+            // 回滚到上一个可用组合；没有旧组合就保持未注册，并明确报错。
+            if let Some((old_spec, old)) = previous {
+                let _ = app
+                    .global_shortcut()
+                    .on_shortcut(old, |app, _shortcut, event| {
+                        if event.state == ShortcutState::Pressed {
+                            toggle_agent_layer(app);
+                        }
+                    });
+                if let Ok(mut guard) = AGENT_LAYER_SHORTCUT.lock() {
+                    *guard = Some((old_spec, old));
+                }
+            }
+            Err(format!("{error}"))
+        }
+    }
+}
+
+/// 把 [`tray_menu`] 的规格翻译成真实的 MenuItem / Submenu / 分隔符。
+///
+/// 托盘只允许一层子菜单（热键），深层嵌套直接 `unreachable!`——出现即说明规格写错。
+fn append_tray_spec(
+    app: &tauri::AppHandle,
+    menu: &Menu<tauri::Wry>,
+    spec: &[tray_menu::TrayEntry],
+) -> tauri::Result<()> {
+    use tray_menu::TrayEntry;
+    for entry in spec {
+        match entry {
+            TrayEntry::Separator => menu.append(&PredefinedMenuItem::separator(app)?)?,
+            TrayEntry::Item(item) => menu.append(&MenuItem::with_id(
+                app,
+                item.id,
+                item.label.clone(),
+                item.enabled,
+                item.shortcut,
+            )?)?,
+            TrayEntry::Submenu { label, items } => {
+                let submenu = tauri::menu::Submenu::new(app, *label, true)?;
+                for child in items {
+                    match child {
+                        TrayEntry::Separator => {
+                            submenu.append(&PredefinedMenuItem::separator(app)?)?
+                        }
+                        TrayEntry::Item(item) => submenu.append(&MenuItem::with_id(
+                            app,
+                            item.id,
+                            item.label.clone(),
+                            item.enabled,
+                            item.shortcut,
+                        )?)?,
+                        TrayEntry::Submenu { .. } => {
+                            unreachable!("托盘菜单只允许一层子菜单")
+                        }
+                    }
+                }
+                menu.append(&submenu)?;
+            }
+        }
+    }
+    Ok(())
+}
+
 /// 构建系统托盘与右键原生菜单
+///
+/// 菜单内容不在本函数里写死：全部来自 [`tray_menu::menu_spec`]（可单测的数据），
+/// 本函数只负责把规格翻译成 Tauri 的 MenuItem/Submenu。
+/// 托盘图标定位命令：返回屏幕矩形 + 当前菜单文案（内部即 `Shell_NotifyIconGetRect`）。
+///
+/// 为什么需要一条命令：通知区图标对 UIA 不可见，自动化没有别的办法点到它
+/// （见 [`tray_probe`] 模块头与 runtime-acceptance.md §4）。
+#[tauri::command]
+fn tray_probe_state(app: tauri::AppHandle) -> serde_json::Value {
+    tray_probe::payload(&app)
+}
+
+/// 启动期把托盘定位结果落盘（仅当 `MARGUERITE_TRAY_PROBE` 指向一个路径）。
+///
+/// 默认不写文件：这是诊断面，不是产品行为。取不到矩形时同样会写一份
+/// `found=false` + 原因，避免「文件没有 = 一切正常」的误读。
+fn write_tray_probe_if_requested(app: &tauri::AppHandle) {
+    let Some(path) = std::env::var_os("MARGUERITE_TRAY_PROBE") else {
+        return;
+    };
+    let payload = tray_probe::payload(app);
+    let text = serde_json::to_string_pretty(&payload).unwrap_or_else(|_| payload.to_string());
+    match std::fs::write(&path, text) {
+        Ok(()) => eprintln!(
+            "[tray] 定位结果已写入 {}",
+            std::path::Path::new(&path).display()
+        ),
+        Err(e) => eprintln!(
+            "[tray] 定位结果写入失败 {}: {e}",
+            std::path::Path::new(&path).display()
+        ),
+    }
+}
+
 fn build_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
-    let show = MenuItem::with_id(app, "show", "显示工作台", true, None::<&str>)?;
-    let hide = MenuItem::with_id(app, "hide", "隐藏到托盘", true, None::<&str>)?;
-    // V2.1-P2：桌宠悬浮窗入口，缺省为可见状态（启动后未创建时点击会创建）。
-    let pet_toggle = MenuItem::with_id(
-        app,
-        "pet_toggle",
-        "桌宠悬浮窗 · 切换显示",
-        true,
-        Some("CmdOrCtrl+Shift+P"),
-    )?;
-    let pet_hide = MenuItem::with_id(app, "pet_hide", "桌宠悬浮窗 · 隐藏", true, None::<&str>)?;
-    // P0-4：任务悬浮球入口（与桌宠同构，缺省未创建时点击会创建）。
-    let task_toggle = MenuItem::with_id(
-        app,
-        "task_toggle",
-        "任务悬浮球 · 切换显示",
-        true,
-        None::<&str>,
-    )?;
-    let task_hide = MenuItem::with_id(app, "task_hide", "任务悬浮球 · 隐藏", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "退出 Marguerite", true, None::<&str>)?;
-    let menu = Menu::with_items(
-        app,
-        &[
-            &show,
-            &hide,
-            &PredefinedMenuItem::separator(app)?,
-            &pet_toggle,
-            &pet_hide,
-            &task_toggle,
-            &task_hide,
-            &PredefinedMenuItem::separator(app)?,
-            &quit,
-        ],
-    )?;
+    let spec = tray_menu::menu_spec(&read_agent_layer_hotkey());
+    let menu = Menu::new(app)?;
+    append_tray_spec(app, &menu, &spec)?;
 
     let icon = Image::from_bytes(include_bytes!("../icons/32x32.png"))?;
 
@@ -4759,35 +5157,74 @@ fn build_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
         .tooltip("Marguerite 工作台")
         .menu(&menu)
         .show_menu_on_left_click(false)
-        .on_menu_event(|app, event| match event.id().as_ref() {
-            "show" => show_window(app.clone()),
-            "hide" => hide_window(app.clone()),
-            "pet_toggle" => {
-                // 托盘事件在同步上下文里；建 webview 必须离开事件循环（见 pet_overlay_show 的 async 注释）。
-                let handle = app.clone();
-                tauri::async_runtime::spawn(async move {
-                    let _ = pet_overlay_toggle(handle).await;
-                });
-            }
-            "pet_hide" => {
-                let _ = pet_overlay_hide(app.clone());
-            }
-            "task_toggle" => {
-                // 任务悬浮球同样由 async 命令建 WebView；托盘同步上下文必须 spawn。
-                let handle = app.clone();
-                tauri::async_runtime::spawn(async move {
-                    let _ = task_overlay_toggle(handle).await;
-                });
-            }
-            "task_hide" => {
-                let _ = task_overlay_hide(app.clone());
-            }
-            "quit" => {
-                save_main_window_state(app, true);
-                app.exit(0)
-            }
-            _ => {}
-        })
+        .on_menu_event(
+            |app, event| match tray_menu::action_for(event.id().as_ref()) {
+                tray_menu::TrayAction::Show => show_window(app.clone()),
+                tray_menu::TrayAction::Hide => hide_window(app.clone()),
+                tray_menu::TrayAction::PetToggle => {
+                    // 托盘事件在同步上下文里；建 webview 必须离开事件循环（见 pet_overlay_show 的 async 注释）。
+                    let handle = app.clone();
+                    tauri::async_runtime::spawn(async move {
+                        let _ = pet_overlay_toggle(handle).await;
+                    });
+                }
+                tray_menu::TrayAction::PetHide => {
+                    let _ = pet_overlay_hide(app.clone());
+                }
+                tray_menu::TrayAction::TaskToggle => {
+                    // 任务悬浮球同样由 async 命令建 WebView；托盘同步上下文必须 spawn。
+                    let handle = app.clone();
+                    tauri::async_runtime::spawn(async move {
+                        let _ = task_overlay_toggle(handle).await;
+                    });
+                }
+                tray_menu::TrayAction::TaskHide => {
+                    let _ = task_overlay_hide(app.clone());
+                }
+                tray_menu::TrayAction::AgentToggle => toggle_agent_layer(app),
+                tray_menu::TrayAction::AgentPauseAll => notify_agent_layer(app, "pause-all"),
+                tray_menu::TrayAction::AgentStopAll => notify_agent_layer(app, "stop-all"),
+                tray_menu::TrayAction::AgentSettings => {
+                    show_window(app.clone());
+                    if let Some(main) = app.get_webview_window("main") {
+                        // 设置是 webui 的 `/settings/:section` 路由；直接导航到扩展分区，
+                        // 比模拟点击更稳（托盘事件没有 DOM 上下文）。
+                        let target = tray_menu::settings_url(&control_url());
+                        match tauri::Url::parse(&target) {
+                            Ok(url) => {
+                                let _ = main.navigate(url);
+                            }
+                            Err(error) => eprintln!("[agent-layer] 设置地址无效 {target}: {error}"),
+                        }
+                        let _ = main.set_focus();
+                    }
+                }
+                tray_menu::TrayAction::SetHotkey(preset) => {
+                    let spec = preset.spec();
+                    write_agent_layer_hotkey(spec);
+                    match register_agent_layer_hotkey(app) {
+                        Ok(effective) => {
+                            eprintln!("[agent-layer] 热键已切换: {effective}");
+                            let _ = app.emit(
+                                "agent-layer://hotkey-changed",
+                                serde_json::json!({ "spec": effective }),
+                            );
+                        }
+                        Err(error) => report_agent_layer_hotkey_error(app, spec, &error),
+                    }
+                }
+                tray_menu::TrayAction::Quit => {
+                    save_main_window_state(app, true);
+                    // 正常退出：删掉自己的实例指针，别给下一个启动留「指向已死进程」的残片。
+                    tray_menu::quit_with(
+                        || marguerite_core::gateway::auth::remove_instance_pointer(DEFAULT_PORT),
+                        || app.exit(0),
+                    );
+                }
+                // 未知 id：保持既有行为——忽略。
+                tray_menu::TrayAction::Unknown => {}
+            },
+        )
         .on_tray_icon_event(|tray, event| {
             if let TrayIconEvent::Click {
                 button: MouseButton::Left,
@@ -4800,6 +5237,8 @@ fn build_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
         })
         .build(app)?;
 
+    // 托盘刚建好就把「它在屏幕哪」变成可读事实（仅当显式开了 MARGUERITE_TRAY_PROBE）。
+    write_tray_probe_if_requested(app);
     Ok(())
 }
 
@@ -4942,9 +5381,123 @@ fn snapshot_plugin_manifests(
 /// 否则双击裸 exe（如 `target\release`）时网关会 serve 不存在的目录，
 /// UI 加载旧实例或 404，新改动不可见。
 fn resolve_webui_dir(app: &tauri::AppHandle) -> Option<std::path::PathBuf> {
-    webui_dir_candidates(app)
+    let probes = probe_webui_candidates(webui_dir_candidates(app));
+    let idx = pick_freshest_webui(&probes)?;
+    let chosen = &probes[idx];
+    // 「多份副本、内容不一致」才是旧副本遮蔽新副本的现场：此时必须发出声音，
+    // 否则用户看到的永远是旧界面，而日志里一切正常（2026-11-15 实测现场）。
+    let shadows: Vec<&WebuiProbe> = probes
+        .iter()
+        .enumerate()
+        .filter(|(i, p)| *i != idx && p.has_index && p.fingerprint != chosen.fingerprint)
+        .map(|(_, p)| p)
+        .collect();
+    if shadows.is_empty() {
+        eprintln!(
+            "[webui] 使用 {}（fingerprint={}, built_at={}）",
+            chosen.dir.display(),
+            chosen.fingerprint.as_deref().unwrap_or("<none>"),
+            format_built_at(chosen.built_at),
+        );
+    } else {
+        let ignored = shadows
+            .iter()
+            .map(|p| {
+                format!(
+                    "{}（fingerprint={}, built_at={}）",
+                    p.dir.display(),
+                    p.fingerprint.as_deref().unwrap_or("<none>"),
+                    format_built_at(p.built_at),
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("; ");
+        eprintln!(
+            "[webui] 警告：探测到内容不一致的 webui/dist 副本，按最新构建选用 {}（fingerprint={}, built_at={}）；\
+被忽略：{ignored}。若界面仍是旧版，说明你改的是被忽略的那一份。",
+            chosen.dir.display(),
+            chosen.fingerprint.as_deref().unwrap_or("<none>"),
+            format_built_at(chosen.built_at),
+        );
+    }
+    Some(chosen.dir.clone())
+}
+
+/// 一份 `webui/dist` 候选的探测结论。
+///
+/// 为什么不只看探测顺序：曾经的顺序是「resource_dir → exe 同级 → 上溯 → cwd」，
+/// 在开发机上是 `target/debug/webui/dist`（上一次构建留下的副本）排在仓库
+/// `webui/dist`（刚构建的真源）之前。结果是 `npm run build` 成功、文件确实更新，
+/// 但壳继续托管旧副本 —— 「构建成功、界面仍旧」的假成功。
+#[derive(Clone, Debug)]
+struct WebuiProbe {
+    dir: std::path::PathBuf,
+    has_index: bool,
+    /// `webui-artifact-manifest.json` 的 `sourceFingerprint`（构建内容指纹）。
+    fingerprint: Option<String>,
+    /// 构建时刻：优先 manifest 的 mtime（vite 构建流水线的最后一个产物），
+    /// 没有 manifest 时退回 `index.html` 的 mtime。
+    built_at: Option<std::time::SystemTime>,
+}
+
+const WEBUI_MANIFEST: &str = "webui-artifact-manifest.json";
+
+fn probe_webui_candidates(candidates: Vec<std::path::PathBuf>) -> Vec<WebuiProbe> {
+    candidates
         .into_iter()
-        .find(|p| p.join("index.html").is_file())
+        .map(|dir| {
+            let has_index = dir.join("index.html").is_file();
+            let manifest = dir.join(WEBUI_MANIFEST);
+            let fingerprint = std::fs::read_to_string(&manifest)
+                .ok()
+                .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
+                .and_then(|v| {
+                    v.get("sourceFingerprint")
+                        .and_then(|x| x.as_str())
+                        .map(|s| s.to_string())
+                });
+            let built_at = std::fs::metadata(&manifest)
+                .and_then(|m| m.modified())
+                .ok()
+                .or_else(|| {
+                    std::fs::metadata(dir.join("index.html"))
+                        .and_then(|m| m.modified())
+                        .ok()
+                });
+            WebuiProbe {
+                dir,
+                has_index,
+                fingerprint,
+                built_at,
+            }
+        })
+        .collect()
+}
+
+/// 在都含 `index.html` 的候选中挑「最新构建」的一份；全部无时间戳时退回探测顺序。
+///
+/// 返回值是候选下标（不是路径），便于调用方拿到同一份 `WebuiProbe` 做日志。
+fn pick_freshest_webui(probes: &[WebuiProbe]) -> Option<usize> {
+    let mut best: Option<(usize, std::time::SystemTime)> = None;
+    for (i, p) in probes.iter().enumerate() {
+        if !p.has_index {
+            continue;
+        }
+        let at = p.built_at.unwrap_or(std::time::UNIX_EPOCH);
+        // 严格大于：时间相同（含全部缺失）时保留下标更小者，即探测顺序。
+        match best {
+            Some((_, best_at)) if at <= best_at => {}
+            _ => best = Some((i, at)),
+        }
+    }
+    best.map(|(i, _)| i)
+}
+
+fn format_built_at(at: Option<std::time::SystemTime>) -> String {
+    match at.and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()) {
+        Some(d) => format!("unix:{}", d.as_secs()),
+        None => "<unknown>".to_string(),
+    }
 }
 
 /// 可执行文件所在目录（Windows 上必须用 `current_exe()` 兜底）。
@@ -5378,48 +5931,158 @@ fn grant_pet_overlay_capability(app: &tauri::AppHandle) -> tauri::Result<()> {
     )
 }
 
-fn spawn_upgrade_preflight(app: tauri::AppHandle) {
+/// 并发占用时的自动重试预算：15 次 × 2s ≈ 30s。
+///
+/// 只对 `GuardError::is_contended()` 生效；损坏类失败仍然立即进恢复页。
+const CONTENTION_RETRY_LIMIT: u32 = 15;
+const CONTENTION_RETRY_INTERVAL: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// 同一时刻只允许一个预检线程，避免「重新检查」按钮被连点后叠加冷备。
+static PREFLIGHT_RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// 以 `--safe` 重启自身，并退出当前实例。
+///
+/// 新进程不注册单实例插件（见 `run()`），所以可与旧实例短暂并存；
+/// 旧实例延迟退出，给新进程留出端口释放时间。
+fn spawn_safe_mode_instance(app: &tauri::AppHandle) {
+    let exe = match std::env::current_exe() {
+        Ok(path) => path,
+        Err(error) => {
+            eprintln!("[safe-mode] 取 current_exe 失败：{error}");
+            return;
+        }
+    };
+    match std::process::Command::new(&exe).arg("--safe").spawn() {
+        Ok(child) => eprintln!(
+            "[safe-mode] 已启动安全模式实例 pid={} exe={}",
+            child.id(),
+            exe.display()
+        ),
+        Err(error) => {
+            eprintln!("[safe-mode] 启动失败：{error}");
+            return;
+        }
+    }
+    let app = app.clone();
     std::thread::spawn(move || {
-        let progress_app = app.clone();
-        let result = marguerite_core::persistence::upgrade_guard::startup_preflight_with_progress(
-            &mut |progress| {
-                let _ = progress_app.emit("upgrade://preflight-progress", progress);
-            },
-        );
-        match result {
-            Ok(report) => {
-                let normal_app = app.clone();
-                if let Err(error) = app.run_on_main_thread(move || {
-                    eprintln!("[upgrade-guard] GUI_APPSTATE_CONSTRUCTING");
-                    normal_app.manage(Arc::new(AppState::new()));
-                    normal_app.manage(licensing::LicenseManager::new());
-                    eprintln!("[upgrade-guard] GUI_APPSTATE_READY");
-                    if let Some(repair) = report.repair.as_ref().filter(|repair| repair.verified) {
-                        if let Some(step) = repair.succeeded_step {
+        std::thread::sleep(std::time::Duration::from_millis(800));
+        app.exit(0);
+    });
+}
+
+/// 桌面前台运行时每两分钟上报一次在线心跳。
+///
+/// 只更新官网设备列表的 `last_seen_at_ms`；站点不可达或令牌被吊销时静默
+/// 结束本次上报，绝不影响本地授权判定。心跳线程随进程退出，不持有窗口。
+fn spawn_license_presence(app: tauri::AppHandle) {
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(45));
+        loop {
+            if let Some(manager) = app.try_state::<licensing::LicenseManager>() {
+                manager.report_presence();
+            }
+            std::thread::sleep(std::time::Duration::from_secs(120));
+        }
+    });
+}
+
+fn spawn_upgrade_preflight(app: tauri::AppHandle) {
+    if PREFLIGHT_RUNNING.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        eprintln!("[upgrade-guard] 预检已在进行，忽略重复请求");
+        return;
+    }
+    std::thread::spawn(move || {
+        let mut attempts: u32 = 0;
+        loop {
+            attempts += 1;
+            let progress_app = app.clone();
+            let result =
+                marguerite_core::persistence::upgrade_guard::startup_preflight_with_progress(
+                    &mut |progress| {
+                        let _ = progress_app.emit("upgrade://preflight-progress", progress);
+                    },
+                );
+            match result {
+                Ok(report) => {
+                    let normal_app = app.clone();
+                    if let Err(error) = app.run_on_main_thread(move || {
+                        eprintln!("[upgrade-guard] GUI_APPSTATE_CONSTRUCTING");
+                        normal_app.manage(Arc::new(AppState::new()));
+                        normal_app.manage(licensing::LicenseManager::new());
+                        spawn_license_presence(normal_app.clone());
+                        eprintln!("[upgrade-guard] GUI_APPSTATE_READY");
+                        if let Some(repair) = report.repair.as_ref().filter(|repair| repair.verified) {
+                            if let Some(step) = repair.succeeded_step {
+                                eprintln!(
+                                    "UPGRADE_GUARD_REPAIRED step={step} rows={} verified={}",
+                                    repair.rows_after, repair.verified
+                                );
+                            }
+                        }
+                        if let Some(pruned) = report.pruned {
                             eprintln!(
-                                "UPGRADE_GUARD_REPAIRED step={step} rows={} verified={}",
-                                repair.rows_after, repair.verified
+                                "[upgrade-guard] GUI_RETENTION kept={} removed={} failed={} orphans={} freed_bytes={}",
+                                pruned.kept_backups,
+                                pruned.removed_backups,
+                                pruned.failed_removals,
+                                pruned.removed_orphans,
+                                pruned.freed_bytes
+                            );
+                            // 让「静默清理」变成可见：前端订阅 upgrade://retention 展示。
+                            // 事件发不出去（前端未就绪/无 webview）不影响启动，错误被丢弃。
+                            let retention_log = report
+                                .backup_dir
+                                .parent()
+                                .map(|root| root.join("retention.log").display().to_string());
+                            let _ = normal_app.emit(
+                                "upgrade://retention",
+                                serde_json::json!({
+                                    "kept": pruned.kept_backups,
+                                    "removed": pruned.removed_backups,
+                                    "failed": pruned.failed_removals,
+                                    "orphans": pruned.removed_orphans,
+                                    "freedBytes": pruned.freed_bytes,
+                                    "logPath": retention_log,
+                                }),
                             );
                         }
+                        eprintln!(
+                            "[upgrade-guard] GUI_NORMAL_START files={} backup={} attempts={}",
+                            report.file_count,
+                            report.backup_dir.display(),
+                            attempts
+                        );
+                        start_normal_backend(&normal_app);
+                    }) {
+                        eprintln!("[upgrade-guard] 正常启动调度失败: {error}");
                     }
-                    eprintln!(
-                        "[upgrade-guard] GUI_NORMAL_START files={} backup={}",
-                        report.file_count,
-                        report.backup_dir.display()
-                    );
-                    start_normal_backend(&normal_app);
-                }) {
-                    eprintln!("[upgrade-guard] 正常启动调度失败: {error}");
+                    PREFLIGHT_RUNNING.store(false, std::sync::atomic::Ordering::SeqCst);
+                    return;
                 }
-            }
-            Err(error) => {
-                let recovery_app = app.clone();
-                if let Err(spawn_error) = app.run_on_main_thread(move || {
-                    if let Err(show_error) = recovery::show_in_window(&recovery_app, error) {
-                        eprintln!("[upgrade-guard] 恢复窗启动失败: {show_error}");
+                Err(error) if error.is_contended() && attempts <= CONTENTION_RETRY_LIMIT => {
+                    eprintln!(
+                        "[upgrade-guard] GUI_CONTENDED_RETRY attempt={attempts}/{CONTENTION_RETRY_LIMIT} error={error}"
+                    );
+                    std::thread::sleep(CONTENTION_RETRY_INTERVAL);
+                }
+                Err(error) => {
+                    let contended = error.is_contended();
+                    let recovery_app = app.clone();
+                    if let Err(spawn_error) = app.run_on_main_thread(move || {
+                        let shown = if contended {
+                            // 并发写入不是数据损坏：给「占用 + 重试」页，不给只读恢复页。
+                            recovery::show_contention(&recovery_app, &error, attempts)
+                        } else {
+                            recovery::show_in_window(&recovery_app, error)
+                        };
+                        if let Err(show_error) = shown {
+                            eprintln!("[upgrade-guard] 恢复窗启动失败: {show_error}");
+                        }
+                    }) {
+                        eprintln!("[upgrade-guard] 恢复窗调度失败: {spawn_error}");
                     }
-                }) {
-                    eprintln!("[upgrade-guard] 恢复窗调度失败: {spawn_error}");
+                    PREFLIGHT_RUNNING.store(false, std::sync::atomic::Ordering::SeqCst);
+                    return;
                 }
             }
         }
@@ -5496,6 +6159,13 @@ fn start_normal_backend(app: &tauri::AppHandle) {
         );
     }
     register_shortcut(&handle);
+    match register_agent_layer_hotkey(&handle) {
+        Ok(spec) => eprintln!("[agent-layer] 热键已注册: {spec}"),
+        Err(error) => {
+            let spec = read_agent_layer_hotkey();
+            report_agent_layer_hotkey_error(&handle, &spec, &error);
+        }
+    }
 
     // ── 内嵌统一网关（双引擎桥）：桌面端承载 Marguerite Web 界面 ──
     // 同进程启动 18790 回环网关并托管 webui/dist 控制台，Web 界面经
@@ -5820,6 +6490,20 @@ fn open_devtools(_window: tauri::WebviewWindow) -> Result<(), String> {
 /// 应用入口
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // 内测构建：把「关被动遥测」的默认值写进本进程环境，侧车（pyengine）作为子进程继承。
+    // 这段整体被 `#[cfg(not(feature = "public"))]` 摘除，正式版二进制里不存在；
+    // 取值来自 `edition::PRIVACY_ENV_DEFAULTS`（编译期常量），不读配置、不接受命令行覆盖。
+    #[cfg(not(feature = "public"))]
+    {
+        for (key, value) in edition::PRIVACY_ENV_DEFAULTS {
+            if std::env::var_os(key).is_none() {
+                std::env::set_var(key, value);
+            }
+        }
+    }
+    // internal 通道在代码层关闭外网更新检查：用户点按钮也不会发出请求。
+    // 仅作用于外网；本地回环（127.0.0.1 / localhost / 网关 WS）不受影响。
+    marguerite_core::gateway::update::set_network_enabled(licensing::BUILD_CHANNEL != "internal");
     install_gui_panic_hook();
     // 通道默认日志级别：仅在用户/环境未显式设置 RUST_LOG 时注入。
     // 注：Rust 侧当前没有 tracing 初始化，真正消费它的是 Python 侧车
@@ -5830,7 +6514,23 @@ pub fn run() {
         #[cfg(not(feature = "public"))]
         std::env::set_var("RUST_LOG", "debug");
     }
-    tauri::Builder::default()
+    // 调试/验收开关：设置 MARGUERITE_CDP_PORT（如 9333）时，给所有窗口统一加 WebView2
+    // 远程调试参数；未设置时行为与正式构建完全一致。必须所有窗口参数一致：Tauri 2.12.5
+    // 没有把 per-window dataDirectory 传给 WebView2，不同参数共用同一 user-data 目录会被
+    // WebView2 以 HRESULT(0x8007139F) 拒绝启动。
+    let mut context = tauri::generate_context!();
+    if let Ok(port) = std::env::var("MARGUERITE_CDP_PORT") {
+        let port = port.trim();
+        if !port.is_empty() && port.chars().all(|ch| ch.is_ascii_digit()) {
+            let args = format!(
+                "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={port}"
+            );
+            for window in &mut context.config_mut().app.windows {
+                window.additional_browser_args = Some(args.clone());
+            }
+        }
+    }
+    let builder = tauri::Builder::default()
         .on_window_event(|window, event| {
             match event {
                 tauri::WindowEvent::CloseRequested { .. } => {
@@ -5866,22 +6566,74 @@ pub fn run() {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+        ;
+    // 内测版（internal）不注册 updater 插件：tauri 的更新检查全部经由 UpdaterExt，
+    // 插件未注册时 `updater_builder()` 在 init 阶段即返回 Err（5 个调用点都已正确处理
+    // 该 Err，见 check_for_updates 的 map_err），**因此不会发起任何外网请求**。
+    //
+    // 这是「内测版无需联网」的第二道闸：
+    //   第一道 = core/src/gateway/update.rs 的 set_network_enabled（注入见本文件 :5891），
+    //            覆盖 core 侧对 api.github.com / raw.githubusercontent.com 的检查；
+    //   第二道 = 此处，覆盖 tauri-plugin-updater 对 tauri.conf.json 里 endpoints 的检查。
+    // 正式版保持原行为（tauri.conf.json 的 updater.active = true）。
+    let builder = if licensing::BUILD_CHANNEL == "internal" {
+        builder
+    } else {
+        builder.plugin(tauri_plugin_updater::Builder::new().build())
+    };
+    // 安全模式实例必须能与原实例并存：既不抢单实例锁，也不把参数转交给旧实例。
+    let safe_mode =
+        marguerite_core::persistence::safe_mode::requested(&std::env::args().collect::<Vec<_>>());
+    let builder = if safe_mode {
+        eprintln!("[safe-mode] 本次为安全模式启动：跳过单实例插件");
+        builder
+    } else {
+        builder.plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
             if let Some(win) = app.get_webview_window("main") {
                 let _ = win.unminimize();
                 let _ = win.show();
                 let _ = win.set_focus();
             }
         }))
+    };
+    let app_result = builder
+        // 恢复页/占用页的按钮没有 IPC 通道（页面是 Chromium 错误页），
+        // 所以用自定义协议做「点击 → Rust 动作」的真通道，而不是只改文案。
+        .register_uri_scheme_protocol("marguerite-control", |app, request| {
+            let path = request.uri().path().to_string();
+            let body = if path.starts_with("/safe-mode") {
+                // tauri 2.12 起 `register_uri_scheme_protocol` 的回调首参由 `&AppHandle`
+                // 改为 `UriSchemeContext`；必须经 `app_handle()` 取回 AppHandle，
+                // 直接把 app 传进去会得到 E0308（expected &AppHandle）与 E0599（无 clone）。
+                spawn_safe_mode_instance(app.app_handle());
+                "正在以只读安全模式重新启动（不读写你的数据）…".to_string()
+            } else if path.starts_with("/retry-startup") {
+                spawn_upgrade_preflight(app.app_handle().clone());
+                "正在重新执行启动检查；就绪后窗口会自动回到主界面。".to_string()
+            } else {
+                "未知操作".to_string()
+            };
+            let html = format!(
+                "<!doctype html><meta charset=\"utf-8\"><body style=\"font-family:Segoe UI,sans-serif;padding:24px\">{body}</body>"
+            );
+            tauri::http::Response::builder()
+                .header("Content-Type", "text/html; charset=utf-8")
+                .body(html.into_bytes())
+                .unwrap_or_else(|_| tauri::http::Response::new(Vec::new()))
+        })
         .setup(|app| {
             // P0：先恢复上次窗口几何，再启动升级预检（预检不依赖窗口）。
             restore_main_window_state(app.handle());
+            // 半隔离检测前移到普通启动路径：原先只在升级预检/设置页里打，
+            // 日常启动「只设了 MARGUERITE_DATA_DIR」的环境一句提示都没有。
+            marguerite_core::persistence::upgrade_guard::warn_half_isolation_once();
             spawn_upgrade_preflight(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             guard_check,
+            // 托盘图标定位（Shell_NotifyIconGetRect → 屏幕矩形），供自动化点到那个图标
+            tray_probe_state,
             // 开机自启动（HKCU Run 键，零依赖；见文件上方说明与安装器同步要求）
             autostart_status,
             autostart_set,
@@ -5906,10 +6658,6 @@ pub fn run() {
             task_overlay_hide,
             task_overlay_toggle,
             task_overlay_move,
-            // WP-C：居中对话浮窗（conversation-float）。
-            // 注意：这条**故意不给 capability** —— webview 不许 invoke 它，
-            // 唯一入口是 core 的 `taskBall.focusConversation` → `TaskBallHost` → 这里。
-            conversation_float_show,
             record_experience,
             search_experience,
             model_list,
@@ -5959,6 +6707,7 @@ pub fn run() {
             cron_remove,
             cron_run,
             notify_turn_ended,
+            notify_blocked,
             model_tier_get,
             model_tier_set,
             pet_status,
@@ -5982,18 +6731,31 @@ pub fn run() {
             rollback_update,
             dismiss_update_recovery,
             reveal_path,
+            upgrade_backup_info,
             export_diagnostics_bundle,
             diagnostics_export_status,
             app_version_info,
+            // splash 页「进入控制台」：地址与端口由壳下发（单一事实源 control_url）。
+            app_control_url,
             licensing::license_status,
             licensing::license_activate,
+            licensing::license_device_start,
+            licensing::license_device_poll,
             licensing::license_refresh,
             licensing::license_logout,
+            licensing::license_store,
+            licensing::license_order,
+            licensing::license_purchases,
             licensing::license_assets_list,
             licensing::license_asset_download
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .run(context);
+    // 启动路径不 panic（见 `startup_path_contains_no_expect_panics`）：运行时起不来
+    // 时给可见的 stderr + 非零退出码，而不是一个只会显示「程序已停止工作」的 abort。
+    if let Err(error) = app_result {
+        eprintln!("[gui] Tauri 运行时启动失败: {error}");
+        std::process::exit(1);
+    }
 }
 
 /// 加载模型选择器；`models.json` 损坏时备份现场并用种子重建，**绝不 panic**。
@@ -6029,10 +6791,7 @@ fn load_model_selector_with_recovery(
                 issues.push(format!("models.json 无法加载：{error}"));
             }
             issues.push(format!("已用种子默认值重建：{}", source.display()));
-            (
-                ModelSelector::recovered_at(source.to_path_buf()),
-                issues,
-            )
+            (ModelSelector::recovered_at(source.to_path_buf()), issues)
         }
     }
 }
@@ -6062,6 +6821,11 @@ mod startup_preflight_tests {
 
     #[test]
     fn corrupt_model_file_enters_recovery_without_panicking_or_overwriting_source() {
+        // 与 recovery 用例串行：失败预检会把进程级 raw mode 置为 READ_ONLY，
+        // 本用例的 `selector.save()` 需要 READY 才能发到写句柄。
+        let _lock = crate::recovery::tests::TEST_LOCK
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
         let source = temporary_json_path("corrupt-source");
         let recovery = temporary_json_path("recovery");
         std::fs::write(&source, b"{broken-json").unwrap();
@@ -6081,18 +6845,26 @@ mod startup_preflight_tests {
     #[test]
     fn startup_path_contains_no_expect_panics() {
         let source = include_str!("lib.rs");
+        // 只看**代码行**：注释里提到 `.expect(`（例如记录历史缺陷的那句说明）
+        // 不该判红。此前正是这句注释让本用例恒红，等于这条启动锁一直没在工作。
+        let code_only = |src: &str| {
+            src.lines()
+                .filter(|line| !line.trim_start().starts_with("//"))
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
         let app_state = source
             .split("impl AppState")
             .nth(1)
             .and_then(|tail| tail.split("// ───────────── 能力注册表").next())
             .unwrap();
-        assert!(!app_state.contains(".expect("));
+        assert!(!code_only(app_state).contains(".expect("));
         let run = source
             .split("pub fn run()")
             .nth(1)
             .and_then(|tail| tail.split("#[cfg(test)]").next())
             .unwrap();
-        assert!(!run.contains(".expect("));
+        assert!(!code_only(run).contains(".expect("));
     }
 
     #[test]
@@ -6113,11 +6885,30 @@ mod startup_preflight_tests {
 
     #[test]
     fn splash_cannot_bypass_preflight() {
-        let splash = include_str!("../../../webui/public/splash.html");
-        assert!(splash.contains("upgrade://preflight-progress"));
-        assert!(splash.contains("preflightPassed"));
-        assert!(splash.contains("event.preventDefault()"));
-        assert!(!splash.contains("href=\"http://localhost:18790/control/\""));
+        // 回归锁：启动页的预检门禁在 **splash.js**（splash.html 只剩外置脚本标签，
+        // 内联脚本被 CSP script-src 'self' 禁止）。此前本用例读 splash.html，
+        // 断言必然失配 —— 于是「跳过预检」这条真实风险长期无人看守（量具坏）。
+        let page = include_str!("../../../webui/public/splash.html");
+        assert!(
+            page.contains("/splash.js"),
+            "splash.html 必须引用外置脚本 /splash.js"
+        );
+        assert!(
+            !page.contains("localhost:18790"),
+            "splash.html 不得写死回环端口（地址由壳下发）"
+        );
+        let script = include_str!("../../../webui/public/splash.js");
+        assert!(script.contains("upgrade://preflight-progress"));
+        assert!(script.contains("preflightPassed"));
+        assert!(script.contains("event.preventDefault()"));
+        assert!(
+            !script.contains("localhost:18790"),
+            "splash.js 不得写死回环端口；控制台地址必须经 app_control_url 下发"
+        );
+        assert!(
+            script.contains("app_control_url"),
+            "splash.js 必须经 app_control_url 向壳取控制台地址"
+        );
     }
 }
 
@@ -6191,18 +6982,30 @@ mod pet_overlay_tests {
     }
 
     #[test]
+    fn splash_console_entry_uses_single_port_source() {
+        // 回归锁（2026-11-14）：splash 页「进入控制台」的地址由 `app_control_url` 下发，
+        // 必须与 Rust 侧延迟导航（`control_url`）逐字一致 —— 端口只认 DEFAULT_PORT。
+        // 此前 splash.js 自己写死 18790，改端口后按钮会把人带到死地址。
+        let url = app_control_url();
+        assert_eq!(url, control_url(), "splash 入口与延迟导航必须是同一个地址");
+        assert_eq!(url, format!("http://localhost:{DEFAULT_PORT}/control/"));
+    }
+
+    #[test]
     fn creation_commands_stay_async_to_avoid_windows_webview_deadlock() {
         // 回归锁：Tauri 在 Windows 上要求异步命令创建 webview（同步命令会死锁，
         // 实机表现为「窗口出现但 WebView2 没挂上、整窗纯白」）。
         // 如果未来有人把 async 去掉，测试会立即失败，而不是等到发版才在真机上复现。
         let source = include_str!("lib.rs");
         // 按行首匹配，避免测试自身的字符串字面量把断言“自证”成通过。
+        // 2026-11-10：名单从 5 条减为 4 条 —— `conversation_float_show` 命令包装器已删除
+        // （零调用方、ACL 刻意不给、`build.rs` 不生成其权限文件）；建窗实现
+        // `conversation_float_create` 仍由 `TaskBallHost` 在网关线程同步调用，不受这条锁影响。
         for name in [
             "pet_overlay_show",
             "pet_overlay_toggle",
             "task_overlay_show",
             "task_overlay_toggle",
-            "conversation_float_show",
         ] {
             let needle = format!("async fn {name}(");
             assert!(
@@ -6734,7 +7537,10 @@ mod gui_panic_contract_tests {
         let text = std::fs::read_to_string(&path).unwrap();
         assert!(text.starts_with("first api_key=[redacted]\n"), "{text}");
         assert!(!text.contains("sk-test-secret"));
-        assert!(text.len() > MAX_GUI_PANIC_RECORD_BYTES, "第二条记录必须真实追加");
+        assert!(
+            text.len() > MAX_GUI_PANIC_RECORD_BYTES,
+            "第二条记录必须真实追加"
+        );
         assert!(text.contains("界界界"));
         let _ = std::fs::remove_dir_all(dir);
     }
@@ -6749,7 +7555,193 @@ mod gui_panic_contract_tests {
             "gui-panic.log",
             "MAX_GUI_PANIC_RECORD_BYTES",
         ] {
-            assert!(production.contains(needle), "GUI panic 本地证据链缺少 `{needle}`");
+            assert!(
+                production.contains(needle),
+                "GUI panic 本地证据链缺少 `{needle}`"
+            );
         }
+    }
+}
+
+#[cfg(test)]
+mod webui_dir_freshness_tests {
+    use super::*;
+
+    /// 造一份 webui/dist：含 index.html 与 manifest，可分别指定内容指纹与构建时刻。
+    fn make_dist(
+        root: &std::path::Path,
+        fingerprint: Option<&str>,
+        built_at: Option<u64>,
+        with_index: bool,
+    ) -> std::path::PathBuf {
+        let dir = root.to_path_buf();
+        std::fs::create_dir_all(&dir).unwrap();
+        if with_index {
+            std::fs::write(
+                dir.join("index.html"),
+                "<!doctype html><div id=\"app\"></div>",
+            )
+            .unwrap();
+        }
+        if let Some(fp) = fingerprint {
+            let manifest =
+                serde_json::json!({"schemaVersion": 1, "sourceFingerprint": fp, "files": []});
+            std::fs::write(
+                dir.join(WEBUI_MANIFEST),
+                serde_json::to_string(&manifest).unwrap(),
+            )
+            .unwrap();
+        }
+        if let Some(secs) = built_at {
+            let when = std::time::UNIX_EPOCH + std::time::Duration::from_secs(secs);
+            let times = std::fs::FileTimes::new()
+                .set_accessed(when)
+                .set_modified(when);
+            let stamp = |name: &str| {
+                let f = std::fs::File::options()
+                    .write(true)
+                    .open(dir.join(name))
+                    .unwrap();
+                f.set_times(times).unwrap();
+            };
+            if dir.join(WEBUI_MANIFEST).is_file() {
+                stamp(WEBUI_MANIFEST);
+            }
+            if with_index {
+                stamp("index.html");
+            }
+        }
+        dir
+    }
+
+    fn temp_root(tag: &str) -> std::path::PathBuf {
+        let root = std::env::temp_dir().join(format!(
+            "mg-webui-freshness-{tag}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&root).unwrap();
+        root
+    }
+
+    /// 回归的原缺陷：探测顺序把「exe 旁的旧副本」排在「仓库真源」之前，
+    /// 于是构建成功、界面仍旧。选优必须按构建时刻，而不是按顺序。
+    #[test]
+    fn fresh_build_wins_even_when_probe_order_prefers_the_stale_copy() {
+        let root = temp_root("fresh");
+        let stale = make_dist(
+            &root.join("exe-side"),
+            Some("aaaaaaaaaaaa"),
+            Some(1_700_000_000),
+            true,
+        );
+        let fresh = make_dist(
+            &root.join("repo"),
+            Some("bbbbbbbbbbbb"),
+            Some(1_700_000_900),
+            true,
+        );
+        // 顺序故意是「旧的在前」——这正是 webui_dir_candidates 现场的次序。
+        let probes = probe_webui_candidates(vec![stale.clone(), fresh.clone()]);
+
+        assert_eq!(
+            pick_freshest_webui(&probes),
+            Some(1),
+            "旧副本不得因为排在前面而胜出"
+        );
+        assert_eq!(probes[1].fingerprint.as_deref(), Some("bbbbbbbbbbbb"));
+        assert_ne!(
+            probes[0].fingerprint, probes[1].fingerprint,
+            "两份内容不同，本用例的前提是它们确实是两个构建"
+        );
+    }
+
+    /// 同一份构建被拷贝到多个位置时，时间戳相同（xcopy 保留源时间）。
+    /// 此时不得靠「谁先被 stat」决定，必须稳定退回探测顺序。
+    #[test]
+    fn identical_build_times_keep_probe_order() {
+        let root = temp_root("same-ts");
+        let a = make_dist(&root.join("a"), Some("f0f0f0f0"), Some(1_700_000_000), true);
+        let b = make_dist(&root.join("b"), Some("f0f0f0f0"), Some(1_700_000_000), true);
+        let probes = probe_webui_candidates(vec![a, b]);
+        assert_eq!(
+            probes[0].built_at, probes[1].built_at,
+            "本用例前提：两份时间相同"
+        );
+        assert_eq!(
+            pick_freshest_webui(&probes),
+            Some(0),
+            "时间相同应稳定退回探测顺序（不引入随机性）"
+        );
+    }
+
+    #[test]
+    fn candidate_without_index_html_is_never_selected() {
+        let root = temp_root("no-index");
+        let newer_but_empty = make_dist(
+            &root.join("newer-empty"),
+            Some("cccc"),
+            Some(1_800_000_000),
+            false,
+        );
+        let older_but_usable = make_dist(
+            &root.join("older-usable"),
+            Some("dddd"),
+            Some(1_700_000_000),
+            true,
+        );
+        let probes = probe_webui_candidates(vec![newer_but_empty, older_but_usable]);
+        assert_eq!(
+            pick_freshest_webui(&probes),
+            Some(1),
+            "没有 index.html 的目录再新也不能当界面托管源"
+        );
+    }
+
+    /// 改前口径的对照：旧实现是 `candidates.into_iter().find(|p| p.join("index.html").is_file())`，
+    /// 即「探测顺序里第一个有 index.html 的」。同一组 fixture 下它命中旧副本 —— 这条断言
+    /// 把「改前/改后」钉在同一份数据上，避免以后有人把选优逻辑又改回顺序优先。
+    #[test]
+    fn legacy_probe_order_would_have_picked_the_stale_copy() {
+        let root = temp_root("legacy-compare");
+        let stale = make_dist(
+            &root.join("exe-side"),
+            Some("aaaaaaaaaaaa"),
+            Some(1_700_000_000),
+            true,
+        );
+        let fresh = make_dist(
+            &root.join("repo"),
+            Some("bbbbbbbbbbbb"),
+            Some(1_700_000_900),
+            true,
+        );
+        let probes = probe_webui_candidates(vec![stale, fresh]);
+
+        let legacy = probes.iter().position(|p| p.has_index);
+        assert_eq!(legacy, Some(0), "旧规则（顺序优先）确实会选中旧副本");
+        assert_eq!(
+            pick_freshest_webui(&probes),
+            Some(1),
+            "新规则必须选中后构建的那一份"
+        );
+    }
+
+    #[test]
+    fn manifest_less_copy_still_competes_on_index_mtime() {
+        let root = temp_root("manifest-less");
+        let with_manifest_old =
+            make_dist(&root.join("old"), Some("eeee"), Some(1_700_000_000), true);
+        let no_manifest_new = make_dist(&root.join("hand-copied"), None, Some(1_700_000_800), true);
+        let probes = probe_webui_candidates(vec![with_manifest_old, no_manifest_new]);
+        assert_eq!(
+            pick_freshest_webui(&probes),
+            Some(1),
+            "手工拷贝（无 manifest）的产物也要按 index.html 时间参与比较，不能被静默判负"
+        );
+        assert!(probes[1].fingerprint.is_none());
     }
 }

@@ -345,6 +345,12 @@
       "description": "Permission identifier",
       "oneOf": [
         {
+          "description": "Enables the app_control_url command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-app-control-url",
+          "markdownDescription": "Enables the app_control_url command without any pre-configured scope."
+        },
+        {
           "description": "Enables the app_startup_diagnostics command without any pre-configured scope.",
           "type": "string",
           "const": "allow-app-startup-diagnostics",
@@ -373,12 +379,6 @@
           "type": "string",
           "const": "allow-check-for-updates",
           "markdownDescription": "Enables the check_for_updates command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the conversation_float_show command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-conversation-float-show",
-          "markdownDescription": "Enables the conversation_float_show command without any pre-configured scope."
         },
         {
           "description": "Enables the diagnostics_export_status command without any pre-configured scope.",
@@ -417,10 +417,88 @@
           "markdownDescription": "Enables the launch_downloader command without any pre-configured scope."
         },
         {
+          "description": "Enables the license_activate command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-license-activate",
+          "markdownDescription": "Enables the license_activate command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the license_asset_download command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-license-asset-download",
+          "markdownDescription": "Enables the license_asset_download command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the license_assets_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-license-assets-list",
+          "markdownDescription": "Enables the license_assets_list command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the license_device_poll command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-license-device-poll",
+          "markdownDescription": "Enables the license_device_poll command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the license_device_start command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-license-device-start",
+          "markdownDescription": "Enables the license_device_start command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the license_logout command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-license-logout",
+          "markdownDescription": "Enables the license_logout command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the license_order command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-license-order",
+          "markdownDescription": "Enables the license_order command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the license_purchases command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-license-purchases",
+          "markdownDescription": "Enables the license_purchases command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the license_refresh command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-license-refresh",
+          "markdownDescription": "Enables the license_refresh command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the license_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-license-status",
+          "markdownDescription": "Enables the license_status command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the license_store command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-license-store",
+          "markdownDescription": "Enables the license_store command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the notify_blocked command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-notify-blocked",
+          "markdownDescription": "Enables the notify_blocked command without any pre-configured scope."
+        },
+        {
           "description": "Enables the notify_turn_ended command without any pre-configured scope.",
           "type": "string",
           "const": "allow-notify-turn-ended",
           "markdownDescription": "Enables the notify_turn_ended command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the open_devtools command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-open-devtools",
+          "markdownDescription": "Enables the open_devtools command without any pre-configured scope."
         },
         {
           "description": "Enables the open_url command without any pre-configured scope.",
@@ -501,18 +579,6 @@
           "markdownDescription": "Enables the sidecar_stop command without any pre-configured scope."
         },
         {
-          "description": "Enables the task_ball_hide command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-task-ball-hide",
-          "markdownDescription": "Enables the task_ball_hide command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the task_ball_show command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-task-ball-show",
-          "markdownDescription": "Enables the task_ball_show command without any pre-configured scope."
-        },
-        {
           "description": "Enables the task_overlay_hide command without any pre-configured scope.",
           "type": "string",
           "const": "allow-task-overlay-hide",
@@ -535,6 +601,12 @@
           "type": "string",
           "const": "allow-update-recovery-state",
           "markdownDescription": "Enables the update_recovery_state command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the app_control_url command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-app-control-url",
+          "markdownDescription": "Denies the app_control_url command without any pre-configured scope."
         },
         {
           "description": "Denies the app_startup_diagnostics command without any pre-configured scope.",
@@ -565,12 +637,6 @@
           "type": "string",
           "const": "deny-check-for-updates",
           "markdownDescription": "Denies the check_for_updates command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the conversation_float_show command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-conversation-float-show",
-          "markdownDescription": "Denies the conversation_float_show command without any pre-configured scope."
         },
         {
           "description": "Denies the diagnostics_export_status command without any pre-configured scope.",
@@ -609,10 +675,88 @@
           "markdownDescription": "Denies the launch_downloader command without any pre-configured scope."
         },
         {
+          "description": "Denies the license_activate command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-license-activate",
+          "markdownDescription": "Denies the license_activate command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the license_asset_download command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-license-asset-download",
+          "markdownDescription": "Denies the license_asset_download command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the license_assets_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-license-assets-list",
+          "markdownDescription": "Denies the license_assets_list command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the license_device_poll command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-license-device-poll",
+          "markdownDescription": "Denies the license_device_poll command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the license_device_start command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-license-device-start",
+          "markdownDescription": "Denies the license_device_start command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the license_logout command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-license-logout",
+          "markdownDescription": "Denies the license_logout command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the license_order command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-license-order",
+          "markdownDescription": "Denies the license_order command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the license_purchases command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-license-purchases",
+          "markdownDescription": "Denies the license_purchases command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the license_refresh command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-license-refresh",
+          "markdownDescription": "Denies the license_refresh command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the license_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-license-status",
+          "markdownDescription": "Denies the license_status command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the license_store command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-license-store",
+          "markdownDescription": "Denies the license_store command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the notify_blocked command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-notify-blocked",
+          "markdownDescription": "Denies the notify_blocked command without any pre-configured scope."
+        },
+        {
           "description": "Denies the notify_turn_ended command without any pre-configured scope.",
           "type": "string",
           "const": "deny-notify-turn-ended",
           "markdownDescription": "Denies the notify_turn_ended command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the open_devtools command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-open-devtools",
+          "markdownDescription": "Denies the open_devtools command without any pre-configured scope."
         },
         {
           "description": "Denies the open_url command without any pre-configured scope.",
@@ -691,18 +835,6 @@
           "type": "string",
           "const": "deny-sidecar-stop",
           "markdownDescription": "Denies the sidecar_stop command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the task_ball_hide command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-task-ball-hide",
-          "markdownDescription": "Denies the task_ball_hide command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the task_ball_show command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-task-ball-show",
-          "markdownDescription": "Denies the task_ball_show command without any pre-configured scope."
         },
         {
           "description": "Denies the task_overlay_hide command without any pre-configured scope.",
